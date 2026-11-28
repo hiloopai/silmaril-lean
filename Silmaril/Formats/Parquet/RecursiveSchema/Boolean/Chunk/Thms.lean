@@ -13,8 +13,8 @@ open ListPath.Chunk (Sections State)
 
 public section
 
-theorem Carrier.original_span {schemaLimits : Snapshot.Limits} {snapshot : Snapshot.Checked}
-    {column group : Nat} {binding : Binding schemaLimits snapshot column} (carrier : Carrier binding group) :
+theorem Carrier.original_span {snapshot : Snapshot.Checked} {plan : Plan}
+    {column group : Nat} (carrier : CarrierFor snapshot plan group column) :
     (carrier.span.start : Int) = carrier.chunk.metadata.dataPageOffset ∧
       (carrier.span.stop : Int) = carrier.chunk.metadata.dataPageOffset + carrier.chunk.metadata.totalCompressedSize ∧
       carrier.span.start < carrier.span.stop ∧ carrier.span.stop ≤ snapshot.footer.start := by
@@ -45,16 +45,16 @@ theorem SlotsWire.packed_bits {plan : Plan} {suffix : Bytes} {start : State} {ce
           some ((decoded.values.filterMap id)[index]'bound) :=
   Plain.decodeBoolean_ok_iff.mp wire.packed
 
-theorem read_wire {schemaLimits : Snapshot.Limits} {snapshot : Snapshot.Checked} {column group : Nat}
-    {binding : Binding schemaLimits snapshot column} {limits : Limits}
-    {carrier : Carrier binding group} {output : Observation}
+theorem read_wire {snapshot : Snapshot.Checked} {plan : Plan} {column group : Nat}
+    {limits : Limits}
+    {carrier : CarrierFor snapshot plan group column} {output : Observation}
     (accepted : Parquet.RecursiveSchema.Boolean.Chunk.read limits carrier = .ok output) : Wire limits carrier output :=
   Proofs.Formats.Parquet.RecursiveSchema.Boolean.Chunk.read_wire accepted
 
 /-- Each observed page is checked at its original absolute header offset. -/
-theorem Wire.original_page {schemaLimits : Snapshot.Limits} {snapshot : Snapshot.Checked} {column group : Nat}
-    {binding : Binding schemaLimits snapshot column} {limits : Limits}
-    {carrier : Carrier binding group} {output : Observation}
+theorem Wire.original_page {snapshot : Snapshot.Checked} {plan : Plan} {column group : Nat}
+    {limits : Limits}
+    {carrier : CarrierFor snapshot plan group column} {output : Observation}
     (wire : Wire limits carrier output) {page : ObservedPage} (member : page ∈ output.pages) :
     Page.readPage limits.framing snapshot.bytes carrier.span page.frame.header.start = .ok page.frame :=
   Page.readChunk_readPage wire.original _ (List.mem_map_of_mem member)

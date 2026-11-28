@@ -35,8 +35,8 @@ inductive Error where
 def declaredSlots (group : Footer.RowGroup) : Nat :=
   group.columns.foldl (fun total column => total + column.metadata.numValues.toNat) 0
 
-structure Admitted {schemaLimits : Snapshot.Limits} {snapshot : Snapshot.Checked}
-    (compiled : Compiled schemaLimits snapshot) (limits : Limits) (group : Nat) where
+structure Admitted {K : Type} [Repeated.LeafKind K] {schemaLimits : Snapshot.Limits} {snapshot : Snapshot.Checked}
+    (compiled : Compiled schemaLimits snapshot K) (limits : Limits) (group : Nat) where
   value : Footer.RowGroup
   original : snapshot.groupAt group = some value
   width : value.columns.length = compiled.leaves.size
@@ -114,8 +114,8 @@ end
 private def guard (condition : Prop) [Decidable condition] (error : InputError) : Except InputError (PLift condition) :=
   if valid : condition then .ok ⟨valid⟩ else .error error
 
-public def admit {schemaLimits : Snapshot.Limits} {snapshot : Snapshot.Checked}
-    (compiled : Compiled schemaLimits snapshot) (limits : Limits) (group : Nat) :
+public def admit {K : Type} [Repeated.LeafKind K] {schemaLimits : Snapshot.Limits} {snapshot : Snapshot.Checked}
+    (compiled : Compiled schemaLimits snapshot K) (limits : Limits) (group : Nat) :
     Except InputError (Admitted compiled limits group) := do
   match original : snapshot.groupAt group with
   | none => throw (.group group)

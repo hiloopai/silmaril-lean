@@ -11,8 +11,7 @@ open Parquet.RecursiveSchema.Boolean
 open Parquet.RecursiveSchema.Boolean.Chunk
 open Parquet.RecursiveSchema.ListPath.Chunk (State)
 
-variable {schemaLimits : Snapshot.Limits} {snapshot : Snapshot.Checked} {column group : Nat}
-variable {binding : Binding schemaLimits snapshot column}
+variable {snapshot : Snapshot.Checked} {plan : Plan} {column group : Nat}
 
 private theorem bind_ok {α β ε : Type} {first : Except ε α} {next : α → Except ε β} {out : β}
     (read : (first >>= next) = .ok out) : ∃ found, first = .ok found ∧ next found = .ok out := by
@@ -26,7 +25,7 @@ private theorem from_mapError {α ε δ : Type} {first : Except ε α} {wrap : �
   | error => simp [Except.mapError] at read
   | ok => simpa only [Except.mapError, Except.ok.injEq] using read
 
-private theorem frames_wire {limits : Limits} {carrier : Carrier binding group} {frames : List Page.Frame}
+private theorem frames_wire {limits : Limits} {carrier : CarrierFor snapshot plan group column} {frames : List Page.Frame}
     {ordinal : Nat} {start : State} {reverse : List ObservedPage} {output : Observation}
     (read : decodeFrames limits carrier frames ordinal start reverse = .ok output) :
     ∃ pages, output.pages = reverse.reverse ++ pages ∧ pages.map ObservedPage.frame = frames ∧
@@ -41,7 +40,7 @@ private theorem frames_wire {limits : Limits} {carrier : Carrier binding group} 
     exact ⟨⟨frame, start, decoded⟩ :: pages, by simpa [List.reverse_cons, List.append_assoc] using ordered,
       by simp [originals], .cons (decode_page_wire (from_mapError checked)) chain⟩
 
-private theorem total_counts {carrier : Carrier binding group} {frames : List Page.Frame}
+private theorem total_counts {carrier : CarrierFor snapshot plan group column} {frames : List Page.Frame}
     {observed output : Observation} (read : checkTotals carrier frames observed = .ok output) :
     output = observed ∧ observed.stop.slots = carrier.chunk.metadata.numValues.toNat ∧
       observed.stop.rows = carrier.rowGroup.numRows.toNat ∧
@@ -64,7 +63,7 @@ private theorem total_counts {carrier : Carrier binding group} {frames : List Pa
   exact ⟨(Except.ok.inj read).symm, Decidable.not_not.mp slots, Decidable.not_not.mp rows,
     Decidable.not_not.mp stored, Decidable.not_not.mp raw⟩
 
-public theorem read_wire {limits : Limits} {carrier : Carrier binding group} {output : Observation}
+public theorem read_wire {limits : Limits} {carrier : CarrierFor snapshot plan group column} {output : Observation}
     (accepted : Parquet.RecursiveSchema.Boolean.Chunk.read limits carrier = .ok output) : Wire limits carrier output := by
   unfold Parquet.RecursiveSchema.Boolean.Chunk.read at accepted
   dsimp only at accepted

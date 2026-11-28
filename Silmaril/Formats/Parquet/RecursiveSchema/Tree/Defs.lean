@@ -8,7 +8,7 @@ ordinals identify declarations, including the wrappers omitted by Arrow. -/
 namespace Silmaril.Formats.Parquet.RecursiveSchema.Tree
 
 open RecursiveSchema (Location Site Kind)
-open Repeated (Absence Boundary Step)
+open Repeated (Absence Boundary Step LeafKind)
 
 @[expose] public section
 
@@ -29,65 +29,67 @@ def ancestryContext (ancestors : List Ancestor) : Repeated.Context :=
 
 /-- Ordered physical ancestry of one signed leaf. Shared sites use original
 SchemaElement ordinals as identities, independent of display names. -/
-structure LeafPath where
+structure LeafPath (K : Type := Kind) where
   site : Site
-  kind : Kind
+  kind : K
   ancestors : List Ancestor
   deriving DecidableEq, Repr
 
-def LeafPath.steps (path : LeafPath) : List Step :=
+def LeafPath.steps {K : Type} (path : LeafPath K) : List Step :=
   ((ancestryContext path.ancestors).enter path.site).steps
 
-def LeafPath.ancestorSteps (path : LeafPath) (count : Nat) : List Step :=
+def LeafPath.ancestorSteps {K : Type} (path : LeafPath K) (count : Nat) : List Step :=
   (ancestryContext (path.ancestors.take count)).steps
 
 /-- An index is the original definition level that stops at the optional site. -/
-def LeafPath.nullable (path : LeafPath) : List (Location × Absence × Nat) :=
+def LeafPath.nullable {K : Type} (path : LeafPath K) : List (Location × Absence × Nat) :=
   path.steps.zipIdx.filterMap fun
     | (.optional site role, level) => some (site, role, level)
     | (.emptyList .., _) => none
 
 /-- The outermost boundary has repetition level one. Its empty level
 comes from the corresponding definition step. -/
-def LeafPath.repeated (path : LeafPath) : List Boundary :=
+def LeafPath.repeated {K : Type} (path : LeafPath K) : List Boundary :=
   path.steps.zipIdx.filterMap fun
     | (.emptyList outer wrapper, level) => some ⟨outer, wrapper, level⟩
     | (.optional .., _) => none
 
-def LeafPath.maxDefinition (path : LeafPath) : Nat := path.steps.length
-def LeafPath.maxRepetition (path : LeafPath) : Nat := path.repeated.length
+def LeafPath.maxDefinition {K : Type} (path : LeafPath K) : Nat := path.steps.length
+def LeafPath.maxRepetition {K : Type} (path : LeafPath K) : Nat := path.repeated.length
 
-structure LeafPlan where
+structure LeafPlan (K : Type := Kind) where
   column : Nat
-  path : LeafPath
+  path : LeafPath K
   deriving DecidableEq, Repr
 
-inductive Declaration where
+inductive Declaration (K : Type := Kind) where
   | ancestor (value : Ancestor)
   | wrapper (location : Location)
-  | signed (site : Site) (kind : Kind)
+  | leaf (site : Site) (kind : K)
   deriving DecidableEq, Repr
 
-structure Node where
-  declaration : Declaration
+@[match_pattern] abbrev Declaration.signed (site : Site) (kind : Kind) : Declaration := .leaf site kind
+
+structure Node (K : Type := Kind) where
+  declaration : Declaration K
   ancestors : List Ancestor
   deriving DecidableEq, Repr
 
-def Node.location (node : Node) : Location :=
+def Node.location {K : Type} (node : Node K) : Location :=
   match node.declaration with
   | .ancestor value => value.site.location
   | .wrapper location => location
-  | .signed site _ => site.location
+  | .leaf site _ => site.location
 
-def Node.leaf? (node : Node) : Option LeafPath :=
+def Node.leaf? {K : Type} (node : Node K) : Option (LeafPath K) :=
   match node.declaration with
-  | .signed site kind => some ⟨site, kind, node.ancestors⟩
+  | .leaf site kind => some ⟨site, kind, node.ancestors⟩
   | _ => none
 
-def Node.physical (node : Node) : Option Footer.PhysicalType :=
-  node.leaf?.map (·.kind.physical)
+def Node.physical {K : Type} [LeafKind K] (node : Node K) : Option Footer.PhysicalType :=
+  node.leaf?.map (fun leaf => LeafKind.physical leaf.kind)
 
-def nodes (ancestors : List Ancestor) : Repeated.Field → List Node
+def nodes {K : Type} (ancestors : List Ancestor) : Repeated.Field K → List (Node K)
   | .group site children =>
     let here := Ancestor.struct site
     ⟨.ancestor here, ancestors⟩ :: children.flatMap (nodes (ancestors ++ [here]))
@@ -95,38 +97,46 @@ def nodes (ancestors : List Ancestor) : Repeated.Field → List Node
     let here := Ancestor.list site wrapper
     let below := ancestors ++ [here]
     ⟨.ancestor here, ancestors⟩ :: ⟨.wrapper wrapper, below⟩ :: nodes below element
-  | .leaf leaf => [⟨.signed leaf.site leaf.kind, ancestors⟩]
+  | .leaf leaf => [⟨.leaf leaf.site leaf.kind, ancestors⟩]
 
-def columns (original : List Node) : List LeafPlan :=
+def columns {K : Type} (original : List (Node K)) : List (LeafPlan K) :=
   (original.filterMap Node.leaf?).zipIdx.map fun (path, column) => ⟨column, path⟩
 
-structure Compiled (limits : Snapshot.Limits) (snapshot : Snapshot.Checked) where
-  schema : Repeated.Compiled limits snapshot true
-  declarations : List Node
-  leaves : Array LeafPlan
+structure Compiled (limits : Snapshot.Limits) (snapshot : Snapshot.Checked) (K : Type := Kind) [LeafKind K] where
+  schema : Repeated.Compiled limits snapshot true K
+  declarations : List (Node K)
+  leaves : Array (LeafPlan K)
   preorder : declarations = schema.fields.flatMap (nodes [])
   ordered : leaves = (columns declarations).toArray
 
 def Compiled.arrow {limits : Snapshot.Limits} {snapshot : Snapshot.Checked} (compiled : Compiled limits snapshot) :
     Arrow.RecursiveSchema.Schema := compiled.schema.arrow
 
-structure Source (limits : Snapshot.Limits) (bytes : Bytes) where
+structure Source (limits : Snapshot.Limits) (bytes : Bytes) (K : Type := Kind) [LeafKind K] where
   snapshot : Snapshot.Checked
-  schema : Compiled limits snapshot
+  schema : Compiled limits snapshot K
   original : Snapshot.checkRecursive limits bytes = .ok snapshot
 
 end
 
-public def compile (limits : Snapshot.Limits) (snapshot : Snapshot.Checked) :
-    Except Repeated.Error (Compiled limits snapshot) := do
-  let schema ← Repeated.compileWith limits snapshot true
+public def compileFor (K : Type) [LeafKind K] (limits : Snapshot.Limits) (snapshot : Snapshot.Checked) :
+    Except Repeated.Error (Compiled limits snapshot K) := do
+  let schema ← Repeated.compileFor K limits snapshot true
   let declarations := schema.fields.flatMap (nodes [])
   return ⟨schema, declarations, (columns declarations).toArray, rfl, rfl⟩
 
-public def openFile (limits : Snapshot.Limits) (bytes : Bytes) : Except Repeated.Error (Source limits bytes) := do
+public def compile (limits : Snapshot.Limits) (snapshot : Snapshot.Checked) :
+    Except Repeated.Error (Compiled limits snapshot) :=
+  compileFor Kind limits snapshot
+
+public def openFileFor (K : Type) [LeafKind K] (limits : Snapshot.Limits) (bytes : Bytes) :
+    Except Repeated.Error (Source limits bytes K) := do
   match original : Snapshot.checkRecursive limits bytes with
   | .error (.original cause) => throw (.original (.snapshot cause))
   | .error (.pageLess cause) => throw (.pageLess cause)
-  | .ok snapshot => return ⟨snapshot, ← compile limits snapshot, original⟩
+  | .ok snapshot => return ⟨snapshot, ← compileFor K limits snapshot, original⟩
+
+public def openFile (limits : Snapshot.Limits) (bytes : Bytes) : Except Repeated.Error (Source limits bytes) :=
+  openFileFor Kind limits bytes
 
 end Silmaril.Formats.Parquet.RecursiveSchema.Tree

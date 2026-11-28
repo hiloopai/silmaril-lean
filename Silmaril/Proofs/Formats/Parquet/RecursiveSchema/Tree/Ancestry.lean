@@ -8,14 +8,16 @@ namespace Silmaril.Proofs.Formats.Parquet.RecursiveSchema.Tree
 
 open Silmaril.Formats.Parquet
 open Silmaril.Formats.Parquet.RecursiveSchema (Entry Location)
-open Silmaril.Formats.Parquet.RecursiveSchema.Repeated (Absence Boundary Context Field FieldWire FieldsWire Step wrapperAt)
+open Silmaril.Formats.Parquet.RecursiveSchema.Repeated (Absence Boundary Context Field FieldWire FieldsWire LeafKind Step wrapperAt)
 open Silmaril.Formats.Parquet.RecursiveSchema.Tree
 
-private def Prefixes (allNodes : List Node) (path : List Ancestor) : Prop :=
-  ∀ i ancestor, path[i]? = some ancestor → (⟨.ancestor ancestor, path.take i⟩ : Node) ∈ allNodes
+variable {K : Type}
 
-private theorem extend {allNodes : List Node} {before : List Ancestor} {here : Ancestor}
-    (prior : Prefixes allNodes before) (member : (⟨.ancestor here, before⟩ : Node) ∈ allNodes) :
+private def Prefixes (allNodes : List (Node K)) (path : List Ancestor) : Prop :=
+  ∀ i ancestor, path[i]? = some ancestor → (⟨.ancestor ancestor, path.take i⟩ : Node K) ∈ allNodes
+
+private theorem extend {allNodes : List (Node K)} {before : List Ancestor} {here : Ancestor}
+    (prior : Prefixes allNodes before) (member : (⟨.ancestor here, before⟩ : Node K) ∈ allNodes) :
     Prefixes allNodes (before ++ [here]) := by
   intro i atSite selected
   by_cases earlier : i < before.length
@@ -31,9 +33,9 @@ private theorem extend {allNodes : List Node} {before : List Ancestor} {here : A
     subst atSite
     simpa only [List.take_left] using member
 
-private theorem grammar_prefixes {reader : Silmaril.Formats.ThriftCompact.Traversal.Reader}
-    {original : Array Entry} {depth count start stop : Nat} {ctx : Context} {fields : List Field}
-    (wire : FieldsWire reader original depth ctx count start fields stop) (allNodes : List Node) :
+private theorem grammar_prefixes [LeafKind K] {reader : Silmaril.Formats.ThriftCompact.Traversal.Reader}
+    {original : Array Entry} {depth count start stop : Nat} {ctx : Context} {fields : List (Field K)}
+    (wire : FieldsWire reader original depth ctx count start fields stop) (allNodes : List (Node K)) :
     ∀ before, Prefixes allNodes before → fields.flatMap (nodes before) ⊆ allNodes →
       ∀ node ∈ fields.flatMap (nodes before), Prefixes allNodes node.ancestors := by
   apply FieldsWire.rec
@@ -72,20 +74,20 @@ private theorem grammar_prefixes {reader : Silmaril.Formats.ThriftCompact.Traver
     · exact first before prior (fun _ found => subset (List.mem_append_left _ found)) node front
     · exact rest before prior (fun _ found => subset (List.mem_append_right _ found)) node back
 
-private theorem all_prefixes {limits : Snapshot.Limits} {snapshot : Snapshot.Checked}
-    (compiled : Compiled limits snapshot) (node : Node) (member : node ∈ compiled.declarations) :
+private theorem all_prefixes [LeafKind K] {limits : Snapshot.Limits} {snapshot : Snapshot.Checked}
+    (compiled : Compiled limits snapshot K) (node : Node K) (member : node ∈ compiled.declarations) :
     Prefixes compiled.declarations node.ancestors := by
   rw [compiled.preorder] at member
   obtain ⟨_, _, _, grammar⟩ := compiled.schema.grammar.children
   exact grammar_prefixes grammar compiled.declarations [] (by simp [Prefixes])
     (fun _ found => by simpa only [compiled.preorder] using found) node member
 
-public theorem distinct_ordinals {limits : Snapshot.Limits} {snapshot : Snapshot.Checked}
-    (compiled : Compiled limits snapshot) : (compiled.declarations.map (·.location.ordinal)).Nodup := by
+public theorem distinct_ordinals [LeafKind K] {limits : Snapshot.Limits} {snapshot : Snapshot.Checked}
+    (compiled : Compiled limits snapshot K) : (compiled.declarations.map (·.location.ordinal)).Nodup := by
   rw [(original_nodes compiled).1]
   exact List.nodup_range' _
 
-private theorem unique_of_nodup {allNodes : List Node} {first last : Node}
+private theorem unique_of_nodup {allNodes : List (Node K)} {first last : Node K}
     (unique : (allNodes.map (·.location.ordinal)).Nodup)
     (left : first ∈ allNodes) (right : last ∈ allNodes)
     (equal : first.location.ordinal = last.location.ordinal) : first = last := by
@@ -103,14 +105,14 @@ private theorem unique_of_nodup {allNodes : List Node} {first last : Node}
         exact (absent (by simpa only [equal] using found)).elim
       · exact ih tail leftTail rightTail
 
-public theorem same_ordinal {limits : Snapshot.Limits} {snapshot : Snapshot.Checked}
-    (compiled : Compiled limits snapshot) {first last : Node}
+public theorem same_ordinal [LeafKind K] {limits : Snapshot.Limits} {snapshot : Snapshot.Checked}
+    (compiled : Compiled limits snapshot K) {first last : Node K}
     (left : first ∈ compiled.declarations) (right : last ∈ compiled.declarations)
     (equal : first.location.ordinal = last.location.ordinal) : first = last :=
   unique_of_nodup (distinct_ordinals compiled) left right equal
 
-private theorem leaf_prefixes {limits : Snapshot.Limits} {snapshot : Snapshot.Checked}
-    (compiled : Compiled limits snapshot) {column : Nat} {plan : LeafPlan}
+private theorem leaf_prefixes [LeafKind K] {limits : Snapshot.Limits} {snapshot : Snapshot.Checked}
+    (compiled : Compiled limits snapshot K) {column : Nat} {plan : LeafPlan K}
     (selected : compiled.leaves[column]? = some plan) : Prefixes compiled.declarations plan.path.ancestors := by
   have member := List.mem_of_getElem? (leaf_column compiled selected).2
   obtain ⟨node, here, path⟩ := List.mem_filterMap.mp member
@@ -124,8 +126,8 @@ private theorem leaf_prefixes {limits : Snapshot.Limits} {snapshot : Snapshot.Ch
       rw [← path]
       exact known
 
-public theorem shared_ancestor {limits : Snapshot.Limits} {snapshot : Snapshot.Checked}
-    (compiled : Compiled limits snapshot) {i j left right : Nat} {lhs rhs : LeafPlan}
+public theorem shared_ancestor [LeafKind K] {limits : Snapshot.Limits} {snapshot : Snapshot.Checked}
+    (compiled : Compiled limits snapshot K) {i j left right : Nat} {lhs rhs : LeafPlan K}
     {a b : Ancestor} (first : compiled.leaves[left]? = some lhs) (last : compiled.leaves[right]? = some rhs)
     (atLeft : lhs.path.ancestors[i]? = some a) (atRight : rhs.path.ancestors[j]? = some b)
     (shared : a.site.location.ordinal = b.site.location.ordinal) :
@@ -169,13 +171,13 @@ private theorem fold_prefix (path : List Ancestor) (ctx : Context) :
   | nil => exact List.prefix_rfl
   | cons first tail ih => exact (ancestor_prefix ctx first).trans (ih (first.enter ctx))
 
-public theorem steps_prefix (path : LeafPath) (count : Nat) :
+public theorem steps_prefix (path : LeafPath K) (count : Nat) :
     path.ancestorSteps count <+: path.steps := by
   unfold LeafPath.ancestorSteps LeafPath.steps ancestryContext
   conv_rhs => rw [← List.take_append_drop count path.ancestors, List.foldl_append]
   exact (fold_prefix _ _).trans (enter_prefix _ _)
 
-public theorem nullable_level {path : LeafPath} {site : Location}
+public theorem nullable_level {path : LeafPath K} {site : Location}
     {role : Absence} {level : Nat} (member : (site, role, level) ∈ path.nullable) :
     path.steps[level]? = some (.optional site role) := by
   obtain ⟨⟨step, i⟩, indexed, hit⟩ := List.mem_filterMap.mp member
@@ -186,7 +188,7 @@ public theorem nullable_level {path : LeafPath} {site : Location}
     exact List.mk_mem_zipIdx_iff_getElem?.mp indexed
   | emptyList _ _ => cases hit
 
-public theorem repeated_level {path : LeafPath} {boundary : Boundary} (member : boundary ∈ path.repeated) :
+public theorem repeated_level {path : LeafPath K} {boundary : Boundary} (member : boundary ∈ path.repeated) :
     path.steps[boundary.emptyLevel]? = some (.emptyList boundary.outer boundary.wrapper) := by
   obtain ⟨⟨step, level⟩, indexed, hit⟩ := List.mem_filterMap.mp member
   cases step with

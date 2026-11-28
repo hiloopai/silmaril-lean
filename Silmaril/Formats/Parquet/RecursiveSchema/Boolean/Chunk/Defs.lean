@@ -29,14 +29,13 @@ inductive Error where
   | page (address : Address) (ordinal byte : Nat) (start : State) (cause : PageCause)
   deriving DecidableEq, Repr
 
-structure Carrier {schemaLimits : Snapshot.Limits} {snapshot : Snapshot.Checked} {column : Nat}
-    (binding : Binding schemaLimits snapshot column) (group : Nat) where
+structure CarrierFor (snapshot : Snapshot.Checked) (plan : Plan) (group column : Nat) where
   rowGroup : Footer.RowGroup
   chunk : Footer.ColumnChunk
   span : Footer.Span
   groupAt : snapshot.groupAt group = some rowGroup
   columnAt : rowGroup.columns[column]? = some chunk
-  path : chunk.metadata.pathInSchema = binding.plan.site.location.path
+  path : chunk.metadata.pathInSchema = plan.site.location.path
   physical : chunk.metadata.physicalType = .boolean
   codec : chunk.metadata.codec = 0
   encoding : RecursiveSchema.SupportedEncodings chunk.metadata
@@ -45,9 +44,16 @@ structure Carrier {schemaLimits : Snapshot.Limits} {snapshot : Snapshot.Checked}
   counts : 0 ≤ chunk.metadata.numValues ∧ 0 ≤ rowGroup.numRows
   originalSpan : Page.columnSpan snapshot.footer.start chunk.metadata = some span
 
+abbrev Carrier {schemaLimits : Snapshot.Limits} {snapshot : Snapshot.Checked} {column : Nat}
+    (binding : Binding schemaLimits snapshot column) (group : Nat) :=
+  CarrierFor snapshot binding.plan group column
+
+def addressFor (plan : Plan) (group column : Nat) : Address :=
+  ⟨group, column, plan.site.location.path⟩
+
 def address {schemaLimits : Snapshot.Limits} {snapshot : Snapshot.Checked} {column : Nat}
     (binding : Binding schemaLimits snapshot column) (group : Nat) : Address :=
-  ⟨group, column, binding.plan.site.location.path⟩
+  addressFor binding.plan group column
 
 structure Decoded where
   sections : Sections
@@ -163,17 +169,16 @@ private def require (condition : Prop) [Decidable condition] (error : Error) :
     Except Error (PLift condition) :=
   if valid : condition then .ok ⟨valid⟩ else .error error
 
-public def bind {schemaLimits : Snapshot.Limits} {snapshot : Snapshot.Checked} {column : Nat}
-    (binding : Binding schemaLimits snapshot column) (group : Nat) :
-    Except Error (Carrier binding group) := do
-  let fail := Error.column (address binding group)
+public def bindFor (snapshot : Snapshot.Checked) (plan : Plan) (group column : Nat) :
+    Except Error (CarrierFor snapshot plan group column) := do
+  let fail := Error.column (addressFor plan group column)
   match found : snapshot.groupAt group with
   | none => throw (.group group)
   | some rowGroup =>
     match original : rowGroup.columns[column]? with
     | none => throw (fail .association)
     | some chunk =>
-      let ⟨path⟩ ← require (chunk.metadata.pathInSchema = binding.plan.site.location.path) (fail .association)
+      let ⟨path⟩ ← require (chunk.metadata.pathInSchema = plan.site.location.path) (fail .association)
       let ⟨physical⟩ ← require (chunk.metadata.physicalType = .boolean) (fail .association)
       let ⟨codec⟩ ← require (chunk.metadata.codec = 0) (fail (.codec chunk.metadata.codec))
       let ⟨encodings⟩ ← require (RecursiveSchema.SupportedEncodings chunk.metadata) (fail (.encodings chunk.metadata.encodings))
@@ -186,24 +191,28 @@ public def bind {schemaLimits : Snapshot.Limits} {snapshot : Snapshot.Checked} {
       | some span => return ⟨rowGroup, chunk, span, found, original, path, physical, codec, encodings,
         offsets, unindexed, counts, extent⟩
 
+public def bind {schemaLimits : Snapshot.Limits} {snapshot : Snapshot.Checked} {column : Nat}
+    (binding : Binding schemaLimits snapshot column) (group : Nat) :
+    Except Error (Carrier binding group) :=
+  bindFor snapshot binding.plan group column
+
 @[expose] public section
 
-variable {schemaLimits : Snapshot.Limits} {snapshot : Snapshot.Checked} {column group : Nat}
-variable {binding : Binding schemaLimits snapshot column}
+variable {snapshot : Snapshot.Checked} {plan : Plan} {column group : Nat}
 
-def decodeFrames (limits : Limits) (carrier : Carrier binding group) :
+def decodeFrames (limits : Limits) (carrier : CarrierFor snapshot plan group column) :
     List Page.Frame → Nat → State → List ObservedPage → Except Error Observation
   | [], _, finish, reversed => .ok ⟨reversed.reverse, finish⟩
   | frame :: frames, ordinal, start, reversed => do
-    let decoded ← (decodePage limits binding.plan snapshot.bytes frame start
+    let decoded ← (decodePage limits plan snapshot.bytes frame start
       (carrier.chunk.metadata.numValues.toNat - start.slots) carrier.rowGroup.numRows.toNat).mapError
-        (.page (address binding group) ordinal frame.header.start start)
+        (.page (addressFor plan group column) ordinal frame.header.start start)
     decodeFrames limits carrier frames (ordinal + 1) decoded.after (⟨frame, start, decoded⟩ :: reversed)
 
-def checkTotals (carrier : Carrier binding group) (frames : List Page.Frame)
+def checkTotals (carrier : CarrierFor snapshot plan group column) (frames : List Page.Frame)
     (observation : Observation) : Except Error Observation :=
   let metadata := carrier.chunk.metadata
-  let fail := Error.chunk (address binding group) carrier.span
+  let fail := Error.chunk (addressFor plan group column) carrier.span
   if observation.stop.slots ≠ metadata.numValues.toNat then
     .error (fail (.slotCount metadata.numValues.toNat observation.stop.slots))
   else if observation.stop.rows ≠ carrier.rowGroup.numRows.toNat then
@@ -217,8 +226,8 @@ def checkTotals (carrier : Carrier binding group) (frames : List Page.Frame)
 
 /-- Validate an original selected BOOLEAN chunk with its own original
 addresses and declared counts. -/
-def read (limits : Limits) (carrier : Carrier binding group) : Except Error Observation := do
-  let fail := Error.chunk (address binding group) carrier.span
+def read (limits : Limits) (carrier : CarrierFor snapshot plan group column) : Except Error Observation := do
+  let fail := Error.chunk (addressFor plan group column) carrier.span
   if carrier.span.stop - carrier.span.start > limits.maxChunkBytes then throw (fail .chunkLimit)
   if carrier.chunk.metadata.numValues.toNat > limits.maxSlots then throw (fail .slotLimit)
   if carrier.rowGroup.numRows.toNat > limits.maxRows then throw (fail .rowLimit)
@@ -226,16 +235,16 @@ def read (limits : Limits) (carrier : Carrier binding group) : Except Error Obse
   let observation ← decodeFrames limits carrier frames 0 {} []
   checkTotals carrier frames observation
 
-inductive Chain (limits : Limits) (carrier : Carrier binding group) :
+inductive Chain (limits : Limits) (carrier : CarrierFor snapshot plan group column) :
     State → State → List Page.Frame → List ObservedPage → Prop where
   | nil (state : State) : Chain limits carrier state state [] []
   | cons {start frame decoded frames pages stop} :
-      DataWire limits binding.plan snapshot.bytes frame start
+      DataWire limits plan snapshot.bytes frame start
         (carrier.chunk.metadata.numValues.toNat - start.slots) carrier.rowGroup.numRows.toNat decoded →
       Chain limits carrier decoded.after stop frames pages →
       Chain limits carrier start stop (frame :: frames) (⟨frame, start, decoded⟩ :: pages)
 
-structure Wire (limits : Limits) (carrier : Carrier binding group) (output : Observation) : Prop where
+structure Wire (limits : Limits) (carrier : CarrierFor snapshot plan group column) (output : Observation) : Prop where
   original : Page.readChunk limits.framing snapshot.bytes carrier.span = .ok output.frames
   spans : Page.Chain carrier.span carrier.span.start carrier.span.stop output.frames
   checked : Chain limits carrier {} output.stop output.frames output.pages
