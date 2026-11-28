@@ -9,8 +9,28 @@ Struct and List. The existing flat and fixed-shape readers remain independent. -
 
 namespace Silmaril.Formats.Arrow.RecursiveSchema
 
-inductive Field where
-  | node (name : Option String) (nullable : Bool) (kind : Wire.Kind) (children : List Field)
+/-- Abstract declarations may use kinds beyond the signed V5 wire profile. -/
+class FieldKind (K : Type) where
+  ofWire : Wire.Kind → K
+  isBoolean : K → Prop
+
+instance : FieldKind Wire.Kind where
+  ofWire := id
+  isBoolean := fun _ => False
+
+@[simp] theorem wireKind_ofWire (kind : Wire.Kind) : (FieldKind.ofWire kind : Wire.Kind) = kind := rfl
+
+inductive LogicalKind where
+  | wire (kind : Wire.Kind)
+  | boolean
+  deriving DecidableEq, BEq, Repr
+
+instance : FieldKind LogicalKind where
+  ofWire := .wire
+  isBoolean := (· = .boolean)
+
+inductive Field (K : Type := Wire.Kind) where
+  | node (name : Option String) (nullable : Bool) (kind : K) (children : List (Field K))
   deriving BEq, Repr
 
 structure Schema where

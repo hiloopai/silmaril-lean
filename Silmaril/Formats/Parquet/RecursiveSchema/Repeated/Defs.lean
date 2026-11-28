@@ -112,10 +112,15 @@ def Field.leaves {K : Type} : Field K → List (Leaf K)
   | .list _ _ element => element.leaves
   | .leaf plan => [plan]
 
-def Field.arrow : Field → Arrow.RecursiveSchema.Field
-  | .group site children => .node (some site.name) site.nullable .struct (children.map Field.arrow)
-  | .list site _ element => .node (some site.name) site.nullable .list [element.arrow]
-  | .leaf plan => .node (some plan.site.name) plan.site.nullable plan.kind.arrow []
+def Field.arrowFor {K A : Type} [Arrow.RecursiveSchema.FieldKind A] (leafKind : K → A) :
+    Field K → Arrow.RecursiveSchema.Field A
+  | .group site children =>
+    .node (some site.name) site.nullable (Arrow.RecursiveSchema.FieldKind.ofWire .struct) (children.map (arrowFor leafKind))
+  | .list site _ element =>
+    .node (some site.name) site.nullable (Arrow.RecursiveSchema.FieldKind.ofWire .list) [element.arrowFor leafKind]
+  | .leaf plan => .node (some plan.site.name) plan.site.nullable (leafKind plan.kind) []
+
+def Field.arrow : Field → Arrow.RecursiveSchema.Field := Field.arrowFor Kind.arrow
 
 structure Context where
   path : List String := []

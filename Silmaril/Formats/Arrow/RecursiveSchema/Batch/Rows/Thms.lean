@@ -53,12 +53,18 @@ theorem validity_at {body : KBytes} {node : FieldNode} {buffer : Buffer}
     Body.validAt (Body.sliceBuffer body buffer) slot = some valid :=
   Proofs.Formats.Arrow.RecursiveSchema.Batch.Rows.validity_at wire selected
 
-theorem RowFits.length {fields : List Field} {row : Row} (fits : RowFits fields row) :
+/-- The original signed wire declaration cannot type a present Boolean. -/
+theorem CellFits.no_wire_boolean {field : Field} {flag : Bool}
+    (fits : CellFits field (some (.boolean flag))) : False := by
+  cases fits with
+  | boolean refused => exact refused
+
+theorem RowFits.length {K : Type} [FieldKind K] {fields : List (Field K)} {row : Row} (fits : RowFits fields row) :
     row.length = fields.length :=
   Proofs.Formats.Arrow.RecursiveSchema.Batch.Rows.row_length fits
 
 /-- Checked row typing applies to each original positional cell. -/
-theorem RowFits.cell_at {fields : List Field} {row : Row} (fits : RowFits fields row)
+theorem RowFits.cell_at {K : Type} [FieldKind K] {fields : List (Field K)} {row : Row} (fits : RowFits fields row)
     {index : Nat} (fieldBound : index < fields.length) (cellBound : index < row.length) :
     CellFits fields[index] row[index] :=
   Proofs.Formats.Arrow.RecursiveSchema.Batch.Rows.row_cell_at fits fieldBound cellBound

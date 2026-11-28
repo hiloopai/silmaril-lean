@@ -12,15 +12,15 @@ open Silmaril.Relational
 
 /-- Both the optional name and the exact recursive declaration round trip
 in their original positions. -/
-theorem declarations_signature (fields : List Field) :
+theorem declarations_signature {K : Type} (fields : List (Field K)) :
     declarations (signature fields) = fields.map (fun field => (fieldName field, field)) :=
   Proofs.Formats.Arrow.RecursiveSchema.Stream.Events.declarations_signature fields
 
-theorem eraseRow_ofRow {fields : List Field} {row : Batch.Rows.Row}
+theorem eraseRow_ofRow {K : Type} [FieldKind K] {fields : List (Field K)} {row : Batch.Rows.Row}
     (fits : Batch.Rows.RowFits fields row) : eraseRow (ofRow fields row fits) = row :=
   Proofs.Formats.Arrow.RecursiveSchema.Stream.Events.eraseRow_ofRow fits
 
-theorem eraseBatch_ofBatch (fields : List Field) (batch : Batch.Rows.Observation)
+theorem eraseBatch_ofBatch {K : Type} [FieldKind K] (fields : List (Field K)) (batch : Batch.Rows.Observation)
     (fits : ∀ row ∈ batch.rows, Batch.Rows.RowFits fields row)
     (count : batch.rows.length = batch.rowCount) :
     eraseBatch (ofBatch fields batch fits) = batch :=
@@ -73,24 +73,39 @@ theorem read_checked_eos {limits : Batch.Limits} {input : KBytes}
   Proofs.Formats.Arrow.RecursiveSchema.Stream.Events.read_checked_eos checked ending accepted
 
 /-- Projection preserves every batch count at any output width. -/
-theorem projectTrace_counts {source : Signature} {Failure : Type} (projection : Scan.Projection source)
-    (trace : Formats.Arrow.Events.Trace source Value Failure) :
+theorem projectTrace_counts {K : Type} [FieldKind K] {source : Signature K} {Failure : Type}
+    (projection : Scan.Projection source)
+    (trace : Formats.Arrow.Events.Trace source ValueFor Failure) :
     (projectTrace projection trace).batches.map (·.rowCount) = trace.batches.map (·.rowCount) :=
   Proofs.Formats.Arrow.RecursiveSchema.Stream.Events.projectTrace_counts projection trace
 
-theorem projectTrace_termination {source : Signature} {Failure : Type} (projection : Scan.Projection source)
-    (trace : Formats.Arrow.Events.Trace source Value Failure) : (projectTrace projection trace).termination = trace.termination := rfl
+theorem projectTrace_termination {K : Type} [FieldKind K] {source : Signature K} {Failure : Type}
+    (projection : Scan.Projection source)
+    (trace : Formats.Arrow.Events.Trace source ValueFor Failure) : (projectTrace projection trace).termination = trace.termination := rfl
 
-theorem projectTrace_rows {source : Signature} {Failure : Type} (projection : Scan.Projection source)
-    (trace : Formats.Arrow.Events.Trace source Value Failure) : (projectTrace projection trace).rows = projection.project trace.rows :=
+theorem projectTrace_rows {K : Type} [FieldKind K] {source : Signature K} {Failure : Type}
+    (projection : Scan.Projection source)
+    (trace : Formats.Arrow.Events.Trace source ValueFor Failure) : (projectTrace projection trace).rows = projection.project trace.rows :=
   Proofs.Formats.Arrow.RecursiveSchema.Stream.Events.projectTrace_rows projection trace
 
-theorem projectTrace_id {source : Signature} {Failure : Type} (trace : Formats.Arrow.Events.Trace source Value Failure) :
+theorem projectTrace_id {K : Type} [FieldKind K] {source : Signature K} {Failure : Type}
+    (trace : Formats.Arrow.Events.Trace source ValueFor Failure) :
     projectTrace (Scan.Projection.id source) trace = trace :=
   Proofs.Formats.Arrow.RecursiveSchema.Stream.Events.projectTrace_id trace
 
-theorem projectTrace_comp {source : Signature} {Failure : Type} (first : Scan.Projection source)
-    (second : Scan.Projection first.schema) (trace : Formats.Arrow.Events.Trace source Value Failure) :
+theorem project_id {K Failure : Type} [FieldKind K]
+    (stream : Arrow.Events.EventStream (Option String) (ValueFor (K := K)) Failure) :
+    project stream Scan.Projection.id = stream := by
+  cases stream with
+  | error cause => rfl
+  | ok result =>
+    obtain ⟨source, trace⟩ := result
+    simp only [project, Except.map, projectTrace_id]
+    rfl
+
+theorem projectTrace_comp {K : Type} [FieldKind K] {source : Signature K} {Failure : Type}
+    (first : Scan.Projection source)
+    (second : Scan.Projection first.schema) (trace : Formats.Arrow.Events.Trace source ValueFor Failure) :
     projectTrace (first.comp second) trace = projectTrace second (projectTrace first trace) :=
   Proofs.Formats.Arrow.RecursiveSchema.Stream.Events.projectTrace_comp first second trace
 

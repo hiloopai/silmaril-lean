@@ -179,6 +179,7 @@ private theorem cell_wire (shape : Shape) (depth rep base : Nat) (value : Cell) 
     | some value =>
       cases value with
       | struct fields => contradiction
+      | boolean value => contradiction
       | int32 word => contradiction
       | int64 word => contradiction
       | list cells =>

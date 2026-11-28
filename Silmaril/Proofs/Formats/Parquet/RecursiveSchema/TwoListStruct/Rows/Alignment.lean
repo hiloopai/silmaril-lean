@@ -243,7 +243,7 @@ private theorem projectCell_demand {layers : List TwoList.ListSite} {suffix : Li
       cases Option.some.inj done
       simp only [nest, ListPath.Rows.demand, cellDemand, List.length_cons, ih headRead,
         sumDemand_mapM (fun accepted => ih accepted) tailRead]
-    | some (.int32 _) | some (.int64 _) | some (.struct _) => contradiction
+    | some (.boolean _) | some (.int32 _) | some (.int64 _) | some (.struct _) => contradiction
 
 private theorem projectRow_demand {plan : Plan} {side : Side} {row projected : Row}
     (read : projectRow side plan.element.nullable row = some projected) :
@@ -261,7 +261,7 @@ private theorem projectRow_demand {plan : Plan} {side : Side} {row projected : R
       | true =>
         simp only [suffix, optional, ↓reduceIte]
         match cell with
-        | none | some (.int32 _) | some (.int64 _) | some (.list _) |
+        | none | some (.boolean _) | some (.int32 _) | some (.int64 _) | some (.list _) |
             some (.struct []) | some (.struct [_]) | some (.struct (_ :: _ :: _)) => rfl
     exact projectCell_demand (layers := [plan.outer, plan.inner]) (suffix := suffix) unit decoded
   | [] | _ :: _ :: _ => contradiction

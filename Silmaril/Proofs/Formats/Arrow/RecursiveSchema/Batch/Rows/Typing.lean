@@ -7,6 +7,8 @@ import Silmaril.Formats.Arrow.RecursiveSchema.Batch.Semantics.Thms
 
 namespace Silmaril.Proofs.Formats.Arrow.RecursiveSchema.Batch.Rows
 
+open Silmaril.Formats.Arrow.RecursiveSchema (FieldKind)
+
 open Silmaril.Formats.Arrow.RecursiveSchema (Field)
 open Silmaril.Formats.Arrow.RecursiveSchema.Batch.Rows
 open Silmaril.Formats.Arrow.RecursiveSchema.Batch.Semantics (Column ColumnWire ColumnsWire)
@@ -104,7 +106,7 @@ theorem cells_typed {body : KBytes} {visible fields layouts columns row slot}
   · rw [List.forall₂_map_left_iff]
     exact boundColumns physical
 
-theorem row_length {fields : List Field} {row : Row} (fits : RowFits fields row) :
+theorem row_length {K : Type} [FieldKind K] {fields : List (Field K)} {row : Row} (fits : RowFits fields row) :
     row.length = fields.length := by
   induction fields generalizing row with
   | nil => cases fits; rfl
@@ -112,7 +114,7 @@ theorem row_length {fields : List Field} {row : Row} (fits : RowFits fields row)
     cases fits with
     | cons _ tail => simp [ih tail]
 
-theorem row_cell_at {fields : List Field} {row : Row} (fits : RowFits fields row)
+theorem row_cell_at {K : Type} [FieldKind K] {fields : List (Field K)} {row : Row} (fits : RowFits fields row)
     {index : Nat} (fieldBound : index < fields.length) (cellBound : index < row.length) :
     CellFits fields[index] row[index] := by
   induction fields generalizing row index with

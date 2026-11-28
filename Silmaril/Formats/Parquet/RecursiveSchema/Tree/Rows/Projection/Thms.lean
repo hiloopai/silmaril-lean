@@ -5,9 +5,22 @@ import Silmaril.Proofs.Formats.Parquet.RecursiveSchema.Tree.Rows.Typing
 
 namespace Silmaril.Formats.Parquet.RecursiveSchema.Tree.Rows.Projection
 
-open Arrow.RecursiveSchema.Batch.Rows (Row RowFits)
+open Arrow.RecursiveSchema.Batch.Rows (Row RowFits CellFits Value)
+open Arrow.RecursiveSchema (FieldKind)
 
 public section
+
+theorem traceFor_typed {K A Payload : Type} [FieldKind A]
+    (model : Occurrences.Cells K Payload Value) (leafKind : K → A)
+    (leafFits : ∀ (plan : Repeated.Leaf K) value,
+      (model.write plan.kind (some value)).isSome = true →
+      CellFits ((Repeated.Field.leaf plan).arrowFor leafKind) (some value))
+    (structs : model.structCells = Value.structCells) (lists : model.listCells = Value.listCells)
+    {widths : Array Nat} {fieldCount depth : Nat} {schema : List (Repeated.Field K)}
+    {rows : List Row} {out : Traces Payload}
+    (accepted : traceFor model widths fieldCount depth schema rows = some out) :
+    ∀ row ∈ rows, RowFits (schema.map (Repeated.Field.arrowFor leafKind)) row :=
+  Proofs.Formats.Parquet.RecursiveSchema.Tree.Rows.traceFor_typed model leafKind leafFits structs lists accepted
 
 /-- An accepted physical projection certifies the recursive Arrow cells
 against the same schema from which it derives the signed leaf traces. -/

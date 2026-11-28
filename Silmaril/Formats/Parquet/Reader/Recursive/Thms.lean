@@ -7,14 +7,14 @@ import Silmaril.Proofs.Formats.Parquet.Reader.Recursive.Selection
 
 namespace Silmaril.Formats.Parquet.Reader.Recursive
 
-open Arrow.RecursiveSchema (Field Schema)
+open Arrow.RecursiveSchema (Field FieldKind Schema)
 open Arrow.RecursiveSchema.Batch.Rows (Observation)
 open Arrow.RecursiveSchema.Stream.Events (Signature declarations fieldName eraseBatch projectTrace)
 
 public section
 
-theorem Groups.events_wire {fields : List Field} {Group Failure Error : Type}
-    {groups : Groups fields Group Failure Error} {events : Σ source : Signature, Trace source Error}
+theorem Groups.events_wire {K : Type} [FieldKind K] {fields : List (Field K)} {Group Failure Error : Type}
+    {groups : Groups fields Group Failure Error} {events : Σ source : Signature K, Trace source Error}
     (accepted : groups.events = .ok events) : Wire groups events.1 events.2 :=
   Proofs.Formats.Parquet.Reader.Recursive.events_wire accepted
 
@@ -41,7 +41,8 @@ theorem Prefix.complete {Group Failure Error : Type}
     terminal = .eos ↔ order.mapM readGroup = .ok batches :=
   Proofs.Formats.Parquet.Reader.Recursive.prefix_complete witness
 
-theorem Groups.events_eq_of_complete {Group Failure Error : Type} {leftFields rightFields : List Field}
+theorem Groups.events_eq_of_complete {K Group Failure Error : Type} [FieldKind K]
+    {leftFields rightFields : List (Field K)}
     {left : Groups leftFields Group Failure Error} {right : Groups rightFields Group Failure Error}
     {batches : List Observation} (fields : leftFields = rightFields) (order : left.order = right.order)
     (before : left.order.mapM left.readGroup = .ok batches)

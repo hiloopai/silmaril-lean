@@ -48,7 +48,7 @@ def readProjected (schemaLimits : Snapshot.Limits) (limits : Rows.Limits) (input
 
 /-- Project a logical observation by source position, retaining the explicit
 row count and one zero-width row per input row at width zero. -/
-def projectObservation {source : Signature} (selection : Scan.Projection source)
+def projectObservation {K : Type} {source : Signature K} (selection : Scan.Projection source)
     (batch : Observation) : Observation :=
   ⟨batch.rowCount, batch.rows.map fun row =>
     List.ofFn fun i => row[(selection.index i).val]?.getD none⟩

@@ -8,20 +8,20 @@ namespace Silmaril.Proofs.Formats.Parquet.Reader.Recursive
 
 open Silmaril.Formats
 open Parquet.Reader.Recursive
-open Arrow.RecursiveSchema (Field)
+open Arrow.RecursiveSchema (Field FieldKind)
 open Arrow.RecursiveSchema.Batch.Rows (Observation RowFits)
 open Arrow.RecursiveSchema.Stream.Events
   (Signature Value signature declarations_signature rowsOfBatch eraseBatch eraseBatch_ofBatch ofBatch)
 open Silmaril.Relational (AlignedColumns)
 
-public theorem group_error {fields : List Field} {Failure Error : Type} {report : Failure → Error}
+public theorem group_error {K : Type} [FieldKind K] {fields : List (Field K)} {Failure Error : Type} {report : Failure → Error}
     {result : Except Failure Observation} {cause : Failure}
     {typed : ∀ batch, result = .ok batch → ∀ row ∈ batch.rows, RowFits fields row}
     (failed : result = .error cause) : groupRows report result typed = .error (report cause) := by
   cases failed
   rfl
 
-public theorem group_ok {fields : List Field} {Failure Error : Type} {report : Failure → Error}
+public theorem group_ok {K : Type} [FieldKind K] {fields : List (Field K)} {Failure Error : Type} {report : Failure → Error}
     {result : Except Failure Observation} {batch : Observation}
     {typed : ∀ batch, result = .ok batch → ∀ row ∈ batch.rows, RowFits fields row}
     (accepted : result = .ok batch) :
@@ -29,7 +29,7 @@ public theorem group_ok {fields : List Field} {Failure Error : Type} {report : F
   cases accepted
   rfl
 
-private theorem denote_wire {fields : List Field} {Group Failure Error : Type}
+private theorem denote_wire {K : Type} [FieldKind K] {fields : List (Field K)} {Group Failure Error : Type}
     (groups : Groups fields Group Failure Error) (order : List Group) :
     let observed := Parquet.Reader.denoteGroups groups.toReader.readGroup order
     Prefix groups.readGroup groups.report order
@@ -53,8 +53,8 @@ private theorem denote_wire {fields : List Field} {Group Failure Error : Type}
       rw [eraseBatch_ofBatch _ _ _ checked.1]
       exact .more original ih
 
-public theorem events_wire {fields : List Field} {Group Failure Error : Type}
-    {groups : Groups fields Group Failure Error} {events : Σ source : Signature, Trace source Error}
+public theorem events_wire {K : Type} [FieldKind K] {fields : List (Field K)} {Group Failure Error : Type}
+    {groups : Groups fields Group Failure Error} {events : Σ source : Signature K, Trace source Error}
     (accepted : groups.events = .ok events) : Wire groups events.1 events.2 := by
   unfold Groups.events at accepted
   rw [Parquet.Reader.readAll_opened] at accepted

@@ -154,12 +154,8 @@ def signedCells : Cells RecursiveSchema.Kind Word Value where
   write := signedWord
   struct := .struct
   list := .list
-  structCells
-    | .struct children => some children
-    | _ => none
-  listCells
-    | .list elements => some elements
-    | _ => none
+  structCells := Arrow.RecursiveSchema.Batch.Rows.Value.structCells
+  listCells := Arrow.RecursiveSchema.Batch.Rows.Value.listCells
 
 end
 

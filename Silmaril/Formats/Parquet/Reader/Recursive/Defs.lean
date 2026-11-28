@@ -8,37 +8,39 @@ public import Silmaril.Formats.Arrow.RecursiveSchema.Stream.Events.Defs
 namespace Silmaril.Formats.Parquet.Reader.Recursive
 
 open Silmaril.Relational
-open Arrow.RecursiveSchema (Field)
+open Arrow.RecursiveSchema (Field FieldKind)
+open Arrow.RecursiveSchema.Wire (Kind)
 open Arrow.RecursiveSchema.Batch.Rows (Observation RowFits)
-open Arrow.RecursiveSchema.Stream.Events (Signature Value signature declarations fieldName rowsOfBatch eraseBatch)
+open Arrow.RecursiveSchema.Stream.Events (Signature ValueFor signature declarations fieldName rowsOfBatch eraseBatch)
 
 @[expose] public section
 
-abbrev Trace (source : Signature) (Error : Type) := Arrow.Events.Trace source Value Error
-abbrev EventStream (Error : Type) := Arrow.Events.EventStream (Option String) Value Error
+abbrev Trace {K : Type} [FieldKind K] (source : Signature K) (Error : Type) := Arrow.Events.Trace source ValueFor Error
+abbrev EventStream (Error : Type) (K : Type := Kind) [FieldKind K] :=
+  Arrow.Events.EventStream (Option String) (ValueFor (K := K)) Error
 
-structure Groups (fields : List Field) (Group Failure Error : Type) where
+structure Groups {K : Type} [FieldKind K] (fields : List (Field K)) (Group Failure Error : Type) where
   order : List Group
   readGroup : Group → Except Failure Observation
   report : Group → Failure → Error
   checked : ∀ {group batch}, readGroup group = .ok batch →
     batch.rows.length = batch.rowCount ∧ ∀ row ∈ batch.rows, RowFits fields row
 
-def groupRows {fields : List Field} {Failure Error : Type} (report : Failure → Error)
+def groupRows {K : Type} [FieldKind K] {fields : List (Field K)} {Failure Error : Type} (report : Failure → Error)
     (result : Except Failure Observation)
     (typed : ∀ batch, result = .ok batch → ∀ row ∈ batch.rows, RowFits fields row) :
-    Except Error (Reader.RowGroup (signature fields) Value) :=
+    Except Error (Reader.RowGroup (signature fields) ValueFor) :=
   match result with
   | .error cause => .error (report cause)
   | .ok batch => .ok (rowsOfBatch fields batch (typed batch rfl))
 
-def Groups.toReader {fields : List Field} {Group Failure Error : Type}
-    (groups : Groups fields Group Failure Error) : Reader.Source Group (signature fields) Value Error :=
+def Groups.toReader {K : Type} [FieldKind K] {fields : List (Field K)} {Group Failure Error : Type}
+    (groups : Groups fields Group Failure Error) : Reader.Source Group (signature fields) ValueFor Error :=
   ⟨groups.order, fun group => groupRows (groups.report group) (groups.readGroup group)
     (fun _ decoded => (groups.checked decoded).2), fun _ => .ok ()⟩
 
-def Groups.events {fields : List Field} {Group Failure Error : Type}
-    (groups : Groups fields Group Failure Error) : EventStream Error :=
+def Groups.events {K : Type} [FieldKind K] {fields : List (Field K)} {Group Failure Error : Type}
+    (groups : Groups fields Group Failure Error) : EventStream Error K :=
   Reader.readAll (.ok ⟨signature fields, groups.toReader⟩)
 
 /-- Each successful group contributes its full observation. The first
@@ -55,8 +57,8 @@ inductive Prefix {Group Failure Error : Type} (readGroup : Group → Except Fail
       Prefix readGroup report rest batches terminal →
       Prefix readGroup report (group :: rest) (batch :: batches) terminal
 
-structure Wire {fields : List Field} {Group Failure Error : Type}
-    (groups : Groups fields Group Failure Error) (source : Signature) (events : Trace source Error) : Prop where
+structure Wire {K : Type} [FieldKind K] {fields : List (Field K)} {Group Failure Error : Type}
+    (groups : Groups fields Group Failure Error) (source : Signature K) (events : Trace source Error) : Prop where
   fieldsExact : declarations source = fields.map (fun field => (fieldName field, field))
   completed : Prefix groups.readGroup groups.report groups.order (events.batches.map eraseBatch) events.termination
 

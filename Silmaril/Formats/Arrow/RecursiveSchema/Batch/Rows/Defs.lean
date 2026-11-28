@@ -10,6 +10,7 @@ namespace Silmaril.Formats.Arrow.RecursiveSchema.Batch.Rows
 @[expose] public section
 
 inductive Value where
+  | boolean (value : Bool)
   | int32 (word : Int32)
   | int64 (word : Int64)
   | struct (fields : List (Option Value))
@@ -18,6 +19,14 @@ inductive Value where
 
 abbrev Cell := Option Value
 abbrev Row := List Cell
+
+def Value.structCells : Value → Option Row
+  | .struct fields => some fields
+  | _ => none
+
+def Value.listCells : Value → Option Row
+  | .list elements => some elements
+  | _ => none
 
 structure Observation where
   rowCount : Nat
@@ -151,21 +160,24 @@ end
 
 mutual
 
-inductive CellFits : Field → Cell → Prop where
+inductive CellFits {K : Type} [FieldKind K] : Field K → Cell → Prop where
   | null {name kind children} :
       CellFits (.node name true kind children) none
+  | boolean {name nullable kind value} :
+      FieldKind.isBoolean kind →
+      CellFits (.node name nullable kind []) (some (.boolean value))
   | int32 {name nullable children word} :
-      CellFits (.node name nullable .int32 children) (some (.int32 word))
+      CellFits (.node name nullable (FieldKind.ofWire .int32) children) (some (.int32 word))
   | int64 {name nullable children word} :
-      CellFits (.node name nullable .int64 children) (some (.int64 word))
+      CellFits (.node name nullable (FieldKind.ofWire .int64) children) (some (.int64 word))
   | struct {name nullable children fields} :
       RowFits children fields →
-      CellFits (.node name nullable .struct children) (some (.struct fields))
+      CellFits (.node name nullable (FieldKind.ofWire .struct) children) (some (.struct fields))
   | list {name nullable child elements} :
       RowFits (List.replicate elements.length child) elements →
-      CellFits (.node name nullable .list [child]) (some (.list elements))
+      CellFits (.node name nullable (FieldKind.ofWire .list) [child]) (some (.list elements))
 
-inductive RowFits : List Field → Row → Prop where
+inductive RowFits {K : Type} [FieldKind K] : List (Field K) → Row → Prop where
   | nil : RowFits [] []
   | cons {field fields cell cells} :
       CellFits field cell →

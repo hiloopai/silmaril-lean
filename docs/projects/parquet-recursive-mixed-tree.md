@@ -88,3 +88,44 @@ lake build --wfail +Silmaril.Formats.Parquet.RecursiveSchema.Tree.Mixed.Rows.Thm
 lake env lean -DautoImplicit=false -DwarningAsError=true scripts/parquet-recursive-mixed-rows-oracle/Axioms.lean
 python3 scripts/parquet-recursive-mixed-rows-oracle/check.py
 ~~~
+
+## Recursive Arrow Events
+
+`Mixed.Rows.Events.read` opens the same mixed Tree declaration and
+publishes the checked groups through the common recursive Arrow
+Events reader. Recursive fields keep their names, order, nullability
+and children. The abstract kind includes Boolean alongside the
+original signed and container kinds. The shared logical value stores
+a Boolean as `Bool`, so a present `false` remains distinct from null.
+The signed V5 wire declaration still uses its original kind and
+cannot type a present Boolean. This slice has no binary IPC adapter
+for the mixed declaration.
+
+Each completed batch erases to the exact checked native group
+observation at its original ordinal. The group carries the original
+per-leaf wire witnesses and exact reprojection from the native
+mixed reader. A physical zero-row group emits a batch of length zero.
+A schema-only file yields the declaration followed by EOS. A reached
+group failure ends the stream with its original leaf or join cause and
+the exact preceding batches.
+
+`readProjected` applies the existing positional Arrow projection after
+the native reads. Reordering and duplicate positions give exactly those
+declared fields and cells in the requested order. An empty selection
+retains each batch's row count. The common `EventStream.Equivalent`
+still compares declarations, flattened ordered rows and termination.
+The batch-level wire theorem also retains original group boundaries.
+
+The Events oracle reuses the genuine V1 and V2 inputs and both pinned
+late refusals. PyArrow provides the declarations and ordered rows for
+six views. A genuine schema-only carrier and a labeled V2 reframe with
+a physical zero-row group exercise the two empty cases. PyArrow's
+zero-row writer output for this schema has no pages, so the reframe
+uses an explicit zero-slot page per column.
+[Events fixture pins](../../scripts/parquet-recursive-mixed-events-oracle/fixtures.json)
+
+~~~sh
+lake build --wfail +Silmaril.Formats.Parquet.RecursiveSchema.Tree.Mixed.Rows.Events.Thms
+lake env lean -DautoImplicit=false -DwarningAsError=true scripts/parquet-recursive-mixed-events-oracle/Axioms.lean
+python3 scripts/parquet-recursive-mixed-events-oracle/check.py
+~~~

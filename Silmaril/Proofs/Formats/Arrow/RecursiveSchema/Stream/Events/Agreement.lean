@@ -10,22 +10,23 @@ import Silmaril.Semantics.Relational.Table.Thms
 namespace Silmaril.Proofs.Formats.Arrow.RecursiveSchema.Stream.Events
 
 open Silmaril.Relational
+open Silmaril.Formats.Arrow.RecursiveSchema (FieldKind)
 open Silmaril.Formats.Arrow.RecursiveSchema (Field)
 open Silmaril.Formats.Arrow.RecursiveSchema.Stream.Events
 
-theorem declarations_signature (fields : List Field) :
+theorem declarations_signature {K : Type} (fields : List (Field K)) :
     declarations (signature fields) = fields.map (fun field => (fieldName field, field)) := by
   apply List.ext_getElem
   · simp [declarations, signature]
   · intro index left right
     simp [declarations, signature]
 
-private theorem erase_cell {field : Field} {raw : Formats.Arrow.RecursiveSchema.Batch.Rows.Cell}
+private theorem erase_cell {K : Type} [FieldKind K] {field : Field K} {raw : Formats.Arrow.RecursiveSchema.Batch.Rows.Cell}
     (fits : Formats.Arrow.RecursiveSchema.Batch.Rows.CellFits field raw) :
     (cell field raw fits).map Subtype.val = raw := by
   cases raw <;> rfl
 
-theorem eraseRow_ofRow {fields : List Field} {row : Formats.Arrow.RecursiveSchema.Batch.Rows.Row}
+theorem eraseRow_ofRow {K : Type} [FieldKind K] {fields : List (Field K)} {row : Formats.Arrow.RecursiveSchema.Batch.Rows.Row}
     (fits : Formats.Arrow.RecursiveSchema.Batch.Rows.RowFits fields row) :
     eraseRow (ofRow fields row fits) = row := by
   apply List.ext_getElem
@@ -34,7 +35,7 @@ theorem eraseRow_ofRow {fields : List Field} {row : Formats.Arrow.RecursiveSchem
     simp only [eraseRow, List.getElem_ofFn, ofRow, List.getElem_toArray]
     exact erase_cell _
 
-theorem eraseBatch_ofBatch (fields : List Field) (batch : Formats.Arrow.RecursiveSchema.Batch.Rows.Observation)
+theorem eraseBatch_ofBatch {K : Type} [FieldKind K] (fields : List (Field K)) (batch : Formats.Arrow.RecursiveSchema.Batch.Rows.Observation)
     (fits : ∀ row ∈ batch.rows, Formats.Arrow.RecursiveSchema.Batch.Rows.RowFits fields row)
     (count : batch.rows.length = batch.rowCount) :
     eraseBatch (ofBatch fields batch fits) = batch := by

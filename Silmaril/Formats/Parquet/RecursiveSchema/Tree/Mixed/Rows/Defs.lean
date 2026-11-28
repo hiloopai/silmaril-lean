@@ -17,21 +17,11 @@ inductive Payload where
   | signed (word : Word)
   deriving DecidableEq, Repr
 
-inductive Value where
-  | boolean (value : Bool)
-  | int32 (value : Int32)
-  | int64 (value : Int64)
-  | struct (children : List (Option Value))
-  | list (elements : List (Option Value))
-  deriving BEq, Repr
+abbrev Value := Arrow.RecursiveSchema.Batch.Rows.Value
+abbrev Cell := Arrow.RecursiveSchema.Batch.Rows.Cell
+abbrev Row := Arrow.RecursiveSchema.Batch.Rows.Row
+abbrev Observation := Arrow.RecursiveSchema.Batch.Rows.Observation
 
-abbrev Cell := Option Value
-abbrev Row := List Cell
-
-structure Observation where
-  rowCount : Nat
-  rows : List Row
-  deriving BEq, Repr
 
 def cells : Occurrences.Cells Kind Payload Value where
   read
@@ -46,12 +36,8 @@ def cells : Occurrences.Cells Kind Payload Value where
     | _, _ => none
   struct := .struct
   list := .list
-  structCells
-    | .struct children => some children
-    | _ => none
-  listCells
-    | .list elements => some elements
-    | _ => none
+  structCells := Arrow.RecursiveSchema.Batch.Rows.Value.structCells
+  listCells := Arrow.RecursiveSchema.Batch.Rows.Value.listCells
 
 def signedAtom (atom : Atom) : Atom Payload :=
   ⟨atom.repetition, atom.definition, atom.word.map .signed⟩

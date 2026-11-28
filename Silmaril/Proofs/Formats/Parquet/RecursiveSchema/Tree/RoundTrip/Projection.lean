@@ -61,14 +61,14 @@ private theorem cell_more {State : Type} (push : Push State) (widths : Array Nat
         cases value with
         | none => simpa only [cell, cellFor] using success
         | some value =>
-          cases value <;> simp only [cell, cellFor, Occurrences.signedCells, bind, Option.bind] at success ⊢
+          cases value <;> simp only [cell, cellFor, Occurrences.signedCells, Arrow.RecursiveSchema.Batch.Rows.Value.structCells, bind, Option.bind] at success ⊢
           any_goals contradiction
           exact fields_agree (fun _ _ _ _ _ read => ih inside read) success
       | list site wrapper element =>
         cases value with
         | none => simpa only [cell, cellFor] using success
         | some value =>
-          cases value <;> simp only [cell, cellFor, Occurrences.signedCells, bind, Option.bind] at success ⊢
+          cases value <;> simp only [cell, cellFor, Occurrences.signedCells, Arrow.RecursiveSchema.Batch.Rows.Value.listCells, bind, Option.bind] at success ⊢
           any_goals contradiction
           rename_i values
           cases values with

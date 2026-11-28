@@ -39,6 +39,14 @@ theorem project_exact {limits : Snapshot.Limits} {snapshot : Snapshot.Checked} {
         some ((result.input.leaves.map fun leaf => originalAtoms leaf.bound.carrier leaf.observation).toArray) :=
   Proofs.Formats.Parquet.RecursiveSchema.Tree.Mixed.Rows.project_exact result
 
+theorem readGroup_checked {schemaLimits : Snapshot.Limits} {snapshot : Snapshot.Checked}
+    {limits : Tree.Rows.Limits} {compiled : Compiled schemaLimits snapshot} {group : Nat} {batch : Observation}
+    (accepted : readGroup compiled limits group = .ok batch) :
+    ∃ result, readGroupChecked compiled limits group = .ok result ∧ result.observation = batch := by
+  unfold readGroup at accepted
+  cases result : readGroupChecked compiled limits group <;> simp [result, Except.map] at accepted
+  exact ⟨_, rfl, accepted⟩
+
 theorem Checked.order {limits : Snapshot.Limits} {snapshot : Snapshot.Checked} {group : Nat}
     {compiled : Compiled limits snapshot} {caps : Tree.Rows.Limits} (result : Checked compiled caps group) :
     result.input.leaves.map CheckedLeaf.column = List.range compiled.leaves.size :=

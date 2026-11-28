@@ -47,14 +47,14 @@ theorem SourceWire.failure {schemaLimits : Snapshot.Limits} {snapshot : Snapshot
   Proofs.Formats.Parquet.RecursiveSchema.Tree.Rows.Events.SourceWire.failure wire failed
 
 /-- Column selection and selection of erased logical row positions give the same batch. -/
-theorem erase_projectColumns {source : Signature} (selection : Scan.Projection source)
+theorem erase_projectColumns {K : Type} [Arrow.RecursiveSchema.FieldKind K] {source : Signature K} (selection : Scan.Projection source)
     (batch : BatchEvent source) : eraseBatch (selection.projectColumns batch) =
       projectObservation selection (eraseBatch batch) :=
   Proofs.Formats.Parquet.RecursiveSchema.Tree.Rows.Events.erase_projectColumns selection batch
 
 /-- Selection preserves batch boundaries and produces the exact ordered logical views. -/
-theorem projected_observations {source : Signature} {Failure : Type} (selection : Scan.Projection source)
-    (events : Arrow.Events.Trace source Arrow.RecursiveSchema.Stream.Events.Value Failure) :
+theorem projected_observations {K : Type} [Arrow.RecursiveSchema.FieldKind K] {source : Signature K} {Failure : Type} (selection : Scan.Projection source)
+    (events : Arrow.Events.Trace source Arrow.RecursiveSchema.Stream.Events.ValueFor Failure) :
     (projectTrace selection events).batches.map eraseBatch =
       (events.batches.map eraseBatch).map (projectObservation selection) :=
   Proofs.Formats.Parquet.RecursiveSchema.Tree.Rows.Events.projected_observations selection events

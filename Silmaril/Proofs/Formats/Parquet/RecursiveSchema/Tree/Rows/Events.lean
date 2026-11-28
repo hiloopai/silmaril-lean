@@ -52,8 +52,8 @@ public theorem SourceWire.failure {schemaLimits : Snapshot.Limits} {snapshot : S
     simp [decoded, Except.map] at reached
     exact congrArg Except.error reached
 
-private theorem erase_projectRow {source : Signature} (selection : Scan.Projection source)
-    (row : Scan.Row source Arrow.RecursiveSchema.Stream.Events.Value) :
+private theorem erase_projectRow {K : Type} [Arrow.RecursiveSchema.FieldKind K] {source : Signature K} (selection : Scan.Projection source)
+    (row : Scan.Row source Arrow.RecursiveSchema.Stream.Events.ValueFor) :
     eraseRow (selection.projectRow row) =
       List.ofFn (fun i => (eraseRow row)[(selection.index i).val]?.getD none) := by
   unfold eraseRow
@@ -62,7 +62,7 @@ private theorem erase_projectRow {source : Signature} (selection : Scan.Projecti
   rw [List.getElem?_ofFn, dite_eq_left (selection.index i).isLt]
   rfl
 
-public theorem erase_projectColumns {source : Signature} (selection : Scan.Projection source)
+public theorem erase_projectColumns {K : Type} [Arrow.RecursiveSchema.FieldKind K] {source : Signature K} (selection : Scan.Projection source)
     (batch : BatchEvent source) : eraseBatch (selection.projectColumns batch) =
       projectObservation selection (eraseBatch batch) := by
   have rows : (selection.projectColumns batch).toRows = selection.project batch.toRows :=
@@ -70,8 +70,8 @@ public theorem erase_projectColumns {source : Signature} (selection : Scan.Proje
   simp only [eraseBatch, projectObservation, Scan.Projection.rowCount_projectColumns,
     rows, Scan.Projection.project, List.map_map, Function.comp_def, erase_projectRow]
 
-public theorem projected_observations {source : Signature} {Failure : Type} (selection : Scan.Projection source)
-    (events : Arrow.Events.Trace source Arrow.RecursiveSchema.Stream.Events.Value Failure) :
+public theorem projected_observations {K : Type} [Arrow.RecursiveSchema.FieldKind K] {source : Signature K} {Failure : Type} (selection : Scan.Projection source)
+    (events : Arrow.Events.Trace source Arrow.RecursiveSchema.Stream.Events.ValueFor Failure) :
     (projectTrace selection events).batches.map eraseBatch =
       (events.batches.map eraseBatch).map (projectObservation selection) := by
   simp only [projectTrace, List.map_map, Function.comp_def, erase_projectColumns]

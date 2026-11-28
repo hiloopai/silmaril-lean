@@ -5,7 +5,7 @@ public import Silmaril.Formats.Arrow.Events.Defs
 import Silmaril.Formats.Arrow.RecursiveSchema.Stream.Thms
 import Silmaril.Formats.Arrow.RecursiveSchema.Batch.Rows.Thms
 
-/-! Positional typed Arrow Events for the checked recursive V5 stream. -/
+/-! Positional recursive Arrow Events and their checked signed V5 adapter. -/
 
 namespace Silmaril.Formats.Arrow.RecursiveSchema.Stream.Events
 
@@ -13,31 +13,34 @@ namespace Silmaril.Formats.Arrow.RecursiveSchema.Stream.Events
 
 open Silmaril.Relational
 
-abbrev Value (field : Field) := {value : Batch.Rows.Value // Batch.Rows.CellFits field (some value)}
-abbrev Signature := Scan.Schema (Option String) Field
+abbrev ValueFor {K : Type} [FieldKind K] (field : Field K) :=
+  {value : Batch.Rows.Value // Batch.Rows.CellFits field (some value)}
+abbrev Value := ValueFor (K := Wire.Kind)
+abbrev Signature (K : Type := Wire.Kind) := Scan.Schema (Option String) (Field K)
 abbrev EventStream := Arrow.Events.EventStream (Option String) Value Stream.Error
-abbrev BatchEvent (signature : Signature) := Arrow.Events.Batch signature Value
+abbrev BatchEvent {K : Type} [FieldKind K] (signature : Signature K) := Arrow.Events.Batch signature ValueFor
 abbrev Trace (signature : Signature) := Arrow.Events.Trace signature Value Stream.Error
 
-def fieldName : Field → Option String
+def fieldName {K : Type} : Field K → Option String
   | .node name _ _ _ => name
 
 /-- Each original declaration occupies its own position, including absent,
 empty and repeated names. The full recursive declaration is the type index. -/
-def signature (fields : List Field) : Signature :=
+def signature {K : Type} (fields : List (Field K)) : Signature K :=
   let fields := fields.toArray
   ⟨fields.size, fun i => let field := fields[i]; (fieldName field, field)⟩
 
-def declarations (source : Signature) : List (Option String × Field) :=
+def declarations {K : Type} (source : Signature K) : List (Option String × Field K) :=
   List.ofFn source.kind
 
-def cell (field : Field) : (raw : Batch.Rows.Cell) →
-    Batch.Rows.CellFits field raw → Option (Value field)
+def cell {K : Type} [FieldKind K] (field : Field K) : (raw : Batch.Rows.Cell) →
+    Batch.Rows.CellFits field raw → Option (ValueFor field)
   | none, _ => none
   | some present, checked => some ⟨present, checked⟩
 
-def ofRow (fields : List Field) (row : Batch.Rows.Row) (fits : Batch.Rows.RowFits fields row) :
-    Scan.Row (signature fields) Value :=
+def ofRow {K : Type} [FieldKind K] (fields : List (Field K)) (row : Batch.Rows.Row)
+    (fits : Batch.Rows.RowFits fields row) :
+    Scan.Row (signature fields) ValueFor :=
   let cells := row.toArray
   fun i =>
     have fieldBound : i.val < fields.length := by simpa [signature] using i.isLt
@@ -46,20 +49,20 @@ def ofRow (fields : List Field) (row : Batch.Rows.Row) (fits : Batch.Rows.RowFit
     cell ((signature fields).kind i).2 raw (by
       simpa [signature, raw, cells] using fits.cell_at fieldBound bound)
 
-def eraseRow {source : Signature} (row : Scan.Row source Value) : Batch.Rows.Row :=
+def eraseRow {K : Type} [FieldKind K] {source : Signature K} (row : Scan.Row source ValueFor) : Batch.Rows.Row :=
   List.ofFn fun i => (row i).map Subtype.val
 
-def rowsOfBatch (fields : List Field) (batch : Batch.Rows.Observation)
+def rowsOfBatch {K : Type} [FieldKind K] (fields : List (Field K)) (batch : Batch.Rows.Observation)
     (fits : ∀ row ∈ batch.rows, Batch.Rows.RowFits fields row) :
-    Scan.Table (signature fields) Value :=
+    Scan.Table (signature fields) ValueFor :=
   batch.rows.attach.map fun row => ofRow fields row.val (fits _ row.property)
 
 /-- Use the shared transposition, which preserves the row count at width zero. -/
-def ofBatch (fields : List Field) (batch : Batch.Rows.Observation)
+def ofBatch {K : Type} [FieldKind K] (fields : List (Field K)) (batch : Batch.Rows.Observation)
     (fits : ∀ row ∈ batch.rows, Batch.Rows.RowFits fields row) : BatchEvent (signature fields) :=
   AlignedColumns.ofRows (rowsOfBatch fields batch fits)
 
-def eraseBatch {source : Signature} (event : BatchEvent source) : Batch.Rows.Observation :=
+def eraseBatch {K : Type} [FieldKind K] {source : Signature K} (event : BatchEvent source) : Batch.Rows.Observation :=
   ⟨event.rowCount, event.toRows.map eraseRow⟩
 
 def terminal : Stream.End → Arrow.Events.Termination Stream.Error
@@ -83,14 +86,16 @@ def read (limits : Batch.Limits) (input : KBytes) : EventStream :=
 
 /-- Logical positional projection of validated recursive events, with
 the original error type and terminal outcome. -/
-def projectTrace {source : Signature} {Failure : Type} (projection : Scan.Projection source)
-    (trace : Arrow.Events.Trace source Value Failure) :
-    Arrow.Events.Trace projection.schema Value Failure :=
+def projectTrace {K : Type} [FieldKind K] {source : Signature K} {Failure : Type}
+    (projection : Scan.Projection source)
+    (trace : Arrow.Events.Trace source ValueFor Failure) :
+    Arrow.Events.Trace projection.schema ValueFor Failure :=
   ⟨trace.batches.map projection.projectColumns, trace.termination⟩
 
-def project {Failure : Type} (stream : Arrow.Events.EventStream (Option String) Value Failure)
-    (projection : (source : Signature) → Scan.Projection source) :
-    Arrow.Events.EventStream (Option String) Value Failure :=
+def project {K Failure : Type} [FieldKind K]
+    (stream : Arrow.Events.EventStream (Option String) (ValueFor (K := K)) Failure)
+    (projection : (source : Signature K) → Scan.Projection source) :
+    Arrow.Events.EventStream (Option String) (ValueFor (K := K)) Failure :=
   stream.map fun ⟨source, trace⟩ => ⟨(projection source).schema, projectTrace (projection source) trace⟩
 
 def readProjected (limits : Batch.Limits) (input : KBytes)

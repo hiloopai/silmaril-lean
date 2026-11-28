@@ -36,20 +36,20 @@ private theorem field_eq {lr rr : ThriftCompact.Traversal.Reader} {ls rs : Array
     left = right ∧ stopL = stopR := by
   cases first with
   | leaf _ _ _ _ _ _ =>
-    cases second <;> simp [Field.arrow, not_struct, not_list] at arrow
+    cases second <;> simp [Field.arrow, Field.arrowFor, not_struct, not_list] at arrow
     obtain ⟨name, nullable, kind⟩ := arrow
     rw [site_eq name nullable, signed_kind kind]
     exact ⟨rfl, rfl⟩
   | group =>
     rename_i children
-    cases second <;> simp [Field.arrow, Ne.symm (not_struct _)] at arrow
+    cases second <;> simp [Field.arrow, Field.arrowFor, Ne.symm (not_struct _)] at arrow
     rename_i rightChildren
     obtain ⟨name, nullable, fields⟩ := arrow
     rw [site_eq name nullable] at children ⊢
     obtain ⟨equal, stopped⟩ := fields_eq children rightChildren fields
     exact ⟨by rw [equal], stopped⟩
   | list _ _ _ _ _ _ wrapper children =>
-    cases second <;> simp [Field.arrow, Ne.symm (not_list _)] at arrow
+    cases second <;> simp [Field.arrow, Field.arrowFor, Ne.symm (not_list _)] at arrow
     rename_i rightWrapper _ _ _ rightChild
     obtain ⟨name, nullable, element⟩ := arrow
     simp only [wrapperAt, wrapper.1, site_eq name nullable] at children ⊢
