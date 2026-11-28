@@ -143,6 +143,15 @@ instance : ScanShape Shape := ⟨id⟩
 
 @[simp] theorem ScanShape.legacy_shape (plan : Plan) : ScanShape.shape plan = plan.shape := rfl
 
+/-- The ancestry scan and level sections depend only on the level maxima. -/
+class ScanLevels (P : Type) where
+  repetitions : P → Nat
+  definitions : P → Nat
+
+instance {P : Type} [ScanShape P] : ScanLevels P where
+  repetitions plan := (ScanShape.shape plan).repetitions
+  definitions plan := (ScanShape.shape plan).definitions
+
 variable {P : Type} [ScanShape P]
 
 /-- Each entry is the original definition level at which a repeated
@@ -173,10 +182,10 @@ def State.close (state : State) : State := { state with live := 0 }
 def State.advance (start : State) (repetition live : Nat) : State :=
   ⟨start.slots + 1, start.rows + (repetition == 0).toNat, live⟩
 
-def step (plan : P) (wrappers : List Nat) (ceiling : Nat) (start : State)
+def step [ScanLevels P] (plan : P) (wrappers : List Nat) (ceiling : Nat) (start : State)
     (rep defn : Nat) : Except LevelError State :=
-  if rep > (ScanShape.shape plan).repetitions then .error (.repetition start.slots rep (ScanShape.shape plan).repetitions)
-  else if defn > (ScanShape.shape plan).definitions then .error (.definition start.slots defn (ScanShape.shape plan).definitions)
+  if rep > ScanLevels.repetitions plan then .error (.repetition start.slots rep (ScanLevels.repetitions plan))
+  else if defn > ScanLevels.definitions plan then .error (.definition start.slots defn (ScanLevels.definitions plan))
   else if rep > start.live then .error (.closedAncestor start.slots rep start.live)
   else
     let live := reached wrappers defn
@@ -185,23 +194,23 @@ def step (plan : P) (wrappers : List Nat) (ceiling : Nat) (start : State)
       let stop := start.advance rep live
       if stop.rows > ceiling then .error (.rowOverrun start.slots ceiling) else .ok stop
 
-def scan (plan : P) (wrappers : List Nat) (ceiling : Nat) :
+def scan [ScanLevels P] (plan : P) (wrappers : List Nat) (ceiling : Nat) :
     List (Nat × Nat) → State → Except LevelError State
   | [], start => .ok start
   | (rep, defn) :: rest, start => do
     let stop ← step plan wrappers ceiling start rep defn
     scan plan wrappers ceiling rest stop
 
-structure StepWire (plan : P) (wrappers : List Nat) (ceiling : Nat) (start : State)
+structure StepWire [ScanLevels P] (plan : P) (wrappers : List Nat) (ceiling : Nat) (start : State)
     (rep defn : Nat) (stop : State) : Prop where
-  repetition : rep ≤ (ScanShape.shape plan).repetitions
-  definition : defn ≤ (ScanShape.shape plan).definitions
+  repetition : rep ≤ ScanLevels.repetitions plan
+  definition : defn ≤ ScanLevels.definitions plan
   openAncestor : rep ≤ start.live
   reachedAncestor : rep ≤ reached wrappers defn
   after : stop = start.advance rep (reached wrappers defn)
   rows : stop.rows ≤ ceiling
 
-inductive ScanWire (plan : P) (wrappers : List Nat) (ceiling : Nat) :
+inductive ScanWire [ScanLevels P] (plan : P) (wrappers : List Nat) (ceiling : Nat) :
     State → List (Nat × Nat) → State → Prop where
   | nil (state : State) : ScanWire plan wrappers ceiling state [] state
   | cons {start middle stop rep defn rest} :
@@ -377,12 +386,12 @@ structure SlotsWire (plan : P) (wrappers : List Nat) (start : State) (ceiling : 
     aligned.map Option.isSome = mask plan defs ∧
     decoded.atoms = atoms (reps.zip defs) aligned
 
-structure SectionsWire (limits : Hybrid.Limits) (plan : P) (count : Nat) (input : SectionSource)
+structure SectionsWire [ScanLevels P] (limits : Hybrid.Limits) (plan : P) (count : Nat) (input : SectionSource)
     (spans : Sections) (repetitions definitions : List Nat) (suffix : Bytes) : Prop where
   original : ∃ repBytes defBytes : List UInt8,
-    Repeated.Chunk.LevelWire limits (ScanShape.shape plan).repetitions count
+    Repeated.Chunk.LevelWire limits (ScanLevels.repetitions plan) count
       (Bytes.ofList repBytes) ⟨repetitions, .empty⟩ ∧
-    Repeated.Chunk.LevelWire limits (ScanShape.shape plan).definitions count
+    Repeated.Chunk.LevelWire limits (ScanLevels.definitions plan) count
       (Bytes.ofList defBytes) ⟨definitions, .empty⟩ ∧
     spans.origin = input.origin ∧
     spans.repetition.start = input.span.start ∧ spans.repetition.stop = spans.definition.start ∧

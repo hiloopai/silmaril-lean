@@ -7,14 +7,14 @@ namespace Silmaril.Proofs.Formats.Parquet.RecursiveSchema.ListPath.Chunk
 open Silmaril.Formats.Parquet.RecursiveSchema.ListPath
 open Silmaril.Formats.Parquet.RecursiveSchema.ListPath.Chunk
 
-variable {P : Type} [ScanShape P]
+variable {P : Type} [ScanLevels P]
 
 public theorem step_wire {plan : P} {wrappers : List Nat} {ceiling : Nat} {start stop : State}
     {rep defn : Nat} (accepted : step plan wrappers ceiling start rep defn = .ok stop) :
     StepWire plan wrappers ceiling start rep defn stop := by
-  by_cases repOver : rep > (ScanShape.shape plan).repetitions
+  by_cases repOver : rep > ScanLevels.repetitions plan
   · simp [step, repOver] at accepted
-  by_cases defOver : defn > (ScanShape.shape plan).definitions
+  by_cases defOver : defn > ScanLevels.definitions plan
   · simp [step, repOver, defOver] at accepted
   by_cases closed : rep > start.live
   · simp [step, repOver, defOver, closed] at accepted

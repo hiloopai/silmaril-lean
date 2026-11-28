@@ -98,7 +98,7 @@ public theorem decodePage_wire {limits : Limits} {plan : P} {wrappers : List Nat
   have bodyWire := RecursiveSchema.Repeated.Chunk.readV1Body_wire sizes decodedBody
   obtain ⟨repWire, repCount⟩ := RecursiveSchema.Repeated.Chunk.readLevels_wire (from_mapError repRead)
   obtain ⟨defWire, defCount⟩ := RecursiveSchema.Repeated.Chunk.readLevels_wire (from_mapError defRead)
-  have parts := sections_wire (v1_body_slice decodedBody) repWire defWire
+  have parts := sections_wire (plan := plan) (v1_body_slice decodedBody) repWire defWire
   obtain ⟨layout, values⟩ := decodeSlots_wire slots
   exact ⟨info, body, reps, defs, kind, encodings, cap, bodyWire, layout.symm ▸ parts, repCount, defCount, values⟩
 

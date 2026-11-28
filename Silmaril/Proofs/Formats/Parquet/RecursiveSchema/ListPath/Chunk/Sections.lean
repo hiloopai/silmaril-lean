@@ -11,7 +11,7 @@ open Parquet.RecursiveSchema.ListPath
 open Parquet.RecursiveSchema.ListPath.Chunk
 open Parquet.RecursiveSchema.Repeated.Chunk (LevelBlock LevelWire)
 
-variable {P : Type} [ScanShape P]
+variable {P : Type} [ScanLevels P]
 
 private theorem section_slice {source body : Bytes} {start stop : Nat}
     (sliced : source.slice? start (some stop) = some body)
@@ -55,8 +55,8 @@ private theorem level_section {limits : Hybrid.Limits} {maximum count : Nat}
 public theorem sections_wire {limits : Hybrid.Limits} {plan : P} {count : Nat}
     {input : SectionSource} {body : Bytes} {reps defs : LevelBlock}
     (sliced : input.bytes.slice? input.span.start (some input.span.stop) = some body)
-    (repWire : LevelWire limits (ScanShape.shape plan).repetitions count body reps)
-    (defWire : LevelWire limits (ScanShape.shape plan).definitions count reps.tail defs) :
+    (repWire : LevelWire limits (ScanLevels.repetitions plan) count body reps)
+    (defWire : LevelWire limits (ScanLevels.definitions plan) count reps.tail defs) :
     SectionsWire limits plan count input (sections input body reps defs) reps.levels defs.levels defs.tail := by
   obtain ⟨repetition, repBody, repSection⟩ := level_section repWire
   obtain ⟨definition, defBody, defSection⟩ := level_section defWire

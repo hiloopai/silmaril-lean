@@ -3,6 +3,7 @@ module
 public import Silmaril.Formats.Parquet.RecursiveSchema.ListPath.Chunk.Defs
 import Silmaril.Formats.Parquet.Page.Thms
 import Silmaril.Proofs.Formats.Parquet.RecursiveSchema.ListPath.Chunk.Levels
+import Silmaril.Proofs.Formats.Parquet.RecursiveSchema.ListPath.Chunk.Sections
 import Silmaril.Proofs.Formats.Parquet.RecursiveSchema.ListPath.Chunk.Page
 import Silmaril.Proofs.Formats.Parquet.RecursiveSchema.ListPath.Chunk.Chain
 import Silmaril.Proofs.Formats.Parquet.RecursiveSchema.ListPath.Chunk.Omitted
@@ -11,7 +12,7 @@ namespace Silmaril.Formats.Parquet.RecursiveSchema.ListPath.Chunk
 
 public section
 
-variable {P : Type} [ScanShape P]
+variable {P : Type}
 
 theorem Codec.column_ofId {id : Int} {codec : Codec} (read : Codec.ofId id = some codec) :
     Repeated.Chunk.ColumnCodec.ofId id = some codec.column := by
@@ -32,10 +33,25 @@ theorem Binding.span_exact {schemaLimits : Snapshot.Limits} {snapshot : Snapshot
       binding.span.start < binding.span.stop ∧ binding.span.stop ≤ snapshot.footer.start :=
   Proofs.Formats.Parquet.RecursiveSchema.ListPath.Chunk.binding_span binding
 
-theorem step_wire {plan : P} {wrappers : List Nat} {ceiling : Nat} {start stop : State}
+theorem step_wire [ScanLevels P] {plan : P} {wrappers : List Nat} {ceiling : Nat} {start stop : State}
     {rep defn : Nat} (accepted : step plan wrappers ceiling start rep defn = .ok stop) :
     StepWire plan wrappers ceiling start rep defn stop :=
   Proofs.Formats.Parquet.RecursiveSchema.ListPath.Chunk.step_wire accepted
+
+theorem scan_wire [ScanLevels P] {plan : P} {wrappers : List Nat} {ceiling : Nat} {start stop : State}
+    {levels : List (Nat × Nat)} (accepted : scan plan wrappers ceiling levels start = .ok stop) :
+    ScanWire plan wrappers ceiling start levels stop :=
+  Proofs.Formats.Parquet.RecursiveSchema.ListPath.Chunk.scan_wire accepted
+
+theorem sections_wire [ScanLevels P] {limits : Hybrid.Limits} {plan : P} {count : Nat}
+    {input : SectionSource} {body : Bytes} {reps defs : Repeated.Chunk.LevelBlock}
+    (sliced : input.bytes.slice? input.span.start (some input.span.stop) = some body)
+    (repWire : Repeated.Chunk.LevelWire limits (ScanLevels.repetitions plan) count body reps)
+    (defWire : Repeated.Chunk.LevelWire limits (ScanLevels.definitions plan) count reps.tail defs) :
+    SectionsWire limits plan count input (sections input body reps defs) reps.levels defs.levels defs.tail :=
+  Proofs.Formats.Parquet.RecursiveSchema.ListPath.Chunk.sections_wire sliced repWire defWire
+
+variable [ScanShape P]
 
 theorem decodePage_wire {limits : Limits} {plan : P} {wrappers : List Nat}
     {source : Bytes} {frame : Page.Frame} {start : State} {remaining ceiling : Nat} {decoded : Decoded}
