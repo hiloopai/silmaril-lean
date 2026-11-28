@@ -74,7 +74,7 @@ private theorem cell_typed {State : Type} (append : Push State) (widths : Array 
     (accepted : cell append widths depth levels field atColumn value input = some output) :
     CellFits field.arrow value := by
   induction depth generalizing levels field atColumn value input output with
-  | zero => simp [cell] at accepted
+  | zero => simp [cell, cellFor] at accepted
   | succ depth ih =>
     cases field with
     | leaf plan =>
@@ -83,11 +83,11 @@ private theorem cell_typed {State : Type} (append : Push State) (widths : Array 
         by_cases nullable : plan.site.nullable = true
         · rw [Repeated.Field.arrow, nullable]
           exact .null
-        · simp [cell, nullable] at accepted
+        · simp [cell, cellFor, nullable] at accepted
       | some value =>
         apply leaf_typed
         cases word : ListPath.Rows.signedWord plan.kind (some value) with
-        | none => simp [cell, word, bind, Option.bind] at accepted
+        | none => simp [cell, cellFor, Tree.Occurrences.signedCells, word, bind, Option.bind] at accepted
         | some word => simp
     | group site children =>
       cases value with
@@ -95,9 +95,9 @@ private theorem cell_typed {State : Type} (append : Push State) (widths : Array 
         by_cases nullable : site.nullable = true
         · rw [Repeated.Field.arrow, nullable]
           exact .null
-        · simp [cell, nullable] at accepted
+        · simp [cell, cellFor, nullable] at accepted
       | some value =>
-        cases value <;> simp only [cell] at accepted
+        cases value <;> simp only [cell, cellFor, Tree.Occurrences.signedCells, bind, Option.bind] at accepted
         any_goals contradiction
         rw [Repeated.Field.arrow]
         exact .struct (fields_typed (fun _ _ _ _ _ read => ih _ _ _ _ _ _ read) accepted)
@@ -107,9 +107,9 @@ private theorem cell_typed {State : Type} (append : Push State) (widths : Array 
         by_cases nullable : site.nullable = true
         · rw [Repeated.Field.arrow, nullable]
           exact .null
-        · simp [cell, nullable] at accepted
+        · simp [cell, cellFor, nullable] at accepted
       | some value =>
-        cases value <;> simp only [cell] at accepted
+        cases value <;> simp only [cell, cellFor, Tree.Occurrences.signedCells, bind, Option.bind] at accepted
         any_goals contradiction
         rename_i values
         rw [Repeated.Field.arrow]
@@ -131,8 +131,8 @@ private theorem cell_typed {State : Type} (append : Push State) (widths : Array 
 public theorem trace_typed {widths : Array Nat} {fieldCount depth : Nat} {schema : List Repeated.Field}
     {rows : List Row} {out : Traces} (accepted : trace widths fieldCount depth schema rows = some out) :
     ∀ row ∈ rows, RowFits (schema.map Repeated.Field.arrow) row := by
-  unfold trace fold at accepted
-  cases folded : rows.foldlM (fun columns row => fields (cell emit widths depth {}) widths schema row 0 columns)
+  unfold trace traceFor foldFor at accepted
+  cases folded : rows.foldlM (fun columns row => fields (cellFor Tree.Occurrences.signedCells emit widths depth {}) widths schema row 0 columns)
       (Array.replicate fieldCount []) with
   | none => simp [folded, bind, Option.bind] at accepted
   | some traces =>

@@ -59,7 +59,7 @@ def CheckedColumn.tape {schemaLimits : Snapshot.Limits} {snapshot : Snapshot.Che
 
 /-- A slot coordinate is checked by its physical column and cumulative
 slot index. A terminal coordinate is the original chunk end. -/
-def originalBoundary (columns : Array Tape) (boundary : Boundary) : Prop :=
+def originalBoundary {Payload : Type} (columns : Array (Tape Payload)) (boundary : Boundary) : Prop :=
   match columns[boundary.point.column.column]? with
   | none => False
   | some tape =>
@@ -67,13 +67,13 @@ def originalBoundary (columns : Array Tape) (boundary : Boundary) : Prop :=
     | .slot point => (tape.slots[point.slot]?.map (·.point)) = some point
     | .end point => tape.finish = point
 
-instance (columns : Array Tape) (boundary : Boundary) : Decidable (originalBoundary columns boundary) := by
+instance {Payload : Type} (columns : Array (Tape Payload)) (boundary : Boundary) : Decidable (originalBoundary columns boundary) := by
   unfold originalBoundary
   split
   · infer_instance
   · split <;> infer_instance
 
-def originalFault (columns : Array Tape) : Fault → Prop
+def originalFault {Payload : Type} (columns : Array (Tape Payload)) : Fault → Prop
   | .presence _ _ left right expected actual =>
     originalBoundary columns left ∧ originalBoundary columns right ∧ expected ≠ actual
   | .cardinality _ _ present absent =>
@@ -81,11 +81,18 @@ def originalFault (columns : Array Tape) : Fault → Prop
   | .atom _ _ point => originalBoundary columns point
   | _ => True
 
-instance (columns : Array Tape) (fault : Fault) : Decidable (originalFault columns fault) := by
+instance {Payload : Type} (columns : Array (Tape Payload)) (fault : Fault) : Decidable (originalFault columns fault) := by
   cases fault <;> unfold originalFault <;> infer_instance
 
-def slotCount (columns : Array Tape) : Nat :=
+def slotCount {Payload : Type} (columns : Array (Tape Payload)) : Nat :=
   columns.foldl (fun total tape => total + tape.slots.size) 0
+
+structure JoinedRows {K Payload Value : Type} (model : Occurrences.Cells K Payload Value)
+    (widths : Array Nat) (slotBudget depth : Nat) (fields : List (Repeated.Field K))
+    (requested : Nat) (columns : Array (Tape Payload)) (rows : List (List (Option Value))) : Prop where
+  bounded : slotCount columns ≤ slotBudget
+  count : rows.length = requested
+  exact : Projection.traceFor model widths columns.size depth fields rows = some (columns.map Tape.atoms)
 
 structure Joined (widths : Array Nat) (slotBudget depth : Nat) (fields : List Repeated.Field)
     (requested : Nat) (columns : Array Tape) (out : Observation) : Prop where
@@ -150,22 +157,30 @@ public def admit {K : Type} [Repeated.LeafKind K] {schemaLimits : Snapshot.Limit
   let bindings ← (List.range compiled.leaves.size).mapM (bindOriginal compiled group)
   bindings.mapM (readOriginal caps)
 
-/-- Checked reconstruction uses equality of the full ordered atom arrays,
-including repetitions, definitions, and exact signed words. -/
-@[expose] public def join (widths : Array Nat) (slotBudget depth : Nat) (fields : List Repeated.Field)
-    (requested : Nat) (columns : Array Tape) :
-    Except {fault // originalFault columns fault} {out // Joined widths slotBudget depth fields requested columns out} :=
+/-- Check original boundaries on failure and exact ordered typed reprojection
+on success. Both native profiles share these checks and the traversal. -/
+@[expose] public def joinFor {K Payload Value : Type} [DecidableEq Payload] (model : Occurrences.Cells K Payload Value)
+    (widths : Array Nat) (slotBudget depth : Nat) (fields : List (Repeated.Field K))
+    (requested : Nat) (columns : Array (Tape Payload)) :
+    Except {fault // originalFault columns fault}
+      {rows // JoinedRows model widths slotBudget depth fields requested columns rows} :=
   if bounded : slotCount columns ≤ slotBudget then
-    match Occurrences.assemble widths slotBudget depth fields requested columns with
+    match Occurrences.assembleFor model widths slotBudget depth fields requested columns with
     | .error fault =>
       if valid : originalFault columns fault then .error ⟨fault, valid⟩ else .error ⟨.provenance, trivial⟩
     | .ok rows =>
       if count : rows.length = requested then
-        if exact : Projection.trace widths columns.size depth fields rows = some (columns.map Tape.atoms) then
-          .ok ⟨⟨requested, rows⟩, bounded, count, rfl, exact⟩
+        if exact : Projection.traceFor model widths columns.size depth fields rows = some (columns.map Tape.atoms) then
+          .ok ⟨rows, bounded, count, exact⟩
         else .error ⟨.projection, trivial⟩
       else .error ⟨.rows requested rows.length, trivial⟩
   else .error ⟨.slots (slotCount columns), trivial⟩
+
+@[expose] public def join (widths : Array Nat) (slotBudget depth : Nat) (fields : List Repeated.Field)
+    (requested : Nat) (columns : Array Tape) :
+    Except {fault // originalFault columns fault} {out // Joined widths slotBudget depth fields requested columns out} :=
+  (joinFor Occurrences.signedCells widths slotBudget depth fields requested columns).map fun ⟨rows, wire⟩ =>
+    ⟨⟨requested, rows⟩, wire.bounded, wire.count, rfl, wire.exact⟩
 
 @[expose] public def readGroupChecked {schemaLimits : Snapshot.Limits} {snapshot : Snapshot.Checked}
     (compiled : Compiled schemaLimits snapshot) (limits : Limits) (group : Nat) :

@@ -59,6 +59,14 @@ theorem project_exact {schemaLimits : Snapshot.Limits} {snapshot : Snapshot.Chec
         some ((result.inputs.map fun input => input.original.atoms).toArray) :=
   Proofs.Formats.Parquet.RecursiveSchema.Tree.Rows.project_exact result
 
+theorem joinFor_shared_failure {K Payload Value : Type} [DecidableEq Payload] {model : Cells K Payload Value}
+    {widths : Array Nat} {slotBudget depth : Nat} {fields : List (Repeated.Field K)}
+    {requested : Nat} {columns : Array (Tape Payload)} {failure : {fault // originalFault columns fault}}
+    (refused : joinFor model widths slotBudget depth fields requested columns = .error failure)
+    (shared : failure.val.shared) :
+    assembleFor model widths slotBudget depth fields requested columns = .error failure.val :=
+  Proofs.Formats.Parquet.RecursiveSchema.Tree.Rows.joinFor_shared_failure refused shared
+
 /-- A shared topology refusal is the assembler’s reached disagreement. -/
 theorem shared_failure {widths : Array Nat} {slotBudget depth : Nat} {fields : List Repeated.Field}
     {requested : Nat} {columns : Array Tape} {failure : {fault // originalFault columns fault}}

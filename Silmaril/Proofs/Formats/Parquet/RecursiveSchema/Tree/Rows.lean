@@ -12,7 +12,7 @@ open Silmaril.Formats.Arrow.RecursiveSchema.Batch.Rows (Observation)
 
 public theorem tape_atoms {P : Type} (carrier : ListPath.Chunk.Carrier P) (observed : ListPath.Chunk.Observation) :
     (Tape.ofRead carrier observed).atoms = observed.atoms := by
-  simp only [Tape.atoms, Tape.ofRead, List.toList_toArray, addressed,
+  simp only [Tape.atoms, Tape.ofRead, List.toList_toArray, addressed, addressedPage,
     List.map_flatMap, List.map_map, ListPath.Chunk.Observation.atoms]
   have aux : ∀ (pages : List ListPath.Chunk.ObservedPage) (offset : Nat),
       ((pages.zipIdx offset).flatMap fun pair => pair.1.decoded.atoms) =
@@ -36,7 +36,7 @@ public theorem tape_of_slot {P : Type} {carrier : ListPath.Chunk.Carrier P} {obs
   have member : entry ∈ addressed carrier observed := by
     have h := Array.mem_of_getElem? found
     simpa [Tape.ofRead] using h
-  simp only [addressed, List.mem_flatMap, List.mem_map] at member
+  simp only [addressed, addressedPage, List.mem_flatMap, List.mem_map] at member
   obtain ⟨⟨page, pageIndex⟩, hpage, item, hatom, rfl⟩ := member
   obtain ⟨atom, atomIndex⟩ := item
   rw [List.mk_mem_zipIdx_iff_le_and_getElem?_sub] at hpage hatom
@@ -131,12 +131,13 @@ public theorem project_exact {schemaLimits : Snapshot.Limits} {snapshot : Snapsh
   have exact := result.exact.exact
   simpa [tapes, Function.comp_def, CheckedColumn.tape, tape_atoms] using exact
 
-public theorem shared_failure {widths : Array Nat} {slotBudget depth : Nat} {fields : List Repeated.Field}
-    {requested : Nat} {columns : Array Tape} {failure : {fault // originalFault columns fault}}
-    (refused : join widths slotBudget depth fields requested columns = .error failure)
+public theorem joinFor_shared_failure {K Payload Value : Type} [DecidableEq Payload] {model : Cells K Payload Value}
+    {widths : Array Nat} {slotBudget depth : Nat} {fields : List (Repeated.Field K)}
+    {requested : Nat} {columns : Array (Tape Payload)} {failure : {fault // originalFault columns fault}}
+    (refused : joinFor model widths slotBudget depth fields requested columns = .error failure)
     (shared : failure.val.shared) :
-    assemble widths slotBudget depth fields requested columns = .error failure.val := by
-  unfold join at refused
+    assembleFor model widths slotBudget depth fields requested columns = .error failure.val := by
+  unfold joinFor at refused
   split at refused
   · split at refused
     next fault original =>
@@ -155,6 +156,19 @@ public theorem shared_failure {widths : Array Nat} {slotBudget depth : Nat} {fie
         exact False.elim shared
   · cases refused
     exact False.elim shared
+public theorem shared_failure {widths : Array Nat} {slotBudget depth : Nat} {fields : List Repeated.Field}
+    {requested : Nat} {columns : Array Tape} {failure : {fault // originalFault columns fault}}
+    (refused : join widths slotBudget depth fields requested columns = .error failure)
+    (shared : failure.val.shared) :
+    assemble widths slotBudget depth fields requested columns = .error failure.val := by
+  unfold join at refused
+  cases joined : joinFor signedCells widths slotBudget depth fields requested columns with
+  | ok result => simp [joined, Except.map] at refused
+  | error cause =>
+    simp [joined, Except.map] at refused
+    subst failure
+    simpa only [assemble] using joinFor_shared_failure joined shared
+
 
 public theorem readGroupChecked_join_failure {schemaLimits : Snapshot.Limits} {snapshot : Snapshot.Checked}
     {compiled : Tree.Compiled schemaLimits snapshot} {limits : Limits} {group : Nat} {fault : Fault}
@@ -204,20 +218,13 @@ public theorem original_boundary {schemaLimits : Snapshot.Limits} {snapshot : Sn
     refine ⟨input, rfl, ?_⟩
     cases boundary with
     | slot point =>
-      change (match (inputs[point.column.column]?.map CheckedColumn.tape) with
-        | none => False
-        | some tape => tape.slots[point.slot]?.map (·.point) = some point) at found
-      simp only [Boundary.point] at selected
+      simp only [Boundary.point] at found selected
       rw [selected] at found
-      change (input.tape.slots[point.slot]?.map (·.point)) = some point at found
       obtain ⟨entry, indexed, coordinate⟩ := Option.map_eq_some_iff.mp found
       obtain ⟨page, ordinal, localSlot, atPage, atSlot, exactPoint⟩ := tape_of_slot indexed
       exact ⟨page, ordinal, localSlot, entry, indexed, atPage, atSlot, coordinate.symm.trans exactPoint⟩
     | «end» point =>
-      change (match (inputs[point.column.column]?.map CheckedColumn.tape) with
-        | none => False
-        | some tape => tape.finish = point) at found
-      simp only [Boundary.point] at selected
+      simp only [Boundary.point] at found selected
       rw [selected] at found
       exact found.symm
 

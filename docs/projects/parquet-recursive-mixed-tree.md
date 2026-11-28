@@ -32,17 +32,27 @@ V1 and V2. Each signed leaf keeps the existing signed decoder's
 admission. Source errors retain the reached physical column and
 the original decoder's typed cause.
 
-## Next integration
+## Mixed row reconstruction
 
-The next slice is to parameterize the existing Tree occurrence
-tapes and leaf projection by the mixed value type. The shared
-traversal can then compare markers and occurrence boundaries
-on common repetition and definition axes. That slice can prove
-exact per-leaf Boolean and signed reprojection against these
-checked observations and certify original addressed topology
-refusals. The present API exposes the complete checked group
-leaves for that join. Existing signed rows, Arrow IPC and writers
-continue to use their signed declarations.
+`Mixed.Rows.readGroupChecked` runs that original group reader before
+joining. It uses the same addressed occurrence windows and projection
+as the signed Tree reader. Each descendant LIST keeps its own cursor.
+The join compares shared markers and occurrence counts in schema order,
+with the first participating physical column as the reference. A
+topology failure retains the reached row and occurrence, original schema
+site and original leaf positions. A missing occurrence can point to the
+next original slot or the exclusive end of its chunk. An original leaf
+failure, such as a Boolean page CRC, is returned before the join.
+
+A successful group retains the original checked leaves in physical order
+and the original row count. Reprojecting the mixed logical rows recovers
+each leaf's exact ordered repetition levels, definition levels and
+optional typed payloads. The original wire witnesses bind those payloads
+to signed words at their declared widths or packed Boolean bits. A present
+false is distinct from an absent slot. The shared container traversal
+preserves null Structs and distinguishes null LISTs from empty LISTs.
+Boolean admission stays with unindexed UNCOMPRESSED PLAIN V1/V2, and
+this API exposes native groups.
 
 ## Verification
 
@@ -60,4 +70,21 @@ bounds, and a late original Boolean CRC failure.
 lake build --wfail +Silmaril.Formats.Parquet.RecursiveSchema.Tree.Mixed.Thms
 lake env lean -DautoImplicit=false -DwarningAsError=true scripts/parquet-recursive-mixed-tree-oracle/Axioms.lean
 python3 scripts/parquet-recursive-mixed-tree-oracle/check.py
+~~~
+
+
+The mixed row oracle reuses both genuine mixed carriers and their original
+leaf pins. It compares all four groups with PyArrow and checks the
+reprojected typed slots and addresses against 48 independently inspected
+pages. The labeled shared-presence control changes a single Boolean leaf
+from a null LIST marker to an empty LIST marker. Every leaf still decodes,
+and the join identifies the disagreement with the signed sibling at both
+original coordinates. That control and the previously pinned late Boolean
+CRC control both preserve the preceding independently read group.
+[Row oracle pins](../../scripts/parquet-recursive-mixed-rows-oracle/fixtures.json)
+
+~~~sh
+lake build --wfail +Silmaril.Formats.Parquet.RecursiveSchema.Tree.Mixed.Rows.Thms
+lake env lean -DautoImplicit=false -DwarningAsError=true scripts/parquet-recursive-mixed-rows-oracle/Axioms.lean
+python3 scripts/parquet-recursive-mixed-rows-oracle/check.py
 ~~~

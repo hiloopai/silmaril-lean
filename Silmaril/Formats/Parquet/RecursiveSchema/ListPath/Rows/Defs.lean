@@ -14,10 +14,10 @@ open RecursiveSchema.Chunk (Word)
 
 @[expose] public section
 
-structure Atom where
+structure Atom (Payload : Type := Word) where
   repetition : Nat
   definition : Nat
-  word : Option Word
+  word : Option Payload
   deriving DecidableEq, Repr
 
 structure Segment where

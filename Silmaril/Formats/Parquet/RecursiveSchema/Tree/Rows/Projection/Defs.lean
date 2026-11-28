@@ -7,9 +7,10 @@ accumulators append in reverse to keep projection linear in emitted slots. -/
 
 namespace Silmaril.Formats.Parquet.RecursiveSchema.Tree.Rows.Projection
 
-open RecursiveSchema.ListPath.Rows (Atom signedWord)
+open RecursiveSchema.ListPath.Rows (Atom)
+open RecursiveSchema.Chunk (Word)
 open Arrow.RecursiveSchema.Batch.Rows (Cell Row)
-open Occurrences (width)
+open Occurrences (Cells signedCells width)
 
 @[expose] public section
 
@@ -18,31 +19,33 @@ structure Levels where
   repetition : Nat := 0
   depth : Nat := 0
 
-abbrev Traces := Array (List Atom)
-abbrev Push (State : Type) := State → Nat → Atom → Option State
+abbrev Traces (Payload : Type := Word) := Array (List (Atom Payload))
+abbrev Push (State : Type) (Payload : Type := Word) := State → Nat → Atom Payload → Option State
 
 end
 
-public def emit (columns : Traces) (atColumn : Nat) (atom : Atom) : Option Traces :=
+variable {K Payload Value State : Type}
+
+public def emit (columns : Traces Payload) (atColumn : Nat) (atom : Atom Payload) : Option (Traces Payload) :=
   if atColumn < columns.size then some (columns.modify atColumn (atom :: ·)) else none
 
-public def markers {State : Type} (append : Push State) (atom : Atom) :
+public def markers (append : Push State Payload) (atom : Atom Payload) :
     Nat → Nat → State → Option State
   | 0, _, columns => some columns
   | count + 1, atColumn, columns => do
     markers append atom count (atColumn + 1) (← append columns atColumn atom)
 
-@[expose] public def fields {State : Type}
-    (project : Repeated.Field → Nat → Cell → State → Option State)
-    (widths : Array Nat) : List Repeated.Field → List Cell → Nat → State → Option State
+@[expose] public def fields
+    (project : Repeated.Field K → Nat → Option Value → State → Option State)
+    (widths : Array Nat) : List (Repeated.Field K) → List (Option Value) → Nat → State → Option State
   | [], [], _, columns => some columns
   | field :: tail, value :: rest, atColumn, columns => do
     let projected ← project field atColumn value columns
     fields project widths tail rest (atColumn + width widths field) projected
   | _, _, _, _ => none
 
-@[expose] public def cell {State : Type} (append : Push State) (widths : Array Nat) :
-    Nat → Levels → Repeated.Field → Nat → Cell → State → Option State
+@[expose] public def cellFor (model : Cells K Payload Value) (append : Push State Payload) (widths : Array Nat) :
+    Nat → Levels → Repeated.Field K → Nat → Option Value → State → Option State
   | 0, _, _, _, _, _ => none
   | fuel + 1, levels, field, atColumn, value, columns => do
     match field with
@@ -51,7 +54,7 @@ public def markers {State : Type} (append : Push State) (atom : Atom) :
       | none =>
         if plan.site.nullable then append columns atColumn ⟨levels.repetition, levels.definition, none⟩ else none
       | some _ =>
-        let word ← signedWord plan.kind value
+        let word ← model.write plan.kind value
         append columns atColumn ⟨levels.repetition, levels.definition + plan.site.nullable.toNat, some word⟩
     | .group site children =>
       match value with
@@ -59,10 +62,10 @@ public def markers {State : Type} (append : Push State) (atom : Atom) :
         if site.nullable then
           markers append ⟨levels.repetition, levels.definition, none⟩ (width widths field) atColumn columns
         else none
-      | some (.struct values) =>
+      | some present =>
+        let values ← model.structCells present
         let inside := { levels with definition := levels.definition + site.nullable.toNat }
-        fields (cell append widths fuel inside) widths children values atColumn columns
-      | _ => none
+        fields (cellFor model append widths fuel inside) widths children values atColumn columns
     | .list site _ element =>
       let empty := levels.definition + site.nullable.toNat
       match value with
@@ -70,17 +73,26 @@ public def markers {State : Type} (append : Push State) (atom : Atom) :
         if site.nullable then
           markers append ⟨levels.repetition, levels.definition, none⟩ (width widths field) atColumn columns
         else none
-      | some (.list []) => markers append ⟨levels.repetition, empty, none⟩ (width widths field) atColumn columns
-      | some (.list (first :: tail)) =>
-        let inside : Levels := ⟨empty + 1, levels.repetition, levels.depth + 1⟩
-        let head ← cell append widths fuel inside element atColumn first columns
-        let later := { inside with repetition := inside.depth }
-        tail.foldlM (fun traced value => cell append widths fuel later element atColumn value traced) head
-      | _ => none
+      | some present =>
+        match ← model.listCells present with
+        | [] => markers append ⟨levels.repetition, empty, none⟩ (width widths field) atColumn columns
+        | first :: tail =>
+          let inside : Levels := ⟨empty + 1, levels.repetition, levels.depth + 1⟩
+          let head ← cellFor model append widths fuel inside element atColumn first columns
+          let later := { inside with repetition := inside.depth }
+          tail.foldlM (fun traced value => cellFor model append widths fuel later element atColumn value traced) head
 
-@[expose] public def fold {State : Type} (append : Push State) (widths : Array Nat)
+@[expose] public def cell (append : Push State) (widths : Array Nat) :
+    Nat → Levels → Repeated.Field → Nat → Cell → State → Option State :=
+  cellFor signedCells append widths
+
+@[expose] public def foldFor (model : Cells K Payload Value) (append : Push State Payload) (widths : Array Nat)
+    (depth : Nat) (schema : List (Repeated.Field K)) (rows : List (List (Option Value))) (initial : State) : Option State :=
+  rows.foldlM (fun columns row => fields (cellFor model append widths depth {}) widths schema row 0 columns) initial
+
+@[expose] public def fold (append : Push State) (widths : Array Nat)
     (depth : Nat) (schema : List Repeated.Field) (rows : List Row) (initial : State) : Option State :=
-  rows.foldlM (fun columns row => fields (cell append widths depth {}) widths schema row 0 columns) initial
+  foldFor signedCells append widths depth schema rows initial
 
 /-- Count the physical demand on each original leaf before retaining any slot
 arrays. The count uses the same traversal and cell checks as the trace. -/
@@ -90,11 +102,14 @@ public def counts (widths : Array Nat) (fieldCount depth : Nat) (schema : List R
     if column < slots.size then some (slots.modify column (· + 1)) else none)
     widths depth schema rows (Array.replicate fieldCount 0)
 
-/-- Regenerate every leaf trace from the logical shape and cells alone.
-The original decoder's atoms and addresses are absent from this input. -/
-@[expose] public def trace (widths : Array Nat) (fieldCount depth : Nat) (schema : List Repeated.Field)
-    (rows : List Row) : Option Traces := do
-  let reversed ← fold emit widths depth schema rows (Array.replicate fieldCount [])
+/-- Regenerate every leaf trace from the logical shape and cells alone. -/
+@[expose] public def traceFor (model : Cells K Payload Value) (widths : Array Nat) (fieldCount depth : Nat)
+    (schema : List (Repeated.Field K)) (rows : List (List (Option Value))) : Option (Traces Payload) := do
+  let reversed ← foldFor model emit widths depth schema rows (Array.replicate fieldCount [])
   return reversed.map List.reverse
+
+@[expose] public def trace (widths : Array Nat) (fieldCount depth : Nat) (schema : List Repeated.Field)
+    (rows : List Row) : Option Traces :=
+  traceFor signedCells widths fieldCount depth schema rows
 
 end Silmaril.Formats.Parquet.RecursiveSchema.Tree.Rows.Projection

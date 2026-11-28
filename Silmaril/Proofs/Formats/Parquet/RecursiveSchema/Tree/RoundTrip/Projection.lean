@@ -49,26 +49,26 @@ private theorem cell_more {State : Type} (push : Push State) (widths : Array Nat
     {initial result : State} (success : cell push widths depth levels field column value initial = some result) :
     cell push widths larger levels field column value initial = some result := by
   induction depth generalizing larger levels field column value initial result with
-  | zero => simp [cell] at success
+  | zero => simp [cell, cellFor] at success
   | succ depth ih =>
     cases larger with
     | zero => omega
     | succ larger =>
       have inside := Nat.le_of_succ_le_succ bound
       cases field with
-      | leaf plan => simpa only [cell] using success
+      | leaf plan => simpa only [cell, cellFor] using success
       | group site children =>
         cases value with
-        | none => simpa only [cell] using success
+        | none => simpa only [cell, cellFor] using success
         | some value =>
-          cases value <;> simp only [cell] at success ⊢
+          cases value <;> simp only [cell, cellFor, Occurrences.signedCells, bind, Option.bind] at success ⊢
           any_goals contradiction
           exact fields_agree (fun _ _ _ _ _ read => ih inside read) success
       | list site wrapper element =>
         cases value with
-        | none => simpa only [cell] using success
+        | none => simpa only [cell, cellFor] using success
         | some value =>
-          cases value <;> simp only [cell] at success ⊢
+          cases value <;> simp only [cell, cellFor, Occurrences.signedCells, bind, Option.bind] at success ⊢
           any_goals contradiction
           rename_i values
           cases values with
@@ -94,12 +94,13 @@ private theorem trace_more {widths : Array Nat} {count depth larger : Nat} (boun
     {schema : List RecursiveSchema.Repeated.Field} {rows : List Row} {result : Traces}
     (success : trace widths count depth schema rows = some result) :
     trace widths count larger schema rows = some result := by
-  unfold trace fold at success ⊢
-  cases reached : rows.foldlM (fun columns row => fields (cell emit widths depth {}) widths schema row 0 columns)
+  unfold trace traceFor foldFor at success ⊢
+  cases reached : rows.foldlM (fun columns row => fields (cellFor Occurrences.signedCells emit widths depth {}) widths schema row 0 columns)
       (Array.replicate count []) with
   | none => simp [reached, bind, Option.bind] at success
   | some reversed =>
     have more := foldlM_agrees (fun _ _ _ => fields_agree (fun _ _ _ _ _ read => cell_more emit widths bound read)) reached
+    simp only [cell] at more
     simpa only [more, bind, Option.bind] using
       (by simpa only [reached, bind, Option.bind] using success : pure (reversed.map List.reverse) = some result)
 

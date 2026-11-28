@@ -277,8 +277,8 @@ structure Decoded where
   after : State
   deriving Repr
 
-def atoms (levels : List (Nat × Nat)) (values : List (Option RecursiveSchema.Chunk.Word)) :
-    List Rows.Atom :=
+def atoms {Payload : Type} (levels : List (Nat × Nat)) (values : List (Option Payload)) :
+    List (Rows.Atom Payload) :=
   levels.zipWith (fun (rep, defn) word => ⟨rep, defn, word⟩) values
 
 def mask (plan : P) (definitions : List Nat) : List Bool :=

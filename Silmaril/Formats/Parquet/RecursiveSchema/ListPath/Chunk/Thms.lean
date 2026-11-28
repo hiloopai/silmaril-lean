@@ -51,6 +51,12 @@ theorem sections_wire [ScanLevels P] {limits : Hybrid.Limits} {plan : P} {count 
     SectionsWire limits plan count input (sections input body reps defs) reps.levels defs.levels defs.tail :=
   Proofs.Formats.Parquet.RecursiveSchema.ListPath.Chunk.sections_wire sliced repWire defWire
 
+theorem atoms_axes {Payload : Type} {levels : List (Nat × Nat)} {aligned : List (Option Payload)}
+    (length : aligned.length = levels.length) :
+    (atoms levels aligned).map (fun atom => (atom.repetition, atom.definition)) = levels ∧
+    (atoms levels aligned).map Rows.Atom.word = aligned :=
+  Proofs.Formats.Parquet.RecursiveSchema.ListPath.Chunk.atoms_axes length
+
 variable [ScanShape P]
 
 theorem decodePage_wire {limits : Limits} {plan : P} {wrappers : List Nat}

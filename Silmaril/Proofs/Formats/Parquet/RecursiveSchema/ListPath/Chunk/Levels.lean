@@ -52,8 +52,8 @@ public theorem scan_counts {plan : P} {wrappers : List Nat} {ceiling : Nat} {sta
     rw [List.countP_cons]
     cases h : (rep == 0) <;> simp [h] at rows ⊢ <;> omega
 
-public theorem atoms_axes {levels : List (Nat × Nat)}
-    {aligned : List (Option Silmaril.Formats.Parquet.RecursiveSchema.Chunk.Word)}
+public theorem atoms_axes {Payload : Type} {levels : List (Nat × Nat)}
+    {aligned : List (Option Payload)}
     (length : aligned.length = levels.length) :
     (atoms levels aligned).map (fun atom => (atom.repetition, atom.definition)) = levels ∧
     (atoms levels aligned).map Rows.Atom.word = aligned := by
