@@ -580,10 +580,10 @@ public def Kind.tag : Kind → Nat
 
 /-- The local Field table and the extent of its original child offset vector.
 An absent vector has extent `(0, 0)`. -/
-public structure FieldHeader where
+public structure FieldHeader (K : Type := Kind) where
   name : Option String
   nullable : Bool
-  kind : Kind
+  kind : K
   childrenFirst : Nat
   childrenCount : Nat
   deriving DecidableEq, Repr
@@ -606,7 +606,8 @@ public def fieldOffset (bytes : KBytes) (word : Nat) : Except Error Nat :=
   target bytes word
 
 /-- Check one Field and its type table without opening any child Field. -/
-public def fieldHeader (bytes : KBytes) (position : Nat) : Except Error FieldHeader := do
+public def fieldHeaderFor {K : Type} (signed : Kind → K) (boolean : Option K)
+    (bytes : KBytes) (position : Nat) : Except Error (FieldHeader K) := do
   let value ← table bytes position
   tableShape value 7
   let name ← optionalString bytes value 0
@@ -619,20 +620,27 @@ public def fieldHeader (bytes : KBytes) (position : Nat) : Except Error FieldHea
       let width ← scalar bytes payload 0 4
       checkSignedInteger bytes payload width
       match width with
-      | 32 => pure Kind.int32
-      | 64 => pure Kind.int64
+      | 32 => pure (signed .int32)
+      | 64 => pure (signed .int64)
       | _ => throw (.unsupported .fieldInteger)
+    | 6 => do
+      let some kind := boolean | throw (.unsupported (.fieldType tag))
+      tableShape payload 0
+      pure kind
     | 12 => do
       tableShape payload 0
-      pure Kind.list
+      pure (signed .list)
     | 13 => do
       tableShape payload 0
-      pure Kind.struct
+      pure (signed .struct)
     | _ => throw (.unsupported (.fieldType tag))
   noTable bytes value 4 .dictionary
   let (first, count) ← vector bytes value 5 4 4
   emptyVector bytes value 6 4 4 .customMetadata
   return ⟨name, nullable, kind, first, count⟩
+
+public def fieldHeader (bytes : KBytes) (position : Nat) : Except Error FieldHeader :=
+  fieldHeaderFor id none bytes position
 
 /-- Original fixed-stride vectors of an uncompressed V5 RecordBatch.
 Offsets are relative to the padded Message metadata. -/

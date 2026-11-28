@@ -12,10 +12,11 @@ namespace Silmaril.Proofs.Formats.Arrow.RecursiveSchema.Batch
 
 open Silmaril.Formats.Arrow (Buffer EnvelopeWire readEnvelope_iff readBody_iff metadata_exact body_exact)
 open Silmaril.Formats.Arrow.Body (sliceBuffer offsetAt offsetAt_iff)
-open Silmaril.Formats.Arrow.RecursiveSchema (Schema SchemaWire)
+open Silmaril.Formats.Arrow.RecursiveSchema (Schema SchemaWire Field IpcKind)
 open Silmaril.Formats.Arrow.RecursiveSchema.Batch
 
-private theorem fields_slots {carrier : Carrier} {depth length fields start layouts next}
+private theorem fields_slots {K : Type} [IpcKind K] {carrier : Carrier} {fields : List (Field K)}
+    {depth length start layouts next}
     (wire : FieldsWire carrier depth length fields start layouts next) :
     start.slots ≤ carrier.slotLimit → next.slots ≤ carrier.slotLimit := by
   apply FieldsWire.rec
@@ -26,12 +27,13 @@ private theorem fields_slots {carrier : Carrier} {depth length fields start layo
   · intro depth length name nullable kind children start node validity payload childLength
       childStart childLayouts next arity nodeWire validityWire extent payloadWire childWire ih _
     apply ih
+    generalize IpcKind.logical kind = payloadKind at payloadWire
     cases payloadWire <;> exact nodeWire.slots_bound
   · exact fun h => h
   · intro depth length field fields start layout layouts middle next headWire tailWire head tail bound
     exact tail (head bound)
 
-theorem frame_wire {limits : Limits} {schema : Schema} {input : KBytes} {offset : Nat}
+theorem frame_wire {K : Type} [IpcKind K] {limits : Limits} {schema : Schema K} {input : KBytes} {offset : Nat}
     (frame : Frame limits schema input offset) : FrameWire frame := by
   obtain ⟨len, bodyBytes⟩ := body_exact frame.source_wf frame.body_read
   have bound := (readBody_iff _ _ _ _ _).mp frame.body_read |>.2.2.2.1
@@ -40,16 +42,16 @@ theorem frame_wire {limits : Limits} {schema : Schema} {input : KBytes} {offset 
     frame.layout.fields.wire, frame.layout.exact_nodes, frame.layout.exact_buffers,
     fields_slots frame.layout.fields.wire (Nat.zero_le _)⟩
 
-theorem first_wire {limits : Limits} {input : KBytes} (first : First limits input) :
+theorem first_wire {K : Type} [IpcKind K] {limits : Limits} {input : KBytes} (first : First limits input K) :
     ∃ size, first.offset = 8 + size ∧
       EnvelopeWire limits.schema.ipc input.toList 0 (.metadata size) ∧
       (input.slice 8 size).toList = (input.toList.drop 8).take size ∧
       SchemaWire limits.schema (input.slice 8 size) first.schema ∧ FrameWire first.batch := by
   obtain ⟨size, cursor, envelope, bytes, schema⟩ :=
-    Silmaril.Formats.Arrow.RecursiveSchema.readFrame_wire first.schema_read
+    Silmaril.Formats.Arrow.RecursiveSchema.readFrameFor_wire first.schema_read
   exact ⟨size, cursor, envelope, bytes, schema, frame_wire first.batch⟩
 
-theorem region_exact {limits : Limits} {schema : Schema} {input : KBytes} {offset : Nat}
+theorem region_exact {K : Type} [IpcKind K] {limits : Limits} {schema : Schema K} {input : KBytes} {offset : Nat}
     (frame : Frame limits schema input offset) {cursor : Cursor} {buffer : Buffer}
     (wire : BufferWire frame.carrier cursor buffer) :
     frame.bodyStart + buffer.offset + buffer.length ≤ frame.next ∧

@@ -9,12 +9,12 @@ namespace Silmaril.Formats.Arrow.RecursiveSchema.Batch
 
 /-- A checked RecordBatch partitions the complete original descriptor vectors,
 and each region lies in the exact body of its original frame. -/
-theorem Frame.wire {limits : Limits} {schema : Schema} {input : KBytes} {offset : Nat}
+theorem Frame.wire {K : Type} [IpcKind K] {limits : Limits} {schema : Schema K} {input : KBytes} {offset : Nat}
     (frame : Frame limits schema input offset) : FrameWire frame :=
   Proofs.Formats.Arrow.RecursiveSchema.Batch.frame_wire frame
 
 /-- The first batch is bound to the checked schema in the same IPC carrier. -/
-theorem First.wire {limits : Limits} {input : KBytes} (first : First limits input) :
+theorem First.wire {K : Type} [IpcKind K] {limits : Limits} {input : KBytes} (first : First limits input K) :
     ∃ size, first.offset = 8 + size ∧
       EnvelopeWire limits.schema.ipc input.toList 0 (.metadata size) ∧
       (input.slice 8 size).toList = (input.toList.drop 8).take size ∧
@@ -22,7 +22,7 @@ theorem First.wire {limits : Limits} {input : KBytes} (first : First limits inpu
   Proofs.Formats.Arrow.RecursiveSchema.Batch.first_wire first
 
 /-- A checked buffer slice is the exact absolute byte range of the IPC carrier. -/
-theorem Frame.region_exact {limits : Limits} {schema : Schema} {input : KBytes} {offset : Nat}
+theorem Frame.region_exact {K : Type} [IpcKind K] {limits : Limits} {schema : Schema K} {input : KBytes} {offset : Nat}
     (frame : Frame limits schema input offset) {cursor : Cursor} {buffer : Buffer}
     (wire : BufferWire frame.carrier cursor buffer) :
     frame.bodyStart + buffer.offset + buffer.length ≤ frame.next ∧

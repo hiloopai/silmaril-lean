@@ -10,8 +10,8 @@ import Batteries.Data.List.Lemmas
 namespace Silmaril.Proofs.Formats.Arrow.RecursiveSchema.Batch.Semantics
 
 open Silmaril.Formats.Arrow (Buffer FieldNode)
-open Silmaril.Formats.Arrow.RecursiveSchema (Field Schema)
-open Silmaril.Formats.Arrow.RecursiveSchema.Batch hiding Error PayloadWire readFirst
+open Silmaril.Formats.Arrow.RecursiveSchema (Field Schema IpcKind LogicalKind)
+open Silmaril.Formats.Arrow.RecursiveSchema.Batch hiding Error PayloadWire PayloadWireFor readFirst readFirstFor
 open Silmaril.Formats.Arrow.RecursiveSchema.Batch.Semantics
 open Silmaril.Formats.Parquet
 open Silmaril.Formats.Arrow.Body (sliceBuffer validAt offsetAt)
@@ -55,36 +55,50 @@ private theorem signedWords_wire {α : Type} {width length : Nat} {bytes : KByte
   exact ⟨witness, original, count, sized, decoded⟩
 
 private theorem readPayload_wire {body : KBytes} {index length : Nat}
-    {kind : Formats.Arrow.RecursiveSchema.Wire.Kind} {buffer : Option Buffer} {payload : Payload}
-    (read : readPayload body index length kind buffer = .ok payload) :
-    PayloadWire body length kind buffer payload := by
-  cases kind <;> cases buffer <;> simp only [readPayload] at read
-  any_goals contradiction
-  · rename_i buffer
-    cases decoded : Plain.decodeInt32 length ⟨(sliceBuffer body buffer).toByteArray⟩ with
-    | error cause => simp [decoded, Except.map, Except.mapError] at read
-    | ok words =>
-      simp [decoded, Except.map, Except.mapError] at read
-      subst payload
-      exact .int32 (signedWords_wire decoded)
-  · rename_i buffer
-    cases decoded : Plain.decodeInt64 length ⟨(sliceBuffer body buffer).toByteArray⟩ with
-    | error cause => simp [decoded, Except.map, Except.mapError] at read
-    | ok words =>
-      simp [decoded, Except.map, Except.mapError] at read
-      subst payload
-      exact .int64 (signedWords_wire decoded)
-  · cases Except.ok.inj read
-    exact .struct
-  · obtain ⟨offsets, decoded, read⟩ := bind_ok read
-    cases Except.ok.inj read
-    apply PayloadWire.list
-    simpa using (List.mapM_eq_ok_iff_forall₂.mp decoded).imp (fun slot value readOffset => by
-      cases word : offsetAt (sliceBuffer body ‹Buffer›) slot <;> simp [word] at readOffset ⊢
-      exact readOffset)
+    {kind : LogicalKind} {buffer : Option Buffer} {payload : Payload}
+    (read : readPayloadFor body index length kind buffer = .ok payload) :
+    PayloadWireFor body length kind buffer payload := by
+  cases kind with
+  | boolean =>
+    cases buffer with
+    | none => contradiction
+    | some buffer =>
+      cases decoded : Plain.decodeBoolean length ⟨(sliceBuffer body buffer).toByteArray⟩ with
+      | error cause => simp [readPayloadFor, decoded, Except.map, Except.mapError] at read
+      | ok bits =>
+        simp [readPayloadFor, decoded, Except.map, Except.mapError] at read
+        subst payload
+        apply Silmaril.Formats.Arrow.RecursiveSchema.Batch.Semantics.PayloadWireFor.boolean
+        obtain ⟨span, count, original⟩ := Plain.decodeBoolean_ok_iff.mp decoded
+        exact ⟨by simpa [Silmaril.Formats.Bytes.length, KBytes.toByteArray, ByteArray.size, Plain.booleanByteCount] using span, count, original⟩
+  | wire kind =>
+    cases kind <;> cases buffer <;> simp only [readPayloadFor] at read
+    any_goals contradiction
+    · rename_i buffer
+      cases decoded : Plain.decodeInt32 length ⟨(sliceBuffer body buffer).toByteArray⟩ with
+      | error cause => simp [decoded, Except.map, Except.mapError] at read
+      | ok words =>
+        simp [decoded, Except.map, Except.mapError] at read
+        subst payload
+        exact .int32 (signedWords_wire decoded)
+    · rename_i buffer
+      cases decoded : Plain.decodeInt64 length ⟨(sliceBuffer body buffer).toByteArray⟩ with
+      | error cause => simp [decoded, Except.map, Except.mapError] at read
+      | ok words =>
+        simp [decoded, Except.map, Except.mapError] at read
+        subst payload
+        exact .int64 (signedWords_wire decoded)
+    · cases Except.ok.inj read
+      exact .struct
+    · obtain ⟨offsets, decoded, read⟩ := bind_ok read
+      cases Except.ok.inj read
+      apply PayloadWireFor.list
+      simpa using (List.mapM_eq_ok_iff_forall₂.mp decoded).imp (fun slot value readOffset => by
+        cases word : offsetAt (sliceBuffer body ‹Buffer›) slot <;> simp [word] at readOffset ⊢
+        exact readOffset)
 
-private theorem decodeColumns_wire {body : KBytes} {visible : Array Bool}
-    {readColumn : Nat → Field → FieldLayout → Except Error (Column × Nat)}
+private theorem decodeColumns_wire {K : Type} [IpcKind K] {body : KBytes} {visible : Array Bool}
+    {readColumn : Nat → Field K → FieldLayout → Except Error (Column × Nat)}
     (columnLaw : ∀ {index field layout column next},
       readColumn index field layout = .ok (column, next) →
       ColumnWire body visible field layout column)
@@ -106,8 +120,8 @@ private theorem decodeColumns_wire {body : KBytes} {visible : Array Bool}
       cases Except.ok.inj read
       exact .cons (columnLaw first) (ih rest)
 
-private theorem decodeColumn_wire {body : KBytes} {depth : Nat} {visible : Array Bool}
-    {index field layout column next}
+private theorem decodeColumn_wire {K : Type} [IpcKind K] {body : KBytes} {depth : Nat} {visible : Array Bool}
+    {field : Field K} {index layout column next}
     (read : decodeColumn body depth visible index field layout = .ok (column, next)) :
     ColumnWire body visible field layout column := by
   induction depth generalizing visible index field layout column next with
@@ -124,7 +138,7 @@ private theorem decodeColumn_wire {body : KBytes} {depth : Nat} {visible : Array
       (decodeColumns_wire (fun h => ih h) readChildren)
 
 private theorem payload_buffer {carrier : Carrier} {cursor : Cursor} {node : FieldNode}
-    {kind payload length next} (wire : Formats.Arrow.RecursiveSchema.Batch.PayloadWire carrier cursor node kind payload length next)
+    {kind payload length next} (wire : Formats.Arrow.RecursiveSchema.Batch.PayloadWireFor carrier cursor node kind payload length next)
     {buffer : Buffer} (member : buffer ∈ payload.toList) :
     BufferWire carrier cursor buffer := by
   cases wire with
@@ -133,12 +147,17 @@ private theorem payload_buffer {carrier : Carrier} {cursor : Cursor} {node : Fie
     simp at member
     subst buffer
     exact selected
+  | boolean selected _ =>
+    simp at member
+    subst buffer
+    exact selected
   | offsets selected _ _ =>
     simp at member
     subst buffer
     exact selected
 
-private theorem layout_buffers {carrier : Carrier} {depth length fields start layouts next}
+private theorem layout_buffers {K : Type} [IpcKind K] {carrier : Carrier} {fields : List (Field K)}
+    {depth length start layouts next}
     (wire : FieldsWire carrier depth length fields start layouts next) :
     ∀ buffer ∈ layouts.flatMap buffers, ∃ cursor, BufferWire carrier cursor buffer := by
   apply FieldsWire.rec
@@ -158,7 +177,7 @@ private theorem layout_buffers {carrier : Carrier} {depth length fields start la
     simp only [List.flatMap_cons, List.mem_append] at member
     exact member.elim (head buffer) (tail buffer)
 
-theorem decode_wire {limits : Limits} {schema : Schema} {input : KBytes} {offset : Nat}
+theorem decode_wire {K : Type} [IpcKind K] {limits : Limits} {schema : Schema K} {input : KBytes} {offset : Nat}
     {frame : Frame limits schema input offset} {observed : Observation}
     (read : decode frame = .ok observed) : ObservationWire frame observed := by
   unfold decode at read
@@ -169,11 +188,11 @@ theorem decode_wire {limits : Limits} {schema : Schema} {input : KBytes} {offset
   obtain ⟨cursor, wire⟩ := layout_buffers frame.layout.fields.wire buffer member
   exact (frame.region_exact wire).2.2
 
-theorem readFirst_wire {limits : Limits} {input : KBytes} {first : First limits input}
-    {observed : Observation} (read : readFirst limits input = .ok (first, observed)) :
+theorem readFirstFor_wire {K : Type} [IpcKind K] {limits : Limits} {input : KBytes} {first : First limits input K}
+    {observed : Observation} (read : readFirstFor K limits input = .ok (first, observed)) :
     ObservationWire first.batch observed := by
-  simp only [readFirst, bind, Except.bind] at read
-  cases checked : Formats.Arrow.RecursiveSchema.Batch.readFirst limits input with
+  simp only [readFirstFor, bind, Except.bind] at read
+  cases checked : Formats.Arrow.RecursiveSchema.Batch.readFirstFor K limits input with
   | error cause => simp [Except.mapError, checked] at read
   | ok layout =>
     simp only [Except.mapError, checked] at read

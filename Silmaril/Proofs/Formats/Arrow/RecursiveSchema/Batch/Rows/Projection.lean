@@ -51,6 +51,16 @@ theorem readCell_wire {depth slot : Nat} {column : Column} {cell : Cell}
         | true =>
           have present : Present presence slot := ⟨reached, valid⟩
           cases payload with
+          | boolean bits =>
+            cases children with
+            | cons _ _ => simp [visible, valid, IndexedPayload.ofPayload, throw] at read
+            | nil =>
+              cases bit : bits[slot]? with
+              | none => simp [visible, valid, IndexedPayload.ofPayload, bit, throw] at read
+              | some value =>
+                simp [visible, valid, IndexedPayload.ofPayload, bit, pure, Except.pure] at read
+                subst cell
+                exact .boolean present bit
           | int32 words =>
             cases word : words[slot]? with
             | none => simp [visible, valid, IndexedPayload.ofPayload, word, throw] at read

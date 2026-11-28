@@ -48,12 +48,14 @@ inductive Error where
 /-- Convert the physical signed columns once, so all subsequent slot
 lookups are indexed even when a child belongs to a long List. -/
 inductive IndexedPayload where
+  | boolean (bits : Array Bool)
   | int32 (words : Array Int32)
   | int64 (words : Array Int64)
   | struct
   | list (offsets : Array Nat)
 
 def IndexedPayload.ofPayload : Semantics.Payload → IndexedPayload
+  | .boolean bits => .boolean bits.toArray
   | .int32 words => .int32 words.toArray
   | .int64 words => .int64 words.toArray
   | .struct => .struct
@@ -79,6 +81,10 @@ def readCell : Nat → IndexedColumn → Nat → Except SlotError Cell
     | some false => return none
     | some true =>
       match payload with
+      | .boolean bits =>
+        let [] := children | throw (.shape slot)
+        let some bit := bits[slot]? | throw (.shape slot)
+        return some (.boolean bit)
       | .int32 words =>
         let some word := words[slot]? | throw (.shape slot)
         return some (.int32 word)
@@ -104,15 +110,19 @@ def project (depth : Nat) (physical : Semantics.Observation) : Except Error Obse
     (columns.mapM fun column => readCell depth column index).mapError (.row index)
   return ⟨physical.rowCount, rows⟩
 
-def decode {limits : Batch.Limits} {schema : Schema} {input : KBytes} {offset : Nat}
+def decode {K : Type} [IpcKind K] {limits : Batch.Limits} {schema : Schema K} {input : KBytes} {offset : Nat}
     (frame : Frame limits schema input offset) : Except Error Observation := do
   let physical ← (Semantics.decode frame).mapError .source
   project limits.schema.depth physical
 
-def readFirst (limits : Batch.Limits) (input : KBytes) :
-    Except Error (First limits input × Observation) := do
-  let (first, physical) ← (Semantics.readFirst limits input).mapError .source
+def readFirstFor (K : Type) [IpcKind K] (limits : Batch.Limits) (input : KBytes) :
+    Except Error (First limits input K × Observation) := do
+  let (first, physical) ← (Semantics.readFirstFor K limits input).mapError .source
   return (first, ← project limits.schema.depth physical)
+
+def readFirst (limits : Batch.Limits) (input : KBytes) :
+    Except Error (First limits input × Observation) :=
+  readFirstFor Wire.Kind limits input
 
 def Reached (presence : Semantics.Presence) (slot : Nat) : Prop :=
   presence.visible[slot]? = some true
@@ -129,6 +139,10 @@ inductive CellWire : Semantics.Column → Nat → Cell → Prop where
       Reached presence slot →
       presence.valid[slot]? = some false →
       CellWire (.node presence payload children) slot none
+  | boolean {presence bits slot value} :
+      Present presence slot →
+      bits[slot]? = some value →
+      CellWire (.node presence (.boolean bits) []) slot (some (.boolean value))
   | int32 {presence words children slot word} :
       Present presence slot →
       words[slot]? = some word →
@@ -194,7 +208,7 @@ structure ProjectionWire (physical : Semantics.Observation) (logical : Observati
 
 /-- The logical relation composes with the physical witness for the very
 same schema, frame, descriptor vectors and absolute original bytes. -/
-structure ObservationWire {limits : Batch.Limits} {schema : Schema} {input : KBytes} {offset : Nat}
+structure ObservationWire {K : Type} [IpcKind K] {limits : Batch.Limits} {schema : Schema K} {input : KBytes} {offset : Nat}
     (frame : Frame limits schema input offset) (logical : Observation) : Prop where
   data : ∃ physical : Semantics.Observation,
     Semantics.ObservationWire frame physical ∧ ProjectionWire physical logical

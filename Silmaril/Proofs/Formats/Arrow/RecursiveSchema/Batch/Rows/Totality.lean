@@ -25,7 +25,7 @@ private theorem signed_size {α : Type} {width count : Nat} {interpret : List UI
   obtain ⟨_, _, extent, _, mapped⟩ := wire
   simpa [mapped] using extent
 
-private theorem singleton_size {carrier : Carrier} {depth length : Nat} {fields start layouts next visible}
+private theorem singleton_size {carrier : Carrier} {depth length : Nat} {fields : List Field} {start layouts next visible}
     {column : Column} (layout : FieldsWire carrier depth length fields start layouts next)
     (physical : ColumnsWire carrier.body visible fields layouts [column]) :
     (IndexedColumn.ofColumn column).length = length := by
@@ -50,7 +50,7 @@ private theorem mapM_total {α β ε : Type} {f : α → Except ε β} {items : 
     obtain ⟨rest, readRest⟩ := ih (fun item member => total item (by simp [member]))
     exact ⟨first :: rest, by simp [List.mapM_cons, readFirst, readRest, bind, Except.bind, pure, Except.pure]⟩
 
-private theorem row_total {carrier : Carrier} {depth length : Nat} {fields start layouts next}
+private theorem row_total {carrier : Carrier} {depth length : Nat} {fields : List Field} {start layouts next}
     (layout : FieldsWire carrier depth length fields start layouts next) :
     ∀ {visible columns}, ColumnsWire carrier.body visible fields layouts columns →
       ∀ {slot}, visible[slot]? = some true →
@@ -103,21 +103,21 @@ private theorem row_total {carrier : Carrier} {depth length : Nat} {fields start
           | values integer _ _ => rcases integer with h | h <;> cases h
           | offsets _ _ checked =>
             have observation := Semantics.PayloadWire.list offsetsWire
-            obtain ⟨lo, hi, startWord, endWord, _, _, sorted, bounded⟩ := observation.list_window checked bound
+            obtain ⟨lo, hi, startWord, endWord, _, _, sorted, bounded⟩ := Semantics.PayloadWire.list_window observation checked bound
             have sized : presence.present.size = node.length := by
               rw [Presence.present, Array.size_zipWith, bits.fromAncestors, bits.visibilityLength, bitmap_size bits]
               exact Nat.min_self _
-            obtain ⟨initial, _⟩ := observation.list_endpoints checked
+            obtain ⟨initial, _⟩ := Semantics.PayloadWire.list_endpoints observation checked
             have ordered : ∀ i < presence.present.size, offsets[i]?.getD 0 ≤ offsets[i + 1]?.getD 0 := by
               intro i validIndex
               obtain ⟨_, _, loWord, hiWord, _, _, order, _⟩ :=
-                observation.list_window checked (sized ▸ validIndex)
+                Semantics.PayloadWire.list_window observation checked (sized ▸ validIndex)
               simpa [loWord, hiWord] using order
             cases childrenWire with
-            | nil => simp [validArity] at arity
+            | nil => simp [logicalArity, IpcKind.logical, validArity] at arity
             | cons only tail =>
               cases tail with
-              | cons _ _ => simp [validArity] at arity
+              | cons _ _ => simp [logicalArity, IpcKind.logical, validArity] at arity
               | nil =>
                 rename_i child
                 have childSized := singleton_size layoutChildren (.cons only .nil)

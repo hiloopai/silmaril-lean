@@ -32,6 +32,7 @@ inductive Error where
   | slots (node : Nat)
   | depth (node : Nat)
   | arity (node : Nat) (kind : Wire.Kind) (count : Nat)
+  | booleanArity (node count : Nat)
   | region (buffer : Nat)
   | validityExtent (buffer : Nat)
   | payloadExtent (buffer expected actual : Nat)
@@ -102,40 +103,54 @@ def payloadBytes (kind : Wire.Kind) (length : Nat) : Nat :=
   | .int64 => 8 * length
   | .list => 4 * (length + 1)
 
-inductive PayloadWire (carrier : Carrier) (cursor : Cursor) (node : FieldNode) :
-    Wire.Kind → Option Buffer → Nat → Cursor → Prop where
-  | struct : PayloadWire carrier cursor node .struct none node.length cursor
+inductive PayloadWireFor (carrier : Carrier) (cursor : Cursor) (node : FieldNode) :
+    LogicalKind → Option Buffer → Nat → Cursor → Prop where
+  | struct : PayloadWireFor carrier cursor node (.wire .struct) none node.length cursor
   | values {kind buffer} :
       (kind = .int32 ∨ kind = .int64) →
       BufferWire carrier cursor buffer →
       buffer.length = payloadBytes kind node.length →
-      PayloadWire carrier cursor node kind (some buffer) node.length (cursor.afterBuffer buffer)
+      PayloadWireFor carrier cursor node (.wire kind) (some buffer) node.length (cursor.afterBuffer buffer)
+  | boolean {buffer} :
+      BufferWire carrier cursor buffer →
+      buffer.length = (node.length + 7) / 8 →
+      PayloadWireFor carrier cursor node .boolean (some buffer) node.length (cursor.afterBuffer buffer)
   | offsets {buffer childLength} :
       BufferWire carrier cursor buffer →
       payloadBytes .list node.length ≤ buffer.length →
       OffsetPrefix (Body.sliceBuffer carrier.body buffer) node.length childLength →
-      PayloadWire carrier cursor node .list (some buffer) childLength (cursor.afterBuffer buffer)
+      PayloadWireFor carrier cursor node (.wire .list) (some buffer) childLength (cursor.afterBuffer buffer)
+
+
+abbrev PayloadWire (carrier : Carrier) (cursor : Cursor) (node : FieldNode)
+    (kind : Wire.Kind) := PayloadWireFor carrier cursor node (.wire kind)
+
+namespace PayloadWire
+abbrev struct := @PayloadWireFor.struct
+abbrev values := @PayloadWireFor.values
+abbrev offsets := @PayloadWireFor.offsets
+end PayloadWire
 
 mutual
 
 /-- The node and its own buffers precede all child descriptors. The checked
 List offsets determine the child length, and Struct children share its length. -/
-inductive FieldWire (carrier : Carrier) :
-    Nat → Nat → Field → Cursor → FieldLayout → Cursor → Prop where
+inductive FieldWire {K : Type} [IpcKind K] (carrier : Carrier) :
+    Nat → Nat → Field K → Cursor → FieldLayout → Cursor → Prop where
   | field {depth length name nullable kind children start node validity payload childLength
       childStart childLayouts next} :
-      validArity kind children.length = true →
+      logicalArity (IpcKind.logical kind) children.length = true →
       NodeWire carrier start length node →
       BufferWire carrier (start.afterNode node) validity →
       ValidityExtent node validity →
-      PayloadWire carrier ((start.afterNode node).afterBuffer validity) node
-        kind payload childLength childStart →
+      PayloadWireFor carrier ((start.afterNode node).afterBuffer validity) node
+        (IpcKind.logical kind) payload childLength childStart →
       FieldsWire carrier depth childLength children childStart childLayouts next →
       FieldWire carrier (depth + 1) length (.node name nullable kind children) start
         (.field node validity payload childLayouts) next
 
-inductive FieldsWire (carrier : Carrier) :
-    Nat → Nat → List Field → Cursor → List FieldLayout → Cursor → Prop where
+inductive FieldsWire {K : Type} [IpcKind K] (carrier : Carrier) :
+    Nat → Nat → List (Field K) → Cursor → List FieldLayout → Cursor → Prop where
   | nil {depth length cursor} : FieldsWire carrier depth length [] cursor [] cursor
   | cons {depth length field fields start layout layouts middle next} :
       FieldWire carrier depth length field start layout middle →
@@ -144,13 +159,13 @@ inductive FieldsWire (carrier : Carrier) :
 
 end
 
-structure FieldsResult (carrier : Carrier) (depth length : Nat) (fields : List Field)
+structure FieldsResult {K : Type} [IpcKind K] (carrier : Carrier) (depth length : Nat) (fields : List (Field K))
     (start : Cursor) where
   layouts : List FieldLayout
   next : Cursor
   wire : FieldsWire carrier depth length fields start layouts next
 
-structure Partition (carrier : Carrier) (depth : Nat) (schema : Schema) where
+structure Partition {K : Type} [IpcKind K] (carrier : Carrier) (depth : Nat) (schema : Schema K) where
   fields : FieldsResult carrier depth carrier.header.rowCount schema.fields {}
   exact_nodes : fields.next.nodeIndex = carrier.header.nodeCount
   exact_buffers : fields.next.bufferIndex = carrier.header.bufferCount
@@ -214,69 +229,78 @@ private def readOffsets (offsets : KBytes) (buffer length : Nat) :
   | some (value + 1) => .error (.offsetStart buffer (value + 1))
 
 private structure PayloadResult (carrier : Carrier) (cursor : Cursor) (node : FieldNode)
-    (kind : Wire.Kind) where
+    (kind : LogicalKind) where
   buffer : Option Buffer
   length : Nat
   next : Cursor
-  wire : PayloadWire carrier cursor node kind buffer length next
+  wire : PayloadWireFor carrier cursor node kind buffer length next
 
 private def readPayload (carrier : Carrier) (cursor : Cursor) (node : FieldNode) :
-    (kind : Wire.Kind) → Except Error (PayloadResult carrier cursor node kind)
-  | .struct => .ok ⟨none, node.length, cursor, .struct⟩
-  | .list => do
+    (kind : LogicalKind) → Except Error (PayloadResult carrier cursor node kind)
+  | .wire .struct => .ok ⟨none, node.length, cursor, .struct⟩
+  | .wire .list => do
     let ⟨buffer, wire⟩ ← readBuffer carrier cursor
     if extent : payloadBytes .list node.length ≤ buffer.length then
       let ⟨childLength, offsets⟩ ← readOffsets (Body.sliceBuffer carrier.body buffer)
         cursor.bufferIndex node.length
       return ⟨some buffer, childLength, cursor.afterBuffer buffer, .offsets wire extent offsets⟩
     else throw (.payloadExtent cursor.bufferIndex (payloadBytes .list node.length) buffer.length)
-  | .int32 => readValues .int32 (.inl rfl)
-  | .int64 => readValues .int64 (.inr rfl)
+  | .boolean => do
+    let ⟨buffer, wire⟩ ← readBuffer carrier cursor
+    let expected := (node.length + 7) / 8
+    if extent : buffer.length = expected then
+      return ⟨some buffer, node.length, cursor.afterBuffer buffer, .boolean wire extent⟩
+    else throw (.payloadExtent cursor.bufferIndex expected buffer.length)
+  | .wire .int32 => readValues .int32 (.inl rfl)
+  | .wire .int64 => readValues .int64 (.inr rfl)
 where
   readValues (kind : Wire.Kind) (signed : kind = .int32 ∨ kind = .int64) :
-      Except Error (PayloadResult carrier cursor node kind) := do
+      Except Error (PayloadResult carrier cursor node (.wire kind)) := do
     let ⟨buffer, wire⟩ ← readBuffer carrier cursor
     if extent : buffer.length = payloadBytes kind node.length then
       return ⟨some buffer, node.length, cursor.afterBuffer buffer, .values signed wire extent⟩
     else throw (.payloadExtent cursor.bufferIndex (payloadBytes kind node.length) buffer.length)
 
-private structure FieldResult (carrier : Carrier) (depth length : Nat) (field : Field) (start : Cursor) where
+private structure FieldResult {K : Type} [IpcKind K] (carrier : Carrier) (depth length : Nat) (field : Field K) (start : Cursor) where
   layout : FieldLayout
   next : Cursor
   wire : FieldWire carrier depth length field start layout next
 
-private def readFields (carrier : Carrier) (depth length : Nat)
-    (readField : (field : Field) → (start : Cursor) →
+private def readFields {K : Type} [IpcKind K] (carrier : Carrier) (depth length : Nat)
+    (readField : (field : Field K) → (start : Cursor) →
       Except Error (FieldResult carrier depth length field start)) :
-    (fields : List Field) → (start : Cursor) → Except Error (FieldsResult carrier depth length fields start)
+    (fields : List (Field K)) → (start : Cursor) → Except Error (FieldsResult carrier depth length fields start)
   | [], start => .ok ⟨[], start, .nil⟩
   | field :: fields, start => do
     let head ← readField field start
     let tail ← readFields carrier depth length readField fields head.next
     return ⟨head.layout :: tail.layouts, tail.next, .cons head.wire tail.wire⟩
 
-private def readField (carrier : Carrier) :
-    (depth length : Nat) → (field : Field) → (start : Cursor) →
+private def readField {K : Type} [IpcKind K] (carrier : Carrier) :
+    (depth length : Nat) → (field : Field K) → (start : Cursor) →
       Except Error (FieldResult carrier depth length field start)
   | 0, _, _, start => .error (.depth start.nodeIndex)
   | depth + 1, length, .node _ _ kind children, start => do
-    if arity : validArity kind children.length = true then
+    let logical := IpcKind.logical kind
+    if arity : logicalArity logical children.length = true then
       let ⟨node, nodeWire⟩ ← readNode carrier start length
       let afterNode := start.afterNode node
       let ⟨validity, validityWire⟩ ← readBuffer carrier afterNode
       if extent : ValidityExtent node validity then
-        let payload ← readPayload carrier (afterNode.afterBuffer validity) node kind
+        let payload ← readPayload carrier (afterNode.afterBuffer validity) node logical
         let children ← readFields carrier depth payload.length (readField carrier depth payload.length)
           children payload.next
         return ⟨.field node validity payload.buffer children.layouts, children.next,
           .field arity nodeWire validityWire extent payload.wire children.wire⟩
       else throw (.validityExtent afterNode.bufferIndex)
-    else throw (.arity start.nodeIndex kind children.length)
+    else throw (match logical with
+      | .wire kind => .arity start.nodeIndex kind children.length
+      | .boolean => .booleanArity start.nodeIndex children.length)
 
 /-- Partition the original node and buffer vectors exactly. Use a Carrier
 with its header checked by `Wire.batchHeader` and its matching body.
 `readFrame` establishes those conditions from a native envelope. -/
-public def partition (carrier : Carrier) (depth : Nat) (schema : Schema) :
+public def partition {K : Type} [IpcKind K] (carrier : Carrier) (depth : Nat) (schema : Schema K) :
     Except Error (Partition carrier depth schema) := do
   let length := carrier.header.rowCount
   let fields ← readFields carrier depth length (readField carrier depth length) schema.fields {}
@@ -286,7 +310,7 @@ public def partition (carrier : Carrier) (depth : Nat) (schema : Schema) :
     else throw (.extraBuffers fields.next.bufferIndex carrier.header.bufferCount)
   else throw (.extraNodes fields.next.nodeIndex carrier.header.nodeCount)
 
-public structure Frame (limits : Limits) (schema : Schema) (input : KBytes) (offset : Nat) where
+public structure Frame {K : Type} [IpcKind K] (limits : Limits) (schema : Schema K) (input : KBytes) (offset : Nat) where
   metadataSize : Nat
   header : Wire.BatchHeader
   body : KBytes
@@ -297,20 +321,20 @@ public structure Frame (limits : Limits) (schema : Schema) (input : KBytes) (off
   metadata : Wire.batchHeader limits.schema.ipc (input.slice (offset + 8) metadataSize) = .ok header
   body_read : Arrow.readBody limits.schema.ipc input (offset + 8 + metadataSize) header.bodyLength = .ok body
 
-@[expose] public def Frame.bodyStart {limits : Limits} {schema : Schema} {input : KBytes} {offset : Nat}
+@[expose] public def Frame.bodyStart {K : Type} [IpcKind K] {limits : Limits} {schema : Schema K} {input : KBytes} {offset : Nat}
     (frame : Frame limits schema input offset) : Nat :=
   offset + 8 + frame.metadataSize
 
-@[expose] public def Frame.next {limits : Limits} {schema : Schema} {input : KBytes} {offset : Nat}
+@[expose] public def Frame.next {K : Type} [IpcKind K] {limits : Limits} {schema : Schema K} {input : KBytes} {offset : Nat}
     (frame : Frame limits schema input offset) : Nat :=
   frame.bodyStart + frame.header.bodyLength
 
-@[expose] public def Frame.carrier {limits : Limits} {schema : Schema} {input : KBytes} {offset : Nat}
+@[expose] public def Frame.carrier {K : Type} [IpcKind K] {limits : Limits} {schema : Schema K} {input : KBytes} {offset : Nat}
     (frame : Frame limits schema input offset) : Carrier :=
   ⟨input.slice (offset + 8) frame.metadataSize, frame.header, frame.body, limits.slots⟩
 
 /-- The exact envelope and byte regions of the checked preorder partition. -/
-public structure FrameWire {limits : Limits} {schema : Schema} {input : KBytes} {offset : Nat}
+public structure FrameWire {K : Type} [IpcKind K] {limits : Limits} {schema : Schema K} {input : KBytes} {offset : Nat}
     (frame : Frame limits schema input offset) : Prop where
   prefix_wire : EnvelopeWire limits.schema.ipc input.toList offset (.metadata frame.metadataSize)
   metadata_bytes : frame.carrier.metadata.toList =
@@ -326,7 +350,7 @@ public structure FrameWire {limits : Limits} {schema : Schema} {input : KBytes} 
 
 /-- Validate a batch after its original metadata envelope was checked.
 The retained carrier and exact envelope determine all subsequent slices. -/
-public def readMetadataFrame (limits : Limits) (schema : Schema) (input : KBytes)
+public def readMetadataFrame {K : Type} [IpcKind K] (limits : Limits) (schema : Schema K) (input : KBytes)
     (offset size : Nat) (wf : input.wf = true)
     (envelope : Arrow.readEnvelope limits.schema.ipc input offset = .ok (.metadata size)) :
     Except Error (Frame limits schema input offset) := do
@@ -340,7 +364,7 @@ public def readMetadataFrame (limits : Limits) (schema : Schema) (input : KBytes
 
 /-- Validate one framed batch at the supplied cursor against a checked Schema.
 The caller can use `Frame.next` to advance to the next envelope. -/
-public def readFrame (limits : Limits) (schema : Schema) (input : KBytes) (offset : Nat) :
+public def readFrame {K : Type} [IpcKind K] (limits : Limits) (schema : Schema K) (input : KBytes) (offset : Nat) :
     Except Error (Frame limits schema input offset) := do
   if wf : input.wf = true then
     let ⟨.metadata size, envelope⟩ ← witness (Arrow.readEnvelope limits.schema.ipc input offset)
@@ -350,23 +374,26 @@ public def readFrame (limits : Limits) (schema : Schema) (input : KBytes) (offse
 
 /-- The framed entry point and the admitted-envelope entry point return
 exactly the same layout or original typed failure. -/
-public theorem readFrame_of_envelope {limits : Limits} {schema : Schema} {input : KBytes}
+public theorem readFrame_of_envelope {K : Type} [IpcKind K] {limits : Limits} {schema : Schema K} {input : KBytes}
     {offset size : Nat} (wf : input.wf = true)
     (envelope : Arrow.readEnvelope limits.schema.ipc input offset = .ok (.metadata size)) :
     readFrame limits schema input offset = readMetadataFrame limits schema input offset size wf envelope := by
   unfold readFrame
   simp [wf, witness_ok envelope, bind, Except.bind, Except.mapError]
 
-public structure First (limits : Limits) (input : KBytes) where
-  schema : Schema
+public structure First (limits : Limits) (input : KBytes) (K : Type := Wire.Kind) [IpcKind K] where
+  schema : Schema K
   offset : Nat
-  schema_read : RecursiveSchema.readFrame limits.schema input = .ok (schema, offset)
+  schema_read : RecursiveSchema.readFrameFor K limits.schema input = .ok (schema, offset)
   batch : Frame limits schema input offset
 
 /-- Pair the first batch with the original checked schema in the same carrier. -/
-public def readFirst (limits : Limits) (input : KBytes) : Except Error (First limits input) := do
-  let ⟨(schema, offset), wire⟩ ← witness (RecursiveSchema.readFrame limits.schema input)
+public def readFirstFor (K : Type) [IpcKind K] (limits : Limits) (input : KBytes) : Except Error (First limits input K) := do
+  let ⟨(schema, offset), wire⟩ ← witness (RecursiveSchema.readFrameFor K limits.schema input)
     |>.mapError .schema
   return ⟨schema, offset, wire, ← readFrame limits schema input offset⟩
+
+@[expose] public def readFirst (limits : Limits) (input : KBytes) : Except Error (First limits input) :=
+  readFirstFor Wire.Kind limits input
 
 end Silmaril.Formats.Arrow.RecursiveSchema.Batch

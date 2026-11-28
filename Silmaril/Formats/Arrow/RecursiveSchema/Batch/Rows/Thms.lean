@@ -71,15 +71,20 @@ theorem RowFits.cell_at {K : Type} [FieldKind K] {fields : List (Field K)} {row 
 
 /-- Successful native projection is aligned to the original schema and
 checked physical bits, signed words and List offset windows. -/
-theorem decode_wire {limits : Batch.Limits} {schema : Schema} {input : KBytes} {offset : Nat}
+theorem decode_wire {K : Type} [IpcKind K] {limits : Batch.Limits} {schema : Schema K} {input : KBytes} {offset : Nat}
     {frame : Frame limits schema input offset} {logical : Observation}
     (read : decode frame = .ok logical) : ObservationWire frame logical :=
   Proofs.Formats.Arrow.RecursiveSchema.Batch.Rows.decode_wire read
 
+theorem readFirstFor_wire {K : Type} [IpcKind K] {limits : Batch.Limits} {input : KBytes}
+    {first : First limits input K} {logical : Observation} (read : readFirstFor K limits input = .ok (first, logical)) :
+    ObservationWire first.batch logical :=
+  Proofs.Formats.Arrow.RecursiveSchema.Batch.Rows.readFirstFor_wire read
+
 theorem readFirst_wire {limits : Batch.Limits} {input : KBytes} {first : First limits input}
     {logical : Observation} (read : readFirst limits input = .ok (first, logical)) :
     ObservationWire first.batch logical :=
-  Proofs.Formats.Arrow.RecursiveSchema.Batch.Rows.readFirst_wire read
+  Proofs.Formats.Arrow.RecursiveSchema.Batch.Rows.readFirstFor_wire read
 
 /-- A checked physical batch always projects. Its witness supplies every
 reachable slot and bounds every visible List window. -/
@@ -98,6 +103,7 @@ theorem decode_source_error {limits : Batch.Limits} {schema : Schema} {input : K
 theorem readFirst_source_error {limits : Batch.Limits} {input : KBytes} {cause : Semantics.Error}
     (error : Semantics.readFirst limits input = .error cause) :
     readFirst limits input = .error (.source cause) := by
-  simp [readFirst, error, Except.mapError, bind, Except.bind]
+  change Semantics.readFirstFor Wire.Kind limits input = .error cause at error
+  simp [readFirst, readFirstFor, error, Except.mapError, bind, Except.bind]
 
 end Silmaril.Formats.Arrow.RecursiveSchema.Batch.Rows
