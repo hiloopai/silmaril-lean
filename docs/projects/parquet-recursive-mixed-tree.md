@@ -216,3 +216,50 @@ Boolean bytes and signed words. The tests also exercise the exact
 two-byte bound for nine Boolean values and typed source-observation,
 schema and resource refusals.
 [Fixture pins](../../scripts/parquet-recursive-mixed-writer-oracle/fixtures.json)
+
+## Strict Arrow V5 IPC import
+
+`Tree.Mixed.Writer.FromIpc.convert` imports uncompressed strict Arrow
+V5 IPC over the mixed BOOLEAN, INT32, INT64, List and Struct declarations.
+The mixed reader checks every original source field and frame through
+exact EOS before target admission. The shared Arrow Events projection
+selects top-level positions and retains each completed batch and its
+explicit row count. The mixed native writer emits one physical group per
+batch, including an explicit zero-row batch. An admitted schema-only
+stream emits a schema-only file. The output profile is unindexed
+UNCOMPRESSED PLAIN V1.
+
+The writer checks the selected declaration as supplied. An empty
+selection reaches `.schema .emptyRoot` after strict source completion.
+An absent selected name reaches `.schema (.missingName parent)`, and a
+duplicate at a selected sibling position reaches `.schema (.duplicate path)`.
+This also applies to repeating a top-level position. A subset or reorder
+with an admitted selected declaration keeps the original names and
+nested nullability. The target receives the selected observations
+after the full source has been validated.
+
+`convert_readback` binds the original cursor chain and exact EOS to the
+selected schema, ordered batches and native checked results. `batch_group`
+links each original IPC frame to its corresponding checked Parquet group
+and exact projected typed observation. `convert_terminal_wire` preserves
+the original typed cause, byte offset and exact projected completed
+prefix for every view. `convert_writer_wire` requires a complete strict
+source for each writer error.
+
+~~~sh
+lake build --wfail +Silmaril.Formats.Parquet.RecursiveSchema.Tree.Mixed.Writer.FromIpc.Thms
+lake env lean -DautoImplicit=false -DwarningAsError=true scripts/parquet-recursive-mixed-from-ipc-oracle/Axioms.lean
+python3 scripts/parquet-recursive-mixed-from-ipc-oracle/check.py
+~~~
+
+The pinned PyArrow input includes true Boolean bits and nonempty list
+windows under null Structs, signed extrema and multibyte Boolean spans.
+The oracle checks original IPC framing, typed observations and exact
+EOS, plus independent Parquet output tags, levels, packed bits, signed
+values, group boundaries and footer extents. Labeled controls include a
+late original Boolean null-count error, truncated EOS, trailing
+bytes and an absent declaration name. A source batch limit and the
+reached original errors preserve the projected prefix under exhausted
+target budgets, including projections whose declarations would be
+refused by the writer.
+[Fixture pins](../../scripts/parquet-recursive-mixed-from-ipc-oracle/fixtures.json)

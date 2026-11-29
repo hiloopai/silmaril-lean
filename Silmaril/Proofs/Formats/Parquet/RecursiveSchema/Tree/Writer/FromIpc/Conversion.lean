@@ -51,24 +51,6 @@ public theorem readback {limits : Limits} {input : KBytes} {checksum : Bool}
   obtain ⟨groups, construction, reopened⟩ := Writer.emit_wire written
   exact ⟨source, groups, original, written, construction, reopened⟩
 
-private theorem record_at {limits : Arrow.RecursiveSchema.Batch.Limits} {input : KBytes}
-    {schema : Arrow.RecursiveSchema.Schema} {remaining ordinal offset : Nat}
-    {batches : List Stream.Completed} {terminal : Stream.End}
-    (chain : Stream.CursorChain limits schema input remaining ordinal offset batches terminal)
-    {index : Nat} {batch : Stream.Completed} (found : batches[index]? = some batch) :
-    Stream.RecordWire limits schema input (ordinal + index) batch.offset batch := by
-  induction chain generalizing index with
-  | stop => simp at found
-  | more original _ ih =>
-    cases index with
-    | zero =>
-      simp at found
-      subst batch
-      simpa only [Nat.add_zero, original.coordinates.2.1] using original
-    | succ index =>
-      have later := ih (by simpa only [List.getElem?_cons_succ] using found)
-      simpa only [Nat.add_assoc, Nat.add_comm 1 index] using later
-
 public theorem batch_group {limits : Limits} {input : KBytes} {checksum : Bool}
     {source : Stream.Trace} {snapshot : Snapshot.Checked}
     {compiled : Compiled limits.parquet.schema.snapshot snapshot} {groups : List Writer.WrittenGroup}
@@ -80,7 +62,7 @@ public theorem batch_group {limits : Limits} {input : KBytes} {checksum : Bool}
         Writer.GroupReadback limits.parquet compiled index batch.observed group := by
   have observed : (writerInput source checksum).groups[index]? = some batch.observed := by
     simp [writerInput, List.getElem?_map, found]
-  exact ⟨by simpa only [Nat.zero_add] using record_at original.wire.chain found,
+  exact ⟨by simpa only [Nat.zero_add] using original.wire.chain.record_at found,
     by simpa only [Nat.zero_add] using reopened.group_at observed⟩
 
 end Silmaril.Proofs.Formats.Parquet.RecursiveSchema.Tree.Writer.FromIpc

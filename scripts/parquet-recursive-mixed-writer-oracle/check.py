@@ -105,27 +105,59 @@ def plain_bits(values):
     return bytes(output)
 
 
-def inspect(wire, schema, groups, checksum):
+def projected_columns(schema):
+    return [i for field in schema for i, entry in enumerate(LAYOUT) if entry[0][0] == field.name]
+
+
+def leaf_ordinals(schema):
+    ordinal = 1
+
+    def visit(field):
+        nonlocal ordinal
+        here, ordinal = ordinal, ordinal + 1
+        if pa.types.is_list(field.type):
+            ordinal += 1
+            yield from visit(field.type.value_field)
+        elif pa.types.is_struct(field.type):
+            for child in field.type:
+                yield from visit(child)
+        else:
+            yield here
+
+    return [leaf for field in schema for leaf in visit(field)]
+
+
+def trace(rows, original_column, nullable):
+    if original_column == 0 and nullable:
+        return [(0, int(row["flag"] is not None), row["flag"]) for row in rows]
+    return list(MIXED["trace"](rows, original_column))
+
+
+def inspect(wire, schema, groups, checksum, *, crossing_min=4, require_empty_nullable=True):
     assert wire[:4] == wire[-4:] == b"PAR1"
     footer = NATIVE["metadata"](wire)
     original = pq.ParquetFile(pa.BufferReader(wire), page_checksum_verification=True)
     assert original.schema_arrow.equals(schema, check_metadata=True)
     assert original.num_row_groups == len(groups) and original.metadata.num_rows == sum(map(len, groups))
     assert [original.read_row_group(i).to_pylist() for i in range(len(groups))] == groups
-    assert original.metadata.num_columns == len(LAYOUT)
-    nullable = schema[0].nullable
-    for column, (path, ordinal, maxrep, maxdef, _, kind, _) in enumerate(LAYOUT):
+    columns = projected_columns(schema)
+    assert original.metadata.num_columns == len(columns)
+    flag = schema.get_field_index("flag")
+    nullable = flag >= 0 and schema[flag].nullable
+    for column, (original_column, ordinal) in enumerate(zip(columns, leaf_ordinals(schema), strict=True)):
+        path, _, maxrep, maxdef, _, kind, _ = LAYOUT[original_column]
         leaf = original.schema.column(column)
         raw = THRIFT["list_field"](footer, 2)[ordinal]
         tag = {"boolean": 0, "int32": 1, "int64": 2}[kind]
         assert raw[1][1] == tag
         assert (leaf.path, leaf.physical_type, leaf.max_repetition_level, leaf.max_definition_level) == (
-            ".".join(path), kind.upper(), maxrep, maxdef + int(column == 0 and nullable))
+            ".".join(path), kind.upper(), maxrep, maxdef + int(original_column == 0 and nullable))
 
     pages = crossings = empty_boolean = 0
     offset, group_start = 4, 4
     for (group, column), meta, lo, hi in V2["columns"](wire):
-        path, _, maxrep, maxdef, _, kind, _ = LAYOUT[column]
+        original_column = columns[column]
+        path, _, maxrep, maxdef, _, kind, _ = LAYOUT[original_column]
         assert meta[1][1] == {"boolean": 0, "int32": 1, "int64": 2}[kind]
         assert THRIFT["list_field"](meta, 2) == [0, 3]
         assert [piece.decode() for piece in THRIFT["list_field"](meta, 3)] == list(path)
@@ -146,11 +178,8 @@ def inspect(wire, schema, groups, checksum):
         assert [info[i][1] for i in (2, 3, 4)] == [0, 3, 3]
         count = info[1][1]
         raw_rows = groups[group]
-        if column == 0 and nullable:
-            maxdef = 1
-            expected = [(0, int(row["flag"] is not None), row["flag"]) for row in raw_rows]
-        else:
-            expected = list(MIXED["trace"](raw_rows, column))
+        maxdef += int(original_column == 0 and nullable)
+        expected = trace(raw_rows, original_column, nullable)
         assert count == len(expected) == meta[5][1] == physical_column.num_values
         repetitions, after = LEVEL(body, maxrep, count) if maxrep else ([0] * count, body)
         definitions, payload = LEVEL(after, maxdef, count) if maxdef else ([0] * count, after)
@@ -166,16 +195,16 @@ def inspect(wire, schema, groups, checksum):
             code = "<i" if kind == "int32" else "<q"
             assert payload == b"".join(struct.pack(code, value) for value in present)
         offset = hi
-        if column + 1 == len(LAYOUT):
+        if column + 1 == len(columns):
             row_group = original.metadata.row_group(group)
             assert row_group.num_rows == len(raw_rows) and row_group.total_byte_size == offset - group_start
             group_start = offset
         pages += 1
     assert offset == len(wire) - 8 - int.from_bytes(wire[-8:-4], "little")
-    assert pages == len(groups) * len(LAYOUT)
+    assert pages == len(groups) * len(columns)
     if groups:
-        assert crossings >= 4
-    if nullable:
+        assert crossings >= crossing_min
+    if nullable and require_empty_nullable:
         assert empty_boolean > 0
     return pages, crossings
 

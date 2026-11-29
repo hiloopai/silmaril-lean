@@ -38,8 +38,8 @@ def convert (limits : Limits) (input : KBytes) (checksum : Bool := false) :
       (Writer.emit limits.parquet (writerInput source checksum)).mapError .writer
     else .error (.declaration source)
 
-abbrev SourceWire := Arrow.RecursiveSchema.Stream.Import.SourceWire
-abbrev TerminalWire := Arrow.RecursiveSchema.Stream.Import.TerminalWire
+abbrev SourceWire := Arrow.RecursiveSchema.Stream.Import.SourceWire (K := Arrow.RecursiveSchema.Wire.Kind)
+abbrev TerminalWire := Arrow.RecursiveSchema.Stream.Import.TerminalWire (K := Arrow.RecursiveSchema.Wire.Kind)
 
 /-- The two original carriers share the strict source declaration and
 every ordered batch observation, including explicit zero-row groups. -/

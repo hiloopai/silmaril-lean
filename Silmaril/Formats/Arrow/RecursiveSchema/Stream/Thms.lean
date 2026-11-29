@@ -67,6 +67,14 @@ theorem CursorChain.record_of_mem {K : Type} [IpcKind K] {limits : Batch.Limits}
     RecordWire limits schema input record.ordinal record.offset record :=
   Proofs.Formats.Arrow.RecursiveSchema.Stream.record_of_mem chain member
 
+/-- Retrieve a completed original frame by its position in the checked chain. -/
+theorem CursorChain.record_at {K : Type} [IpcKind K] {limits : Batch.Limits} {input : KBytes}
+    {schema : Schema K} {remaining ordinal offset : Nat} {batches : List Completed} {terminal : End}
+    (chain : CursorChain limits schema input remaining ordinal offset batches terminal)
+    {index : Nat} {batch : Completed} (found : batches[index]? = some batch) :
+    RecordWire limits schema input (ordinal + index) batch.offset batch :=
+  Proofs.Formats.Arrow.RecursiveSchema.Stream.record_at chain found
+
 theorem RecordWire.rows {K : Type} [IpcKind K] {limits : Batch.Limits} {schema : Schema K} {input : KBytes}
     {ordinal offset : Nat} {record : Completed} (wire : RecordWire limits schema input ordinal offset record) :
     record.observed.rows.length = record.observed.rowCount ∧

@@ -176,4 +176,22 @@ theorem readFor_iff {K : Type} [IpcKind K] {limits : Formats.Arrow.RecursiveSche
       rw [ended] at impossible
       contradiction
 
+public theorem record_at {K : Type} [IpcKind K] {limits : Formats.Arrow.RecursiveSchema.Batch.Limits} {input : KBytes}
+    {schema : Schema K} {remaining ordinal offset : Nat}
+    {batches : List Completed} {terminal : End}
+    (chain : CursorChain limits schema input remaining ordinal offset batches terminal)
+    {index : Nat} {batch : Completed} (found : batches[index]? = some batch) :
+    RecordWire limits schema input (ordinal + index) batch.offset batch := by
+  induction chain generalizing index with
+  | stop => simp at found
+  | more original _ ih =>
+    cases index with
+    | zero =>
+      simp at found
+      subst batch
+      simpa only [Nat.add_zero, (record_coordinates original).2.1] using original
+    | succ index =>
+      have later := ih (by simpa only [List.getElem?_cons_succ] using found)
+      simpa only [Nat.add_assoc, Nat.add_comm 1 index] using later
+
 end Silmaril.Proofs.Formats.Arrow.RecursiveSchema.Stream
