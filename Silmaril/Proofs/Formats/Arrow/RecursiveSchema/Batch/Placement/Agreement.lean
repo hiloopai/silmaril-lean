@@ -136,7 +136,8 @@ public theorem emit_agrees {limits : Formats.Arrow.RecursiveSchema.Limits} {sche
     (Formats.Arrow.RecursiveSchema.Writer.emit_wire emitted).readback
   have checked := (Formats.Arrow.RecursiveSchema.Stream.read_iff.mp strict).1
   have original : Formats.Arrow.RecursiveSchema.readFrame limits bytes = .ok (schema, next) := by
-    unfold Formats.Arrow.RecursiveSchema.Stream.readTrace Formats.Arrow.RecursiveSchema.Stream.readTraceFor at checked
+    unfold Formats.Arrow.RecursiveSchema.Stream.readTrace Formats.Arrow.RecursiveSchema.Stream.readTraceFor
+      Formats.Arrow.RecursiveSchema.Stream.readTraceWith at checked
     split at checked
     · contradiction
     · rename_i actual offset opened
