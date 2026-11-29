@@ -134,10 +134,10 @@ def inputs():
     return schema, [[row(i) for i in range(12)], [row(i) for i in range(12, 23)]]
 
 
-def write(schema, groups, version, *, compression="NONE", use_dictionary=False):
+def write(schema, groups, version, *, compression="NONE", use_dictionary=False, column_encoding=None):
     sink = pa.BufferOutputStream()
     with pq.ParquetWriter(sink, schema, compression=compression, use_dictionary=use_dictionary,
-                          data_page_version=f"{version}.0", write_statistics=False,
+                          data_page_version=f"{version}.0", column_encoding=column_encoding, write_statistics=False,
                           write_page_checksum=True, store_schema=False, use_compliant_nested_type=False,
                           max_rows_per_page=5, write_batch_size=1) as writer:
         for group in groups:

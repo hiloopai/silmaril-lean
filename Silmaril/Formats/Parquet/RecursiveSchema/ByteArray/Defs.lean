@@ -14,7 +14,9 @@ open Repeated
 
 abbrev Source := PlainLeaf.Source .byteArray
 abbrev openFile := PlainLeaf.openFile .byteArray
+abbrev CarrierFor := PlainLeaf.Chunk.CarrierFor .byteArray
 abbrev Carrier := @PlainLeaf.Chunk.Carrier .byteArray
+abbrev bindFor := PlainLeaf.Chunk.bindFor .byteArray
 abbrev bind := @PlainLeaf.Chunk.bind .byteArray
 abbrev Observation := PlainLeaf.Chunk.Observation Bytes
 
@@ -23,15 +25,25 @@ structure Limits where
   /-- Bounds on the encoded value section of each page and on each value. -/
   values : Plain.ByteArray.Limits := ⟨16 * 1024 * 1024, 16 * 1024 * 1024⟩
 
-variable {schemaLimits : Snapshot.Limits} {snapshot : Snapshot.Checked} {column group : Nat}
+variable {snapshot : Snapshot.Checked} {column group : Nat}
+
+def readFor (limits : Limits) {plan : PlainLeaf.Plan} (carrier : CarrierFor snapshot plan group column) :
+    Except PlainLeaf.Chunk.Error Observation :=
+  PlainLeaf.Chunk.read (Plain.ByteArray.decode limits.values) limits.chunk carrier
+
+abbrev WireFor (limits : Limits) {plan : PlainLeaf.Plan} (carrier : CarrierFor snapshot plan group column)
+    (output : Observation) : Prop :=
+  PlainLeaf.Chunk.Wire (Plain.ByteArray.decode limits.values) limits.chunk carrier output
+
+variable {schemaLimits : Snapshot.Limits}
 variable {binding : PlainLeaf.Binding .byteArray schemaLimits snapshot column}
 
 def read (limits : Limits) (carrier : Carrier binding group) :
     Except PlainLeaf.Chunk.Error Observation :=
-  PlainLeaf.Chunk.read (Plain.ByteArray.decode limits.values) limits.chunk carrier
+  readFor limits carrier
 
 abbrev Wire (limits : Limits) (carrier : Carrier binding group) (output : Observation) : Prop :=
-  PlainLeaf.Chunk.Wire (Plain.ByteArray.decode limits.values) limits.chunk carrier output
+  WireFor limits carrier output
 
 /-- The original absolute payload span consists of ordered little-endian
 length prefixes and opaque octets for the fully defined slots. -/

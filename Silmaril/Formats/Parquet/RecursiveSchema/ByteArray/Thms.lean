@@ -14,16 +14,25 @@ public section
 variable {schemaLimits : Snapshot.Limits} {snapshot : Snapshot.Checked} {column group : Nat}
 variable {binding : PlainLeaf.Binding .byteArray schemaLimits snapshot column}
 
+theorem readFor_wire {limits : Limits} {plan : PlainLeaf.Plan} {carrier : CarrierFor snapshot plan group column}
+    {output : Observation} (accepted : readFor limits carrier = .ok output) : WireFor limits carrier output :=
+  PlainLeaf.Chunk.read_wire accepted
+
+theorem WireFor.payload {limits : Limits} {plan : PlainLeaf.Plan} {carrier : CarrierFor snapshot plan group column}
+    {output : Observation} (wire : WireFor limits carrier output) {page : PlainLeaf.Chunk.ObservedPage Bytes}
+    (member : page ∈ output.pages) : PayloadWire limits plan snapshot.bytes page.decoded :=
+  Proofs.Formats.Parquet.RecursiveSchema.ByteArray.payload_on_wire (PlainLeaf.Chunk.Wire.page_wire wire member)
+
 theorem read_wire {limits : Limits} {carrier : Carrier binding group} {output : Observation}
     (accepted : read limits carrier = .ok output) : Wire limits carrier output :=
-  PlainLeaf.Chunk.read_wire accepted
+  readFor_wire accepted
 
 /-- Each accepted page retains the original stored span and the exact
 opaque value sequence, including the separate prefixes of empty values. -/
 theorem Wire.payload {limits : Limits} {carrier : Carrier binding group} {output : Observation}
     (wire : Wire limits carrier output) {page : PlainLeaf.Chunk.ObservedPage Bytes}
     (member : page ∈ output.pages) : PayloadWire limits binding.plan snapshot.bytes page.decoded :=
-  Proofs.Formats.Parquet.RecursiveSchema.ByteArray.payload_on_wire (PlainLeaf.Chunk.Wire.page_wire wire member)
+  WireFor.payload wire member
 
 /-- Locate a present value's four-byte length word and value octets directly
 in the original file. The prefix list counts only earlier defined slots. -/

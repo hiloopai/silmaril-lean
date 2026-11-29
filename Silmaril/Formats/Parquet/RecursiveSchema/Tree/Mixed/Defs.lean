@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Formats.Parquet.RecursiveSchema.Boolean.Chunk.Defs
 public import Silmaril.Formats.Parquet.RecursiveSchema.Tree.Rows.Defs
+import Silmaril.Formats.Parquet.RecursiveSchema.Tree.Columns.Defs
 
 /-! A shared canonical Tree declaration and original typed leaf reads for
 BOOLEAN, signed INT32 and signed INT64. -/
@@ -90,48 +91,32 @@ structure GroupLeaves (compiled : Compiled limits snapshot) (caps : Rows.Limits)
 
 end
 
+public def bindCarrier (snapshot : Snapshot.Checked) (width group column : Nat) (leaf : LeafPlan Kind) :
+    Except Error (Carrier snapshot width group column leaf) := do
+  match kind : leaf.path.kind with
+  | .boolean =>
+    let original ← (Boolean.Chunk.bindFor snapshot (booleanPlan leaf) group column).mapError (.boolean column)
+    return .boolean kind original
+  | .signed signed =>
+    let ⟨original, exact⟩ ← (Tree.bindSigned snapshot width group column (signedPlan leaf signed)).mapError (.signed column)
+    return .signed kind original exact
+
 public def bindLeaf {limits : Snapshot.Limits} {snapshot : Snapshot.Checked} (compiled : Compiled limits snapshot)
     (group column : Nat) : Except Error (BoundLeaf compiled group column) := do
   match selected : compiled.leaves[column]? with
   | none => throw (.leaf column)
-  | some leaf =>
-    match kind : leaf.path.kind with
-    | .boolean =>
-      let original ← (Boolean.Chunk.bindFor snapshot (booleanPlan leaf) group column).mapError (.boolean column)
-      return ⟨leaf, selected, .boolean kind original⟩
-    | .signed signed =>
-      let ⟨original, exact⟩ ← (Tree.bindSigned snapshot compiled.leaves.size group column
-        (signedPlan leaf signed)).mapError (.signed column)
-      return ⟨leaf, selected, .signed kind original exact⟩
-
-private def readLeaves {limits : Snapshot.Limits} {snapshot : Snapshot.Checked} {compiled : Compiled limits snapshot}
-    (caps : ListPath.Chunk.Limits) (group : Nat) :
-    (bindings : List ((column : Nat) × BoundLeaf compiled group column)) →
-    Except Error {leaves : List (CheckedLeaf compiled caps group) // leaves.map CheckedLeaf.column = bindings.map Sigma.fst}
-  | [] => .ok ⟨[], rfl⟩
-  | ⟨column, bound⟩ :: rest => do
-    match accepted : bound.carrier.read caps with
-    | .error cause => throw cause
-    | .ok observation =>
-      let ⟨leaves, ordered⟩ ← readLeaves caps group rest
-      return ⟨⟨column, bound, observation, accepted⟩ :: leaves, congrArg (List.cons column) ordered⟩
-
-private def bindLeaves {limits : Snapshot.Limits} {snapshot : Snapshot.Checked} (compiled : Compiled limits snapshot)
-    (group : Nat) : (columns : List Nat) →
-    Except Error {bound : List ((column : Nat) × BoundLeaf compiled group column) // bound.map Sigma.fst = columns}
-  | [] => .ok ⟨[], rfl⟩
-  | column :: rest => do
-    let leaf ← bindLeaf compiled group column
-    let ⟨tail, ordered⟩ ← bindLeaves compiled group rest
-    return ⟨⟨column, leaf⟩ :: tail, congrArg (List.cons column) ordered⟩
+  | some leaf => return ⟨leaf, selected, ← bindCarrier snapshot compiled.leaves.size group column leaf⟩
 
 /-- Check the full group's declared bounds, bind every original column, then
 decode the original payloads in physical order. -/
 public def readGroupLeaves {limits : Snapshot.Limits} {snapshot : Snapshot.Checked}
     (compiled : Compiled limits snapshot) (caps : Rows.Limits) (group : Nat) : Except Error (GroupLeaves compiled caps group) := do
   let admission ← (Rows.admit compiled caps group).mapError .group
-  let ⟨bindings, ordered⟩ ← bindLeaves compiled group (List.range compiled.leaves.size)
-  let ⟨leaves, readOrder⟩ ← readLeaves caps.chunk group bindings
-  return ⟨admission, leaves, readOrder.trans ordered⟩
+  let ⟨leaves, ordered⟩ ← Columns.checked CheckedLeaf.column (bindLeaf compiled group) (fun column bound =>
+    match accepted : bound.carrier.read caps.chunk with
+    | .error cause => .error cause
+    | .ok observation => .ok ⟨⟨column, bound, observation, accepted⟩, rfl⟩)
+    (List.range compiled.leaves.size)
+  return ⟨admission, leaves, ordered⟩
 
 end Silmaril.Formats.Parquet.RecursiveSchema.Tree.Mixed
