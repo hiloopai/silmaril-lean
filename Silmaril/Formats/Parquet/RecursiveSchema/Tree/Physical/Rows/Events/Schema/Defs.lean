@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Formats.Parquet.RecursiveSchema.Tree.Physical.Rows.Defs
 public import Silmaril.Formats.Arrow.RecursiveSchema.Stream.Events.Defs
+public import Silmaril.Formats.Arrow.RecursiveSchema.Binary.Kind.Defs
 
 /-! Abstract recursive Arrow declarations and cells for native physical
 rows. The binary leaf kind describes opaque byte strings. -/
@@ -13,15 +14,7 @@ open Arrow.RecursiveSchema.Stream.Events (TypedValue)
 
 @[expose] public section
 
-inductive LogicalKind where
-  | wire (kind : Arrow.RecursiveSchema.Wire.Kind)
-  | boolean
-  | binary
-  deriving DecidableEq, BEq, Repr
-
-instance : FieldKind LogicalKind where
-  ofWire := .wire
-  isBoolean := (· = .boolean)
+abbrev LogicalKind := Arrow.RecursiveSchema.Binary.Kind
 
 def leafKind : Physical.Kind → LogicalKind
   | .mixed .boolean => .boolean

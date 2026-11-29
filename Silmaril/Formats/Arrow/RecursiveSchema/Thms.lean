@@ -7,12 +7,16 @@ import Silmaril.Proofs.Formats.Arrow.RecursiveSchema.Wire
 
 namespace Silmaril.Formats.Arrow.RecursiveSchema
 
-theorem readMessageFor_wire {K : Type} [IpcKind K] {limits : Limits} {bytes : KBytes} {schema : Schema K}
+theorem readMessageFor_wire {K : Type} [SchemaKind K] {limits : Limits} {bytes : KBytes} {schema : Schema K}
     (accepted : readMessageFor K limits bytes = .ok schema) :
     SchemaWire limits bytes schema :=
   Proofs.Formats.Arrow.RecursiveSchema.readMessageFor_wire accepted
 
-theorem readFrameFor_wire {K : Type} [IpcKind K] {limits : Limits} {input : KBytes} {schema : Schema K}
+theorem readMessageFor_iff {K : Type} [SchemaKind K] {limits : Limits} {bytes : KBytes} {schema : Schema K} :
+    readMessageFor K limits bytes = .ok schema ↔ SchemaWire limits bytes schema :=
+  ⟨readMessageFor_wire, Proofs.Formats.Arrow.RecursiveSchema.readMessageFor_replay⟩
+
+theorem readFrameFor_wire {K : Type} [SchemaKind K] {limits : Limits} {input : KBytes} {schema : Schema K}
     {next : Nat} (accepted : readFrameFor K limits input = .ok (schema, next)) :
     ∃ size, next = 8 + size ∧
       EnvelopeWire limits.ipc input.toList 0 (.metadata size) ∧

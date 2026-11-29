@@ -82,7 +82,7 @@ def root_vector(data):
     return vector(data, schema, 1)
 
 
-def original_fields(data, start, count):
+def original_fields(data, start, count, empty_type_tags=(12, 13)):
     for word in words(start, count):
         position = target(data, word)
         string = target(data, slot(data, position, 0))
@@ -99,9 +99,9 @@ def original_fields(data, start, count):
             require(width in (32, 64) and read_scalar(data, payload, 1, "B") == 1,
                     "expected signed Int32 or Int64")
         else:
-            require(tag in (12, 13), "unexpected recursion tag")
+            require(tag in empty_type_tags, "unexpected recursion tag")
         children_span = vector(data, position, 5)
-        children = list(original_fields(data, *children_span))
+        children = list(original_fields(data, *children_span, empty_type_tags))
         yield ((name, bool(nullable), tag, width, [child[0] for child in children]),
                word, position, children_span, children)
 
