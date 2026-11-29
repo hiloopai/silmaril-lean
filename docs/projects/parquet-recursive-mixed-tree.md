@@ -263,3 +263,50 @@ reached original errors preserve the projected prefix under exhausted
 target budgets, including projections whose declarations would be
 refused by the writer.
 [Fixture pins](../../scripts/parquet-recursive-mixed-from-ipc-oracle/fixtures.json)
+
+## Observational round trips
+
+The mixed bridge laws apply when both conversions succeed at the supplied
+limits. The first leg can take an admitted top-level positional reorder
+or subset, and the return leg uses the full intermediate declaration.
+The IPC law uses the writer's declared native readback limits when
+opening that intermediate file. The Parquet law uses the same strict
+IPC profile for the intermediate export and import.
+
+`ipc_projected` certifies the projected ordered declaration, every
+complete typed batch observation, and exact EOS. `ipc_identity` recovers
+the original declaration and batches. `ipc_batch_at` links the same
+batch position to the independently checked frame and byte offset in
+each carrier.
+
+`parquet_projected` links each original checked group to its intermediate
+IPC frame and corresponding checked returned group. The returned
+native Events have the selected declarations, exact projected typed
+observations and successful termination. `parquet_identity` uses the
+original full declaration and groups. Counts and partitions are
+preserved, including explicit zero-row batches or groups and
+schema-only inputs. The laws compare logical observations and retain
+each carrier's original physical witnesses. Encodings, page and frame
+positions, and physical bytes hidden by nulls can differ.
+
+Semantic IPC views may be empty or repeat a top-level position. The
+Parquet target requires an admitted nonempty declaration with present,
+unique sibling names, so these views can reach strict IPC EOS and
+then receive a typed Parquet schema refusal. The bridge source-first
+contracts continue to apply, including under exhausted target limits.
+The round-trip theorems use actual success hypotheses for both legs.
+
+~~~sh
+lake build --wfail +Silmaril.Formats.Parquet.RecursiveSchema.Tree.Mixed.RoundTrip.Thms
+lake env lean -DautoImplicit=false -DwarningAsError=true scripts/parquet-recursive-mixed-round-trip-oracle/Axioms.lean
+python3 scripts/parquet-recursive-mixed-round-trip-oracle/check.py
+~~~
+
+The oracle reuses the pinned genuine mixed Arrow and Parquet V1/V2
+inputs and the labeled physical zero-row group. It checks original
+and returned logical observations, nested hidden descendants, signed
+extrema, packed Boolean bytes, per-group ordering and exact EOS. Typed
+controls cover refused target views, late original IPC and native
+failures under exhausted target limits, and budget refusals on clean
+sources.
+[Fixture pins](../../scripts/parquet-recursive-mixed-round-trip-oracle/fixtures.json)

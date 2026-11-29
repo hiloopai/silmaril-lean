@@ -9,11 +9,16 @@ open Silmaril.Relational
 
 public section
 
-theorem schemaOf_exact {source : Signature} {schema : Schema}
+theorem schemaOfFor_exact {K : Type} {source : Signature K} {schema : Schema K}
     (declared : declarations source = schema.fields.map (fun field => (fieldName field, field))) :
-    schemaOf source = schema := by
+    schemaOfFor source = schema := by
   cases schema
   simp [schemaOfFor, declared, List.map_map, Function.comp_def]
+
+theorem schemaOf_exact {source : Signature} {schema : Schema}
+    (declared : declarations source = schema.fields.map (fun field => (fieldName field, field))) :
+    schemaOf source = schema :=
+  schemaOfFor_exact declared
 
 theorem emit_read_error {Failure : Type} {limits : Batch.Limits} {source : Signature}
     {trace : Arrow.Events.Trace source Value Failure} {cause : Failure}

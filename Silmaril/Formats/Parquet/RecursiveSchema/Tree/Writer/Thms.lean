@@ -30,6 +30,15 @@ theorem GroupsReadbackFor.group_at {K Payload E : Type} {R : Nat → Type} {read
     ∃ group, groups[index]? = some group ∧ GroupReadbackFor read observe traces (ordinal + index) input group :=
   Proofs.Formats.Parquet.RecursiveSchema.Tree.Writer.group_at wire found
 
+theorem GroupsReadbackFor.observations {K Payload E : Type} {R : Nat → Type}
+    {read : (ordinal : Nat) → Except E (R ordinal)}
+    {observe : {ordinal : Nat} → R ordinal → Observation}
+    {traces : {ordinal : Nat} → R ordinal → Rows.Projection.Traces Payload}
+    {start : Nat} {inputs : List Observation} {groups : List (WrittenGroup K Payload)}
+    (wire : GroupsReadbackFor read observe traces start inputs groups) :
+    (List.range' start inputs.length).mapM (fun ordinal => (read ordinal).map observe) = .ok inputs :=
+  Proofs.Formats.Parquet.RecursiveSchema.Tree.Writer.read_groups wire
+
 /-- Retrieve the original readback by the input group's positional index. -/
 theorem GroupsReadback.group_at {schemaLimits : Snapshot.Limits} {snapshot : Snapshot.Checked}
     {limits : Limits} {compiled : Compiled schemaLimits snapshot}

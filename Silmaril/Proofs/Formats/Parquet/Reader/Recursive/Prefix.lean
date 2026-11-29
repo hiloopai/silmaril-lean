@@ -109,4 +109,22 @@ public theorem eos_length {Group Failure Error : Type} {read : Group → Except 
   | failed _ => intro ending; cases ending
   | more _ _ ih => intro ending; simp [ih ending]
 
+public theorem prefix_success {Group Failure Error : Type}
+    {readGroup : Group → Except Failure Observation} {report : Group → Failure → Error}
+    {order : List Group} {batches expected : List Observation} {terminal : Arrow.Events.Termination Error}
+    (witness : Prefix readGroup report order batches terminal)
+    (accepted : order.mapM readGroup = .ok expected) :
+    batches = expected ∧ terminal = .eos := by
+  induction witness generalizing expected with
+  | eos => exact ⟨Except.ok.inj accepted, rfl⟩
+  | failed original => simp [List.mapM_cons, original, bind, Except.bind] at accepted
+  | @more group rest batch batches terminal original _ ih =>
+    cases tail : rest.mapM readGroup with
+    | error cause => simp [List.mapM_cons, original, tail, bind, Except.bind] at accepted
+    | ok rows =>
+      obtain rfl : batch :: rows = expected := by
+        simpa [List.mapM_cons, original, tail, bind, Except.bind, pure, Except.pure] using accepted
+      obtain ⟨rfl, ended⟩ := ih tail
+      exact ⟨rfl, ended⟩
+
 end Silmaril.Proofs.Formats.Parquet.Reader.Recursive

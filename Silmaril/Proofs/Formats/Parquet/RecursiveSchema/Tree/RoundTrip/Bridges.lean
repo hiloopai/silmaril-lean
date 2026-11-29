@@ -35,12 +35,7 @@ private theorem read_written_groups {schemaLimits : Snapshot.Limits} {snapshot :
     {start : Nat} {observations : List Observation} {groups : List Writer.WrittenGroup}
     (wire : Writer.GroupsReadback limits compiled start observations groups) :
     (List.range' start observations.length).mapM (Rows.readGroup compiled limits.reader) = .ok observations := by
-  induction wire with
-  | nil => rfl
-  | cons head _ next =>
-    obtain ⟨_, read, same, _⟩ := head
-    simp [List.range'_succ, Rows.readGroup, read, Except.map, next, same, bind, Except.bind]
-    rfl
+  exact Writer.GroupsReadbackFor.observations wire
 
 public theorem ipc_projected {limits : Writer.FromIpc.Limits} {ipc : Arrow.RecursiveSchema.Batch.Limits}
     {input returned : KBytes} {checksum : Bool} {output : Writer.Output}

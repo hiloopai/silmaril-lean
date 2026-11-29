@@ -39,6 +39,20 @@ public theorem group_at {K Payload E : Type} {R : Nat → Type} {read : (ordinal
       obtain ⟨group, written, read⟩ := ih (by simpa only [List.getElem?_cons_succ] using found)
       exact ⟨group, written, by simpa only [Nat.add_assoc, Nat.add_comm 1 index] using read⟩
 
+public theorem read_groups {K Payload E : Type} {R : Nat → Type}
+    {read : (ordinal : Nat) → Except E (R ordinal)}
+    {observe : {ordinal : Nat} → R ordinal → Observation}
+    {traces : {ordinal : Nat} → R ordinal → Rows.Projection.Traces Payload}
+    {start : Nat} {inputs : List Observation} {groups : List (WrittenGroup K Payload)}
+    (wire : GroupsReadbackFor read observe traces start inputs groups) :
+    (List.range' start inputs.length).mapM (fun ordinal => (read ordinal).map observe) = .ok inputs := by
+  induction wire with
+  | nil => rfl
+  | cons head _ next =>
+    obtain ⟨_, read, same, _⟩ := head
+    rw [List.length_cons, List.range'_succ, List.mapM_cons, next]
+    simp [read, Except.map, same, bind, Except.bind, pure, Except.pure]
+
 public theorem group_original {schemaLimits : Snapshot.Limits} {snapshot : Snapshot.Checked}
     {limits : Limits} {compiled : Compiled schemaLimits snapshot}
     {ordinal : Nat} {input : Observation} {group : WrittenGroup}
