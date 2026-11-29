@@ -82,6 +82,8 @@ end Layout
 from Binary's independent Schema-frame capability. -/
 instance : LayoutKind Kind where
   Payload := Layout.Payload
+  payloadBEq := inferInstance
+  payloadRepr := inferInstance
   buffersPerField := 3
   arity
     | .wire kind => validArity kind

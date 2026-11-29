@@ -148,6 +148,8 @@ structure PayloadResult (P : Type) (binds : P → Nat → Cursor → Prop) where
 scanner owns the preorder, node and validity cursors and all slot accounting. -/
 class LayoutKind (K : Type) where
   Payload : Type
+  payloadBEq : BEq Payload
+  payloadRepr : Repr Payload
   buffersPerField : Nat
   arity : K → Nat → Bool
   arityError : Nat → K → Nat → Error
@@ -158,6 +160,12 @@ class LayoutKind (K : Type) where
     Except Error (PayloadResult Payload (wire carrier cursor node kind))
 
 abbrev Layout (K : Type) [LayoutKind K] := FieldLayout (LayoutKind.Payload (K := K))
+
+instance {K : Type} [LayoutKind K] : BEq (Layout K) :=
+  @instBEqFieldLayout _ (LayoutKind.payloadBEq (K := K))
+
+instance {K : Type} [LayoutKind K] : Repr (Layout K) :=
+  @instReprFieldLayout _ (LayoutKind.payloadRepr (K := K))
 
 mutual
 
@@ -292,6 +300,8 @@ public theorem standard_slots {carrier cursor node kind payload length next}
 
 public instance {K : Type} [IpcKind K] : LayoutKind K where
   Payload := Option Buffer
+  payloadBEq := inferInstance
+  payloadRepr := inferInstance
   buffersPerField := 2
   arity kind := logicalArity (IpcKind.logical kind)
   arityError index kind := standardArityError index (IpcKind.logical kind)

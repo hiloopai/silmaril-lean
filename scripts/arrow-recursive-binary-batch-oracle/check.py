@@ -54,9 +54,8 @@ private meta structure Expected where
 
 private meta def check {limits : Limits} {schema : Schema} {input : KBytes} {offset : Nat}
     (frame : Frame limits schema input offset) (observed : Observation) (want : Expected) : IO Unit := do
-  let layouts : List (FieldLayout Layout.Payload) := frame.layout.fields.layouts
   unless offset == want.start && frame.next == want.next && decide (frame.header = want.header) &&
-      frame.layout.fields.next.slots == want.slots && layouts == want.layouts &&
+      frame.layout.fields.next.slots == want.slots && frame.layout.fields.layouts == want.layouts &&
       observed.rowCount == want.header.rowCount && observed.columns.map octets == want.columns do
     throw (IO.userError s!"batch at {offset} differs from original metadata or observed values")
 
