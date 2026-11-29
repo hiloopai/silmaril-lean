@@ -22,6 +22,14 @@ theorem ColumnWire.footer_exact {limits : Limits} {checksum : Bool} {leaf : Leaf
   rw [wire.index]
   simp [Schema.ColumnIndex.metadata, ListPath.Writer.frameSize_exact]
 
+theorem GroupsReadbackFor.group_at {K Payload E : Type} {R : Nat → Type} {read : (ordinal : Nat) → Except E (R ordinal)}
+    {observe : {ordinal : Nat} → R ordinal → Observation} {traces : {ordinal : Nat} → R ordinal → Rows.Projection.Traces Payload}
+    {ordinal : Nat} {inputs : List Observation} {groups : List (WrittenGroup K Payload)}
+    (wire : GroupsReadbackFor read observe traces ordinal inputs groups)
+    {index : Nat} {input : Observation} (found : inputs[index]? = some input) :
+    ∃ group, groups[index]? = some group ∧ GroupReadbackFor read observe traces (ordinal + index) input group :=
+  Proofs.Formats.Parquet.RecursiveSchema.Tree.Writer.group_at wire found
+
 /-- Retrieve the original readback by the input group's positional index. -/
 theorem GroupsReadback.group_at {schemaLimits : Snapshot.Limits} {snapshot : Snapshot.Checked}
     {limits : Limits} {compiled : Compiled schemaLimits snapshot}

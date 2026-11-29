@@ -21,12 +21,12 @@ public theorem emit_wire {limits : Limits} {input : Input} {out : Output}
     subst out
     exact ⟨checked.groups, checked.construction, checked.readback⟩
 
-public theorem group_at {schemaLimits : Snapshot.Limits} {snapshot : Snapshot.Checked}
-    {limits : Limits} {compiled : Compiled schemaLimits snapshot}
-    {ordinal : Nat} {inputs : List Observation} {groups : List WrittenGroup}
-    (wire : GroupsReadback limits compiled ordinal inputs groups)
+public theorem group_at {K Payload E : Type} {R : Nat → Type} {read : (ordinal : Nat) → Except E (R ordinal)}
+    {observe : {ordinal : Nat} → R ordinal → Observation} {traces : {ordinal : Nat} → R ordinal → Rows.Projection.Traces Payload}
+    {ordinal : Nat} {inputs : List Observation} {groups : List (WrittenGroup K Payload)}
+    (wire : GroupsReadbackFor read observe traces ordinal inputs groups)
     {index : Nat} {input : Observation} (found : inputs[index]? = some input) :
-    ∃ group, groups[index]? = some group ∧ GroupReadback limits compiled (ordinal + index) input group := by
+    ∃ group, groups[index]? = some group ∧ GroupReadbackFor read observe traces (ordinal + index) input group := by
   induction wire generalizing index with
   | nil => simp at found
   | cons head tail ih =>

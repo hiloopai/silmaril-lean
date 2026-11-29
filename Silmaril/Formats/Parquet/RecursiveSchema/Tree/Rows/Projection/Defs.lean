@@ -96,11 +96,15 @@ public def markers (append : Push State Payload) (atom : Atom Payload) :
 
 /-- Count the physical demand on each original leaf before retaining any slot
 arrays. The count uses the same traversal and cell checks as the trace. -/
-public def counts (widths : Array Nat) (fieldCount depth : Nat) (schema : List Repeated.Field)
-    (rows : List Row) : Option (Array Nat) :=
-  fold (fun slots column _ =>
+public def countsFor (model : Cells K Payload Value) (widths : Array Nat) (fieldCount depth : Nat)
+    (schema : List (Repeated.Field K)) (rows : List (List (Option Value))) : Option (Array Nat) :=
+  foldFor model (fun slots column _ =>
     if column < slots.size then some (slots.modify column (· + 1)) else none)
     widths depth schema rows (Array.replicate fieldCount 0)
+
+@[expose] public def counts (widths : Array Nat) (fieldCount depth : Nat) (schema : List Repeated.Field)
+    (rows : List Row) : Option (Array Nat) :=
+  countsFor signedCells widths fieldCount depth schema rows
 
 /-- Regenerate every leaf trace from the logical shape and cells alone. -/
 @[expose] public def traceFor (model : Cells K Payload Value) (widths : Array Nat) (fieldCount depth : Nat)

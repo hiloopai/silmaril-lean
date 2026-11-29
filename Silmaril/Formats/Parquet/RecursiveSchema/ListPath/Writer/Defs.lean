@@ -96,10 +96,23 @@ def slotBudget (limits : Limits) : Nat :=
 def frameBudget (limits : Limits) (offset : Nat) : Nat :=
   min limits.chunk.maxChunkBytes (limits.schema.fileBytes - offset - 8)
 
+/-- One PLAIN value sequence, separate from the slots that carry levels. -/
+structure ValueEncoding (Payload : Type) where
+  size : Nat → Nat
+  accepts : Payload → Bool
+  encode : List Payload → Bytes
+
+def signedValues (kind : RecursiveSchema.Kind) : ValueEncoding RecursiveSchema.Chunk.Word :=
+  ⟨(· * RecursiveSchema.Chunk.wordWidth kind), fun _ => true, Plain.encodeWords wordOctets⟩
+
+def bodyFor {Payload : Type} (repetitions definitions : Nat) (encoding : ValueEncoding Payload)
+    (atoms : List (Rows.Atom Payload)) : Bytes :=
+  let reps := encodeSection repetitions (atoms.map (·.repetition))
+  let defs := encodeSection definitions (atoms.map (·.definition))
+  (reps.append defs).append (encoding.encode (atoms.filterMap (·.word)))
+
 def bodyForShape (shape : Shape) (atoms : List Rows.Atom) : Bytes :=
-  let reps := encodeSection shape.repetitions (atoms.map (·.repetition))
-  let defs := encodeSection shape.definitions (atoms.map (·.definition))
-  (reps.append defs).append (Plain.encodeWords wordOctets (atoms.filterMap (·.word)))
+  bodyFor shape.repetitions shape.definitions (signedValues shape.leaf.2) atoms
 
 def body (plan : Plan) (atoms : List Rows.Atom) : Bytes :=
   bodyForShape plan.shape atoms
@@ -114,18 +127,25 @@ def frameSize (page : PlainV1Writer.Encoded) : Nat :=
 theorem frameSize_exact (page : PlainV1Writer.Encoded) : frameSize page = page.wire.length := by
   simp [frameSize, PlainV1Writer.Encoded.wire]
 
-def LevelsFit (limits : Limits) (shape : Shape) (slots : Nat) : Prop :=
-  max (sectionSize shape.repetitions slots) (sectionSize shape.definitions slots) ≤ 4 + limits.chunk.levels.bytes
+def LevelsFitFor (limits : Limits) (repetitions definitions slots : Nat) : Prop :=
+  max (sectionSize repetitions slots) (sectionSize definitions slots) ≤ 4 + limits.chunk.levels.bytes
 
-structure FrameWire (limits : Limits) (checksum : Bool) (shape : Shape) (offset : Nat)
-    (atoms : List Rows.Atom) (page : PlainV1Writer.Encoded) : Prop where
-  body : page.body = bodyForShape shape atoms
-  header : page.header = pageHeader checksum atoms.length page.body
-  compact : PlainV1Writer.encodeHeaderWithChecksum atoms.length page.body.length
+def LevelsFit (limits : Limits) (shape : Shape) (slots : Nat) : Prop :=
+  LevelsFitFor limits shape.repetitions shape.definitions slots
+
+structure FrameWireFor (limits : Limits) (checksum : Bool) (offset slots : Nat)
+    (payload : Bytes) (page : PlainV1Writer.Encoded) : Prop where
+  body : page.body = payload
+  header : page.header = pageHeader checksum slots page.body
+  compact : PlainV1Writer.encodeHeaderWithChecksum slots page.body.length
     page.header.crc = some page.headerBytes
   bodyCap : page.body.length < 2^31 ∧ page.body.length ≤ limits.chunk.maxBodyBytes
   headerCap : page.headerBytes.length ≤ limits.chunk.framing.maxHeaderBytes
   frameCap : frameSize page ≤ frameBudget limits offset
+
+abbrev FrameWire (limits : Limits) (checksum : Bool) (shape : Shape) (offset : Nat)
+    (atoms : List Rows.Atom) :=
+  FrameWireFor limits checksum offset atoms.length (bodyForShape shape atoms)
 
 structure WrittenGroup where
   offset : Nat
@@ -178,23 +198,32 @@ private def checked {α ε : Type} (result : Except ε α) (report : ε → Erro
   | .ok value => .ok ⟨value, rfl⟩
   | .error cause => .error (report cause)
 
-public def checkLevels (limits : Limits) (shape : Shape) (ordinal slots : Nat) :
-    Except Error (PLift (LevelsFit limits shape slots)) := do
-  if max (Repeated.Chunk.bitWidth shape.repetitions) (Repeated.Chunk.bitWidth shape.definitions) > 32 then
+public def checkLevelsFor (limits : Limits) (repetitions definitions ordinal slots : Nat) :
+    Except Error (PLift (LevelsFitFor limits repetitions definitions slots)) := do
+  if max (Repeated.Chunk.bitWidth repetitions) (Repeated.Chunk.bitWidth definitions) > 32 then
     throw (.levelLimit ordinal)
-  require (max (sectionSize shape.repetitions slots) (sectionSize shape.definitions slots) ≤
+  require (max (sectionSize repetitions slots) (sectionSize definitions slots) ≤
     4 + limits.chunk.levels.bytes) (.levelLimit ordinal)
 
-/-- Write one complete PLAIN V1 frame from the already checked signed trace. -/
-public def writeFrame (limits : Limits) (checksum : Bool) (shape : Shape) (ordinal offset : Nat)
-    (atoms : List Rows.Atom) : Except Error {page // FrameWire limits checksum shape offset atoms page} := do
+public def checkLevels (limits : Limits) (shape : Shape) (ordinal slots : Nat) :
+    Except Error (PLift (LevelsFit limits shape slots)) :=
+  checkLevelsFor limits shape.repetitions shape.definitions ordinal slots
+
+/-- Measure the frame before allocating its original level and value bytes. -/
+public def writeFrameFor {Payload : Type} (limits : Limits) (checksum : Bool)
+    (repetitions definitions : Nat) (encoding : ValueEncoding Payload) (ordinal offset : Nat)
+    (atoms : List (Rows.Atom Payload)) :
+    Except Error {page // FrameWireFor limits checksum offset atoms.length
+      (bodyFor repetitions definitions encoding atoms) page ∧
+      atoms.all (fun atom => (atom.word.map encoding.accepts).getD true) = true} := do
   let slots := atoms.length
-  let words := atoms.countP (fun atom => atom.word.isSome)
-  let size := sectionSize shape.repetitions slots + sectionSize shape.definitions slots +
-    words * RecursiveSchema.Chunk.wordWidth shape.leaf.2
+  let ⟨valuesFit⟩ ← require (atoms.all (fun atom => (atom.word.map encoding.accepts).getD true) = true)
+    (.projection ordinal)
+  let count := atoms.countP (fun atom => atom.word.isSome)
+  let size := sectionSize repetitions slots + sectionSize definitions slots + encoding.size count
   let ⟨bodyCap⟩ ← require (size < 2^31 ∧ size ≤ limits.chunk.maxBodyBytes) (.bodyLimit ordinal)
   if size > frameBudget limits offset then throw (.bodyLimit ordinal)
-  let payload := bodyForShape shape atoms
+  let payload := bodyFor repetitions definitions encoding atoms
   let ⟨measured⟩ ← require (payload.length = size) (.measureMismatch ordinal)
   let header := pageHeader checksum slots payload
   match encoded : PlainV1Writer.encodeHeaderWithChecksum slots payload.length header.crc with
@@ -203,7 +232,13 @@ public def writeFrame (limits : Limits) (checksum : Bool) (shape : Shape) (ordin
     let ⟨headerCap⟩ ← require (headerBytes.length ≤ limits.chunk.framing.maxHeaderBytes) (.headerLimit ordinal)
     let page : PlainV1Writer.Encoded := ⟨header, headerBytes, payload⟩
     let ⟨frameCap⟩ ← require (frameSize page ≤ frameBudget limits offset) (.chunkLimit ordinal)
-    return ⟨page, ⟨rfl, rfl, encoded, measured.symm ▸ bodyCap, headerCap, frameCap⟩⟩
+    return ⟨page, ⟨rfl, rfl, encoded, measured.symm ▸ bodyCap, headerCap, frameCap⟩, valuesFit⟩
+
+/-- Write one complete PLAIN V1 frame from the already checked signed trace. -/
+public def writeFrame (limits : Limits) (checksum : Bool) (shape : Shape) (ordinal offset : Nat)
+    (atoms : List Rows.Atom) : Except Error {page // FrameWire limits checksum shape offset atoms page} :=
+  (writeFrameFor limits checksum shape.repetitions shape.definitions (signedValues shape.leaf.2)
+    ordinal offset atoms).map fun ⟨page, wire, _⟩ => ⟨page, wire⟩
 
 /-- Count and check a whole group before allocating its level or word bytes. -/
 public def writeGroup (limits : Limits) (checksum : Bool) (plan : Plan) (ordinal offset priorSlots : Nat)

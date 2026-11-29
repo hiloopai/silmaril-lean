@@ -171,3 +171,48 @@ selected prefixes under normal and exhausted target limits. The
 unsupported declaration and six writer refusals check the two sides
 of the source-first contract.
 [Fixture pins](../../scripts/parquet-recursive-mixed-to-ipc-oracle/fixtures.json)
+
+## Checked native writer
+
+`Tree.Mixed.Writer.emit` takes one explicit canonical recursive Arrow
+declaration and a list of ordered typed group observations. It uses the
+signed Tree writer's schema preflight, slot projection, page assembly
+and Compact footer. The output profile is unindexed UNCOMPRESSED
+PLAIN Data Page V1. Each input group has one physical group with one
+page per leaf, including an explicit zero-row group. An input with a
+nonempty declaration and zero groups emits a schema-only file. Missing
+and duplicate names, empty root declarations, invalid field arities,
+required nulls, and reached budget failures have typed errors.
+
+BOOLEAN uses physical type 0 in the schema and column metadata. The page
+carries the original projection's repetition and definition counts.
+Zero-width level sections have no bytes. The value suffix uses
+`Plain.encodeBoolean` on the present Boolean values in leaf slot order.
+False contributes a clear bit. Null slots and slots hidden by a null
+ancestor contribute no bit. The encoder packs LSB first and clears the
+unused high bits of the last byte.
+
+`boolean_column` binds the BOOLEAN tag, original projected values and
+exact suffix. `emit_wire` carries the checked construction and readback
+of the output file. The readback checks the exact compiled declaration,
+footer and group count. `GroupsReadback.group_at` and
+`GroupReadback.original_group` give each corresponding
+`Mixed.Rows.readGroupChecked` result, the identical logical observation,
+the original typed level/value trace, and footer leaf order.
+
+~~~sh
+lake build --wfail +Silmaril.Formats.Parquet.RecursiveSchema.Tree.Mixed.Writer.Thms
+lake env lean -DautoImplicit=false -DwarningAsError=true scripts/parquet-recursive-mixed-writer-oracle/Axioms.lean
+python3 scripts/parquet-recursive-mixed-writer-oracle/check.py
+~~~
+
+The pinned oracle uses genuine PyArrow V1 and V2 mixed files and a
+schema-only file as native input. The writer re-emits the checked rows,
+including a case with an explicit zero-row group, an all-null Boolean
+page in a populated group, and both CRC settings. PyArrow reads the
+original declaration and ordered rows, and independent wire inspection
+checks the physical tags, exact frame extents, level values, PLAIN
+Boolean bytes and signed words. The tests also exercise the exact
+two-byte bound for nine Boolean values and typed source-observation,
+schema and resource refusals.
+[Fixture pins](../../scripts/parquet-recursive-mixed-writer-oracle/fixtures.json)
