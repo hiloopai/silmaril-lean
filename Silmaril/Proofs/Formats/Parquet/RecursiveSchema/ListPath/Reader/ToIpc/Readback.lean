@@ -24,7 +24,8 @@ private theorem source_ok {schemaLimits : Snapshot.Limits} {limits : Chunk.Limit
   cases read : Events.read schemaLimits limits input with
   | error cause =>
     simp [convert, Events.readProjected, Arrow.RecursiveSchema.Stream.Events.project, read,
-      Except.map, Arrow.RecursiveSchema.Stream.Events.ToIpc.emit] at written
+      Except.map, Arrow.RecursiveSchema.Stream.Events.ToIpc.emit,
+      Arrow.RecursiveSchema.Stream.Events.ToIpc.emitFor] at written
   | ok original =>
     obtain ⟨source, trace⟩ := original
     exact ⟨source, trace, rfl⟩

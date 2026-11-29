@@ -89,7 +89,7 @@ def physical_zero_group(wire):
     return reframed
 
 
-def verify(folder):
+def fixtures():
     leaf_pins = json.loads((ROWS["LEAF_DIR"] / "fixtures.json").read_text(encoding="utf-8"))
     row_pins = json.loads((ROW_DIR / "fixtures.json").read_text(encoding="utf-8"))
     schema, groups = MIXED["schema_and_rows"]()
@@ -107,10 +107,18 @@ def verify(folder):
         "late_boolean_crc": (crc, checksum),
     }
 
-    cases = [LEAN]
     expected_groups = {"v1": groups, "v2": groups, "physical_zero_group": [groups[0], [], groups[1]],
                        "schema_only": []}
-    for name, wire in (genuine | {"physical_zero_group": zero, "schema_only": schema_only}).items():
+    accepted = genuine | {"physical_zero_group": zero, "schema_only": schema_only}
+    rejected = write(schema.set(1, pa.field("counter", pa.float64())), groups, 2)
+    assert NATIVE["fingerprints"]({"double": rejected})["double"] == leaf_pins["genuine_parquet"]["double"]
+    return schema, accepted, expected_groups, controls, rejected
+
+
+def verify(folder):
+    schema, accepted, expected_groups, controls, rejected = fixtures()
+    cases = [LEAN]
+    for name, wire in accepted.items():
         (folder / f"{name}.parquet").write_bytes(wire)
         opened = pq.ParquetFile(pa.BufferReader(wire), page_checksum_verification=True)
         assert opened.schema_arrow.equals(schema, check_metadata=True)
@@ -122,18 +130,16 @@ def verify(folder):
         (folder / f"{name}.parquet").write_bytes(wire)
         opened = pq.ParquetFile(pa.BufferReader(wire), page_checksum_verification=True)
         prefix = opened.read_row_group(0).to_pylist()
-        assert opened.num_row_groups == 2 and prefix == groups[0]
+        assert opened.num_row_groups == 2 and prefix == expected_groups["v1"][0]
         append_views(cases, name, opened.schema_arrow, [prefix], f".readError (.group 1 {error})")
 
-    rejected = write(schema.set(1, pa.field("counter", pa.float64())), groups, 2)
-    assert NATIVE["fingerprints"]({"double": rejected})["double"] == leaf_pins["genuine_parquet"]["double"]
     (folder / "unsupported_double.parquet").write_bytes(rejected)
     cases.append('  refuseOpen (← load folder "unsupported_double") (.original (.physical ⟨2, ["counter"]⟩ .double))')
     V2["run_lean"](folder, "MixedTreeEvents.lean", cases)
     print("Checked seven original groups, schema-only EOS and three typed refusals under six ordered views")
     return {
-        "genuine_parquet": NATIVE["fingerprints"]({"schema_only": schema_only}),
-        "authored_parquet": NATIVE["fingerprints"]({"physical_zero_group": zero}),
+        "genuine_parquet": NATIVE["fingerprints"]({"schema_only": accepted["schema_only"]}),
+        "authored_parquet": NATIVE["fingerprints"]({"physical_zero_group": accepted["physical_zero_group"]}),
     }
 
 

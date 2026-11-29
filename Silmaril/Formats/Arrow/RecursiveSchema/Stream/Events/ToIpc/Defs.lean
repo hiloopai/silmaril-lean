@@ -9,7 +9,10 @@ namespace Silmaril.Formats.Arrow.RecursiveSchema.Stream.Events.ToIpc
 
 @[expose] public section
 
-abbrev Input (Failure : Type) := Arrow.Events.EventStream (Option String) Value Failure
+abbrev InputFor (K : Type) [FieldKind K] (Failure : Type) :=
+  Arrow.Events.EventStream (Option String) (ValueFor (K := K)) Failure
+
+abbrev Input := InputFor Wire.Kind
 
 inductive Error (Failure : Type) where
   | openError (cause : Failure)
@@ -19,11 +22,15 @@ inductive Error (Failure : Type) where
   | writer (cause : Stream.Writer.Error)
   deriving Repr
 
-def schemaOf (source : Signature) : Schema := ⟨(declarations source).map Prod.snd⟩
+def schemaOfFor {K : Type} (source : Signature K) : Schema K :=
+  ⟨(declarations source).map Prod.snd⟩
+
+abbrev schemaOf := schemaOfFor (K := Wire.Kind)
 
 /-- Writer admission follows the source terminal check. Refusals carry
 logical batches or the original writer cause, without an IPC result. -/
-def emit {Failure : Type} (limits : Batch.Limits) (input : Input Failure) :
+def emitFor {K : Type} [IpcKind K] [DecidableEq K] {Failure : Type}
+    (limits : Batch.Limits) (input : InputFor K Failure) :
     Except (Error Failure) KBytes :=
   match input with
   | .error cause => .error (.openError cause)
@@ -33,7 +40,9 @@ def emit {Failure : Type} (limits : Batch.Limits) (input : Input Failure) :
     | .readError cause => .error (.readError cause groups)
     | .closeError cause => .error (.closeError cause groups)
     | .closed => .error (.closed groups)
-    | .eos => (Stream.Writer.emit limits (schemaOf source) groups).mapError .writer
+    | .eos => (Stream.Writer.emitFor limits (schemaOfFor source) groups).mapError .writer
+
+abbrev emit {Failure : Type} := emitFor (K := Wire.Kind) (Failure := Failure)
 
 end
 

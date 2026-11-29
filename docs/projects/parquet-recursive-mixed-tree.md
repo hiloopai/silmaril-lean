@@ -129,3 +129,45 @@ lake build --wfail +Silmaril.Formats.Parquet.RecursiveSchema.Tree.Mixed.Rows.Eve
 lake env lean -DautoImplicit=false -DwarningAsError=true scripts/parquet-recursive-mixed-events-oracle/Axioms.lean
 python3 scripts/parquet-recursive-mixed-events-oracle/check.py
 ~~~
+
+## Strict Arrow V5 IPC
+
+`Tree.Mixed.Rows.Events.ToIpc.convert` reads and validates every original
+leaf through Mixed Rows Events, applies the ordered top-level selection,
+then uses the common recursive Events emitter for strict uncompressed
+V5 IPC. It inherits the mixed reader's BOOLEAN and signed INT32/INT64
+admission. The default selection is the full declaration. A positional
+view can reorder or repeat fields, select a subset, or produce a
+zero-width stream with the original row counts.
+[Recursive writer](arrow-recursive-stream-writer.md#mixed-boolean-and-signed-leaves)
+
+`convert_readback` binds each output batch to the corresponding checked
+native row group and its exact projected observation. The group result
+retains the original typed leaf projection and physical witnesses. The
+strict reader recovers the exact selected schema and ordered batches,
+including any physical zero-row group, through the EOS at the end of
+the carrier. Schema-only input yields the selected schema and EOS.
+
+`convert_group_failure` ties the returned typed leaf or join cause to
+the first refused original group and the exact selected prefix.
+`convert_source_error` applies at all target limits, including when no
+writer budget remains. `convert_writer_error` requires completed
+source EOS and preserves the original writer cause.
+
+~~~sh
+lake build --wfail +Silmaril.Formats.Parquet.RecursiveSchema.Tree.Mixed.Rows.Events.ToIpc.Thms
+lake env lean -DautoImplicit=false -DwarningAsError=true scripts/parquet-recursive-mixed-to-ipc-oracle/Axioms.lean
+python3 scripts/parquet-recursive-mixed-to-ipc-oracle/check.py
+~~~
+
+The oracle reuses genuine PyArrow V1 and V2 files, a genuine schema-only
+file and the labeled physical zero-row reframe. Across seven original
+row groups and 20 output streams, it verifies the selected
+declarations, typed positional observations, metadata, validity and
+packed Boolean bytes, signed words, batch counts and exact EOS using
+PyArrow and independent wire inspection. The existing late Boolean CRC
+and shared Struct-presence controls keep their original causes and
+selected prefixes under normal and exhausted target limits. The
+unsupported declaration and six writer refusals check the two sides
+of the source-first contract.
+[Fixture pins](../../scripts/parquet-recursive-mixed-to-ipc-oracle/fixtures.json)

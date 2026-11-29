@@ -41,6 +41,13 @@ theorem Prefix.complete {Group Failure Error : Type}
     terminal = .eos ↔ order.mapM readGroup = .ok batches :=
   Proofs.Formats.Parquet.Reader.Recursive.prefix_complete witness
 
+theorem Prefix.eos_length {Group Failure Error : Type}
+    {readGroup : Group → Except Failure Observation} {report : Group → Failure → Error}
+    {order : List Group} {batches : List Observation} {terminal : Arrow.Events.Termination Error}
+    (witness : Prefix readGroup report order batches terminal) (ending : terminal = .eos) :
+    batches.length = order.length :=
+  Proofs.Formats.Parquet.Reader.Recursive.eos_length witness ending
+
 theorem Groups.events_eq_of_complete {K Group Failure Error : Type} [FieldKind K]
     {leftFields rightFields : List (Field K)}
     {left : Groups leftFields Group Failure Error} {right : Groups rightFields Group Failure Error}

@@ -99,4 +99,14 @@ public theorem prefix_complete {Group Failure Error : Type}
     cases remainder : rest.mapM readGroup <;>
       simp [List.mapM_cons, original, remainder, bind, Except.bind, Pure.pure, Except.pure]
 
+public theorem eos_length {Group Failure Error : Type} {read : Group → Except Failure Observation}
+    {report : Group → Failure → Error} {order : List Group} {batches : List Observation}
+    {terminal : Arrow.Events.Termination Error}
+    (witness : Prefix read report order batches terminal) :
+    terminal = .eos → batches.length = order.length := by
+  induction witness with
+  | eos => exact fun _ => rfl
+  | failed _ => intro ending; cases ending
+  | more _ _ ih => intro ending; simp [ih ending]
+
 end Silmaril.Proofs.Formats.Parquet.Reader.Recursive

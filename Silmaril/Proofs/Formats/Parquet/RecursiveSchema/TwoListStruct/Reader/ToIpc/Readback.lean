@@ -22,7 +22,8 @@ public theorem convert_readback {schemaLimits : Snapshot.Limits} {limits : Limit
     Readback schemaLimits limits ipc input selection wire := by
   cases projected : readProjected schemaLimits limits input selection with
   | error cause =>
-    simp [convert, projected, Arrow.RecursiveSchema.Stream.Events.ToIpc.emit] at written
+    simp [convert, projected, Arrow.RecursiveSchema.Stream.Events.ToIpc.emit,
+      Arrow.RecursiveSchema.Stream.Events.ToIpc.emitFor] at written
   | ok selected =>
     obtain ⟨source, trace⟩ := selected
     obtain ⟨ended, certificate⟩ := Arrow.RecursiveSchema.Stream.Events.ToIpc.emit_readback
