@@ -54,7 +54,7 @@ private theorem signedWords_wire {α : Type} {width length : Nat} {bytes : KByte
   obtain ⟨_, witness, original, count, sized, decoded⟩ := Plain.decodeFixedWidth_ok_iff.mp read
   exact ⟨witness, original, count, sized, decoded⟩
 
-private theorem readPayload_wire {body : KBytes} {index length : Nat}
+theorem readPayload_wire {body : KBytes} {index length : Nat}
     {kind : LogicalKind} {buffer : Option Buffer} {payload : Payload}
     (read : readPayloadFor body index length kind buffer = .ok payload) :
     PayloadWireFor body length kind buffer payload := by
@@ -97,45 +97,73 @@ private theorem readPayload_wire {body : KBytes} {index length : Nat}
         cases word : offsetAt (sliceBuffer body ‹Buffer›) slot <;> simp [word] at readOffset ⊢
         exact readOffset)
 
-private theorem decodeColumns_wire {K : Type} [IpcKind K] {body : KBytes} {visible : Array Bool}
-    {readColumn : Nat → Field K → FieldLayout → Except Error (Column × Nat)}
+private theorem decodeColumns_wire {K L P ε : Type} {body : KBytes} {visible : Array Bool}
+    {payloadWire : FieldNode → K → L → Presence → P → Prop}
+    {visibility : Presence → P → Array Bool} {shape : Nat → ε}
+    {readColumn : Nat → Field K → FieldLayout L → Except ε (Column P × Nat)}
     (columnLaw : ∀ {index field layout column next},
       readColumn index field layout = .ok (column, next) →
-      ColumnWire body visible field layout column)
+      ColumnWireWith body payloadWire visibility visible field layout column)
     {index fields layouts columns next}
-    (read : decodeColumns readColumn index fields layouts = .ok (columns, next)) :
-    ColumnsWire body visible fields layouts columns := by
+    (read : decodeColumnsWith shape readColumn index fields layouts = .ok (columns, next)) :
+    ColumnsWireWith body payloadWire visibility visible fields layouts columns := by
   induction fields generalizing index layouts columns next with
   | nil =>
-    cases layouts <;> simp [decodeColumns] at read
+    cases layouts <;> simp [decodeColumnsWith] at read
     obtain ⟨rfl, _⟩ := read
     exact .nil
   | cons field fields ih =>
     cases layouts with
-    | nil => simp [decodeColumns] at read
+    | nil => simp [decodeColumnsWith] at read
     | cons layout layouts =>
-      simp only [decodeColumns] at read
+      simp only [decodeColumnsWith] at read
       obtain ⟨⟨column, afterColumn⟩, first, read⟩ := bind_ok read
       obtain ⟨⟨tail, afterTail⟩, rest, read⟩ := bind_ok read
       cases Except.ok.inj read
       exact .cons (columnLaw first) (ih rest)
 
-private theorem decodeColumn_wire {K : Type} [IpcKind K] {body : KBytes} {depth : Nat} {visible : Array Bool}
+private theorem decodeColumn_wire {K L P ε : Type} {body : KBytes}
+    {decoder : Decoder K L P ε} {depth : Nat} {visible : Array Bool}
+    {payloadWire : FieldNode → K → L → Presence → P → Prop}
+    (payloadLaw : ∀ {index node kind buffer presence payload},
+      decoder.readPayload body index node kind buffer presence = .ok payload →
+      payloadWire node kind buffer presence payload)
     {field : Field K} {index layout column next}
-    (read : decodeColumn body depth visible index field layout = .ok (column, next)) :
-    ColumnWire body visible field layout column := by
+    (read : decodeColumnWith decoder body depth visible index field layout = .ok (column, next)) :
+    ColumnWireWith body payloadWire decoder.childVisibility visible field layout column := by
   induction depth generalizing visible index field layout column next with
-  | zero => simp [decodeColumn] at read
+  | zero => simp [decodeColumnWith] at read
   | succ depth ih =>
     obtain ⟨name, nullable, kind, fields⟩ := field
     obtain ⟨node, bitmap, buffer, layouts⟩ := layout
-    simp only [decodeColumn] at read
-    obtain ⟨presence, readPresence, read⟩ := bind_ok read
+    simp only [decodeColumnWith] at read
+    obtain ⟨presence, withError, read⟩ := bind_ok read
+    have presenceRead : readPresence body index node bitmap nullable visible = .ok presence := by
+      cases h : readPresence body index node bitmap nullable visible with
+      | error => simp [Except.mapError, h] at withError
+      | ok => simpa [Except.mapError, h] using withError
     obtain ⟨payload, readPayload, read⟩ := bind_ok read
     obtain ⟨⟨children, afterChildren⟩, readChildren, read⟩ := bind_ok read
     cases Except.ok.inj read
-    exact .node (readPresence_wire readPresence) (readPayload_wire readPayload)
+    exact .node (readPresence_wire presenceRead) (payloadLaw readPayload)
       (decodeColumns_wire (fun h => ih h) readChildren)
+
+theorem decodeWith_wire {K P ε : Type} [LayoutKind K] {limits : Limits} {schema : Schema K}
+    {input : KBytes} {offset : Nat} {frame : Frame limits schema input offset}
+    {decoder : Decoder K (LayoutKind.Payload (K := K)) P ε}
+    {payloadWire : FieldNode → K → LayoutKind.Payload (K := K) → Presence → P → Prop}
+    (payloadLaw : ∀ {index node kind buffer presence payload},
+      decoder.readPayload frame.body index node kind buffer presence = .ok payload →
+      payloadWire node kind buffer presence payload)
+    {observed : Observation P} (read : decodeWith decoder frame = .ok observed) :
+    observed.rowCount = frame.header.rowCount ∧
+    ColumnsWireWith frame.body payloadWire decoder.childVisibility
+      (Array.replicate frame.header.rowCount true) schema.fields
+      frame.layout.fields.layouts observed.columns := by
+  unfold decodeWith at read
+  obtain ⟨⟨columns, _⟩, decoded, read⟩ := bind_ok read
+  cases Except.ok.inj read
+  exact ⟨rfl, decodeColumns_wire (decodeColumn_wire payloadLaw) decoded⟩
 
 private theorem payload_buffer {carrier : Carrier} {cursor : Cursor} {node : FieldNode}
     {kind payload length next} (wire : Formats.Arrow.RecursiveSchema.Batch.PayloadWireFor carrier cursor node kind payload length next)
@@ -156,36 +184,17 @@ private theorem payload_buffer {carrier : Carrier} {cursor : Cursor} {node : Fie
     subst buffer
     exact selected
 
-private theorem layout_buffers {K : Type} [IpcKind K] {carrier : Carrier} {fields : List (Field K)}
-    {depth length start layouts next}
-    (wire : FieldsWire carrier depth length fields start layouts next) :
-    ∀ buffer ∈ layouts.flatMap buffers, ∃ cursor, BufferWire carrier cursor buffer := by
-  apply FieldsWire.rec
-    (motive_1 := fun _ _ _ _ layout _ _ =>
-      ∀ buffer ∈ buffers layout, ∃ cursor, BufferWire carrier cursor buffer)
-    (motive_2 := fun _ _ _ _ layouts _ _ =>
-      ∀ buffer ∈ layouts.flatMap buffers, ∃ cursor, BufferWire carrier cursor buffer) _ _ _ wire
-  · intro depth length name nullable kind children start node validity payload childLength
-      childStart childLayouts next arity nodeWire validityWire extent payloadWire childWire ih buffer member
-    simp only [buffers, List.mem_cons, List.mem_append] at member
-    rcases member with (rfl | inPayload) | inChild
-    · exact ⟨_, validityWire⟩
-    · exact ⟨_, payload_buffer payloadWire inPayload⟩
-    · exact ih buffer inChild
-  · simp
-  · intro depth length field fields start layout layouts middle next headWire tailWire head tail buffer member
-    simp only [List.flatMap_cons, List.mem_append] at member
-    exact member.elim (head buffer) (tail buffer)
-
 theorem decode_wire {K : Type} [IpcKind K] {limits : Limits} {schema : Schema K} {input : KBytes} {offset : Nat}
     {frame : Frame limits schema input offset} {observed : Observation}
     (read : decode frame = .ok observed) : ObservationWire frame observed := by
-  unfold decode at read
-  obtain ⟨⟨columns, _⟩, decoded, read⟩ := bind_ok read
-  cases Except.ok.inj read
-  refine ⟨frame.wire, rfl, decodeColumns_wire decodeColumn_wire decoded, ?_⟩
+  obtain ⟨count, columns⟩ := decodeWith_wire (payloadWire := standardPayloadWire frame.body)
+    (decoder := standardDecoder K) (fun h => readPayload_wire h) read
+  refine ⟨frame.wire, count, columns, ?_⟩
   intro buffer member
-  obtain ⟨cursor, wire⟩ := layout_buffers frame.layout.fields.wire buffer member
+  change buffer ∈ frame.layout.fields.layouts.flatMap (FieldLayout.buffers Option.toList) at member
+  obtain ⟨cursor, wire⟩ := FieldsWire.buffers (K := K)
+    (own := @Option.toList Buffer) (fun h _ mem => ⟨_, payload_buffer h mem⟩)
+    frame.layout.fields.wire buffer member
   exact (frame.region_exact wire).2.2
 
 theorem readFirstFor_wire {K : Type} [IpcKind K] {limits : Limits} {input : KBytes} {first : First limits input K}

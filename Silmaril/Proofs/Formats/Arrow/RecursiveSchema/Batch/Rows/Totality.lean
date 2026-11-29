@@ -114,10 +114,10 @@ private theorem row_total {carrier : Carrier} {depth length : Nat} {fields : Lis
                 Semantics.PayloadWire.list_window observation checked (sized ▸ validIndex)
               simpa [loWord, hiWord] using order
             cases childrenWire with
-            | nil => simp [logicalArity, IpcKind.logical, validArity] at arity
+            | nil => change false = true at arity; contradiction
             | cons only tail =>
               cases tail with
-              | cons _ _ => simp [logicalArity, IpcKind.logical, validArity] at arity
+              | cons _ _ => change false = true at arity; contradiction
               | nil =>
                 rename_i child
                 have childSized := singleton_size layoutChildren (.cons only .nil)

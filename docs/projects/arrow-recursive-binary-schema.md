@@ -20,9 +20,10 @@ metadata to the ordered schema witness in both directions.
 The recursive witness retains its original vector offsets and checked
 child extent.
 
-The new kind supplies schema admission only. Existing signed and
-Boolean/signed IPC kinds keep their admitted Field tags and batch
-layouts. The Binary schema reader checks the initial metadata extent
+This module supplies schema admission. The checked
+[Binary batch profile](arrow-recursive-binary-batch.md) opts into a separate
+layout capability. Existing signed and Boolean/signed IPC kinds keep their
+admitted Field tags and batch layouts. The Binary schema reader checks the initial metadata extent
 and returns its end cursor. LargeBinary, BinaryView, fixed-size binary,
 UTF-8, dictionaries, and extension metadata receive typed refusals.
 

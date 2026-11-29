@@ -8,6 +8,26 @@ import Silmaril.Proofs.Formats.Arrow.RecursiveSchema.Batch.Semantics.Visibility
 
 namespace Silmaril.Formats.Arrow.RecursiveSchema.Batch.Semantics
 
+theorem readPayloadFor_wire {body : KBytes} {index length : Nat}
+    {kind : LogicalKind} {buffer : Option Buffer} {payload : Payload}
+    (read : readPayloadFor body index length kind buffer = .ok payload) :
+    PayloadWireFor body length kind buffer payload :=
+  Proofs.Formats.Arrow.RecursiveSchema.Batch.Semantics.readPayload_wire read
+
+theorem decodeWith_wire {K P ε : Type} [LayoutKind K] {limits : Batch.Limits} {schema : Schema K}
+    {input : KBytes} {offset : Nat} {frame : Frame limits schema input offset}
+    {decoder : Decoder K (LayoutKind.Payload (K := K)) P ε}
+    {payloadWire : FieldNode → K → LayoutKind.Payload (K := K) → Presence → P → Prop}
+    (payloadLaw : ∀ {index node kind buffer presence payload},
+      decoder.readPayload frame.body index node kind buffer presence = .ok payload →
+      payloadWire node kind buffer presence payload)
+    {observed : Observation P} (read : decodeWith decoder frame = .ok observed) :
+    observed.rowCount = frame.header.rowCount ∧
+    ColumnsWireWith frame.body payloadWire decoder.childVisibility
+      (Array.replicate frame.header.rowCount true) schema.fields
+      frame.layout.fields.layouts observed.columns :=
+  Proofs.Formats.Arrow.RecursiveSchema.Batch.Semantics.decodeWith_wire payloadLaw read
+
 /-- The physical tree is aligned with the original schema and layouts, each
 region comes from its absolute carrier range, and each node binds its own
 bitmap, signed words or List offsets and the visibility of its descendants. -/

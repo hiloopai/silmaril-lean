@@ -40,13 +40,13 @@ inductive Payload where
   | list (offsets : Array Nat)
   deriving BEq, Repr
 
-inductive Column where
-  | node (presence : Presence) (payload : Payload) (children : List Column)
+inductive Column (P : Type := Payload) where
+  | node (presence : Presence) (payload : P) (children : List (Column P))
   deriving BEq, Repr
 
-structure Observation where
+structure Observation (P : Type := Payload) where
   rowCount : Nat
-  columns : List Column
+  columns : List (Column P)
   deriving BEq, Repr
 
 def requiredNull (nullable : Bool) (presence : Presence) : Option Nat :=
@@ -109,34 +109,65 @@ def childVisibility (presence : Presence) (payload : Payload) : Array Bool :=
   | .struct => presence.present
   | .boolean _ | .int32 _ | .int64 _ => #[]
 
-def decodeColumns {K : Type} (readColumn : Nat → Field K → FieldLayout → Except Error (Column × Nat)) :
-    Nat → List (Field K) → List FieldLayout → Except Error (List Column × Nat)
+def decodeColumnsWith {K L P ε : Type} (shape : Nat → ε)
+    (readColumn : Nat → Field K → FieldLayout L → Except ε (Column P × Nat)) :
+    Nat → List (Field K) → List (FieldLayout L) → Except ε (List (Column P) × Nat)
   | index, [], [] => .ok ([], index)
   | index, field :: fields, layout :: layouts => do
     let (column, next) ← readColumn index field layout
-    let (columns, next) ← decodeColumns readColumn next fields layouts
+    let (columns, next) ← decodeColumnsWith shape readColumn next fields layouts
     return (column :: columns, next)
-  | index, _, _ => .error (.shape index)
+  | index, _, _ => .error (shape index)
 
-def decodeColumn {K : Type} [IpcKind K] (body : KBytes) :
-    Nat → Array Bool → Nat → Field K → FieldLayout → Except Error (Column × Nat)
-  | 0, _, index, _, _ => .error (.shape index)
+/-- Share validity, ancestor visibility traversal, and positional decoding.
+Only the node's own payload reader and its visibility rule vary by layout. -/
+structure Decoder (K L P ε : Type) where
+  fromCommon : Error → ε
+  readPayload : KBytes → Nat → FieldNode → K → L → Presence → Except ε P
+  childVisibility : Presence → P → Array Bool
+
+def decodeColumnWith {K L P ε : Type} (decoder : Decoder K L P ε) (body : KBytes) :
+    Nat → Array Bool → Nat → Field K → FieldLayout L → Except ε (Column P × Nat)
+  | 0, _, index, _, _ => .error (decoder.fromCommon (.shape index))
   | depth + 1, visible, index, .node _ nullable kind fields, .field node bitmap buffer layouts => do
-    let presence ← readPresence body index node bitmap nullable visible
-    let payload ← readPayloadFor body index node.length (IpcKind.logical kind) buffer
-    let (children, next) ← decodeColumns (decodeColumn body depth (childVisibility presence payload))
+    let presence ← (readPresence body index node bitmap nullable visible).mapError decoder.fromCommon
+    let payload ← decoder.readPayload body index node kind buffer presence
+    let (children, next) ← decodeColumnsWith (fun i => decoder.fromCommon (.shape i))
+      (decodeColumnWith decoder body depth (decoder.childVisibility presence payload))
       (index + 1) fields layouts
     return (.node presence payload children, next)
 
+def standardDecoder (K : Type) [IpcKind K] : Decoder K (Option Buffer) Payload Error where
+  fromCommon := id
+  readPayload body index node kind buffer _ :=
+    readPayloadFor body index node.length (IpcKind.logical kind) buffer
+  childVisibility := childVisibility
+
+def decodeColumns {K : Type}
+    (readColumn : Nat → Field K → FieldLayout → Except Error (Column × Nat)) :
+    Nat → List (Field K) → List FieldLayout → Except Error (List Column × Nat) :=
+  decodeColumnsWith Error.shape readColumn
+
+def decodeColumn {K : Type} [IpcKind K] (body : KBytes) :
+    Nat → Array Bool → Nat → Field K → FieldLayout → Except Error (Column × Nat) :=
+  decodeColumnWith (standardDecoder K) body
+
 /-- Decode the physical observation of one original checked frame.
 The zero-width case retains the original row count. -/
-def decode {K : Type} [IpcKind K] {limits : Batch.Limits} {schema : Schema K} {input : KBytes} {offset : Nat}
-    (frame : Frame limits schema input offset) : Except Error Observation := do
+def decodeWith {K P ε : Type} [LayoutKind K]
+    (decoder : Decoder K (LayoutKind.Payload (K := K)) P ε)
+    {limits : Batch.Limits} {schema : Schema K} {input : KBytes} {offset : Nat}
+    (frame : Frame limits schema input offset) : Except ε (Observation P) := do
   let rows := frame.header.rowCount
   let visible := Array.replicate rows true
-  let (columns, _) ← decodeColumns (decodeColumn frame.body limits.schema.depth visible)
+  let (columns, _) ← decodeColumnsWith (fun i => decoder.fromCommon (.shape i))
+    (decodeColumnWith decoder frame.body limits.schema.depth visible)
     0 schema.fields frame.layout.fields.layouts
   return ⟨rows, columns⟩
+
+def decode {K : Type} [IpcKind K] {limits : Batch.Limits} {schema : Schema K}
+    {input : KBytes} {offset : Nat} (frame : Frame limits schema input offset) : Except Error Observation :=
+  decodeWith (standardDecoder K) frame
 
 /-- On a native IPC carrier, the checked layout runs before semantic decoding. -/
 def readFirstFor (K : Type) [IpcKind K] (limits : Batch.Limits) (input : KBytes) :
@@ -203,30 +234,54 @@ end PayloadWire
 
 mutual
 
-inductive ColumnWire {K : Type} [IpcKind K] (body : KBytes) :
-    Array Bool → Field K → FieldLayout → Column → Prop where
+inductive ColumnWireWith {K L P : Type} (body : KBytes)
+    (payloadWire : FieldNode → K → L → Presence → P → Prop)
+    (visibility : Presence → P → Array Bool) :
+    Array Bool → Field K → FieldLayout L → Column P → Prop where
   | node {visible name nullable kind fields node bitmap buffer layouts presence payload children} :
     PresenceWire body node bitmap nullable visible presence →
-    PayloadWireFor body node.length (IpcKind.logical kind) buffer payload →
-    ColumnsWire body (childVisibility presence payload) fields layouts children →
-    ColumnWire body visible (.node name nullable kind fields)
+    payloadWire node kind buffer presence payload →
+    ColumnsWireWith body payloadWire visibility (visibility presence payload) fields layouts children →
+    ColumnWireWith body payloadWire visibility visible (.node name nullable kind fields)
       (.field node bitmap buffer layouts) (.node presence payload children)
 
-inductive ColumnsWire {K : Type} [IpcKind K] (body : KBytes) :
-    Array Bool → List (Field K) → List FieldLayout → List Column → Prop where
-  | nil {visible} : ColumnsWire body visible [] [] []
+inductive ColumnsWireWith {K L P : Type} (body : KBytes)
+    (payloadWire : FieldNode → K → L → Presence → P → Prop)
+    (visibility : Presence → P → Array Bool) :
+    Array Bool → List (Field K) → List (FieldLayout L) → List (Column P) → Prop where
+  | nil {visible} : ColumnsWireWith body payloadWire visibility visible [] [] []
   | cons {visible field fields layout layouts column columns} :
-    ColumnWire body visible field layout column →
-    ColumnsWire body visible fields layouts columns →
-    ColumnsWire body visible (field :: fields) (layout :: layouts) (column :: columns)
+    ColumnWireWith body payloadWire visibility visible field layout column →
+    ColumnsWireWith body payloadWire visibility visible fields layouts columns →
+    ColumnsWireWith body payloadWire visibility visible (field :: fields) (layout :: layouts) (column :: columns)
 
 end
 
+abbrev standardPayloadWire {K : Type} [IpcKind K] (body : KBytes)
+    (node : FieldNode) (kind : K) (buffer : Option Buffer) (_ : Presence) (payload : Payload) : Prop :=
+  PayloadWireFor body node.length (IpcKind.logical kind) buffer payload
+
+abbrev ColumnWire {K : Type} [IpcKind K] (body : KBytes) :=
+  ColumnWireWith (K := K) body (standardPayloadWire body) childVisibility
+
+abbrev ColumnsWire {K : Type} [IpcKind K] (body : KBytes) :=
+  ColumnsWireWith (K := K) body (standardPayloadWire body) childVisibility
+
+namespace ColumnWire
+abbrev node {K : Type} [IpcKind K] {body : KBytes} :=
+  @ColumnWireWith.node K (Option Buffer) Payload body (standardPayloadWire body) childVisibility
+end ColumnWire
+
+namespace ColumnsWire
+abbrev nil {K : Type} [IpcKind K] {body : KBytes} :=
+  @ColumnsWireWith.nil K (Option Buffer) Payload body (standardPayloadWire body) childVisibility
+abbrev cons {K : Type} [IpcKind K] {body : KBytes} :=
+  @ColumnsWireWith.cons K (Option Buffer) Payload body (standardPayloadWire body) childVisibility
+end ColumnsWire
+
 /-- A descriptor anywhere in the ordered checked layout. -/
 def buffers (layout : FieldLayout) : List Buffer :=
-  match layout with
-  | .field _ validity payload children =>
-    validity :: payload.toList ++ children.flatMap buffers
+  layout.buffers Option.toList
 
 structure ObservationWire {K : Type} [IpcKind K] {limits : Batch.Limits} {schema : Schema K} {input : KBytes} {offset : Nat}
     (frame : Frame limits schema input offset) (observed : Observation) : Prop where

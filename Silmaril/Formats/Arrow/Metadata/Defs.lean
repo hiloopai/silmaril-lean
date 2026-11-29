@@ -700,18 +700,21 @@ public structure BatchHeader where
   deriving DecidableEq, Repr
 
 /-- Check the shared V5 metadata and vector bounds before opening any
-FieldNode or Buffer. Each field in the recursive profile uses at most two
-buffers. -/
-public def batchHeader (limits : Limits) (bytes : KBytes) : Except Error BatchHeader := do
+FieldNode or Buffer. The layout profile supplies the per-field buffer bound. -/
+public def batchHeaderFor (buffersPerField : Nat) (limits : Limits) (bytes : KBytes) : Except Error BatchHeader := do
   let (tag, payload, bodyLength) ← messageParts limits bytes
   if tag ≠ 3 then throw (.unsupported (.messageKind tag))
   let vectors ← batchVectors limits bytes payload
-  if vectors.nodeCount > limits.fields || vectors.bufferCount > 2 * limits.fields then
+  if vectors.nodeCount > limits.fields || vectors.bufferCount > buffersPerField * limits.fields then
     throw (.limit .fields)
   noTable bytes payload 3 .compression
   emptyVector bytes payload 4 8 8 .variadicBuffers
   return ⟨bodyLength, vectors.rowCount, vectors.nodeFirst, vectors.nodeCount,
     vectors.bufferFirst, vectors.bufferCount⟩
+
+/-- Preserve the signed and Boolean/signed recursive descriptor bound. -/
+public def batchHeader (limits : Limits) (bytes : KBytes) : Except Error BatchHeader :=
+  batchHeaderFor 2 limits bytes
 
 /-- Read the indexed original FieldNode in a checked RecordBatch vector. -/
 public def batchNode (bytes : KBytes) (header : BatchHeader) (index : Nat) :
