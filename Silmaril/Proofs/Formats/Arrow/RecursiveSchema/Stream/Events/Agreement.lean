@@ -35,6 +35,23 @@ theorem untypeRow_typedRow {K V : Type} {fits : Field K → Option V → Prop}
     simp only [untypeRow, List.getElem_ofFn, typedRow, List.getElem_toArray]
     exact untype_cell _ _
 
+theorem eraseBatchWith_ofBatchWith {K V : Type} {fits : Field K → Option V → Prop}
+    (fields : List (Field K)) (batch : Formats.Arrow.RecursiveSchema.Batch.Rows.Observation V)
+    (typed : ∀ row ∈ batch.rows, List.Forall₂ fits fields row)
+    (count : batch.rows.length = batch.rowCount) :
+    eraseBatchWith (ofBatchWith fields batch typed) = batch := by
+  unfold eraseBatchWith ofBatchWith
+  rw [AlignedColumns.toRows_ofRows]
+  simp only [AlignedColumns.ofRows, List.length_map, List.length_attach, count, List.map_map]
+  congr 1
+  calc
+    _ = batch.rows.attach.map Subtype.val := by
+      apply List.map_congr_left
+      intro row _
+      exact untypeRow_typedRow (typed row.val row.property).length_eq.symm
+        (fun left right => (typed row.val row.property).get left right)
+    _ = batch.rows := List.attach_map_subtype_val _
+
 theorem eraseRow_ofRow {K : Type} [FieldKind K] {fields : List (Field K)} {row : Formats.Arrow.RecursiveSchema.Batch.Rows.Row}
     (fits : Formats.Arrow.RecursiveSchema.Batch.Rows.RowFits fields row) : eraseRow (ofRow fields row fits) = row :=
   untypeRow_typedRow fits.length (fun fieldBound cellBound => fits.cell_at fieldBound cellBound)
@@ -65,7 +82,7 @@ theorem eraseBatches_ofTrace {K : Type} [IpcKind K] {limits : Formats.Arrow.Recu
   rw [← List.attach_map_val (l := trace.batches)]
   apply List.map_congr_left
   intro record _
-  have source := (wire.chain.record_of_mem record.property).rows
+  have source := (Formats.Arrow.RecursiveSchema.Stream.RecordWire.rows (wire.chain.record_of_mem record.property))
   exact eraseBatch_ofBatch _ _ source.2 source.1
 
 theorem readFor_wire {K : Type} [IpcKind K] {limits : Formats.Arrow.RecursiveSchema.Batch.Limits} {input : KBytes}

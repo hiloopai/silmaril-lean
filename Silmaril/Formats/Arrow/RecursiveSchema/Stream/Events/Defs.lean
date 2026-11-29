@@ -64,6 +64,18 @@ def untypeRow {K V : Type} {fits : Field K → Option V → Prop} {source : Sign
     (row : Scan.Row source (TypedValue fits)) : List (Option V) :=
   List.ofFn fun i => (row i).map Subtype.val
 
+def ofBatchWith {K V : Type} {fits : Field K → Option V → Prop}
+    (fields : List (Field K)) (batch : Batch.Rows.Observation V)
+    (typed : ∀ row ∈ batch.rows, List.Forall₂ fits fields row) :
+    Arrow.Events.Batch (signature fields) (TypedValue fits) :=
+  AlignedColumns.ofRows (batch.rows.attach.map fun row =>
+    let checked := typed row.val row.property
+    typedRow fields row.val checked.length_eq.symm (fun left right => checked.get left right))
+
+def eraseBatchWith {K V : Type} {source : Signature K} {fits : Field K → Option V → Prop}
+    (event : Arrow.Events.Batch source (TypedValue fits)) : Batch.Rows.Observation V :=
+  ⟨event.rowCount, event.toRows.map untypeRow⟩
+
 def ofRow {K : Type} [FieldKind K] (fields : List (Field K)) (row : Batch.Rows.Row)
     (fits : Batch.Rows.RowFits fields row) :
     Scan.Row (signature fields) ValueFor :=
@@ -85,7 +97,7 @@ def ofBatch {K : Type} [FieldKind K] (fields : List (Field K)) (batch : Batch.Ro
 def eraseBatch {K : Type} [FieldKind K] {source : Signature K} (event : BatchEvent source) : Batch.Rows.Observation :=
   ⟨event.rowCount, event.toRows.map eraseRow⟩
 
-def terminal : Stream.End → Arrow.Events.Termination Stream.Error
+def terminal {E : Type} : Stream.End E → Arrow.Events.Termination (Stream.Error E)
   | .eos .. => .eos
   | .failed ordinal offset cause => .readError (.failed ordinal offset cause)
 
@@ -93,7 +105,7 @@ def ofTrace {K : Type} [IpcKind K] {limits : Batch.Limits} {input : KBytes} (tra
     (wire : Stream.TraceWire limits input trace) : Trace (signature trace.schema.fields) :=
   ⟨trace.batches.attach.map (fun record =>
     ofBatch trace.schema.fields record.val.observed (by
-      exact (wire.chain.record_of_mem record.property).rows.2)),
+      exact (Formats.Arrow.RecursiveSchema.Stream.RecordWire.rows (wire.chain.record_of_mem record.property)).2)),
     terminal trace.terminal⟩
 
 /-- Open and decode once. The original schema error stays outside the
@@ -124,6 +136,11 @@ def project {K Failure : Type} {V : Field K → Type}
 def projectCells {K V : Type} {source : Signature K}
     (selection : Scan.Projection source) (row : List (Option V)) : List (Option V) :=
   List.ofFn fun i => row[(selection.index i).val]?.getD none
+
+def projectObservation {K V : Type} {source : Signature K}
+    (selection : Scan.Projection source) (batch : Batch.Rows.Observation V) :
+    Batch.Rows.Observation V :=
+  ⟨batch.rowCount, batch.rows.map (projectCells selection)⟩
 
 def readProjectedFor (K : Type) [IpcKind K] (limits : Batch.Limits) (input : KBytes)
     (projection : (source : Signature K) → Scan.Projection source) : EventStreamFor K :=

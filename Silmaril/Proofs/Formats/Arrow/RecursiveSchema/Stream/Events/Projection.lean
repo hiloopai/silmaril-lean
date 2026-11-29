@@ -8,7 +8,7 @@ import Silmaril.Semantics.Relational.Scan.Thms
 namespace Silmaril.Proofs.Formats.Arrow.RecursiveSchema.Stream.Events
 
 open Silmaril.Relational
-open Silmaril.Formats.Arrow.RecursiveSchema (FieldKind)
+open Silmaril.Formats.Arrow.RecursiveSchema (Field FieldKind)
 open Silmaril.Formats.Arrow.RecursiveSchema.Stream.Events
 
 theorem untype_projectRow {K V : Type} {fits : Formats.Arrow.RecursiveSchema.Field K → Option V → Prop}
@@ -19,6 +19,15 @@ theorem untype_projectRow {K V : Type} {fits : Formats.Arrow.RecursiveSchema.Fie
   funext index
   rw [List.getElem?_ofFn, dite_eq_left (selection.index index).isLt]
   rfl
+
+theorem eraseBatchWith_projectColumns {K V : Type} {source : Signature K}
+    {fits : Field K → Option V → Prop} (selection : Scan.Projection source)
+    (batch : Formats.Arrow.Events.Batch source (TypedValue fits)) :
+    eraseBatchWith (selection.projectColumns batch) = projectObservation selection (eraseBatchWith batch) := by
+  have rows : (selection.projectColumns batch).toRows = selection.project batch.toRows :=
+    selection.rowsEquiv_projectColumns batch
+  simp only [eraseBatchWith, projectObservation, Scan.Projection.rowCount_projectColumns,
+    rows, Scan.Projection.project, List.map_map, Function.comp_def, untype_projectRow]
 
 theorem projectTrace_counts {K : Type} [FieldKind K] {source : Signature K} {Failure : Type}
     (projection : Scan.Projection source)
@@ -39,18 +48,18 @@ theorem projectTrace_rows {K : Type} [FieldKind K] {source : Signature K} {Failu
     rows, Scan.Projection.project, List.map_flatMap]
   rfl
 
-theorem projectTrace_id {K : Type} [FieldKind K] {source : Signature K} {Failure : Type}
-    (trace : Formats.Arrow.Events.Trace source ValueFor Failure) :
+theorem projectTrace_id {K : Type} {V : Field K → Type} {source : Signature K} {Failure : Type}
+    (trace : Formats.Arrow.Events.Trace source V Failure) :
     projectTrace (Scan.Projection.id source) trace = trace := by
   cases trace with
   | mk batches termination =>
-    have each (batch : BatchEvent source) : (Scan.Projection.id source).projectColumns batch = batch := by
+    have each (batch : Formats.Arrow.Events.Batch source V) : (Scan.Projection.id source).projectColumns batch = batch := by
       cases batch
       rfl
     have same : (Scan.Projection.id source).projectColumns = id := funext each
     simp only [projectTrace, same]
-    exact congrArg (fun columns : List (BatchEvent source) =>
-      (⟨columns, termination⟩ : Formats.Arrow.Events.Trace source ValueFor Failure)) (List.map_id batches)
+    exact congrArg (fun columns : List (Formats.Arrow.Events.Batch source V) =>
+      (⟨columns, termination⟩ : Formats.Arrow.Events.Trace source V Failure)) (List.map_id batches)
 
 theorem projectTrace_comp {K : Type} [FieldKind K] {source : Signature K} {Failure : Type}
     (first : Scan.Projection source)

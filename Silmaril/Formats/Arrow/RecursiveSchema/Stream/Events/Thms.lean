@@ -22,6 +22,19 @@ theorem untypeRow_typedRow {K V : Type} {fits : Field K → Option V → Prop}
     untypeRow (typedRow fields row length atCell) = row :=
   Proofs.Formats.Arrow.RecursiveSchema.Stream.Events.untypeRow_typedRow length atCell
 
+theorem eraseBatchWith_ofBatchWith {K V : Type} {fits : Field K → Option V → Prop}
+    (fields : List (Field K)) (batch : Batch.Rows.Observation V)
+    (typed : ∀ row ∈ batch.rows, List.Forall₂ fits fields row)
+    (count : batch.rows.length = batch.rowCount) :
+    eraseBatchWith (ofBatchWith fields batch typed) = batch :=
+  Proofs.Formats.Arrow.RecursiveSchema.Stream.Events.eraseBatchWith_ofBatchWith fields batch typed count
+
+theorem eraseBatchWith_projectColumns {K V : Type} {source : Signature K}
+    {fits : Field K → Option V → Prop} (selection : Scan.Projection source)
+    (batch : Arrow.Events.Batch source (TypedValue fits)) :
+    eraseBatchWith (selection.projectColumns batch) = projectObservation selection (eraseBatchWith batch) :=
+  Proofs.Formats.Arrow.RecursiveSchema.Stream.Events.eraseBatchWith_projectColumns selection batch
+
 theorem eraseRow_ofRow {K : Type} [FieldKind K] {fields : List (Field K)} {row : Batch.Rows.Row}
     (fits : Batch.Rows.RowFits fields row) : eraseRow (ofRow fields row fits) = row :=
   Proofs.Formats.Arrow.RecursiveSchema.Stream.Events.eraseRow_ofRow fits
@@ -144,13 +157,13 @@ theorem projectTrace_rows {K : Type} [FieldKind K] {source : Signature K} {Failu
     (trace : Formats.Arrow.Events.Trace source ValueFor Failure) : (projectTrace projection trace).rows = projection.project trace.rows :=
   Proofs.Formats.Arrow.RecursiveSchema.Stream.Events.projectTrace_rows projection trace
 
-theorem projectTrace_id {K : Type} [FieldKind K] {source : Signature K} {Failure : Type}
-    (trace : Formats.Arrow.Events.Trace source ValueFor Failure) :
+theorem projectTrace_id {K : Type} {V : Field K → Type} {source : Signature K} {Failure : Type}
+    (trace : Formats.Arrow.Events.Trace source V Failure) :
     projectTrace (Scan.Projection.id source) trace = trace :=
   Proofs.Formats.Arrow.RecursiveSchema.Stream.Events.projectTrace_id trace
 
-theorem project_id {K Failure : Type} [FieldKind K]
-    (stream : Arrow.Events.EventStream (Option String) (ValueFor (K := K)) Failure) :
+theorem project_id {K Failure : Type} {V : Field K → Type}
+    (stream : Arrow.Events.EventStream (Option String) V Failure) :
     project stream Scan.Projection.id = stream := by
   cases stream with
   | error cause => rfl

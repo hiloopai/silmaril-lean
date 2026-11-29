@@ -109,7 +109,7 @@ theorem read_frame {limits : Limits} {schema : Schema} {input : KBytes} {offset 
     {frame : Frame limits schema input offset} {observed : Observation}
     (read : readFrame limits schema input offset = .ok (frame, observed)) :
     ObservationWire frame observed := by
-  unfold readFrame at read
+  unfold readFrame decode at read
   cases checked : Formats.Arrow.RecursiveSchema.Batch.readFrame limits schema input offset with
   | error cause => simp [checked, Except.mapError, bind, Except.bind] at read
   | ok layout =>
@@ -122,7 +122,7 @@ theorem read_first {limits : Limits} {input : KBytes}
     {first : First limits input} {observed : Observation}
     (read : readFirst limits input = .ok (first, observed)) :
     ObservationWire first.batch observed := by
-  unfold readFirst at read
+  unfold readFirst decode at read
   cases checked : Formats.Arrow.RecursiveSchema.Batch.readFirstFor Kind limits input with
   | error cause => simp [checked, Except.mapError, bind, Except.bind] at read
   | ok initial =>

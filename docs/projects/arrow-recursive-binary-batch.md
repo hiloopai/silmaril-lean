@@ -40,8 +40,10 @@ present, the exact bytes at the absolute data window. The shared
 the declared null count and required visible slots.
 
 This is a single-batch read profile for opaque bytes. The prior readers
-keep their admissions. Full stream processing, other binary layouts,
-text, compression, writers, and format bridges are outside this profile.
+keep their admissions. The [strict stream reader](arrow-recursive-binary-stream.md)
+composes the same frame checks with the original cursor chain and EOS.
+Other binary layouts, text, compression, writers, and format bridges are
+outside this profile.
 
 ## Verification
 

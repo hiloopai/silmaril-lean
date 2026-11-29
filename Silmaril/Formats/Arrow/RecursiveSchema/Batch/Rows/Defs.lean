@@ -28,9 +28,9 @@ def Value.listCells : Value → Option Row
   | .list elements => some elements
   | _ => none
 
-structure Observation where
+structure Observation (V : Type := Value) where
   rowCount : Nat
-  rows : List Row
+  rows : List (List (Option V))
   deriving BEq, Repr
 
 inductive SlotError where
@@ -61,18 +61,36 @@ def IndexedPayload.ofPayload : Semantics.Payload → IndexedPayload
   | .struct => .struct
   | .list offsets => .list offsets
 
-inductive IndexedColumn where
-  | node (presence : Semantics.Presence) (payload : IndexedPayload) (children : List IndexedColumn)
+inductive IndexedColumn (I : Type := IndexedPayload) where
+  | node (presence : Semantics.Presence) (payload : I) (children : List (IndexedColumn I))
 
-def IndexedColumn.length : IndexedColumn → Nat
+def IndexedColumn.length {I : Type} : IndexedColumn I → Nat
   | .node presence _ _ => presence.valid.size
 
-def IndexedColumn.ofColumn (column : Semantics.Column) : IndexedColumn :=
+def IndexedColumn.ofColumnWith {P I : Type} (index : P → I) (column : Semantics.Column P) :
+    IndexedColumn I :=
   match column with
   | .node presence payload children =>
-    .node presence (IndexedPayload.ofPayload payload) (children.map IndexedColumn.ofColumn)
+    .node presence (index payload) (children.map (IndexedColumn.ofColumnWith index))
 
-def readCell : Nat → IndexedColumn → Nat → Except SlotError Cell
+def IndexedColumn.ofColumn : Semantics.Column → IndexedColumn :=
+  IndexedColumn.ofColumnWith IndexedPayload.ofPayload
+
+inductive Branch (L : Type) where
+  | leaf (payload : L)
+  | struct
+  | list (offsets : Array Nat)
+
+/-- Nested traversal and visibility are shared. A profile supplies the
+indexed payload classification and constructors of its logical values. -/
+structure Projector (I L V : Type) where
+  branch : I → Branch L
+  leaf : L → Bool → Nat → Except SlotError V
+  struct : List (Option V) → V
+  list : List (Option V) → V
+
+def readCellWith {I L V : Type} (projector : Projector I L V) :
+    Nat → IndexedColumn I → Nat → Except SlotError (Option V)
   | 0, _, slot => .error (.depth slot)
   | depth + 1, .node presence payload children, slot => do
     if presence.visible[slot]? != some true then throw (.inaccessible slot)
@@ -80,35 +98,54 @@ def readCell : Nat → IndexedColumn → Nat → Except SlotError Cell
     | none => throw (.inaccessible slot)
     | some false => return none
     | some true =>
-      match payload with
-      | .boolean bits =>
-        let [] := children | throw (.shape slot)
-        let some bit := bits[slot]? | throw (.shape slot)
-        return some (.boolean bit)
-      | .int32 words =>
-        let some word := words[slot]? | throw (.shape slot)
-        return some (.int32 word)
-      | .int64 words =>
-        let some word := words[slot]? | throw (.shape slot)
-        return some (.int64 word)
+      match projector.branch payload with
+      | .leaf data => (projector.leaf data children.isEmpty slot).map some
       | .struct =>
-        let values ← children.mapM fun child => readCell depth child slot
-        return some (.struct values)
+        let values ← children.mapM fun child => readCellWith projector depth child slot
+        return some (projector.struct values)
       | .list offsets =>
         let [child] := children | throw (.shape slot)
         let some lo := offsets[slot]? | throw (.offsets slot)
         let some hi := offsets[slot + 1]? | throw (.offsets slot)
         if hi < lo || child.length < hi then throw (.offsets slot)
-        let values ← (List.range' lo (hi - lo)).mapM (readCell depth child)
-        return some (.list values)
+        let values ← (List.range' lo (hi - lo)).mapM (readCellWith projector depth child)
+        return some (projector.list values)
 
-/-- Materialize logical rows from physical columns. The physical schema
-depth is the recursion budget. Each visible List window is traversed once. -/
-def project (depth : Nat) (physical : Semantics.Observation) : Except Error Observation := do
-  let columns := physical.columns.map IndexedColumn.ofColumn
+def indexedBranch : IndexedPayload → Branch IndexedPayload
+  | .struct => .struct
+  | .list offsets => .list offsets
+  | payload => .leaf payload
+
+/-- The existing indexed packed Boolean and signed leaf lookups. -/
+def primitiveCell : IndexedPayload → Bool → Nat → Except SlotError Value
+  | .boolean bits, true, slot => do
+    let some bit := bits[slot]? | throw (.shape slot)
+    return .boolean bit
+  | .int32 words, _, slot => do
+    let some word := words[slot]? | throw (.shape slot)
+    return .int32 word
+  | .int64 words, _, slot => do
+    let some word := words[slot]? | throw (.shape slot)
+    return .int64 word
+  | _, _, slot => .error (.shape slot)
+
+def standardProjector : Projector IndexedPayload IndexedPayload Value :=
+  ⟨indexedBranch, primitiveCell, .struct, .list⟩
+
+def readCell : Nat → IndexedColumn → Nat → Except SlotError Cell :=
+  readCellWith standardProjector
+
+/-- Materialize logical rows from physical columns. Each visible List
+window is traversed once, and each physical leaf is indexed once. -/
+def projectWith {P I L V : Type} (index : P → I) (projector : Projector I L V)
+    (depth : Nat) (physical : Semantics.Observation P) : Except Error (Observation V) := do
+  let columns := physical.columns.map (IndexedColumn.ofColumnWith index)
   let rows ← (List.range physical.rowCount).mapM fun index =>
-    (columns.mapM fun column => readCell depth column index).mapError (.row index)
+    (columns.mapM fun column => readCellWith projector depth column index).mapError (.row index)
   return ⟨physical.rowCount, rows⟩
+
+def project (depth : Nat) (physical : Semantics.Observation) : Except Error Observation :=
+  projectWith IndexedPayload.ofPayload standardProjector depth physical
 
 def decode {K : Type} [IpcKind K] {limits : Batch.Limits} {schema : Schema K} {input : KBytes} {offset : Nat}
     (frame : Frame limits schema input offset) : Except Error Observation := do
@@ -129,6 +166,45 @@ def Reached (presence : Semantics.Presence) (slot : Nat) : Prop :=
 
 def Present (presence : Semantics.Presence) (slot : Nat) : Prop :=
   Reached presence slot ∧ presence.valid[slot]? = some true
+
+mutual
+
+/-- Logical slots of the shared projector, with each position and window
+tied to the physical column it visits. -/
+inductive CellWireWith {I L V : Type} (projector : Projector I L V) :
+    IndexedColumn I → Nat → Option V → Prop where
+  | null {presence payload children slot} :
+      Reached presence slot → presence.valid[slot]? = some false →
+      CellWireWith projector (.node presence payload children) slot none
+  | leaf {presence payload children slot data value} :
+      Present presence slot → projector.branch payload = .leaf data →
+      projector.leaf data children.isEmpty slot = .ok value →
+      CellWireWith projector (.node presence payload children) slot (some value)
+  | struct {presence payload children slot fields} :
+      Present presence slot → projector.branch payload = .struct →
+      CellsWireWith projector (children.map fun child => (child, slot)) fields →
+      CellWireWith projector (.node presence payload children) slot (some (projector.struct fields))
+  | list {presence payload offsets child slot lo hi elements} :
+      Present presence slot → projector.branch payload = .list offsets →
+      offsets[slot]? = some lo → offsets[slot + 1]? = some hi → lo ≤ hi →
+      CellsWireWith projector ((List.range' lo (hi - lo)).map fun item => (child, item)) elements →
+      CellWireWith projector (.node presence payload [child]) slot (some (projector.list elements))
+
+inductive CellsWireWith {I L V : Type} (projector : Projector I L V) :
+    List (IndexedColumn I × Nat) → List (Option V) → Prop where
+  | nil : CellsWireWith projector [] []
+  | cons {column slot rest cell cells} :
+      CellWireWith projector column slot cell → CellsWireWith projector rest cells →
+      CellsWireWith projector ((column, slot) :: rest) (cell :: cells)
+
+end
+
+structure ProjectionWireWith {P I L V : Type} (index : P → I) (projector : Projector I L V)
+    (physical : Semantics.Observation P) (logical : Observation V) : Prop where
+  rowCount : logical.rowCount = physical.rowCount
+  positions : List.Forall₂ (fun slot row =>
+    CellsWireWith projector (physical.columns.map fun column => (IndexedColumn.ofColumnWith index column, slot)) row)
+    (List.range physical.rowCount) logical.rows
 
 mutual
 

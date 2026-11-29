@@ -33,8 +33,8 @@ theorem readCell_null {depth slot : Nat} {presence : Semantics.Presence}
     {payload : IndexedPayload} {children : List IndexedColumn}
     (reached : Reached presence slot) (absent : presence.valid[slot]? = some false) :
     readCell (depth + 1) (.node presence payload children) slot = .ok none := by
-  simp [readCell, Reached] at reached ⊢
-  simp [reached, absent, pure, Except.pure]
+  change presence.visible[slot]? = some true at reached
+  simp [readCell, readCellWith, reached, absent, pure, Except.pure]
 
 /-- A selected signed value is the interpretation of its original word,
 at the exact byte position within the checked body region. -/

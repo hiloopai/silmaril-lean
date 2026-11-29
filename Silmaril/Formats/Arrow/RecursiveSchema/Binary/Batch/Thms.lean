@@ -10,6 +10,11 @@ namespace Silmaril.Formats.Arrow.RecursiveSchema.Binary.Batch
 open RecursiveSchema.Batch (BufferWire Cursor)
 open RecursiveSchema.Batch.Semantics (Presence)
 
+theorem decode_wire {limits : Limits} {schema : Schema} {input : KBytes} {offset : Nat}
+    {frame : Frame limits schema input offset} {observed : Observation}
+    (read : decode frame = .ok observed) : ObservationWire frame observed :=
+  Proofs.Formats.Arrow.RecursiveSchema.Binary.Batch.decoded read
+
 /-- The checked observation retains the exact original descriptor partition,
 original bitmap spans and the typed payload of each node in declaration order. -/
 theorem readFrame_wire {limits : Limits} {schema : Schema} {input : KBytes} {offset : Nat}

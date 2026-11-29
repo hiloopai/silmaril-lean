@@ -152,17 +152,21 @@ def decoder : RecursiveSchema.Batch.Semantics.Decoder Kind Layout.Payload Payloa
     | .standard payload => RecursiveSchema.Batch.Semantics.childVisibility presence payload
     | .binary _ => #[]
 
+def decode {limits : Limits} {schema : Schema} {input : KBytes} {offset : Nat}
+    (frame : Frame limits schema input offset) : Except Error Observation :=
+  RecursiveSchema.Batch.Semantics.decodeWith decoder frame
+
 /-- Validate the complete descriptor partition and slot budget before
 materializing validity, visibility, primitive values and Binary slices. -/
 def readFrame (limits : Limits) (schema : Schema) (input : KBytes) (offset : Nat) :
     Except Error (Frame limits schema input offset × Observation) := do
   let frame ← (RecursiveSchema.Batch.readFrame limits schema input offset).mapError .layout
-  return (frame, ← RecursiveSchema.Batch.Semantics.decodeWith decoder frame)
+  return (frame, ← decode frame)
 
 /-- Read the original Schema followed by one checked RecordBatch. -/
 def readFirst (limits : Limits) (input : KBytes) : Except Error (First limits input × Observation) := do
   let first ← (RecursiveSchema.Batch.readFirstFor Kind limits input).mapError .layout
-  return (first, ← RecursiveSchema.Batch.Semantics.decodeWith decoder first.batch)
+  return (first, ← decode first.batch)
 
 def SlotWire (buffers : Arrow.Binary.Buffers) (presence : Presence) (slot : Nat)
     (value : Option KBytes) : Prop :=
