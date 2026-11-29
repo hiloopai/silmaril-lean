@@ -10,10 +10,10 @@ import Silmaril.Formats.Arrow.Framing.Thms
 namespace Silmaril.Proofs.Formats.Arrow.RecursiveSchema.Stream
 
 open Silmaril.Formats.Arrow (EnvelopeWire readEnvelope readEnvelope_iff)
-open Silmaril.Formats.Arrow.RecursiveSchema (Schema)
+open Silmaril.Formats.Arrow.RecursiveSchema (Schema IpcKind)
 open Silmaril.Formats.Arrow.RecursiveSchema.Stream
 
-theorem poll_wire {limits : Formats.Arrow.RecursiveSchema.Batch.Limits} {schema : Schema}
+theorem poll_wire {K : Type} [IpcKind K] {limits : Formats.Arrow.RecursiveSchema.Batch.Limits} {schema : Schema K}
     {input : KBytes} (wf : input.wf = true) (remaining ordinal offset : Nat) :
     StepWire limits schema input ordinal offset
       (poll limits schema input wf ordinal offset remaining) := by
@@ -46,7 +46,7 @@ theorem poll_wire {limits : Formats.Arrow.RecursiveSchema.Batch.Limits} {schema 
           exact ⟨frame, observed, same.trans batchRead, rowRead,
             Formats.Arrow.RecursiveSchema.Batch.Rows.decode_wire rowRead, rfl⟩
 
-private theorem drain_wire {limits : Formats.Arrow.RecursiveSchema.Batch.Limits} {schema : Schema}
+private theorem drain_wire {K : Type} [IpcKind K] {limits : Formats.Arrow.RecursiveSchema.Batch.Limits} {schema : Schema K}
     {input : KBytes} (wf : input.wf = true) (remaining ordinal offset : Nat)
     (completed : List Completed) :
     ∃ batches,
@@ -73,15 +73,15 @@ private theorem drain_wire {limits : Formats.Arrow.RecursiveSchema.Batch.Limits}
       · simpa [drain, reply, List.reverse_cons, List.append_assoc] using order
       · simpa [drain, reply] using CursorChain.more wire rest
 
-theorem readTrace_wire {limits : Formats.Arrow.RecursiveSchema.Batch.Limits}
-    {input : KBytes} {trace : Trace}
-    (accepted : readTrace limits input = .ok trace) : TraceWire limits input trace := by
-  unfold readTrace at accepted
+theorem readTraceFor_wire {K : Type} [IpcKind K] {limits : Formats.Arrow.RecursiveSchema.Batch.Limits}
+    {input : KBytes} {trace : Trace K}
+    (accepted : readTraceFor K limits input = .ok trace) : TraceWire limits input trace := by
+  unfold readTraceFor at accepted
   split at accepted
   · contradiction
   · rename_i schema offset opened
-    have wf := Formats.Arrow.RecursiveSchema.readFrame_source opened
-    have wire := Formats.Arrow.RecursiveSchema.readFrame_wire opened
+    have wf := Formats.Arrow.RecursiveSchema.readFrameFor_source opened
+    have wire := Formats.Arrow.RecursiveSchema.readFrameFor_wire opened
     obtain ⟨batches, order, chain⟩ := drain_wire wf limits.schema.ipc.batches 0 offset []
       (limits := limits) (schema := schema)
     cases result : drain limits schema input wf limits.schema.ipc.batches 0 offset [] with
@@ -91,8 +91,8 @@ theorem readTrace_wire {limits : Formats.Arrow.RecursiveSchema.Batch.Limits}
       subst records
       exact ⟨wf, wire, chain⟩
 
-theorem record_coordinates {limits : Formats.Arrow.RecursiveSchema.Batch.Limits}
-    {schema : Schema} {input : KBytes} {ordinal offset : Nat} {record : Completed}
+theorem record_coordinates {K : Type} [IpcKind K] {limits : Formats.Arrow.RecursiveSchema.Batch.Limits}
+    {schema : Schema K} {input : KBytes} {ordinal offset : Nat} {record : Completed}
     (wire : RecordWire limits schema input ordinal offset record) :
     record.ordinal = ordinal ∧ record.offset = offset ∧ offset < record.next ∧ record.next ≤ input.len := by
   obtain ⟨frame, _, _, _, logical, rfl⟩ := wire
@@ -100,7 +100,7 @@ theorem record_coordinates {limits : Formats.Arrow.RecursiveSchema.Batch.Limits}
   have bound := physical.frameWire.body_bound.2
   exact ⟨rfl, rfl, by simp [Completed.ofFrame, Completed.next]; omega, bound⟩
 
-theorem chain_end {limits : Formats.Arrow.RecursiveSchema.Batch.Limits} {schema : Schema}
+theorem chain_end {K : Type} [IpcKind K] {limits : Formats.Arrow.RecursiveSchema.Batch.Limits} {schema : Schema K}
     {input : KBytes} {remaining ordinal offset : Nat} {batches : List Completed} {terminal : End}
     (chain : CursorChain limits schema input remaining ordinal offset batches terminal) :
     ∃ unspent finalOffset, unspent + batches.length = remaining ∧
@@ -113,7 +113,15 @@ theorem chain_end {limits : Formats.Arrow.RecursiveSchema.Batch.Limits} {schema 
     exact ⟨unspent, finalOffset, by simp only [List.length_cons]; omega,
       by simpa [Nat.add_assoc, Nat.add_comm, Nat.add_left_comm] using endWire⟩
 
-theorem record_of_mem {limits : Formats.Arrow.RecursiveSchema.Batch.Limits} {schema : Schema}
+theorem chain_offset {K : Type} [IpcKind K] {limits : Formats.Arrow.RecursiveSchema.Batch.Limits}
+    {schema : Schema K} {input : KBytes} {remaining ordinal offset : Nat} {batches : List Completed}
+    {terminal : End} (chain : CursorChain limits schema input remaining ordinal offset batches terminal) :
+    terminal.offset = batches.foldl (fun _ batch => batch.next) offset := by
+  induction chain with
+  | @stop _ _ _ terminal endWire => cases terminal <;> exact endWire.2.1
+  | more _ _ ih => exact ih
+
+theorem record_of_mem {K : Type} [IpcKind K] {limits : Formats.Arrow.RecursiveSchema.Batch.Limits} {schema : Schema K}
     {input : KBytes} {remaining ordinal offset : Nat} {batches : List Completed}
     {terminal : End} (chain : CursorChain limits schema input remaining ordinal offset batches terminal)
     {record : Completed} (member : record ∈ batches) :
@@ -126,36 +134,36 @@ theorem record_of_mem {limits : Formats.Arrow.RecursiveSchema.Batch.Limits} {sch
       simpa only [ordinal, offset] using original
     · exact ih later
 
-theorem readTrace_eos {limits : Formats.Arrow.RecursiveSchema.Batch.Limits}
-    {input : KBytes} {trace : Trace} {ordinal offset : Nat}
-    (accepted : readTrace limits input = .ok trace) (eos : trace.terminal = .eos ordinal offset) :
+theorem readTraceFor_eos {K : Type} [IpcKind K] {limits : Formats.Arrow.RecursiveSchema.Batch.Limits}
+    {input : KBytes} {trace : Trace K} {ordinal offset : Nat}
+    (accepted : readTraceFor K limits input = .ok trace) (eos : trace.terminal = .eos ordinal offset) :
     ordinal = trace.batches.length ∧ EnvelopeWire limits.schema.ipc input.toList offset .eos ∧
       offset + 8 = input.len := by
-  obtain ⟨_, _, _, terminal⟩ := chain_end (readTrace_wire accepted).chain
+  obtain ⟨_, _, _, terminal⟩ := chain_end (readTraceFor_wire accepted).chain
   rw [eos] at terminal
   obtain ⟨count, cursor, original, exactEnd⟩ := terminal
   subst offset
   exact ⟨by simpa using count, original, exactEnd⟩
 
-theorem readTrace_failure {limits : Formats.Arrow.RecursiveSchema.Batch.Limits}
-    {input : KBytes} {trace : Trace} {ordinal offset : Nat} {cause : Cause}
-    (accepted : readTrace limits input = .ok trace)
+theorem readTraceFor_failure {K : Type} [IpcKind K] {limits : Formats.Arrow.RecursiveSchema.Batch.Limits}
+    {input : KBytes} {trace : Trace K} {ordinal offset : Nat} {cause : Cause}
+    (accepted : readTraceFor K limits input = .ok trace)
     (failed : trace.terminal = .failed ordinal offset cause) :
     ordinal = trace.batches.length ∧ ∃ unspent, unspent + ordinal = limits.schema.ipc.batches ∧
       FailureWire limits trace.schema input offset unspent cause := by
-  obtain ⟨unspent, _, budget, terminal⟩ := chain_end (readTrace_wire accepted).chain
+  obtain ⟨unspent, _, budget, terminal⟩ := chain_end (readTraceFor_wire accepted).chain
   rw [failed] at terminal
   obtain ⟨count, cursor, original⟩ := terminal
   subst offset
   exact ⟨by simpa using count, unspent, by omega, original⟩
 
-theorem read_iff {limits : Formats.Arrow.RecursiveSchema.Batch.Limits}
-    {input : KBytes} {trace : Trace} :
-    read limits input = .ok trace ↔
-      readTrace limits input = .ok trace ∧ ∃ ordinal offset, trace.terminal = .eos ordinal offset := by
-  unfold Formats.Arrow.RecursiveSchema.Stream.read
+theorem readFor_iff {K : Type} [IpcKind K] {limits : Formats.Arrow.RecursiveSchema.Batch.Limits}
+    {input : KBytes} {trace : Trace K} :
+    readFor K limits input = .ok trace ↔
+      readTraceFor K limits input = .ok trace ∧ ∃ ordinal offset, trace.terminal = .eos ordinal offset := by
+  unfold Formats.Arrow.RecursiveSchema.Stream.readFor
   simp only [bind, Except.bind]
-  cases opened : readTrace limits input with
+  cases opened : readTraceFor K limits input with
   | error cause => simp [Except.mapError]
   | ok observed =>
     cases ended : observed.terminal with

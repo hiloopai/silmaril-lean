@@ -28,22 +28,41 @@ theorem eraseBatch_ofBatch {K : Type} [FieldKind K] (fields : List (Field K)) (b
 
 /-- The original complete batches round trip separately, including empty
 batches and positive row counts at width zero. -/
-theorem eraseBatches_ofTrace {limits : Batch.Limits} {input : KBytes} (trace : Stream.Trace)
+theorem eraseBatches_ofTrace {K : Type} [IpcKind K] {limits : Batch.Limits} {input : KBytes} (trace : Stream.Trace K)
     (wire : Stream.TraceWire limits input trace) :
     (ofTrace trace wire).batches.map eraseBatch = trace.batches.map Stream.Completed.observed :=
   Proofs.Formats.Arrow.RecursiveSchema.Stream.Events.eraseBatches_ofTrace trace wire
 
+theorem readFor_open_error {K : Type} [IpcKind K] {limits : Batch.Limits} {input : KBytes}
+    {cause : RecursiveSchema.Error} (original : Stream.readTraceFor K limits input = .error cause) :
+    readFor K limits input = .error (.schema cause) := by
+  unfold readFor
+  split <;> simp_all
+
 theorem read_open_error {limits : Batch.Limits} {input : KBytes} {cause : RecursiveSchema.Error}
     (original : Stream.readTrace limits input = .error cause) :
-    read limits input = .error (.schema cause) := by
-  unfold read
-  split <;> simp_all
+    read limits input = .error (.schema cause) :=
+  readFor_open_error original
 
 /-- Events preserve the schema, complete positional batches and terminal
 outcome of the original checked stream witness. -/
+theorem readFor_wire {K : Type} [IpcKind K] {limits : Batch.Limits} {input : KBytes} {events : Σ source : Signature K, Trace source}
+    (accepted : readFor K limits input = .ok events) : StreamWire limits input events.1 events.2 :=
+  Proofs.Formats.Arrow.RecursiveSchema.Stream.Events.readFor_wire accepted
+
 theorem read_wire {limits : Batch.Limits} {input : KBytes} {events : Σ source : Signature, Trace source}
     (accepted : read limits input = .ok events) : StreamWire limits input events.1 events.2 :=
-  Proofs.Formats.Arrow.RecursiveSchema.Stream.Events.read_wire accepted
+  readFor_wire accepted
+
+theorem readFor_failure {K : Type} [IpcKind K] {limits : Batch.Limits} {input : KBytes}
+    {events : Σ source : Signature K, Trace source} {ordinal offset : Nat} {cause : Stream.Cause}
+    (accepted : readFor K limits input = .ok events)
+    (failed : events.2.termination = .readError (.failed ordinal offset cause)) :
+    ordinal = events.2.batches.length ∧
+      ∃ original unspent, Stream.readTraceFor K limits input = .ok original ∧
+        original.terminal = .failed ordinal offset cause ∧
+        Stream.FailureWire limits original.schema input offset unspent cause :=
+  Proofs.Formats.Arrow.RecursiveSchema.Stream.Events.readFor_failure accepted failed
 
 theorem read_failure {limits : Batch.Limits} {input : KBytes}
     {events : Σ source : Signature, Trace source} {ordinal offset : Nat} {cause : Stream.Cause}
@@ -53,15 +72,30 @@ theorem read_failure {limits : Batch.Limits} {input : KBytes}
       ∃ original unspent, Stream.readTrace limits input = .ok original ∧
         original.terminal = .failed ordinal offset cause ∧
         Stream.FailureWire limits original.schema input offset unspent cause :=
-  Proofs.Formats.Arrow.RecursiveSchema.Stream.Events.read_failure accepted failed
+  readFor_failure accepted failed
+
+theorem readFor_eos {K : Type} [IpcKind K] {limits : Batch.Limits} {input : KBytes} {events : Σ source : Signature K, Trace source}
+    (accepted : readFor K limits input = .ok events) (eos : events.2.termination = .eos) :
+    ∃ offset, EnvelopeWire limits.schema.ipc input.toList offset .eos ∧ offset + 8 = input.len :=
+  Proofs.Formats.Arrow.RecursiveSchema.Stream.Events.readFor_eos accepted eos
 
 theorem read_eos {limits : Batch.Limits} {input : KBytes} {events : Σ source : Signature, Trace source}
     (accepted : read limits input = .ok events) (eos : events.2.termination = .eos) :
     ∃ offset, EnvelopeWire limits.schema.ipc input.toList offset .eos ∧ offset + 8 = input.len :=
-  Proofs.Formats.Arrow.RecursiveSchema.Stream.Events.read_eos accepted eos
+  readFor_eos accepted eos
 
 /-- Shared Events of a successful strict stream have its original ordered
 declarations, complete observations and EOS. -/
+theorem readFor_checked_eos {K : Type} [IpcKind K] {limits : Batch.Limits} {input : KBytes}
+    {original : Stream.Trace K} {ordinal offset : Nat} {events : Σ source : Signature K, Trace source}
+    (checked : Stream.readFor K limits input = .ok original)
+    (ending : original.terminal = .eos ordinal offset)
+    (accepted : readFor K limits input = .ok events) :
+    declarations events.1 = original.schema.fields.map (fun field => (fieldName field, field)) ∧
+      events.2.batches.map eraseBatch = original.batches.map Stream.Completed.observed ∧
+      events.2.termination = .eos :=
+  Proofs.Formats.Arrow.RecursiveSchema.Stream.Events.readFor_checked_eos checked ending accepted
+
 theorem read_checked_eos {limits : Batch.Limits} {input : KBytes}
     {original : Stream.Trace} {ordinal offset : Nat} {events : Σ source : Signature, Trace source}
     (checked : Stream.read limits input = .ok original)
@@ -70,7 +104,18 @@ theorem read_checked_eos {limits : Batch.Limits} {input : KBytes}
     declarations events.1 = original.schema.fields.map (fun field => (fieldName field, field)) ∧
       events.2.batches.map eraseBatch = original.batches.map Stream.Completed.observed ∧
       events.2.termination = .eos :=
-  Proofs.Formats.Arrow.RecursiveSchema.Stream.Events.read_checked_eos checked ending accepted
+  readFor_checked_eos checked ending accepted
+
+/-- A projected read keeps the shared checked source trace and applies the
+same positional Arrow projection to its declarations and batches. -/
+theorem readProjectedFor_wire {K : Type} [IpcKind K] {limits : Batch.Limits}
+    {input : KBytes} {selection : (source : Signature K) → Scan.Projection source}
+    {events : Σ source : Signature K, Trace source}
+    (accepted : readProjectedFor K limits input selection = .ok events) :
+    ∃ (source : Signature K) (trace : Trace source),
+      readFor K limits input = .ok ⟨source, trace⟩ ∧ StreamWire limits input source trace ∧
+      events = ⟨(selection source).schema, projectTrace (selection source) trace⟩ :=
+  Proofs.Formats.Arrow.RecursiveSchema.Stream.Events.readProjectedFor_wire accepted
 
 /-- Projection preserves every batch count at any output width. -/
 theorem projectTrace_counts {K : Type} [FieldKind K] {source : Signature K} {Failure : Type}

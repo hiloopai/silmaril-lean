@@ -5,7 +5,7 @@ public import Silmaril.Formats.Arrow.Events.Defs
 import Silmaril.Formats.Arrow.RecursiveSchema.Stream.Thms
 import Silmaril.Formats.Arrow.RecursiveSchema.Batch.Rows.Thms
 
-/-! Positional recursive Arrow Events and their checked signed V5 adapter. -/
+/-! Positional recursive Arrow Events for checked V5 streams. -/
 
 namespace Silmaril.Formats.Arrow.RecursiveSchema.Stream.Events
 
@@ -17,9 +17,11 @@ abbrev ValueFor {K : Type} [FieldKind K] (field : Field K) :=
   {value : Batch.Rows.Value // Batch.Rows.CellFits field (some value)}
 abbrev Value := ValueFor (K := Wire.Kind)
 abbrev Signature (K : Type := Wire.Kind) := Scan.Schema (Option String) (Field K)
-abbrev EventStream := Arrow.Events.EventStream (Option String) Value Stream.Error
+abbrev EventStreamFor (K : Type) [FieldKind K] :=
+  Arrow.Events.EventStream (Option String) (ValueFor (K := K)) Stream.Error
+abbrev EventStream := EventStreamFor Wire.Kind
 abbrev BatchEvent {K : Type} [FieldKind K] (signature : Signature K) := Arrow.Events.Batch signature ValueFor
-abbrev Trace (signature : Signature) := Arrow.Events.Trace signature Value Stream.Error
+abbrev Trace {K : Type} [FieldKind K] (signature : Signature K) := Arrow.Events.Trace signature ValueFor Stream.Error
 
 def fieldName {K : Type} : Field K → Option String
   | .node name _ _ _ => name
@@ -69,7 +71,7 @@ def terminal : Stream.End → Arrow.Events.Termination Stream.Error
   | .eos .. => .eos
   | .failed ordinal offset cause => .readError (.failed ordinal offset cause)
 
-def ofTrace {limits : Batch.Limits} {input : KBytes} (trace : Stream.Trace)
+def ofTrace {K : Type} [IpcKind K] {limits : Batch.Limits} {input : KBytes} (trace : Stream.Trace K)
     (wire : Stream.TraceWire limits input trace) : Trace (signature trace.schema.fields) :=
   ⟨trace.batches.attach.map (fun record =>
     ofBatch trace.schema.fields record.val.observed (by
@@ -78,11 +80,14 @@ def ofTrace {limits : Batch.Limits} {input : KBytes} (trace : Stream.Trace)
 
 /-- Open and decode once. The original schema error stays outside the
 event trace, and only the reached terminal failure becomes a read error. -/
-def read (limits : Batch.Limits) (input : KBytes) : EventStream :=
-  match original : Stream.readTrace limits input with
+def readFor (K : Type) [IpcKind K] (limits : Batch.Limits) (input : KBytes) : EventStreamFor K :=
+  match original : Stream.readTraceFor K limits input with
   | .error cause => .error (.schema cause)
   | .ok trace =>
-    .ok ⟨signature trace.schema.fields, ofTrace (limits := limits) (input := input) trace (by exact RecursiveSchema.Stream.readTrace_wire original)⟩
+    .ok ⟨signature trace.schema.fields, ofTrace (limits := limits) (input := input) trace (by exact RecursiveSchema.Stream.readTraceFor_wire original)⟩
+
+def read (limits : Batch.Limits) (input : KBytes) : EventStream :=
+  readFor Wire.Kind limits input
 
 /-- Logical positional projection of validated recursive events, with
 the original error type and terminal outcome. -/
@@ -98,16 +103,20 @@ def project {K Failure : Type} [FieldKind K]
     Arrow.Events.EventStream (Option String) (ValueFor (K := K)) Failure :=
   stream.map fun ⟨source, trace⟩ => ⟨(projection source).schema, projectTrace (projection source) trace⟩
 
+def readProjectedFor (K : Type) [IpcKind K] (limits : Batch.Limits) (input : KBytes)
+    (projection : (source : Signature K) → Scan.Projection source) : EventStreamFor K :=
+  project (readFor K limits input) projection
+
 def readProjected (limits : Batch.Limits) (input : KBytes)
     (projection : (source : Signature) → Scan.Projection source) : EventStream :=
-  project (read limits input) projection
+  readProjectedFor Wire.Kind limits input projection
 
 /-- The shared event result preserves every original schema position,
 complete logical batch and reached terminal outcome. -/
-structure StreamWire (limits : Batch.Limits) (input : KBytes) (source : Signature)
+structure StreamWire {K : Type} [IpcKind K] (limits : Batch.Limits) (input : KBytes) (source : Signature K)
     (events : Trace source) : Prop where
   trace : ∃ original,
-    Stream.readTrace limits input = .ok original ∧
+    Stream.readTraceFor K limits input = .ok original ∧
     Stream.TraceWire limits input original ∧
     declarations source = original.schema.fields.map (fun field => (fieldName field, field)) ∧
     events.batches.map eraseBatch = original.batches.map Stream.Completed.observed ∧

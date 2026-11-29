@@ -142,9 +142,13 @@ def readFrame (limits : Limits) (input : KBytes) : Except Error (Schema × Nat) 
   readFrameFor Wire.Kind limits input
 
 /-- Successful schema admission certifies the immutable carrier for later frames. -/
+theorem readFrameFor_source {K : Type} [IpcKind K] {limits : Limits} {input : KBytes}
+    {result : Schema K × Nat} (accepted : readFrameFor K limits input = .ok result) : input.wf = true := by
+  cases wf : input.wf <;> simp [readFrameFor, wf, throw, bind, Except.bind] at accepted ⊢
+
 theorem readFrame_source {limits : Limits} {input : KBytes} {result : Schema × Nat}
-    (accepted : readFrame limits input = .ok result) : input.wf = true := by
-  cases wf : input.wf <;> simp [readFrame, readFrameFor, wf, throw, bind, Except.bind] at accepted ⊢
+    (accepted : readFrame limits input = .ok result) : input.wf = true :=
+  readFrameFor_source accepted
 
 mutual
 

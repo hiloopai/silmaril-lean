@@ -21,7 +21,7 @@ structure Completed where
 def Completed.next (batch : Completed) : Nat :=
   batch.offset + 8 + batch.metadataSize + batch.bodyLength
 
-def Completed.ofFrame {limits : Batch.Limits} {schema : Schema} {input : KBytes} {offset : Nat}
+def Completed.ofFrame {K : Type} [IpcKind K] {limits : Batch.Limits} {schema : Schema K} {input : KBytes} {offset : Nat}
     (ordinal : Nat) (frame : Batch.Frame limits schema input offset)
     (observed : Batch.Rows.Observation) : Completed :=
   ⟨ordinal, offset, frame.metadataSize, frame.header.bodyLength, observed⟩
@@ -39,8 +39,11 @@ inductive End where
   | failed (ordinal offset : Nat) (cause : Cause)
   deriving DecidableEq, Repr
 
-structure Trace where
-  schema : Schema
+def End.offset : End → Nat
+  | .eos _ offset | .failed _ offset _ => offset
+
+structure Trace (K : Type := Wire.Kind) where
+  schema : Schema K
   schemaEnd : Nat
   batches : List Completed
   terminal : End
@@ -52,7 +55,7 @@ inductive Step : Nat → Type where
   | stop {remaining : Nat} (terminal : End) : Step remaining
   | yield {remaining : Nat} (batch : Completed) : Step (remaining + 1)
 
-def pollRecord (limits : Batch.Limits) (schema : Schema) (input : KBytes) (wf : input.wf = true)
+def pollRecord {K : Type} [IpcKind K] (limits : Batch.Limits) (schema : Schema K) (input : KBytes) (wf : input.wf = true)
     (ordinal offset size : Nat)
     (envelope : Arrow.readEnvelope limits.schema.ipc input offset = .ok (.metadata size)) :
     (remaining : Nat) → Step remaining
@@ -65,7 +68,7 @@ def pollRecord (limits : Batch.Limits) (schema : Schema) (input : KBytes) (wf : 
       | .error cause => .stop (.failed ordinal offset (.rows cause))
       | .ok observed => .yield (remaining := fuel) (Completed.ofFrame ordinal frame observed)
 
-def poll (limits : Batch.Limits) (schema : Schema) (input : KBytes) (wf : input.wf = true)
+def poll {K : Type} [IpcKind K] (limits : Batch.Limits) (schema : Schema K) (input : KBytes) (wf : input.wf = true)
     (ordinal offset remaining : Nat) : Step remaining :=
   match envelope : Arrow.readEnvelope limits.schema.ipc input offset with
   | .error cause => .stop (.failed ordinal offset (.envelope cause))
@@ -76,7 +79,7 @@ def poll (limits : Batch.Limits) (schema : Schema) (input : KBytes) (wf : input.
     pollRecord limits schema input wf ordinal offset size envelope remaining
 
 /-- Accumulate complete batches in reverse so the drain is tail recursive. -/
-def drain (limits : Batch.Limits) (schema : Schema) (input : KBytes) (wf : input.wf = true) :
+def drain {K : Type} [IpcKind K] (limits : Batch.Limits) (schema : Schema K) (input : KBytes) (wf : input.wf = true) :
     Nat → Nat → Nat → List Completed → List Completed × End
   | 0, ordinal, offset, completed =>
     match poll limits schema input wf ordinal offset 0 with
@@ -88,13 +91,16 @@ def drain (limits : Batch.Limits) (schema : Schema) (input : KBytes) (wf : input
 
 /-- A failed open yields the original schema error. Once it opens, the
 result always contains a trace, even if its first record fails. -/
-def readTrace (limits : Batch.Limits) (input : KBytes) : Except RecursiveSchema.Error Trace :=
-  match opened : RecursiveSchema.readFrame limits.schema input with
+def readTraceFor (K : Type) [IpcKind K] (limits : Batch.Limits) (input : KBytes) : Except RecursiveSchema.Error (Trace K) :=
+  match opened : RecursiveSchema.readFrameFor K limits.schema input with
   | .error error => .error error
   | .ok (schema, offset) =>
-    let (batches, terminal) := drain limits schema input (RecursiveSchema.readFrame_source opened)
+    let (batches, terminal) := drain limits schema input (RecursiveSchema.readFrameFor_source opened)
       limits.schema.ipc.batches 0 offset []
     .ok ⟨schema, offset, batches, terminal⟩
+
+def readTrace (limits : Batch.Limits) (input : KBytes) : Except RecursiveSchema.Error Trace :=
+  readTraceFor Wire.Kind limits input
 
 inductive Error where
   | schema (original : RecursiveSchema.Error)
@@ -103,15 +109,18 @@ inductive Error where
 
 /-- Strict success requires the explicit modern EOS to exhaust the input.
 Use `readTrace` to retain completed batches after a terminal failure. -/
-def read (limits : Batch.Limits) (input : KBytes) : Except Error Trace := do
-  let trace ← (readTrace limits input).mapError .schema
+def readFor (K : Type) [IpcKind K] (limits : Batch.Limits) (input : KBytes) : Except Error (Trace K) := do
+  let trace ← (readTraceFor K limits input).mapError .schema
   match trace.terminal with
   | .eos .. => return trace
   | .failed ordinal offset cause => .error (.failed ordinal offset cause)
 
+def read (limits : Batch.Limits) (input : KBytes) : Except Error Trace :=
+  readFor Wire.Kind limits input
+
 /-- A complete batch binds to the original frame at this cursor and to the
 single-batch logical and physical wire witnesses. -/
-def RecordWire (limits : Batch.Limits) (schema : Schema) (input : KBytes) (ordinal offset : Nat)
+def RecordWire {K : Type} [IpcKind K] (limits : Batch.Limits) (schema : Schema K) (input : KBytes) (ordinal offset : Nat)
     (record : Completed) : Prop :=
   ∃ (frame : Batch.Frame limits schema input offset) (observed : Batch.Rows.Observation),
     Batch.readFrame limits schema input offset = .ok frame ∧
@@ -121,7 +130,7 @@ def RecordWire (limits : Batch.Limits) (schema : Schema) (input : KBytes) (ordin
 
 /-- The terminal cause at an original cursor, with the stage's exact result.
 The budget is checked after the envelope and before any record metadata. -/
-inductive FailureWire (limits : Batch.Limits) (schema : Schema) (input : KBytes) (offset : Nat) :
+inductive FailureWire {K : Type} [IpcKind K] (limits : Batch.Limits) (schema : Schema K) (input : KBytes) (offset : Nat) :
     Nat → Cause → Prop where
   | envelope {remaining cause} :
       Arrow.readEnvelope limits.schema.ipc input offset = .error cause →
@@ -142,7 +151,7 @@ inductive FailureWire (limits : Batch.Limits) (schema : Schema) (input : KBytes)
       Batch.Rows.decode frame = .error cause →
       FailureWire limits schema input offset (remaining + 1) (.rows cause)
 
-def EndWire (limits : Batch.Limits) (schema : Schema) (input : KBytes)
+def EndWire {K : Type} [IpcKind K] (limits : Batch.Limits) (schema : Schema K) (input : KBytes)
     (remaining ordinal offset : Nat) : End → Prop
   | .eos ended atByte =>
     ended = ordinal ∧ atByte = offset ∧
@@ -150,14 +159,14 @@ def EndWire (limits : Batch.Limits) (schema : Schema) (input : KBytes)
   | .failed failed atByte cause =>
     failed = ordinal ∧ atByte = offset ∧ FailureWire limits schema input offset remaining cause
 
-def StepWire (limits : Batch.Limits) (schema : Schema) (input : KBytes)
+def StepWire {K : Type} [IpcKind K] (limits : Batch.Limits) (schema : Schema K) (input : KBytes)
     (ordinal offset : Nat) {remaining : Nat} : Step remaining → Prop
   | .stop terminal => EndWire limits schema input remaining ordinal offset terminal
   | .yield batch => RecordWire limits schema input ordinal offset batch
 
 /-- Consecutive completed records before the first terminal outcome.
 Each step consumes one batch and advances to its exact frame end. -/
-inductive CursorChain (limits : Batch.Limits) (schema : Schema) (input : KBytes) :
+inductive CursorChain {K : Type} [IpcKind K] (limits : Batch.Limits) (schema : Schema K) (input : KBytes) :
     Nat → Nat → Nat → List Completed → End → Prop where
   | stop {remaining ordinal offset terminal} :
       EndWire limits schema input remaining ordinal offset terminal →
@@ -167,7 +176,7 @@ inductive CursorChain (limits : Batch.Limits) (schema : Schema) (input : KBytes)
       CursorChain limits schema input remaining (ordinal + 1) batch.next batches terminal →
       CursorChain limits schema input (remaining + 1) ordinal offset (batch :: batches) terminal
 
-structure TraceWire (limits : Batch.Limits) (input : KBytes) (trace : Trace) : Prop where
+structure TraceWire {K : Type} [IpcKind K] (limits : Batch.Limits) (input : KBytes) (trace : Trace K) : Prop where
   source : input.wf = true
   schema :
     ∃ size, trace.schemaEnd = 8 + size ∧
