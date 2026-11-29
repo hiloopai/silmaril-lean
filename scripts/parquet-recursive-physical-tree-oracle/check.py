@@ -282,7 +282,10 @@ def crc_control(wire, observed, column, version):
     group = 1
     last = observed[group, column][2]
     index = len(last) - 1
-    at, body, end, _, _, start, *_ = last[index]
+    start = last[index][5]
+    lo, hi = next((lo, hi) for key, _, lo, hi in V2["columns"](wire) if key == (group, column))
+    at, _, body, payload = list(FRAMES(wire, lo, hi))[index]
+    end = body + len(payload)
     changed = bytearray(wire)
     changed[end - 1] ^= 1
     crc, reached = zlib.crc32(wire[body:end]), zlib.crc32(changed[body:end])

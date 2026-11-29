@@ -60,6 +60,19 @@ theorem Checked.bounded {limits : Snapshot.Limits} {snapshot : Snapshot.Checked}
   ⟨result.input.admission.columnLimit, result.count ▸ result.input.admission.rowLimit,
     result.input.admission.slotLimit, result.exact.bounded⟩
 
+theorem tape_atoms {snapshot : Snapshot.Checked} {width group column : Nat} {leaf : LeafPlan Kind}
+    (carrier : Carrier snapshot width group column leaf) (observed : carrier.Observation) :
+    (tape carrier observed).atoms = originalAtoms carrier observed :=
+  Proofs.Formats.Parquet.RecursiveSchema.Tree.Mixed.Rows.tape_atoms carrier observed
+
+theorem boundary_of_tape {snapshot : Snapshot.Checked} {width group column : Nat} {leaf : LeafPlan Kind}
+    (carrier : Carrier snapshot width group column leaf) (observed : carrier.Observation) (boundary : Boundary)
+    (found : match boundary with
+      | .slot point => ((tape carrier observed).slots[point.slot]?.map (·.point)) = some point
+      | .end point => (tape carrier observed).finish = point) :
+    OriginalBoundary carrier observed boundary :=
+  Proofs.Formats.Parquet.RecursiveSchema.Tree.Mixed.Rows.boundary_of_tape carrier observed boundary found
+
 /-- Both kinds of boundary resolve to the original checked leaf, with its
 original frame and local slot or its original chunk end. -/
 theorem original_boundary {limits : Snapshot.Limits} {snapshot : Snapshot.Checked}

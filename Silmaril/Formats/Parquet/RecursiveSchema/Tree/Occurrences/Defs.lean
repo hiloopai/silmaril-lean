@@ -43,6 +43,13 @@ def Tape.ofRead {P : Type} (carrier : RecursiveSchema.ListPath.Chunk.Carrier P)
 def Tape.atoms {Payload : Type} (tape : Tape Payload) : List (Atom Payload) :=
   tape.slots.toList.map (·.atom)
 
+def mapAtom {α β : Type} (convert : α → β) (atom : Atom α) : Atom β :=
+  ⟨atom.repetition, atom.definition, atom.word.map convert⟩
+
+/-- Lift a leaf payload while keeping the original frame and slot coordinates. -/
+def Tape.mapPayload {α β : Type} (convert : α → β) (tape : Tape α) : Tape β :=
+  ⟨tape.slots.map (fun entry => ⟨entry.point, mapAtom convert entry.atom⟩), tape.finish⟩
+
 inductive Boundary where
   | slot (point : Point)
   | end (point : Point)

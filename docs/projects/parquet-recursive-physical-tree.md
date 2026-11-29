@@ -51,3 +51,44 @@ controls in the second group compare reached binary and signed errors
 while checking the first group's original observations.
 
 [Fixture pins](../../scripts/parquet-recursive-physical-tree-oracle/fixtures.json)
+
+## Native row-group reconstruction
+
+`Silmaril.Formats.Parquet.RecursiveSchema.Tree.Physical.Rows` builds
+positional Struct and LIST cells using the same occurrence join as the
+signed and BOOLEAN readers. It uses the original schema widths and row,
+column and slot budgets. Its native leaf payload holds an opaque byte
+string, a Boolean or an exact signed word. Null containers and leaves
+are represented by absent cells. An empty LIST is present with zero
+elements. Present empty binary is a leaf containing zero octets.
+
+`readGroupChecked` returns the original checked leaves, the explicit
+footer row count and the reconstructed observations.
+`project_exact` recovers every original typed atom in column and slot
+order, including both level axes. The original per-leaf decoder wire
+and binary length-span proofs remain available on the result's checked
+inputs. An admitted zero-row group returns a zero count and an empty
+row list. A schema-only file opens with zero group ordinals.
+
+The leaf and join errors both carry the requested group ordinal.
+Original leaf binding and decoding must finish before the topology
+join. `join_failure` ties shared conflicts to the reached original
+assembler result, and `original_boundary` resolves each location to
+an original page and slot or the exclusive original chunk end. Group
+reads are independent against the same immutable snapshot.
+
+~~~sh
+lake build --wfail +Silmaril.Formats.Parquet.RecursiveSchema.Tree.Physical.Rows.Thms
+lake env lean -DautoImplicit=false -DwarningAsError=true scripts/parquet-recursive-physical-rows-oracle/Axioms.lean
+python3 scripts/parquet-recursive-physical-rows-oracle/check.py
+~~~
+
+The oracle reuses the pinned genuine PyArrow V1/V2 sources and compares
+each full nested row and typed projection. A genuine schema-only
+source and labeled physical V2 zero-row group check explicit counts.
+Labeled late controls preserve the first group and distinguish a
+binary CRC failure from an independently valid leaf stream with a
+shared null/empty LIST disagreement. A combined control checks leaf
+failure precedence.
+
+[Row fixture pins](../../scripts/parquet-recursive-physical-rows-oracle/fixtures.json)

@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Formats.Parquet.RecursiveSchema.Tree.Mixed.Defs
+public import Silmaril.Formats.Parquet.RecursiveSchema.Tree.Occurrences.Plain.Defs
 
 /-! Checked typed rows from the original mixed Tree leaf carriers. -/
 
@@ -43,7 +44,7 @@ def signedAtom (atom : Atom) : Atom Payload :=
   ⟨atom.repetition, atom.definition, atom.word.map .signed⟩
 
 def booleanAtoms (decoded : Boolean.Chunk.Decoded) : List (Atom Payload) :=
-  ListPath.Chunk.atoms (decoded.repetitions.zip decoded.definitions) (decoded.values.map (·.map .boolean))
+  Occurrences.Plain.atoms Payload.boolean decoded
 
 variable {limits : Snapshot.Limits} {snapshot : Snapshot.Checked}
 variable {group column width : Nat} {leaf : LeafPlan Kind}
@@ -54,11 +55,10 @@ def signedTape (carrier : ListPath.Chunk.Carrier ListPath.Shape) (observed : Lis
   ⟨original.slots.map (fun slot => ⟨slot.point, signedAtom slot.atom⟩), original.finish⟩
 
 def booleanAddressed (address : Address) (observed : Boolean.Chunk.Observation) : List (Addressed Payload) :=
-  observed.pages.zipIdx.flatMap fun (page, ordinal) =>
-    addressedPage address ordinal page.frame.header.start page.start.slots (booleanAtoms page.decoded)
+  Occurrences.Plain.addressed Payload.boolean address observed
 
 def booleanTape (address : Address) (span : Footer.Span) (observed : Boolean.Chunk.Observation) : Tape Payload :=
-  ⟨(booleanAddressed address observed).toArray, ⟨address, observed.pages.length, span.stop, observed.stop.slots⟩⟩
+  Occurrences.Plain.tape Payload.boolean address span observed
 
 def tape : (carrier : Carrier snapshot width group column leaf) → carrier.Observation → Tape Payload
   | .signed _ original _, observed => signedTape original.carrier observed
@@ -83,14 +83,9 @@ def OriginalBoundary : (carrier : Carrier snapshot width group column leaf) →
         page.frame.header.start, page.start.slots + localSlot⟩
   | .signed _ original _, observed, .end point =>
     point = ⟨original.carrier.address, observed.frames.length, original.span.stop, observed.stop.slots⟩
-  | .boolean _ _, observed, .slot point =>
-    ∃ page ordinal localSlot atom, observed.pages[ordinal]? = some page ∧
-      (booleanAtoms page.decoded)[localSlot]? = some atom ∧
-      point = ⟨Boolean.Chunk.addressFor (booleanPlan leaf) group column, ordinal,
-        page.frame.header.start, page.start.slots + localSlot⟩
-  | .boolean _ original, observed, .end point =>
-    point = ⟨Boolean.Chunk.addressFor (booleanPlan leaf) group column, observed.pages.length,
-      original.span.stop, observed.stop.slots⟩
+  | .boolean _ original, observed, boundary =>
+    Occurrences.Plain.OriginalBoundary Payload.boolean
+      (Boolean.Chunk.addressFor (booleanPlan leaf) group column) original.span observed boundary
 
 def tapes {compiled : Compiled limits snapshot} {caps : Tree.Rows.Limits}
     (input : GroupLeaves compiled caps group) : Array (Tape Payload) :=

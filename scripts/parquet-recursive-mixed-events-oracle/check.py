@@ -66,7 +66,7 @@ def physical_zero_group(wire):
     groups.insert(1, empty)
     raw = FRAMING["raw_chunks"](wire)
     chunks = {}
-    for column in range(len(ROWS["LAYOUT"])):
+    for column in range(len(thrift["list_field"](groups[0], 1))):
         chunks[0, column] = raw[0, column]
         chunks[2, column] = raw[1, column]
         meta = thrift["column_metadata"](footer, 1, column)
