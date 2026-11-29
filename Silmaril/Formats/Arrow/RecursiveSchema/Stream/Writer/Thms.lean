@@ -9,6 +9,13 @@ import Silmaril.Proofs.Formats.Arrow.RecursiveSchema.Stream.Writer.Readback
 namespace Silmaril.Formats.Arrow.RecursiveSchema.Stream.Writer
 
 /-- Assembly preserves the exact consecutive byte regions and lengths. -/
+theorem writeRecordsWith_wire {V : Type}
+    {write : Batch.Rows.Observation V → Except Batch.Writer.Error KBytes} {start : Nat}
+    {batches : List (Batch.Rows.Observation V)} {frames : List KBytes}
+    (written : writeRecordsWith write start batches = .ok frames) :
+    List.Forall₂ (fun batch frame => write batch = .ok frame) batches frames :=
+  Proofs.Formats.Arrow.RecursiveSchema.Stream.Writer.records_wire_with written
+
 theorem assemble_extent (schemaFrame : KBytes) (frames : List KBytes) :
     (assemble schemaFrame frames).len = schemaFrame.len + (frames.map KBytes.len).sum + 8 ∧
       (assemble schemaFrame frames).toList =

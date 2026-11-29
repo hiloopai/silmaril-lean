@@ -76,6 +76,14 @@ theorem serializeFrameFor_extent {K : Type} [IpcKind K] {limits : Limits} {schem
       bytes = StreamWriter.envelopeBytes budget.bytes ++ Wire.metadataFor schema :=
   Proofs.Formats.Arrow.RecursiveSchema.Writer.serializeFrame_extent written
 
+theorem serializeFrameWith_extent {K : Type} {select : K → Binary.Kind}
+    {limits : Limits} {schema : Schema K} {bytes : KBytes} (written : serializeFrameWith select limits schema = .ok bytes) :
+    ∃ budget, planWith select limits schema = .ok budget ∧
+      budget.bytes = (Wire.metadataWith select schema).len ∧ budget.bytes < 2^31 ∧
+      budget.bytes ≤ limits.ipc.metadataBytes ∧
+      bytes = StreamWriter.envelopeBytes budget.bytes ++ Wire.metadataWith select schema :=
+  Proofs.Formats.Arrow.RecursiveSchema.Writer.serializeFrame_extent_with written
+
 /-- Successful emission certifies exact readback of the original schema,
 zero RecordBatches and the native modern EOS at the end of the carrier. -/
 theorem emit_wire {limits : Limits} {schema : Schema} {bytes : KBytes}

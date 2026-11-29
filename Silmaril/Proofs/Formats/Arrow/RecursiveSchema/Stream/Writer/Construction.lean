@@ -36,45 +36,53 @@ theorem assemble_extent (schemaFrame : KBytes) (frames : List KBytes) :
     rw [size, Nat.add_assoc]
   · simp only [assemble, KBytes.toList_append, bytes, List.append_assoc]
 
-theorem records_wire {K : Type} [IpcKind K] {limits : Limits} {schema : Schema K} {start : Nat}
-    {batches : List Observation} {frames : List KBytes}
-    (written : writeRecordsFor limits schema start batches = .ok frames) :
-    RecordsWire limits schema batches frames := by
+theorem records_wire_with {V : Type}
+    {write : Formats.Arrow.RecursiveSchema.Batch.Rows.Observation V →
+      Except Formats.Arrow.RecursiveSchema.Batch.Writer.Error KBytes} {start : Nat}
+    {batches : List (Formats.Arrow.RecursiveSchema.Batch.Rows.Observation V)} {frames : List KBytes}
+    (written : writeRecordsWith write start batches = .ok frames) :
+    List.Forall₂ (fun batch frame => write batch = .ok frame) batches frames := by
   induction batches generalizing start frames with
   | nil =>
     cases Except.ok.inj written
     exact .nil
   | cons batch rest ih =>
-    cases first : Formats.Arrow.RecursiveSchema.Batch.Writer.serializeFor limits schema batch with
-    | error cause => simp [writeRecordsFor, first] at written
+    cases first : write batch with
+    | error cause => simp [writeRecordsWith, first] at written
     | ok frame =>
-      cases tail : writeRecordsFor limits schema (start + 1) rest with
-      | error cause => simp [writeRecordsFor, first, tail, Except.map] at written
+      cases tail : writeRecordsWith write (start + 1) rest with
+      | error cause => simp [writeRecordsWith, first, tail, Except.map] at written
       | ok remaining =>
         have ordered : frame :: remaining = frames :=
-          Except.ok.inj (by simpa only [writeRecordsFor, first, tail, Except.map] using written)
+          Except.ok.inj (by simpa only [writeRecordsWith, first, tail, Except.map] using written)
         subst frames
         exact .cons first (ih tail)
+
+theorem records_wire {K : Type} [IpcKind K] {limits : Limits} {schema : Schema K} {start : Nat}
+    {batches : List Observation} {frames : List KBytes}
+    (written : writeRecordsFor limits schema start batches = .ok frames) :
+    RecordsWire limits schema batches frames :=
+  records_wire_with written
 
 theorem records_error {K : Type} [IpcKind K] {limits : Limits} {schema : Schema K} {start ordinal : Nat}
     {batches : List Observation} {cause : Formats.Arrow.RecursiveSchema.Batch.Writer.Error}
     (failed : writeRecordsFor limits schema start batches = .error (ordinal, cause)) :
     RecordFailure limits schema start batches ordinal cause := by
   induction batches generalizing start with
-  | nil => simp [writeRecordsFor] at failed
+  | nil => simp [writeRecordsWith] at failed
   | cons batch rest ih =>
     cases first : Formats.Arrow.RecursiveSchema.Batch.Writer.serializeFor limits schema batch with
     | error original =>
       have reached : start = ordinal ∧ original = cause := by
-        simpa [writeRecordsFor, first] using failed
+        simpa [writeRecordsWith, first] using failed
       obtain ⟨rfl, rfl⟩ := reached
       exact ⟨[], batch, rest, [], rfl, by simp, .nil, first⟩
     | ok frame =>
       cases tail : writeRecordsFor limits schema (start + 1) rest with
-      | ok remaining => simp [writeRecordsFor, first, tail, Except.map] at failed
+      | ok remaining => simp [writeRecordsWith, first, tail, Except.map] at failed
       | error pair =>
         have reached : pair = (ordinal, cause) :=
-          Except.error.inj (by simpa only [writeRecordsFor, first, tail, Except.map] using failed)
+          Except.error.inj (by simpa only [writeRecordsWith, first, tail, Except.map] using failed)
         subst pair
         obtain ⟨earlier, invalid, later, frames, split, indexed, prior, original⟩ := (ih tail).failure
         refine ⟨batch :: earlier, invalid, later, frame :: frames, ?_, ?_, .cons first prior, original⟩

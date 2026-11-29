@@ -20,13 +20,16 @@ inductive Error where
   | readbackMismatch
   deriving DecidableEq, Repr
 
-def writeRecordsFor {K : Type} [IpcKind K] (limits : Batch.Limits) (schema : Schema K) :
-    Nat → List Observation → Except (Nat × Batch.Writer.Error) (List KBytes)
+def writeRecordsWith {V : Type} (write : Batch.Rows.Observation V → Except Batch.Writer.Error KBytes) :
+    Nat → List (Batch.Rows.Observation V) → Except (Nat × Batch.Writer.Error) (List KBytes)
   | _, [] => .ok []
   | ordinal, batch :: batches =>
-    match Batch.Writer.serializeFor limits schema batch with
+    match write batch with
     | .error cause => .error (ordinal, cause)
-    | .ok frame => (writeRecordsFor limits schema (ordinal + 1) batches).map (frame :: ·)
+    | .ok frame => (writeRecordsWith write (ordinal + 1) batches).map (frame :: ·)
+
+abbrev writeRecordsFor {K : Type} [IpcKind K] (limits : Batch.Limits) (schema : Schema K) :=
+  writeRecordsWith (Batch.Writer.serializeFor limits schema)
 
 def assemble (schemaFrame : KBytes) (frames : List KBytes) : KBytes :=
   schemaFrame ++ frames.foldr (· ++ ·) StreamWriter.eos
