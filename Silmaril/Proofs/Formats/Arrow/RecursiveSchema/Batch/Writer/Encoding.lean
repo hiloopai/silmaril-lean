@@ -15,11 +15,22 @@ private theorem part_extent (part : Part) : part.encode.len = part.size := by
   cases part with
   | validity => exact Writer.emitBitmap_length _
   | words => exact Writer.emitWords_length _ _
+  | bits values => simpa [Part.encode, Part.size] using
+      Writer.emitBitmap_length (values.map fun bit => if bit then some () else none)
 
 private theorem part_wf (part : Part) : part.encode.wf = true := by
   cases part with
   | validity => exact Writer.emitWords_wf _ _
   | words => exact Writer.emitWords_wf _ _
+  | bits => exact Writer.emitWords_wf _ _
+
+theorem bit_at (values : List Bool) (index : Nat) (bound : index < values.length) :
+    Body.validAt (Part.bits values).encode index = some values[index] := by
+  have bit := Writer.emitBitmap_valid
+    (values.map fun value => if value then some () else none) index (by simpa using bound)
+  simp only [List.getElem_map] at bit
+  rw [Part.encode, bit]
+  cases values[index] <;> rfl
 
 theorem offset_at (sizes : List Nat) {index : Nat} (bound : index ≤ sizes.length) :
     (listOffsets sizes)[index]? = some (sizes.take index).sum := by

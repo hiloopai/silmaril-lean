@@ -11,9 +11,9 @@ namespace Silmaril.Proofs.Formats.Arrow.RecursiveSchema.Writer
 open Silmaril.Formats.Arrow.RecursiveSchema (Field Schema Limits)
 open Silmaril.Formats.Arrow.RecursiveSchema.Writer
 
-private theorem equalFields_exact {equal : Field → Field → Bool}
+private theorem equalFields_exact {K : Type} {equal : Field K → Field K → Bool}
     (compare : ∀ {left right}, equal left right = true → left = right)
-    {left right : List Field} (same : equalFields equal left right = true) :
+    {left right : List (Field K)} (same : equalFields equal left right = true) :
     left = right := by
   induction left generalizing right with
   | nil => cases right <;> simp [equalFields] at same ⊢
@@ -24,22 +24,22 @@ private theorem equalFields_exact {equal : Field → Field → Bool}
       obtain ⟨head, tail⟩ := Bool.and_eq_true_iff.mp same
       exact congrArg₂ List.cons (compare head) (ih tail)
 
-private theorem equalField_exact {depth : Nat} {left right : Field}
-    (same : equalField depth left right = true) : left = right := by
+private theorem equalField_exact {K : Type} [DecidableEq K] {depth : Nat} {left right : Field K}
+    (same : equalFieldFor depth left right = true) : left = right := by
   induction depth generalizing left right with
-  | zero => simp [equalField] at same
+  | zero => simp [equalFieldFor] at same
   | succ depth ih =>
     obtain ⟨name, nullable, kind, children⟩ := left
     obtain ⟨otherName, otherNullable, otherKind, otherChildren⟩ := right
-    simp only [equalField, Bool.and_eq_true, beq_iff_eq] at same
+    simp only [equalFieldFor, Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at same
     obtain ⟨⟨⟨names, flags⟩, kinds⟩, childCompare⟩ := same
     cases names
     cases flags
     cases kinds
     exact congrArg (Field.node name nullable kind) (equalFields_exact ih childCompare)
 
-theorem equalSchema_exact {depth : Nat} {left right : Schema}
-    (same : equalFields (equalField depth) left.fields right.fields = true) : left = right :=
+theorem equalSchema_exact {K : Type} [DecidableEq K] {depth : Nat} {left right : Schema K}
+    (same : equalFields (equalFieldFor depth) left.fields right.fields = true) : left = right :=
   congrArg Schema.mk (equalFields_exact equalField_exact same)
 
 private theorem agrees_exact {depth : Nat} {schema : Schema}

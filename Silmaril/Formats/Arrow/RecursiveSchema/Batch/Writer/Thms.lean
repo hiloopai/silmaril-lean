@@ -13,6 +13,10 @@ theorem bitmap_slot (slots : List (Option Unit)) (index : Nat) (bound : index < 
     Body.validAt (Part.validity slots).encode index = some slots[index].isSome :=
   Arrow.Writer.emitBitmap_valid slots index bound
 
+theorem bit_at (values : List Bool) (index : Nat) (bound : index < values.length) :
+    Body.validAt (Part.bits values).encode index = some values[index] :=
+  Proofs.Formats.Arrow.RecursiveSchema.Batch.Writer.bit_at values index bound
+
 theorem word_at (width : Nat) (words : List Nat) (index : Nat) (bound : index < words.length) :
     (Part.words width words).encode.readLE (width * index) width =
       some (words[index] % 256^width) :=
@@ -31,6 +35,14 @@ theorem encode_wire (rowCount : Nat) (planned : Plan) :
 theorem serialize_frame {limits : Batch.Limits} {schema : Schema} {input : Rows.Observation}
     {bytes : KBytes} (written : serialize limits schema input = .ok bytes) :
     ∃ planned, plan limits schema input = .ok planned ∧
+      let record := encode input.rowCount planned
+      StreamWriter.emitFrame limits.schema.ipc record.message record.body = .ok bytes :=
+  Proofs.Formats.Arrow.RecursiveSchema.Batch.Writer.serialize_frame written
+
+theorem serializeFor_frame {K : Type} [IpcKind K] {limits : Batch.Limits} {schema : Schema K}
+    {input : Rows.Observation} {bytes : KBytes}
+    (written : serializeFor limits schema input = .ok bytes) :
+    ∃ planned, planFor limits schema input = .ok planned ∧
       let record := encode input.rowCount planned
       StreamWriter.emitFrame limits.schema.ipc record.message record.body = .ok bytes :=
   Proofs.Formats.Arrow.RecursiveSchema.Batch.Writer.serialize_frame written

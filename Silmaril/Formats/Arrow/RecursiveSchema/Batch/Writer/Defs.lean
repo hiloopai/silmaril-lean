@@ -4,7 +4,7 @@ public import Silmaril.Formats.Arrow.RecursiveSchema.Batch.Rows.Defs
 public import Silmaril.Formats.Arrow.StreamWriter.Defs
 
 /-! Canonical uncompressed native V5 RecordBatch emission for the recursive
-signed integer, Struct and List schema. A frame is written for an explicit
+Boolean, signed integer, Struct and List schemas. A frame is written for an explicit
 schema and observation, independently of stream assembly. -/
 
 namespace Silmaril.Formats.Arrow.RecursiveSchema.Batch.Writer
@@ -17,8 +17,10 @@ inductive Error where
   | rowWidth (slot expected actual : Nat)
   | structWidth (node slot expected actual : Nat)
   | kind (node slot : Nat) (expected : RecursiveSchema.Wire.Kind)
+  | booleanKind (node slot : Nat)
   | required (node slot : Nat)
   | arity (node : Nat) (kind : RecursiveSchema.Wire.Kind) (actual : Nat)
+  | booleanArity (node actual : Nat)
   | depth (node : Nat)
   | slots (node : Nat)
   | listOffset (node : Nat) (offset : Nat)
@@ -30,14 +32,17 @@ inductive Error where
 inductive Part where
   | validity (slots : List (Option Unit))
   | words (width : Nat) (values : List Nat)
+  | bits (values : List Bool)
 
 def Part.size : Part → Nat
   | .validity slots => (slots.length + 7) / 8
   | .words width values => width * values.length
+  | .bits values => (values.length + 7) / 8
 
 def Part.encode : Part → KBytes
   | .validity slots => Arrow.Writer.emitBitmap slots
   | .words width values => Arrow.Writer.emitWords width values
+  | .bits values => Arrow.Writer.emitBitmap (values.map fun bit => if bit then some () else none)
 
 def padded (size : Nat) : Nat := size + Arrow.Writer.padding size
 
@@ -67,20 +72,24 @@ private def checkMetadata (ipc : Arrow.Limits) (nodes buffers : Nat) : Except Er
   if size ≥ 2^31 then throw (.ipc (.malformed .metadataLength))
   if size > ipc.metadataBytes then throw (.ipc (.limit .metadataBytes))
 
-private def admitNode (limits : Batch.Limits) (plan : Plan) (kind : RecursiveSchema.Wire.Kind)
+private def admitNode (limits : Batch.Limits) (plan : Plan) (kind : LogicalKind)
     (length : Nat) : Except Error Unit := do
   let node := plan.nodes.size
   if node ≥ limits.schema.ipc.fields then throw (.ipc (.limit .fields))
   if length ≥ 2^63 then throw (.ipc (.malformed .batchLayout))
   if plan.slots + length > limits.slots then throw (.slots node)
-  let hasPayload := kind != .struct
+  let hasPayload := kind != .wire .struct
   checkMetadata limits.schema.ipc (node + 1) (plan.parts.size + 1 + hasPayload.toNat)
-  let bytes := plan.bodyBytes + padded ((length + 7) / 8) + padded (payloadBytes kind length)
+  let bitmapBytes := (length + 7) / 8
+  let payload := match kind with
+    | .wire kind => payloadBytes kind length
+    | .boolean => bitmapBytes
+  let bytes := plan.bodyBytes + padded bitmapBytes + padded payload
   if bytes ≥ 2^63 then throw (.ipc (.malformed .bodyLength))
   if bytes > limits.schema.ipc.bodyBytes then throw (.ipc (.limit .bodyBytes))
 
 /-- Outer absence is a physical slot hidden by a null Struct. It is
-canonically valid, with zero integer words and empty List windows. Inner
+canonically valid, with zero integer words, false Boolean bits and empty List windows. Inner
 absence is a visible logical null. -/
 private abbrev Slot := Option Rows.Cell
 
@@ -104,7 +113,13 @@ private def Plan.pushWords (plan : Plan) (width : Nat) (values : List Nat) : Pla
     bodyBytes := plan.bodyBytes + padded (width * values.length)
     bodyExtent := by simp [partsExtent, Part.size, plan.bodyExtent] }
 
-private def readSlot {α : Type} (ordinal : Nat) (nullable : Bool) (kind : RecursiveSchema.Wire.Kind)
+private def Plan.pushBits (plan : Plan) (values : List Bool) : Plan :=
+  { plan with
+    parts := plan.parts.push (.bits values)
+    bodyBytes := plan.bodyBytes + padded ((values.length + 7) / 8)
+    bodyExtent := by simp [partsExtent, Part.size, plan.bodyExtent] }
+
+private def readSlot {α : Type} (ordinal : Nat) (nullable : Bool) (kind : LogicalKind)
     (payload : Rows.Value → Option α) (index : Nat) (slot : Slot) : Except Error (Option α) :=
   match slot with
   | none => .ok none
@@ -112,9 +127,11 @@ private def readSlot {α : Type} (ordinal : Nat) (nullable : Bool) (kind : Recur
   | some (some value) =>
     match payload value with
     | some data => .ok (some data)
-    | none => .error (.kind ordinal index kind)
+    | none => .error (match kind with
+      | .wire kind => .kind ordinal index kind
+      | .boolean => .booleanKind ordinal index)
 
-private def readSlots {α : Type} (ordinal : Nat) (nullable : Bool) (kind : RecursiveSchema.Wire.Kind)
+private def readSlots {α : Type} (ordinal : Nat) (nullable : Bool) (kind : LogicalKind)
     (payload : Rows.Value → Option α) (slots : List Slot) : Except Error (List (Option α)) :=
   slots.mapIdxM (readSlot ordinal nullable kind payload)
 
@@ -130,9 +147,9 @@ private def checkColumns (limits : Batch.Limits) (plan : Plan) (width length : N
 
 private abbrev Column := Unit → Except Error (List Slot)
 
-private def planColumns (visit : Field → Column → Plan → Except Error Plan)
+private def planColumns {K : Type} (visit : Field K → Column → Plan → Except Error Plan)
     (rows : List (Option (Array Rows.Cell))) :
-    List Field → Nat → Plan → Except Error Plan
+    List (Field K) → Nat → Plan → Except Error Plan
   | [], _, plan => .ok plan
   | field :: fields, index, plan => do
     let column : Column := fun _ => rows.mapIdxM fun slot row => do
@@ -142,25 +159,33 @@ private def planColumns (visit : Field → Column → Plan → Except Error Plan
     let next ← visit field column plan
     planColumns visit rows fields (index + 1) next
 
-private def planField (limits : Batch.Limits) :
-    Nat → Nat → Field → Column → Plan → Except Error Plan
+private def planField {K : Type} [IpcKind K] (limits : Batch.Limits) :
+    Nat → Nat → Field K → Column → Plan → Except Error Plan
   | 0, _, _, _, plan => .error (.depth plan.nodes.size)
   | depth + 1, length, .node _ nullable kind children, load, plan => do
     let ordinal := plan.nodes.size
-    if !validArity kind children.length then throw (.arity ordinal kind children.length)
+    let kind := IpcKind.logical kind
+    if !logicalArity kind children.length then
+      throw (match kind with
+        | .wire kind => .arity ordinal kind children.length
+        | .boolean => .booleanArity ordinal children.length)
     admitNode limits plan kind length
     let column ← load ()
     let next := startNode plan column
     match kind with
-    | .int32 =>
+    | .wire .int32 =>
       let words ← readSlots ordinal nullable kind
         (fun | .int32 value => some value | _ => none) column
       return next.pushWords 4 (words.map fun word => (word.getD 0).toUInt32.toNat)
-    | .int64 =>
+    | .wire .int64 =>
       let words ← readSlots ordinal nullable kind
         (fun | .int64 value => some value | _ => none) column
       return next.pushWords 8 (words.map fun word => (word.getD 0).toUInt64.toNat)
-    | .struct =>
+    | .boolean =>
+      let bits ← readSlots ordinal nullable kind
+        (fun | .boolean bit => some bit | _ => none) column
+      return next.pushBits (bits.map (·.getD false))
+    | .wire .struct =>
       let width := children.length
       if width > 0 && depth == 0 then throw (.depth next.nodes.size)
       checkColumns limits next width length
@@ -169,8 +194,8 @@ private def planField (limits : Batch.Limits) :
       let indexed ← rows.mapIdxM fun index row => row.mapM
         (rowArray width (fun slot actual => .structWidth ordinal slot width actual) index)
       planColumns (planField limits depth length) indexed children 0 next
-    | .list =>
-      let [child] := children | throw (.arity ordinal kind children.length)
+    | .wire .list =>
+      let [child] := children | throw (.arity ordinal .list children.length)
       if depth == 0 then throw (.depth next.nodes.size)
       let lists ← readSlots ordinal nullable kind
         (fun | .list elements => some elements | _ => none) column
@@ -185,7 +210,7 @@ private def planField (limits : Batch.Limits) :
 
 /-- Check the row shape and resource limits while planning the original
 preorder. Every padded extent is admitted before allocating byte buffers. -/
-public def plan (limits : Batch.Limits) (schema : Schema) (input : Rows.Observation) :
+public def planFor {K : Type} [IpcKind K] (limits : Batch.Limits) (schema : Schema K) (input : Rows.Observation) :
     Except Error Plan := do
   let ipc := limits.schema.ipc
   if input.rowCount > ipc.rows then throw (.ipc (.limit .rows))
@@ -201,6 +226,8 @@ public def plan (limits : Batch.Limits) (schema : Schema) (input : Rows.Observat
     schema.fields 0 {}
 
 @[expose] public section
+
+abbrev plan := planFor (K := RecursiveSchema.Wire.Kind)
 
 structure Encoded where
   metadata : RecordBatch
@@ -223,11 +250,13 @@ def Encoded.message (record : Encoded) : Arrow.Message :=
   ⟨.recordBatch record.metadata, record.body.len⟩
 
 /-- Build one modern RecordBatch envelope and its padded body. -/
-def serialize (limits : Batch.Limits) (schema : Schema) (input : Rows.Observation) :
+def serializeFor {K : Type} [IpcKind K] (limits : Batch.Limits) (schema : Schema K) (input : Rows.Observation) :
     Except Error KBytes := do
-  let planned ← plan limits schema input
+  let planned ← planFor limits schema input
   let record := encode input.rowCount planned
   (StreamWriter.emitFrame limits.schema.ipc record.message record.body).mapError .ipc
+
+abbrev serialize := serializeFor (K := RecursiveSchema.Wire.Kind)
 
 def equalCell : Nat → Rows.Cell → Rows.Cell → Bool
   | _, none, none => true
@@ -235,6 +264,7 @@ def equalCell : Nat → Rows.Cell → Rows.Cell → Bool
     match left, right with
     | .int32 a, .int32 b => a == b
     | .int64 a, .int64 b => a == b
+    | .boolean a, .boolean b => a == b
     | .struct a, .struct b | .list a, .list b => List.isEqv a b (equalCell depth)
     | _, _ => false
   | _, _, _ => false

@@ -7,7 +7,7 @@ import Silmaril.Formats.Arrow.RecursiveSchema.Batch.Rows.Thms
 
 namespace Silmaril.Proofs.Formats.Arrow.RecursiveSchema.Batch.Writer
 
-open Silmaril.Formats.Arrow.RecursiveSchema (Schema)
+open Silmaril.Formats.Arrow.RecursiveSchema (IpcKind Schema)
 open Silmaril.Formats.Arrow.RecursiveSchema.Batch (Frame Limits readFrame)
 open Silmaril.Formats.Arrow.RecursiveSchema.Batch.Writer
 open Silmaril.Formats.Arrow.RecursiveSchema.Batch.Rows (Cell Observation Value decode decode_wire)
@@ -61,12 +61,12 @@ private theorem map_ok {α ε δ : Type} {input : Except ε α} {f : ε → δ} 
   | error => simp [Except.mapError] at read
   | ok => simpa only [Except.mapError, Except.ok.injEq] using read
 
-theorem serialize_frame {limits : Limits} {schema : Schema} {input : Observation} {bytes : KBytes}
-    (written : serialize limits schema input = .ok bytes) :
-    ∃ planned, plan limits schema input = .ok planned ∧
+theorem serialize_frame {K : Type} [IpcKind K] {limits : Limits} {schema : Schema K} {input : Observation} {bytes : KBytes}
+    (written : serializeFor limits schema input = .ok bytes) :
+    ∃ planned, planFor limits schema input = .ok planned ∧
       let record := encode input.rowCount planned
       Formats.Arrow.StreamWriter.emitFrame limits.schema.ipc record.message record.body = .ok bytes := by
-  unfold serialize at written
+  unfold serializeFor at written
   obtain ⟨planned, measured, framed⟩ := bind_ok written
   exact ⟨planned, measured, map_ok framed⟩
 

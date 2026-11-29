@@ -7,7 +7,7 @@ import Silmaril.Formats.Arrow.Writer.Thms
 
 namespace Silmaril.Proofs.Formats.Arrow.RecursiveSchema.Writer
 
-open Silmaril.Formats.Arrow.RecursiveSchema (Field Schema Limits)
+open Silmaril.Formats.Arrow.RecursiveSchema (Field Schema Limits LogicalKind IpcKind)
 open Silmaril.Formats.Arrow.RecursiveSchema.Writer
 open Silmaril.Formats.Arrow.RecursiveSchema.Writer.Wire
 open Silmaril.Formats.Arrow.MetadataWriter.Wire
@@ -22,9 +22,11 @@ private theorem offsets_length (slot start : Nat) (objects : List KBytes) :
   | nil => rfl
   | cons object rest ih => simp [fieldOffsets, ih]
 
-private theorem type_extent (kind : Formats.Arrow.RecursiveSchema.Wire.Kind) :
-    (typeFragment kind).len = 20 := by
-  cases kind <;> rfl
+private theorem type_extent (kind : LogicalKind) :
+    (typeFragmentFor kind).len = 20 := by
+  cases kind with
+  | wire kind => cases kind <;> rfl
+  | boolean => rfl
 
 private theorem name_extent (name : Option String) : (nameFragment name).len = nameSize name := by
   cases name with
@@ -36,36 +38,36 @@ private theorem name_extent (name : Option String) : (nameFragment name).len = n
     omega
 
 theorem header_extent (name : Option String) (nullable : Bool)
-    (kind : Formats.Arrow.RecursiveSchema.Wire.Kind) (children : Nat) :
-    (fieldHeader name nullable kind children).len = 68 := by
-  simp [fieldHeader, words, Formats.Arrow.Writer.emitWords_length, appendLen, type_extent]
+    (kind : LogicalKind) (children : Nat) :
+    (fieldHeaderFor name nullable kind children).len = 68 := by
+  simp [fieldHeaderFor, words, Formats.Arrow.Writer.emitWords_length, appendLen, type_extent]
 
 theorem prefix_extent (name : Option String) (nullable : Bool)
-    (kind : Formats.Arrow.RecursiveSchema.Wire.Kind) (children : List KBytes) :
-    (fieldPrefix name nullable kind children).len = fieldPrefixSize name children.length := by
-  simp only [fieldPrefix, pad, appendLen, zerosLen, header_extent, name_extent, words,
+    (kind : LogicalKind) (children : List KBytes) :
+    (fieldPrefixFor name nullable kind children).len = fieldPrefixSize name children.length := by
+  simp only [fieldPrefixFor, pad, appendLen, zerosLen, header_extent, name_extent, words,
     Formats.Arrow.Writer.emitWords_length, List.length_cons, offsets_length]
   have rawExtent : 68 + (4 * (children.length + 1) + nameSize name) =
       vectorEnd children.length + nameSize name := by simp [vectorEnd]; omega
   rw [rawExtent]
   rfl
 
-private theorem forest_extent (fields : List Field) :
-    ((fields.map fieldFragment).foldr (· ++ ·) KBytes.empty).len = (fields.map fieldSize).sum := by
+private theorem forest_extent {K : Type} [IpcKind K] (fields : List (Field K)) :
+    ((fields.map fieldFragmentFor).foldr (· ++ ·) KBytes.empty).len = (fields.map fieldSize).sum := by
   refine Field.rec_1
-    (motive_1 := fun field => (fieldFragment field).len = fieldSize field)
+    (motive_1 := fun field => (fieldFragmentFor field).len = fieldSize field)
     (motive_2 := fun fields =>
-      ((fields.map fieldFragment).foldr (· ++ ·) KBytes.empty).len = (fields.map fieldSize).sum)
+      ((fields.map fieldFragmentFor).foldr (· ++ ·) KBytes.empty).len = (fields.map fieldSize).sum)
     ?_ ?_ ?_ fields
   · intro name nullable kind children ih
-    simp only [fieldFragment, fieldSize, appendLen, prefix_extent, List.length_map, ih]
+    simp only [fieldFragmentFor, fieldSize, appendLen, prefix_extent, List.length_map, ih]
   · rfl
   · intro head tail headSize tailSize
     simp only [List.map_cons, List.foldr_cons, List.sum_cons, appendLen, headSize, tailSize]
 
-theorem metadata_extent (schema : Schema) :
-    (metadata schema).len = metadataSize schema := by
-  simp only [metadata, metadataSize, schemaPayloadOf, schemaPrefixSize, appendLen, zerosLen,
+theorem metadata_extent {K : Type} [IpcKind K] (schema : Schema K) :
+    (metadataFor schema).len = metadataSize schema := by
+  simp only [metadataFor, metadataSize, schemaPayloadOf, schemaPrefixSize, appendLen, zerosLen,
     List.length_map, forest_extent, messagePrefix, words, longs, Formats.Arrow.Writer.emitWords_length,
     List.length_cons, List.length_nil, offsets_length]
   rw [Nat.mul_comm schema.fields.length 4]
@@ -129,7 +131,7 @@ private theorem bind_ok {α β ε : Type} {input : Except ε α} {next : α → 
   | error => contradiction
   | ok value => exact ⟨value, rfl, read⟩
 
-private theorem planned_fields {limits : Limits} {visit : Field → Budget → Except Error Budget}
+private theorem planned_fields {K : Type} {limits : Limits} {visit : Field K → Budget → Except Error Budget}
     (each : ∀ {field start next}, Within limits start → visit field start = .ok next →
       next.bytes = start.bytes + fieldSize field ∧ Within limits next)
     {fields start next} (before : Within limits start) (accepted : planFields visit fields start = .ok next) :
@@ -146,14 +148,14 @@ private theorem planned_fields {limits : Limits} {visit : Field → Budget → E
     obtain ⟨total, bound⟩ := ih within rest
     exact ⟨by simp only [List.map_cons, List.sum_cons]; omega, bound⟩
 
-private theorem planned_field {limits : Limits} {depth : Nat} {field : Field} {start next : Budget}
-    (before : Within limits start) (accepted : planField limits depth field start = .ok next) :
+private theorem planned_field {K : Type} [IpcKind K] {limits : Limits} {depth : Nat} {field : Field K} {start next : Budget}
+    (before : Within limits start) (accepted : planFieldFor limits depth field start = .ok next) :
     next.bytes = start.bytes + fieldSize field ∧ Within limits next := by
   induction depth generalizing field start next with
-  | zero => simp [planField] at accepted
+  | zero => simp [planFieldFor] at accepted
   | succ depth ih =>
     obtain ⟨name, nullable, kind, children⟩ := field
-    unfold planField at accepted
+    unfold planFieldFor at accepted
     split at accepted
     · contradiction
     · rename_i fieldCap
@@ -169,11 +171,11 @@ private theorem planned_field {limits : Limits} {depth : Nat} {field : Field} {s
         dsimp only at total
         exact ⟨by simp only [fieldSize]; omega, bound⟩
 
-theorem plan_extent {limits : Limits} {schema : Schema} {budget : Budget}
-    (accepted : plan limits schema = .ok budget) :
+theorem plan_extent {K : Type} [IpcKind K] {limits : Limits} {schema : Schema K} {budget : Budget}
+    (accepted : planFor limits schema = .ok budget) :
     budget.bytes = metadataSize schema ∧ budget.bytes < 2^31 ∧
       budget.bytes ≤ limits.ipc.metadataBytes ∧ budget.fields ≤ limits.ipc.fields := by
-  unfold plan at accepted
+  unfold planFor at accepted
   obtain ⟨checked, size, fieldsRead⟩ := bind_ok accepted
   cases checked
   have reserved := checked_size size
@@ -182,13 +184,13 @@ theorem plan_extent {limits : Limits} {schema : Schema} {budget : Budget}
   obtain ⟨extent, bound⟩ := planned_fields planned_field initial fieldsRead
   exact ⟨extent, bound.2.1, bound.2.2, bound.1⟩
 
-theorem serializeFrame_extent {limits : Limits} {schema : Schema} {bytes : KBytes}
-    (written : serializeFrame limits schema = .ok bytes) :
-    ∃ budget, plan limits schema = .ok budget ∧
-      budget.bytes = (metadata schema).len ∧ budget.bytes < 2^31 ∧
+theorem serializeFrame_extent {K : Type} [IpcKind K] {limits : Limits} {schema : Schema K} {bytes : KBytes}
+    (written : serializeFrameFor limits schema = .ok bytes) :
+    ∃ budget, planFor limits schema = .ok budget ∧
+      budget.bytes = (metadataFor schema).len ∧ budget.bytes < 2^31 ∧
       budget.bytes ≤ limits.ipc.metadataBytes ∧
-      bytes = Formats.Arrow.StreamWriter.envelopeBytes budget.bytes ++ metadata schema := by
-  unfold serializeFrame at written
+      bytes = Formats.Arrow.StreamWriter.envelopeBytes budget.bytes ++ metadataFor schema := by
+  unfold serializeFrameFor at written
   obtain ⟨budget, setup, output⟩ := bind_ok written
   obtain ⟨extent, word, cap, _⟩ := plan_extent setup
   cases Except.ok.inj output
@@ -196,8 +198,8 @@ theorem serializeFrame_extent {limits : Limits} {schema : Schema} {bytes : KByte
 
 theorem serialize_extent {limits : Limits} {schema : Schema} {bytes : KBytes}
     (accepted : serialize limits schema = .ok bytes) :
-    ∃ budget, plan limits schema = .ok budget ∧
-      budget.bytes = metadataSize schema ∧ budget.bytes = (metadata schema).len ∧
+    ∃ budget, planFor limits schema = .ok budget ∧
+      budget.bytes = metadataSize schema ∧ budget.bytes = (metadataFor schema).len ∧
       budget.bytes < 2^31 ∧ budget.bytes ≤ limits.ipc.metadataBytes ∧
       bytes = Formats.Arrow.StreamWriter.envelopeBytes budget.bytes ++
         (metadata schema ++ Formats.Arrow.StreamWriter.eos) := by
