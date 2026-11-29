@@ -1,11 +1,8 @@
 module
 
 public import Silmaril.Formats.Parquet.RecursiveSchema.Boolean.Chunk.Defs
-import Silmaril.Formats.Parquet.Page.Thms
-import Silmaril.Formats.Parquet.Footer.Thms
 import Silmaril.Formats.Parquet.Plain.Thms
-import Silmaril.Proofs.Formats.Parquet.RecursiveSchema.Boolean.Chunk.Page
-import Silmaril.Proofs.Formats.Parquet.RecursiveSchema.Boolean.Chunk.Read
+import Silmaril.Formats.Parquet.RecursiveSchema.Repeated.PlainLeaf.Chunk.Thms
 
 namespace Silmaril.Formats.Parquet.RecursiveSchema.Boolean.Chunk
 
@@ -17,21 +14,20 @@ theorem Carrier.original_span {snapshot : Snapshot.Checked} {plan : Plan}
     {column group : Nat} (carrier : CarrierFor snapshot plan group column) :
     (carrier.span.start : Int) = carrier.chunk.metadata.dataPageOffset ∧
       (carrier.span.stop : Int) = carrier.chunk.metadata.dataPageOffset + carrier.chunk.metadata.totalCompressedSize ∧
-      carrier.span.start < carrier.span.stop ∧ carrier.span.stop ≤ snapshot.footer.start := by
-  obtain ⟨start, stop, _, bounds⟩ := Footer.checkDataSpan_some_iff.mp carrier.originalSpan
-  simpa only [carrier.offsets.1, Option.getD_none] using And.intro start (And.intro stop bounds)
+      carrier.span.start < carrier.span.stop ∧ carrier.span.stop ≤ snapshot.footer.start :=
+  Repeated.PlainLeaf.Chunk.Carrier.original_span carrier
 
 theorem decodeV1_wire {limits : Limits} {plan : Plan} {source : Bytes} {frame : Page.Frame}
     {start : State} {remaining ceiling : Nat} {decoded : Decoded}
     (read : decodeV1 limits plan source frame start remaining ceiling = .ok decoded) :
     V1Wire limits plan source frame start remaining ceiling decoded :=
-  Proofs.Formats.Parquet.RecursiveSchema.Boolean.Chunk.decode_v1_wire read
+  Repeated.PlainLeaf.Chunk.decodeV1_wire read
 
 theorem decodeV2_wire {limits : Limits} {plan : Plan} {source : Bytes} {frame : Page.Frame}
     {start : State} {remaining ceiling : Nat} {decoded : Decoded}
     (read : decodeV2 limits plan source frame start remaining ceiling = .ok decoded) :
     V2Wire limits plan source frame start remaining ceiling decoded :=
-  Proofs.Formats.Parquet.RecursiveSchema.Boolean.Chunk.decode_v2_wire read
+  Repeated.PlainLeaf.Chunk.decodeV2_wire read
 
 /-- The packed suffix is exactly sized, with one LSB-first bit for each
 present Boolean, including false. Absent slots consume no bits. -/
@@ -49,7 +45,7 @@ theorem read_wire {snapshot : Snapshot.Checked} {plan : Plan} {column group : Na
     {limits : Limits}
     {carrier : CarrierFor snapshot plan group column} {output : Observation}
     (accepted : Parquet.RecursiveSchema.Boolean.Chunk.read limits carrier = .ok output) : Wire limits carrier output :=
-  Proofs.Formats.Parquet.RecursiveSchema.Boolean.Chunk.read_wire accepted
+  Repeated.PlainLeaf.Chunk.read_wire accepted
 
 /-- Each observed page is checked at its original absolute header offset. -/
 theorem Wire.original_page {snapshot : Snapshot.Checked} {plan : Plan} {column group : Nat}
@@ -57,7 +53,7 @@ theorem Wire.original_page {snapshot : Snapshot.Checked} {plan : Plan} {column g
     {carrier : CarrierFor snapshot plan group column} {output : Observation}
     (wire : Wire limits carrier output) {page : ObservedPage} (member : page ∈ output.pages) :
     Page.readPage limits.framing snapshot.bytes carrier.span page.frame.header.start = .ok page.frame :=
-  Page.readChunk_readPage wire.original _ (List.mem_map_of_mem member)
+  Repeated.PlainLeaf.Chunk.Wire.original_page wire member
 
 end
 

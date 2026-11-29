@@ -28,7 +28,8 @@ public theorem read_wire {snapshot : Snapshot.Checked} {width group column : Nat
 
 private theorem boolean_wrappers (leaf : LeafPlan Kind) :
     (booleanPlan leaf).wrappers = leaf.path.repeated.map (·.emptyLevel) := by
-  simp only [booleanPlan, RecursiveSchema.Boolean.Plan.wrappers, LeafPath.repeated, List.map_filterMap]
+  simp only [booleanPlan, RecursiveSchema.Boolean.Plan.wrappers, RecursiveSchema.Repeated.PlainLeaf.Plan.wrappers,
+    LeafPath.repeated, List.map_filterMap]
   congr 1
   funext pair
   obtain ⟨step, _⟩ := pair
@@ -39,7 +40,8 @@ public theorem boolean_levels (leaf : LeafPlan Kind) :
       (booleanPlan leaf).maxRepetition = leaf.path.maxRepetition ∧
       (booleanPlan leaf).wrappers = leaf.path.repeated.map (·.emptyLevel) := by
   have wrappers := boolean_wrappers leaf
-  exact ⟨rfl, by simpa only [RecursiveSchema.Boolean.Plan.maxRepetition, LeafPath.maxRepetition,
+  exact ⟨rfl, by simpa only [RecursiveSchema.Boolean.Plan.maxRepetition,
+    RecursiveSchema.Repeated.PlainLeaf.Plan.maxRepetition, LeafPath.maxRepetition,
     List.length_map] using congrArg List.length wrappers, wrappers⟩
 
 end Silmaril.Proofs.Formats.Parquet.RecursiveSchema.Tree.Mixed

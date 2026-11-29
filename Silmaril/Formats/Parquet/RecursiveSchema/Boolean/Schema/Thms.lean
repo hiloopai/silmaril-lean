@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Formats.Parquet.RecursiveSchema.Boolean.Schema.Defs
+import Silmaril.Formats.Parquet.RecursiveSchema.Repeated.PlainLeaf.Schema.Thms
 
 namespace Silmaril.Formats.Parquet.RecursiveSchema.Boolean
 
@@ -13,11 +14,8 @@ semantic annotation check, with the ancestor definition steps intact. -/
 theorem PathWire.leaf_at {reader : ThriftCompact.Traversal.Reader} {original : Array Entry}
     {ctx : Repeated.Context} {path : Path} {plan : Plan} (wire : PathWire reader original ctx path plan) :
     ∃ entry, original[plan.site.location.ordinal]? = some entry ∧
-      entry.1.physicalType = some .boolean ∧ RepetitionWire entry plan.site.nullable ∧ Unannotated entry := by
-  induction wire with
-  | leaf found repetition annotation physical _ _ => exact ⟨_, found.1, physical, repetition, annotation⟩
-  | group _ _ _ _ _ _ _ ih => exact ih
-  | list _ _ _ _ _ _ _ _ ih => exact ih
+      entry.1.physicalType = some .boolean ∧ RepetitionWire entry plan.site.nullable ∧ Unannotated entry :=
+  Repeated.PlainLeaf.PathWire.leaf_at wire
 
 end
 

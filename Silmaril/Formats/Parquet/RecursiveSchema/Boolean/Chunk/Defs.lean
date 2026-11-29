@@ -1,260 +1,66 @@
 module
 
 public import Silmaril.Formats.Parquet.RecursiveSchema.Boolean.Schema.Defs
-public import Silmaril.Formats.Parquet.RecursiveSchema.ListPath.Chunk.Defs
+public import Silmaril.Formats.Parquet.RecursiveSchema.Repeated.PlainLeaf.Chunk.Defs
 
-/-! Original unindexed UNCOMPRESSED PLAIN V1 and V2 pages for a
-checked BOOLEAN path. Levels and payload remain separate observations. -/
+/-! The BOOLEAN specialization of the original uncompressed PLAIN carrier. -/
 
 namespace Silmaril.Formats.Parquet.RecursiveSchema.Boolean.Chunk
 
-open RecursiveSchema.Chunk (Address)
-open Repeated.Chunk (LevelBlock V2Sections)
-open ListPath.Chunk (BindCause PageCause ScanLevels ScanWire SectionSource Sections State scan)
-
 @[expose] public section
 
-instance : ScanLevels Plan := ⟨Plan.maxRepetition, Plan.maxDefinition⟩
+open Repeated
+open ListPath.Chunk (Sections State)
 
-structure Limits extends RecursiveSchema.Chunk.Limits where
-  maxSlots : Nat := 1024 * 1024
-
-def Limits.payload (limits : Limits) : Repeated.Chunk.Limits :=
-  { toLimits := limits.toLimits }
-
-inductive Error where
-  | group (ordinal : Nat)
-  | column (address : Address) (cause : BindCause)
-  | chunk (address : Address) (span : Footer.Span) (cause : ListPath.Chunk.ChunkCause)
-  | page (address : Address) (ordinal byte : Nat) (start : State) (cause : PageCause)
-  deriving DecidableEq, Repr
-
-structure CarrierFor (snapshot : Snapshot.Checked) (plan : Plan) (group column : Nat) where
-  rowGroup : Footer.RowGroup
-  chunk : Footer.ColumnChunk
-  span : Footer.Span
-  groupAt : snapshot.groupAt group = some rowGroup
-  columnAt : rowGroup.columns[column]? = some chunk
-  path : chunk.metadata.pathInSchema = plan.site.location.path
-  physical : chunk.metadata.physicalType = .boolean
-  codec : chunk.metadata.codec = 0
-  encoding : RecursiveSchema.SupportedEncodings chunk.metadata
-  offsets : chunk.metadata.dictionaryPageOffset = none ∧ chunk.metadata.indexPageOffset = none
-  unindexed : Repeated.Chunk.Unindexed chunk
-  counts : 0 ≤ chunk.metadata.numValues ∧ 0 ≤ rowGroup.numRows
-  originalSpan : Page.columnSpan snapshot.footer.start chunk.metadata = some span
-
-abbrev Carrier {schemaLimits : Snapshot.Limits} {snapshot : Snapshot.Checked} {column : Nat}
-    (binding : Binding schemaLimits snapshot column) (group : Nat) :=
-  CarrierFor snapshot binding.plan group column
-
-def addressFor (plan : Plan) (group column : Nat) : Address :=
-  ⟨group, column, plan.site.location.path⟩
-
-def address {schemaLimits : Snapshot.Limits} {snapshot : Snapshot.Checked} {column : Nat}
-    (binding : Binding schemaLimits snapshot column) (group : Nat) : Address :=
-  addressFor binding.plan group column
-
-structure Decoded where
-  sections : Sections
-  repetitions : List Nat
-  definitions : List Nat
-  values : List (Option Bool)
-  after : State
-  deriving Repr
-
-def Decoded.absent (decoded : Decoded) : Nat := decoded.values.countP Option.isNone
-
-def Decoded.close (decoded : Decoded) : Decoded := { decoded with after := decoded.after.close }
-
-def mask (plan : Plan) (definitions : List Nat) : List Bool :=
-  definitions.map (· == plan.maxDefinition)
-
-def decodeSlots (plan : Plan) (sections : Sections) (start : State) (ceiling : Nat)
-    (reps defs : List Nat) (suffix : Bytes) : Except PageCause Decoded := do
-  let stop ← (scan plan plan.wrappers ceiling (reps.zip defs) start).mapError .level
-  let present := mask plan defs
-  let packed ← (Plain.decodeBoolean (present.count true) suffix).mapError .plain
-  let values ← (FlatPage.reconstruct present packed).mapError .alignment
-  return ⟨sections, reps, defs, values, stop⟩
-
-def stored (source : Bytes) (frame : Page.Frame) : SectionSource :=
-  ⟨source, frame.payload, .file⟩
-
-def decodeV1 (limits : Limits) (plan : Plan) (source : Bytes) (frame : Page.Frame)
-    (start : State) (remaining ceiling : Nat) : Except PageCause Decoded := do
-  let info ← (RecursiveSchema.Chunk.admitPageWith true frame remaining).mapError .header
-  let body ← (Repeated.Chunk.readV1Body limits.payload .uncompressed source frame).mapError ListPath.Chunk.v1Error
-  let reps ← (Repeated.Chunk.readLevels limits.levels plan.maxRepetition info.numValues body).mapError .repetition
-  let defs ← (Repeated.Chunk.readLevels limits.levels plan.maxDefinition info.numValues reps.tail).mapError .definition
-  decodeSlots plan (ListPath.Chunk.sections (stored source frame) body reps defs) start ceiling
-    reps.levels defs.levels defs.tail
-
-def decodeV2 (limits : Limits) (plan : Plan) (source : Bytes) (frame : Page.Frame)
-    (start : State) (remaining ceiling : Nat) : Except PageCause Decoded := do
-  let info ← (Repeated.Chunk.admitV2Page .uncompressed frame remaining).mapError .v2
-  let parts ← (Repeated.Chunk.readV2SectionsWith limits.toLimits plan.maxRepetition plan.maxDefinition
-    source frame info).mapError .v2
-  let raw := Repeated.Chunk.bytesAt source parts.spans.values
-  let suffix ← (Repeated.Chunk.readV2SuffixWith limits.payload .uncompressed frame info raw none).mapError .v2
-  let decoded ← Repeated.Chunk.checkV2Counts info parts.repetitions start.slots PageCause.v2 Decoded.absent fun _ =>
-    decodeSlots plan (.ofV2 parts.spans) start.close ceiling parts.repetitions parts.definitions suffix
-  return decoded.close
-
-def decodePage (limits : Limits) (plan : Plan) (source : Bytes) (frame : Page.Frame)
-    (start : State) (remaining ceiling : Nat) : Except PageCause Decoded :=
-  match frame.value.kind with
-  | .dataV2 _ => decodeV2 limits plan source frame start remaining ceiling
-  | _ => decodeV1 limits plan source frame start remaining ceiling
-
-structure SlotsWire (plan : Plan) (suffix : Bytes) (start : State) (ceiling : Nat)
-    (sections : Sections) (reps defs : List Nat) (decoded : Decoded) : Prop where
-  sectionsExact : decoded.sections = sections
-  repetitions : decoded.repetitions = reps
-  definitions : decoded.definitions = defs
-  ancestry : ScanWire plan plan.wrappers ceiling start (reps.zip defs) decoded.after
-  present : decoded.values.map Option.isSome = mask plan defs
-  packed : Plain.decodeBoolean ((mask plan defs).count true) suffix = .ok (decoded.values.filterMap id)
-
-structure V1Wire (limits : Limits) (plan : Plan) (source : Bytes) (frame : Page.Frame)
-    (start : State) (remaining ceiling : Nat) (decoded : Decoded) : Prop where
-  original : ∃ (info : Page.DataV1) (body : Bytes) (reps defs : LevelBlock),
-    frame.value.kind = .dataV1 info ∧ info.encoding = 0 ∧
-    info.definitionLevelEncoding = 3 ∧ info.repetitionLevelEncoding = 3 ∧
-    info.numValues ≤ remaining ∧
-    Repeated.Chunk.V1BodyWire limits.payload .uncompressed source frame body ∧
-    ListPath.Chunk.SectionsWire limits.levels plan info.numValues (stored source frame)
-      decoded.sections reps.levels defs.levels defs.tail ∧
-    reps.levels.length = info.numValues ∧ defs.levels.length = info.numValues ∧
-    SlotsWire plan defs.tail start ceiling decoded.sections reps.levels defs.levels decoded
-
-structure V2Wire (limits : Limits) (plan : Plan) (source : Bytes) (frame : Page.Frame)
-    (start : State) (remaining ceiling : Nat) (decoded : Decoded) : Prop where
-  original : ∃ (info : Page.DataV2) (parts : V2Sections) (checked : Decoded),
-    frame.value.kind = .dataV2 info ∧ info.encoding = 0 ∧ info.numValues ≤ remaining ∧
-    frame.value.uncompressedSize = frame.value.compressedSize ∧
-    Repeated.Chunk.V2SectionsWireWith limits.toLimits plan.maxRepetition plan.maxDefinition source frame info parts ∧
-    Repeated.Chunk.v2LevelBytes info + (Repeated.Chunk.bytesAt source parts.spans.values).length =
-      frame.value.uncompressedSize ∧
-    parts.repetitions.head?.getD 0 = 0 ∧ parts.repetitions.count 0 = info.numRows ∧
-    decoded.absent = info.numNulls ∧
-    SlotsWire plan (Repeated.Chunk.bytesAt source parts.spans.values) start.close ceiling
-      (.ofV2 parts.spans) parts.repetitions parts.definitions checked ∧
-    decoded = checked.close
-
-inductive DataWire (limits : Limits) (plan : Plan) (source : Bytes) (frame : Page.Frame)
-    (start : State) (remaining ceiling : Nat) (decoded : Decoded) : Prop where
-  | v1 : V1Wire limits plan source frame start remaining ceiling decoded →
-      DataWire limits plan source frame start remaining ceiling decoded
-  | v2 : V2Wire limits plan source frame start remaining ceiling decoded →
-      DataWire limits plan source frame start remaining ceiling decoded
-
-structure ObservedPage where
-  frame : Page.Frame
-  start : State
-  decoded : Decoded
-  deriving Repr
-
-structure Observation where
-  pages : List ObservedPage
-  stop : State
-  deriving Repr
-
-def Observation.frames (observation : Observation) : List Page.Frame :=
-  observation.pages.map ObservedPage.frame
-
-end
-
-private def require (condition : Prop) [Decidable condition] (error : Error) :
-    Except Error (PLift condition) :=
-  if valid : condition then .ok ⟨valid⟩ else .error error
-
-public def bindFor (snapshot : Snapshot.Checked) (plan : Plan) (group column : Nat) :
-    Except Error (CarrierFor snapshot plan group column) := do
-  let fail := Error.column (addressFor plan group column)
-  match found : snapshot.groupAt group with
-  | none => throw (.group group)
-  | some rowGroup =>
-    match original : rowGroup.columns[column]? with
-    | none => throw (fail .association)
-    | some chunk =>
-      let ⟨path⟩ ← require (chunk.metadata.pathInSchema = plan.site.location.path) (fail .association)
-      let ⟨physical⟩ ← require (chunk.metadata.physicalType = .boolean) (fail .association)
-      let ⟨codec⟩ ← require (chunk.metadata.codec = 0) (fail (.codec chunk.metadata.codec))
-      let ⟨encodings⟩ ← require (RecursiveSchema.SupportedEncodings chunk.metadata) (fail (.encodings chunk.metadata.encodings))
-      let ⟨offsets⟩ ← require (chunk.metadata.dictionaryPageOffset = none ∧ chunk.metadata.indexPageOffset = none)
-        (fail .pageOffsets)
-      let ⟨unindexed⟩ ← require (Repeated.Chunk.Unindexed chunk) (fail .pageIndex)
-      let ⟨counts⟩ ← require (0 ≤ chunk.metadata.numValues ∧ 0 ≤ rowGroup.numRows) (fail .counts)
-      match extent : Page.columnSpan snapshot.footer.start chunk.metadata with
-      | none => throw (fail .span)
-      | some span => return ⟨rowGroup, chunk, span, found, original, path, physical, codec, encodings,
-        offsets, unindexed, counts, extent⟩
-
-public def bind {schemaLimits : Snapshot.Limits} {snapshot : Snapshot.Checked} {column : Nat}
-    (binding : Binding schemaLimits snapshot column) (group : Nat) :
-    Except Error (Carrier binding group) :=
-  bindFor snapshot binding.plan group column
-
-@[expose] public section
-
+abbrev Limits := PlainLeaf.Chunk.Limits
+abbrev Limits.payload (limits : Limits) : Repeated.Chunk.Limits := PlainLeaf.Chunk.Limits.payload limits
+abbrev Error := PlainLeaf.Chunk.Error
+abbrev CarrierFor := PlainLeaf.Chunk.CarrierFor .boolean
+abbrev Carrier := @PlainLeaf.Chunk.Carrier .boolean
+abbrev addressFor := PlainLeaf.Chunk.addressFor
+abbrev address := @PlainLeaf.Chunk.address .boolean
+abbrev bindFor := PlainLeaf.Chunk.bindFor .boolean
+abbrev bind := @PlainLeaf.Chunk.bind .boolean
+abbrev Decoded := PlainLeaf.Chunk.Decoded Bool
+abbrev Decoded.absent (decoded : Decoded) : Nat := PlainLeaf.Chunk.Decoded.absent decoded
+abbrev Decoded.close (decoded : Decoded) : Decoded := PlainLeaf.Chunk.Decoded.close decoded
+abbrev mask := PlainLeaf.Chunk.mask
+abbrev stored := PlainLeaf.Chunk.stored
+abbrev decodeSlots := PlainLeaf.Chunk.decodeSlots Plain.decodeBoolean
+abbrev decodeV1 := PlainLeaf.Chunk.decodeV1 Plain.decodeBoolean
+abbrev decodeV2 := PlainLeaf.Chunk.decodeV2 Plain.decodeBoolean
+abbrev decodePage := PlainLeaf.Chunk.decodePage Plain.decodeBoolean
+abbrev SlotsWire := PlainLeaf.Chunk.SlotsWire Plain.decodeBoolean
+abbrev SlotsWire.packed {plan : Plan} {suffix : Bytes} {start : State} {ceiling : Nat}
+    {sections : Sections} {reps defs : List Nat} {decoded : Decoded}
+    (wire : SlotsWire plan suffix start ceiling sections reps defs decoded) := wire.physical
+abbrev V1Wire := PlainLeaf.Chunk.V1Wire Plain.decodeBoolean
+abbrev V2Wire := PlainLeaf.Chunk.V2Wire Plain.decodeBoolean
+abbrev DataWire := PlainLeaf.Chunk.DataWire Plain.decodeBoolean
+abbrev ObservedPage := PlainLeaf.Chunk.ObservedPage Bool
+abbrev ObservedPage.decoded (page : ObservedPage) : Decoded := PlainLeaf.Chunk.ObservedPage.decoded page
+abbrev Observation := PlainLeaf.Chunk.Observation Bool
+abbrev Observation.frames (observation : Observation) : List Page.Frame := PlainLeaf.Chunk.Observation.frames observation
 variable {snapshot : Snapshot.Checked} {plan : Plan} {column group : Nat}
 
-def decodeFrames (limits : Limits) (carrier : CarrierFor snapshot plan group column) :
-    List Page.Frame → Nat → State → List ObservedPage → Except Error Observation
-  | [], _, finish, reversed => .ok ⟨reversed.reverse, finish⟩
-  | frame :: frames, ordinal, start, reversed => do
-    let decoded ← (decodePage limits plan snapshot.bytes frame start
-      (carrier.chunk.metadata.numValues.toNat - start.slots) carrier.rowGroup.numRows.toNat).mapError
-        (.page (addressFor plan group column) ordinal frame.header.start start)
-    decodeFrames limits carrier frames (ordinal + 1) decoded.after (⟨frame, start, decoded⟩ :: reversed)
+abbrev decodeFrames :=
+  PlainLeaf.Chunk.decodeFrames (physicalType := .boolean) (snapshot := snapshot)
+    (plan := plan) (column := column) (group := group) Plain.decodeBoolean
 
-def checkTotals (carrier : CarrierFor snapshot plan group column) (frames : List Page.Frame)
-    (observation : Observation) : Except Error Observation :=
-  let metadata := carrier.chunk.metadata
-  let fail := Error.chunk (addressFor plan group column) carrier.span
-  if observation.stop.slots ≠ metadata.numValues.toNat then
-    .error (fail (.slotCount metadata.numValues.toNat observation.stop.slots))
-  else if observation.stop.rows ≠ carrier.rowGroup.numRows.toNat then
-    .error (fail (.rowCount carrier.rowGroup.numRows.toNat observation.stop.rows))
-  else
-    let stored := Repeated.Chunk.storedChunkBytes frames
-    let raw := Repeated.Chunk.rawChunkBytes frames
-    if metadata.totalCompressedSize ≠ Int.ofNat stored then .error (fail (.storedSize metadata.totalCompressedSize stored))
-    else if metadata.totalUncompressedSize ≠ Int.ofNat raw then .error (fail (.rawSize metadata.totalUncompressedSize raw))
-    else .ok observation
+abbrev checkTotals :=
+  @PlainLeaf.Chunk.checkTotals Bool .boolean snapshot plan column group
 
-/-- Validate an original selected BOOLEAN chunk with its own original
-addresses and declared counts. -/
-def read (limits : Limits) (carrier : CarrierFor snapshot plan group column) : Except Error Observation := do
-  let fail := Error.chunk (addressFor plan group column) carrier.span
-  if carrier.span.stop - carrier.span.start > limits.maxChunkBytes then throw (fail .chunkLimit)
-  if carrier.chunk.metadata.numValues.toNat > limits.maxSlots then throw (fail .slotLimit)
-  if carrier.rowGroup.numRows.toNat > limits.maxRows then throw (fail .rowLimit)
-  let frames ← (Page.readChunk limits.framing snapshot.bytes carrier.span).mapError (fail ∘ .framing)
-  let observation ← decodeFrames limits carrier frames 0 {} []
-  checkTotals carrier frames observation
+abbrev read :=
+  PlainLeaf.Chunk.read (physicalType := .boolean) (snapshot := snapshot)
+    (plan := plan) (column := column) (group := group) Plain.decodeBoolean
 
-inductive Chain (limits : Limits) (carrier : CarrierFor snapshot plan group column) :
-    State → State → List Page.Frame → List ObservedPage → Prop where
-  | nil (state : State) : Chain limits carrier state state [] []
-  | cons {start frame decoded frames pages stop} :
-      DataWire limits plan snapshot.bytes frame start
-        (carrier.chunk.metadata.numValues.toNat - start.slots) carrier.rowGroup.numRows.toNat decoded →
-      Chain limits carrier decoded.after stop frames pages →
-      Chain limits carrier start stop (frame :: frames) (⟨frame, start, decoded⟩ :: pages)
+abbrev Chain :=
+  PlainLeaf.Chunk.Chain (physicalType := .boolean) (snapshot := snapshot)
+    (plan := plan) (column := column) (group := group) Plain.decodeBoolean
 
-structure Wire (limits : Limits) (carrier : CarrierFor snapshot plan group column) (output : Observation) : Prop where
-  original : Page.readChunk limits.framing snapshot.bytes carrier.span = .ok output.frames
-  spans : Page.Chain carrier.span carrier.span.start carrier.span.stop output.frames
-  checked : Chain limits carrier {} output.stop output.frames output.pages
-  slots : output.stop.slots = carrier.chunk.metadata.numValues.toNat
-  rows : output.stop.rows = carrier.rowGroup.numRows.toNat
-  stored : carrier.chunk.metadata.totalCompressedSize = Int.ofNat (Repeated.Chunk.storedChunkBytes output.frames)
-  raw : carrier.chunk.metadata.totalUncompressedSize = Int.ofNat (Repeated.Chunk.rawChunkBytes output.frames)
-  byteLimit : carrier.span.stop - carrier.span.start ≤ limits.maxChunkBytes
-  slotLimit : carrier.chunk.metadata.numValues.toNat ≤ limits.maxSlots
-  rowLimit : carrier.rowGroup.numRows.toNat ≤ limits.maxRows
+abbrev Wire :=
+  PlainLeaf.Chunk.Wire (physicalType := .boolean) (snapshot := snapshot)
+    (plan := plan) (column := column) (group := group) Plain.decodeBoolean
 
 end
 

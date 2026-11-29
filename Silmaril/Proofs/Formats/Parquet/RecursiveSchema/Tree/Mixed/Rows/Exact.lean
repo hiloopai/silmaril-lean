@@ -4,6 +4,7 @@ public import Silmaril.Formats.Parquet.RecursiveSchema.Tree.Mixed.Rows.Defs
 import Silmaril.Formats.Parquet.RecursiveSchema.Tree.Mixed.Thms
 import Silmaril.Formats.Parquet.RecursiveSchema.Tree.Rows.Thms
 import Silmaril.Formats.Parquet.RecursiveSchema.Boolean.Chunk.Thms
+import Silmaril.Formats.Parquet.RecursiveSchema.Repeated.PlainLeaf.Chunk.Thms
 import Silmaril.Formats.Parquet.RecursiveSchema.ListPath.Chunk.Thms
 
 namespace Silmaril.Proofs.Formats.Parquet.RecursiveSchema.Tree.Mixed.Rows
@@ -44,7 +45,7 @@ private theorem values_length {plan : Boolean.Plan} {suffix : Bytes} {start : Li
     {ceiling : Nat} {sections : ListPath.Chunk.Sections} {reps defs : List Nat} {decoded : Boolean.Chunk.Decoded}
     (wire : Boolean.Chunk.SlotsWire plan suffix start ceiling sections reps defs decoded) :
     decoded.values.length = defs.length := by
-  simpa [Boolean.Chunk.mask] using congrArg List.length wire.present
+  simpa [Boolean.Chunk.mask, Repeated.PlainLeaf.Chunk.mask] using congrArg List.length wire.present
 
 public theorem boolean_axes {limits : Boolean.Chunk.Limits} {plan : Boolean.Plan} {source : Bytes}
     {frame : Page.Frame} {start : ListPath.Chunk.State} {remaining ceiling : Nat} {decoded : Boolean.Chunk.Decoded}
@@ -70,27 +71,13 @@ public theorem boolean_axes {limits : Boolean.Chunk.Limits} {plan : Boolean.Plan
   apply ListPath.Chunk.atoms_axes
   simp [List.length_zip, counts.1, counts.2]
 
-private theorem chain_page {snapshot : Snapshot.Checked} {plan : Boolean.Plan} {group column : Nat}
-    {limits : Boolean.Chunk.Limits} {carrier : Boolean.Chunk.CarrierFor snapshot plan group column}
-    {start stop : ListPath.Chunk.State} {frames : List Page.Frame} {pages : List Boolean.Chunk.ObservedPage}
-    (wire : Boolean.Chunk.Chain limits carrier start stop frames pages)
-    {page : Boolean.Chunk.ObservedPage} (member : page ∈ pages) :
-    Boolean.Chunk.DataWire limits plan snapshot.bytes page.frame page.start
-      (carrier.chunk.metadata.numValues.toNat - page.start.slots) carrier.rowGroup.numRows.toNat page.decoded := by
-  induction wire with
-  | nil => simp at member
-  | cons original _ rest =>
-    rcases List.mem_cons.mp member with rfl | later
-    · exact original
-    · exact rest later
-
 public theorem boolean_page {snapshot : Snapshot.Checked} {plan : Boolean.Plan} {group column : Nat}
     {limits : Boolean.Chunk.Limits} {carrier : Boolean.Chunk.CarrierFor snapshot plan group column}
     {observed : Boolean.Chunk.Observation} (wire : Boolean.Chunk.Wire limits carrier observed)
     {page : Boolean.Chunk.ObservedPage} (member : page ∈ observed.pages) :
     Boolean.Chunk.DataWire limits plan snapshot.bytes page.frame page.start
       (carrier.chunk.metadata.numValues.toNat - page.start.slots) carrier.rowGroup.numRows.toNat page.decoded :=
-  chain_page wire.checked member
+  Repeated.PlainLeaf.Chunk.Wire.page_wire wire member
 
 public theorem project_exact {limits : Snapshot.Limits} {snapshot : Snapshot.Checked} {group : Nat}
     {compiled : Tree.Mixed.Compiled limits snapshot} {caps : Tree.Rows.Limits} (result : Checked compiled caps group) :
