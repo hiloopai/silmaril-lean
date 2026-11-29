@@ -16,6 +16,12 @@ theorem declarations_signature {K : Type} (fields : List (Field K)) :
     declarations (signature fields) = fields.map (fun field => (fieldName field, field)) :=
   Proofs.Formats.Arrow.RecursiveSchema.Stream.Events.declarations_signature fields
 
+theorem untypeRow_typedRow {K V : Type} {fits : Field K → Option V → Prop}
+    {fields : List (Field K)} {row : List (Option V)} (length : row.length = fields.length)
+    (atCell : ∀ {i : Nat} (left : i < fields.length) (right : i < row.length), fits fields[i] row[i]) :
+    untypeRow (typedRow fields row length atCell) = row :=
+  Proofs.Formats.Arrow.RecursiveSchema.Stream.Events.untypeRow_typedRow length atCell
+
 theorem eraseRow_ofRow {K : Type} [FieldKind K] {fields : List (Field K)} {row : Batch.Rows.Row}
     (fits : Batch.Rows.RowFits fields row) : eraseRow (ofRow fields row fits) = row :=
   Proofs.Formats.Arrow.RecursiveSchema.Stream.Events.eraseRow_ofRow fits
@@ -116,6 +122,11 @@ theorem readProjectedFor_wire {K : Type} [IpcKind K] {limits : Batch.Limits}
       readFor K limits input = .ok ⟨source, trace⟩ ∧ StreamWire limits input source trace ∧
       events = ⟨(selection source).schema, projectTrace (selection source) trace⟩ :=
   Proofs.Formats.Arrow.RecursiveSchema.Stream.Events.readProjectedFor_wire accepted
+
+theorem untype_projectRow {K V : Type} {fits : Field K → Option V → Prop}
+    {source : Signature K} (selection : Scan.Projection source) (row : Scan.Row source (TypedValue fits)) :
+    untypeRow (selection.projectRow row) = projectCells selection (untypeRow row) :=
+  Proofs.Formats.Arrow.RecursiveSchema.Stream.Events.untype_projectRow selection row
 
 /-- Projection preserves every batch count at any output width. -/
 theorem projectTrace_counts {K : Type} [FieldKind K] {source : Signature K} {Failure : Type}

@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Formats.Parquet.RecursiveSchema.Tree.Rows.Events.Defs
+import Silmaril.Formats.Arrow.RecursiveSchema.Stream.Events.Thms
 public import Silmaril.Formats.Parquet.Reader.Recursive.Thms
 import Silmaril.Formats.Parquet.RecursiveSchema.Tree.Rows.Thms
 import Silmaril.Semantics.Relational.Scan.Thms
@@ -55,12 +56,8 @@ public theorem SourceWire.failure {schemaLimits : Snapshot.Limits} {snapshot : S
 private theorem erase_projectRow {K : Type} [Arrow.RecursiveSchema.FieldKind K] {source : Signature K} (selection : Scan.Projection source)
     (row : Scan.Row source Arrow.RecursiveSchema.Stream.Events.ValueFor) :
     eraseRow (selection.projectRow row) =
-      List.ofFn (fun i => (eraseRow row)[(selection.index i).val]?.getD none) := by
-  unfold eraseRow
-  apply congrArg List.ofFn
-  funext i
-  rw [List.getElem?_ofFn, dite_eq_left (selection.index i).isLt]
-  rfl
+      List.ofFn (fun i => (eraseRow row)[(selection.index i).val]?.getD none) :=
+  Arrow.RecursiveSchema.Stream.Events.untype_projectRow selection row
 
 public theorem erase_projectColumns {K : Type} [Arrow.RecursiveSchema.FieldKind K] {source : Signature K} (selection : Scan.Projection source)
     (batch : BatchEvent source) : eraseBatch (selection.projectColumns batch) =
@@ -68,7 +65,8 @@ public theorem erase_projectColumns {K : Type} [Arrow.RecursiveSchema.FieldKind 
   have rows : (selection.projectColumns batch).toRows = selection.project batch.toRows :=
     selection.rowsEquiv_projectColumns batch
   simp only [eraseBatch, projectObservation, Scan.Projection.rowCount_projectColumns,
-    rows, Scan.Projection.project, List.map_map, Function.comp_def, erase_projectRow]
+    rows, Scan.Projection.project, List.map_map, Function.comp_def, erase_projectRow,
+    Arrow.RecursiveSchema.Stream.Events.projectCells]
 
 public theorem projected_observations {K : Type} [Arrow.RecursiveSchema.FieldKind K] {source : Signature K} {Failure : Type} (selection : Scan.Projection source)
     (events : Arrow.Events.Trace source Arrow.RecursiveSchema.Stream.Events.ValueFor Failure) :

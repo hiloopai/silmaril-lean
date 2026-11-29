@@ -50,8 +50,7 @@ def readProjected (schemaLimits : Snapshot.Limits) (limits : Rows.Limits) (input
 row count and one zero-width row per input row at width zero. -/
 def projectObservation {K : Type} {source : Signature K} (selection : Scan.Projection source)
     (batch : Observation) : Observation :=
-  ⟨batch.rowCount, batch.rows.map fun row =>
-    List.ofFn fun i => row[(selection.index i).val]?.getD none⟩
+  ⟨batch.rowCount, batch.rows.map (Arrow.RecursiveSchema.Stream.Events.projectCells selection)⟩
 
 def CheckedRead {schemaLimits : Snapshot.Limits} {snapshot : Snapshot.Checked}
     (limits : Rows.Limits) (schema : Compiled schemaLimits snapshot) (group : Nat) (batch : Observation) : Prop :=

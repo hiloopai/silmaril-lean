@@ -29,42 +29,66 @@ public theorem group_ok {K : Type} [FieldKind K] {fields : List (Field K)} {Fail
   cases accepted
   rfl
 
-private theorem denote_wire {K : Type} [FieldKind K] {fields : List (Field K)} {Group Failure Error : Type}
-    (groups : Groups fields Group Failure Error) (order : List Group) :
+public theorem group_for_ok {K Obs Group Failure Error : Type} {fields : List (Field K)}
+    {Value : Field K → Type} {groups : GroupsFor fields Value Obs Group Failure Error}
+    {group : Group} {batch : Obs} (original : groups.readGroup group = .ok batch) :
+    groups.toReader.readGroup group = .ok (groups.rows batch (groups.checked original)) := by
+  change groups.groupRows group = _
+  unfold GroupsFor.groupRows
+  split
+  · rename_i cause failed
+    rw [original] at failed
+    contradiction
+  · rename_i selected accepted
+    cases Except.ok.inj (accepted.symm.trans original)
+    rfl
+
+private theorem denote_for {K Obs Group Failure Error : Type} {fields : List (Field K)}
+    {Value : Field K → Type} (groups : GroupsFor fields Value Obs Group Failure Error)
+    (erase : {s : Signature K} → Arrow.Events.Batch s Value → Obs)
+    (exactBatch : ∀ batch valid, erase (AlignedColumns.ofRows (groups.rows batch valid)) = batch)
+    (order : List Group) :
     let observed := Parquet.Reader.denoteGroups groups.toReader.readGroup order
     Prefix groups.readGroup groups.report order
-      ((observed.1.map AlignedColumns.ofRows).map eraseBatch) observed.2 := by
+      ((observed.1.map AlignedColumns.ofRows).map erase) observed.2 := by
   induction order with
   | nil => exact .eos
   | cons group rest ih =>
     cases original : groups.readGroup group with
     | error cause =>
-      have reached : groups.toReader.readGroup group = .error (groups.report group cause) :=
-        group_error original
+      have reached : groups.toReader.readGroup group = .error (groups.report group cause) := by
+        change groups.groupRows group = _
+        unfold GroupsFor.groupRows
+        split <;> simp_all
       simpa [Parquet.Reader.denoteGroups, reached] using
         (Prefix.failed (readGroup := groups.readGroup) (report := groups.report) (rest := rest) original)
     | ok batch =>
-      have checked := groups.checked original
-      have reached : groups.toReader.readGroup group = .ok (rowsOfBatch fields batch checked.2) :=
-        group_ok original
-      simp only [Parquet.Reader.denoteGroups, reached, List.map_cons]
-      change Prefix groups.readGroup groups.report (group :: rest)
-        (eraseBatch (ofBatch fields batch checked.2) :: _) _
-      rw [eraseBatch_ofBatch _ _ _ checked.1]
+      have reached := group_for_ok original
+      simp only [Parquet.Reader.denoteGroups, reached, List.map_cons, exactBatch]
       exact .more original ih
+
+public theorem events_for_wire {K Obs Group Failure Error : Type} {fields : List (Field K)} {Value : Field K → Type}
+    {groups : GroupsFor fields Value Obs Group Failure Error}
+    {events : Σ source : Signature K, Arrow.Events.Trace source Value Error}
+    {erase : {s : Signature K} → Arrow.Events.Batch s Value → Obs}
+    (exactBatch : ∀ batch valid, erase (AlignedColumns.ofRows (groups.rows batch valid)) = batch)
+    (accepted : groups.events = .ok events) : WireFor groups events.1 events.2 erase := by
+  unfold GroupsFor.events at accepted
+  rw [Parquet.Reader.readAll_opened] at accepted
+  have same := Except.ok.inj accepted
+  subst events
+  exact ⟨declarations_signature _, denote_for groups erase exactBatch _⟩
 
 public theorem events_wire {K : Type} [FieldKind K] {fields : List (Field K)} {Group Failure Error : Type}
     {groups : Groups fields Group Failure Error} {events : Σ source : Signature K, Trace source Error}
     (accepted : groups.events = .ok events) : Wire groups events.1 events.2 := by
-  unfold Groups.events at accepted
-  rw [Parquet.Reader.readAll_opened] at accepted
-  have same := Except.ok.inj accepted
-  subst events
-  exact ⟨declarations_signature _, denote_wire groups _⟩
+  have wire := events_for_wire (groups := groups.toFor) (erase := fun {_} => eraseBatch)
+    (fun batch valid => eraseBatch_ofBatch fields batch valid.2 valid.1) accepted
+  exact ⟨wire.fieldsExact, wire.completed⟩
 
-public theorem prefix_failure {Group Failure Error : Type}
-    {readGroup : Group → Except Failure Observation} {report : Group → Failure → Error}
-    {order : List Group} {batches : List Observation} {terminal : Arrow.Events.Termination Error}
+public theorem prefix_failure {Obs Group Failure Error : Type}
+    {readGroup : Group → Except Failure Obs} {report : Group → Failure → Error}
+    {order : List Group} {batches : List Obs} {terminal : Arrow.Events.Termination Error}
     {error : Error} (witness : Prefix readGroup report order batches terminal)
     (failed : terminal = .readError error) :
     ∃ group cause, order[batches.length]? = some group ∧
@@ -76,9 +100,9 @@ public theorem prefix_failure {Group Failure Error : Type}
     exact ⟨_, _, rfl, original, rfl⟩
   | more _ _ ih => exact ih failed
 
-public theorem prefix_groups {Group Failure Error : Type}
-    {readGroup : Group → Except Failure Observation} {report : Group → Failure → Error}
-    {order : List Group} {batches : List Observation} {terminal : Arrow.Events.Termination Error}
+public theorem prefix_groups {Obs Group Failure Error : Type}
+    {readGroup : Group → Except Failure Obs} {report : Group → Failure → Error}
+    {order : List Group} {batches : List Obs} {terminal : Arrow.Events.Termination Error}
     (witness : Prefix readGroup report order batches terminal) :
     List.Forall₂ (fun group batch => readGroup group = .ok batch) (order.take batches.length) batches := by
   induction witness with
@@ -86,9 +110,9 @@ public theorem prefix_groups {Group Failure Error : Type}
   | failed _ => exact .nil
   | more accepted _ ih => exact .cons accepted ih
 
-public theorem prefix_complete {Group Failure Error : Type}
-    {readGroup : Group → Except Failure Observation} {report : Group → Failure → Error}
-    {order : List Group} {batches : List Observation} {terminal : Arrow.Events.Termination Error}
+public theorem prefix_complete {Obs Group Failure Error : Type}
+    {readGroup : Group → Except Failure Obs} {report : Group → Failure → Error}
+    {order : List Group} {batches : List Obs} {terminal : Arrow.Events.Termination Error}
     (witness : Prefix readGroup report order batches terminal) :
     terminal = .eos ↔ order.mapM readGroup = .ok batches := by
   induction witness with
@@ -99,8 +123,8 @@ public theorem prefix_complete {Group Failure Error : Type}
     cases remainder : rest.mapM readGroup <;>
       simp [List.mapM_cons, original, remainder, bind, Except.bind, Pure.pure, Except.pure]
 
-public theorem eos_length {Group Failure Error : Type} {read : Group → Except Failure Observation}
-    {report : Group → Failure → Error} {order : List Group} {batches : List Observation}
+public theorem eos_length {Obs Group Failure Error : Type} {read : Group → Except Failure Obs}
+    {report : Group → Failure → Error} {order : List Group} {batches : List Obs}
     {terminal : Arrow.Events.Termination Error}
     (witness : Prefix read report order batches terminal) :
     terminal = .eos → batches.length = order.length := by
@@ -109,9 +133,9 @@ public theorem eos_length {Group Failure Error : Type} {read : Group → Except 
   | failed _ => intro ending; cases ending
   | more _ _ ih => intro ending; simp [ih ending]
 
-public theorem prefix_success {Group Failure Error : Type}
-    {readGroup : Group → Except Failure Observation} {report : Group → Failure → Error}
-    {order : List Group} {batches expected : List Observation} {terminal : Arrow.Events.Termination Error}
+public theorem prefix_success {Obs Group Failure Error : Type}
+    {readGroup : Group → Except Failure Obs} {report : Group → Failure → Error}
+    {order : List Group} {batches expected : List Obs} {terminal : Arrow.Events.Termination Error}
     (witness : Prefix readGroup report order batches terminal)
     (accepted : order.mapM readGroup = .ok expected) :
     batches = expected ∧ terminal = .eos := by

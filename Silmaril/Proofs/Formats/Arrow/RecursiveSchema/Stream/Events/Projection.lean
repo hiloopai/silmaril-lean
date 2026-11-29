@@ -11,6 +11,15 @@ open Silmaril.Relational
 open Silmaril.Formats.Arrow.RecursiveSchema (FieldKind)
 open Silmaril.Formats.Arrow.RecursiveSchema.Stream.Events
 
+theorem untype_projectRow {K V : Type} {fits : Formats.Arrow.RecursiveSchema.Field K → Option V → Prop}
+    {source : Signature K} (selection : Scan.Projection source) (row : Scan.Row source (TypedValue fits)) :
+    untypeRow (selection.projectRow row) = projectCells selection (untypeRow row) := by
+  unfold untypeRow projectCells
+  apply congrArg List.ofFn
+  funext index
+  rw [List.getElem?_ofFn, dite_eq_left (selection.index index).isLt]
+  rfl
+
 theorem projectTrace_counts {K : Type} [FieldKind K] {source : Signature K} {Failure : Type}
     (projection : Scan.Projection source)
     (trace : Formats.Arrow.Events.Trace source ValueFor Failure) :

@@ -10,6 +10,17 @@ open Arrow.RecursiveSchema (FieldKind)
 
 public section
 
+theorem typed_for {K A Payload V : Type} [FieldKind A]
+    {model : Occurrences.Cells K Payload V} {kindOf : K → A}
+    {fits : Arrow.RecursiveSchema.Field A → Option V → Prop}
+    {rowsFit : List (Arrow.RecursiveSchema.Field A) → List (Option V) → Prop}
+    (typing : Typing model kindOf fits rowsFit)
+    {widths : Array Nat} {fieldCount depth : Nat} {schema : List (Repeated.Field K)}
+    {rows : List (List (Option V))} {out : Traces Payload}
+    (accepted : traceFor model widths fieldCount depth schema rows = some out) :
+    ∀ row ∈ rows, rowsFit (schema.map (Repeated.Field.arrowFor kindOf)) row :=
+  Proofs.Formats.Parquet.RecursiveSchema.Tree.Rows.typed_for typing accepted
+
 theorem traceFor_typed {K A Payload : Type} [FieldKind A]
     (model : Occurrences.Cells K Payload Value) (leafKind : K → A)
     (leafFits : ∀ (plan : Repeated.Leaf K) value,

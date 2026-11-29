@@ -22,6 +22,22 @@ structure Levels where
 abbrev Traces (Payload : Type := Word) := Array (List (Atom Payload))
 abbrev Push (State : Type) (Payload : Type := Word) := State → Nat → Atom Payload → Option State
 
+/-- Typing rules for the logical cells emitted by a compatible row model. -/
+structure Typing {K A Payload Value : Type} [Arrow.RecursiveSchema.FieldKind A]
+    (model : Occurrences.Cells K Payload Value) (leafKind : K → A)
+    (fits : Arrow.RecursiveSchema.Field A → Option Value → Prop)
+    (rowsFit : List (Arrow.RecursiveSchema.Field A) → List (Option Value) → Prop) : Prop where
+  nil : rowsFit [] []
+  cons : ∀ {field fields cell cells}, fits field cell → rowsFit fields cells → rowsFit (field :: fields) (cell :: cells)
+  null : ∀ {name kind children}, fits (.node name true kind children) none
+  leaf : ∀ (plan : Repeated.Leaf K) value, (model.write plan.kind (some value)).isSome = true →
+    fits ((Repeated.Field.leaf plan).arrowFor leafKind) (some value)
+  struct : ∀ {name nullable children value fields}, model.structCells value = some fields → rowsFit children fields →
+    fits (.node name nullable (Arrow.RecursiveSchema.FieldKind.ofWire .struct) children) (some value)
+  list : ∀ {name nullable child value elements}, model.listCells value = some elements →
+    rowsFit (List.replicate elements.length child) elements →
+    fits (.node name nullable (Arrow.RecursiveSchema.FieldKind.ofWire .list) [child]) (some value)
+
 end
 
 variable {K Payload Value State : Type}

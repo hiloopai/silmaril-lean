@@ -92,3 +92,45 @@ shared null/empty LIST disagreement. A combined control checks leaf
 failure precedence.
 
 [Row fixture pins](../../scripts/parquet-recursive-physical-rows-oracle/fixtures.json)
+
+## Abstract Arrow Events
+
+`Silmaril.Formats.Parquet.RecursiveSchema.Tree.Physical.Rows.Events` lifts
+each checked native row group into the common Arrow Events batch type.
+The emitted declaration carries the original names, order, nullability,
+nested fields and exact leaf kinds. Binary is an abstract leaf kind for
+opaque bytes. The recursive IPC declaration and value profiles keep
+their existing admissions.
+
+`readProjected` accepts the existing top-level positional projection,
+including reordered, repeated and empty selections. It validates the
+full source before applying the logical view. Each original completed
+group contributes one batch, including physical zero-row groups. At
+width zero the original row count remains explicit. A schema-only
+source emits the projected declaration and EOS with zero batches.
+
+`readProjected_wire` identifies the original opened source, completed
+groups and exact Arrow projection. `ProjectedWire.groups` relates each
+emitted batch to the original checked row result, whose typed
+reprojection and per-leaf wire witnesses remain available.
+`ProjectedWire.complete` gives the original group count at EOS.
+`projected_failure` identifies the first reached original group failure
+after its exact projected prefix. Original open errors precede any
+declaration or batches.
+
+~~~sh
+lake build --wfail +Silmaril.Formats.Parquet.RecursiveSchema.Tree.Physical.Rows.Events.Thms
+lake env lean -DautoImplicit=false -DwarningAsError=true scripts/parquet-recursive-physical-events-oracle/Axioms.lean
+python3 scripts/parquet-recursive-physical-events-oracle/check.py
+~~~
+
+Pinned genuine PyArrow V1/V2 sources have a nullable recursive
+Struct/LIST field and a scalar Boolean sibling. The oracle compares
+exact projected declarations and typed values in full, reversed,
+repeated, sibling-only and empty views, with schema-only and labeled
+physical zero-row coverage. A late original binary CRC and a valid
+leaf stream with a shared LIST disagreement preserve the same
+failure and exact projected prefix even when the recursive field is
+dropped. A duplicate footer path is refused during open.
+
+[Events fixture pins](../../scripts/parquet-recursive-physical-events-oracle/fixtures.json)

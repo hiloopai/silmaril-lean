@@ -21,19 +21,23 @@ theorem declarations_signature {K : Type} (fields : List (Field K)) :
   · intro index left right
     simp [declarations, signature]
 
-private theorem erase_cell {K : Type} [FieldKind K] {field : Field K} {raw : Formats.Arrow.RecursiveSchema.Batch.Rows.Cell}
-    (fits : Formats.Arrow.RecursiveSchema.Batch.Rows.CellFits field raw) :
-    (cell field raw fits).map Subtype.val = raw := by
+private theorem untype_cell {K V : Type} {fits : Field K → Option V → Prop} {field : Field K}
+    (raw : Option V) (checked : fits field raw) : (typedCell field raw checked).map Subtype.val = raw := by
   cases raw <;> rfl
 
-theorem eraseRow_ofRow {K : Type} [FieldKind K] {fields : List (Field K)} {row : Formats.Arrow.RecursiveSchema.Batch.Rows.Row}
-    (fits : Formats.Arrow.RecursiveSchema.Batch.Rows.RowFits fields row) :
-    eraseRow (ofRow fields row fits) = row := by
+theorem untypeRow_typedRow {K V : Type} {fits : Field K → Option V → Prop}
+    {fields : List (Field K)} {row : List (Option V)} (length : row.length = fields.length)
+    (atCell : ∀ {i : Nat} (left : i < fields.length) (right : i < row.length), fits fields[i] row[i]) :
+    untypeRow (typedRow fields row length atCell) = row := by
   apply List.ext_getElem
-  · simp [eraseRow, signature, fits.length]
+  · simp [untypeRow, signature, length]
   · intro index left right
-    simp only [eraseRow, List.getElem_ofFn, ofRow, List.getElem_toArray]
-    exact erase_cell _
+    simp only [untypeRow, List.getElem_ofFn, typedRow, List.getElem_toArray]
+    exact untype_cell _ _
+
+theorem eraseRow_ofRow {K : Type} [FieldKind K] {fields : List (Field K)} {row : Formats.Arrow.RecursiveSchema.Batch.Rows.Row}
+    (fits : Formats.Arrow.RecursiveSchema.Batch.Rows.RowFits fields row) : eraseRow (ofRow fields row fits) = row :=
+  untypeRow_typedRow fits.length (fun fieldBound cellBound => fits.cell_at fieldBound cellBound)
 
 theorem eraseBatch_ofBatch {K : Type} [FieldKind K] (fields : List (Field K)) (batch : Formats.Arrow.RecursiveSchema.Batch.Rows.Observation)
     (fits : ∀ row ∈ batch.rows, Formats.Arrow.RecursiveSchema.Batch.Rows.RowFits fields row)

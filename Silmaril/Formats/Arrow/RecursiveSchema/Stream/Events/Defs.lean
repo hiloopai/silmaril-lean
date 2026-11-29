@@ -13,6 +13,9 @@ namespace Silmaril.Formats.Arrow.RecursiveSchema.Stream.Events
 
 open Silmaril.Relational
 
+abbrev TypedValue {K V : Type} (fits : Field K → Option V → Prop) (field : Field K) :=
+  {value : V // fits field (some value)}
+
 abbrev ValueFor {K : Type} [FieldKind K] (field : Field K) :=
   {value : Batch.Rows.Value // Batch.Rows.CellFits field (some value)}
 abbrev Value := ValueFor (K := Wire.Kind)
@@ -40,19 +43,34 @@ def cell {K : Type} [FieldKind K] (field : Field K) : (raw : Batch.Rows.Cell) �
   | none, _ => none
   | some present, checked => some ⟨present, checked⟩
 
+def typedCell {K V : Type} {fits : Field K → Option V → Prop} (field : Field K) :
+    (raw : Option V) → fits field raw → Option (TypedValue fits field)
+  | none, _ => none
+  | some present, checked => some ⟨present, checked⟩
+
+def typedRow {K V : Type} {fits : Field K → Option V → Prop} (fields : List (Field K))
+    (row : List (Option V)) (length : row.length = fields.length)
+    (fitsAt : ∀ {i : Nat} (fieldBound : i < fields.length) (cellBound : i < row.length),
+      fits fields[i] row[i]) : Scan.Row (signature fields) (TypedValue fits) :=
+  let cells := row.toArray
+  fun i =>
+    have aligned : i.val < fields.length := by simpa [signature] using i.isLt
+    have bound : i.val < row.length := by rwa [length]
+    let raw := cells[i.val]'(by simpa [cells] using bound)
+    typedCell ((signature fields).kind i).2 raw
+      (by simpa [signature, raw, cells] using fitsAt aligned bound)
+
+def untypeRow {K V : Type} {fits : Field K → Option V → Prop} {source : Signature K}
+    (row : Scan.Row source (TypedValue fits)) : List (Option V) :=
+  List.ofFn fun i => (row i).map Subtype.val
+
 def ofRow {K : Type} [FieldKind K] (fields : List (Field K)) (row : Batch.Rows.Row)
     (fits : Batch.Rows.RowFits fields row) :
     Scan.Row (signature fields) ValueFor :=
-  let cells := row.toArray
-  fun i =>
-    have fieldBound : i.val < fields.length := by simpa [signature] using i.isLt
-    have bound : i.val < row.length := by rwa [fits.length]
-    let raw := cells[i.val]'(by simpa [cells] using bound)
-    cell ((signature fields).kind i).2 raw (by
-      simpa [signature, raw, cells] using fits.cell_at fieldBound bound)
+  typedRow fields row (by exact fits.length) (by intro _ fieldBound cellBound; exact fits.cell_at fieldBound cellBound)
 
 def eraseRow {K : Type} [FieldKind K] {source : Signature K} (row : Scan.Row source ValueFor) : Batch.Rows.Row :=
-  List.ofFn fun i => (row i).map Subtype.val
+  untypeRow row
 
 def rowsOfBatch {K : Type} [FieldKind K] (fields : List (Field K)) (batch : Batch.Rows.Observation)
     (fits : ∀ row ∈ batch.rows, Batch.Rows.RowFits fields row) :
@@ -91,17 +109,21 @@ def read (limits : Batch.Limits) (input : KBytes) : EventStream :=
 
 /-- Logical positional projection of validated recursive events, with
 the original error type and terminal outcome. -/
-def projectTrace {K : Type} [FieldKind K] {source : Signature K} {Failure : Type}
+def projectTrace {K : Type} {V : Field K → Type} {source : Signature K} {Failure : Type}
     (projection : Scan.Projection source)
-    (trace : Arrow.Events.Trace source ValueFor Failure) :
-    Arrow.Events.Trace projection.schema ValueFor Failure :=
+    (trace : Arrow.Events.Trace source V Failure) :
+    Arrow.Events.Trace projection.schema V Failure :=
   ⟨trace.batches.map projection.projectColumns, trace.termination⟩
 
-def project {K Failure : Type} [FieldKind K]
-    (stream : Arrow.Events.EventStream (Option String) (ValueFor (K := K)) Failure)
+def project {K Failure : Type} {V : Field K → Type}
+    (stream : Arrow.Events.EventStream (Option String) V Failure)
     (projection : (source : Signature K) → Scan.Projection source) :
-    Arrow.Events.EventStream (Option String) (ValueFor (K := K)) Failure :=
+    Arrow.Events.EventStream (Option String) V Failure :=
   stream.map fun ⟨source, trace⟩ => ⟨(projection source).schema, projectTrace (projection source) trace⟩
+
+def projectCells {K V : Type} {source : Signature K}
+    (selection : Scan.Projection source) (row : List (Option V)) : List (Option V) :=
+  List.ofFn fun i => row[(selection.index i).val]?.getD none
 
 def readProjectedFor (K : Type) [IpcKind K] (limits : Batch.Limits) (input : KBytes)
     (projection : (source : Signature K) → Scan.Projection source) : EventStreamFor K :=

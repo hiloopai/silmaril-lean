@@ -37,9 +37,9 @@ private theorem sameDenotation {Group Failure Error : Type} {K : Type} [FieldKin
     subst r
     subst rs
     have reachedL : left.toReader.readGroup group = .ok (rowsOfBatch fields l (left.checked readL).2) :=
-      group_ok readL
+      group_for_ok (groups := left.toFor) readL
     have reachedR : right.toReader.readGroup group = .ok (rowsOfBatch fields l (right.checked readR).2) :=
-      group_ok readR
+      group_for_ok (groups := right.toFor) readR
     rw [Parquet.Reader.denoteGroups, Parquet.Reader.denoteGroups, reachedL, reachedR, ih tailL tailR]
 
 public theorem events_eq_of_complete {K Group Failure Error : Type} [FieldKind K]
