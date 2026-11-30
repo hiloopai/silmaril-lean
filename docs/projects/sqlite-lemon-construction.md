@@ -49,9 +49,8 @@ native exports for this check.
 `Exact.closure` and `Exact.edges` let a lookahead checker use these row
 indices and derive the advance and closure links directly from source slots.
 `mem_starts` and `mem_advance` give the corresponding item-level rules.
-The next construction proof needs exact nullable and FIRST facts for suffixes,
-then closed lookahead sets with finite derivations from EOF and FIRST seeds.
-There are 246,446 default and 257,956 extended item/lookahead pairs in the
-native exports. A ranked propagation witness still needs kernel replay at
-that scale before the ordered precedence survivors can be certified.
+The [exact nullable and FIRST proof](sqlite-lemon-first.md) supplies the
+suffix facts. The [exact lookahead proof](sqlite-lemon-lookahead.md) checks
+finite provenance and coverage for all 246,446 default and 257,956 extended
+item/lookahead pairs. Ordered precedence survivors remain open.
 [Certificate plan](https://github.com/hiloopai/silmaril-lean/blob/85985e0ca6b4d63c958d51195dd05cfd1b2692dd/docs/projects/sqlite-lemon-certificate.md)

@@ -33,7 +33,6 @@ pinned profile exports with this check.
 [Pin receipt](../../tools/sqlite-lemon/pins.json)
 
 The suffix lemmas provide the FIRST seeds and nullable closure conditions
-for lookahead propagation. The [LR(0) proof](sqlite-lemon-construction.md)
-supplies the state and item links. Exact propagated lookaheads still need
-a kernel instance that checks coverage of all seeds and edges and ranked
-provenance for the two complete profile tables.
+for the [checked lookahead witnesses](sqlite-lemon-lookahead.md).
+The [LR(0) proof](sqlite-lemon-construction.md) supplies the state and item
+links.

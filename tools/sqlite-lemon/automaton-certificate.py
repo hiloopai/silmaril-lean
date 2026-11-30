@@ -3,6 +3,7 @@
 
 import argparse
 from collections import defaultdict, deque
+import heapq
 import json
 import re
 from pathlib import Path
@@ -247,15 +248,181 @@ def render_first(profile, rules, report):
     yield "end Silmaril.Formats.Sqlite.Grammar.Lemon.Pinned.First"
 
 
+def lookahead_inputs(export, rules, states, initial, edges, items):
+    """Read the native sets and reconstruct their source propagation graph."""
+    nullable, first = grammar_facts(rules)
+    alphabet = ["$"] + sorted(
+        line.split()[1] for line in export.open() if line.startswith("terminal ")
+    )
+    token_mask = {name: 1 << bit for bit, name in enumerate(alphabet)}
+    state_id = {state: i for i, state in enumerate(states)}
+    ordered_items = [sorted(items[state]) for state in states]
+    item_id = [
+        {item: index for index, item in enumerate(row)} for row in ordered_items
+    ]
+    starts = defaultdict(list)
+    for index, (lhs, _) in sorted(rules.items()):
+        starts[lhs].append((index, 0))
+
+    def suffix(rhs):
+        bits = 0
+        for slot in rhs:
+            kind, name = slot.split(":", 1)
+            if kind == "N":
+                bits |= sum(token_mask[t] for t in first.get(name, {}))
+                if name not in nullable:
+                    return False, bits
+            else:
+                return False, bits | sum(token_mask[t] for t in set(name.split(",")))
+        return True, bits
+
+    suffixes = [
+        [suffix(rhs[dot + 1:]) if slot.startswith("N:") else None
+         for dot, slot in enumerate(rhs)]
+        for _, (_, rhs) in sorted(rules.items())
+    ]
+
+    def address(state, item):
+        sid = state_id[state]
+        return sid, item_id[sid][item]
+
+    graph, seeds, native = {}, defaultdict(int), defaultdict(int)
+    for sid, state in enumerate(states):
+        for item, (rule, dot) in enumerate(ordered_items[sid]):
+            here = sid, item
+            graph[here] = set()
+            _, rhs = rules[rule]
+            if dot == len(rhs):
+                continue
+            slot = rhs[dot]
+            graph[here].add(address(edges[state][slot], (rule, dot + 1)))
+            if slot.startswith("N:"):
+                propagates, mask = suffixes[rule][dot]
+                for child in starts[slot[2:]]:
+                    destination = address(state, child)
+                    seeds[destination] |= mask
+                    if propagates:
+                        graph[here].add(destination)
+    for item in initial:
+        seeds[address(initial, item)] |= token_mask["$"]
+    with export.open() as rows:
+        for line in rows:
+            if line.startswith("lookahead "):
+                _, state, item, token = line.split()
+                addr = address(kernel(state), dotted(item))
+                mask = token_mask[token]
+                assert not native[addr] & mask
+                native[addr] |= mask
+    return graph, seeds, native, ordered_items, suffixes, rules
+
+
+def ranked_groups(graph, seeds, native):
+    """Prefer wider masks when assigning one lower-ranked source per group."""
+    present = defaultdict(int, seeds)
+    witness = defaultdict(list)
+    work = []
+
+    def add(address, mask, rank, origin):
+        index = len(witness[address])
+        witness[address].append((mask, rank, origin))
+        heapq.heappush(work, (-mask.bit_count(), rank, address, index))
+
+    for address, mask in sorted(seeds.items()):
+        if mask:
+            add(address, mask, 0, None)
+    while work:
+        _, _, source, index = heapq.heappop(work)
+        mask, rank, _ = witness[source][index]
+        for target in sorted(graph[source]):
+            new = mask & ~present[target]
+            if new:
+                present[target] |= new
+                add(target, new, rank + 1, (source, index))
+    assert {node: bits for node, bits in present.items() if bits} == native
+    return witness
+
+
+def render_lookahead(profile, graph, seeds, native, items, suffixes, rules):
+    groups = ranked_groups(graph, seeds, native)
+    masks = {0} | set(seeds.values()) | set(native.values())
+    masks.update(bits for proofs in groups.values() for bits, _, _ in proofs)
+    masks.update(entry[1] for rule in suffixes for entry in rule if entry is not None)
+    mask_name = {bits: f"mask{i}" for i, bits in enumerate(sorted(masks))}
+
+    def slot_suffix(entry):
+        if entry is None:
+            return "none"
+        nullable, bits = entry
+        return f"some ⟨{str(nullable).lower()}, {mask_name[bits]}⟩"
+
+    def group(proof):
+        bits, rank, origin = proof
+        source = "none" if origin is None else f"some ({lean_item(origin[0])}, {origin[1]})"
+        return f"⟨{mask_name[bits]}, {rank}, {source}⟩"
+
+    def blocks(name):
+        for start in range(0, len(items), 32):
+            yield "    #" + lean_list(f"{name}{i}" for i in range(start, min(start + 32, len(items))))
+
+    yield "module"
+    yield "public import Silmaril.Formats.Lemon.Table.Construction.Lookahead.Defs"
+    yield ""
+    yield "-- Generated by tools/sqlite-lemon/automaton-certificate.py."
+    yield "@[expose] public section"
+    yield f"namespace Silmaril.Formats.Sqlite.Grammar.Lemon.Pinned.Lookahead.{profile.title()}"
+    yield ""
+    yield "open Silmaril.Formats.Lemon.Table.Construction"
+    yield ""
+    for bits, name in mask_name.items():
+        yield f"def {name} : Nat := {bits}"
+    yield ""
+    def source_item(item):
+        rule, dot = item
+        lhs, rhs = rules[rule]
+        slot = f"some ({lean_slot(rhs[dot])})" if dot < len(rhs) else "none"
+        name = f"some {json.dumps(lhs)}" if dot == 0 else "none"
+        return f"⟨{lean_item(item)}, {slot}, {name}⟩"
+
+    for sid, row in enumerate(items):
+        yield f"noncomputable def items{sid} : Array Lookahead.ItemInfo := #["
+        yield ",\n".join(f"  {source_item(item)}" for item in row) + "]"
+        yield f"noncomputable def row{sid} : Array Propagation.Node := #["
+        nodes = []
+        for index in range(len(row)):
+            address = sid, index
+            gotos = lean_list(map(lean_item, sorted(graph[address])))
+            ranked = "#" + lean_list(map(group, groups.get(address, [])))
+            nodes.append(f"  ⟨{mask_name[seeds.get(address, 0)]}, {gotos},"
+                         f" {mask_name[native.get(address, 0)]},\n    {ranked}⟩")
+        yield ",\n".join(nodes) + "]"
+    yield ""
+    yield "noncomputable def graph : Propagation.Witness where"
+    yield f"  rowCount := {len(items)}"
+    yield "  blocks := #["
+    yield ",\n".join(blocks("row")) + "]"
+    yield ""
+    yield "noncomputable def cache : Lookahead.Index where"
+    yield "  blocks := #["
+    yield ",\n".join(blocks("items")) + "]"
+    yield "  suffixes := #["
+    yield ",\n".join("    #" + lean_list(map(slot_suffix, rule)) for rule in suffixes) + "]"
+    yield ""
+    yield f"end Silmaril.Formats.Sqlite.Grammar.Lemon.Pinned.Lookahead.{profile.title()}"
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("profile", choices=["default", "extended"])
     parser.add_argument("export", type=Path)
-    parser.add_argument("--first-report", type=Path, help="regenerate FIRST from the native Symbols report")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--first-report", type=Path, help="regenerate FIRST from the native Symbols report")
+    mode.add_argument("--lookahead", action="store_true", help="regenerate ranked lookahead witnesses")
     args = parser.parse_args()
     exported = read_export(args.export)
     if args.first_report is not None:
         lines = render_first(args.profile, exported[0], args.first_report)
+    elif args.lookahead:
+        lines = render_lookahead(args.profile, *lookahead_inputs(args.export, *exported))
     else:
         lines = render_witness(args.profile, *exported)
     for line in lines:
