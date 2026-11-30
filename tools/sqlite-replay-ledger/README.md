@@ -89,6 +89,7 @@ rows retain their original checker outcome.
 | Batch A | 4 | 8 | 4 | 0 |
 | Batch B | 3 | 6 | 6 | 3 |
 | Batch C | 5 | 10 | 9 | 0 |
+| Batch D | 7 | 14 | 7 | 0 |
 
 Batch A uses byte-identical compiler variants for `walNextHash`, `walHash`,
 `pwr10to2` and `pwr2to10`. Its source domain retains the positive page
@@ -108,6 +109,19 @@ image data. The normalized streams ignore padding,
 branch distances and RIP-relative displacements, so these pairs add no
 credit for reuse across different streams. The version getter requires the
 locally resolved GOT slot and readable pinned string. [Batch C][batch-c]
+
+Batch D adds seven stock 3.54.1 getter pairs. The GCC and Clang bodies
+are byte-identical within each pair and give seven normalized streams.
+The ledger independently checks the fourteen exact ELF extents against
+the batch's kernel-replayed records. It records each read plan, field spec,
+read bound and ordered access trace. `sqlite3_context_db_handle` and
+`sqlite3_user_data` use the first loaded pointer as the base of the second
+read. All seven use the backed SysV return slot and preserve modeled
+memory. The source interface assumes the pinned layout and live objects.
+[Batch D][batch-d] · [Landed proof batch][batch-d-pr]
+
+The baseline and Batches A through D together cover 59 linked names,
+361 exact linked entries and 47 byte-distinct linked bodies.
 
 ## Replay
 
@@ -142,7 +156,9 @@ records, `julian-day/receipt.json`, and the generated certificate sources.
 during the #6364 source replay. `batches/batch-b/Audit.lean` checks the
 separate image validations and the shared result proofs. Batch C retains
 its re-extracted `batches/batch-c/checked-records.json` and normalized
-`batches/batch-c/streams.json`.
+`batches/batch-c/streams.json`. Batch D retains
+`batches/batch-d/checked-records.json` and `batches/batch-d/axioms.txt`,
+including its changed-byte, read-bound and dependent-span checks.
 The [hosted replay workflow][ci] publishes the ledger, logs and selected
 adapter artifacts.
 
@@ -171,5 +187,7 @@ audit revision.
 [batch-b]: ../sqlite-pure-batch-b/README.md
 [batch-b-refinement]: https://github.com/hiloopai/silmaril-lean/pull/6423
 [batch-c]: ../sqlite-getters-batch-c/README.md
+[batch-d]: ../sqlite-getters-batch-d/README.md
+[batch-d-pr]: https://github.com/hiloopai/silmaril-lean/pull/6444
 [timeout-source]: ../../docs/projects/sqlite-source-specs.md#canonical-timeout-across-gcc-and-clang
 [timeout-ci]: https://github.com/hiloopai/silmaril-lean/actions/runs/46458623186/attempts/2

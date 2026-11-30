@@ -75,4 +75,6 @@ jobs:
             ${{ runner.temp }}/sqlite-ledger/replay/batches/canonical/*.lean
             ${{ runner.temp }}/sqlite-ledger/replay/batches/batch-b/*.lean
             ${{ runner.temp }}/sqlite-ledger/replay/batches/batch-c/*.json
+            ${{ runner.temp }}/sqlite-ledger/replay/batches/batch-d/checked-records.json
+            ${{ runner.temp }}/sqlite-ledger/replay/batches/batch-d/axioms.txt
           retention-days: 14

@@ -136,5 +136,25 @@
       "sqlite3_sourceid": "The RIP-relative image address has the backed readable pinned NUL-terminated source ID bytes.",
       "sqlite3_libversion": "A backed readable GOT slot contains this image’s local sqlite3_version address and the pinned NUL-terminated version string is readable at that address."
     }
+  },
+  "batch_d": {
+    "pr": 6444,
+    "merge": "98094786a498ebed98cc122db4684b214167dd64",
+    "kind": "final-elf",
+    "frame_kind": "ordered-field-reads",
+    "module": "Silmaril.X86.SqliteGetters.Stock35401.Thms",
+    "frame": "Finite execution through the first RET. The ordered field reads are followed by the eight-byte return-slot read. RAX holds the result, RIP the return address and RSP advances by eight. Flags, FS base, all other modeled GPRs and modeled memory are preserved.",
+    "kernel_scope": "Each exact body gate instantiates Silmaril.X86.SqliteGetters.readPlan_sound for its named plan and spec. Premises include exact executable mapping at a common load bias, lower-canonical code and exit, a SysV entry with RSP congruent to 8 modulo 16, and a backed readable return word. Each dereferenced base is nonzero and each span is nonwrapping, lower-canonical and backed by the stated field bytes in one memory.",
+    "source_interface": "Pinned SQLite 3.54.1 LP64 layout in the two stock unarmored and nondebug profiles with virtual tables enabled. Live objects, pointer provenance, locks and a stable snapshot are external C caller facts.",
+    "provenance": "The batch driver pins both full ELFs, source and header digests and macro receipts, compiles layout checks with each compiler, checks executable static extents and relocation exclusion, and compares GNU and LLVM boundaries. Lean checks the exact generated body table, read plans, frames and negative cases.",
+    "domains": {
+      "sqlite3_backup_remaining": "Live sqlite3_backup with a stable saved snapshot. Read the four-byte nRemaining field at RDI + 60 and observe its C int result bits.",
+      "sqlite3_backup_pagecount": "Live sqlite3_backup with a stable saved snapshot. Read the four-byte nPagecount field at RDI + 64 and observe its C int result bits.",
+      "sqlite3_db_mutex": "Live sqlite3 connection. Return the eight-byte mutex field at RDI + 24 as an opaque, possibly null pointer. Lock ownership is external.",
+      "sqlite3_value_encoding": "Read and zero-extend the saved enc byte at RDI + 22. Its public encoding interpretation assumes a valid TEXT value in the current snapshot.",
+      "sqlite3_vtab_distinct": "SQLite-owned xBestIndex info with its appended HiddenIndexInfo. Read four bytes at RDI + 112. The 0–3 range is a caller premise for C use.",
+      "sqlite3_context_db_handle": "Live callback context. Read pOut at RDI, then read its db field at pOut + 24. The first result binds the base of the second backed eight-byte read.",
+      "sqlite3_user_data": "Live callback context. Read pFunc at RDI + 8, then read its pUserData field at pFunc + 8. The first result binds the base of the second backed eight-byte read."
+    }
   }
 }
