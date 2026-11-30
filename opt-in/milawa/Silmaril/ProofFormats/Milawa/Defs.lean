@@ -90,6 +90,11 @@ def decodeArities : Object → Except String ArityTable
     return (name, arity) :: (← decodeArities tail)
   | _ => throw "invalid arity table"
 
+private def decodeFormals : Object → Except String (List String)
+  | .symbol "NIL" => pure []
+  | .cons (.symbol name) rest => return name :: (← decodeFormals rest)
+  | _ => throw "invalid lambda formal list"
+
 mutual
   def decodeTerm : Object → Except String Term
     | .symbol x =>
@@ -98,7 +103,13 @@ mutual
     | .cons (.symbol f) args => do
       if !functionName f then throw s!"invalid function name {f}"
       return .call f (← decodeArgs args)
-    | .cons (.cons (.symbol "LAMBDA") _) _ => throw "applied lambda is unsupported"
+    | .cons (.cons (.symbol "LAMBDA") (.cons rawFormals (.cons rawBody (.symbol "NIL")))) rawActuals => do
+      let formals ← decodeFormals rawFormals
+      let body ← decodeTerm rawBody
+      let actuals ← decodeArgs rawActuals
+      if lambdaBinderValid formals body actuals then
+        return .lambdaApp formals body actuals
+      else throw "invalid lambda formals, scope or argument count"
     | _ => throw "invalid term"
 
   def decodeArgs : Object → Except String Arguments
@@ -126,6 +137,7 @@ private def decodeMethod : String → Except String Method
   | "INSTANTIATION" => pure .instantiation
   | "FUNCTIONAL-EQUALITY" => pure .functionalEquality
   | "BASE-EVAL" => pure .baseEval
+  | "BETA-REDUCTION" => pure .betaReduction
   | name => throw s!"unsupported appeal method {name}"
 
 private def decodeSigma : Object → Except String Substitution

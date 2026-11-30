@@ -60,13 +60,13 @@ example :
 
 #guard ["(verify x (por* (pnot* (pequal* y y)) (pequal* y y)) (axiom (pequal* y y) . bad))",
   "(verify x (por* (pnot* (pequal* y y)) (pequal* y y)) (axiom (pequal* y y) () () extra))",
-  "(verify x (pequal* ((lambda (x) x) y) y) (axiom (pequal* y y)))",
+  "(verify x (pequal* ((lambda (x) y) z) y) (axiom (pequal* y y)))",
   "(verify x (pequal* x x) (instantiation (pequal* x x) ((axiom (pequal* x x))) ((t . x))))",
   "(verify x (pequal* x x) (axiom (pequal* x x) () bad))",
   "(verify x (pequal* x x) (axiom (pequal* x x) (foo . bar)))"].all
   (fun text => rejected (readEvent text))
 
-#guard ["beta-reduction", "induction", "skip", "unknown"].all
+#guard ["induction", "skip", "unknown"].all
   (fun method => rejected (readEvent s!"(verify x (pequal* y y) ({method} (pequal* y y)))"))
 
 #guard ["define", "skolem", "switch", "finish", "print", "eval", "unknown"].all
@@ -95,6 +95,40 @@ example : ¬ Interpretation.BaseCompatible (fun _ _ => Object.nil) := by
     (args := natpArgs) (value := .symbol "T") (by decide)
   simp [Term.eval, Object.nil] at contradiction
 
+private def unary (term : Term) : Arguments := .cons term .nil
+
+private def identityLambda (actual : Term) : Term := .lambdaApp ["X"] (.var "X") (unary actual)
+
+private def shadowingLambda : Term :=
+  .lambdaApp ["X"] (identityLambda (.var "X")) (unary (.var "Y"))
+
+/-- The replacement `Y` stays in the actual arguments. The inner formal binds its own body. -/
+example (interpret : Interpretation) (env : Valuation) :
+    shadowingLambda.eval interpret env = (identityLambda (.var "Y")).eval interpret env :=
+  Term.eval_beta interpret env (by decide)
+
+example (interpret : Interpretation) (env : Valuation) :
+    shadowingLambda.eval interpret env = env "Y" := by
+  simp [shadowingLambda, identityLambda, unary, Term.eval, Term.evalArgs, bindValues]
+
+example :
+    (Appeal.node .betaReduction (.pequal shadowingLambda (identityLambda (.var "Y"))) [] none).check
+      prefixContext = true := by decide
+
+example :
+    let openBody := Term.lambdaApp ["X"] (.var "Y") (unary (.var "Z"))
+    (Appeal.node .betaReduction (.pequal openBody (.var "Y")) [] none).check prefixContext = false := by
+  decide
+
+example :
+    let badActual := Term.call "CAR" .nil
+    let lhs := Term.lambdaApp ["X"] (.quote .nil) (unary badActual)
+    (Appeal.node .betaReduction (.pequal lhs (.quote .nil)) [] none).check prefixContext = false := by
+  decide
+
+#print axioms lambdaBinderValid_iff
+#print axioms Term.eval_substitute
+#print axioms Term.eval_beta
 #print axioms BaseFunction.eval_isSome_iff
 #print axioms baseInterpretation_compatible
 #print axioms baseValue_isSome_iff

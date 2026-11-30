@@ -7,6 +7,28 @@ public section
 
 namespace Silmaril.Milawa
 
+/-- A lambda's local guard checks variable names, distinctness, closure and actual count. -/
+theorem lambdaBinderValid_iff (formals : List String) (body : Term) (actuals : Arguments) :
+    lambdaBinderValid formals body actuals = true ↔
+      (∀ name ∈ formals, variableName name = true) ∧ formals.Nodup ∧
+        (∀ name ∈ body.freeVars, name ∈ formals) ∧ formals.length = actuals.length :=
+  Proofs.lambdaBinderValid_iff formals body actuals
+
+/-- Evaluate simultaneous substitution using the values of replacements in the caller. -/
+theorem Term.eval_substitute (interpret : Interpretation) (env : Valuation)
+    (sigma : Substitution) (term : Term) :
+    (term.substitute sigma).eval interpret env =
+      term.eval interpret (fun name => ((sigma.lookup name).getD (.var name)).eval interpret env) :=
+  Proofs.eval_substitute interpret env sigma term
+
+/-- Milawa beta reduction agrees with evaluation of a guarded lambda in its local valuation. -/
+theorem Term.eval_beta (interpret : Interpretation) (env : Valuation)
+    {formals : List String} {body : Term} {actuals : Arguments}
+    (binder : lambdaBinderValid formals body actuals = true) :
+    (Term.lambdaApp formals body actuals).eval interpret env =
+      (body.substitute (formals.zip actuals.toList)).eval interpret env :=
+  Proofs.eval_beta interpret env binder
+
 theorem BaseFunction.eval_isSome_iff (primitive : BaseFunction) (args : List Object) :
     (primitive.eval args).isSome = true ↔ args.length = primitive.arity :=
   Proofs.baseFunction_eval_isSome primitive args

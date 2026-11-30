@@ -57,11 +57,12 @@ def functionName (name : String) : Bool :=
     "AND", "OR", "LIST", "COND", "LET", "LET*"].contains name
 
 mutual
-  /-- Variables, quoted objects and named applications. Applied lambdas are outside this fragment. -/
+  /-- Milawa terms, including applications of lambdas to an explicit actual argument list. -/
   inductive Term where
     | var (name : String)
     | quote (value : Object)
     | call (name : String) (args : Arguments)
+    | lambdaApp (formals : List String) (body : Term) (actuals : Arguments)
     deriving DecidableEq, Repr
 
   /-- A proper list of term arguments. -/
@@ -78,6 +79,24 @@ def Arguments.length : Arguments → Nat
 def Arguments.toList : Arguments → List Term
   | .nil => []
   | .cons head tail => head :: tail.toList
+
+mutual
+  /-- Like `logic.term-vars`, only the actuals contribute free variables to a lambda
+  application. The body must pass its own closure check. -/
+  def Term.freeVars : Term → List String
+    | .var name => [name]
+    | .quote _ => []
+    | .call _ args | .lambdaApp _ _ args => Arguments.freeVars args
+
+  def Arguments.freeVars : Arguments → List String
+    | .nil => []
+    | .cons arg args => arg.freeVars ++ Arguments.freeVars args
+end
+
+/-- The local guard for an applied lambda. Recursive term and arity checks are separate. -/
+def lambdaBinderValid (formals : List String) (body : Term) (actuals : Arguments) : Bool :=
+  formals.all variableName && decide formals.Nodup &&
+    body.freeVars.all formals.contains && (formals.length == actuals.length)
 
 /-- The source base-evaluation guard permits only immediate quoted arguments. -/
 def Arguments.quotedValues : Arguments → Option (List Object)
@@ -96,6 +115,10 @@ abbrev ArityTable := List (String × Nat)
 abbrev Substitution := List (String × Term)
 abbrev Interpretation := String → List Object → Object
 abbrev Valuation := String → Object
+
+/-- Actual values bind the corresponding formals in a fresh local valuation. -/
+def bindValues (formals : List String) (values : List Object) : Valuation :=
+  fun name => ((formals.zip values).lookup name).getD .nil
 
 /-- The primitive operations of the original, unbounded Milawa object model. -/
 inductive BaseFunction where
@@ -151,6 +174,8 @@ mutual
     | .quote _ => true
     | .call name args =>
       functionName name && arity name args.length && wellFormedArgs arity args
+    | .lambdaApp formals body actuals =>
+      lambdaBinderValid formals body actuals && body.wellFormed arity && wellFormedArgs arity actuals
 
   def Term.wellFormedArgs (arity : String → Nat → Bool) : Arguments → Bool
     | .nil => true
@@ -163,11 +188,13 @@ def Formula.wellFormed (arity : String → Nat → Bool) : Formula → Bool
   | .por lhs rhs => lhs.wellFormed arity && rhs.wellFormed arity
 
 mutual
-  /-- Simultaneous substitution. Replacements are not traversed again. -/
+  /-- Simultaneous substitution. Replacements are used as given, and a lambda's closed
+  body and formal list are preserved while its actual arguments are substituted. -/
   def Term.substitute (sigma : Substitution) : Term → Term
     | .var name => (sigma.lookup name).getD (.var name)
     | .quote value => .quote value
     | .call name args => .call name (substituteArgs sigma args)
+    | .lambdaApp formals body actuals => .lambdaApp formals body (substituteArgs sigma actuals)
 
   def Term.substituteArgs (sigma : Substitution) : Arguments → Arguments
     | .nil => .nil
@@ -184,6 +211,8 @@ mutual
     | .var name => env name
     | .quote value => value
     | .call name args => interpret name (evalArgs interpret env args)
+    | .lambdaApp formals body actuals =>
+      body.eval interpret (bindValues formals (evalArgs interpret env actuals))
 
   def Term.evalArgs (interpret : Interpretation) (env : Valuation) : Arguments → List Object
     | .nil => []
@@ -214,7 +243,7 @@ def baseValue (name : String) (args : Arguments) : Option Object := do
 
 inductive Method where
   | axiom | theorem | propositionalSchema | expansion | contraction
-  | associativity | cut | instantiation | functionalEquality | baseEval
+  | associativity | cut | instantiation | functionalEquality | baseEval | betaReduction
   | unsupported (name : String)
   deriving DecidableEq, Repr
 
@@ -259,6 +288,8 @@ def checkStep (ctx : Context) (method : Method) (result : Formula)
   | .functionalEquality, f, [], none => f.functionalEquality [] []
   | .baseEval, .pequal (.call name args) (.quote value), [], none =>
     ctx.baseEval && decide (baseValue name args = some value)
+  | .betaReduction, .pequal (.lambdaApp formals body actuals) rhs, [], none =>
+    decide (body.substitute (formals.zip actuals.toList) = rhs)
   | _, _, _, _ => false
 
 mutual
