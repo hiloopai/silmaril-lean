@@ -56,3 +56,38 @@ trace behavior are handled by the normalized policy certificate.
 lake build --wfail +Silmaril.Formats.Lemon.Table.Runtime.Normalize.Certificate.Tests \
   +Silmaril.Formats.Lemon.Table.Runtime.Normalize.Certificate.Discovery.Thms
 ```
+
+## Pinned SQLite profiles
+
+The pinned default and extended statements use
+`Pinned.Actions.Default.rows` and `Pinned.Actions.Extended.rows` directly.
+These are the ordered `Key × Action` survivor lists from the source
+precedence certificate. Each is relabeled through a checked bijection
+before normalization. Lean verifies symbol-code equality with the
+emitted snapshot and replays 28 windows per profile, covering 867 default
+and 879 extended logical states. The exact retained counts are 600 and
+611. Both statements target the installed normalized policy inputs.
+[Source precedence](sqlite-lemon-actions.md) · [Pinned normalization](../../Silmaril/Formats/Sqlite/Grammar/Lemon/Normalized/Logical/Thms.lean) · [Emitted bridge](sqlite-lemon-emitted-bridge.md)
+
+The native extractor proposes the state permutations and intermediate
+discovery cursors. The kernel checks both directions of each permutation,
+every row and shift target, the discovery steps, and the final sorted
+prefix and omitted suffix. `default_retained` and `extended_retained` identify
+the C index-to-logical-ID arrays with the exact prefixes computed by the
+formalized tail-elision loop. The regeneration command separately checks
+that the witness files reproduce from the pinned public export. These are
+data and ordering claims at the FindActions and compressed-table boundaries.
+
+The emitted replay bridge gives total runtime query and observation equality
+after translating state numbers to the common logical IDs. The bounded
+source-stream theorem uses that query equality, the policy checks and the
+abstract syntax hooks. The exact sort and truncation describe the pinned
+normalization model. General refinement of the native generator's C
+implementation and byte-for-byte reproduction of generated C are outside
+these Lean theorems. [Emitted replay](sqlite-lemon-emitted-bridge.md) · [Source loop](sqlite-lemon-source-loop.md)
+
+```sh
+lake build --wfail +Silmaril.Formats.Sqlite.Grammar.Lemon.Normalized.Logical.Thms \
+  +Silmaril.Formats.Lemon.Table.Runtime.Normalize.Certificate.Tests
+bash tools/sqlite-lemon/normalized-input.sh --check-order
+```

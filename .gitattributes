@@ -31,3 +31,6 @@ corpus/variants/**/receipt.json diff
 corpus/variants/**/SHA256SUMS diff
 Silmaril/Formats/Sqlite/Grammar/Lemon/Normalized/Default.lean linguist-generated
 Silmaril/Formats/Sqlite/Grammar/Lemon/Normalized/Extended.lean linguist-generated
+Silmaril/Formats/Sqlite/Grammar/Lemon/Normalized/Logical/Default.lean linguist-generated
+Silmaril/Formats/Sqlite/Grammar/Lemon/Normalized/Logical/Extended.lean linguist-generated
+Silmaril/Formats/Sqlite/Grammar/Lemon/Normalized/Logical/*/DiscoveryData.lean linguist-generated
