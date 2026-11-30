@@ -31,9 +31,12 @@ theorem clang_get4 : Verified file clangGet .get4 :=
 theorem clang_put4 : Verified file clangPut .put4 :=
   check_sound (sub_kbytes bytes.wf_true bytes.toByteArray_eq) (by decide +kernel)
 
+theorem clang_eager_relocs : Exe.NoTextRelD file false :=
+  eagerRelocs_sound (sub_kbytes bytes.wf_true bytes.toByteArray_eq) (by decide +kernel)
+
 run_elab do
   let allowed : Array Lean.Name := #[``propext, ``Classical.choice, ``Quot.sound]
-  for declaration in [``clang_get4, ``clang_put4] do
+  for declaration in [``clang_get4, ``clang_put4, ``clang_eager_relocs] do
     let axioms ← Lean.collectAxioms declaration
     for axiomName in axioms do
       unless allowed.contains axiomName do

@@ -1,8 +1,8 @@
 # Checking SQLite x86-64 buffer leaves
 
 The checker proves a big-endian four-byte load and store over Silmaril's
-sequential `X86.Ext` machine. It uses the whole function, from the entry through
-near RET. The compiler and disassembler are outside the proof. [Machine
+sequential `X86.Ext` machine. It checks either a whole function through near RET
+or a region that falls through after the two data-path instructions. The compiler and disassembler are outside the proof. [Machine
 contract](../../Silmaril/X86/BufferLeaf/Defs.lean) · [ELF checker](../../Silmaril/Elf/BufferLeaf/Thms.lean)
 
 | SQLite 3.54.1 ELF | SHA-256 | Result |
@@ -31,17 +31,20 @@ with the compiler's built-in substitutions enabled. [Matrix generator][matrix ge
 - RDI points to four consecutive live bytes. The get rule requires all four
   to be readable and backed. The put rule takes the low 32 bits of RSI and
   requires all four destination bytes to be writable. The destination is
-  disjoint from the function code and the live eight-byte return slot. The
+  disjoint from the checked code and, for the returning function, the live
+  eight-byte return slot. The
   model checks each byte of the span and permits unaligned ordinary MOV and
   RET accesses. This is a sequential model without hardware alignment checks
   or concurrency guarantees.
-- The caller supplies a backed, readable eight-byte slot at RSP holding the
+- A returning function takes a backed, readable eight-byte slot at RSP holding the
   return address in little-endian order. The contract bounds the stack
   increment and proves the resulting RIP and RSP. It ends at the return,
-  before executing an instruction at the saved address.
-- The get rule performs one four-byte data read and one eight-byte RET read.
+  before executing an instruction at the saved address. The inlined region
+  reaches `entry + 4` with RSP unchanged and has no return-slot premise or
+  access.
+- The returning get performs one four-byte data read and one eight-byte RET read.
   It returns the big-endian word in the low 32 bits of RAX and clears its
-  upper bits. Memory and mappings are unchanged. The put rule performs one
+  upper bits. Memory and mappings are unchanged. The returning put performs one
   four-byte store and one eight-byte RET read. It writes the four big-endian
   bytes, preserves every byte outside that span and all mapping metadata, and
   leaves RSI holding the zero-extended swapped word. The complete state
@@ -50,15 +53,17 @@ with the compiler's built-in substitutions enabled. [Matrix generator][matrix ge
   probes internal to `Ext.fetch`. The checked instruction prefixes suffice
   for decoding regardless of the bytes beyond the body. [Machine proof](../../Silmaril/Proofs/X86/BufferLeaf/Sound.lean)
 
-The reused proof reduces the two typed rules to exact instruction slices, then
-runs the existing decoded MOV, BSWAP and RET step lemmas. Every ELF independently
-checks the local `STT_FUNC` record, its name, address and size, and the bytes
+The reused proof runs the decoded MOV and BSWAP step lemmas on the exact
+instruction slices and adds the checked RET step for a returning object.
+Every ELF fixture independently checks the local `STT_FUNC` record, its name, address and size, and the bytes
 mapped by an executable, nonwritable, file-backed PT_LOAD. The checker uses
 `include_bytes` and the sound kernel-bytes reader, with digest checks in the
-replay script. The ELF theorem takes an admissible load bias and a
-consumer-supplied `ElfBind.RoLoaded` mapping. The corpus proof also checks that
-bias zero is admissible. Dynamic loader behavior and compiler correctness are
-outside this contract. [Corpus proofs](../../Silmaril/Elf/Corpus/SqliteBufferLeaves/Thms.lean)
+replay script. The corpus proof checks bias zero and, separately, that the eagerly applied
+modeled RELA and JMPREL writes miss the read-only segments. The Clang replay
+checks the same relocation scope. `Layout.bindObject` takes an admissible load
+bias and an `ElfBind.RoLoaded` mapping. The existing
+`Exe.roLoaded_of_exeLoaded` theorem can supply that mapping from the modeled
+loader and the relocation fact. [Loader bridge](../../Silmaril/Elf/Exe/Thms.lean) [Corpus proofs](../../Silmaril/Elf/Corpus/SqliteBufferLeaves/Thms.lean)
 
 ## Replay and use
 
@@ -81,21 +86,33 @@ include a mutated BSWAP byte, a shifted entry, a wrong rule, and the real GCC
 `-O0` function. [Replay script](../../examples/sqlite-buffer-leaves/replay.sh) ·
 [Clang proof](../../examples/sqlite-buffer-leaves/ClangReplay.lean)
 
-For a closed claim with `bytes` constructed from the artifact, use the following proof script.
+Downstream code uses `Silmaril.X86.BufferLeaf.Object`. It contains the final
+bytes, their entry offset relative to the supplied code anchor, and a RET or
+fallthrough boundary. The complete span starts at that offset. A closed
+fallthrough example needs only the machine header.
 
 ```lean
-exact Silmaril.Elf.BufferLeaf.check_sound
-  (Silmaril.Elf.Staged.Reader.sub_kbytes bytes.wf_true bytes.toByteArray_eq)
-  (by decide +kernel)
+open Silmaril.X86.BufferLeaf
+
+example :
+    ObjectCorrect .get4 ⟨[0x8b, 0x07, 0x0f, 0xc8], 0x20, .fallthrough⟩ :=
+  checkObject_sound (by decide +kernel)
 ```
 
-Apply `Verified.execute` with the runtime mapping and entry hypotheses. A
-byte-only claim uses `Silmaril.X86.BufferLeaf.check_sound (by decide +kernel)`.
+Applying the proof uses `Object.BoundAt` to bind the exact final bytes in
+executable memory at the nonwrapping entry. The object has no file identity,
+ELF symbol or relocation table. Both recipes have only register-relative
+operands. Upstream code that applies a relocation can supply the resulting
+bytes with a binding proof. ELF replay builds the object with `Function.toObject`
+and checks the independent `Layout` evidence. `Elf.BufferLeaf.check_sound`
+combines those checks for the end-to-end fixture, and `Verified.execute`
+connects the fixture to the runtime mapping. [Object checks](../../Silmaril/X86/BufferLeaf/Checks.lean)
+
 The optional IR describes the four-byte data path with byte loads, little-endian
 loads and stores, shifts, OR and BSWAP. Add `exact IR.recipe_sound rule` to
 certify the selected recipe's data result, or `exact IR.shiftOrGet_sound` for
 the normalized load/shift/OR form. These are symbolic bit-vector equalities.
 The ELF and machine checks still discharge layout, permission, control-flow
-and frame obligations. Dispatch uses the typed `Rule` and the two exact ELF encodings. [IR proofs](../../Silmaril/X86/BufferLeaf/IR/Thms.lean)
+and frame obligations. Dispatch uses the typed `Rule` and the exact encodings for the declared boundary. [IR proofs](../../Silmaril/X86/BufferLeaf/IR/Thms.lean)
 
 [matrix generator]: https://github.com/hiloopai/silmaril-lean/tree/a29561a4a16ee37a98e569412a4b8ede52e47793/reports/sqlite/elf-comparison

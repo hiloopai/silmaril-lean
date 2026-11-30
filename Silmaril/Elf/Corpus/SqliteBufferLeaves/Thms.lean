@@ -22,6 +22,10 @@ theorem og_put4 : Verified Og.file Og.put4 .put4 :=
 theorem og_placement_zero : Silmaril.Elf.Link.ElfBind.Placement Og.file 0 :=
   Silmaril.Proofs.Elf.Corpus.SqliteBufferLeaves.og_placement_zero
 
+/-- The eager loader's modeled relocation writes miss the read-only segments. -/
+theorem og_eager_relocs : Silmaril.Elf.Exe.NoTextRelD Og.file false :=
+  Silmaril.Proofs.Elf.Corpus.SqliteBufferLeaves.og_eager_relocs
+
 /-- The unsupported GCC `-O0` body is still tied to its actual symbol and image. -/
 theorem o0_get4_layout : Layout O0.file O0.get4 :=
   Silmaril.Proofs.Elf.Corpus.SqliteBufferLeaves.o0_get4_layout

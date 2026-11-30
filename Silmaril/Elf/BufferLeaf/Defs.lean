@@ -2,14 +2,16 @@ module
 
 public import Silmaril.Elf.Link.ElfBind.Defs
 public import Silmaril.Elf.Check.Defs
+public import Silmaril.Elf.Exe.Defs
 public import Silmaril.X86.BufferLeaf.Defs
 
 /-! # File binding for checked x86-64 buffer leaves
 
 An untrusted row selects a static symbol-table index, supplies its expected
-name, virtual address, and whole body, and chooses a typed rule. The symbol
-reader checks the record and its name. The existing ELF reader checks the
-same address and extent in a file-backed, read-only executable PT_LOAD.
+name, virtual address, and whole body. The symbol reader checks the record
+and its name. The existing ELF reader checks the same address and extent
+in a file-backed, read-only executable PT_LOAD. These checks provide provenance
+for the downstream object obtained by projecting the body bytes.
 -/
 
 @[expose] public section
@@ -18,8 +20,8 @@ namespace Silmaril.Elf.BufferLeaf
 
 open Silmaril.Elf.Link
 open Silmaril.Elf.Link.DynElf (Name Rd blobRead)
-open Silmaril.X86 (Byte Word)
-open Silmaril.X86.BufferLeaf (Rule)
+open Silmaril.X86 (Byte)
+open Silmaril.X86.BufferLeaf (Rule Object ObjectCorrect checkObject)
 open Silmaril.X86.Link (Blob)
 
 /-- One claimed local function and its exact bytes. -/
@@ -28,6 +30,10 @@ structure Function where
   symbolIndex : Nat
   address : Nat
   code : List Byte
+
+/-- A symbol-sized function body has its entry at the start of its bytes. -/
+def Function.toObject (f : Function) : Object :=
+  { bytes := f.code }
 
 /-- Check the selected local STT_FUNC record and its name in the section-linked
 string table. The entry size must equal the length of the supplied code. -/
@@ -53,9 +59,18 @@ def checkLayout (read : Check.Src) (f : Function) : Bool :=
   f.symbolRead.run read == some () &&
     (ElfBind.codeRead f.address f.code.length).run read == some (Blob.valueLE f.code)
 
-/-- Check the file claim and the chosen rule. -/
+/-- Compose upstream layout and downstream object checks for ELF replay. -/
 def check (read : Check.Src) (f : Function) (rule : Rule) : Bool :=
-  checkLayout read f && Silmaril.X86.BufferLeaf.check rule f.code
+  checkLayout read f && checkObject rule f.toObject
+
+/-- Check the eager loader's modeled relocation writes against read-only segments. -/
+def checkEagerRelocs (read : Check.Src) : Bool :=
+  match DynElf.Elf.dynInfo.run read with
+  | none => false
+  | some i =>
+    match (DynElf.Elf.relas i).run read with
+    | none => false
+    | some (a, j) => (a.map (·.off) ++ j.map (·.off)).all (Exe.avoidsRo i.phs)
 
 /-- The symbol and the executable bytes agree with the declared ELF file. -/
 structure Layout (file : Blob) (f : Function) : Prop where
@@ -65,6 +80,6 @@ structure Layout (file : Blob) (f : Function) : Prop where
 /-- File and machine evidence for the given rule. -/
 structure Verified (file : Blob) (f : Function) (rule : Rule) : Prop where
   layout : Layout file f
-  correct : ∀ entry : Word, Silmaril.X86.BufferLeaf.Correct rule entry f.code
+  correct : ObjectCorrect rule f.toObject
 
 end Silmaril.Elf.BufferLeaf

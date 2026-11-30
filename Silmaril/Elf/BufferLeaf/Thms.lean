@@ -8,6 +8,7 @@ import Silmaril.Proofs.Elf.BufferLeaf.Sound
 namespace Silmaril.Elf.BufferLeaf
 
 open Silmaril.Elf.Link
+open Silmaril.Process (Memory)
 open Silmaril.X86 (MState Word)
 open Silmaril.X86.BufferLeaf (Rule Entry Effect)
 open Silmaril.X86.Link (Blob)
@@ -19,6 +20,19 @@ theorem layout_sound {read : Check.Src} {file : Blob} {f : Function}
 theorem check_sound {read : Check.Src} {file : Blob} {f : Function} {rule : Rule}
     (sub : Check.Sub read file) (accepted : check read f rule = true) : Verified file f rule :=
   Silmaril.Proofs.Elf.BufferLeaf.check_sound sub accepted
+
+/-- Recover the upstream relocation fact from the byte-oracle check. -/
+theorem eagerRelocs_sound {read : Check.Src} {file : Blob}
+    (sub : Check.Sub read file) (accepted : checkEagerRelocs read = true) :
+    Exe.NoTextRelD file false :=
+  Silmaril.Proofs.Elf.BufferLeaf.eagerRelocs_sound sub accepted
+
+/-- Turn checked upstream provenance and runtime placement into a downstream binding. -/
+theorem Layout.bindObject {file : Blob} {f : Function} {base : Word} {memory : Memory}
+    (layout : Layout file f) (placement : ElfBind.Placement file base)
+    (loaded : ElfBind.RoLoaded file base memory) :
+    f.toObject.BoundAt (base + BitVec.ofNat 64 f.address) memory :=
+  Silmaril.Proofs.Elf.BufferLeaf.bindObject layout placement loaded
 
 /-- Execute the checked rule from the named entry at any valid load bias
 with its read-only segments mapped as specified by the ELF model. -/

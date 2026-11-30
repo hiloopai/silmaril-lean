@@ -25,6 +25,9 @@ theorem og_placement_zero : ElfBind.Placement Og.file 0 :=
   ElfBind.placement_of_rd (DynElf.Rd.run_mono
     (sub_kbytes Og.bytes.wf_true Og.bytes.toByteArray_eq) _ _ (by decide +kernel))
 
+theorem og_eager_relocs : Silmaril.Elf.Exe.NoTextRelD Og.file false :=
+  eagerRelocs_sound (sub_kbytes Og.bytes.wf_true Og.bytes.toByteArray_eq) (by decide +kernel)
+
 theorem o0_get4_layout : Layout O0.file O0.get4 :=
   layout_sound (sub_kbytes O0.bytes.wf_true O0.bytes.toByteArray_eq) (by decide +kernel)
 

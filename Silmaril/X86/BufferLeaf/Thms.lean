@@ -26,4 +26,9 @@ theorem check_sound {rule : Rule} {entry : Word} {code : List Byte}
     (accepted : check rule code = true) : Correct rule entry code :=
   Silmaril.Proofs.X86.BufferLeaf.check_sound accepted
 
+/-- Check a downstream function or fallthrough region independently of its provenance. -/
+theorem checkObject_sound {rule : Rule} {obj : Object} (accepted : checkObject rule obj = true) :
+    ObjectCorrect rule obj :=
+  Silmaril.Proofs.X86.BufferLeaf.checkObject_sound accepted
+
 end Silmaril.X86.BufferLeaf
