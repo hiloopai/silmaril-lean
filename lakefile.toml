@@ -900,6 +900,11 @@ name = "sqlite-result-parquet-regression"
 srcDir = "tests/formats/sqlite-result-parquet"
 root = "SqliteResultParquet"
 
+[[lean_exe]]
+name = "sqlite-result-text-regression"
+srcDir = "tests/formats/sqlite-result-text"
+root = "SqliteResultText"
+
 [[lean_lib]]
 name = "SqliteCreate"
 srcDir = "tools/sqlite-lean"

@@ -11,6 +11,11 @@ open Silmaril.Relational Silmaril.SQLite.Relational
 open Silmaril.Formats.Arrow
 open Silmaril.Formats.Relational.NamedTable.MixedIpc
 
+/-- Exact admission of SQLite INTEGER or NULL into the signed Int32 slot. -/
+theorem encodeInteger_ok_iff {value : SqlValue} {slot : Option Int32} :
+    encodeInteger value = .ok slot ↔ (slot.map (SqlValue.integer ∘ Int32.toInt64)).getD .null = value :=
+  Proofs.Formats.Sqlite.ResultInterop.encodeInteger_ok_iff
+
 /-- A successfully encoded row recovers both original storage values in order.
 Conversely, every pair meeting the projected nullability encodes from its decoded row. -/
 theorem encodeRow_ok_iff {descriptor : Descriptor} {row : List SqlValue} {pair : Pair} :

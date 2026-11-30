@@ -41,6 +41,10 @@ private theorem integer_encode_decode (slot : Option Int32) :
     encodeInteger ((slot.map (SqlValue.integer ∘ Int32.toInt64)).getD .null) = .ok slot := by
   cases slot <;> simp [encodeInteger]
 
+theorem encodeInteger_ok_iff {value : SqlValue} {slot : Option Int32} :
+    encodeInteger value = .ok slot ↔ (slot.map (SqlValue.integer ∘ Int32.toInt64)).getD .null = value :=
+  ⟨integer_roundTrip, fun h => h ▸ integer_encode_decode slot⟩
+
 private theorem blob_encode_decode (slot : Option (List UInt8)) :
     encodeBlob ((slot.map (SqlValue.blob ∘ List.toByteArray)).getD .null) = .ok slot := by
   cases slot <;> simp [encodeBlob]

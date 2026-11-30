@@ -31,7 +31,8 @@ projection, database writes and SQLite file bytes are outside its contract.
 REAL, TEXT and INTEGER outside Int32 are outside the supported value profile.
 Arrow IPC and Parquet byte admission remain governed by the existing codecs.
 The same descriptor and storage rows also work with [typed UTF-8 CSV and TSV][csv]
-and [mixed Parquet files][parquet].
+and [mixed Parquet files][parquet]. The separate [Int32 and UTF-8 TEXT profile][text]
+uses primitive Arrow Utf8 cells.
 [Mixed named interchange][interchange]
 
 The Lean regression checks both field orders, both integer endpoints and
@@ -56,3 +57,4 @@ lake build --wfail +Silmaril.Formats.Sqlite.ResultInterop.Checks +Silmaril.Forma
 [fixture]: ../../data/parquet-int32-byte-array-file/empty-middle-v2.parquet
 [csv]: sqlite-result-csv.md
 [parquet]: sqlite-result-parquet.md
+[text]: sqlite-result-text.md
