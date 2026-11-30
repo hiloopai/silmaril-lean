@@ -119,6 +119,9 @@ Per-package notes:
   otherwise default options). `sqlite3ext.h` is not read by this build, so it is not in upstream/.
   The licence is the blessing in each file header; `local/COPYRIGHT-sqlite.txt` adds a verbatim excerpt
   of https://sqlite.org/copyright.html.
+* **sqlite-source** -- verbatim `sqlite3.c` from 3.22.0 and 3.40.1 for the source call-graph
+  replay. The source-only package has its own archive pins and file hashes and shares the SQLite
+  blessing. It is outside the ELF build matrix. The replay reads 3.54.1 from `sqlite/upstream/`.
 * **cjson** -- Uses upstream's CMake default flags, written out as gcc commands. `libcjson_utils.so.1` links
   against `libcjson.so.1` (as CMake does). Upstream's plain Makefile would copy cJSON.o into it instead.
 * **jemalloc** -- Built with the shipped configure and make. To avoid build-host detection we pass
