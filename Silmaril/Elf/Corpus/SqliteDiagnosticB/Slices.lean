@@ -1,0 +1,53 @@
+module
+
+public import Silmaril.Elf.LeafBundle.Defs
+
+/-! Exact slices from the Batch B records. Strict replay regenerates this file. -/
+
+@[expose] public section
+
+namespace Silmaril.Elf.Corpus.SqliteDiagnosticB
+open Silmaril.Elf.LeafBundle
+
+def gccArtifact : Artifact :=
+  ⟨"diagnostic-gcc", "3466c1e95e824cda0ac51cd4a350936aae50bcd9d7362e200eb66e4ac35e1f2d", .shared⟩
+
+def absGccSlice : Slice :=
+  ⟨⟨gccArtifact.sha256, 26, 107, 12, 0xf1b0, 0xf1b0, 25⟩,
+    [0x89, 0xf8, 0x85, 0xff, 0x79, 0x12, 0x89, 0xfa, 0xb8, 0xff, 0xff, 0xff, 0x7f, 0xf7, 0xda, 0x81, 0xff, 0x00, 0x00, 0x00, 0x80, 0x0f, 0x45, 0xc2, 0xc3], false⟩
+def absGccObject := absGccSlice.functionObject
+example : absGccSlice.check gccArtifact = true := by decide
+
+def hexGccSlice : Slice :=
+  ⟨⟨gccArtifact.sha256, 26, 102, 12, 0xf160, 0xf160, 17⟩,
+    [0x89, 0xf8, 0xc1, 0xf8, 0x06, 0x83, 0xe0, 0x01, 0x8d, 0x04, 0xc0, 0x01, 0xf8, 0x83, 0xe0, 0x0f, 0xc3], false⟩
+def hexGccObject := hexGccSlice.functionObject
+example : hexGccSlice.check gccArtifact = true := by decide
+
+def walGccSlice : Slice :=
+  ⟨⟨gccArtifact.sha256, 26, 214, 12, 0x10770, 0x10770, 17⟩,
+    [0x8d, 0x87, 0x00, 0x10, 0x00, 0x00, 0x48, 0x2d, 0xdf, 0x0f, 0x00, 0x00, 0x48, 0xc1, 0xe8, 0x0c, 0xc3], false⟩
+def walGccObject := walGccSlice.functionObject
+example : walGccSlice.check gccArtifact = true := by decide
+
+def clangArtifact : Artifact :=
+  ⟨"diagnostic-clang", "c4e727fbbcf703cf10bbcf9a0a1f4c65c749d4e234c8b6ec03f7edef69a96d5f", .shared⟩
+
+def absClangSlice : Slice :=
+  ⟨⟨clangArtifact.sha256, 26, 839, 12, 0x2bfa0, 0x2bfa0, 18⟩,
+    [0x89, 0xf9, 0xf7, 0xd9, 0xb8, 0xff, 0xff, 0xff, 0x7f, 0x0f, 0x41, 0xc1, 0x85, 0xff, 0x0f, 0x49, 0xc7, 0xc3], false⟩
+def absClangObject := absClangSlice.functionObject
+example : absClangSlice.check clangArtifact = true := by decide
+
+def hexClangSlice : Slice :=
+  ⟨⟨clangArtifact.sha256, 26, 524, 12, 0x48e10, 0x48e10, 16⟩,
+    [0x89, 0xf8, 0xc1, 0xe0, 0x19, 0xc1, 0xf8, 0x1f, 0x83, 0xe0, 0x09, 0x01, 0xf8, 0x24, 0x0f, 0xc3], false⟩
+def hexClangObject := hexClangSlice.functionObject
+example : hexClangSlice.check clangArtifact = true := by decide
+
+def walClangSlice : Slice :=
+  ⟨⟨clangArtifact.sha256, 26, 740, 12, 0x25d60, 0x25d60, 24⟩,
+    [0x8d, 0x8f, 0x00, 0x10, 0x00, 0x00, 0x48, 0xb8, 0x21, 0xf0, 0xff, 0xff, 0xff, 0x0f, 0x00, 0x00, 0x48, 0x01, 0xc8, 0x48, 0xc1, 0xe8, 0x0c, 0xc3], false⟩
+def walClangObject := walClangSlice.functionObject
+example : walClangSlice.check clangArtifact = true := by decide
+end Silmaril.Elf.Corpus.SqliteDiagnosticB

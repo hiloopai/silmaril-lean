@@ -1,0 +1,240 @@
+{
+  "abi": "SysV AMD64",
+  "audit": "44cd86269f54efd2f34fc014b0ca02d03bee5c31",
+  "profiles": {
+    "diagnostic-clang": {
+      "jsonHexToIntAlias": {
+        "bodyHex": "89f8c1e019c1f81f83e00901f8240fc3",
+        "coverage": 0,
+        "extent": {
+          "address": 318432,
+          "fileOffset": 318432,
+          "sectionIndex": 12,
+          "sha256": "c4e727fbbcf703cf10bbcf9a0a1f4c65c749d4e234c8b6ec03f7edef69a96d5f",
+          "size": 16,
+          "symbolIndex": 1326,
+          "symbolTable": 26
+        },
+        "hasRelocation": false,
+        "relationship": "same-body",
+        "stream": [
+          "mov eax,edi",
+          "shl eax,0x19",
+          "sar eax,0x1f",
+          "and eax,0x9",
+          "add eax,edi",
+          "and al,0xf",
+          "ret"
+        ]
+      },
+      "profile": {
+        "counts": [
+          2603,
+          2597,
+          43,
+          8,
+          2552,
+          0
+        ],
+        "path": "no-inline/clang-19.so",
+        "recipe": "Clang -O2 -fno-inline, diagnostic",
+        "sha256": "c4e727fbbcf703cf10bbcf9a0a1f4c65c749d4e234c8b6ec03f7edef69a96d5f",
+        "vendored": false,
+        "version": "3.54.1"
+      },
+      "rows": {
+        "sqlite3AbsInt32": {
+          "bodyHex": "89f9f7d9b8ffffff7f0f41c185ff0f49c7c3",
+          "extent": {
+            "address": 180128,
+            "fileOffset": 180128,
+            "sectionIndex": 12,
+            "sha256": "c4e727fbbcf703cf10bbcf9a0a1f4c65c749d4e234c8b6ec03f7edef69a96d5f",
+            "size": 18,
+            "symbolIndex": 839,
+            "symbolTable": 26
+          },
+          "hasRelocation": false,
+          "maxRetirements": 7,
+          "spec": "abs32",
+          "stream": [
+            "mov ecx,edi",
+            "neg ecx",
+            "mov eax,0x7fffffff",
+            "cmovno eax,ecx",
+            "test edi,edi",
+            "cmovns eax,edi",
+            "ret"
+          ],
+          "theorem": "absClang"
+        },
+        "sqlite3HexToInt": {
+          "bodyHex": "89f8c1e019c1f81f83e00901f8240fc3",
+          "extent": {
+            "address": 298512,
+            "fileOffset": 298512,
+            "sectionIndex": 12,
+            "sha256": "c4e727fbbcf703cf10bbcf9a0a1f4c65c749d4e234c8b6ec03f7edef69a96d5f",
+            "size": 16,
+            "symbolIndex": 524,
+            "symbolTable": 26
+          },
+          "hasRelocation": false,
+          "maxRetirements": 7,
+          "spec": "hexDigit",
+          "stream": [
+            "mov eax,edi",
+            "shl eax,0x19",
+            "sar eax,0x1f",
+            "and eax,0x9",
+            "add eax,edi",
+            "and al,0xf",
+            "ret"
+          ],
+          "theorem": "hexClang"
+        },
+        "walFramePage": {
+          "bodyHex": "8d8f0010000048b821f0ffffff0f00004801c848c1e80cc3",
+          "extent": {
+            "address": 154976,
+            "fileOffset": 154976,
+            "sectionIndex": 12,
+            "sha256": "c4e727fbbcf703cf10bbcf9a0a1f4c65c749d4e234c8b6ec03f7edef69a96d5f",
+            "size": 24,
+            "symbolIndex": 740,
+            "symbolTable": 26
+          },
+          "hasRelocation": false,
+          "maxRetirements": 5,
+          "spec": "framePage",
+          "stream": [
+            "lea ecx,[rdi+0x1000]",
+            "movabs rax,0xffffffff021",
+            "add rax,rcx",
+            "shr rax,0xc",
+            "ret"
+          ],
+          "theorem": "walClang"
+        }
+      }
+    },
+    "diagnostic-gcc": {
+      "jsonHexToIntAlias": {
+        "bodyHex": "89f8c1f80683e0018d04c001f883e00fc3",
+        "coverage": 0,
+        "extent": {
+          "address": 61792,
+          "fileOffset": 61792,
+          "sectionIndex": 12,
+          "sha256": "3466c1e95e824cda0ac51cd4a350936aae50bcd9d7362e200eb66e4ac35e1f2d",
+          "size": 17,
+          "symbolIndex": 103,
+          "symbolTable": 26
+        },
+        "hasRelocation": false,
+        "relationship": "same-extent",
+        "stream": [
+          "mov eax,edi",
+          "sar eax,0x6",
+          "and eax,0x1",
+          "lea eax,[rax+rax*8]",
+          "add eax,edi",
+          "and eax,0xf",
+          "ret"
+        ]
+      },
+      "profile": {
+        "counts": [
+          2612,
+          2597,
+          75,
+          9,
+          2528,
+          0
+        ],
+        "path": "no-inline/gcc.so",
+        "recipe": "GCC -O2 -fno-inline, diagnostic",
+        "sha256": "3466c1e95e824cda0ac51cd4a350936aae50bcd9d7362e200eb66e4ac35e1f2d",
+        "vendored": false,
+        "version": "3.54.1"
+      },
+      "rows": {
+        "sqlite3AbsInt32": {
+          "bodyHex": "89f885ff791289fab8ffffff7ff7da81ff000000800f45c2c3",
+          "extent": {
+            "address": 61872,
+            "fileOffset": 61872,
+            "sectionIndex": 12,
+            "sha256": "3466c1e95e824cda0ac51cd4a350936aae50bcd9d7362e200eb66e4ac35e1f2d",
+            "size": 25,
+            "symbolIndex": 107,
+            "symbolTable": 26
+          },
+          "hasRelocation": false,
+          "maxRetirements": 9,
+          "spec": "abs32",
+          "stream": [
+            "mov eax,edi",
+            "test edi,edi",
+            "jns -> instruction 8",
+            "mov edx,edi",
+            "mov eax,0x7fffffff",
+            "neg edx",
+            "cmp edi,0x80000000",
+            "cmovne eax,edx",
+            "ret"
+          ],
+          "theorem": "absGcc"
+        },
+        "sqlite3HexToInt": {
+          "bodyHex": "89f8c1f80683e0018d04c001f883e00fc3",
+          "extent": {
+            "address": 61792,
+            "fileOffset": 61792,
+            "sectionIndex": 12,
+            "sha256": "3466c1e95e824cda0ac51cd4a350936aae50bcd9d7362e200eb66e4ac35e1f2d",
+            "size": 17,
+            "symbolIndex": 102,
+            "symbolTable": 26
+          },
+          "hasRelocation": false,
+          "maxRetirements": 7,
+          "spec": "hexDigit",
+          "stream": [
+            "mov eax,edi",
+            "sar eax,0x6",
+            "and eax,0x1",
+            "lea eax,[rax+rax*8]",
+            "add eax,edi",
+            "and eax,0xf",
+            "ret"
+          ],
+          "theorem": "hexGcc"
+        },
+        "walFramePage": {
+          "bodyHex": "8d8700100000482ddf0f000048c1e80cc3",
+          "extent": {
+            "address": 67440,
+            "fileOffset": 67440,
+            "sectionIndex": 12,
+            "sha256": "3466c1e95e824cda0ac51cd4a350936aae50bcd9d7362e200eb66e4ac35e1f2d",
+            "size": 17,
+            "symbolIndex": 214,
+            "symbolTable": 26
+          },
+          "hasRelocation": false,
+          "maxRetirements": 4,
+          "spec": "framePage",
+          "stream": [
+            "lea eax,[rdi+0x1000]",
+            "sub rax,0xfdf",
+            "shr rax,0xc",
+            "ret"
+          ],
+          "theorem": "walGcc"
+        }
+      }
+    }
+  },
+  "schema": 1
+}
