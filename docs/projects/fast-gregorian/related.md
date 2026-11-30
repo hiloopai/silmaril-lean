@@ -14,9 +14,9 @@ The article URLs and downloaded HTML hashes are in the [source manifest](sources
 | [Fast Leap Year](https://www.benjoffe.com/fast-leap-year) | Article, Hüffner original and comparator sources retrieved | Predicate refinements planned |
 | [Fast Ordinal Date](https://www.benjoffe.com/fast-ordinal-date) | Draft retrieved, including the printed cutoff discrepancy | Corrected ordinal-to-month/day slice planned. Ordinal-from-day is a later slice |
 | [Fast Day of Week](https://www.benjoffe.com/fast-day-of-week) | Article and generated 280-function C++ header retrieved | Refinements against existing `DayIndex.weekday` planned |
-| [Fast Time of Day](https://www.benjoffe.com/fast-time-of-day) | Article, Neri comparator and Consroe original retrieved | Ordinary decomposition planned. Subsecond and leap variants are follow-ups |
+| [Fast Time of Day](https://www.benjoffe.com/fast-time-of-day) | Article, Neri comparator and Consroe original retrieved | [Whole seconds, local extra second, milliseconds, nanoseconds and Consroe](time-of-day.md) |
 | [Faster Floor Division](https://www.benjoffe.com/fast-floordiv) | Article and reusable implementation retrieved | Fixed `/86400` planned. General builder is a follow-up |
-| [Fast Easter](https://www.benjoffe.com/fast-easter) | Article and computus variants retrieved | Gregorian computus follow-up |
+| [Fast Easter](https://www.benjoffe.com/fast-easter) | Article and computus variants retrieved | [Gregorian computus and source refinements](easter.md) |
 | [Smoital](https://www.benjoffe.com/smoitus), [Weekle](https://www.benjoffe.com/weekle) | Smoital article and public paper retrieved. Weekle returned a JavaScript app shell | Adjacent material, outside this proof plan |
 
 ## Ordinal dates
@@ -50,6 +50,8 @@ Day count → weekday. With Unix day zero, Sunday-zero is `(d+4)%7` and ISO Mond
 The site says 8/16/32-bit profiles are exhaustively tested on stated ranges, and large 64-bit profiles sample four chunks. For Lean, use the listed shift/multiplier and precise signed observation, reduce by the seven residue classes and prove extremal inequalities. LLVM and WebKit use the widened weekday path. Jiff adopts a narrow path within its library range. Zig and Elixir have distinct adopted sources. The [source manifest](sources.tsv) records the linked implementation pins. [Testing and variants](https://www.benjoffe.com/fast-day-of-week#fn) · [Adoptions](https://www.benjoffe.com/fast-day-of-week#implementations)
 
 ## Time-of-day article (2026-09-07, Consroe update 2026-09-18)
+
+The [formalized source contracts](time-of-day.md) give the checked ranges, discrepancies and replay command.
 
 This splits a **nonnegative** elapsed count since nominal midnight into hours/minutes/seconds, or a subsecond tuple. Ordinary civil domain is `[0,86399]` seconds, with hours 0–23. A larger claimed exact interval means an elapsed duration with possibly larger hour, so check it against a duration decomposition specification. It has no Gregorian year field or Unix epoch until composed with a day split. Bounds below are source claims unless a specific probe is stated. [Article](https://www.benjoffe.com/fast-time-of-day) · [C++ functions](https://github.com/benjoffe/fast-world-calendars/blob/41eb0be7a1a73cea512241c0a3a776ffe72bf720/time/algorithms/benjoffe.hpp) · [Test driver](https://github.com/benjoffe/fast-world-calendars/blob/41eb0be7a1a73cea512241c0a3a776ffe72bf720/time/time_test.cpp)
 

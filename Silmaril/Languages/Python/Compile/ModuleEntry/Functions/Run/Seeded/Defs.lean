@@ -99,6 +99,10 @@ def legacyTextSeed (placement : SeedPlacement) : Namespace :=
   let seed := legacyBoolIsinstanceSeed placement
   { seed with builtins := ("str", .builtin .str) :: seed.builtins }
 
+/-- Supply the exact stock class without changing either fixed seed projection. -/
+def stockObjectSeed (space : Namespace) : Namespace :=
+  { space with builtins := ("object", .stockObjectClass) :: space.builtins }
+
 def lowerCallOperand : Core.Module.Functions.Operand → Core.Module.SeededCall.Operand 0
   | .readGlobal name => .global name
   | .intDivMod op numerator divisor => .intDivMod op numerator divisor
@@ -170,7 +174,7 @@ def truth (value : Value) (heap : Heap := .empty) : Bool :=
   | .text value => value.truth
   | .none => false
   | .listObject object => !object.contents.isEmpty
-  | .exceptionClass _ | .exceptionInstance _ | .helper _ | .builtin _ => true
+  | .exceptionClass _ | .exceptionInstance _ | .helper _ | .builtin _ | .stockObjectClass | .stockObject _ => true
   | .function closure => (Core.Closure.Value.function closure).truth heap
   | .returnedTuple items => !items.isEmpty
   | .tupleObject object => !object.contents.isEmpty
@@ -230,6 +234,8 @@ def ordinaryValue? : Value → Option Core.Closure.Value
   | .tupleObject object => some (.tupleObject object)
   | .dictionary object => some (.dictionary object)
   | .dictionaryData entries => some (.dictionaryData entries)
+  | .stockObjectClass => some .stockObjectClass
+  | .stockObject identity => some (.stockObject identity)
   | .exceptionClass .exception => some .stockException
   | .exceptionInstance value => some (.exceptionInstance value)
   | .exceptionClass _ | .helper _ | .builtin _ | .listObject _ => none
@@ -247,6 +253,8 @@ def seededValue : Core.Closure.Value → Value
   | .tupleObject object => .tupleObject object
   | .dictionary object => .dictionary object
   | .dictionaryData entries => .dictionaryData entries
+  | .stockObjectClass => .stockObjectClass
+  | .stockObject identity => .stockObject identity
 
 def callbackSession (space : Namespace) (heap : Heap) : Core.Module.Functions.Session :=
   ⟨fun name => (space.lookupGlobal name).bind ordinaryValue?, heap, .empty⟩
@@ -352,6 +360,9 @@ def invokeDescriptor (heap : Heap) (callee : Value) (arguments : List Value) : C
   | .builtin .tuple, [.text text] =>
     let (value, reached) := heap.materializeFreshTuple (text.singletons.map .text)
     (⟨.ok (seededValue value), none⟩, reached)
+  | .stockObjectClass, values =>
+    let (result, reached) := heap.callStockObject values.length
+    (⟨(result.map seededValue).mapError (.raised ∘ .runtime), none⟩, reached)
   | .helper .assertEqual, [.dictionary left, .dictionary right] =>
     (⟨Core.Module.SeededCall.assertDictionaryEqual heap left right, none⟩, heap)
   | _, _ => (Core.Module.SeededCall.invokeObserved callee arguments, heap)
@@ -406,7 +417,8 @@ def observeFactory (space : Namespace) (state : Core.Closure.Executor.State) :
   | .finished heap (.ok (.float64 _)) | .finished heap (.ok (.exceptionClass _))
   | .finished heap (.ok (.exceptionInstance _))
   | .finished heap (.ok (.text _)) | .finished heap (.ok (.tuple _)) | .finished heap (.ok (.tupleObject _))
-  | .finished heap (.ok (.dictionary _)) | .finished heap (.ok (.dictionaryData _)) =>
+  | .finished heap (.ok (.dictionary _)) | .finished heap (.ok (.dictionaryData _))
+  | .finished heap (.ok .stockObjectClass) | .finished heap (.ok (.stockObject _)) =>
     (.ok ⟨.error .unsupported, none⟩, heap)
   | _ => observeDirectCall space state
 
@@ -645,7 +657,8 @@ def readSequenceLength (space : Namespace) (length : Nat) : Except Failure Int :
   | none => .error (.raised (.runtime (.nameError "len")))
   | some (.builtin .len) => .ok (Int.ofNat length)
   | some (.int _) | some (.bool _) | some (.float64 _) | some (.text _) | some .none | some (.returnedTuple _)
-  | some (.tupleObject _) | some (.exceptionInstance _) | some (.dictionary _) | some (.dictionaryData _) =>
+  | some (.tupleObject _) | some (.exceptionInstance _) | some (.dictionary _) | some (.dictionaryData _)
+  | some (.stockObject _) =>
     .error (.raised (.runtime .notCallable))
   | some _ => .error .unsupported
 
@@ -724,7 +737,7 @@ def constructList (space : Namespace) (heap : ListHeap) (argument : ListConstruc
       let (object, updated) := reached.allocate contents
       (.ok object, updated)
     | .int _ | .bool _ | .float64 _ | .text _ | .none | .listObject _ | .returnedTuple _
-    | .tupleObject _ | .exceptionInstance _ | .dictionary _ | .dictionaryData _ =>
+    | .tupleObject _ | .exceptionInstance _ | .dictionary _ | .dictionaryData _ | .stockObject _ =>
       (.error (.raised (.runtime .notCallable)), reached)
     | _ => (.error .unsupported, reached)
 
@@ -765,8 +778,8 @@ def tupleBinding (space : Namespace) : Option Core.Module.TupleDispatch.TypeBind
     | .builtin .tuple => .stockTuple
     | .none => .noneValue
     | .int _ | .bool _ | .float64 _ | .text _ | .returnedTuple _ | .listObject _
-    | .tupleObject _ | .exceptionInstance _ | .dictionary _ | .dictionaryData _ => .nonCallable
-    | .exceptionClass _ | .helper _ | .builtin _ | .function _ => .outsideProfile
+    | .tupleObject _ | .exceptionInstance _ | .dictionary _ | .dictionaryData _ | .stockObject _ => .nonCallable
+    | .exceptionClass _ | .helper _ | .builtin _ | .function _ | .stockObjectClass => .outsideProfile
 
 def tupleLookup (space : Namespace) : TupleChain.Lookup :=
   ⟨fun _ => tupleBinding space, fun name =>
@@ -885,7 +898,7 @@ def ModuleFailure.isPythonError : ModuleFailure → Bool
 def raiseValue : Value → ExceptionalTry.RaiseValue
   | .exceptionClass kind => .stockClass kind
   | .exceptionInstance value => .exceptionInstance value
-  | .helper _ | .builtin _ | .function _ => .otherCallable
+  | .helper _ | .builtin _ | .function _ | .stockObjectClass => .otherCallable
   | _ => .nonCallable
 
 def raiseText? : Value → Option Core.Text

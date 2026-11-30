@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>P10 wiki evidence, verified in the browser</title>
+<style>
+  :root { color-scheme: light dark; --fg: #1d1f23; --muted: #5d636e; --bg: #fff; --line: #d9dce1;
+    --ok: #146c2e; --ok-bg: #e5f4e8; --bad: #a4161a; --bad-bg: #fbe7e7; --warn: #7a5200; }
+  @media (prefers-color-scheme: dark) { :root { --fg: #e6e8eb; --muted: #9aa1ab; --bg: #16181c;
+    --line: #343840; --ok: #6fd08c; --ok-bg: #173523; --bad: #ff8a8a; --bad-bg: #3d1a1c; --warn: #f0c060; } }
+  body { font: 14px/1.45 system-ui, sans-serif; color: var(--fg); background: var(--bg);
+    margin: 0 auto; padding: 16px 20px 32px; max-width: 1280px; }
+  h1 { font-size: 20px; margin: 0 0 8px; }
+  h2 { font-size: 16px; margin: 22px 0 6px; }
+  .cid, td.nw { white-space: nowrap; }
+  code, .cid { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; }
+  #banner { padding: 10px 14px; border-radius: 6px; font-weight: 600; font-size: 16px; }
+  #banner.ok { color: var(--ok); background: var(--ok-bg); }
+  #banner.bad { color: var(--bad); background: var(--bad-bg); }
+  #banner.run { color: var(--muted); border: 1px dashed var(--line); }
+  #summary { margin: 8px 0 0; padding: 0; list-style: none; }
+  #summary li { margin: 2px 0; }
+  .wrap { overflow-x: auto; }
+  table { border-collapse: collapse; width: 100%; font-size: 13px; }
+  th, td { border-bottom: 1px solid var(--line); padding: 4px 8px; text-align: left; vertical-align: top; }
+  th { font-weight: 600; color: var(--muted); white-space: nowrap; }
+  td.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .ok { color: var(--ok); } .bad { color: var(--bad); } .warn { color: var(--warn); }
+  .muted { color: var(--muted); }
+  details { margin: 10px 0; } summary { cursor: pointer; font-weight: 600; }
+  pre { white-space: pre-wrap; word-break: break-all; font-size: 12px; }
+  footer { margin-top: 18px; color: var(--muted); font-size: 12px; }
+</style>
+</head>
+<body>
+<h1>P10 wiki evidence, verified in this browser</h1>
+<div id="banner" class="run">Fetching blocks…</div>
+<ul id="summary"></ul>
+<h2>Checks: signed outcome, replayed admission, browser re-execution</h2>
+<div class="wrap"><table id="checks"><thead><tr>
+  <th>Snapshot</th><th>Claim alias</th><th>Sentence</th><th>Theory</th><th>Witness</th><th>Epoch</th>
+  <th>Signed outcome</th><th>Admission (replay)</th><th>Browser re-execution</th><th>Check ms (+instantiate)</th>
+</tr></thead><tbody></tbody></table></div>
+<h2>Malicious checker upgrade</h2>
+<p id="upgrade-lead" class="muted"></p>
+<div class="wrap"><table id="upgrade"><thead><tr>
+  <th>Epoch</th><th>Role</th><th>Checker code</th><th>Witness</th><th>Browser outcome</th><th>Check ms (+instantiate)</th>
+</tr></thead><tbody></tbody></table></div>
+<div id="details"></div>
+<footer>
+  The page trusts only the anchors pinned in <code>app.js</code>, its own code and
+  <code>wiki_web.wasm</code>. Blocks and <code>evidence.json</code> come from an untrusted server;
+  <code>evidence.json</code> is only a bounded set of CIDs to fetch. Discovery is bounded: bodies are
+  streamed under per-block and aggregate byte limits, the blocks requested and the fetches in flight
+  are capped, and a block's links are followed only after its bytes authenticate. Each re-execution
+  runs in a Web Worker with the checker's memory capped at 1 GiB (as in wiki-host) and is terminated
+  after a wall-clock limit with no verdict; browsers have no fuel metering, so that bound is time,
+  not the native host's deterministic fuel. This is fixture evidence, not a soundness proof.
+  Re-run with <code>?corrupt=&lt;cid&gt;</code> to flip one byte of one block before verification.
+</footer>
+<script src="app.js"></script>
+</body>
+</html>

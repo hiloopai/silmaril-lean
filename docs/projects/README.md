@@ -25,6 +25,7 @@
 | Compiler foundations | Semantic contracts, passes, checked transformations, translations and compiler categories | [Compiler APIs](compilers.md) |
 | Logics and institutions | HOL, Metamath, ZF/ZFC, arithmetic, proof translations and Hets-style development graphs | [Logic](logic.md) |
 | Lambda calculi | Eight cube corners, STLC categorical semantics, System F/Fω parametricity and institution graphs | [Lambda cube](lambda-cube.md) |
+| Duoidal calculus | Typed equations and directed refinement, Pos-enriched soundness, and a certified noninvertible interchange | [Duoidal calculus](duoidal-calculus.md) |
 | Finite concurrent traces | Swap congruence, trace monoid, saturated word languages, renamings and synchronization observations | [Concurrent traces](concurrent-traces.md) |
 | Multicore VM | Current-thread transitions, exact finite schedule correspondence, and an executable register machine with spawn | [Multicore VM](multicore-vm.md) |
 | Stream languages | Finite-or-infinite words and ∞-languages over Mathlib's `Language` and CSLib's `ωLanguage`; chunk streams with empty chunks, their unique limits, progress, rechunking and the relation to `ωSequence.flatten`; safety and liveness verdicts of chunk-boundary monitors | [Stream languages](stream-languages.md) |
@@ -52,6 +53,7 @@
 | Silmaril projects | Records for artifacts, values, problems and the problem DAG; format adapters and shapes; the `sil project` CLI (check, SQLite, explorer) | [Silmaril projects](silmaril-projects.md) |
 | SQLite virtual tables | Read-only planning, cursor lifecycle, checked omit and ordering claims, and a proved integer query with a pinned native comparison | [SQLite virtual tables](sqlite-virtual-tables.md) |
 | SQLite architecture | Checked graph of the upstream figure and public contracts for the bounded compiler, VM, backend and accessories | [Architecture](sqlite-track-e/architecture.md) · [Coverage](sqlite-track-e/coverage-v1.md) |
+| SQLite Lemon parser | Typed grammar reader, logical and packed tables, fixed-depth runtime contracts and a bounded push checker with native SQLite differentials | [SQLite Lemon parser](sqlite-lemon.md) · [Runtime and ELF contract](lemon-runtime.md) |
 | SQLite tables over numbered pages | Typed table and database representations over fixed-size page arrays, ordered replay and trace projection laws | [SQLite page database](sqlite-page-database.md) |
 | SQLite VFS-file read | Typed `xRead` request and handler law; verified dispatch at one call site in the pinned x86-64 SQLite ELF | [SQLite VFS-file read](sqlite-vfs-read.md) |
 | SQLite file control | Source-derived Lean port of one locked VFS forwarding branch, with trace refinement and a pinned C probe | [SQLite file control](sqlite-control.md) |

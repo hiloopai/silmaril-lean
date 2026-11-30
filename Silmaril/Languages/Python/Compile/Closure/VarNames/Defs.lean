@@ -25,6 +25,7 @@ def readSlots? {layout : Layout} : Body.Expr layout → Option (List (Fin layout
 
 def valueSlots? {layout : Layout} : Body.Expr layout → Option (List (Fin layout.locals))
   | .integer _ | .none => some []
+  | .readStockClass receiver => readSlots? receiver
   | value => readSlots? value
 
 /-- Collect fast-local indices in emission order within one checked block.
@@ -33,10 +34,13 @@ def emittedSlots? {layout : Layout} : Link.Code layout → Option (List (Fin lay
   | .ret value => valueSlots? value
   | .returnClosure .. => none
   | .assert (.eqInt receiver _) next
-  | .assertCodeNames receiver _ next
-  | .discardCall receiver next => do
+  | .assertCodeNames receiver _ next => do
     let reads ← readSlots? receiver
     return reads ++ (← emittedSlots? next)
+  | .discardCall callee arguments next => do
+    let function ← readSlots? callee
+    let operands ← arguments.mapM valueSlots?
+    return function ++ operands.flatten ++ (← emittedSlots? next)
   | .assign (.local slot) value next => do
     let reads ← valueSlots? value
     return reads ++ (slot :: (← emittedSlots? next))

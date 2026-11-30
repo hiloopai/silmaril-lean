@@ -1,0 +1,50 @@
+{
+  "lexicon": 1,
+  "id": "inc.compsci.covalence.meta.judgment",
+  "defs": {
+    "main": {
+      "type": "object",
+      "description": "A meta-level judgment at a fixed stratum.",
+      "required": [
+        "stratum",
+        "context",
+        "conclusion"
+      ],
+      "properties": {
+        "stratum": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "context": {
+          "type": "union",
+          "closed": true,
+          "refs": [
+            "inc.compsci.covalence.meta.prop#atom",
+            "inc.compsci.covalence.meta.prop#conj",
+            "inc.compsci.covalence.meta.prop#disj",
+            "inc.compsci.covalence.meta.prop#imp",
+            "inc.compsci.covalence.meta.prop#bottom",
+            "inc.compsci.covalence.meta.prop#ref"
+          ]
+        },
+        "conclusion": {
+          "type": "union",
+          "closed": true,
+          "refs": [
+            "inc.compsci.covalence.meta.prop#atom",
+            "inc.compsci.covalence.meta.prop#conj",
+            "inc.compsci.covalence.meta.prop#disj",
+            "inc.compsci.covalence.meta.prop#imp",
+            "inc.compsci.covalence.meta.prop#bottom",
+            "inc.compsci.covalence.meta.prop#ref"
+          ]
+        },
+        "meta": {
+          "type": "ref",
+          "ref": "inc.compsci.covalence.defs#metadata",
+          "description": "Semantically neutral metadata; never affects meaning."
+        }
+      }
+    }
+  }
+}

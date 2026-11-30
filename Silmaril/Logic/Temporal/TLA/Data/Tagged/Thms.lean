@@ -54,6 +54,10 @@ theorem Value.asSet_eq_some {v : Value.{u}} {s : SetData.{u}} :
 theorem Value.not_mem_of_asSet_none {x s : Value.{u}} (h : s.asSet = none) : ¬ x.mem s :=
   fun ⟨_, ht, _⟩ => Option.some_ne_none _ ((asSet_eq_some.mpr ht).symm.trans h)
 
+@[simp] theorem SetData.mem_union {s t : SetData.{u}} {x : Value.{u}} :
+    (s.union t).mem x ↔ s.mem x ∨ t.mem x :=
+  ZFSet.mem_union
+
 theorem SetData.exists_not_mem (s : SetData.{u}) : ∃ x, ¬ s.mem x :=
   ⟨⟨s.codes⟩, ZFSet.mem_irrefl _⟩
 

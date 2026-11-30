@@ -184,9 +184,4 @@ theorem project_agrees (schema : Schema) (options : PartitionPath.Options)
   | error => simp [project, Heterogeneous.read, checked, Except.map]
   | ok _ => simp [project, Heterogeneous.read, checked, Except.map, ParquetScan.assemble_scan]
 
-theorem project_counts {schema : Schema} (p : Scan.Projection schema.output) (trace : Trace schema) :
-    (trace.scan p (fun _ => some true)).batches.map (·.rowCount) = trace.batches.map (·.rowCount) := by
-  simp [Arrow.Events.Trace.scan, Scan.Projection.scan, Scan.select, List.map_map, Function.comp_def,
-    Scan.Projection.project, AlignedColumns.ofRows]
-
 end Silmaril.Proofs.Formats.Hive.Manifest.ParquetSnapshot.Heterogeneous

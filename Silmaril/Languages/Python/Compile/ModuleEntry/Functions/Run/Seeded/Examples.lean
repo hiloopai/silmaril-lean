@@ -278,4 +278,61 @@ private def handlerTargetEvidence (abrupt : Bool) : Bool := Id.run do
 #guard handlerTargetEvidence false
 #guard handlerTargetEvidence true
 
+private def moduleRaiseEvidence : Bool := Id.run do
+  let source : Source.Module := ⟨[
+    .assign "s" (.integer 1),
+    .raise_ (some (.name "TypeError")) none,
+    .assign "late" (.integer 2)]⟩
+  let .ok compiled := Run.compile source | return false
+  let error : Core.Closure.RuntimeError := .raisedInstance (.empty .typeError)
+  let ordinarySeed := (Run.seed .empty).bindGlobal "TypeError" (.exceptionClass .typeError)
+  let (events, state) := Run.runPrefix compiled.table 10 (.ready ordinarySeed compiled.instructions)
+  let .finished ordinary completion := state | return false
+  let space : Namespace := ⟨[], [("TypeError", .exceptionClass .typeError)]⟩
+  let seeded := run space compiled
+  let missing := run .empty compiled
+  return events.isEmpty && completion == .raised error &&
+    (ordinary.globals "s").map seededValue == some (.int 1) && (ordinary.globals "late").isNone &&
+    seeded.completion == .error (.raised (.runtime error)) &&
+    seeded.residual.moduleGlobals == [("s", .int 1)] && seeded.residual.builtins == space.builtins &&
+    seeded.calls.isEmpty && missing.residual.moduleGlobals == [("s", .int 1)] &&
+    missing.completion == .error (.raised (.runtime (.nameError "TypeError"))) && missing.calls.isEmpty
+
+#guard moduleRaiseEvidence
+
+private def discardedPositionalCallEvidence : Bool := Id.run do
+  let fn name parameters body := Source.Stmt.functionDef name
+    (parameters.map fun name => { name := name }) body [] none
+  let call name arguments := Source.Stmt.expression (.call (.name name) arguments)
+  let source : Source.Module := ⟨[
+    fn "check" ["arg"] [.assert_ (.comparison (.name "arg") [(.eq, .integer 4)]) none],
+    fn "outer" [] [call "check" [.integer 4]],
+    call "outer" []]⟩
+  let .ok compiled := Run.compile source | return false
+  let .finished _ .normal := (Run.runPrefix compiled.table 64 compiled.start).2 | return false
+  let seeded := run .empty compiled
+  return seeded.completion.isOk &&
+    seeded.calls.map (fun call => (call.callee, call.observation.result)) == [("outer", .ok .none)]
+
+#guard discardedPositionalCallEvidence
+
+private def stockObjectEvidence : Bool := Id.run do
+  let construct name := Source.Stmt.assign name (.call (.name "object") [])
+  let source : Source.Module := ⟨[
+    construct "a", .assign "alias" (.name "a"), construct "b",
+    .functionDef "readClass" [] [.return_ (some (.attribute (.name "alias") "__class__"))] [] none,
+    .expression (.call (.name "readClass") [])]⟩
+  let .ok compiled := Run.compile source | return false
+  let space := stockObjectSeed .empty
+  let reached := run space compiled
+  return reached.completion.isOk && reached.heap.next == 2 &&
+    reached.heap.hasStockObject ⟨0⟩ && reached.heap.hasStockObject ⟨1⟩ &&
+    reached.residual.lookupGlobal "a" == some (.stockObject ⟨0⟩) &&
+    reached.residual.lookupGlobal "alias" == some (.stockObject ⟨0⟩) &&
+    reached.residual.lookupGlobal "b" == some (.stockObject ⟨1⟩) &&
+    reached.calls.map (fun call => (call.callee, call.observation.result)) ==
+      [("object", .ok (.stockObject ⟨0⟩)), ("object", .ok (.stockObject ⟨1⟩)), ("readClass", .ok .stockObjectClass)]
+
+#guard stockObjectEvidence
+
 end Silmaril.Languages.Python.Compile.ModuleEntry.Functions.Run.Seeded

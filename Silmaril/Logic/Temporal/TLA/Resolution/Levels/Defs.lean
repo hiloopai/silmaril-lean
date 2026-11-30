@@ -6,7 +6,7 @@ public import Silmaril.Logic.Temporal.TLA.Resolution.Levels.Summaries
 /-!
 # Compositional TLA+ expression levels
 
-Check already-resolved first-order expressions against explicit level rules.
+Check already-resolved expressions against explicit level rules.
 The result classifies source syntax and carries call constraints. See
 `docs/projects/tla-expression-levels.md`.
 -/
@@ -116,8 +116,11 @@ private def retain (site : Site) (requirements : List Requirement) :
     CheckM (List Requirement) := do
   let mut pending := []
   for requirement in requirements do
-    unless requirement.condition.holds (fun _ => .constant) do
-      failAt site (.failedRequirement requirement)
+    match requirement.condition with
+    | .operatorApplication .. => pure ()
+    | condition =>
+      unless condition.holds (fun _ => .constant) do
+        failAt site (.failedRequirement requirement)
     if requirement.condition.dependsOnFormals then
       pending := requirement :: pending
   return pending.reverse
@@ -141,18 +144,18 @@ private def applySignature (site : Site) (signature : ExternalSignature)
   return ⟨result, requirements,
     signature.arguments.all (·.contributes) && operands.all (·.2.pointwise)⟩
 
-private def applySummary (site : Site) (summary : OperatorSummary) (operands : List Analysis) :
-    CheckM Analysis := do
-  let some (result, requirements) := summary.instantiate (operands.map Analysis.term)
-    | failAt site (.inconsistentArity summary.parameters.length operands.length)
-  let pending ← retain site requirements
-  return ⟨result, operands.flatMap Analysis.requirements ++ pending,
-    summary.pointwise && operands.all Analysis.pointwise⟩
-
 private def isMatchingBracket (name : Name) : Expr → Bool
   | .action .square _ _ => name = .symbol .prefix "[]"
   | .action .angle _ _ => name = .symbol .prefix "<>"
   | _ => false
+
+private def builtinCallRequirements (site : Site) (name : Name) (operands : List (Site × LevelTerm)) :
+    List Requirement :=
+  match name with
+  | .symbol .infix "~>" => operands.map fun (argSite, term) => ⟨argSite, .nonAction term⟩
+  | .symbol .infix spelling =>
+    if spelling ∈ logicalNames then [⟨site, .noMixedActionTemporal (operands.map Prod.snd)⟩] else []
+  | _ => []
 
 private def applyBuiltin (site : Site) (name : Name) (sourceArgs : List Expr)
     (operands : List (Site × Analysis)) : CheckM Analysis := do
@@ -163,14 +166,11 @@ private def applyBuiltin (site : Site) (name : Name) (sourceArgs : List Expr)
     if (spelling = "[]" || spelling = "<>") && !isMatchingBracket name source then
       addCondition result argSite (.nonAction operand.term)
     else return result
-  | .symbol .infix "~>", _, _ =>
-    operands.foldlM (fun current (argSite, operand) =>
-      addCondition current argSite (.nonAction operand.term)) result
-  | .symbol .infix spelling, _, _ =>
-    if spelling ∈ logicalNames then
-      addCondition result site (.noMixedActionTemporal (operands.map fun (_, arg) => arg.term))
-    else return result
-  | _, _, _ => return result
+  | _, _, _ =>
+    let requirements := builtinCallRequirements site name (operands.map fun (argSite, arg) =>
+      (argSite, arg.term))
+    requirements.foldlM (fun current requirement =>
+      addCondition current requirement.origin requirement.condition) result
 
 private structure Context where
   registry : CheckedRegistry
@@ -178,56 +178,166 @@ private structure Context where
   replaying : Bool
   oldValues : List (BindingId × LevelTerm) := []
 
+private def formalId (site : Site) (index : Nat) : BindingId :=
+  .declared (site.child (.parameter index))
+
+private def formalIds (site : Site) (arity : Nat) : List BindingId :=
+  (List.range arity).map (formalId site)
+
+private def constantDefaults (parameters : List BindingId) : List (BindingId × LevelTerm) :=
+  parameters.map fun id => (id, .fixed .constant)
+
+private def summaryFromSignature (site : Site) (signature : ExternalSignature)
+    (pointwise : Bool) : OperatorSummary :=
+  let params := formalIds site signature.arguments.length
+  let pairs := params.zip signature.arguments
+  let term := pairs.foldl (fun result (id, arg) =>
+    if arg.contributes then result.join (.parameter id) else result) (.fixed signature.floor)
+  let requirements := pairs.zipIdx.filterMap fun ((id, arg), index) =>
+    if arg.maximum = .temporal then none
+    else some ⟨site.child (.parameter index), .atMost (.parameter id) arg.maximum⟩
+  ⟨params, term, requirements, pointwise, []⟩
+
+private inductive OperatorActual where
+  | formal (id : BindingId)
+  | defined (summary : OperatorSummary)
+
+private inductive CallArgument where
+  | expression (source : Expr) (site : Site) (analysis : Analysis)
+  | operator (actual : OperatorActual)
+
+private def OperatorActual.level : OperatorActual → LevelTerm
+  | .formal id => .parameter id
+  -- An operator argument contributes its intrinsic level, with its own formals at level zero.
+  | .defined summary => summary.result.substitute (constantDefaults summary.parameters)
+
+private def CallArgument.level : CallArgument → LevelTerm
+  | .expression _ _ operand => operand.term
+  | .operator actual => actual.level
+
+private def CallArgument.requirements : CallArgument → List Requirement
+  | .expression _ _ operand => operand.requirements
+  | .operator (.defined summary) =>
+    summary.requirements.map (·.substitute (constantDefaults summary.parameters))
+  | .operator (.formal _) => []
+
+private def CallArgument.pointwise : CallArgument → Bool
+  | .expression _ _ operand => operand.pointwise
+  | .operator _ => false
+
+private def checkOperatorActual (visit : Site → Expr → CheckM Analysis) (context : Context)
+    (site : Site) (arity : Nat) (arg : OpArg) : CheckM OperatorActual := do
+  if let .lambda parameters body := arg then
+    unless parameters.length == arity do
+      failAt site (.inconsistentArity arity parameters.length)
+    let result ← visit (site.child .body) body
+    return .defined ⟨formalIds site arity, result.term, result.requirements, result.pointwise, []⟩
+  let some use := context.sourceModule.referenceAt site.path | failAt site .missingReference
+  unless use.role == .operatorArgument do failAt site (.unsupported .operatorArgument)
+  let some binding := context.registry.findBinding use.target | failAt site (.missingBinding use.target)
+  unless binding.slots == List.replicate arity .expression do
+    failAt site (.unsupported .operatorArgument)
+  if binding.kind == .formal then return .formal binding.id
+  let summary ← match binding.id with
+    | .builtin name => do
+      -- The modality guard needs the source syntax of the operand at the inner call.
+      if name == .symbol .prefix "[]" || name == .symbol .prefix "<>" ||
+          (context.replaying && name == .symbol .prefix "ENABLED") then
+        failAt site (.unsupported .operatorArgument)
+      let some signature := builtinSignature name | failAt site (.unsupported .operatorArgument)
+      let summary := summaryFromSignature site signature false
+      let terms := summary.parameters.zipIdx.map fun (id, index) =>
+        (site.child (.parameter index), LevelTerm.parameter id)
+      let guards := builtinCallRequirements site name terms
+      pure { summary with requirements := summary.requirements ++ guards }
+    | id =>
+      let some summary := (← get).operators.lookup id | failAt site (.missingSummary id)
+      pure summary
+  unless summary.parameters.length == arity && summary.operatorParameters.isEmpty do
+    failAt site (.unsupported .operatorArgument)
+  return .defined summary
+
+private def dischargeOperatorCall (site : Site) (operators : List (BindingId × OperatorActual))
+    (requirement : Requirement) : CheckM (List Requirement) := do
+  let .operatorApplication id arguments := requirement.condition | return [requirement]
+  match operators.lookup id with
+  | none => return [requirement]
+  | some (.formal actual) =>
+    return [{ requirement with condition := .operatorApplication actual arguments }]
+  | some (.defined summary) =>
+    let some (_, requirements) := summary.instantiate arguments
+      | failAt site (.inconsistentArity summary.parameters.length arguments.length)
+    return requirements
+
+private def applySummary (site : Site) (summary : OperatorSummary) (operands : List CallArgument) :
+    CheckM Analysis := do
+  unless operands.length == summary.parameters.length do
+    failAt site (.inconsistentArity summary.parameters.length operands.length)
+  let substitution := summary.parameters.zip (operands.map CallArgument.level)
+  let operators := (summary.parameters.zip operands).filterMap fun
+    | (id, .operator actual) => some (id, actual)
+    | _ => none
+  let instantiated ← summary.requirements.flatMapM fun requirement =>
+    dischargeOperatorCall site operators (requirement.substitute substitution)
+  let pending ← retain site (operands.flatMap CallArgument.requirements ++ instantiated)
+  return ⟨summary.result.substitute substitution, pending,
+    summary.pointwise && operands.all CallArgument.pointwise⟩
+
 private def applyBinding (context : Context) (site : Site) (binding : Binding)
-    (sourceArgs : List Expr) (operands : List (Site × Analysis)) : CheckM Analysis := do
+    (operands : List CallArgument) : CheckM Analysis := do
   match binding.id, binding.kind with
   | .builtin name, _ =>
     if context.replaying && name = .symbol .prefix "ENABLED" then
       failAt site (.unsupported .instanceImplicitBinding)
-    applyBuiltin site name sourceArgs operands
-  | _, .formal => return { term := .parameter binding.id }
+    let expressions ← operands.mapM fun
+      | .expression source position operand => pure (source, position, operand)
+      | .operator _ => failAt site (.unsupported .operatorArgument)
+    applyBuiltin site name (expressions.map Prod.fst) (expressions.map Prod.snd)
+  | _, .formal =>
+    if operands.isEmpty then return { term := .parameter binding.id }
+    -- SANY gives an abstract application the level of its operator and all its operands.
+    let arguments := operands.map CallArgument.level
+    let result := arguments.foldl LevelTerm.join (.parameter binding.id)
+    return ⟨result, operands.flatMap CallArgument.requirements ++
+      [⟨site, .operatorApplication binding.id arguments⟩], false⟩
   | _, .rigid => return { term := .fixed .constant }
   | _, .flexible => return { term := .fixed .state }
   | _, _ =>
     let some summary := (← get).operators.lookup binding.id
       | failAt site (.missingSummary binding.id)
-    applySummary site summary (operands.map Prod.snd)
+    applySummary site summary operands
 
 private def checkApplication (visit : Site → Expr → CheckM Analysis) (context : Context)
     (site : Site) (args : List (Site × OpArg)) : CheckM Analysis := do
   let some use := context.sourceModule.referenceAt site.path | failAt site .missingReference
+  unless use.role == .application do failAt site (.unsupported .expression)
   let some binding := context.registry.findBinding use.target | failAt site (.missingBinding use.target)
   unless args.length = binding.slots.length do
     failAt site (.inconsistentArity binding.slots.length args.length)
-  let operands ← (binding.slots.zip args).mapM fun (slot, argSite, arg) => do
-    if let .operator _ := slot then failAt argSite (.unsupported .operatorArgument)
-    let .expr value := arg | failAt argSite (.unsupported .operatorArgument)
-    return (value, argSite, ← visit argSite value)
-  applyBinding context site binding (operands.map Prod.fst) (operands.map Prod.snd)
+  let operands ← (binding.slots.zip args).mapM fun (slot, argSite, arg) =>
+    match slot, arg with
+    | .expression, .expr value => return .expression value argSite (← visit argSite value)
+    | .expression, _ => failAt argSite (.unsupported .operatorArgument)
+    | .operator arity, actual => return .operator (← checkOperatorActual visit context argSite arity actual)
+  applyBinding context site binding operands
 
 private def positionalArguments (site : Site) (child : Nat → Step) (args : List OpArg) :
     List (Site × OpArg) :=
   args.zipIdx.map fun (arg, index) => (site.child (child index), arg)
 
-private def formalId (site : Site) (index : Nat) : BindingId :=
-  .declared (site.child (.parameter index))
-
-private def checkOperatorDefinition (visit : Site → Expr → CheckM Analysis) (site : Site)
+private def checkOperatorDefinition (visit : Site → Expr → CheckM Analysis) (context : Context) (site : Site)
     (definition : Definition) : CheckM OperatorSummary := do
-  let .operator _ head body := definition | failAt site (.unsupported .declaration)
-  let arity ← match head with
-    | .ident _ params =>
-      for (param, index) in params.zipIdx do
-        match param with
-        | .ident _ 0 => pure ()
-        | _ => failAt (site.child (.parameter index)) (.unsupported .operatorParameter)
-      pure params.length
-    | .infix .. => pure 2
-    | _ => pure 1
+  let .operator _ _ body := definition | failAt site (.unsupported .declaration)
+  let id := BindingId.declared site
+  let some binding := context.registry.findBinding id | failAt site (.missingBinding id)
+  let operators := binding.slots.zipIdx.filterMap fun
+    | (.operator arity, index) => some (formalId site index, arity)
+    | (.expression, _) => none
   let result ← visit (site.child .body) body
   let summary : OperatorSummary :=
-    ⟨(List.range arity).map (formalId site), result.term, result.requirements, result.pointwise⟩
-  modify fun state => { state with operators := (.declared site, summary) :: state.operators }
+    ⟨formalIds site binding.slots.length, result.term, result.requirements,
+      operators.isEmpty && result.pointwise, operators⟩
+  modify fun state => { state with operators := (id, summary) :: state.operators }
   return summary
 
 private def checkBounded (visit : Site → Expr → CheckM Analysis) (site : Site) (bounds : List Bound)
@@ -247,20 +357,20 @@ private def checkBounded (visit : Site → Expr → CheckM Analysis) (site : Sit
 
 -- Calculate the body's level with self at the bottom, then recheck its uses at
 -- the inferred level. Level propagation consists of joins and fixed weights.
-private def checkDefinition (visit : Site → Expr → CheckM Analysis) (site : Site)
+private def checkDefinition (visit : Site → Expr → CheckM Analysis) (context : Context) (site : Site)
     (definition : Definition) : CheckM OperatorSummary := do
   let .function _ _ [bound@⟨.names [_], _⟩] body := definition
-    | checkOperatorDefinition visit site definition
+    | checkOperatorDefinition visit context site definition
   let before ← get
   let bindSelf (term : LevelTerm) : CheckM Unit :=
     modify fun state =>
-      { state with operators := (.declared site, ⟨[], term, [], false⟩) :: state.operators }
+      { state with operators := (.declared site, ⟨[], term, [], false, []⟩) :: state.operators }
   bindSelf (.fixed .constant)
   let initial ← checkBounded visit site [bound] body .action
   set before
   bindSelf initial.term
   let result ← checkBounded visit site [bound] body .action
-  let summary : OperatorSummary := ⟨[], result.term, result.requirements, false⟩
+  let summary : OperatorSummary := ⟨[], result.term, result.requirements, false, []⟩
   modify fun state =>
     { state with operators := (.declared site, summary) :: state.operators.filter (·.1 ≠ .declared site) }
   return summary
@@ -312,11 +422,17 @@ private partial def checkExpr (context : Context) (site : Site) (expression : Ex
       for (decl, index) in declarations.zipIdx do
         let declSite := site.child (.letDecl index)
         let .definition definition := decl | failAt declSite (.unsupported .declaration)
-        let summary ← checkDefinition visit declSite definition
+        let summary ← checkDefinition visit context declSite definition
         pointwise := pointwise && summary.pointwise
-        let defaults := summary.parameters.map fun id => (id, LevelTerm.fixed .constant)
+        let defaults := constantDefaults summary.parameters
+        -- A local operator's own operator slots are supplied only at calls to it.
+        -- Eagerly retain constraints on the enclosing formals.
+        let captured := summary.requirements.filter fun requirement =>
+          match requirement.condition with
+          | .operatorApplication id _ => !(summary.operatorParameters.lookup id).isSome
+          | _ => true
         requirements := requirements ++
-          (← retain declSite (summary.requirements.map (·.substitute defaults)))
+          (← retain declSite (captured.map (·.substitute defaults)))
       let result ← visit (site.child .body) body
       pure { result with
         requirements := requirements ++ result.requirements
@@ -385,17 +501,6 @@ private partial def checkExpr (context : Context) (site : Site) (expression : Ex
   modify fun state => { state with expressions := (site, result.term) :: state.expressions }
   return result
 
-private def summaryFromSignature (site : Site) (signature : ExternalSignature)
-    (pointwise : Bool) : OperatorSummary :=
-  let params := (List.range signature.arguments.length).map (formalId site)
-  let pairs := params.zip signature.arguments
-  let term := pairs.foldl (fun result (id, arg) =>
-    if arg.contributes then result.join (.parameter id) else result) (.fixed signature.floor)
-  let requirements := pairs.zipIdx.filterMap fun ((id, arg), index) =>
-    if arg.maximum = .temporal then none
-    else some ⟨site.child (.parameter index), .atMost (.parameter id) arg.maximum⟩
-  ⟨params, term, requirements, pointwise⟩
-
 private def registerDeclaration (external : ExternalLevels) (hasSource : Bool) (binding : Binding) :
     CheckM Unit := do
   let .declared site := binding.id | return ()
@@ -425,12 +530,12 @@ private def checkReplacement (context : Context) (instanceSite : Site)
   let checkValue (site : Site) (actual : Analysis) : CheckM (OperatorSummary × List Requirement) := do
     checkCeiling site actual.term.floor
     let checked ← addCondition actual site (.atMost actual.term ceiling)
-    return (⟨[], checked.term, [], checked.pointwise⟩, checked.requirements)
+    return (⟨[], checked.term, [], checked.pointwise, []⟩, checked.requirements)
   match replacement with
   | .expression site body => checkValue site (← checkExpr context site body)
   | .binding id => do
     let some binding := context.registry.findBinding id | failAt instanceSite (.missingBinding id)
-    checkValue instanceSite (← applyBinding context instanceSite binding [] [])
+    checkValue instanceSite (← applyBinding context instanceSite binding [])
   | .operatorBinding site id => do
     if let .builtin _ := id then failAt site (.operatorSubstitutionProfile id)
     let some summary := (← get).operators.lookup id | failAt site (.missingSummary id)
@@ -526,7 +631,7 @@ private partial def checkModule (registry : CheckedRegistry) (external : Externa
     | .definition (.namedInstance ..) | .instantiation .. =>
       let some plan := resolved.instanceAt site.path | failAt site .missingInstancePlan
       requirements := requirements ++ (← checkInstance context base plan replay)
-    | .definition definition => discard <| checkDefinition (checkExpr context) site definition
+    | .definition definition => discard <| checkDefinition (checkExpr context) context site definition
     | .variables _ | .constants _ => pure ()
     | .assumption none body =>
       let bodySite := site.child .body

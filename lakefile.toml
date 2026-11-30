@@ -478,6 +478,11 @@ globs = ["tests.ssa.LetIterPackingImports.+"]
 name = "LetIterWeakTreeSoundnessTests"
 globs = ["tests.ssa.LetIterWeakTreeSoundness"]
 
+# Check interchange separation, typed derivations, and their axiom audit.
+[[lean_lib]]
+name = "DuoidalTests"
+globs = ["tests.calculi.duoidal.Regression"]
+
 # Check the bounded time-zone models for the Infinite Undo demo.
 [[lean_lib]]
 name = "DateTimeFalsehoodsZoneTests"
@@ -898,6 +903,32 @@ root = "SqliteLean"
 name = "sqlite_image_lean"
 srcDir = "tools/sqlite-image-lean"
 root = "SqliteImageLean"
+
+[[input_dir]]
+name = "sqliteLemonFixtures"
+path = "tests/formats/sqlite-lemon"
+filter = { extension = ["c", "y"] }
+
+[[input_dir]]
+name = "sqliteLemonTools"
+path = "tools/sqlite-lemon"
+filter = { extension = ["awk", "h", "inc", "json", "sh"] }
+
+[[lean_lib]]
+name = "SqliteLemonPushTests"
+srcDir = "tests/formats/sqlite-lemon"
+roots = ["LemonPush"]
+
+[[lean_exe]]
+name = "sqlite-lemon-source"
+srcDir = "tests/formats/sqlite-lemon"
+root = "Lemon"
+
+[[lean_exe]]
+name = "sqlite-lemon-tables"
+srcDir = "tests/formats/sqlite-lemon"
+root = "LemonTable"
+needs = ["sqlite-lemon-source", "sqliteLemonFixtures", "sqliteLemonTools"]
 
 [[lean_exe]]
 name = "sqlite_write_profile_tests"
