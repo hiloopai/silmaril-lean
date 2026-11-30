@@ -9,10 +9,11 @@ namespace Silmaril.Milawa.Wire
 
 open Admission
 
-def decodeDefine (name : String) (formals rawBody rawMeasure proofs : Object) :
+def decodeDefine (name : String) (formals rawBody rawMeasure proofs : Object)
+    (decodeProofs : Object → Except String (List Appeal) := decodeAppealList) :
     Except String DefineEvent := do
   return ⟨name, ← readFormals formals, rawBody, ← translateTerm rawBody,
-    ← translateTerm rawMeasure, ← decodeAppealList proofs⟩
+    ← translateTerm rawMeasure, ← decodeProofs proofs⟩
 
 def decodeHistoryEvent : Object → Except String Event
   | event@(.cons (.symbol "VERIFY") _) => .verify <$> decodeEvent event
@@ -29,29 +30,37 @@ def decodeHistoryEvent : Object → Except String Event
 
 /-- The published inline export retains proof objects and drops the host inlining hint.
 An external VERIFY or DEFINE proof is still a supplied source object, checked by admission. -/
-def decodeStandaloneHistoryEvent : Object → Option Object → Except String Event
+def decodeStandaloneHistoryEventWith (decodeProof : Object → Except String Appeal)
+    (decodeProofs : Object → Except String (List Appeal)) :
+    Object → Option Object → Except String Event
   | .cons (.symbol "VERIFY") (.cons (.symbol name) (.cons statement (.symbol "NIL"))), some proof =>
-    return .verify ⟨name, ← decodeFormula statement, ← decodeAppeal proof⟩
+    return .verify ⟨name, ← decodeFormula statement, ← decodeProof proof⟩
   | .cons (.symbol "DEFINE") (.cons (.symbol name)
       (.cons formals (.cons body (.cons measure (.cons (.symbol inlineHint) (.symbol "NIL")))))),
       some proofs => do
     if inlineHint != "T" && inlineHint != "NIL" then throw "invalid DEFINE inlining hint"
-    .define <$> decodeDefine name formals body measure proofs
+    .define <$> decodeDefine name formals body measure proofs decodeProofs
   | .cons (.symbol "VERIFY") _, _ => throw "invalid standalone VERIFY command or proof"
   | .cons (.symbol "DEFINE") _, _ => throw "invalid standalone DEFINE command or proof list"
   | header, none => decodeHistoryEvent header
   | _, some _ => throw "unexpected external proof"
 
-private def readProof (root : System.FilePath) (path : Option String) :
-    IO (Except String (Option Object)) := do
-  let some path := path | return .ok none
+def decodeStandaloneHistoryEvent : Object → Option Object → Except String Event :=
+  decodeStandaloneHistoryEventWith decodeAppeal decodeAppealList
+
+def readStagedProofText (root : System.FilePath) (path : String) : IO (Except String String) := do
   if !path.startsWith "Proofs/" ||
       (path.splitOn "/").any (fun part => part.isEmpty || part == "." || part == "..") then
     return .error "invalid proof path"
   try
-    return (readObject (← IO.FS.readFile (root / path))).map some
+    return .ok (← IO.FS.readFile (root / path))
   catch error =>
     return .error s!"could not read staged proof: {error}"
+
+def readStagedProof (root : System.FilePath) (path : Option String) :
+    IO (Except String (Option Object)) := do
+  let some path := path | return .ok none
+  return (← readStagedProofText root path) >>= fun text => (readObject text).map some
 
 /-- Decode a separately staged command and its independently scoped proof file.
 The caller provides a rooted directory of inputs already verified by the staging wrapper. -/
@@ -60,7 +69,7 @@ def readStagedEvent (root : System.FilePath) (line : String) :
   match readStandaloneCommand line with
   | .error reason => return .error reason
   | .ok (header, path) =>
-    let proof ← readProof root path
+    let proof ← readStagedProof root path
     return do
       return (header, ← decodeStandaloneHistoryEvent header (← proof))
 

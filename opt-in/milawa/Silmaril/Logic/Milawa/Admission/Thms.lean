@@ -8,6 +8,31 @@ public section
 
 namespace Silmaril.Milawa.Admission
 
+/-- A successful admission has checked the ordered obligations in the prepared context. -/
+theorem DefineEvent.admitWith_obligations {state next : State} {event : DefineEvent}
+    {conclusions : List Formula} {checker : Context → Bool}
+    (accepted : event.admitWith state conclusions checker = .ok next) :
+    ∃ ready, state.prepare event.name event.formals (.function event.formals event.rawBody) = .ok ready ∧
+      conclusions = event.obligations ∧ checker ready.context = true :=
+  Proofs.define_admitWith_obligations accepted
+
+theorem DefineEvent.admit_obligations {state next : State} {event : DefineEvent}
+    {checker : Context → List Appeal → Bool}
+    (accepted : event.admit state checker = .ok next) :
+    ∃ ready, state.prepare event.name event.formals (.function event.formals event.rawBody) = .ok ready ∧
+      event.appeals.map Appeal.conclusion = event.obligations ∧
+      checker ready.context event.appeals = true :=
+  Proofs.define_admit_obligations accepted
+
+/-- An ordered list of checked witnesses gives the exact same admitted state. -/
+theorem DefineEvent.admitWith_witness {state next : State} {event : DefineEvent}
+    {conclusions : List Formula} {checker : Context → Bool}
+    (accepted : event.admitWith state conclusions checker = .ok next)
+    (witnesses : ∀ ctx, checker ctx = true →
+      ∃ proofs, proofs.map Appeal.conclusion = conclusions ∧ Appeal.checkList ctx proofs = true) :
+    ∃ proofs, { event with appeals := proofs }.admit state = .ok next :=
+  Proofs.define_admitWith_witness accepted witnesses
+
 /-- The entire ordered termination list checks in the old theory with the new arity. -/
 theorem DefineEvent.obligations_valid {event : DefineEvent} {state next : State}
     {interpret : Interpretation}

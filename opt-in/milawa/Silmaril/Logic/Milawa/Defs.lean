@@ -338,6 +338,7 @@ def InductionData.wellFormed (data : InductionData) : Bool :=
 inductive Method where
   | axiom | theorem | propositionalSchema | expansion | contraction
   | associativity | cut | instantiation | functionalEquality | baseEval | betaReduction
+  | commuteOr
   | induction (data : InductionData)
   | unsupported (name : String)
   deriving DecidableEq, Repr
@@ -413,6 +414,16 @@ def Appeal.check (ctx : Context) : Appeal → Bool :=
 
 def Appeal.checkList (ctx : Context) : List Appeal → Bool :=
   checkListWithArity ctx (listArity ctx.arities)
+
+theorem Appeal.check_node (ctx : Context) (method : Method) (result : Formula)
+    (premises : List Appeal) (extras : Option Substitution) :
+    check ctx (.node method result premises extras) =
+      (checkStep ctx method result (premises.map conclusion) extras && checkList ctx premises) :=
+  rfl
+
+theorem Appeal.checkList_cons (ctx : Context) (head : Appeal) (tail : List Appeal) :
+    checkList ctx (head :: tail) = (head.check ctx && checkList ctx tail) :=
+  rfl
 
 structure VerifyEvent where
   name : String

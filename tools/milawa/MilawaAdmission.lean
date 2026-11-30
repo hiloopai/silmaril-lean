@@ -1,8 +1,8 @@
 module
 
-import Silmaril.ProofFormats.Milawa.Admission.Defs
+import Silmaril.ProofFormats.Milawa.FirstSwitch.Defs
 import Silmaril.ProofFormats.Milawa.Admission.Receipt.Defs
-meta import Silmaril.ProofFormats.Milawa.Admission.Defs
+meta import Silmaril.ProofFormats.Milawa.FirstSwitch.Defs
 
 open Silmaril.Milawa
 
@@ -73,12 +73,27 @@ private def replay (text : String) (initial : Admission.State) (count : Nat) : I
   summary state count
   return 0
 
+private def level2Step (root : System.FilePath) (state : FirstSwitch.State) (line : String)
+    (fidelity : Bool) : IO (Except String (Object × FirstSwitch.State)) := do
+  match Wire.readStandaloneCommand line with
+  | .error reason => return .error reason
+  | .ok (header, path) =>
+    let command : FirstSwitch.RawCommand := ⟨header, path, none⟩
+    if fidelity && !command.isFidelity "LEVEL3.PROOFP" then
+      return .error "expected the exact Level 3 fidelity formula"
+    match path with
+    | none => return (Wire.firstSwitchStep state command).map (header, ·)
+    | some name =>
+      return (← Wire.readStagedProofText root name) >>= fun proof =>
+        (Wire.level2DagStep state header name proof).map (header, ·)
+
 private def standaloneStep (root : System.FilePath) (line : String) (state : Admission.State) :
     IO (Except String (Object × Admission.Event × Admission.State)) := do
-  let decoded ← Wire.readStagedEvent root line
+  let raw ← Wire.readStagedCommand root line
   return do
-    let (header, event) ← decoded
-    return (header, event, ← event.admit state)
+    let raw ← raw
+    let event ← Wire.decodeStandaloneHistoryEvent raw.header raw.proof
+    return (raw.header, event, ← event.admit state)
 
 private def replayStandalone (root : System.FilePath) (initial : Admission.State) : IO UInt32 := do
   let lines ← IO.FS.lines (root / "history.events")
@@ -101,6 +116,75 @@ private def replayStandalone (root : System.FilePath) (initial : Admission.State
   IO.println s!"protected runtime entries: {state.definitions.length}"
   return 0
 
+private def rejectControl (label : String) (result : Except String FirstSwitch.State)
+    (expected : String) : IO Unit :=
+  match result with
+  | .error reason =>
+    if reason = expected then IO.println s!"{label}: rejected ({reason})"
+    else throw (IO.userError s!"{label}: unexpected rejection ({reason})")
+  | .ok _ => throw (IO.userError s!"{label}: unexpectedly accepted")
+
+private def replayFirstSwitch (root : System.FilePath) (seed : Admission.State)
+    (throughLevel3 := false) : IO UInt32 := do
+  let lines ← IO.FS.lines (root / "history.events")
+  if !(if throughLevel3 then 4612 < lines.size && lines.size ≤ 5657 else lines.size = 4612) then
+    throw (IO.userError "expected the complete first switch and the requested source prefix")
+  let mut state := FirstSwitch.State.initial seed
+  for i in [:4610] do
+    let raw ← Wire.readStagedCommand root lines[i]!
+    match raw >>= fun command => (Wire.firstSwitchStep state command).map (command, ·) with
+    | .error reason =>
+      IO.eprintln s!"blocked {i + 1}: {reason}"
+      return 1
+    | .ok (command, after) =>
+      if after.candidateRecord.isSome && state.candidateRecord.isNone then
+        IO.println s!"checked {i + 1} exact DEFINE {FirstSwitch.candidate}"
+      state := after
+      let stdout ← IO.getStdout
+      stdout.putStrLn s!"accepted {i + 1} {eventTag command.header}"
+      stdout.flush
+  if !FirstSwitch.hasPinnedDelegateBodies state.history then
+    IO.eprintln "blocked 4612: checker delegates differ from the pinned flag or step body"
+    return 1
+  let command ← IO.ofExcept (← Wire.readStagedCommand root lines[4611]!)
+  let controlLines ← IO.FS.lines (root / "commute-or-control.events")
+  let #[controlLine] := controlLines | throw (IO.userError "expected one successor control")
+  let control ← IO.ofExcept (← Wire.readStagedCommand root controlLine)
+  rejectControl "omitted fidelity VERIFY" (Wire.firstSwitchStep state command)
+    "the exact fidelity formula has not been verified by the predecessor"
+  rejectControl "predecessor control" (Wire.firstSwitchStep state control)
+    "VERIFY proof rejected"
+  let finalVerify ← Wire.readStagedCommand root lines[4610]!
+  match finalVerify >>= fun raw => (Wire.firstSwitchStep state raw).map (raw, ·) with
+  | .error reason =>
+    IO.eprintln s!"blocked 4611: {reason}"
+    return 1
+  | .ok (verifiedRaw, verified) =>
+    IO.println s!"accepted 4611 {eventTag verifiedRaw.header}"
+    match Wire.firstSwitchStep verified command with
+    | .error reason =>
+      IO.eprintln s!"blocked 4612: {reason}"
+      return 1
+    | .ok successor =>
+      IO.println s!"accepted 4612 {eventTag command.header}"
+      let _ ← IO.ofExcept (Wire.firstSwitchStep successor control)
+      IO.println "successor control: accepted with a checked Level 1 witness"
+      let stdout ← IO.getStdout
+      stdout.flush
+      let mut current := successor
+      for i in [4612:lines.size] do
+        match ← level2Step root current lines[i]! (i + 1 == 5657) with
+        | .error reason =>
+          IO.eprintln s!"blocked {i + 1}: {reason}"
+          return 1
+        | .ok (header, after) =>
+          stdout.putStrLn s!"accepted {i + 1} {eventTag header}"
+          stdout.flush
+          current := after
+      Wire.writeStateReceipt root current.history
+      summary current.history lines.size
+      return 0
+
 private def initialState (path : System.FilePath) : IO Admission.State := do
   let seed ← IO.ofExcept (Wire.initialState (← IO.FS.readFile path))
   IO.println (s!"initial assumptions: {seed.context.axioms.length} formulas, " ++
@@ -111,4 +195,7 @@ public def main (args : List String) : IO UInt32 := do
   match args with
   | [source, events] => replay (← IO.FS.readFile events) (← initialState source) 100
   | [source, "--reconstructed", root] => replayStandalone root (← initialState source)
-  | _ => throw (IO.userError "usage: milawa-admission <verified source> <events | --reconstructed dir>")
+  | [source, "--first-switch", root] => replayFirstSwitch root (← initialState source)
+  | [source, "--level3-prefix", root] => replayFirstSwitch root (← initialState source) true
+  | _ => throw (IO.userError
+      "usage: milawa-admission <verified source> <events | --reconstructed dir | --first-switch dir | --level3-prefix dir>")

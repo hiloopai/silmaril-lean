@@ -597,9 +597,14 @@ need to use those derivability results with the actual admitted successor. The
 source candidate's interpreted flag function still needs correspondence with
 native Level 2 acceptance. [Switch and graph theorems][switch-graph]
 
+The [model-preserving first-switch integration](milawa-modeled-first-switch.md)
+uses those receipts and graph derivations in the same modeled replay stream.
+
 ## Bootstrap coverage
 
-The following is a source inventory. No checker replacement is performed here.
+The table inventories the source dispatcher clauses. The opt-in
+[staged checker slice](milawa-staged-checker.md) covers a frozen VERIFY/SWITCH
+protocol and the first added branch.
 In host generation the tactic certificates precede `tactics-acl2` and `interface-acl2`.
 The latter uses the ACL2 Level 11 certificate. The host then generates the ordered
 utilities, logic, Level 2 through Level 11, and user streams. Independent standalone
@@ -612,7 +617,7 @@ preserves SWITCH and strips FINISH. [Generation graph][make] · [Standalone repl
 
 | Transition | New dispatcher clauses | Main addition | Bootstrap source |
 | --- | ---: | --- | --- |
-| 1 → 2 | 25 | Propositional builders | [level2][l2] |
+| 1 → 2 | 26 | Propositional builders | [level2][l2] |
 | 2 → 3 | 56 | Equality, IFF and literal builders | [level3][l3] |
 | 3 → 4 | 34 | Clause splitting, calculation and trace helpers | [level4][l4] |
 | 4 → 5 | 25 | Equality traces, clause update and applied lambda helpers | [level5][l5] |
@@ -623,7 +628,10 @@ preserves SWITCH and strips FINISH. [Generation graph][make] · [Standalone repl
 | 9 → 10 | 1 | Conditional rewrite plans | [level10][l10] |
 | 10 → 11 | 1 | World-aware tactic skeleton compiler | [level11][l11] |
 
-Counts exclude predecessor fallback and commented cases. The ACL2 host can skip proof
+Counts exclude predecessor fallback and commented cases. Level 2 has 26 method
+comparisons, from `BUILD.COMMUTE-OR` through
+`CLAUSE.AUX-LIMSPLIT-CUTOFF-STEP-BLDR`. This corrects the count of 25 in
+[#5687](https://github.com/hiloopai/silmaril-lean/pull/5687). The ACL2 host can skip proof
 compilation under `%building nil`. Its model also exposes raw Lisp attachments and has
 admitted ACL2 lemmas in the Level 11 partition book, with corresponding Milawa
 `%autoprove` calls. An ACL2 book certificate and the independently checked Milawa proof
