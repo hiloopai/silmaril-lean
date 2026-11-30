@@ -225,7 +225,7 @@ The next transition obligations include normalized `Len` and `Append`
 equations for `RdMiss` and `DoWr` and inductive preservation across the
 original action. Both original theorem entailments remain open.
 [Pinned predicates](https://github.com/tlaplus/tlaplus/blob/bc1b506bdcad80bb518bf3776a9161c34ff0fc4c/tlatools/org.lamport.tlatools/test-model/examples/SpecifyingSystems/CachingMemory/WriteThroughCache.tla#L12-L21) ·
-[Pinned Seq body](https://github.com/tlaplus/tlaplus/blob/bc1b506bdcad80bb518bf3776a9161c34ff0fc4c/tlatools/org.lamport.tlatools/src/tla2sany/StandardModules/Sequences.tla#L21-L23) ·
+[Pinned Seq body](https://github.com/tlaplus/tlaplus/blob/bc1b506bdcad80bb518bf3776a9161c34ff0fc4c/tlatools/org.lamport.tlatools/src/tla2sany/StandardModules/Sequences.tla#L20) ·
 [Lean shapes and equations](../../tests/semantics/tla-named-functions/CachePredicates.lean)
 
 Other recursive bodies, top-level named functions and refinement remain open.
