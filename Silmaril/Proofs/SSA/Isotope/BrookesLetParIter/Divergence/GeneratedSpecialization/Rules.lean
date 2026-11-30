@@ -4,6 +4,7 @@ public import Silmaril.SSA.Isotope.BrookesLetParIter.Divergence.GeneratedSpecial
 import Silmaril.SSA.Isotope.BrookesLetParIter.Divergence.Contextual.Thms
 import Silmaril.SSA.Isotope.BrookesLetParIter.Divergence.IterationLaw.Simulation.Thms
 import Silmaril.SSA.Isotope.BrookesLetParIter.Divergence.StructuralLaws.Thms
+import Silmaril.SSA.Isotope.BrookesLetParIter.Divergence.Transport.Substitution.Simulation.Thms
 import Silmaril.SSA.Isotope.BrookesLetParIter.Divergence.Transport.Thms
 
 public section
@@ -58,7 +59,7 @@ theorem rules {ν : Type} [DecidableEq ν] {Γ : Ctx ν SCType} (remaining : Rem
   map := remaining.map
   parCaseLeft := remaining.parCaseLeft
   parCaseRight := remaining.parCaseRight
-  letBeta := remaining.letBeta
+  letBeta := fun da df ha => lower_letBeta_pure da df ha _ _
   letEta := fun da => lower_letEta da _ _
   iterFixpoint := fun seed body => (iterFixpoint_comparison seed body _ _).mutuallySimulates
   iterUniformity := remaining.iterUniformity

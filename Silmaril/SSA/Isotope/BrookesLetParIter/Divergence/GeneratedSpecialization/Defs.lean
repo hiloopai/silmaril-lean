@@ -16,7 +16,7 @@ variable {ν : Type} [DecidableEq ν]
 
 set_option backward.isDefEq.respectTransparency false in
 /-- The exact local obligations left after applying the contextual, structural,
-renaming, and iteration results to the generated-equivalence dispatcher. -/
+renaming, let-beta, and iteration results to the generated-equivalence dispatcher. -/
 structure Remainder (Γ : Ctx ν SCType) : Prop where
   native {n : Nat} {β : BoundCtx SCType n} {A : SCType}
       {γ : CtxDen Γ} {ρ : BoundDen β}
@@ -67,13 +67,6 @@ structure Remainder (Γ : Ctx ν SCType) : Prop where
       (dp : Derivation Instr Γ β p D) :
       Related Lowered.MutuallySimulates γ ρ (.par dp (.case (h := hasCase) de dl dr))
         (.case (h := hasCase) de (.par (Typing.lift dp) dl) (.par (Typing.lift dp) dr))
-  letBeta {n : Nat} {β : BoundCtx SCType n} {A B : SCType}
-      {a : LetParIter.Tm ν Instr n}
-      {f : LetParIter.Tm ν Instr (n + 1)}
-      {γ : CtxDen Γ} {ρ : BoundDen β}
-      (da : Derivation Instr Γ β a A) (df : Derivation Instr Γ (.snoc β A) f B)
-      (ha : Pure (⊥ : Bool) a) :
-      Related Lowered.MutuallySimulates γ ρ (.let₁ da df) (Typing.instantiate df da)
   iterUniformity {n : Nat} {β : BoundCtx SCType n} {A A' B : SCType}
       {a : LetParIter.Tm ν Instr n}
       {h f f' : LetParIter.Tm ν Instr (n + 1)}
