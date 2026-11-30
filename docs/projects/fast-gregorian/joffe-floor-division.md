@@ -80,7 +80,7 @@ the same 22 inputs with an independent normalized-remainder reference.
 GCC 14.2.0 on x86-64 passed with UBSan, including 11 low-word carries and
 three inputs whose floor product would overflow signed 64 bits.
 Compile-time assertions check the instantiated multiplier, shift, and mode
-where applicable. [Host replay](../../../tests/numeric/joffe-floor-division/replay.cpp)
+where applicable. [Host replay](../../../scripts/joffe-floor-division/replay.cpp)
 
 ```sh
 set -eu
@@ -89,7 +89,7 @@ git clone -q --no-checkout https://github.com/benjoffe/fastdiv.git "$scratch/fas
 git -C "$scratch/fastdiv" checkout -q --detach 608fda7a6ea7322a55b9fb848be5ab252a341194
 g++ -std=c++20 -O2 -Wall -Wextra -Werror \
   -fsanitize=undefined -fno-sanitize-recover=all \
-  -I "$scratch/fastdiv" tests/numeric/joffe-floor-division/replay.cpp -o "$scratch/replay"
+  -I "$scratch/fastdiv" scripts/joffe-floor-division/replay.cpp -o "$scratch/replay"
 "$scratch/replay"
 ```
 
