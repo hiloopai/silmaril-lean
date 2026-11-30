@@ -16,7 +16,9 @@ namespace Silmaril.Project.Format
 
 open Silmaril.Logic.Halting
 
-variable {T U : ArtifactType} {V P : Type}
+universe u
+
+variable {T U : ArtifactType} {V : Type} {P : Type u}
 
 /-- An artifact paired with a native problem for the program it parses. -/
 structure ParsedProblem (F : Format T V) (program : P → V) where
@@ -32,17 +34,17 @@ def ParsedProblem.reencode {F : Format T V} {G : Format U V} {program : P → V}
   ⟨artifact, p.problem, parses⟩
 
 /-- Interpret successfully parsed artifacts using the supplied native computation. -/
-def haltingComputation (F : Format T V) (program : P → V) (C : Computation.{0, 0} P) :
-    Computation (ParsedProblem F program) :=
+def haltingComputation (F : Format T V) (program : P → V) (C : Computation.{u, 0} P) :
+    Computation.{u, 0} (ParsedProblem F program) :=
   C.reduct ParsedProblem.problem
 
 /-- The model of a format with an interpretation of its successfully parsed artifacts. -/
-def haltingFamily (F : Format T V) (program : P → V) (C : Computation.{0, 0} P) : ModelFamily :=
+def haltingFamily (F : Format T V) (program : P → V) (C : Computation.{u, 0} P) : ModelFamily.{u} :=
   ModelFamily.single (F.haltingComputation program C)
 
 /-- Lift an artifact notation into the native model by forgetting the artifact
 and retaining its typed problem. -/
-def haltingTransport (F : Format T V) (program : P → V) (C : Computation.{0, 0} P) :
+def haltingTransport (F : Format T V) (program : P → V) (C : Computation.{u, 0} P) :
     Transport (F.haltingFamily program C) (ModelFamily.single C) :=
   ⟨ParsedProblem.problem, id, fun _ _ => Iff.rfl⟩
 
