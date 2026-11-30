@@ -107,6 +107,7 @@ CHECK_TARGETS += +Silmaril.Logic.ACL2.Standard.Pure.Tests
 CHECK_TARGETS += +Silmaril.Logic.ACL2.Standard.BitSelection.Tests
 CHECK_TARGETS += +Silmaril.Logic.ACL2.Standard.FixedWidth.Tests
 CHECK_TARGETS += +Silmaril.Logic.ACL2.Standard.FixedLayout.Tests
+CHECK_TARGETS += +Silmaril.Logic.ACL2.X86Schema.Tests
 
 # The release suites run when CHECK_TARGETS holds the executables. A change scoped to a library
 # that wasm-opt imports puts only wasm-opt in scope, so the other release binaries are built first.
@@ -119,6 +120,7 @@ check:
 	$(PYTHON) -B tests/acl2/check_frontier_dependencies.py
 	$(PYTHON) -I tools/acl2-x86isa/check_closure_dependencies.py
 	$(PYTHON) -I tests/acl2/check_closure_dependencies.py
+	$(PYTHON) -I tests/acl2/check_logical_schema.py
 	$(PYTHON) -B tools/acl2-x86isa/check_step.py
 	$(PYTHON) -B tests/acl2/check_x86_step.py
 	$(PYTHON) -I scripts/check-wasm-spec.py

@@ -12,14 +12,17 @@ open Object
 inductive Slot where
   | scalar (initial : Int)
   | array (size : Nat) (initial : Int)
+  | boolean (initial : Bool)
 
 def Slot.accepts : Slot → Object → Bool
   | .scalar _, x => x.integerp
   | .array size _, x => x.listAll integerp && decide (x.spineLength = size)
+  | .boolean _, x => decide (x = nil ∨ x = truth)
 
 def Slot.initialObject : Slot → Object
   | .scalar initial => integer initial
   | .array size initial => ofList (List.replicate size (integer initial))
+  | .boolean initial => ofBool initial
 
 def integerListP (x : Object) : Object := ofBool (x.listAll integerp)
 
