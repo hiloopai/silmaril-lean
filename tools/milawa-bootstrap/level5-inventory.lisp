@@ -15,7 +15,7 @@
   (let ((seen (make-hash-table :test 'eq))
         (counts (make-hash-table :test 'eq))
         (first-use (make-hash-table :test 'eq))
-        (pending (reverse roots))
+        (pending roots)
         (index 0))
     (loop while pending
           for appeal = (pop pending)

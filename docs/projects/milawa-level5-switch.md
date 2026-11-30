@@ -20,7 +20,9 @@ context appeals. The Level 5 driver rechecks all predecessor bytes, makes
 `acl2-images/level5-symmetry` using the Level 4 image and top book, then builds
 the 35 listed provisional targets. The top Level 5 book emits
 `Proofs/level5.events` in include order. The ACL2 generation image supplies
-the source proof search. Standalone replay starts from its own checker state.
+the source proof search. After `%qed-install` the book selects higher-level
+builders and sets a split limit for subsequent generation. The standalone
+stream records the fidelity VERIFY and checker SWITCH, followed by FINISH.
 
 ```sh
 tools="$PWD/tools/milawa-bootstrap"
@@ -75,23 +77,24 @@ path repairs at 5,722–5,723 and retain all original commands in order.
   --context "$context" --case positive
 ```
 
-The two controls can also start at the base, or independently restore the
-same trusted local Level 3 successor from [the checked replay][level3].
-With that option each control still checks all Level 4 and Level 5
-predecessor events up to its verdict. The driver checks the predecessor
+The literal probe and negative controls can start at the base or independently
+restore the same trusted local Level 3 successor from [the checked replay][level3].
+Each still checks every intervening event up to its verdict. The driver checks the predecessor
 stream and logged switch and records the image SHA-256. The image's trust
 comes from the accepted local run that created it. Copies of an untrusted
 image and log are insufficient provenance.
 
 ```sh
 checked_level3=/absolute/path/to/checked-level3
-for case in missing-fidelity predecessor-control; do
+for case in literal missing-fidelity predecessor-control; do
   /usr/bin/time -v timeout --kill-after=8s 150m \
     python3 -B "$tools/level5.py" replay "$milawa" "$scratch/$case" \
     --context "$context" --case "$case" --checked-level3 "$checked_level3"
 done
 ```
 
+The literal probe ends its input at the known missing path at 5,722.
+The full cumulative literal stream is also emitted by `audit`.
 The missing-fidelity case removes one record, the final VERIFY. The
 predecessor-control case retains that VERIFY and replaces the switch with the
 same control checked by the successor. Both verdicts for the control thus
@@ -106,6 +109,7 @@ has a baseline proof by instantiation of the reflexivity axiom. [Lambda builder]
 
 | Case | Standalone verdict required by the driver |
 | --- | --- |
+| Literal path | DEFINE at 5,722 fails opening the absent Level 4 proof |
 | Positive | Event 8,098 fidelity VERIFY, 8,099 SWITCH, 8,100 control, successful EOF |
 | Missing fidelity | At 8,098, `SWITCH LEVEL5.PROOFP` fails with `The fidelity claim has not been proven` |
 | Predecessor control | At 8,099, the identical control fails with `The proof was rejected` |
@@ -189,21 +193,35 @@ and the proof SHA-256 is
 The generated `level5-unsupported-uses.tsv` lists every affected event and
 its first preorder position.
 
-## Verification status
+## Run evidence
 
-Generation, literal-path audit, exact stream construction, source control
-comparison and whole-suffix compact-reader inventory are complete.
+The fresh standalone checker accepted fidelity at 8,098, switched to
+`LEVEL5.PROOFP` at 8,099, accepted the nullary-lambda appeal at 8,100 and
+exited successfully at EOF. It took **2h 14m 04s**, with 1,193,144,320 bytes
+of sampled peak group RSS. The Level 5 records accounted for 2,426.24
+seconds of kernel command time. The kernel received the already pinned
+Level 4 prefix while certification ran. The audited suffix followed it on
+the same input pipe, with no image save or restart. The complete logged
+order matched the pinned input through event 8,100.
+
+The source guard and wrapper also agreed on the before and after cases.
+The successor rejected a mutation that changed only the constant in the
+extras. The baseline checker accepted the axiom and instantiation witness.
 In clean scratch, the public generation command reused the completed
 certificates and produced the same manifests. The public inventory also
 reproduced its output byte for byte. In bounded 40-second CLI smokes, the
 fresh positive process reached event 804 and the process started from the
 checked Level 3 image reached 5,728.
 An independent literal-path run from the checked Level 3 image failed at
-5,722 in 4.36 seconds, matching #6137. The omission control accepted every
+5,722 in 4.36 seconds, matching #6137. The public literal probe independently
+reproduced the same failure in 4.29 seconds of checker time. The omission control accepted every
 intervening record from that image and failed at 8,098 with the expected
 missing-fidelity error. It took 82m 46s with 894,177,280 bytes of sampled peak
-group RSS. The standalone positive and before-switch appeal verdicts are
-pending.
+group RSS. The predecessor control accepted the fidelity VERIFY and then
+rejected the isolated appeal under Level 4 at 8,099. It took 82m 52s with
+894,861,312 bytes of sampled peak group RSS. Both control traces matched their
+complete input suffixes from event 5,659. The controls used separate checker
+processes started from the same locally verified Level 3 checkpoint.
 
 [first]: milawa-first-switch.md
 [level3]: milawa-level3-switch.md

@@ -247,6 +247,14 @@ def replay(milawa, work, context, case, checked_level3, env):
         image, start = stage_level3_checkpoint(work, checked_level3)
     else:
         first.build_kernel(milawa, work, env)
+    if case == "literal":
+        stopped_at, _, failed_path, _ = level4.PINS["repairs"][0]
+        records = (work / "through-level5-literal.events").read_bytes().splitlines()
+        check(work, image, case, records[start - 1:stopped_at], env, start,
+              status=1, verdict="  does not exist:")
+        if f"Proofs/level4/{failed_path}" not in (work / "literal.log").read_text():
+            raise ValueError("literal replay failed at an unexpected proof path")
+        return
     cases = {
         "positive": (0, first.COMPLETE),
         "missing-fidelity": (1, "  The fidelity claim has not been proven"),
@@ -268,7 +276,8 @@ def main():
         if name == "generate":
             command.add_argument("--jobs", default=4, type=int)
         if name == "replay":
-            command.add_argument("--case", choices=("positive", "missing-fidelity", "predecessor-control"),
+            command.add_argument("--case",
+                                 choices=("literal", "positive", "missing-fidelity", "predecessor-control"),
                                  required=True)
             command.add_argument("--checked-level3", type=Path, help="trusted local Level 3 replay output for controls")
     args = parser.parse_args()
@@ -282,7 +291,7 @@ def main():
             generate(milawa, work, context, args.jobs, first.runtime_environment())
         else:
             if args.checked_level3 and args.case == "positive":
-                parser.error("--checked-level3 is available only for the controls")
+                parser.error("--checked-level3 is available for the literal probe and the negative controls")
             checked = args.checked_level3.resolve() if args.checked_level3 else None
             replay(milawa, work, context, args.case, checked, first.runtime_environment())
     except (OSError, ValueError, subprocess.CalledProcessError) as exc:
