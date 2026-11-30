@@ -50,6 +50,35 @@ def Object.nfix : Object → Nat
   | .nat n => n
   | _ => 0
 
+/-- The standalone `RANK` counts conses and is used here to terminate `ORD<`. -/
+def Object.rank : Object → Nat
+  | .cons head tail => head.rank + tail.rank + 1
+  | _ => 0
+
+private theorem Object.rank_car_le (x : Object) : x.car.rank ≤ x.rank := by
+  cases x <;> simp [Object.car, Object.nil, Object.rank] <;> omega
+
+/-- The standalone `ORD<` clauses, including the source's total behavior on other objects. -/
+def Object.ordLess : Object → Object → Bool
+  | .cons head tail, .cons head' tail' =>
+    if head.car ≠ head'.car then head.car.ordLess head'.car
+    else if head.cdr ≠ head'.cdr then decide (head.cdr.nfix < head'.cdr.nfix)
+    else tail.ordLess tail'
+  | .cons _ _, _ => false
+  | _, .cons _ _ => true
+  | x, y => decide (x.nfix < y.nfix)
+termination_by x _ => x.rank
+decreasing_by
+  all_goals have := Object.rank_car_le head; simp_wf; simp [Object.rank]; omega
+
+/-- The standalone `ORDP` recognizer for canonical ordinal objects. -/
+def Object.ordp : Object → Bool
+  | .nat _ => true
+  | .cons (.cons exponent coeff) rest =>
+    exponent.ordp && (exponent != .nat 0) && decide (0 < coeff.nfix) && rest.ordp &&
+      (!rest.isCons || rest.car.car.ordLess exponent)
+  | _ => false
+
 def variableName (name : String) : Bool := name != "NIL" && name != "T"
 
 def functionName (name : String) : Bool :=
@@ -187,6 +216,9 @@ def Formula.wellFormed (arity : String → Nat → Bool) : Formula → Bool
   | .pnot arg => arg.wellFormed arity
   | .por lhs rhs => lhs.wellFormed arity && rhs.wellFormed arity
 
+def Substitution.wellFormed (sigma : Substitution) : Bool :=
+  sigma.all (fun (name, term) => variableName name && term.wellFormed (fun _ _ => true))
+
 mutual
   /-- Simultaneous substitution. Replacements are used as given, and a lambda's closed
   body and formal list are preserved while its actual arguments are substituted. -/
@@ -227,6 +259,27 @@ def Formula.holds (interpret : Interpretation) (env : Valuation) : Formula → P
 def Formula.Valid (interpret : Interpretation) (f : Formula) : Prop :=
   ∀ env, f.holds interpret env
 
+/-- Values recognized by the interpretation's object-valued ORD predicate. -/
+def Interpretation.OrdinalValues (interpret : Interpretation) : Type :=
+  {value : Object // interpret "ORDP" [value] = .symbol "T"}
+
+/-- The interpretation's strict ordinal order, restricted to recognized values. -/
+def Interpretation.ordinalLt (interpret : Interpretation)
+    (a b : interpret.OrdinalValues) : Prop :=
+  interpret "ORD<" [a.val, b.val] = .symbol "T"
+
+/-- Agreement with the standalone ORD functions at their declared arities. These functions
+are outside the base-evaluation whitelist. -/
+def Interpretation.OrdinalCompatible (interpret : Interpretation) : Prop :=
+  (∀ value, interpret "ORDP" [value] = Object.ofBool value.ordp) ∧
+    (∀ a b, interpret "ORD<" [a, b] = Object.ofBool (a.ordLess b))
+
+/-- Assign the standalone ORD operations and retain the caller's other assignments. -/
+def ordinalInterpretation (fallback : Interpretation) : Interpretation
+  | "ORDP", [value] => Object.ofBool value.ordp
+  | "ORD<", [a, b] => Object.ofBool (a.ordLess b)
+  | name, args => fallback name args
+
 /-- Collect the equality hypotheses from the right spine in reverse order. The final
 equality must apply the same name to exactly the ordered pair of argument lists. -/
 def Formula.functionalEquality (formula : Formula) (left right : List Term) : Bool :=
@@ -241,15 +294,57 @@ def baseValue (name : String) (args : Arguments) : Option Object := do
   let values ← args.quotedValues
   primitive.eval values
 
+/-- Right-associated source disjunction with a nonempty list of summands. -/
+def Formula.disjoin (head : Formula) : List Formula → Formula
+  | [] => head
+  | next :: tail => .por head (next.disjoin tail)
+
+/-- A paired entry from the case and substitution-list fields in an induction appeal. -/
+structure InductionBranch where
+  condition : Formula
+  substitutions : List Substitution
+  deriving DecidableEq, Repr
+
+structure InductionData where
+  measure : Term
+  branches : List InductionBranch
+  deriving DecidableEq, Repr
+
+def InductionBranch.step (branch : InductionBranch) (result : Formula) : Formula :=
+  let hypotheses := branch.substitutions.map (fun sigma => (result.substitute sigma).pnot)
+  result.disjoin (branch.condition.pnot :: hypotheses)
+
+def InductionBranch.decrease (branch : InductionBranch) (measure : Term) (sigma : Substitution) :
+    Formula :=
+  let comparison := Term.call "ORD<" (.cons (measure.substitute sigma) (.cons measure .nil))
+  .por branch.condition.pnot (.pequal comparison (.quote (.symbol "T")))
+
+def InductionData.basis (data : InductionData) (result : Formula) : Formula :=
+  result.disjoin (data.branches.map InductionBranch.condition)
+
+def InductionData.ordinal (data : InductionData) : Formula :=
+  .pequal (.call "ORDP" (.cons data.measure .nil)) (.quote (.symbol "T"))
+
+/-- The reference checks membership of the exact conclusions, independently of appeal order. -/
+def InductionData.obligations (data : InductionData) (result : Formula) : List Formula :=
+  data.basis result :: data.ordinal :: data.branches.flatMap fun branch =>
+    branch.step result :: branch.substitutions.map (branch.decrease data.measure)
+
+/-- The source uses syntactic guards on the extras. Arity checks apply to the proof conclusions. -/
+def InductionData.wellFormed (data : InductionData) : Bool :=
+  data.measure.wellFormed (fun _ _ => true) && data.branches.all fun branch =>
+    branch.condition.wellFormed (fun _ _ => true) && branch.substitutions.all Substitution.wellFormed
+
 inductive Method where
   | axiom | theorem | propositionalSchema | expansion | contraction
   | associativity | cut | instantiation | functionalEquality | baseEval | betaReduction
   | commuteOr
+  | induction (data : InductionData)
   | unsupported (name : String)
   deriving DecidableEq, Repr
 
 /-- An appeal has a method, claimed conclusion, ordered subappeals and optional extras.
-Only a substitution map can serve as nonempty extras in the supported fragment. -/
+The structured induction extras are carried by the induction method. -/
 inductive Appeal where
   | node (method : Method) (conclusion : Formula) (subproofs : List Appeal)
     (extras : Option Substitution)
@@ -264,6 +359,8 @@ structure Context where
   theorems : List Formula := []
   /-- Enable the closed primitive evaluation rule. Soundness requires a compatible interpretation. -/
   baseEval : Bool := false
+  /-- Enable induction. Soundness requires well-foundedness on the interpretation's ordinals. -/
+  induction : Bool := false
 
 def Context.Valid (interpret : Interpretation) (ctx : Context) : Prop :=
   (∀ f ∈ ctx.axioms, f.Valid interpret) ∧ (∀ f ∈ ctx.theorems, f.Valid interpret)
@@ -284,13 +381,14 @@ def checkStep (ctx : Context) (method : Method) (result : Formula)
     decide (a = a' ∧ b = x ∧ c = y)
   | .instantiation, f, [p], sigma =>
     let bindings := sigma.getD []
-    bindings.all (fun (name, term) => variableName name && term.wellFormed (fun _ _ => true)) &&
-      decide (p.substitute bindings = f)
+    Substitution.wellFormed bindings && decide (p.substitute bindings = f)
   | .functionalEquality, f, [], none => f.functionalEquality [] []
   | .baseEval, .pequal (.call name args) (.quote value), [], none =>
     ctx.baseEval && decide (baseValue name args = some value)
   | .betaReduction, .pequal (.lambdaApp formals body actuals) rhs, [], none =>
     decide (body.substitute (formals.zip actuals.toList) = rhs)
+  | .induction data, f, _, none =>
+    ctx.induction && data.wellFormed && (data.obligations f).all (fun p => decide (p ∈ premises))
   | _, _, _, _ => false
 
 mutual

@@ -10,8 +10,9 @@ namespace Silmaril.Milawa.Staged
 /-- Derivability in the fixed baseline gives the existing Level 1 semantic validity. -/
 theorem baseline_valid {ctx : Context} {formula : Formula} {interpret : Interpretation}
     (theoryValid : ctx.Valid interpret) (compatible : ctx.baseEval = true → interpret.BaseCompatible)
+    (ordinal : ctx.induction = true → interpret.OrdinalCompatible)
     (derived : BaselineDerivable ctx formula) : formula.Valid interpret :=
-  Proofs.baseline_valid theoryValid compatible derived
+  Proofs.baseline_valid theoryValid compatible ordinal derived
 
 theorem appeal_reflection (profile : Profile) (raw : Object) :
     profile.interpret "LOGIC.APPEALP" [raw] ≠ .nil ↔ (profile.codec.appeal raw).isSome = true :=
