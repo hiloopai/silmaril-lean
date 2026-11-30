@@ -66,7 +66,7 @@ def cell(value):
     return str(value)
 
 
-def observation(label, root, paths, partitioner, *, failure=None, rank=None, terminal=False):
+def observation(label, root, paths, partitioner, *, failure=None, open_failure=None, rank=None, terminal=False):
     groups = []
     rows = []
     outcome = ("eos",)
@@ -74,7 +74,13 @@ def observation(label, root, paths, partitioner, *, failure=None, rank=None, ter
         constants = assigned(partitioner, path)
         region = constants.get("region")
         encoded = None if region is None else region.encode("utf-8")
-        parquet = pq.ParquetFile(root / path)
+        try:
+            parquet = pq.ParquetFile(root / path)
+        except (FileNotFoundError, pa.ArrowInvalid) as error:
+            reason = "missing" if isinstance(error, FileNotFoundError) else "parquet"
+            assert (path, index, reason) == open_failure
+            outcome = ("open-error", path, reason)
+            break
         for group in range(parquet.num_row_groups):
             try:
                 physical = parquet.read_row_group(group, columns=["ordinal", "payload"], use_threads=False)
@@ -91,7 +97,7 @@ def observation(label, root, paths, partitioner, *, failure=None, rank=None, ter
             continue
         break
     else:
-        assert failure is None
+        assert failure is None and open_failure is None
     return [
         "\t".join((label, "schema", "region", "ordinal", "rank", "region", "payload")),
         "\t".join((label, "batches", *map(str, groups))),
