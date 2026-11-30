@@ -66,6 +66,43 @@ parameterized over semantics. The `LogicGraph` view can register a shipped
 institution or translation. Its entries are leaf records.
 [Region dependencies](../../regions.toml) · [Logic graph](logic-graph.md)
 
+### Datetime signature inclusions
+
+[`Logic.Datetime`](../../Silmaril/Logic/Datetime/Thms.lean) supplies a room and
+a sentence-family room for each signature. A signature records a zone-query
+capability and a set of installed keys. An inclusion preserves both enabled
+queries and the literal spellings of installed keys. Zone references distinguish
+built-in UTC, an explicit fixed offset and an installed key, even when their
+readings agree. Alias traversal and versioned key lookup belong to the adapter.
+An enabled query can still return no reading. The coordinate types and units
+are fixed along every inclusion.
+
+A bounded IANA/TZif adapter can use nominal `TimeZone.UnixTime`, `WallTime`,
+and `Offset`. For a supplied `Rules`, assign `instantCovered := {i | rules.Supports i}`
+and `localAt := rules.toLocal?`. Use `Rules.toLocal_isSome_iff` to justify the
+coverage of successful reads and to prove totality on that support. Use
+`Rules.mem_candidates_iff` to equate membership in the executable candidate
+list with membership in the room's inverse fiber. For `NamedZone`, the
+corresponding laws are `toLocal_isSome_iff` and `mem_resolveLocal_iff`. Pin the
+release, decoded rules, admitted keys, half-open instant horizon and coordinate
+convention. Populate `localComplete` only where there is evidence that the
+supported fiber exhausts the chosen reference fiber. For a larger reference
+horizon, this requires ruling out matching instants outside the supplied
+interval, for example with a proved bound on candidate offsets.
+[Zone laws](../../Silmaril/Numeric/TimeZone/Thms.lean) · [Named-zone laws](../../Silmaril/Numeric/TimeZone/Named/Thms.lean)
+
+For a falsehoods bridge, express a complete gap by conjoining `.localComplete`
+and `.candidatesEq … ∅`. An empty observed fiber with unknown completeness
+only establishes no match within the supplied observations. A fold can refute
+a uniqueness claim with two distinct candidates; `.mustResolve … {i}` is
+equivalent to the observed fiber being the singleton `{i}` and requires an
+actual candidate. `setInstitution` supports families of such claims on a
+specified input domain. To transfer a claim between concrete profiles, prove
+that the source interpretation is the target's reduct on the retained
+observations and use `satisfaction` or `setSatisfaction`. Reflection of
+consequence for a restricted class of models also requires admissible expansions.
+[API definitions](../../Silmaril/Logic/Datetime/Defs.lean) · [Checked fixtures](../../Silmaril/Logic/Datetime/Tests.lean)
+
 ## Shared interoperability laws
 
 1. **Identify the coordinate before comparing values.** Every boundary names
