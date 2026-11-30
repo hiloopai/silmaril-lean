@@ -89,11 +89,26 @@ temporal hiding. Equivalently, the witness's `memInt` trace and the input's
 `memInt` trace have a common stuttering expansion. The reverse direction lifts
 that expansion back to the input's visible valuation.
 
-The pinned `InternalMemory` theorem site supplies the denotation of
-`TypeInvariant`. Initialization, observation stuttering, `Req` and `Rsp`
-establish or preserve that predicate. Completing the invariant proof requires
-tracking the request schema in busy buffer entries for `Do` and proving the
-temporal entailment at the original statement site.
+At unit 8 of the unmodified, hash-pinned `InternalMemory` source, the gate
+lowers the entire `ISpec => []TypeInvariant` statement. The kernel checks
+that the antecedent is the same body used for the host equations, with
+`mem`, `ctl` and `buf` read at their original declaration IDs. The proof
+strengthens `TypeInvariant` by requiring every busy processor's buffer entry
+to belong to `MReq`. `IInit` sets every controller to `"rdy"`. `Req` stores a
+request from `MReq`, and `Do` and `Rsp` leave the selected processor non-busy.
+Graph update preserves the entries for other processors.
+
+In `Do`, the request schema supplies a valid address for a read and a valid
+payload for a write. The memory function returns a value in `Val` on each
+address in `Adr`. The write response belongs to the buffer range by its
+`{NoVal}` summand for every fixed choice policy. The invariant rule combines
+initialization, the three action branches and tuple stuttering, then projects
+`TypeInvariant` at every index. The theorem uses the same set-valued
+`Proc`, `Adr`, `Val` and Boolean `Send` and `Reply` premises as the action
+equations, with arbitrary `InitMemInt`, fixed adapter policies and behaviors.
+[Pinned theorem statement](https://github.com/tlaplus/tlaplus/blob/bc1b506bdcad80bb518bf3776a9161c34ff0fc4c/tlatools/org.lamport.tlatools/test-model/examples/SpecifyingSystems/CachingMemory/InternalMemory.tla#L42) ·
+[Lean theorem and axiom gate](../../tests/semantics/tla-temporal-source/InstanceReplay.lean)
+
 Parsed controls check same-spelled binders, a union that reads both the
 caller coordinate and a primed captured replacement, and rejection of
 universal hiding and bare actions.
