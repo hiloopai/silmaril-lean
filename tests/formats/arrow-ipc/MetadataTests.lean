@@ -27,6 +27,7 @@ import Silmaril.Formats.Arrow.Dictionary.Stream.Replacement.Writer.Tests
 import Silmaril.Formats.Arrow.Dictionary.File.Tests
 import Silmaril.Formats.Arrow.Dictionary.File.Many.Tests
 import Silmaril.Formats.Arrow.Dictionary.File.Mixed.Tests
+import Silmaril.Formats.Arrow.Dictionary.File.Mixed.Signed.Tests
 import Silmaril.Formats.Arrow.Dictionary.File.Mixed.Writer.Tests
 import Silmaril.Formats.Arrow.Dictionary.File.Many.Delta.Tests
 import Silmaril.Formats.Arrow.Dictionary.File.Many.Delta.Writer.Tests
@@ -476,6 +477,7 @@ public def main (args : List String) : IO Unit := do
   Dictionary.File.Tests.run
   Dictionary.File.Many.Tests.run
   Dictionary.File.Mixed.Tests.run
+  Dictionary.File.Mixed.Signed.Tests.run
   Dictionary.File.Mixed.Writer.Tests.run fileDirectory
   Dictionary.File.Many.Delta.Tests.run
   Dictionary.File.Many.Delta.Writer.Tests.run fileDirectory

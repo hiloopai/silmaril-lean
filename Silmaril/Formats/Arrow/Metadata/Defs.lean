@@ -828,18 +828,25 @@ private def signedIndexWidth (bytes : KBytes) (payload : Table) : Except Error I
   if !signed then throw (.unsupported .fieldInteger)
   return index
 
+private def signedMixedField (bytes : KBytes) (pos : Nat) : Except Error SignedMixedField :=
+  mixedFieldWith bytes pos (primitiveFieldType bytes) (fun name nullable kind => .plain ⟨name, nullable, kind⟩)
+    (fun pos => (dictionaryFieldWith bytes pos (signedIndexWidth bytes) .i32).map
+      fun (field, width) => .dictionary field width)
+
 /-- Read a mixed little-endian V5 Schema with per-field signed dictionary
 indices. An omitted Arrow index type defaults to signed Int32. -/
 public def readSignedMixedFields (limits : Limits) (bytes : KBytes) :
     Except Error (List SignedMixedField) :=
-  readMixedFieldsWith limits bytes (fun pos =>
-    mixedFieldWith bytes pos (primitiveFieldType bytes) (fun name nullable kind => .plain ⟨name, nullable, kind⟩)
-      (fun pos => (dictionaryFieldWith bytes pos (signedIndexWidth bytes) .i32).map
-        fun (field, width) => .dictionary field width))
-    SignedMixedField.dictionary?
+  readMixedFieldsWith limits bytes (signedMixedField bytes) SignedMixedField.dictionary?
 
 public structure MixedFileFooter where
   fields : List MixedFlatField
+  dictionaries : List FileBlock
+  records : List FileBlock
+  deriving DecidableEq, Repr
+
+public structure SignedMixedFileFooter where
+  fields : List SignedMixedField
   dictionaries : List FileBlock
   records : List FileBlock
   deriving DecidableEq, Repr
@@ -1451,6 +1458,14 @@ public def Dictionary.readMixedFileFooter (limits : Limits) (bytes : KBytes) :
   let (fields, dictionaries, records) ← dictionaryFileFooterWith limits 0 bytes
     (fun schemaTable => Dictionary.mixedSchemaWith limits bytes schemaTable
       (Dictionary.mixedFlatField bytes) Dictionary.MixedFlatField.dictionary?)
+  return ⟨fields, dictionaries, records⟩
+
+/-- Decode the mixed signed-width schema and both vectors in footer order. -/
+public def Dictionary.readSignedMixedFileFooter (limits : Limits) (bytes : KBytes) :
+    Except Error Dictionary.SignedMixedFileFooter := do
+  let (fields, dictionaries, records) ← dictionaryFileFooterWith limits 0 bytes
+    (fun schemaTable => Dictionary.mixedSchemaWith limits bytes schemaTable
+      (Dictionary.signedMixedField bytes) Dictionary.SignedMixedField.dictionary?)
   return ⟨fields, dictionaries, records⟩
 
 /-- Read the dictionary vector in footer order, bounding the number of deltas

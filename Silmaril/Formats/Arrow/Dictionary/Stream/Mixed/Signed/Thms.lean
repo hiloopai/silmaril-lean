@@ -26,6 +26,13 @@ theorem index_column_wire {width : IndexWidth} {node : FieldNode} {bitmap data :
     IndexColumnWire width node bitmap data indices :=
   Proofs.Formats.Arrow.Dictionary.Stream.Mixed.Signed.index_column_wire success
 
+/-- A selected slot comes from its own width-sized word and validity bit. -/
+theorem IndexColumnWire.cell_at {width : IndexWidth} {node : FieldNode} {bitmap data : KBytes}
+    {indices : Indices} (wire : IndexColumnWire width node bitmap data indices)
+    {row : Nat} {index : Option Int} (indexAt : indices[row]? = some index) :
+    IndexCellWire width bitmap data row index :=
+  Proofs.Formats.Arrow.Dictionary.Stream.Mixed.Signed.index_column_cell_at wire indexAt
+
 theorem expandCell_negative {base : Array (Option String)} {row : Nat} {index : Int}
     (negative : index < 0) : expandCell base row (some index) = .error (.negative row index) := by
   simp [expandCell, negative]
@@ -45,6 +52,15 @@ theorem Internal.read_columns_first_failure {bases : Many.Bases} {body : KBytes}
     {error : Error} (failed : Internal.readColumns body position bindings nodes descriptors = .error error) :
     FirstFieldFailure body position bindings nodes descriptors error :=
   Proofs.Formats.Arrow.Dictionary.Stream.Mixed.Signed.read_columns_first_failure failed
+
+theorem Internal.decode_record_slice {limits : Stream.Limits} {input : KBytes} {start : Nat}
+    {bases : Many.Bases} {bindings : List (Internal.Binding bases)} {message : BatchMessage} {batch : Batch}
+    (success : Internal.decodeRecord limits input start bindings message = .ok batch) :
+    ∃ body, readBody limits.ipc input start message.bodyLength = .ok body ∧
+      message.metadata.Fits ((bindings.map Internal.Binding.field).map layoutField) body.len ∧
+      ColumnsWire bases body (bindings.map Internal.Binding.field) message.metadata.nodes message.metadata.buffers
+        batch :=
+  Proofs.Formats.Arrow.Dictionary.Stream.Mixed.Signed.decode_slice success
 
 /-- The completed prefix follows the original frames and stops at the first
 refusal or exact EOS, under the schema's width-dependent work charge. -/

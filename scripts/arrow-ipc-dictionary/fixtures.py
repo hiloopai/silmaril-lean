@@ -786,7 +786,7 @@ def check_mixed_utf8_dictionary_file(regenerate):
     print("file-mixed-dictionary-utf8-int32: bad-offset mutation rejected by PyArrow")
 
 
-def check_mixed_signed_dictionary_stream(regenerate):
+def mixed_signed_dictionary_case():
     index_types = {1: pa.int8(), 3: pa.int64(), 4: pa.int16(), 5: pa.int32()}
     schema = pa.schema([
         pa.field("label", pa.string()),
@@ -808,6 +808,11 @@ def check_mixed_signed_dictionary_stream(regenerate):
         [[], [], [], [], [], []],
         [["été", None], [0, 127], [7, -10], [0, None], [257, 256], [0, 1]],
     ]
+    return schema, dictionaries, supplied
+
+
+def check_mixed_signed_dictionary_stream(regenerate):
+    schema, dictionaries, supplied = mixed_signed_dictionary_case()
     produced = write_mixed_utf8_dictionary(ipc.new_stream, schema, dictionaries, supplied)
     path = HERE / "mixed-signed-dictionary-indices.arrows"
     if regenerate:
@@ -855,6 +860,65 @@ def check_mixed_signed_dictionary_stream(regenerate):
     print(f"{path.name}: all widths and Int64 out-of-range mutation checked with PyArrow {pa.__version__}")
 
 
+def check_mixed_signed_dictionary_file(regenerate):
+    schema, dictionaries, supplied = mixed_signed_dictionary_case()
+    produced = write_mixed_utf8_dictionary(ipc.new_file, schema, dictionaries, supplied)
+    _, _, (bases, records) = file_block_vectors(produced)
+    assert len(bases) == 4 and len(records) == 3
+    assert [dictionary_header(produced[offset + 8:offset + metadata])
+            for offset, metadata, _ in bases] == [(0, False), (1, False), (2, False), (3, False)]
+
+    # Synthetic relocation of complete frames. Physical record 2 comes
+    # first, and both footer vectors are independently permuted.
+    physical = [records[2], bases[2], records[0], bases[0], records[1], bases[3], bases[1]]
+    order = [0, 2, 1]
+    reordered = relocate_file(produced, physical, [bases[i] for i in (2, 0, 3, 1)],
+                              [records[i] for i in order])
+    for filename, source, record_order, label in (
+        ("file-mixed-signed-dictionary-indices.arrow", produced, range(3), "producer"),
+        ("file-mixed-signed-dictionary-indices-reordered.arrow", reordered, order, "relocated mutation"),
+    ):
+        path = HERE / filename
+        if regenerate:
+            path.write_bytes(source)
+        assert path.read_bytes() == source, filename
+        with ipc.open_file(path) as reader:
+            assert reader.schema == schema and reader.num_record_batches == len(record_order)
+            for ordinal in reversed(range(len(record_order))):
+                check_mixed_utf8_dictionary_batch(reader.get_batch(ordinal), supplied[record_order[ordinal]],
+                                                  dictionaries)
+            expected = []
+            for position in range(len(schema)):
+                cells = [cell for ordinal in record_order for cell in supplied[ordinal][position]]
+                if position in dictionaries:
+                    cells = [None if cell is None else dictionaries[position][cell] for cell in cells]
+                expected.append(cells)
+            assert [column.to_pylist() for column in reader.read_all().columns] == expected
+        print(f"{filename}: {label} read in footer order by PyArrow {pa.__version__}")
+
+    # Mutate the first live signed Int64 slot of footer record 1. The
+    # eight-byte 2**32 word would decode as valid zero if narrowed to Int32.
+    _, _, (_, reordered_records) = file_block_vectors(reordered)
+    offset, metadata, _ = reordered_records[1]
+    record = target(reordered, table_slot(reordered, target(reordered, offset + 8), 2))
+    buffers = target(reordered, table_slot(reordered, record, 2))
+    wide_offset, wide_size = struct.unpack_from("<qq", reordered, buffers + 4 + 8 * 16)
+    assert wide_size == 16
+    corrupt = bytearray(reordered)
+    assert struct.unpack_from("<q", corrupt, offset + metadata + wide_offset) == (0,)
+    struct.pack_into("<q", corrupt, offset + metadata + wide_offset, 2**32)
+    with ipc.open_file(bytes(corrupt)) as reader:
+        check_mixed_utf8_dictionary_batch(reader.get_batch(0), supplied[0], dictionaries)
+        try:
+            reader.get_batch(1).validate(full=True)
+        except pa.ArrowInvalid as error:
+            assert "4294967296" in str(error), error
+        else:
+            raise AssertionError("PyArrow accepted the out-of-range Int64 file index")
+        check_mixed_utf8_dictionary_batch(reader.get_batch(2), supplied[1], dictionaries)
+    print("file-mixed-signed-dictionary-indices: Int64 mutation rejected by PyArrow with full index")
+
+
 def main():
     import argparse
 
@@ -885,6 +949,7 @@ def main():
     check_mixed_utf8_dictionary_stream(args.regenerate)
     check_mixed_utf8_dictionary_file(args.regenerate)
     check_mixed_signed_dictionary_stream(args.regenerate)
+    check_mixed_signed_dictionary_file(args.regenerate)
 
 
 if __name__ == "__main__":

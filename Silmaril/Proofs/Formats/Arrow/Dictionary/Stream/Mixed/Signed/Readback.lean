@@ -208,11 +208,49 @@ theorem field_at {bases : Many.Bases} {body : KBytes} {fields : List SignedMixed
       simp only [List.getElem?_cons_succ] at fieldAt nodeAt columnAt
       simpa only [bufferIndex, List.drop_drop, Nat.add_comm] using ih fieldAt nodeAt columnAt
 
-private theorem decode_wire {limits : Stream.Limits} {input : KBytes} {start : Nat}
+private theorem index_cells_at {width : IndexWidth} {bitmap data : KBytes} {rows : List Nat}
+    {indices : Mixed.Signed.Indices} (wire : IndexCellsWire width bitmap data rows indices)
+    {position row : Nat} {index : Option Int} (rowAt : rows[position]? = some row)
+    (indexAt : indices[position]? = some index) : IndexCellWire width bitmap data row index := by
+  induction rows generalizing indices position with
+  | nil => simp at rowAt
+  | cons first rest ih =>
+    cases indices with
+    | nil => simp at indexAt
+    | cons head tail =>
+      cases position with
+      | zero =>
+        simp only [List.getElem?_cons_zero, Option.some.injEq] at rowAt indexAt
+        subst row index
+        exact wire.1
+      | succ position =>
+        exact ih wire.2 (by simpa only [List.getElem?_cons_succ] using rowAt)
+          (by simpa only [List.getElem?_cons_succ] using indexAt)
+
+private theorem index_cells_length {width : IndexWidth} {bitmap data : KBytes} {rows : List Nat}
+    {indices : Mixed.Signed.Indices} (wire : IndexCellsWire width bitmap data rows indices) :
+    indices.length = rows.length := by
+  induction rows generalizing indices with
+  | nil => cases indices <;> simp_all [IndexCellsWire]
+  | cons row rows ih =>
+    cases indices with
+    | nil => cases wire
+    | cons index indices => simp only [List.length_cons, ih wire.2]
+
+theorem index_column_cell_at {width : IndexWidth} {node : FieldNode} {bitmap data : KBytes}
+    {indices : Mixed.Signed.Indices} (wire : IndexColumnWire width node bitmap data indices)
+    {row : Nat} {index : Option Int} (indexAt : indices[row]? = some index) :
+    IndexCellWire width bitmap data row index := by
+  have bound := (List.getElem?_eq_some_iff.mp indexAt).1
+  rw [index_cells_length wire.2.2.1, List.length_range] at bound
+  exact index_cells_at wire.2.2.1 (List.getElem?_range bound) indexAt
+
+theorem decode_slice {limits : Stream.Limits} {input : KBytes} {start : Nat}
     {bases : Many.Bases} {bindings : List (Binding bases)} {message : BatchMessage} {batch : Mixed.Signed.Batch}
-    (wf : input.wf = true)
     (success : decodeRecord limits input start bindings message = .ok batch) :
-    RecordWire input start (bindings.map Binding.field) bases message batch := by
+    ∃ body, readBody limits.ipc input start message.bodyLength = .ok body ∧
+      message.metadata.Fits ((bindings.map Binding.field).map layoutField) body.len ∧
+      ColumnsWire bases body (bindings.map Binding.field) message.metadata.nodes message.metadata.buffers batch := by
   unfold decodeRecord at success
   obtain ⟨body, readBodyOk, success⟩ := bind_ok success
   obtain ⟨frame, validated, decoded⟩ := bind_ok success
@@ -221,8 +259,15 @@ private theorem decode_wire {limits : Stream.Limits} {input : KBytes} {start : N
   unfold validateBatch at valid
   simp [fits] at valid
   subst frame
-  have bytes := body_exact wf (mapError_ok readBodyOk)
-  exact ⟨body, bytes.1, bytes.2, by simpa [List.map_map, Function.comp_def] using fits, columns_wire decoded⟩
+  exact ⟨body, mapError_ok readBodyOk, by simpa [List.map_map, Function.comp_def] using fits, columns_wire decoded⟩
+
+private theorem decode_wire {limits : Stream.Limits} {input : KBytes} {start : Nat}
+    {bases : Many.Bases} {bindings : List (Binding bases)} {message : BatchMessage} {batch : Mixed.Signed.Batch}
+    (wf : input.wf = true)
+    (success : decodeRecord limits input start bindings message = .ok batch) :
+    RecordWire input start (bindings.map Binding.field) bases message batch := by
+  obtain ⟨body, checked, fits, columns⟩ := decode_slice success
+  exact ⟨body, (body_exact wf checked).1, (body_exact wf checked).2, fits, columns⟩
 
 private theorem next_record_wire {limits : Stream.Limits} {input : KBytes} {bases : Many.Bases}
     {bindings : List (Binding bases)} {perRow fuel rows : Nat} {cursor : Cursor} {result : Option RecordStep}

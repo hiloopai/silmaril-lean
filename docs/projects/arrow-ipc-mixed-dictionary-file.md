@@ -75,3 +75,37 @@ mkdir -p /tmp/arrow-file-writer-fixtures
 .lake/build/bin/arrow_ipc_metadata_tests --write-file-fixtures /tmp/arrow-file-writer-fixtures
 python -I tests/formats/arrow-ipc/read_writer_fixtures.py /tmp/arrow-file-writer-fixtures --files
 ```
+
+## Signed dictionary index widths
+
+`Dictionary.File.Mixed.Signed.readIndex` is an opt-in file reader for
+the same flat Utf8 and signed Int32 values, with signed Int8, Int16,
+Int32 or Int64 indices chosen independently for each dictionary field.
+Each distinct ID requires exactly one full Utf8 base. The file profile
+is uncompressed Arrow V5 and accepts full bases only.
+
+Opening checks the footer and embedded schema, including index widths,
+then validates the physical extents and EOS independently of footer
+order. It charges cumulative record work at the field count plus the
+sum of index widths in bytes per row, matching the signed stream reader.
+Selected records use the shared signed body decoder and the base for
+each field's schema ID. Body errors carry the absolute frame offset and,
+for column or index errors, the schema position.
+
+`readBatchAt_field` identifies the node and each buffer's exact byte
+span in the original input. `readBatchAt_slot` identifies the full
+width-sized little-endian word and the validity result for a selected
+slot. `observe_indexed` and `observe_failure` relate ordinal reads to
+the completed prefix and the first error.
+[Public theorems](../../Silmaril/Formats/Arrow/Dictionary/File/Mixed/Signed/Thms.lean)
+
+PyArrow 26.0.1 produces and independently reads
+`file-mixed-signed-dictionary-indices.arrow`, with all four widths,
+six interleaved fields and three batches including a zero-row batch.
+The separately pinned `file-mixed-signed-dictionary-indices-reordered.arrow`
+is a synthetic relocation of complete frames with permuted footer vectors.
+Its second footer record lies physically first. In a separate in-memory
+mutation of that record, both readers report the Int64 value `4294967296`
+as out of range and still read the earlier footer record. The native
+reader also preserves that batch in its sequential failure prefix.
+[Producer and oracle](../../scripts/arrow-ipc-dictionary/fixtures.py)

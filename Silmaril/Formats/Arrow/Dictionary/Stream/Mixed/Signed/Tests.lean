@@ -1,7 +1,7 @@
 module
 
 import Silmaril.Data.IncludeBytes
-import Silmaril.Formats.Arrow.Dictionary.Stream.Mixed.Signed.Defs
+public import Silmaril.Formats.Arrow.Dictionary.Stream.Mixed.Signed.Defs
 
 namespace Silmaril.Formats.Arrow.Dictionary.Stream.Mixed.Signed.Tests
 
@@ -25,7 +25,8 @@ private def plainUtf8 (values : List (Option String)) : ObservedColumn :=
 private def plainInt32 (values : List (Option Int32)) : ObservedColumn :=
   .plain (values.map (Option.map Value.int32))
 
-private def expected : Trace :=
+/-- Shared typed oracle for the PyArrow stream and file producer cases. -/
+public def expected : Trace :=
   ⟨[.plain ⟨"label", true, .utf8⟩, .dictionary ⟨"small", true, 0, false⟩ .i8,
     .plain ⟨"count", false, .int32⟩, .dictionary ⟨"wide", true, 1, false⟩ .i64,
     .dictionary ⟨"middle", true, 2, false⟩ .i16, .dictionary ⟨"regular", false, 3, false⟩ .i32],

@@ -218,7 +218,7 @@ def checkBases (limits : File.Limits) (input : KBytes) (fields : List Field) :
       return ⟨⟨⟨descriptor, block, id, kind⟩ :: suffix.val.blocks, suffix.val.budget⟩,
         congrArg (descriptor :: ·) suffix.property⟩
 
-def checkRecords (limits : File.Limits) (input : KBytes) (ordinal rows work : Nat) :
+def checkRecordsWith (limits : File.Limits) (input : KBytes) (perRow : Nat) (ordinal rows work : Nat) :
     (descriptors : List FileBlock) →
       Except OpenError {records : List (RecordBlock limits input) //
         records.map (·.descriptor) = descriptors ∧
@@ -234,16 +234,20 @@ def checkRecords (limits : File.Limits) (input : KBytes) (ordinal rows work : Na
     | .dictionary _ _ => throw (refuse .recordExpected)
     | .record =>
       let count := block.message.metadata.rowCount
-      let cost := frameWork + limits.ipc.fields * count
+      let cost := frameWork + perRow * count
       if bound : count ≤ rows then
         if cost > work then throw (refuse .workLimit)
-        let suffix ← checkRecords limits input (ordinal + 1) (rows - count) (work - cost) rest
+        let suffix ← checkRecordsWith limits input perRow (ordinal + 1) (rows - count) (work - cost) rest
         have suffixBound := suffix.property.2
         return ⟨⟨descriptor, block, kind⟩ :: suffix.val, congrArg (descriptor :: ·) suffix.property.1, by
           simp only [List.map_cons, List.sum_cons]
           omega⟩
       else
         throw (refuse (.message .rowLimit))
+
+def checkRecords (limits : File.Limits) (input : KBytes) (ordinal rows work : Nat)
+    (descriptors : List FileBlock) :=
+  checkRecordsWith limits input limits.ipc.fields ordinal rows work descriptors
 
 def loadBases {limits : File.Limits} {input : KBytes} (ordinal : Nat) :
     (blocks : List (BaseBlock limits input)) → Except OpenError {bases : Bases // BasesDecoded blocks bases}
@@ -268,7 +272,7 @@ structure Frames (limits : Limits) (input : KBytes) (width : Nat) (dictionaries 
 
 /-- Validate both footer vectors and debit all structural, dictionary and
 record budgets before loading any base bodies. -/
-def checkFrames (limits : Limits) (input : KBytes) (width : Nat) (fields : List Field)
+def checkFramesWith (limits : Limits) (input : KBytes) (width perRow : Nat) (fields : List Field)
     (work : Nat) (dictionaries records : List FileBlock) :
     Except OpenError (Frames limits input width dictionaries records) := do
   let narrowLimits := narrow limits width
@@ -277,10 +281,16 @@ def checkFrames (limits : Limits) (input : KBytes) (width : Nat) (fields : List 
   let budget := pass.val.budget
   let bindingsWork := bindingWork width (limits.file.entries - budget.entries)
   if bindingsWork > budget.work then throw .workLimit
-  let checked ← checkRecords narrowLimits input 0 limits.file.totalRows (budget.work - bindingsWork) records
+  let checked ← checkRecordsWith narrowLimits input perRow 0 limits.file.totalRows
+    (budget.work - bindingsWork) records
   let bases ← loadBases 0 pass.val.blocks
   return ⟨pass.val.blocks, pass.property, bases.val, bases.property, checked.val, checked.property.1,
     checked.property.2⟩
+
+def checkFrames (limits : Limits) (input : KBytes) (width : Nat) (fields : List Field)
+    (work : Nat) (dictionaries records : List FileBlock) :
+    Except OpenError (Frames limits input width dictionaries records) :=
+  checkFramesWith limits input width width fields work dictionaries records
 
 end Internal
 
