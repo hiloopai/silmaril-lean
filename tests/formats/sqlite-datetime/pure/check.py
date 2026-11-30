@@ -264,6 +264,17 @@ def cases():
         for m in modifiers:
             yield call("datetime", value, m, "subsec")
 
+    # These controls exercise the date boundary both with live fields and
+    # after the lower/upper iJD check resets them. A wholly invalid state
+    # short-circuits before a following localtime.
+    for edge, period in itertools.product(("start", "end"), ("day", "month", "year")):
+        modifier = f"{edge} of {period}"
+        yield call("datetime", "2024-02-17 12:34:56.789", modifier, "subsec")
+        yield call("datetime", 0, "-1 day", modifier)
+        yield call("datetime", "9999-12-31 23:59:59.999", "+0.001 seconds", modifier)
+        yield call("datetime", "2000-01-01", "+10000 years", modifier, "localtime")
+    yield call("datetime", "9999-12-01 12:00", "end of month")
+
     ordered = [
         ("+1 month", "floor"), ("+1 month", "floor", "floor"), ("+1 month", "ceiling", "floor"),
         ("floor", "+1 month"), ("+1.5 months", "floor"), ("+1 day", "-1 month"),

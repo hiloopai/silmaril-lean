@@ -84,6 +84,18 @@ direct build flags and default connection floating-point digit setting.
 | Directional difference | [Difference](../../Silmaril/Formats/Sqlite/DateTime/Pure/Difference.lean) | Full span in both directions, millisecond replay, leap and day spill, and a two-retreat case where February 31 still falls after the March target. |
 | Pure admission and Effects requests | [Defs](../../Silmaril/Formats/Sqlite/DateTime/Pure/Defs.lean), [Tests](../../Silmaril/Formats/Sqlite/DateTime/Pure/Tests.lean) | Both prepare failures, bound-value limits before scalar dispatch, NULL format short-circuit, ordered `timediff` input reads and provenance-preserving delegation. |
 
+At either iJD edge, a boundary modifier can encounter a live iJD that makes
+`computeYMD` reset the state. All three `start of` modifiers then install midnight
+HMS. The day and year end modifiers install 23:59:59.999. The month end modifier
+computes with the fallback date, subtracts a day and clears the civil caches.
+Each path retains the error for the final SQL NULL or a later zone operation.
+With all three caches already absent, the boundary guard returns NULL before
+reaching a later zone modifier. The December 9999 month end instead resets while
+computing the next month. The direct controls cover the six in-range boundaries,
+both range edges and the missing-cache path.
+[Pinned end branch](https://github.com/sqlite/sqlite/blob/57520227c95396ce39ba6ecaac8d475b78dd3964/src/date.c#L794-L835) ·
+[Pinned start branch](https://github.com/sqlite/sqlite/blob/57520227c95396ce39ba6ecaac8d475b78dd3964/src/date.c#L968-L1010)
+
 The [checked laws](../../Silmaril/Formats/Sqlite/DateTime/Pure/Thms.lean) establish
 the final iJD bounds, linear month coordinates with preserved day, composition of
 integer iJD shifts and their raw/floor flags, Unix epoch flooring, and exact replay

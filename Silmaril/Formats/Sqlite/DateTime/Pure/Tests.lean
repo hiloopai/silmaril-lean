@@ -38,14 +38,38 @@ private def localState : DateState :=
 
 -- The modifier stage retains SQLite's error flag alongside later cache writes.
 private def belowGrid : DateState := { iJD := some (-msPerDay) }
+private def aboveGrid : DateState := { iJD := some (maxIJD + 1) }
 private def reset : DateState := { error := some .invalidDate }
+private def startAfterReset : DateState :=
+  { reset with hms := some ⟨0, 0, Float.Model.ofNat 0⟩ }
 private def endAfterReset : DateState :=
   { reset with hms := some ⟨23, 59, Float.Model.ofScientific 59999 (-3)⟩ }
 
-#guard applyModifier 2 (text "end of day") belowGrid = .ok (.state endAfterReset)
-#guard applyModifier 2 (text "end of year") belowGrid = .ok (.state endAfterReset)
-#guard applyModifier 2 (text "end of month") belowGrid =
-  .ok (.state { reset with iJD := some (unixEpoch + 946684799999) })
+private def boundaries : List (String × DateState × String) :=
+  [("start of day", startAfterReset, "2024-02-17 00:00:00.000"),
+   ("start of month", startAfterReset, "2024-02-01 00:00:00.000"),
+   ("start of year", startAfterReset, "2024-01-01 00:00:00.000"),
+   ("end of day", endAfterReset, "2024-02-17 23:59:59.999"),
+   ("end of month", { reset with iJD := some (unixEpoch + 946684799999) },
+      "2024-02-29 23:59:59.999"),
+   ("end of year", endAfterReset, "2024-12-31 23:59:59.999")]
+
+#guard boundaries.all fun (name, expected, _) =>
+  [belowGrid, aboveGrid].all fun state =>
+    applyModifier 2 (text name) state == .ok (.state expected)
+#guard boundaries.all fun (name, _, ordinary) =>
+  eval {} .datetime [text "2024-02-17 12:34:56.789", text name, text "subsec"] ==
+    .value (text ordinary)
+#guard boundaries.all fun (name, _, _) =>
+  eval {} .datetime [.integer 0, text "-1 day", text name] == .value .null &&
+  eval {} .datetime [text "9999-12-31 23:59:59.999", text "+0.001 seconds", text name] ==
+    .value .null &&
+  eval {} .datetime [text "2000-01-01", text "+10000 years", text name, text "localtime"] ==
+    .value .null
+#guard (parseFixedText "9999-12-01 12:00").any fun state =>
+  applyModifier 1 (text "end of month") state == .ok (.state reset)
+#guard eval {} .datetime [text "9999-12-01 12:00", text "end of month"] = .value .null
+
 #guard applyModifier 2 (text "weekday +1") belowGrid =
   .ok (.state { reset with iJD := some (unixEpoch + 946857600000) })
 #guard (parseFixedText "2000-01-01").any (fun state =>
