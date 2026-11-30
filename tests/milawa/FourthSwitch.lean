@@ -33,7 +33,7 @@ private def compareCase (record proof : String) : Except String Nat := do
   match Wire.readLevel5Dag proof false with
   | .error reason =>
     if excluded == "T" then
-      if reason.startsWith "unimplemented Level 5 method " then return 1
+      if reason == "unimplemented Level 4 method CLAUSE.LIMSPLIT-CUTOFF-BLDR-NICE" then return 1
       throw s!"{id}: wrong unsupported-method rejection {reason}"
     if expected == (false, false) then return 0
     throw s!"{id}: typed decoder rejected a valid source case"
@@ -46,8 +46,11 @@ private def compareCase (record proof : String) : Except String Nat := do
       | throw "missing fixture child"
     let guard := match node.method with
       | .unsupported name =>
-        if Level5.inDispatcher name then (Level5.lower ctx proof).isSome
-        else Level4.guard (Admission.arity ctx) name node.conclusion inputs node.extras
+        match Level5.ClauseUpdate.variant name with
+        | some kind => node.extras.isNone && Level5.ClauseUpdate.guard kind node.conclusion inputs
+        | none =>
+          if Level5.inDispatcher name then (Level5.lower ctx proof).isSome
+          else Level4.guard (Admission.arity ctx) name node.conclusion inputs node.extras
       | _ => Level2.checkRule ctx node.method node.conclusion inputs node.extras
     let checked := FourthSwitch.wrapperGate ctx && Level5.check ctx proof == some [node.conclusion]
     if (guard, checked) != expected then
@@ -62,12 +65,7 @@ private def fixtures : List String → Except String (Nat × Nat)
     return (count + 1, excluded + other)
   | _ => .error "incomplete source fixture"
 
-private def unsupported : List String :=
-  ["RW.EQTRACE-BLDR", "RW.EQTRACE-CONTRADICTION-BLDR", "CLAUSE.UPDATE-CLAUSE-BLDR",
-   "CLAUSE.UPDATE-CLAUSE-IFF-BLDR", "CLAUSE.DISJOINED-UPDATE-CLAUSE-BLDR"]
-
-#guard (Level5.dispatcher.map Prod.fst |>.filter (fun name => !Level5.hasMethod name)) ==
-  unsupported
+#guard Level5.dispatcher.all (fun (name, _) => Level5.hasMethod name)
 
 private def checkPins (lines : Array String) : Except String Unit := do
   let selected ← lines.toList.filterM fun line => do
@@ -107,6 +105,16 @@ private def checkPins (lines : Array String) : Except String Unit := do
     match FourthSwitch.verifyFidelity state raw empty with
     | .error "expected the exact Level 5 fidelity VERIFY" => pure ()
     | _ => throw "altered Level 5 fidelity header or path was not rejected at the boundary"
+  let successor : FourthSwitch.Restricted := ⟨history⟩
+  for raw in ([⟨FourthSwitch.level6FidelityHeader, some "Proofs/other.proof", none⟩,
+      ⟨ThirdSwitch.level5FidelityHeader, some FourthSwitch.level6FidelityPath, none⟩] :
+      List FirstSwitch.RawCommand) do
+    match successor.verifyLevel6Fidelity raw empty with
+    | .error "expected the exact Level 6 fidelity VERIFY" => pure ()
+    | _ => throw "altered Level 6 fidelity header or path was not rejected at the boundary"
+  match Wire.level5DagStep successor 8557 (.application "SWITCH" [.symbol "LEVEL6.PROOFP"]) "" "" with
+  | .error "expected a Level 6 predecessor record" => pure ()
+  | _ => throw "the Level 5 predecessor driver crossed the fifth-switch boundary"
 
 private def checkNullaryWitness : Except String Unit := do
   let term := Term.lambdaApp [] Level4.trueTerm .nil
@@ -142,21 +150,16 @@ public def main (args : List String) : IO Unit := do
     if (← readList axioms) != gates Level4.axiomGates ||
         (← readList thms) != gates FourthSwitch.theoremGates then
       throw "source wrapper gate formulas differ"
-    for name in unsupported do
-      let text := s!"({name} (PEQUAL* X X))"
-      match Wire.readLevel5Dag text false with
-      | .error reason =>
-        if reason != s!"unimplemented Level 5 method {name}" then throw reason
-      | .ok _ => throw s!"unsupported method decoded {name}"
-      let (_, dag) ← Wire.readDagWith (fun tag => .ok (.unsupported tag)) text false
-      if (Level5.check prefixContext (Level3.Proof.ofDag dag)).isSome then
-        throw s!"unsupported method passed graph checking {name}"
+    let cutoff := "(CLAUSE.LIMSPLIT-CUTOFF-BLDR-NICE (PEQUAL* X X))"
+    let (_, dag) ← Wire.readDagWith (fun tag => .ok (.unsupported tag)) cutoff false
+    if (Level5.check prefixContext (Level3.Proof.ofDag dag)).isSome then
+      throw "the inherited cutoff passed graph checking"
     fixtures cases
   IO.ofExcept (checkPins (← IO.FS.lines indexPath))
   IO.ofExcept checkNullaryWitness
   IO.println s!"{Level5.dispatcher.length} exact dispatcher entries, {FourthSwitch.requiredArities.length} DEFINE pins, 46 wrapper formulas"
   IO.println s!"{verified.1 - verified.2} source differential cases, {verified.2} source-positive excluded fixture(s)"
-  IO.println "five unsupported branches refused by the codec and graph"
+  IO.println "all 25 Level 5 branches enabled and inherited cutoff fails closed"
   IO.println "exact nullary baseline witness checked, mutated leaf and forward reference rejected"
 
 #print axioms FourthSwitch.graph_derivable
@@ -165,3 +168,7 @@ public def main (args : List String) : IO Unit := do
 #print axioms FourthSwitch.restricted_verify_derivable
 #print axioms FourthSwitch.verifyFidelity_refines
 #print axioms FourthSwitch.restricted_verify_refines
+#print axioms FourthSwitch.restricted_define_derivable
+#print axioms FourthSwitch.level6_fidelity_derivable
+#print axioms FourthSwitch.restricted_define_refines
+#print axioms FourthSwitch.level6_fidelity_refines

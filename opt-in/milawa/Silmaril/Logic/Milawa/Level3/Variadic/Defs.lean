@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Logic.Milawa.Level3.Schema.Defs
 public import Silmaril.Logic.Milawa.RewriteTrace.Defs
+public import Silmaril.Logic.Milawa.Level5.EqualityTrace.Syntax
 
 public section
 
@@ -13,6 +14,7 @@ inductive Extra where
   | subset (smaller larger : List Formula)
   | rewrite (trace : RewriteTrace)
   | lambdaArgs (formals : List String) (body : Term)
+  | equalityTrace (trace : Level5.Eqtrace.Trace) (box : Level5.Eqtrace.Hypbox)
 
 inductive Variadic where
   | modusPonensList

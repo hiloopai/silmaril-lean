@@ -1,8 +1,8 @@
 module
 
 public import Silmaril.Logic.Milawa.FourthSwitch.Defs
-import Silmaril.Logic.Milawa.Admission.Thms
 import Silmaril.Logic.Milawa.ThirdSwitch.Thms
+import Silmaril.Logic.Milawa.Admission.Thms
 
 public section
 
@@ -85,5 +85,56 @@ theorem restricted_verify_refines {state : Restricted} {raw : FirstSwitch.RawCom
   split at accepted <;> try contradiction
   cases accepted
   exact Admission.Event.verify_of_derivable state.history derived
+
+theorem restricted_define_derivable {state next : Restricted} {event : Admission.DefineEvent}
+    {proof : Level3.Proof} (accepted : state.define event proof = .ok next) :
+    ∃ ready, state.history.prepare event.name event.formals
+      (.function event.formals event.rawBody) = .ok ready ∧
+      ∀ f ∈ event.obligations, BaselineDerivable ready.context f := by
+  cases declared : proof.dag.claims with
+  | none => simp [Restricted.define, declared] at accepted
+  | some claims =>
+    cases h : event.admitWith state.history claims
+        (fun ctx => wrapperGate ctx && Level5.check ctx proof == some claims) with
+    | error => simp [Restricted.define, declared, h, bind, Except.bind] at accepted
+    | ok after =>
+      obtain ⟨ready, prepared, ordered, checked⟩ := Admission.DefineEvent.admitWith_obligations h
+      simp only [Bool.and_eq_true, beq_iff_eq] at checked
+      exact ⟨ready, prepared, ordered ▸ graph_derivable checked.2⟩
+
+theorem level6_fidelity_derivable {state : Restricted} {raw : FirstSwitch.RawCommand}
+    {proof : Level3.Proof} {next : Admission.State}
+    (accepted : state.verifyLevel6Fidelity raw proof = .ok next) :
+    raw.header = level6FidelityHeader ∧ raw.path = some level6FidelityPath ∧
+      BaselineDerivable state.history.context level6Fidelity := by
+  by_cases exact : raw.header = level6FidelityHeader ∧ raw.path = some level6FidelityPath
+  · exact ⟨exact.1, exact.2, restricted_verify_derivable
+      (by simpa [Restricted.verifyLevel6Fidelity, exact] using accepted)⟩
+  · simp [Restricted.verifyLevel6Fidelity, exact] at accepted
+
+theorem restricted_define_refines {state next : Restricted} {event : Admission.DefineEvent}
+    {proof : Level3.Proof} (accepted : state.define event proof = .ok next) :
+    ∃ appeals, { event with appeals }.admit state.history = .ok next.history := by
+  cases declared : proof.dag.claims with
+  | none => simp [Restricted.define, declared] at accepted
+  | some claims =>
+    cases admitted : event.admitWith state.history claims
+        (fun ctx => wrapperGate ctx && Level5.check ctx proof == some claims) with
+    | error => simp [Restricted.define, declared, admitted, bind, Except.bind] at accepted
+    | ok history =>
+      have same : ({ history } : Restricted) = next := by
+        simpa [Restricted.define, declared, admitted, bind, Except.bind, pure, Except.pure] using accepted
+      subst next
+      apply Admission.DefineEvent.admitWith_derivable admitted
+      intro ctx checked
+      simp only [Bool.and_eq_true, beq_iff_eq] at checked
+      exact graph_derivable checked.2
+
+theorem level6_fidelity_refines {state : Restricted} {raw : FirstSwitch.RawCommand}
+    {proof : Level3.Proof} {next : Admission.State}
+    (accepted : state.verifyLevel6Fidelity raw proof = .ok next) :
+    state.verify raw level6Fidelity proof = .ok next := by
+  obtain ⟨header, path, _⟩ := level6_fidelity_derivable accepted
+  simpa [Restricted.verifyLevel6Fidelity, header, path] using accepted
 
 end Silmaril.Milawa.FourthSwitch.Proofs

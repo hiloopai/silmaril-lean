@@ -52,4 +52,23 @@ structure Restricted where
     let theorems := Admission.insertFormula statement ctx.theorems
     .ok { state.history with context := { ctx with theorems } }
 
+/-- Check the ordered termination roots using the temporary arity extension. -/
+@[expose] def Restricted.define (state : Restricted) (definition : Admission.DefineEvent)
+    (proof : Level3.Proof) : Except String Restricted := do
+  let some claims := proof.dag.claims | throw "invalid termination proof graph root"
+  let history ← definition.admitWith state.history claims fun ctx =>
+    wrapperGate ctx && Level5.check ctx proof == some claims
+  return ⟨history⟩
+
+def level6Fidelity : Formula := Staged.fidelity "LEVEL6.PROOFP"
+def level6FidelityPath : String := "Proofs/level6/thm-install-new-proofp-level6.proofp.proof"
+def level6FidelityHeader : Object :=
+  .application "VERIFY" [.symbol "INSTALL-NEW-PROOFP-LEVEL6.PROOFP", level6Fidelity.toObject]
+
+@[expose] def Restricted.verifyLevel6Fidelity (state : Restricted) (raw : RawCommand)
+    (proof : Level3.Proof) : Except String Admission.State :=
+  if raw.header = level6FidelityHeader ∧ raw.path = some level6FidelityPath then
+    state.verify raw level6Fidelity proof
+  else .error "expected the exact Level 6 fidelity VERIFY"
+
 end Silmaril.Milawa.FourthSwitch

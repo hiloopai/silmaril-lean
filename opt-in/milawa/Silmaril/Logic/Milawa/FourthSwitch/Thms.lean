@@ -44,4 +44,31 @@ theorem restricted_verify_refines {state : Restricted} {raw : FirstSwitch.RawCom
     ∃ appeal, (Admission.Event.verify ⟨"", statement, appeal⟩).admit state.history = .ok next :=
   Proofs.restricted_verify_refines accepted
 
+theorem restricted_define_derivable {state next : Restricted} {event : Admission.DefineEvent}
+    {proof : Level3.Proof} (accepted : state.define event proof = .ok next) :
+    ∃ ready, state.history.prepare event.name event.formals
+      (.function event.formals event.rawBody) = .ok ready ∧
+      ∀ f ∈ event.obligations, BaselineDerivable ready.context f :=
+  Proofs.restricted_define_derivable accepted
+
+theorem level6_fidelity_derivable {state : Restricted} {raw : FirstSwitch.RawCommand}
+    {proof : Level3.Proof} {next : Admission.State}
+    (accepted : state.verifyLevel6Fidelity raw proof = .ok next) :
+    raw.header = level6FidelityHeader ∧ raw.path = some level6FidelityPath ∧
+      BaselineDerivable state.history.context level6Fidelity :=
+  Proofs.level6_fidelity_derivable accepted
+
+/-- Native termination checking refines admission of the same definition and
+ordered obligations, including the prepared signature and exact successor. -/
+theorem restricted_define_refines {state next : Restricted} {event : Admission.DefineEvent}
+    {proof : Level3.Proof} (accepted : state.define event proof = .ok next) :
+    ∃ appeals, { event with appeals }.admit state.history = .ok next.history :=
+  Proofs.restricted_define_refines accepted
+
+theorem level6_fidelity_refines {state : Restricted} {raw : FirstSwitch.RawCommand}
+    {proof : Level3.Proof} {next : Admission.State}
+    (accepted : state.verifyLevel6Fidelity raw proof = .ok next) :
+    state.verify raw level6Fidelity proof = .ok next :=
+  Proofs.level6_fidelity_refines accepted
+
 end Silmaril.Milawa.FourthSwitch

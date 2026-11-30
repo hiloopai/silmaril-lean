@@ -17,7 +17,7 @@ inductive Pattern where
   | var (index : Nat)
   | neg (arg : Pattern)
   | disj (left right : Pattern)
-  deriving Repr
+  deriving DecidableEq, Repr
 
 abbrev Bindings := List (Nat × Formula)
 
