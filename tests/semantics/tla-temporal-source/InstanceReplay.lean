@@ -1900,6 +1900,502 @@ private theorem write_through_cache_spec_denotation (policy : Tagged.Policy)
   · simp only [Nat.zero_le, forall_const]
     exact forall_congr' fun _ => or_congr_left (cache_next_branches policy invalid seq external ρ _ _ h)
 
+open Classical NamedFunctions in
+private theorem vmem_pair_step (graph : Unspecified.{0}) (memory p request : V) :
+    (vmemStep graph (.tuple [p, request])).apply graph memory =
+      if request.apply graph (.string "op") = .string "Rd" then memory
+      else memory.update graph (request.apply graph (.string "adr"))
+        (request.apply graph (.string "val")) := by
+  have atTwo : (Value.tuple [p, request]).apply graph (.integer 2) = request :=
+    Value.apply_function graph (Graph.lookup_eq_some.mp (Graph.lookup_tuple [p, request] (i := 1) (by simp)))
+  simp only [vmemStep, atTwo]
+  split <;> rfl
+
+private def QueueEntries (processes addresses values : SetData.{0}) (entries : List V) : Prop :=
+  ∀ entry ∈ entries, ∃ p request, processes.mem p ∧ RequestSchema addresses values request ∧
+    Value.tuple [p, request] = entry
+
+private theorem vmem_typed (graph : Unspecified.{0}) {processes addresses values : SetData.{0}}
+    {memory : V} {entries : List V} (hm : (addresses.functionSet values).mem memory)
+    (hq : QueueEntries processes addresses values entries) :
+    (addresses.functionSet values).mem (NamedFunctions.vmem graph memory entries) := by
+  classical
+  induction entries generalizing memory with
+  | nil => simpa using hm
+  | cons entry entries ih =>
+      obtain ⟨p, request, _, typed, rfl⟩ := hq entry List.mem_cons_self
+      rw [NamedFunctions.vmem_cons, vmem_pair_step]
+      apply ih
+      · rcases request_schema_fields graph typed with ⟨read, _⟩ | ⟨write, _, value⟩
+        · simpa only [read, ite_true] using hm
+        · rw [ite_eq_right (by simp [write, Value.string_injective.eq_iff])]
+          exact update_in_function_set _ _ _ _ _ _ hm value
+      · exact fun e he => hq e (List.mem_cons_of_mem _ he)
+
+private noncomputable def cacheControlStates : SetData.{0} :=
+  .enum [.string "rdy", .string "busy", .string "waiting", .string "done"]
+
+private noncomputable def cacheAbsent (policy : Tagged.Policy) (ρ : RigidEnv V) : V :=
+  policy.choice.choose fun v => ¬ v.mem (ρ (interfaceConstant 5))
+
+private noncomputable def cacheLineRange (policy : Tagged.Policy) (ρ : RigidEnv V)
+    (values : SetData.{0}) : SetData.{0} :=
+  values.union (.enum [cacheAbsent policy ρ])
+
+private def PendingRequests (graph : Unspecified.{0})
+    (processes addresses values : SetData.{0}) (control buffer : V) : Prop :=
+  ∀ p, processes.mem p →
+    (control.apply graph p = .string "busy" ∨ control.apply graph p = .string "waiting") →
+      RequestSchema addresses values (buffer.apply graph p)
+
+private def CacheAgrees (graph : Unspecified.{0}) (processes addresses : SetData.{0})
+    (absent cache view : V) : Prop :=
+  ∀ p a, processes.mem p → addresses.mem a →
+    (cache.apply graph p).apply graph a ≠ absent →
+    (cache.apply graph p).apply graph a = view.apply graph a
+
+private structure CacheInvariant (policy : Tagged.Policy) (ρ : RigidEnv V)
+    (processes addresses values : SetData.{0}) (s : S) : Prop where
+  memory : (addresses.functionSet values).mem (s (cacheCoordinate 0))
+  control : (processes.functionSet cacheControlStates).mem (s (cacheCoordinate 1))
+  buffer : (processes.functionSet (bufferRange policy ρ addresses values)).mem (s (cacheCoordinate 2))
+  cache : (processes.functionSet (addresses.functionSet (cacheLineRange policy ρ values))).mem
+    (s (cacheCoordinate 3))
+  pending : PendingRequests policy.numeric processes addresses values
+    (s (cacheCoordinate 1)) (s (cacheCoordinate 2))
+  queue : ∃ entries, Value.tuple entries = s (cacheCoordinate 4) ∧
+    QueueEntries processes addresses values entries ∧
+    CacheAgrees policy.numeric processes addresses (cacheAbsent policy ρ) (s (cacheCoordinate 3))
+      (NamedFunctions.vmem policy.numeric (s (cacheCoordinate 0)) entries)
+
+private theorem cache_init_invariant (policy : Tagged.Policy) (invalid : Tagged.CollectionPolicy)
+    (ρ : RigidEnv V) (s : S) (processes addresses values : SetData.{0})
+    (proc : ρ (interfaceConstant 3) = .set processes)
+    (adr : ρ (interfaceConstant 4) = .set addresses) (val : ρ (interfaceConstant 5) = .set values)
+    (init : cacheInitialized policy invalid ρ s) :
+    CacheInvariant policy ρ processes addresses values s := by
+  obtain ⟨⟨mem, ctl, buf, _⟩, cache, queue⟩ := init
+  have ctlGraph : s (cacheCoordinate 1) = .function (Graph.ofFn processes fun _ => .string "rdy") := by
+    simpa [Tagged.Policy.collectionOperations, proc] using ctl
+  have cacheGraph : s (cacheCoordinate 3) =
+      .function (Graph.ofFn processes fun _ =>
+        .function (Graph.ofFn addresses fun _ => cacheAbsent policy ρ)) := by
+    simpa [Tagged.Policy.collectionOperations, proc, adr, cacheAbsent] using cache
+  refine ⟨?_, ?_, ?_, ?_, ?_, [], queue.symm, ?_, ?_⟩
+  · simpa [Tagged.Policy.collectionOperations, adr, val] using mem
+  · rw [ctlGraph]
+    exact constant_in_function_set _ _ _ (by simp [cacheControlStates, SetData.mem_enum])
+  · rw [buf]
+    simp only [Tagged.Policy.collectionOperations, proc, Value.asSet_set]
+    exact constant_in_function_set _ _ _ (by simp [bufferRange, SetData.mem_union, SetData.mem_enum])
+  · rw [cacheGraph]
+    exact constant_in_function_set _ _ _ (constant_in_function_set _ _ _
+      (by simp [cacheLineRange, SetData.mem_union, SetData.mem_enum]))
+  · intro p hp active
+    rw [ctlGraph, Value.apply_function policy.numeric (Graph.relates_ofFn.mpr ⟨hp, rfl⟩)] at active
+    simp [Value.string_injective.eq_iff] at active
+  · simp [QueueEntries]
+  · intro p a hp ha present
+    rw [cacheGraph, Value.apply_function policy.numeric (Graph.relates_ofFn.mpr ⟨hp, rfl⟩),
+      Value.apply_function policy.numeric (Graph.relates_ofFn.mpr ⟨ha, rfl⟩)] at present
+    exact (present rfl).elim
+
+private theorem cache_invariant_coherence (policy : Tagged.Policy) (ρ : RigidEnv V)
+    {s : S} {processes addresses values : SetData.{0}}
+    (inv : CacheInvariant policy ρ processes addresses values s)
+    {p q a : V} (hp : processes.mem p) (hq : processes.mem q) (ha : addresses.mem a)
+    (presentP : (Value.apply policy.numeric (s (cacheCoordinate 3)) p).apply policy.numeric a ≠ cacheAbsent policy ρ)
+    (presentQ : (Value.apply policy.numeric (s (cacheCoordinate 3)) q).apply policy.numeric a ≠ cacheAbsent policy ρ) :
+    (Value.apply policy.numeric (s (cacheCoordinate 3)) p).apply policy.numeric a =
+      (Value.apply policy.numeric (s (cacheCoordinate 3)) q).apply policy.numeric a := by
+  obtain ⟨_, _, _, agrees⟩ := inv.queue
+  exact (agrees p a hp ha presentP).trans (agrees q a hq ha presentQ).symm
+
+private theorem cache_invariant_stutter (policy : Tagged.Policy) (ρ : RigidEnv V)
+    {s t : S} {processes addresses values : SetData.{0}}
+    (inv : CacheInvariant policy ρ processes addresses values s)
+    (unchanged : cacheObservationIds.map t = cacheObservationIds.map s) :
+    CacheInvariant policy ρ processes addresses values t := by
+  simp only [cacheObservationIds, List.map_cons, List.map_nil, List.cons.injEq, and_true] at unchanged
+  obtain ⟨_, hm, hb, hc, hCache, hQueue⟩ := unchanged
+  exact ⟨hm.symm ▸ inv.memory, hc.symm ▸ inv.control, hb.symm ▸ inv.buffer, hCache.symm ▸ inv.cache,
+    hc.symm ▸ hb.symm ▸ inv.pending, hm.symm ▸ hCache.symm ▸ hQueue.symm ▸ inv.queue⟩
+
+private theorem pending_after_update (graph : Unspecified.{0})
+    {processes addresses values bufferValues : SetData.{0}} {ctl buf p status entry : V}
+    (ctlTyped : (processes.functionSet cacheControlStates).mem ctl)
+    (bufTyped : (processes.functionSet bufferValues).mem buf) (hp : processes.mem p)
+    (previous : PendingRequests graph processes addresses values ctl buf)
+    (selected : status = .string "busy" ∨ status = .string "waiting" →
+      RequestSchema addresses values entry) :
+    PendingRequests graph processes addresses values (ctl.update graph p status) (buf.update graph p entry) := by
+  classical
+  intro q hq active
+  rw [apply_update_of_typed_function graph ctlTyped hp hq] at active
+  rw [apply_update_of_typed_function graph bufTyped hp hq]
+  by_cases same : q = p
+  · rw [ite_eq_left same] at active ⊢
+    exact selected active
+  · rw [ite_eq_right same] at active ⊢
+    exact previous q hq active
+
+private theorem pending_after_control_update (graph : Unspecified.{0})
+    {processes addresses values : SetData.{0}} {ctl buf p status : V}
+    (ctlTyped : (processes.functionSet cacheControlStates).mem ctl)
+    (hp : processes.mem p) (previous : PendingRequests graph processes addresses values ctl buf)
+    (selected : status = .string "busy" ∨ status = .string "waiting" →
+      RequestSchema addresses values (buf.apply graph p)) :
+    PendingRequests graph processes addresses values (ctl.update graph p status) buf := by
+  classical
+  intro q hq active
+  rw [apply_update_of_typed_function graph ctlTyped hp hq] at active
+  by_cases same : q = p
+  · subst q
+    exact selected (by simpa only [ite_true] using active)
+  · exact previous q hq (by simpa only [ite_eq_right same] using active)
+
+private theorem buffer_accepts_request (policy : Tagged.Policy) (ρ : RigidEnv V)
+    {addresses values : SetData.{0}} {request : V} (typed : RequestSchema addresses values request) :
+    (bufferRange policy ρ addresses values).mem request := by
+  simp only [bufferRange, SetData.mem_union]
+  exact Or.inl (Or.inl typed)
+
+private theorem cache_req_invariant (policy : Tagged.Policy)
+    (external : ExternalInterpretation V signature) (ρ : RigidEnv V)
+    {s t : S} {processes addresses values : SetData.{0}} {p : V} (hp : processes.mem p)
+    (inv : CacheInvariant policy ρ processes addresses values s)
+    (step : reqStep cacheCoordinate policy external addresses values s t p)
+    (same : Value.tuple [t (cacheCoordinate 3), t (cacheCoordinate 4)] =
+      Value.tuple [s (cacheCoordinate 3), s (cacheCoordinate 4)]) :
+    CacheInvariant policy ρ processes addresses values t := by
+  obtain ⟨_, ⟨request, typed, _, hBuf, hCtl⟩, hMem⟩ := step
+  have hc := Value.tuple_injective same
+  simp only [List.cons.injEq, and_true] at hc
+  refine ⟨hMem.symm ▸ inv.memory, ?_, ?_, hc.1.symm ▸ inv.cache, ?_,
+    hMem.symm ▸ hc.1.symm ▸ hc.2.symm ▸ inv.queue⟩
+  · rw [hCtl]
+    exact update_in_function_set _ _ _ _ _ _ inv.control (by simp [cacheControlStates, SetData.mem_enum])
+  · rw [hBuf]
+    exact update_in_function_set _ _ _ _ _ _ inv.buffer (buffer_accepts_request policy ρ typed)
+  · rw [hCtl, hBuf]
+    exact pending_after_update _ inv.control inv.buffer hp inv.pending (fun _ => typed)
+
+private theorem cache_rsp_invariant (policy : Tagged.Policy)
+    (external : ExternalInterpretation V signature) (ρ : RigidEnv V)
+    {s t : S} {processes addresses values : SetData.{0}} {p : V} (hp : processes.mem p)
+    (inv : CacheInvariant policy ρ processes addresses values s)
+    (step : rspStep cacheCoordinate policy external s t p)
+    (same : Value.tuple [t (cacheCoordinate 3), t (cacheCoordinate 4)] =
+      Value.tuple [s (cacheCoordinate 3), s (cacheCoordinate 4)]) :
+    CacheInvariant policy ρ processes addresses values t := by
+  obtain ⟨_, _, hCtl, unchanged⟩ := step
+  have hm := Value.tuple_injective unchanged
+  have hc := Value.tuple_injective same
+  simp only [List.cons.injEq, and_true] at hm hc
+  refine ⟨hm.1.symm ▸ inv.memory, ?_, hm.2.symm ▸ inv.buffer, hc.1.symm ▸ inv.cache, ?_,
+    hm.1.symm ▸ hc.1.symm ▸ hc.2.symm ▸ inv.queue⟩
+  · rw [hCtl]
+    exact update_in_function_set _ _ _ _ _ _ inv.control (by simp [cacheControlStates, SetData.mem_enum])
+  · rw [hCtl, hm.2]
+    exact pending_after_control_update _ inv.control hp inv.pending (by simp [Value.string_injective.eq_iff])
+
+private theorem cache_invariant_control_buffer (policy : Tagged.Policy) (ρ : RigidEnv V)
+    {s t : S} {processes addresses values : SetData.{0}} {p status entry : V}
+    (hp : processes.mem p) (inv : CacheInvariant policy ρ processes addresses values s)
+    (statusTyped : cacheControlStates.mem status)
+    (entryTyped : (bufferRange policy ρ addresses values).mem entry)
+    (pending : status = .string "busy" ∨ status = .string "waiting" →
+      RequestSchema addresses values entry)
+    (hCtl : t (cacheCoordinate 1) = (s (cacheCoordinate 1)).update policy.numeric p status)
+    (hBuf : t (cacheCoordinate 2) = (s (cacheCoordinate 2)).update policy.numeric p entry) :
+    (processes.functionSet cacheControlStates).mem (t (cacheCoordinate 1)) ∧
+    (processes.functionSet (bufferRange policy ρ addresses values)).mem (t (cacheCoordinate 2)) ∧
+    PendingRequests policy.numeric processes addresses values (t (cacheCoordinate 1)) (t (cacheCoordinate 2)) := by
+  rw [hCtl, hBuf]
+  exact ⟨update_in_function_set _ _ _ _ _ _ inv.control statusTyped,
+    update_in_function_set _ _ _ _ _ _ inv.buffer entryTyped,
+    pending_after_update _ inv.control inv.buffer hp inv.pending pending⟩
+
+private theorem cache_agrees_update (graph : Unspecified.{0})
+    {processes addresses range : SetData.{0}} {cache view absent p a value : V}
+    (typed : (processes.functionSet (addresses.functionSet range)).mem cache)
+    (hp : processes.mem p) (ha : addresses.mem a) (valueTyped : range.mem value)
+    (agrees : CacheAgrees graph processes addresses absent cache view)
+    (replacement : value = absent ∨ value = view.apply graph a) :
+    let next := cache.updatePath graph [p, a] (fun _ => value)
+    (processes.functionSet (addresses.functionSet range)).mem next ∧
+      CacheAgrees graph processes addresses absent next view := by
+  classical
+  change let line := cache.apply graph p
+         let next := cache.update graph p (line.update graph a value)
+         _
+  dsimp only
+  have lineTyped := apply_of_typed_function graph typed hp
+  refine ⟨update_in_function_set _ _ _ _ _ _ typed
+    (update_in_function_set _ _ _ _ _ _ lineTyped valueTyped), ?_⟩
+  intro q b hq hb
+  simp only [Value.updatePath]
+  rw [apply_update_of_typed_function graph typed hp hq]
+  by_cases processor : q = p
+  · subst q
+    rw [ite_eq_left rfl, apply_update_of_typed_function graph lineTyped ha hb]
+    by_cases address : b = a
+    · subst b
+      rw [ite_eq_left rfl]
+      exact fun present => replacement.resolve_left present
+    · rw [ite_eq_right address]
+      exact agrees p b hp hb
+  · rw [ite_eq_right processor]
+    exact agrees q b hq hb
+
+private theorem cache_memqwr_invariant (policy : Tagged.Policy) (ρ : RigidEnv V)
+    {I : Interpretation V CacheSignature .collections} {s t : S}
+    {processes addresses values : SetData.{0}} {head : V} {entries : List V}
+    (inv : CacheInvariant policy ρ processes addresses values s)
+    (hQueue : s (cacheCoordinate 4) = .tuple (head :: entries))
+    (step : MemQWrStep I policy.numeric ρ s t)
+    (tail : cacheEval I ρ s t cacheWitnesses writeTail = .tuple entries) :
+    CacheInvariant policy ρ processes addresses values t := by
+  classical
+  obtain ⟨old, oldQueue, typed, agrees⟩ := inv.queue
+  have oldEq := Value.tuple_injective (oldQueue.trans hQueue)
+  subst old
+  obtain ⟨p, request, _, requestTyped, rfl⟩ := typed head List.mem_cons_self
+  obtain ⟨⟨_, op⟩, hMem, hTail, frame⟩ := step
+  have first : (Value.tuple (Value.tuple [p, request] :: entries)).apply policy.numeric (.integer 1) =
+      Value.tuple [p, request] :=
+    Value.apply_function _ (Graph.lookup_eq_some.mp (Graph.lookup_tuple _ (i := 0) (by simp)))
+  have second : (Value.tuple [p, request]).apply policy.numeric (.integer 2) = request :=
+    Value.apply_function _ (Graph.lookup_eq_some.mp (Graph.lookup_tuple _ (i := 1) (by simp)))
+  simp only [queueField, queueEntry, hQueue, first, second] at op hMem
+  rcases request_schema_fields policy.numeric requestTyped with ⟨read, _⟩ | ⟨_, _, valueTyped⟩
+  · simp [read, Value.string_injective.eq_iff] at op
+  have frameEq := Value.tuple_injective frame
+  simp only [writeFrameIds, List.map_cons, List.map_nil, List.cons.injEq, and_true] at frameEq
+  obtain ⟨_, hBuf, hCtl, hCache⟩ := frameEq
+  rw [NamedFunctions.vmem_cons, vmem_pair_step, ite_eq_right (by simp [op, Value.string_injective.eq_iff])] at agrees
+  refine ⟨?_, hCtl.symm ▸ inv.control, hBuf.symm ▸ inv.buffer, hCache.symm ▸ inv.cache,
+    hCtl.symm ▸ hBuf.symm ▸ inv.pending, entries, (hTail.trans tail).symm, ?_, ?_⟩
+  · rw [hMem]
+    exact update_in_function_set _ _ _ _ _ _ inv.memory valueTyped
+  · exact fun e he => typed e (List.mem_cons_of_mem _ he)
+  · simpa only [hMem, hCache] using agrees
+
+private theorem cache_memqrd_invariant (policy : Tagged.Policy) (ρ : RigidEnv V)
+    {I : Interpretation V CacheSignature .collections} {s t : S}
+    {processes addresses values : SetData.{0}} {head : V} {entries : List V}
+    (inv : CacheInvariant policy ρ processes addresses values s)
+    (hQueue : s (cacheCoordinate 4) = .tuple (head :: entries))
+    (step : MemQRdStep I policy.numeric ρ s t (head :: entries))
+    (tail : cacheEval I ρ s t cacheWitnesses readTail = .tuple entries) :
+    CacheInvariant policy ρ processes addresses values t := by
+  classical
+  obtain ⟨old, oldQueue, typed, agrees⟩ := inv.queue
+  have oldEq := Value.tuple_injective (oldQueue.trans hQueue)
+  subst old
+  obtain ⟨p, request, hp, requestTyped, rfl⟩ := typed head List.mem_cons_self
+  obtain ⟨⟨_, op⟩, hTail, hCache, frame⟩ := step
+  have first : (Value.tuple (Value.tuple [p, request] :: entries)).apply policy.numeric (.integer 1) =
+      Value.tuple [p, request] :=
+    Value.apply_function _ (Graph.lookup_eq_some.mp (Graph.lookup_tuple _ (i := 0) (by simp)))
+  have atOne : (Value.tuple [p, request]).apply policy.numeric (.integer 1) = p :=
+    Value.apply_function _ (Graph.lookup_eq_some.mp (Graph.lookup_tuple _ (i := 0) (by simp)))
+  have atTwo : (Value.tuple [p, request]).apply policy.numeric (.integer 2) = request :=
+    Value.apply_function _ (Graph.lookup_eq_some.mp (Graph.lookup_tuple _ (i := 1) (by simp)))
+  simp only [queueField, queueEntry, hQueue, first, atTwo] at op
+  simp only [queueField, queueEntry, hQueue, first, atOne, atTwo] at hCache
+  have ha : addresses.mem (request.apply policy.numeric (.string "adr")) := by
+    rcases request_schema_fields policy.numeric requestTyped with ⟨_, ha⟩ | ⟨_, ha, _⟩ <;> exact ha
+  have frameEq := Value.tuple_injective frame
+  simp only [readFrameIds, List.map_cons, List.map_nil, List.cons.injEq, and_true] at frameEq
+  obtain ⟨_, hMem, hBuf, hCtl⟩ := frameEq
+  let view := NamedFunctions.vmem policy.numeric (s (cacheCoordinate 0)) entries
+  have hView : NamedFunctions.vmem policy.numeric (s (cacheCoordinate 0))
+      (Value.tuple [p, request] :: entries) = view := by
+    rw [NamedFunctions.vmem_cons, vmem_pair_step, ite_eq_left op]
+  rw [hView] at hCache agrees
+  have remaining : QueueEntries processes addresses values entries :=
+    fun e he => typed e (List.mem_cons_of_mem _ he)
+  have valueTyped : (cacheLineRange policy ρ values).mem
+      (view.apply policy.numeric (request.apply policy.numeric (.string "adr"))) :=
+    SetData.mem_union.mpr (Or.inl (apply_of_typed_function _ (vmem_typed _ inv.memory remaining) ha))
+  obtain ⟨cacheTyped, agreesNext⟩ :=
+    cache_agrees_update policy.numeric inv.cache hp ha valueTyped agrees (Or.inr rfl)
+  exact ⟨hMem.symm ▸ inv.memory, hCtl.symm ▸ inv.control, hBuf.symm ▸ inv.buffer,
+    hCache.symm ▸ cacheTyped, hCtl.symm ▸ hBuf.symm ▸ inv.pending,
+    entries, (hTail.trans tail).symm, remaining, hMem.symm ▸ hCache.symm ▸ agreesNext⟩
+
+private theorem request_address_typed (graph : Unspecified.{0}) {addresses values : SetData.{0}}
+    {request : V} (typed : RequestSchema addresses values request) :
+    addresses.mem (request.apply graph (.string "adr")) := by
+  rcases request_schema_fields graph typed with ⟨_, ha⟩ | ⟨_, ha, _⟩ <;> exact ha
+
+private theorem cache_dord_invariant (policy : Tagged.Policy) (ρ : RigidEnv V)
+    {s t : S} {processes addresses values : SetData.{0}} {p : V}
+    (hp : processes.mem p) (inv : CacheInvariant policy ρ processes addresses values s)
+    (active : (s (cacheCoordinate 1)).apply policy.numeric p = .string "busy" ∨
+      (s (cacheCoordinate 1)).apply policy.numeric p = .string "waiting")
+    (present : let a := ((s (cacheCoordinate 2)).apply policy.numeric p).apply policy.numeric (.string "adr")
+      ((s (cacheCoordinate 3)).apply policy.numeric p).apply policy.numeric a ≠ cacheAbsent policy ρ)
+    (hBuf : t (cacheCoordinate 2) = (s (cacheCoordinate 2)).update policy.numeric p
+      (((s (cacheCoordinate 3)).apply policy.numeric p).apply policy.numeric
+        (((s (cacheCoordinate 2)).apply policy.numeric p).apply policy.numeric (.string "adr"))))
+    (hCtl : t (cacheCoordinate 1) = (s (cacheCoordinate 1)).update policy.numeric p (.string "done"))
+    (frame : Value.tuple ([memInt, cacheCoordinate 0, cacheCoordinate 3, cacheCoordinate 4].map t) =
+      Value.tuple ([memInt, cacheCoordinate 0, cacheCoordinate 3, cacheCoordinate 4].map s)) :
+    CacheInvariant policy ρ processes addresses values t := by
+  let a := ((s (cacheCoordinate 2)).apply policy.numeric p).apply policy.numeric (.string "adr")
+  let hit := ((s (cacheCoordinate 3)).apply policy.numeric p).apply policy.numeric a
+  have ha := request_address_typed policy.numeric (inv.pending p hp active)
+  have hitTyped : (cacheLineRange policy ρ values).mem hit :=
+    apply_of_typed_function _ (apply_of_typed_function _ inv.cache hp) ha
+  have valueTyped : values.mem hit := (SetData.mem_union.mp hitTyped).resolve_right fun h => present
+    (by simpa [SetData.mem_enum] using h)
+  have responseTyped : (bufferRange policy ρ addresses values).mem hit := by
+    simp only [bufferRange, SetData.mem_union]
+    exact Or.inl (Or.inr valueTyped)
+  obtain ⟨ctl, buf, pending⟩ := cache_invariant_control_buffer policy ρ hp inv
+    (by simp [cacheControlStates, SetData.mem_enum]) responseTyped
+    (by simp [Value.string_injective.eq_iff]) hCtl hBuf
+  have same := Value.tuple_injective frame
+  simp only [List.map_cons, List.map_nil, List.cons.injEq, and_true] at same
+  obtain ⟨_, hMem, hCache, hQueue⟩ := same
+  exact ⟨hMem.symm ▸ inv.memory, ctl, buf, hCache.symm ▸ inv.cache, pending,
+    hMem.symm ▸ hCache.symm ▸ hQueue.symm ▸ inv.queue⟩
+
+private theorem cache_evict_invariant (policy : Tagged.Policy) (ρ : RigidEnv V)
+    {s t : S} {processes addresses values : SetData.{0}} {p a : V}
+    (hp : processes.mem p) (ha : addresses.mem a)
+    (inv : CacheInvariant policy ρ processes addresses values s)
+    (hCache : t (cacheCoordinate 3) = (s (cacheCoordinate 3)).updatePath policy.numeric [p, a]
+      (fun _ => cacheAbsent policy ρ))
+    (frame : Value.tuple ([memInt, cacheCoordinate 0, cacheCoordinate 2, cacheCoordinate 1,
+      cacheCoordinate 4].map t) =
+      Value.tuple ([memInt, cacheCoordinate 0, cacheCoordinate 2, cacheCoordinate 1, cacheCoordinate 4].map s)) :
+    CacheInvariant policy ρ processes addresses values t := by
+  obtain ⟨entries, hQueue, typed, agrees⟩ := inv.queue
+  have valueTyped : (cacheLineRange policy ρ values).mem (cacheAbsent policy ρ) := by
+    simp [cacheLineRange, SetData.mem_union, SetData.mem_enum]
+  obtain ⟨cache, nextAgrees⟩ :=
+    cache_agrees_update _ inv.cache hp ha valueTyped agrees (Or.inl rfl)
+  have same := Value.tuple_injective frame
+  simp only [List.map_cons, List.map_nil, List.cons.injEq, and_true] at same
+  obtain ⟨_, hMem, hBuf, hCtl, hTail⟩ := same
+  exact ⟨hMem.symm ▸ inv.memory, hCtl.symm ▸ inv.control, hBuf.symm ▸ inv.buffer, hCache.symm ▸ cache,
+    hCtl.symm ▸ hBuf.symm ▸ inv.pending, entries, hQueue.trans hTail.symm, typed,
+    hCache.symm ▸ hMem.symm ▸ nextAgrees⟩
+
+private noncomputable def processorControl : CacheTerm :=
+  .index rfl (.flexible (cacheCoordinate 1)) (.witness 0)
+
+private noncomputable def processorAddress : CacheTerm :=
+  .index rfl (.index rfl (.flexible (cacheCoordinate 2)) (.witness 0)) (.string rfl "adr")
+
+private noncomputable def processorHit : CacheTerm :=
+  .index rfl (.index rfl (.flexible (cacheCoordinate 3)) (.witness 0)) processorAddress
+
+private noncomputable def cacheAbsentTerm (slot : Nat) : CacheTerm :=
+  .choose slot none (.mem true (.witness slot) (.rigid (interfaceConstant 5)))
+
+private noncomputable def cacheAssign (unit operand coordinate : Nat) (rhs : CacheTerm) : CacheTerm :=
+  .eq false (.prime ⟨"WriteThroughCache", [.unit unit, .body, .operand operand, .operand 0]⟩
+    (.flexible (cacheCoordinate coordinate))) rhs
+
+private noncomputable def readHitFrame : List BindingId :=
+  [memInt, cacheCoordinate 0, cacheCoordinate 3, cacheCoordinate 4]
+
+private noncomputable def evictFrame : List BindingId :=
+  [memInt, cacheCoordinate 0, cacheCoordinate 2, cacheCoordinate 1, cacheCoordinate 4]
+
+private theorem cache_dord_shape :
+    cacheBranches.doRd = .junction .conjunction [
+      .mem false processorControl (.enum [.string rfl "busy", .string rfl "waiting"]),
+      .eq false (.index rfl (.index rfl (.flexible (cacheCoordinate 2)) (.witness 0)) (.string rfl "op"))
+        (.string rfl "Rd"),
+      .eq true processorHit (cacheAbsentTerm 13),
+      cacheAssign 10 3 2 (.except rfl (.flexible (cacheCoordinate 2)) [(14, [.witness 0], processorHit)]),
+      cacheAssign 10 4 1 (.except rfl (.flexible (cacheCoordinate 1)) [(15, [.witness 0], .string rfl "done")]),
+      queueFrame ⟨"WriteThroughCache", [.unit 10, .body, .operand 5]⟩ readHitFrame] := rfl
+
+private theorem cache_evict_shape :
+    cacheBranches.evict = .junction .conjunction [
+      .logic .implies (.eq false processorControl (.string rfl "waiting"))
+        (.eq true processorAddress (.witness 28)),
+      cacheAssign 15 1 3 (.except rfl (.flexible (cacheCoordinate 3))
+        [(29, [.witness 0, .witness 28], cacheAbsentTerm 30)]),
+      queueFrame ⟨"WriteThroughCache", [.unit 15, .body, .operand 2]⟩ evictFrame] := rfl
+
+private theorem cache_absent_eval (policy : Tagged.Policy) (invalid : Tagged.CollectionPolicy)
+    (seq : SequencePolicy) (external : ExternalInterpretation V signature)
+    (ρ : RigidEnv V) (s t : S) (w : Nat → V) (slot : Nat) :
+    cacheEval (cacheInterpretation policy invalid seq external) ρ s t w (cacheAbsentTerm slot) =
+      cacheAbsent policy ρ := by
+  change policy.choice.choose _ = policy.choice.choose _
+  apply Data.ChoicePolicy.congr
+  intro v
+  change policy.booleans.holds (policy.booleans.ofProp
+    (¬ (withWitness w slot v slot).mem (ρ (interfaceConstant 5)))) ↔ _
+  simp [withWitness, Booleans.holds_ofProp]
+
+private theorem implies_ofProp (B : Booleans V) (p q : Prop) :
+    Logic.implies.eval B (B.ofProp p) (B.ofProp q) = B.ofProp (p → q) := by
+  classical
+  have distinct : B.falseValue ≠ B.trueValue := fun h => B.not_holds_false (h ▸ B.holds_true)
+  by_cases hp : p <;> by_cases hq : q <;>
+    simp [Logic.eval, Logic.holds, Booleans.IsBoolean, Booleans.ofProp, hp, hq, distinct, Ne.symm distinct, B.not_holds_false, B.holds_true]
+
+private theorem cache_dord_endpoints (policy : Tagged.Policy) (invalid : Tagged.CollectionPolicy)
+    (seq : SequencePolicy) (external : ExternalInterpretation V signature)
+    (ρ : RigidEnv V) (s t : S) (p : V) :
+    let read := Value.apply policy.numeric
+    let ctl := read (s (cacheCoordinate 1)) p
+    let request := read (s (cacheCoordinate 2)) p
+    let hit := read (read (s (cacheCoordinate 3)) p) (read request (.string "adr"))
+    (cacheEval (cacheInterpretation policy invalid seq external) ρ s t
+      (withWitness cacheWitnesses 0 p) cacheBranches.doRd).isTrue ↔
+      (ctl = .string "busy" ∨ ctl = .string "waiting") ∧
+      read request (.string "op") = .string "Rd" ∧ hit ≠ cacheAbsent policy ρ ∧
+      t (cacheCoordinate 2) = (s (cacheCoordinate 2)).update policy.numeric p hit ∧
+      t (cacheCoordinate 1) = (s (cacheCoordinate 1)).update policy.numeric p (.string "done") ∧
+      Value.tuple (readHitFrame.map t) = Value.tuple (readHitFrame.map s) := by
+  classical
+  rw [cache_dord_shape]
+  change policy.booleans.holds (cacheEval _ ρ s t _ _) ↔ _
+  simp only [cacheEval, cacheInterpretation]
+  rw [eval_conjunction]
+  all_goals
+    simp [Term.evalList, Term.eval, processorControl, processorHit, processorAddress,
+      cacheAssign, queueFrame, Term.evalClauses, Booleans.isBoolean_ofProp, Booleans.holds_ofProp]
+  change (Value.mem _ (Value.set (SetData.enum _)) ∧ _ ∧ _ ∧ _ ∧ _ ∧ _) ↔ _
+  have absent (w : Nat → V) := cache_absent_eval policy invalid seq external ρ s t w 13
+  simp only [cacheEval, cacheInterpretation] at absent
+  simp [absent, Value.mem_set, SetData.mem_enum, withWitness, readHitFrame,
+    Operations.collection, Tagged.Policy.collectionOperations, Tagged.Policy.operations, Value.updateClauses]
+
+private theorem cache_evict_endpoints (policy : Tagged.Policy) (invalid : Tagged.CollectionPolicy)
+    (seq : SequencePolicy) (external : ExternalInterpretation V signature)
+    (ρ : RigidEnv V) (s t : S) (p a : V) :
+    let read := Value.apply policy.numeric
+    (cacheEval (cacheInterpretation policy invalid seq external) ρ s t
+      (withWitness (withWitness cacheWitnesses 0 p) 28 a) cacheBranches.evict).isTrue ↔
+      (read (s (cacheCoordinate 1)) p = .string "waiting" →
+        read (read (s (cacheCoordinate 2)) p) (.string "adr") ≠ a) ∧
+      t (cacheCoordinate 3) = (s (cacheCoordinate 3)).updatePath policy.numeric [p, a]
+        (fun _ => cacheAbsent policy ρ) ∧
+      Value.tuple (evictFrame.map t) = Value.tuple (evictFrame.map s) := by
+  classical
+  rw [cache_evict_shape]
+  change policy.booleans.holds (cacheEval _ ρ s t _ _) ↔ _
+  simp only [cacheEval, cacheInterpretation]
+  rw [eval_conjunction]
+  · have absent (w : Nat → V) := cache_absent_eval policy invalid seq external ρ s t w 30
+    simp only [cacheEval, cacheInterpretation] at absent
+    simp [Term.evalList, Term.eval, processorControl, processorAddress, cacheAssign,
+      queueFrame, Term.evalClauses, implies_ofProp, Booleans.holds_ofProp, absent, withWitness,
+      evictFrame, Operations.collection, Tagged.Policy.collectionOperations, Tagged.Policy.operations,
+      Value.updateClauses]
+  · simp [Term.evalList, Term.eval, cacheAssign, queueFrame, implies_ofProp, Booleans.isBoolean_ofProp]
+
 open Lean in
 run_cmd do
   let declarations := [``scope_denotation, ``scalar_denotation, ``union_scope_denotation,
