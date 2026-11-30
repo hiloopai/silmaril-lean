@@ -76,6 +76,25 @@ private meta def swap : List Fixture := [
      J == INSTANCE Leaf WITH x <- y\nSwap == I!Out\nImplicit == J!Out",
     [("Common", "common"), ("Leaf", "leaf")]⟩]
 
+private meta def theoremInstance : List Fixture := [
+  ⟨"leaf", "Leaf",
+    "VARIABLE cell\nLOCAL Read == cell\nOut == Read\n\
+     THEOREM ENABLED (cell' = cell)\nTHEOREM FALSE", []⟩,
+  ⟨"root", "Root",
+    "VARIABLE host\nI(p) == INSTANCE Leaf WITH cell <- p\n\
+     LOCAL INSTANCE Leaf WITH cell <- host\nBefore == I(host)!Out\nAfter == Out'",
+    [("Leaf", "leaf")]⟩]
+
+#guard match verify theoremInstance with
+  | .ok checked =>
+    let homeTheorem : Site := ⟨"leaf", [.unit 3, .body]⟩
+    checked.levels.expressionAt homeTheorem == some (.fixed .state) &&
+      (checked.registry.moduleAt "root").any (fun root =>
+        (root.bindingAt (.ident "Out")).any (·.isLocal) &&
+        !(root.exports.any (·.name == .ident "Out")) &&
+        root.instances.all (fun plan => plan.members.length == 1))
+  | .error _ => false
+
 #guard match verify nested with
   | .ok checked => match bindingAtRoot checked "Before", bindingAtRoot checked "After" with
     | .ok before, .ok after =>
@@ -186,6 +205,9 @@ private noncomputable def indirect : Endpoints.CheckedAction signature :=
   by_elab emit nestedShared "Indirect" true
 private noncomputable def swapped : CheckedExpr signature := by_elab emit swap "Swap" false
 private noncomputable def implicitValue : CheckedExpr signature := by_elab emit swap "Implicit" false
+private noncomputable def theoremBefore : CheckedExpr signature := by_elab emit theoremInstance "Before" false
+private noncomputable def theoremAfter : Endpoints.CheckedAction signature :=
+  by_elab emit theoremInstance "After" true
 
 private def boolModel : Booleans Bool where
   trueValue := true
@@ -267,5 +289,14 @@ private theorem simultaneous_eq {V : Type u} (ops : DataOperations V) (B : Boole
     implicitValue.eval ops B noExternal v =
       ops.enum [v.flexible (inherited 1), ops.enum [v.flexible (inherited 1)]] :=
   ⟨rfl, rfl⟩
+
+private theorem theorem_instance_endpoints_eq {V : Type u} (ops : DataOperations V) (B : Booleans V)
+    (v : Endpoints.EndpointValuation V) :
+    let host : BindingId := .declared ⟨"root", [.unit 0, .member 0]⟩
+    theoremBefore.eval ops B noExternal ⟨v.rigid, v.source⟩ = v.source host ∧
+      theoremAfter.eval ops B noExternal v = v.target host :=
+  ⟨rfl, rfl⟩
+
+#print axioms theorem_instance_endpoints_eq
 
 end Silmaril.Logic.Temporal.TLA.DataElab.Instances.Examples

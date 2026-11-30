@@ -71,6 +71,13 @@ check implicit shared IDs and simultaneous swaps. Guards check argument levels
 at each segment, unsupported operator replacements, and the depth bound.
 [Core regressions](../../Silmaril/Logic/Temporal/TLA/DataElab/Instances/Examples.lean)
 
+A second parsed fixture reaches an ordinary definition through both a named
+instance and a LOCAL anonymous instance of a theorem-bearing module. The
+kernel checks the source and target values for their lowered definitions.
+The fixture includes ENABLED in a home theorem and an unproved FALSE
+statement. Both stay outside definition replay.
+[Theorem and assumption scope](tla-module-instantiation.md#theorem-and-assumption-scope)
+
 The collection fixture checks equations for a named call with a record actual,
 an anonymous call building a graph after a simultaneous swap, and two actions.
 One primes the whole named call, including a flexible host read whose name

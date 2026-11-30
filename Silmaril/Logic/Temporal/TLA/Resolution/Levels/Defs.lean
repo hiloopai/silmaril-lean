@@ -402,13 +402,26 @@ private def replacementLevel (context : Context) (instanceSite : Site) :
     let some binding := context.registry.findBinding id | failAt instanceSite (.missingBinding id)
     return (instanceSite, ← applyBinding context instanceSite binding [] [])
 
+-- SANY classifies the instancee using the original theorem levels, including
+-- those inherited by EXTENDS. Theorem bodies are absent from definition replay.
+private def hasNonconstantTheorem (expressions : List (Site × LevelTerm))
+    (id : ModuleId) (mod : CheckedModule) : Bool :=
+  mod.source.any fun source => source.units.zipIdx.any fun (unit, index) =>
+    match unit with
+    | .theoremDecl _ =>
+      (expressions.lookup ⟨id, [.unit index, .body]⟩).any (·.floor ≠ .constant)
+    | _ => false
+
 private def checkInstance (context : Context) (base : OperatorTable) (plan : InstancePlan)
     (replay : ModuleId → OperatorTable → CheckM (List Requirement)) :
     CheckM (List Requirement) := do
   let some target := context.registry.moduleAt plan.target | failAt plan.site .missingInstancePlan
-  let nonconstant := target.scope.any fun binding =>
+  let expressions := (← get).expressions
+  let nonconstant := (target.scope.any fun binding =>
     binding.kind = .variable ||
-      (base.lookup binding.id).any fun summary => summary.result.floor ≠ .constant
+      (base.lookup binding.id).any fun summary => summary.result.floor ≠ .constant) ||
+    (context.registry.extendedModules plan.target).any fun (id, mod) =>
+      hasNonconstantTheorem expressions id mod
   let mut replacements : OperatorTable := []
   let mut replacementRequirements := []
   for (id, replacement) in plan.substitutions do
@@ -471,8 +484,13 @@ private partial def checkModule (registry : CheckedRegistry) (external : Externa
       requirements := requirements ++ (← checkInstance context base plan replay)
     | .definition definition => discard <| checkDefinition (checkExpr context) site definition
     | .variables _ | .constants _ => pure ()
+    | .assumption none body =>
+      let bodySite := site.child .body
+      let result ← checkExpr context bodySite body
+      let checked ← addCondition result bodySite (.atMost result.term .constant)
+      requirements := requirements ++ checked.requirements
     | .theoremDecl ⟨none, .expr statement, none⟩ =>
-      discard <| checkExpr context (site.child .body) statement
+      unless replaying do discard <| checkExpr context (site.child .body) statement
     | _ => failAt site (.unsupported .declaration)
   return requirements
 
@@ -489,12 +507,13 @@ private def validateExternal (registry : CheckedRegistry) (external : ExternalLe
     seen := id :: seen
 
 private def checkRegistry (registry : CheckedRegistry) (external : ExternalLevels)
-    (selectOperator : Bool) :
+    (selection : Option UnitKind) :
     Except Diagnostic CheckedLevels := do
   let verify : CheckM Unit := do
     validateExternal registry external
     for (id, mod) in registry.modules do
-      unless mod.selectedUnit.isSome == (selectOperator && id == registry.root) do
+      let expected := if id == registry.root then selection else none
+      unless mod.selection.map (·.kind) == expected do
         failAt ⟨id, []⟩ (.unsupported .declaration)
       discard <| checkModule registry external (← get).operators [] false id mod mod.selectedUnit
   let (_, state) ← verify.run {}
@@ -504,12 +523,18 @@ private def checkRegistry (registry : CheckedRegistry) (external : ExternalLevel
 Signature-only operator declarations must have a supplied level signature. -/
 public def check (registry : CheckedRegistry) (external : ExternalLevels := []) :
     Except Diagnostic CheckedLevels :=
-  checkRegistry registry external false
+  checkRegistry registry external none
 
 /-- Check the selected root operator and its import closure. Skipped operator
 bodies supply no level summaries. A call to one requires a summary and fails. -/
 public def checkSelectedOperator (registry : CheckedRegistry) (external : ExternalLevels := []) :
     Except Diagnostic CheckedLevels :=
-  checkRegistry registry external true
+  checkRegistry registry external (some .operator)
+
+/-- Check the selected root assumption and its import closure. The assumption
+must be constant level at its original body site. -/
+public def checkSelectedAssumption (registry : CheckedRegistry) (external : ExternalLevels := []) :
+    Except Diagnostic CheckedLevels :=
+  checkRegistry registry external (some .assumption)
 
 end Silmaril.Logic.Temporal.TLA.Resolution.Levels

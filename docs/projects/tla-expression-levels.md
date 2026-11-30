@@ -41,6 +41,13 @@ symbolically to the result and requirements.
 | EXCEPT | Base, index arguments and right-hand sides at most action, result is their maximum. Each `@` joins the preceding updated base and its own selector. |
 | Flexible quantifiers `\EE` and `\AA` | Bound names have state level. The body must have constant, state or temporal level. The result has temporal level. The non-action requirement survives substitution of formal arguments. |
 | Rigid quantifiers and anonymous function constructors | Body up to temporal. Domains are at most action and contribute to the result maximum. A temporal quantified body additionally requires domains at most state. |
+| Anonymous module `ASSUME` | Body at most constant. The result is annotated at the original unit's `.body` site. |
+
+An anonymous module assumption uses the pinned SANY level-zero rule. An
+assumption may be false. The level pass classifies its expression, and data
+lowering can expose its truth as an explicit obligation on the interpretation.
+[Pinned SANY `AssumeNode.levelCheck`](https://github.com/tlaplus/tlaplus/blob/bc1b506bdcad80bb518bf3776a9161c34ff0fc4c/tlatools/org.lamport.tlatools/src/tla2sany/semantic/AssumeNode.java#L87-L107) ·
+[Assumption lowering](../../Silmaril/Logic/Temporal/TLA/DataElab/Assumptions/Defs.lean)
 
 Named built-ins have explicit positional signatures. Their ceilings and
 weights follow the pinned SANY table, with the additional structural checks

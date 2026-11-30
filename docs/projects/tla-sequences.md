@@ -31,7 +31,7 @@ noncomputable. [Tagged operator definitions](../../Silmaril/Logic/Temporal/TLA/D
 The adapter uses separate revision-qualified identities for `Sequences` and
 `Naturals` at TLA+ revision `bc1b506bdcad80bb518bf3776a9161c34ff0fc4c`.
 It gives the resolver signature-only modules, admits the five sequence
-operators plus `Nat`, `<` and `\leq` from Naturals, and maps the resolved
+operators plus `Nat`, `<`, `\leq`, `..`, `-` and `>` from Naturals, and maps the resolved
 declaration IDs to their tagged interpretations. Each expression argument
 contributes to its result level, up to action level. The client supplies the
 link from source import names to these identities. The fixture verifies the
