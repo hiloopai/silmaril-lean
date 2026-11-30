@@ -15,19 +15,57 @@ private def decodeSplitClause : Object → Except String (List Term)
   | .cons value rest => return (← decodeTerm value) :: (← decodeSplitClause rest)
   | _ => pure []
 
-private def level6Head (tag : String) (raw : Object) :
+-- Source MAPP consumes the cons spine and accepts an atomic tail.
+private def decodeAssignment : Object → Except String (List (Term × Bool))
+  | .cons (.cons key value) tail => do
+    return (← decodeTerm key, value != .nil) :: (← decodeAssignment tail)
+  | .cons _ _ => throw "invalid assignment binding"
+  | _ => pure []
+
+private def level6Head (allowRecipes : Bool) (tag : String) (raw : Object) :
     Except String (Method × Option Substitution × Level6.Extra) := do
   if tag == Level6.simpleSplit then
-    return (.unsupported tag, none, ⟨.none, some (← decodeSplitClause raw)⟩)
+    return (.unsupported tag, none, { prior := .none, clause := some (← decodeSplitClause raw) })
+  else if allowRecipes && tag == Level6.Native.limsplit then
+    let some [rawClause, .nat limit] := raw.properList | throw "invalid limited split extras"
+    let some items := rawClause.properList | throw "improper limited split clause"
+    let clause ← items.mapM decodeTerm
+    return (.unsupported tag, none, { prior := .none, native := some (.limsplit clause limit) })
+  else if allowRecipes && tag == Level6.Native.factor then
+    let some [rawTerm, rawAssignment] := raw.properList | throw "invalid factor extras"
+    let term ← decodeTerm rawTerm
+    let assignment ← decodeAssignment rawAssignment
+    return (.unsupported tag, none, { prior := .none, native := some (.factor term assignment) })
   else if Level6.dispatcher.contains tag then
     throw s!"unimplemented Level 6 method {tag}"
   else
     let (method, sigma, extra) ← level5Head tag raw
-    return (method, sigma, ⟨extra, none⟩)
+    return (method, sigma, { prior := extra })
 
 def readLevel6Dag (text : String) : Except String (Object × Level6.Proof) := do
-  let (raw, dag, extras) ← readDagWithPayload level6Head text false
-  return (raw, ⟨dag, extras⟩)
+  let (raw, dag, extras) ← readDagWithPayload (level6Head false) text false
+  return (raw, { dag, extras })
+
+private def recipeHead (tag : String) (raw : Object) :
+    Except String (Method × Option Substitution × Level6.Native.RecipeExtra) := do
+  if tag == Level6.Native.inputMethod then
+    let .nat index := raw | throw "invalid recipe premise ordinal"
+    return (.unsupported tag, none, { input := some index })
+  let (method, sigma, prior) ← level5Head tag raw
+  return (method, sigma, { prior })
+
+def readLevel6RecipeChunk (text : String) : Except String Level6.Native.Recipes := do
+  let (_, dag, extras) ← readDagWithPayload recipeHead text true
+  return ⟨dag, extras⟩
+
+private def readLevel6WithRecipes (text : String) (proofList : Bool)
+    (recipes : List Level6.Native.Recipes) : Except String (Object × Level6.Proof) := do
+  let (raw, dag, extras) ← readDagWithPayload (level6Head true) text proofList
+  return (raw, { dag, extras, recipes })
+
+def readLevel6RecipeDag (text : String) (proofList : Bool) (recipeText : String) :
+    Except String (Object × Level6.Proof) := do
+  readLevel6WithRecipes text proofList [← readLevel6RecipeChunk recipeText]
 
 def readLevel6DefinitionPins (lines : Array String) :
     Except String (List (String × Admission.DefinitionKey)) := do
@@ -84,5 +122,27 @@ def fifthSwitchTail (prior : FourthSwitch.Restricted)
   let installed ← verified.install switch pins
   let _ ← installed.verify control simpleSplitControlFormula controlProof
   return installed
+
+/-- Check the original ordered record under Level 6. The separate source
+control used during installation is not inserted into this history. -/
+def level6DagStep (state : FifthSwitch.Restricted) (index : Nat)
+    (header : Object) (path proofText : String) (recipes : List Level6.Native.Recipes) :
+    Except String FifthSwitch.Restricted := do
+  if index < 8558 || index > 9389 then throw "expected a Level 7 predecessor record"
+  match header with
+  | .cons (.symbol "VERIFY") (.cons (.symbol _) (.cons statement (.symbol "NIL"))) =>
+    let (raw, proof) ← readLevel6WithRecipes proofText false recipes
+    if index == 9389 && (header != .application "VERIFY" [.symbol "INSTALL-NEW-PROOFP-LEVEL7.PROOFP",
+        (Staged.fidelity "LEVEL7.PROOFP").toObject] ||
+        path != "Proofs/level7/thm-install-new-proofp-level7.proofp.proof") then
+      throw "expected the exact Level 7 fidelity VERIFY"
+    return ⟨← state.verify ⟨header, some path, some raw⟩ (← decodeFormula statement) proof⟩
+  | .cons (.symbol "DEFINE") _ =>
+    if index == 9389 then throw "expected the exact Level 7 fidelity VERIFY"
+    let .define definition ← decodeStandaloneHistoryEvent header (some .nil)
+      | throw "invalid standalone DEFINE"
+    let (_, proof) ← readLevel6WithRecipes proofText true recipes
+    state.define definition proof
+  | _ => throw "unsupported command for the active Level 6 replay"
 
 end Silmaril.Milawa.Wire

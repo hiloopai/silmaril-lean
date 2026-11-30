@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Logic.Milawa.FifthSwitch.Defs
 import Silmaril.Logic.Milawa.FourthSwitch.Thms
+import Silmaril.Logic.Milawa.Admission.Thms
 
 public section
 
@@ -62,5 +63,21 @@ theorem restricted_verify_derivable {state : Restricted} {raw : FirstSwitch.RawC
       · simp [Restricted.verify, exact, wellFormed, gate] at accepted
     · simp [Restricted.verify, exact, wellFormed] at accepted
   · simp [Restricted.verify, exact] at accepted
+
+theorem restricted_define_derivable {state next : Restricted} {event : Admission.DefineEvent}
+    {proof : Level6.Proof} (accepted : state.define event proof = .ok next) :
+    ∃ ready, state.history.prepare event.name event.formals
+      (.function event.formals event.rawBody) = .ok ready ∧
+      ∀ f ∈ event.obligations, BaselineDerivable ready.context f := by
+  cases declared : proof.dag.claims with
+  | none => simp [Restricted.define, declared] at accepted
+  | some claims =>
+    cases h : event.admitWith state.history claims
+        (fun ctx => wrapperGate ctx && Level6.check ctx proof == some claims) with
+    | error => simp [Restricted.define, declared, h, bind, Except.bind] at accepted
+    | ok after =>
+      obtain ⟨ready, prepared, ordered, checked⟩ := Admission.DefineEvent.admitWith_obligations h
+      simp only [Bool.and_eq_true, beq_iff_eq] at checked
+      exact ⟨ready, prepared, ordered ▸ graph_derivable checked.2⟩
 
 end Silmaril.Milawa.FifthSwitch.Proofs
