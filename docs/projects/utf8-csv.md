@@ -71,7 +71,7 @@ that the LF profile rejects mixed terminators and bare CR that CPython accepts.
 Malformed-byte fixtures are checked against Python's strict UTF-8 decoder
 and the Lean wire decoder. Lean guards cover the single empty-field
 convention for a bare terminator, which CPython reads as a zero-field row.
-[CPython `_csv.c`](https://github.com/python/cpython/blob/6cb20a219a860eaf687b2d968b41c480c7461909/Modules/_csv.c) · [CSV and dialect fixtures](../../tests/formats/csv/fixtures.json)
+[CPython `_csv.c`](https://github.com/python/cpython/blob/6cb20a219a860eaf687b2d968b41c480c7461909/Modules/_csv.c) · [UTF-8 dialect fixtures](../../scripts/csv-utf8-oracle/fixtures.json) · [CSV regressions](../../tests/formats/csv/fixtures.json)
 
 ```sh
 lake build --wfail +Silmaril.Formats.Csv.Utf8.Tests +Silmaril.Formats.Csv.Typed.Utf8.Tests

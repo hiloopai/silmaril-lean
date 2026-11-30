@@ -1,5 +1,5 @@
 {
-  "profile": "RFC 4180 section 2 ASCII grammar with non-ASCII UTF-8 field data",
+  "profile": "UTF-8 CSV and TSV with CRLF or exact LF record framing",
   "fixture_license": "MIT",
   "oracle": {
     "implementation": "CPython",
@@ -113,6 +113,51 @@
           ""
         ]
       ]
+    },
+    {
+      "name": "utf8_lf_tsv",
+      "source": "cpython-writer",
+      "separator": "\t",
+      "record_ending": "lf",
+      "wire_hex": "22636166c3a90de69db1e4baac220922ceb10aceb2220922610d0a622209227361792022226869222209f09f9982220922220a22220922656e64220922220922220922220a",
+      "wire_sha256": "aa63972e9cd5844062792492afec44be5185759fb073354854cb9fe4fea2b1ed",
+      "writer_sha256": "aa63972e9cd5844062792492afec44be5185759fb073354854cb9fe4fea2b1ed",
+      "rows": [
+        [
+          "caf\u00e9\r\u6771\u4eac",
+          "\u03b1\n\u03b2",
+          "a\r\nb",
+          "say \"hi\"\t\ud83d\ude42",
+          ""
+        ],
+        [
+          "",
+          "end",
+          "",
+          "",
+          ""
+        ]
+      ]
+    },
+    {
+      "name": "utf8_lf_csv_final_unterminated",
+      "source": "handwritten",
+      "separator": ",",
+      "record_ending": "lf",
+      "wire_hex": "22612c62222cc3a00ae69db1e4baac2c2c",
+      "wire_sha256": "36d4d8bcbda87c0b6096f9b326621904ed2d5bc135ec7f490376b950b19804ac",
+      "writer_sha256": "40257e72dd378f26e83c11f92912d6c3ca24be89732293910eedb70a6a4a3889",
+      "rows": [
+        [
+          "a,b",
+          "\u00e0"
+        ],
+        [
+          "\u6771\u4eac",
+          "",
+          ""
+        ]
+      ]
     }
   ],
   "malformed_utf8": [
@@ -155,6 +200,42 @@
       "name": "split_by_record_delimiter",
       "wire_hex": "c30d0aa9",
       "wire_sha256": "42f48c6843e73445cac295cdf19deeca3fd040e06e2852c7bb56815d87fa82bf"
+    }
+  ],
+  "reader_differences": [
+    {
+      "name": "lf_rejects_mixed_terminators",
+      "separator": ",",
+      "record_ending": "lf",
+      "wire_hex": "612c620a632c640d0a",
+      "wire_sha256": "23f26fc72a4d2d8612e4e5cc850443950f2579de86215c76e3a588ccaa809f17",
+      "rows": [
+        [
+          "a",
+          "b"
+        ],
+        [
+          "c",
+          "d"
+        ]
+      ]
+    },
+    {
+      "name": "lf_rejects_bare_cr",
+      "separator": "\t",
+      "record_ending": "lf",
+      "wire_hex": "6109620d6309640a",
+      "wire_sha256": "5500129cf37f9b1c1c1a63617dbe1ce37111fd14128d45dbf9e6d0d7947a5d74",
+      "rows": [
+        [
+          "a",
+          "b"
+        ],
+        [
+          "c",
+          "d"
+        ]
+      ]
     }
   ]
 }
