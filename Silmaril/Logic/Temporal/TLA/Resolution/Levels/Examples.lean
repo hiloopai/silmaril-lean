@@ -124,7 +124,7 @@ private def importedAssumption (instantiate : Bool) : Bool := Id.run do
   | .ok registry, false =>
     (check registry).toOption.any fun levels =>
       levels.expressionAt ⟨"axioms", [.unit 1, .body]⟩ == some (.fixed .constant)
-  | .error error, true => error == ⟨site [.unit 1], .unsupported .instanceTheorem⟩
+  | .error error, true => error == ⟨site [.unit 1], .unsupported .instanceAssumption⟩
   | _, _ => false
 
 #guard importedAssumption false

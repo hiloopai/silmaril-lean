@@ -220,15 +220,20 @@ private def checkIntact (dir : System.FilePath) (source : Surface.Module) (index
       throw (IO.userError s!"wrong MemoryInterface origin for {name}")
   checkQLen graph rootInput memoryInput
   expectResolutionError (resolveWith profile graph root)
-    ⟨root, [.unit 3]⟩ (.unsupported .instanceTheorem)
+    ⟨root, [.unit 3]⟩ (.unsupported .operatorSubstitution)
   let internalRegistry ← fromResult (resolveWith profile graph (sourceId "InternalMemory"))
   let checkedInternal ← moduleAt internalRegistry (sourceId "InternalMemory")
   unless checkedInternal.imports == [sourceId "MemoryInterface"] &&
       (checkedInternal.bindingAt (.ident "ISpec")).map (·.id) ==
         some (.declared ⟨sourceId "InternalMemory", [.unit 7]⟩) do
     throw (IO.userError "unexpected InternalMemory declarations")
+  for (name, index) in [("Send", 0), ("Reply", 1)] do
+    let id := BindingId.declared ⟨sourceId "MemoryInterface", [.unit 1, .member index]⟩
+    unless (checkedInternal.bindingAt (.ident name)).any (fun b =>
+        b.id == id && b.kind == .constant && b.slots == List.replicate 4 .expression) do
+      throw (IO.userError s!"expected inherited operator parameter {name}")
   expectResolutionError (resolveWith profile graph (sourceId "Memory"))
-    ⟨sourceId "Memory", [.unit 0]⟩ (.unsupported .instanceTheorem)
+    ⟨sourceId "Memory", [.unit 0]⟩ (.unsupported .operatorSubstitution)
   let some (.definition (.namedInstance .ordinary "M" [] ⟨"InternalMemory",
       [⟨.ident "mem", .expr (.ref (.operator (.ident "wmem")) [] [])⟩]⟩)) := source.units[3]?
     | throw (IO.userError "unexpected M INSTANCE edge")
@@ -240,7 +245,7 @@ private def checkIntact (dir : System.FilePath) (source : Surface.Module) (index
   unless site.moduleId == root && site.path.take 2 == [.unit 4, .body] do
     throw (IO.userError s!"wrong Init reference location: {reprStr site}")
   IO.println "WriteThroughCache: intact imports and vmem reference origins checked"
-  IO.println "Full resolution stops at M (unit 3). InternalMemory is theorem-bearing. LM reaches the same restriction through Memory.Inner."
+  IO.println "WriteThroughCache.M and Memory.Inner reach operator-valued WITH for inherited Send and Reply"
 
   -- Use the interpreted signatures for lowering. The parsed standard modules above
   -- establish declaration origin and arity. Their bodies provide no interpretation.

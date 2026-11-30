@@ -175,7 +175,7 @@ inductive Unsupported where
   | instantiation | submodule | recursive | functionDefinition
   | assumption | theoremDecl | proofDirective | proofReference
   | qualifiedReference | labeledExpression | actionOrTemporal
-  | operatorSubstitution | instanceParameter | instanceTheorem | letInstance
+  | operatorSubstitution | instanceParameter | instanceAssumption | letInstance
   | instanceSignature | selectionScope
   deriving DecidableEq, Repr
 

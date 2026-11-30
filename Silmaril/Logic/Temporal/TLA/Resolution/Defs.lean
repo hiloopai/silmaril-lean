@@ -450,9 +450,9 @@ private def resolveExpr (profile : Profile) : Scope → Site → Expr → Module
 private def moduleParameter (binding : Binding) : Bool :=
   binding.kind = .constant || binding.kind = .variable
 
-private def hasStatement (mod : CheckedModule) : Bool :=
+private def hasAssumption (mod : CheckedModule) : Bool :=
   mod.source.any fun source => source.units.any fun unit =>
-    match unit with | .theoremDecl _ | .assumption .. => true | _ => false
+    match unit with | .assumption .. => true | _ => false
 
 private def prefixName (prefixName : Ident) (name : Name) : Name :=
   match name with
@@ -497,8 +497,8 @@ private def resolveInstance (context : ModuleContext) (scope : Scope) (site : Si
   let (target, mod) ← context.loadInstance site body.moduleName
   let modules ← (get : RegistryM (List (ModuleId × CheckedModule)))
   let dependencies := extendsClosure modules.reverse target
-  if dependencies.any (hasStatement ∘ Prod.snd) then
-    throw (diagnostic site (.unsupported .instanceTheorem))
+  if dependencies.any (hasAssumption ∘ Prod.snd) then
+    throw (diagnostic site (.unsupported .instanceAssumption))
   if dependencies.any (fun (_, dep) => dep.source.isNone) then
     throw (diagnostic site (.unsupported .instanceSignature))
   let localVisibility := visibilityIsLocal visibility
@@ -517,6 +517,7 @@ private def resolveInstance (context : ModuleContext) (scope : Scope) (site : Si
   let mut current := introduced
   let mut members := []
   let reused := named.isNone && substitutions.isEmpty
+  -- This plan contains definition members. Theorem statements have no bindings.
   for (home, index) in (mod.exports.filter (·.kind = .operator)).zipIdx do
     if reused then
       match lookup current home.name with

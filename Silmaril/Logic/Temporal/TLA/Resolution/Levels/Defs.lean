@@ -402,13 +402,26 @@ private def replacementLevel (context : Context) (instanceSite : Site) :
     let some binding := context.registry.findBinding id | failAt instanceSite (.missingBinding id)
     return (instanceSite, ← applyBinding context instanceSite binding [] [])
 
+-- SANY classifies the instancee using the original theorem levels, including
+-- those inherited by EXTENDS. Theorem bodies are absent from definition replay.
+private def hasNonconstantTheorem (expressions : List (Site × LevelTerm))
+    (id : ModuleId) (mod : CheckedModule) : Bool :=
+  mod.source.any fun source => source.units.zipIdx.any fun (unit, index) =>
+    match unit with
+    | .theoremDecl _ =>
+      (expressions.lookup ⟨id, [.unit index, .body]⟩).any (·.floor ≠ .constant)
+    | _ => false
+
 private def checkInstance (context : Context) (base : OperatorTable) (plan : InstancePlan)
     (replay : ModuleId → OperatorTable → CheckM (List Requirement)) :
     CheckM (List Requirement) := do
   let some target := context.registry.moduleAt plan.target | failAt plan.site .missingInstancePlan
-  let nonconstant := target.scope.any fun binding =>
+  let expressions := (← get).expressions
+  let nonconstant := (target.scope.any fun binding =>
     binding.kind = .variable ||
-      (base.lookup binding.id).any fun summary => summary.result.floor ≠ .constant
+      (base.lookup binding.id).any fun summary => summary.result.floor ≠ .constant) ||
+    (context.registry.extendedModules plan.target).any fun (id, mod) =>
+      hasNonconstantTheorem expressions id mod
   let mut replacements : OperatorTable := []
   let mut replacementRequirements := []
   for (id, replacement) in plan.substitutions do
@@ -477,7 +490,7 @@ private partial def checkModule (registry : CheckedRegistry) (external : Externa
       let checked ← addCondition result bodySite (.atMost result.term .constant)
       requirements := requirements ++ checked.requirements
     | .theoremDecl ⟨none, .expr statement, none⟩ =>
-      discard <| checkExpr context (site.child .body) statement
+      unless replaying do discard <| checkExpr context (site.child .body) statement
     | _ => failAt site (.unsupported .declaration)
   return requirements
 
