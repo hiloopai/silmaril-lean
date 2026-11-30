@@ -16,31 +16,56 @@ and trail agreement for a Boolean assignment realized by the returned model.
 `complete` and `unsat_iff` assume the theory oracle returns a certificate
 on every total trail. The proof enumerates the indices with `List.finRange`.
 
-## Executable search increment
+## Executable reference search
 
-A search entry point can return `Option (CheckedResult oracle F [])`.
-Initialize a list of candidate indices with `List.finRange` and maintain
-coverage of every fresh index. Use these steps to build a baseline policy.
+Import `Silmaril.Logic.Smt.DPLLT.Calculus.Search.Thms`. In the
+`Silmaril.Logic.Smt.DPLLT.Calculus.Search` namespace, `solve oracle F` returns
+`Option (CheckedResult oracle F [])`. `none` means unknown. For an institution
+consumer, `(solve oracle F).map toCertificate` returns the shared UFLIA
+`Room.Certificate` for `problemTheory F`, the set of recomposed clauses.
 
-1. Scan for a falsified clause and produce `Derivation.clauseConflict` when
-   the check succeeds.
-2. Drop assigned indices from the candidate list. On a fresh index, try the
-   positive literal first. A checked model gives `decideSat`. After a checked
-   refutation, recurse on the opposite literal and use `backtrack` to combine
-   the results. An unanswered branch may return `none`. Both child calls use
-   the tail of the candidate list, which gives the termination measure.
-3. At an exhausted list, query the theory oracle. A negative certificate
-   yields `theoryConflict`. For a model certificate, read a Boolean assignment
-   from the total trail and use the certificate's trail satisfaction to prove
-   `Realizes`. Evaluate the finite CNF on that assignment. On success, emit
-   `model`. On a false clause, total coverage and trail agreement supply a
-   `clauseConflict` check. An oracle returning `none` gives `none`.
-4. Add unit and certified theory propagation by removing each propagated
-   index from the candidate list before recursing. An UNSAT-only policy may
-   return `none` at a satisfying leaf.
+The policy checks for a falsified clause, propagates the first Boolean unit in
+clause and literal order, then splits on the least fresh atom, positive first.
+The number of fresh indices from `List.finRange` strictly decreases on every
+recursive call. A SAT result closes the search immediately. After a refuted
+first branch, chronological backtracking tries the other polarity from the
+parent trail. After an unknown first branch, the other polarity can still
+return a SAT witness. Closing a split as UNSAT requires both branches refuted.
 
-Run the checked rule and outcome fixtures with:
+The policy queries `TheoryOracle` on total trails that survive Boolean
+conflict checking. An UNSAT receipt licenses a `theoryConflict` for that
+trail. A model receipt supplies a `model` derivation: on a total trail, any
+clause false under the model's projected assignment would have already been
+falsified by the trail. The projection is used in the erased proof, so the
+executable search only evaluates Boolean syntax and consumes oracle receipts.
+The calculus also verifies partial-trail theory propagation and learning.
+The reference policy uses Boolean propagation and exact-trail theory conflicts.
+
+`LiveLeaf F start leaf` describes the oracle-query leaves of the Boolean
+search tree from `start`, taking both children at every split. Boolean
+conflicts close their branch before an oracle query. The theorem
+`LiveLeaf.total` shows that each such trail is total.
+
+- `solve_sound` interprets every returned verdict via its calculus derivation.
+- `solve_isSome` rules out unknown if every live leaf has either a checked
+  model or a checked conflict. The calculus assumption `oracle.Complete`
+  implies this hypothesis via `LiveLeaf.total`.
+- `solve_unsat_iff` states that `IsUnsat (solve oracle F)` holds exactly when
+  `oracle.Refutes leaf` holds for every `LiveLeaf F [] leaf`. This includes
+  problems closed entirely by Boolean conflict. A refutation-only oracle can
+  therefore give a checked UNSAT answer whenever it covers those leaves.
+
+The decreasing measure bounds the outer search independently of the oracle.
+An executable run requires an effective oracle implementation that returns
+on its queries. An adapter can return `none` for a timeout, an unsupported
+query or an answer with no checked receipt. Oracle coverage is a hypothesis
+about certified answers on these trails. It makes no claim about an oracle
+deciding arbitrary theories. The entry point accepts an already clausal
+problem over a finite atom table.
+
+Run the checked rule and executable outcome fixtures with
 
 ```sh
-lake build --wfail +Silmaril.Logic.Smt.DPLLT.Calculus.Tests
+lake build --wfail +Silmaril.Logic.Smt.DPLLT.Calculus.Tests \
+  +Silmaril.Logic.Smt.DPLLT.Calculus.Search.Tests
 ```
