@@ -34,17 +34,5 @@ structure Remainder (Γ : Ctx ν SCType) : Prop where
       (db : Derivation Instr Γ β b A) {η : BoundDen δ} :
       (∀ ξ : BoundDen β, Related Lowered.MutuallySimulates γ ξ da db) →
       Related Lowered.MutuallySimulates γ η (Typing.bsubst s da) (Typing.bsubst s db)
-  iterUniformity {n : Nat} {β : BoundCtx SCType n} {A A' B : SCType}
-      {a : LetParIter.Tm ν Instr n}
-      {h f f' : LetParIter.Tm ν Instr (n + 1)}
-      {γ : CtxDen Γ} {ρ : BoundDen β}
-      (da : Derivation Instr Γ β a A)
-      (dh : Derivation Instr Γ (.snoc β A) h A') (hp : Pure (⊥ : Bool) h)
-      (df : Derivation Instr Γ (.snoc β A) f (coprod B A))
-      (df' : Derivation Instr Γ (.snoc β A') f' (coprod B A')) :
-      (∀ x : value A, Related (β := .snoc β A) Lowered.MutuallySimulates γ (ρ, x)
-        (Typing.uniformityLeft df dh) (Typing.uniformityRight df' dh)) →
-      Related Lowered.MutuallySimulates γ ρ (.iter (h := rfl) da df)
-        (.iter (h := rfl) (.let₁ da dh) df')
 
 end Silmaril.Isotope.BrookesLetParIter.Divergence.GeneratedSpecialization
