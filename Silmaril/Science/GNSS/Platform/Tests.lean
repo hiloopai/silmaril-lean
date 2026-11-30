@@ -6,6 +6,8 @@ import Silmaril.Numeric.GNSS.Defs
 
 namespace Silmaril.Science.GNSS.Platform
 
+open GNSS.Fix (Referenced)
+
 private def tpv : GpsdFix where
   set := {
     time := true
@@ -26,29 +28,30 @@ private def tpv : GpsdFix where
   altMSL := some 3
   eph := some 4
   epv := some 6
-  ept := some (1/4)
+  ept := some (1 / 4)
 
-example : (tpv.project.reading.fix.map Fix.heights) =
+example : (tpv.project.reading.position.toOption.map (fun (fix : Fix) => fix.value.heights)) =
     some [⟨-8, .gpsdEllipsoid⟩, ⟨3, .gpsdMeanSeaLevel⟩] ∧
     tpv.project.status = some .rtkFloat ∧
-    tpv.project.reading.epoch = some ⟨41/4⟩ ∧
-    tpv.project.timeUncertaintySeconds = some (1/4) := by decide +kernel
+    tpv.project.reading.time.toOption.map Referenced.value = some ⟨41 / 4⟩ ∧
+    tpv.project.timeAccuracy = some ⟨1 / 4, .unspecified⟩ := by decide +kernel
 
 -- LATLON_SET can be present with only longitude in the selected libgps decoder.
-example : ({ tpv with latitude := none }).fix? = none := by decide +kernel
+example : ({ tpv with latitude := none }).position = .error .missing := rfl
 
-example : ({ tpv with set := { tpv.set with latLon := false } }).fix? = none := by decide +kernel
+example : ({ tpv with set := { tpv.set with latLon := false } }).position = .error .missing := rfl
 
-example : ({ tpv with modeCode := 2 }).fix?.map Fix.heights = some [] := by decide +kernel
+example : ({ tpv with modeCode := 2 }).position.toOption.map (fun (fix : Fix) => fix.value.heights) = some [] := by decide +kernel
 
-example : ({ tpv with timeSeconds := 0 }).epoch? = none ∧
-    ({ tpv with timeNanosecond := 1000000000 }).epoch? = none := by decide +kernel
+example : ({ tpv with timeSeconds := 0 }).date = .error .missing ∧
+    ({ tpv with timeNanosecond := 1000000000 }).date = .error .invalid := ⟨rfl, rfl⟩
 
 -- Method and date survive a time-only report. There is no position projection.
 example :
     let report := ({ tpv with modeCode := 1, statusCode := 7 }).project
-    report.reading.fix = none ∧ report.status = some .timeOnly ∧
-      report.reading.epoch = some ⟨41/4⟩ := by decide +kernel
+    report.reading.position = .error .noFix ∧ report.status = some .timeOnly ∧
+      report.reading.time.toOption.map Referenced.value = some ⟨41 / 4⟩ :=
+  ⟨rfl, rfl, by decide +kernel⟩
 
 private def android : AndroidLocation 1 where
   coordinate := ⟨45, -90⟩
@@ -56,16 +59,18 @@ private def android : AndroidLocation 1 where
   elapsedRealtime := ⟨300⟩
   accuracyMeters := some 4
 
-example : android.project.reading.fix.map Fix.heights = some [] ∧
-    ({ android with altitudeMeters := some 0 }).project.reading.fix.map Fix.heights =
+example : android.project.reading.position.toOption.map (fun (fix : Fix) => fix.value.heights) = some [] ∧
+    ({ android with altitudeMeters := some 0 }).project.reading.position.toOption.map (fun (fix : Fix) => fix.value.heights) =
       some [⟨0, .wgs84Ellipsoid⟩] ∧
-    android.project.reading.fix.bind Fix.horizontalAccuracy = some ⟨4, .horizontalRadius68⟩ :=
+    android.project.reading.position.toOption.bind (fun (fix : Fix) => fix.value.horizontalAccuracy) =
+      some ⟨4, .horizontalRadius, .probability (68 / 100)⟩ :=
   by decide +kernel
 
 example :
     let later := ({ android with timeMillisSince1970 := 9750, elapsedRealtime := ⟨800⟩ }).project
     later.elapsedRealtime.difference android.project.elapsedRealtime = 500 ∧
-      later.reading.epoch = some ⟨39/4⟩ ∧ android.project.reading.epoch = some ⟨41/4⟩ := by decide +kernel
+      later.reading.time.toOption.map Referenced.value = some ⟨39 / 4⟩ ∧
+      android.project.reading.time.toOption.map Referenced.value = some ⟨41 / 4⟩ := by decide +kernel
 
 private def apple : CLLocation where
   coordinate := some ⟨45, -90⟩
@@ -73,21 +78,24 @@ private def apple : CLLocation where
   ellipsoidalAltitudeMeters := 3
   horizontalAccuracyMeters := 4
   verticalAccuracyMeters := 6
-  dateSecondsSince1970 := 41/4
+  dateSecondsSince1970 := 41 / 4
 
-example : ({ apple with horizontalAccuracyMeters := -1 }).project.fix = none ∧
-    ({ apple with coordinate := none }).project.fix = none ∧
-    ({ apple with verticalAccuracyMeters := 0 }).project.fix.map Fix.heights = some [] := by decide +kernel
+example : ({ apple with horizontalAccuracyMeters := -1 }).project.position = .error .invalid ∧
+    ({ apple with coordinate := none }).project.position = .error .invalid ∧
+    ({ apple with verticalAccuracyMeters := 0 }).project.position.toOption.map
+      (fun (fix : Fix) => fix.value.heights) = some [] :=
+  ⟨rfl, rfl, by decide +kernel⟩
 
-example : apple.project.fix.map Fix.heights =
+example : apple.project.position.toOption.map (fun (fix : Fix) => fix.value.heights) =
     some [⟨-5, .coreLocationMeanSeaLevel⟩, ⟨3, .wgs84Ellipsoid⟩] ∧
-    apple.project.fix.bind Fix.horizontalAccuracy =
-      some ⟨4, .horizontalRadiusUnspecifiedConfidence⟩ ∧
-    apple.project.fix.bind Fix.verticalAccuracy = some ⟨6, .verticalHalfIntervalApprox68⟩ ∧
-    apple.project.epoch = some ⟨41/4⟩ := by decide +kernel
+    apple.project.position.toOption.bind (fun (fix : Fix) => fix.value.horizontalAccuracy) =
+      some ⟨4, .horizontalRadius, .unspecified⟩ ∧
+    apple.project.position.toOption.bind (fun (fix : Fix) => fix.value.verticalAccuracy) =
+      some ⟨6, .verticalHalfInterval, .approximateProbability (68 / 100)⟩ ∧
+    apple.project.time.toOption.map Referenced.value = some ⟨41 / 4⟩ := by decide +kernel
 
 example {Frame : Type} {_frame : Frame} (_fix : Fix) : True := by
-  fail_if_success have _cartesian : GNSS.Position _frame := _fix.coordinate
+  fail_if_success have _cartesian : GNSS.Position _frame := _fix.value.coordinate
   trivial
 
 example (_epoch : EpochReading .androidLocation) (_later : BootReading 2) : True := by

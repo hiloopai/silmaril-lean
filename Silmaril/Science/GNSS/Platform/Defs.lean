@@ -1,6 +1,6 @@
 module
 
-public import Init.Data.Rat.Basic
+public import Silmaril.Science.GNSS.Fix.Defs
 public import Silmaril.Numeric.Timestamp.Defs
 
 /-! # Geodetic fixes and time readings from three location APIs
@@ -15,6 +15,8 @@ LocationManager locations, and iOS 17 CLLocation values. See
 namespace Silmaril.Science.GNSS.Platform
 
 open Numeric.Timestamp (TickUnit)
+open GNSS.Fix (AdvertisedPositionAccuracy AdvertisedTimeAccuracy Available Confidence Extent
+  PartialFix Referenced SpatialReference TimeReference)
 
 /-- Angular coordinates in degrees, with positive north and east. -/
 structure Coordinate where
@@ -29,7 +31,6 @@ def Coordinate.inRange (value : Coordinate) : Bool :=
 inductive HorizontalDatum where
   | wgs84
   | reported (name : String)
-  | unspecified
   deriving DecidableEq, Repr
 
 inductive HeightReference where
@@ -39,33 +40,17 @@ inductive HeightReference where
   | coreLocationMeanSeaLevel
   deriving DecidableEq, Repr
 
-structure Height where
-  meters : Rat
-  reference : HeightReference
-  deriving DecidableEq, Repr
+abbrev Height := GNSS.Fix.Height HeightReference
 
-inductive AccuracyMeaning where
-  | gpsdHorizontalEstimate
-  | gpsdVerticalEstimate
-  | horizontalRadius68
-  | verticalHalfInterval68
-  | horizontalRadiusUnspecifiedConfidence
-  | verticalHalfIntervalApprox68
-  deriving DecidableEq, Repr
-
-structure Accuracy where
-  meters : Rat
-  meaning : AccuracyMeaning
-  deriving DecidableEq, Repr
-
-/-- A checked geodetic position report. Each height retains its reported reference. -/
-structure Fix where
+structure PositionFields where
   coordinate : Coordinate
-  datum : HorizontalDatum
   heights : List Height
-  horizontalAccuracy : Option Accuracy
-  verticalAccuracy : Option Accuracy
+  horizontalAccuracy : Option AdvertisedPositionAccuracy
+  verticalAccuracy : Option AdvertisedPositionAccuracy
   deriving DecidableEq, Repr
+
+abbrev PositionRef := SpatialReference HorizontalDatum Unit
+abbrev Fix := Referenced PositionFields PositionRef
 
 inductive Source where
   | gpsd | androidLocation | coreLocation
@@ -77,20 +62,28 @@ structure EpochReading (source : Source) where
   secondsSince1970 : Rat
   deriving DecidableEq, Repr
 
-/-- A position and an epoch reading can be available independently in the API. -/
-structure FixReport (source : Source) where
-  fix : Option Fix
-  epoch : Option (EpochReading source)
+inductive DateOrigin where
+  | january1970UTC
   deriving DecidableEq, Repr
+
+abbrev DateRef := TimeReference DateOrigin String Source
+abbrev FixReport (source : Source) := PartialFix PositionFields PositionRef (EpochReading source) DateRef
+
+/-- The date profile establishes the epoch label and reporting path. A
+continuous scale and the realization by a physical clock need separate evidence. -/
+def EpochReading.referenced {source : Source} (date : EpochReading source) :
+    Referenced (EpochReading source) DateRef :=
+  ⟨date, ⟨some .january1970UTC, none, source⟩⟩
 
 /-- Change units while keeping the caller's source interpretation. -/
 def EpochReading.ofTicks (source : Source) (unit : TickUnit) (ticks : Int) : EpochReading source :=
   ⟨mkRat (ticks * unit.nanosecondsPerTick) 1000000000⟩
 
-/-- An estimate is usable as a distance when it is present and nonnegative. -/
-def Accuracy.ofEstimate? (value : Option Rat) (meaning : AccuracyMeaning) : Option Accuracy := do
+/-- Retain an estimate when it is present and nonnegative. -/
+def positionAccuracy? (value : Option Rat) (extent : Extent) (confidence : Confidence) :
+    Option AdvertisedPositionAccuracy := do
   let meters ← value
-  if 0 ≤ meters then some ⟨meters, meaning⟩ else none
+  if 0 ≤ meters then some ⟨meters, extent, confidence⟩ else none
 
 inductive GpsdMode where
   | notSeen | noFix | fix2D | fix3D
@@ -157,46 +150,52 @@ def GpsdFix.mode? (value : GpsdFix) : Option GpsdMode :=
 def GpsdFix.status? (value : GpsdFix) : Option GpsdStatus :=
   if value.set.status then some (GpsdStatus.ofCode value.statusCode) else none
 
-/-- Read the TPV client's date field when flagged and normalized.
-This projection only checks the representation. -/
-def GpsdFix.epoch? (value : GpsdFix) : Option (EpochReading .gpsd) :=
-  if value.set.time && value.timeSeconds != 0 &&
-      decide (0 ≤ value.timeNanosecond ∧ value.timeNanosecond < 1000000000) then
-    some (EpochReading.ofTicks .gpsd .nanosecond
-      (value.timeSeconds * 1000000000 + value.timeNanosecond))
-  else none
+/-- Validate the representation of the TPV client's date field. -/
+def GpsdFix.date (value : GpsdFix) : Available (EpochReading .gpsd) := do
+  if !value.set.time || value.timeSeconds == 0 then throw .missing
+  if value.timeNanosecond < 0 || 1000000000 ≤ value.timeNanosecond then throw .invalid
+  return EpochReading.ofTicks .gpsd .nanosecond
+    (value.timeSeconds * 1000000000 + value.timeNanosecond)
 
 /-- The reported `ept` estimate in seconds, with unspecified confidence. -/
-def GpsdFix.timeUncertaintySeconds? (value : GpsdFix) : Option Rat := do
+def GpsdFix.timeAccuracy? (value : GpsdFix) : Option AdvertisedTimeAccuracy := do
   let estimate ← value.ept
-  if value.set.timeError && decide (0 ≤ estimate) then some estimate else none
+  if value.set.timeError && decide (0 ≤ estimate) then some ⟨estimate, .unspecified⟩ else none
 
-def GpsdFix.fix? (value : GpsdFix) : Option Fix := do
-  let mode ← value.mode?
-  guard (mode == .fix2D || mode == .fix3D)
-  let coordinate : Coordinate := ⟨← value.latitude, ← value.longitude⟩
-  guard (value.set.latLon && coordinate.inRange)
+def GpsdFix.position (value : GpsdFix) : Available Fix := do
+  let mode ← Available.ofOption value.mode? .missing
+  match mode with
+  | .notSeen => throw .missing
+  | .noFix => throw .noFix
+  | .unrecognized _ => throw .unsupported
+  | .fix2D | .fix3D => pure ()
+  if !value.set.latLon then throw .missing
+  let lat ← Available.ofOption value.latitude .missing
+  let lon ← Available.ofOption value.longitude .missing
+  let coordinate : Coordinate := ⟨lat, lon⟩
+  if !coordinate.inRange then throw .invalid
   let heights := if mode == .fix3D && value.set.altitude then
-    (value.altHAE.map (fun meters => Height.mk meters .gpsdEllipsoid)).toList ++
-    (value.altMSL.map (fun meters => Height.mk meters .gpsdMeanSeaLevel)).toList
+    (value.altHAE.map (fun meters => GNSS.Fix.Height.mk meters .gpsdEllipsoid)).toList ++
+    (value.altMSL.map (fun meters => GNSS.Fix.Height.mk meters .gpsdMeanSeaLevel)).toList
   else []
-  return {
+  let datum := if value.datum.isEmpty then none else some (.reported value.datum)
+  return ⟨{
     coordinate
-    datum := if value.datum.isEmpty then .unspecified else .reported value.datum
     heights
-    horizontalAccuracy := Accuracy.ofEstimate? value.eph .gpsdHorizontalEstimate
+    horizontalAccuracy := positionAccuracy? value.eph .horizontalEstimate .unspecified
     verticalAccuracy := if !heights.isEmpty && value.set.verticalError then
-      Accuracy.ofEstimate? value.epv .gpsdVerticalEstimate else none
-  }
+      positionAccuracy? value.epv .verticalEstimate .unspecified else none
+  }, ⟨datum, none⟩⟩
 
 structure GpsdReport where
   reading : FixReport .gpsd
   mode : Option GpsdMode
   status : Option GpsdStatus
-  timeUncertaintySeconds : Option Rat
+  timeAccuracy : Option AdvertisedTimeAccuracy
 
 def GpsdFix.project (value : GpsdFix) : GpsdReport :=
-  ⟨⟨value.fix?, value.epoch?⟩, value.mode?, value.status?, value.timeUncertaintySeconds?⟩
+  ⟨⟨value.position, value.date.map EpochReading.referenced⟩,
+    value.mode?, value.status?, value.timeAccuracy?⟩
 
 /-- Android elapsed realtime since system boot. The caller identifies the boot instance. -/
 structure BootReading (boot : Nat) where
@@ -220,17 +219,21 @@ structure AndroidReport (boot : Nat) where
   reading : FixReport .androidLocation
   elapsedRealtime : BootReading boot
 
-def AndroidLocation.project {boot : Nat} (value : AndroidLocation boot) : AndroidReport boot :=
-  let fix := if value.coordinate.inRange then some {
+def AndroidLocation.position {boot : Nat} (value : AndroidLocation boot) : Available Fix := do
+  if !value.coordinate.inRange then throw .invalid
+  let confidence := Confidence.probability (68 / 100)
+  return ⟨{
     coordinate := value.coordinate
-    datum := .unspecified
-    heights := (value.altitudeMeters.map (fun meters => Height.mk meters .wgs84Ellipsoid)).toList
-    horizontalAccuracy := Accuracy.ofEstimate? value.accuracyMeters .horizontalRadius68
+    heights := (value.altitudeMeters.map fun meters =>
+      GNSS.Fix.Height.mk meters .wgs84Ellipsoid).toList
+    horizontalAccuracy := positionAccuracy? value.accuracyMeters .horizontalRadius confidence
     verticalAccuracy := if value.altitudeMeters.isSome then
-      Accuracy.ofEstimate? value.verticalAccuracyMeters .verticalHalfInterval68 else none
-  } else none
-  ⟨⟨fix, some (EpochReading.ofTicks .androidLocation .millisecond value.timeMillisSince1970)⟩,
-    value.elapsedRealtime⟩
+      positionAccuracy? value.verticalAccuracyMeters .verticalHalfInterval confidence else none
+  }, ⟨none, none⟩⟩
+
+def AndroidLocation.project {boot : Nat} (value : AndroidLocation boot) : AndroidReport boot :=
+  let date := EpochReading.ofTicks .androidLocation .millisecond value.timeMillisSince1970
+  ⟨⟨value.position, .ok date.referenced⟩, value.elapsedRealtime⟩
 
 /-- Finite CLLocation snapshot. Decode an invalid SDK coordinate as `none`.
 The date field is the result of reading `timestamp.timeIntervalSince1970`. -/
@@ -242,24 +245,26 @@ structure CLLocation where
   verticalAccuracyMeters : Rat
   dateSecondsSince1970 : Rat
 
-def CLLocation.fix? (value : CLLocation) : Option Fix := do
-  let coordinate ← value.coordinate
-  let horizontal ← Accuracy.ofEstimate? (some value.horizontalAccuracyMeters)
-    .horizontalRadiusUnspecifiedConfidence
-  guard coordinate.inRange
+def CLLocation.position (value : CLLocation) : Available Fix := do
+  let coordinate ← Available.ofOption value.coordinate .invalid
+  if !coordinate.inRange then throw .invalid
+  let horizontal ← Available.ofOption
+    (positionAccuracy? (some value.horizontalAccuracyMeters) .horizontalRadius .unspecified)
+    .invalid
   let hasHeight := 0 < value.verticalAccuracyMeters
-  return {
+  return ⟨{
     coordinate
-    datum := .wgs84
     heights := if hasHeight then
       [⟨value.altitudeMeters, .coreLocationMeanSeaLevel⟩,
        ⟨value.ellipsoidalAltitudeMeters, .wgs84Ellipsoid⟩] else []
     horizontalAccuracy := some horizontal
     verticalAccuracy := if hasHeight then
-      some ⟨value.verticalAccuracyMeters, .verticalHalfIntervalApprox68⟩ else none
-  }
+      some ⟨value.verticalAccuracyMeters, .verticalHalfInterval, .approximateProbability (68 / 100)⟩
+      else none
+  }, ⟨some .wgs84, none⟩⟩
 
 def CLLocation.project (value : CLLocation) : FixReport .coreLocation :=
-  ⟨value.fix?, some ⟨value.dateSecondsSince1970⟩⟩
+  let date : EpochReading .coreLocation := ⟨value.dateSecondsSince1970⟩
+  ⟨value.position, .ok date.referenced⟩
 
 end Silmaril.Science.GNSS.Platform

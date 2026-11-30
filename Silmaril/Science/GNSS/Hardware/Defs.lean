@@ -2,12 +2,7 @@ module
 
 public import Init.Data.Rat.Basic
 
-/-! # Pin interfaces for two civil GNSS receivers
-
-Profiles cover MAX-M10S-00B-01 module pads and the Adafruit Ultimate GPS v3
-PA6H breakout header. Source revisions and operating conditions are in
-`docs/projects/gnss-platform-interfaces.md`.
--/
+/-! # Configurable pin roles, ports and electrical declarations -/
 
 @[expose] public section
 
@@ -17,32 +12,21 @@ inductive Direction where
   | input | output | bidirectional | ground
   deriving DecidableEq, Repr
 
-inductive Signal where
-  | ground | mainSupply | ioSupply | backupSupply | regulatedSupply | rfSupply | rfInput
-  | uartTx | uartRx | i2cData | i2cClock | timePulse | fixIndicator
-  | externalInterrupt | lnaEnable | ioVoltageSelect | enable | resetActiveLow
-  | safebootActiveLow | safebootSharedOutput
-  | antennaShortDetect | antennaOpenDetect | antennaSupplySwitch
-  deriving DecidableEq, Repr
-
-structure PinUse where
+structure PinUse (Signal : Type) where
   direction : Direction
   signal : Signal
   deriving DecidableEq, Repr
 
-inductive PinMode where
-  | startup | antennaShortDetect | antennaOpenDetect | antennaSupplySwitch
-  deriving DecidableEq, Repr
-
-structure Pin where
+structure Pin (Mode Signal : Type) where
   number : Nat
   name : String
-  normal : PinUse
-  alternatives : List (PinMode × PinUse) := []
+  normal : PinUse Signal
+  alternatives : List (Mode × PinUse Signal) := []
   deriving DecidableEq, Repr
 
 /-- Lookup is partial for every function outside the selected alternatives. -/
-def Pin.alternative? (pin : Pin) (mode : PinMode) : Option PinUse :=
+def Pin.alternative? {Mode Signal : Type} [BEq Mode] (pin : Pin Mode Signal) (mode : Mode) :
+    Option (PinUse Signal) :=
   (pin.alternatives.find? (fun entry => entry.1 == mode)).map Prod.snd
 
 inductive Pinout where
@@ -85,17 +69,6 @@ structure PulseOutput where
   configurableFrequencyRangeHz : Option (Rat × Rat) := none
   deriving DecidableEq, Repr
 
-structure Profile where
-  part : String
-  pinout : Pinout
-  pins : List Pin
-  uart : Uart
-  pulse : PulseOutput
-  i2c : Option I2cPeripheral := none
-
-def Profile.pin? (value : Profile) (number : Nat) : Option Pin :=
-  value.pins.find? (fun pin => pin.number == number)
-
 structure MillivoltRange where
   min : Rat
   max : Rat
@@ -128,104 +101,40 @@ structure OutputThresholds where
   highTestMilliamps : Int
   deriving DecidableEq, Repr
 
-namespace MaxM10s
-
-inductive VioSelect where
-  | grounded | openPin
+/-- Electrical data establishes only the limits or nominal levels supplied by the
+profile for this role and operating point. All voltages are in millivolts. -/
+inductive Electrical where
+  | ground
+  | supplyInput (operating : MillivoltRange)
+  | nominalSupplyOutput (millivolts : Nat)
+  | digitalInput (limits : DigitalInput)
+  | digitalOutput (thresholds : OutputThresholds)
+  | nominalDigital (logicFamiliesMv : List Nat)
   deriving DecidableEq, Repr
 
-def profile : Profile :=
-  let antennaDetect : List (PinMode × PinUse) :=
-    [(.antennaShortDetect, ⟨.input, .antennaShortDetect⟩),
-     (.antennaOpenDetect, ⟨.input, .antennaOpenDetect⟩)]
-  {
-    part := "MAX-M10S-00B-01"
-    pinout := .modulePads
-    pins := [
-      ⟨1, "GND", ⟨.ground, .ground⟩, []⟩,
-      ⟨2, "TXD", ⟨.output, .uartTx⟩, antennaDetect⟩,
-      ⟨3, "RXD", ⟨.input, .uartRx⟩, antennaDetect⟩,
-      ⟨4, "TIMEPULSE", ⟨.output, .timePulse⟩, [(.startup, ⟨.input, .safebootActiveLow⟩)]⟩,
-      ⟨5, "EXTINT", ⟨.input, .externalInterrupt⟩,
-        [(.antennaSupplySwitch, ⟨.output, .antennaSupplySwitch⟩)]⟩,
-      ⟨6, "V_BCKP", ⟨.input, .backupSupply⟩, []⟩,
-      ⟨7, "V_IO", ⟨.input, .ioSupply⟩, []⟩,
-      ⟨8, "VCC", ⟨.input, .mainSupply⟩, []⟩,
-      ⟨9, "RESET_N", ⟨.input, .resetActiveLow⟩, []⟩,
-      ⟨10, "GND", ⟨.ground, .ground⟩, []⟩,
-      ⟨11, "RF_IN", ⟨.input, .rfInput⟩, []⟩,
-      ⟨12, "GND", ⟨.ground, .ground⟩, []⟩,
-      ⟨13, "LNA_EN", ⟨.output, .lnaEnable⟩, []⟩,
-      ⟨14, "VCC_RF", ⟨.output, .rfSupply⟩, []⟩,
-      ⟨15, "VIO_SEL", ⟨.input, .ioVoltageSelect⟩, []⟩,
-      ⟨16, "SDA", ⟨.bidirectional, .i2cData⟩, antennaDetect⟩,
-      ⟨17, "SCL", ⟨.input, .i2cClock⟩, antennaDetect⟩,
-      ⟨18, "SAFEBOOT_N", ⟨.output, .safebootSharedOutput⟩,
-        [(.startup, ⟨.input, .safebootActiveLow⟩)]⟩
-    ]
-    uart := ⟨2, 3, 9600, some ⟨8, .none, 1⟩,
-      some [9600, 19200, 38400, 57600, 115200, 230400, 460800, 921600]⟩
-    pulse := { pin := 4, nominalFrequencyHz := 1, configurableFrequencyRangeHz := some (1/4, 10000000) }
-    i2c := some ⟨16, 17, 0x42, 400000, 20000⟩
-  }
+/-- A receiver-facing pin and port description. Mode identifies a per-pin
+alternative. Operating supplies any board-specific electrical conditions.
+A missing electrical declaration leaves the corresponding limits unspecified. -/
+structure Profile (Mode Signal Operating : Type) where
+  part : String
+  pinout : Pinout
+  pins : List (Pin Mode Signal)
+  uart : Option Uart := none
+  pulse : Option PulseOutput := none
+  i2c : Option I2cPeripheral := none
+  electrical : Operating → Option Mode → Nat → Option Electrical := fun _ _ _ => none
 
-def mainSupplyMv : MillivoltRange := ⟨1760, 3600⟩
+def Profile.pin? {Mode Signal Operating : Type} (value : Profile Mode Signal Operating)
+    (number : Nat) : Option (Pin Mode Signal) :=
+  value.pins.find? (fun pin => pin.number == number)
 
-def backupSupplyMv : MillivoltRange := ⟨1650, 3600⟩
-
-def safebootSeriesOhms : Nat := 1000
-
-def ioSupplyMv (select : VioSelect) : MillivoltRange :=
-  match select with
-  | .grounded => ⟨1760, 1980⟩
-  | .openPin => ⟨2700, 3600⟩
-
-/-- Steady-state normal-operation rail check from data sheet table 13. -/
-def suppliesInRange (select : VioSelect) (vccMv vioMv : Rat) : Bool :=
-  mainSupplyMv.contains vccMv && (ioSupplyMv select).contains vioMv && decide (vioMv ≤ vccMv)
-
-def uartRxLimits? (select : VioSelect) (vccMv vioMv : Rat) : Option DigitalInput :=
-  if suppliesInRange select vccMv vioMv then some ⟨⟨0, vioMv⟩, 630, 68 * vioMv / 100⟩
-  else none
-
-def uartTxThresholds? (select : VioSelect) (vccMv vioMv : Rat) : Option OutputThresholds :=
-  if suppliesInRange select vccMv vioMv then some ⟨400, -2, vioMv - 400, 2⟩ else none
-
-end MaxM10s
-
-namespace UltimateGpsV3
-
-def profile : Profile where
-  part := "Adafruit Ultimate GPS v3 (746), FGPMMOPA6H"
-  pinout := .breakoutHeader "JP1"
-  pins := [
-    ⟨1, "PPS", ⟨.output, .timePulse⟩, []⟩,
-    ⟨2, "VIN", ⟨.input, .mainSupply⟩, []⟩,
-    ⟨3, "GND", ⟨.ground, .ground⟩, []⟩,
-    ⟨4, "RX", ⟨.input, .uartRx⟩, []⟩,
-    ⟨5, "TX", ⟨.output, .uartTx⟩, []⟩,
-    ⟨6, "FIX", ⟨.output, .fixIndicator⟩, []⟩,
-    ⟨7, "VBAT", ⟨.input, .backupSupply⟩, []⟩,
-    ⟨8, "EN", ⟨.input, .enable⟩, []⟩,
-    ⟨9, "3.3V", ⟨.output, .regulatedSupply⟩, []⟩
-  ]
-  uart := { tx := 5, rx := 4, defaultBaud := 9600 }
-  pulse := {
-    pin := 1
-    nominalFrequencyHz := 1
-    activeHigh := some true
-    highWidthRangeMicroseconds := some (50000, 100000)
-  }
-
-def vinMv : MillivoltRange := ⟨3000, 5000⟩
-
-def regulatedOutputNominalMv : Nat := 3300
-
-/-- The guide gives nominal logic families for the level-shifted input. -/
-def uartRxLogicNominalsMv : List Nat := [3300, 5000]
-
-def uartTxLogicNominalMv : Nat := 3300
-
-end UltimateGpsV3
+/-- Resolve a normal role or an explicitly selected alternative. -/
+def Profile.use? {Mode Signal Operating : Type} [BEq Mode]
+    (value : Profile Mode Signal Operating) (mode : Option Mode) (number : Nat) :
+    Option (PinUse Signal) := do
+  let pin ← value.pin? number
+  match mode with
+  | none => some pin.normal
+  | some alternative => pin.alternative? alternative
 
 end Silmaril.Science.GNSS.Hardware

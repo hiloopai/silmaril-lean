@@ -1,28 +1,79 @@
 # Civil GNSS platform and pin interfaces
 
-The Lean profiles describe selected API fields and pin functions for three location
-APIs, one receiver module and one breakout. Import
-`Silmaril.Science.GNSS.Platform.Defs` for the API projections and
-`Silmaril.Science.GNSS.Hardware.Defs` for the pin profiles.
+## Observation contract
 
-## Fix and date projection
+Import `Silmaril.Science.GNSS.Fix.Defs` to implement a backend and
+`Silmaril.Science.GNSS.Fix.Thms` for the error laws. A `Backend` chooses an
+acquisition effect, transport error and raw sample type. Acquisition can fail
+before producing a sample. After acquisition, a pure validator produces a
+`PartialFix` with separate position and time results. Either field can be
+available while the other is missing, invalid, unsupported or reports no fix.
+Keep per-platform metadata such as gpsd mode and status beside this shared
+record.
 
-`FixReport` carries an optional geodetic fix and an independent optional date
-reading. Coordinates are angular degrees, heights are signed metres with a
-reference tag, and accuracy estimates carry their documented interpretation.
-`Rat` represents finite values supplied by the adapter. Native floating point
-decoding, range and layout at the ABI, and byte parsing are outside the model.
+Each accepted field pairs a value with its reference. `SpatialReference`
+provides datum and frame identities, and each height carries its convention.
+`TimeReference` provides the epoch, scale and source. Applications choose
+identity types suitable for their reference systems and realizations. Absent
+identities leave that aspect unestablished. An API path can identify the source
+even when the physical clock is unknown.
 
-`EpochReading` retains the source in its type. It stores seconds relative to
-1970-01-01 and uses the existing `Numeric.Timestamp.TickUnit` for exact integer
-unit conversion. The index preserves the source when two readings have the same
-numeric value. Using a date reading as a continuous receiver epoch requires a
-clock interpretation and any needed leap data. Using geodetic coordinates as a
-Cartesian position requires a datum, height reference and explicit CRS transform.
-The civil receiver core consumes continuous `Instant` and Cartesian `Position`
-values. The GNSS week model consumes a specific constellation axis or decoded
-signal fields. [Receiver core](gnss.md) · [GNSS week and day tags](gnss-week-tags.md) ·
-[Datetime architecture](datetime-architecture.md)
+An implementation can prove `Backend.Sound` against predicates over its raw
+samples and accepted values. Those predicates describe what the implementation
+validates, including when it can assign a reference. The soundness obligation
+applies to accepted values. Completeness and retry policy belong to the
+backend. Native decoding, ABI layout, device I/O and runtime clock behavior
+are outside the demo.
+
+The advertised accuracy types retain the estimate's units, spatial extent where
+applicable and exact, approximate or unspecified reported confidence. They carry
+no deterministic error claim. The `Allowance` of a `MetricFix.Within` hypothesis
+bounds the Euclidean separation in metres and the absolute difference in seconds
+from a separately supplied reference event.
+
+## Error laws and demonstration
+
+`PartialFix.normalize` needs application-supplied partial maps into the
+existing receiver `Position` and `Instant` types. The position map must establish
+a common Cartesian chart with the appropriate datum and height interpretation.
+The time map must establish a common continuous scale and epoch using any
+necessary leap or calibration information. The types preserve the chosen frame
+and clock after conversion. If an input or conversion is unavailable, a complete
+metric fix is unavailable. [Civil receiver](gnss.md) ·
+[GNSS week and day tags](gnss-week-tags.md) · [Datetime architecture](datetime-architecture.md)
+
+`readings_within` relates two normalized readings of the same reference event.
+Given independent deterministic allowances for the readings, their position
+separation and time-tag difference are bounded by the sums of the corresponding
+allowances. The law uses the Euclidean triangle inequality in `Geometry3` and
+the absolute-value triangle inequality on the common clock axis. The caller
+establishes the two hypotheses, including event association.
+
+`pulse_time_within` takes a time-grid epoch identified separately, the actual
+time of the associated edge, and the host capture expressed on that same axis.
+A bound of `alignment` seconds from edge to epoch and a bound of `capture`
+seconds from capture to edge give a time-tag error of at most
+`capture + alignment` seconds. Apply this only when the correspondence of
+epoch, emitted edge and host capture is established. Alignment can depend on
+receiver configuration and lock. The capture allowance must account for any
+propagation, capture and clock-conversion error covered by the application.
+
+The synthetic backend fixture validates a Cartesian reading and its separately
+associated capture, proves its validation contract, normalizes both fields and
+checks a three-second conditional bound from a one-second edge-alignment
+allowance and a two-second capture allowance. A capture with missing association
+leaves time unavailable. Acquisition failure remains a transport error.
+[Checked fixture](../../Silmaril/Science/GNSS/Fix/Tests.lean)
+
+## Platform adapters
+
+`Silmaril.Science.GNSS.Platform.Defs` instantiates `PartialFix` for three API
+snapshots. Position adapters retain angular degrees, separate signed heights in
+metres and any documented datum. Date adapters use the existing
+`Numeric.Timestamp.TickUnit` for exact integer unit conversion to seconds since
+1970-01-01. They retain the reporting source and leave the continuous clock scale
+unestablished. These fields describe the API reports, including their validity
+rules.
 
 ### gpsd 3.25, libgps API 14.0
 
@@ -98,13 +149,23 @@ metadata, floor and other SDKs are outside the snapshot.
 
 ## Pin profiles
 
-The directions are relative to the receiver. `Profile.pin?` resolves a pad or
-header number within its profile. Normal roles and selected alternatives describe
-pin functions. Applying a hardware configuration and validating interactions
-among all enabled interfaces are outside the model. A `PulseOutput` records an
-electrical signal profile. Assigning an epoch to an observed edge requires
-separate information about the time reference, configuration, lock state and
-edge association.
+Import `Silmaril.Science.GNSS.Hardware.Defs` for a `Profile` parameterized by
+the implementation's mode, signal and operating-condition types. Directions
+are relative to the receiver. `Profile.pin?` resolves a pad or header number.
+`Profile.use?` resolves its normal role or a selected alternative. The
+electrical lookup takes the same pin and mode plus operating conditions. It can
+return a power range, digital thresholds or nominal logic families. A missing
+electrical declaration leaves the limits unspecified. Each pin number and each
+alternative on that pin should be unique. Optional UART, I²C and timepulse
+declarations refer to the numbered pins and their normal roles. Check the
+active roles when using pins in an alternative mode.
+
+`Silmaril.Science.GNSS.Hardware.Profiles` contains the examples below. The
+declarations describe pin functions, with cross-port configuration and analog
+behavior left to the implementation. A `PulseOutput` has only electrical
+signal parameters. The conditional `PulseCapture` contract above applies once
+a caller supplies the separately identified epoch and the alignment and capture
+evidence.
 
 - **u-blox MAX-M10S-00B-01, ROM SPG 5.10.** The 18-pad module has UART TX/RX on
   pads 2/3 with default 9600 baud, 8N1 and no hardware flow control. The
@@ -164,6 +225,7 @@ are outside these profiles.
 ## Checks
 
 ```sh
-lake build --wfail +Silmaril.Science.GNSS.Platform.Tests +Silmaril.Science.GNSS.Hardware.Tests
-make check CHECK_TARGETS='+Silmaril.Science.GNSS.Platform.Tests +Silmaril.Science.GNSS.Hardware.Tests'
+lake build --wfail +Silmaril.Science.GNSS.Fix.Tests \
+  +Silmaril.Science.GNSS.Platform.Tests +Silmaril.Science.GNSS.Hardware.Tests
+make check CHECK_TARGETS='+Silmaril.Science.GNSS.Fix.Tests +Silmaril.Science.GNSS.Platform.Tests +Silmaril.Science.GNSS.Hardware.Tests'
 ```
