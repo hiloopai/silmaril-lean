@@ -462,6 +462,12 @@ supportInterpreter = true
 name = "WasmAutoTests"
 globs = ["tests.wasm.auto.+", "tests.wasm.auto2.+"]
 
+# Check the host-clock and event traces from the datetime falsehoods demo.
+[[lean_lib]]
+name = "DatetimeFalsehoodClockTests"
+srcDir = "tests/numeric/datetime-falsehoods"
+roots = ["Clock"]
+
 # Elaborate the exact and repaired LetIter packing headers together in both import orders.
 [[lean_lib]]
 name = "LetIterPackingImportTests"
@@ -471,6 +477,12 @@ globs = ["tests.ssa.LetIterPackingImports.+"]
 [[lean_lib]]
 name = "LetIterWeakTreeSoundnessTests"
 globs = ["tests.ssa.LetIterWeakTreeSoundness"]
+
+# Check the bounded time-zone models for the Infinite Undo demo.
+[[lean_lib]]
+name = "DateTimeFalsehoodsZoneTests"
+srcDir = "tests/numeric/datetime-falsehoods"
+roots = ["Zone"]
 
 # Check the typed PEG core, the paper guard counterexample, and SIMPLE translation and reversion.
 [[lean_lib]]
@@ -868,6 +880,11 @@ name = "SqliteCreate"
 srcDir = "tools/sqlite-lean"
 
 [[lean_exe]]
+name = "sqlite-pure-propose"
+root = "SqlitePurePropose"
+srcDir = "tools/sqlite-pure-leaf"
+
+[[lean_exe]]
 name = "sqlite_lean"
 srcDir = "tools/sqlite-lean"
 root = "SqliteLean"
@@ -911,6 +928,10 @@ needs = ["parquetFooterFixture", "parquetV2PageFixture"]
 [[input_file]]
 name = "parquetV2PageFixture"
 path = "tools/parquet-page/fixtures/datapage_v2.snappy.parquet"
+
+[[lean_exe]]
+name = "parquet-physical-writer-regression"
+root = "tests.formats.ParquetPhysicalWriter"
 
 [[lean_exe]]
 name = "parquet-flat-scan-regression"

@@ -73,6 +73,106 @@ if hour angle and transit are defined. At a geographic pole a meridian must be
 specified before applying the phase model. The Lean model leaves transit
 identification and visibility to its inputs.
 
+## Civil adapter
+
+Import `Silmaril.Science.Astronomy.Noon.Civil.Thms` to connect named-zone
+candidates and supported time-scale data. `resolveNoon?` delegates to the
+Gregorian wall reader and `NamedZone.resolveLocal`. It returns `none` for
+an invalid date. `candidateSet` converts the complete list of covered
+preimages to real seconds and accepts the caller's separate coverage
+proposition. A covered-list result of `noSolution` therefore establishes a
+civil gap only with a completeness argument for the wall reading.
+
+For each candidate, `referenceAt?` asks `UTCData.toTAIOfTicks?` for the
+physical TAI anchor and retains the UTC source. A deleted or unsupported UTC
+label leaves the anchor unavailable. Translate the observation or model root
+from TAI with `TAIReference.ofTAI` before comparing it with the civil
+candidate. The affine translation preserves elapsed differences. A leap
+second may change the difference between this coordinate and the ordinary
+UTC labels elsewhere on the interval. Earth orientation stores UT1−TAI and
+returns a sourced UT1 reading at the requested TAI epoch. The noon correction
+subtracts the translated reference coordinate from that reading.
+`EarthOrientation.dut1?` requires both a UTC offset and an Earth-orientation
+value at the epoch, from a published sample or a supplied estimate. `TAIReference.ut1Correction_eq_dut1` identifies the
+returned correction with that sourced UT1−UTC value when the TAI−UTC offset
+at the sample equals the anchor's translation. The theorem
+`TAIReference.ut1Correction_error_le` reuses the TimeScale same-instant error
+bound to carry a supplied UT1−TAI error bound to the noon correction, in seconds.
+
+`TAIReference.solarSample?` evaluates Earth orientation and the caller's
+bounded `EOTProfile` at the same TAI instant. The result retains the UT1
+source and sample origin. The EOT profile defines an explicit support on TAI
+and an absolute bound valid over that support. The mean model uses
+`EOTProfile.mean`. `SolarSample.model` freezes the two values for use with
+`SolarModel.frozenNoon`. To compare with a supplied event and use the profile
+bound, evaluate at that event and apply `signedDifference_abs_le_of_sample`
+with an explicit phase residual bound. To solve a varying model throughout an
+interval, use the root theorem with a model covering that whole interval.
+
+The adapter fixture uses a synthetic transition that produces either a gap
+or a fold at local 12:00. At one fold candidate a supplied UT1 correction
+of +0.5 seconds and EOT of +60 seconds give a frozen apparent difference of
+−3539.5 seconds at 0° longitude.
+
+### Coverage with signed daylight saving
+
+Import `Silmaril.Science.Astronomy.Noon.Civil.Coverage.Thms` for bounded
+zone policies. `PolicySchedule.namedZone` resolves the same candidates as
+any named zone. `mem_policyCandidates_iff` relates each candidate to the
+base offset plus the signed saving actually in force at the candidate.
+`policyCandidate_offset_bounds` uses `Rules.OffsetsWithin` to bound that
+effective offset in nanoseconds. [Dated daylight saving policies](daylight-saving.md)
+
+For a wall reading `w`, every preimage under reference rules with offset
+envelope `[lo, hi]` lies in `[w.ticks − hi, w.ticks − lo]`. The completeness
+proof requires the two sets of rules to agree on the named zone's support
+and the whole closed candidate interval to lie inside that half-open
+support. In particular, `w.ticks − lo` must be strictly before `stop`.
+`referenceCandidates_gap_of_noSolution` then certifies a gap relative to
+the supplied reference rules. If those rules have a finite horizon, a
+broader gap claim requires evidence that the reference includes all possible
+preimages of `w` in the intended model.
+
+The coverage fixture checks a −1800 second saving that produces a noon
+fold, the reverse change that produces a covered gap, and an empty result
+with a reference preimage exactly at the exclusive stop.
+
+```sh
+lake build --wfail +Silmaril.Science.Astronomy.Noon.Civil.Coverage.Thms +Silmaril.Science.Astronomy.Noon.Civil.Coverage.Tests
+```
+
+### NOAA profile
+
+Import `Silmaril.Science.Astronomy.Noon.Civil.NOAA.Defs` for
+`EOTProfile.noaa`. Supply the TAI support and a function from each supported
+TAI instant to its same-instant ordinal day, clock hour and leap-year flag
+under your chosen calendar and clock convention. The support is further
+restricted to valid field ranges. The builder uses
+`EquationOfTime.noaaPublishedMinutes` times 60 and the proved five-term
+coefficient envelope for the magnitude of that series.
+
+`Civil.NOAA.Thms` also proves a separate error bound against a supplied
+apparent-minus-mean phase at the event instant. `NOAAFit` carries a valid
+same-instant calendar argument, a reference argument and coefficients, a
+phase lift, a harmonic residual and the scalar branch guard. The exact
+conversion uses `720 / π` minutes per radian. The printed formula's
+`229.18` multiplier adds the upstream rounding term. Both bounds are
+converted to seconds by multiplying by 60.
+
+`TAIReference.noaa_frozenDifference_error_le` compares an event with a
+frozen estimate from a supported `solarSample?` result. It adds the
+same-instant printed-series error and a caller bound on the change in the
+printed EOT estimate from the event to the sample. When the sample is taken
+at the event, that change is zero. The civil mismatch error and the UT1
+error at the event relative to the frozen value are separate caller bounds.
+The event's noon phase residual in seconds is also separate from the
+harmonic-fit residual in radians. [Equation-of-time guide](equation-of-time.md)
+
+```sh
+lake build --wfail +Silmaril.Science.Astronomy.Noon.Civil.Thms +Silmaril.Science.Astronomy.Noon.Civil.Tests +Silmaril.Science.Astronomy.Noon.Civil.NOAA.Thms +Silmaril.Science.Astronomy.Noon.Civil.NOAA.Tests
+make check CHECK_TARGETS='+Silmaril.Science.Astronomy.Noon.Civil.Thms +Silmaril.Science.Astronomy.Noon.Civil.Tests +Silmaril.Science.Astronomy.Noon.Civil.NOAA.Thms +Silmaril.Science.Astronomy.Noon.Civil.NOAA.Tests'
+```
+
 ## Extrema and examples
 
 Supply the supported cases and restrict them with `inZones` for comparisons

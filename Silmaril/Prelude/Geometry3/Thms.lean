@@ -20,14 +20,27 @@ open scoped RealInnerProductSpace
 @[simp] theorem toEuclidean_ofEuclidean (p : Euclidean3) : toEuclidean (ofEuclidean p) = p :=
   euclideanEquiv.apply_symm_apply p
 
+/-- Express the Euclidean length of coordinates using Mathlib's norm. -/
+theorem norm_eq_norm (v : Point) : norm v = ‖toEuclidean v‖ := rfl
+
+/-- Express the Euclidean distance of coordinates using Mathlib's distance. -/
+theorem distance_eq_dist (p q : Point) : distance p q = dist (toEuclidean p) (toEuclidean q) := rfl
+
+@[simp] theorem norm_ofEuclidean (v : Euclidean3) : norm (ofEuclidean v) = ‖v‖ := by
+  simp only [norm_eq_norm, toEuclidean_ofEuclidean]
+
 /-- Taking coordinates preserves the original mathlib Euclidean distance. -/
 @[simp] theorem distance_ofEuclidean (p q : Euclidean3) :
     distance (ofEuclidean p) (ofEuclidean q) = dist p q := by
-  simp only [distance, toEuclidean_ofEuclidean]
+  simp only [distance_eq_dist, toEuclidean_ofEuclidean]
 
 theorem dot_eq_inner (u v : Vec3 ℝ) : u.dot v = ⟪toEuclidean u, toEuclidean v⟫ := by
   rw [EuclideanSpace.inner_eq_star_dotProduct]
   exact dotProduct_comm u v
+
+@[simp] theorem dot_ofEuclidean (u v : Euclidean3) :
+    (ofEuclidean u).dot (ofEuclidean v) = ⟪u, v⟫ := by
+  simp only [dot_eq_inner, toEuclidean_ofEuclidean]
 
 theorem norm_sq_eq_dot (v : Vec3 ℝ) : norm v ^ 2 = v.dot v := by
   rw [dot_eq_inner]
@@ -74,9 +87,13 @@ theorem sub_error_le (a b aApprox bApprox : Point) {aError bError : ℝ}
     distance (aApprox - bApprox) (a - b) ≤ aError + bError :=
   Proofs.Prelude.Geometry3.sub_error_le a b aApprox bApprox ha hb
 
+@[simp] theorem toEuclidean_transform (f : Euclidean3 ≃ₗᵢ[ℝ] Euclidean3) (p : Point) :
+    toEuclidean (transform f p) = f (toEuclidean p) :=
+  toEuclidean_ofEuclidean _
+
 @[simp] theorem distance_transform (f : Euclidean3 ≃ₗᵢ[ℝ] Euclidean3) (p q : Point) :
     distance (transform f p) (transform f q) = distance p q := by
-  simp only [distance, transform, toEuclidean_ofEuclidean, f.isometry.dist_eq]
+  simp only [distance_eq_dist, toEuclidean_transform, f.isometry.dist_eq]
 
 /-- Compare two isometries at the reference input, then add the input error. -/
 theorem transform_error_le (reference approx : Euclidean3 ≃ₗᵢ[ℝ] Euclidean3)
@@ -98,6 +115,12 @@ theorem transform_error_le (reference approx : Euclidean3 ≃ₗᵢ[ℝ] Euclide
 
 @[simp] theorem mem_closedBall (center : Point) (radius : ℝ) (p : Point) :
     p ∈ closedBall center radius ↔ distance p center ≤ radius := Iff.rfl
+
+@[simp] theorem preimage_toEuclidean_ball (center : Point) (radius : ℝ) :
+    toEuclidean ⁻¹' Metric.ball (toEuclidean center) radius = ball center radius := rfl
+
+@[simp] theorem preimage_toEuclidean_closedBall (center : Point) (radius : ℝ) :
+    toEuclidean ⁻¹' Metric.closedBall (toEuclidean center) radius = closedBall center radius := rfl
 
 /-- A common Euclidean isometry preserves closed-ball membership. -/
 theorem transform_mem_closedBall_iff (f : Euclidean3 ≃ₗᵢ[ℝ] Euclidean3) (center p : Point)

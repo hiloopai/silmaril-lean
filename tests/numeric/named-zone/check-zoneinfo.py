@@ -84,6 +84,16 @@ def add_fixture(checks, archive, index, name, start_text, stop_text, cut_texts):
     checks.append(f"private def {label} := NamedZone.ofTransitions? {json.dumps(name)} "
                   f"⟨{start}⟩ ⟨{stop}⟩ ({initial}) [{lean_rows}]")
     checks.append(f"#guard {label}.isSome")
+    if name == "America/New_York":
+        rows_as_pairs = ", ".join(f"({cut}, {after})" for cut, after in rows)
+        checks.extend([
+            "#guard Iana2025b.newYork2025.name == " + json.dumps(name),
+            f"#guard Iana2025b.newYork2025.start.ticks == {start}",
+            f"#guard Iana2025b.newYork2025.stop.ticks == {stop}",
+            f"#guard Iana2025b.newYork2025.initialOffsetSeconds == {initial}",
+            "#guard Iana2025b.newYork2025.transitions.map "
+            f"(fun row => (row.instant.ticks, row.offsetAfterSeconds)) == [{rows_as_pairs}]",
+        ])
 
     for second in (start, *cuts, stop):
         for shift in PROBES:
@@ -120,7 +130,8 @@ def main():
     assert hashlib.sha256(wheel).hexdigest() == WHEEL_SHA256
     declarations = [
         "module",
-        "import Silmaril.Numeric.TimeZone.Named.Defs",
+        "import Silmaril.Numeric.TimeZone.Named.Iana2025b.Defs",
+        "meta import Silmaril.Numeric.TimeZone.Named.Iana2025b.Defs",
         "meta import Silmaril.Numeric.TimeZone.Named.Defs",
         "meta import Silmaril.Numeric.TimeZone.Defs",
         "meta import Silmaril.Numeric.Timestamp.Defs",

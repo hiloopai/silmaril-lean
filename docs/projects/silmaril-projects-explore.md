@@ -75,11 +75,14 @@ highlighting.
 builds on hiloop's prove service (`make pages`). It is not a `workflow_run` of CI, because the prove
 service refuses OIDC tokens of `workflow_run` events. The worker restores main's build from the
 shared Lake pool and runs `sil project dump`, `check`,
-`sqlite --httpvfs` and `explore --db _site/project.sqlite --out _site/index.html`, and deploys
-`_site` to GitHub Pages (repository setting: Pages source "GitHub Actions"). The site holds only
-what the public repository already contains. GitHub Pages answers Range requests with the
-identity bytes, so the page reads the database lazily (see below for why it ignores `HEAD`), and
-the deploy job checks a Range request on the deployed file.
+`sqlite --httpvfs` and `explore --db _site/project.sqlite --out _site/index.html`, then the
+runner's exact-revision checkout runs a final `sil project explore` pass so `_site/_docs/` and
+`_site/index.html` carry the pushed commit's tracked `docs/` tree (which the prove worker's
+Lake-only checkout omits), and deploys `_site` to GitHub Pages (repository setting: Pages
+source "GitHub Actions"). The site holds only what the public repository already contains.
+GitHub Pages answers Range requests with the identity bytes, so the page reads the database
+lazily (see below for why it ignores `HEAD`), and the deploy job checks a Range request on the
+deployed file plus `explore-sw.js`, `explore-mermaid.js` and `_docs/projects/{README,ssa}.md`.
 
 When the project directory contains `docs/`, `sil project explore` packages the tracked
 Markdown guides and content-validated local raster image assets (`.png`, `.jpg`/`.jpeg`, `.gif`,

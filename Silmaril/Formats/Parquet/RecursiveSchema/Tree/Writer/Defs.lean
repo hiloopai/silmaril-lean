@@ -11,7 +11,7 @@ payload and Compact footer assemblers. -/
 
 namespace Silmaril.Formats.Parquet.RecursiveSchema.Tree.Writer
 
-open Arrow.RecursiveSchema (IpcKind FieldKind)
+open Arrow.RecursiveSchema (FieldKind)
 open Arrow.RecursiveSchema.Batch.Rows (Observation)
 open Repeated.Writer
 open ListPath.Writer (frameSize)
@@ -49,8 +49,8 @@ inductive Error (ReadError : Type := Rows.Error) where
   deriving DecidableEq, Repr
 
 /-- The projection and PLAIN values for a family of typed Tree leaves. -/
-structure Encoding (K Payload : Type) where
-  cells : Cells K Payload Arrow.RecursiveSchema.Batch.Rows.Value
+structure Encoding (K Payload : Type) (Value : Type := Arrow.RecursiveSchema.Batch.Rows.Value) where
+  cells : Cells K Payload Value
   repetitions : LeafPlan K → Nat
   definitions : LeafPlan K → Nat
   values : K → ListPath.Writer.ValueEncoding Payload
@@ -63,7 +63,7 @@ structure WrittenColumn (K : Type := Kind) where
   index : Schema.ColumnIndex K
   page : PlainV1Writer.Encoded
 
-structure ColumnWireFor {K Payload : Type} (encoding : Encoding K Payload) (limits : Limits)
+structure ColumnWireFor {K Payload Value : Type} (encoding : Encoding K Payload Value) (limits : Limits)
     (checksum : Bool) (leaf : LeafPlan K) (offset : Nat) (atoms : List (Atom Payload))
     (column : WrittenColumn K) : Prop where
   frame : ListPath.Writer.FrameWireFor limits.toLimits checksum offset atoms.length
@@ -75,10 +75,11 @@ structure ColumnWireFor {K Payload : Type} (encoding : Encoding K Payload) (limi
   levelCap : ListPath.Writer.LevelsFitFor limits.toLimits
     (encoding.repetitions leaf) (encoding.definitions leaf) atoms.length
   valuesFit : atoms.all (fun atom => (atom.word.map (encoding.values leaf.path.kind).accepts).getD true) = true
+  valueMeasure : ∃ size, (encoding.values leaf.path.kind).measure (atoms.filterMap (·.word)) = .ok size
 
 abbrev ColumnWire := ColumnWireFor signedEncoding
 
-inductive ColumnsWireFor {K Payload : Type} (encoding : Encoding K Payload) (limits : Limits) (checksum : Bool) :
+inductive ColumnsWireFor {K Payload Value : Type} (encoding : Encoding K Payload Value) (limits : Limits) (checksum : Bool) :
     Nat → List (LeafPlan K) → List (List (Atom Payload)) → List (WrittenColumn K) → Prop where
   | nil (offset : Nat) : ColumnsWireFor encoding limits checksum offset [] [] []
   | cons {offset leaf leaves atoms traces first rest} :
@@ -97,11 +98,11 @@ structure WrittenGroup (K : Type := Kind) (Payload : Type := Word) where
 def WrittenGroup.size {K Payload : Type} (group : WrittenGroup K Payload) : Nat :=
   group.columns.foldl (fun bytes column => bytes + frameSize column.page) 0
 
-structure GroupWireFor {K Payload : Type} [Repeated.LeafKind K]
+structure GroupWireFor {K Payload Value : Type} [Repeated.LeafKind K]
     {schemaLimits : Snapshot.Limits} {snapshot : Snapshot.Checked}
-    (encoding : Encoding K Payload) (limits : Limits) (checksum : Bool)
+    (encoding : Encoding K Payload Value) (limits : Limits) (checksum : Bool)
     (compiled : Compiled schemaLimits snapshot K) (offset priorSlots : Nat)
-    (input : Observation) (output : WrittenGroup K Payload) : Prop where
+    (input : Observation Value) (output : WrittenGroup K Payload) : Prop where
   counts : Rows.Projection.countsFor encoding.cells
     (Occurrences.widths compiled.declarations.length compiled.leaves)
     compiled.leaves.size schemaLimits.maxSchemaDepth compiled.schema.fields input.rows =
@@ -120,11 +121,11 @@ structure GroupWireFor {K Payload : Type} [Repeated.LeafKind K]
 abbrev GroupWire {schemaLimits : Snapshot.Limits} {snapshot : Snapshot.Checked} :=
   GroupWireFor (schemaLimits := schemaLimits) (snapshot := snapshot) signedEncoding
 
-inductive GroupsWireFor {K Payload : Type} [Repeated.LeafKind K]
+inductive GroupsWireFor {K Payload Value : Type} [Repeated.LeafKind K]
     {schemaLimits : Snapshot.Limits} {snapshot : Snapshot.Checked}
-    (encoding : Encoding K Payload) (limits : Limits) (checksum : Bool)
+    (encoding : Encoding K Payload Value) (limits : Limits) (checksum : Bool)
     (compiled : Compiled schemaLimits snapshot K) :
-    Nat → Nat → List Observation → List (WrittenGroup K Payload) → Prop where
+    Nat → Nat → List (Observation Value) → List (WrittenGroup K Payload) → Prop where
   | nil (offset priorSlots : Nat) : GroupsWireFor encoding limits checksum compiled offset priorSlots [] []
   | cons {offset priorSlots input inputs group groups} :
       GroupWireFor encoding limits checksum compiled offset priorSlots input group →
@@ -144,14 +145,14 @@ def declaration {K A : Type} [Repeated.LeafKind K] [FieldKind A]
     (leafKind : K → A) (compiled : Compiled schemaLimits snapshot K) : Arrow.RecursiveSchema.Schema A :=
   ⟨compiled.schema.fields.map (Repeated.Field.arrowFor leafKind)⟩
 
-structure ConstructionFor {K Payload A : Type} [Repeated.LeafKind K] [IpcKind A]
-    (encoding : Encoding K Payload) (leafKind : K → A) (limits : Limits)
-    (schema : Arrow.RecursiveSchema.Schema A) (inputs : List Observation) (checksum : Bool)
+structure ConstructionFor {K Payload A Value : Type} [Repeated.LeafKind K] [FieldKind A] [Schema.PlanKind A]
+    (encoding : Encoding K Payload Value) (leafKind : K → A) (limits : Limits)
+    (schema : Arrow.RecursiveSchema.Schema A) (inputs : List (Observation Value)) (checksum : Bool)
     (output : Output) (groups : List (WrittenGroup K Payload)) : Prop where
   groupCap : inputs.length ≤ ListPath.Writer.groupBudget limits.toLimits
   rowCap : (inputs.map (·.rowCount)).sum < 2^63 ∧ (inputs.map (·.rowCount)).sum ≤ limits.maxTotalRows
   original : ∃ declared schemaOnly source,
-    Schema.planFor limits.schema true schema = .ok declared ∧
+    Schema.planForKind limits.schema true schema = .ok declared ∧
     Schema.wrapFor (K := K) limits.schema .empty declared [] = .ok schemaOnly ∧
     Tree.openFileFor K limits.schema.snapshot schemaOnly.bytes = .ok source ∧
     declaration leafKind source.schema = schema ∧ source.schema.leaves.size ≤ limits.maxColumns ∧
@@ -163,9 +164,9 @@ structure ConstructionFor {K Payload A : Type} [Repeated.LeafKind K] [IpcKind A]
 abbrev Construction (limits : Limits) (input : Input) :=
   ConstructionFor signedEncoding Kind.arrow limits input.schema input.groups input.checksum
 
-structure BuiltFor {K Payload A : Type} [Repeated.LeafKind K] [IpcKind A]
-    (encoding : Encoding K Payload) (leafKind : K → A) (limits : Limits)
-    (schema : Arrow.RecursiveSchema.Schema A) (inputs : List Observation) (checksum : Bool) where
+structure BuiltFor {K Payload A Value : Type} [Repeated.LeafKind K] [FieldKind A] [Schema.PlanKind A]
+    (encoding : Encoding K Payload Value) (leafKind : K → A) (limits : Limits)
+    (schema : Arrow.RecursiveSchema.Schema A) (inputs : List (Observation Value)) (checksum : Bool) where
   output : Output
   groups : List (WrittenGroup K Payload)
   construction : ConstructionFor encoding leafKind limits schema inputs checksum output groups
@@ -175,14 +176,14 @@ structure Built (limits : Limits) (input : Input) where
   groups : List WrittenGroup
   construction : Construction limits input output groups
 
-def GroupReadbackFor {K Payload E : Type} {R : Nat → Type} (read : (ordinal : Nat) → Except E (R ordinal)) (observe : {ordinal : Nat} → R ordinal → Observation)
-    (traces : {ordinal : Nat} → R ordinal → Rows.Projection.Traces Payload) (ordinal : Nat) (input : Observation)
+def GroupReadbackFor {K Payload E Value : Type} {R : Nat → Type} (read : (ordinal : Nat) → Except E (R ordinal)) (observe : {ordinal : Nat} → R ordinal → Observation Value)
+    (traces : {ordinal : Nat} → R ordinal → Rows.Projection.Traces Payload) (ordinal : Nat) (input : Observation Value)
     (written : WrittenGroup K Payload) : Prop :=
   ∃ result, read ordinal = .ok result ∧ observe result = input ∧ traces result = written.traces
 
-inductive GroupsReadbackFor {K Payload E : Type} {R : Nat → Type}
-    (read : (ordinal : Nat) → Except E (R ordinal)) (observe : {ordinal : Nat} → R ordinal → Observation) (traces : {ordinal : Nat} → R ordinal → Rows.Projection.Traces Payload) :
-    Nat → List Observation → List (WrittenGroup K Payload) → Prop where
+inductive GroupsReadbackFor {K Payload E Value : Type} {R : Nat → Type}
+    (read : (ordinal : Nat) → Except E (R ordinal)) (observe : {ordinal : Nat} → R ordinal → Observation Value) (traces : {ordinal : Nat} → R ordinal → Rows.Projection.Traces Payload) :
+    Nat → List (Observation Value) → List (WrittenGroup K Payload) → Prop where
   | nil (ordinal : Nat) : GroupsReadbackFor read observe traces ordinal [] []
   | cons {ordinal input inputs group groups} :
       GroupReadbackFor read observe traces ordinal input group →
@@ -220,7 +221,7 @@ public def checked {α ε E : Type} (result : Except ε α) (report : ε → Err
   | .ok value => .ok ⟨value, rfl⟩
   | .error cause => .error (report cause)
 
-private def writeColumn {K Payload E : Type} (encoding : Encoding K Payload) (limits : Limits) (checksum : Bool)
+private def writeColumn {K Payload E Value : Type} (encoding : Encoding K Payload Value) (limits : Limits) (checksum : Bool)
     (group offset : Nat) (leaf : LeafPlan K) (atoms : List (Atom Payload)) :
     Except (Error E) {column // ColumnWireFor encoding limits checksum leaf offset atoms column} := do
   let fail := Error.page (ReadError := E) group leaf.column
@@ -231,12 +232,12 @@ private def writeColumn {K Payload E : Type} (encoding : Encoding K Payload) (li
   let repetitions := encoding.repetitions leaf
   let definitions := encoding.definitions leaf
   let ⟨levelCap⟩ ← (ListPath.Writer.checkLevelsFor limits.toLimits repetitions definitions group slotCount).mapError fail
-  let ⟨page, wire, valuesFit⟩ ← (ListPath.Writer.writeFrameFor limits.toLimits checksum repetitions definitions
+  let ⟨page, wire, valuesFit, measure⟩ ← (ListPath.Writer.writeFrameFor limits.toLimits checksum repetitions definitions
     (encoding.values leaf.path.kind) group offset atoms).mapError fail
   return ⟨⟨⟨leaf.path.kind, leaf.path.site.location.path, slotCount, offset, frameSize page⟩, page⟩,
-    ⟨wire, rfl, pageCap, slotCap, levelCap, valuesFit⟩⟩
+    ⟨wire, rfl, pageCap, slotCap, levelCap, valuesFit, measure⟩⟩
 
-private def writeColumns {K Payload E : Type} (encoding : Encoding K Payload) (limits : Limits) (checksum : Bool) (group : Nat) :
+private def writeColumns {K Payload E Value : Type} (encoding : Encoding K Payload Value) (limits : Limits) (checksum : Bool) (group : Nat) :
     (offset : Nat) → (leaves : List (LeafPlan K)) → (traces : List (List (Atom Payload))) →
       Except (Error E) {columns // ColumnsWireFor encoding limits checksum offset leaves traces columns}
   | offset, [], [] => .ok ⟨[], .nil offset⟩
@@ -246,10 +247,10 @@ private def writeColumns {K Payload E : Type} (encoding : Encoding K Payload) (l
     return ⟨first :: rest, .cons wire tail⟩
   | _, _, _ => .error (.projection group)
 
-private def writeGroup {K Payload E : Type} [Repeated.LeafKind K]
-    (encoding : Encoding K Payload) {schemaLimits : Snapshot.Limits} {snapshot : Snapshot.Checked}
+private def writeGroup {K Payload E Value : Type} [Repeated.LeafKind K]
+    (encoding : Encoding K Payload Value) {schemaLimits : Snapshot.Limits} {snapshot : Snapshot.Checked}
     (limits : Limits) (checksum : Bool) (compiled : Compiled schemaLimits snapshot K)
-    (ordinal offset priorSlots : Nat) (input : Observation) :
+    (ordinal offset priorSlots : Nat) (input : Observation Value) :
     Except (Error E) {group // GroupWireFor encoding limits checksum compiled offset priorSlots input group} := do
   let ⟨rowCount⟩ ← require (input.rowCount = input.rows.length)
     (.rowCount ordinal input.rowCount input.rows.length)
@@ -275,20 +276,27 @@ private def writeGroup {K Payload E : Type} [Repeated.LeafKind K]
         ⟨counted.trans (congrArg some exactCounts), projected, encoded, rfl, rowCount, rowCap,
           congrArg (fun counts => counts.toList.sum) exactCounts, groupCap, fileCap⟩⟩
 
-public def packFor {K Payload E : Type} [Repeated.LeafKind K]
-    (encoding : Encoding K Payload) {schemaLimits : Snapshot.Limits} {snapshot : Snapshot.Checked}
-    (limits : Limits) (checksum : Bool) (compiled : Compiled schemaLimits snapshot K) :
-    (inputs : List Observation) → (ordinal offset priorSlots : Nat) →
-      Except (Error E) {groups // GroupsWireFor encoding limits checksum compiled offset priorSlots inputs groups}
-  | [], _, offset, priorSlots => .ok ⟨[], .nil offset priorSlots⟩
-  | input :: inputs, ordinal, offset, priorSlots => do
-    let ⟨group, wire⟩ ← writeGroup encoding limits checksum compiled ordinal offset priorSlots input
-    let ⟨groups, tail⟩ ← packFor encoding limits checksum compiled inputs (ordinal + 1)
-      (offset + group.size) (priorSlots + group.slots)
-    return ⟨group :: groups, .cons wire tail⟩
+public def packFor {K Payload E Value : Type} [Repeated.LeafKind K]
+    (encoding : Encoding K Payload Value) {schemaLimits : Snapshot.Limits} {snapshot : Snapshot.Checked}
+    (limits : Limits) (checksum : Bool) (compiled : Compiled schemaLimits snapshot K)
+    (inputs : List (Observation Value)) (ordinal offset priorSlots : Nat) :
+    Except (Error E) {groups // GroupsWireFor encoding limits checksum compiled offset priorSlots inputs groups} :=
+  go inputs ordinal offset priorSlots [] (fun wire => wire)
+where
+  go : (pending : List (Observation Value)) → (atGroup atByte usedSlots : Nat) →
+    (reversed : List (WrittenGroup K Payload)) →
+    (∀ {tail}, GroupsWireFor encoding limits checksum compiled atByte usedSlots pending tail →
+      GroupsWireFor encoding limits checksum compiled offset priorSlots inputs (reversed.reverse ++ tail)) →
+    Except (Error E) {groups // GroupsWireFor encoding limits checksum compiled offset priorSlots inputs groups}
+    | [], _, atByte, usedSlots, reversed, finish =>
+      .ok ⟨reversed.reverse, by simpa using finish (.nil atByte usedSlots)⟩
+    | input :: pending, atGroup, atByte, usedSlots, reversed, finish => do
+      let ⟨group, wire⟩ ← writeGroup encoding limits checksum compiled atGroup atByte usedSlots input
+      go pending (atGroup + 1) (atByte + group.size) (usedSlots + group.slots) (group :: reversed)
+        (fun tail => by simpa [List.reverse_cons, List.append_assoc] using finish (.cons wire tail))
 
 
-public def checkFile {E : Type} (limits : Limits) (groups : List Observation) :
+public def checkFile {E Value : Type} (limits : Limits) (groups : List (Observation Value)) :
     Except (Error E) (PLift (groups.length ≤ ListPath.Writer.groupBudget limits.toLimits ∧
       (groups.map (·.rowCount)).sum < 2^63 ∧ (groups.map (·.rowCount)).sum ≤ limits.maxTotalRows)) := do
   let ⟨groupCap⟩ ← require (groups.length ≤ ListPath.Writer.groupBudget limits.toLimits)
@@ -299,12 +307,12 @@ public def checkFile {E : Type} (limits : Limits) (groups : List Observation) :
 
 /-- Compile the emitted schema-only footer and use its ordered leaf plan
 to build each physical column and the final file envelope. -/
-public def buildFor {K Payload A E : Type} [Repeated.LeafKind K] [IpcKind A] [DecidableEq A]
-    (encoding : Encoding K Payload) (leafKind : K → A) (limits : Limits)
-    (schema : Arrow.RecursiveSchema.Schema A) (inputs : List Observation) (checksum : Bool) :
+public def buildFor {K Payload A E Value : Type} [Repeated.LeafKind K] [FieldKind A] [Schema.PlanKind A] [DecidableEq A]
+    (encoding : Encoding K Payload Value) (leafKind : K → A) (limits : Limits)
+    (schema : Arrow.RecursiveSchema.Schema A) (inputs : List (Observation Value)) (checksum : Bool) :
     Except (Error E) (BuiltFor encoding leafKind limits schema inputs checksum) := do
   let ⟨groupCap, rowCap⟩ ← checkFile limits inputs
-  let ⟨declared, planned⟩ ← checked (Schema.planFor limits.schema true schema) .schema
+  let ⟨declared, planned⟩ ← checked (Schema.planForKind limits.schema true schema) .schema
   let ⟨schemaOnly, wrapped⟩ ← checked (Schema.wrapFor (K := K) limits.schema .empty declared []) .schema
   let ⟨source, opened⟩ ← checked (Tree.openFileFor K limits.schema.snapshot schemaOnly.bytes) .openReadback
   let ⟨same⟩ ← require (Schema.equalFor limits.schema.snapshot.maxSchemaDepth
@@ -321,19 +329,33 @@ public def build (limits : Limits) (input : Input) : Except Error (Built limits 
   let built ← buildFor signedEncoding Kind.arrow limits input.schema input.groups input.checksum
   return ⟨built.output, built.groups, built.construction⟩
 
+public def readGroupsUsing {K Payload E Value : Type} {R : Nat → Type} [DecidableEq Payload]
+    (check : (actual expected : Observation Value) → Except (Error E) (PLift (actual = expected)))
+    (read : (ordinal : Nat) → Except E (R ordinal))
+    (observe : {ordinal : Nat} → R ordinal → Observation Value)
+    (traces : {ordinal : Nat} → R ordinal → Rows.Projection.Traces Payload)
+    (ordinal : Nat) (inputs : List (Observation Value)) (groups : List (WrittenGroup K Payload)) :
+    Except (Error E) (PLift (GroupsReadbackFor read observe traces ordinal inputs groups)) :=
+  go ordinal inputs groups id
+where
+  go : (atGroup : Nat) → (pending : List (Observation Value)) → (rest : List (WrittenGroup K Payload)) →
+    (GroupsReadbackFor read observe traces atGroup pending rest →
+      GroupsReadbackFor read observe traces ordinal inputs groups) →
+    Except (Error E) (PLift (GroupsReadbackFor read observe traces ordinal inputs groups))
+    | atGroup, [], [], finish => .ok ⟨finish (.nil atGroup)⟩
+    | atGroup, input :: pending, group :: rest, finish => do
+      let ⟨result, accepted⟩ ← checked (read atGroup) (.readback atGroup)
+      let ⟨same⟩ ← check (observe result) input
+      let ⟨slots⟩ ← require (traces result = group.traces) .readbackMismatch
+      go (atGroup + 1) pending rest (fun tail => finish (.cons ⟨result, accepted, same, slots⟩ tail))
+    | _, _, _, _ => .error .readbackMismatch
+
 public def readGroupsFor {K Payload E : Type} {R : Nat → Type} [DecidableEq Payload] (depth : Nat)
-    (read : (ordinal : Nat) → Except E (R ordinal)) (observe : {ordinal : Nat} → R ordinal → Observation) (traces : {ordinal : Nat} → R ordinal → Rows.Projection.Traces Payload) :
-    (ordinal : Nat) → (inputs : List Observation) → (groups : List (WrittenGroup K Payload)) →
-      Except (Error E) (PLift (GroupsReadbackFor read observe traces ordinal inputs groups))
-  | ordinal, [], [] => .ok ⟨.nil ordinal⟩
-  | ordinal, input :: inputs, group :: groups => do
-    let ⟨result, accepted⟩ ← checked (read ordinal) (.readback ordinal)
-    let ⟨same⟩ ← require (Arrow.RecursiveSchema.Batch.Writer.agrees depth
-      (observe result) input = true) .readbackMismatch
-    let ⟨slots⟩ ← require (traces result = group.traces) .readbackMismatch
-    let ⟨rest⟩ ← readGroupsFor depth read observe traces (ordinal + 1) inputs groups
-    return ⟨.cons ⟨result, accepted, Arrow.RecursiveSchema.Batch.Writer.agrees_exact same, slots⟩ rest⟩
-  | _, _, _ => .error .readbackMismatch
+    (read : (ordinal : Nat) → Except E (R ordinal)) (observe : {ordinal : Nat} → R ordinal → Observation)
+    (traces : {ordinal : Nat} → R ordinal → Rows.Projection.Traces Payload) :=
+  readGroupsUsing (K := K) (fun actual expected => do
+    let ⟨same⟩ ← require (Arrow.RecursiveSchema.Batch.Writer.agrees depth actual expected = true) .readbackMismatch
+    return ⟨Arrow.RecursiveSchema.Batch.Writer.agrees_exact same⟩) read observe traces
 
 /-- Accept the emitted file only after the original Tree reader checks
 every group and its complete ordered signed traces. -/

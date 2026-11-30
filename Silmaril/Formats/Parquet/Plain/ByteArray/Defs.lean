@@ -26,12 +26,18 @@ def wire (values : List Bytes) : List UInt8 := values.flatMap valueWire
 def encodedSize (values : List Bytes) : Nat :=
   (values.map fun value => 4 + value.length).sum
 
-/-- Validate every value and the total encoded extent before allocating output. -/
-def encode (limits : Limits) (values : List Bytes) : Except Error Bytes :=
+/-- Measure and validate the entire PLAIN slice without assembling its bytes. -/
+def measure (limits : Limits) (values : List Bytes) : Except Error Nat :=
   if values.any (fun value => lengthLimit ≤ value.length) then .error .integerOverflow
   else if values.any (fun value => limits.valueBytes < value.length) then .error .valueByteLimit
-  else if limits.totalBytes < encodedSize values then .error .totalByteLimit
-  else .ok (Bytes.ofList (wire values))
+  else
+    let size := encodedSize values
+    if limits.totalBytes < size then .error .totalByteLimit
+    else .ok size
+
+/-- Allocate the PLAIN bytes only after every value and the total size fit. -/
+def encode (limits : Limits) (values : List Bytes) : Except Error Bytes :=
+  (measure limits values).map fun _ => Bytes.ofList (wire values)
 
 namespace Internal
 

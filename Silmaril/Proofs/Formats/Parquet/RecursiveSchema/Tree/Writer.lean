@@ -21,11 +21,11 @@ public theorem emit_wire {limits : Limits} {input : Input} {out : Output}
     subst out
     exact ⟨checked.groups, checked.construction, checked.readback⟩
 
-public theorem group_at {K Payload E : Type} {R : Nat → Type} {read : (ordinal : Nat) → Except E (R ordinal)}
-    {observe : {ordinal : Nat} → R ordinal → Observation} {traces : {ordinal : Nat} → R ordinal → Rows.Projection.Traces Payload}
-    {ordinal : Nat} {inputs : List Observation} {groups : List (WrittenGroup K Payload)}
+public theorem group_at {K Payload E Value : Type} {R : Nat → Type} {read : (ordinal : Nat) → Except E (R ordinal)}
+    {observe : {ordinal : Nat} → R ordinal → Observation Value} {traces : {ordinal : Nat} → R ordinal → Rows.Projection.Traces Payload}
+    {ordinal : Nat} {inputs : List (Observation Value)} {groups : List (WrittenGroup K Payload)}
     (wire : GroupsReadbackFor read observe traces ordinal inputs groups)
-    {index : Nat} {input : Observation} (found : inputs[index]? = some input) :
+    {index : Nat} {input : Observation Value} (found : inputs[index]? = some input) :
     ∃ group, groups[index]? = some group ∧ GroupReadbackFor read observe traces (ordinal + index) input group := by
   induction wire generalizing index with
   | nil => simp at found
@@ -39,11 +39,11 @@ public theorem group_at {K Payload E : Type} {R : Nat → Type} {read : (ordinal
       obtain ⟨group, written, read⟩ := ih (by simpa only [List.getElem?_cons_succ] using found)
       exact ⟨group, written, by simpa only [Nat.add_assoc, Nat.add_comm 1 index] using read⟩
 
-public theorem read_groups {K Payload E : Type} {R : Nat → Type}
+public theorem read_groups {K Payload E Value : Type} {R : Nat → Type}
     {read : (ordinal : Nat) → Except E (R ordinal)}
-    {observe : {ordinal : Nat} → R ordinal → Observation}
+    {observe : {ordinal : Nat} → R ordinal → Observation Value}
     {traces : {ordinal : Nat} → R ordinal → Rows.Projection.Traces Payload}
-    {start : Nat} {inputs : List Observation} {groups : List (WrittenGroup K Payload)}
+    {start : Nat} {inputs : List (Observation Value)} {groups : List (WrittenGroup K Payload)}
     (wire : GroupsReadbackFor read observe traces start inputs groups) :
     (List.range' start inputs.length).mapM (fun ordinal => (read ordinal).map observe) = .ok inputs := by
   induction wire with

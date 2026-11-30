@@ -93,6 +93,49 @@ quotient in the high word and the residual used from the low word. The
 profiles use the supplement's advertised bounds per direction.
 [Fixed-width proofs](../../Silmaril/Proofs/Numeric/Gregorian/DateConversionReferences/FixedWidth.lean)
 
+## Cross-family comparison with Joffe's decoders
+
+`DecodeAgreement` identifies both outputs with `CivilDate.ofEpochDay` at the
+same signed Unix input. Its `date_eq` and `civilDate_eq` theorems give decoded
+equality. Its `error_eq` theorem gives `some 0` by applying the checked civil
+encoder to both dates before subtraction. Each wide comparison quantifies over
+both profiles (`arm` and `other`). Guards and reference decoders read word
+inputs with `toInt`. To compare a 32-bit source input with the wide decoder,
+the theorems pass `BitVec.ofInt 64 day.toInt` and prove it preserves the signed day.
+[Comparison theorems](../../Silmaril/Numeric/Gregorian/DateConversionComparison/Thms.lean) ·
+[Wide profiles](../../Silmaril/Numeric/BenJoffeFastDate64/README.md) ·
+[Article 1 and 2 profiles](../../Silmaril/Numeric/Gregorian/Joffe/Thms.lean)
+
+| Decoder comparison | Exact common domain, inclusive |
+|---|---|
+| Either wide mathematical profile with Boost, Neri–Schneider, Article 1 or Article 2 | −690527216974164 through 690527217032721 |
+| Any mathematical pair among Boost, Neri–Schneider, Article 1 and Article 2 | All integer Unix epoch days |
+| Boost word model with either wide profile, Neri–Schneider, Article 1 or Article 2 | −208188 through 2932896 |
+| Article 1 word model with either wide profile, Neri–Schneider or Article 2 | −12699422 through 1061020353 |
+| Neri–Schneider word model with either wide profile or Article 2 | −12699422 through 1061042401 |
+| Article 2 default bucket word model with either wide profile | −2147483648 through 2147483647 |
+
+The range lemmas prove successive containment from Boost through Article 1,
+Neri–Schneider, signed Int32 and the wide guard. Every integer in the signed
+Int32 and wide intervals round-trips through its corresponding word type.
+
+The encoder comparisons use all valid dates for the mathematical inverses
+and subtract 2440588 from Boost's mathematical Julian day. The wide inverse
+agrees with Boost's checked encoder on valid dates from 1400-01-01 through
+9999-12-31 and with Neri–Schneider's on valid dates from −32800-03-01 through
+2906945-02-28. The shared Article 1 and 2 word inverse agrees with the wide
+inverse when the source fields form a valid date whose epoch day fits signed Int32.
+
+A checked decoder with a failed guard returns `none`. The raw wide word
+model returns an invalid February 29 at the lower adjacent input. Civil
+validation therefore yields no signed error value for that candidate. At the
+upper adjacent input, unsigned wrap yields a different valid date. Article
+1's raw word model also wraps at the two adjacent inputs to its guard. These
+wrapped outputs are outside the zero-error claims. The regressions exercise
+the guard endpoints, the signed Int32 extremes, and the distinct
+Neri–Schneider decode and encode cutoffs.
+[Comparison regressions](../../Silmaril/Numeric/Gregorian/DateConversionComparison/Tests.lean)
+
 ## Pinned LLVM signed remainder regression
 
 LLVM uses signed `yrs % 4` for the March-based year. Joffe's unsigned year
@@ -111,4 +154,7 @@ date-field examples exercise the pinned arithmetic at specific inputs.
 
 ```sh
 lake build --wfail +Silmaril.Numeric.Gregorian.DateConversionReferences.Thms +Silmaril.Numeric.Gregorian.DateConversionReferences.Tests
+lake build --wfail +Silmaril.Numeric.Gregorian.DateConversionComparison.Thms \
+  +Silmaril.Numeric.Gregorian.DateConversionComparison.Tests \
+  +Silmaril.Numeric.BenJoffeFastDate64.Tests +Silmaril.Numeric.Gregorian.Joffe.Tests
 ```

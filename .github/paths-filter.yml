@@ -6,6 +6,7 @@ lean:
   - 'tests/languages/python/source-scope/check_intake.py'
   - 'tests/semantics/tla-acp-source-acceptance/**'
   - 'tests/formats/arrow-ipc/**'
+  - 'tests/numeric/datetime-falsehoods/Zone.lean'
   - 'scripts/**'
   - 'apps/**'
   - 'examples/**'
