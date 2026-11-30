@@ -47,6 +47,9 @@ input-wise flag equivalence and completeness of witness production for direct
 acceptance. The next checker replacement is outside this driver’s first-switch
 policy. [Evaluator correspondence statement][switch-thms]
 
+The [second-switch integration](milawa-modeled-second-switch.md) continues this
+stream with the pinned Level 3 authorization and restricted successor.
+
 ## Verified ordered run
 
 The hash-verified replay started at event 1 and accepted the exact fidelity

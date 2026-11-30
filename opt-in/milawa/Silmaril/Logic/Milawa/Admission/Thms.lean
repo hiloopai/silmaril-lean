@@ -2,11 +2,21 @@ module
 
 public import Silmaril.Logic.Milawa.Admission.Defs
 public import Silmaril.Logic.Milawa.Thms
+public import Silmaril.Logic.Milawa.Staged.Defs
 import Silmaril.Proofs.Logic.Milawa.Admission
 
 public section
 
 namespace Silmaril.Milawa.Admission
+
+/-- A derived formula gives the exact baseline theorem-table transition. -/
+theorem Event.verify_of_derivable (prior : State) {statement : Formula}
+    (derived : BaselineDerivable prior.context statement) :
+    ∃ proof, (Event.verify ⟨"", statement, proof⟩).admit prior = .ok
+      { prior with context := { prior.context with
+        theorems := insertFormula statement prior.context.theorems } } := by
+  obtain ⟨proof, checked, conclusion⟩ := derived
+  exact ⟨proof, by simp [Event.admit, Event.admitWith, VerifyEvent.applyWith, checked, conclusion]⟩
 
 /-- A successful admission has checked the ordered obligations in the prepared context. -/
 theorem DefineEvent.admitWith_obligations {state next : State} {event : DefineEvent}

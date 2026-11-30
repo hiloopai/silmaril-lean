@@ -88,15 +88,14 @@ theorem dag_define_derivable {state next : State} {definition : Admission.Define
 theorem dag_verify_refines {state next : State} {raw : RawCommand} {statement : Formula}
     {dag : Level2.Dag} (accepted : state.admitDagVerify raw statement dag = .ok next) :
     ∃ proof, (Admission.Event.verify ⟨"", statement, proof⟩).admit state.history = .ok next.history := by
-  obtain ⟨proof, checked, conclusion⟩ := dag_verify_derivable accepted
-  refine ⟨proof, ?_⟩
+  have derived := dag_verify_derivable accepted
   simp only [State.admitDagVerify] at accepted
   split at accepted <;> try contradiction
   split at accepted <;> try contradiction
   split at accepted <;> try contradiction
   split at accepted <;> try contradiction
   cases accepted
-  simp [Admission.Event.admit, Admission.Event.admitWith, VerifyEvent.applyWith, checked, conclusion]
+  exact Admission.Event.verify_of_derivable state.history derived
 
 private theorem ordered_witnesses {ctx : Context} (claims : List Formula)
     (proved : ∀ f ∈ claims, BaselineDerivable ctx f) :
