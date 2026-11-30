@@ -110,23 +110,30 @@ structure Budget where
   rows : Nat
   records : Nat
 
-/-- Charge the Schema, the full bases, binding and EOS bytes before
-serializing. The caller supplies the structural work reserved for its profile. -/
-def checkBasesWith (limits : Limits) (columns : List (Field × DictionaryValues))
-    (reserveWork : Nat → Nat) : Except Error (Budget × Nat) := do
+/-- Validate the supplied fields and reserve Schema and EOS bytes. -/
+def checkBaseSchema (limits : Limits) (columns : List (Field × DictionaryValues)) : Except Error Budget := do
   let ipc := limits.stream.ipc
   if columns.isEmpty then throw .emptySchema
   if !(columns.drop ipc.fields).isEmpty then throw (.encoding (.wire (.limit .fields)))
   let fields := columns.map Prod.fst
-  let width := fields.length
-  let mut work ← debit .workLimit limits.work (schemaWork width)
+  let work ← debit .workLimit limits.work (schemaWork fields.length)
   if !(decide (fields.map (·.id)).Nodup) then throw .duplicateId
   for field in fields do
     (checkId field.id).mapError .encoding
   let schemaBytes := schemaSize fields
   (checkMetadataSize ipc schemaBytes).mapError .encoding
   (checkMetadataSize ipc dictionarySize).mapError .encoding
-  let mut wire ← debit .wireLimit limits.stream.wireBytes (8 + schemaBytes + 8)
+  let wire ← debit .wireLimit limits.stream.wireBytes (8 + schemaBytes + 8)
+  return ⟨wire, work, limits.stream.entries, limits.stream.totalRows, ipc.batches⟩
+
+/-- Charge the Schema, the full bases, binding and EOS bytes before
+serializing. The caller supplies the structural work reserved for its profile. -/
+def checkBasesWith (limits : Limits) (columns : List (Field × DictionaryValues))
+    (reserveWork : Nat → Nat) : Except Error (Budget × Nat) := do
+  let initial ← checkBaseSchema limits columns
+  let width := columns.length
+  let mut work := initial.work
+  let mut wire := initial.wire
   let mut entries := limits.stream.entries
   let mut dictionaryBytes := 0
   for (_, values) in columns do
@@ -140,7 +147,7 @@ def checkBasesWith (limits : Limits) (columns : List (Field × DictionaryValues)
     dictionaryBytes := dictionaryBytes + bytes
   let remaining ← debit .workLimit work
     (bindingWork width (limits.stream.entries - entries) + reserveWork width)
-  return (⟨wire, remaining, entries, limits.stream.totalRows, ipc.batches⟩, dictionaryBytes)
+  return ({ initial with wire, work := remaining, entries }, dictionaryBytes)
 
 def checkBases (limits : Limits) (input : Input) : Except Error Budget :=
   (checkBasesWith limits input.columns recordFrameWork).map Prod.fst

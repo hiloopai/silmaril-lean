@@ -361,17 +361,11 @@ def check_dictionary_list_stream(directory, name, sha256, ids, base_order, field
     print(f"{name}: base IDs {base_order}, {len(batches)} batches, {len(source)} stream bytes, SHA-256 {digest}")
 
 
-def check_many_dictionary_file(directory):
-    name = "dictionary-file-many"
-    source = (directory / f"{name}.arrow").read_bytes()
-    digest = hashlib.sha256(source).hexdigest()
-    assert digest == "d5700502560846a132d94b33a7468d780d38e2cc14f0e7d81c4f8f37a650bd3d", (name, digest)
+def check_dictionary_list_file_wire(source, ids, expected_headers, count):
     footer = file_footer_start(source)
     messages = list(pa.ipc.MessageReader.open_stream(source[8:footer]))
-    ids = [7, 42, 9, 5]
-    batches = MANY_DICTIONARY_BATCHES
     assert [message.type for message in messages] == [
-        "schema", *["dictionary"] * len(ids), *["record batch"] * len(batches),
+        "schema", *["dictionary"] * len(expected_headers), *["record batch"] * count,
     ]
     assert all(message.metadata_version == pa.ipc.MetadataVersion.V5 for message in messages)
     schema_metadata = messages[0].metadata.to_pybytes()
@@ -394,24 +388,76 @@ def check_many_dictionary_file(directory):
         elif message.type == "record batch":
             records.append(block)
     assert offset + 8 == footer
-    assert headers == [(id_, 0) for id_ in ids]
+    assert headers == expected_headers
     assert footer_blocks(source, footer, 2) == dictionaries
     assert footer_blocks(source, footer, 3) == records
 
-    fields = [("fruit", True, True), *MANY_DICTIONARY_FIELDS[1:]]
+    return footer
+
+
+def check_dictionary_list_file_rows(source, fields, dictionaries, batches):
     with pa.ipc.open_file(source) as reader:
         assert reader.schema == pa.schema([dictionary_field(*field) for field in fields])
         assert reader.num_record_batches == len(batches)
         for ordinal in reversed(range(len(batches))):
             batch = reader.get_batch(ordinal)
             batch.validate(full=True)
-            assert [column.dictionary.to_pylist() for column in batch.columns] == MANY_DICTIONARY_BASES
+            assert [column.dictionary.to_pylist() for column in batch.columns] == dictionaries
             assert [column.indices.to_pylist() for column in batch.columns] == [indices for indices, _ in batches[ordinal]]
             assert [column.to_pylist() for column in batch.columns] == [values for _, values in batches[ordinal]]
         assert [column.to_pylist() for column in reader.read_all().columns] == [
             [value for batch in batches for value in batch[column][1]] for column in range(len(fields))
         ]
+
+
+def check_many_dictionary_file(directory):
+    name = "dictionary-file-many"
+    source = (directory / f"{name}.arrow").read_bytes()
+    digest = hashlib.sha256(source).hexdigest()
+    assert digest == "d5700502560846a132d94b33a7468d780d38e2cc14f0e7d81c4f8f37a650bd3d", (name, digest)
+    ids = [7, 42, 9, 5]
+    batches = MANY_DICTIONARY_BATCHES
+    fields = [("fruit", True, True), *MANY_DICTIONARY_FIELDS[1:]]
+    check_dictionary_list_file_wire(source, ids, [(id_, 0) for id_ in ids], len(batches))
+    check_dictionary_list_file_rows(source, fields, MANY_DICTIONARY_BASES, batches)
     print(f"{name}: full bases {ids}, ordered and indexed batches, {len(source)} file bytes, SHA-256 {digest}")
+
+def check_many_dictionary_delta_file(directory):
+    name = "dictionary-file-many-deltas"
+    source = (directory / f"{name}.arrow").read_bytes()
+    digest = hashlib.sha256(source).hexdigest()
+    assert digest == "f650b39513cb1bfea56c35a6b1fedcc046370d8e52f0e7345f7042c048a13994", (name, digest)
+    ids = [7, 42, 9]
+    headers = [(7, 0), (42, 0), (9, 0), (7, 1), (42, 1), (7, 1)]
+    fields = [("fruit", True, True), ("port", True, False), ("required", False, False)]
+    final = [["été", "", "🍐", None, "later"], ["雪", "Oslo"], ["fixed"]]
+    records = [
+        [([4, 2, None, 3], ["later", "🍐", None, None]),
+         ([1, 0, None, 1], ["Oslo", "雪", None, "Oslo"]), ([0] * 4, ["fixed"] * 4)],
+        [([], []), ([], []), ([], [])],
+        [([1, 3, 0], ["", None, "été"]), ([None, 1, 0], [None, "Oslo", "雪"]),
+         ([0] * 3, ["fixed"] * 3)],
+    ]
+    footer = check_dictionary_list_file_wire(source, ids, headers, len(records))
+    check_dictionary_list_file_rows(source, fields, final, records)
+    print(f"{name}: delta IDs [7, 42, 7], {len(records)} indexed batches, {len(source)} file bytes, SHA-256 {digest}")
+
+    # A footer-only mutation swaps the two appends of ID 7. Frame bytes and all
+    # record descriptors stay fixed. Only that ID's final index mapping changes.
+    root = reference(source, footer)
+    vector = reference(source, table_slot(source, root, 2))
+    first, last = vector + 4 + 24 * 3, vector + 4 + 24 * 5
+    swapped = bytearray(source)
+    swapped[first:first + 24], swapped[last:last + 24] = source[last:last + 24], source[first:first + 24]
+    final_swapped = [["été", "", "later", "🍐", None], *final[1:]]
+    swapped_records = [
+        [(indices, [None if index is None else final_swapped[column][index] for index in indices])
+         for column, (indices, _) in enumerate(record)]
+        for record in records
+    ]
+    check_dictionary_list_file_rows(bytes(swapped), fields, final_swapped, swapped_records)
+    print(f"{name}: mutated same-ID footer order changes only ID 7's indexed values")
+
 
 
 def check_many_dictionary_delta_stream(directory):
@@ -566,6 +612,7 @@ def main():
             for name, case in DICTIONARY_DELTA_FILES.items():
                 check_dictionary_file(args.directory, name, *case, deltas=2)
             check_many_dictionary_file(args.directory)
+            check_many_dictionary_delta_file(args.directory)
         if args.streams:
             for name, case in DICTIONARY_STREAMS.items():
                 check_dictionary_stream(args.directory, name, *case)

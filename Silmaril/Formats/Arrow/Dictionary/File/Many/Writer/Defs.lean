@@ -43,8 +43,11 @@ open File.Writer.Internal (AssemblyOf checkMetadataSize footerMetadataWith)
 def streamLimits (limits : Limits) : Stream.Many.Limits :=
   ⟨limits.file, limits.work⟩
 
+def footerSizeWith (fields : List Field) (dictionaries records : Nat) : Nat :=
+  48 + 24 * (dictionaries + records) + schemaPayloadSize fields
+
 def footerSize (fields : List Field) (records : Nat) : Nat :=
-  48 + 24 * (fields.length + records) + schemaPayloadSize fields
+  footerSizeWith fields fields.length records
 
 /-- Debit the reader's file layout work, base bodies and record budgets
 before serializing any frames. The stream checks already reserve EOS bytes. -/
@@ -69,21 +72,25 @@ def checkShapeAndLimits (limits : Limits) (input : Input) : Except Error Unit :=
 def expectedRecords (input : Input) : Except Stream.Many.Writer.Error (List Batch) :=
   expandRecords (input.columns.map fun (field, values) => (field, values.toArray)) 0 input.records
 
+def assembleFrames (fields : List Field) (dictionaries records : List FileWriter.RecordFrame) :
+    AssemblyOf ManyFileFooter :=
+  let schema := schemaFrame fields
+  let schemaEnd := 8 + schema.len
+  let (blocks, body) := FileWriter.packRecords schemaEnd (dictionaries ++ records)
+  let dictionaryBlocks := blocks.take dictionaries.length
+  let recordBlocks := blocks.drop dictionaries.length
+  let footer := footerMetadataWith (schemaPayload fields) dictionaryBlocks recordBlocks
+  let footerStart := schemaEnd + body.len
+  let trailer := KBytes.leaf 4 footer.len ++ KBytes.leaf 6 FileReader.magic
+  let bytes := KBytes.leaf 8 FileReader.magic ++ (schema ++ (body ++ (footer ++ trailer)))
+  ⟨bytes.canon 4096, ⟨fields, dictionaryBlocks, recordBlocks⟩, schemaEnd, footerStart, footer.len⟩
+
 def assemble (limits : Limits) (input : Input) : Except Error (AssemblyOf ManyFileFooter) := do
   let fields := input.fields
   let shared := streamLimits limits
   let bases ← (baseFrames shared fields.length input.bases).mapError .shape
   let records ← (recordFrames shared fields input.records).mapError .shape
-  let schema := schemaFrame fields
-  let schemaEnd := 8 + schema.len
-  let (blocks, body) := FileWriter.packRecords schemaEnd (bases ++ records)
-  let dictionaryBlocks := blocks.take bases.length
-  let recordBlocks := blocks.drop bases.length
-  let footer := footerMetadataWith (schemaPayload fields) dictionaryBlocks recordBlocks
-  let footerStart := schemaEnd + body.len
-  let trailer := KBytes.leaf 4 footer.len ++ KBytes.leaf 6 FileReader.magic
-  let bytes := KBytes.leaf 8 FileReader.magic ++ (schema ++ (body ++ (footer ++ trailer)))
-  return ⟨bytes.canon 4096, ⟨fields, dictionaryBlocks, recordBlocks⟩, schemaEnd, footerStart, footer.len⟩
+  return assembleFrames fields bases records
 
 def Readback (limits : Limits) (input : Input) (wire : KBytes) : Prop :=
   ∃ (batches : List Batch) (index : Index limits wire),

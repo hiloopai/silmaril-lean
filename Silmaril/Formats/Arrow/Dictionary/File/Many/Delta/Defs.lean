@@ -114,15 +114,23 @@ structure Budget where
   work : Nat
   deltas : Nat
 
+def initialBudget (limits : Limits) (work : Nat) : Budget :=
+  ⟨limits.many.dictionaryBytes, limits.many.file.entries, limits.decodedEntries,
+    limits.dictionaryWork, work, limits.deltas⟩
+
+def Budget.debitBytes (budget : Budget) (bytes : Nat) : Except UpdateError Budget :=
+  if bytes > budget.bytes then .error .dictionaryBytesLimit
+  else .ok { budget with bytes := budget.bytes - bytes }
+
 def Budget.debit (budget : Budget) (delta : Bool) (bytes count size frameWork : Nat) :
     Except UpdateError Budget := do
   if delta && budget.deltas = 0 then throw .deltaLimit
-  if bytes > budget.bytes then throw .dictionaryBytesLimit
+  let budget ← budget.debitBytes bytes
   if count > budget.entries then throw (.message .entryLimit)
   if count > budget.decoded then throw .decodedEntriesLimit
   if size > budget.copies then throw .dictionaryWorkLimit
   if frameWork + size > budget.work then throw .workLimit
-  return ⟨budget.bytes - bytes, budget.entries - count, budget.decoded - count, budget.copies - size,
+  return ⟨budget.bytes, budget.entries - count, budget.decoded - count, budget.copies - size,
     budget.work - (frameWork + size), budget.deltas - (if delta then 1 else 0)⟩
 
 def previousSize (fields : List Field) (sizes : List (Int × Nat)) (id : Int) (delta : Bool) :
@@ -133,6 +141,10 @@ def previousSize (fields : List Field) (sizes : List (Int × Nat)) (id : Int) (d
     if !(fields.any (fun field => field.id == id)) then .error (.unknownId id)
     else if delta then .error (.deltaWithoutBase id)
     else .ok 0
+
+def advanceSizes (sizes : List (Int × Nat)) (id : Int) (delta : Bool) (size : Nat) : List (Int × Nat) :=
+  if delta then sizes.map fun (key, n) => (key, if key = id then size else n)
+  else (id, size) :: sizes
 
 structure UpdatePass (limits : File.Limits) (input : KBytes) where
   blocks : List (UpdateBlock limits input)
@@ -159,8 +171,7 @@ def checkUpdates (limits : File.Limits) (input : KBytes) (fields : List Field) :
       let count := block.message.metadata.rowCount
       let size := old + count
       let next ← (budget.debit delta block.message.bodyLength count size frameWork).mapError refuse
-      let sizes := if delta then sizes.map fun (key, n) => (key, if key = id then size else n)
-        else (id, size) :: sizes
+      let sizes := advanceSizes sizes id delta size
       let pending := if delta then pending else pending.filter (·.id != id)
       let suffix ← checkUpdates limits input fields (ordinal + 1) pending sizes next rest
       return ⟨⟨⟨descriptor, block, id, delta, kind⟩ :: suffix.val.blocks, suffix.val.budget⟩,
@@ -192,8 +203,7 @@ def readIndex (limits : Limits) (input : KBytes) : Except OpenError (Index limit
     let layout ← (Many.Internal.checkLayout limits.many input span footer).mapError .file
     let width := footer.fields.length
     let narrowLimits := Many.narrow limits.many width
-    let initial : Internal.Budget := ⟨limits.many.dictionaryBytes, narrowLimits.entries,
-      limits.decodedEntries, limits.dictionaryWork, layout.work, limits.deltas⟩
+    let initial := Internal.initialBudget limits layout.work
     let pass ← Internal.checkUpdates narrowLimits input footer.fields 0 footer.fields [] initial footer.dictionaries
     let budget := pass.val.budget
     let bindingsWork := Stream.Many.Internal.bindingWork width (initial.entries - budget.entries)

@@ -47,3 +47,35 @@ Run the pinned producer and replay from the repository root.
 python scripts/arrow-ipc-dictionary/fixtures.py
 (cd tests/formats/arrow-ipc/dictionary && sha256sum -c ../../../../scripts/arrow-ipc-dictionary/SHA256SUMS)
 ```
+
+## Writer
+
+`Dictionary.File.Many.Delta.Writer.emit` takes field and base pairs in
+schema order, an ordered list of ID and append pairs, and record index
+columns. It emits the full bases first, then appends in caller order,
+then records in caller order. The footer descriptors retain those
+orders and exactly describe the written frames. Supplying the full
+bases separately ensures every append follows its base and excludes
+replacement steps.
+
+Before encoding, the writer checks each update against the same per-ID
+size transition and shared bounds used by the reader. Each record is
+validated against the final dictionaries. Successful output recovers
+the exact original bases, append sequence, final dictionaries and
+record index columns. The indexed typed observations agree with the
+sequential observation at every record ordinal. [Writer theorem](../../Silmaril/Formats/Arrow/Dictionary/File/Many/Delta/Writer/Thms.lean)
+
+The pinned PyArrow readback checks three nonnegative IDs, appends to IDs
+7, 42 and 7, and an early record indexing the last append. It verifies
+both footer vectors and exact schemas. A labeled footer-only mutation
+swaps the two appends of ID 7 and changes only that ID's final lookup.
+
+Run the writer and oracle from the repository root with the pinned
+PyArrow and NumPy versions.
+
+```sh
+lake build --wfail arrow_ipc_metadata_tests
+mkdir -p /tmp/arrow-files
+.lake/build/bin/arrow_ipc_metadata_tests --write-file-fixtures /tmp/arrow-files
+python tests/formats/arrow-ipc/read_writer_fixtures.py /tmp/arrow-files --files
+```
