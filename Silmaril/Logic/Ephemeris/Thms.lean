@@ -2,7 +2,9 @@ module
 
 public import Silmaril.Logic.Ephemeris.Defs
 public import Silmaril.Logic.Fragments.Institution.Thms
+public import Silmaril.Prelude.Geometry3.Thms
 import Silmaril.Proofs.Logic.Ephemeris.Transport
+import Silmaril.Proofs.Logic.Ephemeris.Observations
 
 @[expose] public section
 
@@ -137,5 +139,100 @@ theorem extension_entails_iff (Γ : Set (esRoom TT UT1).Sen) (φ : (esRoom TT UT
     (esRoom TT UT1).Entails Γ φ ↔
       (esmRoom TT UT1).Entails ((extendCorridor TT UT1).sen '' Γ) ((extendCorridor TT UT1).sen φ) :=
   (extendCorridor TT UT1).entails_map_iff (extension_modelExpansive TT UT1) Γ φ
+
+theorem observationAtomCorridor_id (A TT UT1 : Type) :
+    observationAtomCorridor (TT := TT) (UT1 := UT1) (id : A → A) =
+      𝟙 (observationAtomRoom A TT UT1) :=
+  Proofs.observationAtomCorridor_id A TT UT1
+
+theorem observationAtomCorridor_comp (f : A → B) (g : B → C) :
+    observationAtomCorridor (TT := TT) (UT1 := UT1) (g ∘ f) =
+      observationAtomCorridor f ≫ observationAtomCorridor g :=
+  Proofs.observationAtomCorridor_comp f g
+
+def observationAtomInstitution (TT UT1 : Type) : Type ⥤ Room.{0, 0, 0} where
+  obj Body := observationAtomRoom Body TT UT1
+  map f := observationAtomCorridor f
+  map_id A := observationAtomCorridor_id A TT UT1
+  map_comp f g := observationAtomCorridor_comp f g
+
+/-- Ephemeris rooms with region observations, indexed by the same body signatures. -/
+def observationInstitution (TT UT1 : Type) : Type ⥤ Room.{0, 0, 0} :=
+  conjunctionNegation.institution (observationAtomInstitution TT UT1)
+
+def earthObservationInstitution (TT UT1 : Type) : EarthSignature ⥤ Room.{0, 0, 0} :=
+  EarthSignature.bodies ⋙ observationInstitution TT UT1
+
+theorem observationEmbedding_naturality (f : A → B) :
+    corridor f ≫ observationEmbedding B TT UT1 =
+      observationEmbedding A TT UT1 ≫ observationCorridor f :=
+  Proofs.observationEmbedding_naturality f
+
+def observationInclusion (TT UT1 : Type) : bodyInstitution TT UT1 ⟶ observationInstitution TT UT1 where
+  app Body := observationEmbedding Body TT UT1
+  naturality _ _ f := observationEmbedding_naturality f
+
+@[simp] theorem Observation.map_geocentric {S T : EarthSignature} (f : S ⟶ T)
+    (target : S.Target) (tt : TT) (ut1 : UT1) :
+    (Observation.geocentric S target tt ut1).map (EarthSignature.bodyMap f) =
+      Observation.geocentric T (EarthSignature.targetMap f target) tt ut1 := rfl
+
+/-- Satisfaction commutes with translation for region atoms and all Boolean combinations. -/
+theorem observation_sat_iff (f : A → B) (M : Model B TT UT1) (φ : ObservationSentence A TT UT1) :
+    (observationRoom B TT UT1).Sat (Discrete.mk M) ((observationCorridor f).sen φ) ↔
+      (observationRoom A TT UT1).Sat (Discrete.mk (M.reduct f)) φ :=
+  (observationCorridor f).sat (Discrete.mk M) φ
+
+theorem Observation.value_map {frame : ObservationFrame} (query : Observation A TT UT1 frame)
+    (f : A → B) (M : Model B TT UT1) : (query.map f).value M = query.value (M.reduct f) := by
+  cases query <;> rfl
+
+theorem position_singleton_iff (M : Model A TT UT1) (body : A) (tt : TT) (value : Vec3) :
+    (ObservationAtom.inRegion (.position body tt) ⟨{value}⟩).Holds M ↔
+      (Atom.positionEq body tt value).Holds M := Iff.rfl
+
+theorem earthFixed_axisUpper_iff (M : Model A TT UT1) (target origin : A) (tt : TT) (ut1 : UT1)
+    (axis : Fin 3) (bound : ℝ) :
+    (ObservationAtom.inRegion (.earthFixed target origin tt ut1)
+        (Region.axisUpper axis bound)).Holds M ↔
+      (Atom.earthFixedLe target origin tt ut1 axis bound).Holds M := by
+  change dotProduct (Pi.single axis 1) (M.earthFixedDisplacement target origin tt ut1) ≤ bound ↔ _
+  simp only [single_dotProduct, one_mul, Atom.Holds]
+
+theorem inRegion_mono {frame : ObservationFrame} (M : Model A TT UT1)
+    (query : Observation A TT UT1 frame) {r s : Region frame} (h : r.points ⊆ s.points) :
+    (ObservationAtom.inRegion query r).Holds M → (ObservationAtom.inRegion query s).Holds M :=
+  fun hr => h hr
+
+theorem inClosedBall_iff {frame : ObservationFrame} (M : Model A TT UT1)
+    (query : Observation A TT UT1 frame) (center : Vec3) (radius : ℝ) :
+    (ObservationAtom.inRegion query (Region.closedBall frame center radius)).Holds M ↔
+      Geometry3.distance (query.value M) center ≤ radius := Iff.rfl
+
+/-- Combine an observation error with a bound on the distance between references. -/
+theorem inClosedBall_recenter {frame : ObservationFrame} (M : Model A TT UT1)
+    (query : Observation A TT UT1 frame) {x y : Vec3} {r δ : ℝ}
+    (hxy : Geometry3.distance x y ≤ δ) :
+    (ObservationAtom.inRegion query (Region.closedBall frame x r)).Holds M →
+      (ObservationAtom.inRegion query (Region.closedBall frame y (r + δ))).Holds M :=
+  fun h => (Geometry3.distance_triangle (query.value M) x y).trans (add_le_add h hxy)
+
+theorem observationCorridor_modelExpansive (f : A → B) (hf : Function.Injective f) :
+    (observationCorridor (TT := TT) (UT1 := UT1) f).ModelExpansive :=
+  corridor_modelExpansive f hf
+
+theorem earthObservationInstitution_modelExpansive {S T : EarthSignature} (f : S ⟶ T) :
+    ((earthObservationInstitution TT UT1).map f).ModelExpansive :=
+  earthInstitution_modelExpansive f
+
+theorem observationEmbedding_modelExpansive (Body TT UT1 : Type) :
+    (observationEmbedding Body TT UT1).ModelExpansive := fun M => ⟨M, rfl⟩
+
+/-- Adding region syntax preserves and reflects existing consequences over the same models. -/
+theorem observationEmbedding_entails_iff (Γ : Set (room A TT UT1).Sen) (φ : (room A TT UT1).Sen) :
+    (room A TT UT1).Entails Γ φ ↔
+      (observationRoom A TT UT1).Entails ((observationEmbedding A TT UT1).sen '' Γ)
+        ((observationEmbedding A TT UT1).sen φ) :=
+  (observationEmbedding A TT UT1).entails_map_iff (observationEmbedding_modelExpansive A TT UT1) Γ φ
 
 end Silmaril.Logic.Ephemeris

@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Logic.Fragments.Institution.Defs
 public import Silmaril.Logic.Institution.SetSentences.Defs
+public import Silmaril.Prelude.Geometry3.Defs
 public import Mathlib.Basic.Real.Basic
 public import Mathlib.CategoryTheory.ComposableArrows.Basic
 public import Mathlib.Logic.Embedding.Basic
@@ -22,7 +23,8 @@ Keep both coordinates explicit in a displacement query. The adapter handles time
 conversions and supplies functions on their supported query domains. Model positions are
 absolute coordinates relative to a caller-chosen common origin and Cartesian axes.
 The orientation maps displacements in those axes to Earth-fixed Cartesian axes.
-Positions, displacements and bounds use one caller-chosen length unit (for example, km). Body maps preserve all these conventions.
+Positions, displacements and bounds use one caller-chosen length unit (for example, km). Body maps preserve all these conventions. Region coordinates and error radii use the same unit.
+Use `Geometry3.toEuclidean` and `Geometry3.ofEuclidean` at Euclidean-space adapter boundaries.
 
 The model type admits all such functions. A physical application can express
 dynamics, valid pairings of time coordinates, coverage or rotation laws as separate
@@ -35,7 +37,7 @@ namespace Silmaril.Logic.Ephemeris
 
 open CategoryTheory Silmaril.Logic.Institution Silmaril.Logic.Fragments
 
-abbrev Vec3 := Fin 3 → ℝ
+abbrev Vec3 := Silmaril.Vec3 ℝ
 
 structure Model (Body TT UT1 : Type) where
   position : Body → TT → Vec3
@@ -113,6 +115,83 @@ def Model.ofEarthRelative (earthPosition : TT → Vec3) (relative : A → TT →
     | none => earthPosition
     | some body => fun tt i => relative body tt i + earthPosition tt i,
     orient⟩
+
+/-- The observations use distinct coordinate frames, even though both use Cartesian triples. -/
+inductive ObservationFrame where
+  | position
+  | earthFixed
+
+inductive Observation (Body TT UT1 : Type) : ObservationFrame → Type where
+  | position (body : Body) (tt : TT) : Observation Body TT UT1 .position
+  | earthFixed (target origin : Body) (tt : TT) (ut1 : UT1) : Observation Body TT UT1 .earthFixed
+
+def Observation.geocentric (S : EarthSignature) (target : S.Target) (tt : TT) (ut1 : UT1) :
+    Observation S.Body TT UT1 .earthFixed :=
+  .earthFixed (some target) S.earth tt ut1
+
+def Observation.map {frame : ObservationFrame} (f : A → B) :
+    Observation A TT UT1 frame → Observation B TT UT1 frame
+  | .position body tt => .position (f body) tt
+  | .earthFixed target origin tt ut1 => .earthFixed (f target) (f origin) tt ut1
+
+def Observation.value {frame : ObservationFrame} (M : Model A TT UT1) :
+    Observation A TT UT1 frame → Vec3
+  | .position body tt => M.position body tt
+  | .earthFixed target origin tt ut1 => M.earthFixedDisplacement target origin tt ut1
+
+/-- A region in the coordinates of the indexed observation frame. -/
+structure Region (frame : ObservationFrame) where
+  points : Set Vec3
+
+/-- A closed ball in the Euclidean metric (`L²`) on Cartesian coordinates. -/
+noncomputable def Region.closedBall (frame : ObservationFrame) (center : Vec3) (radius : ℝ) :
+    Region frame :=
+  ⟨Geometry3.closedBall center radius⟩
+
+def Region.axisUpper (axis : Fin 3) (bound : ℝ) : Region .earthFixed :=
+  ⟨Geometry3.halfspace (Pi.single axis 1) bound⟩
+
+inductive ObservationAtom (Body TT UT1 : Type) where
+  | legacy (atom : Atom Body TT UT1)
+  | inRegion {frame : ObservationFrame} (query : Observation Body TT UT1 frame)
+      (region : Region frame)
+
+def ObservationAtom.map (f : A → B) : ObservationAtom A TT UT1 → ObservationAtom B TT UT1
+  | .legacy atom => .legacy (atom.map f)
+  | .inRegion query region => .inRegion (query.map f) region
+
+def ObservationAtom.Holds (M : Model A TT UT1) : ObservationAtom A TT UT1 → Prop
+  | .legacy atom => atom.Holds M
+  | .inRegion query region => query.value M ∈ region.points
+
+def observationAtomRoom (Body TT UT1 : Type) : Room.{0, 0, 0} :=
+  ⟨ObservationAtom Body TT UT1, (atomRoom Body TT UT1).Mod, fun M a => a.Holds M.as⟩
+
+def observationAtomCorridor (f : A → B) :
+    observationAtomRoom A TT UT1 ⟶ observationAtomRoom B TT UT1 where
+  sen := ObservationAtom.map f
+  mod := (atomCorridor f).mod
+  sat M a := by
+    cases a with
+    | legacy atom => exact (atomCorridor f).sat M atom
+    | inRegion query _ => cases query <;> rfl
+
+abbrev ObservationSentence (Body TT UT1 : Type) := ConjNeg (ObservationAtom Body TT UT1)
+
+def observationRoom (Body TT UT1 : Type) : Room.{0, 0, 0} :=
+  conjunctionNegation.room (observationAtomRoom Body TT UT1)
+
+def observationCorridor (f : A → B) : observationRoom A TT UT1 ⟶ observationRoom B TT UT1 :=
+  conjunctionNegation.corridor (observationAtomCorridor f)
+
+def observationAtomEmbedding (Body TT UT1 : Type) : atomRoom Body TT UT1 ⟶
+    observationAtomRoom Body TT UT1 :=
+  ⟨ObservationAtom.legacy, 𝟭 _, fun _ _ => Iff.rfl⟩
+
+/-- Include the original language in the observation language over the same models. -/
+def observationEmbedding (Body TT UT1 : Type) : room Body TT UT1 ⟶
+    observationRoom Body TT UT1 :=
+  conjunctionNegation.corridor (observationAtomEmbedding Body TT UT1)
 
 /-- Named solar-system targets. The Earth reference is supplied by `EarthSignature`. -/
 inductive SolarTarget where
