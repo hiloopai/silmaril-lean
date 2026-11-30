@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Science.Astronomy.Noon.Civil.Defs
+import Silmaril.Numeric.TimeScale.Thms
 import Silmaril.Numeric.TimeZone.Named.Thms
 import Mathlib.Tactic.Ring
 
@@ -46,6 +47,21 @@ public theorem ut1Correction_eq_dut1 (reference : TAIReference) (utc : UTCData) 
       rw [hshift]
       ring
     rw [hf]
+
+public theorem ut1Correction_error_le {reference : TAIReference} {eop : EarthOrientation}
+    {t ε : ℝ} {offset : Sourced ℝ} {actual : UT1}
+    (hoffset : eop.at? (reference.toTAI t) = some offset)
+    (hε : |offset.value - (actual.seconds - (reference.toTAI t).seconds)| ≤ ε) :
+    ∃ correction, reference.ut1Correction? eop t = some correction ∧
+      |correction.value - (actual.seconds - t)| ≤ ε := by
+  let reading : Sourced UT1 := offset.map fun u => ⟨(reference.toTAI t).seconds + u⟩
+  have hreading : eop.ut1? (reference.toTAI t) = some reading := by
+    simp [EarthOrientation.ut1?, hoffset, reading]
+  refine ⟨reading.map (fun u => u.seconds - t), ?_, ?_⟩
+  · simp [TAIReference.ut1Correction?, hreading]
+  · change |(reading.value.seconds - t) - (actual.seconds - t)| ≤ ε
+    rw [sub_sub_sub_cancel_right]
+    exact eop.ut1_error_le hoffset hreading hε
 
 public theorem solarSample_eq_some_iff {reference : TAIReference} {eop : EarthOrientation}
     {profile : EOTProfile} {t : ℝ} {s : SolarSample} :

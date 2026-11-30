@@ -29,13 +29,23 @@ theorem TAIReference.toTAI_sub (reference : TAIReference) (a b : ℝ) :
     (reference.toTAI a).seconds - (reference.toTAI b).seconds = a - b :=
   add_sub_add_right_eq_sub a b _
 
-/-- If the anchor's translation equals the TAI−UTC offset at `t`, the
-    recovered correction is the source-tagged UT1−UTC value. -/
+/-- At a UTC-supported epoch with the anchor's TAI−UTC offset, the correction
+    agrees with DUT1, including missing Earth-orientation samples. -/
 theorem TAIReference.ut1Correction_eq_dut1 (reference : TAIReference) (utc : UTCData) (eop : EarthOrientation)
     (t : ℝ) {offset : ℤ} (hutc : utc.taiMinusUTC? (reference.toTAI t) = some offset)
     (hshift : reference.taiMinusReference = (offset : ℝ)) :
     reference.ut1Correction? eop t = eop.dut1? utc (reference.toTAI t) :=
   Proofs.Science.Astronomy.Noon.Civil.ut1Correction_eq_dut1 reference utc eop t hutc hshift
+
+/-- Transfer a same-instant UT1−TAI error bound in seconds to the correction
+    on the translated TAI coordinate. `actual` is the UT1 reading at `t`. -/
+theorem TAIReference.ut1Correction_error_le {reference : TAIReference} {eop : EarthOrientation}
+    {t ε : ℝ} {offset : Sourced ℝ} {actual : UT1}
+    (hoffset : eop.at? (reference.toTAI t) = some offset)
+    (hε : |offset.value - (actual.seconds - (reference.toTAI t).seconds)| ≤ ε) :
+    ∃ correction, reference.ut1Correction? eop t = some correction ∧
+      |correction.value - (actual.seconds - t)| ≤ ε :=
+  Proofs.Science.Astronomy.Noon.Civil.ut1Correction_error_le hoffset hε
 
 theorem TAIReference.solarSample_eq_some_iff {reference : TAIReference} {eop : EarthOrientation}
     {profile : EOTProfile} {t : ℝ} {s : SolarSample} :

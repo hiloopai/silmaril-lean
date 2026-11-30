@@ -63,15 +63,34 @@ private def eop : EarthOrientation where
   window := utc.window
   samples := [(tai, -73 / 2)]
 
+private theorem epoch_at_t : reference.toTAI t = tai := by
+  norm_num [TAIReference.toTAI, reference, t, tai]
+
+-- A hypothesized same-instant UT1 reading with a +0.4 s correction.
+example : ∃ correction, reference.ut1Correction? eop t = some correction ∧
+    |correction.value - 2 / 5| ≤ 1 / 10 := by
+  have hoffset : eop.at? (reference.toTAI t) = some ⟨-73 / 2, eop.source, .publishedSample⟩ := by
+    rw [epoch_at_t]
+    norm_num [OffsetData.at?, eop, utc, Window.Contains, tai]
+  have h := TAIReference.ut1Correction_error_le (actual := ⟨t + 2 / 5⟩) (ε := 1 / 10) hoffset
+    (by rw [epoch_at_t]; norm_num [t, tai])
+  simpa [t] using h
+
+private def laterUTC : UTCData :=
+  { utc with window := ⟨⟨1748948438⟩, ⟨1748995237⟩, by norm_num⟩ }
+
+-- Earth orientation has its sample here, and the UTC policy starts one second later.
+example : eop.dut1? laterUTC tai = none := by
+  norm_num [EarthOrientation.dut1?, UTCData.taiMinusUTC?, laterUTC, Window.Contains, tai]
+
 private def profile : EOTProfile := ⟨{tai}, fun _ => 60, 60, fun _ _ => by norm_num⟩
 private def sample : SolarSample := ⟨⟨1 / 2, eop.source, .publishedSample⟩, 60⟩
 
 private theorem sample_at_t : reference.solarSample? eop profile t = some sample := by
-  have ht : reference.toTAI t = tai := by norm_num [TAIReference.toTAI, reference, t, tai]
   apply TAIReference.solarSample_eq_some_iff.mpr
-  refine ⟨by simp [profile, ht], ?_, rfl⟩
+  refine ⟨by simp [profile, epoch_at_t], ?_, rfl⟩
   unfold TAIReference.ut1Correction?
-  rw [ht]
+  rw [epoch_at_t]
   norm_num [EarthOrientation.ut1?, OffsetData.at?, eop, utc, Window.Contains, tai, sample, t, Sourced.map]
 
 private def absentProfile : EOTProfile := ⟨∅, fun _ => 0, 0, fun _ h => False.elim h⟩

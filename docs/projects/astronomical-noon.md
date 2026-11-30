@@ -89,9 +89,15 @@ label leaves the anchor unavailable. Translate the observation or model root
 from TAI with `TAIReference.ofTAI` before comparing it with the civil
 candidate. The affine translation preserves elapsed differences. A leap
 second may change the difference between this coordinate and the ordinary
-UTC labels elsewhere on the interval. `TAIReference.ut1Correction_eq_dut1`
-identifies the returned correction with the sourced DUT1 when the TAI−UTC
-offset at the sample equals the anchor's translation.
+UTC labels elsewhere on the interval. Earth orientation stores UT1−TAI and
+returns a sourced UT1 reading at the requested TAI epoch. The noon correction
+subtracts the translated reference coordinate from that reading.
+`EarthOrientation.dut1?` requires both a UTC offset and an Earth-orientation
+value at the epoch, from a published sample or a supplied estimate. `TAIReference.ut1Correction_eq_dut1` identifies the
+returned correction with that sourced UT1−UTC value when the TAI−UTC offset
+at the sample equals the anchor's translation. The theorem
+`TAIReference.ut1Correction_error_le` reuses the TimeScale same-instant error
+bound to carry a supplied UT1−TAI error bound to the noon correction, in seconds.
 
 `TAIReference.solarSample?` evaluates Earth orientation and the caller's
 bounded `EOTProfile` at the same TAI instant. The result retains the UT1
