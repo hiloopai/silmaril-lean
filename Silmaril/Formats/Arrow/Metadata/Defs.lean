@@ -1262,6 +1262,12 @@ public def Dictionary.readDeltaFileFooter (limits : Limits) (maxDeltas : Nat) (b
   let deltas ← (List.range (count - 1)).mapM fun i => readFileBlock bytes (first + 24 * (i + 1))
   return ⟨field, base, deltas, ← fileRecordBlocks limits bytes value⟩
 
+/-- Decode a dictionary Schema footer with an empty dictionary block vector.
+The caller checks whether the record vector requires a dictionary base. -/
+public def Dictionary.readFileFooterWithoutBase (limits : Limits) (bytes : KBytes) :
+    Except Error (Dictionary.Field × List FileBlock) :=
+  fileFooterWith limits bytes (Dictionary.dictionarySchema false limits bytes)
+
 /-- Decode an Arrow V5 File.fbs footer for the primitive profile. -/
 public def readFileFooter (limits : Limits) (bytes : KBytes) : Except Error FileFooter := do
   let (fields, blocks) ← fileFooterWith limits bytes (schema limits bytes)

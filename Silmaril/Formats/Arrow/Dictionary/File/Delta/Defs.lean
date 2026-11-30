@@ -167,13 +167,8 @@ def loadDeltas {limits : File.Limits} {input : KBytes} {field : Field} (ordinal 
       exact ⟨values.val :: additions, .cons values.property reads, by
         simpa only [Array.toList_appendList, List.flatten_cons, List.append_assoc] using appended⟩⟩
 
-end Internal
-
-/-- Open a single-dictionary IPC file and load the final dictionary in footer
-order. Validate the layout and debit every dictionary update before decoding
-any dictionary body. Each indexed record uses the final array. -/
-def readIndex (limits : Limits) (input : KBytes) : Except OpenError (Index limits input) := do
-  let ⟨span, wireBound⟩ ← (File.Internal.openFooter limits.file input).mapError .file
+def readIndexed (limits : Limits) (input : KBytes) (span : FileReader.FooterSpan input)
+    (wireBound : input.len ≤ limits.file.wireBytes) : Except OpenError (Index limits input) := do
   match footerRead : readDeltaFileFooter limits.file.ipc limits.deltas (input.slice span.start span.length) with
   | .error cause => throw (.file (.footer cause))
   | .ok footer =>
@@ -193,6 +188,15 @@ def readIndex (limits : Limits) (input : KBytes) : Except OpenError (Index limit
         obtain ⟨additions, reads, appended⟩ := final.property
         exact ⟨values.val, additions, values.property, reads, by
           simpa only [List.toList_toArray] using appended⟩⟩
+
+end Internal
+
+/-- Open a single-dictionary IPC file and load the final dictionary in footer
+order. Validate the layout and debit every dictionary update before decoding
+any dictionary body. Each indexed record uses the final array. -/
+def readIndex (limits : Limits) (input : KBytes) : Except OpenError (Index limits input) := do
+  let ⟨span, wireBound⟩ ← (File.Internal.openFooter limits.file input).mapError .file
+  Internal.readIndexed limits input span wireBound
 
 def Index.dictionary {limits : Limits} {input : KBytes} (index : Index limits input) :
     Array (Option String) :=

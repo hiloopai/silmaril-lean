@@ -41,6 +41,7 @@ def generate():
         "file-int64.arrow": (wide.schema, [wide], [[{"wide": 1}]]),
     }
     dictionary_schema = pa.schema([pa.field("label", pa.dictionary(pa.int32(), pa.string(), ordered=True))])
+    specimens["dictionary/file-schema-only.arrow"] = (dictionary_schema, [], [])
     values = ["é", "", None, "😀"]
     base = ["é", ""]
     first_delta = base + ["雪", None]
@@ -78,6 +79,16 @@ def generate():
                 assert [batch.column(0).indices.to_pylist() for batch in observed] == [
                     indices for indices, _ in dictionary_cases[name][0]
                 ]
+            if name == "dictionary/file-schema-only.arrow":
+                table = reader.read_all()
+                assert table.schema == dictionary_schema and table.num_rows == 0
+                assert table.column(0).num_chunks == 0
+                footer_start = len(data) - 10 - int.from_bytes(data[-10:-6], "little", signed=True)
+                assert data[footer_start - 8:footer_start] == b"\xff" * 4 + b"\0" * 4
+                messages = list(pa.ipc.MessageReader.open_stream(data[8:footer_start]))
+                assert len(messages) == 1 and messages[0].type == "schema"
+                body = messages[0].body
+                assert body is None or body.size == 0
             if name == "dictionary/file-multi-delta.arrow":
                 assert all(batch.column(0).dictionary.to_pylist() == final for batch in observed)
                 footer_start = len(data) - 10 - int.from_bytes(data[-10:-6], "little", signed=True)

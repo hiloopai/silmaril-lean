@@ -6,10 +6,11 @@ with signed Int32 indices. It requires an embedded Schema matching the
 footer, exactly one full DictionaryBatch for the declared ID, and modern
 EOS immediately before the footer. The opt-in `File.Delta.readIndex` adds
 same-ID delta appends. Both profiles require a base and reject replacement.
-Multiple dictionaries and schema-only files without a base are outside
-these profiles.
+`File.Delta.readIndexOrSchemaOnly` also admits dictionary files with zero
+blocks. The file profiles cover a single dictionary field.
 [Reader](../../Silmaril/Formats/Arrow/Dictionary/File/Defs.lean) ·
 [Delta reader](../../Silmaril/Formats/Arrow/Dictionary/File/Delta/Defs.lean) ·
+[Schema-only reader](../../Silmaril/Formats/Arrow/Dictionary/File/Delta/SchemaOnly/Defs.lean) ·
 [Arrow file rules](https://github.com/apache/arrow/blob/9e5d6978e9acf372cc989aaaf94e863fe8582c90/docs/source/format/Columnar.rst#ipc-file-format) ·
 [Footer IDL](https://github.com/apache/arrow/blob/9e5d6978e9acf372cc989aaaf94e863fe8582c90/format/File.fbs)
 
@@ -53,6 +54,15 @@ the concatenation of the original base and deltas in footer order.
 [Delta laws](../../Silmaril/Formats/Arrow/Dictionary/File/Delta/Thms.lean) ·
 [Delta axiom audit](../../Silmaril/Formats/Arrow/Dictionary/File/Delta/Axioms.lean)
 
+The schema-only result requires an empty dictionary vector and an empty
+record vector. It checks the embedded bodyless Schema against the footer
+and requires the original EOS marker to fill the space between them. Its
+dictionary and all indexed lookups are absent, and its observation has zero
+batches. A missing base with any record descriptor reports the first
+record's ordinal and descriptor offset, including for a zero-row record.
+[Schema-only laws](../../Silmaril/Formats/Arrow/Dictionary/File/Delta/SchemaOnly/Thms.lean) ·
+[Axiom audit](../../Silmaril/Formats/Arrow/Dictionary/File/Delta/SchemaOnly/Axioms.lean)
+
 PyArrow 26.0.1 produces and independently reads the pinned files by
 record ordinal, checking the schema, signed indices and expanded values.
 The base file includes null indices, a null dictionary entry, an empty
@@ -60,14 +70,17 @@ string, multibyte Utf8, and an empty record batch. The fixtures also cover an
 empty dictionary, one delta, and two deltas interleaved with records. Native
 controls include reordered delta descriptors, an early record that uses the
 last delta, invalid updates and frame extents, and cumulative budget failures
-with a malformed base body.
+with a malformed base body. The 366-byte schema-only fixture has a 160-byte
+Schema metadata span, EOS at byte 176, and a footer at byte 184 with two
+explicit zero-length Block vectors. PyArrow reads the declared field with
+zero record batches and zero column chunks.
 [Fixture hashes](../../tests/formats/arrow-ipc/file-fixtures.json) ·
 [Wheel pins](../../tests/formats/arrow-ipc/requirements.txt) ·
 [Native tests](../../Silmaril/Formats/Arrow/Dictionary/File/Tests.lean)
 
 ```sh
-make check CHECK_TARGETS='+Silmaril.Formats.Arrow.Dictionary.File.Axioms +Silmaril.Formats.Arrow.Dictionary.File.Delta.Axioms arrow_ipc_metadata_tests'
-lake env leanchecker --fresh Silmaril.Formats.Arrow.Dictionary.File.Delta.Thms
+make check CHECK_TARGETS='+Silmaril.Formats.Arrow.Dictionary.File.Axioms +Silmaril.Formats.Arrow.Dictionary.File.Delta.Axioms +Silmaril.Formats.Arrow.Dictionary.File.Delta.SchemaOnly.Axioms arrow_ipc_metadata_tests'
+lake env leanchecker --fresh Silmaril.Formats.Arrow.Dictionary.File.Delta.SchemaOnly.Thms
 python3.14 -m venv /tmp/arrow-ipc-venv
 /tmp/arrow-ipc-venv/bin/pip install --require-hashes -r tests/formats/arrow-ipc/requirements.txt
 /tmp/arrow-ipc-venv/bin/python -I tests/formats/arrow-ipc/file_fixture.py --regenerate

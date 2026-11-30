@@ -12,6 +12,7 @@
     "dictionary/file-base.arrow": "23fd94cdf21f89398a06f00baa659015cf2f73144cd26ba5b30be630348eaf92",
     "dictionary/file-empty.arrow": "a2f9026ece26f3486a4dfc3c3d1380188b2b20b4c7a3f3d8ca3c4b872c63944a",
     "dictionary/file-delta.arrow": "0887c0e408bb8f685480f8e653f0521ea7b1e930163363b3f83252762031ada6",
-    "dictionary/file-multi-delta.arrow": "9f151e25c6da2725c728967528456f0ed0a15970bf9361c8938e1f1db3743df3"
+    "dictionary/file-multi-delta.arrow": "9f151e25c6da2725c728967528456f0ed0a15970bf9361c8938e1f1db3743df3",
+    "dictionary/file-schema-only.arrow": "b5b838ce7f776d8e001163b2bc4d0f2f2ab34e5381fd9068da81ef967579915f"
   }
 }
