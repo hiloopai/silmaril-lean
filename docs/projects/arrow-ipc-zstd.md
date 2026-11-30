@@ -69,6 +69,11 @@ current observation default of one Mi cell is specific to this entry point.
 The ordinary Arrow, mixed-flat and Zstd entry points retain their own limits.
 [Definitions][defs] · [Kernel byte representation][kbytes]
 
+The direct compressed metadata readers `readSchema`, `schemaNameBytes` and
+`readMetadata` check the cached length against `metadataBytes` before
+validating the tree. `readBatch` checks the compact tree representation.
+[Metadata readers][metadata]
+
 ## Frame work
 
 The scanner reads the frame descriptor byte to size the envelope. It
@@ -138,8 +143,10 @@ block of each frame charge zero history visits.
 structural check and descriptor planning traverse the source without
 unpacking its body. Preflight uses bounded temporary header bytes, three
 indexed reads per block and one batch counter per kind of work. The native
-oracle's file loader holds a packed `ByteArray` and constructs a balanced
-tree in 256-byte chunks with a temporary byte list per chunk.
+oracle is a fixture verifier. Its callers supply size-bounded files, which
+the loader reads in full before invoking `readBatch`. The loader holds a
+packed `ByteArray` and constructs a balanced tree in 256-byte chunks with a
+temporary byte list per chunk.
 
 Each admitted frame still uses the predecessor's `List UInt8` input and
 output, temporary block data, history arrays, entropy tables and commands.

@@ -602,8 +602,14 @@ private def compressionFeatures (bytes : KBytes) (value : Table) : Except Arrow.
   if count = 0 then return ()
   if count ≠ 1 || (← uint bytes first 8) ≠ 2 then throw (.unsupported .schemaFeatures)
 
+/-- Refuse oversized compressed-profile metadata before validating the byte tree. -/
+private def compressedMessageParts (limits : Limits) (bytes : KBytes) :
+    Except Arrow.Error (Nat × Table × Nat) := do
+  if bytes.len > limits.metadataBytes then throw (.limit .metadataBytes)
+  messageParts limits bytes
+
 private def primitiveSchema (limits : Limits) (bytes : KBytes) : Except Arrow.Error Table := do
-  let (tag, payload, bodyLength) ← messageParts limits bytes
+  let (tag, payload, bodyLength) ← compressedMessageParts limits bytes
   if tag ≠ 1 then throw (.unsupported (.messageKind tag))
   if bodyLength ≠ 0 then throw (.malformed .bodyLength)
   return payload
@@ -649,7 +655,7 @@ private def checkCompression (bytes : KBytes) (value : Table) : Except MetadataE
 Cardinality is checked before enumerating either vector. -/
 public def readMetadata (limits : Limits) (fields : List Field) (bytes : KBytes) :
     Except MetadataError Metadata := do
-  let (tag, payload, bodyLength) ← (messageParts limits bytes).mapError .metadata
+  let (tag, payload, bodyLength) ← (compressedMessageParts limits bytes).mapError .metadata
   if tag ≠ 3 then throw (.metadata (.unsupported (.messageKind tag)))
   let vectors ← (batchVectors limits bytes payload).mapError .metadata
   if fields.length > limits.fields || vectors.nodeCount > limits.fields then

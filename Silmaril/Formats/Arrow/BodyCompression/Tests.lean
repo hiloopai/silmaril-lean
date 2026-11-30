@@ -133,3 +133,24 @@ private def exactCaps : BodyCompression.Limits :=
 #guard batchExtent exactCaps emptySchema emptyRecord (.leaf 4104 0) = .error (.body (.limit .bodyBytes))
 #guard batchExtent {} emptySchema emptyRecord (.leaf 4104 0) = .error (.body (.malformed .bodyLength))
 #guard batchExtent exactCaps paddedSchema emptyRecord (.leaf 8 (256 ^ 4096)) = .error (.sourceRepresentation .body)
+
+-- The direct metadata readers also refuse oversized shared trees.
+#guard BodyCompression.readSchema {} largeSource = .error (.limit .metadataBytes)
+#guard BodyCompression.schemaNameBytes {} largeSource = .error (.limit .metadataBytes)
+#guard BodyCompression.readMetadata {} [] largeSource = .error (.metadata (.limit .metadataBytes))
+
+-- For oversized sources the compressed readers report the cap. The strict
+-- reader still reports the inconsistent cache first.
+private def oversizedBadCache : KBytes := .node largeSource.len largeSource emptyBody
+
+#guard BodyCompression.readSchema {} oversizedBadCache = .error (.limit .metadataBytes)
+#guard BodyCompression.schemaNameBytes {} oversizedBadCache = .error (.limit .metadataBytes)
+#guard BodyCompression.readMetadata {} [] oversizedBadCache = .error (.metadata (.limit .metadataBytes))
+#guard readMessage {} oversizedBadCache = .error (.malformed .source)
+
+#guard BodyCompression.readSchema exactCaps.observation.ipc paddedSchema = .ok []
+#guard BodyCompression.schemaNameBytes exactCaps.observation.ipc paddedSchema = .ok 0
+#guard BodyCompression.readMetadata exactCaps.observation.ipc [] emptyRecord = .ok ⟨⟨0, [], []⟩, 8⟩
+#guard BodyCompression.readSchema exactCaps.observation.ipc emptySchema = .ok []
+#guard BodyCompression.schemaNameBytes exactCaps.observation.ipc emptySchema = .ok 0
+#guard BodyCompression.readMetadata {} [] emptyRecord = .ok ⟨⟨0, [], []⟩, 8⟩
