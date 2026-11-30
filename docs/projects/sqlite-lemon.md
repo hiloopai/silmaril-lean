@@ -383,12 +383,23 @@ sentinel counted in capacity. Exhaustion and overflow are distinct interpreter
 outcomes. [Certificate theorem](../../Silmaril/Formats/Lemon/Semantics/Thms.lean) · [Correspondence](../../Silmaril/Formats/Lemon/Semantics/Execution/Thms.lean)
 
 A shift-reduce edge shifts the raw terminal into a pending control. A goto to
-a pending control reduces during the current push. The next grammar proof
-needs to certify each committed row against the LALR candidate items, the
-ordered precedence survivors and Lemon's default removal and substitutions.
-A code-free unary goto fold also needs a local witness for its chain of omitted
-occurrences. That witness must reconstruct the grammar nodes while preserving
-the stored major and erasing those occurrences from the runtime callback
-trace. Full SQLite instantiation needs those witnesses and the independent
-packed-table agreement certificate. SQLite's C actions, growable-stack
-allocation and tokenizer remain outside this theorem. [Pinned compression](https://github.com/sqlite/sqlite/blob/1e4e45df2465b56feeccc75f413be502768f95a9/tool/lemon.c#L5170)
+a pending control reduces during the current push. The policy certificates
+check code-free unary goto folds. The grammar trees restore the omitted
+occurrences, while the abstract trace records the modeled runtime callbacks.
+[Pinned compression](https://github.com/sqlite/sqlite/blob/1e4e45df2465b56feeccc75f413be502768f95a9/tool/lemon.c#L5170) ·
+[Normalized policy certificates](sqlite-lemon-normalized.md)
+
+For either pinned SQLite profile, fix a positive stack capacity and a
+per-call fuel budget. Clean acceptance by the decoded source loop after the
+complete token list and explicit EOF is equivalent to a checked policy
+`Stream` derivation at that capacity and within that budget. The source
+witness keeps every call report and the ordered syntax events. The
+derivation gives a syntax tree that yields the original tokens. Exhaustion
+remains a separate outcome. The equivalence concerns the checked committed
+policy. Unrestricted CFG recognition, native C execution, growable stacks,
+C action bodies, and SQLite tokenization are outside its scope.
+[Source-loop acceptance and finite bounds](sqlite-lemon-source-loop.md#source-acceptance-and-syntax-trees)
+
+The remaining source-to-policy obligation is to connect ordered
+precedence survivors from the exact LALR lookaheads to the normalized
+inputs used by these certificates.
