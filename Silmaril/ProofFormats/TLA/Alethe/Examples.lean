@@ -2,6 +2,8 @@ module
 
 public import Silmaril.Logic.Temporal.TLA.Smt.Thms
 import Silmaril.ProofFormats.Alethe.Thms
+import Silmaril.ProofFormats.Alethe.RigidEquality.Examples
+import Silmaril.Logic.Smt.Euf.Thms
 import all Silmaril.ProofFormats.Alethe.Defs
 import all Silmaril.Logic.Consequence.Resolution.Defs
 import Silmaril.Logic.Reduction.Thms
@@ -165,5 +167,84 @@ run_cmd do
     let axioms ← collectAxioms theoremName
     unless axioms.all (· ∈ [``propext, ``Classical.choice, ``Quot.sound]) do
       throwError "unexpected TLA+ Alethe axioms for {theoremName}: {axioms}"
+
+namespace RigidEquality
+
+open Silmaril.Consequence.Resolution.RigidEquality (Model Holds eq checker)
+open Alethe.RigidEquality.Examples (declarations assertions)
+open Silmaril.Logic (SoundReduction)
+
+private def source : String := r#"---- MODULE Symmetry ----
+CONSTANT a, b
+THEOREM Swap == ASSUME a = b PROVE b = a
+====
+"#
+
+public def obligation : Obligation := by_elab quoteObligation source
+
+example : obligation.name = some "Swap" ∧ obligation.assumptions.length = 0 ∧
+    obligation.hypotheses.length = 1 := by decide +kernel
+
+private def aId : Resolution.BindingId := .declared ⟨"Symmetry", [.unit 0, .member 0]⟩
+private def bId : Resolution.BindingId := .declared ⟨"Symmetry", [.unit 0, .member 1]⟩
+
+private theorem sourceEq {V : Type} (model : Interpretation V) (v : Valuation V)
+    {p : Proposition} {x y : Resolution.BindingId} (shape : p.term = .eq false (.rigid x) (.rigid y)) :
+    p.holds model v ↔ v.rigid x = v.rigid y := by
+  unfold Proposition.holds CheckedExpr.eval
+  rw [shape]
+  change model.booleans.ofProp (v.rigid x = v.rigid y) = model.booleans.trueValue ↔ _
+  refine ⟨fun h => (model.booleans.holds_ofProp _).mp (h ▸ model.booleans.holds_true), ?_⟩
+  intro h
+  simp [h]
+
+private def assignment {V : Type} (v : Valuation V) : Model declarations where
+  carriers := ⟨fun _ => V, fun _ => ⟨v.rigid aId⟩⟩
+  operation symbol _ := match symbol with
+    | .rigid name _ => if name = "a" then v.rigid aId else v.rigid bId
+
+private theorem premise_eq {V : Type} (v : Valuation V) :
+    Holds (assignment v) (eq "a" "b") ↔ v.rigid aId = v.rigid bId := by
+  rw [Consequence.Resolution.RigidEquality.holds_eq _ (sort := "U") (by rfl) (by rfl),
+    Logic.Smt.Euf.Atom.holds_iff]
+  rfl
+
+private theorem goal_eq {V : Type} (v : Valuation V) :
+    Holds (assignment v) (eq "b" "a") ↔ v.rigid bId = v.rigid aId := by
+  rw [Consequence.Resolution.RigidEquality.holds_eq _ (sort := "U") (by rfl) (by rfl),
+    Logic.Smt.Euf.Atom.holds_iff]
+  rfl
+
+private def reduction {V : Type} (model : Interpretation V) :
+    SoundReduction (fun _ : Unit => obligation.Valid model)
+      (Consequence.Refutation.Unsat (Holds (decls := declarations))) :=
+  SoundReduction.ofFunction (fun _ => assertions) fun _ unsat => by
+    intro v _ locals
+    have nonempty : obligation.hypotheses ≠ [] := by decide +kernel
+    have premise := locals _ (List.head_mem nonempty)
+    have xy := (sourceEq model v (x := aId) (y := bId) rfl).mp premise
+    apply (sourceEq model v (x := bId) (y := aId) rfl).mpr
+    by_contra goal
+    apply unsat (assignment v)
+    intro φ hφ
+    rcases List.mem_cons.mp hφ with rfl | hφ
+    · exact (premise_eq v).mpr xy
+    · obtain rfl := List.mem_singleton.mp hφ
+      exact fun h => goal ((goal_eq v).mp h)
+
+/-- The parsed theorem follows via checker soundness and the source valuation bridge. -/
+public theorem swap {V : Type} (model : Interpretation V) : obligation.Valid model := by
+  apply (reduction model).certifyChecked (p := ()) (checker declarations)
+  intro q hq
+  obtain rfl : q = assertions := Set.mem_singleton_iff.mp hq
+  exact ⟨Alethe.RigidEquality.Examples.lines, Alethe.RigidEquality.Examples.checked⟩
+
+open Lean in
+run_cmd do
+  let axioms ← collectAxioms ``swap
+  unless axioms.all (· ∈ [``propext, ``Classical.choice, ``Quot.sound]) do
+    throwError "unexpected TLA+ symmetry axioms: {axioms}"
+
+end RigidEquality
 
 end Silmaril.ProofFormats.TLA.Alethe.Examples
