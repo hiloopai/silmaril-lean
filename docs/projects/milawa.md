@@ -55,7 +55,8 @@ machine-code theorem concerns a separate kernel and execution model.
 - **Initial theory.** `prefixContext` contains the 15 initial arities, of which 12 belong
   to the source primitive whitelist. It transcribes the three initial axioms used here
   (reflexivity, equality and `T ≠ NIL`) from the source list of 56. The remaining 53
-  formulas, including the four initial defining equations, are outside this context.
+  formulas, including the four initial defining equations, are modeled in the separate
+  [full initial theory](#validity-of-the-full-initial-theory).
   `prefixContext_valid` proves the three formulas true in the object semantics for
   every interpretation of the named functions. Before replay, Lean reads the literal
   arity lists and first three axioms from the pinned source and checks exact equality
@@ -199,13 +200,78 @@ None of the checked proof trees in that mirror contains an `INDUCTION` node.
 The differential fixtures use authored appeal trees and explicit synthetic contexts.
 [Mirror][mirror]
 
+## Validity of the full initial theory
+
+`InitialTheory.context_valid` proves all 56 initial formulas in the same object and
+term semantics used by Level 1 soundness. The model takes arbitrary assignments to
+calls outside the seed signatures. `InitialTheory.base_compatible` and
+`InitialTheory.ordinal_compatible` supply the enabled rule premises for this model,
+including well-foundedness on values recognized by its `ORDP` via the existing ordinal
+theorem. The 15 active arities cover the 12 base primitives, `RANK`, `ORDP` and
+`ORD<`. The seed already contains the `NOT` equation and interprets the unary call.
+The source adds its arity at the first DEFINE, event 3. The proof checker applies
+the active arity table to every conclusion. [Initial arities][initial] ·
+[Initial clauses and equations][axioms] · [Model and table][seed-defs] · [Validity theorem][seed-thms]
+
+The [source audit](#reproduce) verifies the 78,012-byte `milawa2.lsp` against
+SHA-256 `0a1b7b652d001c1ea165fd0654f56c1e32542c1e42631bff9ec9bfc40ac03431`
+before decoding. It compares all 15 ordered arities, the empty theorem table, the
+two rule flags and all 56 ordered formulas structurally with the proved context.
+The comparison exercises the existing admission decoder. It retains the exact
+left and right operands, guards, disjunction nesting and surface translation,
+including the final `IF T … NIL` in the `ORD<` equation.
+
+| Seed entries | Behavior validated in the object model |
+| --- | --- |
+| 1–7 | Logical equality and congruence of equality. `EQUAL` returns `T` or `NIL`. `IF` chooses the else value exactly for `NIL`. |
+| 8–14 | Pair construction, recognition and projection. `CAR` and `CDR` return `NIL` for atoms. |
+| 15–22 | Symbol recognition and lexicographic symbol-name order. Nonsymbol operands use the name of `NIL`. |
+| 23–26 and 52 | Naturals, symbols and conses form an exhaustive, disjoint carrier. `NIL` and `T` are distinct symbols. |
+| 27–51 | Nonnaturals contribute zero to `+`, `-` and `<`. Addition is unbounded and subtraction saturates at zero. The guarded laws, including `equal-of-minus-property`, hold for arbitrary objects. |
+| 53–56 | `NOT` recognizes `NIL`. `RANK` counts cons nodes. `ORD<` puts atoms before conses, compares atoms by completed natural order, and compares conses by exponent, coefficient and tail. `ORDP` recognizes naturals and canonical cons notation with positive coefficients, nonzero ordinal exponents, ordinal tails and strictly descending exponents. Both ORD equations hold for malformed ordinal objects too. |
+
+The standalone Common Lisp reader admits nonnegative integers and symbols interned as
+the same object through the Milawa package. The model uses Lean naturals, one
+string name per symbol, and finite pair trees. Symbol ordering uses Lean characters
+in lexicographic order. Correspondence with arbitrary Lisp packages or host
+collation is outside this result. In the standalone runtime, `NATP` uses
+`integerp` on the accepted carrier and addition is unbounded. The simplified
+`milawa2.lsp` raises an error for sums at or above `2^30`. Lean evaluates term arguments to total values, including both
+branch terms of `IF`. The host evaluates only the selected
+`IF` branch. The equations therefore establish logical validity without a host
+execution or error correspondence theorem. [Standalone object guard][object-guard] ·
+[Standalone primitives][primitive-objects] · [Overflow guard][simplified-overflow] ·
+[Standalone equations][standalone-ord]
+
+Later event preservation still needs an extension of the interpretation.
+A fresh nonrecursive DEFINE can interpret the new signature by
+evaluating its body under the old interpretation with the formals bound to the
+arguments. Proving conservativity requires showing the signature is absent from
+the body and all prior premises and is distinct from the fixed seed operations.
+Logical arity freshness alone is insufficient because the seed already refers to
+`NOT`. A recursive DEFINE additionally needs an evaluator that follows the
+selected `IF` branch and justifies each reached recursive call by the checked
+ordinal and guarded decreases, including calls through applied lambdas.
+The existing total `Term.eval` consumes already supplied function assignments.
+Deriving a recursive assignment needs the branch-sensitive evaluator and an
+equivalence proof for its resulting total operation. A first recursive profile
+can require a measure that does not call the function being defined. The source
+checks the measure with the new arity in scope, so the general case also needs
+to justify the measure's dependence on the new assignment. A fresh SKOLEM needs
+a choice function selecting a non-`NIL` result whenever the source body has such a
+witness. Its body and prior premises must remain invariant under extension.
+The runtime witness stub signals an error. These extension theorems are separate
+from seed validity. [DEFINE][define-event] · [Termination obligations][termination] ·
+[SKOLEM][skolem-event]
+
 ## Sequential Level 1 admission
 
 The history driver reads the pinned `milawa2.lsp` arity tables, the 52 literal initial
 axioms and four initial defining equations, and the 158 protected runtime entries.
-The seed has 15 arities and an empty theorem table. The full 56-formula theory is an
-explicit semantic assumption. Lean projects the literal source data and translates the
-four equation bodies. The source Lisp and its runtime definitions are inert input.
+The seed has 15 arities and an empty theorem table. Lean projects the literal source
+data and translates the four equation bodies. The source Lisp and its runtime
+definitions are inert input. The standalone model above validates this seed. The
+general admission theorem takes prior context validity explicitly.
 [Seed arities and axioms][initial] · [Source runtime table][runtime-table]
 
 - **VERIFY** checks the announced formula and conclusion against the active arities
@@ -233,8 +299,8 @@ that realizes the assigned operation. For DEFINE, the interpretation’s functio
 must evaluate to the body in its formal-argument valuation. For SKOLEM, the chosen
 value must make the body non-NIL whenever a witness exists for those arguments.
 The linkage conditions refer to the interpreting functions and the source bodies.
-Constructing recursive operations, conservative model extensions and a model of the
-full initial theory remain separate proof obligations.
+Constructing operations and conservative model extensions for later events remains
+a separate proof obligation.
 
 The `--admission` path checked all 100 available events in the pinned inline mirror.
 It admitted 10 definitions and checked 90 VERIFYs, reaching 25 arities, 65 axioms
@@ -347,6 +413,16 @@ python3 -I tools/milawa/replay.py --kernel milawa2.lsp --prefix initial-prefix.e
 
 The wrapper verifies the local prefix against its own byte count and digest. The direct
 Lean driver is available for inspecting inputs outside the wrapper’s provenance check.
+
+Check the full initial theory without loading a proof stream. Omit `--kernel` to
+fetch the pinned source automatically. The Lean audit prints the theorem dependencies
+and the source audit prints the number of exact structural matches.
+
+```sh
+lake --no-cache --no-ansi --fail-fast build --wfail SilmarilMilawa
+lake --no-cache env lean -DautoImplicit=false -DwarningAsError=true tests/milawa/InitialTheoryChecks.lean
+python3 -I tools/milawa/replay.py --initial-theory --kernel /path/to/milawa2.lsp
+```
 
 Check sequential admission with either of the two opt-in inputs. The second command
 takes a tree produced using the pinned reconstruction procedure and starts again at the
@@ -467,6 +543,9 @@ imports the core definitions and Common Lisp reader.
 [acl2-base]: https://github.com/hiloopai/silmaril-lean/commit/ca95b3d58a39cdd8b0df9d74ccbdd1df9337080b
 [functional-equality]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/milawa.lsp#L694-L717
 [base-eval]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/milawa.lsp#L815-L882
+[seed-defs]: ../../opt-in/milawa/Silmaril/Logic/Milawa/InitialTheory/Defs.lean
+[seed-thms]: ../../opt-in/milawa/Silmaril/Logic/Milawa/InitialTheory/Thms.lean
+[object-guard]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/milawa.lsp#L108-L127
 [primitive-objects]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/milawa.lsp#L141-L171
 [simplified-overflow]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/milawa2.lsp#L93-L101
 [beta-rule]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/ACL2/logic/proofp.lisp#L787-L808
