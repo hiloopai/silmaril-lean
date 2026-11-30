@@ -16,3 +16,6 @@ triangle contacts and boxes|0|0|0|3
 point interior/boundary/exterior|2|1|0|1|1
 point coordinate coercion|1|1
 coordinate quantization|4|2|1
+collinear edge subdivision|27.0|27.0|4|4|3|1|0|0
+scalar rejection|NULL|NULL
+rejected full scan|0

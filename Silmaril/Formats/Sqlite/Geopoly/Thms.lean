@@ -12,6 +12,11 @@ public section
 
 namespace Silmaril.Formats.Sqlite.Geopoly
 
+theorem Bounds.containsInterior_of_isOpen {box : Bounds} {s : Set Point} (hs : IsOpen s)
+    (hbox : ∀ ⦃p⦄, p ∈ s → box.contains p) {p : Point} (hp : p ∈ s) :
+    box.containsInterior p :=
+  Proofs.Formats.Sqlite.Geopoly.containsInterior_of_isOpen hs hbox hp
+
 theorem Triangle.weights_affine (t : Triangle) (u v : ℝ) :
     t.weightB (t.affine u v) = u ∧ t.weightC (t.affine u v) = v :=
   Proofs.Formats.Sqlite.Geopoly.weights_affine t u v

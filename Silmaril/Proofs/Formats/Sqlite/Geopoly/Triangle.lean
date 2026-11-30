@@ -47,7 +47,7 @@ private theorem interior_isOpen (t : Triangle) : IsOpen t.interior := by
   exact (isOpen_lt continuous_const hb).inter
     ((isOpen_lt continuous_const hc).inter (isOpen_lt (hb.add hc) continuous_const))
 
-private theorem isClosed_support (t : Triangle) : IsClosed t.support := by
+theorem isClosed_support (t : Triangle) : IsClosed t.support := by
   obtain ⟨hb, hc⟩ := continuous_weights t
   change IsClosed ({p | 0 ≤ t.weightB p} ∩ ({p | 0 ≤ t.weightC p} ∩
     {p | t.weightB p + t.weightC p ≤ 1}))
@@ -182,18 +182,22 @@ theorem support_in_bbox (t : Triangle) {p : Point} (h : p ∈ t.support) :
   rw [← affine_weights t p]
   exact ⟨hx.1, hx.2, hy.1, hy.2⟩
 
-theorem interior_in_bbox (t : Triangle) {p : Point} (h : p ∈ t.interior) :
-    t.bbox.containsInterior p := by
-  obtain ⟨rx, ry, hx, hy, hpx, hpy, hrect⟩ :=
-    isOpen_prod_iff.mp (interior_isOpen t) p.1 p.2 h
+theorem containsInterior_of_isOpen {box : Bounds} {s : Set Point} (hs : IsOpen s)
+    (hbox : ∀ ⦃p⦄, p ∈ s → box.contains p) {p : Point} (hp : p ∈ s) :
+    box.containsInterior p := by
+  obtain ⟨rx, ry, hx, hy, hpx, hpy, hrect⟩ := isOpen_prod_iff.mp hs p.1 p.2 hp
   obtain ⟨⟨xlo, hxin, hxl⟩, ⟨xhi, hxout, hxh⟩⟩ := exists_lt_gt_of_mem_open hx hpx
   obtain ⟨⟨ylo, hyin, hyl⟩, ⟨yhi, hyout, hyh⟩⟩ := exists_lt_gt_of_mem_open hy hpy
-  have bound (q : Point) (hq : q ∈ rx ×ˢ ry) : t.bbox.contains q :=
-    support_in_bbox t (interior_subset_support t (hrect hq))
+  have bound (q : Point) (hq : q ∈ rx ×ˢ ry) : box.contains q := hbox (hrect hq)
   exact ⟨((bound (xlo, p.2) ⟨hxin, hpy⟩).1).trans_lt hxl,
     hxh.trans_le (bound (xhi, p.2) ⟨hxout, hpy⟩).2.1,
     ((bound (p.1, ylo) ⟨hpx, hyin⟩).2.2.1).trans_lt hyl,
     hyh.trans_le (bound (p.1, yhi) ⟨hpx, hyout⟩).2.2.2⟩
+
+theorem interior_in_bbox (t : Triangle) {p : Point} (h : p ∈ t.interior) :
+    t.bbox.containsInterior p :=
+  containsInterior_of_isOpen (interior_isOpen t)
+    (fun {_} hp => support_in_bbox t (interior_subset_support t hp)) h
 
 theorem intersects_bbox {a b : Triangle} (h : a.intersects b) :
     a.bbox.intersects b.bbox := by

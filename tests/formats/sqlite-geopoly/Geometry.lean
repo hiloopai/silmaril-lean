@@ -1,6 +1,6 @@
 module
 
-import Silmaril.Formats.Sqlite.Geopoly.Thms
+import Silmaril.Formats.Sqlite.Geopoly.Polygon.Thms
 import Mathlib.Tactic.Linarith
 
 namespace Silmaril.Formats.Sqlite.Geopoly
@@ -117,5 +117,49 @@ theorem enclosureExample : inner.enclosedBy base := by
       (1 + inner.weightB p * (1 - 1) + inner.weightC p * (3 / 2 - 1)) ≤ 3
   norm_num
   exact ⟨by linarith, by linarith, by linarith⟩
+
+theorem realizedTriangles_passBoxTests :
+    base.toPolygon.bbox.overlaps offset.toPolygon.bbox ∧
+    inner.toPolygon.bbox.enclosedBy base.toPolygon.bbox := by
+  constructor
+  · apply SimplePolygon.positiveOverlap_bbox
+    simpa only [SimplePolygon.positiveOverlap, Triangle.toPolygon_interior,
+      Triangle.positiveOverlap] using positiveOverlapExample
+  · apply SimplePolygon.enclosedBy_bbox
+    simpa only [SimplePolygon.enclosedBy, Triangle.toPolygon_support,
+      Triangle.enclosedBy] using enclosureExample
+
+theorem subdivisionPreservesSide :
+    segment (0, 0) (9, 3) = segment (0, 0) (3, 1) ∪ segment (3, 1) (9, 3) := by
+  ext p
+  constructor
+  · rintro ⟨u, hlo, hhi, rfl⟩
+    by_cases h : u ≤ 1 / 3
+    · exact Or.inl ⟨3 * u, by linarith, by linarith,
+        by apply Prod.ext <;> norm_num <;> ring⟩
+    · exact Or.inr ⟨(3 * u - 1) / 2, by linarith, by linarith,
+        by apply Prod.ext <;> norm_num <;> ring⟩
+  · rintro (⟨u, hlo, hhi, rfl⟩ | ⟨u, hlo, hhi, rfl⟩)
+    · exact ⟨u / 3, by linarith, by linarith,
+        by apply Prod.ext <;> norm_num; ring⟩
+    · exact ⟨(1 + 2 * u) / 3, by linarith, by linarith,
+        by apply Prod.ext <;> norm_num <;> ring⟩
+
+private def crossingRing : Ring 1 :=
+  ⟨![(0, 0), (2, 2), (0, 2), (2, 0)]⟩
+
+theorem crossingRing_not_simple : ¬ crossingRing.IsSimple := by
+  intro h
+  have hinter := h.2 (i := 0) (j := 2) (by decide)
+  have hp : ((1, 1) : Point) ∈ crossingRing.edge 0 ∩ crossingRing.edge 2 := by
+    refine ⟨⟨1 / 2, by norm_num, by norm_num, ?_⟩,
+      ⟨1 / 2, by norm_num, by norm_num, ?_⟩⟩
+    · change ((1, 1) : Point) = (0 + 1 / 2 * (2 - 0), 0 + 1 / 2 * (2 - 0))
+      norm_num
+    · change ((1, 1) : Point) = (0 + 1 / 2 * (2 - 0), 2 + 1 / 2 * (0 - 2))
+      norm_num
+  rw [hinter] at hp
+  change _ ∈ ({(0, 0), (2, 2)} : Set Point) ∩ {(0, 2), (2, 0)} at hp
+  norm_num at hp
 
 end Silmaril.Formats.Sqlite.Geopoly

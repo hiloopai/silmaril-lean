@@ -1,5 +1,8 @@
 module
 
+import all Silmaril.Formats.Sqlite.Geopoly.Polygon.Defs
+import all Silmaril.Formats.Sqlite.Geopoly.Polygon.Thms
+import all Silmaril.Proofs.Formats.Sqlite.Geopoly.Polygon
 import all Silmaril.Formats.Sqlite.Geopoly.Thms
 import all Silmaril.Proofs.Formats.Sqlite.Geopoly.Triangle
 import all Silmaril.Formats.Sqlite.Geopoly.Defs
@@ -13,6 +16,9 @@ run_cmd do
   let modules := [
     `Silmaril.Formats.Sqlite.Geopoly.Defs,
     `Silmaril.Formats.Sqlite.Geopoly.Thms,
+    `Silmaril.Formats.Sqlite.Geopoly.Polygon.Defs,
+    `Silmaril.Formats.Sqlite.Geopoly.Polygon.Thms,
+    `Silmaril.Proofs.Formats.Sqlite.Geopoly.Polygon,
     `Silmaril.Proofs.Formats.Sqlite.Geopoly.Triangle,
     `Silmaril.Formats.Sqlite.Geopoly.Sql.Defs]
   let allowed := [`propext, `Classical.choice, `Quot.sound]

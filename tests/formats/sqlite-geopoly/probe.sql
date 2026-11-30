@@ -50,3 +50,20 @@ WITH squares(a,b) AS (VALUES (
 SELECT 'coordinate quantization', geopoly_overlap(a,b), geopoly_within(a,b),
        geopoly_blob(a)=geopoly_blob(b)
 FROM squares;
+
+WITH rings(p,q) AS (VALUES (
+  '[[0,0],[9,3],[0,6],[0,0]]',
+  '[[0,0],[3,1],[9,3],[0,6],[0,0]]'
+))
+SELECT 'collinear edge subdivision', geopoly_area(p), geopoly_area(q),
+       geopoly_overlap(p,p), geopoly_overlap(q,q),
+       geopoly_overlap(p,q), geopoly_overlap(q,p),
+       geopoly_within(p,q), geopoly_within(q,p)
+FROM rings;
+
+CREATE VIRTUAL TABLE shapes USING geopoly;
+INSERT INTO shapes(_shape) VALUES ('[[0,0],[9,3],[0,6],[0,0]]');
+SELECT 'scalar rejection', geopoly_overlap(_shape,NULL), geopoly_overlap(_shape,'[]')
+FROM shapes;
+SELECT 'rejected full scan', count(*) FROM shapes
+WHERE geopoly_overlap(_shape,NULL)<>0;

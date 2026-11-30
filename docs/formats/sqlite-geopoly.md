@@ -1,29 +1,46 @@
 # Planar Geopoly semantics
 
-The exact API covers all nondegenerate triangles over the real plane. A
-triangle stores three ordered vertices whose determinant is nonzero. This
-excludes repeated or collinear vertices. The affine chart maps the closed
-barycentric simplex to the filled triangle. The proofs identify the strict
-barycentric inequalities with the topological interior and the boundary with
-both the topological frontier and the three closed segments. The exterior is
-the complement of the filled triangle.
+## Exact planar domain
 
-Signed area is half the determinant, positive for counterclockwise order.
+A `Ring n` has `n + 3` cyclic vertices over the real plane and an implicit
+closing edge. `Ring.IsSimple` requires distinct vertices and checks that any
+two distinct closed edges intersect exactly at their common endpoints.
+Nonadjacent edges are disjoint. Adjacent edges meet only at the shared
+endpoint, including collinear consecutive edges running in the same direction.
+
+`SimplePolygon` pairs a simple ring with a supplied support. Its contract
+requires closed support, a nonempty topological interior, frontier equal to
+the ring trace, and support contained in the convex hull of the vertices.
+Interior and exterior use the topology of the supplied support. The
+contract leaves existence and uniqueness of a fill for a general simple
+ring open. [Ring and fill definitions](../../Silmaril/Formats/Sqlite/Geopoly/Polygon/Defs.lean)
+
+`Triangle.toPolygon` discharges the contract for every nondegenerate
+triangle. Its affine chart maps the closed barycentric simplex to the filled
+triangle. The proofs identify the strict barycentric inequalities with the
+topological interior and the boundary with both the topological frontier
+and the three closed segments.
+
+For triangles, signed area is half the determinant, positive for counterclockwise order.
 Area is its absolute value. The triangular winding classification gives the
 orientation sign in the interior, zero in the exterior, and no value on the
 boundary. The winding definition describes triangular rings. A general ring
 winding algorithm and a closed-curve index theorem remain outside this API.
 
-[Geopoly definitions](../../Silmaril/Formats/Sqlite/Geopoly/Defs.lean) ·
-[Theorems](../../Silmaril/Formats/Sqlite/Geopoly/Thms.lean)
+[Triangle definitions](../../Silmaril/Formats/Sqlite/Geopoly/Defs.lean) ·
+[Triangle theorems](../../Silmaril/Formats/Sqlite/Geopoly/Thms.lean) ·
+[Polygon theorems and triangle realization](../../Silmaril/Formats/Sqlite/Geopoly/Polygon/Thms.lean)
 
 ## Bounding-box candidates
 
-The vertex extrema give the smallest closed axis-aligned box containing the
-filled triangle. A shared support point implies closed box intersection. A
-shared point in both interiors implies strict overlap on both axes. Closed
-support enclosure implies box enclosure, with the inner shape as the first
-argument.
+The vertex extrema give the smallest closed axis-aligned box containing
+the supplied fill. The proof bounds the vertex hull using convexity of the
+box and the bounds on each vertex. The hull contract extends that bound to
+the fill. Closedness and the frontier contract place every vertex in the
+fill, which gives minimality. A shared support point implies closed box
+intersection. A shared point in both interiors implies strict overlap on
+both axes. Closed support enclosure implies box enclosure, with the inner
+shape as the first argument.
 
 The Lean fixtures include edge contact, singleton vertex contact, positive
 overlap, and enclosure. The triangle with vertices `(0,0), (3,0), (0,3)` and
@@ -67,15 +84,42 @@ outside this scalar model.
 [Overlap sweep and wrapper](https://github.com/sqlite/sqlite/blob/57520227c95396ce39ba6ecaac8d475b78dd3964/ext/rtree/geopoly.c#L1070-L1213)
 
 The native fixtures observed overlap `0` for edge-only and vertex-only
-contact. Identical rings returned overlap `4` and within `2`, also when one
-ring had a different start vertex or reversed order. A polygon inside another
-with a shared edge returned overlap `2` and within `1` in the inner-first
-order. The tested SQL NULL and rejected polygon values returned SQL `NULL`.
-With a decoded polygon, NULL and nonnumeric point coordinates can coerce to
-zero, so they can produce an integer result. The probes cover these cases,
-with allocation errors modeled from the source.
+contact. The square and its cyclic shift or reversal returned overlap `4`
+and within `2`. A polygon inside another with a shared edge returned overlap
+`2` and within `1` in the inner-first order. The tested scalar polygon
+arguments that were SQL NULL or rejected returned SQL `NULL`. With a
+decoded polygon, NULL and nonnumeric point coordinates can coerce to zero.
+The probes cover these cases, with allocation errors modeled from the source.
 [SQL probes](../../tests/formats/sqlite-geopoly/probe.sql) ·
 [Expected output](../../tests/formats/sqlite-geopoly/probe.expected)
+
+### Edge subdivision and indexed rejection
+
+Let P have vertices `(0,0), (9,3), (0,6)` and let Q insert `(3,1)`
+between the first two. The inserted point is one third of the way along
+that edge. Replacing the edge with its two segments preserves the exact
+triangle. All vertices are exactly representable as binary32. Both
+`geopoly_area` calls give `27.0` and each ring gives overlap `4` against
+itself. The mixed calls give `overlap(P,Q) = 3`, `overlap(Q,P) = 1`, and
+`within = 0` in both orders. The sweep computes slopes and intercepts for
+each segment, so a subdivision can affect the comparisons even with exact
+input vertices. Code `4` describes the sweep observation. Exact support
+equality can produce other codes.
+[Spatial inventory](https://github.com/hiloopai/silmaril-lean/blob/e6a3938cdcd83067b27c3486386ea5f061ad7b41/docs/projects/sqlite-spatial.md) ·
+[Sweep segment setup](https://github.com/sqlite/sqlite/blob/57520227c95396ce39ba6ecaac8d475b78dd3964/ext/rtree/geopoly.c#L910-L939)
+
+On the tested Geopoly virtual table, the scalar projection
+`geopoly_overlap(_shape,NULL)` returned `NULL`, and
+`WHERE geopoly_overlap(_shape,NULL)<>0` full-scanned and returned zero
+rows. The bare `WHERE geopoly_overlap(_shape,NULL)` used the indexed
+filter and raised `SQLITE_ERROR` (displayed as `SQL logic error`). An
+ad hoc probe with `'[]'` also raised that indexed error, whereas
+`'bogus'` returned zero rows in the same indexed query. In
+`geopolyFilter`, the query bbox is decoded before candidate scanning
+and a nonzero decoder status propagates. These are native observations
+for the cited calls. The Lean SQL result type describes scalar calls.
+[Indexed filter](https://github.com/sqlite/sqlite/blob/57520227c95396ce39ba6ecaac8d475b78dd3964/ext/rtree/geopoly.c#L1399-L1441) ·
+[Indexed error fixture](../../tests/formats/sqlite-geopoly/indexed-error.sql)
 
 ## Precision and scope
 
@@ -95,8 +139,9 @@ excludes points with a zero weight, including edge and vertex ties. Applying
 it to a finite-precision implementation would require bounds on the weight
 errors. A sweep equivalence would need separate margins for event ordering,
 segment ordinates and crossing comparisons. Finite-precision error bounds,
-exact-to-SQL equivalence, general simple polygons, parser and blob conformance,
-aggregates, invalid-ring topology, and index execution remain outside scope.
+exact-to-SQL equivalence, a general Jordan theorem or fill construction,
+parser and blob conformance, aggregates, invalid-ring topology, and index
+execution semantics remain outside scope.
 
 ## Reproduction
 
