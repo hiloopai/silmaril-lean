@@ -1,0 +1,28 @@
+{
+  "source_manifest_sha256": "10c1142a0dd3ec3a06c7dcfc62ce9012724bec376ccbba9145d874efb169a49b",
+  "dependency_manifest_sha256": "bc21d7eef199cee6a9e40d274cc7580034d440e8d75c5d30f866329ff8473da0",
+  "raw_index_sha256": "d28fe3051a5fe2e72d89f47ebac7f424ef08d0842ce8a54de1d0b033d749e111",
+  "event_counts": {
+    "DEFINE": 182,
+    "SWITCH": 1,
+    "VERIFY": 1056
+  },
+  "manifest_sha256": "7fb3c4202323bcada0313125fdad24399689195907f03ab2bc986a7feb03a30d",
+  "cumulative_manifest_sha256": "997634c7b3ee81b34b0c69f92ab6fd5e5fb90033553c385660f3bd1dc8c37b07",
+  "audit_files": {
+    "level8-event-order.tsv": "7131d9524ec3e6fba1ed2b269d970fa3597ac349569ae180fb8d5a307160af13",
+    "level8-missing.tsv": "f4fe33bdaf98a7242622f15c325d251ac09259306084c9e3fddd24c092aae4df",
+    "level8-duplicate-paths.tsv": "58f25d5492309f1189cb433c3bd1f9ff6a8c6071f163acac42863f3c15d4ad46"
+  },
+  "streams": {
+    "level8-stage.events": "bb535eea29bc8184f7d2d322cfea261ab2e259097de5985bf005644e6b6a1d1b",
+    "through-level8-literal.events": "4104bf83cef7d070d188626232122429479bfef45b18f2f811e4c4e69eeab6f7",
+    "through-level8.events": "c56d0b3ccebaa4c9e375863bfca230b6fec3fdf44847cdb7ab7db42616fbe889"
+  },
+  "inventory": {
+    "level8-graphs.tsv": "f0d8bb58d72fe024a14360b7fed29506771d8cbf54480dbe00c29670c136b5bb",
+    "level8-splits.tsv": "caef733fe40ebe59da8dbf009d036a8e434ca4d6a06078c3ea47f463aeb47dbc",
+    "level8-variants.tsv": "65604fcaf64bbd7001c110dbd6456788a8dda62f445cce3a64645d438bcea2ee",
+    "level8-methods.tsv": "567c085f6153d12ec80e42e3c12b5ec63a11c7e578dc3b7c627eefc949eec033"
+  }
+}
