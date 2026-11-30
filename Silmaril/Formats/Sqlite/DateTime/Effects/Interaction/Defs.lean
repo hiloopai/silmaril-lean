@@ -28,6 +28,13 @@ structure BrokenDown where
   second : Int
   deriving DecidableEq, Repr
 
+/-- Decompose a nominal Unix whole second as Gregorian fields. Offset-based
+providers apply their signed shift before this conversion. -/
+def BrokenDown.ofUnixSecond (second : Int) : BrokenDown :=
+  let date := Numeric.Gregorian.CivilDate.ofEpochDay (second / 86400)
+  let within := second % 86400
+  ⟨date.year - 1900, date.month - 1, date.day, within / 3600, (within / 60) % 60, within % 60⟩
+
 inductive LocaltimeEntry where
   | localtimeR
   | localtimeS

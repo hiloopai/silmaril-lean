@@ -94,9 +94,13 @@ successful CRT or shim. The clock and modifier transitions cover the full
 datetime registration. With `SQLITE_OMIT_DATETIME_FUNCS`, the surviving
 current-time keywords use a separate `gmtime`/C `strftime` path. SQLite's OOM,
 resource limits and VDBE scheduling are outside the effects interface.
-Historical timezone behavior depends on the supplied provider.
+Historical timezone behavior depends on the supplied provider. The Windows
+DST adapter consumes the published offset profiles as inputs. Its checked
+laws identify the exact direct guard and whole-second query in the two
+models. The Vista profile retains its explicit row-selection assumption.
 [Fixed core and its observation profile](sqlite-datetime-core.md) ·
-[Windows DST profiles](sqlite-windows-dst.md)
+[Windows DST profiles](sqlite-windows-dst.md) ·
+[Direct-input bridge](../../Silmaril/Formats/Sqlite/DateTime/Effects/WindowsDST/Thms.lean)
 
 ## Checked laws and native cases
 
@@ -131,7 +135,8 @@ have no native evidence in these runs.
 
 ```sh
 lake build --wfail +Silmaril.Formats.Sqlite.DateTime.Effects.Thms \
-  +Silmaril.Formats.Sqlite.DateTime.Effects.Tests
+  +Silmaril.Formats.Sqlite.DateTime.Effects.Tests \
+  +Silmaril.Formats.Sqlite.DateTime.Effects.WindowsDST.Thms
 bash tests/formats/sqlite-datetime/run.sh
 bash tests/formats/sqlite-datetime-effects/run.sh
 ```

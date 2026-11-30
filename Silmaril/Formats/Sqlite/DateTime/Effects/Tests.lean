@@ -8,7 +8,6 @@ described in `docs/projects/sqlite-datetime-effects.md`. -/
 
 namespace Silmaril.Formats.Sqlite.DateTime.Effects
 
-open Numeric.Gregorian (CivilDate)
 open Interaction
 
 private def profile : LocaltimeProfile := ⟨.localtimeR, true, false, .alternate⟩
@@ -19,20 +18,15 @@ private def script : Handler (List Event)
   | event :: events, request =>
     if h : event.request = request then some (h ▸ event.reply, events) else none
 
-private def tmAt (second : Int) : BrokenDown :=
-  let date := CivilDate.ofEpochDay (second / 86400)
-  let within := second % 86400
-  ⟨date.year - 1900, date.month - 1, date.day, within / 3600, (within / 60) % 60, within % 60⟩
-
 private def parity (failOn : Nat) : Handler Nat := fun count request =>
   match request with
   | .localtime (.alternate _) second =>
     let count := count + 1
     let offset := if (second.tdiv 86400).tmod 2 != 0 then 1800 else -1800
-    let reply := if count == failOn || second == 959609760 then none else some (tmAt (second + offset))
+    let reply := if count == failOn || second == 959609760 then none else some (BrokenDown.ofUnixSecond (second + offset))
     some (reply, count)
   | .localtime (.staticBuffer _) _ => some (none, count)
-  | .localtime .localtimeR second => some (some (tmAt second), count)
+  | .localtime .localtimeR second => some (some (BrokenDown.ofUnixSecond second), count)
   | _ => none
 
 private def parsed (s : String) : DateState := (parseFixedText s).getD {}
