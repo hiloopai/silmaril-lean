@@ -175,9 +175,11 @@ private def rejectControl (label : String) (result : Except String FirstSwitch.S
     else throw (IO.userError s!"{label}: unexpected rejection ({reason})")
   | .ok _ => throw (IO.userError s!"{label}: unexpectedly accepted")
 
-private def replayFirstSwitch (root : System.FilePath) (seed : Admission.State) : IO UInt32 := do
+private def replayFirstSwitch (root : System.FilePath) (seed : Admission.State)
+    (throughLevel3 := false) : IO UInt32 := do
   let lines ← IO.FS.lines (root / "history.events")
-  if lines.size != 4612 then throw (IO.userError "first-switch mode needs all 4612 source records")
+  if !(if throughLevel3 then 4612 < lines.size && lines.size ≤ 5657 else lines.size = 4612) then
+    throw (IO.userError "expected the complete first switch and the requested source prefix")
   let mut state := FirstSwitch.State.initial seed
   for i in [:4610] do
     let raw ← readStandalone root lines[i]!
@@ -218,8 +220,25 @@ private def replayFirstSwitch (root : System.FilePath) (seed : Admission.State) 
       IO.println s!"accepted 4612 {eventTag command.header}"
       let _ ← IO.ofExcept (Wire.firstSwitchStep successor control)
       IO.println "successor control: accepted with a checked Level 1 witness"
-      writeStateReceipt root successor.history
-      summary successor.history 4612
+      let stdout ← IO.getStdout
+      stdout.flush
+      let mut current := successor
+      for i in [4612:lines.size] do
+        let raw ← readStandalone root lines[i]!
+        let result := raw >>= fun command => do
+          if i + 1 == 5657 && !command.isFidelity "LEVEL3.PROOFP" then
+            throw "expected the exact Level 3 fidelity formula"
+          return (command, ← Wire.firstSwitchStep current command)
+        match result with
+        | .error reason =>
+          IO.eprintln s!"blocked {i + 1}: {reason}"
+          return 1
+        | .ok (command, after) =>
+          stdout.putStrLn s!"accepted {i + 1} {eventTag command.header}"
+          stdout.flush
+          current := after
+      writeStateReceipt root current.history
+      summary current.history lines.size
       return 0
 
 private def initialState (path : System.FilePath) : IO Admission.State := do
@@ -233,5 +252,6 @@ public def main (args : List String) : IO UInt32 := do
   | [source, events] => replay (← IO.FS.readFile events) (← initialState source) 100
   | [source, "--reconstructed", root] => replayStandalone root (← initialState source)
   | [source, "--first-switch", root] => replayFirstSwitch root (← initialState source)
+  | [source, "--level3-prefix", root] => replayFirstSwitch root (← initialState source) true
   | _ => throw (IO.userError
-      "usage: milawa-admission <verified source> <events | --reconstructed dir | --first-switch dir>")
+      "usage: milawa-admission <verified source> <events | --reconstructed dir | --first-switch dir | --level3-prefix dir>")

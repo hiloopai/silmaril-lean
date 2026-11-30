@@ -8,6 +8,14 @@ public section
 
 namespace Silmaril.Milawa.Admission
 
+theorem DefineEvent.admit_obligations {state next : State} {event : DefineEvent}
+    {checker : Context → List Appeal → Bool}
+    (accepted : event.admit state checker = .ok next) :
+    ∃ ready, state.prepare event.name event.formals (.function event.formals event.rawBody) = .ok ready ∧
+      event.appeals.map Appeal.conclusion = event.obligations ∧
+      checker ready.context event.appeals = true :=
+  Proofs.define_admit_obligations accepted
+
 /-- The entire ordered termination list checks in the old theory with the new arity. -/
 theorem DefineEvent.obligations_valid {event : DefineEvent} {state next : State}
     {interpret : Interpretation}

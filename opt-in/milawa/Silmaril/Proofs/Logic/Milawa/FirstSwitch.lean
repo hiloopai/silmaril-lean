@@ -15,6 +15,42 @@ theorem active_derivable {state : State} {appeal : Appeal}
   | predecessor => exact ⟨appeal, by simpa [State.check, active] using accepted, rfl⟩
   | level2 => exact Level2.checked_derivable (by simpa [State.check, active] using accepted)
 
+theorem level2_verify_derivable {state next : State} {raw : RawCommand} {event : VerifyEvent}
+    (active : state.active = .level2) (accepted : state.admit raw (.verify event) = .ok next) :
+    BaselineDerivable state.history.context event.statement := by
+  simp only [State.admit, active] at accepted
+  split at accepted
+  · contradiction
+  · rename_i conclusions
+    split at accepted
+    · contradiction
+    · split at accepted
+      · contradiction
+      · rename_i checked
+        have claims : raw.exactConclusion = true ∧ event.statement = event.appeal.conclusion := by
+          simpa using conclusions
+        have proof : state.check event.appeal = true := by simpa using checked
+        rw [claims.2]
+        exact active_derivable proof
+
+theorem level2_define_derivable {state next : State} {raw : RawCommand}
+    {event : Admission.DefineEvent}
+    (active : state.active = .level2) (accepted : state.admit raw (.define event) = .ok next) :
+    ∃ ready, state.history.prepare event.name event.formals
+      (.function event.formals event.rawBody) = .ok ready ∧
+      ∀ f ∈ event.obligations, BaselineDerivable ready.context f := by
+  let check := fun (ctx : Context) (proofs : List Appeal) => proofs.all (Level2.checked ctx)
+  simp only [State.admit, active] at accepted
+  cases checked : event.admit state.history check with
+  | error => simp [check, checked, Bind.bind, Except.bind] at accepted
+  | ok history =>
+    obtain ⟨ready, prep, order, proofs⟩ := Admission.DefineEvent.admit_obligations checked
+    refine ⟨ready, prep, ?_⟩
+    rw [← order]
+    intro f mem
+    obtain ⟨appeal, used, rfl⟩ := List.mem_map.mp mem
+    exact Level2.checked_derivable (List.all_eq_true.mp proofs appeal used)
+
 theorem switch_authorized {state next : State} {name : String}
     (accepted : state.switch name = .ok next) :
     state.active = .predecessor ∧ name = candidate ∧

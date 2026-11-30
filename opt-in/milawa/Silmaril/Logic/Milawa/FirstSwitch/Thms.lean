@@ -11,6 +11,22 @@ theorem active_derivable {state : State} {appeal : Appeal}
     (accepted : state.check appeal = true) : BaselineDerivable state.history.context appeal.conclusion :=
   Proofs.active_derivable accepted
 
+/-- An accepted successor VERIFY has a baseline witness in the pre-event context. -/
+theorem level2_verify_derivable {state next : State} {raw : RawCommand} {event : VerifyEvent}
+    (active : state.active = .level2) (accepted : state.admit raw (.verify event) = .ok next) :
+    BaselineDerivable state.history.context event.statement :=
+  Proofs.level2_verify_derivable active accepted
+
+/-- Each ordered termination claim has a baseline witness with the new arity and
+the prior logical assumptions, before the definition equation is installed. -/
+theorem level2_define_derivable {state next : State} {raw : RawCommand}
+    {event : Admission.DefineEvent}
+    (active : state.active = .level2) (accepted : state.admit raw (.define event) = .ok next) :
+    ∃ ready, state.history.prepare event.name event.formals
+      (.function event.formals event.rawBody) = .ok ready ∧
+      ∀ f ∈ event.obligations, BaselineDerivable ready.context f :=
+  Proofs.level2_define_derivable active accepted
+
 /-- Switching requires checked predecessor receipts and preserves the entire history state. -/
 theorem switch_authorized {state next : State} {name : String}
     (accepted : state.switch name = .ok next) :

@@ -272,7 +272,7 @@ mutual
     | .cons subproofs (.cons extras (.symbol "NIL")) => return (← decodeAppealListWith extension subproofs, extras)
     | _ => throw "invalid appeal subproof and extras fields"
 
-  private def decodeAppealListWith (extension : String → Except String Method) :
+  def decodeAppealListWith (extension : String → Except String Method) :
       Object → Except String (List Appeal)
     | .symbol "NIL" => pure []
     | .cons first rest => return (← decodeAppealWith extension first) :: (← decodeAppealListWith extension rest)

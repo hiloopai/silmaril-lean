@@ -116,3 +116,37 @@ private def localNegatives : Except String Bool := do
 #print axioms FirstSwitch.realized_wrapper
 #print axioms FirstSwitch.candidate_agreement_of_flag
 #print axioms FirstSwitch.fidelity_valid
+
+/-- A recursive declaration whose second ordered obligation uses a Level 2
+method. This authored context supplies the two premises as assumptions. -/
+private def level2TerminationControls : Except String Bool := do
+  let body ← Wire.readObject "(IF (CONSP X) (TEST.RECUR (CDR X)) (QUOTE NIL))"
+  let measure ← Wire.readObject "(RANK X)"
+  let args := Object.list [.symbol "X"]
+  let event ← Wire.decodeDefine "TEST.RECUR" args body measure .nil
+  let [ordinal, .por progress ruler] := event.obligations
+    | throw "expected ordinal and progress obligations"
+  let initial : Admission.State := ⟨{ fixtureSeed.context with
+    axioms := ordinal :: (.por ruler progress) :: fixtureSeed.context.axioms }, []⟩
+  let pred := State.initial initial
+  let succ := { pred with active := .level2 }
+  let header := Object.application "DEFINE"
+    [.symbol event.name, args, body, measure, .nil]
+  let ordinalProof := prove "AXIOM" ordinal
+  let stepProof := prove "BUILD.COMMUTE-OR" (.por progress ruler)
+    [prove "AXIOM" (.por ruler progress)]
+  let raw : RawCommand := ⟨header, some "Proofs/local.proofs", some (.list [ordinalProof, stepProof])⟩
+  let admitted ← Wire.firstSwitchStep succ raw
+  let outOfOrder := { raw with proof := some (.list [stepProof, ordinalProof]) }
+  let unproved := { raw with proof := some (.list [ordinalProof, prove "AXIOM" (.por progress ruler)]) }
+  return admitted.history.context.arities.lookup event.name == some 1 &&
+    admitted.history.context.axioms.head? == some event.equation &&
+    admitted.history.context.theorems == pred.history.context.theorems &&
+    refused (Wire.firstSwitchStep pred raw) &&
+    rejection (Wire.firstSwitchStep succ outOfOrder) == some "wrong ordered termination conclusions" &&
+    rejection (Wire.firstSwitchStep succ unproved) == some "termination proof rejected"
+
+#guard level2TerminationControls == .ok true
+
+#print axioms FirstSwitch.level2_verify_derivable
+#print axioms FirstSwitch.level2_define_derivable

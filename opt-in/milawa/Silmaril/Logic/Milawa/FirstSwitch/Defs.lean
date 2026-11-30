@@ -177,7 +177,11 @@ def State.admit (state : State) (raw : RawCommand) (event : Admission.Event) :
     if !state.check verification.appeal then throw "VERIFY has no checked Level 1 witness"
     let theorems := Admission.insertFormula verification.statement ctx.theorems
     return { state with history := { state.history with context := { ctx with theorems } } }
-  | .level2, _ => throw "declaration after the first switch is outside this profile"
+  | .level2, .define definition =>
+    let history ← definition.admit state.history (fun ctx proofs => proofs.all (Level2.checked ctx))
+    return { state with history }
+  | .level2, .skolem witness =>
+    return { state with history := ← witness.admit state.history }
 
 def State.switch (state : State) (name : String) : Except String State :=
   if state.active ≠ .predecessor then .error "only the first switch is supported"

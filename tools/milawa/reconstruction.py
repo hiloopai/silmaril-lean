@@ -40,13 +40,13 @@ def event_receipt(index, record, path, table):
     return receipt
 
 
-def stage_prefix(root, data, destination, through):
+def stage_prefix(root, data, destination, through, stages=STAGES):
     """Return the staged records and the first missing or invalid input, if any."""
     table = manifest_table(data)
     records = []
     staged = set()
     blocked = None
-    for stage in STAGES:
+    for stage in stages:
         name = f"Proofs/{stage}.events"
         try:
             index_data = stage_file(root, table, name)
