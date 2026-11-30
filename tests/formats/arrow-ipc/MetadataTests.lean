@@ -5,6 +5,7 @@ import Silmaril.Formats.Arrow.Body.Defs
 import Silmaril.Formats.Arrow.StreamWriter.Defs
 import Silmaril.Formats.Arrow.FileWriter.Defs
 import Lean.Data.Json.FromToJson.Basic
+import Silmaril.Formats.Arrow.Dictionary.Stream.Tests
 
 open Silmaril Silmaril.Formats.Arrow
 
@@ -426,3 +427,4 @@ public def main (args : List String) : IO Unit := do
   PhysicalWriterTests.runStreams streamDirectory
   fileRegressions
   PhysicalWriterTests.runFiles fileDirectory
+  Dictionary.Stream.Tests.run

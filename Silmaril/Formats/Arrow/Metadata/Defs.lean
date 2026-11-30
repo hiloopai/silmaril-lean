@@ -581,6 +581,80 @@ private def messageParts (limits : Limits) (bytes : KBytes) :
   emptyVector bytes value 4 4 4 .customMetadata
   return (tag, payload, bodyLength)
 
+namespace Dictionary
+
+/-- One dictionary-encoded Utf8 field with signed Int32 indices. -/
+public structure Field where
+  name : String
+  nullable : Bool
+  id : Int
+  ordered : Bool
+  deriving DecidableEq, Repr
+
+public inductive BatchKind where
+  | dictionary (id : Int) (delta : Bool)
+  | record
+  deriving DecidableEq, Repr
+
+public structure BatchMessage where
+  kind : BatchKind
+  metadata : RecordBatch
+  bodyLength : Nat
+  deriving DecidableEq, Repr
+
+private def signedId (bytes : KBytes) (value : Table) : Except Error Int := do
+  let word ← scalar bytes value 0 8
+  return if word < 2^63 then Int.ofNat word else (Int.ofNat word) - 2^64
+
+private def dictionaryField (bytes : KBytes) (pos : Nat) : Except Error Field := do
+  let value ← table bytes pos
+  tableShape value 7
+  let name ← string bytes value 0
+  let nullable ← bool bytes value 1
+  let tag ← scalar bytes value 2 1
+  if tag ≠ 5 then throw (.unsupported (.fieldType tag))
+  let payload ← table bytes (← require (← reference bytes value 3))
+  tableShape payload 0
+  let some dictPos ← reference bytes value 4 | throw (.unsupported .dictionary)
+  let dict ← table bytes dictPos
+  tableShape dict 4
+  let id ← signedId bytes dict
+  if let some indexPos ← reference bytes dict 1 then
+    checkSignedInteger bytes (← table bytes indexPos) 32
+  let ordered ← bool bytes dict 2
+  if (← scalar bytes dict 3 2) ≠ 0 then throw (.unsupported .dictionary)
+  emptyVector bytes value 5 4 4 .nested
+  emptyVector bytes value 6 4 4 .customMetadata
+  return ⟨name, nullable, id, ordered⟩
+
+/-- Read a bodyless V5 Schema declaring exactly one dictionary-encoded field. -/
+public def readSchema (limits : Limits) (bytes : KBytes) : Except Error Field := do
+  let (tag, payload, bodyLength) ← messageParts limits bytes
+  if tag ≠ 1 then throw (.unsupported (.messageKind tag))
+  if bodyLength ≠ 0 then throw (.malformed .bodyLength)
+  let (_, first, count) ← schemaFields limits bytes payload
+    (fun endian => if endian = 0 then .ok () else .error (.unsupported (.endianness endian)))
+    (fun () => emptyVector bytes payload 3 8 8 .schemaFeatures)
+  if count ≠ 1 then throw (.unsupported .dictionary)
+  dictionaryField bytes (← target bytes first)
+
+/-- Decode the original RecordBatch table in either message kind, with the
+same no-compression and descriptor checks as the flat reader. -/
+public def readBatchMessage (limits : Limits) (bytes : KBytes) : Except Error BatchMessage := do
+  let (tag, payload, bodyLength) ← messageParts limits bytes
+  match tag with
+  | 2 =>
+    tableShape payload 3
+    let id ← signedId bytes payload
+    let delta ← bool bytes payload 2
+    let data ← table bytes (← require (← reference bytes payload 1))
+    return ⟨.dictionary id delta, ← batch limits bytes data, bodyLength⟩
+  | 3 => return ⟨.record, ← batch limits bytes payload, bodyLength⟩
+  | 1 => throw (.malformed .schemaOrder)
+  | _ => throw (.unsupported (.messageKind tag))
+
+end Dictionary
+
 namespace BodyCompression
 
 public structure Metadata where
