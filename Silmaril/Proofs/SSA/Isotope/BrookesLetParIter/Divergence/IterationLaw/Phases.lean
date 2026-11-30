@@ -34,9 +34,6 @@ structure Phases {X Y : Type} (p : Machine Store X B) (q : Machine Store Y B) wh
   rel : X → Y → Nat → Prop
   inspect : ∀ {x y n}, rel x y n → Phase p q rel x y n
 
-def bindLoop (seed : Lowered A) (body : A → Lowered (B ⊕ A)) : Lowered B :=
-  seed.bind fun a => loop (.returning a) body
-
 private theorem Round.map_map {X Y Z : Type} (r : Round Store X) (f : X → Y) (g : Y → Z) :
     (r.map f).map g = r.map (g ∘ f) := by
   cases r

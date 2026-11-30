@@ -27,6 +27,17 @@ theorem Compares.mutuallySimulates {B : Type} {p q : Lowered B} (h : Compares p 
   obtain ⟨sim⟩ := Comparison.At.bilateral h
   exact ⟨⟨sim.forward, sim.forwardEntry⟩, ⟨sim.backward, sim.backwardEntry⟩⟩
 
+/-- Bind the seed explicitly, then feed its returned value to the same body. -/
+theorem loop_bindLoop_comparison {A B : Type}
+    (seed : Lowered A) (body : A → Lowered (B ⊕ A)) :
+    Compares (loop seed body) (bindLoop seed body) :=
+  Proofs.SSA.Isotope.BrookesLetParIter.Divergence.IterationLaw.loop_bindLoop_comparison seed body
+
+theorem loop_bindLoop_mutuallySimulates {A B : Type}
+    (seed : Lowered A) (body : A → Lowered (B ⊕ A)) :
+    (loop seed body).MutuallySimulates (bindLoop seed body) :=
+  (loop_bindLoop_comparison seed body).mutuallySimulates
+
 /-- Unfold the first body at the machine level, for any lowered seed and
 body family. Both sides use the same body after feedback. -/
 theorem loop_unfoldLoop_comparison {A B : Type}
