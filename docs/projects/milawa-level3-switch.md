@@ -140,6 +140,8 @@ Level 2 checkpoint documented in the preceding PR. The Level 3 proof prefix
 took 26m15s in that run. An audit of a copy of the Level 3 event index with
 one byte appended rejected it before emitting a replay stream. The
 independent base-to-Level-2 recheck also reached the accepted successor.
+Continuing from that fresh checkpoint reproduced the switch and all control
+verdicts with an identical cumulative manifest and event streams.
 
 [previous]: https://github.com/hiloopai/silmaril-lean/blob/150ddd042934663a7f4b5ef5f190686e10545e13/docs/projects/milawa-first-switch.md
 [initial]: milawa-first-switch.md#reproduce
