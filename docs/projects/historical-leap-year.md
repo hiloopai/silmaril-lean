@@ -100,8 +100,13 @@ outside this development.
 
 ```sh
 lake build --wfail +Silmaril.Numeric.HistoricalLeapYear.Thms +Silmaril.Numeric.HistoricalLeapYear.Tests
-lake env leanchecker --verbose Silmaril.Numeric.HistoricalLeapYear
-lake env leanchecker --verbose Silmaril.Proofs.Numeric.HistoricalLeapYear
+for mod in Silmaril.Numeric.HistoricalLeapYear.Defs \
+  Silmaril.Proofs.Numeric.HistoricalLeapYear.Excel \
+  Silmaril.Proofs.Numeric.HistoricalLeapYear.Azure2012 \
+  Silmaril.Numeric.HistoricalLeapYear.Thms \
+  Silmaril.Numeric.HistoricalLeapYear.Tests; do
+  lake env leanchecker --verbose "$mod" || exit
+done
 ```
 
 [defs]: ../../Silmaril/Numeric/HistoricalLeapYear/Defs.lean
