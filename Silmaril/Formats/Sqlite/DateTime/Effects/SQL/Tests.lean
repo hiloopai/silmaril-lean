@@ -27,6 +27,8 @@ private def clockAndZone (failOn : Nat) (sample : Option IJD := none) : Handler 
       let tm := if probes == failOn || second == 959609760 then none
         else some (BrokenDown.ofUnixSecond (second + offset))
       some (tm, (times, probes))
+    | .localtime .localtimeR second =>
+      some (some (BrokenDown.ofUnixSecond second), (times, probes + 1))
     | _ => none
 
 private def observe (f : Function) (args : List SqlValue) (ctx := context)
@@ -155,6 +157,69 @@ private def gap := [alternate 972778200, alternate 972776400,
   some (gap, .sqlError localtimeUnavailable, .beginStep)
 #guard observe .datetime [text "2022-02-11 00:15:00", text "utc"] =
   some ([alternate 1644538500, alternate 1644540300], result "2022-02-11 00:45:00", .beginStep)
+
+-- computeYMD resets iJD below zero. The end modifiers still fill HMS,
+-- with no valid YMD. Finishing rejects the error, while a successful
+-- localtime lookup on the recomputed date clears it and carries 999 ms.
+private def boundArgs (unit : String) : List SqlValue :=
+  [.integer 0, text "-1 day", text ("end of " ++ unit)]
+
+private def boundReset (unit : String) : Option DateState :=
+  match Pure.applyModifier 2 (text ("end of " ++ unit)) { iJD := some (-msPerDay) } with
+  | .ok (.state state) => some state
+  | _ => none
+
+#guard (boundReset "day").any fun state =>
+  state.error == some .invalidDate && state.iJD.isNone && state.ymd.isNone &&
+    state.hms == some ⟨23, 59, Float.Model.ofScientific 59999 (-3)⟩
+#guard (boundReset "year").any fun state =>
+  state.error == some .invalidDate && state.iJD.isNone && state.ymd.isNone &&
+    state.hms == some ⟨23, 59, Float.Model.ofScientific 59999 (-3)⟩
+
+private def utcProvider : Context := { context with localtime.fault := .off }
+
+private def recoveredState (unit : String) : Option DateState := do
+  let before ← boundReset unit
+  let (_, .next after, _) ← Interaction.run (clockAndZone 0)
+    (zoneStep utcProvider.localtime .ordinary "datetime" .localtime before) (0, 0) | none
+  return after
+
+private def recoveredCaches (state : DateState) : Bool :=
+  state.error.isNone && state.iJD.isNone && state.ymd == some ⟨2000, 1, 1⟩ &&
+    state.hms.any (fun time =>
+      time.hour == 23 && time.minute == 59 && secondsToMilliseconds time.seconds == 59999) &&
+    state.rawSeconds.isNone && state.tzMinutes == 0 && state.nFloor == 0 &&
+    state.isLocal && !state.isUtc && !state.useSubsec &&
+    state.computeJD.iJD == some (unixEpoch + 946771199999)
+
+#guard (recoveredState "day").any recoveredCaches
+#guard (recoveredState "year").any recoveredCaches
+
+#guard observe .datetime (boundArgs "day" ++ [text "localtime", text "subsec"]) utcProvider =
+  some ([.localtime .localtimeR 946771199], result "2000-01-01 23:59:59.999", .beginStep)
+#guard observe .datetime (boundArgs "year" ++ [text "localtime", text "subsec"]) utcProvider =
+  some ([.localtime .localtimeR 946771199], result "2000-01-01 23:59:59.999", .beginStep)
+#guard observe .datetime (boundArgs "month" ++ [text "localtime", text "subsec"]) utcProvider =
+  some ([.localtime .localtimeR 946684799], result "1999-12-31 23:59:59.999", .beginStep)
+#guard ["day", "year", "month"].all fun unit =>
+  observe .datetime (boundArgs unit) utcProvider == some ([], .value .null, .beginStep)
+
+-- Weekday and fixed-unit shifts update iJD even while a prior cache reset
+-- leaves the error flag set. Only a successful localtime clears that flag.
+private def weekdayAfterReset : List SqlValue :=
+  [.integer 0, text "-1 day", text "weekday +1"]
+private def unitsAfterReset : List SqlValue :=
+  [text "2000-01-01", text "+10000 years", text "+1 day"]
+
+#guard observe .datetime (weekdayAfterReset ++ [text "localtime", text "subsec"]) utcProvider =
+  some ([.localtime .localtimeR 946857600], result "2000-01-03 00:00:00.000", .beginStep)
+#guard observe .datetime (unitsAfterReset ++ [text "localtime", text "subsec"]) utcProvider =
+  some ([.localtime .localtimeR 946771200], result "2000-01-02 00:00:00.000", .beginStep)
+#guard [weekdayAfterReset, unitsAfterReset].all fun args =>
+  observe .datetime args utcProvider == some ([], .value .null, .beginStep)
+
+#guard observe .timediff [text "2023-03-01", text "2023-01-31"] =
+  some ([], result "+0000-00-29 00:00:00.000", .beginStep)
 
 -- Purity is checked before even a known-UTC no-op. An omitted build falls
 -- through to SQL NULL without evaluating the dynamic guard.

@@ -32,6 +32,35 @@ for both the configured argument limit and a wrong function arity. The
 effects and pure profiles give the remaining source-definedness and
 engine limits.
 
+## Modifiers after a calendar reset
+
+For a date with iJD below zero, the `end of` modifiers can reset YMD and
+still install HMS 23:59:59.999. Finishing while the error flag remains
+set returns SQL NULL. When `localtime` follows, SQLite can recompute iJD,
+look it up, and clear the error on success. From `datetime(0,'-1 day',…)`,
+the `end of day` and `end of year` callbacks receive Unix second
+`946771199`. `end of month` computes with the default date and subtracts
+one day, sending `946684799`. All three retain the 999 ms remainder.
+The native fixture supplies UTC civil fields through the reentrant
+callback shim and checks each adjacent SQL NULL control. The guarded
+state checks for day and year also require the error and iJD caches to
+clear, YMD/HMS to come from the callback plus the millisecond remainder,
+and local provenance to be set. Recomputing iJD from those fields gives
+the recovered instant.
+[Pinned modifier](https://github.com/sqlite/sqlite/blob/57520227c95396ce39ba6ecaac8d475b78dd3964/src/date.c#L794-L835) ·
+[Native fixture](../../tests/formats/sqlite-datetime-effects/native.c)
+
+The weekday branch also recomputes the default iJD after a YMD range
+reset. `datetime(0,'-1 day','weekday +1',…)` then advances to Monday
+2000-01-03 and sends Unix second `946857600` to localtime. A year shift
+to 12000 instead resets the JD computation. A following fixed-unit
+`+1 day` recomputes iJD from the default date and sends `946771200`
+(2000-01-02). Both cases retain the error through pure modifiers and
+return SQL NULL if evaluation finishes before a successful localtime.
+The ordered suite also checks the later pure alignment of
+`timediff('2023-03-01','2023-01-31')` as `+0000-00-29 00:00:00.000`.
+[Pinned weekday and numeric modifiers](https://github.com/sqlite/sqlite/blob/57520227c95396ce39ba6ecaac8d475b78dd3964/src/date.c#L939-L1168)
+
 ## Omitted-time strftime and the clock range
 
 For every successful signed 64-bit VFS reading `jd` with

@@ -174,6 +174,25 @@ int main(void) {
         query(db, "SELECT datetime('-0001-01-01','localtime')",
               SQLITE_ROW, 1, (const char *[]){"-0001-01-01 00:00:00"}, "R",
               (sqlite3_int64[]){915148800});
+        query(db, "SELECT datetime(0,'-1 day','end of day','localtime','subsec'),"
+                  "datetime(0,'-1 day','end of day'),"
+                  "datetime(0,'-1 day','end of year','localtime','subsec'),"
+                  "datetime(0,'-1 day','end of year'),"
+                  "datetime(0,'-1 day','end of month','localtime','subsec'),"
+                  "datetime(0,'-1 day','end of month')",
+              SQLITE_ROW, 6,
+              (const char *[]){"2000-01-01 23:59:59.999", NULL, "2000-01-01 23:59:59.999", NULL,
+                              "1999-12-31 23:59:59.999", NULL},
+              "RRR", (sqlite3_int64[]){946771199, 946771199, 946684799});
+        query(db, "SELECT datetime(0,'-1 day','weekday +1','localtime','subsec'),"
+                  "datetime(0,'-1 day','weekday +1'),"
+                  "datetime('2000-01-01','+10000 years','+1 day','localtime','subsec'),"
+                  "datetime('2000-01-01','+10000 years','+1 day')",
+              SQLITE_ROW, 4,
+              (const char *[]){"2000-01-03 00:00:00.000", NULL, "2000-01-02 00:00:00.000", NULL},
+              "RR", (sqlite3_int64[]){946857600, 946771200});
+        query(db, "SELECT timediff('2023-03-01','2023-01-31')",
+              SQLITE_ROW, 1, (const char *[]){"+0000-00-29 00:00:00.000"}, "", NULL);
     }
     sqlite3_test_control(SQLITE_TESTCTRL_LOCALTIME_FAULT, 2, alternate);
     if (TEST_PROFILE == OMITTED) {
