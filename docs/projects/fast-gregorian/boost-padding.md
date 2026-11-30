@@ -74,7 +74,7 @@ overflow produces `none` in the model. [Boundary fixtures](../../../Silmaril/Num
 
 ```sh
 lake build --wfail +Silmaril.Numeric.Gregorian.BoostPadding.Thms +Silmaril.Numeric.Gregorian.BoostPadding.Tests
-tests/numeric/boost-padding/replay.sh
+scripts/boost-padding/replay.sh
 ```
 
 The replay uses Clang with C++20 and UBSan. It verifies the pinned header
@@ -85,4 +85,4 @@ recorded source observations. A multilib Clang can replay the 32-bit
 unsigned long profile with `-m32`. Set `REPLAY_RUNNER=qemu-i386` when the
 host requires an emulator. The Lean results specify source arithmetic and
 civil observations. The January-origin year-only sketches and performance
-comparisons are outside this development. [Replay](../../../tests/numeric/boost-padding/replay.sh)
+comparisons are outside this development. [Replay](../../../scripts/boost-padding/replay.sh)
