@@ -60,7 +60,7 @@ theorem expand_reference (dictionary : DictionaryValues) (indices : Indices) (ro
       cases ((rest.zipIdx (row + 1)).mapM fun (value, pos) =>
         expandCell dictionary.toArray pos value) <;> rfl
 
-private theorem column_wire {limits : Dictionary.Stream.Limits} {input : KBytes} {offset : Nat}
+theorem column_wire {limits : Dictionary.Stream.Limits} {input : KBytes} {offset : Nat}
     {message : BatchMessage} {field : Arrow.Field} {column : Column}
     (wf : input.wf = true)
     (success : readColumn limits input offset message field = .ok column) :
@@ -91,7 +91,7 @@ private theorem column_wire {limits : Dictionary.Stream.Limits} {input : KBytes}
           exact ⟨body, node, buffers, bytes.1, bytes.2, fits, nodes, columnBuffers,
             (Body.readColumn_iff ..).mp (mapError_ok success)⟩
 
-private theorem next_wire {limits : Dictionary.Stream.Limits} {input : KBytes} {offset size : Nat}
+theorem next_wire {limits : Dictionary.Stream.Limits} {input : KBytes} {offset size : Nat}
     {message : BatchMessage} (wf : input.wf = true)
     (success : readNext limits input offset = .ok (some (size, message))) :
     MessageWire limits input offset size message := by
@@ -107,7 +107,7 @@ private theorem next_wire {limits : Dictionary.Stream.Limits} {input : KBytes} {
     have frame := mapError_ok opened
     exact ⟨(readEnvelope_iff _ _ _ _ wf).mp frame, metadata_exact wf frame, mapError_ok metadata⟩
 
-private theorem finish_wire {limits : Dictionary.Stream.Limits} {input : KBytes}
+theorem finish_wire {limits : Dictionary.Stream.Limits} {input : KBytes}
     {ordinal offset : Nat} (wf : input.wf = true) (success : readNext limits input offset = .ok none) :
     StopsAt limits input ordinal offset (finish input ordinal offset) := by
   unfold readNext at success
@@ -150,7 +150,7 @@ private theorem dictionary_wire {limits : Dictionary.Stream.Limits} {input : KBy
           column, column_wire wf columnOk, rfl⟩
       · simp [Nat.lt_of_not_ge bound] at success
 
-private theorem record_wire {limits : Dictionary.Stream.Limits} {input : KBytes} {offset rows : Nat}
+theorem record_wire {limits : Dictionary.Stream.Limits} {input : KBytes} {offset rows : Nat}
     {field : Dictionary.Field} {message : BatchMessage} {dictionary : DictionaryValues} {batch : Batch}
     (wf : input.wf = true)
     (success : readRecord limits input offset field dictionary.toArray rows message = .ok batch) :
@@ -226,24 +226,34 @@ private theorem suffix_wire {limits : Dictionary.Stream.Limits} {input : KBytes}
         simpa [loaded] using SuffixWire.loaded (next_wire wf next) kind bound values
           (records_wire wf limits.ipc.batches 1 (offset + 8 + size + message.bodyLength) limits.totalRows)
 
-theorem read_wire {limits : Dictionary.Stream.Limits} {input : KBytes} {trace : Trace}
-    (success : Dictionary.Stream.read limits input = .ok trace) : TraceWire limits input trace := by
-  unfold Dictionary.Stream.read at success
+theorem openSchema_wire {limits : Dictionary.Stream.Limits} {input : KBytes}
+    {size : Nat} {field : Dictionary.Field}
+    (success : openSchema limits input = .ok (size, field)) : SchemaWire limits input size field := by
+  unfold openSchema at success
   by_cases bound : input.len ≤ limits.wireBytes
   · by_cases valid : boundedSource 32 input = true
     · simp only [Nat.not_lt.mpr bound, ↓reduceIte, valid, Bool.not_true, Bool.false_eq_true] at success
       obtain ⟨envelope, opened, success⟩ := bind_ok success
       cases envelope with
       | eos => contradiction
-      | metadata size =>
-        obtain ⟨field, schema, success⟩ := bind_ok success
+      | metadata length =>
+        obtain ⟨parsed, schema, success⟩ := bind_ok success
         cases success
         have wf := source_wf valid
         have frame := mapError_ok opened
-        exact ⟨bound, wf, size, (readEnvelope_iff _ _ _ _ wf).mp frame,
-          metadata_exact wf frame, mapError_ok schema, suffix_wire wf⟩
+        exact ⟨bound, wf, (readEnvelope_iff _ _ _ _ wf).mp frame,
+          metadata_exact wf frame, mapError_ok schema⟩
     · simp [Nat.not_lt.mpr bound, valid] at success
   · simp [Nat.lt_of_not_ge bound] at success
+
+theorem read_wire {limits : Dictionary.Stream.Limits} {input : KBytes} {trace : Trace}
+    (success : Dictionary.Stream.read limits input = .ok trace) : TraceWire limits input trace := by
+  unfold Dictionary.Stream.read at success
+  obtain ⟨⟨size, field⟩, opened, success⟩ := bind_ok success
+  cases success
+  have schema := openSchema_wire opened
+  exact ⟨schema.wireBound, schema.source, size, schema.envelope, schema.metadataBytes,
+    schema.metadata, suffix_wire schema.source⟩
 
 private theorem cells_length {buffers : Body.ColumnBuffers} {positions : List Nat} {column : Column}
     (wire : Body.CellsWire buffers positions column) : column.length = positions.length := by
@@ -255,7 +265,7 @@ private theorem cells_length {buffers : Body.ColumnBuffers} {positions : List Na
     | cons value column =>
       exact congrArg Nat.succ (ih wire.2)
 
-private theorem column_length {input : KBytes} {offset : Nat} {message : BatchMessage}
+theorem column_length {input : KBytes} {offset : Nat} {message : BatchMessage}
     {field : Arrow.Field} {column : Column} (wire : ColumnWire input offset message field column) :
     column.length = message.metadata.rowCount := by
   obtain ⟨_, node, _, _, _, fits, nodes, _, cells⟩ := wire

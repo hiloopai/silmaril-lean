@@ -39,7 +39,7 @@ separately records executable paths, Lean laws and independent fixture evidence.
 | Nested and specialized layouts | Dedicated LIST and STRUCT profiles, and recursive List/Struct over Boolean, signed Int32/Int64 and ordinary Binary in the strict stream reader and writer. | `readTrace_wire` and `emit_wire` connect original frames and checked readback to the ordered declaration, batch counts and visible cells. PyArrow controls include hidden descendants, null/empty containers and opaque octets. [Reader laws and fixtures](arrow-recursive-binary-stream.md) · [Writer laws and fixtures](arrow-recursive-binary-writer.md) | The cited recursive Binary path uses signed 32-bit Binary offsets and its own recursive layout. Map, unions, LargeList, ListView, dictionary and run-end encoding are outside it. |
 | Stream and file framing, indexed access | Modern continuation framing and exact EOS for the strict in-memory stream profiles. The flat IPC file reader checks the footer and ordered block index. Separate footer-only ingress and mixed-flat file/window paths have their own admission. | Stream proofs cover framing and rows. File proofs link the selected block to its exact span and relate indexed reads to materialization. Readers and writers have native PyArrow checks for the listed carriers. [Stream](arrow-ipc-stream.md) · [File and footer-only profile](arrow-ipc-file.md) · [Mixed indexed projection laws](../../Silmaril/Formats/Arrow/MixedFlat/File/Window/Projection/Thms.lean) | Exact-EOS streams reject EOF-only termination and trailing data. The flat V5 metadata parser has explicit refusals for unsupported versions, endianness, dictionaries, custom metadata/features and compression. [Metadata checks](../../Silmaril/Formats/Arrow/Metadata/Defs.lean) |
 | IPC buffer compression | Little-endian V5 BUFFER/ZSTD over flat Int32 and Utf8. The standalone reader accepts paired Schema/RecordBatch/body slices. The bounded stream reader accepts ordered compressed records through exact modern EOS. | The batch proof preserves descriptor order and exact expanded slices. The stream proof retains the completed prefix and its terminal position under shared work and size budgets. Pinned PyArrow fixtures cover both entry points. [Batch](arrow-ipc-zstd.md) · [Stream](arrow-ipc-zstd-stream.md) | The ordinary parser rejects compression. IPC file support, LZ4 **frame**, dictionaries and compressed emission are separate gaps. |
-| IPC dictionary encoding | Little-endian V5 stream with one dictionary ID, Utf8 values, and signed Int32 indices. The reader retains completed records and reports exact EOS or an ordinal and offset for the first refusal. | `read_wire` connects the original dictionary and record bodies to typed reference expansion. Pinned PyArrow controls cover nulls, empty batches, and genuine delta and replacement messages. [Dictionary stream](arrow-ipc-dictionary-stream.md) | Typed refusal of delta and replacement messages. Multiple or nested dictionaries, other index widths, compression with dictionaries, and dictionary file IPC remain separate. |
+| IPC dictionary encoding | Little-endian V5 stream with one dictionary ID, Utf8 values, and signed Int32 indices. The opt-in reader admits checked deltas after the base. | Wire proofs connect each original dictionary and record body to reference expansion at its frame. Pinned PyArrow controls cover nulls, empty records, two mid-stream deltas and replacement refusal. [Strict reader](arrow-ipc-dictionary-stream.md) · [Delta append](arrow-ipc-dictionary-delta-stream.md) | The strict reader refuses deltas. Both readers refuse replacement and report exact EOS or the first refused ordinal and offset. Multiple or nested dictionaries, other index widths, compression with dictionaries, and dictionary file IPC remain separate. |
 | Compatibility and other interfaces | Profile-specific modern file and stream paths above. | The pinned Arrow corpus includes legacy and big-endian fixtures for future targeted admission. | Pre-continuation framing and V4 metadata, extension interpretation, tensors, sparse tensors, and C Data/C Stream ownership have no checked profile documented here. [Arrow IDLs](https://github.com/apache/arrow/tree/9e5d6978e9acf372cc989aaaf94e863fe8582c90/format) |
 
 ### Parquet file, metadata, pages and encodings
@@ -114,12 +114,12 @@ from the pending connections.
    catalog/row observation and compare pinned SQLite and PyArrow. Add import
    only with a named transaction/atomicity and constraint contract.
 7. **Later — additional standard profiles.** The [single-ID dictionary
-   stream](arrow-ipc-dictionary-stream.md) covers signed Int32 indices, Utf8,
-   and typed delta/replacement refusal. Track further dictionary lifecycle
-   support separately. Prioritize a Parquet logical type or encoded-page
-   extension with a compatible native sink. Track wider nested types,
-   legacy interoperability, encryption, and Arrow C interfaces as separate
-   profiles.
+   stream](arrow-ipc-dictionary-stream.md) covers signed Int32 indices and Utf8
+   with [opt-in delta append](arrow-ipc-dictionary-delta-stream.md). Track
+   replacements and wider dictionary profiles separately. Prioritize a Parquet
+   logical type or encoded-page extension with a compatible native sink.
+   Track wider nested types, legacy interoperability, encryption, and Arrow C
+   interfaces as separate profiles.
 
 For each new claim record the admitted wire/profile, limits, exact
 consumption, theorem scope and reproducible fixture commands. Prove reader

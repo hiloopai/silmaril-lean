@@ -31,4 +31,43 @@ theorem TraceWire.summary {limits : Limits} {input : KBytes} {trace : Trace}
         referenceExpand dictionary batch.indices = some batch.values :=
   Proofs.Formats.Arrow.Dictionary.Stream.trace_summary wire
 
+namespace Internal
+
+theorem openSchema_wire {limits : Limits} {input : KBytes} {size : Nat} {field : Field}
+    (success : openSchema limits input = .ok (size, field)) : SchemaWire limits input size field :=
+  Proofs.Formats.Arrow.Dictionary.Stream.openSchema_wire success
+
+theorem next_wire {limits : Limits} {input : KBytes} {offset size : Nat} {message : BatchMessage}
+    (wf : input.wf = true) (success : readNext limits input offset = .ok (some (size, message))) :
+    MessageWire limits input offset size message :=
+  Proofs.Formats.Arrow.Dictionary.Stream.next_wire wf success
+
+theorem finish_wire {limits : Limits} {input : KBytes} {ordinal offset : Nat}
+    (wf : input.wf = true) (success : readNext limits input offset = .ok none) :
+    StopsAt limits input ordinal offset (finish input ordinal offset) :=
+  Proofs.Formats.Arrow.Dictionary.Stream.finish_wire wf success
+
+theorem column_wire {limits : Limits} {input : KBytes} {offset : Nat}
+    {message : BatchMessage} {field : Arrow.Field} {column : Column}
+    (wf : input.wf = true) (success : readColumn limits input offset message field = .ok column) :
+    ColumnWire input offset message field column :=
+  Proofs.Formats.Arrow.Dictionary.Stream.column_wire wf success
+
+theorem record_wire {limits : Limits} {input : KBytes} {offset rows : Nat}
+    {field : Field} {message : BatchMessage} {dictionary : DictionaryValues} {batch : Batch}
+    (wf : input.wf = true)
+    (success : readRecord limits input offset field dictionary.toArray rows message = .ok batch) :
+    message.metadata.rowCount ≤ rows ∧
+      (∃ column, ColumnWire input offset message (indexField field) column ∧
+        batch.indices = column.map int32?) ∧
+      referenceExpand dictionary batch.indices = some batch.values :=
+  Proofs.Formats.Arrow.Dictionary.Stream.record_wire wf success
+
+end Internal
+
+theorem ColumnWire.length {input : KBytes} {offset : Nat} {message : BatchMessage}
+    {field : Arrow.Field} {column : Column} (wire : ColumnWire input offset message field column) :
+    column.length = message.metadata.rowCount :=
+  Proofs.Formats.Arrow.Dictionary.Stream.column_length wire
+
 end Silmaril.Formats.Arrow.Dictionary.Stream
