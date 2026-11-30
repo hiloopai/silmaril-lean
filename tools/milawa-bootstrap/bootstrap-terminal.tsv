@@ -1,0 +1,7 @@
+stage	image	export_target	export_index	checker	targets
+level7	acl2-images/level7-symmetry	bootstrap/level7/level7.mpcert	Proofs/level7.events	LEVEL7.PROOFP	19
+level8	acl2-images/level8-symmetry	bootstrap/level8/level8.mpcert	Proofs/level8.events	LEVEL8.PROOFP	35
+level9	acl2-images/level9-symmetry	bootstrap/level9/level9.mpcert	Proofs/level9.events	LEVEL9.PROOFP	30
+level10	acl2-images/level10-symmetry	bootstrap/level10/level10.mpcert	Proofs/level10.events	LEVEL10.PROOFP	18
+level11	acl2-images/level11-symmetry	bootstrap/level11/level11.mpcert	Proofs/level11.events	LEVEL11.PROOFP	28
+user	acl2-images/user-symmetry	bootstrap/user/multiply.mpcert	Proofs/user.events	-	1
