@@ -137,7 +137,7 @@ interface. The proof front end uses its own premise model.
 | Original declaration or edge | Current limit |
 | --- | --- |
 | WriteThroughCache unit 3, `M == INSTANCE InternalMemory WITH mem <- wmem` | The intact graph resolves and level-checks all units, including the original `Sequences.SelectSeq` and both root theorem statements. `M` implicitly forwards the inherited four-argument `Send` and `Reply` by their `MemoryInterface` declaration IDs. The single-unit selection of `Init` skips the `M` plan and fails to resolve `M!IInit`. |
-| Memory unit 0, `Inner(mem, ctl, buf) == INSTANCE InternalMemory` | The parsed host's `LM!Spec` lowers the original `Spec` at unit 1, including `IInit` and bracketed `INext`. The original `ISpec => []TypeInvariant` theorem and refinement remain open. |
+| Memory unit 0, `Inner(mem, ctl, buf) == INSTANCE InternalMemory` | The parsed host's `LM!Spec` lowers the original `Spec` at unit 1, including `IInit` and bracketed `INext`. The full hidden behavior equation and type invariant base and partial preservation lemmas are checked. The original `ISpec => []TypeInvariant` entailment and refinement remain open. |
 
 The Memory gate checks full lowering through `LM!Spec` and
 `Inner(mem, ctl, buf)!ISpec`. The kernel checks the `IInit` equation over
@@ -150,6 +150,10 @@ that schema and passes the current and next `memInt` to the captured `Send`.
 memory in the other arm. `Rsp` passes the current buffer entry and both
 `memInt` endpoints to the captured `Reply`. The `INext` equation combines
 these branches under the original `Proc` bound.
+The bracketed equation adds stuttering on `<<memInt, mem, ctl, buf>>`. With
+set-valued `Proc`, `Adr` and `Val` and Boolean interface results, the hidden
+behavior equation requires a witness with `IInit`, bracketed steps throughout,
+and a `memInt` trace matching up to stuttering.
 [Memory replay and equations](../../tests/semantics/tla-temporal-source/InstanceReplay.lean)
 
 The selected state certificate covers `vmem`. A value interpretation for

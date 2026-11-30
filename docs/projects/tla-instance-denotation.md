@@ -80,7 +80,20 @@ the simultaneous INSTANCE substitutions bind `mem`, `ctl` and `buf` to
 `Reply`. The `INext` equation takes set-valued `Proc`, `Adr` and `Val` and
 Boolean-valued interface operators as premises. The equations use tagged
 application, update and choice policies on arbitrary endpoint assignments.
-Source proof replay, the type invariant and refinement remain open.
+
+The square bracket adds equality of the resolved tuple
+`<<memInt, mem, ctl, buf>>` to the `INext` disjunction. The full behavior
+equation characterizes satisfaction by a witness initialized at time zero and
+taking a bracketed step at every index. The three original flexible binders use
+temporal hiding. Equivalently, the witness's `memInt` trace and the input's
+`memInt` trace have a common stuttering expansion. The reverse direction lifts
+that expansion back to the input's visible valuation.
+
+The pinned `InternalMemory` theorem site supplies the denotation of
+`TypeInvariant`. Initialization, observation stuttering, `Req` and `Rsp`
+establish or preserve that predicate. Completing the invariant proof requires
+tracking the request schema in busy buffer entries for `Do` and proving the
+temporal entailment at the original statement site.
 Parsed controls check same-spelled binders, a union that reads both the
 caller coordinate and a primed captured replacement, and rejection of
 universal hiding and bare actions.

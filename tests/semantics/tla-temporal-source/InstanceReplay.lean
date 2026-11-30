@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Logic.Temporal.TLA.DataElab.Temporal.Thms
+import Silmaril.Logic.Temporal.TLA.Data.Tagged.Collections.Thms
 import Silmaril.Logic.Temporal.TLA.DataElab.Collections.Tagged
 public import Lean
 public meta import Lean
@@ -47,8 +48,7 @@ private def memoryGraph (dir : System.FilePath) : IO CheckedRegistry := do
     IO.ofExcept (parse name text imports)
   IO.ofExcept (resolveGraph inputs root)
 
-private def checkedMemoryNext (registry : CheckedRegistry) : Except String
-    (ScopedExpr signature .collections) := do
+private def checkedMemorySpec (registry : CheckedRegistry) : Except String CheckedForm := do
   let id : BindingId := .declared ⟨"MemoryHost", [.unit 1]⟩
   let form ← ofExcept (selected registry id)
   let .flexQuant .exists mem (.flexQuant .exists ctl (.flexQuant .exists buf
@@ -71,7 +71,7 @@ private def checkedMemoryNext (registry : CheckedRegistry) : Except String
     | _ => throw "expected a flexible observation in original Memory.Spec"
   unless observed == [memInt, mem, ctl, buf] do
     throw "unexpected observation tuple in original Memory.Spec"
-  return next
+  return form
 
 private def memorySlice (registry : CheckedRegistry) : Except String CheckedForm := do
   let id : BindingId := .declared ⟨"MemoryHost", [.unit 1]⟩
@@ -252,13 +252,36 @@ private noncomputable def memoryInit : CheckedForm := by_elab
   let registry ← memoryGraph dir
   quoteForm (← Lean.ofExcept (memorySlice registry))
 
-private noncomputable def memoryNext : ScopedExpr signature .collections := by_elab
+private noncomputable def memorySpec : CheckedForm := by_elab
   let some dir ← IO.getEnv "SILMARIL_TLA_MEMORY_FIXTURES"
     | throwError "the pinned Memory fixture directory is required"
   let registry ← memoryGraph dir
-  let next ← Lean.ofExcept (checkedMemoryNext registry)
+  let spec ← Lean.ofExcept (checkedMemorySpec registry)
   Lean.logInfo "Full original Memory.Spec lowered with IInit, INext and all three hidden variables"
-  quoteScoped next
+  quoteForm spec
+
+private def splitMemorySpec {sig : ExternalSignature} : Form sig .collections →
+    Option (Predicate sig .collections × ScopedExpr sig .collections × Observation sig .collections)
+  | .flexQuant .exists _ (.flexQuant .exists _ (.flexQuant .exists _
+      (.binary .and (.state init) (.alwaysBracket (.data next) observations)))) =>
+    some (init, next, observations)
+  | _ => none
+
+private noncomputable abbrev memoryParts := (splitMemorySpec memorySpec).get (by rfl)
+
+private noncomputable abbrev memoryInitPredicate := memoryParts.1
+private noncomputable abbrev memoryNext := memoryParts.2.1
+private noncomputable abbrev memoryObservations := memoryParts.2.2
+
+private noncomputable def internalMemoryInvariant : Predicate signature .collections := by_elab
+  let some dir ← IO.getEnv "SILMARIL_TLA_MEMORY_FIXTURES"
+    | throwError "the pinned Memory fixture directory is required"
+  let registry ← memoryGraph dir
+  let site : Site := ⟨"InternalMemory", [.unit 8]⟩
+  let checked ← Lean.ofExcept ((lowerStatement registry [] signature 96 site .collections).mapError reprStr)
+  let .binary .implies (.binary .and (.state _) (.alwaysBracket _ _)) (.always (.state inv)) := checked.form
+    | throwError "expected the original InternalMemory statement ISpec => []TypeInvariant"
+  quotePredicate inv
 
 private noncomputable def scopeControl : CheckedForm := by_elab
   quoteForm (← Lean.ofExcept (genericGraph >>= (selected · (.declared ⟨"Host", [.unit 2]⟩))))
@@ -279,6 +302,12 @@ private noncomputable def memoryRequest : CheckedTerm := by_elab
 
 private abbrev V := Value.{0}
 private abbrev S := State V
+private abbrev MemoryState := ((S × V) × V) × V
+
+private def memoryCoordinate (i : Nat) : BindingId := .declared ⟨"Memory", [.unit 1, .body, .binder i]⟩
+
+private def readMemory : MemoryState → S :=
+  extendState (extendState (extendState id (memoryCoordinate 0)) (memoryCoordinate 1)) (memoryCoordinate 2)
 
 private theorem hide_congr.{u, v} {X : Type u} {Y : Type v} {p q : Behavior (X × Y) → Prop} (σ : Behavior X)
     (h : ∀ τ, p τ ↔ q τ) : hide p σ ↔ hide q σ := by
@@ -341,10 +370,14 @@ private theorem union_scope_denotation (policy : Tagged.Policy) (invalid : Tagge
     interpretation, Booleans.holds_ofProp, Operations.collection, Operations.base,
     Tagged.Policy.collectionOperations, Tagged.Policy.operations, observeScope, extendState, visible]
 
+private noncomputable def readRequests (addresses : SetData.{0}) : SetData.{0} :=
+  SetData.recordSet [("op", SetData.enum [.string "Rd"]), ("adr", addresses)]
+
+private noncomputable def writeRequests (addresses values : SetData.{0}) : SetData.{0} :=
+  SetData.recordSet [("op", SetData.enum [.string "Wr"]), ("adr", addresses), ("val", values)]
+
 private def RequestSchema (addresses values : SetData.{0}) (request : V) : Prop :=
-  (SetData.recordSet [("op", SetData.enum [.string "Rd"]), ("adr", addresses)]).mem request ∨
-  (SetData.recordSet [("op", SetData.enum [.string "Wr"]),
-    ("adr", addresses), ("val", values)]).mem request
+  (readRequests addresses).mem request ∨ (writeRequests addresses values).mem request
 
 private theorem memory_request_mem (policy : Tagged.Policy) (invalid : Tagged.CollectionPolicy)
     (external : ExternalInterpretation V signature) (v : Valuation V) (witnesses : Nat → V)
@@ -354,20 +387,21 @@ private theorem memory_request_mem (policy : Tagged.Policy) (invalid : Tagged.Co
     request.mem (memoryRequest.eval (policy.collectionOperations invalid) policy.booleans
       external v witnesses target) ↔
     RequestSchema addresses values request := by
-  simp [RequestSchema, memoryRequest, Term.eval, Term.evalFields, Term.evalList, Operations.collection,
+  simp [RequestSchema, readRequests, writeRequests, memoryRequest, Term.eval, Term.evalFields, Term.evalList,
+    Operations.collection,
     Tagged.Policy.collectionOperations, Tagged.Policy.operations,
     Value.recordSet, Value.checkRecordSetFields, Value.decodeRecordSetBounds, Except.map, adr, val]
 
 private noncomputable def memoryInitialized (policy : Tagged.Policy) (invalid : Tagged.CollectionPolicy)
-    (ρ : RigidEnv V) (s : ((S × V) × V) × V) : Prop :=
+    (ρ : RigidEnv V) (s : S) : Prop :=
   let ops := policy.collectionOperations invalid
   let proc := ρ (interfaceConstant 3)
   let val := ρ (interfaceConstant 5)
   let noVal := policy.choice.choose (fun value => ¬Value.mem value val)
-  Value.mem s.1.1.2 (ops.functionSet (ρ (interfaceConstant 4)) val) ∧
-  s.1.2 = ops.function proc (fun _ => Value.string "rdy") ∧
-  s.2 = ops.function proc (fun _ => noVal) ∧
-  Value.mem (s.1.1.1 memInt) (ρ (interfaceConstant 2))
+  Value.mem (s (memoryCoordinate 0)) (ops.functionSet (ρ (interfaceConstant 4)) val) ∧
+  s (memoryCoordinate 1) = ops.function proc (fun _ => Value.string "rdy") ∧
+  s (memoryCoordinate 2) = ops.function proc (fun _ => noVal) ∧
+  Value.mem (s memInt) (ρ (interfaceConstant 2))
 
 open Classical in
 private theorem holds_four (B : Booleans V) (p q r s : Prop) :
@@ -380,10 +414,22 @@ private theorem holds_four (B : Booleans V) (p q r s : Prop) :
   by_cases p <;> by_cases q <;> by_cases r <;> by_cases s <;>
     simp_all [Booleans.ofProp, Booleans.IsBoolean, B.holds_true, B.not_holds_false]
 
+private theorem memory_init_state_denotation (policy : Tagged.Policy) (invalid : Tagged.CollectionPolicy)
+    (external : ExternalInterpretation V signature) (ρ : RigidEnv V) (s : S) :
+    memoryInitPredicate.toAction (interpretation policy invalid external) ρ s s ↔
+      memoryInitialized policy invalid ρ s := by
+  simp only [memoryInitPredicate, memoryParts, splitMemorySpec, memorySpec, Option.get,
+    Predicate.toAction, Predicate.actionWith, Predicate.actionIn, Predicate.evalIn, Predicate.evalListIn,
+    ScopedExpr.eval, Term.eval, interpretation, Bool.false_eq_true, eq_self, ite_false, ite_true]
+  erw [holds_four]
+  simp [memoryInitialized, Booleans.holds_ofProp, Operations.base,
+    Tagged.Policy.collectionOperations, Tagged.Policy.operations, Operations.collection,
+    memoryCoordinate, memInt, withWitness]
+
 private theorem memory_init_denotation (policy : Tagged.Policy) (invalid : Tagged.CollectionPolicy)
     (external : ExternalInterpretation V signature) (ρ : RigidEnv V) (σ : Behavior S) :
     (memoryInit.toFormula (interpretation policy invalid external) ρ).Sat σ ↔
-      hide (hide (hide (fun τ => memoryInitialized policy invalid ρ (τ 0)))) σ := by
+      hide (hide (hide (fun τ => memoryInitialized policy invalid ρ (readMemory (τ 0))))) σ := by
   change (Formula.existsFlex _).Sat σ ↔ _
   simp only [Form.toFormulaIn]
   rw [Formula.sat_existsFlex]
@@ -395,12 +441,7 @@ private theorem memory_init_denotation (policy : Tagged.Policy) (invalid : Tagge
   rw [Formula.sat_existsFlex]
   apply hide_congr
   intro τ
-  simp only [Formula.Sat, Formula.Holds, Predicate.actionIn, Predicate.evalIn, Predicate.evalListIn,
-    ScopedExpr.eval, Term.eval, interpretation, Bool.false_eq_true, eq_self, ite_false, ite_true]
-  erw [holds_four]
-  simp [memoryInitialized, extendState, Booleans.holds_ofProp, Operations.base,
-    Tagged.Policy.collectionOperations, Tagged.Policy.operations, Operations.collection,
-    memInt, withWitness]
+  exact memory_init_state_denotation policy invalid external ρ (readMemory (τ 0))
 
 private structure MemoryBranches (sig : ExternalSignature) where
   processorSlot : Nat
@@ -415,8 +456,6 @@ private def splitMemoryNext {sig : ExternalSignature} : Term sig .collections �
 
 private noncomputable def memoryBranches : MemoryBranches signature :=
   (splitMemoryNext memoryNext.term).get (by rfl)
-
-private def memoryCoordinate (i : Nat) : BindingId := .declared ⟨"Memory", [.unit 1, .body, .binder i]⟩
 
 private noncomputable def interfaceCall (external : ExternalInterpretation V signature) (i : Nat)
     (admitted : signature (interfaceConstant i) = some 4) (p data current next : V) : V :=
@@ -471,6 +510,15 @@ private noncomputable def rspStep (policy : Tagged.Policy) (external : ExternalI
     (reply external p (apply (s buf) p) (s memInt) (t memInt)).isTrue ∧
     t ctl = Value.update policy.numeric (s ctl) p (.string "rdy") ∧
     Value.tuple [t mem, t buf] = Value.tuple [s mem, s buf]
+
+private noncomputable def memoryINext (policy : Tagged.Policy)
+    (external : ExternalInterpretation V signature) (ρ : RigidEnv V)
+    (processes addresses values : SetData.{0}) (s t : S) : Prop :=
+  ∃ p, processes.mem p ∧
+    (reqStep policy external addresses values s t p ∨ doStep policy ρ s t p ∨ rspStep policy external s t p)
+
+private noncomputable def observeMemory (s : S) : List V :=
+  [s memInt, s (memoryCoordinate 0), s (memoryCoordinate 1), s (memoryCoordinate 2)]
 
 open Classical in
 private theorem conjunction_value (B : Booleans V) (values : List V)
@@ -530,7 +578,7 @@ private theorem memory_do_denotation (policy : Tagged.Policy) (invalid : Tagged.
     evalMemory policy invalid external ρ s t (withWitness witnesses memoryBranches.processorSlot p)
       memoryBranches.doStep = policy.booleans.ofProp (doStep policy ρ s t p) := by
   classical
-  simp only [evalMemory, memoryBranches, splitMemoryNext, memoryNext, Option.get,
+  simp only [evalMemory, memoryBranches, splitMemoryNext, memoryNext, memoryParts, splitMemorySpec, memorySpec, Option.get,
     Term.eval, Term.evalList, Term.evalClauses, withWitness,
     Bool.false_eq_true, ite_false, ite_true]
   erw [conjunction_value]
@@ -545,7 +593,7 @@ private theorem memory_rsp_denotation (policy : Tagged.Policy) (invalid : Tagged
     (witnesses : Nat → V) (p : V) (replyBoolean : BooleanInterface policy (reply external)) :
     evalMemory policy invalid external ρ s t (withWitness witnesses memoryBranches.processorSlot p)
       memoryBranches.rsp = policy.booleans.ofProp (rspStep policy external s t p) := by
-  simp only [evalMemory, memoryBranches, splitMemoryNext, memoryNext, Option.get,
+  simp only [evalMemory, memoryBranches, splitMemoryNext, memoryNext, memoryParts, splitMemorySpec, memorySpec, Option.get,
     Term.eval, Term.evalList, Term.evalClauses, withWitness,
     Bool.false_eq_true, ite_false, ite_true]
   erw [conjunction_value]
@@ -562,7 +610,7 @@ private theorem memory_req_denotation (policy : Tagged.Policy) (invalid : Tagged
     (sendBoolean : BooleanInterface policy (send external)) :
     evalMemory policy invalid external ρ s t (withWitness witnesses memoryBranches.processorSlot p)
       memoryBranches.req = policy.booleans.ofProp (reqStep policy external addresses values s t p) := by
-  simp only [evalMemory, memoryBranches, splitMemoryNext, memoryNext, Option.get]
+  simp only [evalMemory, memoryBranches, splitMemoryNext, memoryNext, memoryParts, splitMemorySpec, memorySpec, Option.get]
   rw [eval_conjunction]
   · simp only [Term.evalList, eval_exists_name, List.forall_mem_cons, List.not_mem_nil,
       false_implies, Booleans.holds_ofProp]
@@ -590,8 +638,8 @@ private theorem memory_next_denotation (policy : Tagged.Policy) (invalid : Tagge
     (sendBoolean : BooleanInterface policy (send external))
     (replyBoolean : BooleanInterface policy (reply external)) :
     (Predicate.data memoryNext).toAction (interpretation policy invalid external) ρ s t ↔
-      ∃ p, processes.mem p ∧
-        (reqStep policy external addresses values s t p ∨ doStep policy ρ s t p ∨ rspStep policy external s t p) := by
+      memoryINext policy external ρ processes addresses values s t := by
+  unfold memoryINext
   let witnesses : Nat → V := fun _ => .set (SetData.enum [])
   change policy.booleans.holds (evalMemory policy invalid external ρ s t witnesses memoryNext.term) ↔ _
   have shape : memoryNext.term = .bounded rfl (.quant .exists)
@@ -614,11 +662,256 @@ private theorem memory_next_denotation (policy : Tagged.Policy) (invalid : Tagge
     sendBoolean, memory_do_denotation, memory_rsp_denotation policy invalid external ρ s t witnesses p replyBoolean,
     or_ofProp, Booleans.holds_ofProp, or_assoc]
 
+private theorem memory_bracket_denotation (policy : Tagged.Policy) (invalid : Tagged.CollectionPolicy)
+    (external : ExternalInterpretation V signature) (ρ : RigidEnv V) (s t : S)
+    (processes addresses values : SetData.{0}) (proc : ρ (interfaceConstant 3) = .set processes)
+    (adr : ρ (interfaceConstant 4) = .set addresses) (val : ρ (interfaceConstant 5) = .set values)
+    (sendBoolean : BooleanInterface policy (send external))
+    (replyBoolean : BooleanInterface policy (reply external)) :
+    ((Predicate.data memoryNext).toAction (interpretation policy invalid external) ρ).bracket
+        (memoryObservations.eval (interpretation policy invalid external) ρ) s t ↔
+      memoryINext policy external ρ processes addresses values s t ∨ observeMemory t = observeMemory s := by
+  change ((Predicate.data memoryNext).toAction (interpretation policy invalid external) ρ s t ∨
+    observeMemory t = observeMemory s) ↔ _
+  rw [memory_next_denotation policy invalid external ρ s t processes addresses values proc adr val
+    sendBoolean replyBoolean]
+
+private noncomputable def memoryBehavior (policy : Tagged.Policy) (invalid : Tagged.CollectionPolicy)
+    (external : ExternalInterpretation V signature) (ρ : RigidEnv V)
+    (processes addresses values : SetData.{0}) (τ : Behavior MemoryState) : Prop :=
+  memoryInitialized policy invalid ρ (readMemory (τ 0)) ∧ ∀ n,
+    memoryINext policy external ρ processes addresses values (readMemory (τ n)) (readMemory (τ (n + 1))) ∨
+      observeMemory (readMemory (τ (n + 1))) = observeMemory (readMemory (τ n))
+
+private theorem memory_spec_denotation (policy : Tagged.Policy) (invalid : Tagged.CollectionPolicy)
+    (external : ExternalInterpretation V signature) (ρ : RigidEnv V) (σ : Behavior S)
+    (processes addresses values : SetData.{0}) (proc : ρ (interfaceConstant 3) = .set processes)
+    (adr : ρ (interfaceConstant 4) = .set addresses) (val : ρ (interfaceConstant 5) = .set values)
+    (sendBoolean : BooleanInterface policy (send external))
+    (replyBoolean : BooleanInterface policy (reply external)) :
+    (memorySpec.toFormula (interpretation policy invalid external) ρ).Sat σ ↔
+      hide (hide (hide (memoryBehavior policy invalid external ρ processes addresses values))) σ := by
+  change (Formula.existsFlex (.existsFlex (.existsFlex _))).Sat σ ↔ _
+  rw [Formula.sat_existsFlex]
+  apply hide_congr
+  intro mem
+  rw [Formula.sat_existsFlex]
+  apply hide_congr
+  intro ctl
+  rw [Formula.sat_existsFlex]
+  apply hide_congr
+  intro τ
+  let I := interpretation policy invalid external
+  change (memoryInitPredicate.toAction I ρ (readMemory (τ 0)) (readMemory (τ 0)) ∧ ∀ n, 0 ≤ n →
+    ((Predicate.data memoryNext).toAction I ρ).bracket (memoryObservations.eval I ρ)
+      (readMemory (τ n)) (readMemory (τ (n + 1)))) ↔ _
+  simp only [memoryBehavior, Nat.zero_le, true_implies]
+  exact and_congr (memory_init_state_denotation policy invalid external ρ _) (forall_congr' fun n =>
+    memory_bracket_denotation policy invalid external ρ (readMemory (τ n)) (readMemory (τ (n + 1)))
+      processes addresses values proc adr val sendBoolean replyBoolean)
+
+private theorem hide_memory_iff (p : Behavior MemoryState → Prop) (σ : Behavior S) :
+    hide (hide (hide p)) σ ↔ ∃ τ, StutterEquiv σ (τ.map fun s => s.1.1.1) ∧ p τ := by
+  constructor
+  · rintro ⟨mem, hmem, ctl, hctl, τ, hbuf, hτ⟩
+    exact ⟨τ, hmem.trans ((hctl.map Prod.fst).trans (hbuf.map fun s : (S × V) × V => s.1.1)), hτ⟩
+  · rintro ⟨τ, hσ, hτ⟩
+    let mem : Behavior (S × V) := τ.map fun s => s.1.1
+    exact ⟨mem, hσ, τ.map Prod.fst, StutterEquiv.refl _, τ, StutterEquiv.refl _, hτ⟩
+
+private theorem memory_spec_trace_denotation (policy : Tagged.Policy) (invalid : Tagged.CollectionPolicy)
+    (external : ExternalInterpretation V signature) (ρ : RigidEnv V) (σ : Behavior S)
+    (processes addresses values : SetData.{0}) (proc : ρ (interfaceConstant 3) = .set processes)
+    (adr : ρ (interfaceConstant 4) = .set addresses) (val : ρ (interfaceConstant 5) = .set values)
+    (sendBoolean : BooleanInterface policy (send external))
+    (replyBoolean : BooleanInterface policy (reply external)) :
+    (memorySpec.toFormula (interpretation policy invalid external) ρ).Sat σ ↔
+      ∃ τ : Behavior MemoryState, StutterEquiv σ (τ.map fun s => s.1.1.1) ∧
+        memoryBehavior policy invalid external ρ processes addresses values τ :=
+  (memory_spec_denotation policy invalid external ρ σ processes addresses values proc adr val
+    sendBoolean replyBoolean).trans (hide_memory_iff _ σ)
+
+private theorem memory_behavior_stutter (policy : Tagged.Policy) (invalid : Tagged.CollectionPolicy)
+    (external : ExternalInterpretation V signature) (ρ : RigidEnv V) (processes addresses values : SetData.{0}) :
+    StutterInvariant (memoryBehavior policy invalid external ρ processes addresses values) := by
+  let body : Formula MemoryState := .conj
+    (.state fun s => memoryInitialized policy invalid ρ (readMemory s))
+    (.alwaysBracket (fun s t => memoryINext policy external ρ processes addresses values (readMemory s) (readMemory t))
+      (observeMemory ∘ readMemory))
+  intro τ υ h
+  simpa only [body, Formula.Sat, Formula.Holds, Nat.zero_le, true_implies, Action.bracket, Action.unchanged,
+    Action.prime, Action.current, Function.comp_apply, memoryBehavior] using body.sat_stutterInvariant h
+
+private theorem memory_behavior_congr (policy : Tagged.Policy) (invalid : Tagged.CollectionPolicy)
+    (external : ExternalInterpretation V signature) (ρ : RigidEnv V) (processes addresses values : SetData.{0})
+    (τ υ : Behavior MemoryState) (h : ∀ n, observeMemory (readMemory (τ n)) = observeMemory (readMemory (υ n))) :
+    memoryBehavior policy invalid external ρ processes addresses values τ ↔
+      memoryBehavior policy invalid external ρ processes addresses values υ := by
+  have coordinates (n : Nat) :
+      readMemory (τ n) memInt = readMemory (υ n) memInt ∧
+      readMemory (τ n) (memoryCoordinate 0) = readMemory (υ n) (memoryCoordinate 0) ∧
+      readMemory (τ n) (memoryCoordinate 1) = readMemory (υ n) (memoryCoordinate 1) ∧
+      readMemory (τ n) (memoryCoordinate 2) = readMemory (υ n) (memoryCoordinate 2) := by
+    simpa only [observeMemory, List.cons.injEq, and_true] using h n
+  obtain ⟨hInt, hMem, hCtl, hBuf⟩ := coordinates 0
+  refine and_congr (by simp only [memoryInitialized, hInt, hMem, hCtl, hBuf]) (forall_congr' fun n => ?_)
+  obtain ⟨hInt, hMem, hCtl, hBuf⟩ := coordinates n
+  obtain ⟨hInt', hMem', hCtl', hBuf'⟩ := coordinates (n + 1)
+  simp only [memoryINext, reqStep, doStep, rspStep]
+  rw [hBuf]
+  simp only [hInt, hMem, hCtl, hInt', hMem', hCtl', hBuf', h]
+
+private theorem memory_spec_visible_denotation (policy : Tagged.Policy) (invalid : Tagged.CollectionPolicy)
+    (external : ExternalInterpretation V signature) (ρ : RigidEnv V) (σ : Behavior S)
+    (processes addresses values : SetData.{0}) (proc : ρ (interfaceConstant 3) = .set processes)
+    (adr : ρ (interfaceConstant 4) = .set addresses) (val : ρ (interfaceConstant 5) = .set values)
+    (sendBoolean : BooleanInterface policy (send external))
+    (replyBoolean : BooleanInterface policy (reply external)) :
+    (memorySpec.toFormula (interpretation policy invalid external) ρ).Sat σ ↔
+      ∃ τ : Behavior MemoryState, StutterEquiv (σ.map (· memInt)) (τ.map fun s => s.1.1.1 memInt) ∧
+        memoryBehavior policy invalid external ρ processes addresses values τ := by
+  rw [memory_spec_trace_denotation policy invalid external ρ σ processes addresses values proc adr val
+    sendBoolean replyBoolean]
+  constructor
+  · rintro ⟨τ, hσ, hτ⟩
+    exact ⟨τ, hσ.map (· memInt), hτ⟩
+  · rintro ⟨τ, ⟨r, t, agrees⟩, hτ⟩
+    let lifted : Behavior MemoryState := fun n =>
+      let s := τ.retime t n
+      (((σ.retime r n, s.1.1.2), s.1.2), s.2)
+    refine ⟨lifted, StutterEquiv.retime σ r, ?_⟩
+    apply (memory_behavior_congr policy invalid external ρ processes addresses values (τ.retime t) lifted ?_).mp
+    · exact (memory_behavior_stutter policy invalid external ρ processes addresses values
+        (StutterEquiv.retime τ t)).mp hτ
+    · intro n
+      have hn : (σ.retime r n) memInt = (τ.retime t n).1.1.1 memInt := congrFun agrees n
+      simp [observeMemory, lifted, readMemory, extendState, memoryCoordinate, memInt, hn]
+
+private noncomputable def controllerStates : SetData.{0} :=
+  SetData.enum [.string "rdy", .string "busy", .string "done"]
+
+private noncomputable def bufferRange (policy : Tagged.Policy) (ρ : RigidEnv V)
+    (addresses values : SetData.{0}) : SetData.{0} :=
+  (((readRequests addresses).union (writeRequests addresses values)).union values).union
+    (SetData.enum [policy.choice.choose (fun v => ¬v.mem (ρ (interfaceConstant 5)))])
+
+private def memoryTypeInvariant (policy : Tagged.Policy) (ρ : RigidEnv V)
+    (processes addresses values : SetData.{0}) (mem ctl buf : V) : Prop :=
+  (addresses.functionSet values).mem mem ∧
+  (processes.functionSet controllerStates).mem ctl ∧
+  (processes.functionSet (bufferRange policy ρ addresses values)).mem buf
+
+private def internalMemoryCoordinate (i : Nat) : BindingId :=
+  .declared ⟨"InternalMemory", [.unit 0, .member i]⟩
+
+private theorem memory_type_invariant_denotation (policy : Tagged.Policy) (invalid : Tagged.CollectionPolicy)
+    (external : ExternalInterpretation V signature) (ρ : RigidEnv V) (s : S)
+    (processes addresses values : SetData.{0}) (proc : ρ (interfaceConstant 3) = .set processes)
+    (adr : ρ (interfaceConstant 4) = .set addresses) (val : ρ (interfaceConstant 5) = .set values) :
+    internalMemoryInvariant.toStatePred (interpretation policy invalid external) ρ s ↔
+      memoryTypeInvariant policy ρ processes addresses values
+        (s (internalMemoryCoordinate 0)) (s (internalMemoryCoordinate 1)) (s (internalMemoryCoordinate 2)) := by
+  simp only [internalMemoryInvariant, Predicate.toStatePred, Predicate.toAction, Predicate.actionWith,
+    Predicate.actionIn, Predicate.evalIn, Predicate.evalListIn, ScopedExpr.eval, Term.eval, Term.evalList,
+    Term.evalFields, interpretation, Bool.false_eq_true, eq_self, ite_false, ite_true]
+  erw [conjunction_value]
+  · simp [memoryTypeInvariant, controllerStates, bufferRange, readRequests, writeRequests, internalMemoryCoordinate,
+      Booleans.holds_ofProp, Operations.base, Operations.collection, Tagged.Policy.collectionOperations,
+      Tagged.Policy.operations, Value.recordSet, Value.checkRecordSetFields, Value.decodeRecordSetBounds,
+      Except.map, withWitness, proc, adr, val]
+  · simp [Booleans.isBoolean_ofProp]
+
+private theorem constant_in_function_set (domain range : SetData.{0}) (value : V) (h : range.mem value) :
+    (domain.functionSet range).mem (.function (Graph.ofFn domain fun _ => value)) := by
+  refine SetData.mem_functionSet.mpr ⟨_, rfl, Graph.domain_ofFn _ _, fun x y hxy => ?_⟩
+  exact (Graph.relates_ofFn.mp hxy).2 ▸ h
+
+private theorem memory_init_type_invariant (policy : Tagged.Policy) (invalid : Tagged.CollectionPolicy)
+    (ρ : RigidEnv V) (s : S) (processes addresses values : SetData.{0})
+    (proc : ρ (interfaceConstant 3) = .set processes)
+    (adr : ρ (interfaceConstant 4) = .set addresses) (val : ρ (interfaceConstant 5) = .set values)
+    (init : memoryInitialized policy invalid ρ s) :
+    memoryTypeInvariant policy ρ processes addresses values
+      (s (memoryCoordinate 0)) (s (memoryCoordinate 1)) (s (memoryCoordinate 2)) := by
+  obtain ⟨hMem, hCtl, hBuf, _⟩ := init
+  refine ⟨?_, ?_, ?_⟩
+  · simpa [Tagged.Policy.collectionOperations, adr, val] using hMem
+  · rw [hCtl]
+    simp only [Tagged.Policy.collectionOperations, proc, Value.asSet_set]
+    exact constant_in_function_set _ _ _ (by simp [controllerStates, SetData.mem_enum])
+  · rw [hBuf]
+    simp only [Tagged.Policy.collectionOperations, proc, Value.asSet_set]
+    exact constant_in_function_set _ _ _ (by simp [bufferRange, SetData.mem_union, SetData.mem_enum])
+
+private theorem memory_stutter_type_invariant (policy : Tagged.Policy) (ρ : RigidEnv V) (s t : S)
+    (processes addresses values : SetData.{0}) (h : observeMemory t = observeMemory s) :
+    memoryTypeInvariant policy ρ processes addresses values
+        (s (memoryCoordinate 0)) (s (memoryCoordinate 1)) (s (memoryCoordinate 2)) →
+      memoryTypeInvariant policy ρ processes addresses values
+        (t (memoryCoordinate 0)) (t (memoryCoordinate 1)) (t (memoryCoordinate 2)) := by
+  simp only [observeMemory, List.cons.injEq, and_true] at h
+  rw [h.2.1, h.2.2.1, h.2.2.2]
+  exact id
+
+private theorem update_in_function_set (policy : Unspecified.{0}) (domain range : SetData.{0}) (f key value : V)
+    (functionTyped : (domain.functionSet range).mem f) (valueTyped : range.mem value) :
+    (domain.functionSet range).mem (Value.update policy f key value) := by
+  obtain ⟨g, rfl, hDomain, hRange⟩ := SetData.mem_functionSet.mp functionTyped
+  by_cases hKey : g.domain.mem key
+  · rw [Value.update_function]
+    refine SetData.mem_functionSet.mpr ⟨_, rfl, (Graph.domain_update _ _ _).trans hDomain, ?_⟩
+    intro x y updated
+    have lookup := Graph.lookup_eq_some.mpr updated
+    by_cases same : x = key
+    · subst x
+      rw [Graph.lookup_update hKey] at lookup
+      exact (Option.some.inj lookup) ▸ valueTyped
+    · rw [Graph.lookup_update_other same] at lookup
+      exact hRange _ _ (Graph.lookup_eq_some.mp lookup)
+  · rw [Value.update_missing policy hKey]
+    exact functionTyped
+
+private theorem memory_req_type_invariant (policy : Tagged.Policy) (external : ExternalInterpretation V signature)
+    (ρ : RigidEnv V) (s t : S) (processes addresses values : SetData.{0}) (p : V)
+    (typed : memoryTypeInvariant policy ρ processes addresses values
+      (s (memoryCoordinate 0)) (s (memoryCoordinate 1)) (s (memoryCoordinate 2)))
+    (step : reqStep policy external addresses values s t p) :
+    memoryTypeInvariant policy ρ processes addresses values
+      (t (memoryCoordinate 0)) (t (memoryCoordinate 1)) (t (memoryCoordinate 2)) := by
+  obtain ⟨_, ⟨request, hReq, _, hBuf, hCtl⟩, hMem⟩ := step
+  obtain ⟨memTyped, ctlTyped, bufTyped⟩ := typed
+  have requestTyped : (bufferRange policy ρ addresses values).mem request := by
+    simp only [bufferRange, SetData.mem_union]
+    exact Or.inl (Or.inl hReq)
+  unfold memoryTypeInvariant
+  rw [hMem, hCtl, hBuf]
+  exact ⟨memTyped, update_in_function_set _ _ _ _ _ _ ctlTyped (by simp [controllerStates, SetData.mem_enum]),
+    update_in_function_set _ _ _ _ _ _ bufTyped requestTyped⟩
+
+private theorem memory_rsp_type_invariant (policy : Tagged.Policy) (external : ExternalInterpretation V signature)
+    (ρ : RigidEnv V) (s t : S) (processes addresses values : SetData.{0}) (p : V)
+    (typed : memoryTypeInvariant policy ρ processes addresses values
+      (s (memoryCoordinate 0)) (s (memoryCoordinate 1)) (s (memoryCoordinate 2)))
+    (step : rspStep policy external s t p) :
+    memoryTypeInvariant policy ρ processes addresses values
+      (t (memoryCoordinate 0)) (t (memoryCoordinate 1)) (t (memoryCoordinate 2)) := by
+  obtain ⟨_, _, hCtl, unchanged⟩ := step
+  have tuple := Graph.tuple_injective (Value.function_injective unchanged)
+  simp only [List.cons.injEq, and_true] at tuple
+  obtain ⟨memTyped, ctlTyped, bufTyped⟩ := typed
+  unfold memoryTypeInvariant
+  rw [tuple.1, hCtl, tuple.2]
+  exact ⟨memTyped, update_in_function_set _ _ _ _ _ _ ctlTyped (by simp [controllerStates, SetData.mem_enum]), bufTyped⟩
+
 open Lean in
 run_cmd do
   let declarations := [``scope_denotation, ``scalar_denotation, ``union_scope_denotation,
     ``memory_init_denotation, ``memory_request_mem, ``memory_req_denotation, ``memory_do_denotation,
-    ``memory_rsp_denotation, ``memory_next_denotation, ``Booleans.isBoolean_ofProp, ``lowerFormula, ``SetData.mem_union,
+    ``memory_rsp_denotation, ``memory_next_denotation, ``memory_init_state_denotation,
+    ``memory_bracket_denotation, ``memory_spec_denotation, ``memory_spec_trace_denotation, ``memory_spec_visible_denotation,
+    ``memory_type_invariant_denotation, ``memory_init_type_invariant, ``memory_stutter_type_invariant,
+    ``memory_req_type_invariant, ``memory_rsp_type_invariant,
+    ``Booleans.isBoolean_ofProp, ``lowerFormula, ``SetData.mem_union,
     ``Tagged.Policy.setUnion_set, ``Tagged.Policy.setUnion_of_asSet_none]
   let allowed := [``propext, ``Classical.choice, ``Quot.sound]
   for name in declarations do

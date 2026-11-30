@@ -32,6 +32,7 @@ def main():
         [
             lake, "build", "--wfail",
             "+Silmaril.Logic.Temporal.TLA.Surface.Parser.Defs",
+            "+Silmaril.Logic.Temporal.TLA.Data.Tagged.Collections.Thms",
             "+Silmaril.Logic.Temporal.TLA.DataElab.Collections.Tagged",
             "+Silmaril.Logic.Temporal.TLA.DataElab.Tagged.Thms",
             "+Silmaril.Logic.Temporal.TLA.DataElab.Temporal.Thms",
