@@ -20,6 +20,11 @@ open scoped RealInnerProductSpace
 @[simp] theorem toEuclidean_ofEuclidean (p : Euclidean3) : toEuclidean (ofEuclidean p) = p :=
   euclideanEquiv.apply_symm_apply p
 
+/-- Taking coordinates preserves the original mathlib Euclidean distance. -/
+@[simp] theorem distance_ofEuclidean (p q : Euclidean3) :
+    distance (ofEuclidean p) (ofEuclidean q) = dist p q := by
+  simp only [distance, toEuclidean_ofEuclidean]
+
 theorem dot_eq_inner (u v : Vec3 ℝ) : u.dot v = ⟪toEuclidean u, toEuclidean v⟫ := by
   rw [EuclideanSpace.inner_eq_star_dotProduct]
   exact dotProduct_comm u v
