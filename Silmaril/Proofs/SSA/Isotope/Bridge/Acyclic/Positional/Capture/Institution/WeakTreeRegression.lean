@@ -1,7 +1,7 @@
 module
 
 import Silmaril.SSA.Isotope.Bridge.Acyclic.Positional.Capture.Categorical.WeakTree.Thms
-import Silmaril.SSA.Isotope.Bridge.Acyclic.Positional.Capture.Institution.Readback.Thms
+import Silmaril.SSA.Isotope.Bridge.Acyclic.Positional.Capture.Institution.Semantic.FiniteExit.Thms
 
 /-! # Ranked and finite-exit satisfaction under a type- and effect-changing weak-tree reduct -/
 
@@ -10,6 +10,7 @@ namespace Silmaril.Isotope.Institution.Acyclic.Captured.WeakTreeRegression
 open CategoryTheory
 open Silmaril.Elgot.ITree (Tree vis vis_bind)
 open Silmaril.Logic.Institution (Inst)
+open Silmaril.SSA.LambdaRTL.Quotient (semSetoid)
 open LambdaSSA.Acyclic (FiniteExit)
 open LambdaSSA.Acyclic.Positional.Capture (Table)
 open LambdaSSA.Acyclic.Positional.Capture.WeakTree (rankedModel)
@@ -158,5 +159,40 @@ example :
       (finiteInstitution.I.obj target).Sat targetModel (mapFiniteExit rename.signatureMap nativeSentence) :=
   (sat_readbackFiniteExit_map rename.signatureMap targetModel nativeSentence).trans
     ((finiteExitRankedCorridor weakJ target.prim).sat targetModel (mapFiniteExit rename.signatureMap nativeSentence))
+
+private noncomputable abbrev rankedClasses : Inst.{2, 1, 1, 0, 2} :=
+  rankedSemanticInstitution.{1, 0, 0} weakJ
+
+private noncomputable abbrev finiteExitClasses : Inst.{2, 1, 1, 0, 2} :=
+  finiteExitSemanticInstitution.{1, 0, 0} weakJ
+
+private noncomputable abbrev classIso : rankedClasses.I ≅ finiteExitClasses.I :=
+  rankedFiniteExitSemanticNaturalIso.{1, 0, 0} weakJ
+
+private noncomputable def rankedClass : (rankedClasses.I.obj source).Sen :=
+  Quotient.mk (semSetoid (rankedRoom weakJ source.prim)) sentence
+
+private noncomputable def nativeClass : (finiteExitClasses.I.obj source).Sen :=
+  Quotient.mk (semSetoid (finiteExitRoom weakJ source.prim)) nativeSentence
+
+example : ((classIso.inv.app source).sen ((classIso.hom.app source).sen rankedClass)) = rankedClass :=
+  congrArg (fun c => c.sen rankedClass) ((classIso.app source).hom_inv_id)
+
+-- A direct branch equation outside the exact image returns to its original class.
+example : ((classIso.hom.app source).sen ((classIso.inv.app source).sen nativeClass)) = nativeClass :=
+  congrArg (fun c => c.sen nativeClass) ((classIso.app source).inv_hom_id)
+
+-- Readback commutes with the nonidentity signature map on the native branch class.
+example : (classIso.inv.app target).sen ((finiteExitClasses.I.map rename).sen nativeClass) =
+    (rankedClasses.I.map rename).sen ((classIso.inv.app source).sen nativeClass) :=
+  congrArg (fun c => c.sen nativeClass) (classIso.inv.naturality rename)
+
+-- Both quotient corridors keep the existing models. Satisfaction of the
+-- mapped readback uses the actual event interpreter and its signature reduct.
+example : (rankedClasses.I.obj target).Sat targetModel
+      ((classIso.inv.app target).sen ((finiteExitClasses.I.map rename).sen nativeClass)) ↔
+    (finiteExitRoom weakJ source.prim).Sat ((finiteExitClasses.I.map rename).mod.obj targetModel) nativeSentence :=
+  ((classIso.inv.app target).sat targetModel ((finiteExitClasses.I.map rename).sen nativeClass)).trans
+    ((finiteExitClasses.I.map rename).sat targetModel nativeClass)
 
 end Silmaril.Isotope.Institution.Acyclic.Captured.WeakTreeRegression

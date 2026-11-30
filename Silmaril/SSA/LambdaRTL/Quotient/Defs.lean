@@ -33,9 +33,14 @@ def Room.quot (R : Room.{w, m₁, m₂}) : Room.{w, m₁, m₂} where
   Mod := R.Mod
   Sat M := Quotient.lift (R.Sat M) (fun _ _ h => propext (h M))
 
+/-- A corridor transports semantic equivalence by evaluating at its model reduct. -/
+theorem Corridor.respects_semSetoid {R₁ R₂ : Room.{w, m₁, m₂}} (c : R₁ ⟶ R₂)
+    {φ ψ : R₁.Sen} (h : (semSetoid R₁).r φ ψ) : (semSetoid R₂).r (c.sen φ) (c.sen ψ) :=
+  fun M => (c.sat M φ).trans ((h (c.mod.obj M)).trans (c.sat M ψ).symm)
+
 /-- Corridors descend to the quotients. -/
 def Corridor.quot {R₁ R₂ : Room.{w, m₁, m₂}} (c : R₁ ⟶ R₂) : Room.quot R₁ ⟶ Room.quot R₂ :=
-  ⟨Quotient.map c.sen (fun φ ψ h M => (c.sat M φ).trans ((h _).trans (c.sat M ψ).symm)),
+  ⟨Quotient.map c.sen (fun _ _ h => Corridor.respects_semSetoid c h),
     c.mod, fun M q => by
       induction q using Quotient.ind with
       | _ φ => exact c.sat M φ⟩

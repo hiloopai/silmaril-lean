@@ -2446,12 +2446,24 @@ The continuation cannot jump back to its own label.
   concerns the structured `FiniteExit` datatype. Reflection of arbitrary
   target typing and completeness for general CFGs remain open here. The
   exact SSA packing comparison (`encodeFiniteExitNatural`), validated
-  LetCase and grammar comparisons, and `rankedSemanticInstitution` still
-  use the small specialization.
+  LetCase and grammar comparisons still use the small specialization.
+
+  `rankedFiniteExitSemanticNaturalIso` gives inverse natural corridors
+  between the ranked and native finite-exit semantic institutions,
+  including at weak-tree universes. The existing `semSetoid` identifies
+  sentences when they agree on satisfaction in every coherent model at
+  their signature. This relation concerns truth of equations and permits
+  different interfaces. A signature map preserves it by evaluating in
+  each target model's coherent reduct. With central unit, both round
+  trips preserve the individual arrows and therefore give inverse maps
+  on classes. The direct branch obstruction still rules out a section
+  on exact sentences. These are model-relative sentence quotients and
+  give no completeness theorem for a rewrite system.
   [Weak-tree arrow of a table](../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Categorical/WeakTree/Thms.lean) ·
   [From the φ source to the arrow](../../Silmaril/SSA/Isotope/Bridge/NamedFlat/Phi/SourceCategorical/Thms.lean) ·
   [Both diamonds](../../Silmaril/Proofs/SSA/Isotope/Bridge/NamedFlat/Phi/SourceSemanticsRegression.lean) ·
   [Exact image and native readback](../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Institution/Readback/Thms.lean) ·
+  [Semantic quotient comparison](../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Institution/Semantic/FiniteExit/Thms.lean) ·
   [Ranked weak-tree institution regression](../../Silmaril/Proofs/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Institution/WeakTreeRegression.lean)
 - At fixed source syntax, value context, and exits, lifting all target
   denotation witnesses up to equality of transported arrows is equivalent
