@@ -18,5 +18,10 @@
     "source": "Byte range [0, 2622) of the pinned events entry",
     "bytes": 2622,
     "sha256": "93c94e4ace959f42827122b923d6c1baac81160b9164878cad2b3dc95071ce79"
+  },
+  "firstSwitchManifest": {
+    "url": "https://raw.githubusercontent.com/hiloopai/silmaril-lean/3c32f035337e055ba24a0327b8a4f9ee8a9e6644/tools/milawa-bootstrap/reference.tsv",
+    "bytes": 606389,
+    "sha256": "e319c8c7d3b694265af045a53677f179e843fd412f7c32f5d641d050ae9bc499"
   }
 }

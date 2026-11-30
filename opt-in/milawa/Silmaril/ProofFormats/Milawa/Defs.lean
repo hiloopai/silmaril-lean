@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Logic.Milawa.Defs
 public import Silmaril.Formats.SExp.CommonLisp.Defs
+public import Std.Data.HashMap.Basic
 
 /-!
 # Milawa inline event reader
@@ -38,6 +39,10 @@ private def labelToken (input : List Char) : Step Atom Unit (List Char) :=
   | some id, '#' :: rest => .token (.atom (.reference id)) rest
   | _, _ => .error
 
+private def adjacentLetters : List Char → Bool
+  | a :: b :: rest => (a.isAlpha && b.isAlpha) || adjacentLetters (b :: rest)
+  | _ => false
+
 private def step (input : List Char) : Step Atom Unit (List Char) :=
   match CommonLisp.skip input with
   | none => .error
@@ -46,42 +51,110 @@ private def step (input : List Char) : Step Atom Unit (List Char) :=
   | some (c :: rest) =>
     match CommonLisp.dispatch c rest with
     | .token t tail => .token (ordinaryToken t) tail
-    | .error => .error
+    | .error =>
+      -- The common lexer rejects a superset of potential numbers. Adjacent letters
+      -- rule out that classification for source names such as 1CDR.
+      let (token, tail) := takeToken (fun ch => !CommonLisp.terminates ch) (c :: rest)
+      if token.all CommonLisp.potChar && token.any Char.isDigit && adjacentLetters token then
+        .token (.atom (.ordinary (.symbol (String.ofList (token.map Char.toUpper))))) tail
+      else .error
     | .eof => .eof
 
-private def lexer : Lexer Atom Unit (List Char) := ⟨step, List.length⟩
+private structure Input where
+  remaining : List Char
+  budget : Nat
 
-private abbrev Labels := List (Nat × Object)
+private def inputFromString (text : String) : Input :=
+  ⟨text.toList, text.length⟩
 
-private def resolve (labels : Labels) : SExp2 Atom → Except String (Object × Labels)
+-- A decimal label or any other token consumes at least one character. A token budget seeded
+-- by the input length avoids rescanning the whole remaining stream on every lexer step.
+private def lexer : Lexer Atom Unit Input := ⟨fun input =>
+  match step input.remaining with
+  | .token token tail => .token token ⟨tail, input.budget - 1⟩
+  | .error => .error
+  | .eof => .eof, Input.budget⟩
+
+private abbrev Labels := Std.HashMap Nat Object
+
+private def resolve (allowRuntimeName : Bool) (labels : Labels) : SExp2 Atom → Except String (Object × Labels)
   | .nil => pure (.nil, labels)
   | .atom (.ordinary (.symbol name)) => pure (.symbol name, labels)
+  | .atom (.ordinary (.qualified "CL-USER" "FUNCALL" true)) =>
+    if allowRuntimeName then pure (.symbol "CL-USER::FUNCALL", labels)
+    else throw "unsupported Milawa object or reader form"
   | .atom (.ordinary (.rational q)) =>
     if q.isInt && q.num >= 0 then pure (.nat q.num.toNat, labels)
     else throw "expected a natural number"
   | .atom (.reference id) => do
-    let some object := labels.lookup id | throw s!"undefined numeric label {id}"
+    let some object := labels[id]? | throw s!"undefined numeric label {id}"
     pure (object, labels)
   | .cons (.atom (.label id)) (.cons body .nil) => do
-    if (labels.lookup id).isSome then throw s!"duplicate numeric label {id}"
-    let (object, labels') ← resolve labels body
-    if (labels'.lookup id).isSome then throw s!"duplicate numeric label {id}"
-    pure (object, (id, object) :: labels')
+    if (labels[id]?).isSome then throw s!"duplicate numeric label {id}"
+    let (object, labels') ← resolve allowRuntimeName labels body
+    if (labels'[id]?).isSome then throw s!"duplicate numeric label {id}"
+    pure (object, labels'.insert id object)
   | .cons left right => do
-    let (car, labels') ← resolve labels left
-    let (cdr, labels'') ← resolve labels' right
+    let (car, labels') ← resolve allowRuntimeName labels left
+    let (cdr, labels'') ← resolve allowRuntimeName labels' right
     pure (.cons car cdr, labels'')
   | .atom _ => throw "unsupported Milawa object or reader form"
 
 /-- Read one complete object, with a fresh sharing-label context. -/
 def readObject (text : String) : Except String Object := do
-  let some raw := SExpReader.read lexer text.toList | throw "invalid Milawa object syntax"
-  return (← resolve [] raw).1
+  let some raw := SExpReader.read lexer (inputFromString text) | throw "invalid Milawa object syntax"
+  return (← resolve false {} raw).1
 
 /-- Read the leading datum with a fresh label context. Subsequent source text is ignored. -/
-def readLeadingObject (text : String) : Except String Object := do
-  let some (raw, _) := SExpReader.readPrefix lexer text.toList | throw "invalid leading Milawa datum"
-  return (← resolve [] raw).1
+def readLeadingObject (text : String) (allowRuntimeName : Bool := false) : Except String Object := do
+  let some (raw, _) := SExpReader.readPrefix lexer (inputFromString text) | throw "invalid leading Milawa datum"
+  return (← resolve allowRuntimeName {} raw).1
+
+/-- Inline streams share numeric labels across events. -/
+structure InlineCursor where
+  remaining : List Char
+  budget : Nat
+  labels : Std.HashMap Nat Object
+
+def openInline (text : String) : Except String InlineCursor :=
+  match lexer.next (inputFromString text) with
+  | .token (.open none () true) input => pure ⟨input.remaining, input.budget, {}⟩
+  | _ => throw "expected the outer event list"
+
+def InlineCursor.next (cursor : InlineCursor) : Except String (Object × InlineCursor) := do
+  let some (raw, tail) := SExpReader.readPrefix lexer ⟨cursor.remaining, cursor.budget⟩
+    | throw "invalid or missing event syntax"
+  let (event, labels) ← resolve false cursor.labels raw
+  return (event, ⟨tail.remaining, tail.budget, labels⟩)
+
+def InlineCursor.atEnd (cursor : InlineCursor) : Bool :=
+  match lexer.next ⟨cursor.remaining, cursor.budget⟩ with
+  | .token (.close ()) tail =>
+    match lexer.next tail with
+    | .eof => true
+    | _ => false
+  | _ => false
+
+private def splitProofPath : SExp2 Atom → Except String (SExp2 Atom × String)
+  | .cons (.atom (.ordinary (.string path))) .nil => pure (.nil, path)
+  | .cons head rest => do
+    let (rest, path) ← splitProofPath rest
+    return (.cons head rest, path)
+  | _ => throw "expected a final standalone proof path"
+
+/-- A standalone command's only string is its proof path. Proof files are read separately
+with their own numeric label scopes. -/
+def readStandaloneCommand (text : String) : Except String (Object × Option String) := do
+  let some raw := SExpReader.read lexer (inputFromString text)
+    | throw "invalid standalone command syntax"
+  match raw with
+  | .cons (.atom (.ordinary (.symbol tag))) _ =>
+    if tag = "VERIFY" || tag = "DEFINE" then
+      let (header, path) ← splitProofPath raw
+      return ((← resolve false {} header).1, some path)
+    else
+      return ((← resolve false {} raw).1, none)
+  | _ => throw "invalid standalone command"
 
 /-- Decode a proper alist of dotted symbol and natural-number entries. -/
 def decodeArities : Object → Except String ArityTable
@@ -192,7 +265,7 @@ mutual
     | .cons subproofs (.cons extras (.symbol "NIL")) => return (← decodeAppealList subproofs, extras)
     | _ => throw "invalid appeal subproof and extras fields"
 
-  private def decodeAppealList : Object → Except String (List Appeal)
+  def decodeAppealList : Object → Except String (List Appeal)
     | .symbol "NIL" => pure []
     | .cons first rest => return (← decodeAppeal first) :: (← decodeAppealList rest)
     | _ => throw "improper subproof list"
@@ -205,17 +278,14 @@ def decodeEvent : Object → Except String VerifyEvent
   | .cons (.symbol tag) _ => throw s!"unsupported event {tag}"
   | _ => throw "invalid event"
 
-private def prefixEvents (labels : Labels) (input : List Char) : Nat → Except String (List VerifyEvent)
+private def prefixEvents (cursor : InlineCursor) : Nat → Except String (List VerifyEvent)
   | 0 => pure []
   | count + 1 => do
-    let some (raw, tail) := SExpReader.readPrefix lexer input | throw "invalid or missing event syntax"
-    let (event, labels') ← resolve labels raw
-    return (← decodeEvent event) :: (← prefixEvents labels' tail count)
+    let (event, next) ← cursor.next
+    return (← decodeEvent event) :: (← prefixEvents next count)
 
 /-- Read the requested prefix of an inline event list. The suffix is left outside the profile. -/
-def readPrefix (count : Nat) (text : String) : Except String (List VerifyEvent) :=
-  match lexer.next text.toList with
-  | .token (.open none () true) input => prefixEvents [] input count
-  | _ => throw "expected the outer event list"
+def readPrefix (count : Nat) (text : String) : Except String (List VerifyEvent) := do
+  prefixEvents (← openInline text) count
 
 end Silmaril.Milawa.Wire

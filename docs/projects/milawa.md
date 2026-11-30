@@ -5,6 +5,7 @@ checker and checks the first two VERIFY events in a publicly mirrored inline pro
 The Lean checker reads both original appeals, including the subappeals and substitutions.
 It adds a theorem to the context only after its appeal checks and its conclusion equals
 the event’s announced formula. The second appeal uses the theorem established by the first.
+The optional history driver also checks sequential Level 1 event admission.
 
 ## Pins and licenses
 
@@ -93,9 +94,8 @@ has 32 and adds theorem lookup. These are counts by shared cons identity in the 
 reader, including the root. The checker has cases for all 12 standalone dispatch methods in its proper-list,
 translated-term profile. Both original appeals use the same replay context, with base evaluation
 and induction disabled.
-The inline reader accepts VERIFY only. DEFINE (including measure proofs), SKOLEM, SWITCH,
-FINISH, historical PRINT and EVAL, and unknown events are rejected if encountered in the
-requested prefix. The replay stops before the first `DEFINE`, event 3.
+The original two-appeal command uses a VERIFY-only reader and stops before event 3.
+The separate history command checks DEFINE and SKOLEM as well.
 [First proof builder][first] · [Second proof builder][second] · [Standalone event dispatch][events]
 
 ### Primitive evaluation and trust
@@ -195,13 +195,67 @@ whitelist, and the replay context still has no ordinal equations.
 [Independent HOL4 well-foundedness proof][ordinal-wf]
 
 The hash-verified 100-event mirror contains 90 `VERIFY` events and 10 `DEFINE` events.
-Traversing each proof’s subappeals and all definition termination proof lists with the
-pinned reader found no `INDUCTION` node. Replaying the first original induction needs a
-longer byte-pinned stream and checked reconstruction of its actual preceding context.
-That includes admitting earlier definitions with their ordered termination obligations
-and proving the relevant initial theory valid. The differential fixtures use
-authored appeal trees and explicit synthetic contexts.
-[Mirror][mirror] · [Source DEFINE admission][define-event]
+None of the checked proof trees in that mirror contains an `INDUCTION` node.
+The differential fixtures use authored appeal trees and explicit synthetic contexts.
+[Mirror][mirror]
+
+## Sequential Level 1 admission
+
+The history driver reads the pinned `milawa2.lsp` arity tables, the 52 literal initial
+axioms and four initial defining equations, and the 158 protected runtime entries.
+The seed has 15 arities and an empty theorem table. The full 56-formula theory is an
+explicit semantic assumption. Lean projects the literal source data and translates the
+four equation bodies. The source Lisp and its runtime definitions are inert input.
+[Seed arities and axioms][initial] · [Source runtime table][runtime-table]
+
+- **VERIFY** checks the announced formula and conclusion against the active arities
+  and previously checked state. Theorems are keyed by exact formula membership.
+- **DEFINE** translates the raw body and measure, checks distinct variable formals,
+  closure and arities, and grants the new arity during its termination checks. The
+  old axiom and theorem tables remain the premises for each supplied termination appeal.
+  The checker traverses the body in source order, recording the original arguments and
+  enclosing `IF` tests, including substitution of lambda actuals. Recursive definitions
+  require the ordinal proof followed by the exact ordered decrease proofs. A body with
+  no recursive calls requires an empty proof list. Successful admission adds the exact
+  equation and records the raw protected definition. Event 3 can add the arity of
+  `NOT` because its raw formals and body match the preinstalled implementation.
+- **SKOLEM** checks the body using the prior arities and protects the exact source
+  witness stub. It adds the source formula saying that if the body holds at some
+  bound value, it holds at the value returned by the witness function. The event
+  carries no appeal list. It has the same closure, distinctness and freshness discipline.
+  [Surface translation][surface-translation] · [Termination obligations][termination] ·
+  [DEFINE][define-event] · [SKOLEM][skolem-event]
+
+`DefineEvent.obligations_valid` proves validity of the checked termination
+formulas under a valid prior context and the compatible base and ordinal semantics.
+`Event.admit_valid` proves preservation in an interpretation of the prior context
+that realizes the assigned operation. For DEFINE, the interpretation’s function
+must evaluate to the body in its formal-argument valuation. For SKOLEM, the chosen
+value must make the body non-NIL whenever a witness exists for those arguments.
+The linkage conditions refer to the interpreting functions and the source bodies.
+Constructing recursive operations, conservative model extensions and a model of the
+full initial theory remain separate proof obligations.
+
+The `--admission` path checked all 100 available events in the pinned inline mirror.
+It admitted 10 definitions and checked 90 VERIFYs, reaching 25 arities, 65 axioms
+including defining equations, and 90 theorems. The reconstruction path takes a local
+`Proofs/` tree and pins the stage indexes and each used proof file using the manifest
+at #5772. It reads the original commands, uses a new label scope for every proof file,
+and projects the command the same way as the inline exporter, which removes the
+standalone inlining hint. A missing file, digest mismatch or checker failure stops the
+prefix. The report identifies the first blocked event and its command and proof hashes
+when those records are available. SWITCH belongs to the separate transition work.
+[Reconstruction and byte inventory][construction] · [Inline export][export]
+
+The reconstructed replay checked the first 350 events from the same seed, with 16
+DEFINEs and 334 VERIFYs. It first used induction at event 306 and first checked a
+nonempty termination proof list at event 316. The command digests include the
+original trailing newline.
+
+| Event | Command SHA-256 | Proof file and SHA-256 |
+| --- | --- | --- |
+| 306 VERIFY `BOOLEANP-OF-ORD<` | `a6fe63ab9001fdccbe3a90635ded75a87a213c9e59ce29a717de75b4a624c393` | `Proofs/utilities/thm-booleanp-of-ord_lt_.proof` · `2b58405b66b7eed329d598263b08f5039e75c6d5db13767a2c80e18ec456fbe8` |
+| 316 DEFINE `LEN` | `c1a3976d9d854f6a96d1d258527738ed783b7e6fe72ee724862dbdb7c2a68bb3` | `Proofs/utilities/admit-len.proofs` · `f8b83af0292596f952ac1b93ed1fed4aedf5f3e97aba96336461faca66830382` |
 
 ## Bootstrap coverage
 
@@ -271,6 +325,23 @@ python3 -I tools/milawa/replay.py --kernel milawa2.lsp --prefix initial-prefix.e
 The wrapper verifies the local prefix against its own byte count and digest. The direct
 Lean driver is available for inspecting inputs outside the wrapper’s provenance check.
 
+Check sequential admission with either of the two opt-in inputs. The second command
+takes a tree produced using the pinned reconstruction procedure and starts again at the
+first Utilities event. It runs the opt-in `milawa-admission` executable compiled from
+the same Lean driver. `--through` selects the last event to attempt, up to 4,611.
+
+```sh
+lake env lean -DautoImplicit=false -DwarningAsError=true tests/milawa/Admission.lean
+python3 -I tests/milawa/check_reconstruction.py
+python3 -I tools/milawa/replay.py --admission
+lake build --wfail milawa-admission
+python3 -I tools/milawa/replay.py --reconstructed /path/to/books/projects/milawa --through 350
+```
+
+Use `--kernel`, `--events` and `--manifest` to supply local copies of the pinned inputs.
+The tests cover malformed commands, ordering of termination proofs, protected names and
+preinstalled witnesses, theorem history, and stopping on missing or altered proof files.
+
 For the independent Level 1 comparison, use SBCL and a temporary directory. The shared
 authored fixtures exercise both verdicts for functional equality and base evaluation,
 and for beta reduction and instantiation over applied lambdas. The primitive fixtures cover
@@ -304,7 +375,7 @@ recognizer and proof checker. Both runners verify the specified verdicts. For
 )
 ```
 
-The five library modules live under `opt-in/milawa/Silmaril`. Use
+The opt-in modules live under `opt-in/milawa/Silmaril`. Use
 `Silmaril.Logic.Milawa.Thms` for the proof API and
 `Silmaril.ProofFormats.Milawa.Defs` for the reader. Declarations remain in
 `Silmaril.Milawa`. The Lake globs reserve the Milawa prefixes for the opt-in
@@ -368,6 +439,11 @@ imports the core definitions and Common Lisp reader.
 [standalone-ord]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/milawa.lsp#L215-L246
 [acl2-ord]: ../../Silmaril/Logic/ACL2/Ordinals/Thms.lean
 [define-event]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/milawa2.lsp#L1697-L1755
+[runtime-table]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/milawa2.lsp#L151-L218
+[surface-translation]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/milawa2.lsp#L1051-L1230
+[termination]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/milawa2.lsp#L1235-L1337
+[skolem-event]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/milawa2.lsp#L1757-L1811
+[construction]: https://github.com/hiloopai/silmaril-lean/blob/3c32f035337e055ba24a0327b8a4f9ee8a9e6644/docs/projects/milawa-first-switch.md
 [ordinal-definitions]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/ACL2/utilities/primitives.lisp#L1522-L1568
 [ordinal-initial]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/milawa2.lsp#L1578-L1609
 [ordinal-wf]: https://github.com/HOL-Theorem-Prover/HOL/blob/652d1f0aad5cd537ed1e5d470ba3444e70ba470e/examples/theorem-prover/milawa-prover/milawa_ordinalScript.sml#L152-L168
