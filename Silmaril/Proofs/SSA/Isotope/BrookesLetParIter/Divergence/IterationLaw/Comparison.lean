@@ -190,6 +190,11 @@ public theorem comparisonPlug {x : X} {y : Y}
     obtain ⟨cmp, h⟩ := related
     exact ih ⟨comparisonParRight cmp peer, h, rfl⟩
 
+public theorem loop_bindLoop_comparison {A B : Type}
+    (seed : Lowered A) (body : A → Lowered (B ⊕ A)) :
+    Compares (loop seed body) (bindLoop seed body) :=
+  ⟨(bindPhases seed body).comparison, bindPhases_entry seed body⟩
+
 public theorem loop_unfoldLoop_comparison {A B : Type}
     (seed : Lowered A) (body : A → Lowered (B ⊕ A)) :
     Compares (loop seed body) (unfoldLoop seed body) :=
@@ -212,9 +217,7 @@ public theorem iterBind_comparison_of
       lower (underBinder (X := A₀) db) γ ((ρ, saved), current) = lower db γ (ρ, current)) :
     Compares (lower (folded da db) γ ρ) (lower (bound da db) γ ρ) := by
   rw [lower_bound_eq da db γ ρ transport]
-  let seed := lower da γ ρ
-  let body current := lower db γ (ρ, current)
-  exact ⟨(bindPhases seed body).comparison, bindPhases_entry seed body⟩
+  exact loop_bindLoop_comparison (lower da γ ρ) (fun current => lower db γ (ρ, current))
 
 public theorem iterFixpoint_comparison_of
     (transport : ∀ saved first current : value A₀,

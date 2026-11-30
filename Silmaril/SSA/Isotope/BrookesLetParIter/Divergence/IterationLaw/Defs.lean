@@ -18,6 +18,10 @@ def loop {A B : Type} (seed : Lowered A) (body : A → Lowered (B ⊕ A)) : Lowe
   ⟨_, .inl seed.entry,
     seed.machine.iterateMachines (fun a => (body a).machine) (fun a => (body a).entry)⟩
 
+/-- Bind the seed result and start the loop with a seed that returns it immediately. -/
+def bindLoop {A B : Type} (seed : Lowered A) (body : A → Lowered (B ⊕ A)) : Lowered B :=
+  seed.bind fun a => loop (.returning a) body
+
 /-- Execute the first body explicitly, entering feedback on its continue arm. -/
 def unfoldLoop {A B : Type} (seed : Lowered A) (body : A → Lowered (B ⊕ A)) : Lowered B :=
   seed.bind fun a => (body a).bind fun

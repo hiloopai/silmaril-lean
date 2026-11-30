@@ -11,6 +11,7 @@ namespace Silmaril.Proofs.SSA.Isotope.BrookesLetParIter.Divergence.IterationLaw.
 
 public meta def auditAxioms : CommandElabM Unit := do
   for name in [``Comparison.At.bilateral, ``Compares.mutuallySimulates,
+      ``loop_bindLoop_comparison, ``loop_bindLoop_mutuallySimulates,
       ``loop_unfoldLoop_comparison, ``loop_unfoldLoop_mutuallySimulates] do
     let axioms ← collectAxioms name
     for axiomName in axioms do
