@@ -1,4 +1,0 @@
-interface:
-  display_name: "Develop theory"
-  short_description: "Coordinate goals, questions, research notes and Lean validity gates"
-  default_prompt: "Use $develop-theory to start: strictly audit the repository, summarise work, and offer ready choices."

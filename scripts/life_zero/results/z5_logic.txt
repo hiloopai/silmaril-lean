@@ -1,3 +1,0 @@
-alternative decision: A1 ((-1, 1), 12, 0), A2 ((-1, 1), 12, 30), B ((-1, 1), 8, 53), D ((1, 1), -29, 64)
- eater 1 absorbing ((-1, 1), 12, 30) (j = 25, 30, .., 70): 170 placements; max distance to the path of ((-1, 1), 8, 53): 1
- (probe of eaters absorbing (SW, 8, 53) at j = 40 only, run interactively: 17 placements, all at distance 1 from the path of (SW, 12, 30); this run was stopped)

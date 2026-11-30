@@ -1,4 +1,0 @@
-interface:
-  display_name: "Audit the domain and model"
-  short_description: "Strictly audit existing kernel code, assumptions and theorem claims"
-  default_prompt: "Use $audit-domain to strictly audit all existing kernel code and affected results."

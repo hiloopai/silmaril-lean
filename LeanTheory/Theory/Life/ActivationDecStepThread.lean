@@ -1,6 +1,7 @@
 /-
 Copyright (c) 2026 LeanTheory contributors. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
+Modified for Lean nightly-2026-11-05 and the pinned downstream Mathlib.
 Authors: LeanTheory contributors
 -/
 module
@@ -320,7 +321,7 @@ noncomputable def decLMZ (p : Program) (i r z : ℕ) : List Piece :=
   decLC p i r ++ modGroup p r ++ decLSZ p i r ++ decLZu p i r ++ decLF0Z p i r z
 
 /-- The footprint of the control, the register run and the answer (NZ), absolute time `t`. -/
-def qFootN (p : Program) (i r : ℕ) (t : ℕ) : Set Cell :=
+noncomputable def qFootN (p : Program) (i r : ℕ) (t : ℕ) : Set Cell :=
   if t ≤ decTS p i r then
     boxesOf (modGroup p r ++ decLSN p i r) ∪ (boxesOf (decLC p i r) ∪ decFootC p i r t ∪
       modLanes p r)
@@ -329,7 +330,7 @@ def qFootN (p : Program) (i r : ℕ) (t : ℕ) : Set Cell :=
   else boxesOf (decLC p i r) ∪ (restFootN p i r t ∪ (boxesOf (decLSN p i r) ∪ decAnsFootN p i r t))
 
 /-- The footprint of the control, the register run and the answer (Z), absolute time `t`. -/
-def qFootZ (p : Program) (i r : ℕ) (t : ℕ) : Set Cell :=
+noncomputable def qFootZ (p : Program) (i r : ℕ) (t : ℕ) : Set Cell :=
   if t ≤ decTS p i r then
     boxesOf (modGroup p r ++ decLSZ p i r) ∪ (boxesOf (decLC p i r) ∪ decFootC p i r t ∪
       modLanes p r)
@@ -338,14 +339,14 @@ def qFootZ (p : Program) (i r : ℕ) (t : ℕ) : Set Cell :=
   else boxesOf (decLC p i r) ∪ (restFootZ p i r t ∪ (boxesOf (decLSZ p i r) ∪ decAnsFootZ p i r t))
 
 /-- **The footprint of the main thread of an NZ activation**, absolute time `t`. -/
-def footMN (p : Program) (i r : ℕ) (t : ℕ) : Set Cell :=
+noncomputable def footMN (p : Program) (i r : ℕ) (t : ℕ) : Set Cell :=
   if t ≤ decCapN p i r then
     boxesOf (decLF0N p i r) ∪ (qFootN p i r t ∪ (boxesOf (decLNu p i r) ∪ tokFootN p i r t))
   else boxesOf (decLC p i r ++ decLSN p i r ++ decLN p i r) ∪
     (restFootN p i r t ∪ (boxesOf (decLFN p i r) ∪ finFootN p i r t))
 
 /-- **The footprint of the main thread of a Z activation**, absolute time `t`. -/
-def footMZ (p : Program) (i r z : ℕ) (t : ℕ) : Set Cell :=
+noncomputable def footMZ (p : Program) (i r z : ℕ) (t : ℕ) : Set Cell :=
   if t ≤ decCapZ p i r then
     boxesOf (decLF0Z p i r z) ∪ (qFootZ p i r t ∪ (boxesOf (decLZu p i r) ∪ tokFootZ p i r t))
   else boxesOf (decLC p i r ++ decLSZ p i r ++ decLZ p i r) ∪

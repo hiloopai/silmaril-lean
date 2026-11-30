@@ -1,6 +1,7 @@
 /-
 Copyright (c) 2026 LeanTheory contributors. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
+Modified for Lean nightly-2026-11-05 and the pinned downstream Mathlib.
 Authors: LeanTheory contributors
 -/
 module
@@ -224,7 +225,7 @@ def bodyBox (p : Program) (i : ℕ) : Set Cell :=
   (fun c => (unitDX p i, unitDY p i) + c) '' Box 113 354 61 286
 
 /-- **The footprint of the continue thread**, `j` generations after `2010`. -/
-def IncPlan.contFoot (P : IncPlan p i r) (j : ℕ) : Set Cell :=
+noncomputable def IncPlan.contFoot (P : IncPlan p i r) (j : ℕ) : Set Cell :=
   if j ≤ P.Tc - 2010 then
     boxesOf (dd P.LCraw) ∪ linkFootW p (i + 1) P.tc (unitWL p i incDWL) P.csC 2010 P.T0c j
   else boxesOf (dd P.LCraw) ∪ (fun c => (unitDX p (i + 1), unitDY p (i + 1)) + c) ''
@@ -233,7 +234,7 @@ def IncPlan.contFoot (P : IncPlan p i r) (j : ℕ) : Set Cell :=
 /-- The footprint of the increment thread before the gate (without the register): the INC link
 into the merge unit (`linkFootW`), the merge link (`routeFootX`), the flight to the INC gate until
 `16` generations before the arrival, then the gate's side window (the gate box). -/
-def IncPlan.earlyFoot (P : IncPlan p i r) (j : ℕ) : Set Cell :=
+noncomputable def IncPlan.earlyFoot (P : IncPlan p i r) (j : ℕ) : Set Cell :=
   if j ≤ P.T1 - 2010 + (P.eM - P.T1) then
     (if j ≤ P.T1 - 2010 then
       boxesOf (dd P.LIraw) ∪
@@ -245,7 +246,7 @@ def IncPlan.earlyFoot (P : IncPlan p i r) (j : ℕ) : Set Cell :=
 
 /-- **The footprint of the increment thread**, `j` generations after `2010` (`R0`: the register
 at `2010`). -/
-def IncPlan.incFoot (P : IncPlan p i r) (R0 : RegS) (j : ℕ) : Set Cell :=
+noncomputable def IncPlan.incFoot (P : IncPlan p i r) (R0 : RegS) (j : ℕ) : Set Cell :=
   if j ≤ P.Tg - 2010 then P.earlyFoot j ∪ regStrip p r R0 (j + R0.m)
   else modRunFootW p r (dd P.LIraw) P.km P.Tg (R0.later (P.Tg - 2010)) (j - (P.Tg - 2010))
 

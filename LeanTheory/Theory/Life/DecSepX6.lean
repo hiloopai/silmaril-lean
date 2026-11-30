@@ -1,6 +1,7 @@
 /-
 Copyright (c) 2026 LeanTheory contributors. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
+Modified for Lean nightly-2026-11-05 and the pinned downstream Mathlib.
 Authors: LeanTheory contributors
 -/
 module
@@ -348,8 +349,8 @@ theorem dsepX_unpZ_split (hi : p[i]? = some (.decJz r z)) {t : ℕ} (h0 : 4260 �
   · exact hx.elim
 
 /-- A route part or a part in coordinates far from a piece: the combination. -/
-theorem dsepX_split_far {X R : Set Cell} {Q : Cell → Prop} {h : Piece}
-    (hX : ∀ x ∈ X, x ∈ R ∨ Q x) (hR : FarApart 2 R h.box)
+theorem dsepX_split_far {X : Set Cell} {R Q : Cell → Prop} {h : Piece}
+    (hX : ∀ x ∈ X, R x ∨ Q x) (hR : FarApart 2 {x | R x} h.box)
     (hQ : ∀ x, Q x → ∀ y ∈ h.box, x.1 - x.2 + 5 ≤ y.1 - y.2 ∨ y.1 - y.2 + 5 ≤ x.1 - x.2 ∨
       x.1 + x.2 + 5 ≤ y.1 + y.2 ∨ y.1 + y.2 + 5 ≤ x.1 + x.2) :
     FarApart 2 X h.box := by
