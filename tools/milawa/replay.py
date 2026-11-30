@@ -14,6 +14,8 @@ from urllib.request import urlopen
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
+# Isolated Python keeps the script directory off sys.path.
+sys.path.insert(0, str(HERE))
 
 
 def verified_bytes(pin, path):
@@ -46,13 +48,14 @@ def run_reconstruction(source, args, pins, directory):
     tool.loader.exec_module(reconstruction)
     manifest = verified_bytes(pins["firstSwitchManifest"], args.manifest)
     stages = reconstruction.STAGES
-    if args.level3_through is not None or args.second_switch:
+    second_switch = args.second_switch or args.level4_through is not None
+    if args.level3_through is not None or second_switch:
         manifest += verified_bytes(pins["level3Manifest"], args.level3_manifest)
         stages += ("level3",)
     records, table, blocked = reconstruction.stage_prefix(
-        args.reconstructed.resolve(), manifest, directory, args.through, stages)
+        args.reconstructed.resolve(), manifest, directory, min(args.through, 5658), stages)
     mode = "--reconstructed"
-    if args.first_switch or args.level3_through is not None or args.second_switch:
+    if args.first_switch or args.level3_through is not None or second_switch:
         if blocked:
             print(f"blocked {blocked}", file=sys.stderr, flush=True)
             return 1
@@ -60,12 +63,18 @@ def run_reconstruction(source, args, pins, directory):
         first_switch = importlib.util.module_from_spec(switch_spec)
         switch_spec.loader.exec_module(first_switch)
         first_switch.stage_controls(directory, records[:4612])
-        if args.second_switch:
-            second_spec = importlib.util.spec_from_file_location("second_switch", HERE / "second_switch.py")
-            second_switch = importlib.util.module_from_spec(second_spec)
-            second_spec.loader.exec_module(second_switch)
-            second_switch.stage_controls(directory, records, first_switch.check_digest)
+        if second_switch:
+            import second_switch as controls
+            controls.stage_controls(directory, records, first_switch.check_digest)
             mode = "--second-switch"
+            if args.level4_through is not None:
+                from level4_prefix import stage_level4
+                suffix, level4_table = stage_level4(
+                    args.reconstructed.resolve(), args.level4_audit.resolve(), directory, args.through)
+                records.extend(suffix)
+                table.update(level4_table)
+                (directory / "history.events").write_bytes(b"".join(line for line, _ in records))
+                mode = "--level4-prefix"
         else:
             mode = "--first-switch" if args.first_switch else "--level3-prefix"
     result = subprocess.run(
@@ -104,13 +113,19 @@ def main():
     modes.add_argument("--through", type=int, help="last pre-switch event to attempt in the reconstruction")
     modes.add_argument("--level3-through", type=int,
                        help="replay from the seed through a Level 3 record in 4613..5657")
+    modes.add_argument("--level4-through", type=int,
+                       help="check the repaired Level 4 stream to an event in 5659..6822")
+    parser.add_argument("--level4-audit", type=Path, help="local audit output from #6137")
     parser.add_argument("--manifest", type=Path, help="use a local copy of the pinned #5772 manifest")
     parser.add_argument("--level3-manifest", type=Path, help="use a local copy of the pinned #5891 manifest")
     parser.add_argument("--admission", action="store_true",
                         help="check the consecutive Level 1 history in the full 100.events mirror")
     args = parser.parse_args()
-    if args.level3_manifest is not None and args.level3_through is None and not args.second_switch:
-        parser.error("--level3-manifest requires --level3-through or --second-switch")
+    if args.level3_manifest is not None and not (
+            args.level3_through is not None or args.second_switch or args.level4_through is not None):
+        parser.error("--level3-manifest requires --level3-through, --second-switch or --level4-through")
+    if (args.level4_audit is None) != (args.level4_through is None):
+        parser.error("--level4-through and --level4-audit must be used together")
     if args.first_switch:
         if args.reconstructed is None:
             parser.error("--first-switch requires --reconstructed")
@@ -119,6 +134,10 @@ def main():
         if args.reconstructed is None:
             parser.error("--second-switch requires --reconstructed")
         args.through = 5658
+    elif args.level4_through is not None:
+        if args.reconstructed is None or not 5659 <= args.level4_through <= 6822:
+            parser.error("--level4-through requires --reconstructed and an event in 5659..6822")
+        args.through = args.level4_through
     elif args.level3_through is not None:
         if args.reconstructed is None or not 4613 <= args.level3_through <= 5657:
             parser.error("--level3-through requires --reconstructed and an event in 4613..5657")

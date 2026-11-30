@@ -102,13 +102,82 @@
                 ((build.reflexivity (pequal* x x))))))
           atbl gates-axioms gates-thms t t)
     (emit stream 'fallback-negative '(theorem (pequal* x x)) atbl gates-axioms gates-thms nil nil)
-    (emit stream 'known-unimplemented '(build.equal-reflexivity (pequal* (equal x x) (quote t)))
-          atbl gates-axioms gates-thms t t t)
+    (emit stream 'internal-recipe
+          '(build.disjoined-transitivity-of-pequal-lemma-1 (pequal* x x))
+          atbl gates-axioms gates-thms nil nil t)
     (emit stream 'unknown '(build.unknown (pequal* x x)) atbl gates-axioms gates-thms nil nil t)))
+
+(cl:defun schema-cases (stream path axioms thms)
+  (cl:let ((atbl '((not . 1) (equal . 2) (iff . 2) (if . 3) (fixture-f . 1))))
+    (cl:with-open-file (input path)
+      (cl:loop for record = (cl:read input nil nil) while record
+               do (cl:destructuring-bind (name result premises altered term-argument) record
+                    (cl:let* ((inputs (cl:mapcar (cl:lambda (f) (list 'theorem f)) premises))
+                              (known (cl:append premises thms))
+                              (proof (list name result inputs)))
+                      (emit stream name proof atbl axioms known t t)
+                      (emit stream 'schema-conclusion (list name (logic.pnot result) inputs)
+                            atbl axioms known nil nil)
+                      (cl:when altered
+                        (cl:let* ((new-premises (cdr altered))
+                                  (altered-inputs (cl:mapcar (cl:lambda (f) (list 'theorem f))
+                                                            new-premises)))
+                          (emit stream 'schema-repeated-metavariable
+                                (list name (car altered) altered-inputs) atbl axioms
+                                (cl:append new-premises thms) nil nil)))
+                      (emit stream 'schema-extras (cl:append proof '(extra)) atbl axioms known nil nil)
+                      (emit stream 'schema-extra-child (list name result (cons '(axiom (pequal* x x)) inputs))
+                            atbl axioms known nil nil)
+                      (cl:when inputs
+                        (emit stream 'schema-unproved-child proof atbl axioms
+                              (cl:remove (car premises) known :test #'equal) t nil))
+                      (cl:when (cdr inputs)
+                        (emit stream 'schema-reversed-inputs (list name result (cl:reverse inputs))
+                              atbl axioms known nil nil))
+                      (cl:when (and term-argument (not (equal name 'build.not-pequal-constants)))
+                        (emit stream 'schema-missing-arity proof
+                              (cl:remove 'fixture-f atbl :key #'car) axioms known nil nil))))))))
+
+(cl:defun variadic-cases (stream axioms thms)
+  (cl:let* ((atbl '((not . 1) (equal . 2) (iff . 2) (if . 3)))
+            (p '(pequal* p p)) (a '(pequal* a a)) (b '(pequal* b b))
+            (c '(pequal* c c))
+            (base (logic.por (logic.pnot a) (logic.por (logic.pnot b) c)))
+            (ap (list 'theorem a)) (bp (list 'theorem b))
+            (basep (list 'theorem base))
+            (d (logic.por a b)) (goal (logic.por b (logic.por c a)))
+            (known (cl:append (list a b c base d (logic.por a c)
+                                    (logic.por p a) (logic.por p b) (logic.por p base)) thms))
+            (mp (list 'build.modus-ponens-list c (list basep ap bp)))
+            (subset (list 'build.generic-subset goal
+                          (list (list 'theorem d)) (list (list a b) (list b c a))))
+            (assoc (list 'build.multi-assoc-expansion (logic.por goal c)
+                         (list (list 'theorem (logic.por a c))) (list b c a))))
+    (emit stream 'modus-ponens-list mp atbl axioms known t t)
+    (emit stream 'modus-ponens-list-order (list 'build.modus-ponens-list c (list basep bp ap))
+          atbl axioms known nil nil)
+    (emit stream 'modus-ponens-list-zero (list 'build.modus-ponens-list c (list (list 'theorem c)))
+          atbl axioms known t t)
+    (cl:let ((proofs (cl:mapcar (cl:lambda (f) (list 'theorem (logic.por p f))) (list base a b))))
+      (emit stream 'disjoined-modus-ponens-list
+            (list 'build.disjoined-modus-ponens-list (logic.por p c) proofs) atbl axioms known t t)
+      (emit stream 'disjoined-modus-ponens-list-left
+            (list 'build.disjoined-modus-ponens-list (logic.por a c) proofs) atbl axioms known nil nil))
+    (emit stream 'generic-subset subset atbl axioms known t t)
+    (emit stream 'generic-subset-bad-extras
+          (cl:append (cl:subseq subset 0 3) (list (list (list a b) (list c a))))
+          atbl axioms known nil nil)
+    (emit stream 'generic-subset-dotted-inner
+          (cl:append (cl:subseq subset 0 3)
+                     (list (list (list* a b 'terminal) (list* b c a 'terminal))))
+          atbl axioms known t t)
+    (emit stream 'multi-assoc-expansion assoc atbl axioms known t t)
+    (emit stream 'multi-assoc-expansion-absent
+          (cl:append (cl:subseq assoc 0 3) (list (list b c))) atbl axioms known nil nil)))
 
 (cl:let ((args (cl:cddr sb-ext:*posix-argv*))
          (cl:*print-pretty* nil) (cl:*print-circle* nil))
-  (install-definitions (cl:butlast args))
+  (install-definitions (cl:butlast args 2))
   (cl:with-open-file (stream (cl:car (cl:last args)) :direction :output :if-exists :supersede)
     (cl:let* ((step (raw-body 'level3.step-okp))
               (branches (cl:cdaddr step))
@@ -123,4 +192,7 @@
       (print-line stream (cl:car (cl:last branches)))
       (print-line stream axioms)
       (print-line stream thms)
-      (cases stream (cl:mapcar #'cl:second axioms) (cl:mapcar #'cl:second thms)))))
+      (cl:let ((as (cl:mapcar #'cl:second axioms)) (ts (cl:mapcar #'cl:second thms)))
+        (cases stream as ts)
+        (schema-cases stream (cl:car (cl:last args 2)) as ts)
+        (variadic-cases stream as ts)))))

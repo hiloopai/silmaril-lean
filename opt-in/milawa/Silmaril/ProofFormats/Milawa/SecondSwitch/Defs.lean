@@ -37,12 +37,27 @@ def secondSwitchTail (prior : FirstSwitch.State) (fidelity switch control : RawC
       controlProof != expectedProof then
     throw "expected the exact Level 3 successor control"
   let controlRaw := { control with proof := some controlProof }
-  requireRejection (prior.admitDagVerify controlRaw statement controlDag)
+  requireRejection (prior.admitDagVerify controlRaw statement controlDag.dag)
     "VERIFY has no checked Level 1 witness"
   let (proof, dag) ← readLevel2Dag fidelityText false
   let verified ← SecondSwitch.verifyFidelity prior { fidelity with proof := some proof } dag
   let successor ← verified.install switch
   let _ ← successor.verify controlRaw statement controlDag
   return successor
+
+/-- Replay the active Level 3 verifier or the ordered DEFINE termination roots. -/
+def level3DagStep (state : SecondSwitch.Restricted) (header : Object) (path proofText : String) :
+    Except String SecondSwitch.Restricted := do
+  match header with
+  | .cons (.symbol "VERIFY") (.cons (.symbol _) (.cons statement (.symbol "NIL"))) =>
+    let (raw, proof) ← readLevel3Dag proofText false
+    let history ← state.verify ⟨header, some path, some raw⟩ (← decodeFormula statement) proof
+    return ⟨history⟩
+  | .cons (.symbol "DEFINE") _ =>
+    let .define definition ← decodeStandaloneHistoryEvent header (some .nil)
+      | throw "invalid standalone DEFINE"
+    let (_, proof) ← readLevel3Dag proofText true
+    state.define definition proof
+  | _ => throw "unsupported command for the active Level 3 replay"
 
 end Silmaril.Milawa.Wire
