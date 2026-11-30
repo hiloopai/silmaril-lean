@@ -40,6 +40,7 @@ inductive Decision (Control Rule : Type) where
   | error
   /-- An unsupported or inconsistent machine configuration. -/
   | invalid
+  deriving DecidableEq
 
 structure Machine (Control Symbol Rule Token Value : Type) where
   initial : Control

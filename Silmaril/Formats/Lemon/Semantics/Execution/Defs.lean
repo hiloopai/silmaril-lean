@@ -31,7 +31,8 @@ def keyInput (key : Lookahead) : Input Key Unit :=
   | .eof => .eof ()
 
 def Frame.entry (frame : Frame PushControl T) : Entry PushControl Key (Tree T) :=
-  ⟨frame.control, frame.tree.major, frame.tree⟩
+  let tree := frame.tree.eraseFolds
+  ⟨frame.control, tree.major, tree⟩
 
 def Policy.decision (policy : Policy PushControl) (control : PushControl) (look : Lookahead) :
     Decision PushControl RuleId :=

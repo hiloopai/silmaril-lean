@@ -55,8 +55,8 @@ private theorem table_decide (h : Agreement table policy) (q : PushControl) (loo
 private theorem reduce_hook {id : RuleId} {prod : Production} (h : Agreement table policy)
     (rule : policy.production id = some prod) (popped : Stack T) (look : Look T) :
     (syntaxHooks table).reduce () () id (popped.map Frame.entry) look.input () =
-      (.node id prod.lhs (popped.reverse.map Frame.tree), (),
-        [(look, .node id prod.lhs (popped.reverse.map Frame.tree))]) := by
+      (.node id prod.lhs (popped.reverse.map (Tree.eraseFolds ∘ Frame.tree)), (),
+        [(look, .node id prod.lhs (popped.reverse.map (Tree.eraseFolds ∘ Frame.tree)))]) := by
   cases look <;> simp [syntaxHooks, h.production _ _ rule, Frame.entry, Look.input,
     List.map_reverse, List.map_map, Function.comp_def]
 
@@ -76,7 +76,7 @@ private theorem shift_report (h : Agreement table policy) {stack : Stack T} {tar
   dsimp only
   rw [table_decide h, top_entry h]
   simp [Policy.decision, chosen, Look.input, valid, minor, space,
-    Outcome.report, Frame.entry, Tree.major]
+    Outcome.report, Frame.entry, Tree.eraseFolds, Tree.major]
 
 private theorem reduce_report (h : Agreement table policy) {id : RuleId} {prod : Production}
     {popped rest : Stack T} {target : PushControl} {fuel : Nat} {look : Look T}
@@ -85,10 +85,12 @@ private theorem reduce_report (h : Agreement table policy) {id : RuleId} {prod :
     (goto : policy.goto (policy.top rest) prod.lhs = some target)
     (space : rest.length + 1 ≠ capacity) :
     let tree := Tree.node id prod.lhs (popped.reverse.map Frame.tree)
-    let middle : Stack T := ⟨target, .nonterminal prod.lhs, tree⟩ :: rest
+    let observed := Tree.node id prod.lhs (popped.reverse.map (Tree.eraseFolds ∘ Frame.tree))
+    let middle : Stack T := ⟨target, policy.gotoLabel (policy.top rest) prod.lhs,
+      tree.wrapFolds (policy.fold (policy.top rest) prod.lhs)⟩ :: rest
     let tail := push table capacity fuel look (middle.map Frame.entry)
     push table capacity (fuel+1) look ((popped ++ rest).map Frame.entry) =
-      { tail with events := .reduce id :: .effect (look, tree) :: tail.events } := by
+      { tail with events := .reduce id :: .effect (look, observed) :: tail.events } := by
   have jump := h.goto _ _ _ _ rule goto
   have enough : ¬ popped.length > popped.length + rest.length := by omega
   have target_eq : (table.machine (Tree.leaf (T := T))).goto id (policy.top rest) = target := jump.1
@@ -110,7 +112,8 @@ private theorem reduce_report (h : Agreement table policy) {id : RuleId} {prod :
     rw [List.map_append, List.take_left' (List.length_map _)]
   rw [drop, take, top_entry h]
   simp [space, target_eq, valid, reduce_hook h rule, lhs,
-    Frame.entry, Tree.major]
+    Frame.entry, Tree.major, Tree.wrapFolds_erase, Tree.eraseFolds, Tree.eraseFoldForest_eq_map,
+    List.map_map]
 
 private theorem start_report (h : Agreement table policy) {root : Frame PushControl T}
     {eof : T} {fuel : Nat} (chosen : (policy.select root.control .eof).2 = .accept) :
@@ -134,7 +137,7 @@ theorem derives_push (h : Agreement table policy) {look : Look T} {stack : Stack
     cases fuel with
     | zero => omega
     | succ fuel => exact start_report h chosen
-  | @production current outcome _ _ _ _ _ _ _ chosen rule split rhs goto space _ ih =>
+  | @production current outcome _ _ _ _ _ _ _ chosen rule split rhs goto _ space _ ih =>
     subst current
     cases fuel with
     | zero => omega
@@ -147,7 +150,7 @@ private theorem agrees_shifted {look : Look T} {stack : Stack T} {out : Outcome 
     (out.report trace).halt = look.success := by
   induction d with
   | terminal input _ _ => cases input; rfl
-  | @production _ outcome _ _ _ _ _ _ _ _ _ _ _ _ _ _ ih => cases outcome <;> exact ih
+  | @production _ outcome _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ ih => cases outcome <;> exact ih
   | start input _ _ => cases input; rfl
 
 theorem push_derives (h : Agreement table policy) (localCert : Local policy)
@@ -182,7 +185,11 @@ theorem push_derives (h : Agreement table policy) (localCert : Local policy)
               Look.success, Silmaril.Formats.Lemon.Runtime.Hooks.onOverflow] at step
         exact ⟨_, _, 1, by omega, .terminal rfl choice room, shift_report h choice room⟩
     | reduce id =>
-      obtain ⟨prod, rule, window⟩ := localCert.reduce _ _ _ chosen
+      have live : policy.LiveTop (policy.top stack) := by
+        cases path with
+        | nil => exact .inl rfl
+        | cons _ edge => exact .inr ⟨_, edge, rfl⟩
+      obtain ⟨prod, rule, window⟩ := localCert.reduce _ _ _ live chosen
       obtain ⟨popped, rest, target, split, rhs, goto, restPath⟩ := window_split path window
       subst stack
       have arity := arity_eq rhs
@@ -196,10 +203,12 @@ theorem push_derives (h : Agreement table policy) (localCert : Local policy)
             Silmaril.Formats.Lemon.Runtime.Hooks.onOverflow, Look.success] at step
       rw [reduce_report h chosen rule arity goto (Nat.ne_of_lt room)] at success
       let tree := Tree.node id prod.lhs (popped.reverse.map Frame.tree)
-      let frame : Frame PushControl T := ⟨target, .nonterminal prod.lhs, tree⟩
-      have middlePath : Path policy (frame :: rest) := .cons restPath (localCert.goto _ _ _ goto)
+      let frame : Frame PushControl T := ⟨target, policy.gotoLabel (policy.top rest) prod.lhs,
+        tree.wrapFolds (policy.fold (policy.top rest) prod.lhs)⟩
+      obtain ⟨fold, edge⟩ := localCert.goto _ _ _ goto
+      have middlePath : Path policy (frame :: rest) := .cons restPath edge
       obtain ⟨out, trace, n, bound, next, report⟩ := ih middlePath (Nat.succ_le_of_lt room) success
-      refine ⟨out, _, n+1, by omega, .production chosen rule rfl rhs goto room next, ?_⟩
+      refine ⟨out, _, n+1, by omega, .production chosen rule rfl rhs goto fold room next, ?_⟩
       rw [reduce_report h chosen rule arity goto (Nat.ne_of_lt room), report]
       cases out <;> rfl
     | accept =>
@@ -235,9 +244,9 @@ private theorem shifted_path (localCert : Local policy) {look : Look T} {stack m
     cases label
     exact ⟨.cons path edge, Nat.succ_le_of_lt room⟩
   | start => cases hout
-  | production _ _ split _ goto _ _ ih =>
+  | production _ _ split _ goto _ _ _ ih =>
     rw [split] at path
-    exact ih (.cons (suffix_path path) (localCert.goto _ _ _ goto)) hout
+    exact ih (.cons (suffix_path path) (localCert.goto _ _ _ goto).2) hout
 
 theorem stream_run (h : Agreement table policy) {eof : T} {tokens : List (Token T)}
     {stack : Stack T} {root : Frame PushControl T} {trace : Trace T} {bound : Nat}

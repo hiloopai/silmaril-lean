@@ -8,12 +8,12 @@ namespace Silmaril.Formats.Lemon.Table
 /-- Zero-based rule occurrence in the source tree, visiting both guard arms in order. -/
 structure RuleId where
   occurrence : Nat
-  deriving Repr, Inhabited, DecidableEq, BEq, Hashable
+  deriving Repr, Inhabited, DecidableEq, BEq, ReflBEq, LawfulBEq, Hashable
 
 inductive Lookahead where
   | eof
   | token (name : String)
-  deriving Repr, Inhabited, DecidableEq, BEq, Hashable
+  deriving Repr, Inhabited, DecidableEq, BEq, ReflBEq, LawfulBEq, Hashable
 
 inductive Slot where
   | terminal (name : String)
@@ -39,7 +39,7 @@ structure Production where
   precedenceToken : Option String
   /-- An explicit C action at the point where Lemon compresses its tables. -/
   hasCode : Bool := false
-  deriving Repr, Inhabited, BEq
+  deriving Repr, Inhabited, DecidableEq, BEq
 
 structure Grammar where
   start : String
@@ -59,7 +59,7 @@ structure Item where
 inductive Key where
   | terminal (lookahead : Lookahead)
   | nonterminal (name : String)
-  deriving Repr, Inhabited, DecidableEq, BEq, Hashable
+  deriving Repr, Inhabited, DecidableEq, BEq, ReflBEq, LawfulBEq, Hashable
 
 inductive Action where
   | shift (state : Nat)

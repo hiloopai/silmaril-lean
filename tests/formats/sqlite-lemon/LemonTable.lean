@@ -1,12 +1,14 @@
 module
 import Silmaril.Formats.Lemon.Reader.Defs
 import Silmaril.Formats.Lemon.Table.Construction.Defs
-import Silmaril.Formats.Lemon.Table.Runtime.Normalize.Defs
+import Silmaril.Formats.Lemon.Semantics.Execution.Agreement.Defs
+import Silmaril.Formats.Lemon.Semantics.Execution.Normalize.Defs
 import Std.Data.HashMap
 import LemonPush
 import Silmaril.Formats.Sqlite.Sql.Transactions.Lemon.Pinned.Defs
 
 open Silmaril.Formats.Lemon (Associativity Configuration Source)
+open Silmaril.Formats.Lemon.Semantics (Agreement Policy)
 open Silmaril.Formats.Lemon.Table
 open Silmaril.Formats.Lemon.Table.Runtime
 
@@ -249,7 +251,17 @@ private def comparePacked (label : String) (logical : Automaton)
     | some id => return id
     | none => throw (IO.userError s!"unknown pre-compression state {kernel}")
   let symbols ← (entries "symbol").mapM symbolKey
-  let runtime ← IO.ofExcept (normalize logical ⟨oldStates, symbols⟩)
+  let (runtime, folds) ← IO.ofExcept (normalizeWithFolds logical ⟨oldStates, symbols⟩)
+  let policy ← IO.ofExcept (Policy.ofNormalized logical.grammar symbols runtime folds)
+  require policy.check s!"{label}: grammar policy check failed"
+  let pushTable := runtime.forPush logical.grammar
+  require (Agreement.check pushTable policy) s!"{label}: runtime agreement check failed"
+  let expectedFolds := match label with
+    | "sqlite-default" => 114
+    | "sqlite-extended" => 115
+    | _ => folds.size
+  require (folds.size == expectedFolds) s!"{label}: unexpected number of transparent gotos"
+  IO.println s!"{label}: grammar policy and runtime agreement checked on {policy.rows.length} policy rows, {policy.edges.length} edges and {folds.size} transparent gotos"
   require (runtime.retained.map (fun id => kernels[id]!) == entries "runtime-state")
     s!"{label}: resort or elision differs"
   let ruleIds := runtime.rules.toList.zipIdx.map fun (rule, i) => s!"{i} {active[rule]!}"
