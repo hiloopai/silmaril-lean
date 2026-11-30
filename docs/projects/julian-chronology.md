@@ -49,6 +49,12 @@ numbering. [Definitions](../../Silmaril/Numeric/Gregorian/ISODate/Defs.lean)
   Its year is the Gregorian civil year. January 1 is ordinal 1 and December
   31 is ordinal 365 in a common year or 366 in a leap year.
 
+`Silmaril.Numeric.DayIndex.ISOWeek.Thms` proves
+`Gregorian.WeekDate.weekday_ofEpochDay`. The decoded week date's weekday is
+`(DayIndex.weekday day).toNat` for every signed day. Consumers starting from
+a day index can use the standalone arithmetic directly.
+[Weekday agreement](../../Silmaril/Numeric/DayIndex/ISOWeek/Thms.lean)
+
 ## Sources
 
 - Nachum Dershowitz and Edward M. Reingold, *Calendrical Calculations*,
@@ -69,7 +75,8 @@ numbering. [Definitions](../../Silmaril/Numeric/Gregorian/ISODate/Defs.lean)
 ## Checks
 
 ```sh
-lake build --wfail +Silmaril.Numeric.DayIndex.Thms +Silmaril.Numeric.Julian.Thms +Silmaril.Numeric.Julian.Tests
+lake build --wfail +Silmaril.Numeric.DayIndex.Thms +Silmaril.Numeric.DayIndex.ISOWeek.Thms \
+  +Silmaril.Numeric.Julian.Thms +Silmaril.Numeric.Julian.Tests
 ```
 
 The checks cover both epochs, signed and large offset cases, year zero, century
