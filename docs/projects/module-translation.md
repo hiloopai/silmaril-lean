@@ -187,6 +187,10 @@ initialization evidence for a dynamic case.
 
 ### C translation units
 
+The checked C17 example projects two Cerberus Cabs units to a strong-link
+inventory and relates that link to a pinned Clang ET_REL relocation.
+[Fixture, scope and checks](../../examples/c17-link/README.md)
+
 One upstream carrier is a preprocessed translation unit elaborated to Cerberus
 `Ail.TypedProgram`, with its unit identity and the relevant frontend and target
 inputs. Ail keeps declarations, object definitions, function definitions, and
