@@ -33,6 +33,19 @@ theorem planData_wire {bound : Bound} {frame : Parquet.Page.Frame} {page : DataP
       Fallback.admits page.params.encoding = true :=
   Proofs.Formats.Parquet.Timestamp.Leaf.Lz4Raw.Dictionary.V1.planData_wire planned
 
+/-- Data pages are all references or have a nonempty reference prefix and a PLAIN suffix. -/
+theorem checkSequence_wire {data : List DataPage} (checked : checkSequence data = .ok ())
+    (tags : ∀ page ∈ data, Fallback.admits page.params.encoding = true) :
+    Fallback.Ordered data ∨ ∀ page ∈ data, page.params.encoding = 8 :=
+  Proofs.Formats.Parquet.Timestamp.Leaf.Lz4Raw.Dictionary.V1.checkSequence_wire checked tags
+
+/-- A successful debit bounds the sum of per-page charges for each resource. -/
+theorem checkIndexBudgetWith_sound {charge : DataPage → Nat × Nat} {budget : Hybrid.Limits} {data : List DataPage}
+    (checked : checkIndexBudgetWith charge budget data = .ok ()) :
+    (data.map (fun page => (charge page).1)).sum ≤ budget.bytes ∧
+      (data.map (fun page => (charge page).2)).sum ≤ budget.values :=
+  Proofs.Formats.Parquet.Timestamp.Leaf.Lz4Raw.Dictionary.V1.checkIndexBudgetWith_sound checked
+
 /-- Successful admission retains the original chunk, offsets, phase order and cumulative bound. -/
 theorem checkGroup_wire {limits : Limits} {leafLimits : Leaf.Limits} {selection : Selection}
     {index : Nat} {checked : CheckedChunk}

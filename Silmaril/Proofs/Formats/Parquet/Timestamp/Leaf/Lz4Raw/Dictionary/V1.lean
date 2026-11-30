@@ -58,7 +58,7 @@ private theorem bind_ok {α β ε : Type} {input : Except ε α}
   | error => contradiction
   | ok value => exact ⟨value, rfl, h⟩
 
-private theorem checkSequence_wire {data : List DataPage} (checked : checkSequence data = .ok ())
+theorem checkSequence_wire {data : List DataPage} (checked : checkSequence data = .ok ())
     (tags : ∀ page ∈ data, Leaf.Fallback.admits page.params.encoding = true) :
     Leaf.Fallback.Ordered data ∨ ∀ page ∈ data, page.params.encoding = 8 := by
   by_cases fallback : data.any (fun page => page.params.encoding == 0) = true
@@ -68,6 +68,29 @@ private theorem checkSequence_wire {data : List DataPage} (checked : checkSequen
       simpa [Leaf.Fallback.admits] using tags page member
     refine tag.resolve_right fun plain => fallback ?_
     exact List.any_eq_true.mpr ⟨page, member, by simp [plain]⟩
+
+theorem checkIndexBudgetWith_sound {charge : DataPage → Nat × Nat} {budget : Hybrid.Limits} {data : List DataPage}
+    (checked : checkIndexBudgetWith charge budget data = .ok ()) :
+    (data.map (fun page => (charge page).1)).sum ≤ budget.bytes ∧
+      (data.map (fun page => (charge page).2)).sum ≤ budget.values := by
+  have go (pages : List (DataPage × Nat)) (bytes values : Nat)
+      (success : checkIndexBudgetWith.go charge bytes values pages = .ok ()) :
+      (pages.map (fun item => (charge item.1).1)).sum ≤ bytes ∧
+        (pages.map (fun item => (charge item.1).2)).sum ≤ values := by
+    induction pages generalizing bytes values with
+    | nil => simp
+    | cons head rest ih =>
+      rcases head with ⟨page, index⟩
+      cases charged : charge page with
+      | mk usedBytes usedValues =>
+        simp only [checkIndexBudgetWith.go, charged] at success
+        split_ifs at success with bytesFit valuesFit
+        obtain ⟨remainingBytes, remainingValues⟩ := ih _ _ success
+        simp only [List.map_cons, List.sum_cons, charged]
+        omega
+  have budgeted := go (data.zipIdx 1) budget.bytes budget.values checked
+  rw [← List.zipIdx_map_fst 1 data, List.map_map, List.map_map]
+  exact budgeted
 
 theorem checkGroup_wire {limits : Limits} {leafLimits : Leaf.Limits} {selection : Selection}
     {index : Nat} {checked : CheckedChunk}

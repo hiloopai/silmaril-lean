@@ -17,20 +17,7 @@ abbrev Selection := V1.Selection
 abbrev openLeaf := V1.openLeaf
 abbrev openBound := V1.openBound
 
-/-- Replay only headers on framing failure to recover the original cursor
-and ordinal. Successful reads use the shared dictionary frame walk once. -/
-def locateFramingError (limits : Parquet.Page.Limits) (bytes : Bytes)
-    (span : Footer.Span) (cause : Parquet.Page.Error) : Leaf.Error :=
-  go limits.maxPages 0 span.start
-where
-  go (budget index cursor : Nat) : Leaf.Error :=
-    if cursor = span.stop then .framing cause else
-      match budget with
-      | 0 => .framingPage index cursor cause
-      | budget + 1 =>
-        match Parquet.Page.readPage limits bytes span cursor with
-        | .error _ => .framingPage index cursor cause
-        | .ok frame => go budget (index + 1) frame.payload.stop
+abbrev locateFramingError := V1.locateFramingError
 
 def frameGroup (limits : Limits) (leafLimits : Leaf.Limits) (selection : Selection) (index : Nat) :
     Except Leaf.Error FramedChunk :=
@@ -62,19 +49,7 @@ def indexCharge (page : DataPage) : Nat × Nat :=
     else (0, 0)
   | .v1 .. => (0, 0)
 
-/-- Debit chunk-wide index budgets in original page order before reading the
-dictionary or preparing data bodies. Per-page index limits still apply. -/
-def checkIndexBudget (budget : Hybrid.Limits) (data : List DataPage) : Except Leaf.Error Unit :=
-  go budget.bytes budget.values (data.zipIdx 1)
-where
-  go (bytes values : Nat) : List (DataPage × Nat) → Except Leaf.Error Unit
-    | [] => .ok ()
-    | (page, index) :: rest =>
-      let (usedBytes, usedValues) := indexCharge page
-      if bytes < usedBytes then .error (atFrame index page.frame (.indexChunkByteLimit bytes usedBytes))
-      else if values < usedValues then
-        .error (atFrame index page.frame (.indexChunkValueLimit values usedValues))
-      else go (bytes - usedBytes) (values - usedValues) rest
+def checkIndexBudget := V1.checkIndexBudgetWith indexCharge
 
 def validate (limits : Limits) (data : List DataPage) : Except Leaf.Error Unit := do
   V1.checkSequence data

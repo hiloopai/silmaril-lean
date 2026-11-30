@@ -28,6 +28,7 @@ expanded size, and V2 level extent and present-count failures. The
 existing nullable entry point continues to require an optional binding.
 [Reader definitions](../../Silmaril/Formats/Parquet/Timestamp/Leaf/Lz4Raw/Required/Defs.lean) ·
 [Nullable profile](parquet-timestamp-lz4-raw.md) ·
+[Required V1 dictionary profile](parquet-timestamp-required-lz4-dictionary-v1.md) ·
 [Parquet 2.14.0 TIMESTAMP](https://github.com/apache/parquet-format/blob/04d56f291ff963e98bc37ab8100e2fc133ff583c/LogicalTypes.md#timestamp)
 
 `openLeaf_sound` links the checked snapshot, exact ordinal, original footer

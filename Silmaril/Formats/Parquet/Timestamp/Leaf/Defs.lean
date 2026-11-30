@@ -355,19 +355,20 @@ inductive ChunkPolicy (bound : Bound) where
   | lz4RawPlain (admitted : bound.ModernOptional)
   | lz4RawRequiredPlain (admitted : bound.ModernRequired)
   | lz4RawDictionary (admitted : bound.ModernOptional)
+  | lz4RawRequiredDictionary (admitted : bound.ModernRequired)
 
 @[expose] def ChunkPolicy.admitsCodec {bound : Bound} (policy : ChunkPolicy bound)
     (limits : Limits) (code : Int) : Bool :=
   match policy with
   | .standard encoding => encoding.admitsCodec limits code
-  | .lz4RawPlain _ | .lz4RawRequiredPlain _ | .lz4RawDictionary _ => code == 7
+  | .lz4RawPlain _ | .lz4RawRequiredPlain _ | .lz4RawDictionary _ | .lz4RawRequiredDictionary _ => code == 7
 
 @[expose] def ChunkPolicy.admitsMetadata {bound : Bound} (policy : ChunkPolicy bound)
     (metadata : Footer.ColumnMetadata) (rows : Int) : Bool :=
   match policy with
   | .standard encoding => encoding.admitsMetadata metadata rows
   | .lz4RawPlain _ | .lz4RawRequiredPlain _ => ChunkEncoding.plain.admitsMetadata metadata rows
-  | .lz4RawDictionary _ =>
+  | .lz4RawDictionary _ | .lz4RawRequiredDictionary _ =>
     metadata.encodings.contains 0 && ChunkEncoding.snappyDictionary.admitsMetadata metadata rows
 
 @[expose] def selectChunkFor (limits : Limits) (bound : Bound) (policy : ChunkPolicy bound)

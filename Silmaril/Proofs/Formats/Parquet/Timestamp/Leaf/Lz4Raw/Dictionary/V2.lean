@@ -60,17 +60,6 @@ private theorem bind_ok {α β ε : Type} {input : Except ε α}
   | error => contradiction
   | ok value => exact ⟨value, rfl, h⟩
 
-private theorem checkSequence_wire {data : List DataPage} (checked : Leaf.Lz4Raw.Dictionary.V1.checkSequence data = .ok ())
-    (tags : ∀ page ∈ data, Leaf.Fallback.admits page.params.encoding = true) :
-    Leaf.Fallback.Ordered data ∨ ∀ page ∈ data, page.params.encoding = 8 := by
-  by_cases fallback : data.any (fun page => page.params.encoding == 0) = true
-  · exact .inl (Leaf.Fallback.checkSequence_wire (by simpa [Leaf.Lz4Raw.Dictionary.V1.checkSequence, fallback] using checked))
-  · refine .inr fun page member => ?_
-    have tag : page.params.encoding = 8 ∨ page.params.encoding = 0 := by
-      simpa [Leaf.Fallback.admits] using tags page member
-    refine tag.resolve_right fun plain => fallback ?_
-    exact List.any_eq_true.mpr ⟨page, member, by simp [plain]⟩
-
 private theorem frameGroup_original {limits : Limits} {leafLimits : Leaf.Limits}
     {selection : Selection} {index : Nat} {framed : FramedChunk}
     (accepted : frameGroup limits leafLimits selection index = .ok framed) :
@@ -83,29 +72,6 @@ private theorem frameGroup_original {limits : Limits} {leafLimits : Leaf.Limits}
       cases selected : Leaf.Internal.selectChunkFor leafLimits selection.val
           (.lz4RawDictionary selection.property) index <;>
         simp [selected, Bind.bind, Except.bind] at accepted
-
-theorem checkIndexBudget_sound {budget : Hybrid.Limits} {data : List DataPage}
-    (checked : checkIndexBudget budget data = .ok ()) :
-    (data.map (fun page => (indexCharge page).1)).sum ≤ budget.bytes ∧
-      (data.map (fun page => (indexCharge page).2)).sum ≤ budget.values := by
-  have go (pages : List (DataPage × Nat)) (bytes values : Nat)
-      (success : checkIndexBudget.go bytes values pages = .ok ()) :
-      (pages.map (fun item => (indexCharge item.1).1)).sum ≤ bytes ∧
-        (pages.map (fun item => (indexCharge item.1).2)).sum ≤ values := by
-    induction pages generalizing bytes values with
-    | nil => simp
-    | cons head rest ih =>
-      rcases head with ⟨page, index⟩
-      cases charged : indexCharge page with
-      | mk usedBytes usedValues =>
-        simp only [checkIndexBudget.go, charged] at success
-        split_ifs at success with bytesFit valuesFit
-        obtain ⟨remainingBytes, remainingValues⟩ := ih _ _ success
-        simp only [List.map_cons, List.sum_cons, charged]
-        omega
-  have budgeted := go (data.zipIdx 1) budget.bytes budget.values checked
-  rw [← List.zipIdx_map_fst 1 data, List.map_map, List.map_map]
-  exact budgeted
 
 theorem checkGroup_wire {limits : Limits} {leafLimits : Leaf.Limits} {selection : Selection}
     {index : Nat} {checked : CheckedChunk}
@@ -145,9 +111,9 @@ theorem checkGroup_wire {limits : Limits} {leafLimits : Leaf.Limits} {selection 
   have offset := congrArg (Option.map (fun frame : Parquet.Page.Frame => (frame.header.start : Int))) dataHead
   obtain ⟨⟨⟩, sequence, budgeted⟩ := bind_ok valid
   refine ⟨chunk ▸ group, chunk ▸ column, chunk ▸ ?_, chunk ▸ stored, ?_, ?_, ?_, ?_, ?_,
-    entries, plans, checkSequence_wire sequence (fun page member => by
+    entries, plans, Leaf.Lz4Raw.Dictionary.V1.checkSequence_wire sequence (fun page member => by
       obtain ⟨_, _, _, tags, params⟩ := planData_wire (plans page member)
-      simpa [params] using tags), checkIndexBudget_sound budgeted, rows⟩
+      simpa [params] using tags), Leaf.Lz4Raw.Dictionary.V1.checkIndexBudgetWith_sound budgeted, rows⟩
   · simpa [Leaf.Internal.ChunkPolicy.admitsCodec] using codec
   · simpa [frameOrder] using Nat.le_of_not_gt capped
   · simpa [chunk, frameOrder] using frames

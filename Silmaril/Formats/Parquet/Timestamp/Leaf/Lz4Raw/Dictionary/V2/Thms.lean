@@ -40,7 +40,7 @@ theorem checkIndexBudget_sound {budget : Hybrid.Limits} {data : List DataPage}
     (checked : checkIndexBudget budget data = .ok ()) :
     (data.map (fun page => (indexCharge page).1)).sum ≤ budget.bytes ∧
       (data.map (fun page => (indexCharge page).2)).sum ≤ budget.values :=
-  Proofs.Formats.Parquet.Timestamp.Leaf.Lz4Raw.Dictionary.V2.checkIndexBudget_sound checked
+  V1.checkIndexBudgetWith_sound checked
 
 /-- Successful admission retains the original chunk, offsets, phase order and cumulative bound. -/
 theorem checkGroup_wire {limits : Limits} {leafLimits : Leaf.Limits} {selection : Selection}

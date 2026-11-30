@@ -27,10 +27,11 @@ ROWS = [[MIN, None, -1, MAX, -1, None, 0, 1] * 3, [MAX, 5, None, MIN, 5, None, 8
 UNIT_TAG = {"ms": 1, "us": 2, "ns": 3}
 
 
-def produce(field, rows, *, fallback=False, page="1.0", codec="LZ4"):
+def produce(field, rows, *, fallback=False, page="1.0", codec="LZ4", **page_options):
     schema = pa.schema([pa.field("decoy", pa.int32(), nullable=False), field])
     sink = pa.BufferOutputStream()
     cuts = dict(dictionary_pagesize_limit=8, write_batch_size=8, data_page_size=24) if fallback else {}
+    cuts.update(page_options)
     with pq.ParquetWriter(sink, schema, version="2.6", data_page_version=page, compression=codec,
                           use_dictionary=["ticks"], write_statistics=False, store_schema=False,
                           write_page_checksum=True, **cuts) as writer:

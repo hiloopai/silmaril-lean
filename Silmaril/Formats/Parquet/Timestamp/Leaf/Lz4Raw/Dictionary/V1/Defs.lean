@@ -9,7 +9,7 @@ public import Silmaril.Formats.Parquet.Timestamp.Leaf.Fallback.Snappy.Defs
 
 namespace Silmaril.Formats.Parquet.Timestamp.Leaf.Lz4Raw.Dictionary.V1
 
-open Leaf.Dictionary (CheckedChunk DataPage)
+open Leaf.Dictionary (CheckedChunk DataPage atFrame)
 
 structure Limits where
   dictionary : Leaf.Dictionary.Limits := {}
@@ -18,6 +18,21 @@ structure Limits where
 abbrev Selection := Lz4Raw.Selection
 
 abbrev openLeaf := Lz4Raw.openLeaf
+
+/-- Replay only headers on framing failure to recover the original cursor
+and ordinal. Successful reads use the shared dictionary frame walk once. -/
+def locateFramingError (limits : Parquet.Page.Limits) (bytes : Bytes)
+    (span : Footer.Span) (cause : Parquet.Page.Error) : Leaf.Error :=
+  go limits.maxPages 0 span.start
+where
+  go (budget index cursor : Nat) : Leaf.Error :=
+    if cursor = span.stop then .framing cause else
+      match budget with
+      | 0 => .framingPage index cursor cause
+      | budget + 1 =>
+        match Parquet.Page.readPage limits bytes span cursor with
+        | .error _ => .framingPage index cursor cause
+        | .ok frame => go budget (index + 1) frame.payload.stop
 
 /-- Keep one original PLAIN dictionary and the original ordered frame list. -/
 def frameGroup (limits : Limits) (leafLimits : Leaf.Limits) (selection : Selection) (index : Nat) :=
@@ -37,6 +52,20 @@ def planData (bound : Bound) (frame : Parquet.Page.Frame) : Except DictionaryPag
 /-- Permit a dictionary-only chunk or one irreversible switch to PLAIN. -/
 def checkSequence (data : List DataPage) : Except Leaf.Error Unit :=
   if data.any (fun page => page.params.encoding == 0) then Fallback.checkSequence data else .ok ()
+
+/-- Debit chunk-wide index budgets in original page order before reading the
+dictionary or preparing data bodies. The profile supplies the charge. -/
+def checkIndexBudgetWith (charge : DataPage → Nat × Nat) (budget : Hybrid.Limits) (data : List DataPage) : Except Leaf.Error Unit :=
+  go budget.bytes budget.values (data.zipIdx 1)
+where
+  go (bytes values : Nat) : List (DataPage × Nat) → Except Leaf.Error Unit
+    | [] => .ok ()
+    | (page, index) :: rest =>
+      let (usedBytes, usedValues) := charge page
+      if bytes < usedBytes then .error (atFrame index page.frame (.indexChunkByteLimit bytes usedBytes))
+      else if values < usedValues then
+        .error (atFrame index page.frame (.indexChunkValueLimit values usedValues))
+      else go (bytes - usedBytes) (values - usedValues) rest
 
 def readEntries (limits : Limits) (leafLimits : Leaf.Limits) (bound : Bound) :=
   Leaf.Dictionary.Snappy.readEntriesWithCodec .lz4Raw .plain limits.dictionary leafLimits bound
