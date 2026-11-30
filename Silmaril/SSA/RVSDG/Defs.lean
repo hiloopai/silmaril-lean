@@ -11,7 +11,7 @@ and results are ordered port tuples. Every input and result names one same-regio
 
 namespace Silmaril.SSA.RVSDG
 
-universe u v w
+universe u v w x
 
 /-- Dialects choose the value and state sorts. A control value selects one of its alternatives. -/
 inductive PortType (ValueSort StateSort : Type u) where
@@ -245,27 +245,50 @@ def Term.eval (m : Model.{u, v, w} Op) :
       (fun j input => (children j).eval m (past := []) input PUnit.unit) (node.inputs.read entry locals)
     rest.eval m entry (locals.snoc result)
 
-/-- Fire once at each vertex in table order, then read the region's result wires. -/
-def evalTable (m : Model.{u, v, w} Op) (entry : Tuple m.Val args) :
-    (past sigs : List (Ports (PortType V S))) → Locals m.Val past →
+/-- Interpret a node using its typed operands and the available child evaluators. -/
+abbrev ShapeEvaluator (Op : Dialect.{u, v} V S) (F : PortType V S → Type w)
+    (M : Type (max u w) → Type x) :=
+  {ins outs : Ports (PortType V S)} → (shape : Shape Op ins outs) →
+    (Fin shape.regionCount → Tuple F shape.entry → M (Tuple F shape.exit)) →
+    Tuple F ins → M (Tuple F outs)
+
+/-- Fire each vertex in table order. Binding its result gates evaluation of the suffix. -/
+def evalTableWith {F : PortType V S → Type w} {M : Type (max u w) → Type x} [Monad M]
+    (eval : ShapeEvaluator Op F M) (entry : Tuple F args) :
+    (past sigs : List (Ports (PortType V S))) → Locals F past →
     (nodes : Nodes Op args past sigs) →
     ((i : Fin sigs.length) → Fin (nodes i).shape.regionCount →
-      Tuple m.Val (nodes i).shape.entry → Tuple m.Val (nodes i).shape.exit) →
-    Wires args (extend past sigs) outs → Tuple m.Val outs
-  | _, [], locals, _, _, results => results.read entry locals
-  | past, head :: tail, locals, nodes, runChild, results =>
+      Tuple F (nodes i).shape.entry → M (Tuple F (nodes i).shape.exit)) →
+    Wires args (extend past sigs) outs → M (Tuple F outs)
+  | _, [], locals, _, _, results => pure (results.read entry locals)
+  | past, head :: tail, locals, nodes, runChild, results => do
     let node := nodes 0
-    let result := node.shape.eval m (runChild 0) (node.inputs.read entry locals)
-    evalTable m entry (past ++ [head]) tail (locals.snoc result)
+    let result ← eval node.shape (runChild 0) (node.inputs.read entry locals)
+    evalTableWith eval entry (past ++ [head]) tail (locals.snoc result)
       (fun i => nodes i.succ) (fun i => runChild i.succ) results
 
-/-- Execute the numbered graph directly, entering γ children with a fresh local store. -/
-def Graph.eval (m : Model.{u, v, w} Op) :
+/-- Execute the numbered table with a supplied interpretation of node shapes. -/
+def Graph.evalWith {F : PortType V S → Type w} {M : Type (max u w) → Type x} [Monad M]
+    (eval : ShapeEvaluator Op F M) :
     {args outs : Ports (PortType V S)} → {past sigs : List (Ports (PortType V S))} →
-    Tuple m.Val args → Locals m.Val past → Graph Op args past sigs outs → Tuple m.Val outs
+    Tuple F args → Locals F past → Graph Op args past sigs outs → M (Tuple F outs)
   | _, _, _, _, entry, locals, .region nodes children results =>
-    evalTable m entry _ _ locals nodes (fun i j input => (children i j).eval m (past := []) input PUnit.unit)
-      results
+    evalTableWith eval entry _ _ locals nodes
+      (fun i j input => (children i j).evalWith eval (past := []) input PUnit.unit) results
+
+/-- Fire once at each vertex in table order, then read the region's result wires. -/
+def evalTable (m : Model.{u, v, w} Op) (entry : Tuple m.Val args)
+    (past sigs : List (Ports (PortType V S))) (locals : Locals m.Val past)
+    (nodes : Nodes Op args past sigs)
+    (runChild : (i : Fin sigs.length) → Fin (nodes i).shape.regionCount →
+      Tuple m.Val (nodes i).shape.entry → Tuple m.Val (nodes i).shape.exit)
+    (results : Wires args (extend past sigs) outs) : Tuple m.Val outs :=
+  evalTableWith (M := Id) (fun shape => shape.eval m) entry past sigs locals nodes runChild results
+
+/-- Execute the numbered graph directly, entering γ children with a fresh local store. -/
+def Graph.eval (m : Model.{u, v, w} Op) (entry : Tuple m.Val args) (locals : Locals m.Val past)
+    (graph : Graph Op args past sigs outs) : Tuple m.Val outs :=
+  graph.evalWith (M := Id) (fun shape => shape.eval m) entry locals
 
 /-- Evaluate a whole term region from its arguments. -/
 def Term.run (term : Term Op args [] sigs outs) (m : Model.{u, v, w} Op)
