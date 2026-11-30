@@ -52,7 +52,7 @@ theorem holds_agrees
 variable {arityCheck : String → Nat → Bool}
 
 mutual
-  private theorem term_absent (unbound : ∀ count, arityCheck name count = false)
+  theorem term_absent (unbound : ∀ count, arityCheck name count = false)
       (term : Term) (formed : term.wellFormed arityCheck = true) : term.mentions name = false := by
     cases term with
     | var | quote => rfl
@@ -89,11 +89,17 @@ theorem formula_absent (unbound : ∀ count, arityCheck name count = false)
     simp only [Formula.wellFormed, Bool.and_eq_true] at formed
     simp [Formula.mentions, ihLeft formed.1, ihRight formed.2]
 
+theorem assign_signature_agrees (name : String) (arity : Nat) (run : List Object → Object)
+    (prior : Interpretation) (target : String) (args : List Object)
+    (outside : target ≠ name ∨ args.length ≠ arity) :
+    assignSignature name arity run prior target args = prior target args := by
+  rcases outside with different | different <;> simp [assignSignature, different]
+
 theorem assign_agrees (event : DefineEvent) (run : List Object → Object) (prior : Interpretation)
     (target : String) (args : List Object)
     (outside : target ≠ event.name ∨ args.length ≠ event.formals.length) :
-    event.assign run prior target args = prior target args := by
-  rcases outside with different | different <;> simp [DefineEvent.assign, different]
+    event.assign run prior target args = prior target args :=
+  assign_signature_agrees event.name event.formals.length run prior target args outside
 
 private theorem base_agrees (agree : ∀ target, target ≠ name → ∀ args, after target args = before target args)
     (excluded : baseFunctions.lookup name = none) (base : before.BaseCompatible) :
@@ -119,25 +125,47 @@ private theorem ordinal_agrees
   · intro x y
     exact (agree "ORD<" (Ne.symm ordLess) _).trans (ordinal.2 x y)
 
+theorem fresh_arity_absent {name : String} {state : State} {key : DefinitionKey}
+    (fresh : state.freshSignature name key = true) :
+    state.context.arities.lookup name = none := by
+  simp only [State.freshSignature, Bool.and_eq_true, Option.isNone_iff_eq_none] at fresh
+  exact fresh.1.1.1.1.1.1
+
+theorem fresh_formulas_absent {name : String} {state : State} {key : DefinitionKey}
+    (fresh : state.freshSignature name key = true) {f : Formula}
+    (mem : f ∈ state.context.axioms ++ state.context.theorems) :
+    f.mentions name = false := by
+  simp only [State.freshSignature, Bool.and_eq_true] at fresh
+  rcases List.mem_append.mp mem with axiomMem | theoremMem
+  · simpa using List.all_eq_true.mp fresh.1.2 f axiomMem
+  · simpa using List.all_eq_true.mp fresh.2 f theoremMem
+
+theorem reassigned_signature_model {name : String} {state : State} {key : DefinitionKey}
+    {prior : Interpretation} (expectedArity : Nat)
+    (run : List Object → Object) (model : state.ValidModel prior)
+    (fresh : state.freshSignature name key = true) :
+    state.ValidModel (assignSignature name expectedArity run prior) := by
+  simp only [State.freshSignature, Bool.and_eq_true, Option.isNone_iff_eq_none,
+    bne_iff_ne] at fresh
+  obtain ⟨⟨⟨⟨⟨⟨_, _⟩, baseFresh⟩, ordpFresh⟩, ordLessFresh⟩, axiomsFresh⟩, thmsFresh⟩ := fresh
+  have agree target different args := assign_signature_agrees name expectedArity run prior target args (Or.inl different)
+  have preserve (formulas : List Formula)
+      (absent : formulas.all (fun f => !f.mentions name) = true)
+      (valid : ∀ f ∈ formulas, f.Valid prior) :
+      ∀ f ∈ formulas, f.Valid (assignSignature name expectedArity run prior) := by
+    intro formula mem env
+    have absent' : formula.mentions name = false := by
+      simpa using List.all_eq_true.mp absent formula mem
+    exact (holds_agrees agree env formula absent').mpr (valid formula mem env)
+  have old : state.context.Valid (assignSignature name expectedArity run prior) :=
+    ⟨preserve _ axiomsFresh model.1.1, preserve _ thmsFresh model.1.2⟩
+  exact ⟨old, base_agrees agree baseFresh model.2.1, ordinal_agrees agree ordpFresh ordLessFresh model.2.2⟩
+
 theorem reassignment_model {event : DefineEvent} {state : State} {prior : Interpretation}
     (run : List Object → Object) (model : state.ValidModel prior)
     (fresh : event.freshSignature state = true) :
-    state.ValidModel (event.assign run prior) := by
-  simp only [DefineEvent.freshSignature, Bool.and_eq_true, Option.isNone_iff_eq_none,
-    bne_iff_ne] at fresh
-  obtain ⟨⟨⟨⟨⟨⟨_, _⟩, baseFresh⟩, ordpFresh⟩, ordLessFresh⟩, axiomsFresh⟩, thmsFresh⟩ := fresh
-  have agree target different args := assign_agrees event run prior target args (Or.inl different)
-  have preserve (formulas : List Formula)
-      (absent : formulas.all (fun f => !f.mentions event.name) = true)
-      (valid : ∀ f ∈ formulas, f.Valid prior) :
-      ∀ f ∈ formulas, f.Valid (event.assign run prior) := by
-    intro formula mem env
-    have absent' : formula.mentions event.name = false := by
-      simpa using List.all_eq_true.mp absent formula mem
-    exact (holds_agrees agree env formula absent').mpr (valid formula mem env)
-  have old : state.context.Valid (event.assign run prior) :=
-    ⟨preserve _ axiomsFresh model.1.1, preserve _ thmsFresh model.1.2⟩
-  exact ⟨old, base_agrees agree baseFresh model.2.1, ordinal_agrees agree ordpFresh ordLessFresh model.2.2⟩
+    state.ValidModel (event.assign run prior) :=
+  reassigned_signature_model event.formals.length run model fresh
 
 theorem assignment_sound {event : DefineEvent} {state next : State} {prior : Interpretation}
     {run : List Object → Object} (model : state.ValidModel prior)
@@ -146,9 +174,8 @@ theorem assignment_sound {event : DefineEvent} {state next : State} {prior : Int
     next.context.arities = (event.name, event.formals.length) :: state.context.arities ∧
       next.ValidModel (event.assign run prior) := by
   have preserved := reassignment_model run model fresh
-  have arityFresh : state.context.arities.lookup event.name = none := by
-    simp only [DefineEvent.freshSignature, Bool.and_eq_true, Option.isNone_iff_eq_none] at fresh
-    exact fresh.1.1.1.1.1.1
+  have arityFresh := fresh_arity_absent
+    (name := event.name) (key := .function event.formals event.rawBody) fresh
   exact ⟨define_admit_fresh_arities arityFresh accepted, define_admit_valid preserved.1 realized accepted,
     preserved.2⟩
 
@@ -166,7 +193,7 @@ theorem fresh_sound {event : DefineEvent} {state next : State} {prior : Interpre
     intro values length
     have eval := eval_agrees agree (bindValues event.formals values) event.body
       (by simpa using bodyFresh)
-    simpa [DefineEvent.extend, DefineEvent.assign, length] using eval.symm
+    simpa [DefineEvent.extend, DefineEvent.assign, assignSignature, length] using eval.symm
   obtain ⟨arities, valid⟩ := assignment_sound model signatureFresh realized accepted
   exact ⟨arities, realized, valid⟩
 

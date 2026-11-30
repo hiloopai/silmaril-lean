@@ -37,7 +37,7 @@ theorem realizes {event : DefineEvent} {prior : Interpretation}
     cases rest with
     | cons y rest => simp at length
     | nil =>
-      simp only [DefineEvent.assign, Term.eval, Term.evalArgs, body, Arguments.ofList,
+      simp only [DefineEvent.assign, assignSignature, Term.eval, Term.evalArgs, body, Arguments.ofList,
         List.length_cons, List.length_nil, Nat.zero_add, true_and, ite_true, bindValues,
         List.zip_cons_cons, List.zip_nil_left, List.lookup_cons_self, Option.getD_some]
       simp only [runIf base, runPlus base, runConsp base, runCdr base, run, Object.nfix]
