@@ -522,6 +522,27 @@ witness-dependent VERIFYs, including
 sampler observed event 3315 at 1,648.90 seconds of native elapsed time.
 [Reconstruction inputs][construction]
 
+### Measured modeled replay
+
+The run targeting the fidelity VERIFY modeled events 1–4,316 in order. It
+accepted 3,938 VERIFYs, 377 DEFINEs (221 recursive model extensions), and one
+SKOLEM. The prefix used 4,315 external proof files totaling 1,629,899,184 bytes.
+The ordered accepted commands, including newlines, hash to
+`407a7fbaa2ad33a48c0403175094a9fc17e0aa49c9882895f778cc506a4c0e94`.
+
+The 60-minute wall cap ended the run with status 124 after 3,600.025 seconds,
+including input staging. The highest 20-second RSS sample for the native
+process was 6,329,140 KiB. The last accepted event was 4,316 VERIFY
+`FORCING-LOGIC.APPEALP-OF-BUILD.DISJOINED-COMMUTE-OR`. Event 4,317 was the
+first pending event. The log recorded no semantic rejection, and the modeled
+fidelity VERIFY at 4,611 remains pending. [Reproduction](#reproduce) ·
+[Reconstruction inputs][construction]
+
+| Boundary | Command SHA-256 | External proof SHA-256 |
+| --- | --- | --- |
+| 4316 VERIFY `FORCING-LOGIC.APPEALP-OF-BUILD.DISJOINED-COMMUTE-OR` | `ec9576c224942f4f1ce36d61258b98258bd10c0a1dd4ad02ac049daa747f8de2` | `3ac49dd53ba3585043953e2f0e31eb5f423640ede1892ea87b9426de975fa2b2` |
+| 4317 VERIFY `FORCING-LOGIC.CONCLUSION-OF-BUILD.DISJOINED-COMMUTE-OR` | `870a0b422953748f026e0d5b9662f35f5f055ae7be5d851da2c51ced501814f9` | `440af5193078c1b6fc8d06a74b6bdfa07bfd128bec4b668d98cfd2e24621e365` |
+
 ## Bootstrap coverage
 
 The following is a source inventory. No checker replacement is performed here.
