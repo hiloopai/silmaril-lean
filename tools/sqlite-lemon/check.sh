@@ -6,28 +6,31 @@ root=$PWD
 push_checks=0
 source_only=0
 automaton_only=0
+first_only=0
 control_output=()
 while (( $# )); do
   case $1 in
     --push) push_checks=1; shift ;;
     --source-only) source_only=1; shift ;;
     --automaton-only) automaton_only=1; shift ;;
+    --first-only) first_only=1; shift ;;
     --emit-control)
       [[ $# -ge 2 ]] || { echo "--emit-control requires an output directory" >&2; exit 2; }
       control_output=(--write "$2"); shift 2 ;;
     *)
       echo "usage: $0 [--push] [--emit-control OUTPUT_ROOT]" >&2
-      echo "       $0 [--source-only] [--automaton-only]" >&2
+      echo "       $0 [--source-only] [--automaton-only] [--first-only]" >&2
       exit 2 ;;
   esac
 done
-if (( (source_only || automaton_only) && (push_checks || ${#control_output[@]}) )); then
+scoped=$((source_only || automaton_only || first_only))
+if (( scoped && (push_checks || ${#control_output[@]}) )); then
   echo "--push and --emit-control require the full suite" >&2
   exit 2
 fi
 checker=.lake/build/bin/sqlite-lemon-tables
 source_checker=.lake/build/bin/sqlite-lemon-source
-if (( ! source_only && ! automaton_only )) && [[ ! -x "$source_checker" || ! -x "$checker" ]]; then
+if (( ! scoped )) && [[ ! -x "$source_checker" || ! -x "$checker" ]]; then
   echo "missing built checker executables; run 'lake build --wfail sqlite-lemon-tables' first" >&2
   exit 1
 fi
@@ -138,18 +141,31 @@ check_automaton_certificate() {
   echo "SQLite $profile LR(0) witness matches the pinned native export"
 }
 
-if (( source_only || ! automaton_only )); then
+check_first_certificate() {
+  local profile=$1
+  python3 -I "$tool/automaton-certificate.py" "$profile" "$tmp/native" \
+    --first-report "$tmp/parse.out" | cmp - "$certificate/First/${profile^}.lean"
+  echo "SQLite $profile nullable and FIRST witness matches Lemon's Symbols report"
+}
+
+if (( source_only || ! scoped )); then
   check_source_certificate
 fi
-if (( automaton_only )); then
-  cp "$grammar" "$tmp/parse.y"
-  "$tmp/export" -q -l -T"$tmp/lempar.c" "$tmp/parse.y" > "$tmp/native"
-  check_automaton_certificate default
-  "$tmp/export" -q -l -T"$tmp/lempar.c" "${extended_macros[@]/#/-D}" "$tmp/parse.y" > "$tmp/native"
-  check_automaton_certificate extended
+if (( scoped )); then
+  if (( automaton_only || first_only )); then
+    report=(-q)
+    if (( first_only )); then report=(-b); fi
+    cp "$grammar" "$tmp/parse.y"
+    for profile in default extended; do
+      flags=()
+      if [[ "$profile" == extended ]]; then flags=("${extended_macros[@]/#/-D}"); fi
+      "$tmp/export" "${report[@]}" -l -T"$tmp/lempar.c" "${flags[@]}" "$tmp/parse.y" > "$tmp/native"
+      if (( automaton_only )); then check_automaton_certificate "$profile"; fi
+      if (( first_only )); then check_first_certificate "$profile"; fi
+    done
+  fi
   exit 0
 fi
-if (( source_only )); then exit 0; fi
 
 cc -O2 "$tmp/lemon.c" -o "$tmp/lemon"
 
@@ -198,10 +214,11 @@ push_trace() {
 compare() {
   local label=$1 source=$2 conflicts=$3
   shift 3
-  local flags=() macro status=0 plain_status=0
+  local flags=() report=(-q) macro status=0 plain_status=0
+  if [[ "$label" == sqlite-* ]]; then report=(-b); fi
   for macro in "$@"; do flags+=("-D$macro"); done
   cp "$source" "$tmp/parse.y"
-  "$tmp/export" -q -l -T"$tmp/lempar.c" "${flags[@]}" "$tmp/parse.y" \
+  "$tmp/export" "${report[@]}" -l -T"$tmp/lempar.c" "${flags[@]}" "$tmp/parse.y" \
     > "$tmp/native" 2> "$tmp/lemon.err" || status=$?
   if [[ "$conflicts" == 0 ]]; then
     if [[ "$status" != 0 || -s "$tmp/lemon.err" ]]; then
@@ -224,10 +241,12 @@ compare() {
     sqlite-default)
       check_source default "$default_sha" "${flags[@]}"
       check_automaton_certificate default
+      check_first_certificate default
       ;;
     sqlite-extended)
       check_source extended "$extended_sha" "${flags[@]}"
       check_automaton_certificate extended
+      check_first_certificate extended
       ;;
   esac
   if [[ "$label" == sqlite-* ]]; then
