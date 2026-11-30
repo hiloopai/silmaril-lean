@@ -17,13 +17,16 @@ retain their codec and encoding policies.
 
 ## Public entry points
 
-| Entry point | Admission |
+| Entry point | Contract |
 | --- | --- |
 | `Lz4Raw.openLeaf`, `Lz4Raw.readAll` | Open the original bytes with the modern binder and require an optional leaf, including for schema-only input. |
 | `Lz4Raw.Selection`, `Lz4Raw.readGroup`, `Lz4Raw.readBound` | The public subtype constructor and both bound readers require `Bound.ModernOptional` for the exact bound leaf. The proof records optionality and a successful modern open. |
 | `Leaf.selectLz4RawChunk`, `Leaf.Internal.selectChunkFor` | The dedicated selector and the shared chunk walk's `ChunkPolicy.lz4RawPlain` constructor require the same proof. `selectLz4RawChunk_sound` ties the selected chunk to the original group, column and span. |
 | `ScalarDispatch.Profile.selectChunk`, `checkGroupWith`, `readGroupWith` | Each codec-7 route goes through `Profile.lz4RawPlain`, whose public constructor requires the same proof. The old projection to an ordinary `ChunkEncoding` is gone. |
 | `Leaf.ChunkEncoding`, `Leaf.selectChunkWith`, `Leaf.selectChunk` | The predecessor policies retain their existing codec and metadata checks. The standard chunk policy and the standard scalar profile likewise exclude codec 7. |
+| `MixedGroups.decodePlan` | Decode a supplied `MixedGroups.Plan` into typed `Leaf.Slots bound`. The public `Plan.plain` constructor takes a chunk and a list of data pages from the caller. |
+| `Events.rowsAtWith`, `Events.groupSourceWith`, `Events.readBoundWith` | Take a caller-supplied group decoder. The decoder's typed slots become rows under the bound leaf's schema, and the source pulls groups in footer order. |
+| `Events.ToIpc.convertGroups`, `Events.ToIpc.convertGroupsUsing` | Take the same kind of group decoder and emit IPC after EOS. `convertGroups` opens the leaf under the supplied annotation profile and input limits. `convertGroupsUsing` takes the caller's open result. |
 
 `Leaf.Bound` and `Snapshot.Checked` have private constructors. The public
 `Chunk` and `ScalarDispatch.CheckedGroup` constructors build records of
@@ -37,12 +40,30 @@ The supplied-frame `ScalarDispatch.decodePlain`, `decodeSelected` and
 `decodePage` return physical nullable INT64 slots. They use the leaf's level
 layout and the caller's codec and frame, and `decodePage` also uses the
 caller-supplied encoding declarations. `PlainWire`, `PageWire` and their
-soundness laws describe that physical operation. `Timestamp.Page`,
-`ScalarPage.prepareFor`, `Payload.decode` and the raw LZ4 block decoder
-likewise operate on supplied parameters and bytes. Their codec-7 behavior
-predates the checked timestamp profile. The payload laws in this profile
-describe original extents and block semantics. The checked group and Events
-laws start from the evidence-bearing entry points above.
+soundness laws describe that physical operation. `ScalarPage.prepareFor`,
+`Payload.decode` and the raw LZ4 block decoder likewise operate on supplied
+parameters and bytes. The payload laws describe the exact extents and block
+semantics of those operations.
+
+In the PLAIN branch, `MixedGroups.decodePlan` takes the codec from the
+supplied chunk and walks the supplied frames in order. It calls
+`Leaf.Internal.decodeFrame`, which rejects CRC-bearing frames and uses
+`Timestamp.Page.decode` to interpret the payload slice in the bound snapshot
+as typed ticks under the bound descriptor. The caller is responsible for
+associating the plan's chunk and frames with the intended group and leaf.
+`MixedGroups.planGroup` and `MixedGroups.readGroup` select the original
+chunk themselves and reject codec 7.
+
+The Events and IPC adapters trust the caller's decoder for codec and
+encoding admission, frame association, and the slots and row count returned
+for each group. A caller can intentionally open a converted-only leaf with
+`Leaf.openLeafWith .allowConvertedOnly` for Events or select
+`.allowConvertedOnly` in `Events.ToIpc.convertGroups` for IPC. A supplied
+decoder can use a PLAIN plan or interpret physical slots with the bound
+descriptor. This path emits the caller's converted-only interpretation
+entirely outside the checked codec-7 TIMESTAMP profile. Admission to that
+profile requires `Bound.ModernOptional` for the exact snapshot and leaf
+ordinal through the evidence-bearing entry points above.
 
 ## Original pages and failures
 
