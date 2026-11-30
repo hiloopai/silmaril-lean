@@ -36,7 +36,7 @@
 | Finite machines | Finite named types and the `silmaril_finite` command; typed, relational (CSLib LTS) and unlabelled machines; JSON/TOML machine documents with canonical identity; categories (typed ≃ JSON), the machine institution, verified reachability/simulation/bisimulation, the `machine` record kind, shapes and explorer page | [Finite machines](automata.md) |
 | Relational foundations | Typed tables and catalogs, aligned row/column round trips, materialized and finite stream query observations, and refinement with explicit or catastrophic undefined behaviour | [Relational handoff](relational.md) |
 | Table and database query institutions | Boolean row-existence queries, typed schema reindexing, table selection and singleton databases, and a bridge to checked SQLite point reads | [Query institutions](relational-query-institutions.md) |
-| Arrow and Parquet | Coverage matrix for proposed format profiles, with existing table, byte and compression foundations | [Coverage matrix](arrow-parquet-coverage.md) |
+| Arrow and Parquet | Landed format profiles, proof and interoperability evidence, and pending connections | [Coverage matrix](arrow-parquet-coverage.md) |
 | Datetime interoperability | Civil dates, nominal ticks, clock and zone boundaries, and checked composition with Parquet TIMESTAMP | [Datetime contract](datetime-architecture.md) · [Time falsehoods ledger](datetime-falsehoods.md) |
 | Durations | Checked fixed arithmetic, anchored Gregorian and timezone shifts, and clock-indexed measurement bounds | [Durations](durations.md) |
 | W3C Date and Time Formats | All six granularities of the 1998 W3C Note, lossless text and exact Gregorian and nominal UTC projections | [W3C datetime](w3c-datetime.md) |
