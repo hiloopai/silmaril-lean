@@ -1,6 +1,7 @@
 module
 
 import Silmaril.Elf.Corpus.SqliteOneByteVarint.Thms
+import Silmaril.Elf.Corpus.SqliteOneByteVarint.CallGraph.Thms
 
 namespace Silmaril.Elf.Corpus.SqliteOneByteVarint
 
@@ -100,9 +101,18 @@ example : memory.readBytes 0x4005 1 = none ∧ memory.readBytes 0x5000 1 = none 
 example : ∃ final, Result bias fixture final 0x7f :=
   firstReturn_of_loaded windowsLoaded admit
 
+example : ∃ final, Result bias fixture final 0x7f ∧
+    CallTrace bias fixture fixture [⟨0x117ba, 0x10a40⟩] final :=
+  firstReturnWithCalls_of_loaded windowsLoaded admit
+
 #print axioms file_codeAt
 #print axioms symbol_at
 #print axioms firstReturn
 #print axioms firstReturn_of_loaded
+#print axioms callTrace_iff_runsIn
+#print axioms firstReturnWithCalls_of_loaded
+#print axioms firstReturnWithCalls
+#print axioms callTrace_prefix
+#print axioms observedCall_iff
 
 end Silmaril.Elf.Corpus.SqliteOneByteVarint
