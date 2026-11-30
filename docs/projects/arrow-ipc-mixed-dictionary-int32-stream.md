@@ -43,3 +43,32 @@ Run the pinned producer and replay from the repository root.
 python scripts/arrow-ipc-dictionary/fixtures.py
 (cd tests/formats/arrow-ipc/dictionary && sha256sum -c ../../../../scripts/arrow-ipc-dictionary/SHA256SUMS)
 ```
+
+## Checked writer
+
+`Dictionary.Stream.Mixed.Writer.emit` accepts the schema in field order
+with one supplied full base per dictionary field, an explicit permutation
+of the dictionary IDs, and record batches in caller order. Records tag each
+column as plain Int32 values or dictionary indices. The writer checks the
+whole physical width, equal row counts, required fields, the index range
+for each dictionary, and the shared reader budgets before serializing
+Schema, bases, records and EOS.
+
+The writer returns bytes after the public mixed reader recovers the
+declared schema, the exact bases in the requested order, the original
+tagged columns and the reference typed batches through EOS.
+[Round-trip theorem](../../Silmaril/Formats/Arrow/Dictionary/Stream/Mixed/Writer/Thms.lean)
+
+The native regression emits `mixed-int32-dictionary-writer.arrows` with base
+IDs 2 and 7 in frame order, interleaved fields, and three batches including
+an empty batch. PyArrow 26.0.1 checks the schema, both full bases, signed
+plain values, nullable indices and expanded values independently. The
+2,032-byte stream has SHA-256
+`c3031d6528173fa66844cb10094a2448763f0d9558ff253986ed63e4160befed`.
+
+```sh
+lake build arrow_ipc_metadata_tests
+mkdir -p /tmp/arrow-writer-fixtures
+.lake/build/bin/arrow_ipc_metadata_tests --write-stream-fixtures /tmp/arrow-writer-fixtures
+python -I tests/formats/arrow-ipc/read_writer_fixtures.py /tmp/arrow-writer-fixtures --streams
+```

@@ -68,34 +68,45 @@ def orderBases : List Int → Bases → Option Bases
     return (id, values) :: rest
   | [], _ :: _ => none
 
-def fieldOffsets : Nat → Nat → List KBytes → List Nat
+def fieldOffsetsWith : Nat → Nat → List (Nat × KBytes) → List Nat
   | _, _, [] => []
-  | slot, start, field :: rest =>
-    (start + 16 - slot) :: fieldOffsets (slot + 4) (start + field.len) rest
+  | slot, start, (table, field) :: rest =>
+    (start + table - slot) :: fieldOffsetsWith (slot + 4) (start + field.len) rest
+
+def fieldOffsets (slot start : Nat) (fields : List KBytes) : List Nat :=
+  fieldOffsetsWith slot start (fields.map (16, ·))
+
+def schemaPayloadWith (fragments : List (Nat × KBytes)) : KBytes :=
+  let vectorEnd := 20 + 4 * fragments.length
+  let gap := Arrow.Writer.padding vectorEnd
+  let offsets := fieldOffsetsWith 20 (vectorEnd + gap) fragments
+  words (halfwords 8 8 :: halfwords 0 4 :: 8 :: 4 :: fragments.length :: offsets) ++
+    (KBytes.zeros gap ++ fragments.foldr (fun (_, bytes) tail => bytes ++ tail) KBytes.empty)
 
 /-- Use the existing dictionary field fragments, with the table 16 bytes
 into each fragment. The vector and fragments follow the Schema table. -/
 def schemaPayload (fields : List Field) : KBytes :=
-  let fragments := fields.map fieldFragment
-  let vectorEnd := 20 + 4 * fields.length
-  let gap := Arrow.Writer.padding vectorEnd
-  let offsets := fieldOffsets 20 (vectorEnd + gap) fragments
-  words (halfwords 8 8 :: halfwords 0 4 :: 8 :: 4 :: fields.length :: offsets) ++
-    (KBytes.zeros gap ++ fragments.foldr (· ++ ·) KBytes.empty)
+  schemaPayloadWith (fields.map fun field => (16, fieldFragment field))
 
 def schemaFrame (fields : List Field) : KBytes :=
   frame (messagePrefix 1 56 0 ++ schemaPayload fields) KBytes.empty
 
+def schemaPayloadSizeWith (fieldSizes : List Nat) : Nat :=
+  let vectorEnd := 20 + 4 * fieldSizes.length
+  vectorEnd + Arrow.Writer.padding vectorEnd + fieldSizes.sum
+
 def schemaPayloadSize (fields : List Field) : Nat :=
-  let vectorEnd := 20 + 4 * fields.length
-  vectorEnd + Arrow.Writer.padding vectorEnd + (fields.map fieldSize).sum
+  schemaPayloadSizeWith (fields.map fieldSize)
 
 def schemaSize (fields : List Field) : Nat :=
   48 + schemaPayloadSize fields
 
+def physicalInput (fields : List Arrow.Field) (columns : List Indices) : Arrow.Writer.BatchInput :=
+  ⟨(columns.headD []).length,
+    fields.zipWith (fun field column => ⟨field.name, field.nullable, .int32 column⟩) columns⟩
+
 def recordInput (fields : List Field) (indices : RecordIndices) : Arrow.Writer.BatchInput :=
-  ⟨(indices.headD []).length,
-    fields.zipWith (fun field column => ⟨field.name, field.nullable, .int32 column⟩) indices⟩
+  physicalInput (fields.map Stream.Internal.indexField) indices
 
 def recordLimits (limits : Limits) (width : Nat) : ObservationLimits :=
   ⟨(forWidth limits width).ipc, limits.stream.totalRows, width * limits.stream.totalRows⟩
@@ -110,28 +121,29 @@ structure Budget where
   rows : Nat
   records : Nat
 
-/-- Validate the supplied fields and reserve Schema and EOS bytes. -/
-def checkBaseSchema (limits : Limits) (columns : List (Field × DictionaryValues)) : Except Error Budget := do
+def checkSchema (limits : Limits) (width : Nat) (fields : List Field) (schemaBytes : Nat) :
+    Except Error Budget := do
   let ipc := limits.stream.ipc
-  if columns.isEmpty then throw .emptySchema
-  if !(columns.drop ipc.fields).isEmpty then throw (.encoding (.wire (.limit .fields)))
-  let fields := columns.map Prod.fst
-  let work ← debit .workLimit limits.work (schemaWork fields.length)
+  let work ← debit .workLimit limits.work (schemaWork width)
   if !(decide (fields.map (·.id)).Nodup) then throw .duplicateId
   for field in fields do
     (checkId field.id).mapError .encoding
-  let schemaBytes := schemaSize fields
   (checkMetadataSize ipc schemaBytes).mapError .encoding
   (checkMetadataSize ipc dictionarySize).mapError .encoding
   let wire ← debit .wireLimit limits.stream.wireBytes (8 + schemaBytes + 8)
   return ⟨wire, work, limits.stream.entries, limits.stream.totalRows, ipc.batches⟩
 
-/-- Charge the Schema, the full bases, binding and EOS bytes before
-serializing. The caller supplies the structural work reserved for its profile. -/
-def checkBasesWith (limits : Limits) (columns : List (Field × DictionaryValues))
-    (reserveWork : Nat → Nat) : Except Error (Budget × Nat) := do
-  let initial ← checkBaseSchema limits columns
-  let width := columns.length
+/-- Validate the supplied fields and reserve Schema and EOS bytes. -/
+def checkBaseSchema (limits : Limits) (columns : List (Field × DictionaryValues)) : Except Error Budget := do
+  if columns.isEmpty then throw .emptySchema
+  if !(columns.drop limits.stream.ipc.fields).isEmpty then throw (.encoding (.wire (.limit .fields)))
+  let fields := columns.map Prod.fst
+  checkSchema limits fields.length fields (schemaSize fields)
+
+/-- Charge the full bases and binding after Schema and EOS bytes are reserved.
+The caller supplies the complete physical width and the remaining frame work. -/
+def checkBaseBodies (limits : Limits) (width : Nat) (columns : List (Field × DictionaryValues))
+    (initial : Budget) (reserveWork : Nat) : Except Error (Budget × Nat) := do
   let mut work := initial.work
   let mut wire := initial.wire
   let mut entries := limits.stream.entries
@@ -146,21 +158,28 @@ def checkBasesWith (limits : Limits) (columns : List (Field × DictionaryValues)
     entries := entries - batch.rowCount
     dictionaryBytes := dictionaryBytes + bytes
   let remaining ← debit .workLimit work
-    (bindingWork width (limits.stream.entries - entries) + reserveWork width)
+    (bindingWork width (limits.stream.entries - entries) + reserveWork)
   return ({ initial with wire, work := remaining, entries }, dictionaryBytes)
+
+def checkBasesWith (limits : Limits) (columns : List (Field × DictionaryValues))
+    (reserveWork : Nat → Nat) : Except Error (Budget × Nat) := do
+  let initial ← checkBaseSchema limits columns
+  checkBaseBodies limits columns.length columns initial (reserveWork columns.length)
 
 def checkBases (limits : Limits) (input : Input) : Except Error Budget :=
   (checkBasesWith limits input.columns recordFrameWork).map Prod.fst
 
-def checkRecord (limits : Limits) (fields : List Field) (indices : RecordIndices)
+def checkPhysicalRecord {α : Type} (limits : Limits) (fields : List Arrow.Field)
+    (columns : List α) (slots : α → Indices)
     (budget : Budget) : Except Error Budget := do
   let width := fields.length
   if budget.records = 0 then throw (.encoding (.wire (.limit .batches)))
-  if !(indices.drop width).isEmpty || indices.length ≠ width then
+  if !(columns.drop width).isEmpty || columns.length ≠ width then
     throw (.encoding (.wire (.malformed .batchLayout)))
+  let indices := columns.map slots
   if !((indices.headD []).drop budget.rows).isEmpty then
     throw (.encoding (.wire (.limit .totalRows)))
-  let batch := recordInput fields indices
+  let batch := physicalInput fields indices
   let work ← debit .workLimit budget.work (recordFrameWork width + width * batch.rowCount)
   if indices.any (fun column => !(column.drop batch.rowCount).isEmpty) then
     throw (.encoding (.wire (.malformed .batchLayout)))
@@ -169,6 +188,10 @@ def checkRecord (limits : Limits) (fields : List Field) (indices : RecordIndices
   (Arrow.Writer.checkInput (recordLimits limits width) batch).mapError (.encoding ∘ .wire)
   let wire ← debit .wireLimit budget.wire (8 + metadataBytes + batch.bodySize)
   return { budget with wire, work, rows := budget.rows - batch.rowCount, records := budget.records - 1 }
+
+def checkRecord (limits : Limits) (fields : List Field) (indices : RecordIndices)
+    (budget : Budget) : Except Error Budget :=
+  checkPhysicalRecord limits (fields.map Stream.Internal.indexField) indices id budget
 
 def checkShapeAndLimits (limits : Limits) (input : Input) : Except Error Unit := do
   let mut budget ← checkBases limits input
