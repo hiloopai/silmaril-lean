@@ -1,14 +1,12 @@
 module
 
-public import Mathlib.Analysis.InnerProductSpace.PiL2
+public import Silmaril.Prelude.Geometry3.Defs
 
 /-! # Ideal civil code pseudorange at a single reception epoch -/
 
 @[expose] public section
 
 namespace Silmaril.Science.GNSS
-
-open scoped RealInnerProductSpace
 
 noncomputable section
 
@@ -20,9 +18,9 @@ structure Instant {Clock : Type} (clock : Clock) where
 structure ClockBias {Clock : Type} (clock : Clock) where
   seconds : ℝ
 
-/-- Cartesian metres in a common orthonormal chart, including a common origin. -/
+/-- Cartesian metres in x, y, z order in a common orthonormal chart. -/
 structure Position {Frame : Type} (frame : Frame) where
-  meters : EuclideanSpace ℝ (Fin 3)
+  meters : Geometry3.Point
 
 variable {Sat Frame Clock : Type} {frame : Frame} {clock : Clock}
 
@@ -60,7 +58,7 @@ structure Batch (Sat : Type) {Clock : Type} (clock : Clock) (n : Nat) where
 def speedOfLight : ℝ := 299792458
 
 def rangeMeters (receiver satellite : Position frame) : ℝ :=
-  dist receiver.meters satellite.meters
+  Geometry3.distance receiver.meters satellite.meters
 
 /-- Ideal code pseudorange in metres. A fast receiver clock increases the result,
 and a fast satellite clock decreases it. Use `Observation.predict?` to check provider data. -/
@@ -77,7 +75,7 @@ def clockCorrectedMeters (measuredMeters : ℝ) (bias : ClockBias clock) : ℝ :
 expressed in metres. The two code values have already been satellite-clock corrected. -/
 def differenceRow (satellite reference : Position frame) (corrected referenceCorrected : ℝ)
     (state : Position frame × ℝ) : ℝ :=
-  ⟪satellite.meters - reference.meters, state.1.meters⟫ -
+  Vec3.dot (satellite.meters - reference.meters) state.1.meters -
     (corrected - referenceCorrected) * state.2
 
 /-- Validate time order, health, and emission support for the returned sample. -/

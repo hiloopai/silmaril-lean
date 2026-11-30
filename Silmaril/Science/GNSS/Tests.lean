@@ -1,6 +1,7 @@
 module
 
 import Silmaril.Science.GNSS.Thms
+import Silmaril.Prelude.Geometry3.Thms
 import Mathlib.Tactic.FinCases
 import Mathlib.Tactic.NormNum
 
@@ -20,7 +21,16 @@ private def receiver : ReceiverState Frame.inertial Clock.gps :=
   ⟨⟨0⟩, ⟨2⟩⟩
 
 private def sample (meters bias : ℝ) : SatelliteSample Frame.inertial Clock.gps :=
-  ⟨⟨EuclideanSpace.single 0 meters⟩, ⟨bias⟩, true, ⟨4⟩, ⟨6⟩⟩
+  ⟨⟨Geometry3.ofEuclidean (EuclideanSpace.single 0 meters)⟩, ⟨bias⟩, true, ⟨4⟩, ⟨6⟩⟩
+
+example (coordinates : Vec3 ℝ) : (⟨coordinates⟩ : Position Frame.inertial).meters = coordinates :=
+  rfl
+
+private theorem axis_distance (meters : ℝ) :
+    Geometry3.distance 0 (Geometry3.ofEuclidean (EuclideanSpace.single 0 meters)) = |meters| := by
+  have zero : Geometry3.toEuclidean 0 = 0 := map_zero Geometry3.euclideanEquiv
+  simp only [Geometry3.distance, zero, Geometry3.toEuclidean_ofEuclidean, dist_zero_left,
+    EuclideanSpace.single, PiLp.norm_single, Real.norm_eq_abs]
 
 private def lookup : Lookup Bool Frame.inertial Clock.gps := fun satellite emission reception =>
   if emission.seconds = 4 ∧ reception.seconds = 8 then
@@ -36,8 +46,7 @@ private theorem fits : Satisfies lookup batch receiver := by
   intro i
   fin_cases i <;>
     norm_num [batch, Observation.predict?, Observation.sample?, lookup, pseudorangeMeters,
-      receiver, sample, rangeMeters, dist_zero_left, EuclideanSpace.single, PiLp.norm_single,
-      Real.norm_eq_abs, speedOfLight]
+      receiver, sample, rangeMeters, axis_distance, speedOfLight]
 
 example : clockCorrectedMeters (batch.observations 0).pseudorangeMeters (sample 3 1).bias -
     clockCorrectedMeters (batch.observations 1).pseudorangeMeters (sample 4 0).bias = -1 := by
@@ -46,8 +55,7 @@ example : clockCorrectedMeters (batch.observations 0).pseudorangeMeters (sample 
   have second := corrected_of_predict (sample := sample 4 0) (fits := fits 1) (by
     norm_num [batch, Observation.sample?, lookup, sample])
   rw [corrected_difference first second]
-  norm_num [receiver, sample, rangeMeters, dist_zero_left, EuclideanSpace.single, PiLp.norm_single,
-    Real.norm_eq_abs]
+  norm_num [receiver, sample, rangeMeters, axis_distance]
 
 example : ¬ Satisfies (frame := Frame.inertial) (fun _ _ _ => none) batch receiver := by
   intro h

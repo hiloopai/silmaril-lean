@@ -2,7 +2,8 @@
 
 `Silmaril.Science.GNSS.Defs` models ideal code pseudorange for a finite batch at a
 single reception epoch. `Silmaril.Science.GNSS.Thms` exposes the geometry and
-error laws. The only external API it uses is Mathlib's real Euclidean space.
+error laws. It uses the shared Cartesian coordinates and Euclidean metric from
+`Silmaril.Prelude.Geometry3`, backed by Mathlib.
 
 ## Input contract
 
@@ -15,7 +16,7 @@ error laws. The only external API it uses is Mathlib's real Euclidean space.
   reading minus the coordinate at the same instant, in seconds. A positive
   bias means the local clock reads ahead. The receiver bias is at reception
   and each satellite bias is at its emission instant.
-- `Position` holds three Cartesian coordinates in metres. Both antenna
+- `Position` holds a shared `Vec3 ℝ` in metres, in x, y, z order. Both antenna
   positions use one orthonormal chart with a common origin and axes for the
   batch. For an Earth-fixed provider, use the chart at reception and express
   the emitting satellite's position in that chart. The lookup receives both
@@ -57,7 +58,7 @@ is the adapter's responsibility if its application requires it.
 
 `corrected_difference` gives `zᵢ − zⱼ = ‖x − sᵢ‖₂ − ‖x − sⱼ‖₂`. Squaring the
 individual range equalities and subtracting the reference `j` gives the
-inhomogeneous row in `squared_difference`:
+inhomogeneous row in `squared_difference`.
 
 ```text
 2 [ (sᵢ − sⱼ) · x − (zᵢ − zⱼ) β ] = ‖sᵢ‖₂² − ‖sⱼ‖₂² − (zᵢ² − zⱼ²).

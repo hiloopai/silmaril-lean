@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Science.GNSS.Defs
+import Silmaril.Prelude.Geometry3.Thms
 import Mathlib.Tactic.Linarith
 import Mathlib.Tactic.NormNum
 import Mathlib.Tactic.Ring
@@ -10,7 +11,6 @@ public section
 namespace Silmaril.Proofs.Science.GNSS
 
 open Silmaril.Science.GNSS
-open scoped RealInnerProductSpace
 
 variable {Sat Frame Clock : Type} {frame : Frame} {clock : Clock}
 
@@ -40,7 +40,7 @@ theorem squared_difference {receiver satellite reference : Position frame}
     (first : corrected = rangeMeters receiver satellite + bias)
     (second : referenceCorrected = rangeMeters receiver reference + bias) :
     2 * differenceRow satellite reference corrected referenceCorrected (receiver, bias) =
-      ‖satellite.meters‖ ^ 2 - ‖reference.meters‖ ^ 2 -
+      Geometry3.norm satellite.meters ^ 2 - Geometry3.norm reference.meters ^ 2 -
         (corrected ^ 2 - referenceCorrected ^ 2) := by
   have firstRange : corrected - bias = rangeMeters receiver satellite := by
     rw [first, add_sub_cancel_right]
@@ -48,11 +48,14 @@ theorem squared_difference {receiver satellite reference : Position frame}
     rw [second, add_sub_cancel_right]
   have sq (s : Position frame) :
       rangeMeters receiver s ^ 2 =
-        ‖receiver.meters‖ ^ 2 - 2 * ⟪s.meters, receiver.meters⟫ + ‖s.meters‖ ^ 2 := by
-    rw [rangeMeters, dist_eq_norm, norm_sub_sq_real, real_inner_comm receiver.meters]
+        Geometry3.norm receiver.meters ^ 2 - 2 * Vec3.dot s.meters receiver.meters +
+          Geometry3.norm s.meters ^ 2 := by
+    rw [rangeMeters, Geometry3.distance, dist_eq_norm, norm_sub_sq_real,
+      Geometry3.dot_eq_inner, real_inner_comm (Geometry3.toEuclidean receiver.meters)]
+    simp only [Geometry3.norm]
   have firstSq := (congrArg (fun x : ℝ => x ^ 2) firstRange).trans (sq satellite)
   have secondSq := (congrArg (fun x : ℝ => x ^ 2) secondRange).trans (sq reference)
-  simp only [differenceRow, inner_sub_left]
+  simp only [differenceRow, Vec3.dot, sub_dotProduct]
   linarith only [firstSq, secondSq]
 
 theorem receiver_eq_of_injective {n : Nat} {lookup : Lookup Sat frame clock}
@@ -92,9 +95,8 @@ theorem abs_pseudorange_sub_le (receiver receiver' : ReceiverState frame clock)
       rangeMeters receiver.position receiver'.position + rangeMeters sample.position sample'.position +
         speedOfLight * |(receiver.bias.seconds - sample.bias.seconds) -
           (receiver'.bias.seconds - sample'.bias.seconds)| := by
-  have distanceBound := dist_dist_dist_le receiver.position.meters sample.position.meters
+  have distanceBound := Geometry3.abs_distance_sub_le receiver.position.meters sample.position.meters
     receiver'.position.meters sample'.position.meters
-  rw [Real.dist_eq] at distanceBound
   let delta := rangeMeters receiver.position sample.position -
     rangeMeters receiver'.position sample'.position
   let clockDelta := (receiver.bias.seconds - sample.bias.seconds) -

@@ -36,7 +36,7 @@ theorem squared_difference {receiver satellite reference : Position frame}
     (first : corrected = rangeMeters receiver satellite + bias)
     (second : referenceCorrected = rangeMeters receiver reference + bias) :
     2 * differenceRow satellite reference corrected referenceCorrected (receiver, bias) =
-      ‖satellite.meters‖ ^ 2 - ‖reference.meters‖ ^ 2 -
+      Geometry3.norm satellite.meters ^ 2 - Geometry3.norm reference.meters ^ 2 -
         (corrected ^ 2 - referenceCorrected ^ 2) :=
   Proofs.Science.GNSS.squared_difference first second
 
