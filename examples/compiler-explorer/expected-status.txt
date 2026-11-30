@@ -19,6 +19,7 @@ c2c/add3_reassoc  [imported]  add3 => add3_reassoc (C => C): reassociation chang
   equivalence            open         
   core_elaboration       proved       CompilesToExamples.Straight.elab_eq
   target_core_elaboration proved       CompilesToExamples.Explorer.C2C.elab_eq
+compact/layout-scalar/field-cast  [none]  Compact C: read a signed int member and narrow to unsigned char
 compact/layout/member  [imported]  Compact layout: padded struct member
   core_elaboration       proved       CompilesToExamples.CompactLayout.elaboratesMember
   layout_projection      proved       CompilesToExamples.CompactLayout.memberProjection

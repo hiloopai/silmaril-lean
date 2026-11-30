@@ -26,16 +26,12 @@ anonymous literal pooling or identity.
 
 ## Handoff and integration
 
-1. Start C2 and C3 in parallel from C1. No common sum type, global type registry or
-   layout/scalar cross-import is required. Use distinct module and fixture
-   directories (`examples/compiles-to/compact-layout/` and
-   `examples/compiles-to/compact-scalar/`). Keep parser coverage, capability
-   rejection and runtime errors distinct.
-2. Once both independently have a working model, choose shared value/storage
-   representation at integration, not now. The first joint exercise is a
-   typed read of a struct field followed by a scalar cast, with explicit
-   intermediate value/state relations and a same-source Ail/Core check. If a
-   capability cannot be combined without losing provenance, leave it refused.
+1. Layout and Scalar have separate module and fixture directories
+   (`examples/compiles-to/compact-layout/` and `tests/cerberus/compact-c-scalars/`).
+   Keep parser coverage, capability rejection and runtime errors distinct.
+2. The [joint adapter](layout-scalar.md) passes an initialized signed-int field
+   observation to Scalar slot 0 through an explicit state relation. It
+   preserves the Layout object table and uses each dialect's own value type.
 3. Use a dialect-specific, versioned S-expression encoding and test exact
    roundtrips and malformed documents. Add a separate origin map for fresh
    occurrences. Bind exact bytes to Lean declarations before a viewer badge

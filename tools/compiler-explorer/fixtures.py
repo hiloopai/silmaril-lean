@@ -1162,7 +1162,17 @@ def compact_manifests() -> list[dict]:
         [reference("source", template_module / "Examples.lean", "text/plain", "Lean filling definitions"),
          reference("checks", ROOT / "tests" / "cerberus" / "CompactTemplate.lean", "text/plain", "Regression cases")],
         [reference("target", template_dir / "doubling.sexp", "text/x-lisp", "Kinded template")])
-    return [layout, scalar, template]
+    joint_dir = COMPILES_TO / "compact-layout-scalar"
+    joint = json.loads((joint_dir / "explorer.json").read_bytes())
+    joint.update(id="compact/layout-scalar/field-cast", direction="none", problem_form="relation",
+                 relation={"semantics": "none",
+                           "description": "These exact artifacts show three seeded runs. "
+                           "The compact handoff theorem and the Core elaboration equality "
+                           "are checked separately from this comparison."},
+                 lean={"family": None, "modules": []})
+    for side, role, label in (("source", "source", "C source"), ("target", "target", "Compact member read")):
+        joint["view"]["alternatives"][side].insert(0, {"role": role, "label": label})
+    return [layout, scalar, template, joint]
 
 
 def manifests(out: pathlib.Path = MANIFESTS) -> None:

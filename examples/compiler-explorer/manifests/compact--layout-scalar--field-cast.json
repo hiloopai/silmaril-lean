@@ -1,0 +1,114 @@
+{
+  "artifacts": {
+    "ail": {
+      "media": "text/x-lisp",
+      "path": "examples/compiles-to/compact-layout-scalar/field-cast.ail.sexp",
+      "sha256": "aad3f13d03eccdbd1b1810a7b9a6a22bcbe5a938801c61774b7c3671d5ef13f1",
+      "size": 4180
+    },
+    "core": {
+      "media": "text/x-lisp",
+      "path": "examples/compiles-to/compact-layout-scalar/field-cast.core.sexp",
+      "sha256": "e2807438f28cb3a2f7df8b3301d3ca6abd3381de03c02cd3f28f8d4dedff8ffa",
+      "size": 15952
+    },
+    "origins": {
+      "media": "text/x-lisp",
+      "path": "examples/compiles-to/compact-layout-scalar/field-cast.origins.sexp",
+      "sha256": "9947abd068c2e17650796ce0040892fe9447d229fa6e5653f38771e9cf617c25",
+      "size": 202
+    },
+    "results": {
+      "media": "text/tab-separated-values",
+      "path": "examples/compiles-to/compact-layout-scalar/results.tsv",
+      "sha256": "1601b56fc82549a0a28ba2362e1b4c5a87a7d6358282d9dd8d867aa55df279ca",
+      "size": 157
+    },
+    "scalar": {
+      "media": "text/x-lisp",
+      "path": "examples/compiles-to/compact-layout-scalar/field-cast.scalar.sexp",
+      "sha256": "9879f317d66fd917fb4ca3e2d0e06c30fbffa875d8169587c1502d4ed9ea0952",
+      "size": 77
+    },
+    "source": {
+      "media": "text/x-c",
+      "path": "examples/compiles-to/compact-layout-scalar/field-cast.c",
+      "sha256": "683cc02f69f6a72874671907850448f558c57c3047a2b1d27301789a1fed6fa0",
+      "size": 147
+    },
+    "target": {
+      "media": "text/x-lisp",
+      "path": "examples/compiles-to/compact-layout-scalar/field-cast.layout.sexp",
+      "sha256": "67f63ec69fd6990c63475677ce6349db7a83264296b226b772962ff9b32fa4a7",
+      "size": 53
+    }
+  },
+  "context": {
+    "abi": {
+      "id": "cerberus-lp64",
+      "version": "Cerberus b3e11ea3 DefaultImpl LP64"
+    },
+    "source_model": {
+      "family": "cerberus-ail",
+      "version": "Project.Shapes.C.FrontendAil"
+    },
+    "target_model": {
+      "family": "compact-layout-scalar",
+      "version": "LayoutScalar.run"
+    }
+  },
+  "direction": "none",
+  "edges": [],
+  "fragments": [],
+  "id": "compact/layout-scalar/field-cast",
+  "lean": {
+    "family": null,
+    "modules": []
+  },
+  "obligations": [],
+  "problem_form": "relation",
+  "relation": {
+    "description": "These exact artifacts show three seeded runs. The compact handoff theorem and the Core elaboration equality are checked separately from this comparison.",
+    "semantics": "none"
+  },
+  "schema": "silmaril.compiler-explorer.problem/1",
+  "title": "Compact C: read a signed int member and narrow to unsigned char",
+  "view": {
+    "alternatives": {
+      "source": [
+        {
+          "label": "C source",
+          "role": "source"
+        },
+        {
+          "label": "Typed Ail",
+          "role": "ail"
+        },
+        {
+          "label": "Core",
+          "role": "core"
+        }
+      ],
+      "target": [
+        {
+          "label": "Compact member read",
+          "role": "target"
+        },
+        {
+          "label": "Scalar continuation",
+          "role": "scalar"
+        },
+        {
+          "label": "Source origins",
+          "role": "origins"
+        },
+        {
+          "label": "Seeded execution results",
+          "role": "results"
+        }
+      ]
+    },
+    "source": "source",
+    "target": "target"
+  }
+}

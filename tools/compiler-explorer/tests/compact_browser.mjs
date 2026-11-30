@@ -12,6 +12,7 @@ const cases = [
   { id: "compact/layout/member", side: "target", role: "target", proofs: ["layout_projection", "core_elaboration"], needle: "compact-c-layout-lp64-v1", image: "layout" },
   { id: "compact/scalars/narrowing", side: "target", role: "target", proofs: [], needle: "compact-c-scalars-v1", image: "scalars" },
   { id: "compact/template/doubling", side: "target", role: "target", proofs: [], needle: "expr-hole 0", image: "template" },
+  { id: "compact/layout-scalar/field-cast", side: "target", role: "target", proofs: [], needle: "compact-c-layout-lp64-v1", image: "field-cast" },
 ];
 
 await mkdir(output, { recursive: true });
@@ -95,6 +96,22 @@ try {
       await pane.getByText("stmt-hole 1", { exact: false }).first().waitFor();
       await page.selectOption("#source-show", "checks");
       await page.locator("#source-title").getByText("CompactTemplate.lean", { exact: false }).waitFor();
+    }
+    if (fixture.image === "field-cast") {
+      await page.selectOption("#source-show", "core");
+      await page.locator("#source-title").getByText("field-cast.core.sexp", { exact: false }).waitFor();
+      await page.selectOption("#target-show", "scalar");
+      await title.getByText("field-cast.scalar.sexp", { exact: false }).waitFor();
+      await pane.getByText("compact-c-scalars-v1", { exact: false }).first().waitFor();
+      assert.ok((await exact.getAttribute("href")).endsWith(hashes.scalar));
+      await page.selectOption("#target-show", "results");
+      await title.getByText("results.tsv", { exact: false }).waitFor();
+      const results = await readFile(manifest.artifacts.results.path, "utf8");
+      assert.equal((await pane.locator(".tx").allTextContents()).join("\n"), results);
+      assert.ok(results.includes("-1\t-1\t-1\t255\t255\t255\t255\t"));
+      assert.ok(results.includes("300\t300\t300\t44\t44\t44\t44\t"));
+      assert.equal(await page.locator(".trust-verified, .line.linked").count(), 0);
+      await page.screenshot({ path: join(output, "field-cast-results.png") });
     }
     if (fixture.image === "layout") {
       await page.locator("#questions").getByText("No whole-program claim", { exact: false }).waitFor();

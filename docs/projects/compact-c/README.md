@@ -14,14 +14,15 @@ make compact-c-check
 ```
 
 This builds the prototype with warnings as errors, decodes and runs the exact
-signed-int, scalar, padded struct and template fixtures, runs the scalar
-Ail/Core harness, audits axioms and replays the selected proof modules. The
-template shows two fillings, including an early return. The check needs no
-Docker and does not replay the whole import closure.
+signed-int, scalar, padded struct, field-cast and template fixtures, runs
+the Ail/Core harnesses, audits axioms and replays the selected proof modules.
+The check needs no Docker and replays the selected modules.
 
 Look for `add3 = 6`, scalar narrowing `257 → 1`, and the padded member `37`.
+The field-cast table shows `-1 → 255` and `300 → 44` in the compact, projected
+Flow, C2 and corrected Core runs.
 The template prints `40` for its copy filling on `20`, `2` for the test filling
-on `20`, and an early return of `9` on `0`. The member read is not a cast test.
+on `20`, and an early return of `9` on `0`.
 
 To inspect the artifacts in a browser:
 
@@ -35,12 +36,12 @@ make compiler-explorer-serve
 Select **Exact text** to leave the formatted display, or
 **Exact bytes** to download the content-addressed artifact. For the padded
 struct, switch the source between C, typed Ail and Core and the target between
-the compact tree and its origin table. A verified stage means the exporter
-matched that stage's theorem and exact renderings; it does not validate C
-preprocessing, all inputs, or every Core schedule. Scalar and template panes
-are neutral comparisons: their model laws are not proof bindings between
-the displayed files. Serving without the preceding check also leaves the
-proof-bearing cases unchecked.
+the compact tree and its origin table. For the field-cast example, switch the
+target between the compact member read, scalar continuation, origins and seeded
+results. A verified stage means the exporter matched that stage's theorem and
+exact renderings. The scope of each check is in the [evidence matrix](capabilities.md).
+Scalar, template and field-cast panes show neutral comparisons. Serving without
+the preceding check also leaves the proof-bearing cases unchecked.
 
 With `playwright-core` and Chromium installed, check the served views and capture
 screenshots with:
@@ -56,7 +57,8 @@ node tools/compiler-explorer/tests/compact_browser.mjs \
   for the public codecs and runtime interfaces. Each dialect keeps its own
   syntax and wire tag; the original signed-int bytes and imports are unchanged.
 - Start with the [capability and proof matrix](capabilities.md), then read
-  [scalars](scalars.md), [layout and pointers](layout.md), or [kinded templates](templates.md).
+  [scalars](scalars.md), [layout and pointers](layout.md),
+  [the joint field cast](layout-scalar.md), or [kinded templates](templates.md).
   The [signed-int explorer guide](../compiler-explorer.md#compact-signed-int-view)
   documents the original wire, source origins and size study.
 - The [architecture](architecture.md) explains the Flow/C0/C2/Core boundary and

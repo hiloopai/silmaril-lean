@@ -17,3 +17,5 @@ for module in Silmaril.Proofs.Compiler.C.Flow Silmaril.Proofs.Compiler.C.Compact
   SILMARIL_REPLAY_MODULE="$module" LEAN_NUM_THREADS=1 timeout 1200 \
     "$LAKE" env lean -DwarningAsError=true tools/compiler-explorer/Replay.lean
 done
+
+LAKE="$LAKE" examples/compiles-to/compact-layout-scalar/check.sh
