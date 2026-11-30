@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Logic.Milawa.ThirdSwitch.Defs
 import Silmaril.Logic.Milawa.SecondSwitch.Thms
+import Silmaril.Logic.Milawa.Admission.Thms
 import Silmaril.Logic.Milawa.Level3.Thms
 
 public section
@@ -63,5 +64,32 @@ theorem restricted_verify_derivable {state : Restricted} {raw : FirstSwitch.RawC
       · simp [Restricted.verify, exact, wellFormed, gate] at accepted
     · simp [Restricted.verify, exact, wellFormed] at accepted
   · simp [Restricted.verify, exact] at accepted
+
+
+theorem restricted_define_derivable {state next : Restricted} {event : Admission.DefineEvent}
+    {proof : Level3.Proof} (accepted : state.define event proof = .ok next) :
+    ∃ ready, state.history.prepare event.name event.formals
+      (.function event.formals event.rawBody) = .ok ready ∧
+      ∀ f ∈ event.obligations, BaselineDerivable ready.context f := by
+  cases declared : proof.dag.claims with
+  | none => simp [Restricted.define, declared] at accepted
+  | some claims =>
+    cases h : event.admitWith state.history claims
+        (fun ctx => Level4.wrapperGate ctx && Level4.check ctx proof == some claims) with
+    | error => simp [Restricted.define, declared, h, bind, Except.bind] at accepted
+    | ok after =>
+      obtain ⟨ready, prepared, ordered, checked⟩ := Admission.DefineEvent.admitWith_obligations h
+      simp only [Bool.and_eq_true, beq_iff_eq] at checked
+      exact ⟨ready, prepared, ordered ▸ graph_derivable checked.2⟩
+
+theorem level5_fidelity_derivable {state : Restricted} {raw : FirstSwitch.RawCommand}
+    {proof : Level3.Proof} {next : Admission.State}
+    (accepted : state.verifyLevel5Fidelity raw proof = .ok next) :
+    raw.header = level5FidelityHeader ∧ raw.path = some level5FidelityPath ∧
+      BaselineDerivable state.history.context level5Fidelity := by
+  by_cases exact : raw.header = level5FidelityHeader ∧ raw.path = some level5FidelityPath
+  · exact ⟨exact.1, exact.2, restricted_verify_derivable
+      (by simpa [Restricted.verifyLevel5Fidelity, exact] using accepted)⟩
+  · simp [Restricted.verifyLevel5Fidelity, exact] at accepted
 
 end Silmaril.Milawa.ThirdSwitch.Proofs
