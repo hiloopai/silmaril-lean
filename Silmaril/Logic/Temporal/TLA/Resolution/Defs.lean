@@ -32,6 +32,15 @@ inductive Profile where
   | namedFunctionInstanceSyntax
   deriving DecidableEq, Repr
 
+inductive UnitKind where
+  | operator | assumption
+  deriving DecidableEq, Repr
+
+structure UnitSelection where
+  kind : UnitKind
+  index : Nat
+  deriving Repr
+
 structure CheckedModule where
   private mk ::
   name : Ident
@@ -43,9 +52,19 @@ structure CheckedModule where
   instances : List InstancePlan
   /-- Scope after the last checked unit, including imported bindings and built-ins. -/
   scope : List Binding
-  /-- A selection checks only this operator body in the root's declaration prefix. -/
-  selectedUnit : Option Nat
+  /-- A selection checks only this body in the root's declaration prefix. -/
+  selection : Option UnitSelection
   deriving Repr
+
+def CheckedModule.selectedUnit (mod : CheckedModule) : Option Nat :=
+  mod.selection.map (·.index)
+
+/-- The body of an anonymous assumption checked at this original unit index. -/
+def CheckedModule.assumptionAt (mod : CheckedModule) (index : Nat) : Option Expr := do
+  if mod.selectedUnit.any (· != index) then none else
+    let source ← mod.source
+    let .assumption none body ← source.units[index]? | none
+    return body
 
 def CheckedModule.bindingAt (mod : CheckedModule) (name : Name) : Option Binding :=
   lookup mod.scope name
@@ -542,6 +561,9 @@ private def resolveUnit (context : ModuleContext) (scope : Scope) (site : Site) 
   | .instantiation visibility body => resolveInstance context scope site visibility none body
   | .recursive _ => throw (diagnostic site (.unsupported .recursive))
   | .submodule _ => throw (diagnostic site (.unsupported .submodule))
+  | .assumption none body =>
+    resolveExpr profile scope (site.child .body) body
+    return scope
   | .assumption .. => throw (diagnostic site (.unsupported .assumption))
   | .theoremDecl ⟨none, .expr statement, none⟩ =>
     if profile = .core then throw (diagnostic site (.unsupported .theoremDecl))
@@ -603,36 +625,42 @@ private def resolvePrefixUnit (context : ModuleContext) (scope : Scope) (site : 
   | .assumption none _ | .theoremDecl ⟨none, _, _⟩ => return scope
   | _ => throw (diagnostic site (.unsupported .selectionScope))
 
-private def resolveOperatorUnit (context : ModuleContext) (scope : Scope) (site : Site)
-    (units : List ModuleUnit) (index : Nat) : ModuleM Scope := do
+private def resolveSelectedUnit (context : ModuleContext) (scope : Scope) (site : Site)
+    (units : List ModuleUnit) (selection : UnitSelection) : ModuleM Scope := do
+  let ⟨kind, index⟩ := selection
   let position := site.child (.unit index)
-  let some (unit@(.definition (.operator ..))) := units[index]?
-    | throw (diagnostic position (.malformed "selected unit must define an operator"))
+  let unit ← match kind, units[index]? with
+    | .operator, some (unit@(.definition (.operator ..))) => pure unit
+    | .assumption, some (unit@(.assumption none _)) => pure unit
+    | .operator, _ => throw (diagnostic position (.malformed "selected unit must define an operator"))
+    | .assumption, _ =>
+      throw (diagnostic position (.malformed "selected unit must be an anonymous assumption"))
   let preceding ← (units.take index).zipIdx.foldlM (init := scope) fun current (item, i) =>
     resolvePrefixUnit context current (site.child (.unit i)) item
   resolveUnit context preceding position unit
 
 private def checkModule (context : ModuleContext) (site : Site) (input : ModuleInput)
-    (imported : List ModuleId) (scope : Scope) (selectedUnit : Option Nat) :
+    (imported : List ModuleId) (scope : Scope) (selection : Option UnitSelection) :
     RegistryM CheckedModule := do
   let (source, resolver) := match input with
     | .parsed source _ =>
-      (some source, match selectedUnit with
+      (some source, match selection with
       | none => source.units.zipIdx.foldlM (init := scope) fun current (unit, index) =>
           resolveUnit context current (site.child (.unit index)) unit
-      | some index => resolveOperatorUnit context scope site source.units index)
+      | some selected => resolveSelectedUnit context scope site source.units selected)
     | .signature _ _ decls =>
       (none, do
-        if selectedUnit.isSome then
-          throw (diagnostic site (.malformed "operator selection needs a parsed module"))
+        if let some selected := selection then
+          let kind := match selected.kind with | .operator => "operator" | .assumption => "assumption"
+          throw (diagnostic site (.malformed s!"{kind} selection needs a parsed module"))
         decls.zipIdx.foldlM (init := scope) fun current (decl, index) =>
           resolveSignature current (site.child (.member index)) decl)
   let (finalScope, state) ← resolver.run {}
   return ⟨input.header, source, imported, state.bindings.reverse, state.references.reverse,
-    state.instances.reverse, finalScope, selectedUnit⟩
+    state.instances.reverse, finalScope, selection⟩
 
 private def resolveModules (profile : Profile) (registry : Registry) (fuel : Nat) (openModules : List ModuleId)
-    (incoming : Site) (id : ModuleId) (selectedUnit : Option Nat) : RegistryM CheckedModule := do
+    (incoming : Site) (id : ModuleId) (selection : Option UnitSelection) : RegistryM CheckedModule := do
   if id ∈ openModules then
     let cycle := (openModules.dropWhile (· != id)) ++ [id]
     throw (diagnostic incoming (.importCycle cycle))
@@ -660,19 +688,19 @@ private def resolveModules (profile : Profile) (registry : Registry) (fuel : Nat
       let (target, checked) ← load importSite name
       scope ← mergeExports scope importSite checked.exports
       imported := target :: imported
-    let checked ← checkModule ⟨profile, load⟩ site input imported.reverse scope selectedUnit
+    let checked ← checkModule ⟨profile, load⟩ site input imported.reverse scope selection
     modify ((id, checked) :: ·)
     return checked
 
 private def resolveRegistry (profile : Profile) (registry : Registry) (root : ModuleId)
-    (selectedUnit : Option Nat) :
+    (selection : Option UnitSelection) :
     Except Diagnostic CheckedRegistry := do
   let mut seen := []
   for (id, _) in registry do
     if id ∈ seen then throw (diagnostic ⟨id, []⟩ (.duplicateModuleId id))
     seen := id :: seen
   let (_, checked) ←
-    (resolveModules profile registry (registry.length + 1) [] ⟨root, []⟩ root selectedUnit).run []
+    (resolveModules profile registry (registry.length + 1) [] ⟨root, []⟩ root selection).run []
   return ⟨root, checked.reverse⟩
 
 /-- Check every unit of every reachable parsed module. Inherited names retain
@@ -688,7 +716,14 @@ have no resolved uses or plans. Dependencies reached through checked edges are
 resolved in full. -/
 public def resolveOperatorWith (profile : Profile) (registry : Registry) (root : ModuleId)
     (unit : Nat) : Except Diagnostic CheckedRegistry :=
-  resolveRegistry profile registry root (some unit)
+  resolveRegistry profile registry root (some ⟨.operator, unit⟩)
+
+/-- Resolve one anonymous root assumption at its original unit index. As with
+operator selection, preceding declarations supply scope and imports are fully
+checked. Earlier bodies are unavailable. -/
+public def resolveAssumptionWith (profile : Profile) (registry : Registry) (root : ModuleId)
+    (unit : Nat) : Except Diagnostic CheckedRegistry :=
+  resolveRegistry profile registry root (some ⟨.assumption, unit⟩)
 
 /-- Resolve the core name-and-arity profile. -/
 public def resolve (registry : Registry) (root : ModuleId) : Except Diagnostic CheckedRegistry :=
