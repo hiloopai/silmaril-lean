@@ -11,7 +11,7 @@ namespace Silmaril.Milawa.Admission.Proofs
 variable {name : String} {before after : Interpretation}
 
 mutual
-  private theorem eval_agrees
+  theorem eval_agrees
       (agree : ∀ target, target ≠ name → ∀ args, after target args = before target args)
       (env : Valuation) (term : Term) (absent : term.mentions name = false) :
       term.eval after env = term.eval before env := by
@@ -25,7 +25,7 @@ mutual
       simp only [Term.eval, evalArgs_agrees agree env args absent.2]
       exact eval_agrees agree _ body absent.1
 
-  private theorem evalArgs_agrees
+  theorem evalArgs_agrees
       (agree : ∀ target, target ≠ name → ∀ args, after target args = before target args)
       (env : Valuation) (args : Arguments) (absent : args.mentions name = false) :
       Term.evalArgs after env args = Term.evalArgs before env args := by

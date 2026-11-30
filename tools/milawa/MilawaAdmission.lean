@@ -119,26 +119,12 @@ private def replay (text : String) (initial : Admission.State) (count : Nat) : I
   summary state count
   return 0
 
-private def readProof (root : System.FilePath) (path : Option String) :
-    IO (Except String (Option Object)) := do
-  let some path := path | return .ok none
-  if !path.startsWith "Proofs/" ||
-      (path.splitOn "/").any (fun part => part.isEmpty || part == "." || part == "..") then
-    return .error "invalid proof path"
-  try
-    return (Wire.readObject (← IO.FS.readFile (root / path))).map some
-  catch error =>
-    return .error s!"could not read staged proof: {error}"
-
 private def standaloneStep (root : System.FilePath) (line : String) (state : Admission.State) :
     IO (Except String (Object × Admission.Event × Admission.State)) := do
-  match Wire.readStandaloneCommand line with
-  | .error reason => return .error reason
-  | .ok (header, path) =>
-    let proof ← readProof root path
-    return do
-      let event ← Wire.decodeStandaloneHistoryEvent header (← proof)
-      return (header, event, ← event.admit state)
+  let decoded ← Wire.readStagedEvent root line
+  return do
+    let (header, event) ← decoded
+    return (header, event, ← event.admit state)
 
 private def replayStandalone (root : System.FilePath) (initial : Admission.State) : IO UInt32 := do
   let lines ← IO.FS.lines (root / "history.events")

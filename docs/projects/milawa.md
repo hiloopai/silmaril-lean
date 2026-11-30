@@ -336,8 +336,10 @@ The individual command digests include the original trailing newline.
 
 `DefineEvent.admit_fresh_nonrecursive` takes a valid prior model and a successful
 `DefineEvent.admit`. The profile checks that the new name is absent from the prior
-arity table, protected definitions, base whitelist, ordinal names, both prior
-formula tables and the translated body. The formula scan also follows calls
+arity table, base whitelist, ordinal names, both prior formula tables and the
+translated body. A protected runtime entry may already exist when the declaration
+matches its exact registered formals and raw body. It remains subject to source
+admission. The formula scan also follows calls
 inside lambda bodies and actuals. It is necessary because stored formulas can
 refer to inactive names, as the seed's `NOT` equation does. The original checker
 still validates the raw translation, closure, syntax, arities and termination
@@ -386,17 +388,74 @@ seed behavior, separate lemmas validate ordinal recognition and the original
 formulas above in that model. Replaying event 316 still requires its prior
 history and the original ordered appeals in `Proofs/utilities/admit-len.proofs`
 (SHA-256 `f8b83af0292596f952ac1b93ed1fed4aedf5f3e97aba96336461faca66830382`).
-This check exercises the header and rejection with the proof list missing.
-The modeled mirror prefix ends before the reconstructed LEN event. [LEN theorems][len-thms] · [Termination source][termination]
+The independent shape fixture exercises the header and rejection with the proof
+list missing. The recursive model replay below checks the original appeals with
+their actual preceding context. [LEN theorems][len-thms] · [Termination source][termination]
 
-A general recursive extension still needs to connect source call-map obligations
-to each dynamically reached call. A first general profile can handle a
-recursion-free measure and nonrecursive arguments and tests, using a
-branch-sensitive evaluator to track the live `IF` tests. Nested recursive
-arguments, calls in tests, and applied lambda substitutions need separate
-correspondence lemmas for the actual arguments and rulers. The source admits
-measures checked with the new arity in scope. For those measures the proof
-also needs to justify dependence on the function being defined.
+### Recursive definitions with self-free tests, actuals and measure
+
+The pinned call map includes calls in IF tests, in recursive actuals, and under
+applied lambdas. For a lambda it appends calls from the actuals, then substitutes
+the actuals into the body's call-map entries. The source checks the measure with
+the new arity in scope. These possibilities remain part of source admission.
+The supported semantic profile requires a measure, IF tests and self-call actuals
+free of the new function. Self-free applied lambdas are allowed. Self-calls
+anywhere under a lambda, including its actuals, are rejected. Ordinary applications
+can contain multiple recursive subexpressions and conditionals can nest.
+Each self-call must have the declared arity. [Call-map and obligation source][termination] ·
+[DEFINE source][define-event]
+
+The profile checks exact equality of the compiled body's re-encoded term and
+ordered call map with the original translated term and its source call map.
+`eval_only_demands` proves that the conditional evaluator uses its recursive
+callback only at the recorded calls and their evaluated actuals.
+`demand_decreases` locates each demand in the source map, proves every ruler
+non-NIL, and applies the exact ordered proof obligation checked by admission.
+The negative branch uses `NOT` from the exact seed equation, whose validity
+supplies its behavior in the prior model. The proof of decrease relates the
+source measure substitution to evaluation under the recursive actual values.
+The measure is invariant under changing the new function's assignment.
+[Recursive definitions][recursive-defs] · [Recursive theorems][recursive-thms]
+
+`admitted_wellFounded` pulls the order back from the values recognized by the
+interpretation's `ORDP`, using the checked recognition appeal.
+`admit_valid` proves that well-founded recursion realizes the exact source body
+and equation. The executable evaluator descends only into the selected IF branch
+at nodes containing a self-call. Self-free subterms use the existing total term
+evaluator. In the independent logical semantics all argument terms already denote
+total objects. Base compatibility identifies the selected result, so the selective
+evaluator and the logical formula agree. The proof rules out the executable
+callback's guard-failure result on every demanded call. As with nonrecursive
+definitions, the update preserves prior formulas and all other signatures.
+[Recursive theorems][recursive-thms] · [Assignment preservation][define-extension]
+
+The modeled reconstruction checked the original consecutive records through
+event 376, `VERIFY EQUAL-OF-LIST-FIX-AND-SELF`, with 32 arities, 72 axioms
+and 359 theorems. It checked event 316's
+original LEN termination appeals and built its model with the general evaluator.
+It also modeled `FAST-LEN` (342), `SAME-LENGTHP` (345), `TRUE-LISTP` (348) and
+`LIST-FIX` (364). In this prefix `NFIX` at 83 is the first preinstalled function
+to need a new logical interpretation. Its raw formals and body match the
+protected runtime entry. The interpreter uses the admitted logical body.
+[Reconstruction and byte inventory][construction] · [Protected runtime entries][runtime-table]
+
+The next record is DEFINE `MEMBERP` at 377. Its `OR` translates to an applied
+lambda whose body contains the recursive call. The modeled driver rejects this
+profile before logical admission of that record. The wrapper verifies the
+record and staged proof bytes and reports these hashes:
+
+| Artifact | SHA-256 |
+| --- | --- |
+| Event 377 command, including newline | `79a9af6da193cd84fadd7d510eb9edae54a0350c9177897304176b39cd1cc590` |
+| `Proofs/utilities/admit-memberp.proofs` | `001dc73f74220272133075f01bf1a53d859ad77ddfcdffae5112307edb2023bf` |
+
+A first lambda extension can use guarded beta evaluation for self-free actuals.
+It needs a proof comparing the ordered source entries after substitution with
+demands evaluated in the bound local valuation, including substituted rulers.
+Nested self-calls and self-dependent tests additionally need a dynamic
+evaluation proof that only uses smaller recursive results to compute actuals
+and rulers. The admitted formulas alone give no such correspondence.
+[MEMBERP source][memberp-source] · [OR translation][or-translation] · [Call-map source][termination]
 
 ## Bootstrap coverage
 
@@ -482,6 +541,20 @@ Exercise the admitted DEFINE model prefix and the LEN shape and branch proofs.
 lake --no-cache env lean -DautoImplicit=false -DwarningAsError=true tests/milawa/DefineExtension.lean
 python3 -I tools/milawa/replay.py --model-prefix 78 --kernel /path/to/milawa2.lsp --events /path/to/100.events
 printf '%s\n' '(DEFINE LEN (X) (IF (CONSP X) (+ 1 (LEN (CDR X))) 0) (RANK X) NIL "Proofs/utilities/admit-len.proofs")' | sha256sum
+```
+
+Check the recursive profile with the pinned reconstruction. The first command
+through 316 succeeds. Requesting 400 reports event 377 and stops after 376.
+The wrapper verifies the source, manifest, stage index and each staged proof.
+The modeled driver starts from the proved seed and opens each proof in a fresh
+label scope.
+
+```sh
+lake --no-cache --no-ansi --fail-fast build --wfail SilmarilMilawa milawa-model-prefix milawa-admission
+lake --no-cache env lean -DautoImplicit=false -DwarningAsError=true tests/milawa/RecursiveDefine.lean
+python3 -I tools/milawa/replay.py --model-reconstruction \
+  --kernel /path/to/milawa2.lsp --manifest /path/to/reference.tsv \
+  --reconstructed /path/to/books/projects/milawa --through 316
 ```
 
 Check sequential admission with either of the two opt-in inputs. The second command
@@ -606,6 +679,10 @@ imports the core definitions and Common Lisp reader.
 [define-extension-defs]: ../../opt-in/milawa/Silmaril/Logic/Milawa/Admission/Extension/Defs.lean
 [define-extension]: ../../opt-in/milawa/Silmaril/Logic/Milawa/Admission/Extension/Thms.lean
 [len-thms]: ../../opt-in/milawa/Silmaril/Logic/Milawa/Admission/Len/Thms.lean
+[recursive-defs]: ../../opt-in/milawa/Silmaril/Logic/Milawa/Admission/Recursive/Defs.lean
+[recursive-thms]: ../../opt-in/milawa/Silmaril/Logic/Milawa/Admission/Recursive/Thms.lean
+[memberp-source]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/ACL2/utilities/utilities.lisp#L414-L425
+[or-translation]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/milawa2.lsp#L1063-L1089
 [len-source]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/ACL2/utilities/utilities.lisp#L53-L63
 [seed-defs]: ../../opt-in/milawa/Silmaril/Logic/Milawa/InitialTheory/Defs.lean
 [seed-thms]: ../../opt-in/milawa/Silmaril/Logic/Milawa/InitialTheory/Thms.lean

@@ -26,10 +26,11 @@ def Formula.mentions (name : String) : Formula → Bool
 namespace Admission
 
 /-- The stronger freshness needed to change a function interpretation. A raw state
-can contain prior formulas that mention a name even before its arity is active. -/
+can contain prior formulas that mention a name even before its arity is active. A
+preinstalled protected definition is eligible only with identical raw source. -/
 def DefineEvent.freshSignature (event : DefineEvent) (state : State) : Bool :=
   (state.context.arities.lookup event.name).isNone &&
-  (state.definitions.lookup event.name).isNone &&
+  !(state.definitions.lookup event.name).any (· != .function event.formals event.rawBody) &&
   (baseFunctions.lookup event.name).isNone &&
   event.name != "ORDP" && event.name != "ORD<" &&
   state.context.axioms.all (fun formula => !formula.mentions event.name) &&
