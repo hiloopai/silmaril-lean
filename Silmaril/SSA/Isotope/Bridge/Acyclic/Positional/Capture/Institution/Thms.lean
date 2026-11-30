@@ -13,8 +13,49 @@ open CategoryTheory CategoryTheory.Limits
 open Silmaril.Logic.Institution (Inst Room)
 open Morphism (SignatureMap)
 
-variable {τ υ κ ε δ ξ : Type} [TypeFormers τ] [TypeFormers υ] [TypeFormers κ]
-  {P : InstrSig τ ε} {Q : InstrSig υ δ} {S : InstrSig κ ξ}
+section RankedPullback
+
+universe u v w x y h k
+
+variable {τ υ : Type u} {ε δ : Type w} [TypeFormers τ] [TypeFormers υ]
+  {P : InstrSig.WithUniverses.{u, v, w} τ ε} {Q : InstrSig.WithUniverses.{u, v, w} υ δ}
+  (g : SignatureMap P.Instr Q.Instr τ υ ε δ) [g.PreservesProducts] [g.PreservesSums]
+  {V : Type x} {C : Type y} [Category.{h} V] [Category.{k} C]
+  [CartesianMonoidalCategory V] [SymmetricCategory V]
+  [PremonoidalCategory C] [SymmetricPremonoidalCategory C]
+  [HasFiniteCoproducts V] [HasFiniteCoproducts C]
+  [DistributiveTensor V] [DistributivePremonoidalCategory C]
+  [Iteration C] [ElgotCategory C] {J : V ⥤ C} [StrongElgotFreydCategory J]
+
+theorem denoteRanked_map (K : CoherentRegionModel J Q)
+    {d : Nat} {β : BoundCtx τ d} {L : List τ} (p : RankedEntry P.Instr β L) :
+    HEq (denoteRanked J (K.pullbackOfWitness g (regionWitnessPullback g K)) p)
+      (denoteRanked J K (p.mapSignature g)) :=
+  denoteRanked_map_proof g K p
+
+/-- Equality of both ranked arrows is invariant under the coherent reduct. -/
+theorem sat_ranked_pullback (K : CoherentRegionModel J Q) (e : RankedEquation P) :
+    let K' := K.pullbackOfWitness g (regionWitnessPullback g K)
+    denoteRanked J K (mapRanked g e).2.1 = denoteRanked J K (mapRanked g e).2.2 ↔
+      denoteRanked J K' e.2.1 = denoteRanked J K' e.2.2 :=
+  sat_ranked_pullback_proof g K e
+
+/-- Translate both ranked sides and pull back each coherent target model.
+The original ordered-exit satisfaction equation is invariant. -/
+noncomputable def rankedSignatureCorridor : rankedRoom J P ⟶ rankedRoom J Q where
+  sen := mapRanked g
+  mod := rankedReduct (J := J) g
+  sat K e := sat_ranked_pullback g K.fromShrinkHoms.as e
+
+end RankedPullback
+
+section RankedMaps
+
+universe u v w x y h k
+
+variable {τ υ κ : Type u} {ε δ ξ : Type w} [TypeFormers τ] [TypeFormers υ] [TypeFormers κ]
+  {P : InstrSig.WithUniverses.{u, v, w} τ ε} {Q : InstrSig.WithUniverses.{u, v, w} υ δ}
+  {S : InstrSig.WithUniverses.{u, v, w} κ ξ}
   (g : SignatureMap P.Instr Q.Instr τ υ ε δ) [g.PreservesProducts] [g.PreservesSums]
   (h : SignatureMap Q.Instr S.Instr υ κ δ ξ) [h.PreservesProducts] [h.PreservesSums]
 
@@ -23,6 +64,43 @@ variable {τ υ κ ε δ ξ : Type} [TypeFormers τ] [TypeFormers υ] [TypeForme
 
 theorem mapRanked_comp (e : RankedEquation P) :
     mapRanked (h.comp g) e = mapRanked h (mapRanked g e) := mapRanked_comp_proof g h e
+
+variable {V : Type x} {C : Type y} [Category.{h} V] [Category.{k} C]
+  [CartesianMonoidalCategory V] [SymmetricCategory V]
+  [PremonoidalCategory C] [SymmetricPremonoidalCategory C]
+  [HasFiniteCoproducts V] [HasFiniteCoproducts C]
+  [DistributiveTensor V] [DistributivePremonoidalCategory C]
+  [Iteration C] [ElgotCategory C] (J : V ⥤ C) [StrongElgotFreydCategory J]
+
+@[simp] theorem rankedReduct_id :
+    rankedReduct (P := P) (Q := P) (J := J) SignatureMap.id = 𝟭 (rankedRoom J P).Mod :=
+  rankedReduct_id_proof
+
+theorem rankedReduct_comp :
+    rankedReduct (J := J) (h.comp g) = rankedReduct (J := J) h ⋙ rankedReduct (J := J) g :=
+  rankedReduct_comp_proof g h
+
+/-- Ranked captured equations form an institution over all type-former-preserving maps. -/
+noncomputable def rankedInst : TypeSignature.WithUniverses.{u, v, w} ⥤
+    Room.{max u v, 0, max u v x h k} where
+  obj P := rankedRoom J P.prim
+  map f := rankedSignatureCorridor f.signatureMap
+  map_id _ := Room.hom_ext (funext mapRanked_id) (rankedReduct_id J)
+  map_comp f g := Room.hom_ext (funext (mapRanked_comp f.signatureMap g.signatureMap))
+    (rankedReduct_comp f.signatureMap g.signatureMap J)
+
+-- The bundled result remembers only the maxima of the three signature levels.
+set_option linter.checkUnivs false in
+noncomputable abbrev rankedInstitution :
+    Inst.{max (u + 1) (v + 1) (w + 1), max u v w, max u v, 0, max u v x h k} :=
+  ⟨TypeSignature.WithUniverses.{u, v, w}, rankedInst J⟩
+
+end RankedMaps
+
+variable {τ υ κ ε δ ξ : Type} [TypeFormers τ] [TypeFormers υ] [TypeFormers κ]
+  {P : InstrSig τ ε} {Q : InstrSig υ δ} {S : InstrSig κ ξ}
+  (g : SignatureMap P.Instr Q.Instr τ υ ε δ) [g.PreservesProducts] [g.PreservesSums]
+  (h : SignatureMap Q.Instr S.Instr υ κ δ ξ) [h.PreservesProducts] [h.PreservesSums]
 
 @[simp] theorem mapGrammar_id (e : GrammarEquation P) :
     mapGrammar (P := P) (Q := P) SignatureMap.id e = e := mapGrammar_id_proof e
@@ -75,11 +153,6 @@ variable {V C : Type 1} [Category.{0} V] [Category.{0} C]
   [FreydCategory.CentralUnit J]
   {d : Nat} {β : BoundCtx τ d} {L : List τ}
 
-theorem denoteRanked_map (K : CoherentRegionModel J Q) (p : RankedEntry P.Instr β L) :
-    HEq (denoteRanked J (K.pullbackOfWitness g (regionWitnessPullback g K)) p)
-      (denoteRanked J K (p.mapSignature g)) :=
-  denoteRanked_map_proof g K p
-
 /-- Numbering the emitted grammar preserves the native arrow, including all
 outward positions, even when the table changes its local sharing. -/
 theorem denoteRanked_roundTrip (K : CoherentRegionModel J P) (p : RankedEntry P.Instr β L) :
@@ -103,7 +176,7 @@ theorem sat_numberGrammar (K : (rankedRoom J P).Mod) (e : GrammarEquation P) :
 theorem sat_mapRanked (K : (rankedRoom J Q).Mod) (e : RankedEquation P) :
     (rankedRoom J Q).Sat K (mapRanked g e) ↔
       (rankedRoom J P).Sat ((ssaSignatureCorridor g).mod.obj K) e :=
-  sat_mapRanked_proof g K e
+  (rankedSignatureCorridor g).sat K e
 
 omit [FreydCategory.CentralUnit J] in
 theorem sat_mapGrammar (A : (grammarRoom J Q).Mod) (e : GrammarEquation P) :
@@ -143,21 +216,8 @@ noncomputable def numberCorridor (J : V ⥤ C) [StrongElgotFreydCategory J]
     [FreydCategory.CentralUnit J] (P : InstrSig τ ε) : grammarRoom J P ⟶ rankedRoom J P :=
   ⟨numberGrammar, (validatedReifyCorridor J P).mod, sat_numberGrammar⟩
 
-noncomputable def rankedSignatureCorridor : rankedRoom J P ⟶ rankedRoom J Q :=
-  ⟨mapRanked g, (ssaSignatureCorridor g).mod, sat_mapRanked g⟩
-
 noncomputable def grammarSignatureCorridor : grammarRoom J P ⟶ grammarRoom J Q :=
   ⟨mapGrammar g, (validatedCorridor g).mod, sat_mapGrammar g⟩
-
-noncomputable def rankedInst (J : V ⥤ C) [StrongElgotFreydCategory J]
-    [FreydCategory.CentralUnit J] : TypeSignature ⥤ Room.{0, 0, 1} where
-  obj P := rankedRoom J P.prim
-  map f := rankedSignatureCorridor f.signatureMap
-  map_id P := Room.hom_ext (funext mapRanked_id)
-    (congrArg (fun c : ssaRoom J P.prim ⟶ ssaRoom J P.prim => c.mod) ssaSignatureCorridor_id)
-  map_comp {P _ S} f g := Room.hom_ext (funext (mapRanked_comp f.signatureMap g.signatureMap))
-    (congrArg (fun c : ssaRoom J P.prim ⟶ ssaRoom J S.prim => c.mod)
-      (ssaSignatureCorridor_comp f.signatureMap g.signatureMap))
 
 noncomputable def grammarInst (J : V ⥤ C) [StrongElgotFreydCategory J]
     [FreydCategory.CentralUnit J] : TypeSignature ⥤ Room.{0, 0, 1} where
@@ -168,10 +228,6 @@ noncomputable def grammarInst (J : V ⥤ C) [StrongElgotFreydCategory J]
   map_comp {P _ S} f g := Room.hom_ext (funext (mapGrammar_comp f.signatureMap g.signatureMap))
     (congrArg (fun c : validatedRoom J P.prim ⟶ validatedRoom J S.prim => c.mod)
       (validatedCorridor_comp f.signatureMap g.signatureMap))
-
-noncomputable abbrev rankedInstitution (J : V ⥤ C) [StrongElgotFreydCategory J]
-    [FreydCategory.CentralUnit J] : Inst.{1, 0, 0, 0, 1} :=
-  ⟨TypeSignature, rankedInst J⟩
 
 noncomputable abbrev grammarInstitution (J : V ⥤ C) [StrongElgotFreydCategory J]
     [FreydCategory.CentralUnit J] : Inst.{1, 0, 0, 0, 1} :=
