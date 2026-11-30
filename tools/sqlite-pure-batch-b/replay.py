@@ -215,8 +215,11 @@ def audit_source(records, check_c_abs):
   have domain : {C_SOURCE}.sqlite3AbsInt32Contract.domain [x.toInt] := by
     change decide (-2147483648 ≤ x.toInt ∧ x.toInt < 2147483648) = true ∧ True
     exact ⟨decide_eq_true ⟨BitVec.le_toInt x, BitVec.toInt_lt⟩, trivial⟩
-  rw [{C_SOURCE}.abs_checked.evaluates _ domain]
-  exact congrArg Except.ok (absEval_sound x).symm
+  have value : {C_SOURCE}.sqlite3AbsInt32Body.run [x.toInt] =
+      .ok ({C_SOURCE}.sqlite3AbsInt32Contract.result [x.toInt]) :=
+    {C_SOURCE}.abs_checked.evaluates _ domain
+  exact (congrArg (Except.map (BitVec.ofInt 32)) value).trans
+    (congrArg Except.ok (absEval_sound x).symm)
 
 """)
         theorems.append("SqliteBatchBAudit.absGeneratedBody")
@@ -239,8 +242,12 @@ def prove(records, out, check_c_abs):
     audit = out / "Audit.lean"
     audit.write_text(source, encoding="utf-8")
     lean = ("lake", "env", "lean", "-DwarningAsError=true")
-    compiled = run(*lean, "--root", out, "-o", out / "Audit.olean", audit, stdout=subprocess.PIPE)
+    compiled = subprocess.run(
+        [*lean, "--root", out, "-o", out / "Audit.olean", audit],
+        cwd=ROOT, text=True, stdout=subprocess.PIPE,
+    )
     print(compiled.stdout, end="", flush=True)
+    compiled.check_returncode()
     for theorem in theorems:
         match = re.search(rf"'{re.escape(theorem)}' (does not depend on any axioms|"
                           r"depends on axioms: \[([^\]]*)\])", compiled.stdout)
