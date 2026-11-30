@@ -1,8 +1,10 @@
 module
 
+public import Mathlib.Computability.Primrec.Basic
 public import Silmaril.Logic.FirstOrder.FiniteModelCheck.Defs
 public import Silmaril.Logic.FiniteSpectrum.Defs
 import Silmaril.Proofs.Logic.FirstOrder.FiniteModelCheck.Correctness
+import Silmaril.Proofs.Logic.FirstOrder.FiniteModelCheck.Computability
 
 public section
 
@@ -38,5 +40,18 @@ theorem spectrumDecide_eq_true_iff_fin (φ : σ.language.Sentence) (n : Nat) :
 theorem spectrumDecide_eq_true_iff (φ : σ.language.Sentence) (n : Nat) :
     spectrumDecide φ n = true ↔ n ∈ FiniteSpectrum.spectrum φ :=
   spectrumDecide_eq_true_iff_fin φ n
+
+/-- For every fixed signature and sentence, the same executable function is primitive recursive
+in the numerical carrier size. -/
+theorem spectrumDecide_primrec (φ : σ.language.Sentence) : Primrec (spectrumDecide φ) :=
+  Proofs.Logic.FirstOrder.FiniteModelCheck.spectrumDecide_primrec φ
+
+/-- Membership in the positive-size spectrum of a fixed relational sentence is primitive
+recursive. -/
+theorem spectrum_primrecPred (φ : σ.language.Sentence) :
+    PrimrecPred (fun n => n ∈ FiniteSpectrum.spectrum φ) :=
+  PrimrecPred.of_eq
+    ⟨fun _ => inferInstance, (spectrumDecide_primrec φ).of_eq fun n => by simp⟩
+    (spectrumDecide_eq_true_iff φ)
 
 end Silmaril.Logic.FirstOrder.FiniteModelCheck

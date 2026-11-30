@@ -9,6 +9,12 @@ namespace Silmaril.Proofs.Logic.FirstOrder.FiniteModelCheck
 
 open Silmaril.Logic.FirstOrder.FiniteModelCheck
 
+private abbrev emptySignature : Signature := ⟨0, Fin.elim0⟩
+
+#guard (interpretations emptySignature 0).length == 1
+#guard (interpretations emptySignature 3).length == 1
+#guard spectrumDecide (σ := emptySignature) ⊤ 3
+
 private abbrev signature : Signature := ⟨4, ![0, 0, 1, 2]⟩
 
 private def nullary : signature.language.Relations 0 := ⟨0, rfl⟩
@@ -43,6 +49,7 @@ private def atMostOne : signature.language.Sentence :=
 #guard !spectrumDecide atMostOne 0
 #guard spectrumDecide (flag ⊓ otherFlag.not ⊓ atMostOne) 1
 #guard !spectrumDecide atMostOne 2
+#guard spectrumDecide (σ := signature) (.ex (.rel unary ![.var (.inr 0)])) 2
 #guard !spectrumDecide (flag ⊓ flag.not) 1
 
 end Silmaril.Proofs.Logic.FirstOrder.FiniteModelCheck
