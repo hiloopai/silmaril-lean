@@ -42,8 +42,37 @@ and model existence appear only in proof fields and are erased from the driver.
 The compositional result is model preservation for native graph admissions.
 Agreement between the interpreted source function `LEVEL2.FLAG-PROOFP` and
 native Level 2 acceptance on arbitrary object arguments remains a separate
-correspondence theorem. The next checker replacement is outside this driver’s
-first-switch policy. [Existing evaluator correspondence boundary][graph-parent]
+correspondence theorem. `candidate_agreement_of_flag` exposes the missing
+input-wise flag equivalence and completeness of witness production for direct
+acceptance. The next checker replacement is outside this driver’s first-switch
+policy. [Evaluator correspondence statement][switch-thms]
+
+## Verified ordered run
+
+The hash-verified replay started at event 1 and accepted the exact fidelity
+VERIFY at 4,611 and `SWITCH LEVEL2.PROOFP` at 4,612. The fidelity-omission
+control blocked the switch. The same COMMUTE-OR appeal failed before it and
+passed the native graph check afterward.
+
+All 64 selected successor records through 4,676 passed with Level 2 active.
+They include 55 VERIFYs and nine DEFINEs, five of them recursive, with ten
+ordered termination roots. The final history has 446 arities, 486 axioms, and
+4,238 distinct theorems. The run exited 0 in 37:36.73 and reached 6,505,620 KiB
+maximum RSS, including input hash verification and staging. Its 4,674 proof
+files total 1,787,863,286 bytes. The ordered source commands hash to
+`e9f0895e6809424374943699c75c87ec05fc00e86ec81e6757571b8ed7c90db5`.
+
+| Event | Command SHA-256 | Proof SHA-256 |
+| --- | --- | --- |
+| 4611 VERIFY `INSTALL-NEW-PROOFP-LEVEL2.PROOFP` | `69809fd2e0ca8101e829e83ed44fb0a3aec93e3a886607cbf95adea3631f6c6c` | `94113ba55a2b4af07445de8c2e53e3f1a2ee082e5a16cb7fa9d0ea4899215448` |
+| 4612 SWITCH `LEVEL2.PROOFP` | `e7d11ce8d25bb331f83255971fc05f1da29b7dd1255fe0dcede207de1d8783dd` | — |
+| 4619 DEFINE `BUILD.MODUS-PONENS-LIST` | `c3b6c72cd5099dfdbdd93b2db1eef3286a0c44ffd68ff4d12b0c0f01752f73a2` | `194289b391d732b8cfb81af542ebd60819270b354356bbbef2cc4a208a35d4ec` |
+| 4676 VERIFY `FORCING-LOGIC.PROOFP-OF-BUILD.GENERIC-SUBSET-STEP` | `bfde02996108e85c7491401b16117ce4650c06311828734c2bae2fb11dd9a999` | `e1ab415a2ae7ea1f3e91830a3540131a1ef88acaa414b54b3b4e6d8b7162af94` |
+
+The history digest is
+`d228577de8bc1bc7bd5c51c77623878539d74704017442794561050da7863be2`.
+The theorem-table digest is
+`87227567c545934aba5c07058789aa55b95b425fb5dac67a913a22dfe253326d`.
 
 ## Reproduce the original history
 
