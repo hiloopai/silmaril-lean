@@ -350,6 +350,101 @@ def check_many_dictionary_deltas(regenerate):
     print(f"{path.name}: mutated premature index rejected, earlier batch preserved")
 
 
+def check_many_dictionary_replacements(regenerate):
+    dtype = pa.dictionary(pa.int32(), pa.string())
+    schema = pa.schema([
+        pa.field("fruit", pa.dictionary(pa.int32(), pa.string(), ordered=True)),
+        pa.field("port", dtype),
+        pa.field("required", dtype, nullable=False),
+    ])
+    fruit, port, fixed = ["old", "gone", "retired"], ["雪", "Port"], ["fixed"]
+    new, more_ports = ["new"], port + ["Oslo"]
+    cases = [
+        ([fruit, port, fixed], [[2, 0, None], [0, 1, None], [0, 0, 0]],
+         [["retired", "old", None], ["雪", "Port", None], ["fixed"] * 3]),
+        ([new, port, fixed], [[0, None], [1, 0], [0, 0]],
+         [["new", None], ["Port", "雪"], ["fixed"] * 2]),
+        ([new, more_ports, fixed], [[0, None, 0], [2, 1, None], [0, 0, 0]],
+         [["new", None, "new"], ["Oslo", "Port", None], ["fixed"] * 3]),
+        ([new + [None, "🧪"], more_ports, fixed], [[2, 1, 0], [2, 0, 1], [0, 0, 0]],
+         [["🧪", None, "new"], ["Oslo", "雪", "Port"], ["fixed"] * 3]),
+        ([[], more_ports, fixed], [[None, None], [1, 2], [0, 0]],
+         [[None, None], ["Port", "Oslo"], ["fixed"] * 2]),
+    ]
+    output = pa.BufferOutputStream()
+    with ipc.new_stream(output, schema, options=ipc.IpcWriteOptions(
+        metadata_version=ipc.MetadataVersion.V5, use_legacy_format=False, emit_dictionary_deltas=True,
+    )) as writer:
+        for dictionaries, indices, _ in cases:
+            columns = [
+                pa.DictionaryArray.from_arrays(
+                    pa.array(column, type=pa.int32()), pa.array(dictionary, type=pa.string()),
+                    ordered=field.type.ordered,
+                )
+                for column, dictionary, field in zip(indices, dictionaries, schema, strict=True)
+            ]
+            writer.write_batch(pa.record_batch(columns, schema=schema))
+    produced = output.getvalue().to_pybytes()
+
+    # PyArrow emits full replacements without advertising the feature. Insert a
+    # Schema table declaring DICTIONARY_REPLACEMENT, pointing at the original fields.
+    # Dictionary, record and EOS frames are byte-identical to the producer's.
+    assert struct.unpack_from("<I", produced, 4) == (336,)
+    assert struct.unpack_from("<I", produced, 32) == (12,)
+    prefix = bytearray(produced[:36])
+    struct.pack_into("<I", prefix, 4, 376)
+    struct.pack_into("<I", prefix, 32, 16)
+    fragment = struct.pack("<6H4IQI", 12, 12, 0, 4, 0, 8, 12, 40, 4, 1, 1, 0)
+    advertised = bytes(prefix) + fragment + produced[36:]
+
+    def check_batch(batch, expected):
+        dictionaries, indices, values = expected
+        batch.validate(full=True)
+        assert [col.dictionary.to_pylist() for col in batch.columns] == dictionaries
+        assert [col.indices.to_pylist() for col in batch.columns] == indices
+        assert [col.to_pylist() for col in batch.columns] == values
+
+    for filename, source in (("many-dictionary-replacements.arrows", produced),
+                             ("many-dictionary-replacements-advertised.arrows", advertised)):
+        path = HERE / filename
+        if regenerate:
+            path.write_bytes(source)
+        assert path.read_bytes() == source, filename
+        carrier = pa.BufferReader(source)
+        events = []
+        for message in ipc.MessageReader.open_stream(carrier):
+            assert message.metadata_version == ipc.MetadataVersion.V5
+            events.append(dictionary_header(message.metadata.to_pybytes())
+                          if message.type == "dictionary" else message.type)
+        assert events == [
+            "schema", (0, False), (1, False), (2, False), "record batch",
+            (0, False), "record batch", (1, True), "record batch",
+            (0, True), "record batch", (0, False), "record batch",
+        ]
+        assert source[carrier.tell() - 8:] == b"\xff" * 4 + b"\0" * 4
+        with ipc.open_stream(source) as reader:
+            assert reader.schema == schema
+            batches = list(reader)
+        for batch, expected in zip(batches, cases, strict=True):
+            check_batch(batch, expected)
+        print(f"{filename}: reproduced and all snapshots read by PyArrow {pa.__version__}")
+
+    # Retired-index mutation. Fruit index 2 was valid before the shrink to size 1.
+    corrupt = bytearray(advertised)
+    assert struct.unpack_from("<i", corrupt, 1744) == (0,)
+    struct.pack_into("<i", corrupt, 1744, 2)
+    with ipc.open_stream(bytes(corrupt)) as reader:
+        first = reader.read_next_batch()
+        try:
+            reader.read_next_batch().validate(full=True)
+        except pa.ArrowInvalid as error:
+            assert "out of bounds: 2" in str(error), error
+        else:
+            raise AssertionError("PyArrow accepted a retired fruit index")
+    check_batch(first, cases[0])
+    print("many-dictionary-replacements: mutated retired index rejected, earlier batch preserved")
+
+
 def main():
     import argparse
 
@@ -373,6 +468,7 @@ def main():
     check_two_dictionaries(args.regenerate)
     check_many_dictionaries(args.regenerate)
     check_many_dictionary_deltas(args.regenerate)
+    check_many_dictionary_replacements(args.regenerate)
 
 
 if __name__ == "__main__":

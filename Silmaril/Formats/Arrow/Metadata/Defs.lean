@@ -642,12 +642,17 @@ private def dictionaryField (bytes : KBytes) (pos : Nat) : Except Error Field :=
   emptyVector bytes value 6 4 4 .customMetadata
   return ⟨name, nullable, id, ordered⟩
 
-private def dictionaryFeatures (replacement : Bool) (bytes : KBytes) (payload : Table) :
-    Except Error Unit := do
+private def replacementFeature (replacement : Bool) (bytes : KBytes) (payload : Table) :
+    Except Error Bool := do
   let (first, count) ← vector bytes payload 3 8 8
-  if count = 0 then return ()
+  if count = 0 then return false
   if !replacement || count ≠ 1 || (← uint bytes first 8) ≠ 1 then
     throw (.unsupported .schemaFeatures)
+  return true
+
+private def dictionaryFeatures (replacement : Bool) (bytes : KBytes) (payload : Table) :
+    Except Error Unit :=
+  (replacementFeature replacement bytes payload).map fun _ => ()
 
 private def dictionarySchema (replacement : Bool) (limits : Limits) (bytes : KBytes)
     (payload : Table) : Except Error Field := do
@@ -683,19 +688,27 @@ public def readTwoFieldSchema (limits : Limits) (bytes : KBytes) :
   return (← dictionaryField bytes (← target bytes first),
     ← dictionaryField bytes (← target bytes (first + 4)))
 
-/-- A bodyless V5 Schema declaring a bounded, nonempty list of flat
-dictionary-encoded fields. ID distinctness is checked by the stream profile. -/
-public def readDictionaryFields (limits : Limits) (bytes : KBytes) :
-    Except Error (List Field) := do
+/-- Parse ordered dictionary fields and report whether the supported
+replacement feature was advertised. -/
+public def readDictionaryFieldsFor (replacement : Bool) (limits : Limits) (bytes : KBytes) :
+    Except Error (Bool × List Field) := do
   let (tag, payload, bodyLength) ← messageParts limits bytes
   if tag ≠ 1 then throw (.unsupported (.messageKind tag))
   if bodyLength ≠ 0 then throw (.malformed .bodyLength)
   let (_, first, count) ← schemaFields limits bytes payload
     (fun endian => if endian = 0 then .ok () else .error (.unsupported (.endianness endian)))
-    (fun () => dictionaryFeatures false bytes payload)
+    (fun () => .ok ())
+  let advertised ← replacementFeature replacement bytes payload
   if count = 0 then throw (.unsupported .dictionary)
-  (List.range count).mapM fun index => do
+  let fields ← (List.range count).mapM fun index => do
     dictionaryField bytes (← target bytes (first + 4 * index))
+  return (advertised, fields)
+
+/-- A bodyless V5 Schema declaring a bounded, nonempty list of flat
+dictionary-encoded fields. ID distinctness is checked by the stream profile. -/
+public def readDictionaryFields (limits : Limits) (bytes : KBytes) :
+    Except Error (List Field) :=
+  (readDictionaryFieldsFor false limits bytes).map Prod.snd
 
 /-- Decode the original RecordBatch table in either message kind, with the
 same no-compression and descriptor checks as the flat reader. -/

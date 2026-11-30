@@ -37,4 +37,11 @@ theorem TraceWire.summary {limits : Limits} {input : KBytes} {trace : Trace}
         limits.dictionaryWork :=
   Proofs.Formats.Arrow.Dictionary.Stream.Replacement.trace_summary wire
 
+theorem Internal.values_wire {limits : Limits} {input : KBytes} {bodyStart : Nat}
+    {message : BatchMessage} {retained current decoded work : Nat} {entries : DictionaryValues}
+    (wf : input.wf = true)
+    (success : Internal.readValues limits input bodyStart message retained current decoded work = .ok entries) :
+    ValuesWire limits input bodyStart message retained current decoded work entries :=
+  Proofs.Formats.Arrow.Dictionary.Stream.Replacement.values_wire wf success
+
 end Silmaril.Formats.Arrow.Dictionary.Stream.Replacement

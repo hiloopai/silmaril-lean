@@ -24,6 +24,15 @@ theorem Internal.snapshot_append (bindings : Many.Internal.Bindings) (id query :
       appendAt (fun key => (Internal.snapshot bindings).lookup key) id entries query :=
   Proofs.Formats.Arrow.Dictionary.Stream.Many.Delta.snapshot_append bindings id query entries
 
+theorem Internal.binding_fields {bases : Bases} {fields : List Field} {bindings : Many.Internal.Bindings}
+    (matched : Many.BindingsMatch bases fields bindings) : bindings.map Prod.fst = fields :=
+  Proofs.Formats.Arrow.Dictionary.Stream.Many.Delta.binding_fields matched
+
+theorem Internal.snapshot_matches {fields : List Field} {bindings : Many.Internal.Bindings}
+    (shape : bindings.map Prod.fst = fields) (distinct : (fields.map (·.id)).Nodup) :
+    Many.BindingsMatch (Internal.snapshot bindings) fields bindings :=
+  Proofs.Formats.Arrow.Dictionary.Stream.Many.Delta.snapshot_matches shape distinct
+
 theorem append_other {active : Dictionaries} {id query : Int} (different : query ≠ id)
     (entries : DictionaryValues) : appendAt active id entries query = active query := by
   simp [appendAt, different]

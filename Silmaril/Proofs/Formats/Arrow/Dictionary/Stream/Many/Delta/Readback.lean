@@ -21,7 +21,7 @@ private theorem bind_ok {ε α β : Type} {x : Except ε α} {f : α → Except 
     (success : (x >>= f) = .ok b) : ∃ a, x = .ok a ∧ f a = .ok b := by
   cases x <;> simp_all [Bind.bind, Except.bind]
 
-private theorem binding_fields {bases : Bases} {fields : List Dictionary.Field} {bindings : Bindings}
+theorem binding_fields {bases : Bases} {fields : List Dictionary.Field} {bindings : Bindings}
     (matched : Many.BindingsMatch bases fields bindings) : bindings.map Prod.fst = fields := by
   induction fields generalizing bindings with
   | nil => cases bindings <;> simp_all [Many.BindingsMatch]
@@ -63,7 +63,7 @@ private theorem matches_congr {first second : Bases} {fields : List Dictionary.F
       exact ⟨matched.1, (same field (by simp)).symm.trans matched.2.1,
         ih matched.2.2 (fun other member => same other (List.mem_cons_of_mem _ member))⟩
 
-private theorem snapshot_matches {fields : List Dictionary.Field} {bindings : Bindings}
+theorem snapshot_matches {fields : List Dictionary.Field} {bindings : Bindings}
     (shape : bindings.map Prod.fst = fields) (distinct : (fields.map (·.id)).Nodup) :
     Many.BindingsMatch (snapshot bindings) fields bindings := by
   induction bindings generalizing fields with

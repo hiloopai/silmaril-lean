@@ -7,7 +7,8 @@ fields with distinct signed IDs and signed Int32 indices. It uses the
 for Schema and the full base for each declared ID, in any base arrival
 order. Once the bases are complete, a delta can append to its active ID
 before or between records. A post-base full DictionaryBatch is refused as
-a replacement. [Reader](../../Silmaril/Formats/Arrow/Dictionary/Stream/Many/Delta/Defs.lean)
+a replacement. The [replacement profile](arrow-ipc-dictionary-many-replacement-stream.md)
+accepts explicitly advertised replacements. [Reader](../../Silmaril/Formats/Arrow/Dictionary/Stream/Many/Delta/Defs.lean)
 
 The trace preserves the original bases in arrival order and the following
 append and record events in wire order. Each record retains its nullable
