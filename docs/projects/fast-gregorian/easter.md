@@ -80,14 +80,13 @@ supplies these byte hashes. [#5568](https://github.com/hiloopai/silmaril-lean/pu
 - Regression examples cover the observed March and April extrema, source
   endpoints, the narrow overlap endpoints, and counterexamples immediately
   outside the main, readable C++ and narrow intervals.
-  [Boundary regressions](../../../tests/numeric/gregorian-easter/Boundaries.lean)
+  [Boundary regressions](../../../Silmaril/Numeric/Gregorian/Easter/Tests.lean)
 
 ```sh
-lake build --wfail +Silmaril.Numeric.Gregorian.Easter.Thms
-lake env lean -DautoImplicit=false -DwarningAsError=true tests/numeric/gregorian-easter/Boundaries.lean
-lake env lean -DautoImplicit=false -DwarningAsError=true tests/numeric/gregorian-easter/Axioms.lean
+lake build --wfail +Silmaril.Numeric.Gregorian.Easter.Tests
+make check CHECK_TARGETS=+Silmaril.Numeric.Gregorian.Easter.Tests
 ```
 
 The axiom audit covers every theorem in the public header and checks for
 `propext`, `Classical.choice` and `Quot.sound`. [Axiom
-audit](../../../tests/numeric/gregorian-easter/Axioms.lean)
+audit](../../../Silmaril/Numeric/Gregorian/Easter/Tests.lean)
