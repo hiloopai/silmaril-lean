@@ -46,7 +46,21 @@ try {
 
   await go("#/summary");
   const docs = p.getByRole("link", { name: "Project documentation", exact: true });
-  if (source?.repo.toLowerCase() === "https://github.com/hiloopai/silmaril-lean") {
+  const hasPackagedDocs = await p.evaluate(() => !!(PROJECT_META && PROJECT_META.docsIndex));
+  if (hasPackagedDocs) {
+    check(await docs.getAttribute("href") === "#/docs/projects/README.md",
+      "the Summary links to the inline project documentation view");
+    if (source?.repo.toLowerCase() === "https://github.com/hiloopai/silmaril-lean") {
+      const gh = p.getByRole("link", { name: "on GitHub", exact: true });
+      check(await gh.getAttribute("href") === `${source.repo}/blob/${source.rev}/docs/projects/README.md`,
+        "the Summary also links to the project documentation on GitHub at the source commit");
+    }
+    await docs.click();
+    await p.waitForFunction(() => window.explore.view === "docs" && !window.explore.busy &&
+      window.explore.hash === location.hash);
+    check(await p.evaluate(() => window.explore.view === "docs" && /Projects/.test(document.querySelector("#doc-content h1")?.textContent || "")),
+      "clicking Project documentation opens the inline project docs index");
+  } else if (source?.repo.toLowerCase() === "https://github.com/hiloopai/silmaril-lean") {
     check(await docs.getAttribute("href") === `${source.repo}/blob/${source.rev}/docs/projects/README.md`,
       "the Summary links to the project documentation at the source commit");
   } else {

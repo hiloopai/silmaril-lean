@@ -8,6 +8,8 @@ import Silmaril.Logic.Temporal.TLA.DataElab.NamedFunctions.Source.Defs
 meta import Silmaril.Logic.Temporal.TLA.DataElab.NamedFunctions.Source.Defs
 import Silmaril.Logic.Temporal.TLA.DataElab.NamedFunctions.Source.Thms
 import Silmaril.Logic.Temporal.TLA.DataElab.Sequences.Thms
+import Silmaril.Logic.Temporal.TLA.Resolution.Instances.Defs
+meta import Silmaril.Logic.Temporal.TLA.Resolution.Instances.Defs
 meta import Lean
 
 open Silmaril.Logic.Temporal.TLA Resolution DataElab NamedFunctions.Source
@@ -65,6 +67,24 @@ private def qLenTerm : Term Sequences.signature :=
   .logic .and
     (.mem false (.rigid qLenId) (.external natId 0 (show Sequences.signature natId = some 0 from rfl) []))
     (.external gtId 2 (show Sequences.signature gtId = some 2 from rfl) [.rigid qLenId, .numeral 0])
+
+private def checkInterfaceOperators (registry : CheckedRegistry) (owner : ModuleId)
+    (unit : Nat) : IO Unit := do
+  let checked ← moduleAt registry owner
+  let site : Site := ⟨owner, [.unit unit]⟩
+  let some plan := checked.instanceAt site.path
+    | throw (IO.userError s!"missing INSTANCE at {reprStr site}")
+  unless plan.site == site && plan.target == sourceId "InternalMemory" do
+    throw (IO.userError s!"unexpected INSTANCE edge at {reprStr site}")
+  for (name, index) in [("Send", 0), ("Reply", 1)] do
+    let id := BindingId.declared ⟨sourceId "MemoryInterface", [.unit 1, .member index]⟩
+    unless (checked.bindingAt (.ident name)).any (fun b =>
+        b.id == id && b.kind == .constant && b.slots == List.replicate 4 .expression) do
+      throw (IO.userError s!"expected inherited operator {name} at {reprStr site}")
+    let some (.operatorBinding origin captured) := plan.substitutions.lookup id
+      | throw (IO.userError s!"missing implicit operator replacement for {name} at {reprStr site}")
+    unless origin == site && captured == id do
+      throw (IO.userError s!"unexpected implicit replacement for {name} at {reprStr site}")
 
 open Data.Tagged in
 private theorem holds_and_ofProp (B : Booleans Value.{0}) (p q : Prop) :
@@ -219,21 +239,18 @@ private def checkIntact (dir : System.FilePath) (source : Surface.Module) (index
         (checked.bindingAt (.ident name)).map (·.id) == some id do
       throw (IO.userError s!"wrong MemoryInterface origin for {name}")
   checkQLen graph rootInput memoryInput
-  expectResolutionError (resolveWith profile graph root)
-    ⟨root, [.unit 3]⟩ (.unsupported .operatorSubstitution)
-  let internalRegistry ← fromResult (resolveWith profile graph (sourceId "InternalMemory"))
-  let checkedInternal ← moduleAt internalRegistry (sourceId "InternalMemory")
-  unless checkedInternal.imports == [sourceId "MemoryInterface"] &&
-      (checkedInternal.bindingAt (.ident "ISpec")).map (·.id) ==
-        some (.declared ⟨sourceId "InternalMemory", [.unit 7]⟩) do
-    throw (IO.userError "unexpected InternalMemory declarations")
-  for (name, index) in [("Send", 0), ("Reply", 1)] do
-    let id := BindingId.declared ⟨sourceId "MemoryInterface", [.unit 1, .member index]⟩
-    unless (checkedInternal.bindingAt (.ident name)).any (fun b =>
-        b.id == id && b.kind == .constant && b.slots == List.replicate 4 .expression) do
-      throw (IO.userError s!"expected inherited operator parameter {name}")
-  expectResolutionError (resolveWith profile graph (sourceId "Memory"))
-    ⟨sourceId "Memory", [.unit 0]⟩ (.unsupported .operatorSubstitution)
+  let intact ← fromResult (resolveWith profile graph root)
+  checkInterfaceOperators intact root 3
+  checkInterfaceOperators intact (sourceId "Memory") 0
+  let memoryRegistry ← fromResult (resolveWith profile graph (sourceId "Memory"))
+  let memoryLevels ← fromResult (Levels.check memoryRegistry)
+  let memorySpec := BindingId.declared ⟨sourceId "Memory", [.unit 1]⟩
+  unless (memoryLevels.operatorAt memorySpec).any (·.result.floor == .temporal) do
+    throw (IO.userError "expected temporal Memory.Spec from intact instance replay")
+  let .error ⟨blocker, .unsupported .operatorParameter⟩ := Levels.check intact
+    | throw (IO.userError "expected full levels to reach the parsed Sequences blocker")
+  unless blocker == ⟨Sequences.sequencesId, [.unit 8, .parameter 1]⟩ do
+    throw (IO.userError s!"unexpected full-root level boundary: {reprStr blocker}")
   let some (.definition (.namedInstance .ordinary "M" [] ⟨"InternalMemory",
       [⟨.ident "mem", .expr (.ref (.operator (.ident "wmem")) [] [])⟩]⟩)) := source.units[3]?
     | throw (IO.userError "unexpected M INSTANCE edge")
@@ -245,7 +262,8 @@ private def checkIntact (dir : System.FilePath) (source : Surface.Module) (index
   unless site.moduleId == root && site.path.take 2 == [.unit 4, .body] do
     throw (IO.userError s!"wrong Init reference location: {reprStr site}")
   IO.println "WriteThroughCache: intact imports and vmem reference origins checked"
-  IO.println "WriteThroughCache.M and Memory.Inner reach operator-valued WITH for inherited Send and Reply"
+  IO.println "WriteThroughCache.M and Memory.Inner capture inherited Send and Reply by identity"
+  IO.println "Intact Memory.Spec checks at temporal level. Whole WriteThroughCache levels reach Sequences.SelectSeq."
 
   -- Use the interpreted signatures for lowering. The parsed standard modules above
   -- establish declaration origin and arity. Their bodies provide no interpretation.
@@ -309,6 +327,52 @@ private def selectionControls : IO Unit := do
     ⟨fixtureRoot, [.unit 1]⟩ (.unsupported .selectionScope)
   IO.println "Operator selection controls: skipped body, duplicate name and unknown import scope rejected"
 
+private def checkOperatorCase (dir : System.FilePath) (name expected : String) : IO Unit := do
+  let names := ["OpParameters", "OpLeaf", "OpHidden", "OpConstLeaf", "OpTemporalLeaf", name]
+  let registry ← names.mapM fun id => do
+    let mod ← parse dir id
+    return (id, ModuleInput.parsed mod (names.map fun dependency => (dependency, dependency)))
+  let result := Resolution.Instances.check registry name
+  let parameter : BindingId := .declared ⟨"OpParameters", [.unit 0, .member 0]⟩
+  let substitution (unit : Nat) : Site := ⟨name, [.unit unit, .substitution 0]⟩
+  let accepted ← match result, expected with
+    | .ok checked, "action" => do
+      let mod ← moduleAt checked.registry name
+      let explicit := name == "OpGood"
+      let unit := if explicit then 2 else 1
+      let site : Site := ⟨name, [.unit unit]⟩
+      let replacement := if explicit then BindingId.declared ⟨name, [.unit 1]⟩ else parameter
+      let origin := if explicit then substitution unit else site
+      let some (.operatorBinding actualSite captured) :=
+          (checked.instanceAt site).bind (fun plan => plan.substitutions.lookup parameter)
+        | pure false
+      if explicit then
+        unless mod.referenceAt origin.path == some ⟨replacement, .operatorArgument⟩ do
+          throw (IO.userError s!"{name}: missing explicit RHS reference")
+      pure <| actualSite == origin && captured == replacement &&
+        checked.levels.expressionAt ⟨name, [.unit (unit + 1), .body]⟩
+          == some (.fixed .action)
+    | .error (.resolution ⟨site, .operatorArgumentMismatch 1 [.expression, .expression]⟩), "arity" =>
+      pure (site == substitution 2)
+    | .error (.resolution ⟨site, .unknownName (.ident "Secret")⟩), "visibility" =>
+      pure (site == substitution 1)
+    | .error (.levels ⟨site, .substitutionLevel target .constant .state⟩), "level" =>
+      pure (site == substitution 2 && target == parameter)
+    | .error (.levels ⟨site, .operatorSubstitutionProfile id⟩), "profile" =>
+      let unit := if name == "OpActionCap" then 2 else 1
+      pure (site == substitution unit && id == .declared ⟨name, [.unit (unit - 1)]⟩)
+    | _, _ => pure false
+  unless accepted do
+    let verdict := match result with | .ok _ => "accepted" | .error error => reprStr error
+    throw (IO.userError s!"{name}: expected {expected}, got {verdict}")
+
+private def checkOperatorCases (dir : System.FilePath) : List String → IO Unit
+  | [] => pure ()
+  | name :: expected :: rest => do
+    checkOperatorCase dir name expected
+    checkOperatorCases dir rest
+  | _ => throw (IO.userError "expected operator case and verdict pairs")
+
 open Lean in
 run_cmd do
   let declarations := [``predecessor_key, ``CheckedVMem.eval_eq_choose_apply_len,
@@ -324,7 +388,8 @@ run_cmd do
   logInfo m!"Axiom audit passed for {declarations.length} vmem and QLen declarations"
 
 public def main (args : List String) : IO Unit := do
-  let [dir, revision] := args | throw (IO.userError "expected the pinned TLA+ source directory and revision")
+  let dir :: revision :: cases := args
+    | throw (IO.userError "expected the pinned TLA+ source directory and revision")
   unless revision == Sequences.revision do
     throw (IO.userError "pinned source revision differs from the standard interpretation")
   let source ← parse dir "WriteThroughCache"
@@ -337,3 +402,5 @@ public def main (args : List String) : IO Unit := do
   checkProjection unit
   controls
   selectionControls
+  checkOperatorCases dir cases
+  IO.println s!"Parsed operator substitution regressions passed ({cases.length / 2} roots)"

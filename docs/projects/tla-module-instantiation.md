@@ -27,7 +27,7 @@ are usable in their host module and excluded from its exports.
 - Explicit RHS expressions are resolved in the host scope at the instance
   declaration, with any named instance formals. Each omitted target resolves
   by the same spelling in that host scope. A same-named nullary definition
-  is a valid replacement. Other replacements must meet the expression arity.
+  is a valid replacement for a nullary target.
   WITH entries take effect simultaneously. Every RHS reads its host context,
   including when both modules inherited the same declaration ID.
 - For a nonconstant instancee, a declared constant's replacement must have
@@ -62,6 +62,32 @@ are usable in their host module and excluded from its exports.
 [Pinned SANY WITH checking](https://github.com/tlaplus/tlaplus/blob/bc1b506bdcad80bb518bf3776a9161c34ff0fc4c/tlatools/org.lamport.tlatools/src/tla2sany/semantic/Generator.java#L5247) ·
 [Pinned SANY level checks](https://github.com/tlaplus/tlaplus/blob/bc1b506bdcad80bb518bf3776a9161c34ff0fc4c/tlatools/org.lamport.tlatools/src/tla2sany/semantic/InstanceNode.java#L145) ·
 [Pinned SANY module classification](https://github.com/tlaplus/tlaplus/blob/bc1b506bdcad80bb518bf3776a9161c34ff0fc4c/tlatools/org.lamport.tlatools/src/tla2sany/semantic/ModuleNode.java#L1073)
+
+### First-order operator replacements
+
+An operator-valued constant such as `CONSTANT F(_)` takes an operator
+identifier with the same arity and expression slots. Explicit WITH records its
+resolved RHS binding and reference site. Implicit WITH looks up its name in
+the host and records the binding at the instance site. LOCAL operators in
+that host are visible. A LOCAL operator from an imported module is private
+to its defining scope.
+
+SANY checks the replacement's result level, Leibniz arguments, and argument
+ceilings, including constraints between simultaneous substitutions. This slice
+requires the original declared operator's level behavior for every call. The
+replacement has constant floor, every argument contributes, and all argument
+levels are accepted without additional conditions. The checker propagates a
+pointwise-use flag through expression trees and source calls. Modal uses,
+recursive functions and calls with opaque level signatures cannot establish
+that flag. The usual declaration ceiling applies before these restrictions.
+For example SANY accepts replacing `F` by `Same(arg) == arg = TRUE` when `F` only
+receives action-level arguments. This profile reports
+`operatorSubstitutionProfile` because `Same` cannot accept a temporal argument.
+WITH lambdas, qualified operator arguments and general higher-order level
+constraints remain outside this slice.
+
+[Pinned SANY operator constraints](https://github.com/tlaplus/tlaplus/blob/bc1b506bdcad80bb518bf3776a9161c34ff0fc4c/tlatools/org.lamport.tlatools/src/tla2sany/semantic/InstanceNode.java#L199) ·
+[Parsed differential](../../tests/semantics/tla-named-functions/check.py)
 
 ### Theorem and assumption scope
 
@@ -155,19 +181,20 @@ well as the home identity. When a home binding is itself a member, replay
 its plan in the enclosing instance environment.
 
 The level certificate has a summary at each generated member ID.
-`expressionAt` continues to describe original source sites in their own
-module contexts. Specialized child annotations belong to the replay and
-are not installed as global changes to those sites.
+`expressionAt` describes original source sites in their own module
+contexts. `expressionInReplay` selects the specialized annotations using
+the sites of the enclosing INSTANCE declarations, innermost first.
 
 ## Scope and checks
 
-This increment rejects operator-valued targets and replacements, operator
-formals of an instance namespace, LET instances, submodules, recursive
-operators and cyclic module graphs. The instancee and its EXTENDS closure
-require parsed source. ENABLED in replayed definition bodies is rejected because
-§17.8 requires special treatment for its implicit bindings. The other
-implicitly binding action or temporal forms remain deferred. The result
-checks syntax and levels without defining values or discharging proofs.
+Operator formals of an instance namespace, LET instances, submodules,
+recursive operators and cyclic module graphs are outside the profile. The
+instancee and its EXTENDS closure require parsed source. Replay checks
+flexible existential bodies at their home sites and requires a non-action
+operand. Captured data terms keep their resolved coordinate under the
+existential. ENABLED, fairness and flexible universal quantification
+remain outside replay.
+[Temporal denotation](tla-instance-denotation.md#temporal-formulas)
 
 ```sh
 lake build --wfail +Silmaril.Logic.Temporal.TLA.Resolution.Examples \
