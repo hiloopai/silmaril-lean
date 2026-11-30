@@ -67,7 +67,7 @@ The upper contribution is a multiple of `2^(minute shift + 6)`, so no upper-chan
 
 ```sh
 lake build --wfail +Silmaril.Numeric.JoffeTimeOfDay.Tests
-python3 -I tests/numeric/joffe-time-of-day/replay.py
+python3 -I scripts/joffe-time-of-day/replay.py
 ```
 
 The Lean target checks boundary fixtures and audits transitive axioms for the topic. The native replay downloads manifest-checked headers and original sources into a temporary directory, builds with GCC or Clang and native unsigned `__int128`, and compares all nominal whole-second inputs and selected width and range boundaries with an independent quotient/remainder reference. The universal Lean equalities use quotient and residue inequalities.

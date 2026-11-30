@@ -12,7 +12,7 @@ import tempfile
 from urllib.request import urlopen
 
 HERE = Path(__file__).resolve().parent
-MANIFEST = HERE.parents[2] / "docs/projects/fast-gregorian/sources.tsv"
+MANIFEST = HERE.parents[1] / "docs/projects/fast-gregorian/sources.tsv"
 WORLD = "benjoffe/fast-world-calendars/"
 WORLD_FILES = (
     "time/_common.hpp",
