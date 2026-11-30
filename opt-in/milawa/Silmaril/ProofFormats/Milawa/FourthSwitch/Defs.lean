@@ -44,6 +44,23 @@ private def requireRejection {α : Type} (result : Except String α) (expected :
   | .error reason => if reason == expected then .ok () else .error reason
   | .ok _ => .error "fourth-switch negative control unexpectedly accepted"
 
+def nullaryLambdaStatement : Formula :=
+  let term := Term.lambdaApp [] Level4.trueTerm .nil
+  .pequal term term
+
+def readNullaryLambdaControl (control : RawCommand) (text : String) :
+    Except String (RawCommand × Level3.Proof) := do
+  let claim := nullaryLambdaStatement.toObject
+  let expectedHeader := Object.application "VERIFY" [.symbol "NULLARY-LAMBDA-CONGRUENCE-CONTROL", claim]
+  let expectedAppeal := Object.application "BUILD.LAMBDA-PEQUAL-BY-ARGS"
+    [claim, .nil, .list [.nil, Level4.trueTerm.toObject]]
+  let (rawProof, proof) ← readLevel5Dag text false
+  if control.header != expectedHeader ||
+      control.path != some "Proofs/nullary-lambda-congruence-control.proof" ||
+      rawProof != expectedAppeal then
+    throw "expected the exact Level 5 successor control"
+  return ({ control with proof := some rawProof }, proof)
+
 /-- Compare the two active checkers on one exact typed appeal in the same
 post-fidelity context. The installation itself changes only the checker. -/
 def fourthSwitchTail (prior : ThirdSwitch.Restricted)
@@ -54,18 +71,8 @@ def fourthSwitchTail (prior : ThirdSwitch.Restricted)
   let (rawFidelity, fidelityProof) ← readLevel4Dag fidelityText false
   let verified ← FourthSwitch.verifyFidelity prior { fidelity with proof := some rawFidelity }
     fidelityProof
-  let term := Term.lambdaApp [] Level4.trueTerm .nil
-  let statement := Formula.pequal term term
-  let expectedHeader := Object.application "VERIFY"
-    [.symbol "NULLARY-LAMBDA-CONGRUENCE-CONTROL", statement.toObject]
-  let expectedAppeal := Object.application "BUILD.LAMBDA-PEQUAL-BY-ARGS"
-    [statement.toObject, .nil, .list [.nil, Level4.trueTerm.toObject]]
-  let (rawProof, controlProof) ← readLevel5Dag controlText false
-  if control.header != expectedHeader ||
-      control.path != some "Proofs/nullary-lambda-congruence-control.proof" ||
-      rawProof != expectedAppeal then
-    throw "expected the exact Level 5 successor control"
-  let control := { control with proof := some rawProof }
+  let (control, controlProof) ← readNullaryLambdaControl control controlText
+  let statement := nullaryLambdaStatement
   requireRejection (verified.state.verify control statement controlProof)
     "VERIFY has no checked Level 1 witness"
   let installed ← verified.install switch pins

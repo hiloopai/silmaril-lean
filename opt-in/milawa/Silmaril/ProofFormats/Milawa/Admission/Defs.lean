@@ -48,9 +48,12 @@ def decodeStandaloneHistoryEventWith (decodeProof : Object → Except String App
 def decodeStandaloneHistoryEvent : Object → Option Object → Except String Event :=
   decodeStandaloneHistoryEventWith decodeAppeal decodeAppealList
 
+def validStagedProofPath (path : String) : Bool :=
+  path.startsWith "Proofs/" &&
+    !(path.splitOn "/").any (fun part => part.isEmpty || part == "." || part == "..")
+
 def readStagedProofText (root : System.FilePath) (path : String) : IO (Except String String) := do
-  if !path.startsWith "Proofs/" ||
-      (path.splitOn "/").any (fun part => part.isEmpty || part == "." || part == "..") then
+  if !validStagedProofPath path then
     return .error "invalid proof path"
   try
     return .ok (← IO.FS.readFile (root / path))

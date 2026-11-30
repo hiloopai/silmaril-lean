@@ -151,4 +151,6 @@ public def main (args : List String) : IO Unit := do
 #print axioms ThirdSwitch.restricted_verify_refines
 
 #print axioms ThirdSwitch.restricted_define_derivable
+#print axioms ThirdSwitch.restricted_define_refines
 #print axioms ThirdSwitch.level5_fidelity_derivable
+#print axioms ThirdSwitch.level5_fidelity_refines

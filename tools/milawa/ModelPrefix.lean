@@ -5,11 +5,13 @@ import Silmaril.Logic.Milawa.Admission.Extension.Thms
 import Silmaril.Logic.Milawa.Admission.Recursive.Thms
 import Silmaril.Logic.Milawa.Admission.Skolem.Thms
 import Silmaril.Logic.Milawa.Admission.Thms
+import Silmaril.Logic.Milawa.Admission.Range.Thms
 import Silmaril.Logic.Milawa.Indexed.Thms
 import Silmaril.Logic.Milawa.FirstSwitch.Thms
 import Silmaril.Logic.Milawa.SecondSwitch.Thms
 import Silmaril.Logic.Milawa.ThirdSwitch.Thms
-import Silmaril.ProofFormats.Milawa.ThirdSwitch.Defs
+import Silmaril.Logic.Milawa.FourthSwitch.Thms
+import Silmaril.ProofFormats.Milawa.FourthSwitch.Defs
 import Silmaril.ProofFormats.Milawa.Admission.Defs
 import Silmaril.ProofFormats.Milawa.Admission.Receipt.Defs
 meta import Silmaril.Logic.Milawa.InitialTheory.Defs
@@ -17,7 +19,8 @@ meta import Silmaril.Logic.Milawa.Admission.Extension.Defs
 meta import Silmaril.Logic.Milawa.Admission.Recursive.Defs
 meta import Silmaril.Logic.Milawa.Admission.Skolem.Defs
 meta import Silmaril.Logic.Milawa.Indexed.Defs
-meta import Silmaril.ProofFormats.Milawa.ThirdSwitch.Defs
+meta import Silmaril.Logic.Milawa.Admission.Range.Defs
+meta import Silmaril.ProofFormats.Milawa.FourthSwitch.Defs
 meta import Silmaril.ProofFormats.Milawa.Admission.Defs
 
 open Silmaril.Milawa Silmaril.Milawa.Admission
@@ -35,31 +38,34 @@ private def seed (source : String) : Except String ModeledState := do
   else
     throw "decoded initial context differs from the proved seed"
 
-private def defineStep (event : DefineEvent) (current : ModeledState) (next : State)
-    (admitted : ∃ proofs, { event with appeals := proofs }.admit current.val = .ok next) :
-    Except String { _label : String // next.HasModel } := do
-  if present : event.equation ∈ current.val.context.axioms then
-    have model : next.HasModel := by
-      obtain ⟨prior, valid⟩ := current.property
+private def defineTransfer (event : DefineEvent) (before : State) (next : State)
+    (admitted : ∃ proofs, { event with appeals := proofs }.admit before = .ok next) :
+    Except String { _label : String // before.HasModel → next.HasModel } := do
+  if present : event.equation ∈ before.context.axioms then
+    have model : before.HasModel → next.HasModel := by
+      intro priorModel
+      obtain ⟨prior, valid⟩ := priorModel
       obtain ⟨proofs, accepted⟩ := admitted
       exact ⟨prior, DefineEvent.admit_duplicate_model (event := { event with appeals := proofs })
         valid present accepted⟩
     return ⟨"retained interpretation", model⟩
-  else if nonrecursive : event.freshNonrecursive current.val then
-    have model : next.HasModel := by
-      obtain ⟨prior, valid⟩ := current.property
+  else if nonrecursive : event.freshNonrecursive before then
+    have model : before.HasModel → next.HasModel := by
+      intro priorModel
+      obtain ⟨prior, valid⟩ := priorModel
       obtain ⟨proofs, accepted⟩ := admitted
       let witnessed := { event with appeals := proofs }
       exact ⟨witnessed.extend prior,
         (witnessed.admit_fresh_nonrecursive valid nonrecursive accepted).2.2.2⟩
     return ⟨"extended interpretation", model⟩
-  else if fresh : event.freshSignature current.val then
-    if notPresent : Recursive.notEquation ∈ current.val.context.axioms then
+  else if fresh : event.freshSignature before then
+    if notPresent : Recursive.notEquation ∈ before.context.axioms then
       match compiled : Recursive.compile event with
       | .error reason => throw reason
       | .ok body =>
-        have model : next.HasModel := by
-          obtain ⟨prior, valid⟩ := current.property
+        have model : before.HasModel → next.HasModel := by
+          intro priorModel
+          obtain ⟨prior, valid⟩ := priorModel
           obtain ⟨proofs, accepted⟩ := admitted
           let witnessed := { event with appeals := proofs }
           have checked : Recursive.profile witnessed body = true := Recursive.compile_checked compiled
@@ -84,28 +90,33 @@ private theorem verifyWitnessModel {prior next : State} {statement : Formula}
   obtain ⟨_, checked⟩ := witness
   exact verifyModel model checked
 
-private def advance (event : Event) (current : ModeledState) (next : State)
-    (accepted : event.admit current.val = .ok next) : Except String { _label : String // next.HasModel } := do
+private def advanceTransfer (event : Event) (before : State) (next : State)
+    (accepted : event.admit before = .ok next) : Except String { _label : String // before.HasModel → next.HasModel } := do
   match kind : event with
   | .verify entry =>
-    have checked : (Event.verify entry).admit current.val = .ok next := by simpa only [kind] using accepted
-    return ⟨s!"VERIFY {entry.name}", verifyModel current.property checked⟩
+    have checked : (Event.verify entry).admit before = .ok next := by simpa only [kind] using accepted
+    return ⟨s!"VERIFY {entry.name}", fun model => verifyModel model checked⟩
   | .define entry =>
     let label := s!"DEFINE {entry.name}: "
-    have checked : entry.admit current.val = .ok next := by
+    have checked : entry.admit before = .ok next := by
       simpa only [kind, Event.admit, Event.admitWith] using accepted
-    have witnessed : ∃ proofs, { entry with appeals := proofs }.admit current.val = .ok next :=
+    have witnessed : ∃ proofs, { entry with appeals := proofs }.admit before = .ok next :=
       ⟨entry.appeals, by cases entry; exact checked⟩
-    let ⟨action, model⟩ ← (defineStep entry current next witnessed).mapError (label ++ ·)
+    let ⟨action, model⟩ ← (defineTransfer entry before next witnessed).mapError (label ++ ·)
     return ⟨label ++ action, model⟩
   | .skolem entry =>
     let label := s!"SKOLEM {entry.name}: "
-    have checked : entry.admit current.val = .ok next := by
+    have checked : entry.admit before = .ok next := by
       simpa only [kind, Event.admit, Event.admitWith] using accepted
-    if fresh : entry.freshSignature current.val then
+    if fresh : entry.freshSignature before then
       return ⟨label ++ "constructed a proof-only witness model",
-        entry.admit_hasModel current.property fresh checked⟩
+        fun model => entry.admit_hasModel model fresh checked⟩
     else throw (label ++ "signature is not fresh in the prior model")
+
+private def advance (event : Event) (current : ModeledState) (next : State)
+    (accepted : event.admit current.val = .ok next) : Except String { _label : String // next.HasModel } := do
+  let ⟨label, preserves⟩ ← advanceTransfer event current.val next accepted
+  return ⟨label, preserves current.property⟩
 
 private def admitIndexed (event : Event) (state : State) : FirstSwitch.CheckedAdmission event state :=
   match checked : event.admitIndexed state with
@@ -158,12 +169,17 @@ private def replayReconstructed (source root : System.FilePath) : IO UInt32 := d
 
 private abbrev ModeledSwitch := {state : FirstSwitch.State // state.history.HasModel}
 
+private def predecessorTransfer (current : FirstSwitch.State) (raw : FirstSwitch.RawCommand) :
+    Except String ({ next : FirstSwitch.State // current.history.HasModel → next.history.HasModel } × String) := do
+  let event ← Wire.decodeStandaloneHistoryEventWith Wire.decodeLevel2Appeal Wire.decodeAppealList raw.header raw.proof
+  let ⟨next, checked⟩ ← current.admitPredecessorWith raw event admitIndexed
+  let ⟨label, transfer⟩ ← advanceTransfer event current.history next.history checked
+  return (⟨next, transfer⟩, label)
+
 private def predecessorStep (current : ModeledSwitch) (raw : FirstSwitch.RawCommand) :
     Except String (ModeledSwitch × String) := do
-  let event ← Wire.decodeStandaloneHistoryEventWith Wire.decodeLevel2Appeal Wire.decodeAppealList raw.header raw.proof
-  let ⟨next, checked⟩ ← current.val.admitPredecessorWith raw event admitIndexed
-  let ⟨label, model⟩ ← advance event ⟨current.val.history, current.property⟩ next.history checked
-  return (⟨next, model⟩, label)
+  let (next, label) ← predecessorTransfer current.val raw
+  return (⟨next.val, next.property current.property⟩, label)
 
 /-- A checked installation can change the stage representation while preserving its history. -/
 private def installWithModel {α : Type} (history : α → State) (before : ModeledState)
@@ -186,18 +202,18 @@ private theorem graphVerifyModel {state next : FirstSwitch.State} {raw : FirstSw
     (checked : state.admitDagVerify raw statement dag = .ok next) : next.history.HasModel :=
   verifyWitnessModel model (FirstSwitch.dag_verify_refines checked)
 
-private def graphStep (current : ModeledSwitch) (command : Wire.Level2Command) :
-    Except String (ModeledSwitch × String) := do
+private def graphTransfer (current : FirstSwitch.State) (command : Wire.Level2Command) :
+    Except String ({ next : FirstSwitch.State // current.history.HasModel → next.history.HasModel } × String) := do
   match command with
   | .verify raw statement dag =>
-    match checked : current.val.admitDagVerify raw statement dag with
+    match checked : current.admitDagVerify raw statement dag with
     | .error reason => throw reason
-    | .ok next => return (⟨next, graphVerifyModel current.property checked⟩, "checked graph")
+    | .ok next => return (⟨next, fun model => graphVerifyModel model checked⟩, "checked graph")
   | .define definition dag =>
-    match checked : current.val.admitDagDefine definition dag with
+    match checked : current.admitDagDefine definition dag with
     | .error reason => throw reason
     | .ok next =>
-      let ⟨label, model⟩ ← defineStep definition ⟨current.val.history, current.property⟩
+      let ⟨label, model⟩ ← defineTransfer definition current.history
         next.history (FirstSwitch.dag_define_refines checked)
       return (⟨next, model⟩, label)
 
@@ -206,8 +222,8 @@ private def eventTag (header : Object) : String :=
   | .cons (.symbol tag) (.cons (.symbol name) _) => s!"{tag} {name}"
   | _ => "malformed event"
 
-private def successorStep (root : System.FilePath) (current : ModeledSwitch) (line : String)
-    (index : Nat) : IO (Except String (ModeledSwitch × String)) := do
+private def successorTransfer (root : System.FilePath) (current : FirstSwitch.State) (line : String)
+    (index : Nat) : IO (Except String ({ next : FirstSwitch.State // current.history.HasModel → next.history.HasModel } × String)) := do
   match Wire.readStandaloneCommand line with
   | .error reason => return .error reason
   | .ok (header, path) =>
@@ -219,15 +235,20 @@ private def successorStep (root : System.FilePath) (current : ModeledSwitch) (li
     | some file =>
       let proof ← Wire.readStagedProofText root file
       return do
-        let (next, action) ← graphStep current (← Wire.decodeLevel2Command header file (← proof))
+        let (next, action) ← graphTransfer current (← Wire.decodeLevel2Command header file (← proof))
         return (next, s!"{eventTag header}: {action}")
     | none =>
       return do
         let event ← Wire.decodeStandaloneHistoryEvent header none
         let .skolem witness := event | throw "expected a Level 2 proof file or a SKOLEM"
-        let ⟨next, checked⟩ ← FirstSwitch.admitBaseline (.skolem witness) current.val.history
-        let ⟨label, model⟩ ← advance (.skolem witness) ⟨current.val.history, current.property⟩ next checked
-        return (⟨{ current.val with history := next }, model⟩, label)
+        let ⟨next, checked⟩ ← FirstSwitch.admitBaseline (.skolem witness) current.history
+        let ⟨label, model⟩ ← advanceTransfer (.skolem witness) current.history next checked
+        return (⟨{ current with history := next }, model⟩, label)
+
+private def successorStep (root : System.FilePath) (current : ModeledSwitch) (line : String)
+    (index : Nat) : IO (Except String (ModeledSwitch × String)) := do
+  let result ← successorTransfer root current.val line index
+  return result.map fun (next, label) => (⟨next.val, next.property current.property⟩, label)
 
 private def rejectControl {α : Type} (label : String) (result : Except String α) (expected : String) : IO Unit :=
   match result with
@@ -283,28 +304,67 @@ private def finishSecondSwitch (root : System.FilePath) (current : ModeledSwitch
         out.flush
         return .ok successor
 
-private def level3Step (root : System.FilePath) (current : ModeledRestricted) (line : String)
-    (index : Nat) : IO (Except String (ModeledRestricted × String)) := do
+private structure CheckedEvent (initial : State) where
+  range : CheckedRange initial
+  label : String
+
+private inductive GraphMode where
+  | level3 | level4
+
+private def verifyTransfer (before : State) (statement : Formula) (label : String)
+    (verify : Except String State)
+    (refines : ∀ next, verify = .ok next →
+      ∃ appeal, (Event.verify ⟨"", statement, appeal⟩).admit before = .ok next) :
+    Except String (CheckedEvent before) :=
+  match verify with
+  | .error reason => .error reason
+  | .ok next => .ok ⟨⟨next, fun model => verifyWitnessModel model (refines next rfl)⟩, label⟩
+
+private def graphDefineTransfer {α : Type} (before : State) (history : α → State)
+    (event : DefineEvent) (label : String) (roots : Nat) (define : Except String α)
+    (refines : ∀ next, define = .ok next →
+      ∃ appeals, { event with appeals }.admit before = .ok (history next)) :
+    Except String (CheckedEvent before) := do
+  match accepted : define with
+  | .error reason => throw reason
+  | .ok next =>
+    let ⟨action, preserves⟩ ← defineTransfer event before (history next) (refines next accepted)
+    return ⟨⟨history next, preserves⟩, s!"{label}: {action} ({roots} ordered roots)"⟩
+
+private def laterTransfer (mode : GraphMode) (root : System.FilePath) (before : State)
+    (line : String) (index : Nat) : IO (Except String (CheckedEvent before)) := do
   match Wire.readStandaloneCommand line with
   | .error reason => return .error reason
-  | .ok (_, none) => return .error "expected a Level 4 proof path"
+  | .ok (_, none) => return .error "expected a staged graph proof path"
   | .ok (header, some path) =>
     let input ← Wire.readStagedProofText root path
     return do
       if index == 6822 && (header != ThirdSwitch.fidelityHeader || path != ThirdSwitch.fidelityPath) then
         throw "expected the exact Level 4 fidelity record"
-      let command ← Wire.decodeLevel3Command header path (← input)
+      if index == 8098 && (header != ThirdSwitch.level5FidelityHeader || path != ThirdSwitch.level5FidelityPath) then
+        throw "expected the exact Level 5 fidelity record"
+      let text ← input
       let label := eventTag header
-      match command with
-      | .verify raw statement proof =>
-        return (← level3Verify current raw statement proof, s!"{label}: checked graph")
-      | .define definition proof =>
-        match checked : current.val.define definition proof with
-        | .error reason => throw reason
-        | .ok next =>
-          let ⟨action, model⟩ ← defineStep definition ⟨current.val.history, current.property⟩
-            next.history (SecondSwitch.restricted_define_refines checked)
-          return (⟨next, model⟩, s!"{label}: {action} ({proof.dag.roots.length} ordered roots)")
+      let command ← (match mode with
+        | .level3 => Wire.decodeLevel3Command
+        | .level4 => Wire.decodeLevel4Command) header path text
+      match mode, command with
+      | .level3, .verify raw statement proof =>
+        let state : SecondSwitch.Restricted := ⟨before⟩
+        verifyTransfer before statement (label ++ ": checked graph") (state.verify raw statement proof)
+          (fun _ => SecondSwitch.restricted_verify_refines)
+      | .level4, .verify raw statement proof =>
+        let state : ThirdSwitch.Restricted := ⟨before⟩
+        verifyTransfer before statement (label ++ ": checked graph") (state.verify raw statement proof)
+          (fun _ => ThirdSwitch.restricted_verify_refines)
+      | .level3, .define event proof =>
+        let state : SecondSwitch.Restricted := ⟨before⟩
+        graphDefineTransfer before SecondSwitch.Restricted.history event label proof.dag.roots.length
+          (state.define event proof) (fun _ => SecondSwitch.restricted_define_refines)
+      | .level4, .define event proof =>
+        let state : ThirdSwitch.Restricted := ⟨before⟩
+        graphDefineTransfer before ThirdSwitch.Restricted.history event label proof.dag.roots.length
+          (state.define event proof) (fun _ => ThirdSwitch.restricted_define_refines)
 
 /-- The live 5,721 state is shared by both pinned streams. Try its literal
 next proof path before consuming the separately authenticated repair. -/
@@ -324,21 +384,139 @@ private def checkLiteralFailure (root : System.FilePath) (repaired : String) : I
     | .noFileOrDirectory .. => IO.println s!"literal control 5722 {eventTag header}: missing {missing}"
     | error => throw error
 
-private def replayLevel3 (root : System.FilePath) (initial : ModeledRestricted)
-    (lines : Array String) (bound : Nat) (out : IO.FS.Stream) : IO (Except String ModeledRestricted) := do
-  let mut current := initial
-  for i in [5658:bound] do
-    if i + 1 == 5722 then checkLiteralFailure root lines[i]!
-    match ← level3Step root current lines[i]! (i + 1) with
+private abbrev ModeledLevel4 := { state : ThirdSwitch.Restricted // state.history.HasModel }
+
+private abbrev RangeCheck :=
+  (before : State) → (line : String) → (index : Nat) → IO (Except String (CheckedEvent before))
+
+private def predecessorRangeCheck (root : System.FilePath) : RangeCheck := fun before line _ => do
+  let raw ← Wire.readStagedCommand root line
+  return do
+    let (next, label) ← predecessorTransfer { history := before } (← raw)
+    if next.val.candidateRecord.isSome || next.val.fidelityRecord.isSome then
+      throw "checker receipt appeared inside an ordinary predecessor range"
+    return ⟨⟨next.val.history, next.property⟩, label⟩
+
+/-- A proposed entry comes only from headers. Its proof-free projection is used
+to start a worker, and is compared to the checked predecessor at the join. -/
+private def projectHeader (before : State) (header : Object) : Except String State := do
+  match header with
+  | .cons (.symbol "VERIFY") (.cons (.symbol _) (.cons claim (.symbol "NIL"))) =>
+    let formula ← Wire.decodeFormula claim
+    let theorems := insertFormula formula before.context.theorems
+    return { before with context := { before.context with theorems } }
+  | .cons (.symbol "DEFINE") _ =>
+    let .define event ← Wire.decodeStandaloneHistoryEvent header (some .nil)
+      | throw "expected an original DEFINE header"
+    let prepared ← before.prepare event.name event.formals (.function event.formals event.rawBody)
+    return { prepared with context := { prepared.context with
+      axioms := insertFormula event.equation before.context.axioms } }
+  | .cons (.symbol "SKOLEM") _ =>
+    let .skolem event ← Wire.decodeStandaloneHistoryEvent header none | throw "expected SKOLEM"
+    event.admit before
+  | _ => throw "range planning requires a fixed checker and an admission record"
+
+private structure RangePlan where
+  entry : State
+  first : Nat
+  stop : Nat
+
+private def planRanges (root : System.FilePath) (lines : Array String) (entry : State)
+    (start stop : Nat) : IO (Array RangePlan) := do
+  let mut plans := #[]
+  let mut first := start
+  let mut proposed := entry
+  let mut cursor := entry
+  let mut bytes := 0
+  for i in [start:stop] do
+    let (header, path) ← IO.ofExcept (Wire.readStandaloneCommand lines[i]!)
+    let size ← match path with
+      | none => pure 0
+      | some name => do
+        if !Wire.validStagedProofPath name then throw (IO.userError "invalid proof path")
+        pure (← (root / name).metadata).byteSize.toNat
+    if first < i && (i - first ≥ 64 || bytes + size > 8 * 1024 * 1024) then
+      plans := plans.push { entry := proposed, first, stop := i }
+      proposed := cursor
+      first := i
+      bytes := 0
+    cursor ← IO.ofExcept (projectHeader cursor header)
+    bytes := bytes + size
+  if first < stop then plans := plans.push { entry := proposed, first, stop }
+  return plans
+
+private structure RangeResult (before : State) where
+  checked : CheckedRange before
+  labels : Array String
+  failure : Option String := none
+
+private def checkRange (check : RangeCheck) (lines : Array String) (plan : RangePlan) :
+    IO (RangeResult plan.entry) := do
+  let mut checked := CheckedRange.empty plan.entry
+  let mut labels := #[]
+  for i in [plan.first:plan.stop] do
+    if ← IO.checkCanceled then return ⟨checked, labels, some "worker canceled"⟩
+    let result ← try check checked.finish lines[i]! (i + 1) catch error => pure (.error error.toString)
+    match result with
+    | .error reason => return ⟨checked, labels, some reason⟩
+    | .ok event =>
+      checked := checked.append event.range
+      labels := labels.push event.label
+  return ⟨checked, labels, none⟩
+
+private structure PendingRange where
+  plan : RangePlan
+  task : Task (Except IO.Error (RangeResult plan.entry))
+
+private def replaySerial (check : RangeCheck) (lines : Array String) (before : ModeledState)
+    (start stop : Nat) (out : IO.FS.Stream) : IO (Except String ModeledState) := do
+  let mut current := before
+  for i in [start:stop] do
+    match ← check current.val lines[i]! (i + 1) with
     | .error reason => return .error s!"blocked {i + 1}: {reason}"
-    | .ok (next, label) =>
-      current := next
-      out.putStrLn s!"event {i + 1} {label}"
+    | .ok event =>
+      current := ⟨event.range.finish, event.range.preserves current.property⟩
+      out.putStrLn s!"event {i + 1} {event.label}"
       out.flush
   return .ok current
 
+private def replayRanges (root : System.FilePath) (check : RangeCheck) (lines : Array String)
+    (before : ModeledState) (start stop : Nat) (out : IO.FS.Stream) (parallel : Bool) :
+    IO (Except String ModeledState) := do
+  if !parallel then return ← replaySerial check lines before start stop out
+  let started ← IO.monoMsNow
+  let plans ← try some <$> planRanges root lines before.val start stop catch error => do
+    out.putStrLn s!"range planning failed through event {stop}: {error}. Checking the live history serially"
+    out.flush
+    pure none
+  let some plans := plans | return ← replaySerial check lines before start stop out
+  let pending ← plans.mapM fun plan => return { plan, task := ← IO.asTask (checkRange check lines plan)
+    : PendingRange }
+  let mut current := before
+  for worker in pending do
+    let plan := worker.plan
+    if same : current.val = plan.entry then
+      let result ← IO.ofExcept (← IO.wait worker.task)
+      let updated : ModeledState := ⟨result.checked.finish,
+        CheckedRange.link_hasModel same current.property result.checked⟩
+      for j in [:result.labels.size] do
+        out.putStrLn s!"event {plan.first + j + 1} {result.labels[j]!}"
+      out.flush
+      if let some reason := result.failure then
+        for other in pending do IO.cancel other.task
+        return .error s!"blocked {plan.first + result.labels.size + 1}: {reason}"
+      current := updated
+    else
+      for other in pending do IO.cancel other.task
+      return .error s!"blocked {plan.first + 1}: proposed range entry differs from checked ordered history"
+  if !plans.isEmpty then
+    let elapsed := (← IO.monoMsNow) - started
+    out.putStrLn s!"joined {plans.size} checked ranges through event {stop} in {elapsed} ms by exact history equality"
+    out.flush
+  return .ok current
+
 private def finishThirdSwitch (root : System.FilePath) (current : ModeledRestricted)
-    (lines : Array String) (out : IO.FS.Stream) : IO (Except String ModeledState) := do
+    (lines : Array String) (out : IO.FS.Stream) : IO (Except String ModeledLevel4) := do
   let pins ← IO.ofExcept (Wire.readLevel4DefinitionPins (← IO.FS.lines (root / "level4-definitions.events")))
   let (header, path) ← IO.ofExcept (Wire.readStandaloneCommand lines[6821]!)
   let switch ← IO.ofExcept (← Wire.readStagedCommand root lines[6822]!)
@@ -380,12 +558,88 @@ private def finishThirdSwitch (root : System.FilePath) (current : ModeledRestric
             (ThirdSwitch.restricted_verify_refines controlAccepted)⟩
           out.putStrLn "restricted Level 4 standardize-negative control: accepted with model preservation in a discarded state"
           out.flush
+          return .ok successor
+
+private def finishFourthSwitch (root : System.FilePath) (current : ModeledLevel4)
+    (lines : Array String) (out : IO.FS.Stream) : IO (Except String ModeledState) := do
+  let pins ← IO.ofExcept (Wire.readLevel5DefinitionPins (← IO.FS.lines (root / "level5-definitions.events")))
+  let (header, path) ← IO.ofExcept (Wire.readStandaloneCommand lines[8097]!)
+  let switch ← IO.ofExcept (← Wire.readStagedCommand root lines[8098]!)
+  let #[controlLine] ← IO.FS.lines (root / "level5-control.events")
+    | throw (IO.userError "expected one nullary-lambda control")
+  let (controlHeader, controlPath) ← IO.ofExcept (Wire.readStandaloneCommand controlLine)
+  let some controlName := controlPath | throw (IO.userError "missing nullary-lambda control path")
+  let controlText ← IO.ofExcept (← Wire.readStagedProofText root controlName)
+  let (control, controlProof) ← IO.ofExcept (Wire.readNullaryLambdaControl
+    ⟨controlHeader, controlPath, none⟩ controlText)
+  rejectControl "omitted Level 5 fidelity VERIFY"
+    (({ state := current.val } : FourthSwitch.Predecessor).install switch pins)
+    "the exact Level 5 fidelity formula has not been verified by Level 4"
+  let some fidelityPath := path | return .error "blocked 8098: missing Level 5 fidelity proof path"
+  let input ← Wire.readStagedProofText root fidelityPath
+  match input >>= fun text => Wire.readLevel4Dag text false with
+  | .error reason => return .error s!"blocked 8098: {reason}"
+  | .ok (raw, proof) =>
+    let command : FirstSwitch.RawCommand := ⟨header, path, some raw⟩
+    match accepted : FourthSwitch.verifyFidelity current.val command proof with
+    | .error reason => return .error s!"blocked 8098: {reason}"
+    | .ok verified =>
+      have checked := ThirdSwitch.level5_fidelity_refines (FourthSwitch.verifyFidelity_refines accepted)
+      let before : ModeledState := ⟨verified.state.history,
+        verifyWitnessModel current.property (ThirdSwitch.restricted_verify_refines checked)⟩
+      out.putStrLn s!"event 8098 {eventTag header}"
+      let statement := Wire.nullaryLambdaStatement
+      rejectControl "Level 4 predecessor nullary-lambda control"
+        (verified.state.verify control statement controlProof) "VERIFY has no checked Level 1 witness"
+      match installWithModel FourthSwitch.Restricted.history before (verified.install switch pins)
+          (fun _ installed => (FourthSwitch.install_authorized installed).2.2.2.2.2) with
+      | .error reason => return .error s!"blocked 8099: {reason}"
+      | .ok successor =>
+        out.putStrLn s!"event 8099 {eventTag switch.header}"
+        match controlAccepted : successor.val.verify control statement controlProof with
+        | .error reason => throw (IO.userError s!"Level 5 successor control: {reason}")
+        | .ok next =>
+          let _discarded : ModeledState := ⟨next, verifyWitnessModel successor.property
+            (FourthSwitch.restricted_verify_refines controlAccepted)⟩
+          out.putStrLn "restricted Level 5 nullary-lambda control: accepted with model preservation in a discarded state"
+          out.flush
           return .ok ⟨successor.val.history, successor.property⟩
 
 private inductive SwitchTarget where
-  | first | level2Prefix | second | level3Prefix | third
+  | first | level2Prefix | second | level3Prefix | third | level4Prefix | fourth
 
-private def replaySwitch (source root : System.FilePath) (target : SwitchTarget) : IO UInt32 := do
+private def replayAfterSecond (root : System.FilePath) (state : ModeledRestricted)
+    (lines : Array String) (target : SwitchTarget) (out : IO.FS.Stream) (parallel : Bool) :
+    IO (Except String ModeledState) := do
+  let bound := match target with
+    | .third | .level4Prefix | .fourth => 6821
+    | _ => lines.size
+  let step := laterTransfer .level3 root
+  let before : ModeledState := ⟨state.val.history, state.property⟩
+  let firstBound := min bound 5721
+  let first ← replayRanges root step lines before 5658 firstBound out parallel
+  let .ok throughFirst := first | return first
+  let result ← if 5721 < bound then do
+    checkLiteralFailure root lines[5721]!
+    replayRanges root step lines throughFirst 5721 bound out parallel
+  else pure (.ok throughFirst)
+  let .ok final := result | return result
+  match target with
+  | .third | .level4Prefix | .fourth =>
+    match ← finishThirdSwitch root ⟨⟨final.val⟩, final.property⟩ lines out with
+    | .error reason => return .error reason
+    | .ok installed =>
+      let before : ModeledState := ⟨installed.val.history, installed.property⟩
+      match target with
+      | .third => return .ok before
+      | .fourth =>
+        let result ← replayRanges root (laterTransfer .level4 root) lines before 6823 8097 out parallel
+        let .ok next := result | return result
+        finishFourthSwitch root ⟨⟨next.val⟩, next.property⟩ lines out
+      | _ => replayRanges root (laterTransfer .level4 root) lines before 6823 lines.size out parallel
+  | _ => return .ok final
+
+private def replaySwitch (source root : System.FilePath) (target : SwitchTarget) (parallel := false) : IO UInt32 := do
   let initial ← IO.ofExcept (seed (← IO.FS.readFile source))
   let state := FirstSwitch.State.initial initial.val
   have model : state.history.HasModel := by
@@ -399,10 +653,20 @@ private def replaySwitch (source root : System.FilePath) (target : SwitchTarget)
     | .second => lines.size = 5658
     | .level3Prefix => 5658 < lines.size && lines.size ≤ 6822
     | .third => lines.size = 6823
+    | .level4Prefix => 6823 < lines.size && lines.size ≤ 8098
+    | .fourth => lines.size = 8099
   if !validCount then
     throw (IO.userError "expected the complete first switch and the requested source prefix")
   let out ← IO.getStdout
-  for i in [:4610] do
+  -- Keep the actual candidate DEFINE at 4579 and its receipt in the serial tail.
+  let cut := if parallel then 4578 else 0
+  if parallel then
+    match ← replayRanges root (predecessorRangeCheck root) lines ⟨state.history, model⟩ 0 cut out true with
+    | .error reason =>
+      IO.eprintln reason
+      return 1
+    | .ok checked => current := ⟨{ state with history := checked.val }, checked.property⟩
+  for i in [cut:4610] do
     let raw ← Wire.readStagedCommand root lines[i]!
     match raw >>= predecessorStep current with
     | .error reason =>
@@ -440,7 +704,7 @@ private def replaySwitch (source root : System.FilePath) (target : SwitchTarget)
       out.putStrLn "successor control: accepted by the modeled graph checker in a discarded state"
       out.flush
       let bound := match target with
-        | .second | .level3Prefix | .third => 5656
+        | .second | .level3Prefix | .third | .level4Prefix | .fourth => 5656
         | _ => lines.size
       for i in [4612:bound] do
         match ← successorStep root current lines[i]! (i + 1) with
@@ -453,18 +717,10 @@ private def replaySwitch (source root : System.FilePath) (target : SwitchTarget)
           out.flush
       let result ← match target with
         | .first | .level2Prefix => pure (.ok ⟨current.val.history, current.property⟩)
-        | .second | .level3Prefix | .third => do
+        | _ => do
           match ← finishSecondSwitch root current lines out with
           | .error reason => pure (.error reason)
-          | .ok level3 =>
-            let bound := match target with
-              | .third => 6821
-              | _ => lines.size
-            match ← replayLevel3 root level3 lines bound out with
-            | .error reason => pure (.error reason)
-            | .ok final =>
-              if let .third := target then finishThirdSwitch root final lines out
-              else pure (.ok ⟨final.val.history, final.property⟩)
+          | .ok level3 => replayAfterSecond root level3 lines target out parallel
       let .ok final := result | do
         if let .error reason := result then IO.eprintln reason
         return 1
@@ -472,13 +728,23 @@ private def replaySwitch (source root : System.FilePath) (target : SwitchTarget)
       summary final lines.size
       return 0
 
+private def switchTarget : String → Option SwitchTarget
+  | "--first-switch" => some .first
+  | "--level3-prefix" => some .level2Prefix
+  | "--second-switch" => some .second
+  | "--level4-prefix" => some .level3Prefix
+  | "--third-switch" => some .third
+  | "--level5-prefix" => some .level4Prefix
+  | "--fourth-switch" => some .fourth
+  | _ => none
+
 public def main (args : List String) : IO UInt32 := do
   match args with
   | [source, "--reconstructed", root] => replayReconstructed source root
-  | [source, "--first-switch", root] => replaySwitch source root .first
-  | [source, "--level3-prefix", root] => replaySwitch source root .level2Prefix
-  | [source, "--second-switch", root] => replaySwitch source root .second
-  | [source, "--level4-prefix", root] => replaySwitch source root .level3Prefix
-  | [source, "--third-switch", root] => replaySwitch source root .third
-  | [source, events, limit] => replayInline source events limit
+  | [source, mode, root, "--ranges"] =>
+    let some target := switchTarget mode | throw (IO.userError "expected a switch replay mode")
+    replaySwitch source root target true
+  | [source, mode, root] =>
+    if let some target := switchTarget mode then replaySwitch source root target
+    else replayInline source mode root
   | _ => throw (IO.userError "expected verified source and staged history or mirror and count")

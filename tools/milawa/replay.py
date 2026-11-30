@@ -4,6 +4,7 @@ import argparse
 import hashlib
 import importlib.util
 import json
+import os
 from pathlib import Path
 import re
 import subprocess
@@ -95,10 +96,13 @@ def run_reconstruction(source, args, pins, directory):
         else:
             mode = "--first-switch" if args.first_switch else "--level3-prefix"
     executable = "milawa-model-prefix" if args.model_reconstruction else "milawa-admission"
+    command = ["lake", "--no-cache", "exe", executable, str(source), mode, str(directory)]
+    env = None
+    if args.model_jobs is not None:
+        command.append("--ranges")
+        env = {**os.environ, "LEAN_NUM_THREADS": str(args.model_jobs)}
     result = subprocess.run(
-        ["lake", "--no-cache", "exe", executable, str(source),
-         mode, str(directory)],
-        cwd=ROOT, check=False, stderr=subprocess.PIPE,
+        command, cwd=ROOT, env=env, check=False, stderr=subprocess.PIPE,
     )
     sys.stderr.buffer.write(result.stderr)
     rejected = re.search(rb"^blocked (\d+):", result.stderr, re.M)
@@ -150,6 +154,8 @@ def main():
                              help="replay 1..100 pinned mirror events with model preservation")
     inline_modes.add_argument("--model-reconstruction", action="store_true",
                              help="check the selected reconstruction with model preservation")
+    parser.add_argument("--model-jobs", type=int,
+                        help="check and structurally link ranges in one modeled switch run")
     inline_modes.add_argument("--admission", action="store_true",
                         help="check the consecutive Level 1 history in the full 100.events mirror")
     args = parser.parse_args()
@@ -197,6 +203,14 @@ def main():
         parser.error("--through and --manifest require --reconstructed")
     if args.model_reconstruction and args.reconstructed is None:
         parser.error("--model-reconstruction requires --reconstructed")
+    if args.model_jobs is not None:
+        if args.model_jobs < 2:
+            parser.error("--model-jobs requires at least two workers")
+        if not args.model_reconstruction or not (
+                args.first_switch or args.second_switch or args.third_switch or args.fourth_switch
+                or args.level3_through is not None or args.level4_through is not None
+                or args.level5_through is not None):
+            parser.error("--model-jobs requires modeled switch or post-switch replay")
     if args.model_prefix is not None:
         if args.prefix is not None or args.initial_theory or args.reconstructed is not None:
             parser.error("--model-prefix uses the full pinned inline mirror")

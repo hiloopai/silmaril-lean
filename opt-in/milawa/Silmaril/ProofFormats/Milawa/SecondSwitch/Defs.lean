@@ -55,17 +55,20 @@ inductive Level3Command where
   | define (event : Admission.DefineEvent) (proof : Level3.Proof)
 
 /-- Read the VERIFY appeal or the ordered DEFINE termination roots in one file scope. -/
-def decodeLevel3Command (header : Object) (path proofText : String) : Except String Level3Command := do
+def decodeGraphCommand (read : String → Bool → Except String (Object × Level3.Proof))
+    (header : Object) (path proofText : String) : Except String Level3Command := do
   match header with
   | .cons (.symbol "VERIFY") (.cons (.symbol _) (.cons statement (.symbol "NIL"))) =>
-    let (raw, proof) ← readLevel3Dag proofText false
+    let (raw, proof) ← read proofText false
     return .verify ⟨header, some path, some raw⟩ (← decodeFormula statement) proof
   | .cons (.symbol "DEFINE") _ =>
     let .define definition ← decodeStandaloneHistoryEvent header (some .nil)
       | throw "invalid standalone DEFINE"
-    let (_, proof) ← readLevel3Dag proofText true
+    let (_, proof) ← read proofText true
     return .define definition proof
-  | _ => throw "unsupported command for the active Level 3 replay"
+  | _ => throw "expected a graph VERIFY or DEFINE"
+
+def decodeLevel3Command := decodeGraphCommand readLevel3Dag
 
 def level3DagStep (state : SecondSwitch.Restricted) (header : Object) (path proofText : String) :
     Except String SecondSwitch.Restricted := do

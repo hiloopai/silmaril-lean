@@ -51,9 +51,9 @@ private def lowerStep (arity : String → Nat → Bool) (built : Lowered)
 
 def lower (ctx : Context) (input : Level3.Proof) : Option Level3.Proof := do
   if input.dag.nodes.size != input.extras.size then none else
-    let table := Level2.indexArities ctx.arities
+    let table := indexArities ctx.arities
     let built ← (input.dag.nodes.toList.zip input.extras.toList).foldlM
-      (lowerStep (Level2.indexedArity table)) {}
+      (lowerStep (indexedArity table)) {}
     let roots ← input.dag.roots.mapM fun i => built.indices[i]?
     pure ⟨⟨built.nodes, roots⟩, built.extras⟩
 

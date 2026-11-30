@@ -112,6 +112,8 @@ def thirdSwitchTail (prior : SecondSwitch.Restricted)
   return installed
 
 
+def decodeLevel4Command := decodeGraphCommand readLevel4Dag
+
 /-- Replay the original Level 5 source suffix while Level 4 remains active. -/
 def level4DagStep (state : ThirdSwitch.Restricted) (index : Nat)
     (header : Object) (path proofText : String) : Except String ThirdSwitch.Restricted := do
@@ -119,15 +121,8 @@ def level4DagStep (state : ThirdSwitch.Restricted) (index : Nat)
   if index == 8098 then
     let (raw, proof) ← readLevel4Dag proofText false
     return ⟨← state.verifyLevel5Fidelity ⟨header, some path, some raw⟩ proof⟩
-  match header with
-  | .cons (.symbol "VERIFY") (.cons (.symbol _) (.cons statement (.symbol "NIL"))) =>
-    let (raw, proof) ← readLevel4Dag proofText false
-    return ⟨← state.verify ⟨header, some path, some raw⟩ (← decodeFormula statement) proof⟩
-  | .cons (.symbol "DEFINE") _ =>
-    let .define definition ← decodeStandaloneHistoryEvent header (some .nil)
-      | throw "invalid standalone DEFINE"
-    let (_, proof) ← readLevel4Dag proofText true
-    state.define definition proof
-  | _ => throw "unsupported command for the active Level 4 replay"
+  match ← decodeLevel4Command header path proofText with
+  | .verify raw statement proof => return ⟨← state.verify raw statement proof⟩
+  | .define event proof => state.define event proof
 
 end Silmaril.Milawa.Wire

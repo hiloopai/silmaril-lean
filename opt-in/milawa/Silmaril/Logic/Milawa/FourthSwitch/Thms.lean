@@ -33,4 +33,15 @@ theorem restricted_verify_derivable {state : Restricted} {raw : FirstSwitch.RawC
     BaselineDerivable state.history.context statement :=
   Proofs.restricted_verify_derivable accepted
 
+theorem verifyFidelity_refines {prior : ThirdSwitch.Restricted} {raw : FirstSwitch.RawCommand}
+    {proof : Level3.Proof} {next : Predecessor} (accepted : verifyFidelity prior raw proof = .ok next) :
+    prior.verifyLevel5Fidelity raw proof = .ok next.state.history :=
+  Proofs.verifyFidelity_refines accepted
+
+theorem restricted_verify_refines {state : Restricted} {raw : FirstSwitch.RawCommand}
+    {statement : Formula} {proof : Level3.Proof} {next : Admission.State}
+    (accepted : state.verify raw statement proof = .ok next) :
+    ∃ appeal, (Admission.Event.verify ⟨"", statement, appeal⟩).admit state.history = .ok next :=
+  Proofs.restricted_verify_refines accepted
+
 end Silmaril.Milawa.FourthSwitch

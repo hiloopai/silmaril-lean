@@ -97,6 +97,7 @@ inductive DefinitionKey where
 structure State where
   context : Context
   definitions : List (String × DefinitionKey)
+  deriving DecidableEq
 
 inductive Event where
   | verify (event : VerifyEvent)

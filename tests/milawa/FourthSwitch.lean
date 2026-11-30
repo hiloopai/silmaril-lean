@@ -163,3 +163,5 @@ public def main (args : List String) : IO Unit := do
 #print axioms FourthSwitch.install_authorized
 #print axioms FourthSwitch.fidelity_derivable
 #print axioms FourthSwitch.restricted_verify_derivable
+#print axioms FourthSwitch.verifyFidelity_refines
+#print axioms FourthSwitch.restricted_verify_refines

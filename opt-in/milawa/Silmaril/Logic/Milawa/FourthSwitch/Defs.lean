@@ -20,7 +20,7 @@ structure Predecessor where
   state : ThirdSwitch.Restricted
   fidelity : Option (Fidelity state) := none
 
-def verifyFidelity (prior : ThirdSwitch.Restricted) (raw : RawCommand) (proof : Level3.Proof) :
+@[expose] def verifyFidelity (prior : ThirdSwitch.Restricted) (raw : RawCommand) (proof : Level3.Proof) :
     Except String Predecessor :=
   match checked : prior.verifyLevel5Fidelity raw proof with
   | .ok after => .ok ⟨⟨after⟩, some ⟨⟨prior, raw, proof, checked⟩⟩⟩
