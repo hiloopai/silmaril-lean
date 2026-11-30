@@ -200,15 +200,28 @@ inductive DisplayEntries (block : LexicalBlock) :
       DisplayEntries block rest codes reads →
       DisplayEntries block ((key, value) :: rest) ((keyCode, valueCode) :: codes) (keyReads ++ valueReads ++ reads)
 
-structure Mapping (block : LexicalBlock) where
+structure MappingDisplay (block : LexicalBlock) where
   entries : List (Expr × Expr)
   codes : List (Lowering.Expr × Lowering.Expr)
   reads : List Binding
   related : DisplayEntries block entries codes reads
 
-@[expose] def Mapping.source {block : LexicalBlock} (mapping : Mapping block) : Expr := .dict mapping.entries
+/-- Evaluate the terminal mapping operand before checking its reached carrier. -/
+inductive Mapping (block : LexicalBlock) where
+  | display : MappingDisplay block → Mapping block
+  | operand {source code reads} : Body.Operand block source code reads → Mapping block
 
-@[expose] def Mapping.code {block : LexicalBlock} (mapping : Mapping block) : Lowering.Expr := .dict mapping.codes
+@[expose] def Mapping.source {block : LexicalBlock} : Mapping block → Expr
+  | .display literal => .dict literal.entries
+  | .operand (source := source) _ => source
+
+@[expose] def Mapping.code {block : LexicalBlock} : Mapping block → Lowering.Expr
+  | .display literal => .dict literal.codes
+  | .operand (code := code) _ => code
+
+@[expose] def Mapping.reads {block : LexicalBlock} : Mapping block → List Binding
+  | .display literal => literal.reads
+  | .operand (reads := reads) _ => reads
 
 @[expose] def mappingReads {block : LexicalBlock} (mapping : Option (Mapping block)) : List Binding :=
   (mapping.map Mapping.reads).getD []
@@ -244,12 +257,17 @@ inductive EvaluatesEntries (block : LexicalBlock) (address : Nat) :
       EvaluatesEntries block address state ((key, value) :: rest) ((keyCode, valueCode) :: codes) out
 
 inductive EvaluatesMapping (block : LexicalBlock) :
-    Option (Mapping block) → State → Lists.Outcome (Option Nat) → Prop where
+    Option (Mapping block) → State → Lists.Outcome (Option Value) → Prop where
   | absent (state : State) : EvaluatesMapping block none state (.ok none state)
-  | dict {mapping state allocated out} :
+  | dict {display state allocated out} :
       Lists.allocateDict [] state = .ok (.dict state.heap.size) allocated →
-      EvaluatesEntries block state.heap.size allocated mapping.entries mapping.codes out →
-      EvaluatesMapping block (some mapping) state (out.resume fun _ reached => .ok (some state.heap.size) reached)
+      EvaluatesEntries block state.heap.size allocated display.entries display.codes out →
+      EvaluatesMapping block (some (.display display)) state
+        (out.resume fun _ reached => .ok (some (.dict state.heap.size)) reached)
+  | operand {source code reads state out} {related : Body.Operand block source code reads} :
+      Body.Evaluates block state source code out →
+      EvaluatesMapping block (some (.operand related)) state
+        (out.resume fun value reached => .ok (some value) reached)
 
 /-- String validation retains the original value and scans in insertion order. -/
 inductive KeywordEntries : List Lists.Entry → Except Lists.Error Keywords → Prop where
@@ -261,15 +279,16 @@ inductive KeywordEntries : List Lists.Entry → Except Lists.Error Keywords → 
       (∀ text, key ≠ .string text) →
       KeywordEntries (⟨key, keyCode, value⟩ :: rest) (.error (.keywordMustBeString key))
 
-inductive ExpandsMapping (state : State) : Option Nat → Lists.Outcome Keywords → Prop where
+inductive ExpandsMapping (state : State) : Option Value → Lists.Outcome Keywords → Prop where
   | absent : ExpandsMapping state none (.ok [] state)
   | dict {address entries result} :
       Lists.dictEntries address state = .ok entries state → KeywordEntries entries result →
-      ExpandsMapping state (some address) (Lists.fromExcept result state)
+      ExpandsMapping state (some (.dict address)) (Lists.fromExcept result state)
   | readError {address error} :
       Lists.dictEntries address state = .error error state →
-      ExpandsMapping state (some address) (.error error state)
-
+      ExpandsMapping state (some (.dict address)) (.error error state)
+  | invalid {value : Value} : (∀ address, value ≠ .dict address) →
+      ExpandsMapping state (some value) (.error .invalidStarStar state)
 
 @[expose] def expressionAt (slot : Binding) (positional : List Lowering.Expr)
     (keywords : List (String × Lowering.Expr)) (star starStar : Option Lowering.Expr) : Lowering.Expr :=
@@ -283,7 +302,7 @@ inductive ExpandsMapping (state : State) : Option Nat → Lists.Outcome Keywords
 structure OperandValues where
   explicit : List Value
   star : Option Value
-  mapping : Option Nat
+  mapping : Option Value
 
 inductive EvaluatesActualOperands (block : LexicalBlock) (source : List Expr) (codes : List Lowering.Expr)
     (star : Option (Spread block)) (mapping : Option (Mapping block)) :
@@ -299,11 +318,11 @@ inductive EvaluatesActualOperands (block : LexicalBlock) (source : List Expr) (c
       EvaluatesSpread block star reached (.ok spread middle) →
       EvaluatesMapping block mapping middle (.error error final) →
       EvaluatesActualOperands block source codes star mapping state (.error error final)
-  | ready {state reached middle final values spread dictionary} :
+  | ready {state reached middle final values spread carrier} :
       Call.Evaluates block state source codes (.ok values reached) →
       EvaluatesSpread block star reached (.ok spread middle) →
-      EvaluatesMapping block mapping middle (.ok dictionary final) →
-      EvaluatesActualOperands block source codes star mapping state (.ok ⟨values, spread, dictionary⟩ final)
+      EvaluatesMapping block mapping middle (.ok carrier final) →
+      EvaluatesActualOperands block source codes star mapping state (.ok ⟨values, spread, carrier⟩ final)
 
 /-- Mapping string validation precedes positional expansion. Duplicate
 argument names are still delivered to the binder in explicit-then-map order. -/

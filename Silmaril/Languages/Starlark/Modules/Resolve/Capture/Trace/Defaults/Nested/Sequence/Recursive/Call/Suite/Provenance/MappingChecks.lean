@@ -77,7 +77,7 @@ private theorem entries_related (pairs : List (Term × Term)) :
     exact .entry key.related value.related ih
 
 private def display (pairs : List (Term × Term)) : Call.Named.Mapping caller :=
-  ⟨_, _, _, entries_related pairs⟩
+  .display ⟨_, _, _, entries_related pairs⟩
 
 private inductive Mode where
   | emptyMap | ordered | duplicate | duplicateExtra | nonString | earlier | starError | later | badStar | displayDuplicate | bodyError

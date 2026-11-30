@@ -74,6 +74,7 @@ CHECK_TARGETS += PEGCanonicalWhileTests
 CHECK_TARGETS += +Silmaril.SSA.Isotope.LetParIter.Refinement.Thms
 CHECK_TARGETS += +Silmaril.Proofs.SSA.Isotope.BrookesLetParIter.Divergence.Lowering.Axioms
 CHECK_TARGETS += +Silmaril.Proofs.SSA.Isotope.BrookesLetParIter.Divergence.Native.Axioms
+CHECK_TARGETS += +Silmaril.Proofs.SSA.Isotope.BrookesLetParIter.Divergence.Native.Renaming.Axioms
 CHECK_TARGETS += +Silmaril.Proofs.SSA.Isotope.BrookesLetParIter.Divergence.Native.ComparisonAxioms
 CHECK_TARGETS += +Silmaril.Proofs.SSA.Isotope.BrookesLetParIter.Divergence.StructuralLaws.Axioms
 CHECK_TARGETS += +Silmaril.Proofs.Semantics.Brookes.Divergence.Simulation.Axioms
@@ -147,10 +148,27 @@ CHECK_TARGETS += +Silmaril.Logic.ACL2.Standard.BitSelection.Tests
 CHECK_TARGETS += +Silmaril.Logic.ACL2.Standard.FixedWidth.Tests
 CHECK_TARGETS += +Silmaril.Logic.ACL2.Standard.FixedLayout.Tests
 CHECK_TARGETS += +Silmaril.Logic.ACL2.X86Schema.Tests
-CHECK_TARGETS += +Silmaril.Logic.Smt.DPLLT.Calculus.Tests +Silmaril.Logic.Smt.DPLLT.Calculus.Search.Tests
-CHECK_TARGETS += +Silmaril.Logic.Smt.DPLLT.Calculus.Uflia.Tests
-CHECK_TARGETS += +Silmaril.Logic.Smt.DPLLT.Clausification.Adapter.Tests
-CHECK_TARGETS += +Silmaril.Logic.Smt.DPLLT.Clausification.Uflia.Tests
+PROOF_SOLVER_TARGETS := +Silmaril.Logic.Institution.Specification.Examples \
+	+Silmaril.Logic.Institution.Solving.Examples +Silmaril.Logic.Institution.Solving.Nonhalting.Examples \
+	+Silmaril.Logic.SAT.Carrier.Examples +Silmaril.Logic.SAT.Institution.Examples \
+	+Silmaril.Proofs.Logic.SAT.LRAT.Examples +Silmaril.Logic.ATP.LRAT.Examples \
+	+Silmaril.ProofFormats.Alethe.Examples +Silmaril.ProofFormats.Alethe.RigidEquality.Examples \
+	+Silmaril.ProofFormats.Alethe.Convention.Examples \
+	+Silmaril.Logic.Tableau.Propositional.Tests +Silmaril.Logic.Tableau.Propositional.Search.Tests \
+	+Silmaril.Logic.Tableau.FirstOrder.Tests +Silmaril.Logic.Smt.Euf.Tests \
+	+Silmaril.Logic.Smt.DPLLT.Calculus.Tests +Silmaril.Logic.Smt.DPLLT.Calculus.Search.Tests \
+	+Silmaril.Logic.Smt.DPLLT.Calculus.Uflia.Tests +Silmaril.Logic.Smt.DPLLT.Clausification.Tests \
+	+Silmaril.Logic.Smt.DPLLT.Clausification.Adapter.Tests +Silmaril.Logic.Smt.DPLLT.Clausification.Uflia.Tests \
+	+Silmaril.Logic.Smt.DPLLT.Clausification.Adapter.Uflia.Examples \
+	+Silmaril.Logic.Smt.DPLLT.Clausification.Adapter.Uflia.Audits \
+	+Silmaril.Logic.Smt.NelsonOppen +Silmaril.Logic.Smt.NelsonOppen.Examples \
+	+Silmaril.Logic.Smt.NelsonOppen.Audits \
+	+Silmaril.Logic.LinArith.Integer.Examples +Silmaril.Logic.LinArith.Integer.Audits
+CHECK_TARGETS += $(PROOF_SOLVER_TARGETS)
+
+.PHONY: check-proof-solvers
+check-proof-solvers:
+	$(MAKE) check CHECK_TARGETS='$(PROOF_SOLVER_TARGETS)'
 
 # The release suites run when CHECK_TARGETS holds the executables. A change scoped to a library
 # that wasm-opt imports puts only wasm-opt in scope, so the other release binaries are built first.
@@ -247,6 +265,7 @@ check-runtime-core:
 	$(if $(filter Silmaril +Silmaril.Logic.ACL2.X86Run.WithStep.Frontier.Defs +Silmaril.Logic.ACL2.X86Run.WithStep.Frontier.Tests,$(CHECK_TARGETS)),\
 		LAKE="$(LAKE)" $(PYTHON) -B tools/acl2-x86isa/check_frontier_dependencies.py --lean)
 	$(if $(filter Silmaril +Silmaril.Logic.ACL2.Packages.% +Silmaril.ProofFormats.ACL2.Packages.%,$(CHECK_TARGETS)),$(MAKE) acl2-package-source-check)
+	$(if $(filter Silmaril +Silmaril.ProofFormats.ACL2.Packages.Recursive.% +Silmaril.Proofs.ProofFormats.ACL2.Packages.Recursive,$(CHECK_TARGETS)),$(MAKE) acl2-package-recursive-source-check)
 	$(if $(filter Silmaril +Silmaril.Logic.Temporal.TLA.%,$(CHECK_TARGETS)),$(MAKE) tla-acp-source-check)
 	$(if $(filter Silmaril +Silmaril.Logic.Abstraction +Silmaril.Logic.Abstraction.% +Silmaril.Proofs.Logic.Abstraction.%,$(CHECK_TARGETS)),$(LAKE) build --wfail +Silmaril.Logic.Abstraction && \
 		for suite in Regression Soundness Comparisons; do \
@@ -367,6 +386,11 @@ acl2-package-source-check:
 	$(LAKE) build --wfail +Silmaril.ProofFormats.ACL2.Packages.Defs +Silmaril.ProofFormats.ACL2.Defs +Silmaril.Logic.ACL2.Books.Examples
 	$(LAKE) env lean -DautoImplicit=false -DwarningAsError=true --run tests/acl2/CheckPackages.lean
 	$(LAKE) env lean -DautoImplicit=false -DwarningAsError=true --run tests/acl2/CheckSource.lean
+
+.PHONY: acl2-package-recursive-source-check
+acl2-package-recursive-source-check:
+	$(LAKE) build --wfail +Silmaril.ProofFormats.ACL2.Packages.Recursive.Thms +Silmaril.Logic.ACL2.Standard.Objects.CdrSize
+	$(LAKE) env lean -DautoImplicit=false -DwarningAsError=true --run tests/acl2/CheckPackageRecursion.lean
 
 tla-acp-source-check:
 	LAKE="$(LAKE)" $(PYTHON) -I tests/semantics/tla-acp-source-acceptance/check.py

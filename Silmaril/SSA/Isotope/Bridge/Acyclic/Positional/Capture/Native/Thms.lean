@@ -19,6 +19,11 @@ universe u v
 variable {τ : Type u} [TypeFormers τ] {Φ : Type v} [HasTy Φ τ]
   {d n : Nat} {β : BoundCtx τ d} {L : LCtx τ}
 
+/-- Bind every branch argument once within the same typed replay closure. -/
+theorem bindBranchArguments_replay {Γ : VCtx τ} {r : Region Φ} (hr : Region.HasType Γ r L) :
+    WithBoundEntryEta.Eqv Γ r r.bindBranchArguments L :=
+  bind_branches hr
+
 /-- Unfold a checked table at its actual entry by once-bound CFG η and local
 branch β. Each ambient capture and outward label retains its type and position. -/
 theorem Table.toFiniteExit_replay (p : Table Φ β L n) (ok : p.check = true)
@@ -48,6 +53,13 @@ universe w
 
 variable {α : Type u} {Ψ : Type v} [HasTy Ψ (Ty α)] {ε : Type w} [HasEff Ψ ε] {pe : ε}
   {d n : Nat} {γ : BoundCtx (Ty α) d} {K : LCtx (Ty α)}
+
+/-- Tag the original exits after binding each branch argument once, then
+replay to the guarded reifier of the encoded LetCase term. -/
+theorem _root_.Silmaril.Isotope.LambdaSSA.Acyclic.FiniteExit.toLetCase_reify (c : FiniteExit Ψ K γ) :
+    ReplayEqv pe γ.toList c.toSSA.bindBranchArguments.packExits
+      ((Code.ofLetCase c.encode.toLetCase.2).guardedSSA 0) [Region.packedExitType K] :=
+  finiteExit_reify_proof c
 
 /-- Native replay from the original checked positional graph, with its ordered
 exits packed, to the actual structured SSA reifier of its emitted LetCase term.

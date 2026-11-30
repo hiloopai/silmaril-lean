@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Semantics.Rust.RustBelt.Lifetime.Defs
 import Silmaril.Proofs.Semantics.Rust.RustBelt.Lifetime.Entries
+import Silmaril.Proofs.Semantics.Rust.RustBelt.Lifetime.OrderedDeath
 import Silmaril.Proofs.Semantics.Rust.RustBelt.Lifetime.Registry
 import Silmaril.Proofs.Semantics.Rust.RustBelt.Lifetime.Tokens
 
@@ -211,6 +212,29 @@ theorem lifetime_entry_kill (γa γ : GName) (κ : Lft) (n : IntersectionNames) 
       entry_alive (GF := GF) γa γ κ n B -∗ lft_dead γa κ ={E}=∗
       own_intersections γ I ∗ intersection_entries (fun _ m => own_count m (● 0)) K ∗ entry_dead n :=
   Proofs.Semantics.Rust.RustBelt.Lifetime.lifetime_entry_kill γa γ κ n B I K E hbor hinh covered
+
+/-- Process registered intersections containing `a` under the source's borrow
+and inheritance masks (`model/creation.v:58–107`). Strict supermultisets supply
+zero counts from entries that have already reached the dead phase. Each live
+entry supplies the local death continuation in `entry_alive`. The registry
+authority and the resources at keys outside the kill set are returned. -/
+theorem intersection_kill_ordered (γa γ : GName) (I : IntersectionMap) (a : AtomicLft) :
+    ⊢ lft_dead (GF := GF) γa ({a} : Lft) -∗ own_intersections γ I -∗
+      intersection_entries (lifetime_entry γa γ) I ={↑borN ∪ ↑inhN}=∗
+      own_intersections γ I ∗
+      intersection_entries (fun _ n => entry_dead n) (intersection_kill_set I a) ∗
+      intersection_entries (lifetime_entry γa γ)
+        (PartialMap.difference I (intersection_kill_set I a)) :=
+  Proofs.Semantics.Rust.RustBelt.Lifetime.intersection_kill_ordered γa γ I a
+
+/-- End a singleton and close both invariants of the standalone model.
+The step from `↑lftN` through the empty mask makes the delayed registry entries
+available to the ordered pass (`model/creation.v:128–178`). The registry uses
+the local continuation contract of `lifetime_entry` throughout. -/
+theorem lifetime_end_singleton (γa γ : GName) (a : AtomicLft) :
+    ⊢ atomic_ctx (GF := GF) γa -∗ intersection_ctx γ (lifetime_entry γa γ) -∗
+      lft_tok γa 1 ({a} : Lft) ={↑lftN}[∅]▷=∗ lft_dead γa ({a} : Lft) :=
+  Proofs.Semantics.Rust.RustBelt.Lifetime.lifetime_end_singleton γa γ a
 
 end Entry
 

@@ -61,15 +61,15 @@ private inductive Mode where
 private def mapping (mode : Mode) : Mapping (moduleLex globals) :=
   match mode with
   | .success =>
-    ⟨[(.string "key", starlark%[data])], [(.atom (.string "key"), Leaf.readOperand (globalSlot "data"))],
+    .display ⟨[(.string "key", starlark%[data])], [(.atom (.string "key"), Leaf.readOperand (globalSlot "data"))],
       [globalSlot "data"], .entry (.string "key")
         (.plain (.read (by decide) (.global (by decide) (by decide) (by decide))
           (.module (by decide) (by decide) (by decide)))) .empty⟩
   | .bodyError =>
-    ⟨[(.string "key", starlark%[8])], [(.atom (.string "key"), int 8)], [],
+    .display ⟨[(.string "key", starlark%[8])], [(.atom (.string "key"), int 8)], [],
       .entry (.string "key") (.plain (.int 8)) .empty⟩
   | .bindingError =>
-    ⟨[(.string "extra", starlark%[[62]])], [(.atom (.string "extra"), boxed 62)], [],
+    .display ⟨[(.string "extra", starlark%[[62]])], [(.atom (.string "extra"), boxed 62)], [],
       .entry (.string "extra") (.plain (.list (.int 62))) .empty⟩
 
 private def actuals : Operands (moduleLex globals) :=

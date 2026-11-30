@@ -1,10 +1,10 @@
 module
 
 public import Silmaril.SSA.Isotope.BrookesLetParIter.Divergence.Native.Thms
+public import Silmaril.SSA.Isotope.BrookesLetParIter.Divergence.Native.Renaming.Thms
 public import Silmaril.SSA.Isotope.BrookesLetParIter.Divergence.StructuralLaws.Defs
 public import Silmaril.Semantics.Brookes.Divergence.Composition.StructuralLaws.Defs
 import Silmaril.Proofs.SSA.Isotope.BrookesLetParIter.Divergence.Native.NonFeedback
-import Silmaril.Proofs.SSA.Isotope.BrookesLetParIter.Divergence.Native.Renaming
 
 public section
 
@@ -31,15 +31,9 @@ theorem mutual_observations {A : Type} {p q : Lowered A} (h : p.MutuallySimulate
   ⟨h.1.elim fun sim ranks => ranks.elim fun _ related => sim.observationsLE related,
     h.2.elim fun sim ranks => ranks.elim fun _ related => sim.observationsLE related⟩
 
-variable {ν : Type} [DecidableEq ν] {Γ : Ctx ν SCType} {n k : Nat}
-  {β : BoundCtx SCType n} {δ : BoundCtx SCType k}
+variable {ν : Type} [DecidableEq ν] {Γ : Ctx ν SCType} {n : Nat}
+  {β : BoundCtx SCType n}
   {t : LetIter.LocallyNameless.Tm ν Instr n} {A : SCType}
-
-theorem lowerNative_rename (d : HasType Instr Γ β t A) (r : BoundCtx.Renaming β δ)
-    (γ : CtxDen Γ) (ρ : BoundDen β) (σ : BoundDen δ)
-    (h : ∀ i, BoundDen.get ρ i = r.typed i ▸ BoundDen.get σ (r.toFun i)) :
-    lowerNative (d.rename r) γ σ = lowerNative d γ ρ :=
-  Proofs.SSA.Isotope.BrookesLetParIter.Divergence.Native.lowerNative_rename d r γ ρ σ h
 
 theorem equivalent_letEta (d : HasType Instr Γ β t A) (γ : CtxDen Γ) (ρ : BoundDen β) :
     (lowerNative (.let₁ d HasType.newest) γ ρ).MutuallySimulates (lowerNative d γ ρ) :=

@@ -1,7 +1,7 @@
 module
 
 public import Silmaril.Languages.Rust.Attribute.Defs
-import Silmaril.Languages.Rust.Grammar.Rules
+import Silmaril.Languages.Rust.Grammar.SimplePath
 
 /-!
 # Rust attribute prefix grammar
@@ -29,40 +29,12 @@ private def expectedAttribute (eofByte : Nat) (trees : List TokenTree) (what : S
 private def trailingAttribute (tree : TokenTree) : Diagnostic :=
   ⟨.parse, .trailingInput, tree.span, none, "trailing input in attribute"⟩
 
-private def isPathSegment (spelling : String) : Bool :=
-  match rawIdentText spelling with
-  | some text => !text.isEmpty && text != "_" && !isForbiddenRawIdent text
-  | none => ["crate", "self", "super"].contains spelling ||
-      (!spelling.isEmpty && spelling != "_" && !isRust2024Reserved spelling)
-
-private def pathSegment (tree : TokenTree) : Except Diagnostic AttributePathSegment := do
-  if let .leaf span (.word spelling) := tree then
-    if isPathSegment spelling then return ⟨span, spelling⟩
-  throw ⟨.parse, .expected, tree.span, none, "expected attribute path segment"⟩
-
-private def pathTail (eofByte : Nat) : List TokenTree →
-    Except Diagnostic (List (Span × AttributePathSegment) × List TokenTree)
-  | .leaf left (.punct ':' .joint) :: .leaf right (.punct ':' _) :: rest => do
-    match rest with
-    | tree :: suffix =>
-      let segment ← pathSegment tree
-      let (tail, rest) ← pathTail eofByte suffix
-      return ((⟨left.startByte, right.endByte⟩, segment) :: tail, rest)
-    | [] => throw (expectedAttribute eofByte [] "attribute path segment")
-  | rest => .ok ([], rest)
-
 private def attributePath (eofByte : Nat) (trees : List TokenTree) :
     Except Diagnostic (AttributePath × List TokenTree) := do
-  let (leading, rest) := match trees with
-    | .leaf left (.punct ':' .joint) :: .leaf right (.punct ':' _) :: rest =>
-      (some (⟨left.startByte, right.endByte⟩ : Span), rest)
-    | _ => (none, trees)
-  let tree :: rest := rest | throw (expectedAttribute eofByte [] "attribute path segment")
-  let head ← pathSegment tree
-  let (tail, rest) ← pathTail eofByte rest
-  let startByte := leading.elim head.span.startByte Span.startByte
-  let endByte := tail.getLast?.elim head.span.endByte (fun (_, last) => last.span.endByte)
-  return (⟨⟨startByte, endByte⟩, leading, head, tail⟩, rest)
+  let (path, rest) ← parseSimplePathPrefix eofByte trees "attribute path segment"
+  let head : AttributePathSegment := ⟨path.head.span, path.head.spelling⟩
+  let tail := path.tail.map fun step => (step.separatorSpan, ⟨step.segment.span, step.segment.spelling⟩)
+  return (⟨path.span, path.leadingColonColon, head, tail⟩, rest)
 
 private def attributeInput (eofByte : Nat) (trees : List TokenTree) :
     Except Diagnostic AttributeInput :=

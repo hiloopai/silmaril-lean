@@ -191,15 +191,20 @@ private theorem code_reify {A : Ty α} (c : Code Φ β A) {i : Nat} (out : At L 
       (fun _ => rows.symm ▸ Extension.Eqv.refl
         ((Code.ofLetCase body.toLetCase.2).guardedSSA_valueBranches ((Ren.wk L B) out)).hasType)))
 
+open Region.Paper.WithProjectionReturnsAndUnitEta.WithBranchBinding (mapSeed) in
+theorem finiteExit_reify_proof (c : FiniteExit Φ L β) :
+    ReplayEqv pe β.toList c.toSSA.bindBranchArguments.packExits
+      ((Code.ofLetCase c.encode.toLetCase.2).guardedSSA 0) [packedExitType L] :=
+  mapSeed Or.inr ((finite_pack (pe := pe) c).trans
+    (code_reify (pe := pe) c.encode (rfl : At [packedExitType L] 0 _)))
+
 theorem packed_reify_proof (p : Table Φ β L n) (ok : p.check = true)
     (i : Fin (n + 1)) (a : Operand Φ β (p.types i)) :
     ReplayEqv pe β.toList (p.toSSA i a).bindBranchArguments.packExits
       ((Code.ofLetCase (p.toLetCase ok i a).2).guardedSSA 0) [packedExitType L] := by
-  let c := p.toFiniteExit ok i a
-  have shape := bind_pack_eq_proof (toFiniteExit_replay_proof p ok i a)
-  have finish := (finite_pack (pe := pe) c).trans (code_reify (pe := pe) c.encode (rfl : At [packedExitType L] 0 _))
+  let shape := bind_pack_eq_proof (toFiniteExit_replay_proof p ok i a)
   open Region.Paper.WithProjectionReturnsAndUnitEta.WithBranchBinding in
-  exact (mapSeed Or.inl shape).trans (mapSeed Or.inr finish)
+  exact (mapSeed Or.inl shape).trans (finiteExit_reify_proof (p.toFiniteExit ok i a))
 
 theorem packed_recompile_proof (p : Table Φ β L n) (ok : p.check = true)
     (i : Fin (n + 1)) (a : Operand Φ β (p.types i)) :

@@ -28,8 +28,7 @@ uses the actual `Code.eval` equation: evaluation continues with that word
 prepended to the concrete environment, for any terminator interpretation.
 The reachability theorem for a checked closed inventory supplies the Boolean
 premise for a visited block. The local value theorem takes input coverage as
-a separate premise. A CFG-wide value invariant, a combined fixed point, and
-rewriting correctness remain open. [Value theorems][values] · [Execution marks][execution]
+a separate premise. [Value theorems][values] · [Execution marks][execution]
 
 The regression uses the existing unsigned comparison evaluator from the loop
 CF lowering. It compares two `i8` words and produces `i1`, checks that a
@@ -79,6 +78,47 @@ literal as the guard rules out the false slot on every concrete input.
 lake build --wfail +Silmaril.Proofs.SSA.SeaOfNodes.GCM.SCCP.Values.Successors.Regression
 ```
 
+## Execution soundness from a post-fixpoint
+
+`GCM.SCCP.Global.Closed` requires an entry mark and checks the exact slot
+queries for the entry and the supplied finite block inventory. Every
+admitted packet must have a recorded source occurrence and a represented,
+marked typed target. Each represented destination's argument facts must
+dominate the pointwise join of the admitted packets. These obligations are
+stated over the abstract transfer and inventory. Concrete interpretation
+additionally requires the entry facts to cover the chosen input.
+[Global definitions][global-defs]
+
+The executable `step` sweeps the inventory and its three possible slots,
+using the shared typed transfer and join. It is monotone in the pointwise
+state comparison. `closed_of_step_le` derives the `Closed` obligations from
+`step cfg evalOp blocks seed state ≤ state` and the existing
+`Dominance.checkClosed` check. For the membership obligation, every admitted
+packet names the actual structural target of its slot. `entry_covers_of_step_le`
+transfers coverage from the supplied seed to the candidate entry facts.
+[Global theorems][global-thms] · [Inventory check][check-closed]
+
+`arrives_sound` inducts over concrete `Execution.evalAt` transitions from
+entry. At a successor, the proof appends the covered original input to the
+covered block arguments, uses the selected slot and its packet from the
+local transfer, then lifts packet coverage through the destination join.
+`traversed_sound` proves that each selected slot is admitted and recorded.
+`evalAt_branch_sound` provides the exact-slot witness for an ordinary branch
+result, and `runPrefix_sound` connects the arrival invariant to the existing
+fuelled prefix. Finite prefixes of nonreturning executions are included.
+[Global theorems][global-thms] · [Concrete execution][concrete-execution]
+
+The regression checks a post-fixpoint for a CFG that enters a loop with `1`.
+The first backedge selects the true slot and the next selects the false slot.
+Both produce the same frame carrying `0`, and both exact slots are recorded.
+The invariant covers the repeated arrival. A finite indexed state order and
+termination and leastness of a solver for the combined equations remain
+follow-up work, along with rewrite preservation. [Global regression][global-regression]
+
+```sh
+lake build --wfail +Silmaril.Proofs.SSA.SeaOfNodes.GCM.SCCP.Global.Regression
+```
+
 [flat]: ../../Silmaril/Semantics/Dataflow/Flat/Defs.lean
 [flat-thms]: ../../Silmaril/Semantics/Dataflow/Flat/Thms.lean
 [diamond]: ../../Silmaril/SSA/SeaOfNodes/Diamond/SCCP/Defs.lean
@@ -93,3 +133,8 @@ lake build --wfail +Silmaril.Proofs.SSA.SeaOfNodes.GCM.SCCP.Values.Successors.Re
 [successor-defs]: ../../Silmaril/SSA/SeaOfNodes/GCM/SCCP/Values/Successors/Defs.lean
 [successors]: ../../Silmaril/SSA/SeaOfNodes/GCM/SCCP/Values/Successors/Thms.lean
 [successor-regression]: ../../Silmaril/Proofs/SSA/SeaOfNodes/GCM/SCCP/Values/Successors/Regression.lean
+[global-defs]: ../../Silmaril/SSA/SeaOfNodes/GCM/SCCP/Global/Defs.lean
+[global-thms]: ../../Silmaril/SSA/SeaOfNodes/GCM/SCCP/Global/Thms.lean
+[global-regression]: ../../Silmaril/Proofs/SSA/SeaOfNodes/GCM/SCCP/Global/Regression.lean
+[check-closed]: ../../Silmaril/SSA/SeaOfNodes/GCM/Dominance/Defs.lean
+[concrete-execution]: ../../Silmaril/SSA/SeaOfNodes/GCM/Execution/Defs.lean

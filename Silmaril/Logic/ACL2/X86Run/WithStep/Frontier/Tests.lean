@@ -1,6 +1,7 @@
 module
 
 import Silmaril.Logic.ACL2.X86Run.WithStep.Frontier.Thms
+import Silmaril.Logic.ACL2.X86Run.Status.RecordUpdate.Thms
 import Silmaril.Logic.ACL2.X86Schema.AppView.Source
 import Lean
 
@@ -11,6 +12,7 @@ open Standard Status.BooleanReaders
 private def appViewSymbol : X86Step.frontier.Symbol 1 := ⟨Status.appViewName, by decide⟩
 private def enableSymbol : X86Step.frontier.Symbol 1 := ⟨enablePeripheralsName, by decide⟩
 private def exceptionsSymbol : X86Step.frontier.Symbol 1 := ⟨handleExceptionsName, by decide⟩
+private def inhibitSymbol : X86Step.frontier.Symbol 1 := ⟨inhibitInterruptsName, by decide⟩
 private def faultSymbol : X86Step.frontier.Symbol 1 := ⟨faultName, by decide⟩
 private def msSymbol : X86Step.frontier.Symbol 1 := ⟨msName, by decide⟩
 private def mvNthSymbol : X86Step.frontier.Symbol 2 := ⟨⟨"ACL2", "MV-NTH"⟩, by decide⟩
@@ -54,6 +56,23 @@ example (bindings : Bindings) :
   change Source.observations.all (fun (state, enable, handle) =>
     decide (enablePeripherals state = enable ∧ handleExceptions state = handle)) = true
   decide +kernel
+
+example : (fixedBinding ⟨"ACL2", inhibitInterruptsName.symbol⟩ 1).isNone = true := rfl
+example : (fixedBinding inhibitInterruptsName 2).isNone = true := rfl
+example : remaining.arity inhibitInterruptsName = none := by decide
+example : remaining.arity ⟨"X86ISA", "!INHIBIT-INTERRUPTS-ONE-INSTRUCTION"⟩ = some 2 := by decide
+
+example (bindings : Bindings) :
+    Source.inhibitObservations.all (fun (state, result) =>
+      decide (extend bindings inhibitSymbol (fun _ => state) = result)) = true := by
+  change Source.inhibitObservations.all (fun (state, result) =>
+    decide (inhibitInterrupts state = result)) = true
+  decide +kernel
+
+example : Status.setEntries Status.AppView.primitives .nil .nil .nil (.integer 3) = .integer 3 := rfl
+
+example : Status.setEntries Status.AppView.primitives .nil .nil .truth (.integer 3) =
+    .cons (.cons .nil .truth) (.integer 3) := rfl
 
 example (bindings : Bindings) (index values : Object) :
     extend bindings mvNthSymbol ![index, values] = index.mvNth values := rfl
@@ -102,7 +121,7 @@ run_elab do
   let allowed : Array Lean.Name := #[``propext, ``Classical.choice, ``Quot.sound]
   let declarations := #[``fixedBinding, ``extend, ``machineBindings, ``installed_exact, ``remaining_entries_exact,
     ``remaining_exact, ``remaining_iff, ``remaining_count,
-    ``extend_of_fixed, ``extend_of_remaining, ``fault_agrees, ``ms_agrees, ``appView_agrees, ``enablePeripherals_agrees, ``handleExceptions_agrees,
+    ``extend_of_fixed, ``extend_of_remaining, ``fault_agrees, ``ms_agrees, ``appView_agrees, ``enablePeripherals_agrees, ``handleExceptions_agrees, ``inhibitInterrupts_agrees,
     ``partSelectLowHigh_agrees, ``prefixesAdr_agrees, ``prefixesNum_agrees, ``prefixesNxt_agrees,
     ``step_defining_equation, ``run_equation_holds, ``halted_holds]
   let reader := #[
@@ -129,10 +148,13 @@ run_elab do
   let booleanReaders := #[``enablePeripherals, ``handleExceptions,
     ``enablePeripherals_equation, ``enablePeripheralsA_equation,
     ``handleExceptions_equation, ``handleExceptionsA_equation, ``defaults_of_not_recordP, ``fixCase_equation]
-  for declaration in declarations ++ reader ++ booleanReaders do
+  let update := #[``inhibitInterrupts, ``inhibitInterrupts_equation,
+    ``inhibitInterruptsA_equation, ``inhibitInterrupts_of_not_recordP,
+    ``Status.setEntries, ``Status.RecordUpdate.setEntries_equation]
+  for declaration in declarations ++ reader ++ booleanReaders ++ update do
     for axiomName in ← Lean.collectAxioms declaration do
       unless allowed.contains axiomName do
         throwError "{declaration} depends on unapproved axiom {axiomName}"
-  Lean.logInfo m!"ACL2 X86-RUN reduced frontier: audited {declarations.size + reader.size + booleanReaders.size} declarations"
+  Lean.logInfo m!"ACL2 X86-RUN reduced frontier: audited {declarations.size + reader.size + booleanReaders.size + update.size} declarations"
 
 end Silmaril.Logic.ACL2.X86Run.WithStep.Frontier.Tests

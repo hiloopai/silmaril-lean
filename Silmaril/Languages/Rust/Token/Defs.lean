@@ -34,6 +34,7 @@ inductive Spacing where
 have their existing dedicated raw and grouped constructors. -/
 inductive LiteralKind where
   | string
+  | rawString
   deriving DecidableEq, Repr
 
 /-- Shape of an individual raw lexeme. Words include keywords and keep their
@@ -69,7 +70,8 @@ structure RawStream where
   lexemes : List Lexeme
 
 /-- A significant leaf. Words retain original spelling, including any `r#`.
-Literal leaves carry the complete token spelling, including quotes and escapes.
+Literal leaves carry the complete token spelling, including quotes, escapes,
+and raw string hash markers.
 Ordinary punctuation is joint if the next raw lexeme at the same level is
 punctuation with an adjacent byte range. Trivia and physical delimiters break
 this adjacency. The lifetime projection emits a joint apostrophe followed by

@@ -1173,14 +1173,16 @@ positional and named arguments and any positional `*` field. The
 pinned prose describes argument evaluation in source order and dynamic
 errors for explicit names repeated by a mapping. The pinned Go resolver
 requires this terminal placement and rejects a repeated `**` field.
-The checked mapping operand is a direct dictionary display of checked
-body operands and string literals.
+A checked `**` operand can be a dictionary display of checked body
+operands and string literals or a checked body operand that supplies a
+live value.
 
 The dictionary display allocates its own cell, then evaluates each key
 and value from left to right and checks that pair before the next. A
 reached operand or display error stops the call before expansion.
 After every operand succeeds, expansion reads the mapping entries in
-insertion order and validates that every key is a string. It keeps the
+insertion order and validates that every key is a string. A live value
+of another kind fails at the same expansion step. Expansion keeps the
 original value references and appends the resulting pairs after
 explicit names. Mapping validation precedes positional expansion,
 even though the positional spread operand evaluates first.
@@ -1200,7 +1202,7 @@ with both spreads. Go's duplicate-display instruction checks uniqueness
 after setting the entry in its private temporary. Lean rejects without
 replacing the accepted prefix. The differential checks compare visible
 errors and effects, while the Lean checks inspect that private prefix and
-the exact retained state. Arbitrary carrier expressions and untracked
+the exact retained state. Call-bearing carrier expressions and untracked
 dispatch remain separate. The module theorem below uses the same
 argument rules for reached global aliases.
 [Call and mapping theorems](../../Silmaril/Languages/Starlark/Modules/Resolve/Capture/Trace/Defaults/Nested/Sequence/Recursive/Call/Named/Thms.lean) · [Lean controls](../../Silmaril/Languages/Starlark/Modules/Resolve/Capture/Trace/Defaults/Nested/Sequence/Recursive/Call/Suite/Provenance/MappingChecks.lean) · [Pinned prose](https://github.com/bazelbuild/starlark/blob/c0af0ea03dc90d3bbc021394b693e6957cc15030/spec.md#functions) · [Go resolver](https://github.com/google/starlark-go/blob/4f4267fb140d1e8b91c9bce55cee2f809e8840dd/resolve/resolve.go#L737-L798) · [Go call instruction](https://github.com/google/starlark-go/blob/4f4267fb140d1e8b91c9bce55cee2f809e8840dd/starlark/interp.go#L298-L380) · [Go dictionary insertion](https://github.com/google/starlark-go/blob/4f4267fb140d1e8b91c9bce55cee2f809e8840dd/starlark/interp.go#L469-L487) · [Differential controls](../../scripts/starlark/forwarded-default/check.go)
@@ -1490,9 +1492,25 @@ placement. The precedence between the two expansion checks follows the
 pinned Go call instruction, which validates the mapping's keys before it
 iterates the positional carrier. The Go controls compare observable
 operand effects, error order and alias identity. Exact temporary heap
-cells are observations of the Lean model. The checked `**` operand still
-uses the existing direct dictionary display profile.
+cells are observations of the Lean model.
 [Pinned prose](https://github.com/bazelbuild/starlark/blob/c0af0ea03dc90d3bbc021394b693e6957cc15030/spec.md#functions) · [Go resolver](https://github.com/google/starlark-go/blob/4f4267fb140d1e8b91c9bce55cee2f809e8840dd/resolve/resolve.go#L737-L790) · [Go call instruction](https://github.com/google/starlark-go/blob/4f4267fb140d1e8b91c9bce55cee2f809e8840dd/starlark/interp.go#L298-L385)
+
+A normalized published wrapper can also forward a live `**` value,
+including its own keyword collector, through the captured import. The
+source operand rule evaluates the carrier once in its lexical frame,
+after explicit operands and any `*` operand. The ordinary mapping
+expansion validates its string keys in encounter order, transports the
+original values, and allocates no language heap cell. The binder sees
+explicit keywords first and reports the first overlap in the expanded
+order. Cold and genuinely preloaded controls exercise a shared list
+reference, ordered collisions, and three failures that preempt iteration
+of an invalid `*` carrier. They cover a failing `**` operand, a
+nonmapping value, and a dictionary containing a non-string key. The
+last control supplies the dictionary through the general normalized
+caller, whose ordinary argument admits a dictionary display. The
+other controls instantiate the checked importer graph. Lean checks
+the retained temporaries, preserved dependency cache and restored caller.
+[Lean controls](../../Silmaril/Languages/Starlark/Modules/Resolve/Capture/Trace/Published/ReturnChecks.lean) · [Pinned Go controls](../../scripts/starlark/imported-checked/check.go)
 
 The wrapper theorem starts at normalized syntax. The UTF-8 frontend guide
 tracks accepted headers and operand syntax.

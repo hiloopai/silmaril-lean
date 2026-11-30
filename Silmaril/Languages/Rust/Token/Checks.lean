@@ -96,7 +96,7 @@ private def hasError {α : Type} (result : Except Diagnostic α) (phase : Phase)
   | .error d => decide (d.phase = phase ∧ d.code = code)
 
 #guard ["'x'", "'\\n'", "b'x'", "b\"b\"", "br#\"b\"#", "c\"c\"", "cr#\"c\"#",
-    "r\"r\"", "r##\"r\"##", "0x10", "0b10", "0o10", "2u32", "1.0", "1.", "1e+2", "'r#lt",
+    "0x10", "0b10", "0o10", "2u32", "1.0", "1.", "1e+2", "'r#lt",
     "'a#", "word#tag", "word'life", "word\"s\"", "##", "#\"s\"#", "#!/usr/bin/env rustx",
     String.singleton (Char.ofNat 0xfeff) ++ "fn x() {}", "r#λ", "'λ", "xλ"].all fun source =>
   hasError (lex source) .lex .unsupported
@@ -115,6 +115,43 @@ example : rawView (escapedString ++ " " ++ multilineString) =
 example : (grouped "=\"é\\\"\\\\🦀\"/* gap */01_2 \"\"").toOption.map TokenStream.trees =
     some [.leaf ⟨0, 1⟩ (.punct '=' .alone), .leaf ⟨1, 13⟩ (.literal .string "\"é\\\"\\\\🦀\""),
       .leaf ⟨22, 26⟩ (.decimal "01_2"), .leaf ⟨27, 29⟩ (.literal .string "\"\"")] := by cbv
+
+private def rawControls := "r\"\\q\x00\x1b\t\n\""
+private def rawMultiline := "r##\"é\"#🦀\r\n\"##"
+
+example : rawView ("r#type " ++ rawControls ++ " " ++ rawMultiline ++ "# 01_2") =
+    some (.rust2024V1, 40,
+      [⟨⟨0, 6⟩, .word true, "r#type"⟩, ⟨⟨6, 7⟩, .whitespace, " "⟩,
+       ⟨⟨7, 16⟩, .literal .rawString, rawControls⟩, ⟨⟨16, 17⟩, .whitespace, " "⟩,
+       ⟨⟨17, 34⟩, .literal .rawString, rawMultiline⟩, ⟨⟨34, 35⟩, .punct '#', "#"⟩,
+       ⟨⟨35, 36⟩, .whitespace, " "⟩, ⟨⟨36, 40⟩, .decimal, "01_2"⟩]) := by cbv
+
+example : rawView "r\"\\\"+r\"y\"" = some (.rust2024V1, 9,
+    [⟨⟨0, 4⟩, .literal .rawString, "r\"\\\""⟩, ⟨⟨4, 5⟩, .punct '+', "+"⟩,
+     ⟨⟨5, 9⟩, .literal .rawString, "r\"y\""⟩]) := by cbv
+
+example : (grouped "(r#\"[}/*///\"🦀\"#)").toOption.map TokenStream.trees =
+    some [.group .paren ⟨0, 1⟩ ⟨18, 19⟩
+      [.leaf ⟨1, 18⟩ (.literal .rawString "r#\"[}/*///\"🦀\"#")]] := by cbv
+
+private def hashes (n : Nat) : String := String.ofList (List.replicate n '#')
+private def rawAtLimit := "r" ++ hashes 255 ++ "\"x\"" ++ hashes 255
+
+set_option maxRecDepth 4096 in
+example : rawView rawAtLimit = some (.rust2024V1, 514,
+    [⟨⟨0, 514⟩, .literal .rawString, rawAtLimit⟩]) := by cbv
+
+set_option maxRecDepth 4096 in
+example : issue (lex ("r" ++ hashes 256 ++ "\"x\"" ++ hashes 256)) =
+    some (.lex, .invalidLexeme, ⟨0, 258⟩, none) := by cbv
+
+example : issue (lex "r##tag") = some (.lex, .invalidLexeme, ⟨0, 3⟩, none) := by cbv
+example : issue (lex "r\"é") = some (.lex, .invalidLexeme, ⟨0, 4⟩, none) := by cbv
+example : issue (lex " r##\"🦀\"#") = some (.lex, .invalidLexeme, ⟨1, 11⟩, none) := by cbv
+example : issue (lex "/*é*/r#\"é\rX\"#") = some (.lex, .invalidLexeme, ⟨6, 12⟩, none) := by cbv
+example : issue (lex " r#\"é\"#suffix_1") = some (.lex, .unsupported, ⟨1, 16⟩, none) := by cbv
+example : issue (lex "r\"x\"λ") = some (.lex, .unsupported, ⟨4, 6⟩, none) := by cbv
+example : issue (lex "r#\"x\"###") = some (.lex, .unsupported, ⟨6, 8⟩, none) := by cbv
 
 private def docSource :=
   "//! crate \"\\é\r\n{+/** outer /* /*! nested */ */ 🦀 */=" ++

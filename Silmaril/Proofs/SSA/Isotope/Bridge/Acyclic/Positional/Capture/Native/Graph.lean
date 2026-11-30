@@ -169,7 +169,7 @@ theorem toFiniteExit_replay_proof (p : Table Φ β L n) (ok : p.check = true)
   rw [rows_base] at body
   exact enter.trans ((Extension.Eqv.let₁ (erase_hasType a.2.toHasType) body).trans (join_operand a (p.compileAt ok i .base)).symm)
 
-private theorem bind_branches {Γ : VCtx τ} {r : Region Φ} (h : HasType Γ r L) :
+theorem bind_branches {Γ : VCtx τ} {r : Region Φ} (h : HasType Γ r L) :
     WithBoundEntryEta.Eqv Γ r r.bindBranchArguments L := by
   induction h with
   | br hi ha => exact WithBoundEntryEta.bindBranch hi ha

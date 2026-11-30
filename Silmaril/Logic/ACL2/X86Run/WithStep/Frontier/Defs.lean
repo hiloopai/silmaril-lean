@@ -29,6 +29,8 @@ def fixedBinding (name : Name) (arity : Nat) : Option ((Fin arity â†’ Object) â†
       some (fun args => Status.BooleanReaders.enablePeripherals (args 0))
     else if name = Status.BooleanReaders.handleExceptionsName then
       some (fun args => Status.BooleanReaders.handleExceptions (args 0))
+    else if name = Status.BooleanReaders.inhibitInterruptsName then
+      some (fun args => Status.BooleanReaders.inhibitInterrupts (args 0))
     else if name = msName then some (fun args => Status.ms.read readers (args 0))
     else if name = prefixesAdrName then some (fun args => (args 0).prefixesAdr)
     else if name = prefixesNumName then some (fun args => (args 0).prefixesNum)
