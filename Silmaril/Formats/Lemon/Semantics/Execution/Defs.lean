@@ -7,7 +7,7 @@ public import Silmaril.Formats.Lemon.Table.Runtime.Push.Defs
 namespace Silmaril.Formats.Lemon.Semantics
 
 open Table (Key Lookahead Production RuleId)
-open Table.Runtime (PushControl PushTable)
+open Table.Runtime (PushControl PushQueries PushTable)
 open Silmaril.Formats.Lemon.Runtime (Decision Entry Halt Hooks Input Report runFeed)
 
 variable {T : Type}
@@ -47,22 +47,25 @@ def Policy.decision (policy : Policy PushControl) (control : PushControl) (look 
 
 /-- Agreement over payload-free keys and local goto cells. The RHS length and
 LHS are certified at the production occurrence used by the interpreter. -/
-structure Agreement (table : PushTable) (policy : Policy PushControl) : Prop where
+structure QueryAgreement (table : PushQueries) (policy : Policy PushControl) : Prop where
   initial : policy.initial = .lookup (.state 0)
   decide : ∀ control look, table.decide control (keyInput look) = policy.decision control look
-  production : ∀ id prod, policy.production id = some prod → table.productions[id]? = some prod
+  production : ∀ id prod, policy.production id = some prod → table.production id = some prod
   shiftValid : ∀ q look target, (policy.select q look).2 = .shift target →
     table.validTarget target = true
   goto : ∀ q id prod target, policy.production id = some prod →
     policy.goto q prod.lhs = some target →
       table.goto id q = target ∧ table.validTarget target = true
 
+abbrev Agreement (table : PushTable) (policy : Policy PushControl) :=
+  QueryAgreement table.queries policy
+
 /-- The abstract syntax interpretation records one observation per reduction.
 The raw lookahead is obtained from the callback, including the EOF payload. -/
-def syntaxHooks (table : PushTable) :
+def syntaxHooksWith (table : PushQueries) :
     Hooks Unit Unit PushControl Key RuleId (Token T) (Tree T) Unit (Look T × Tree T) where
   reduce _ _ id rhs input _ :=
-    let lhs := (table.productions[id]?.map Production.lhs).getD ""
+    let lhs := ((table.production id).map Production.lhs).getD ""
     let tree := Tree.node id lhs (rhs.reverse.map Entry.minor)
     let look := match input with | .token _ item => Look.token item | .eof item => .eof item.payload
     (tree, (), [(look, tree)])
@@ -74,25 +77,29 @@ def syntaxHooks (table : PushTable) :
 
 abbrev SyntaxReport (T : Type) := Report (RuntimeStack T) Unit Key RuleId (Look T × Tree T)
 
-def push (table : PushTable) (capacity fuel : Nat) (look : Look T) (stack : RuntimeStack T) :
+def pushWith (table : PushQueries) (capacity fuel : Nat) (look : Look T) (stack : RuntimeStack T) :
     SyntaxReport T :=
-  runFeed (table.machine Tree.leaf) (syntaxHooks table) capacity () () look.input fuel stack ()
+  runFeed (table.machine Tree.leaf) (syntaxHooksWith table) capacity () () look.input fuel stack ()
 
 def Outcome.report (outcome : Outcome PushControl T) (trace : Trace T) : SyntaxReport T :=
   match outcome with
   | .shifted stack => ⟨.shifted, stack.map Frame.entry, (), trace⟩
   | .accepted _ => ⟨.accepted, [], (), trace⟩
 
-def run (table : PushTable) (capacity fuel : Nat) (eof : T) :
+def runWith (table : PushQueries) (capacity fuel : Nat) (eof : T) :
     List (Token T) → RuntimeStack T → SyntaxReport T
-  | [], stack => push table capacity fuel (.eof eof) stack
+  | [], stack => pushWith table capacity fuel (.eof eof) stack
   | token :: tokens, stack =>
-    let head := push table capacity fuel (.token token) stack
+    let head := pushWith table capacity fuel (.token token) stack
     if head.halt = .shifted then
-      let tail := run table capacity fuel eof tokens head.state
+      let tail := runWith table capacity fuel eof tokens head.state
       { tail with events := head.events ++ tail.events }
     else
       -- A return other than a shift on a token does not complete the stream.
       if head.halt = .accepted then { head with halt := .invalid } else head
+
+abbrev syntaxHooks (table : PushTable) := syntaxHooksWith (T := T) table.queries
+abbrev push (table : PushTable) := pushWith (T := T) table.queries
+abbrev run (table : PushTable) := runWith (T := T) table.queries
 
 end Silmaril.Formats.Lemon.Semantics

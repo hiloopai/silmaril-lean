@@ -80,6 +80,10 @@ hash-map-based construction. A second attempt exposing its standard
 hash-map internals did not finish within 90 seconds.
 [Pinned source theorem](https://github.com/hiloopai/silmaril-lean/blob/3367fc77c259e1f78c8408432ace88bc2604e5d2/Silmaril/Formats/Sqlite/Grammar/Lemon/Pinned/Thms.lean)
 
+The [normalized boundary replay](sqlite-lemon-normalized.md) closes the
+local policy and agreement obligations when the normalized rows are admitted
+as data.
+
 The next proof can replay a compact LR(0) and lookahead witness per state or
 group of states. Check closure and advance against source slots, and check
 both propagation closure and finite derivations from seeds to establish the

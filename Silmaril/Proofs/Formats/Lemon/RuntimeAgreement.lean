@@ -34,7 +34,7 @@ private theorem select_outside {Q : Type} [DecidableEq Q] (policy : Policy Q)
       intro equal
       exact outside (List.mem_map.mpr ⟨row, mem, equal.symm⟩)
     simpa using notEq
-  simp [Policy.select, miss]
+  simp [Policy.select, selectRow, miss]
 
 private theorem policy_outside {q : PushControl} (outside : q ∉ Agreement.controls table policy)
     (look : Lookahead) : policy.select q look = (none, .invalid) :=
@@ -45,7 +45,7 @@ private theorem runtime_outside {q : PushControl} (outside : q ∉ Agreement.con
     (look : Lookahead) : table.decide q (keyInput look) = .invalid := by
   cases q with
   | accept => exact False.elim (outside (by simp [Agreement.controls]))
-  | invalid => cases look <;> simp [PushTable.decide, PushTable.queries, PushQueries.decide, keyInput]
+  | invalid => cases look <;> simp [PushTable.decide, PushTable.queries, PushQueries.decide, PushQueries.decideKey, keyInput]
   | lookup control =>
     cases control with
     | state id =>
@@ -58,7 +58,7 @@ private theorem runtime_outside {q : PushControl} (outside : q ∉ Agreement.con
         apply List.mem_append_left
         exact List.mem_map.mpr ⟨id, List.mem_range.mpr h, rfl⟩
       have miss : table.tables.rows[id]? = none := Array.getElem?_eq_none_iff.mpr bound
-      cases look <;> simp [PushTable.decide, PushTable.queries, PushQueries.decide,
+      cases look <;> simp [PushTable.decide, PushTable.queries, PushQueries.decide, PushQueries.decideKey,
         keyInput, Tables.terminal, terminalLookup, miss]
     | pending rule =>
       have absent : rule ∉ table.productions := by
@@ -69,7 +69,7 @@ private theorem runtime_outside {q : PushControl} (outside : q ∉ Agreement.con
         apply List.mem_append_right
         exact List.mem_map.mpr ⟨rule, Std.HashMap.mem_keys.mpr h, rfl⟩
       have miss : table.productions[rule]? = none := Std.HashMap.getElem?_eq_none absent
-      cases look <;> simp [PushTable.decide, PushTable.queries, PushQueries.decide,
+      cases look <;> simp [PushTable.decide, PushTable.queries, PushQueries.decide, PushQueries.decideKey,
         keyInput, Tables.terminal, terminalLookup, miss]
 
 private theorem checked_cell
@@ -90,8 +90,8 @@ private theorem checked_decide (alphabet : Agreement.checkAlphabet table policy 
       simp [Policy.decision, policy_outside member look]
   | false =>
     have gate := (runtime_alphabet alphabet look).trans known
-    cases look <;> simp_all [PushTable.decide, PushTable.queries, PushQueries.decide,
-      keyInput, Policy.decision, Policy.select]
+    cases look <;> simp_all [PushTable.decide, PushTable.queries, PushQueries.decide, PushQueries.decideKey,
+      keyInput, Policy.decision, Policy.select, selectRow]
 
 private theorem checked_shift
     (checked : (Agreement.controls table policy).all (Agreement.checkRow table policy) = true)
@@ -100,7 +100,7 @@ private theorem checked_shift
   have known : knownInput policy.grammar look = true := by
     cases h : knownInput policy.grammar look with
     | true => rfl
-    | false => simp [Policy.select, h] at shift
+    | false => simp [Policy.select, selectRow, h] at shift
   have mem : q ∈ Agreement.controls table policy := by
     by_cases yes : q ∈ Agreement.controls table policy
     · exact yes

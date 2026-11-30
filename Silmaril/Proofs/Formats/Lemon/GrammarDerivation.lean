@@ -7,10 +7,10 @@ namespace Silmaril.Proofs.Formats.Lemon.GrammarDerivation
 
 open Silmaril.Formats.Lemon.Semantics
 open Silmaril.Formats.Lemon.Table (Key Lookahead Production RuleId)
-open Silmaril.Formats.Lemon.Table.Runtime (PushControl PushTable)
+open Silmaril.Formats.Lemon.Table.Runtime (PushControl PushQueries)
 open Silmaril.Formats.Lemon.Runtime (Decision Entry Halt Machine runFeed)
 
-variable {T : Type} {table : PushTable} {policy : Policy PushControl} {capacity : Nat}
+variable {T : Type} {table : PushQueries} {policy : Policy PushControl} {capacity : Nat}
 
 private theorem window_split {lhs : String} {slots : List Silmaril.Formats.Lemon.Table.Slot}
     {stack : Stack T} (path : Path policy stack) (check : policy.window lhs slots (policy.top stack)) :
@@ -41,44 +41,44 @@ private theorem arity_eq {prod : Production} {popped : Stack T}
     prod.rhs.size = popped.length := by
   simpa using matches_length h
 
-private theorem top_entry (h : Agreement table policy) (stack : Stack T) :
+private theorem top_entry (h : QueryAgreement table policy) (stack : Stack T) :
     (table.machine Tree.leaf).top (stack.map Frame.entry) = policy.top stack := by
   cases stack with
   | nil => exact h.initial.symm
   | cons => rfl
 
-private theorem table_decide (h : Agreement table policy) (q : PushControl) (look : Look T) :
+private theorem table_decide (h : QueryAgreement table policy) (q : PushControl) (look : Look T) :
     (table.machine Tree.leaf).decide q look.input = policy.decision q look.key := by
   rw [← h.decide q look.key]
   cases look <;> rfl
 
-private theorem reduce_hook {id : RuleId} {prod : Production} (h : Agreement table policy)
+private theorem reduce_hook {id : RuleId} {prod : Production} (h : QueryAgreement table policy)
     (rule : policy.production id = some prod) (popped : Stack T) (look : Look T) :
-    (syntaxHooks table).reduce () () id (popped.map Frame.entry) look.input () =
+    (syntaxHooksWith table).reduce () () id (popped.map Frame.entry) look.input () =
       (.node id prod.lhs (popped.reverse.map (Tree.eraseFolds ∘ Frame.tree)), (),
         [(look, .node id prod.lhs (popped.reverse.map (Tree.eraseFolds ∘ Frame.tree)))]) := by
-  cases look <;> simp [syntaxHooks, h.production _ _ rule, Frame.entry, Look.input,
+  cases look <;> simp [syntaxHooksWith, h.production _ _ rule, Frame.entry, Look.input,
     List.map_reverse, List.map_map, Function.comp_def]
 
-private theorem shift_report (h : Agreement table policy) {stack : Stack T} {target : PushControl}
+private theorem shift_report (h : QueryAgreement table policy) {stack : Stack T} {target : PushControl}
     {name : String} {token : Token T} {fuel : Nat}
     (chosen : policy.select (policy.top stack) (Look.token token).key =
       (some (.token name), .shift target)) (room : stack.length + 1 < capacity) :
-    push table capacity (fuel+1) (.token token) (stack.map Frame.entry) =
+    pushWith table capacity (fuel+1) (.token token) (stack.map Frame.entry) =
       (Outcome.shifted (⟨target, .terminal (.token name), .leaf token⟩ :: stack)).report
         [.shift (.terminal (.token token.name))] := by
   have valid : (table.machine (Tree.leaf (T := T))).validTarget target = true :=
     h.shiftValid _ _ _ (congrArg Prod.snd chosen)
   have minor : (table.machine Tree.leaf).shiftValue token = Tree.leaf token := rfl
   have space : stack.length + 1 ≠ capacity := by omega
-  unfold push
+  unfold pushWith
   conv => lhs; unfold runFeed
   dsimp only
   rw [table_decide h, top_entry h]
   simp [Policy.decision, chosen, Look.input, valid, minor, space,
     Outcome.report, Frame.entry, Tree.eraseFolds, Tree.major]
 
-private theorem reduce_report (h : Agreement table policy) {id : RuleId} {prod : Production}
+private theorem reduce_report (h : QueryAgreement table policy) {id : RuleId} {prod : Production}
     {popped rest : Stack T} {target : PushControl} {fuel : Nat} {look : Look T}
     (chosen : (policy.select (policy.top (popped ++ rest)) look.key).2 = .reduce id)
     (rule : policy.production id = some prod) (arity : prod.rhs.size = popped.length)
@@ -88,18 +88,18 @@ private theorem reduce_report (h : Agreement table policy) {id : RuleId} {prod :
     let observed := Tree.node id prod.lhs (popped.reverse.map (Tree.eraseFolds ∘ Frame.tree))
     let middle : Stack T := ⟨target, policy.gotoLabel (policy.top rest) prod.lhs,
       tree.wrapFolds (policy.fold (policy.top rest) prod.lhs)⟩ :: rest
-    let tail := push table capacity fuel look (middle.map Frame.entry)
-    push table capacity (fuel+1) look ((popped ++ rest).map Frame.entry) =
+    let tail := pushWith table capacity fuel look (middle.map Frame.entry)
+    pushWith table capacity (fuel+1) look ((popped ++ rest).map Frame.entry) =
       { tail with events := .reduce id :: .effect (look, observed) :: tail.events } := by
   have jump := h.goto _ _ _ _ rule goto
   have enough : ¬ popped.length > popped.length + rest.length := by omega
   have target_eq : (table.machine (Tree.leaf (T := T))).goto id (policy.top rest) = target := jump.1
   have valid : (table.machine (Tree.leaf (T := T))).validTarget target = true := jump.2
   have lhs : (table.machine (Tree.leaf (T := T))).lhs id = .nonterminal prod.lhs := by
-    change Key.nonterminal ((table.productions[id]?.map Production.lhs).getD "") = _
+    change Key.nonterminal (((table.production id).map Production.lhs).getD "") = _
     rw [h.production _ _ rule]
     rfl
-  unfold push
+  unfold pushWith
   dsimp only
   conv => lhs; unfold runFeed
   dsimp only
@@ -115,17 +115,17 @@ private theorem reduce_report (h : Agreement table policy) {id : RuleId} {prod :
     Frame.entry, Tree.major, Tree.wrapFolds_erase, Tree.eraseFolds, Tree.eraseFoldForest_eq_map,
     List.map_map]
 
-private theorem start_report (h : Agreement table policy) {root : Frame PushControl T}
+private theorem start_report (h : QueryAgreement table policy) {root : Frame PushControl T}
     {eof : T} {fuel : Nat} (chosen : (policy.select root.control .eof).2 = .accept) :
-    push table capacity (fuel+1) (.eof eof) [root.entry] = (Outcome.accepted root).report [.accept] := by
+    pushWith table capacity (fuel+1) (.eof eof) [root.entry] = (Outcome.accepted root).report [.accept] := by
   have action := table_decide h root.control (Look.eof eof)
   simp only [Policy.decision, Look.key, chosen] at action
-  simp [push, runFeed, Machine.top, Frame.entry, action, syntaxHooks, Outcome.report]
+  simp [pushWith, runFeed, Machine.top, Frame.entry, action, syntaxHooksWith, Outcome.report]
 
-theorem derives_push (h : Agreement table policy) {look : Look T} {stack : Stack T}
+theorem derives_push (h : QueryAgreement table policy) {look : Look T} {stack : Stack T}
     {out : Outcome PushControl T} {trace : Trace T} {n : Nat}
     (derivation : Derives policy capacity look stack out trace n) (fuel : Nat) (room : n ≤ fuel) :
-    push table capacity fuel look (stack.map Frame.entry) = out.report trace := by
+    pushWith table capacity fuel look (stack.map Frame.entry) = out.report trace := by
   induction derivation generalizing fuel with
   | terminal input chosen space =>
     subst look
@@ -153,21 +153,21 @@ private theorem agrees_shifted {look : Look T} {stack : Stack T} {out : Outcome 
   | @production _ outcome _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ ih => cases outcome <;> exact ih
   | start input _ _ => cases input; rfl
 
-theorem push_derives (h : Agreement table policy) (localCert : Local policy)
+theorem push_derives (h : QueryAgreement table policy) (localCert : Local policy)
     {look : Look T} {stack : Stack T} (path : Path policy stack) (fits : stack.length + 1 ≤ capacity)
-    {fuel : Nat} (success : (push table capacity fuel look (stack.map Frame.entry)).halt = look.success) :
+    {fuel : Nat} (success : (pushWith table capacity fuel look (stack.map Frame.entry)).halt = look.success) :
     ∃ out trace n, n ≤ fuel ∧ Derives policy capacity look stack out trace n ∧
-      push table capacity fuel look (stack.map Frame.entry) = out.report trace := by
+      pushWith table capacity fuel look (stack.map Frame.entry) = out.report trace := by
   induction fuel generalizing stack with
-  | zero => cases look <;> simp [push, runFeed, Look.success] at success
+  | zero => cases look <;> simp [pushWith, runFeed, Look.success] at success
   | succ fuel ih =>
     have step := success
-    unfold push runFeed at step
+    unfold pushWith runFeed at step
     dsimp only at step
     rw [table_decide h, top_entry h] at step
     cases chosen : (policy.select (policy.top stack) look.key).2 with
     | invalid => cases look <;> simp [Policy.decision, chosen, Look.success] at step
-    | error => cases look <;> simp [Policy.decision, chosen, syntaxHooks, Look.success] at step
+    | error => cases look <;> simp [Policy.decision, chosen, syntaxHooksWith, Look.success] at step
     | shift target =>
       cases look with
       | eof payload => simp [Policy.decision, chosen, Look.success, Look.input] at step
@@ -219,7 +219,7 @@ theorem push_derives (h : Agreement table policy) (localCert : Local policy)
         | cons next rest => cases look <;> simp [Policy.decision, chosen, Look.success] at step
         | nil =>
           cases look with
-          | token item => simp [Policy.decision, chosen, Look.success, syntaxHooks] at step
+          | token item => simp [Policy.decision, chosen, Look.success, syntaxHooksWith] at step
           | eof eof =>
             cases path with
             | cons _ edge =>
@@ -248,25 +248,25 @@ private theorem shifted_path (localCert : Local policy) {look : Look T} {stack m
     rw [split] at path
     exact ih (.cons (suffix_path path) (localCert.goto _ _ _ goto).2) hout
 
-theorem stream_run (h : Agreement table policy) {eof : T} {tokens : List (Token T)}
+theorem stream_run (h : QueryAgreement table policy) {eof : T} {tokens : List (Token T)}
     {stack : Stack T} {root : Frame PushControl T} {trace : Trace T} {bound : Nat}
     (d : Stream policy capacity eof tokens stack root trace bound) (fuel : Nat) (enough : bound ≤ fuel) :
-    run table capacity fuel eof tokens (stack.map Frame.entry) = (Outcome.accepted root).report trace := by
+    runWith table capacity fuel eof tokens (stack.map Frame.entry) = (Outcome.accepted root).report trace := by
   induction d with
   | eof finish => exact derives_push h finish fuel enough
   | token head _ ih =>
     have headReport := derives_push h head fuel (Nat.le_trans (Nat.le_max_left _ _) enough)
     have tailReport := ih (Nat.le_trans (Nat.le_max_right _ _) enough)
-    unfold run
+    unfold runWith
     rw [headReport]
     simp [Outcome.report, tailReport]
 
-theorem run_stream (h : Agreement table policy) (localCert : Local policy) {eof : T}
+theorem run_stream (h : QueryAgreement table policy) (localCert : Local policy) {eof : T}
     {tokens : List (Token T)} {stack : Stack T} (path : Path policy stack)
     (fits : stack.length + 1 ≤ capacity) {fuel : Nat}
-    (success : (run table capacity fuel eof tokens (stack.map Frame.entry)).halt = .accepted) :
+    (success : (runWith table capacity fuel eof tokens (stack.map Frame.entry)).halt = .accepted) :
     ∃ root trace bound, bound ≤ fuel ∧ Stream policy capacity eof tokens stack root trace bound ∧
-      run table capacity fuel eof tokens (stack.map Frame.entry) = (Outcome.accepted root).report trace := by
+      runWith table capacity fuel eof tokens (stack.map Frame.entry) = (Outcome.accepted root).report trace := by
   induction tokens generalizing stack with
   | nil =>
     obtain ⟨out, trace, n, le, d, report⟩ := push_derives h localCert path fits success
@@ -274,8 +274,8 @@ theorem run_stream (h : Agreement table policy) (localCert : Local policy) {eof 
     | shifted _ => have bad := agrees_shifted d; contradiction
     | accepted root => exact ⟨root, trace, n, le, .eof d, report⟩
   | cons item tokens ih =>
-    have headShift : (push table capacity fuel (.token item) (stack.map Frame.entry)).halt = .shifted := by
-      unfold run at success
+    have headShift : (pushWith table capacity fuel (.token item) (stack.map Frame.entry)).halt = .shifted := by
+      unfold runWith at success
       dsimp only at success
       split at success
       · assumption
@@ -285,16 +285,16 @@ theorem run_stream (h : Agreement table policy) (localCert : Local policy) {eof 
     | accepted _ => have bad := agrees_shifted d; contradiction
     | shifted middle =>
       obtain ⟨middlePath, middleFits⟩ := shifted_path localCert d path
-      have tailSuccess : (run table capacity fuel eof tokens (middle.map Frame.entry)).halt = .accepted := by
-        simpa [run, report, Outcome.report] using success
+      have tailSuccess : (runWith table capacity fuel eof tokens (middle.map Frame.entry)).halt = .accepted := by
+        simpa [runWith, report, Outcome.report] using success
       obtain ⟨root, tail, k, le', rest, tailReport⟩ := ih middlePath middleFits tailSuccess
       exact ⟨root, trace ++ tail, max n k, Nat.max_le.mpr ⟨le, le'⟩, .token d rest,
-        by simp [run, report, Outcome.report, tailReport]⟩
+        by simp [runWith, report, Outcome.report, tailReport]⟩
 
-theorem run_accepted_iff (h : Agreement table policy) (localCert : Local policy)
+theorem run_accepted_iff (h : QueryAgreement table policy) (localCert : Local policy)
     (capacityPositive : 0 < capacity) (fuel : Nat) (tokens : List (Token T))
     (eof : T) (trace : Trace T) :
-    run table capacity fuel eof tokens [] = ⟨.accepted, [], (), trace⟩ ↔
+    runWith table capacity fuel eof tokens [] = ⟨.accepted, [], (), trace⟩ ↔
       ∃ root bound, bound ≤ fuel ∧ Stream policy capacity eof tokens [] root trace bound ∧
         root.tree.yield = tokens := by
   constructor
