@@ -53,6 +53,8 @@ def readLevel5Dag (text : String) (proofList : Bool) : Except String (Object × 
   let (raw, dag, extras) ← readDagWithPayload level5Head text proofList
   return (raw, ⟨dag, extras⟩)
 
+def decodeLevel5Command := decodeGraphCommand readLevel5Dag
+
 def readLevel5DefinitionPins (lines : Array String) :
     Except String (List (String × Admission.DefinitionKey)) := do
   if lines.size != FourthSwitch.requiredArities.length then
@@ -113,15 +115,8 @@ def level5DagStep (state : FourthSwitch.Restricted) (index : Nat)
   if index == 8556 then
     let (raw, proof) ← readLevel5Dag proofText false
     return ⟨← state.verifyLevel6Fidelity ⟨header, some path, some raw⟩ proof⟩
-  match header with
-  | .cons (.symbol "VERIFY") (.cons (.symbol _) (.cons statement (.symbol "NIL"))) =>
-    let (raw, proof) ← readLevel5Dag proofText false
-    return ⟨← state.verify ⟨header, some path, some raw⟩ (← decodeFormula statement) proof⟩
-  | .cons (.symbol "DEFINE") _ =>
-    let .define definition ← decodeStandaloneHistoryEvent header (some .nil)
-      | throw "invalid standalone DEFINE"
-    let (_, proof) ← readLevel5Dag proofText true
-    state.define definition proof
-  | _ => throw "unsupported command for the active Level 5 replay"
+  match ← decodeLevel5Command header path proofText with
+  | .verify raw statement proof => return ⟨← state.verify raw statement proof⟩
+  | .define event proof => state.define event proof
 
 end Silmaril.Milawa.Wire

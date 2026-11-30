@@ -229,7 +229,7 @@ def main():
         if not args.model_reconstruction or not (
                 args.first_switch or args.second_switch or args.third_switch or args.fourth_switch
                 or args.level3_through is not None or args.level4_through is not None
-                or args.level5_through is not None):
+                or args.level5_through is not None or args.level6_through is not None):
             parser.error("--model-jobs requires modeled switch or post-switch replay")
     if args.model_prefix is not None:
         if args.prefix is not None or args.initial_theory or args.reconstructed is not None:

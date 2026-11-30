@@ -223,7 +223,7 @@ private def replayLevel6 (root : System.FilePath) (lines : Array String)
       | .error reason => pure (.error reason)
       | .ok (_, none) => pure (.error "expected a Level 6 proof path")
       | .ok (header, some path) => do
-        let text ← readProofText root path
+        let text ← Wire.readStagedProofText root path
         pure do return (header, ← Wire.level5DagStep state (i + 1) header path (← text))
     match checked with
     | .error reason => return .error s!"blocked {i + 1}: {reason}"

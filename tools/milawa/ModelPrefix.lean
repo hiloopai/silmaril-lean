@@ -309,7 +309,7 @@ private structure CheckedEvent (initial : State) where
   label : String
 
 private inductive GraphMode where
-  | level3 | level4
+  | level3 | level4 | level5
 
 private def verifyTransfer (before : State) (statement : Formula) (label : String)
     (verify : Except String State)
@@ -347,7 +347,8 @@ private def laterTransfer (mode : GraphMode) (root : System.FilePath) (before : 
       let label := eventTag header
       let command ← (match mode with
         | .level3 => Wire.decodeLevel3Command
-        | .level4 => Wire.decodeLevel4Command) header path text
+        | .level4 => Wire.decodeLevel4Command
+        | .level5 => Wire.decodeLevel5Command) header path text
       match mode, command with
       | .level3, .verify raw statement proof =>
         let state : SecondSwitch.Restricted := ⟨before⟩
@@ -357,6 +358,10 @@ private def laterTransfer (mode : GraphMode) (root : System.FilePath) (before : 
         let state : ThirdSwitch.Restricted := ⟨before⟩
         verifyTransfer before statement (label ++ ": checked graph") (state.verify raw statement proof)
           (fun _ => ThirdSwitch.restricted_verify_refines)
+      | .level5, .verify raw statement proof =>
+        let state : FourthSwitch.Restricted := ⟨before⟩
+        verifyTransfer before statement (label ++ ": checked graph") (state.verify raw statement proof)
+          (fun _ => FourthSwitch.restricted_verify_refines)
       | .level3, .define event proof =>
         let state : SecondSwitch.Restricted := ⟨before⟩
         graphDefineTransfer before SecondSwitch.Restricted.history event label proof.dag.roots.length
@@ -365,6 +370,10 @@ private def laterTransfer (mode : GraphMode) (root : System.FilePath) (before : 
         let state : ThirdSwitch.Restricted := ⟨before⟩
         graphDefineTransfer before ThirdSwitch.Restricted.history event label proof.dag.roots.length
           (state.define event proof) (fun _ => ThirdSwitch.restricted_define_refines)
+      | .level5, .define event proof =>
+        let state : FourthSwitch.Restricted := ⟨before⟩
+        graphDefineTransfer before FourthSwitch.Restricted.history event label proof.dag.roots.length
+          (state.define event proof) (fun _ => FourthSwitch.restricted_define_refines)
 
 /-- The live 5,721 state is shared by both pinned streams. Try its literal
 next proof path before consuming the separately authenticated repair. -/
@@ -560,8 +569,10 @@ private def finishThirdSwitch (root : System.FilePath) (current : ModeledRestric
           out.flush
           return .ok successor
 
+private abbrev ModeledLevel5 := { state : FourthSwitch.Restricted // state.history.HasModel }
+
 private def finishFourthSwitch (root : System.FilePath) (current : ModeledLevel4)
-    (lines : Array String) (out : IO.FS.Stream) : IO (Except String ModeledState) := do
+    (lines : Array String) (out : IO.FS.Stream) : IO (Except String ModeledLevel5) := do
   let pins ← IO.ofExcept (Wire.readLevel5DefinitionPins (← IO.FS.lines (root / "level5-definitions.events")))
   let (header, path) ← IO.ofExcept (Wire.readStandaloneCommand lines[8097]!)
   let switch ← IO.ofExcept (← Wire.readStagedCommand root lines[8098]!)
@@ -603,16 +614,64 @@ private def finishFourthSwitch (root : System.FilePath) (current : ModeledLevel4
             (FourthSwitch.restricted_verify_refines controlAccepted)⟩
           out.putStrLn "restricted Level 5 nullary-lambda control: accepted with model preservation in a discarded state"
           out.flush
-          return .ok ⟨successor.val.history, successor.property⟩
+          return .ok successor
+
+private def finishLevel6Fidelity (root : System.FilePath) (current : ModeledLevel5)
+    (line : String) (out : IO.FS.Stream) : IO (Except String ModeledState) := do
+  let result ← do
+    match Wire.readStandaloneCommand line with
+    | .error reason => pure (.error reason)
+    | .ok (_, none) => pure (.error "missing Level 6 fidelity proof path")
+    | .ok (header, some path) =>
+      let input ← Wire.readStagedProofText root path
+      pure do
+        let (raw, proof) ← Wire.readLevel5Dag (← input) false
+        let command : FirstSwitch.RawCommand := ⟨header, some path, some raw⟩
+        verifyTransfer current.val.history FourthSwitch.level6Fidelity (eventTag header)
+          (current.val.verifyLevel6Fidelity command proof) fun _ accepted =>
+            FourthSwitch.restricted_verify_refines (FourthSwitch.level6_fidelity_refines accepted)
+  match result with
+  | .error reason => return .error s!"blocked 8556: {reason}"
+  | .ok verified =>
+    out.putStrLn s!"event 8556 {verified.label}"
+    out.flush
+    return .ok ⟨verified.range.finish, verified.range.preserves current.property⟩
+
+private def replayLevel5 (root : System.FilePath) (lines : Array String) (initial : ModeledLevel5)
+    (out : IO.FS.Stream) (parallel : Bool) : IO (Except String ModeledState) := do
+  let step := laterTransfer .level5 root
+  let bound := min lines.size 8555
+  let mut current : ModeledState := ⟨initial.val.history, initial.property⟩
+  let mut start := 8099
+  -- Each large proof runs on the live state after all workers in the preceding
+  -- span have joined. A later span can launch only after its isolated check.
+  for index in [8305, 8308] do
+    if index ≤ bound then
+      let result ← replayRanges root step lines current start (index - 1) out parallel
+      let .ok joined := result | return result
+      out.putStrLn s!"isolated event {index}: starting after preceding ranges joined"
+      out.flush
+      let started ← IO.monoMsNow
+      let result ← replaySerial step lines joined (index - 1) index out
+      let .ok checked := result | return result
+      out.putStrLn s!"isolated event {index}: checked in {(← IO.monoMsNow) - started} ms"
+      out.flush
+      current := checked
+      start := index
+  let result ← replayRanges root step lines current start bound out parallel
+  let .ok joined := result | return result
+  if lines.size == 8556 then
+    finishLevel6Fidelity root ⟨⟨joined.val⟩, joined.property⟩ lines[8555]! out
+  else return .ok joined
 
 private inductive SwitchTarget where
-  | first | level2Prefix | second | level3Prefix | third | level4Prefix | fourth
+  | first | level2Prefix | second | level3Prefix | third | level4Prefix | fourth | level5Prefix
 
 private def replayAfterSecond (root : System.FilePath) (state : ModeledRestricted)
     (lines : Array String) (target : SwitchTarget) (out : IO.FS.Stream) (parallel : Bool) :
     IO (Except String ModeledState) := do
   let bound := match target with
-    | .third | .level4Prefix | .fourth => 6821
+    | .third | .level4Prefix | .fourth | .level5Prefix => 6821
     | _ => lines.size
   let step := laterTransfer .level3 root
   let before : ModeledState := ⟨state.val.history, state.property⟩
@@ -625,17 +684,22 @@ private def replayAfterSecond (root : System.FilePath) (state : ModeledRestricte
   else pure (.ok throughFirst)
   let .ok final := result | return result
   match target with
-  | .third | .level4Prefix | .fourth =>
+  | .third | .level4Prefix | .fourth | .level5Prefix =>
     match ← finishThirdSwitch root ⟨⟨final.val⟩, final.property⟩ lines out with
     | .error reason => return .error reason
     | .ok installed =>
       let before : ModeledState := ⟨installed.val.history, installed.property⟩
       match target with
       | .third => return .ok before
-      | .fourth =>
+      | .fourth | .level5Prefix =>
         let result ← replayRanges root (laterTransfer .level4 root) lines before 6823 8097 out parallel
         let .ok next := result | return result
-        finishFourthSwitch root ⟨⟨next.val⟩, next.property⟩ lines out
+        match ← finishFourthSwitch root ⟨⟨next.val⟩, next.property⟩ lines out with
+        | .error reason => return .error reason
+        | .ok installed =>
+          match target with
+          | .level5Prefix => replayLevel5 root lines installed out parallel
+          | _ => return .ok ⟨installed.val.history, installed.property⟩
       | _ => replayRanges root (laterTransfer .level4 root) lines before 6823 lines.size out parallel
   | _ => return .ok final
 
@@ -655,6 +719,7 @@ private def replaySwitch (source root : System.FilePath) (target : SwitchTarget)
     | .third => lines.size = 6823
     | .level4Prefix => 6823 < lines.size && lines.size ≤ 8098
     | .fourth => lines.size = 8099
+    | .level5Prefix => 8099 < lines.size && lines.size ≤ 8556
   if !validCount then
     throw (IO.userError "expected the complete first switch and the requested source prefix")
   let out ← IO.getStdout
@@ -704,7 +769,7 @@ private def replaySwitch (source root : System.FilePath) (target : SwitchTarget)
       out.putStrLn "successor control: accepted by the modeled graph checker in a discarded state"
       out.flush
       let bound := match target with
-        | .second | .level3Prefix | .third | .level4Prefix | .fourth => 5656
+        | .second | .level3Prefix | .third | .level4Prefix | .fourth | .level5Prefix => 5656
         | _ => lines.size
       for i in [4612:bound] do
         match ← successorStep root current lines[i]! (i + 1) with
@@ -736,6 +801,7 @@ private def switchTarget : String → Option SwitchTarget
   | "--third-switch" => some .third
   | "--level5-prefix" => some .level4Prefix
   | "--fourth-switch" => some .fourth
+  | "--level6-prefix" => some .level5Prefix
   | _ => none
 
 public def main (args : List String) : IO UInt32 := do

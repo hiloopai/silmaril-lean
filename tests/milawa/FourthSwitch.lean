@@ -105,6 +105,16 @@ private def checkPins (lines : Array String) : Except String Unit := do
     match FourthSwitch.verifyFidelity state raw empty with
     | .error "expected the exact Level 5 fidelity VERIFY" => pure ()
     | _ => throw "altered Level 5 fidelity header or path was not rejected at the boundary"
+  let successor : FourthSwitch.Restricted := ⟨history⟩
+  for raw in ([⟨FourthSwitch.level6FidelityHeader, some "Proofs/other.proof", none⟩,
+      ⟨ThirdSwitch.level5FidelityHeader, some FourthSwitch.level6FidelityPath, none⟩] :
+      List FirstSwitch.RawCommand) do
+    match successor.verifyLevel6Fidelity raw empty with
+    | .error "expected the exact Level 6 fidelity VERIFY" => pure ()
+    | _ => throw "altered Level 6 fidelity header or path was not rejected at the boundary"
+  match Wire.level5DagStep successor 8557 (.application "SWITCH" [.symbol "LEVEL6.PROOFP"]) "" "" with
+  | .error "expected a Level 6 predecessor record" => pure ()
+  | _ => throw "the Level 5 predecessor driver crossed the fifth-switch boundary"
 
 private def checkNullaryWitness : Except String Unit := do
   let term := Term.lambdaApp [] Level4.trueTerm .nil
@@ -160,3 +170,5 @@ public def main (args : List String) : IO Unit := do
 #print axioms FourthSwitch.restricted_verify_refines
 #print axioms FourthSwitch.restricted_define_derivable
 #print axioms FourthSwitch.level6_fidelity_derivable
+#print axioms FourthSwitch.restricted_define_refines
+#print axioms FourthSwitch.level6_fidelity_refines

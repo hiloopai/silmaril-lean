@@ -81,7 +81,7 @@ private theorem wellFormed_of_derivable {ctx : Context} {f : Formula}
   obtain ⟨proof, checked, rfl⟩ := valid
   cases proof with
   | node method result premises extras =>
-    simp only [Appeal.check, checkStep, checkStepWithArity, Bool.and_eq_true] at checked
+    simp only [Appeal.check_node, checkStep, checkStepWithArity, Bool.and_eq_true] at checked
     exact checked.1.1
 
 private theorem composed_derivable {ctx : Context} {node : DagNode} {premises : List Formula}
