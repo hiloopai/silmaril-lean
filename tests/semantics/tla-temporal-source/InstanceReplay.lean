@@ -13,7 +13,7 @@ open Silmaril.Logic.Temporal.TLA Resolution DataElab Temporal Data.Tagged
 private meta abbrev interfaceConstant (i : Nat) : BindingId :=
   .declared ⟨"MemoryInterface", [.unit 1, .member i]⟩
 
-private def memInt : BindingId := .declared ⟨"MemoryInterface", [.unit 0, .member 0]⟩
+private meta abbrev memInt : BindingId := .declared ⟨"MemoryInterface", [.unit 0, .member 0]⟩
 private def visible : BindingId := .declared ⟨"Host", [.unit 0, .member 0]⟩
 
 private meta abbrev signature : ExternalSignature := fun id =>
@@ -47,33 +47,31 @@ private def memoryGraph (dir : System.FilePath) : IO CheckedRegistry := do
     IO.ofExcept (parse name text imports)
   IO.ofExcept (resolveGraph inputs root)
 
-run_cmd do
-  let some dir ← IO.getEnv "SILMARIL_TLA_MEMORY_FIXTURES"
-    | throwError "the pinned Memory fixture directory is required"
-  let registry ← memoryGraph dir
+private def checkedMemoryNext (registry : CheckedRegistry) : Except String
+    (ScopedExpr signature .collections) := do
   let id : BindingId := .declared ⟨"MemoryHost", [.unit 1]⟩
   let form ← ofExcept (selected registry id)
   let .flexQuant .exists mem (.flexQuant .exists ctl (.flexQuant .exists buf
       (.binary .and (.state _) (.alwaysBracket (.data next) observations)))) := form
-    | throwError "expected the original Memory.Spec hiding, initialization and bracketed next action"
+    | throw "expected the original Memory.Spec hiding, initialization and bracketed next action"
   let spec : Site := ⟨"Memory", [.unit 1, .body]⟩
   unless [mem, ctl, buf] == ([0, 1, 2].map fun i => .declared (spec.child (.binder i))) do
-    throwError "unexpected hidden coordinates in original Memory.Spec"
+    throw "unexpected hidden coordinates in original Memory.Spec"
   let .bounded _ (.quant .exists) _ (.logic .or (.logic .or
       (.junction .conjunction [_, request, _]) (.junction .conjunction [_, _, _, _, _]))
       (.junction .conjunction [_, _, _, _])) := next.term
-    | throwError "expected the original INext disjunction of Req, Do and Rsp"
+    | throw "expected the original INext disjunction of Req, Do and Rsp"
   let .bounded _ (.quant .exists) [(_, .setUnion _ (.recordSet _ read _) (.recordSet _ write _))] _ := request
-    | throwError "expected Req to use MReq's union as its bound"
+    | throw "expected Req to use MReq's union as its bound"
   let mreq : Site := ⟨"MemoryInterface", [.unit 2, .body]⟩
   unless [read, write] == [mreq.child (.operand 0), mreq.child (.operand 1)] do
-    throwError "unexpected record-set origins in Req's bound"
+    throw "unexpected record-set origins in Req's bound"
   let observed ← observations.mapM fun e => match e.term with
     | .flexible id => pure id
-    | _ => throwError "expected a flexible observation in original Memory.Spec"
+    | _ => throw "expected a flexible observation in original Memory.Spec"
   unless observed == [memInt, mem, ctl, buf] do
-    throwError "unexpected observation tuple in original Memory.Spec"
-  logInfo "Full original Memory.Spec lowered with IInit, INext and all three hidden variables"
+    throw "unexpected observation tuple in original Memory.Spec"
+  return next
 
 private def memorySlice (registry : CheckedRegistry) : Except String CheckedForm := do
   let id : BindingId := .declared ⟨"MemoryHost", [.unit 1]⟩
@@ -164,13 +162,17 @@ deriving instance ToExpr for BindingId
 deriving instance ToExpr for Logic
 deriving instance ToExpr for Surface.Junction
 deriving instance ToExpr for Surface.Quantifier
+deriving instance ToExpr for BinderMap
+deriving instance ToExpr for BinderPattern
+deriving instance ToExpr for Bounded
 
 -- Quote the production lowering so the kernel checks its behavior equations.
 -- Only the constructors used by the admitted source and controls are needed.
-private partial def quoteData (term : CheckedTerm) : MetaM Lean.Expr := do
+private partial def quoteData (term : CheckedTerm) : Elab.Term.TermElabM Lean.Expr := do
   let node := fun ctor fields => mkAppN (mkConst ctor)
     (#[mkConst ``signature, mkConst ``Fragment.collections] ++ fields)
   let type := node ``DataElab.Term #[]
+  let quoteTerms := fun items => do Meta.mkListLit type (← items.mapM quoteData)
   let proof ← Meta.mkEqRefl (mkConst ``Fragment.collections)
   match term with
   | .flexible id => return node ``Term.flexible #[toExpr id]
@@ -181,7 +183,15 @@ private partial def quoteData (term : CheckedTerm) : MetaM Lean.Expr := do
   | .prime site t => return node ``Term.prime #[toExpr site, ← quoteData t]
   | .eq neg l r => return node ``Term.eq #[toExpr neg, ← quoteData l, ← quoteData r]
   | .mem neg l r => return node ``Term.mem #[toExpr neg, ← quoteData l, ← quoteData r]
-  | .enum items => return node ``Term.enum #[← Meta.mkListLit type (← items.mapM quoteData)]
+  | .enum items => return node ``Term.enum #[← quoteTerms items]
+  | .logic op l r => return node ``Term.logic #[toExpr op, ← quoteData l, ← quoteData r]
+  | .junction kind items => return node ``Term.junction #[toExpr kind, ← quoteTerms items]
+  | .ite condition yes no => return node ``Term.ite #[← quoteData condition, ← quoteData yes, ← quoteData no]
+  | .bounded _ kind groups body =>
+    let groupType ← Meta.mkAppM ``Prod #[toTypeExpr (List BinderPattern), type]
+    let entries ← groups.mapM fun (patterns, domain) => do
+      Meta.mkAppM ``Prod.mk #[toExpr patterns, ← quoteData domain]
+    return node ``Term.bounded #[proof, toExpr kind, ← Meta.mkListLit groupType entries, ← quoteData body]
   | .setUnion _ l r => return node ``Term.setUnion #[proof, ← quoteData l, ← quoteData r]
   | .recordSet _ site fields =>
     let fieldType ← Meta.mkAppM ``Prod #[mkConst ``String, type]
@@ -191,22 +201,38 @@ private partial def quoteData (term : CheckedTerm) : MetaM Lean.Expr := do
   | .functionSet _ site l r => return node ``Term.functionSet #[proof, toExpr site, ← quoteData l, ← quoteData r]
   | .function _ site id slot bound body =>
     return node ``Term.function #[proof, toExpr site, toExpr id, toExpr slot, ← quoteData bound, ← quoteData body]
+  | .index _ fn key => return node ``Term.index #[proof, ← quoteData fn, ← quoteData key]
+  | .tuple _ items => return node ``Term.tuple #[proof, ← quoteTerms items]
+  | .except _ root clauses =>
+    let listType ← Meta.mkAppM ``List #[type]
+    let restType ← Meta.mkAppM ``Prod #[listType, type]
+    let clauseType ← Meta.mkAppM ``Prod #[mkConst ``Nat, restType]
+    let entries ← clauses.mapM fun (slot, keys, body) => do
+      let rest ← Meta.mkAppM ``Prod.mk #[← quoteTerms keys, ← quoteData body]
+      Meta.mkAppM ``Prod.mk #[toExpr slot, rest]
+    return node ``Term.except #[proof, ← quoteData root, ← Meta.mkListLit clauseType entries]
+  | .external id arity _ args =>
+    let key := toExpr id
+    let expected ← Meta.mkEq (mkApp (mkConst ``signature) key) (toExpr (some arity))
+    let admitted ← Elab.Term.elabTerm (← `(by
+      first | exact ite_eq_left (Or.inl rfl) | exact ite_eq_left (Or.inr rfl))) (some expected)
+    return node ``Term.external #[key, toExpr arity, admitted, ← quoteTerms args]
   | .choose slot none body =>
     let bound := mkApp (mkConst ``Option.none [0]) (node ``DataElab.Term #[])
     return node ``Term.choose #[toExpr slot, bound, ← quoteData body]
   | _ => throwError "unexpected replayed data term: {reprStr term}"
 
-private def quoteScoped (e : ScopedExpr signature .collections) : MetaM Lean.Expr :=
+private def quoteScoped (e : ScopedExpr signature .collections) : Elab.Term.TermElabM Lean.Expr :=
   do Meta.mkAppM ``ScopedExpr.mk #[← quoteData e.term, toExpr e.slots, ← Meta.mkEqRefl (toExpr true)]
 
-private partial def quotePredicate : Predicate signature .collections → MetaM Lean.Expr
+private partial def quotePredicate : Predicate signature .collections → Elab.Term.TermElabM Lean.Expr
   | .data e => do Meta.mkAppM ``Predicate.data #[← quoteScoped e]
   | .junction kind items => do
     let type := mkApp2 (mkConst ``Predicate) (mkConst ``signature) (mkConst ``Fragment.collections)
     Meta.mkAppM ``Predicate.junction #[toExpr kind, ← Meta.mkListLit type (← items.mapM quotePredicate)]
   | _ => throwError "unexpected replayed predicate"
 
-private partial def quoteForm : CheckedForm → MetaM Lean.Expr
+private partial def quoteForm : CheckedForm → Elab.Term.TermElabM Lean.Expr
   | .state p => do Meta.mkAppM ``Form.state #[← quotePredicate p]
   | .binary op p q => do Meta.mkAppM ``Form.binary #[toExpr op, ← quoteForm p, ← quoteForm q]
   | .junction kind items => do
@@ -225,6 +251,14 @@ private noncomputable def memoryInit : CheckedForm := by_elab
     | throwError "the pinned Memory fixture directory is required"
   let registry ← memoryGraph dir
   quoteForm (← Lean.ofExcept (memorySlice registry))
+
+private noncomputable def memoryNext : ScopedExpr signature .collections := by_elab
+  let some dir ← IO.getEnv "SILMARIL_TLA_MEMORY_FIXTURES"
+    | throwError "the pinned Memory fixture directory is required"
+  let registry ← memoryGraph dir
+  let next ← Lean.ofExcept (checkedMemoryNext registry)
+  Lean.logInfo "Full original Memory.Spec lowered with IInit, INext and all three hidden variables"
+  quoteScoped next
 
 private noncomputable def scopeControl : CheckedForm := by_elab
   quoteForm (← Lean.ofExcept (genericGraph >>= (selected · (.declared ⟨"Host", [.unit 2]⟩))))
@@ -307,6 +341,11 @@ private theorem union_scope_denotation (policy : Tagged.Policy) (invalid : Tagge
     interpretation, Booleans.holds_ofProp, Operations.collection, Operations.base,
     Tagged.Policy.collectionOperations, Tagged.Policy.operations, observeScope, extendState, visible]
 
+private def RequestSchema (addresses values : SetData.{0}) (request : V) : Prop :=
+  (SetData.recordSet [("op", SetData.enum [.string "Rd"]), ("adr", addresses)]).mem request ∨
+  (SetData.recordSet [("op", SetData.enum [.string "Wr"]),
+    ("adr", addresses), ("val", values)]).mem request
+
 private theorem memory_request_mem (policy : Tagged.Policy) (invalid : Tagged.CollectionPolicy)
     (external : ExternalInterpretation V signature) (v : Valuation V) (witnesses : Nat → V)
     (target : State V) (request : V) (addresses values : SetData.{0})
@@ -314,10 +353,8 @@ private theorem memory_request_mem (policy : Tagged.Policy) (invalid : Tagged.Co
     (val : v.rigid (interfaceConstant 5) = .set values) :
     request.mem (memoryRequest.eval (policy.collectionOperations invalid) policy.booleans
       external v witnesses target) ↔
-    (SetData.recordSet [("op", SetData.enum [.string "Rd"]), ("adr", addresses)]).mem request ∨
-    (SetData.recordSet [("op", SetData.enum [.string "Wr"]),
-      ("adr", addresses), ("val", values)]).mem request := by
-  simp [memoryRequest, Term.eval, Term.evalFields, Term.evalList, Operations.collection,
+    RequestSchema addresses values request := by
+  simp [RequestSchema, memoryRequest, Term.eval, Term.evalFields, Term.evalList, Operations.collection,
     Tagged.Policy.collectionOperations, Tagged.Policy.operations,
     Value.recordSet, Value.checkRecordSetFields, Value.decodeRecordSetBounds, Except.map, adr, val]
 
@@ -365,10 +402,223 @@ private theorem memory_init_denotation (policy : Tagged.Policy) (invalid : Tagge
     Tagged.Policy.collectionOperations, Tagged.Policy.operations, Operations.collection,
     memInt, withWitness]
 
+private structure MemoryBranches (sig : ExternalSignature) where
+  processorSlot : Nat
+  req : Term sig .collections
+  doStep : Term sig .collections
+  rsp : Term sig .collections
+
+private def splitMemoryNext {sig : ExternalSignature} : Term sig .collections → Option (MemoryBranches sig)
+  | .bounded _ (.quant .exists) [([.name slot], _)] (.logic .or (.logic .or req step) rsp) =>
+    some ⟨slot, req, step, rsp⟩
+  | _ => none
+
+private noncomputable def memoryBranches : MemoryBranches signature :=
+  (splitMemoryNext memoryNext.term).get (by rfl)
+
+private def memoryCoordinate (i : Nat) : BindingId := .declared ⟨"Memory", [.unit 1, .body, .binder i]⟩
+
+private noncomputable def interfaceCall (external : ExternalInterpretation V signature) (i : Nat)
+    (admitted : signature (interfaceConstant i) = some 4) (p data current next : V) : V :=
+  (external (interfaceConstant i) 4 admitted).apply [p, data, current, next]
+
+private noncomputable abbrev send (external : ExternalInterpretation V signature) :=
+  interfaceCall external 0 (ite_eq_left (Or.inl rfl))
+private noncomputable abbrev reply (external : ExternalInterpretation V signature) :=
+  interfaceCall external 1 (ite_eq_left (Or.inr rfl))
+
+private def BooleanInterface (policy : Tagged.Policy) (call : V → V → V → V → V) : Prop :=
+  ∀ p data current next, policy.booleans.IsBoolean (call p data current next)
+
+private noncomputable def reqStep (policy : Tagged.Policy) (external : ExternalInterpretation V signature)
+    (addresses values : SetData.{0}) (s t : S) (p : V) : Prop :=
+  let apply := Value.apply policy.numeric
+  let update := Value.update policy.numeric
+  let mem := memoryCoordinate 0
+  let ctl := memoryCoordinate 1
+  let buf := memoryCoordinate 2
+  apply (s ctl) p = .string "rdy" ∧
+    (∃ request, RequestSchema addresses values request ∧
+      (send external p request (s memInt) (t memInt)).isTrue ∧
+      t buf = update (s buf) p request ∧
+      t ctl = update (s ctl) p (.string "busy")) ∧
+    t mem = s mem
+
+open Classical in
+private noncomputable def doStep (policy : Tagged.Policy) (ρ : RigidEnv V) (s t : S) (p : V) : Prop :=
+  let apply := Value.apply policy.numeric
+  let update := Value.update policy.numeric
+  let mem := memoryCoordinate 0
+  let ctl := memoryCoordinate 1
+  let buf := memoryCoordinate 2
+  let request := apply (s buf) p
+  let address := apply request (.string "adr")
+  let write := apply request (.string "op") = .string "Wr"
+  let noVal := policy.choice.choose (fun v => ¬v.mem (ρ (interfaceConstant 5)))
+  apply (s ctl) p = .string "busy" ∧
+    t mem = (if write then update (s mem) address (apply request (.string "val")) else s mem) ∧
+    t buf = update (s buf) p (if write then noVal else apply (s mem) address) ∧
+    t ctl = update (s ctl) p (.string "done") ∧
+    t memInt = s memInt
+
+private noncomputable def rspStep (policy : Tagged.Policy) (external : ExternalInterpretation V signature)
+    (s t : S) (p : V) : Prop :=
+  let apply := Value.apply policy.numeric
+  let mem := memoryCoordinate 0
+  let ctl := memoryCoordinate 1
+  let buf := memoryCoordinate 2
+  apply (s ctl) p = .string "done" ∧
+    (reply external p (apply (s buf) p) (s memInt) (t memInt)).isTrue ∧
+    t ctl = Value.update policy.numeric (s ctl) p (.string "rdy") ∧
+    Value.tuple [t mem, t buf] = Value.tuple [s mem, s buf]
+
+open Classical in
+private theorem conjunction_value (B : Booleans V) (values : List V)
+    (h : ∀ v ∈ values, B.IsBoolean v) :
+    (if B.falseValue ∈ values then B.falseValue
+      else if ∀ v ∈ values, B.IsBoolean v then B.trueValue
+      else B.invalid (.junction .conjunction) values) = B.ofProp (∀ v ∈ values, B.holds v) := by
+  have allHolds : (∀ v ∈ values, B.holds v) ↔ B.falseValue ∉ values := by
+    constructor
+    · exact fun holds bad => B.not_holds_false (holds _ bad)
+    · intro noFalse v hv
+      rcases h v hv with rfl | rfl
+      · exact B.holds_true
+      · exact (noFalse hv).elim
+  by_cases bad : B.falseValue ∈ values
+  · simp [Booleans.ofProp, allHolds, bad]
+  · rw [ite_eq_right bad, ite_eq_left h]
+    simp [Booleans.ofProp, allHolds, bad]
+
+private theorem or_ofProp (B : Booleans V) (p q : Prop) :
+    Logic.or.eval B (B.ofProp p) (B.ofProp q) = B.ofProp (p ∨ q) := by
+  classical
+  have distinct : B.falseValue ≠ B.trueValue := fun h => B.not_holds_false (h ▸ B.holds_true)
+  by_cases hp : p <;> by_cases hq : q <;>
+    simp [Logic.eval, Logic.holds, Booleans.IsBoolean, Booleans.ofProp, hp, hq, distinct, B.not_holds_false]
+
+private theorem quantify_name (ops : CollectionOperations V) (p : (Nat → V) → Prop)
+    (slot : Nat) (domain : V) (witnesses : Nat → V) :
+    Bounded.quantify ops .exists p (Bounded.axes [([.name slot], domain)]) witnesses ↔
+      ∃ x, ops.mem x domain ∧ p (withWitness witnesses slot x) := by
+  simp [Bounded.axes, Bounded.quantify, BinderPattern.bind]
+
+private theorem eval_conjunction (ops : CollectionOperations V) (B : Booleans V)
+    (external : ExternalInterpretation V signature) (v : Valuation V) (w : Nat → V) (t : S)
+    (items : List CheckedTerm)
+    (h : ∀ value ∈ Term.evalList ops B external v items w t, B.IsBoolean value) :
+    Term.eval ops B external v (.junction .conjunction items) w t =
+      B.ofProp (∀ value ∈ Term.evalList ops B external v items w t, B.holds value) :=
+  conjunction_value B _ h
+
+private theorem eval_exists_name (ops : CollectionOperations V) (B : Booleans V)
+    (external : ExternalInterpretation V signature) (v : Valuation V) (w : Nat → V) (t : S)
+    (slot : Nat) (bound body : CheckedTerm) :
+    Term.eval ops B external v (.bounded rfl (.quant .exists) [([.name slot], bound)] body) w t =
+      B.ofProp (∃ x, ops.mem x (bound.eval ops B external v w t) ∧
+        B.holds (body.eval ops B external v (withWitness w slot x) t)) := by
+  simp only [Term.eval, Term.evalBounds, Operations.collection, cast_eq, quantify_name]
+
+private noncomputable def evalMemory (policy : Tagged.Policy) (invalid : Tagged.CollectionPolicy)
+    (external : ExternalInterpretation V signature) (ρ : RigidEnv V) (s t : S)
+    (witnesses : Nat → V) (term : CheckedTerm) : V :=
+  term.eval (policy.collectionOperations invalid) policy.booleans external ⟨ρ, s⟩ witnesses t
+
+private theorem memory_do_denotation (policy : Tagged.Policy) (invalid : Tagged.CollectionPolicy)
+    (external : ExternalInterpretation V signature) (ρ : RigidEnv V) (s t : S)
+    (witnesses : Nat → V) (p : V) :
+    evalMemory policy invalid external ρ s t (withWitness witnesses memoryBranches.processorSlot p)
+      memoryBranches.doStep = policy.booleans.ofProp (doStep policy ρ s t p) := by
+  classical
+  simp only [evalMemory, memoryBranches, splitMemoryNext, memoryNext, Option.get,
+    Term.eval, Term.evalList, Term.evalClauses, withWitness,
+    Bool.false_eq_true, ite_false, ite_true]
+  erw [conjunction_value]
+  · simp [doStep, Booleans.holds_ofProp, Operations.base, Operations.collection,
+      Tagged.Policy.collectionOperations, Tagged.Policy.operations, memoryCoordinate,
+      Value.updateClauses, Value.updatePath, Booleans.isBoolean_ofProp]
+    rfl
+  · simp [Booleans.isBoolean_ofProp]
+
+private theorem memory_rsp_denotation (policy : Tagged.Policy) (invalid : Tagged.CollectionPolicy)
+    (external : ExternalInterpretation V signature) (ρ : RigidEnv V) (s t : S)
+    (witnesses : Nat → V) (p : V) (replyBoolean : BooleanInterface policy (reply external)) :
+    evalMemory policy invalid external ρ s t (withWitness witnesses memoryBranches.processorSlot p)
+      memoryBranches.rsp = policy.booleans.ofProp (rspStep policy external s t p) := by
+  simp only [evalMemory, memoryBranches, splitMemoryNext, memoryNext, Option.get,
+    Term.eval, Term.evalList, Term.evalClauses, withWitness,
+    Bool.false_eq_true, ite_false, ite_true]
+  erw [conjunction_value]
+  · simp [rspStep, Booleans.holds_ofProp, Operations.collection, Tagged.Policy.collectionOperations,
+      memoryCoordinate, Value.updateClauses, Value.updatePath]
+    rfl
+  · simp [Booleans.isBoolean_ofProp]
+    exact replyBoolean _ _ _ _
+
+private theorem memory_req_denotation (policy : Tagged.Policy) (invalid : Tagged.CollectionPolicy)
+    (external : ExternalInterpretation V signature) (ρ : RigidEnv V) (s t : S)
+    (witnesses : Nat → V) (p : V) (addresses values : SetData.{0})
+    (adr : ρ (interfaceConstant 4) = .set addresses) (val : ρ (interfaceConstant 5) = .set values)
+    (sendBoolean : BooleanInterface policy (send external)) :
+    evalMemory policy invalid external ρ s t (withWitness witnesses memoryBranches.processorSlot p)
+      memoryBranches.req = policy.booleans.ofProp (reqStep policy external addresses values s t p) := by
+  simp only [evalMemory, memoryBranches, splitMemoryNext, memoryNext, Option.get]
+  rw [eval_conjunction]
+  · simp only [Term.evalList, eval_exists_name, List.forall_mem_cons, List.not_mem_nil,
+      false_implies, Booleans.holds_ofProp]
+    unfold reqStep
+    congr 1
+    apply propext
+    refine and_congr ?_ (and_congr (exists_congr fun request => and_congr ?_ ?_) ?_)
+    · simp [Term.eval, withWitness, Booleans.holds_ofProp, Operations.collection,
+        Tagged.Policy.collectionOperations, memoryCoordinate]
+    · exact memory_request_mem policy invalid external ⟨ρ, s⟩ _ t request addresses values adr val
+    · rw [eval_conjunction]
+      · simp [Term.evalList, Term.eval, Term.evalClauses, withWitness, Booleans.holds_ofProp,
+          Operations.collection, Tagged.Policy.collectionOperations, Value.updateClauses,
+          Value.updatePath, memoryCoordinate]
+        exact fun _ _ => Iff.rfl
+      · simp [Term.evalList, Term.eval, withWitness, Booleans.isBoolean_ofProp]
+        exact sendBoolean _ _ _ _
+    · simp [Term.eval, Booleans.holds_ofProp, memoryCoordinate]
+  · simp [Term.evalList, Term.eval, Booleans.isBoolean_ofProp]
+
+private theorem memory_next_denotation (policy : Tagged.Policy) (invalid : Tagged.CollectionPolicy)
+    (external : ExternalInterpretation V signature) (ρ : RigidEnv V) (s t : S)
+    (processes addresses values : SetData.{0}) (proc : ρ (interfaceConstant 3) = .set processes)
+    (adr : ρ (interfaceConstant 4) = .set addresses) (val : ρ (interfaceConstant 5) = .set values)
+    (sendBoolean : BooleanInterface policy (send external))
+    (replyBoolean : BooleanInterface policy (reply external)) :
+    (Predicate.data memoryNext).toAction (interpretation policy invalid external) ρ s t ↔
+      ∃ p, processes.mem p ∧
+        (reqStep policy external addresses values s t p ∨ doStep policy ρ s t p ∨ rspStep policy external s t p) := by
+  let witnesses : Nat → V := fun _ => .set (SetData.enum [])
+  change policy.booleans.holds (evalMemory policy invalid external ρ s t witnesses memoryNext.term) ↔ _
+  have shape : memoryNext.term = .bounded rfl (.quant .exists)
+      [([.name memoryBranches.processorSlot], .rigid (interfaceConstant 3))]
+      (.logic .or (.logic .or memoryBranches.req memoryBranches.doStep) memoryBranches.rsp) := rfl
+  rw [shape]
+  unfold evalMemory
+  rw [eval_exists_name, Booleans.holds_ofProp]
+  simp only [Term.eval, Tagged.Policy.collectionOperations, Tagged.Policy.operations, proc, Value.mem_set]
+  apply exists_congr
+  intro p
+  apply and_congr_right
+  intro _
+  let w := withWitness witnesses memoryBranches.processorSlot p
+  let eval := evalMemory policy invalid external ρ s t w
+  change policy.booleans.holds (Logic.or.eval policy.booleans
+    (Logic.or.eval policy.booleans (eval memoryBranches.req) (eval memoryBranches.doStep))
+    (eval memoryBranches.rsp)) ↔ _
+  simp only [eval, w, memory_req_denotation policy invalid external ρ s t witnesses p addresses values adr val
+    sendBoolean, memory_do_denotation, memory_rsp_denotation policy invalid external ρ s t witnesses p replyBoolean,
+    or_ofProp, Booleans.holds_ofProp, or_assoc]
+
 open Lean in
 run_cmd do
   let declarations := [``scope_denotation, ``scalar_denotation, ``union_scope_denotation,
-    ``memory_init_denotation, ``memory_request_mem, ``lowerFormula, ``SetData.mem_union,
+    ``memory_init_denotation, ``memory_request_mem, ``memory_req_denotation, ``memory_do_denotation,
+    ``memory_rsp_denotation, ``memory_next_denotation, ``Booleans.isBoolean_ofProp, ``lowerFormula, ``SetData.mem_union,
     ``Tagged.Policy.setUnion_set, ``Tagged.Policy.setUnion_of_asSet_none]
   let allowed := [``propext, ``Classical.choice, ``Quot.sound]
   for name in declarations do

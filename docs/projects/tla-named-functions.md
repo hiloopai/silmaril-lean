@@ -144,7 +144,12 @@ The Memory gate checks full lowering through `LM!Spec` and
 arbitrary tagged behaviors with all three original `\EE` binders and the
 visible `memInt` read. With set-valued `Adr` and `Val`, it also proves that
 membership in the original `MemoryInterface.MReq` at unit 2 is membership in
-either the read record set or the write record set.
+either the read record set or the write record set. The `Req` equation uses
+that schema and passes the current and next `memInt` to the captured `Send`.
+`Do` checks the write tag on the current buffered request and reads current
+memory in the other arm. `Rsp` passes the current buffer entry and both
+`memInt` endpoints to the captured `Reply`. The `INext` equation combines
+these branches under the original `Proc` bound.
 [Memory replay and equations](../../tests/semantics/tla-temporal-source/InstanceReplay.lean)
 
 The selected state certificate covers `vmem`. Primed or action-level uses,
