@@ -35,25 +35,29 @@ private theorem base_body_wire {limits : Stream.Limits} {input : KBytes} {fields
   cases delta with
   | true => contradiction
   | false =>
-    simp only [readBaseBody, Bool.false_eq_true, ite_false] at success
+    simp only [readBaseBody, readBaseBodyWith, Bool.false_eq_true, ite_false] at success
     split at success
     · contradiction
     rename_i entryBound
     split at success
     · contradiction
     rename_i workBound
-    obtain ⟨column, decoded, exactBase⟩ := bind_ok success
-    cases exactBase
-    exact ⟨declared, fresh, size, message, column, wire, kind,
-      Stream.Internal.column_wire wf (mapError_ok decoded), rfl,
-      Nat.le_of_not_gt entryBound, rfl, Nat.le_of_not_gt workBound, rfl⟩
+    cases decoded : Stream.Internal.readColumn limits input (cursor.offset + 8 + size) message
+        Stream.Internal.valueField with
+    | error cause => simp [decoded, Except.map, Except.mapError, Bind.bind, Except.bind] at success
+    | ok column =>
+      simp [decoded, Except.map, Except.mapError, Bind.bind, Except.bind, Pure.pure, Except.pure] at success
+      subst base
+      exact ⟨declared, fresh, size, message, column, wire, kind,
+        Stream.Internal.column_wire wf decoded, rfl,
+        Nat.le_of_not_gt entryBound, rfl, Nat.le_of_not_gt workBound, rfl⟩
 
 private theorem next_base_wire {limits : Stream.Limits} {input : KBytes}
     {fields : List Dictionary.Field} {seen : Bases} {missing entries : Nat} {cursor : Cursor}
     {base : BaseStep} (wf : input.wf = true)
     (success : nextBase limits input fields seen missing entries cursor = .ok base) :
     BaseWire limits input fields seen cursor entries base := by
-  unfold nextBase at success
+  unfold nextBase nextBaseWith at success
   split at success
   · contradiction
   obtain ⟨result, read, success⟩ := bind_ok success
@@ -65,16 +69,15 @@ private theorem next_base_wire {limits : Stream.Limits} {input : KBytes}
     | record => simp [kind, throw] at success
     | dictionary id delta =>
       simp only [kind] at success
-      cases declared : fields.any (fun field => field.id == id) with
-      | false => simp [declared] at success
-      | true =>
+      cases declared : fields.find? (fun field => field.id == id) with
+      | none => simp [declared, throw] at success
+      | some field =>
         cases fresh : seen.lookup id with
         | some previous => simp [declared, fresh] at success
         | none =>
-          simp only [declared, Bool.not_true, Bool.false_eq_true, ite_false, fresh,
-            Option.isSome_none] at success
+          simp only [declared, fresh, Option.isSome_none, Bool.false_eq_true, ite_false] at success
           exact base_body_wire wf (Stream.Internal.next_wire wf (mapError_ok read))
-            kind (by simpa using declared) fresh success
+            kind ⟨field, List.mem_of_find?_eq_some declared, beq_iff_eq.mp (List.find?_some (p := fun field : Dictionary.Field => field.id == id) declared)⟩ fresh success
 
 theorem bases_wire {limits : Stream.Limits} {input : KBytes} {fields : List Dictionary.Field}
     (wf : input.wf = true) (fuel entries : Nat) (cursor : Cursor) (seen : Bases) :
@@ -83,7 +86,7 @@ theorem bases_wire {limits : Stream.Limits} {input : KBytes} {fields : List Dict
   cases fuel with
   | zero => exact .complete
   | succ more =>
-    rw [readBases]
+    rw [readBases, readBasesWith]
     cases next : nextBase limits input fields seen (more + 1) entries cursor with
     | error cause => exact .failed next
     | ok base =>
@@ -193,8 +196,8 @@ theorem eos_wire {limits : Stream.Limits} {input : KBytes} {offset : Nat}
     obtain ⟨_, _, success⟩ := bind_ok success
     simp [Pure.pure, Except.pure] at success
 
-theorem next_record_frame_wire {limits : Stream.Limits} {input : KBytes}
-    {bases : Bases} {fuel : Nat} {cursor : Cursor} {result : Option (Nat × BatchMessage)}
+theorem next_record_frame_wire {α : Type} {limits : Stream.Limits} {input : KBytes}
+    {bases : List (Int × α)} {fuel : Nat} {cursor : Cursor} {result : Option (Nat × BatchMessage)}
     (wf : input.wf = true) (success : nextRecordFrame limits input bases fuel cursor = .ok result) :
     match result with
     | none => EnvelopeWire limits.ipc input.toList cursor.offset .eos

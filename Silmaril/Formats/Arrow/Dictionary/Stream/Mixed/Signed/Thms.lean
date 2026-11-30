@@ -21,6 +21,12 @@ theorem index_cell_wire {width : IndexWidth} {bitmap data : KBytes} {row : Nat} 
     IndexCellWire width bitmap data row index :=
   Proofs.Formats.Arrow.Dictionary.Stream.Mixed.Signed.index_cell_wire success
 
+theorem index_column_wire_with {signed : Bool} {width : IndexWidth} {node : FieldNode}
+    {bitmap data : KBytes} {indices : Indices}
+    (success : readIndicesWith signed width node bitmap data = .ok indices) :
+    IndexColumnWireWith signed width node bitmap data indices :=
+  Proofs.Formats.Arrow.Dictionary.Stream.Mixed.Signed.index_column_wire success
+
 theorem index_column_wire {width : IndexWidth} {node : FieldNode} {bitmap data : KBytes}
     {indices : Indices} (success : readIndices width node bitmap data = .ok indices) :
     IndexColumnWire width node bitmap data indices :=
@@ -55,7 +61,7 @@ theorem expandCell_above {base : Array (Option String)} {row : Nat} {index : Int
   simp [expandCell, nonnegative, Array.getElem?_eq_none above]
 
 /-- Expansion is exact over signed indices and retains both kinds of null. -/
-theorem expand_reference (base : DictionaryValues) (indices : Indices) (row : Nat) :
+theorem expand_reference {α : Type} (base : List (Option α)) (indices : Indices) (row : Nat) :
     (expandFrom base.toArray row indices).toOption = referenceExpand base indices :=
   Proofs.Formats.Arrow.Dictionary.Stream.Mixed.Signed.expand_reference base indices row
 

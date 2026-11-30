@@ -1,0 +1,46 @@
+# Arrow IPC V5 mixed dictionary values
+
+`Dictionary.Stream.Mixed.Values.read` reads little-endian, uncompressed V5
+streams with one full base per distinct dictionary ID, followed by ordered
+records and exact EOS. A flat schema can combine Utf8 and signed Int32
+dictionary values and can include plain Utf8 and signed Int32 fields. Dictionary
+indices use their declared signed or unsigned 8-, 16-, 32-, or 64-bit slots. An
+omitted index type defaults to signed Int32. The reader refuses other value
+types, nested fields, compression, deltas and replacement.
+
+The schema ID selects the base layout. Utf8 uses validity, offsets and data,
+while Int32 uses validity and little-endian signed values. Record indices always
+use validity and width-sized data. Bases may arrive in either order. The reader
+retains their arrival order and uses schema order for record columns. The
+existing wire, metadata, body, field, entry, row, frame and work limits apply
+across the stream.
+
+The [Arrow dictionary layout](https://arrow.apache.org/docs/format/Columnar.html#dictionary-encoded-layout)
+allows null dictionary cells and defines the dictionary array's null count
+from its index validity. Field requiredness therefore constrains the index.
+A null index and a live index selecting a null cell both expand to null. The
+observation keeps the original optional integer alongside the expanded cell
+so the two cases remain distinguishable. In PyArrow 26.0.1, the pinned numeric
+column reports one null index in `null_count` and two nulls in `is_null()`.
+A required Utf8 dictionary column in the same batch has zero null indices and
+two selections of a null base cell.
+
+`read_wire` relates the completed prefix to the original schema, bases and
+record frames. `TraceWire.base_uses_schema` identifies each base's checked
+body and buffers. `ColumnsWire.field_at` selects a record column's original
+buffer span in schema order. Its dictionary clause combines the width-aware
+index slot law with reference expansion against the exact tagged base found
+by ID. `TraceWire.dictionary_cells_typed` establishes the declared type of
+every live expansion. `Internal.decode_first_field_failure` certifies the
+preceding field decodes in the failed record. The trace retains the completed
+batches and reports the failed frame's absolute offset and post-schema ordinal.
+
+`mixed-dictionary-values.arrows` is independently emitted and read by
+PyArrow 26.0.1. It covers both signed Int32 endpoints, a numeric null dictionary
+cell, a null index, required indices selecting a null Utf8 cell, and two
+interleaved batches. The synthetic controls shorten a Utf8 buffer vector to a
+fixed-width layout and make a live numeric index out of range in the second
+record. The native suite also relocates the complete base frames and routes
+a complete Utf8 base to the Int32 ID to test schema-directed dispatch.
+The fixture and its generation command are recorded with the
+[other dictionary fixture hashes](../../scripts/arrow-ipc-dictionary/SHA256SUMS).

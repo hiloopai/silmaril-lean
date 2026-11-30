@@ -643,16 +643,15 @@ private def signedId (bytes : KBytes) (value : Table) : Except Error Int := do
   let word ← scalar bytes value 0 8
   return if word < 2^63 then Int.ofNat word else (Int.ofNat word) - 2^64
 
-private def dictionaryFieldWith {α : Type} (bytes : KBytes) (pos : Nat)
-    (indexType : Table → Except Error α) (defaultIndex : α) : Except Error (Field × α) := do
+private def dictionaryFieldOf {α β : Type} (bytes : KBytes) (pos : Nat)
+    (valueType : Nat → KBytes → Table → Except Error β) (indexType : Table → Except Error α)
+    (defaultIndex : α) : Except Error (Field × β × α) := do
   let value ← table bytes pos
   tableShape value 7
   let name ← string bytes value 0
   let nullable ← bool bytes value 1
   let tag ← scalar bytes value 2 1
-  if tag ≠ 5 then throw (.unsupported (.fieldType tag))
-  let payload ← table bytes (← require (← reference bytes value 3))
-  tableShape payload 0
+  let kind ← valueType tag bytes value
   let some dictPos ← reference bytes value 4 | throw (.unsupported .dictionary)
   let dict ← table bytes dictPos
   tableShape dict 4
@@ -664,7 +663,14 @@ private def dictionaryFieldWith {α : Type} (bytes : KBytes) (pos : Nat)
   if (← scalar bytes dict 3 2) ≠ 0 then throw (.unsupported .dictionary)
   emptyVector bytes value 5 4 4 .nested
   emptyVector bytes value 6 4 4 .customMetadata
-  return (⟨name, nullable, id, ordered⟩, index)
+  return (⟨name, nullable, id, ordered⟩, kind, index)
+
+private def dictionaryFieldWith {α : Type} (bytes : KBytes) (pos : Nat)
+    (indexType : Table → Except Error α) (defaultIndex : α) : Except Error (Field × α) :=
+  (dictionaryFieldOf bytes pos (fun tag bytes value => do
+    if tag ≠ 5 then throw (.unsupported (.fieldType tag))
+    tableShape (← table bytes (← require (← reference bytes value 3))) 0)
+    indexType defaultIndex).map fun (field, _, index) => (field, index)
 
 private def dictionaryField (bytes : KBytes) (pos : Nat) : Except Error Field :=
   (dictionaryFieldWith bytes pos (fun index => checkSignedInteger bytes index 32) ()).map Prod.fst
@@ -764,20 +770,23 @@ private def mixedFieldWith {α β : Type} (bytes : KBytes) (pos : Nat)
     fieldWith bytes pos plainType plain
 
 private def mixedSchemaWith {β : Type} (limits : Limits) (bytes : KBytes) (payload : Table)
-    (parseField : Nat → Except Error β) (dictionary? : β → Option Field) : Except Error (List β) := do
+    (parseField : Nat → Except Error β) (dictionary? : β → Option Field)
+    (requirePlain : Bool := true) : Except Error (List β) := do
   let (_, fields) ← schemaWith limits bytes payload
     (fun endian => if endian = 0 then .ok () else .error (.unsupported (.endianness endian)))
     parseField
   let dictionaries := fields.filterMap dictionary?
-  if dictionaries.isEmpty || dictionaries.length == fields.length then throw (.unsupported .dictionary)
+  if dictionaries.isEmpty || (requirePlain && dictionaries.length == fields.length) then
+    throw (.unsupported .dictionary)
   return fields
 
 private def readMixedFieldsWith {β : Type} (limits : Limits) (bytes : KBytes)
-    (parseField : Nat → Except Error β) (dictionary? : β → Option Field) : Except Error (List β) := do
+    (parseField : Nat → Except Error β) (dictionary? : β → Option Field)
+    (requirePlain : Bool := true) : Except Error (List β) := do
   let (tag, payload, bodyLength) ← messageParts limits bytes
   if tag ≠ 1 then throw (.unsupported (.messageKind tag))
   if bodyLength ≠ 0 then throw (.malformed .bodyLength)
-  mixedSchemaWith limits bytes payload parseField dictionary?
+  mixedSchemaWith limits bytes payload parseField dictionary? requirePlain
 
 /-- Read a bodyless V5 Schema containing both flat dictionary Utf8 fields
 and ordinary signed Int32 fields, in their original order. -/
@@ -867,6 +876,27 @@ dictionary index type defaults to signed Int32. -/
 public def readIntegerMixedFields (limits : Limits) (bytes : KBytes) :
     Except Error (List IntegerMixedField) :=
   readMixedFieldsWith limits bytes (integerMixedField bytes) IntegerMixedField.dictionary?
+
+/-- A flat field with its dictionary value type independent of the index type. -/
+public inductive MixedValueField where
+  | plain (field : Arrow.Field)
+  | dictionary (field : Dictionary.Field) (valueType : Arrow.FieldType) (indexType : DictionaryIndexType)
+  deriving DecidableEq, Repr
+
+public def MixedValueField.dictionary? : MixedValueField → Option Dictionary.Field
+  | .plain _ => none
+  | .dictionary field .. => some field
+
+private def mixedValueField (bytes : KBytes) (pos : Nat) : Except Error MixedValueField :=
+  mixedFieldWith bytes pos (primitiveFieldType bytes) (fun name nullable kind => .plain ⟨name, nullable, kind⟩)
+    (fun pos => (dictionaryFieldOf bytes pos (fun tag bytes value => do
+      primitiveFieldType bytes tag (← table bytes (← require (← reference bytes value 3))))
+      (dictionaryIndexType bytes) ⟨.i32, true⟩).map fun (field, kind, index) => .dictionary field kind index)
+
+/-- Read the bodyless V5 schema for the flat Utf8/Int32 dictionary-value profile. -/
+public def readMixedValueFields (limits : Limits) (bytes : KBytes) :
+    Except Error (List MixedValueField) :=
+  readMixedFieldsWith limits bytes (mixedValueField bytes) MixedValueField.dictionary? false
 
 public structure MixedFileFooter where
   fields : List MixedFlatField

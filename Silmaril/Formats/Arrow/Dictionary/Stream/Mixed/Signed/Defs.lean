@@ -124,14 +124,14 @@ def IndexColumnWireWith (signed : Bool) (width : IndexWidth) (node : FieldNode) 
 
 def IndexColumnWire := IndexColumnWireWith true
 
-def referenceCell (base : DictionaryValues) : Option Int → Option (Option String)
+def referenceCell {α : Type} (base : List (Option α)) : Option Int → Option (Option α)
   | none => some none
   | some index => if index < 0 then none else base[index.toNat]?
 
-def referenceExpand (base : DictionaryValues) (indices : Indices) : Option DictionaryValues :=
+def referenceExpand {α : Type} (base : List (Option α)) (indices : Indices) : Option (List (Option α)) :=
   indices.mapM (referenceCell base)
 
-def expandCell (base : Array (Option String)) (row : Nat) : Option Int → Except IndexError (Option String)
+def expandCell {α : Type} (base : Array (Option α)) (row : Nat) : Option Int → Except IndexError (Option α)
   | none => .ok none
   | some index =>
     if index < 0 then .error (.negative row index)
@@ -140,8 +140,8 @@ def expandCell (base : Array (Option String)) (row : Nat) : Option Int → Excep
       | none => .error (.outOfBounds row index.toNat base.size)
       | some value => .ok value
 
-def expandFrom (base : Array (Option String)) (row : Nat) (indices : Indices) :
-    Except IndexError DictionaryValues :=
+def expandFrom {α : Type} (base : Array (Option α)) (row : Nat) (indices : Indices) :
+    Except IndexError (List (Option α)) :=
   (indices.zipIdx row).mapM fun (index, position) => expandCell base position index
 
 def ColumnWireFor (indexWire : IndexWidth → FieldNode → KBytes → KBytes → Indices → Prop)
@@ -248,9 +248,9 @@ def readColumnsWith {bases : Many.Bases} {α : Type} (resolve : α → Binding b
 
 def readColumns {bases : Many.Bases} := readColumnsWith (fun binding : Binding bases => (binding, true))
 
-def decodeRecordWith (limits : Stream.Limits) (input : KBytes) (start : Nat)
-    (fields : List Arrow.Field) (read : KBytes → List FieldNode → List Buffer → Except Error Batch)
-    (message : BatchMessage) : Except Error Batch := do
+def decodeRecordWith {α : Type} (limits : Stream.Limits) (input : KBytes) (start : Nat)
+    (fields : List Arrow.Field) (read : KBytes → List FieldNode → List Buffer → Except Error α)
+    (message : BatchMessage) : Except Error α := do
   let body ← (readBody limits.ipc input start message.bodyLength).mapError (.stream ∘ .frame ∘ .body)
   let frame ← (validateBatch fields message.metadata body).mapError (.stream ∘ .frame ∘ .body)
   read body frame.metadata.nodes frame.metadata.buffers
@@ -260,14 +260,14 @@ def decodeRecord (limits : Stream.Limits) (input : KBytes) (start : Nat) {bases 
   decodeRecordWith limits input start (bindings.map (layoutField ∘ Binding.field))
     (fun body => readColumns body 0 bindings) message
 
-structure RecordStep where
-  batch : Batch
+structure RecordStep (α : Type := Batch) where
+  batch : α
   rows : Nat
   next : Cursor
 
-def nextRecordWith (limits : Stream.Limits) (input : KBytes) (bases : Many.Bases)
-    (decode : Nat → BatchMessage → Except Error Batch) (perRow fuel rows : Nat) (cursor : Cursor) :
-    Except Error (Option RecordStep) := do
+def nextRecordWith {α β : Type} (limits : Stream.Limits) (input : KBytes) (bases : List (Int × β))
+    (decode : Nat → BatchMessage → Except Error α) (perRow fuel rows : Nat) (cursor : Cursor) :
+    Except Error (Option (RecordStep α)) := do
   let some (size, message) ← (nextRecordFrame limits input bases fuel cursor).mapError .stream
     | return none
   let count := message.metadata.rowCount
@@ -281,8 +281,9 @@ def nextRecord (limits : Stream.Limits) (input : KBytes) {bases : Many.Bases}
     (bindings : List (Binding bases)) :=
   nextRecordWith limits input bases (fun start => decodeRecord limits input start bindings)
 
-def readRecordsWith (input : KBytes) (nextRecord : Nat → Nat → Cursor → Except Error (Option RecordStep)) :
-    Nat → Nat → Cursor → List Batch × Termination
+def readRecordsWith {α : Type} (input : KBytes)
+    (nextRecord : Nat → Nat → Cursor → Except Error (Option (RecordStep α))) :
+    Nat → Nat → Cursor → List α × Termination
   | fuel, rows, cursor =>
     match nextRecord fuel rows cursor with
     | .error cause => ([], fail cursor cause)

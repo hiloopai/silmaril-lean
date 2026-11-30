@@ -70,8 +70,8 @@ theorem physical_columns_wire {limits : Stream.Limits} {input : KBytes} {start :
         message.metadata.buffers columns :=
   Proofs.Formats.Arrow.Dictionary.Stream.Many.physical_columns_wire wf success
 
-theorem next_record_frame_wire {limits : Stream.Limits} {input : KBytes}
-    {bases : Bases} {fuel : Nat} {cursor : Cursor} {result : Option (Nat × BatchMessage)}
+theorem next_record_frame_wire {α : Type} {limits : Stream.Limits} {input : KBytes}
+    {bases : List (Int × α)} {fuel : Nat} {cursor : Cursor} {result : Option (Nat × BatchMessage)}
     (wf : input.wf = true) (success : nextRecordFrame limits input bases fuel cursor = .ok result) :
     match result with
     | none => EnvelopeWire limits.ipc input.toList cursor.offset .eos

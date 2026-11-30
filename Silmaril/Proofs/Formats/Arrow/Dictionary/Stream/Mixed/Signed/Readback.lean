@@ -84,7 +84,7 @@ theorem index_column_wire {signed : Bool} {width : IndexWidth} {node : FieldNode
   exact ⟨Classical.not_not.mp bitmapFits, Classical.not_not.mp dataFits, index_cells_wire decoded,
     Classical.not_not.mp nulls⟩
 
-private theorem expand_cell_reference (base : DictionaryValues) (row : Nat) (index : Option Int) :
+private theorem expand_cell_reference {α : Type} (base : List (Option α)) (row : Nat) (index : Option Int) :
     (expandCell base.toArray row index).toOption = Mixed.Signed.referenceCell base index := by
   cases index with
   | none => rfl
@@ -94,7 +94,7 @@ private theorem expand_cell_reference (base : DictionaryValues) (row : Nat) (ind
     · rfl
     · cases base[index.toNat]? <;> rfl
 
-theorem expand_reference (base : DictionaryValues) (indices : Mixed.Signed.Indices) (row : Nat) :
+theorem expand_reference {α : Type} (base : List (Option α)) (indices : Mixed.Signed.Indices) (row : Nat) :
     (expandFrom base.toArray row indices).toOption = Mixed.Signed.referenceExpand base indices := by
   induction indices generalizing row with
   | nil => rfl
