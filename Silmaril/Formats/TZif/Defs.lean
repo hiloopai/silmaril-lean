@@ -222,18 +222,24 @@ def permitsStop (block : Block) (stop : Int) : Bool :=
   | some entry => decide (stop ≤ entry.second)
   | none => block.footer.isEmpty
 
-/-- Construct a schedule only for the requested half-open interval. -/
-def toSchedule? (block : Block) (start stop : Ticks .utcInstant .second) : Option Schedule :=
-  if block.permitsStop stop.ticks then
-    match block.typeAtStart? start.ticks with
+/-- Select the specified initial type and interior rows within explicit coverage. -/
+def explicitRows? (block : Block) (start stop : Int) :
+    Option (LocalType × List (TransitionEntry block.types)) :=
+  if block.permitsStop stop then
+    match block.typeAtStart? start with
     | none => none
     | some initial =>
-      let interior := block.interior start.ticks stop.ticks
+      let interior := block.interior start stop
       if initial.specified && interior.all (·.localType.specified) then
-        Schedule.ofTransitions? start.denote stop.denote (Offset.ofSeconds initial.offsetSeconds)
-          (interior.map TransitionEntry.toTransition)
+        some (initial, interior)
       else none
   else none
+
+/-- Construct a schedule only for the requested half-open interval. -/
+def toSchedule? (block : Block) (start stop : Ticks .utcInstant .second) : Option Schedule := do
+  let (initial, interior) ← block.explicitRows? start.ticks stop.ticks
+  Schedule.ofTransitions? start.denote stop.denote (Offset.ofSeconds initial.offsetSeconds)
+    (interior.map TransitionEntry.toTransition)
 
 end Block
 
