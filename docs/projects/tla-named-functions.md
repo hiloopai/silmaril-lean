@@ -256,13 +256,50 @@ those invalid operands and lets the Next equation extract a true disjunct.
 The proof uses the fixed tagged choice, application and collection policies
 and the pinned standard numeric interpretations. The data sets may be
 infinite and the interface state and initial interface set are supplied by
-the model. The second root theorem `Spec => LM!Spec` remains open.
+the model.
 
 [Pinned root theorem](https://github.com/tlaplus/tlaplus/blob/bc1b506bdcad80bb518bf3776a9161c34ff0fc4c/tlatools/org.lamport.tlatools/test-model/examples/SpecifyingSystems/CachingMemory/WriteThroughCache.tla#L88-L89) ·
 [Lean proof and axiom audit](../../tests/semantics/tla-temporal-source/InstanceReplay.lean) ·
 [Source gate](../../tests/semantics/tla-temporal-source/check.py)
 
-Other recursive bodies, top-level named functions and refinement remain open.
+### WriteThroughCache refinement
+
+`write_through_cache_refinement` proves the second anonymous theorem
+`Spec => LM!Spec` at zero-based unit 20. The predecessor profile lowers the
+entire statement from the six hash-checked modules and checks that the right
+operand resolves through `LM` at unit 19 to `Memory.Spec` at unit 1. Lean
+checks equality of the interpreted operands with the existing `Spec` and
+`Memory.Spec` formulas. The latter equality covers `Inner(mem, ctl, buf)!ISpec`,
+the three original `\EE` binders, the captured interface bindings, and the
+current and primed endpoint reads.
+
+The synchronized behavior witness keeps the original state at each index and
+supplies `vmem`, the controller with `waiting` mapped to `busy`, and the
+concrete buffer as the three hidden values. `Req` and `Rsp` match their Memory
+actions with the same `memInt` endpoints. `DoRd` matches `Do` by the invariant
+relating present cache lines to `vmem`, and `DoWr` matches `Do` by the
+queue-append fold law. `RdMiss` appends a read and changes `busy` to `waiting`,
+which preserves the mapped memory and controller. `Evict` only changes the
+cache. `MemQRd` fills the cache and drops a read, and `MemQWr` commits the
+head write to `wmem` before dropping it. Both use the checked source `Tail`
+equations and preserve the mapped memory. All four actions and concrete
+tuple stuttering preserve the abstract observation `<<memInt, mem, ctl, buf>>`.
+
+The theorem uses the tagged model premises above, including the positive
+natural form of the original `QLen` assumption. The Boolean interface
+premise follows the commented contract in `MemoryInterface`. The disjunction
+premise restricts the tagged model's treatment of invalid operands. The proof
+derives the strengthened invariant from the concrete `Spec` and uses reflexive
+stutter equivalence to discharge the three nested hiding operators. The proof
+lives in the source regression because both operand denotations are generated
+from hash-checked inputs there. The general predecessor statement selector is
+a library API.
+
+[Pinned theorem](https://github.com/tlaplus/tlaplus/blob/bc1b506bdcad80bb518bf3776a9161c34ff0fc4c/tlatools/org.lamport.tlatools/test-model/examples/SpecifyingSystems/CachingMemory/WriteThroughCache.tla#L91-L92) ·
+[Lean proof and axiom audit](../../tests/semantics/tla-temporal-source/WriteThroughCacheRefinement.lean) ·
+[Statement selector](../../Silmaril/Logic/Temporal/TLA/DataElab/Temporal/Predecessor/Defs.lean)
+
+Other recursive bodies and top-level named functions remain open.
 [SelectSeq source adapter](tla-sequences.md#selectseq) ·
 [Pinned INSTANCE checks](../../tests/semantics/tla-named-functions/WriteThroughCache.lean) ·
 [Instance contract](tla-module-instantiation.md) ·

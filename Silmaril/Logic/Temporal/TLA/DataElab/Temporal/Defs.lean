@@ -332,17 +332,22 @@ public def lowerFormula (registry : CheckedRegistry) (externalLevels : Levels.Ex
   let (ctx, site, body) ← select registry externalLevels signature id
   return ⟨← lowerForm (signature := signature) { ctx with allowInstances := true } {} maxDepth site body⟩
 
+private def statementBody (registry : CheckedRegistry) (site : Site) :
+    Except Diagnostic Surface.Expr := do
+  let some source := (registry.moduleAt site.moduleId).bind (·.source)
+    | throw (.expectedStatement site)
+  let [.unit index] := site.path | throw (.expectedStatement site)
+  let some (.theoremDecl ⟨none, .expr body, none⟩) := source.units[index]?
+    | throw (.expectedStatement site)
+  return body
+
 /-- Lower an anonymous, proof-free theorem expression at its resolved module unit.
 The expression is read from the checked registry and lowered at its original body
 site. This selects a statement for interpretation, without checking a proof. -/
 public def lowerStatement (registry : CheckedRegistry) (externalLevels : Levels.ExternalLevels)
     (signature : ExternalSignature) (maxDepth : Nat) (site : Site) (fragment : Fragment := .core) :
     Except Diagnostic (CheckedFormula signature fragment) := do
-  let some source := (registry.moduleAt site.moduleId).bind (·.source)
-    | throw (.expectedStatement site)
-  let [.unit index] := site.path | throw (.expectedStatement site)
-  let some (.theoremDecl ⟨none, .expr body, none⟩) := source.units[index]?
-    | throw (.expectedStatement site)
+  let body ← statementBody registry site
   let ctx ← checkedContext registry externalLevels signature
   return ⟨← lowerForm (signature := signature) ctx {} maxDepth (site.child .body) body⟩
 

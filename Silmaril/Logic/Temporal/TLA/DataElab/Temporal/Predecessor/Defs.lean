@@ -32,4 +32,14 @@ public def lowerFormulaWithPredecessor (registry : CheckedRegistry)
   return ⟨← lowerForm { ctx with allowInstances := true }
     { lowering := NamedFunctions.Source.parsedLowering registry additional } maxDepth site body⟩
 
+/-- Lower an original anonymous theorem statement with the predecessor and
+INSTANCE profiles enabled throughout its temporal formula. -/
+public def lowerStatementWithPredecessor (registry : CheckedRegistry)
+    (externalLevels : Levels.ExternalLevels) (additional : ExternalSignature) (maxDepth : Nat)
+    (site : Site) : Except Diagnostic (CheckedFormula (Sequences.parsedSignature additional) .collections) := do
+  let body ← statementBody registry site
+  let ctx ← checkedContext registry externalLevels (Sequences.parsedSignature additional)
+  return ⟨← lowerForm { ctx with allowInstances := true }
+    { lowering := NamedFunctions.Source.parsedLowering registry additional } maxDepth (site.child .body) body⟩
+
 end Silmaril.Logic.Temporal.TLA.DataElab.Temporal

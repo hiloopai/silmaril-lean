@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check parsed flexible quantification, LiveHourClock and pinned cache safety."""
+"""Check parsed flexible quantification, LiveHourClock and pinned cache theorems."""
 
 import os
 from pathlib import Path
@@ -79,10 +79,13 @@ def main():
             check=True,
         )
         lean_path = os.pathsep.join(filter(None, (temporary, os.environ.get("LEAN_PATH"))))
-        for fixture in ("InstanceReplay.lean", "WriteThroughCacheEnqueue.lean"):
+        for fixture in ("InstanceReplay", "WriteThroughCacheEnqueue", "WriteThroughCacheRefinement"):
+            output = []
+            if fixture == "InstanceReplay":
+                output = [f"--root={HERE}", "-o", str(Path(temporary) / "InstanceReplay.olean")]
             subprocess.run(
                 [lake, "env", "lean", "-DautoImplicit=false", "-DwarningAsError=true",
-                 str(HERE / fixture)],
+                 *output, str(HERE / f"{fixture}.lean")],
                 cwd=ROOT,
                 env={**os.environ, "LEAN_PATH": lean_path, "SILMARIL_TLA_MEMORY_FIXTURES": temporary},
                 check=True,
