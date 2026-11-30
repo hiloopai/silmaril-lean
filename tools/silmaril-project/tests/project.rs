@@ -93,6 +93,147 @@ fn sil(dir: &Path, args: &[&str]) -> (bool, String) {
     (out.status.success(), text)
 }
 
+#[test]
+fn ir_registry_exports_models_and_checks_references() {
+    use serde_json::json;
+
+    let tmp = tempfile::tempdir().unwrap();
+    let dir = tmp.path();
+    fs::write(dir.join("lakefile.toml"), "name = \"ir_demo\"\n").unwrap();
+    let (ok, output) = sil(dir, &["init"]);
+    assert!(ok, "{output}");
+
+    let dependency = dir.join("dependency");
+    fs::create_dir(&dependency).unwrap();
+    fs::write(
+        dependency.join("lakefile.toml"),
+        "name = \"dependency\"\n[[lean_lib]]\nname = \"Imported\"\n",
+    )
+    .unwrap();
+    let (ok, output) = sil(&dependency, &["init"]);
+    assert!(ok, "{output}");
+    fs::write(
+        dir.join("lake-manifest.json"),
+        r#"{"packages":[{"name":"dependency","type":"path","dir":"dependency"}]}"#,
+    )
+    .unwrap();
+
+    let records = vec![
+        json!({"kind": "ir_family", "name": "demo.family", "title": "Family", "module": "Demo"}),
+        json!({"kind": "ir_syntax_kind", "name": "demo.extension", "title": "New kind", "module": "Imported"}),
+        json!({"kind": "ir_subset", "name": "demo.subset", "title": "Subset", "module": "Demo",
+               "family": "demo.family", "syntax_kind": "demo.extension", "decl": "Demo.Program"}),
+        json!({"kind": "ir_model", "name": "demo.eval", "title": "Evaluator", "module": "Demo",
+               "subset": "demo.subset", "semantics": "operational", "decl": "Demo.eval"}),
+        json!({"kind": "ir_model", "name": "demo.denote", "title": "Denotation", "module": "Demo",
+               "subset": "demo.subset", "semantics": "denotational", "decl": "Demo.denote",
+               "institution": "demo.logic"}),
+        json!({"kind": "institution", "name": "demo.logic", "module": "Imported",
+               "decl": "Imported.logic", "arity": 0, "type": "Inst", "levels": ""}),
+    ];
+    let write_dump = |records| {
+        let dump = json!({
+            "schema": "silmaril.project-dump.v0.2",
+            "toolchain": "4.37.0",
+            "modules": ["Demo"],
+            "records": records,
+            "problems": [], "solutions": []
+        });
+        fs::write(dir.join("dump.json"), dump.to_string()).unwrap();
+    };
+    write_dump(records.clone());
+    let (ok, output) = sil(
+        dir,
+        &["sqlite", "--dump", "dump.json", "--db", "project.sqlite"],
+    );
+    assert!(ok, "{output}");
+
+    let db = rusqlite::Connection::open(dir.join("project.sqlite")).unwrap();
+    let scalar = |sql| db.query_row(sql, [], |row| row.get::<_, i64>(0)).unwrap();
+    assert_eq!(
+        scalar(
+            "SELECT count(DISTINCT sid) FROM objects
+             WHERE kind IN ('ir_family', 'ir_syntax_kind', 'ir_subset', 'ir_model')"
+        ),
+        5
+    );
+    assert_eq!(
+        scalar(
+            "SELECT count(*) FROM ir_models m
+             JOIN ir_subsets s ON m.subset = s.name
+             JOIN ir_families f ON s.family = f.name
+             JOIN ir_syntax_kinds k ON s.syntax_kind = k.name
+             JOIN logic_nodes n ON m.institution = n.name AND n.kind = 'institution'
+             JOIN institutions i ON i.name = n.name
+             WHERE f.name = 'demo.family' AND k.name = 'demo.extension'
+               AND s.name = 'demo.subset' AND m.name = 'demo.denote'
+               AND m.semantics = 'denotational' AND n.name = 'demo.logic'
+               AND k.origin = 'imported' AND i.origin = 'imported'"
+        ),
+        1
+    );
+    assert_eq!(
+        scalar(
+            "SELECT count(*) FROM ir_models
+             WHERE name = 'demo.eval' AND semantics = 'operational' AND institution IS NULL"
+        ),
+        1
+    );
+
+    for (record, field, value, diagnostic) in [
+        (
+            2,
+            "family",
+            "missing.family",
+            "family: no ir_family missing.family",
+        ),
+        (
+            2,
+            "syntax_kind",
+            "missing.kind",
+            "syntax_kind: no ir_syntax_kind missing.kind",
+        ),
+        (
+            4,
+            "subset",
+            "missing.subset",
+            "subset: no ir_subset missing.subset",
+        ),
+        (
+            4,
+            "institution",
+            "demo.family",
+            "institution: no institution demo.family",
+        ),
+        (4, "semantics", "unknown", "unknown variant"),
+    ] {
+        let mut invalid = records.clone();
+        invalid[record][field] = json!(value);
+        write_dump(invalid);
+        let (ok, output) = sil(dir, &["check", "--dump", "dump.json"]);
+        assert!(!ok && output.contains(diagnostic), "{output}");
+    }
+    let mut duplicate = records.clone();
+    duplicate.push(records[3].clone());
+    write_dump(duplicate);
+    let (ok, output) = sil(dir, &["check", "--dump", "dump.json"]);
+    assert!(
+        !ok && output.contains("ir_model demo.eval: declared twice"),
+        "{output}"
+    );
+
+    let mut reused_sid = records;
+    let sid = "a".repeat(64);
+    reused_sid[3]["sid"] = json!(sid);
+    reused_sid[4]["sid"] = json!(sid);
+    write_dump(reused_sid);
+    let (ok, output) = sil(dir, &["check", "--dump", "dump.json"]);
+    assert!(
+        !ok && output.contains("shared by ir_model demo.eval and ir_model demo.denote"),
+        "{output}"
+    );
+}
+
 /// `init`, `artifacts add`, `lock`: the registry workflow.
 #[test]
 fn init_add_lock() {
@@ -405,5 +546,120 @@ fn marking_queries() {
     assert!(
         !ok && out.contains("run `sil project sqlite` first"),
         "{out}"
+    );
+}
+
+#[test]
+fn explore_root_output_isolates_docs_and_refuses_symlinks() {
+    const VALID_PNG: &[u8] = &[
+        0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x00, 0x00, 0x0D, 0x49, 0x48, 0x44,
+        0x52, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01, 0x08, 0x06, 0x00, 0x00, 0x00, 0x1F,
+        0x15, 0xC4, 0x89, 0x00, 0x00, 0x00, 0x0D, 0x49, 0x44, 0x41, 0x54, 0x78, 0x9C, 0x63, 0xF8,
+        0xCF, 0xC0, 0xF0, 0x1F, 0x00, 0x05, 0x00, 0x01, 0xFF, 0x89, 0x99, 0x3D, 0x1D, 0x00, 0x00,
+        0x00, 0x00, 0x49, 0x45, 0x4E, 0x44, 0xAE, 0x42, 0x60, 0x82,
+    ];
+    let tmp = tempfile::tempdir().unwrap();
+    let d = tmp.path();
+    fs::write(d.join("lakefile.toml"), "name = \"root_out\"\n").unwrap();
+    assert!(sil(d, &["init"]).0);
+    fs::create_dir_all(d.join("docs/projects/sub")).unwrap();
+    fs::write(
+        d.join("docs/projects/README.md"),
+        "# Root docs\n[Sub](sub/guide.md)\n[Root README](../../README.md)\n",
+    )
+    .unwrap();
+    fs::write(d.join("docs/projects/sub/guide.md"), "# Sub guide\n").unwrap();
+    fs::write(d.join("docs/projects/diagram.png"), VALID_PNG).unwrap();
+    fs::write(
+        d.join("docs/projects/fake.png"),
+        b"<html><body>not a png</body></html>",
+    )
+    .unwrap();
+    fs::write(d.join("docs/projects/raw.svg"), "<svg></svg>").unwrap();
+    fs::write(d.join("docs/.draft.md"), "# Draft\n").unwrap();
+    fs::write(d.join("README.md"), "# Repo README\n").unwrap();
+
+    // Symlinked directory inside docs/ must not be followed
+    let outside = tempfile::tempdir().unwrap();
+    fs::write(outside.path().join("secret.md"), "# Secret\n").unwrap();
+    std::os::unix::fs::symlink(outside.path(), d.join("docs/projects/escaped_dir")).unwrap();
+
+    // Normal root CLI output: `sil project explore --out explore.html` inside the project root
+    let (ok, out) = sil(d, &["explore", "--out", "explore.html"]);
+    assert!(ok, "{out}");
+    assert!(d.join("explore.html").is_file());
+    assert!(d.join("explore-sw.js").is_file());
+    assert!(d.join("explore-mermaid.js").is_file());
+    // Source docs/ is preserved intact and staged docs live under _docs/
+    assert_eq!(
+        fs::read_to_string(d.join("docs/projects/README.md")).unwrap(),
+        "# Root docs\n[Sub](sub/guide.md)\n[Root README](../../README.md)\n"
+    );
+    assert!(d.join("_docs/projects/README.md").is_file());
+    assert!(d.join("_docs/projects/sub/guide.md").is_file());
+    assert!(d.join("_docs/projects/diagram.png").is_file());
+    assert!(
+        !d.join("_docs/projects/fake.png").exists(),
+        "non-image bytes with .png suffix must not be packaged"
+    );
+    assert!(!d.join("_docs/projects/raw.svg").exists());
+    assert!(!d.join("_docs/.draft.md").exists());
+    assert!(!d.join("_docs/projects/escaped_dir").exists());
+    assert!(!d.join("_docs/_repo").exists());
+
+    // Rebuild after removing all docs removes the previously staged `_docs/` directory from the
+    // same destination.
+    fs::remove_dir_all(d.join("docs")).unwrap();
+    let (ok_empty, out_empty) = sil(d, &["explore", "--out", "explore.html"]);
+    assert!(ok_empty, "{out_empty}");
+    assert!(
+        !d.join("_docs").exists(),
+        "staged _docs/ must be removed on rebuild when docs are removed"
+    );
+
+    // Pre-existing unmarked `_docs` directory at output destination is refused with a diagnostic
+    // and never adopted, marked, or deleted across repeated CLI runs.
+    fs::create_dir_all(d.join("docs/projects")).unwrap();
+    fs::write(d.join("docs/projects/README.md"), "# Restored\n").unwrap();
+    fs::create_dir_all(d.join("_docs")).unwrap();
+    fs::write(d.join("_docs/user-file.txt"), "keep user data").unwrap();
+    for _ in 0..2 {
+        let (ok_unmarked, out_unmarked) = sil(d, &["explore", "--out", "explore.html"]);
+        assert!(
+            !ok_unmarked && out_unmarked.contains("unmarked directory"),
+            "expected unmarked _docs diagnostic, got: {out_unmarked}"
+        );
+        assert_eq!(
+            fs::read_to_string(d.join("_docs/user-file.txt")).unwrap(),
+            "keep user data"
+        );
+        assert!(!d.join("_docs/.silmaril-explore-docs").exists());
+    }
+
+    // Symlinked --out target is refused before docs staging and its target is not modified
+    fs::remove_dir_all(d.join("_docs")).unwrap();
+    let victim = d.join("victim.txt");
+    fs::write(&victim, "untouched").unwrap();
+    std::os::unix::fs::symlink(&victim, d.join("symlink-out.html")).unwrap();
+    let (ok_sym, out_sym) = sil(d, &["explore", "--out", "symlink-out.html"]);
+    assert!(!ok_sym, "expected symlinked --out to fail: {out_sym}");
+    assert_eq!(fs::read_to_string(&victim).unwrap(), "untouched");
+    assert!(
+        !d.join("_docs").exists(),
+        "symlinked --out must fail preflight before staging _docs/"
+    );
+
+    // Symlinked ancestor in --out path is refused before creating directories, staging docs,
+    // or cleaning any directory outside the chosen output.
+    let external_out = tempfile::tempdir().unwrap();
+    std::os::unix::fs::symlink(external_out.path(), d.join("linked-dir")).unwrap();
+    let (ok_anc, out_anc) = sil(d, &["explore", "--out", "linked-dir/sub/explore.html"]);
+    assert!(
+        !ok_anc,
+        "expected symlinked ancestor in --out to fail: {out_anc}"
+    );
+    assert!(
+        !external_out.path().join("sub").exists() && !external_out.path().join("_docs").exists(),
+        "symlinked ancestor target must not be touched"
     );
 }

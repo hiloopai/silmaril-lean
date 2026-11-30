@@ -52,8 +52,8 @@ nondeterministic (unsequenced operands).
   for the integer arguments) with the code loaded at `addr` and `frame` bytes of stack below
   the entry `rsp` (`StackRoom`);
 * the C implementation is the elaborator's (`Silmaril.Project.Shapes.C.ElabAil`: LP64,
-  `TargetCoherence.linuxLP64`, the explicitly constructed conversion runtime of
-  `Silmaril.Compiler.Core.ParameterCallReturn`, not Cerberus's `std.core`);
+  `TargetCoherence.linuxLP64`, and the constructed integer conversion runtime
+  `Silmaril.Project.Shapes.C.Runtime.linuxLP64`);
 * the result is read as the signature's return scalar (`Silmaril.X86.SystemV.Encodes`).
 -/
 

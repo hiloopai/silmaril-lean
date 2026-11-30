@@ -1,0 +1,69 @@
+{
+  "authored_ipc": {
+    "absent_name": {
+      "bytes": 128,
+      "sha256": "70c7a9caa9160cdd84b2719e2d569cb2d5bc4402536e2bb1588ddc71619cce5c"
+    },
+    "eos_without_schema": {
+      "bytes": 8,
+      "sha256": "72a4fa3544e43a836ffcb268ce06ccdbc55d44d5e6b1b1c19216a53ea98301fd"
+    },
+    "late_null_count": {
+      "bytes": 4264,
+      "sha256": "cb99532222efaf081d89287917e5482090d15bea925536f4eec63f7f3068353d"
+    },
+    "trailing": {
+      "bytes": 4272,
+      "sha256": "f292dde544e77d8c258a17b227a6f5f7d74f2eb781a28a00f070d2f128ad85fc"
+    },
+    "truncated_eos": {
+      "bytes": 4263,
+      "sha256": "51171182d0a618a729fffa1442717ac22a0c4cb78be61f6ce27d6a228ff5ca59"
+    }
+  },
+  "emitted_parquet": {
+    "mixed_full": {
+      "bytes": 3727,
+      "sha256": "c9785f05252b67dd98f798527d6bde9d5ffb9a7ae2c183ace5ae36c990b57bc1"
+    },
+    "mixed_items": {
+      "bytes": 3009,
+      "sha256": "1888fdd3778bd395ab437e3da9fba0169fe278c4900979ef6668dc77bb1d90e9"
+    },
+    "mixed_reverse": {
+      "bytes": 3727,
+      "sha256": "e2e9b32a1c94188ca3c54f34bc2403ab39523cb7be4398da7659ab1f6825ad7c"
+    },
+    "schema_only": {
+      "bytes": 202,
+      "sha256": "c886dd7ed1a698c4291cda5203c0d06569077ebd45bd581285afde0026311929"
+    }
+  },
+  "genuine_ipc": {
+    "duplicate_decl": {
+      "bytes": 192,
+      "sha256": "cf4c0f5bfd04566f1d3677e380e0a5f171d109c38e47460260dcc6ee0e118bcf"
+    },
+    "legacy": {
+      "bytes": 556,
+      "sha256": "4cf622cb808a07c0914b87ebeccc1d2889cd3c2125f45455bef24223c113923f"
+    },
+    "mixed": {
+      "bytes": 4264,
+      "sha256": "43375598c6c4330afbf235062a0d5242c27cecd522bfd6d7679b6775f82b0d9b"
+    },
+    "named_boolean": {
+      "bytes": 128,
+      "sha256": "2a4b1d1abb5c1c4f28b377b60aa4afae96666ab9c1cbc353c4ed1c9ddc5ac2cb"
+    },
+    "schema_only": {
+      "bytes": 568,
+      "sha256": "eca51dd1e904582110ad908cf89d4f560e306937a7cd0f52dd286f1ef9e89c4e"
+    }
+  },
+  "producer": {
+    "cpython": "3.13.5",
+    "pyarrow": "26.0.1",
+    "thrift": "0.25.0"
+  }
+}

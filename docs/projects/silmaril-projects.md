@@ -15,6 +15,7 @@ explores it.
 | The CLI `sil project` (Rust) | `tools/silmaril-project/` |
 | The records-file JSON Schema | [`docs/schemas/silmaril-records.v0.2.schema.json`](../schemas/silmaril-records.v0.2.schema.json) |
 | The explorer page | [silmaril-projects-explore.md](silmaril-projects-explore.md) |
+| IR families, typed subsets and semantic models | [ir-registry.md](ir-registry.md) |
 | The end-to-end self-test | `examples/project/` (`make project-check`) |
 
 The format is young (`v0.1`/`v0.2` schemas) and will change.
@@ -722,6 +723,7 @@ sid = "6e6b27ed…"                  # mandatory; `sil project init` writes a ra
 name = "hello"                     # default: lakefile.toml `name`
 version = "0.1.0"
 description = "A small project"
+help = "docs/help.md"              # optional: inline text or relative .md path for the explorer Help dialog
 modules = ["Hello"]                # modules the dump imports; default: the [[lean_lib]] names
 roots = ["Hello"]                  # module prefixes that are local; default: first components of `modules`
 artifacts = "silmaril/artifacts.toml"   # the default

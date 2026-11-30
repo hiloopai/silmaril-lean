@@ -1,0 +1,26 @@
+{
+  "emitted_parquet": {
+    "nullable": {
+      "bytes": 4162,
+      "sha256": "63d155ef7b87f4e68bcb140a7dd4044a225ff9f97f7879a273f6eef8cd7373d1"
+    },
+    "schema_only": {
+      "bytes": 202,
+      "sha256": "a6929eb4782a9dddb1ff6c9f08bf3206b8f50e06e2f82a2f57dfaa2af7e97822"
+    },
+    "v1": {
+      "bytes": 3191,
+      "sha256": "1b71857100b376d7aea95cf74ed97d0ce655f7a28fe2ca4eb9dc10226ac08aac"
+    },
+    "v2": {
+      "bytes": 3191,
+      "sha256": "1b71857100b376d7aea95cf74ed97d0ce655f7a28fe2ca4eb9dc10226ac08aac"
+    }
+  },
+  "nullable_pyarrow": {
+    "nullable": {
+      "bytes": 4741,
+      "sha256": "8cc07723dc0a54d24668034ee6732c4f7d732bdc92454eb78aac92e214365172"
+    }
+  }
+}

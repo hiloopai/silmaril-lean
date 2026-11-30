@@ -136,6 +136,135 @@ Terms used above:
 - **Macro:** source shorthand expanded into supported Core syntax before validation.
 - **Proof root:** a Lean module selected to build a tool's correctness theorems and their dependencies.
 
+## Component and evaluator confidence ledger
+
+This is a snapshot of evidence on `main` and on separate branches as of
+2026-11-30. A theorem about one model or fragment is not a conformance claim
+for the entire toolchain. The linked ledgers give the precise domains and open goals.
+
+| Evidence on `main` | What is proved | What it does not establish |
+| --- | --- | --- |
+| [REF and IR byte reading](../../Silmaril/Wasi/Component/Accept/Ref/Bridge/Thms.lean), #709 (`532414bea`) | `bytesOf?_toRefVal`: the reference machine (REF) and the component IR read the same bytes from a converted value. | Agreement of acceptance languages or machine runs. |
+| [Direct kernel memory run](../../Silmaril/Wasi/Component/Accept/Ref/Examples.lean), #707 (`bc74e4a5f`) | `hi_mem_direct` uses the direct `ByteArray` evaluator `acceptRun` with fuel `4000` to witness one accepting run for `"hi!"`. It uses the fixed `accept: func(list<u8>)` logging host, `core3 neverFail`, and `first.prof`. The conclusion is membership in the untyped `bytesSystemUntyped` (`Accepted`). | Default typed acceptance (`bytesSystem` / `AcceptedTyped`), uniqueness, all-outcomes agreement, termination of all runs, or equivalence of memory engines. |
+| [Policy-parametric REF acceptance](../../Silmaril/Wasi/Component/Accept/Ref/Thms.lean), #802 (`feb9e3ce8`) | A successful finite `acceptRunWith` that records the bytes is sound for its `EnvPolicy` and the oracle's profile. For bytes that `decodeValid` accepts, the default system uses the typed policy and is contained in the untyped system. The linked host supplies `accept: func(list<u8>)`; no host waitable is ready. | Completeness of finite search, equality with the untyped language, or equivalence with the IR or arbitrary typed hosts. |
+| [Decoder and start bridges](component-tests.md), #1020 (`568ec9b0c`) | `DecoderBridge.startAdequacyFrag` proves `Task.startAdequacyFrag` on `MultiImpFrag` using the unnamed `Binary.parseComponent`. `DecoderBridge.startAdequacyNamed_of_multiImpFrag` uses `parseComponentN b = .ok n` and requires `n.imports = hostIN`, P2 validity, `InFrag` and `MultiImpFrag`. Under the stated premises, a ready IR instantiation and a no-argument first-export play at `profile neverFail` yield a REF session with the same result and ordered host log at `first.prof` for the fixed logging host `f: func(x: u32)`. `starts_ref_of_ir'` gives the concrete `get` result `42` and log. | The general `Task.startAdequacyNamed` and `Task.startAdequacyChecked` goals remain open beyond the proved fragment. `paramname.wasm` refutes the original unguarded goal and falls outside the named import hypothesis. |
+| [Quiet later-node failure](component-tests.md), #989 (`e39131465`) | For a valid P2 import-wired binary in `MultiImpFailFrag` with the fixed host import, quiet ready nodes followed by a quiet preparation or start failure at node `k ≥ 1` imply a REF instantiation trap under the bridge's `first.prof` and logging host. The guard does not require the successful-start fragment's `splitNodes` or `liftsCall` checks. | `Task.failRefWiredRest''` remains a hypothesis for the other cases. This proves neither general failure adequacy nor a broader successful-start theorem. |
+| [Typed-host acceptance sessions](../../Silmaril/Wasi/Component/Accept/Ref/HostSession/Thms.lean), #805 (`363a097a2`) | `HLinked2.sessAccepted_iff`: under `HLinked2.Adequate` and `HostTyped g`, REF sessions and IR plays answered by the same host agree on the existence of a logged `accept` carrying the bytes, for every stated Core profile and component choice profile. | Arbitrary hosts, unfinished calls, or a general equivalence from component bytes to a game denotation. |
+| [Well-typed jco adaptors](component-caveats.md#streams-async-and-jco), #1025 (`2441a12ba`) | Core 3.0 matching runs for the covered `memory.copy`, control and integer-store code with `CallsTyped`, `MemOk` and `CallsKeepMem`; the trap result also needs `CallsTrapCore`. The moving `cabi_realloc` shim agrees with allocation followed by a bounded copy when `alloc` returns one `i32`. | General adaptor correctness, including float loads/stores, or agreement with the full canonical ABI. |
+| [Core ↔ SpecTec bridge](wasm-spec-bridge.md#bridge-matrix), #1027 (`f39e5bd24`, includes #1015 and #1024) | Two-way whole-step results on typed/plain Wasm 1.0 with aligned memories and `GoodV1`, at the top-level Wasm 2.0 `growB` domain, and on selected bounded Wasm 3.0 domains (up to configuration equality and Core's choices). Round 9 lifts 140 backward cases (74 `Step_read`, 66 `Step_pure`); the matrix gives the exact profile and host hypotheses. | Whole-step equivalence on all valid configurations. Backward rule lift and provenance, broader memory/SIMD and export/host coverage, and official validation and instantiation correspondence remain separate. |
+
+### Evidence not yet on `main`
+
+- **KMem evaluator.** [#796](https://github.com/hiloopai/silmaril-lean/pull/796)
+  is open, with a conflicting head at `746b31b1`. The split-store proof and
+  fixture build passed historically on `wip/wasm-796-reviewed-compatibility`,
+  based on `e3434564594c5c646054e10bc594fabb7bfdbe6e`. That build covers only
+  the [compatibility commit](https://github.com/hiloopai/silmaril-lean/commit/e7f9dc50fdf3dde6f96988e9f3f32686ee735d34).
+  There, `hi_mem` carries a kernel-checked `KMem` run to the `ByteArray` REF
+  engine (`core3 neverFail`) using `accepted_of_storeSim`, which transfers
+  untyped `Accepted`. The result is `bytesSystemUntyped` membership for the
+  same fixture, logging host and `first.prof` as `hi_mem_direct`. The default
+  typed system (`bytesSystem` / `AcceptedTyped`) is outside this result.
+- **Selected WAST corpus.** The open [#931](https://github.com/hiloopai/silmaril-lean/pull/931)
+  was checked on its stacked base, which includes an earlier evaluator
+  snapshot. The [pinned report](https://github.com/hiloopai/silmaril-lean/blob/6f8c669d1f008b4ff6979db10e048b6f24d01435/examples/wasm-wast/report.json)
+  covers `WebAssembly/spec` revision `608711107b7f1edb13efd57b7d79b49477462d36`.
+  It classifies **8,674 commands** as **8,620 proved**, 25 context and 29
+  unsupported, with zero undetermined. The [pinned oracle record](https://github.com/hiloopai/silmaril-lean/blob/6f8c669d1f008b4ff6979db10e048b6f24d01435/examples/wasm-wast/oracle.json)
+  records **8,626/8,626** Wasmtime 50.0.0 passes, covering the 8,620 proved
+  commands and six native-only context actions. The historical replay rechecked
+  script digests, rejected 16 wrong expectations, and passed five controls.
+  This agreement covers the recorded assertions with the specified inputs.
+  Universal equivalence to the official specification and agreement on arbitrary
+  host logs are outside its scope.
+  At the recorded branch head, follow the pins and replay commands in
+  [the oracle guide](https://github.com/hiloopai/silmaril-lean/blob/6f8c669d1f008b4ff6979db10e048b6f24d01435/docs/projects/wasm-wast.md#the-ci-oracle-job):
+  replay `verify --scripts`, `oracle --check`, and `regress`, and build
+  `Silmaril.Project.WasmWast.Thms` with `lake build --wfail` for the kernel checks.
+
+The WAST counts combine different kinds of evidence:
+
+- **1,140 single-module deterministic commands** (1,025 `returns_only`, 115
+  `traps_only`) start from valid, import-free modules and use `noHost`.
+- **6,783 straight-line floating-point commands** (6,716 `returns_allowed_all`,
+  67 `traps_all`, each with a separate `terminates_all` claim) use the local
+  Core `Profile.spec` reduction with the specification's NaN choices. The
+  results cover every `nd` and relaxed choice `r`. The modules are host-free,
+  with no data or element segments or start function. The outcome claims
+  supply a witness and cover every normal form. Termination of every run is
+  established separately. Native replay observes one execution.
+- **405 linked-host commands** include 199 `returns_only`, two
+  `returns_matching`, 34 `traps_only`, 136 `unlinkable` and 34 `uninstantiable`.
+  The scripts resolve registered exports and names from the concrete typed
+  `Spectest.host`, check import types, and thread the store and host-call log
+  across commands. A segment trap preserves earlier store effects for the next
+  command and the failed instance stays out of the registry. WAST assertions
+  check outcomes, and Wasmtime uses its own `spectest` host.
+- **292 tool-level rejections** include 288 `validator_rejects` and four
+  `decoder_rejects` on bytes produced by pinned wasm-tools. The project's
+  `ModuleOk` and `Instantiate` are local transcriptions. Correspondence to the
+  official validation and instantiation rules and the remaining whole-step
+  bridge are separate obligations. The upstream text-to-binary tool is outside
+  these theorems.
+
+The deterministic execution rows use local Core reduction at `profile neverFail`
+(canonical NaNs, nondeterministic mode off, growth fails only when impossible).
+A passing `returns_only` or `traps_only` row gives a witness, agreement at
+every normal form, and termination at that profile (`Reaches.always`). The
+pinned corpus gives `scriptK` and `scriptKM` `100,000` steps per checked call.
+`scriptHK` uses that bound for each host-free stretch and a separate fuel
+counter of `100,000` for host-call continuation. Fuel exhaustion makes the
+checker return `false` and is inconclusive about traps and divergence.
+
+The next coverage step is to land the evaluator and WAST stack without losing
+the typed-host, residual-store or negative cases. General component linking and
+behavioral correspondence still need proofs for shared memories and tables,
+canonical ABI options and resources, and the outstanding adaptor, stream and
+async cases in the [component ledger](component-caveats.md).
+
+### Reuse the intrinsic Core representation
+
+[Context-indexed functions and modules](wasm-intrinsic.md) (#1170, `acc297f7a`)
+already relate checked syntax to existing Core syntax by erasure and validity,
+with existence of a lift for well-typed raw syntax, not a general executable
+elaborator.
+The [invocation theorems](../../Silmaril/Wasm/Execution/Core/Intrinsic/Invoke/Thms.lean)
+(#1242, `b2e801d63`) give a singleton behavior set and exclude divergence for a
+finite typed answer on a resolved, host-free integer direct call at `profile oracle`.
+Fuel exhaustion gives neither result. Extend these representations and their
+erasure, elaboration and execution bridges by fragment instead of adding a
+parallel typed Core. A denotational comparison must agree on observations of
+state, traps, divergence, host effects and permissible NaN and resource choices.
+[Checked component declaration wiring](wasm-components.md#checked-declaration-wiring)
+is a starting point for linking, not a component execution equivalence.
+
+## Checked semantics and replay
+
+The execution results below have different entry conditions and observations.
+Start from the row that matches the input and the result you need to compare.
+
+| Boundary | Checked result and scope | Entry point |
+| --- | --- | --- |
+| Core module and named export | The entry semantics takes resolved import addresses and runs allocation, segments, and any start before publishing the ready store. Finite invocation records the actual final configuration. The typed integer/local result has its own registration and typing premises. | [Core entry semantics](wasm-opsem-entry.md) |
+| Intrinsic scalar Core | The checked erasure and execution bridges relate typed code to Core. Live integer instruction sequences have an exact lift on the covered slice. Behaviour-set equality for registered scalar calls uses the stated host and store premises. | [Intrinsic live lift](wasm-intrinsic-live-lift.md) · [Registered scalar denotation](wasm-intrinsic-denotation.md) |
+| Component direct wire | `ComponentModel.operationalReaches_iff` matches a fixed scalar ABI outcome and exact mapped store in both directions, for a prepared, start-free direct wire. The finite Core run uses `Det.noHost` and unit labels. | [Terminal observation theorem](../../Silmaril/Wasm/Institution/DirectLiftTerminal/Thms.lean) · [Core adapter](operational-institutions.md#checked-model-connections) |
+| Component calls with a typed host | `HLinked2.sessAccepted_iff` equates the existence of a logged acceptance for an adequate linked pair under a typed host. Other linking shapes, pending calls, and host-event traces have their own hypotheses and observation relations. | [Host session theorem](../../Silmaril/Wasi/Component/Accept/Ref/HostSession/Thms.lean) · [Component semantics](component-semantics.md#concrete-component-bridge-reference-machine-ir-and-canonical-objects) |
+| Core memory | `load_step_iff` and `store_step_iff` describe exact one-page i32 accesses on the `ByteArray` profile, including out-of-bounds traps. `Memory.writeSlice_eq` gives a kernel-friendly implementation of the existing write operation. A different memory representation needs its own execution correspondence. | [One-page memory theorems](../../Silmaril/Wasm/Execution/Core/MemoryProfile/Thms.lean) · [Kernel memory guide](wasm-kernel-memory.md) |
+| SpecTec agreement | The matrix records two-way whole-step results for stated domains of Wasm 1.0, 2.0, and 3.0. Validation, instantiation, and host coverage each have additional proof obligations. | [SpecTec bridge matrix](wasm-spec-bridge.md#bridge-matrix) |
+
+The SQLite 3.54.1 WASI fixture quotes a pinned reactor as a Lean Core module.
+For `sqlite3_libversion_number`, a kernel proof selects the actual exported
+body and checks that its fuel-interpreter run returns `3054001` with the input
+store and frame. The encoder replay checks canonical byte agreement. Separate
+Node WASI tests execute both the original and canonical files and compare the
+getter and a concrete SQL query. The kernel claim concerns the getter body.
+[SQLite WASI replay and leaf proof](../../tools/sqlite-wasm/README.md#replay-and-leaf-proof)
+
+The compiled varint helpers have a differential test for values, widths,
+written bytes and the surrounding memory in the fixture. General agreement
+requires a Core execution proof for the compiled calls under the stated memory
+premises. [SQLite varint correspondence target](../../tools/sqlite-wasm-varint/README.md#correspondence-statement)
+
 ## Library entry points
 
 [WAT quotations](wasm-wat.md) let Lean programs embed module text with `wat1!`,

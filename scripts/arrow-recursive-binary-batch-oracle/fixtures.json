@@ -1,0 +1,54 @@
+{
+  "producer": {
+    "cpython": "3.13.5",
+    "pyarrow": "26.0.1"
+  },
+  "genuine_ipc": {
+    "nested": {
+      "bytes": 2480,
+      "sha256": "296d23b84b012983b4e0b0bbb6cbdc8a946d1d618eddfd1864b0d5169411d71a"
+    },
+    "schema_only": {
+      "bytes": 616,
+      "sha256": "f07394b3bd38e74a63dfc208a20ef076219957819d7c81f3abd0b7e7863a3b02"
+    },
+    "compressed": {
+      "bytes": 2056,
+      "sha256": "81b711b04699789f641004fdaa6afdad0537a9091f410f92dc8db6f6e7e08053"
+    }
+  },
+  "authored_ipc": {
+    "negative_hidden_endpoint": {
+      "bytes": 2480,
+      "sha256": "723c0e0a7b296886dd3096ebc6f49d17b1aea04f788864858a640857a86327b5"
+    },
+    "descending_endpoint": {
+      "bytes": 2480,
+      "sha256": "8cd301515ef86ed4cecb7280aec48617d0e198dd0576f27fdadab60390473eae"
+    },
+    "outside_payload": {
+      "bytes": 2480,
+      "sha256": "7c9b565cd4379786aea4ac2f0fd54133aaef48501c995e8d92d6ec39ab1c0bcf"
+    },
+    "short_offsets": {
+      "bytes": 2480,
+      "sha256": "0bfb0868addd968780e4548f0419413df4171287e887a9733f84d60e0335922e"
+    },
+    "data_region": {
+      "bytes": 2480,
+      "sha256": "9da087514b34d51b87b3eb3085370707442076bd99c4347b8349b9e4f494ef8d"
+    },
+    "wrong_null_count": {
+      "bytes": 2480,
+      "sha256": "57622a41aea194433eaae31c16f179ac2d80bed1116f1c4e415dd2a70e61cab7"
+    },
+    "reached_required_null": {
+      "bytes": 2480,
+      "sha256": "f00197e45fd1b7799dba27204a309201c4e73be5fff59abc12674bd008492fbb"
+    },
+    "omitted_zero_offsets": {
+      "bytes": 2480,
+      "sha256": "771fb4a270059884a96aeaf7deb98cafc2e448f4d7e63399121d4095206196c1"
+    }
+  }
+}
