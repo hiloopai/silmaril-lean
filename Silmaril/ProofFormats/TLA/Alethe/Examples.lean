@@ -1,16 +1,17 @@
 module
 
-public import Silmaril.ProofFormats.TLA.Alethe.Thms
+public import Silmaril.Logic.Temporal.TLA.Smt.Thms
 import Silmaril.ProofFormats.Alethe.Thms
 import all Silmaril.ProofFormats.Alethe.Defs
-import all Silmaril.ProofFormats.TLA.Alethe.Defs
 import all Silmaril.Logic.Consequence.Resolution.Defs
+import Silmaril.Logic.Reduction.Thms
 import all Silmaril.Logic.Temporal.TLA.DataElab.Defs
 import all Silmaril.Logic.Temporal.TLA.ProofFrontEnd.Defs
 import all Silmaril.Logic.Temporal.TLA.Resolution.Names
+import all Silmaril.Logic.Temporal.TLA.Smt.Defs
 import all Init.Data.Repr
 import Lean
-meta import Silmaril.ProofFormats.TLA.Alethe.Defs
+meta import Silmaril.Logic.Temporal.TLA.Smt.Defs
 meta import Silmaril.ProofFormats.Alethe.Defs
 meta import Silmaril.Logic.Temporal.TLA.ProofFrontEnd.Defs
 meta import Lean
@@ -20,7 +21,8 @@ meta import Lean
 namespace Silmaril.ProofFormats.TLA.Alethe.Examples
 
 open Silmaril.Logic.Temporal.TLA
-open DataElab ProofFrontEnd
+open DataElab ProofFrontEnd Smt
+open Silmaril.ProofFormats.Alethe (readProof finish finish_unsat checkAssertions)
 open Silmaril.Consequence (Line)
 open Silmaril.Consequence.Resolution (Rule Clause)
 open Silmaril.Logic.Smt (SE)
@@ -104,10 +106,8 @@ private meta def quoteObligation (text : String) : Elab.Term.TermElabM Lean.Expr
     mkApp (mkConst ``FormulaProof.leaf) (mkConst ``Unresolved.missing)]
   return mkApp2 (mkConst ``Obligation.mk) statement (← Meta.mkListLit (mkConst ``Assumption) globals)
 
-private meta def quoteLines (input : Obligation) (trace : String) : Elab.Term.TermElabM Lean.Expr := do
-  let problem ← ofExcept ((encode input).mapError reprStr)
-  let lines ← ofExcept ((Silmaril.ProofFormats.Alethe.readProof problem.assertions
-    trace.toUTF8.toList).mapError reprStr)
+private meta def quoteLines (assertions : List SE) (trace : String) : Elab.Term.TermElabM Lean.Expr := do
+  let lines ← ofExcept ((readProof assertions trace.toUTF8.toList).mapError reprStr)
   return toExpr lines
 
 end
@@ -116,43 +116,52 @@ set_option maxRecDepth 4096
 
 public def obligation : Obligation := by_elab quoteObligation source
 
-public def problem : Problem := (encode obligation).toOption.get (by decide +kernel)
+private def input : Admitted := (admit obligation).toOption.get (by decide +kernel)
 
-private def lines : List (Line Rule Clause) := by_elab quoteLines obligation certificate
+public def problem : Problem := input.problem
+
+private def lines : List (Line Rule Clause) := by_elab quoteLines problem.assertions certificate
 
 example : obligation.name = some "FromEither" ∧
     obligation.assumptions.map (·.name) = [some "Either", some "FromA"] ∧
     obligation.hypotheses.length = 1 := by decide +kernel
 
 /-- The original obligation holds with both module assumptions and its local hypothesis. -/
-public theorem fromEither {V : Type u} (model : Interpretation V) : obligation.Valid model :=
-  valid_of_refutes (problem := problem) (by rfl)
-    (Silmaril.ProofFormats.Alethe.finish_refutes (lines := lines)
-      (checked := problem.assertions) (by rfl)) model
+public theorem fromEither {V : Type u} (model : Interpretation V) : obligation.Valid model := by
+  apply (reduction model).certify (p := input)
+    (accepts := fun q proof => finish q proof = .ok q) (fun h => finish_unsat h)
+  intro q hq
+  change q ∈ [problem.assertions] at hq
+  obtain rfl := List.mem_singleton.1 hq
+  exact ⟨lines, by rfl⟩
 
-#guard (check obligation certificate.toUTF8.toList).isOk
+#guard (checkAssertions problem.assertions certificate.toUTF8.toList).isOk
 
 -- Change an explicit resolution pivot in a real solver proof.
-#guard decide (check obligation (certificate.replace ":args (p2 true)" ":args (p1 true)").toUTF8.toList =
-    .error (.certificate .rejected))
+#guard decide (checkAssertions problem.assertions
+    (certificate.replace ":args (p2 true)" ":args (p1 true)").toUTF8.toList = .error .rejected)
 
 -- The solver's verdict alone supplies no empty-clause derivation.
-#guard decide (check obligation "unsat".toUTF8.toList = .error (.certificate .notRefutation))
+#guard decide (checkAssertions problem.assertions "unsat".toUTF8.toList = .error .notRefutation)
 
 -- The certificate names an assumption that is now absent from the obligation.
-#guard match parseObligation (source.replace r#"ASSUME (B /= 0) \/ (C = 0) PROVE "# "") with
-  | .ok input => decide (check input certificate.toUTF8.toList =
-      .error (.certificate (.notAnAssertion "a2")))
-  | .error _ => false
+#guard
+  let withoutLocal := source.replace r#"ASSUME (B /= 0) \/ (C = 0) PROVE "# ""
+  match (parseObligation withoutLocal).toOption.bind (fun obligation => (admit obligation).toOption) with
+  | some reduced => decide (checkAssertions reduced.problem.assertions certificate.toUTF8.toList =
+      .error (.notAnAssertion "a2"))
+  | none => false
 
 -- Set enumeration lowers successfully, and is refused even inside an equality premise.
 #guard match parseObligation (source.replace r#"(B /= 0) \/ (C = 0)"# "{B} = {C}") with
-  | .ok input => decide (check input certificate.toUTF8.toList = .error (.unsupportedPremise 2))
+  | .ok input => match admit input with
+    | .error (.unsupportedPremise 2) => true
+    | _ => false
   | .error _ => false
 
 open Lean in
 run_cmd do
-  for theoremName in [``Alethe.valid_of_refutes, ``Alethe.check_sound, ``fromEither] do
+  for theoremName in [``Smt.valid_of_refutes, ``Smt.reduction, ``Alethe.finish_unsat, ``fromEither] do
     let axioms ← collectAxioms theoremName
     unless axioms.all (· ∈ [``propext, ``Classical.choice, ``Quot.sound]) do
       throwError "unexpected TLA+ Alethe axioms for {theoremName}: {axioms}"

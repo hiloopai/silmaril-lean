@@ -35,13 +35,13 @@ fragment (for example, a subtype carrying evidence of successful encoding).
   depend on `q`. For a Boolean checker use `accepts q c := check q c = true`.
   Acceptance is always for the generated problem itself.
 
-For the TLA+ SMT bridge, a client can fix the interpretation and use
-`fun obligation => obligation.Valid interpretation` for the source. A
-backend using the packaged UFLIA sentence can use `Sentence.Unsat`.
-The encoder supplies the proof that UNSAT of every generated query implies
-the front-end judgment. A checker for the chosen SMT representation supplies
-the independent certificate soundness theorem.
-[TLA+ front end](tla-proof-front-end.md) ·
+The TLA+ SMT bridge fixes the interpretation and uses `Obligation.Valid`
+for the source. For admitted inputs, it emits one assertion list with
+backend validity `Refutation.Unsat Resolution.Holds`. Alethe proves that
+judgment via checked replay and `certify` transports it to source validity.
+A backend using the packaged UFLIA sentence can use `Sentence.Unsat` with
+its own reduction and checker soundness theorems.
+[TLA+ Alethe client](tla-alethe.md) ·
 [Packaged UFLIA semantics](../../Silmaril/Logic/Smt/Uflia/Packaged/Defs.lean)
 
 ## SAT, arithmetic and theory erasure

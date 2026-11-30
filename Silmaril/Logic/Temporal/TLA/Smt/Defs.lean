@@ -1,14 +1,13 @@
 module
 
 public import Silmaril.Logic.Temporal.TLA.ProofFrontEnd.Defs
-public import Silmaril.ProofFormats.Alethe.Defs
+public import Silmaril.Logic.Consequence.Resolution.Defs
 public import Silmaril.Logic.Smt.SExpr.Writer.Defs
 
-/-! A propositional Alethe profile for lowered constant-level TLA+ obligations. -/
+/-! A Boolean SMT encoding of lowered constant-level TLA+ obligations. -/
 
-namespace Silmaril.ProofFormats.TLA.Alethe
+namespace Silmaril.Logic.Temporal.TLA.Smt
 
-open Silmaril.Logic.Temporal.TLA
 open DataElab
 open ProofFrontEnd (Obligation Proposition noPrimitives)
 open Silmaril.Logic.Smt (SE)
@@ -79,7 +78,7 @@ def Formula.encode (atoms : List Atom) {t : Term noPrimitives} : Formula t → O
 def premises (obligation : Obligation) : List Proposition :=
   obligation.assumptions.map (·.proposition) ++ obligation.hypotheses.map (·.proposition)
 
-/-- Both the solver request and the certificate checker use these assertion trees. -/
+/-- The Boolean abstraction and the assertion trees for the backend. -/
 structure Problem where
   atoms : List Atom
   premises : List SE
@@ -88,6 +87,7 @@ structure Problem where
 def Problem.assertions (problem : Problem) : List SE :=
   problem.premises ++ [neg problem.goal]
 
+/-- Render the solver request from the same assertion trees used for proof replay. -/
 def Problem.smtlib (problem : Problem) : List UInt8 :=
   Logic.Smt.SExpr.Writer.renderForms <|
     [.list [.atom "set-logic", .atom "QF_UF"]] ++
@@ -99,7 +99,6 @@ def Problem.smtlib (problem : Problem) : List UInt8 :=
 inductive Error where
   | unsupportedPremise (index : Nat)
   | unsupportedGoal
-  | certificate (error : Silmaril.ProofFormats.Alethe.AletheError)
   deriving DecidableEq, Repr
 
 abbrev ReifiedPremise := (p : Proposition) × Formula p.term
@@ -123,12 +122,17 @@ def encode (obligation : Obligation) : Except Error Problem := do
   let some conclusion := goal.encode atoms | .error .unsupportedGoal
   .ok ⟨atoms, hypotheses, conclusion⟩
 
-/-- Check Alethe bytes against assertions computed from the given obligation. -/
-def check (obligation : Obligation) (certificate : List UInt8) : Except Error Unit := do
-  let problem ← encode obligation
-  (Silmaril.ProofFormats.Alethe.checkAssertions problem.assertions certificate).mapError
-    .certificate
+/-- A source obligation for which the encoder produced a backend problem. -/
+structure Admitted where
+  obligation : Obligation
+  problem : Problem
+  encoded : encode obligation = .ok problem
+
+def admit (obligation : Obligation) : Except Error Admitted :=
+  match h : encode obligation with
+  | .ok problem => .ok ⟨obligation, problem, h⟩
+  | .error e => .error e
 
 end
 
-end Silmaril.ProofFormats.TLA.Alethe
+end Silmaril.Logic.Temporal.TLA.Smt

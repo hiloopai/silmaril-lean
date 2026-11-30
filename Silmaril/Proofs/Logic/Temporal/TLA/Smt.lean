@@ -1,17 +1,18 @@
 module
 
-public import Silmaril.ProofFormats.TLA.Alethe.Defs
-import Silmaril.ProofFormats.Alethe.Thms
+public import Silmaril.Logic.Temporal.TLA.Smt.Defs
+public import Silmaril.Logic.Consequence.Refutation.Defs
 import Std.Data.String.ToNat
 
-/-! Soundness of the Boolean/equality abstraction and Alethe replay. -/
+/-! Soundness of the Boolean/equality reduction. -/
 
-namespace Silmaril.Proofs.ProofFormats.TLA.Alethe
+namespace Silmaril.Proofs.Logic.Temporal.TLA.Smt
 
-open Silmaril.ProofFormats.TLA.Alethe
+open Silmaril.Logic.Temporal.TLA.Smt
 open Silmaril.Logic.Temporal.TLA.DataElab
 open Silmaril.Logic.Temporal.TLA.ProofFrontEnd (Interpretation Obligation Proposition noPrimitives)
 open Silmaril.Logic.Smt (SE)
+open Silmaril.Consequence.Refutation (Unsat)
 open Silmaril.Consequence.Resolution (Holds mkAnd mkOr neg)
 
 universe u
@@ -185,7 +186,7 @@ private theorem holds_premises (model : Interpretation V) (v : Valuation V)
 
 public theorem valid_of_refutes {obligation : Obligation} {problem : Problem}
     (h : encode obligation = .ok problem)
-    (refutes : ¬ ∃ a : SE → Prop, ∀ φ ∈ problem.assertions, Holds a φ)
+    (refutes : Unsat Holds problem.assertions)
     (model : Interpretation V) : obligation.Valid model := by
   intro v assumptions locals
   have truePremises : ∀ p ∈ premises obligation, p.holds model v := by
@@ -218,25 +219,11 @@ public theorem valid_of_refutes {obligation : Obligation} {problem : Problem}
             simpa [encode, hi, hf, bind, Except.bind, he, hg] using h
           subst problem
           by_contra falseGoal
-          apply refutes
-          refine ⟨atomValuation model v atoms, ?_⟩
+          apply refutes (atomValuation model v atoms)
           intro φ hφ
           rcases List.mem_append.1 hφ with hp | hg'
           · exact holds_premises model v hi he truePremises φ hp
           · obtain rfl := List.mem_singleton.1 hg'
             exact (holds_not _ _).2 fun h => falseGoal ((holds_encode model v _ formula hg).2 h)
 
-public theorem check_sound {obligation : Obligation} {certificate : List UInt8}
-    (h : check obligation certificate = .ok ()) (model : Interpretation V) :
-    obligation.Valid model := by
-  simp only [check, bind, Except.bind] at h
-  split at h
-  · cases h
-  · rename_i problem he
-    cases accepted : Silmaril.ProofFormats.Alethe.checkAssertions problem.assertions certificate with
-    | error e => simp [accepted, Except.mapError] at h
-    | ok result =>
-      cases result
-      exact valid_of_refutes he (Silmaril.ProofFormats.Alethe.checkAssertions_sound accepted) model
-
-end Silmaril.Proofs.ProofFormats.TLA.Alethe
+end Silmaril.Proofs.Logic.Temporal.TLA.Smt

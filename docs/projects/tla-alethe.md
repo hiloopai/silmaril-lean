@@ -1,18 +1,30 @@
 # Alethe replay for constant-level TLA+ obligations
 
-Use [`Silmaril.ProofFormats.TLA.Alethe.Thms`](../../Silmaril/ProofFormats/TLA/Alethe/Thms.lean)
-with an obligation from [`ProofFrontEnd.prepare`](tla-proof-front-end.md):
+Start with an obligation from [`ProofFrontEnd.prepare`](tla-proof-front-end.md).
 
-1. Call `encode obligation` to get a `Problem`, then send `Problem.smtlib`
-   to a proof-producing solver.
-2. Pass the solver's Alethe bytes and the same obligation to `check`.
-   The checker rebuilds its assertion trees from the obligation.
-3. Use `check_sound` with an equality witnessing successful checking, or
-   translate the trace with `Alethe.readProof` and replay the indexed lines
-   with `Alethe.finish_refutes` and `valid_of_refutes`. Both routes yield
-   `obligation.Valid model` for every landed data interpretation. The worked
-   example takes the indexed-line route so the kernel reduces the checker
-   on concrete steps directly.
+1. **Source reduction.** `TLA.Smt.admit` captures successful encoding of the
+   obligation. `TLA.Smt.reduction model` uses `SoundReduction.ofList` to emit
+   one backend obligation, the list of premises and the negated goal as
+   `SE` trees. Backend validity is `Refutation.Unsat Resolution.Holds`.
+   TLA+ supplies `valid_of_refutes` to prove the reduction for every data
+   interpretation. [TLA+ encoder and reduction](../../Silmaril/Logic/Temporal/TLA/Smt/Thms.lean)
+2. **Certificate production.** Render `Problem.smtlib` with the existing
+   S-expression writer and pass those bytes to an external proof-producing
+   cvc5. Save its Alethe output. The solver and the renderer supply data to
+   replay.
+3. **Checked theorem.** `Alethe.readProof` translates the external output
+   into candidate indexed proof lines. `Alethe.finish` checks those lines on
+   the backend obligation's own assertions. `Alethe.finish_unsat` yields
+   backend validity, which `SoundReduction.certify` lifts to
+   `obligation.Valid model`. The example quotes the translated lines so the
+   kernel can reduce replay directly. [Generic Alethe checker](../../Silmaril/ProofFormats/Alethe/Thms.lean)
+   · [Generic reduction API](verification-reductions.md)
+
+The integration seam is the UNSAT proof for the emitted `List SE`.
+A fixture can already combine `Alethe.finish_unsat` and `TLA.Smt.valid_of_refutes`
+directly. With the generic reduction available, `certify` performs the same
+composition for the generated family. Both routes use the same source,
+solver input, trace and checked assertion list.
 
 ## Fragment and semantic bridge
 
@@ -37,11 +49,13 @@ The solver receives no equality theory facts. Equality symmetry,
 transitivity, numeral distinctness, arithmetic, sets, quantifiers, and
 temporal or action terms are outside the checked rules. Some valid inputs
 in this profile can yield a satisfiable abstraction or a solver trace
-outside the supported Alethe rules. This is a specific SMT-LIB export for
-these obligations. Next steps are proved Boolean normalization for
+outside the supported Alethe rules. The repository's typed fixed-signature
+and packaged UFLIA APIs give richer SMT semantics. Reusing this replay path
+for those problems requires a proved semantic translation and a checker for
+the additional theory rules. Next steps are proved Boolean normalization for
 implication and equivalence, checked equality reflexivity, symmetry,
 transitivity and congruence, and separately typed linear arithmetic with
-checked combination rules.
+checked combination rules. [SMT semantics and profiles](logic-smt.md)
 
 ## Example and trust boundary
 
@@ -64,8 +78,8 @@ semantic transport and every step of the refutation against assertions it
 computes from the obligation. The Lean kernel and its standard axioms `propext`,
 `Classical.choice` and `Quot.sound` are the logical trust base. The solver
 binary, its verdict, the SMT-LIB renderer and the Alethe adapter supply
-untrusted data. The audit in the example checks the transitive axioms of
-both soundness theorems and the reconstructed property.
+untrusted data. The audit checks the transitive axioms of the source reduction,
+the backend replay theorem and the reconstructed property.
 
 ## Reproduction
 
@@ -79,7 +93,7 @@ Lean replay requires no solver installation.
 
 ```sh
 lake build --wfail +Silmaril.ProofFormats.TLA.Alethe.Examples \
-  +Silmaril.ProofFormats.Alethe.Examples
+  +Silmaril.ProofFormats.Alethe.Examples +Silmaril.Logic.Reduction.Examples
 ```
 
 To regenerate the recorded proof, set `CVC5` to the pinned executable and
