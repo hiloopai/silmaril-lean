@@ -106,3 +106,33 @@ the index array and rejects it in full validation. Its error message
 prints the bits as a signed integer. The native reader reports the
 full unsigned value and preserves the earlier batch prefix.
 [Producer and oracle](../../scripts/arrow-ipc-dictionary/fixtures.py)
+
+### Checked signed and unsigned writer
+
+`Dictionary.Stream.Mixed.Integer.Writer.emit` takes ordered fields
+and record columns, one full base for each dictionary ID, and an
+explicit permutation of those IDs for the base frame order. Plain
+columns use Utf8 or signed Int32. Every dictionary declares its own
+width and signedness and supplies nullable mathematical integer indices.
+
+Before encoding, the writer checks the declared signed or unsigned
+wire range and then checks the live indices against their field's base.
+It shares the signed writer's framing and payload planner, including
+exact width-based extents, nullability, record shape and cumulative
+budgets. It emits the declared signedness in the schema and packs a
+valid unsigned index as its complete nonnegative word.
+
+Lean proves that a representable word decodes to the supplied integer
+and that the public reader recovers schema widths and signedness, ordered
+bases, original index slots, and exact typed batches through EOS.
+[Writer theorems](../../Silmaril/Formats/Arrow/Dictionary/Stream/Mixed/Integer/Writer/Thms.lean)
+
+PyArrow 26.0.1 independently reads the 5,360-byte
+`mixed-integer-dictionary-writer.arrows` across three batches. The oracle
+checks the signedness flags, full-base order, and exact index extents.
+The fixture includes all four unsigned widths, signed Int8 and plain
+Int32. UInt8 index 128 selects the last cell of its 129-entry base.
+Native controls accept UInt8 index 255 and refuse index 256 even when
+its base contains 257 entries. The fixture's SHA-256 is
+`476584b7952b539c49f9a522d178de8eabfae779f06e0c300f45ad81a615339d`.
+[Readback oracle](../../tests/formats/arrow-ipc/read_writer_fixtures.py)

@@ -36,7 +36,7 @@ def fieldSize (field : Field) : Nat :=
 
 /-- The field, Utf8, DictionaryEncoding and Int tables begin at offsets
 16, 40, 56 and 88 in the field fragment. The name starts at 100. -/
-def fieldFragmentWith (field : Field) (indexBits : Nat) : KBytes :=
+def fieldFragmentFor (field : Field) (indexBits : Nat) (signed : Bool) : KBytes :=
   let nullable := if field.nullable then 1 else 0
   let ordered := if field.ordered then 1 else 0
   let name := Arrow.Writer.emitWords 1 (field.name.toByteArray.data.toList.map UInt8.toNat)
@@ -45,9 +45,12 @@ def fieldFragmentWith (field : Field) (indexBits : Nat) : KBytes :=
       16, 80, nullable + 5 * 256, 12, 24, halfwords 4 4, 4,
       halfwords 12 24, halfwords 8 16, halfwords 20 0, 12, 0] ++
     (longs [idWord field.id] ++
-      (words [16, ordered, halfwords 8 12, halfwords 4 8, 8, indexBits, 1, name.len] ++
+      (words [16, ordered, halfwords 8 12, halfwords 4 8, 8, indexBits, if signed then 1 else 0, name.len] ++
         (name ++ KBytes.zeros 1)))
   pad fragment
+
+def fieldFragmentWith (field : Field) (indexBits : Nat) : KBytes :=
+  fieldFragmentFor field indexBits true
 
 def fieldFragment (field : Field) : KBytes := fieldFragmentWith field 32
 

@@ -11,7 +11,7 @@ namespace Silmaril.Proofs.Formats.Arrow.Dictionary.Stream.Mixed.Signed.Writer
 
 open Silmaril.Formats.Arrow
 open Silmaril.Formats.Arrow.Dictionary
-open Silmaril.Formats.Arrow.Dictionary.Stream.Mixed.Signed (Batch Indices ObservedColumn signBit signedWord)
+open Silmaril.Formats.Arrow.Dictionary.Stream.Mixed.Signed (Batch Indices IndexError ObservedColumn signBit signedWord)
 open Silmaril.Formats.Arrow.Dictionary.Stream.Mixed.Signed.Writer
 open Silmaril.Formats.Arrow.Dictionary.Stream.Mixed.Signed.Writer.Internal
 
@@ -36,9 +36,10 @@ private theorem mapError_ok {ε δ α : Type} {x : Except ε α} {f : ε → δ}
     (success : x.mapError f = .ok a) : x = .ok a := by
   cases x <;> simp_all [Except.mapError]
 
-private theorem column_reference {field : FieldInput} {values : RecordColumn}
-    {ordinal column : Nat} {observed : ObservedColumn}
-    (success : expandColumn ordinal column (FieldInput.binding field) values = .ok observed) :
+theorem column_reference_with {ε : Type} {field : FieldInput} {values : RecordColumn}
+    {check : Int → IndexWidth → Indices → Except ε Unit} {refuseIndex : Int → IndexError → ε}
+    {refuseKind : ε} {observed : ObservedColumn}
+    (success : expandColumnWith check refuseIndex refuseKind (FieldInput.binding field) values = .ok observed) :
     referenceColumn field values = some observed ∧
       Stream.Mixed.Signed.Writer.ObservedColumn.indices? observed = values.indices? := by
   cases field with
@@ -57,10 +58,15 @@ private theorem column_reference {field : FieldInput} {values : RecordColumn}
       rw [checked] at reference
       exact ⟨by simp [referenceColumn, reference, Except.toOption], rfl⟩
 
-private theorem batch_reference {fields : List FieldInput} {record : List RecordColumn}
-    {ordinal column : Nat} {batch : Batch}
-    (success : expandBatch ordinal column (fields.map FieldInput.binding) record = .ok batch) :
-    referenceBatch fields record = some batch ∧
+private theorem batch_reference_with {α β ε : Type}
+    {physical : α → FieldInput} {binding : α → β}
+    {expand : Nat → β → RecordColumn → Except ε ObservedColumn} {refuseLayout : ε}
+    (columnReference : ∀ column field values observed, expand column (binding field) values = .ok observed →
+      referenceColumn (physical field) values = some observed ∧
+        Stream.Mixed.Signed.Writer.ObservedColumn.indices? observed = values.indices?)
+    {fields : List α} {record : List RecordColumn} {column : Nat} {batch : Batch}
+    (success : expandBatchWith expand refuseLayout column (fields.map binding) record = .ok batch) :
+    referenceBatch (fields.map physical) record = some batch ∧
       batch.map Stream.Mixed.Signed.Writer.ObservedColumn.indices? = record.map RecordColumn.indices? := by
   induction fields generalizing record column batch with
   | nil =>
@@ -74,27 +80,44 @@ private theorem batch_reference {fields : List FieldInput} {record : List Record
       obtain ⟨_, head, success⟩ := bind_ok success
       obtain ⟨_, tail, exactBatch⟩ := bind_ok success
       cases exactBatch
-      obtain ⟨typed, original⟩ := column_reference head
+      obtain ⟨typed, original⟩ := columnReference _ field _ _ head
       obtain ⟨typedRest, originalRest⟩ := ih tail
       simp [referenceBatch, typed, typedRest, original, originalRest, Bind.bind, Option.bind, Pure.pure]
 
-theorem records_reference {fields : List FieldInput} {records : List (List RecordColumn)}
-    {ordinal : Nat} {batches : List Batch}
-    (success : (records.zipIdx ordinal).mapM (fun (record, frame) =>
-      expandBatch frame 0 (fields.map FieldInput.binding) record) = .ok batches) :
-    records.mapM (referenceBatch fields) = some batches ∧
+theorem records_reference_with {α β ε : Type}
+    {physical : α → FieldInput} {binding : α → β}
+    {expand : Nat → Nat → β → RecordColumn → Except ε ObservedColumn} {refuseLayout : ε}
+    (columnReference : ∀ ordinal column field values observed,
+      expand ordinal column (binding field) values = .ok observed →
+      referenceColumn (physical field) values = some observed ∧
+        Stream.Mixed.Signed.Writer.ObservedColumn.indices? observed = values.indices?)
+    {fields : List α} {records : List (List RecordColumn)} {first : Nat} {batches : List Batch}
+    (success : expandRecordsWith expand refuseLayout (fields.map binding) records first = .ok batches) :
+    records.mapM (referenceBatch (fields.map physical)) = some batches ∧
       batches.map (List.map Stream.Mixed.Signed.Writer.ObservedColumn.indices?) =
         records.map (List.map RecordColumn.indices?) := by
-  induction records generalizing ordinal batches with
+  unfold expandRecordsWith at success
+  induction records generalizing first batches with
   | nil => cases success; exact ⟨rfl, rfl⟩
   | cons record records ih =>
     simp only [List.zipIdx_cons, List.mapM_cons] at success
     obtain ⟨_, head, success⟩ := bind_ok success
     obtain ⟨_, tail, exactBatches⟩ := bind_ok success
     cases exactBatches
-    obtain ⟨typed, original⟩ := batch_reference head
+    obtain ⟨typed, original⟩ := batch_reference_with (columnReference first) head
     obtain ⟨typedRest, originalRest⟩ := ih tail
     simp [List.mapM_cons, typed, typedRest, original, originalRest, Bind.bind, Option.bind, Pure.pure]
+
+theorem records_reference {fields : List FieldInput} {records : List (List RecordColumn)}
+    {ordinal : Nat} {batches : List Batch}
+    (success : expandRecords fields records ordinal = .ok batches) :
+    records.mapM (referenceBatch fields) = some batches ∧
+      batches.map (List.map Stream.Mixed.Signed.Writer.ObservedColumn.indices?) =
+        records.map (List.map RecordColumn.indices?) := by
+  have exactRead := records_reference_with (physical := id) (binding := FieldInput.binding)
+    (expand := expandColumn) (refuseLayout := layoutError)
+    (fun _ _ _ _ _ decoded => column_reference_with decoded) success
+  simpa only [List.map_id] using exactRead
 
 theorem emit_roundtrip {limits : Stream.Mixed.Signed.Limits} {input : Input} {wire : KBytes}
     (written : emit limits input = .ok wire) :

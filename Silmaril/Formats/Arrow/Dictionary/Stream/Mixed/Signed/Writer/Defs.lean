@@ -118,8 +118,11 @@ def schemaPayload (fields : List SignedMixedField) : KBytes :=
 def schemaPayloadSize (fields : List SignedMixedField) : Nat :=
   schemaPayloadSizeWith (fields.map fieldSize)
 
+def schemaFrameWith (payload : KBytes) : KBytes :=
+  frame (messagePrefix 1 56 0 ++ payload) KBytes.empty
+
 def schemaFrame (fields : List SignedMixedField) : KBytes :=
-  frame (messagePrefix 1 56 0 ++ schemaPayload fields) KBytes.empty
+  schemaFrameWith (schemaPayload fields)
 
 inductive PhysicalColumn where
   | plain (values : Arrow.Writer.ColumnValues)
@@ -224,33 +227,50 @@ def FieldInput.binding : FieldInput → Binding
   | .plain field => .plain field.type
   | .dictionary field width base => .dictionary field.id width base.toArray
 
-def checkRepresentable (ordinal column : Nat) (id : Int) (width : IndexWidth) (indices : Indices) :
-    Except Error Unit := do
+def checkRepresentableWith {ε : Type} (fits : Int → Prop) [DecidablePred fits]
+    (refuse : Nat → Int → ε) (indices : Indices) : Except ε Unit := do
   for (value, row) in indices.zipIdx do
     if let some index := value then
-      if ¬ Representable width index then throw (.indexWidth ordinal column id row width index)
+      if ¬ fits index then throw (refuse row index)
 
-def expandColumn (ordinal column : Nat) : Binding → RecordColumn → Except Error Signed.ObservedColumn
+def checkRepresentable (ordinal column : Nat) (id : Int) (width : IndexWidth) (indices : Indices) :
+    Except Error Unit :=
+  checkRepresentableWith (Representable width) (fun row => .indexWidth ordinal column id row width) indices
+
+def expandColumnWith {ε : Type} (check : Int → IndexWidth → Indices → Except ε Unit)
+    (refuseIndex : Int → IndexError → ε) (refuseKind : ε) :
+    Binding → RecordColumn → Except ε Signed.ObservedColumn
   | .plain .int32, .int32 values => .ok (.plain (values.map (Option.map Value.int32)))
   | .plain .utf8, .utf8 values => .ok (.plain (values.map (Option.map Value.utf8)))
   | .dictionary id width base, .indices indices => do
-    checkRepresentable ordinal column id width indices
-    let values ← (Signed.expandFrom base 0 indices).mapError (.index ordinal column id)
+    check id width indices
+    let values ← (Signed.expandFrom base 0 indices).mapError (refuseIndex id)
     return .dictionary ⟨indices, values⟩
-  | _, _ => .error (.columnKind ordinal column)
+  | _, _ => .error refuseKind
 
-def expandBatch (ordinal : Nat) : Nat → List Binding → List RecordColumn → Except Error Batch
+def expandColumn (ordinal column : Nat) : Binding → RecordColumn → Except Error Signed.ObservedColumn :=
+  expandColumnWith (checkRepresentable ordinal column) (.index ordinal column) (.columnKind ordinal column)
+
+def expandBatchWith {α ε : Type} (expand : Nat → α → RecordColumn → Except ε Signed.ObservedColumn)
+    (refuseLayout : ε) : Nat → List α → List RecordColumn → Except ε Batch
   | _, [], [] => .ok []
   | column, binding :: bindings, values :: columns => do
-    return (← expandColumn ordinal column binding values) ::
-      (← expandBatch ordinal (column + 1) bindings columns)
-  | _, _, _ => .error layoutError
+    return (← expand column binding values) ::
+      (← expandBatchWith expand refuseLayout (column + 1) bindings columns)
+  | _, _, _ => .error refuseLayout
+
+def expandBatch (ordinal : Nat) : Nat → List Binding → List RecordColumn → Except Error Batch :=
+  expandBatchWith (expandColumn ordinal) layoutError
+
+def expandRecordsWith {α ε : Type}
+    (expand : Nat → Nat → α → RecordColumn → Except ε Signed.ObservedColumn) (refuseLayout : ε)
+    (bindings : List α) (records : List (List RecordColumn)) (first : Nat) : Except ε (List Batch) :=
+  (records.zipIdx first).mapM fun (record, ordinal) =>
+    expandBatchWith (expand ordinal) refuseLayout 0 bindings record
 
 def expandRecords (columns : List FieldInput) (records : List (List RecordColumn)) (first : Nat) :
     Except Error (List Batch) :=
-  let bindings := columns.map FieldInput.binding
-  (records.zipIdx first).mapM fun (record, ordinal) =>
-    expandBatch ordinal 0 bindings record
+  expandRecordsWith expandColumn layoutError (columns.map FieldInput.binding) records first
 
 def expectedRecords (input : Input) : Except Error (List Batch) :=
   expandRecords input.columns input.records input.baseOrder.length
@@ -262,11 +282,15 @@ def emitRecord (ipc : Arrow.Limits) (plan : RecordPlan) : Except Error FileWrite
   let bytes ← (StreamWriter.emitFrame ipc message body).mapError (.shape ∘ .encoding ∘ .wire)
   return ⟨bytes, 8 + MetadataWriter.wireSize message, body.len⟩
 
-def assemble (limits : Limits) (fields : List SignedMixedField) (ordered : Many.Bases)
+def assembleWith {α : Type} (limits : Limits) (fields : List α) (schema : List α → KBytes) (ordered : Many.Bases)
     (plans : List RecordPlan) : Except Error KBytes := do
   let first :: later ← (baseFrames limits fields.length ordered).mapError .shape | throw .schemaKinds
   let records ← plans.mapM (emitRecord (Many.Internal.forWidth limits fields.length).ipc)
-  return assembleStream (schemaFrame fields) first (later ++ records)
+  return assembleStream (schema fields) first (later ++ records)
+
+def assemble (limits : Limits) (fields : List SignedMixedField) (ordered : Many.Bases)
+    (plans : List RecordPlan) : Except Error KBytes :=
+  assembleWith limits fields schemaFrame ordered plans
 
 def Readback (limits : Limits) (input : Input) (wire : KBytes) : Prop :=
   ∃ bases batches, orderBases input.baseOrder input.bases = some bases ∧

@@ -329,13 +329,17 @@ def dictionary_id(metadata, table):
     return 0 if slot is None else struct.unpack_from("<q", metadata, slot)[0]
 
 
-def schema_dictionary_ids(metadata):
+def schema_dictionary_tables(metadata):
     vector = reference(metadata, table_slot(metadata, message_payload(metadata), 1))
     count = struct.unpack_from("<I", metadata, vector)[0]
     fields = [reference(metadata, vector + 4 + 4 * index) for index in range(count)]
     dictionaries = [table_slot(metadata, field, 4) for field in fields]
-    return [None if slot is None else dictionary_id(metadata, reference(metadata, slot))
-            for slot in dictionaries]
+    return [None if slot is None else reference(metadata, slot) for slot in dictionaries]
+
+
+def schema_dictionary_ids(metadata):
+    return [None if table is None else dictionary_id(metadata, table)
+            for table in schema_dictionary_tables(metadata)]
 
 
 def check_dictionary_list_stream(directory, name, sha256, ids, base_order, fields, bases, batches):
@@ -465,7 +469,7 @@ def check_mixed_utf8_dictionary_stream(directory):
     print(f"{name}: base IDs [2, 17], {len(supplied)} batches, {len(source)} stream bytes, SHA-256 {digest}")
 
 
-def check_mixed_signed_batch(actual, expected, dictionary_positions):
+def check_mixed_index_batch(actual, expected, dictionary_positions):
     actual.validate(full=True)
     assert actual.equals(expected)
     for position in dictionary_positions:
@@ -473,13 +477,13 @@ def check_mixed_signed_batch(actual, expected, dictionary_positions):
         assert actual[position].indices.equals(expected[position].indices)
 
 
-def check_mixed_signed_record_wire(message, rows, bitmap_widths):
+def check_mixed_index_record_wire(message, rows, bitmap_widths, field_count=6, buffer_count=13):
     metadata = message.metadata.to_pybytes()
     record = message_payload(metadata)
     nodes = reference(metadata, table_slot(metadata, record, 1))
     buffers = reference(metadata, table_slot(metadata, record, 2))
-    assert struct.unpack_from("<I", metadata, nodes) == (6,)
-    assert struct.unpack_from("<I", metadata, buffers) == (13,)
+    assert struct.unpack_from("<I", metadata, nodes) == (field_count,)
+    assert struct.unpack_from("<I", metadata, buffers) == (buffer_count,)
     assert table_slot(metadata, record, 3) is None
     for bitmap, width in bitmap_widths:
         at = buffers + 4 + bitmap * 16
@@ -499,7 +503,7 @@ def check_mixed_signed_dictionary_stream(directory):
         assert reader.schema == original.schema
         expected = list(original)
         for actual, batch in zip(reader, expected, strict=True):
-            check_mixed_signed_batch(actual, batch, (1, 3, 4, 5))
+            check_mixed_index_batch(actual, batch, (1, 3, 4, 5))
 
     assert source[-8:] == b"\xff" * 4 + b"\0" * 4
     messages = list(pa.ipc.MessageReader.open_stream(source))
@@ -512,8 +516,52 @@ def check_mixed_signed_dictionary_stream(directory):
     assert [dictionary_id(data, message_payload(data)) for data in bases] == [3, 1, 0, 2]
     assert [dictionary_flag(data) for data in bases] == [0] * 4
     for message, batch in zip(messages[5:], expected, strict=True):
-        check_mixed_signed_record_wire(message, batch.num_rows, [(3, 1), (7, 8), (9, 2), (11, 4)])
+        check_mixed_index_record_wire(message, batch.num_rows, [(3, 1), (7, 8), (9, 2), (11, 4)])
     print(f"{name}: base IDs [3, 1, 0, 2], {len(expected)} batches, {len(source)} stream bytes, SHA-256 {digest}")
+
+
+def check_mixed_integer_dictionary_stream(directory):
+    name = "mixed-integer-dictionary-writer"
+    source = (directory / f"{name}.arrows").read_bytes()
+    digest = hashlib.sha256(source).hexdigest()
+    assert digest == "476584b7952b539c49f9a522d178de8eabfae779f06e0c300f45ad81a615339d", (name, digest)
+    producer = HERE / "dictionary" / "mixed-integer-dictionary-indices.arrows"
+    with pa.ipc.open_stream(producer.read_bytes()) as original, pa.ipc.open_stream(source) as reader:
+        assert reader.schema == original.schema
+        assert [reader.schema[position].type.index_type for position in (1, 3, 4, 5, 6)] == [
+            pa.uint8(), pa.uint64(), pa.uint16(), pa.uint32(), pa.int8(),
+        ]
+        expected = list(original)
+        batches = list(reader)
+        for actual, batch in zip(batches, expected, strict=True):
+            check_mixed_index_batch(actual, batch, (1, 3, 4, 5, 6))
+        assert batches[0][1].indices[0].as_py() == 128
+        assert batches[0][1][0].as_py() == "high bit"
+
+    assert source[-8:] == b"\xff" * 4 + b"\0" * 4
+    messages = list(pa.ipc.MessageReader.open_stream(source))
+    assert [message.type for message in messages] == ["schema"] + ["dictionary"] * 5 + ["record batch"] * 3
+    assert all(message.metadata_version == pa.ipc.MetadataVersion.V5 for message in messages)
+    assert sum(8 + message.metadata.size + message.body.size for message in messages) + 8 == len(source)
+    schema = messages[0].metadata.to_pybytes()
+    assert schema_dictionary_ids(schema) == [None, 0, None, 1, 2, 3, 4] and schema_features(schema) == []
+    index_types = []
+    for table in schema_dictionary_tables(schema):
+        if table is None:
+            continue
+        integer = reference(schema, table_slot(schema, table, 1))
+        bits = struct.unpack_from("<i", schema, table_slot(schema, integer, 0))[0]
+        signed_slot = table_slot(schema, integer, 1)
+        signed = 0 if signed_slot is None else schema[signed_slot]
+        index_types.append((bits, signed))
+    assert index_types == [(8, 0), (64, 0), (16, 0), (32, 0), (8, 1)]
+    bases = [message.metadata.to_pybytes() for message in messages[1:6]]
+    assert [dictionary_id(data, message_payload(data)) for data in bases] == [4, 1, 0, 3, 2]
+    assert [dictionary_flag(data) for data in bases] == [0] * 5
+    for message, batch in zip(messages[6:], expected, strict=True):
+        check_mixed_index_record_wire(message, batch.num_rows,
+                                      [(3, 1), (7, 8), (9, 2), (11, 4), (13, 1)], 7, 15)
+    print(f"{name}: base IDs [4, 1, 0, 3, 2], {len(expected)} batches, {len(source)} stream bytes, SHA-256 {digest}")
 
 
 def check_dictionary_list_file_wire(source, ids, expected_headers, count):
@@ -621,11 +669,11 @@ def check_mixed_signed_dictionary_file(directory):
     with pa.ipc.open_file(source) as reader:
         assert reader.schema == schema and reader.num_record_batches == len(expected)
         for ordinal in reversed(range(len(expected))):
-            check_mixed_signed_batch(reader.get_batch(ordinal), expected[ordinal], (0, 2, 4, 5))
+            check_mixed_index_batch(reader.get_batch(ordinal), expected[ordinal], (0, 2, 4, 5))
         assert reader.read_all().equals(pa.Table.from_batches(expected, schema=schema))
     for (offset, metadata_bytes, body_bytes), batch in zip(footer_blocks(source, footer, 3), expected, strict=True):
         message = pa.ipc.read_message(source[offset:offset + metadata_bytes + body_bytes])
-        check_mixed_signed_record_wire(message, batch.num_rows, [(0, 2), (5, 1), (9, 4), (11, 8)])
+        check_mixed_index_record_wire(message, batch.num_rows, [(0, 2), (5, 1), (9, 4), (11, 8)])
     print(f"{name}: full bases [2, 0, 3, 1], {len(expected)} indexed batches, "
           f"{len(source)} file bytes, SHA-256 {digest}")
 
@@ -838,6 +886,7 @@ def main():
             check_mixed_dictionary_stream(args.directory)
             check_mixed_utf8_dictionary_stream(args.directory)
             check_mixed_signed_dictionary_stream(args.directory)
+            check_mixed_integer_dictionary_stream(args.directory)
             source, messages = check_dictionary_stream(
                 args.directory, "dictionary-stream-replacement", *DICTIONARY_REPLACEMENT_STREAM,
                 flags=(0, 0, 1, 0), features=(1,),

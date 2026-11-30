@@ -1,7 +1,7 @@
 module
 
 import Silmaril.Data.IncludeBytes
-import Silmaril.Formats.Arrow.Dictionary.Stream.Mixed.Integer.Defs
+public import Silmaril.Formats.Arrow.Dictionary.Stream.Mixed.Integer.Defs
 
 namespace Silmaril.Formats.Arrow.Dictionary.Stream.Mixed.Integer.Tests
 
@@ -25,7 +25,8 @@ private def plainUtf8 (values : List (Option String)) : Signed.ObservedColumn :=
 private def plainInt32 (values : List (Option Int32)) : Signed.ObservedColumn :=
   .plain (values.map (Option.map Value.int32))
 
-private def expected : Trace :=
+/-- Typed observations shared by the producer and writer fixture checks. -/
+public def expected : Trace :=
   ⟨[.plain ⟨"label", true, .utf8⟩, .dictionary ⟨"small", true, 0, false⟩ ⟨.i8, false⟩,
     .plain ⟨"count", false, .int32⟩, .dictionary ⟨"wide", true, 1, false⟩ ⟨.i64, false⟩,
     .dictionary ⟨"middle", true, 2, false⟩ ⟨.i16, false⟩, .dictionary ⟨"regular", false, 3, false⟩ ⟨.i32, false⟩,
