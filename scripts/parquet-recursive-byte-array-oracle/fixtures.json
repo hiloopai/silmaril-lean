@@ -1,0 +1,39 @@
+{
+  "producer": {
+    "cpython": "3.13.5",
+    "pyarrow": "26.0.1",
+    "thrift": "0.25.0"
+  },
+  "genuine_parquet": {
+    "v1": {
+      "bytes": 2319,
+      "sha256": "0d9e32aef5c6198b84f08d1c2b9ffe64384b7561a99e54a1d1a338d85682041e"
+    },
+    "v2": {
+      "bytes": 2263,
+      "sha256": "c83e57eda25c340e94b9cd26e92f6ac0a7baae82fa08a7e1134bc466985425ec"
+    },
+    "snappy": {
+      "bytes": 2270,
+      "sha256": "df95bb5c1d67636fae876e10be4d56d342ad935492bb859f9f32631fbf52d884"
+    },
+    "dictionary": {
+      "bytes": 2500,
+      "sha256": "fe0483f6262a9135d832d6b423d38d00d8fd53146e1e20378ded49a121437f5d"
+    },
+    "annotated": {
+      "bytes": 212,
+      "sha256": "892cca20da0516bd8bc3a1005311542004ccb9af2910862d969c1e050301b4f3"
+    }
+  },
+  "authored_parquet": {
+    "late_crc_v1": {
+      "bytes": 2319,
+      "sha256": "19b47aec426f0389b8faab5bd5b2ffea5ecda29f6e73475797723e5374c30a4e"
+    },
+    "late_short_value_v2": {
+      "bytes": 2269,
+      "sha256": "3b57f43952397e4fcf8ae4629e30c437273b164f43a5e02e75ef4f8f92dc5af9"
+    }
+  }
+}

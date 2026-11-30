@@ -22,6 +22,13 @@ theorem escape_safe {bytes : List UInt8} {c : UInt8} (h : c ∈ escape bytes) :
 theorem decode_encode (value : String) : decode (encode value) = .ok value :=
   Proofs.Formats.Hive.PartitionPath.Percent.decode_encode value
 
+theorem decode_encodeWith (escapeUnderscore : Bool) (value : String) :
+    decode (encodeWith escapeUnderscore value) = .ok value :=
+  Proofs.Formats.Hive.PartitionPath.Percent.decode_encodeWith escapeUnderscore value
+
+theorem encodeWith_avoids_underscore (value : String) : '_' ∉ (encodeWith true value).toList :=
+  Proofs.Formats.Hive.PartitionPath.Percent.encodeWith_avoids_underscore value
+
 end Percent
 
 /-- Lookup exactly represents membership when decoded keys are unique. -/
@@ -36,6 +43,12 @@ theorem parse_lookup {options : Options} {path : String} {entries : Partition}
     (entries.map Prod.fst).Nodup ∧
       ∀ key ∈ options.requiredKeys, ∃ value, lookup key entries = some value :=
   Proofs.Formats.Hive.PartitionPath.parse_lookup h
+
+/-- Joining slash-free segments and splitting on slash recovers every component. -/
+theorem splitOn_slash_intercalate (first : String) (rest : List String)
+    (safe : ∀ segment ∈ first :: rest, '/' ∉ segment.toList) :
+    (String.intercalate "/" (first :: rest)).splitOn "/" = first :: rest :=
+  Proofs.Formats.Hive.PartitionPath.splitOn_slash_intercalate first rest safe
 
 /-- A successfully rendered directory parses back to the exact ordered entries
 under the same path options, including explicit nulls and empty text. -/

@@ -1,0 +1,50 @@
+{
+  "graphId": "sha256:32dd943840f3969e1ffb4e9c51fbaa729b1c98fcee325f1140643d2272fa9a7f",
+  "apiEntries": [
+    [
+      "sqlite3_step",
+      "vm"
+    ],
+    [
+      "sqlite3_step_alias",
+      "vm"
+    ]
+  ],
+  "externalTargets": [
+    [
+      "host-client",
+      "external"
+    ],
+    [
+      "host-callback",
+      "external"
+    ],
+    [
+      "plt-open",
+      "plt"
+    ]
+  ],
+  "instructionCounts": [
+    [
+      "arith",
+      5
+    ],
+    [
+      "varint-a",
+      12
+    ],
+    [
+      "varint-b",
+      18
+    ],
+    [
+      "bytes",
+      6
+    ],
+    [
+      "vm",
+      120
+    ]
+  ],
+  "provenance": "synthetic fixture"
+}

@@ -1128,6 +1128,188 @@ at eight CF blocks and sixteen RTL instructions. Both regressions start
 from the emitted CF result.
 [Checked regression][table-regression]
 
+### Recover the CF run from an observed RTL return
+
+`Producer.Exit.Inversion.from_rtl` starts with a successful return of
+the actual emitted RTL at an arbitrary instruction budget. The RTL
+fuel inversion supplies the finite native path. The checked entry
+and each actual dispatch cut then give the ordered successor
+occurrences, full explicit-Φ packets and the first taken exit.
+The certificate records the singleton returned word and identifies
+the entire final memory with the initial memory.
+[Inversion API][cf-exit-inversion]
+
+The theorem gives an RTL replay at the consumed instruction budget
+`rtlFuel entry header slots` and a CF return at `cfCost slots + 2 + 1`
+blocks. The original RTL budget can include spare instructions.
+`region_of_rtl` gives λSSA exit zero when environment index zero
+contains the packed typed captures.
+[Inversion API][cf-exit-inversion]
+
+```lean
+import Silmaril.Machine.SeaOfNodes.Loop.RTL.Routing.Guarded.Rows.Native.Preheader.Table.Width.Dispatch.Family.MLIR.Prefix.Producer.Exit.Inversion.Thms
+
+open Silmaril.Machine.Lir (Memory Word)
+open Silmaril.Machine.SeaOfNodes.Diamond.RTL (PortTy)
+open Silmaril.Machine.SeaOfNodes.Loop.RTL.Routing
+open Silmaril.Machine.SeaOfNodes.Loop.RTL.Routing.Guarded.Rows
+open Silmaril.Machine.SeaOfNodes.Loop.RTL.Routing.Guarded.Rows.Native.Preheader.Table.Width.Dispatch
+open Silmaril.SSA.SeaOfNodes.Loop.MLIR.CF (evalOp)
+open Family.MLIR.Prefix (cfCost wordEnv)
+open Family.MLIR.Prefix.Producer (Compiled)
+
+example {old new tests : Nat} {entry header : List (List PortTy)}
+    {mapping : InputMap old new} {source : Family.Source old old entry header tests}
+    {origins : List (HeaderWord new old header)}
+    (compiled : Compiled mapping source origins) (input : WordTuple new)
+    (initial final : Memory) (fuel : Nat) (returned : List Word)
+    (observed : compiled.rtl.runMain fuel 0 (words input) initial = .returned returned final) :
+    ∃ slots : List (Fin (tests + 1)), ∃ value : Word,
+      returned = [value] ∧ final = initial ∧ Family.rtlFuel entry header slots ≤ fuel ∧
+      compiled.setup.cf.run evalOp (cfCost slots + 2 + 1) (wordEnv input) = some (.cons value .nil) := by
+  obtain ⟨slots, value, _, _, _, shape, memory, _, bound, _, _, _, _, _, cf⟩ :=
+    Family.MLIR.Prefix.Producer.Exit.Inversion.from_rtl compiled input initial final fuel returned observed
+  exact ⟨slots, value, shape, memory, bound, cf⟩
+```
+
+The resized RTL regressions start with two spare instructions. The
+immediate run consumes seven and yields the three-block CF return of
+`8`. The mixed run consumes sixteen, recovers slots `[0, 1]`, and yields
+the eight-block CF return of `6`.
+[Checked regression][table-regression]
+
+### Consolidate the forward and converse termination laws
+
+`Producer.Exit.Inversion.returns_iff` combines the actual-run forward law
+(`Exit.returns`/`after_prefix`) and its converse (`from_rtl`) into one
+existence statement: a bounded RTL return exists for the typed input and
+initial memory exactly when an ordered dispatch route (the positional Φ
+observations recorded by `Realized`) reaches a taken exit with the same
+word. That single witness also supplies a matching bounded CF return, with
+the whole memory preserved by both backends. `Family.returnsAlong_unique`
+derives that the recovered route is the only one reaching a given value,
+from the deterministic native selector and row step; it does not relate
+the independent CF block and RTL instruction bounds. [Inversion API][cf-exit-inversion]
+
+```lean
+import Silmaril.Machine.SeaOfNodes.Loop.RTL.Routing.Guarded.Rows.Native.Preheader.Table.Width.Dispatch.Family.MLIR.Prefix.Producer.Exit.Inversion.Thms
+
+open Silmaril.Machine.Lir (Memory Word)
+open Silmaril.Machine.SeaOfNodes.Diamond.RTL (PortTy model)
+open Silmaril.Machine.SeaOfNodes.Loop.RTL.Routing
+open Silmaril.Machine.SeaOfNodes.Loop.RTL.Routing.Guarded.Rows
+open Silmaril.Machine.SeaOfNodes.Loop.RTL.Routing.Guarded.Rows.Native.Preheader.Table.Width.Dispatch
+open Silmaril.SSA.SeaOfNodes.Loop.MLIR.CF (evalOp)
+open Family.MLIR.Prefix (cfCost Realized wordEnv)
+open Family.MLIR.Prefix.Producer (Compiled)
+open Family.MLIR.Prefix.Producer.Exit (Taken)
+
+example {old new tests : Nat} {entry header : List (List PortTy)}
+    {mapping : InputMap old new} {source : Family.Source old old entry header tests}
+    {origins : List (HeaderWord new old header)}
+    (compiled : Compiled mapping source origins) (input : WordTuple new) (mem : Memory)
+    (fuel : Nat) (value : Word)
+    (observed : compiled.rtl.runMain fuel 0 (words input) mem = .returned [value] mem) :
+    ∃ slots before finish after,
+      source.ReturnsAlong (mapping.pull input) slots
+        (source.primary.initial model (mapping.pull input)) value ∧
+      Realized compiled.setup input mem slots
+        (source.primary.initial model (mapping.pull input)) before finish after ∧
+      Taken compiled input mem finish after value ∧
+      compiled.setup.cf.run evalOp (cfCost slots + 2 + 1) (wordEnv input) = some (.cons value .nil) := by
+  obtain ⟨slots, before, finish, after, route, realized, taken, _, cf⟩ :=
+    (Family.MLIR.Prefix.Producer.Exit.Inversion.returns_iff compiled input mem value).mp ⟨fuel, observed⟩
+  exact ⟨slots, before, finish, after, route, realized, taken, cf⟩
+```
+
+In the resized fixture the immediate run returns `8` along the empty
+route, and `Family.returnsAlong_unique` identifies it as the unique route
+for that word. The mixed run returns `6` along `[0, 1]`, the same route
+the forward and converse directions above separately recover.
+[Checked regression][table-regression]
+
+### Finite-return existence and its absence across both backends
+
+`Producer.Exit.Inversion.returns_exists_iff` fills in the CF side of the
+existing RTL-oracle law (`Family.rtl_return_iff`): a bounded CF return
+exists at some budget for the typed input exactly when the abstract
+native source has a finite return along some ordered dispatch route.
+Composing it with `Family.rtl_return_iff` gives `rtl_oracle_iff`: the RTL
+oracle's unbounded native relation returns some word exactly when the
+emitted CF does, at its own bounded budget. `no_return_iff` negates that
+agreement to state the absence of any finite return in either backend,
+quantifying over every budget rather than reading divergence off one
+insufficient run. Under the packed-capture entry side condition,
+`region_no_return_iff` extends that absence to the canonical λSSA Region,
+composing the existing two-directional `Phi.region_no_return_iff` with
+`no_return_iff`. [Inversion API][cf-exit-inversion]
+
+```lean
+import Silmaril.Machine.SeaOfNodes.Loop.RTL.Routing.Guarded.Rows.Native.Preheader.Table.Width.Dispatch.Family.MLIR.Prefix.Producer.Exit.Inversion.Thms
+
+open Silmaril.Machine.Lir (Memory Word)
+open Silmaril.Machine.SeaOfNodes.Diamond.RTL (PortTy model)
+open Silmaril.Machine.SeaOfNodes.Loop.RTL.Routing
+open Silmaril.Machine.SeaOfNodes.Loop.RTL.Routing.Guarded.Rows
+open Silmaril.Machine.SeaOfNodes.Loop.RTL.Routing.Guarded.Rows.Native.Preheader.Table.Width.Dispatch
+open Silmaril.SSA.SeaOfNodes.Loop.MLIR.CF (evalOp)
+open Family.MLIR.Prefix (wordEnv)
+open Family.MLIR.Prefix.Producer (Compiled)
+
+example {old new tests : Nat} {entry header : List (List PortTy)}
+    {mapping : InputMap old new} {source : Family.Source old old entry header tests}
+    {origins : List (HeaderWord new old header)}
+    (compiled : Compiled mapping source origins) (input : WordTuple new) (mem : Memory)
+    (absent : ¬ ∃ slots value, source.ReturnsAlong (mapping.pull input) slots
+      (source.primary.initial model (mapping.pull input)) value) :
+    ¬ ∃ fuel value, compiled.setup.cf.run evalOp fuel (wordEnv input) = some (.cons value .nil) :=
+  (not_congr (Family.MLIR.Prefix.Producer.Exit.Inversion.returns_exists_iff compiled input mem)).mpr absent
+```
+
+In the resized fixture, `fixedSource` shares the immediate/mixed-feedback
+fixture's header and producer table but reorders its dispatch tests so
+that every activation from `wideSpin` rebinds the same fixed bank
+(`familyFixedBank`) and never selects the exit. The existing
+`fixedCannotReturn` induction (already used for the native and λSSA
+absence laws) now also certifies that the CF compiled from the same
+source never returns at any budget, and that neither does the canonical
+λSSA Region. [Checked regression][table-regression]
+
+### One fixed word, two independently bounded runners
+
+`Producer.Exit.Inversion.cf_returns_iff` closes the remaining narrow gap
+for a fixed result word: a successful bounded CF run returning that word
+exists exactly when an independent, separately bounded RTL run exists
+returning the same singleton with the initial memory preserved. It
+composes the fixed-value CF inversion (`from_entry`/`Exit.from_return_path`)
+with the actual RTL iff (`returns_iff`); neither direction reads a single
+insufficient budget as evidence of nonreturn. [Inversion API][cf-exit-inversion]
+
+```lean
+import Silmaril.Machine.SeaOfNodes.Loop.RTL.Routing.Guarded.Rows.Native.Preheader.Table.Width.Dispatch.Family.MLIR.Prefix.Producer.Exit.Inversion.Thms
+
+open Silmaril.Machine.Lir (Memory Word)
+open Silmaril.Machine.SeaOfNodes.Diamond.RTL (PortTy)
+open Silmaril.Machine.SeaOfNodes.Loop.RTL.Routing
+open Silmaril.Machine.SeaOfNodes.Loop.RTL.Routing.Guarded.Rows
+open Silmaril.Machine.SeaOfNodes.Loop.RTL.Routing.Guarded.Rows.Native.Preheader.Table.Width.Dispatch
+open Silmaril.SSA.SeaOfNodes.Loop.MLIR.CF (evalOp)
+open Family.MLIR.Prefix (wordEnv)
+open Family.MLIR.Prefix.Producer (Compiled)
+
+example {old new tests : Nat} {entry header : List (List PortTy)}
+    {mapping : InputMap old new} {source : Family.Source old old entry header tests}
+    {origins : List (HeaderWord new old header)}
+    (compiled : Compiled mapping source origins) (input : WordTuple new) (mem : Memory) (value : Word)
+    (observed : ∃ fuel, compiled.setup.cf.run evalOp fuel (wordEnv input) = some (.cons value .nil)) :
+    ∃ fuel, compiled.rtl.runMain fuel 0 (words input) mem = .returned [value] mem :=
+  (Family.MLIR.Prefix.Producer.Exit.Inversion.cf_returns_iff compiled input mem value).mp observed
+```
+
+In the resized fixture, the mixed run's CF return of `6` at budget nine
+directly supplies the matching bounded RTL return, without separately
+recovering the dispatch route. [Checked regression][table-regression]
+
 ```sh
 lake build --wfail +Silmaril.Machine.SeaOfNodes.Loop.RTL.Routing.Guarded.Rows.Fuel.Thms \
   +Silmaril.Machine.SeaOfNodes.Loop.RTL.Routing.Guarded.Rows.Native.Preheader.Table.Width.Dispatch.Family.Phi.Thms \

@@ -1,0 +1,6 @@
+#!/bin/sh
+set -eu
+
+script_dir=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
+exec "${LAKE:-lake}" env lean -DautoImplicit=false -DwarningAsError=true --run \
+  "$script_dir/../tools/dasl-call-graph/DaslCallGraph.lean" "$@"

@@ -1,0 +1,30 @@
+{
+  "parquet_source_pins": "../parquet-recursive-physical-events-oracle/fixtures.json",
+  "ipc_source_pins": "../arrow-recursive-binary-stream-oracle/fixtures.json",
+  "output_parquet": {
+    "from_v1": {
+      "bytes": 3256,
+      "sha256": "d76e7e372b83f7e48417a32e941860f4f167ad45c90a0a21851478d81af12c77"
+    },
+    "from_v2": {
+      "bytes": 3256,
+      "sha256": "d76e7e372b83f7e48417a32e941860f4f167ad45c90a0a21851478d81af12c77"
+    },
+    "from_physical_zero_group": {
+      "bytes": 3701,
+      "sha256": "85f48f7fcf213f403f92187d317eafc5e72746a1b8224ec0ce83c5ce542fd8f8"
+    },
+    "from_schema_only": {
+      "bytes": 173,
+      "sha256": "870279d36db0f513ae86879e43e16a608150c9b9e613cdcd2c2039b30082b45d"
+    },
+    "visible": {
+      "bytes": 2319,
+      "sha256": "67e5297e27f9048b351fbc897f7333e03b2784efdda253674bdf45d3fd611b40"
+    },
+    "exact_caps": {
+      "bytes": 117,
+      "sha256": "52b4b858f6058d241292fdfdcf5f71177745821cc48bf57f826da781269c7493"
+    }
+  }
+}

@@ -71,6 +71,28 @@ theorem parse_selected_sequence {maxBytes : Nat} {file : Bytes} {block : Block}
             · contradiction
       · contradiction
 
+private theorem explicitRows_reflects {block : Block} {start stop : Int} {initial : LocalType}
+    {rows : List (TransitionEntry block.types)}
+    (selected : block.explicitRows? start stop = some (initial, rows)) :
+    block.permitsStop stop = true ∧ block.typeAtStart? start = some initial ∧
+      initial.specified = true ∧ rows.all (·.localType.specified) = true ∧
+      rows = block.interior start stop := by
+  unfold Block.explicitRows? at selected
+  split at selected
+  · rename_i permits
+    cases found : block.typeAtStart? start with
+    | none => simp [found] at selected
+    | some kind =>
+      rw [found] at selected
+      dsimp at selected
+      split at selected
+      · rename_i specified
+        cases selected
+        obtain ⟨initialSpecified, interiorSpecified⟩ := Bool.and_eq_true_iff.mp specified
+        exact ⟨permits, rfl, initialSpecified, interiorSpecified, rfl⟩
+      · contradiction
+  · contradiction
+
 theorem schedule_reflects {block : Block} {start stop : Ticks .utcInstant .second}
     {schedule : Schedule} (built : block.toSchedule? start stop = some schedule) :
     block.permitsStop stop.ticks = true ∧
@@ -80,23 +102,18 @@ theorem schedule_reflects {block : Block} {start stop : Ticks .utcInstant .secon
       (block.interior start.ticks stop.ticks).all (·.localType.specified) = true ∧
       schedule.transitions = (block.interior start.ticks stop.ticks).map TransitionEntry.toTransition := by
   unfold Block.toSchedule? at built
-  split at built
-  · rename_i permits
-    cases initial : block.typeAtStart? start.ticks with
-    | none => simp [initial] at built
-    | some kind =>
-      rw [initial] at built
-      dsimp at built
-      split at built
-      · rename_i specified
-        unfold Schedule.ofTransitions? at built
-        split at built
-        · cases built
-          obtain ⟨initialSpecified, interiorSpecified⟩ := Bool.and_eq_true_iff.mp specified
-          exact ⟨permits, rfl, rfl, ⟨kind, rfl, initialSpecified, rfl⟩, interiorSpecified, rfl⟩
-        · contradiction
-      · contradiction
-  · contradiction
+  cases selected : block.explicitRows? start.ticks stop.ticks with
+  | none => simp [selected] at built
+  | some result =>
+    obtain ⟨initial, rows⟩ := result
+    obtain ⟨permits, found, initialSpecified, interiorSpecified, rfl⟩ :=
+      explicitRows_reflects selected
+    simp only [selected, bind, Option.bind] at built
+    unfold Schedule.ofTransitions? at built
+    split at built
+    · cases built
+      exact ⟨permits, rfl, rfl, ⟨initial, found, initialSpecified, rfl⟩, interiorSpecified, rfl⟩
+    · contradiction
 
 theorem schedule_support {block : Block} {start stop : Ticks .utcInstant .second}
     {schedule : Schedule} (built : block.toSchedule? start stop = some schedule) (time : UnixTime) :

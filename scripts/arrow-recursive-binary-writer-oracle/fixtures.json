@@ -1,0 +1,30 @@
+{
+  "producer": {
+    "cpython": "3.13.5",
+    "pyarrow": "26.0.1"
+  },
+  "input_ipc": {
+    "nested": {
+      "bytes": 3336,
+      "sha256": "bfcb6332a1ab28982223af3e7b005382b513169dacf2f5d013ed9cf0c9a969aa"
+    },
+    "schema_only": {
+      "bytes": 616,
+      "sha256": "f07394b3bd38e74a63dfc208a20ef076219957819d7c81f3abd0b7e7863a3b02"
+    }
+  },
+  "emitted_ipc": {
+    "nested": {
+      "bytes": 3728,
+      "sha256": "b1a927e437cf5f3bbb73c67ee34c808568982f16445afab2d0d2f05c0c0253ac"
+    },
+    "schema_only": {
+      "bytes": 1088,
+      "sha256": "cd8264e0404dbca204ee917cea377c46f50dec81b6e4f6290ec09b64f3242ad8"
+    },
+    "exact_body_cap": {
+      "bytes": 384,
+      "sha256": "a8aadda1c6953f4a839d15f0045ec12f71ed2e7385e01573b89af5a396f783e3"
+    }
+  }
+}

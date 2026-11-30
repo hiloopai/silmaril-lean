@@ -1,0 +1,388 @@
+# SQLite datetime source and coverage
+
+The reference profile is SQLite 3.54.1 on Linux x86-64, with nominal Julian
+milliseconds and explicit clock and local-time replies. The executable
+[fixed-context fixture](../../tests/formats/sqlite-datetime/README.md) records
+native SQL outcomes and local-time calls. The [public seam](sqlite-datetime-seam.md)
+is the proposed handoff for a Lean evaluator and its institution.
+
+## Reference pin
+
+The release source ID is
+`2026-10-16 14:45:20 555e07ef33f69a0957d24d8e555b702464a131d6f1607f4c3c1e4551e8e6ca76`.
+This was the current official release on 2026-11-30. The Fossil raw artifact
+and the official source bundle agree on `src/date.c`. The checked-in corpus
+`sqlite3.c` agrees with the official amalgamation. Source references below
+use split-source line numbers. Add 25757 for the corresponding lines in the
+amalgamation's `date.c` section.
+[Release](https://sqlite.org/releaselog/3_54_1.html) ·
+[Fossil check-in](https://sqlite.org/src/info/555e07ef33f69a0957d24d8e555b702464a131d6f1607f4c3c1e4551e8e6ca76) ·
+[Split date.c](https://sqlite.org/src/file?name=src/date.c&ci=555e07ef33f69a0957d24d8e555b702464a131d6f1607f4c3c1e4551e8e6ca76&ln=1) ·
+[Corpus package](../../corpus/sqlite/package.toml)
+
+| Artifact | Verified SHA3-256 |
+| --- | --- |
+| [Amalgamation ZIP](https://sqlite.org/2026/sqlite-amalgamation-3540100.zip) | `92281c86e2957f9b9305890f9ac04204caa7b677cc868dc326d942689df28e30` |
+| [Source ZIP](https://sqlite.org/2026/sqlite-src-3540100.zip) | `877c6f4996ce7adb368686bce21638de9e3d91534832ad3d9d119037d1bc22ad` |
+| [Documentation ZIP](https://sqlite.org/2026/sqlite-doc-3540100.zip) | `6ea5c0eff56c7fb305ca85e820070eacd96da44ae9edfb04d4c82d909540297b` |
+| `sqlite3.c` | `e2b869d3003b33c942b7dd7063604fbc53553e1b66609570df39b9b7b558ee81` |
+| `src/date.c` | `7719f64947e718a38897af459259eeac1aeda7daf7b87860c4d37fc687101004` |
+
+The native fixture uses GCC 14.2.0-19, glibc 2.41-12+deb13u4, SysV LP64,
+signed 64-bit `time_t`, C 32-bit `int` and binary64 `double`. Its SQLite
+build uses `-std=gnu11 -O2 -ffp-contract=off -fno-fast-math`,
+`-DHAVE_LOCALTIME_R=1 -DSQLITE_THREADSAFE=1 -DSQLITE_OMIT_LOAD_EXTENSION=1`,
+and links with `-lm -pthread`. The full datetime, floating-point and local-time
+functions and the local-time test hook are enabled. The normal SQL function
+arity limit in this build is 1000. The [runner](../../tests/formats/sqlite-datetime/run.sh)
+checks both used corpus inputs. The C probe checks the runtime source ID.
+
+The [live datefunc page](https://sqlite.org/lang_datefunc.html) on 2026-11-30
+had SHA-256 `b6258f658036027e7e89ee4b9af957c8ba55b2b8384328c2c2f62b273f2ae356`.
+The release documentation ZIP's page had SHA-256
+`4e8179554f5097120b8a484192806a7251711fc38421cf9530f3678602655d1f`.
+The live page adds the guidance that floor or ceiling directly follow the
+shift they resolve. Both list 29 modifiers. End-of and backward weekday
+first appear in 3.54.0. The 3.54.1 source also fixes hour 24 handling. The
+format-code table dates to 3.46.0. POSIX strftime, documented time-value
+shapes, SQLite argument coercions and SQLite printf describe different layers
+of the interface.
+[3.54.0](https://sqlite.org/releaselog/3_54_0.html) ·
+[Hour 24 fix](https://sqlite.org/src/info/69071e25ca) ·
+[Core functions](https://sqlite.org/lang_corefunc.html) ·
+[Determinism](https://sqlite.org/deterministic.html#special_case_processing_for_date_time_functions) ·
+[VFS contract](https://sqlite.org/c3ref/vfs.html) ·
+[Step API](https://sqlite.org/c3ref/step.html) ·
+[SQLite printf](https://sqlite.org/printf.html) ·
+[W3C datetime note](https://www.w3.org/TR/NOTE-datetime) ·
+[POSIX strftime](https://pubs.opengroup.org/onlinepubs/9799919799/functions/strftime.html)
+
+## Scalar API and admission
+
+| Call | Interface and observable reply | Release sites |
+| --- | --- | --- |
+| `date([value, mods…])` | TEXT `YYYY-MM-DD`, signed extended outputs in the measured lower tail. | `date.c:1375–1405` |
+| `time([value, mods…])` | TEXT `HH:MM:SS`, or `HH:MM:SS.SSS` with subsecond flag. Without it the renderer truncates the saved seconds field. | `date.c:1333–1368` |
+| `datetime([value, mods…])` | TEXT date and time joined by a space, with three decimals under subsec. Negative year gets its own sign before four digits. | `date.c:1273–1326` |
+| `julianday([value, mods…])` | REAL, binary64 `iJD / 86400000.0`. | `date.c:1234–1244` |
+| `unixepoch([value, mods…])` | INTEGER `iJD / 1000 - 210866760000`, or REAL `(iJD - 210866760000000) / 1000.0` under subsec. The integer expression floors the nominal Unix seconds for pre-epoch fractional instants because iJD is nonnegative. | `date.c:1252–1266` |
+| `strftime(format [, value, mods…])` | TEXT from the admitted format. A supplied format alone uses now. Zero arguments are accepted by the variadic registration and return NULL. NULL format short-circuits evaluation of the time-value. | `date.c:1416–1649,1890` |
+| `timediff(A,B)` | TEXT displacement applied to B to reach A, sign followed by `YYYY-MM-DD HH:MM:SS.SSS`. Equal instants yield positive zero. Separate forward/backward year/month reductions and residual iJD, with sign-specific month adjustment loops. Fixed arity 2 at prepare, no modifiers, default numeric JD semantics. The shared admission path accepts explicit `now` and `subsec` here. Output year width is a minimum of four digits. | `date.c:1695–1784,1891` |
+
+All six variadics use `PURE_DATE` and `nArg=-1`. SQL function lookup is case-insensitive.
+First time-value types INTEGER and REAL take `sqlite3_value_double` directly, including
+conversion of signed 64-bit integers. TEXT and BLOB reach `sqlite3_value_text`, with SQLite
+UTF-8 conversion, byte materialization and C-string end semantics. SQL NULL or
+pointer-as-NULL returns NULL. Every modifier and the format also use `sqlite3_value_text`,
+including INTEGER/REAL-to-text conversion. The public SQL/C boundary maps NaN to NULL and
+may carry signed zero and infinities. Test via `sqlite3_bind_*` as well as SQL literals to
+avoid accidentally testing SQL lexer or affinity. Include BLOBs made of ASCII
+date/modifier/format bytes, UTF-16LE/BE, invalid UTF, embedded zero, ordinary NULL, signed
+zero, NaN, infinity and I64 endpoints. The fixture measured NUL suffix truncation, ASCII
+BLOB acceptance and numeric format coercion. It uses SQL literals for its existing rows.
+[Pinned
+`date.c`](https://sqlite.org/src/file?name=src/date.c&ci=555e07ef33f69a0957d24d8e555b702464a131d6f1607f4c3c1e4551e8e6ca76&ln=1184)
+· [SQLite value readers](https://sqlite.org/c3ref/value_blob.html) ·
+[Binding](https://sqlite.org/c3ref/bind_blob.html)
+
+Malformed text, unsupported substitution, wrong modifier position, invalid or out-of-range
+arithmetic and explicit NULL yield SQL NULL in the ordinary date parser. Arity failure for
+`timediff` is a prepare error (including 0/1/3 arguments), and excessive arity fails at SQL
+admission. Explicit local-time callback failure yields `SQLITE_ERROR`, message `local time
+unavailable`. A prohibited dynamic branch in `OP_PureFunc` yields `SQLITE_ERROR` with the
+function and schema context. Treat OOM, output cap (`SQLITE_TOOBIG` through the strftime
+accumulator), SQLite text conversion failure and other engine resource behavior at the
+adapter boundary. The default value for an omitted time-value is now, distinct from an
+explicitly passed SQL NULL. Some guards short-circuit before a later argument or unsupported
+format is examined, so record evaluation order with the trace.
+[Determinism](https://sqlite.org/deterministic.html#special_case_processing_for_date_time_functions)
+· [Date
+parser](https://sqlite.org/src/file?name=src/date.c&ci=555e07ef33f69a0957d24d8e555b702464a131d6f1607f4c3c1e4551e8e6ca76&ln=1184)
+
+### Time-value coverage and iJD
+
+| Documented inputs | Source and cases |
+| --- | --- |
+| 1 `YYYY-MM-DD` | `getDigits` and `parseYyyyMmDd`, `date.c:112–148,347–390`. Fixed 4/2/2 digits, optional leading minus in source, month 01–12, day 01–31. Try year 0000, negative year, leap 1900/2000, pre-reform 1582-10-05, day 00/32, and invalid calendar dates that spill. |
+| 2–4 `YYYY-MM-DD HH:MM`, `…:SS`, `…:SS.SSS` | `date.c:207–244,347–390`. Try midnight, fractional precision 1/2/3/4+, missing digit after dot, minute/second 60, exact and nonzero 24:00, and day rollover including year 9999. |
+| 5–7 `YYYY-MM-DDTHH:MM`, `…:SS`, `…:SS.SSS` | Same scanner. Source consumes a run of ASCII whitespace and uppercase `T`, including no separator, repeated T, and some date-only trailing separators. Lowercase `t` fails. Keep these in source-compatibility fixtures. |
+| 8–10 `HH:MM`, `HH:MM:SS`, `HH:MM:SS.SSS` | `date.c:207–244,261–303`. Defaults to 2000-01-01. Exact `24:00` changes the fallback day to January 2. In combined date/time input, rollover is computed before applying a leading negative year, which gives the observed `-0002-01-01` from `-0001-12-31 24:00`. |
+| Zone suffix on 2–10 | `date.c:166–198,292–301`. `Z` or `z`, signed `HH:MM` with hour up to 14 and minute up to 59. Optional surrounding ASCII whitespace at the suffix, one suffix only. Subtract nonzero offset and invalidate fields. Explicit zero (`Z`, `±00:00`) sets known UTC without arithmetic. No suffix leaves provenance unknown. Test sign, day crossover, timezone limit, 00:00 vs absent, no seconds, no double suffix. |
+| 11 `now`, omitted time-value, and leading `subsec`/`subsecond` | `date.c:400–410,444–465,1193–1197`. Case-insensitive keywords as complete C strings. Leading subsec implicitly reads now and sets `useSubsec`. Track actual VFS call and purity. |
+| 12 numeric JD | `date.c:419–425,444–456,1198–1205`, `util.c:787–990`. Signed binary64, C locale-independent decimal with optional ASCII whitespace and exponent, one decimal point, full-consumption result required. Source significand handling uses a bounded unsigned accumulator and a staged decimal converter. Modifiers can reinterpret as nominal Unix seconds. Exercise text vs native numeric, digits and exponent endpoints, malformed exponent, whitespace, subnormals, signed zero and overflow. |
+
+`DateTime` (`date.c:66–82`) carries `iJD`, raw numeric or seconds payload `s`, YMD/HMS/tz,
+independent `validJD/validYMD/validHMS`, `nFloor`, `rawS/isError/useSubsec/isUtc/isLocal`. A
+single canonical timestamp would lose observable cached-field behavior. Use a bounded final
+iJD projection and explicit intermediate fields. `datetimeError` clears the full struct and
+sets error, while `clearYMD_HMS_TZ` only invalidates the two field caches and clears the
+timezone. Bare one-argument calls invalidate cached YMD if day >28 to normalize spill.
+Several modifier paths clear caches, while `subsec` only toggles a flag. This yields
+observed `date('2023-02-31') = '2023-03-03'` and `date('2023-02-31','subsec') =
+'2023-02-31'`. [State, conversion and
+validation](https://sqlite.org/src/file?name=src/date.c&ci=555e07ef33f69a0957d24d8e555b702464a131d6f1607f4c3c1e4551e8e6ca76&ln=66)
+
+`iJD` is a signed 64-bit count of ms since Gregorian astronomical JD 0 at `-4713-11-24
+12:00:00`. Midnight relative to Gregorian Unix epoch day `d` is `210866760000000 +
+86400000*d`. The core check is inclusive `[0,464269060799999]`, ending at `9999-12-31
+23:59:59.999`. C calendar computation rejects raw year less than -4713 or greater than 9999,
+with the final grid enforcing the first noon. Inverse day uses the half-day offset. Public
+caveats specify behavior from year 0000 to 9999-12-31 23:59:59 and leave results outside
+undefined. Those caveats coexist with explicit `auto` lower-tail wording and release
+behavior accepting many negative years and JD 0. Treat that tail as pinned observations with
+its own tests. Distinguish JD elapsed-day coordinate from the proleptic **Julian calendar**.
+[Datefunc caveats](https://sqlite.org/lang_datefunc.html#caveats_and_bugs) · [C grid and
+inverse](https://sqlite.org/src/file?name=src/date.c&ci=555e07ef33f69a0957d24d8e555b702464a131d6f1607f4c3c1e4551e8e6ca76&ln=261)
+
+Raw JD parser uses `0 <= r < 5373484.5` and C cast after `(r * 86400000.0) + 0.5`. Even a
+value just below the cut can round to the first invalid iJD, as observed for
+`5373484.499999999`. `unixepoch` first calculates `r = s * 1000.0 + 210866760000000.0`,
+checks `0 <= r < 464269060800000.0`, then casts after adding 0.5. Final iJD admission still
+applies. Maintain binary64 operation order and compare output bits. A single exact-rational
+nearest-millisecond expression needs a source-equivalence proof on the required domain. All
+valid iJD integers fit within the exact integer part of binary64. Include `nextafter`
+neighbors of both cuts, decimal ties, one-millisecond offsets and the pre-epoch integer
+fallback. [Raw JD and modifier
+branches](https://sqlite.org/src/file?name=src/date.c&ci=555e07ef33f69a0957d24d8e555b702464a131d6f1607f4c3c1e4551e8e6ca76&ln=419)
+
+Civil fractions accumulate decimal digits with binary64 numerator and scale, divide, cap
+above `0.999`, then add to seconds. `computeJD` rounds with `(int64)(s*1000+0.5)`. Cached
+seconds can be rendered directly until invalidated. In particular the documented “first
+three digits are significant” is an approximate precision description. The probe measured
+`.1236 → .124` under subsec and `.9999 → .999`. Very long fractions can overflow the
+separate accumulators and reach an undefined C float-to-integer cast. Give the Lean function
+an explicit admission policy for such cases and report the excluded undefined domain. Test a
+finite long-fraction regime and compare against an instrumented native build for overflow
+classification. [Fraction
+parser](https://sqlite.org/src/file?name=src/date.c&ci=555e07ef33f69a0957d24d8e555b702464a131d6f1607f4c3c1e4551e8e6ca76&ln=207)
+· [Output precision](https://sqlite.org/lang_datefunc.html#subsec)
+
+### Modifier coverage
+
+Modifiers run left to right, indexed from 1 after the value. Each row includes both
+documented and source-profile cases.
+
+| Doc # and spelling | C site and coverage |
+| --- | --- |
+| 1–6 `NNN days/hours/minutes/seconds/months/years` (singular accepted) | `date.c:691–703,1024–1047,1118–1166`. Optional sign, decimal and source exponent recognition, case-insensitive names, SQLite whitespace after number. Fixed units scale after the first multiplication by 1000.0 and round by sign-dependent ±0.5 before C truncation. Strict absolute limits (binary32 table) seconds `4.6427e14`, minutes `7.7379e12`, hours `1.2897e11`, days `5373485`, months `176546`, years `14713`. Integer month/year shifts adjust the calendar, then the fraction uses 30/365 nominal days. Test negative half-ms, `+1.5 months`, `-0.5 years`, exact and adjacent limits, singular/plural, applied order and tail whitespace. |
+| 7–9 `[±]HH:MM`, `…:SS`, `…:SS.SSS` | `date.c:1094–1116`, shared `parseHhMmSs`. Compute an auxiliary iJD, subtract half a day, take its C remainder by a day, apply the outer sign. Exact `+24:00` is a no-op here. Try absent sign, positive/negative fractional time, invalid fields, optional source suffix and offset-induced day wrap. |
+| 10–13 `±YYYY-MM-DD`, optionally space and `HH:MM`/`HH:MM:SS`/`HH:MM:SS.SSS` | `date.c:1048–1116`. Sign mandatory. Accepts four and source-supported five year digits (bounded by 14712), months 00–11 and days 00–30. Year/month recombine before computing overflow, then apply signed day count and clock part. Test each length, missing sign, bounds, whitespace, positive/negative application and timediff replay. |
+| 14 `ceiling`, 15 `floor` | `date.c:308–333,778–791,837–849`. Default drift rolls forward, floor subtracts `nFloor` days, ceiling clears debt. Floor preserves `nFloor` at its own branch, so repeated and intervening modifier cases are release traces with live documentation leaving intervening behavior undefined. Test baseline Feb 29 + year, Jan 31 + month, an already invalid day, opposite order and optional fraction. |
+| 16–18 `start of month/year/day` | `date.c:968–1010`. Reset HMS and timezone, choose the corresponding first day. Test winter/summer, timezone normalization and range on the first JD day. `start of week` occurs only in a stale C comment and is rejected. |
+| 19–21 `end of month/year/day` | `date.c:794–835`. Set HMS to 23:59:59.999. Month takes the next month's first day, then subtracts a day. This makes `end of month` fail on December 9999 in this release, while `end of year` and a valid final day succeed. Test every branch, leap century, year crossover and this upper endpoint. |
+| 22 `weekday N` | `date.c:936–966`. Decimal must convert to an integer in -6…6, Sunday 0. Same day stays fixed. Implementation checks for any `-` in the numeric tail after converting, so `-0` differs from `+0` and `1e-0` can select backward. Test all weekdays, both directions, fractions/out-of-range, both signed zeros, and cross-month. |
+| 23 `unixepoch`, 24 `julianday`, 25 `auto` | `date.c:710–722,764–775,852–868,885–901`. First modifier only. `unixepoch` requires raw numeric input. `julianday` also requires JD admission. `auto` preserves valid JD and resolves other raw numbers in inclusive `[-210866760000,253402300799]` as Unix seconds. Non-numeric ISO inputs pass unchanged under auto. A value in the overlapping first ~63 days of 1970 is treated as JD. Probe checks 0, both cutoffs, out-of-position NULL, `253402300799.5` failing auto and succeeding unixepoch, and the upper JD cut treated as Unix time under auto. Documented misplaced unixepoch is undefined, while this release yields NULL. |
+| 26 `localtime`, 27 `utc` | `date.c:548–681,870–883,903–933`. Conditional compilation, dynamic/purity guard, ordered oracle calls as detailed below. |
+| 28 `subsec`, 29 `subsecond` | `date.c:459–463,983–989`. Set sticky output flag in normal usage, affect time/datetime/unixepoch/strftime %s and accept leading implicit now. Actual SQLite uses ASCII case-insensitive comparisons for names. The datefunc error example saying `SUBSECOND` is rejected contradicts both source and the native observation. Test it and two spaces in `end  of day` (rejected). Needed trace case is subsec before actual `utc` conversion, which clears the flag as part of resetting the struct. |
+
+The general date parser accepts Gregorian civil values, normalizes only as the release path
+requires, and can carry original offset knowledge independently of whether it has recomputed
+the fields. Guard physical/civil input equivalences on cache and provenance conditions.
+[Modifier docs](https://sqlite.org/lang_datefunc.html#modifiers) · [Modifier
+source](https://sqlite.org/src/file?name=src/date.c&ci=555e07ef33f69a0957d24d8e555b702464a131d6f1607f4c3c1e4551e8e6ca76&ln=754)
+
+### Format-code coverage
+
+The following partitions the exact documented switch in `date.c:1514–1643`. Use literal
+passthrough and scan C-string bytes. Escapes, unknown codes and final unpaired percent have
+dedicated tests.
+
+| Codes | Release observation and suggested test |
+| --- | --- |
+| `%d %e %F %m %Y` | Calendar day/month/year, `%e` space pads to width 2, `%F` writes minimum-width signed integer year. Compare days 1/10, negative year and invalid day with versus without a cache-clearing modifier. |
+| `%H %I %k %l %M %p %P %R %S %T` | 24-hour and 12-hour time, with `%k %l` space-padding. `%I/%l` map midnight to 12 and display noon as 12. `%p/%P` ASCII AM/PM, `%R` minute precision, `%S/%T` truncate seconds. Test midnight, 03:04, noon, 13h, 23:59:59.999, normalized 24:00 and subsec. |
+| `%f %s %J` | `%f` emits SQLite printf `%06.3f`, clamped at 59.999. `%s` writes INTEGER as decimal or `%.3f` for subsec, `%J` uses `%.16g` of the REAL JD. Test negative zero in external representation, before/after epoch, `%J` one-ULP round-trip loss, and scientific notation. Use SQLite `printf.c:545+` and `util.c` numeric formatting helpers. |
+| `%j %U %W %u %w` | Ordinal starts at 001, week 01 starts first Sunday/Monday, weekday numbering Monday 1/Sunday 7 or Sunday 0. `daysAfterJan01` and weekday helpers at 1416–1452. Test leap day, Jan 1, first Sunday/Monday, Dec 31 and JD 0. |
+| `%G %g %V` | Move to Thursday of the same week, compute ISO year, last two digits and week. Use source-equivalent arithmetic over ordinary ISO dates. Inspect range edges when the Thursday moves outside the valid JD grid. Test New Year ISO crossover (2021-01-03 has `2020/20/53`) and signed negative years. |
+| `%%` and unmatched `%` | Literal percent for `%%`. Unsupported `%Q`, POSIX locale codes such as `%A`, and dangling percent return NULL. Test empty format, ASCII/NUL BLOB and NULL. |
+
+The datefunc equivalence table is reliable on the common ordinary whole-second domain.
+Subsec changes output types/shape, and negative-year sign padding distinguishes
+`date('-0001-01-01')` from `strftime('%F','-0001-01-01')` in the release. The SQLite code
+set has 27 entries including `%%`. This is distinct from the C/POSIX set. [Format
+table](https://sqlite.org/lang_datefunc.html#strftm) · [C
+formatter](https://sqlite.org/src/file?name=src/date.c&ci=555e07ef33f69a0957d24d8e555b702464a131d6f1607f4c3c1e4551e8e6ca76&ln=1487)
+· [SQLite printf](https://sqlite.org/printf.html)
+
+## Clock, statement boundaries and local-time observations
+
+**Now is a VFS read.** `setDateTimeToCurrent` asks `sqlite3StmtCurrentTime` for iJD and
+accepts positive values, marks known UTC, clears YMD/HMS/TZ and preserves a set subsec flag.
+`isDate` takes an early return for omitted values, while explicit `now` continues through
+final Julian range validation. Keep the ordinary VFS fixture in range and characterize
+invalid/oversized synthetic replies separately. The cached VDBE value uses zero as a
+sentinel. A failed call zeros the cache and returns NULL for that read, so a subsequent read
+can retry. A successful zero also retries. A negative value fails the positive guard. With
+`SQLITE_ENABLE_STAT4`, the no-VDBE branch uses a call-local cache. The per-VDBE cache resets
+at entry to VDBE execution, and the external guarantee is per `sqlite3_step()`. This
+resolves the broader “same run of a single prepared statement” wording above
+`sqlite3StmtCurrentTime`. In the probe the 3-row constant expression used one sample total,
+while the row-dependent expression used one per row (`2.123, 3.123, 4.123`), shared by two
+callee invocations per row. A reset gets a new sample. Test laziness when no dynamic branch
+executes, and use row-dependent expressions to force new evaluations. [VDBE
+entry](https://sqlite.org/src/file?name=src/vdbe.c&ci=555e07ef33f69a0957d24d8e555b702464a131d6f1607f4c3c1e4551e8e6ca76&ln=956)
+· [Statement
+cache](https://sqlite.org/src/file?name=src/vdbeapi.c&ci=555e07ef33f69a0957d24d8e555b702464a131d6f1607f4c3c1e4551e8e6ca76&ln=1173)
+· [Step guarantee](https://sqlite.org/lang_datefunc.html#tmval)
+
+**VFS dispatch.** Use the connection VFS. For `iVersion >= 2` and a non-NULL method, call
+`xCurrentTimeInt64` (iJD). Otherwise call `xCurrentTime` (binary64 JD), convert with
+`sqlite3RealToI64(r * 86400000.0)` and propagate the status. Errors from an installed int64
+method do not trigger the legacy fallback. Default Unix gets wall time via `gettimeofday`
+and truncates microseconds to milliseconds, with platform switches for `time`/VxWorks.
+Windows adds the 1601 FILETIME epoch after dividing 100 ns ticks by 10000. The fixture uses
+an injected VFS for both paths. Include tests distinguishing truncation from rounding and a
+v2 VFS with the int64 function pointer null. `CURRENT_DATE`, `CURRENT_TIME` and
+`CURRENT_TIMESTAMP` are zero-argument SQL keyword forms delegating to the same three
+renderers in the full build, so include them in the runtime adapter and cache checks. [VFS
+contract](https://sqlite.org/c3ref/vfs.html) · [Dispatch
+`os.c:290`](https://sqlite.org/src/file?name=src/os.c&ci=555e07ef33f69a0957d24d8e555b702464a131d6f1607f4c3c1e4551e8e6ca76&ln=290)
+· [Unix
+`os_unix.c:7196`](https://sqlite.org/src/file?name=src/os_unix.c&ci=555e07ef33f69a0957d24d8e555b702464a131d6f1607f4c3c1e4551e8e6ca76&ln=7196)
+· [Windows
+`os_win.c:5153`](https://sqlite.org/src/file?name=src/os_win.c&ci=555e07ef33f69a0957d24d8e555b702464a131d6f1607f4c3c1e4551e8e6ca76&ln=5153)
+
+**Purity.** `PURE_DATE` is the special registration that allows ordinary deterministic
+arguments and checks dynamic uses at runtime. Model `OP_Function` or `OP_PureFunc` plus
+CHECK/generated-column/index context explicitly. Omitted time, explicit now, leading subsec
+and localtime/utc reach `sqlite3NotPureFunc`, even if localtime/utc would be redundant
+because of provenance. The pure call must raise the actual error before doing the effect. An
+ordinary trailing subsec is a formatting flag. Include valid fixed expression index and
+prohibited dynamic bind values on data modification.
+[`sqliteInt.h:2199`](https://sqlite.org/src/file?name=src/sqliteInt.h&ci=555e07ef33f69a0957d24d8e555b702464a131d6f1607f4c3c1e4551e8e6ca76&ln=2199)
+·
+[`vdbeaux.c:5593`](https://sqlite.org/src/file?name=src/vdbeaux.c&ci=555e07ef33f69a0957d24d8e555b702464a131d6f1607f4c3c1e4551e8e6ca76&ln=5593)
+
+| Component | Required trace and invariants |
+| --- | --- |
+| `localtime` and `osLocaltime` | If flagged local, skip the local conversion after the purity check. Otherwise compute iJD, call the oracle with whole nominal Unix seconds using `iJD/1000 - 210866760000`, then copy reply year/month/day/hour/min/sec and original millisecond remainder. Clear raw numeric/tz and invalidate JD. Mark local, clear UTC. The C branches use mutex-guarded `localtime`, `localtime_r`, or `localtime_s`; the reference is `localtime_r`. Expose the callback error and message. |
+| Equivalent-year path | Direct at inclusive iJD `[210866760000000,213014145600000]` (1970-01-01 00:00:00 to 2038-01-18 00:00:00 as the exact implementation threshold). Outside it, let `mappedYear = 2000 + C_remainder(Y,4)`, compute the input's remapped Unix seconds, invoke the same oracle, and subtract the mapping difference from the returned year. The rule preserves the source's signed remainder and possible calendar normalization. It is a heuristic, so carry original date, mapped year, delta, chosen whole seconds and success/failure in the conformance trace. Test the threshold and adjacent milliseconds, pre-epoch and far future, negative years, mapped leap day and local year rollover. |
+| `utc` | If known UTC, skip the inverse after the purity check, including for explicit Z, signed zero offset or normalized nonzero offset. Otherwise set guess to original local iJD. Up to four times, subtract the previous error from guess, run the forward conversion on a fresh state, recompute its iJD, and set error to forward result minus original. Stop on zero or on reaching the cap. Return the last **queried** guess even if it did not converge. A failed oracle call aborts with SQL error. Successful conversion clears the old state (including subsec and floor debt) and marks valid JD/known UTC. An already-known UTC no-op preserves the other state. |
+| Data model | Use a deterministic scripted reply stream for tests, or a pure oracle described by support and policy. Event records should contain raw iJD, seconds asked, mapping delta, result/failure, iteration/guess/error, and prior/resulting provenance, with a separate clock sequence and cache events. Treat `tm_isdst`, offset/zone names and historical confidence as provider evidence. `date.c` reads only the `tm` fields used to make the calendar reading, ignoring `tm_isdst` as a direct output. |
+
+The alternate callback hook is `SQLITE_TESTCTRL_LOCALTIME_FAULT` 2 in `main.c:4570`.
+Upstream `date.test` uses an alternate with ±30-minute offsets by Unix-day parity. This
+supplies a gap, a fold, historical and future remapping, and a controlled failure. The probe
+reproduces the gap's four ordered calls `972778200, 972776400, 972780000, 972776400` and
+result `2000-10-28 23:40:00`. The fold used `1644538500, 1644540300` and returned
+`2022-02-11 00:45:00`. Both branches returned `local time unavailable` at the injected
+failing second. The source's inverse behavior on ambiguous or nonexistent wall time is an
+algorithmic observation. The documented preconditions still govern uses of `utc` and
+`localtime`. A general inverse policy needs separate assumptions. [Local-time
+source](https://sqlite.org/src/file?name=src/date.c&ci=555e07ef33f69a0957d24d8e555b702464a131d6f1607f4c3c1e4551e8e6ca76&ln=582)
+· [UTC
+inverse](https://sqlite.org/src/file?name=src/date.c&ci=555e07ef33f69a0957d24d8e555b702464a131d6f1607f4c3c1e4551e8e6ca76&ln=904)
+· [Pinned test
+alternate](https://sqlite.org/src/file?name=test/date.test&ci=555e07ef33f69a0957d24d8e555b702464a131d6f1607f4c3c1e4551e8e6ca76&ln=284)
+
+## Historical rules and signed leaps
+
+The SQLite date page warns that non-Vista Windows platforms could apply one DST rule set
+retroactively and that Vista could use two. It illustrates older CRT behavior with US rules
+from 2007 and cites the 1986 change. SQLite 3.54.0 dropped pre-Vista support. The warning
+motivates historical fixtures but does not establish transition dates, coverage of
+contemporary Windows versions, the behavior of a given UCRT/MSVCRT build,
+aliases/territories, exact platform data, or a general historical error bound. Even if the
+platform has historical data, Windows or Linux, SQLite intentionally sends a substitute year
+outside its direct interval. The hard SQLite requirement is the oracle interaction and its
+configured response. [SQLite
+caveats](https://sqlite.org/lang_datefunc.html#caveats_and_bugs) · [3.54.0 Windows
+change](https://sqlite.org/releaselog/3_54_0.html) · [Microsoft CRT
+localtime](https://learn.microsoft.com/en-us/cpp/c-runtime-library/reference/localtime-localtime32-localtime64)
+
+- **Primary legal rule candidates.** The [Uniform Time Act of 1966, Pub. L. 89-387, 80 Stat. 107](https://www.govinfo.gov/content/pkg/STATUTE-80/pdf/STATUTE-80-Pg107.pdf), the [Emergency Daylight Saving Time Energy Conservation Act of 1973, Pub. L. 93-182, 87 Stat. 707](https://www.govinfo.gov/content/pkg/STATUTE-87/pdf/STATUTE-87-Pg707.pdf) and its 1974 amendment, [Pub. L. 99-359 §2, 100 Stat. 764](https://www.govinfo.gov/content/pkg/STATUTE-100/pdf/STATUTE-100-Pg764.pdf) (1986 enactment, first applied in 1987), and [Energy Policy Act of 2005, Pub. L. 109-58 §110](https://www.govinfo.gov/content/pkg/PLAW-109publ58/pdf/PLAW-109publ58.pdf) (expanded US dates effective in 2007) establish federal rule changes. State and territorial exceptions, historical local laws, emergency exceptions and effective dates still need coverage for a specific place. [15 USC 260a and amendment notes](https://www.govinfo.gov/content/pkg/USCODE-2023-title15/html/USCODE-2023-title15-chap6-subchapIX-sec260a.htm)
+- **Primary platform data candidates.** For Windows, use the exact OS build/KB and CRT, exported per-zone `Dynamic DST` year records and registry zone ID, plus yearly SDK/API observations and a CRT execution record. Querying `GetTimeZoneInformationForYear` is evidence for that API and build. To attribute a result to SQLite's CRT call, measure the call path with the same runtime and `TZ` configuration. Microsoft update packages and time-zone support documentation are provenance. For Linux, pin the IANA source archive (current 2026f SHA-256 `01b4a91cec5167ed48c11e8ab78f2048cead78ce94b0cafcad0ae8c5a3044d3d`), `zic`/distribution version and options, exact TZif bytes, and glibc version. IANA `northamerica`/regional sources, `backward` and potentially `backzone` are the source of that implementation's rules and citations. IANA pre-1970 coverage varies, and law, compiled data and CRT behavior are different evidence. [Windows dynamic zone API](https://learn.microsoft.com/en-us/windows/win32/api/timezoneapi/nf-timezoneapi-getdynamictimezoneinformation) · [Windows yearly API](https://learn.microsoft.com/en-us/windows/win32/api/timezoneapi/nf-timezoneapi-gettimezoneinformationforyear) · [Windows DST support](https://learn.microsoft.com/en-us/troubleshoot/windows-client/system-management-components/daylight-saving-time-help-support) · [IANA archive](https://data.iana.org/time-zones/releases/tzdata2026f.tar.gz) · [IANA theory and scope](https://data.iana.org/time-zones/tzdb/theory.html)
+
+**Signed leap bounds are a separate theorem family.** This SQLite profile treats days as
+86,400 nominal seconds and its text time parser rejects second 60. It has no leap input, TAI
+output or physical elapsed-time promise. If a later bridge chooses a supported UTC↔TAI
+signed schedule, main already proves `dayLength_bounds` (86,399 to 86,401 seconds),
+sharp-map positive/negative fiber results, and discrepancy/smear laws. With endpoints on a
+stated sharp-clock convention and within the schedule coverage, physical minus nominal
+elapsed seconds equals the signed change in TAI−UTC across the endpoints. Its absolute value
+is at most the count of crossed unit signed adjustments, and can be smaller because of
+cancellation. A fixed global ±1 bound requires a separate one-event or offset-difference
+hypothesis. Future announcements, overlap/smear rules and epochs need their own pins and
+bounds. Use IERS Bulletin C or a verified published leap table for event support, including
+its expiry. No leap-track PR is a hard import for SQLite's nominal implementation. [Main
+UnixClock
+laws](https://github.com/hiloopai/silmaril-lean/blob/102e73d00872cfae519e7a409e6ad89859effa2a/Silmaril/Numeric/UnixClock/Thms.lean)
+· [Main support and pinned IERS
+schedule](https://github.com/hiloopai/silmaril-lean/blob/102e73d00872cfae519e7a409e6ad89859effa2a/docs/projects/unix-clock.md)
+· [IERS Bulletin C](https://hpiers.obspm.fr/iers/bul/bulc/bulletinc.dat)
+
+## Upstream tests
+
+The test paths below are from the Fossil check-in identified above, with Fossil manifest
+artifact IDs. The first eight ran against the source-tree `testfixture` with 69,173 checks
+passing. The harness includes SQLite test hooks. Its configuration is separate from the
+direct-amalgamation C probe.
+
+| Pinned path | Fossil artifact ID | Result and intended use |
+| --- | --- | --- |
+| [`test/date.test`](https://sqlite.org/src/info/e71d1c3640a6d1a59a8ea94b52dbe934ecaaeecd9e9db73ee1d10d27a5a6aece) | `e71d1c3640a6d1a59a8ea94b52dbe934ecaaeecd9e9db73ee1d10d27a5a6aece` | 0/1,749 errors. Basic APIs and modifier/error sequences, offsets, scripted local time §6, fixed clock, statement consistency, floor/ceiling §19, fractional clamp §20, signed weekday §21, end-of §22, hour 24 §23. |
+| [`test/date2.test`](https://sqlite.org/src/info/7e12ec14aaf4d5e6294b4ba140445b0eca06ea50062a9c3a69c4ee13d0b6f8b1) | `7e12ec14aaf4d5e6294b4ba140445b0eca06ea50062a9c3a69c4ee13d0b6f8b1` | 0/30. Determinism and CHECK/index/generated-column cases. |
+| [`test/date3.test`](https://sqlite.org/src/info/a1b77abf05c6772fe5ca2337cac1398892f2a41e62bce7e6be0f4a08a0e64ae5) | `a1b77abf05c6772fe5ca2337cac1398892f2a41e62bce7e6be0f4a08a0e64ae5` | 0/127. Numeric modes, ordering, range and early-1970 ambiguity. |
+| [`test/date4.test`](https://sqlite.org/src/info/b5ad22baf7394e008ac59383840159daedd45be31dcf74a3b2450ec0e28955ce) | `b5ad22baf7394e008ac59383840159daedd45be31dcf74a3b2450ec0e28955ce` | 0/24,860. Compatible format subset compared with libc over a long epoch series. |
+| [`test/date5.test`](https://sqlite.org/src/info/14ba189bc4d03efc371dd5302e035764f6633355a3e13acb4a45e7b33530231e) | `14ba189bc4d03efc371dd5302e035764f6633355a3e13acb4a45e7b33530231e` | 0/875. Early calendar/leap and Julian day cross-checks. |
+| [`test/timediff1.test`](https://sqlite.org/src/info/d982b2b5f1b22f58380c5db94ea5b17518d50ad0c55583cf0ecfa0b176e20888) | `d982b2b5f1b22f58380c5db94ea5b17518d50ad0c55583cf0ecfa0b176e20888` | 0/1,521. Both difference directions, month/year overflow, ranges, reapplication and partial structured modifiers. |
+| [`test/atof1.test`](https://sqlite.org/src/info/bd21c4a0e718ab1470de07a2a79f2544d7903be34feebcc80de04beee4807b00) | `bd21c4a0e718ab1470de07a2a79f2544d7903be34feebcc80de04beee4807b00` | 0/40,006. Broader SQLite decimal-to-binary64 conversion. |
+| [`test/atof2.test`](https://sqlite.org/src/info/12912add57230495450e2fc94cb8ad1c9f3277f8843a3bc27079cae45c9782a1) | `12912add57230495450e2fc94cb8ad1c9f3277f8843a3bc27079cae45c9782a1` | 0/5. Focused conversion regressions. |
+| [`test/indexexpr1.test`](https://sqlite.org/src/info/1eea1b54fe65857354f0a90a7b8a5a4f759306759d7157043aa1a0fe5884ec07), [`test/tkt2192.test`](https://sqlite.org/src/info/ff40157e5f42e65f844255d220fc6b290470942f) | `1eea1b54fe65857354f0a90a7b8a5a4f759306759d7157043aa1a0fe5884ec07`, `ff40157e5f42e65f844255d220fc6b290470942f` | Supplemental expression-index and historical calendar regression inputs. Additional coverage target. |
+| [`test/malloc8.test`](https://sqlite.org/src/info/9b7a3f8cb9cf0b12fff566e80a980b1767bd961d), [`test/mallocB.test`](https://sqlite.org/src/info/bc475ab850cda896142ab935bbfbc74c24e51ed6), [`test/sqllimits1.test`](https://sqlite.org/src/info/95dcc54332b5fdb00036876d1d98e91d22f4ea0f3b6c076ee8106bd157390977) | `9b7a3f8cb9cf0b12fff566e80a980b1767bd961d`, `bc475ab850cda896142ab935bbfbc74c24e51ed6`, `95dcc54332b5fdb00036876d1d98e91d22f4ea0f3b6c076ee8106bd157390977` | Supplemental allocations and size limits. Additional coverage target. |
+
+The upstream fixture build used source-tree default configure, GCC 14.2.0-19 and Tcl 8.6.16
+built from Debian's [source
+archive](https://deb.debian.org/debian/pool/main/t/tcl8.6/tcl8.6_8.6.16+dfsg.orig.tar.gz)
+SHA-256 `c3b6a803ea2e55cafa8b4b52546a6b3bb3722927dcf4bebe3a6549fd353702ea`. Configure
+detected `localtime_r`, used the generated amalgamation and the standard test hooks. With
+Tcl installed under a scratch prefix, run from an out-of-tree build directory. [Pinned
+`test/tester.tcl`](https://sqlite.org/src/info/dfd8dd05b54bc493a8db6cc1263ee364c36e3c27fab258dad7305cd79b948f3f)
+
+```sh
+export PATH="$tcl_prefix/bin:$PATH"
+export LD_LIBRARY_PATH="$tcl_prefix/lib"
+"$sqlite_src/configure" --with-tcl="$tcl_prefix/lib"
+make -j4 testfixture
+for test in date date2 date3 date4 date5 timediff1 atof1 atof2; do
+    TZ=UTC0 LC_ALL=C ./testfixture "$sqlite_src/test/$test.test"
+done
+```
+
+## Coverage gaps
+
+The fixture's exact native results are a baseline for differential tests.
+Add implementation regression links to the corresponding rows as each
+family lands. Keep a distinct provider pin for future historical-zone fixtures.
+
+| Family | In the checked transcript | Outstanding implementation and conformance coverage |
+| --- | --- | --- |
+| Calendar input and grid | Spill, exact 24:00, offsets, separators, upper range, year zero and negative year. | Exercise all 12 forms, invalid UTF and UTF-16 conversion via bound storage values, extreme fractions, grid endpoints and C definedness guards. Prove Gregorian conversion and day splitting. |
+| Number and modifiers | REAL bits, JD and epoch range cuts, reinterpretation order, ties, ambiguity, signed weekday and end-of. | Add adjacent binary64 inputs, every unit and structured form, binary32 scale limits, source decimal conversion, more left-to-right and cache/provenance interactions. |
+| Format | All 27 codes, unknown and dangling percent, signed year, numeric and BLOB format, embedded NUL. | Add individual boundary checks, ISO week range edges, empty format, result limits and the SQLite printf compatibility laws. |
+| Difference | Zero, NULL, wrong arity, unequal elapsed days with the same calendar displacement, full-span replay. | Test both signs and extreme date boundaries. Prove termination and guarded replay at millisecond resolution. |
+| Clock and errors | VFS v2 and legacy callbacks, failure and zero retry, repeated reads, steps and reset, impure CHECK. | Add v2 missing method, all current-time registrations, invalid VFS values, generated-column and index contexts, and resource-limit behavior. |
+| Local time | Scripted normal conversion, gap, fold, failure, no-op flags, equivalent year and exact threshold. | Add a later-iteration failure, further signed mapping and normalization cases, a localtime-omitted build and independently pinned TZ data or Windows runtime coverage. |
+
+## Implementation order
+
+1. Add `Grid`, the bounded civil-text part of `Input`, and the three
+   clock-free text renderers in `Format`. Admit explicit single-input
+   values with optional fixed offsets and up to three fractional digits.
+   State the admitted domain and prove epoch alignment, valid Gregorian
+   round trip and the iJD day split.
+2. Complete `Input` and `Number`, then add `julianday`, `unixepoch` and
+   numeric reinterpretation. Compare native REAL bits and SQL storage
+   classes at the representation boundaries.
+3. Add `Modifier`, `Difference` and full `Format`. Use explicit cache
+   and floor/provenance state. Check ordered shifts, bounded replay and
+   SQLite-specific formatter output.
+4. Add `Zone`, the explicit-context dispatcher and the later SQL/VFS
+   adapter. Test recorded traces before adding provider-specific data
+   adapters.
+
+The first slice uses main's SQL carrier and Gregorian model. The public
+seam lists hard and optional imports and gives the module ownership. Future
+implementations should link to the relevant [coverage gaps](#coverage-gaps),
+publish a touched-module `lake build --wfail` command and run the
+[fixed-context fixture](../../tests/formats/sqlite-datetime/README.md).

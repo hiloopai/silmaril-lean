@@ -101,12 +101,13 @@ def leafAnnotated (annotation : LeafAnnotation) (column : ColumnIndex) : Write U
 
 def leaf (column : ColumnIndex) : Write Unit := leafAnnotated .unannotated column
 
-def chunk (rows : Nat) (column : ColumnIndex) : Write Unit := do
+/-- The flat PLAIN chunk shape is common to the fixed-width physical writers. -/
+def chunkFor (physical : Int) (rows : Nat) (column : ColumnIndex) : Write Unit := do
   field 2 6
   integer .i64 0
   field 1 12
   field 1 5
-  integer .i32 1
+  integer .i32 physical
   field 1 9
   listHeader 5 2
   integer .i32 0
@@ -127,35 +128,80 @@ def chunk (rows : Nat) (column : ColumnIndex) : Write Unit := do
   octet 0
   octet 0
 
-def group (rows : Nat) (columns : List ColumnIndex) : Write Unit := do
+def chunk (rows : Nat) (column : ColumnIndex) : Write Unit := chunkFor 1 rows column
+
+structure TypedColumnIndex where
+  physical : Int
+  column : ColumnIndex
+
+/-- Serialize one flat row group with a physical type at each chunk position. -/
+def groupTyped (rows : Nat) (columns : List TypedColumnIndex) : Write Unit := do
   field 1 9
   listHeader 12 columns.length
-  for column in columns do chunk rows column
+  for column in columns do chunkFor column.physical rows column.column
   field 1 6
-  integer .i64 (columns.map ColumnIndex.size).sum
+  let size : Nat := (columns.map (·.column.size)).sum
+  integer .i64 size
   field 1 6
   integer .i64 rows
   octet 0
 
-def Internal.footerGroups (annotation : LeafAnnotation) (columns : List ColumnIndex)
-    (groups : List (Nat × List ColumnIndex)) : Write Unit := do
+def groupFor (physical : Int) (rows : Nat) (columns : List ColumnIndex) : Write Unit :=
+  groupTyped rows (columns.map fun column => ⟨physical, column⟩)
+
+def group (rows : Nat) (columns : List ColumnIndex) : Write Unit := groupFor 1 rows columns
+
+def Internal.footerGroupsTyped (leaves : List (Write Unit))
+    (groups : List (Nat × List TypedColumnIndex)) : Write Unit := do
   field 1 5
   integer .i32 1
   field 1 9
-  listHeader 12 (columns.length + 1)
-  root columns.length
-  for column in columns do leafAnnotated annotation column
+  listHeader 12 (leaves.length + 1)
+  root leaves.length
+  for writeLeaf in leaves do writeLeaf
   field 1 6
   integer .i64 (groups.map Prod.fst).sum
   field 1 9
   listHeader 12 groups.length
-  for (rows, chunks) in groups do group rows chunks
+  for (rows, chunks) in groups do groupTyped rows chunks
   octet 0
+
+def Internal.tagGroups (physical : Int) (groups : List (Nat × List ColumnIndex)) :
+    List (Nat × List TypedColumnIndex) :=
+  groups.map fun (rows, chunks) => (rows, chunks.map fun column => ⟨physical, column⟩)
+
+def Internal.footerGroupsWriting (physical : Int) (leaves : List (Write Unit))
+    (groups : List (Nat × List ColumnIndex)) : Write Unit :=
+  Internal.footerGroupsTyped leaves (Internal.tagGroups physical groups)
+
+/-- The same Compact byte cap covers each ordered schema leaf and all typed chunks. -/
+def encodeGroupsTyped (limit : Nat) (leaves : List (Write Unit))
+    (groups : List (Nat × List TypedColumnIndex)) : Except Error Bytes :=
+  ((Internal.footerGroupsTyped leaves groups).run ⟨limit, .empty⟩).map (·.2.bytes)
+
+def Internal.footerGroupsFor (physical : Int) (writeLeaf : ColumnIndex → Write Unit) (columns : List ColumnIndex)
+    (groups : List (Nat × List ColumnIndex)) : Write Unit :=
+  Internal.footerGroupsWriting physical (columns.map writeLeaf) groups
+
+/-- Encode individual ordered leaf annotations with a common physical chunk type. -/
+def encodeGroupsWriting (physical : Int) (limit : Nat) (leaves : List (Write Unit))
+    (groups : List (Nat × List ColumnIndex)) : Except Error Bytes :=
+  ((Internal.footerGroupsWriting physical leaves groups).run ⟨limit, .empty⟩).map (·.2.bytes)
+
+def Internal.footerGroups (annotation : LeafAnnotation) (columns : List ColumnIndex)
+    (groups : List (Nat × List ColumnIndex)) : Write Unit :=
+  Internal.footerGroupsFor 1 (leafAnnotated annotation) columns groups
+
+/-- Encode a flat footer using the supplied leaf serializer and matching
+physical type code for every PLAIN chunk. -/
+def encodeGroupsFor (physical : Int) (writeLeaf : ColumnIndex → Write Unit) (limit : Nat)
+    (columns : List ColumnIndex) (groups : List (Nat × List ColumnIndex)) : Except Error Bytes :=
+  encodeGroupsWriting physical limit (columns.map writeLeaf) groups
 
 /-- Encode one shared schema and the ordered list of row counts and chunk indices. -/
 def encodeGroups (annotation : LeafAnnotation) (limit : Nat) (columns : List ColumnIndex)
     (groups : List (Nat × List ColumnIndex)) : Except Error Bytes :=
-  ((Internal.footerGroups annotation columns groups).run ⟨limit, .empty⟩).map (·.2.bytes)
+  encodeGroupsFor 1 (leafAnnotated annotation) limit columns groups
 
 def footerAnnotated (annotation : LeafAnnotation) (rows : Nat) (columns : List ColumnIndex) :
     Write Unit :=

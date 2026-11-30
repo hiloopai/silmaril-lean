@@ -28,6 +28,7 @@ inductive AssertionArgument where
   | booleanPair (left right : Bool)
   | textPair (left right : Core.Text)
   | tuplePair (left right : List Core.Module.TupleDispatch.Element)
+  | dictionaryPair (left right : List Core.Module.Dictionary.Entry)
   | emptyTuple
   | listObject (object : Core.Module.ListObject)
   deriving DecidableEq, Repr
@@ -40,6 +41,11 @@ inductive Raised where
 def Raised.classify : Raised → ExceptionClass
   | .assertionError _ => .assertionError
   | .runtime error => error.classify
+
+def Raised.handlerInstance? : Raised → Option Core.Closure.ExceptionInstance
+  | .assertionError .empty => some (.empty .assertionError)
+  | .runtime error => error.handlerInstance?
+  | .assertionError _ => none
 
 inductive Helper where
   | assertEqual
@@ -122,6 +128,15 @@ inductive Failure where
   deriving DecidableEq, Repr
 
 abbrev Result := Except Failure Value
+/-- Read both exact payloads from the reached heap. An invalid handle
+cannot supply a value for a checked helper call. -/
+def assertDictionaryEqual (heap : Core.Closure.Heap) (left right : Core.Module.Dictionary.Object) : Result :=
+  match heap.dictionaryEntries? left, heap.dictionaryEntries? right with
+  | some lhs, some rhs =>
+    if Core.Module.Dictionary.equalContents lhs rhs then .ok .none
+    else .error (.raised (.assertionError (.dictionaryPair lhs rhs)))
+  | _, _ => .error .unsupported
+
 abbrev Bindings := List (String × Value)
 
 def lookupBinding (bindings : Bindings) (name : String) : Option Value :=
@@ -139,6 +154,9 @@ def Namespace.lookupGlobal (space : Namespace) (name : String) : Option Value :=
 
 def Namespace.bindGlobal (space : Namespace) (name : String) (value : Value) : Namespace :=
   { space with moduleGlobals := (name, value) :: space.moduleGlobals.filter (fun binding => binding.1 != name) }
+
+def Namespace.unbindGlobal (space : Namespace) (name : String) : Namespace :=
+  { space with moduleGlobals := space.moduleGlobals.filter (fun binding => binding.1 != name) }
 
 /-- Lexical resolution makes the local/global choice before execution. -/
 inductive Operand (slots : Nat) where

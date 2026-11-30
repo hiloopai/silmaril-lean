@@ -1,0 +1,14 @@
+{
+  "authored_parquet": {
+    "physical_zero_group": {
+      "bytes": 4311,
+      "sha256": "15e29d7eef511ad7dad323c667d101defb15b49c94f8a7da56d053489ef10af9"
+    }
+  },
+  "genuine_parquet": {
+    "schema_only": {
+      "bytes": 258,
+      "sha256": "812b9c27cb4af0f095151d1e0d74bb222ffe744f87c8c8900efb5ecd48ee76fc"
+    }
+  }
+}

@@ -48,6 +48,75 @@ The caller supplies every occurrence. Directory enumeration, broad
 hidden-file filtering, summary-based schema planning and scheduling are
 outside this profile.
 
+## Opt-in ordering for a supplied listing
+
+`Manifest.prepareOrderedInventory` uses the same bounded admission before
+sorting. A bad declaration still reports its original index, and controls
+and repeats still count against the original limits. On success it sorts the
+typed files by the full original path using ascending Lean string order.
+This compares literal spellings case-sensitively. For example, the percent
+sign sorts before a digit and no percent decoding is applied to the sort key.
+
+The sort is stable and retains all occurrences. Distinct spellings with the
+same canonical directory stay distinct, and identical literal paths are
+kept as repeated scan inputs. The typed partition cells travel with each
+file. `Inventory.orderFiles_perm` proves preservation of the full typed list
+up to permutation. `Inventory.orderFiles_paths_eq_of_perm` proves that the
+sorted lookup sequence depends only on the multiset of admitted keys.
+Admission errors follow the listing's original order. A subsequent scan
+opens the admitted files in sorted order, so its emitted prefix and first
+runtime error follow that order.
+
+Callers using the paired checked path ingress can apply `Inventory.orderFiles`
+to its successful result. `Inventory.orderFiles_paths` and the paired ingress
+path-preservation law show that this supplies the sorted original keys to
+the existing paired opener. The scan's action budget applies when callers
+run the scan over those entries. All listing enumeration stays with the caller.
+
+## Bounded skip-open composition
+
+`prepareOrderedInventory_scanSkippingRejected_eq_reference` identifies the
+result of ordered admission followed by bounded paired skip-open scan.
+It gives the original indexed admission error or the same complete trace
+as bounded traversal of the sorted records after stable partition filtering.
+This includes aligned batch boundaries, the selected prefix, and the first
+reached typed failure in retained order. The budget charges the existing
+open, group pull, and explicit file EOS actions on retained occurrences.
+
+`scanOrderedSkippingRejected_congr_lookup` proves that only the resolver's
+results at retained literal keys can affect the pure scan. Rejected
+occurrences are removed before traversal, so they cause no resolve step.
+If the same key also has a retained occurrence, that occurrence can still
+resolve it. Equal sort keys keep tie order. Reordering two tied records
+with different cells can change the rows. These laws express pure trace
+behavior over supplied inputs.
+
+## Literal directory profile
+
+Pass `Manifest.Literal.parse` to `prepareInventoryWith` or
+`prepareOrderedInventoryWith` to opt into [literal path binding](hive-partition-path.md#opt-in-literal-hive-file-paths).
+Both profiles use the same schema check, bounded walk, control leaf rules
+and typed binder. The default functions continue to use the URI parser.
+Only successful typed records are sorted. Every supplied occurrence counts
+toward the admission limits under both profiles.
+
+`prepareInventoryWith_eq_reference` preserves the precise indexed admission
+outcome. `prepareInventoryWith_paths` proves exact admitted lookup keys in
+input order, including repetitions. `Inventory.orderFiles_paths` then gives
+their stable lexical order. For an ordered inventory,
+`prepareOrderedInventoryWith_scanSkippingRejected_eq_reference` carries the
+same result through the existing paired bounded scan, including aligned
+batches, termination, and original error keys. The scan's action budget
+applies after admission and stable filtering.
+
+The mixed-marker fixture supplies a raw marker path, an ordinary label and
+two occurrences of a percent-escaped marker path, interleaved with a control
+leaf. With a non-null predicate, literal mode retains both escaped
+occurrences ahead of the ordinary label and takes 15 actions to reach EOS.
+URI mode retains only the ordinary label and takes five. The pinned PyArrow
+oracle checks literal membership and ordered readback under both modes.
+Lean checks limits, exact batches and the extra EOS pull.
+
 ## Independent fixture
 
 [Fixture generator](../../scripts/hive-inventory-oracle/Oracle.py) ·
@@ -63,6 +132,10 @@ scan of those paths in the supplied occurrence order reads
 `(10, 7), (20, null), (10, 7), (30, 9)` for `(value, year)`. Passing the
 full explicit list fails on `_SUCCESS`. Silmaril admits the mixed inventory
 and reads the same ordered nullable rows to EOS using its checked reader.
+The opt-in ordering control reverses the supplied listing, then checks
+`(10, 7), (10, 7), (30, 9), (20, null)` to EOS. PyArrow supplies the data-file
+membership, and the oracle sorts those literal occurrences using UTF-8 bytes
+before explicit readback. The oracle exercises the caller's ordering policy.
 
 Spark 4.1.0 evidence comes from source inspection. Spark excludes controls
 from data discovery under a broader policy and can use the summaries for

@@ -90,6 +90,9 @@ theorem Policy.external_apply (table : BindingId → Option NumericPrimitive)
 @[simp] theorem Policy.add_apply (x y : Value.{u}) :
     (policy.primitive .add).apply [x, y] = Value.add policy.numeric x y := by rfl
 
+@[simp] theorem Policy.sub_apply (x y : Value.{u}) :
+    (policy.primitive .sub).apply [x, y] = Value.sub policy.numeric x y := by rfl
+
 @[simp] theorem Policy.modulo_apply (x y : Value.{u}) :
     (policy.primitive .modulo).apply [x, y] = Value.modulo policy.numeric x y := by rfl
 
@@ -98,6 +101,9 @@ theorem Policy.external_apply (table : BindingId → Option NumericPrimitive)
 
 @[simp] theorem Policy.lt_apply (x y : Value.{u}) :
     (policy.primitive .lt).apply [x, y] = Value.lt policy.numeric x y := by rfl
+
+@[simp] theorem Policy.gt_apply (x y : Value.{u}) :
+    (policy.primitive .gt).apply [x, y] = Value.lt policy.numeric y x := by rfl
 
 @[simp] theorem Policy.naturals_apply :
     (policy.primitive .naturals).apply [] = Value.set SetData.naturals := by rfl

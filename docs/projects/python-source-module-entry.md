@@ -286,11 +286,27 @@ positional arguments are looked up in order before a stock arity error.
 A missing or unsupported receiver stops before argument preparation.
 Failure leaves the reached heap and namespace intact. The unchanged
 `dict-clear.py` prefix through line 2 completes in all four fixed runner
-profiles. Its next cutoff is the dictionary equality assertion on line 3.
+profiles.
 Escaping bound methods, keyword or expanded arguments, and `update` are
 outside the checked slice.
 Run the pinned differential with
 `python3.13 -I scripts/check-python-dictionary-clear.py --upstream /path/to/pinned/rigorous`.
+
+Exact dictionary displays can also supply a direct positional call
+argument. Both runners resolve the callee first and allocate an admitted
+display when its operand is reached. Earlier allocations survive a later
+argument or invocation failure. A named argument retains its dictionary
+handle. The live stock equality helper reads the reached entries behind
+both handles. It compares exact key/value pairs independent of insertion
+order and retains both ordered entry lists on an assertion failure.
+
+Both stock helper placements complete the unchanged `dict-clear.py`
+prefix through line 3. Ordinary and empty-seeded execution clear the
+original handle and stop at the missing helper before allocating the
+second display. Line 5 passes a bound method as a callback and remains a
+compiler cutoff. The equality rule covers flat exact dictionaries.
+Run the pinned differential with
+`python3.13 -I scripts/check-python-dictionary-arguments.py --upstream /path/to/pinned/rigorous`.
 
 The function-aware checker can omit an `if` whose closed guard selects an
 empty arm or an arm of `pass` statements. The otherwise unsupported arm
@@ -372,8 +388,20 @@ lookup. The checked ancestry relation uses the represented stock classes.
 Missing names and invalid class bindings replace the pending error. If
 every class misses, the original error and payload remain pending. Cleanup
 runs with that reached state and can replace the pending error. Tuple
-filters, general handler expressions, exception target binding and
-exception chaining are outside this observation profile.
+filters, general handler expressions and exception chaining are outside
+this observation profile.
+
+A selected named handler can bind an explicit stock exception instance or
+an empty `AssertionError` to its module target. Reads and aliases carry
+the exact class and arguments. On either exit from the handler, the runner
+removes the module target before cleanup, even if the handler assigned it
+again. Earlier bindings of that name are discarded, aliases retain their
+payloads, and the seeded lookup resumes builtin fallback. A selected
+target for a runtime error with no represented instance is outside the
+execution profile. The checked rules make no instance identity observation.
+In unchanged `testtry1.py`, the protected suite completes, both handlers
+are skipped, and else and cleanup leave `x = 5`, `y = 6`, `z = 7`. Run
+`python3.13 -I scripts/check-python-handler-targets.py --upstream /path/to/pinned/rigorous`.
 
 The protected suite of a standalone module-level try can use bare
 `raise` when no exception is active. It produces Python's no-active-exception

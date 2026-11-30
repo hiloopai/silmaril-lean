@@ -9,8 +9,8 @@
     "core": {
       "media": "text/x-lisp",
       "path": "examples/compiles-to/straight/core.sexp",
-      "sha256": "48a8ad0e2c76b8d7ed6ee906c783214ec9af86a8b5539936a5eb5bd16b3fc4c6",
-      "size": 21231
+      "sha256": "d9fe14b1366b162cd90c0789df5e223b84bbc91dbe9a0b5e22726b8544a313bd",
+      "size": 24494
     },
     "source": {
       "media": "text/x-c",
@@ -33,8 +33,8 @@
     "target_core": {
       "media": "text/x-lisp",
       "path": "examples/compiler-explorer/c2c/core.sexp",
-      "sha256": "472f463abf1852142e6f3f181b668d1bc9d61d7cb03b23a20c341eb8ba1c5830",
-      "size": 85259
+      "sha256": "08c1269d76b6e41a504a42ffb581ecddeecc950bfcdfc688d26a0bd576fb4df3",
+      "size": 88522
     }
   },
   "context": {

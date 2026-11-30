@@ -16,6 +16,12 @@ theorem emitWords_length (width : Nat) (words : List Nat) :
     (emitWords width words).len = width * words.length :=
   Proofs.Formats.Arrow.Writer.emitWords_length width words
 
+theorem readLE_emitWords (width : Nat) (words : List Nat) (index : Nat)
+    (bound : index < words.length) :
+    (emitWords width words).readLE (width * index) width =
+      some (words[index] % 256^width) :=
+  Proofs.Formats.Arrow.Writer.readLE_emitWords width words index bound
+
 theorem emitBytes_bytes (bytes : List UInt8) :
     (emitWords 1 (bytes.map UInt8.toNat)).toList = bytes :=
   Proofs.Formats.Arrow.Writer.emitBytes_bytes bytes
@@ -42,6 +48,18 @@ theorem packBuffers_exact (pieces : List KBytes) (wf : ∀ piece ∈ pieces, pie
     PackedWire (packBuffers 0 pieces).2.toList 0 pieces (packBuffers 0 pieces).1 := by
   simpa only [List.nil_append, List.length_nil] using
     Proofs.Formats.Arrow.Writer.packBuffers_exact [] pieces wf
+
+theorem packBuffers_length (offset : Nat) (pieces : List KBytes) :
+    (packBuffers offset pieces).2.len = (pieces.map fun piece => piece.len + padding piece.len).sum :=
+  Proofs.Formats.Arrow.Writer.packBuffers_length offset pieces
+
+theorem packBuffers_aligned (offset : Nat) (pieces : List KBytes) :
+    (packBuffers offset pieces).2.len % 8 = 0 :=
+  Proofs.Formats.Arrow.Writer.packBuffers_aligned offset pieces
+
+theorem packBuffers_count (offset : Nat) (pieces : List KBytes) :
+    (packBuffers offset pieces).1.length = pieces.length :=
+  Proofs.Formats.Arrow.Writer.packBuffers_count offset pieces
 
 /-- Every admitted batch is writable. Reading its aligned physical buffers
 gives the original ordered observation and preserves the explicit row count. -/

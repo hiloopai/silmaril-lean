@@ -58,7 +58,7 @@ instance (input : Input) (limits : Limits) : Decidable (input.Fits limits) := by
   infer_instance
 
 /-- A width-one singleton RLE run per definition slot, with no trailing padding. -/
-def definitionOctets (slots : List (Option Int32)) : List UInt8 :=
+def definitionOctets {α : Type} (slots : List (Option α)) : List UInt8 :=
   slots.flatMap fun slot => (Hybrid.Run.repeated 1 (if slot.isSome then 1 else 0)).wire 1
 
 def Input.body : Input → Bytes
@@ -82,6 +82,19 @@ def encodeHeader (count size : Nat) : Option Bytes := do
   let countWord ← ThriftCompact.encodeSigned? .i32 count
   return Bytes.ofList ([0x15, 0, 0x15] ++ sizeWord.toList ++ [0x15] ++ sizeWord.toList ++
     [0x2c, 0x15] ++ countWord.toList ++ [0x15, 0, 0x15, 6, 0x15, 6, 0, 0])
+
+/-- Add field 4 as Compact signed i32, keeping the CRC's unsigned bit
+pattern. The V1 detail follows it at field delta one. -/
+def encodeHeaderWithChecksum (count size : Nat) (crc : Option UInt32) : Option Bytes :=
+  match crc with
+  | none => encodeHeader count size
+  | some digest => do
+    let sizeWord ← ThriftCompact.encodeSigned? .i32 size
+    let countWord ← ThriftCompact.encodeSigned? .i32 count
+    let crcWord ← ThriftCompact.encodeSigned? .i32 digest.toInt32.toInt
+    return Bytes.ofList ([0x15, 0, 0x15] ++ sizeWord.toList ++ [0x15] ++ sizeWord.toList ++
+      [0x15] ++ crcWord.toList ++ [0x1c, 0x15] ++ countWord.toList ++
+      [0x15, 0, 0x15, 6, 0x15, 6, 0, 0])
 
 structure Encoded where
   header : Page.Header

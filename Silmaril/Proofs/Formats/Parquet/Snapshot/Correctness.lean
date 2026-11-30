@@ -13,6 +13,49 @@ open Silmaril.Formats.Parquet.Snapshot
 
 variable {Id Kind Failure : Type*} {Value : Kind → Type*} {schema : Scan.Schema Id Kind}
 
+theorem check_metadata {limits : Limits} {bytes : Bytes} {checked : Checked}
+    {span : Footer.Span} {metadata : Footer.Metadata}
+    (opened : check (Failure := Failure) limits bytes = .ok checked)
+    (footer : Footer.readFooter limits.footer bytes = .ok (span, metadata)) :
+    checked.metadata = metadata := by
+  cases validation : Footer.validate span.start limits.maxSchemaDepth metadata with
+  | error cause => simp [check, footer, validation, Except.mapError, Bind.bind, Except.bind] at opened
+  | ok result =>
+    cases result
+    simp [check, footer, validation, Except.mapError, Bind.bind, Except.bind, pure, Except.pure] at opened
+    cases opened
+    rfl
+
+theorem check_bytes {limits : Limits} {input : Bytes} {snapshot : Checked}
+    (opened : check (Failure := Failure) limits input = .ok snapshot) : snapshot.bytes = input := by
+  cases footer : Footer.readFooter limits.footer input with
+  | error cause => simp [check, footer, Except.mapError, Bind.bind, Except.bind] at opened
+  | ok result =>
+    obtain ⟨span, metadata⟩ := result
+    cases validation : Footer.validate span.start limits.maxSchemaDepth metadata with
+    | error cause => simp [check, footer, validation, Except.mapError, Bind.bind, Except.bind] at opened
+    | ok accepted =>
+      cases accepted
+      simp [check, footer, validation, Except.mapError, Bind.bind, Except.bind, pure, Except.pure] at opened
+      cases opened
+      rfl
+
+theorem check_groups {limits : Limits} {input : Bytes} {snapshot : Checked}
+    (opened : check (Failure := Failure) limits input = .ok snapshot) :
+    snapshot.groupCount = snapshot.metadata.rowGroups.length ∧
+      ∀ index, snapshot.groupAt index = snapshot.metadata.rowGroups[index]? := by
+  cases footer : Footer.readFooter limits.footer input with
+  | error cause => simp [check, footer, Except.mapError, Bind.bind, Except.bind] at opened
+  | ok spanAndMetadata =>
+    obtain ⟨span, metadata⟩ := spanAndMetadata
+    cases validation : Footer.validate span.start limits.maxSchemaDepth metadata with
+    | error cause => simp [check, footer, validation, Except.mapError, Bind.bind, Except.bind] at opened
+    | ok result =>
+      cases result
+      simp [check, footer, validation, Except.mapError, Bind.bind, Except.bind, pure, Except.pure] at opened
+      subst snapshot
+      simp [Checked.groupCount, Checked.groupAt]
+
 theorem readGroup_ok_iff (snapshot : Checked) (decode : DecodeGroup schema Value Failure)
     (index : Nat) (rows : Reader.RowGroup schema Value) :
     snapshot.readGroup decode index = .ok rows ↔ ∃ group,
@@ -113,7 +156,7 @@ theorem readAll_single {limits : Limits} {bytes : Bytes} {footer : Footer.Span}
       decode snapshot 0 group = .ok rows)
     (count : rows.length = group.numRows.toNat) :
     readAll limits bind bytes = .ok ⟨schema, ⟨[AlignedColumns.ofRows rows], .eos⟩⟩ := by
-  let snapshot : Checked := ⟨bytes, footer, metadata, metadata.rowGroups.toArray⟩
+  let snapshot : Checked := ⟨bytes, footer, metadata, metadata.rowGroups.toArray, false, false⟩
   have checked : check (Failure := Failure) limits bytes = .ok snapshot := by
     simp [check, read, valid, snapshot, Except.mapError, Bind.bind, Except.bind, Pure.pure, Except.pure]
   have opened : openSource limits bind bytes = .ok (snapshot.source decode) := by

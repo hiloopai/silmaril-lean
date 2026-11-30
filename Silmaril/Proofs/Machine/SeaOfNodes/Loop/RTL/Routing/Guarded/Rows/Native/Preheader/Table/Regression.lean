@@ -1047,6 +1047,46 @@ example : compiledPrefix.rtl.runMain 7 0 (words immediateInput) mem = .returned 
   subst slots
   exact ⟨rtl, region⟩
 
+private theorem compiledRTL_eq : compiledPrefix.rtl = prefixRTL :=
+  (Family.lowerChecked_sound widenCaptures prefixSource compiledPrefix.accepted).2.1
+
+-- The checked RTL run has two spare instructions. Recovery derives the
+-- occurrences from that run and certifies the complete positional Φ prefix.
+example : ∃ before finish after,
+    Family.MLIR.Prefix.Realized prefixSetup prefixInput mem [0, 1] prefixStart before finish after ∧
+    Taken compiledPrefix prefixInput mem finish after 6 ∧
+    compiledPrefix.rtl.runMain 16 0 (words prefixInput) mem = .returned [6] mem ∧
+    prefixSetup.cf.run evalOp 8 (cfInput 4 2) = some (.cons 6 .nil) := by
+  have observed : compiledPrefix.rtl.runMain 18 0 (words prefixInput) mem = .returned [6] mem := by
+    rw [compiledRTL_eq]
+    cbv
+  obtain ⟨slots, value, before, finish, after, shape, _, route, _, _, _, feedback, exit, rtl, cf⟩ :=
+    Exit.Inversion.from_rtl compiledPrefix prefixInput mem mem 18 [6] observed
+  have word : value = 6 := (List.cons.inj shape).1.symm
+  subst value
+  have same : slots = [0, 1] := returnSlots_unique route twoThenExit
+  subst slots
+  exact ⟨before, finish, after, feedback, exit, rtl, cf⟩
+
+-- Spare RTL fuel also leaves the zero-feedback route and exact exit unchanged.
+example : prefixSetup.cf.run evalOp 3 (cfInput 8 2) = some (.cons 8 .nil) ∧
+    compiledPrefix.rtl.runMain 7 0 (words immediateInput) mem = .returned [8] mem ∧
+    Eval (Opcode.step (sigs := [⟨4, 1⟩]) compiledPrefix.rtl.oracle) (machineEnv immediateInput)
+      (toLambdaSSA [⟨4, 1⟩] prefixFn) mem 0 (packValues [8]) mem := by
+  have observed : compiledPrefix.rtl.runMain 9 0 (words immediateInput) mem = .returned [8] mem := by
+    rw [compiledRTL_eq]
+    cbv
+  obtain ⟨slots, value, _, _, _, shape, _, route, _, _, _, _, _, rtl, cf⟩ :=
+    Exit.Inversion.from_rtl compiledPrefix immediateInput mem mem 9 [8] observed
+  have word : value = 8 := (List.cons.inj shape).1.symm
+  subst value
+  have immediate : prefixSource.ReturnsAlong (widenCaptures.pull immediateInput) []
+      (prefixSource.primary.initial model (widenCaptures.pull immediateInput)) 8 :=
+    .exit (by cbv)
+  have same : slots = [] := returnSlots_unique route immediate
+  subst slots
+  exact ⟨cf, rtl, Exit.Inversion.region_of_rtl compiledPrefix immediateInput mem mem 9 [8] observed _ rfl⟩
+
 private def reachedBank (fuel : Nat) : Option (Nat × List Word × Memory) := do
   let s ← runningState? (prefixRTL.runMain fuel 0 (words prefixInput) mem)
   let values ← s.frame.readAll (paramRegs 4 3)
@@ -1070,6 +1110,107 @@ example : ¬ Family.MLIR.Snapshot (scope := Family.MLIR.liveRegs translatedLive)
     secondDispatcher.frame := by
   unfold Family.MLIR.Snapshot
   decide
+
+-- `Exit.Inversion.returns_iff` consolidates the actual-run forward law
+-- (`Exit.returns`/`after_prefix`, #4872) and its converse (`from_rtl`, #4917):
+-- one successful bounded RTL run exists exactly when an ordered dispatch
+-- route (the positional Φ observations) reaches a taken exit with the same
+-- word, which also certifies a matching bounded CF return with full memory
+-- preserved on both backends.
+
+-- The immediate fixture takes the empty route: no dispatcher ran.
+private theorem immediateReturns :
+    prefixSource.ReturnsAlong (widenCaptures.pull immediateInput) []
+      (prefixSource.primary.initial model (widenCaptures.pull immediateInput)) 8 :=
+  .exit (by cbv)
+
+example :
+    ∃ slots before finish after,
+      prefixSource.ReturnsAlong (widenCaptures.pull immediateInput) slots
+        (prefixSource.primary.initial model (widenCaptures.pull immediateInput)) 8 ∧
+      Family.MLIR.Prefix.Realized prefixSetup immediateInput mem slots
+        (prefixSource.primary.initial model (widenCaptures.pull immediateInput)) before finish after ∧
+      Taken compiledPrefix immediateInput mem finish after 8 ∧
+      compiledPrefix.rtl.runMain (Family.rtlFuel Entry Header slots) 0 (words immediateInput) mem =
+        .returned [8] mem ∧
+      prefixSetup.cf.run evalOp (Family.MLIR.Prefix.cfCost slots + 2 + 1)
+        (Family.MLIR.Prefix.wordEnv immediateInput) = some (.cons 8 .nil) := by
+  have observed : compiledPrefix.rtl.runMain 7 0 (words immediateInput) mem = .returned [8] mem := by
+    rw [compiledRTL_eq]; cbv
+  exact (Exit.Inversion.returns_iff compiledPrefix immediateInput mem 8).mp ⟨7, observed⟩
+
+-- The deterministic native selector and step make the recovered route the
+-- unique witness for this value (`Family.returnsAlong_unique`).
+example {slots : List (Fin 3)}
+    (route : prefixSource.ReturnsAlong (widenCaptures.pull immediateInput) slots
+      (prefixSource.primary.initial model (widenCaptures.pull immediateInput)) 8) :
+    slots = [] :=
+  Family.returnsAlong_unique prefixSource (widenCaptures.pull immediateInput) route immediateReturns
+
+-- The mixed-feedback fixture takes both rows, `[0, 1]`, before exiting.
+example :
+    ∃ slots before finish after,
+      prefixSource.ReturnsAlong (widenCaptures.pull prefixInput) slots
+        (prefixSource.primary.initial model (widenCaptures.pull prefixInput)) 6 ∧
+      Family.MLIR.Prefix.Realized prefixSetup prefixInput mem slots
+        (prefixSource.primary.initial model (widenCaptures.pull prefixInput)) before finish after ∧
+      Taken compiledPrefix prefixInput mem finish after 6 ∧
+      compiledPrefix.rtl.runMain (Family.rtlFuel Entry Header slots) 0 (words prefixInput) mem =
+        .returned [6] mem ∧
+      prefixSetup.cf.run evalOp (Family.MLIR.Prefix.cfCost slots + 2 + 1)
+        (Family.MLIR.Prefix.wordEnv prefixInput) = some (.cons 6 .nil) := by
+  have observed : compiledPrefix.rtl.runMain 16 0 (words prefixInput) mem = .returned [6] mem := by
+    rw [compiledRTL_eq]; cbv
+  exact (Exit.Inversion.returns_iff compiledPrefix prefixInput mem 6).mp ⟨16, observed⟩
+
+example {slots : List (Fin 3)}
+    (route : prefixSource.ReturnsAlong (widenCaptures.pull prefixInput) slots
+      (prefixSource.primary.initial model (widenCaptures.pull prefixInput)) 6) :
+    slots = [0, 1] :=
+  Family.returnsAlong_unique prefixSource (widenCaptures.pull prefixInput) route twoThenExit
+
+-- `Exit.Inversion.returns_exists_iff` recovers the abstract dispatch route
+-- directly from one actual bounded CF return.
+example :
+    ∃ slots value, prefixSource.ReturnsAlong (widenCaptures.pull prefixInput) slots
+      (prefixSource.primary.initial model (widenCaptures.pull prefixInput)) value :=
+  (Exit.Inversion.returns_exists_iff compiledPrefix prefixInput mem).mp
+    ⟨8, 6, show prefixSetup.cf.run evalOp 8 (Family.MLIR.Prefix.wordEnv prefixInput) =
+      some (.cons 6 .nil) from rfl⟩
+
+-- The shared header/producer table also compiles the alternate dispatch
+-- family whose rows never leave the fixed point `familyFixedBank` at
+-- `wideSpin`. `Exit.Inversion.region_no_return_iff` then certifies the
+-- absence of any finite return in the CF backend, the RTL oracle, and the
+-- canonical λSSA Region alike, all from the single existing native
+-- fixed-point witness `fixedCannotReturn`; no insufficient budget is read
+-- as evidence of divergence.
+private def compiledFixed := (compile widenCaptures fixedSource nativeOrigins).get (by decide)
+
+example : ¬ ∃ value final, Eval (Opcode.step (sigs := [⟨4, 1⟩]) compiledFixed.rtl.oracle) (machineEnv wideSpin)
+    (toLambdaSSA [⟨4, 1⟩] (Family.lowerFunc (Family.mapCaptures widenCaptures fixedSource))) mem 0 value final := by
+  rw [Exit.Inversion.region_no_return_iff compiledFixed wideSpin mem (machineEnv wideSpin) rfl,
+    Exit.Inversion.returns_exists_iff compiledFixed wideSpin mem]
+  rintro ⟨slots, value, path⟩
+  exact fixedCannotReturn path rfl
+
+-- `Exit.Inversion.cf_returns_iff` ties one fixed-word bounded CF return
+-- directly to an independently-bounded RTL return preserving the initial
+-- memory, composing the fixed-value CF inversion with `returns_iff`.
+example : ∃ fuel, compiledPrefix.rtl.runMain fuel 0 (words prefixInput) mem = .returned [6] mem :=
+  (Exit.Inversion.cf_returns_iff compiledPrefix prefixInput mem 6).mp
+    ⟨8, show prefixSetup.cf.run evalOp 8 (Family.MLIR.Prefix.wordEnv prefixInput) =
+      some (.cons 6 .nil) from rfl⟩
+
+-- `Exit.Inversion.region_returns_iff` ties the same fixed-word bounded CF
+-- return directly to a finite λSSA Region evaluation returning the
+-- packed singleton, under the packed-capture entry side condition.
+example : Eval (Opcode.step (sigs := [⟨4, 1⟩]) compiledPrefix.rtl.oracle) (machineEnv prefixInput)
+    (toLambdaSSA [⟨4, 1⟩] (Family.lowerFunc (Family.mapCaptures widenCaptures prefixSource)))
+    mem 0 (packValues [6]) mem :=
+  (Exit.Inversion.region_returns_iff compiledPrefix prefixInput mem 6 (machineEnv prefixInput) rfl).mp
+    ⟨8, show prefixSetup.cf.run evalOp 8 (Family.MLIR.Prefix.wordEnv prefixInput) =
+      some (.cons 6 .nil) from rfl⟩
 
 end CFDispatch
 

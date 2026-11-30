@@ -3,6 +3,7 @@ module
 public import Silmaril.Formats.Parquet.Timestamp.Leaf.Defs
 import Silmaril.Formats.Parquet.Page.Thms
 import Silmaril.Formats.Parquet.Timestamp.Page.Thms
+import Silmaril.Formats.Parquet.ScalarPage.Thms
 import Silmaril.Formats.Parquet.Timestamp.Thms
 
 public section
@@ -18,34 +19,34 @@ private theorem leafFields_inj {left right : Footer.SchemaElement}
   cases right
   simpa [Internal.leafFields] using same
 
-theorem bind_sound {limits : Footer.Limits} {snapshot : Snapshot.Checked} {ordinal : Nat} {bound : Bound}
-    (accepted : Timestamp.Leaf.bind limits snapshot ordinal = .ok bound) :
+theorem bindWith_sound {profile : Timestamp.AnnotationProfile} {limits : Footer.Limits} {snapshot : Snapshot.Checked} {ordinal : Nat} {bound : Bound}
+    (accepted : Timestamp.Leaf.bindWith profile limits snapshot ordinal = .ok bound) :
     bound.snapshot = snapshot ∧ bound.ordinal = ordinal ∧ ordinal ≠ 0 ∧
       Internal.isFlat snapshot.metadata.schema = true ∧
       snapshot.metadata.schema[ordinal]? = some bound.binding.leaf ∧
-      Timestamp.readMetadata limits ordinal (Internal.metadataBytes snapshot) = .ok bound.binding ∧
+      Timestamp.readMetadataWith profile limits ordinal (Internal.metadataBytes snapshot) = .ok bound.binding ∧
       Timestamp.Page.leafLevels? bound.binding.leaf = some bound.levels := by
-  have observed := bind_observation limits snapshot ordinal
+  have observed := bindWith_observation profile limits snapshot ordinal
   rw [accepted] at observed
   cases flat : Internal.isFlat snapshot.metadata.schema with
-  | false => simp [Internal.bindSelection, flat, Bind.bind, Except.bind, Except.map] at observed
+  | false => simp [Internal.bindSelectionWith, flat, Bind.bind, Except.bind, Except.map] at observed
   | true =>
     cases leafRead : snapshot.metadata.schema[ordinal]? with
-    | none => simp [Internal.bindSelection, flat, leafRead, Except.map] at observed
+    | none => simp [Internal.bindSelectionWith, flat, leafRead, Except.map] at observed
     | some leaf =>
-      cases annotation : Timestamp.readMetadata limits ordinal (Internal.metadataBytes snapshot) with
+      cases annotation : Timestamp.readMetadataWith profile limits ordinal (Internal.metadataBytes snapshot) with
       | error =>
-        simp [Internal.bindSelection, flat, leafRead, annotation, Bind.bind, Except.bind,
+        simp [Internal.bindSelectionWith, flat, leafRead, annotation, Bind.bind, Except.bind,
           Except.mapError, Except.map] at observed
       | ok binding =>
         by_cases same : Internal.leafFields leaf = Internal.leafFields binding.leaf
         · cases levelsRead : Timestamp.Page.leafLevels? binding.leaf with
           | none =>
-            simp [Internal.bindSelection, flat, leafRead, annotation, same, levelsRead, Bind.bind,
+            simp [Internal.bindSelectionWith, flat, leafRead, annotation, same, levelsRead, Bind.bind,
               Except.bind, Except.mapError, Except.map] at observed
           | some levels =>
-            have nonroot := (Timestamp.readMetadata_selects annotation).2.1.1
-            simp [Internal.bindSelection, flat, leafRead, annotation, same, levelsRead, Bind.bind,
+            have nonroot := (Timestamp.readMetadataWith_selects annotation).2.1.1
+            simp [Internal.bindSelectionWith, flat, leafRead, annotation, same, levelsRead, Bind.bind,
               Except.bind, Except.mapError, Except.map, pure, Except.pure] at observed
             obtain ⟨snapshotEq, ordinalEq, bindingEq, levelsEq⟩ := observed
             refine ⟨snapshotEq, ordinalEq, nonroot, rfl, ?_, ?_, ?_⟩
@@ -53,51 +54,67 @@ theorem bind_sound {limits : Footer.Limits} {snapshot : Snapshot.Checked} {ordin
               exact congrArg some (leafFields_inj same)
             · simp [bindingEq]
             · simp [bindingEq, levelsEq, levelsRead]
-        · simp [Internal.bindSelection, flat, leafRead, annotation, same, Bind.bind, Except.bind,
+        · simp [Internal.bindSelectionWith, flat, leafRead, annotation, same, Bind.bind, Except.bind,
             Except.mapError, Except.map] at observed
 
-theorem openLeaf_sound {limits : Snapshot.Limits} {source : Bytes} {ordinal : Nat} {bound : Bound}
-    (accepted : openLeaf limits source ordinal = .ok bound) :
+theorem openLeafWith_sound {profile : Timestamp.AnnotationProfile} {limits : Snapshot.Limits} {source : Bytes} {ordinal : Nat} {bound : Bound}
+    (accepted : openLeafWith profile limits source ordinal = .ok bound) :
     Snapshot.check (Failure := Unit) limits source = .ok bound.snapshot ∧
-      Timestamp.Leaf.bind limits.footer bound.snapshot ordinal = .ok bound := by
+      Timestamp.Leaf.bindWith profile limits.footer bound.snapshot ordinal = .ok bound := by
   cases checked : Snapshot.check (Failure := Unit) limits source with
-  | error => simp [openLeaf, checked, Bind.bind, Except.bind, Except.mapError] at accepted
+  | error => simp [openLeafWith, checked, Bind.bind, Except.bind, Except.mapError] at accepted
   | ok snapshot =>
-    have boundRead : Timestamp.Leaf.bind limits.footer snapshot ordinal = .ok bound := by
-      simpa [openLeaf, checked, Bind.bind, Except.bind, Except.mapError] using accepted
-    simp [(bind_sound boundRead).1, boundRead]
+    have boundRead : Timestamp.Leaf.bindWith profile limits.footer snapshot ordinal = .ok bound := by
+      simpa [openLeafWith, checked, Bind.bind, Except.bind, Except.mapError] using accepted
+    simp [(bindWith_sound boundRead).1, boundRead]
 
-theorem selectChunk_sound {limits : Limits} {bound : Bound} {index : Nat} {chunk : Chunk}
-    (selected : selectChunk limits bound index = .ok chunk) :
+theorem selectChunkWith_sound {encoding : ChunkEncoding} {limits : Limits} {bound : Bound} {index : Nat} {chunk : Chunk}
+    (selected : selectChunkWith encoding limits bound index = .ok chunk) :
     bound.snapshot.groupAt index = some chunk.group ∧
       chunk.group.columns[bound.ordinal - 1]? = some chunk.column ∧
       chunk.column.metadata.pathInSchema = [bound.binding.leaf.name] ∧
       chunk.column.metadata.physicalType = .int64 ∧
       chunk.column.metadata.numValues = chunk.group.numRows ∧
-      chunk.column.metadata.codec = 0 ∧
+      encoding.admitsCodec limits chunk.column.metadata.codec = true ∧
+      encoding.admitsMetadata chunk.column.metadata chunk.group.numRows = true ∧
       chunk.group.numRows.toNat ≤ limits.maxRows ∧
       Parquet.Page.columnSpan bound.snapshot.footer.start chunk.column.metadata = some chunk.span ∧
       Internal.disjoint bound.snapshot index (bound.ordinal - 1) chunk.span = true := by
   cases groupRead : bound.snapshot.groupAt index with
-  | none => simp [selectChunk, groupRead] at selected
+  | none => simp [selectChunkWith, groupRead] at selected
   | some group =>
     cases columnRead : group.columns[bound.ordinal - 1]? with
-    | none => simp [selectChunk, groupRead, columnRead] at selected
+    | none => simp [selectChunkWith, groupRead, columnRead] at selected
     | some column =>
       cases spanRead : Parquet.Page.columnSpan bound.snapshot.footer.start column.metadata with
       | none =>
-        simp [selectChunk, groupRead, columnRead, spanRead, Bind.bind, Except.bind] at selected
+        simp [selectChunkWith, groupRead, columnRead, spanRead, Bind.bind, Except.bind] at selected
         split_ifs at selected
       | some span =>
         cases separate : Internal.disjoint bound.snapshot index (bound.ordinal - 1) span <;>
-          simp [selectChunk, groupRead, columnRead, spanRead, separate, Bind.bind, Except.bind,
+          simp [selectChunkWith, groupRead, columnRead, spanRead, separate, Bind.bind, Except.bind,
             pure, Except.pure] at selected <;>
           split_ifs at selected
-        rename_i selectedPath selectedType capped counted codec _
+        rename_i selectedPath selectedType capped counted codec metadata
         have result := Except.ok.inj selected
         subst chunk
         have withinRows : group.numRows.toNat ≤ limits.maxRows := by omega
-        exact ⟨rfl, columnRead, selectedPath, selectedType, counted, codec, withinRows, spanRead, separate⟩
+        exact ⟨rfl, columnRead, selectedPath, selectedType, counted, by simpa using codec, by simpa using metadata, withinRows, spanRead, separate⟩
+
+theorem physicalFrame_preparedWire {limits : ScalarPage.Limits} {bound : Bound}
+    {codec : Int} {frame : Parquet.Page.Frame} {slots : List (Option Int64)}
+    (physical : PhysicalFrame limits bound codec frame slots) :
+    let body := Internal.body bound frame
+    ∃ params layout prepared words,
+      Timestamp.Page.parameters bound.binding.leaf bound.levels codec frame.value = .ok params ∧
+      ScalarPage.validate params limits body = .ok layout ∧
+      ScalarPage.PreparedWire params limits layout body prepared ∧
+      Plain.decodeInt64 (prepared.mask.count true) prepared.scalars = .ok words ∧
+      slots.map Option.isSome = prepared.mask ∧ slots.filterMap id = words := by
+  obtain ⟨_, params, parameters, decoded⟩ := physical
+  obtain ⟨prepared, words, parsed, plain, mask, values, _, _⟩ := ScalarPage.decode_sound decoded
+  obtain ⟨layout, validated, wire⟩ := ScalarPage.prepare_sound parsed
+  exact ⟨params, layout, prepared, words, parameters, validated, wire, plain, mask, values⟩
 
 private theorem decodeFrame_sound {limits : ScalarPage.Limits} {bound : Bound} {codec : Int}
     {frame : Parquet.Page.Frame} {index : Nat} {slots : Slots bound}
