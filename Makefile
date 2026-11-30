@@ -37,7 +37,8 @@ CHECK_TARGETS ?= sqlite_file_format_compatibility sqlite_lean sqlite_image_lean 
 CHECK_TARGETS += +Silmaril.X86.PureLeaf.Thms +Silmaril.X86.PureLeaf.CFG.Thms sqlite-pure-propose
 CHECK_TARGETS += +Silmaril.Elf.Corpus.SqliteJulianDay.Thms
 CHECK_TARGETS += +Silmaril.Elf.Corpus.SqliteJulianDay.Bag.Thms +Silmaril.Elf.Corpus.SqliteJulianDay.Bag.Call.Thms
-SQLITE_LEMON_TARGETS := sqlite-lemon-tables +Silmaril.Formats.Lemon.Runtime.Tests \
+SQLITE_LEMON_CONTROL := +Silmaril.Formats.Sqlite.Grammar.Lemon.Emitted.Thms
+SQLITE_LEMON_TARGETS := sqlite-lemon-tables $(SQLITE_LEMON_CONTROL) +Silmaril.Formats.Lemon.Runtime.Tests \
 	+Silmaril.Formats.Sqlite.Sql.Transactions.Lemon.Pinned.Thms \
 	+Silmaril.Formats.Lemon.Runtime.Execution.Thms +Silmaril.Formats.Lemon.Table.Thms \
 	+Silmaril.Formats.Lemon.Table.Runtime.Thms +Silmaril.Formats.Lemon.Table.Runtime.Push.Thms \
@@ -456,7 +457,9 @@ check-integrations-python-functions:
 # Native SQLite, Wasm, release, ELF and compiler explorer suites.
 check-integrations-tools:
 	$(if $(filter Silmaril +Silmaril.X86.PureLeaf.Thms +Silmaril.X86.PureLeaf.CFG.Thms sqlite-pure-propose,$(CHECK_TARGETS)),LAKE="$(LAKE)" $(PYTHON) -I tools/sqlite-pure-leaf/check.py)
-	$(if $(filter sqlite-lemon-tables,$(CHECK_TARGETS)),bash tools/sqlite-lemon/check.sh --push,$(if $(filter $(SQLITE_LEMON_SOURCE_TARGET),$(CHECK_TARGETS)),bash tools/sqlite-lemon/check.sh --source-only))
+	$(if $(filter sqlite-lemon-tables $(SQLITE_LEMON_CONTROL),$(CHECK_TARGETS)),\
+	  $(LAKE) build --wfail sqlite-lemon-tables && bash tools/sqlite-lemon/check.sh --push,\
+	  $(if $(filter $(SQLITE_LEMON_SOURCE_TARGET),$(CHECK_TARGETS)),bash tools/sqlite-lemon/check.sh --source-only))
 	$(if $(filter Silmaril +Silmaril.Wasm.Execution.Core.Entry.Determinism.Thms,$(CHECK_TARGETS)),$(LAKE) env lean -DwarningAsError=true tests/wasm/operational-determinism/Regression.lean)
 	$(if $(filter Silmaril +Silmaril.Wasm.Execution.Core.GlobalProfile.Thms,$(CHECK_TARGETS)),$(LAKE) env lean -DwarningAsError=true tests/wasm/global-profile/Regression.lean)
 	$(if $(filter Silmaril +Silmaril.Wasm.Execution.Core.Entry.ClosedFunctional.Thms,$(CHECK_TARGETS)),$(LAKE) build --wfail +Silmaril.Wasm.Det.NaN.Litmus.Thms +Silmaril.Wasm.Execution.Core.Exec.InstantiateIff && $(LAKE) env lean -DwarningAsError=true tests/wasm/closed-functional/Regression.lean)

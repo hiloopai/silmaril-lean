@@ -5,12 +5,22 @@ cd "$(dirname "$0")/../.."
 root=$PWD
 push_checks=0
 source_only=0
-case ${1:-} in
-  --push) push_checks=1; shift ;;
-  --source-only) source_only=1; shift ;;
-esac
+control_output=()
+while [[ $# != 0 ]]; do
+  case "$1" in
+    --push) push_checks=1; shift ;;
+    --source-only) source_only=1; shift ;;
+    --emit-control)
+      [[ $# -ge 2 ]] || { echo "--emit-control requires an output directory" >&2; exit 2; }
+      control_output=(--write "$2"); shift 2 ;;
+    *) echo "usage: $0 [--push|--source-only] [--emit-control OUTPUT_ROOT]" >&2; exit 2 ;;
+  esac
+done
+if (( source_only && (push_checks || ${#control_output[@]}) )); then
+  echo "--source-only must be used on its own" >&2
+  exit 2
+fi
 checker=.lake/build/bin/sqlite-lemon-tables
-[[ $# == 0 ]] || { echo "usage: $0 [--push|--source-only]" >&2; exit 2; }
 source_checker=.lake/build/bin/sqlite-lemon-source
 if (( ! source_only )) && [[ ! -x "$source_checker" || ! -x "$checker" ]]; then
   echo "missing built checker executables; run 'lake build --wfail sqlite-lemon-tables' first" >&2
@@ -187,6 +197,10 @@ compare() {
     sqlite-default) check_source default "$default_sha" "${flags[@]}" ;;
     sqlite-extended) check_source extended "$extended_sha" "${flags[@]}" ;;
   esac
+  if [[ "$label" == sqlite-* ]]; then
+    "$checker" --emit-control "$label" "$source" "$tmp/native" "$tmp/control.json" "$@"
+    python3 -I "$tool/emit-control.py" "${label#sqlite-}" "$tmp/parse.c" "$tmp/control.json" "${control_output[@]}"
+  fi
 
   # Keep the actual table declarations and the two unmodified C lookup
   # functions. The SQLite semantic actions and includes are outside this probe.

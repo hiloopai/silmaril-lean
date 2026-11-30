@@ -2,6 +2,7 @@ module
 import Silmaril.Formats.Lemon.Reader.Defs
 import Silmaril.Formats.Lemon.Table.Construction.Defs
 import Silmaril.Formats.Lemon.Table.Runtime.Normalize.Defs
+import Lean.Data.Json.FromToJson.Basic
 import Std.Data.HashMap
 import LemonPush
 import Silmaril.Formats.Sqlite.Sql.Transactions.Lemon.Pinned.Defs
@@ -233,11 +234,8 @@ private def naturals (name line : String) : IO (Array Nat) := do
 
 open Silmaril.Formats.Sqlite.Sql.Transactions.Lemon
 
-private def comparePacked (label : String) (logical : Automaton)
-    (native : Array String) (data : Array String) (trace : Option (Array String) := none) : IO Unit := do
-  let isIdentity := fun (line : String) =>
-    line.startsWith "symbol " || line.startsWith "runtime-state " || line.startsWith "runtime-rule "
-  compareNative label logical (native.filter (!isIdentity ·))
+private def normalizeNative (label : String) (logical : Automaton) (native : Array String) :
+    IO (Tables × Array Key × Array Nat × Array RuleId) := do
   let active := activeIndices logical
   let kernels := kernelNames logical active
   let kernelId := ({} : Std.HashMap String Nat).insertMany kernels.toList.zipIdx
@@ -250,11 +248,60 @@ private def comparePacked (label : String) (logical : Automaton)
     | none => throw (IO.userError s!"unknown pre-compression state {kernel}")
   let symbols ← (entries "symbol").mapM symbolKey
   let runtime ← IO.ofExcept (normalize logical ⟨oldStates, symbols⟩)
-  require (runtime.retained.map (fun id => kernels[id]!) == entries "runtime-state")
+  let nativeStates ← (entries "runtime-state").mapM fun kernel =>
+    match kernelId[kernel]? with
+    | some id => return id
+    | none => throw (IO.userError s!"unknown retained state kernel {kernel}")
+  require (runtime.retained == nativeStates)
     s!"{label}: resort or elision differs"
   let ruleIds := runtime.rules.toList.zipIdx.map fun (rule, i) => s!"{i} {active[rule]!}"
   require (ruleIds.toArray.qsort == (entries "runtime-rule").qsort)
     s!"{label}: runtime rule numbering differs"
+  let nativeRules ← (entries "runtime-rule").mapM fun row =>
+    match row.splitOn " " with
+    | [number, index] =>
+      match number.toNat?, index.toNat?.bind (logical.grammar.rules[·]?) with
+      | some number, some rule => return (number, rule.id)
+      | _, _ => throw (IO.userError s!"invalid rule numbering: {row}")
+    | _ => throw (IO.userError s!"invalid native rule identity: {row}")
+  return (runtime, symbols, nativeStates, (nativeRules.qsort (·.1 < ·.1)).map Prod.snd)
+
+private def emitControl (label : String) (logical : Automaton) (native : Array String)
+    (path : System.FilePath) : IO Unit := do
+  let (runtime, symbols, nativeStates, nativeRules) ← normalizeNative label logical native
+  let rows ← runtime.retained.mapM fun state => do
+    let some row := runtime.rows[state]?.join
+      | throw (IO.userError s!"{label}: missing retained row {state}")
+    let cells := row.direct.toList.zipIdx.filterMap fun (action, symbol) =>
+      action.map fun value => (symbol, decisionJson value)
+    return Lean.Json.mkObj [("state", Lean.toJson state), ("default", decisionJson row.default),
+      ("cells", Lean.toJson cells)]
+  IO.FS.writeFile path <| Lean.Json.compress <| Lean.Json.mkObj [
+    ("symbols", Lean.toJson (symbols.map keyName)),
+    ("nativeStates", Lean.toJson nativeStates),
+    ("nativeRules", Lean.toJson (nativeRules.map RuleId.occurrence)),
+    ("states", Lean.toJson runtime.retained),
+    ("rules", Lean.toJson (runtime.rules.map RuleId.occurrence)),
+    ("logicalStateCount", Lean.toJson runtime.rows.size),
+    ("fallback", Lean.toJson runtime.fallback),
+    ("wildcard", Lean.toJson runtime.wildcard),
+    ("rows", Lean.toJson rows)]
+where
+  decisionJson : Decision → Lean.Json
+    | .shift target => Lean.toJson ("shift", target)
+    | .shiftReduce rule => Lean.toJson ("shiftReduce", rule.occurrence)
+    | .reduce rule => Lean.toJson ("reduce", rule.occurrence)
+    | .accept => Lean.toJson ("accept", 0)
+    | .error => Lean.toJson ("error", 0)
+
+private def comparePacked (label : String) (logical : Automaton)
+    (native : Array String) (data : Array String) (trace : Option (Array String) := none) : IO Unit := do
+  let isIdentity := fun (line : String) =>
+    line.startsWith "symbol " || line.startsWith "runtime-state " || line.startsWith "runtime-rule "
+  compareNative label logical (native.filter (!isIdentity ·))
+  let (runtime, symbols, _, _) ← normalizeNative label logical native
+  let active := activeIndices logical
+  let kernels := kernelNames logical active
   let terminalCount := logical.grammar.terminals.length + 1
   let stateCount := logical.states.size
   let ruleCount := logical.grammar.rules.size
@@ -342,10 +389,12 @@ public def main (args : List String) : IO Unit := do
     IO.println "Lemon logical and runtime table fixtures passed"
   | "--compare" :: label :: source :: native :: defines =>
     compareNative label (← readTable source defines) (← IO.FS.lines native)
+  | "--emit-control" :: label :: source :: native :: path :: defines =>
+    emitControl label (← readTable source defines) (← IO.FS.lines native) path
   | "--compare-packed" :: label :: source :: native :: packed :: defines =>
     comparePacked label (← readTable source defines) (← IO.FS.lines native) (← IO.FS.lines packed)
   | "--compare-push" :: label :: source :: native :: packed :: trace :: defines =>
     comparePacked label (← readTable source defines) (← IO.FS.lines native) (← IO.FS.lines packed)
       (some (← IO.FS.lines trace))
   | _ => throw (IO.userError
-      "usage: sqlite-lemon-tables [--compare LABEL SOURCE NATIVE | --compare-packed LABEL SOURCE NATIVE PACKED | --compare-push LABEL SOURCE NATIVE PACKED TRACE] [MACRO ...]")
+      "usage: sqlite-lemon-tables [--compare LABEL SOURCE NATIVE | --compare-packed LABEL SOURCE NATIVE PACKED | --compare-push LABEL SOURCE NATIVE PACKED TRACE | --emit-control LABEL SOURCE NATIVE OUTPUT] [MACRO ...]")

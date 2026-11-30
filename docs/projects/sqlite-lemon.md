@@ -124,8 +124,9 @@ Keep three categories of evidence distinct:
      refinement remains open (see
      [SQLite growable stack and driver boundary](lemon-runtime.md#sqlite-growable-stack-and-driver-boundary)).
    - **General generator/parser correctness:** general proofs of source-reader
-     correctness, LALR construction, table normalization, packed-C
-     correspondence, and byte-to-machine refinement remain open.
+     correctness, LALR construction, table normalization, and byte-to-machine
+     refinement remain open. The [emitted-source control proof](sqlite-lemon-emitted-control.md)
+     compares the two pinned packed tables with the normalized Lean snapshots.
    - **Linked ELF transfer:** connecting the runtime memory contract to a
      compiled `ET_REL` parser object and certified static/dynamic ELF links
      remains future work; see
@@ -187,6 +188,10 @@ a general chart parser. Comparison with SQLite's syntax diagrams and keyword
 extraction are outside this check.
 
 ## Logical and packed tables
+
+The [emitted-source control proof](sqlite-lemon-emitted-control.md) checks the
+two pinned packed C tables and lifts their agreement with the normalized Lean
+snapshots to arbitrary streams in the abstract push runtime.
 
 [Elaboration](../../Silmaril/Formats/Lemon/Table/Source/Defs.lean) numbers rule
 occurrences across both guard arms and preserves each compound slot unexpanded.
