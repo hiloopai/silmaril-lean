@@ -683,6 +683,20 @@ public def readTwoFieldSchema (limits : Limits) (bytes : KBytes) :
   return (← dictionaryField bytes (← target bytes first),
     ← dictionaryField bytes (← target bytes (first + 4)))
 
+/-- A bodyless V5 Schema declaring a bounded, nonempty list of flat
+dictionary-encoded fields. ID distinctness is checked by the stream profile. -/
+public def readDictionaryFields (limits : Limits) (bytes : KBytes) :
+    Except Error (List Field) := do
+  let (tag, payload, bodyLength) ← messageParts limits bytes
+  if tag ≠ 1 then throw (.unsupported (.messageKind tag))
+  if bodyLength ≠ 0 then throw (.malformed .bodyLength)
+  let (_, first, count) ← schemaFields limits bytes payload
+    (fun endian => if endian = 0 then .ok () else .error (.unsupported (.endianness endian)))
+    (fun () => dictionaryFeatures false bytes payload)
+  if count = 0 then throw (.unsupported .dictionary)
+  (List.range count).mapM fun index => do
+    dictionaryField bytes (← target bytes (first + 4 * index))
+
 /-- Decode the original RecordBatch table in either message kind, with the
 same no-compression and descriptor checks as the flat reader. -/
 public def readBatchMessage (limits : Limits) (bytes : KBytes) : Except Error BatchMessage := do

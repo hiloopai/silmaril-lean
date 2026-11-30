@@ -1,6 +1,7 @@
 """Reproduce and independently read the pinned Arrow dictionary streams."""
 
 from pathlib import Path
+import struct
 
 import pyarrow as pa
 import pyarrow.ipc as ipc
@@ -155,6 +156,92 @@ def check_two_dictionaries(regenerate):
     print(f"{path.name}: reproduced and both base orders read by PyArrow {pa.__version__}")
 
 
+def check_many_dictionaries(regenerate):
+    schema = pa.schema([
+        pa.field("fruit", pa.dictionary(pa.int32(), pa.string(), ordered=True)),
+        pa.field("place", pa.dictionary(pa.int32(), pa.string())),
+        pa.field("required", pa.dictionary(pa.int32(), pa.string()), nullable=False),
+        pa.field("empty", pa.dictionary(pa.int32(), pa.string())),
+    ])
+    values = [["é", None, "", "🍐"], ["雪", "Paris"], ["fixed"], []]
+    indices = [
+        [[3, None, 1, 0], [1, 0, None, 0], [0, 0, 0, 0], [None] * 4],
+        [[], [], [], []],
+        [[0, 2], [None, 1], [0, 0], [None, None]],
+    ]
+    expected = [
+        [["🍐", None, None, "é"], ["Paris", "雪", None, "雪"], ["fixed"] * 4, [None] * 4],
+        [[], [], [], []],
+        [["é", ""], [None, "Paris"], ["fixed", "fixed"], [None, None]],
+    ]
+    output = pa.BufferOutputStream()
+    with ipc.new_stream(output, schema, options=ipc.IpcWriteOptions(
+        metadata_version=ipc.MetadataVersion.V5, use_legacy_format=False,
+    )) as writer:
+        for batch_indices in indices:
+            columns = [
+                pa.DictionaryArray.from_arrays(
+                    pa.array(column, type=pa.int32()), pa.array(dictionary, type=pa.string()),
+                    ordered=field.type.ordered,
+                )
+                for column, dictionary, field in zip(batch_indices, values, schema, strict=True)
+            ]
+            writer.write_batch(pa.record_batch(columns, schema=schema))
+    source = output.getvalue().to_pybytes()
+    carrier = pa.BufferReader(source)
+    messages = ipc.MessageReader.open_stream(carrier)
+    assert messages.read_next_message().type == "schema"
+    start = carrier.tell()
+    schema_bytes = source[:start]
+    bases = []
+    for _ in schema:
+        assert messages.read_next_message().type == "dictionary"
+        end = carrier.tell()
+        bases.append(source[start:end])
+        start = end
+    records = source[start:]
+
+    def stream_with_bases(frames):
+        return schema_bytes + b"".join(frames) + records
+
+    permuted = stream_with_bases(bases[i] for i in (2, 0, 3, 1))
+    for filename, produced in (
+        ("many-dictionaries.arrows", source),
+        ("many-dictionaries-permuted.arrows", permuted),
+    ):
+        path = HERE / filename
+        if regenerate:
+            path.write_bytes(produced)
+        pinned = path.read_bytes()
+        assert pinned == produced
+        with ipc.open_stream(pinned) as reader:
+            assert reader.schema == schema
+            for batch, batch_indices, batch_values in zip(reader, indices, expected, strict=True):
+                batch.validate(full=True)
+                assert [col.dictionary.to_pylist() for col in batch.columns] == values
+                assert [col.indices.to_pylist() for col in batch.columns] == batch_indices
+                assert [col.to_pylist() for col in batch.columns] == batch_values
+        print(f"{filename}: reproduced and read by PyArrow {pa.__version__}")
+
+    # The explicit signed ID of the second base starts at frame byte 64.
+    wrong = bytearray(bases[1])
+    assert struct.unpack_from("<q", wrong, 64) == (1,)
+    struct.pack_into("<q", wrong, 64, 99)
+    for name, frames, error_type, message in (
+        ("duplicate", [bases[0], bases[0], bases[2], bases[3]], pa.ArrowKeyError, "id 1 not found"),
+        ("missing", bases[:1] + bases[2:], pa.ArrowInvalid, "expected number (4)"),
+        ("unknown", [bases[0], wrong, bases[2], bases[3]], pa.ArrowKeyError, "id 99"),
+    ):
+        try:
+            with ipc.open_stream(stream_with_bases(frames)) as reader:
+                list(reader)
+        except error_type as error:
+            assert message in str(error), error
+        else:
+            raise AssertionError(f"PyArrow accepted {name} base fixture")
+        print(f"many-dictionaries: PyArrow rejected {name} base fixture")
+
+
 def main():
     import argparse
 
@@ -176,6 +263,7 @@ def main():
     check_file_replacement((HERE / "replacement.arrows").read_bytes())
     print("PyArrow IPC file writer refused dictionary replacement")
     check_two_dictionaries(args.regenerate)
+    check_many_dictionaries(args.regenerate)
 
 
 if __name__ == "__main__":

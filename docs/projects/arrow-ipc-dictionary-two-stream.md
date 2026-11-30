@@ -5,7 +5,8 @@ little-endian, uncompressed V5 stream whose Schema declares exactly two
 flat Utf8 dictionary fields with distinct signed 64-bit IDs and signed
 Int32 indices. It preserves field names, nullability and ordered flags.
 The [single-ID strict, append and replacement profiles](arrow-ipc-dictionary-stream.md)
-have separate entry points.
+have separate entry points. The [dictionary list reader](arrow-ipc-dictionary-many-stream.md)
+accepts a configurable number of distinct IDs.
 [Reader](../../Silmaril/Formats/Arrow/Dictionary/Stream/Two/Defs.lean) ·
 [Arrow IPC stream format](https://arrow.apache.org/docs/format/Columnar.html#ipc-streaming-format)
 
