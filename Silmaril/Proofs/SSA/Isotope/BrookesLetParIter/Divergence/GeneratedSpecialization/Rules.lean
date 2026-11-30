@@ -1,0 +1,65 @@
+module
+
+public import Silmaril.SSA.Isotope.BrookesLetParIter.Divergence.GeneratedSpecialization.Defs
+import Silmaril.SSA.Isotope.BrookesLetParIter.Divergence.Contextual.Thms
+import Silmaril.SSA.Isotope.BrookesLetParIter.Divergence.StructuralLaws.Thms
+import Silmaril.SSA.Isotope.BrookesLetParIter.Divergence.Transport.Thms
+
+public section
+
+namespace Silmaril.Proofs.SSA.Isotope.BrookesLetParIter.Divergence.GeneratedSpecialization
+
+open Silmaril.Isotope
+open Silmaril.Isotope.BrookesLetParIter
+open Silmaril.Isotope.BrookesLetParIter.Divergence
+open Silmaril.Isotope.BrookesLetParIter.Divergence.GeneratedSpecialization
+open Silmaril.Isotope.LetIter.ProofRelevant.Semantics
+open Silmaril.Semantics.Brookes.Divergence
+
+set_option backward.isDefEq.respectTransparency false in
+theorem rules {ν : Type} [DecidableEq ν] {Γ : Ctx ν SCType} (remaining : Remainder Γ) :
+    GeneratedSoundness.Rules Lowered.MutuallySimulates Γ where
+  equivalence _ :=
+    ⟨Lowered.MutuallySimulates.refl, Lowered.MutuallySimulates.symm, Lowered.MutuallySimulates.trans⟩
+  native := remaining.native
+  rename := by
+    intro _ _ _ _ _ _ _ γ r da db ρ ih
+    have left := Lowered.MutuallySimulates.of_eq (lower_rename da r γ ρ)
+    have right := Lowered.MutuallySimulates.of_eq (lower_rename db r γ ρ).symm
+    exact left.trans ((ih (LetParIter.pullBound r ρ)).trans right)
+  bsubst := remaining.bsubst
+  op := by
+    intro _ _ _ _ _ _ instr _ _ ih
+    exact Lowered.MutuallySimulates.bind ih fun a =>
+      Lowered.MutuallySimulates.refl ⟨_, none, Machine.once (instruction instr a)⟩
+  let₁ := fun operand body => Lowered.MutuallySimulates.bind operand body
+  pair := fun left right => Lowered.MutuallySimulates.bind left fun a =>
+    Lowered.MutuallySimulates.bind right fun b =>
+      Lowered.MutuallySimulates.refl (.returning (a, b))
+  let₂ := fun operand body => Lowered.MutuallySimulates.bind operand fun ab => body ab.1 ab.2
+  inl := fun operand => Lowered.MutuallySimulates.bind operand fun a =>
+    Lowered.MutuallySimulates.refl (.returning (Sum.inl a))
+  inr := fun operand => Lowered.MutuallySimulates.bind operand fun b =>
+    Lowered.MutuallySimulates.refl (.returning (Sum.inr b))
+  case := fun scrutinee left right => Lowered.MutuallySimulates.bind scrutinee fun
+    | .inl a => left a
+    | .inr b => right b
+  abort := fun operand => Lowered.MutuallySimulates.bind operand fun impossible =>
+    nomatch (impossible : Empty)
+  iter := fun seed body => Lowered.MutuallySimulates.iterateMachines seed body
+  par := fun left right => Lowered.MutuallySimulates.parallel left right
+  swap := fun da db => lower_swap da db _ _
+  assoc := fun da db dc => lower_assoc da db dc _ _
+  purePair := remaining.purePair
+  unitLeft := fun da => lower_unitLeft da _ _
+  unitRight := fun da => lower_unitRight da _ _
+  map := remaining.map
+  parCaseLeft := remaining.parCaseLeft
+  parCaseRight := remaining.parCaseRight
+  letBeta := remaining.letBeta
+  letEta := fun da => lower_letEta da _ _
+  iterFixpoint := remaining.iterFixpoint
+  iterUniformity := remaining.iterUniformity
+  iterBind := remaining.iterBind
+
+end Silmaril.Proofs.SSA.Isotope.BrookesLetParIter.Divergence.GeneratedSpecialization
