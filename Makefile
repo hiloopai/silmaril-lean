@@ -77,6 +77,7 @@ CHECK_TARGETS += +Silmaril.Proofs.SSA.Isotope.BrookesLetParIter.Divergence.Nativ
 CHECK_TARGETS += +Silmaril.Proofs.SSA.Isotope.BrookesLetParIter.Divergence.Native.Renaming.Axioms
 CHECK_TARGETS += +Silmaril.Proofs.SSA.Isotope.BrookesLetParIter.Divergence.Native.ComparisonAxioms
 CHECK_TARGETS += +Silmaril.Proofs.SSA.Isotope.BrookesLetParIter.Divergence.StructuralLaws.Axioms
+CHECK_TARGETS += +Silmaril.Proofs.SSA.Isotope.BrookesLetParIter.Divergence.Contextual.Axioms
 CHECK_TARGETS += +Silmaril.Proofs.Semantics.Brookes.Divergence.Simulation.Axioms
 CHECK_TARGETS += +Silmaril.Proofs.Semantics.Brookes.Divergence.Simulation.Congruence.Axioms
 CHECK_TARGETS += +Silmaril.Proofs.SSA.Isotope.BrookesLetParIter.Divergence.Transport.Axioms

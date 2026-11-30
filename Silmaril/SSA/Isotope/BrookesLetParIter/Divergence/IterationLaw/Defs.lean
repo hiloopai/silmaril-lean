@@ -11,6 +11,18 @@ namespace Silmaril.Isotope.BrookesLetParIter.Divergence.IterationLaw
 
 open LetParIter.Typing
 open LetIter.ProofRelevant.Semantics
+open Silmaril.Semantics.Brookes.Divergence
+
+/-- Run the seed once and feed right body results back into the loop. -/
+def loop {A B : Type} (seed : Lowered A) (body : A → Lowered (B ⊕ A)) : Lowered B :=
+  ⟨_, .inl seed.entry,
+    seed.machine.iterateMachines (fun a => (body a).machine) (fun a => (body a).entry)⟩
+
+/-- Execute the first body explicitly, entering feedback on its continue arm. -/
+def unfoldLoop {A B : Type} (seed : Lowered A) (body : A → Lowered (B ⊕ A)) : Lowered B :=
+  seed.bind fun a => (body a).bind fun
+    | .inl b => .returning b
+    | .inr next => loop (.returning next) body
 
 variable {ν : Type} [DecidableEq ν] {Γ : Ctx ν SCType} {n : Nat}
   {β : BoundCtx SCType n} {a : LetParIter.Tm ν Instr n} {b : LetParIter.Tm ν Instr (n + 1)}

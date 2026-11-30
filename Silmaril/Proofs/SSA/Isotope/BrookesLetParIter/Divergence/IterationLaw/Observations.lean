@@ -2,6 +2,7 @@ module
 
 public import Silmaril.SSA.Isotope.BrookesLetParIter.Divergence.IterationLaw.Comparison
 public import Silmaril.Semantics.Brookes.Divergence.Context.Defs
+public import Silmaril.Semantics.Brookes.Divergence.Simulation.Uniformity.Defs
 import Silmaril.Proofs.SSA.Isotope.BrookesLetParIter.Divergence.IterationLaw.Comparison
 import Silmaril.Semantics.Brookes.Divergence.Simulation.Thms
 
@@ -49,6 +50,12 @@ private def backward (c : Comparison p q) : q.WeakSimulation p where
   returns := by
     intro n y x b related ret s
     exact ⟨x, [], .nil _, rfl, c.rightReturn related ret⟩
+
+public theorem bilateral {x : X} {y : Y}
+    (h : Comparison.At (p := p) (q := q) x y) :
+    Nonempty (Machine.Bilateral.{0,0,0,0,0} p x q y) := by
+  obtain ⟨c, related⟩ := h
+  exact ⟨⟨forward c, backward c, ⟨(0 : Nat), related⟩, ⟨(0 : Nat), related⟩⟩⟩
 
 public theorem parallelEquivalent {x : X} {y : Y}
     (h : Comparison.At (p := p) (q := q) x y) : p.ParallelEquivalent x q y := by

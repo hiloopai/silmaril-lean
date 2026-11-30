@@ -10,6 +10,7 @@ namespace Silmaril.Proofs.SSA.Isotope.BrookesLetParIter.Divergence.IterationLaw
 
 open Silmaril.Isotope.BrookesLetParIter
 open Silmaril.Isotope.BrookesLetParIter.Divergence
+open Silmaril.Isotope.BrookesLetParIter.Divergence.IterationLaw
 open Silmaril.Semantics.Brookes.Divergence
 
 variable {A B : Type}
@@ -33,17 +34,8 @@ structure Phases {X Y : Type} (p : Machine Store X B) (q : Machine Store Y B) wh
   rel : X → Y → Nat → Prop
   inspect : ∀ {x y n}, rel x y n → Phase p q rel x y n
 
-def loop (seed : Lowered A) (body : A → Lowered (B ⊕ A)) : Lowered B :=
-  ⟨_, .inl seed.entry,
-    seed.machine.iterateMachines (fun a => (body a).machine) (fun a => (body a).entry)⟩
-
 def bindLoop (seed : Lowered A) (body : A → Lowered (B ⊕ A)) : Lowered B :=
   seed.bind fun a => loop (.returning a) body
-
-def unfoldLoop (seed : Lowered A) (body : A → Lowered (B ⊕ A)) : Lowered B :=
-  seed.bind fun a => (body a).bind fun
-    | .inl b => .returning b
-    | .inr next => loop (.returning next) body
 
 private theorem Round.map_map {X Y Z : Type} (r : Round Store X) (f : X → Y) (g : Y → Z) :
     (r.map f).map g = r.map (g ∘ f) := by
@@ -223,7 +215,6 @@ section Typed
 open Silmaril.Isotope
 open Silmaril.Isotope.LetIter.ProofRelevant.Semantics
 open Silmaril.Isotope.LetParIter.Typing
-open Silmaril.Isotope.BrookesLetParIter.Divergence.IterationLaw
 
 variable {ν : Type} [DecidableEq ν] {Γ : Ctx ν SCType} {n : Nat}
   {β : BoundCtx SCType n} {a : LetParIter.Tm ν Instr n} {b : LetParIter.Tm ν Instr (n + 1)}

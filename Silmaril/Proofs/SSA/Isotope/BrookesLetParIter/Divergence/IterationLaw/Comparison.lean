@@ -190,6 +190,11 @@ public theorem comparisonPlug {x : X} {y : Y}
     obtain ⟨cmp, h⟩ := related
     exact ih ⟨comparisonParRight cmp peer, h, rfl⟩
 
+public theorem loop_unfoldLoop_comparison {A B : Type}
+    (seed : Lowered A) (body : A → Lowered (B ⊕ A)) :
+    Compares (loop seed body) (unfoldLoop seed body) :=
+  ⟨(fixpointPhases seed body).comparison, fixpointPhases_entry seed body⟩
+
 section Typed
 
 open LetIter.ProofRelevant.Semantics
@@ -217,9 +222,7 @@ public theorem iterFixpoint_comparison_of
         lower db γ (ρ, current)) :
     Compares (lower (folded da db) γ ρ) (lower (unfolded da db) γ ρ) := by
   rw [lower_unfolded_eq da db γ ρ transport]
-  let seed := lower da γ ρ
-  let body current := lower db γ (ρ, current)
-  exact ⟨(fixpointPhases seed body).comparison, fixpointPhases_entry seed body⟩
+  exact loop_unfoldLoop_comparison (lower da γ ρ) (fun current => lower db γ (ρ, current))
 
 end Typed
 
