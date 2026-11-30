@@ -1,0 +1,130 @@
+# Civil and astronomical noon
+
+Import `Silmaril.Science.Astronomy.Noon.Thms` for the generic model and
+its proofs. The inputs are exact real seconds on an explicitly chosen
+coordinate. A case identifies its civil date, site, zone, model, civil
+candidate and solar event. The date and site types belong to the caller.
+
+## Time and date conventions
+
+A civil target is nominal local 12:00, for example a `TimeZone.CivilReading`
+converted by `toWall?`. Each civil candidate has a reference instant and an
+east-positive offset in seconds whose sum equals the target. Query the civil
+rules at that wall reading, retain every supported preimage and record whether
+coverage is complete for this target. An empty complete result is a gap. Two
+distinct supported instants witness a fold even with partial coverage. An
+empty result outside the data horizon leaves the existence of a candidate
+undetermined. One supported candidate needs complete coverage before it can
+establish uniqueness.
+
+The reference coordinate `t` and the wall target must have compatible origins
+and units. On an ordinary UTC-aligned chart, `UT1(t) = t + DUT1(t)` with
+`DUT1 = UT1 − UTC`. For a continuous TAI coordinate shifted to agree with an
+ordinary UTC label at an anchor, the correction is UT1 minus that shifted
+coordinate. It agrees with DUT1 wherever the UTC-to-TAI offset equals its
+anchor value. The duration difference is elapsed seconds when the common
+coordinate measures elapsed SI seconds. Nominal Unix subtraction across a UTC
+leap second is a label difference. `86400` is the solar-clock phase period.
+Calendar, zone transition, UTC and UT1 input policy belong to the time APIs.
+
+Longitude is east-positive. An explicit lift in degrees contributes `240`
+seconds per degree. A signed integer day shift `k` chooses the solar phase
+noon `civilTarget + k × 86400`. Changing the longitude lift by `360n` and the
+shift by `n` preserves the event equation. Choosing a different shift with the
+longitude fixed selects a different solar phase day. This matters near the
+dateline. The caller supplies the intended association, such as an event in a
+specified observation interval on the local date. A data provider must also
+specify which time scale its solar input uses and how to evaluate it at the
+same instant as `t`.
+
+## Transit and decomposition
+
+The phase model adds longitude, the UT1 correction and the equation of time
+(EOT) to the reference coordinate. EOT is apparent solar time minus mean solar
+time, expressed in seconds. The mean model uses zero EOT. For an event `a`,
+the residual is phase at `a` minus the chosen solar phase noon. Each supported
+civil instant `c` then satisfies
+
+```text
+c − a = longitudeSeconds − offset − k × 86400
+        + UT1Correction(a) + EOT(a) − residual(a).
+```
+
+This signed difference is positive when civil noon occurs later. The
+circular comparison reduces it modulo 86400 into `(-43200, 43200]`, with a
+positive tie at half a turn. Use its absolute value for circular magnitude.
+It discards whole turns and therefore cannot convey which date was associated.
+
+`existsUnique_root` proves exactly one zero residual on a supplied closed
+interval given continuity, strict increase and endpoint bracketing of the
+phase. A frozen calculation instead evaluates both corrections at a supplied
+sample and solves with those constants. The difference between the frozen
+instant and the event is bounded by the changes in UT1 correction and EOT
+between the sample and event plus the magnitude of the event residual. A zero
+residual at a model root says the phase equation holds for that model. An
+independently computed or observed upper meridian transit needs a stated
+residual assumption to relate it to this phase model.
+
+An upper meridian transit is a geometric event defined by the solar hour
+angle. Visibility also depends on elevation, horizon, observing conditions and
+any adopted refraction or solar-disc convention. An upper transit can occur
+below the horizon during polar night. At zenith the azimuth is undefined even
+if hour angle and transit are defined. At a geographic pole a meridian must be
+specified before applying the phase model. The Lean model leaves transit
+identification and visibility to its inputs.
+
+## Extrema and examples
+
+Supply the supported cases and restrict them with `inZones` for comparisons
+among chosen sets of zone identifiers. Choose the signed or circular score
+before taking absolute magnitudes. A nonempty set of cases with a uniform
+upper bound has a least upper bound. A finite nonempty set attains its maximum.
+A uniform bound with an attaining witness gives a maximum on any support.
+For signed magnitudes, the triangle bound in `signedDifference_abs_le` can
+supply the pointwise envelope after bounding the four terms on each supported
+case. A maximum over captured cases gives a lower bound for the supremum on any
+larger bounded support. Establishing a worst-case envelope requires hypotheses
+on the full date, site, zone and model support.
+
+`Noon.Tests` proves the maxima in this table over two synthetic dates at 5° E.
+The fixed offset is zero, the seasonal offset is zero in winter and +3600 in
+summer, and the apparent models use constant EOT of −300 in winter and +300 in
+summer. UT1 correction is zero. The seasonal apparent winter capture alone
+has maximum 900 seconds. The same tests check a dateline association and a
+varying-EOT model whose frozen instant differs from its root.
+
+| Zone set | Maximum mean magnitude (s) | Maximum apparent magnitude (s) |
+| --- | ---: | ---: |
+| Fixed only | 1200 | 1500 |
+| Seasonal only | 2400 | 2100 |
+
+`Noon.London2025` checks two Gregorian local noons with the existing
+`TimeZone` candidate resolver. At the 0° meridian with UT1 correction set to
+zero, the fixed UTC offset gives signed mean differences of 0 on both January
+15 and July 15, 2025. The `Europe/London` schedule gives 0 and −3600 seconds,
+respectively. Only the zone offsets and calendar dates in this comparison
+come from real data. The fixture uses a mean-solar model with a stipulated
+UT1 correction. It covers `[2025-01-01, 2026-01-01)` in nominal UTC and
+transcribes the two 01:00 UTC transitions from IANA tzdata 2025b. The release
+archive SHA-256 is
+`11810413345fc7805017e27ea9fa4885fd74cd61b2911711ad038f5d28d71474`.
+[IANA release](https://data.iana.org/time-zones/releases/tzdata2025b.tar.gz) ·
+[Pinned Europe source](https://github.com/eggert/tz/blob/7e1145bfdb9630c127841dc8ce808a937a300938/europe)
+
+To reproduce the offsets, extract the IANA archive and run the following from
+the source directory.
+
+```sh
+mkdir zoneinfo
+zic -d "$PWD/zoneinfo" europe
+TZDIR="$PWD/zoneinfo" zdump -V -c 2025,2026 Europe/London
+```
+
+```sh
+lake build --wfail +Silmaril.Science.Astronomy.Noon.Thms +Silmaril.Science.Astronomy.Noon.Tests +Silmaril.Science.Astronomy.Noon.London2025
+make check CHECK_TARGETS='+Silmaril.Science.Astronomy.Noon.Thms +Silmaril.Science.Astronomy.Noon.Tests +Silmaril.Science.Astronomy.Noon.London2025'
+```
+
+For the solar-time convention and the UT1-based mean time reference, see
+[USNO, The Equation of Time](https://aa.usno.navy.mil/faq/eqtime) and
+[IERS Conventions (2010), Chapter 5](https://iers-conventions.obspm.fr/content/chapter5/icc5.pdf).

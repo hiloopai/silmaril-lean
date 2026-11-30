@@ -27,14 +27,16 @@ are usable in their host module and excluded from its exports.
 - Explicit RHS expressions are resolved in the host scope at the instance
   declaration, with any named instance formals. Each omitted target resolves
   by the same spelling in that host scope. A same-named nullary definition
-  is a valid replacement. Other replacements must meet the expression arity.
+  is a valid replacement for a nullary target.
   WITH entries take effect simultaneously. Every RHS reads its host context,
   including when both modules inherited the same declaration ID.
 - For a nonconstant instancee, a declared constant's replacement must have
   constant level and a declared variable's replacement must be at most state.
   The checker classifies the instancee using its original checked declarations
-  and definition levels. For a constant instancee it checks the substituted
-  bodies against their operator and structural constraints. For example,
+  and definition levels, and follows SANY by including the original levels
+  of theorem statements in its EXTENDS closure. For a constant instancee it
+  checks the substituted definitions against their operator and structural
+  constraints. For example,
   `Out == C` may acquire action level through `C <- v'`. A set enumeration
   `Out == {C}` rejects a temporal replacement, even in a constant module.
 - Level checking replays the instancee and its EXTENDS closure in a private
@@ -58,7 +60,54 @@ are usable in their host module and excluded from its exports.
 
 [Specifying Systems, §§4.2, 17.5.5 and 17.8](https://lamport.azurewebsites.net/tla/book-21-07-04.pdf#page=348) ·
 [Pinned SANY WITH checking](https://github.com/tlaplus/tlaplus/blob/bc1b506bdcad80bb518bf3776a9161c34ff0fc4c/tlatools/org.lamport.tlatools/src/tla2sany/semantic/Generator.java#L5247) ·
-[Pinned SANY level checks](https://github.com/tlaplus/tlaplus/blob/bc1b506bdcad80bb518bf3776a9161c34ff0fc4c/tlatools/org.lamport.tlatools/src/tla2sany/semantic/InstanceNode.java#L145)
+[Pinned SANY level checks](https://github.com/tlaplus/tlaplus/blob/bc1b506bdcad80bb518bf3776a9161c34ff0fc4c/tlatools/org.lamport.tlatools/src/tla2sany/semantic/InstanceNode.java#L145) ·
+[Pinned SANY module classification](https://github.com/tlaplus/tlaplus/blob/bc1b506bdcad80bb518bf3776a9161c34ff0fc4c/tlatools/org.lamport.tlatools/src/tla2sany/semantic/ModuleNode.java#L1073)
+
+### First-order operator replacements
+
+An operator-valued constant such as `CONSTANT F(_)` takes an operator
+identifier with the same arity and expression slots. Explicit WITH records its
+resolved RHS binding and reference site. Implicit WITH looks up its name in
+the host and records the binding at the instance site. LOCAL operators in
+that host are visible. A LOCAL operator from an imported module is private
+to its defining scope.
+
+SANY checks the replacement's result level, Leibniz arguments, and argument
+ceilings, including constraints between simultaneous substitutions. This slice
+requires the original declared operator's level behavior for every call. The
+replacement has constant floor, every argument contributes, and all argument
+levels are accepted without additional conditions. The checker propagates a
+pointwise-use flag through expression trees and source calls. Modal uses,
+recursive functions and calls with opaque level signatures cannot establish
+that flag. The usual declaration ceiling applies before these restrictions.
+For example SANY accepts replacing `F` by `Same(arg) == arg = TRUE` when `F` only
+receives action-level arguments. This profile reports
+`operatorSubstitutionProfile` because `Same` cannot accept a temporal argument.
+WITH lambdas, qualified operator arguments and general higher-order level
+constraints remain outside this slice.
+
+[Pinned SANY operator constraints](https://github.com/tlaplus/tlaplus/blob/bc1b506bdcad80bb518bf3776a9161c34ff0fc4c/tlatools/org.lamport.tlatools/src/tla2sany/semantic/InstanceNode.java#L199) ·
+[Parsed differential](../../tests/semantics/tla-named-functions/check.py)
+
+### Theorem and assumption scope
+
+An instancee may contain anonymous expression theorems with no proof syntax.
+Their statements are resolved and level-checked in their original declaration
+scope. A theorem has no binding and supplies no instance member. Replay
+substitutes ordinary definitions and nested instances. LOCAL definitions are
+available to those home bodies. LOCAL INSTANCE keeps generated members in its
+host module.
+
+Section 17.5.5 specifies each instantiated theorem as a consequence of the
+substituted instancee assumptions. Pinned SANY also has separate name and
+substitution handling for named statements. Named or proof-bearing theorems
+are unsupported, and ASSUME in an instancee or its EXTENDS closure blocks
+formation. An accepted instance plan certifies name, arity and level checks
+for its definition replay. It provides no proof of a source theorem and
+discharges no assumptions.
+
+[Specifying Systems, §§17.5.5–17.5.6](https://lamport.azurewebsites.net/tla/book-21-07-04.pdf#page=348) ·
+[Pinned SANY named statement substitution](https://github.com/tlaplus/tlaplus/blob/bc1b506bdcad80bb518bf3776a9161c34ff0fc4c/tlatools/org.lamport.tlatools/src/tla2sany/semantic/Generator.java#L4942)
 
 ### Nested declaration requirements
 
@@ -138,14 +187,11 @@ are not installed as global changes to those sites.
 
 ## Scope and checks
 
-This increment rejects operator-valued targets and replacements, operator
-formals of an instance namespace, LET instances, submodules, recursive
-operators and cyclic module graphs. The instancee and its EXTENDS closure
-require parsed source. A theorem or assumption in that closure is outside
-the instance profile. ENABLED in replayed bodies is rejected because
-§17.8 requires special treatment for its implicit bindings. The other
-implicitly binding action or temporal forms remain deferred. The result
-checks syntax and levels without defining values or discharging proofs.
+Operator formals of an instance namespace, LET instances, submodules,
+recursive operators and cyclic module graphs are outside the profile. The
+instancee and its EXTENDS closure require parsed source. Replay rejects
+ENABLED, fairness and flexible temporal quantifiers in definition bodies
+because §17.8 requires special treatment for implicit and flexible bindings.
 
 ```sh
 lake build --wfail +Silmaril.Logic.Temporal.TLA.Resolution.Examples \

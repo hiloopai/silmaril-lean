@@ -271,13 +271,14 @@ private def resolveDefinitionWith (visit : Scope → Site → Expr → ModuleM U
   | .namedInstance .. => throw (diagnostic site (.unsupported .instantiation))
 
 private def resolveOperatorArg (profile : Profile) (visit : Scope → Site → Expr → ModuleM Unit)
-    (scope : Scope) (site : Site) (expected : Nat) (arg : OpArg) : ModuleM Unit := do
+    (scope : Scope) (site : Site) (expected : Nat) (arg : OpArg) : ModuleM (Option BindingId) := do
   let requireSignature (slots : List Slot) : ModuleM Unit :=
     unless slots = List.replicate expected .expression do
       throw (diagnostic site (.operatorArgumentMismatch expected slots))
-  let named (name : Name) : ModuleM Unit := do
+  let named (name : Name) : ModuleM (Option BindingId) := do
     let binding ← recordUse profile scope site name .operatorArgument
     requireSignature binding.slots
+    return some binding.id
   match arg with
   | .symbolic op => named (Name.ofSymbol op)
   | .lambda params body =>
@@ -285,6 +286,7 @@ private def resolveOperatorArg (profile : Profile) (visit : Scope → Site → E
     requireSignature (List.replicate params.length .expression)
     let inner ← bindFormals scope site (params.map fun name => .ident name 0)
     visit inner (site.child .body) body
+    return none
   | .expr (.ref (.operator name) [] []) => named (Name.ofOperator name)
   | .expr (.ref (.step _) _ _) => throw (diagnostic site (.unsupported .proofReference))
   | .expr (.ref _ _ (_ :: _)) => throw (diagnostic site (.unsupported .qualifiedReference))
@@ -309,7 +311,7 @@ private def resolveArguments (profile : Profile) (visit : Scope → Site → Exp
     match slot, arg with
     | .expression, .expr body => visit scope argSite body
     | .expression, _ => throw (diagnostic argSite .expectedExpression)
-    | .operator expected, arg => resolveOperatorArg profile visit scope argSite expected arg
+    | .operator expected, arg => discard <| resolveOperatorArg profile visit scope argSite expected arg
 
 /-- Argument order for a resolved qualified call. Each segment keeps its own path. -/
 public def qualifiedArguments (segments : List (Site × List OpArg)) : List (Site × OpArg) :=
@@ -439,7 +441,8 @@ private partial def resolveExprIn (profile : Profile) (oldValue : Option Binding
     if profile = .core then throw (diagnostic site (.unsupported .actionOrTemporal))
     operands [subscript, action]
   | .temporalQuant _ names body =>
-    if profile ≠ .levelSyntax then throw (diagnostic site (.unsupported .actionOrTemporal))
+    if profile ≠ .levelSyntax && !profile.allowsInstances then
+      throw (diagnostic site (.unsupported .actionOrTemporal))
     let inner ← bindNames scope site names .flexible
     descend inner (site.child .body) body
   | .labeled .. => throw (diagnostic site (.unsupported .labeledExpression))
@@ -450,9 +453,9 @@ private def resolveExpr (profile : Profile) : Scope → Site → Expr → Module
 private def moduleParameter (binding : Binding) : Bool :=
   binding.kind = .constant || binding.kind = .variable
 
-private def hasStatement (mod : CheckedModule) : Bool :=
+private def hasAssumption (mod : CheckedModule) : Bool :=
   mod.source.any fun source => source.units.any fun unit =>
-    match unit with | .theoremDecl _ | .assumption .. => true | _ => false
+    match unit with | .assumption .. => true | _ => false
 
 private def prefixName (prefixName : Ident) (name : Name) : Name :=
   match name with
@@ -470,24 +473,32 @@ private def resolveSubstitutions (profile : Profile) (scope : Scope) (site : Sit
       | throw (diagnostic position (.illegalSubstitutionTarget name))
     if (explicit.lookup target.id).isSome then
       throw (diagnostic position (.duplicateSubstitution target.id))
-    unless target.slots.isEmpty do
-      throw (diagnostic position (.unsupported .operatorSubstitution))
-    let .expr body := subst.replacement
-      | throw (diagnostic position (.unsupported .operatorSubstitution))
-    resolveExpr profile scope position body
-    explicit := (target.id, .expression position body) :: explicit
+    let replacement ← if target.slots.isEmpty then do
+      let .expr body := subst.replacement | throw (diagnostic position .expectedExpression)
+      resolveExpr profile scope position body
+      pure (.expression position body)
+    else do
+      if let .lambda .. := subst.replacement then
+        throw (diagnostic position (.unsupported .operatorSubstitution))
+      let some id ← resolveOperatorArg profile (resolveExpr profile) scope position
+          target.slots.length subst.replacement
+        | throw (diagnostic position (.unsupported .operatorSubstitution))
+      pure (.operatorBinding position id)
+    explicit := (target.id, replacement) :: explicit
   declarations.mapM fun target => do
-    unless target.slots.isEmpty do
-      throw (diagnostic site (.unsupported .operatorSubstitution))
     if let some replacement := explicit.lookup target.id then
       return (target.id, replacement)
     let some replacement := lookup scope target.name
       | throw (diagnostic site (.missingSubstitution target.name target.id))
     if replacement.kind = .instanceNamespace then
       throw (diagnostic site (.incompleteInstanceName target.name))
-    unless replacement.slots.isEmpty do
-      throw (diagnostic site (.arityMismatch target.name 0 replacement.slots.length))
-    return (target.id, .binding replacement.id)
+    unless replacement.slots.length = target.slots.length do
+      throw (diagnostic site
+        (.arityMismatch target.name target.slots.length replacement.slots.length))
+    unless replacement.slots = target.slots do
+      throw (diagnostic site (.operatorArgumentMismatch target.slots.length replacement.slots))
+    return (target.id, if target.slots.isEmpty then .binding replacement.id
+      else .operatorBinding site replacement.id)
 
 private def resolveInstance (context : ModuleContext) (scope : Scope) (site : Site)
     (visibility : Visibility) (named : Option (Ident × List OperatorDecl))
@@ -497,8 +508,8 @@ private def resolveInstance (context : ModuleContext) (scope : Scope) (site : Si
   let (target, mod) ← context.loadInstance site body.moduleName
   let modules ← (get : RegistryM (List (ModuleId × CheckedModule)))
   let dependencies := extendsClosure modules.reverse target
-  if dependencies.any (hasStatement ∘ Prod.snd) then
-    throw (diagnostic site (.unsupported .instanceTheorem))
+  if dependencies.any (hasAssumption ∘ Prod.snd) then
+    throw (diagnostic site (.unsupported .instanceAssumption))
   if dependencies.any (fun (_, dep) => dep.source.isNone) then
     throw (diagnostic site (.unsupported .instanceSignature))
   let localVisibility := visibilityIsLocal visibility
@@ -517,6 +528,7 @@ private def resolveInstance (context : ModuleContext) (scope : Scope) (site : Si
   let mut current := introduced
   let mut members := []
   let reused := named.isNone && substitutions.isEmpty
+  -- This plan contains definition members. Theorem statements have no bindings.
   for (home, index) in (mod.exports.filter (·.kind = .operator)).zipIdx do
     if reused then
       match lookup current home.name with

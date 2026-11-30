@@ -193,6 +193,8 @@ private def bindingError (root lib : String) (path : Path) (cause : Resolution.D
   [.unit 1, .substitution 0] (.arityMismatch (.ident "F") 1 0)
 #guard bindingError "F(x) == x\nINSTANCE Lib" "CONSTANT F\nOut == F"
   [.unit 1] (.arityMismatch (.ident "F") 0 1)
+#guard bindingError "F(x,y) == x\nINSTANCE Lib" "CONSTANT F(_)\nOut == F(TRUE)"
+  [.unit 1] (.arityMismatch (.ident "F") 1 2)
 #guard bindingError "INSTANCE Lib WITH F <- LAMBDA x: x" "CONSTANT F(_)\nOut == F(TRUE)"
   [.unit 0, .substitution 0] (.unsupported .operatorSubstitution)
 #guard bindingError "I(F(_)) == INSTANCE Lib" "Out == TRUE"
@@ -202,10 +204,20 @@ private def bindingError (root lib : String) (path : Path) (cause : Resolution.D
 #guard bindingError "INSTANCE Lib WITH C <- TRUE\nINSTANCE Lib WITH C <- FALSE"
   "CONSTANT C\nOut == C" [.unit 1, .instanceMember 0]
   (.conflictingName (.ident "Out") (declared "root" [.unit 0, .instanceMember 0]))
-#guard bindingError "INSTANCE Lib" "THEOREM TRUE\nOut == TRUE" [.unit 0]
-  (.unsupported .instanceTheorem)
+#guard bindingError "I == INSTANCE Lib\nP == I!Hidden" "LOCAL Hidden == TRUE\nOut == Hidden\nTHEOREM FALSE"
+  [.unit 1, .body] (.unknownName (.qualified ["I"] (.ident "Hidden")))
+#guard bindingError "I == INSTANCE Lib\nP == I!Claim" "Out == TRUE\nTHEOREM FALSE"
+  [.unit 1, .body] (.unknownName (.qualified ["I"] (.ident "Claim")))
 #guard bindingError "P == LET I == INSTANCE Lib IN I!Out" "Out == TRUE" [.unit 0, .body, .letDecl 0]
   (.unsupported .letInstance)
+
+#guard match run "I == INSTANCE Lib\nP == I!Claim" "THEOREM Claim == TRUE" with
+  | some (.error (.resolution e)) => e = ⟨site "library" [.unit 0], .unsupported .theoremDecl⟩
+  | _ => false
+
+#guard match run "INSTANCE Lib" "THEOREM Missing\nMissing == TRUE" with
+  | some (.error (.resolution e)) => e = ⟨site "library" [.unit 0, .body], .unknownName (.ident "Missing")⟩
+  | _ => false
 
 #guard match (do
     let lib ← parsed "library" "Lib" "EXTENDS Root" [("Root", "root")]
@@ -217,6 +229,16 @@ private def bindingError (root lib : String) (path : Path) (cause : Resolution.D
 private def levelError (root lib : String) (position : Site) (cause : Levels.DiagnosticKind) : Bool :=
   match run root lib with
   | some (.error (.levels error)) => error = ⟨position, cause⟩
+  | _ => false
+
+-- The theorem is the only nonconstant body and is inherited by the instancee.
+#guard match (do
+    let common ← parsed "common" "Common" "CONSTANT C\nTHEOREM ENABLED C"
+    let lib ← parsed "library" "Lib" "EXTENDS Common\nOut == C" [("Common", "common")]
+    let root ← parsed "root" "Root" "VARIABLE v\nI == INSTANCE Lib WITH C <- v" [("Lib", "library")]
+    return check [root, lib, common] "root") with
+  | some (.error (.levels e)) => e = ⟨site "root" [.unit 1, .substitution 0],
+      .substitutionLevel (declared "common" [.unit 0, .member 0]) .constant .state⟩
   | _ => false
 
 #guard levelError "VARIABLE v\nI == INSTANCE Lib WITH C <- v, x <- v"
