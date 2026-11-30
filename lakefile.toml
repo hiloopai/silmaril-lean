@@ -972,3 +972,10 @@ path = "tools/parquet-flat-scan/fixtures/flat-plain-v1.parquet"
 [[input_file]]
 name = "parquetFlatScanV2"
 path = "tools/parquet-flat-scan/fixtures/flat-plain-v2.parquet"
+
+# Milawa is opt-in. Its separate source directory keeps it out of the Silmaril library globs.
+[[lean_lib]]
+name = "SilmarilMilawa"
+srcDir = "opt-in/milawa"
+roots = ["Silmaril.Logic.Milawa", "Silmaril.Proofs.Logic.Milawa", "Silmaril.ProofFormats.Milawa"]
+globs = ["Silmaril.Logic.Milawa.+", "Silmaril.Proofs.Logic.Milawa.+", "Silmaril.ProofFormats.Milawa.+"]
