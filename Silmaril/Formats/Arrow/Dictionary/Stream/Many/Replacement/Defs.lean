@@ -138,15 +138,18 @@ def valueLimits (limits : Stream.Limits) (before : Cursor) (current : Nat) : Str
 def valueWork (limits : Stream.Limits) (before : Cursor) : Nat :=
   before.wire.work - baseFrameWork limits.ipc.fields
 
-def Cursor.afterUpdate (before : Cursor) (limits : Stream.Limits) (id : Int) (update : Update)
-    (values : DictionaryValues) (current more size : Nat) (message : BatchMessage) : Cursor :=
-  let count := message.metadata.rowCount
+def Cursor.updated (before : Cursor) (limits : Stream.Limits) (id : Int) (update : Update)
+    (values : DictionaryValues) (current more size bodyLength count : Nat) : Cursor :=
   { before with
     active := updateSlots id update values before.active
-    wire := before.wire.advance size message.bodyLength (baseFrameWork limits.ipc.fields + current + count)
+    wire := before.wire.advance size bodyLength (baseFrameWork limits.ipc.fields + current + count)
     entries := before.entries + current - (update.retained current + count)
     decoded := before.decoded - count
     updates := more }
+
+def Cursor.afterUpdate (before : Cursor) (limits : Stream.Limits) (id : Int) (update : Update)
+    (values : DictionaryValues) (current more size : Nat) (message : BatchMessage) : Cursor :=
+  before.updated limits id update values current more size message.bodyLength message.metadata.rowCount
 
 inductive Step (before : Cursor) where
   | refused (cause : Error)
@@ -173,7 +176,7 @@ def updateStep (limits : Stream.Limits) (input : KBytes) (advertised : Bool) (hi
         | .error cause => .refused (.values id cause)
         | .ok entries =>
           .next (.dictionary id update entries) (before.afterUpdate limits id update entries current more size message)
-            (by simp [Cursor.fuel, Cursor.afterUpdate, count])
+            (by simp [Cursor.fuel, Cursor.afterUpdate, Cursor.updated, count])
 
 def recordStep (limits : Stream.Limits) (input : KBytes) (fields : List Field) (before : Cursor)
     (size : Nat) (message : BatchMessage) : Step before :=

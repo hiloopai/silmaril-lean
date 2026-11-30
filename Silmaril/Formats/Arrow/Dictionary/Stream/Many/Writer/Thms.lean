@@ -12,6 +12,12 @@ theorem Internal.checked_order {ids : List Int} {bases ordered : Bases}
     ordered.Perm bases ∧ ordered.map Prod.fst = ids :=
   Proofs.Formats.Arrow.Dictionary.Stream.Many.Writer.checked_order checked
 
+theorem Internal.expand_indices {bindings : Many.Internal.Bindings} {ordinal : Nat}
+    {indices : RecordIndices} {batch : Batch}
+    (expanded : Internal.expandBatch ordinal bindings indices = .ok batch) :
+    batch.map (·.indices) = indices :=
+  Proofs.Formats.Arrow.Dictionary.Stream.Many.Writer.expand_indices expanded
+
 /-- The public reader recovers the caller's schema, every base in the
 requested frame order, each ordered typed batch, and exact EOS. -/
 theorem emit_roundtrip {limits : Limits} {input : Input} {wire : KBytes}

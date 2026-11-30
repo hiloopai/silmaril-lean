@@ -34,23 +34,6 @@ private theorem prepare_order {limits : Many.Delta.Limits} {input : Input}
     simp [checked, Pure.pure, Except.pure] at success
     rw [success.1]
 
-private theorem expand_indices {bindings : Many.Internal.Bindings} {ordinal : Nat}
-    {indices : Many.Writer.RecordIndices} {batch : Many.Batch}
-    (expanded : Many.Writer.Internal.expandBatch ordinal bindings indices = .ok batch) :
-    batch.map (·.indices) = indices := by
-  induction bindings generalizing indices batch with
-  | nil => cases indices <;> cases expanded <;> rfl
-  | cons binding rest ih =>
-    obtain ⟨field, values⟩ := binding
-    cases indices with
-    | nil => contradiction
-    | cons column columns =>
-      unfold Many.Writer.Internal.expandBatch at expanded
-      obtain ⟨_, _, expanded⟩ := bind_ok expanded
-      obtain ⟨_, tail, exactBatch⟩ := bind_ok expanded
-      cases exactBatch
-      simp [ih tail]
-
 private theorem checked_step {limits : Many.Limits} {fields : List Field} {before after : Cursor}
     {step : Step} {event : Event} {steps : List Step} {events : List Event}
     (checked : checkStep limits fields before step = .ok (event, after)) (rest : Follows steps events) :
@@ -68,7 +51,7 @@ private theorem checked_step {limits : Many.Limits} {fields : List Field} {befor
     obtain ⟨_, _, checked⟩ := bind_ok checked
     obtain ⟨_, expanded, exactEvent⟩ := bind_ok checked
     cases exactEvent
-    exact .record (expand_indices (mapError_ok expanded)) rest
+    exact .record (Many.Writer.Internal.expand_indices (mapError_ok expanded)) rest
 
 private theorem check_steps_cons {limits : Many.Limits} {fields : List Field}
     {cursor : Cursor} {step : Step} {steps : List Step} {events : List Event}

@@ -15,6 +15,27 @@ open Silmaril.Formats.Arrow.Dictionary.Stream.Many (Bases Batch)
 open Silmaril.Formats.Arrow.Dictionary.Stream.Many.Writer
 open Silmaril.Formats.Arrow.Dictionary.Stream.Many.Writer.Internal
 
+private theorem bind_ok {ε α β : Type} {x : Except ε α} {f : α → Except ε β} {b : β}
+    (success : (x >>= f) = .ok b) : ∃ a, x = .ok a ∧ f a = .ok b := by
+  cases x <;> simp_all [Bind.bind, Except.bind]
+
+theorem expand_indices {bindings : Stream.Many.Internal.Bindings} {ordinal : Nat}
+    {indices : RecordIndices} {batch : Batch}
+    (expanded : expandBatch ordinal bindings indices = .ok batch) :
+    batch.map (·.indices) = indices := by
+  induction bindings generalizing indices batch with
+  | nil => cases indices <;> cases expanded <;> rfl
+  | cons binding rest ih =>
+    obtain ⟨field, values⟩ := binding
+    cases indices with
+    | nil => contradiction
+    | cons column columns =>
+      unfold expandBatch at expanded
+      obtain ⟨_, _, expanded⟩ := bind_ok expanded
+      obtain ⟨_, tail, exactBatch⟩ := bind_ok expanded
+      cases exactBatch
+      simp [ih tail]
+
 private theorem take_base_permutation {id : Int} {bases pending : Bases}
     {values : DictionaryValues} (taken : takeBase id bases = some (values, pending)) :
     ((id, values) :: pending).Perm bases := by

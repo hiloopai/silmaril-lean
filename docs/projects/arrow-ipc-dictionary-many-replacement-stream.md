@@ -46,3 +46,35 @@ From the repository root with PyArrow 26.0.1 installed:
 python scripts/arrow-ipc-dictionary/fixtures.py
 (cd tests/formats/arrow-ipc/dictionary && sha256sum -c ../../../../scripts/arrow-ipc-dictionary/SHA256SUMS)
 ```
+
+## Writer
+
+`Dictionary.Stream.Many.Replacement.Writer.emit` takes field and base pairs
+in schema order, a checked permutation of their IDs for the base frames,
+and an ordered list of record and dictionary update steps. It always
+advertises `DICTIONARY_REPLACEMENT`. Each record supplies signed Int32 index
+columns with equal row counts and the declared nullability. A record can
+only use entries in the dictionary active at its own frame.
+
+The writer checks shared wire, metadata, count, work and entry budgets before
+serializing, using the reader's update transition. Retired entries free
+active slots while decode and work charges accumulate. Successful output
+passes the public reader with the exact schema, bases, updates, original
+record indices, typed values and generation numbers through EOS. Extending
+the steps preserves the earlier typed trace. [Writer theorems](../../Silmaril/Formats/Arrow/Dictionary/Stream/Many/Replacement/Writer/Thms.lean)
+
+The independently checked `dictionary-stream-many-replacement.arrows`
+fixture has nonnegative IDs and a permuted base order. It replaces only ID 7,
+first shrinking it, then clearing it. PyArrow also checks two appends and
+verifies all five original snapshots after EOS. The native writer rejects
+retired indices in both the shrinking and empty generations. The strict
+and append-only writers continue to emit their existing unadvertised schemas.
+
+With the repository's pinned PyArrow and NumPy versions:
+
+```sh
+lake build --wfail arrow_ipc_metadata_tests
+mkdir -p /tmp/arrow-streams
+.lake/build/bin/arrow_ipc_metadata_tests --write-stream-fixtures /tmp/arrow-streams
+python tests/formats/arrow-ipc/read_writer_fixtures.py /tmp/arrow-streams --streams
+```
