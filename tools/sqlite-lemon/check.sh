@@ -1,28 +1,33 @@
 #!/usr/bin/env bash
-# Check the pinned source certificate and compare logical and packed parser rows.
+# Regenerate pinned certificates and compare logical and packed parser rows.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 root=$PWD
 push_checks=0
 source_only=0
+automaton_only=0
 control_output=()
-while [[ $# != 0 ]]; do
-  case "$1" in
+while (( $# )); do
+  case $1 in
     --push) push_checks=1; shift ;;
     --source-only) source_only=1; shift ;;
+    --automaton-only) automaton_only=1; shift ;;
     --emit-control)
       [[ $# -ge 2 ]] || { echo "--emit-control requires an output directory" >&2; exit 2; }
       control_output=(--write "$2"); shift 2 ;;
-    *) echo "usage: $0 [--push|--source-only] [--emit-control OUTPUT_ROOT]" >&2; exit 2 ;;
+    *)
+      echo "usage: $0 [--push] [--emit-control OUTPUT_ROOT]" >&2
+      echo "       $0 [--source-only] [--automaton-only]" >&2
+      exit 2 ;;
   esac
 done
-if (( source_only && (push_checks || ${#control_output[@]}) )); then
-  echo "--source-only must be used on its own" >&2
+if (( (source_only || automaton_only) && (push_checks || ${#control_output[@]}) )); then
+  echo "--push and --emit-control require the full suite" >&2
   exit 2
 fi
 checker=.lake/build/bin/sqlite-lemon-tables
 source_checker=.lake/build/bin/sqlite-lemon-source
-if (( ! source_only )) && [[ ! -x "$source_checker" || ! -x "$checker" ]]; then
+if (( ! source_only && ! automaton_only )) && [[ ! -x "$source_checker" || ! -x "$checker" ]]; then
   echo "missing built checker executables; run 'lake build --wfail sqlite-lemon-tables' first" >&2
   exit 1
 fi
@@ -107,21 +112,43 @@ awk '
 cc -O2 -I "$root/$tool" "$tmp/export.c" -o "$tmp/export"
 
 extended_macros=(SQLITE_ENABLE_UPDATE_DELETE_LIMIT SQLITE_ENABLE_ORDERED_SET_AGGREGATES)
-(
-  cd "$tmp"
-  cp "$grammar" parse.y
-  # Keep byte offsets while letting Lemon's reader see both arms of each guard.
-  LC_ALL=C sed -E '/^%(if|ifdef|ifndef|else|endif)([[:space:]]|$)/s/./ /g' parse.y > all.y
-  ./export -g all.y > all.source
-  ./export -g parse.y > default.source
-  ./export -g "${extended_macros[@]/#/-D}" parse.y > extended.source
-  python3 -I "$root/$tool/source-certificate.py" parse.y Input.lean \
-    all.source default.source extended.source > Native.lean
-)
 certificate=Silmaril/Formats/Sqlite/Grammar/Lemon/Pinned
-cmp "$tmp/Input.lean" "$certificate/Input.lean"
-cmp "$tmp/Native.lean" "$certificate/Native.lean"
-echo "SQLite source certificate inputs match pinned parse.y and both native grammars"
+
+check_source_certificate() {
+  (
+    cd "$tmp"
+    cp "$grammar" parse.y
+    # Keep byte offsets while letting Lemon's reader see both arms of each guard.
+    LC_ALL=C sed -E '/^%(if|ifdef|ifndef|else|endif)([[:space:]]|$)/s/./ /g' parse.y > all.y
+    ./export -g all.y > all.source
+    ./export -g parse.y > default.source
+    ./export -g "${extended_macros[@]/#/-D}" parse.y > extended.source
+    python3 -I "$root/$tool/source-certificate.py" parse.y Input.lean \
+      all.source default.source extended.source > Native.lean
+  )
+  cmp "$tmp/Input.lean" "$certificate/Input.lean"
+  cmp "$tmp/Native.lean" "$certificate/Native.lean"
+  echo "SQLite source certificate inputs match pinned parse.y and both native grammars"
+}
+
+check_automaton_certificate() {
+  local profile=$1
+  python3 -I "$tool/automaton-certificate.py" "$profile" "$tmp/native" | \
+    cmp - "$certificate/Construction/${profile^}.lean"
+  echo "SQLite $profile LR(0) witness matches the pinned native export"
+}
+
+if (( source_only || ! automaton_only )); then
+  check_source_certificate
+fi
+if (( automaton_only )); then
+  cp "$grammar" "$tmp/parse.y"
+  "$tmp/export" -q -l -T"$tmp/lempar.c" "$tmp/parse.y" > "$tmp/native"
+  check_automaton_certificate default
+  "$tmp/export" -q -l -T"$tmp/lempar.c" "${extended_macros[@]/#/-D}" "$tmp/parse.y" > "$tmp/native"
+  check_automaton_certificate extended
+  exit 0
+fi
 if (( source_only )); then exit 0; fi
 
 cc -O2 "$tmp/lemon.c" -o "$tmp/lemon"
@@ -194,8 +221,14 @@ compare() {
   cmp "$tmp/lemon.err" "$tmp/plain.err"
   cmp "$tmp/probed.c" "$tmp/parse.c"
   case "$label" in
-    sqlite-default) check_source default "$default_sha" "${flags[@]}" ;;
-    sqlite-extended) check_source extended "$extended_sha" "${flags[@]}" ;;
+    sqlite-default)
+      check_source default "$default_sha" "${flags[@]}"
+      check_automaton_certificate default
+      ;;
+    sqlite-extended)
+      check_source extended "$extended_sha" "${flags[@]}"
+      check_automaton_certificate extended
+      ;;
   esac
   if [[ "$label" == sqlite-* ]]; then
     "$checker" --emit-control "$label" "$source" "$tmp/native" "$tmp/control.json" "$@"
