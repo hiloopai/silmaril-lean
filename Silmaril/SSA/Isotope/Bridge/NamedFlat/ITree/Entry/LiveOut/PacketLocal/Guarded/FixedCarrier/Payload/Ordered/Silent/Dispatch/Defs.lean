@@ -10,10 +10,11 @@ public import Silmaril.SSA.Isotope.Institution.UndefinedBehaviour.LambdaSSA.Over
 namespace Silmaril.Isotope.Bridge.NamedFlat.Entry.LiveOut.PacketLocal.Guarded.FixedCarrier.OrderedLiveOut.PacketDispatch
 
 open Silmaril.SSA.LambdaRTL (CFG)
-open Silmaril.Elgot (iter)
+open Silmaril.Elgot (iter liftPure)
 open Silmaril.Elgot.ITree (Tree diverge)
 open LambdaSSA (Flat FiniteCFG)
-open LambdaSSA.Semantics.Interaction (Transfer)
+open LambdaSSA.Semantics (Env extend)
+open LambdaSSA.Semantics.Interaction (Transfer region)
 open LambdaSSA.Semantics.Interaction.Typed.Ordered
 open LambdaSSA.UB.Overlay.Shape.Category.FiniteIteration hiding Row Table
 open LambdaSSA.UB.Overlay.Shape.Category.FiniteIteration.CFG.Dependent (Packet)
@@ -21,7 +22,8 @@ open LambdaSSA.UB.Overlay.Shape.DependentRequestTree.NativeExtraction.OpenOperan
 open LambdaSSA.UB.Overlay.Shape.DependentRequestTree.NativeExtraction.OpenOperands.Silent (GuardedTable)
 open LambdaSSA.UB.Overlay.Shape.TwoRequest (Tag)
 open Recognize (Bit numberedInterface requestTypes)
-open Identity (layout Phase)
+open Identity (layout)
+open LambdaSSA.UB.Overlay.Shape.DependentRequestTree.NativeExtraction.OpenOperands.Payload (Exits)
 
 attribute [local instance] requestTypes
 
@@ -50,6 +52,13 @@ def Arm.operand {R Γ : List Syntax.Ty} (a : Arm R) (literal incoming : Bool) :
 inductive Row (Φ : Type) (R : List Syntax.Ty) (A : Syntax.Ty) where
   | base (row : Identity.Row Φ R A)
   | bitCase (typed : A = Bit) (opcode : Φ) (literal : Bool) (left right : Arm R)
+
+def Row.isTransfer {Φ : Type} {R : List Syntax.Ty} {A : Syntax.Ty} : Row Φ R A → Bool
+  | .base (.ret ..) => false
+  | _ => true
+
+abbrev Row.IsTransfer {Φ : Type} {R : List Syntax.Ty} {A : Syntax.Ty} (r : Row Φ R A) :=
+  r.isTransfer = true
 
 def Row.Agrees {Φ : Type} {R : List Syntax.Ty} {A : Syntax.Ty}
     (lit : Φ → Option Bool) : Row Φ R A → Prop
@@ -117,17 +126,31 @@ def Profile.returnPacket {Φ : Type} {slots : List Bool} (p : Profile Φ slots)
   | .base row => Identity.returnPacket row caller q.2 tag
   | .bitCase .. => outputPacket tag false false
 
-def headBody {Φ : Type} {R : List Syntax.Ty}
-    (returns : Tag → Packet Outputs) (head : Head (Recognize.signature Φ) R) :
-    Tree (Request Φ) (Transfer Runtime ⊕ Phase R) :=
+/-- Shared typed control and complete return packets for the numbered dispatcher. -/
+structure Machine (Φ : Type) (slots : List Bool) (A : Syntax.Ty) where
+  row : (i : Fin (layout slots).length) → NativeRow Φ (layout slots) [(layout slots).get i, Bit]
+  returnPacket : Syntax.Payload Bit → Packet (layout slots) → (i : Tag) → Packet (Exits A)
+  return_tag : ∀ caller q i, (returnPacket caller q i).1 = i
+  fallback : (i : Tag) → Packet (Exits A)
+  fallback_tag : ∀ i, (fallback i).1 = i
+
+abbrev Phase (R : List Syntax.Ty) (A : Syntax.Ty := PayloadType) := ULift.{1} (Packet (Exits A) ⊕ Packet R)
+
+def Machine.control {Φ : Type} {slots : List Bool} {A : Syntax.Ty}
+    (p : Machine Φ slots A) (selected : Tag → Bool) : NativeTable Φ (layout slots) :=
+  ⟨0, p.row, selected⟩
+
+def headBody {Φ : Type} {R : List Syntax.Ty} {A : Syntax.Ty}
+    (returns : Tag → Packet (Exits A)) (head : Head (Recognize.signature Φ) R) :
+    Tree (Request Φ) (Transfer Runtime ⊕ Phase R A) :=
   match head with
   | .exit tag _ => pure (.inr ⟨.inl (returns tag)⟩)
   | .diverge => diverge
   | .request f arg next => query f arg >>= fun reply =>
       pure (.inr ⟨.inr (next reply.down.1 reply.down.2)⟩)
 
-def Profile.rawStep {Φ : Type} {slots : List Bool} (p : Profile Φ slots) (caller : Syntax.Payload Bit)
-    (phase : Phase (layout slots)) : Tree (Request Φ) (Transfer Runtime ⊕ Phase (layout slots)) :=
+def Machine.rawStep {Φ : Type} {slots : List Bool} {A : Syntax.Ty} (p : Machine Φ slots A) (caller : Syntax.Payload Bit)
+    (phase : Phase (layout slots) A) : Tree (Request Φ) (Transfer Runtime ⊕ Phase (layout slots) A) :=
   match phase.down with
   | .inl result => pure (.inl (packedReturn result))
   | .inr q => match (p.control (fun _ => false)).step caller q with
@@ -136,34 +159,77 @@ def Profile.rawStep {Φ : Type} {slots : List Bool} (p : Profile Φ slots) (call
 
 /-- Retain the productive configuration as well as the head. The next
 scan state is exactly #4874's typed packet transition. -/
-def Profile.scan {Φ : Type} {slots : List Bool} (p : Profile Φ slots) (caller : Syntax.Payload Bit) :
+def Machine.scan {Φ : Type} {slots : List Bool} {A : Syntax.Ty} (p : Machine Φ slots A) (caller : Syntax.Payload Bit) :
     Nat → Packet (layout slots) → Option (Packet (layout slots) × Head (Recognize.signature Φ) (layout slots))
   | 0, _ => none
   | fuel + 1, q => match (p.control (fun _ => false)).step caller q with
     | .inl next => p.scan caller fuel next
     | .inr head => some (q, head)
 
-def Profile.normalStep {Φ : Type} {slots : List Bool} (p : Profile Φ slots)
+def Machine.normalStep {Φ : Type} {slots : List Bool} {A : Syntax.Ty} (p : Machine Φ slots A)
     (configs : ConfigurationEnumeration (layout slots)) (caller : Syntax.Payload Bit)
-    (phase : Phase (layout slots)) : Tree (Request Φ) (Transfer Runtime ⊕ Phase (layout slots)) :=
+    (phase : Phase (layout slots) A) : Tree (Request Φ) (Transfer Runtime ⊕ Phase (layout slots) A) :=
   match phase.down with
   | .inl result => pure (.inl (packedReturn result))
   | .inr q => match p.scan caller configs.configs.length q with
     | none => diverge
     | some (origin, head) => headBody (p.returnPacket caller origin) head
 
-noncomputable def Profile.tree {Φ : Type} {slots : List Bool} (p : Profile Φ slots)
+noncomputable def Machine.tree {Φ : Type} {slots : List Bool} {A : Syntax.Ty} (p : Machine Φ slots A)
     (configs : ConfigurationEnumeration (layout slots)) (caller : Syntax.Payload Bit)
     (q : Packet (layout slots)) : RunTree Φ :=
   iter (m := Tree (Request Φ)) (p.normalStep configs caller) ⟨.inr q⟩
 
 /-- Observe at a full typed configuration. Selection is applied after
-decoding the original ordered result, so a selected exit discards both fields. -/
-noncomputable def Profile.observeAt {Φ : Type} {slots : List Bool} {σ : Type v}
-    (p : Profile Φ slots) (configs : ConfigurationEnumeration (layout slots))
+decoding the original ordered result, so a selected exit hides the tuple. -/
+noncomputable def Machine.observeAt {Φ : Type} {slots : List Bool} {A : Syntax.Ty} {σ : Type v}
+    (p : Machine Φ slots A) (configs : ConfigurationEnumeration (layout slots))
     (caller : Syntax.Payload Bit) (q : Packet (layout slots)) (prim : Syntax.StatePrimitives Φ σ)
     (s : σ) (selected : Tag → Bool) :=
-  decorateOn prim selected (observeOn prim (p.tree configs caller q) s (constructorDecoder PayloadType)) PayloadType
+  decorateOn prim selected (observeOn prim (p.tree configs caller q) s (constructorDecoder A)) A
+
+def Profile.machine {Φ : Type} {slots : List Bool} (p : Profile Φ slots) : Machine Φ slots PayloadType where
+  row i := (p i).control
+  returnPacket := p.returnPacket
+  return_tag := by
+    intro caller q i
+    unfold Profile.returnPacket
+    cases p q.1 <;> rfl
+  fallback i := outputPacket i false false
+  fallback_tag _ := rfl
+
+abbrev Profile.rawStep {Φ : Type} {slots : List Bool} (p : Profile Φ slots) :=
+  p.machine.rawStep
+
+abbrev Profile.scan {Φ : Type} {slots : List Bool} (p : Profile Φ slots) :=
+  p.machine.scan
+
+abbrev Profile.normalStep {Φ : Type} {slots : List Bool} (p : Profile Φ slots) :=
+  p.machine.normalStep
+
+noncomputable abbrev Profile.tree {Φ : Type} {slots : List Bool} (p : Profile Φ slots) :=
+  p.machine.tree
+
+noncomputable abbrev Profile.observeAt {Φ : Type} {slots : List Bool} {σ : Type v} (p : Profile Φ slots) :=
+  p.machine.observeAt (σ := σ)
+
+def encodePhase {K : Type 1} {slots : List Bool} {A : Syntax.Ty}
+    (keys : Fin ((layout slots).length + 2) ≃ K) (phase : Phase (layout slots) A) : K × Value Runtime :=
+  match phase.down with
+  | .inl packet => (keys (packet.1.natAdd (layout slots).length), PayloadRecognition.packetValue packet)
+  | .inr q => (keys (q.1.castAdd 2), .pair (Recognize.encodeValue ULift.up q.2.val) .unit)
+
+/-- A local row preserves its exact named transfer, including the complete
+return packet when it branches out of the table. -/
+def Machine.RowReplay {Φ : Type} {K : Type 1} {slots : List Bool} {A : Syntax.Ty}
+    (m : Machine Φ slots A) (caller : Syntax.Payload Bit)
+    (names : Fin ((layout slots).length + 2) ≃ K) (literals : Φ → Option Bool)
+    (i : Fin (layout slots).length) (code : Flat Φ ((layout slots).length + 2) 2) : Prop :=
+  ∀ (packet : Syntax.Payload ((layout slots).get i)) (env : Env Runtime),
+    (m.rawStep caller ⟨.inr ⟨i, packet⟩⟩ >>= liftPure (Sum.map id (encodePhase names))) =
+      (region (LiveBit.rawWithLiterals literals)
+        (extend env (.pair (Recognize.encodeValue ULift.up packet.val) .unit)) code.erase >>=
+          fun out => pure (.inr (Recognize.restoreAt names out)))
 
 variable {κ V K : Type 1} [DecidableEq V] [DecidableEq K]
   {P : FlatInstitution.Signature.{0, 0} κ} {slots : List Bool} {seed first second : V}

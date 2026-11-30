@@ -32,7 +32,8 @@ private theorem push_projection {T : Type} (table : PushTable) (capacity fuel : 
       (runPush (table.machine Tree.leaf) (syntaxHooks table) capacity fuel look.input () parser ()) =
       push table capacity fuel look parser.stack := by
   have context : parser.context = () := Subsingleton.elim _ _
-  simp only [runPush, ite_eq_left fit, context, SyntaxReport.ofPush, push]
+  simp only [runPush, ite_eq_left fit, context, SyntaxReport.ofPush, push, pushWith,
+    PushTable.machine, syntaxHooks]
 
 public theorem runCompleteSyntax_eq_run {T : Type} (table : PushTable) (capacity fuel : Nat)
     (eof : T) (tokens : List (Token T)) (parser : Parser Unit Unit PushControl Key (Tree T))
@@ -47,9 +48,9 @@ public theorem runCompleteSyntax_eq_run {T : Type} (table : PushTable) (capacity
     let head := runPush machine hooks capacity fuel (.token (Key.terminal (.token token.name)) token)
       () parser ()
     have projection : SyntaxReport.ofPush head =
-        push table capacity fuel (.token token) parser.stack :=
+        pushWith table.queries capacity fuel (.token token) parser.stack :=
       push_projection table capacity fuel (.token token) parser fit
-    rw [run, ← projection]
+    rw [run, runWith, ← projection]
     change SyntaxReport.ofPush
       (if head.halt = .shifted then
         CompleteReport.shift head (runComplete machine hooks capacity fuel ⟨"", eof⟩ ()

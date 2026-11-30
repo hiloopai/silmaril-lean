@@ -50,13 +50,13 @@ public theorem strong_refines_replicated (Value : Type) (others : Nat) :
   rintro _ ⟨c, hc, rfl⟩
   exact ⟨embedConf c, embed_reach hc, rfl⟩
 
-public theorem stale_replicated : (replicated Unit 1).Hists staleHistory := by
-  let M := replicated Unit 1
-  let put : Op (Request Unit) (Response Unit) := ⟨0, .put (), .ack⟩
-  let get : Op (Request Unit) (Response Unit) := ⟨1, .get, .value none⟩
-  let c₀ : Conf M.σ (Request Unit) (Response Unit) := ⟨M.init, [], []⟩
-  let c₁ := { c₀ with hist := [.call 0 (.put ())] }
-  let c₂ := { c₁ with st := (M.init.handleAt 0 (.put ())).2, log := [put] }
+public theorem stale_replicated_for (value : Value) : (replicated Value 1).Hists (staleHistoryFor value) := by
+  let M := replicated Value 1
+  let put : Op (Request Value) (Response Value) := ⟨0, .put value, .ack⟩
+  let get : Op (Request Value) (Response Value) := ⟨1, .get, .value none⟩
+  let c₀ : Conf M.σ (Request Value) (Response Value) := ⟨M.init, [], []⟩
+  let c₁ := { c₀ with hist := [.call 0 (.put value)] }
+  let c₂ := { c₁ with st := (M.init.handleAt 0 (.put value)).2, log := [put] }
   let c₃ := { c₂ with hist := c₂.hist ++ [Ev.ret put.id put.resp] }
   let c₄ := { c₃ with hist := c₃.hist ++ [Ev.call get.id get.req] }
   let c₅ := { c₄ with log := c₄.log ++ [get] }
@@ -74,28 +74,28 @@ public theorem stale_replicated : (replicated Unit 1).Hists staleHistory := by
     (by simp [Returned, c₅, c₄, c₃, c₂, c₁, get, put]))
   exact ⟨c₆, h₆, rfl⟩
 
-public theorem stale_not_linearizable :
-    ¬ Linearizable register (none : Option Unit) staleHistory := by
+public theorem stale_not_linearizable_for (value : Value) :
+    ¬ Linearizable register none (staleHistoryFor value) := by
   rintro ⟨ops, explains, respectsTime⟩
   obtain ⟨read, hread, readId, missing⟩ :=
-    explains.answered 1 (.value none) (by simp [staleHistory])
-  have earlier : RetBeforeCall staleHistory 0 1 :=
+    explains.answered 1 (.value none) (by simp [staleHistoryFor])
+  have earlier : RetBeforeCall (staleHistoryFor value) 0 1 :=
     ⟨.ack, .get, .cons _ (.cons_cons _ (.cons_cons _ (.cons _ .slnil)))⟩
   obtain ⟨put, get, putId, getId, ordered⟩ := respectsTime 0 1 earlier read hread readId
   have ids : ops.map Op.id ⊆ [0, 1] := by
     intro i hi
     obtain ⟨op, hop, rfl⟩ := List.mem_map.mp hi
     have called := explains.called op hop
-    simp [staleHistory] at called
+    simp [staleHistoryFor] at called
     simpa using called.imp And.left And.left
   have size := explains.nodup.length_le_of_subset ids
   have order : [put, get] = ops := ordered.eq_of_length_le (by simpa using size)
-  have putReq : put.req = .put () := by
+  have putReq : put.req = .put value := by
     have called := explains.called put (ordered.subset (by simp))
-    simpa [staleHistory, putId] using called
+    simpa [staleHistoryFor, putId] using called
   have getReq : get.req = .get := by
     have called := explains.called get (ordered.subset (by simp))
-    simpa [staleHistory, getId] using called
+    simpa [staleHistoryFor, getId] using called
   have getResp : get.resp = .value none := by
     have hmember : read = put ∨ read = get := by simpa [← order] using hread
     rcases hmember with rfl | rfl
@@ -104,7 +104,7 @@ public theorem stale_not_linearizable :
   obtain ⟨endState, legal⟩ := explains.legal
   rw [← order] at legal
   obtain ⟨afterPut, hput, afterGet, hget, _⟩ := legal
-  have next : afterPut = some () := by
+  have next : afterPut = some value := by
     simpa [register, Atomic.ofFun, registerStep, putReq] using (congrArg Prod.snd hput).symm
   simp [register, Atomic.ofFun, registerStep, getReq, getResp, next] at hget
 

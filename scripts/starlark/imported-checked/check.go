@@ -815,6 +815,68 @@ after = [198]
 	require(marker.SetIndex(0, starlark.MakeInt(7)) != nil, marker)
 }
 
+func checkLiveMappingSpread(warm bool, mode string) {
+	input := "17, second=0, first=marker"
+	expression := "loaded(**wrap(extras)[0])"
+	message, events := "", "mapping,[88] 0"
+	switch mode {
+	case "collision":
+		expression = "loaded(first=mark([71]), second=mark([70])[0], **wrap(extras)[0])"
+		message, events = `multiple values for parameter "second"`, "71,70,mapping"
+	case "nonmapping", "nonstring", "operand":
+		input = "17"
+		expression = "loaded(second=mark([70])[0], *mark([72])[0], **wrap(carrier)[0])"
+		events = "70,72,mapping"
+		switch mode {
+		case "nonmapping":
+			message = "argument after ** must be a mapping"
+		case "nonstring":
+			input = "{9: marker}"
+			message = "keywords must be strings"
+		case "operand":
+			expression = "loaded(second=mark([70])[0], *mark([72])[0], **wrap(carrier)[1])"
+			message = "index 1 out of range"
+		}
+	}
+	forwarding := fmt.Sprintf(`load("positional.star", ignored="spare", loaded="pick")
+seed = 27
+before = [76]
+def mark(xs):
+    print(xs[0])
+    return xs
+def wrap(value):
+    print("mapping")
+    return [value]
+def relay(carrier, **extras):
+    return %s
+later = [199]
+`, expression)
+	source := fmt.Sprintf(`load("forwarder.star", bound="relay")
+marker = [88]
+out = bound(%s)
+after = [198]
+`, input)
+	preload := ""
+	if warm {
+		preload = "forwarder.star"
+	}
+	run := initPositionalWrapper(preload, forwarding, source)
+	require(strings.Join(run.events, ",") == events, run.events)
+	require(len(run.cache) == 2 && run.consumer["bound"] == nil, run.consumer)
+	marker := run.consumer["marker"].(*starlark.List)
+	require(marker.String() == "[88]", marker)
+	if message != "" {
+		require(run.err != nil && strings.Contains(run.err.Error(), message), run.err)
+		require(run.consumer["out"] == nil && run.consumer["after"] == nil, run.consumer)
+		require(marker.SetIndex(0, starlark.MakeInt(88)) == nil, marker)
+		return
+	}
+	require(run.err == nil, run.err)
+	require(run.consumer["out"] == marker && run.consumer["after"].String() == "[198]", run.consumer)
+	run.consumer.Freeze()
+	require(marker.SetIndex(0, starlark.MakeInt(7)) != nil, marker)
+}
+
 func main() {
 	checkRepeatedKeyword()
 	for _, warm := range []bool{false, true} {
@@ -845,6 +907,9 @@ func main() {
 		for _, mode := range []string{"tuple", "list", "collision", "invalid", "mapping-key", "mapping-operand"} {
 			checkLivePositionalSpread(warm, mode)
 		}
+		for _, mode := range []string{"collector", "collision", "nonmapping", "nonstring", "operand"} {
+			checkLiveMappingSpread(warm, mode)
+		}
 		for _, failure := range []string{"", "first", "last", "both", "dependency"} {
 			checkDiamond(warm, failure)
 		}
@@ -871,4 +936,5 @@ func main() {
 	fmt.Println("PASS positional wrapper collectors preserve empty and ordered tuple payloads, defaults, and reached errors")
 	fmt.Println("PASS wrapper keyword collectors preserve ordered shared values, publication freezing, and first reached errors")
 	fmt.Println("PASS live wrapper positional spreads preserve aliases, operand order and expansion error precedence")
+	fmt.Println("PASS live wrapper mapping spreads forward keyword collectors and preserve first-error order")
 }

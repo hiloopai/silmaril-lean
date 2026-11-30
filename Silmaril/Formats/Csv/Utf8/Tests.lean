@@ -71,3 +71,31 @@ private meta def bytes (s : String) : Bytes := s.toUTF8.data.toList
 #guard (Dialect.ofSeparator 0x20).bind (decode (bytes "a  b") ·) =
   some [[bytes "a", [], bytes "b"]]
 #guard decode (bytes "a\\b\tc") .tsv = some [[bytes "a\\b", bytes "c"]]
+
+private meta def lfCsv : Dialect := { Dialect.csv with recordEnding := .lf }
+private meta def lfTsv : Dialect := { Dialect.tsv with recordEnding := .lf }
+
+-- LF is exact outside quotes. CR, LF and CRLF survive inside them.
+#guard decode (bytes "a\nb") lfCsv = some [[bytes "a"], [bytes "b"]]
+#guard decode (bytes "a\nb\n") lfCsv = decode (bytes "a\nb") lfCsv
+#guard decode [] lfCsv = some []
+#guard decode (bytes "\n") lfCsv = some [[[]]]
+#guard decode (bytes "a,\n\n") lfCsv = some [[bytes "a", []], [[]]]
+#guard decode (bytes "\"é\r\nβ\"\"\"\t\"a\rb\nc\"\t\n") lfTsv =
+  some [[bytes "é\r\nβ\"", bytes "a\rb\nc", []]]
+#guard encode [[bytes "é\r\nβ\"", bytes "a\rb\nc", []]] lfTsv =
+  some (bytes "\"é\r\nβ\"\"\"\t\"a\rb\nc\"\t\"\"\n")
+#guard decode (bytes "a\r\nb") lfCsv = none
+#guard decode (bytes "a\nb\r\n") lfCsv = none
+#guard decode (bytes "a\r\nb\n") lfCsv = none
+#guard decode (bytes "\"a\"\r\n") lfCsv = none
+#guard decode (bytes "a\r") lfCsv = none
+#guard decode (bytes "\"a\nb") lfCsv = none
+#guard decode (bytes "\"a\"x\n") lfCsv = none
+#guard decode [0xC3, 0x0A, 0xA9] lfCsv = none
+
+-- The CRLF presets still require CRLF and still preserve quoted LF.
+#guard decode (bytes "a\r\nb\n") = none
+#guard decode (bytes "\"a\nb\"\r\n") = some [[bytes "a\nb"]]
+#guard decode (bytes "a\r\nb\r\n") = some [[bytes "a"], [bytes "b"]]
+#guard encode [[bytes "a"], [bytes "b"]] = some (bytes "\"a\"\r\n\"b\"\r\n")

@@ -397,6 +397,18 @@ public def functionPrefix (eofByte : Nat) (trees : List TokenTree) :
   let (item, rest) ← parseFunction (budget eofByte) ⟨trees, eofByte⟩
   return (item, rest.trees)
 
+/-- Use the existing identifier grammar at the front of a sibling list. -/
+public def identPrefix (eofByte : Nat) (trees : List TokenTree) :
+    Except Diagnostic (Ident × List TokenTree) := do
+  let (name, rest) ← identifier ⟨trees, eofByte⟩
+  return (name, rest.trees)
+
+/-- Use the existing type grammar with the source-sized budget. -/
+public def typePrefix (eofByte : Nat) (trees : List TokenTree) :
+    Except Diagnostic (Ty × List TokenTree) := do
+  let (ty, rest) ← parseTy (budget eofByte) ⟨trees, eofByte⟩
+  return (ty, rest.trees)
+
 /-- Implementation of the complete-file entry point. -/
 public def file (eofByte : Nat) (trees : List TokenTree) : Except Diagnostic File := do
   let items ← parseItems (budget eofByte) ⟨trees, eofByte⟩

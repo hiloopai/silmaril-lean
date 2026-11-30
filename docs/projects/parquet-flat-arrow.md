@@ -47,6 +47,7 @@ preserves the exact Arrow observation, including schema, ordered rows
 with duplicates, and the original outcome or retained error ordinal.
 Batch boundaries and bounded pull behavior lie outside this observation.
 [Query laws](../../Silmaril/Formats/Parquet/Snapshot/FlatInt32/Pruning/Thms.lean) ·
+[Checked source validation](#checked-source-validation) ·
 [Hive composition](#combined-hive-and-row-group-query)
 
 The four-group nullable fixture covers signed comparisons, retained order
@@ -61,6 +62,48 @@ checks ordered query results. The fixture SHA-256 is
 ```sh
 lake build --wfail +Silmaril.Formats.Parquet.Snapshot.FlatInt32.Pruning.Checks
 python3 scripts/parquet-int32-row-group-pruning/Oracle.py
+```
+
+### Checked source validation
+
+`FlatInt32.Pruning.Validation.validate limits schema bytes column` admits
+one immutable byte value and one physical leaf ordinal. It opens with the
+flat INT32 reader, reads the selected leaf's footer bounds once, and runs
+the original ordinal decoder for every group with usable bounds. Each
+successful decode checks the whole row group, including the other columns.
+Every present value in the selected leaf must lie inside the signed bounds.
+Nulls need no containment test, and loose containing bounds are accepted.
+[Runtime API](../../Silmaril/Formats/Parquet/Snapshot/FlatInt32/Pruning/Validation/Defs.lean)
+
+Admission defaults to 128 MiB of input and 1,024 row groups. The byte cap
+is checked before footer parsing and the group cap before group decoding.
+The existing reader limits govern footer traversal, group assembly and
+page decoding. An eligible group's decode failure or containment violation
+rejects admission with its original ordinal. Missing, inexact or otherwise
+ineligible statistics keep their groups, which may still report a read
+failure when queried.
+
+The successful `Checked` value is constructed privately and indexed by
+the exact bytes, schema, selected column and admission and reader limits.
+`Checked.scan` takes a comparison, literal and projection. The public
+proofs discharge `Query.InputSound` and apply the existing byte-reader
+observation law. The result has the same projected schema, ordered rows
+with duplicates, and terminal outcome, including the original ordinal of
+a retained failure. Batch boundaries remain outside the observation.
+[Theorems](../../Silmaril/Formats/Parquet/Snapshot/FlatInt32/Pruning/Validation/Thms.lean)
+
+Admission is a one-time pass over all candidates, which can require
+decoding the entire snapshot. The checked value keeps the snapshot,
+decoder and bounds. Each subsequent query filters ordinals with the cached
+bounds and decodes only the retained groups reached before EOF or an error.
+The regression observes fewer batches for excluding queries on the pinned
+fixture and compares the resulting ordered rows against PyArrow.
+
+```sh
+lake build --wfail +Silmaril.Formats.Parquet.Snapshot.FlatInt32.Pruning.Validation.Checks parquet-flat-scan-regression
+lake env leanchecker --fresh Silmaril.Formats.Parquet.Snapshot.FlatInt32.Pruning.Validation.Thms
+.lake/build/bin/parquet-flat-scan-regression > /tmp/parquet-source-validation.tsv
+python3 scripts/parquet-int32-row-group-pruning/Oracle.py /tmp/parquet-source-validation.tsv
 ```
 
 ## Hive scans

@@ -1,7 +1,7 @@
 module
 
 import Silmaril.Servers.Redis.Kv.Thms
-import Silmaril.Servers.Redis.Resp.Defs
+import Silmaril.Servers.Redis.Resp.Thms
 import Silmaril.Servers.Redis.Syntax.Thms
 import Silmaril.Servers.Redis.Thms
 
@@ -17,6 +17,7 @@ private def setFrame : Bytes :=
   bytes "*3\r\n$3\r\nsEt\r\n$2\r\n" ++ key ++ bytes "\r\n$4\r\n" ++ payload ++ bytes "\r\n"
 
 example : Resp.parseRequest setFrame = .ok (.set key payload) := rfl
+example : Resp.Request setFrame (.set key payload) := (Resp.parseRequest_iff ..).mp rfl
 
 example : Syntax.Parses [bytes "lPuSh", key, [], payload] (.lpush key [] [payload]) :=
   (Syntax.parse_iff _ _).mp (rfl)
@@ -39,6 +40,41 @@ example : Resp.parseRequest (bytes "*2\r\n$3\r\nGET\r\n$0\r\n\r\n") =
     .ok (.get []) := rfl
 example : Resp.parseRequest (bytes "*1\r\n$3\r\nGET\r\n") =
     .error (.command (.wrongArity .get)) := rfl
+
+/-! Pipelined input and a retry model over the caller's accumulated bytes. -/
+
+private def getFrame : Bytes := bytes "*2\r\n$3\r\nGET\r\n$0\r\n\r\n"
+
+example : (do
+    let (first, suffix) ← Resp.readFrame (setFrame ++ getFrame ++ [0x2a])
+    let (second, rest) ← Resp.readFrame suffix
+    pure (first, second, rest)) =
+    .ok ([bytes "sEt", key, payload], [bytes "GET", []], [0x2a]) := rfl
+
+example : Resp.readFrame (setFrame ++ getFrame.dropLast) =
+    .ok ([bytes "sEt", key, payload], getFrame.dropLast) := rfl
+
+example : Resp.readFrame getFrame.dropLast = .error .incomplete := rfl
+example : Resp.readFrame (getFrame.dropLast ++ [0x0a]) = .ok ([bytes "GET", []], []) := rfl
+example : Resp.readFrame (getFrame.dropLast ++ [0x00]) = .error .invalid := rfl
+
+example : (List.range setFrame.length).all (fun n =>
+    match Resp.readFrame (setFrame.take n) with
+    | .error .incomplete => true
+    | _ => false) = true := rfl
+
+/-! Canonical bytes and inclusive caps, tested without allocating boundary-sized payloads. -/
+
+example : Resp.readFrame (bytes "*2147483647\r\n") = .error .incomplete := rfl
+example : Resp.readFrame (bytes "*2147483648\r\n") = .error .invalid := rfl
+example : Resp.readFrame (bytes "*1\r\n$536870912\r\n") = .error .incomplete := rfl
+example : Resp.readFrame (bytes "*1\r\n$536870913\r\n") = .error .invalid := rfl
+example : Resp.readFrame (bytes "*1\r\n$9223372036854775808\r\n") = .error .invalid := rfl
+example : Resp.readFrame (bytes "*0\r\n") = .error .invalid := rfl
+example : Resp.readFrame (bytes "*1\r\n$-1\r\n") = .error .invalid := rfl
+example : Resp.readFrame (bytes "*+1\r\n") = .error .invalid := rfl
+example : Resp.readFrame (bytes "*1\r") = .error .incomplete := rfl
+example : Resp.readFrame (bytes "*1\rX") = .error .invalid := rfl
 
 example : (Resp.parseRequest setFrame).map (fun command =>
     let (reply, store) := step Store.empty command

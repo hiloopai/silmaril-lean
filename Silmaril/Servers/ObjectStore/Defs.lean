@@ -80,7 +80,9 @@ def replicated (Value : Type) (others : Nat) : Server (Request Value) (Response 
   init := ⟨none, fun _ => none⟩
 
 /-- PUT completes before GET starts. The GET sees absence. -/
-def staleHistory : History Unit :=
-  [.call 0 (.put ()), .ret 0 .ack, .call 1 .get, .ret 1 (.value none)]
+def staleHistoryFor (value : Value) : History Value :=
+  [.call 0 (.put value), .ret 0 .ack, .call 1 .get, .ret 1 (.value none)]
+
+def staleHistory : History Unit := staleHistoryFor ()
 
 end Silmaril.Servers.ObjectStore

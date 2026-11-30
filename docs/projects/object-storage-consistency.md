@@ -27,10 +27,30 @@ Sources accessed 2026-11-30.
 
 [Definitions](../../Silmaril/Servers/ObjectStore/Defs.lean) and
 [safety theorems](../../Silmaril/Servers/ObjectStore/Thms.lean) use the existing
-`Silmaril.Servers.State.Hist` and `Server.Refines` interface. A future Redis adapter can project
-its single-key GET/SET/DEL calls and returns to this signature, mapping results to optional
-contents and write acknowledgements and preserving request IDs and event order. The adapter
-would need its own refinement proof.
+`Silmaril.Servers.State.Hist` and `Server.Refines` interface.
+
+## Redis byte KV bridge
+
+The adapter starts with an empty Redis store and an absent object. It admits GET, plain SET
+and singleton DEL at a fixed byte key. It preserves call and return order, occurrence IDs and
+the exact GET bytes, including the distinction between an empty payload and absence. SET's OK
+and both singleton DEL counts map to the object acknowledgement. The execution proof also
+relates Redis's final store to the final register contents. [Adapter definitions](../../Silmaril/Servers/Redis/ObjectStore/Defs.lean)
+
+`strong_of_concurrent` transfers a completed Redis execution with an exact event correspondence
+to the strong object's histories. Redis's order witness enforces real time and same-client
+invocation order. The object history records real time and has no client identity. The
+`replicated_of_concurrent` theorem uses the strong model's existing history inclusion. For
+two replicas, a completed PUT of the byte `255` followed by a GET of absence is reachable
+when the GET uses the untouched replica. The same history is excluded by the strong register
+and by the Redis adapter. This comparison covers finite histories in these models. Pending
+Redis calls, replication progress and provider contracts are outside the bridge. [Theorem statements](../../Silmaril/Servers/Redis/ObjectStore/Thms.lean)
+
+```sh
+lake build --wfail +Silmaril.Servers.Redis.ObjectStore.Checks +Silmaril.Servers.Redis.Checks +Silmaril.Servers.ObjectStore.Progress.Thms
+```
+
+## Replica progress
 
 The [progress theorems](../../Silmaril/Servers/ObjectStore/Progress/Thms.lean) use a finite set of
 replicas, one authoritative mutation order by execution, and refreshes that sample the current

@@ -1,0 +1,40 @@
+module
+
+public import Silmaril.Servers.Redis.Defs
+
+@[expose] public section
+
+namespace Silmaril.Servers.Redis
+
+/-- The identified commands of a candidate server order. -/
+def History.schedule (order : History) : List (Nat × Command) :=
+  order.map fun request => (request.id, request.command)
+
+/-- Program order is invocation order on the same client, including pipelined calls. -/
+def Invocation.ClientBefore (first second : Invocation) : Prop :=
+  first.client = second.client ∧ first.invoked < second.invoked
+
+/-- An SC order uses each completed occurrence once and preserves its client's program order.
+Event positions validate the input and specify program order within a client. Across clients,
+the order puts no constraint on when a completed operation took effect. -/
+def SCOrder (history order : History) : Prop :=
+  history.Valid ∧ order.Perm history ∧
+    order.Pairwise (fun first second => ¬ second.ClientBefore first)
+
+/-- Observations of the deterministic single server under SC scheduling. This relation
+specifies orders of completed commands in this model, with no replication semantics. -/
+def sc : Outcomes History Observation :=
+  fun store history outcome => ∃ order, SCOrder history order ∧
+    run store order.schedule = outcome
+
+/-- Agreement with recorded responses on every issued identity. Values at unused IDs are ignored. -/
+def MatchesReplies (reply : Nat → Reply) (log : List (State.Op Command Reply)) : Prop :=
+  ∀ op ∈ log, op.resp = reply op.id
+
+/-- A completed history with recorded replies has a legal explanation in program order. -/
+def SequentiallyConsistent (store : Store) (history : History) (reply : Nat → Reply) : Prop :=
+  ∃ outcome, sc store history outcome ∧ MatchesReplies reply outcome.1
+
+end Silmaril.Servers.Redis
+
+end

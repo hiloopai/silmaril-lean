@@ -23,13 +23,21 @@ theorem strong_refines_replicated (Value : Type) (others : Nat) :
     (strong Value).Refines (replicated Value others) :=
   Proofs.Servers.ObjectStore.strong_refines_replicated Value others
 
+theorem stale_replicated_for {Value : Type} (value : Value) :
+    (replicated Value 1).Hists (staleHistoryFor value) :=
+  Proofs.Servers.ObjectStore.stale_replicated_for value
+
+theorem stale_not_linearizable_for {Value : Type} (value : Value) :
+    ¬ Linearizable register none (staleHistoryFor value) :=
+  Proofs.Servers.ObjectStore.stale_not_linearizable_for value
+
 /-- Two replicas admit a missing GET after an acknowledged PUT. -/
 theorem stale_replicated : (replicated Unit 1).Hists staleHistory :=
-  Proofs.Servers.ObjectStore.stale_replicated
+  stale_replicated_for ()
 
 /-- The stale history violates real-time order in any legal register explanation. -/
 theorem stale_not_linearizable : ¬ Linearizable register (none : Option Unit) staleHistory :=
-  Proofs.Servers.ObjectStore.stale_not_linearizable
+  stale_not_linearizable_for ()
 
 /-- The replicated model can exhibit behavior excluded by the strong model. -/
 theorem stale_not_strong : ¬ (strong Unit).Hists staleHistory :=

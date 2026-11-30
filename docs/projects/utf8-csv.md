@@ -1,7 +1,7 @@
 # UTF-8 CSV and TSV wire profiles
 
 `Silmaril.Formats.Csv.Utf8` extends the strict ASCII CSV codec with non-ASCII UTF-8 field data
-and a selectable field separator. Its default `Dialect.csv` uses the comma,
+and selectable field and record separators. Its default `Dialect.csv` uses the comma,
 double quotes, doubled quotes and CRLF from RFC 4180 §2. This preset expands
 §2's ASCII `TEXTDATA` and selects UTF-8 for the
 `text/csv` charset parameter described in §3. UTF-8 well-formedness follows
@@ -23,12 +23,18 @@ RFC 3629 §§3–4. [Strict ASCII CSV profile](rfc4180-csv.md) · [RFC 4180](htt
   sequences are rejected. A sequence cannot span a field or record boundary.
 - The codec preserves cell bytes without Unicode normalization. An initial
   UTF-8 BOM (`EF BB BF`) is kept as U+FEFF in the first field. [RFC 3629 §6](https://www.rfc-editor.org/rfc/rfc3629.html#section-6)
-- CRLF separates records outside quotes, with an optional final CRLF. Zero
-  bytes represent zero rows. A lone CRLF or a quoted empty field represents
-  one row containing one empty field. A trailing separator adds an empty field,
-  and ragged rows retain their distinct widths.
+- Set `recordEnding := .lf` on any UTF-8 dialect to read and write LF
+  records, for example `{ Dialect.tsv with recordEnding := .lf }`.
+  The LF mode rejects every unquoted CR, including CRLF and mixed
+  LF/CRLF records. The default CRLF mode rejects bare LF and bare CR
+  outside quotes. Both modes preserve quoted CR, LF and CRLF byte for byte.
+- Input may omit the final record terminator. Zero bytes represent zero
+  rows. A lone selected terminator or a quoted empty field represents one
+  row containing one empty field. A terminating line break adds no new row.
+  An additional line break represents an empty record. A trailing field
+  separator adds an empty field, and ragged rows retain their distinct widths.
 - Encoding validates the same field alphabet and UTF-8, quotes every field,
-  and ends each emitted row with CRLF. Zero-field rows are rejected.
+  and writes the selected terminator after every row. Zero-field rows are rejected.
 
 Pass the selected dialect as the final argument to `Utf8.decode` and
 `Utf8.encode`, or to `Typed.Utf8.decode` and `Typed.Utf8.encode` to work
@@ -46,21 +52,26 @@ print-after-parse for the supplied cell codecs, respectively.
 `decode_eq_ascii` and `encode_eq_ascii` cover the default CSV preset on
 ASCII input, including rejection. [Lexical laws](../../Silmaril/Formats/Csv/Utf8/Thms.lean) · [Typed laws](../../Silmaril/Formats/Csv/Typed/Utf8/Thms.lean)
 
-The selectable dialects cover one-byte separators with CRLF and doubled
-double quotes. LF-only record framing, alternative quote or escape policies,
-multi-byte delimiters, and dialect detection are outside this profile.
-Bounded reads, named-table wrappers and direct Arrow/Parquet adapters use
-the default CSV profile.
+`Internal.readRecordEnd_iff` checks the exact boundary bytes of either mode.
+`Typed.Utf8.Bounded.decode_ok_iff` gives the same ordered table as complete
+decoding on success within the row cap, for either framing mode.
+[Boundary law](../../Silmaril/Formats/Csv/Thms.lean) · [Bounded typed contract](typed-utf8-csv.md#opt-in-row-budgeted-decoding)
+
+The named-table wrappers and direct Arrow/Parquet adapters use default CSV.
+Alternative quote and escape policies, multi-byte field delimiters, and
+dialect detection are outside this profile.
 
 The independent fixture harness pins CPython 3.13.5
 (`6cb20a219a860eaf687b2d968b41c480c7461909`). It compares Lean and
 Python reader results and canonical writer bytes for the shared subset, using
-strict UTF-8, `newline=""`, doubled quotes, `QUOTE_ALL` and CRLF.
+strict UTF-8, `newline=""`, doubled quotes, `QUOTE_ALL` and the selected
+writer terminator. CPython's reader accepts CR, LF and CRLF as record
+boundaries even when given a specific `lineterminator`. The harness checks
+that the LF profile rejects mixed terminators and bare CR that CPython accepts.
 Malformed-byte fixtures are checked against Python's strict UTF-8 decoder
-and the Lean wire decoder. Lean guards cover the bare-CRLF empty-field
-convention, LF-only rejection, and separator validation. The CSV fixture
-harness also compares tab and semicolon fixtures with CPython.
-[CPython `_csv.c`](https://github.com/python/cpython/blob/6cb20a219a860eaf687b2d968b41c480c7461909/Modules/_csv.c) · [CSV and dialect fixtures](../../tests/formats/csv/fixtures.json)
+and the Lean wire decoder. Lean guards cover the single empty-field
+convention for a bare terminator, which CPython reads as a zero-field row.
+[CPython `_csv.c`](https://github.com/python/cpython/blob/6cb20a219a860eaf687b2d968b41c480c7461909/Modules/_csv.c) · [UTF-8 dialect fixtures](../../scripts/csv-utf8-oracle/fixtures.json) · [CSV regressions](../../tests/formats/csv/fixtures.json)
 
 ```sh
 lake build --wfail +Silmaril.Formats.Csv.Utf8.Tests +Silmaril.Formats.Csv.Typed.Utf8.Tests

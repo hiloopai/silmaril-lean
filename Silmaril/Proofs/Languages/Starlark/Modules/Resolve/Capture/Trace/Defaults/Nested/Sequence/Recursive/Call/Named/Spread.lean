@@ -44,18 +44,18 @@ private theorem append_success {program available state codes values reached}
 termination_by codes.length
 
 private theorem shape {positional : List Lowering.Expr} {keywords : List (String × Lowering.Expr)}
-    {star mapping : Option Lowering.Expr} {values : List Value} {spread : Option Value} {dict : Option Nat}
+    {star mapping : Option Lowering.Expr} {values : List Value} {spread : Option Value} {carrier : Option Value}
     (complete : values.length = (positional ++ keywords.map Prod.snd).length)
-    (present : spread.isSome = star.isSome) (mapped : dict.isSome = mapping.isSome) :
-    (Lowering.argumentShape positional keywords star mapping).collect (values ++ spread.toList ++ (dict.map Value.dict).toList) =
+    (present : spread.isSome = star.isSome) (mapped : carrier.isSome = mapping.isSome) :
+    (Lowering.argumentShape positional keywords star mapping).collect (values ++ spread.toList ++ carrier.toList) =
       ⟨values.take positional.length, (keywords.map Prod.fst).zip (values.drop positional.length),
-        spread, dict.map Value.dict⟩ := by
+        spread, carrier⟩ := by
   simp only [List.length_append, List.length_map] at complete
   have before : positional.length ≤ values.length := by omega
   have length : (values.drop positional.length).length = (keywords.map Prod.fst).length := by
     simp only [List.length_drop, List.length_map]
     omega
-  let tail := spread.toList ++ (dict.map Value.dict).toList
+  let tail := spread.toList ++ carrier.toList
   have named : (keywords.map Prod.fst).zip (values.drop positional.length ++ tail) =
       (keywords.map Prod.fst).zip (values.drop positional.length) := by
     simpa using (List.zip_append (l₁ := keywords.map Prod.fst) (r₁ := [])
@@ -66,7 +66,7 @@ private theorem shape {positional : List Lowering.Expr} {keywords : List (String
   change (Lowering.argumentShape positional keywords star mapping).collect (values ++ tail) = _
   simp only [Lowering.argumentShape, ArgumentShape.collect, List.take_append_of_le_length before,
     List.drop_append_of_le_length before, after, named]
-  cases star <;> cases spread <;> cases mapping <;> cases dict <;> simp_all [tail]
+  cases star <;> cases spread <;> cases mapping <;> cases carrier <;> simp_all [tail]
 
 private theorem spread_total (program : Program) (available : List DeclarationId)
     {block : LexicalBlock} (star : Option (Spread block)) (state : State) :
@@ -140,7 +140,7 @@ private theorem expand_total (positional : Nat) (keywords : List String) (values
     (state : State) :
     ∃ out, ExpandsActuals positional keywords state values out ∧
       Lowering.Expands ⟨values.explicit.take positional, keywords.zip (values.explicit.drop positional),
-        values.star, values.mapping.map Value.dict⟩ state out ∧ finishState out = state := by
+        values.star, values.mapping⟩ state out ∧ finishState out = state := by
   obtain ⟨out, mapping, mapped, kept⟩ := expand_mapping_total state values.mapping
   cases out with
   | error error final => exact ⟨_, .badMapping mapping, .mappingError mapped, kept⟩
@@ -175,20 +175,20 @@ theorem actuals_total (program : Program) (available : List DeclarationId) {bloc
         (append_error (append_success explicit starExec) (mapping.map Mapping.code).toList), retained⟩
     | ok spread middle =>
       have prior := append_success explicit starExec
-      obtain ⟨out, dict, mapExec, keptMap, present⟩ := mapping_total program available mapping middle
+      obtain ⟨out, mapped, mapExec, keptMap, present⟩ := mapping_total program available mapping middle
       have kept := keeps_after retained keptMap
       cases out with
       | error error final =>
-        exact ⟨_, .operandError (.mappingError source spliced dict), .operandError (append_success prior mapExec), kept⟩
-      | ok address final =>
+        exact ⟨_, .operandError (.mappingError source spliced mapped), .operandError (append_success prior mapExec), kept⟩
+      | ok carrier final =>
         have starPresent := shapeStar _ _ rfl
         have assembled : Many program available state
             (Lowering.argumentExprs codes keywords.codes (star.map Spread.code) (mapping.map Mapping.code))
-            (.ok (values ++ spread.toList ++ (address.map Value.dict).toList) final) :=
+            (.ok (values ++ spread.toList ++ carrier.toList) final) :=
           append_success prior mapExec
         obtain ⟨result, expanded, native, unchanged⟩ :=
-          expand_total codes.length (keywords.codes.map Prod.fst) ⟨values, spread, address⟩ final
-        refine ⟨result, .expanded (.ready source spliced dict) expanded, .expanded assembled ?_, unchanged.symm ▸ kept⟩
+          expand_total codes.length (keywords.codes.map Prod.fst) ⟨values, spread, carrier⟩ final
+        refine ⟨result, .expanded (.ready source spliced mapped) expanded, .expanded assembled ?_, unchanged.symm ▸ kept⟩
         rw [shape (length _ _ rfl) (by simpa using starPresent) (by simpa using present _ _ rfl)]
         exact native
 

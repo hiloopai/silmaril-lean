@@ -8,7 +8,8 @@ public import Silmaril.Formats.Csv.Typed.Utf8.Defs
 
 namespace Silmaril.Formats.Csv.Typed.Utf8.Bounded
 
-open Silmaril.Formats.Csv.Internal (readField comma cr lf)
+open Silmaril.Formats.Csv.Internal (readField readRecordEnd)
+open Silmaril.Formats.Csv.Utf8 (Dialect)
 open Silmaril.Formats.Csv.Typed.Internal (importRow)
 
 inductive Error where
@@ -18,43 +19,40 @@ inductive Error where
 
 namespace Internal
 
-/-- Parse fields of one logical record. Follow commas using the shared
-field reader and return at CRLF or at the end of the input. -/
-def readRawRow (wire : Bytes) : Option (Row × Bytes) := do
-  let field ← readField wire .utf8Bytes
+/-- Parse one logical record and return the suffix after its terminator. -/
+def readRawRow (wire : Bytes) (dialect : Dialect := .csv) : Option (Row × Bytes) := do
+  let field ← readField wire dialect.alphabet
   have _bound := field.rest_le
   match _h : field.rest with
   | [] => some ([field.field], [])
   | b :: bs =>
-    if b = comma then
-      let (rest, suffix) ← readRawRow bs
+    if b = dialect.separator then
+      let (rest, suffix) ← readRawRow bs dialect
       some (field.field :: rest, suffix)
-    else if b = cr then
-      match bs with
-      | c :: rest => if c = lf then some ([field.field], rest) else none
-      | [] => none
-    else none
+    else
+      let suffix ← readRecordEnd dialect.recordEnding b bs
+      some ([field.field], suffix.val)
 termination_by wire.length
 decreasing_by simp_all only [List.length_cons]; omega
 
 /-- Validate one unescaped UTF-8 row using the existing wire profile. -/
-def readRow (wire : Bytes) : Option (Row × Bytes) := do
-  let (row, rest) ← readRawRow wire
-  if Csv.Utf8.rowsOK [row] then some (row, rest) else none
+def readRow (wire : Bytes) (dialect : Dialect := .csv) : Option (Row × Bytes) := do
+  let (row, rest) ← readRawRow wire dialect
+  if Csv.Utf8.rowsOK [row] dialect then some (row, rest) else none
 
 variable {Kind : Type*} {Value : Kind → Type*}
 
 def readBody (schema : Schema Kind) (codecs : (kind : Kind) → CellCodec (Value kind)) :
-    Nat → Bytes → Except Error (Table schema Value)
-  | _, [] => .ok []
-  | 0, _ :: _ => .error .rowLimit
-  | remaining + 1, b :: bs =>
-    match readRow (b :: bs) with
+    Nat → Bytes → (dialect : Dialect := .csv) → Except Error (Table schema Value)
+  | _, [], _ => .ok []
+  | 0, _ :: _, _ => .error .rowLimit
+  | remaining + 1, b :: bs, dialect =>
+    match readRow (b :: bs) dialect with
     | none => .error (.csv .malformedWire)
     | some (raw, rest) =>
       match importRow schema codecs raw with
       | .error reason => .error (.csv reason)
-      | .ok row => (readBody schema codecs remaining rest).map (row :: ·)
+      | .ok row => (readBody schema codecs remaining rest dialect).map (row :: ·)
 
 end Internal
 
@@ -64,15 +62,16 @@ variable {Kind : Type*} {Value : Kind → Type*}
 rows. At the bound, a nonempty suffix gives `rowLimit` before parsing
 another record. A result table is returned only at the end of input. -/
 def decode (maxRows : Nat) (schema : Schema Kind)
-    (codecs : (kind : Kind) → CellCodec (Value kind)) (wire : Bytes) :
+    (codecs : (kind : Kind) → CellCodec (Value kind)) (wire : Bytes)
+    (dialect : Dialect := .csv) :
     Except Error (Table schema Value) :=
   match wire with
   | [] => .error (.csv .missingHeader)
   | b :: bs =>
-    match Internal.readRow (b :: bs) with
+    match Internal.readRow (b :: bs) dialect with
     | none => .error (.csv .malformedWire)
     | some (raw, rest) =>
-      if raw = header schema then Internal.readBody schema codecs maxRows rest
+      if raw = header schema then Internal.readBody schema codecs maxRows rest dialect
       else .error (.csv .headerMismatch)
 
 end Silmaril.Formats.Csv.Typed.Utf8.Bounded

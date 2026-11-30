@@ -117,23 +117,32 @@ theorem mapping_total (program : Program) (available : List DeclarationId)
     ∃ out, EvaluatesMapping block mapping state out ∧
       Lowering.EvaluatesManyWith program available (Lowering.coreClosureRuns program available) (fun _ => True)
         state (mapping.map Mapping.code).toList
-        (out.resume fun address reached => .ok (address.map Value.dict).toList reached) ∧
+        (out.resume fun value reached => .ok value.toList reached) ∧
       Body.Keeps state.heap.size state (finishState out) ∧
-      (∀ address reached, out = .ok address reached → address.isSome = mapping.isSome) := by
+      (∀ value reached, out = .ok value reached → value.isSome = mapping.isSome) := by
   cases mapping with
   | none => exact ⟨_, .absent _, .empty, ⟨rfl, fun _ _ _ h => h⟩, fun _ _ h => by cases h; rfl⟩
   | some mapping =>
-    let allocated := {state with heap := state.heap.push ⟨.dict [], false⟩}
-    have allocation : allocateDict [] state = .ok (.dict state.heap.size) allocated := rfl
-    obtain ⟨out, source, native, kept⟩ := entries_total program available mapping.related state.heap.size allocated
-    have keptAll := Body.keeps_trans (keeps_push state ⟨.dict [], false⟩) kept
-    cases out with
-    | error error reached =>
-      exact ⟨_, .dict allocation source, .headError (.dict allocation native), keptAll, fun _ _ h => nomatch h⟩
-    | ok marker reached =>
-      cases marker
-      exact ⟨_, .dict allocation source, .cons (.dict allocation native) .empty, keptAll,
-        fun _ _ h => by cases h; rfl⟩
+    cases mapping with
+    | operand related =>
+      obtain ⟨out, source, retained⟩ := Body.operand_total related state
+      have native := Body.evaluates_with program available (Lowering.coreClosureRuns program available) source
+      cases out with
+      | error error final => exact ⟨_, .operand source, .headError native, retained, fun _ _ h => nomatch h⟩
+      | ok value reached =>
+        exact ⟨_, .operand source, .cons native .empty, retained, fun _ _ h => by cases h; rfl⟩
+    | display display =>
+      let allocated := {state with heap := state.heap.push ⟨.dict [], false⟩}
+      have allocation : allocateDict [] state = .ok (.dict state.heap.size) allocated := rfl
+      obtain ⟨out, source, native, kept⟩ := entries_total program available display.related state.heap.size allocated
+      have keptAll := Body.keeps_trans (keeps_push state ⟨.dict [], false⟩) kept
+      cases out with
+      | error error reached =>
+        exact ⟨_, .dict allocation source, .headError (.dict allocation native), keptAll, fun _ _ h => nomatch h⟩
+      | ok marker reached =>
+        cases marker
+        exact ⟨_, .dict allocation source, .cons (.dict allocation native) .empty, keptAll,
+          fun _ _ h => by cases h; rfl⟩
 
 private theorem keyword_entries_total (entries : List Entry) : ∃ result, KeywordEntries entries result := by
   induction entries with
@@ -165,28 +174,33 @@ theorem project_state {α : Type} (state : State) (address : Nat) (project : Con
     cases kind : project cell.contents <;>
       simp only [projectCell, getCell, bind, EStateM.bind, stored, kind] <;> rfl
 
-theorem expand_mapping_total (state : State) (address : Option Nat) :
-    ∃ out, ExpandsMapping state address out ∧ expandStarStar (address.map Value.dict) state = out ∧
+theorem expand_mapping_total (state : State) (carrier : Option Value) :
+    ∃ out, ExpandsMapping state carrier out ∧ expandStarStar carrier state = out ∧
       finishState out = state := by
-  cases address with
+  cases carrier with
   | none => exact ⟨_, .absent, rfl, rfl⟩
-  | some address =>
-    cases read : dictEntries address state with
-    | error error reached =>
-      have same : reached = state := by
-        have unchanged : finishState (dictEntries address state) = state := project_state state address _
-        simpa only [read, finishState] using unchanged
-      subst reached
-      exact ⟨_, .readError read, by simp [expandStarStar, bind, EStateM.bind, read], rfl⟩
-    | ok entries reached =>
-      have same : reached = state := by
-        have unchanged : finishState (dictEntries address state) = state := project_state state address _
-        simpa only [read, finishState] using unchanged
-      subst reached
-      obtain ⟨result, ran⟩ := keyword_entries_total entries
-      refine ⟨fromExcept result state, .dict read ran, ?_, ?_⟩
-      · simp only [expandStarStar, Option.map_some, bind, EStateM.bind, read]
-        exact congrArg (fun values : Except Error Keywords => fromExcept values state) (keyword_entries_exact ran)
-      · cases result <;> rfl
+  | some value =>
+    cases value with
+    | dict address =>
+      cases read : dictEntries address state with
+      | error error reached =>
+        have same : reached = state := by
+          have unchanged : finishState (dictEntries address state) = state := project_state state address _
+          simpa only [read, finishState] using unchanged
+        subst reached
+        exact ⟨_, .readError read, by simp [expandStarStar, bind, EStateM.bind, read], rfl⟩
+      | ok entries reached =>
+        have same : reached = state := by
+          have unchanged : finishState (dictEntries address state) = state := project_state state address _
+          simpa only [read, finishState] using unchanged
+        subst reached
+        obtain ⟨result, ran⟩ := keyword_entries_total entries
+        refine ⟨fromExcept result state, .dict read ran, ?_, ?_⟩
+        · simp only [expandStarStar, bind, EStateM.bind, read]
+          exact congrArg (fun values : Except Error Keywords => fromExcept values state) (keyword_entries_exact ran)
+        · cases result <;> rfl
+    | scalar _ | list _ | tuple _ | function _ | builtin _ | string _ | range _ =>
+      exact ⟨_, .invalid (by intro _ impossible; cases impossible), rfl, rfl⟩
+
 
 end Silmaril.Proofs.Languages.Starlark.Modules.Resolve.Capture.Trace.Defaults.Nested.Sequence.Recursive.Call.Named

@@ -1,7 +1,7 @@
 # Checked bindings for the logical x86 step frontier
 
 `Silmaril.Logic.ACL2.X86Run.WithStep.Frontier.machineBindings` takes a total
-interpretation of 21 remaining declarations. It completes the original
+interpretation of 20 remaining declarations. It completes the original
 33-entry interpretation before supplying it to the existing step/run
 composition. The checked step body and the run's recursive admission are
 reused in the same admitted model.
@@ -17,6 +17,7 @@ reused in the same admitted model.
 | `X86ISA::ENABLE-PERIPHERALS` | 1 | Total persistent Boolean reader |
 | `X86ISA::FAULT` | 1 | Checked logical record read |
 | `X86ISA::HANDLE-EXCEPTIONS` | 1 | Total persistent Boolean reader |
+| `X86ISA::INHIBIT-INTERRUPTS-ONE-INSTRUCTION` | 1 | Total persistent Boolean reader with a NIL default |
 | `X86ISA::MS` | 1 | Checked logical record read |
 | `X86ISA::PREFIXES->ADR$INLINE` | 1 | Address-size field of the fixed-width object |
 | `X86ISA::PREFIXES->NUM$INLINE` | 1 | Count field of the fixed-width object |
@@ -54,9 +55,14 @@ total persistent XR path. Both return T for NIL and for encodings whose
 record repair discards the entry spine.
 [Boolean reader admission](acl2-x86-logical-schema.md#persistent-boolean-scalar-readers)
 
-`installed_exact` checks the twelve pairs in the table against the pinned
-step frontier. `remaining_entries_exact` lists the precise 21 pairs left
-after installing just these two readers on the 23-root APP-VIEW frontier.
+The interrupt-inhibition reader uses the same path with NIL as its
+fallback. Its unary binding agrees with the checked public body on all
+objects. The arity-two updater remains a separate supplied binding.
+[Interrupt-inhibition reader and setter](acl2-x86-logical-schema.md#interrupt-inhibition-reader-and-sparse-setter)
+
+`installed_exact` checks the thirteen pairs in the table against the pinned
+step frontier. `remaining_entries_exact` lists the precise 20 pairs left
+after installing the interrupt-inhibition reader on the 21-root frontier.
 `remaining_iff` relates the remaining arity declarations to the original
 manifest with the installed pairs removed. `extend_of_remaining` preserves
 the supplied interpretation of each remaining entry.
@@ -65,7 +71,7 @@ the supplied interpretation of each remaining entry.
 [Frontier theorems][thms]
 
 The step defining equation, the original recursive run equation, and the
-exported `X86-RUN-HALTED` sentence hold for any interpretation of the 21
+exported `X86-RUN-HALTED` sentence hold for any interpretation of the 20
 remaining entries in the same specialized model. Those entries include
 `X86ISA::GET-PREFIXES`, `X86ISA::!MS`, and dispatcher calls. Their
 semantics, execution and raw stobj correspondence are outside this slice.

@@ -39,7 +39,8 @@ theorem encode_eq_none_iff (rows : Rows) (dialect : Dialect := .csv) :
 theorem encode_of_decode {dialect : Dialect} {wire : Bytes} {rows : Rows}
     (h : decode wire dialect = some rows) :
     ∃ output, encode rows dialect = some output ∧ decode output dialect = some rows := by
-  have emitted : encode rows dialect = some (Internal.render rows dialect.separator) := by
+  have emitted : encode rows dialect =
+      some (Internal.render rows dialect.separator dialect.recordEnding) := by
     simp [encode, decode_rowsOK h]
   exact ⟨_, emitted, decode_encode emitted⟩
 

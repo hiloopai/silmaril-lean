@@ -11,7 +11,7 @@ public section
 
 namespace Silmaril.Proofs.Formats.Csv.Utf8
 
-open Silmaril.Formats.Csv (Bytes Field Row Rows)
+open Silmaril.Formats.Csv (Bytes Field Row Rows RecordEnding)
 open Silmaril.Formats.Csv.Internal
 open Silmaril.Formats.Csv.Utf8
 open Silmaril.Formats.Csv.Utf8.Internal (scan)
@@ -101,15 +101,18 @@ private theorem readRecords_ascii (input : Bytes) (ascii : Ascii input) :
           simp [separator, tail]
         · by_cases line : b = cr
           · cases bs with
-            | nil => simp [line, cr_ne_comma]
+            | nil => simp [line, cr_ne_comma, readRecordEnd]
             | cons c rest =>
               cases rest with
-              | nil => simp [line, cr_ne_comma]
+              | nil =>
+                by_cases hlf : c = lf <;> simp [line, cr_ne_comma, readRecordEnd, hlf]
               | cons d ds =>
                 have smaller : (d :: ds).length < n := by simp at bound ⊢; omega
                 have tail := ih _ smaller (d :: ds) (ascii_tail (ascii_tail suffix)) rfl
-                simp [line, cr_ne_comma, tail]
-          · simp [separator, line]
+                by_cases hlf : c = lf
+                · simp [line, cr_ne_comma, readRecordEnd, hlf, tail]
+                · simp [line, cr_ne_comma, readRecordEnd, hlf]
+          · simp [separator, readRecordEnd, line]
 
 private theorem scan_ascii (wire : Bytes) (ascii : Ascii wire) :
     scan wire = Silmaril.Formats.Csv.decode wire := by
@@ -187,6 +190,11 @@ private theorem cr_ne_separator (dialect : Dialect) : cr ≠ dialect.separator :
   simp only [Dialect.separatorOK, Bool.and_eq_true, bne_iff_ne] at h
   exact Ne.symm h.1.1.2
 
+private theorem lf_ne_separator (dialect : Dialect) : lf ≠ dialect.separator := by
+  have h := dialect.valid
+  simp only [Dialect.separatorOK, Bool.and_eq_true, bne_iff_ne] at h
+  exact Ne.symm h.1.2
+
 private theorem readPrintedField (dialect : Dialect) (field tail : Bytes)
     (ok : fieldOK field dialect = true)
     (boundary : tail.head? ≠ some quote) :
@@ -205,39 +213,47 @@ private theorem readPrintedField (dialect : Dialect) (field tail : Bytes)
 private theorem readRecords_renderRow (dialect : Dialect) {row : Row} {tail : Bytes} {later : Rows}
     (ok : row ≠ [] ∧ ∀ field ∈ row, fieldOK field dialect = true)
     (next : scan tail dialect = some later) :
-    readRecords (renderRow row dialect.separator ++ tail) dialect.alphabet = some (row, later) := by
+    readRecords (renderRow row dialect.separator dialect.recordEnding ++ tail)
+      dialect.alphabet dialect.recordEnding = some (row, later) := by
   induction row with
   | nil => exact (ok.1 rfl).elim
   | cons field fields ih =>
     have good : fieldOK field dialect = true := ok.2 field List.mem_cons_self
     cases fields with
     | nil =>
-      have boundary : (cr :: lf :: tail).head? ≠ some quote := by simp only [List.head?_cons]; decide
-      obtain ⟨⟨value, rest, _⟩, hp, hf, hr⟩ := readPrintedField dialect field (cr :: lf :: tail) good boundary
+      generalize mode : dialect.recordEnding = ending
+      have boundary : (ending.bytes ++ tail).head? ≠ some quote := by
+        cases ending <;> simp only [RecordEnding.bytes, List.cons_append, List.head?_cons] <;> decide
+      obtain ⟨⟨value, rest, _⟩, hp, hf, hr⟩ :=
+        readPrintedField dialect field (ending.bytes ++ tail) good boundary
       change value = field at hf
-      change rest = cr :: lf :: tail at hr
+      change rest = ending.bytes ++ tail at hr
       subst value rest
-      have shaped : renderRow [field] dialect.separator ++ tail =
-          quoteField field ++ cr :: lf :: tail := by
+      have shaped : renderRow [field] dialect.separator ending ++ tail =
+          quoteField field ++ (ending.bytes ++ tail) := by
         simp [renderRow, List.append_assoc]
       rw [shaped, readRecords.eq_def, hp, Dialect.alphabet_separator]
       cases tail with
       | nil =>
         have eq : later = [] := (Option.some.inj next).symm
         subst later
-        simp [cr_ne_separator]
+        cases ending with
+        | crlf => simp [RecordEnding.bytes, readRecordEnd, cr_ne_separator]
+        | lf => simp [RecordEnding.bytes, readRecordEnd, lf_ne_separator]
       | cons b bs =>
-        cases readTail : readRecords (b :: bs) dialect.alphabet with
-        | none => simp [scan, readTail] at next
+        cases readTail : readRecords (b :: bs) dialect.alphabet ending with
+        | none => simp [scan, mode, readTail] at next
         | some pair =>
           obtain ⟨row, rest⟩ := pair
-          have eq : row :: rest = later := by simpa [scan, readTail] using next
+          have eq : row :: rest = later := by simpa [scan, mode, readTail] using next
           subst later
-          simp [cr_ne_separator, readTail]
+          cases ending with
+          | crlf => simp [RecordEnding.bytes, readRecordEnd, cr_ne_separator, readTail]
+          | lf => simp [RecordEnding.bytes, readRecordEnd, lf_ne_separator, readTail]
     | cons f fs =>
       have all : f :: fs ≠ [] ∧ ∀ cell ∈ f :: fs, fieldOK cell dialect = true :=
         ⟨by simp, fun cell mem => ok.2 cell (List.mem_cons_of_mem _ mem)⟩
-      let suffix := renderRow (f :: fs) dialect.separator ++ tail
+      let suffix := renderRow (f :: fs) dialect.separator dialect.recordEnding ++ tail
       have boundary : (dialect.separator :: suffix).head? ≠ some quote := by
         simpa using separator_ne_quote dialect
       obtain ⟨⟨value, rest, _⟩, hp, hf, hr⟩ :=
@@ -245,14 +261,14 @@ private theorem readRecords_renderRow (dialect : Dialect) {row : Row} {tail : By
       change value = field at hf
       change rest = dialect.separator :: suffix at hr
       subst value rest
-      have shaped : renderRow (field :: f :: fs) dialect.separator ++ tail =
+      have shaped : renderRow (field :: f :: fs) dialect.separator dialect.recordEnding ++ tail =
           quoteField field ++ dialect.separator :: suffix := by
         simp [suffix, renderRow, List.append_assoc]
       rw [shaped, readRecords.eq_def, hp, Dialect.alphabet_separator]
       simp [suffix, ih all]
 
 private theorem scan_render (dialect : Dialect) (rows : Rows) (ok : rowsOK rows dialect = true) :
-    scan (render rows dialect.separator) dialect = some rows := by
+    scan (render rows dialect.separator dialect.recordEnding) dialect = some rows := by
   induction rows with
   | nil => simp only [render, List.flatMap_nil, scan]
   | cons row rows ih =>
@@ -260,11 +276,14 @@ private theorem scan_render (dialect : Dialect) (rows : Rows) (ok : rowsOK rows 
     have hrow := all row List.mem_cons_self
     have hrows := (rowsOK_iff _ dialect).mpr fun item mem => all item (List.mem_cons_of_mem _ mem)
     have scanned := readRecords_renderRow dialect hrow (ih hrows)
-    have nonempty : renderRow row dialect.separator ++ render rows dialect.separator ≠ [] := by
-      simp [Silmaril.Proofs.Formats.Csv.renderRow_ne_nil hrow.1 dialect.separator]
+    have nonempty : renderRow row dialect.separator dialect.recordEnding ++
+        render rows dialect.separator dialect.recordEnding ≠ [] := by
+      simp [Silmaril.Proofs.Formats.Csv.renderRow_ne_nil hrow.1 dialect.separator dialect.recordEnding]
     rw [render, List.flatMap_cons]
-    change scan (renderRow row dialect.separator ++ render rows dialect.separator) dialect = _
-    cases form : renderRow row dialect.separator ++ render rows dialect.separator with
+    change scan (renderRow row dialect.separator dialect.recordEnding ++
+      render rows dialect.separator dialect.recordEnding) dialect = _
+    cases form : renderRow row dialect.separator dialect.recordEnding ++
+        render rows dialect.separator dialect.recordEnding with
     | nil => exact (nonempty form).elim
     | cons b bs => simp [scan, form ▸ scanned]
 
@@ -273,7 +292,7 @@ theorem decode_encode {dialect : Dialect} {rows : Rows} {wire : Bytes}
   unfold encode at h
   split at h
   next ok =>
-    have eq : render rows dialect.separator = wire := Option.some.inj h
+    have eq : render rows dialect.separator dialect.recordEnding = wire := Option.some.inj h
     subst wire
     simp [decode, scan_render dialect rows ok, ok]
   next => cases h

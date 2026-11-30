@@ -70,14 +70,14 @@ private inductive StringState where
   | unicodeBrace
   | unicodeDigits (count value : Nat)
 
-private def finishString (rest : List Char) (width : Nat) : ScanStep :=
+private def finishString (kind : LiteralKind) (rest : List Char) (width : Nat) : ScanStep :=
   match rest with
   | c :: _ =>
     if isWordStart c then
       .error (.unsupported, width + prefixWidth isWordContinue rest 0,
         "string literal suffixes are outside the source profile")
-    else .ok (.literal .string, width)
-  | [] => .ok (.literal .string, width)
+    else .ok (.literal kind, width)
+  | [] => .ok (.literal kind, width)
 
 -- Validation counts source characters and leaves escape interpretation to consumers.
 private def stringStep : List Char → Nat → StringState → ScanStep
@@ -87,7 +87,7 @@ private def stringStep : List Char → Nat → StringState → ScanStep
     match state with
     | .body =>
       match c, rest with
-      | '"', _ => finishString rest next
+      | '"', _ => finishString .string rest next
       | '\\', _ => stringStep rest next .escape
       | '\r', '\n' :: _ => stringStep rest next .body
       | '\r', _ => .error (.invalidLexeme, next, "isolated carriage return in string literal")
@@ -119,12 +119,35 @@ private def stringStep : List Char → Nat → StringState → ScanStep
           else .error (.invalidLexeme, next, "too many digits in Unicode string escape")
         | none => .error (.invalidLexeme, next, "invalid Unicode string escape")
 
+private def hasClosingHashes : Nat → List Char → Bool
+  | 0, _ => true
+  | n + 1, '#' :: rest => hasClosingHashes n rest
+  | _, _ => false
+
+private def rawStringBody (hashes : Nat) : List Char → Nat → ScanStep
+  | [], width => .error (.invalidLexeme, width, "unterminated raw string literal")
+  | '"' :: rest, width =>
+    if hasClosingHashes hashes rest then
+      finishString .rawString (rest.drop hashes) (width + 1 + hashes)
+    else rawStringBody hashes rest (width + 1)
+  | '\r' :: '\n' :: rest, width => rawStringBody hashes rest (width + 2)
+  | '\r' :: _, width =>
+    .error (.invalidLexeme, width + 1, "isolated carriage return in raw string literal")
+  | _ :: rest, width => rawStringBody hashes rest (width + 1)
+
+private def rawStringStep (rest : List Char) : ScanStep :=
+  let hashes := prefixWidth (· == '#') rest 0
+  match rest.drop hashes with
+  | '"' :: body =>
+    if hashes ≤ 255 then rawStringBody hashes body (hashes + 1)
+    else .error (.invalidLexeme, hashes + 1, "raw string literals admit at most 255 opening hashes")
+  | _ => .error (.invalidLexeme, hashes, "expected a quote after raw string opening hashes")
+
 private def wordStep (first : Char) (rest : List Char) : ScanStep :=
   let width := prefixWidth isWordContinue rest 0
   let spelling := String.ofList (first :: rest.take width)
   match spelling, rest.drop width with
-  | "r", '#' :: '#' :: _ | "r", '#' :: '"' :: _ =>
-    .error (.unsupported, 2, "raw string literals are outside the source profile")
+  | "r", '"' :: _ | "r", '#' :: '"' :: _ | "r", '#' :: '#' :: _ => rawStringStep rest
   | "r", '#' :: c :: tail =>
     if isWordStart c then
       let nameWidth := prefixWidth isWordContinue tail 0
@@ -136,7 +159,7 @@ private def wordStep (first : Char) (rest : List Char) : ScanStep :=
       .error (.unsupported, 2, "non-ASCII identifiers are outside the source profile")
     else .error (.invalidLexeme, 1, "expected an identifier after r#")
   | "r", ['#'] => .error (.invalidLexeme, 1, "expected an identifier after r#")
-  | "r", '"' :: _ | "b", '"' :: _ | "br", '"' :: _ | "c", '"' :: _ | "cr", '"' :: _
+  | "b", '"' :: _ | "br", '"' :: _ | "c", '"' :: _ | "cr", '"' :: _
   | "br", '#' :: _ | "cr", '#' :: _ | "b", '\'' :: _ =>
     .error (.unsupported, width + 1, "prefixed literals are outside the source profile")
   | _, '#' :: _ | _, '"' :: _ | _, '\'' :: _ =>
@@ -230,15 +253,21 @@ decreasing_by simp [List.length_drop]; omega
 /-- Scan the Rust 2024 v1 source fragment, retaining exact spelling and UTF-8
 byte spans. This profile admits Rust whitespace, comments, ASCII words and raw
 identifiers, ordinary ASCII lifetimes, unsuffixed decimal integers (including
-digit separators), unsuffixed ordinary strings, punctuation, and physical
-delimiters. Strings admit direct Unicode and line breaks, quote and ASCII
-escapes, Unicode scalar escapes, and backslash-newline continuations. String
-spelling retains both quotes, all escapes, and CRLF from the original source.
-Isolated CR is rejected in strings (including continuation whitespace) and doc
-comments. Prefixed and suffixed strings, BOMs and shebangs are unsupported.
+digit separators), unsuffixed ordinary and raw strings, punctuation, and physical
+delimiters. Ordinary strings admit direct Unicode and line breaks, quote and ASCII
+escapes, Unicode scalar escapes, and backslash-newline continuations. Raw strings
+admit 0–255 opening hashes and close at the first quote followed by that many
+hashes. Extra closing hashes are scanned as subsequent input. Raw bodies admit
+Unicode and controls other than isolated CR, and backslashes are literal.
+String spelling retains quotes, raw hash markers, escapes, and original CRLF
+(Rust normalizes CRLF before tokenization). Isolated CR is rejected in strings
+(including continuation whitespace) and doc comments. String suffixes, byte
+and C string forms, BOMs and shebangs are unsupported. An adjacent ASCII word
+is diagnosed as a suffix. Non-ASCII token starts remain outside the source profile.
 
 The lexical reference is the pinned Rust 1.85.0 Reference on
 [strings](https://github.com/rust-lang/reference/blob/b05d56e8dfab65ac842b898ccdac5cd61c163556/src/tokens.md#string-literals)
+including [raw strings](https://github.com/rust-lang/reference/blob/b05d56e8dfab65ac842b898ccdac5cd61c163556/src/tokens.md#raw-string-literals),
 and [comments](https://github.com/rust-lang/reference/blob/b05d56e8dfab65ac842b898ccdac5cd61c163556/src/comments.md).
 -/
 public def lex (source : String) : Except Diagnostic RawStream :=
