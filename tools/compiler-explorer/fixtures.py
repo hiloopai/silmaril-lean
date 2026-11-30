@@ -1109,7 +1109,7 @@ def compact_manifests() -> list[dict]:
     fixture = "CompilesToExamples.CompactLayout"
     variables = {"fixture": fixture}
     stages = cx.frontend_stages(family, variables)
-    layout.update(id="compact/layout/member",
+    layout.update(id="compact/layout/member", problem_form="judgment",
                   stages=stages,
                   lean={"family": family, "vars": variables, "modules": [fixture + ".Checks"],
                         "bindings": list(cx.model_bindings(family, variables).items()),

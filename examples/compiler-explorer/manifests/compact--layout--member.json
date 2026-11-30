@@ -107,6 +107,7 @@
       "statement": "CompilesToExamples.CompactLayout.memberArtifact CompilesToExamples.CompactLayout.ail = .ok (CompilesToExamples.CompactLayout.memberText, CompilesToExamples.CompactLayout.originsText)"
     }
   ],
+  "problem_form": "judgment",
   "schema": "silmaril.compiler-explorer.problem/1",
   "stages": [
     {

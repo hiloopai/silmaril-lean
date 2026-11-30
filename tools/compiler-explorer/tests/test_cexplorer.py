@@ -87,6 +87,7 @@ class Ingest(Base):
     def test_layout_projection_requires_exact_model_binding_and_statement(self):
         path = MANIFESTS / "compact--layout--member.json"
         cx.ingest_manifest(self.db, path)
+        self.assertEqual(cx.problem_view(self.db, "compact/layout/member")["extra"]["problem_form"], "judgment")
         self.assertEqual(self.statuses("compact/layout/member"),
                          {"layout_projection": "unchecked", "core_elaboration": "unchecked"})
         manifest = json.loads(path.read_bytes())
