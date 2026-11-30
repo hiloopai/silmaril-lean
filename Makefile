@@ -51,6 +51,7 @@ CHECK_TARGETS += PeggyEquationalTests
 CHECK_TARGETS += PEGRulesTests
 CHECK_TARGETS += PEGCanonicalWhileTests
 CHECK_TARGETS += DatetimeFalsehoodClockTests
+CHECK_TARGETS += +Silmaril.Numeric.JoffeTimeOfDay.Tests
 
 # Files Lake never reads. Source gates and standalone tool checks are separate.
 SCOPE_EXCLUDE := 'docs/**' '**/*.md' 'scripts/**' 'apps/**' 'problems/**' 'specs/wasm/**' \
