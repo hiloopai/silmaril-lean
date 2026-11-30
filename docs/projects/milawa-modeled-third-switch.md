@@ -74,7 +74,11 @@ omission, COMMUTE-OR and REFLEXIVITY controls at their original boundaries.
 Generate the exact external ACL2 tree and audit with the pinned #6137 recipe.
 Build the opt-in executable before timing. The native run starts at the proved
 seed and reads no saved intermediate history or model. The written final
-fingerprints are diagnostics. [Pinned reconstruction commands][reference]
+fingerprints are diagnostics. The guard leaves time for the previous 45-minute
+modeled prefix and the new Level 3 graph workload, which includes two inputs
+that took over three minutes each in the pinned range benchmark. The single
+Lean worker fits the address-space guard during startup. [Pinned reconstruction
+commands][reference] · [Level 3 range measurements][ranges]
 
 ```sh
 milawa=/path/to/books/projects/milawa
@@ -91,6 +95,7 @@ python3 -I tools/milawa/check_level2.py --milawa-dir "$milawa"
 python3 -I tools/milawa/check_level3.py "$milawa"
 python3 -I tools/milawa/check_level4.py "$milawa" "$audit"
 (
+  export LEAN_NUM_THREADS=1
   ulimit -c 0
   ulimit -v 16777216
   /usr/bin/time -v timeout --signal=TERM --kill-after=15s 120m \
@@ -104,6 +109,7 @@ python3 -I tools/milawa/check_level4.py "$milawa" "$audit"
 [level4-parent]: https://github.com/hiloopai/silmaril-lean/pull/6241
 [reference]: https://github.com/hiloopai/silmaril-lean/blob/f883fd8e16b011524e6e91ab3aee3a1c7a7d15f6/docs/projects/milawa-level4-switch.md
 [policy]: milawa-lean-third-switch.md
+[ranges]: milawa-lean-level4-prefix.md#replay
 [driver]: ../../tools/milawa/ModelPrefix.lean
 [admission]: ../../opt-in/milawa/Silmaril/Logic/Milawa/Admission/Thms.lean
 [second]: ../../opt-in/milawa/Silmaril/Logic/Milawa/SecondSwitch/Thms.lean
