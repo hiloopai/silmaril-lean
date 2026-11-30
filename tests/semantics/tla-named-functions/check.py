@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check the pinned memory sources and parsed INSTANCE operator substitutions."""
+"""Check the pinned memory sources and parsed INSTANCE substitutions."""
 
 import argparse
 import os
@@ -62,7 +62,7 @@ def stage_operator_cases(directory):
 def check_sany(staging, work):
     classes = staging["build_sany"](work)
     cases = [(name, expected) for name, _, _, expected in OPERATOR_CASES]
-    cases.extend((name, None) for name in ["Memory", "WriteThroughCache"])
+    cases.extend((name, None) for name in ["Memory", "MemoryHost", "WriteThroughCache"])
     for name, expected in cases:
         result = subprocess.run(
             ["java", "-cp", classes, "tla2sany.SANY", "-error-codes", f"{name}.tla"],
@@ -87,9 +87,12 @@ def main():
         raise RuntimeError("review the vmem bridge after the parser fixture revision changes")
     subprocess.run(
         [lake, "build", "--wfail", "+Silmaril.Logic.Temporal.TLA.Surface.Parser.Defs",
+         "+Silmaril.Logic.Temporal.TLA.Resolution.Instances.Defs",
          "+Silmaril.Logic.Temporal.TLA.DataElab.Assumptions.Defs",
          "+Silmaril.Logic.Temporal.TLA.DataElab.NamedFunctions.Examples",
-         "+Silmaril.Logic.Temporal.TLA.DataElab.NamedFunctions.Source.Thms"],
+         "+Silmaril.Logic.Temporal.TLA.DataElab.NamedFunctions.Source.Thms",
+         "+Silmaril.Logic.Temporal.TLA.DataElab.Collections.Tagged",
+         "+Silmaril.Logic.Temporal.TLA.DataElab.Temporal.Thms"],
         cwd=ROOT,
         check=True,
     )
@@ -101,12 +104,20 @@ def main():
         for name, sha256 in {**MEMORY, "WriteThroughCache": SHA256}.items():
             source = Path(SOURCE).with_name(f"{name}.tla")
             staging["download"](f"{staging['RAW']}/{source}", directory / source.name, sha256)
+        (directory / "MemoryHost.tla").write_bytes((HERE / "MemoryHost.tla").read_bytes())
         stage_operator_cases(directory)
         subprocess.run(
             [lake, "env", "lean", "-DautoImplicit=false", "-DwarningAsError=true", "--run",
              str(HERE / "WriteThroughCache.lean"), str(directory), REVISION,
              *(arg for name, _, expected, _ in OPERATOR_CASES for arg in (name, expected))],
             cwd=ROOT,
+            check=True,
+        )
+        subprocess.run(
+            [lake, "env", "lean", "-DautoImplicit=false", "-DwarningAsError=true",
+             str(HERE / "TemporalReplay.lean")],
+            cwd=ROOT,
+            env={**os.environ, "SILMARIL_TLA_MEMORY_FIXTURES": str(directory)},
             check=True,
         )
         if args.sany:

@@ -247,15 +247,6 @@ private def checkIntact (dir : System.FilePath) (source : Surface.Module) (index
   let memorySpec := BindingId.declared ⟨sourceId "Memory", [.unit 1]⟩
   unless (memoryLevels.operatorAt memorySpec).any (·.result.floor == .temporal) do
     throw (IO.userError "expected temporal Memory.Spec from intact instance replay")
-  let probe ← fromResult (Surface.Parser.parseModule
-    "---- MODULE MemoryHost ----\nEXTENDS MemoryInterface\nLM == INSTANCE Memory\n====")
-  let probeRegistry ← fromResult (resolveWith profile
-    (("MemoryHost", .parsed probe (memoryImports ++ instanceImports)) :: graph) "MemoryHost")
-  let .error ⟨instanceSite, .instanceReplay home (.unsupported .instanceImplicitBinding)⟩ :=
-      Levels.check probeRegistry
-    | throw (IO.userError "expected INSTANCE Memory replay to stop at the flexible temporal binder")
-  unless instanceSite == ⟨"MemoryHost", [.unit 0]⟩ && home == ⟨sourceId "Memory", [.unit 1, .body]⟩ do
-    throw (IO.userError s!"unexpected Memory replay boundary: {reprStr (instanceSite, home)}")
   let .error ⟨blocker, .unsupported .operatorParameter⟩ := Levels.check intact
     | throw (IO.userError "expected full levels to reach the parsed Sequences blocker")
   unless blocker == ⟨Sequences.sequencesId, [.unit 8, .parameter 1]⟩ do

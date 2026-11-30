@@ -48,8 +48,35 @@ prime whose expanded operand reads `@` from an enclosing EXCEPT reports
 Unsupported syntax and expansion exhaustion report source sites. An expanded
 term needs a mathematical value interpretation, including the caller's
 ID-keyed external primitives. Direct selection of a generated member,
-general operator-valued WITH, modal substitution, recursion, theorem
-substitution and source proof verification remain outside this profile.
+general operator-valued WITH, recursion, theorem substitution and source
+proof verification remain outside this profile.
+
+## Temporal formulas
+
+`DataElab.Temporal.lowerFormula` checks the resolved registry and follows
+module-level INSTANCE calls from a nullary source definition. Replay takes
+data expressions as instance and operator actuals. It uses the level
+annotations for the current instance path, with parameter levels supplied
+by the caller. Each WITH replacement uses its captured host frame.
+
+An existential `\EE` in a home definition introduces a lexical flexible
+coordinate. Substituted reads retain the coordinate they had in the caller,
+including reads under prime and same-spelled binders from different modules.
+The resulting formula uses the existing stutter-equivalent projection
+semantics. Flexible universal quantification, ENABLED and fairness remain
+outside definition replay. Modal arguments and LET expansion of modal
+operators also remain outside the temporal selector.
+[Temporal quantifiers](tla-data-temporal.md) ·
+[Level replay profile](tla-module-instantiation.md#scope-and-checks)
+
+The pinned source test follows `MemoryHost.LM!Spec` and selects the original
+`IInit` conjunct of `InternalMemory.ISpec` under the three original hidden
+coordinates. A behavior equation covers that slice, and independent parsed
+controls check same-spelled binders, a primed replacement and rejection of
+universal hiding and bare actions. Full `Memory.Spec` stops at
+`MemoryInterface.MReq`'s infix `\union`.
+[Pinned boundary](tla-named-functions.md#whole-module-limits) ·
+[Behavior equations](../../tests/semantics/tla-named-functions/TemporalReplay.lean)
 
 ## Verification
 

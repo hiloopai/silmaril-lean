@@ -115,7 +115,9 @@ including named, symbolic and lambda actuals. The level pass has no fallback
 level for these cases. Nested modules, recursive and function-definition units,
 proof steps, named theorems and assumptions, guarantees
 and action composition remain outside the syntax profile. The separate
-[INSTANCE profile](tla-module-instantiation.md) excludes flexible quantifiers and rejects fairness during replay. Proof-free
+[INSTANCE profile](tla-module-instantiation.md) checks flexible existential bodies
+under replay and retains their levels at the original sites for each instance
+path. Flexible universal quantification and fairness stay outside replay. Proof-free
 statement intake supplies only a level annotation. Terms are classified by level without
 checking value domains or mathematical truth.
 
