@@ -675,10 +675,13 @@ python3 -I tools/compiler-explorer/fixtures.py manifests|rows             # dete
 
 ## Kernel replay driver
 
-`replay.sh` keeps the nine evidence targets and their descendants, discovers that
-set once, then runs each selected module in an isolated process with at most four
-workers (`LEAN_REPLAY_JOBS=1` selects serial execution). A discovery failure, empty
-selection, missing module, kernel error, timeout or signalled worker fails the check.
+`replay.sh` discovers the registered evidence targets and their descendants once.
+The targets include the Compact C projection and activation proof modules, their
+public theorem header, and the checked extraction and Core agreement examples.
+The script runs each selected module in an isolated process with at most four
+workers by default (`LEAN_REPLAY_JOBS=1` selects serial execution). A discovery
+failure, empty selection, missing module, kernel error, timeout or signalled worker
+fails the check.
 
 The executable-only `tools/compiler-explorer/Replay.lean` calls the pinned
 [LeanChecker.replayFromImports](https://github.com/leanprover/lean4/blob/67dafde474fbaf278d6d7f822068549bf6e532fa/src/LeanChecker.lean#L17)
@@ -695,8 +698,10 @@ paths once; workers call the same kernel operation without repeating discovery.
 Separate processes also avoid the pinned multi-target CLI crash observed in CI.
 `tests/test_replay.py` compares stock and driver selection and outcomes on positive,
 unknown, corrupt and malformed-proof fixtures, including the normal-mode import
-boundary. Scheduler tests cover bounded concurrency, discovery failure and worker
-failure/signals. Run the equivalence checks with the pinned toolchain:
+boundary. The scheduler tests in `tests/test_cexplorer.py` check that every
+registered target starts and finishes exactly once in the mock, including when
+one worker fails. They also cover bounded concurrency, discovery failure and
+worker signals. Run the equivalence checks with the pinned toolchain:
 
 ```sh
 lake env python3 -I tools/compiler-explorer/tests/test_replay.py

@@ -972,7 +972,36 @@ class Server(Base):
 class ReplayTests(unittest.TestCase):
     """Exercise scheduling and failure propagation without substituting for kernel replay."""
 
-    EXPECTED_REPLAY_ROOTS = 24
+    # The fake discovery echoes the requested targets. Keep this fixture independent
+    # of replay.sh so that a dropped, substituted or duplicated target fails the test.
+    expected_targets = (
+        "CompilesToExamples.Explorer.C2C.Runs",
+        "CompilesToExamples.Explorer.C2C.Elaborates",
+        "CompilesToExamples.Straight.Proofs.Elaborates",
+        "CompilesToExamples.Branch.Proofs.Elaborates",
+        "Silmaril.Proofs.Compiler.CompilesTo.Sim.Compose",
+        "Silmaril.Proofs.Compiler.Explorer.Basic",
+        "Silmaril.Proofs.Compiler.Explorer.Det",
+        "Silmaril.Compiler.Explorer.Decompiled.Thms",
+        "Silmaril.Proofs.Project.Shapes.CompilesTo.Explorer",
+        "CompilesToExamples.Explorer.Builds",
+        "CompilesToExamples.Explorer.Code",
+        "CompilesToExamples.Explorer.Decompiled",
+        "CompilesToExamples.Explorer.Rows",
+        "Silmaril.Proofs.Project.Shapes.CompilesTo.Translate",
+        "Silmaril.Project.Shapes.C.Additive.Thms",
+        "Silmaril.Proofs.Compiler.Explorer.Text",
+        "Silmaril.Compiler.Explorer.Text.Thms",
+        "CompilesToExamples.Explorer.TypeError",
+        # Compact C projection and activation proofs, the public header, and the
+        # checked extraction and Core agreement examples added by PR #1238.
+        "Silmaril.Proofs.Compiler.C.Compact",
+        "Silmaril.Proofs.Compiler.C.CompactBody",
+        "Silmaril.Compiler.C.Compact.Thms",
+        "CompilesToExamples.Explorer.Compact.Checks",
+        "CompilesToExamples.Explorer.Compact.Core",
+        "CompilesToExamples.CompactLayout.Checks",
+    )
 
     def run_replay(self, jobs="4", fail=""):
         with tempfile.TemporaryDirectory() as tmp:
@@ -1019,17 +1048,8 @@ sys.exit(1 if module == os.environ["REPLAY_FAIL"] else 0)
                 else:
                     stops.append(module)
                     active -= 1
-            self.assertEqual(len(starts), self.EXPECTED_REPLAY_ROOTS)
-            self.assertEqual(len(set(starts)), self.EXPECTED_REPLAY_ROOTS)
-            self.assertTrue({
-                "Silmaril.Proofs.Compiler.C.Compact",
-                "Silmaril.Proofs.Compiler.C.CompactBody",
-                "Silmaril.Compiler.C.Compact.Thms",
-                "CompilesToExamples.Explorer.Compact.Checks",
-                "CompilesToExamples.Explorer.Compact.Core",
-                "CompilesToExamples.CompactLayout.Checks",
-            }.issubset(starts))
-            self.assertCountEqual(starts, stops)
+            self.assertCountEqual(starts, self.expected_targets)
+            self.assertCountEqual(stops, self.expected_targets)
             self.assertEqual(active, 0)
             self.assertLessEqual(peak, int(jobs))
             if jobs == "4":
@@ -1040,8 +1060,9 @@ sys.exit(1 if module == os.environ["REPLAY_FAIL"] else 0)
         result, lines = self.run_replay(fail=failed)
         self.assertNotEqual(result.returncode, 0)
         self.assertNotIn(f"kernel replay {failed}:", result.stdout)
-        self.assertIn(f"stop {failed}", lines)
-        self.assertEqual(sum(line.startswith("stop ") for line in lines), self.EXPECTED_REPLAY_ROOTS)
+        self.assertCountEqual(lines, [f"{event} {module}"
+                                      for event in ("start", "stop")
+                                      for module in self.expected_targets])
 
     def test_replay_rejects_invalid_concurrency(self):
         for jobs in ("0", "-1", "oops"):
