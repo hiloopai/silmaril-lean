@@ -934,6 +934,34 @@ class Server(Base):
 class ReplayTests(unittest.TestCase):
     """Exercise scheduling and failure propagation without substituting for kernel replay."""
 
+    # The explorer's evidence roots, including the five compact C roots from #1238.
+    # Keep this list independent of replay.sh so a dropped root fails the test.
+    expected_modules = (
+        "CompilesToExamples.Explorer.C2C.Runs",
+        "CompilesToExamples.Explorer.C2C.Elaborates",
+        "CompilesToExamples.Straight.Proofs.Elaborates",
+        "CompilesToExamples.Branch.Proofs.Elaborates",
+        "Silmaril.Proofs.Compiler.CompilesTo.Sim.Compose",
+        "Silmaril.Proofs.Compiler.Explorer.Basic",
+        "Silmaril.Proofs.Compiler.Explorer.Det",
+        "Silmaril.Compiler.Explorer.Decompiled.Thms",
+        "Silmaril.Proofs.Project.Shapes.CompilesTo.Explorer",
+        "CompilesToExamples.Explorer.Builds",
+        "CompilesToExamples.Explorer.Code",
+        "CompilesToExamples.Explorer.Decompiled",
+        "CompilesToExamples.Explorer.Rows",
+        "Silmaril.Proofs.Project.Shapes.CompilesTo.Translate",
+        "Silmaril.Project.Shapes.C.Additive.Thms",
+        "Silmaril.Proofs.Compiler.Explorer.Text",
+        "Silmaril.Compiler.Explorer.Text.Thms",
+        "CompilesToExamples.Explorer.TypeError",
+        "Silmaril.Proofs.Compiler.C.Compact",
+        "Silmaril.Proofs.Compiler.C.CompactBody",
+        "Silmaril.Compiler.C.Compact.Thms",
+        "CompilesToExamples.Explorer.Compact.Checks",
+        "CompilesToExamples.Explorer.Compact.Core",
+    )
+
     def run_replay(self, jobs="4", fail=""):
         with tempfile.TemporaryDirectory() as tmp:
             tmp = pathlib.Path(tmp)
@@ -952,7 +980,8 @@ os.write(fd, ("start " + module + "\\n").encode())
 time.sleep(0.05)
 os.write(fd, ("stop " + module + "\\n").encode())
 if os.environ["REPLAY_FAIL"] == "signal": os.kill(os.getpid(), signal.SIGTERM)
-sys.exit(1 if module == os.environ["REPLAY_FAIL"] else 0)
+if module == os.environ["REPLAY_FAIL"]: sys.exit(1)
+print("leanchecker " + module + ": ok")
 """)
             lake.chmod(0o755)
             log = tmp / "log"
@@ -979,8 +1008,8 @@ sys.exit(1 if module == os.environ["REPLAY_FAIL"] else 0)
                 else:
                     stops.append(module)
                     active -= 1
-            self.assertEqual(len(set(starts)), 18)
-            self.assertCountEqual(starts, stops)
+            self.assertCountEqual(starts, self.expected_modules)
+            self.assertCountEqual(stops, self.expected_modules)
             self.assertEqual(active, 0)
             self.assertLessEqual(peak, int(jobs))
             if jobs == "4":
@@ -990,8 +1019,15 @@ sys.exit(1 if module == os.environ["REPLAY_FAIL"] else 0)
         failed = "Silmaril.Proofs.Compiler.Explorer.Basic"
         result, lines = self.run_replay(fail=failed)
         self.assertNotEqual(result.returncode, 0)
-        self.assertNotIn("leanchecker " + failed + ": ok", result.stdout)
-        self.assertEqual(sum(line.startswith("stop ") for line in lines), 18)
+        self.assertCountEqual(
+            [line for line in result.stdout.splitlines() if line.startswith("leanchecker ")],
+            [f"leanchecker {module}: ok" for module in self.expected_modules if module != failed],
+        )
+        self.assertCountEqual(lines, [
+            f"{event} {module}"
+            for event in ("start", "stop")
+            for module in self.expected_modules
+        ])
 
     def test_replay_rejects_invalid_concurrency(self):
         for jobs in ("0", "-1", "oops"):
