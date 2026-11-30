@@ -1,9 +1,9 @@
 module
 
-public import Silmaril.Science.Geodesy.Defs
-import Silmaril.Proofs.Science.Geodesy.Projection
-import Silmaril.Proofs.Science.Geodesy.Charts
-import Silmaril.Proofs.Science.Geodesy.Cells
+public import Silmaril.Science.Geodesy.S2.Defs
+import Silmaril.Proofs.Science.Geodesy.S2.Projection
+import Silmaril.Proofs.Science.Geodesy.S2.Charts
+import Silmaril.Proofs.Science.Geodesy.S2.Cells
 
 /-! # Quadratic projection, face seams, and certified S2 chord radius -/
 

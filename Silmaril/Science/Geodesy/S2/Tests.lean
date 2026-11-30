@@ -1,6 +1,6 @@
 module
 
-import Silmaril.Science.Geodesy.Thms
+import Silmaril.Science.Geodesy.S2.Thms
 import Mathlib.Tactic.NormNum
 
 /-! Exact fixtures for the quadratic projection, face orientations, and closed cell boundaries. -/

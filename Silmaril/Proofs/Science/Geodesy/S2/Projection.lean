@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.Science.Geodesy.Defs
+public import Silmaril.Science.Geodesy.S2.Defs
 import Mathlib.Tactic.Linarith
 
 /-! Algebra of the exact quadratic projection. -/

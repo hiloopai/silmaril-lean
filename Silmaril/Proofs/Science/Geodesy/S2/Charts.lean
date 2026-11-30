@@ -1,8 +1,8 @@
 module
 
-public import Silmaril.Science.Geodesy.Defs
+public import Silmaril.Science.Geodesy.S2.Defs
 import Silmaril.Prelude.Geometry3.Thms
-import Silmaril.Proofs.Science.Geodesy.Projection
+import Silmaril.Proofs.Science.Geodesy.S2.Projection
 import Mathlib.Tactic.FieldSimp
 import Mathlib.Tactic.FinCases
 import Mathlib.Tactic.Linarith

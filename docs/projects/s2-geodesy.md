@@ -1,6 +1,6 @@
 # Exact-real S2 quadratic cells
 
-Import `Silmaril.Science.Geodesy.Thms` and open `Silmaril.Science.Geodesy.S2`.
+Import `Silmaril.Science.Geodesy.S2.Thms` and open `Silmaril.Science.Geodesy.S2`.
 The model describes the charts and closed cell footprints of S2 Geometry
 v0.13.1 with exact real numbers. Cartesian points and Euclidean distance use
 Silmaril's existing `Prelude.Geometry3` API.
@@ -73,7 +73,8 @@ existing Prelude and Mathlib pins.
 ## Checks
 
 ```sh
-lake build --wfail +Silmaril.Science.Geodesy.Thms +Silmaril.Science.Geodesy.Tests
+lake build --wfail +Silmaril.Science.Geodesy.S2.Thms +Silmaril.Science.Geodesy.S2.Tests
+make check CHECK_TARGETS='+Silmaril.Science.Geodesy.S2.Thms +Silmaril.Science.Geodesy.S2.Tests'
 ```
 
 The fixtures exercise both quadratic branches, all six orientations,
