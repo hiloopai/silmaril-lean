@@ -34,7 +34,7 @@
 | Relational foundations | Typed tables and catalogs, aligned row/column round trips, materialized and finite stream query observations, and refinement with explicit or catastrophic undefined behaviour | [Relational handoff](relational.md) |
 | Table and database query institutions | Boolean row-existence queries, typed schema reindexing, table selection and singleton databases, and a bridge to checked SQLite point reads | [Query institutions](relational-query-institutions.md) |
 | Arrow and Parquet | Coverage matrix for proposed format profiles, with existing table, byte and compression foundations | [Coverage matrix](arrow-parquet-coverage.md) |
-| Datetime interoperability | Civil dates, nominal ticks, clock and zone boundaries, and checked composition with Parquet TIMESTAMP | [Datetime contract](datetime-architecture.md) |
+| Datetime interoperability | Civil dates, nominal ticks, clock and zone boundaries, and checked composition with Parquet TIMESTAMP | [Datetime contract](datetime-architecture.md) · [Time falsehoods ledger](datetime-falsehoods.md) |
 | W3C Date and Time Formats | All six granularities of the 1998 W3C Note, lossless text and exact Gregorian and nominal UTC projections | [W3C datetime](w3c-datetime.md) |
 | Operational institutions | Labelled step institutions and proved simulations for general, register, stack, and Wasm-style machines, with public x86 and Wasm Core adapters | [Operational transition institutions](operational-institutions.md) |
 | HTTP | RFC 9110 semantics and RFC 9112 HTTP/1.1 parsing and framing; RFC 9113 HTTP/2 frames, settings, flow control, stream states and field validity; RFC 7541 HPACK; the roadmap to full HTTP (HTTP/3, caching, cross-version and security properties) | [HTTP](http.md) |
