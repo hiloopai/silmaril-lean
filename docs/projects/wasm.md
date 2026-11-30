@@ -145,9 +145,9 @@ for the entire toolchain. The linked ledgers give the precise domains and open g
 | Evidence on `main` | What is proved | What it does not establish |
 | --- | --- | --- |
 | [REF and IR byte reading](../../Silmaril/Wasi/Component/Accept/Ref/Bridge/Thms.lean), #709 (`532414bea`) | `bytesOf?_toRefVal`: the reference machine (REF) and the component IR read the same bytes from a converted value. | Agreement of acceptance languages or machine runs. |
-| [Direct kernel memory run](../../Silmaril/Wasi/Component/Accept/Ref/Examples.lean), #707 (`bc74e4a5f`) | `hi_mem_direct`: the kernel evaluates a direct `ByteArray` run for the concrete `"hi!"` fixture. With the fixed `accept: func(list<u8>)` logging host, `core3 neverFail`, and the deterministic component choice profile `first.prof`, invoking `run` proves membership in `bytesSystemUntyped`. | This does not transfer a `KMem` evaluation, prove general acceptance, or establish equivalence of memory engines. |
+| [Direct kernel memory run](../../Silmaril/Wasi/Component/Accept/Ref/Examples.lean), #707 (`bc74e4a5f`) | `hi_mem_direct` uses the direct `ByteArray` evaluator `acceptRun` with fuel `4000` to witness one accepting run for `"hi!"`. It uses the fixed `accept: func(list<u8>)` logging host, `core3 neverFail`, and `first.prof`. The conclusion is membership in the untyped `bytesSystemUntyped` (`Accepted`). | Default typed acceptance (`bytesSystem` / `AcceptedTyped`), uniqueness, all-outcomes agreement, termination of all runs, or equivalence of memory engines. |
 | [Policy-parametric REF acceptance](../../Silmaril/Wasi/Component/Accept/Ref/Thms.lean), #802 (`feb9e3ce8`) | A successful finite `acceptRunWith` that records the bytes is sound for its `EnvPolicy` and the oracle's profile. For bytes that `decodeValid` accepts, the default system uses the typed policy and is contained in the untyped system. The linked host supplies `accept: func(list<u8>)`; no host waitable is ready. | Completeness of finite search, equality with the untyped language, or equivalence with the IR or arbitrary typed hosts. |
-| [Named decoder and start bridge](component-tests.md), #1020 (`568ec9b0c`) | `MultiX.startAdequacyFrag` discharges `Task.startAdequacyFrag` on `MultiImpFrag`: for the stated valid named reading, an IR ready instantiation and first-export play imply the REF outcome and ordered host log. The IR uses `profile neverFail`; REF uses `first.prof` with the logging host for the fixed `f: func(x: u32)` import. `starts_ref_of_ir'` gives the concrete `get` result `42` and log. | `Task.startAdequacyChecked` for every binary that passes the root checks. The parameter-name counterexample rules out the unguarded claim. |
+| [Decoder and start bridges](component-tests.md), #1020 (`568ec9b0c`) | `DecoderBridge.startAdequacyFrag` proves `Task.startAdequacyFrag` on `MultiImpFrag` using the unnamed `Binary.parseComponent`. `DecoderBridge.startAdequacyNamed_of_multiImpFrag` uses `parseComponentN b = .ok n` and requires `n.imports = hostIN`, P2 validity, `InFrag` and `MultiImpFrag`. Under the stated premises, a ready IR instantiation and a no-argument first-export play at `profile neverFail` yield a REF session with the same result and ordered host log at `first.prof` for the fixed logging host `f: func(x: u32)`. `starts_ref_of_ir'` gives the concrete `get` result `42` and log. | The general `Task.startAdequacyNamed` and `Task.startAdequacyChecked` goals remain open beyond the proved fragment. `paramname.wasm` refutes the original unguarded goal and falls outside the named import hypothesis. |
 | [Quiet later-node failure](component-tests.md), #989 (`e39131465`) | For a valid P2 import-wired binary in `MultiImpFailFrag` with the fixed host import, quiet ready nodes followed by a quiet preparation or start failure at node `k ≥ 1` imply a REF instantiation trap under the bridge's `first.prof` and logging host. The guard does not require the successful-start fragment's `splitNodes` or `liftsCall` checks. | `Task.failRefWiredRest''` remains a hypothesis for the other cases. This proves neither general failure adequacy nor a broader successful-start theorem. |
 | [Typed-host acceptance sessions](../../Silmaril/Wasi/Component/Accept/Ref/HostSession/Thms.lean), #805 (`363a097a2`) | `HLinked2.sessAccepted_iff`: under `HLinked2.Adequate` and `HostTyped g`, REF sessions and IR plays answered by the same host agree on the existence of a logged `accept` carrying the bytes, for every stated Core profile and component choice profile. | Arbitrary hosts, unfinished calls, or a general equivalence from component bytes to a game denotation. |
 | [Well-typed jco adaptors](component-caveats.md#streams-async-and-jco), #1025 (`2441a12ba`) | Core 3.0 matching runs for the covered `memory.copy`, control and integer-store code with `CallsTyped`, `MemOk` and `CallsKeepMem`; the trap result also needs `CallsTrapCore`. The moving `cabi_realloc` shim agrees with allocation followed by a bounded copy when `alloc` returns one `i32`. | General adaptor correctness, including float loads/stores, or agreement with the full canonical ABI. |
@@ -155,23 +155,28 @@ for the entire toolchain. The linked ledgers give the precise domains and open g
 
 ### Evidence not yet on `main`
 
-- **KMem evaluator ([#796](https://github.com/hiloopai/silmaril-lean/pull/796)):**
-  the canonical memory-representation and evaluator stack. The public
-  `hi_mem` theorem uses a kernel run on `KMem` and transfers it to the
-  `ByteArray` REF engine (`core3 neverFail`) without a run hypothesis, with
-  the same fixture, logging host and `first.prof` as `hi_mem_direct`.
-  The split-store proof and fixture build passed at `e7f9dc50f` against
-  `e34345645`; it is not a check against newer `main`. This is acceptance of
-  a particular fixture, not general acceptance or equivalence to the spec.
-- **Selected WAST corpus (#931, `6f8c669d`, depends on #796):** at the pinned
-  `WebAssembly/spec` revision `608711107b7f1edb13efd57b7d79b49477462d36`, the
-  branch's `examples/wasm-wast/report.json` records **8,674 commands: 8,620
-  kernel-proved, 25 context, 29 unsupported, and 0 undetermined**. The
-  independent oracle (`examples/wasm-wast/oracle.json`) records Wasmtime
-  50.0.0 replay passing **8,626/8,626**: all 8,620 proved commands and six
-  native-only context actions. Script digests were rechecked; 16 wrong
-  expectations were rejected and five controls passed. This is test-wise
-  agreement, not a proof about Wasmtime or the whole spec suite.
+- **KMem evaluator.** [#796](https://github.com/hiloopai/silmaril-lean/pull/796)
+  is open, with a conflicting head at `746b31b1`. The split-store proof and
+  fixture build passed historically on `wip/wasm-796-reviewed-compatibility`,
+  based on `e3434564594c5c646054e10bc594fabb7bfdbe6e`. That build covers only
+  the [compatibility commit](https://github.com/hiloopai/silmaril-lean/commit/e7f9dc50fdf3dde6f96988e9f3f32686ee735d34).
+  There, `hi_mem` carries a kernel-checked `KMem` run to the `ByteArray` REF
+  engine (`core3 neverFail`) using `accepted_of_storeSim`, which transfers
+  untyped `Accepted`. The result is `bytesSystemUntyped` membership for the
+  same fixture, logging host and `first.prof` as `hi_mem_direct`. The default
+  typed system (`bytesSystem` / `AcceptedTyped`) is outside this result.
+- **Selected WAST corpus.** The open [#931](https://github.com/hiloopai/silmaril-lean/pull/931)
+  was checked on its stacked base, which includes an earlier evaluator
+  snapshot. The [pinned report](https://github.com/hiloopai/silmaril-lean/blob/6f8c669d1f008b4ff6979db10e048b6f24d01435/examples/wasm-wast/report.json)
+  covers `WebAssembly/spec` revision `608711107b7f1edb13efd57b7d79b49477462d36`.
+  It classifies **8,674 commands** as **8,620 proved**, 25 context and 29
+  unsupported, with zero undetermined. The [pinned oracle record](https://github.com/hiloopai/silmaril-lean/blob/6f8c669d1f008b4ff6979db10e048b6f24d01435/examples/wasm-wast/oracle.json)
+  records **8,626/8,626** Wasmtime 50.0.0 passes, covering the 8,620 proved
+  commands and six native-only context actions. The historical replay rechecked
+  script digests, rejected 16 wrong expectations, and passed five controls.
+  This agreement covers the recorded assertions with the specified inputs.
+  Universal equivalence to the official specification and agreement on arbitrary
+  host logs are outside its scope.
   At the recorded branch head, follow the pins and replay commands in
   [the oracle guide](https://github.com/hiloopai/silmaril-lean/blob/6f8c669d1f008b4ff6979db10e048b6f24d01435/docs/projects/wasm-wast.md#the-ci-oracle-job):
   replay `verify --scripts`, `oracle --check`, and `regress`, and build
@@ -179,25 +184,37 @@ for the entire toolchain. The linked ledgers give the precise domains and open g
 
 The WAST counts combine different kinds of evidence:
 
-- **Deterministic execution:** return and trap rows use Core reduction at
-  `profile neverFail` (canonical NaNs, nondeterministic mode off, growth fails
-  only when impossible). Unlinked rows start from valid, import-free modules
-  and use `noHost`. Linked rows resolve registered exports and names provided
-  by the concrete typed `Spectest.host`, check import types and observe the
-  host-call log. Earlier commands thread the store; a segment trap leaves a
-  residual store for the next command. Wasmtime uses its own `spectest` host.
-- **Specification-profile floating point:** the straight-line numeric rows at
-  `Profile.spec nd r` range over the specification's NaN choices, for every
-  `nd` and relaxed choice `r`. They are host-free and have no data or element
-  segments or start function. Existence of an allowed outcome, every normal
-  form satisfying the allowed set, and termination are separate claims. Native
-  replay checks one execution; it cannot prove the allowed-set or termination
-  theorem.
-- **Tool-level rejection:** decoding or validation rejects the recorded bytes
-  produced by pinned wasm-tools. This is not official-spec invalidity: the
-  project's `ModuleOk` and `Instantiate` are transcriptions whose correspondence
-  to the official rules is a separate obligation, as is the remaining
-  whole-step bridge. The upstream text-to-binary tool is outside these theorems.
+- **1,140 single-module deterministic commands** (1,025 `returns_only`, 115
+  `traps_only`) start from valid, import-free modules and use `noHost`.
+- **6,783 straight-line floating-point commands** (6,716 `returns_allowed_all`,
+  67 `traps_all`, each with a separate `terminates_all` claim) use the local
+  Core `Profile.spec` reduction with the specification's NaN choices. The
+  results cover every `nd` and relaxed choice `r`. The modules are host-free,
+  with no data or element segments or start function. The outcome claims
+  supply a witness and cover every normal form. Termination of every run is
+  established separately. Native replay observes one execution.
+- **405 linked-host commands** include 199 `returns_only`, two
+  `returns_matching`, 34 `traps_only`, 136 `unlinkable` and 34 `uninstantiable`.
+  The scripts resolve registered exports and names from the concrete typed
+  `Spectest.host`, check import types, and thread the store and host-call log
+  across commands. A segment trap preserves earlier store effects for the next
+  command and the failed instance stays out of the registry. WAST assertions
+  check outcomes, and Wasmtime uses its own `spectest` host.
+- **292 tool-level rejections** include 288 `validator_rejects` and four
+  `decoder_rejects` on bytes produced by pinned wasm-tools. The project's
+  `ModuleOk` and `Instantiate` are local transcriptions. Correspondence to the
+  official validation and instantiation rules and the remaining whole-step
+  bridge are separate obligations. The upstream text-to-binary tool is outside
+  these theorems.
+
+The deterministic execution rows use local Core reduction at `profile neverFail`
+(canonical NaNs, nondeterministic mode off, growth fails only when impossible).
+A passing `returns_only` or `traps_only` row gives a witness, agreement at
+every normal form, and termination at that profile (`Reaches.always`). The
+pinned corpus gives `scriptK` and `scriptKM` `100,000` steps per checked call.
+`scriptHK` uses that bound for each host-free stretch and a separate fuel
+counter of `100,000` for host-call continuation. Fuel exhaustion makes the
+checker return `false` and is inconclusive about traps and divergence.
 
 The next coverage step is to land the evaluator and WAST stack without losing
 the typed-host, residual-store or negative cases. General component linking and
