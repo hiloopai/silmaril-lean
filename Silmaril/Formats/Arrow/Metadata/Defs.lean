@@ -591,6 +591,21 @@ public structure Field where
   ordered : Bool
   deriving DecidableEq, Repr
 
+/-- The logical field types admitted by the mixed dictionary stream profile. -/
+public inductive MixedField where
+  | int32 (name : String) (nullable : Bool)
+  | dictionary (field : Dictionary.Field)
+  deriving DecidableEq, Repr
+
+public def MixedField.dictionary? : MixedField → Option Dictionary.Field
+  | .int32 .. => none
+  | .dictionary field => some field
+
+/-- Both routes use physical signed Int32 slots in record bodies. -/
+@[expose] public def MixedField.physical : MixedField → Arrow.Field
+  | .int32 name nullable => ⟨name, nullable, .int32⟩
+  | .dictionary field => ⟨field.name, field.nullable, .int32⟩
+
 public inductive BatchKind where
   | dictionary (id : Int) (delta : Bool)
   | record
@@ -720,6 +735,27 @@ dictionary-encoded fields. ID distinctness is checked by the stream profile. -/
 public def readDictionaryFields (limits : Limits) (bytes : KBytes) :
     Except Error (List Field) :=
   (readDictionaryFieldsFor false limits bytes).map Prod.snd
+
+private def mixedField (bytes : KBytes) (pos : Nat) : Except Error MixedField := do
+  if (← reference bytes (← table bytes pos) 4).isSome then
+    return .dictionary (← dictionaryField bytes pos)
+  else
+    fieldWith bytes pos (fun tag payload =>
+      if tag = 2 then checkSignedInteger bytes payload 32 else .error (.unsupported (.fieldType tag)))
+      (fun name nullable _ => .int32 name nullable)
+
+/-- Read a bodyless V5 Schema containing both flat dictionary Utf8 fields
+and ordinary signed Int32 fields, in their original order. -/
+public def readMixedFields (limits : Limits) (bytes : KBytes) : Except Error (List MixedField) := do
+  let (tag, payload, bodyLength) ← messageParts limits bytes
+  if tag ≠ 1 then throw (.unsupported (.messageKind tag))
+  if bodyLength ≠ 0 then throw (.malformed .bodyLength)
+  let (_, fields) ← schemaWith limits bytes payload
+    (fun endian => if endian = 0 then .ok () else .error (.unsupported (.endianness endian)))
+    (mixedField bytes)
+  let dictionaries := fields.filterMap MixedField.dictionary?
+  if dictionaries.isEmpty || dictionaries.length == fields.length then throw (.unsupported .dictionary)
+  return fields
 
 /-- Decode the original RecordBatch table in either message kind, with the
 same no-compression and descriptor checks as the flat reader. -/

@@ -141,12 +141,15 @@ def expandColumns : Bindings → List Column → Except Error Batch
     return ⟨indices, decoded⟩ :: rest
   | _, _ => .error (.frame (.body (.malformed .batchLayout)))
 
-def readColumns (limits : Stream.Limits) (input : KBytes) (start : Nat)
-    (fields : List Field) (message : BatchMessage) : Except Error (List Column) := do
-  let physical := fields.map indexField
+def readPhysicalColumns (limits : Stream.Limits) (input : KBytes) (start : Nat)
+    (physical : List Arrow.Field) (message : BatchMessage) : Except Error (List Column) := do
   let body ← (readBody limits.ipc input start message.bodyLength).mapError (.frame ∘ .body)
   let frame ← (validateBatch physical message.metadata body).mapError (.frame ∘ .body)
   (Body.readColumns body physical frame.metadata.nodes frame.metadata.buffers).mapError (.frame ∘ .column)
+
+def readColumns (limits : Stream.Limits) (input : KBytes) (start : Nat)
+    (fields : List Field) (message : BatchMessage) : Except Error (List Column) :=
+  readPhysicalColumns limits input start (fields.map indexField) message
 
 def decodeRecord (limits : Stream.Limits) (input : KBytes) (start : Nat)
     (fields : List Field) (bindings : Bindings) (message : BatchMessage) : Except Error Batch := do
@@ -170,9 +173,8 @@ def readRecordBody (limits : Stream.Limits) (input : KBytes) (fields : List Fiel
     let batch ← decodeRecord limits input (cursor.offset + 8 + size) fields bindings message
     return some ⟨batch, rows - count, cursor.advance size message.bodyLength work⟩
 
-def nextRecord (limits : Stream.Limits) (input : KBytes) (fields : List Field)
-    (bases : Bases) (bindings : Bindings) (fuel rows : Nat) (cursor : Cursor) :
-    Except Error (Option RecordStep) :=
+def nextRecordFrame (limits : Stream.Limits) (input : KBytes) (bases : Bases)
+    (fuel : Nat) (cursor : Cursor) : Except Error (Option (Nat × BatchMessage)) :=
   if recordFrameWork limits.ipc.fields > cursor.work then .error .workLimit
   else do
     match ← (readNext limits input cursor.offset).mapError .frame with
@@ -185,7 +187,13 @@ def nextRecord (limits : Stream.Limits) (input : KBytes) (fields : List Field)
         else .error (.duplicateBase id)
       | .record =>
         if fuel = 0 then .error (.frame .batchLimit)
-        else readRecordBody limits input fields bindings cursor rows size message
+        else return some (size, message)
+
+def nextRecord (limits : Stream.Limits) (input : KBytes) (fields : List Field)
+    (bases : Bases) (bindings : Bindings) (fuel rows : Nat) (cursor : Cursor) :
+    Except Error (Option RecordStep) := do
+  let some (size, message) ← nextRecordFrame limits input bases fuel cursor | return none
+  readRecordBody limits input fields bindings cursor rows size message
 
 def finish (input : KBytes) (cursor : Cursor) : Termination :=
   if cursor.offset + 8 = input.len then .eos cursor.offset

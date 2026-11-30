@@ -133,15 +133,15 @@ private theorem expand_wire {bases : Bases} {fields : List Dictionary.Field} {bi
         rw [← Stream.expand_reference, checked]
         rfl
 
-private theorem columns_wire {limits : Stream.Limits} {input : KBytes} {start : Nat}
-    {fields : List Dictionary.Field} {message : BatchMessage} {columns : List Column}
-    (wf : input.wf = true) (success : readColumns limits input start fields message = .ok columns) :
+theorem physical_columns_wire {limits : Stream.Limits} {input : KBytes} {start : Nat}
+    {fields : List Silmaril.Formats.Arrow.Field} {message : BatchMessage} {columns : List Column}
+    (wf : input.wf = true) (success : readPhysicalColumns limits input start fields message = .ok columns) :
     ∃ body : KBytes, body.len = message.bodyLength ∧
       body.toList = (input.toList.drop start).take message.bodyLength ∧
-      message.metadata.Fits (fields.map Stream.Internal.indexField) body.len ∧
-      Body.ColumnsWire body (fields.map Stream.Internal.indexField) message.metadata.nodes
+      message.metadata.Fits fields body.len ∧
+      Body.ColumnsWire body fields message.metadata.nodes
         message.metadata.buffers columns := by
-  unfold readColumns at success
+  unfold readPhysicalColumns at success
   obtain ⟨body, readBodyOk, success⟩ := bind_ok success
   obtain ⟨frame, validated, decoded⟩ := bind_ok success
   have valid := mapError_ok validated
@@ -160,7 +160,7 @@ theorem decode_record_wire {limits : Stream.Limits} {input : KBytes} {start : Na
     RecordWire input start fields bases message batch := by
   unfold decodeRecord at success
   obtain ⟨columns, decoded, expanded⟩ := bind_ok success
-  obtain ⟨body, length, bytes, fits, columnsWire⟩ := columns_wire wf decoded
+  obtain ⟨body, length, bytes, fits, columnsWire⟩ := physical_columns_wire wf decoded
   exact ⟨body, columns, length, bytes, fits, columnsWire, expand_wire matched expanded⟩
 
 theorem record_body_wire {limits : Stream.Limits} {input : KBytes}
@@ -193,15 +193,14 @@ theorem eos_wire {limits : Stream.Limits} {input : KBytes} {offset : Nat}
     obtain ⟨_, _, success⟩ := bind_ok success
     simp [Pure.pure, Except.pure] at success
 
-private theorem next_record_wire {limits : Stream.Limits} {input : KBytes}
-    {fields : List Dictionary.Field} {bases : Bases} {bindings : Bindings} {fuel rows : Nat}
-    {cursor : Cursor} {result : Option RecordStep} (wf : input.wf = true)
-    (matched : BindingsMatch bases fields bindings)
-    (success : nextRecord limits input fields bases bindings fuel rows cursor = .ok result) :
+theorem next_record_frame_wire {limits : Stream.Limits} {input : KBytes}
+    {bases : Bases} {fuel : Nat} {cursor : Cursor} {result : Option (Nat × BatchMessage)}
+    (wf : input.wf = true) (success : nextRecordFrame limits input bases fuel cursor = .ok result) :
     match result with
     | none => EnvelopeWire limits.ipc input.toList cursor.offset .eos
-    | some accepted => fuel ≠ 0 ∧ RecordStepWire limits input fields bases cursor rows accepted := by
-  unfold nextRecord at success
+    | some (size, message) =>
+      fuel ≠ 0 ∧ MessageWire limits input cursor.offset size message ∧ message.kind = .record := by
+  unfold nextRecordFrame at success
   split at success
   · contradiction
   obtain ⟨frame, opened, success⟩ := bind_ok success
@@ -222,9 +221,27 @@ private theorem next_record_wire {limits : Stream.Limits} {input : KBytes}
       split at success
       · contradiction
       rename_i hasFuel
-      obtain ⟨accepted, rfl, record⟩ := record_body_wire wf matched
-        (Stream.Internal.next_wire wf (mapError_ok opened)) kind success
-      exact ⟨hasFuel, record⟩
+      cases success
+      exact ⟨hasFuel, Stream.Internal.next_wire wf (mapError_ok opened), kind⟩
+
+private theorem next_record_wire {limits : Stream.Limits} {input : KBytes}
+    {fields : List Dictionary.Field} {bases : Bases} {bindings : Bindings} {fuel rows : Nat}
+    {cursor : Cursor} {result : Option RecordStep} (wf : input.wf = true)
+    (matched : BindingsMatch bases fields bindings)
+    (success : nextRecord limits input fields bases bindings fuel rows cursor = .ok result) :
+    match result with
+    | none => EnvelopeWire limits.ipc input.toList cursor.offset .eos
+    | some accepted => fuel ≠ 0 ∧ RecordStepWire limits input fields bases cursor rows accepted := by
+  unfold nextRecord at success
+  obtain ⟨frame, opened, decoded⟩ := bind_ok success
+  have wire := next_record_frame_wire wf opened
+  cases frame with
+  | none => cases decoded; exact wire
+  | some pair =>
+    obtain ⟨size, message⟩ := pair
+    obtain ⟨hasFuel, original, kind⟩ := wire
+    obtain ⟨accepted, rfl, record⟩ := record_body_wire wf matched original kind decoded
+    exact ⟨hasFuel, record⟩
 
 private theorem records_wire {limits : Stream.Limits} {input : KBytes}
     {fields : List Dictionary.Field} {bases : Bases} {bindings : Bindings} (wf : input.wf = true)

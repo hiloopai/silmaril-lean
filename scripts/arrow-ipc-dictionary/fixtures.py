@@ -600,6 +600,69 @@ def check_many_dictionary_replacements(regenerate):
     print("many-dictionary-replacements: mutated retired index rejected, earlier batch preserved")
 
 
+def check_mixed_dictionary_stream(regenerate):
+    schema = pa.schema([
+        pa.field("count", pa.int32()),
+        pa.field("fruit", pa.dictionary(pa.int32(), pa.string(), ordered=True)),
+        pa.field("required", pa.int32(), nullable=False),
+        pa.field("port", pa.dictionary(pa.int32(), pa.string()), nullable=False),
+    ])
+    fruit, port = ["été", None, "🍐"], ["雪", "Paris"]
+    supplied = [
+        [[-2147483648, None, 2147483647, -1], [2, None, 1, 0], [0, -8, 12, -2], [1, 0, 1, 0]],
+        [[], [], [], []],
+        [[7, -10], [0, 2], [9, 0], [1, 1]],
+    ]
+    expected = [
+        [supplied[0][0], ["🍐", None, None, "été"], supplied[0][2], ["Paris", "雪", "Paris", "雪"]],
+        [[], [], [], []],
+        [supplied[2][0], ["été", "🍐"], supplied[2][2], ["Paris", "Paris"]],
+    ]
+    output = pa.BufferOutputStream()
+    with ipc.new_stream(output, schema, options=ipc.IpcWriteOptions(
+        metadata_version=ipc.MetadataVersion.V5, use_legacy_format=False,
+    )) as writer:
+        for count, fruit_indices, required, port_indices in supplied:
+            columns = [
+                pa.array(count, type=pa.int32()),
+                pa.DictionaryArray.from_arrays(pa.array(fruit_indices, type=pa.int32()), pa.array(fruit), ordered=True),
+                pa.array(required, type=pa.int32()),
+                pa.DictionaryArray.from_arrays(pa.array(port_indices, type=pa.int32()), pa.array(port)),
+            ]
+            writer.write_batch(pa.record_batch(columns, schema=schema))
+    produced = output.getvalue().to_pybytes()
+    path = HERE / "mixed-dictionary-int32.arrows"
+    if regenerate:
+        path.write_bytes(produced)
+    source = path.read_bytes()
+    assert source == produced
+    carrier = pa.BufferReader(source)
+    offsets = [0]
+    events = []
+    for message in ipc.MessageReader.open_stream(carrier):
+        assert message.metadata_version == ipc.MetadataVersion.V5
+        events.append(dictionary_header(message.metadata.to_pybytes())
+                      if message.type == "dictionary" else message.type)
+        offsets.append(carrier.tell())
+    assert events == ["schema", (0, False), (1, False), "record batch", "record batch", "record batch"]
+    assert source[offsets[-1]:] == b"\xff" * 4 + b"\0" * 4
+
+    # In-memory mutation only. Reverse the two complete base frames.
+    _, schema_end, fruit_end, port_end, *_ = offsets
+    permuted = source[:schema_end] + source[fruit_end:port_end] + source[schema_end:fruit_end] + source[port_end:]
+    for label, bytes_ in (("producer", source), ("mutated base order", permuted)):
+        with ipc.open_stream(bytes_) as reader:
+            assert reader.schema == schema
+            for batch, indices, values in zip(reader, supplied, expected, strict=True):
+                batch.validate(full=True)
+                assert batch.column(1).dictionary.to_pylist() == fruit
+                assert batch.column(3).dictionary.to_pylist() == port
+                assert batch.column(1).indices.to_pylist() == indices[1]
+                assert batch.column(3).indices.to_pylist() == indices[3]
+                assert [column.to_pylist() for column in batch.columns] == values
+        print(f"{path.name}: {label} agrees with PyArrow {pa.__version__}")
+
+
 def main():
     import argparse
 
@@ -626,6 +689,7 @@ def main():
     check_many_dictionary_delta_file(args.regenerate)
     check_many_dictionary_deltas(args.regenerate)
     check_many_dictionary_replacements(args.regenerate)
+    check_mixed_dictionary_stream(args.regenerate)
 
 
 if __name__ == "__main__":

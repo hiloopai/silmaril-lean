@@ -61,6 +61,24 @@ theorem prepare_wire {fields : List Field} {bases : Bases} {cursor next : Cursor
     BindingsMatch bases fields bindings :=
   Proofs.Formats.Arrow.Dictionary.Stream.Many.prepare_wire prepared
 
+theorem physical_columns_wire {limits : Stream.Limits} {input : KBytes} {start : Nat}
+    {fields : List Arrow.Field} {message : BatchMessage} {columns : List Column}
+    (wf : input.wf = true) (success : readPhysicalColumns limits input start fields message = .ok columns) :
+    ∃ body : KBytes, body.len = message.bodyLength ∧
+      body.toList = (input.toList.drop start).take message.bodyLength ∧
+      message.metadata.Fits fields body.len ∧ Body.ColumnsWire body fields message.metadata.nodes
+        message.metadata.buffers columns :=
+  Proofs.Formats.Arrow.Dictionary.Stream.Many.physical_columns_wire wf success
+
+theorem next_record_frame_wire {limits : Stream.Limits} {input : KBytes}
+    {bases : Bases} {fuel : Nat} {cursor : Cursor} {result : Option (Nat × BatchMessage)}
+    (wf : input.wf = true) (success : nextRecordFrame limits input bases fuel cursor = .ok result) :
+    match result with
+    | none => EnvelopeWire limits.ipc input.toList cursor.offset .eos
+    | some (size, message) =>
+      fuel ≠ 0 ∧ MessageWire limits input cursor.offset size message ∧ message.kind = .record :=
+  Proofs.Formats.Arrow.Dictionary.Stream.Many.next_record_frame_wire wf success
+
 theorem decode_record_wire {limits : Stream.Limits} {input : KBytes} {start : Nat}
     {fields : List Field} {bases : Bases} {bindings : Bindings} {message : BatchMessage} {batch : Batch}
     (wf : input.wf = true) (matched : BindingsMatch bases fields bindings)
