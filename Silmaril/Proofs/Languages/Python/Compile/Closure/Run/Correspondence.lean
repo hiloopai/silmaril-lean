@@ -14,16 +14,17 @@ open Core.Closure (Layout)
 open Core.Closure.Executor (NameRead Operand)
 open Core.Closure.Dispatch (Definition resolve resolve_iff)
 
+private theorem name_read_complete {layout : Layout} {source : Body.Expr layout} {target : NameRead layout}
+    (translated : NameReadTranslation source target) : nameRead? source = some ⟨target, translated⟩ := by
+  cases translated <;> rfl
+
 private theorem operand_complete {layout : Layout} {source : Body.Expr layout} {target : Operand layout}
     (translated : OperandTranslation source target) : operand? source = some ⟨target, translated⟩ := by
   induction translated with
   | addInt _ _ first second => simp [operand?, first, second]
   | mulInt _ _ first second => simp [operand?, first, second]
+  | readStockClass read => simp [operand?, name_read_complete read]
   | _ => rfl
-
-private theorem name_read_complete {layout : Layout} {source : Body.Expr layout} {target : NameRead layout}
-    (translated : NameReadTranslation source target) : nameRead? source = some ⟨target, translated⟩ := by
-  cases translated <;> rfl
 
 private theorem arguments_complete {layout : Layout} {sources : List (Body.Expr layout)}
     {targets : List (Operand layout)} (translated : ArgumentsTranslation sources targets) :
@@ -49,7 +50,8 @@ theorem lower_complete {layout : Layout} {source : Link.Code layout}
   | assertFreeVars read _ remaining => simp [lowerCode, name_read_complete read, remaining]
   | assertCellVars read _ remaining => simp [lowerCode, name_read_complete read, remaining]
   | assertCodeNames read _ remaining => simp [lowerCode, name_read_complete read, remaining]
-  | discardCall callee _ remaining => simp [lowerCode, operand_complete callee, remaining]
+  | discardCall callee arguments _ remaining =>
+    simp [lowerCode, operand_complete callee, arguments_complete arguments, remaining]
   | assign value _ remaining =>
     have complete := operand_complete value
     cases value <;> simp [lowerCode, complete, remaining]

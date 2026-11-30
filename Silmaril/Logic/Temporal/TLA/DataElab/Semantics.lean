@@ -130,6 +130,10 @@ theorem holds_ofProp (B : Booleans V) (p : Prop) : B.holds (B.ofProp p) ↔ p :=
   classical
   by_cases p <;> simp_all [ofProp, B.holds_true, B.not_holds_false]
 
+theorem isBoolean_ofProp (B : Booleans V) (p : Prop) : B.IsBoolean (B.ofProp p) := by
+  classical
+  by_cases h : p <;> simp [IsBoolean, ofProp, h]
+
 end Booleans
 
 /-- Rigid constants use the same assignment at every state. The flexible

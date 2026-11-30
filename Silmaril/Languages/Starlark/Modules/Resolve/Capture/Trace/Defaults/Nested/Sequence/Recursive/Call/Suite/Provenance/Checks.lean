@@ -272,14 +272,19 @@ private def fails (mode : Mode) (expected : Lists.Error) (allocations : List Int
   | .error (.validation (.syntax (.duplicateExplicitKeyword "offset"))) => true
   | _ => false
 
--- The pinned prose and existing validator require a defaulted formal
--- after the bare star. Go also admits a suffix with only required names.
+-- The checked module path accepts Go's required-only suffix. Its declaration
+-- has the named slot and no saved defaults or collector.
 #guard
   let onlyRequired : Command := .define "required_only"
     { keywordOnly := [⟨"key", none⟩] } (.ret (some starlark%[key]))
   match resolve [onlyRequired] with
-  | .error (.validation (.syntax .bareStarWithoutOptional)) => true
-  | _ => false
+  | .ok resolved =>
+    match resolved.program.toList with
+    | [declaration] =>
+      declaration.signature.slots.map Binding.name == ["key"] &&
+        declaration.signature.defaulted.isEmpty && declaration.signature.varargs.isNone
+    | _ => false
+  | .error _ => false
 
 -- A failed keyword-only default keeps an earlier positional default
 -- allocation and does not evaluate the later default or bind the function.

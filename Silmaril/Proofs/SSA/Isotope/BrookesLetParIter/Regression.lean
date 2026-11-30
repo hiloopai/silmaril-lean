@@ -34,6 +34,13 @@ def programDerivation : Parallel.Derivation Instr Γ β program (product unit wo
   .par writeDerivation readOnceDerivation
 
 set_option backward.isDefEq.respectTransparency false in
+theorem denote_write (input : Nat) :
+    LetParIter.denote (ε := Bool) pairing writeDerivation PUnit.unit (PUnit.unit, input) =
+      eval (.store false) input := by
+  change ((pure input : M Nat) >>= eval (.store false)) = _
+  rw [pure_bind]
+
+set_option backward.isDefEq.respectTransparency false in
 theorem denote_readOnce (input : Nat) :
     LetParIter.denote (ε := Bool) pairing readOnceDerivation PUnit.unit (PUnit.unit, input) =
       eval (.load true) () := by

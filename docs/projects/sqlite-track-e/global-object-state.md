@@ -22,6 +22,7 @@ architecture aggregate follows the four groups of the diagram.
 | Use typed structs as state payloads | `Silmaril.Machine.SQLite.GlobalState.StatePayload` | [Struct-to-state bridge](object-state-payloads.md) |
 | Follow a Pager's named main file into a read premise | `Silmaril.Machine.SQLite.GlobalState.StructObservations` | [Named-file adapter](object-structs.md#checked-laws-and-adapter) |
 | Connect a Pager to descriptor-backed bytes and owner-scoped cache slots | `Silmaril.Machine.SQLite.Storage.Thms` | [Storage state for named reads](storage-state.md) |
+| Follow the concrete Btree and Pager pointers into a named-file read | `Silmaril.Machine.SQLite.Storage.ObjectRead.Thms` | [Object graph and named-file reads](object-read.md) |
 | Specify initialized public allocator calls and ownership | `Silmaril.Machine.SQLite.Allocator.Thms` | [Allocator model and replay](allocator-resources.md) |
 | Specify handle lifetimes and a read-only default VFS borrow | `Silmaril.Machine.SQLite.Handle.Thms` | [Handle and VFS model and replay](handle-resources.md) |
 | Compose resource steps and preserve untouched observations | `Silmaril.Semantics.Resource.Thms` | [Reusable resource API](allocator-resources.md#reusable-resource-api) |

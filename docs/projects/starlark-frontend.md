@@ -115,12 +115,12 @@ empty. Defaults use the existing scalar grammar. The source tree
 retains the separator, whole-formal, name, and default spans. Lowering
 passes the two ordered groups to the existing normalized signature.
 
-The pinned core and Lean's validator require at least one optional
-formal after the bare star. The parser recognizes a required-only suffix
-and passes it to validation, which reports `bareStarWithoutOptional`.
-Pinned Go also accepts and executes that spelling. Empty and repeated
-separators and duplicate names receive spanned frontend diagnostics.
-The Go comparison checks its corresponding syntax or validation stage.
+The checked module frontend follows pinned Starlark-Go for a nonempty
+required-only suffix. The pinned spec prose additionally requires a
+defaulted formal. `Signature.validateCore` checks that stricter rule
+after the shared normalized validation. Empty and repeated separators
+and duplicate names receive spanned frontend diagnostics. The Go
+comparison checks its corresponding syntax or validation stage.
 Named `*args` and `**kwargs` formals and call-bearing defaults remain
 outside this grammar.
 
@@ -130,9 +130,11 @@ keyword-only default, a saved positional default, omission of a required
 keyword, and rejection of positional supply beyond the positional
 prefix. Lean inspects the reached closure, saved-default order, and
 published dependencies. The pinned Go oracle checks the same exports,
-errors and load order, plus formal and separator locations on the CRLF
-span fixture. The standalone scalar function parser retains its header
-grammar.
+errors and load order. A second wrapper has only required keyword
+formals and an empty saved-default table. Shared cases supply its
+keywords out of declaration order, omit one, and supply it
+positionally. Both headers have CRLF span fixtures. The standalone
+scalar function parser retains its header grammar.
 [Keyword-only checks](../../Silmaril/Languages/Starlark/Frontend/Module/Loader/KeywordOnlyChecks.lean) · [Pinned spec](https://github.com/bazelbuild/starlark/blob/c0af0ea03dc90d3bbc021394b693e6957cc15030/spec.md#functions)
 
 ### Call arguments

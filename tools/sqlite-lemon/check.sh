@@ -11,6 +11,10 @@ fi
 checker=.lake/build/bin/sqlite-lemon-tables
 [[ $# == 0 ]] || { echo "usage: $0 [--push]" >&2; exit 2; }
 source_checker=.lake/build/bin/sqlite-lemon-source
+if [[ ! -x "$source_checker" || ! -x "$checker" ]]; then
+  echo "missing built checker executables; run 'lake build --wfail sqlite-lemon-tables' first" >&2
+  exit 1
+fi
 tool=tools/sqlite-lemon
 fixtures=tests/formats/sqlite-lemon
 receipt=$tool/pins.json
@@ -92,7 +96,11 @@ push_trace() {
     for entry in sqlite3Parser{,Init,Alloc,Finalize,Free,Fallback}; do
       awk -v name="$entry" '$2 == "T" && $3 == name { found++ } END { exit found != 1 }' "$build/exports"
     done
-    echo "$label: standalone parser signatures, object layout, and six exported entry points checked"
+    if [[ "$(uname -s)" == Linux && "$(uname -m)" == x86_64 ]]; then
+      echo "$label: standalone parser signatures, Linux x86-64 LP64 object layout, and six exported entry points checked"
+    else
+      echo "$label: standalone parser signatures and six exported entry points checked (x86-64 LP64 layout asserts skipped on $(uname -s)/$(uname -m))"
+    fi
     awk -f "$tool/trace-lemon-push.awk" "$build/sqlite3.c" > "$build/sqlite3-trace.c"
     cc -D_GNU_SOURCE -O0 "${flags[@]}" -I "$tool" -I "$build" \
       "$fixtures/LemonPushNative.c" -ldl -lm -pthread -o "$tmp/push"
@@ -198,7 +206,7 @@ compare precedence "$fixtures"/fixtures/lemon-precedence.y 0
 compare lalr-merge "$fixtures"/fixtures/lemon-lalr-merge.y 3
 compare lookup "$fixtures"/fixtures/lemon-lookup.y 0
 
-# Also exercise the existing native push fixture with the intact parser.
+# Also exercise the native lookup fixture with the intact parser.
 cc -O2 "$tmp/parse.c" -o "$tmp/lookup"
 "$tmp/lookup"
 

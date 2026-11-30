@@ -1,0 +1,1 @@
+(compact-c-layout-scalar-origins-v1 (member ($loc_region ($str "") 8 30 ($str "") 8 38)) (cast-uchar ($loc_region ($str "") 8 15 ($str "") 8 38)) (cast-int ($loc_region ($str "") 8 10 ($str "") 8 38)))

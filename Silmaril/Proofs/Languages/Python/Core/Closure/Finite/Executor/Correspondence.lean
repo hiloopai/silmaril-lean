@@ -20,6 +20,7 @@ open Silmaril.Languages.Python.Core.Closure.Executor
 open Silmaril.Languages.Python.Core.Closure.Executor renaming advanceIn → coreAdvance,
   fail → coreFail, failDispatch → coreFailDispatch, failMetadata → coreFailMetadata, resumeStore → coreResumeStore,
   enter → coreEnter, runPrefixIn → coreRunPrefix, stepIn_iff → coreStepIff,
+  callStockObject → coreCallStockObject, invokeNative → coreInvokeNative,
   State → CoreState, Body → CoreBody
 open Semantics.Operational
 
@@ -66,6 +67,37 @@ private theorem dictionary_heap_project (table : HeapTable) (display : List Core
       some (table.project.materializeDictionary display).2 := Heap.allocate_write table.project data
   rw [same] at projected
   simpa [HeapTable.write, HeapTable.reserve, Nat.lt_succ_self] using projected
+
+private theorem callStockObject_project (heap : HeapTable) (caller : Call.Saved Continuation)
+    (stack : Stack) (arity : Nat) :
+    (callStockObject heap caller stack arity).project = coreCallStockObject heap.project caller stack arity := by
+  cases arity with
+  | succ _ => rfl
+  | zero =>
+    let value := Value.stockObject ⟨heap.next⟩
+    have projected := HeapTable.write_project (heap.reserve 1) ⟨heap.next⟩ value
+    rw [HeapTable.reserve_project] at projected
+    have same : (heap.project.reserve 1).write ⟨heap.next⟩ value =
+        some (heap.project.materializeStockObject).2 := Heap.allocate_write heap.project value
+    rw [same] at projected
+    have heaps : ((heap.reserve 1).bind ⟨heap.next⟩ value (Nat.lt_succ_self heap.next)).project =
+        (heap.project.materializeStockObject).2 := by
+      simpa [HeapTable.write, HeapTable.reserve, Nat.lt_succ_self] using projected
+    change (none, CoreState.receiving _ caller stack (.ok value)) =
+      (none, CoreState.receiving (heap.project.materializeStockObject).2 caller stack (.ok value))
+    rw [heaps]
+
+private theorem invokeNative_project (heap : HeapTable) (caller : Call.Saved Continuation)
+    (stack : Stack) (arguments : List Value) (native : NativeCallable) :
+    (invokeNative heap caller stack arguments native).project =
+      coreInvokeNative heap.project caller stack arguments native := by
+  cases native with
+  | stockObject => exact callStockObject_project heap caller stack arguments.length
+  | assertEqual =>
+    simp only [invokeNative, coreInvokeNative]
+    cases invokeAssertEqual arguments with
+    | ok value => rfl
+    | error error => exact fail_project heap stack error
 
 private theorem enter_project (active : Silmaril.Languages.Python.Core.Closure.Finite.Dispatch.Active CoreBody Continuation) :
     (enter active).project = coreEnter active.project := rfl
@@ -116,12 +148,16 @@ theorem advanceIn_project (rows : CodeRows) (globals : GlobalLookup) (source : S
       | ok inputs =>
         obtain ⟨value, values⟩ := inputs
         let caller : Call.Saved Continuation := ⟨_, environment.frame, continuation⟩
-        have agrees := Dispatch.dispatch_project rows value values environment.heap caller stack
-        simp only at *
-        rw [← agrees]
-        cases Dispatch.dispatch rows value values environment.heap caller stack with
-        | ok active => exact congrArg (fun state => some (some (Event.enter value), state)) (enter_project active)
-        | error failure => exact congrArg some (failDispatch_project environment.heap stack failure)
+        cases native : value.nativeCallable? with
+        | some call =>
+          simpa [native] using congrArg some (invokeNative_project environment.heap caller stack values call)
+        | none =>
+          simp only [native]
+          have agrees := Dispatch.dispatch_project rows value values environment.heap caller stack
+          rw [← agrees]
+          cases Dispatch.dispatch rows value values environment.heap caller stack with
+          | ok active => exact congrArg (fun state => some (some (Event.enter value), state)) (enter_project active)
+          | error failure => exact congrArg some (failDispatch_project environment.heap stack failure)
   | delivering heap stack result => cases stack <;> rfl
   | receiving heap caller stack result =>
     cases result with

@@ -18,18 +18,45 @@ open LambdaSSA.Acyclic.Positional.Capture
 open LambdaSSA.Acyclic.Positional.Capture.Reverse
 open LambdaSSA.Semantics.Categorical (ctxObj labelObj denoteRegion)
 
-variable {τ υ ε δ : Type} [TypeFormers τ] [TypeFormers υ]
-  {P : InstrSig τ ε} {Q : InstrSig υ δ}
+section Denotation
+
+universe u v x y h k
+
+variable {τ : Type u} [TypeFormers τ] {Φ : Type v} [HasTy Φ τ]
   {d : Nat} {β : BoundCtx τ d} {L : List τ}
 
 /-- A ranked captured table pointed at any of its local positions, with an
 entry operand in the shared ambient context. -/
-structure RankedEntry (Φ : Type) [HasTy Φ τ] (β : BoundCtx τ d) (L : List τ) where
+structure RankedEntry (Φ : Type v) [HasTy Φ τ] (β : BoundCtx τ d) (L : List τ) where
   size : Nat
   table : Table Φ β L size
   checked : table.check = true
   index : Fin (size + 1)
   entry : LambdaSSA.Acyclic.Operand Φ β (table.types index)
+
+/-- Point a checked table at its native entry, retaining its rank check. -/
+def RankedEntry.ofCheckedTable (c : CheckedTable Φ β L) : RankedEntry Φ β L :=
+  ⟨c.size, c.table, c.checked, 0, c.entry⟩
+
+variable {V : Type x} {C : Type y} [Category.{h} V] [Category.{k} C]
+  [CartesianMonoidalCategory V] [SymmetricCategory V]
+  [PremonoidalCategory C] [SymmetricPremonoidalCategory C]
+  [HasFiniteCoproducts V] [HasFiniteCoproducts C]
+  [DistributiveTensor V] [DistributivePremonoidalCategory C]
+  [Iteration C] [ElgotCategory C] (J : V ⥤ C) [StrongElgotFreydCategory J]
+
+/-- The arrow of the actual native CFG, with its original ordered exits. -/
+noncomputable def denoteRanked (K : CoherentRegionInterpretation (σ := τ) J Φ)
+    (p : RankedEntry Φ β L) :
+    J.obj (ctxObj K.types β.toList) ⟶ J.obj (labelObj K.types L) :=
+  letI := K.instructions
+  denoteRegion J K.types (p.table.toSSA_hasType p.index p.entry)
+
+end Denotation
+
+variable {τ υ ε δ : Type} [TypeFormers τ] [TypeFormers υ]
+  {P : InstrSig τ ε} {Q : InstrSig υ δ}
+  {d : Nat} {β : BoundCtx τ d} {L : List τ}
 
 def RankedEntry.toFiniteExit (p : RankedEntry P.Instr β L) :=
   p.table.toFiniteExit p.checked p.index p.entry
@@ -39,8 +66,7 @@ def RankedEntry.toGrammar (p : RankedEntry P.Instr β L) : Program P.Instr β L 
 
 /-- Reuse the reverse compiler on the witness of the actual rendered term. -/
 def ofGrammar (p : Program P.Instr β L) : RankedEntry P.Instr β L :=
-  let rebuilt := (show ResultGrammar p.toLetCase from ⟨p, rfl⟩).toTable
-  ⟨rebuilt.size, rebuilt.table, rebuilt.checked, 0, rebuilt.entry⟩
+  RankedEntry.ofCheckedTable (show ResultGrammar p.toLetCase from ⟨p, rfl⟩).toTable
 
 def RankedEntry.mapSignature (g : SignatureMap P.Instr Q.Instr τ υ ε δ)
     [g.PreservesProducts] [g.PreservesSums] (p : RankedEntry P.Instr β L) :
@@ -89,12 +115,6 @@ variable {V C : Type 1} [Category.{0} V] [Category.{0} C]
   [DistributiveTensor V] [DistributivePremonoidalCategory C]
   [Iteration C] [ElgotCategory C] (J : V ⥤ C) [StrongElgotFreydCategory J]
   [FreydCategory.CentralUnit J]
-
-/-- The arrow of the actual native CFG, with its original ordered exits. -/
-noncomputable def denoteRanked (K : CoherentRegionModel J P) (p : RankedEntry P.Instr β L) :
-    J.obj (ctxObj K.types β.toList) ⟶ J.obj (labelObj K.types L) :=
-  letI := K.instructions
-  denoteRegion J K.types (p.table.toSSA_hasType p.index p.entry)
 
 noncomputable def rankedRoom (P : InstrSig τ ε) : Room.{0, 0, 1} where
   Sen := RankedEquation P

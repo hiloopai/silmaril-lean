@@ -769,6 +769,35 @@ labelled invocation trace and a residual state that can be resumed with
 further fuel. Its prefix composition theorem agrees with
 a run using the combined fuel.
 
+Inside a checked ordinary function, a named call used as a statement may
+supply linked positional operands. The executor reads the live callee
+first, prepares arguments once from left to right, and discards the return
+value before continuing the body. Errors propagate with the reached heap.
+The seeded runner uses the same body executor for a published function
+invoked through its existing selector. The metadata collectors follow
+callee and argument emission order for their checked operand subset.
+
+A supplemental seed can supply the exact stock `object` class. The
+callee is resolved from the live namespace. A zero-argument call allocates
+a fresh witness in the closure heap, and copying the instance retains the
+same reference. For a name receiver in a linked ordinary function,
+`receiver.__class__` reads the current value and returns the stock class
+when the reached heap verifies that reference. This ordinary operand
+also runs through the Finite executor and through the seeded runner's
+existing published-call path. Other receivers are outside this attribute
+profile.
+
+The existing seeded equality helper can be resolved inside a linked
+function. Its projected callable reads from the live module-first
+namespace and uses the ordinary executor's argument preparation.
+The same checked equality rule covers exact integers and the exact stock
+`object` class pair. An integer mismatch retains the ordered pair in the
+assertion payload. The enclosing published call settles its own receipt.
+Fixed seed entries are unchanged. With the supplemental stock `object`
+and either pinned helper placement, the unchanged `test_object_class.py`
+prefix through line 4 completes. The next prefix needs linked nested
+`type(a)` on line 5.
+
 The adjacent keyword discard profile checks a bare call immediately
 after its undecorated function definition. The definition has one required
 positional-or-keyword parameter without an annotation. The call has one

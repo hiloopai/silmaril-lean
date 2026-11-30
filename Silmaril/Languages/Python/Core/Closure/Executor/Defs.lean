@@ -40,6 +40,7 @@ inductive Operand (layout : Layout) where
   | readGlobal (name : String)
   | intDivMod (op : IntDivModOp) (numerator divisor : Int)
   | dictionaryGet (test : Core.Module.Dictionary.Get)
+  | readStockClass (receiver : NameRead layout)
   | intTrueDiv (numerator divisor : Int)
   | floatDiv (operands : Core.Binary64.FloatOperands)
   | floatDivMod (op : Core.Binary64.FloatDivModOp) (operands : Core.Binary64.FloatOperands)
@@ -97,6 +98,8 @@ inductive Fault where
   | unsupportedTupleElement
   | unsupportedFloatOperand
   | unsupportedDictionaryOperand
+  | unsupportedStockClassReceiver
+  | unsupportedEqualityOperands
   | unsupportedCallable
   | missingCode (key : Nat)
   | layoutMismatch (expected actual : Layout)
@@ -193,7 +196,8 @@ def readMetadata (field : MetadataField) (table : CodeTable) : Value → Except 
       | some names => .ok names
       | none => .error (field.unavailable fn.code definition)
   | .int _ | .bool _ | .none | .float64 _ | .text _ | .exceptionClass _ | .exceptionInstance _ | .tuple _ | .tupleObject _
-  | .dictionary _ | .dictionaryData _ => .error .nonFunction
+  | .dictionary _ | .dictionaryData _ | .stockObjectClass | .stockObject _
+  | .assertEqualHelper => .error .nonFunction
 
 abbrev readFreevars := readMetadata .freevars
 abbrev readCellvars := readMetadata .cellvars
@@ -241,6 +245,7 @@ def Operand.evalIn (globals : GlobalLookup) (heap : Heap) (frame : Frame layout)
   | .readGlobal name => (NameRead.global name).evalIn globals heap frame
   | .intDivMod op numerator divisor => (op.eval numerator divisor).map Value.int |>.mapError .defined
   | .dictionaryGet test => evalDictionaryGet heap globals test
+  | .readStockClass receiver => (receiver.evalIn globals heap frame).bind (Value.readStockClass heap)
   | .intTrueDiv numerator divisor => (trueDivideInt numerator divisor).map Value.float64 |>.mapError .defined
   | .floatDivMod op operands => (Core.Closure.floatDivMod op operands).map Value.float64
   | .floatDiv operands => (trueDivideFloat operands).map Value.float64
@@ -276,6 +281,8 @@ def fail (heap : Heap) (stack : Stack) : Failure → Transition
   | .unsupportedTupleElement => fault heap stack .unsupportedTupleElement
   | .unsupportedFloatOperand => fault heap stack .unsupportedFloatOperand
   | .unsupportedDictionaryOperand => fault heap stack .unsupportedDictionaryOperand
+  | .unsupportedStockClassReceiver => fault heap stack .unsupportedStockClassReceiver
+  | .unsupportedEqualityOperands => fault heap stack .unsupportedEqualityOperands
   | .unsupportedCallable => fault heap stack .unsupportedCallable
 
 def failDispatch (heap : Heap) (stack : Stack) : Dispatch.Failure → Transition
@@ -302,6 +309,21 @@ def resumeStore (heap : Heap) (frame : Frame layout) (destination : Slot layout)
 
 def enter (active : Dispatch.Active Body Continuation) : State :=
   .running active.entered.environment.1 active.entered.environment.2 active.definition.body active.entered.stack
+
+/-- The exact stock constructor returns through the saved continuation
+without entering a Python function frame. -/
+def callStockObject (heap : Heap) (caller : Call.Saved Continuation) (stack : Stack) (arity : Nat) : Transition :=
+  match heap.callStockObject arity with
+  | (.ok value, reached) => (none, .receiving reached caller stack (.ok value))
+  | (.error error, reached) => (none, .delivering reached stack (.error error))
+
+def invokeNative (heap : Heap) (caller : Call.Saved Continuation) (stack : Stack)
+    (arguments : List Value) : NativeCallable → Transition
+  | .stockObject => callStockObject heap caller stack arguments.length
+  | .assertEqual =>
+    match invokeAssertEqual arguments with
+    | .ok value => (none, .receiving heap caller stack (.ok value))
+    | .error error => fail heap stack error
 
 /-- Execute one transition, preserving the heap in terminal states. -/
 def advanceIn (table : CodeTable) (globals : GlobalLookup) : State → Option Transition
@@ -341,9 +363,13 @@ def advanceIn (table : CodeTable) (globals : GlobalLookup) : State → Option Tr
     some <| match evalCallIn globals heap frame callee arguments with
     | .error error => fail heap stack error
     | .ok (value, values) =>
-      match Dispatch.dispatch table value values heap ⟨_, frame, continuation⟩ stack with
-      | .ok active => (some (.enter value), enter active)
-      | .error error => failDispatch heap stack error
+      let caller := ⟨_, frame, continuation⟩
+      match value.nativeCallable? with
+      | some native => invokeNative heap caller stack values native
+      | none =>
+        match Dispatch.dispatch table value values heap caller stack with
+        | .ok active => (some (.enter value), enter active)
+        | .error error => failDispatch heap stack error
   | .delivering heap stack result =>
     let exit := Call.finish heap stack result
     some <| match exit.delivery with
@@ -382,6 +408,9 @@ inductive EvaluatesIn (globals : GlobalLookup) (heap : Heap) (frame : Frame layo
         ((op.eval numerator divisor).map Value.int |>.mapError .defined)
   | dictionaryGet (test : Core.Module.Dictionary.Get) :
       EvaluatesIn globals heap frame (.dictionaryGet test) (evalDictionaryGet heap globals test)
+  | readStockClass {receiver : NameRead layout} {result : Except Failure Value} :
+      EvaluatesIn globals heap frame receiver.operand result →
+      EvaluatesIn globals heap frame (.readStockClass receiver) (result.bind (Value.readStockClass heap))
   | intTrueDiv (numerator divisor : Int) : EvaluatesIn globals heap frame (.intTrueDiv numerator divisor)
       ((trueDivideInt numerator divisor).map Value.float64 |>.mapError .defined)
   | floatDivMod (op : Core.Binary64.FloatDivModOp) (operands : Core.Binary64.FloatOperands) :
@@ -455,6 +484,8 @@ inductive Rejects (table : CodeTable) (arguments : List Value) (heap : Heap) :
       Rejects table arguments heap (.dictionary object) (.call (.defined .notCallable))
   | nonCallableInstance (value : ExceptionInstance) :
       Rejects table arguments heap (.exceptionInstance value) (.call (.defined .notCallable))
+  | nonCallableStockObject (identity : CellId) :
+      Rejects table arguments heap (.stockObject identity) (.call (.defined .notCallable))
   | dictionaryData (entries : List Core.Module.Dictionary.Entry) :
       Rejects table arguments heap (.dictionaryData entries) (.call (.defined .notCallable))
   | unsupportedCallable (kind : ExceptionClass) :
@@ -552,6 +583,11 @@ inductive StepIn (table : CodeTable) (globals : GlobalLookup) : State → Option
       Dispatch.Dispatches table values heap ⟨layout, frame, continuation⟩ stack value active →
       StepIn table globals (.running heap frame (.invoke callee arguments continuation) stack)
         (some (.enter value)) (enter active)
+  | nativeCall {heap stack layout} {frame : Frame layout} {callee arguments continuation values native} :
+      InputsIn globals heap frame callee arguments (.ok (NativeCallable.value native, values)) →
+      StepIn table globals (.running heap frame (.invoke callee arguments continuation) stack)
+        (invokeNative heap ⟨layout, frame, continuation⟩ stack values native).1
+        (invokeNative heap ⟨layout, frame, continuation⟩ stack values native).2
   | callError {heap stack layout} {frame : Frame layout} {callee arguments continuation error} :
       InputsIn globals heap frame callee arguments (.error error) →
       StepIn table globals (.running heap frame (.invoke callee arguments continuation) stack)

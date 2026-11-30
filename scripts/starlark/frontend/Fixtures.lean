@@ -81,15 +81,16 @@ private def loaderFixture (control : Silmaril.Languages.Starlark.Frontend.Module
 
 open Silmaril.Languages.Starlark.Frontend.Module.Loader
   (KeywordControl HeaderControl keywordProducerLabel keywordWrapperLabel keywordProducer keywordWrapper
-    keywordOnlyControls headerControls headerSpanSource headerFormalSpans requiredOnlySource)
+    keywordOnlyControls headerControls headerSpanSource headerFormalSpans requiredOnlySource
+    requiredOnlyWrapper requiredOnlyControls requiredOnlyFormalSpans)
 
-private def keywordLoaderFixture (control : KeywordControl) : Json :=
+private def keywordLoaderFixture (wrapper : String) (control : KeywordControl) : Json :=
   let (phase, want) := match control.expected with
     | .exported value => ("publication", toString value)
     | .missing name => ("runtime", s!"missing 1 argument ({name})")
     | .positionalOverflow capacity count => ("runtime", s!"{capacity} positional argument ({count} given)")
   let loader := loaderObservation phase want "" ""
-    [(keywordProducerLabel, keywordProducer), (keywordWrapperLabel, keywordWrapper)]
+    [(keywordProducerLabel, keywordProducer), (keywordWrapperLabel, wrapper)]
     [keywordWrapperLabel, keywordProducerLabel]
   Json.mkObj [("name", toJson control.name), ("source", toJson control.source),
     ("accepts", toJson true), ("loader", loader)]
@@ -114,7 +115,8 @@ public def main (args : List String) : IO Unit := do
     Json.mkObj [("name", toJson control.name), ("source", toJson control.source),
       ("accepts", toJson true), ("module", moduleObservation control.expected)]
   let loaders := Silmaril.Languages.Starlark.Frontend.Module.Loader.controls.toArray.map loaderFixture ++
-    keywordOnlyControls.toArray.map keywordLoaderFixture
+    keywordOnlyControls.toArray.map (keywordLoaderFixture keywordWrapper) ++
+    requiredOnlyControls.toArray.map (keywordLoaderFixture requiredOnlyWrapper)
   let moduleSyntax := (branchSyntaxControls ++ listSyntaxControls ++ tupleSyntaxControls).toArray.map
     fun (name, source, _, accepts) =>
       Json.mkObj [("name", toJson name), ("source", toJson source), ("accepts", toJson accepts)]
@@ -130,9 +132,12 @@ public def main (args : List String) : IO Unit := do
   let headerSpans := Json.mkObj [("name", toJson "utf8-keyword-only-formal-spans"),
     ("source", toJson headerSpanSource), ("accepts", toJson true),
     ("headerFormals", spanCoordinates headerFormalSpans)]
-  let requiredOnly := Json.mkObj [("name", toJson "go-required-only-bare-star"),
+  let requiredOnlySpans := Json.mkObj [("name", toJson "utf8-required-only-formal-spans"),
+    ("source", toJson requiredOnlyWrapper), ("accepts", toJson true),
+    ("headerFormals", spanCoordinates requiredOnlyFormalSpans)]
+  let requiredOnly := Json.mkObj [("name", toJson "required-only-bare-star-without-positionals"),
     ("source", toJson requiredOnlySource), ("accepts", toJson true),
     ("module", moduleObservation (.exportedInt 7))]
   IO.FS.writeFile output
     (Json.arr (entries ++ modules ++ loaders ++ moduleSyntax ++ headerControls.toArray.map headerFixture ++
-      #[branchSpans, listSpans, tupleSpans, headerSpans, requiredOnly])).compress
+      #[branchSpans, listSpans, tupleSpans, headerSpans, requiredOnlySpans, requiredOnly])).compress

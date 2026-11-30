@@ -235,6 +235,35 @@ transport to this concrete whole-problem institution.
 
 ## Connecting solver proofs
 
+### Checked ground EUF
+
+[`Euf/Defs.lean`](../../Silmaril/Logic/Smt/Euf/Defs.lean) reuses sorted Egg
+terms and receipts with the UF operation profiles from `Uflia.Signature`.
+Ground terms use uninterpreted applications, with constants represented as
+nullary applications. `Atom.toSmt` and `Atom.toSmtDisequality` build the
+corresponding equality and negated equality in the existing SMT language.
+
+`Receipt.assume` cites an input equality by position. Egg replay checks
+reflexivity, symmetry, transitivity, and congruence over ordered arguments.
+`checkEquality` checks both requested endpoints and returns an Egg explanation
+on success. Its symbol matcher supplies equality evidence for successful
+comparisons and may decline a match. `checkConflict` checks a derivation of
+the positive atom at a selected input disequality.
+
+[`Euf/Thms.lean`](../../Silmaril/Logic/Smt/Euf/Thms.lean) proves that accepted
+equalities hold in every `Uflia.Model` satisfying the positive premises
+(`checkEquality_sound`) and that an accepted conflict makes the translated
+SMT problem unsatisfiable (`checkConflict_sound`). These are the entry points
+for theory propagation, conflict checking, and equational proof consumers.
+
+The [regression](../../Silmaril/Logic/Smt/Euf/Tests.lean) checks a nested
+congruence refutation and rejects a wrong disequality, a broken transitivity
+join, and a certificate with a missing premise. Run it with
+`lake build --wfail +Silmaril.Logic.Smt.Euf.Tests`.
+Finite congruence-closure completeness, countermodel construction, and
+executable proof search are follow-on work. Countermodels must respect the
+fixed two-element SMT Boolean carrier when it occurs in UF profiles.
+
 ## Review evidence and open boundaries
 
 The historical receipt predates the direct-source, quantified-script, array

@@ -43,6 +43,8 @@ def readOperations? {layout : Layout} : Body.Expr layout → Option (List Operat
 
 def valueOperations? {layout : Layout} : Body.Expr layout → Option (List Operation)
   | .integer _ | .none => some []
+  | .readStockClass receiver =>
+    (readOperations? receiver).map (· ++ [.attributeRead "__class__"])
   | value => readOperations? value
 
 /-- Follow the lowering order of this straight-line block. The caller
@@ -57,9 +59,10 @@ def operations? {layout : Layout} : Link.Code layout → Option (List Operation)
     let test ← readOperations? receiver
     return test ++ [.attributeRead "__code__", .attributeRead "co_names", .assertionFailure] ++
       (← operations? next)
-  | .discardCall callee next => do
-    let call ← readOperations? callee
-    return call ++ (← operations? next)
+  | .discardCall callee arguments next => do
+    let function ← readOperations? callee
+    let operands ← arguments.mapM valueOperations?
+    return function ++ operands.flatten ++ (← operations? next)
   | .assign _ value next => do
     let rhs ← valueOperations? value
     return rhs ++ (← operations? next)
