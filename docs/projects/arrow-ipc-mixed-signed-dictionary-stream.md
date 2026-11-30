@@ -38,3 +38,36 @@ The native controls also cover both signed endpoints at every width,
 Int64 endpoint refusals, hidden null payloads, exact descriptor lengths,
 and work limits.
 [Producer and oracle](../../scripts/arrow-ipc-dictionary/fixtures.py)
+
+## Checked writer
+
+`Dictionary.Stream.Mixed.Signed.Writer.emit` takes caller-ordered fields
+and record columns, a full base for each dictionary ID, and a permutation
+of those IDs for the base frame order. The dictionary indices are supplied
+as nullable Lean `Int` values. Before serialization, the writer checks
+signed representability for the declared width and looks up each live
+index in its own base. It also checks shape, nullability, UTF-8 offsets
+and shared limits, including the reader's width-dependent record work.
+
+The encoder writes the entire signed word at the selected width. The
+index word theorem proves that every representable value fits and
+decodes to the same integer. Successful output recovers the declared
+schema widths, original signed slots, ordered bases and exact typed
+batches through the public reader and EOS.
+[Writer theorems](../../Silmaril/Formats/Arrow/Dictionary/Stream/Mixed/Signed/Writer/Thms.lean)
+
+PyArrow 26.0.1 reads the native writer fixture and compares its records
+against the independent producer fixture above. The oracle also checks
+base order, frame extents and the exact width-specific dictionary buffer
+lengths. Native tests include a 129-entry base where index 128 exists
+but exceeds the signed Int8 wire range.
+
+The 4,800-byte `mixed-signed-dictionary-writer.arrows` has SHA-256
+`32b1707955c9bd112a310c49ba2ea66c28c9a1085e83284f80695a7863db5207`.
+
+```sh
+lake build arrow_ipc_metadata_tests
+mkdir -p /tmp/arrow-signed-writer-fixtures
+.lake/build/bin/arrow_ipc_metadata_tests --write-stream-fixtures /tmp/arrow-signed-writer-fixtures
+python -I tests/formats/arrow-ipc/read_writer_fixtures.py /tmp/arrow-signed-writer-fixtures --streams
+```
