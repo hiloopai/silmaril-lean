@@ -1,8 +1,8 @@
 module
 
-public import Mathlib.Computability.Primrec.Basic
+public import Mathlib.Computability.RE
 public import Silmaril.Logic.FirstOrder.FiniteModelCheck.Defs
-public import Silmaril.Logic.FiniteSpectrum.Defs
+public import Silmaril.Logic.FiniteSpectrum.Thms
 import Silmaril.Proofs.Logic.FirstOrder.FiniteModelCheck.Correctness
 import Silmaril.Proofs.Logic.FirstOrder.FiniteModelCheck.Computability
 
@@ -53,5 +53,10 @@ theorem spectrum_primrecPred (φ : σ.language.Sentence) :
   PrimrecPred.of_eq
     ⟨fun _ => inferInstance, (spectrumDecide_primrec φ).of_eq fun n => by simp⟩
     (spectrumDecide_eq_true_iff φ)
+
+/-- Membership in the positive-size spectrum of a fixed relational sentence is computable. -/
+theorem spectrum_computablePred (φ : σ.language.Sentence) :
+    ComputablePred (fun n => n ∈ FiniteSpectrum.spectrum φ) :=
+  (spectrum_primrecPred φ).computablePred
 
 end Silmaril.Logic.FirstOrder.FiniteModelCheck
