@@ -310,6 +310,12 @@ def cases():
         yield call("datetime", "2000-01-01", "subsec", length=limit)
         yield call("timediff", "2000-01-02", "2000-01-01", length=limit)
 
+    long_date = "1900-01-21 01:06:44.231361-14:59"
+    for fmt in ("%Y", "%Q", None):
+        yield call("strftime", fmt, long_date, length=30)
+        yield call("strftime", fmt, long_date, length=32)
+    yield call("strftime", b"%Y\0" + b"x" * 31, None, length=30)
+
     for enc in ("utf16le", "utf16be"):
         def encoded(s):
             codec = {"utf16le": "utf-16le", "utf16be": "utf-16be"}[enc]
@@ -319,6 +325,8 @@ def cases():
         yield call("strftime", encoded("\ud800Z%Y"), "1970-01-01")
         yield call("strftime", encoded("%Y\udc00"), "1970-01-01")
         yield call("strftime", encoded("%Y") | {"bytes": encoded("%Y")["bytes"] + [1]}, "1970-01-01")
+        yield call("strftime", encoded("z" * 19 + "%Y"), "1970-01-01", length=30)
+        yield call("strftime", None, encoded("€" * 11), length=30)
     for value in (None, 0, "2023-02-28", "2024-02-29", "2024-03-31 01:02:03.004",
                   "-4713-11-24 12:00", "9999-12-31 23:59:59.999"):
         for other in (None, 0, value, "2000-01-31 11:15:23.025",

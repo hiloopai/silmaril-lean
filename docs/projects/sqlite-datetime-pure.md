@@ -48,7 +48,10 @@ objects can project through `Value.toSql`, and NaN maps to NULL through
 disabled. UTF-8 and BLOB input retain bytes through the first NUL seen by the datetime
 parser. Format literals preserve the original bytes.
 
-SQLite output limits include the terminating byte and printf scratch reservation
+For a bound scalar call on a UTF-8 connection, `eval` applies the input byte limit
+before dispatch, including bytes after an embedded NUL and the UTF-8 representation
+of translated text. The staged parser and formatter accept values already admitted by
+their caller. SQLite output limits include the terminating byte and printf scratch reservation
 during `strftime` buffer growth. The capacity model uses the 8-byte rounding of
 SQLite's size-tracking allocator in the direct-amalgamation build. Other allocator
 profiles and allocation failure are outside this model. Host time, VDBE context,
@@ -76,7 +79,7 @@ direct build flags and default connection floating-point digit setting.
 | Ordered deterministic modifiers and raw state | [Modifier](../../Silmaril/Formats/Sqlite/DateTime/Pure/Modifier.lean) | All six units, calendar and clock offsets, named boundaries, weekday signs, raw numeric modes and placement, cache and floor chains, large in-range int64 shifts that cancel. |
 | Outputs, directives and limits | [Format](../../Silmaril/Formats/Sqlite/DateTime/Pure/Format.lean) | All 27 directives including percent, unknown and dangling directives, format coercion, ISO year edges, scratch reservation, UTF-8 output lengths and the 30-byte minimum connection limit. |
 | Directional difference | [Difference](../../Silmaril/Formats/Sqlite/DateTime/Pure/Difference.lean) | Full span in both directions, millisecond replay, leap and day spill, and a two-retreat case where February 31 still falls after the March target. |
-| Pure admission and Effects requests | [Defs](../../Silmaril/Formats/Sqlite/DateTime/Pure/Defs.lean), [Tests](../../Silmaril/Formats/Sqlite/DateTime/Pure/Tests.lean) | Both prepare failures, NULL format short-circuit, ordered `timediff` input reads and provenance-preserving delegation. |
+| Pure admission and Effects requests | [Defs](../../Silmaril/Formats/Sqlite/DateTime/Pure/Defs.lean), [Tests](../../Silmaril/Formats/Sqlite/DateTime/Pure/Tests.lean) | Both prepare failures, bound-value limits before scalar dispatch, NULL format short-circuit, ordered `timediff` input reads and provenance-preserving delegation. |
 
 The [checked laws](../../Silmaril/Formats/Sqlite/DateTime/Pure/Thms.lean) establish
 the final iJD bounds, linear month coordinates with preserved day, composition of

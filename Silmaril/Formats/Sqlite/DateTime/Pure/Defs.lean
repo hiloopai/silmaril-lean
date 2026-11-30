@@ -55,14 +55,21 @@ private def run (limits : Limits) (function : Function) (args : List SqlValue) :
     return outputDifference limits target source
   | _, _ => return output limits function ByteArray.empty (← evalDateArgs args)
 
-/-- Evaluate the SQL-visible outcome for fixed inputs. Clock or zone requests
-and undefined C fraction conversions have explicit unsupported results. -/
+private def inputTooBig (limits : Limits) (value : SqlValue) : Bool :=
+  match value with
+  | .text _ | .blob _ => (materializeText value).any (·.size > limits.effectiveLength)
+  | _ => false
+
+/-- Evaluate a bound SQL scalar call on the UTF-8 connection profile.
+The load of bound values can hit the length limit before scalar dispatch.
+Clock, zone and undefined C operations have explicit unsupported results. -/
 def eval (limits : Limits) (function : Function) (args : List SqlValue) : EvalResult :=
   match admit limits function args.length with
   | .error err => .sqlError err.toSqlError
   | .ok () =>
-    match run limits function args with
-    | .error err => err.toResult
-    | .ok result => result
+    if args.any (inputTooBig limits) then tooBig else
+      match run limits function args with
+      | .error err => err.toResult
+      | .ok result => result
 
 end Silmaril.Formats.Sqlite.DateTime.Pure
