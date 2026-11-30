@@ -7,6 +7,7 @@ import Silmaril.Formats.Arrow.FileWriter.Defs
 import Lean.Data.Json.FromToJson.Basic
 import Silmaril.Formats.Arrow.Dictionary.Stream.Tests
 import Silmaril.Formats.Arrow.Dictionary.Stream.Delta.Tests
+import Silmaril.Formats.Arrow.Dictionary.Stream.Delta.Writer.Tests
 import Silmaril.Formats.Arrow.Dictionary.Stream.Replacement.Tests
 import Silmaril.Formats.Arrow.Dictionary.File.Tests
 import Silmaril.Formats.Arrow.Dictionary.File.Writer.Tests
@@ -434,6 +435,7 @@ public def main (args : List String) : IO Unit := do
   PhysicalWriterTests.runFiles fileDirectory
   Dictionary.Stream.Tests.run
   Dictionary.Stream.Delta.Tests.run
+  Dictionary.Stream.Delta.Writer.Tests.run streamDirectory
   Dictionary.Stream.Replacement.Tests.run
   Dictionary.File.Tests.run
   Dictionary.File.Writer.Tests.run fileDirectory

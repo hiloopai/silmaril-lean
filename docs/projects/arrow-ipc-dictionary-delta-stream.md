@@ -60,3 +60,38 @@ python3.14 -m venv /tmp/arrow-ipc-venv
 /tmp/arrow-ipc-venv/bin/pip install --require-hashes -r tests/formats/arrow-ipc/requirements.txt
 /tmp/arrow-ipc-venv/bin/python -I scripts/arrow-ipc-dictionary/fixtures.py
 ```
+
+## Checked stream writer
+
+`Dictionary.Stream.Delta.Writer.emit` accepts one declared field, an
+initial dictionary, and explicit record or append steps. It writes those
+steps in the supplied order after the base. A record's signed Int32
+indices address only its current dictionary. The writer rejects a record
+that uses an entry before the supplying append. Before encoding, it checks
+wire bytes, metadata and body sizes, dictionary entries and append work,
+and the separate delta, record and row caps.
+[Writer](../../Silmaril/Formats/Arrow/Dictionary/Stream/Delta/Writer/Defs.lean)
+
+`emit_roundtrip` recovers the exact declaration, initial dictionary and
+ordered events through the public append-only reader, including the
+nullable expansion for each record and the final EOS. For two successful
+writes that share a base and steps, `emit_prefix` proves that extending the
+steps preserves every earlier event and batch. The strict reader opens a
+base-only output and reports its usual refusal at the first delta in an
+interleaved output.
+[Round-trip and prefix laws](../../Silmaril/Formats/Arrow/Dictionary/Stream/Delta/Writer/Thms.lean) ·
+[Axiom audit](../../Silmaril/Formats/Arrow/Dictionary/Stream/Delta/Writer/Axioms.lean)
+
+Pinned PyArrow 26.0.1 reads the emitted interleaved streams, including an
+empty base followed by an empty append and then a nonempty append. The
+oracle checks message order and flags, then retains the earlier batches
+through EOS to check their original dictionaries, indices and values.
+[Native tests](../../Silmaril/Formats/Arrow/Dictionary/Stream/Delta/Writer/Tests.lean) ·
+[Independent reader and hashes](../../tests/formats/arrow-ipc/read_writer_fixtures.py)
+
+```sh
+make check CHECK_TARGETS='+Silmaril.Formats.Arrow.Dictionary.Stream.Delta.Axioms +Silmaril.Formats.Arrow.Dictionary.Stream.Delta.Writer.Axioms arrow_ipc_metadata_tests'
+lake env leanchecker --fresh Silmaril.Formats.Arrow.Dictionary.Stream.Delta.Writer.Thms
+.lake/build/bin/arrow_ipc_metadata_tests --write-stream-fixtures /tmp/arrow-streams
+/tmp/arrow-ipc-venv/bin/python -I tests/formats/arrow-ipc/read_writer_fixtures.py --streams /tmp/arrow-streams
+```

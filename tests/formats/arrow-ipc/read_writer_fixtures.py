@@ -54,6 +54,24 @@ DICTIONARY_DELTA_FILES = {
         ("label", True, False), [], [([None], [None]), ([], [])],
     ),
 }
+DICTIONARY_STREAMS = {
+    "dictionary-stream-interleaved": (
+        "b1164ba8692f3e9d6730ffaf9023a528ee48fa79672485498c9effd9f99cd338",
+        ("état", True, True),
+        ["schema", "dictionary", "record batch", "dictionary", "record batch", "dictionary",
+         "record batch", "record batch"],
+        [(["é", None], [0, 1, None], ["é", None, None]),
+         (["é", None, "", "雪"], [3, 2, 1], ["雪", "", None]),
+         (["é", None, "", "雪", None, "🧪"], [], []),
+         (["é", None, "", "雪", None, "🧪"], [5, 4, 0], ["🧪", None, "é"])],
+    ),
+    "dictionary-stream-empty-base": (
+        "1bcacf737b2a7f0aa1f7a5b5b2768606af757c7644f623738ae12e4fb6330499",
+        ("label", True, False),
+        ["schema", "dictionary", "record batch", "dictionary", "record batch", "dictionary", "record batch"],
+        [([], [None], [None]), ([], [], []), ([None, "雪"], [1, 0], ["雪", None])],
+    ),
+}
 
 
 def check(directory, name, schema, expected):
@@ -160,6 +178,24 @@ def footer_blocks(data, footer_start, slot):
     return [struct.unpack_from("<qi4xq", data, vector + 4 + 24 * i) for i in range(count)]
 
 
+def dictionary_flag(metadata):
+    payload = reference(metadata, table_slot(metadata, reference(metadata, 0), 2))
+    flag = table_slot(metadata, payload, 2)
+    return 0 if flag is None else metadata[flag]
+
+
+def dictionary_schema(field):
+    label, nullable, ordered = field
+    return pa.schema([pa.field(label, pa.dictionary(pa.int32(), pa.string(), ordered=ordered), nullable=nullable)])
+
+
+def check_dictionary_batch(batch, dictionary, indices, values):
+    batch.validate(full=True)
+    column = batch.column(0)
+    assert column.dictionary.to_pylist() == dictionary
+    assert column.indices.to_pylist() == indices and column.to_pylist() == values
+
+
 def check_dictionary_file(directory, name, sha256, field, dictionary, batches, deltas=0):
     source = (directory / f"{name}.arrow").read_bytes()
     digest = hashlib.sha256(source).hexdigest()
@@ -178,29 +214,43 @@ def check_dictionary_file(directory, name, sha256, field, dictionary, batches, d
         offset += block[1] + block[2]
         if message.type == "dictionary":
             dictionaries.append(block)
-            payload = reference(metadata, table_slot(metadata, reference(metadata, 0), 2))
-            flag = table_slot(metadata, payload, 2)
-            flags.append(0 if flag is None else metadata[flag])
+            flags.append(dictionary_flag(metadata))
         elif message.type == "record batch":
             records.append(block)
     assert offset + 8 == start
     assert flags == [0] + [1] * deltas
     assert footer_blocks(source, start, 2) == dictionaries
     assert footer_blocks(source, start, 3) == records
-    label, nullable, ordered = field
-    schema = pa.schema([pa.field(label, pa.dictionary(pa.int32(), pa.string(), ordered=ordered), nullable=nullable)])
+    schema = dictionary_schema(field)
     with pa.ipc.open_file(source) as reader:
         assert reader.schema == schema and reader.num_record_batches == len(batches)
         for ordinal, (indices, values) in enumerate(batches):
-            batch = reader.get_batch(ordinal)
-            batch.validate(full=True)
-            column = batch.column(0)
-            assert column.dictionary.to_pylist() == dictionary
-            assert column.indices.to_pylist() == indices and column.to_pylist() == values
+            check_dictionary_batch(reader.get_batch(ordinal), dictionary, indices, values)
         if not batches:
             table = reader.read_all()
             assert table.schema == schema and table.num_rows == 0 and table.column(0).num_chunks == 0
     print(f"{name}: {deltas} deltas, {len(batches)} indexed batches, {len(source)} file bytes, SHA-256 {digest}")
+
+
+def check_dictionary_stream(directory, name, sha256, field, kinds, batches):
+    source = (directory / f"{name}.arrows").read_bytes()
+    digest = hashlib.sha256(source).hexdigest()
+    assert digest == sha256, (name, digest)
+    assert source[:4] == b"\xff" * 4 and source[-8:] == b"\xff" * 4 + b"\0" * 4
+    messages = list(pa.ipc.MessageReader.open_stream(source))
+    assert [message.type for message in messages] == kinds
+    assert all(message.metadata_version == pa.ipc.MetadataVersion.V5 for message in messages)
+    flags = [dictionary_flag(message.metadata.to_pybytes()) for message in messages if message.type == "dictionary"]
+    assert flags == [0, 1, 1]
+    extent = sum(8 + m.metadata.size + (0 if m.body is None else m.body.size) for m in messages)
+    assert extent + 8 == len(source)
+    with pa.ipc.open_stream(source) as reader:
+        assert reader.schema == dictionary_schema(field)
+        observed = list(reader)
+    # Retain the early batches through EOS and check each original dictionary.
+    for batch, expected in zip(observed, batches, strict=True):
+        check_dictionary_batch(batch, *expected)
+    print(f"{name}: {len(flags) - 1} deltas, {len(batches)} batches, {len(source)} stream bytes, SHA-256 {digest}")
 
 
 def main():
@@ -225,6 +275,9 @@ def main():
                 check_dictionary_file(args.directory, name, *case)
             for name, case in DICTIONARY_DELTA_FILES.items():
                 check_dictionary_file(args.directory, name, *case, deltas=2)
+        if args.streams:
+            for name, case in DICTIONARY_STREAMS.items():
+                check_dictionary_stream(args.directory, name, *case)
     else:
         for name, (schema, expected) in CASES.items():
             check(args.directory, name, schema, expected)

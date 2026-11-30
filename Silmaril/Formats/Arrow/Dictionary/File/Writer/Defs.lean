@@ -151,22 +151,29 @@ abbrev Assembly := AssemblyOf FileFooter
 def frame (metadata body : KBytes) : KBytes :=
   StreamWriter.envelopeBytes metadata.len ++ (metadata ++ body)
 
+def schemaFrame (field : Field) : KBytes :=
+  frame (messagePrefix 1 56 0 ++ schemaPayload field) KBytes.empty
+
 def dictionaryFrame (limits : File.Limits) (id : Int) (delta : Bool) (values : Stream.DictionaryValues) :
     Except Error FileWriter.RecordFrame := do
   let batch ← (Arrow.Writer.emitBatch (physicalLimits limits) (dictionaryInput values)).mapError .wire
   let metadata := dictionaryMetadata id delta batch.metadata batch.body.len
   return ⟨frame metadata batch.body, 8 + metadata.len, batch.body.len⟩
 
+def recordFrame (limits : File.Limits) (field : Field) (indices : Stream.Indices) :
+    Except Error FileWriter.RecordFrame :=
+  (FileWriter.emitRecord (physicalLimits limits) [Stream.Internal.indexField field]
+    (recordInput field indices)).mapError .wire
+
 def recordFrames (limits : File.Limits) (field : Field) (batches : List Stream.Indices) :
     Except Error (List FileWriter.RecordFrame) :=
-  (batches.mapM fun indices => FileWriter.emitRecord (physicalLimits limits) [Stream.Internal.indexField field]
-    (recordInput field indices)).mapError .wire
+  batches.mapM (recordFrame limits field)
 
 /-- Pack a base, its deltas, and the records in wire order. The footer stores
 the dictionary and record descriptors in their respective vectors. -/
 def assembleFrames (field : Field) (base : FileWriter.RecordFrame)
     (deltas records : List FileWriter.RecordFrame) : AssemblyOf DeltaFileFooter :=
-  let schema := frame (messagePrefix 1 56 0 ++ schemaPayload field) KBytes.empty
+  let schema := schemaFrame field
   let schemaEnd := 8 + schema.len
   let baseBlock := base.block schemaEnd
   let (blocks, body) := FileWriter.packRecords baseBlock.endOffset (deltas ++ records)

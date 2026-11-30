@@ -70,15 +70,18 @@ def finish (input : KBytes) (ordinal offset : Nat) : Termination :=
   | .eos pos => .eos pos
   | .failed ordinal pos cause => .failed ordinal pos (.stream cause)
 
-def readValues (limits : Limits) (input : KBytes) (bodyStart : Nat)
-    (message : BatchMessage) (current work : Nat) : Except Error DictionaryValues :=
-  let size := current + message.metadata.rowCount
+def checkValueBudget (limits : Limits) (current work entries : Nat) : Except Error Unit :=
+  let size := current + entries
   if size > limits.stream.entries then .error (.stream .entryLimit)
   else if size > work then .error .dictionaryWorkLimit
-  else do
-    let cells ← (Stream.Internal.readColumn limits.stream input bodyStart message
-      Stream.Internal.valueField).mapError .stream
-    return cells.map utf8?
+  else .ok ()
+
+def readValues (limits : Limits) (input : KBytes) (bodyStart : Nat)
+    (message : BatchMessage) (current work : Nat) : Except Error DictionaryValues := do
+  checkValueBudget limits current work message.metadata.rowCount
+  let cells ← (Stream.Internal.readColumn limits.stream input bodyStart message
+    Stream.Internal.valueField).mapError .stream
+  return cells.map utf8?
 
 def loadBase (limits : Limits) (input : KBytes) (bodyStart : Nat)
     (field : Field) (message : BatchMessage) : Except Error DictionaryValues :=
