@@ -7,7 +7,7 @@ alignment and inheritance][tree].
 
 ## Dataset vocabulary
 
-| Browser concept | Lean representation | Meaning |
+| Dataset concept | Lean representation | Meaning |
 | --- | --- | --- |
 | Ordered axes | `Variable.axes : List Axis` | Each axis pairs a name with a natural-number extent. Axis order belongs to the variable. |
 | Positional shape and values | `shapeOf`, `Shape.Index`, `Tensor` | Erase the names, preserving extent order. A value is observed at a tuple of in-bounds positions. |
