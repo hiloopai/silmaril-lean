@@ -28,16 +28,16 @@ binds the namespace arguments first and passes the remaining arguments to the
 member's home declaration. When the home is another generated member, replay
 continues in the enclosing instance's frame.
 
-A WITH replacement is expanded at its recorded host site, or through its
-captured host binding for an implicit replacement. Each one reads the incoming
-host frame and that namespace's formals. All replacements are expanded before
-the new target frame is installed. This matters when the host and instancee
-inherit the same declaration ID. Ordinary source bodies and their LOCAL
-helpers still resolve references at their original home sites, within the
-current instance's frame. Each invocation has its own substitutions, even
-when several instances share a home declaration.
+Each expression replacement is expanded in the incoming host frame with the
+namespace's formals. An operator replacement captures its resolved binding and
+that host frame. When the home body applies the replaced operator, the arguments
+are expanded in the home frame and the captured operator is invoked in its
+host frame. The new frame is installed after preparing every replacement.
+This preserves simultaneous WITH when the host and instancee share
+declaration IDs. Source bodies and their LOCAL helpers resolve references
+at their original home sites.
 
-Actuals and replacements are expanded terms. A prime on the host call
+Expression actuals and replacements are expanded terms. A prime on the host call
 or in a home definition shifts flexible reads in the substituted operand to
 the target endpoint. Rigid assignments and enclosing witness values retain
 their scope. Bounds and bodies inside a primed operand use the target. A
@@ -48,8 +48,44 @@ prime whose expanded operand reads `@` from an enclosing EXCEPT reports
 Unsupported syntax and expansion exhaustion report source sites. An expanded
 term needs a mathematical value interpretation, including the caller's
 ID-keyed external primitives. Direct selection of a generated member,
-operator-valued WITH, modal substitution, recursion, theorem substitution,
-and source proof verification remain outside this profile.
+general operator-valued WITH, recursion, theorem substitution and source
+proof verification remain outside this profile.
+
+## Temporal formulas
+
+`DataElab.Temporal.lowerFormula` checks the resolved registry and follows
+module-level INSTANCE calls from a nullary source definition. Replay takes
+data expressions as instance and operator actuals. It uses the level
+annotations for the current instance path, with parameter levels supplied
+by the caller. Each WITH replacement uses its captured host frame.
+
+An existential `\EE` in a home definition introduces a lexical flexible
+coordinate. Substituted reads retain the coordinate they had in the caller,
+including reads under prime and same-spelled binders from different modules.
+The resulting formula uses the existing stutter-equivalent projection
+semantics. Flexible universal quantification, ENABLED and fairness remain
+outside definition replay. Modal arguments and LET expansion of modal
+operators also remain outside the temporal selector.
+[Temporal quantifiers](tla-data-temporal.md) ·
+[Level replay profile](tla-module-instantiation.md#scope-and-checks)
+
+The pinned `MemoryHost.LM!Spec` lowers the original `InternalMemory.ISpec`,
+including initialization and the bracketed next action under all three
+hidden coordinates. The kernel checks a behavior equation for the `IInit`
+slice and a membership equation for the original `MemoryInterface.MReq`.
+It also checks tagged action equations for `Req`, `Do`, `Rsp` and their
+`INext` disjunction. The action comes from the full host lowering, where
+the simultaneous INSTANCE substitutions bind `mem`, `ctl` and `buf` to
+`Memory.Spec`'s hidden coordinates and forward the captured `Send` and
+`Reply`. The `INext` equation takes set-valued `Proc`, `Adr` and `Val` and
+Boolean-valued interface operators as premises. The equations use tagged
+application, update and choice policies on arbitrary endpoint assignments.
+Source proof replay, the type invariant and refinement remain open.
+Parsed controls check same-spelled binders, a union that reads both the
+caller coordinate and a primed captured replacement, and rejection of
+universal hiding and bare actions.
+[Pinned boundary](tla-named-functions.md#whole-module-limits) ·
+[Behavior and action equations](../../tests/semantics/tla-temporal-source/InstanceReplay.lean)
 
 ## Verification
 
@@ -60,6 +96,7 @@ lake build --wfail +Silmaril.Logic.Temporal.TLA.DataElab.Instances.Examples \
   +Silmaril.Logic.Temporal.TLA.Resolution.Instances.Examples \
   +Silmaril.Logic.Temporal.TLA.DataElab.Examples
 python3 -I tests/semantics/tla-collection-binders/check.py
+python3 -I tests/semantics/tla-temporal-source/check.py
 scripts/check-layout.sh
 ```
 
@@ -70,6 +107,21 @@ selects a state value and an action using a host prime. Further equations
 check implicit shared IDs and simultaneous swaps. Guards check argument levels
 at each segment, unsupported operator replacements, and the depth bound.
 [Core regressions](../../Silmaril/Logic/Temporal/TLA/DataElab/Instances/Examples.lean)
+
+A second parsed fixture reaches an ordinary definition through both a named
+instance and a LOCAL anonymous instance of a theorem-bearing module. The
+kernel checks the source and target values for their lowered definitions.
+The fixture includes ENABLED in a home theorem and an unproved FALSE
+statement. Both stay outside definition replay.
+[Theorem and assumption scope](tla-module-instantiation.md#theorem-and-assumption-scope)
+
+A nested operator-valued WITH fixture replaces an inherited operator with a
+LOCAL host definition and replaces a shared constant in the same WITH.
+The kernel checks the endpoint equation for arbitrary Boolean valuations.
+The host operator reads the original constant, and the home body reads the
+replacement. A nested implicit forwarding preserves the captured operator
+across both frames. The theorem's axiom closure is audited.
+[Endpoint equation](../../Silmaril/Logic/Temporal/TLA/DataElab/Instances/Examples.lean)
 
 The collection fixture checks equations for a named call with a record actual,
 an anonymous call building a graph after a simultaneous swap, and two actions.

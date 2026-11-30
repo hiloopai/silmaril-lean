@@ -1,0 +1,101 @@
+{
+  "lexicon": 1,
+  "id": "inc.compsci.covalence.meta.evidence",
+  "defs": {
+    "compute": {
+      "type": "object",
+      "required": [
+        "links"
+      ],
+      "properties": {
+        "links": {
+          "type": "array",
+          "items": {
+            "type": "cid-link"
+          }
+        },
+        "meta": {
+          "type": "ref",
+          "ref": "inc.compsci.covalence.defs#metadata",
+          "description": "Semantically neutral metadata; never affects meaning."
+        }
+      }
+    },
+    "object": {
+      "type": "object",
+      "required": [
+        "entries",
+        "proof"
+      ],
+      "properties": {
+        "entries": {
+          "type": "array",
+          "items": {
+            "type": "ref",
+            "ref": "inc.compsci.covalence.meta.evidence#entry"
+          }
+        },
+        "proof": {
+          "type": "union",
+          "closed": true,
+          "refs": [
+            "inc.compsci.covalence.proof#assume",
+            "inc.compsci.covalence.proof#fact",
+            "inc.compsci.covalence.proof#andIntro",
+            "inc.compsci.covalence.proof#project",
+            "inc.compsci.covalence.proof#select",
+            "inc.compsci.covalence.proof#flatten",
+            "inc.compsci.covalence.proof#group",
+            "inc.compsci.covalence.proof#orIntro",
+            "inc.compsci.covalence.proof#orElim",
+            "inc.compsci.covalence.proof#impIntro",
+            "inc.compsci.covalence.proof#mp",
+            "inc.compsci.covalence.proof#cut",
+            "inc.compsci.covalence.proof#bottomElim",
+            "inc.compsci.covalence.proof#excludedMiddle"
+          ]
+        },
+        "meta": {
+          "type": "ref",
+          "ref": "inc.compsci.covalence.defs#metadata",
+          "description": "Semantically neutral metadata; never affects meaning."
+        }
+      }
+    },
+    "entry": {
+      "type": "object",
+      "required": [
+        "cid",
+        "body"
+      ],
+      "properties": {
+        "cid": {
+          "type": "cid-link"
+        },
+        "body": {
+          "type": "union",
+          "closed": true,
+          "refs": [
+            "inc.compsci.covalence.term#bvar",
+            "inc.compsci.covalence.term#fvar",
+            "inc.compsci.covalence.term#const",
+            "inc.compsci.covalence.term#app",
+            "inc.compsci.covalence.term#lam",
+            "inc.compsci.covalence.term#ref",
+            "inc.compsci.covalence.term#true",
+            "inc.compsci.covalence.term#false",
+            "inc.compsci.covalence.term#not",
+            "inc.compsci.covalence.term#imp",
+            "inc.compsci.covalence.term#and",
+            "inc.compsci.covalence.term#or"
+          ]
+        },
+        "meta": {
+          "type": "ref",
+          "ref": "inc.compsci.covalence.defs#metadata",
+          "description": "Semantically neutral metadata; never affects meaning."
+        }
+      }
+    }
+  }
+}

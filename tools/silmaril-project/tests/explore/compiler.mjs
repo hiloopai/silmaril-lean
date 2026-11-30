@@ -1,9 +1,9 @@
 // Exercise the same static compiler payloads Pages deploys, through its project navigation.
 import assert from 'node:assert/strict';
 import {spawn} from 'node:child_process';
-import {get} from 'node:http';
 import path from 'node:path';
 import fs from 'node:fs';
+import {waitForPagesServer} from './pages-server-ready.mjs';
 const pw=await import(process.env.PLAYWRIGHT_CORE||'/usr/local/lib/node_modules/playwright-core/index.mjs');
 const site=path.resolve(process.argv[2]), shots=path.resolve(process.argv[3]);
 fs.mkdirSync(shots,{recursive:true});
@@ -13,22 +13,7 @@ const browser=await pw.chromium.launch({executablePath:process.env.CHROME||(fs.e
 try {
   const page=await browser.newPage();
   const base='http://127.0.0.1:8791';
-  // The local Python HTTP/1.0 server closes each response. Node24 fetch/Undici
-  // can assert in Parser.finish on this readiness request, even with a drained
-  // body. Use the standard HTTP client and wait for the complete response.
-  for(let i=0;i<40;i++){
-    try{
-      const ready=await new Promise((resolve,reject)=>{
-        get(base+'/index.html',response=>{
-          response.resume();
-          response.on('end',()=>resolve(response.statusCode===200));
-          response.on('error',reject);
-        }).on('error',reject);
-      });
-      if(ready)break;
-    }catch{}
-    await new Promise(resolve=>setTimeout(resolve,100));
-  }
+  await waitForPagesServer(base+'/index.html');
   const listing=JSON.parse(fs.readFileSync(path.join(site,'compiler/api/problems.json'),'utf8'));
   assert.ok(listing.length>0,'actual compiler fixtures exported');
   assert.ok(!listing[0].id.startsWith('compiles-to/straight/'),'race needs two different fixtures');

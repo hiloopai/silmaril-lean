@@ -1,0 +1,29 @@
+[package]
+name = "wiki-core"
+description = "category.wiki records, admission and checker epochs over the Covalence CAS"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[features]
+# A deterministic issuer key derived from a fixed, published seed, for fixtures and tests.
+# Anyone can sign as it: it is never a production key.
+test-issuer = []
+
+[dependencies]
+covalence-cas-trait.workspace = true
+covalence-lib-cid.workspace = true
+covalence-lib-dasl.workspace = true
+covalence-lib-data.workspace = true
+# Exact pin. `std` only provides `std::error::Error` for signature errors; no OS randomness.
+ed25519-dalek = { version = "=2.2.0", default-features = false, features = ["std", "zeroize"] }
+thiserror = "2.0.21"
+
+[dev-dependencies]
+covalence-cas-memory.workspace = true
+wiki-core = { path = ".", features = ["test-issuer"] }
+
+[lints]
+workspace = true

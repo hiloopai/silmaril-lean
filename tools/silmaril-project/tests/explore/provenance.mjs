@@ -46,11 +46,53 @@ try {
 
   await go("#/summary");
   const docs = p.getByRole("link", { name: "Project documentation", exact: true });
-  if (source?.repo.toLowerCase() === "https://github.com/hiloopai/silmaril-lean") {
-    check(await docs.getAttribute("href") === `${source.repo}/blob/${source.rev}/docs/projects/README.md`,
-      "the Summary links to the project documentation at the source commit");
+  const isSilmarilRepo = source?.repo.toLowerCase() === "https://github.com/hiloopai/silmaril-lean";
+  const hasPackagedDocs = await p.evaluate(() => !!(PROJECT_META && PROJECT_META.docsIndex));
+  if (isSilmarilRepo || hasPackagedDocs) {
+    check(hasPackagedDocs, "PROJECT_META.docsIndex is present on the Pages explorer");
+    check((await docs.count()) === 1 && await docs.getAttribute("href") === "#/docs/projects/README.md",
+      "the Summary links Project documentation to the inline #/docs/projects/README.md view");
+    if (isSilmarilRepo) {
+      const gh = p.getByRole("link", { name: "on GitHub", exact: true });
+      check((await gh.count()) === 1 && await gh.getAttribute("href") === `${source.repo}/blob/${source.rev}/docs/projects/README.md`,
+        "the Summary also links to the project documentation on GitHub at the source commit");
+    }
+    if (hasPackagedDocs && (await docs.count()) === 1) {
+      await docs.click();
+      await p.waitForFunction(() => window.explore.view === "docs" && !window.explore.busy &&
+        window.explore.hash === location.hash, null, { timeout: 30000 });
+      check(await p.evaluate(() => window.explore.view === "docs" && /Projects/.test(document.querySelector("#doc-content h1")?.textContent || "")),
+        "clicking Project documentation opens the inline project docs index");
+      const ssaLink = p.locator("#doc-content a[href='#/docs/projects/ssa.md']").first();
+      const hasSsaLink = (await ssaLink.count()) === 1;
+      check(hasSsaLink, "the inline docs index links to #/docs/projects/ssa.md");
+      if (hasSsaLink) {
+        await ssaLink.click();
+        await p.waitForFunction(() => window.explore.view === "docs" && !window.explore.busy &&
+          window.explore.hash === location.hash && location.hash === "#/docs/projects/ssa.md", null, { timeout: 30000 });
+        check(await p.evaluate(() => /SSA calculi/.test(document.querySelector("#doc-content h1")?.textContent || "") &&
+          !!document.querySelector("#doc-content #the-calculi-and-translations")),
+          "the inline SSA guide renders its heading and section anchor");
+        check(await p.evaluate(() => document.querySelectorAll("#doc-content figure.doc-mermaid[data-mermaid-engine='mermaid-11.17.2'] svg").length > 0),
+          "the inline SSA guide hydrates Mermaid SVG diagrams during view init");
+        const mmd = await p.evaluate(() => {
+          const fig = document.querySelector("#doc-content figure.doc-mermaid[data-mermaid-engine='mermaid-11.17.2']");
+          const svg = fig && fig.querySelector("svg");
+          const paths = svg ? [...svg.querySelectorAll("path.flowchart-link, .edgePaths path")].map((el) => el.getAttribute("d")) : [];
+          return {
+            engine: fig && fig.getAttribute("data-mermaid-engine"),
+            status: fig && fig.getAttribute("data-mermaid-status"),
+            uniquePaths: new Set(paths).size,
+            totalPaths: paths.length,
+          };
+        });
+        check(mmd.engine === "mermaid-11.17.2" && mmd.status === "rendered" && mmd.totalPaths >= 4 && mmd.uniquePaths === mmd.totalPaths,
+          `local Mermaid 11.17.2 renders the SSA diagram (${mmd.totalPaths} distinct edge paths)`);
+        await shot("docs-ssa-mermaid.png");
+      }
+    }
   } else {
-    check(await docs.count() === 0, "the Silmaril documentation link is absent on other builds");
+    check(await docs.count() === 0, "the Silmaril documentation link is absent on non-Silmaril no-docs builds");
   }
   await go("#/graph");
 

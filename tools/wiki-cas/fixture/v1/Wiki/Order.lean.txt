@@ -1,0 +1,10 @@
+namespace Wiki.Order
+axiom α : Type
+axiom le : α → α → Prop
+axiom le_refl : ∀ x : α, le x x
+axiom le_trans : ∀ x y z : α, le x y → le y z → le x z
+theorem le_trans3 : ∀ a b c d : α, le a b → le b c → le c d → le a d :=
+  fun a b c d h1 h2 h3 => le_trans a c d (le_trans a b c h1 h2) h3
+theorem le_trans3' : ∀ p q r s : α, le p q → le q r → le r s → le p s :=   -- alpha-equivalent
+  fun p q r s h1 h2 h3 => le_trans p q s h1 (le_trans q r s h2 h3)      -- different witness
+end Wiki.Order

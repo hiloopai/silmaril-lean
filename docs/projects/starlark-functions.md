@@ -118,10 +118,13 @@ Other string operations and additional star iterables remain open.
 executing, including calls in defaults and unreachable operands. It rejects
 duplicate parameter names and repeated explicit keywords. The ordering of positional parameters
 and expansion sites is enforced by their representation. A required
-positional parameter cannot follow one with a default. The pinned prose
-requires an optional keyword-only parameter after a bare `*`. The pinned
-Go implementation accepts a required-only keyword signature, which the
-fixture records as a difference. The caller still supplies lexical resolution
+positional parameter cannot follow one with a default. The shared
+`Signature.validate` accepts nonempty required-only keyword suffixes,
+following pinned Starlark-Go. Clients enforcing the pinned spec prose
+can use `Signature.validateCore` to require an optional formal after bare
+`*`. `Signature.validateCore_eq` states the precise difference and gives
+the same duplicate-name and positional-order errors in both checks.
+The caller still supplies lexical resolution
 and valid identifier spellings, and lowers call expressions within operands
 to ordered calls and temporary slots.
 [Argument binding](../../Silmaril/Languages/Starlark/Functions/Arguments/Defs.lean) · [Functions][functions] · [Definitions][defs]

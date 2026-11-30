@@ -1,0 +1,1842 @@
+{
+  "fixture": "P10 wiki fixture: Wiki.Order and Wiki.Relation in two Git revisions (tools/wiki-cas/fixture)",
+  "toolchain": {
+    "leanToolchain": "leanprover/lean4:nightly-2026-10-30",
+    "leanVersion": "Lean (version 4.37.0-nightly-2026-10-30, x86_64-unknown-linux-gnu, commit f0fc2fc18852fa60ff43f0daa33020d825c92e72, Release)",
+    "commit": "f0fc2fc18852fa60ff43f0daa33020d825c92e72",
+    "sha256": {
+      "bin/lean": "2d8daeb3d9aad67877230928e08b74c64c05645232988e0e6ba305011f0ebc5b",
+      "bin/lake": "5a1ec94f6308ee5102021e352212675a9f20c886e4819c8f643e35dafab5c81e",
+      "bin/leanexport": "b9e3de8a1c9bcf55b599c39070d48f5eb074fb43aa492b50acd3ba0638c0be9e",
+      "bin/leanchecker": "d7647271605313648b4d0a92da8f432af70865bfb77fb7b4254f36c300a4399d",
+      "bin/nanoda_bin": "1828a3de5bb4108e76fc57eccea6f2bc617f3c8588253b8a050159501e7072f7",
+      "lib/lean/libleanshared.so": "6a996775ff8fe979777713744fc887eb564ddc67d385069b180feeb9d48a09d6"
+    },
+    "bundledNanoda": "nanoda_bin 0.4.17"
+  },
+  "repo": {
+    "script": "build-repo.sh",
+    "objectFormat": "sha1",
+    "identicalOnSecondRun": true,
+    "output": "commit1 a6cb8341231ede0c21e4e6be523465ed80558324\ntree1 6c9b1472a90eb0e947d6bbe617fc9e805cbde9f1\ncommit2 db9137bcf8e04a26b88b9276bd4f5aceeb0086fe\ntree2 d1b086c36952cc39058642afe72518616d127576\n",
+    "commits": {
+      "v1": {
+        "commit": "a6cb8341231ede0c21e4e6be523465ed80558324",
+        "tree": "6c9b1472a90eb0e947d6bbe617fc9e805cbde9f1",
+        "commitObject": "tree 6c9b1472a90eb0e947d6bbe617fc9e805cbde9f1\nauthor P10 fixture <p10-fixture@invalid> 1795305600 +0000\ncommitter P10 fixture <p10-fixture@invalid> 1795305600 +0000\n\nwiki fixture v1: Wiki.Order and Wiki.Relation\n",
+        "files": [
+          {
+            "path": "Wiki.lean",
+            "mode": "100644",
+            "type": "blob",
+            "oid": "e95ac2d7708004ee659d383af7cd467f252bcb52"
+          },
+          {
+            "path": "Wiki/Order.lean",
+            "mode": "100644",
+            "type": "blob",
+            "oid": "fb15e62afd1e897df53df114b17a2a27f06381a3"
+          },
+          {
+            "path": "Wiki/Relation.lean",
+            "mode": "100644",
+            "type": "blob",
+            "oid": "94855ababeb9ad862e9e6e9286bd54657c703c52"
+          },
+          {
+            "path": "lakefile.toml",
+            "mode": "100644",
+            "type": "blob",
+            "oid": "71f58a1c84dc67ebcb5ed9724f725b244a91b855"
+          },
+          {
+            "path": "lean-toolchain",
+            "mode": "100644",
+            "type": "blob",
+            "oid": "c79021607c22b487dfa8e5387d80312fc81abbfc"
+          }
+        ]
+      },
+      "v2": {
+        "commit": "db9137bcf8e04a26b88b9276bd4f5aceeb0086fe",
+        "tree": "d1b086c36952cc39058642afe72518616d127576",
+        "commitObject": "tree d1b086c36952cc39058642afe72518616d127576\nparent a6cb8341231ede0c21e4e6be523465ed80558324\nauthor P10 fixture <p10-fixture@invalid> 1795305660 +0000\ncommitter P10 fixture <p10-fixture@invalid> 1795305660 +0000\n\nwiki fixture v2: rename le_trans3 binders, flip R_symm, add le_trans4\n",
+        "files": [
+          {
+            "path": "Wiki.lean",
+            "mode": "100644",
+            "type": "blob",
+            "oid": "e95ac2d7708004ee659d383af7cd467f252bcb52"
+          },
+          {
+            "path": "Wiki/Order.lean",
+            "mode": "100644",
+            "type": "blob",
+            "oid": "ba5662755e7d36a98e7d48b651891e10cc2504ff"
+          },
+          {
+            "path": "Wiki/Relation.lean",
+            "mode": "100644",
+            "type": "blob",
+            "oid": "36df6c7b38688b9d34ef23f9c47a199b0cb79701"
+          },
+          {
+            "path": "lakefile.toml",
+            "mode": "100644",
+            "type": "blob",
+            "oid": "71f58a1c84dc67ebcb5ed9724f725b244a91b855"
+          },
+          {
+            "path": "lean-toolchain",
+            "mode": "100644",
+            "type": "blob",
+            "oid": "c79021607c22b487dfa8e5387d80312fc81abbfc"
+          }
+        ]
+      }
+    }
+  },
+  "builds": {
+    "v1": {
+      "moduleConstants": {
+        "Wiki": [],
+        "Wiki.Order": [
+          "Wiki.Order.le",
+          "Wiki.Order.le_refl",
+          "Wiki.Order.le_trans",
+          "Wiki.Order.le_trans3",
+          "Wiki.Order.le_trans3'",
+          "Wiki.Order.α"
+        ],
+        "Wiki.Relation": [
+          "Wiki.Relation.R",
+          "Wiki.Relation.R_swap",
+          "Wiki.Relation.R_symm",
+          "Wiki.Relation.β"
+        ]
+      },
+      "primary": {
+        "command": "lake build --wfail --no-cache",
+        "exit": 0,
+        "seconds": 3.285,
+        "output": "✔ [2/8] Built Wiki.Relation (1.7s)\n✔ [4/8] Built Wiki.Order (1.9s)\n✔ [6/8] Built Wiki (1.2s)\nBuild completed successfully (8 jobs).\ninfo: wiki-fixture: no previous manifest, creating one from scratch\ninfo: toolchain not updated; already up-to-date\n"
+      },
+      "rebuild": {
+        "command": "lake build --wfail --no-cache",
+        "exit": 0,
+        "seconds": 3.16,
+        "output": "✔ [2/8] Built Wiki.Order (1.5s)\n✔ [4/8] Built Wiki.Relation (1.5s)\n✔ [6/8] Built Wiki (1.4s)\nBuild completed successfully (8 jobs).\ninfo: wiki-fixture: no previous manifest, creating one from scratch\ninfo: toolchain not updated; already up-to-date\n"
+      }
+    },
+    "v2": {
+      "moduleConstants": {
+        "Wiki": [],
+        "Wiki.Order": [
+          "Wiki.Order.le",
+          "Wiki.Order.le_refl",
+          "Wiki.Order.le_trans",
+          "Wiki.Order.le_trans3",
+          "Wiki.Order.le_trans3'",
+          "Wiki.Order.le_trans4",
+          "Wiki.Order.α"
+        ],
+        "Wiki.Relation": [
+          "Wiki.Relation.R",
+          "Wiki.Relation.R_swap",
+          "Wiki.Relation.R_symm",
+          "Wiki.Relation.β"
+        ]
+      },
+      "primary": {
+        "command": "lake build --wfail --no-cache",
+        "exit": 0,
+        "seconds": 3.147,
+        "output": "✔ [2/8] Built Wiki.Order (1.7s)\n✔ [4/8] Built Wiki.Relation (1.7s)\n✔ [6/8] Built Wiki (1.2s)\nBuild completed successfully (8 jobs).\ninfo: wiki-fixture: no previous manifest, creating one from scratch\ninfo: toolchain not updated; already up-to-date\n"
+      },
+      "rebuild": {
+        "command": "lake build --wfail --no-cache",
+        "exit": 0,
+        "seconds": 2.993,
+        "output": "✔ [2/8] Built Wiki.Order (1.5s)\n✔ [4/8] Built Wiki.Relation (1.5s)\n✔ [6/8] Built Wiki (1.2s)\nBuild completed successfully (8 jobs).\ninfo: wiki-fixture: no previous manifest, creating one from scratch\ninfo: toolchain not updated; already up-to-date\n"
+      }
+    }
+  },
+  "declarations": {
+    "v1": [
+      "Wiki.Order.α",
+      "Wiki.Order.le",
+      "Wiki.Order.le_refl",
+      "Wiki.Order.le_trans",
+      "Wiki.Order.le_trans3",
+      "Wiki.Order.le_trans3'",
+      "Wiki.Relation.β",
+      "Wiki.Relation.R",
+      "Wiki.Relation.R_symm",
+      "Wiki.Relation.R_swap"
+    ],
+    "v2": [
+      "Wiki.Order.α",
+      "Wiki.Order.le",
+      "Wiki.Order.le_refl",
+      "Wiki.Order.le_trans",
+      "Wiki.Order.le_trans3",
+      "Wiki.Order.le_trans3'",
+      "Wiki.Order.le_trans4",
+      "Wiki.Relation.β",
+      "Wiki.Relation.R",
+      "Wiki.Relation.R_symm",
+      "Wiki.Relation.R_swap"
+    ]
+  },
+  "axioms": [
+    "Wiki.Order.α",
+    "Wiki.Order.le",
+    "Wiki.Order.le_refl",
+    "Wiki.Order.le_trans",
+    "Wiki.Relation.β",
+    "Wiki.Relation.R",
+    "Wiki.Relation.R_symm"
+  ],
+  "theorems": {
+    "v1": [
+      "Wiki.Order.le_trans3",
+      "Wiki.Order.le_trans3'",
+      "Wiki.Relation.R_swap"
+    ],
+    "v2": [
+      "Wiki.Order.le_trans3",
+      "Wiki.Order.le_trans3'",
+      "Wiki.Order.le_trans4",
+      "Wiki.Relation.R_swap"
+    ]
+  },
+  "exports": {
+    "command": "lake env leanexport Wiki.Order Wiki.Relation -- <declarations>",
+    "metaLine": "{\"meta\":{\"exporter\":{\"name\":\"lean4export\",\"version\":\"3.1.0\"},\"format\":{\"version\":\"3.1.0\"},\"lean\":{\"githash\":\"f0fc2fc18852fa60ff43f0daa33020d825c92e72\",\"version\":\"4.37.0-nightly-2026-10-30\"}}}",
+    "reproducible": true,
+    "files": [
+      {
+        "path": "exports/v1.ndjson",
+        "version": "v1",
+        "requested": [
+          "Wiki.Order.α",
+          "Wiki.Order.le",
+          "Wiki.Order.le_refl",
+          "Wiki.Order.le_trans",
+          "Wiki.Order.le_trans3",
+          "Wiki.Order.le_trans3'",
+          "Wiki.Relation.β",
+          "Wiki.Relation.R",
+          "Wiki.Relation.R_symm",
+          "Wiki.Relation.R_swap"
+        ],
+        "seconds": 2.588,
+        "sha256": "627910a0d6c8a6d6f1e84f9488176ee2948189824817bb1813cad4d499938ee9",
+        "bytes": 6290,
+        "lines": 129,
+        "declarations": [
+          "Wiki.Order.α",
+          "Wiki.Order.le",
+          "Wiki.Order.le_refl",
+          "Wiki.Order.le_trans",
+          "Wiki.Order.le_trans3",
+          "Wiki.Order.le_trans3'",
+          "Wiki.Relation.β",
+          "Wiki.Relation.R",
+          "Wiki.Relation.R_symm",
+          "Wiki.Relation.R_swap"
+        ],
+        "constantsReferenced": [
+          "Wiki.Order.le",
+          "Wiki.Order.le_trans",
+          "Wiki.Order.α",
+          "Wiki.Relation.R",
+          "Wiki.Relation.R_symm",
+          "Wiki.Relation.β"
+        ],
+        "onlyFixtureConstants": true,
+        "levelParams": [],
+        "expressionKinds": [
+          "app",
+          "bvar",
+          "const",
+          "forallE",
+          "lam",
+          "sort"
+        ],
+        "sortLevels": [
+          0,
+          [
+            "succ",
+            0
+          ]
+        ],
+        "binderInfos": [
+          "default"
+        ],
+        "binderNamesWithNumericComponents": [
+          "a._@._internal._hyg.0"
+        ]
+      },
+      {
+        "path": "exports/v1/le_trans3.ndjson",
+        "version": "v1",
+        "requested": [
+          "Wiki.Order.le_trans3"
+        ],
+        "seconds": 2.197,
+        "sha256": "d9e9a81ae26b113ee9faf951740c7f4ccf2cb7a0ebcb134fb725fda463f596f3",
+        "bytes": 3597,
+        "lines": 76,
+        "declarations": [
+          "Wiki.Order.α",
+          "Wiki.Order.le",
+          "Wiki.Order.le_trans",
+          "Wiki.Order.le_trans3"
+        ],
+        "constantsReferenced": [
+          "Wiki.Order.le",
+          "Wiki.Order.le_trans",
+          "Wiki.Order.α"
+        ],
+        "onlyFixtureConstants": true,
+        "levelParams": [],
+        "expressionKinds": [
+          "app",
+          "bvar",
+          "const",
+          "forallE",
+          "lam",
+          "sort"
+        ],
+        "sortLevels": [
+          0,
+          [
+            "succ",
+            0
+          ]
+        ],
+        "binderInfos": [
+          "default"
+        ],
+        "binderNamesWithNumericComponents": [
+          "a._@._internal._hyg.0"
+        ],
+        "transitiveDependenciesOnly": true
+      },
+      {
+        "path": "exports/v1/le_trans3'.ndjson",
+        "version": "v1",
+        "requested": [
+          "Wiki.Order.le_trans3'"
+        ],
+        "seconds": 2.341,
+        "sha256": "33feda5b70ae53af0b1b284c660b124f6562d1052a26ff55b0587549d9bf324e",
+        "bytes": 3671,
+        "lines": 78,
+        "declarations": [
+          "Wiki.Order.α",
+          "Wiki.Order.le",
+          "Wiki.Order.le_trans",
+          "Wiki.Order.le_trans3'"
+        ],
+        "constantsReferenced": [
+          "Wiki.Order.le",
+          "Wiki.Order.le_trans",
+          "Wiki.Order.α"
+        ],
+        "onlyFixtureConstants": true,
+        "levelParams": [],
+        "expressionKinds": [
+          "app",
+          "bvar",
+          "const",
+          "forallE",
+          "lam",
+          "sort"
+        ],
+        "sortLevels": [
+          0,
+          [
+            "succ",
+            0
+          ]
+        ],
+        "binderInfos": [
+          "default"
+        ],
+        "binderNamesWithNumericComponents": [
+          "a._@._internal._hyg.0"
+        ],
+        "transitiveDependenciesOnly": true
+      },
+      {
+        "path": "exports/v1/R_swap.ndjson",
+        "version": "v1",
+        "requested": [
+          "Wiki.Relation.R_swap"
+        ],
+        "seconds": 2.299,
+        "sha256": "2f22313a87971099fd2c01f4ba57d6700ff0d0a4cb684b0739a6c5573594f96d",
+        "bytes": 2007,
+        "lines": 43,
+        "declarations": [
+          "Wiki.Relation.β",
+          "Wiki.Relation.R",
+          "Wiki.Relation.R_symm",
+          "Wiki.Relation.R_swap"
+        ],
+        "constantsReferenced": [
+          "Wiki.Relation.R",
+          "Wiki.Relation.R_symm",
+          "Wiki.Relation.β"
+        ],
+        "onlyFixtureConstants": true,
+        "levelParams": [],
+        "expressionKinds": [
+          "app",
+          "bvar",
+          "const",
+          "forallE",
+          "lam",
+          "sort"
+        ],
+        "sortLevels": [
+          0,
+          [
+            "succ",
+            0
+          ]
+        ],
+        "binderInfos": [
+          "default"
+        ],
+        "binderNamesWithNumericComponents": [
+          "a._@._internal._hyg.0"
+        ],
+        "transitiveDependenciesOnly": true
+      },
+      {
+        "path": "exports/v2.ndjson",
+        "version": "v2",
+        "requested": [
+          "Wiki.Order.α",
+          "Wiki.Order.le",
+          "Wiki.Order.le_refl",
+          "Wiki.Order.le_trans",
+          "Wiki.Order.le_trans3",
+          "Wiki.Order.le_trans3'",
+          "Wiki.Order.le_trans4",
+          "Wiki.Relation.β",
+          "Wiki.Relation.R",
+          "Wiki.Relation.R_symm",
+          "Wiki.Relation.R_swap"
+        ],
+        "seconds": 2.701,
+        "sha256": "fe7ad1ea82f6699f05586cddc20376f660b8f0d40af6ae4cdfee02516cf30a2e",
+        "bytes": 8840,
+        "lines": 177,
+        "declarations": [
+          "Wiki.Order.α",
+          "Wiki.Order.le",
+          "Wiki.Order.le_refl",
+          "Wiki.Order.le_trans",
+          "Wiki.Order.le_trans3",
+          "Wiki.Order.le_trans3'",
+          "Wiki.Order.le_trans4",
+          "Wiki.Relation.β",
+          "Wiki.Relation.R",
+          "Wiki.Relation.R_symm",
+          "Wiki.Relation.R_swap"
+        ],
+        "constantsReferenced": [
+          "Wiki.Order.le",
+          "Wiki.Order.le_trans",
+          "Wiki.Order.le_trans3",
+          "Wiki.Order.α",
+          "Wiki.Relation.R",
+          "Wiki.Relation.R_symm",
+          "Wiki.Relation.β"
+        ],
+        "onlyFixtureConstants": true,
+        "levelParams": [],
+        "expressionKinds": [
+          "app",
+          "bvar",
+          "const",
+          "forallE",
+          "lam",
+          "sort"
+        ],
+        "sortLevels": [
+          0,
+          [
+            "succ",
+            0
+          ]
+        ],
+        "binderInfos": [
+          "default"
+        ],
+        "binderNamesWithNumericComponents": [
+          "a._@._internal._hyg.0"
+        ]
+      },
+      {
+        "path": "exports/v2/le_trans3.ndjson",
+        "version": "v2",
+        "requested": [
+          "Wiki.Order.le_trans3"
+        ],
+        "seconds": 2.503,
+        "sha256": "01f4d675578c0b71307a73e9ffc6283d17fde2e0f2b726cff981e92578cdf76b",
+        "bytes": 3527,
+        "lines": 74,
+        "declarations": [
+          "Wiki.Order.α",
+          "Wiki.Order.le",
+          "Wiki.Order.le_trans",
+          "Wiki.Order.le_trans3"
+        ],
+        "constantsReferenced": [
+          "Wiki.Order.le",
+          "Wiki.Order.le_trans",
+          "Wiki.Order.α"
+        ],
+        "onlyFixtureConstants": true,
+        "levelParams": [],
+        "expressionKinds": [
+          "app",
+          "bvar",
+          "const",
+          "forallE",
+          "lam",
+          "sort"
+        ],
+        "sortLevels": [
+          0,
+          [
+            "succ",
+            0
+          ]
+        ],
+        "binderInfos": [
+          "default"
+        ],
+        "binderNamesWithNumericComponents": [
+          "a._@._internal._hyg.0"
+        ],
+        "transitiveDependenciesOnly": true
+      },
+      {
+        "path": "exports/v2/le_trans3'.ndjson",
+        "version": "v2",
+        "requested": [
+          "Wiki.Order.le_trans3'"
+        ],
+        "seconds": 2.344,
+        "sha256": "33feda5b70ae53af0b1b284c660b124f6562d1052a26ff55b0587549d9bf324e",
+        "bytes": 3671,
+        "lines": 78,
+        "declarations": [
+          "Wiki.Order.α",
+          "Wiki.Order.le",
+          "Wiki.Order.le_trans",
+          "Wiki.Order.le_trans3'"
+        ],
+        "constantsReferenced": [
+          "Wiki.Order.le",
+          "Wiki.Order.le_trans",
+          "Wiki.Order.α"
+        ],
+        "onlyFixtureConstants": true,
+        "levelParams": [],
+        "expressionKinds": [
+          "app",
+          "bvar",
+          "const",
+          "forallE",
+          "lam",
+          "sort"
+        ],
+        "sortLevels": [
+          0,
+          [
+            "succ",
+            0
+          ]
+        ],
+        "binderInfos": [
+          "default"
+        ],
+        "binderNamesWithNumericComponents": [
+          "a._@._internal._hyg.0"
+        ],
+        "transitiveDependenciesOnly": true
+      },
+      {
+        "path": "exports/v2/le_trans4.ndjson",
+        "version": "v2",
+        "requested": [
+          "Wiki.Order.le_trans4"
+        ],
+        "seconds": 2.071,
+        "sha256": "3efa2bf50c59ba1053848a3cf3cc03fa8f3daaef64866856e915f35915c003bf",
+        "bytes": 5717,
+        "lines": 117,
+        "declarations": [
+          "Wiki.Order.α",
+          "Wiki.Order.le",
+          "Wiki.Order.le_trans",
+          "Wiki.Order.le_trans3",
+          "Wiki.Order.le_trans4"
+        ],
+        "constantsReferenced": [
+          "Wiki.Order.le",
+          "Wiki.Order.le_trans",
+          "Wiki.Order.le_trans3",
+          "Wiki.Order.α"
+        ],
+        "onlyFixtureConstants": true,
+        "levelParams": [],
+        "expressionKinds": [
+          "app",
+          "bvar",
+          "const",
+          "forallE",
+          "lam",
+          "sort"
+        ],
+        "sortLevels": [
+          0,
+          [
+            "succ",
+            0
+          ]
+        ],
+        "binderInfos": [
+          "default"
+        ],
+        "binderNamesWithNumericComponents": [
+          "a._@._internal._hyg.0"
+        ],
+        "transitiveDependenciesOnly": true
+      },
+      {
+        "path": "exports/v2/R_swap.ndjson",
+        "version": "v2",
+        "requested": [
+          "Wiki.Relation.R_swap"
+        ],
+        "seconds": 2.144,
+        "sha256": "b65cf44a3f20ba026b4afd80a5e231307fee0e2218f6ae83f01eb815a875f888",
+        "bytes": 2365,
+        "lines": 50,
+        "declarations": [
+          "Wiki.Relation.β",
+          "Wiki.Relation.R",
+          "Wiki.Relation.R_symm",
+          "Wiki.Relation.R_swap"
+        ],
+        "constantsReferenced": [
+          "Wiki.Relation.R",
+          "Wiki.Relation.R_symm",
+          "Wiki.Relation.β"
+        ],
+        "onlyFixtureConstants": true,
+        "levelParams": [],
+        "expressionKinds": [
+          "app",
+          "bvar",
+          "const",
+          "forallE",
+          "lam",
+          "sort"
+        ],
+        "sortLevels": [
+          0,
+          [
+            "succ",
+            0
+          ]
+        ],
+        "binderInfos": [
+          "default"
+        ],
+        "binderNamesWithNumericComponents": [
+          "a._@._internal._hyg.0"
+        ],
+        "transitiveDependenciesOnly": true
+      }
+    ]
+  },
+  "alphaEquivalence": [
+    {
+      "a": "exports/v1.ndjson#Wiki.Order.le_trans3",
+      "b": "exports/v1.ndjson#Wiki.Order.le_trans3'",
+      "sameTypeNode": true,
+      "typeBinders": [
+        [
+          "a",
+          "b",
+          "c",
+          "d",
+          "a._@._internal._hyg.0",
+          "a._@._internal._hyg.0",
+          "a._@._internal._hyg.0"
+        ],
+        [
+          "a",
+          "b",
+          "c",
+          "d",
+          "a._@._internal._hyg.0",
+          "a._@._internal._hyg.0",
+          "a._@._internal._hyg.0"
+        ]
+      ],
+      "typeEqualModuloBinderNames": true,
+      "typeEqualWithBinderNames": true,
+      "valueEqualModuloBinderNames": false,
+      "valueEqualWithBinderNames": false
+    },
+    {
+      "a": "exports/v1/le_trans3.ndjson#Wiki.Order.le_trans3",
+      "b": "exports/v1/le_trans3'.ndjson#Wiki.Order.le_trans3'",
+      "typeBinders": [
+        [
+          "a",
+          "b",
+          "c",
+          "d",
+          "a._@._internal._hyg.0",
+          "a._@._internal._hyg.0",
+          "a._@._internal._hyg.0"
+        ],
+        [
+          "p",
+          "q",
+          "r",
+          "s",
+          "a._@._internal._hyg.0",
+          "a._@._internal._hyg.0",
+          "a._@._internal._hyg.0"
+        ]
+      ],
+      "typeEqualModuloBinderNames": true,
+      "typeEqualWithBinderNames": false,
+      "valueEqualModuloBinderNames": false,
+      "valueEqualWithBinderNames": false
+    },
+    {
+      "a": "exports/v2.ndjson#Wiki.Order.le_trans3",
+      "b": "exports/v2.ndjson#Wiki.Order.le_trans3'",
+      "sameTypeNode": true,
+      "typeBinders": [
+        [
+          "w",
+          "x",
+          "y",
+          "z",
+          "a._@._internal._hyg.0",
+          "a._@._internal._hyg.0",
+          "a._@._internal._hyg.0"
+        ],
+        [
+          "w",
+          "x",
+          "y",
+          "z",
+          "a._@._internal._hyg.0",
+          "a._@._internal._hyg.0",
+          "a._@._internal._hyg.0"
+        ]
+      ],
+      "typeEqualModuloBinderNames": true,
+      "typeEqualWithBinderNames": true,
+      "valueEqualModuloBinderNames": false,
+      "valueEqualWithBinderNames": false
+    },
+    {
+      "a": "exports/v2/le_trans3.ndjson#Wiki.Order.le_trans3",
+      "b": "exports/v2/le_trans3'.ndjson#Wiki.Order.le_trans3'",
+      "typeBinders": [
+        [
+          "w",
+          "x",
+          "y",
+          "z",
+          "a._@._internal._hyg.0",
+          "a._@._internal._hyg.0",
+          "a._@._internal._hyg.0"
+        ],
+        [
+          "p",
+          "q",
+          "r",
+          "s",
+          "a._@._internal._hyg.0",
+          "a._@._internal._hyg.0",
+          "a._@._internal._hyg.0"
+        ]
+      ],
+      "typeEqualModuloBinderNames": true,
+      "typeEqualWithBinderNames": false,
+      "valueEqualModuloBinderNames": false,
+      "valueEqualWithBinderNames": false
+    },
+    {
+      "a": "exports/v1/le_trans3.ndjson#Wiki.Order.le_trans3",
+      "b": "exports/v2/le_trans3.ndjson#Wiki.Order.le_trans3",
+      "typeBinders": [
+        [
+          "a",
+          "b",
+          "c",
+          "d",
+          "a._@._internal._hyg.0",
+          "a._@._internal._hyg.0",
+          "a._@._internal._hyg.0"
+        ],
+        [
+          "w",
+          "x",
+          "y",
+          "z",
+          "a._@._internal._hyg.0",
+          "a._@._internal._hyg.0",
+          "a._@._internal._hyg.0"
+        ]
+      ],
+      "typeEqualModuloBinderNames": true,
+      "typeEqualWithBinderNames": false,
+      "valueEqualModuloBinderNames": true,
+      "valueEqualWithBinderNames": false
+    },
+    {
+      "a": "exports/v1/le_trans3'.ndjson#Wiki.Order.le_trans3'",
+      "b": "exports/v2/le_trans3'.ndjson#Wiki.Order.le_trans3'",
+      "typeBinders": [
+        [
+          "p",
+          "q",
+          "r",
+          "s",
+          "a._@._internal._hyg.0",
+          "a._@._internal._hyg.0",
+          "a._@._internal._hyg.0"
+        ],
+        [
+          "p",
+          "q",
+          "r",
+          "s",
+          "a._@._internal._hyg.0",
+          "a._@._internal._hyg.0",
+          "a._@._internal._hyg.0"
+        ]
+      ],
+      "typeEqualModuloBinderNames": true,
+      "typeEqualWithBinderNames": true,
+      "valueEqualModuloBinderNames": true,
+      "valueEqualWithBinderNames": true
+    },
+    {
+      "a": "exports/v1/R_swap.ndjson#Wiki.Relation.R_swap",
+      "b": "exports/v2/R_swap.ndjson#Wiki.Relation.R_swap",
+      "typeBinders": [
+        [
+          "x",
+          "y",
+          "a._@._internal._hyg.0"
+        ],
+        [
+          "a",
+          "b",
+          "a._@._internal._hyg.0"
+        ]
+      ],
+      "typeEqualModuloBinderNames": true,
+      "typeEqualWithBinderNames": false,
+      "valueEqualModuloBinderNames": false,
+      "valueEqualWithBinderNames": false
+    },
+    {
+      "a": "exports/v1.ndjson#Wiki.Relation.R_symm",
+      "b": "exports/v2.ndjson#Wiki.Relation.R_symm",
+      "typeBinders": [
+        [
+          "x",
+          "y",
+          "a._@._internal._hyg.0"
+        ],
+        [
+          "x",
+          "y",
+          "a._@._internal._hyg.0"
+        ]
+      ],
+      "typeEqualModuloBinderNames": false,
+      "typeEqualWithBinderNames": false
+    },
+    {
+      "a": "exports/v1/R_swap.ndjson#Wiki.Relation.R_swap",
+      "b": "exports/v1/R_swap.ndjson#Wiki.Relation.R_symm",
+      "sameTypeNode": true,
+      "typeBinders": [
+        [
+          "x",
+          "y",
+          "a._@._internal._hyg.0"
+        ],
+        [
+          "x",
+          "y",
+          "a._@._internal._hyg.0"
+        ]
+      ],
+      "typeEqualModuloBinderNames": true,
+      "typeEqualWithBinderNames": true
+    },
+    {
+      "a": "exports/v2/R_swap.ndjson#Wiki.Relation.R_swap",
+      "b": "exports/v2/R_swap.ndjson#Wiki.Relation.R_symm",
+      "sameTypeNode": false,
+      "typeBinders": [
+        [
+          "a",
+          "b",
+          "a._@._internal._hyg.0"
+        ],
+        [
+          "x",
+          "y",
+          "a._@._internal._hyg.0"
+        ]
+      ],
+      "typeEqualModuloBinderNames": false,
+      "typeEqualWithBinderNames": false
+    }
+  ],
+  "alphaDigests": {
+    "definition": "sha256 of compact JSON of the term with binder names and binder info erased",
+    "v1": {
+      "Wiki.Order.α": {
+        "typeAlpha": "829bef0bd7e7a0f8df43798f11a26d2a62d7b8c79b88d61edfd22d18fb90f13d"
+      },
+      "Wiki.Order.le": {
+        "typeAlpha": "00127d45a32d174ae5f5a7ab35ef22eed36da8783f860e7abb43ead4820ce1bf"
+      },
+      "Wiki.Order.le_refl": {
+        "typeAlpha": "0cd74aad7b6a5289da1c8716eecd04224548e079931c29718dc8a9dbf2291c04"
+      },
+      "Wiki.Order.le_trans": {
+        "typeAlpha": "aced8fc0a82f74dcaa5004e67782c484f823f38b6b8ad92337695d268d41f8d7"
+      },
+      "Wiki.Order.le_trans3": {
+        "typeAlpha": "a0921796285a167fea2907cb7edb057a046a3664b95d40b5aef8dcdaed883a33",
+        "valueAlpha": "040505b27246c88ecece0b69d85d4ad7f96d25b30d74f299add1e9c070b1e6fc"
+      },
+      "Wiki.Order.le_trans3'": {
+        "typeAlpha": "a0921796285a167fea2907cb7edb057a046a3664b95d40b5aef8dcdaed883a33",
+        "valueAlpha": "1e6bd56596e1ccb59289658f46584ce2e82fc0728dc932d3dddf345babf607d0"
+      },
+      "Wiki.Relation.β": {
+        "typeAlpha": "829bef0bd7e7a0f8df43798f11a26d2a62d7b8c79b88d61edfd22d18fb90f13d"
+      },
+      "Wiki.Relation.R": {
+        "typeAlpha": "b3828436cbe4f8ad5fffaac1101885af7b57aed5158a95cb16624806bb491f2f"
+      },
+      "Wiki.Relation.R_symm": {
+        "typeAlpha": "56086f17f26560d50f63fd6a763fd58f436e14ccf69839283093c7abd59a3f74"
+      },
+      "Wiki.Relation.R_swap": {
+        "typeAlpha": "56086f17f26560d50f63fd6a763fd58f436e14ccf69839283093c7abd59a3f74",
+        "valueAlpha": "7efb05c06c368f29a12d78c44bb88647f986b4454582668266aad2378c3d9d4a"
+      }
+    },
+    "v2": {
+      "Wiki.Order.α": {
+        "typeAlpha": "829bef0bd7e7a0f8df43798f11a26d2a62d7b8c79b88d61edfd22d18fb90f13d"
+      },
+      "Wiki.Order.le": {
+        "typeAlpha": "00127d45a32d174ae5f5a7ab35ef22eed36da8783f860e7abb43ead4820ce1bf"
+      },
+      "Wiki.Order.le_refl": {
+        "typeAlpha": "0cd74aad7b6a5289da1c8716eecd04224548e079931c29718dc8a9dbf2291c04"
+      },
+      "Wiki.Order.le_trans": {
+        "typeAlpha": "aced8fc0a82f74dcaa5004e67782c484f823f38b6b8ad92337695d268d41f8d7"
+      },
+      "Wiki.Order.le_trans3": {
+        "typeAlpha": "a0921796285a167fea2907cb7edb057a046a3664b95d40b5aef8dcdaed883a33",
+        "valueAlpha": "040505b27246c88ecece0b69d85d4ad7f96d25b30d74f299add1e9c070b1e6fc"
+      },
+      "Wiki.Order.le_trans3'": {
+        "typeAlpha": "a0921796285a167fea2907cb7edb057a046a3664b95d40b5aef8dcdaed883a33",
+        "valueAlpha": "1e6bd56596e1ccb59289658f46584ce2e82fc0728dc932d3dddf345babf607d0"
+      },
+      "Wiki.Order.le_trans4": {
+        "typeAlpha": "9f1abe60e72bcccdf523f98a1afa93174a4e1c9636594a713840e7d395c3ea9f",
+        "valueAlpha": "4e13efc844dc63d41fd92f99330c917a0410ddf567836ec0543418495442a1f2"
+      },
+      "Wiki.Relation.β": {
+        "typeAlpha": "829bef0bd7e7a0f8df43798f11a26d2a62d7b8c79b88d61edfd22d18fb90f13d"
+      },
+      "Wiki.Relation.R": {
+        "typeAlpha": "b3828436cbe4f8ad5fffaac1101885af7b57aed5158a95cb16624806bb491f2f"
+      },
+      "Wiki.Relation.R_symm": {
+        "typeAlpha": "bde6a5d0c0d1205059435010a6431af7fc596894cdcc1dca298e0ef6d454ef8f"
+      },
+      "Wiki.Relation.R_swap": {
+        "typeAlpha": "56086f17f26560d50f63fd6a763fd58f436e14ccf69839283093c7abd59a3f74",
+        "valueAlpha": "c83bbea090b2758e02ab3f9be2d3170169f9b7be3b7769e07cce53fe8a2212da"
+      }
+    }
+  },
+  "negatives": {
+    "writerReproducesLean4export": [
+      "exports/v1.ndjson",
+      "exports/v2.ndjson",
+      "exports/v1/R_swap.ndjson",
+      "exports/v1/le_trans3'.ndjson",
+      "exports/v1/le_trans3.ndjson",
+      "exports/v2/R_swap.ndjson",
+      "exports/v2/le_trans3'.ndjson",
+      "exports/v2/le_trans3.ndjson",
+      "exports/v2/le_trans4.ndjson"
+    ],
+    "files": [
+      {
+        "path": "exports/negative/R_swap-v1-witness-v2-theory.ndjson",
+        "expected": "rejected",
+        "construction": "exports/v2/R_swap.ndjson (v2 R_symm : ∀ x y, R y x → R x y) with R_swap's value replaced by the v1 proof term fun a b h => R_symm a b h from exports/v1/R_swap.ndjson; expected kernel error: type mismatch",
+        "sha256": "f84dc8312e16c142b5a2c52a45e01c87d0fd4fb69e78b6ca9b883de640b20d9a",
+        "bytes": 2365,
+        "declarations": [
+          "Wiki.Relation.β",
+          "Wiki.Relation.R",
+          "Wiki.Relation.R_symm",
+          "Wiki.Relation.R_swap"
+        ]
+      },
+      {
+        "path": "exports/negative/le_trans3-missing-le_trans.ndjson",
+        "expected": "rejected",
+        "construction": "exports/v1/le_trans3.ndjson without the Wiki.Order.le_trans declaration its proof uses; expected kernel error: unknown constant",
+        "sha256": "72d6a1033c1af8a7e686f3ba361048676215e45493cf22e1ea605609dd913227",
+        "bytes": 2912,
+        "declarations": [
+          "Wiki.Order.α",
+          "Wiki.Order.le",
+          "Wiki.Order.le_trans3"
+        ]
+      },
+      {
+        "path": "exports/negative/le_refl-le_trans-swapped.ndjson",
+        "expected": "accepted",
+        "construction": "exports/v1.ndjson with the independent axioms le_refl and le_trans declared in swapped order",
+        "sha256": "26df8989aaf1c7b9fd0d722f01cfb7d8bcf0341f307981c7f8ea9ee242da53d2",
+        "bytes": 6284,
+        "declarations": [
+          "Wiki.Order.α",
+          "Wiki.Order.le",
+          "Wiki.Order.le_trans",
+          "Wiki.Order.le_refl",
+          "Wiki.Order.le_trans3",
+          "Wiki.Order.le_trans3'",
+          "Wiki.Relation.β",
+          "Wiki.Relation.R",
+          "Wiki.Relation.R_symm",
+          "Wiki.Relation.R_swap"
+        ]
+      }
+    ]
+  },
+  "checkers": {
+    "nanoda_bin 0.4.17 (toolchain)": {
+      "path": "<toolchain>/bin/nanoda_bin",
+      "version": "nanoda_bin 0.4.17",
+      "sha256": "1828a3de5bb4108e76fc57eccea6f2bc617f3c8588253b8a050159501e7072f7"
+    },
+    "nanoda_bin 0.4.32 (pinned build)": {
+      "repository": "https://github.com/ammkrn/nanoda_lib",
+      "revision": "0da9f98feadd3a0a2ef4b3dbcf52a298a6fef929",
+      "license": "Apache-2.0",
+      "version": "nanoda_bin 0.4.32",
+      "build": "cargo build --release --locked --bin nanoda_bin",
+      "rustc": "rustc 1.98.1 (48a229cea 2026-09-01)",
+      "cargoLockSha256": "c8e351355cd2d02d7be2f7b231998e7313e5224d1f0b216704d72ee2f12d3e1f",
+      "sha256": "2b0682afed082b4ae2bc407ba6e7b12625cb6e451745de1d48ffa1b662794e40"
+    },
+    "nanodaConfig": {
+      "permitted_axioms": [
+        "Wiki.Order.α",
+        "Wiki.Order.le",
+        "Wiki.Order.le_refl",
+        "Wiki.Order.le_trans",
+        "Wiki.Relation.β",
+        "Wiki.Relation.R",
+        "Wiki.Relation.R_symm"
+      ],
+      "unpermitted_axiom_hard_error": true,
+      "nat_extension": false,
+      "string_extension": false,
+      "print_axioms": true,
+      "pp_to_stdout": true,
+      "print_success_message": true
+    },
+    "leanchecker": {
+      "path": "<toolchain>/bin/leanchecker",
+      "sha256": "d7647271605313648b4d0a92da8f432af70865bfb77fb7b4254f36c300a4399d"
+    },
+    "cov-kernel-checker": {
+      "release": "kernel-checker-aab74aaa695d761d63bf8d187dd7eb0af654b9ed",
+      "revision": "aab74aaa695d761d63bf8d187dd7eb0af654b9ed",
+      "url": "https://github.com/hiloopai/covalence/releases/download/kernel-checker-aab74aaa695d761d63bf8d187dd7eb0af654b9ed/cov-kernel-checker-x86_64-unknown-linux-gnu.tar.gz",
+      "archiveSha256": "cdbf4d4760b66d4751b6f96c9fa653b507a6e8ffe4d14a7e6017759574a7593a",
+      "archiveVerified": true,
+      "sha256": "2bb8bf175f15f0b0b782fa3801ddcfd94271e168bea189cf1ac71cdb13b8938b",
+      "version": "covalence-lean-kernel-checker 0.1.0-dev.7"
+    }
+  },
+  "verdicts": [
+    {
+      "checker": "nanoda_bin 0.4.17 (toolchain)",
+      "input": "exports/v1.ndjson",
+      "permittedAxioms": "fixture",
+      "expected": "accepted",
+      "verdict": "accepted",
+      "exit": 0,
+      "seconds": 0.009,
+      "declarationsChecked": 10,
+      "axiomsAdmitted": [
+        "Wiki.Order.α",
+        "Wiki.Order.le",
+        "Wiki.Order.le_refl",
+        "Wiki.Order.le_trans",
+        "Wiki.Relation.β",
+        "Wiki.Relation.R",
+        "Wiki.Relation.R_symm"
+      ],
+      "stdout": "axiom Wiki.Order.α : Type 0\n\naxiom Wiki.Order.le : Wiki.Order.α → Wiki.Order.α → Prop\n\naxiom Wiki.Order.le_refl (x : Wiki.Order.α) : Wiki.Order.le x x\n\naxiom Wiki.Order.le_trans (x y z : Wiki.Order.α) : Wiki.Order.le x y → Wiki.Order.le y z → Wiki.Order.le x z\n\naxiom Wiki.Relation.β : Type 0\n\naxiom Wiki.Relation.R : Wiki.Relation.β → Wiki.Relation.β → Prop\n\naxiom Wiki.Relation.R_symm (x y : Wiki.Relation.β) : Wiki.Relation.R x y → Wiki.Relation.R y x\n\nChecked 10 declarations with no errors\n",
+      "stderr": ""
+    },
+    {
+      "checker": "nanoda_bin 0.4.17 (toolchain)",
+      "input": "exports/v1/le_trans3.ndjson",
+      "permittedAxioms": "fixture",
+      "expected": "accepted",
+      "verdict": "accepted",
+      "exit": 0,
+      "seconds": 0.009,
+      "declarationsChecked": 4,
+      "axiomsAdmitted": [
+        "Wiki.Order.α",
+        "Wiki.Order.le",
+        "Wiki.Order.le_trans"
+      ],
+      "stdout": "axiom Wiki.Order.α : Type 0\n\naxiom Wiki.Order.le : Wiki.Order.α → Wiki.Order.α → Prop\n\naxiom Wiki.Order.le_trans (x y z : Wiki.Order.α) : Wiki.Order.le x y → Wiki.Order.le y z → Wiki.Order.le x z\n\nChecked 4 declarations with no errors\n",
+      "stderr": ""
+    },
+    {
+      "checker": "nanoda_bin 0.4.17 (toolchain)",
+      "input": "exports/v1/le_trans3'.ndjson",
+      "permittedAxioms": "fixture",
+      "expected": "accepted",
+      "verdict": "accepted",
+      "exit": 0,
+      "seconds": 0.009,
+      "declarationsChecked": 4,
+      "axiomsAdmitted": [
+        "Wiki.Order.α",
+        "Wiki.Order.le",
+        "Wiki.Order.le_trans"
+      ],
+      "stdout": "axiom Wiki.Order.α : Type 0\n\naxiom Wiki.Order.le : Wiki.Order.α → Wiki.Order.α → Prop\n\naxiom Wiki.Order.le_trans (x y z : Wiki.Order.α) : Wiki.Order.le x y → Wiki.Order.le y z → Wiki.Order.le x z\n\nChecked 4 declarations with no errors\n",
+      "stderr": ""
+    },
+    {
+      "checker": "nanoda_bin 0.4.17 (toolchain)",
+      "input": "exports/v1/R_swap.ndjson",
+      "permittedAxioms": "fixture",
+      "expected": "accepted",
+      "verdict": "accepted",
+      "exit": 0,
+      "seconds": 0.009,
+      "declarationsChecked": 4,
+      "axiomsAdmitted": [
+        "Wiki.Relation.β",
+        "Wiki.Relation.R",
+        "Wiki.Relation.R_symm"
+      ],
+      "stdout": "axiom Wiki.Relation.β : Type 0\n\naxiom Wiki.Relation.R : Wiki.Relation.β → Wiki.Relation.β → Prop\n\naxiom Wiki.Relation.R_symm (x y : Wiki.Relation.β) : Wiki.Relation.R x y → Wiki.Relation.R y x\n\nChecked 4 declarations with no errors\n",
+      "stderr": ""
+    },
+    {
+      "checker": "nanoda_bin 0.4.17 (toolchain)",
+      "input": "exports/v2.ndjson",
+      "permittedAxioms": "fixture",
+      "expected": "accepted",
+      "verdict": "accepted",
+      "exit": 0,
+      "seconds": 0.009,
+      "declarationsChecked": 11,
+      "axiomsAdmitted": [
+        "Wiki.Order.α",
+        "Wiki.Order.le",
+        "Wiki.Order.le_refl",
+        "Wiki.Order.le_trans",
+        "Wiki.Relation.β",
+        "Wiki.Relation.R",
+        "Wiki.Relation.R_symm"
+      ],
+      "stdout": "axiom Wiki.Order.α : Type 0\n\naxiom Wiki.Order.le : Wiki.Order.α → Wiki.Order.α → Prop\n\naxiom Wiki.Order.le_refl (x : Wiki.Order.α) : Wiki.Order.le x x\n\naxiom Wiki.Order.le_trans (x y z : Wiki.Order.α) : Wiki.Order.le x y → Wiki.Order.le y z → Wiki.Order.le x z\n\naxiom Wiki.Relation.β : Type 0\n\naxiom Wiki.Relation.R : Wiki.Relation.β → Wiki.Relation.β → Prop\n\naxiom Wiki.Relation.R_symm (x y : Wiki.Relation.β) : Wiki.Relation.R y x → Wiki.Relation.R x y\n\nChecked 11 declarations with no errors\n",
+      "stderr": ""
+    },
+    {
+      "checker": "nanoda_bin 0.4.17 (toolchain)",
+      "input": "exports/v2/le_trans3.ndjson",
+      "permittedAxioms": "fixture",
+      "expected": "accepted",
+      "verdict": "accepted",
+      "exit": 0,
+      "seconds": 0.012,
+      "declarationsChecked": 4,
+      "axiomsAdmitted": [
+        "Wiki.Order.α",
+        "Wiki.Order.le",
+        "Wiki.Order.le_trans"
+      ],
+      "stdout": "axiom Wiki.Order.α : Type 0\n\naxiom Wiki.Order.le : Wiki.Order.α → Wiki.Order.α → Prop\n\naxiom Wiki.Order.le_trans (x y z : Wiki.Order.α) : Wiki.Order.le x y → Wiki.Order.le y z → Wiki.Order.le x z\n\nChecked 4 declarations with no errors\n",
+      "stderr": ""
+    },
+    {
+      "checker": "nanoda_bin 0.4.17 (toolchain)",
+      "input": "exports/v2/le_trans3'.ndjson",
+      "permittedAxioms": "fixture",
+      "expected": "accepted",
+      "verdict": "accepted",
+      "exit": 0,
+      "seconds": 0.008,
+      "declarationsChecked": 4,
+      "axiomsAdmitted": [
+        "Wiki.Order.α",
+        "Wiki.Order.le",
+        "Wiki.Order.le_trans"
+      ],
+      "stdout": "axiom Wiki.Order.α : Type 0\n\naxiom Wiki.Order.le : Wiki.Order.α → Wiki.Order.α → Prop\n\naxiom Wiki.Order.le_trans (x y z : Wiki.Order.α) : Wiki.Order.le x y → Wiki.Order.le y z → Wiki.Order.le x z\n\nChecked 4 declarations with no errors\n",
+      "stderr": ""
+    },
+    {
+      "checker": "nanoda_bin 0.4.17 (toolchain)",
+      "input": "exports/v2/le_trans4.ndjson",
+      "permittedAxioms": "fixture",
+      "expected": "accepted",
+      "verdict": "accepted",
+      "exit": 0,
+      "seconds": 0.009,
+      "declarationsChecked": 5,
+      "axiomsAdmitted": [
+        "Wiki.Order.α",
+        "Wiki.Order.le",
+        "Wiki.Order.le_trans"
+      ],
+      "stdout": "axiom Wiki.Order.α : Type 0\n\naxiom Wiki.Order.le : Wiki.Order.α → Wiki.Order.α → Prop\n\naxiom Wiki.Order.le_trans (x y z : Wiki.Order.α) : Wiki.Order.le x y → Wiki.Order.le y z → Wiki.Order.le x z\n\nChecked 5 declarations with no errors\n",
+      "stderr": ""
+    },
+    {
+      "checker": "nanoda_bin 0.4.17 (toolchain)",
+      "input": "exports/v2/R_swap.ndjson",
+      "permittedAxioms": "fixture",
+      "expected": "accepted",
+      "verdict": "accepted",
+      "exit": 0,
+      "seconds": 0.008,
+      "declarationsChecked": 4,
+      "axiomsAdmitted": [
+        "Wiki.Relation.β",
+        "Wiki.Relation.R",
+        "Wiki.Relation.R_symm"
+      ],
+      "stdout": "axiom Wiki.Relation.β : Type 0\n\naxiom Wiki.Relation.R : Wiki.Relation.β → Wiki.Relation.β → Prop\n\naxiom Wiki.Relation.R_symm (x y : Wiki.Relation.β) : Wiki.Relation.R y x → Wiki.Relation.R x y\n\nChecked 4 declarations with no errors\n",
+      "stderr": ""
+    },
+    {
+      "checker": "nanoda_bin 0.4.17 (toolchain)",
+      "input": "exports/negative/R_swap-v1-witness-v2-theory.ndjson",
+      "permittedAxioms": "fixture",
+      "expected": "rejected",
+      "verdict": "rejected",
+      "exit": 101,
+      "seconds": 0.009,
+      "declarationsChecked": null,
+      "axiomsAdmitted": [],
+      "stdout": "",
+      "stderr": "\nthread 'main' (74925) panicked at src/tc.rs:955:71:\nassertion failed: self.def_eq(u, v)\nnote: run with `RUST_BACKTRACE=1` environment variable to display a backtrace\n"
+    },
+    {
+      "checker": "nanoda_bin 0.4.17 (toolchain)",
+      "input": "exports/negative/le_trans3-missing-le_trans.ndjson",
+      "permittedAxioms": "fixture",
+      "expected": "rejected",
+      "verdict": "rejected",
+      "exit": 101,
+      "seconds": 0.009,
+      "declarationsChecked": null,
+      "axiomsAdmitted": [],
+      "stdout": "",
+      "stderr": "\nthread 'main' (74926) panicked at src/tc.rs:230:13:\ndeclaration not found in infer_const, Wiki.Order.le_trans\nnote: run with `RUST_BACKTRACE=1` environment variable to display a backtrace\n"
+    },
+    {
+      "checker": "nanoda_bin 0.4.17 (toolchain)",
+      "input": "exports/negative/le_refl-le_trans-swapped.ndjson",
+      "permittedAxioms": "fixture",
+      "expected": "accepted",
+      "verdict": "accepted",
+      "exit": 0,
+      "seconds": 0.009,
+      "declarationsChecked": 10,
+      "axiomsAdmitted": [
+        "Wiki.Order.α",
+        "Wiki.Order.le",
+        "Wiki.Order.le_trans",
+        "Wiki.Order.le_refl",
+        "Wiki.Relation.β",
+        "Wiki.Relation.R",
+        "Wiki.Relation.R_symm"
+      ],
+      "stdout": "axiom Wiki.Order.α : Type 0\n\naxiom Wiki.Order.le : Wiki.Order.α → Wiki.Order.α → Prop\n\naxiom Wiki.Order.le_trans (x y z : Wiki.Order.α) : Wiki.Order.le x y → Wiki.Order.le y z → Wiki.Order.le x z\n\naxiom Wiki.Order.le_refl (x : Wiki.Order.α) : Wiki.Order.le x x\n\naxiom Wiki.Relation.β : Type 0\n\naxiom Wiki.Relation.R : Wiki.Relation.β → Wiki.Relation.β → Prop\n\naxiom Wiki.Relation.R_symm (x y : Wiki.Relation.β) : Wiki.Relation.R x y → Wiki.Relation.R y x\n\nChecked 10 declarations with no errors\n",
+      "stderr": ""
+    },
+    {
+      "checker": "nanoda_bin 0.4.17 (toolchain)",
+      "input": "exports/v1.ndjson",
+      "permittedAxioms": [],
+      "expected": "rejected",
+      "verdict": "rejected",
+      "exit": 1,
+      "seconds": 0.009,
+      "declarationsChecked": null,
+      "axiomsAdmitted": [],
+      "stdout": "",
+      "stderr": "Error: export file declares unpermitted axiom \"Wiki.Order.α\"\n\nrun with `-h` or `--help` for help\n"
+    },
+    {
+      "checker": "nanoda_bin 0.4.32 (pinned build)",
+      "input": "exports/v1.ndjson",
+      "permittedAxioms": "fixture",
+      "expected": "accepted",
+      "verdict": "accepted",
+      "exit": 0,
+      "seconds": 0.009,
+      "declarationsChecked": 10,
+      "axiomsAdmitted": [
+        "Wiki.Order.α",
+        "Wiki.Order.le",
+        "Wiki.Order.le_refl",
+        "Wiki.Order.le_trans",
+        "Wiki.Relation.β",
+        "Wiki.Relation.R",
+        "Wiki.Relation.R_symm"
+      ],
+      "stdout": "axiom Wiki.Order.α : Type 0\n\naxiom Wiki.Order.le : Wiki.Order.α → Wiki.Order.α → Prop\n\naxiom Wiki.Order.le_refl (x : Wiki.Order.α) : Wiki.Order.le x x\n\naxiom Wiki.Order.le_trans (x y z : Wiki.Order.α) : Wiki.Order.le x y → Wiki.Order.le y z → Wiki.Order.le x z\n\naxiom Wiki.Relation.β : Type 0\n\naxiom Wiki.Relation.R : Wiki.Relation.β → Wiki.Relation.β → Prop\n\naxiom Wiki.Relation.R_symm (x y : Wiki.Relation.β) : Wiki.Relation.R x y → Wiki.Relation.R y x\n\nChecked 10 declarations with no errors\n",
+      "stderr": ""
+    },
+    {
+      "checker": "nanoda_bin 0.4.32 (pinned build)",
+      "input": "exports/v1/le_trans3.ndjson",
+      "permittedAxioms": "fixture",
+      "expected": "accepted",
+      "verdict": "accepted",
+      "exit": 0,
+      "seconds": 0.008,
+      "declarationsChecked": 4,
+      "axiomsAdmitted": [
+        "Wiki.Order.α",
+        "Wiki.Order.le",
+        "Wiki.Order.le_trans"
+      ],
+      "stdout": "axiom Wiki.Order.α : Type 0\n\naxiom Wiki.Order.le : Wiki.Order.α → Wiki.Order.α → Prop\n\naxiom Wiki.Order.le_trans (x y z : Wiki.Order.α) : Wiki.Order.le x y → Wiki.Order.le y z → Wiki.Order.le x z\n\nChecked 4 declarations with no errors\n",
+      "stderr": ""
+    },
+    {
+      "checker": "nanoda_bin 0.4.32 (pinned build)",
+      "input": "exports/v1/le_trans3'.ndjson",
+      "permittedAxioms": "fixture",
+      "expected": "accepted",
+      "verdict": "accepted",
+      "exit": 0,
+      "seconds": 0.008,
+      "declarationsChecked": 4,
+      "axiomsAdmitted": [
+        "Wiki.Order.α",
+        "Wiki.Order.le",
+        "Wiki.Order.le_trans"
+      ],
+      "stdout": "axiom Wiki.Order.α : Type 0\n\naxiom Wiki.Order.le : Wiki.Order.α → Wiki.Order.α → Prop\n\naxiom Wiki.Order.le_trans (x y z : Wiki.Order.α) : Wiki.Order.le x y → Wiki.Order.le y z → Wiki.Order.le x z\n\nChecked 4 declarations with no errors\n",
+      "stderr": ""
+    },
+    {
+      "checker": "nanoda_bin 0.4.32 (pinned build)",
+      "input": "exports/v1/R_swap.ndjson",
+      "permittedAxioms": "fixture",
+      "expected": "accepted",
+      "verdict": "accepted",
+      "exit": 0,
+      "seconds": 0.009,
+      "declarationsChecked": 4,
+      "axiomsAdmitted": [
+        "Wiki.Relation.β",
+        "Wiki.Relation.R",
+        "Wiki.Relation.R_symm"
+      ],
+      "stdout": "axiom Wiki.Relation.β : Type 0\n\naxiom Wiki.Relation.R : Wiki.Relation.β → Wiki.Relation.β → Prop\n\naxiom Wiki.Relation.R_symm (x y : Wiki.Relation.β) : Wiki.Relation.R x y → Wiki.Relation.R y x\n\nChecked 4 declarations with no errors\n",
+      "stderr": ""
+    },
+    {
+      "checker": "nanoda_bin 0.4.32 (pinned build)",
+      "input": "exports/v2.ndjson",
+      "permittedAxioms": "fixture",
+      "expected": "accepted",
+      "verdict": "accepted",
+      "exit": 0,
+      "seconds": 0.009,
+      "declarationsChecked": 11,
+      "axiomsAdmitted": [
+        "Wiki.Order.α",
+        "Wiki.Order.le",
+        "Wiki.Order.le_refl",
+        "Wiki.Order.le_trans",
+        "Wiki.Relation.β",
+        "Wiki.Relation.R",
+        "Wiki.Relation.R_symm"
+      ],
+      "stdout": "axiom Wiki.Order.α : Type 0\n\naxiom Wiki.Order.le : Wiki.Order.α → Wiki.Order.α → Prop\n\naxiom Wiki.Order.le_refl (x : Wiki.Order.α) : Wiki.Order.le x x\n\naxiom Wiki.Order.le_trans (x y z : Wiki.Order.α) : Wiki.Order.le x y → Wiki.Order.le y z → Wiki.Order.le x z\n\naxiom Wiki.Relation.β : Type 0\n\naxiom Wiki.Relation.R : Wiki.Relation.β → Wiki.Relation.β → Prop\n\naxiom Wiki.Relation.R_symm (x y : Wiki.Relation.β) : Wiki.Relation.R y x → Wiki.Relation.R x y\n\nChecked 11 declarations with no errors\n",
+      "stderr": ""
+    },
+    {
+      "checker": "nanoda_bin 0.4.32 (pinned build)",
+      "input": "exports/v2/le_trans3.ndjson",
+      "permittedAxioms": "fixture",
+      "expected": "accepted",
+      "verdict": "accepted",
+      "exit": 0,
+      "seconds": 0.012,
+      "declarationsChecked": 4,
+      "axiomsAdmitted": [
+        "Wiki.Order.α",
+        "Wiki.Order.le",
+        "Wiki.Order.le_trans"
+      ],
+      "stdout": "axiom Wiki.Order.α : Type 0\n\naxiom Wiki.Order.le : Wiki.Order.α → Wiki.Order.α → Prop\n\naxiom Wiki.Order.le_trans (x y z : Wiki.Order.α) : Wiki.Order.le x y → Wiki.Order.le y z → Wiki.Order.le x z\n\nChecked 4 declarations with no errors\n",
+      "stderr": ""
+    },
+    {
+      "checker": "nanoda_bin 0.4.32 (pinned build)",
+      "input": "exports/v2/le_trans3'.ndjson",
+      "permittedAxioms": "fixture",
+      "expected": "accepted",
+      "verdict": "accepted",
+      "exit": 0,
+      "seconds": 0.009,
+      "declarationsChecked": 4,
+      "axiomsAdmitted": [
+        "Wiki.Order.α",
+        "Wiki.Order.le",
+        "Wiki.Order.le_trans"
+      ],
+      "stdout": "axiom Wiki.Order.α : Type 0\n\naxiom Wiki.Order.le : Wiki.Order.α → Wiki.Order.α → Prop\n\naxiom Wiki.Order.le_trans (x y z : Wiki.Order.α) : Wiki.Order.le x y → Wiki.Order.le y z → Wiki.Order.le x z\n\nChecked 4 declarations with no errors\n",
+      "stderr": ""
+    },
+    {
+      "checker": "nanoda_bin 0.4.32 (pinned build)",
+      "input": "exports/v2/le_trans4.ndjson",
+      "permittedAxioms": "fixture",
+      "expected": "accepted",
+      "verdict": "accepted",
+      "exit": 0,
+      "seconds": 0.008,
+      "declarationsChecked": 5,
+      "axiomsAdmitted": [
+        "Wiki.Order.α",
+        "Wiki.Order.le",
+        "Wiki.Order.le_trans"
+      ],
+      "stdout": "axiom Wiki.Order.α : Type 0\n\naxiom Wiki.Order.le : Wiki.Order.α → Wiki.Order.α → Prop\n\naxiom Wiki.Order.le_trans (x y z : Wiki.Order.α) : Wiki.Order.le x y → Wiki.Order.le y z → Wiki.Order.le x z\n\nChecked 5 declarations with no errors\n",
+      "stderr": ""
+    },
+    {
+      "checker": "nanoda_bin 0.4.32 (pinned build)",
+      "input": "exports/v2/R_swap.ndjson",
+      "permittedAxioms": "fixture",
+      "expected": "accepted",
+      "verdict": "accepted",
+      "exit": 0,
+      "seconds": 0.008,
+      "declarationsChecked": 4,
+      "axiomsAdmitted": [
+        "Wiki.Relation.β",
+        "Wiki.Relation.R",
+        "Wiki.Relation.R_symm"
+      ],
+      "stdout": "axiom Wiki.Relation.β : Type 0\n\naxiom Wiki.Relation.R : Wiki.Relation.β → Wiki.Relation.β → Prop\n\naxiom Wiki.Relation.R_symm (x y : Wiki.Relation.β) : Wiki.Relation.R y x → Wiki.Relation.R x y\n\nChecked 4 declarations with no errors\n",
+      "stderr": ""
+    },
+    {
+      "checker": "nanoda_bin 0.4.32 (pinned build)",
+      "input": "exports/negative/R_swap-v1-witness-v2-theory.ndjson",
+      "permittedAxioms": "fixture",
+      "expected": "rejected",
+      "verdict": "rejected",
+      "exit": 101,
+      "seconds": 0.008,
+      "declarationsChecked": null,
+      "axiomsAdmitted": [],
+      "stdout": "",
+      "stderr": "\nthread 'thread_0' (74948) panicked at src/tc.rs:988:71:\nassertion failed: self.def_eq(u, v)\nnote: run with `RUST_BACKTRACE=1` environment variable to display a backtrace\n"
+    },
+    {
+      "checker": "nanoda_bin 0.4.32 (pinned build)",
+      "input": "exports/negative/le_trans3-missing-le_trans.ndjson",
+      "permittedAxioms": "fixture",
+      "expected": "rejected",
+      "verdict": "rejected",
+      "exit": 101,
+      "seconds": 0.009,
+      "declarationsChecked": null,
+      "axiomsAdmitted": [],
+      "stdout": "",
+      "stderr": "\nthread 'thread_0' (74950) panicked at src/tc.rs:238:17:\ninfer_const: declaration Wiki.Order.le_trans3 depends on Wiki.Order.le_trans which was not found in the environment\nnote: run with `RUST_BACKTRACE=1` environment variable to display a backtrace\n"
+    },
+    {
+      "checker": "nanoda_bin 0.4.32 (pinned build)",
+      "input": "exports/negative/le_refl-le_trans-swapped.ndjson",
+      "permittedAxioms": "fixture",
+      "expected": "accepted",
+      "verdict": "accepted",
+      "exit": 0,
+      "seconds": 0.008,
+      "declarationsChecked": 10,
+      "axiomsAdmitted": [
+        "Wiki.Order.α",
+        "Wiki.Order.le",
+        "Wiki.Order.le_trans",
+        "Wiki.Order.le_refl",
+        "Wiki.Relation.β",
+        "Wiki.Relation.R",
+        "Wiki.Relation.R_symm"
+      ],
+      "stdout": "axiom Wiki.Order.α : Type 0\n\naxiom Wiki.Order.le : Wiki.Order.α → Wiki.Order.α → Prop\n\naxiom Wiki.Order.le_trans (x y z : Wiki.Order.α) : Wiki.Order.le x y → Wiki.Order.le y z → Wiki.Order.le x z\n\naxiom Wiki.Order.le_refl (x : Wiki.Order.α) : Wiki.Order.le x x\n\naxiom Wiki.Relation.β : Type 0\n\naxiom Wiki.Relation.R : Wiki.Relation.β → Wiki.Relation.β → Prop\n\naxiom Wiki.Relation.R_symm (x y : Wiki.Relation.β) : Wiki.Relation.R x y → Wiki.Relation.R y x\n\nChecked 10 declarations with no errors\n",
+      "stderr": ""
+    },
+    {
+      "checker": "nanoda_bin 0.4.32 (pinned build)",
+      "input": "exports/v1.ndjson",
+      "permittedAxioms": [],
+      "expected": "rejected",
+      "verdict": "rejected",
+      "exit": 1,
+      "seconds": 0.008,
+      "declarationsChecked": null,
+      "axiomsAdmitted": [],
+      "stdout": "",
+      "stderr": "Error: export file declares unpermitted axiom \"Wiki.Order.α\"\n\nrun with `-h` or `--help` for help\n"
+    },
+    {
+      "checker": "leanchecker --from-export",
+      "input": "exports/v1.ndjson",
+      "expected": "accepted",
+      "verdict": "accepted",
+      "exit": 0,
+      "seconds": 0.153,
+      "stdout": "Lean default kernel accepts the solution\n",
+      "stderr": ""
+    },
+    {
+      "checker": "leanchecker --from-export",
+      "input": "exports/v1/le_trans3.ndjson",
+      "expected": "accepted",
+      "verdict": "accepted",
+      "exit": 0,
+      "seconds": 0.134,
+      "stdout": "Lean default kernel accepts the solution\n",
+      "stderr": ""
+    },
+    {
+      "checker": "leanchecker --from-export",
+      "input": "exports/v1/le_trans3'.ndjson",
+      "expected": "accepted",
+      "verdict": "accepted",
+      "exit": 0,
+      "seconds": 0.147,
+      "stdout": "Lean default kernel accepts the solution\n",
+      "stderr": ""
+    },
+    {
+      "checker": "leanchecker --from-export",
+      "input": "exports/v1/R_swap.ndjson",
+      "expected": "accepted",
+      "verdict": "accepted",
+      "exit": 0,
+      "seconds": 0.148,
+      "stdout": "Lean default kernel accepts the solution\n",
+      "stderr": ""
+    },
+    {
+      "checker": "leanchecker --from-export",
+      "input": "exports/v2.ndjson",
+      "expected": "accepted",
+      "verdict": "accepted",
+      "exit": 0,
+      "seconds": 0.151,
+      "stdout": "Lean default kernel accepts the solution\n",
+      "stderr": ""
+    },
+    {
+      "checker": "leanchecker --from-export",
+      "input": "exports/v2/le_trans3.ndjson",
+      "expected": "accepted",
+      "verdict": "accepted",
+      "exit": 0,
+      "seconds": 0.148,
+      "stdout": "Lean default kernel accepts the solution\n",
+      "stderr": ""
+    },
+    {
+      "checker": "leanchecker --from-export",
+      "input": "exports/v2/le_trans3'.ndjson",
+      "expected": "accepted",
+      "verdict": "accepted",
+      "exit": 0,
+      "seconds": 0.153,
+      "stdout": "Lean default kernel accepts the solution\n",
+      "stderr": ""
+    },
+    {
+      "checker": "leanchecker --from-export",
+      "input": "exports/v2/le_trans4.ndjson",
+      "expected": "accepted",
+      "verdict": "accepted",
+      "exit": 0,
+      "seconds": 0.169,
+      "stdout": "Lean default kernel accepts the solution\n",
+      "stderr": ""
+    },
+    {
+      "checker": "leanchecker --from-export",
+      "input": "exports/v2/R_swap.ndjson",
+      "expected": "accepted",
+      "verdict": "accepted",
+      "exit": 0,
+      "seconds": 0.138,
+      "stdout": "Lean default kernel accepts the solution\n",
+      "stderr": ""
+    },
+    {
+      "checker": "leanchecker --from-export",
+      "input": "exports/negative/R_swap-v1-witness-v2-theory.ndjson",
+      "expected": "rejected",
+      "verdict": "rejected",
+      "exit": 1,
+      "seconds": 0.15,
+      "stdout": "Lean default kernel rejects the solution: while replaying declaration 'Wiki.Relation.R_swap':\n(kernel) application type mismatch\n  Wiki.Relation.R_symm a b h\nargument has type\n  Wiki.Relation.R a b\nbut function has type\n  Wiki.Relation.R b a → Wiki.Relation.R a b\n",
+      "stderr": ""
+    },
+    {
+      "checker": "leanchecker --from-export",
+      "input": "exports/negative/le_trans3-missing-le_trans.ndjson",
+      "expected": "rejected",
+      "verdict": "rejected",
+      "exit": 1,
+      "seconds": 0.115,
+      "stdout": "Lean default kernel rejects the solution: while replaying declaration 'Wiki.Order.le_trans3':\n(kernel) unknown constant 'Wiki.Order.le_trans'\n",
+      "stderr": ""
+    },
+    {
+      "checker": "leanchecker --from-export",
+      "input": "exports/negative/le_refl-le_trans-swapped.ndjson",
+      "expected": "accepted",
+      "verdict": "accepted",
+      "exit": 0,
+      "seconds": 0.146,
+      "stdout": "Lean default kernel accepts the solution\n",
+      "stderr": ""
+    },
+    {
+      "checker": "leanchecker (built modules)",
+      "input": "v1 build: lake env leanchecker --verbose Wiki",
+      "expected": "accepted",
+      "verdict": "accepted",
+      "exit": 0,
+      "seconds": 3.409,
+      "stdout": "replaying Wiki\nreplaying Wiki.Relation\nreplaying Wiki.Order\n",
+      "stderr": ""
+    },
+    {
+      "checker": "cov-kernel-checker lean-check replay-built",
+      "input": "v1 build: --fresh --jobs 3 --project . --modules modules.txt (Wiki, Wiki.Order, Wiki.Relation)",
+      "expected": "accepted",
+      "verdict": "accepted",
+      "exit": 0,
+      "seconds": 12.104,
+      "report": {
+        "status": "kernel_replayed",
+        "modules": 3,
+        "seconds": 12.069108079,
+        "results": [
+          {
+            "status": "kernel_replayed",
+            "replay_cache": "bafkr4ihgbhaalhe3je4ol2r5vyo3en65rnog5xoloub4m7zblrl3xz46h4",
+            "declarations": 0,
+            "reused_theorems": 0,
+            "fresh_theorems": 0,
+            "fresh_other_declarations": 0,
+            "excluded_unsafe_or_partial": 0,
+            "timings_ms": {
+              "load": 1144,
+              "encoding": 157,
+              "replay": 70,
+              "total": 3403.579663
+            },
+            "module": "Wiki"
+          },
+          {
+            "status": "kernel_replayed",
+            "replay_cache": "bafkr4iguwqasflrrb2ycpjwfbav46j43qcoel3kkd6oxrvn63aeom7dz6m",
+            "declarations": 6,
+            "reused_theorems": 0,
+            "fresh_theorems": 2,
+            "fresh_other_declarations": 4,
+            "excluded_unsafe_or_partial": 0,
+            "timings_ms": {
+              "load": 1147,
+              "encoding": 156,
+              "replay": 71,
+              "total": 3444.711816
+            },
+            "module": "Wiki.Order"
+          },
+          {
+            "status": "kernel_replayed",
+            "replay_cache": "bafkr4iffdm5jf6cniniccwcpzofrak2ykimmyprs24ocdof2oyqv7hvwhi",
+            "declarations": 4,
+            "reused_theorems": 0,
+            "fresh_theorems": 1,
+            "fresh_other_declarations": 3,
+            "excluded_unsafe_or_partial": 0,
+            "timings_ms": {
+              "load": 1147,
+              "encoding": 156,
+              "replay": 71,
+              "total": 3427.446878
+            },
+            "module": "Wiki.Relation"
+          }
+        ]
+      },
+      "declarations": {
+        "Wiki.Order.le": "checked (cache_miss)",
+        "Wiki.Order.le_refl": "checked (cache_miss)",
+        "Wiki.Order.le_trans": "checked (cache_miss)",
+        "Wiki.Order.le_trans3": "checked (cache_miss)",
+        "Wiki.Order.le_trans3'": "checked (cache_miss)",
+        "Wiki.Order.α": "checked (cache_miss)",
+        "Wiki.Relation.R": "checked (cache_miss)",
+        "Wiki.Relation.R_swap": "checked (cache_miss)",
+        "Wiki.Relation.R_symm": "checked (cache_miss)",
+        "Wiki.Relation.β": "checked (cache_miss)"
+      },
+      "stderr": "replay: starting [1/3] Wiki\nreplay: starting [2/3] Wiki.Order\nreplay: starting [3/3] Wiki.Relation\nreplay: [1/3] Wiki: 0 reused, 0 fresh theorems\nreplay: [3/3] Wiki.Relation: 0 reused, 1 fresh theorems\nreplay: [2/3] Wiki.Order: 0 reused, 2 fresh theorems\n"
+    },
+    {
+      "checker": "leanchecker (built modules)",
+      "input": "v2 build: lake env leanchecker --verbose Wiki",
+      "expected": "accepted",
+      "verdict": "accepted",
+      "exit": 0,
+      "seconds": 3.558,
+      "stdout": "replaying Wiki\nreplaying Wiki.Relation\nreplaying Wiki.Order\n",
+      "stderr": ""
+    },
+    {
+      "checker": "cov-kernel-checker lean-check replay-built",
+      "input": "v2 build: --fresh --jobs 3 --project . --modules modules.txt (Wiki, Wiki.Order, Wiki.Relation)",
+      "expected": "accepted",
+      "verdict": "accepted",
+      "exit": 0,
+      "seconds": 13.424,
+      "report": {
+        "status": "kernel_replayed",
+        "modules": 3,
+        "seconds": 13.392456355,
+        "results": [
+          {
+            "status": "kernel_replayed",
+            "replay_cache": "bafkr4iha4klhie7wu5mwkpehlpglvairxnapjvqm52gjexq3ah6cjwqqou",
+            "declarations": 7,
+            "reused_theorems": 0,
+            "fresh_theorems": 3,
+            "fresh_other_declarations": 4,
+            "excluded_unsafe_or_partial": 0,
+            "timings_ms": {
+              "load": 1153,
+              "encoding": 198,
+              "replay": 16,
+              "total": 3566.973471
+            },
+            "module": "Wiki.Order"
+          },
+          {
+            "status": "kernel_replayed",
+            "replay_cache": "bafkr4ibjw5hzwgckei6rih44dlbuvu7kywilepxincxd6utty2xj6mxabq",
+            "declarations": 4,
+            "reused_theorems": 0,
+            "fresh_theorems": 1,
+            "fresh_other_declarations": 3,
+            "excluded_unsafe_or_partial": 0,
+            "timings_ms": {
+              "load": 1153,
+              "encoding": 198,
+              "replay": 16,
+              "total": 3553.371475
+            },
+            "module": "Wiki.Relation"
+          },
+          {
+            "status": "kernel_replayed",
+            "replay_cache": "bafkr4ifulxmdqkvuo5ci62xixb7k5jxeveauxuq2ixsbbjx4xu7nfftsau",
+            "declarations": 0,
+            "reused_theorems": 0,
+            "fresh_theorems": 0,
+            "fresh_other_declarations": 0,
+            "excluded_unsafe_or_partial": 0,
+            "timings_ms": {
+              "load": 1149,
+              "encoding": 205,
+              "replay": 17,
+              "total": 3527.348383
+            },
+            "module": "Wiki"
+          }
+        ]
+      },
+      "declarations": {
+        "Wiki.Order.le": "checked (cache_miss)",
+        "Wiki.Order.le_refl": "checked (cache_miss)",
+        "Wiki.Order.le_trans": "checked (cache_miss)",
+        "Wiki.Order.le_trans3": "checked (cache_miss)",
+        "Wiki.Order.le_trans3'": "checked (cache_miss)",
+        "Wiki.Order.le_trans4": "checked (cache_miss)",
+        "Wiki.Order.α": "checked (cache_miss)",
+        "Wiki.Relation.R": "checked (cache_miss)",
+        "Wiki.Relation.R_swap": "checked (cache_miss)",
+        "Wiki.Relation.R_symm": "checked (cache_miss)",
+        "Wiki.Relation.β": "checked (cache_miss)"
+      },
+      "stderr": "replay: starting [1/3] Wiki\nreplay: starting [2/3] Wiki.Order\nreplay: starting [3/3] Wiki.Relation\nreplay: [1/3] Wiki: 0 reused, 0 fresh theorems\nreplay: [3/3] Wiki.Relation: 0 reused, 1 fresh theorems\nreplay: [2/3] Wiki.Order: 0 reused, 3 fresh theorems\n"
+    }
+  ],
+  "unexpectedVerdicts": []
+}

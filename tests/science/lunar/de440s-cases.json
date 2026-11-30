@@ -1,0 +1,299 @@
+[
+  {
+    "label": "1950-epoch",
+    "jd_tdb": 2433282.5,
+    "days_tt_since_2451545": -18262.49999999918,
+    "earth_to_moon_km": [
+      190793.5508,
+      350121.194842,
+      26355.135603
+    ],
+    "earth_to_sun_km": [
+      25570473.964375,
+      -144851506.44003,
+      -52.431935
+    ],
+    "de440s": {
+      "elongation_deg": 141.245225458,
+      "phase_deg": 38.65754229,
+      "illuminated_fraction": 0.890446757301,
+      "longitude_sense": 1
+    },
+    "low_order_earth_to_moon_km": [
+      190924.908003,
+      350377.080716,
+      25879.026196
+    ],
+    "low_order_with_de440s_sun": {
+      "elongation_deg": 141.252014164,
+      "phase_deg": 38.65070585,
+      "illuminated_fraction": 0.890484021484,
+      "longitude_sense": 1
+    },
+    "moon_vector_difference_km": 556.248562
+  },
+  {
+    "label": "j2000",
+    "jd_tdb": 2451545.0,
+    "days_tt_since_2451545": 1.149e-09,
+    "earth_to_moon_km": [
+      -291608.371885,
+      -274979.756949,
+      36271.179497
+    ],
+    "earth_to_sun_km": [
+      26499038.437592,
+      -144697295.920906,
+      583.764752
+    ],
+    "de440s": {
+      "elongation_deg": 57.209828936,
+      "phase_deg": 122.658201822,
+      "illuminated_fraction": 0.23018685933,
+      "longitude_sense": -1
+    },
+    "low_order_earth_to_moon_km": [
+      -291579.556073,
+      -274594.032058,
+      36456.25601
+    ],
+    "low_order_with_de440s_sun": {
+      "elongation_deg": 57.248677825,
+      "phase_deg": 122.619383447,
+      "illuminated_fraction": 0.230472119998,
+      "longitude_sense": -1
+    },
+    "moon_vector_difference_km": 428.797572
+  },
+  {
+    "label": "near-last-quarter",
+    "jd_tdb": 2460402.635,
+    "days_tt_since_2451545": 8857.634999980804,
+    "earth_to_moon_km": [
+      84038.086218,
+      -368105.946787,
+      -34949.799086
+    ],
+    "earth_to_sun_km": [
+      145773269.176929,
+      33329105.249692,
+      -591.885
+    ],
+    "de440s": {
+      "elongation_deg": 90.018304196,
+      "phase_deg": 89.836405382,
+      "illuminated_fraction": 0.501427630424,
+      "longitude_sense": -1
+    },
+    "low_order_earth_to_moon_km": [
+      83290.519203,
+      -367485.588332,
+      -35080.800293
+    ],
+    "low_order_with_de440s_sun": {
+      "elongation_deg": 90.107742303,
+      "phase_deg": 89.747257501,
+      "illuminated_fraction": 0.502205587234,
+      "longitude_sense": -1
+    },
+    "moon_vector_difference_km": 980.235875
+  },
+  {
+    "label": "near-new",
+    "jd_tdb": 2460409.263,
+    "days_tt_since_2451545": 8864.262999980854,
+    "earth_to_moon_km": [
+      339435.089357,
+      119319.920036,
+      2173.860903
+    ],
+    "earth_to_sun_km": [
+      141312099.408897,
+      49778707.570814,
+      -144.197709
+    ],
+    "de440s": {
+      "elongation_deg": 0.348253513,
+      "phase_deg": 179.650908143,
+      "illuminated_fraction": 9.280531e-06,
+      "longitude_sense": -1
+    },
+    "low_order_earth_to_moon_km": [
+      338901.813247,
+      120463.718256,
+      2487.148684
+    ],
+    "low_order_with_de440s_sun": {
+      "elongation_deg": 0.42829565,
+      "phase_deg": 179.570673669,
+      "illuminated_fraction": 1.4036789e-05,
+      "longitude_sense": 1
+    },
+    "moon_vector_difference_km": 1300.310352
+  },
+  {
+    "label": "waxing",
+    "jd_tdb": 2460413.0,
+    "days_tt_since_2451545": 8867.999999981172,
+    "earth_to_moon_km": [
+      107626.7227,
+      359729.991755,
+      29390.838945
+    ],
+    "earth_to_sun_km": [
+      137981426.464138,
+      58782336.454601,
+      185.759808
+    ],
+    "de440s": {
+      "elongation_deg": 50.413735021,
+      "phase_deg": 129.475202475,
+      "illuminated_fraction": 0.18212789861,
+      "longitude_sense": 1
+    },
+    "low_order_earth_to_moon_km": [
+      106705.660497,
+      360061.186609,
+      29184.239373
+    ],
+    "low_order_with_de440s_sun": {
+      "elongation_deg": 50.560031869,
+      "phase_deg": 129.328660709,
+      "illuminated_fraction": 0.183116056692,
+      "longitude_sense": 1
+    },
+    "moon_vector_difference_km": 1000.364431
+  },
+  {
+    "label": "near-first-quarter",
+    "jd_tdb": 2460416.301,
+    "days_tt_since_2451545": 8871.300999981326,
+    "earth_to_moon_km": [
+      -174552.455076,
+      353227.9772,
+      35822.616784
+    ],
+    "earth_to_sun_km": [
+      134567276.889088,
+      66533549.782922,
+      263.925429
+    ],
+    "de440s": {
+      "elongation_deg": 89.987967785,
+      "phase_deg": 89.861031189,
+      "illuminated_fraction": 0.501212730462,
+      "longitude_sense": 1
+    },
+    "low_order_earth_to_moon_km": [
+      -175313.080857,
+      353183.431904,
+      36132.652371
+    ],
+    "low_order_with_de440s_sun": {
+      "elongation_deg": 90.089498798,
+      "phase_deg": 89.759377167,
+      "illuminated_fraction": 0.50209982417,
+      "longitude_sense": 1
+    },
+    "moon_vector_difference_km": 822.592199
+  },
+  {
+    "label": "near-full",
+    "jd_tdb": 2460424.493,
+    "days_tt_since_2451545": 8879.492999981854,
+    "earth_to_moon_km": [
+      -330117.35373,
+      -225187.140787,
+      -11768.672736
+    ],
+    "earth_to_sun_km": [
+      124275116.267542,
+      84796014.176443,
+      -311.718181
+    ],
+    "de440s": {
+      "elongation_deg": 178.312962846,
+      "phase_deg": 1.682566764,
+      "illuminated_fraction": 0.99978442016,
+      "longitude_sense": 1
+    },
+    "low_order_earth_to_moon_km": [
+      -329923.885546,
+      -225528.740469,
+      -11278.883883
+    ],
+    "low_order_with_de440s_sun": {
+      "elongation_deg": 178.382537253,
+      "phase_deg": 1.613176468,
+      "illuminated_fraction": 0.999801833695,
+      "longitude_sense": -1
+    },
+    "moon_vector_difference_km": 627.704869
+  },
+  {
+    "label": "waning",
+    "jd_tdb": 2460428.0,
+    "days_tt_since_2451545": 8882.999999982492,
+    "earth_to_moon_km": [
+      -78838.075294,
+      -379365.133989,
+      -31610.356804
+    ],
+    "earth_to_sun_km": [
+      119118010.320267,
+      92129207.248607,
+      -550.612219
+    ],
+    "de440s": {
+      "elongation_deg": 139.237898396,
+      "phase_deg": 40.66571406,
+      "illuminated_fraction": 0.87926220889,
+      "longitude_sense": -1
+    },
+    "low_order_earth_to_moon_km": [
+      -79028.335332,
+      -379660.490988,
+      -31815.629693
+    ],
+    "low_order_with_de440s_sun": {
+      "elongation_deg": 139.253908191,
+      "phase_deg": 40.649650572,
+      "illuminated_fraction": 0.87935354177,
+      "longitude_sense": -1
+    },
+    "moon_vector_difference_km": 406.9049
+  },
+  {
+    "label": "2099-epoch",
+    "jd_tdb": 2487704.5,
+    "days_tt_since_2451545": 36159.500000000924,
+    "earth_to_moon_km": [
+      360192.521854,
+      161649.647866,
+      8386.535573
+    ],
+    "earth_to_sun_km": [
+      27712650.973815,
+      -144475277.481935,
+      270.568517
+    ],
+    "de440s": {
+      "elongation_deg": 103.308503302,
+      "phase_deg": 76.541918131,
+      "illuminated_fraction": 0.616366953233,
+      "longitude_sense": 1
+    },
+    "low_order_earth_to_moon_km": [
+      360418.696654,
+      161505.918578,
+      8597.433837
+    ],
+    "low_order_with_de440s_sun": {
+      "elongation_deg": 103.275900654,
+      "phase_deg": 76.574442878,
+      "illuminated_fraction": 0.616090896437,
+      "longitude_sense": 1
+    },
+    "moon_vector_difference_km": 341.014994
+  }
+]

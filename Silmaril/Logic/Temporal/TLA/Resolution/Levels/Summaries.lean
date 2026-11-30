@@ -2,7 +2,7 @@ module
 
 public import Silmaril.Logic.Temporal.TLA.Resolution.Names
 
-/-! Compositional levels and call requirements for first-order TLA+ operators. -/
+/-! Compositional levels and call requirements for TLA+ operators. -/
 
 @[expose] public section
 
@@ -58,8 +58,11 @@ inductive Condition where
   | nonAction (term : LevelTerm)
   | noMixedActionTemporal (terms : List LevelTerm)
   | temporalQuantifierBound (body range : LevelTerm)
+  /-- An abstract operator must accept these positional operand levels. -/
+  | operatorApplication (operator : BindingId) (arguments : List LevelTerm)
   deriving DecidableEq, Repr
 
+/-- A level assignment alone cannot discharge an abstract operator application. -/
 def Condition.holds (condition : Condition) (levels : BindingId → Level) : Bool :=
   match condition with
   | .atMost term ceiling => (term.eval levels).atMost ceiling
@@ -69,6 +72,7 @@ def Condition.holds (condition : Condition) (levels : BindingId → Level) : Boo
     ¬ (.action ∈ actual ∧ .temporal ∈ actual)
   | .temporalQuantifierBound body range =>
     ¬ (body.eval levels = .temporal ∧ range.eval levels = .action)
+  | .operatorApplication .. => false
 
 def Condition.substitute (condition : Condition) (arguments : List (BindingId × LevelTerm)) :
     Condition :=
@@ -78,6 +82,8 @@ def Condition.substitute (condition : Condition) (arguments : List (BindingId ×
   | .noMixedActionTemporal terms => .noMixedActionTemporal (terms.map (·.substitute arguments))
   | .temporalQuantifierBound body range =>
     .temporalQuantifierBound (body.substitute arguments) (range.substitute arguments)
+  | .operatorApplication operator operands =>
+    .operatorApplication operator (operands.map (·.substitute arguments))
 
 def Condition.dependsOnFormals : Condition → Bool
   | .atMost term ceiling => ceiling ≠ .temporal && !term.dependencies.isEmpty
@@ -85,6 +91,7 @@ def Condition.dependsOnFormals : Condition → Bool
   | .noMixedActionTemporal terms => terms.any (! ·.dependencies.isEmpty)
   | .temporalQuantifierBound body range =>
     !body.dependencies.isEmpty || !range.dependencies.isEmpty
+  | .operatorApplication .. => true
 
 structure Requirement where
   /-- Site that introduced the requirement, including across imported calls. -/
@@ -100,13 +107,17 @@ structure OperatorSummary where
   parameters : List BindingId
   result : LevelTerm
   requirements : List Requirement
+  /-- The checker established that the body uses pointwise operations only. -/
+  pointwise : Bool := false
+  /-- The subset of parameters that take an operator of the given arity. -/
+  operatorParameters : List (BindingId × Nat) := []
   deriving DecidableEq, Repr
 
-/-- Substitute positional actual levels. Captured formals remain symbolic, and
-the caller must check the instantiated requirements. -/
+/-- Substitute positional actual levels for an expression-only signature.
+Captured formals remain symbolic, and the caller must check the requirements. -/
 def OperatorSummary.instantiate (summary : OperatorSummary) (arguments : List LevelTerm) :
     Option (LevelTerm × List Requirement) := do
-  if arguments.length ≠ summary.parameters.length then none
+  if arguments.length ≠ summary.parameters.length || !summary.operatorParameters.isEmpty then none
   else
     let substitution := summary.parameters.zip arguments
     some (summary.result.substitute substitution, summary.requirements.map (·.substitute substitution))

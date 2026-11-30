@@ -106,7 +106,13 @@ inductive Value where
   | tupleObject (object : Core.Module.TupleDispatch.Object)
   | dictionary (object : Core.Module.Dictionary.Object)
   | dictionaryData (entries : List Core.Module.Dictionary.Entry)
+  | stockObjectClass
+  | stockObject (identity : CellId)
   deriving Repr
+
+def Value.isStockObjectClass : Value → Bool
+  | .stockObjectClass => true
+  | _ => false
 
 @[match_pattern] abbrev Value.stockException : Value := .exceptionClass .exception
 
@@ -115,7 +121,7 @@ def Value.scalar? : Value → Option Core.Module.Value
   | .bool value => some (.bool value)
   | .none => some .none
   | .float64 _ | .text _ | .exceptionClass _ | .exceptionInstance _ | .function _ | .tuple _ | .tupleObject _
-  | .dictionary _ | .dictionaryData _ => Option.none
+  | .dictionary _ | .dictionaryData _ | .stockObjectClass | .stockObject _ => Option.none
 
 def Value.ofScalar : Core.Module.Value → Value
   | .int value => .int value
@@ -222,6 +228,7 @@ inductive Failure where
   | unsupportedTupleElement
   | unsupportedFloatOperand
   | unsupportedDictionaryOperand
+  | unsupportedStockClassReceiver
   | unsupportedCallable
   deriving DecidableEq, Repr
 
@@ -231,7 +238,7 @@ def Value.asInt? : Value → Option Int
   | .bool false => some 0
   | .bool true => some 1
   | .none | .float64 _ | .text _ | .exceptionClass _ | .exceptionInstance _ | .function _ | .tuple _ | .tupleObject _
-  | .dictionary _ | .dictionaryData _ => Option.none
+  | .dictionary _ | .dictionaryData _ | .stockObjectClass | .stockObject _ => Option.none
 
 /-- Integer equality is checked before a comparison can consume a float. -/
 def Value.equalInt : Value → Int → Except Failure Value
@@ -240,7 +247,7 @@ def Value.equalInt : Value → Int → Except Failure Value
   | .bool false, right => .ok (.bool (decide (0 = right)))
   | .bool true, right => .ok (.bool (decide (1 = right)))
   | .none, _ | .text _, _ | .exceptionClass _, _ | .exceptionInstance _, _ | .function _, _ | .tuple _, _ | .tupleObject _, _
-  | .dictionary _, _ | .dictionaryData _, _ => .ok (.bool false)
+  | .dictionary _, _ | .dictionaryData _, _ | .stockObjectClass, _ | .stockObject _, _ => .ok (.bool false)
 
 inductive IntegerOp where
   | add
@@ -346,6 +353,30 @@ def Heap.allocate (heap : Heap) (value : Value) : CellId × Heap :=
   (identity, { reached with contents := fun address =>
     if address = identity.address then some value else reached.contents address })
 
+/-- Allocate the reference and its witness in the existing heap. A copy of a
+reference to another cell does not make that cell an instance. -/
+def Heap.materializeStockObject (heap : Heap) : CellId × Heap :=
+  heap.allocate (.stockObject ⟨heap.next⟩)
+
+def Heap.hasStockObject (heap : Heap) (identity : CellId) : Bool :=
+  match heap.lookup identity with
+  | some (some (.stockObject stored)) => decide (identity = stored)
+  | _ => false
+
+/-- This attribute read is defined for the exact stock instance witness. -/
+def Value.readStockClass (heap : Heap) : Value → Except Failure Value
+  | .stockObject identity =>
+    if heap.hasStockObject identity then .ok .stockObjectClass else .error .unsupportedStockClassReceiver
+  | _ => .error .unsupportedStockClassReceiver
+
+/-- Only the nullary constructor allocates. The error retains the reached heap. -/
+def Heap.callStockObject (heap : Heap) (arity : Nat) : Except RuntimeError Value × Heap :=
+  match arity with
+  | 0 =>
+    let (identity, reached) := heap.materializeStockObject
+    (.ok (.stockObject identity), reached)
+  | count + 1 => (.error (.positionalArity 0 (count + 1)), heap)
+
 /-- The namespace carries an address. Only the allocated slot carries the
 entries, so rebinding or copying a handle does not copy the dictionary. -/
 def Heap.materializeDictionary (heap : Heap) (display : List Core.Module.Dictionary.Entry) :
@@ -366,7 +397,7 @@ def Value.truth (value : Value) (heap : Heap) : Bool :=
   | .bool value => value
   | .float64 value => !value.val.isZero
   | .text value => value.truth
-  | .exceptionClass _ | .exceptionInstance _ | .function _ => true
+  | .exceptionClass _ | .exceptionInstance _ | .function _ | .stockObjectClass | .stockObject _ => true
   | .tuple items => !items.isEmpty
   | .tupleObject object => !object.contents.isEmpty
   | .dictionary object => (heap.dictionaryEntries? object).any (!·.isEmpty)

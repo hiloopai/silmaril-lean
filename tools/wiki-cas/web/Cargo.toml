@@ -1,0 +1,29 @@
+[package]
+name = "wiki-web"
+description = "Browser verification of a published P10 wiki snapshot (raw wasm ABI, no wasm-bindgen)"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+covalence-cas-trait.workspace = true
+covalence-lib-cid.workspace = true
+covalence-lib-dasl.workspace = true
+covalence-lib-data.workspace = true
+# Already in the lock through covalence-lib-cid; base64 for request bytes in the report.
+data-encoding = "2.11.1"
+serde_json = "1.0.145"
+wiki-arena.workspace = true
+wiki-core.workspace = true
+
+[dev-dependencies]
+wiki-core = { workspace = true, features = ["test-issuer"] }
+wiki-host.workspace = true
+
+[lints]
+workspace = true

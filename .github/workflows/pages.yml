@@ -66,15 +66,24 @@ jobs:
           echo "$RUNNER_TEMP/prove/bin" >> "$GITHUB_PATH"
       # On hiloop's prove service: the worker restores the libraries of the project's modules
       # (silmaril.toml) from the pool and runs `make pages` with its Rust 1.98; the page and its
-      # database come back as _site. This runner downloads no toolchain. The page's source links
-      # are pinned to the pushed commit (the worker's own checkout has another HEAD).
+      # database come back as _site, and this runner's exact-revision checkout runs a final
+      # `sil project explore` pass so `_docs/` and `index.html` carry the pushed commit's tracked
+      # `docs/` tree (which the prove worker's Lake-only checkout does not carry). This runner
+      # downloads no toolchain. The page's source links are pinned to the pushed commit.
       - name: Dump, check and write the database and the page, on prove
         run: |
           hiloop-prove run --build Silmaril --build SilmarilLogicGraphData --build ProjectSelfTest --build SysVTvExample \
             --build CompilesToExamples --build wasm-pages --build elf-pages --out pages-site.tar.gz -- \
             env -u CARGO_TARGET_DIR make pages-archive PAGES_SOURCE_REV="$GITHUB_SHA"
           tar -xzf pages-site.tar.gz
-          ls -l _site
+          chmod +x _site/.silmaril-project-bin
+          _site/.silmaril-project-bin explore --db _site/project.sqlite --out _site/index.html \
+            --source-url https://github.com/hiloopai/silmaril-lean --source-rev "$GITHUB_SHA"
+          rm -f _site/.silmaril-project-bin
+          test -f _site/_docs/projects/README.md
+          test -f _site/_docs/projects/ssa.md
+          test -f _site/explore-mermaid.js
+          ls -l _site _site/_docs/projects | head -n 40
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:
           path: _site
@@ -171,5 +180,8 @@ jobs:
           echo "$headers" | grep -qi '^content-range: bytes 0-99/[0-9]' || { echo "no Content-Range total"; exit 1; }
           head -c 15 /tmp/head.bin | grep -q 'SQLite format 3' || { echo "not the SQLite header"; exit 1; }
           curl -sSf -o /dev/null "${PAGE_URL%/}/explore-sw.js"
+          curl -sSf -o /dev/null "${PAGE_URL%/}/explore-mermaid.js"
+          curl -sSf -o /dev/null "${PAGE_URL%/}/_docs/projects/README.md"
+          curl -sSf -o /dev/null "${PAGE_URL%/}/_docs/projects/ssa.md"
           curl -sSf -o /dev/null "${PAGE_URL%/}/compiler/api/problems.json"
           curl -sSf -o /dev/null "${PAGE_URL%/}/compiler/integration.json"

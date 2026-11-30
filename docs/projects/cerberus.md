@@ -170,9 +170,14 @@ lake build cerb-lean ail-lean core-lean core-elab cfront
   one JSON observation. `loop-shape` and `cfg-shape` inspect the proved recognizers.
 - `core-elab [-o OUT] FILE.tail.sexp` elaborates typed Ail to a Core document.
   It currently rejects every program (see Status).
-- `cfront decode FILE.json` reprints a Clang JSON AST. `cfront ail [--partial] FILE.json`
-  translates it to a `$document_tail` typed-Ail document. The module docstring of
+- `cfront decode FILE.json` reprints a Clang JSON AST.
+  `cfront ail [--partial] [--producer TEXT] FILE.json` translates it to
+  a `$document_tail` typed-Ail document. The module docstring of
   `Silmaril.Compiler.Clang.AST` gives the expected `clang` invocation.
+  The document defaults to `cfront (AST producer not recorded)`. Pass
+  `--producer TEXT` to record the producer of the supplied AST, for example
+  the version printed by the Clang executable that generated it. The value
+  is caller-supplied metadata. `cfront` does not infer or verify the producer.
 
 `cerb-lean`, `ail-lean`, `core-elab` and `cfront` exit with 0 on success, 1 on a
 reject or unsupported program, 2 on a usage or I/O error and 3 when an input does

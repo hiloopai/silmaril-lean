@@ -29,6 +29,7 @@ inductive Expr (layout : Core.Closure.Layout) where
   | boolean (value : Bool)
   | read (slot : Slot layout)
   | globalName (name : Name)
+  | readStockClass (receiver : Expr layout)
   /-- Equality against an integer literal in a message-free assertion. -/
   | eqInt (left : Expr layout) (right : Int)
   | add (left right : Expr layout)
@@ -74,6 +75,8 @@ mutual
         (translated : SlotTranslation scope name slot) : ExprTranslation scope (.name name) (.read slot)
     | globalName {name : Name} (access : GlobalRead scope name) :
         ExprTranslation scope (.name name) (.globalName name)
+    | readStockClass {name receiver} (read : ExprTranslation scope (.name name) receiver) :
+        ExprTranslation scope (.attribute (.name name) "__class__") (.readStockClass receiver)
     | add {left right lhs rhs} (leftTranslation : ExprTranslation scope left lhs)
         (rightTranslation : ExprTranslation scope right rhs) :
         ExprTranslation scope (.binary .add left right) (.add lhs rhs)
@@ -131,6 +134,9 @@ mutual
       | ⟨.read slot, evidence⟩ =>
         return ⟨.read slot, by cases evidence with | read translated => exact .read translated⟩
       | ⟨.literal _, evidence⟩ => nomatch evidence
+    | .attribute (.name name) "__class__" => do
+      let receiver ← lowerExprWith scope allowGlobals (.name name)
+      return ⟨.readStockClass receiver.val, .readStockClass receiver.property⟩
     | .binary .add left right => do
       let lhs ← lowerExprWith scope allowGlobals left
       let rhs ← lowerExprWith scope allowGlobals right
@@ -209,7 +215,7 @@ inductive Code : Core.Closure.Layout → Type where
       (next : Code layout) : Code layout
   | assertCellVars {layout} (receiver : Expr layout) (needle : List UInt32) (next : Code layout) : Code layout
   | assertCodeNames {layout} (receiver : Expr layout) (needle : List UInt32) (next : Code layout) : Code layout
-  | discardCall {layout} (callee : Expr layout) (next : Code layout) : Code layout
+  | discardCall {layout} (callee : Expr layout) (arguments : List (Expr layout)) (next : Code layout) : Code layout
   | assign {layout} (destination : Slot layout) (value : Expr layout) (next : Code layout) : Code layout
   | closure {layout} (destination : Slot layout) (path : BlockPath) (childLayout : Core.Closure.Layout)
       (parameters : Parameters childLayout) (captures : Fin childLayout.captures → CaptureSlot layout)
@@ -224,7 +230,7 @@ inductive Code : Core.Closure.Layout → Type where
 def Code.childPaths {layout : Core.Closure.Layout} : Code layout → List BlockPath
   | .ret _ => []
   | .assign _ _ next | .assert _ next | .assertFreeVars _ _ _ next
-  | .assertCellVars _ _ next | .assertCodeNames _ _ next | .discardCall _ next => next.childPaths
+  | .assertCellVars _ _ next | .assertCodeNames _ _ next | .discardCall _ _ next => next.childPaths
   | .closure _ path _ _ _ child next => path :: (child.childPaths ++ next.childPaths)
   | .returnClosure path _ _ _ child _ => path :: child.childPaths
 
@@ -255,15 +261,9 @@ def assignment? : (source : Source.Stmt) →
   | .assignTargets [.name name] value => some ⟨(name, value), .singleTarget name value⟩
   | _ => none
 
-inductive ZeroArgumentNameCall : Source.Expr → Name → Prop where
-  | plain (name : Name) : ZeroArgumentNameCall (.call (.name name) []) name
-  | tagged (name : Name) : ZeroArgumentNameCall (.callWith (.name name) []) name
-
-def zeroArgumentNameCall? : (source : Source.Expr) →
-    Option {name // ZeroArgumentNameCall source name}
-  | .call (.name name) [] => some ⟨name, .plain name⟩
-  | .callWith (.name name) [] => some ⟨name, .tagged name⟩
-  | _ => none
+def isNamedCall : Source.Expr → Bool
+  | .call (.name _) _ | .callWith (.name _) _ => true
+  | _ => false
 
 inductive FreeVarsTest : Source.Expr → Name → List UInt32 → Bool → Prop where
   | contains (function : Name) (name : List UInt32) :
@@ -374,11 +374,11 @@ inductive Translation : (tree : ScopeTree) → Nat → List Source.Stmt →
       (read : ExprTranslation tree.scope (.name name) function)
       (tail : Translation tree index rest next) :
       Translation tree index (.assert_ source none :: rest) (.assertCodeNames function member next)
-  | discardCall {tree index source name callee rest next}
-      (shape : ZeroArgumentNameCall source name)
-      (read : ExprTranslation tree.scope (.name name) callee)
+  | discardCall {tree index source callee arguments rest next}
+      (shape : isNamedCall source = true)
+      (prepared : ExprTranslation tree.scope source (.call callee arguments))
       (tail : Translation tree index rest next) :
-      Translation tree index (.expression source :: rest) (.discardCall callee next)
+      Translation tree index (.expression source :: rest) (.discardCall callee arguments next)
   | pass {tree index rest next} (tail : Translation tree index rest next) :
       Translation tree index (.pass :: rest) next
   | nonlocal {tree index names rest next} (tail : Translation tree index rest next) :
@@ -468,10 +468,12 @@ private def lowerOrdinaryBody (tree : ScopeTree) (allowGlobals : Bool)
       let tail ← lowerOrdinaryBody tree allowGlobals ordinary childIndex rest
       return ⟨.assert target.val tail.val, .assert target.property tail.property⟩
   | .expression source :: rest => do
-    let some call := zeroArgumentNameCall? source | throw .bodyShape
-    let callee ← lowerExprWith tree.scope allowGlobals (.name call.val)
-    let tail ← lowerOrdinaryBody tree allowGlobals ordinary childIndex rest
-    return ⟨.discardCall callee.val tail.val, .discardCall call.property callee.property tail.property⟩
+    if named : isNamedCall source = true then
+      let ⟨.call callee arguments, prepared⟩ ← lowerExprWith tree.scope allowGlobals source
+        | throw .bodyShape
+      let tail ← lowerOrdinaryBody tree allowGlobals ordinary childIndex rest
+      return ⟨.discardCall callee arguments tail.val, .discardCall named prepared tail.property⟩
+    else throw .bodyShape
   | .pass :: rest => do
     let tail ← lowerOrdinaryBody tree allowGlobals ordinary childIndex rest
     return ⟨tail.val, .pass tail.property⟩

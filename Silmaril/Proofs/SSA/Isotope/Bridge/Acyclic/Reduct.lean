@@ -146,8 +146,8 @@ private theorem caseAlgebra_reduct_op (K : CoherentRegionModel J Q) {n : Nat}
 
 theorem caseAlgebra_reduct_proof (g : P ⟶ Q) (K : CoherentRegionModel J Q) :
     Algebra.reductObj (LetCase.sigHom Γ₀ g) K.caseAlgebra =
-      (⟨K.types, restrictInstructions g K.instructions, reduct_coherent_proof g K⟩ :
-        CoherentRegionModel J P).caseAlgebra := by
+      CoherentRegionModel.caseAlgebra (P := P)
+        ⟨K.types, restrictInstructions g K.instructions, reduct_coherent_proof g K⟩ := by
   unfold Algebra.reductObj
   congr 1
   funext i o args

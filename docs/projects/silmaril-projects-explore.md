@@ -75,15 +75,26 @@ highlighting.
 builds on hiloop's prove service (`make pages`). It is not a `workflow_run` of CI, because the prove
 service refuses OIDC tokens of `workflow_run` events. The worker restores main's build from the
 shared Lake pool and runs `sil project dump`, `check`,
-`sqlite --httpvfs` and `explore --db _site/project.sqlite --out _site/index.html`, and deploys
-`_site` to GitHub Pages (repository setting: Pages source "GitHub Actions"). The site holds only
-what the public repository already contains. GitHub Pages answers Range requests with the
-identity bytes, so the page reads the database lazily (see below for why it ignores `HEAD`), and
-the deploy job checks a Range request on the deployed file.
+`sqlite --httpvfs` and `explore --db _site/project.sqlite --out _site/index.html`, then the
+runner's exact-revision checkout runs a final `sil project explore` pass so `_site/_docs/` and
+`_site/index.html` carry the pushed commit's tracked `docs/` tree (which the prove worker's
+Lake-only checkout omits), and deploys `_site` to GitHub Pages (repository setting: Pages
+source "GitHub Actions"). The site holds only what the public repository already contains.
+GitHub Pages answers Range requests with the identity bytes, so the page reads the database
+lazily (see below for why it ignores `HEAD`), and the deploy job checks a Range request on the
+deployed file plus `explore-sw.js`, `explore-mermaid.js` and `_docs/projects/{README,ssa}.md`.
 
-When the source repository is `hiloopai/silmaril-lean`, the Summary page links to
-the [project documentation index](README.md) on GitHub at the configured source
-commit.
+When the project directory contains `docs/`, `sil project explore` packages the tracked
+Markdown guides and content-validated local raster image assets (`.png`, `.jpg`/`.jpeg`, `.gif`,
+`.webp`) from `docs/` into `_docs/` next to
+the output page (and writes `explore-mermaid.js`, a local pinned Mermaid 11.17.2 bundle loaded
+on demand with no runtime CDN dependency) and links **Project documentation** on the Summary
+page to the inline `#/docs/…` view (with a secondary link to the file on GitHub at the
+configured source commit when the source repository is `hiloopai/silmaril-lean`). The
+`#/docs/<path>` view renders standards Markdown (headings, GitHub-compatible anchors,
+reference-style links, tables, code blocks) and strict Mermaid flowcharts inline, resolves
+relative cross-doc links and section fragments inside the explorer, and resolves repository
+source links at the pinned revision.
 
 To view a local build instead:
 
@@ -342,6 +353,7 @@ The template is `tools/silmaril-project/src/project/explore.html` (the shell and
 | `navigation.js`, `shell.css` | grouped navigation, index links and shell styling |
 | `router.js` | hash routing, per-route query context and the `Explorer` API |
 | `graphs.js` | dominators and dominator trees shared by graph views |
+| `docs.js` | sanitized Markdown and strict Mermaid SVG renderer for packaged project guides |
 | `views/*.js` | the views, each registering itself |
 | `main.js` | start the shell after all views register |
 

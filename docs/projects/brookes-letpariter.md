@@ -48,6 +48,8 @@ soundness declarations. The standalone test runs the same audit.
 
 This is finite completed SC. The observation model has no fair infinite
 traces, divergent prefixes, or must-termination observations.
+The [divergence-sensitive iteration bridge][divergence] adds closed
+infinite-run observations at the typed seed and body boundary.
 
 ```sh
 make check CHECK_TARGETS='+Silmaril.SSA.Isotope.BrookesLetParIter.Thms +Silmaril.Proofs.SSA.Isotope.BrookesLetParIter.Axioms LetIterWeakTreeSoundnessTests +Silmaril.Proofs.SSA.Isotope.LetParIter.Regression.Terms +Silmaril.Proofs.SSA.Isotope.LetParIter.Regression.PairingModel'
@@ -56,6 +58,7 @@ lake env lean -DautoImplicit=false -DwarningAsError=true tests/ssa/BrookesLetPar
 
 [primitives]: brookes-sc-concrete.md
 [iteration]: sc-brookes-iteration.md
+[divergence]: brookes-letpariter-divergence.md
 [regression]: ../../Silmaril/Proofs/SSA/Isotope/BrookesLetParIter/Regression.lean
 [ordered-freyd]: letpariter-ordered-freyd.md
 [audit]: ../../Silmaril/Proofs/SSA/Isotope/BrookesLetParIter/Axioms.lean

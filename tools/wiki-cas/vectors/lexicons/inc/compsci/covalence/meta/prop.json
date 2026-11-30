@@ -1,0 +1,187 @@
+{
+  "lexicon": 1,
+  "id": "inc.compsci.covalence.meta.prop",
+  "defs": {
+    "main": {
+      "type": "object",
+      "description": "A meta-level assertion block at a fixed stratum.",
+      "required": [
+        "stratum",
+        "prop"
+      ],
+      "properties": {
+        "stratum": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "prop": {
+          "type": "union",
+          "closed": true,
+          "refs": [
+            "inc.compsci.covalence.meta.prop#atom",
+            "inc.compsci.covalence.meta.prop#conj",
+            "inc.compsci.covalence.meta.prop#disj",
+            "inc.compsci.covalence.meta.prop#imp",
+            "inc.compsci.covalence.meta.prop#bottom",
+            "inc.compsci.covalence.meta.prop#ref"
+          ]
+        },
+        "meta": {
+          "type": "ref",
+          "ref": "inc.compsci.covalence.defs#metadata",
+          "description": "Semantically neutral metadata; never affects meaning."
+        }
+      }
+    },
+    "atom": {
+      "type": "object",
+      "required": [
+        "atom"
+      ],
+      "properties": {
+        "atom": {
+          "type": "union",
+          "closed": true,
+          "refs": [
+            "inc.compsci.covalence.meta.atom#byteEq",
+            "inc.compsci.covalence.meta.atom#concat",
+            "inc.compsci.covalence.meta.atom#slice",
+            "inc.compsci.covalence.meta.atom#addresses",
+            "inc.compsci.covalence.meta.atom#canonical",
+            "inc.compsci.covalence.meta.atom#decodesTerm",
+            "inc.compsci.covalence.meta.atom#hasType",
+            "inc.compsci.covalence.meta.atom#hol",
+            "inc.compsci.covalence.stratum1.atom#lift",
+            "inc.compsci.covalence.stratum1.atom#soundUnder"
+          ]
+        },
+        "meta": {
+          "type": "ref",
+          "ref": "inc.compsci.covalence.defs#metadata",
+          "description": "Semantically neutral metadata; never affects meaning."
+        }
+      }
+    },
+    "conj": {
+      "type": "object",
+      "required": [
+        "children"
+      ],
+      "properties": {
+        "children": {
+          "type": "array",
+          "items": {
+            "type": "union",
+            "closed": true,
+            "refs": [
+              "inc.compsci.covalence.meta.prop#atom",
+              "inc.compsci.covalence.meta.prop#conj",
+              "inc.compsci.covalence.meta.prop#disj",
+              "inc.compsci.covalence.meta.prop#imp",
+              "inc.compsci.covalence.meta.prop#bottom",
+              "inc.compsci.covalence.meta.prop#ref"
+            ]
+          }
+        },
+        "meta": {
+          "type": "ref",
+          "ref": "inc.compsci.covalence.defs#metadata",
+          "description": "Semantically neutral metadata; never affects meaning."
+        }
+      }
+    },
+    "disj": {
+      "type": "object",
+      "required": [
+        "children"
+      ],
+      "properties": {
+        "children": {
+          "type": "array",
+          "items": {
+            "type": "union",
+            "closed": true,
+            "refs": [
+              "inc.compsci.covalence.meta.prop#atom",
+              "inc.compsci.covalence.meta.prop#conj",
+              "inc.compsci.covalence.meta.prop#disj",
+              "inc.compsci.covalence.meta.prop#imp",
+              "inc.compsci.covalence.meta.prop#bottom",
+              "inc.compsci.covalence.meta.prop#ref"
+            ]
+          }
+        },
+        "meta": {
+          "type": "ref",
+          "ref": "inc.compsci.covalence.defs#metadata",
+          "description": "Semantically neutral metadata; never affects meaning."
+        }
+      }
+    },
+    "imp": {
+      "type": "object",
+      "required": [
+        "premise",
+        "conclusion"
+      ],
+      "properties": {
+        "premise": {
+          "type": "union",
+          "closed": true,
+          "refs": [
+            "inc.compsci.covalence.meta.prop#atom",
+            "inc.compsci.covalence.meta.prop#conj",
+            "inc.compsci.covalence.meta.prop#disj",
+            "inc.compsci.covalence.meta.prop#imp",
+            "inc.compsci.covalence.meta.prop#bottom",
+            "inc.compsci.covalence.meta.prop#ref"
+          ]
+        },
+        "conclusion": {
+          "type": "union",
+          "closed": true,
+          "refs": [
+            "inc.compsci.covalence.meta.prop#atom",
+            "inc.compsci.covalence.meta.prop#conj",
+            "inc.compsci.covalence.meta.prop#disj",
+            "inc.compsci.covalence.meta.prop#imp",
+            "inc.compsci.covalence.meta.prop#bottom",
+            "inc.compsci.covalence.meta.prop#ref"
+          ]
+        },
+        "meta": {
+          "type": "ref",
+          "ref": "inc.compsci.covalence.defs#metadata",
+          "description": "Semantically neutral metadata; never affects meaning."
+        }
+      }
+    },
+    "bottom": {
+      "type": "object",
+      "required": [],
+      "properties": {
+        "meta": {
+          "type": "ref",
+          "ref": "inc.compsci.covalence.defs#metadata",
+          "description": "Semantically neutral metadata; never affects meaning."
+        }
+      }
+    },
+    "ref": {
+      "type": "object",
+      "required": [
+        "cid"
+      ],
+      "properties": {
+        "cid": {
+          "type": "cid-link"
+        },
+        "meta": {
+          "type": "ref",
+          "ref": "inc.compsci.covalence.defs#metadata",
+          "description": "Semantically neutral metadata; never affects meaning."
+        }
+      }
+    }
+  }
+}

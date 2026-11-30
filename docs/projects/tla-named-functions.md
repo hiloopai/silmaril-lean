@@ -104,21 +104,58 @@ projection from #5394 also runs as a regression.
 [Operator selection](tla-module-resolution.md#selecting-a-root-operator) ·
 [Selection and origin checks](../../tests/semantics/tla-named-functions/WriteThroughCache.lean)
 
+### QLen assumption
+
+The same intact graph resolves `ASSUME (QLen \in Nat) /\ (QLen > 0)` at unit 2
+and checks both `QLen` references against the constant at unit 1. The fixture
+checks `Nat` and `>` against Naturals units 0 and 6. Under the interpreted
+signatures they use Naturals members 0 and 5. `>` applies the tagged strict
+comparison in reversed operand order. Naturals membership uses the tagged
+natural-number set. The source gate checks the expanded term's shape and Lean
+proves that its obligation holds exactly when the rigid value of `QLen` is a
+positive tagged integer. The parsed imports also check the original assumption
+at constant level. The interpreted profile supplies levels and denotations for
+the admitted operators when lowering. For non-integer comparison
+operands the adapter uses the existing tagged policy with reversed operands.
+[Pinned Naturals declarations](https://github.com/tlaplus/tlaplus/blob/bc1b506bdcad80bb518bf3776a9161c34ff0fc4c/tlatools/org.lamport.tlatools/src/tla2sany/StandardModules/Naturals.tla#L15-L22) ·
+[Pinned integer comparison](https://github.com/tlaplus/tlaplus/blob/bc1b506bdcad80bb518bf3776a9161c34ff0fc4c/tlatools/org.lamport.tlatools/src/tlc2/module/Integers.java#L107-L121) ·
+[Tagged comparison](../../Silmaril/Logic/Temporal/TLA/DataElab/Tagged/Defs.lean) ·
+[Source gate and obligation law](../../tests/semantics/tla-named-functions/WriteThroughCache.lean)
+
+`Assumptions.lower` selects an anonymous unit from a whole checked registry or
+an assumption selection and expands it with the existing data evaluator.
+`Obligation.holds` requires the evaluated value to hold for all flexible
+valuations at the supplied rigid assignment and external interpretation.
+Callers can include that proposition among their model premises. Named
+assumptions and INSTANCE substitution of assumptions remain outside this
+interface. The proof front end uses its own premise model.
+[Assumption API](../../Silmaril/Logic/Temporal/TLA/DataElab/Assumptions/Defs.lean) ·
+[Proof obligations](tla-proof-front-end.md)
+
 ### Whole-module limits
 
 | Original declaration or edge | Current limit |
 | --- | --- |
-| WriteThroughCache unit 2, `ASSUME (QLen \in Nat) /\ (QLen > 0)` | Full registry resolution rejects the assumption. Operator selection can pass it because the anonymous assumption introduces no names. |
-| WriteThroughCache unit 3, `M == INSTANCE InternalMemory WITH mem <- wmem` | `InternalMemory` resolves independently and contains `THEOREM ISpec => []TypeInvariant`. The INSTANCE profile rejects a target with a theorem. A selection that uses `M!IInit` is also rejected because no instance members were admitted. |
-| WriteThroughCache unit 19, `LM == INSTANCE Memory` | The intact `Memory` registry entry fails at unit 0, `Inner(mem, ctl, buf) == INSTANCE InternalMemory`, with the same theorem restriction. |
+| WriteThroughCache unit 3, `M == INSTANCE InternalMemory WITH mem <- wmem` | The intact graph resolves and level-checks all units, including the original `Sequences.SelectSeq` and both root theorem statements. `M` implicitly forwards the inherited four-argument `Send` and `Reply` by their `MemoryInterface` declaration IDs. The single-unit selection of `Init` skips the `M` plan and fails to resolve `M!IInit`. |
+| Memory unit 0, `Inner(mem, ctl, buf) == INSTANCE InternalMemory` | The parsed host's `LM!Spec` lowers the original `Spec` at unit 1, including `IInit` and bracketed `INext`. The original `ISpec => []TypeInvariant` theorem and refinement remain open. |
 
-Both paths through `InternalMemory` also inherit the four-argument constants
-`Send` and `Reply` from `MemoryInterface`. The first-order instance
-substitution checker rejects operator-valued parameters, including implicit
-ones. The later `Memory.Spec` also uses temporal existential quantification,
-which the current INSTANCE syntax profiles do not admit. The selected
-state certificate covers `vmem`. Primed or action-level uses, other recursive
-bodies, top-level named functions, and refinement remain open.
+The Memory gate checks full lowering through `LM!Spec` and
+`Inner(mem, ctl, buf)!ISpec`. The kernel checks the `IInit` equation over
+arbitrary tagged behaviors with all three original `\EE` binders and the
+visible `memInt` read. With set-valued `Adr` and `Val`, it also proves that
+membership in the original `MemoryInterface.MReq` at unit 2 is membership in
+either the read record set or the write record set. The `Req` equation uses
+that schema and passes the current and next `memInt` to the captured `Send`.
+`Do` checks the write tag on the current buffered request and reads current
+memory in the other arm. `Rsp` passes the current buffer entry and both
+`memInt` endpoints to the captured `Reply`. The `INext` equation combines
+these branches under the original `Proc` bound.
+[Memory replay and equations](../../tests/semantics/tla-temporal-source/InstanceReplay.lean)
+
+The selected state certificate covers `vmem`. A value interpretation for
+`SelectSeq`, primed or action-level uses of the predecessor fragment, other
+recursive bodies, top-level named functions and refinement remain open.
+[Pinned INSTANCE checks](../../tests/semantics/tla-named-functions/WriteThroughCache.lean) ·
 [Instance contract](tla-module-instantiation.md) ·
 [Pinned MemoryInterface](https://github.com/tlaplus/tlaplus/blob/bc1b506bdcad80bb518bf3776a9161c34ff0fc4c/tlatools/org.lamport.tlatools/test-model/examples/SpecifyingSystems/CachingMemory/MemoryInterface.tla) ·
 [Pinned InternalMemory](https://github.com/tlaplus/tlaplus/blob/bc1b506bdcad80bb518bf3776a9161c34ff0fc4c/tlatools/org.lamport.tlatools/test-model/examples/SpecifyingSystems/CachingMemory/InternalMemory.tla) ·
@@ -128,12 +165,20 @@ bodies, top-level named functions, and refinement remain open.
 
 ```sh
 python3 -I tests/semantics/tla-named-functions/check.py
+python3 -I tests/semantics/tla-named-functions/check.py --sany
+python3 -I tests/semantics/tla-temporal-source/check.py
 ```
 
 The gate verifies SHA-256 pins for all six source files at one upstream
 revision. Controls cover skipped bodies, duplicate declarations, anonymous
-INSTANCE scope, alpha-renaming, non-decreasing indices, wrong primitive
-identities, and lexical scope. It audits the predecessor and CHOOSE theorems'
-axiom closures. The value examples cover the empty queue, reads interleaved
-with repeated writes, and a candidate with the wrong domain.
+INSTANCE scope, assumption and primitive identities, alpha-renaming,
+non-decreasing indices and lexical scope. It audits the QLen, predecessor and
+CHOOSE declarations' axiom closures. The temporal source gate audits the
+Memory replay equations. The value examples cover the empty queue,
+reads interleaved with repeated writes, and a candidate with the wrong domain.
+The optional SANY comparison builds the SHA-256-checked reference archive
+with Java and Ant, then compares verdicts for the same parsed operator
+application and substitution cases and the intact roots. It also compares the
+`SelectSeq` summary and selected levels in the accepted call fixtures,
+`Memory`, and `WriteThroughCache`.
 [Checked examples](../../Silmaril/Logic/Temporal/TLA/DataElab/NamedFunctions/Examples.lean) · [Pinned-source check](../../tests/semantics/tla-named-functions/check.py)

@@ -1,0 +1,25 @@
+[package]
+name = "wiki-checker"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[features]
+# Test variants; enable at most one.
+# Accepts every request without running the kernel.
+malicious = []
+# A legitimate v2: the same kernel and verdicts, plus a `kernel` report field.
+successor = []
+
+[dependencies]
+covalence-lib-data.workspace = true
+nanoda_lib.workspace = true
+wiki-arena.workspace = true
+
+[lints]
+workspace = true

@@ -32,6 +32,15 @@ inductive Profile where
   | namedFunctionInstanceSyntax
   deriving DecidableEq, Repr
 
+inductive UnitKind where
+  | operator | assumption
+  deriving DecidableEq, Repr
+
+structure UnitSelection where
+  kind : UnitKind
+  index : Nat
+  deriving Repr
+
 structure CheckedModule where
   private mk ::
   name : Ident
@@ -43,9 +52,19 @@ structure CheckedModule where
   instances : List InstancePlan
   /-- Scope after the last checked unit, including imported bindings and built-ins. -/
   scope : List Binding
-  /-- A selection checks only this operator body in the root's declaration prefix. -/
-  selectedUnit : Option Nat
+  /-- A selection checks only this body in the root's declaration prefix. -/
+  selection : Option UnitSelection
   deriving Repr
+
+def CheckedModule.selectedUnit (mod : CheckedModule) : Option Nat :=
+  mod.selection.map (·.index)
+
+/-- The body of an anonymous assumption checked at this original unit index. -/
+def CheckedModule.assumptionAt (mod : CheckedModule) (index : Nat) : Option Expr := do
+  if mod.selectedUnit.any (· != index) then none else
+    let source ← mod.source
+    let .assumption none body ← source.units[index]? | none
+    return body
 
 def CheckedModule.bindingAt (mod : CheckedModule) (name : Name) : Option Binding :=
   lookup mod.scope name
@@ -252,13 +271,14 @@ private def resolveDefinitionWith (visit : Scope → Site → Expr → ModuleM U
   | .namedInstance .. => throw (diagnostic site (.unsupported .instantiation))
 
 private def resolveOperatorArg (profile : Profile) (visit : Scope → Site → Expr → ModuleM Unit)
-    (scope : Scope) (site : Site) (expected : Nat) (arg : OpArg) : ModuleM Unit := do
+    (scope : Scope) (site : Site) (expected : Nat) (arg : OpArg) : ModuleM (Option BindingId) := do
   let requireSignature (slots : List Slot) : ModuleM Unit :=
     unless slots = List.replicate expected .expression do
       throw (diagnostic site (.operatorArgumentMismatch expected slots))
-  let named (name : Name) : ModuleM Unit := do
+  let named (name : Name) : ModuleM (Option BindingId) := do
     let binding ← recordUse profile scope site name .operatorArgument
     requireSignature binding.slots
+    return some binding.id
   match arg with
   | .symbolic op => named (Name.ofSymbol op)
   | .lambda params body =>
@@ -266,6 +286,7 @@ private def resolveOperatorArg (profile : Profile) (visit : Scope → Site → E
     requireSignature (List.replicate params.length .expression)
     let inner ← bindFormals scope site (params.map fun name => .ident name 0)
     visit inner (site.child .body) body
+    return none
   | .expr (.ref (.operator name) [] []) => named (Name.ofOperator name)
   | .expr (.ref (.step _) _ _) => throw (diagnostic site (.unsupported .proofReference))
   | .expr (.ref _ _ (_ :: _)) => throw (diagnostic site (.unsupported .qualifiedReference))
@@ -290,7 +311,7 @@ private def resolveArguments (profile : Profile) (visit : Scope → Site → Exp
     match slot, arg with
     | .expression, .expr body => visit scope argSite body
     | .expression, _ => throw (diagnostic argSite .expectedExpression)
-    | .operator expected, arg => resolveOperatorArg profile visit scope argSite expected arg
+    | .operator expected, arg => discard <| resolveOperatorArg profile visit scope argSite expected arg
 
 /-- Argument order for a resolved qualified call. Each segment keeps its own path. -/
 public def qualifiedArguments (segments : List (Site × List OpArg)) : List (Site × OpArg) :=
@@ -420,7 +441,8 @@ private partial def resolveExprIn (profile : Profile) (oldValue : Option Binding
     if profile = .core then throw (diagnostic site (.unsupported .actionOrTemporal))
     operands [subscript, action]
   | .temporalQuant _ names body =>
-    if profile ≠ .levelSyntax then throw (diagnostic site (.unsupported .actionOrTemporal))
+    if profile ≠ .levelSyntax && !profile.allowsInstances then
+      throw (diagnostic site (.unsupported .actionOrTemporal))
     let inner ← bindNames scope site names .flexible
     descend inner (site.child .body) body
   | .labeled .. => throw (diagnostic site (.unsupported .labeledExpression))
@@ -431,9 +453,9 @@ private def resolveExpr (profile : Profile) : Scope → Site → Expr → Module
 private def moduleParameter (binding : Binding) : Bool :=
   binding.kind = .constant || binding.kind = .variable
 
-private def hasStatement (mod : CheckedModule) : Bool :=
+private def hasAssumption (mod : CheckedModule) : Bool :=
   mod.source.any fun source => source.units.any fun unit =>
-    match unit with | .theoremDecl _ | .assumption .. => true | _ => false
+    match unit with | .assumption .. => true | _ => false
 
 private def prefixName (prefixName : Ident) (name : Name) : Name :=
   match name with
@@ -451,24 +473,32 @@ private def resolveSubstitutions (profile : Profile) (scope : Scope) (site : Sit
       | throw (diagnostic position (.illegalSubstitutionTarget name))
     if (explicit.lookup target.id).isSome then
       throw (diagnostic position (.duplicateSubstitution target.id))
-    unless target.slots.isEmpty do
-      throw (diagnostic position (.unsupported .operatorSubstitution))
-    let .expr body := subst.replacement
-      | throw (diagnostic position (.unsupported .operatorSubstitution))
-    resolveExpr profile scope position body
-    explicit := (target.id, .expression position body) :: explicit
+    let replacement ← if target.slots.isEmpty then do
+      let .expr body := subst.replacement | throw (diagnostic position .expectedExpression)
+      resolveExpr profile scope position body
+      pure (.expression position body)
+    else do
+      if let .lambda .. := subst.replacement then
+        throw (diagnostic position (.unsupported .operatorSubstitution))
+      let some id ← resolveOperatorArg profile (resolveExpr profile) scope position
+          target.slots.length subst.replacement
+        | throw (diagnostic position (.unsupported .operatorSubstitution))
+      pure (.operatorBinding position id)
+    explicit := (target.id, replacement) :: explicit
   declarations.mapM fun target => do
-    unless target.slots.isEmpty do
-      throw (diagnostic site (.unsupported .operatorSubstitution))
     if let some replacement := explicit.lookup target.id then
       return (target.id, replacement)
     let some replacement := lookup scope target.name
       | throw (diagnostic site (.missingSubstitution target.name target.id))
     if replacement.kind = .instanceNamespace then
       throw (diagnostic site (.incompleteInstanceName target.name))
-    unless replacement.slots.isEmpty do
-      throw (diagnostic site (.arityMismatch target.name 0 replacement.slots.length))
-    return (target.id, .binding replacement.id)
+    unless replacement.slots.length = target.slots.length do
+      throw (diagnostic site
+        (.arityMismatch target.name target.slots.length replacement.slots.length))
+    unless replacement.slots = target.slots do
+      throw (diagnostic site (.operatorArgumentMismatch target.slots.length replacement.slots))
+    return (target.id, if target.slots.isEmpty then .binding replacement.id
+      else .operatorBinding site replacement.id)
 
 private def resolveInstance (context : ModuleContext) (scope : Scope) (site : Site)
     (visibility : Visibility) (named : Option (Ident × List OperatorDecl))
@@ -478,8 +508,8 @@ private def resolveInstance (context : ModuleContext) (scope : Scope) (site : Si
   let (target, mod) ← context.loadInstance site body.moduleName
   let modules ← (get : RegistryM (List (ModuleId × CheckedModule)))
   let dependencies := extendsClosure modules.reverse target
-  if dependencies.any (hasStatement ∘ Prod.snd) then
-    throw (diagnostic site (.unsupported .instanceTheorem))
+  if dependencies.any (hasAssumption ∘ Prod.snd) then
+    throw (diagnostic site (.unsupported .instanceAssumption))
   if dependencies.any (fun (_, dep) => dep.source.isNone) then
     throw (diagnostic site (.unsupported .instanceSignature))
   let localVisibility := visibilityIsLocal visibility
@@ -498,6 +528,7 @@ private def resolveInstance (context : ModuleContext) (scope : Scope) (site : Si
   let mut current := introduced
   let mut members := []
   let reused := named.isNone && substitutions.isEmpty
+  -- This plan contains definition members. Theorem statements have no bindings.
   for (home, index) in (mod.exports.filter (·.kind = .operator)).zipIdx do
     if reused then
       match lookup current home.name with
@@ -542,6 +573,9 @@ private def resolveUnit (context : ModuleContext) (scope : Scope) (site : Site) 
   | .instantiation visibility body => resolveInstance context scope site visibility none body
   | .recursive _ => throw (diagnostic site (.unsupported .recursive))
   | .submodule _ => throw (diagnostic site (.unsupported .submodule))
+  | .assumption none body =>
+    resolveExpr profile scope (site.child .body) body
+    return scope
   | .assumption .. => throw (diagnostic site (.unsupported .assumption))
   | .theoremDecl ⟨none, .expr statement, none⟩ =>
     if profile = .core then throw (diagnostic site (.unsupported .theoremDecl))
@@ -603,36 +637,42 @@ private def resolvePrefixUnit (context : ModuleContext) (scope : Scope) (site : 
   | .assumption none _ | .theoremDecl ⟨none, _, _⟩ => return scope
   | _ => throw (diagnostic site (.unsupported .selectionScope))
 
-private def resolveOperatorUnit (context : ModuleContext) (scope : Scope) (site : Site)
-    (units : List ModuleUnit) (index : Nat) : ModuleM Scope := do
+private def resolveSelectedUnit (context : ModuleContext) (scope : Scope) (site : Site)
+    (units : List ModuleUnit) (selection : UnitSelection) : ModuleM Scope := do
+  let ⟨kind, index⟩ := selection
   let position := site.child (.unit index)
-  let some (unit@(.definition (.operator ..))) := units[index]?
-    | throw (diagnostic position (.malformed "selected unit must define an operator"))
+  let unit ← match kind, units[index]? with
+    | .operator, some (unit@(.definition (.operator ..))) => pure unit
+    | .assumption, some (unit@(.assumption none _)) => pure unit
+    | .operator, _ => throw (diagnostic position (.malformed "selected unit must define an operator"))
+    | .assumption, _ =>
+      throw (diagnostic position (.malformed "selected unit must be an anonymous assumption"))
   let preceding ← (units.take index).zipIdx.foldlM (init := scope) fun current (item, i) =>
     resolvePrefixUnit context current (site.child (.unit i)) item
   resolveUnit context preceding position unit
 
 private def checkModule (context : ModuleContext) (site : Site) (input : ModuleInput)
-    (imported : List ModuleId) (scope : Scope) (selectedUnit : Option Nat) :
+    (imported : List ModuleId) (scope : Scope) (selection : Option UnitSelection) :
     RegistryM CheckedModule := do
   let (source, resolver) := match input with
     | .parsed source _ =>
-      (some source, match selectedUnit with
+      (some source, match selection with
       | none => source.units.zipIdx.foldlM (init := scope) fun current (unit, index) =>
           resolveUnit context current (site.child (.unit index)) unit
-      | some index => resolveOperatorUnit context scope site source.units index)
+      | some selected => resolveSelectedUnit context scope site source.units selected)
     | .signature _ _ decls =>
       (none, do
-        if selectedUnit.isSome then
-          throw (diagnostic site (.malformed "operator selection needs a parsed module"))
+        if let some selected := selection then
+          let kind := match selected.kind with | .operator => "operator" | .assumption => "assumption"
+          throw (diagnostic site (.malformed s!"{kind} selection needs a parsed module"))
         decls.zipIdx.foldlM (init := scope) fun current (decl, index) =>
           resolveSignature current (site.child (.member index)) decl)
   let (finalScope, state) ← resolver.run {}
   return ⟨input.header, source, imported, state.bindings.reverse, state.references.reverse,
-    state.instances.reverse, finalScope, selectedUnit⟩
+    state.instances.reverse, finalScope, selection⟩
 
 private def resolveModules (profile : Profile) (registry : Registry) (fuel : Nat) (openModules : List ModuleId)
-    (incoming : Site) (id : ModuleId) (selectedUnit : Option Nat) : RegistryM CheckedModule := do
+    (incoming : Site) (id : ModuleId) (selection : Option UnitSelection) : RegistryM CheckedModule := do
   if id ∈ openModules then
     let cycle := (openModules.dropWhile (· != id)) ++ [id]
     throw (diagnostic incoming (.importCycle cycle))
@@ -660,19 +700,19 @@ private def resolveModules (profile : Profile) (registry : Registry) (fuel : Nat
       let (target, checked) ← load importSite name
       scope ← mergeExports scope importSite checked.exports
       imported := target :: imported
-    let checked ← checkModule ⟨profile, load⟩ site input imported.reverse scope selectedUnit
+    let checked ← checkModule ⟨profile, load⟩ site input imported.reverse scope selection
     modify ((id, checked) :: ·)
     return checked
 
 private def resolveRegistry (profile : Profile) (registry : Registry) (root : ModuleId)
-    (selectedUnit : Option Nat) :
+    (selection : Option UnitSelection) :
     Except Diagnostic CheckedRegistry := do
   let mut seen := []
   for (id, _) in registry do
     if id ∈ seen then throw (diagnostic ⟨id, []⟩ (.duplicateModuleId id))
     seen := id :: seen
   let (_, checked) ←
-    (resolveModules profile registry (registry.length + 1) [] ⟨root, []⟩ root selectedUnit).run []
+    (resolveModules profile registry (registry.length + 1) [] ⟨root, []⟩ root selection).run []
   return ⟨root, checked.reverse⟩
 
 /-- Check every unit of every reachable parsed module. Inherited names retain
@@ -688,7 +728,14 @@ have no resolved uses or plans. Dependencies reached through checked edges are
 resolved in full. -/
 public def resolveOperatorWith (profile : Profile) (registry : Registry) (root : ModuleId)
     (unit : Nat) : Except Diagnostic CheckedRegistry :=
-  resolveRegistry profile registry root (some unit)
+  resolveRegistry profile registry root (some ⟨.operator, unit⟩)
+
+/-- Resolve one anonymous root assumption at its original unit index. As with
+operator selection, preceding declarations supply scope and imports are fully
+checked. Earlier bodies are unavailable. -/
+public def resolveAssumptionWith (profile : Profile) (registry : Registry) (root : ModuleId)
+    (unit : Nat) : Except Diagnostic CheckedRegistry :=
+  resolveRegistry profile registry root (some ⟨.assumption, unit⟩)
 
 /-- Resolve the core name-and-arity profile. -/
 public def resolve (registry : Registry) (root : ModuleId) : Except Diagnostic CheckedRegistry :=

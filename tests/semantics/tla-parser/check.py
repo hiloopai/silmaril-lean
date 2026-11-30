@@ -70,14 +70,18 @@ def download(url, path, digest):
     verify(path, digest)
 
 
-def run_sany(work, cases):
+def build_sany(work):
     archive = work / "tlaplus.tar.gz"
     download(f"https://codeload.github.com/tlaplus/tlaplus/tar.gz/{REVISION}", archive, ARCHIVE)
     with tarfile.open(archive) as source:
         source.extractall(work, filter="data")
     build = work / f"tlaplus-{REVISION}" / TLATOOLS
     subprocess.run(["ant", "-q", "-f", "customBuild.xml", "compile"], cwd=build, check=True)
-    classes = str(build / "class")
+    return str(build / "class")
+
+
+def run_sany(work, cases):
+    classes = build_sany(work)
     subprocess.run(["javac", "-cp", classes, "-d", str(work), str(HERE / "SanySyntax.java")], check=True)
     subprocess.run(["java", "-cp", os.pathsep.join([str(work), classes]), "SanySyntax", *cases], check=True)
     print(f"Pinned SANY syntax verdicts passed ({len(cases) // 2} modules)", flush=True)

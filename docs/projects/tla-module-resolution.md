@@ -83,6 +83,7 @@ conventions are as follows.
 | Module imports and units | `.import_ i` and `.unit i` |
 | VARIABLE/CONSTANT or signature entries | `.member i` |
 | Operator definition | The unit or `.letDecl i` is the declaration site, with `.parameter i` for its formals and `.body` for its expression |
+| Anonymous module assumption | `.unit i, .body` for the expression. The unit introduces no binding. |
 | Named call, symbolic application | Reference at the call’s own site, with `.argument i` for parenthesized arguments and `.operand i` for fixity operands |
 | Lambda | The argument site, with `.parameter i` and `.body` beneath it |
 | LET | `.letDecl i` for definitions and `.body` for the IN expression |
@@ -106,11 +107,12 @@ See [the ACP_SB handoff](tla-acp-sb-resolution.md) for the level rules.
 In the core profile, INSTANCE and WITH, selectors, submodules, RECURSIVE,
 proof-step references, labels, temporal syntax and other action syntax, and
 function-definition units such as `F[x \in S] == e` return explicit unsupported
-diagnostics. Anonymous function constructors such as `[x \in S |-> e]` are
-name-checked. ASSUME, THEOREM and proof directives are also rejected at this
-boundary. Level constraints, instantiation substitutions, proof obligations and
-proof verification require later passes. Collection shapes carry no checks
-about element values, function domains or record meanings.
+diagnostics. Anonymous function constructors such as `[x \in S |-> e]` and
+anonymous module assumptions are name-checked. Named assumptions, THEOREM and
+proof directives are rejected by the core profile. Level constraints,
+instantiation substitutions, interpretation and proof verification require later
+passes. Collection shapes carry no checks about element values, function
+domains or record meanings.
 
 The opt-in `namedFunctionSyntax` profile resolves local function declarations
 with one identifier in one bounded group. The local name is visible in its
@@ -138,6 +140,19 @@ dependencies. A reference to a skipped body fails for lack of a level summary.
 original coordinates and checks the imported declaration identities before
 certifying the selected state expression.
 [WriteThroughCache gate](tla-named-functions.md#source-profile)
+
+### Selecting a root assumption
+
+`resolveAssumptionWith` uses the same declaration-prefix rules for an anonymous
+module assumption. `CheckedModule.assumptionAt` returns its body at the original
+unit index. `Levels.checkSelectedAssumption` checks the import closure and
+requires constant level at the selected `.body` site. Calling a skipped
+definition still requires that definition's level summary. Full resolution
+and `Levels.check` check all assumption bodies, including those in `EXTENDS`
+dependencies. An `INSTANCE` target with an assumption in its `EXTENDS` closure
+is outside the substitution profile.
+[Level rule](tla-expression-levels.md#levels-and-signatures) ·
+[Model obligation](tla-named-functions.md#qlen-assumption)
 
 ```sh
 lake build --wfail +Silmaril.Logic.Temporal.TLA.Resolution.Defs \

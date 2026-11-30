@@ -56,6 +56,35 @@ theorem Heap.allocate_frontier (heap : Heap) (value : Value) :
     (heap.allocate value).1.address = heap.next ∧ (heap.allocate value).2.next = heap.next + 1 :=
   ⟨rfl, rfl⟩
 
+theorem Heap.materializeStockObject_frontier (heap : Heap) :
+    heap.materializeStockObject.1.address = heap.next ∧
+      heap.materializeStockObject.2.next = heap.next + 1 := ⟨rfl, rfl⟩
+
+theorem Heap.materializeStockObject_keeps (heap : Heap) (identity : CellId) (live : identity.address < heap.next) :
+    heap.materializeStockObject.2.lookup identity = heap.lookup identity :=
+  Heap.lookup_allocate_old heap _ identity live
+
+theorem Heap.materializeStockObject_live (heap : Heap) :
+    heap.materializeStockObject.2.hasStockObject heap.materializeStockObject.1 = true := by
+  have found : heap.materializeStockObject.2.lookup heap.materializeStockObject.1 =
+      some (some (.stockObject heap.materializeStockObject.1)) :=
+    Heap.lookup_allocate_new heap (.stockObject ⟨heap.next⟩)
+  simp [Heap.hasStockObject, found]
+
+theorem readStockClass_allocated (heap : Heap) :
+    let (identity, reached) := heap.materializeStockObject
+    Value.readStockClass reached (.stockObject identity) = .ok .stockObjectClass := by
+  simp [Value.readStockClass, Heap.materializeStockObject_live]
+
+theorem readStockClass_live {heap : Heap} {identity : CellId}
+    (live : heap.hasStockObject identity = true) :
+    Value.readStockClass heap (.stockObject identity) = .ok .stockObjectClass := by
+  simp [Value.readStockClass, live]
+
+theorem Heap.materializeStockObject_distinct (heap : Heap) :
+    heap.materializeStockObject.2.materializeStockObject.1 ≠ heap.materializeStockObject.1 := by
+  simp [Heap.materializeStockObject, Heap.allocate, Heap.reserve]
+
 theorem Heap.materializeDictionary_frontier (heap : Heap) (display : List Core.Module.Dictionary.Entry) :
     (heap.materializeDictionary display).1.address = heap.next ∧
       (heap.materializeDictionary display).2.next = heap.next + 1 := ⟨rfl, rfl⟩

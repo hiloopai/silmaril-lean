@@ -24,7 +24,7 @@ def lisp_string(value):
     return '"' + str(value).replace("\\", "\\\\").replace('"', '\\"') + '"'
 
 
-def export(checkout, name):
+def pinned_image(checkout):
     revisions = subprocess.check_output(
         ["git", "rev-parse", "HEAD", "HEAD^{tree}"], cwd=checkout, text=True,
     ).splitlines()
@@ -37,6 +37,11 @@ def export(checkout, name):
     acl2 = checkout / "saved_acl2"
     if not acl2.is_file():
         raise SystemExit("Build saved_acl2 first with make LISP=sbcl")
+    return acl2
+
+
+def export(checkout, name):
+    acl2 = pinned_image(checkout)
     helpers, calls = PROFILES[name]
     with tempfile.TemporaryDirectory(prefix=f"acl2-{name}-") as directory:
         path = Path(directory) / "recursive.sexp"

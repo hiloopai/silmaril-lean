@@ -9,7 +9,7 @@ public section
 
 namespace Silmaril.Formats.DateInterop
 
-open Silmaril.Numeric.Gregorian (CivilDate)
+open Silmaril.Numeric.Gregorian (CivilDate WeekDate OrdinalDate)
 
 namespace Date32
 
@@ -90,6 +90,16 @@ theorem ofCivil?_eq_some_iff {date : CivilDate} {value : Payload} :
 theorem toCivil_ofCivil? {date : CivilDate} {value : Payload} (h : ofCivil? date = some value) :
     toCivil value = date :=
   Date32.toCivil_ofCivil? h
+
+theorem ofWeekDate?_eq_some_iff {date : WeekDate} {value : Payload} :
+    ofWeekDate? date = some value ↔ date.toEpochDay? = some (toEpochDay value) := by
+  rw [ofWeekDate?, Option.bind_eq_some_iff]
+  simp [ofEpochDay?_eq_some_iff]
+
+theorem ofOrdinalDate?_eq_some_iff {date : OrdinalDate} {value : Payload} :
+    ofOrdinalDate? date = some value ↔ date.toEpochDay? = some (toEpochDay value) := by
+  rw [ofOrdinalDate?, Option.bind_eq_some_iff]
+  simp [ofEpochDay?_eq_some_iff]
 
 end ParquetDate
 

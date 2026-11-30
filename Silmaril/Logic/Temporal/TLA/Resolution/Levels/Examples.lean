@@ -76,6 +76,60 @@ private def rigidAndLet : Bool := Id.run do
 
 #guard rigidAndLet
 
+private def assumptions : Bool := Id.run do
+  let some registry := resolveText "CONSTANT c\nP(d) == c = d\nASSUME P(c)\nASSUME FALSE"
+    | return false
+  let some root := registry.moduleAt "root" | return false
+  let .ok levels := check registry | return false
+  return root.exports.map (·.name) == [.ident "c", .ident "P"] &&
+    root.bindings.all (fun binding => binding.id != declared [.unit 2] &&
+      binding.id != declared [.unit 3]) &&
+    (root.referenceAt [.unit 2, .body]).map (·.target) == some (declared [.unit 1]) &&
+    (root.referenceAt [.unit 2, .body, .argument 0]).map (·.target) ==
+      some (declared [.unit 0, .member 0]) &&
+    bodyHas levels 2 .constant && bodyHas levels 3 .constant
+
+#guard assumptions
+#guard failsAt "VARIABLE v\nASSUME v" [.unit 1, .body] [.unit 1, .body]
+  (.atMost (.fixed .state) .constant)
+#guard failsAt "VARIABLE v\nASSUME v' = v" [.unit 1, .body] [.unit 1, .body]
+  (.atMost (.fixed .action) .constant)
+#guard failsAt "ASSUME []TRUE" [.unit 0, .body] [.unit 0, .body]
+  (.atMost (.fixed .temporal) .constant)
+#guard failsAt "VARIABLE v\nP(d) == d = 0\nASSUME P(v)" [.unit 2, .body] [.unit 2, .body]
+  (.atMost (.fixed .state) .constant)
+
+private def assumptionSelection : Bool := Id.run do
+  let some source := parse "Root" "P == TRUE\nASSUME P\nASSUME TRUE" | return false
+  let inputs : Registry := [("root", .parsed source [])]
+  let .ok selected := resolveAssumptionWith .core inputs "root" 1 | return false
+  let some mod := selected.moduleAt "root" | return false
+  let .error error := checkSelectedAssumption selected | return false
+  return mod.selectedUnit == some 1 && (mod.assumptionAt 1).isSome &&
+    (mod.assumptionAt 2).isNone &&
+    error == ⟨site [.unit 1, .body], .missingSummary (declared [.unit 0])⟩ &&
+    !(resolveAssumptionWith .core inputs "root" 0).isOk &&
+    !(resolveOperatorWith .core inputs "root" 1).isOk
+
+#guard assumptionSelection
+
+private def importedAssumption (instantiate : Bool) : Bool := Id.run do
+  let some axioms := parse "Axioms" "CONSTANT C\nASSUME C = 0" | return false
+  let some lib := parse "Lib" "EXTENDS Axioms\nP == C" | return false
+  let body := if instantiate then "CONSTANT C\nI == INSTANCE Lib" else "EXTENDS Lib\nQ == P"
+  let some host := parse "Root" body | return false
+  let inputs : Registry := [("root", .parsed host [("Lib", "lib")]),
+    ("lib", .parsed lib [("Axioms", "axioms")]), ("axioms", .parsed axioms [])]
+  match resolveWith .instanceSyntax inputs "root", instantiate with
+  | .ok registry, false =>
+    (check registry).toOption.any fun levels =>
+      levels.expressionAt ⟨"axioms", [.unit 1, .body]⟩ == some (.fixed .constant)
+  | .error error, true => error == ⟨site [.unit 1], .unsupported .instanceAssumption⟩
+  | _, _ => false
+
+#guard importedAssumption false
+#guard importedAssumption true
+
 #guard failsAt "VARIABLE v\nA == (v')'" [.unit 1, .body, .operand 0] [.unit 1, .body, .operand 0]
   (.atMost (.fixed .action) .state)
 #guard failsAt "VARIABLE v\nA == v'\nB == A'" [.unit 2, .body, .operand 0] [.unit 2, .body, .operand 0]
@@ -89,7 +143,16 @@ private def rigidAndLet : Bool := Id.run do
 #guard failsAt "VARIABLE v\nIgnore(x) == TRUE\nA == Ignore((v')')"
   [.unit 2, .body, .argument 0, .operand 0] [.unit 2, .body, .argument 0, .operand 0]
   (.atMost (.fixed .action) .state)
-#guard reject "Apply(F(_), x) == F(x)" [.unit 0, .parameter 0] (.unsupported .operatorParameter)
+#guard match checkText "Apply(F(_), x) == F(x)" with
+  | some (.ok checked) =>
+    let op := declared [.unit 0, .parameter 0]
+    let x := declared [.unit 0, .parameter 1]
+    (checked.operatorAt (declared [.unit 0])).any fun summary =>
+      summary.operatorParameters == [(op, 1)] &&
+      summary.result == ⟨.constant, [op, x]⟩ &&
+      summary.requirements == [⟨site [.unit 0, .body], .operatorApplication op [.parameter x]⟩] &&
+      (summary.instantiate [.fixed .constant, .fixed .state]).isNone
+  | _ => false
 
 #guard failsAt "VARIABLE v\nP == [](v')" [.unit 1, .body, .operand 0] [.unit 1, .body, .operand 0]
   (.nonAction (.fixed .action))

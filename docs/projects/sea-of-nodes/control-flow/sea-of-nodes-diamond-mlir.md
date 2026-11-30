@@ -79,6 +79,25 @@ MLIR text require further interfaces and proofs.
   and model maps.
   [Scoped signature functor and laws][scoped-theorem]
 
+## Typed word return agreement
+
+Import `Silmaril.Machine.SeaOfNodes.Diamond.RTL.MLIR.Thms` to compare the
+three existing lowerings of an admitted `WordDiamond`. At oracle entry
+zero, `lower_returns_iff_mlir` gives exactly a singleton return containing
+the scoped MLIR result and unchanged RTL memory.
+`lower_lambdaSSA_eval_iff_mlir` gives finite λSSA evaluation at exit zero
+with the encoded same result and unchanged ambient state. Both use the
+model induced by the word operations. The checked `signed_min` fixture
+exercises both predecessor edges. General SSA reconstruction, calls and
+C semantics are outside this comparison.
+[Public theorems](../../../../Silmaril/Machine/SeaOfNodes/Diamond/RTL/MLIR/Thms.lean) ·
+[Checked fixture](../../../../Silmaril/Proofs/Machine/SeaOfNodes/Diamond/RTL/MLIR/Example.lean)
+
+```sh
+lake build --wfail +Silmaril.Machine.SeaOfNodes.Diamond.RTL.MLIR.Thms \
+  +Silmaril.Proofs.Machine.SeaOfNodes.Diamond.RTL.MLIR.Example
+```
+
 ## Example
 
 Copy this into a Lean file. The input is a Boolean predicate followed by

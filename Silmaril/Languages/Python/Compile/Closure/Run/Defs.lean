@@ -36,6 +36,8 @@ inductive OperandTranslation {layout : Layout} : Body.Expr layout → Operand la
   | read (slot : Core.Closure.Slot layout) : OperandTranslation (.read slot) (.read slot)
   | tuple (items : List (Core.Closure.TupleItem layout)) : OperandTranslation (.tuple items) (.tuple items)
   | globalName (name : Source.Name) : OperandTranslation (.globalName name) (.readGlobal name)
+  | readStockClass {source receiver} (read : NameReadTranslation source receiver) :
+      OperandTranslation (.readStockClass source) (.readStockClass receiver)
   | eqIntSlot (slot : Core.Closure.Slot layout) (right : Int) :
       OperandTranslation (.eqInt (.read slot) right) (.eqInt (.slot slot) right)
   | eqIntGlobal (name : Source.Name) (right : Int) :
@@ -54,6 +56,8 @@ def operand? {layout : Layout} : (source : Body.Expr layout) →
   | .boolean value => some ⟨.literal (.bool value), .boolean value⟩
   | .read slot => some ⟨.read slot, .read slot⟩
   | .globalName name => some ⟨.readGlobal name, .globalName name⟩
+  | .readStockClass source =>
+    (nameRead? source).map fun receiver => ⟨.readStockClass receiver.val, .readStockClass receiver.property⟩
   | .eqInt (.read slot) right => some ⟨.eqInt (.slot slot) right, .eqIntSlot slot right⟩
   | .eqInt (.globalName name) right => some ⟨.eqInt (.global name) right, .eqIntGlobal name right⟩
   | .add left right => do
@@ -105,9 +109,10 @@ inductive Translation {layout : Layout} :
   | assertCodeNames {source receiver needle rest next}
       (read : NameReadTranslation source receiver) (tail : Translation rest next) :
       Translation (.assertCodeNames source needle rest) (.assertCodeNames ⟨receiver, needle⟩ next)
-  | discardCall {callee function rest next}
-      (calleeTranslation : OperandTranslation callee function) (tail : Translation rest next) :
-      Translation (.discardCall callee rest) (.callTo .discard function [] next)
+  | discardCall {callee arguments function operands rest next}
+      (calleeTranslation : OperandTranslation callee function)
+      (argumentTranslation : ArgumentsTranslation arguments operands) (tail : Translation rest next) :
+      Translation (.discardCall callee arguments rest) (.callTo .discard function operands next)
   | assign {slot source target rest next}
       (value : OperandTranslation source target) (tail : Translation rest next) :
       Translation (.assign slot source rest) (.store slot target next)
@@ -156,10 +161,12 @@ def lowerCode {layout : Layout} : (code : Link.Code layout) →
     let receiver ← nameRead? source
     let tail ← lowerCode rest
     return ⟨.assertCodeNames ⟨receiver.val, needle⟩ tail.val, .assertCodeNames receiver.property tail.property⟩
-  | .discardCall callee rest => do
+  | .discardCall callee arguments rest => do
     let function ← operand? callee
+    let operands ← arguments? arguments
     let tail ← lowerCode rest
-    return ⟨.callTo .discard function.val [] tail.val, .discardCall function.property tail.property⟩
+    return ⟨.callTo .discard function.val operands.val tail.val,
+      .discardCall function.property operands.property tail.property⟩
   | .assign slot (.call callee arguments) rest => do
     let function ← operand? callee
     let operands ← arguments? arguments

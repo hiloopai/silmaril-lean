@@ -1,0 +1,64 @@
+{
+ "provenance": {
+  "producer": "Silmaril Block.encode and BLAKE3, run by tools/wiki-cas/vectors/lean/DepthVectors.lean",
+  "closure": {
+   "modules": 169,
+   "sha256": "025b2838a779dd4dcecf5c9deb5378df4a09615766537eefc844cc10b4ac1467"
+  },
+  "toolchain": "Lean (version 4.37.0-nightly-2026-10-30, x86_64-unknown-linux-gnu, commit f0fc2fc18852fa60ff43f0daa33020d825c92e72, Release)",
+  "generator": "python3 tools/wiki-cas/vectors/lean/generate.py --depth SILMARIL_REPO BUILD_DIR",
+  "profile": "P10's bounded DASL profile: at most maxDepth nested lists and maps (a scalar has depth 0, [] has depth 1), as covalence-lib-dasl MAX_DEPTH. Deeper blocks are out of profile: readers must reject them with TooDeep. Hydrogen itself has no bound.",
+  "expect": "ok if depth <= maxDepth, else TooDeep",
+  "outOfProfile": "hydrogen.json records deeper than maxDepth, by name and CID; required negatives"
+ },
+ "outOfProfile": [
+  {
+   "size": 70836,
+   "silmarilReads": true,
+   "name": "ObjectCodecTest.deep",
+   "in": "hydrogen.json",
+   "expect": "TooDeep",
+   "depth": 603,
+   "cid": "bafyr4igktyh5rbbgml5zjszbnlnbe56dhkf2bz5rtxuqj7syvr5aukobii"
+  }
+ ],
+ "maxDepth": 126,
+ "boundary": [
+  {
+   "silmarilReads": true,
+   "shape": "lists",
+   "name": "lists-126",
+   "expect": "ok",
+   "depth": 126,
+   "cid": "bafyr4ifyci26bb6pt7appxeouvksva7gvqj5satwhisrlyw2xgugepkjky",
+   "bytes": "81818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818100"
+  },
+  {
+   "silmarilReads": true,
+   "shape": "lists",
+   "name": "lists-127",
+   "expect": "TooDeep",
+   "depth": 127,
+   "cid": "bafyr4iakwihvf27xcx5h37wjujc7dwtrtvy2yazen2kmzhujbxyhp7bw3m",
+   "bytes": "8181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818100"
+  },
+  {
+   "silmarilReads": true,
+   "shape": "maps",
+   "name": "maps-126",
+   "expect": "ok",
+   "depth": 126,
+   "cid": "bafyr4ig2pklk23qendqoaedoo67wnr7n2htwbrzwg55p7osy74v4jwd324",
+   "bytes": "a160a160a160a160a160a160a160a160a160a160a160a160a160a160a160a160a160a160a160a160a160a160a160a160a160a160a160a160a160a160a160a160a160a160a160a160a160a160a160a160a160a160a160a160a160a160a160a160a160a160a160a160a160a160a160a160a160a160a160a160a160a160a160a160a160a160a160a160a160a160a160a160a160a160a160a160a160a160a160a160a160a160a160a160a160a160a160a160a160a160a160a160a160a160a160a160a160a160a160a160a160a160a160a160a160a160a160a160a160a160a160a160a160a160a160a160a160a160a160a160a160a160a160a160a160a0"
+  },
+  {
+   "silmarilReads": true,
+   "shape": "maps",
+   "name": "maps-127",
+   "expect": "TooDeep",
+   "depth": 127,
+   "cid": "bafyr4idgy4dlkpvyolvs4oocw2jtnsmhhcanxvhkoukmwjbbdzrb7tb3ne",
+   "bytes": "a160a160a160a160a160a160a160a160a160a160a160a160a160a160a160a160a160a160a160a160a160a160a160a160a160a160a160a160a160a160a160a160a160a160a160a160a160a160a160a160a160a160a160a160a160a160a160a160a160a160a160a160a160a160a160a160a160a160a160a160a160a160a160a160a160a160a160a160a160a160a160a160a160a160a160a160a160a160a160a160a160a160a160a160a160a160a160a160a160a160a160a160a160a160a160a160a160a160a160a160a160a160a160a160a160a160a160a160a160a160a160a160a160a160a160a160a160a160a160a160a160a160a160a160a160a160a0"
+  }
+ ]
+}

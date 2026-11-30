@@ -20,3 +20,13 @@ open Silmaril.Numeric.Gregorian Silmaril.Formats.ISO8601
 #print axioms parseWeekDate_eq_some_iff
 #print axioms renderOrdinalDate_eq_none_iff
 #print axioms renderWeekDate_eq_none_iff
+#print axioms parseOrdinalDateWithStyle_eq_some_iff
+#print axioms parseWeekDateWithStyle_eq_some_iff
+#print axioms renderOrdinalDateWithStyle_eq_none_iff
+#print axioms renderWeekDateWithStyle_eq_none_iff
+#print axioms parseOrdinalDateWithStyle_valid
+#print axioms parseWeekDateWithStyle_valid
+#print axioms parseOrdinalDateWithStyle_toEpochDay_iff
+#print axioms parseWeekDateWithStyle_toEpochDay_iff
+#print axioms parseOrdinalDateWithStyle_toCivil_iff
+#print axioms parseWeekDateWithStyle_toCivil_iff

@@ -196,7 +196,10 @@ private def rootImports (names : List Ident) (links : ImportMap) : ModuleId × M
 #guard rejects "A == 1 + 2" [.unit 0, .body] (.unknownName (.symbol .infix "+"))
 
 #guard rejects "THEOREM FALSE OBVIOUS" [.unit 0] (.unsupported .theoremDecl)
-#guard rejects "ASSUME TRUE" [.unit 0] (.unsupported .assumption)
+#guard rejects "ASSUME Named == TRUE" [.unit 0] (.unsupported .assumption)
+#guard rejects "ASSUME Missing" [.unit 0, .body] (.unknownName (.ident "Missing"))
+#guard rejects "ASSUME Later\nLater == TRUE" [.unit 0, .body] (.unknownName (.ident "Later"))
+#guard rejects "P(x) == x\nASSUME P" [.unit 1, .body] (.arityMismatch (.ident "P") 1 0)
 #guard rejects "I == INSTANCE Lib WITH C <- TRUE" [.unit 0] (.unsupported .instantiation)
 #guard rejects "A == I!P" [.unit 0, .body] (.unsupported .qualifiedReference)
 #guard rejects "A == LET RECURSIVE F(_) F(x) == F(x) IN F(TRUE)" [.unit 0, .body, .letDecl 0]

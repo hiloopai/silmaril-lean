@@ -91,6 +91,8 @@ inductive Step where
   | substitution (index : Nat)
   | instanceMember (index : Nat)
   | selector (index : Nat)
+  /-- A denotational coordinate for a repeated expansion, never a source path. -/
+  | replayCoordinate (depth : Nat)
   deriving DecidableEq, Repr
 
 abbrev Path := List Step
@@ -154,6 +156,7 @@ references the exact host binding selected at the instance declaration. -/
 inductive Replacement where
   | expression (site : Site) (body : Surface.Expr)
   | binding (id : BindingId)
+  | operatorBinding (site : Site) (id : BindingId)
   deriving Repr
 
 structure InstanceMember where
@@ -175,7 +178,7 @@ inductive Unsupported where
   | instantiation | submodule | recursive | functionDefinition
   | assumption | theoremDecl | proofDirective | proofReference
   | qualifiedReference | labeledExpression | actionOrTemporal
-  | operatorSubstitution | instanceParameter | instanceTheorem | letInstance
+  | operatorSubstitution | instanceParameter | instanceAssumption | letInstance
   | instanceSignature | selectionScope
   deriving DecidableEq, Repr
 
