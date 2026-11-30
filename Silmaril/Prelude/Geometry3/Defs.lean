@@ -5,9 +5,18 @@ public import Mathlib.Analysis.InnerProductSpace.PiL2
 
 /-! # Real Cartesian geometry
 
-Points and displacement vectors share coordinates in a fixed Cartesian frame.
-Coordinate functions inherit the supremum norm from mathlib. Use `norm` and
-`distance` here, or transport to `EuclideanSpace` for its norm and distance.
+Use `Euclidean3` (`EuclideanSpace ℝ (Fin 3)`) for Mathlib's Euclidean
+`‖v‖`, `dist`, `⟪u, v⟫` (scope `RealInnerProductSpace`), `Metric.ball`,
+and `Metric.closedBall`. Construct vectors with `!₂[x, y, z]` and use
+Mathlib's `LinearIsometryEquiv` for linear isometries.
+
+`Point` and `Vec3 ℝ` store coordinates in x, y, z order. Their standard
+norm and metric are the supremum ones on functions. Use `toEuclidean` and
+`ofEuclidean` to cross a coordinate API boundary, or use `Geometry3.norm`
+and `Geometry3.distance` on coordinates. The conversion preserves the
+coordinates in the same frame and is linear via `euclideanEquiv`.
+`Silmaril.Prelude.Geometry3.Thms` supplies
+the norm, distance, dot product, and ball rewrite lemmas.
 -/
 
 @[expose] public section
