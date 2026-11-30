@@ -4,7 +4,7 @@ Import `Silmaril.Logic.Temporal.TLA.Resolution.Levels.Defs`. First resolve the
 module graph, then call `Levels.check checkedRegistry externalLevels`. The
 check visits every reachable module and every supported body, including unused
 definitions. Success classifies syntax by level and records the constraints on
-calls to first-order operators.
+calls with expression and operator arguments.
 
 `Resolution.resolveWith .levelSyntax registry root` binds the additional syntax
 used by intact HourClock and ACP_SB. The default `Resolution.resolve` uses the
@@ -74,7 +74,7 @@ capped at action.
   resolver path. `CheckedLevels.operatorAt id` returns a declared operator's
   `OperatorSummary`, including a LET definition and any captured formals.
   Use `LevelTerm.eval` to supply actual levels for symbolic dependencies.
-- `OperatorSummary.instantiate` substitutes positional actual levels into the
+- For expression-only signatures, `OperatorSummary.instantiate` substitutes positional actual levels into the
   result and the residual requirements. It preserves dependencies on captured
   formals. Use `Condition.holds` with levels for the remaining dependencies.
   `maxArgumentLevels` reports the independent upper bounds. Relational
@@ -108,11 +108,44 @@ bounded-quantifier restriction.
 [Pinned SANY application checks](https://github.com/tlaplus/tlaplus/blob/bc1b506bdcad80bb518bf3776a9161c34ff0fc4c/tlatools/org.lamport.tlatools/src/tla2sany/semantic/OpApplNode.java#L1020) ·
 [Pinned SANY LET level checking](https://github.com/tlaplus/tlaplus/blob/bc1b506bdcad80bb518bf3776a9161c34ff0fc4c/tlatools/org.lamport.tlatools/src/tla2sany/semantic/LetInNode.java#L114)
 
+## Operator arguments
+
+The checker reads each operator slot's arity from the resolved binding. A
+named or symbolic actual uses the resolver's operator-argument reference at
+that slot. A lambda uses the resolver's formal IDs at its original argument
+site. The actual must have the requested arity and expression-only slots.
+
+An application of an abstract operator contributes the operator's own level
+and all operand levels, as in SANY. The summary also records the positional
+operand levels that the operator must admit. At a concrete call the checker
+substitutes the actual's intrinsic level, obtained with its own formals at
+level zero, and checks the actual's argument ceilings and residual
+requirements at every abstract use. These uses can include fixed operand
+levels, symbolic dependencies on other arguments and lexical captures.
+Forwarding an abstract actual carries the requirements under the forwarded
+binding ID. An actual's own body constraints are checked even for an unused
+slot.
+
+`OperatorSummary.operatorParameters` lists the operator slots with their
+arities. `maxArgumentLevels` includes the ceilings on the operator slots
+themselves. A residual `Condition.operatorApplication` requires an operator
+summary to discharge it, so a plain level assignment cannot satisfy it.
+
+The intact pinned `Sequences.SelectSeq` has a level-zero floor, and both
+`s` and `Test` contribute and are capped at action level. The operand
+`s[i]` requires `Test` to admit the level of `s` in its single argument.
+The parsed-source gate checks those properties and the whole WriteThroughCache
+root with its original dependency graph.
+[Pinned SANY application rules](https://github.com/tlaplus/tlaplus/blob/bc1b506bdcad80bb518bf3776a9161c34ff0fc4c/tlatools/org.lamport.tlatools/src/tla2sany/semantic/OpApplNode.java#L510-L650) ·
+[Pinned SANY summary construction](https://github.com/tlaplus/tlaplus/blob/bc1b506bdcad80bb518bf3776a9161c34ff0fc4c/tlatools/org.lamport.tlatools/src/tla2sany/semantic/OpDefNode.java#L1082-L1132) ·
+[Source and SANY checks](tla-named-functions.md#checks)
+
 ## Scope and checks
 
-Operator-valued formals and applications are deferred at the level boundary,
-including named, symbolic and lambda actuals. The level pass has no fallback
-level for these cases. Nested modules, recursive and function-definition units,
+Higher-order actuals with operator slots, qualified operator actuals, signature-only
+operators with operator slots and modality actuals requiring direct operand syntax
+remain outside the profile. The level pass fails when it cannot obtain or apply
+the required summary. Nested modules, recursive and function-definition units,
 proof steps, named theorems and assumptions, guarantees
 and action composition remain outside the syntax profile. The separate
 [INSTANCE profile](tla-module-instantiation.md) checks flexible existential bodies

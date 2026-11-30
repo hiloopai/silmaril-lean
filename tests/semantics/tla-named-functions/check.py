@@ -51,9 +51,39 @@ OPERATOR_CASES = [
      "I == INSTANCE OpLeaf WITH F <- Keep", "profile", None),
 ]
 
+CALL_CASES = [
+    ("CallNamed", "VARIABLE v\nApply(F(_), x) == F(x)\nTest(y) == v = y\n"
+     "Out == Apply(Test, TRUE)", "state", None),
+    ("CallSymbol", "VARIABLE v\nApply(F(_, _), x, y) == F(x,y)\n"
+     "Out == Apply(=, v', TRUE)", "action", None),
+    ("CallWeight", "VARIABLE v\nApply(F(_), x) == F(x)\nIgnore(x) == TRUE\n"
+     "Out == Apply(Ignore, v')", "action", None),
+    ("CallForward", "VARIABLE v\nApply(F(_), x) == F(x)\n"
+     "Forward(G(_), y) == LET Local(z) == Apply(G, z) IN Local(y)\n"
+     "Out == Forward(LAMBDA t : t', v)", "action", None),
+    ("CallForwardCap", "VARIABLE v\nApply(F(_), x) == F(x)\n"
+     "Forward(G(_), y) == LET Local(z) == Apply(G, z) IN Local(y)\n"
+     "Out == Forward(LAMBDA t : t', v')", "cap", "The level of argument 2"),
+    ("CallFixedCap", "Apply(F(_)) == F([]TRUE)\nCapped(x) == x = TRUE\n"
+     "Out == Apply(Capped)", "cap", "must be at least 3"),
+    ("CallOperatorCap", "VARIABLE v\nUse(F(_)) == (F(TRUE))'\n"
+     "Out == Use(LAMBDA x : v')", "cap", "The level of argument 1"),
+    ("CallUnused", "VARIABLE v\nIgnore(F(_)) == TRUE\n"
+     "Out == Ignore(LAMBDA x : (v')')", "cap", "The level of argument 1"),
+    ("CallArity", "Apply(F(_)) == F(TRUE)\nBinary(x,y) == x = y\n"
+     "Out == Apply(Binary)", "arity", "Expected arity 1 but found operator of arity 2"),
+    ("CallSlots", "Apply(F(_)) == F(TRUE)\nHigher(G(_)) == G(TRUE)\n"
+     "Out == Apply(Higher)", "slots", "should be a 1-parameter operator"),
+    ("CallSelect", "EXTENDS Sequences\nVARIABLE v\n"
+     "Out == SelectSeq(<<v>>, LAMBDA item : item = v)", "state", None),
+    ("CallSelectCap", "EXTENDS Sequences\nVARIABLE v\n"
+     "Out == SelectSeq(<<v'>>, LAMBDA item : item')", "cap", "The level of argument 1"),
+]
+
 
 def stage_operator_cases(directory):
-    sources = {**OPERATOR_DEPENDENCIES, **{name: body for name, body, _, _ in OPERATOR_CASES}}
+    sources = {**OPERATOR_DEPENDENCIES,
+               **{name: body for name, body, _, _ in OPERATOR_CASES + CALL_CASES}}
     for name, body in sources.items():
         (directory / f"{name}.tla").write_text(f"---- MODULE {name} ----\n{body}\n====\n",
                                                encoding="utf-8")
@@ -68,8 +98,8 @@ def stage_memory_sources(staging, directory):
 
 def check_sany(staging, work):
     classes = staging["build_sany"](work)
-    cases = [(name, expected) for name, _, _, expected in OPERATOR_CASES]
-    cases.extend((name, None) for name in ["Memory", "MemoryHost", "WriteThroughCache"])
+    cases = [(name, expected) for name, _, _, expected in OPERATOR_CASES + CALL_CASES]
+    cases.extend((name, None) for name in [*STANDARD, *MEMORY, "MemoryHost", "WriteThroughCache"])
     for name, expected in cases:
         result = subprocess.run(
             ["java", "-cp", classes, "tla2sany.SANY", "-error-codes", f"{name}.tla"],
@@ -81,6 +111,20 @@ def check_sany(staging, work):
             correct = result.returncode != 0 and expected in result.stdout
         if not correct:
             raise RuntimeError(f"Unexpected SANY result for {name}:\n{result.stdout}")
+    subprocess.run(["javac", "-cp", classes, "-d", str(work), str(HERE / "SanyLevels.java")],
+                   check=True)
+    levels = {"state": "1", "action": "2"}
+    classifications = [(name, ["Out", levels[expected]]) for name, _, expected, diagnostic
+                       in CALL_CASES if diagnostic is None]
+    classifications.extend([
+        ("Sequences", []),
+        ("Memory", ["Spec", "3"]),
+        ("WriteThroughCache", ["Init", "1", "Coherence", "1", "vmem", "1",
+                               "Next", "2", "Spec", "3"]),
+    ])
+    for name, checks in classifications:
+        subprocess.run(["java", "-cp", os.pathsep.join([str(work), classes]), "SanyLevels",
+                        f"{name}.tla", *checks], cwd=work, check=True, timeout=30)
     print(f"Pinned SANY semantic and level verdicts passed for {len(cases)} parsed roots", flush=True)
 
 
@@ -112,7 +156,8 @@ def main():
         subprocess.run(
             [lake, "env", "lean", "-DautoImplicit=false", "-DwarningAsError=true", "--run",
              str(HERE / "WriteThroughCache.lean"), str(directory), REVISION,
-             *(arg for name, _, expected, _ in OPERATOR_CASES for arg in (name, expected))],
+             *(arg for name, _, expected, _ in OPERATOR_CASES for arg in (name, expected)),
+             *(arg for name, _, expected, _ in CALL_CASES for arg in (name, "call-" + expected))],
             cwd=ROOT,
             check=True,
         )
