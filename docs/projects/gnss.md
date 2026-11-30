@@ -102,6 +102,9 @@ atmosphere, hardware delays, multipath, carrier phase, waveform processing and
 numerical estimator implementation are outside this phase. The lookup contract
 allows separate providers to define their validity and normalization.
 
+The [correction stage](gnss-corrections.md) uses this observation and clock model
+for decoded augmentation inputs.
+
 ## Checks
 
 ```sh
