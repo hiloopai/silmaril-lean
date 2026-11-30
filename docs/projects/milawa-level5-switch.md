@@ -173,18 +173,21 @@ Standalone verification supplies the proof acceptance result.
 python3 -B "$tools/level5.py" inventory "$milawa" "$scratch/inventory" --context "$context"
 ```
 
-The inventory found 4,319 occurrences of
-`CLAUSE.PROVE-ARBITRARY-FORMULA-FROM-ITS-CLAUSE` across 300 proof files.
-Its first use is at 6,854, `DEFINE RW.HYPBOX-LISTP`, in the first distinct
-appeal node of `Proofs/level5/admit-rw.hypbox-listp.proofs`.
+| Method outside the [restricted Lean Level 4 slice][lean4] | Proof files | Distinct nodes per file, summed |
+| --- | ---: | ---: |
+| `CLAUSE.LIMSPLIT-CUTOFF-BLDR-NICE` | 0 | 0 |
+| `RW.COMPILE-CREWRITE-RULE-TRACE-LEM1` | 0 | 0 |
+| `RW.COMPILE-CREWRITE-RULE-TRACE-LEM2` | 0 | 0 |
+| `CLAUSE.PROVE-ARBITRARY-FORMULA-FROM-ITS-CLAUSE` | 300 | 4,319 |
+
+The inverse clause compiler first occurs at 6,854, `DEFINE RW.HYPBOX-LISTP`,
+in the first distinct appeal node of `Proofs/level5/admit-rw.hypbox-listp.proofs`.
 The command SHA-256 is
 `4bcd34a87095f45836f3554a40a39f4ff2a245d84e00c8a03aa881b3e55272b2`
 and the proof SHA-256 is
 `33b20ab98801e70ab7a1d0d2c82b1f07a02d183c8d002237440f3dba4a17e24e`.
-The limsplit cutoff and both conditional rewrite trace methods have zero
-occurrences in this suffix. The generated
-`level5-unsupported-uses.tsv` lists every affected event and its first
-preorder position.
+The generated `level5-unsupported-uses.tsv` lists every affected event and
+its first preorder position.
 
 ## Verification status
 
@@ -195,8 +198,12 @@ certificates and produced the same manifests. The public inventory also
 reproduced its output byte for byte. In bounded 40-second CLI smokes, the
 fresh positive process reached event 804 and the process started from the
 checked Level 3 image reached 5,728.
-The live standalone runs start from the audited inputs above. Standalone
-acceptance and the two negative verdicts are pending.
+An independent literal-path run from the checked Level 3 image failed at
+5,722 in 4.36 seconds, matching #6137. The omission control accepted every
+intervening record from that image and failed at 8,098 with the expected
+missing-fidelity error. It took 82m 46s with 894,177,280 bytes of sampled peak
+group RSS. The standalone positive and before-switch appeal verdicts are
+pending.
 
 [first]: milawa-first-switch.md
 [level3]: milawa-level3-switch.md
@@ -204,6 +211,7 @@ acceptance and the two negative verdicts are pending.
 [manifest]: ../../tools/milawa-bootstrap/level5-reference.tsv
 [pins]: ../../tools/milawa-bootstrap/level5.json
 [base]: https://github.com/hiloopai/silmaril-lean/pull/6137
+[lean4]: https://github.com/hiloopai/silmaril-lean/blob/df10540b50721bd0aaf6219a2d4c23746eb95662/docs/projects/milawa-lean-third-switch.md
 [export]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/ACL2/bootstrap/level5/level5.lisp
 [image]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/ACL2/bootstrap/level5/make-image.lsp
 [kernel]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/milawa.lsp#L1663-L1682
