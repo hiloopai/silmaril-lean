@@ -451,11 +451,8 @@ private noncomputable def cacheNext : CachePredicate := by_elab
   Lean.ofExcept (checkCacheNextOrigins registry)
   let checked ← Lean.ofExcept ((lowerActionWithPredecessor registry [] signature 96
     (.declared ⟨cacheInitSite.moduleId, [.unit 16]⟩)).mapError reprStr)
-  let .error (.data ⟨site, .unsupported .cartesian⟩) :=
-      lowerFormulaWithPredecessor registry [] signature 96 (.declared ⟨cacheInitSite.moduleId, [.unit 5]⟩)
-    | throwError "expected the original type invariant to require Cartesian product lowering"
-  unless site == ⟨cacheInitSite.moduleId, [.unit 5, .body, .operand 4, .operand 1, .argument 0]⟩ do
-    throwError "unexpected TypeInvariant blocker at {reprStr site}"
+  let _ ← Lean.ofExcept ((lowerFormulaWithPredecessor registry [] signature 96
+    (.declared ⟨cacheInitSite.moduleId, [.unit 5]⟩)).mapError reprStr)
   quotePredicate Lean.toExpr (Lean.mkConst ``CacheSignature) checked.predicate
 
 private noncomputable def cacheSpec : CacheForm := by_elab
