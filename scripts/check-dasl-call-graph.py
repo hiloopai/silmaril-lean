@@ -1,4 +1,4 @@
-"""Exercise the native CLI against an independently encoded DASL fixture."""
+"""Exercise the Lean bridge against an independently encoded DASL fixture."""
 
 from copy import deepcopy
 import json

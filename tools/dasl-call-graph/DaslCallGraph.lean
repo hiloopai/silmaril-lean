@@ -2,6 +2,7 @@ module
 
 import Lean.Data.Json
 import Silmaril.Formats.Dasl.CallGraph.Defs
+meta import Silmaril.Formats.Dasl.CallGraph.Defs
 
 open Lean (Json)
 open Silmaril.Formats.Dasl

@@ -888,11 +888,6 @@ srcDir = "tests/formats/arrow-ipc"
 root = "MetadataTests"
 
 [[lean_exe]]
-name = "dasl-call-graph"
-srcDir = "tools/dasl-call-graph"
-root = "DaslCallGraph"
-
-[[lean_exe]]
 name = "parquet-footer-regression"
 srcDir = "tools/parquet-footer"
 root = "ParquetFooterRegression"
