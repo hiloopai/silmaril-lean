@@ -24,6 +24,23 @@ disjunction under the same soundness and witness hypotheses. The disjunctive ref
 truth of a branch in the designated computation. An independently encoded machine composition
 would need its own connection to these target formulas. [Connective theorems](../../Silmaril/Logic/Halting/Theory/Connectives/Thms.lean)
 
+### Encoded conjunction and disjunction
+
+The encoding of a combined computation has its own translated sentence. Each bridge direction
+is a map of target derivations. An internal implication theorem gives such a map by modus
+ponens. The outward AND bridge and conjunction elimination give proofs of both branches. Two
+branch proofs, conjunction introduction, and the inward bridge give a proof of encoded AND.
+Either branch proof gives encoded OR using disjunction introduction and the inward bridge.
+[Bridge definitions](../../Silmaril/Logic/Halting/Theory/Connectives/Encoding/Defs.lean)
+
+The outward OR bridge and soundness at a representing model give operational halting of some
+branch. Reflection to a proved branch requires the local disjunction property at the translated
+pair. With both bridge directions, this property is equivalent to reflection for the encoded OR.
+Classical logic illustrates the distinction: it proves `a ∨ ¬a`, while the two valuations of a
+free atom refute theoremhood of the individual branches. For positive halting translations,
+finite-witness proof production for the two branches can establish the local property by
+turning the operational branch truth into a proof. [Bridge theorems](../../Silmaril/Logic/Halting/Theory/Connectives/Encoding/Thms.lean)
+
 ## Hets-associated institutions
 
 Each supported adapter targets the registered Lean institution at the indicated signature. A
