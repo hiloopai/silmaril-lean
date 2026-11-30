@@ -2,7 +2,10 @@ module
 
 import Silmaril.Logic.Milawa.Level2.Thms
 import Silmaril.ProofFormats.Milawa.Level2.Defs
+import Silmaril.Logic.Milawa.Level2.Dag.Thms
+import Silmaril.ProofFormats.Milawa.Level2.Dag.Defs
 meta import Silmaril.ProofFormats.Milawa.Level2.Defs
+meta import Silmaril.ProofFormats.Milawa.Level2.Dag.Defs
 
 open Silmaril.Milawa
 
@@ -19,6 +22,21 @@ private def list (raw : Object) : Except String (List Object) := do
   let some values := raw.properList | throw "expected proper list"
   return values
 
+mutual
+  private def testGraph (nodes : Array Level2.DagNode) : Appeal → Nat × Array Level2.DagNode
+    | .node method conclusion children extras =>
+      let (inputs, next) := testGraphs nodes children
+      (next.size, next.push ⟨method, conclusion, inputs, extras⟩)
+
+  private def testGraphs (nodes : Array Level2.DagNode) :
+      List Appeal → List Nat × Array Level2.DagNode
+    | [] => ([], nodes)
+    | a :: as =>
+      let (index, next) := testGraph nodes a
+      let (indices, after) := testGraphs next as
+      (index :: indices, after)
+end
+
 private def checkFixture (raw : Object) : Except String Bool := do
   let [rawName, rawHead, rawTree, rawArity, rawThms, rawAppeal] ← list raw
     | throw "expected differential fixture"
@@ -28,13 +46,15 @@ private def checkFixture (raw : Object) : Except String Bool := do
   let arities ← Wire.decodeArities rawArity
   let theorems ← (← list rawThms).mapM Wire.decodeFormula
   let ctx : Context := { arities, axioms := [], theorems, baseEval := true }
-  let (head, tree, certified) := match Wire.decodeLevel2Appeal rawAppeal with
-    | .error _ => (false, false, false)
+  let (head, tree, certified, graph) := match Wire.decodeLevel2Appeal rawAppeal with
+    | .error _ => (false, false, false, false)
     | .ok (appeal@(.node method result premises extras)) =>
+      let (root, nodes) := testGraph #[] appeal
+      let dag : Level2.Dag := ⟨nodes, [root]⟩
       (Level2.checkRule ctx method result (premises.map Appeal.conclusion) extras,
-        Level2.check ctx appeal, Level2.checked ctx appeal)
-  if (head, tree, certified) != (expectedHead, expectedTree, expectedTree) then
-    throw s!"{name}: expected {(expectedHead, expectedTree, expectedTree)}, got {(head, tree, certified)}"
+        Level2.check ctx appeal, Level2.checked ctx appeal, dag.check ctx == some [result])
+  if (head, tree, certified, graph) != (expectedHead, expectedTree, expectedTree, expectedTree) then
+    throw s!"{name}: unexpected verdicts {(head, tree, certified, graph)}"
   return certified
 
 public def main (args : List String) : IO Unit := do
@@ -48,9 +68,41 @@ public def main (args : List String) : IO Unit := do
       throw "Level 2 names or dispatcher order differ from the pinned source"
     let verdicts ← (← list cases).mapM checkFixture
     return (names.length, verdicts.length, (verdicts.filter id).length)
-  IO.println s!"{data.1} branches, {data.2.1} differential cases, {data.2.2} checked Level 1 witnesses"
+  IO.println s!"{data.1} branches, {data.2.1} differential cases, {data.2.2} checked tree and graph witnesses"
+
+private def graphControls : Except String Bool := do
+  let leaf := "(PNOT* (PEQUAL* (F X) Y))"
+  let claim := "(PNOT* (POR* (PEQUAL* (F X) Y) (PEQUAL* (F X) Y)))"
+  let source := s!"(BUILD.MERGE-NEGATIVES {claim} (#1=(THEOREM {leaf}) #1#))"
+  let (raw, dag) ← Wire.readLevel2Dag source false
+  let appeal ← Wire.decodeLevel2Appeal (← Wire.readObject source)
+  let input ← Wire.decodeFormula (← Wire.readObject leaf)
+  let ctx : Context := { prefixContext with
+    arities := ("F", 1) :: prefixContext.arities, theorems := [input] }
+  let some root := dag.nodes[1]? | throw "missing graph root"
+  let forwardNodes := dag.nodes.set! 1 { root with premises := [0, 1] }
+  let incorrectNodes := dag.nodes.set! 1 { root with conclusion := input }
+  let forward := { dag with nodes := forwardNodes }
+  let incorrect := { dag with nodes := incorrectNodes }
+  let invalidRecipe : Level2.Recipe := .step .schema (.var 0) []
+  return raw == (← Wire.readObject source) &&
+    dag.nodes.size == 2 && root.premises == [0, 0] &&
+    Level2.checked ctx appeal && dag.check ctx == some [appeal.conclusion] &&
+    (dag.check { ctx with theorems := [] }).isNone &&
+    (dag.check { ctx with arities := prefixContext.arities }).isNone &&
+    dag.check { ctx with arities := ("F", 1) :: ("F", 2) :: prefixContext.arities } == some [appeal.conclusion] &&
+    (dag.check { ctx with arities := ("F", 2) :: ("F", 1) :: prefixContext.arities }).isNone &&
+    (forward.check ctx).isNone && (incorrect.check ctx).isNone &&
+    (invalidRecipe.checkConclusion ctx (fun name n => ctx.arities.lookup name == some n) [(0, input)] []).isNone &&
+    (({ dag with roots := [2] } : Level2.Dag).check ctx).isNone &&
+    (Wire.readLevel2Dag "#1#" false).isOk == false &&
+    (Wire.readLevel2Dag "#1=(#1#)" false).isOk == false &&
+    (Wire.readLevel2Dag "(#1=(THEOREM (PEQUAL* X Y)) #1=NIL)" true).isOk == false
+
+#guard graphControls == .ok true
 
 #print axioms Level2.witness_spec
 #print axioms Level2.checked_derivable
 #print axioms Level2.witness_of_baseline
+#print axioms Level2.Dag.derivable
 #print axioms Wire.level2Syntax

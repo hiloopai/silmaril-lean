@@ -82,14 +82,18 @@ structure Rule where
   recipe : Recipe
   deriving Repr
 
-def Rule.matchStep (rule : Rule) (ctx : Context) (result : Formula)
+def Rule.matchStepWithArity (rule : Rule) (arity : String → Nat → Bool) (result : Formula)
     (premises : List Formula) (extras : Option Substitution) : Option Bindings := do
   if extras.isSome then none else
     let bindings ← rule.result.matchFormula [] result
     let bindings ← matchPremises bindings rule.premises premises
     let supplied ← rule.supplied.mapM (Pattern.instantiate bindings)
-    if supplied.all (Formula.wellFormed (fun name n => ctx.arities.lookup name == some n)) then
+    if supplied.all (Formula.wellFormed arity) then
       some bindings
     else none
+
+def Rule.matchStep (rule : Rule) (ctx : Context) :
+    Formula → List Formula → Option Substitution → Option Bindings :=
+  rule.matchStepWithArity (fun name count => ctx.arities.lookup name == some count)
 
 end Silmaril.Milawa.Level2

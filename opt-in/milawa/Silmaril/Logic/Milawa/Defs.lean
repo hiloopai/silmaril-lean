@@ -366,9 +366,9 @@ def Context.Valid (interpret : Interpretation) (ctx : Context) : Prop :=
   (∀ f ∈ ctx.axioms, f.Valid interpret) ∧ (∀ f ∈ ctx.theorems, f.Valid interpret)
 
 /-- The order and orientation of premises are part of every rule's encoding. -/
-def checkStep (ctx : Context) (method : Method) (result : Formula)
-    (premises : List Formula) (extras : Option Substitution) : Bool :=
-  result.wellFormed (fun name count => ctx.arities.lookup name == some count) &&
+def checkStepWithArity (ctx : Context) (arity : String → Nat → Bool) (method : Method)
+    (result : Formula) (premises : List Formula) (extras : Option Substitution) : Bool :=
+  result.wellFormed arity &&
   match method, result, premises, extras with
   | .axiom, f, [], none => decide (f ∈ ctx.axioms)
   | .theorem, f, [], none => decide (f ∈ ctx.theorems)
@@ -390,6 +390,9 @@ def checkStep (ctx : Context) (method : Method) (result : Formula)
   | .induction data, f, _, none =>
     ctx.induction && data.wellFormed && (data.obligations f).all (fun p => decide (p ∈ premises))
   | _, _, _, _ => false
+
+def checkStep (ctx : Context) : Method → Formula → List Formula → Option Substitution → Bool :=
+  checkStepWithArity ctx (fun name count => ctx.arities.lookup name == some count)
 
 mutual
   def Appeal.check (ctx : Context) : Appeal → Bool

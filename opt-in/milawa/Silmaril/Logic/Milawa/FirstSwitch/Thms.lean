@@ -27,6 +27,21 @@ theorem level2_define_derivable {state next : State} {raw : RawCommand}
       ∀ f ∈ event.obligations, BaselineDerivable ready.context f :=
   Proofs.level2_define_derivable active accepted
 
+/-- Successful graph VERIFY proves the exact announced conclusion in the prior context. -/
+theorem dag_verify_derivable {state next : State} {raw : RawCommand} {statement : Formula}
+    {dag : Level2.Dag} (accepted : state.admitDagVerify raw statement dag = .ok next) :
+    BaselineDerivable state.history.context statement :=
+  Proofs.dag_verify_derivable accepted
+
+/-- Every graph termination root proves its ordered original obligation with only
+the proposed arity added to the prior context. -/
+theorem dag_define_derivable {state next : State} {definition : Admission.DefineEvent}
+    {dag : Level2.Dag} (accepted : state.admitDagDefine definition dag = .ok next) :
+    ∃ ready, state.history.prepare definition.name definition.formals
+      (.function definition.formals definition.rawBody) = .ok ready ∧
+      ∀ f ∈ definition.obligations, BaselineDerivable ready.context f :=
+  Proofs.dag_define_derivable accepted
+
 /-- Switching requires checked predecessor receipts and preserves the entire history state. -/
 theorem switch_authorized {state next : State} {name : String}
     (accepted : state.switch name = .ok next) :

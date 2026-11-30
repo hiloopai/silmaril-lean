@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Logic.Milawa.Admission.Defs
 public import Silmaril.Logic.Milawa.Level2.Defs
+public import Silmaril.Logic.Milawa.Level2.Dag.Defs
 public import Silmaril.Logic.Milawa.Staged.Defs
 
 /-!
@@ -182,6 +183,27 @@ def State.admit (state : State) (raw : RawCommand) (event : Admission.Event) :
     return { state with history }
   | .level2, .skolem witness =>
     return { state with history := ← witness.admit state.history }
+
+def State.admitDagVerify (state : State) (raw : RawCommand) (statement : Formula)
+    (dag : Level2.Dag) : Except String State :=
+  let ctx := state.history.context
+  if state.active ≠ .level2 then .error "proof graph requires the active Level 2 checker"
+  else if !raw.exactConclusion then .error "VERIFY raw conclusion differs from the statement"
+  else if !statement.wellFormed (Admission.arity ctx) then
+    .error "VERIFY statement has invalid syntax or arity"
+  else if dag.check ctx ≠ some [statement] then .error "VERIFY has no checked Level 1 witness"
+  else
+    let theorems := Admission.insertFormula statement ctx.theorems
+    .ok { state with history := { state.history with context := { ctx with theorems } } }
+
+def State.admitDagDefine (state : State) (definition : Admission.DefineEvent)
+    (dag : Level2.Dag) : Except String State :=
+  if state.active ≠ .level2 then .error "proof graph requires the active Level 2 checker"
+  else match dag.claims with
+  | none => .error "invalid termination proof graph root"
+  | some claims =>
+    (definition.admitWith state.history claims (fun ctx => decide (dag.check ctx = some claims))).map
+      fun history => { state with history }
 
 def State.switch (state : State) (name : String) : Except String State :=
   if state.active ≠ .predecessor then .error "only the first switch is supported"
