@@ -95,6 +95,7 @@
 | Deterministic capped-space decision | Checked finite-configuration cutoff and exact acceptance under a peak cap, with an executable example | [Capped-space decision](capped-space.md) |
 | ZFC proof-search machine | Wade’s exact 549-state table, typed named-table parser and bounded source trace regressions | [ZFC proof-search fixture](zfc-proof-search-fixture.md) |
 | Halting spectra | Exact recursively enumerable and effective decidability characterizations for fixed Nat-input programs, and equivalence with computable families on blank input | [Halting spectra](halting-spectra.md) |
+| Finite-model spectra | Nondeterministic word program with spectrum acceptance and singly exponential time on every branch, plus a CSLib write loop on a prepared clock | [Finite-model spectra](finite-spectrum-nondeterministic.md) |
 | Time series | Typed relational observations, exact finite sampling and operations, additive noise, and error-budget candidates for continuous and smooth curves | [Time series](time-series.md) |
 | Dynamically linked processes | An x86-64 process linked against glibc 2.39 with library functions as atomic contract steps, the C runtime, block certificates, library modules, the program API with standard executables and their tactics, and hello world, `cat` and an adder for gcc and clang | [Dynamic processes](dyn.md) |
 | SSA calculi and λRTL | The let family, λSSA, λRTL with loops, versioning, nameless presentations and institutions; a flat CFG with a sound validator; the SSA-form machine RTL with its λSSA translations | [SSA](ssa.md) |
