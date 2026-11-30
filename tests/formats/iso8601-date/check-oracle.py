@@ -33,24 +33,34 @@ def main():
         ordinal = (civil - date(civil.year, 1, 1)).days + 1
         wk = civil.isocalendar()
         assert date.fromisocalendar(*wk) == civil
-        for kind, text in (
-            ("Ordinal", f"{civil.year:04d}-{ordinal:03d}"),
-            ("Week", f"{wk.year:04d}-W{wk.week:02d}-{wk.weekday}"),
-        ):
-            checks.extend([
-                f'#guard (parse{kind}Date? "{text}").bind {kind}Date.toEpochDay? = some ({day})',
-                f'#guard render{kind}Date? ({kind}Date.ofEpochDay ({day})) = some "{text}"',
-                f'#guard (parse{kind}Date? "{text}").bind {kind}Date.toCivil?'
-                f' = some ⟨{civil.year}, {civil.month}, {civil.day}⟩',
-            ])
+        for style, dash in (("basic", ""), ("extended", "-")):
+            for kind, text in (
+                ("Ordinal", f"{civil.year:04d}{dash}{ordinal:03d}"),
+                ("Week", f"{wk.year:04d}{dash}W{wk.week:02d}{dash}{wk.weekday}"),
+            ):
+                parse = f'parse{kind}DateWithStyle? .{style} "{text}"'
+                render = f'render{kind}DateWithStyle? .{style}'
+                civil_fields = f'⟨{civil.year}, {civil.month}, {civil.day}⟩'
+                checks.extend([
+                    f'#guard ({parse}).bind {kind}Date.toEpochDay? = some ({day})',
+                    f'#guard {render} ({kind}Date.ofEpochDay ({day})) = some "{text}"',
+                    f'#guard ({parse}).bind {kind}Date.toCivil? = some {civil_fields}',
+                    f'#guard ({kind}Date.ofCivil? {civil_fields}).bind ({render}) = some "{text}"',
+                ])
     for year in (1900, 2019, 2021, 2100):
         assert (date(year, 1, 1) + timedelta(days=365)).year != year
-        checks.append(f'#guard parseOrdinalDate? "{year:04d}-366" = none')
+        checks.extend([
+            f'#guard parseOrdinalDateWithStyle? .basic "{year:04d}366" = none',
+            f'#guard parseOrdinalDateWithStyle? .extended "{year:04d}-366" = none',
+        ])
     for year in (2014, 2016, 2019, 2021):
         try:
             date.fromisocalendar(year, 53, 1)
         except ValueError:
-            checks.append(f'#guard parseWeekDate? "{year:04d}-W53-1" = none')
+            checks.extend([
+                f'#guard parseWeekDateWithStyle? .basic "{year:04d}W531" = none',
+                f'#guard parseWeekDateWithStyle? .extended "{year:04d}-W53-1" = none',
+            ])
         else:
             raise AssertionError(f"{year} has week 53")
 
@@ -60,7 +70,8 @@ def main():
         lean.write_text("\n".join(declarations + checks) + "\n", encoding="utf-8")
         subprocess.run([os.environ.get("LAKE", "lake"), "env", "lean", "-DautoImplicit=false",
                         "-DwarningAsError=true", str(lean)], cwd=root, check=True)
-    print(f"CPython {sys.version.split()[0]}: {len(checks)} Lean checks on {len(samples)} dates and eight invalid dates")
+    print(f"CPython {sys.version.split()[0]}: {len(checks)} Lean checks on {len(samples)} dates"
+          " and eight invalid dates, each in both styles")
 
 
 if __name__ == "__main__":

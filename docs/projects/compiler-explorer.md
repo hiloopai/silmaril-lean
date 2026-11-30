@@ -438,6 +438,9 @@ validate the extractor. Facts are shown as "extracted", never as checked.
 
 ### Compact signed-int view
 
+The [Compact C project](compact-c/README.md) documents the shared flow layer
+and the planned layout, scalar and template subsets.
+
 For `add3` and `max2`, choose **Compact C (signed int)** in the source selector. This is a
 separate projection of the exact typed Ail, not an intermediate input to Core elaboration.
 `Exact text` shows the canonical `compact-c-i32-v1` S-expression. Download the source-origin
