@@ -30,10 +30,12 @@ WIRE=1 tools/sqlite-call-components/replay.sh "$output" /path/to/sqlite-call-gra
 The pinned x86-64 SQLite 3.54.1 artifact has SHA-256
 `fcdd0cd75ea98cee14f2743832c6ad2ed4dd4229e2b5093f8bce7dc33c9c17f8`.
 The replay renders the broad inventory, the scoped finite one-byte varint graph,
-and the mixed-cut fixture. `ValueWire.lean` uses the repository DASL wire writer
-and checks that the reader recovers exactly the input array-and-string value
-before writing each `*.value.dasl`. [ELF build receipt](../../corpus/elf/sqlite/x86_64/receipt.json) ·
-[Wire codec](../../Silmaril/Formats/Dasl/Wire/Defs.lean) ·
+and the mixed-cut fixture. `ValueWire.lean` uses the bounded canonical DASL
+writer for each `*.value.dasl`. The replay also checks value equality through
+the repository's reader for the fixture and the finite graph. Pass `--verify`
+after the Lean script path to read back large inventory values too.
+[ELF build receipt](../../corpus/elf/sqlite/x86_64/receipt.json) ·
+[Wire codec](../../Silmaril/Formats/Dasl/Wire/Canonical/Defs.lean) ·
 [Varint scope](https://github.com/hiloopai/silmaril-lean/pull/5495)
 
 ## Graph input and evidence
@@ -54,7 +56,9 @@ duplicate nodes, sites and target IDs. It computes `graphId` as `sha256:` follow
 by the SHA-256 of the compact UTF-8 JSON value, with node rows ordered by node
 ID, site rows by caller and site ID, and target lists by target ID. Text is
 encoded without ASCII-only escaping. The graph ID is scoped to this generator
-and the wire codec encodes it as a text field.
+and the wire codec encodes it as a text field. The checked graph interchange
+requires ordered input. This generator also accepts permutations of unique
+input rows and targets. [Checked graph interchange](https://github.com/hiloopai/silmaril-lean/pull/5499)
 
 An optional evidence object has the required `graphId` and these optional fields.
 
@@ -85,7 +89,7 @@ exporter aliases and compiler clone suffixes, as classification hints. Nodes
 with no matching rule or competing rules go to `unclassified`. Membership and
 ports use the original graph IDs throughout. Siblings partition their parent.
 The optional `query-path` and `persistence-path` slices share B-tree and codec
-members and have independent cuts and empty parent fields.
+members and have independent cuts and absent parent fields.
 [SQLite architecture](https://www.sqlite.org/arch.html)
 
 Each `*.value.json` contains one provisional component value.
@@ -98,23 +102,29 @@ exports = [[name, internalTarget, externalCallerOrEmpty, siteOrEmpty], ...]
 imports = [[name, internalCaller, siteId, targetOrEmpty], ...]
 ```
 
-- `api/<name>` export rows have empty caller and site fields. `export/<digest>`
+- Absent parent, caller, site and target fields use DASL `null`, matching the
+  Lean component codec and allowing empty string IDs. `api/<name>` export
+  rows have absent caller and site fields. `export/<digest>`
   rows have the outside caller and site of a listed crossing into the view.
   The report presents named API entries and observed incoming ports in their
   own tables. An observed port records an input-graph observation, which can
   be an open site's static hint.
 - `import/<digest>` rows retain the exact known target at a crossing site.
-  Each listed target of a graph `import` site whose caller is inside also
-  yields a binding obligation, including a target in the same view. The
-  report gives the site kind, target mode, target kind and display label.
+  The report gives the site kind, target mode, target kind and display label.
   `function` refers to an ordinary in-model node, including represented
   linker regions. `untyped-import` indicates an import target with no external
   role supplied. A plain function-to-PLT call retains `plt` target kind.
+  Listed targets of graph `import` sites with both endpoints in the view
+  appear under `localImportObligations` in the report.
 - Every inside open site emits one `open-egress/<digest>` wildcard with an
-  empty target, in addition to any listed crossing. Every outside open site
+  absent target, in addition to any listed crossing. Every outside open site
   appears in `report.json` under each nonempty view's `openIngress`, keyed
   by its original caller and site. The same site can provide a listed incoming
   port and a possible open ingress. Its unlisted target can be any member.
+  The formal cut checker requires a named entry for each admitted member of
+  an outside open site. Its coverage check on these views requires expanding
+  the report's open ingress into per-target entry rows.
+  [Lean component codec and cut checker](https://github.com/hiloopai/silmaril-lean/pull/5500)
 - Port digests hash compact JSON of `[caller, siteId, target]` for a known
   endpoint or `[caller, siteId]` for a wildcard. The role prefix and graph
   identity scope these names. Reordering input rows or reusing a port in a

@@ -76,21 +76,22 @@ def load_graph(value):
     if schema != GRAPH_SCHEMA:
         raise ValueError(f"expected graph schema {GRAPH_SCHEMA!r}")
     identity, nodes, sites = array(payload, "graph payload", 3)
-    sha, model, scope = (string(field, "graph identity") for field in array(identity, "identity", 3))
+    sha, model, scope = (string(field, "graph identity", allow_empty=True)
+                         for field in array(identity, "identity", 3))
     if not re.fullmatch(r"[0-9a-f]{64}", sha):
         raise ValueError("artifact SHA-256 must be 64 lowercase hex characters")
     labels = {}
     for row in array(nodes, "nodes"):
         node, label = array(row, "node row", 2)
-        node = string(node, "node ID")
+        node = string(node, "node ID", allow_empty=True)
         if node in labels:
             raise ValueError(f"duplicate node ID {node!r}")
         labels[node] = string(label, "node label", allow_empty=True)
     graph_sites = {}
     for row in array(sites, "sites"):
         caller, site, kind, mode, targets = array(row, "site row", 5)
-        caller = string(caller, "caller ID")
-        site = string(site, "site ID")
+        caller = string(caller, "caller ID", allow_empty=True)
+        site = string(site, "site ID", allow_empty=True)
         context = f"site {(caller, site)!r}"
         if caller not in labels:
             raise ValueError(f"{context}: undeclared caller")
@@ -98,7 +99,8 @@ def load_graph(value):
             raise ValueError(f"duplicate {context}")
         if string(kind, context) not in SITE_KINDS or string(mode, context) not in TARGET_MODES:
             raise ValueError(f"{context}: unexpected site kind or target mode")
-        targets = tuple(sorted(string(target, context) for target in array(targets, context)))
+        targets = tuple(sorted(string(target, context, allow_empty=True)
+                               for target in array(targets, context)))
         if len(set(targets)) != len(targets) or set(targets) - labels.keys():
             raise ValueError(f"{context}: duplicate or undeclared target")
         graph_sites[caller, site] = Site(caller, site, kind, mode, targets)
@@ -127,14 +129,16 @@ def load_evidence(graph, value):
     apis = {}
     for row in array(value.get("apiEntries", []), "API entries"):
         name, node = array(row, "API entry", 2)
-        name, node = string(name, "API name"), string(node, "API node")
+        name = string(name, "API name")
+        node = string(node, "API node", allow_empty=True)
         if name in apis or node not in graph.labels:
             raise ValueError(f"duplicate API name or undeclared API node in {row!r}")
         apis[name] = node
     external = {}
     for row in array(value.get("externalTargets", []), "external targets"):
         node, kind = array(row, "external target", 2)
-        node, kind = string(node, "external node"), string(kind, "external kind")
+        node = string(node, "external node", allow_empty=True)
+        kind = string(kind, "external kind")
         if kind not in EXTERNAL_KINDS or node in external or node not in graph.labels:
             raise ValueError(f"unsupported kind, duplicate or undeclared external target in {row!r}")
         external[node] = kind
@@ -143,7 +147,7 @@ def load_evidence(graph, value):
     instructions = {}
     for row in array(value.get("instructionCounts", []), "instruction counts"):
         node, count = array(row, "instruction count", 2)
-        node = string(node, "instruction count node")
+        node = string(node, "instruction count node", allow_empty=True)
         if (node not in graph.labels or node in external or node in instructions
                 or type(count) is not int or count < 0):
             raise ValueError(f"invalid instruction count in {row!r}")
@@ -182,26 +186,24 @@ def port_name(role, *identity):
 
 
 def target_kind(evidence, site, target):
-    if not target:
-        return "unknown"
     return evidence.external.get(target, "untyped-import" if site.kind == "import" else "function")
 
 
 def check_boundary(graph, members, entries, incoming, outgoing, open_ingress, evidence):
     """Check exact endpoint and site coverage independently of the named rows."""
-    listed = {(s.caller, s.id, s.kind, t) for s in graph.sites for t in s.targets}
+    listed = {(s.caller, s.id, t) for s in graph.sites for t in s.targets}
     open_sites = {(s.caller, s.id) for s in graph.sites if s.mode == "open"}
-    expected_in = {(target, caller, site) for caller, site, _, target in listed
+    expected_in = {(target, caller, site) for caller, site, target in listed
                    if caller not in members and target in members}
-    expected_out = {(caller, site, target) for caller, site, kind, target in listed
-                    if caller in members and (target not in members or kind == "import")}
+    expected_out = {(caller, site, target) for caller, site, target in listed
+                    if caller in members and target not in members}
     expected_open_in = {(caller, site) for caller, site in open_sites
                         if members and caller not in members}
-    expected_out.update((caller, site, "") for caller, site in open_sites if caller in members)
+    expected_out.update((caller, site, None) for caller, site in open_sites if caller in members)
     names = [row[0] for rows in (entries, incoming, outgoing, open_ingress) for row in rows]
     if len(names) != len(set(names)):
         raise ValueError("duplicate port name")
-    expected_apis = {(f"api/{name}", node, "", "") for name, node in evidence.apis.items()
+    expected_apis = {(f"api/{name}", node, None, None) for name, node in evidence.apis.items()
                      if node in members}
     checks = (
         (entries, set(map(tuple, entries)), expected_apis),
@@ -214,9 +216,10 @@ def check_boundary(graph, members, entries, incoming, outgoing, open_ingress, ev
 
 
 def component_view(graph, evidence, component, parent, members, *, slice_sources=()):
-    entries = [[f"api/{name}", node, "", ""] for name, node in sorted(evidence.apis.items())
+    entries = [[f"api/{name}", node, None, None] for name, node in sorted(evidence.apis.items())
                if node in members]
     incoming, outgoing, open_ingress = [], [], []
+    local_imports = []
     obligations = {}
     listed_cuts = Counter()
     outbound_open_count = 0
@@ -230,21 +233,22 @@ def component_view(graph, evidence, component, parent, members, *, slice_sources
             if target_inside and not caller_inside:
                 incoming.append([port_name("export", *key, target), target, *key])
                 listed_cuts[f"{site.mode}Incoming"] += 1
-            if caller_inside and (not target_inside or site.kind == "import"):
+            if caller_inside and target_inside and site.kind == "import":
+                local_imports.append([port_name("import", *key, target), *key, target])
+            if caller_inside and not target_inside:
                 name = port_name("import", *key, target)
                 outgoing.append([name, *key, target])
                 kind = target_kind(evidence, site, target)
                 obligations[name] = {"targetKind": kind, "targetLabel": graph.labels[target],
                                      "siteKind": site.kind, "mode": site.mode}
-                if not target_inside:
-                    listed_cuts[f"{site.mode}Outgoing"] += 1
+                listed_cuts[f"{site.mode}Outgoing"] += 1
                 if kind != "function":
                     effect_families.add(import_effect(graph.labels[target]))
                     external_import_sites.add(key)
         if site.mode == "open":
             if caller_inside:
                 name = port_name("open-egress", *key)
-                outgoing.append([name, *key, ""])
+                outgoing.append([name, *key, None])
                 obligations[name] = {"targetKind": "unknown", "targetLabel": "",
                                      "siteKind": site.kind, "mode": site.mode}
                 outbound_open_count += 1
@@ -276,11 +280,11 @@ def component_view(graph, evidence, component, parent, members, *, slice_sources
         boundary = "listed-interface"
     else:
         boundary = "no-recorded-interface"
-    value = [COMPONENT_SCHEMA, [graph.id, component, parent, sorted(members),
+    value = [COMPONENT_SCHEMA, [graph.id, component, parent or None, sorted(members),
                                 sorted(entries + incoming), sorted(outgoing)]]
     report = {
         "viewKind": "overlapping-slice" if slice_sources else "ownership-hierarchy",
-        "parentId": parent,
+        "parentId": parent or None,
         "sliceSources": slice_sources,
         "boundaryInGraph": boundary,
         "metrics": metrics,
@@ -288,6 +292,7 @@ def component_view(graph, evidence, component, parent, members, *, slice_sources
         "observedIncomingPorts": sorted(incoming),
         "openIngress": sorted(open_ingress),
         "outboundObligations": obligations,
+        "localImportObligations": sorted(local_imports),
     }
     return value, report
 

@@ -29,7 +29,13 @@ fi
 
 if [[ ${WIRE:-0} == 1 ]]; then
     cd -- "$root"
-    lake build --wfail +Silmaril.Formats.Dasl.Wire.Defs
+    lake build --wfail +Silmaril.Formats.Dasl.Wire.Canonical.Defs
     lake env lean -DautoImplicit=false -DwarningAsError=true --run "$tool_dir/ValueWire.lean" \
-        "$output"/*/*.value.json
+        --verify "$output"/fixture/*.value.json
+    if (( $# == 2 )); then
+        lake env lean -DautoImplicit=false -DwarningAsError=true --run "$tool_dir/ValueWire.lean" \
+            --verify "$output"/one-byte-varint/*.value.json
+        lake env lean -DautoImplicit=false -DwarningAsError=true --run "$tool_dir/ValueWire.lean" \
+            "$output"/inventory/*.value.json
+    fi
 fi

@@ -30,7 +30,7 @@ class ComponentChecks(unittest.TestCase):
         self.assertTrue(all(name.startswith("export/") for name, *_ in exports))
         self.assertEqual({tuple(row[1:]) for row in imports}, {
             ("varint-a", "dispatch", "bt"),
-            ("varint-a", "dispatch", ""),
+            ("varint-a", "dispatch", None),
             ("varint-a", "read", "bytes"),
         })
         report = self.report["components"]["varint"]
@@ -49,14 +49,14 @@ class ComponentChecks(unittest.TestCase):
         *_, exports, imports = self.payload("vdbe")
         report = self.report["components"]["vdbe"]
         self.assertEqual(report["apiEntries"], [
-            ["api/sqlite3_step", "vm", "", ""], ["api/sqlite3_step_alias", "vm", "", ""],
+            ["api/sqlite3_step", "vm", None, None], ["api/sqlite3_step_alias", "vm", None, None],
         ])
         self.assertEqual([row[1:] for row in report["observedIncomingPorts"]],
                          [["vm", "host-client", "enter"]])
         self.assertEqual(exports, sorted(report["apiEntries"] + report["observedIncomingPorts"]))
         kinds = {target: report["outboundObligations"][name]["targetKind"]
                  for name, _, _, target in imports}
-        self.assertEqual(kinds, {"": "unknown", "plt-open": "plt", "host-callback": "external",
+        self.assertEqual(kinds, {None: "unknown", "plt-open": "plt", "host-callback": "external",
                                  "varint-a": "function", "bt": "function"})
         self.assertEqual(self.report["components"]["vfs"]["metrics"]["importEffectFamilies"],
                          ["filesystem"])
@@ -72,7 +72,7 @@ class ComponentChecks(unittest.TestCase):
         self.assertEqual(set(self.payload("query-path")[3]) & set(self.payload("persistence-path")[3]),
                          {"varint-a", "varint-b", "bytes", "bt"})
         self.assertEqual(self.report["components"]["query-path"]["viewKind"], "overlapping-slice")
-        self.assertEqual(self.payload("persistence-path")[2], "")
+        self.assertIsNone(self.payload("persistence-path")[2])
         values, _ = generate(self.graph, self.evidence, with_slices=False)
         self.assertNotIn("query-path", values)
 
@@ -92,7 +92,7 @@ class ComponentChecks(unittest.TestCase):
     def test_cut_checker_rejects_dropped_frontier(self):
         report = self.report["components"]["varint"]
         _, _, _, members, _, imports = self.payload("varint")
-        without_open = [row for row in imports if row[3]]
+        without_open = [row for row in imports if row[3] is not None]
         with self.assertRaisesRegex(ValueError, "boundary"):
             check_boundary(self.graph, set(members), report["apiEntries"],
                            report["observedIncomingPorts"], without_open,
@@ -111,6 +111,18 @@ class ComponentChecks(unittest.TestCase):
         self.assertEqual(report["components"]["sqlite"]["boundaryInGraph"], "no-recorded-interface")
         self.assertEqual(report["components"]["varint"]["boundaryInGraph"], "listed-interface")
         self.assertEqual([row[1:] for row in values["vdbe"][1][5]], [["vm", "enter", "varint-a"]])
+
+    def test_empty_id_is_distinct_from_absent_target(self):
+        self.input[1][1].append(["", "empty graph ID fixture"])
+        self.input[1][2].append(["vm", "", "import", "open", [""]])
+        graph = load_graph(self.input)
+        evidence = load_evidence(graph, {"graphId": graph.id})
+        values, report = generate(graph, evidence, with_slices=False)
+        imports = [row[3] for row in values["vdbe"][1][5] if row[1:3] == ["vm", ""]]
+        self.assertEqual(set(imports), {"", None})
+        self.assertEqual(len(imports), 2)
+        self.assertTrue(any(row[1:] == ["vm", "", ""]
+                            for row in report["components"]["sqlite"]["localImportObligations"]))
 
     def test_bad_references_and_duplicate_rows_fail(self):
         bad_site_rows = [
