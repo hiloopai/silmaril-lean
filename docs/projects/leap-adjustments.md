@@ -227,30 +227,39 @@ insertion while changing the schedule.
 
 ## Smears and neighboring APIs
 
-
 Use `Schedule.linearRamps` for clamped linear interpolation and
 `smoothRamps` for a C∞ profile from Mathlib's `Real.smoothTransition`.
 Both accept nonnegative durations before and after each physical
 transition midnight, with strictly positive total width. They apply
 the same signed correction as the sharp clock after the window. A
 regression separates their readings one quarter of the way into a
-common window. The smooth summed correction is C∞ even with overlap.
-The existing `Schedule.smear_eq_sharp_off_windows` gives agreement outside
-all windows. Disjoint windows give a worst-case bound of one nominal
-second on the history domain. With overlap the existing bound counts
-active windows. Strict monotonicity uses `Schedule.smear_strictMono` and
-its signed upper-slope hypothesis, with the existing reciprocal-width
-sufficient condition for linear ramps.
+common window. `smoothSmear_contDiff` proves C∞ regularity even with overlap.
+`Schedule.smear_eq_sharp_off_windows` gives agreement outside all windows.
+The regression applies `Schedule.smear_worstError_le_one` directly on a
+history's support using the shared disjoint windows. With overlap the core
+bound counts active windows. `Schedule.smear_strictMono` uses its signed
+upper-slope hypothesis, with the existing reciprocal-width sufficient
+condition for linear ramps.
+[UnixClock #4311](https://github.com/hiloopai/silmaril-lean/pull/4311) ·
+[Core smear theorems](../../Silmaril/Numeric/UnixClock/Thms.lean)
 
-The UnixClock conventions from #4311 supply both the underlying sharp
-clock and the window API. #4317's Linux, Google and Java one-event profiles
-have their own edge conventions. The generic smooth ramp here represents
-no vendor profile. `Numeric.TimeZone.Named` consumes nominal Unix ticks;
-physical conversion and exact tick representation are upstream.
+The datetime architecture points to `UnixProfiles.Integration` for named
+software clocks. On a history `h`, use `h.smear (googleRamps h.schedule)`
+or `h.smear (javaRamps h.schedule)` with the existing linear profiles,
+and `linuxOn h.schedule h.domain` for the Linux step. The integration laws
+identify these maps with their software counterparts on a single event.
+`sharp_linux_insert_delta` gives their sharp-versus-Linux discrepancy on the
+inserted second, and `oneEvent_worstErrors` gives exact pairwise software
+errors when the supplied support contains the single event's full physical
+noon-to-noon window. The C∞ ramp is a separate mathematical profile with
+independently chosen durations.
+[Datetime architecture #5527](https://github.com/hiloopai/silmaril-lean/pull/5527) ·
+[Integration laws](../../Silmaril/Numeric/UnixProfiles/Integration/Thms.lean)
+
+`Numeric.TimeZone.Named` consumes nominal Unix ticks after physical
+conversion and exact tick representation.
 `Formats.TZif` accepts v2/v3 transition blocks with zero leap records in
 both headers. The versioned IERS tables are separate from zone data.
-[UnixClock #4311](https://github.com/hiloopai/silmaril-lean/pull/4311) ·
-[UnixProfiles #4317](https://github.com/hiloopai/silmaril-lean/pull/4317) ·
 [Named zones](time-zone-rules.md) · [TZif profile](tzif.md)
 
 ## Checks
@@ -258,6 +267,7 @@ both headers. The versioned IERS tables are separate from zone data.
 ```sh
 lake build --wfail +Silmaril.Numeric.LeapAdjustment.Tests \
   +Silmaril.Numeric.UnixClock.Tests +Silmaril.Numeric.UnixProfiles.Tests \
+  +Silmaril.Numeric.UnixProfiles.Integration.Thms \
   +Silmaril.Numeric.TimeZone.Named.Tests +Silmaril.Formats.TZif.Thms
 make check CHECK_TARGETS='+Silmaril.Numeric.LeapAdjustment.Tests'
 ```

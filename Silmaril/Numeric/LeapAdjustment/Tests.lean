@@ -1,6 +1,7 @@
 module
 
 import Silmaril.Numeric.LeapAdjustment.Thms
+import Silmaril.Numeric.UnixClock.Thms
 import Mathlib.Tactic.Linarith
 import Mathlib.Tactic.NormNum
 import all Std.Time.Date.Unit.Year
@@ -11,6 +12,7 @@ namespace Silmaril.Numeric.LeapAdjustment
 
 open UnixClock
 open Gregorian (CivilDate)
+open scoped ENNReal
 
 example : iersC71.startTAI = 63072010 ∧ iersC71.endTAI = 1798416037 := by decide +kernel
 example : iersC72.startTAI = 63072010 ∧ iersC72.endTAI = 1814140837 := by decide +kernel
@@ -86,6 +88,16 @@ example : smooth.value 1 < 1 / 4 := by
 
 example : smooth.value 0 = 0 := smooth.before 0 le_rfl
 example : smooth.value 4 = 1 := smooth.after 4 le_rfl
+
+-- A history applies the core error law on its own support using the shared windows.
+example (h : History) (before after : Int → ℝ)
+    (hb : ∀ d, 0 ≤ before d) (ha : ∀ d, 0 ≤ after d)
+    (hw : ∀ d, 0 < before d + after d)
+    (hsep : ∀ d ∈ h.schedule.transitions, ∀ e ∈ h.schedule.transitions, d ≠ e →
+      Disjoint (h.schedule.linearRamps before after hb ha hw d).window
+        (h.schedule.linearRamps before after hb ha hw e).window) :
+    (h.smear (smoothRamps h.schedule before after hb ha hw)).worstError h.sharp ≤ 1 :=
+  h.schedule.smear_worstError_le_one _ hsep
 
 end
 end Silmaril.Numeric.LeapAdjustment

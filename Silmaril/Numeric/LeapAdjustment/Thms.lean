@@ -12,7 +12,7 @@ public section
 namespace Silmaril.Numeric.LeapAdjustment
 
 open UnixClock Set
-open scoped ContDiff ENNReal
+open scoped ContDiff
 
 /-- The baseline alone locates the first covered midnight on the TAI axis. -/
 theorem History.startTAI_eq (h : History) :
@@ -93,16 +93,5 @@ theorem smoothSmear_contDiff (s : Schedule) (before after : Int → ℝ)
     (hw : ∀ d, 0 < before d + after d) :
     ContDiff ℝ ∞ (s.smear (smoothRamps s before after hb ha hw)) :=
   Proofs.Numeric.LeapAdjustment.smoothSmear_contDiff s before after hb ha hw
-
-/-- With disjoint windows, the smooth profile is within one nominal second of
-    the sharp projection over the history's entire support. -/
-theorem smoothSmear_worstError_le_one (h : History) (before after : Int → ℝ)
-    (hb : ∀ d, 0 ≤ before d) (ha : ∀ d, 0 ≤ after d)
-    (hw : ∀ d, 0 < before d + after d)
-    (hsep : ∀ d ∈ h.schedule.transitions, ∀ e ∈ h.schedule.transitions, d ≠ e →
-      Disjoint (h.schedule.linearRamps before after hb ha hw d).window
-        (h.schedule.linearRamps before after hb ha hw e).window) :
-    (h.smear (smoothRamps h.schedule before after hb ha hw)).worstError h.sharp ≤ 1 :=
-  Proofs.Numeric.LeapAdjustment.smoothSmear_worstError_le_one h before after hb ha hw hsep
 
 end Silmaril.Numeric.LeapAdjustment
