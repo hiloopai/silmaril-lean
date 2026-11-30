@@ -258,6 +258,10 @@ function info(text) {
 function showSelection(ids) {
   const box = $("selection");
   box.replaceChildren(el("h2", null, "Selection"));
+  if (!state.problem.edges.length) {
+    box.append(el("p", "muted", "No fragment coordinate links are recorded for these artifacts."));
+    return;
+  }
   if (!state.linked) {
     box.append(el("p", "muted", "Switch both panes back to their primary representations to show fragment links. Other stages do not use those byte coordinates."));
     return;
@@ -361,7 +365,9 @@ function drawQuestions(p) {
   const shown = p.obligations.filter((o) => MAIN.includes(o.kind) && !(x.problem_form === "relation" && o.status === "unsupported"));
   shown.sort((a, b) => MAIN.indexOf(a.kind) - MAIN.indexOf(b.kind));
   for (const o of shown) box.append(obligationRow(o, false, true));
-  if (!shown.length) box.append(el("p", "muted", "No statement is attempted for this problem."));
+  if (!shown.length) box.append(el("p", "muted", p.obligations.length
+    ? "No whole-program claim is stated here. See the supporting obligations."
+    : "No statement is attempted for this comparison."));
   const ed = p.questions.edges;
   if (ed.listed) {
     const r = el("div", "obl");

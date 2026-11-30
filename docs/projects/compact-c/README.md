@@ -36,6 +36,14 @@ are neutral comparisons: their model laws are not proof bindings between
 the displayed files. Serving without the preceding check also leaves the
 proof-bearing cases unchecked.
 
+With `playwright-core` and Chromium installed, check the served views and capture
+screenshots with:
+
+```sh
+node tools/compiler-explorer/tests/compact_browser.mjs \
+  http://127.0.0.1:8765/ "$(git rev-parse HEAD)" /tmp/compact-c-browser
+```
+
 ## Entry points
 
 - Import [`Silmaril.Compiler.C.Compact.Toolkit.Defs`](../../../Silmaril/Compiler/C/Compact/Toolkit/Defs.lean)

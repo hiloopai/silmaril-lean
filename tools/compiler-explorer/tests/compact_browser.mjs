@@ -63,6 +63,9 @@ try {
     await title.getByText("formatted · display only", { exact: false }).waitFor();
     await pane.getByText(fixture.needle, { exact: false }).first().waitFor();
     assert.equal(await page.locator(".line.linked").count(), 0);
+    if (fixture.image !== "signed-int") {
+      await page.locator("#selection").getByText("No fragment coordinate links", { exact: false }).waitFor();
+    }
     const stage = page.locator(`#${fixture.side}-stage`);
     if (fixture.proofs.length) {
       await stage.getByText("verified", { exact: true }).waitFor();
@@ -94,6 +97,7 @@ try {
       await page.locator("#source-title").getByText("CompactTemplate.lean", { exact: false }).waitFor();
     }
     if (fixture.image === "layout") {
+      await page.locator("#questions").getByText("No whole-program claim", { exact: false }).waitFor();
       await page.selectOption("#source-show", "core");
       await page.locator("#source-stage").getByText("verified", { exact: true }).waitFor();
       assert.equal(await page.locator(`#source-stage a[title="${proofs.core_elaboration.decl}"]`).getAttribute("href"),
