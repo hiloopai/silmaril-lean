@@ -4,7 +4,8 @@ This inventory assigns each numbered entry a Lean demonstration or a scoped
 reading. It follows the two live ordered lists. `F01`–`F34` and
 `M01`–`M79` prefix their original list numbers. The sequel restarts at 1.
 Subclaims share a row and can be cited with suffixes such as `F01a` and
-`F01b`. Each row has an anchor, for example [F01](#f01). Repeated claims keep their own source IDs. New readings and theorem
+`F01b`. Each row has an anchor, for example [F01](#f01). Repeated claims keep
+their own source IDs. New readings and theorem
 links can be added to those rows as the demonstration grows.
 
 ## Source editions and corrections
@@ -66,7 +67,7 @@ week examples use ISO Monday–Sunday, and all instants and offsets in the zone
 batch use the nominal Unix coordinate. Start/end label comparisons specify
 their two points even when a resulting interval is half-open.
 
-The 113 rows comprise 98 planned, 13 checked on the reviewed baseline,
+The 113 rows comprise 96 planned, 15 checked on the reviewed baseline,
 and 2 scoped entries. Compounds and duplicates keep one row per original number.
 
 ## First post
@@ -117,7 +118,7 @@ and 2 scoped entries. Compounds and duplicates keep one row per original number.
 | <a id="m03"></a>M03 | P · notice policy | With notice defined as release-to-previously-scheduled-cut time and a policy requiring 7 days, check the changed Beirut prediction missed that threshold. | The 2023b release was about 43 hours before the old cut at March 25 22:00 UTC. Release time is the measured proxy. The post's “plenty” gives no bound or single announcement channel. [tz revisions] | P |
 | <a id="m04"></a>M04 | Z · recurring rule vs timestamp | A rule such as second Sunday in March changes the calendar date and instant in successive years, despite a constant scheduled local hour. | New York has March 9 in 2025 and March 8 in 2026 in the pinned data. [TZ] | P |
 | <a id="m05"></a>M05 | Z · inter-zone scheduling | Same-year DST start instants differ between two zones. The claim that all zones participate also fails with a fixed-offset zone. | New York and London March 2025, plus Kathmandu. [TZ] | P |
-| <a id="m06"></a>M06 | Z · transition magnitude | The offset jump at a DST cut can have absolute magnitude 1800 s. Check both signs if modeling start and end. | Lord Howe 2025. [TZ] · [Signed policy PR][dst-pr] | P |
+| <a id="m06"></a>M06 | Z · transition magnitude | The offset jump at a DST cut can have absolute magnitude 1800 s. Check both signs if modeling start and end. | The signed-policy regression checks both 1800 s cuts for Lord Howe 2025. [TZ] · [Signed policy regression][dst-tests] | B |
 | <a id="m07"></a>M07 | C · calendar-dependent month length | All valid proleptic Gregorian months have 28–31 days. In a Coptic profile, month 13 has 5 ordinary days or 6 leap-year days. Check month-end and its successor on a two-year fixture. | ICU 76.1 Coptic/CE calendar implementation. [Coptic fixture source][icu] | P |
 | <a id="m08"></a>M08 | C · calendar cutover | Consecutive day indices in the British 1752 reform profile map to September 2 and September 14. The second label's day differs from both the first plus one and 1. | [Calendar Act][act]. This is a calendar reform, distinct from a zone skipping a local date (M16). | P |
 | <a id="m09"></a>M09 | C · simultaneous labels | Project one day index through two calendars and check distinct valid labels with equal day denotation. | Gregorian 1900-03-13 and Julian 1900-02-29 are the landed common-day pair. CLDR Egypt offers Gregorian and Coptic among its preferences for the same territory. [Julian.Tests][julian-tests] · [CLDR] | B |
@@ -170,7 +171,7 @@ and 2 scoped entries. Compounds and duplicates keep one row per original number.
 | <a id="m56"></a>M56 | Z · counting convention | Count zone IDs, distinct total offsets at an instant, or ideal 15° bands separately. In one release, both the first and second counts exceed 24. | IANA `zone1970.tab` 2025b gives 312 keys. At 2025-01-15 00:00 UTC those keys yield 37 distinct total offsets in the compiled profile. [TZ] | P |
 | <a id="m57"></a>M57 | Z · whole-hour absolute offset | A zone's total can be +20700 s from UTC. A fixed +05:45 rule has a checked wall projection, and the Kathmandu transition fixture pins the same value. | [TimeZone.Tests][zone-tests] · [TZ]. M49 compares arbitrary zone pairs. | B |
 | <a id="m58"></a>M58 | Z · duplicate with both cuts | Both start and end dates differ in two jurisdictions within 2025. Compare local cut dates as well as the UTC instants from M05. | London March 30 / October 26 and New York March 9 / November 2, [TZ]. | P |
-| <a id="m59"></a>M59 | Z · compound sign and magnitude | Separate signed seasonal saving relative to base from the observed cut jump. Lord Howe shows +1800 s on spring onset; under the Irish base policy Dublin's winter saving is −3600 s. | [TZ] and [Signed policy PR][dst-pr]. Its 1968 equal-total cut also shows why a raw TZif DST flag or total offset cannot identify the decomposition. | P |
+| <a id="m59"></a>M59 | Z · compound sign and magnitude | Separate signed seasonal saving relative to base from the observed cut jump. Lord Howe shows +1800 s on spring onset; under the Irish base policy Dublin's winter saving is −3600 s. | The landed regression checks both signed savings and the 1968 equal-total cut, which shows why a raw TZif DST flag or total offset cannot identify the decomposition. [Signed policy regression][dst-tests] | B |
 | <a id="m60"></a>M60 | Z · inverse underdetermination | Even exact simultaneous UTC and local observations only give a total offset. Distinct zone keys can agree now and disagree at other times. Check non-injectivity at 2025-01-15 00:00 UTC and compare the same two zones at 2025-07-15 00:00 UTC. Clock skew adds another unknown. | Denver and Phoenix both use −07:00 at a January 2025 instant. They differ in July when Denver uses −06:00. [TZ] | P |
 | <a id="m61"></a>M61 | P · two stack behaviors | Distinguish formatting that applies an explicit zone from parsing or arithmetic that leaves a naive value with no zone. The same fields can lead to different results under the two operations. | Python 3.13 `datetime` naive/aware and `astimezone` contracts. [Python] | P |
 | <a id="m62"></a>M62 | P · scope mistaken for fixed offset | In one local deployment, the local schedule can still contain two candidates for one appointment. Show a single site in New York is enough. | Synthetic scheduling deployment over the pinned 2025 fold, [TZ]. A fixed-offset/elapsed-only app would have a different contract. | P |
@@ -202,7 +203,7 @@ measurement depends on transcription and the cited source.
 | Evidence | Reproduction and limits |
 | --- | --- |
 | Zone offsets, DST and realized local dates | Verify IANA [tzdata 2025b][tz] SHA-256 `11810413345fc7805017e27ea9fa4885fd74cd61b2911711ad038f5d28d71474`. Compile the named source files using `zic`, then use `TZDIR=… zdump -V -c <first-year>,<exclusive-year> <zone>` for cuts. For M56 use every key in `zone1970.tab` and deduplicate `utcoffset()` at the same UTC instant against the compiled tree. The ledger's counts used glibc `zic` 2.41. Carry before/after totals and the half-open support used for each inverse. Pre-1970 cases refer to the selected release's historical model. [Existing zone reproduction][zone-doc] |
-| Signed saving and zone revisions | [IANA 2026a][tz-2026a] SHA-256 `77b541725937bb53bd92bd484c0b43bec8545e2d3431ee01f04ef8f2203ba2b7` gives Dublin/Lord Howe source rows, with fixture hashes and `zic` recipe in [#5548][dst-pr]. For Lebanon, compare [2023b][tz revisions] SHA-256 `9b78fd264f95611fe987a95721456cd5aac9f55e6915be4a9ca2997bc7ce0e6c` and [2023c][tz-2023c] SHA-256 `3f510b5d1b4ae9bb38e485aa302a776b317fb3637bdb6404c4adf7b6cadd965c`, `NEWS` and `Asia/Beirut` with identical query endpoints. IANA source base/saving and a TZif raw daylight flag are different observations. |
+| Signed saving and zone revisions | [IANA 2026a][tz-2026a] SHA-256 `77b541725937bb53bd92bd484c0b43bec8545e2d3431ee01f04ef8f2203ba2b7` gives Dublin/Lord Howe source rows, with fixture hashes and `zic` recipe in the [daylight saving guide][dst-guide]. For Lebanon, compare [2023b][tz revisions] SHA-256 `9b78fd264f95611fe987a95721456cd5aac9f55e6915be4a9ca2997bc7ce0e6c` and [2023c][tz-2023c] SHA-256 `3f510b5d1b4ae9bb38e485aa302a776b317fb3637bdb6404c4adf7b6cadd965c`, `NEWS` and `Asia/Beirut` with identical query endpoints. IANA source base/saving and a TZif raw daylight flag are different observations. |
 | Leap and scientific data | [Main's support and digests][leaps] pin the leap table through Bulletin C 72 and its exclusive expiry. [Bulletin C 52][iers52] announces the 2016 insertion, SHA-256 `e798dcb63dce37d4411f58a7d47e62f5fc170724eb4fb0dd039324ca2894cab0`. The landed [time-scales guide][scales-guide] identifies the BIPM, GPS and IERS Bulletin B/D sources and Circular T samples. Use a dimensioned rate input for M65/M73 and retain the observational limits of [Chou et al., 2010][nist]. |
 | Calendar and locale | [Calendar (New Style) Act 1750 §1][act] specifies the cutover and year-start change. Its retrieved HTML SHA-256 is `ebe6c947f104c4c72fe67809698d7b14e2967ffcc33c7cd52176e011b78dc5b6`. Read this as a legal label change for its scope. [ICU 76.1 CE calendar source][icu] (SHA-256 `f21c4e43b583d63dd2575111b11397fb00a33d1789970cefbb83b2926dd7a2fe`) gives the 13-month index formula. [CLDR 46][cldr] provides week/weekend, calendar preference and era data (SHA-256 `ba69293f856d02807ee33ec1bad067991c2289f188f67c96ab1d5f25dc96c16d`), with date patterns in the same release's main locale data. |
 | Clock APIs and deployments | [POSIX.1-2024][posix] §4.19 defines the epoch coordinate. Its [clock][posix-clock], [time zone][posix-tz] and [sleep][posix-sleep] functions document settable vs monotonic clocks, resolution, `TZ` and interruption. [Java SE 21][java] supplies fixed and tick clocks, [interruption and timer behavior][java-thread] and a [year-pivot setter][java-pivot]. [RFC 5905][ntp] supplies synchronization observations. For modeling use supplied traces. Historic guest behavior stays attributed to the post. |
@@ -210,7 +211,7 @@ measurement depends on transcription and the cited source.
 
 ## Repository baseline and batch boundaries
 
-Reviewed main at [`00ba106fcd8d03db0d1048f64b7e0f4093df0559`][main].
+Reviewed main at [`50d4cc5a50ca7d582e109700d35016dd6e9a67c7`][main].
 [The datetime architecture][contract] landed in [#5527][architecture-pr].
 The calendar and practical reuse plan below names the landed APIs. The
 practical track also includes Unix integer, civil and Binary64 conversions
@@ -223,10 +224,11 @@ Science-region astronomy contracts.
 | Work | State at baseline and boundary |
 | --- | --- |
 | [#5536 time scales][scales-pr] | On main. `Numeric.TimeScale` adds exact affine TAI ↔ conventional GPS and TT(TAI) maps, a source-labelled UTC window over `UnixClock.Schedule`, and independently supported corrections for GPS system time, TT(BIPM), UT1/DUT1 and UTC(k). GPS zero is 1980-01-06 00:00:00 UTC. UT1 and laboratory values take observations as input. Historical ET and barycentric conversions are separate. [Guide][scales-guide] |
-| [#5548 signed saving][dst-pr] at [`07467bb`][dst-head] | Open. `Numeric.TimeZone.Policy` keeps signed base/saving and equal-total cuts, then projects to `NamedZone`. `Formats.TZif.LocalTypes` exposes the bounded raw type. It uses main's `NamedZone` and TZif, independent of the two database changes. |
+| [#5548 signed saving][dst-pr] | On main. `Numeric.TimeZone.Policy` keeps signed base/saving and equal-total cuts, then projects to `NamedZone`. `Formats.TZif.LocalTypes` exposes the bounded raw type. The landed regression pins Dublin and Lord Howe. [Guide][dst-guide] |
 | [#5528 partial zone queries][db-pr] | On main. `Numeric.TimeZone.Database` consumes supplied named zones and aliases. It retains all fold candidates and traces actual reads, with distinct unknown-key, missing-target, cycle and hop-limit errors. Its agreement laws apply on recorded reads under stated hypotheses. [Guide][db-guide] |
 | [#5534 bounded TZif ingestion][tzif-pr] | On main. `Formats.TZif.Database` yields named zones and direct `Link` aliases from supplied leap-free v2/v3 bytes on the admitted interval. The final explicit transition caps support; the footer is opaque and unspecified local types fail admission. The guide documents the constructor seam to the Numeric database. [Guide][tzif-guide] |
 | [#5540 leap histories][leap-pr] and [#5538 RFC 3339][rfc-pr] | On main. The leap profile adds versioned IERS histories and smooth smears. RFC 3339 parses offset evidence including `-00:00` and applies a supplied leap policy. Its ordinary civil projection has a separate domain. [Leap guide][leap-guide] · [RFC 3339 guide][rfc-guide] |
+| [#5562 datetime institution][logic-datetime-pr] and [#5553 scalar projections][datetime-interop-pr] | On main. The former parameterizes typed zone observations and proves satisfaction under signature inclusion. The latter supplies exact nominal TIMESTAMP and DATE projections for supported formats. [Logic.Datetime.Thms][logic-datetime] · [Formats.DatetimeInterop.Thms][interop-formats] |
 | [#5546 duration profiles][duration-pr], [#5550 Ion][ion-pr] and [#5547 GNSS][gnss-pr] | Open. The duration PR distinguishes fixed, calendar-relative and measured values; its Parquet adapter measures nominal UTC-adjusted ticks. Ion and GNSS own their wire and scientific profiles respectively. Later batches can use the landed APIs when applicable. |
 
 ### Direct reuse from main
@@ -243,19 +245,63 @@ Science-region astronomy contracts.
 Each table row above has one primary batch. Cross-references reuse a fixture
 or an idea rather than making another batch's module an import. A B row
 can keep its existing reference. Cite ledger IDs in each PR and consolidate
-checked references in a later ledger edit so the batch diffs stay disjoint. Suggested paths below are test entry points;
+checked references in a later ledger edit so the batch diffs stay disjoint.
+Suggested paths below are test entry points;
 the listed imports are the proposed direct prerequisites from main, with the `Silmaril.` prefix omitted.
 External evidence is fixture data, never a build-time network dependency.
 
 | PR | Proposed path | Direct dependencies and evidence |
 | --- | --- | --- |
 | C · Calendar labels and cutovers | `tests/numeric/datetime-falsehoods/Calendar.lean` | `Numeric.Gregorian.Month.Thms`, `Numeric.Gregorian.ISODate.Thms`, `Numeric.Julian.Thms`, and `Numeric.DayIndex.ISOWeek.Thms`. Use finite British/Coptic and locale fixtures from the Act, ICU and CLDR. Link the landed Gregorian, Julian, Excel and Azure checks for B rows. |
-| Z · Named-zone relations | `tests/numeric/datetime-falsehoods/Zone.lean` | `Numeric.TimeZone.Thms` for candidates, folds/gaps and comparisons. Transcribe bounded IANA total-offset rows; pass base/saving separately for M59. Use the existing B rows where possible. No database, TZif decoder or political extrapolator is required. |
+| Z · Named-zone relations | `tests/numeric/datetime-falsehoods/Zone.lean` | `Numeric.TimeZone.Thms` for candidates, folds/gaps and comparisons. Transcribe bounded IANA total-offset rows and cite the landed signed-policy checks for M06/M59. No database, TZif decoder or political extrapolator is required. |
 | P · Deployed zone policy and lookup | `tests/numeric/datetime-falsehoods/Policy.lean` | `Numeric.TimeZone.Thms` for explicit contexts and `Numeric.TimeZone.Database.Thms` for M02/M64 snapshot and alias queries. Use finite inputs for releases, location-to-key and holiday policy. Draw inputs from IANA releases, POSIX `TZ`, the US boundary rule and SafeWork SA; report missing inputs explicitly. Use supplied named zones; the TZif adapter is unnecessary for these lookup properties. |
 | H · Host observations and event order | `tests/numeric/datetime-falsehoods/Clock.lean` | Lean core only. Use finite integer clock/event traces, with representability thresholds as hypotheses when needed. POSIX, Java, PostgreSQL and Lamport supply API/ordering semantics. No system time writes or live sleep tests. |
 | E · Duration and interval operations | `tests/numeric/datetime-falsehoods/Duration.lean` | `Numeric.TimeZone.Thms` and `Numeric.UnixClock.Thms`. Use one bounded zone interval and one leap window. Model Appendix E's small day/month example with existing Gregorian definitions and an explicit clipping rule. The landed clock/zone APIs and published inputs suffice while #5546 is open. |
 | S · Time coordinates and physical scales | `tests/numeric/datetime-falsehoods/TimeScale.lean` | `Numeric.UnixClock.Thms` for elapsed/nominal maps and `Numeric.LeapAdjustment.Thms` for M75's published coverage. Link the landed M34 scale fixture. Use small rational-rate traces for M65/M73 with IERS, BIPM and NIST as context. |
-| W · Text, display and storage | `tests/formats/datetime-falsehoods/Wire.lean` | `Formats.ISO8601.Thms`, `Formats.PosixStrftime.Thms` (re-exports the exact UTC text laws), `Formats.RFC3339.Thms`, `Formats.PackedDateTime.Thms`, `Formats.ColumnarTimestamp.Thms`, `Numeric.UnixRepresentation.Thms`, and `Numeric.Timestamp.Thms` for the direct exact-rescale law. Reuse the landed POSIX rendering and compact/packed APIs on their covered domains. Use small profile inputs from RFC 3339, GTFS, XML Schema and ECMAScript. Check the landed F20 via its existing endpoint module. No open codec PR is required. |
+| W · Text, display and storage | `tests/formats/datetime-falsehoods/Wire.lean` | `Formats.ISO8601.Thms`, `Formats.PosixStrftime.Thms` (re-exports the exact UTC text laws), `Formats.RFC3339.Thms`, `Formats.PackedDateTime.Thms`, `Formats.ColumnarTimestamp.Thms`, `Numeric.UnixRepresentation.Thms`, `Numeric.Timestamp.Thms` for the direct exact-rescale law, and `Formats.DatetimeInterop.Thms` for the adjusted Parquet scalar seam. Reuse the landed POSIX rendering and compact/packed APIs on their covered domains. Use small profile inputs from RFC 3339, GTFS, XML Schema and ECMAScript. Check the landed F20 via its existing endpoint module. No open codec PR is required. |
+
+### Named statements and base headers
+
+These are proposed declaration names. Keep fixture-specific statements in the
+batch's Lean entry point. The base headers below supply the reusable laws.
+The bridge may use those headers directly.
+
+| Batch | Proposed statement | Base for the proof |
+| --- | --- | --- |
+| C | `britishCutover_succ_skipsLabels` (M08/M68). For the Act-sourced profile, decode a shared day index and its successor as 1752-09-02 Julian and 1752-09-14 Gregorian. | [Julian.Thms][julian-thms], [Gregorian.Thms][greg-thms] and the stated cutover. |
+| Z | `newYorkFold_hasTwoCandidates` (M69). In the pinned 2025 support, 01:00 local November 2 has exactly the two nominal preimages 05:00 and 06:00 UTC. | [TimeZone.Thms][zone], especially `Rules.mem_candidates_iff`; the [landed zone fixture][zone-tests] already checks this pair. |
+| P | `beirutSnapshots_toLocal_ne` (M02). The same `.toLocal` query at 2023-04-01 00:00 UTC succeeds against both bounded releases and returns wall readings one hour apart. | [TimeZone.Database.Thms][db-thms] and each release's transcribed `NamedZone` rows. |
+| H | `backwardWallStep_decreasesReading` (M33/M36/M78). In the step trace, reference instants increase from 0 to 1 s while readings go from 0 to −1 s. | Lean core and the supplied trace, in `tests/numeric/datetime-falsehoods/Clock.lean`. |
+| E | `newYorkSpringCivilWeek_elapsed` (M37). Two Saturdays at local noon, March 8 and 15, 2025, are 167 nominal hours apart. The elapsed SI difference agrees because the leap offset is equal at the endpoints. | [TimeZone.Thms][zone] and [UnixClock.Thms][unix-thms], using `Schedule.tai_sub_sharp`. |
+| S | `utcLeapHour_elapsed_ne_next` (M74). The final UTC hour of 2016 spans 3601 SI seconds, and the first UTC hour of 2017 spans 3600. Measure the differences on the supported physical axis. | [UnixClock.Thms][unix-thms] and the [IERS fixture][unix-tests]. |
+| W | `offsetTextToParquet_eq_ok_iff` (F30/M50). Given successful parsing of a known-offset text, encoding into a fixed UTC-adjusted Parquet unit yields a given signed payload exactly when the parsed and decoded nominal nanosecond counts agree. | [ISO8601.Thms][iso-thms] and [Formats.DatetimeInterop.Thms][interop-formats], whose `encode_eq_ok_iff` is the shared adjusted Parquet law. The [landed scalar example][offset-example] checks the known-offset composition using [ColumnarTimestamp.Thms][columnar-thms]. |
+
+### Optional downstream Institution example
+
+Use `examples/datetime-falsehoods/Institution.lean` as a leaf with direct
+imports of `Silmaril.Logic.Datetime.Thms` and `Silmaril.Numeric.TimeZone.Thms`.
+The first slice can use the landed rule APIs and a bounded fixture directly,
+independently of the seven follow-up PRs. The other batches retain their
+existing region dependencies.
+[Datetime institution boundary][institution-boundary] · [Logic.Datetime.Thms][logic-datetime]
+
+For M69, adapt a checked `TimeZone.Rules` to `Logic.Datetime.ZoneSemantics`.
+Use nominal instant ticks and wall ticks as the coordinates. Define `localAt`
+from the partial rule projection, with instant coverage from its support.
+Propose `zoneSemantics_candidates_eq` to identify the institution's candidate
+set with membership in `Rules.candidates`, using `Rules.mem_candidates_iff`.
+Set `localComplete` only where the adapter can justify that the supplied
+rules cover the full reference fiber.
+
+Name the first exercise `newYorkFold_satisfiesCandidatesEq`. The installed
+New York zone satisfies the two-candidate observation from the Z row above.
+With completeness at that reading, both instants may resolve and neither
+singleton satisfies `MustResolve`. Reuse `Logic.Datetime.satisfaction` for
+the two-way law under an inclusion that keeps the New York key. Reflection
+of entailment for an entire room would require a separate model-expansion
+argument. The wire batch's scalar denotation law remains available for a
+later display or storage example.
+[Landed zone fixture][zone-tests] · [Room and Corridor][room]
 
 The proposed files are leaf checks. If a later batch generalizes them into a
 library contribution, pure semantics use `Silmaril/Numeric/<Topic>/Defs.lean`
@@ -280,11 +326,18 @@ they do not record a fresh build in this inventory.
 [edit10]: https://x.com/RohanSJ/status/216936268217597952
 [edit17]: https://x.com/RohanSJ/status/216937608138342400
 [sunset]: https://news.ycombinator.com/item?id=4130904
-[main]: https://github.com/hiloopai/silmaril-lean/tree/00ba106fcd8d03db0d1048f64b7e0f4093df0559
+[main]: https://github.com/hiloopai/silmaril-lean/tree/50d4cc5a50ca7d582e109700d35016dd6e9a67c7
 [contract]: datetime-architecture.md
+[institution-boundary]: datetime-architecture.md#institution-boundary
+[room]: ../../Silmaril/Logic/Institution/Room.lean
+[logic-datetime]: ../../Silmaril/Logic/Datetime/Thms.lean
+[logic-datetime-pr]: https://github.com/hiloopai/silmaril-lean/pull/5562
+[interop-formats]: ../../Silmaril/Formats/DatetimeInterop/Thms.lean
+[datetime-interop-pr]: https://github.com/hiloopai/silmaril-lean/pull/5553
 [agents]: ../../AGENTS.md
 [regions]: ../../regions.toml
 [greg]: ../../Silmaril/Numeric/Gregorian/Defs.lean
+[greg-thms]: ../../Silmaril/Numeric/Gregorian/Thms.lean
 [greg-tests]: ../../Silmaril/Numeric/Gregorian/Tests.lean
 [month]: ../../Silmaril/Numeric/Gregorian/Month/Thms.lean
 [iso-week]: ../../Silmaril/Numeric/Gregorian/ISODate/Thms.lean
@@ -297,6 +350,7 @@ they do not record a fresh build in this inventory.
 [excel-tests]: ../../Silmaril/Numeric/HistoricalLeapYear/Tests.lean
 [leaps]: unix-clock.md#signed-leap-schedule-and-published-support
 [unix-tests]: ../../Silmaril/Numeric/UnixClock/Tests.lean
+[unix-thms]: ../../Silmaril/Numeric/UnixClock/Thms.lean
 [zone]: ../../Silmaril/Numeric/TimeZone/Thms.lean
 [zone-tests]: ../../Silmaril/Numeric/TimeZone/Tests.lean
 [zone-doc]: time-zone-rules.md
@@ -308,8 +362,11 @@ they do not record a fresh build in this inventory.
 [packed-thms]: ../../Silmaril/Formats/PackedDateTime/Thms.lean
 [packed-tests]: ../../Silmaril/Formats/PackedDateTime/Tests.lean
 [iso-text]: iso8601-calendar-profile.md
+[iso-thms]: ../../Silmaril/Formats/ISO8601/Thms.lean
 [utc-text]: ../../Silmaril/Formats/ISO8601/UTCText/Thms.lean
 [columnar]: columnar-timestamp.md
+[columnar-thms]: ../../Silmaril/Formats/ColumnarTimestamp/Thms.lean
+[offset-example]: ../../Silmaril/Formats/Parquet/Timestamp/Examples.lean
 [architecture-pr]: https://github.com/hiloopai/silmaril-lean/pull/5527
 [julian-pr]: https://github.com/hiloopai/silmaril-lean/pull/5531
 [excel-pr]: https://github.com/hiloopai/silmaril-lean/pull/5537
@@ -321,9 +378,11 @@ they do not record a fresh build in this inventory.
 [scales-guide]: time-scales.md
 [scale-tests]: ../../Silmaril/Numeric/TimeScale/Tests.lean
 [dst-pr]: https://github.com/hiloopai/silmaril-lean/pull/5548
-[dst-head]: https://github.com/hiloopai/silmaril-lean/blob/07467bb082f50021365be08667c7be076ce99528/docs/projects/daylight-saving.md
+[dst-guide]: daylight-saving.md
+[dst-tests]: ../../tests/numeric/daylight-saving/Regression.lean
 [db-pr]: https://github.com/hiloopai/silmaril-lean/pull/5528
 [db-guide]: time-zone-database.md
+[db-thms]: ../../Silmaril/Numeric/TimeZone/Database/Thms.lean
 [tzif-pr]: https://github.com/hiloopai/silmaril-lean/pull/5534
 [tzif-guide]: tzif-database.md
 [leap-pr]: https://github.com/hiloopai/silmaril-lean/pull/5540
