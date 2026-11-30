@@ -3,6 +3,8 @@ module
 public import Silmaril.Logic.Milawa.Level2.Dag.Defs
 public import Silmaril.Logic.Milawa.Staged.Defs
 import Silmaril.Logic.Milawa.Indexed.Thms
+import Silmaril.Logic.Milawa.Level2.Recipe.Thms
+import Std.Data.HashMap.Lemmas
 
 public section
 
@@ -74,6 +76,30 @@ private theorem node_derivable {ctx : Context} {node : DagNode} {premises : List
     | some bindings =>
       exact recipe_derivable rule.recipe valid (by simpa [DagNode.check, matched, checkRule] using accepted)
 
+private theorem wellFormed_of_derivable {ctx : Context} {f : Formula}
+    (valid : BaselineDerivable ctx f) : f.wellFormed (listArity ctx.arities) = true := by
+  obtain ⟨proof, checked, rfl⟩ := valid
+  cases proof with
+  | node method result premises extras =>
+    simp only [Appeal.check, checkStep, checkStepWithArity, Bool.and_eq_true] at checked
+    exact checked.1.1
+
+private theorem composed_derivable {ctx : Context} {node : DagNode} {premises : List Formula}
+    (valid : ConclusionsDerivable ctx premises)
+    (accepted : node.checkComposed ctx (listArity ctx.arities) premises = true) :
+    BaselineDerivable ctx node.conclusion := by
+  cases certified : certifiedRuleFor node.method with
+  | none => exact node_derivable valid (by simpa [DagNode.checkComposed, certified] using accepted)
+  | some recipe =>
+    simp only [DagNode.checkComposed, certified] at accepted
+    cases matchStep : recipe.val.matchStepWithArity (listArity ctx.arities)
+        node.conclusion premises node.extras with
+    | none => simp [matchStep] at accepted
+    | some bindings =>
+      have wf : premises.all (Formula.wellFormed (listArity ctx.arities)) = true :=
+        List.all_eq_true.mpr fun f mem => wellFormed_of_derivable (valid f mem)
+      exact recipe_derivable recipe.val.recipe valid (Level2.certified_recipe recipe.property matchStep wf)
+
 private theorem lookup_derivable {ctx : Context} {prior : Array Formula}
     (valid : ConclusionsDerivable ctx prior.toList) {indices : List Nat} {formulas : List Formula}
     (lookup : indices.mapM (fun i => prior[i]?) = some formulas) :
@@ -102,13 +128,55 @@ private theorem push_derivable {ctx : Context} {prior : Array Formula} {node : D
     simp only [Array.toList_push, List.mem_append, List.mem_singleton] at mem
     rcases mem with mem | rfl
     · exact valid f mem
-    · exact node_derivable (lookup_derivable valid lookup) accepted
+    · exact composed_derivable (lookup_derivable valid lookup) accepted
   · contradiction
 
-private theorem fold_derivable {ctx : Context} {nodes : List DagNode} {prior next : Array Formula}
-    (valid : ConclusionsDerivable ctx prior.toList)
-    (folded : nodes.foldlM (Dag.checkNode ctx (listArity ctx.arities)) prior = some next) :
-    ConclusionsDerivable ctx next.toList := by
+private theorem cached_fact_checked {ctx : Context} {arity : String → Nat → Bool}
+    {facts next : CheckedFacts ctx arity} {key : FactKey}
+    (h : facts.ensure key = some next) : key.check ctx arity = true := by
+  unfold CheckedFacts.ensure at h
+  split at h
+  · rename_i receipt _
+    exact receipt.down
+  · split at h
+    · assumption
+    · contradiction
+
+private theorem fact_derivable {ctx : Context} {node : DagNode} {key : FactKey}
+    (isFact : node.factKey = some key) (checked : key.check ctx (listArity ctx.arities) = true) :
+    BaselineDerivable ctx node.conclusion := by
+  fun_cases DagNode.factKey node <;> simp [DagNode.factKey] at isFact
+  all_goals
+    subst key
+    exact step_derivable (by simpa [FactKey.check, FactKind.method, checkStep] using checked)
+      (by simp [ConclusionsDerivable])
+
+private theorem push_cached_derivable {ctx : Context}
+    {prior next : Dag.Checked ctx (listArity ctx.arities)} {node : DagNode}
+    (valid : ConclusionsDerivable ctx prior.formulas.toList)
+    (step : Dag.checkCachedNode ctx (listArity ctx.arities) prior node = some next) :
+    ConclusionsDerivable ctx next.formulas.toList := by
+  cases kind : node.factKey with
+  | none =>
+    simp only [Dag.checkCachedNode, kind, bind, Option.bind_eq_some_iff, pure,
+      Option.some.injEq] at step
+    obtain ⟨fs, passed, rfl⟩ := step
+    exact push_derivable valid passed
+  | some key =>
+    simp only [Dag.checkCachedNode, kind, bind, Option.bind_eq_some_iff, pure,
+      Option.some.injEq] at step
+    obtain ⟨facts, passed, rfl⟩ := step
+    intro f mem
+    simp only [Array.toList_push, List.mem_append, List.mem_singleton] at mem
+    rcases mem with mem | rfl
+    · exact valid f mem
+    · exact fact_derivable kind (cached_fact_checked passed)
+
+private theorem fold_derivable {ctx : Context} {nodes : List DagNode}
+    {prior next : Dag.Checked ctx (listArity ctx.arities)}
+    (valid : ConclusionsDerivable ctx prior.formulas.toList)
+    (folded : nodes.foldlM (Dag.checkCachedNode ctx (listArity ctx.arities)) prior = some next) :
+    ConclusionsDerivable ctx next.formulas.toList := by
   induction nodes generalizing prior with
   | nil => cases folded; exact valid
   | cons node nodes ih =>
@@ -116,12 +184,13 @@ private theorem fold_derivable {ctx : Context} {nodes : List DagNode} {prior nex
     split at folded
     · contradiction
     · rename_i next step
-      exact ih (push_derivable valid step) folded
+      exact ih (push_cached_derivable valid step) folded
 
 theorem dag_derivable {ctx : Context} {dag : Dag} {formulas : List Formula}
     (accepted : dag.check ctx = some formulas) :
     ∀ f ∈ formulas, BaselineDerivable ctx f := by
-  simp only [Dag.check, indexedArity_eq, bind, Option.bind] at accepted
+  rw [Dag.check, indexedArity_eq] at accepted
+  simp only [Dag.checkWithArity, bind, Option.bind] at accepted
   split at accepted
   · contradiction
   · rename_i prior folded
