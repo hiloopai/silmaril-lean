@@ -1,0 +1,237 @@
+module
+
+public import Silmaril.Formats.Arrow.BodyCompression.Defs
+import Silmaril.Formats.Arrow.Body.Thms
+import Silmaril.Formats.Arrow.Layout.Thms
+import Silmaril.Formats.Compression.Zstd.CheckedFrame.Huffman.Thms
+import Silmaril.Prelude.Bytes.Thms
+
+public section
+
+namespace Silmaril.Proofs.Formats.Arrow.BodyCompression
+
+open Silmaril.Formats.Arrow
+open Silmaril.Formats.Arrow.BodyCompression
+open Silmaril.Formats.Arrow.BodyCompression.Internal
+open Silmaril.Formats.Compression.Zstd.CheckedFrame
+
+private theorem bind_ok {ε α β : Type} {x : Except ε α} {f : α → Except ε β} {b : β}
+    (success : (x >>= f) = .ok b) : ∃ a, x = .ok a ∧ f a = .ok b := by
+  cases x <;> simp_all [Bind.bind, Except.bind]
+
+private theorem mapError_ok {ε δ α : Type} {x : Except ε α} {f : ε → δ} {a : α}
+    (success : x.mapError f = .ok a) : x = .ok a := by
+  cases x <;> simp_all [Except.mapError]
+
+private theorem planBuffer_sound {body : KBytes} {wire : Buffer} {plan : BufferPlan}
+    (success : planBuffer body wire = .ok plan) :
+    plan.wire = wire ∧ EncodingWire body wire plan.encoding := by
+  by_cases zero : wire.length = 0
+  · simp [planBuffer, zero] at success
+    subst plan
+    exact ⟨rfl, zero⟩
+  by_cases short : wire.length < 8
+  · simp [planBuffer, zero, short] at success
+  have enough := Nat.le_of_not_gt short
+  cases read : body.readLE wire.offset 8 with
+  | none => simp [planBuffer, zero, short, read] at success
+  | some word =>
+    by_cases literal : word = 2^64 - 1
+    · simp [planBuffer, zero, short, read, literal] at success
+      subst plan
+      exact ⟨rfl, enough, literal ▸ read⟩
+    by_cases negative : word ≥ 2^63
+    · simp [planBuffer, zero, short, read, literal, negative] at success
+    simp [planBuffer, zero, short, read, literal, negative] at success
+    subst plan
+    exact ⟨rfl, enough, Nat.lt_of_not_ge negative, read⟩
+
+private theorem planBuffers_sound {body : KBytes} {wires : List Buffer}
+    {plans : List BufferPlan} {index : Nat} (success : planBuffers body index wires = .ok plans) :
+    plans.map BufferPlan.wire = wires ∧
+      ∀ plan ∈ plans, EncodingWire body plan.wire plan.encoding := by
+  induction wires generalizing plans index with
+  | nil => cases success; simp
+  | cons wire rest ih =>
+    rw [planBuffers] at success
+    obtain ⟨head, headOk, success⟩ := bind_ok success
+    obtain ⟨tail, tailOk, success⟩ := bind_ok success
+    cases success
+    obtain ⟨wireEq, encoding⟩ := planBuffer_sound (mapError_ok headOk)
+    obtain ⟨wiresEq, encodings⟩ := ih tailOk
+    refine ⟨by simp [wireEq, wiresEq], ?_⟩
+    intro plan member
+    rcases List.mem_cons.mp member with rfl | member
+    · exact wireEq ▸ encoding
+    · exact encodings plan member
+
+private theorem pack_sound (bytes : List UInt8) :
+    (pack bytes).wf = true ∧ (pack bytes).toList = bytes := by
+  rw [pack]
+  split
+  · exact ⟨rfl, KBytes.unpack_leVal bytes⟩
+  · have hl : (bytes.take (bytes.length / 2)).length < bytes.length := by
+      simp [List.length_take]; omega
+    have hr : (bytes.drop (bytes.length / 2)).length < bytes.length := by
+      simp [List.length_drop]; omega
+    obtain ⟨wfL, listL⟩ := pack_sound (bytes.take (bytes.length / 2))
+    obtain ⟨wfR, listR⟩ := pack_sound (bytes.drop (bytes.length / 2))
+    exact ⟨KBytes.wf_append wfL wfR, by rw [KBytes.toList_append, listL, listR, List.take_append_drop]⟩
+termination_by bytes.length
+
+private theorem expandBuffer_sound {limits : BodyCompression.Limits} {body : KBytes}
+    {plan : BufferPlan} {buffer : ExpandedBuffer} (source : body.wf = true)
+    (extent : plan.wire.offset + plan.wire.length ≤ body.len)
+    (encoding : EncodingWire body plan.wire plan.encoding)
+    (success : expandBuffer limits body plan = .ok buffer) :
+    buffer.plan = plan ∧ BufferWire limits body buffer := by
+  obtain ⟨wire, mode⟩ := plan
+  cases mode with
+  | empty =>
+    simp [expandBuffer] at success
+    subst buffer
+    exact ⟨rfl, encoding, rfl, rfl, rfl⟩
+  | literal =>
+    simp [expandBuffer] at success
+    subst buffer
+    have enough : 8 ≤ wire.length := encoding.1
+    have bound : wire.offset + 8 + (wire.length - 8) ≤ body.len := by
+      change wire.offset + wire.length ≤ body.len at extent
+      omega
+    exact ⟨rfl, encoding, KBytes.wf_slice _ _ _ source bound, KBytes.len_slice _ _ _,
+      KBytes.toList_slice _ _ _ source bound⟩
+  | zstd declared =>
+    have enough : 8 ≤ wire.length := encoding.1
+    have bound : wire.offset + 8 + (wire.length - 8) ≤ body.len := by
+      change wire.offset + wire.length ≤ body.len at extent
+      omega
+    simp only [expandBuffer] at success
+    obtain ⟨bytes, decodeOk, success⟩ := bind_ok success
+    split at success
+    · rename_i lengthEq
+      cases success
+      obtain ⟨wf, exactBytes⟩ := pack_sound bytes
+      obtain ⟨header, frame, _, _, window⟩ := Huffman.decode_sound (mapError_ok decodeOk)
+      rw [payload, KBytes.len_slice, KBytes.toList_slice _ _ _ source bound] at frame
+      refine ⟨rfl, encoding, wf, ?_, header, ?_, window⟩
+      · rw [← KBytes.length_toList _ wf, exactBytes]
+        exact lengthEq
+      · simpa only [exactBytes] using frame
+    · contradiction
+
+private theorem expandBuffers_sound {limits : BodyCompression.Limits} {body : KBytes}
+    {plans : List BufferPlan} {buffers : List ExpandedBuffer} {index : Nat}
+    (source : body.wf = true)
+    (valid : ∀ plan ∈ plans, plan.wire.offset + plan.wire.length ≤ body.len ∧
+      EncodingWire body plan.wire plan.encoding)
+    (success : expandBuffers limits body index plans = .ok buffers) :
+    buffers.map ExpandedBuffer.plan = plans ∧ ∀ buffer ∈ buffers, BufferWire limits body buffer := by
+  induction plans generalizing buffers index with
+  | nil => cases success; simp
+  | cons plan rest ih =>
+    rw [expandBuffers] at success
+    obtain ⟨head, headOk, success⟩ := bind_ok success
+    obtain ⟨tail, tailOk, success⟩ := bind_ok success
+    cases success
+    obtain ⟨extent, encoding⟩ := valid plan (by simp)
+    obtain ⟨planEq, headWire⟩ := expandBuffer_sound source extent encoding (mapError_ok headOk)
+    obtain ⟨plansEq, tailWire⟩ := ih (fun p hp => valid p (List.mem_cons_of_mem _ hp)) tailOk
+    refine ⟨by simp [planEq, plansEq], ?_⟩
+    intro buffer member
+    rcases List.mem_cons.mp member with rfl | member
+    · exact headWire
+    · exact tailWire buffer member
+
+private theorem readColumns_sound {fields : List Field} {nodes : List FieldNode}
+    {buffers : List ExpandedBuffer} {columns : List Column} {index : Nat}
+    (success : readColumns index fields nodes buffers = .ok columns) :
+    ColumnsWire fields nodes buffers columns := by
+  induction fields generalizing index nodes buffers columns with
+  | nil => cases nodes <;> cases buffers <;> simp_all [readColumns, ColumnsWire]
+  | cons field fields ih =>
+    cases nodes with
+    | nil => simp [readColumns] at success
+    | cons node nodes =>
+      rw [readColumns] at success
+      cases next : nextColumn field.type buffers with
+      | none => simp [next] at success
+      | some pair =>
+        obtain ⟨physical, rest⟩ := pair
+        rw [next] at success
+        obtain ⟨column, columnOk, success⟩ := bind_ok success
+        obtain ⟨tail, tailOk, success⟩ := bind_ok success
+        cases success
+        exact ⟨physical, rest, next, (Body.readColumn_iff ..).mp (mapError_ok columnOk), ih tailOk⟩
+
+theorem readBatch_sound {limits : BodyCompression.Limits} {schema record body : KBytes} {observed : Observed}
+    (success : BodyCompression.readBatch limits schema record body = .ok observed) :
+    BatchWire limits schema record body observed := by
+  unfold BodyCompression.readBatch at success
+  obtain ⟨fields, schemaOk, success⟩ := bind_ok success
+  obtain ⟨metadata, metadataOk, success⟩ := bind_ok success
+  obtain ⟨bodyCheck, bodyOk, success⟩ := bind_ok success
+  obtain ⟨frame, layoutOk, success⟩ := bind_ok success
+  obtain ⟨budget, budgetOk, success⟩ := bind_ok success
+  obtain ⟨plans, plansOk, success⟩ := bind_ok success
+  obtain ⟨expansionCheck, expansionOk, success⟩ := bind_ok success
+  obtain ⟨buffers, buffersOk, success⟩ := bind_ok success
+  obtain ⟨columns, columnsOk, success⟩ := bind_ok success
+  cases success
+  cases budget
+  cases bodyCheck
+  cases expansionCheck
+  have bodyValid := mapError_ok bodyOk
+  have ⟨source, extent, align, cap⟩ : body.wf = true ∧ metadata.bodyLength = body.len ∧
+      body.len % 8 = 0 ∧ body.len ≤ limits.observation.ipc.bodyBytes := by
+    unfold checkBody at bodyValid
+    split at bodyValid
+    · contradiction
+    split at bodyValid
+    · contradiction
+    split at bodyValid
+    · contradiction
+    split at bodyValid
+    · contradiction
+    simp_all
+  have layout := (validateBatch_iff fields metadata.batch body).mp ⟨frame, mapError_ok layoutOk⟩
+  obtain ⟨wireOrder, encodings⟩ := planBuffers_sound plansOk
+  have admissible (plan : BufferPlan) (member : plan ∈ plans) :
+      plan.wire.offset + plan.wire.length ≤ body.len ∧ EncodingWire body plan.wire plan.encoding := by
+    have onWire : plan.wire ∈ metadata.batch.buffers := wireOrder ▸ List.mem_map_of_mem member
+    exact ⟨(layout.2.2.2.mem_fits onWire).2.2, encodings plan member⟩
+  obtain ⟨planOrder, exactBuffers⟩ := expandBuffers_sound source admissible buffersOk
+  have order : buffers.map (·.plan.wire) = metadata.batch.buffers := by
+    rw [← wireOrder, ← planOrder, List.map_map]
+    rfl
+  have actual : buffers.map (·.bytes.len) = plans.map BufferPlan.expandedLength := by
+    rw [← planOrder, List.map_map]
+    apply List.map_congr_left
+    intro buffer member
+    exact (exactBuffers buffer member).2.2.1
+  have aggregate : (plans.map BufferPlan.expandedLength).sum ≤ limits.expandedBytes := by
+    apply Nat.le_of_not_gt
+    intro exceeded
+    simp [checkExpansion, exceeded] at expansionOk
+  exact ⟨mapError_ok schemaOk, mapError_ok metadataOk, source, extent, align, cap,
+    layout, mapError_ok budgetOk, order, exactBuffers,
+    by rwa [actual], readColumns_sound columnsOk⟩
+
+theorem buffer_at {limits : BodyCompression.Limits} {schema record body : KBytes}
+    {observed : Observed} (batch : BatchWire limits schema record body observed)
+    {index : Nat} {wire : Buffer} (atIndex : observed.metadata.batch.buffers[index]? = some wire) :
+    ∃ buffer, observed.buffers[index]? = some buffer ∧ buffer.plan.wire = wire ∧
+      BufferWire limits body buffer ∧
+      let raw := body.slice wire.offset wire.length
+      raw.len = wire.length ∧ raw.toList = (body.toList.drop wire.offset).take wire.length := by
+  have position := congrArg (fun (descriptors : List Buffer) => descriptors[index]?) batch.descriptorsExact
+  rw [atIndex, List.getElem?_map] at position
+  cases found : observed.buffers[index]? with
+  | none => simp [found] at position
+  | some buffer =>
+    have wireEq : buffer.plan.wire = wire := by simpa [found] using position
+    have member := List.mem_of_getElem? found
+    let frame : BatchFrame observed.fields := ⟨observed.metadata.batch, body, batch.layout⟩
+    exact ⟨buffer, rfl, wireEq, batch.exact buffer member,
+      frame.buffer_exact batch.bodySource (List.mem_of_getElem? atIndex)⟩
+
+end Silmaril.Proofs.Formats.Arrow.BodyCompression
