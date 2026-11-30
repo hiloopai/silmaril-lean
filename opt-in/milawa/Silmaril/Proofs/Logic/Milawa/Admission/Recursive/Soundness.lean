@@ -147,7 +147,7 @@ theorem realizes (model : state.ValidModel prior) (fresh : event.freshSignature 
   change after event.name input = event.body.eval after env
   have self (values : List Object) (len : values.length = event.formals.length) :
       after event.name values = run event prior body wf values := by
-    simp [after, DefineEvent.assign, len]
+    simp [after, DefineEvent.assign, assignSignature, len]
   let bounded := fun child =>
     if decreases event prior child input then run event prior body wf child else .nil
   let approx := event.assign bounded prior
@@ -174,6 +174,6 @@ theorem realizes (model : state.ValidModel prior) (fresh : event.freshSignature 
     exact smaller
   change approx event.name values = after event.name values
   rw [self values len]
-  simp [approx, DefineEvent.assign, len, bounded, smallerInPrior]
+  simp [approx, DefineEvent.assign, assignSignature, len, bounded, smallerInPrior]
 
 end Silmaril.Milawa.Admission.Recursive.Proofs

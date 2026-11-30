@@ -244,11 +244,9 @@ execution or error correspondence theorem. [Standalone object guard][object-guar
 [Standalone equations][standalone-ord]
 
 Later events also need interpretation extensions. The [DEFINE model extension](#conservative-define-extensions)
-covers fresh nonrecursive functions and a guarded recursive fragment. A fresh SKOLEM
-still needs a choice function selecting a non-`NIL` result whenever the body has
-such a witness. Its body and prior premises must remain invariant under extension.
-The source runtime witness stub signals an error. [DEFINE][define-event] ·
-[Termination obligations][termination] · [SKOLEM][skolem-event]
+covers fresh nonrecursive functions and a guarded recursive fragment.
+[The SKOLEM model extension](#conservative-skolem-extension) handles a fresh witness
+by classical choice in the proof. [DEFINE][define-event] · [SKOLEM][skolem-event]
 
 ## Sequential Level 1 admission
 
@@ -299,7 +297,7 @@ prefix. The report identifies the first blocked event and its command and proof 
 when those records are available. SWITCH belongs to the separate transition work.
 [Reconstruction and byte inventory][construction] · [Inline export][export]
 
-Successful reconstructed replay reports the checked VERIFY and termination appeal roots,
+Successful reconstructed admission reports the checked VERIFY and termination appeal roots,
 the final table sizes, and two SHA-256 fingerprints. `milawa-level1-state-v1` hashes
 compact UTF-8 JSON arrays with one LF after each row. Its header records the two enabled
 rule flags. The subsequent rows record the arity table, axioms, theorems and protected
@@ -473,10 +471,31 @@ The 3,309 exact proof files total 1,182,509,893 bytes. The run includes
 `LOGIC.FLAG-TERM-VARS` at 1915, `LOGIC.FLAG-TERMP` at 1929 and
 `LOGIC.FLAG-PROOFP` at 3276.
 
+## Conservative SKOLEM extension
+
+`SkolemEvent.admit_conservative` starts from the actual executable admission result
+and a model of the prior state. The executable freshness guard requires a new
+logical name absent from the old axiom and theorem tables and from the base and
+ordinal signatures. Any preinstalled runtime key must be identical to the source
+key. The admitted body checks in the old arity table, which proves that changing
+the new signature leaves the body invariant. The proof preserves the old formulas
+at every valuation, installs exactly the declared arity, and validates the exact
+guarded clause inserted by admission. Every other call keeps its value, including
+other arities of the same name. [SKOLEM admission][skolem-event] ·
+[Conservativity theorem][skolem-thms]
+
+For each argument tuple the proof chooses a satisfying object if the old
+interpreted body has one. Otherwise it retains the prior function value at
+that tuple. The new assignment makes the admitted witness body non-NIL whenever
+some object would. The Lean driver pairs the admission state with a proof of
+`State.HasModel`, which existentially quantifies a valid interpretation. Erasure
+removes the proof and the classically chosen function from the executable. The
+runtime checks the original DEFINE, VERIFY and ordered termination appeals,
+including after a SKOLEM. The source error stub serves as protected metadata.
+[Proof model][skolem-defs] · [Conservativity theorem][skolem-thms]
+
 ### The source witness at event 3310
 
-The modeled replay stopped at event 3310 after checking the source command's
-admission guards. The model profile has no witness assignment at that event.
 The original command declares `LOGIC.PROVABLE-WITNESS(X, AXIOMS, THMS, ATBL)`
 with bound variable `PROOF`. Its body is the conjunction
 
@@ -491,18 +510,17 @@ non-NIL, the result must make the same body non-NIL. The constraint is vacuous
 for tuples with no witness. The original 160-byte command, including its
 newline, hashes to
 `db5efac14f6d497c22d77e22999e2a70601231adf603a6e471f651306fe69314`
-and carries no proof list. [Source %defchoose][provable-witness-source] ·
+and carries no proof list. An executable witness selector would require a
+separate total construction. [Source %defchoose][provable-witness-source] ·
 [SKOLEM admission][skolem-event]
 
-A logical extension can choose a satisfying object by classical choice when
-one exists, and use NIL for other inputs. The next proof must establish that the
-witness body and the prior theories are invariant under adding the fresh
-signature, then prove `SkolemEvent.Realizes` for that choice. A logical replay can carry
-model existence and erase the assignment from executable code. An executable
-interpretation would need a separate total selector. The reference
-runtime supplies an erroring stub. Searching finite proof objects alone
-provides no stopping bound for inputs with no witness.
-[Source %defchoose][provable-witness-source] · [SKOLEM admission][skolem-event]
+The modeled reconstruction reached event 3310 from the pinned seed after
+checking all 3,309 preceding records and their 1,182,509,893 proof bytes. It
+then admitted DEFINE `LOGIC.PROVABLEP` at 3311 and checked the original
+witness-dependent VERIFYs, including
+`FORCING-LOGIC.APPEALP-OF-LOGIC.PROVABLE-WITNESS` at 3315. The checkpoint
+sampler observed event 3315 at 1,648.90 seconds of native elapsed time.
+[Reconstruction inputs][construction]
 
 ## Bootstrap coverage
 
@@ -590,18 +608,20 @@ python3 -I tools/milawa/replay.py --model-prefix 78 --kernel /path/to/milawa2.ls
 printf '%s\n' '(DEFINE LEN (X) (IF (CONSP X) (+ 1 (LEN (CDR X))) 0) (RANK X) NIL "Proofs/utilities/admit-len.proofs")' | sha256sum
 ```
 
-Check the recursive profile with the pinned reconstruction. The wrapper
+Check the modeled profile with the pinned reconstruction. The wrapper
 verifies the source, manifest, stage indexes and each staged proof.
-The command below reaches the SKOLEM model boundary and reports it with exit status 1.
-The modeled driver starts from the proved seed and opens each proof in a fresh
-label scope.
+The modeled driver starts from the proved seed, opens each proof in a fresh
+label scope, and flushes a checkpoint after each accepted record.
+The command targets the fidelity VERIFY at 4,611 with a 60-minute wall cap.
+A timeout leaves the completed prefix in the log.
 
 ```sh
 lake --no-cache --no-ansi --fail-fast build --wfail SilmarilMilawa milawa-model-prefix milawa-admission
 lake --no-cache env lean -DautoImplicit=false -DwarningAsError=true tests/milawa/RecursiveDefine.lean
-python3 -I tools/milawa/replay.py --model-reconstruction \
+lake --no-cache env lean -DautoImplicit=false -DwarningAsError=true tests/milawa/SkolemModel.lean
+timeout --signal=TERM --kill-after=15s 60m python3 -I tools/milawa/replay.py --model-reconstruction \
   --kernel /path/to/milawa2.lsp --manifest /path/to/reference.tsv \
-  --reconstructed /path/to/books/projects/milawa --through 3310
+  --reconstructed /path/to/books/projects/milawa --through 4611
 ```
 
 Check sequential admission with either of the two opt-in inputs. The second command
@@ -729,6 +749,8 @@ imports the core definitions and Common Lisp reader.
 [recursive-defs]: ../../opt-in/milawa/Silmaril/Logic/Milawa/Admission/Recursive/Defs.lean
 [recursive-thms]: ../../opt-in/milawa/Silmaril/Logic/Milawa/Admission/Recursive/Thms.lean
 [prefixp-badguy-source]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/ACL2/utilities/utilities.lisp#L2055-L2066
+[skolem-defs]: ../../opt-in/milawa/Silmaril/Logic/Milawa/Admission/Skolem/Defs.lean
+[skolem-thms]: ../../opt-in/milawa/Silmaril/Logic/Milawa/Admission/Skolem/Thms.lean
 [provable-witness-source]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/ACL2/bootstrap/logic/proofp-3-provablep.lisp#L37-L40
 [term-vars-source]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/ACL2/logic/terms.lisp#L218-L238
 [memberp-source]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/ACL2/utilities/utilities.lisp#L414-L425

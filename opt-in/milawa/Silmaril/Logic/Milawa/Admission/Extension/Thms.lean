@@ -43,6 +43,13 @@ theorem DefineEvent.admit_fresh_nonrecursive {event : DefineEvent} {state next :
   let ⟨arities, realizes, valid⟩ := Proofs.fresh_sound model fresh accepted
   ⟨arities, realizes, Proofs.define_admit_equation_valid realizes accepted, valid⟩
 
+/-- An admitted duplicate equation retains the original model. -/
+theorem DefineEvent.admit_duplicate_model {event : DefineEvent} {state next : State}
+    {interpret : Interpretation} (model : state.ValidModel interpret)
+    (present : event.equation ∈ state.context.axioms)
+    (accepted : event.admit state = .ok next) : next.ValidModel interpret :=
+  ⟨Proofs.define_admit_duplicate model.1 present accepted, model.2⟩
+
 /-- The modeled replay step uses the actual admission checker to form its next state. -/
 theorem Event.admitNonrecursive_sound {event : Event} {state next : State}
     {prior updated : Interpretation} (model : state.ValidModel prior)

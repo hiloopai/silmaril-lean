@@ -108,7 +108,8 @@ private theorem define_checked {state next : State} {event : DefineEvent}
 private theorem skolem_checked {state next : State} {event : SkolemEvent}
     (checked : event.check state = .ok next) :
     state.prepare event.name event.formals (.function event.formals event.runtimeBody) = .ok next ∧
-      closedOver (event.bound :: event.formals) event.body = true := by
+      closedOver (event.bound :: event.formals) event.body = true ∧
+      event.body.wellFormed (arity state.context) = true := by
   unfold SkolemEvent.check at checked
   cases body : translateTerm event.rawBody with
   | error => simp [body, Bind.bind, Except.bind] at checked
@@ -123,7 +124,8 @@ private theorem skolem_checked {state next : State} {event : SkolemEvent}
         · rename_i closed
           split at checked
           · contradiction
-          · exact ⟨checked, by simpa using closed⟩
+          · rename_i formed
+            exact ⟨checked, by simpa using closed, by simpa using formed⟩
 
 theorem define_obligations_valid {event : DefineEvent} {state next : State}
     {interpret : Interpretation}
@@ -171,6 +173,18 @@ theorem define_admit_equation_valid {event : DefineEvent} {state next : State}
   | error => simp [checked, Bind.bind, Except.bind] at accepted
   | ok _ => exact equation_valid (define_checked checked).2.1 realized
 
+private theorem prepare_fresh_arities {state ready : State} {name : String} {formals : List String}
+    {key : DefinitionKey} (fresh : state.context.arities.lookup name = none)
+    (prep : state.prepare name formals key = .ok ready) :
+    ready.context.arities = (name, formals.length) :: state.context.arities := by
+  simp only [State.prepare] at prep
+  split at prep <;> try contradiction
+  split at prep <;> try contradiction
+  split at prep <;> try contradiction
+  simp [fresh] at prep
+  subst ready
+  rfl
+
 theorem define_admit_fresh_arities {event : DefineEvent} {state next : State}
     (fresh : state.context.arities.lookup event.name = none)
     (accepted : event.admit state = .ok next) :
@@ -180,15 +194,27 @@ theorem define_admit_fresh_arities {event : DefineEvent} {state next : State}
   | error => simp [checked, Bind.bind, Except.bind] at accepted
   | ok ready =>
     simp only [checked, Bind.bind, Except.bind, Pure.pure, Except.pure, Except.ok.injEq] at accepted
-    have prep := (define_checked checked).1
+    have arities := prepare_fresh_arities fresh (define_checked checked).1
     subst next
-    simp only [State.prepare] at prep
-    split at prep <;> try contradiction
-    split at prep <;> try contradiction
-    split at prep <;> try contradiction
-    simp [fresh] at prep
-    subst ready
-    rfl
+    exact arities
+
+theorem skolem_admit_shape {event : SkolemEvent} {state next : State}
+    (fresh : state.context.arities.lookup event.name = none)
+    (accepted : event.admit state = .ok next) :
+    next.context.arities = (event.name, event.formals.length) :: state.context.arities ∧
+      next.context.axioms = insertFormula event.witnessAxiom state.context.axioms ∧
+      next.context.theorems = state.context.theorems ∧
+      closedOver (event.bound :: event.formals) event.body = true ∧
+      event.body.wellFormed (arity state.context) = true := by
+  unfold SkolemEvent.admit at accepted
+  cases checked : event.check state with
+  | error => simp [checked, Bind.bind, Except.bind] at accepted
+  | ok ready =>
+    simp only [checked, Bind.bind, Except.bind, Pure.pure, Except.pure, Except.ok.injEq] at accepted
+    obtain ⟨prep, closed, formed⟩ := skolem_checked checked
+    have arities := prepare_fresh_arities fresh prep
+    subst next
+    exact ⟨arities, rfl, (prepare_preserves prep).2.1, closed, formed⟩
 
 theorem define_admit_duplicate {event : DefineEvent} {state next : State}
     {interpret : Interpretation} (prior : state.context.Valid interpret)
@@ -211,7 +237,7 @@ theorem skolem_admit_valid {event : SkolemEvent} {state next : State} {interpret
   | error => simp [checked, Bind.bind, Except.bind] at accepted
   | ok ready =>
     simp only [checked, Bind.bind, Except.bind, Pure.pure, Except.pure, Except.ok.injEq] at accepted
-    obtain ⟨prep, closed⟩ := skolem_checked checked
+    obtain ⟨prep, closed, _⟩ := skolem_checked checked
     have thms := (prepare_preserves prep).2.1
     subst next
     exact ⟨insert_valid (witnessAxiom_valid closed realized) prior.1, thms ▸ prior.2⟩
