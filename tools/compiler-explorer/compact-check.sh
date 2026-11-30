@@ -8,6 +8,7 @@ LAKE="${LAKE:-lake}"
   +tests.cerberus.CompactCScalars +tests.cerberus.CompactTemplate
 "$LAKE" env lean -DautoImplicit=false -DwarningAsError=true --run tools/compiler-explorer/compact_examples.lean
 "$LAKE" env lean -DautoImplicit=false -DwarningAsError=true --run tests/cerberus/CompactCScalars.lean
+echo "Axiom inventory for review (informational):"
 "$LAKE" env lean -DautoImplicit=false -DwarningAsError=true tools/compiler-explorer/compact_audit.lean
 for module in Silmaril.Proofs.Compiler.C.Flow Silmaril.Proofs.Compiler.C.CompactFlow \
   Silmaril.Proofs.Compiler.C.CompactLayout CompilesToExamples.CompactLayout.Checks \

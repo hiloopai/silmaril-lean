@@ -9,6 +9,7 @@ const { chromium } = await import(process.env.PLAYWRIGHT_CORE || "playwright-cor
 const digest = bytes => createHash("sha256").update(bytes).digest("hex");
 const cases = [
   { id: "compiles-to/straight/O0/add3", side: "source", role: "compact", proofs: ["compact_projection"], needle: "compact-c-i32-v1", image: "signed-int" },
+  { id: "compiles-to/branch/O0/max2", side: "source", role: "compact", proofs: ["compact_projection"], needle: "compact-c-i32-v1", image: "max2" },
   { id: "compact/layout/member", side: "target", role: "target", proofs: ["layout_projection", "core_elaboration"], needle: "compact-c-layout-lp64-v1", image: "layout" },
   { id: "compact/scalars/narrowing", side: "target", role: "target", proofs: [], needle: "compact-c-scalars-v1", image: "scalars" },
   { id: "compact/template/doubling", side: "target", role: "target", proofs: [], needle: "expr-hole 0", image: "template" },
@@ -22,7 +23,30 @@ try {
   const errors = [];
   const receipts = [];
   page.on("pageerror", error => errors.push(error.message));
-  await page.goto(base);
+  const picker = page.locator("#compact-example");
+  const expectLocation = (problem, source, target) => {
+    const query = new URL(page.url()).searchParams;
+    assert.deepEqual([query.get("problem"), query.get("source"), query.get("target")], [problem, source, target]);
+  };
+  const layoutId = "compact/layout/member";
+  const scalarId = "compact/scalars/narrowing";
+  await page.goto(new URL("?problem=compact%2Flayout%2Fmember&source=core&target=layout_origins", base).href);
+  await page.locator("#source-title").getByText("member.core.sexp", { exact: false }).waitFor();
+  await page.locator("#target-title").getByText("member.origins.sexp", { exact: false }).waitFor();
+  expectLocation(layoutId, "core", "layout_origins");
+  await picker.selectOption(scalarId);
+  await page.locator("#target-title").getByText("cast-unsigned.sexp", { exact: false }).waitFor();
+  expectLocation(scalarId, "source", "target");
+  await page.selectOption("#target-show", "signed");
+  expectLocation(scalarId, "source", "signed");
+  await page.reload();
+  await page.locator("#target-title").getByText("cast-signed.sexp", { exact: false }).waitFor();
+  expectLocation(scalarId, "source", "signed");
+
+  await page.goto(new URL("?problem=compact%2Flayout%2Fmember&source=layout_origins&target=core", base).href);
+  await page.locator("#target-title").getByText("member.sexp", { exact: false }).waitFor();
+  expectLocation(layoutId, "source", "target");
+  console.log("compact chooser and pane URLs: deep-link, reload and wrong-side role checks passed");
   for (const fixture of cases) {
     const manifestPath = `examples/compiler-explorer/manifests/${fixture.id.replaceAll("/", "--")}.json`;
     const manifestBytes = await readFile(manifestPath);
@@ -55,7 +79,6 @@ try {
       assert.equal(digest(bytes), artifact.sha256);
       hashes[role] = artifact.sha256;
     }
-    const picker = page.locator("#compact-example");
     await picker.locator(`option[value="${fixture.id}"]`).waitFor({ state: "attached" });
     await picker.selectOption(fixture.id);
     const pane = page.locator(`#${fixture.side}`);
@@ -64,7 +87,12 @@ try {
     await title.getByText("formatted · display only", { exact: false }).waitFor();
     await pane.getByText(fixture.needle, { exact: false }).first().waitFor();
     assert.equal(await page.locator(".line.linked").count(), 0);
-    if (fixture.image !== "signed-int") {
+    if (fixture.role === "compact") {
+      expectLocation(fixture.id, "compact", manifest.view.target);
+      await page.reload();
+      await title.getByText(manifest.artifacts.compact.path, { exact: false }).waitFor();
+      expectLocation(fixture.id, "compact", manifest.view.target);
+    } else {
       await page.locator("#selection").getByText("No fragment coordinate links", { exact: false }).waitFor();
     }
     const stage = page.locator(`#${fixture.side}-stage`);
@@ -91,6 +119,11 @@ try {
       await page.selectOption("#target-show", "signed");
       await title.getByText("cast-signed.sexp", { exact: false }).waitFor();
       assert.ok((await exact.getAttribute("href")).endsWith(hashes.signed));
+    }
+    if (fixture.image === "max2") {
+      await page.selectOption("#source-show", "ail");
+      await stage.getByText("evaluated", { exact: true }).waitFor();
+      assert.equal(await stage.locator(".trust-verified").count(), 0);
     }
     if (fixture.image === "template") {
       await pane.getByText("stmt-hole 1", { exact: false }).first().waitFor();
@@ -121,6 +154,7 @@ try {
         proofs.core_elaboration.link);
       await page.selectOption("#target-show", "layout_origins");
       await title.getByText("member.origins.sexp", { exact: false }).waitFor();
+      expectLocation(layoutId, "core", "layout_origins");
       assert.equal(await page.locator(".line.linked").count(), 0);
     }
     receipts.push({ id: fixture.id, head, manifest: view.manifest_sha256, proofs, hashes });

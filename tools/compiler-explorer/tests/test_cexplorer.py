@@ -104,7 +104,8 @@ class Ingest(Base):
             cx.ingest_manifest(self.db, self.write("wrong-projection.json", changed))
 
     def test_compact_model_comparisons_do_not_claim_semantic_evidence(self):
-        for name in ("compact--scalars--narrowing.json", "compact--template--doubling.json"):
+        for name in ("compact--scalars--narrowing.json", "compact--template--doubling.json",
+                     "compact--layout-scalar--field-cast.json"):
             path = MANIFESTS / name
             manifest = json.loads(path.read_bytes())
             cx.ingest_manifest(self.db, path)

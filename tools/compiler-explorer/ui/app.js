@@ -24,6 +24,15 @@ async function getJSON(url) {
 
 function groupOf(id) { return id.split("/").slice(0, 2).join("/"); }
 
+function updateLocation() {
+  const url = new URL(location.href);
+  url.searchParams.set("problem", state.problem.id);
+  url.searchParams.set("source", state.show.source);
+  url.searchParams.set("target", state.show.target);
+  url.searchParams.set("mode", state.mode);
+  if (url.href !== location.href) history.replaceState(history.state, "", url);
+}
+
 const signedExamples = new Map([
   ["compiles-to/straight/O0/add3", "Signed int · add3"],
   ["compiles-to/branch/O0/max2", "Signed int · max2"],
@@ -58,11 +67,11 @@ async function init() {
   if (want && state.list.some((p) => p.id === want)) prog.value = groupOf(want);
   prog.onchange = () => { fillBuilds(); load($("build").value); };
   $("build").onchange = () => load($("build").value);
-  $("mode").onchange = () => { state.mode = $("mode").value; render(); };
+  $("mode").onchange = () => { state.mode = $("mode").value; updateLocation(); render(); };
   const mode = params.get("mode");
   if (mode === "semantic" || mode === "navigation") { state.mode = mode; $("mode").value = mode; }
   for (const side of ["source", "target"]) {
-    $(`${side}-show`).onchange = () => { state.show[side] = $(`${side}-show`).value; render(); };
+    $(`${side}-show`).onchange = () => { state.show[side] = $(`${side}-show`).value; updateLocation(); render(); };
     $(`${side}-exact`).onchange = render;
   }
   fillBuilds(want);
@@ -104,6 +113,7 @@ async function load(id, source, target) {
     sel.disabled = alts.length < 2;
     $(`${side}-exact`).checked = false;
   }
+  updateLocation();
   render();
 }
 

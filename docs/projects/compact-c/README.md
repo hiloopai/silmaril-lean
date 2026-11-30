@@ -6,45 +6,54 @@ checked; it is not a replacement C parser or a complete interpretation of C.
 
 ## Quickstart
 
-From the repository root with the pinned Lean toolchain. A first build may
-need to build or restore the imported Lean closure.
+Browse the committed artifacts from the repository root with Python and Make.
+
+```sh
+make compiler-explorer-serve
+```
+
+The server stays in its terminal until Ctrl-C. Open
+[the local compiler explorer](http://127.0.0.1:8765/) and choose **Compact C examples**.
+Use **Exact text** to switch from formatted S-expressions and **Exact bytes**
+to download the content-addressed artifact. The URL records the example and
+both pane selections. The padded-struct example has separate C, typed Ail,
+Core, compact tree and origins views. The field-cast example also has a
+scalar continuation and a seeded results table.
+
+A fresh local database shows the layout projection and elaboration as unchecked.
+A reused database can retain evidence for an exact matching manifest. The
+current Pages export uses public project records and shows layout as unchecked
+because it has no layout binding record.
+
+### Check the prototype and load local evidence
+
+With the pinned Lean toolchain, run the following from the same checkout.
+The first build may need to compile or restore the imported Lean closure.
 
 ```sh
 make compact-c-check
-```
-
-This builds the prototype with warnings as errors, decodes and runs the exact
-signed-int, scalar, padded struct, field-cast and template fixtures, runs
-the Ail/Core harnesses, audits axioms and replays the selected proof modules.
-The check needs no Docker and replays the selected modules.
-
-Look for `add3 = 6`, scalar narrowing `257 → 1`, and the padded member `37`.
-The field-cast table shows `-1 → 255` and `300 → 44` in the compact, projected
-Flow, C2 and corrected Core runs.
-The template prints `40` for its copy filling on `20`, `2` for the test filling
-on `20`, and an early return of `9` on `0`.
-
-To inspect the artifacts in a browser:
-
-```sh
 make compiler-explorer-check
 make compiler-explorer-serve
 ```
 
-`make compiler-explorer-serve` stays running in its terminal. Open
-[the local compiler explorer](http://127.0.0.1:8765/) and use **Compact C examples**.
-Select **Exact text** to leave the formatted display, or
-**Exact bytes** to download the content-addressed artifact. For the padded
-struct, switch the source between C, typed Ail and Core and the target between
-the compact tree and its origin table. For the field-cast example, switch the
-target between the compact member read, scalar continuation, origins and seeded
-results. A verified stage means the exporter matched that stage's theorem and
-exact renderings. The scope of each check is in the [evidence matrix](capabilities.md).
-Scalar, template and field-cast panes show neutral comparisons. Serving without
-the preceding check also leaves the proof-bearing cases unchecked.
+The focused check builds with warnings as errors, runs the exact fixtures,
+prints a 12-declaration axiom inventory for review and replays the selected
+modules. The inventory is informational. The full explorer check enforces
+its proof axiom allowlist in the exporter and populates the default database
+with local evidence. These commands need no Docker.
 
-With `playwright-core` and Chromium installed, check the served views and capture
-screenshots with:
+Look for `add3 = 6`, scalar narrowing `257 → 1` and the padded member `37`.
+The joint field-cast table shows `-1 → 255` and `300 → 44` in compact, projected
+Flow, C2 and corrected Core. The template prints `40` and `2` for two fills
+on entry `20`, plus an early return of `9` on entry `0`.
+
+A **verified** stage binds the exact artifact renderings to a kernel-checked
+projection or elaboration equality. The **evaluated** typed Ail stage reports
+a compiled frontend check. The scalar, template and joint panes are neutral
+comparisons. See the [evidence matrix](capabilities.md) for the scope of each.
+
+With `playwright-core` and Chromium installed, check the verified local views
+and save screenshots with:
 
 ```sh
 node tools/compiler-explorer/tests/compact_browser.mjs \
