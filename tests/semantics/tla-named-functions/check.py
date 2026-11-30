@@ -31,6 +31,7 @@ def main():
         raise RuntimeError("review the vmem bridge after the parser fixture revision changes")
     subprocess.run(
         [lake, "build", "--wfail", "+Silmaril.Logic.Temporal.TLA.Surface.Parser.Defs",
+         "+Silmaril.Logic.Temporal.TLA.DataElab.Assumptions.Defs",
          "+Silmaril.Logic.Temporal.TLA.DataElab.NamedFunctions.Examples",
          "+Silmaril.Logic.Temporal.TLA.DataElab.NamedFunctions.Source.Thms"],
         cwd=ROOT,
