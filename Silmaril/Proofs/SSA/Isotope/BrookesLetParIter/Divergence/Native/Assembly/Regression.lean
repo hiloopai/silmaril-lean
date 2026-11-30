@@ -2,7 +2,7 @@ module
 
 public import Silmaril.SSA.Isotope.BrookesLetParIter.Divergence.Native.Assembly.Dispatcher
 public import Silmaril.SSA.Isotope.BrookesLetParIter.Divergence.GeneratedSpecialization.Thms
-public import Silmaril.Proofs.SSA.Isotope.BrookesLetParIter.Divergence.Native.Regression
+public import Silmaril.Proofs.SSA.Isotope.BrookesLetParIter.Divergence.Native.ComparisonRegression
 
 @[expose] public section
 
@@ -11,6 +11,7 @@ namespace Silmaril.Isotope.BrookesLetParIter.Divergence.Native.Assembly.Regressi
 open Silmaril.Isotope.BrookesLetParIter.Divergence.Native.Regression
 open LetIter.ProofRelevant.LocallyNameless (HasType)
 open LetIter.ProofRelevant.LocallyNameless.TypedEquiv (Deriv)
+open Silmaril.Semantics.Brookes.Divergence
 
 def seed : HasType Instr Γ β load word := .op .unit
 
@@ -38,5 +39,34 @@ exact witness with an effectful load. -/
 theorem canonical_native_eta :
     LoweringCongruent (LetParIter.derivation exactLet) (LetParIter.derivation exactLoad) :=
   GeneratedSpecialization.lower_sound dispatcherRemainder imported_eta
+
+def loopTyping : LetIter.LocallyNameless.Derivation Instr Γ β
+    (.iter .unit (.inr .unit)) Silmaril.empty :=
+  .iter .unit (.inr .unit)
+
+def boundLoopTyping : LetIter.LocallyNameless.Derivation Instr Γ β
+    (.let₁ .unit (.iter (.bv 0) (.inr .unit))) Silmaril.empty :=
+  .let₁ .unit (.iter .bv (.inr .unit))
+
+theorem imported_iterBind : LetParIter.Equiv (⊥ : Bool) Γ
+    (LetParIter.derivation loopTyping) (LetParIter.derivation boundLoopTyping) :=
+  .native loopTyping boundLoopTyping ⟨.iterBind .unit (.inr .unit)⟩
+
+def canonicalLoop := lower (LetParIter.derivation loopTyping) PUnit.unit PUnit.unit
+
+def canonicalBoundLoop := lower (LetParIter.derivation boundLoopTyping) PUnit.unit PUnit.unit
+
+/-- The canonical dispatcher takes an actual native iteration-bind witness
+and preserves a concrete infinite silent run with empty visible word. -/
+theorem canonical_iterBind_silent (s : Store) :
+    canonicalLoop.machine.SilentDivergence canonicalLoop.entry s [] ∧
+      canonicalBoundLoop.machine.SilentDivergence canonicalBoundLoop.entry s [] := by
+  have silent : canonicalLoop.machine.SilentDivergence canonicalLoop.entry s [] := by
+    have endpoint : silentLoop = canonicalLoop := lowerNative_nativeTyping loopTyping _ _
+    rw [← endpoint]
+    exact (mutual_observations (equivalent_letEta loop PUnit.unit PUnit.unit)).1.2.2
+      s [] (eta_preserves_silent s)
+  exact ⟨silent, (GeneratedSpecialization.observations dispatcherRemainder imported_iterBind
+    PUnit.unit PUnit.unit).1.2.2 s [] silent⟩
 
 end Silmaril.Isotope.BrookesLetParIter.Divergence.Native.Assembly.Regression

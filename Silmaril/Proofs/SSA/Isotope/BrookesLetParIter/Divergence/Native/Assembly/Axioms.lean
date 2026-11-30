@@ -10,7 +10,8 @@ open Silmaril.Isotope.BrookesLetParIter.Divergence.Native.Assembly.Regression
 
 run_cmd do
   for decl in [``compares, ``compares_imported,
-      ``dispatcherRemainder, ``uniformity_with_square, ``canonical_native_eta] do
+      ``dispatcherRemainder, ``uniformity_with_square, ``canonical_native_eta,
+      ``imported_iterBind, ``canonical_iterBind_silent] do
     let axioms ← collectAxioms decl
     for axiomName in axioms do
       unless [`propext, `Classical.choice, `Quot.sound].contains axiomName do
