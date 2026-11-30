@@ -90,4 +90,40 @@ theorem scan_readAll_skipGroup (source : Source Group schema Value Error)
         Except Error (Events.Observation Id Value Error)))
     (scanGroups_skip (projection schema) (predicate schema) source.readGroup before after group decoded rejected)
 
+theorem scan_readAll_filterGroups (source : Source Group schema Value Error)
+    (keep : Group → Bool)
+    (projection : (s : Scan.Schema Id Kind) → Scan.Projection s)
+    (predicate : (s : Scan.Schema Id Kind) → Scan.Predicate s Value)
+    (safe : ∀ group ∈ source.groups, keep group = false →
+      ∃ rows, source.readGroup group = .ok rows ∧
+        ∀ row ∈ rows, (predicate schema row).getD false = false) :
+    Events.EventStream.Equivalent
+      ((readAll (.ok ⟨schema, source⟩)).scan projection predicate)
+      ((readAll (.ok ⟨schema, { source with groups := source.groups.filter keep }⟩)).scan
+        projection predicate) := by
+  suffices aux : ∀ (rest before : List Group),
+      (∀ group ∈ rest, keep group = false →
+        ∃ rows, source.readGroup group = .ok rows ∧
+          ∀ row ∈ rows, (predicate schema row).getD false = false) →
+      Events.EventStream.Equivalent
+        ((readAll (.ok ⟨schema, { source with groups := before ++ rest }⟩)).scan projection predicate)
+        ((readAll (.ok ⟨schema, { source with groups := before ++ rest.filter keep }⟩)).scan
+          projection predicate) by
+    simpa using aux source.groups [] safe
+  intro rest
+  induction rest with
+  | nil => intros; rfl
+  | cons group rest ih =>
+    intro before remaining
+    have tail := fun g mem => remaining g (List.mem_cons_of_mem group mem)
+    cases kept : keep group with
+    | false =>
+      obtain ⟨rows, decoded, rejected⟩ := remaining group (by simp) kept
+      have skip := scan_readAll_skipGroup { source with groups := before ++ group :: rest }
+        before rest group projection predicate rfl decoded rejected
+      simpa [List.filter_cons, kept, Events.EventStream.Equivalent] using
+        Eq.trans skip (ih before tail)
+    | true =>
+      simpa [List.filter_cons, kept, List.append_assoc] using ih (before ++ [group]) tail
+
 end Silmaril.Proofs.Formats.Parquet.Reader

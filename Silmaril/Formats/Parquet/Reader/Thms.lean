@@ -56,4 +56,19 @@ theorem scan_readAll_skipGroup (source : Source Group schema Value Error)
   Proofs.Formats.Parquet.Reader.scan_readAll_skipGroup source before after group
     projection predicate split decoded rejected
 
+/-- Filter original descriptors in order. The full scan observes the same rows
+and termination when each omitted group decodes successfully and contributes no rows. -/
+theorem scan_readAll_filterGroups (source : Source Group schema Value Error)
+    (keep : Group → Bool)
+    (projection : (s : Scan.Schema Id Kind) → Scan.Projection s)
+    (predicate : (s : Scan.Schema Id Kind) → Scan.Predicate s Value)
+    (safe : ∀ group ∈ source.groups, keep group = false →
+      ∃ rows, source.readGroup group = .ok rows ∧
+        ∀ row ∈ rows, (predicate schema row).getD false = false) :
+    Events.EventStream.Equivalent
+      ((readAll (.ok ⟨schema, source⟩)).scan projection predicate)
+      ((readAll (.ok ⟨schema, { source with groups := source.groups.filter keep }⟩)).scan
+        projection predicate) :=
+  Proofs.Formats.Parquet.Reader.scan_readAll_filterGroups source keep projection predicate safe
+
 end Silmaril.Formats.Parquet.Reader
