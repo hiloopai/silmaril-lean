@@ -3,6 +3,7 @@ module
 import Silmaril.Logic.Milawa.Level2.Thms
 import Silmaril.ProofFormats.Milawa.Level2.Defs
 import Silmaril.Logic.Milawa.Level2.Dag.Thms
+import Silmaril.Logic.Milawa.Level2.Recipe.Thms
 import Silmaril.ProofFormats.Milawa.Level2.Dag.Defs
 meta import Silmaril.ProofFormats.Milawa.Level2.Defs
 meta import Silmaril.ProofFormats.Milawa.Level2.Dag.Defs
@@ -101,8 +102,43 @@ private def graphControls : Except String Bool := do
 
 #guard graphControls == .ok true
 
+#guard Level2.rules.all (fun rule => (rule.certify).isSome)
+
+private def recipeControls : Bool :=
+  match Level2.rules.head? with
+  | none => false
+  | some rule =>
+    let changed : Level2.Rule := { rule with recipe := .input 1 }
+    let outside := Level2.Pattern.var 99
+    let result := Level2.Pattern.disj (.neg outside) outside
+    let unscoped : Level2.Rule := { rule with
+      result, recipe := .step .schema result [] }
+    changed.certify.isNone && unscoped.certify.isNone
+
+#guard recipeControls
+
+private def factControls : Bool :=
+  let term (n : Nat) := Term.quote (.cons (.nat n) .nil)
+  let p := Formula.pequal (term 1) (term 1)
+  let q := Formula.pequal (term 2) (term 2)
+  let key : Level2.FactKey := ⟨.theorem, p⟩
+  let collision : Level2.FactKey := ⟨.theorem, q⟩
+  let ctx : Context := { prefixContext with theorems := [p] }
+  let leaf : Level2.DagNode := ⟨.theorem, p, [], none⟩
+  let graph (node : Level2.DagNode) : Level2.Dag := ⟨#[leaf, node], [0, 1]⟩
+  hash key == hash collision &&
+    (graph leaf).check ctx == some [p, p] &&
+    ((graph leaf).check { ctx with theorems := [] }).isNone &&
+    ((graph { leaf with conclusion := q }).check ctx).isNone &&
+    ((graph { leaf with method := .axiom }).check ctx).isNone &&
+    ((graph { leaf with premises := [1] }).check ctx).isNone &&
+    ((graph { leaf with extras := some [] }).check ctx).isNone
+
+#guard factControls
+
 #print axioms Level2.witness_spec
 #print axioms Level2.checked_derivable
 #print axioms Level2.witness_of_baseline
 #print axioms Level2.Dag.derivable
 #print axioms Wire.level2Syntax
+#print axioms Level2.certified_recipe
