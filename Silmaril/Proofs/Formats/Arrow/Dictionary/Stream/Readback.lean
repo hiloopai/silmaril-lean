@@ -122,7 +122,7 @@ theorem finish_wire {limits : Dictionary.Stream.Limits} {input : KBytes}
     · exact .eos ((readEnvelope_iff _ _ _ _ wf).mp (mapError_ok opened)) ‹_›
     · exact .failed .trailingBytes
 
-private theorem dictionary_wire {limits : Dictionary.Stream.Limits} {input : KBytes} {offset : Nat}
+theorem dictionary_wire {limits : Dictionary.Stream.Limits} {input : KBytes} {offset : Nat}
     {field : Dictionary.Field} {message : BatchMessage} {dictionary : DictionaryValues}
     (wf : input.wf = true)
     (success : readDictionary limits input offset field message = .ok dictionary) :

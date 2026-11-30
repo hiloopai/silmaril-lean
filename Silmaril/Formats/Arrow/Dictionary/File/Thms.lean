@@ -1,0 +1,71 @@
+module
+
+public import Silmaril.Formats.Arrow.Dictionary.File.Defs
+import Silmaril.Proofs.Formats.Arrow.Dictionary.File.Readback
+import Silmaril.Formats.Arrow.Dictionary.Stream.Thms
+import Silmaril.Formats.Arrow.FileReader.Thms
+
+public section
+
+namespace Silmaril.Formats.Arrow.Dictionary.File
+
+/-- The indexed footer comes from the bounded original trailer span. -/
+theorem Index.footer_exact {limits : Limits} {input : KBytes} (index : Index limits input) :
+    (input.slice index.span.start index.span.length).toList =
+      (input.toList.drop index.span.start).take index.span.length ∧
+    Dictionary.readFileFooter limits.ipc (input.slice index.span.start index.span.length) =
+      .ok index.footer :=
+  ⟨index.span.bytes_exact, index.footerRead⟩
+
+theorem Index.block_order {limits : Limits} {input : KBytes} (index : Index limits input) :
+    List.Pairwise (fun earlier later : FileBlock => earlier.endOffset ≤ later.offset)
+      ((physicalLayout index.footer).map Prod.snd) :=
+  index.fits.block_order
+
+/-- The base has the schema's ID, is full, and decodes from the checked
+dictionary extent of the original file. -/
+theorem Index.base_exact {limits : Limits} {input : KBytes} (index : Index limits input) :
+    Stream.MessageWire limits input index.footer.dictionary.offset
+      (index.footer.dictionary.metadataLength - 8) index.base.message ∧
+    index.base.message.bodyLength = index.footer.dictionary.bodyLength ∧
+    index.base.message.kind = .dictionary index.footer.field.id false ∧
+    index.base.message.metadata.rowCount ≤ limits.entries ∧
+    ∃ column, Stream.ColumnWire input (index.footer.dictionary.offset + index.footer.dictionary.metadataLength)
+      index.base.message Stream.Internal.valueField column ∧ index.dictionary.toList = column.map Stream.utf8? :=
+  ⟨Proofs.Formats.Arrow.Dictionary.File.block_wire index.base index.span.source, index.base.bodyLength,
+    Stream.Internal.dictionary_wire index.span.source index.loaded⟩
+
+/-- A successful lookup reads the selected footer record's original Int32
+column and expands its nullable indices against the one loaded dictionary. -/
+theorem Index.readBatchAt_exact {limits : Limits} {input : KBytes} (index : Index limits input)
+    {n : Nat} {batch : Stream.Batch} (read : index.readBatchAt n = .ok (some batch)) :
+    ∃ record, index.records[n]? = some record ∧ index.footer.records[n]? = some record.descriptor ∧
+      record.block.message.kind = .record ∧
+      Stream.MessageWire limits input record.descriptor.offset
+        (record.descriptor.metadataLength - 8) record.block.message ∧
+      record.block.message.bodyLength = record.descriptor.bodyLength ∧
+      (∃ column, Stream.ColumnWire input (record.descriptor.offset + record.descriptor.metadataLength)
+        record.block.message (Stream.Internal.indexField index.footer.field) column ∧
+        batch.indices = column.map Stream.int32?) ∧
+      batch.indices.length = record.block.message.metadata.rowCount ∧
+      Stream.referenceExpand index.dictionary.toList batch.indices = some batch.values :=
+  Proofs.Formats.Arrow.Dictionary.File.readBatchAt_exact index read
+
+/-- Ordered observations agree with separate lookups throughout the prefix.
+A complete observation also agrees for every out-of-range lookup. -/
+theorem Index.observe_indexed {limits : Limits} {input : KBytes} (index : Index limits input) :
+    (∀ n, n < index.observe.batches.length →
+      index.readBatchAt n = .ok index.observe.batches[n]?) ∧
+    (index.observe.failure = none → ∀ n, index.readBatchAt n = .ok index.observe.batches[n]?) :=
+  Proofs.Formats.Arrow.Dictionary.File.observe_indexed index
+
+/-- The first failure is reproducible by indexed lookup at the same ordinal,
+with the same cause and the original footer descriptor's byte offset. -/
+theorem Index.observe_failure {limits : Limits} {input : KBytes} (index : Index limits input)
+    {error : BatchError} (failed : index.observe.failure = some error) :
+    let n := index.observe.batches.length
+    index.readBatchAt n = .error error ∧
+      ∃ descriptor, index.footer.records[n]? = some descriptor ∧ error.offset = descriptor.offset :=
+  Proofs.Formats.Arrow.Dictionary.File.observe_failure index failed
+
+end Silmaril.Formats.Arrow.Dictionary.File

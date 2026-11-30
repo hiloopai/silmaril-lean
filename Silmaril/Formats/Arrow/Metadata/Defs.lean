@@ -602,6 +602,13 @@ public structure BatchMessage where
   bodyLength : Nat
   deriving DecidableEq, Repr
 
+/-- The narrow file profile has exactly one dictionary block. -/
+public structure FileFooter where
+  field : Field
+  dictionary : FileBlock
+  records : List FileBlock
+  deriving DecidableEq, Repr
+
 private def signedId (bytes : KBytes) (value : Table) : Except Error Int := do
   let word ← scalar bytes value 0 8
   return if word < 2^63 then Int.ofNat word else (Int.ofNat word) - 2^64
@@ -634,17 +641,21 @@ private def dictionaryFeatures (replacement : Bool) (bytes : KBytes) (payload : 
   if !replacement || count ≠ 1 || (← uint bytes first 8) ≠ 1 then
     throw (.unsupported .schemaFeatures)
 
+private def dictionarySchema (replacement : Bool) (limits : Limits) (bytes : KBytes)
+    (payload : Table) : Except Error Field := do
+  let (_, first, count) ← schemaFields limits bytes payload
+    (fun endian => if endian = 0 then .ok () else .error (.unsupported (.endianness endian)))
+    (fun () => dictionaryFeatures replacement bytes payload)
+  if count ≠ 1 then throw (.unsupported .dictionary)
+  dictionaryField bytes (← target bytes first)
+
 /-- Read one bodyless V5 dictionary Schema. The replacement stream profile
 also admits the DICTIONARY_REPLACEMENT feature declaration. -/
 public def readSchemaFor (replacement : Bool) (limits : Limits) (bytes : KBytes) : Except Error Field := do
   let (tag, payload, bodyLength) ← messageParts limits bytes
   if tag ≠ 1 then throw (.unsupported (.messageKind tag))
   if bodyLength ≠ 0 then throw (.malformed .bodyLength)
-  let (_, first, count) ← schemaFields limits bytes payload
-    (fun endian => if endian = 0 then .ok () else .error (.unsupported (.endianness endian)))
-    (fun () => dictionaryFeatures replacement bytes payload)
-  if count ≠ 1 then throw (.unsupported .dictionary)
-  dictionaryField bytes (← target bytes first)
+  dictionarySchema replacement limits bytes payload
 
 /-- Read a bodyless V5 Schema declaring exactly one dictionary-encoded field. -/
 @[expose] public def readSchema (limits : Limits) (bytes : KBytes) : Except Error Field :=
@@ -1186,28 +1197,47 @@ public def readMessage (limits : Limits) (bytes : KBytes) : Except Error Message
     | _ => throw (.unsupported (.messageKind tag))
   return ⟨header, bodyLength⟩
 
-private def fileFooterWith {α : Type} (limits : Limits) (bytes : KBytes)
-    (readSchemaTable : Table → Except Error α) : Except Error (α × List FileBlock) := do
+private def fileFooterTable (limits : Limits) (bytes : KBytes) : Except Error Table := do
   if !bytes.wf then throw (.malformed .source)
   if bytes.len > limits.metadataBytes then throw (.limit .metadataBytes)
   let value ← table bytes (← target bytes 0)
   tableShape value 5
   let version ← scalar bytes value 0 2
   if version ≠ 4 then throw (.unsupported (.metadataVersion version))
+  return value
+
+private def readFileBlock (bytes : KBytes) (pos : Nat) : Except Error FileBlock := do
+  let offset ← natural64 bytes pos
+  let metadataLength ← uint bytes (pos + 8) 4
+  check (metadataLength < 2^31)
+  let bodyLength ← natural64 bytes (pos + 16)
+  return ⟨offset, metadataLength, bodyLength⟩
+
+private def fileRecordBlocks (limits : Limits) (bytes : KBytes) (value : Table) :
+    Except Error (List FileBlock) := do
+  let (first, count) ← vector bytes value 3 24 8
+  if count > limits.batches then throw (.limit .batches)
+  (List.range count).mapM fun index => readFileBlock bytes (first + 24 * index)
+
+private def fileFooterWith {α : Type} (limits : Limits) (bytes : KBytes)
+    (readSchemaTable : Table → Except Error α) : Except Error (α × List FileBlock) := do
+  let value ← fileFooterTable limits bytes
   emptyVector bytes value 2 24 8 .dictionary
   emptyVector bytes value 4 4 4 .customMetadata
   let schemaTable ← table bytes (← require (← reference bytes value 1))
   let observed ← readSchemaTable schemaTable
-  let (first, count) ← vector bytes value 3 24 8
-  if count > limits.batches then throw (.limit .batches)
-  let blocks ← (List.range count).mapM fun index => do
-    let pos := first + 24 * index
-    let offset ← natural64 bytes pos
-    let metadataLength ← uint bytes (pos + 8) 4
-    check (metadataLength < 2^31)
-    let bodyLength ← natural64 bytes (pos + 16)
-    pure (FileBlock.mk offset metadataLength bodyLength)
-  return (observed, blocks)
+  return (observed, ← fileRecordBlocks limits bytes value)
+
+/-- Decode both Block vectors from a V5 footer with one dictionary descriptor. -/
+public def Dictionary.readFileFooter (limits : Limits) (bytes : KBytes) :
+    Except Error Dictionary.FileFooter := do
+  let value ← fileFooterTable limits bytes
+  let (first, count) ← vector bytes value 2 24 8
+  if count ≠ 1 then throw (.unsupported .dictionary)
+  emptyVector bytes value 4 4 4 .customMetadata
+  let schemaTable ← table bytes (← require (← reference bytes value 1))
+  let field ← Dictionary.dictionarySchema false limits bytes schemaTable
+  return ⟨field, ← readFileBlock bytes first, ← fileRecordBlocks limits bytes value⟩
 
 /-- Decode an Arrow V5 File.fbs footer for the primitive profile. -/
 public def readFileFooter (limits : Limits) (bytes : KBytes) : Except Error FileFooter := do

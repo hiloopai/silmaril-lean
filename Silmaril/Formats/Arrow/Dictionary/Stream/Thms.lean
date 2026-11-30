@@ -59,6 +59,14 @@ theorem column_wire {limits : Limits} {input : KBytes} {offset : Nat}
     ColumnWire input offset message field column :=
   Proofs.Formats.Arrow.Dictionary.Stream.column_wire wf success
 
+theorem dictionary_wire {limits : Limits} {input : KBytes} {offset : Nat}
+    {field : Field} {message : BatchMessage} {dictionary : DictionaryValues}
+    (wf : input.wf = true)
+    (success : readDictionary limits input offset field message = .ok dictionary) :
+    message.kind = .dictionary field.id false ∧ message.metadata.rowCount ≤ limits.entries ∧
+      ∃ column, ColumnWire input offset message valueField column ∧ dictionary = column.map utf8? :=
+  Proofs.Formats.Arrow.Dictionary.Stream.dictionary_wire wf success
+
 theorem record_wire {limits : Limits} {input : KBytes} {offset rows : Nat}
     {field : Field} {message : BatchMessage} {dictionary : DictionaryValues} {batch : Batch}
     (wf : input.wf = true)

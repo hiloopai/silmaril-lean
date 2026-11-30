@@ -40,7 +40,23 @@ def generate():
         "file-dictionary.arrow": (dictionary.schema, [dictionary], [[{"d": "é"}, {"d": None}, {"d": "é"}]]),
         "file-int64.arrow": (wide.schema, [wide], [[{"wide": 1}]]),
     }
+    dictionary_schema = pa.schema([pa.field("label", pa.dictionary(pa.int32(), pa.string(), ordered=True))])
+    values = ["é", "", None, "😀"]
+    dictionary_cases = {
+        "dictionary/file-base.arrow": (
+            [([2, 0, None, 3, 1, 0], values), ([], values), ([3, None, 0], values)],
+            [[None, "é", None, "😀", "", "é"], [], ["😀", None, "é"]],
+        ),
+        "dictionary/file-empty.arrow": ([([None, None], []), ([], [])], [[None, None], []]),
+        "dictionary/file-delta.arrow": ([([0], ["x"]), ([1], ["x", "雪"])], [["x"], ["雪"]]),
+    }
+    for name, (inputs, expected) in dictionary_cases.items():
+        flat = [pa.record_batch([pa.DictionaryArray.from_arrays(
+            pa.array(indices, type=pa.int32()), pa.array(dictionary, type=pa.string()), ordered=True,
+        )], schema=dictionary_schema) for indices, dictionary in inputs]
+        specimens[name] = (dictionary_schema, flat, [[{"label": value} for value in rows] for rows in expected])
     for name, (fields, batches, expected) in specimens.items():
+        options.emit_dictionary_deltas = name == "dictionary/file-delta.arrow"
         sink = pa.BufferOutputStream()
         with pa.ipc.new_file(sink, fields, options=options) as output:
             for batch in batches:
@@ -51,6 +67,10 @@ def generate():
             observed = [reader.get_batch(i) for i in range(reader.num_record_batches)]
             assert [batch.num_rows for batch in observed] == [len(rows) for rows in expected]
             assert [batch.to_pylist() for batch in observed] == expected
+            if name in dictionary_cases:
+                assert [batch.column(0).indices.to_pylist() for batch in observed] == [
+                    indices for indices, _ in dictionary_cases[name][0]
+                ]
         yield name, data
 
 
