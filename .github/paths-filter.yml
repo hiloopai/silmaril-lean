@@ -46,6 +46,7 @@ environments:
   - '.github/**'
 
 rust:
+  - 'tools/trace-archive/**'
   - 'tools/wiki-cas/**'
   - 'tools/silmaril-project/**'
   # the Wasmtime acceptor harness, its suites and the component bytes they run

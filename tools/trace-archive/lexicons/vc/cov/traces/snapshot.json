@@ -1,0 +1,125 @@
+{
+  "lexicon": 1,
+  "id": "vc.cov.traces.snapshot",
+  "description": "A point-in-time snapshot of one agent trace: a Claude Code session with its subagents and workflows, a Codex rollout, or a Harbor trial.",
+  "defs": {
+    "main": {
+      "type": "record",
+      "key": "cid",
+      "record": {
+        "type": "object",
+        "required": [
+          "kind",
+          "harness",
+          "files",
+          "createdAt"
+        ],
+        "properties": {
+          "kind": {
+            "type": "string",
+            "knownValues": [
+              "claude-session",
+              "codex-session",
+              "harbor-experiment",
+              "harbor-run",
+              "harbor-job",
+              "harbor-trial"
+            ]
+          },
+          "harness": {
+            "type": "string",
+            "knownValues": [
+              "claude-code",
+              "codex",
+              "harbor"
+            ]
+          },
+          "sessionId": {
+            "type": "string"
+          },
+          "parentSessionId": {
+            "type": "string",
+            "description": "Parent session, or for a Harbor run its experiment's trace id (harbor-experiment:<name>)."
+          },
+          "taskName": {
+            "type": "string",
+            "description": "Harbor task name."
+          },
+          "trialName": {
+            "type": "string",
+            "description": "Harbor trial name."
+          },
+          "agent": {
+            "type": "string",
+            "description": "Agent name, e.g. a Harbor agent or a workflow agent label."
+          },
+          "models": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "machine": {
+            "type": "string"
+          },
+          "author": {
+            "type": "string"
+          },
+          "cwd": {
+            "type": "string"
+          },
+          "repo": {
+            "type": "string"
+          },
+          "branch": {
+            "type": "string"
+          },
+          "startedAt": {
+            "type": "string",
+            "format": "datetime"
+          },
+          "endedAt": {
+            "type": "string",
+            "format": "datetime"
+          },
+          "usage": {
+            "type": "ref",
+            "ref": "vc.cov.traces.defs#usage"
+          },
+          "scrub": {
+            "type": "ref",
+            "ref": "vc.cov.traces.defs#scrubReport"
+          },
+          "files": {
+            "type": "array",
+            "items": {
+              "type": "ref",
+              "ref": "vc.cov.traces.defs#entry"
+            },
+            "description": "Sorted by path, unique paths."
+          },
+          "prev": {
+            "type": "cid-link",
+            "description": "The previous snapshot of the same trace, when this one supersedes it."
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "datetime"
+          },
+          "harbor": {
+            "type": "ref",
+            "ref": "vc.cov.traces.defs#harbor"
+          },
+          "claude": {
+            "type": "ref",
+            "ref": "vc.cov.traces.defs#claude"
+          },
+          "codex": {
+            "type": "ref",
+            "ref": "vc.cov.traces.defs#codex"
+          }
+        }
+      }
+    }
+  }
+}

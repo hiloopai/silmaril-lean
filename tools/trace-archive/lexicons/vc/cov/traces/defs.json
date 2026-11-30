@@ -1,0 +1,302 @@
+{
+  "lexicon": 1,
+  "id": "vc.cov.traces.defs",
+  "description": "Shared definitions for archived agent traces. Records are BDASL: deterministic DAG-CBOR (codec 0x71) with BLAKE3 CIDv1 links. File blobs are raw (codec 0x55) CIDs of the scrubbed bytes.",
+  "defs": {
+    "entry": {
+      "type": "object",
+      "description": "One file of a snapshot.",
+      "required": [
+        "path",
+        "blob",
+        "size"
+      ],
+      "properties": {
+        "path": {
+          "type": "string",
+          "description": "Path relative to the snapshot root, '/'-separated, no '.' or '..' segments."
+        },
+        "blob": {
+          "type": "cid-link",
+          "description": "Raw BLAKE3 CID of the scrubbed file bytes."
+        },
+        "size": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Byte length of the scrubbed file."
+        },
+        "mtime": {
+          "type": "string",
+          "format": "datetime",
+          "description": "Source modification time, if known."
+        },
+        "role": {
+          "type": "string",
+          "knownValues": [
+            "artifact",
+            "config",
+            "log",
+            "main",
+            "meta",
+            "other",
+            "result",
+            "script",
+            "subagent",
+            "tool-result",
+            "trajectory",
+            "verifier",
+            "workflow-agent",
+            "workflow-journal",
+            "workflow-run"
+          ]
+        }
+      }
+    },
+    "usage": {
+      "type": "object",
+      "description": "Token usage summed over the snapshot, deduplicated per API response.",
+      "properties": {
+        "input": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "cacheRead": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "cacheWrite": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "output": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "scrubReport": {
+      "type": "object",
+      "description": "What the scrubber replaced before hashing, summed over the snapshot's files.",
+      "required": [
+        "scrubber",
+        "instances",
+        "unique"
+      ],
+      "properties": {
+        "scrubber": {
+          "type": "string",
+          "description": "Scrubber identity and version, e.g. 'sil-scrub/1'."
+        },
+        "instances": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "unique": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Distinct values, counted per file."
+        },
+        "kinds": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "manifestCheck": {
+      "type": "object",
+      "description": "The harness's own file manifest (e.g. Harbor's trace-manifest.json) checked against the raw, unscrubbed bytes at ingest.",
+      "required": [
+        "files",
+        "verified",
+        "mismatched",
+        "missing"
+      ],
+      "properties": {
+        "files": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Manifest entries checked."
+        },
+        "verified": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Entries whose SHA-256 (and size, when given) match."
+        },
+        "mismatched": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Entries present with different contents."
+        },
+        "missing": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Entries with no such file in the snapshot."
+        }
+      }
+    },
+    "harbor": {
+      "type": "object",
+      "description": "Harbor experiment, run, job or trial metadata. A run's comes from the experiment reporter's records/<run>.json, falling back to plan.json and artifacts/summary.json.",
+      "properties": {
+        "experiment": {
+          "type": "string",
+          "description": "Experiment directory name, e.g. 20261002-sol61-hyp-bytes."
+        },
+        "date": {
+          "type": "string",
+          "description": "Experiment date (YYYY-MM-DD) from its name."
+        },
+        "run": {
+          "type": "string",
+          "description": "Run directory name under runs/."
+        },
+        "job": {
+          "type": "string",
+          "description": "Harbor job path, for trials."
+        },
+        "label": {
+          "type": "string"
+        },
+        "taskSha256": {
+          "type": "string"
+        },
+        "taskChecksum": {
+          "type": "string"
+        },
+        "provider": {
+          "type": "string"
+        },
+        "effort": {
+          "type": "string",
+          "description": "Requested reasoning effort."
+        },
+        "guided": {
+          "type": "boolean"
+        },
+        "repetition": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "reward": {
+          "type": "string",
+          "description": "Decimal number as text (records have no floats)."
+        },
+        "success": {
+          "type": "boolean",
+          "description": "Whole-task success."
+        },
+        "criterionMet": {
+          "type": "boolean"
+        },
+        "trialStatus": {
+          "type": "string"
+        },
+        "workerState": {
+          "type": "string"
+        },
+        "exception": {
+          "type": "boolean",
+          "description": "The trial recorded an exception."
+        },
+        "estimatedCostUsd": {
+          "type": "string",
+          "description": "Decimal number as text (records have no floats). API-equivalent estimate, not an invoice."
+        },
+        "actualCostUsd": {
+          "type": "string",
+          "description": "Decimal number as text (records have no floats)."
+        },
+        "sourceCommit": {
+          "type": "string"
+        },
+        "sourceDirty": {
+          "type": "boolean"
+        },
+        "box": {
+          "type": "string",
+          "description": "Prized box the run used."
+        },
+        "concurrency": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "runs": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Runs in the experiment."
+        },
+        "agentTimeoutSeconds": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "agentVersion": {
+          "type": "string"
+        },
+        "harborVersion": {
+          "type": "string"
+        },
+        "codexVersion": {
+          "type": "string"
+        },
+        "runtimeImage": {
+          "type": "string"
+        },
+        "traceManifestMatches": {
+          "type": "boolean",
+          "description": "artifacts/trace-manifest.json hashes to the record's trace_manifest_sha256."
+        },
+        "manifest": {
+          "type": "ref",
+          "ref": "#manifestCheck"
+        }
+      }
+    },
+    "claude": {
+      "type": "object",
+      "description": "Claude Code session metadata.",
+      "properties": {
+        "cliVersion": {
+          "type": "string"
+        },
+        "entrypoint": {
+          "type": "string"
+        },
+        "subagents": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Subagent transcripts."
+        },
+        "workflowAgents": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Workflow agent transcripts."
+        },
+        "workflows": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Workflow runs (journals)."
+        }
+      }
+    },
+    "codex": {
+      "type": "object",
+      "description": "Codex rollout metadata from session_meta.",
+      "properties": {
+        "cliVersion": {
+          "type": "string"
+        },
+        "originator": {
+          "type": "string"
+        },
+        "modelProvider": {
+          "type": "string"
+        },
+        "source": {
+          "type": "string"
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,45 @@
+[package]
+name = "trace-archive"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.98"
+publish = false
+license = "MIT"
+
+[lib]
+path = "src/lib.rs"
+
+[[bin]]
+name = "trace-archive"
+path = "src/main.rs"
+
+[dependencies]
+blake3 = "1.8.7"
+clap = { version = "4.6", features = ["derive", "env"] }
+covalence-cas-kv = { git = "https://github.com/hiloopai/covalence.git", rev = "903d25a86baeb3eadfd468989890efb41aaa597d" }
+covalence-cas-profile = { git = "https://github.com/hiloopai/covalence.git", rev = "903d25a86baeb3eadfd468989890efb41aaa597d" }
+covalence-cas-prolly = { git = "https://github.com/hiloopai/covalence.git", rev = "903d25a86baeb3eadfd468989890efb41aaa597d" }
+covalence-cas-trait = { git = "https://github.com/hiloopai/covalence.git", rev = "903d25a86baeb3eadfd468989890efb41aaa597d" }
+covalence-kv-s3 = { git = "https://github.com/hiloopai/covalence.git", rev = "903d25a86baeb3eadfd468989890efb41aaa597d" }
+covalence-kv-trait = { git = "https://github.com/hiloopai/covalence.git", rev = "903d25a86baeb3eadfd468989890efb41aaa597d" }
+covalence-lib-cid = { git = "https://github.com/hiloopai/covalence.git", rev = "903d25a86baeb3eadfd468989890efb41aaa597d" }
+covalence-lib-dasl = { git = "https://github.com/hiloopai/covalence.git", rev = "903d25a86baeb3eadfd468989890efb41aaa597d" }
+covalence-lib-data = { git = "https://github.com/hiloopai/covalence.git", rev = "903d25a86baeb3eadfd468989890efb41aaa597d" }
+data-encoding = "2.11.1"
+hmac = "0.13"
+miette = { version = "7.6", features = ["fancy"] }
+regex = "1.13.1"
+rusqlite = { version = "0.40.2", features = ["backup", "bundled", "serialize"] }
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+sha2 = "0.11"
+tempfile = "3"
+ureq = { version = "3", default-features = false, features = ["rustls"] }
+walkdir = "2.5.0"
+zip = { version = "8.6.0", default-features = false, features = ["deflate-flate2-zlib-rs"] }
+
+[dev-dependencies]
+covalence-cas-vfs = { git = "https://github.com/hiloopai/covalence.git", rev = "903d25a86baeb3eadfd468989890efb41aaa597d" }
+
+[lints.rust]
+unsafe_code = "forbid"
