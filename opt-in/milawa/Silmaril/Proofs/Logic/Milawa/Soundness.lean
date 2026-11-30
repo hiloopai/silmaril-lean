@@ -38,7 +38,7 @@ mutual
 end
 
 mutual
-  private theorem eval_agree (interpret : Interpretation) (env other : Valuation) (term : Term)
+  theorem eval_agree (interpret : Interpretation) (env other : Valuation) (term : Term)
       (agree : ∀ name ∈ term.freeVars, env name = other name) :
       term.eval interpret env = term.eval interpret other := by
     cases term with

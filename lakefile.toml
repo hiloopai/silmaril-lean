@@ -1024,3 +1024,10 @@ name = "SilmarilMilawa"
 srcDir = "opt-in/milawa"
 roots = ["Silmaril.Logic.Milawa", "Silmaril.Proofs.Logic.Milawa", "Silmaril.ProofFormats.Milawa"]
 globs = ["Silmaril.Logic.Milawa.+", "Silmaril.Proofs.Logic.Milawa.+", "Silmaril.ProofFormats.Milawa.+"]
+
+# The native reader and checker are opt-in for large reconstructed proof files.
+[[lean_exe]]
+name = "milawa-admission"
+srcDir = "tools/milawa"
+root = "MilawaAdmission"
+moreLeanArgs = ["-DwarningAsError=true"]
