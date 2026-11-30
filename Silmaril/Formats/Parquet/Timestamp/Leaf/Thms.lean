@@ -73,6 +73,22 @@ theorem selectLz4RawChunk_sound {limits : Limits} {bound : Bound}
       Internal.disjoint bound.snapshot index (bound.ordinal - 1) chunk.span = true :=
   Proofs.Formats.Parquet.Timestamp.Leaf.selectLz4RawChunk_sound selected
 
+/-- A checked modern required LZ4_RAW selection retains the original codec-7 PLAIN chunk. -/
+theorem selectRequiredLz4RawChunk_sound {limits : Limits} {bound : Bound}
+    {admitted : bound.ModernRequired} {index : Nat} {chunk : Chunk}
+    (selected : selectRequiredLz4RawChunk limits bound admitted index = .ok chunk) :
+    bound.snapshot.groupAt index = some chunk.group ∧
+      chunk.group.columns[bound.ordinal - 1]? = some chunk.column ∧
+      chunk.column.metadata.pathInSchema = [bound.binding.leaf.name] ∧
+      chunk.column.metadata.physicalType = .int64 ∧
+      chunk.column.metadata.numValues = chunk.group.numRows ∧
+      chunk.column.metadata.codec = 7 ∧
+      ChunkEncoding.plain.admitsMetadata chunk.column.metadata chunk.group.numRows = true ∧
+      chunk.group.numRows.toNat ≤ limits.maxRows ∧
+      Parquet.Page.columnSpan bound.snapshot.footer.start chunk.column.metadata = some chunk.span ∧
+      Internal.disjoint bound.snapshot index (bound.ordinal - 1) chunk.span = true :=
+  Proofs.Formats.Parquet.Timestamp.Leaf.selectRequiredLz4RawChunk_sound selected
+
 /-- The selected chunk is the corresponding INT64 entry in the requested
 group, with the annotated leaf's path and a bounded, disjoint byte span. -/
 theorem selectChunk_sound {limits : Limits} {bound : Bound} {index : Nat} {chunk : Chunk}

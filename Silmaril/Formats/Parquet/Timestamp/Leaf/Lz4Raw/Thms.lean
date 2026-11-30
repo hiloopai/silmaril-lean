@@ -17,6 +17,23 @@ theorem openLeaf_sound {limits : Snapshot.Limits} {input : Bytes} {ordinal : Nat
     Leaf.openLeaf limits input ordinal = .ok selection.val :=
   Proofs.Formats.Parquet.Timestamp.Leaf.Lz4Raw.openLeaf_sound read
 
+theorem readGroupWith_wire {limits : Leaf.Limits} {bound : Leaf.Bound}
+    {profile : ScalarDispatch.Profile bound} {index : Nat} {slots : Leaf.Slots bound}
+    (admission : ∀ {chunk}, profile.selectChunk limits index = .ok chunk →
+      chunk.column.metadata.codec = 7 ∧
+      Leaf.ChunkEncoding.plain.admitsMetadata chunk.column.metadata chunk.group.numRows = true)
+    (read : ScalarDispatch.readGroupWith {} limits bound profile index = .ok slots) :
+    ∃ group pages,
+      ScalarDispatch.checkGroupWith limits bound profile index = .ok group ∧
+      group.chunk.column.metadata.codec = 7 ∧
+      group.chunk.column.metadata.dictionaryPageOffset = none ∧
+      group.chunk.column.metadata.indexPageOffset = none ∧
+      List.Forall₂ (ScalarDispatch.PlainWire limits.page bound 7) group.frames pages ∧
+      slots = pages.flatten.map (Option.map bound.binding.descriptor.decode) ∧
+      slots.map (Option.map Ticks.ticks) = pages.flatten.map (Option.map Int64.toInt) ∧
+      slots.length = group.chunk.group.numRows.toNat :=
+  Proofs.Formats.Parquet.Timestamp.Leaf.Lz4Raw.readGroupWith_wire admission read
+
 /-- Each original checked frame has PLAIN tag, stored CRC evidence and exact prepared
 level and value extents. The returned ticks come from those ordered signed words. -/
 theorem readGroup_wire {limits : Leaf.Limits} {selection : Selection}

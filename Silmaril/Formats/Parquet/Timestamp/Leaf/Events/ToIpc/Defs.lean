@@ -30,17 +30,22 @@ inductive Error where
   | writer (cause : Arrow.TimestampStream.Writer.Error)
   deriving DecidableEq, Repr
 
-/-- Bound the entire source before pulling rows from the checked selection. -/
-def openBoundUsing (limits : Limits) (input : Bytes) (bind : Bytes → Except Leaf.Error Leaf.Bound) :
-    Except Error Leaf.Bound :=
+/-- Bound the entire source and retain the selected leaf's admission evidence. -/
+def openSelectionUsing {α : Type} (limits : Limits) (input : Bytes)
+    (bind : Bytes → Except Leaf.Error α) (toBound : α → Leaf.Bound) : Except Error α :=
   if limits.maxFileBytes < input.length then .error (.fileByteLimit limits.maxFileBytes input.length)
   else do
-    let bound ← (bind input).mapError (.source ∘ .openFailure)
+    let selection ← (bind input).mapError (.source ∘ .openFailure)
+    let bound := toBound selection
     let groups := bound.snapshot.groupCount
     let rows := bound.snapshot.metadata.numRows.toNat
     if limits.maxGroups < groups then .error (.groupLimit limits.maxGroups groups)
     else if limits.maxTotalRows < rows then .error (.rowLimit limits.maxTotalRows rows)
-    else .ok bound
+    else .ok selection
+
+def openBoundUsing (limits : Limits) (input : Bytes) (bind : Bytes → Except Leaf.Error Leaf.Bound) :
+    Except Error Leaf.Bound :=
+  openSelectionUsing limits input bind id
 
 def openBoundWith (profile : AnnotationProfile) (limits : Limits) (input : Bytes) (ordinal : Nat) :
     Except Error Leaf.Bound :=

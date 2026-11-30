@@ -24,6 +24,37 @@ theorem openLeaf_sound {limits : Snapshot.Limits} {input : Bytes} {ordinal : Nat
       exact opened
     · contradiction
 
+theorem readGroupWith_wire {limits : Leaf.Limits} {bound : Leaf.Bound}
+    {profile : Leaf.ScalarDispatch.Profile bound} {index : Nat} {slots : Leaf.Slots bound}
+    (admission : ∀ {chunk}, profile.selectChunk limits index = .ok chunk →
+      chunk.column.metadata.codec = 7 ∧
+      Leaf.ChunkEncoding.plain.admitsMetadata chunk.column.metadata chunk.group.numRows = true)
+    (read : Leaf.ScalarDispatch.readGroupWith {} limits bound profile index = .ok slots) :
+    ∃ group pages,
+      Leaf.ScalarDispatch.checkGroupWith limits bound profile index = .ok group ∧
+      group.chunk.column.metadata.codec = 7 ∧
+      group.chunk.column.metadata.dictionaryPageOffset = none ∧
+      group.chunk.column.metadata.indexPageOffset = none ∧
+      List.Forall₂ (Leaf.ScalarDispatch.PlainWire limits.page bound 7) group.frames pages ∧
+      slots = pages.flatten.map (Option.map bound.binding.descriptor.decode) ∧
+      slots.map (Option.map Ticks.ticks) = pages.flatten.map (Option.map Int64.toInt) ∧
+      slots.length = group.chunk.group.numRows.toNat := by
+  obtain ⟨group, pages, checked, exactPages, mapped, ticks, count⟩ :=
+    Leaf.ScalarDispatch.readGroupWith_wire read
+  obtain ⟨lz4, encodings⟩ := admission (Leaf.ScalarDispatch.checkGroupWith_exact checked).1
+  have ⟨indexAbsent, permitted, _, dictAbsent⟩ :
+      group.chunk.column.metadata.indexPageOffset = none ∧
+      (∀ tag ∈ group.chunk.column.metadata.encodings, tag = 0 ∨ tag = 3) ∧
+      (group.chunk.group.numRows = 0 ∨ 0 ∈ group.chunk.column.metadata.encodings) ∧
+      group.chunk.column.metadata.dictionaryPageOffset = none := by
+    simpa [Leaf.ChunkEncoding.plain_admitsMetadata, List.all_eq_true, and_assoc] using encodings
+  refine ⟨group, pages, checked, lz4, dictAbsent, indexAbsent, exactPages.imp ?_, mapped, ticks, count⟩
+  intro frame raw wire
+  obtain ⟨_, encoding, _, advertised, body⟩ := wire
+  have allowed := permitted encoding.tag advertised
+  cases encoding <;> simp [Leaf.ScalarDispatch.Encoding.tag] at allowed
+  simpa [lz4, Leaf.ScalarDispatch.Limits.pageFor] using body
+
 theorem readGroup_wire {limits : Leaf.Limits} {selection : Selection}
     {index : Nat} {slots : Leaf.Slots selection.val}
     (read : readGroup limits selection index = .ok slots) :
@@ -37,23 +68,10 @@ theorem readGroup_wire {limits : Leaf.Limits} {selection : Selection}
       slots = pages.flatten.map (Option.map selection.val.binding.descriptor.decode) ∧
       slots.map (Option.map Ticks.ticks) = pages.flatten.map (Option.map Int64.toInt) ∧
       slots.length = group.chunk.group.numRows.toNat := by
-  obtain ⟨group, pages, checked, exactPages, mapped, ticks, count⟩ :=
-    Leaf.ScalarDispatch.readGroupWith_wire read
-  have selected := (Leaf.ScalarDispatch.checkGroupWith_exact checked).1
-  change Leaf.selectLz4RawChunk limits selection.val selection.property index = .ok group.chunk at selected
-  obtain ⟨_, _, _, _, _, lz4, encodings, _, _, _⟩ := Leaf.selectLz4RawChunk_sound selected
-  have ⟨indexAbsent, permitted, _, dictAbsent⟩ :
-      group.chunk.column.metadata.indexPageOffset = none ∧
-      (∀ tag ∈ group.chunk.column.metadata.encodings, tag = 0 ∨ tag = 3) ∧
-      (group.chunk.group.numRows = 0 ∨ 0 ∈ group.chunk.column.metadata.encodings) ∧
-      group.chunk.column.metadata.dictionaryPageOffset = none := by
-    simpa [Leaf.ChunkEncoding.plain_admitsMetadata, List.all_eq_true, and_assoc] using encodings
-  refine ⟨group, pages, checked, lz4, dictAbsent, indexAbsent, exactPages.imp ?_, mapped, ticks, count⟩
-  intro frame raw wire
-  obtain ⟨_, encoding, _, advertised, body⟩ := wire
-  have allowed := permitted encoding.tag advertised
-  cases encoding <;> simp [Leaf.ScalarDispatch.Encoding.tag] at allowed
-  simpa [lz4, Leaf.ScalarDispatch.Limits.pageFor] using body
+  apply readGroupWith_wire (profile := .lz4RawPlain selection.property) ?_ read
+  intro chunk selected
+  obtain ⟨_, _, _, _, _, codec, encodings, _, _, _⟩ := Leaf.selectLz4RawChunk_sound selected
+  exact ⟨codec, encodings⟩
 
 /-- Expose the codec model at the exact compressed extent certified by preparation. -/
 theorem exactPayload_lz4Raw {storedSize expandedSize : Nat} {stored expanded : List UInt8}

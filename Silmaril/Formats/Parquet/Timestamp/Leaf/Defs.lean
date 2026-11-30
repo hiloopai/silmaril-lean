@@ -337,24 +337,31 @@ theorem bind_observation (limits : Footer.Limits) (snapshot : Snapshot.Checked) 
     ∃ (limits : Snapshot.Limits) (source : Bytes) (ordinal : Nat),
       openLeaf limits source ordinal = .ok bound
 
+/-- Admission evidence for the required LZ4_RAW profile. -/
+@[expose] def Bound.ModernRequired (bound : Bound) : Prop :=
+  bound.binding.leaf.repetition = some .required ∧
+    ∃ (limits : Snapshot.Limits) (source : Bytes) (ordinal : Nat),
+      openLeaf limits source ordinal = .ok bound
+
 namespace Internal
 
 /-- The shared chunk checks accept codec 7 only with evidence about the same bound leaf. -/
 inductive ChunkPolicy (bound : Bound) where
   | standard (encoding : ChunkEncoding)
   | lz4RawPlain (admitted : bound.ModernOptional)
+  | lz4RawRequiredPlain (admitted : bound.ModernRequired)
 
 @[expose] def ChunkPolicy.admitsCodec {bound : Bound} (policy : ChunkPolicy bound)
     (limits : Limits) (code : Int) : Bool :=
   match policy with
   | .standard encoding => encoding.admitsCodec limits code
-  | .lz4RawPlain _ => code == 7
+  | .lz4RawPlain _ | .lz4RawRequiredPlain _ => code == 7
 
 @[expose] def ChunkPolicy.admitsMetadata {bound : Bound} (policy : ChunkPolicy bound)
     (metadata : Footer.ColumnMetadata) (rows : Int) : Bool :=
   match policy with
   | .standard encoding => encoding.admitsMetadata metadata rows
-  | .lz4RawPlain _ => ChunkEncoding.plain.admitsMetadata metadata rows
+  | .lz4RawPlain _ | .lz4RawRequiredPlain _ => ChunkEncoding.plain.admitsMetadata metadata rows
 
 @[expose] def selectChunkFor (limits : Limits) (bound : Bound) (policy : ChunkPolicy bound)
     (index : Nat) : Except Error Chunk := do
@@ -384,6 +391,11 @@ end Internal
 @[expose] def selectLz4RawChunk (limits : Limits) (bound : Bound) (admitted : bound.ModernOptional)
     (index : Nat) : Except Error Chunk :=
   Internal.selectChunkFor limits bound (.lz4RawPlain admitted) index
+
+/-- Admit a codec-7 PLAIN chunk for a checked modern required timestamp leaf. -/
+@[expose] def selectRequiredLz4RawChunk (limits : Limits) (bound : Bound) (admitted : bound.ModernRequired)
+    (index : Nat) : Except Error Chunk :=
+  Internal.selectChunkFor limits bound (.lz4RawRequiredPlain admitted) index
 
 /-- Admit PLAIN with optional RLE levels and the selected codec policy. -/
 @[expose] def selectChunk (limits : Limits) (bound : Bound) (index : Nat) : Except Error Chunk :=

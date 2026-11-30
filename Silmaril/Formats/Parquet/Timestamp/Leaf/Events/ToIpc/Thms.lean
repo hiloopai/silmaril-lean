@@ -10,13 +10,21 @@ namespace Silmaril.Formats.Parquet.Timestamp.Leaf.Events.ToIpc
 open Silmaril.Relational
 open Silmaril.Numeric.Timestamp (Ticks)
 
+theorem openSelectionUsing_sound {α : Type} {limits : Limits} {input : Bytes} {selection : α}
+    {bind : Bytes → Except Leaf.Error α} {toBound : α → Leaf.Bound}
+    (opened : openSelectionUsing limits input bind toBound = .ok selection) :
+    bind input = .ok selection ∧ input.length ≤ limits.maxFileBytes ∧
+      (toBound selection).snapshot.groupCount ≤ limits.maxGroups ∧
+      (toBound selection).snapshot.metadata.numRows.toNat ≤ limits.maxTotalRows :=
+  Proofs.Formats.Parquet.Timestamp.Leaf.Events.ToIpc.openSelectionUsing_sound opened
+
 theorem openBoundUsing_sound {limits : Limits} {input : Bytes} {bound : Leaf.Bound}
     {bind : Bytes → Except Leaf.Error Leaf.Bound}
     (opened : openBoundUsing limits input bind = .ok bound) :
     bind input = .ok bound ∧ input.length ≤ limits.maxFileBytes ∧
       bound.snapshot.groupCount ≤ limits.maxGroups ∧
       bound.snapshot.metadata.numRows.toNat ≤ limits.maxTotalRows :=
-  Proofs.Formats.Parquet.Timestamp.Leaf.Events.ToIpc.openBoundUsing_sound opened
+  openSelectionUsing_sound (toBound := id) opened
 
 /-- A successful open checks the original file, selected leaf and resource bounds. -/
 theorem openBoundWith_sound {profile : AnnotationProfile} {limits : Limits} {input : Bytes} {ordinal : Nat} {bound : Leaf.Bound}
@@ -107,6 +115,17 @@ theorem convert_first_error {inputLimits : Limits} {outputLimits : Arrow.Observa
     (failed : Leaf.readGroup inputLimits.leaf bound index = .error cause) :
     convert inputLimits outputLimits input ordinal = .error (.source (.groupFailure index cause)) :=
   convertWith_first_error (profile := .modernOnly) opened split earlier failed
+
+/-- The IPC writer reads back the complete observation of the selected group reader. -/
+theorem readBoundWith_readback {bound : Leaf.Bound} {outputLimits : Arrow.ObservationLimits}
+    {read : Nat → Except Leaf.Error (Leaf.Slots bound)} {wire : KBytes}
+    (written : emit outputLimits (Leaf.Events.readBoundWith bound read) = .ok wire) :
+    let reference := Leaf.Events.referenceGroupsWith read (List.range bound.snapshot.groupCount)
+    reference.2 = .eos ∧ ∃ result, Arrow.TimestampStream.read outputLimits.ipc wire = .ok result ∧
+      result.binding = selectedBinding bound ∧
+      result.batches.map Arrow.TimestampBatch.Writer.tickCounts =
+        reference.1.map (List.map (Option.map Ticks.ticks)) :=
+  Proofs.Formats.Parquet.Timestamp.Leaf.Events.ToIpc.readBoundWith_readback written
 
 theorem convertGroupsUsing_readback {source : Except Error Leaf.Bound}
     {outputLimits : Arrow.ObservationLimits}

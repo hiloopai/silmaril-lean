@@ -46,16 +46,18 @@ structure CheckedGroup where
   chunk : Leaf.Chunk
   frames : List Parquet.Page.Frame
 
-/-- The LZ4_RAW group reader requires a modern nullable binding. -/
+/-- Each LZ4_RAW group profile requires a modern binding with the matching repetition. -/
 inductive Profile (bound : Bound) where
   | scalarDispatch
   | lz4RawPlain (admitted : bound.ModernOptional)
+  | lz4RawRequiredPlain (admitted : bound.ModernRequired)
 
 def Profile.selectChunk {bound : Bound} (profile : Profile bound) (limits : Leaf.Limits)
     (index : Nat) : Except Leaf.Error Leaf.Chunk :=
   match profile with
   | .scalarDispatch => Leaf.selectChunkWith .scalarDispatch limits bound index
   | .lz4RawPlain admitted => Leaf.selectLz4RawChunk limits bound admitted index
+  | .lz4RawRequiredPlain admitted => Leaf.selectRequiredLz4RawChunk limits bound admitted index
 
 def checkGroupWith (limits : Leaf.Limits) (bound : Bound) (profile : Profile bound)
     (index : Nat) : Except Leaf.Error CheckedGroup := do

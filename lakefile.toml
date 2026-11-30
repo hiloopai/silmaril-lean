@@ -975,6 +975,24 @@ name = "parquet-physical-writer-regression"
 root = "tests.formats.ParquetPhysicalWriter"
 
 [[lean_exe]]
+name = "parquet-timestamp-required-lz4-regression"
+srcDir = "tools/parquet-timestamp-required-lz4"
+root = "ParquetTimestampRequiredLz4Regression"
+needs = ["parquetTimestampRequiredLz4V1", "parquetTimestampRequiredLz4V2", "parquetTimestampRequiredLz4Nulls"]
+
+[[input_file]]
+name = "parquetTimestampRequiredLz4V1"
+path = "tools/parquet-timestamp-required-lz4/v1_us_UTC.parquet"
+
+[[input_file]]
+name = "parquetTimestampRequiredLz4V2"
+path = "tools/parquet-timestamp-required-lz4/v2_ns_local.parquet"
+
+[[input_file]]
+name = "parquetTimestampRequiredLz4Nulls"
+path = "tools/parquet-timestamp-required-lz4/v2_nulls.parquet"
+
+[[lean_exe]]
 name = "hive-parquet-discovery-stress"
 root = "tests.formats.HiveParquetDiscoveryStress"
 
