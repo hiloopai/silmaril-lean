@@ -65,4 +65,29 @@ def secondInstant : UnixTime := ⟨1762065000000000000⟩
 def uniqueAtFold : newYorkRoom.Sen :=
   .atom ⟨rfl, newYorkRef, .mustResolve foldWall {firstInstant}⟩
 
+/-- The start of a local civil day indexed from 1970-01-01. -/
+def localMidnight (day : Int) : WallTime := ⟨day * nanosecondsPerDay⟩
+
+/-- Both listed instants are observed preimages of the successive local midnights. -/
+def midnightPair {S : Signature} (enabled : S.ZoneEnabled) (zone : ZoneRef S Offset)
+    (day : Int) (first next : UnixTime) : Sentence S UnixTime WallTime Offset :=
+  .conj (.atom ⟨enabled, zone, .mayResolve (localMidnight day) first⟩)
+    (.atom ⟨enabled, zone, .mayResolve (localMidnight (day + 1)) next⟩)
+
+/-- Every observed candidate pair for the selected midnights is 86,400 nominal seconds apart.
+    The family forbids pairs with any other spacing. Representability is a separate observation. -/
+def midnightSpacing {S : Signature} (enabled : S.ZoneEnabled) (zone : ZoneRef S Offset)
+    (day : Int) : Set (Sentence S UnixTime WallTime Offset) :=
+  {sentence | ∃ first next : UnixTime, next.ticks - first.ticks ≠ nanosecondsPerDay ∧
+    sentence = .neg (midnightPair enabled zone day first next)}
+
+/-- The local epoch day for 2025-03-09, the start of the spring transition day. -/
+def springDay : Int := 20156
+
+/-- 2025-03-09 05:00:00 on the nominal UTC coordinate. -/
+def springFirstInstant : UnixTime := ⟨1741496400000000000⟩
+
+/-- 2025-03-10 04:00:00 on the nominal UTC coordinate. -/
+def springNextInstant : UnixTime := ⟨1741579200000000000⟩
+
 end Silmaril.Project.Room.Datetime

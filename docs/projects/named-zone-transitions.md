@@ -83,9 +83,33 @@ local completeness unspecified. Alias lookup, TZif footer expansion in
 Lean, extrapolation and physical time are outside the room profiles.
 [Adapter definitions](../../Silmaril/Project/Room/Datetime/Defs.lean)
 
+### Infinite Undo examples
+
+- **M69 (fold).** A full local date and time can have two nominal preimages
+  at the same installed zone key. `uniqueAtFold`, `fixedOffset_satisfies`,
+  `newYork_refutes` and `newYork_fold` check the November case above.
+  [Infinite Undo sequel](https://infiniteundo.com/post/25509354022/more-falsehoods-programmers-believe-about-time)
+  · [Room theorems](../../Silmaril/Project/Room/Datetime/Thms.lean)
+- **F01(a).** `midnightSpacing` uses the datetime set institution to require
+  86,400 nominal seconds between every observed pair of preimages of a
+  selected local midnight and the next day's midnight.
+  `fixedOffset_midnightSpacing` holds for every local epoch day.
+  `newYork_refutes_midnightSpacing` uses the two representable midnights
+  on March 9 and 10, 2025. Their unique observed preimages are 05:00 and
+  04:00 nominal UTC respectively, 82,800 nominal seconds apart.
+  [Infinite Undo first post](https://infiniteundo.com/post/25326999628/falsehoods-programmers-believe-about-time)
+  · [Room theorems](../../Silmaril/Project/Room/Datetime/Thms.lean)
+
+The spacing family holds vacuously when either observed fiber is empty.
+The two singleton observations in `newYork_springMidnight_candidates`
+establish representability for the counterexample. Diagnosing a complete
+gap from an empty observed fiber requires a separate local completeness
+observation. An SI duration comparison requires a time-scale conversion
+and assumptions about leap adjustments over the interval.
+
 ```sh
-lake build --wfail +Silmaril.Project.Room.Datetime.Thms +Silmaril.Numeric.TimeZone.Tests +Silmaril.Numeric.TimeZone.Named.Tests
-make check CHECK_TARGETS='+Silmaril.Numeric.TimeZone.Named.Thms +Silmaril.Numeric.TimeZone.Named.Tests'
+lake build --wfail +Silmaril.Project.Room.Datetime.Thms +Silmaril.Logic.Datetime.Tests +Silmaril.Numeric.TimeZone.Tests +Silmaril.Numeric.TimeZone.Named.Tests
+make check CHECK_TARGETS='+Silmaril.Project.Room.Datetime.Thms +Silmaril.Logic.Datetime.Tests +Silmaril.Numeric.TimeZone.Tests +Silmaril.Numeric.TimeZone.Named.Tests'
 lake env lean -DautoImplicit=false -DwarningAsError=true tests/numeric/named-zone/Axioms.lean
 curl -fLsS https://files.pythonhosted.org/packages/5c/23/c7abc0ca0a1526a0774eca151daeb8de62ec457e77262b66b359c3c7679e/tzdata-2025.2-py2.py3-none-any.whl -o /tmp/tzdata-2025.2.whl
 python3 tests/numeric/named-zone/check-zoneinfo.py /tmp/tzdata-2025.2.whl
