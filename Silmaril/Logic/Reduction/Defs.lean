@@ -54,8 +54,7 @@ def comp (first : SoundReduction sourceValid backendValid)
   obligations p := {r | ∃ q ∈ first.obligations p, r ∈ second.obligations q}
   sound p h := first.sound p fun q hq => second.sound q fun r hr => h r ⟨q, hq, hr⟩
 
-/-- The converse to soundness: a valid source problem implies validity of every
-generated obligation. -/
+/-- A complete reduction sends each valid source problem to valid obligations. -/
 def Complete (reduction : SoundReduction sourceValid backendValid) : Prop :=
   ∀ p, sourceValid p → ∀ q ∈ reduction.obligations p, backendValid q
 
