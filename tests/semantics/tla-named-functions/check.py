@@ -165,6 +165,13 @@ def main():
             cwd=ROOT,
             check=True,
         )
+        subprocess.run(
+            [lake, "env", "lean", "-DautoImplicit=false", "-DwarningAsError=true",
+             str(HERE / "MemQRd.lean")],
+            cwd=ROOT,
+            env={**os.environ, "SILMARIL_TLA_VMEM_FIXTURES": temporary},
+            check=True,
+        )
         if args.sany:
             check_sany(staging, directory)
 
