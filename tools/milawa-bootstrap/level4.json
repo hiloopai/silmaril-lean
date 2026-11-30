@@ -1,0 +1,53 @@
+{
+  "index_sha256": "1528c27fca1224455810d5c9c138da1235363ec1b566a875c4fb77ec8a3432b9",
+  "manifest_sha256": "8eabd58ce841d34a47c004db63ac9153c6d6e6423339f45d3b41b58adf1f6796",
+  "cumulative_manifest_sha256": "a9a9aed9dbdbd958a1a323f7f7364c1fd58e0f8109e0a179c401c7cddae8ebc2",
+  "sources": {
+    "ACL2/Makefile": "fa5a4d0956d23938956e5800026acbfe8ff317ed04d510dd4c220163006356c1",
+    "ACL2/acl2-hacks/top.lisp": "7bb8d71a615697413b2e47401054417feff8ff76390be488f1b051b8ec6c65bf",
+    "ACL2/bootstrap/level3/not.lisp": "f0ac5ba21159ce9c49dd198ae15e2b002357a57f26ae9514b234873a6869ef84",
+    "ACL2/bootstrap/level4/cert.image": "a0354c1b34217a81ef6482abb7a731cb4854b52593800df4137dde36ab96cc1e",
+    "ACL2/bootstrap/level4/clause-basics.lisp": "b50dcb1ffd18d56bb827f4580354838b7fe45d8a69891cf55766f13cf4049772",
+    "ACL2/bootstrap/level4/equal-by-args.lisp": "b0a22ee03d84baeb2b3bb1e0a72305ed6845fc74cfad93532f1e03729eed9a04",
+    "ACL2/bootstrap/level4/level4.lisp": "8917bea95cadd9dc8668bcbf0e7b927d5e34172be6dc601b60d94694a8ed8838",
+    "ACL2/bootstrap/level4/make-image.lsp": "8990ee6ce21c3957e823f1e2b4db51da1f68b393d424bc9c3cee25ca64198c85",
+    "ACL2/build/not.lisp": "d14b17aea15aab366b76f7aa5a490a068d8cac77909e48b4626e471e324d300e",
+    "ACL2/interface/acl2-connection.lisp": "9424386b68cf7c553bcad350a95a7a642f12fef27545908550d28b2b4f64a2ab",
+    "ACL2/interface/compact-write-file.lisp": "d15a73763690d64d5e43b14fd2323703956e944b1d2dc0df4750dd5c7fb3a4dc",
+    "ACL2/interface/core.lisp": "451d704db8af007be9bd50bfc14bc0426293ddbacaae2d0c2502a7dce66b7a48",
+    "ACL2/interface/pcert.lisp": "9e84aa10a1e875fcd7b0451f968d2bdc5770589f794997639a6c0ff2314b9114",
+    "ACL2/pcert-util.pl": "072ed714e81c970f64f4b8b7f823f55615ba94659141448f05b173e42669f051",
+    "ACL2/pcert.pl": "04f8b59d19deb0eddb6caa68b90b2604f7866e34cce6aa1f665eb78b1aaa0a42",
+    "milawa.lsp": "7d02cc564b294aa6239567f2f368e52ce54fbbce2e81f4458c56a86da1b7c2ce"
+  },
+  "context": {
+    "admission.proofs": "2e38e77b22c314a449e91fafed92a43826ac6aa403ae6a8acb6cf58239fbaf5d",
+    "theorem.proof": "39e9d1549d3500d956c86773316b7fb3112bb2a686ae949ddb37766e460d5abd",
+    "included.events": "9af2f50d99b11332615be82114601897b95fd9c713bbc9c3d888e5b7412168a9"
+  },
+  "repairs": [
+    [
+      5722,
+      5544,
+      "admit-definition-of-not.proofs",
+      "admission.proofs"
+    ],
+    [
+      5723,
+      5545,
+      "thm-definition-of-not.proof",
+      "theorem.proof"
+    ]
+  ],
+  "streams": {
+    "literal-level4-stage.events": "57604d61515b0355e587507a38e473ad95af619caacb4dff4d902819e8843a56",
+    "through-level4-literal.events": "1f4d4a03f1bb323d2a29c511d739ecf14f3c0e638f1771b2a35b74c8f83372e5",
+    "restored-level4-stage.events": "06ed60ae1c970149652d99216c298bd9be10eda70faf342b57cfcf7cb7db2d15",
+    "through-level4-restored.events": "32b28e2a129dccc56d27044e0eae7979203f5b6e8baeb5025c105e1f1de85b35",
+    "through-level4-restored-with-control.events": "be5b88ffb201d6e30c07a38c77235c70ef4bb81fa7debf8121398db44fe40b57",
+    "through-level4-missing-fidelity.events": "34d6b2590b48834c0cb00435dc1cda3d562f57027eb7edcd506f85378c29f88c",
+    "level4-predecessor-control.events": "ccd5d566b54068feee7b9191936d346f95da48d6f10b94a02e42e72782d16443",
+    "standardize-negative-control.events": "12124008d3a432f35658cc542310685d6738e22523e723f5ac959918ede2d241",
+    "Proofs/standardize-negative-control.proof": "22eac32f26dfc682f5c7fe0f3cc5a7ef638d8e11af967ef820ea6cd9d722d593"
+  }
+}
