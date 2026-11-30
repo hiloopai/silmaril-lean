@@ -28,6 +28,18 @@ def verified_bytes(pin, path):
     return data
 
 
+def print_fingerprints(path):
+    state = hashlib.sha256()
+    theorems = hashlib.sha256(b'["milawa-level1-theorems-v1"]\n')
+    with path.open("rb") as receipt:
+        for line in receipt:
+            state.update(line)
+            if line.startswith(b'["theorem",'):
+                theorems.update(line)
+    print(f"state SHA-256 (milawa-level1-state-v1): {state.hexdigest()}")
+    print(f"theorems SHA-256 (milawa-level1-theorems-v1): {theorems.hexdigest()}")
+
+
 def run_reconstruction(source, args, pins, directory):
     tool = importlib.util.spec_from_file_location("reconstruction", HERE / "reconstruction.py")
     reconstruction = importlib.util.module_from_spec(tool)
@@ -61,6 +73,7 @@ def run_reconstruction(source, args, pins, directory):
     if blocked:
         print(f"blocked {blocked}", file=sys.stderr)
         return 1
+    print_fingerprints(directory / "state-receipt.jsonl")
     print(f"last verified input: {reconstruction.event_receipt(args.through, *records[-1], table)}")
     return 0
 

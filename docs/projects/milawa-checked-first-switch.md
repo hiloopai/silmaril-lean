@@ -2,7 +2,10 @@
 
 This opt-in integration combines [native Level 2][level2] and [sequential
 admission][history]. The first-switch contract and source manifest come from
-[#5772 at `150ddd04`][reference]. The command starts from the pinned
+[#5772 at `150ddd04`][reference]. Native Level 2 is pinned at `0660cf32`.
+The admission pin started at `fc182423` and was synchronized to `7cab2e4e`,
+which adds reporting and independently checked predecessor replay results.
+The command starts from the pinned
 `milawa2.lsp` seed with an empty theorem list and checks the original records
 in order. [Source and manifest pins](../../tools/milawa/sources.json)
 
@@ -81,7 +84,8 @@ VERIFY and switches at 4,611 and 4,612. It also tries the same SWITCH from
 the unextended predecessor, and submits the pinned `BUILD.COMMUTE-OR`
 control separately to predecessor and successor. A proof or admission
 failure reports the first blocked event and, when available, its command
-and proof hashes. Reconstructed SBCL replay establishes the reference
+and proof hashes. On success it writes the unchanged admitted theory in
+the predecessor’s receipt format for hashing. The receipt is output only. Reconstructed SBCL replay establishes the reference
 verdicts. The Lean run establishes its own coverage from its checked state.
 
 The local regression uses an authored prefix with the same wrapper and
@@ -93,6 +97,6 @@ predecessor/successor control. It supplies no history state to the
 reconstructed run.
 
 [level2]: https://github.com/hiloopai/silmaril-lean/pull/5838
-[history]: https://github.com/hiloopai/silmaril-lean/pull/5834
+[history]: https://github.com/hiloopai/silmaril-lean/commit/7cab2e4e5871935d6520f0df8ec375fbb3657d03
 [reference]: https://github.com/hiloopai/silmaril-lean/blob/150ddd042934663a7f4b5ef5f190686e10545e13/docs/projects/milawa-first-switch.md
 [wrapper]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/ACL2/levels/level2.lisp#L103-L127

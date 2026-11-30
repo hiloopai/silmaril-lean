@@ -1,9 +1,11 @@
 module
 
 import Silmaril.ProofFormats.Milawa.FirstSwitch.Defs
+import Lean.Data.Json
 meta import Silmaril.ProofFormats.Milawa.FirstSwitch.Defs
 
 open Silmaril.Milawa
+open Lean (Json toJson)
 
 private def eventTag (raw : Object) : String :=
   match raw with
@@ -28,6 +30,66 @@ private def inductionNote : Admission.Event → String
 private def summary (state : Admission.State) (count : Nat) : IO Unit :=
   IO.println (s!"checked {count} sequential events, {state.context.arities.length} arities, " ++
     s!"{state.context.axioms.length} axioms and {state.context.theorems.length} theorems")
+
+private structure Counts where
+  verify : Nat := 0
+  define : Nat := 0
+  skolem : Nat := 0
+  recursive : Nat := 0
+  termination : Nat := 0
+
+private def Counts.record (counts : Counts) : Admission.Event → Counts
+  | .verify _ => { counts with verify := counts.verify + 1 }
+  | .define event => { counts with
+      define := counts.define + 1
+      recursive := counts.recursive + (if event.appeals.isEmpty then 0 else 1)
+      termination := counts.termination + event.appeals.length }
+  | .skolem _ => { counts with skolem := counts.skolem + 1 }
+
+private def objectJson : Object → Json
+  | .symbol name => .arr #[.str "symbol", .str name]
+  | .nat value => .arr #[.str "nat", toJson value]
+  | .cons car cdr => .arr #[.str "cons", objectJson car, objectJson cdr]
+
+private def namesJson (names : List String) : Json :=
+  .arr (names.toArray.map Json.str)
+
+mutual
+  private def termJson : Term → Json
+    | .var name => .arr #[.str "var", .str name]
+    | .quote value => .arr #[.str "quote", objectJson value]
+    | .call name args => .arr #[.str "call", .str name, .arr (argsJson args).toArray]
+    | .lambdaApp formals body actuals =>
+      .arr #[.str "lambda", namesJson formals, termJson body, .arr (argsJson actuals).toArray]
+
+  private def argsJson : Arguments → List Json
+    | .nil => []
+    | .cons head tail => termJson head :: argsJson tail
+end
+
+private def formulaJson : Formula → Json
+  | .pequal lhs rhs => .arr #[.str "pequal", termJson lhs, termJson rhs]
+  | .pnot arg => .arr #[.str "pnot", formulaJson arg]
+  | .por lhs rhs => .arr #[.str "por", formulaJson lhs, formulaJson rhs]
+
+/-- Serialize the completed state by table order. This write-only receipt is hashed by
+the wrapper in its temporary workspace. Replay never reads it. -/
+private def writeStateReceipt (root : System.FilePath) (state : Admission.State) : IO Unit :=
+  IO.FS.withFile (root / "state-receipt.jsonl") .write fun file => do
+    let emit := fun (row : Array Json) => file.putStrLn (Json.arr row).compress
+    let ctx := state.context
+    emit #[.str "milawa-level1-state-v1", .bool ctx.baseEval, .bool ctx.induction]
+    for (name, arity) in ctx.arities do
+      emit #[.str "arity", .str name, toJson arity]
+    for formula in ctx.axioms do
+      emit #[.str "axiom", formulaJson formula]
+    for formula in ctx.theorems do
+      emit #[.str "theorem", formulaJson formula]
+    for (name, key) in state.definitions do
+      match key with
+      | .reserved => emit #[.str "reserved", .str name]
+      | .function formals body =>
+        emit #[.str "definition", .str name, namesJson formals, objectJson body]
 
 private def accepted (index : Nat) (raw : Object) (event : Admission.Event) : IO Unit := do
   let stdout ← IO.getStdout
@@ -87,6 +149,7 @@ private def standaloneStep (root : System.FilePath) (line : String) (state : Adm
 private def replayStandalone (root : System.FilePath) (initial : Admission.State) : IO UInt32 := do
   let lines ← IO.FS.lines (root / "history.events")
   let mut state := initial
+  let mut counts : Counts := {}
   for i in [:lines.size] do
     match ← standaloneStep root lines[i]! state with
     | .error reason =>
@@ -95,7 +158,13 @@ private def replayStandalone (root : System.FilePath) (initial : Admission.State
     | .ok (header, event, after) =>
       accepted (i + 1) header event
       state := after
+      counts := counts.record event
+  writeStateReceipt root state
   summary state lines.size
+  IO.println (s!"checked roots: {counts.verify} VERIFY, {counts.termination} termination " ++
+    s!"across {counts.recursive} proof-bearing DEFINEs, {counts.define} DEFINEs and " ++
+    s!"{counts.skolem} SKOLEMs total")
+  IO.println s!"protected runtime entries: {state.definitions.length}"
   return 0
 
 private def rejectControl (label : String) (result : Except String FirstSwitch.State)
@@ -149,6 +218,7 @@ private def replayFirstSwitch (root : System.FilePath) (seed : Admission.State) 
       IO.println s!"accepted 4612 {eventTag command.header}"
       let _ ← IO.ofExcept (Wire.firstSwitchStep successor control)
       IO.println "successor control: accepted with a checked Level 1 witness"
+      writeStateReceipt root successor.history
       summary successor.history 4612
       return 0
 
