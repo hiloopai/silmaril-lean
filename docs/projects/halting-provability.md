@@ -36,8 +36,8 @@ Either branch proof gives encoded OR using disjunction introduction and the inwa
 The outward OR bridge and soundness at a representing model give operational halting of some
 branch. Reflection to a proved branch requires the local disjunction property at the translated
 pair. With both bridge directions, this property is equivalent to reflection for the encoded OR.
-Classical logic illustrates the distinction: it proves `a ∨ ¬a`, while the two valuations of a
-free atom refute theoremhood of the individual branches. For positive halting translations,
+Classical logic proves `a ∨ ¬a`. The two valuations of a free atom refute theoremhood of the
+individual branches. For positive halting translations,
 finite-witness proof production for the two branches can establish the local property by
 turning the operational branch truth into a proof. [Bridge theorems](../../Silmaril/Logic/Halting/Theory/Connectives/Encoding/Thms.lean)
 
