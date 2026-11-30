@@ -76,7 +76,7 @@ controls check same-spelled binders, a primed replacement and rejection of
 universal hiding and bare actions. Full `Memory.Spec` stops at
 `MemoryInterface.MReq`'s infix `\union`.
 [Pinned boundary](tla-named-functions.md#whole-module-limits) ·
-[Behavior equations](../../tests/semantics/tla-named-functions/TemporalReplay.lean)
+[Behavior equations](../../tests/semantics/tla-temporal-source/InstanceReplay.lean)
 
 ## Verification
 

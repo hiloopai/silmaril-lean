@@ -59,6 +59,13 @@ def stage_operator_cases(directory):
                                                encoding="utf-8")
 
 
+def stage_memory_sources(staging, directory):
+    for name, sha256 in MEMORY.items():
+        source = Path(SOURCE).with_name(f"{name}.tla")
+        staging["download"](f"{staging['RAW']}/{source}", directory / source.name, sha256)
+    (directory / "MemoryHost.tla").write_bytes((HERE / "MemoryHost.tla").read_bytes())
+
+
 def check_sany(staging, work):
     classes = staging["build_sany"](work)
     cases = [(name, expected) for name, _, _, expected in OPERATOR_CASES]
@@ -90,9 +97,7 @@ def main():
          "+Silmaril.Logic.Temporal.TLA.Resolution.Instances.Defs",
          "+Silmaril.Logic.Temporal.TLA.DataElab.Assumptions.Defs",
          "+Silmaril.Logic.Temporal.TLA.DataElab.NamedFunctions.Examples",
-         "+Silmaril.Logic.Temporal.TLA.DataElab.NamedFunctions.Source.Thms",
-         "+Silmaril.Logic.Temporal.TLA.DataElab.Collections.Tagged",
-         "+Silmaril.Logic.Temporal.TLA.DataElab.Temporal.Thms"],
+         "+Silmaril.Logic.Temporal.TLA.DataElab.NamedFunctions.Source.Thms"],
         cwd=ROOT,
         check=True,
     )
@@ -101,23 +106,14 @@ def main():
         for name, sha256 in STANDARD.items():
             standard = f"src/tla2sany/StandardModules/{name}.tla"
             staging["download"](f"{staging['RAW']}/{standard}", directory / f"{name}.tla", sha256)
-        for name, sha256 in {**MEMORY, "WriteThroughCache": SHA256}.items():
-            source = Path(SOURCE).with_name(f"{name}.tla")
-            staging["download"](f"{staging['RAW']}/{source}", directory / source.name, sha256)
-        (directory / "MemoryHost.tla").write_bytes((HERE / "MemoryHost.tla").read_bytes())
+        stage_memory_sources(staging, directory)
+        staging["download"](f"{staging['RAW']}/{SOURCE}", directory / Path(SOURCE).name, SHA256)
         stage_operator_cases(directory)
         subprocess.run(
             [lake, "env", "lean", "-DautoImplicit=false", "-DwarningAsError=true", "--run",
              str(HERE / "WriteThroughCache.lean"), str(directory), REVISION,
              *(arg for name, _, expected, _ in OPERATOR_CASES for arg in (name, expected))],
             cwd=ROOT,
-            check=True,
-        )
-        subprocess.run(
-            [lake, "env", "lean", "-DautoImplicit=false", "-DwarningAsError=true",
-             str(HERE / "TemporalReplay.lean")],
-            cwd=ROOT,
-            env={**os.environ, "SILMARIL_TLA_MEMORY_FIXTURES": str(directory)},
             check=True,
         )
         if args.sany:
