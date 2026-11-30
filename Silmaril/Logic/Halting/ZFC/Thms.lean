@@ -68,4 +68,18 @@ theorem not_provable_halting (coding : ProofCoding) (A : Arithmetization)
     ¬ Provable A.haltingSentence :=
   fun proof => consistent ((halts_iff_inconsistent coding).mp (halts_of_provable_halting coding A standard proof))
 
+/-- Produce an actual ZFC proof of the halting sentence from an accepted concrete code and its
+numerical representation, by quantifying over the represented numeral. -/
+def NumericalCertificates.proofOfAcceptedCode {coding : ProofCoding} {A : Arithmetization}
+    (certificates : NumericalCertificates coding A) (code : Nat) (accepted : coding.check code = true) :
+    SetTheory.Inductive.ZFC.Derivation [] A.haltingSentence :=
+  Proofs.Logic.Halting.ZFC.proofOfAcceptedCode certificates code accepted
+
+/-- Under numeral-wise proof production, a successful finite scan gives theoremhood. -/
+theorem NumericalCertificates.provable_of_halts {coding : ProofCoding} {A : Arithmetization}
+    (certificates : NumericalCertificates coding A) (halts : (computation coding).Halts ()) :
+    Provable A.haltingSentence := by
+  obtain ⟨code, accepted⟩ := (halts_iff_checked coding).mp halts
+  exact ⟨certificates.proofOfAcceptedCode code accepted⟩
+
 end Silmaril.Logic.Halting.ZFC

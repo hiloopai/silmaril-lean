@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.Logic.Halting.Theory.Defs
+public import Silmaril.Logic.Halting.Theory.Connectives.Defs
 public import Silmaril.Logic.Halting.Hets.Unsorted.Thms
 public import Silmaril.Logic.Institution.Examples.Comorphisms
 public import Silmaril.Logic.Modal.Propositional
@@ -51,6 +51,16 @@ def propositional (C : Computation.{0, v} P) : Theory P (PL.room P) where
   translate := propositionalSentence
   axioms := {p | Nonempty (Fact C p)}
   inference := ⟨Proof C []⟩
+
+/-- The registered propositional theory supplies both Boolean connectives and their rules. -/
+def propositionalConnectives (C : Computation.{0, v} P) : (propositional C).Connectives where
+  conj := .and
+  disj := .or
+  sat_conj _ _ _ := Iff.rfl
+  sat_disj _ _ _ := Iff.rfl
+  conjIntro := Proof.andI
+  disjIntroLeft := Proof.orL
+  disjIntroRight := Proof.orR
 
 /-- The designated propositional model interprets each atom by operational halting. -/
 def propositionalModel (C : Computation.{0, v} P) : PL.Model P := ULift.up C.Halts

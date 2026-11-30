@@ -112,4 +112,10 @@ theorem standard_provability_iff (coding : ProofCoding) (A : Arithmetization)
     exact ⟨Silmaril.Logic.SetTheory.numeral code, (standard.proofCode φ _).mpr
       ⟨code, rfl, by simp [decoded]⟩⟩
 
+def proofOfAcceptedCode {coding : ProofCoding} {A : Arithmetization}
+    (certificates : NumericalCertificates coding A) (code : Nat) (accepted : coding.check code = true) :
+    ZFC.Derivation [] A.haltingSentence :=
+  existsMap (fun h => .conjI (certificates.schedule code h) (certificates.accept code accepted h))
+    (certificates.existsNumeral code)
+
 end Silmaril.Proofs.Logic.Halting.ZFC

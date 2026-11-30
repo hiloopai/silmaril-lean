@@ -96,4 +96,17 @@ structure StandardInterpretation (coding : ProofCoding) (A : Arithmetization) : 
   proofCode : ∀ (φ : Formula 0) (x : ZFSet.{0}), (A.proofCode φ).eval (Fin.cons x Fin.elim0) ↔
     ∃ n, x = SetTheory.numeral n ∧ (coding.decode φ n).isSome = true
 
+/-- Proof-producing representability at concrete numeral instances, for the scoped membership
+language where a numeral is specified by a unary formula. Each accepted code requires proofs
+of scheduling and checker acceptance at that numeral, and a proof that the numeral exists. -/
+structure NumericalCertificates (coding : ProofCoding) (A : Arithmetization) where
+  numeral : Nat → Formula 1
+  denotes : ∀ (n : Nat) (x : ZFSet.{0}), (numeral n).eval (Fin.cons x Fin.elim0) ↔
+    x = SetTheory.numeral n
+  existsNumeral : ∀ n, SetTheory.Inductive.ZFC.Derivation [] (.ex (numeral n))
+  schedule : ∀ n {Γ}, SetTheory.Inductive.ZFC.Derivation Γ (numeral n) →
+    SetTheory.Inductive.ZFC.Derivation Γ A.scheduled
+  accept : ∀ n {Γ}, coding.check n = true → SetTheory.Inductive.ZFC.Derivation Γ (numeral n) →
+    SetTheory.Inductive.ZFC.Derivation Γ A.checked
+
 end Silmaril.Logic.Halting.ZFC

@@ -17,6 +17,13 @@ the intended meaning in that model. Together with the witness map, these facts g
 operational nonhalting under the soundness premises. The interface supplies no converse for
 negative halting. [Theory definitions](../../Silmaril/Logic/Halting/Theory/Defs.lean) · [Theory lemmas](../../Silmaril/Logic/Halting/Theory/Thms.lean)
 
+`Theory.Connectives` adds target conjunction and disjunction with satisfaction laws and proof
+introductions. For positive translations, `provable_haltsAnd_iff` and `provable_haltsOr_iff`
+characterize the compound theoremhood by the corresponding operational conjunction or
+disjunction under the same soundness and witness hypotheses. The disjunctive reflection returns
+truth of a branch in the designated computation. An independently encoded machine composition
+would need its own connection to these target formulas. [Connective theorems](../../Silmaril/Logic/Halting/Theory/Connectives/Thms.lean)
+
 ## Hets-associated institutions
 
 Each supported adapter targets the registered Lean institution at the indicated signature. A
@@ -61,6 +68,17 @@ the existing `ZFSet` model with von Neumann numerals. The resulting adequacy the
 existing ZFC soundness theorem at that model send a hypothetical halting proof to a real successful
 scan. Syntactic consistency then excludes that proof. This uses soundness for the designated
 sentence as a sufficient alternative to global Σ₁ soundness. [Standard-model theorems](../../Silmaril/Logic/Halting/ZFC/Thms.lean) · [Von Neumann numerals](../../Silmaril/Logic/SetTheory/Nat.lean)
+
+The scoped corollaries reuse the existing metatheoretic consistency result for exactly this
+scoped derivation family, relative to Lean's `ZFSet` model. The negative corollary still requires
+Löb's rule, and the positive corollary still requires standard accuracy of the code formulas.
+[Scoped corollaries](../../Silmaril/Logic/Halting/ZFC/Scoped/Thms.lean) · [Existing consistency theorem](../../Silmaril/Logic/SetTheory/Thms.lean)
+
+`NumericalCertificates.proofOfAcceptedCode` supplies the complementary proof direction when a
+numeral formula has a ZFC existence proof and the concrete scheduling and acceptance checks
+have ZFC proofs at that numeral. Existential introduction packages these local proofs into a
+closed halting derivation. The certificate assumptions concern syntactic proofs and are separate
+from `StandardInterpretation`, which concerns model truth. [Numerical certificates](../../Silmaril/Logic/Halting/ZFC/Thms.lean)
 
 A concrete instantiation still needs an executable decoder for scoped ZFC derivations and a
 Gödel coding for that decoder and the finite scan. It also needs the ZFC proofs of the open code

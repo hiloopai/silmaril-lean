@@ -1,7 +1,7 @@
 module
 
 public import Silmaril.Logic.Halting.Hets.Defs
-public import Silmaril.Logic.Halting.Theory.Thms
+public import Silmaril.Logic.Halting.Theory.Connectives.Thms
 import Silmaril.Proofs.Logic.Halting.Hets.Soundness
 
 @[expose] public section
