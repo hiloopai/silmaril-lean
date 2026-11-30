@@ -180,6 +180,8 @@ inductive DictionaryPageError where
   | payload (cause : Payload.Error)
   | parameters (cause : Timestamp.Page.Error)
   | references (cause : DictionaryIndex.Error)
+  | indexChunkByteLimit (remaining actual : Nat)
+  | indexChunkValueLimit (remaining actual : Nat)
   | plain (cause : ScalarPage.Error)
   deriving DecidableEq, Repr
 
@@ -202,6 +204,7 @@ inductive Error where
   | chunkByteLimit
   | chunkOverlap
   | framing (cause : Parquet.Page.Error)
+  | framingPage (pageIndex headerOffset : Nat) (cause : Parquet.Page.Error)
   | rowCount (expected actual : Nat)
   | crcUnsupported (pageIndex : Nat)
   | pageChecksum (pageIndex headerOffset : Nat) (cause : Parquet.Page.Checksum.Error)

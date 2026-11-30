@@ -7,7 +7,8 @@ on that exact leaf, including for schema-only input. Output keeps the field
 name, validity and signed ticks in the declared millisecond, microsecond or
 nanosecond unit. Arrow uses `UTC` for adjusted ticks and no timezone annotation
 for local ticks.
-[Definitions](../../Silmaril/Formats/Parquet/Timestamp/Leaf/Lz4Raw/Dictionary/V1/Defs.lean)
+[Definitions](../../Silmaril/Formats/Parquet/Timestamp/Leaf/Lz4Raw/Dictionary/V1/Defs.lean) ·
+[V2 dictionary profile](parquet-timestamp-lz4-dictionary-v2.md)
 
 Each original group must use codec 7. The footer declares PLAIN and
 RLE_DICTIONARY, may declare RLE levels, and supplies the exact dictionary and
