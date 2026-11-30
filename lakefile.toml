@@ -500,6 +500,18 @@ name = "DatetimeFalsehoodsTimeScaleTests"
 srcDir = "tests/numeric/datetime-falsehoods"
 roots = ["TimeScale"]
 
+# Check the calendar, duration and deployed time policy models.
+[[lean_lib]]
+name = "DatetimeFalsehoodNumericTests"
+srcDir = "tests/numeric/datetime-falsehoods"
+roots = ["Calendar", "Duration", "Policy"]
+
+# Check the datetime wire formats and display models.
+[[lean_lib]]
+name = "DatetimeFalsehoodWireTests"
+srcDir = "tests/formats/datetime-falsehoods"
+roots = ["Wire"]
+
 # Elaborate the exact and repaired LetIter packing headers together in both import orders.
 [[lean_lib]]
 name = "LetIterPackingImportTests"
