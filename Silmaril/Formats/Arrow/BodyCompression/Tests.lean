@@ -81,3 +81,55 @@ private def longHeaderFrame : KBytes := KBytes.ofChunks 1 29
 
 #guard Internal.checkSource .body (.leaf 4096 0) = .ok ()
 #guard Internal.checkSource .body (.leaf 4097 0) = .error (.sourceRepresentation .body)
+
+-- A V5 Schema with no fields and a BUFFER/ZSTD batch with no rows or
+-- descriptors. The message declares eight body bytes, all padding.
+private def emptySchema : KBytes := KBytes.ofChunks 1 40
+  [16, 0, 0, 0, 0, 0, 10, 0, 12, 0, 10, 0, 9, 0, 4, 0,
+   10, 0, 0, 0, 12, 0, 0, 0, 0, 1, 4, 0, 4, 0, 4, 0,
+   4, 0, 0, 0, 0, 0, 0, 0]
+
+private def emptyRecord : KBytes := KBytes.ofChunks 1 96
+  [20, 0, 0, 0, 0, 0, 0, 0, 12, 0, 20, 0, 18, 0, 17, 0,
+   12, 0, 4, 0, 12, 0, 0, 0, 8, 0, 0, 0, 0, 0, 0, 0,
+   20, 0, 0, 0, 0, 3, 4, 0, 12, 0, 18, 0, 0, 0, 12, 0,
+   8, 0, 4, 0, 12, 0, 0, 0, 20, 0, 0, 0, 24, 0, 0, 0,
+   28, 0, 0, 0, 0, 0, 6, 0, 8, 0, 7, 0, 6, 0, 0, 0,
+   0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+
+private def batchExtent (limits : BodyCompression.Limits) (schema record body : KBytes) :=
+  (readBatch limits schema record body).map (fun batch => batch.metadata.bodyLength)
+
+-- A compact DAG with 26 internal nodes in memory and 64 MiB of logical bytes.
+private def sharedZeros : Nat → KBytes
+  | 0 => .leaf 1 0
+  | depth + 1 => let half := sharedZeros depth; half ++ half
+
+private def largeSource : KBytes := sharedZeros 26
+private def emptyBody : KBytes := .leaf 8 0
+
+#guard batchExtent {} largeSource emptyRecord emptyBody = .error (.schema (.limit .metadataBytes))
+#guard batchExtent {} emptySchema largeSource emptyBody = .error (.metadata (.metadata (.limit .metadataBytes)))
+#guard batchExtent {} emptySchema emptyRecord (largeSource ++ emptyBody) = .error (.body (.limit .bodyBytes))
+#guard batchExtent {} emptySchema emptyRecord largeSource = .error (.body (.malformed .bodyLength))
+
+private def paddedSchema : KBytes := emptySchema ++ .leaf (emptyRecord.len - emptySchema.len) 0
+private def exactCaps : BodyCompression.Limits :=
+  { observation.ipc := { metadataBytes := emptyRecord.len, bodyBytes := emptyBody.len } }
+
+#guard batchExtent exactCaps paddedSchema emptyRecord emptyBody = .ok 8
+#guard batchExtent exactCaps (paddedSchema ++ .leaf 1 0) emptyRecord emptyBody =
+  .error (.schema (.limit .metadataBytes))
+#guard batchExtent exactCaps paddedSchema (emptyRecord ++ .leaf 1 0) emptyBody =
+  .error (.metadata (.metadata (.limit .metadataBytes)))
+#guard batchExtent exactCaps paddedSchema emptyRecord (.leaf 7 0) = .error (.body (.malformed .truncated))
+#guard batchExtent exactCaps paddedSchema emptyRecord (.leaf 9 0) = .error (.body (.limit .bodyBytes))
+#guard batchExtent { observation.ipc.bodyBytes := 7 } emptySchema emptyRecord (.leaf 7 0) =
+  .error (.body (.malformed .truncated))
+
+-- Cached caps and the declared extent win over a competing representation error.
+#guard batchExtent exactCaps (.leaf 4097 0) emptyRecord emptyBody = .error (.schema (.limit .metadataBytes))
+#guard batchExtent exactCaps emptySchema (.leaf 4097 0) emptyBody = .error (.metadata (.metadata (.limit .metadataBytes)))
+#guard batchExtent exactCaps emptySchema emptyRecord (.leaf 4104 0) = .error (.body (.limit .bodyBytes))
+#guard batchExtent {} emptySchema emptyRecord (.leaf 4104 0) = .error (.body (.malformed .bodyLength))
+#guard batchExtent exactCaps paddedSchema emptyRecord (.leaf 8 (256 ^ 4096)) = .error (.sourceRepresentation .body)

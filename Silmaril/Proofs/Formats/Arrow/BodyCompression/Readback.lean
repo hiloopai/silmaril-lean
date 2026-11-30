@@ -175,11 +175,13 @@ theorem readBatch_sound {limits : BodyCompression.Limits} {schema record body : 
     (success : BodyCompression.readBatch limits schema record body = .ok observed) :
     BatchWire limits schema record body observed := by
   unfold BodyCompression.readBatch at success
+  obtain ⟨_, sizesOk, success⟩ := bind_ok success
   obtain ⟨_, _, success⟩ := bind_ok success
   obtain ⟨_, _, success⟩ := bind_ok success
   obtain ⟨fields, schemaOk, success⟩ := bind_ok success
   obtain ⟨_, _, success⟩ := bind_ok success
   obtain ⟨metadata, metadataOk, success⟩ := bind_ok success
+  obtain ⟨_, extentOk, success⟩ := bind_ok success
   obtain ⟨_, _, success⟩ := bind_ok success
   obtain ⟨bodyCheck, bodyOk, success⟩ := bind_ok success
   obtain ⟨frame, layoutOk, success⟩ := bind_ok success
@@ -194,19 +196,27 @@ theorem readBatch_sound {limits : BodyCompression.Limits} {schema record body : 
   cases budget
   cases bodyCheck
   cases expansionCheck
-  have bodyValid := mapError_ok bodyOk
-  have ⟨source, extent, align, cap⟩ : body.wf = true ∧ metadata.bodyLength = body.len ∧
-      body.len % 8 = 0 ∧ body.len ≤ limits.observation.ipc.bodyBytes := by
-    unfold checkBody at bodyValid
-    split at bodyValid
+  have source : body.wf = true := by
+    have bodyValid := mapError_ok bodyOk
+    unfold checkBodySource at bodyValid
+    split at bodyValid <;> first | assumption | contradiction
+  have extentValid := mapError_ok extentOk
+  have ⟨extent, align⟩ : metadata.bodyLength = body.len ∧ body.len % 8 = 0 := by
+    unfold checkBodyExtent at extentValid
+    split at extentValid
     · contradiction
-    split at bodyValid
-    · contradiction
-    split at bodyValid
-    · contradiction
-    split at bodyValid
+    split at extentValid
     · contradiction
     simp_all
+  have cap : body.len ≤ limits.observation.ipc.bodyBytes := by
+    unfold checkInputSizes at sizesOk
+    split at sizesOk
+    · contradiction
+    split at sizesOk
+    · contradiction
+    split at sizesOk
+    · contradiction
+    omega
   have layout := (validateBatch_iff fields metadata.batch body).mp ⟨frame, mapError_ok layoutOk⟩
   obtain ⟨wireOrder, encodings⟩ := planBuffers_sound plansOk
   have admissible (plan : BufferPlan) (member : plan ∈ plans) :

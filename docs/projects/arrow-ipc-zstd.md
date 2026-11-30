@@ -56,10 +56,17 @@ The opt-in batch reader accepts compact `KBytes` for all three input slices.
 Leaves hold at most 4,096 bytes and their packed naturals fit in 4,096 bytes.
 Internal nodes cover at least one byte, with at most 32 internal nodes per
 path. `KBytes.ofChunks` with bounded chunks and `include_bytes` produce
-this form. The reader checks the tree structure, then uses checked lookups
-whose cost is bounded by the path and leaf sizes. The current observation
-default of one Mi cell is specific to this entry point. The ordinary
-Arrow, mixed-flat and Zstd entry points retain their own limits.
+this form. The reader first checks the cached root lengths of the schema
+metadata, batch metadata and body, in that order. The typed `metadataBytes`
+and `bodyBytes` limits take precedence over representation errors and
+malformed metadata. After parsing the batch metadata, the reader checks
+the cached body length against the declared length and checks its alignment
+before inspecting the body tree. A short body returns `truncated`. An
+in-cap body with extra bytes or unaligned length returns `bodyLength`.
+For admitted extents the reader checks the tree structure, then uses
+checked lookups whose cost is bounded by the path and leaf sizes. The
+current observation default of one Mi cell is specific to this entry point.
+The ordinary Arrow, mixed-flat and Zstd entry points retain their own limits.
 [Definitions][defs] · [Kernel byte representation][kbytes]
 
 ## Frame work

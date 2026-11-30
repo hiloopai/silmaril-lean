@@ -151,6 +151,13 @@ structure BatchWire (limits : Limits) (schema record body : KBytes) (observed : 
 
 namespace Internal
 
+/-- Refuse oversized inputs using the cached root lengths before inspecting any tree. -/
+def checkInputSizes (limits : Arrow.Limits) (schema record body : KBytes) : Except Error Unit :=
+  if schema.len > limits.metadataBytes then .error (.schema (.limit .metadataBytes))
+  else if record.len > limits.metadataBytes then .error (.metadata (.metadata (.limit .metadataBytes)))
+  else if body.len > limits.bodyBytes then .error (.body (.limit .bodyBytes))
+  else .ok ()
+
 /-- Bound work per random byte access even for a caller-constructed byte rope.
 Every internal node covers a byte, so at each depth their number is bounded by
 the source length. -/
@@ -224,12 +231,13 @@ def readColumns : Nat → List Field → List FieldNode → List ExpandedBuffer 
     return column :: columns
   | index, _, _, _ => .error (.column index (.malformed .batchLayout))
 
-def checkBody (limits : Arrow.Limits) (declared : Nat) (body : KBytes) : Except Arrow.Error Unit :=
-  if body.wf = false then .error (.malformed .source)
-  else if declared > body.len then .error (.malformed .truncated)
-  else if declared ≠ body.len ∨ body.len % 8 ≠ 0 then .error (.malformed .bodyLength)
-  else if body.len > limits.bodyBytes then .error (.limit .bodyBytes)
+def checkBodyExtent (declared actual : Nat) : Except Arrow.Error Unit :=
+  if declared > actual then .error (.malformed .truncated)
+  else if declared ≠ actual ∨ actual % 8 ≠ 0 then .error (.malformed .bodyLength)
   else .ok ()
+
+def checkBodySource (body : KBytes) : Except Arrow.Error Unit :=
+  if body.wf then .ok () else .error (.malformed .source)
 
 def checkExpansion (limit : Nat) (plans : List BufferPlan) : Except Error Unit :=
   let total := (plans.map BufferPlan.expandedLength).sum
@@ -320,17 +328,20 @@ def checkBufferBytes (limits : Limits) (plans : List BufferPlan) : Except Error 
 
 end Internal
 
-/-- Check the original layout, cell budget, aggregate expansion, frame work
-and byte budgets before slicing payloads or decoding frames. -/
+/-- Check cached input sizes before walking the input trees. Check the original
+layout, cell budget, aggregate expansion, frame work and byte budgets before
+slicing payloads or decoding frames. -/
 def readBatch (limits : Limits) (schema record body : KBytes) : Except Error Observed := do
   let ipc := limits.observation.ipc
+  Internal.checkInputSizes ipc schema record body
   Internal.checkSource .schema schema
   Internal.checkSchemaNames limits schema
   let fields ← (readSchema ipc schema).mapError .schema
   Internal.checkSource .record record
   let metadata ← (readMetadata ipc fields record).mapError .metadata
+  (Internal.checkBodyExtent metadata.bodyLength body.len).mapError .body
   Internal.checkSource .body body
-  (Internal.checkBody ipc metadata.bodyLength body).mapError .body
+  (Internal.checkBodySource body).mapError .body
   let _ ← (validateBatch fields metadata.batch body).mapError .body
   (Body.checkBudget limits.observation fields.length metadata.batch.rowCount).mapError .body
   let plans ← Internal.planBuffers body 0 metadata.batch.buffers
