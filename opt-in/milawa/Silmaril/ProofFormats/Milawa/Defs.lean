@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.Logic.Milawa.Defs
+public import Silmaril.Logic.Milawa.Staged.Defs
 public import Silmaril.Formats.SExp.CommonLisp.Defs
 
 /-!
@@ -126,7 +126,7 @@ def decodeFormula : Object → Except String Formula
     return .por (← decodeFormula a) (← decodeFormula b)
   | _ => throw "invalid formula"
 
-private def decodeMethod : String → Except String Method
+private def decodeMethod (staged : Bool) : String → Except String Method
   | "AXIOM" => pure .axiom
   | "THEOREM" => pure .theorem
   | "PROPOSITIONAL-SCHEMA" => pure .propositionalSchema
@@ -138,6 +138,8 @@ private def decodeMethod : String → Except String Method
   | "FUNCTIONAL-EQUALITY" => pure .functionalEquality
   | "BASE-EVAL" => pure .baseEval
   | "BETA-REDUCTION" => pure .betaReduction
+  | "BUILD.COMMUTE-OR" =>
+    if staged then pure .commuteOr else throw "unsupported appeal method BUILD.COMMUTE-OR"
   | name => throw s!"unsupported appeal method {name}"
 
 private def decodeSigma : Object → Except String Substitution
@@ -154,25 +156,27 @@ private def decodeExtras (method : Method) (raw : Object) : Except String (Optio
   | _, _ => throw "unexpected appeal extras"
 
 mutual
-  def decodeAppeal : Object → Except String Appeal
+  private def decodeAppealWith (staged : Bool) : Object → Except String Appeal
     | .cons (.symbol tag) (.cons result rest) => do
-      let method ← decodeMethod tag
+      let method ← decodeMethod staged tag
       let conclusion ← decodeFormula result
-      let (subproofs, rawExtras) ← decodeAppealTail rest
+      let (subproofs, rawExtras) ← decodeAppealTail staged rest
       return .node method conclusion subproofs (← decodeExtras method rawExtras)
     | _ => throw "invalid appeal"
 
-  private def decodeAppealTail : Object → Except String (List Appeal × Object)
+  private def decodeAppealTail (staged : Bool) : Object → Except String (List Appeal × Object)
     | .symbol "NIL" => pure ([], .nil)
-    | .cons subproofs (.symbol "NIL") => return (← decodeAppealList subproofs, .nil)
-    | .cons subproofs (.cons extras (.symbol "NIL")) => return (← decodeAppealList subproofs, extras)
+    | .cons subproofs (.symbol "NIL") => return (← decodeAppealList staged subproofs, .nil)
+    | .cons subproofs (.cons extras (.symbol "NIL")) => return (← decodeAppealList staged subproofs, extras)
     | _ => throw "invalid appeal subproof and extras fields"
 
-  private def decodeAppealList : Object → Except String (List Appeal)
+  private def decodeAppealList (staged : Bool) : Object → Except String (List Appeal)
     | .symbol "NIL" => pure []
-    | .cons first rest => return (← decodeAppeal first) :: (← decodeAppealList rest)
+    | .cons first rest => return (← decodeAppealWith staged first) :: (← decodeAppealList staged rest)
     | _ => throw "improper subproof list"
 end
+
+def decodeAppeal : Object → Except String Appeal := decodeAppealWith false
 
 def decodeEvent : Object → Except String VerifyEvent
   | .cons (.symbol "VERIFY") (.cons (.symbol name) (.cons statement (.cons appeal (.symbol "NIL")))) =>
@@ -181,17 +185,49 @@ def decodeEvent : Object → Except String VerifyEvent
   | .cons (.symbol tag) _ => throw s!"unsupported event {tag}"
   | _ => throw "invalid event"
 
-private def prefixEvents (labels : Labels) (input : List Char) : Nat → Except String (List VerifyEvent)
+private def prefixEvents {α : Type} (decode : Object → Except String α)
+    (labels : Labels) (input : List Char) : Nat → Except String (List α)
   | 0 => pure []
   | count + 1 => do
     let some (raw, tail) := SExpReader.readPrefix lexer input | throw "invalid or missing event syntax"
     let (event, labels') ← resolve labels raw
-    return (← decodeEvent event) :: (← prefixEvents labels' tail count)
+    return (← decode event) :: (← prefixEvents decode labels' tail count)
+
+private def readPrefixWith {α : Type} (decode : Object → Except String α)
+    (count : Nat) (text : String) : Except String (List α) :=
+  match lexer.next text.toList with
+  | .token (.open none () true) input => prefixEvents decode [] input count
+  | _ => throw "expected the outer event list"
 
 /-- Read the requested prefix of an inline event list. The suffix is left outside the profile. -/
-def readPrefix (count : Nat) (text : String) : Except String (List VerifyEvent) :=
-  match lexer.next text.toList with
-  | .token (.open none () true) input => prefixEvents [] input count
-  | _ => throw "expected the outer event list"
+def readPrefix : Nat → String → Except String (List VerifyEvent) := readPrefixWith decodeEvent
+
+private def stagedAppeal (raw : Object) : Option Appeal := do
+  let proof ← (decodeAppealWith true raw).toOption
+  if (decodeFormula raw.cdr.car).toOption = some proof.conclusion then some proof else none
+
+/-- Use the original second field as the conclusion of every supported appeal. -/
+def stagedSyntax : Staged.Syntax where
+  formula raw := (decodeFormula raw).toOption
+  appeal := stagedAppeal
+  arities raw := (decodeArities raw).toOption
+  conclusion := by
+    intro raw proof h
+    cases decode : (decodeAppealWith true raw).toOption <;> simp [stagedAppeal, decode] at h
+    exact h.2 ▸ h.1
+
+/-- Decode inline VERIFY and exact two-element SWITCH commands. File references and
+declaration events are outside this frozen profile. -/
+def decodeStagedEvent : Object → Except String Staged.Event
+  | .cons (.symbol "VERIFY") (.cons (.symbol name) (.cons statement (.cons appeal (.symbol "NIL")))) =>
+    pure (.verify name statement appeal)
+  | .cons (.symbol "SWITCH") (.cons (.symbol name) (.symbol "NIL")) => pure (.switch name)
+  | .cons (.symbol "VERIFY") _ => throw "invalid VERIFY event"
+  | .cons (.symbol "SWITCH") _ => throw "invalid SWITCH event"
+  | .cons (.symbol tag) _ => throw s!"unsupported event {tag}"
+  | _ => throw "invalid event"
+
+def readStagedPrefix : Nat → String → Except String (List Staged.Event) :=
+  readPrefixWith decodeStagedEvent
 
 end Silmaril.Milawa.Wire

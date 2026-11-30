@@ -91,7 +91,7 @@ The first appeal has 21 distinct subgraph nodes and uses seven supported methods
 has 32 and adds theorem lookup. These are counts by shared cons identity in the reference
 reader, including the root. The checker covers eleven of the 12 standalone dispatch cases,
 with base evaluation enabled explicitly. Both original appeals use the unchanged replay context.
-The inline reader accepts VERIFY only. DEFINE (including measure proofs), SKOLEM, SWITCH,
+The Level 1 inline reader accepts VERIFY only. DEFINE (including measure proofs), SKOLEM, SWITCH,
 FINISH, historical PRINT and EVAL, and unknown events are rejected if encountered in the
 requested prefix. The remainder of the pinned 100-event list is outside the replay.
 [First proof builder][first] · [Second proof builder][second] · [Standalone event dispatch][events]
@@ -175,12 +175,14 @@ and additional valid subappeals are independent of this obligation matching.
 3. For a source replay, pin the entire ordered prefix through a genuine `VERIFY` carrying
    `INDUCTION` and every referenced proof record. Reconstruct earlier definition and
    theorem admissions in the correct initial theory, including the ordinal equations if
-   used. The two-appeal replay and the synthetic differential fixtures establish no
-   induction admission or checker transition.
+   used. The two-appeal replay and the differential fixtures cover the supported
+   Level 1 rules. The frozen checker replacement slice is described separately below.
 
 ## Bootstrap coverage
 
-The following is a source inventory. No checker replacement is performed here.
+The table inventories the source dispatcher clauses. The opt-in
+[staged checker slice](milawa-staged-checker.md) covers a frozen VERIFY/SWITCH
+protocol and the first added branch.
 In host generation the tactic certificates precede `tactics-acl2` and `interface-acl2`.
 The latter uses the ACL2 Level 11 certificate. The host then generates the ordered
 utilities, logic, Level 2 through Level 11, and user streams. Independent standalone
@@ -193,7 +195,7 @@ preserves SWITCH and strips FINISH. [Generation graph][make] · [Standalone repl
 
 | Transition | New dispatcher clauses | Main addition | Bootstrap source |
 | --- | ---: | --- | --- |
-| 1 → 2 | 25 | Propositional builders | [level2][l2] |
+| 1 → 2 | 26 | Propositional builders | [level2][l2] |
 | 2 → 3 | 56 | Equality, IFF and literal builders | [level3][l3] |
 | 3 → 4 | 34 | Clause splitting, calculation and trace helpers | [level4][l4] |
 | 4 → 5 | 25 | Equality traces, clause update and applied lambda helpers | [level5][l5] |
@@ -204,7 +206,10 @@ preserves SWITCH and strips FINISH. [Generation graph][make] · [Standalone repl
 | 9 → 10 | 1 | Conditional rewrite plans | [level10][l10] |
 | 10 → 11 | 1 | World-aware tactic skeleton compiler | [level11][l11] |
 
-Counts exclude predecessor fallback and commented cases. The ACL2 host can skip proof
+Counts exclude predecessor fallback and commented cases. Level 2 has 26 method
+comparisons, from `BUILD.COMMUTE-OR` through
+`CLAUSE.AUX-LIMSPLIT-CUTOFF-STEP-BLDR`. This corrects the count of 25 in
+[#5687](https://github.com/hiloopai/silmaril-lean/pull/5687). The ACL2 host can skip proof
 compilation under `%building nil`. Its model also exposes raw Lisp attachments and has
 admitted ACL2 lemmas in the Level 11 partition book, with corresponding Milawa
 `%autoprove` calls. An ACL2 book certificate and the independently checked Milawa proof
@@ -274,7 +279,7 @@ and proof checker. Both runners check the independently specified verdicts.
 )
 ```
 
-The four library modules live under `opt-in/milawa/Silmaril` with the usual module names:
+The Level 1 modules live under `opt-in/milawa/Silmaril` with the usual module names:
 `Silmaril.Logic.Milawa.Defs`, `Silmaril.Logic.Milawa.Thms`,
 `Silmaril.Proofs.Logic.Milawa.Soundness` and `Silmaril.ProofFormats.Milawa.Defs`.
 The separate Lake library is absent from `defaultTargets` and the default library’s source
