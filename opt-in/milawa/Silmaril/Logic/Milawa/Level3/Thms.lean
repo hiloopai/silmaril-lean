@@ -8,7 +8,7 @@ public section
 
 namespace Silmaril.Milawa.Level3
 
-theorem derivable {ctx : Context} {dag : Level2.Dag} {formulas : List Formula}
+theorem derivable {ctx : Context} {dag : Proof} {formulas : List Formula}
     (accepted : check ctx dag = some formulas) :
     ∀ f ∈ formulas, BaselineDerivable ctx f :=
   Proofs.derivable accepted

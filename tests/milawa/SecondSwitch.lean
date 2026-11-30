@@ -30,29 +30,32 @@ private def compareCase (record proof : String) : Except String Nat := do
   let ctx : Context := {
     arities := ← Wire.decodeArities arities
     axioms := ← Wire.decodeFormulas axioms
-    theorems := ← Wire.decodeFormulas thms }
+    theorems := ← Wire.decodeFormulas thms
+    baseEval := true }
   let expected := (head == "T", tree == "T")
   match Wire.readLevel3Dag proof false with
   | .error _ =>
     if excluded == "T" then
       let (_, typed) ← Wire.readDagWith (fun name => .ok (.unsupported name)) proof false
-      if (Level3.check ctx typed).isSome then throw s!"{id}: unsupported method passed graph checking"
+      if (Level3.check ctx (Level3.Proof.ofDag typed)).isSome then throw s!"{id}: unsupported method passed graph checking"
       return 1
     if expected == (false, false) then return 0
     throw s!"{id}: typed decoder rejected a valid source case"
-  | .ok (_, dag) =>
+  | .ok (_, proof) =>
+    let dag := proof.dag
     if excluded == "T" then throw s!"{id}: an unimplemented method reached graph checking"
     let [root] := dag.roots | throw "expected one fixture root"
     let some node := dag.nodes[root]? | throw "missing fixture root"
     let some inputs := node.premises.mapM (fun i => (dag.nodes[i]?).map Level2.DagNode.conclusion)
       | throw "missing fixture child"
-    let method := match node.method with
-      | .unsupported name => Level3.findRule name
-      | _ => none
-    let guard := match method with
-      | some rule => rule.guard (Admission.arity ctx) node.conclusion inputs node.extras
-      | none => Level2.checkRule ctx node.method node.conclusion inputs node.extras
-    let checked := SecondSwitch.wrapperGate ctx && Level3.check ctx dag == some [node.conclusion]
+    let some payload := proof.extras[root]? | throw "missing fixture auxiliary data"
+    let guard := match node.method with
+      | .unsupported name =>
+        if Level3.hasMethod name then
+          Level3.guard (Admission.arity ctx) name node.conclusion inputs node.extras payload
+        else Level2.checkRule ctx node.method node.conclusion inputs node.extras
+      | _ => Level2.checkRule ctx node.method node.conclusion inputs node.extras
+    let checked := SecondSwitch.wrapperGate ctx && Level3.check ctx proof == some [node.conclusion]
     if (guard, checked) != expected then
       throw s!"{id}: Lean verdict {(guard, checked)} differs from source {expected}"
     pure 0
@@ -95,11 +98,24 @@ private def pinControls : Bool :=
 
 #guard pinControls
 
+private def rejectsForgedRecipe : Bool :=
+  let ctx : Context := { arities := [], axioms := [] }
+  let claim := Level3.reflexivityAxiom
+  let schema : Level3.Schema :=
+    ⟨"FORGED", .hole "CLAIM", [], [], [], [], [⟨.hole "CLAIM", .step "BUILD.AXIOM" []⟩]⟩
+  match Level3.Schema.lower {} (Admission.arity ctx) 1 schema claim [] none #[] with
+  | some (root, nodes) => ((⟨nodes, [root]⟩ : Level2.Dag).check ctx).isNone
+  | none => false
+
+#guard rejectsForgedRecipe
+
 public def main (args : List String) : IO Unit := do
   let [fixturePath, indexPath] := args | throw (IO.userError "expected fixture and Level 3 index")
   let dispatch :: fallback :: axioms :: thms :: cases := (← IO.FS.lines fixturePath).toList |
     throw (IO.userError "missing dispatcher or wrapper fixtures")
   let verified ← IO.ofExcept do
+    if Level3.dispatcher.length != 56 || !Level3.dispatcher.all Level3.hasMethod then
+      throw "the native inventory does not cover the dispatcher"
     if (← readList dispatch) != orderedDispatcher then throw "source dispatcher differs"
     if (← Wire.readObject fallback) !=
         .list [.symbol "T", .application "LEVEL2.STEP-OKP" (SecondSwitch.formals.map Object.symbol)] then
@@ -120,3 +136,5 @@ public def main (args : List String) : IO Unit := do
 #print axioms SecondSwitch.install_authorized
 #print axioms SecondSwitch.fidelity_derivable
 #print axioms SecondSwitch.restricted_verify_derivable
+
+#print axioms SecondSwitch.restricted_define_derivable
