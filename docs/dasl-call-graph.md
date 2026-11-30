@@ -71,25 +71,26 @@ Decoded graph provenance is metadata, and the codec checks its shape only.
 
 ## Bridge and checks
 
-The bridge reads and writes JSON with the exact array/string shape above. The
-binary file is the canonical DASL wire object. `verify` compares the full
-decoded graph, including provenance, with the checked graph from JSON.
+Run the Lean bridge from the repository root. It reads and writes JSON with
+the exact array/string shape above. The binary file is the canonical DASL
+wire object. `verify` compares the full decoded graph, including provenance,
+with the checked graph from JSON.
 
 ```sh
-lake build --wfail +Silmaril.Formats.Dasl.CallGraph.Thms dasl-call-graph
-lake exe dasl-call-graph encode graph.json graph.dasl
-lake exe dasl-call-graph decode graph.dasl exported.json
-lake exe dasl-call-graph verify graph.json incoming.dasl
-make check CHECK_TARGETS='+Silmaril.Formats.Dasl.CallGraph.Thms dasl-call-graph'
+make check CHECK_TARGETS='+Silmaril.Formats.Dasl.CallGraph.Examples'
+scripts/dasl-call-graph encode graph.json graph.dasl
+scripts/dasl-call-graph decode graph.dasl exported.json
+scripts/dasl-call-graph verify graph.json incoming.dasl
+python3 -I scripts/check-dasl-call-graph.py scripts/dasl-call-graph
 ```
 
 A Lean producer can call `wireEncode?` on its `CheckedGraph` directly. For a
 concrete incoming byte array, a proof of `wireDecode? bytes = some expected`
-establishes equality with the expected checked graph. The native CLI and its
+establishes equality with the expected checked graph. The executable bridge and its
 fixture exercise JSON parsing, binary I/O and decoded graph equality; these
 execution results rely on the Lean runtime and file contents. They establish
 format agreement for the tested inputs. The roundtrip and prefix theorems are
-kernel-checked independently of the CLI. The [Lean fixture](../tests/formats/DaslCallGraph.lean)
+kernel-checked independently of the CLI. The [Lean fixture](../Silmaril/Formats/Dasl/CallGraph/Examples.lean)
 covers missing sites, finite target rejection, open target acceptance and scope.
-The [wire fixture](../tests/formats/dasl-call-graph.py) checks independent bytes,
+The [wire fixture](../scripts/check-dasl-call-graph.py) checks independent bytes,
 byte-for-byte re-export and rejection of malformed and noncanonical inputs.
