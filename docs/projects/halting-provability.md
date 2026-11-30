@@ -1,0 +1,71 @@
+# Halting sentences and proof certificates
+
+`Silmaril.Logic.Halting` uses a type of problems to keep the program and its input typed. A
+`Computation` supplies a type of finite witnesses for each problem and an acceptance predicate.
+`Computation.Halts` asserts existence of an accepted witness. The halting room interprets
+`Sentence.halts` and `Sentence.nonhalts` as existence and its negation in each model's witness
+domain. A machine adapter determines which interpretation is operational. Failure at one fuel
+bound leaves unbounded halting open. Problem maps send sentences forward and restrict the
+witness family and acceptance predicate in the reverse direction. [Definitions](../../Silmaril/Logic/Halting/Defs.lean) · [Satisfaction lemmas](../../Silmaril/Logic/Halting/Thms.lean)
+
+`Theory.Provable` asserts existence of a proof of the translated object-language sentence.
+`Theory.RepresentsWitnesses` specifies a proof-producing map for accepted finite runs.
+Reflection from proofs to operational truth uses three separate facts. The calculus is sound
+for its axioms, its designated model satisfies those axioms, and both translated sentences have
+the intended meaning in that model. Together with the witness map, these facts give
+`Theory.provable_halts_iff` for the positive sentence. A theorem of negative halting implies
+operational nonhalting under the soundness premises. The interface supplies no converse for
+negative halting. [Theory definitions](../../Silmaril/Logic/Halting/Theory/Defs.lean) · [Theory lemmas](../../Silmaril/Logic/Halting/Theory/Thms.lean)
+
+## Hets-associated institutions
+
+Each supported adapter targets the registered Lean institution at the indicated signature. A
+propositional fact leaf retains the actual accepted witness. Natural deduction combines these
+facts, and room corridors transport the proof certificates into the image fragment of the target
+syntax. Each adapter supplies a soundness theorem, a designated model satisfying the translated
+axioms, and a proof-producing witness map. [Adapters](../../Silmaril/Logic/Halting/Hets/Thms.lean) · [Lean node registrations](../../Silmaril/LogicGraph/Nodes/Logic/Defs.lean)
+
+| Pinned Hets name | Registered Lean institution | Supported fragment |
+| --- | --- | --- |
+| Propositional | `Examples.PL.inst` | One atom per problem and its negation, with propositional natural deduction over witness facts. |
+| CASL | `Examples.FOL.inst` | Many-sorted FOL at the nullary relation signature from `PLtoFOL`. |
+| CASL | `Examples.UFOL.inst` | The unsorted FOL relative, with a nonempty carrier and nullary relations. |
+| CommonLogic | `CommonLogic.Core.inst` | The existing many-sorted encoding of the nullary FOL fragment. The absence of operations makes its operation-typing condition vacuous. |
+| Modal | `Modal.inst` | The propositional fragment at the designated world of a pointed model. |
+
+The CASL equational registration `Examples.EQ.inst` has equations as sentences and lacks a
+negation connective. It has no certified two-polarity adapter here. Full CASL, general Common
+Logic and Modal proof calculi, and native Hets prover certificates are outside this profile.
+Every other name in the pinned Hets inventory lacks a checked halting sentence and certificate
+adapter here. The pinned inventory alone supplies names and edge metadata. [Pinned Hets inventory](../../silmaril/logic-graph/hets.toml)
+
+## ZFC proof search
+
+The beaver scans the natural-number codes in order, looking for a derivation of bottom in the
+repository's scoped ZFC calculus. `ProofCoding` takes a decoder into genuine closed derivation
+trees and requires coverage of every such tree. `halts_iff_inconsistent` proves that some finite
+fuel succeeds exactly when bottom is derivable. This is an external theorem about the scan and
+ZFC derivations. [Search and coding](../../Silmaril/Logic/Halting/ZFC/Defs.lean) · [Scoped ZFC](../../Silmaril/Logic/SetTheory/Inductive/ZFC.lean)
+
+`Arithmetization.internalEquivalence` constructs a ZFC derivation of the equivalence between the
+closed search sentence and the existential proof predicate for bottom. Its hypotheses are open
+formulas and local ZFC proof rules for scan coverage and both directions of checker correctness.
+The proof uses existential introduction and elimination on the candidate code. For the negative
+sentence, a ZFC derivation of nonhalting would yield a derivation of the internal consistency
+sentence. The applicable instance of Löb's rule, at bottom for this same proof predicate, would
+then yield a derivation of bottom. This gives conditional negative nonprovability under syntactic
+consistency and the Löb hypothesis. [Internal derivation and nonprovability](../../Silmaril/Logic/Halting/ZFC/Thms.lean) · [Second incompleteness](https://plato.stanford.edu/entries/goedel-incompleteness/#SecIncThe)
+
+For the positive sentence, `StandardInterpretation` relates each code formula to its meaning in
+the existing `ZFSet` model with von Neumann numerals. The resulting adequacy theorem and the
+existing ZFC soundness theorem at that model send a hypothetical halting proof to a real successful
+scan. Syntactic consistency then excludes that proof. This uses soundness for the designated
+sentence as a sufficient alternative to global Σ₁ soundness. [Standard-model theorems](../../Silmaril/Logic/Halting/ZFC/Thms.lean) · [Von Neumann numerals](../../Silmaril/Logic/SetTheory/Nat.lean)
+
+A concrete instantiation still needs an executable decoder for scoped ZFC derivations and a
+Gödel coding for that decoder and the finite scan. It also needs the ZFC proofs of the open code
+rules, the standard-model interpretation of the formulas, and a diagonalization and derivability
+argument for applicability of Löb's rule. The existing native Metamath arithmetic interpretation
+supplies a separate soundness result for its own translated sentences and proof relation. The
+checked scan is parameterized by these obligations, so it supplies no link to a specific machine
+artifact or machine catalogue entry. [Native Metamath arithmetic interpretation](../../Silmaril/Logic/Metamath/Peano/ZFCSound.lean) · [Exact scoped hypotheses](../../Silmaril/Logic/Halting/ZFC/Defs.lean)
