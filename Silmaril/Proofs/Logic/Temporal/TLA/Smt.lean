@@ -26,19 +26,23 @@ private noncomputable abbrev evalTerm (model : Interpretation V) (v : Valuation 
   t.eval model.operations model.booleans noExternal v
     (fun _ => model.operations.enum [])
 
+private theorem eval_scalar (model : Interpretation V) (v : Valuation V) (s : Scalar) :
+    evalTerm model v s.term = s.eval model v := by
+  cases s <;> rfl
+
 private def atomValuation (model : Interpretation V) (v : Valuation V)
     (atoms : List Atom) : SE → Prop
   | .list _ => False
   | .atom name => match name.toList with
     | 'p' :: digits => match (String.ofList digits).toNat?.bind (atoms[·]?) with
-      | some (l, r) => evalTerm model v l.term = evalTerm model v r.term
+      | some (l, r) => l.eval model v = r.eval model v
       | none => False
     | _ => False
 
 private theorem holds_atom {atoms : List Atom} {l r : Scalar} {i : Nat}
     (model : Interpretation V) (v : Valuation V) (h : atoms.idxOf? (l, r) = some i) :
     Holds (atomValuation model v atoms) (.atom (atomName i)) ↔
-      evalTerm model v l.term = evalTerm model v r.term := by
+      l.eval model v = r.eval model v := by
   obtain ⟨hi, he, _⟩ := List.idxOf?_eq_some_iff.mp h
   have atIndex : atoms[i]? = some (l, r) := List.getElem?_eq_some_iff.mpr ⟨hi, he⟩
   have notTrue : atomName i ≠ "true" := fun h => by
@@ -98,23 +102,25 @@ private theorem holds_or (a : SE → Prop) (p q : SE) :
 
 open Classical in
 private theorem eval_encode (model : Interpretation V) (v : Valuation V)
-    (atoms : List Atom) {t : Term noPrimitives} (f : Formula t) {φ : SE}
-    (h : f.encode atoms = some φ) :
-    evalTerm model v t = model.booleans.ofProp (Holds (atomValuation model v atoms) φ) := by
+    {atom : Scalar → Scalar → Option SE} {denote : SE → Prop}
+    (atomHolds : ∀ {l r φ}, atom l r = some φ →
+      (Holds denote φ ↔ l.eval model v = r.eval model v))
+    {t : Term noPrimitives} (f : Formula t) {φ : SE} (h : f.encodeWith atom = some φ) :
+    evalTerm model v t = model.booleans.ofProp (Holds denote φ) := by
   induction f generalizing φ with
   | boolean b =>
     cases b <;> cases h <;> simp [Term.eval, Holds]
   | eq negated l r =>
-    cases hi : atoms.idxOf? (l, r) with
-    | none => simp [Formula.encode, hi] at h
-    | some i =>
-      cases negated <;> simp [Formula.encode, hi, Option.bind] at h <;> subst φ <;>
-        simp [Term.eval, holds_not, holds_atom model v hi]
-  | @not t f ih =>
-    cases hs : f.encode atoms with
-    | none => simp [Formula.encode, hs] at h
+    cases ha : atom l r with
+    | none => simp [Formula.encodeWith, ha] at h
     | some ψ =>
-      simp [Formula.encode, hs] at h
+      cases negated <;> simp [Formula.encodeWith, ha, Option.bind] at h <;> subst φ <;>
+        simp [Term.eval, holds_not, eval_scalar, atomHolds ha]
+  | @not t f ih =>
+    cases hs : f.encodeWith atom with
+    | none => simp [Formula.encodeWith, hs] at h
+    | some ψ =>
+      simp [Formula.encodeWith, hs] at h
       subst φ
       rw [holds_not]
       let evaluate (value : V) := if model.booleans.IsBoolean value then
@@ -124,24 +130,39 @@ private theorem eval_encode (model : Interpretation V) (v : Valuation V)
       rw [ih hs]
       exact eval_not _ _
   | and l r ihl ihr =>
-    cases hl : l.encode atoms <;> cases hr : r.encode atoms <;>
-      simp [Formula.encode, hl, hr, Option.bind] at h
+    cases hl : l.encodeWith atom <;> cases hr : r.encodeWith atom <;>
+      simp [Formula.encodeWith, hl, hr, Option.bind] at h
     subst φ
     rw [holds_and]
     simp only [Term.eval, ihl hl, ihr hr, eval_binary, Logic.holds]
   | or l r ihl ihr =>
-    cases hl : l.encode atoms <;> cases hr : r.encode atoms <;>
-      simp [Formula.encode, hl, hr, Option.bind] at h
+    cases hl : l.encodeWith atom <;> cases hr : r.encodeWith atom <;>
+      simp [Formula.encodeWith, hl, hr, Option.bind] at h
     subst φ
     rw [holds_or]
     simp only [Term.eval, ihl hl, ihr hr, eval_binary, Logic.holds]
+
+public theorem holds_encodeWith (model : Interpretation V) (v : Valuation V)
+    {atom : Scalar → Scalar → Option SE} {denote : SE → Prop}
+    (atomHolds : ∀ {l r φ}, atom l r = some φ →
+      (Holds denote φ ↔ l.eval model v = r.eval model v))
+    (p : Proposition) (f : Formula p.term) {φ : SE} (h : f.encodeWith atom = some φ) :
+    p.holds model v ↔ Holds denote φ := by
+  change evalTerm model v p.term = model.booleans.trueValue ↔ _
+  rw [eval_encode model v atomHolds f h, ofProp_eq_true]
 
 private theorem holds_encode (model : Interpretation V) (v : Valuation V)
     {atoms : List Atom} (p : Proposition) (f : Formula p.term) {φ : SE}
     (h : f.encode atoms = some φ) :
     p.holds model v ↔ Holds (atomValuation model v atoms) φ := by
-  change evalTerm model v p.term = model.booleans.trueValue ↔ _
-  rw [eval_encode model v atoms f h, ofProp_eq_true]
+  apply holds_encodeWith model v (atom := encodeAtom atoms) (p := p) (f := f) (h := h)
+  intro l r ψ hp
+  cases hi : atoms.idxOf? (l, r) with
+  | none => simp [encodeAtom, hi] at hp
+  | some i =>
+    simp [encodeAtom, hi] at hp
+    subst ψ
+    exact holds_atom model v hi
 
 private theorem mem_of_mapM_ok {α β ε : Type} {xs : List α} {ys : List β} {f : α → Except ε β}
     (h : xs.mapM f = .ok ys) {y : β} (hy : y ∈ ys) :
@@ -177,10 +198,10 @@ private theorem holds_premises (model : Interpretation V) (v : Valuation V)
   | some f =>
     have eq : ⟨p, f⟩ = input := by simpa [reifyPremise, hr] using hf
     subst input
-    cases ht : f.encode atoms with
-    | none => simp [encodePremise, ht] at hs
+    cases ht : f.encodeWith (encodeAtom atoms) with
+    | none => simp [encodePremise, encodePremiseWith, ht] at hs
     | some form =>
-      have eq : form = φ := by simpa [encodePremise, ht] using hs
+      have eq : form = φ := by simpa [encodePremise, encodePremiseWith, ht] using hs
       subst φ
       exact (holds_encode model v p f ht).1 trueP
 

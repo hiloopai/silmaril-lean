@@ -9,9 +9,11 @@ public import Silmaril.Logic.Smt.SExpr.Writer.Defs
 namespace Silmaril.Logic.Temporal.TLA.Smt
 
 open DataElab
-open ProofFrontEnd (Obligation Proposition noPrimitives)
+open ProofFrontEnd (Interpretation Obligation Proposition noPrimitives)
 open Silmaril.Logic.Smt (SE)
 open Silmaril.Consequence.Resolution (mkAnd mkOr neg)
+
+universe u
 
 @[expose] public section
 
@@ -26,6 +28,11 @@ def Scalar.term : Scalar → Term noPrimitives
   | .rigid id => .rigid id
   | .numeral n => .numeral n
   | .boolean b => .boolean b
+
+noncomputable def Scalar.eval {V : Type u} (model : Interpretation V) (v : Valuation V)
+    (scalar : Scalar) : V :=
+  scalar.term.eval (signature := noPrimitives) model.operations model.booleans
+    (fun _ _ admitted => nomatch admitted) v (fun _ => model.operations.enum [])
 
 /-- Retain the exact source term as an index of the accepted syntax. -/
 inductive Formula : Term noPrimitives → Type where
@@ -64,15 +71,22 @@ def Formula.atoms {t : Term noPrimitives} : Formula t → List Atom
 
 def atomName (i : Nat) : String := String.ofList ('p' :: Nat.toDigits 10 i)
 
-def Formula.encode (atoms : List Atom) {t : Term noPrimitives} : Formula t → Option SE
+/-- Translate the shared Boolean fragment using the backend's equality encoder. -/
+def Formula.encodeWith (atom : Scalar → Scalar → Option SE) {t : Term noPrimitives} :
+    Formula t → Option SE
   | .boolean b => some (.atom (if b then "true" else "false"))
   | .eq negated l r => do
-    let i ← atoms.idxOf? (l, r)
-    let atom := SE.atom (atomName i)
-    return if negated then neg atom else atom
-  | .not t => neg <$> t.encode atoms
-  | .and l r => return mkAnd [← l.encode atoms, ← r.encode atoms]
-  | .or l r => return mkOr [← l.encode atoms, ← r.encode atoms]
+    let φ ← atom l r
+    return if negated then neg φ else φ
+  | .not t => neg <$> t.encodeWith atom
+  | .and l r => return mkAnd [← l.encodeWith atom, ← r.encodeWith atom]
+  | .or l r => return mkOr [← l.encodeWith atom, ← r.encodeWith atom]
+
+def encodeAtom (atoms : List Atom) (l r : Scalar) : Option SE :=
+  (fun i => SE.atom (atomName i)) <$> atoms.idxOf? (l, r)
+
+def Formula.encode (atoms : List Atom) {t : Term noPrimitives} (formula : Formula t) : Option SE :=
+  formula.encodeWith (encodeAtom atoms)
 
 /-- The original preceding module assumptions and local hypotheses, in that order. -/
 def premises (obligation : Obligation) : List Proposition :=
@@ -108,10 +122,14 @@ def reifyPremise (input : Proposition × Nat) : Except Error ReifiedPremise :=
   | some f => .ok ⟨input.1, f⟩
   | none => .error (.unsupportedPremise input.2)
 
-def encodePremise (atoms : List Atom) (input : ReifiedPremise × Nat) : Except Error SE :=
-  match input.1.2.encode atoms with
+def encodePremiseWith (atom : Scalar → Scalar → Option SE) (input : ReifiedPremise × Nat) :
+    Except Error SE :=
+  match input.1.2.encodeWith atom with
   | some φ => .ok φ
   | none => .error (.unsupportedPremise input.2)
+
+def encodePremise (atoms : List Atom) (input : ReifiedPremise × Nat) : Except Error SE :=
+  encodePremiseWith (encodeAtom atoms) input
 
 /-- Reify the exact terms of the obligation and intern their equality atoms. -/
 def encode (obligation : Obligation) : Except Error Problem := do

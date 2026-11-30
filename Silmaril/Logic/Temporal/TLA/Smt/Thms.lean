@@ -7,11 +7,20 @@ import Silmaril.Proofs.Logic.Temporal.TLA.Smt
 
 namespace Silmaril.Logic.Temporal.TLA.Smt
 
-open ProofFrontEnd (Interpretation Obligation)
+open ProofFrontEnd (Interpretation Obligation Proposition)
 open Silmaril.Consequence.Refutation (Unsat)
 open Silmaril.Consequence.Resolution (Holds)
+open Silmaril.Logic.Smt (SE)
 
 universe u
+
+/-- A backend that preserves the meaning of equality also preserves the reified formulas. -/
+public theorem holds_encodeWith {V : Type u} (model : Interpretation V) (v : DataElab.Valuation V)
+    {atom : Scalar → Scalar → Option SE} {denote : SE → Prop}
+    (atomHolds : ∀ {l r φ}, atom l r = some φ → (Holds denote φ ↔ l.eval model v = r.eval model v))
+    (p : Proposition) (f : Formula p.term) {φ : SE} (h : f.encodeWith atom = some φ) :
+    p.holds model v ↔ Holds denote φ :=
+  Silmaril.Proofs.Logic.Temporal.TLA.Smt.holds_encodeWith model v atomHolds p f h
 
 /-- Refuting the encoded hypotheses and negated goal suffices for source validity. -/
 public theorem valid_of_refutes {V : Type u} {obligation : Obligation} {problem : Problem}

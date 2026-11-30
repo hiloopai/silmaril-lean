@@ -92,6 +92,34 @@
         "--tlimit=5000",
         "p2.smt2"
       ]
+    },
+    {
+      "problem": "tla-symmetry.smt2",
+      "output": "tla-symmetry.alethe",
+      "args": [
+        "--dump-proofs",
+        "--proof-format-mode=alethe",
+        "--proof-granularity=dsl-rewrite",
+        "--proof-check=eager",
+        "--proof-alethe-res-pivots",
+        "--no-proof-allow-trust",
+        "--tlimit=5000",
+        "tla-symmetry.smt2"
+      ]
+    },
+    {
+      "problem": "tla-context.smt2",
+      "output": "tla-context.alethe",
+      "args": [
+        "--dump-proofs",
+        "--proof-format-mode=alethe",
+        "--proof-granularity=dsl-rewrite",
+        "--proof-check=eager",
+        "--proof-alethe-res-pivots",
+        "--no-proof-allow-trust",
+        "--tlimit=5000",
+        "tla-context.smt2"
+      ]
     }
   ],
   "files": {
@@ -105,6 +133,10 @@
     "p4.alethe": "a9199f86e77530d386f0bfcde63cb47c5f6ea99cbae96a603d7011a8d28bd291",
     "p4.smt2": "476603ccbc27889920a89373d4acbc80ec6e53037e62155001f1ecfc1f5d9d3a",
     "p5.alethe": "ef6fccbf681a7e032fa1fdadf725f80f2663162ba3bc0fa29ac497929c07f6b8",
-    "p5.smt2": "fbedb6ed12bed9e86f219a99a70e2d24e5e8a20e1429f72e7b4ac39589ba8b30"
+    "p5.smt2": "fbedb6ed12bed9e86f219a99a70e2d24e5e8a20e1429f72e7b4ac39589ba8b30",
+    "tla-symmetry.alethe": "4687f56d8460cf77cdbf69109d54e711f95aa2e6480c3e69cd188a6f10300020",
+    "tla-symmetry.smt2": "ea5ccdc75e8ef5c36c33dbc2067f69adbd4e7baf5d639aedcafa0fc36163d2ca",
+    "tla-context.alethe": "989f18763bbe57d9fe958f945e8e1513cc33bfad271849fc1e3ef638d1235bdd",
+    "tla-context.smt2": "9af9e0f4748821681073a552272b27817489dc971a713786035324ae45cf5326"
   }
 }

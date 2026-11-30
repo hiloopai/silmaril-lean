@@ -54,7 +54,7 @@ and packaged UFLIA APIs give richer SMT semantics. Reusing this replay path
 for those problems requires a proved semantic translation and a checker for
 the additional theory rules. [SMT semantics and profiles](logic-smt.md)
 
-## Rigid equality symmetry
+## Typed rigid equality
 
 The rigid equality checker takes fixed declarations and assertion trees.
 Each equality compares two declared nullary symbols of the same
@@ -67,28 +67,44 @@ propositional rules handle the rest of the proof. `finish_unsat` yields
 for `SoundReduction.certifyChecked`. [Backend](../../Silmaril/Logic/Consequence/Resolution/RigidEquality/Thms.lean)
 · [Alethe adapter](../../Silmaril/ProofFormats/Alethe/RigidEquality/Defs.lean)
 
-The pinned cvc5 fixture `p4` asserts `a = b` and `b /= a`. The solver
-reverses the disequality and resolves to the empty clause. The Lean example
-checks that the fixed declarations and assertions match the recorded
-SMT-LIB file, then kernel-checks the translated trace and proves
-`p4Unsat`. The parsed TLA+ theorem `Symmetry.Swap` has local hypothesis
-`a = b` and goal `b = a`. For each TLA+ valuation, its reduction
-interprets the SMT constants as the values of the two resolved source
-declarations in one carrier. It proves the source and SMT equality tests
-agree in each direction, so the hypothesis and a false goal would satisfy
-the two pinned assertions. The checked refutation yields the original
-`Obligation.Valid` for every interpretation with a `Type` carrier.
-[Pinned trace](../../tests/alethe/cvc5-1.4.2/p4.alethe)
-· [Checked refutation](../../Silmaril/ProofFormats/Alethe/RigidEquality/Examples.lean)
-· [Parsed obligation](../../Silmaril/ProofFormats/TLA/Alethe/Examples.lean)
+`TLA.Smt.RigidEquality.admit` accepts constant-level obligations from
+`ProofFrontEnd.prepare`. The encoder walks the lowered premises in order
+(preceding module assumptions, then local hypotheses), then the goal. It
+assigns `r0`, `r1`, and so on by first occurrence of each resolved
+declaration identity. The table determines the declarations, each equality
+operand, and the interpretation of each solver symbol. Admission requires
+the exact result of encoding the obligation, including its identity table.
+The assertions are the encoded premises followed by the negated goal.
 
-The source bridge covers this one parsed obligation. A general TLA+
-adapter would reify supported formulas over rigid constants, assign stable
-solver symbols to all resolved declaration identities, and prove
-preservation of equality and Boolean truth for each emitted assertion,
-including the negated goal. The equality replay profile covers disequality
-symmetry. Reflexivity, transitivity, function congruence, interpreted
-operands and other theory rules require additional work.
+The admitted lowered fragment consists of equality and disequality between
+two nullary rigid constants with declared identities, `TRUE` and `FALSE`,
+negation, and binary conjunction and disjunction. Equality operands must be
+rigid constants even inside a connective. Numerals, Boolean operands of
+equality, sets, functions, flexible variables, membership, implication,
+equivalence, quantifiers, and other lowered term constructors are rejected.
+In particular, a source form that lowers to a junction node is outside this
+profile. All admitted operands are assigned the same uninterpreted sort
+`U`, whose carrier is the TLA+ value type at Lean's `Type` universe.
+
+`preserves_assertions` proves truth equivalence for every premise in order
+and for the negated goal under the model induced by any TLA+ valuation.
+`valid_of_refutes` and `SoundReduction.certifyChecked` transport the typed
+refutation back to `Obligation.Valid`. Replay supports the existing
+propositional rules and unit disequality symmetry. Proofs requiring
+reflexivity, transitivity, or function congruence may require rules outside
+this checker. [Encoder and soundness](../../Silmaril/Logic/Temporal/TLA/Smt/RigidEquality/Thms.lean)
+
+The parsed `Symmetry.Swap` obligation regenerates the same disequality
+reversal as `p4` using its emitted symbols. `Context.FromEither` exercises
+the Boolean connectives with two named module assumptions and two local
+hypotheses. The examples compare the emitted SMT-LIB forms with both pinned
+inputs, read each trace against the emitted assertions, and kernel-check
+the proof lines on those assertions. Regression checks cover source
+renaming, removed hypotheses, and rejection of a reversed identity table
+even when the emitted SMT assertion trees coincide.
+[Examples](../../Silmaril/ProofFormats/TLA/Alethe/Examples.lean)
+· [Symmetry trace](../../tests/alethe/cvc5-1.4.2/tla-symmetry.alethe)
+· [Context trace](../../tests/alethe/cvc5-1.4.2/tla-context.alethe)
 
 ## Example and trust boundary
 
@@ -131,7 +147,34 @@ lake build --wfail +Silmaril.ProofFormats.TLA.Alethe.Examples \
 CVC5=/path/to/cvc5-Linux-x86_64-static/bin/cvc5 scripts/alethe/check-fixtures.sh
 ```
 
-To regenerate the recorded proof, set `CVC5` to the pinned executable and
+The script regenerates the two typed traces from the pinned SMT-LIB forms.
+To run cvc5 directly on the emitted bytes, set `CVC5` to the pinned executable:
+
+```sh
+export TLA_ALETHE_OUT="$(mktemp -d)"
+lake env lean --stdin <<'LEAN'
+import Silmaril.ProofFormats.TLA.Alethe.Examples
+
+open Silmaril.ProofFormats.TLA.Alethe.Examples.RigidEquality
+
+def exportRigidFixtures : IO Unit := do
+  let some dir ← IO.getEnv "TLA_ALETHE_OUT" | throw (IO.userError "Set TLA_ALETHE_OUT")
+  let out := System.FilePath.mk dir
+  IO.FS.writeBinFile (out / "tla-symmetry.smt2") ⟨problem.smtlib.toArray⟩
+  IO.FS.writeBinFile (out / "tla-context.smt2") ⟨contextProblem.smtlib.toArray⟩
+
+#eval exportRigidFixtures
+LEAN
+
+for fixture in tla-symmetry tla-context; do
+  "$CVC5" --dump-proofs --proof-format-mode=alethe --proof-granularity=dsl-rewrite \
+    --proof-check=eager --proof-alethe-res-pivots --no-proof-allow-trust --tlimit=5000 \
+    "$TLA_ALETHE_OUT/$fixture.smt2" > "$TLA_ALETHE_OUT/$fixture.alethe"
+  cmp "tests/alethe/cvc5-1.4.2/$fixture.alethe" "$TLA_ALETHE_OUT/$fixture.alethe"
+done
+```
+
+To regenerate the recorded Boolean-abstraction proof, set `CVC5` to the pinned executable and
 export the source and solver input directly from the compiled example:
 
 ```sh

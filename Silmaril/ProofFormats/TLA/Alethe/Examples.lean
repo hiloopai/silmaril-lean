@@ -2,8 +2,8 @@ module
 
 public import Silmaril.Logic.Temporal.TLA.Smt.Thms
 import Silmaril.ProofFormats.Alethe.Thms
-import Silmaril.ProofFormats.Alethe.RigidEquality.Examples
-import Silmaril.Logic.Smt.Euf.Thms
+public import Silmaril.Logic.Temporal.TLA.Smt.RigidEquality.Thms
+import Silmaril.ProofFormats.Alethe.RigidEquality.Defs
 import all Silmaril.ProofFormats.Alethe.Defs
 import all Silmaril.Logic.Consequence.Resolution.Defs
 import Silmaril.Logic.Reduction.Thms
@@ -14,7 +14,9 @@ import all Silmaril.Logic.Temporal.TLA.Smt.Defs
 import all Init.Data.Repr
 import Lean
 meta import Silmaril.Logic.Temporal.TLA.Smt.Defs
+meta import Silmaril.Logic.Temporal.TLA.Smt.RigidEquality.Defs
 meta import Silmaril.ProofFormats.Alethe.Defs
+meta import Silmaril.ProofFormats.Alethe.RigidEquality.Defs
 meta import Silmaril.Logic.Temporal.TLA.ProofFrontEnd.Defs
 meta import Lean
 
@@ -170,9 +172,8 @@ run_cmd do
 
 namespace RigidEquality
 
-open Silmaril.Consequence.Resolution.RigidEquality (Model Holds eq checker)
-open Alethe.RigidEquality.Examples (declarations assertions)
-open Silmaril.Logic (SoundReduction)
+open Silmaril.Logic.Smt (readForms)
+open Silmaril.Consequence.Resolution.RigidEquality renaming Rule → RigidRule
 
 private def source : String := r#"---- MODULE Symmetry ----
 CONSTANT a, b
@@ -180,70 +181,132 @@ THEOREM Swap == ASSUME a = b PROVE b = a
 ====
 "#
 
+private def contextSource : String := r#"---- MODULE Context ----
+CONSTANT a, b, c, d, e, f
+ASSUME Either == (a = b) \/ (c = d)
+ASSUME FromA == ~(a = b) \/ (e = f)
+THEOREM FromEither == ASSUME (c /= d) \/ (e = f), TRUE /\ ~FALSE PROVE e = f
+====
+"#
+
 public def obligation : Obligation := by_elab quoteObligation source
+
+public def contextObligation : Obligation := by_elab quoteObligation contextSource
+
+private def input : Smt.RigidEquality.Admitted :=
+  (Smt.RigidEquality.admit obligation).toOption.get (by decide +kernel)
+
+private def contextInput : Smt.RigidEquality.Admitted :=
+  (Smt.RigidEquality.admit contextObligation).toOption.get (by decide +kernel)
+
+public def problem : Smt.RigidEquality.Problem := input.problem
+
+public def contextProblem : Smt.RigidEquality.Problem := contextInput.problem
+
+private def swapTrace : String := include_str "../../../../tests/alethe/cvc5-1.4.2/tla-symmetry.alethe"
+
+private def contextTrace : String := include_str "../../../../tests/alethe/cvc5-1.4.2/tla-context.alethe"
+
+meta section
+
+open Lean
+
+deriving instance ToExpr for RigidRule
+
+private meta def quoteRigidLines (assertions : List SE) (trace : String) :
+    Elab.Term.TermElabM Lean.Expr := do
+  let lines ← ofExcept ((Alethe.RigidEquality.readProof assertions trace.toUTF8.toList).mapError reprStr)
+  return toExpr lines
+
+end
+
+private def lines : List (Line RigidRule Clause) := by_elab quoteRigidLines problem.assertions swapTrace
+
+private def contextLines : List (Line RigidRule Clause) :=
+  by_elab quoteRigidLines contextProblem.assertions contextTrace
+
+private theorem certify {V : Type} (model : Interpretation V) (admitted : Smt.RigidEquality.Admitted)
+    (proof : List (Line RigidRule Clause))
+    (checked : Smt.RigidEquality.checker.check admitted.problem proof = true) :
+    admitted.obligation.Valid model := by
+  apply (Smt.RigidEquality.reduction model).certifyChecked (p := admitted) Smt.RigidEquality.checker
+  intro q hq
+  obtain rfl : q = admitted.problem := Set.mem_singleton_iff.mp hq
+  exact ⟨proof, checked⟩
+
+/-- The parsed symmetry theorem with the generated symbols and the pinned cvc5 replay. -/
+public theorem swap {V : Type} (model : Interpretation V) : obligation.Valid model :=
+  certify model input lines (by rfl)
+
+/-- The parsed theorem with two module assumptions and two local hypotheses. -/
+public theorem fromEither {V : Type} (model : Interpretation V) : contextObligation.Valid model :=
+  certify model contextInput contextLines (by rfl)
 
 example : obligation.name = some "Swap" ∧ obligation.assumptions.length = 0 ∧
     obligation.hypotheses.length = 1 := by decide +kernel
 
-private def aId : Resolution.BindingId := .declared ⟨"Symmetry", [.unit 0, .member 0]⟩
-private def bId : Resolution.BindingId := .declared ⟨"Symmetry", [.unit 0, .member 1]⟩
+example : contextObligation.assumptions.map (·.name) = [some "Either", some "FromA"] ∧
+    contextObligation.hypotheses.length = 2 := by decide +kernel
 
-private theorem sourceEq {V : Type} (model : Interpretation V) (v : Valuation V)
-    {p : Proposition} {x y : Resolution.BindingId} (shape : p.term = .eq false (.rigid x) (.rigid y)) :
-    p.holds model v ↔ v.rigid x = v.rigid y := by
-  unfold Proposition.holds CheckedExpr.eval
-  rw [shape]
-  change model.booleans.ofProp (v.rigid x = v.rigid y) = model.booleans.trueValue ↔ _
-  refine ⟨fun h => (model.booleans.holds_ofProp _).mp (h ▸ model.booleans.holds_true), ?_⟩
-  intro h
-  simp [h]
+private def matchesFixture (p : Smt.RigidEquality.Problem) (smt : String) : Bool :=
+  match readForms p.smtlib, readForms smt.toUTF8.toList with
+  | some emitted, some pinned => emitted == pinned
+  | _, _ => false
 
-private def assignment {V : Type} (v : Valuation V) : Model declarations where
-  carriers := ⟨fun _ => V, fun _ => ⟨v.rigid aId⟩⟩
-  operation symbol _ := match symbol with
-    | .rigid name _ => if name = "a" then v.rigid aId else v.rigid bId
+#guard matchesFixture problem (include_str "../../../../tests/alethe/cvc5-1.4.2/tla-symmetry.smt2")
+#guard matchesFixture contextProblem (include_str "../../../../tests/alethe/cvc5-1.4.2/tla-context.smt2")
 
-private theorem premise_eq {V : Type} (v : Valuation V) :
-    Holds (assignment v) (eq "a" "b") ↔ v.rigid aId = v.rigid bId := by
-  rw [Consequence.Resolution.RigidEquality.holds_eq _ (sort := "U") (by rfl) (by rfl),
-    Logic.Smt.Euf.Atom.holds_iff]
-  rfl
+private meta def replaySource (source trace : String) : Except String Unit := do
+  let obligation ← parseObligation source
+  let p ← (Smt.RigidEquality.encode obligation).mapError reprStr
+  (Alethe.RigidEquality.checkAssertions p.declarations p.assertions trace.toUTF8.toList).mapError reprStr
 
-private theorem goal_eq {V : Type} (v : Valuation V) :
-    Holds (assignment v) (eq "b" "a") ↔ v.rigid bId = v.rigid aId := by
-  rw [Consequence.Resolution.RigidEquality.holds_eq _ (sort := "U") (by rfl) (by rfl),
-    Logic.Smt.Euf.Atom.holds_iff]
-  rfl
+#guard (replaySource source swapTrace).isOk
+#guard (replaySource contextSource contextTrace).isOk
 
-private def reduction {V : Type} (model : Interpretation V) :
-    SoundReduction (fun _ : Unit => obligation.Valid model)
-      (Consequence.Refutation.Unsat (Holds (decls := declarations))) :=
-  SoundReduction.ofFunction (fun _ => assertions) fun _ unsat => by
-    intro v _ locals
-    have nonempty : obligation.hypotheses ≠ [] := by decide +kernel
-    have premise := locals _ (List.head_mem nonempty)
-    have xy := (sourceEq model v (x := aId) (y := bId) rfl).mp premise
-    apply (sourceEq model v (x := bId) (y := aId) rfl).mpr
-    by_contra goal
-    apply unsat (assignment v)
-    intro φ hφ
-    rcases List.mem_cons.mp hφ with rfl | hφ
-    · exact (premise_eq v).mpr xy
-    · obtain rfl := List.mem_singleton.mp hφ
-      exact fun h => goal ((goal_eq v).mp h)
+-- Source spellings can even exchange the names used by the emitted SMT problem.
+#guard (replaySource (source.replace "CONSTANT a, b" "CONSTANT r1, r0" |>.replace
+  "ASSUME a = b PROVE b = a" "ASSUME r1 = r0 PROVE r0 = r1") swapTrace).isOk
 
-/-- The parsed theorem follows via checker soundness and the source valuation bridge. -/
-public theorem swap {V : Type} (model : Interpretation V) : obligation.Valid model := by
-  apply (reduction model).certifyChecked (p := ()) (checker declarations)
-  intro q hq
-  obtain rfl : q = assertions := Set.mem_singleton_iff.mp hq
-  exact ⟨Alethe.RigidEquality.Examples.lines, Alethe.RigidEquality.Examples.checked⟩
+-- The recorded assertion must actually occur among the preceding assumptions or local hypotheses.
+#guard replaySource (contextSource.replace "ASSUME Either ==" "Ignore ==") contextTrace =
+  .error (reprStr (Alethe.AletheError.notAnAssertion "a0"))
+#guard replaySource (contextSource.replace r#"(c /= d) \/ (e = f), "# "") contextTrace =
+  .error (reprStr (Alethe.AletheError.notAnAssertion "a2"))
+#guard replaySource (contextSource.replace "c /= d" "c = d") contextTrace =
+  .error (reprStr (Alethe.AletheError.notAnAssertion "a2"))
+
+-- These two admitted obligations emit the same SMT syntax but assign its symbols to
+-- different source identities. The second mapping cannot witness admission for Swap.
+private def reversed : Obligation := by_elab do
+  quoteObligation (source.replace "ASSUME a = b PROVE b = a" "ASSUME b = a PROVE a = b")
+
+private def reversedInput : Smt.RigidEquality.Admitted :=
+  (Smt.RigidEquality.admit reversed).toOption.get (by decide +kernel)
+
+example : reversedInput.problem.assertions = problem.assertions := by rfl
+
+example : Smt.RigidEquality.encode obligation ≠ .ok reversedInput.problem := by
+  have distinct : problem.ids ≠ reversedInput.problem.ids := by decide +kernel
+  intro encoded
+  exact distinct (congrArg Smt.RigidEquality.Problem.ids (Except.ok.inj (input.encoded.symm.trans encoded)))
+
+#guard replaySource (source.replace "a = b" "a = 0") swapTrace =
+  .error (reprStr (Smt.Error.unsupportedPremise 0))
+#guard replaySource (source.replace "PROVE b = a" "PROVE {b} = {a}") swapTrace =
+  .error (reprStr Smt.Error.unsupportedGoal)
+#guard replaySource (source.replace "PROVE b = a" "PROVE (a = b) => (b = a)") swapTrace =
+  .error (reprStr Smt.Error.unsupportedGoal)
 
 open Lean in
 run_cmd do
-  let axioms ← collectAxioms ``swap
-  unless axioms.all (· ∈ [``propext, ``Classical.choice, ``Quot.sound]) do
-    throwError "unexpected TLA+ symmetry axioms: {axioms}"
+  for theoremName in [``Smt.holds_encodeWith, ``Smt.RigidEquality.symbolIdentity_of_idx,
+      ``Smt.RigidEquality.preserves_assertions, ``Smt.RigidEquality.valid_of_refutes,
+      ``Smt.RigidEquality.reduction, ``Smt.RigidEquality.checker,
+      ``Consequence.Resolution.RigidEquality.finish_unsat, ``swap, ``fromEither] do
+    let axioms ← collectAxioms theoremName
+    unless axioms.all (· ∈ [``propext, ``Classical.choice, ``Quot.sound]) do
+      throwError "unexpected rigid TLA+ Alethe axioms for {theoremName}: {axioms}"
 
 end RigidEquality
 

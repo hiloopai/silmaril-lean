@@ -1,0 +1,7 @@
+(set-logic QF_UF)
+(declare-sort U 0)
+(declare-const r0 U)
+(declare-const r1 U)
+(assert (= r0 r1))
+(assert (not (= r1 r0)))
+(check-sat)
