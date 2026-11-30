@@ -123,6 +123,7 @@ CHECK_TARGETS += +Silmaril.Formats.Parquet.Footer.Thms parquet-footer-regression
 CHECK_TARGETS += +Silmaril.Formats.Parquet.Page.Thms parquet-page-regression
 CHECK_TARGETS += parquet-physical-writer-regression
 CHECK_TARGETS += +Silmaril.Formats.Parquet.FlatScan.Thms parquet-flat-scan-regression
+CHECK_TARGETS += +Silmaril.Proofs.Elf.Link.C17.Checks
 CHECK_TARGETS += +Silmaril.SSA.MLIR.Arith.ModuleTranslation.Checks
 CHECK_TARGETS += +Silmaril.SSA.LambdaRTL.ModuleTranslation.Checks
 CHECK_TARGETS += +Silmaril.Semantics.RelationSandwich.Checks
@@ -417,6 +418,10 @@ check-integrations-ssa:
 
 # Wasm operational, semantics and Python core regressions.
 check-integrations-operational:
+	$(if $(filter Silmaril +Silmaril.Proofs.Elf.Link.C17.Checks,$(CHECK_TARGETS)),\
+	  $(LAKE) build --wfail +Silmaril.Cerberus.Frontend.Parse.Defs && \
+	  (cd examples/c17-link && sha256sum --check SHA256SUMS) && \
+	  $(LAKE) env lean -DautoImplicit=false -DwarningAsError=true --run examples/c17-link/CheckSource.lean)
 	$(if $(filter Silmaril +Silmaril.Wasm.Execution.Core.Entry.Thms +Silmaril.Wasm.Execution.Core.Entry.Program.Thms,$(CHECK_TARGETS)),$(LAKE) build --wfail +Silmaril.Wasm.Execution.Core.Exec.InstantiateIff +Silmaril.Wasm.Validation.Intrinsic.Thms +Silmaril.Wasm.Execution.Core.Entry.Program.Thms && $(LAKE) env lean -DwarningAsError=true tests/wasm/module-entry/Regression.lean)
 	$(if $(filter Silmaril +Silmaril.Wasm.Execution.Core.Entry.Program.Versions.Thms,$(CHECK_TARGETS)),$(LAKE) build --wfail +Silmaril.Wasm.Execution.Core.Exec.InstantiateIff && $(LAKE) env lean -DwarningAsError=true tests/wasm/operational-program/Version.lean)
 	$(if $(filter Silmaril +Silmaril.Wasm.Execution.Core.Intrinsic.Normalize.Thms,$(CHECK_TARGETS)),$(LAKE) env lean -DwarningAsError=true tests/wasm/intrinsic-machine/Regression.lean)
