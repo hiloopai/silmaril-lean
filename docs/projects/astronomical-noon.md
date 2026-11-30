@@ -114,6 +114,33 @@ or a fold at local 12:00. At one fold candidate a supplied UT1 correction
 of +0.5 seconds and EOT of +60 seconds give a frozen apparent difference of
 −3539.5 seconds at 0° longitude.
 
+### Coverage with signed daylight saving
+
+Import `Silmaril.Science.Astronomy.Noon.Civil.Coverage.Thms` for bounded
+zone policies. `PolicySchedule.namedZone` resolves the same candidates as
+any named zone. `mem_policyCandidates_iff` relates each candidate to the
+base offset plus the signed saving actually in force at the candidate.
+`policyCandidate_offset_bounds` uses `Rules.OffsetsWithin` to bound that
+effective offset in nanoseconds. [Dated daylight saving policies](daylight-saving.md)
+
+For a wall reading `w`, every preimage under reference rules with offset
+envelope `[lo, hi]` lies in `[w.ticks − hi, w.ticks − lo]`. The completeness
+proof requires the two sets of rules to agree on the named zone's support
+and the whole closed candidate interval to lie inside that half-open
+support. In particular, `w.ticks − lo` must be strictly before `stop`.
+`referenceCandidates_gap_of_noSolution` then certifies a gap relative to
+the supplied reference rules. If those rules have a finite horizon, a
+broader gap claim requires evidence that the reference includes all possible
+preimages of `w` in the intended model.
+
+The coverage fixture checks a −1800 second saving that produces a noon
+fold, the reverse change that produces a covered gap, and an empty result
+with a reference preimage exactly at the exclusive stop.
+
+```sh
+lake build --wfail +Silmaril.Science.Astronomy.Noon.Civil.Coverage.Thms +Silmaril.Science.Astronomy.Noon.Civil.Coverage.Tests
+```
+
 ### NOAA profile
 
 Import `Silmaril.Science.Astronomy.Noon.Civil.NOAA.Defs` for
