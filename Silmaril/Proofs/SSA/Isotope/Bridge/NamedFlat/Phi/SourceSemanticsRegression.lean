@@ -22,8 +22,9 @@ open Silmaril.SSA.LambdaRTL.CFG.Cyclic
 open LambdaSSA (FiniteCFG)
 open LambdaSSA.Semantics (Env extend)
 open LambdaSSA.Semantics.Interaction (region)
-open LambdaSSA.Semantics.Interaction.Typed (AtomValues)
+open LambdaSSA.Semantics.Interaction.Typed (AtomValues ModelTree)
 open LambdaSSA.Semantics.Interaction.Typed.Ordered
+open LetIter.ProofRelevant.Semantics.Categorical (typeJ)
 open Silmaril.Isotope.Semantics (encodeValue)
 open NamedFlat.Entry.Record (Input)
 
@@ -214,7 +215,7 @@ example (incoming : Reg) (h : incoming = .e ∨ incoming = .a) :
 
 /-! ## The arrow of the checked table
 
-The same two diamonds, to the arrow of the checked table in the
+The same two diamonds, to the ranked arrow of the checked table in the
 weak-tree Kleisli model of each model of the four primitives. The
 hypotheses are those of the readback above. The conclusion is an
 equality of trees at the two ordered exits, with no adapter: the φ run,
@@ -223,6 +224,7 @@ at the supplied record. -/
 
 open Silmaril.Isotope.LambdaSSA.Acyclic in
 open Silmaril.Isotope.LambdaSSA.Acyclic.Positional.Capture.WeakTree in
+open Silmaril.Isotope.Institution.Acyclic.Captured in
 open Silmaril.Isotope.Bridge.NamedFlat.Phi.SourceReadback in
 open Silmaril.Isotope.Bridge.NamedFlat.Phi.SourceCategorical in
 example (incoming : Reg) (h : incoming = .e ∨ incoming = .a) :
@@ -243,8 +245,9 @@ example (incoming : Reg) (h : incoming = .e ∨ incoming = .a) :
         (Phi.OrderedExits.run (treeModel M.raw) (direct incoming)
             (captures.store record ∘ Sum.inl) >>= fun p => pure (treeExitNumber exits p)) =
           exitTree (List.ofFn (external exits exitType))
-            (arrow M (w.checkedTable delimited
-              (FlatLetCase.Witness.table_check w delimited ranked)))
+            (denoteRanked (typeJ (m := ModelTree Events)) (rankedModel M)
+              (RankedEntry.ofCheckedTable (w.checkedTable delimited
+                (FlatLetCase.Witness.table_check w delimited ranked))))
             (packed context record) :=
   source_arrow_infer (P := signature) (direct incoming) exits inputs arrivals rank types exitType
     captures (by rcases h with rfl | rfl <;> decide +kernel)
