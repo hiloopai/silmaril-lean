@@ -2,6 +2,7 @@ module
 
 public import Silmaril.SSA.Isotope.BrookesLetParIter.Divergence.GeneratedSpecialization.Defs
 import Silmaril.SSA.Isotope.BrookesLetParIter.Divergence.Contextual.Thms
+import Silmaril.SSA.Isotope.BrookesLetParIter.Divergence.IterationLaw.Simulation.Thms
 import Silmaril.SSA.Isotope.BrookesLetParIter.Divergence.StructuralLaws.Thms
 import Silmaril.SSA.Isotope.BrookesLetParIter.Divergence.Transport.Thms
 
@@ -13,6 +14,7 @@ open Silmaril.Isotope
 open Silmaril.Isotope.BrookesLetParIter
 open Silmaril.Isotope.BrookesLetParIter.Divergence
 open Silmaril.Isotope.BrookesLetParIter.Divergence.GeneratedSpecialization
+open Silmaril.Isotope.BrookesLetParIter.Divergence.IterationLaw
 open Silmaril.Isotope.LetIter.ProofRelevant.Semantics
 open Silmaril.Semantics.Brookes.Divergence
 
@@ -58,8 +60,8 @@ theorem rules {ν : Type} [DecidableEq ν] {Γ : Ctx ν SCType} (remaining : Rem
   parCaseRight := remaining.parCaseRight
   letBeta := remaining.letBeta
   letEta := fun da => lower_letEta da _ _
-  iterFixpoint := remaining.iterFixpoint
+  iterFixpoint := fun seed body => (iterFixpoint_comparison seed body _ _).mutuallySimulates
   iterUniformity := remaining.iterUniformity
-  iterBind := remaining.iterBind
+  iterBind := fun seed body => (iterBind_comparison seed body _ _).mutuallySimulates
 
 end Silmaril.Proofs.SSA.Isotope.BrookesLetParIter.Divergence.GeneratedSpecialization

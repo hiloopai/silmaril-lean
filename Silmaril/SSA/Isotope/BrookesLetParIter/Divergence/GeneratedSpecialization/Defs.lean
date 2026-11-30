@@ -16,7 +16,7 @@ variable {ν : Type} [DecidableEq ν]
 
 set_option backward.isDefEq.respectTransparency false in
 /-- The exact local obligations left after applying the contextual, structural,
-and renaming results to the generated-equivalence dispatcher. -/
+renaming, and iteration results to the generated-equivalence dispatcher. -/
 structure Remainder (Γ : Ctx ν SCType) : Prop where
   native {n : Nat} {β : BoundCtx SCType n} {A : SCType}
       {γ : CtxDen Γ} {ρ : BoundDen β}
@@ -74,15 +74,6 @@ structure Remainder (Γ : Ctx ν SCType) : Prop where
       (da : Derivation Instr Γ β a A) (df : Derivation Instr Γ (.snoc β A) f B)
       (ha : Pure (⊥ : Bool) a) :
       Related Lowered.MutuallySimulates γ ρ (.let₁ da df) (Typing.instantiate df da)
-  iterFixpoint {n : Nat} {β : BoundCtx SCType n} {A B : SCType}
-      {a : LetParIter.Tm ν Instr n}
-      {f : LetParIter.Tm ν Instr (n + 1)}
-      {γ : CtxDen Γ} {ρ : BoundDen β}
-      (da : Derivation Instr Γ β a A)
-      (df : Derivation Instr Γ (.snoc β A) f (coprod B A)) :
-      Related Lowered.MutuallySimulates γ ρ (.iter (h := rfl) da df)
-        (.let₁ da (.case (h := hasCase) df Typing.newest
-          (.iter (h := rfl) Typing.newest (Typing.underBinder (Typing.underBinder df)))))
   iterUniformity {n : Nat} {β : BoundCtx SCType n} {A A' B : SCType}
       {a : LetParIter.Tm ν Instr n}
       {h f f' : LetParIter.Tm ν Instr (n + 1)}
@@ -95,13 +86,5 @@ structure Remainder (Γ : Ctx ν SCType) : Prop where
         (Typing.uniformityLeft df dh) (Typing.uniformityRight df' dh)) →
       Related Lowered.MutuallySimulates γ ρ (.iter (h := rfl) da df)
         (.iter (h := rfl) (.let₁ da dh) df')
-  iterBind {n : Nat} {β : BoundCtx SCType n} {A B : SCType}
-      {a : LetParIter.Tm ν Instr n}
-      {f : LetParIter.Tm ν Instr (n + 1)}
-      {γ : CtxDen Γ} {ρ : BoundDen β}
-      (da : Derivation Instr Γ β a A)
-      (df : Derivation Instr Γ (.snoc β A) f (coprod B A)) :
-      Related Lowered.MutuallySimulates γ ρ (.iter (h := rfl) da df)
-        (.let₁ da (.iter (h := rfl) Typing.newest (Typing.underBinder df)))
 
 end Silmaril.Isotope.BrookesLetParIter.Divergence.GeneratedSpecialization
