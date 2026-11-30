@@ -87,7 +87,8 @@ example : natpAppeal.check prefixContext = false := by decide
 
 example (fallback : Interpretation) : natpConclusion.Valid (baseInterpretation fallback) :=
   Appeal.check_sound (ctx := { prefixContext with baseEval := true }) (appeal := natpAppeal)
-    (prefixContext_valid _) (fun _ => baseInterpretation_compatible fallback) (by decide)
+    (prefixContext_valid _) (fun _ => baseInterpretation_compatible fallback) (by simp [prefixContext])
+    (by decide)
 
 example : ¬ Interpretation.BaseCompatible (fun _ _ => Object.nil) := by
   intro compatible
@@ -126,6 +127,23 @@ example :
     (Appeal.node .betaReduction (.pequal lhs (.quote .nil)) [] none).check prefixContext = false := by
   decide
 
+example : prefixContext.induction = false := rfl
+
+/-- An identity substitution in an active case cannot discharge its decrease in a
+source-compatible model. This includes contexts that could supply the formula syntactically. -/
+example {interpret : Interpretation} (compatible : interpret.OrdinalCompatible)
+    (data : InductionData) (branch : InductionBranch) (env : Valuation)
+    (ordinal : data.ordinal.holds interpret env) (active : branch.condition.holds interpret env)
+    (decrease : (branch.decrease data.measure []).holds interpret env) : False := by
+  let rank : interpret.OrdinalValues := ⟨data.measure.eval interpret env, ordinal⟩
+  apply compatible.wellFounded.irrefl.irrefl rank
+  change interpret "ORD<" [data.measure.eval interpret env, data.measure.eval interpret env] = .symbol "T"
+  have less := Or.resolve_left decrease (fun inactive => inactive active)
+  change interpret "ORD<" [(data.measure.substitute []).eval interpret env,
+    data.measure.eval interpret env] = .symbol "T" at less
+  rw [Term.eval_substitute] at less
+  exact less
+
 #print axioms lambdaBinderValid_iff
 #print axioms Term.eval_substitute
 #print axioms Term.eval_beta
@@ -134,6 +152,12 @@ example :
 #print axioms baseValue_isSome_iff
 #print axioms baseValue_sound
 #print axioms Formula.functionalEquality_valid
+#print axioms Object.ordp_eq_ordinalEncoding
+#print axioms Object.ordLess_eq_ordinalEncoding
+#print axioms ordinalInterpretation_compatible
+#print axioms ordinalInterpretation_preservesBase
+#print axioms Interpretation.OrdinalCompatible.wellFounded
+#print axioms InductionData.valid_of_obligations
 #print axioms Appeal.check_sound
 #print axioms VerifyEvent.apply_sound
 #print axioms prefixContext_valid
