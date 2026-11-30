@@ -534,14 +534,68 @@ The 60-minute wall cap ended the run with status 124 after 3,600.025 seconds,
 including input staging. The highest 20-second RSS sample for the native
 process was 6,329,140 KiB. The last accepted event was 4,316 VERIFY
 `FORCING-LOGIC.APPEALP-OF-BUILD.DISJOINED-COMMUTE-OR`. Event 4,317 was the
-first pending event. The log recorded no semantic rejection, and the modeled
-fidelity VERIFY at 4,611 remains pending. [Reproduction](#reproduce) ·
+first pending event. The log recorded no semantic rejection. The modeled
+fidelity VERIFY at 4,611 remained pending in that run. [Reproduction](#reproduce) ·
 [Reconstruction inputs][construction]
 
 | Boundary | Command SHA-256 | External proof SHA-256 |
 | --- | --- | --- |
 | 4316 VERIFY `FORCING-LOGIC.APPEALP-OF-BUILD.DISJOINED-COMMUTE-OR` | `ec9576c224942f4f1ce36d61258b98258bd10c0a1dd4ad02ac049daa747f8de2` | `3ac49dd53ba3585043953e2f0e31eb5f423640ede1892ea87b9426de975fa2b2` |
 | 4317 VERIFY `FORCING-LOGIC.CONCLUSION-OF-BUILD.DISJOINED-COMMUTE-OR` | `870a0b422953748f026e0d5b9662f35f5f055ae7be5d851da2c51ced501814f9` | `440af5193078c1b6fc8d06a74b6bdfa07bfd128bec4b668d98cfd2e24621e365` |
+
+### Indexed modeled replay
+
+The modeled driver uses the exact arity-index idea from [#6201][graph-profile].
+It builds a fresh index for each proof or list of termination appeals. Inserting
+from the end of the list preserves first-match lookup for every name, including
+duplicate keys. The shared Level 1 traversal, syntax checks, exact rule tests,
+formula membership and admission guards use their original inputs. DEFINE builds
+the index from the prepared arities and checks the original ordered proof list in
+the prior theory. [Indexed checker][indexed-defs] · [Lookup and admission theorems][indexed-thms]
+
+`Event.admitIndexed_eq` proves equality of the entire admission result for every
+event and state. `Event.replayIndexed_eq` lifts that equality to the ordered fold.
+The modeled driver uses the equality to feed the existing model-extension
+theorems with a successful original admission. It starts with the proved seed
+and processes every original event in order. The state receipt is written on
+success for comparison with the earlier admission replay. [Modeled driver][model-driver]
+
+The hash-verified run modeled every event through 4,611, the original fidelity
+VERIFY `INSTALL-NEW-PROOFP-LEVEL2.PROOFP` under the Level 1 checker. It
+accepted 4,189 VERIFYs, 421 DEFINEs (222 recursive model extensions), and one
+SKOLEM, using 4,610 proof files totaling 1,765,651,318 bytes. The final state has
+437 arities, 477 axioms, and 4,185 distinct theorems. Both receipt digests match
+the [earlier admission-only run][pre-switch-admission] and the table in
+[Sequential Level 1 admission](#sequential-level-1-admission). The measured
+run exited 0 in 37:25.59 with 6,330,704 KiB maximum RSS, including digest
+verification and staging on Debian 13 x86-64. Other repository checks overlapped
+part of the run. Event 4,612 is the subsequent SWITCH. [Reproduction](#reproduce)
+
+Phase timings on original proof files used independently scoped reads and a
+candidate context projected from prior commands for profiling. The timings
+separate the reader and typed appeal decoder from admission. The baseline probe
+used #6200.
+
+| Event | Proof bytes | Baseline reader + decode | Baseline admission | Indexed reader + decode | Indexed admission |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 1 | 886 | <1 ms | <1 ms | <1 ms | <1 ms |
+| 316 | 47,341 | 8 ms | 4 ms | 8 ms | 3 ms |
+| 1458 | 12,087,881 | 5,500 ms | 13,099 ms | 5,505 ms | 4,904 ms |
+| 2915 | 31,046,893 | 16,560 ms | 94,511 ms | 16,652 ms | 14,744 ms |
+| 4304 | 1,318,094 | 4,174 ms | 48,830 ms | 4,218 ms | 5,223 ms |
+| 4317 | 697,445 | 4,058 ms | 46,090 ms | 4,049 ms | 7,638 ms |
+| 4611 | 28,999 | 6 ms | 23 ms | 8 ms | 9 ms |
+
+The proof-only model invariant can be carried across an authorized switch in a
+future integrated driver. `FirstSwitch.switch_authorized` preserves the whole
+history state while changing the checker selector. Such a driver needs to keep
+the raw-command guards and collect the checked receipts for the original
+candidate DEFINE at 4,579 and fidelity VERIFY at 4,611 during replay.
+Post-switch graph admission supplies baseline derivability for VERIFY and for
+the ordered termination obligations of DEFINE. A model-preservation proof would
+need to use those derivability results with the actual admitted successor. The
+source candidate's interpreted flag function still needs correspondence with
+native Level 2 acceptance. [Switch and graph theorems][switch-graph]
 
 ## Bootstrap coverage
 
@@ -633,14 +687,15 @@ Check the modeled profile with the pinned reconstruction. The wrapper
 verifies the source, manifest, stage indexes and each staged proof.
 The modeled driver starts from the proved seed, opens each proof in a fresh
 label scope, and flushes a checkpoint after each accepted record.
-The command targets the fidelity VERIFY at 4,611 with a 60-minute wall cap.
+The command targets the fidelity VERIFY at 4,611 with a 65-minute wall cap.
 A timeout leaves the completed prefix in the log.
 
 ```sh
 lake --no-cache --no-ansi --fail-fast build --wfail SilmarilMilawa milawa-model-prefix milawa-admission
 lake --no-cache env lean -DautoImplicit=false -DwarningAsError=true tests/milawa/RecursiveDefine.lean
 lake --no-cache env lean -DautoImplicit=false -DwarningAsError=true tests/milawa/SkolemModel.lean
-timeout --signal=TERM --kill-after=15s 60m python3 -I tools/milawa/replay.py --model-reconstruction \
+lake --no-cache env lean -DautoImplicit=false -DwarningAsError=true tests/milawa/Indexed.lean
+timeout --signal=TERM --kill-after=15s 65m python3 -I tools/milawa/replay.py --model-reconstruction \
   --kernel /path/to/milawa2.lsp --manifest /path/to/reference.tsv \
   --reconstructed /path/to/books/projects/milawa --through 4611
 ```
@@ -772,6 +827,12 @@ imports the core definitions and Common Lisp reader.
 [prefixp-badguy-source]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/ACL2/utilities/utilities.lisp#L2055-L2066
 [skolem-defs]: ../../opt-in/milawa/Silmaril/Logic/Milawa/Admission/Skolem/Defs.lean
 [skolem-thms]: ../../opt-in/milawa/Silmaril/Logic/Milawa/Admission/Skolem/Thms.lean
+[indexed-defs]: ../../opt-in/milawa/Silmaril/Logic/Milawa/Indexed/Defs.lean
+[indexed-thms]: ../../opt-in/milawa/Silmaril/Logic/Milawa/Indexed/Thms.lean
+[model-driver]: ../../tools/milawa/ModelPrefix.lean
+[graph-profile]: https://github.com/hiloopai/silmaril-lean/blob/e2436dec54b336f8442a02babe8445603e900577/docs/projects/milawa-level2-proof-graph.md
+[switch-graph]: https://github.com/hiloopai/silmaril-lean/blob/e2436dec54b336f8442a02babe8445603e900577/opt-in/milawa/Silmaril/Logic/Milawa/FirstSwitch/Thms.lean
+[pre-switch-admission]: https://github.com/hiloopai/silmaril-lean/pull/5834
 [provable-witness-source]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/ACL2/bootstrap/logic/proofp-3-provablep.lisp#L37-L40
 [term-vars-source]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/ACL2/logic/terms.lisp#L218-L238
 [memberp-source]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/ACL2/utilities/utilities.lisp#L414-L425

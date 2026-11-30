@@ -5,11 +5,14 @@ import Silmaril.Logic.Milawa.Admission.Extension.Thms
 import Silmaril.Logic.Milawa.Admission.Recursive.Thms
 import Silmaril.Logic.Milawa.Admission.Skolem.Thms
 import Silmaril.Logic.Milawa.Admission.Thms
+import Silmaril.Logic.Milawa.Indexed.Thms
 import Silmaril.ProofFormats.Milawa.Admission.Defs
+import Silmaril.ProofFormats.Milawa.Admission.Receipt.Defs
 meta import Silmaril.Logic.Milawa.InitialTheory.Defs
 meta import Silmaril.Logic.Milawa.Admission.Extension.Defs
 meta import Silmaril.Logic.Milawa.Admission.Recursive.Defs
 meta import Silmaril.Logic.Milawa.Admission.Skolem.Defs
+meta import Silmaril.Logic.Milawa.Indexed.Defs
 meta import Silmaril.ProofFormats.Milawa.Admission.Defs
 
 open Silmaril.Milawa Silmaril.Milawa.Admission
@@ -57,19 +60,21 @@ private def defineStep (event : DefineEvent) (current : ModeledState) (next : St
 private def step (event : Event) (current : ModeledState) : Except String (ModeledState × String) := do
   match event with
   | .verify entry =>
-    match accepted : (Event.verify entry).admit current.val with
+    match indexed : (Event.verify entry).admitIndexed current.val with
     | .error reason => throw s!"VERIFY {entry.name}: {reason}"
     | .ok next =>
       have model : next.HasModel := by
         obtain ⟨prior, valid⟩ := current.property
+        have accepted := ((Event.verify entry).admitIndexed_eq current.val).symm.trans indexed
         exact ⟨prior, Event.admit_valid (event := .verify entry) valid.1
           (fun _ => valid.2.1) (fun _ => valid.2.2) trivial accepted, valid.2⟩
       return (⟨next, model⟩, s!"VERIFY {entry.name}")
   | .define entry =>
     let label := s!"DEFINE {entry.name}: "
-    match accepted : entry.admit current.val with
+    match indexed : (Event.define entry).admitIndexed current.val with
     | .error reason => throw (label ++ reason)
     | .ok next =>
+      have accepted := ((Event.define entry).admitIndexed_eq current.val).symm.trans indexed
       let (after, action) ← (defineStep entry current next accepted).mapError (label ++ ·)
       return (after, label ++ action)
   | .skolem entry =>
@@ -117,6 +122,7 @@ private def replayReconstructed (source root : System.FilePath) : IO UInt32 := d
       current := updated
       out.putStrLn s!"event {i + 1} {label}"
       out.flush
+  Wire.writeStateReceipt root current.val
   summary current lines.size
   return 0
 

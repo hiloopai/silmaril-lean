@@ -366,9 +366,9 @@ def Context.Valid (interpret : Interpretation) (ctx : Context) : Prop :=
   (∀ f ∈ ctx.axioms, f.Valid interpret) ∧ (∀ f ∈ ctx.theorems, f.Valid interpret)
 
 /-- The order and orientation of premises are part of every rule's encoding. -/
-def checkStep (ctx : Context) (method : Method) (result : Formula)
+def checkStepWithArity (ctx : Context) (arity : String → Nat → Bool) (method : Method) (result : Formula)
     (premises : List Formula) (extras : Option Substitution) : Bool :=
-  result.wellFormed (fun name count => ctx.arities.lookup name == some count) &&
+  result.wellFormed arity &&
   match method, result, premises, extras with
   | .axiom, f, [], none => decide (f ∈ ctx.axioms)
   | .theorem, f, [], none => decide (f ∈ ctx.theorems)
@@ -391,15 +391,28 @@ def checkStep (ctx : Context) (method : Method) (result : Formula)
     ctx.induction && data.wellFormed && (data.obligations f).all (fun p => decide (p ∈ premises))
   | _, _, _, _ => false
 
-mutual
-  def Appeal.check (ctx : Context) : Appeal → Bool
-    | .node method result subproofs extras =>
-      checkStep ctx method result (subproofs.map conclusion) extras && checkList ctx subproofs
+def listArity (table : ArityTable) (name : String) (count : Nat) : Bool :=
+  table.lookup name == some count
 
-  def Appeal.checkList (ctx : Context) : List Appeal → Bool
+def checkStep (ctx : Context) : Method → Formula → List Formula → Option Substitution → Bool :=
+  checkStepWithArity ctx (listArity ctx.arities)
+
+mutual
+  def Appeal.checkWithArity (ctx : Context) (arity : String → Nat → Bool) : Appeal → Bool
+    | .node method result subproofs extras =>
+      checkStepWithArity ctx arity method result (subproofs.map conclusion) extras &&
+        checkListWithArity ctx arity subproofs
+
+  def Appeal.checkListWithArity (ctx : Context) (arity : String → Nat → Bool) : List Appeal → Bool
     | [] => true
-    | proof :: proofs => proof.check ctx && checkList ctx proofs
+    | proof :: proofs => proof.checkWithArity ctx arity && checkListWithArity ctx arity proofs
 end
+
+def Appeal.check (ctx : Context) : Appeal → Bool :=
+  checkWithArity ctx (listArity ctx.arities)
+
+def Appeal.checkList (ctx : Context) : List Appeal → Bool :=
+  checkListWithArity ctx (listArity ctx.arities)
 
 structure VerifyEvent where
   name : String
@@ -408,10 +421,14 @@ structure VerifyEvent where
   deriving Repr
 
 /-- After VERIFY the exact checked conclusion is available to subsequent theorem appeals. -/
-def VerifyEvent.apply (event : VerifyEvent) (ctx : Context) : Option Context :=
-  if event.statement = event.appeal.conclusion ∧ event.appeal.check ctx = true then
+def VerifyEvent.applyWith (event : VerifyEvent) (ctx : Context)
+    (checkProof : Context → Appeal → Bool) : Option Context :=
+  if event.statement = event.appeal.conclusion ∧ checkProof ctx event.appeal = true then
     some { ctx with theorems := event.statement :: ctx.theorems }
   else none
+
+def VerifyEvent.apply (event : VerifyEvent) (ctx : Context) : Option Context :=
+  event.applyWith ctx Appeal.check
 
 /-- The standalone initial arities and the three initial axioms used in the first two appeals. -/
 def prefixContext : Context where
