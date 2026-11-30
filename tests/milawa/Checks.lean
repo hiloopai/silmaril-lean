@@ -50,6 +50,10 @@ example :
   | .ok (.cons a b) => decide (a = .cons (.symbol "A") (.nat 3) ∧ a = b)
   | _ => false
 
+#guard match Wire.readLeadingObject "((if . 3)) #.OTHER-SOURCE" with
+  | .ok data => decide (data = .cons (.cons (.symbol "IF") (.nat 3)) .nil)
+  | _ => false
+
 #guard ["#2#", "#2=(#2#)", "(#2=(x) #2=(y))", "#2=(#2=(x))", "(a . b c)", "#.X",
   "-1", "1/2", "#(1)", "\"A\"", "#\\Space", "ACL2::X"].all
   (fun text => rejected (Wire.readObject text))

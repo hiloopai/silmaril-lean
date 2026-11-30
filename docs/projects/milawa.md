@@ -14,9 +14,9 @@ subtree `05786ceeeedbc184ce6327a949c2787fd19148fa`. The observed commit archive 
 248,590,797 bytes with SHA-256
 `6e969759acc037bdcb07598179760df85a43308f074a45ef98e2dffb95385a77`.
 Use the commit and subtree to identify source independently of GitHub’s generated archive.
-The [replay manifest](../../tools/milawa/sources.json) pins the simplified checker source and
-the original input by exact byte count and SHA-256. The input is the public
-`100.events` mirror at commit `2e0928f66a86e87acf352fe77dd608de89e19017`. Its byte
+The [replay manifest](../../tools/milawa/sources.json) pins the simplified checker source,
+the public `100.events` mirror at commit `2e0928f66a86e87acf352fe77dd608de89e19017`,
+and the exact first 2,622 bytes of that mirror by byte count and SHA-256. The mirror’s byte
 identity with Davis’s historical download has not been established.
 [Davis’s project page](https://www.kookamara.com/jared/milawa/) · [ACL2 source][tree] ·
 [Archive](https://codeload.github.com/acl2/acl2/tar.gz/bc6f4f49e81a0711214a8d91f0d06e0e084d2204) ·
@@ -56,7 +56,9 @@ machine-code theorem concerns a separate kernel and execution model.
   (reflexivity, equality and `T ≠ NIL`) from the source list of 56. The remaining 53
   formulas, including the four initial defining equations, are outside this context.
   `prefixContext_valid` proves the three formulas true in the object semantics for
-  every interpretation of the named functions. [Primitive table][primitives] ·
+  every interpretation of the named functions. Before replay, Lean reads the literal
+  arity lists and first three axioms from the pinned source and checks exact equality
+  with these entries. [Primitive table][primitives] ·
   [Initial arities and selected axioms][initial] · [Complete source list][axioms]
 - **Soundness.** `Formula.Valid` means satisfaction under every valuation. Its definition
   evaluates terms with a supplied function interpretation and gives the three formula
@@ -120,8 +122,9 @@ admitted ACL2 lemmas in the Level 11 partition book, with corresponding Milawa
 `%autoprove` calls. An ACL2 book certificate and the independently checked Milawa proof
 stream are different forms of evidence. The host build, remaining logical stages,
 automation, original per-file proof reader and the full independent replay remain unverified
-by this library. The ACL2 book developments [#5442][pr5442] and [#5521][pr5521] check
-translated definitions and supply Lean derivations. An interpretation between their
+by this library. Silmaril’s ACL2 starting point is the landed [#5521 commit][acl2-base].
+Its ACL2 book development and [#5442][pr5442] check translated definitions and supply
+Lean derivations. An interpretation between their
 ACL2 fragment and Milawa would require a shared object domain, name and arity mapping,
 and a proof of satisfaction preservation. [Host build switch][building] · [Admitted host lemmas][host]
 
@@ -138,12 +141,22 @@ python3 -I tools/milawa/replay.py
 ```
 
 The test file checks malformed wire data and rejected proof structures, and runs
-`#print axioms` on the three public soundness/validity theorems. The Python wrapper checks
-both pins before invoking Lean. It sends the untouched event file to the Lean parser and
-does no proof conversion. Replay executes the proved checker using Lean’s evaluator. Pass `--kernel PATH --events PATH` to use previously downloaded
-copies, subject to the same checks. A successful run reports both theorem names as accepted.
-Running the Lean driver directly is useful for inspecting arbitrary data. The documented
-wrapper is the provenance-checked entry point.
+`#print axioms` on the three public soundness and validity theorems. The Python wrapper checks
+both input pins before invoking Lean and passes the verified source and event bytes directly.
+Replay executes the proved checker using Lean’s evaluator. A successful run reports both
+theorem names as accepted.
+
+Use `--kernel PATH --events PATH` for local copies of the full pinned inputs. To supply only
+the initial appeals, take the first 2,622 bytes of the pinned mirror, including the opening
+list delimiter. Lean reads two complete events from that prefix.
+
+```sh
+head -c 2622 100.events > initial-prefix.events
+python3 -I tools/milawa/replay.py --kernel milawa2.lsp --prefix initial-prefix.events
+```
+
+The wrapper verifies the local prefix against its own byte count and digest. The direct
+Lean driver is available for inspecting inputs outside the wrapper’s provenance check.
 
 The four library modules live under `opt-in/milawa/Silmaril` with the usual module names:
 `Silmaril.Logic.Milawa.Defs`, `Silmaril.Logic.Milawa.Thms`,
@@ -192,4 +205,4 @@ The soundness proofs are imported through the theorem header.
 [building]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/ACL2/interface/core.lisp#L647-L734
 [host]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/ACL2/bootstrap/level11/partition.lisp#L67-L145
 [pr5442]: https://github.com/hiloopai/silmaril-lean/pull/5442
-[pr5521]: https://github.com/hiloopai/silmaril-lean/pull/5521
+[acl2-base]: https://github.com/hiloopai/silmaril-lean/commit/ca95b3d58a39cdd8b0df9d74ccbdd1df9337080b

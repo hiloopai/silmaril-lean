@@ -18,11 +18,11 @@ namespace Silmaril.Milawa.Wire
 open Silmaril.Formats
 open Silmaril.Formats.SExpReader (Lexer Token Step)
 open Silmaril.Formats.SExpLexical (takeToken)
+
 inductive Atom where
   | ordinary (atom : CommonLisp.Atom)
   | label (id : Nat)
   | reference (id : Nat)
-
 
 private def ordinaryToken : Token CommonLisp.Atom Unit → Token Atom Unit
   | .atom a => .atom (.ordinary a)
@@ -76,6 +76,11 @@ private def resolve (labels : Labels) : SExp2 Atom → Except String (Object × 
 /-- Read one complete object, with a fresh sharing-label context. -/
 def readObject (text : String) : Except String Object := do
   let some raw := SExpReader.read lexer text.toList | throw "invalid Milawa object syntax"
+  return (← resolve [] raw).1
+
+/-- Read the leading datum with a fresh label context. Subsequent source text is ignored. -/
+def readLeadingObject (text : String) : Except String Object := do
+  let some (raw, _) := SExpReader.readPrefix lexer text.toList | throw "invalid leading Milawa datum"
   return (← resolve [] raw).1
 
 mutual

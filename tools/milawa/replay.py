@@ -28,23 +28,28 @@ def verified_bytes(pin, path):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--kernel", type=Path, help="use a local copy of the pinned milawa2.lsp")
-    parser.add_argument("--events", type=Path, help="use a local copy of the pinned 100.events")
+    inputs = parser.add_mutually_exclusive_group()
+    inputs.add_argument("--events", type=Path, help="use a local copy of the pinned 100.events")
+    inputs.add_argument("--prefix", type=Path, help="use the exact first 2622 bytes of the pinned 100.events")
     args = parser.parse_args()
 
     pins = json.loads((HERE / "sources.json").read_text(encoding="utf-8"))
     try:
-        verified_bytes(pins["kernel"], args.kernel)
-        events = verified_bytes(pins["events"], args.events)
+        kernel = verified_bytes(pins["kernel"], args.kernel)
+        events = (verified_bytes(pins["prefix"], args.prefix) if args.prefix is not None
+                  else verified_bytes(pins["events"], args.events))
     except (OSError, ValueError) as error:
         parser.exit(1, f"milawa replay: {error}\n")
 
     with tempfile.TemporaryDirectory(prefix="milawa-replay-") as directory:
-        fixture = Path(directory) / "100.events"
-        # Lean receives the same bytes that were verified, with no host parse or rewrite.
+        source = Path(directory) / "milawa2.lsp"
+        fixture = Path(directory) / "inline.events"
+        # Lean receives the verified bytes of both inputs directly.
+        source.write_bytes(kernel)
         fixture.write_bytes(events)
         return subprocess.run(
             ["lake", "env", "lean", "-DautoImplicit=false", "-DwarningAsError=true",
-             "--run", str(HERE / "Replay.lean"), str(fixture)],
+             "--run", str(HERE / "Replay.lean"), str(source), str(fixture)],
             cwd=ROOT,
             check=False,
         ).returncode
