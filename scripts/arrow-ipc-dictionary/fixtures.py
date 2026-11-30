@@ -919,6 +919,78 @@ def check_mixed_signed_dictionary_file(regenerate):
     print("file-mixed-signed-dictionary-indices: Int64 mutation rejected by PyArrow with full index")
 
 
+def check_mixed_integer_dictionary_stream(regenerate):
+    schema = pa.schema([
+        pa.field("label", pa.string()),
+        pa.field("small", pa.dictionary(pa.uint8(), pa.string())),
+        pa.field("count", pa.int32(), nullable=False),
+        pa.field("wide", pa.dictionary(pa.uint64(), pa.string())),
+        pa.field("middle", pa.dictionary(pa.uint16(), pa.string())),
+        pa.field("regular", pa.dictionary(pa.uint32(), pa.string()), nullable=False),
+        pa.field("signed", pa.dictionary(pa.int8(), pa.string())),
+    ])
+    dictionaries = {
+        1: ["first"] + [""] * 127 + ["high bit"],
+        3: ["東京", None, "雪"],
+        4: [""] * 256 + ["256", "257"],
+        5: ["normal", "é"],
+        6: ["signed zero", "signed one"],
+    }
+    supplied = [
+        [["", None, "α", "🍐"], [128, None, 0, 128], [-1, 4, -2147483648, 2147483647],
+         [2, 1, None, 0], [257, 256, None, 0], [1, 0, 0, 1], [1, None, 0, 0]],
+        [[], [], [], [], [], [], []],
+        [["été", None], [0, 128], [7, -10], [0, None], [257, 256], [0, 1], [None, 1]],
+    ]
+    produced = write_mixed_utf8_dictionary(ipc.new_stream, schema, dictionaries, supplied)
+    path = HERE / "mixed-integer-dictionary-indices.arrows"
+    if regenerate:
+        path.write_bytes(produced)
+    source = path.read_bytes()
+    assert source == produced
+    with ipc.open_stream(source) as reader:
+        assert reader.schema == schema
+        for batch, values in zip(reader, supplied, strict=True):
+            check_mixed_utf8_dictionary_batch(batch, values, dictionaries)
+
+    carrier = pa.BufferReader(source)
+    events, frames = [], []
+    start = 0
+    for message in ipc.MessageReader.open_stream(carrier):
+        assert message.metadata_version == ipc.MetadataVersion.V5
+        events.append(dictionary_header(message.metadata.to_pybytes())
+                      if message.type == "dictionary" else message.type)
+        frames.append((start, 8 + message.metadata.size))
+        start = carrier.tell()
+    assert events == ["schema", (0, False), (1, False), (2, False), (3, False), (4, False)] + ["record batch"] * 3
+    assert source[start:] == b"\xff" * 4 + b"\0" * 4
+
+    # Synthetic mutation of the last record's live UInt64 slot. Its full
+    # value is out of range, but its low 32 bits form an in-range index.
+    offset, metadata = frames[-1]
+    record = target(source, table_slot(source, target(source, offset + 8), 2))
+    buffers = target(source, table_slot(source, record, 2))
+    wide_offset, wide_size = struct.unpack_from("<qq", source, buffers + 4 + 8 * 16)
+    assert wide_size == 16
+    corrupt = bytearray(source)
+    assert struct.unpack_from("<Q", corrupt, offset + metadata + wide_offset) == (0,)
+    struct.pack_into("<Q", corrupt, offset + metadata + wide_offset, 2**63 + 1)
+    with ipc.open_stream(bytes(corrupt)) as reader:
+        for values in supplied[:-1]:
+            check_mixed_utf8_dictionary_batch(reader.read_next_batch(), values, dictionaries)
+        bad = reader.read_next_batch()
+        assert bad.column(3).indices[0].as_py() == 2**63 + 1
+        try:
+            bad.validate(full=True)
+        except pa.ArrowInvalid as error:
+            # The array exposes the unsigned value. PyArrow 26.0.1's error
+            # message prints the same 64 bits as a signed integer.
+            assert "out of bounds: -9223372036854775807" in str(error), error
+        else:
+            raise AssertionError("PyArrow accepted the out-of-range UInt64 index")
+    print(f"{path.name}: genuine mixed signedness readback and synthetic UInt64 refusal by PyArrow {pa.__version__}")
+
+
 def main():
     import argparse
 
@@ -950,6 +1022,7 @@ def main():
     check_mixed_utf8_dictionary_file(args.regenerate)
     check_mixed_signed_dictionary_stream(args.regenerate)
     check_mixed_signed_dictionary_file(args.regenerate)
+    check_mixed_integer_dictionary_stream(args.regenerate)
 
 
 if __name__ == "__main__":

@@ -26,6 +26,18 @@ theorem index_column_wire {width : IndexWidth} {node : FieldNode} {bitmap data :
     IndexColumnWire width node bitmap data indices :=
   Proofs.Formats.Arrow.Dictionary.Stream.Mixed.Signed.index_column_wire success
 
+theorem IndexColumnWireWith.cell_at {signed : Bool} {width : IndexWidth} {node : FieldNode}
+    {bitmap data : KBytes} {indices : Indices} (wire : IndexColumnWireWith signed width node bitmap data indices)
+    {row : Nat} {index : Option Int} (indexAt : indices[row]? = some index) :
+    IndexCellWireWith signed width bitmap data row index :=
+  Proofs.Formats.Arrow.Dictionary.Stream.Mixed.Signed.index_column_cell_at wire indexAt
+
+theorem Internal.read_field_wire_with {signed : Bool} {bases : Many.Bases} {body : KBytes} {position : Nat}
+    {binding : Internal.Binding bases} {node : FieldNode} {descriptors : List Buffer} {observed : ObservedColumn}
+    (success : Internal.readFieldWith signed body position node descriptors binding = .ok observed) :
+    ColumnWireWith signed bases body binding.field node descriptors observed :=
+  Proofs.Formats.Arrow.Dictionary.Stream.Mixed.Signed.read_field_wire_with success
+
 /-- A selected slot comes from its own width-sized word and validity bit. -/
 theorem IndexColumnWire.cell_at {width : IndexWidth} {node : FieldNode} {bitmap data : KBytes}
     {indices : Indices} (wire : IndexColumnWire width node bitmap data indices)

@@ -71,3 +71,38 @@ mkdir -p /tmp/arrow-signed-writer-fixtures
 .lake/build/bin/arrow_ipc_metadata_tests --write-stream-fixtures /tmp/arrow-signed-writer-fixtures
 python -I tests/formats/arrow-ipc/read_writer_fixtures.py /tmp/arrow-signed-writer-fixtures --streams
 ```
+
+## Opt-in unsigned dictionary indices
+
+Arrow's `DenseArray` dictionary layout uses nonnegative primitive integer indices.
+`Schema.fbs` allows 8, 16, 32 and 64-bit widths with an independent
+signedness flag. It recommends signed indices for portability and
+recommends avoiding UInt64 unless the application needs it. An omitted
+index type denotes signed Int32.
+[Columnar format](https://arrow.apache.org/docs/format/Columnar.html#dictionary-encoded-layout) ·
+[Arrow 26.0.1 Schema.fbs](https://github.com/apache/arrow/blob/apache-arrow-26.0.1/format/Schema.fbs#L494-L505)
+
+`Dictionary.Stream.Mixed.Integer.read` accepts each of the signed and
+unsigned widths in the same flat, uncompressed V5 stream profile, with
+one full Utf8 base per ID. Plain Utf8 and signed Int32 fields retain their
+regular layouts. The signed-only entry point still checks signedness
+at schema parse time. Both readers share checked framing, exact payload
+extents, width-based work charging, and the little-endian word decoder.
+
+The Lean theorems identify the original field spans and their schema
+types, show that a live unsigned slot retains the full nonnegative
+wire word, and prove its out-of-range refusal uses the full index.
+The typed observation uses the base for the schema ID and retains
+completed batches at the first localized refusal.
+[Public theorems](../../Silmaril/Formats/Arrow/Dictionary/Stream/Mixed/Integer/Thms.lean)
+
+PyArrow 26.0.1 independently produces and reads
+`mixed-integer-dictionary-indices.arrows`, with all four unsigned
+widths, a signed Int8 dictionary, ordinary Utf8 and Int32 fields,
+and three batches. UInt8 index 128 selects the last cell in a 129-cell
+base. The separate synthetic mutation at byte 4792 replaces a live
+UInt64 slot with 2⁶³ + 1. PyArrow exposes the full unsigned value on
+the index array and rejects it in full validation. Its error message
+prints the bits as a signed integer. The native reader reports the
+full unsigned value and preserves the earlier batch prefix.
+[Producer and oracle](../../scripts/arrow-ipc-dictionary/fixtures.py)

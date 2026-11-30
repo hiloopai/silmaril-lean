@@ -70,6 +70,9 @@ def signedWord (width : IndexWidth) (word : Nat) : Int :=
   if word < signBit width then Int.ofNat word
   else Int.ofNat word - Int.ofNat (2 * signBit width)
 
+def indexValue (signed : Bool) (width : IndexWidth) (word : Nat) : Int :=
+  if signed then signedWord width word else Int.ofNat word
+
 def BitmapExtent (bitmap : KBytes) (node : FieldNode) : Prop :=
   bitmap.len = (node.length + 7) / 8 ∨ (bitmap.len = 0 ∧ node.nullCount = 0)
 
@@ -77,35 +80,49 @@ instance (bitmap : KBytes) (node : FieldNode) : Decidable (BitmapExtent bitmap n
   unfold BitmapExtent
   infer_instance
 
-def readIndexCell (width : IndexWidth) (bitmap data : KBytes) (row : Nat) : Except Arrow.Error (Option Int) := do
+def readIndexCellWith (signed : Bool) (width : IndexWidth) (bitmap data : KBytes) (row : Nat) :
+    Except Arrow.Error (Option Int) := do
   let some valid := Body.validAt bitmap row | throw (.malformed .validityBitmap)
   let some word := data.readLE (width.bytes * row) width.bytes | throw (.malformed .bodyValues)
   if word ≥ 2 * signBit width then .error (.malformed .bodyValues)
-  else .ok (if valid then some (signedWord width word) else none)
+  else .ok (if valid then some (indexValue signed width word) else none)
 
-def readIndices (width : IndexWidth) (node : FieldNode) (bitmap data : KBytes) : Except Arrow.Error Indices :=
+def readIndexCell := readIndexCellWith true
+
+def readIndicesWith (signed : Bool) (width : IndexWidth) (node : FieldNode) (bitmap data : KBytes) :
+    Except Arrow.Error Indices :=
   if ¬ BitmapExtent bitmap node then .error (.malformed .validityBitmap)
   else if data.len ≠ width.bytes * node.length then .error (.malformed .bodyValues)
   else do
-    let indices ← (List.range node.length).mapM (readIndexCell width bitmap data)
+    let indices ← (List.range node.length).mapM (readIndexCellWith signed width bitmap data)
     if indices.countP Option.isNone ≠ node.nullCount then .error (.malformed .validityBitmap)
     else .ok indices
 
-def IndexCellWire (width : IndexWidth) (bitmap data : KBytes) (row : Nat) (index : Option Int) : Prop :=
+def readIndices := readIndicesWith true
+
+def IndexCellWireWith (signed : Bool) (width : IndexWidth) (bitmap data : KBytes) (row : Nat)
+    (index : Option Int) : Prop :=
   ∃ valid word, Body.validAt bitmap row = some valid ∧
     data.readLE (width.bytes * row) width.bytes = some word ∧ word < 2 * signBit width ∧
-    index = (if valid then some (signedWord width word) else none)
+    index = (if valid then some (indexValue signed width word) else none)
 
-def IndexCellsWire (width : IndexWidth) (bitmap data : KBytes) : List Nat → Indices → Prop
+def IndexCellWire := IndexCellWireWith true
+
+def IndexCellsWireWith (signed : Bool) (width : IndexWidth) (bitmap data : KBytes) : List Nat → Indices → Prop
   | [], [] => True
   | row :: rows, index :: indices =>
-    IndexCellWire width bitmap data row index ∧ IndexCellsWire width bitmap data rows indices
+    IndexCellWireWith signed width bitmap data row index ∧ IndexCellsWireWith signed width bitmap data rows indices
   | _, _ => False
 
-def IndexColumnWire (width : IndexWidth) (node : FieldNode) (bitmap data : KBytes) (indices : Indices) : Prop :=
+def IndexCellsWire := IndexCellsWireWith true
+
+def IndexColumnWireWith (signed : Bool) (width : IndexWidth) (node : FieldNode) (bitmap data : KBytes)
+    (indices : Indices) : Prop :=
   BitmapExtent bitmap node ∧ data.len = width.bytes * node.length ∧
-    IndexCellsWire width bitmap data (List.range node.length) indices ∧
+    IndexCellsWireWith signed width bitmap data (List.range node.length) indices ∧
     indices.countP Option.isNone = node.nullCount
+
+def IndexColumnWire := IndexColumnWireWith true
 
 def referenceCell (base : DictionaryValues) : Option Int → Option (Option String)
   | none => some none
@@ -127,7 +144,8 @@ def expandFrom (base : Array (Option String)) (row : Nat) (indices : Indices) :
     Except IndexError DictionaryValues :=
   (indices.zipIdx row).mapM fun (index, position) => expandCell base position index
 
-def ColumnWire (bases : Many.Bases) (body : KBytes) (field : SignedMixedField)
+def ColumnWireFor (indexWire : IndexWidth → FieldNode → KBytes → KBytes → Indices → Prop)
+    (bases : Many.Bases) (body : KBytes) (field : SignedMixedField)
     (node : FieldNode) (descriptors : List Buffer) (observed : ObservedColumn) : Prop :=
   match field, observed with
   | .plain field, .plain values =>
@@ -135,9 +153,13 @@ def ColumnWire (bases : Many.Bases) (body : KBytes) (field : SignedMixedField)
       Body.ColumnWire node buffers values
   | .dictionary field width, .dictionary batch =>
     ∃ bitmap data base, descriptors = [bitmap, data] ∧ bases.lookup field.id = some base ∧
-      IndexColumnWire width node (Body.sliceBuffer body bitmap) (Body.sliceBuffer body data) batch.indices ∧
+      indexWire width node (Body.sliceBuffer body bitmap) (Body.sliceBuffer body data) batch.indices ∧
       referenceExpand base batch.indices = some batch.values
   | _, _ => False
+
+def ColumnWireWith (signed : Bool) := ColumnWireFor (IndexColumnWireWith signed)
+
+def ColumnWire := ColumnWireFor IndexColumnWire
 
 inductive ColumnsWire (bases : Many.Bases) (body : KBytes) :
     List SignedMixedField → List FieldNode → List Buffer → Batch → Prop
@@ -198,7 +220,7 @@ def prepare (fields : List SignedMixedField) (bases : Many.Bases) (cursor : Curs
   if work > cursor.work then throw .workLimit
   return (← bindFields bases fields, { cursor with work := cursor.work - work })
 
-def readField {bases : Many.Bases} (body : KBytes) (position : Nat) (node : FieldNode)
+def readFieldWith {bases : Many.Bases} (signed : Bool) (body : KBytes) (position : Nat) (node : FieldNode)
     (descriptors : List Buffer) : Binding bases → Except Error ObservedColumn
   | .plain field => do
     let some (buffers, []) := Body.nextColumn body field.type descriptors
@@ -206,35 +228,45 @@ def readField {bases : Many.Bases} (body : KBytes) (position : Nat) (node : Fiel
     return .plain (← (Body.readColumn node buffers).mapError (.column position))
   | .dictionary field width entries _ => do
     let [bitmap, data] := descriptors | throw (.column position (.malformed .batchLayout))
-    let indices ← (readIndices width node (Body.sliceBuffer body bitmap) (Body.sliceBuffer body data)).mapError
+    let indices ← (readIndicesWith signed width node (Body.sliceBuffer body bitmap) (Body.sliceBuffer body data)).mapError
       (.column position)
     let values ← (expandFrom entries 0 indices).mapError (.index position field.id)
     return .dictionary ⟨indices, values⟩
 
-def readColumns {bases : Many.Bases} (body : KBytes) :
-    Nat → List (Binding bases) → List FieldNode → List Buffer → Except Error Batch
+def readField {bases : Many.Bases} := @readFieldWith bases true
+
+def readColumnsWith {bases : Many.Bases} {α : Type} (resolve : α → Binding bases × Bool) (body : KBytes) :
+    Nat → List α → List FieldNode → List Buffer → Except Error Batch
   | _, [], [], [] => .ok []
   | position, binding :: bindings, node :: nodes, descriptors => do
-    let count := arity binding.field
-    let column ← readField body position node (descriptors.take count) binding
-    let columns ← readColumns body (position + 1) bindings nodes (descriptors.drop count)
+    let (physical, signed) := resolve binding
+    let count := arity physical.field
+    let column ← readFieldWith signed body position node (descriptors.take count) physical
+    let columns ← readColumnsWith resolve body (position + 1) bindings nodes (descriptors.drop count)
     return column :: columns
   | position, _, _, _ => .error (.column position (.malformed .batchLayout))
 
-def decodeRecord (limits : Stream.Limits) (input : KBytes) (start : Nat) {bases : Many.Bases}
-    (bindings : List (Binding bases)) (message : BatchMessage) : Except Error Batch := do
+def readColumns {bases : Many.Bases} := readColumnsWith (fun binding : Binding bases => (binding, true))
+
+def decodeRecordWith (limits : Stream.Limits) (input : KBytes) (start : Nat)
+    (fields : List Arrow.Field) (read : KBytes → List FieldNode → List Buffer → Except Error Batch)
+    (message : BatchMessage) : Except Error Batch := do
   let body ← (readBody limits.ipc input start message.bodyLength).mapError (.stream ∘ .frame ∘ .body)
-  let fields := bindings.map (layoutField ∘ Binding.field)
   let frame ← (validateBatch fields message.metadata body).mapError (.stream ∘ .frame ∘ .body)
-  readColumns body 0 bindings frame.metadata.nodes frame.metadata.buffers
+  read body frame.metadata.nodes frame.metadata.buffers
+
+def decodeRecord (limits : Stream.Limits) (input : KBytes) (start : Nat) {bases : Many.Bases}
+    (bindings : List (Binding bases)) (message : BatchMessage) : Except Error Batch :=
+  decodeRecordWith limits input start (bindings.map (layoutField ∘ Binding.field))
+    (fun body => readColumns body 0 bindings) message
 
 structure RecordStep where
   batch : Batch
   rows : Nat
   next : Cursor
 
-def nextRecord (limits : Stream.Limits) (input : KBytes) {bases : Many.Bases}
-    (bindings : List (Binding bases)) (perRow fuel rows : Nat) (cursor : Cursor) :
+def nextRecordWith (limits : Stream.Limits) (input : KBytes) (bases : Many.Bases)
+    (decode : Nat → BatchMessage → Except Error Batch) (perRow fuel rows : Nat) (cursor : Cursor) :
     Except Error (Option RecordStep) := do
   let some (size, message) ← (nextRecordFrame limits input bases fuel cursor).mapError .stream
     | return none
@@ -242,21 +274,29 @@ def nextRecord (limits : Stream.Limits) (input : KBytes) {bases : Many.Bases}
   let work := recordFrameWork limits.ipc.fields + perRow * count
   if count > rows then throw (.stream (.frame .rowLimit))
   if work > cursor.work then throw (.stream .workLimit)
-  let batch ← decodeRecord limits input (cursor.offset + 8 + size) bindings message
+  let batch ← decode (cursor.offset + 8 + size) message
   return some ⟨batch, rows - count, cursor.advance size message.bodyLength work⟩
 
-def readRecords (limits : Stream.Limits) (input : KBytes) {bases : Many.Bases}
-    (bindings : List (Binding bases)) (perRow : Nat) : Nat → Nat → Cursor → List Batch × Termination
+def nextRecord (limits : Stream.Limits) (input : KBytes) {bases : Many.Bases}
+    (bindings : List (Binding bases)) :=
+  nextRecordWith limits input bases (fun start => decodeRecord limits input start bindings)
+
+def readRecordsWith (input : KBytes) (nextRecord : Nat → Nat → Cursor → Except Error (Option RecordStep)) :
+    Nat → Nat → Cursor → List Batch × Termination
   | fuel, rows, cursor =>
-    match nextRecord limits input bindings perRow fuel rows cursor with
+    match nextRecord fuel rows cursor with
     | .error cause => ([], fail cursor cause)
     | .ok none => ([], finish input cursor)
     | .ok (some accepted) =>
       match fuel with
       | 0 => ([], fail cursor (.stream (.frame .batchLimit)))
       | more + 1 =>
-        let (batches, stop) := readRecords limits input bindings perRow more accepted.rows accepted.next
+        let (batches, stop) := readRecordsWith input nextRecord more accepted.rows accepted.next
         (accepted.batch :: batches, stop)
+
+def readRecords (limits : Stream.Limits) (input : KBytes) {bases : Many.Bases}
+    (bindings : List (Binding bases)) (perRow : Nat) :=
+  readRecordsWith input (nextRecord limits input bindings perRow)
 
 def afterBases (limits : Limits) (input : KBytes) (fields : List SignedMixedField) (pass : BasePass) :
     List Batch × Termination :=

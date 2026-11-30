@@ -815,7 +815,21 @@ public def SignedMixedField.dictionary? : SignedMixedField → Option Dictionary
   | .plain _ => none
   | .dictionary field _ => some field
 
-private def signedIndexWidth (bytes : KBytes) (payload : Table) : Except Error IndexWidth := do
+public structure DictionaryIndexType where
+  width : IndexWidth
+  signed : Bool
+  deriving DecidableEq, Repr
+
+public inductive IntegerMixedField where
+  | plain (field : Arrow.Field)
+  | dictionary (field : Dictionary.Field) (indexType : DictionaryIndexType)
+  deriving DecidableEq, Repr
+
+public def IntegerMixedField.dictionary? : IntegerMixedField → Option Dictionary.Field
+  | .plain _ => none
+  | .dictionary field _ => some field
+
+private def dictionaryIndexType (bytes : KBytes) (payload : Table) : Except Error DictionaryIndexType := do
   tableShape payload 2
   let width ← scalar bytes payload 0 4
   let signed ← bool bytes payload 1
@@ -825,8 +839,12 @@ private def signedIndexWidth (bytes : KBytes) (payload : Table) : Except Error I
     | 32 => pure .i32
     | 64 => pure .i64
     | _ => throw (.malformed .flatbuffer)
-  if !signed then throw (.unsupported .fieldInteger)
-  return index
+  return ⟨index, signed⟩
+
+private def signedIndexWidth (bytes : KBytes) (payload : Table) : Except Error IndexWidth := do
+  let index ← dictionaryIndexType bytes payload
+  if !index.signed then throw (.unsupported .fieldInteger)
+  return index.width
 
 private def signedMixedField (bytes : KBytes) (pos : Nat) : Except Error SignedMixedField :=
   mixedFieldWith bytes pos (primitiveFieldType bytes) (fun name nullable kind => .plain ⟨name, nullable, kind⟩)
@@ -838,6 +856,15 @@ indices. An omitted Arrow index type defaults to signed Int32. -/
 public def readSignedMixedFields (limits : Limits) (bytes : KBytes) :
     Except Error (List SignedMixedField) :=
   readMixedFieldsWith limits bytes (signedMixedField bytes) SignedMixedField.dictionary?
+
+/-- Read mixed flat fields with per-field signedness and width. An omitted
+dictionary index type defaults to signed Int32. -/
+public def readIntegerMixedFields (limits : Limits) (bytes : KBytes) :
+    Except Error (List IntegerMixedField) :=
+  readMixedFieldsWith limits bytes (fun pos =>
+    mixedFieldWith bytes pos (primitiveFieldType bytes) (fun name nullable kind => .plain ⟨name, nullable, kind⟩)
+      (fun pos => (dictionaryFieldWith bytes pos (dictionaryIndexType bytes) ⟨.i32, true⟩).map
+        fun (field, index) => .dictionary field index)) IntegerMixedField.dictionary?
 
 public structure MixedFileFooter where
   fields : List MixedFlatField

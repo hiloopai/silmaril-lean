@@ -38,10 +38,10 @@ theorem signed_word_exact {width : IndexWidth} {word : Nat} (fits : word < 2 * s
   simp only [Int.ofNat_eq_natCast]
   split <;> omega
 
-theorem index_cell_wire {width : IndexWidth} {bitmap data : KBytes} {row : Nat} {index : Option Int}
-    (success : readIndexCell width bitmap data row = .ok index) :
-    IndexCellWire width bitmap data row index := by
-  unfold readIndexCell at success
+theorem index_cell_wire {signed : Bool} {width : IndexWidth} {bitmap data : KBytes} {row : Nat} {index : Option Int}
+    (success : readIndexCellWith signed width bitmap data row = .ok index) :
+    IndexCellWireWith signed width bitmap data row index := by
+  unfold readIndexCellWith at success
   cases valid : Body.validAt bitmap row with
   | none => simp [valid, throw] at success
   | some bit =>
@@ -53,10 +53,10 @@ theorem index_cell_wire {width : IndexWidth} {bitmap data : KBytes} {row : Nat} 
         simpa [valid, read, Nat.not_le.mpr bounded] using success.symm
       · simp [valid, read, Nat.le_of_not_gt bounded] at success
 
-private theorem index_cells_wire {width : IndexWidth} {bitmap data : KBytes} {rows : List Nat}
+private theorem index_cells_wire {signed : Bool} {width : IndexWidth} {bitmap data : KBytes} {rows : List Nat}
     {indices : Mixed.Signed.Indices}
-    (success : rows.mapM (readIndexCell width bitmap data) = .ok indices) :
-    IndexCellsWire width bitmap data rows indices := by
+    (success : rows.mapM (readIndexCellWith signed width bitmap data) = .ok indices) :
+    IndexCellsWireWith signed width bitmap data rows indices := by
   induction rows generalizing indices with
   | nil => cases success; trivial
   | cons row rows ih =>
@@ -66,10 +66,10 @@ private theorem index_cells_wire {width : IndexWidth} {bitmap data : KBytes} {ro
     cases result
     exact ⟨index_cell_wire head, ih tail⟩
 
-theorem index_column_wire {width : IndexWidth} {node : FieldNode} {bitmap data : KBytes}
-    {indices : Mixed.Signed.Indices} (success : readIndices width node bitmap data = .ok indices) :
-    IndexColumnWire width node bitmap data indices := by
-  unfold readIndices at success
+theorem index_column_wire {signed : Bool} {width : IndexWidth} {node : FieldNode} {bitmap data : KBytes}
+    {indices : Mixed.Signed.Indices} (success : readIndicesWith signed width node bitmap data = .ok indices) :
+    IndexColumnWireWith signed width node bitmap data indices := by
+  unfold readIndicesWith at success
   split at success
   · contradiction
   rename_i bitmapFits
@@ -107,13 +107,13 @@ theorem expand_reference (base : DictionaryValues) (indices : Mixed.Signed.Indic
       cases ((indices.zipIdx (row + 1)).mapM fun (value, position) =>
         expandCell base.toArray position value) <;> rfl
 
-private theorem read_field_wire {bases : Many.Bases} {body : KBytes} {position : Nat}
+theorem read_field_wire_with {signed : Bool} {bases : Many.Bases} {body : KBytes} {position : Nat}
     {binding : Binding bases} {node : FieldNode} {descriptors : List Buffer} {observed : ObservedColumn}
-    (success : readField body position node descriptors binding = .ok observed) :
-    ColumnWire bases body binding.field node descriptors observed := by
+    (success : readFieldWith signed body position node descriptors binding = .ok observed) :
+    ColumnWireWith signed bases body binding.field node descriptors observed := by
   cases binding with
   | plain field =>
-    unfold readField at success
+    unfold readFieldWith at success
     cases opened : Body.nextColumn body field.type descriptors with
     | none => simp [opened, throw] at success
     | some pair =>
@@ -143,6 +143,12 @@ private theorem read_field_wire {bases : Many.Bases} {body : KBytes} {position :
           rw [← Array.toArray_toList (xs := entries)] at checked
           rw [← expand_reference, checked]
           rfl
+
+private theorem read_field_wire {bases : Many.Bases} {body : KBytes} {position : Nat}
+    {binding : Binding bases} {node : FieldNode} {descriptors : List Buffer} {observed : ObservedColumn}
+    (success : readField body position node descriptors binding = .ok observed) :
+    ColumnWire bases body binding.field node descriptors observed :=
+  read_field_wire_with success
 
 private theorem columns_wire {bases : Many.Bases} {body : KBytes} {position : Nat}
     {bindings : List (Binding bases)} {nodes : List FieldNode} {descriptors : List Buffer}
@@ -178,14 +184,19 @@ theorem read_columns_first_failure {bases : Many.Bases} {body : KBytes} {positio
     | cons node nodes =>
       cases head : readField body position node (descriptors.take (arity binding.field)) binding with
       | error cause =>
-        simp [readColumns, head, Bind.bind, Except.bind] at failed
+        unfold readField at head
+        simp [readColumns, readColumnsWith, head, Bind.bind, Except.bind] at failed
         cases failed
         exact .here head
       | ok observed =>
+        unfold readField at head
         cases tail : readColumns body (position + 1) bindings nodes (descriptors.drop (arity binding.field)) with
-        | ok => simp [readColumns, head, tail, Bind.bind, Except.bind, Pure.pure, Except.pure] at failed
+        | ok =>
+          unfold readColumns at tail
+          simp [readColumns, readColumnsWith, head, tail, Bind.bind, Except.bind, Pure.pure, Except.pure] at failed
         | error cause =>
-          simp [readColumns, head, tail, Bind.bind, Except.bind] at failed
+          unfold readColumns at tail
+          simp [readColumns, readColumnsWith, head, tail, Bind.bind, Except.bind] at failed
           cases failed
           exact .later (read_field_wire head) (ih tail)
 
@@ -208,10 +219,10 @@ theorem field_at {bases : Many.Bases} {body : KBytes} {fields : List SignedMixed
       simp only [List.getElem?_cons_succ] at fieldAt nodeAt columnAt
       simpa only [bufferIndex, List.drop_drop, Nat.add_comm] using ih fieldAt nodeAt columnAt
 
-private theorem index_cells_at {width : IndexWidth} {bitmap data : KBytes} {rows : List Nat}
-    {indices : Mixed.Signed.Indices} (wire : IndexCellsWire width bitmap data rows indices)
+private theorem index_cells_at {signed : Bool} {width : IndexWidth} {bitmap data : KBytes} {rows : List Nat}
+    {indices : Mixed.Signed.Indices} (wire : IndexCellsWireWith signed width bitmap data rows indices)
     {position row : Nat} {index : Option Int} (rowAt : rows[position]? = some row)
-    (indexAt : indices[position]? = some index) : IndexCellWire width bitmap data row index := by
+    (indexAt : indices[position]? = some index) : IndexCellWireWith signed width bitmap data row index := by
   induction rows generalizing indices position with
   | nil => simp at rowAt
   | cons first rest ih =>
@@ -227,20 +238,20 @@ private theorem index_cells_at {width : IndexWidth} {bitmap data : KBytes} {rows
         exact ih wire.2 (by simpa only [List.getElem?_cons_succ] using rowAt)
           (by simpa only [List.getElem?_cons_succ] using indexAt)
 
-private theorem index_cells_length {width : IndexWidth} {bitmap data : KBytes} {rows : List Nat}
-    {indices : Mixed.Signed.Indices} (wire : IndexCellsWire width bitmap data rows indices) :
+private theorem index_cells_length {signed : Bool} {width : IndexWidth} {bitmap data : KBytes} {rows : List Nat}
+    {indices : Mixed.Signed.Indices} (wire : IndexCellsWireWith signed width bitmap data rows indices) :
     indices.length = rows.length := by
   induction rows generalizing indices with
-  | nil => cases indices <;> simp_all [IndexCellsWire]
+  | nil => cases indices <;> simp_all [IndexCellsWireWith]
   | cons row rows ih =>
     cases indices with
     | nil => cases wire
     | cons index indices => simp only [List.length_cons, ih wire.2]
 
-theorem index_column_cell_at {width : IndexWidth} {node : FieldNode} {bitmap data : KBytes}
-    {indices : Mixed.Signed.Indices} (wire : IndexColumnWire width node bitmap data indices)
+theorem index_column_cell_at {signed : Bool} {width : IndexWidth} {node : FieldNode} {bitmap data : KBytes}
+    {indices : Mixed.Signed.Indices} (wire : IndexColumnWireWith signed width node bitmap data indices)
     {row : Nat} {index : Option Int} (indexAt : indices[row]? = some index) :
-    IndexCellWire width bitmap data row index := by
+    IndexCellWireWith signed width bitmap data row index := by
   have bound := (List.getElem?_eq_some_iff.mp indexAt).1
   rw [index_cells_length wire.2.2.1, List.length_range] at bound
   exact index_cells_at wire.2.2.1 (List.getElem?_range bound) indexAt
@@ -251,7 +262,7 @@ theorem decode_slice {limits : Stream.Limits} {input : KBytes} {start : Nat}
     ∃ body, readBody limits.ipc input start message.bodyLength = .ok body ∧
       message.metadata.Fits ((bindings.map Binding.field).map layoutField) body.len ∧
       ColumnsWire bases body (bindings.map Binding.field) message.metadata.nodes message.metadata.buffers batch := by
-  unfold decodeRecord at success
+  unfold decodeRecord decodeRecordWith at success
   obtain ⟨body, readBodyOk, success⟩ := bind_ok success
   obtain ⟨frame, validated, decoded⟩ := bind_ok success
   have valid := mapError_ok validated
@@ -276,7 +287,7 @@ private theorem next_record_wire {limits : Stream.Limits} {input : KBytes} {base
     | none => EnvelopeWire limits.ipc input.toList cursor.offset .eos
     | some accepted => fuel ≠ 0 ∧ RecordStepWire limits input (bindings.map Binding.field)
         bases perRow cursor rows accepted := by
-  unfold nextRecord at success
+  unfold nextRecord nextRecordWith at success
   obtain ⟨frame, opened, success⟩ := bind_ok success
   have wire := Many.Internal.next_record_frame_wire wf (mapError_ok opened)
   cases frame with
@@ -301,7 +312,7 @@ private theorem records_wire {limits : Stream.Limits} {input : KBytes} {bases : 
     let result := readRecords limits input bindings perRow fuel rows cursor
     RecordsWire limits input bindings perRow fuel rows cursor result.1 result.2 := by
   dsimp only
-  rw [readRecords]
+  rw [readRecords, readRecordsWith]
   cases next : nextRecord limits input bindings perRow fuel rows cursor with
   | error cause => exact .failed next
   | ok result =>
