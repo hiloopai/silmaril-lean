@@ -122,12 +122,15 @@ def Field.read {Ref : ObjectKind → Type} {source target : ObjectKind} :
   | .pagerSubjournal, fields => some (some fields.subjournal)
   | .pagerBackup, fields => some fields.backupHead
 
-/-- A selected caller-held public handle slot. -/
+/-- A selected native handle slot supplied to the internal snapshot.
+`supported` classifies the handle's kind. Publication and API admission
+are separate observations. -/
 structure HandleRoot where
   kind : ObjectKind
   supported : KindView.publicHandles.supports kind = true
   target : Option (LocalId kind)
 
+/-- Entry slots for internal traversal and registry observation. -/
 structure Roots where
   handles : List HandleRoot
   /-- The head is `vfsList` and consecutive entries are linked by `pNext`. -/

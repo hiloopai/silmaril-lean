@@ -21,7 +21,7 @@ The links below refer to that source or its generated C API.
 
 | Selected pointer slots | SQLite source |
 | --- | --- |
-| Caller-held connection, statement, blob and backup handles | [API types][api] · [Connection allocation][open] · [Vdbe allocation and insertion][vdbe] · [Incrblob][blob] · [Backup initialization][backup] |
+| Selected native connection, statement, blob and backup handle slots | [API types][api] · [Connection allocation][open] · [Vdbe allocation and insertion][vdbe] · [Incrblob][blob] · [Backup initialization][backup] |
 | `sqlite3.pVfs`, `pVdbe`, `aDb[i].pBt`, `Vdbe.db`, `pVNext`, and a B-tree cursor's `pBtree` through `apCsr[i]` | [Connection][connection] · [Backend slot][db] · [Vdbe][stmts] · [Cursor placement][cursor] · [BtCursor][btcursor] |
 | `Incrblob.db` and `pStmt`, public backup's source/destination connections and B-trees, and attached `pNext` | [Blob fields][blob] · [Backup fields][backupfields] · [Backup attach][attach] |
 | `Btree.db` and `Btree.pBt->pPager` in the landed nonshared projection | [Btree and BtShared][btree] |
@@ -38,6 +38,21 @@ File-handle storage exists even when its methods are unset. The file
 object, its allocation, and the Unix descriptor `unixFile.h` are distinct.
 `UnixFd` is a scalar OS observation type. It supplies no graph node,
 allocation identity or OS transition. [File API][file] · [Unix file][unix]
+
+## Internal roots and lifetime keys
+
+The native DB, statement, blob and backup handles use `.connection`,
+`.statement`, `.blob` and `.backup`, respectively. A `LocalId kind` has
+a `.tagged` lifetime key in `Snapshot.resources.objectHistory`.
+`Snapshot.node_iff` recovers the exact history entry and typed fields
+from a resident node. `Snapshot.Represents.payload` relates the statement
+and blob connection fields and both backup participant fields to their
+Handle metadata.
+
+`Roots.handles` supplies selected native slots and `Roots.vfs` supplies
+the registry order. Both describe the internal snapshot. Traversal
+through these roots establishes internal reachability only. Public
+publication, binding roles, and API admission have separate criteria.
 
 ## Storage and lifetime boundary
 
