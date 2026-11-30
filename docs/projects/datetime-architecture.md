@@ -176,6 +176,11 @@ leap-aware UTC and zone resolution are separate stages.
 lake build --wfail +Silmaril.Formats.Parquet.Timestamp.Examples
 ```
 
+The datetime profile bridge extends this scalar composition to RFC 3339,
+CBOR tags 0 and 1, MessagePack, and ordinary-second HTTP and mail values.
+Its ISO week and ordinal adapters encode Parquet DATE epoch days.
+[Datetime and Parquet bridge](datetime-parquet-interop.md)
+
 ## Bridges after the profile tracks land
 
 | Track | First integration to review |

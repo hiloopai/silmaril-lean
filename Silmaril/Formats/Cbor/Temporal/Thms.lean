@@ -48,4 +48,13 @@ theorem interpret_tag0_text_ok_iff {α ε : Type} (parse : DateTimeParser α ε)
       dateTimeSpellingOk result.spelling = true ∧ parse result.spelling = .ok result.parsed :=
   Proofs.Formats.Cbor.Temporal.interpret_tag0_text_ok_iff parse bytes result
 
+/-- The concrete interpreter preserves both the spelling and the RFC 3339 parse. -/
+theorem interpretRFC3339_tag0_text_ok_iff (bytes : List UInt8)
+    (result : DateTimeText RFC3339.DateTime) :
+    interpretRFC3339 (.tag 0 (.text bytes)) = .ok (.text result) ↔
+      String.fromUTF8? bytes.toByteArray = some result.spelling ∧
+      dateTimeSpellingOk result.spelling = true ∧
+      RFC3339.parseUppercase result.spelling = .ok result.parsed :=
+  interpret_tag0_text_ok_iff RFC3339.parseUppercase bytes result
+
 end Silmaril.Formats.Cbor.Temporal
