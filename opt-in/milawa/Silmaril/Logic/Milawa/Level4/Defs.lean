@@ -47,6 +47,8 @@ private def negativeTerm : Term → Option (Negative × Term)
     else none
   | _ => none
 
+def negativeGuts (term : Term) : Option Term := (negativeTerm term).map Prod.snd
+
 private def equalTruth (lhs rhs : Term) : Formula :=
   .pequal (applyTerm "EQUAL" [lhs, rhs]) trueTerm
 

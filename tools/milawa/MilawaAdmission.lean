@@ -214,6 +214,25 @@ private def replayLevel5 (root : System.FilePath) (lines : Array String)
       state := after
   return .ok state
 
+private def replayLevel6 (root : System.FilePath) (lines : Array String)
+    (initial : FourthSwitch.Restricted) : IO (Except String FourthSwitch.Restricted) := do
+  let stdout ← IO.getStdout
+  let mut state := initial
+  for i in [8099:lines.size] do
+    let checked ← match Wire.readStandaloneCommand lines[i]! with
+      | .error reason => pure (.error reason)
+      | .ok (_, none) => pure (.error "expected a Level 6 proof path")
+      | .ok (header, some path) => do
+        let text ← readProofText root path
+        pure do return (header, ← Wire.level5DagStep state (i + 1) header path (← text))
+    match checked with
+    | .error reason => return .error s!"blocked {i + 1}: {reason}"
+    | .ok (header, after) =>
+      stdout.putStrLn s!"accepted {i + 1} {eventTag header}"
+      stdout.flush
+      state := after
+  return .ok state
+
 private def finishFourthSwitch (root : System.FilePath) (prior : ThirdSwitch.Restricted)
     (lines : Array String) : IO (Except String FourthSwitch.Restricted) := do
   let (fidelity, some fidelityPath) ← IO.ofExcept (Wire.readStandaloneCommand lines[8097]!) |
@@ -239,12 +258,15 @@ private def finishFourthSwitch (root : System.FilePath) (prior : ThirdSwitch.Res
 
 private def replayFirstSwitch (root : System.FilePath) (seed : Admission.State)
     (throughLevel3 := false) (secondSwitch := false) (throughLevel4 := false)
-    (thirdSwitch := false) (throughLevel5 := false) (fourthSwitch := false) : IO UInt32 := do
+    (thirdSwitch := false) (throughLevel5 := false) (fourthSwitch := false)
+    (throughLevel6 := false) : IO UInt32 := do
+  let fourthSwitch := fourthSwitch || throughLevel6
   let throughLevel5 := throughLevel5 || fourthSwitch
   let thirdSwitch := thirdSwitch || throughLevel5
   let lines ← IO.FS.lines (root / "history.events")
   let validCount :=
-    if fourthSwitch then lines.size = 8099
+    if throughLevel6 then 8099 < lines.size && lines.size ≤ 8556
+    else if fourthSwitch then lines.size = 8099
     else if throughLevel5 then 6823 < lines.size && lines.size ≤ 8098
     else if thirdSwitch then lines.size = 6823
     else if throughLevel4 then 5658 < lines.size && lines.size ≤ 6822
@@ -325,7 +347,14 @@ private def replayFirstSwitch (root : System.FilePath) (seed : Admission.State)
                 | .ok prior =>
                   if fourthSwitch then
                     match ← finishFourthSwitch root prior lines with
-                    | .ok installed => pure installed.history
+                    | .ok installed =>
+                      if throughLevel6 then
+                        match ← replayLevel6 root lines installed with
+                        | .ok final => pure final.history
+                        | .error reason =>
+                          IO.eprintln reason
+                          return 1
+                      else pure installed.history
                     | .error reason =>
                       IO.eprintln s!"blocked at fourth-switch tail (8098–8099): {reason}"
                       return 1
@@ -363,5 +392,7 @@ public def main (args : List String) : IO UInt32 := do
     replayFirstSwitch root (← initialState source) (throughLevel5 := true)
   | [source, "--fourth-switch", root] =>
     replayFirstSwitch root (← initialState source) (fourthSwitch := true)
+  | [source, "--level6-prefix", root] =>
+    replayFirstSwitch root (← initialState source) (throughLevel6 := true)
   | _ => throw (IO.userError
-      "usage: milawa-admission <verified source> <events | --reconstructed dir | --first-switch dir | --level3-prefix dir | --second-switch dir | --level4-prefix dir | --third-switch dir | --level5-prefix dir | --fourth-switch dir>")
+      "usage: milawa-admission <verified source> <events | --reconstructed dir | --first-switch dir | --level3-prefix dir | --second-switch dir | --level4-prefix dir | --third-switch dir | --level5-prefix dir | --fourth-switch dir | --level6-prefix dir>")
