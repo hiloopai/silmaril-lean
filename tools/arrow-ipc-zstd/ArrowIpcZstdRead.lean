@@ -9,7 +9,13 @@ open Lean Silmaril Silmaril.Formats.Arrow
 
 private def load (path : System.FilePath) : IO KBytes := do
   let raw ← IO.FS.readBinFile path
-  return KBytes.ofChunks 1 raw.size (raw.data.toList.map UInt8.toNat)
+  let chunkSize := 256
+  let mut chunks := []
+  for start in [0:raw.size:chunkSize] do
+    let count := min chunkSize (raw.size - start)
+    let value := KBytes.leVal ((List.range' start count).map fun i => raw[i]!)
+    chunks := value :: chunks
+  return KBytes.ofChunks chunkSize raw.size chunks.reverse
 
 private def fieldJson (field : Field) : Json :=
   .arr #[toJson field.name, toJson field.nullable,
@@ -56,12 +62,29 @@ private def check (directory : System.FilePath) (name : String) (limits : BodyCo
     ("primitiveRecord", describe (readMessage {} record)), ("mixed", describe mixed)]
 
 public def main (args : List String) : IO UInt32 := do
+  if let ["--resource", path, name, mode, historyCap] := args then
+    let directory := System.FilePath.mk path
+    let some historyWork := historyCap.toNat? | return 2
+    let body ← load (directory / (name ++ ".body"))
+    if mode == "load" then
+      IO.println body.len
+      return 0
+    if mode != "read" then return 2
+    let schema ← load (directory / (name ++ ".schema"))
+    let record ← load (directory / (name ++ ".record"))
+    match BodyCompression.readBatch { historyWork := historyWork } schema record body with
+    | .ok _ => IO.println "ok"
+    | .error error => IO.println (reprStr error)
+    return 0
   let [path] := args | return 2
   let directory := System.FilePath.mk path
   for line in ← IO.FS.lines (directory / "cases.tsv") do
-    let [name, capText, workCapText] := line.splitOn "\t" | return 2
-    let some cap := capText.toNat? | return 2
-    let limits : BodyCompression.Limits := { expandedBytes := cap }
-    let some workCap := if workCapText == "-" then some limits.historyWork else workCapText.toNat? | return 2
-    IO.println (← check directory name { limits with historyWork := workCap }).compress
+    let [name, capText, workText, blockText, nameText] := line.splitOn "\t" | return 2
+    let defaults : BodyCompression.Limits := {}
+    let readCap := fun text fallback => if text == "-" then some fallback else text.toNat?
+    let some expandedBytes := readCap capText defaults.expandedBytes | return 2
+    let some historyWork := readCap workText defaults.historyWork | return 2
+    let some blocks := readCap blockText defaults.blocks | return 2
+    let some schemaNameBytes := readCap nameText defaults.schemaNameBytes | return 2
+    IO.println (← check directory name { expandedBytes, historyWork, blocks, schemaNameBytes }).compress
   return 0

@@ -12,11 +12,16 @@ open Silmaril.Formats.Compression Silmaril.Formats.Compression.XxHash
 
 variable {σ : Type} {width : Nat} {step : σ → List UInt8 → σ}
 
+private theorem stripes_succ (fuel : Nat) (acc : σ) (bytes : List UInt8) :
+    stripes width step (fuel + 1) acc bytes = if width ≤ bytes.length then
+      stripes width step fuel (step acc (bytes.take width)) (bytes.drop width) else (acc, bytes) := by
+  simp [stripes, List.length_take, Nat.le_min]
+
 theorem stripes_nil (hw : 0 < width) (fuel : Nat) (acc : σ) :
     stripes width step fuel acc [] = (acc, []) := by
   cases fuel with
   | zero => rfl
-  | succ fuel => simp [stripes, show ¬ width ≤ 0 by omega]
+  | succ fuel => simp [stripes_succ, show ¬ width ≤ 0 by omega]
 
 /-- Appending one byte to the input of `stripes` either extends the partial
 stripe or completes it. -/
@@ -29,17 +34,17 @@ theorem stripes_concat (hw : 0 < width) (b : UInt8) :
     obtain rfl : bytes = [] := List.eq_nil_of_length_eq_zero (by omega)
     by_cases hw1 : width ≤ 1
     · simp [stripes, show width = 1 by omega]
-    · simp [stripes, hw1]
+    · simp [stripes, Nat.le_min, hw1]
   | fuel + 1, acc, bytes, h => by
     by_cases hb : width ≤ bytes.length
     · have hlen : (bytes.drop width).length ≤ fuel := by simp; omega
       have := stripes_concat hw b fuel (step acc (bytes.take width)) (bytes.drop width) hlen
-      rw [stripes, ite_eq_left (by simp; omega), List.take_append_of_le_length hb,
+      rw [stripes_succ, ite_eq_left (by simp; omega), List.take_append_of_le_length hb,
         List.drop_append_of_le_length hb, this]
-      simp only [stripes, ite_eq_left hb]
+      simp only [stripes_succ, ite_eq_left hb]
     · have h0 : stripes width step (fuel + 1) acc bytes = (acc, bytes) := by
-        simp only [stripes, ite_eq_right hb]
-      rw [h0, stripes]
+        simp only [stripes_succ, ite_eq_right hb]
+      rw [h0, stripes_succ]
       simp only [List.length_append, List.length_singleton]
       by_cases hb' : width ≤ bytes.length + 1
       · have he : (bytes ++ [b]).length = width := by simp; omega

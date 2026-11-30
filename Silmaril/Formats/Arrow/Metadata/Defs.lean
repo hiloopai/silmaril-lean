@@ -428,11 +428,15 @@ private def noTable (bytes : KBytes) (value : Table) (index : Nat)
     let _ ← table bytes pos
     throw (.unsupported reason)
 
-private def stringAt (bytes : KBytes) (pos : Nat) : Except Error String := do
+private def stringSpan (bytes : KBytes) (pos : Nat) : Except Error (Nat × Nat) := do
   let count ← uint bytes pos 4
   let first := pos + 4
   check (pos % 4 == 0 && first + count < bytes.len)
   check ((← uint bytes (first + count) 1) == 0)
+  return (first, count)
+
+private def stringAt (bytes : KBytes) (pos : Nat) : Except Error String := do
+  let (first, count) ← stringSpan bytes pos
   let some name := String.fromUTF8? (bytes.slice first count).toByteArray
     | throw (.malformed .invalidUtf8)
   return name
@@ -481,16 +485,22 @@ private def fieldWith {α β : Type} (bytes : KBytes) (pos : Nat)
 private def field (bytes : KBytes) (pos : Nat) : Except Error Field :=
   fieldWith bytes pos (primitiveFieldType bytes) Field.mk
 
-private def schemaWith {α β : Type} (limits : Limits) (bytes : KBytes) (value : Table)
-    (endianOf : Nat → Except Error α) (fieldAt : Nat → Except Error β)
-    (checkFeatures : Unit → Except Error Unit := fun () => emptyVector bytes value 3 8 8 .schemaFeatures) :
-    Except Error (α × List β) := do
+private def schemaFields {α : Type} (limits : Limits) (bytes : KBytes) (value : Table)
+    (endianOf : Nat → Except Error α) (checkFeatures : Unit → Except Error Unit) :
+    Except Error (α × Nat × Nat) := do
   tableShape value 4
   let endian ← endianOf (← scalar bytes value 0 2)
   let (first, count) ← vector bytes value 1 4 4
   if count > limits.fields then throw (.limit .fields)
   emptyVector bytes value 2 4 4 .customMetadata
   checkFeatures ()
+  return (endian, first, count)
+
+private def schemaWith {α β : Type} (limits : Limits) (bytes : KBytes) (value : Table)
+    (endianOf : Nat → Except Error α) (fieldAt : Nat → Except Error β)
+    (checkFeatures : Unit → Except Error Unit := fun () => emptyVector bytes value 3 8 8 .schemaFeatures) :
+    Except Error (α × List β) := do
+  let (endian, first, count) ← schemaFields limits bytes value endianOf checkFeatures
   let fields ← (List.range count).mapM fun index => do
     fieldAt (← target bytes (first + 4 * index))
   return (endian, fields)
@@ -592,16 +602,38 @@ private def compressionFeatures (bytes : KBytes) (value : Table) : Except Arrow.
   if count = 0 then return ()
   if count ≠ 1 || (← uint bytes first 8) ≠ 2 then throw (.unsupported .schemaFeatures)
 
-/-- Admit a bodyless primitive V5 Schema with optional `COMPRESSED_BODY` (2).
-The ordinary Schema readers retain their empty feature-vector check. -/
-public def readSchema (limits : Limits) (bytes : KBytes) : Except Arrow.Error (List Field) := do
+private def primitiveSchema (limits : Limits) (bytes : KBytes) : Except Arrow.Error Table := do
   let (tag, payload, bodyLength) ← messageParts limits bytes
   if tag ≠ 1 then throw (.unsupported (.messageKind tag))
   if bodyLength ≠ 0 then throw (.malformed .bodyLength)
-  let (_, fields) ← schemaWith limits bytes payload
-    (fun endian => if endian = 0 then .ok () else .error (.unsupported (.endianness endian)))
+  return payload
+
+private def littleEndian (endian : Nat) : Except Arrow.Error Unit :=
+  if endian = 0 then .ok () else .error (.unsupported (.endianness endian))
+
+/-- Admit a bodyless primitive V5 Schema with optional `COMPRESSED_BODY` (2).
+The ordinary Schema readers retain their empty feature-vector check. -/
+public def readSchema (limits : Limits) (bytes : KBytes) : Except Arrow.Error (List Field) := do
+  let payload ← primitiveSchema limits bytes
+  let (_, fields) ← schemaWith limits bytes payload littleEndian
     (field bytes) (fun () => compressionFeatures bytes payload)
   return fields
+
+/-- Count bytes of the field-name spans before allocating strings. Count a
+shared span each time a field references it. The schema reader diagnoses invalid
+entries. They cannot materialize a name without a successful span check. -/
+public def schemaNameBytes (limits : Limits) (bytes : KBytes) : Except Arrow.Error Nat := do
+  let payload ← primitiveSchema limits bytes
+  let (_, first, count) ← schemaFields limits bytes payload littleEndian
+    (fun () => compressionFeatures bytes payload)
+  let mut total := 0
+  for index in [0:count] do
+    let size : Except Arrow.Error Nat := do
+      let value ← table bytes (← target bytes (first + 4 * index))
+      let some name ← reference bytes value 0 | return 0
+      return (← stringSpan bytes name).2
+    if let .ok size := size then total := total + size
+  return total
 
 private def checkCompression (bytes : KBytes) (value : Table) : Except MetadataError Unit := do
   let some pos ← (reference bytes value 3).mapError .metadata | throw .missingCompression

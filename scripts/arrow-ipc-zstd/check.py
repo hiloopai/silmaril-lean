@@ -15,7 +15,7 @@ import flatbuffers
 import pyarrow as pa
 
 ROOT = Path(__file__).resolve().parents[2]
-DRIVER = Path("scripts/arrow-ipc-zstd/Read.lean")
+DRIVER = Path("tools/arrow-ipc-zstd/ArrowIpcZstdRead.lean")
 LAKE = os.environ.get("LAKE", "lake")
 CAP = 64 * 1024 * 1024
 EOS = struct.pack("<II", 0xFFFFFFFF, 0)
@@ -171,11 +171,12 @@ def finish_message(builder, tag, payload, body_length=0):
     return metadata + b"\0" * (-len(metadata) % 8)
 
 
-def schema_metadata(features=(), endian=0):
+def schema_metadata(features=(), endian=0, shared_name=None):
     builder = flatbuffers.Builder(256)
+    shared_offset = builder.CreateString(shared_name) if shared_name is not None else None
     fields = []
     for field in SCHEMA:
-        name = builder.CreateString(field.name)
+        name = shared_offset if shared_offset is not None else builder.CreateString(field.name)
         if field.type == pa.int32():
             builder.StartObject(2)
             builder.PrependInt32Slot(0, 32, 0)
@@ -293,6 +294,12 @@ def independent(add, directory):
     observation = expected(batch, nodes, body, descriptors, encodings, expanded)
     total = sum(map(len, expanded))
     add("independent", schema, metadata, body, observation, cap=total, work_cap=0)
+    shared_schema = schema_metadata(shared_name="name")
+    with pa.ipc.open_stream(framed(shared_schema) + framed(metadata, body) + EOS) as reader:
+        shared_batch, = reader
+    shared_observation = expected(shared_batch, nodes, body, descriptors, encodings, expanded)
+    add("shared-name-at-cap", shared_schema, metadata, body, shared_observation, name_cap=12)
+    add("shared-name-below-cap", shared_schema, metadata, body, "schemaNameBytesLimit 12 11", name_cap=11)
     add("compressed-feature", schema_metadata((2,)), metadata, body, observation,
         legacy=["unsupported (schemaFeatures)", "unsupported (compression)",
                 "metadata (unsupported (schemaFeatures))"])
@@ -330,6 +337,8 @@ def independent(add, directory):
     add("history-at-cap", schema, wire, source, history_observation, cap=total, work_cap=charge)
     add("history-below-cap", schema, wire, source, f"historyWorkLimit {charge} {charge - 1}",
         cap=total, work_cap=charge - 1)
+    add("blocks-at-cap", schema, wire, source, history_observation, block_cap=7)
+    add("blocks-below-cap", schema, wire, source, "blockLimit 7 6", block_cap=6)
     # A bad suffix in the earlier frame would fail if decoded before the later buffer is budgeted.
     history_pieces[1] += b"\0"
     rejected("history-before-codec", f"historyWorkLimit {charge} {charge - 1}",
@@ -388,18 +397,21 @@ def main():
     directory.mkdir(parents=True, exist_ok=True)
     cases = {}
 
-    def add(name, schema, record, body, observation, cap=CAP, work_cap=None, legacy=None):
+    def add(name, schema, record, body, observation, cap=CAP, work_cap=None, legacy=None,
+            block_cap=None, name_cap=None):
         assert name not in cases
         for suffix, data in [("schema", schema), ("record", record), ("body", body)]:
             (directory / f"{name}.{suffix}").write_bytes(data)
         if legacy is None and isinstance(observation, dict):
             legacy = ["ok", "unsupported (compression)", "metadata (unsupported (compression))"]
-        cases[name] = cap, work_cap if work_cap is not None else "-", observation, legacy
+        limits = [cap, work_cap, block_cap, name_cap]
+        cases[name] = limits, observation, legacy
 
     compressed_count = genuine(add, directory)
     independent(add, directory)
     (directory / "cases.tsv").write_text("".join(
-        f"{name}\t{cap}\t{work_cap}\n" for name, (cap, work_cap, _, _) in cases.items()
+        "\t".join([name, *("-" if cap is None else str(cap) for cap in limits)]) + "\n"
+        for name, (limits, _, _) in cases.items()
     ))
     result = subprocess.run(
         [LAKE, "env", "lean", "-DautoImplicit=false", "-DwarningAsError=true", "--run", DRIVER, directory],
@@ -410,7 +422,7 @@ def main():
         sys.exit(result.stdout)
     results = {entry["case"]: entry for entry in map(json.loads, result.stdout.splitlines())}
     assert results.keys() == cases.keys()
-    for name, (_, _, expectation, legacy) in cases.items():
+    for name, (_, expectation, legacy) in cases.items():
         entry = results[name]
         saw = entry["outcome"]
         if isinstance(expectation, str):
@@ -422,7 +434,7 @@ def main():
             assert observed == list(map(canonical_error, legacy)), (name, observed, legacy)
     for name in ("pyarrow-zstd.arrows", "pyarrow-plain.arrows", "independent.arrows", "history.arrows"):
         print(f"{hashlib.sha256((directory / name).read_bytes()).hexdigest()}  {name}")
-    accepted = sum(isinstance(case[2], dict) for case in cases.values())
+    accepted = sum(isinstance(case[1], dict) for case in cases.values())
     print(f"PyArrow {pa.__version__}: {compressed_count} genuinely compressed buffers, "
           f"{accepted} exact batch observations, {len(cases) - accepted} typed rejection cases.")
 

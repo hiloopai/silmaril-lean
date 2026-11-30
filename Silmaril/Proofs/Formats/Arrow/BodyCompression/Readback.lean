@@ -15,6 +15,14 @@ open Silmaril.Formats.Arrow.BodyCompression
 open Silmaril.Formats.Arrow.BodyCompression.Internal
 open Silmaril.Formats.Compression.Zstd.CheckedFrame
 
+theorem framePrefix_exact (body : KBytes) (wire : Buffer) (source : body.wf = true)
+    (extent : (payloadSpan wire).offset + (payloadSpan wire).length ≤ body.len) :
+    framePrefix body wire = (payload body wire).toList.take (frameHeaderLength body wire) := by
+  unfold framePrefix payload
+  rw [KBytes.toList_slice _ _ _ source
+      (Nat.le_trans (Nat.add_le_add_left (Nat.min_le_left ..) _) extent),
+    KBytes.toList_slice _ _ _ source extent, List.take_take, Nat.min_comm]
+
 private theorem bind_ok {ε α β : Type} {x : Except ε α} {f : α → Except ε β} {b : β}
     (success : (x >>= f) = .ok b) : ∃ a, x = .ok a ∧ f a = .ok b := by
   cases x <;> simp_all [Bind.bind, Except.bind]
@@ -112,7 +120,7 @@ private theorem expandBuffer_sound {limits : BodyCompression.Limits} {body : KBy
       cases success
       obtain ⟨wf, exactBytes⟩ := pack_sound bytes
       obtain ⟨header, frame, _, _, window⟩ := Huffman.decode_sound (mapError_ok decodeOk)
-      rw [payload, KBytes.len_slice, KBytes.toList_slice _ _ _ source bound] at frame
+      rw [payload, payloadSpan, KBytes.len_slice, KBytes.toList_slice _ _ _ source bound] at frame
       refine ⟨rfl, encoding, wf, ?_, header, ?_, window⟩
       · rw [← KBytes.length_toList _ wf, exactBytes]
         exact lengthEq
@@ -167,13 +175,18 @@ theorem readBatch_sound {limits : BodyCompression.Limits} {schema record body : 
     (success : BodyCompression.readBatch limits schema record body = .ok observed) :
     BatchWire limits schema record body observed := by
   unfold BodyCompression.readBatch at success
+  obtain ⟨_, _, success⟩ := bind_ok success
+  obtain ⟨_, _, success⟩ := bind_ok success
   obtain ⟨fields, schemaOk, success⟩ := bind_ok success
+  obtain ⟨_, _, success⟩ := bind_ok success
   obtain ⟨metadata, metadataOk, success⟩ := bind_ok success
+  obtain ⟨_, _, success⟩ := bind_ok success
   obtain ⟨bodyCheck, bodyOk, success⟩ := bind_ok success
   obtain ⟨frame, layoutOk, success⟩ := bind_ok success
   obtain ⟨budget, budgetOk, success⟩ := bind_ok success
   obtain ⟨plans, plansOk, success⟩ := bind_ok success
   obtain ⟨expansionCheck, expansionOk, success⟩ := bind_ok success
+  obtain ⟨_, _, success⟩ := bind_ok success
   obtain ⟨_, _, success⟩ := bind_ok success
   obtain ⟨buffers, buffersOk, success⟩ := bind_ok success
   obtain ⟨columns, columnsOk, success⟩ := bind_ok success

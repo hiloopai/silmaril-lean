@@ -931,6 +931,11 @@ srcDir = "tests/formats/arrow-ipc"
 root = "MetadataTests"
 
 [[lean_exe]]
+name = "arrow_ipc_zstd_resource"
+srcDir = "tools/arrow-ipc-zstd"
+root = "ArrowIpcZstdRead"
+
+[[lean_exe]]
 name = "messagepack-timestamp-regression"
 srcDir = "tools/messagepack-timestamp"
 root = "MessagePackTimestampRegression"

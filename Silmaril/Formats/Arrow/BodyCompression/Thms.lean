@@ -7,6 +7,12 @@ public section
 
 namespace Silmaril.Formats.Arrow.BodyCompression
 
+/-- The preflight envelope reads exactly a bounded prefix of the decoded span. -/
+theorem framePrefix_exact (body : KBytes) (wire : Buffer) (source : body.wf = true)
+    (extent : (payloadSpan wire).offset + (payloadSpan wire).length ≤ body.len) :
+    Internal.framePrefix body wire = (payload body wire).toList.take (Internal.frameHeaderLength body wire) :=
+  Proofs.Formats.Arrow.BodyCompression.framePrefix_exact body wire source extent
+
 /-- Success retains the checked metadata and consumes its descriptors once in
 wire order. All returned lengths fit the aggregate cap and all columns have
 the existing Int32 or Utf8 interpretation of their assigned expanded bytes. -/

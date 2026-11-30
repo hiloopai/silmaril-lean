@@ -15,13 +15,27 @@ open Silmaril.Formats.Compression.Zstd
 open Silmaril.Formats.Compression.Zstd.CheckedFrame
 
 structure Limits where
-  observation : ObservationLimits := {}
+  observation : ObservationLimits := { totalCells := 1024 * 1024 }
   expandedBytes : Nat := 64 * 1024 * 1024
   zstdWindow : Nat := 8 * 1024 * 1024
   commandsPerBlock : Nat := 131072 / 3
   /-- Maximum charged visits to retained Zstd history bytes across one batch. -/
   historyWork : Nat := 512 * 1024 * 1024
+  /-- Aggregate physical block headers, including empty and terminal blocks. -/
+  blocks : Nat := 4096
+  /-- Aggregate compressed block charge for table construction, literals and commands. -/
+  entropyWork : Nat := 2 * 1024 * 1024
+  /-- Maximum per-buffer materialization. For Zstd this counts wire payload plus declared output. -/
+  bufferBytes : Nat := 2 * 1024 * 1024
+  /-- Aggregate Zstd wire payload bytes converted to lists, including any suffix. -/
+  compressedBytes : Nat := 8 * 1024 * 1024
+  /-- Aggregate field-name bytes materialized from the Schema. -/
+  schemaNameBytes : Nat := 8 * 1024 * 1024
   deriving Repr
+
+inductive Source where
+  | schema | record | body
+  deriving DecidableEq, Repr
 
 inductive BufferError where
   | truncatedPrefix (wireLength : Nat)
@@ -34,9 +48,15 @@ inductive Error where
   | schema (cause : Arrow.Error)
   | metadata (cause : MetadataError)
   | body (cause : Arrow.Error)
+  | sourceRepresentation (source : Source)
+  | schemaNameBytesLimit (charged limit : Nat)
   | buffer (index : Nat) (cause : BufferError)
   | expansionLimit (declared limit : Nat)
   | historyWorkLimit (charged limit : Nat)
+  | blockLimit (charged limit : Nat)
+  | entropyWorkLimit (charged limit : Nat)
+  | bufferBytesLimit (index charged limit : Nat)
+  | compressedBytesLimit (charged limit : Nat)
   | column (index : Nat) (cause : Arrow.Error)
   deriving DecidableEq, Repr
 
@@ -72,9 +92,13 @@ structure Observed where
 def zstdLimits (limits : Limits) (payloadLength declared : Nat) : Huffman.Limits :=
   ⟨⟨payloadLength, declared, limits.zstdWindow⟩, limits.commandsPerBlock, ⟨128, ⟨256, 11⟩⟩⟩
 
-/-- Exact bytes from the original descriptor after the eight-byte length word. -/
+/-- The span after the eight-byte length word. Both the scanner and decoder
+use this extent, excluding any inter-buffer padding. -/
+def payloadSpan (wire : Buffer) : Buffer := ⟨wire.offset + 8, wire.length - 8⟩
+
 def payload (body : KBytes) (wire : Buffer) : KBytes :=
-  body.slice (wire.offset + 8) (wire.length - 8)
+  let span := payloadSpan wire
+  body.slice span.offset span.length
 
 def EncodingWire (body : KBytes) (wire : Buffer) : Encoding → Prop
   | .empty => wire.length = 0
@@ -126,6 +150,23 @@ structure BatchWire (limits : Limits) (schema record body : KBytes) (observed : 
   columnsExact : ColumnsWire observed.fields observed.metadata.batch.nodes observed.buffers observed.columns
 
 namespace Internal
+
+/-- Bound work per random byte access even for a caller-constructed byte rope.
+Every internal node covers a byte, so at each depth their number is bounded by
+the source length. -/
+def compactSource : Nat → KBytes → Bool
+  | _, .leaf size value => size ≤ 4096 && value < 256 ^ 4096
+  | fuel + 1, .node size left right =>
+    if size != left.len + right.len then true -- The reader reports a malformed source.
+    else size != 0 && compactSource fuel left && compactSource fuel right
+  | 0, .node .. => false
+
+def checkSource (source : Source) (bytes : KBytes) : Except Error Unit :=
+  if compactSource 32 bytes then .ok () else .error (.sourceRepresentation source)
+
+def checkSchemaNames (limits : Limits) (schema : KBytes) : Except Error Unit := do
+  let charged ← (schemaNameBytes limits.observation.ipc schema).mapError .schema
+  if limits.schemaNameBytes < charged then throw (.schemaNameBytesLimit charged limits.schemaNameBytes)
 
 /-- Inspect only the descriptor and at most eight original bytes. In
 particular an empty descriptor claims no prefix or padding. -/
@@ -194,54 +235,108 @@ def checkExpansion (limit : Nat) (plans : List BufferPlan) : Except Error Unit :
   let total := (plans.map BufferPlan.expandedLength).sum
   if total > limit then .error (.expansionLimit total limit) else .ok ()
 
-/-- Scan complete physical blocks. The retained bound starts at zero in each
-dictionary-free frame. Charge the append and extract in `History.advance`,
-including on the last block. A compressed block also charges the sequence
-executor's first history copy, array-to-list conversion and prefix drop.
-Array growth after the first copy is amortized against block output. -/
-def scanHistory (maximum retention limit : Nat)
-    (available retained charged : Nat) (input : List UInt8) : Except Error Nat := do
-  let first :: second :: third :: rest := input | return charged
+structure FrameWork where
+  blocks : Nat := 0
+  history : Nat := 0
+  entropy : Nat := 0
+
+/-- Inspect three bytes per block and advance over its checked wire extent.
+The retained bound starts empty in each dictionary-free frame. It charges
+append and extract, plus the first history copy, array-to-list conversion and
+prefix drop for a compressed block. The entropy charge covers fixed table
+work plus the literal and command capacities of a compressed block. -/
+def scanFrameWork (limits : Limits) (body : KBytes) (header : Header) (declared : Nat)
+    (offset available retained : Nat) (work : FrameWork) : Except Error FrameWork := do
+  if available < 3 then return work
+  let some first := body.get? offset | return work
+  let some second := body.get? (offset + 1) | return work
+  let some third := body.get? (offset + 2) | return work
   let block := BlockHeader.ofBytes first second third
-  if block.size > maximum || block.kind == 3 then return charged
-  let wireSize := if block.kind == 1 then 1 else block.size
-  if available < 3 + wireSize then return charged
-  let nextCharge := charged + (if block.kind == 2 then 5 else 2) * retained
-  if nextCharge > limit then throw (.historyWorkLimit nextCharge limit)
-  if block.last then return nextCharge
+  let blocks := work.blocks + 1
+  if limits.blocks < blocks then throw (.blockLimit blocks limits.blocks)
+  let work := { work with blocks }
+  let maximum := blockMaximum header
+  if block.size > maximum || block.kind == 3 then return work
+  let extent := 3 + (if block.kind == 1 then 1 else block.size)
+  if available < extent then return work
+  let history := work.history + (if block.kind == 2 then 5 else 2) * retained
+  if limits.historyWork < history then throw (.historyWorkLimit history limits.historyWork)
+  let entropy := if block.kind == 2 then
+    let blockLimits := Sequences.blockLimits header limits.commandsPerBlock declared
+    work.entropy + 65536 + blockLimits.execution.capacity + blockLimits.sequences.sequences
+  else work.entropy
+  if limits.entropyWork < entropy then throw (.entropyWorkLimit entropy limits.entropyWork)
+  let work := ⟨blocks, history, entropy⟩
+  if block.last then return work
   let outputBound := if block.kind == 2 then maximum else block.size
-  scanHistory maximum retention limit (available - (3 + wireSize))
-    (min retention (retained + outputBound)) nextCharge (rest.drop wireSize)
+  scanFrameWork limits body header declared (offset + extent) (available - extent)
+    (min (min header.windowSize declared) (retained + outputBound)) work
 termination_by available
 
-/-- Budget the full batch before expanding its first descriptor. Malformed
-envelopes or incomplete block chains stop that scan and leave diagnostics to
-the decoder, which still checks the original bytes. -/
-def checkHistoryWork (limits : Limits) (body : KBytes) (plans : List BufferPlan) :
+/-- Width of the magic and frame header, from the original descriptor byte.
+The widest header takes 18 bytes including magic. -/
+def frameHeaderLength (body : KBytes) (wire : Buffer) : Nat :=
+  let span := payloadSpan wire
+  if span.length ≤ 4 then 4
+  else
+    let flags := body.byte (span.offset + 4)
+    let single := flags / 32 % 2 = 1
+    5 + (if single then 0 else 1) + didFieldSize (flags % 4) + fcsFieldSize (flags / 64) single
+
+def framePrefix (body : KBytes) (wire : Buffer) : List UInt8 :=
+  let span := payloadSpan wire
+  (body.slice span.offset (min span.length (frameHeaderLength body wire))).toList
+
+/-- Use the same opener as the decoder on the bounded prefix. Its remainder
+gives the first block offset. Invalid envelopes and incomplete chains still
+go through the exact frame decoder. -/
+def checkFrameWork (limits : Limits) (body : KBytes) (plans : List BufferPlan) :
     Except Error Unit := do
-  let mut charged := 0
+  let mut work : FrameWork := {}
   for plan in plans do
     if let .zstd declared := plan.encoding then
-      let input := payload body plan.wire
-      let frameLimits := (zstdLimits limits input.len declared).frame
-      if let .ok (_, header, blocks) := CheckedFrame.Internal.openFrame frameLimits input.toList then
-        charged ← scanHistory (blockMaximum header) (min header.windowSize declared)
-          limits.historyWork blocks.length 0 charged blocks
+      let span := payloadSpan plan.wire
+      if span.offset + span.length ≤ body.len then
+        let headerBytes := framePrefix body plan.wire
+        let frameLimits := (zstdLimits limits span.length declared).frame
+        if let .ok (_, header, suffix) := CheckedFrame.Internal.openFrame frameLimits headerBytes then
+          let consumed := headerBytes.length - suffix.length
+          work ← scanFrameWork limits body header declared (span.offset + consumed)
+            (span.length - consumed) 0 work
+
+/-- Bound list materialization even for an invalid suffix. Literal buffers
+need this cap because the typed Utf8 reader can convert an entire value. -/
+def checkBufferBytes (limits : Limits) (plans : List BufferPlan) : Except Error Unit := do
+  let mut compressed := 0
+  for (plan, index) in plans.zipIdx do
+    let wire := match plan.encoding with
+      | .zstd _ => (payloadSpan plan.wire).length
+      | _ => 0
+    let bytes := wire + plan.expandedLength
+    if limits.bufferBytes < bytes then throw (.bufferBytesLimit index bytes limits.bufferBytes)
+    compressed := compressed + wire
+    if limits.compressedBytes < compressed then
+      throw (.compressedBytesLimit compressed limits.compressedBytes)
 
 end Internal
 
-/-- Check the original layout, cell budget and aggregate expansion before
-slicing payloads, then check history work before decoding any frame. -/
+/-- Check the original layout, cell budget, aggregate expansion, frame work
+and byte budgets before slicing payloads or decoding frames. -/
 def readBatch (limits : Limits) (schema record body : KBytes) : Except Error Observed := do
   let ipc := limits.observation.ipc
+  Internal.checkSource .schema schema
+  Internal.checkSchemaNames limits schema
   let fields ← (readSchema ipc schema).mapError .schema
+  Internal.checkSource .record record
   let metadata ← (readMetadata ipc fields record).mapError .metadata
+  Internal.checkSource .body body
   (Internal.checkBody ipc metadata.bodyLength body).mapError .body
   let _ ← (validateBatch fields metadata.batch body).mapError .body
   (Body.checkBudget limits.observation fields.length metadata.batch.rowCount).mapError .body
   let plans ← Internal.planBuffers body 0 metadata.batch.buffers
   Internal.checkExpansion limits.expandedBytes plans
-  Internal.checkHistoryWork limits body plans
+  Internal.checkFrameWork limits body plans
+  Internal.checkBufferBytes limits plans
   let buffers ← Internal.expandBuffers limits body 0 plans
   let columns ← Internal.readColumns 0 fields metadata.batch.nodes buffers
   return ⟨fields, metadata, buffers, columns⟩

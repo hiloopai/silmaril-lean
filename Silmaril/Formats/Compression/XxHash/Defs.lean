@@ -74,8 +74,9 @@ def stripes {σ : Type} (width : Nat) (step : σ → List UInt8 → σ) :
     Nat → σ → List UInt8 → σ × List UInt8
   | 0, acc, bytes => (acc, bytes)
   | fuel + 1, acc, bytes =>
-    if width ≤ bytes.length then
-      stripes width step fuel (step acc (bytes.take width)) (bytes.drop width)
+    let stripe := bytes.take width
+    if width ≤ stripe.length then
+      stripes width step fuel (step acc stripe) (bytes.drop width)
     else (acc, bytes)
 
 /-! ## XXH32 -/
