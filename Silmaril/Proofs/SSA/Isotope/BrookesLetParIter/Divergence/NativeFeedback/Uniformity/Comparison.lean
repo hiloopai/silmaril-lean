@@ -131,14 +131,9 @@ public theorem iterUniformity_compares (ha : HasType Instr Γ β a A)
   let seed := lowerNative ha γ ρ
   let body x := lowerNative hb γ (ρ, x)
   let body' x := lowerNative hb' γ (ρ, x)
-  have rightAt (x : value A) :
-      (lowerNative (hb'.underBinder.instantiate hh) γ (ρ, x)).MutuallySimulates (body' (f x)) := by
-    have opened := Native.lowerNative_instantiate hh (hb'.underBinder (X := A)) γ (ρ, x) (returns x)
-    change Lowered.MutuallySimulates _ (lowerNative hb' γ (ρ, f x))
-    exact (Native.lowerNative_underBinder hb' γ ρ x (f x)) ▸ opened
   let squareAt (x : value A) :=
     ((normalizeLeft hh hb γ ρ f pureMap x).trans (bilateralOf (ih γ (ρ, x)))).trans
-      (bilateralOf (rightAt x))
+      (bilateralOf (Native.lowerNative_underBinder_instantiate hh hb' γ ρ x (returns x)))
   let seedSquare := mapThen seed f (fun x => lowerNative hh γ (ρ, x)) fun x => (pureMap x).symm
   exact mutuallySimulates (Machine.Bilateral.iterateMap
     (body := fun x => (body x).machine) (body' := fun x => (body' x).machine)
