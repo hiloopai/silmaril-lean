@@ -1,6 +1,6 @@
 # Spherical cylindrical projections
 
-Import `Silmaril.Science.Geodesy.Thms` for the forward maps and their theorems.
+Import `Silmaril.Science.Geodesy.Projections.Thms` for the forward maps and their theorems.
 The maps are noncomputable Lean specifications over exact real numbers with a
 caller-supplied sphere radius `R > 0`.
 
@@ -98,5 +98,5 @@ From the repository root, build the public headers, proofs and regression
 examples with the pinned toolchain.
 
 ```sh
-lake build --wfail +Silmaril.Science.Geodesy.Tests
+lake build --wfail +Silmaril.Science.Geodesy.Projections.Tests
 ```

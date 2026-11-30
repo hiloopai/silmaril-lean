@@ -15,7 +15,7 @@ for the chart, distance conventions and source references.
 
 @[expose] public section
 
-namespace Silmaril.Science.Geodesy
+namespace Silmaril.Science.Geodesy.Projections
 
 noncomputable section
 
@@ -86,4 +86,4 @@ def sphereAreaDensity (radius latitude : ℝ) : ℝ :=
 
 end
 
-end Silmaril.Science.Geodesy
+end Silmaril.Science.Geodesy.Projections

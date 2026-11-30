@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.Science.Geodesy.Defs
+public import Silmaril.Science.Geodesy.Projections.Defs
 public import Mathlib.Analysis.Calculus.Deriv.Basic
 
 import Mathlib.Analysis.Calculus.Deriv.Comp
@@ -14,9 +14,9 @@ import Mathlib.Tactic.Ring
 
 public section
 
-namespace Silmaril.Proofs.Science.Geodesy
+namespace Silmaril.Proofs.Science.Geodesy.Projections
 
-open Silmaril.Science.Geodesy
+open Silmaril.Science.Geodesy.Projections
 
 private theorem seam_end : -Real.pi + 2 * Real.pi = Real.pi := by ring
 
@@ -143,4 +143,4 @@ theorem lambert_pole_jacobian (radius longitude : ℝ) :
       coordinateJacobian (fderiv ℝ (lambert radius) (longitude, -(Real.pi / 2))) = 0 := by
   simp [lambert_jacobian, sphereAreaDensity, Real.cos_pi_div_two, Real.cos_neg]
 
-end Silmaril.Proofs.Science.Geodesy
+end Silmaril.Proofs.Science.Geodesy.Projections

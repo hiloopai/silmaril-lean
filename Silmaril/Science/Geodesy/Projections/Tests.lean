@@ -1,10 +1,10 @@
 module
 
-import Silmaril.Science.Geodesy.Thms
+import Silmaril.Science.Geodesy.Projections.Thms
 import Mathlib.Tactic.Linarith
 import Mathlib.Tactic.NormNum
 
-namespace Silmaril.Science.Geodesy.Tests
+namespace Silmaril.Science.Geodesy.Projections.Tests
 
 private theorem equator : MercatorLatitude 0 := by
   change -(Real.pi / 2) < 0 ∧ 0 < Real.pi / 2
@@ -62,4 +62,4 @@ example : coordinateJacobian (fderiv ℝ (lambert 3) (1, Real.pi / 3)) = 9 / 2 :
   rw [lambert_jacobian]
   norm_num [sphereAreaDensity, Real.cos_pi_div_three]
 
-end Silmaril.Science.Geodesy.Tests
+end Silmaril.Science.Geodesy.Projections.Tests
