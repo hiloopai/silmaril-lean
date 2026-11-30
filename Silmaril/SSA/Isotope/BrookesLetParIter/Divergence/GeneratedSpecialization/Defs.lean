@@ -15,8 +15,7 @@ open GeneratedSoundness (Related)
 variable {ν : Type} [DecidableEq ν]
 
 set_option backward.isDefEq.respectTransparency false in
-/-- The exact local obligations left after applying the contextual, structural,
-renaming, let-beta, and iteration results to the generated-equivalence dispatcher. -/
+/-- The native equation obligation for the generated-equivalence dispatcher. -/
 structure Remainder (Γ : Ctx ν SCType) : Prop where
   native {n : Nat} {β : BoundCtx SCType n} {A : SCType}
       {γ : CtxDen Γ} {ρ : BoundDen β}
@@ -26,13 +25,5 @@ structure Remainder (Γ : Ctx ν SCType) : Prop where
       LetIter.ProofRelevant.LocallyNameless.TypedEquiv.Related (⊥ : Bool) Γ
         (nativeTyping da) (nativeTyping db) →
       Related Lowered.MutuallySimulates γ ρ (derivation da) (derivation db)
-  bsubst {n k : Nat} {β : BoundCtx SCType n} {δ : BoundCtx SCType k} {A : SCType}
-      {a b : LetParIter.Tm ν Instr n}
-      {γ : CtxDen Γ}
-      {σ : Fin n → LetParIter.Tm ν Instr k} (s : Subst (Γ := Γ) β δ σ)
-      (hs : ∀ i, Pure (⊥ : Bool) (σ i)) (da : Derivation Instr Γ β a A)
-      (db : Derivation Instr Γ β b A) {η : BoundDen δ} :
-      (∀ ξ : BoundDen β, Related Lowered.MutuallySimulates γ ξ da db) →
-      Related Lowered.MutuallySimulates γ η (Typing.bsubst s da) (Typing.bsubst s db)
 
 end Silmaril.Isotope.BrookesLetParIter.Divergence.GeneratedSpecialization

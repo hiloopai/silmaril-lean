@@ -35,7 +35,13 @@ theorem rules {ν : Type} [DecidableEq ν] {Γ : Ctx ν SCType} (remaining : Rem
     have left := Lowered.MutuallySimulates.of_eq (lower_rename da r γ ρ)
     have right := Lowered.MutuallySimulates.of_eq (lower_rename db r γ ρ).symm
     exact left.trans ((ih (LetParIter.pullBound r ρ)).trans right)
-  bsubst := remaining.bsubst
+  bsubst := by
+    intro n _ β _ _ _ _ γ _ s hp da db η ih
+    choose values steps returns using fun i : Fin n => lower_pure (s i) (hp i) γ η
+    have images (i : Fin n) := (returns i).mutuallySimulates_returning
+    have left := lower_bsubst_pullValue da s γ η values images
+    have right := lower_bsubst_pullValue db s γ η values images
+    exact left.trans ((ih (pullValue (β := β) values)).trans right.symm)
   op := by
     intro _ _ _ _ _ _ instr _ _ ih
     exact Lowered.MutuallySimulates.bind ih fun a =>
