@@ -82,6 +82,28 @@ DICTIONARY_REPLACEMENT_STREAM = (
      (["néw", None, "雪"], [2, 1, 0], ["雪", None, "néw"]),
      ([], [None], [None])],
 )
+TWO_DICTIONARY_FIELDS = [("étiquette", True, True), ("place", True, False)]
+TWO_DICTIONARY_BASES = [["é", None, "", "🧪"], ["雪", "東京"]]
+TWO_DICTIONARY_BATCHES = [
+    [([3, None, 1, 2], ["🧪", None, None, ""]), ([1, 0, None, 1], ["東京", "雪", None, "東京"])],
+    [([], []), ([], [])],
+    [([0, 3], ["é", "🧪"]), ([None, 0], [None, "雪"])],
+]
+TWO_DICTIONARY_STREAMS = {
+    "dictionary-stream-two-first": (
+        "486c153f3d5ff56385a96890f402d3a30f8a20e613816f6d3b123dd7661f8f71",
+        [-13, 42], [-13, 42], TWO_DICTIONARY_FIELDS, TWO_DICTIONARY_BASES, TWO_DICTIONARY_BATCHES,
+    ),
+    "dictionary-stream-two-second": (
+        "58dc1d5d10eba1326c1cf9b3afd2e139635c7da1b0a42dd2996a3e39542d7278",
+        [-13, 42], [42, -13], TWO_DICTIONARY_FIELDS, TWO_DICTIONARY_BASES, TWO_DICTIONARY_BATCHES,
+    ),
+    "dictionary-stream-two-empty-base": (
+        "ff59cec03d14632fe2ab9c691d252cba7ba92f273fc258589b16bf7fbed7bdc9",
+        [0, 1], [1, 0], [("", True, False), ("required", False, False)], [[], ["x"]],
+        [[([None, None], [None, None]), ([0, 0], ["x", "x"])], [([], []), ([], [])]],
+    ),
+}
 
 
 def check(directory, name, schema, expected):
@@ -206,9 +228,12 @@ def schema_features(metadata):
     return [struct.unpack_from("<q", metadata, vector + 4 + 8 * i)[0] for i in range(count)]
 
 
+def dictionary_field(label, nullable, ordered):
+    return pa.field(label, pa.dictionary(pa.int32(), pa.string(), ordered=ordered), nullable=nullable)
+
+
 def dictionary_schema(field):
-    label, nullable, ordered = field
-    return pa.schema([pa.field(label, pa.dictionary(pa.int32(), pa.string(), ordered=ordered), nullable=nullable)])
+    return pa.schema([dictionary_field(*field)])
 
 
 def check_dictionary_batch(batch, dictionary, indices, values):
@@ -280,6 +305,43 @@ def check_dictionary_stream(directory, name, sha256, field, kinds, batches, flag
     return source, messages
 
 
+def dictionary_id(metadata, table):
+    slot = table_slot(metadata, table, 0)
+    return 0 if slot is None else struct.unpack_from("<q", metadata, slot)[0]
+
+
+def schema_dictionary_ids(metadata):
+    vector = reference(metadata, table_slot(metadata, message_payload(metadata), 1))
+    count = struct.unpack_from("<I", metadata, vector)[0]
+    fields = [reference(metadata, vector + 4 + 4 * index) for index in range(count)]
+    return [dictionary_id(metadata, reference(metadata, table_slot(metadata, field, 4))) for field in fields]
+
+
+def check_two_dictionary_stream(directory, name, sha256, ids, base_order, fields, bases, batches):
+    source = (directory / f"{name}.arrows").read_bytes()
+    digest = hashlib.sha256(source).hexdigest()
+    assert digest == sha256, (name, digest)
+    assert source[:4] == b"\xff" * 4 and source[-8:] == b"\xff" * 4 + b"\0" * 4
+    messages = list(pa.ipc.MessageReader.open_stream(source))
+    assert [m.type for m in messages] == ["schema", "dictionary", "dictionary"] + ["record batch"] * len(batches)
+    assert all(m.metadata_version == pa.ipc.MetadataVersion.V5 for m in messages)
+    schema = messages[0].metadata.to_pybytes()
+    assert schema_dictionary_ids(schema) == ids and schema_features(schema) == []
+    metadata = [m.metadata.to_pybytes() for m in messages[1:3]]
+    assert [dictionary_flag(data) for data in metadata] == [0, 0]
+    assert [dictionary_id(data, message_payload(data)) for data in metadata] == base_order
+    assert sum(8 + m.metadata.size + m.body.size for m in messages) + 8 == len(source)
+    with pa.ipc.open_stream(source) as reader:
+        assert reader.schema == pa.schema([dictionary_field(*field) for field in fields])
+        for batch, expected in zip(reader, batches, strict=True):
+            batch.validate(full=True)
+            for column, base, (indices, values) in zip(batch.columns, bases, expected, strict=True):
+                assert column.dictionary.to_pylist() == base
+                assert column.indices.to_pylist() == indices
+                assert column.to_pylist() == values
+    print(f"{name}: base IDs {base_order}, {len(batches)} batches, {len(source)} stream bytes, SHA-256 {digest}")
+
+
 def check_retired_index(source, messages, expected_early):
     offset = 0
     records = 0
@@ -338,6 +400,8 @@ def main():
         if args.streams:
             for name, case in DICTIONARY_STREAMS.items():
                 check_dictionary_stream(args.directory, name, *case)
+            for name, case in TWO_DICTIONARY_STREAMS.items():
+                check_two_dictionary_stream(args.directory, name, *case)
             source, messages = check_dictionary_stream(
                 args.directory, "dictionary-stream-replacement", *DICTIONARY_REPLACEMENT_STREAM,
                 flags=(0, 0, 1, 0), features=(1,),

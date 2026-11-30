@@ -45,3 +45,34 @@ lake env leanchecker --fresh Silmaril.Formats.Arrow.Dictionary.Stream.Two.Thms
 (cd tests/formats/arrow-ipc/dictionary && sha256sum -c ../../../../scripts/arrow-ipc-dictionary/SHA256SUMS)
 python -I scripts/arrow-ipc-dictionary/fixtures.py
 ```
+
+## Writer
+
+`Dictionary.Stream.Two.Writer.emit` takes two fields and their supplied
+bases in schema order, plus each record's pair of nullable Int32 index
+columns. `Input.firstBase` chooses the first base frame. The choice leaves
+the schema and the physical record columns in caller field order.
+[Writer](../../Silmaril/Formats/Arrow/Dictionary/Stream/Two/Writer/Defs.lean)
+
+Preflight checks distinct, representable dictionary IDs, equal column
+lengths, and field nullability. The bases share an entry cap and the records
+share row and batch caps. The wire cap includes both bases, Schema, records
+and EOS. Each non-null index must fit its own base. The writer admits empty
+bases and empty records. The base frames are full DictionaryBatches.
+
+Successful output is checked with the public reader. The round-trip theorem
+recovers the exact schema, both bases, and every ordered pair of indices and
+reference-expanded values through EOS. Pinned PyArrow 26.0.1 validates
+the emitted bytes in both base orders, including unequal base lengths,
+nullable indices and entries, and an empty-base stream. The oracle also
+checks the signed schema and frame IDs on the wire.
+[Round-trip theorem](../../Silmaril/Formats/Arrow/Dictionary/Stream/Two/Writer/Thms.lean) ·
+[Readback oracle](../../tests/formats/arrow-ipc/read_writer_fixtures.py)
+
+```sh
+make check CHECK_TARGETS='+Silmaril.Formats.Arrow.Dictionary.Stream.Two.Writer.Axioms arrow_ipc_metadata_tests'
+lake env leanchecker --fresh Silmaril.Formats.Arrow.Dictionary.Stream.Two.Writer.Thms
+out=$(mktemp -d)
+.lake/build/bin/arrow_ipc_metadata_tests --write-stream-fixtures "$out"
+python -I tests/formats/arrow-ipc/read_writer_fixtures.py "$out" --streams
+```
