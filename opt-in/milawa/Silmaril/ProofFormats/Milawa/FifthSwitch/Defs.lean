@@ -22,7 +22,7 @@ private def decodeAssignment : Object → Except String (List (Term × Bool))
   | .cons _ _ => throw "invalid assignment binding"
   | _ => pure []
 
-private def level6Head (allowRecipes : Bool) (tag : String) (raw : Object) :
+def level6Head (allowRecipes : Bool) (tag : String) (raw : Object) :
     Except String (Method × Option Substitution × Level6.Extra) := do
   if tag == Level6.simpleSplit then
     return (.unsupported tag, none, { prior := .none, clause := some (← decodeSplitClause raw) })
@@ -58,7 +58,7 @@ def readLevel6RecipeChunk (text : String) : Except String Level6.Native.Recipes 
   let (_, dag, extras) ← readDagWithPayload recipeHead text true
   return ⟨dag, extras⟩
 
-private def readLevel6WithRecipes (text : String) (proofList : Bool)
+def readLevel6WithRecipes (text : String) (proofList : Bool)
     (recipes : List Level6.Native.Recipes) : Except String (Object × Level6.Proof) := do
   let (raw, dag, extras) ← readDagWithPayload (level6Head true) text proofList
   return (raw, { dag, extras, recipes })

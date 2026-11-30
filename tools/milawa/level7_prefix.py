@@ -14,6 +14,14 @@ from reconstruction import PROOF_PATH, event_receipt, manifest_table, stage_file
 HERE = Path(__file__).resolve().parent
 REFERENCE = "b76e1353988e618d4d1622fb9a38fac44a1292d6"
 FIRST, FIDELITY = 8558, 9389
+SWITCH = "1c5e24066ede1cf11a0ced86c9f3baa9544189debb696232bfac8ff91711a822"
+FIDELITY_COMMAND = "76a81d90207c6e13bd7add8ae10455def110f41273aabb46c88d3e28779822ca"
+FIDELITY_PROOF = "d546a49240ea5fa1adc97ab505d1a52e2578bb59974f390b7ea44450f55f94b7"
+CONTROL_COMMAND = "648a1e458cf649c7a3380488f633fe7bae37e25071586dc7a96b743abd3c5f28"
+CONTROL_PROOF = "448a79dfacf9c5c04d9029123768c02f2871b1b84cdbbd5a3a43f31842a50f4c"
+CONTROL_PATH = "Proofs/split-control.proof"
+POSITIVE = "3c2bddb166014b544e1f76802840176f83ffe0ebb39f77a2abbfe49b379c3c23"
+DEFINITIONS = "9cbb8f2ffe6e156992c63270d214703c3155da7feb5c71806f0c06dc62b0e1c1"
 STAGE = "ebfdbb74d59620a4b85d630ac8e0d6ca8f2e08b116a3df8701438e598200e0ac"
 REPAIRED = "766b5f7440028227454b75b93931f301ac5abbd5bf3123822112d6db6698c6c6"
 LITERAL = "8ea9db870b8e941277292dc63ef43403a363c4972d1960dbbf45285ba8c4ac43"
@@ -95,3 +103,30 @@ def generate_recipes(milawa, work, first, through):
     if (status.returncode != 44 or actual != list(range(first, through + 1))
             or "SILMARIL-LEVEL6-RECIPES-COMPLETE" not in text):
         raise ValueError(f"Level 6 recipe generation stopped after {actual[-1:]}, see {log}")
+
+
+def stage_sixth_switch(audit, work, records):
+    """Pin the exact DEFINE commands, fidelity, switch and isolated control."""
+    history = read_checked(audit / "through-level7.events", REPAIRED).splitlines(keepends=True)
+    commands = [command for command, _ in records]
+    switch = history[-1]
+    if commands != history[:-1] or sha256(switch).hexdigest() != SWITCH:
+        raise ValueError("expected the exact repaired predecessor and SWITCH at 9390")
+    if sha256(commands[-1]).hexdigest() != FIDELITY_COMMAND:
+        raise ValueError("expected the exact Level 7 fidelity command at 9389")
+    read_checked(work / records[-1][1], FIDELITY_PROOF)
+    control = read_checked(audit / "level7-control.events", CONTROL_COMMAND)
+    proof = read_checked(audit / CONTROL_PATH, CONTROL_PROOF)
+    if b"".join(history) + control != read_checked(audit / "level7-positive.events", POSITIVE):
+        raise ValueError("expected the audited Level 7 positive and exact control")
+    pins = []
+    for row in read_checked(HERE / "level7-definitions.tsv", DEFINITIONS).decode("ascii").splitlines():
+        number, name, digest = row.split("\t")
+        command = commands[int(number) - 1]
+        if not command.startswith(f"(DEFINE {name} ".encode("ascii")) or sha256(command).hexdigest() != digest:
+            raise ValueError(f"event {number}: expected pinned DEFINE {name}")
+        pins.append(command)
+    (work / CONTROL_PATH).write_bytes(proof)
+    (work / "level7-control.events").write_bytes(control)
+    (work / "level7-definitions.events").write_bytes(b"".join(pins))
+    return switch, None
