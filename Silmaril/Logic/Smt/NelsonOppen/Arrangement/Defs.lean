@@ -11,7 +11,7 @@ A true entry specifies equality, and a false entry specifies disequality.
 
 namespace Silmaril.Logic.Smt.NelsonOppen
 
-universe u v
+universe u v w
 
 variable {S : Type u} {k : Nat}
 
@@ -65,7 +65,7 @@ def Realizes (a : Arrangement Γ) (ρ : ∀ i, A (Γ i)) : Prop :=
   ∀ (s : S) (i j : Fiber Γ s), a.equal i j = true ↔ fiberValue ρ i = fiberValue ρ j
 
 /-- Two assignments have the same equality pattern on each sort fiber. -/
-def SamePattern {B : S → Type*} (ρ : ∀ i, A (Γ i)) (σ : ∀ i, B (Γ i)) : Prop :=
+def SamePattern {B : S → Type w} (ρ : ∀ i, A (Γ i)) (σ : ∀ i, B (Γ i)) : Prop :=
   ∀ (s : S) (i j : Fiber Γ s), fiberValue ρ i = fiberValue ρ j ↔
     fiberValue σ i = fiberValue σ j
 
