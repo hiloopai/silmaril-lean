@@ -135,6 +135,79 @@ def arguments? {layout : Layout} : (sources : List (Body.Expr layout)) →
     let tail ← arguments? rest
     return ⟨argument.val :: tail.val, .cons argument.property tail.property⟩
 
+open Core.Closure.Try (Action Filter Handler Plan)
+
+inductive ListTranslation {Input Output : Type} (relation : Input → Output → Prop) :
+    List Input → List Output → Prop where
+  | nil : ListTranslation relation [] []
+  | cons {first target rest targets} (head : relation first target)
+      (tail : ListTranslation relation rest targets) :
+      ListTranslation relation (first :: rest) (target :: targets)
+
+def translateList? {Input Output : Type} {relation : Input → Output → Prop}
+    (translate : (source : Input) → Option {target // relation source target}) :
+    (source : List Input) → Option {targets // ListTranslation relation source targets}
+  | [] => some ⟨[], .nil⟩
+  | first :: rest => do
+    let head ← translate first
+    let tail ← translateList? translate rest
+    return ⟨head.val :: tail.val, .cons head.property tail.property⟩
+
+inductive TryActionTranslation {layout : Layout} :
+    Body.TryAction layout → Action layout (Operand layout) → Prop where
+  | store {slot source operand} (value : OperandTranslation source operand) :
+      TryActionTranslation (.store slot source) (.store slot operand)
+  | assert {source operand} (test : OperandTranslation source operand) :
+      TryActionTranslation (.assert source) (.assert operand)
+  | reraise : TryActionTranslation .reraise .reraise
+
+def tryAction? {layout : Layout} : (source : Body.TryAction layout) →
+    Option {target // TryActionTranslation source target}
+  | .store slot source => (operand? source).map fun value => ⟨.store slot value.val, .store value.property⟩
+  | .assert source => (operand? source).map fun test => ⟨.assert test.val, .assert test.property⟩
+  | .reraise => some ⟨.reraise, .reraise⟩
+
+inductive TryFilterTranslation {layout : Layout} :
+    Filter (Body.Expr layout) → Filter (NameRead layout) → Prop where
+  | named {source name} (read : NameReadTranslation source name) :
+      TryFilterTranslation (.named source) (.named name)
+  | tuple {source names} (reads : ListTranslation NameReadTranslation source names) :
+      TryFilterTranslation (.tuple source) (.tuple names)
+
+def tryFilter? {layout : Layout} : (source : Filter (Body.Expr layout)) →
+    Option {target // TryFilterTranslation source target}
+  | .named source => (nameRead? source).map fun name => ⟨.named name.val, .named name.property⟩
+  | .tuple sources => (translateList? nameRead? sources).map fun names => ⟨.tuple names.val, .tuple names.property⟩
+
+abbrev TryHandler (layout : Layout) := Handler layout (Operand layout) (NameRead layout)
+abbrev TryPlan (layout : Layout) := Plan layout (Operand layout) (NameRead layout)
+
+inductive TryHandlerTranslation {layout : Layout} : Body.TryHandler layout → TryHandler layout → Prop where
+  | bare {source actions} (suite : ListTranslation TryActionTranslation source actions) :
+      TryHandlerTranslation ⟨none, source⟩ ⟨none, actions⟩
+  | filtered {source target filter checked} (test : TryFilterTranslation filter checked)
+      (suite : ListTranslation TryActionTranslation source target) :
+      TryHandlerTranslation ⟨some filter, source⟩ ⟨some checked, target⟩
+
+def tryHandler? {layout : Layout} : (source : Body.TryHandler layout) →
+    Option {target // TryHandlerTranslation source target}
+  | ⟨none, body⟩ => (translateList? tryAction? body).map fun suite => ⟨⟨none, suite.val⟩, .bare suite.property⟩
+  | ⟨some filter, body⟩ => do
+    let test ← tryFilter? filter
+    let suite ← translateList? tryAction? body
+    return ⟨⟨some test.val, suite.val⟩, .filtered test.property suite.property⟩
+
+structure TryPlanTranslation {layout : Layout} (source : Body.TryPlan layout) (target : TryPlan layout) : Prop where
+  body : ListTranslation TryActionTranslation source.body target.body
+  handlers : ListTranslation TryHandlerTranslation source.handlers target.handlers
+  otherwise : ListTranslation TryActionTranslation source.otherwise target.otherwise
+
+def tryPlan? {layout : Layout} (source : Body.TryPlan layout) : Option {target // TryPlanTranslation source target} := do
+  let body ← translateList? tryAction? source.body
+  let handlers ← translateList? tryHandler? source.handlers
+  let otherwise ← translateList? tryAction? source.otherwise
+  return ⟨⟨body.val, handlers.val, otherwise.val⟩, ⟨body.property, handlers.property, otherwise.property⟩⟩
+
 inductive Translation {layout : Layout} :
     Link.Code layout → Core.Closure.Executor.Body layout → Prop where
   | ret {source target} (value : OperandTranslation source target) :
@@ -164,6 +237,8 @@ inductive Translation {layout : Layout} :
       (calleeTranslation : OperandTranslation callee function)
       (argumentTranslation : ArgumentsTranslation arguments operands) (tail : Translation rest next) :
       Translation (.discardCall callee arguments rest) (.callTo .discard function operands next)
+  | tryExcept {source target rest next} (plan : TryPlanTranslation source target) (tail : Translation rest next) :
+      Translation (.tryExcept source rest) (.tryExcept target next)
   | assign {slot source target rest next}
       (value : OperandTranslation source target) (tail : Translation rest next) :
       Translation (.assign slot source rest) (.store slot target next)
@@ -218,6 +293,10 @@ def lowerCode {layout : Layout} : (code : Link.Code layout) →
     let tail ← lowerCode rest
     return ⟨.callTo .discard function.val operands.val tail.val,
       .discardCall function.property operands.property tail.property⟩
+  | .tryExcept source rest => do
+    let plan ← tryPlan? source
+    let tail ← lowerCode rest
+    return ⟨.tryExcept plan.val tail.val, .tryExcept plan.property tail.property⟩
   | .assign slot (.call callee arguments) rest => do
     let function ← operand? callee
     let operands ← arguments? arguments

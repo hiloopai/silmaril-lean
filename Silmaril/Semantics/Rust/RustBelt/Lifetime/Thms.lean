@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Semantics.Rust.RustBelt.Lifetime.Defs
+import Silmaril.Proofs.Semantics.Rust.RustBelt.Lifetime.Registry
 import Silmaril.Proofs.Semantics.Rust.RustBelt.Lifetime.Tokens
 
 public section
@@ -8,6 +9,90 @@ public section
 namespace Silmaril.Semantics.Rust.RustBelt.Lifetime
 
 open Iris Iris.Std Iris.Algebra Auth Iris.ORA Iris.BI Iris.ProofMode
+
+section IntersectionRegistry
+
+variable {GF : BundledGFunctors} [ElemG GF (constOF (Auth IntersectionGhostMap))]
+
+local bi (IProp GF)
+
+instance intersection_registered_persistent (γ : GName) (κ : Lft) (n : IntersectionNames) :
+    Persistent (intersection_registered (GF := GF) γ κ n) :=
+  Proofs.Semantics.Rust.RustBelt.Lifetime.intersection_registered_persistent γ κ n
+
+/-- Fragments for the same intersection agree on all three names
+(`model/primitive.v:62–70`, `96–104`, `130–138`). -/
+theorem intersection_registered_agree (γ : GName) (κ : Lft) (n m : IntersectionNames) :
+    ⊢ intersection_registered γ κ n -∗ intersection_registered γ κ m -∗ ⌜n = m⌝ :=
+  Proofs.Semantics.Rust.RustBelt.Lifetime.intersection_registered_agree γ κ n m
+
+/-- A fragment determines the exact authoritative lookup, strengthening the
+domain fact in `own_ilft_auth_agree` (`model/primitive.v:35–43`). -/
+theorem intersection_lookup (γ : GName) (I : IntersectionMap) (κ : Lft) (n : IntersectionNames) :
+    ⊢ own_intersections γ I -∗ intersection_registered γ κ n -∗ ⌜get? I κ = some n⌝ :=
+  Proofs.Semantics.Rust.RustBelt.Lifetime.intersection_lookup γ I κ n
+
+/-- Insert a fresh key and issue its agreement fragment
+(`ilft_create`, `model/faking.v:27–31`). -/
+theorem intersection_insert (γ : GName) (I : IntersectionMap) (κ : Lft) (n : IntersectionNames)
+    (fresh : get? I κ = none) :
+    ⊢ own_intersections γ I ==∗
+      own_intersections γ (insert I κ n) ∗ intersection_registered γ κ n :=
+  Proofs.Semantics.Rust.RustBelt.Lifetime.intersection_insert γ I κ n fresh
+
+variable {hlc : HasLC} [InvGS_gen hlc GF]
+
+instance intersection_ctx_persistent (γ : GName) (entry : Lft → IntersectionNames → IProp GF) :
+    Persistent (intersection_ctx γ entry) :=
+  Proofs.Semantics.Rust.RustBelt.Lifetime.intersection_ctx_persistent γ entry
+
+/-- Allocate the empty intersection authority from `lft_init`
+(`model/primitive.v:21–32`) in its standalone invariant. -/
+theorem intersection_ctx_init (E : CoPset) (entry : Lft → IntersectionNames → IProp GF) :
+    ⊢ |={E}=> ∃ γ, intersection_ctx γ entry :=
+  Proofs.Semantics.Rust.RustBelt.Lifetime.intersection_ctx_init E entry
+
+/-- Reuse the names for an existing key or install a new entry, then restore
+the caller's mask. The initializer supplies the new names and delayed resource
+under the open mask. These abstract the per-entry allocation and initialization
+in `ilft_create` (`model/faking.v:18–78`). -/
+theorem intersection_register (γ : GName) (entry : Lft → IntersectionNames → IProp GF)
+    (E : CoPset) (κ : Lft) (hE : ↑intersectionN ⊆ E) :
+    ⊢ intersection_ctx γ entry -∗
+      (|={E \ ↑intersectionN}=> ∃ n, ▷ entry κ n) ={E}=∗
+      ∃ n, intersection_registered γ κ n :=
+  Proofs.Semantics.Rust.RustBelt.Lifetime.intersection_register γ entry E κ hE
+
+/-- Use a registration to extract the delayed entry. The close wand takes the
+entry back and restores the caller's mask (`model/borrow.v:48–61`). -/
+theorem intersection_lookup_acc (γ : GName) (entry : Lft → IntersectionNames → IProp GF)
+    (E : CoPset) (κ : Lft) (n : IntersectionNames) (hE : ↑intersectionN ⊆ E) :
+    ⊢ intersection_ctx γ entry -∗ intersection_registered γ κ n ={E, E \ ↑intersectionN}=∗
+      ▷ entry κ n ∗ (▷ entry κ n ={E \ ↑intersectionN, E}=∗ True) :=
+  Proofs.Semantics.Rust.RustBelt.Lifetime.intersection_lookup_acc γ entry E κ n hE
+
+/-- Exactly the registered keys containing the dying atom are selected
+(`elem_of_kill_set`, `model/creation.v:103–107`). -/
+theorem intersection_kill_set_lookup (I : IntersectionMap) (a : AtomicLft)
+    (κ : Lft) (n : IntersectionNames) :
+    get? (intersection_kill_set I a) κ = some n ↔ a ∈ κ ∧ get? I κ = some n :=
+  Proofs.Semantics.Rust.RustBelt.Lifetime.intersection_kill_set_lookup I a κ n
+
+open Classical in
+/-- Process the finite set selected in `model/creation.v:138–153`. Each selected
+key receives a death witness from the dying atom, and other entries stay in `P`.
+The boxed premise supplies the transition at each selected key under the same
+mask `E`. It must be proved separately for the artifact's borrow and inheritance
+state, including the dependencies between intersections in `lft_kill`. -/
+theorem intersection_process_affected [ElemG GF (constOF (Auth AtomicMap))]
+    (γ γa : GName) (I : IntersectionMap) (a : AtomicLft) (E : CoPset)
+    (P Q : Lft → IntersectionNames → IProp GF) :
+    ⊢ □ (∀ κ n, ⌜a ∈ κ⌝ → lft_dead γa κ -∗ P κ n ={E}=∗ Q κ n) -∗
+      lft_dead γa ({a} : Lft) -∗ own_intersections γ I -∗ intersection_entries P I ={E}=∗
+      own_intersections γ I ∗ intersection_entries (fun κ n => if a ∈ κ then Q κ n else P κ n) I :=
+  Proofs.Semantics.Rust.RustBelt.Lifetime.intersection_process_affected γ γa I a E P Q
+
+end IntersectionRegistry
 
 /-- Insert a full live entry at an unused atomic name and issue its fragment. -/
 theorem atomic_alloc_update {A : AtomicMap} {a : AtomicLft} (fresh : get? A a = none) :

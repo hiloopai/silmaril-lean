@@ -1,0 +1,33 @@
+{
+  "manifest": {
+    "name": "sqlite-3.54.1-amd64-leaves",
+    "rows": [
+      {"id": "sqlite.threadsafe", "symbol": "sqlite3_threadsafe", "signature": "registers", "abi": "sysv64", "frame": "returnSlot"},
+      {"id": "sqlite.get4byte", "symbol": "sqlite3Get4byte", "signature": "readBE32", "abi": "sysv64", "frame": "read4ThenReturn"},
+      {"id": "sqlite.put4byte", "symbol": "sqlite3Put4byte", "signature": "writeBE32", "abi": "sysv64", "frame": "write4ThenReturn"},
+      {"id": "sqlite.setlk-timeout", "symbol": "sqlite3_setlk_timeout", "signature": "registers", "abi": "sysv64", "frame": "returnSlot"}
+    ],
+    "imports": []
+  },
+  "builds": [
+    {
+      "id": "gcc-Og", "kind": "shared", "registerMode": "straight", "cfgRows": ["sqlite.setlk-timeout"],
+      "sha256": "2b814a220b3efbee1e00954ff6dc8e932e49297aeca0b9edce95d7bc5d7517a6",
+      "path": "corpus/variants/sqlite/3.54.1/default/x86_64/Og/unstripped/libsqlite3.so"
+    },
+    {
+      "id": "gcc-O2", "kind": "shared", "registerMode": "cfg",
+      "sha256": "fcdd0cd75ea98cee14f2743832c6ad2ed4dd4229e2b5093f8bce7dc33c9c17f8",
+      "path": "corpus/variants/sqlite/3.54.1/default/x86_64/O2/unstripped/libsqlite3.so"
+    },
+    {
+      "id": "gcc-O0", "kind": "shared", "registerMode": "straight", "cfgRows": ["sqlite.setlk-timeout"],
+      "sha256": "0b067388f3f4f5c644dbebd9b832ec18b16fcfa0e857b0b7fa558fb3549bd4f4",
+      "path": "corpus/variants/sqlite/3.54.1/default/x86_64/O0/unstripped/libsqlite3.so"
+    }
+  ],
+  "relocatable": {
+    "id": "gcc14-O2-no-inline-rel", "kind": "relocatable", "registerMode": "cfg",
+    "sha256": "b90d619dcc90d30188ac419384e3e6476111aa271c2d69fbf30705492a3a5ae0"
+  }
+}

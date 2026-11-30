@@ -44,6 +44,81 @@ private def blockKind : List Char → RawKind
 uses the same source slice to construct the spelling and its byte range. -/
 private abbrev ScanStep := Except (ErrorCode × Nat × String) (RawKind × Nat)
 
+private def hasBareCr : List Char → Bool
+  | '\r' :: '\n' :: rest => hasBareCr rest
+  | '\r' :: _ => true
+  | _ :: rest => hasBareCr rest
+  | [] => false
+
+private def commentStep (kind : RawKind) (body : List Char) (width : Nat) : ScanStep :=
+  if kind = .docComment && hasBareCr (body.take (width - 1)) then
+    .error (.invalidLexeme, width, "isolated carriage return in doc comment")
+  else .ok (kind, width)
+
+private def hexDigit (c : Char) : Option Nat :=
+  let n := c.toNat
+  if c.isDigit then some (n - '0'.toNat)
+  else if 'a' ≤ c && c ≤ 'f' then some (n - 'a'.toNat + 10)
+  else if 'A' ≤ c && c ≤ 'F' then some (n - 'A'.toNat + 10)
+  else none
+
+private inductive StringState where
+  | body
+  | escape
+  | hexFirst
+  | hexLast
+  | unicodeBrace
+  | unicodeDigits (count value : Nat)
+
+private def finishString (rest : List Char) (width : Nat) : ScanStep :=
+  match rest with
+  | c :: _ =>
+    if isWordStart c then
+      .error (.unsupported, width + prefixWidth isWordContinue rest 0,
+        "string literal suffixes are outside the source profile")
+    else .ok (.literal .string, width)
+  | [] => .ok (.literal .string, width)
+
+-- Validation counts source characters and leaves escape interpretation to consumers.
+private def stringStep : List Char → Nat → StringState → ScanStep
+  | [], width, _ => .error (.invalidLexeme, width, "unterminated string literal")
+  | c :: rest, width, state =>
+    let next := width + 1
+    match state with
+    | .body =>
+      match c, rest with
+      | '"', _ => finishString rest next
+      | '\\', _ => stringStep rest next .escape
+      | '\r', '\n' :: _ => stringStep rest next .body
+      | '\r', _ => .error (.invalidLexeme, next, "isolated carriage return in string literal")
+      | _, _ => stringStep rest next .body
+    | .escape =>
+      match c, rest with
+      | 'x', _ => stringStep rest next .hexFirst
+      | 'u', _ => stringStep rest next .unicodeBrace
+      | '\r', '\n' :: _ => stringStep rest next .escape
+      | '"', _ | '\'', _ | '\\', _ | 'n', _ | 'r', _ | 't', _ | '0', _ | '\n', _ =>
+        stringStep rest next .body
+      | _, _ => .error (.invalidLexeme, next, "invalid string escape")
+    | .hexFirst =>
+      if '0' ≤ c && c ≤ '7' then stringStep rest next .hexLast
+      else .error (.invalidLexeme, next, "expected an octal digit in ASCII string escape")
+    | .hexLast =>
+      if (hexDigit c).isSome then stringStep rest next .body
+      else .error (.invalidLexeme, next, "expected a hexadecimal digit in ASCII string escape")
+    | .unicodeBrace =>
+      if c == '{' then stringStep rest next (.unicodeDigits 0 0)
+      else .error (.invalidLexeme, next, "expected '{' in Unicode string escape")
+    | .unicodeDigits count value =>
+      if c == '_' && count > 0 then stringStep rest next state
+      else if c == '}' && count > 0 && Char.isValidCharNat value then stringStep rest next .body
+      else
+        match hexDigit c with
+        | some digit =>
+          if count < 6 then stringStep rest next (.unicodeDigits (count + 1) (value * 16 + digit))
+          else .error (.invalidLexeme, next, "too many digits in Unicode string escape")
+        | none => .error (.invalidLexeme, next, "invalid Unicode string escape")
+
 private def wordStep (first : Char) (rest : List Char) : ScanStep :=
   let width := prefixWidth isWordContinue rest 0
   let spelling := String.ofList (first :: rest.take width)
@@ -98,10 +173,10 @@ private def decimalStep (rest : List Char) : ScanStep :=
 
 private def scanHead (first : Char) (rest : List Char) : ScanStep :=
   match first, rest with
-  | '/', '/' :: body => .ok (lineKind body, lineWidth body 1)
+  | '/', '/' :: body => commentStep (lineKind body) body (lineWidth body 1)
   | '/', '*' :: body =>
     match blockWidth body 1 1 with
-    | some width => .ok (blockKind body, width)
+    | some width => commentStep (blockKind body) body width
     | none => .error (.unterminatedComment, rest.length, "unterminated block comment")
   | '(', _ => .ok (.openDelim .paren, 0)
   | ')', _ => .ok (.closeDelim .paren, 0)
@@ -110,7 +185,7 @@ private def scanHead (first : Char) (rest : List Char) : ScanStep :=
   | '{', _ => .ok (.openDelim .brace, 0)
   | '}', _ => .ok (.closeDelim .brace, 0)
   | '\'', _ => lifetimeStep rest
-  | '"', _ => .error (.unsupported, 0, "string literals are outside the source profile")
+  | '"', _ => stringStep rest 0 .body
   | '#', '#' :: _ | '#', '"' :: _ => .error (.unsupported, 1, "reserved Rust 2024 guard")
   | c, _ =>
     if isWhitespace c then .ok (.whitespace, prefixWidth isWhitespace rest 0)
@@ -155,8 +230,16 @@ decreasing_by simp [List.length_drop]; omega
 /-- Scan the Rust 2024 v1 source fragment, retaining exact spelling and UTF-8
 byte spans. This profile admits Rust whitespace, comments, ASCII words and raw
 identifiers, ordinary ASCII lifetimes, unsuffixed decimal integers (including
-digit separators), punctuation, and physical delimiters. Doc comments reach
-grouping as raw lexemes. BOMs and shebangs are rejected; CRLF stays in the source.
+digit separators), unsuffixed ordinary strings, punctuation, and physical
+delimiters. Strings admit direct Unicode and line breaks, quote and ASCII
+escapes, Unicode scalar escapes, and backslash-newline continuations. String
+spelling retains both quotes, all escapes, and CRLF from the original source.
+Isolated CR is rejected in strings (including continuation whitespace) and doc
+comments. Prefixed and suffixed strings, BOMs and shebangs are unsupported.
+
+The lexical reference is the pinned Rust 1.85.0 Reference on
+[strings](https://github.com/rust-lang/reference/blob/b05d56e8dfab65ac842b898ccdac5cd61c163556/src/tokens.md#string-literals)
+and [comments](https://github.com/rust-lang/reference/blob/b05d56e8dfab65ac842b898ccdac5cd61c163556/src/comments.md).
 -/
 public def lex (source : String) : Except Diagnostic RawStream :=
   let chars := source.toList

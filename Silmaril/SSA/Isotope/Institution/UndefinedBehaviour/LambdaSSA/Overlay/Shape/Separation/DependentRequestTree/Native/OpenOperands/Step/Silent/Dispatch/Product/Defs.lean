@@ -10,14 +10,36 @@ public import Silmaril.SSA.Isotope.Institution.UndefinedBehaviour.LambdaSSA.Over
 namespace Silmaril.Isotope.LambdaSSA.UB.Overlay.Shape.DependentRequestTree.NativeExtraction.OpenOperands.Silent.Dispatch
 
 open Category.FiniteIteration hiding Table
+open CFG.Dependent (Packet)
 open CFG.Dependent.Native (withExitUB)
 open Syntax (Payload StatePrimitives model)
-open TwoRequest (Exits)
+open TwoRequest (Exits Tag)
 
 universe u v
 
 variable {Φ : Type u} [HasTy Φ Syntax.Ty] [DecidableEq Φ] {S : RequestSignature Φ}
   {R T : List Syntax.Ty} {A : Syntax.Ty}
+
+/-- Product edges depend only on normalized heads and the shared typed replies. -/
+def headProductEdges (lower : Packet R → Head S R) (upper : Packet T → Head S T)
+    (replies : ReplyEnumeration S) (pair : ProductConfig R T) : List (ProductEdge S R T) :=
+  (lower pair.1).productEdges replies (upper pair.2)
+
+/-- Inspect the same reachable pairs while comparing complete structural return values. -/
+def headProductMismatch? (lower : Packet R → Head S R) (upper : Packet T → Head S T)
+    (out : Packet R → Tag → Value Unit) (out' : Packet T → Tag → Value Unit)
+    (start : ProductConfig R T) (replies : ReplyEnumeration S)
+    (left : ConfigurationEnumeration R) (right : ConfigurationEnumeration T) :
+    Option (ProductSearch.Visit S R T) :=
+  (ProductSearch.visits (headProductEdges lower upper replies) start left right).find? fun v =>
+    !(lower v.1.1).checkPairWith replies
+      (fun i j => decide ((i, out v.1.1 i) = (j, out' v.1.2 j))) (fun _ _ => true) (upper v.1.2)
+
+/-- One state per visited pair suffices for the shared reply prefix and terminal test. -/
+def headProductCutoff (lower : Packet R → Head S R) (upper : Packet T → Head S T)
+    (start : ProductConfig R T) (replies : ReplyEnumeration S)
+    (left : ConfigurationEnumeration R) (right : ConfigurationEnumeration T) : Nat :=
+  (ProductSearch.visits (headProductEdges lower upper replies) start left right).length
 
 /-- Silent hops have already been resolved at each whole typed packet.
 Only equal exposed requests contribute typed reply edges. -/
@@ -25,7 +47,7 @@ def Table.productEdges (g : Table S R) (h : Table S T)
     (a : Payload (R.get g.entry)) (b : Payload (T.get h.entry)) (replies : ReplyEnumeration S)
     (left : ConfigurationEnumeration R) (right : ConfigurationEnumeration T)
     (pair : ProductConfig R T) : List (ProductEdge S R T) :=
-  (g.head left a pair.1).productEdges replies (h.head right b pair.2)
+  headProductEdges (g.head left a) (h.head right b) replies pair
 
 def Table.productVisits (g : Table S R) (h : Table S T)
     (a : Payload (R.get g.entry)) (b : Payload (T.get h.entry)) (replies : ReplyEnumeration S)

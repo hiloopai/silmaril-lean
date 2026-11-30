@@ -22,6 +22,23 @@ variable {Φ : Type u} [HasTy Φ Syntax.Ty] [DecidableEq Φ] {S : RequestSignatu
   {g : Table S R} {h : Table S T} {a : Payload (R.get g.entry)} {b : Payload (T.get h.entry)}
   {replies : ReplyEnumeration S} {left : ConfigurationEnumeration R} {right : ConfigurationEnumeration T}
 
+/-- A closed visited product proves refinement with the structural ordered results. -/
+theorem head_sound (lower : HeadObserver.{u,v} S R) (upper : HeadObserver.{u,v} S T)
+    (start : ProductConfig R T) (good : headProductMismatch? lower.head upper.head lower.returnValue
+      upper.returnValue start replies left right = none) {σ : Type v} (prim : StatePrimitives Φ σ) (s : σ) :
+    HeadObserver.observe lower prim start.1 s ≤ HeadObserver.observe upper prim start.2 s :=
+  Silmaril.Proofs.Isotope.LambdaSSA.UB.Overlay.Shape.DependentRequestTree.NativeExtraction.OpenOperands.Silent.Dispatch.head_sound lower upper start good prim s
+
+/-- A mismatch has a shared deterministic interpreter on the reachable-pair cutoff. -/
+theorem head_witness (lower : HeadObserver.{u,0} S R) (upper : HeadObserver.{u,0} S T)
+    {start : ProductConfig R T} {n : Nat}
+    (bound : headProductCutoff lower.head upper.head start replies left right ≤ n)
+    (bad : (headProductMismatch? lower.head upper.head lower.returnValue upper.returnValue
+      start replies left right).isSome = true) :
+    ∃ (prim : Primitives Φ n) (s : Fin n),
+      ¬ HeadObserver.observe lower prim start.1 s ≤ HeadObserver.observe upper prim start.2 s :=
+  Silmaril.Proofs.Isotope.LambdaSSA.UB.Overlay.Shape.DependentRequestTree.NativeExtraction.OpenOperands.Silent.Dispatch.head_witness lower upper bound bad
+
 /-- The recorded prefix reaches the mismatching pair through exactly
 typed shared request replies. -/
 theorem Table.productMismatch_path {point : ProductConfig R T} {trail : List (ProductEdge S R T)}

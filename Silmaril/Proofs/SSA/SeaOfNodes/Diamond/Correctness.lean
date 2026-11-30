@@ -73,7 +73,7 @@ theorem returns_iff_denote (g : Graph Op inputs sigs out)
     exact .ret (fires_eval entry g.dataflow PUnit.unit) ((taken_iff b projection).mpr rfl)
       (predecessor_slot g.phi.merge projection)
 
-private theorem lower_dataflow (flow : Dataflow Op args past sigs) {results : List (Ty Data)}
+theorem lower_dataflow (flow : Dataflow Op args past sigs) {results : List (Ty Data)}
     {tail : List (List (Ty Data))}
     (rest : RVSDG.Term (Opcode Op) args (extend past sigs) tail results)
     (entry : Tuple (Val m.value) args) (locals : Locals (Val m.value) past) :

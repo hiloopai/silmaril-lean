@@ -11,6 +11,7 @@ open Silmaril.Languages.Python.Compile.Closure
 open Compile.Closure.Run (ArgumentTranslation ArgumentsTranslation Compiled ExecutorEntry
   NameReadTranslation PreparedArgumentTranslation PreparedArgumentsTranslation OperandTranslation
   TableTranslation Translation argument? arguments? executorEntry lowerCode nameRead? preparedArgument? preparedArguments? operand?)
+open Compile.Closure.Run
 open Core.Closure (Layout)
 open Core.Closure.Executor (NameRead Operand PreparedArgument)
 open Core.Closure.Dispatch (Definition resolve resolve_iff)
@@ -58,6 +59,45 @@ private theorem arguments_complete {layout : Layout} {sources : List (Body.Expr 
   | nil => rfl
   | cons first _ ih => simp [arguments?, argument_complete first, ih]
 
+private theorem translate_list_complete {Input Output : Type} {relation : Input → Output → Prop}
+    {translate : (source : Input) → Option {target // relation source target}}
+    (complete : ∀ {source target} (checked : relation source target), translate source = some ⟨target, checked⟩)
+    {source target} (checked : ListTranslation relation source target) :
+    translateList? translate source = some ⟨target, checked⟩ := by
+  induction checked with
+  | nil => rfl
+  | cons first _ ih => simp [translateList?, complete first, ih]
+
+private theorem try_action_complete {layout : Layout} {source : Body.TryAction layout}
+    {target : Core.Closure.Try.Action layout (Operand layout)} (checked : TryActionTranslation source target) :
+    tryAction? source = some ⟨target, checked⟩ := by
+  cases checked with
+  | store value => simp [tryAction?, operand_complete value]
+  | assert test => simp [tryAction?, operand_complete test]
+  | reraise => rfl
+
+private theorem try_filter_complete {layout : Layout} {source : Core.Closure.Try.Filter (Body.Expr layout)}
+    {target : Core.Closure.Try.Filter (NameRead layout)} (checked : TryFilterTranslation source target) :
+    tryFilter? source = some ⟨target, checked⟩ := by
+  cases checked with
+  | named read => simp [tryFilter?, name_read_complete read]
+  | tuple reads => simp [tryFilter?, translate_list_complete (translate := nameRead?) (fun h => name_read_complete h) reads]
+
+private theorem try_handler_complete {layout : Layout} {source : Body.TryHandler layout}
+    {target : TryHandler layout} (checked : TryHandlerTranslation source target) :
+    tryHandler? source = some ⟨target, checked⟩ := by
+  cases checked with
+  | bare suite => simp [tryHandler?, translate_list_complete (translate := tryAction?) (fun h => try_action_complete h) suite]
+  | filtered test suite => simp [tryHandler?, try_filter_complete test, translate_list_complete (translate := tryAction?) (fun h => try_action_complete h) suite]
+
+private theorem try_plan_complete {layout : Layout} {source : Body.TryPlan layout}
+    {target : TryPlan layout} (checked : TryPlanTranslation source target) :
+    tryPlan? source = some ⟨target, checked⟩ := by
+  cases target
+  simp [tryPlan?, translate_list_complete (translate := tryAction?) (fun h => try_action_complete h) checked.body,
+    translate_list_complete (translate := tryHandler?) (fun h => try_handler_complete h) checked.handlers,
+    translate_list_complete (translate := tryAction?) (fun h => try_action_complete h) checked.otherwise]
+
 theorem lower_complete {layout : Layout} {source : Link.Code layout}
     {target : Core.Closure.Executor.Body layout} (translated : Translation source target) :
     lowerCode source = some ⟨target, translated⟩ := by
@@ -77,6 +117,7 @@ theorem lower_complete {layout : Layout} {source : Link.Code layout}
   | assertCodeNames read _ remaining => simp [lowerCode, name_read_complete read, remaining]
   | discardCall callee arguments _ remaining =>
     simp [lowerCode, operand_complete callee, arguments_complete arguments, remaining]
+  | tryExcept plan _ remaining => simp [lowerCode, try_plan_complete plan, remaining]
   | assign value _ remaining =>
     have complete := operand_complete value
     cases value <;> simp [lowerCode, complete, remaining]

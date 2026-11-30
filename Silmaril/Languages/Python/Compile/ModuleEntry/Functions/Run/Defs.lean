@@ -353,10 +353,7 @@ def exceptionalStep {scope : Scope} (session : Session) : ExceptionalTry.Step sc
   | .raiseCall call => .error ((call.error session.globals raiseValue raiseText?).elim .scalarProfile .raised)
   | .raiseInactive => .error (.raised .noActiveException)
 
-def handlerClass : Value → ExceptionalTry.HandlerClass
-  | .exceptionClass kind => .stock kind
-  | .tuple _ | .tupleObject _ => .outsideProfile
-  | _ => .invalid
+abbrev handlerClass := Core.Closure.Exception.handlerClass
 
 def matchHandler (session : Session) (error : Completion) (name : String) : Except Completion Bool :=
   let matchType actual :=
@@ -440,6 +437,7 @@ def operandFailure : Core.Closure.Failure → Completion
   | .unsupportedEqualityOperands => .executorFault .unsupportedEqualityOperands
   | .unsupportedStockComparisonOperands => .executorFault .unsupportedStockComparisonOperands
   | .unsupportedPreparedCall => .executorFault .unsupportedPreparedCall
+  | .unsupportedHandlerFilter => .executorFault .unsupportedHandlerFilter
   | .unsupportedCallable => .executorFault .unsupportedCallable
 
 def bindTuple (session : Session) (name : String) (items : List Core.Closure.GlobalTupleItem)

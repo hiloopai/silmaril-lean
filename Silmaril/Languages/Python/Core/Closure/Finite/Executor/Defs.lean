@@ -51,6 +51,7 @@ def fail (heap : HeapTable) (stack : Stack) : Failure → Transition
   | .unsupportedEqualityOperands => fault heap stack .unsupportedEqualityOperands
   | .unsupportedStockComparisonOperands => fault heap stack .unsupportedStockComparisonOperands
   | .unsupportedPreparedCall => fault heap stack .unsupportedPreparedCall
+  | .unsupportedHandlerFilter => fault heap stack .unsupportedHandlerFilter
   | .unsupportedCallable => fault heap stack .unsupportedCallable
 
 def failDispatch (heap : HeapTable) (stack : Stack) : Closure.Dispatch.Failure → Transition
@@ -93,6 +94,19 @@ def invokeNative (heap : HeapTable) (caller : Call.Saved Closure.Executor.Contin
     | .ok value => (none, .receiving heap caller stack (.ok value))
     | .error error => fail heap stack error
 
+def tryOperations {layout : Layout} (globals : GlobalLookup) :
+    Try.Operations layout (Snapshot layout) (Closure.Executor.Operand layout) (Closure.Executor.NameRead layout) where
+  eval environment operand := operand.evalIn globals environment.heap.project environment.frame
+  readName environment name := name.evalIn globals environment.heap.project environment.frame
+  truth environment value := value.truth environment.heap.project
+  write environment slot value := environment.write slot value
+
+def afterTry {layout : Layout} (outcome : Try.Outcome (Snapshot layout))
+    (next : Closure.Executor.Body layout) (stack : Stack) : Transition :=
+  match outcome.completion with
+  | .ok () => (none, .running outcome.reached next stack)
+  | .error failure => fail outcome.reached.heap stack failure
+
 /-- The operand selectors run on the projected lookup. Store updates and
 call entry use the finite heap operations and code table. -/
 def advanceIn (rows : CodeRows) (globals : GlobalLookup) : State → Option Transition
@@ -130,6 +144,8 @@ def advanceIn (rows : CodeRows) (globals : GlobalLookup) : State → Option Tran
     | .ok true => (none, .running source next stack)
     | .ok false => (none, .delivering source.heap stack (.error .assertionError))
     | .error error => failMetadata .codeNames source.heap stack error
+  | .running source (.tryExcept plan next) stack =>
+    some (afterTry (Try.run (tryOperations globals) source plan) next stack)
   | .running source (.invoke callee arguments continuation) stack =>
     some <| match Closure.Executor.evalCallIn globals source.heap.project source.frame callee arguments with
     | .error error => fail source.heap stack error

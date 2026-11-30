@@ -54,6 +54,15 @@ theorem Head.checkPair_edges [DecidableEq Φ] (replies : ReplyEnumeration S)
   Silmaril.Proofs.Isotope.LambdaSSA.UB.Overlay.Shape.DependentRequestTree.NativeExtraction.OpenOperands.check_pair_edges
     replies rel p q
 
+theorem Head.checkPairWith_edges [DecidableEq Φ] (replies : ReplyEnumeration S)
+    (returns : TwoRequest.Tag → TwoRequest.Tag → Bool) (rel : Packet R → Packet T → Bool)
+    (p : Head S R) (q : Head S T) :
+    p.checkPairWith replies returns rel q =
+      (p.checkPairWith replies returns (fun _ _ => true) q &&
+        (p.productEdges replies q).all fun edge => rel edge.2.1 edge.2.2) :=
+  Silmaril.Proofs.Isotope.LambdaSSA.UB.Overlay.Shape.DependentRequestTree.NativeExtraction.OpenOperands.check_pair_with_edges
+    replies returns rel p q
+
 theorem Head.product_edge_forms [DecidableEq Φ] (replies : ReplyEnumeration S)
     {lower : Head S R} {upper : Head S T} {edge : ProductEdge S R T}
     (listed : edge ∈ lower.productEdges replies upper) :

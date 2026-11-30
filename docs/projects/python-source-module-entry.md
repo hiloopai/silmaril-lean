@@ -824,10 +824,31 @@ outside the profile. An exact integer attribute name raises a type error
 after argument preparation and before any receiver query.
 
 With stock `hasattr` and the pinned false helper also supplied, the prefix
-through line 9 completes in both runners and CPython 3.13.5. The next
-complete statement is the rejected linked `try` block at lines 11–16,
-whose protected body attempts an attribute store and whose handler uses a
-tuple filter. The four fixed profiles are unchanged.
+through line 9 completes in both runners and CPython 3.13.5.
+
+A linked `try` with handlers and optional `else` supports bounded
+same-frame suites of slot writes, message-free assertions, passes, and
+bare raises. Each successful write updates the current frame or its
+heap cell before the next action. A Python error selects a handler using
+that reached environment. A selected suite receives the saved error
+for bare re-raise, and its completion leaves the handler list. Normal
+protected completion enters `else` directly. Profile failures bypass
+handler selection.
+
+Named filters and flat tuple displays of names read the live slots or
+globals. Tuple construction reads names left to right before validating
+the members as stock exception classes. Ancestry matching begins after
+validation of the entire tuple. Filter errors replace the pending
+completion with the reached frame and heap preserved. Both heap
+presentations use this transfer, with a projection theorem relating
+their completions and reached environments.
+
+Entered calls inside these suites, handler targets, nested try, cleanup,
+and exception chaining are outside the profile. The unchanged
+`test_object_class.py` block at lines 11–16 still requires the protected
+stock attribute store at line 12 and a message-bearing assertion in
+`else`. Its tuple-filter form and stock class descriptors are supported
+by the linked handler path. The four fixed seeds are unchanged.
 
 The adjacent keyword discard profile checks a bare call immediately
 after its undecorated function definition. The definition has one required

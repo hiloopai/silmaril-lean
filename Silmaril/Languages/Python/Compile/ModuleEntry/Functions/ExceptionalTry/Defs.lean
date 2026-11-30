@@ -1,7 +1,7 @@
 module
 
 public import Silmaril.Languages.Python.Compile.ModuleEntry.Defs
-public import Silmaril.Languages.Python.Core.Closure.Defs
+public import Silmaril.Languages.Python.Core.Closure.Exception.Defs
 
 /-! # Reached completion and cleanup for checked module suites -/
 
@@ -113,22 +113,9 @@ def run {state failure action : Type} (suite : state → List action → Outcome
 open Source (ExceptHandler Expr Name Scope Stmt)
 open Core.Closure (ExceptionClass ExceptionInstance RuntimeError)
 
-inductive HandlerClass where
-  | stock (kind : ExceptionClass)
-  | invalid
-  | outsideProfile
+abbrev HandlerClass := Core.Closure.Exception.HandlerClass
 
-/-- Read the handler name exactly when its arm is considered. A present
-invalid binding replaces the pending error instead of falling through. -/
-def matchClass {Value : Type} (lookup : Name → Option Value) (classOf : Value → HandlerClass)
-    (actual : ExceptionClass) (name : Name) : Except (Option RuntimeError) Bool :=
-  match lookup name with
-  | none => .error (some (.nameError name))
-  | some value =>
-    match classOf value with
-    | .stock expected => .ok (decide (expected.catches actual))
-    | .invalid => .error (some .invalidHandlerClass)
-    | .outsideProfile => .error none
+abbrev matchClass := @Core.Closure.Exception.matchClass
 
 def scalarAtom : Expr → Bool
   | .name _ => true

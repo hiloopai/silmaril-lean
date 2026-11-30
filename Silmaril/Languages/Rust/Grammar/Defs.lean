@@ -13,8 +13,12 @@ the caller. Explicit tree inputs are also useful for fixtures.
 
 Free functions have ordered type parameters and named term parameters. Types
 include unit, references (with optional ordinary, static, or placeholder
-lifetimes), and single-identifier paths with type arguments. Expressions include
-paths with turbofish type arguments, decimal leaves, unit and parentheses,
+lifetimes), and identifier paths with direct or turbofish angle type arguments
+on each segment. Expression paths use turbofish arguments. A multi-segment path
+preserves each joint `::`, written argument punctuation, and the distinction
+between omitted and empty argument clauses. Single-identifier paths retain
+their original span, identifier, and argument list. Calls retain either path
+as their unresolved callee. Other expressions include decimal leaves, unit and parentheses,
 postfix calls and method calls (with optional `::<...>` type arguments),
 blocks, shared and mutable borrows, dereferences, and plain
 right-associative assignment. A block admits empty statements, initialized
@@ -23,11 +27,16 @@ An explicit unit tail remains distinct from the absence of a tail.
 
 The profile leaves out semicolon-free block statements before another statement
 or tail, generalized patterns, qualifiers, attributes, bounds, where clauses,
-lifetime/const parameters and arguments, raw lifetimes and raw borrows,
-keyword and multi-segment paths, field access, and other type/expression forms. Name
-resolution, Unicode equivalence for names, type checking, and assignment place
-validation belong to later stages. Parameter lists reject repeated spellings
-after stripping `r#`.
+lifetime/const parameters and arguments, raw lifetimes and raw borrows, field
+access, and other type/expression forms. Path parsing reports `unsupported` for
+leading `::`, `<...>` qualification, keyword path segments, parenthesized type
+path arguments, and recognizable lifetime and const argument spellings.
+An identifier used as a generic argument remains type-shaped syntax. Resolving
+whether it names a type or a const requires name resolution. Associated argument
+bindings and bounds, macro suffixes, and other unrecognized syntax fail through
+the normal expected-token or trailing-input diagnostics. Name resolution, Unicode
+equivalence for names, type checking, and assignment place validation belong to
+later stages. Parameter lists reject repeated spellings after stripping `r#`.
 
 Grammar references use the Rust 1.85.0 Reference snapshot pinned in
 `Source.Defs`, particularly the chapters on identifiers, keywords, functions,
@@ -45,6 +54,12 @@ in source order and the unconsumed trees. The tree input follows the
 def parseFnTypeParams (fuel eofByte : Nat) (trees : List TokenTree) :
     Except Diagnostic (List Ident × List TokenTree) :=
   Parser.fnTypeParams fuel eofByte trees
+
+/-- Parse one free function starting at `fn`, leaving its following sibling trees
+unconsumed. The trees and `eofByte` follow the `TokenStream` source contract. -/
+def parseFnPrefix (eofByte : Nat) (trees : List TokenTree) :
+    Except Diagnostic (FnItem × List TokenTree) :=
+  Parser.functionPrefix eofByte trees
 
 /-- Parse a complete file from explicit trees and an original-source EOF byte offset.
 The caller supplies the lexical, grouping, and span guarantees of `TokenStream`. -/

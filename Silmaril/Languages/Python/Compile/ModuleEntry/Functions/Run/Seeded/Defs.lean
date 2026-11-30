@@ -241,13 +241,13 @@ def ordinaryValue? : Value → Option Core.Closure.Value
   | .stockObjectClass => some .stockObjectClass
   | .stockTypeClass => some .stockTypeClass
   | .stockObject identity => some (.stockObject identity)
-  | .exceptionClass .exception => some .stockException
+  | .exceptionClass kind => some (.exceptionClass kind)
   | .exceptionInstance value => some (.exceptionInstance value)
   | .helper .assertEqual => some .assertEqualHelper
   | .helper .assertTrue => some .assertTrueHelper
   | .helper .assertFalse => some .assertFalseHelper
   | .builtin .hasattr => some .stockHasattr
-  | .exceptionClass _ | .helper _ | .builtin _ | .listObject _ => none
+  | .helper _ | .builtin _ | .listObject _ => none
 
 def seededValue : Core.Closure.Value → Value
   | .int value => .int value

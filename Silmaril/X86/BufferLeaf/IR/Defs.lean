@@ -22,6 +22,7 @@ inductive Expr where
   | shl (value : Expr) (count : Nat)
   | or (left right : Expr)
   | bswap (value : Expr)
+  deriving DecidableEq
 
 /-- All expression results and shifts have width 32. A byte load zero-extends. -/
 def Expr.eval (buf : Fin 4 → Byte) (arg : BitVec 32) : Expr → BitVec 32
@@ -35,6 +36,7 @@ def Expr.eval (buf : Fin 4 → Byte) (arg : BitVec 32) : Expr → BitVec 32
 inductive Body where
   | result (value : Expr)
   | storeLE (value : Expr)
+  deriving DecidableEq
 
 inductive Outcome where
   | result (value : BitVec 32)

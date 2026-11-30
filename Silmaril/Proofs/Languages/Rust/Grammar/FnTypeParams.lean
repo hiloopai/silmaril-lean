@@ -19,7 +19,7 @@ private theorem punct_some {ch : Char} {trees : List TokenTree} {eof : Nat}
     | group => simp [punct] at h
     | leaf start token =>
       cases token with
-      | word | decimal => simp [punct] at h
+      | word | decimal | literal => simp [punct] at h
       | punct found spacing =>
         by_cases hc : found = ch
         · subst found
@@ -39,7 +39,7 @@ private theorem identifier_sound {trees : List TokenTree} {eof : Nat} {name : Id
     | group => simp [identifier] at h
     | leaf span token =>
       cases token with
-      | punct | decimal => simp [identifier] at h
+      | punct | decimal | literal => simp [identifier] at h
       | word spelling =>
         cases raw : rawIdentText spelling with
         | none =>

@@ -34,6 +34,14 @@ theorem productContains_iff (pairs : List (Packet R × Packet T)) (p : Packet R)
   Silmaril.Proofs.Isotope.LambdaSSA.UB.Overlay.Shape.DependentRequestTree.NativeExtraction.OpenOperands.product_contains_iff
     pairs p q
 
+theorem Head.checkPairWith_iff [DecidableEq Φ] (replies : ReplyEnumeration S)
+    (returns : TwoRequest.Tag → TwoRequest.Tag → Bool) (related : Packet R → Packet T → Bool)
+    (p : Head S R) (q : Head S T) :
+    p.checkPairWith replies returns related q = true ↔
+      p.MatchesWith (fun i j => returns i j = true) (fun a b => related a b = true) q :=
+  Silmaril.Proofs.Isotope.LambdaSSA.UB.Overlay.Shape.DependentRequestTree.NativeExtraction.OpenOperands.checkPairWith_iff
+    replies returns related p q
+
 /-- The selection bit recorded by a terminal head is the original tag's mark. -/
 theorem Table.head_mark (g : Table S R) (caller : Syntax.Payload (R.get g.entry)) (p : Packet R)
     {i : Tag} {marked : Bool} (head : g.head caller p = .exit i marked) : g.selected i = marked :=

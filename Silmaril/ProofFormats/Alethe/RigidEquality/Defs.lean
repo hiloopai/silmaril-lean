@@ -14,12 +14,14 @@ open Silmaril.Consequence.Resolution (Clause)
 open Silmaril.Consequence.Resolution.RigidEquality (Declarations Rule)
 open Silmaril.Logic.Smt (SE)
 
-/-- The existing propositional rules and Alethe's unit disequality symmetry rule. -/
+/-- The propositional rules, unit disequality symmetry and binary unit equality transitivity. -/
 def elabRule (step rule : String) (args : List SE) (prems : List Clause) (c : Clause)
     (env : Env) : Except AletheError Rule :=
-  if rule = "not_symm" then
-    if args.isEmpty then pure .notSymm else throw (.badArgs step "not_symm takes no arguments")
-  else .propositional <$> Alethe.elabRule step rule args prems c env
+  match rule, args with
+  | "not_symm", [] => pure .notSymm
+  | "trans", [] => pure .trans
+  | "not_symm", _ | "trans", _ => throw (.badArgs step s!"{rule} takes no arguments")
+  | _, _ => .propositional <$> Alethe.elabRule step rule args prems c env
 
 /-- Translate an Alethe trace against the assertion list supplied by the caller. -/
 def readProof (assertions : List SE) (proof : List UInt8) :

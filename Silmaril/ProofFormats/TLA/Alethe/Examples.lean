@@ -189,9 +189,18 @@ THEOREM FromEither == ASSUME (c /= d) \/ (e = f), TRUE /\ ~FALSE PROVE e = f
 ====
 "#
 
+private def transitivitySource : String := r#"---- MODULE Transitivity ----
+CONSTANT a, b, c
+ASSUME First == a = b
+THEOREM Chain == ASSUME b = c PROVE a = c
+====
+"#
+
 public def obligation : Obligation := by_elab quoteObligation source
 
 public def contextObligation : Obligation := by_elab quoteObligation contextSource
+
+public def transitivityObligation : Obligation := by_elab quoteObligation transitivitySource
 
 private def input : Smt.RigidEquality.Admitted :=
   (Smt.RigidEquality.admit obligation).toOption.get (by decide +kernel)
@@ -199,13 +208,21 @@ private def input : Smt.RigidEquality.Admitted :=
 private def contextInput : Smt.RigidEquality.Admitted :=
   (Smt.RigidEquality.admit contextObligation).toOption.get (by decide +kernel)
 
+private def transitivityInput : Smt.RigidEquality.Admitted :=
+  (Smt.RigidEquality.admit transitivityObligation).toOption.get (by decide +kernel)
+
 public def problem : Smt.RigidEquality.Problem := input.problem
 
 public def contextProblem : Smt.RigidEquality.Problem := contextInput.problem
 
+public def transitivityProblem : Smt.RigidEquality.Problem := transitivityInput.problem
+
 private def swapTrace : String := include_str "../../../../tests/alethe/cvc5-1.4.2/tla-symmetry.alethe"
 
 private def contextTrace : String := include_str "../../../../tests/alethe/cvc5-1.4.2/tla-context.alethe"
+
+private def transitivityTrace : String :=
+  include_str "../../../../tests/alethe/cvc5-1.4.2/tla-transitivity.alethe"
 
 meta section
 
@@ -218,12 +235,23 @@ private meta def quoteRigidLines (assertions : List SE) (trace : String) :
   let lines ← ofExcept ((Alethe.RigidEquality.readProof assertions trace.toUTF8.toList).mapError reprStr)
   return toExpr lines
 
+-- The pinned trace defines the conclusion of t1 in its third assumption.
+-- Keep those three assumptions and t1, and resolve the unit equality against a2.
+private meta def transitivitySlice (trace : String) : Except String String := do
+  let "unsat" :: "(" :: a0 :: a1 :: a2 :: _ :: t1 :: _ := trace.splitOn "\n"
+    | throw "expected the pinned cvc5 proof layout"
+  let close := "(step close (cl) :rule resolution :premises (t1 a2) :args (@p_3 true))"
+  return String.intercalate "\n" [a0, a1, a2, t1, close]
+
 end
 
 private def lines : List (Line RigidRule Clause) := by_elab quoteRigidLines problem.assertions swapTrace
 
 private def contextLines : List (Line RigidRule Clause) :=
   by_elab quoteRigidLines contextProblem.assertions contextTrace
+
+private def transitivityLines : List (Line RigidRule Clause) := by_elab do
+  quoteRigidLines transitivityProblem.assertions (← Lean.ofExcept (transitivitySlice transitivityTrace))
 
 private theorem certify {V : Type} (model : Interpretation V) (admitted : Smt.RigidEquality.Admitted)
     (proof : List (Line RigidRule Clause))
@@ -242,11 +270,19 @@ public theorem swap {V : Type} (model : Interpretation V) : obligation.Valid mod
 public theorem fromEither {V : Type} (model : Interpretation V) : contextObligation.Valid model :=
   certify model contextInput contextLines (by rfl)
 
+/-- The parsed transitivity theorem with its module assumption and local hypothesis. -/
+public theorem chain {V : Type} (model : Interpretation V) : transitivityObligation.Valid model :=
+  certify model transitivityInput transitivityLines (by rfl)
+
 example : obligation.name = some "Swap" ∧ obligation.assumptions.length = 0 ∧
     obligation.hypotheses.length = 1 := by decide +kernel
 
 example : contextObligation.assumptions.map (·.name) = [some "Either", some "FromA"] ∧
     contextObligation.hypotheses.length = 2 := by decide +kernel
+
+example : transitivityObligation.name = some "Chain" ∧
+    transitivityObligation.assumptions.map (·.name) = [some "First"] ∧
+    transitivityObligation.hypotheses.length = 1 := by decide +kernel
 
 private def matchesFixture (p : Smt.RigidEquality.Problem) (smt : String) : Bool :=
   match readForms p.smtlib, readForms smt.toUTF8.toList with
@@ -255,6 +291,8 @@ private def matchesFixture (p : Smt.RigidEquality.Problem) (smt : String) : Bool
 
 #guard matchesFixture problem (include_str "../../../../tests/alethe/cvc5-1.4.2/tla-symmetry.smt2")
 #guard matchesFixture contextProblem (include_str "../../../../tests/alethe/cvc5-1.4.2/tla-context.smt2")
+#guard matchesFixture transitivityProblem
+  (include_str "../../../../tests/alethe/cvc5-1.4.2/tla-transitivity.smt2")
 
 private meta def replaySource (source trace : String) : Except String Unit := do
   let obligation ← parseObligation source
@@ -263,6 +301,26 @@ private meta def replaySource (source trace : String) : Except String Unit := do
 
 #guard (replaySource source swapTrace).isOk
 #guard (replaySource contextSource contextTrace).isOk
+
+private meta def replayTransitivity (source trace : String) : Except String Unit := do
+  replaySource source (← transitivitySlice trace)
+
+#guard (replayTransitivity transitivitySource transitivityTrace).isOk
+#guard replaySource transitivitySource transitivityTrace =
+  .error (reprStr (Alethe.AletheError.syntax "the proof is not S-expressions"))
+#guard replaySource transitivitySource
+    (String.intercalate "\n" (((transitivityTrace.splitOn "\n").drop 2).take 4)) =
+  .error (reprStr (Alethe.AletheError.unsupportedRule "t0" "equiv_pos2"))
+#guard replayTransitivity transitivitySource (transitivityTrace.replace ":premises (a0 a1)" ":premises (a1 a0)") =
+  .error (reprStr Alethe.AletheError.rejected)
+#guard replayTransitivity transitivitySource (transitivityTrace.replace ":rule trans" ":rule trans :args (r0)") =
+  .error (reprStr (Alethe.AletheError.badArgs "t1" "trans takes no arguments"))
+#guard replayTransitivity (transitivitySource.replace "ASSUME First ==" "Unused ==") transitivityTrace =
+  .error (reprStr (Alethe.AletheError.notAnAssertion "a1"))
+#guard replayTransitivity (transitivitySource.replace "ASSUME b = c PROVE " "") transitivityTrace =
+  .error (reprStr (Alethe.AletheError.notAnAssertion "a1"))
+#guard replayTransitivity (transitivitySource.replace "PROVE a = c" "PROVE c = a") transitivityTrace =
+  .error (reprStr (Alethe.AletheError.notAnAssertion "a2"))
 
 -- Source spellings can even exchange the names used by the emitted SMT problem.
 #guard (replaySource (source.replace "CONSTANT a, b" "CONSTANT r1, r0" |>.replace
@@ -303,7 +361,7 @@ run_cmd do
   for theoremName in [``Smt.holds_encodeWith, ``Smt.RigidEquality.symbolIdentity_of_idx,
       ``Smt.RigidEquality.preserves_assertions, ``Smt.RigidEquality.valid_of_refutes,
       ``Smt.RigidEquality.reduction, ``Smt.RigidEquality.checker,
-      ``Consequence.Resolution.RigidEquality.finish_unsat, ``swap, ``fromEither] do
+      ``Consequence.Resolution.RigidEquality.finish_unsat, ``swap, ``fromEither, ``chain] do
     let axioms ← collectAxioms theoremName
     unless axioms.all (· ∈ [``propext, ``Classical.choice, ``Quot.sound]) do
       throwError "unexpected rigid TLA+ Alethe axioms for {theoremName}: {axioms}"

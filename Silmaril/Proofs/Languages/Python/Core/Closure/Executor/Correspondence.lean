@@ -325,6 +325,7 @@ theorem advance_of_step {source target : State} {label : Option Event}
   | assertCodeNamesTrue eval => simp [advanceIn, eval]
   | assertCodeNamesFalse eval => simp [advanceIn, eval]
   | assertCodeNamesError eval => simp [advanceIn, eval]
+  | tryExcept => rfl
   | call evaluated entered =>
     have native := dispatch_not_native entered
     simp [advanceIn, inputs_eq evaluated, native, Dispatch.dispatch_iff.mpr entered]
@@ -416,6 +417,10 @@ theorem step_of_advance {source : State} {transition : Transition}
         cases holds <;> simp [advanceIn, evaluated] at advanced <;> subst transition
         · exact .assertCodeNamesFalse evaluated
         · exact .assertCodeNamesTrue evaluated
+    | tryExcept plan next =>
+      simp only [advanceIn, Option.some.injEq] at advanced
+      subst transition
+      exact StepIn.tryExcept
     | invoke callee arguments continuation =>
       cases evaluated : evalCallIn globals heap frame callee arguments with
       | error error =>

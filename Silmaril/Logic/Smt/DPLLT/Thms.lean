@@ -44,6 +44,10 @@ theorem holds_trail_iff (h : Realizes atoms M τ) (σ : Trail atoms) :
     σ.Holds M ↔ σ.Agrees τ :=
   Proofs.holds_trail_iff h σ
 
+theorem Trail.holds_toUflia (σ : Trail atoms) :
+    σ.toUflia.Holds M ↔ σ.Holds M := by
+  simp only [Trail.toUflia, Uflia.Problem.Holds, List.forall_mem_map, Trail.Holds]
+
 /-- A Boolean assignment falsifies the blocking clause exactly when it extends the trail. -/
 theorem agrees_iff_eval_blockingClause_false (σ : Trail atoms) (τ : Assignment) :
     σ.Agrees τ ↔ (abstractClause atoms σ.blockingClause).eval τ = false :=

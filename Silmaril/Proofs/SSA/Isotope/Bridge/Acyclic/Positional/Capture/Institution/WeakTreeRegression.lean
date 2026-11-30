@@ -1,7 +1,7 @@
 module
 
 import Silmaril.SSA.Isotope.Bridge.Acyclic.Positional.Capture.Categorical.WeakTree.Thms
-import Silmaril.SSA.Isotope.Bridge.Acyclic.Positional.Capture.Institution.Thms
+import Silmaril.SSA.Isotope.Bridge.Acyclic.Positional.Capture.Institution.Readback.Thms
 
 /-! # Ranked and finite-exit satisfaction under a type- and effect-changing weak-tree reduct -/
 
@@ -10,6 +10,7 @@ namespace Silmaril.Isotope.Institution.Acyclic.Captured.WeakTreeRegression
 open CategoryTheory
 open Silmaril.Elgot.ITree (Tree vis vis_bind)
 open Silmaril.Logic.Institution (Inst)
+open LambdaSSA.Acyclic (FiniteExit)
 open LambdaSSA.Acyclic.Positional.Capture (Table)
 open LambdaSSA.Acyclic.Positional.Capture.WeakTree (rankedModel)
 open LambdaSSA.Semantics.Interaction.Typed (AtomValues ModelTree typeModel)
@@ -131,5 +132,31 @@ example : (finiteInstitution.I.obj target).Sat targetModel
   rw [← rankedFiniteExit_map]
   exact ((lowering.app target).sat targetModel (mapRanked rename.signatureMap sentence)).trans
     ((institution.I.map rename).sat targetModel sentence)
+
+private def nativeEntry (i : Nat) (hi : LambdaSSA.At exits i .unit) :
+    FiniteExit source.prim.Instr exits captured :=
+  .br hi ⟨.op true .unit, .op .unit⟩
+
+private def nativeSentence : FiniteExitEquation source.prim :=
+  ⟨⟨1, captured, exits⟩, nativeEntry 0 rfl, nativeEntry 1 rfl⟩
+
+example : ¬ FiniteExitRenderable nativeSentence := by
+  rintro ⟨⟨p, hp⟩, _⟩
+  cases hp
+
+-- The visibly effectful branch at the second of two equal-typed positions
+-- preserves its native arrow through the genuine weak-tree signature change.
+example :
+    denoteRanked weakJ (rankedModel model)
+        ((readbackFiniteExitEntry (nativeEntry 1 rfl)).mapSignature rename.signatureMap) =
+      CoherentRegionModel.denoteFiniteExit (P := target.prim) weakJ (rankedModel model) ((nativeEntry 1 rfl).mapSignature rename.signatureMap) :=
+  (denote_readbackFiniteExitEntry_map rename.signatureMap (rankedModel model) _).trans
+    (denote_readbackFiniteExitEntry (P := target.prim) (rankedModel model) _)
+
+example :
+    (institution.I.obj target).Sat targetModel (mapRanked rename.signatureMap (readbackFiniteExit nativeSentence)) ↔
+      (finiteInstitution.I.obj target).Sat targetModel (mapFiniteExit rename.signatureMap nativeSentence) :=
+  (sat_readbackFiniteExit_map rename.signatureMap targetModel nativeSentence).trans
+    ((finiteExitRankedCorridor weakJ target.prim).sat targetModel (mapFiniteExit rename.signatureMap nativeSentence))
 
 end Silmaril.Isotope.Institution.Acyclic.Captured.WeakTreeRegression

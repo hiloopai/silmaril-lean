@@ -78,3 +78,47 @@ local execution evidence, including the treatment of memory writes, faults,
 undefined behavior, or traces where applicable. The current state observation
 is the pure frame condition. The machine claims concern finite returns of
 the admitted word diamond and its existing lowerings.
+
+## Symbolic paths
+
+`Symbolic.paths` relates a typed Sea of Nodes diamond to the two paths
+obtained by choosing a projection. Each path has a scoped MLIR predicate over
+the original entry variables and the scoped expression for the Phi operand at
+the selected predecessor. Path construction keeps the existing producer table
+and uses the RVSDG-to-MLIR lowering to resolve its wires. The word instance has
+two 64-bit inputs, wrapping addition and subtraction, and total comparisons.
+[Definitions](../../../../Silmaril/SSA/SeaOfNodes/Diamond/Symbolic/Defs.lean)
+
+For every graph in this profile, total interpretation, typed valuation, and
+initial state, `Symbolic.sound` puts a concretized path observation in the
+existing finite return relation. Concretization requires the guard to select
+the claimed edge and the result expression to evaluate to the claimed return.
+The final ambient state equals the initial state. The producer table is finite
+and topologically ordered, so the theorem has no fuel parameter. Its observation
+scope is the returned value and the pure state frame. Loops, divergence, faults,
+calls, memory effects, and other machine or trace observations are outside the
+fragment. The theorem gives a lower bound by path witnesses. It asserts neither
+coverage by a supplied set of certificates nor an upper approximation to all
+executions.
+[Soundness API](../../../../Silmaril/SSA/SeaOfNodes/Diamond/Symbolic/Thms.lean)
+
+`Symbolic.soundOn_transport` uses the existing `SetRel` and `SoundOn` API. Its
+premise gives concrete observation inclusion for each related artifact pair in
+the profile, at each scenario admitted by `ready`. At that same scenario the
+conclusion transports every symbolic observation into the target ceiling. The
+fixture takes the graph of RTL lowering as the artifact relation and uses
+`lower_returns_iff_mlir` to align both input words, the singleton return, and
+initial and final memory. The checks witness the true edge at `(-2, 7)` with
+return `5` and the false edge at `(7, -2)` with return `-2`. They also reject
+the wrong edge, the old signed-minimum result for the true edge, and a changed
+ambient state. The true-edge witness reaches satisfaction of the transported
+MLIR call sentence. This certificate is checked against the supplied in-memory
+graph and valuation. Applying it to executable bytes requires separate
+artifact, placement, and ABI correspondence.
+[Fixture](../../../../Silmaril/Machine/SeaOfNodes/Diamond/RTL/MLIR/Institution/Checks.lean)
+
+```sh
+make check CHECK_TARGETS='+Silmaril.SSA.SeaOfNodes.Diamond.Symbolic.Thms +Silmaril.Machine.SeaOfNodes.Diamond.RTL.MLIR.Institution.Checks'
+SILMARIL_REPLAY_MODULE=Silmaril.SSA.SeaOfNodes.Diamond.Symbolic.Thms \
+  lake env lean -DwarningAsError=true tools/compiler-explorer/Replay.lean
+```

@@ -66,6 +66,7 @@ def Function.ofCaptureList (code : CodeRef) (captures : List CellId)
 inductive ExceptionClass where
   | exception
   | assertionError
+  | attributeError
   | nameError
   | unboundLocalError
   | typeError
@@ -262,6 +263,7 @@ inductive Failure where
   | unsupportedEqualityOperands
   | unsupportedStockComparisonOperands
   | unsupportedPreparedCall
+  | unsupportedHandlerFilter
   | unsupportedCallable
   deriving DecidableEq, Repr
 

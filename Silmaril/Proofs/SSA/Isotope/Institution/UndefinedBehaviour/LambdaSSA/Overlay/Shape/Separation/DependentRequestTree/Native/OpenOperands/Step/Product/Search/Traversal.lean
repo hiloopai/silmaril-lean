@@ -263,4 +263,13 @@ theorem path_covered (walk : ProductPath edges start trail point) (domain : List
 
 end Paths
 
+theorem check_pair_with_edges [DecidableEq Φ] (replies : ReplyEnumeration S) (returns : Silmaril.Isotope.LambdaSSA.UB.Overlay.Shape.TwoRequest.Tag → Silmaril.Isotope.LambdaSSA.UB.Overlay.Shape.TwoRequest.Tag → Bool)
+    (rel : Packet R → Packet T → Bool) (p : Head S R) (q : Head S T) :
+    p.checkPairWith replies returns rel q =
+      (p.checkPairWith replies returns (fun _ _ => true) q &&
+        (p.productEdges replies q).all fun edge => rel edge.2.1 edge.2.2) := by
+  have old := check_pair_edges replies rel p q
+  cases p <;> cases q <;> (try (cases_type Bool <;> try cases_type Bool)) <;>
+    first | exact old | simp [Head.checkPairWith, Head.productEdges]
+
 end Silmaril.Proofs.Isotope.LambdaSSA.UB.Overlay.Shape.DependentRequestTree.NativeExtraction.OpenOperands

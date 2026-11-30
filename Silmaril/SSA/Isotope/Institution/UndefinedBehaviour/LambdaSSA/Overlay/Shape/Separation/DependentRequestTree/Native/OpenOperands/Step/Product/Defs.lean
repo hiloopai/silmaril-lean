@@ -47,6 +47,14 @@ def Head.checkPair [DecidableEq Φ] (replies : ReplyEnumeration S)
     else false
   | _, _ => false
 
+/-- Compare structural ordered returns and reuse the typed reply test at requests. -/
+def Head.checkPairWith [DecidableEq Φ] (replies : ReplyEnumeration S)
+    (returns : Tag → Tag → Bool) (related : Packet R → Packet T → Bool)
+    (p : Head S R) (q : Head S T) : Bool :=
+  match p, q with
+  | .exit i false, .exit j false => returns i j
+  | _, _ => p.checkPair replies related q
+
 /-- The raw packet key retains both the ordered label and constructor value. -/
 def productContains (pairs : List (Packet R × Packet T)) (p : Packet R) (q : Packet T) : Bool :=
   pairs.any fun pair => decide (pair.1.raw = p.raw ∧ pair.2.raw = q.raw)

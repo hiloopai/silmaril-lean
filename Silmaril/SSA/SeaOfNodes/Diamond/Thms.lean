@@ -10,7 +10,7 @@ public section
 
 namespace Silmaril.SSA.SeaOfNodes.Diamond
 
-open RVSDG (Tuple)
+open RVSDG (Locals Tuple extend)
 open RVSDG.Categorical (pack)
 
 universe u v w
@@ -18,6 +18,16 @@ universe u v w
 variable {Data : Type u} {Op : Signature.{u, v} Data}
 variable {inputs : List (ValueSort Data)} {sigs : List (List (Ty Data))} {out : ValueSort Data}
 variable (m : Model.{u, v, w} Op)
+
+/-- Lowering a pure producer table evaluates it before continuing with the remaining term. -/
+theorem Dataflow.lower_eval {args : List (Ty Data)} {past : List (List (Ty Data))}
+    (flow : Dataflow Op args past sigs) {results : List (Ty Data)}
+    {tail : List (List (Ty Data))}
+    (rest : RVSDG.Term (Opcode Op) args (extend past sigs) tail results)
+    (entry : Tuple (Val m.value) args) (locals : Locals (Val m.value) past) :
+    (flow.lower rest).eval m.toRVSDG entry locals =
+      rest.eval m.toRVSDG entry (flow.eval m entry locals) :=
+  Proofs.lower_dataflow flow rest entry locals
 
 /-- Each projection enters the Region at its assigned slot. -/
 theorem Merge.predecessor_slot (merge : Merge) (projection : Projection) :

@@ -32,6 +32,11 @@ theorem le_join_right [DecidableEq α] (a b : Flat α) : b ≤ join a b :=
 theorem join_le [DecidableEq α] {a b c : Flat α} (h₁ : a ≤ c) (h₂ : b ≤ c) : join a b ≤ c :=
   Proofs.join_le h₁ h₂
 
+/-- Joining facts covers every concrete value covered by either input. -/
+theorem join_covers [DecidableEq α] {a b : Flat α} {v : α} (h : a.Covers v ∨ b.Covers v) :
+    (join a b).Covers v :=
+  h.elim (covers_mono (le_join_left a b)) (covers_mono (le_join_right a b))
+
 instance [DecidableEq α] : SemilatticeSup (Flat α) where
   sup := join
   le_sup_left := le_join_left

@@ -1,6 +1,9 @@
 module
 
-import Silmaril.Languages.Rust.Token.Group
+meta import Lean.Elab.Tactic.Cbv
+import all Silmaril.Languages.Rust.Token.Group
+import all Silmaril.Languages.Rust.Token.Lex
+import Silmaril.Languages.Rust.Token.PrivacyChecks
 import Silmaril.Languages.Rust.Token.Thms
 meta import Silmaril.Languages.Rust.Source.Defs
 meta import Silmaril.Languages.Rust.Token.Defs
@@ -8,14 +11,6 @@ meta import Silmaril.Languages.Rust.Token.Group
 meta import Silmaril.Languages.Rust.Token.Lex
 
 namespace Silmaril.Languages.Rust
-
-/-- error: Unknown constant `Silmaril.Languages.Rust.RawStream.mk` -/
-#guard_msgs in
-#check RawStream.mk
-
-/-- error: Unknown constant `Silmaril.Languages.Rust.TokenStream.mk` -/
-#guard_msgs in
-#check TokenStream.mk
 
 private def grouped (source : String) : Except Diagnostic TokenStream :=
   (lex source).bind group
@@ -100,13 +95,7 @@ private def hasError {α : Type} (result : Except Diagnostic α) (phase : Phase)
   | .ok _ => false
   | .error d => decide (d.phase = phase ∧ d.code = code)
 
-#guard ["/// é", "//! é", "/** é */", "/*! é */"].all fun source =>
-  ((lex source).toOption.map (fun raw => raw.lexemes.map Lexeme.kind) == some [.docComment]) &&
-    hasError (grouped source) .group .unsupported
-
-#guard issue (grouped "/// é") = some (.group, .unsupported, ⟨0, 6⟩, none)
-
-#guard ["\"s\"", "'x'", "'\\n'", "b'x'", "b\"b\"", "br#\"b\"#", "c\"c\"", "cr#\"c\"#",
+#guard ["'x'", "'\\n'", "b'x'", "b\"b\"", "br#\"b\"#", "c\"c\"", "cr#\"c\"#",
     "r\"r\"", "r##\"r\"##", "0x10", "0b10", "0o10", "2u32", "1.0", "1.", "1e+2", "'r#lt",
     "'a#", "word#tag", "word'life", "word\"s\"", "##", "#\"s\"#", "#!/usr/bin/env rustx",
     String.singleton (Char.ofNat 0xfeff) ++ "fn x() {}", "r#λ", "'λ", "xλ"].all fun source =>
@@ -114,5 +103,71 @@ private def hasError {α : Type} (result : Except Diagnostic α) (phase : Phase)
 
 #guard ["r#", "r#_", "r#self", "r#Self", "r#super", "r#crate", "r#0", "'", "`"].all fun source =>
   hasError (lex source) .lex .invalidLexeme
+
+private def escapedString := "\"\\'\\\"\\\\\\n\\r\\t\\0\\x7f\\u{1_F980_}\""
+private def multilineString := "\"a\r\nb\\\r\n\tc\""
+
+example : rawView (escapedString ++ " " ++ multilineString) =
+    some (.rust2024V1, 43,
+      [⟨⟨0, 31⟩, .literal .string, escapedString⟩, ⟨⟨31, 32⟩, .whitespace, " "⟩,
+       ⟨⟨32, 43⟩, .literal .string, multilineString⟩]) := by cbv
+
+example : (grouped "=\"é\\\"\\\\🦀\"/* gap */01_2 \"\"").toOption.map TokenStream.trees =
+    some [.leaf ⟨0, 1⟩ (.punct '=' .alone), .leaf ⟨1, 13⟩ (.literal .string "\"é\\\"\\\\🦀\""),
+      .leaf ⟨22, 26⟩ (.decimal "01_2"), .leaf ⟨27, 29⟩ (.literal .string "\"\"")] := by cbv
+
+private def docSource :=
+  "//! crate \"\\é\r\n{+/** outer /* /*! nested */ */ 🦀 */=" ++
+  "/*!inner\r\n\t\"\\*/=/// last\n++} //// x\n/**//***/"
+
+example : (grouped docSource).toOption.map (fun stream => (stream.eofByte, stream.trees)) =
+    some (101,
+      [.leaf ⟨0, 14⟩ (.punct '#' .alone), .leaf ⟨0, 14⟩ (.punct '!' .alone),
+       .group .bracket ⟨0, 14⟩ ⟨0, 14⟩
+         [.leaf ⟨0, 14⟩ (.word "doc"), .leaf ⟨0, 14⟩ (.punct '=' .alone),
+          .leaf ⟨0, 14⟩ (.literal .string "\" crate \\\"\\\\é\"")],
+       .group .brace ⟨16, 17⟩ ⟨83, 84⟩
+         [.leaf ⟨17, 18⟩ (.punct '+' .alone),
+          .leaf ⟨18, 55⟩ (.punct '#' .alone),
+          .group .bracket ⟨18, 55⟩ ⟨18, 55⟩
+            [.leaf ⟨18, 55⟩ (.word "doc"), .leaf ⟨18, 55⟩ (.punct '=' .alone),
+             .leaf ⟨18, 55⟩ (.literal .string "\" outer /* /*! nested */ */ 🦀 \"")],
+          .leaf ⟨55, 56⟩ (.punct '=' .alone),
+          .leaf ⟨56, 71⟩ (.punct '#' .alone), .leaf ⟨56, 71⟩ (.punct '!' .alone),
+          .group .bracket ⟨56, 71⟩ ⟨56, 71⟩
+            [.leaf ⟨56, 71⟩ (.word "doc"), .leaf ⟨56, 71⟩ (.punct '=' .alone),
+             .leaf ⟨56, 71⟩ (.literal .string "\"inner\\n\\t\\\"\\\\\"")],
+          .leaf ⟨71, 72⟩ (.punct '=' .alone),
+          .leaf ⟨72, 80⟩ (.punct '#' .alone),
+          .group .bracket ⟨72, 80⟩ ⟨72, 80⟩
+            [.leaf ⟨72, 80⟩ (.word "doc"), .leaf ⟨72, 80⟩ (.punct '=' .alone),
+             .leaf ⟨72, 80⟩ (.literal .string "\" last\"")],
+          .leaf ⟨81, 82⟩ (.punct '+' .joint), .leaf ⟨82, 83⟩ (.punct '+' .alone)]]) := by cbv
+
+example : (lex "///\n//!\n/*!*//**//***//*** x *///!! x\n/*!! x */").toOption.map
+    (fun raw => raw.lexemes.map Lexeme.kind) =
+    some [.docComment, .whitespace, .docComment, .whitespace, .docComment, .blockComment,
+      .blockComment, .blockComment, .docComment, .whitespace, .docComment] := by cbv
+
+example : (grouped "///\n/*!*/").toOption.map TokenStream.trees =
+    some [.leaf ⟨0, 3⟩ (.punct '#' .alone), .group .bracket ⟨0, 3⟩ ⟨0, 3⟩
+        [.leaf ⟨0, 3⟩ (.word "doc"), .leaf ⟨0, 3⟩ (.punct '=' .alone),
+         .leaf ⟨0, 3⟩ (.literal .string "\"\"")],
+      .leaf ⟨4, 9⟩ (.punct '#' .alone), .leaf ⟨4, 9⟩ (.punct '!' .alone),
+      .group .bracket ⟨4, 9⟩ ⟨4, 9⟩
+        [.leaf ⟨4, 9⟩ (.word "doc"), .leaf ⟨4, 9⟩ (.punct '=' .alone),
+         .leaf ⟨4, 9⟩ (.literal .string "\"\"")]] := by cbv
+
+example : issue (lex "/*é*/\"é\\q\"") = some (.lex, .invalidLexeme, ⟨6, 11⟩, none) := by cbv
+example : issue (lex "\"🦀\\") = some (.lex, .invalidLexeme, ⟨0, 6⟩, none) := by cbv
+example : issue (lex "\"s\"suffix") = some (.lex, .unsupported, ⟨0, 9⟩, none) := by cbv
+example : issue (lex " /// é\rx") = some (.lex, .invalidLexeme, ⟨1, 9⟩, none) := by cbv
+example : issue (lex "/*!é\r */") = some (.lex, .invalidLexeme, ⟨0, 9⟩, none) := by cbv
+example : issue (lex "/** /*🦀*/") = some (.lex, .unterminatedComment, ⟨0, 12⟩, none) := by cbv
+
+example : ["\"", "\"\\\"", "\"a\rb\"", "\"a\\\n\rb\"", "\"\\x0\"", "\"\\x0g\"", "\"\\x80\"",
+    "\"\\u41\"", "\"\\u{}\"", "\"\\u{_41}\"", "\"\\u{0000041}\"", "\"\\u{D800}\"",
+    "\"\\u{110000}\"", "\"\\u{41\""].all (fun source => hasError (lex source) .lex .invalidLexeme)
+    = true := by cbv
 
 end Silmaril.Languages.Rust

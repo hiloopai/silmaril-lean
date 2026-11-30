@@ -104,19 +104,19 @@ theorem run_normal_body (suite : state → List action → Outcome state failure
 theorem matchClass_missing {Value : Type} (lookup : String → Option Value) (classOf : Value → HandlerClass)
     (actual : Core.Closure.ExceptionClass) (name : String) (missing : lookup name = none) :
     matchClass lookup classOf actual name = .error (some (.nameError name)) := by
-  simp [matchClass, missing]
+  simp [matchClass, Core.Closure.Exception.matchClass, missing]
 
 theorem matchClass_invalid {Value : Type} (lookup : String → Option Value) (classOf : Value → HandlerClass)
     (actual : Core.Closure.ExceptionClass) (name : String) {value : Value}
     (found : lookup name = some value) (invalid : classOf value = .invalid) :
     matchClass lookup classOf actual name = .error (some .invalidHandlerClass) := by
-  simp [matchClass, found, invalid]
+  simp [matchClass, Core.Closure.Exception.matchClass, Core.Closure.Exception.HandlerClass.checked, found, invalid, Except.map]
 
 theorem matchClass_stock {Value : Type} (lookup : String → Option Value) (classOf : Value → HandlerClass)
     (actual : Core.Closure.ExceptionClass) (name : String) {value : Value} {expected : Core.Closure.ExceptionClass}
     (found : lookup name = some value) (stock : classOf value = .stock expected) :
     matchClass lookup classOf actual name = .ok (decide (expected.catches actual)) := by
-  simp [matchClass, found, stock]
+  simp [matchClass, Core.Closure.Exception.matchClass, Core.Closure.Exception.HandlerClass.checked, found, stock, Except.map]
 
 
 theorem RaiseName.error_missing {scope : Source.Scope} {Value : Type} (operand : RaiseName scope)

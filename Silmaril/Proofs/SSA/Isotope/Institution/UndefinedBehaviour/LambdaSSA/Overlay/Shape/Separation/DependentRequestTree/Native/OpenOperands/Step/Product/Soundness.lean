@@ -261,4 +261,13 @@ theorem product_sound [DecidableEq Φ] (g : Table S R) (h : Table S T)
     (fun p q mem => (check_pair_iff replies _ _ _).mp
       (List.all_eq_true.mp all (p, q) ((product_contains_iff pairs p q).mp mem))) entry s
 
+theorem checkPairWith_iff [DecidableEq Φ] (replies : ReplyEnumeration S)
+    (returns : Tag → Tag → Bool) (related : Packet R → Packet T → Bool)
+    (p : Head S R) (q : Head S T) :
+    p.checkPairWith replies returns related q = true ↔
+      p.MatchesWith (fun i j => returns i j = true) (fun a b => related a b = true) q := by
+  have old := check_pair_iff replies related p q
+  cases p <;> cases q <;> (try (cases_type Bool <;> try cases_type Bool)) <;>
+    first | exact old | rfl
+
 end Silmaril.Proofs.Isotope.LambdaSSA.UB.Overlay.Shape.DependentRequestTree.NativeExtraction.OpenOperands

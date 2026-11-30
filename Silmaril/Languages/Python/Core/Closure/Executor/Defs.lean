@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Languages.Python.Core.Closure.Dispatch.Defs
+public import Silmaril.Languages.Python.Core.Closure.Try.Defs
 public import Silmaril.Languages.Python.Core.Text.Slice.Defs
 
 /-! # Stepping fixed positional Python closure bodies -/
@@ -77,6 +78,7 @@ inductive Body (layout : Layout) where
   | assertFreevars (test : FreevarsTest layout) (next : Body layout)
   | assertCellvars (test : CellvarsTest layout) (next : Body layout)
   | assertCodeNames (test : CodeNamesTest layout) (next : Body layout)
+  | tryExcept (plan : Try.Plan layout (Operand layout) (NameRead layout)) (next : Body layout)
   | invoke (callee : Operand layout) (arguments : List (Operand layout))
       (continuation : Option (Destination layout × Body layout))
 
@@ -109,6 +111,7 @@ inductive Fault where
   | unsupportedEqualityOperands
   | unsupportedStockComparisonOperands
   | unsupportedPreparedCall
+  | unsupportedHandlerFilter
   | unsupportedCallable
   | missingCode (key : Nat)
   | layoutMismatch (expected actual : Layout)
@@ -323,6 +326,7 @@ def fail (heap : Heap) (stack : Stack) : Failure → Transition
   | .unsupportedEqualityOperands => fault heap stack .unsupportedEqualityOperands
   | .unsupportedStockComparisonOperands => fault heap stack .unsupportedStockComparisonOperands
   | .unsupportedPreparedCall => fault heap stack .unsupportedPreparedCall
+  | .unsupportedHandlerFilter => fault heap stack .unsupportedHandlerFilter
   | .unsupportedCallable => fault heap stack .unsupportedCallable
 
 def failDispatch (heap : Heap) (stack : Stack) : Dispatch.Failure → Transition
@@ -365,6 +369,19 @@ def invokeNative (heap : Heap) (caller : Call.Saved Continuation) (stack : Stack
     | .ok value => (none, .receiving heap caller stack (.ok value))
     | .error error => fail heap stack error
 
+def tryOperations (globals : GlobalLookup) :
+    Try.Operations layout (Call.Environment layout) (Operand layout) (NameRead layout) where
+  eval environment operand := operand.evalIn globals environment.1 environment.2
+  readName environment name := name.evalIn globals environment.1 environment.2
+  truth environment value := value.truth environment.1
+  write environment slot value := environment.2.write environment.1 slot value
+
+def afterTry (outcome : Try.Outcome (Call.Environment layout)) (next : Body layout) (stack : Stack) :
+    Transition :=
+  match outcome.completion with
+  | .ok () => (none, .running outcome.reached.1 outcome.reached.2 next stack)
+  | .error failure => fail outcome.reached.1 stack failure
+
 /-- Execute one transition, preserving the heap in terminal states. -/
 def advanceIn (table : CodeTable) (globals : GlobalLookup) : State → Option Transition
   | .running heap frame (.ret operand) stack =>
@@ -399,6 +416,8 @@ def advanceIn (table : CodeTable) (globals : GlobalLookup) : State → Option Tr
     | .ok true => (none, .running heap frame next stack)
     | .ok false => (none, .delivering heap stack (.error .assertionError))
     | .error error => failCodeNames heap stack error
+  | .running heap frame (.tryExcept plan next) stack =>
+    some (afterTry (Try.run (tryOperations globals) (heap, frame) plan) next stack)
   | .running heap frame (.invoke callee arguments continuation) stack =>
     some <| match evalCallIn globals heap frame callee arguments with
     | .error error => fail heap stack error
@@ -626,6 +645,10 @@ inductive StepIn (table : CodeTable) (globals : GlobalLookup) : State → Option
       test.evalIn table globals heap frame = .error error →
       StepIn table globals (.running heap frame (.assertCodeNames test next) stack)
         (failCodeNames heap stack error).1 (failCodeNames heap stack error).2
+  | tryExcept {heap stack layout} {frame : Frame layout} {plan next} :
+      StepIn table globals (.running heap frame (.tryExcept plan next) stack)
+        (afterTry (Try.run (tryOperations globals) (heap, frame) plan) next stack).1
+        (afterTry (Try.run (tryOperations globals) (heap, frame) plan) next stack).2
   | call {heap stack layout} {frame : Frame layout} {callee arguments continuation value values active} :
       InputsIn globals heap frame callee arguments (.ok (value, values)) →
       Dispatch.Dispatches table values heap ⟨layout, frame, continuation⟩ stack value active →

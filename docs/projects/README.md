@@ -36,7 +36,7 @@
 | Finite machines | Finite named types and the `silmaril_finite` command; typed, relational (CSLib LTS) and unlabelled machines; JSON/TOML machine documents with canonical identity; categories (typed ≃ JSON), the machine institution, verified reachability/simulation/bisimulation, the `machine` record kind, shapes and explorer page | [Finite machines](automata.md) |
 | Relational foundations | Typed tables and catalogs, aligned row/column round trips, materialized and finite stream query observations, and refinement with explicit or catastrophic undefined behaviour | [Relational handoff](relational.md) |
 | Table and database query institutions | Boolean row-existence queries, typed schema reindexing, table selection and singleton databases, and a bridge to checked SQLite point reads | [Query institutions](relational-query-institutions.md) |
-| Arrow and Parquet | Coverage matrix for proposed format profiles, with existing table, byte and compression foundations | [Coverage matrix](arrow-parquet-coverage.md) |
+| Arrow and Parquet | Landed format profiles, proof and interoperability evidence, and pending connections | [Coverage matrix](arrow-parquet-coverage.md) |
 | Datetime interoperability | Civil dates, nominal ticks, clock and zone boundaries, and checked composition with Parquet TIMESTAMP | [Datetime contract](datetime-architecture.md) · [Time falsehoods ledger](datetime-falsehoods.md) |
 | Durations | Checked fixed arithmetic, anchored Gregorian and timezone shifts, and clock-indexed measurement bounds | [Durations](durations.md) |
 | W3C Date and Time Formats | All six granularities of the 1998 W3C Note, lossless text and exact Gregorian and nominal UTC projections | [W3C datetime](w3c-datetime.md) |
@@ -57,6 +57,7 @@
 | SQLite architecture | Checked graph of the upstream figure and public contracts for the bounded compiler, VM, backend and accessories | [Architecture](sqlite-track-e/architecture.md) · [Coverage](sqlite-track-e/coverage-v1.md) |
 | SQLite Lemon parser | Typed grammar reader, logical and packed tables, fixed-depth runtime contracts and a bounded push checker with native SQLite differentials | [SQLite Lemon parser](sqlite-lemon.md) · [Runtime and ELF contract](lemon-runtime.md) |
 | SQLite tables over numbered pages | Typed table and database representations over fixed-size page arrays, ordered replay and trace projection laws | [SQLite page database](sqlite-page-database.md) |
+| Ordered SQLite result interchange | Checked INTEGER, BLOB and NULL conversion to mixed typed tables and Arrow events | [SQLite ordered results](sqlite-ordered-result-interop.md) |
 | SQLite VFS-file read | Typed `xRead` request and handler law; verified dispatch at one call site in the pinned x86-64 SQLite ELF | [SQLite VFS-file read](sqlite-vfs-read.md) |
 | SQLite file control | Source-derived Lean port of one locked VFS forwarding branch, with trace refinement and a pinned C probe | [SQLite file control](sqlite-control.md) |
 | Abstract SQLite VFS | Dependent read-only and bounded read-write file contracts, with concrete byte backings and container machine traces | [Abstract SQLite VFS](sqlite-vfs.md) |

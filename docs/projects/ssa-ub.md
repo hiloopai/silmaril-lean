@@ -1576,6 +1576,47 @@ verdict supplies failure of satisfaction in a model whose state carrier is
 the computed finite cutoff. Failed exact readback still returns unknown.
 [Dispatcher refinement sentences][ssa-ub-packet-dispatch-institution]
 
+`OrderedLiveOut.PacketDispatch.admit?` extends exact named readback to a
+Bit case on the decoded block parameter. A leading typed literal assignment
+supplies one Bit through the existing `rawWithLiterals` interpretation,
+which emits no request for the recognized literal opcode. Each arm sends
+either that Bit or the unchanged input Bit to a declared internal Bit label.
+The actual packet-local versioner checks the types. The recognizer then
+checks the complete numbered decoder, discriminator, branches and bindings.
+
+`Checked.observe_normalized` relates the original mutable runner to
+the full-configuration scan at the agreed caller seed. The scan retains
+the packet that reached the exposed return so the ordered two-Bit
+projection and final handler state are preserved. At a selected exit,
+the existing decoration hides the return payload. The regression
+compares a revisit with a changed Bit that returns after a state-changing
+reply against a repeated full configuration that silently diverges.
+An unsupported decoder or target yields unknown. The packed dispatcher
+product compares unit return payloads. The named observation theorem
+retains both live-out fields.
+[Named Bit dispatch][ssa-ub-named-packet-dispatch]
+
+```sh
+lake build --wfail +Silmaril.Proofs.SSA.Isotope.Bridge.NamedFlat.ITree.Entry.LiveOut.PacketLocal.GuardedRegression
+```
+
+`OrderedLiveOut.PacketDispatch.compare?` uses the reachable typed-pair
+traversal with structural equality of each ordinary ordered exit and
+its full returned tuple. It computes that tuple at the actual return
+configuration after silent dispatch. A selected target exit still
+gives top. Shared requests run under the same handler at the same
+initial state, with ordinary returns and faults retaining their final
+states. Refused admission or a mismatched caller seed yields unknown.
+
+`compare_cutoff_iff` checks the original named observations at the
+agreed caller. The number of reachable configuration pairs suffices
+for a shared deterministic separating handler on rejection. The
+regressions include the changed-packet versus repeated-configuration
+case and a pair that returns to the same exit at the same final state,
+with equal first fields and different second fields. The unit-return
+product accepts the latter pair and the full-return product rejects it.
+[Named dispatcher product][ssa-ub-named-dispatch-product]
+
 ## Coverage and gaps
 
 | Language | Refinement and institutions in the repository | UB construction and remaining hypotheses |
@@ -1753,6 +1794,8 @@ lake build --wfail +Silmaril.SSA.Isotope.Institution.UndefinedBehaviour.LambdaSS
 [ssa-ub-named-ordered-liveout-silent]: ../../Silmaril/SSA/Isotope/Bridge/NamedFlat/ITree/Entry/LiveOut/PacketLocal/Guarded/FixedCarrier/Payload/Ordered/Silent/Thms.lean
 [ssa-ub-named-ordered-identity]: ../../Silmaril/SSA/Isotope/Bridge/NamedFlat/ITree/Entry/LiveOut/PacketLocal/Guarded/FixedCarrier/Payload/Ordered/Silent/Identity/Thms.lean
 [ssa-ub-open-guarded-silent]: ../../Silmaril/SSA/Isotope/Institution/UndefinedBehaviour/LambdaSSA/Overlay/Shape/Separation/DependentRequestTree/Native/OpenOperands/Step/Silent/Thms.lean
+[ssa-ub-named-dispatch-product]: ../../Silmaril/SSA/Isotope/Bridge/NamedFlat/ITree/Entry/LiveOut/PacketLocal/Guarded/FixedCarrier/Payload/Ordered/Silent/Dispatch/Product/Thms.lean
+[ssa-ub-named-packet-dispatch]: ../../Silmaril/SSA/Isotope/Bridge/NamedFlat/ITree/Entry/LiveOut/PacketLocal/Guarded/FixedCarrier/Payload/Ordered/Silent/Dispatch/Thms.lean
 [ssa-ub-packet-dispatch]: ../../Silmaril/SSA/Isotope/Institution/UndefinedBehaviour/LambdaSSA/Overlay/Shape/Separation/DependentRequestTree/Native/OpenOperands/Step/Silent/Dispatch/Thms.lean
 [ssa-ub-packet-dispatch-product]: ../../Silmaril/SSA/Isotope/Institution/UndefinedBehaviour/LambdaSSA/Overlay/Shape/Separation/DependentRequestTree/Native/OpenOperands/Step/Silent/Dispatch/Product/Thms.lean
 [ssa-ub-packet-dispatch-institution]: ../../Silmaril/SSA/Isotope/Institution/UndefinedBehaviour/LambdaSSA/Overlay/Shape/Separation/DependentRequestTree/Native/OpenOperands/Step/Silent/Dispatch/Product/Institution/Thms.lean

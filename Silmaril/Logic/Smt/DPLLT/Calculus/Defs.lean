@@ -61,7 +61,7 @@ instance (σ : Trail atoms) (C : Clause atoms) (l : Literal atoms) :
 
 /-- The signed trail as a set of sentences of the abstract UFLIA institution. -/
 def trailTheory (σ : Trail atoms) : Set (Uflia.room A).Sen :=
-  {φ | φ ∈ σ.map (fun l => (liftLiteral atoms l).toFormula)}
+  {φ | φ ∈ σ.toUflia}
 
 /-- The oracle supplies evidence about the trail alone. It may return no answer. -/
 abbrev TheoryOracle (atoms : AtomMap A) :=

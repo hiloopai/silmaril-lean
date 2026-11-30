@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Languages.Python.Compile.Closure.Thms
+public import Silmaril.Languages.Python.Core.Closure.Try.Defs
 
 /-! # Source closure bodies awaiting code linking
 
@@ -221,6 +222,9 @@ def lowerArguments (scope : Scope) := lowerArgumentsWith scope false
 
 def lowerTaggedArguments (scope : Scope) := lowerTaggedArgumentsWith scope false
 
+abbrev TryAction (layout : Core.Closure.Layout) := Core.Closure.Try.Action layout (Expr layout)
+abbrev TryPlan (layout : Core.Closure.Layout) := Core.Closure.Try.Plan layout (Expr layout) (Expr layout)
+
 /-- Path references are resolved by a later code linker. Both the call
 arguments and the capture operands retain their source order. -/
 inductive Code : Core.Closure.Layout → Type where
@@ -231,6 +235,7 @@ inductive Code : Core.Closure.Layout → Type where
   | assertCellVars {layout} (receiver : Expr layout) (needle : List UInt32) (next : Code layout) : Code layout
   | assertCodeNames {layout} (receiver : Expr layout) (needle : List UInt32) (next : Code layout) : Code layout
   | discardCall {layout} (callee : Expr layout) (arguments : List (Expr layout)) (next : Code layout) : Code layout
+  | tryExcept {layout} (plan : TryPlan layout) (next : Code layout) : Code layout
   | assign {layout} (destination : Slot layout) (value : Expr layout) (next : Code layout) : Code layout
   | closure {layout} (destination : Slot layout) (path : BlockPath) (childLayout : Core.Closure.Layout)
       (parameters : Parameters childLayout) (captures : Fin childLayout.captures → CaptureSlot layout)
@@ -245,7 +250,8 @@ inductive Code : Core.Closure.Layout → Type where
 def Code.childPaths {layout : Core.Closure.Layout} : Code layout → List BlockPath
   | .ret _ => []
   | .assign _ _ next | .assert _ next | .assertFreeVars _ _ _ next
-  | .assertCellVars _ _ next | .assertCodeNames _ _ next | .discardCall _ _ next => next.childPaths
+  | .assertCellVars _ _ next | .assertCodeNames _ _ next | .discardCall _ _ next
+  | .tryExcept _ next => next.childPaths
   | .closure _ path _ _ _ child next => path :: (child.childPaths ++ next.childPaths)
   | .returnClosure path _ _ _ child _ => path :: child.childPaths
 
@@ -350,6 +356,109 @@ private def terminalLambda? (scope : Scope) (allowGlobals : Bool) : (source : So
     return ⟨(declaration, body, some positional.val), .callWith positional.property⟩
   | _ => none
 
+/-- Bounded suites commit same-frame writes and assertions. A bare raise
+uses the active exception supplied by the selected handler. -/
+inductive TrySuite (scope : Scope) : List Source.Stmt → List (TryAction (frameLayout scope)) → Prop where
+  | nil : TrySuite scope [] []
+  | pass {rest actions} (tail : TrySuite scope rest actions) : TrySuite scope (.pass :: rest) actions
+  | store {statement name source rest slot value actions} (assignment : Assignment statement name source)
+      (destination : SlotTranslation scope name slot) (translated : ExprTranslation scope source value)
+      (tail : TrySuite scope rest actions) :
+      TrySuite scope (statement :: rest) (.store slot value :: actions)
+  | assert {source test rest actions} (translated : ExprTranslation scope source test)
+      (tail : TrySuite scope rest actions) :
+      TrySuite scope (.assert_ source none :: rest) (.assert test :: actions)
+  | assertBoolean {value rest actions} (tail : TrySuite scope rest actions) :
+      TrySuite scope (.assert_ (.boolean value) none :: rest) (.assert (.boolean value) :: actions)
+  | assertEqInt {name left right rest actions} (translated : ExprTranslation scope (.name name) left)
+      (tail : TrySuite scope rest actions) :
+      TrySuite scope (.assert_ (.comparison (.name name) [(.eq, .integer right)]) none :: rest)
+        (.assert (.eqInt left right) :: actions)
+  | reraise {rest actions} (tail : TrySuite scope rest actions) :
+      TrySuite scope (.raise_ none none :: rest) (.reraise :: actions)
+
+def trySuite (scope : Scope) (allowGlobals : Bool) :
+    (source : List Source.Stmt) → Except Error {actions // TrySuite scope source actions}
+  | [] => .ok ⟨[], .nil⟩
+  | .pass :: rest => do
+    let tail ← trySuite scope allowGlobals rest
+    return ⟨tail.val, .pass tail.property⟩
+  | .assert_ (.boolean value) none :: rest => do
+    let tail ← trySuite scope allowGlobals rest
+    return ⟨.assert (.boolean value) :: tail.val, .assertBoolean tail.property⟩
+  | .assert_ (.comparison (.name name) [(.eq, .integer right)]) none :: rest => do
+    let left ← lowerExprWith scope allowGlobals (.name name)
+    let tail ← trySuite scope allowGlobals rest
+    return ⟨.assert (.eqInt left.val right) :: tail.val, .assertEqInt left.property tail.property⟩
+  | .assert_ source none :: rest => do
+    let test ← lowerExprWith scope allowGlobals source
+    let tail ← trySuite scope allowGlobals rest
+    return ⟨.assert test.val :: tail.val, .assert test.property tail.property⟩
+  | .raise_ none none :: rest => do
+    let tail ← trySuite scope allowGlobals rest
+    return ⟨.reraise :: tail.val, .reraise tail.property⟩
+  | statement :: rest => do
+    let some ⟨(name, source), assignment⟩ := assignment? statement | throw .bodyShape
+    let destination ← lowerSlot scope name
+    let value ← lowerExprWith scope allowGlobals source
+    let tail ← trySuite scope allowGlobals rest
+    return ⟨.store destination.val value.val :: tail.val,
+      .store assignment destination.property value.property tail.property⟩
+
+open Core.Closure.Try (Filter Handler)
+
+inductive TryNames (scope : Scope) : List Source.Expr → List (Expr (frameLayout scope)) → Prop where
+  | nil : TryNames scope [] []
+  | cons {name rest first names} (read : ExprTranslation scope (.name name) first)
+      (tail : TryNames scope rest names) :
+      TryNames scope (.name name :: rest) (first :: names)
+
+def tryNames (scope : Scope) (allowGlobals : Bool) :
+    (source : List Source.Expr) → Except Error {names // TryNames scope source names}
+  | [] => .ok ⟨[], .nil⟩
+  | .name name :: rest => do
+    let first ← lowerExprWith scope allowGlobals (.name name)
+    let tail ← tryNames scope allowGlobals rest
+    return ⟨first.val :: tail.val, .cons first.property tail.property⟩
+  | _ => .error .bodyShape
+
+inductive TryFilter (scope : Scope) : Source.Expr → Filter (Expr (frameLayout scope)) → Prop where
+  | named {name value} (read : ExprTranslation scope (.name name) value) :
+      TryFilter scope (.name name) (.named value)
+  | tuple {names values} (reads : TryNames scope names values) :
+      TryFilter scope (.tuple names) (.tuple values)
+
+def tryFilter (scope : Scope) (allowGlobals : Bool) :
+    (source : Source.Expr) → Except Error {filter // TryFilter scope source filter}
+  | .name name => (lowerExprWith scope allowGlobals (.name name)).map fun value =>
+    ⟨.named value.val, .named value.property⟩
+  | .tuple names => (tryNames scope allowGlobals names).map fun values =>
+    ⟨.tuple values.val, .tuple values.property⟩
+  | _ => .error .bodyShape
+
+abbrev TryHandler (layout : Core.Closure.Layout) := Handler layout (Expr layout) (Expr layout)
+
+inductive TryHandlers (scope : Scope) : List Source.ExceptHandler →
+    List (TryHandler (frameLayout scope)) → Prop where
+  | nil : TryHandlers scope [] []
+  | bare {body actions} (suite : TrySuite scope body actions) :
+      TryHandlers scope [⟨none, none, body⟩] [⟨none, actions⟩]
+  | filtered {test body actions filter rest handlers} (expression : TryFilter scope test filter)
+      (suite : TrySuite scope body actions) (tail : TryHandlers scope rest handlers) :
+      TryHandlers scope (⟨some test, none, body⟩ :: rest) (⟨some filter, actions⟩ :: handlers)
+
+def tryHandlers (scope : Scope) (allowGlobals : Bool) :
+    (source : List Source.ExceptHandler) → Except Error {handlers // TryHandlers scope source handlers}
+  | [] => .ok ⟨[], .nil⟩
+  | [⟨none, none, body⟩] => (trySuite scope allowGlobals body).map fun suite =>
+    ⟨[⟨none, suite.val⟩], .bare suite.property⟩
+  | ⟨some test, none, body⟩ :: rest => do
+    let filter ← tryFilter scope allowGlobals test
+    let suite ← trySuite scope allowGlobals body
+    let tail ← tryHandlers scope allowGlobals rest
+    return ⟨⟨some filter.val, suite.val⟩ :: tail.val, .filtered filter.property suite.property tail.property⟩
+  | _ => .error .bodyShape
+
 inductive Translation : (tree : ScopeTree) → Nat → List Source.Stmt →
     Code (frameLayout tree.scope) → Prop where
   | ret {tree index source target} (ordinary : tree.scope.context.containsYield = false)
@@ -394,6 +503,11 @@ inductive Translation : (tree : ScopeTree) → Nat → List Source.Stmt →
       (prepared : ExprTranslation tree.scope source (.call callee arguments))
       (tail : Translation tree index rest next) :
       Translation tree index (.expression source :: rest) (.discardCall callee arguments next)
+  | tryExcept {tree index body handlers otherwise first arms normal rest next}
+      (hasHandlers : handlers.isEmpty = false)
+      (protectedSuite : TrySuite tree.scope body first) (checkedHandlers : TryHandlers tree.scope handlers arms)
+      (normalSuite : TrySuite tree.scope otherwise normal) (tail : Translation tree index rest next) :
+      Translation tree index (.try_ body handlers otherwise [] :: rest) (.tryExcept ⟨first, arms, normal⟩ next)
   | pass {tree index rest next} (tail : Translation tree index rest next) :
       Translation tree index (.pass :: rest) next
   | nonlocal {tree index names rest next} (tail : Translation tree index rest next) :
@@ -488,6 +602,15 @@ private def lowerOrdinaryBody (tree : ScopeTree) (allowGlobals : Bool)
         | throw .bodyShape
       let tail ← lowerOrdinaryBody tree allowGlobals ordinary childIndex rest
       return ⟨.discardCall callee arguments tail.val, .discardCall named prepared tail.property⟩
+    else throw .bodyShape
+  | .try_ body handlers otherwise [] :: rest => do
+    if hasHandlers : handlers.isEmpty = false then
+      let first ← trySuite tree.scope allowGlobals body
+      let arms ← tryHandlers tree.scope allowGlobals handlers
+      let normal ← trySuite tree.scope allowGlobals otherwise
+      let tail ← lowerOrdinaryBody tree allowGlobals ordinary childIndex rest
+      return ⟨.tryExcept ⟨first.val, arms.val, normal.val⟩ tail.val,
+        .tryExcept hasHandlers first.property arms.property normal.property tail.property⟩
     else throw .bodyShape
   | .pass :: rest => do
     let tail ← lowerOrdinaryBody tree allowGlobals ordinary childIndex rest

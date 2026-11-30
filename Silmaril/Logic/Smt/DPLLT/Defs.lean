@@ -73,6 +73,10 @@ def Trail.Agrees (σ : Trail atoms) (τ : Assignment) : Prop :=
 def Trail.Holds (σ : Trail atoms) (M : Uflia.Model A) : Prop :=
   ∀ l ∈ σ, M.Holds (liftLiteral atoms l).toFormula
 
+/-- Translate each signed assumption in trail order. Negative literals use built-in `not`. -/
+def Trail.toUflia (σ : Trail atoms) : Uflia.Problem A :=
+  σ.map fun l => (liftLiteral atoms l).toFormula
+
 /-- The negation of the conjunction of assumptions, as one clause. -/
 def Trail.blockingClause (σ : Trail atoms) : Clause atoms :=
   σ.map fun l => ⟨l.atom, !l.positive⟩

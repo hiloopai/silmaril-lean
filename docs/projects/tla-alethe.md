@@ -60,10 +60,11 @@ The rigid equality checker takes fixed declarations and assertion trees.
 Each equality compares two declared nullary symbols of the same
 uninterpreted sort. Its denotation uses the typed UFLIA model and the
 existing ground equality atoms. Alethe `not_symm` takes one unit
-disequality and yields its reversal as a unit clause. The checker validates
-both declarations, the premise shape and the exact result. The existing
-propositional rules handle the rest of the proof. `finish_unsat` yields
-`Refutation.Unsat` over the declared SMT models, and `checker` packages it
+disequality and yields its reversal as a unit clause. Alethe `trans` takes
+exactly two ordered positive unit equalities `a = b`, `b = c` and yields
+exactly the unit equality `a = c`. The checker validates each declaration,
+the common sort and the directed endpoints. Both rules take no arguments.
+`finish_unsat` yields `Refutation.Unsat` over the declared SMT models, and `checker` packages it
 for `SoundReduction.certifyChecked`. [Backend](../../Silmaril/Logic/Consequence/Resolution/RigidEquality/Thms.lean)
 · [Alethe adapter](../../Silmaril/ProofFormats/Alethe/RigidEquality/Defs.lean)
 
@@ -90,9 +91,11 @@ profile. All admitted operands are assigned the same uninterpreted sort
 and for the negated goal under the model induced by any TLA+ valuation.
 `valid_of_refutes` and `SoundReduction.certifyChecked` transport the typed
 refutation back to `Obligation.Valid`. Replay supports the existing
-propositional rules and unit disequality symmetry. Proofs requiring
-reflexivity, transitivity, or function congruence may require rules outside
-this checker. [Encoder and soundness](../../Silmaril/Logic/Temporal/TLA/Smt/RigidEquality/Thms.lean)
+propositional rules, unit disequality symmetry and binary unit equality
+transitivity. Longer equality chains can use successive binary steps.
+Standalone reflexivity, Boolean equality rewrites, function congruence and
+arithmetic rules remain outside the checker.
+[Encoder and soundness](../../Silmaril/Logic/Temporal/TLA/Smt/RigidEquality/Thms.lean)
 
 The parsed `Symmetry.Swap` obligation regenerates the same disequality
 reversal as `p4` using its emitted symbols. `Context.FromEither` exercises
@@ -105,6 +108,24 @@ even when the emitted SMT assertion trees coincide.
 [Examples](../../Silmaril/ProofFormats/TLA/Alethe/Examples.lean)
 · [Symmetry trace](../../tests/alethe/cvc5-1.4.2/tla-symmetry.alethe)
 · [Context trace](../../tests/alethe/cvc5-1.4.2/tla-context.alethe)
+
+`Transitivity.Chain` uses the module assumption `a = b` and the local
+hypothesis `b = c` to prove `a = c`. The shared S-expression reader rejects
+the full cvc5 trace at the quoted `"eq-refl"` argument of `rare_rewrite`.
+The prefix through `t0` parses and stops at the unsupported `equiv_pos2`.
+The preprocessing also uses `refl`, `cong`, `evaluate` and `trans` over
+Boolean equalities. With `--simplification=none`, cvc5 emits
+a scoped transitivity lemma with `anchor`, `subproof`, implication rules
+and reordering. For the default trace, the example selects cvc5's original
+three assumptions and its rigid `trans` step `t1`. It supplies one explicit
+resolution step against the negated goal. The kernel checks all five
+candidate lines and the reduction back to the parsed obligation. The
+fixture-specific line selection is in the example. Regressions cover
+a broken chain, wrong sorts and endpoints, extra arguments, omitted premises
+and a changed goal.
+[Example](../../Silmaril/ProofFormats/TLA/Alethe/Examples.lean)
+· [Pinned SMT-LIB forms](../../tests/alethe/cvc5-1.4.2/tla-transitivity.smt2)
+· [Full cvc5 trace](../../tests/alethe/cvc5-1.4.2/tla-transitivity.alethe)
 
 ## Example and trust boundary
 
@@ -147,7 +168,7 @@ lake build --wfail +Silmaril.ProofFormats.TLA.Alethe.Examples \
 CVC5=/path/to/cvc5-Linux-x86_64-static/bin/cvc5 scripts/alethe/check-fixtures.sh
 ```
 
-The script regenerates the two typed traces from the pinned SMT-LIB forms.
+The script regenerates the three typed traces from the pinned SMT-LIB forms.
 To run cvc5 directly on the emitted bytes, set `CVC5` to the pinned executable:
 
 ```sh
@@ -162,11 +183,12 @@ def exportRigidFixtures : IO Unit := do
   let out := System.FilePath.mk dir
   IO.FS.writeBinFile (out / "tla-symmetry.smt2") ⟨problem.smtlib.toArray⟩
   IO.FS.writeBinFile (out / "tla-context.smt2") ⟨contextProblem.smtlib.toArray⟩
+  IO.FS.writeBinFile (out / "tla-transitivity.smt2") ⟨transitivityProblem.smtlib.toArray⟩
 
 #eval exportRigidFixtures
 LEAN
 
-for fixture in tla-symmetry tla-context; do
+for fixture in tla-symmetry tla-context tla-transitivity; do
   "$CVC5" --dump-proofs --proof-format-mode=alethe --proof-granularity=dsl-rewrite \
     --proof-check=eager --proof-alethe-res-pivots --no-proof-allow-trust --tlimit=5000 \
     "$TLA_ALETHE_OUT/$fixture.smt2" > "$TLA_ALETHE_OUT/$fixture.alethe"

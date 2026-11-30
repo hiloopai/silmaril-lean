@@ -1,39 +1,20 @@
 module
 
-import Silmaril.Logic.Smt.NelsonOppen.UfliaBridge.Background
-import Silmaril.Logic.Smt.NelsonOppen.UfliaBridge.Refutation.Thms
+public import Silmaril.Logic.Smt.NelsonOppen.UfliaBridge.Refutation.Example.Defs
+public import Silmaril.Logic.Smt.NelsonOppen.UfliaBridge.Refutation.Thms
 meta import Silmaril.Logic.Smt.NelsonOppen.UfliaBridge.Refutation.Thms
 
 /-! Checked refutation of the typed assertion `f (0 + 0) < f 0`. -/
 
-namespace Silmaril.Logic.Smt.NelsonOppen.UfliaBridge.RefutationExample
+namespace Silmaril.Proofs.Logic.Smt.NelsonOppen.UfliaBridge.RefutationExample
 
-open Silmaril.Logic.Institution.Examples
-
-private inductive Op : (n : Nat) → (Fin n → Uflia.SortCode Unit) → Uflia.SortCode Unit → Type
-  | f : Op 1 (fun _ => .int) .int
-
-private abbrev signature : Uflia.Signature Unit := ⟨Op⟩
+open Silmaril.Logic.Institution.Examples Silmaril.Logic.Smt
+open Silmaril.Logic.Smt.NelsonOppen Silmaril.Logic.Smt.NelsonOppen.UfliaBridge
+open Silmaril.Logic.Smt.NelsonOppen.UfliaBridge.RefutationExample
 private abbrev left := ufLanguage signature
 private abbrev right := builtinLanguage Unit
 
-private def problem : Uflia.Problem signature :=
-  let zero := Uflia.Term.integer (A := signature) 0
-  let f (t : Uflia.Term signature .int) : Uflia.Term signature .int :=
-    .app (.uf Op.f) (fun _ => t)
-  let sum : Uflia.Term signature .int := .app .add (fun _ => zero)
-  [.app .lt (Fin.cons (f sum) (fun _ => f zero))]
-
--- The right theory uses x + 0 = x and the fact that x < x never returns true.
-private def ltIrreflSentence : FOL.Sentence right.toFOL :=
-  let x : EQ.Term right.toFOL.toSignature (fun _ : Fin 1 => .int) .int := .var 0
-  let cmp : EQ.Term right.toFOL.toSignature (fun _ : Fin 1 => .int) .bool :=
-    .app Uflia.Operation.lt (fun _ => x)
-  let tt : EQ.Term right.toFOL.toSignature (fun _ : Fin 1 => .int) .bool :=
-    .app (n := 0) (w := Fin.elim0) (.boolean true) (fun i => i.elim0)
-  ⟨Fin.elim0, .all (funext fun i => i.elim0) (.not (.eq cmp tt))⟩
-
-private abbrev theory : Set (FOL.Sentence right.toFOL) := {addZeroSentence Unit, ltIrreflSentence}
+private abbrev problem : Uflia.Problem signature := [assertion]
 
 private theorem valid : ValidBuiltinTheory theory := by
   intro C φ hφ
@@ -128,15 +109,7 @@ private theorem right_constraints (a : Arrangement pure.scope)
         (hDef.symm.trans (hBool.trans ((truthDef _ (get 6)).trans (nullary (.boolean true) _).symm)))
     exact specialize _ (get 5) rfl rfl
 
-private def proofChecker {P : Type} {judgment : P → Prop} :
-    SoundChecker judgment (fun p => PLift (judgment p)) where
-  check _ _ := true
-  sound {_ e} _ := e.down
-
-private abbrev ProofEvidence := Evidence (A := signature)
-  (fun Δ Φ => PLift (¬ SideSat ∅ Δ Φ)) (fun Δ Ψ => PLift (¬ SideSat theory Δ Ψ))
-
-private def evidence : ProofEvidence problem :=
+public def evidence : ProofEvidence [assertion] :=
   fun a =>
     if hArg : a.equal argSum argZero = true then
       if hOut : a.equal fSum fZero = true ∧ a.equal cmp truth = true then
@@ -146,7 +119,8 @@ private def evidence : ProofEvidence problem :=
     else
       some (.inr ⟨fun sat => hArg (right_constraints a sat).1⟩)
 
-private def checker := refutationChecker (A := signature) valid (fun _ => proofChecker) (fun _ => proofChecker)
+public def checker : Silmaril.Logic.SoundChecker Uflia.Problem.Unsat ProofEvidence :=
+  UfliaBridge.refutationChecker (A := signature) valid (fun _ => proofChecker) (fun _ => proofChecker)
 
 private theorem check_pure {n : Nat} {Δ : Fin n → Uflia.SortCode Unit}
     (p : PureProblem left right Δ)
@@ -165,7 +139,7 @@ private theorem check_of_components (p : Uflia.Problem signature) (e : ProofEvid
   exact h
 
 /-- Prove acceptance per arrangement without evaluating the exhaustive matrix enumeration. -/
-private theorem accepted : checker.check problem evidence = true := by
+public theorem accepted : checker.check [assertion] evidence = true := by
   refine check_of_components problem evidence ?_
   intro a
   unfold evidence
@@ -178,4 +152,4 @@ example : problem.Unsat := checker.sound accepted
 -- The empty scope still has one arrangement, and a missing certificate is rejected.
 #guard (checker.certify [] (fun _ => none)).isNone
 
-end Silmaril.Logic.Smt.NelsonOppen.UfliaBridge.RefutationExample
+end Silmaril.Proofs.Logic.Smt.NelsonOppen.UfliaBridge.RefutationExample

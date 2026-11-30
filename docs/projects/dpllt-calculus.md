@@ -63,9 +63,39 @@ about certified answers on these trails. It makes no claim about an oracle
 deciding arbitrary theories. The entry point accepts an already clausal
 problem over a finite atom table.
 
+## Typed UFLIA refutation oracle
+
+Use `TheoryOracle.ofUfliaRefutations` with
+`NelsonOppen.UfliaBridge.refutationChecker`. The caller supplies an optional
+arrangement certificate function indexed by the assertions of each queried trail.
+`Trail.toUflia` preserves the trail's order and duplicates. It uses the atom's
+formula for a positive literal and applies built-in `not` for a negative one.
+`Trail.holds_toUflia` equates satisfaction of that list with satisfaction of the
+signed trail. The institution's `trailTheory` uses the same list.
+
+Acceptance returns an UNSAT receipt for that exact query. Missing evidence or
+a rejected check returns unknown. The adapter only supplies refutation
+receipts. The theory oracle can be passed directly to the clausal search.
+It also fits a caller that projects its search trail onto the original
+theory atom table before consulting a `TheoryOracle`.
+[Oracle adapter](../../Silmaril/Logic/Smt/DPLLT/Calculus/Uflia/Thms.lean) ·
+[Typed checker](../../Silmaril/Logic/Smt/NelsonOppen/UfliaBridge/Refutation/Thms.lean)
+
+The unit CNF asserting `f (0 + 0) < f 0` has one live theory query. The
+regression proves that `Search.solve` returns UNSAT by checking the local
+refutation evidence for each arrangement in Lean. The purified scope has six
+integer variables and two Boolean variables, so the exhaustive checker can
+enumerate up to 2⁴⁰ candidate matrices. The mixed regression proves
+acceptance without running that enumeration. A reduced `false` unit CNF
+exercises the executable checker with two Boolean variables and at most
+16 matrices. The executable tests also cover absent evidence and a missing
+component certificate.
+[Regression](../../Silmaril/Logic/Smt/DPLLT/Calculus/Uflia/Tests.lean)
+
 Run the checked rule and executable outcome fixtures with
 
 ```sh
 lake build --wfail +Silmaril.Logic.Smt.DPLLT.Calculus.Tests \
-  +Silmaril.Logic.Smt.DPLLT.Calculus.Search.Tests
+  +Silmaril.Logic.Smt.DPLLT.Calculus.Search.Tests \
+  +Silmaril.Logic.Smt.DPLLT.Calculus.Uflia.Tests
 ```

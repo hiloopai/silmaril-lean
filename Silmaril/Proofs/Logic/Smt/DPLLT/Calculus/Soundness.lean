@@ -42,9 +42,8 @@ theorem holds_decision (h : σ.Holds M) :
   cases (abstractLiteral atoms l).eval (project atoms M) <;> decide
 
 theorem holds_trailTheory :
-    M ∈ (Uflia.room A).modelsOf (trailTheory σ) ↔ σ.Holds M := by
-  change (∀ φ ∈ σ.map (fun l => (liftLiteral atoms l).toFormula), M.Holds φ) ↔ σ.Holds M
-  simp only [List.forall_mem_map, Trail.Holds]
+    M ∈ (Uflia.room A).modelsOf (trailTheory σ) ↔ σ.Holds M :=
+  σ.holds_toUflia
 
 theorem refutes_sound (h : oracle.Refutes σ) (M : Uflia.Model A) : ¬ σ.Holds M := by
   obtain ⟨refutes, _⟩ := h
