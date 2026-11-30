@@ -37,6 +37,7 @@ CHECK_TARGETS ?= sqlite_file_format_compatibility sqlite_lean sqlite_image_lean 
 CHECK_TARGETS += sqlite-result-csv-regression +Silmaril.Formats.Sqlite.ResultInterop.Csv.Checks
 CHECK_TARGETS += sqlite-result-parquet-regression +Silmaril.Formats.Sqlite.ResultInterop.Parquet.Checks
 CHECK_TARGETS += sqlite-result-text-regression +Silmaril.Formats.Sqlite.ResultInterop.Utf8.Checks
+CHECK_TARGETS += sqlite-result-text-parquet-regression +Silmaril.Formats.Sqlite.ResultInterop.Utf8.Parquet.Checks
 CHECK_TARGETS += +Silmaril.X86.PureLeaf.Thms +Silmaril.X86.PureLeaf.CFG.Thms sqlite-pure-propose
 CHECK_TARGETS += +Silmaril.Proofs.Semantics.ModuleTranslation.Link.Checks \
 	+Silmaril.Proofs.Elf.Link.Translation.Checks
@@ -323,6 +324,7 @@ check-runtime-core:
 	$(if $(filter sqlite-result-csv-regression,$(CHECK_TARGETS)),.lake/build/bin/sqlite-result-csv-regression)
 	$(if $(filter sqlite-result-parquet-regression,$(CHECK_TARGETS)),.lake/build/bin/sqlite-result-parquet-regression)
 	$(if $(filter sqlite-result-text-regression,$(CHECK_TARGETS)),.lake/build/bin/sqlite-result-text-regression)
+	$(if $(filter sqlite-result-text-parquet-regression,$(CHECK_TARGETS)),.lake/build/bin/sqlite-result-text-parquet-regression)
 	$(if $(filter messagepack-timestamp-regression,$(CHECK_TARGETS)),.lake/build/bin/messagepack-timestamp-regression)
 	$(if $(filter Silmaril +Silmaril.Formats.DatetimeInterop.% +Silmaril.Proofs.Formats.DatetimeInterop.% +Silmaril.Formats.Cbor.Temporal.% +Silmaril.Formats.DateInterop.%,$(CHECK_TARGETS)),$(MAKE) datetime-interop-check)
 	$(if $(filter parquet-physical-writer-regression,$(CHECK_TARGETS)),(ulimit -s 8192 && .lake/build/bin/parquet-physical-writer-regression))

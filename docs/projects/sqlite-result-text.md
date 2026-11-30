@@ -27,7 +27,8 @@ guarantees, affinity coercion and SQLite file writes are outside its contract.
 `toTable_ok_iff` proves the exact inverse on success. `collect_toArrow` and
 `fromArrow_toArrow` recover the typed observation and the original storage
 rows. `fromArrow_observation` proves that the recovered SQLite rows re-encode
-to the complete typed observation of any admitted event stream.
+to the complete typed observation of any admitted event stream. The same
+profile also round-trips through [annotated Parquet files][parquet].
 
 ## Bounded CSV and TSV
 
@@ -78,3 +79,4 @@ python3.13 -I tests/formats/sqlite-result-text/oracle.py
 [sqlite]: https://github.com/sqlite/sqlite/tree/f3d536d37825302e31ed0eddd811c689f38f85a3
 [cpython]: https://github.com/python/cpython/tree/6cb20a219a860eaf687b2d968b41c480c7461909
 [pyarrow]: https://github.com/apache/arrow/tree/dff77c5d4dced6be5209a6299b7cebe6131125e3
+[parquet]: sqlite-result-text-parquet.md

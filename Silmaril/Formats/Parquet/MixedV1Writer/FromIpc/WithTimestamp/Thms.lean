@@ -79,6 +79,15 @@ theorem emit_wire {limits : Limits} {source : Stream} {wire : Bytes}
       4 + (groups.flatten.map Bytes.length).sum = plan.dataStop ∧ wire = assemble plan groups :=
   Proofs.Formats.Parquet.MixedV1Writer.FromIpc.WithTimestamp.emit_wire written
 
+/-- The writer's certificate exposes the checked snapshot and its exact completed observation. -/
+theorem emit_opened {limits : Limits} {source : Stream} {wire : Bytes}
+    (written : emit limits source = .ok wire) :
+    ∃ projection : FlatProjection.Events.Checked,
+      FlatProjection.Events.openFile limits.readback wire (ordinals source) = .ok projection ∧
+      FooterMatches projection source ∧ (projection.trace limits.readback).termination = .eos ∧
+      FlatProjection.Events.ToIpc.observation (projection.trace limits.readback) = source :=
+  Proofs.Formats.Parquet.MixedV1Writer.FromIpc.WithTimestamp.emit_opened written
+
 /-- The existing heterogeneous Events reader recovers the exact ordered source and all footer row counts. -/
 theorem emit_readback {limits : Limits} {source : Stream} {wire : Bytes}
     (written : emit limits source = .ok wire) :

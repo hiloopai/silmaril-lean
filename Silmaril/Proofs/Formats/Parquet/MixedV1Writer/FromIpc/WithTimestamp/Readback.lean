@@ -112,6 +112,14 @@ theorem emit_wire {limits : Limits} {source : Stream} {wire : Bytes}
       4 + (groups.flatten.map Bytes.length).sum = plan.dataStop ∧ wire = assemble plan groups :=
   serialize_wire (emit_checked written).1
 
+theorem emit_opened {limits : Limits} {source : Stream} {wire : Bytes}
+    (written : emit limits source = .ok wire) :
+    ∃ projection : FlatProjection.Events.Checked,
+      FlatProjection.Events.openFile limits.readback wire (ordinals source) = .ok projection ∧
+      FooterMatches projection source ∧ (projection.trace limits.readback).termination = .eos ∧
+      FlatProjection.Events.ToIpc.observation (projection.trace limits.readback) = source :=
+  certify_readback (emit_checked written).2
+
 theorem emit_readback {limits : Limits} {source : Stream} {wire : Bytes}
     (written : emit limits source = .ok wire) :
     ∃ projection : FlatProjection.Events.Checked, FooterMatches projection source ∧
@@ -119,7 +127,7 @@ theorem emit_readback {limits : Limits} {source : Stream} {wire : Bytes}
         .ok ⟨projection.schema, projection.trace limits.readback⟩ ∧
       (projection.trace limits.readback).termination = .eos ∧
       FlatProjection.Events.ToIpc.observation (projection.trace limits.readback) = source := by
-  obtain ⟨projection, opened, footer, eos, same⟩ := certify_readback (emit_checked written).2
+  obtain ⟨projection, opened, footer, eos, same⟩ := emit_opened written
   exact ⟨projection, footer, FlatProjection.Events.readAll_opened opened, eos, same⟩
 
 theorem convert_readback {ipc : Arrow.ObservationLimits} {limits : Limits} {input : KBytes} {wire : Bytes}
