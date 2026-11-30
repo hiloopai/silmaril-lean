@@ -4,7 +4,8 @@ The reference profile is SQLite 3.54.1 on Linux x86-64, with nominal Julian
 milliseconds and explicit clock and local-time replies. The executable
 [fixed-context fixture](../../tests/formats/sqlite-datetime/README.md) records
 native SQL outcomes and local-time calls. The [public seam](sqlite-datetime-seam.md)
-describes the evaluator and institution interfaces. The [coverage matrix](#coverage-matrix)
+describes the evaluator interfaces. The [landed ordered institution guide][ordered-guide]
+describes the observation adapter. The [coverage matrix](#coverage-matrix)
 records the reviewed implementations, tests and remaining obligations.
 
 ## Reference pin
@@ -37,6 +38,9 @@ and links with `-lm -pthread`. The full datetime, floating-point and local-time
 functions and the local-time test hook are enabled. The normal SQL function
 arity limit in this build is 1000. The [runner](../../tests/formats/sqlite-datetime/run.sh)
 checks both used corpus inputs. The C probe checks the runtime source ID.
+The [effects runner][effects-runner] uses `-O0` with the same floating-point
+flags and tests the reentrant, static-buffer and omitted-localtime variants.
+The native fixtures set `LC_ALL=C` and `TZ=UTC0` and supply test replies.
 
 The [live datefunc page](https://sqlite.org/lang_datefunc.html) on 2026-11-30
 had SHA-256 `b6258f658036027e7e89ee4b9af957c8ba55b2b8384328c2c2f62b273f2ae356`.
@@ -366,7 +370,8 @@ and the [Windows DST profiles][windows]. The [fixed institution][institution]
 projects SQL values and errors from its evaluator. `no_observation_iff` gives
 unsupported outcomes no observation in the institution, while a SQL NULL is
 an observed value. The institution's generic satisfaction law applies to the
-supplied evaluator.
+supplied evaluator. The ordered adapter supplies the landed effectful evaluator
+and keeps a completed run as its witness. [Ordered institution guide][ordered-guide]
 
 The final published-head audit used [ordered SQL #5606]
 `e9f30132969a1c701aaec9cc88d86941ef383c90` on main
@@ -400,6 +405,7 @@ inputs, build settings and provider replies.
 | `date.c:444–465,1184–1224,1880–1900`, `os.c` VFS and VDBE cache/purity | [Effects `readClock`, `setCurrent`, `Purity.check`][effects], [effect laws][effects-laws], [ordered `eval`][sql]. `Interaction.run_iff`, `total`, and `functional` apply to the Lean interaction under the stated reply hypotheses. | [Baseline][native] checks shared reads, row-dependent steps, reset, CHECK failure, clock failure and zero retry. [Effects C][effects-c] adds v2 missing method, legacy truncation/retry and negative cache retention. [Effects tests][effects-tests] and [SQL tests][sql-tests] cover STAT4 fresh reads, rejection and keyword cache sharing. | Bytecode scheduling, planner hoisting and the no-datetime-build current keywords are adapter boundaries. Actual generated-column and expression-index behavior has upstream tests. SQL admission coalesces wrong arity and argument-limit errors into one constructor. |
 | `date.c:548–681,870–883,903–933`, `localtime` and inverse `utc` | [Effects `LocaltimeBuild.select`, `localtimeInput`, `restoreLocaltime`, `utcSearch`, `zoneStep`][effects] and [laws][effects-laws]. Direct `time_t` bound, signed mapped-year range, probe corrections, early failure and caps are proved for the model. [Windows direct bridge][windows-bridge] equates the guard and whole-second query. | [Baseline][native] logs the exact threshold, gap/fold and failure seconds. [Effects C][effects-c], [Lean effects tests][effects-tests] and [ordered tests][sql-tests] cover mapped years, four probes, repeated-query failure, stage order and build selection. | C correspondence assumes normalized host `tm`, signed `time_t` of at least 32 bits, defined integer/cast operations and binary64 evaluation without contraction. The static-buffer, reentrant and omitted builds have native evidence. Secure CRT, `SQLITE_UNTESTABLE`, STAT4 and mutex placement are source/model evidence. |
 | Documented leap seconds and historical time zones | [Nominal leap `elapsed_discrepancy` and bound][leap-laws] require supported endpoints on a sharp signed schedule. [Windows `vista2007_agrees_since_1987`][windows-laws] assumes the stated Eastern profiles and `Direct`. | [Leap examples][leap-tests] include insertion, deletion and cancellation. [Windows examples][windows-tests] exercise exact transition windows and the earlier counterexamples under the supplied rules. | The C probe's scripted calendar replies supply no native historical Windows result. Vista endpoint-row selection and actual CRT behavior are provider assumptions. Mapped-year dates can use a different seasonal rule. Future leap announcements need a new schedule pin. |
+| Ordered institution projection of the seven scalar names | [Ordered `Context.Runs` and `model`][ordered-defs]; [`eval_iff`, `eval_value_iff`, `eval_error_iff`, `no_observation_iff`, `reduct_model` and `holds_translate_iff`][ordered-laws]. | [Lean adapter checks][ordered-checks] exercise ordinary typed outputs for all seven names, SQL NULL and arity errors, a stateful clock-to-localtime trace, below-grid start of month, omitted-time `strftime`, a completed unsupported result and an unanswered clock. | The projection quantifies over completed Lean runs under the supplied host relation. It inherits the ordered evaluator's C profile and excludes VM scheduling, pre-dispatch binding failures, bare current-time keywords and alternate datetime registration. [Ordered guide][ordered-guide] |
 
 ### Calendar-reset replay
 
@@ -626,7 +632,41 @@ this head. The prove job checked merge ref
 Integration clearance applied to exact #5606 `e9f30132969a1c701aaec9cc88d86941ef383c90`
 only. That head was queued and merged as `56a1f0bb1e33e3ad02d70a4bdba0a23670ba7e19`.
 The audited datetime sources and fixtures at the merge commit match the
-published head. #5620 remains held. [Ordered merge][ordered-merge] · [#5620][ordered-institution]
+published head. [Ordered merge][ordered-merge]
+
+### Landed ordered institution
+
+[#5620][ordered-institution] landed as
+`027a5560706ab8392260223ed6b799299fb95f3c` from reviewed head
+`101e69cf23597962021419eff300d0ae1c406c4e`. The adapter modules, proofs and
+[guide][ordered-guide] match that head at the merge commit. Its hosted
+Lean, aggregate and budget jobs passed. The prove job checked
+`a6d3ae52b3d94bdd67715f3691ad61e4e5150221` against main
+`ef65af3bb76bf7b3d4e78b4f6d3decbf7e525a1b` and selected
+`Silmaril.Project.Formats.SqliteDateTime.Ordered.Checks`. The budget job counted
+121.2 of 300 seconds. [Institution merge][ordered-institution-merge] · [Institution hosted CI][ordered-institution-ci]
+
+`eval_iff` needs a witness from `Interaction.Runs` with the supplied stateful
+host relation. The witness includes the ordered requests and replies, raw
+result, outgoing clock cache and final host state. `eval_value_iff` includes
+SQL NULL. `eval_error_iff` covers SQL errors. A completed unsupported run
+contributes no SQL observation, and an unanswered request leaves its path
+incomplete. Other allowed paths can still complete. `reduct_model` and
+`holds_translate_iff` apply to all inclusions of subsets of the seven scalar
+names, with observations, conjunction and negation in the sentence language.
+These theorems describe the Lean observation model under the supplied host
+interpretation. [Ordered laws][ordered-laws] · [Run semantics][effects-notes]
+
+The adapter tests a below-grid `start of month` call with and without a
+scripted UTC localtime reply at Unix second `946684800`. The check compares
+the typed result, trace, host state and cache. The underlying source regressions cover
+all three start modifiers at both iJD bounds. The adapter also tests selected
+outputs for all seven scalars and the clock, NULL, error and incomplete-path
+cases in the matrix. Its inherited differential evidence is finite and uses
+defined C arithmetic, the pinned allocator profile and supplied providers.
+General C refinement, arbitrary VFS or CRT behavior, native Windows CRT,
+engine resource failures and physical elapsed time without an explicit leap
+history remain outside this evidence. [Adapter checks][ordered-checks] · [Ordered source profile][sql-notes] · [Signed-leap assumptions][leap]
 
 ## Release differential
 
@@ -739,3 +779,10 @@ From the repository root, build each shell against its own amalgamation.
 [weekday-published-replay]: https://github.com/hiloopai/silmaril-lean/pull/5606#issuecomment-7272034397
 [ordered-merge]: https://github.com/hiloopai/silmaril-lean/commit/56a1f0bb1e33e3ad02d70a4bdba0a23670ba7e19
 [ordered-institution]: https://github.com/hiloopai/silmaril-lean/pull/5620
+[effects-runner]: https://github.com/hiloopai/silmaril-lean/blob/56a1f0bb1e33e3ad02d70a4bdba0a23670ba7e19/tests/formats/sqlite-datetime-effects/run.sh
+[ordered-institution-merge]: https://github.com/hiloopai/silmaril-lean/commit/027a5560706ab8392260223ed6b799299fb95f3c
+[ordered-institution-ci]: https://github.com/hiloopai/silmaril-lean/actions/runs/46376663576
+[ordered-guide]: https://github.com/hiloopai/silmaril-lean/blob/027a5560706ab8392260223ed6b799299fb95f3c/docs/projects/sqlite-datetime-ordered-institution.md
+[ordered-defs]: https://github.com/hiloopai/silmaril-lean/blob/027a5560706ab8392260223ed6b799299fb95f3c/Silmaril/Project/Formats/SqliteDateTime/Ordered/Defs.lean
+[ordered-laws]: https://github.com/hiloopai/silmaril-lean/blob/027a5560706ab8392260223ed6b799299fb95f3c/Silmaril/Project/Formats/SqliteDateTime/Ordered/Thms.lean
+[ordered-checks]: https://github.com/hiloopai/silmaril-lean/blob/027a5560706ab8392260223ed6b799299fb95f3c/Silmaril/Project/Formats/SqliteDateTime/Ordered/Checks.lean
