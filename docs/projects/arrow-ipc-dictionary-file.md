@@ -122,3 +122,40 @@ lake env leanchecker --fresh Silmaril.Formats.Arrow.Dictionary.File.Writer.Thms
 .lake/build/bin/arrow_ipc_metadata_tests --write-file-fixtures /tmp/arrow-files
 /tmp/arrow-ipc-venv/bin/python -I tests/formats/arrow-ipc/read_writer_fixtures.py --files /tmp/arrow-files
 ```
+
+## Checked append-only writer
+
+`File.Delta.Writer.emit` takes a declared field, one base, an explicit list
+of delta cell lists, and the supplied record indices. It emits the base and
+deltas before the records, with the same dictionary ID in every update and
+the dictionary footer vector in append order. Every batch, including the
+first, can address entries in the final delta. This profile writes one
+uncompressed UTF-8 dictionary with signed Int32 indices and append-only
+updates. An empty delta list emits the same bytes as the single-base writer
+when both profiles admit the input.
+[Delta writer](../../Silmaril/Formats/Arrow/Dictionary/File/Delta/Writer/Defs.lean)
+
+Before writing bodies, the writer charges each padded dictionary body, the
+cumulative entry count, and the sum of dictionary sizes after each update,
+using the reader's budget rules. An empty append still charges its body
+and the current dictionary size. The output passes the opt-in indexed reader
+and matches the planned footer, each update's row count, the concatenated
+dictionary, and all typed batches. The round-trip theorem recovers the
+original base and each delta in footer order, including empty appends.
+[Round-trip law](../../Silmaril/Formats/Arrow/Dictionary/File/Delta/Writer/Thms.lean) ·
+[Axiom audit](../../Silmaril/Formats/Arrow/Dictionary/File/Delta/Writer/Axioms.lean)
+
+Pinned PyArrow 26.0.1 accepts the three emitted two-delta fixtures. These
+cover early lookup into the final delta, null indices and dictionary cells,
+empty records, an empty base that grows, and a dictionary that stays empty
+through two zero-row deltas. The oracle compares both footer Block vectors
+with the emitted messages and checks the base and delta flags.
+[Independent reader and hashes](../../tests/formats/arrow-ipc/read_writer_fixtures.py) ·
+[Native tests](../../Silmaril/Formats/Arrow/Dictionary/File/Delta/Writer/Tests.lean)
+
+```sh
+make check CHECK_TARGETS='+Silmaril.Formats.Arrow.Dictionary.File.Writer.Axioms +Silmaril.Formats.Arrow.Dictionary.File.Delta.Writer.Axioms arrow_ipc_metadata_tests'
+lake env leanchecker --fresh Silmaril.Formats.Arrow.Dictionary.File.Delta.Writer.Thms
+.lake/build/bin/arrow_ipc_metadata_tests --write-file-fixtures /tmp/arrow-files
+/tmp/arrow-ipc-venv/bin/python -I tests/formats/arrow-ipc/read_writer_fixtures.py --files /tmp/arrow-files
+```

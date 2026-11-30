@@ -12,7 +12,7 @@ open Silmaril.Formats.Arrow
 open Silmaril.Formats.Arrow.Dictionary
 open Silmaril.Formats.Arrow.Dictionary.File.Writer
 
-private theorem expansion_exact {dictionary : Stream.DictionaryValues} {ordinal : Nat}
+theorem expandBatches_exact {dictionary : Stream.DictionaryValues} {ordinal : Nat}
     {inputs : List Stream.Indices} {batches : List Stream.Batch}
     (expanded : File.Writer.Internal.expandBatches dictionary.toArray ordinal inputs = .ok batches) :
     batches.map (·.indices) = inputs ∧
@@ -56,7 +56,7 @@ theorem emit_roundtrip {limits : File.Limits} {input : Input} {wire : KBytes}
     simp [File.Writer.emit, checked, Except.map] at written
     subst wire
     obtain ⟨batches, index, expanded, read, field, dictionary, observation⟩ := result.property
-    obtain ⟨indices, values⟩ := expansion_exact expanded
+    obtain ⟨indices, values⟩ := expandBatches_exact expanded
     refine ⟨index, batches, read, field, dictionary, observation, indices, values, fun n => ?_⟩
     have complete : index.observe.failure = none := by rw [observation]
     simpa only [observation] using index.observe_indexed.2 complete n

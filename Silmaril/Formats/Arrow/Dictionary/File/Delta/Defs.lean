@@ -99,13 +99,15 @@ structure Budget where
   work : Nat
   size : Nat
 
-def Budget.debit (budget : Budget) (message : BatchMessage) : Except DictionaryError Budget := do
-  let entries := message.metadata.rowCount
+def Budget.debitSize (budget : Budget) (bytes entries : Nat) : Except DictionaryError Budget := do
   let size := budget.size + entries
-  if message.bodyLength > budget.bytes then throw .dictionaryBytesLimit
+  if bytes > budget.bytes then throw .dictionaryBytesLimit
   if entries > budget.entries then throw (.message .entryLimit)
   if size > budget.work then throw .dictionaryWorkLimit
-  return ⟨budget.bytes - message.bodyLength, budget.entries - entries, budget.work - size, size⟩
+  return ⟨budget.bytes - bytes, budget.entries - entries, budget.work - size, size⟩
+
+def Budget.debit (budget : Budget) (message : BatchMessage) : Except DictionaryError Budget :=
+  budget.debitSize message.bodyLength message.metadata.rowCount
 
 def checkLayout (start cursor : Nat) (footer : DeltaFileFooter) :
     Except OpenError (PLift (FileReader.BlocksFit start cursor ((physicalLayout footer).map Prod.snd))) :=

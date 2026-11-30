@@ -51,29 +51,30 @@ def schemaPayload (field : Field) : KBytes :=
 
 def schemaSize (field : Field) : Nat := 48 + 24 + fieldSize field
 
-def baseSize : Nat := batchSize 1 3 + 40
+def dictionarySize : Nat := batchSize 1 3 + 40
 
 def recordSize : Nat := batchSize 1 2
 
-def footerSize (field : Field) (records : Nat) : Nat :=
-  72 + 24 * records + 24 + fieldSize field
+def footerSize (field : Field) (dictionaries records : Nat) : Nat :=
+  48 + 24 * (dictionaries + records) + 24 + fieldSize field
 
-/-- The DictionaryBatch table starts at 64. Its omitted isDelta slot defaults
-to false. The nested RecordBatch payload shares the regular record encoding. -/
-def baseMetadata (id : Int) (batch : RecordBatch) (bodyLength : Nat) : KBytes :=
+/-- The DictionaryBatch table starts at 64. A base omits isDelta, and a
+delta stores true at byte 68. The nested batch uses the record encoding. -/
+def dictionaryMetadata (id : Int) (delta : Bool) (batch : RecordBatch) (bodyLength : Nat) : KBytes :=
   messagePrefix 2 64 bodyLength ++
-    (words [halfwords 10 24, halfwords 8 16, 0, 0, 16, 0] ++
+    (words [halfwords 10 24, halfwords 8 16, if delta then 4 else 0, 0, 16, if delta then 1 else 0] ++
       (longs [idWord id] ++ (words [24, 0] ++ batchPayload batch)))
 
-/-- The dictionary vector contains one 24-byte Block at byte 40. The record
-vector starts its Block array at byte 72, followed by the original Schema. -/
-def footerMetadata (field : Field) (base : FileBlock) (records : List FileBlock) : KBytes :=
-  let count := records.length
-  words [16, halfwords 12 20, halfwords 4 8, halfwords 12 16, 12, 4, 56 + 24 * count, 8, 36, 1] ++
-    (longs [base.offset, base.metadataLength, base.bodyLength] ++
-      (words [0, count] ++
-        (longs (records.flatMap fun block => [block.offset, block.metadataLength, block.bodyLength]) ++
-          schemaPayload field)))
+/-- The dictionary Block array starts at byte 40. The record vector follows
+it, and the Schema follows the record array. Both vectors retain input order. -/
+def footerMetadata (field : Field) (dictionaries records : List FileBlock) : KBytes :=
+  let dictionaryBytes := 24 * dictionaries.length
+  let schemaRef := 32 + dictionaryBytes + 24 * records.length
+  let blocks := fun descriptors : List FileBlock =>
+    longs (descriptors.flatMap fun block => [block.offset, block.metadataLength, block.bodyLength])
+  words [16, halfwords 12 20, halfwords 4 8, halfwords 12 16, 12, 4,
+    schemaRef, 8, 12 + dictionaryBytes, dictionaries.length] ++
+    (blocks dictionaries ++ (words [0, records.length] ++ (blocks records ++ schemaPayload field)))
 
 def dictionaryInput (dictionary : Stream.DictionaryValues) : Arrow.Writer.BatchInput :=
   ⟨dictionary.length, [⟨"", true, .utf8 dictionary⟩]⟩
@@ -90,29 +91,43 @@ def checkMetadataSize (limits : Arrow.Limits) (size : Nat) : Except Error Unit :
   else if size > limits.metadataBytes then .error (.wire (.limit .metadataBytes))
   else .ok ()
 
+def checkId (id : Int) : Except Error Unit :=
+  if id < -(2^63 : Int) || id ≥ (2^63 : Int) then .error .dictionaryId else .ok ()
+
+def checkMetadataAndRecordCounts (limits : File.Limits) (field : Field) (dictionaries : Nat)
+    (batches : List Stream.Indices) : Except Error Unit := do
+  let count := batches.length
+  if count > limits.ipc.batches then throw (.wire (.limit .batches))
+  if (batches.map List.length).sum > limits.totalRows then throw (.wire (.limit .totalRows))
+  checkMetadataSize limits.ipc (schemaSize field)
+  checkMetadataSize limits.ipc dictionarySize
+  checkMetadataSize limits.ipc (footerSize field dictionaries count)
+  if count ≠ 0 then checkMetadataSize limits.ipc recordSize
+
+def checkRecordBodies (limits : File.Limits) (field : Field) (batches : List Stream.Indices) :
+    Except Error Nat := do
+  let records := batches.map (recordInput field)
+  for record in records do
+    (Arrow.Writer.checkInput (physicalLimits limits) record).mapError .wire
+  return (records.map (·.bodySize)).sum
+
+def checkFileSize (limits : File.Limits) (field : Field)
+    (dictionaries dictionaryBodies records recordBodies : Nat) : Except Error Unit := do
+  let size := 8 + (8 + schemaSize field) + dictionaries * (8 + dictionarySize) + dictionaryBodies +
+    records * (8 + recordSize) + recordBodies + 8 + footerSize field dictionaries records + 10
+  if size ≥ 2^63 then throw (.wire (.malformed .batchLayout))
+  if size > limits.wireBytes then throw .wireLimit
+
 /-- Check representability, nullability and all size limits before serializing
 metadata or allocating a body. The dictionary has its own entry budget. -/
 def checkShapeAndLimits (limits : File.Limits) (input : Input) : Except Error Unit := do
-  if input.field.id < -(2^63 : Int) || input.field.id ≥ (2^63 : Int) then throw .dictionaryId
+  checkId input.field.id
   if input.dictionary.length > limits.entries then throw .entryLimit
-  let count := input.batches.length
-  if count > limits.ipc.batches then throw (.wire (.limit .batches))
-  if (input.batches.map List.length).sum > limits.totalRows then throw (.wire (.limit .totalRows))
-  let schema := schemaSize input.field
-  let footer := footerSize input.field count
-  checkMetadataSize limits.ipc schema
-  checkMetadataSize limits.ipc baseSize
-  checkMetadataSize limits.ipc footer
-  if count ≠ 0 then checkMetadataSize limits.ipc recordSize
+  checkMetadataAndRecordCounts limits input.field 1 input.batches
   let base := dictionaryInput input.dictionary
-  let records := input.batches.map (recordInput input.field)
   (Arrow.Writer.checkInput (physicalLimits limits) base).mapError .wire
-  for record in records do
-    (Arrow.Writer.checkInput (physicalLimits limits) record).mapError .wire
-  let size := 8 + (8 + schema) + (8 + baseSize + base.bodySize) +
-    count * (8 + recordSize) + (records.map (·.bodySize)).sum + 8 + footer + 10
-  if size ≥ 2^63 then throw (.wire (.malformed .batchLayout))
-  if size > limits.wireBytes then throw .wireLimit
+  let recordBodies ← checkRecordBodies limits input.field input.batches
+  checkFileSize limits input.field 1 base.bodySize input.batches.length recordBodies
 
 /-- Check signed indices in input order, sharing the array across batches
 and retaining the ordinal and row of the first invalid index. -/
@@ -124,32 +139,52 @@ def expandBatches (dictionary : Array (Option String)) (ordinal : Nat) :
     let batches ← expandBatches dictionary (ordinal + 1) rest
     return ⟨indices, values⟩ :: batches
 
-structure Assembly where
+structure AssemblyOf (Footer : Type) where
   bytes : KBytes
-  footer : FileFooter
+  footer : Footer
   schemaEnd : Nat
   footerStart : Nat
   footerLength : Nat
 
+abbrev Assembly := AssemblyOf FileFooter
+
 def frame (metadata body : KBytes) : KBytes :=
   StreamWriter.envelopeBytes metadata.len ++ (metadata ++ body)
 
-def assemble (limits : File.Limits) (input : Input) : Except Error Assembly := do
-  let schema := frame (messagePrefix 1 56 0 ++ schemaPayload input.field) KBytes.empty
-  let base ← (Arrow.Writer.emitBatch (physicalLimits limits) (dictionaryInput input.dictionary)).mapError .wire
-  let metadata := baseMetadata input.field.id base.metadata base.body.len
+def dictionaryFrame (limits : File.Limits) (id : Int) (delta : Bool) (values : Stream.DictionaryValues) :
+    Except Error FileWriter.RecordFrame := do
+  let batch ← (Arrow.Writer.emitBatch (physicalLimits limits) (dictionaryInput values)).mapError .wire
+  let metadata := dictionaryMetadata id delta batch.metadata batch.body.len
+  return ⟨frame metadata batch.body, 8 + metadata.len, batch.body.len⟩
+
+def recordFrames (limits : File.Limits) (field : Field) (batches : List Stream.Indices) :
+    Except Error (List FileWriter.RecordFrame) :=
+  (batches.mapM fun indices => FileWriter.emitRecord (physicalLimits limits) [Stream.Internal.indexField field]
+    (recordInput field indices)).mapError .wire
+
+/-- Pack a base, its deltas, and the records in wire order. The footer stores
+the dictionary and record descriptors in their respective vectors. -/
+def assembleFrames (field : Field) (base : FileWriter.RecordFrame)
+    (deltas records : List FileWriter.RecordFrame) : AssemblyOf DeltaFileFooter :=
+  let schema := frame (messagePrefix 1 56 0 ++ schemaPayload field) KBytes.empty
   let schemaEnd := 8 + schema.len
-  let baseBlock : FileBlock := ⟨schemaEnd, 8 + metadata.len, base.body.len⟩
-  let records ← (input.batches.mapM fun indices =>
-    FileWriter.emitRecord (physicalLimits limits) [Stream.Internal.indexField input.field]
-      (recordInput input.field indices)).mapError .wire
-  let (blocks, body) := FileWriter.packRecords baseBlock.endOffset records
+  let baseBlock := base.block schemaEnd
+  let (blocks, body) := FileWriter.packRecords baseBlock.endOffset (deltas ++ records)
+  let deltaBlocks := blocks.take deltas.length
+  let recordBlocks := blocks.drop deltas.length
   let footerStart := baseBlock.endOffset + body.len
-  let footer := footerMetadata input.field baseBlock blocks
+  let footer := footerMetadata field (baseBlock :: deltaBlocks) recordBlocks
   let trailer := KBytes.leaf 4 footer.len ++ KBytes.leaf 6 FileReader.magic
   let bytes := KBytes.leaf 8 FileReader.magic ++
-    (schema ++ (frame metadata base.body ++ (body ++ (footer ++ trailer))))
-  return ⟨bytes.canon 4096, ⟨input.field, baseBlock, blocks⟩, schemaEnd, footerStart, footer.len⟩
+    (schema ++ (base.bytes ++ (body ++ (footer ++ trailer))))
+  ⟨bytes.canon 4096, ⟨field, baseBlock, deltaBlocks, recordBlocks⟩, schemaEnd, footerStart, footer.len⟩
+
+def assemble (limits : File.Limits) (input : Input) : Except Error Assembly := do
+  let base ← dictionaryFrame limits input.field.id false input.dictionary
+  let records ← recordFrames limits input.field input.batches
+  let plan := assembleFrames input.field base [] records
+  return ⟨plan.bytes, ⟨plan.footer.field, plan.footer.base, plan.footer.records⟩,
+    plan.schemaEnd, plan.footerStart, plan.footerLength⟩
 
 def Readback (limits : File.Limits) (input : Input) (wire : KBytes) : Prop :=
   ∃ (batches : List Stream.Batch) (index : File.Index limits wire),

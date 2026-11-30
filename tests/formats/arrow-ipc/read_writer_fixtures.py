@@ -3,6 +3,7 @@ import argparse
 import hashlib
 import json
 from pathlib import Path
+import struct
 
 import numpy as np
 import pyarrow as pa
@@ -36,6 +37,21 @@ DICTIONARY_FILES = {
     "dictionary-no-records": (
         "64c0efff2c3519225f7b3b9a72f932fbbe01f905c42a872121870b0535b931be",
         ("label", True, False), ["unused"], [],
+    ),
+}
+DICTIONARY_DELTA_FILES = {
+    "dictionary-delta-mixed": (
+        "5af5f46e6ba59c4920cce7c44d6396d3e0657ec3dccc5bec39a435c67210cbcc",
+        ("état", True, True), ["é", None, "", "雪", None, "🧪"],
+        [([5, 4, None, 2, 0], ["🧪", None, None, "", "é"]), ([], []), ([3, 1, 5], ["雪", None, "🧪"])],
+    ),
+    "dictionary-delta-empty-base": (
+        "997039a2bb481b282c5c0dbc9a213bc869376153a105bb11b1e25f690bd6cebb",
+        ("label", True, False), [None, "雪"], [([0, None, 1], [None, None, "雪"]), ([], [])],
+    ),
+    "dictionary-delta-empty": (
+        "0a89a656c0e7c13d20855579056456e28dfbc85c901b1a80e4ee4fc7549b15d2",
+        ("label", True, False), [], [([None], [None]), ([], [])],
     ),
 }
 
@@ -124,14 +140,53 @@ def check_ipc(directory, name, fields, expected_batches, files):
           f"{len(source)} {kind} bytes, SHA-256 {hashlib.sha256(source).hexdigest()}")
 
 
-def check_dictionary_file(directory, name, sha256, field, dictionary, batches):
+def table_slot(data, table, slot):
+    vtable = table - struct.unpack_from("<i", data, table)[0]
+    entry = 4 + 2 * slot
+    if entry >= struct.unpack_from("<H", data, vtable)[0]:
+        return None
+    offset = struct.unpack_from("<H", data, vtable + entry)[0]
+    return table + offset if offset else None
+
+
+def reference(data, offset):
+    return offset + struct.unpack_from("<I", data, offset)[0]
+
+
+def footer_blocks(data, footer_start, slot):
+    root = reference(data, footer_start)
+    vector = reference(data, table_slot(data, root, slot))
+    count = struct.unpack_from("<I", data, vector)[0]
+    return [struct.unpack_from("<qi4xq", data, vector + 4 + 24 * i) for i in range(count)]
+
+
+def check_dictionary_file(directory, name, sha256, field, dictionary, batches, deltas=0):
     source = (directory / f"{name}.arrow").read_bytes()
     digest = hashlib.sha256(source).hexdigest()
     assert digest == sha256, (name, digest)
     start = file_footer_start(source)
     messages = list(pa.ipc.MessageReader.open_stream(source[8:start]))
-    assert [message.type for message in messages] == ["schema", "dictionary"] + ["record batch"] * len(batches)
+    kinds = ["schema"] + ["dictionary"] * (1 + deltas) + ["record batch"] * len(batches)
+    assert [message.type for message in messages] == kinds
     assert all(message.metadata_version == pa.ipc.MetadataVersion.V5 for message in messages)
+    dictionaries, records, flags = [], [], []
+    offset = 8
+    for message in messages:
+        metadata = message.metadata.to_pybytes()
+        body_length = 0 if message.body is None else message.body.size
+        block = (offset, 8 + len(metadata), body_length)
+        offset += block[1] + block[2]
+        if message.type == "dictionary":
+            dictionaries.append(block)
+            payload = reference(metadata, table_slot(metadata, reference(metadata, 0), 2))
+            flag = table_slot(metadata, payload, 2)
+            flags.append(0 if flag is None else metadata[flag])
+        elif message.type == "record batch":
+            records.append(block)
+    assert offset + 8 == start
+    assert flags == [0] + [1] * deltas
+    assert footer_blocks(source, start, 2) == dictionaries
+    assert footer_blocks(source, start, 3) == records
     label, nullable, ordered = field
     schema = pa.schema([pa.field(label, pa.dictionary(pa.int32(), pa.string(), ordered=ordered), nullable=nullable)])
     with pa.ipc.open_file(source) as reader:
@@ -145,7 +200,7 @@ def check_dictionary_file(directory, name, sha256, field, dictionary, batches):
         if not batches:
             table = reader.read_all()
             assert table.schema == schema and table.num_rows == 0 and table.column(0).num_chunks == 0
-    print(f"{name}: {len(batches)} indexed batches, {len(source)} file bytes, SHA-256 {digest}")
+    print(f"{name}: {deltas} deltas, {len(batches)} indexed batches, {len(source)} file bytes, SHA-256 {digest}")
 
 
 def main():
@@ -168,6 +223,8 @@ def main():
         if args.files:
             for name, case in DICTIONARY_FILES.items():
                 check_dictionary_file(args.directory, name, *case)
+            for name, case in DICTIONARY_DELTA_FILES.items():
+                check_dictionary_file(args.directory, name, *case, deltas=2)
     else:
         for name, (schema, expected) in CASES.items():
             check(args.directory, name, schema, expected)
