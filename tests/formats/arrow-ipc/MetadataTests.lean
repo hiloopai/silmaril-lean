@@ -8,6 +8,7 @@ import Lean.Data.Json.FromToJson.Basic
 import Silmaril.Formats.Arrow.Dictionary.Stream.Tests
 import Silmaril.Formats.Arrow.Dictionary.Stream.Two.Tests
 import Silmaril.Formats.Arrow.Dictionary.Stream.Many.Tests
+import Silmaril.Formats.Arrow.Dictionary.Stream.Many.Writer.Tests
 import Silmaril.Formats.Arrow.Dictionary.Stream.Two.Writer.Tests
 import Silmaril.Formats.Arrow.Dictionary.Stream.Delta.Tests
 import Silmaril.Formats.Arrow.Dictionary.Stream.Delta.Writer.Tests
@@ -440,6 +441,7 @@ public def main (args : List String) : IO Unit := do
   Dictionary.Stream.Tests.run
   Dictionary.Stream.Two.Tests.run
   Dictionary.Stream.Many.Tests.run
+  Dictionary.Stream.Many.Writer.Tests.run streamDirectory
   Dictionary.Stream.Two.Writer.Tests.run streamDirectory
   Dictionary.Stream.Delta.Tests.run
   Dictionary.Stream.Delta.Writer.Tests.run streamDirectory

@@ -104,6 +104,25 @@ TWO_DICTIONARY_STREAMS = {
         [[([None, None], [None, None]), ([0, 0], ["x", "x"])], [([], []), ([], [])]],
     ),
 }
+MANY_DICTIONARY_IDS = [-13, 42, 0, -7]
+MANY_DICTIONARY_FIELDS = [
+    ("étiquette", True, True), ("place", True, False), ("required", False, False), ("empty", True, False),
+]
+MANY_DICTIONARY_BASES = [["é", None, "", "🍐"], ["雪", "Paris"], ["fixed"], []]
+MANY_DICTIONARY_BATCHES = [
+    [([3, None, 1, 0], ["🍐", None, None, "é"]), ([1, 0, None, 0], ["Paris", "雪", None, "雪"]),
+     ([0] * 4, ["fixed"] * 4), ([None] * 4, [None] * 4)],
+    [([], []), ([], []), ([], []), ([], [])],
+    [([0, 2], ["é", ""]), ([None, 1], [None, "Paris"]), ([0, 0], ["fixed", "fixed"]), ([None, None], [None, None])],
+]
+MANY_DICTIONARY_STREAMS = {
+    "dictionary-stream-many-schema": (
+        "275b4791341f4ae89b21aac44e45a1d1ddf8f54939865ed0674a8770529e6ffb", MANY_DICTIONARY_IDS,
+    ),
+    "dictionary-stream-many-permuted": (
+        "94d50dd41a5f41f65d59fe49516644bede87932ce3d672e0f35ab9b52196ca4e", [0, -13, -7, 42],
+    ),
+}
 
 
 def check(directory, name, schema, expected):
@@ -317,18 +336,18 @@ def schema_dictionary_ids(metadata):
     return [dictionary_id(metadata, reference(metadata, table_slot(metadata, field, 4))) for field in fields]
 
 
-def check_two_dictionary_stream(directory, name, sha256, ids, base_order, fields, bases, batches):
+def check_dictionary_list_stream(directory, name, sha256, ids, base_order, fields, bases, batches):
     source = (directory / f"{name}.arrows").read_bytes()
     digest = hashlib.sha256(source).hexdigest()
     assert digest == sha256, (name, digest)
     assert source[:4] == b"\xff" * 4 and source[-8:] == b"\xff" * 4 + b"\0" * 4
     messages = list(pa.ipc.MessageReader.open_stream(source))
-    assert [m.type for m in messages] == ["schema", "dictionary", "dictionary"] + ["record batch"] * len(batches)
+    assert [m.type for m in messages] == ["schema"] + ["dictionary"] * len(ids) + ["record batch"] * len(batches)
     assert all(m.metadata_version == pa.ipc.MetadataVersion.V5 for m in messages)
     schema = messages[0].metadata.to_pybytes()
     assert schema_dictionary_ids(schema) == ids and schema_features(schema) == []
-    metadata = [m.metadata.to_pybytes() for m in messages[1:3]]
-    assert [dictionary_flag(data) for data in metadata] == [0, 0]
+    metadata = [m.metadata.to_pybytes() for m in messages[1:1 + len(ids)]]
+    assert [dictionary_flag(data) for data in metadata] == [0] * len(ids)
     assert [dictionary_id(data, message_payload(data)) for data in metadata] == base_order
     assert sum(8 + m.metadata.size + m.body.size for m in messages) + 8 == len(source)
     with pa.ipc.open_stream(source) as reader:
@@ -401,7 +420,12 @@ def main():
             for name, case in DICTIONARY_STREAMS.items():
                 check_dictionary_stream(args.directory, name, *case)
             for name, case in TWO_DICTIONARY_STREAMS.items():
-                check_two_dictionary_stream(args.directory, name, *case)
+                check_dictionary_list_stream(args.directory, name, *case)
+            for name, (sha256, order) in MANY_DICTIONARY_STREAMS.items():
+                check_dictionary_list_stream(
+                    args.directory, name, sha256, MANY_DICTIONARY_IDS, order,
+                    MANY_DICTIONARY_FIELDS, MANY_DICTIONARY_BASES, MANY_DICTIONARY_BATCHES,
+                )
             source, messages = check_dictionary_stream(
                 args.directory, "dictionary-stream-replacement", *DICTIONARY_REPLACEMENT_STREAM,
                 flags=(0, 0, 1, 0), features=(1,),

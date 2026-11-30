@@ -53,3 +53,36 @@ lake env leanchecker --fresh Silmaril.Formats.Arrow.Dictionary.Stream.Many.Thms
 (cd tests/formats/arrow-ipc/dictionary && sha256sum -c ../../../../scripts/arrow-ipc-dictionary/SHA256SUMS)
 python -I scripts/arrow-ipc-dictionary/fixtures.py
 ```
+
+## Writer
+
+`Dictionary.Stream.Many.Writer.emit` takes a list of field and full-base
+pairs in schema order, each record's list of nullable Int32 index columns,
+and a base frame order. The order must contain each schema ID exactly once.
+Each record has one index column of the same length per field. The writer
+checks field nullability and each index against its own base.
+[Writer](../../Silmaril/Formats/Arrow/Dictionary/Stream/Many/Writer/Defs.lean)
+
+Preflight uses the reader's field, wire, entry, row, batch, metadata, body
+and structural work limits. Successful output recovers the caller's exact
+schema, bases in the requested wire order, and typed batches through EOS.
+The base-order theorem proves that successful permutations preserve every
+lookup by ID and all ordered typed batches.
+[Theorems](../../Silmaril/Formats/Arrow/Dictionary/Stream/Many/Writer/Thms.lean)
+
+The native suite emits two four-column streams at the shared limits, using
+schema order and a permuted order. They include nullable indices, a nullable
+dictionary cell, a required index column, an empty base and an empty record.
+The writer refuses both the entry and work caps one below those accepted
+limits. Pinned PyArrow 26.0.1 checks both files' bytes, signed schema and
+frame IDs, exact EOS, and schema-ordered indices and values.
+[Native tests](../../Silmaril/Formats/Arrow/Dictionary/Stream/Many/Writer/Tests.lean) ·
+[PyArrow oracle](../../tests/formats/arrow-ipc/read_writer_fixtures.py)
+
+```sh
+make check CHECK_TARGETS='+Silmaril.Formats.Arrow.Dictionary.Stream.Many.Writer.Axioms arrow_ipc_metadata_tests'
+lake env leanchecker --fresh Silmaril.Formats.Arrow.Dictionary.Stream.Many.Writer.Thms
+out=$(mktemp -d)
+.lake/build/bin/arrow_ipc_metadata_tests --write-stream-fixtures "$out"
+python -I tests/formats/arrow-ipc/read_writer_fixtures.py "$out" --streams
+```
