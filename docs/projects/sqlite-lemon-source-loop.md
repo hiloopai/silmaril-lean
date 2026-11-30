@@ -75,6 +75,25 @@ existing grammar acceptance theorem by supplying that theorem's policy and
 runtime agreement premises. [Syntax bridge](../../Silmaril/Formats/Lemon/Semantics/Execution/SourceLoop/Thms.lean) ·
 [Grammar acceptance](../../Silmaril/Formats/Lemon/Semantics/Execution/Thms.lean)
 
+### Source acceptance and syntax trees
+
+`SourceAccepted` keeps the bounded source returns, every replayed call
+report, the accepting EOF report, and the exact concatenated events. The
+accepted summary has an empty stack. `sourceAccepted_iff` relates this
+result to a policy derivation with a bound per call and a source tree whose
+yield is the original token list. The tree and the observations are those
+of the abstract syntax hooks and grammar, with ordinary grammar premises.
+`not_sourceAccepted_of_exhaustion` excludes an exhausted run from the
+acceptance relation.
+
+`sourceAccepted_iff_of_queries` takes the reference `QueryAgreement`
+certificate and a `QueryBridge` to the source table. The bridge
+covers payload-free decisions, productions at policy occurrences, and
+goto and target validity along policy edges. The theorem transports these
+facts into the source table's policy agreement and applies the same
+acceptance proof. This allows a sparse query certificate to supply the
+reference premises. [Acceptance header](../../Silmaril/Formats/Lemon/Semantics/Execution/SourceLoop/Acceptance/Thms.lean)
+
 The fixed-depth native fixture, generated with the pinned template, checks
 that shift and empty-rule overflow destroy the three live entries top first,
 then invoke the overflow hook. It checks the exact recorded event order and
@@ -87,7 +106,7 @@ committed pending reduction with later calls still scheduled. [Fixture](../../te
 
 ```sh
 lake build --wfail +Silmaril.Formats.Sqlite.Grammar.Lemon.Emitted.SourceLoop.Sequence.Thms \
-  +Silmaril.Formats.Lemon.Semantics.Execution.SourceLoop.Thms
+  +Silmaril.Formats.Lemon.Semantics.Execution.SourceLoop.Acceptance.Thms
 ```
 
 The SQLite Lemon target list also includes the theorem for `make check`
