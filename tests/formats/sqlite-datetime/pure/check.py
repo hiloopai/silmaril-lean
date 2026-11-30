@@ -275,6 +275,21 @@ def cases():
         yield call("datetime", "2000-01-01", "+10000 years", modifier, "localtime")
     yield call("datetime", "9999-12-01 12:00", "end of month")
 
+    continuations = [
+        (0, "-1 day", "weekday +1"),
+        ("2000-01-01", "+10000 years", "+1 day"),
+        (0, "-1 day", "end of day", "floor"),
+        (0, "-1 day", "end of day", "ceiling"),
+        ("2000-01-01", "+10000 years", "+01:00"),
+        ("2000-01-01", "+10000 years", "+0001-00-00"),
+        ("2000-01-01", "+10000 years", "+0001-00-00 01:02:03.004"),
+        (-1, "weekday +1"),
+        (-1, "+0001-00-00"),
+        (-1, "+0001-00-00 01:02:03.004"),
+    ]
+    for args in continuations:
+        yield call("datetime", *args, "subsec")
+
     ordered = [
         ("+1 month", "floor"), ("+1 month", "floor", "floor"), ("+1 month", "ceiling", "floor"),
         ("floor", "+1 month"), ("+1.5 months", "floor"), ("+1 day", "-1 month"),

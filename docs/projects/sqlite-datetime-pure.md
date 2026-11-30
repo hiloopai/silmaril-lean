@@ -96,6 +96,13 @@ both range edges and the missing-cache path.
 [Pinned end branch](https://github.com/sqlite/sqlite/blob/57520227c95396ce39ba6ecaac8d475b78dd3964/src/date.c#L794-L835) ·
 [Pinned start branch](https://github.com/sqlite/sqlite/blob/57520227c95396ce39ba6ecaac8d475b78dd3964/src/date.c#L968-L1010)
 
+The same error flag also permits the cache reads and writes used by weekday,
+fixed-unit, clock and structured calendar shifts, floor and ceiling. The
+modifier stage follows the source's validity flags for these computations.
+When `computeJD` resets the object during `computeHMS`, SQLite still fills
+HMS from the zeroed iJD slot, which represents noon. The final Pure check still returns SQL NULL when the error is set.
+[Pinned modifier branches](https://github.com/sqlite/sqlite/blob/57520227c95396ce39ba6ecaac8d475b78dd3964/src/date.c#L754-L1168)
+
 The [checked laws](../../Silmaril/Formats/Sqlite/DateTime/Pure/Thms.lean) establish
 the final iJD bounds, linear month coordinates with preserved day, composition of
 integer iJD shifts and their raw/floor flags, Unix epoch flooring, and exact replay

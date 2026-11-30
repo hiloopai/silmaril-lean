@@ -65,6 +65,11 @@ private def computeYMDForModifier (state : DateState) : DateState :=
 private def computeYMD_HMSForModifier (state : DateState) : DateState :=
   let state := computeYMDForModifier state
   let computed := { state with error := none }.computeHMS
+  -- If computeJD reset the object, C still fills HMS from the zeroed
+  -- iJD slot. That slot remains invalid for the next computeJD call.
+  let computed := if computed.error == some .invalidDate then
+    { computed with hms := ({ iJD := some 0 } : DateState).computeHMS.hms }
+    else computed
   { computed with error := computed.error.or state.error }
 
 private def bound (state : DateState) (ending : Bool) (unit : String) : Stage DateState := do
@@ -152,7 +157,7 @@ private def addClock (state : DateState) (direction : Int) (input : List Char) :
   let clock := clock.computeJD
   if clock.error == some .nonfiniteSeconds then throw (.unsupported .nonfiniteFraction)
   let some jd := clock.iJD | throw .null
-  return shiftIJD state.computeJD (direction * (jd - noonOffset).tmod msPerDay)
+  return shiftIJD (computeJDForModifier state) (direction * (jd - noonOffset).tmod msPerDay)
 
 private def addCalendar (state : DateState) (direction : Int) (width : Nat)
     (input : List Char) : Stage DateState := do
@@ -162,11 +167,11 @@ private def addCalendar (state : DateState) (direction : Int) (width : Nat)
     | throw .null
   let some (day, rest) := (Internal.consume '-' rest).bind (Internal.digits 2 0 30)
     | throw .null
-  let state := state.computeYMD_HMS
+  let state := computeYMD_HMSForModifier state
   let state := match state.ymd with
-    | some date =>
-      (setShiftedDate state (shiftCivilMonth date (direction * year) (direction * month))).computeJD
-    | none => state
+    | some date => setShiftedDate state (shiftCivilMonth date (direction * year) (direction * month))
+    | none => { state with iJD := none, nFloor := 0 }
+  let state := computeJDForModifier state
   if state.error == some .nonfiniteSeconds then throw (.unsupported .nonfiniteFraction)
   -- The date-only branch leaves the timezone slot alone. In admitted computed
   -- states, computeJD has already cleared it if it was nonzero.
@@ -216,9 +221,9 @@ private def deterministic (index : Nat) (state : DateState) (input : List Char)
       return installEpoch state ms
     throw .null
   | "floor" =>
-    let state := state.computeJD
+    let state := computeJDForModifier state
     return shiftIJD state (-(state.nFloor : Int) * msPerDay)
-  | "ceiling" => return { (shiftIJD state.computeJD 0) with nFloor := 0 }
+  | "ceiling" => return { (shiftIJD (computeJDForModifier state) 0) with nFloor := 0 }
   | "subsec" | "subsecond" => return { state with useSubsec := true }
   | _ =>
     if name.startsWith "start of " then bound state false (String.ofList (name.toList.drop 9))

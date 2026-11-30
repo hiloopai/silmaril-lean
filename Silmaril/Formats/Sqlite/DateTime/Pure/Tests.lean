@@ -76,6 +76,19 @@ private def boundaries : List (String × DateState × String) :=
   applyModifier 1 (text "+10000 years") state == .ok (.state reset))
 #guard applyModifier 2 (text "+1 day") reset =
   .ok (.state { reset with iJD := some (unixEpoch + 946771200000) })
+#guard ["floor", "ceiling"].all fun name =>
+  applyModifier 3 (text name) endAfterReset ==
+    .ok (.state { reset with iJD := some (unixEpoch + 946771199999) })
+#guard [("+01:00", 946688400000), ("+0001-00-00", 978307200000),
+   ("+0001-00-00 01:02:03.004", 978310923004)].all fun (name, ms) =>
+  applyModifier 2 (text name) reset ==
+    .ok (.state { reset with iJD := some (unixEpoch + ms) })
+private def rawOutOfRange : DateState := setRawDateNumber (Float.Model.ofInt (-1))
+
+#guard [("weekday +1", 946900800000), ("+0001-00-00", 946728000000),
+   ("+0001-00-00 01:02:03.004", 946731723004)].all fun (name, ms) =>
+  applyModifier 1 (text name) rawOutOfRange ==
+    .ok (.state { reset with iJD := some (unixEpoch + ms) })
 #guard applyModifier 3 (text "localtime") endAfterReset = .ok (.zone .localtime endAfterReset)
 #guard finish 3 endAfterReset = .error .null
 
