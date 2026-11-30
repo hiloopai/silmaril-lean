@@ -2,6 +2,7 @@ module
 
 import Silmaril.Data.IncludeBytes
 import Silmaril.Formats.Arrow.Dictionary.File.Defs
+import Silmaril.Formats.Arrow.Dictionary.File.Delta.Defs
 
 namespace Silmaril.Formats.Arrow.Dictionary.File.Tests
 
@@ -16,9 +17,12 @@ private def emptyBytes : ByteArray :=
 private def deltaBytes : ByteArray :=
   include_bytes "../../../../../tests/formats/arrow-ipc/dictionary/file-delta.arrow"
 
+private def multiDeltaBytes : ByteArray :=
+  include_bytes "../../../../../tests/formats/arrow-ipc/dictionary/file-multi-delta.arrow"
+
 public def fixtures : List (String × ByteArray) :=
   [("dictionary/file-base.arrow", baseBytes), ("dictionary/file-empty.arrow", emptyBytes),
-    ("dictionary/file-delta.arrow", deltaBytes)]
+    ("dictionary/file-delta.arrow", deltaBytes), ("dictionary/file-multi-delta.arrow", multiDeltaBytes)]
 
 private def packed (bytes : ByteArray) : KBytes :=
   .leaf bytes.size (KBytes.leVal bytes.data.toList)
@@ -76,6 +80,97 @@ private def updateAsRecord (input : KBytes) : KBytes :=
   let records := input.slice 920 24 ++ input.slice 1000 24 ++ input.slice 944 24
   footer.slice 0 1152 ++ .leaf 8 (3 * 2^32) ++ records ++ .leaf 4 352 ++
     input.slice (input.len - 6) 6
+
+private def swapDescriptors (input : KBytes) (first second : Nat) : KBytes :=
+  let bytes := input.slice 0 first ++ input.slice second 24 ++
+    input.slice (first + 24) (second - first - 24) ++ input.slice first 24 ++
+    input.slice (second + 24) (input.len - second - 24)
+  packed bytes.toByteArray
+
+/-- Insert an aligned, explicit signed ID in the first delta table, advancing
+its RecordBatch reference and all later footer block offsets by eight bytes. -/
+private def wrongDeltaId (input : KBytes) : KBytes :=
+  let inserted := input.slice 0 736 ++ .leaf 8 0xffffffffffffffff ++ input.slice 736 (input.len - 736)
+  let metadata := patch (patch (patch (patch inserted 668 4 184) 716 2 22) 718 2 12) 732 4 24
+  patch (patch (patch (patch metadata 1592 4 192) 1608 8 1048) 1504 8 888) 1528 8 1248
+
+private def openDeltaIndex (input : KBytes) (limits : Delta.Limits := {}) : IO (Delta.Index limits input) :=
+  match Delta.readIndex limits input with
+  | .ok index => pure index
+  | .error error => throw (IO.userError s!"delta dictionary file index: {repr error}")
+
+private def expectDeltaError (label : String) (input : KBytes) (expected : Delta.OpenError)
+    (limits : Delta.Limits := {}) : IO Unit :=
+  match Delta.readIndex limits input with
+  | .error actual => check s!"{label}: expected {repr expected}, got {repr actual}" (actual == expected)
+  | .ok _ => throw (IO.userError s!"{label}: unexpectedly accepted")
+
+private def runDeltas : IO Unit := do
+  let multi := packed multiDeltaBytes
+  let limits : Delta.Limits := {
+    file.entries := 5, file.totalRows := 9, deltas := 2, dictionaryBytes := 72, dictionaryWork := 11 }
+  let index ← openDeltaIndex multi limits
+  let batches : List Stream.Batch :=
+    [⟨[some 0, none, some 1], [some "é", none, some ""]⟩, ⟨[], []⟩,
+      ⟨[some 2, some 3, some 0], [some "雪", none, some "é"]⟩,
+      ⟨[some 4, some 2, some 1], [some "😀", some "雪", some ""]⟩]
+  check "exact multi-delta footer order and final dictionary"
+    (index.footer.base == ⟨176, 176, 24⟩ && index.footer.deltas == [⟨664, 184, 32⟩, ⟨1040, 184, 16⟩] &&
+      index.dictionary.toList == [some "é", some "", some "雪", none, some "😀"])
+  for n in [3, 0, 4, 2, 1] do
+    check s!"delta dictionary file lookup {n}" ((index.readBatchAt n).toOption == some batches[n]?)
+  check "delta dictionary file observation" (index.observe == ⟨batches, none⟩)
+  let baseOnly ← openDeltaIndex (packed baseBytes) { deltas := 0 }
+  check "delta profile admits a base alone" (baseOnly.observe == ⟨expected, none⟩)
+  expectOpenError "strict reader refuses two deltas" multi (.footer (.unsupported .dictionary))
+
+  let reordered ← openDeltaIndex (swapDescriptors multi 1576 1600) { limits with dictionaryWork := 10 }
+  check "dictionary footer order can differ from physical order"
+    (reordered.dictionary.toList == [some "é", some "", some "😀", some "雪", none] &&
+      (reordered.readBatchAt 2).toOption == some (some ⟨[some 2, some 3, some 0], [some "😀", some "雪", some "é"]⟩))
+  let forward ← openDeltaIndex (patch multi 528 4 4)
+  check "first record can look up an entry from the last delta"
+    ((forward.readBatchAt 0).toOption == some (some ⟨[some 4, none, some 1], [some "😀", none, some ""]⟩))
+  let malformed ← openDeltaIndex (patch multi 1024 4 0xffffffff)
+  let failure : BatchError := ⟨880, .negativeIndex 0 (-1)⟩
+  let .error indexedFailure := malformed.readBatchAt 2
+    | throw (IO.userError "malformed delta-profile record unexpectedly decoded")
+  check "first record failure retains the empty batch and its ordinal"
+    (malformed.observe == ⟨batches.take 2, some failure⟩ && indexedFailure == failure &&
+      (malformed.readBatchAt 3).toOption == some batches[3]?)
+
+  expectDeltaError "missing base descriptor" (patch multi 1548 4 0) (.file (.footer (.unsupported .dictionary)))
+  expectDeltaError "delta precedes base in footer" (swapDescriptors multi 1552 1576)
+    (.dictionary 0 664 .deltaWithoutBase)
+  expectDeltaError "a later full dictionary is a replacement" (patch multi 1107 1 0)
+    (.dictionary 2 1040 (.message .replacement))
+  expectDeltaError "wrong signed dictionary ID" (wrongDeltaId multi)
+    (.dictionary 1 664 (.message (.wrongId 0 (-1))))
+  expectDeltaError "record names a dictionary slot" (swapDescriptors multi 1496 1576)
+    (.dictionary 1 880 (.message .missingDictionary))
+  expectDeltaError "record descriptors must remain ordered" (swapDescriptors multi 1448 1472)
+    (.file (.descriptor (.record 0) 544 (.malformed .batchLayout)))
+  expectDeltaError "gap before delta" (patch multi 1600 8 1048)
+    (.dictionary 2 1048 (.descriptor (.malformed .batchLayout)))
+  expectDeltaError "delta descriptor metadata extent" (patch (patch multi 1608 4 192) 1616 8 8)
+    (.dictionary 2 1040 (.descriptor (.malformed .metadataLength)))
+  expectDeltaError "delta message body extent" (patch multi 1080 8 8)
+    (.dictionary 2 1040 (.descriptor (.malformed .bodyLength)))
+  expectDeltaError "delta count cap" multi (.file (.footer (.limit .batches))) { limits with deltas := 1 }
+  expectDeltaError "delta per-message body byte cap" multi
+    (.dictionary 1 664 (.message (.body (.limit .bodyBytes)))) { limits with file.ipc.bodyBytes := 31 }
+  let badBase := patch multi 368 1 255
+  expectDeltaError "dictionary decode reports the original frame" badBase
+    (.dictionary 0 176 (.message (.column (.malformed .invalidUtf8)))) limits
+  expectDeltaError "cumulative dictionary bytes cap checked before body decode" badBase
+    (.dictionary 2 1040 .dictionaryBytesLimit) { limits with dictionaryBytes := 71 }
+  expectDeltaError "cumulative entry cap checked before body decode" badBase
+    (.dictionary 2 1040 (.message .entryLimit)) { limits with file.entries := 4 }
+  expectDeltaError "cumulative dictionary work cap checked before body decode" badBase
+    (.dictionary 2 1040 .dictionaryWorkLimit) { limits with dictionaryWork := 10 }
+  expectDeltaError "aggregate row cap" multi (.file (.block (.record 3) 1240 .rowLimit))
+    { limits with file.totalRows := 8 }
+  IO.println "Arrow IPC V5 dictionary file deltas: footer order, final lookup, frame extents and preflight caps passed"
 
 public def run : IO Unit := do
   let base := packed baseBytes
@@ -144,5 +239,6 @@ public def run : IO Unit := do
     { ipc.rows := 5 }
   expectOpenError "aggregate row cap" base (.block (.record 2) 688 .rowLimit) { totalRows := 8 }
   IO.println "Arrow IPC V5 dictionary files: typed lookup, ordered prefix, descriptors and budgets passed"
+  runDeltas
 
 end Silmaril.Formats.Arrow.Dictionary.File.Tests

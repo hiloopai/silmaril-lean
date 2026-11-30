@@ -609,6 +609,14 @@ public structure FileFooter where
   records : List FileBlock
   deriving DecidableEq, Repr
 
+/-- One base descriptor followed by the delta descriptors in footer order. -/
+public structure DeltaFileFooter where
+  field : Field
+  base : FileBlock
+  deltas : List FileBlock
+  records : List FileBlock
+  deriving DecidableEq, Repr
+
 private def signedId (bytes : KBytes) (value : Table) : Except Error Int := do
   let word ← scalar bytes value 0 8
   return if word < 2^63 then Int.ofNat word else (Int.ofNat word) - 2^64
@@ -1238,6 +1246,21 @@ public def Dictionary.readFileFooter (limits : Limits) (bytes : KBytes) :
   let schemaTable ← table bytes (← require (← reference bytes value 1))
   let field ← Dictionary.dictionarySchema false limits bytes schemaTable
   return ⟨field, ← readFileBlock bytes first, ← fileRecordBlocks limits bytes value⟩
+
+/-- Read the dictionary vector in footer order, bounding the number of deltas
+before reading their descriptors. -/
+public def Dictionary.readDeltaFileFooter (limits : Limits) (maxDeltas : Nat) (bytes : KBytes) :
+    Except Error Dictionary.DeltaFileFooter := do
+  let value ← fileFooterTable limits bytes
+  let (first, count) ← vector bytes value 2 24 8
+  if count = 0 then throw (.unsupported .dictionary)
+  if count - 1 > maxDeltas then throw (.limit .batches)
+  emptyVector bytes value 4 4 4 .customMetadata
+  let schemaTable ← table bytes (← require (← reference bytes value 1))
+  let field ← Dictionary.dictionarySchema false limits bytes schemaTable
+  let base ← readFileBlock bytes first
+  let deltas ← (List.range (count - 1)).mapM fun i => readFileBlock bytes (first + 24 * (i + 1))
+  return ⟨field, base, deltas, ← fileRecordBlocks limits bytes value⟩
 
 /-- Decode an Arrow V5 File.fbs footer for the primitive profile. -/
 public def readFileFooter (limits : Limits) (bytes : KBytes) : Except Error FileFooter := do

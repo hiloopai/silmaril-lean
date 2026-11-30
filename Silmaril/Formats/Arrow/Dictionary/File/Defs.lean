@@ -50,6 +50,15 @@ structure RecordBlock (limits : Limits) (input : KBytes) where
   block : CheckedBlock limits input descriptor
   kind : block.message.kind = .record
 
+/-- The checked record vector and the dictionary shared by all its records. -/
+structure RecordIndex (limits : Limits) (input : KBytes) (field : Field)
+    (descriptors : List FileBlock) where
+  source : input.wf = true
+  dictionary : Array (Option String)
+  records : List (RecordBlock limits input)
+  recordOrder : records.map (·.descriptor) = descriptors
+  rowBudget : (records.map (·.block.message.metadata.rowCount)).sum ≤ limits.totalRows
+
 /-- Place the sole dictionary in physical order while preserving the footer's
 record order and the original zero-based record ordinals. -/
 def physicalLayout (footer : Dictionary.FileFooter) : List (BlockRole × FileBlock) :=
@@ -77,39 +86,48 @@ structure Index (limits : Limits) (input : KBytes) where
 
 namespace Internal
 
-def checkLayout (start cursor : Nat) : (blocks : List (BlockRole × FileBlock)) →
-    Except OpenError (PLift (FileReader.BlocksFit start cursor (blocks.map Prod.snd)))
+def checkLayoutWith {Role Failure : Type} (onEos : Nat → Arrow.Error → Failure)
+    (onDescriptor : Role → Nat → Arrow.Error → Failure) (start cursor : Nat) :
+    (blocks : List (Role × FileBlock)) →
+    Except Failure (PLift (FileReader.BlocksFit start cursor (blocks.map Prod.snd)))
   | [] =>
     if fits : cursor + 8 = start then .ok ⟨fits⟩
-    else .error (.eos cursor (.malformed .trailingBytes))
+    else .error (onEos cursor (.malformed .trailingBytes))
   | (role, block) :: rest => do
     if fits : block.offset = cursor ∧ block.offset % 8 = 0 ∧
         8 ≤ block.metadataLength ∧ block.metadataLength % 8 = 0 ∧
         block.bodyLength % 8 = 0 ∧ block.endOffset ≤ start then
-      let suffix ← checkLayout start block.endOffset rest
+      let suffix ← checkLayoutWith onEos onDescriptor start block.endOffset rest
       return ⟨⟨fits.1, fits.2.1, fits.2.2.1, fits.2.2.2.1, fits.2.2.2.2.1,
         fits.2.2.2.2.2, suffix.down⟩⟩
     else
-      throw (.descriptor role block.offset (.malformed .batchLayout))
+      throw (onDescriptor role block.offset (.malformed .batchLayout))
 
-def checkBlock (limits : Limits) (input : KBytes) (role : BlockRole) (descriptor : FileBlock) :
-    Except OpenError (CheckedBlock limits input descriptor) := do
+def checkLayout := checkLayoutWith OpenError.eos OpenError.descriptor
+
+def checkBlockWith {Failure : Type} (onDescriptor : Arrow.Error → Failure)
+    (onMessage : Stream.Error → Failure) (limits : Limits) (input : KBytes) (descriptor : FileBlock) :
+    Except Failure (CheckedBlock limits input descriptor) := do
   match envelope : readEnvelope limits.ipc input descriptor.offset with
-  | .error cause => throw (.block role descriptor.offset (.envelope cause))
-  | .ok .eos => throw (.descriptor role descriptor.offset (.malformed .schemaOrder))
+  | .error cause => throw (onMessage (.envelope cause))
+  | .ok .eos => throw (onDescriptor (.malformed .schemaOrder))
   | .ok (.metadata size) =>
     if extent : 8 + size = descriptor.metadataLength then
       match metadata : readBatchMessage limits.ipc (input.slice (descriptor.offset + 8) size) with
-      | .error cause => throw (.block role descriptor.offset (.metadata cause))
+      | .error cause => throw (onMessage (.metadata cause))
       | .ok message =>
         if bodyLength : message.bodyLength = descriptor.bodyLength then
           have sizeEq : descriptor.metadataLength - 8 = size := by omega
           return ⟨message, by simpa only [sizeEq] using envelope,
             by simpa only [sizeEq] using metadata, bodyLength⟩
         else
-          throw (.descriptor role descriptor.offset (.malformed .bodyLength))
+          throw (onDescriptor (.malformed .bodyLength))
     else
-      throw (.descriptor role descriptor.offset (.malformed .metadataLength))
+      throw (onDescriptor (.malformed .metadataLength))
+
+def checkBlock (limits : Limits) (input : KBytes) (role : BlockRole) (descriptor : FileBlock) :
+    Except OpenError (CheckedBlock limits input descriptor) :=
+  checkBlockWith (.descriptor role descriptor.offset) (.block role descriptor.offset) limits input descriptor
 
 def checkRecords (limits : Limits) (input : KBytes) (field : Field) (ordinal rows : Nat) :
     (descriptors : List FileBlock) →
@@ -134,51 +152,78 @@ def checkRecords (limits : Limits) (input : KBytes) (field : Field) (ordinal row
       else
         throw (.block (.record ordinal) descriptor.offset .rowLimit)
 
+def openFooter (limits : Limits) (input : KBytes) :
+    Except OpenError {_span : FileReader.FooterSpan input // input.len ≤ limits.wireBytes} := do
+  if fits : input.len ≤ limits.wireBytes then
+    if !Stream.Internal.boundedSource 32 input then throw .sourceRepresentation
+    return ⟨← (FileReader.readFooterSpan limits.ipc input).mapError .footer, fits⟩
+  else
+    throw .wireLimit
+
+def checkSchema (limits : Limits) (input : KBytes) (footerStart : Nat) (expected : Field) :
+    Except OpenError Nat := do
+  let .metadata size ← (readEnvelope limits.ipc input 8).mapError .schema
+    | throw (.schema (.malformed .schemaOrder))
+  let schemaEnd := 16 + size
+  if schemaEnd + 8 > footerStart then throw (.schema (.malformed .truncated))
+  let field ← (Dictionary.readSchema limits.ipc (input.slice 16 size)).mapError .schema
+  if field ≠ expected then throw (.schema (.malformed .schemaOrder))
+  return schemaEnd
+
+def checkEos (limits : Limits) (input : KBytes) (footerStart : Nat) : Except OpenError Unit := do
+  let eos := footerStart - 8
+  let .eos ← (readEnvelope limits.ipc input eos).mapError (.eos eos)
+    | throw (.eos eos (.malformed .trailingBytes))
+  return ()
+
 end Internal
 
 /-- Validate the whole index and charge the declared row counts before
 decoding the base. A file has exactly one full dictionary and no updates. -/
 def readIndex (limits : Limits) (input : KBytes) : Except OpenError (Index limits input) := do
-  let wireBound : PLift (input.len ≤ limits.wireBytes) ←
-    if fits : input.len ≤ limits.wireBytes then pure ⟨fits⟩ else throw .wireLimit
-  if !Stream.Internal.boundedSource 32 input then throw .sourceRepresentation
-  let span ← (FileReader.readFooterSpan limits.ipc input).mapError .footer
+  let ⟨span, wireBound⟩ ← Internal.openFooter limits input
   match footerRead : Dictionary.readFileFooter limits.ipc (input.slice span.start span.length) with
   | .error cause => throw (.footer cause)
   | .ok footer =>
-    let .metadata size ← (readEnvelope limits.ipc input 8).mapError .schema
-      | throw (.schema (.malformed .schemaOrder))
-    let schemaEnd := 16 + size
-    if schemaEnd + 8 > span.start then throw (.schema (.malformed .truncated))
-    let field ← (Dictionary.readSchema limits.ipc (input.slice 16 size)).mapError .schema
-    if field ≠ footer.field then throw (.schema (.malformed .schemaOrder))
+    let schemaEnd ← Internal.checkSchema limits input span.start footer.field
     let fits ← Internal.checkLayout span.start schemaEnd (physicalLayout footer)
-    let eos := span.start - 8
-    let .eos ← (readEnvelope limits.ipc input eos).mapError (.eos eos)
-      | throw (.eos eos (.malformed .trailingBytes))
+    Internal.checkEos limits input span.start
     let base ← Internal.checkBlock limits input .dictionary footer.dictionary
-    let records ← Internal.checkRecords limits input field 0 limits.totalRows footer.records
+    let records ← Internal.checkRecords limits input footer.field 0 limits.totalRows footer.records
     let offset := footer.dictionary.offset
     match loaded : Stream.Internal.readDictionary limits input
         (offset + footer.dictionary.metadataLength) footer.field base.message with
     | .error cause => throw (.block .dictionary offset cause)
     | .ok dictionary =>
-      return ⟨wireBound.down, span, footer, footerRead, schemaEnd, fits.down, base,
+      return ⟨wireBound, span, footer, footerRead, schemaEnd, fits.down, base,
         dictionary.toArray, by simpa only [List.toList_toArray] using loaded,
         records.val, records.property.1, records.property.2⟩
 
-def Index.readRecord {limits : Limits} {input : KBytes} (index : Index limits input)
+def Index.recordIndex {limits : Limits} {input : KBytes} (index : Index limits input) :
+    RecordIndex limits input index.footer.field index.footer.records :=
+  ⟨index.span.source, index.dictionary, index.records, index.recordOrder, index.rowBudget⟩
+
+def RecordIndex.readRecord {limits : Limits} {input : KBytes} {field : Field}
+    {descriptors : List FileBlock} (index : RecordIndex limits input field descriptors)
     (record : RecordBlock limits input) : Except BatchError Stream.Batch :=
   let descriptor := record.descriptor
   (Stream.Internal.readRecord limits input (descriptor.offset + descriptor.metadataLength)
-    index.footer.field index.dictionary limits.totalRows record.block.message).mapError
-      (BatchError.mk descriptor.offset)
+    field index.dictionary limits.totalRows record.block.message).mapError (BatchError.mk descriptor.offset)
+
+def Index.readRecord {limits : Limits} {input : KBytes} (index : Index limits input)
+    (record : RecordBlock limits input) : Except BatchError Stream.Batch :=
+  index.recordIndex.readRecord record
+
+def RecordIndex.readBatchAt {limits : Limits} {input : KBytes} {field : Field}
+    {descriptors : List FileBlock} (index : RecordIndex limits input field descriptors) (n : Nat) :
+    Except BatchError (Option Stream.Batch) :=
+  index.records[n]?.mapM index.readRecord
 
 /-- An absent index yields none. A malformed selected body or signed index
 reports the absolute offset of the record frame. -/
 def Index.readBatchAt {limits : Limits} {input : KBytes} (index : Index limits input)
     (n : Nat) : Except BatchError (Option Stream.Batch) :=
-  index.records[n]?.mapM index.readRecord
+  index.recordIndex.readBatchAt n
 
 namespace Internal
 
@@ -194,9 +239,13 @@ def observeRecords {α : Type} (read : α → Except BatchError Stream.Batch) :
 
 end Internal
 
+def RecordIndex.observe {limits : Limits} {input : KBytes} {field : Field}
+    {descriptors : List FileBlock} (index : RecordIndex limits input field descriptors) : Observation :=
+  Internal.observeRecords index.readRecord index.records
+
 /-- Observe values in footer record order, retaining the complete prefix.
 A failure's ordinal is the length of that prefix, counting empty batches. -/
 def Index.observe {limits : Limits} {input : KBytes} (index : Index limits input) : Observation :=
-  Internal.observeRecords index.readRecord index.records
+  index.recordIndex.observe
 
 end Silmaril.Formats.Arrow.Dictionary.File

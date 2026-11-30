@@ -42,6 +42,9 @@ def generate():
     }
     dictionary_schema = pa.schema([pa.field("label", pa.dictionary(pa.int32(), pa.string(), ordered=True))])
     values = ["é", "", None, "😀"]
+    base = ["é", ""]
+    first_delta = base + ["雪", None]
+    final = first_delta + ["😀"]
     dictionary_cases = {
         "dictionary/file-base.arrow": (
             [([2, 0, None, 3, 1, 0], values), ([], values), ([3, None, 0], values)],
@@ -49,6 +52,10 @@ def generate():
         ),
         "dictionary/file-empty.arrow": ([([None, None], []), ([], [])], [[None, None], []]),
         "dictionary/file-delta.arrow": ([([0], ["x"]), ([1], ["x", "雪"])], [["x"], ["雪"]]),
+        "dictionary/file-multi-delta.arrow": (
+            [([0, None, 1], base), ([], base), ([2, 3, 0], first_delta), ([4, 2, 1], final)],
+            [["é", None, ""], [], ["雪", None, "é"], ["😀", "雪", ""]],
+        ),
     }
     for name, (inputs, expected) in dictionary_cases.items():
         flat = [pa.record_batch([pa.DictionaryArray.from_arrays(
@@ -56,7 +63,7 @@ def generate():
         )], schema=dictionary_schema) for indices, dictionary in inputs]
         specimens[name] = (dictionary_schema, flat, [[{"label": value} for value in rows] for rows in expected])
     for name, (fields, batches, expected) in specimens.items():
-        options.emit_dictionary_deltas = name == "dictionary/file-delta.arrow"
+        options.emit_dictionary_deltas = name in {"dictionary/file-delta.arrow", "dictionary/file-multi-delta.arrow"}
         sink = pa.BufferOutputStream()
         with pa.ipc.new_file(sink, fields, options=options) as output:
             for batch in batches:
@@ -70,6 +77,14 @@ def generate():
             if name in dictionary_cases:
                 assert [batch.column(0).indices.to_pylist() for batch in observed] == [
                     indices for indices, _ in dictionary_cases[name][0]
+                ]
+            if name == "dictionary/file-multi-delta.arrow":
+                assert all(batch.column(0).dictionary.to_pylist() == final for batch in observed)
+                footer_start = len(data) - 10 - int.from_bytes(data[-10:-6], "little", signed=True)
+                messages = pa.ipc.MessageReader.open_stream(data[8:footer_start])
+                assert [message.type for message in messages] == [
+                    "schema", "dictionary", "record batch", "record batch", "dictionary",
+                    "record batch", "dictionary", "record batch",
                 ]
         yield name, data
 

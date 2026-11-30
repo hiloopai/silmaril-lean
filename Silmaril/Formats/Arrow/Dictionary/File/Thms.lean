@@ -35,6 +35,47 @@ theorem Index.base_exact {limits : Limits} {input : KBytes} (index : Index limit
   ⟨Proofs.Formats.Arrow.Dictionary.File.block_wire index.base index.span.source, index.base.bodyLength,
     Stream.Internal.dictionary_wire index.span.source index.loaded⟩
 
+theorem CheckedBlock.wire {limits : Limits} {input : KBytes} {descriptor : FileBlock}
+    (block : CheckedBlock limits input descriptor) (wf : input.wf = true) :
+    Stream.MessageWire limits input descriptor.offset (descriptor.metadataLength - 8) block.message :=
+  Proofs.Formats.Arrow.Dictionary.File.block_wire block wf
+
+/-- A successful lookup reads the selected footer record's original Int32
+column and expands its nullable indices against the one loaded dictionary. -/
+theorem RecordIndex.readBatchAt_exact {limits : Limits} {input : KBytes}
+    {field : Field} {descriptors : List FileBlock} (index : RecordIndex limits input field descriptors)
+    {n : Nat} {batch : Stream.Batch} (read : index.readBatchAt n = .ok (some batch)) :
+    ∃ record, index.records[n]? = some record ∧ descriptors[n]? = some record.descriptor ∧
+      record.block.message.kind = .record ∧
+      Stream.MessageWire limits input record.descriptor.offset
+        (record.descriptor.metadataLength - 8) record.block.message ∧
+      record.block.message.bodyLength = record.descriptor.bodyLength ∧
+      (∃ column, Stream.ColumnWire input (record.descriptor.offset + record.descriptor.metadataLength)
+        record.block.message (Stream.Internal.indexField field) column ∧
+        batch.indices = column.map Stream.int32?) ∧
+      batch.indices.length = record.block.message.metadata.rowCount ∧
+      Stream.referenceExpand index.dictionary.toList batch.indices = some batch.values :=
+  Proofs.Formats.Arrow.Dictionary.File.readBatchAt_exact index read
+
+/-- Ordered observations agree with separate lookups throughout the prefix.
+A complete observation also agrees for every out-of-range lookup. -/
+theorem RecordIndex.observe_indexed {limits : Limits} {input : KBytes}
+    {field : Field} {descriptors : List FileBlock} (index : RecordIndex limits input field descriptors) :
+    (∀ n, n < index.observe.batches.length →
+      index.readBatchAt n = .ok index.observe.batches[n]?) ∧
+    (index.observe.failure = none → ∀ n, index.readBatchAt n = .ok index.observe.batches[n]?) :=
+  Proofs.Formats.Arrow.Dictionary.File.observe_indexed index
+
+/-- The first failure is reproducible by indexed lookup at the same ordinal,
+with the same cause and the original footer descriptor's byte offset. -/
+theorem RecordIndex.observe_failure {limits : Limits} {input : KBytes}
+    {field : Field} {descriptors : List FileBlock} (index : RecordIndex limits input field descriptors)
+    {error : BatchError} (failed : index.observe.failure = some error) :
+    let n := index.observe.batches.length
+    index.readBatchAt n = .error error ∧
+      ∃ descriptor, descriptors[n]? = some descriptor ∧ error.offset = descriptor.offset :=
+  Proofs.Formats.Arrow.Dictionary.File.observe_failure index failed
+
 /-- A successful lookup reads the selected footer record's original Int32
 column and expands its nullable indices against the one loaded dictionary. -/
 theorem Index.readBatchAt_exact {limits : Limits} {input : KBytes} (index : Index limits input)
@@ -49,7 +90,7 @@ theorem Index.readBatchAt_exact {limits : Limits} {input : KBytes} (index : Inde
         batch.indices = column.map Stream.int32?) ∧
       batch.indices.length = record.block.message.metadata.rowCount ∧
       Stream.referenceExpand index.dictionary.toList batch.indices = some batch.values :=
-  Proofs.Formats.Arrow.Dictionary.File.readBatchAt_exact index read
+  RecordIndex.readBatchAt_exact index.recordIndex read
 
 /-- Ordered observations agree with separate lookups throughout the prefix.
 A complete observation also agrees for every out-of-range lookup. -/
@@ -57,7 +98,7 @@ theorem Index.observe_indexed {limits : Limits} {input : KBytes} (index : Index 
     (∀ n, n < index.observe.batches.length →
       index.readBatchAt n = .ok index.observe.batches[n]?) ∧
     (index.observe.failure = none → ∀ n, index.readBatchAt n = .ok index.observe.batches[n]?) :=
-  Proofs.Formats.Arrow.Dictionary.File.observe_indexed index
+  RecordIndex.observe_indexed index.recordIndex
 
 /-- The first failure is reproducible by indexed lookup at the same ordinal,
 with the same cause and the original footer descriptor's byte offset. -/
@@ -66,6 +107,6 @@ theorem Index.observe_failure {limits : Limits} {input : KBytes} (index : Index 
     let n := index.observe.batches.length
     index.readBatchAt n = .error error ∧
       ∃ descriptor, index.footer.records[n]? = some descriptor ∧ error.offset = descriptor.offset :=
-  Proofs.Formats.Arrow.Dictionary.File.observe_failure index failed
+  RecordIndex.observe_failure index.recordIndex failed
 
 end Silmaril.Formats.Arrow.Dictionary.File
