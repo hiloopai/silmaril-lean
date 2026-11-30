@@ -38,5 +38,9 @@ public theorem exact_sound {V : Type u} {obligation : Obligation}
       (fun premise member =>
         Obligation.holds_of_valid_withGoal (premisesProved premise member) assumptions hypotheses)
     exact holds_of_termEq termEq holds
+  | step _ _ termEq proved =>
+    intro valuation assumptions hypotheses
+    exact holds_of_termEq termEq
+      (Obligation.holds_of_valid_withGoal proved assumptions hypotheses)
 
 end Silmaril.Proofs.Logic.Temporal.TLA.ProofFrontEnd
