@@ -185,29 +185,33 @@ literal path, open or source stage, and group ordinal when available.
 any I/O needed to capture the files. Preparation resolves every occurrence
 once, including repeats and files a later query may reject. It checks
 containment and full-group decoding for groups with usable bounds at the
-selected leaf. If validation fails, it stores the original full opener's
-result for those same bytes. A failed lookup is also stored in place. Reader
-limits apply to the fallback. The extra validation caps limit admission for
-group pruning. Validation can decode an entire candidate file.
+selected leaf. After successful group admission, an EOF check reuses the
+evidence of those decodes and checks the remaining groups for decoder
+success under the same limits. It discards decoded rows and records whether
+the full reader would finish. This work is query-independent and can decode
+every group once per occurrence. The validation caps default to 128 MiB and
+1,024 groups per
+snapshot, with the existing footer, page and decoder limits. Exceeding a cap
+or failing group admission leaves the occurrence ineligible for file
+skipping and caches the original full opener's result. An open or lookup
+failure stays at its original position.
 
 **Warm queries.** A query traverses the prepared occurrences and reuses the
 captured sources. Checked sources consult cached bounds and decode retained
-groups. Fallback sources use the full decoder. Query execution uses the
-captured bytes in memory and can vary the comparison, literal, partition
-decision, and projection. Only an explicit false decision skips an occurrence.
-Unknown decisions retain the file. Every reached file still applies the
-logical predicate and projection. This contract describes captured byte
-values. Its cost model starts with preparation and makes no live filesystem
-freshness or skip-open I/O claim.
+groups. Fallback sources use the full decoder. The runner omits a file
+only when the partition decision and logical partition predicate are both
+explicitly false and the captured source has checked EOF. Unsuccessful EOF
+checks and unknown decisions leave the file on the ordinary reader path,
+where original failures remain observable. Warm queries reuse the captured
+bytes in memory and can vary the comparison, literal, decision and
+projection. File omission saves warm decoder work for this immutable
+capture. The cost of obtaining the bytes belongs to preparation.
 
 The observation theorem uses the full reader on the same ordered listing and
 lookup. It preserves the projected schema, ordered rows with duplicates, and
-the first terminal outcome. The checked group artifact supplies the group
-premise of the combined query. The existing `PartitionSound` premise still
-requires that each explicitly skipped occurrence is logically rejected and
-would reach EOF with the full reader. Preparation can retain a damaged group
-whose statistics are unavailable, so the group artifact alone supplies no
-file exhaustion guarantee. [Observation laws](../../Silmaril/Formats/Hive/Manifest/ParquetSnapshot/FlatInt32/Query/Prepared/Thms.lean)
+the first terminal outcome. The prepared query establishes its own group
+and file skip conditions. The EOF proof uses the exact captured bytes,
+schema, original group order and reader limits. [Observation laws](../../Silmaril/Formats/Hive/Manifest/ParquetSnapshot/FlatInt32/Query/Prepared/Thms.lean)
 
 ```sh
 lake build --wfail +Silmaril.Formats.Hive.Manifest.ParquetSnapshot.FlatInt32.Query.Prepared.Checks parquet-flat-scan-regression

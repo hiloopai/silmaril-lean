@@ -99,15 +99,19 @@ def main(lean_output, prepared=False):
             greater, greater_error = full_rows(root, LISTING, compare=pc.greater)
             unusable, unusable_error = full_rows(root, LISTING + [UNUSABLE], fault=(UNUSABLE, 2))
             misleading_rows, misleading_error = full_rows(root, [MISLEADING], literal=8)
+            (root / REJECTED).write_bytes(replace(nullable, 260, 0))
+            rejected_late, rejected_error = full_rows(root, LISTING + [LATE], fault=(REJECTED, 2))
             (root / REJECTED).unlink()
             assert not (root / REJECTED).exists()
             unknown, prefix_error = full_rows(root, [path for path in LISTING if path < REJECTED])
             assert len(greater) == 9 and greater_error is None
             assert len(unusable) == 10 and unusable_error == (UNUSABLE, 2)
             assert len(misleading_rows) == 6 and misleading_error is None
-            assert len(unknown) == 8 and prefix_error is None
-            cases = [("clean", clean_rows), ("greater", greater), ("late", late_rows),
-                     ("unusable", unusable), ("misleading", misleading_rows), ("unknown", unknown)]
+            assert len(unknown) == len(rejected_late) == 8 and prefix_error is None
+            assert rejected_error == (REJECTED, 2)
+            cases = [("clean", clean_rows), ("unknown-clean", clean_rows), ("greater", greater),
+                     ("late", late_rows), ("unusable", unusable), ("rejected-late", rejected_late),
+                     ("misleading", misleading_rows), ("unknown", unknown)]
     assert len(clean_rows) == 12 and clean_error is None
     assert len(late_rows) == 10 and late_error == (LATE, 3)
 

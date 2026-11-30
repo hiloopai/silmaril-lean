@@ -84,6 +84,19 @@ def validate (limits : Limits) (schema : Scan.Schema String Unit) (bytes : Bytes
 
 variable {limits : Limits} {bytes : Bytes} {column : Fin schema.width}
 
+/-- Check successful full-reader exhaustion. Groups with usable bounds
+already passed the ordinal decoder during admission. Decode the other
+groups under the same limits, discarding their rows. -/
+def Checked.checkEOF (checked : Checked limits schema bytes column) : Bool :=
+  let source := checked.snapshot.source checked.decode
+  source.groups.all fun index =>
+    match checked.bounds[index]? with
+    | some (some _) => true
+    | _ =>
+      match source.readGroup index with
+      | .ok _ => true
+      | .error _ => false
+
 /-- Original ordinal decoder restricted by the checked bounds for this
 comparison. Apply the same comparison to the returned rows. -/
 def Checked.prunedSource (checked : Checked limits schema bytes column)

@@ -26,6 +26,7 @@ private inductive Source (limits : Pruning.Validation.Limits) (physical : Scan.S
     (column : Fin physical.width) (lookup : String → Except Unit Bytes) (path : String) where
   | checked (bytes : Bytes) (found : lookup path = .ok bytes)
       (value : Pruning.Validation.Checked limits physical bytes column)
+      (eof : Bool) (verified : value.checkEOF = eof)
   | full (result : OpenResult physical)
       (opened : flatInt32SnapshotOpener limits.reader lookup path = result)
 
@@ -43,17 +44,29 @@ private def prepareSource (limits : Pruning.Validation.Limits) (physical : Scan.
       simp [flatInt32SnapshotOpener, snapshotOpener, found, Except.mapError])
   | .ok bytes =>
     match Pruning.Validation.validate limits physical bytes column with
-    | .ok checked => .checked bytes found checked
+    | .ok artifact =>
+      let eof := artifact.checkEOF
+      .checked bytes found artifact eof rfl
     | .error _ => .full (flatInt32SnapshotOpener limits.reader (fun _ => .ok bytes) path) (by
         simp [flatInt32SnapshotOpener, snapshotOpener, found])
 
 private def Source.openFor {path : String} (source : Source limits physical column lookup path)
     (comparison : Comparison) (value : Int32) : OpenResult physical :=
   match source with
-  | .checked _ _ artifact =>
+  | .checked _ _ artifact _ _ =>
     let selected := artifact.prunedSource comparison value
     .ok ⟨selected, selected.groups.length + 1⟩
   | .full result _ => result
+
+private def Source.reachesEOF {path : String} (source : Source limits physical column lookup path) : Bool :=
+  match source with
+  | .checked _ _ _ eof _ => eof
+  | .full _ _ => false
+
+private def Entry.canSkip (entry : Entry limits physical partitions column lookup)
+    (partition decision : Scan.Predicate partitions.toScan Cell) : Bool :=
+  decision entry.file.cells == some false &&
+    (entry.source.reachesEOF && partition entry.file.cells == some false)
 
 /-- An immutable ordered list of file occurrences and captured reader sources.
 Each source is bound to the original literal path under the supplied lookup. -/
@@ -67,9 +80,9 @@ def Checked.files (prepared : Checked limits physical partitions column lookup) 
     List (File partitions Cell) :=
   prepared.entries.map (·.file)
 
-/-- Admit the listing in the existing stable order, then resolve every data
-occurrence. If its group validation fails, keep its full open result so the
-query can still observe the original read behavior at that position. -/
+/-- Admit the listing in stable order, resolve every data occurrence and
+record whether its group artifact establishes full-reader EOF. If group
+validation fails, keep the original full opener's result. -/
 def prepare {AdmissionFailure : Type} (limits : Pruning.Validation.Limits) (physical : Scan.Schema String Unit)
     (partitions : PartitionSchema Unit) (column : Fin physical.width)
     (lookup : String → Except Unit Bytes) (admission : Inventory.Limits)
@@ -78,9 +91,9 @@ def prepare {AdmissionFailure : Type} (limits : Pruning.Validation.Limits) (phys
   (prepareOrderedInventory physical partitions admission options convert listing).map fun files =>
     ⟨files.map fun file => ⟨file, prepareSource limits physical column lookup file.path.declared⟩⟩
 
-/-- Traverse the captured occurrences and their original path provenance.
-An explicit false can omit an entire occurrence under the file skip premise.
-Unknown decisions keep files. The logical query still filters rows. -/
+/-- Skip an occurrence only when both partition decisions are explicitly
+false and the captured source has checked EOF. Keep the ordinary reader
+path for all other occurrences. -/
 def Checked.run (prepared : Checked limits physical partitions column lookup)
     (partition decision : Scan.Predicate partitions.toScan Cell)
     (comparison : Comparison) (value : Int32)
@@ -88,8 +101,9 @@ def Checked.run (prepared : Checked limits physical partitions column lookup)
     Events.Trace projection.schema Cell (ReadError Unit) :=
   let query : Query partitions := ⟨partition, ⟨column.val, comparison, value⟩⟩
   let trace := ParquetScan.assembleTR (fun entry =>
-    scanFileSkippingRejected (fun _ => entry.source.openFor comparison value)
-      (Scan.Projection.id _) (keepFile decision) entry.file) prepared.entries
+    if entry.canSkip partition decision then ⟨[], .eos⟩
+    else scanFile (fun _ => entry.source.openFor comparison value)
+      (Scan.Projection.id _) (fun _ => some true) entry.file) prepared.entries
   trace.scan projection query.predicate
 
 end Silmaril.Formats.Hive.Manifest.FlatInt32Query.Prepared

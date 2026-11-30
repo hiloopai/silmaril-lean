@@ -27,14 +27,13 @@ theorem prepare_files_eq_reference {AdmissionFailure : Type} (limits : Pruning.V
     limits physical partitions column lookup admission options convert listing
 
 /-- Preserve the projected schema, ordered rows and first terminal outcome.
-Only the file skip premise remains. The prepared sources establish group
-soundness or supply the full reader. -/
+The prepared sources supply the read evidence for file and group skips.
+The runner checks partition rejection before omitting a file. -/
 theorem Checked.run_equivalent (prepared : Checked limits physical partitions column lookup)
     (partition decision : Scan.Predicate partitions.toScan Cell)
     (comparison : Comparison) (value : Int32)
     (projection : Scan.Projection (partitions.extend physical)) :
     let query : Query partitions := ⟨partition, ⟨column.val, comparison, value⟩⟩
-    PartitionSound query limits.reader lookup decision prepared.files physical →
     Events.EventStream.Equivalent
       (.ok ⟨projection.schema, prepared.run partition decision comparison value projection⟩)
       (.ok ⟨projection.schema, reference query limits.reader lookup projection prepared.files⟩) :=

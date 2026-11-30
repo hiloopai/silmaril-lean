@@ -9,6 +9,7 @@ namespace Silmaril.Formats.Hive.Manifest.FlatInt32Query.Prepared
 open Silmaril.Relational Silmaril.Formats.Arrow Silmaril.Formats.Parquet
 open TypedPartitions (PartitionSchema Convert)
 open Snapshot.FlatInt32 (Cell)
+open Snapshot.FlatInt32.Pruning
 
 private def nullable : Bytes :=
   ⟨include_bytes "../../../../../../../../data/parquet-int32-row-group-pruning/nullable.parquet"⟩
@@ -45,8 +46,9 @@ private def lookup : String → Except Unit Bytes
   | "year=7/misleading.parquet" => .ok (replace 666 8)
   | _ => .error ()
 
-private def admitted (source : String → Except Unit Bytes) (listing : List String) :=
-  prepare {} physical partitions number source ⟨16, 128⟩ {} convert listing
+private def admitted (source : String → Except Unit Bytes) (listing : List String)
+    (limits : Validation.Limits := {}) :=
+  prepare limits physical partitions number source ⟨16, 128⟩ {} convert listing
 
 private def require {α ε : Type} [Repr ε] (result : Except ε α) : IO α :=
   match result with
@@ -91,6 +93,10 @@ public def runRegression : IO Unit := do
       "year=7/empty.parquet", "year=9/z.parquet"]) "ordered literal occurrences"
   let cleanRows := filtered 7 ++ filtered 7 ++ filtered 9
   checkTrace "clean" (prepared.run year year .lt 0 projection) [2, 0, 2, 2, 0, 2, 2, 0, 2] cleanRows .eos
+  checkTrace "unknown-clean" (prepared.run year (fun _ => none) .lt 0 projection)
+    [2, 0, 2, 2, 0, 2, 0, 0, 0, 2, 0, 2] cleanRows .eos
+  check (decide (observe (prepared.run year (fun _ => some false) .lt 0 projection) =
+    ⟨["year", "payload", "year"], cleanRows, .eos⟩)) "false decision needs logical rejection"
   checkTrace "greater" (prepared.run year year .gt 0 projection) [3, 0, 3, 0, 3, 0]
     (rows 7 [100, 101, 102] ++ rows 7 [100, 101, 102] ++ rows 9 [100, 101, 102]) .eos
   check (decide (observe (prepared.run year year .lt 0 (Scan.Projection.ofArray #[])) =
@@ -103,6 +109,16 @@ public def runRegression : IO Unit := do
   let unusable ← require (admitted lookup ("year=7/unusable.parquet" :: paths))
   checkTrace "unusable" (unusable.run year year .lt 0 projection) [2, 0, 2, 2, 0, 2, 2] prefixRows
     (sourceError "year=7/unusable.parquet" 2)
+  let rejectedPath := "year=2/rejected.parquet"
+  let rejectedLate path := if path = rejectedPath then .ok (replace 260 0) else lookup path
+  let rejected ← require (admitted rejectedLate ("year=7/late.parquet" :: paths))
+  checkTrace "rejected-late" (rejected.run year year .lt 0 projection) [2, 0, 2, 2, 0, 2, 0]
+    (filtered 7 ++ filtered 7) (sourceError rejectedPath 2)
+  let capped ← require (admitted lookup [rejectedPath] {maxGroups := 3})
+  let cappedTrace := capped.run year year .lt 0 projection
+  check (cappedTrace.batches.map (·.rowCount) == [0, 0, 0, 0] &&
+    decide (cappedTrace.termination = .eos)) "the group cap prevents file skipping"
+
   let misleading ← require (admitted lookup ["year=7/misleading.parquet"])
   checkTrace "misleading" (misleading.run year year .lt 8 projection) [1, 2, 0, 3]
     (rows 7 [100, 11, 13, 31, 31, 33]) .eos
@@ -111,9 +127,15 @@ public def runRegression : IO Unit := do
   let unknown ← require (admitted unavailable ("year=7/late.parquet" :: paths))
   checkTrace "unknown" (unknown.run year (fun _ => none) .lt 0 projection) [2, 0, 2, 2, 0, 2]
     (filtered 7 ++ filtered 7) (.readError (.open "year=2/rejected.parquet" (.input (.lookup ()))))
+  check (decide (observe (unknown.run year year .lt 0 projection) =
+    observe (unknown.run year (fun _ => none) .lt 0 projection))) "explicit false keeps the lookup failure"
   let nullPartition ← require (admitted lookup ["unknown.parquet"])
   check (decide ((nullPartition.run year year .lt 0 projection).termination =
     .readError (.open "unknown.parquet" (.input (.lookup ()))))) "null partition keeps the lookup failure"
+  let nullAvailable ← require (admitted (fun _ => .ok nullable) ["unknown.parquet"])
+  let nullTrace := nullAvailable.run year (fun _ => some false) .lt 0 projection
+  check (nullTrace.batches.map (·.rowCount) == [0, 0, 0] &&
+    decide (nullTrace.termination = .eos)) "unknown logical predicate prevents file skipping"
 
   check (match admitted lookup ["_SUCCESS", "../bad.parquet", "year=%37/a.parquet"] with
     | .error (.entry 1 (.relativePath "../bad.parquet" .invalidSegment)) => true

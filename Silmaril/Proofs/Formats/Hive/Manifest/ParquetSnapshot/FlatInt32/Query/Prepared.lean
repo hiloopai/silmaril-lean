@@ -46,7 +46,7 @@ private theorem retainedEntry (entry : Entry limits physical partitions column l
   cases admitted : entry.source with
   | full result opened =>
     simp [scanFile, Source.openFor, opened]
-  | checked bytes found artifact =>
+  | checked bytes found artifact eof verified =>
     obtain ⟨snapshot, decode, opened, bound, selected⟩ := artifact.prunedSource_spec comparison value
     let query : Query partitions := ⟨partition, ⟨column.val, comparison, value⟩⟩
     have sameOpen : prunedOpener (physical := physical) query limits.reader lookup entry.file.path.declared =
@@ -57,6 +57,16 @@ private theorem retainedEntry (entry : Entry limits physical partitions column l
       subst wire
       exact artifact.inputSound comparison value s d)
     simpa only [scanFile, sameOpen, admitted, query] using agrees
+
+private theorem source_eof {path : String} (source : Source limits physical column lookup path)
+    (exhausted : source.reachesEOF = true) :
+    SnapshotReachesEOF limits.reader.snapshot (fun key => (lookup key).mapError Error.lookup)
+      (Snapshot.FlatInt32.bind limits.reader physical) path := by
+  cases source with
+  | checked bytes found artifact eof verified =>
+    refine ⟨bytes, ?_, artifact.checkEOF_sound (verified.trans exhausted)⟩
+    simp [found, Except.mapError]
+  | full result opened => simp [Source.reachesEOF] at exhausted
 
 private theorem assemble_map {A B : Type} {output : Scan.Schema String Unit}
     (trace : B → Events.Trace output Cell (ReadError Unit)) (f : A → B) (items : List A) :
@@ -70,30 +80,28 @@ theorem run_equivalent (prepared : Checked limits physical partitions column loo
     (comparison : Comparison) (value : Int32)
     (projection : Scan.Projection (partitions.extend physical)) :
     let query : Query partitions := ⟨partition, ⟨column.val, comparison, value⟩⟩
-    PartitionSound query limits.reader lookup decision prepared.files physical →
     Events.EventStream.Equivalent
       (.ok ⟨projection.schema, prepared.run partition decision comparison value projection⟩)
       (.ok ⟨projection.schema, reference query limits.reader lookup projection prepared.files⟩) := by
   dsimp only
-  intro sound
   apply Events.EventStream.equivalent_open_iff.mpr
   unfold Checked.run reference scan
   dsimp only
   rw [ParquetScan.assembleTR_eq, Checked.files, assemble_map]
   erw [ParquetScan.assemble_scan, ParquetScan.assemble_scan]
   apply ParquetScan.assemble_observation_of_mem
-  intro entry mem
-  have member : entry.file ∈ prepared.files := List.mem_map_of_mem mem
-  by_cases rejected : decision entry.file.cells = some false
-  · have full := rejectedFile _ limits.reader lookup projection entry.file
-      (sound.rejects _ member rejected) (sound.exhausted _ member rejected)
-    simp only [scanFileSkippingRejected, keepFile, rejected, Option.getD_some, Bool.false_eq_true, ite_false]
+  intro entry _
+  by_cases skip : entry.canSkip partition decision = true
+  · have authorized := skip
+    simp only [Entry.canSkip, Bool.and_eq_true, beq_iff_eq] at authorized
+    let query : Query partitions := ⟨partition, ⟨column.val, comparison, value⟩⟩
+    have reject : (query.partition entry.file.cells).getD false = false := by
+      simp [query, authorized.2.2]
+    have full := rejectedFile query limits.reader lookup projection entry.file
+      reject (source_eof _ authorized.2.1)
+    simp only [skip]
     exact ⟨full.1.symm, full.2.symm⟩
-  · have kept : (decision entry.file.cells).getD true = true := by
-      cases value : decision entry.file.cells with
-      | none => rfl
-      | some flag => cases flag <;> simp_all
-    simp only [scanFileSkippingRejected, keepFile, Option.getD_some, kept, ite_true]
+  · simp only [skip]
     exact retainedEntry entry partition comparison value projection
 
 end Silmaril.Proofs.Formats.Hive.Manifest.ParquetSnapshot.FlatInt32.Prepared
