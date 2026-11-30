@@ -38,12 +38,18 @@ structure LocalHypothesis where
   label : Option Surface.Ident
   proposition : Proposition
 
+/-- A numeric proof-step name, interpreted in its lexical proof scope. -/
+structure StepName where
+  level : Nat
+  label : Surface.Ident
+  deriving DecidableEq, BEq, Repr
+
 /-- Hypothesis and step labels are relative to the current theorem's proof. -/
 inductive FactRef where
   | assumption (unit : Nat)
   | hypothesis (label : Surface.Ident)
   | theoremDecl (unit : Nat)
-  | step (label : Surface.Ident)
+  | step (name : StepName)
   deriving DecidableEq, Repr
 
 /-- The status of a source proof leaf after scope checking. -/
@@ -54,10 +60,28 @@ inductive Unresolved where
   | byFacts (only : Bool) (facts : List FactRef)
   deriving DecidableEq, Repr
 
+/-- A sequence of formula assertions with their own proofs, ending in a leaf.
+For a sequence of assertions, the final leaf is the proof of QED. -/
+inductive FormulaProof where
+  | leaf (status : Unresolved)
+  | step (name : StepName) (goal : Proposition) (proof rest : FormulaProof)
+
 structure FormulaStep where
   label : Surface.Ident
   goal : Proposition
-  sourceProof : Unresolved
+  proof : FormulaProof
+
+def FormulaProof.conclusion : FormulaProof → Unresolved
+  | .leaf status => status
+  | .step _ _ _ rest => rest.conclusion
+
+def FormulaProof.steps : FormulaProof → List FormulaStep
+  | .leaf _ => []
+  | .step name goal proof rest => ⟨name.label, goal, proof⟩ :: rest.steps
+
+/-- The flat proof leaf or the QED leaf of this assertion. -/
+def FormulaStep.sourceProof (step : FormulaStep) : Unresolved :=
+  step.proof.conclusion
 
 structure TheoremStatement where
   private mk ::
@@ -65,9 +89,7 @@ structure TheoremStatement where
   name : Option Surface.Ident
   hypotheses : List LocalHypothesis
   goal : Proposition
-  /-- The flat proof leaf, or the QED leaf following `proofSteps`. -/
-  sourceProof : Unresolved
-  proofSteps : List FormulaStep
+  proof : FormulaProof
 
 structure Obligation extends TheoremStatement where
   private mk ::
@@ -77,6 +99,14 @@ structure Context where
   private mk ::
   assumptions : List Assumption
   private statements : List TheoremStatement
+
+/-- The flat proof leaf or the QED leaf of this theorem. -/
+def Obligation.sourceProof (obligation : Obligation) : Unresolved :=
+  obligation.proof.conclusion
+
+/-- The outermost assertions before QED. -/
+def Obligation.proofSteps (obligation : Obligation) : List FormulaStep :=
+  obligation.proof.steps
 
 private def Context.obligation (context : Context) (statement : TheoremStatement) : Obligation :=
   ⟨statement, context.assumptions⟩
@@ -165,15 +195,9 @@ private inductive StatementKind (α : Type) where
   | assumption
   | theoremDecl (proof : α)
 
-private structure StepPlan where
-  label : Ident
-  goal : Nat
-  leaf : Option Proof
-
-private structure ProofPlan where
-  level : Option Nat
-  steps : List StepPlan
-  qed : Option Proof
+private inductive ProofPlan where
+  | leaf (source : Option Proof)
+  | step (name : StepName) (goal : Nat) (proof rest : ProofPlan)
 
 private structure StatementPlan where
   unit : Nat
@@ -186,37 +210,42 @@ private structure StatementPlan where
 private def expressionUnit (index : Nat) (name : Option Ident) (body : Expr) : ModuleUnit :=
   .definition (.operator .ordinary (.ident (name.getD s!"proof:{index}") []) body)
 
-private def requireLeaf (unit : Nat) (proof : Option Proof) : Except Diagnostic Unit :=
-  match proof with
-  | some (.steps ..) => throw (.unsupportedProof unit)
-  | _ => pure ()
-
+mutual
 private def projectProof (unit : Nat) (prefixUnits : Array ModuleUnit) (proof : Option Proof) :
     Except Diagnostic (Array ModuleUnit × ProofPlan) := do
-  let some (.steps steps qedLabel qed) := proof | return (prefixUnits, ⟨none, [], proof⟩)
-  let { label := ⟨.explicit level, _⟩, .. } :: _ := steps | throw (.unsupportedProof unit)
+  let some (.steps steps qedLabel qed) := proof | return (prefixUnits, .leaf proof)
+  let some { label := ⟨.explicit level, _⟩, .. } := steps.head?
+    | throw (.unsupportedProof unit)
   -- SANY reads proof levels as signed Java integers.
   unless level < 2 ^ 31 do throw (.unsupportedProof unit)
-  let mut projected := prefixUnits
-  let mut plans := []
-  for step in steps do
-    let ⟨⟨.explicit stepLevel, some label⟩, .assert (.expr goal) leaf⟩ := step
-      | throw (.unsupportedProof unit)
+  projectSteps unit level qedLabel qed [] prefixUnits steps
+termination_by sizeOf proof
+
+private def projectSteps (unit level : Nat) (qedLabel : StepLabel) (qed : Option Proof)
+    (labels : List Ident) (projected : Array ModuleUnit) (steps : List ProofStep) :
+    Except Diagnostic (Array ModuleUnit × ProofPlan) := do
+  match steps with
+  | ⟨⟨.explicit stepLevel, some label⟩, .assert (.expr goal) proof⟩ :: rest =>
     unless stepLevel == level do throw (.unsupportedProof unit)
-    if plans.any (fun plan : StepPlan => plan.label == label) then
+    if labels.contains label then
       throw (.duplicateStepLabel unit level label)
-    requireLeaf unit leaf
-    plans := ⟨label, projected.size, leaf⟩ :: plans
-    projected := projected.push (expressionUnit projected.size none goal)
-  match qedLabel with
-  | ⟨.explicit qedLevel, name⟩ =>
-    unless qedLevel == level do throw (.unsupportedProof unit)
-    if let some label := name then
-      if plans.any (·.label == label) then throw (.duplicateStepLabel unit level label)
-  | ⟨.current, none⟩ => pure ()
+    let index := projected.size
+    let (withProof, plan) ← projectProof unit (projected.push (expressionUnit index none goal)) proof
+    let (withRest, tail) ← projectSteps unit level qedLabel qed (label :: labels) withProof rest
+    return (withRest, .step ⟨level, label⟩ index plan tail)
+  | [] =>
+    match qedLabel with
+    | ⟨.explicit qedLevel, name⟩ =>
+      unless qedLevel == level do throw (.unsupportedProof unit)
+      if let some label := name then
+        if labels.contains label then throw (.duplicateStepLabel unit level label)
+    | ⟨.current, none⟩ => pure ()
+    | _ => throw (.unsupportedProof unit)
+    if let some (.steps ..) := qed then throw (.unsupportedProof unit)
+    return (projected, .leaf qed)
   | _ => throw (.unsupportedProof unit)
-  requireLeaf unit qed
-  return (projected, ⟨some level, plans.reverse, qed⟩)
+termination_by sizeOf steps
+end
 
 /-- Project expressions to nullary definitions for the existing resolver and lowerer.
 Local hypotheses and step goals get fresh private-to-the-projection names. -/
@@ -271,7 +300,7 @@ private def project (source : Surface.Module) :
   return ({ source with units := projected.toList }, plans.reverse)
 
 private def resolveLeaf (unit : Nat) (name : Option Ident) (hypotheses : List LocalHypothesis)
-    (known : List (Ident × FactRef)) (level : Option Nat) (preceding : List FormulaStep) :
+    (known : List (Ident × FactRef)) (visible : List StepName) :
     Option Proof → Except Diagnostic Unresolved
   | none => pure .missing
   | some .omitted => pure .omitted
@@ -290,7 +319,8 @@ private def resolveLeaf (unit : Nat) (name : Option Ident) (hypotheses : List Lo
           pure (.hypothesis label)
         else throw (.hypothesisNotInScope unit owner label)
       | .expr (.ref (.step ⟨.explicit citedLevel, label⟩) [] []) =>
-        if level == some citedLevel && preceding.any (·.label == label) then pure (.step label)
+        let cited : StepName := ⟨citedLevel, label⟩
+        if visible.contains cited then pure (.step cited)
         else throw (.stepNotInScope unit citedLevel label)
       | _ => throw (.unsupportedCitation unit)
     return .byFacts only facts
@@ -302,6 +332,16 @@ private def lower (registry : CheckedRegistry) (levels : Levels.CheckedLevels)
   let some level := levels.operatorAt id | throw (.missingLevel site)
   unless level.result.floor = .constant do throw (.expectedConstant site level.result.floor)
   (DataElab.lowerDefinition registry noPrimitives maxDepth id).mapError .lowering
+
+private def resolveProof (lowerGoal : Nat → Except Diagnostic Proposition)
+    (scopeLeaf : List StepName → Option Proof → Except Diagnostic Unresolved)
+    (visible : List StepName) : ProofPlan → Except Diagnostic FormulaProof
+  | .leaf source => return .leaf (← scopeLeaf visible source)
+  | .step name index proof rest => do
+    let goal ← lowerGoal index
+    let child ← resolveProof lowerGoal scopeLeaf visible proof
+    let tail ← resolveProof lowerGoal scopeLeaf (name :: visible) rest
+    return .step name goal child tail
 
 -- The parser converts numeric levels to Nat. SANY resolves a padded reference
 -- such as <01>a differently from <1>a, so require canonical spellings here.
@@ -318,8 +358,8 @@ public def prepare (source : String) (maxDepth : Nat := 64) : Except Diagnostic 
   let parsed ← (Surface.Parser.parseModule source).mapError .parse
   let (projected, plans) ← project parsed
   if plans.any (fun plan => match plan.kind with
-      | .theoremDecl proof => proof.level.isSome
-      | .assumption => false) then
+      | .theoremDecl (.step ..) => true
+      | _ => false) then
     checkLevelSpellings source
   let registry ← (Resolution.resolveWith .levelSyntax
     [(parsed.name, .parsed projected [])] parsed.name).mapError .resolution
@@ -340,14 +380,9 @@ public def prepare (source : String) (maxDepth : Nat := 64) : Except Diagnostic 
       | .theoremDecl proof =>
         let hypotheses ← plan.hypotheses.mapM fun (index, label) => do
           return ⟨label, ← lower registry levels maxDepth index⟩
-        let scopeLeaf := resolveLeaf plan.unit plan.name hypotheses known proof.level
-        let mut steps : List FormulaStep := []
-        for step in proof.steps do
-          let goal ← lower registry levels maxDepth step.goal
-          let leaf ← scopeLeaf steps step.leaf
-          steps := ⟨step.label, goal, leaf⟩ :: steps
-        let qed ← scopeLeaf steps proof.qed
-        theorems := ⟨plan.unit, plan.name, hypotheses, goal, qed, steps.reverse⟩ :: theorems
+        let proof ← resolveProof (lower registry levels maxDepth)
+          (resolveLeaf plan.unit plan.name hypotheses known) [] proof
+        theorems := ⟨plan.unit, plan.name, hypotheses, goal, proof⟩ :: theorems
         pure (.theoremDecl plan.unit)
     if let some name := plan.name then
       known := (name, fact) :: known
@@ -373,7 +408,7 @@ private def matchTerm (left right : Term noPrimitives) : Option (PLift (left = r
   | _, _ => none
 
 private abbrev CertifiedStep (obligation : Obligation) :=
-  Ident × ((goal : Proposition) × ExactCertificate (obligation.withGoal goal))
+  StepName × ((goal : Proposition) × ExactCertificate (obligation.withGoal goal))
 
 private def Obligation.checkFact (obligation : Obligation)
     (steps : List (CertifiedStep obligation)) :
@@ -387,28 +422,29 @@ private def Obligation.checkFact (obligation : Obligation)
     let ⟨termEq⟩ ← matchTerm premise.proposition.term obligation.goal.term
     return .hypothesis premise inScope termEq
   | .theoremDecl _ => none
-  | .step label => do
-    let some (_, ⟨goal, certificate⟩) := steps.find? (·.1 == label) | none
+  | .step name => do
+    let some (_, ⟨goal, certificate⟩) := steps.find? (·.1 == name) | none
     let ⟨termEq⟩ ← matchTerm goal.term obligation.goal.term
     return .step goal certificate termEq
 
 private def Obligation.checkProof (obligation : Obligation)
     (checkLeaf : (goal : Proposition) → List (CertifiedStep obligation) → List FactRef →
-      Option (ExactCertificate (obligation.withGoal goal))) : Option (ExactCertificate obligation) := do
-  let mut checked := []
-  for step in obligation.proofSteps do
-    let .byFacts _ facts := step.sourceProof | none
-    let certificate ← checkLeaf step.goal checked facts
-    checked := (step.label, ⟨step.goal, certificate⟩) :: checked
-  let .byFacts _ facts := obligation.sourceProof | none
-  checkLeaf obligation.goal checked facts
+      Option (ExactCertificate (obligation.withGoal goal)))
+    (goal : Proposition) (checked : List (CertifiedStep obligation)) :
+    FormulaProof → Option (ExactCertificate (obligation.withGoal goal))
+  | .leaf (.byFacts _ facts) => checkLeaf goal checked facts
+  | .leaf _ => none
+  | .step name asserted proof rest => do
+    let certificate ← obligation.checkProof checkLeaf asserted checked proof
+    -- A child returns evidence for its assertion, and its local steps go out of scope.
+    obligation.checkProof checkLeaf goal ((name, ⟨asserted, certificate⟩) :: checked) rest
 
 /-- Check exact single citations of module assumptions, local hypotheses and
-earlier certified steps in the same proof. -/
+earlier certified steps visible in the current proof block. -/
 public def Obligation.checkExact (obligation : Obligation) : Option (ExactCertificate obligation) :=
-  obligation.checkProof fun goal steps facts => match facts with
+  obligation.checkProof (fun goal steps facts => match facts with
     | [fact] => (obligation.withGoal goal).checkFact steps fact
-    | _ => none
+    | _ => none) obligation.goal [] obligation.proof
 
 private theorem Context.assumptions_mono (context : Context) {earlier current : TheoremStatement}
     (before : earlier.unit < current.unit) :
@@ -475,7 +511,7 @@ public def Context.checkExact (context : Context) :
   let mut checked : List (CheckedTheorem context) := []
   for statement in context.statements do
     let obligation := context.obligation statement
-    let certificate := obligation.checkProof fun goal steps facts => by
+    let checkLeaf := fun goal steps facts => by
       let target := { statement with goal }
       change Option (ExactCertificate (context.obligation target))
       exact match facts with
@@ -484,6 +520,7 @@ public def Context.checkExact (context : Context) :
         | [fact] => (context.obligation target).checkFact steps fact
         | _ :: _ :: _ => context.checkRule target checked steps facts
         | [] => none
+    let certificate := obligation.checkProof checkLeaf obligation.goal [] obligation.proof
     checked := ⟨statement, certificate⟩ :: checked
   return checked.reverse.map fun ⟨statement, certificate⟩ =>
     ⟨context.obligation statement, certificate⟩

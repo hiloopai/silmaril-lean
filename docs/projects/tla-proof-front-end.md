@@ -1,12 +1,12 @@
-# Constant-level TLA+ proof obligations and sequential proofs
+# Constant-level TLA+ proof obligations and nested formula proofs
 
 `Silmaril.Logic.Temporal.TLA.ProofFrontEnd.Thms` exposes a constant-level
 proof profile for one standalone source module. `prepare` parses source and
 returns its module assumptions and theorem obligations in declaration order.
 Each obligation has a goal, its preceding module assumptions, its own
-`ASSUME … PROVE` hypotheses, and the scoped proof. `proofSteps` lists the
-formula steps before QED, and `sourceProof` records the final leaf, either
-the flat proof or QED.
+`ASSUME … PROVE` hypotheses, and the scoped `FormulaProof`. `proofSteps`
+lists the outermost assertions before QED. Each assertion has its own
+`proof`. `sourceProof` records the flat proof leaf or the leaf after QED.
 [Definitions](../../Silmaril/Logic/Temporal/TLA/ProofFrontEnd/Defs.lean) ·
 [Soundness statement](../../Silmaril/Logic/Temporal/TLA/ProofFrontEnd/Thms.lean)
 
@@ -45,16 +45,25 @@ the flat proof or QED.
   [TLA+ Version 2, §7.6.2](https://lamport.azurewebsites.net/tla/tla2-guide.pdf#page=34) ·
   [TLAPS known and usable facts](https://proofs.tlapl.us/doc/web/content/Documentation/Tutorial/Hierarchical_proofs.html) ·
   [TLAPS prover tactics](https://proofs.tlapl.us/doc/web/content/Documentation/Tutorial/Tactics.html)
-- A hierarchical proof has one level with one or more named formula
-  assertions and a closing `QED`. Assertions use numeric headers such as
-  `<1>a.`. QED may carry a fresh numeric label or be anonymous. A citation
-  such as `<1>a` names a strictly earlier assertion in that same proof. Step
-  citations have an explicit numeric level, with canonical decimal spelling
-  for both headers and references and levels below SANY's integer limit
-  of `2^31`. The profile excludes nested proofs,
-  unnamed assertions, non-formula steps, and step references inside formula
-  expressions. Step goals lower in the same constant-level profile as the
-  theorem, using module names from before the theorem's declaration.
+- Each proof block contains one or more named formula assertions and ends in
+  `QED` with a leaf proof. An assertion can itself have a proof block. The
+  surface parser allows up to 99 blocks followed by a leaf on a path.
+  Assertions use explicit
+  numeric headers such as `<1>a.`. A child block's level must exceed its
+  parent's. QED may carry a fresh numeric label or be anonymous.
+  Headers and references use canonical decimal spelling and levels below
+  SANY's integer limit of `2^31`. Unnamed assertions, non-formula steps,
+  blocks attached to QED, and step references inside formula expressions are
+  outside the profile. Step goals lower in the same constant-level profile as
+  the theorem, using module names from before the theorem's declaration.
+- A citation such as `<1>a` names a strictly earlier assertion in its own
+  block or in a still-enclosing block. Opening a subproof inherits the
+  enclosing scope as it stood before the assertion. Closing it makes the
+  assertion available to following steps and QED in the enclosing block.
+  Labels declared in the child go out of scope. Sibling subproofs may reuse
+  the same numeric step names. The current assertion, future assertions and
+  QED labels are excluded from citation scope. Relative step references and
+  `!` selectors on step citations are outside the profile.
   [TLAPS hierarchical proofs](https://proofs.tlapl.us/doc/web/content/Documentation/Tutorial/Hierarchical_proofs.html)
 
 `Obligation.Valid` says that for every valuation in a chosen data
@@ -65,9 +74,9 @@ This is the semantic judgment for the extracted obligation. The source
 checker retains the `ONLY` flag and uses only explicitly listed facts as
 direct evidence for either `BY` or `BY ONLY`. In the reference, preceding
 module assumptions and theorems are known and none are usable by default.
-The expression hypotheses of a named theorem and earlier labelled assertions
+The expression hypotheses of a named theorem and earlier visible assertions
 are known within the proof. This checker uses a labelled assertion only when
-the current leaf cites it and its own leaf has already been certified.
+the current leaf cites it and the assertion's proof has already been certified.
 `BY ONLY` restricts usable facts to the cited facts and known domain
 formulas. This profile has no domain formulas from declarations.
 [*Specifying Systems*, §§17.5.6–17.6](https://lamport.azurewebsites.net/tla/book-21-07-04.pdf#page=352) ·
@@ -78,9 +87,9 @@ formulas. This profile has no domain formulas from declarations.
 
 - **Unresolved.** Preparation records missing proofs, `OMITTED`, `OBVIOUS`
   and well-scoped `BY` or `BY ONLY` leaves. Every assertion and QED must earn
-  a certificate to complete a hierarchical proof. An unresolved assertion
-  blocks certification even if QED leaves it uncited. Rejected parse, scope
-  or unsupported forms produce a diagnostic.
+  a certificate to complete a hierarchical proof, including in subproofs.
+  An unresolved assertion blocks certification even if QED leaves it uncited.
+  Rejected parse, scope or unsupported forms produce a diagnostic.
 - **Exact reuse.** `Obligation.checkExact` checks a single module assumption
   or local hypothesis or a certified earlier step cited by `BY` or `BY ONLY`
   at each leaf. `Context.checkExact` also checks single citations of earlier
@@ -102,8 +111,11 @@ formulas. This profile has no domain formulas from declarations.
   matcher covers rigid declaration identities, numerals, Boolean literals
   and structurally matching equality or disequality. A successful
   `ExactCertificate` carries the Lean equality and the in-scope evidence.
-  `ExactCertificate.sound` gives the semantic judgment in every data
-  interpretation. A failed match, an uncovered premise or a theorem
+  A subproof certifies its assertion in the same denoted context as the
+  enclosing theorem. Its QED supplies the certificate used for later
+  citations of that assertion. `ExactCertificate.sound` gives the semantic
+  judgment in every data interpretation. Both checker entry points expose a
+  `checkExact_sound` theorem. A failed match, an uncovered premise or a theorem
   citation without a certificate leaves the proof unresolved. Multiple
   citations require exactly one conditional rule.
 - **Supplied.** A Lean caller can separately furnish `SuppliedEvidence` for
@@ -126,8 +138,10 @@ THEOREM Applied == E = 2 BY ONLY Rule, First, One
 THEOREM WithLocal == ASSUME K :: D = 1 PROVE E = 2 BY First, WithLocal!K, Rule
 THEOREM BySteps == ASSUME K :: D = 1 PROVE E = 2
 <1>a. C = 0 BY First
-<1>b. D = 1 BY ONLY BySteps!K
-<1> QED BY ONLY Rule, <1>a, <1>b
+<1>b. E = 2
+  <2>a. D = 1 BY ONLY BySteps!K
+  <2> QED BY ONLY Rule, <1>a, <2>a
+<1> QED BY <1>b
 ====
 ```
 
@@ -147,21 +161,26 @@ lake build --wfail +Silmaril.Logic.Temporal.TLA.ProofFrontEnd.Examples
 
 The parsed examples cover exact matching, chained rule applications, both
 leaf forms, missing or mismatched premises, mismatched goals, and uncertified
-or out-of-scope citations. The one-level regressions exercise direct step
-reuse, rule application in a step and in QED, owning-hypothesis citations,
-subsequent theorem reuse, and failures from omitted proofs or uncited facts.
+or out-of-scope citations. The nested regressions exercise three blocks on
+one path, citations to earlier enclosing assertions, reuse of completed
+assertions, rule application, owning-hypothesis citations, and reuse of
+the same numeric name in separate sibling blocks. They check failed
+certification for missing or mismatched QED, an omitted inner step, and
+uncited rule premises under both `BY` and `BY ONLY`.
 The same module proves an example of separately supplied Lean evidence.
 [Regressions](../../Silmaril/Logic/Temporal/TLA/ProofFrontEnd/Examples.lean)
 
-SANY from the v1.7.4 distribution accepted the rule and one-level proof
-fixtures through semantic processing. It rejected forward references to
-module facts or assertions, references to an assertion at the wrong level or
-in another proof, and a padded numeric citation. SANY resolves self-step
-references and parses omitted proofs. This checker requires a strictly
-earlier certified assertion for evidence. SANY also resolves another
-theorem's labelled subexpression as a formula reference. This checker uses
-it as a hypothesis fact only in the owning proof. SANY checks source forms
-and reference resolution. Lean checks certificate validity. The
+SANY v1.7.4 resolves explicit numeric citations across levels to earlier
+enclosing assertions. It accepts reusing a completed parent assertion and
+repeating an inner step name in separate sibling blocks. It rejects forward
+references, wrong-level references, and attempts to cite a fresh private
+label after its block closes, including from a sibling subproof. The
+`<1>parent!<2>inner` and `T!<1>step` spellings are SANY syntax errors.
+SANY also resolves a reference to the assertion being proved, accepts
+subproofs of QED, and supports selectors into labelled expressions. This
+profile confines evidence to completed formula assertions, explicit leaf
+citations and whole owning hypotheses. SANY checks source forms and
+reference resolution. Lean checks certificate validity. The
 `tla2tools.jar` SHA-256 is
 `936a262061c914694dfd669a543be24573c45d5aa0ff20a8b96b23d01e050e88`.
 [SANY distribution](https://github.com/tlaplus/tlaplus/releases/tag/v1.7.4)

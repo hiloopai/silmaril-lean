@@ -3,7 +3,7 @@ module
 import Silmaril.Logic.Temporal.TLA.ProofFrontEnd.Thms
 meta import Silmaril.Logic.Temporal.TLA.ProofFrontEnd.Defs
 
-/-! Parsed regressions for obligation scope, exact fact reuse and sequential proofs. -/
+/-! Parsed regressions for obligation scope, exact fact reuse and nested proofs. -/
 
 namespace Silmaril.Logic.Temporal.TLA.ProofFrontEnd.Examples
 
@@ -171,8 +171,8 @@ THEOREM KnownInQed == E = 2
     (context.theorems[2]?.any fun o =>
       decide (o.proofSteps.map (fun s => (s.label, s.sourceProof)) =
         [("a", .byFacts false [.theoremDecl 3]), ("b", .byFacts true [.hypothesis "K"]),
-         ("c", .byFacts true [.theoremDecl 4, .step "a", .step "b"])]) &&
-      decide (o.sourceProof = .byFacts false [.step "c"]))
+         ("c", .byFacts true [.theoremDecl 4, .step ⟨1, "a"⟩, .step ⟨1, "b"⟩])]) &&
+      decide (o.sourceProof = .byFacts false [.step ⟨1, "c"⟩]))
   | .error _ => false
 
 private def unresolvedHierarchy := source r#"
@@ -207,7 +207,83 @@ THEOREM Uncited == ASSUME H :: C = 0 PROVE TRUE
     decide (context.checkExact.map (·.2.isSome) = [true, false, false, false, false, false, false, false]) &&
     (context.theorems[1]?.any fun o =>
       decide (o.proofSteps.map (·.sourceProof) = [.omitted]) &&
-      decide (o.sourceProof = .byFacts true [.step "a"]))
+      decide (o.sourceProof = .byFacts true [.step ⟨1, "a"⟩]))
+  | .error _ => false
+
+private def nested := source r#"
+CONSTANT C, D, E
+ASSUME Zero == C = 0
+ASSUME One == D = 1
+ASSUME Result == E = 2
+THEOREM Rule == ASSUME C = 0, D = 1 PROVE E = 2 BY ONLY Result
+THEOREM Nested == ASSUME H :: D = 1 PROVE E = 2
+<1>seed. C = 0 BY Zero
+<1>parent. E = 2
+  <2>seed. D = 1 BY Nested!H
+  <2>core. E = 2
+    <4>result. E = 2 BY ONLY Rule, <1>seed, <2>seed
+    <4> QED BY <4>result
+  <2>done. QED BY ONLY <2>core
+<1>later. E = 2
+  <2>seed. E = 2 BY ONLY <1>parent
+  <*> QED BY <2>seed
+<1> QED BY ONLY <1>later
+THEOREM Reuse == E = 2 BY Nested, One
+THEOREM Exact == C = 0
+<1>outer. C = 0
+  <2>inner. C = 0 BY Zero
+  <2> QED BY ONLY <2>inner
+<1>later. C = 0 BY <1>outer
+<1> QED BY <1>later
+"#
+
+#guard match prepare nested with
+  | .ok context =>
+    decide (context.checkExact.map (·.2.isSome) = [true, true, true, true]) &&
+    decide (context.theorems.map (·.checkExact.isSome) = [true, false, false, true]) &&
+    (context.theorems[1]?.any fun o =>
+      o.proofSteps[1]?.any fun parent =>
+        decide (parent.sourceProof = .byFacts true [.step ⟨2, "core"⟩]) &&
+        (parent.proof.steps[1]?.any fun core =>
+          core.proof.steps[0]?.any fun result =>
+            decide (result.sourceProof =
+              .byFacts true [.theoremDecl 4, .step ⟨1, "seed"⟩, .step ⟨2, "seed"⟩])))
+  | .error _ => false
+
+private def unresolvedNested := source r#"
+ASSUME Given == TRUE
+THEOREM Rule == ASSUME TRUE PROVE TRUE BY Given
+THEOREM MissingQed == TRUE
+<1>a. TRUE
+  <2>b. TRUE BY Given
+  <2> QED
+<1> QED BY <1>a
+THEOREM WrongQed == FALSE
+<1>a. FALSE
+  <2>b. TRUE BY Given
+  <2> QED BY <2>b
+<1> QED BY <1>a
+THEOREM UnusedInner == TRUE
+<1>a. TRUE
+  <2>b. TRUE OMITTED
+  <2> QED BY Given
+<1> QED BY Given
+THEOREM Uncited == TRUE
+<1>a. TRUE
+  <2>b. TRUE BY ONLY Given
+  <2> QED BY Rule
+<1> QED BY <1>a
+THEOREM OnlyUncited == TRUE
+<1>a. TRUE
+  <2>b. TRUE BY Given
+  <2> QED BY ONLY Rule
+<1> QED BY <1>a
+THEOREM ReuseFailed == TRUE BY MissingQed
+"#
+
+#guard match prepare unresolvedNested with
+  | .ok context =>
+    decide (context.checkExact.map (·.2.isSome) = [true, false, false, false, false, false, false])
   | .error _ => false
 
 private def rejected (body : String) (test : Diagnostic → Bool) : Bool :=
@@ -325,6 +401,45 @@ THEOREM U == TRUE
 <1> QED BY <1>b
 "# 2 1 "a"
 
+#guard stepOutOfScope r#"
+ASSUME A == TRUE
+THEOREM T == TRUE
+<1>outer. TRUE
+  <2>private. TRUE BY A
+  <2> QED BY <2>private
+<1> QED BY <2>private
+"# 1 2 "private"
+
+#guard stepOutOfScope r#"
+ASSUME A == TRUE
+THEOREM T == TRUE
+<1>outer. TRUE
+  <2>private. TRUE BY A
+  <2> QED BY <2>private
+<1>other. TRUE
+  <2>first. TRUE BY <2>private
+  <2> QED BY <2>first
+<1> QED BY <1>other
+"# 1 2 "private"
+
+private def nestedCitation (citation : String) : String :=
+  "ASSUME A == TRUE\nTHEOREM T == TRUE\n<1>seed. TRUE BY A\n<1>outer. TRUE\n" ++
+  "  <2>first. TRUE BY " ++ citation ++ "\n  <2>second. TRUE BY <2>first\n" ++
+  "  <2> QED BY <2>second\n<1>later. TRUE BY <1>outer\n<1> QED BY <1>later"
+
+#guard stepOutOfScope (nestedCitation "<1>outer") 1 1 "outer"
+#guard stepOutOfScope (nestedCitation "<1>later") 1 1 "later"
+#guard stepOutOfScope (nestedCitation "<2>second") 1 2 "second"
+#guard stepOutOfScope (nestedCitation "<2>seed") 1 2 "seed"
+
+#guard rejected (nestedCitation "<*>first") fun
+  | .unsupportedCitation 1 => true
+  | _ => false
+
+#guard rejected (nestedCitation "<1>seed!1") fun
+  | .unsupportedCitation 1 => true
+  | _ => false
+
 #guard outOfScope "THEOREM T == TRUE\n<1>a. TRUE BY Later\n<1> QED BY <1>a\nASSUME Later == TRUE" 0 "Later"
 
 #guard rejected "ASSUME A == TRUE\nTHEOREM T == TRUE\n<1>a. Later BY A\n<1> QED BY <1>a\nLater == TRUE" fun
@@ -354,6 +469,30 @@ THEOREM T == TRUE
 
 #guard rejected "ASSUME A == TRUE\nTHEOREM T == TRUE\n<1>a. TRUE\n<2> QED BY A\n<1> QED BY <1>a" fun
   | .unsupportedProof 1 => true
+  | _ => false
+
+#guard rejected r#"
+ASSUME A == TRUE
+THEOREM T == TRUE
+<1>a. TRUE
+  <2>b. TRUE BY A
+  <2> QED
+    <3>c. TRUE BY <2>b
+    <3> QED BY <3>c
+<1> QED BY <1>a
+"# fun
+  | .unsupportedProof 1 => true
+  | _ => false
+
+#guard rejected r#"
+ASSUME A == TRUE
+THEOREM T == TRUE
+<1>a. TRUE
+  <2>b. TRUE BY A
+  <2>b. QED BY <2>b
+<1> QED BY <1>a
+"# fun
+  | .duplicateStepLabel 1 2 "b" => true
   | _ => false
 
 #guard rejected "THEOREM T == TRUE\n<1>a. ASSUME NEW x PROVE x = x\n<1> QED BY <1>a" fun
