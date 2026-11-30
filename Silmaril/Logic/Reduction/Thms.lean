@@ -1,5 +1,6 @@
 module
 
+public import Silmaril.Logic.Checker.Defs
 public import Silmaril.Logic.Reduction.Defs
 
 @[expose] public section
@@ -10,6 +11,26 @@ universe u v w
 
 variable {Source : Type u} {Backend : Type v} {Final : Type w}
   {sourceValid : Source → Prop} {backendValid : Backend → Prop} {finalValid : Final → Prop}
+
+/-- A singleton reduction has the converse guarantee when validity goes forward. -/
+theorem complete_ofFunction (emit : Source → Backend)
+    (sound : ∀ p, backendValid (emit p) → sourceValid p)
+    (complete : ∀ p, sourceValid p → backendValid (emit p)) :
+    (ofFunction emit sound).Complete := by
+  intro p hp q hq
+  exact (Set.mem_singleton_iff.mp hq).symm ▸ complete p hp
+
+/-- The converse guarantees compose along the same obligation sets. -/
+theorem Complete.comp {first : SoundReduction sourceValid backendValid}
+    {second : SoundReduction backendValid finalValid}
+    (hf : first.Complete) (hs : second.Complete) : (first.comp second).Complete :=
+  fun p hp r ⟨q, hq, hr⟩ => hs q (hf p hp q hq) r hr
+
+/-- Soundness and its converse give equivalence to validity of all obligations. -/
+theorem valid_iff (reduction : SoundReduction sourceValid backendValid)
+    (complete : reduction.Complete) (p : Source) :
+    sourceValid p ↔ ∀ q ∈ reduction.obligations p, backendValid q :=
+  ⟨complete p, reduction.sound p⟩
 
 /-- An indexed presentation is exact when its range is the obligation set. -/
 theorem all_valid_iff_indexed (reduction : SoundReduction sourceValid backendValid)
@@ -44,5 +65,11 @@ theorem certify (reduction : SoundReduction sourceValid backendValid)
     (check_sound : ∀ {q c}, accepts q c → backendValid q) {p : Source}
     (checked : ∀ q ∈ reduction.obligations p, ∃ c, accepts q c) : sourceValid p :=
   reduction.sound p fun q hq => (checked q hq).elim fun _ hc => check_sound hc
+
+/-- Discharge each obligation with evidence accepted by a Boolean checker. -/
+theorem certifyChecked (reduction : SoundReduction sourceValid backendValid)
+    {Evidence : Backend → Type w} (checker : SoundChecker backendValid Evidence) {p : Source}
+    (checked : ∀ q ∈ reduction.obligations p, ∃ e, checker.check q e = true) : sourceValid p :=
+  reduction.certify checker.sound checked
 
 end Silmaril.Logic.SoundReduction

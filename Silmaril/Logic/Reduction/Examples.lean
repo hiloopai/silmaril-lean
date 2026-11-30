@@ -37,8 +37,8 @@ negative branch fails against the formula that was actually generated. -/
 example : LRAT.check (branch LRAT.fourClauses false) (refutation true) = false := by decide
 
 theorem fourClauses_unsat : LRAT.fourClauses.Unsat := by
-  apply splitOnTwo.certify (accepts := fun F proof => LRAT.check F proof = true)
-    (fun h => LRAT.check_sound h)
+  apply splitOnTwo.certifyChecked (Evidence := fun _ => List LRAT.Step)
+    { check := LRAT.check, sound := LRAT.check_sound }
   rintro _ ⟨b, rfl⟩
   exact ⟨refutation b, by cases b <;> decide⟩
 
