@@ -257,15 +257,28 @@ LF and the same theorem rows in the same order. The wrapper hashes the write-onl
 receipt in its temporary workspace after the checker succeeds. Replay starts at event 1
 with the pinned initial theory on every invocation.
 
-The reconstructed replay checked the first 350 events from the same seed, with 16
-DEFINEs and 334 VERIFYs. It first used induction at event 306 and first checked a
-nonempty termination proof list at event 316. The command digests include the
-original trailing newline.
+The reconstructed replay checked events 1–4,611 under Level 1, consuming 4,610 pinned
+proof files with 1,765,651,318 proof bytes. It accepted 4,189 VERIFYs, 421 DEFINEs
+and one SKOLEM. There were 539 termination appeal roots across 222 proof-bearing
+DEFINEs. The trace reports an induction subappeal in 1,582 events.
+The final context has 437 arities, 477 axioms, 4,185 distinct theorems and 475
+protected runtime entries. The two full runs had identical acceptance traces.
+The 350-event command below is a smaller reproduction from the same seed.
+The ordered pre-switch commands hash to
+`8194002637ee2009d8cbe7f0e1eff3d8d562d0ab1d1a1f21d2d5f2c879e09ea8`.
+The individual command digests include the original trailing newline.
 
 | Event | Command SHA-256 | Proof file and SHA-256 |
 | --- | --- | --- |
 | 306 VERIFY `BOOLEANP-OF-ORD<` | `a6fe63ab9001fdccbe3a90635ded75a87a213c9e59ce29a717de75b4a624c393` | `Proofs/utilities/thm-booleanp-of-ord_lt_.proof` · `2b58405b66b7eed329d598263b08f5039e75c6d5db13767a2c80e18ec456fbe8` |
 | 316 DEFINE `LEN` | `c1a3976d9d854f6a96d1d258527738ed783b7e6fe72ee724862dbdb7c2a68bb3` | `Proofs/utilities/admit-len.proofs` · `f8b83af0292596f952ac1b93ed1fed4aedf5f3e97aba96336461faca66830382` |
+| 3310 SKOLEM `LOGIC.PROVABLE-WITNESS` | `db5efac14f6d497c22d77e22999e2a70601231adf603a6e471f651306fe69314` | — |
+| 4611 VERIFY `INSTALL-NEW-PROOFP-LEVEL2.PROOFP` | `69809fd2e0ca8101e829e83ed44fb0a3aec93e3a886607cbf95adea3631f6c6c` | `Proofs/level2/thm-install-new-proofp-level2.proofp.proof` · `94113ba55a2b4af07445de8c2e53e3f1a2ee082e5a16cb7fa9d0ea4899215448` |
+
+| Final fingerprint | SHA-256 |
+| --- | --- |
+| State | `8b6ccb602d26b59b250fa1397d91b4d2885d71d7c30133c8bcec34ca70ddab87` |
+| Theorems | `abfbceaed03877d51418d6359f6dacd9ce486e121a360bd278e4677b46ee8e66` |
 
 ## Bootstrap coverage
 
@@ -357,6 +370,15 @@ LC_ALL=C /usr/bin/time -v python3 -I tools/milawa/replay.py \
   --kernel /path/to/milawa2.lsp --manifest /path/to/reference.tsv \
   --reconstructed /path/to/books/projects/milawa --through 4611 > pre-switch.log
 ```
+
+| Measured prefix | Wall time | Maximum RSS |
+| --- | ---: | ---: |
+| 350 events | 16.52 s | 1,177,628 KiB |
+| 4,611 events | 1 h 55 min 43 s | 6,330,576 KiB |
+
+The measurements used GNU Time on Debian 13 x86-64 with the pinned Lean nightly
+and a prebuilt checker. The full runs overlapped. Source reconstruction was
+completed before timing.
 
 Use `--kernel`, `--events` and `--manifest` to supply local copies of the pinned inputs.
 The tests cover malformed commands, ordering of termination proofs, protected names and
