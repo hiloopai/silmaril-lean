@@ -20,7 +20,7 @@ namespace Silmaril.Logic.Halting
 
 open CategoryTheory Silmaril.Logic.Institution
 
-universe u v
+universe u v w
 
 /-- Change of problem names in the core halting room. -/
 def corridor {P Q : Type u} (f : P → Q) : room.{u, v} P ⟶ room.{u, v} Q :=
@@ -43,29 +43,35 @@ def institution : Inst.{u + 1, u, u, max u (v + 1), max u (v + 1)} :=
 /-- A family of models, each interpreting the same native problem type. Models may carry
 an evaluation profile or environment. A problem can contain dependent data such as the
 typed arguments of a selected program export. -/
-structure ModelFamily : Type 1 where
-  Problem : Type
+structure ModelFamily : Type (u + 1) where
+  Problem : Type u
   Model : Type
-  computation : Model → Computation Problem
+  computation : Model → Computation.{u, 0} Problem
 
 namespace ModelFamily
 
 /-- Use one specified computation semantics. -/
-def single {P : Type} (C : Computation.{0, 0} P) : ModelFamily :=
+def single {P : Type u} (C : Computation.{u, 0} P) : ModelFamily.{u} :=
   ⟨P, Unit, fun _ => C⟩
 
-variable (F : ModelFamily)
+/-- Lift a problem type to a shared universe while keeping the models and witnesses.
+For example a CSLib machine packages its state type, so its problem type lives
+one universe above the type of lambda terms. -/
+def lift (F : ModelFamily.{u}) : ModelFamily.{max u w} :=
+  ⟨ULift.{w} F.Problem, F.Model, fun M => (F.computation M).reduct ULift.down⟩
+
+variable (F : ModelFamily.{u})
 
 /-- A signature consists of a type of names and a native problem for each name.
 A signature morphism renames problems compatibly with this assignment. -/
 abbrev Signature := Over F.Problem
 
 /-- Assign a native problem to each name of a signature. -/
-def signature {Name : Type} (problem : Name → F.Problem) : F.Signature :=
+def signature {Name : Type u} (problem : Name → F.Problem) : F.Signature :=
   Over.mk (TypeCat.ofHom problem)
 
 /-- At a signature, evaluate named problems in the chosen model. -/
-def room (S : F.Signature) : Room.{0, 0, 0} :=
+def room (S : F.Signature) : Room.{u, 0, 0} :=
   ⟨Sentence S.left, Cat.of (Discrete F.Model),
     fun M φ => φ.Sat ((F.computation M.as).reduct S.hom)⟩
 
@@ -79,7 +85,7 @@ def corridor {S T : F.Signature} (f : S ⟶ T) : F.room S ⟶ F.room T where
         φ.Sat ((F.computation M.as).reduct g)) (Over.w f)))
 
 /-- The institution of a native model family. -/
-def institution : Inst.{1, 0, 0, 0, 0} where
+def institution : Inst.{u + 1, u, u, 0, 0} where
   Sign := F.Signature
   I :=
     { obj := F.room
@@ -92,14 +98,14 @@ end ModelFamily
 /-- A cross-model translation. The reduct interprets every target model as a source model.
 Preservation and reflection of halting are required at every translated problem and model.
 These hypotheses concern finite termination, with no requirement on equality of step counts. -/
-structure Transport (F G : ModelFamily) where
+structure Transport (F G : ModelFamily.{u}) where
   problem : F.Problem → G.Problem
   reduct : G.Model → F.Model
   halts_iff : ∀ M p, (G.computation M).Halts (problem p) ↔ (F.computation (reduct M)).Halts p
 
 namespace Transport
 
-variable {F G K : ModelFamily}
+variable {F G K : ModelFamily.{u}}
 
 /-- Build transport from explicit maps on accepted witnesses in both directions. -/
 def ofWitnesses (f : F.Problem → G.Problem) (r : G.Model → F.Model)
@@ -114,12 +120,16 @@ def ofWitnesses (f : F.Problem → G.Problem) (r : G.Model → F.Model)
       fun ⟨w, hw⟩ => Exists.intro _ (forward M p ⟨w, hw⟩).property⟩
 
 /-- Identity transport. -/
-def id (F : ModelFamily) : Transport F F := ⟨_root_.id, _root_.id, fun _ _ => Iff.rfl⟩
+def id (F : ModelFamily.{u}) : Transport F F := ⟨_root_.id, _root_.id, fun _ _ => Iff.rfl⟩
 
 /-- Problems compose forwards and model reducts compose backwards. -/
 def comp (f : Transport F G) (g : Transport G K) : Transport F K :=
   ⟨g.problem ∘ f.problem, f.reduct ∘ g.reduct,
     fun M p => (g.halts_iff M (f.problem p)).trans (f.halts_iff (g.reduct M) p)⟩
+
+/-- Lift a translation along with its two problem types. -/
+def lift (f : Transport F G) : Transport F.lift.{u, w} G.lift.{u, w} :=
+  ⟨fun p => ⟨f.problem p.down⟩, f.reduct, fun M p => f.halts_iff M p.down⟩
 
 /-- The signature functor postcomposes the assignment of names to native problems. -/
 def signatureFunctor (f : Transport F G) : F.Signature ⥤ G.Signature :=
@@ -147,7 +157,7 @@ def coHom (f : Transport F G) : Inst.CoHom F.institution G.institution where
 end Transport
 
 /-- Model families with witness-backed transport form the base category. -/
-instance : Category ModelFamily where
+instance : Category.{u} ModelFamily.{u} where
   Hom := Transport
   id := Transport.id
   comp := Transport.comp
