@@ -316,4 +316,59 @@ private def discardedPositionalCallEvidence : Bool := Id.run do
 
 #guard discardedPositionalCallEvidence
 
+private def stockObjectEvidence : Bool := Id.run do
+  let construct name := Source.Stmt.assign name (.call (.name "object") [])
+  let source : Source.Module := ⟨[
+    construct "a", .assign "alias" (.name "a"), construct "b",
+    .functionDef "readClass" [] [.return_ (some (.attribute (.name "alias") "__class__"))] [] none,
+    .expression (.call (.name "readClass") [])]⟩
+  let .ok compiled := Run.compile source | return false
+  let space := stockObjectSeed .empty
+  let reached := run space compiled
+  return reached.completion.isOk && reached.heap.next == 2 &&
+    reached.heap.hasStockObject ⟨0⟩ && reached.heap.hasStockObject ⟨1⟩ &&
+    reached.residual.lookupGlobal "a" == some (.stockObject ⟨0⟩) &&
+    reached.residual.lookupGlobal "alias" == some (.stockObject ⟨0⟩) &&
+    reached.residual.lookupGlobal "b" == some (.stockObject ⟨1⟩) &&
+    reached.calls.map (fun call => (call.callee, call.observation.result)) ==
+      [("object", .ok (.stockObject ⟨0⟩)), ("object", .ok (.stockObject ⟨1⟩)), ("readClass", .ok .stockObjectClass)]
+
+#guard stockObjectEvidence
+
+private def linkedEqualityEvidence (placement : SeedPlacement) : Bool := Id.run do
+  let source : Source.Module := ⟨[
+    .functionDef "compare" [] [
+      .assign "a" (.call (.name "object") []),
+      .expression (.call (.name "___assertEqual") [.attribute (.name "a") "__class__", .name "object"])] [] none,
+    .expression (.call (.name "compare") [])]⟩
+  let .ok compiled := Run.compile source | return false
+  let space := stockObjectSeed (legacySeed placement)
+  let reached := run space compiled
+  return reached.completion.isOk && reached.heap.next == 1 && reached.heap.hasStockObject ⟨0⟩ &&
+    reached.residual.builtins == space.builtins &&
+    reached.calls.map (fun call => (call.callee, call.observation.result)) == [("compare", .ok .none)]
+
+#guard linkedEqualityEvidence .builtin
+#guard linkedEqualityEvidence .preamble
+
+private def linkedTypeEvidence (placement : SeedPlacement) : Bool := Id.run do
+  let source : Source.Module := ⟨[
+    .assign "query" (.name "type"),
+    .assign "type" (.integer 0),
+    .functionDef "compare" [] [
+      .assign "a" (.call (.name "object") []),
+      .expression (.call (.name "___assertEqual") [.call (.name "query") [.name "a"], .name "object"])] [] none,
+    .expression (.call (.name "compare") [])]⟩
+  let .ok compiled := Run.compile source | return false
+  let space := stockTypeSeed (stockObjectSeed (legacySeed placement))
+  let reached := run space compiled
+  return reached.completion.isOk && reached.heap.next == 1 && reached.heap.hasStockObject ⟨0⟩ &&
+    reached.residual.lookupGlobal "query" == some .stockTypeClass &&
+    reached.residual.lookupGlobal "type" == some (.int 0) &&
+    reached.residual.builtins == space.builtins &&
+    reached.calls.map (fun call => (call.callee, call.observation.result)) == [("compare", .ok .none)]
+
+#guard linkedTypeEvidence .builtin
+#guard linkedTypeEvidence .preamble
+
 end Silmaril.Languages.Python.Compile.ModuleEntry.Functions.Run.Seeded

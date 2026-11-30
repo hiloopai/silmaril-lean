@@ -48,13 +48,13 @@ theorem completed_map (f : A → B) (round : Round Store A) :
   · rintro ⟨a, ⟨s, t, ⟨label, hstep, hreal⟩, hred⟩, rfl⟩
     exact ⟨s, t, ⟨label, ⟨a, hstep, rfl⟩, hreal⟩, hred⟩
 
-private theorem completed_map_bind {C : Type*} (round : Round Store A)
+theorem completed_map_bind {C : Type*} (round : Round Store A)
     (f : A → B) (k : B → Behavior Store C) :
     (round.map f).completed.bind k = round.completed.bind (fun a => k (f a)) := by
   rw [completed_map, Behavior.mapResult_eq_bind, Behavior.bind_assoc]
   simp only [Function.comp_apply, Behavior.ret_bind]
 
-private def unfoldMachine (m : Machine Store X A) (k : X → Behavior Store A) (x : X) :
+@[expose] def unfoldMachine (m : Machine Store X A) (k : X → Behavior Store A) (x : X) :
     Behavior Store A :=
   match m.inspect x with
   | .inl a => Behavior.ret a
@@ -68,7 +68,7 @@ private theorem finishes_nonempty (h : m.Finishes x trace a) : trace ≠ [] := b
 private theorem finishes_accepts (h : m.Finishes x trace a) : (m.completed x).accepts trace a :=
   Behavior.generate_accepts (finishes_nonempty h) h
 
-private theorem completed_unfold (m : Machine Store X A) (x : X) :
+theorem completed_unfold (m : Machine Store X A) (x : X) :
     m.completed x = unfoldMachine m m.completed x := by
   apply Behavior.ext
   intro trace a
@@ -99,7 +99,7 @@ private theorem completed_unfold (m : Machine Store X A) (x : X) :
       exact (m.completed x).stable (finishes_accepts (.step hs hreal htail))
         ((hleft.append hright).trans hred)
 
-private theorem completed_le (m : Machine Store X A) (k : X → Behavior Store A)
+theorem completed_le (m : Machine Store X A) (k : X → Behavior Store A)
     (h : ∀ x, unfoldMachine m k x ≤ k x) (x : X) : m.completed x ≤ k x := by
   rintro trace a ⟨_, ⟨hne, path⟩, hred⟩
   apply (k x).stable _ hred

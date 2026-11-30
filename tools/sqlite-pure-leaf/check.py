@@ -162,6 +162,14 @@ def render_register_op(op):
             return f".{tag} {enum(src, GPRS)} {n}"
         case ["selectGe32", dst, src]:
             return f".selectGe32 {enum(dst, WRITE_REGS)} {enum(src, GPRS)}"
+        case ["moveRax64", n] if uint(n, 64):
+            return f".moveRax64 {n}"
+        case ["cmpReg64", left, right]:
+            return f".cmpReg64 {enum(left, GPRS)} {enum(right, GPRS)}"
+        case ["setAeAl"]:
+            return ".setAeAl"
+        case ["zeroExtendAl"]:
+            return ".zeroExtendAl"
         case _:
             raise ValueError("invalid register operation")
 

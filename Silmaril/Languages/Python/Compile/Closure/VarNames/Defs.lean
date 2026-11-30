@@ -25,6 +25,7 @@ def readSlots? {layout : Layout} : Body.Expr layout → Option (List (Fin layout
 
 def valueSlots? {layout : Layout} : Body.Expr layout → Option (List (Fin layout.locals))
   | .integer _ | .none => some []
+  | .readStockClass receiver => readSlots? receiver
   | value => readSlots? value
 
 /-- Collect fast-local indices in emission order within one checked block.

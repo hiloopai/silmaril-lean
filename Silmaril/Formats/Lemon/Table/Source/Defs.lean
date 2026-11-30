@@ -102,30 +102,37 @@ private def validMappings {α : Type} (mappings : List (String × α)) : Bool :=
   let keys := mappings.map Prod.fst
   keys.eraseDups.length == keys.length
 
-/-- Elaborate the SQLite Lemon source profile into ordered, unexpanded
-productions. A token class resolves at its point of use. Lemon's start
-symbol may have several productions and cannot appear on any RHS. This
-profile excludes the recovery symbol and chained fallbacks. -/
-public def elaborate (source : Lemon.Source) (defines : Configuration) : Except String Grammar := do
-  let mut acc : Elaboration := {}
-  for (id, item) in (selectAll defines true (0, #[]) source.items).2 do
-    match item with
-    | .directive value => acc ← directive defines acc value
-    | .rule rule =>
-      if !isNonterminal rule.lhs.name || (acc.classes.lookup rule.lhs.name).isSome then
-        throw s!"invalid rule LHS {rule.lhs.name}"
-      checkTerminals rule.override.toList
-      let rhs ← rule.rhs.mapM (slot acc.classes)
-      let nonterminals := rhs.filterMap fun
-        | .nonterminal name => some name
-        | _ => none
-      let hasCode := match rule.action with
-        | some (.code _) => true
-        | _ => false
-      acc := { acc with
-        rules := acc.rules.push ⟨id, rule.lhs.name, rhs.toArray, rule.override, hasCode⟩
-        terminals := rule.override.toList ++ rhs.flatMap Slot.terminals ++ acc.terminals
-        seenNonterminals := rule.lhs.name :: nonterminals ++ acc.seenNonterminals }
+private def collectItem (defines : Configuration) (acc : Elaboration) :
+    RuleId × Lemon.Item → Except String Elaboration
+  | (_, .directive value) => directive defines acc value
+  | (id, .rule rule) => do
+    if !isNonterminal rule.lhs.name || (acc.classes.lookup rule.lhs.name).isSome then
+      throw s!"invalid rule LHS {rule.lhs.name}"
+    checkTerminals rule.override.toList
+    let rhs ← rule.rhs.mapM (slot acc.classes)
+    let nonterminals := rhs.filterMap fun
+      | .nonterminal name => some name
+      | _ => none
+    let hasCode := match rule.action with
+      | some (.code _) => true
+      | _ => false
+    return { acc with
+      rules := acc.rules.push ⟨id, rule.lhs.name, rhs.toArray, rule.override, hasCode⟩
+      terminals := rule.override.toList ++ rhs.flatMap Slot.terminals ++ acc.terminals
+      seenNonterminals := rule.lhs.name :: nonterminals ++ acc.seenNonterminals }
+
+private abbrev Collection := Nat × Elaboration
+
+private def collectNode (defines : Configuration) (state : Collection)
+    (node : Guarded Lemon.Item) : Except String Collection := do
+  let (next, items) := select defines true (state.1, #[]) node
+  return (next, ← items.toList.foldlM (collectItem defines) state.2)
+
+private def collect (defines : Configuration) (state : Collection)
+    (nodes : List (Guarded Lemon.Item)) : Except String Collection :=
+  nodes.foldlM (collectNode defines) state
+
+private def prepare (acc : Elaboration) : Except String (String × List String) := do
   unless validMappings acc.priorities do throw "duplicate precedence declaration for a terminal"
   unless validMappings acc.fallback do throw "duplicate fallback for a terminal"
   if acc.fallback.any (fun (_, target) => (acc.fallback.lookup target).isSome) then
@@ -134,16 +141,32 @@ public def elaborate (source : Lemon.Source) (defines : Configuration) : Except 
     | throw "grammar has no start rule"
   let lhs := acc.rules.toList.map (·.lhs) |>.eraseDups
   unless lhs.contains start do throw s!"start symbol {start} has no rules"
-  let rules ← acc.rules.mapM fun rule => do
-    if rule.lhs == "error" then throw "Lemon error recovery is outside the table profile"
-    for item in rule.rhs do
-      if let .nonterminal name := item then
-        if name == "error" then throw "Lemon error recovery is outside the table profile"
-        if name == start then throw s!"start symbol {start} occurs on a RHS"
-        unless lhs.contains name do throw s!"nonterminal {name} has no rules"
-    let inferred := (rule.rhs.toList.flatMap Slot.terminals).find? fun name =>
-      (acc.priorities.lookup name).isSome
-    return { rule with precedenceToken := rule.precedenceToken.or inferred }
-  return ⟨start, rules, acc.terminals.eraseDups.mergeSort, acc.priorities, acc.fallback, acc.wildcard⟩
+  return (start, lhs)
+
+private def finishRule (start : String) (lhs : List String) (priorities : List (String × Priority))
+    (rule : Production) : Except String Production := do
+  if rule.lhs == "error" then throw "Lemon error recovery is outside the table profile"
+  for item in rule.rhs do
+    if let .nonterminal name := item then
+      if name == "error" then throw "Lemon error recovery is outside the table profile"
+      if name == start then throw s!"start symbol {start} occurs on a RHS"
+      unless lhs.contains name do throw s!"nonterminal {name} has no rules"
+  let inferred := (rule.rhs.toList.flatMap Slot.terminals).find? fun name =>
+    (priorities.lookup name).isSome
+  return { rule with precedenceToken := rule.precedenceToken.or inferred }
+
+private def finish (acc : Elaboration) : Except String Grammar := do
+  let (start, lhs) ← prepare acc
+  let rules ← acc.rules.toList.mapM (finishRule start lhs acc.priorities)
+  return ⟨start, rules.toArray, acc.terminals.eraseDups.mergeSort, acc.priorities, acc.fallback,
+    acc.wildcard⟩
+
+/-- Elaborate the SQLite Lemon source profile into ordered, unexpanded
+productions. A token class resolves at its point of use. Lemon's start
+symbol may have several productions and cannot appear on any RHS. This
+profile excludes the recovery symbol and chained fallbacks. -/
+public def elaborate (source : Lemon.Source) (defines : Configuration) : Except String Grammar := do
+  let (_, acc) ← collect defines (0, {}) source.items
+  finish acc
 
 end Silmaril.Formats.Lemon.Table

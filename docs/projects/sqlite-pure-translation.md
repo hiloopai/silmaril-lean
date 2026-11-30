@@ -18,7 +18,9 @@ standalone function object.
 {"base":4096,"entryOffset":0,"abi":"sysv64","relocationOffsets":[],"bytes":[184,1,0,0,0,195]}
 ```
 
-- `base` is the link-time virtual address of the first byte. `entryOffset` is
+- `base` is the link-time virtual address of the first byte, or a section
+  offset for an ET_REL object with the section address supplied as the bias.
+  `entryOffset` is
   relative to that base. The entire suffix from entry through the end of
   `bytes` is the function extent. Supply exactly that extent, including the
   return and excluding padding after it. All numbers are JSON integers.
@@ -84,13 +86,19 @@ constructor tags, operand widths and register bounds before rendering Lean.
 | `and eax, imm8` | `andMask` uses a signed byte mask and sets logical flags |
 | `cmp r32, imm8` | `cmpImm8` sets all modeled CMP flags using a sign-extended immediate |
 | `cmovge r32, r32` | `selectGe32` uses SF and OF and preserves flags |
+| `movabs rax, imm64` | `moveRax64` overwrites RAX and preserves flags |
+| `cmp r64, r64` (opcode `39 /r`) | `cmpReg64` sets all modeled CMP flags |
+| `setae al` | `setAeAl` writes 1 when CF is clear and 0 otherwise, preserving the upper 56 bits and flags |
+| `movzx eax, al` | `zeroExtendAl` writes AL zero-extended through EAX to RAX and preserves flags |
 | `ret` | Ends the program, including a body consisting solely of RET |
 
 Destinations are typed EAX, ECX or EDX. A 32-bit write clears the upper
 half, including when CMOV keeps the old low 32 bits. The checker requires a
-live CMP for CMOVGE. Move, LEA and select preserve the comparison. XOR and
-AND invalidate it for the checker. The proof derives that SF and OF are
-defined at each selection from the checked instruction sequence.
+live CMP for CMOVGE and SETAE. Move, LEA and select preserve the comparison.
+XOR and AND invalidate it for the checker. The proof derives that all
+conditions are defined after a live CMP. The
+[SQLite Julian-day slice](sqlite-datetime-assembly.md) uses the added
+register forms on a retained ET_REL symbol.
 
 ## Runtime premises and observation
 

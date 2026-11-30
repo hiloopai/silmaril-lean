@@ -13,8 +13,9 @@ open Silmaril.X86.Decompile (Region)
 open Silmaril.X86.Link.Abi (Conv)
 
 /-- The function occupies the suffix of the region starting at `entryOffset`.
-The region base is a link-time virtual address. Relocation offsets are
-relative to the region. Symbol identity and file provenance are upstream. -/
+The base is a link-time virtual address or an ET_REL section offset, with
+the section address supplied as the bias. Relocation offsets are relative
+to the region. Symbol identity and file provenance are upstream. -/
 structure FunctionObject where
   region : Region
   entryOffset : Nat
@@ -105,6 +106,10 @@ inductive RegisterOp where
   | cmpImm8 (src : Reg) (imm : BitVec 8)
   | cmp64Imm8 (src : Reg) (imm : BitVec 8)
   | selectGe32 (dst : WriteReg32) (src : Reg)
+  | moveRax64 (value : Word)
+  | cmpReg64 (left right : Reg)
+  | setAeAl
+  | zeroExtendAl
   deriving DecidableEq, Repr
 
 def Op.toRegisterOp : Op → RegisterOp
@@ -132,6 +137,10 @@ def RegisterOp.eval (op : RegisterOp) (s : State) : State :=
     let value : BitVec 32 := if (Ext.Cond.ge.eval s.flags).getD false
       then (s.read src).setWidth 32 else (s.read dst.reg).setWidth 32
     s.write dst.reg (value.setWidth 64)
+  | .moveRax64 value => s.write .rax value
+  | .cmpReg64 left right => { s with flags := Ext.subFlagsN (s.read left) (s.read right) }
+  | .setAeAl => Ext.writeByte s .rax (if (Ext.Cond.ae.eval s.flags).getD false then 1 else 0)
+  | .zeroExtendAl => Ext.Sz.d.write s .rax (((s.read .rax).setWidth 8).setWidth 32)
 
 def evalRegisterOps (ops : List RegisterOp) (s : State) : State :=
   ops.foldl (fun current op => op.eval current) s
@@ -146,6 +155,10 @@ def RegisterOp.instructions : RegisterOp → List Ext.Instr
   | .cmpImm8 src imm => [.aluI8 .d .cmp (.reg src) imm]
   | .cmp64Imm8 src imm => [.aluI8 .q .cmp (.reg src) imm]
   | .selectGe32 dst src => [.cmov .d .ge dst.reg (.reg src)]
+  | .moveRax64 value => [.movabs .rax value]
+  | .cmpReg64 left right => [.alu .q .cmp (.reg left) right]
+  | .setAeAl => [.setcc .ae (.reg .rax)]
+  | .zeroExtendAl => [.movx false .d .b .rax (.reg .rax)]
 
 def Op.instructions (op : Op) : List Ext.Instr :=
   op.toRegisterOp.instructions
@@ -173,15 +186,15 @@ def check (f : FunctionObject) (p : Program) : Bool :=
   | none => false
 
 def RegisterOp.allowed (cmpReady : Bool) : RegisterOp → Bool
-  | .selectGe32 .. => cmpReady
+  | .selectGe32 .. | .setAeAl => cmpReady
   | _ => true
 
 def RegisterOp.cmpAfter (cmpReady : Bool) : RegisterOp → Bool
-  | .cmpImm8 .. | .cmp64Imm8 .. => true
+  | .cmpImm8 .. | .cmp64Imm8 .. | .cmpReg64 .. => true
   | .zero32 .. | .andMask .. => false
   | _ => cmpReady
 
-/-- A live CMP establishes the signed condition even if entry flags were
+/-- A live CMP establishes the conditions even if entry flags were
 undefined. Every decoded instruction is consumed up to the unique near RET. -/
 inductive RegisterRelates : Bool → List Ext.Instr → List RegisterOp → Prop where
   | ret {ready} : RegisterRelates ready [.ret] []

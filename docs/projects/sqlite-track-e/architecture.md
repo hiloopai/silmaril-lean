@@ -9,6 +9,8 @@ interfaces. The [coverage inventory](coverage-v1.md) records what the
 implemented contracts check and where they stop. The [replay guide](replay-v1.md)
 records the landed pins and verification commands. The contract map below
 captures the implementation plan at the diagram pin.
+The [object graph handoff](object-graph-handoff.md) maps the selected native
+objects, named reads, and published handles to this diagram.
 
 ## Upstream pin
 

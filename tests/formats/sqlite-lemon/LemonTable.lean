@@ -4,6 +4,7 @@ import Silmaril.Formats.Lemon.Table.Construction.Defs
 import Silmaril.Formats.Lemon.Table.Runtime.Normalize.Defs
 import Std.Data.HashMap
 import LemonPush
+import Silmaril.Formats.Sqlite.Sql.Transactions.Lemon.Pinned.Defs
 
 open Silmaril.Formats.Lemon (Associativity Configuration Source)
 open Silmaril.Formats.Lemon.Table
@@ -230,6 +231,8 @@ private def naturals (name line : String) : IO (Array Nat) := do
   require (values.all (· ≥ 0)) s!"negative integer in {name}"
   return values.map Int.toNat
 
+open Silmaril.Formats.Sqlite.Sql.Transactions.Lemon
+
 private def comparePacked (label : String) (logical : Automaton)
     (native : Array String) (data : Array String) (trace : Option (Array String) := none) : IO Unit := do
   let isIdentity := fun (line : String) =>
@@ -317,8 +320,15 @@ private def comparePacked (label : String) (logical : Automaton)
   let pending ← naturals "pending-actions" data[10 + retained * 2]!
   require (pending == (List.range ruleCount).toArray.map (· + firstReduce) &&
     data.size == 11 + retained * 2) s!"{label}: pending reduction or output length differs"
+  let pushTable := runtime.forPush logical.grammar
+  if label == "sqlite-default" || label == "sqlite-extended" then
+    require (Pinned.agreesWith pushTable)
+      s!"{label}: pinned transaction table footprint differs"
+    require (Certificate.sameFeeds Pinned.table pushTable.queries Pinned.frontier)
+      s!"{label}: transaction frontier reports differ from the full source-derived table"
+    IO.println s!"{label}: transaction footprint and all {Pinned.frontier.length * (Token.alphabet.length + 1)} frontier pushes match"
   if let some lines := trace then
-    comparePush label (runtime.forPush logical.grammar) symbols lines
+    comparePush label pushTable symbols lines
   let auto := runtime.autoReduce.filter Option.isSome
   IO.println s!"{label}: packed {retained} retained states, {stateCount - retained} elided ({auto.size} auto-reduce), {retained * terminalCount} terminal decisions, {gotoHits}/{retained * (symbols.size - terminalCount)} goto hits, {explicitErrors} explicit errors"
 

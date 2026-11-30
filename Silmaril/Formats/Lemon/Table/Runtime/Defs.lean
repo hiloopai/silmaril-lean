@@ -62,15 +62,22 @@ def Tables.direct (table : Tables) (state : Nat) (key : Key) : Option Decision :
   let code ← table.codes[key]?
   row.direct[code]?.join
 
-def Tables.terminal (table : Tables) (control : Control) (input : Lookahead) : Option Decision :=
+/-- Terminal lookup shared by normalized tables and finite table views. -/
+def terminalLookup (known : Lookahead → Bool) (rowDefault : Nat → Option Decision)
+    (direct : Nat → Lookahead → Option Decision) (fallback : List (String × String))
+    (wildcard : Option String) (control : Control) (input : Lookahead) : Option Decision :=
   match control with
   | .pending rule => some (.reduce rule)
   | .state id =>
-    if table.codes.contains (.terminal input) then do
-      let row ← table.rows[id]?.join
-      return effectiveLookup (fun token => table.direct id (.terminal token))
-        table.fallback table.wildcard row.default input
+    if known input then do
+      let otherwise ← rowDefault id
+      return effectiveLookup (direct id) fallback wildcard otherwise input
     else none
+
+def Tables.terminal (table : Tables) : Control → Lookahead → Option Decision :=
+  terminalLookup (fun input => table.codes.contains (.terminal input))
+    (fun state => table.rows[state]?.join.map Row.default)
+    (fun state input => table.direct state (.terminal input)) table.fallback table.wildcard
 
 /-- Outside the goto domain a parser without an error symbol has no
 specified C result. In particular, a goto miss does not consult the default. -/

@@ -44,6 +44,10 @@ private def lowerRegisters : Instr → Option RegisterOp
     if dst = src then (writeReg dst).map .zero32 else none
   | .aluI8 .d .cmp (.reg src) imm => some (.cmpImm8 src imm)
   | .cmov .d .ge dst (.reg src) => (writeReg dst).map (.selectGe32 · src)
+  | .movabs .rax value => some (.moveRax64 value)
+  | .alu .q .cmp (.reg left) right => some (.cmpReg64 left right)
+  | .setcc .ae (.reg .rax) => some .setAeAl
+  | .movx false .d .b .rax (.reg .rax) => some .zeroExtendAl
   | i => (lowerOp i).map Op.toRegisterOp
 
 private def proposeOps {α : Type} (lower : Instr → Option α) (offset : Nat) :
@@ -85,6 +89,10 @@ private def encodeRegisterOp : RegisterOp → Json
   | .cmpImm8 src imm => .arr #[.str "cmpImm8", encodeReg src, toJson imm.toNat]
   | .cmp64Imm8 src imm => .arr #[.str "cmp64Imm8", encodeReg src, toJson imm.toNat]
   | .selectGe32 dst src => .arr #[.str "selectGe32", encodeReg dst.reg, encodeReg src]
+  | .moveRax64 value => .arr #[.str "moveRax64", toJson value.toNat]
+  | .cmpReg64 left right => .arr #[.str "cmpReg64", encodeReg left, encodeReg right]
+  | .setAeAl => .arr #[.str "setAeAl"]
+  | .zeroExtendAl => .arr #[.str "zeroExtendAl"]
 
 private def relativeTarget (next : Nat) (disp : BitVec 8) : Except String Nat :=
   let target := (next : Int) + disp.toInt

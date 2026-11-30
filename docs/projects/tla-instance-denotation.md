@@ -73,11 +73,32 @@ The pinned `MemoryHost.LM!Spec` lowers the original `InternalMemory.ISpec`,
 including initialization and the bracketed next action under all three
 hidden coordinates. The kernel checks a behavior equation for the `IInit`
 slice and a membership equation for the original `MemoryInterface.MReq`.
+It also checks tagged action equations for `Req`, `Do`, `Rsp` and their
+`INext` disjunction. The action comes from the full host lowering, where
+the simultaneous INSTANCE substitutions bind `mem`, `ctl` and `buf` to
+`Memory.Spec`'s hidden coordinates and forward the captured `Send` and
+`Reply`. The `INext` equation takes set-valued `Proc`, `Adr` and `Val` and
+Boolean-valued interface operators as premises. The equations use tagged
+application, update and choice policies on arbitrary endpoint assignments.
+
+The square bracket adds equality of the resolved tuple
+`<<memInt, mem, ctl, buf>>` to the `INext` disjunction. The full behavior
+equation characterizes satisfaction by a witness initialized at time zero and
+taking a bracketed step at every index. The three original flexible binders use
+temporal hiding. Equivalently, the witness's `memInt` trace and the input's
+`memInt` trace have a common stuttering expansion. The reverse direction lifts
+that expansion back to the input's visible valuation.
+
+The pinned `InternalMemory` theorem site supplies the denotation of
+`TypeInvariant`. Initialization, observation stuttering, `Req` and `Rsp`
+establish or preserve that predicate. Completing the invariant proof requires
+tracking the request schema in busy buffer entries for `Do` and proving the
+temporal entailment at the original statement site.
 Parsed controls check same-spelled binders, a union that reads both the
 caller coordinate and a primed captured replacement, and rejection of
 universal hiding and bare actions.
 [Pinned boundary](tla-named-functions.md#whole-module-limits) ·
-[Behavior equations](../../tests/semantics/tla-temporal-source/InstanceReplay.lean)
+[Behavior and action equations](../../tests/semantics/tla-temporal-source/InstanceReplay.lean)
 
 ## Verification
 
@@ -88,6 +109,7 @@ lake build --wfail +Silmaril.Logic.Temporal.TLA.DataElab.Instances.Examples \
   +Silmaril.Logic.Temporal.TLA.Resolution.Instances.Examples \
   +Silmaril.Logic.Temporal.TLA.DataElab.Examples
 python3 -I tests/semantics/tla-collection-binders/check.py
+python3 -I tests/semantics/tla-temporal-source/check.py
 scripts/check-layout.sh
 ```
 

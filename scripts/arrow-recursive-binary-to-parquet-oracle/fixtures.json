@@ -1,0 +1,90 @@
+{
+  "producer": {
+    "cpython": "3.13.5",
+    "pyarrow": "26.0.1",
+    "thrift": "0.25.0"
+  },
+  "ipc_source_pin": "../arrow-recursive-binary-stream-oracle/fixtures.json#genuine_ipc/nested",
+  "genuine_ipc": {
+    "canonical": {
+      "bytes": 3336,
+      "sha256": "ae2a442c2b3611d380eb2de96e99662165b77f6ef0449df6e07a6d1d9fac3eba"
+    },
+    "schema_only": {
+      "bytes": 616,
+      "sha256": "6a53f0e4f2260bf55db3ebb0baa27ab668d5368280f1be99ca905f48212e1ae5"
+    },
+    "zero_only": {
+      "bytes": 1416,
+      "sha256": "1c04b1d7dd9caa37e71ea6346dbe62ad7231393ab18c8a859231092352869f11"
+    },
+    "compressed": {
+      "bytes": 2056,
+      "sha256": "4584f377f023daec840d39f69dfb9c17ebd1625907570e919fac7b5c64bb8606"
+    },
+    "small": {
+      "bytes": 320,
+      "sha256": "ad057d8f0aa3d1d8ef3c51ef5455107696802ad8aae610640085d095e9a52ab1"
+    }
+  },
+  "authored_ipc": {
+    "late_offset": {
+      "bytes": 3337,
+      "sha256": "938e7d37f5fb8e6481122cdd7a10c34cb57434acbb5a38814375b06fdc98be14"
+    },
+    "late_body": {
+      "bytes": 3327,
+      "sha256": "db033e20268ac1a38314082b9d06175982111a8af15932486d1d7f15c217f09e"
+    },
+    "missing_eos": {
+      "bytes": 3328,
+      "sha256": "7cece737455ac777b0be7a134659fbb7b36ea512f47207a603067d858e9b539d"
+    },
+    "trailing_byte": {
+      "bytes": 3337,
+      "sha256": "4ebb969d4299825d526f4c17edaa96152787bdb1303f20744041a6b304be35b1"
+    },
+    "noncanonical_missing_eos": {
+      "bytes": 3328,
+      "sha256": "a23ca8ae2aeb25606c9aa20c266070fc89e6c18cec861ee1cf9c52c0e934267a"
+    },
+    "eos_without_schema": {
+      "bytes": 8,
+      "sha256": "72a4fa3544e43a836ffcb268ce06ccdbc55d44d5e6b1b1c19216a53ea98301fd"
+    }
+  },
+  "output_parquet": {
+    "canonical": {
+      "bytes": 2319,
+      "sha256": "67e5297e27f9048b351fbc897f7333e03b2784efdda253674bdf45d3fd611b40"
+    },
+    "reverse": {
+      "bytes": 2189,
+      "sha256": "aa32c07475787175dc943d2e12afc1a2d4191f05a9ac8c67c3d71ad2b1f1524c"
+    },
+    "subset": {
+      "bytes": 260,
+      "sha256": "5afc0252cbe1ed79862974c6493bb4b8eae4b0b88dcd7e16db90a2f6cccb5050"
+    },
+    "binary_subset": {
+      "bytes": 381,
+      "sha256": "1850bb826fe7dc5fe6e3c1e38e3afab37d953f49bc50692eeeb5fd571e4131de"
+    },
+    "noncanonical_subset": {
+      "bytes": 260,
+      "sha256": "5afc0252cbe1ed79862974c6493bb4b8eae4b0b88dcd7e16db90a2f6cccb5050"
+    },
+    "schema_only": {
+      "bytes": 208,
+      "sha256": "1918159b69b42f3d691d80ee27df8754d7aac5e342225b38a75d9dd6a30ec64d"
+    },
+    "zero_only": {
+      "bytes": 743,
+      "sha256": "b39473d6c3476d45eea772d9a92189a58f79b299f23e8ea9a3338f84651e5739"
+    },
+    "small": {
+      "bytes": 117,
+      "sha256": "52b4b858f6058d241292fdfdcf5f71177745821cc48bf57f826da781269c7493"
+    }
+  }
+}

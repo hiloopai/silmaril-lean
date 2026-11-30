@@ -43,7 +43,8 @@ def Op.allowed (known : FlagsKnown) : Op → Bool
   | .bitTest64 .. => true
 
 def Op.flagsAfter (known : FlagsKnown) : Op → FlagsKnown
-  | .registers (.cmpImm8 ..) | .registers (.cmp64Imm8 ..) => .comparison
+  | .registers (.cmpImm8 ..) | .registers (.cmp64Imm8 ..) | .registers (.cmpReg64 ..) =>
+    .comparison
   | .registers (.zero32 ..) | .registers (.andMask ..) => .unknown
   | .bitTest64 .. => .carry
   | _ => known

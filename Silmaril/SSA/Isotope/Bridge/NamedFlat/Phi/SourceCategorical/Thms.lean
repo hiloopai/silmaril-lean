@@ -41,15 +41,9 @@ packed program and the square from the φ source then give the
 statements here. Packing is injective on exits, which removes it from
 the comparison at the ordered exits.
 
-## What is not claimed
-
-The arrow is in the weak-tree Kleisli model only. The ranked institution
-of the atom regressions has its models over a signature in `Type`, in
-categories with objects in `Type 1` and morphisms in `Type`; the
-weak-tree model has sorts in `Type (u + 1)` and a category one universe
-higher, so it is not one of those models, and no statement here is
-about them. The arrow is the region denotation that the institution's
-denotation of the entry of a checked table unfolds to.
+The φ statements use `denoteRanked` in the coherent weak-tree Kleisli
+interpretation. The shape and rank hypotheses apply to the elaborated
+graph, and the comparison uses its checked table at entry zero.
 -/
 
 public section
@@ -59,13 +53,15 @@ namespace Silmaril.Isotope.Bridge.NamedFlat.Phi.SourceCategorical
 open Silmaril.Isotope.LambdaSSA.Acyclic
 open Silmaril.Isotope.LambdaSSA.Acyclic.FlatLetCase (Witness)
 open Silmaril.Isotope.LambdaSSA.Acyclic.Positional.Capture.WeakTree
+open Silmaril.Isotope.Institution.Acyclic.Captured (RankedEntry denoteRanked)
 open LambdaSSA (Region FiniteCFG)
 open LambdaSSA.Semantics (Env extend)
 open LambdaSSA.Semantics.Interaction (region)
-open LambdaSSA.Semantics.Interaction.Typed (AtomValues typeModel)
+open LambdaSSA.Semantics.Interaction.Typed (AtomValues ModelTree typeModel)
 open LambdaSSA.Semantics.Interaction.Typed.Ordered
 open Silmaril.Isotope.Semantics (encodeValue)
 open LetIter.Semantics.Categorical (boundLookup)
+open LetIter.ProofRelevant.Semantics.Categorical (typeJ)
 open NamedFlat.Entry.Record (Input)
 open NamedFlat.Phi.SourceReadback (recount)
 
@@ -159,7 +155,9 @@ theorem source_arrow (graph : Phi.Graph V K P.Instr) (table : Phi.Forward.Table 
         (Phi.OrderedExits.run (treeModel M.raw) graph (C.store record ∘ Sum.inl) >>= fun p =>
             pure (treeExitNumber exits p)) =
           exitTree (List.ofFn (external exits exitType))
-            (arrow M (w.checkedTable h (FlatLetCase.Witness.table_check w h ranked)))
+            (denoteRanked (typeJ (m := ModelTree Events)) (rankedModel M)
+              (RankedEntry.ofCheckedTable (w.checkedTable h
+                (FlatLetCase.Witness.table_check w h ranked))))
             (packed β record) :=
   source_arrow_proof graph table exits inputs types exitType C valid isClosed fragment covered
     certificate declared count shaped
@@ -198,7 +196,9 @@ theorem source_arrow_infer (graph : Phi.Graph V K P.Instr) (exits : List (Option
         (Phi.OrderedExits.run (treeModel M.raw) graph (C.store record ∘ Sum.inl) >>= fun p =>
             pure (treeExitNumber exits p)) =
           exitTree (List.ofFn (external exits exitType))
-            (arrow M (w.checkedTable h (FlatLetCase.Witness.table_check w h ranked)))
+            (denoteRanked (typeJ (m := ModelTree Events)) (rankedModel M)
+              (RankedEntry.ofCheckedTable (w.checkedTable h
+                (FlatLetCase.Witness.table_check w h ranked))))
             (packed β record) :=
   source_arrow_infer_proof graph exits inputs arrivals rank types exitType C inScope claims
     acyclic fragment covered certificate declared count shaped

@@ -80,6 +80,9 @@ inductive Value where
   | tupleObject (object : Core.Module.TupleDispatch.Object)
   | dictionary (object : Core.Module.Dictionary.Object)
   | dictionaryData (entries : List Core.Module.Dictionary.Entry)
+  | stockObjectClass
+  | stockTypeClass
+  | stockObject (identity : Core.Closure.CellId)
   | exceptionClass (kind : ExceptionClass)
   | exceptionInstance (value : Core.Closure.ExceptionInstance)
   | helper (descriptor : Helper)
@@ -92,7 +95,8 @@ def Value.scalar? : Value → Option Core.Module.Value
   | .bool value => some (.bool value)
   | .none => some .none
   | .float64 _ | .text _ | .exceptionClass _ | .exceptionInstance _ | .helper _ | .builtin _ | .function _ | .listObject _
-  | .returnedTuple _ | .tupleObject _ | .dictionary _ | .dictionaryData _ => Option.none
+  | .returnedTuple _ | .tupleObject _ | .dictionary _ | .dictionaryData _
+  | .stockObjectClass | .stockTypeClass | .stockObject _ => Option.none
 
 def Value.ofScalar : Core.Module.Value → Value
   | .int value => .int value
@@ -282,6 +286,7 @@ inductive Request (arity : Nat) where
   | assertTuple (nonempty : Bool)
   | assertList (object : Core.Module.ListObject)
   | compare (left right : Int)
+  | compareStockClass
   | compareNumeric (left right : NumericOperand)
   | compareText (left right : Core.Text)
   | compareTuple (left right : List Core.Module.TupleDispatch.Element)
@@ -308,6 +313,7 @@ def Request.decode (callee : Value) (arguments : List Value) : Request arguments
   | .helper .assertTrue, [.returnedTuple items]
   | .helper .assertTrue, [.tupleObject ⟨_, items⟩] => .assertTuple (!items.isEmpty)
   | .helper .assertEqual, [.int left, .int right] => .compare left right
+  | .helper .assertEqual, [.stockObjectClass, .stockObjectClass] => .compareStockClass
   | .helper .assertEqual, [.float64 left, .float64 right] => .compareNumeric (.float64 left) (.float64 right)
   | .helper .assertEqual, [.float64 left, .int right] => .compareNumeric (.float64 left) (.integer right)
   | .helper .assertEqual, [.int left, .float64 right] => .compareNumeric (.integer left) (.float64 right)
@@ -341,7 +347,8 @@ def Request.decode (callee : Value) (arguments : List Value) : Request arguments
   | .builtin .tuple, [.returnedTuple items] => .copyTuple items
   | .builtin .tuple, [.tupleObject object] => .copyTupleObject object
   | .none, _ | .int _, _ | .bool _, _ | .float64 _, _ | .text _, _ | .listObject _, _ | .returnedTuple _, _
-  | .tupleObject _, _ | .exceptionInstance _, _ | .dictionary _, _ | .dictionaryData _, _ => .nonCallable
+  | .tupleObject _, _ | .exceptionInstance _, _ | .dictionary _, _ | .dictionaryData _, _
+  | .stockObject _, _ => .nonCallable
   | _, _ => .unsupported
 
 /-- Invoking an expectation calls the supplied closed callable using the
@@ -357,7 +364,10 @@ def invoke (callee : Value) (arguments : List Value) : Result :=
   | .assertList object =>
     if object.contents.isEmpty then .error (.raised (.assertionError (.listObject object))) else .ok .none
   | .compare left right =>
-    if left = right then .ok .none else .error (.raised (.assertionError (.integerPair left right)))
+    (Core.Closure.assertEqualIntegers left right).map (fun _ => Value.none) |>.mapError
+      (fun _ => .raised (.assertionError (.integerPair left right)))
+  | .compareStockClass =>
+    Core.Closure.assertEqualStockClass.map (fun _ => Value.none) |>.mapError (.raised ∘ .runtime)
   | .compareNumeric left right =>
     if left.equal right then .ok .none else .error (.raised (.assertionError (.numericPair left right)))
   | .compareText left right =>
@@ -401,6 +411,7 @@ inductive Executes : {arity : Nat} → Request arity → Result → Prop where
       Executes (arity := arity) (.compare left right) (.ok .none)
   | unequal {arity : Nat} (left right : Int) (different : left ≠ right) :
       Executes (arity := arity) (.compare left right) (.error (.raised (.assertionError (.integerPair left right))))
+  | equalStockClass {arity : Nat} : Executes (arity := arity) .compareStockClass (.ok .none)
   | equalNumeric {arity : Nat} (left right : NumericOperand) (same : left.equal right = true) :
       Executes (arity := arity) (.compareNumeric left right) (.ok .none)
   | unequalNumeric {arity : Nat} (left right : NumericOperand) (different : left.equal right ≠ true) :

@@ -9,7 +9,7 @@ public section
 namespace Silmaril.Isotope.BrookesLetParIter.Divergence.Regression
 
 open Silmaril.Isotope.BrookesLetParIter.Regression
-  (Γ β readOnceDerivation denote_readOnce writeDerivation)
+  (Γ β readOnceDerivation denote_readOnce writeDerivation denote_write)
 open Silmaril.Isotope.LetIter.ProofRelevant.Semantics
 open Silmaril.Semantics.Brookes
 open Silmaril.Semantics.Brookes.Divergence
@@ -110,10 +110,14 @@ def silentBodyDerivation : Parallel.Derivation Instr Γ (.snoc β word)
     silentBody (coprod word word) :=
   .inr .bv
 
+def silentDerivation :
+    Parallel.Derivation Instr Γ β (.iter rfl (.bv 0) silentBody) word :=
+  .iter .bv silentBodyDerivation
+
 set_option backward.isDefEq.respectTransparency false in
 theorem silent_agrees (input : Nat) :
     (silentLoop input).completed none =
-      LetParIter.denote (ε := Bool) pairing (.iter (h := rfl) (.bv (i := 0)) silentBodyDerivation)
+      LetParIter.denote (ε := Bool) pairing silentDerivation
         PUnit.unit (PUnit.unit, input) := by
   apply completed_denote_iter (A := word) (B := word)
     (.bv (i := 0)) silentBodyDerivation _ _ (Round.pure input) _
@@ -170,7 +174,23 @@ theorem silent_no_return (n : Nat) : (silentLoop n).completed none = ⊥ := by
   rw [diverging]
   exact Behavior.bind_bot _
 
+/-- Equality in the finite model can identify a productive loop and a silent one. -/
+theorem finite_equality_loses_productivity (n : Nat) :
+    LetParIter.denote (ε := Bool) pairing loadingDerivation PUnit.unit (PUnit.unit, n) =
+      LetParIter.denote (ε := Bool) pairing silentDerivation PUnit.unit (PUnit.unit, n) ∧
+    ∃ observed, (loadingLoop n).Productive none (state n none) observed ∧
+      ¬(silentLoop n).Productive none (state n none) observed := by
+  constructor
+  · rw [← loading_agrees, ← silent_agrees, loading_no_return, silent_no_return]
+  · exact ⟨_, loading_productive n, silent_not_productive n _⟩
+
 private def writingBranch := Machine.once (instruction (.store false) (1 : Nat))
+
+set_option backward.isDefEq.respectTransparency false in
+private theorem write_agrees : writingBranch.completed none =
+    LetParIter.denote (ε := Bool) pairing writeDerivation PUnit.unit (PUnit.unit, (1 : Nat)) := by
+  rw [writingBranch, Machine.completed_once, instruction_completed, denote_write]
+
 def parallelLoop : Machine Store (Option (Nat ⊕ Nat) × Option Unit) (Nat × Unit) :=
   (loadingLoop 1).parallel writingBranch
 
@@ -243,18 +263,8 @@ set_option backward.isDefEq.respectTransparency false in
 theorem parallel_agrees :
     parallelLoop.completed (none, none) =
       LetParIter.denote (ε := Bool) pairing (.par loadingDerivation writeDerivation)
-        PUnit.unit (PUnit.unit, (1 : Nat)) := by
-  change _ = id <$> ((LetParIter.denote (ε := Bool) pairing loadingDerivation
-      PUnit.unit (PUnit.unit, (1 : Nat))).parallel
-    (LetParIter.denote (ε := Bool) pairing writeDerivation PUnit.unit (PUnit.unit, (1 : Nat))))
-  rw [parallel_no_pair, ← loading_agrees, loading_no_return, id_map]
-  apply Behavior.ext
-  rintro trace ⟨a, b⟩
-  constructor
-  · exact False.elim
-  · intro h
-    obtain ⟨_, _, _, hleft, _⟩ := Behavior.parallel_accepts_iff.mp h
-    exact hleft
+        PUnit.unit (PUnit.unit, (1 : Nat)) :=
+  completed_denote_par loadingDerivation writeDerivation _ _ _ _ none none (loading_agrees 1) write_agrees
 
 private def returningLoad (_ : Unit) : Round Store (Nat ⊕ Unit) :=
   (instruction (.load true) ()).map Sum.inl
@@ -284,6 +294,21 @@ theorem read_once_returns (n : Nat) :
   refine ⟨[(s, s), (s, s), (s, s)], by simp, ?_, .cons (.cons (.cons (.nil _)))⟩
   exact .step (label := .silent) ⟨(), ⟨rfl, rfl⟩, rfl⟩ rfl
     (.step (label := .visible (s, s)) ⟨.inl n, ⟨n, rfl, rfl⟩, rfl⟩ rfl (.done rfl s))
+
+set_option backward.isDefEq.respectTransparency false in
+/-- The paired load can return the old word before the writer changes it. -/
+theorem returning_parallel_reads_before_write :
+    (((Machine.once (instruction (.store false) (1 : Nat))).parallel readOnceLoop).completed
+      (none, none)).completes before after ((), (0 : Nat)) := by
+  change ((writingBranch.parallel readOnceLoop).completed (none, none)).completes _ _ _
+  have writeCompletes : (writingBranch.completed none).completes before after () := by
+    rw [write_agrees, denote_write]
+    exact (Logic.BrookesSC.Concrete.primitive_completes_iff (W := world)
+      (.store false .scAtomic () (1 : Nat)) _ _ _).mpr rfl
+  rw [Machine.completed_parallel]
+  exact Behavior.parallel_completes_iff.mpr ⟨[(before, after)], [(before, before)],
+    [(before, before), (before, after)], writeCompletes, read_once_returns 0,
+    .right _ (.left _ .nil), .cons (.cons (.nil _))⟩
 
 private abbrev held := state 0 (some false)
 

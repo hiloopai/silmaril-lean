@@ -64,6 +64,50 @@ The proof concerns the repository's typed pure CF fragment with fixed-width bit
 vectors, its executable CFG, and its partial semantics.
 [MLIR ControlFlow dialect](https://mlir.llvm.org/docs/Dialects/ControlFlowDialect/)
 
+## Header Φ readback
+
+Import `Silmaril.SSA.SeaOfNodes.Loop.MLIR.CF.Phi.Thms`
+and use `Bank.Phi.readRows g` to inspect the two header arrivals of
+`Bank.lower g`. The entry index selects the preheader's unconditional
+branch. The backedge index selects the header's true slot. They remain
+distinct occurrences even though both target the header. The false slot
+transfers the result to the separate exit block.
+[Readback API](../../Silmaril/SSA/SeaOfNodes/Loop/MLIR/CF/Phi/Thms.lean)
+
+`rows.view` transposes the typed operands into a `PhiView` table.
+`rows.edge_is_actual` proves that readback recovers the exact CF
+label and ordered operand list in each predecessor's post-body scope.
+`rows.entry_frame` and `rows.backedge_frame` identify the recovered
+packets with the native initial bank and taken feedback bank.
+The view covers the two incoming header edges of this emitter.
+
+The mixed-width fixture reads `(2 : i8, 11 : i16)` at the preheader
+and `(3 : i8, 19 : i16)` after one backedge. The next header test
+exits with `19`.
+[Checked fixture](../../Silmaril/Proofs/SSA/SeaOfNodes/Loop/MLIR/CF/Phi/Regression.lean)
+
+```sh
+lake build --wfail +Silmaril.Proofs.SSA.SeaOfNodes.Loop.MLIR.CF.Phi.Regression
+```
+
+### Executing the recovered columns
+
+Import `Silmaril.SSA.SeaOfNodes.Loop.MLIR.CF.Phi.Execution.Thms`.
+`rows.enter` executes the emitted preheader producers and reads the
+entry column. `rows.headerStep?` evaluates the emitted header producers
+and guard, then reads the feedback column on true or evaluates the
+original CF exit edge on false. Column reads use one predecessor
+environment for all operands.
+
+`rows.run_eq input fuel` proves that `rows.run input fuel` agrees with
+the original emitted CFG at every block budget, including exhaustion.
+The exit block uses its own unit of fuel. `rows.run_backedges` gives
+the native backedge-budget form. In the mixed-width fixture, two
+blocks remain after the taken latch. Passing the entry packet there
+exhausts the budget instead of returning `19`.
+[Execution laws](../../Silmaril/SSA/SeaOfNodes/Loop/MLIR/CF/Phi/Execution/Thms.lean) ·
+[Runnable regression](../../Silmaril/Proofs/SSA/SeaOfNodes/Loop/MLIR/CF/Phi/Regression.lean)
+
 ## Signed i64 operations shared with RTL
 
 The bank emitter maps subtraction to flag-free `arith.subi` and signed

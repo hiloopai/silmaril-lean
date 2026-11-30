@@ -29,6 +29,7 @@ inductive Expr (layout : Core.Closure.Layout) where
   | boolean (value : Bool)
   | read (slot : Slot layout)
   | globalName (name : Name)
+  | readStockClass (receiver : Expr layout)
   /-- Equality against an integer literal in a message-free assertion. -/
   | eqInt (left : Expr layout) (right : Int)
   | add (left right : Expr layout)
@@ -74,6 +75,8 @@ mutual
         (translated : SlotTranslation scope name slot) : ExprTranslation scope (.name name) (.read slot)
     | globalName {name : Name} (access : GlobalRead scope name) :
         ExprTranslation scope (.name name) (.globalName name)
+    | readStockClass {name receiver} (read : ExprTranslation scope (.name name) receiver) :
+        ExprTranslation scope (.attribute (.name name) "__class__") (.readStockClass receiver)
     | add {left right lhs rhs} (leftTranslation : ExprTranslation scope left lhs)
         (rightTranslation : ExprTranslation scope right rhs) :
         ExprTranslation scope (.binary .add left right) (.add lhs rhs)
@@ -131,6 +134,9 @@ mutual
       | ⟨.read slot, evidence⟩ =>
         return ⟨.read slot, by cases evidence with | read translated => exact .read translated⟩
       | ⟨.literal _, evidence⟩ => nomatch evidence
+    | .attribute (.name name) "__class__" => do
+      let receiver ← lowerExprWith scope allowGlobals (.name name)
+      return ⟨.readStockClass receiver.val, .readStockClass receiver.property⟩
     | .binary .add left right => do
       let lhs ← lowerExprWith scope allowGlobals left
       let rhs ← lowerExprWith scope allowGlobals right

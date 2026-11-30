@@ -44,7 +44,7 @@ structure Report (State W Symbol Rule Observation : Type) where
   state : State
   world : W
   events : List (Event Symbol Rule Observation)
-  deriving Repr
+  deriving Repr, DecidableEq
 
 /-- Excludes the implicit sentinel, and visits the live stack from top to bottom. -/
 def Hooks.cleanup (hooks : Hooks C A K S R T V W O) (context : C) (extra : Option A) :

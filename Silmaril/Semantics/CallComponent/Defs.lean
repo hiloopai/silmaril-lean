@@ -69,7 +69,7 @@ structure Entry (Node Site : Type) where
   name : String
   target : Node
   fromSite : Option (Node × Site)
-  deriving Repr
+  deriving DecidableEq, Repr
 
 /-- A required outgoing call (import). An absent target represents the open
 obligation of the source site. It is distinct from any listed target. -/
@@ -77,7 +77,7 @@ structure Import (Node Site : Type) where
   name : String
   fromSite : Node × Site
   target : Option Node
-  deriving Repr
+  deriving DecidableEq, Repr
 
 structure Component (Node Site : Type) where
   members : List Node

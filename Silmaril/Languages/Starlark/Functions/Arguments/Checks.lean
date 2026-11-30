@@ -108,7 +108,13 @@ private def bare : Signature :=
     .error (.duplicateParameter "x") ∧
   Signature.validate { positional := [param "x" (int 1), param "y"] } =
     .error (.requiredAfterDefault "y") ∧
-  Signature.validate { keywordOnly := [param "x"] } = .error .bareStarWithoutOptional
+  Signature.validate { keywordOnly := [param "x"] } = .ok () ∧
+  Signature.validateCore { keywordOnly := [param "x"] } = .error .bareStarWithoutOptional ∧
+  Signature.validateCore { keywordOnly := [param "x"], varargs := some (slot "rest") } = .ok () ∧
+  Signature.validateCore { positional := [param "x"], keywordOnly := [param "x"] } =
+    .error (.duplicateParameter "x") ∧
+  Signature.validateCore { positional := [param "x" (int 1), param "y"], keywordOnly := [param "z"] } =
+    .error (.requiredAfterDefault "y")
 
 private def defaulted : Program := #[⟨
   { positional := [param "xs" (list []), param "stamp" (append "counter" (int 4))] },

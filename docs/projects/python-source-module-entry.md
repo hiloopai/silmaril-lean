@@ -777,6 +777,35 @@ The seeded runner uses the same body executor for a published function
 invoked through its existing selector. The metadata collectors follow
 callee and argument emission order for their checked operand subset.
 
+A supplemental seed can supply the exact stock `object` class. The
+callee is resolved from the live namespace. A zero-argument call allocates
+a fresh witness in the closure heap, and copying the instance retains the
+same reference. For a name receiver in a linked ordinary function,
+`receiver.__class__` reads the current value and returns the stock class
+when the reached heap verifies that reference. This ordinary operand
+also runs through the Finite executor and through the seeded runner's
+existing published-call path. Other receivers are outside this attribute
+profile.
+
+The existing seeded equality helper can be resolved inside a linked
+function. Its projected callable reads from the live module-first
+namespace and uses the ordinary executor's argument preparation.
+The same checked equality rule covers exact integers and the exact stock
+`object` class pair. An integer mismatch retains the ordered pair in the
+assertion payload. The enclosing published call settles its own receipt.
+Fixed seed entries are unchanged.
+
+A linked positional argument can prepare one nested call through a name.
+The outer callee is read before its operands. The nested argument saves
+the inner callee, reads its name operands left to right, and dispatches
+only a checked pure native operation. A supplemental `type` descriptor
+returns the stock `object` class for a live exact instance. The same
+descriptor works under an alias after rebinding. Operand calls needing an
+entered function frame or allocation remain outside this profile.
+With stock `object`, stock `type`, and either pinned equality helper
+placement, the byte-exact `test_object_class.py` prefix through line 5
+completes. Linked inequality on line 8 is the next rejected prefix.
+
 The adjacent keyword discard profile checks a bare call immediately
 after its undecorated function definition. The definition has one required
 positional-or-keyword parameter without an annotation. The call has one

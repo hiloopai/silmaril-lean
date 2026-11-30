@@ -121,6 +121,9 @@ formulas. This profile has no domain formulas from declarations.
 - **Supplied.** A Lean caller can separately furnish `SuppliedEvidence` for
   `Obligation.Valid`. Its proof is scoped to the supplied interpretation and
   does not change the source proof status.
+- **Alethe replay.** The Boolean/equality export proves `Obligation.Valid`
+  by replaying a propositional refutation of the lowered hypotheses and
+  negated goal. [Supported fragment and reproduction](tla-alethe.md)
 
 `Rule` is certified under its own local hypotheses using `Result`.
 `Applied` cites `First` and `One` for the two local premises. `WithLocal`

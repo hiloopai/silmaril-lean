@@ -76,11 +76,9 @@ Both have the same tensor input and output. [Ordered arrow contract][ordered-fre
 `Behavior.interchange_inclusion` checks this direction for finite Brookes
 behaviors with value-dependent continuations. The reverse fails on a closed
 singleton observation by `Behavior.shared_store_interchange_strict`. The
-interchange evidence is for the finite model. The divergence bridge compares
-the finite projection of a single iteration, and its parallel theorem
-requires a finite return from each branch for a pair. An interchange
-comparison on productive and silent observations is outside these checked
-results. [Finite Brookes interchange][finite-interchange]
+interchange evidence is for the finite model. An interchange comparison on
+productive and silent observations remains open.
+[Finite Brookes interchange][finite-interchange]
 
 ## Finite agreement and scope
 
@@ -93,6 +91,23 @@ when the round projections agree with the denotations of its seed and body at
 the supplied environment. The equality covers every complete open word and
 result at that interface, hence also singleton store observations.
 
+`Machine.completed_parallel` proves that the finite projection of scheduled
+parallel agrees with `Behavior.parallel` on the two projections. In a pair
+return, the scheduler emits one terminal identity. The shuffle of branch
+words has one terminal identity per branch. Mumbling combines two copies
+at the joint return, and stuttering inserts the identity of an already
+returned branch when replaying a shuffle. This gives equality of complete
+open words and ordered results for arbitrary branch machines.
+`completed_denote_par` transfers it to `.par` at an exact typing derivation
+when both branch projections agree at the same environment.
+
+`Machine.parallel_assoc_infinite` rebrackets three scheduler controls and
+preserves their full label and store sequences. Productive prefix families
+and silent divergence therefore agree under this scheduler reassociation,
+including runs that starve an enabled branch. The typed `assoc` equation
+also reconstructs the tuple after return. A whole-syntax interpretation
+and a soundness proof for the generated equations remain open.
+
 Round presentations are supplied at the semantic boundary. A body that takes
 several primitive steps per call generally needs richer control than a
 single round.
@@ -100,10 +115,11 @@ single round.
 The [regressions][regression] check a typed load loop with arbitrarily many
 visible reads, a typed pure feedback loop with an empty visible prefix,
 a writer that finishes while the loop reads the new store forever, and
-absence of a paired return in both models for that typed parallel term.
-They also construct a finite path for the existing typed returning-load
-example and prove agreement with its old denotation. A held mutex supplies
-the blocked-acquire case.
+absence of a paired return in both models for that typed parallel term. The
+load loop and the pure feedback loop have equal finite denotations and
+different productive observations. The returning-load example has a paired
+completion where the load sees the old word before the write. A held mutex
+supplies the blocked-acquire case.
 
 ## Checks
 

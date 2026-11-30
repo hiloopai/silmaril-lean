@@ -89,6 +89,9 @@ Keep three categories of evidence distinct:
    - [`Runtime/Memory/Thms.lean`](../../Silmaril/Formats/Lemon/Runtime/Memory/Thms.lean):
      six capacity, inline-slot, raw/live separation, and allocation/free storage
      theorems detailed in [Lemon parser objects and linked ELF](lemon-runtime.md#fixed-depth-runtime-contract).
+   - [`Transactions/Lemon/Pinned/Thms.lean`](../../Silmaril/Formats/Sqlite/Sql/Transactions/Lemon/Pinned/Thms.lean)
+     proves two-way acceptance and exact AST projection for the
+     [transaction token profile](#transaction-token-correspondence).
 
 2. **Executable differential validations** (finite evidence for the pinned
    revision, two SQLite profiles, and four small fixtures):
@@ -122,15 +125,15 @@ Keep three categories of evidence distinct:
    - **General generator/parser correctness:** general proofs of source-reader
      correctness, LALR construction, table normalization, packed-C
      correspondence, and byte-to-machine refinement remain open.
-   - **Independent transaction AST theorem:** `transactionReduction` is a scoped
-     syntax projection checked on finite streams; an equivalence theorem against
-     an independent transaction grammar/parser remains open.
    - **Linked ELF transfer:** connecting the runtime memory contract to a
      compiled `ET_REL` parser object and certified static/dynamic ELF links
      remains future work; see
      [Transferring an ET_REL contract to an executable](lemon-runtime.md#transferring-an-et_rel-contract-to-an-executable).
 
 ## Source and broad CFG
+
+The [pinned source certificate](sqlite-lemon-source.md) checks the full
+ordered active grammar and metadata for both configurations in Lean.
 
 The [Lemon source AST](../../Silmaril/Formats/Lemon/Defs.lean) and
 [Lean reader](../../Silmaril/Formats/Lemon/Reader/Defs.lean) represent a grammar
@@ -238,6 +241,41 @@ explicit alternatives on a declared token class, chained fallbacks, duplicate
 precedence or fallback entries, the start symbol on any RHS, rule-less
 nonterminals on a RHS, cyclic unit-rule gotos, and the special `error`
 nonterminal.
+
+## Transaction token correspondence
+
+The [independent recognizer](../../Silmaril/Formats/Sqlite/Sql/Transactions/Lemon/Language/Defs.lean)
+accepts lists over BEGIN, DEFERRED, IMMEDIATE, EXCLUSIVE, TRANSACTION,
+COMMIT, END, ROLLBACK, ID, STRING and SEMI. A list must contain one or more
+semicolon-terminated commands. A bare semicolon is an empty command. BEGIN
+allows an optional mode, with DEFERRED as the default. BEGIN, COMMIT/END and
+ROLLBACK allow an optional TRANSACTION suffix with an optional name. In the
+name position the alphabet supplies ID, STRING and the six keywords that
+fall back to ID. Each unnamed transaction contributes one
+[transaction AST](../../Silmaril/Formats/Sqlite/Sql/Transactions/Lemon/Defs.lean).
+Named transactions and empty commands contribute no AST.
+
+The [correspondence](../../Silmaril/Formats/Sqlite/Sql/Transactions/Lemon/Pinned/Thms.lean)
+proves two-way acceptance with the exact AST list in source order. It starts
+with an empty stack, stops on the first failed push, and supplies one explicit
+EOF after all token shifts. It covers arbitrary list lengths at a fixed capacity
+of 50 entries, including the sentinel, and at least eight decisions of fuel per
+push. Under these conditions every list produces acceptance or syntax rejection.
+Smaller fuel budgets may exhaust and leave a push unfinished. Savepoints,
+ROLLBACK TO, EXPLAIN, tokens outside the listed alphabet, tokenizer behavior,
+and SQLite execution are outside this contract.
+
+The finite proof checks 190 concrete stack and syntax-phase pairs with every
+token and EOF using a list-backed view of the normalized table. Both the view
+and the full table use the same terminal lookup, push adapter and bounded
+interpreter. The normal regression reconstructs both full tables from the
+SHA-256-checked pin, compares the direct footprint cells and production
+metadata, and compares all 2,280 bounded one-push reports for each profile.
+The kernel checks the correspondence on the view and the theorem that lifts it
+to any full table passing the finite report comparison. The source downloads,
+reader and full-table reconstruction run in the regression. Generated C
+control, growable stacks, semantic C actions and the SQLite driver have
+separate validation boundaries.
 
 ## Bounded push and transaction syntax
 

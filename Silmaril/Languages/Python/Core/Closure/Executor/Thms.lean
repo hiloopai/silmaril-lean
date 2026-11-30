@@ -23,6 +23,13 @@ theorem readCodeNames_iff {table : CodeTable} {fn : Function} {names : List Stri
         definition.codeNames = some ⟨.cpython3135ExecOptimize0, names⟩ :=
   Proofs.Languages.Python.Core.Closure.Executor.readCodeNames_iff
 
+theorem eval_prepared_call {layout : Layout} {globals : GlobalLookup} {heap : Heap} {frame : Frame layout}
+    (callee : NameRead layout) (arguments : List (NameRead layout)) :
+    evalPreparedCall globals heap frame callee arguments =
+      (evalCallIn globals heap frame callee.operand (arguments.map NameRead.operand)).bind
+        (fun (saved, values) => invokePrepared heap saved values) :=
+  Proofs.Languages.Python.Core.Closure.Executor.eval_prepared_call callee arguments
+
 theorem stepIn_iff {table : CodeTable} {globals : GlobalLookup} {source target : State} {label : Option Event} :
     StepIn table globals source label target ↔ advanceIn table globals source = some (label, target) :=
   ⟨Proofs.Languages.Python.Core.Closure.Executor.advance_of_step,

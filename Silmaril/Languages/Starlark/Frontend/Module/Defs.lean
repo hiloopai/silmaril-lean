@@ -64,12 +64,6 @@ private def lowerStmt (span : Span) : SourceStmt → Except Diagnostic Modules.R
   | .branch test yes no =>
     return .branch (← lowerExpr span test) (← lowerStmt span yes) (← lowerStmt span no)
 
-private def lowerParameter (parameter : LocatedParameter) :
-    Except Diagnostic Modules.Resolve.SourceParameter := do
-  let defaultExpr ← parameter.defaultValue.mapM fun value =>
-    Modules.Resolve.CompExpr.plain <$> lowerExpr value.span value.expr
-  return ⟨parameter.name, defaultExpr⟩
-
 private def lowerArgument (argument : LocatedArgument) :
     Except Diagnostic Functions.Lowering.Resolve.SourceExpr := lowerExpr argument.span argument.expr
 
@@ -241,13 +235,22 @@ private def lowerBodyStmt (span : Span) (source : FunctionStmt) : Except Diagnos
 termination_by sizeOf source
 decreasing_by all_goals (simp_all <;> omega)
 
+private def lowerParameter (parameter : LocatedParameter) :
+    Except Diagnostic (Modules.Resolve.SourceParameter × List ApplicationSpans) := do
+  let defaultValue ← parameter.defaultValue.mapM lowerOperand
+  return (⟨parameter.name, defaultValue.map (Modules.Resolve.CompExpr.plain ∘ LoweredOperand.expression)⟩,
+    defaultValue.toList.flatMap LoweredOperand.applications)
+
 private def lowerFunction (fn : LocatedFunction FunctionStmt) :
     Except Diagnostic (Modules.Resolve.Command × List ApplicationSpans) := do
   let positional ← fn.parameters.mapM lowerParameter
   let keywordOnly ← (fn.keywordOnly.map LocatedKeywordOnly.parameters |>.getD []).mapM lowerParameter
+  let varargs := (fn.keywordOnly.bind LocatedKeywordOnly.collector).map LocatedPositionalCollector.name
   let body ← fn.body.mapM fun stmt => lowerBodyStmt stmt.span stmt.stmt
-  return (.define fn.name { positional, keywordOnly } (LoweredBody.sequence body),
-    body.flatMap LoweredBody.applications)
+  return (.define fn.name
+      { positional := positional.map Prod.fst, keywordOnly := keywordOnly.map Prod.fst, varargs }
+      (LoweredBody.sequence body),
+    (positional ++ keywordOnly).flatMap Prod.snd ++ body.flatMap LoweredBody.applications)
 
 private def lowerCommand (source : LocatedFileCommand) :
     Except Diagnostic (Option LocatedCommand) := do

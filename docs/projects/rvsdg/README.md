@@ -6,6 +6,7 @@ model.
 
 ## Semantics and institutions
 
+- [State-threaded action scripts lowered to RVSDG](semantics/rvsdg-action-script.md)
 - [The Cartesian RVSDG equation institution](semantics/rvsdg-categorical-institution.md)
 - [Categorical denotations for RVSDG primitives and γ](semantics/rvsdg-categorical.md)
 - [Equations on checked explicit-token RVSDGs](semantics/rvsdg-explicit-token-institution.md)

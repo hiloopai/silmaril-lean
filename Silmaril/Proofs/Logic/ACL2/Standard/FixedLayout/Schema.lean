@@ -31,6 +31,7 @@ theorem initial_accepts (slot : Slot) : slot.accepts slot.initialObject = true :
   | scalar n => exact integerp_integer n
   | array size n =>
     simp [Slot.accepts, Slot.initialObject, listAll_ofList, spineLength_ofList, integerp_integer]
+  | boolean b => cases b <;> decide
 
 theorem initial_recognized (layout : List Slot) : recognizes layout (initial layout) = true := by
   induction layout with

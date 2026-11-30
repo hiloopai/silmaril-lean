@@ -29,9 +29,12 @@ public meta def auditAxioms : CommandElabM Unit := do
     ``Machine.ObservationsLE.noBehavior_of,
     ``Machine.parallel_steps_iff,
     ``Machine.parallel_finishes,
+    ``Machine.completed_parallel,
+    ``Machine.parallel_assoc_infinite,
     ``instruction_completed,
     ``completed_evalIter,
     ``completed_denote_iter,
+    ``completed_denote_par,
     ``loading_agrees,
     ``loading_productive,
     ``loading_no_return,
@@ -39,11 +42,13 @@ public meta def auditAxioms : CommandElabM Unit := do
     ``silent_diverges,
     ``silent_not_productive,
     ``silent_no_return,
+    ``finite_equality_loses_productivity,
     ``parallel_productive,
     ``parallel_no_pair,
     ``parallel_agrees,
     ``read_once_agrees,
     ``read_once_returns,
+    ``returning_parallel_reads_before_write,
     ``held_acquire_no_behavior]
   let env ← getEnv
   for decl in declarations do

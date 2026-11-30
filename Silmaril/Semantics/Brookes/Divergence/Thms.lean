@@ -4,12 +4,13 @@ public import Silmaril.Semantics.Brookes.Divergence.Defs
 public import Silmaril.Semantics.Brookes.Iteration.Thms
 import Silmaril.Proofs.Semantics.Brookes.Divergence.Finite
 import Silmaril.Proofs.Semantics.Brookes.Divergence.Observation
+import Silmaril.Proofs.Semantics.Brookes.Divergence.Parallel
 
 public section
 
 namespace Silmaril.Semantics.Brookes.Divergence
 
-universe u v w x y
+universe u v w x y z r
 
 variable {Store : Type u} {A : Type v} {B : Type w} {X : Type x} {Y : Type y}
 
@@ -76,5 +77,23 @@ theorem Machine.parallel_finishes {left : Machine Store X A} {right : Machine St
     (h : (left.parallel right).Finishes pair trace a) :
     (∃ l, left.Finishes pair.1 l a.1) ∧ (∃ r, right.Finishes pair.2 r a.2) :=
   Proofs.Semantics.Brookes.Divergence.parallel_finishes h
+
+/-- The finite projection of machine parallel is the closed shuffle of the
+finite projections, including all open words and returned pairs. -/
+theorem Machine.completed_parallel (left : Machine Store X A) (right : Machine Store Y B)
+    (x : X) (y : Y) :
+    (left.parallel right).completed (x, y) = (left.completed x).parallel (right.completed y) :=
+  Proofs.Semantics.Brookes.Divergence.completed_parallel left right x y
+
+/-- Rebracketing scheduler controls preserves exact labels and stores, even
+on infinite schedules that ignore enabled branches. -/
+theorem Machine.parallel_assoc_infinite {Z : Type z} {C : Type r}
+    (left : Machine Store X A) (right : Machine Store Y B) (third : Machine Store Z C)
+    (x : X) (y : Y) (z : Z) (initial : Store) (labels : Nat → Label Store) (stores : Nat → Store) :
+    (∃ run : ((left.parallel right).parallel third).InfiniteRun ((x, y), z) initial,
+      run.label = labels ∧ run.store = stores) ↔
+    (∃ run : (left.parallel (right.parallel third)).InfiniteRun (x, y, z) initial,
+      run.label = labels ∧ run.store = stores) :=
+  Proofs.Semantics.Brookes.Divergence.parallel_assoc_infinite left right third x y z initial labels stores
 
 end Silmaril.Semantics.Brookes.Divergence

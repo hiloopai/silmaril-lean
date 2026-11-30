@@ -82,7 +82,7 @@ deps = ["Prelude", "Semantics", "Numeric", "Formats", "SSA", "GPU"]
 [[region]]
 name = "Science"
 scope = "Units, physical constants and other scientific world models."
-deps = ["Prelude", "Numeric"]
+deps = ["Prelude", "Numeric", "Logic"]
 
 [[region]]
 name = "Elf"

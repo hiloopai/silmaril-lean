@@ -77,20 +77,23 @@ private theorem lea_value (arg : Word) (disp : BitVec 32) :
   rw [BitVec.setWidth_add _ _ (by decide : 32 ≤ 64), low]
 
 @[expose] def CmpReady (known : Bool) (s : State) : Prop :=
-  known = true → (Cond.ge.eval s.flags).isSome = true
+  known = true → ∀ c : Cond, (c.eval s.flags).isSome = true
 
 private theorem eval_cmpReady (op : RegisterOp) (known : Bool) (s : State)
     (ready : CmpReady known s) : CmpReady (op.cmpAfter known) (op.eval s) := by
   cases op with
-  | cmpImm8 | cmp64Imm8 => simp [CmpReady, RegisterOp.cmpAfter, RegisterOp.eval, eval_subFlagsN]
+  | cmpImm8 | cmp64Imm8 | cmpReg64 =>
+    simp [CmpReady, RegisterOp.cmpAfter, RegisterOp.eval, eval_subFlagsN]
   | zero32 | andMask => simp [CmpReady, RegisterOp.cmpAfter]
-  | move32 | copy32 | move64 | leaArg | selectGe32 => exact ready
+  | move32 | copy32 | move64 | leaArg | selectGe32 | moveRax64 | setAeAl | zeroExtendAl =>
+    exact ready
 
 private theorem read_rsp (op : RegisterOp) (s : State) : (op.eval s).read .rsp = s.read .rsp := by
   cases op with
   | move32 dst | copy32 dst | move64 dst | zero32 dst | selectGe32 dst =>
     cases dst <;> simp [RegisterOp.eval, WriteReg32.reg]
-  | leaArg | andMask | cmpImm8 | cmp64Imm8 => simp [RegisterOp.eval]
+  | leaArg | andMask | cmpImm8 | cmp64Imm8 | moveRax64 | cmpReg64 | setAeAl | zeroExtendAl =>
+    simp [RegisterOp.eval, writeByte, Sz.write]
 
 /-- Each registered form implements its IR effect with one register-only
 fallthrough. CMP establishes the flag premise for later selection. -/
@@ -143,12 +146,34 @@ theorem stepOp {i : Instr} {op : RegisterOp} {known : Bool}
     have hi : i = .cmov .d .ge dst.reg (.reg src) := by
       simpa [RegisterOp.instructions] using h
     subst i
-    have defined := ready (show known = true from allowed)
+    have defined := ready (show known = true from allowed) .ge
     refine ⟨by simp, rfl, ?_⟩
     rw [exec_cmov_reg]
     cases hc : Cond.ge.eval m.core.flags with
     | none => simp [hc] at defined
     | some taken => cases taken <;> simp [RegisterOp.eval, hc, Sz.write, Sz.read]
+  | moveRax64 value =>
+    have hi : i = .movabs .rax value := by simpa [RegisterOp.instructions] using h
+    subst i
+    exact ⟨by simp, rfl, exec_movabs ..⟩
+  | cmpReg64 left right =>
+    have hi : i = .alu .q .cmp (.reg left) right := by simpa [RegisterOp.instructions] using h
+    subst i
+    exact ⟨by simp, rfl, exec_cmp_reg ..⟩
+  | setAeAl =>
+    have hi : i = .setcc .ae (.reg .rax) := by simpa [RegisterOp.instructions] using h
+    subst i
+    have defined := ready (show known = true from allowed) .ae
+    refine ⟨by simp, rfl, ?_⟩
+    cases hc : Cond.ae.eval m.core.flags with
+    | none => simp [hc] at defined
+    | some taken =>
+      simpa [RegisterOp.eval, hc] using exec_setcc_reg m.core m.memory .ae .rax taken hc
+  | zeroExtendAl =>
+    have hi : i = .movx false .d .b .rax (.reg .rax) := by
+      simpa [RegisterOp.instructions] using h
+    subst i
+    exact ⟨by simp, rfl, exec_movx_reg ..⟩
 
 private def encodings (code : List Instr) : List Byte :=
   (code.map encode).flatten

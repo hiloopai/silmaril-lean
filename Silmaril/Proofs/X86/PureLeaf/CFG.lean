@@ -66,8 +66,10 @@ private theorem op_preserved (op : Op) (s : State) : Preserved s (op.eval s) := 
       cases op with
       | move32 dst | copy32 dst | move64 dst | zero32 dst | selectGe32 dst =>
         cases dst <;> simp [Op.eval, RegisterOp.eval, WriteReg32.reg, ha, hc, hd]
-      | leaArg | andMask => simp [Op.eval, RegisterOp.eval, ha]
-      | cmpImm8 | cmp64Imm8 => rfl
+      | leaArg | andMask | moveRax64 => simp [Op.eval, RegisterOp.eval, ha]
+      | setAeAl | zeroExtendAl =>
+        simp [Op.eval, RegisterOp.eval, Silmaril.X86.Ext.writeByte, Sz.write, ha]
+      | cmpImm8 | cmp64Imm8 | cmpReg64 => rfl
 
 private theorem cover_fits {size start : Nat} {p : Program}
     (h : covers size start p = true) :
@@ -136,7 +138,7 @@ private theorem op_exec {op : Op} {i : Silmaril.X86.Ext9.Instr} {known : FlagsKn
       intro h
       have eq : known = .comparison := beq_iff_eq.mp h
       subst known
-      exact flags .ge
+      exact flags
     obtain ⟨nr, access, step⟩ :=
       Silmaril.Proofs.X86.PureLeaf.stepOp hi allowed ⟨s, mem⟩ ready
     refine ⟨?_, access, step⟩

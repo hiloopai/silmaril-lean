@@ -43,6 +43,8 @@ def readOperations? {layout : Layout} : Body.Expr layout → Option (List Operat
 
 def valueOperations? {layout : Layout} : Body.Expr layout → Option (List Operation)
   | .integer _ | .none => some []
+  | .readStockClass receiver =>
+    (readOperations? receiver).map (· ++ [.attributeRead "__class__"])
   | value => readOperations? value
 
 /-- Follow the lowering order of this straight-line block. The caller

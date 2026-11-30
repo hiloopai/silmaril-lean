@@ -67,6 +67,12 @@ example : checkRegisters (object [0xbb, 1, 0, 0, 0, 0xc3]) [.move32 .eax 1] = fa
 example : checkRegisters { compareSelect with relocationOffsets := [1] } compareOps = false := by
   decide +kernel
 
+-- A matching SETAE cannot consume arbitrary entry flags or flags from a clobbered compare.
+example : checkRegisters (object [0x0f, 0x93, 0xc0, 0xc3]) [.setAeAl] = false := by
+  decide +kernel
+example : checkRegisters (object [0x48, 0x39, 0xf8, 0x31, 0xc9, 0x0f, 0x93, 0xc0, 0xc3])
+    [.cmpReg64 .rax .rdi, .zero32 .ecx, .setAeAl] = false := by decide +kernel
+
 -- A readable slot is a runtime obligation, even when the object checks.
 example (m : MState) (exit : Word)
     (missing : m.memory.readBytes (m.core.read .rsp).toNat 8 = none) : ¬ CallReady m exit := by

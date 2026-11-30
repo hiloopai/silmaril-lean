@@ -478,6 +478,11 @@ globs = ["tests.ssa.LetIterPackingImports.+"]
 name = "LetIterWeakTreeSoundnessTests"
 globs = ["tests.ssa.LetIterWeakTreeSoundness"]
 
+# Check interchange separation, typed derivations, and their axiom audit.
+[[lean_lib]]
+name = "DuoidalTests"
+globs = ["tests.calculi.duoidal.Regression"]
+
 # Check the bounded time-zone models for the Infinite Undo demo.
 [[lean_lib]]
 name = "DateTimeFalsehoodsZoneTests"
@@ -902,7 +907,7 @@ filter = { extension = ["c", "y"] }
 [[input_dir]]
 name = "sqliteLemonTools"
 path = "tools/sqlite-lemon"
-filter = { extension = ["awk", "h", "inc", "json", "sh"] }
+filter = { extension = ["awk", "h", "inc", "json", "py", "sh"] }
 
 [[lean_lib]]
 name = "SqliteLemonPushTests"

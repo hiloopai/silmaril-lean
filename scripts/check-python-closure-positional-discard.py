@@ -177,10 +177,10 @@ def pin_cases(upstream):
         status, _, _ = cpython(prefix + "\ntest_object_class()\n", seed={"object": object, **seed},
                                preamble=global_seed)
         assert status == (None if seed else ("missing", "___assertEqual"))
-    for fixture in (prefix, source):
-        yield fixture, """#guard match compile pythonSource with
+    yield source, """#guard match compile pythonSource with
   | .error (.source (.functionBody .expressionShape)) => true
   | _ => false"""
+    yield prefix, "#guard (compile pythonSource).isOk"
     yield "".join(lines[:3]), "#guard (compile pythonSource).isOk"
 
 
@@ -196,4 +196,4 @@ if __name__ == "__main__":
         source = Path(temporary) / "Fixture.py"
         INTAKE["check_lean_batch"](source, source.with_suffix(".lean"), fixtures + list(pin_cases(args.upstream)),
                                    LEAN, extra_imports=CALL["IMPORTS"])
-    print(json.dumps({"cpython": "3.13.5", "reached_controls": len(fixtures), "pin_cutoff": 4}))
+    print(json.dumps({"cpython": "3.13.5", "reached_controls": len(fixtures), "checked_pin_prefix": 4}))
