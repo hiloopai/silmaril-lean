@@ -96,7 +96,10 @@ from the pending connections.
    each batch ordinal. The IPC adapter rebuilds flat buffers with the checked
    stream writer, with actual output compared against PyArrow.
    [Row filter laws and fixtures](arrow-row-filter.md)
-   A contiguous row slice, take, concat and additional layouts remain open.
+   The contiguous row slice preserves batch ordinals and terminal outcomes,
+   proves agreement with the ordered abstract table, and has a bounded flat
+   V5 IPC adapter checked with PyArrow. [Row slice laws and fixtures](arrow-row-slice.md)
+   Take, concat and additional layouts remain open.
 5. **Next — Parquet timestamp and encoding coverage.** Extend one
    positive profile at a time. A first candidate is required modern INT64
    TIMESTAMP PLAIN with LZ4_RAW through original group reads and IPC, with its
