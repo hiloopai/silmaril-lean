@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check parsed flexible quantification and the intact LiveHourClock."""
+"""Check parsed flexible quantification, LiveHourClock and pinned Memory replay."""
 
 import os
 from pathlib import Path
@@ -20,7 +20,8 @@ def main():
     lake = os.environ.get("LAKE", "lake")
     staging = runpy.run_path(str(HERE.parent / "tla-parser" / "check.py"))
     clock = runpy.run_path(str(HERE.parent / "tla-source-acceptance" / "check.py"))
-    if staging["REVISION"] != REVISION or clock["REVISION"] != REVISION:
+    memory = runpy.run_path(str(HERE.parent / "tla-named-functions" / "check.py"))
+    if any(source["REVISION"] != REVISION for source in (staging, clock, memory)):
         raise RuntimeError("review the temporal source acceptance pins")
     files = {
         path: staging["UPSTREAM"][path]
@@ -31,6 +32,7 @@ def main():
         [
             lake, "build", "--wfail",
             "+Silmaril.Logic.Temporal.TLA.Surface.Parser.Defs",
+            "+Silmaril.Logic.Temporal.TLA.DataElab.Collections.Tagged",
             "+Silmaril.Logic.Temporal.TLA.DataElab.Tagged.Thms",
             "+Silmaril.Logic.Temporal.TLA.DataElab.Temporal.Thms",
             "+Silmaril.Logic.Temporal.TLA.StutterReduction.Thms",
@@ -45,7 +47,7 @@ def main():
         cwd=ROOT,
         check=True,
     )
-    with tempfile.TemporaryDirectory(prefix="silmaril-live-hour-clock-") as temporary:
+    with tempfile.TemporaryDirectory(prefix="silmaril-tla-temporal-") as temporary:
         for path, digest in files.items():
             staging["download"](
                 f"{staging['RAW']}/{path}", Path(temporary) / Path(path).name, digest
@@ -55,6 +57,14 @@ def main():
              str(HERE / "LiveHourClock.lean")],
             cwd=ROOT,
             env={**os.environ, "SILMARIL_TLA_LIVE_CLOCK_FIXTURES": temporary},
+            check=True,
+        )
+        memory["stage_memory_sources"](staging, Path(temporary))
+        subprocess.run(
+            [lake, "env", "lean", "-DautoImplicit=false", "-DwarningAsError=true",
+             str(HERE / "InstanceReplay.lean")],
+            cwd=ROOT,
+            env={**os.environ, "SILMARIL_TLA_MEMORY_FIXTURES": temporary},
             check=True,
         )
 

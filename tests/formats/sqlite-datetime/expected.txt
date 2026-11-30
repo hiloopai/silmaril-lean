@@ -1,0 +1,83 @@
+sqlite=3.54.1 source=2026-10-16 14:45:20 555e07ef33f69a0957d24d8e555b702464a131d6f1607f4c3c1e4551e8e6ca76
+SELECT date('2024-02-29'),date('2023-02-31'),date('2023-02-31','subsec'),date('2023-02-31','floor'),date('2023-02-31','ceiling');
+  TEXT:"2024-02-29" | TEXT:"2023-03-03" | TEXT:"2023-02-31" | TEXT:"2023-02-28" | TEXT:"2023-03-03"
+SELECT datetime('2013-10-07T04:23:19.120-04:00','subsec'),datetime('2013-10-07TT 04:23z'),datetime('2013-10-07t04:23z'),datetime('12:34:56.1236','subsec'),datetime('12:34:59.9999','subsec');
+  TEXT:"2013-10-07 08:23:19.120" | TEXT:"2013-10-07 04:23:00" | NULL | TEXT:"2000-01-01 12:34:56.124" | TEXT:"2000-01-01 12:34:59.999"
+SELECT datetime('24:00:00'),datetime('24:00:00.001'),datetime('24:01'),datetime('2024-12-31 24:00'),datetime('9999-12-31 24:00'),time('24:00:00'),datetime('2024-01-01','+24:00'),datetime('-0001-12-31 24:00');
+  TEXT:"2000-01-02 00:00:00" | NULL | NULL | TEXT:"2025-01-01 00:00:00" | NULL | TEXT:"00:00:00" | TEXT:"2024-01-01 00:00:00" | TEXT:"-0002-01-01 00:00:00"
+SELECT datetime(0),datetime(-0.0),datetime(-1),datetime(-1,'unixepoch'),datetime(5373484.5),datetime(5373484.499999999),datetime(1e999,'auto'),datetime(5373484.5,'auto'),date('0000-01-01'),date('-4713-11-24');
+  TEXT:"-4713-11-24 12:00:00" | TEXT:"-4713-11-24 12:00:00" | NULL | TEXT:"1969-12-31 23:59:59" | NULL | NULL | NULL | TEXT:"1970-03-04 04:38:04" | TEXT:"0000-01-01" | NULL
+SELECT datetime(' 2.4405875e6 '),datetime(x'323434303538372e35'),date('2000-01-01'||char(0)||'x'),date(NULL),date('2000-01-01',NULL),date('2000-01-01',1),date('2000-01-01',x'666c6f6f72');
+  TEXT:"1970-01-01 00:00:00" | TEXT:"1970-01-01 00:00:00" | TEXT:"2000-01-01" | NULL | NULL | NULL | TEXT:"2000-01-01"
+SELECT typeof(julianday('1970-01-01')),julianday('1970-01-01 00:00:00.001'),strftime('%J','1970-01-01 00:00:00.001'),CAST(strftime('%J','1970-01-01 00:00:00.001') AS REAL),unixepoch('1969-12-31 23:59:59.999'),unixepoch('1969-12-31 23:59:59.999','subsec'),strftime('%s','1969-12-31 23:59:59.999','subsecond');
+  TEXT:"real" | REAL:0x41429ec5c0000019 | TEXT:"2440587.500000012" | REAL:0x41429ec5c000001a | INT:-1 | REAL:0xbf50624dd2f1a9fc | TEXT:"-0.001"
+SELECT datetime(0,'auto'),datetime(0,'unixepoch'),datetime(0,'julianday'),datetime(253402300799.5,'auto'),datetime(253402300799.5,'unixepoch','subsec'),datetime(0,'+0 days','unixepoch'),datetime('2000-01-01','julianday');
+  TEXT:"-4713-11-24 12:00:00" | TEXT:"1970-01-01 00:00:00" | TEXT:"-4713-11-24 12:00:00" | NULL | TEXT:"9999-12-31 23:59:59.500" | NULL | NULL
+SELECT datetime('2024-02-29','+1 year','floor'),datetime('2024-02-29','+1 year'),datetime('2024-01-31','+1.5 months','floor'),datetime('2000-01-01','+0001-02-03 01:02:03.004','subsec'),datetime('2000-01-01','-0001-02-03 01:02:03.004','subsec'),datetime('2000-01-01','-0.0005 seconds','subsec');
+  TEXT:"2025-02-28 00:00:00" | TEXT:"2025-03-01 00:00:00" | TEXT:"2024-03-15 00:00:00" | TEXT:"2001-03-04 01:02:03.004" | TEXT:"1998-10-28 22:57:56.996" | TEXT:"1999-12-31 23:59:59.999"
+SELECT datetime('2024-02-17 12:34','end of month','subsec'),datetime('9999-12-31','end of month','subsec'),datetime('9999-12-31','end of year','subsec'),datetime('2024-02-17 12:34','start of month'),date('2026-07-04','weekday -0'),date('2026-07-04','weekday +0'),date('2026-07-04','weekday 1e-0'),date('2026-07-04','weekday -7'),time('01:02','SUBSECOND');
+  TEXT:"2024-02-29 23:59:59.999" | NULL | TEXT:"9999-12-31 23:59:59.999" | TEXT:"2024-02-01 00:00:00" | TEXT:"2026-06-28" | TEXT:"2026-07-05" | TEXT:"2026-06-29" | NULL | TEXT:"01:02:00.000"
+SELECT strftime('%d|%e|%f|%F|%G|%g|%H|%I|%j|%J|%k|%l|%m|%M|%p|%P|%R|%s|%S|%T|%U|%u|%V|%w|%W|%Y|%%','2021-01-03 03:04:05.678'),strftime('%F','-0001-01-01'),date('-0001-01-01'),strftime('%Q','2000-01-01'),strftime('%','2000-01-01'),strftime(),strftime(123,'2000-01-01'),strftime(x'2559002551','2000-01-01'),strftime(NULL,'2000-01-01');
+  TEXT:"03| 3|05.678|2021-01-03|2020|20|03|03|003|2459217.627843495| 3| 3|01|04|AM|am|03:04|1609643045|05|03:04:05|01|7|53|0|00|2021|%" | TEXT:"-001-01-01" | TEXT:"-0001-01-01" | NULL | NULL | NULL | TEXT:"123" | TEXT:"2000" | NULL
+SELECT timediff('2023-02-15','2023-03-15'),timediff('2023-03-15','2023-04-15'),timediff(2451544.5,2451544.5),timediff(NULL,2451544.5),timediff('9999-12-31 23:59:59.999',0),datetime(0,timediff('9999-12-31 23:59:59.999',0),'subsec');
+  TEXT:"-0000-01-00 00:00:00.000" | TEXT:"-0000-01-00 00:00:00.000" | TEXT:"+0000-00-00 00:00:00.000" | NULL | TEXT:"+14712-01-07 11:59:59.999" | TEXT:"9999-12-31 23:59:59.999"
+SELECT timediff('2000-01-01');
+  prepare error 1: wrong number of arguments to function timediff()
+SELECT timediff('2000-01-01','2000-01-02','subsec');
+  prepare error 1: wrong number of arguments to function timediff()
+scripted xCurrentTimeInt64, repeated within a row and over sqlite3_step calls
+WITH t(x) AS (VALUES(1),(2),(3)) SELECT x,datetime(),unixepoch('now','subsec'),strftime('%s','subsecond'),current_timestamp FROM t;
+  INT:1 | TEXT:"1970-01-01 00:00:01" | REAL:0x3ff1f7ced916872b | TEXT:"1.123" | TEXT:"1970-01-01 00:00:01"
+  INT:2 | TEXT:"1970-01-01 00:00:01" | REAL:0x3ff1f7ced916872b | TEXT:"1.123" | TEXT:"1970-01-01 00:00:01"
+  INT:3 | TEXT:"1970-01-01 00:00:01" | REAL:0x3ff1f7ced916872b | TEXT:"1.123" | TEXT:"1970-01-01 00:00:01"
+  clock calls: 1, legacy calls: 0
+row-dependent clock arguments across sqlite3_step calls
+WITH t(x) AS (VALUES(1),(2),(3)) SELECT x,unixepoch('now'||substr(x,2),'subsec'),strftime('%s','now'||substr(x,2),'subsec') FROM t;
+  INT:1 | REAL:0x4000fbe76c8b4396 | TEXT:"2.123"
+  INT:2 | REAL:0x4008fbe76c8b4396 | TEXT:"3.123"
+  INT:3 | REAL:0x40107df3b645a1cb | TEXT:"4.123"
+  clock calls: 4 (cumulative)
+same prepared statement after sqlite3_reset
+  REAL:0x40147df3b645a1cb
+  REAL:0x40187df3b645a1cb
+first VFS callback fails
+SELECT unixepoch('now','subsec'),unixepoch('now','subsec');
+  NULL | REAL:0x4000fbe76c8b4396
+first VFS callback returns zero
+SELECT unixepoch('now','subsec'),unixepoch('now','subsec');
+  NULL | REAL:0x4000fbe76c8b4396
+SELECT timediff('now','now'),timediff('subsec','now');
+  TEXT:"+0000-00-00 00:00:00.000" | TEXT:"+0000-00-00 00:00:00.000"
+CREATE TABLE pure_check(x CHECK (date(x) IS NOT NULL));
+INSERT INTO pure_check VALUES('now');
+  step error 1: non-deterministic use of date() in a CHECK constraint
+SELECT datetime('2000-10-29 00:10:00','utc'),datetime('2022-02-11 00:15:00','utc');
+    localtime(972778200)
+    localtime(972776400)
+    localtime(972780000)
+    localtime(972776400)
+    localtime(1644538500)
+    localtime(1644540300)
+  TEXT:"2000-10-28 23:40:00" | TEXT:"2022-02-11 00:45:00"
+SELECT datetime('1800-10-29 12:00:00.123','localtime','localtime','subsec'),datetime('3000-10-30 12:00:00','localtime'),datetime('2000-10-29 12:00:00-00:00','utc'),datetime('2000-10-29 12:30:00','subsec','utc');
+    localtime(972820800)
+    localtime(972907200)
+    localtime(972822600)
+    localtime(972820800)
+  TEXT:"1800-10-29 12:30:00.123" | TEXT:"3000-10-30 11:30:00" | TEXT:"2000-10-29 12:00:00" | TEXT:"2000-10-29 12:00:00"
+SELECT datetime('2000-05-29 14:16:00','localtime');
+    localtime(959609760)
+  step error 1: local time unavailable
+SELECT datetime('2000-05-29 14:16:00','utc');
+    localtime(959609760)
+  step error 1: local time unavailable
+SELECT datetime('1969-12-31 23:59:59.999','localtime'),datetime('1970-01-01','localtime'),datetime('2038-01-18 00:00:00','localtime'),datetime('2038-01-18 00:00:00.001','localtime');
+    localtime(1009843199)
+    localtime(0)
+    localtime(2147385600)
+    localtime(1011312000)
+  TEXT:"1970-01-01 00:29:59" | TEXT:"1969-12-31 23:30:00" | TEXT:"2038-01-17 23:30:00" | TEXT:"2038-01-18 00:30:00"
+v1 xCurrentTime fallback, Julian REAL to iJD
+SELECT unixepoch('subsec'),strftime('%s','now','subsec');
+  REAL:0x3ff1f7ced916872b | TEXT:"1.123"
+  legacy calls: 1

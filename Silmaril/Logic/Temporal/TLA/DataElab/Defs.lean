@@ -345,6 +345,17 @@ private def lowerQuant (registry : CheckedRegistry) (visit : Visit signature fra
   let result ← visit inner (site.child .body) body
   return reversed.foldl (fun term (slot, domain) => .quant kind slot domain term) result
 
+private def prepareInstance (registry : CheckedRegistry) (site : Site) (plan : InstancePlan)
+    (member : InstanceMember) (args : List (Local signature fragment))
+    (frame : Context signature fragment) (visit : Visit signature fragment)
+    (invoke : Context signature fragment → GlobalApply signature fragment) :
+    LowerM (Replay.Invocation (Local signature fragment)) :=
+  Replay.prepare registry site plan member args
+    (fun problem => fail problem.site (.instanceReplay problem.kind))
+    (fun formals rhs expr => return .expression (← visit formals rhs expr))
+    (fun formals rhs target => return .expression (← invoke formals rhs target []))
+    (fun rhs target => .instanceOperator rhs target frame)
+
 private def lower (registry : CheckedRegistry) (fragment : Fragment)
     (allowPrime allowInstances : Bool) (fuel : Nat) (frame : Context signature fragment)
     (locals : Context signature fragment) (site : Site) (request : Request signature fragment) :
@@ -360,12 +371,8 @@ private def lower (registry : CheckedRegistry) (fragment : Fragment)
     let global : GlobalApply signature fragment := fun origin binding args => do
       if allowInstances then
         if let some (plan, member) := registry.instanceMemberAt binding.id then
-          let step ← Replay.prepare registry origin plan member args
-            (fun problem => fail problem.site (.instanceReplay problem.kind))
-            (fun formals rhs expr => return .expression (← visit formals rhs expr))
-            (fun formals rhs target =>
-              return .expression (← descend frame formals rhs (.invoke target [])))
-            (fun rhs target => .instanceOperator rhs target frame)
+          let step ← prepareInstance registry origin plan member args frame visit
+            (fun formals rhs target args => descend frame formals rhs (.invoke target args))
           return ← invoke step.frame origin step.home step.arguments
       applyGlobal registry visit origin binding args
     let apply := applyBinding visit global invoke frame locals site

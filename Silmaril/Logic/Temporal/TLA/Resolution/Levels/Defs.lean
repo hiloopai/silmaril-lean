@@ -49,10 +49,18 @@ structure CheckedLevels where
   private mk ::
   expressions : List (Site × LevelTerm)
   operators : List (BindingId × OperatorSummary)
+  private replays : List (List Site × List (Site × LevelTerm))
   deriving Repr
 
 def CheckedLevels.expressionAt (checked : CheckedLevels) (site : Site) : Option LevelTerm :=
   checked.expressions.lookup site
+
+/-- The level at a home site in a particular replay, with the innermost
+INSTANCE site first. An empty path selects the original annotations. -/
+def CheckedLevels.expressionInReplay (checked : CheckedLevels) (path : List Site)
+    (site : Site) : Option LevelTerm :=
+  if path.isEmpty then checked.expressionAt site
+  else (checked.replays.lookup path).bind (·.lookup site)
 
 def CheckedLevels.operatorAt (checked : CheckedLevels) (id : BindingId) : Option OperatorSummary :=
   checked.operators.lookup id
@@ -97,6 +105,7 @@ private structure Analysis where
 private structure CheckerState where
   expressions : List (Site × LevelTerm) := []
   operators : List (BindingId × OperatorSummary) := []
+  replays : List (List Site × List (Site × LevelTerm)) := []
 
 private abbrev CheckM := StateT CheckerState (Except Diagnostic)
 
@@ -312,8 +321,9 @@ private partial def checkExpr (context : Context) (site : Site) (expression : Ex
       pure { result with
         requirements := requirements ++ result.requirements
         pointwise := pointwise && result.pointwise }
-    | .temporalQuant _ _ body => do
-      if context.replaying then failAt site (.unsupported .instanceImplicitBinding)
+    | .temporalQuant kind _ body => do
+      if let .forall := kind then
+        if context.replaying then failAt site (.unsupported .instanceImplicitBinding)
       let bodySite := site.child .body
       let checkedBody ← visit bodySite body
       let result ← addCondition checkedBody bodySite (.nonAction checkedBody.term)
@@ -464,22 +474,27 @@ private def checkInstance (context : Context) (base : OperatorTable) (plan : Ins
     replacementRequirements := replacementRequirements ++ required
     replacements := (id, summary) :: replacements
   -- The replay returns declarations' requirements independently of its summaries.
-  -- Restore the host table and annotations after extracting the new members.
+  -- Keep replay annotations with the instance path and restore the host table.
   let host ← get
+  set { host with replays := [] }
   let nested ←
     try replay plan.target replacements
     catch error => failAt plan.site (.instanceReplay error.site error.kind)
   let declarationRequirements := (replacementRequirements ++ nested).eraseDups
-  let replayed := (← get).operators
+  let replayed ← get
   let members ← plan.members.mapM fun member => do
-    let some home := replayed.lookup member.home | failAt plan.site (.missingSummary member.home)
+    let some home := replayed.operators.lookup member.home | failAt plan.site (.missingSummary member.home)
     let summary : OperatorSummary := {
       home with
       parameters := plan.parameters ++ home.parameters
       requirements := (declarationRequirements ++ home.requirements).eraseDups
     }
     return (member.id, summary)
-  set { host with operators := members ++ host.operators }
+  let here := replayed.expressions.take (replayed.expressions.length - host.expressions.length)
+  let nested := replayed.replays.map fun (path, annotations) => (path ++ [plan.site], annotations)
+  set { host with
+    operators := members ++ host.operators
+    replays := ([plan.site], here) :: nested ++ host.replays }
   -- The declaration itself uses its own formals at their constant baseline.
   -- Carry requirements on enclosing formals back even if no member is used.
   let defaults := plan.parameters.map fun id => (id, LevelTerm.fixed .constant)
@@ -546,7 +561,7 @@ private def checkRegistry (registry : CheckedRegistry) (external : ExternalLevel
         failAt ⟨id, []⟩ (.unsupported .declaration)
       discard <| checkModule registry external (← get).operators [] false id mod mod.selectedUnit
   let (_, state) ← verify.run {}
-  return ⟨state.expressions.reverse, state.operators.reverse⟩
+  return ⟨state.expressions.reverse, state.operators.reverse, state.replays⟩
 
 /-- Check every reachable module and every body in its resolved syntax profile.
 Signature-only operator declarations must have a supplied level signature. -/

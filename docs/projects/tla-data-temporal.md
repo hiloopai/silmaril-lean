@@ -64,9 +64,11 @@ uses that parameter under a flexible binder. The parser accepts ordinary
 unbounded identifiers. The resolver rejects duplicate binders, name
 collisions in the active scope, and uses outside the binder body. A list
 expands to nested single-name binders in source order. Flexible and rigid
-binders may nest in either order wherever the body is admitted. Temporal
-binder lifting through parameterized operators and LET, and flexible
-quantifiers in the separate INSTANCE profile, are outside this slice.
+binders may nest in either order wherever the body is admitted. The INSTANCE
+selector admits flexible existential bodies with scalar
+instance actuals. General modal arguments, flexible universal replay and
+modal LET expansion remain outside the INSTANCE slice.
+[Instance denotation](tla-instance-denotation.md#temporal-formulas)
 [Specifying Systems §§8.8, 16.2.4 and 17.2](https://lamport.azurewebsites.net/tla/book-21-07-04.pdf#page=330) ·
 [Pinned SANY binder syntax and scope](https://github.com/tlaplus/tlaplus/blob/bc1b506bdcad80bb518bf3776a9161c34ff0fc4c/tlatools/org.lamport.tlatools/src/tla2sany/semantic/Generator.java#L3927)
 
@@ -104,8 +106,8 @@ leaves retain their ordinary first-order calls, LET expansion and data
 binders. Lifting modal forms through parameterized calls, LET, value
 constructors or IF is a further slice. Below temporal level, quantifiers
 use the selected data fragment. Tuple patterns in temporal binders are outside
-this source profile. Other boundaries include INSTANCE replay, temporal
-primitives, action composition, guarantees and checking source proofs.
+this source profile. Other boundaries include temporal primitives, action
+composition, guarantees and checking source proofs.
 This is a mathematical semantics with a source admission check.
 There is no general source adequacy or finite model-checking claim.
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check the pinned memory sources and parsed INSTANCE operator substitutions."""
+"""Check the pinned memory sources and parsed INSTANCE substitutions."""
 
 import argparse
 import os
@@ -59,10 +59,17 @@ def stage_operator_cases(directory):
                                                encoding="utf-8")
 
 
+def stage_memory_sources(staging, directory):
+    for name, sha256 in MEMORY.items():
+        source = Path(SOURCE).with_name(f"{name}.tla")
+        staging["download"](f"{staging['RAW']}/{source}", directory / source.name, sha256)
+    (directory / "MemoryHost.tla").write_bytes((HERE / "MemoryHost.tla").read_bytes())
+
+
 def check_sany(staging, work):
     classes = staging["build_sany"](work)
     cases = [(name, expected) for name, _, _, expected in OPERATOR_CASES]
-    cases.extend((name, None) for name in ["Memory", "WriteThroughCache"])
+    cases.extend((name, None) for name in ["Memory", "MemoryHost", "WriteThroughCache"])
     for name, expected in cases:
         result = subprocess.run(
             ["java", "-cp", classes, "tla2sany.SANY", "-error-codes", f"{name}.tla"],
@@ -87,6 +94,7 @@ def main():
         raise RuntimeError("review the vmem bridge after the parser fixture revision changes")
     subprocess.run(
         [lake, "build", "--wfail", "+Silmaril.Logic.Temporal.TLA.Surface.Parser.Defs",
+         "+Silmaril.Logic.Temporal.TLA.Resolution.Instances.Defs",
          "+Silmaril.Logic.Temporal.TLA.DataElab.Assumptions.Defs",
          "+Silmaril.Logic.Temporal.TLA.DataElab.NamedFunctions.Examples",
          "+Silmaril.Logic.Temporal.TLA.DataElab.NamedFunctions.Source.Thms"],
@@ -98,9 +106,8 @@ def main():
         for name, sha256 in STANDARD.items():
             standard = f"src/tla2sany/StandardModules/{name}.tla"
             staging["download"](f"{staging['RAW']}/{standard}", directory / f"{name}.tla", sha256)
-        for name, sha256 in {**MEMORY, "WriteThroughCache": SHA256}.items():
-            source = Path(SOURCE).with_name(f"{name}.tla")
-            staging["download"](f"{staging['RAW']}/{source}", directory / source.name, sha256)
+        stage_memory_sources(staging, directory)
+        staging["download"](f"{staging['RAW']}/{SOURCE}", directory / Path(SOURCE).name, SHA256)
         stage_operator_cases(directory)
         subprocess.run(
             [lake, "env", "lean", "-DautoImplicit=false", "-DwarningAsError=true", "--run",

@@ -137,7 +137,14 @@ interface. The proof front end uses its own premise model.
 | Original declaration or edge | Current limit |
 | --- | --- |
 | WriteThroughCache unit 3, `M == INSTANCE InternalMemory WITH mem <- wmem` | The intact graph resolves. `M` implicitly forwards the inherited four-argument `Send` and `Reply` by their `MemoryInterface` declaration IDs. Whole-graph level checking stops first at `Sequences.SelectSeq`, unit 8, operator parameter 1 (zero-based). The single-unit selection of `Init` still skips the `M` plan and fails to resolve `M!IInit`. |
-| Memory unit 0, `Inner(mem, ctl, buf) == INSTANCE InternalMemory` | The intact `Memory` checks through `Inner` with the same inherited IDs. Its original `Spec` at unit 1 checks at temporal level. An isolated host of the intact `INSTANCE Memory` reaches the separate replay boundary at `Spec`'s flexible temporal existential, the form also used by `LM` at WriteThroughCache unit 19. |
+| Memory unit 0, `Inner(mem, ctl, buf) == INSTANCE InternalMemory` | The intact `Memory` checks through `Inner` with the same inherited IDs. Its original `Spec` at unit 1 checks at temporal level through a parsed host's `LM!Spec`. Full behavior lowering stops at the infix `\union` in `MemoryInterface.MReq`, unit 2, body (zero-based). |
+
+The Memory gate follows the parsed `LM!Spec` and `Inner(mem, ctl, buf)!ISpec`
+calls and selects the `IInit` conjunct at its original site. The kernel checks
+a behavior equation over arbitrary tagged behaviors with all three original
+`\EE` binders and the visible `memInt` read. The next-step conjunct stays
+outside the equation. The upstream source bytes and hashes are unchanged.
+[Memory replay and equations](../../tests/semantics/tla-temporal-source/InstanceReplay.lean)
 
 The selected state certificate covers `vmem`. Primed or action-level uses,
 other recursive bodies, top-level named functions and refinement remain open.
@@ -152,15 +159,17 @@ other recursive bodies, top-level named functions and refinement remain open.
 ```sh
 python3 -I tests/semantics/tla-named-functions/check.py
 python3 -I tests/semantics/tla-named-functions/check.py --sany
+python3 -I tests/semantics/tla-temporal-source/check.py
 ```
 
 The gate verifies SHA-256 pins for all six source files at one upstream
 revision. Controls cover skipped bodies, duplicate declarations, anonymous
 INSTANCE scope, assumption and primitive identities, alpha-renaming,
 non-decreasing indices and lexical scope. It audits the QLen, predecessor and
-CHOOSE declarations' axiom closures. The value examples cover the empty queue,
+CHOOSE declarations' axiom closures. The temporal source gate audits the
+Memory replay equations. The value examples cover the empty queue,
 reads interleaved with repeated writes, and a candidate with the wrong domain.
 The optional SANY comparison builds the SHA-256-checked reference archive
 with Java and Ant, then checks the same parsed operator substitution fixtures
-and the intact memory roots.
+and the intact memory roots, including the parsed `MemoryHost`.
 [Checked examples](../../Silmaril/Logic/Temporal/TLA/DataElab/NamedFunctions/Examples.lean) · [Pinned-source check](../../tests/semantics/tla-named-functions/check.py)
