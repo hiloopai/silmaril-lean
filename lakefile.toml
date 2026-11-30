@@ -888,6 +888,11 @@ srcDir = "tests/formats/arrow-ipc"
 root = "MetadataTests"
 
 [[lean_exe]]
+name = "messagepack-timestamp-regression"
+srcDir = "tools/messagepack-timestamp"
+root = "MessagePackTimestampRegression"
+
+[[lean_exe]]
 name = "parquet-footer-regression"
 srcDir = "tools/parquet-footer"
 root = "ParquetFooterRegression"
