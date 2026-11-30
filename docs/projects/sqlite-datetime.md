@@ -385,7 +385,7 @@ with C remains a conformance question. [Stack handoff][stack-handoff]
 | --- | --- | --- | --- |
 | `date.c:112–465,1184–1224`, inputs 1–12 and timezone suffix | [Core `parseFixedText`, `computeJD`, `computeYMD_HMS`, `finish`][core], [pure `materializeText` and `parseInitial`][input]. [Core laws][core-laws] prove the iJD bounds, millisecond split and reconstruction, exact fixed offsets and selected parse results. | [Baseline][native] covers spill, repeated T, offsets, time-only fallback, signed year, midnight roll, numeric text and BLOB. [Core tests][core-tests] cover fixed UTF-8 inputs and case-by-case cache and fraction boundaries. [Core C survey](sqlite-datetime-core.md#verification) reports bound TEXT and exhaustive calendar comparisons. The [pure differential suite][pure-c] binds UTF-16LE/BE, malformed encodings, I64 endpoints, NaN and infinities. | The pure bound-call entry checks full input byte lengths before scalar dispatch. The ordered effect stage starts with values already admitted by its caller. BOM processing, pointer-as-NULL handling and allocation failure are binding/materialization boundaries. |
 | `date.c:419–425,692–722,852–868,885–901,1024–1166`, `util.c` numeric conversion and `printf.c` | [Pure `Number`][number] models decimal scanning and conversion, REAL-to-text and SQLite `%J`/fixed decimals. [Pure `applyModifier`][modifier] has exact binary32-derived limits, first-position reinterpretations, and staged binary64 multiply/add and truncation. | [Baseline][native] checks the JD top cut, early-1970 ambiguity, fractional Unix versus auto cutoff and half-ms rounding. The [pure differential suite][pure-c] adds `nextafter` neighbors, each signed unit limit, decimal-to-binary64 and REAL stringification sweeps. [Upstream tests](#upstream-tests) exercise `date3` and decimal conversion. | Full bit-for-bit conversion and modifier equivalence remain open. The arithmetic assumes the pinned floating-point build and connection digit setting. |
-| `date.c:754–1174`, modifiers 1–29 and left-to-right state | [Pure `applyModifier`][modifier] handles units, three clock shifts, four calendar-shift forms, floor/ceiling debt, three start and three end forms, signed weekday, three numeric modes and both subsecond aliases. [SQL `evalDateArgs`][sql] delegates zone operations and finishes only after the chain. [Pure laws][pure-laws] cover the final grid, linear month shifts and iJD shift composition. | [Baseline][native] checks order, `SUBSECOND`, `1e-0`, `-0`, last month in year 9999 and output flag reset under `utc`. [Pure tests][pure-tests] and [differential suites][pure-c] exercise modifier placement, range limits and deterministic chains. [SQL tests][sql-tests] check early failure, ordered callbacks and provenance. | The exact ordered replay agrees for start/end, weekday, fixed-unit, structured-shift and floor/ceiling recovery and signed-remainder rendering with the tested continuations. The post-retarget replay confirms the same cases. |
+| `date.c:754–1174`, modifiers 1–29 and left-to-right state | [Pure `applyModifier`][modifier] handles units, three clock shifts, four calendar-shift forms, floor/ceiling debt, three start and three end forms, signed weekday, three numeric modes and both subsecond aliases. [SQL `evalDateArgs`][sql] delegates zone operations and finishes only after the chain. [Pure laws][pure-laws] cover the final grid, linear month shifts and iJD shift composition. | [Baseline][native] checks order, `SUBSECOND`, `1e-0`, `-0`, last month in year 9999 and output flag reset under `utc`. [Pure tests][pure-tests] and [differential suites][pure-c] exercise modifier placement, range limits and deterministic chains. [SQL tests][sql-tests] check early failure, ordered callbacks and provenance. | The exact ordered replay agrees for start/end, weekday, fixed-unit, structured-shift and floor/ceiling recovery and signed-remainder rendering with the tested continuations. The post-retarget replay confirms those cases. The separate lower-grid `weekday` gap remains open on this ordered head. |
 | `date.c:1273–1405`, `date`, `time`, `datetime` | [Core `renderCivil` and `evalFixed`][core], [pure `output`][format], [ordered `eval` and `evalCurrentKeyword`][sql]. | [Baseline][native] and [core tests][core-tests] check UTF-8 TEXT and NULL, signed years, cache-dependent spill, offsets, `24:00`, and whole and fractional seconds. [SQL tests][sql-tests] exercise all three current keywords and omitted/explicit range handling. | The fixed evaluator covers these three for its single fixed input profile. All broader calls inherit pure and effect limits. Native coverage of all three bare keywords together and pathological VFS values belongs at the SQL boundary. |
 | `date.c:1234–1266`, `julianday`, `unixepoch` | [Pure `julianDay`, `unixSeconds` and `unixSecondsSubsec`][number], [pure `output`][format]. The exact epoch and day split follow the [core laws][core-laws]. [Pure `unixSeconds_eq_floor`][pure-laws] requires nonnegative iJD. | [Baseline][native] checks JD REAL bits and `%J` reparse loss, plus pre-epoch INTEGER `-1`, REAL subsec bits and textual `%s`. [SQL tests][sql-tests] check the same REAL path with scripted now. | Binary64 operation/bit agreement over the full domain remains conditional. The signed-leap bridge proves elapsed differences for supported physical endpoints, with no physical-time meaning assigned to the raw SQL subtraction. |
 | `date.c:1416–1649`, `strftime`, all 27 directives and literal bytes | [Pure `strftime` and its substitutions][format] and [numeric printers][number]. [SQL `evalRegistered`][sql] materializes the format, evaluates the date, then scans the directives. | [Baseline][native] has one all-directive row, `%Q`, dangling `%`, NULL/zero args, integer format, NUL BLOB, signed `%F` versus `date` and REAL/text `%J`. [Pure differential][pure-c] covers ISO Thursday edges, encoded formats and length-limit precedence in the pinned release profile. [SQL tests][sql-tests] observe a clock read before `%Q` rejection. | Edge `%G/%g/%V` in assertion-enabled builds and other allocator/text settings remain profile limits. The release profile covers positive out-of-range omitted reads. In an asserting build, reached `%j/%U/%W` can abort after the reset. |
@@ -480,6 +480,40 @@ whole-second, NULL, callback failure and separate `strftime` controls.
 The post-retarget replay of `1992911a` also matched all 2,048 outputs and
 traces. The reported cache and signed-digit gaps are covered on both
 published heads. [C localtime][c-localtime] · [C renderer][c-signed-ms] · [Ordered renderer handoff][signed-sql-handoff] · [Independent exact-head replay][signed-sql-receipt]
+
+### Lower-grid weekday parity gap
+
+The post-retarget recovery and renderer sweeps pass on `1992911a`. A separate
+8,664-call weekday sweep found 630 differences on that same published head.
+The sweep checks both directions, lower grid endpoints, invalid and NULL
+modifiers, no-effect controls, `localtime`, UTC continuations, and recovery
+with `+400 days` before a zone call. All differences occur in the early civil
+tail. This is defined pinned-source behavior outside the documentation's
+ordinary calendar range. [Pinned weekday branch][c-weekday] · [Independent weekday receipt][weekday-audit-receipt]
+
+For `datetime('-4713-11-20', …)` with an identity UTC provider, the positive
+no-effect `weekday 6` gives C TEXT `-4713-11-29 00:00:00` and Lean SQL NULL.
+Both implementations give NULL for `weekday -6` alone. The following
+continuations make their intermediate iJD difference observable.
+
+| Modifier chain | Pinned C callback seconds and TEXT | Lean on `1992911a` callback seconds and TEXT |
+| --- | --- | --- |
+| `weekday 6, localtime, subsec` | `943833600`, `-4713-11-29 00:00:00.000` | `946684800`, `0000-01-01 00:00:00.000` |
+| `weekday 6, localtime, +1 second, utc, subsec` | `943833600, 943833601`, `-4713-11-29 00:00:01.000` | `946684800, 946684801`, `0000-01-01 00:00:01.000` |
+| `weekday -6, +400 days, localtime, subsec` | `977788800`, `-4712-12-26 00:00:00.000` | `977184000`, `-4712-12-19 00:00:00.000` |
+
+The C weekday calculation preserves a negative remainder below the grid. It
+adjusts by seven only when the remainder exceeds the target, then applies
+the minus-direction correction separately. Reducing the difference modulo
+seven can change the shift by a week before later modifiers run.
+
+Pure [#5698][weekday-fix] at `941a65d8f9791c2b7c9fc500dfd280977f91281b`
+passed warning-strict Pure and fixed-core builds and all 4,984 pinned Pure
+observations. All 8,664 weekday cases matched after substituting that one
+modifier blob into a scratch checkout of `1992911a`. This is diagnostic
+coverage of the published pair. **The #5606 integration hold remains in
+place. Replay on a published ordered head containing the fix is pending.**
+[Hold and handoff][weekday-hold] · [Independent weekday receipt][weekday-audit-receipt]
 
 ### Positive omitted-time `strftime`
 
@@ -640,3 +674,7 @@ From the repository root, build each shell against its own amalgamation.
 [signed-sql-receipt]: https://github.com/hiloopai/silmaril-lean/pull/5606#issuecomment-7271331775
 [pre-retarget-ci]: https://github.com/hiloopai/silmaril-lean/actions/runs/46370612548
 [post-retarget-ci]: https://github.com/hiloopai/silmaril-lean/actions/runs/46371631736
+[c-weekday]: https://github.com/sqlite/sqlite/blob/57520227c95396ce39ba6ecaac8d475b78dd3964/src/date.c#L942-L960
+[weekday-fix]: https://github.com/hiloopai/silmaril-lean/pull/5698
+[weekday-hold]: https://github.com/hiloopai/silmaril-lean/pull/5606#issuecomment-7271586462
+[weekday-audit-receipt]: https://github.com/hiloopai/silmaril-lean/pull/5606#issuecomment-7271638688
