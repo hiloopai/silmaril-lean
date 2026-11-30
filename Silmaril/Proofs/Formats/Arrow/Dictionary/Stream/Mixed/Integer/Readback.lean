@@ -162,11 +162,12 @@ theorem decode_first_field_failure {limits : Stream.Limits} {input : KBytes} {st
       subst frame
       exact ⟨body, rfl, fits, read_columns_first_failure failed⟩
 
-private theorem decode_wire {limits : Stream.Limits} {input : KBytes} {start : Nat}
+theorem decode_slice {limits : Stream.Limits} {input : KBytes} {start : Nat}
     {bases : Many.Bases} {bindings : List (Binding bases)} {message : BatchMessage} {batch : Mixed.Signed.Batch}
-    (wf : input.wf = true)
     (success : decodeRecord limits input start bindings message = .ok batch) :
-    RecordWire input start (bindings.map Binding.field) bases message batch := by
+    ∃ body, readBody limits.ipc input start message.bodyLength = .ok body ∧
+      message.metadata.Fits (bindings.map (Mixed.Signed.layoutField ∘ widthField ∘ Binding.field)) body.len ∧
+      ColumnsWire bases body (bindings.map Binding.field) message.metadata.nodes message.metadata.buffers batch := by
   unfold decodeRecord decodeRecordWith at success
   obtain ⟨body, readBodyOk, success⟩ := bind_ok success
   obtain ⟨frame, validated, decoded⟩ := bind_ok success
@@ -175,8 +176,16 @@ private theorem decode_wire {limits : Stream.Limits} {input : KBytes} {start : N
   unfold validateBatch at valid
   simp [fits] at valid
   subst frame
-  have bytes := body_exact wf (mapError_ok readBodyOk)
-  exact ⟨body, bytes.1, bytes.2, by simpa [List.map_map, Function.comp_def] using fits, columns_wire decoded⟩
+  exact ⟨body, mapError_ok readBodyOk, fits, columns_wire decoded⟩
+
+private theorem decode_wire {limits : Stream.Limits} {input : KBytes} {start : Nat}
+    {bases : Many.Bases} {bindings : List (Binding bases)} {message : BatchMessage} {batch : Mixed.Signed.Batch}
+    (wf : input.wf = true)
+    (success : decodeRecord limits input start bindings message = .ok batch) :
+    RecordWire input start (bindings.map Binding.field) bases message batch := by
+  obtain ⟨body, checked, fits, columns⟩ := decode_slice success
+  have bytes := body_exact wf checked
+  exact ⟨body, bytes.1, bytes.2, by simpa [List.map_map, Function.comp_def] using fits, columns⟩
 
 private theorem next_record_wire {limits : Stream.Limits} {input : KBytes} {bases : Many.Bases}
     {bindings : List (Binding bases)} {perRow fuel rows : Nat} {cursor : Cursor} {result : Option RecordStep}

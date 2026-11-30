@@ -3,6 +3,8 @@ module
 public import Silmaril.Formats.Arrow.Dictionary.File.Defs
 import Silmaril.Formats.Arrow.Dictionary.Stream.Thms
 import Silmaril.Formats.Arrow.Framing.Thms
+import Silmaril.Prelude.Bytes.Thms
+import Init.Omega
 
 public section
 
@@ -16,6 +18,24 @@ theorem block_wire {limits : File.Limits} {input : KBytes} {descriptor : FileBlo
     (block : CheckedBlock limits input descriptor) (wf : input.wf = true) :
     Stream.MessageWire limits input descriptor.offset (descriptor.metadataLength - 8) block.message :=
   ⟨(readEnvelope_iff _ _ _ _ wf).mp block.envelope, metadata_exact wf block.envelope, block.metadata⟩
+
+theorem buffer_bytes {input body : KBytes} {start : Nat} {buffer : Buffer}
+    (wf : body.wf = true) (bytes : body.toList = (input.toList.drop start).take body.len)
+    (bound : buffer.offset + buffer.length ≤ body.len) :
+    (Body.sliceBuffer body buffer).toList = (input.toList.drop (start + buffer.offset)).take buffer.length := by
+  rw [Body.sliceBuffer, KBytes.toList_slice body _ _ wf bound, bytes, List.drop_take, List.drop_drop, List.take_take]
+  rw [Nat.min_eq_left (by omega)]
+
+theorem window_word {input data : KBytes} {start offset width word : Nat}
+    (wf : data.wf = true) (bytes : data.toList = (input.toList.drop start).take data.len)
+    (decoded : data.readLE offset width = some word) :
+    word = KBytes.leVal ((input.toList.drop (start + offset)).take width) := by
+  rw [KBytes.readLE_eq _ wf, KBytes.length_toList _ wf] at decoded
+  split at decoded
+  next fits =>
+    rw [← Option.some.inj decoded, bytes, List.drop_take, List.drop_drop, List.take_take]
+    rw [Nat.min_eq_left (by omega)]
+  next => contradiction
 
 private theorem descriptor_at {limits : File.Limits} {input : KBytes}
     {field : Dictionary.Field} {descriptors : List FileBlock} (index : RecordIndex limits input field descriptors)

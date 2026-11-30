@@ -137,3 +137,40 @@ footer descriptor and width-specific extent. The 5,658-byte
 The native tests also refuse index `128` for a signed Int8 field with
 a 129-entry base.
 [Readback oracle](../../tests/formats/arrow-ipc/read_writer_fixtures.py)
+
+## Signed and unsigned dictionary index widths
+
+`Dictionary.File.Mixed.Integer.readIndex` is the opt-in indexed reader
+for signed or unsigned 8-, 16-, 32- and 64-bit dictionary indices in
+the same uncompressed flat V5 profile. Plain fields are Utf8 or signed
+Int32. Each distinct dictionary ID requires exactly one full Utf8 base.
+
+The file reader uses the same signedness-aware schema and body decoder
+as the stream reader. It checks the original footer and embedded schema,
+including the signedness and width of each field. The shared file checks
+validate exact frame extents, EOS, and cumulative dictionary, row and
+work budgets before loading bases. Physical placement is checked
+independently of each footer vector's order.
+
+Theorems connect the selected footer ordinal to the original frame,
+field buffers, and full width-sized little-endian slot. A live unsigned
+slot keeps the complete nonnegative integer. Dictionary values expand
+against the base identified by the schema ID. Indexed and sequential
+reads agree through the first refusal, including its absolute offset
+and the earlier successful fields for a localized column error.
+[Public theorems](../../Silmaril/Formats/Arrow/Dictionary/File/Mixed/Integer/Thms.lean)
+
+PyArrow 26.0.1 produces and reads the pinned
+`file-mixed-integer-dictionary-indices.arrow` with all four unsigned
+widths, a signed Int8 dictionary, plain Utf8 and Int32, and three
+batches. UInt8 index 128 selects the last cell of a 129-entry base.
+The separately pinned `file-mixed-integer-dictionary-indices-reordered.arrow`
+is a synthetic relocation of intact frames and permutation of both
+footer vectors. Its second footer record comes first physically.
+
+A further in-memory mutation writes UInt64 `9223372036854775809` to
+that record. Both readers preserve access to the earlier footer batch
+and reject the invalid row. PyArrow exposes the full positive index
+in the array and prints its signed interpretation in the validation
+diagnostic. The native reader reports the full unsigned value.
+[Producer and oracle](../../scripts/arrow-ipc-dictionary/fixtures.py)

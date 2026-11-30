@@ -857,14 +857,16 @@ public def readSignedMixedFields (limits : Limits) (bytes : KBytes) :
     Except Error (List SignedMixedField) :=
   readMixedFieldsWith limits bytes (signedMixedField bytes) SignedMixedField.dictionary?
 
+private def integerMixedField (bytes : KBytes) (pos : Nat) : Except Error IntegerMixedField :=
+  mixedFieldWith bytes pos (primitiveFieldType bytes) (fun name nullable kind => .plain ⟨name, nullable, kind⟩)
+    (fun pos => (dictionaryFieldWith bytes pos (dictionaryIndexType bytes) ⟨.i32, true⟩).map
+      fun (field, index) => .dictionary field index)
+
 /-- Read mixed flat fields with per-field signedness and width. An omitted
 dictionary index type defaults to signed Int32. -/
 public def readIntegerMixedFields (limits : Limits) (bytes : KBytes) :
     Except Error (List IntegerMixedField) :=
-  readMixedFieldsWith limits bytes (fun pos =>
-    mixedFieldWith bytes pos (primitiveFieldType bytes) (fun name nullable kind => .plain ⟨name, nullable, kind⟩)
-      (fun pos => (dictionaryFieldWith bytes pos (dictionaryIndexType bytes) ⟨.i32, true⟩).map
-        fun (field, index) => .dictionary field index)) IntegerMixedField.dictionary?
+  readMixedFieldsWith limits bytes (integerMixedField bytes) IntegerMixedField.dictionary?
 
 public structure MixedFileFooter where
   fields : List MixedFlatField
@@ -874,6 +876,12 @@ public structure MixedFileFooter where
 
 public structure SignedMixedFileFooter where
   fields : List SignedMixedField
+  dictionaries : List FileBlock
+  records : List FileBlock
+  deriving DecidableEq, Repr
+
+public structure IntegerMixedFileFooter where
+  fields : List IntegerMixedField
   dictionaries : List FileBlock
   records : List FileBlock
   deriving DecidableEq, Repr
@@ -1493,6 +1501,14 @@ public def Dictionary.readSignedMixedFileFooter (limits : Limits) (bytes : KByte
   let (fields, dictionaries, records) ← dictionaryFileFooterWith limits 0 bytes
     (fun schemaTable => Dictionary.mixedSchemaWith limits bytes schemaTable
       (Dictionary.signedMixedField bytes) Dictionary.SignedMixedField.dictionary?)
+  return ⟨fields, dictionaries, records⟩
+
+/-- Decode a mixed per-field signedness schema and both vectors in footer order. -/
+public def Dictionary.readIntegerMixedFileFooter (limits : Limits) (bytes : KBytes) :
+    Except Error Dictionary.IntegerMixedFileFooter := do
+  let (fields, dictionaries, records) ← dictionaryFileFooterWith limits 0 bytes
+    (fun schemaTable => Dictionary.mixedSchemaWith limits bytes schemaTable
+      (Dictionary.integerMixedField bytes) Dictionary.IntegerMixedField.dictionary?)
   return ⟨fields, dictionaries, records⟩
 
 /-- Read the dictionary vector in footer order, bounding the number of deltas

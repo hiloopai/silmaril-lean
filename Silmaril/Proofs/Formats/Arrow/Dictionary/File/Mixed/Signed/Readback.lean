@@ -7,7 +7,6 @@ import Silmaril.Formats.Arrow.Dictionary.Stream.Mixed.Signed.Thms
 import Silmaril.Formats.Arrow.Framing.Thms
 import Silmaril.Formats.Arrow.Layout.Thms
 import Silmaril.Prelude.Bytes.Thms
-import Init.Omega
 
 public section
 
@@ -86,13 +85,6 @@ theorem readBatchAt_exact {limits : File.Mixed.Signed.Limits} {input : KBytes} (
       record.block.bodyLength, record.kind, body, wf, original.1.trans record.block.bodyLength, ?_, fits, columns⟩
     simpa only [← record.block.bodyLength] using original.2
 
-private theorem buffer_bytes {input body : KBytes} {start : Nat} {buffer : Buffer}
-    (wf : body.wf = true) (bytes : body.toList = (input.toList.drop start).take body.len)
-    (bound : buffer.offset + buffer.length ≤ body.len) :
-    (Body.sliceBuffer body buffer).toList = (input.toList.drop (start + buffer.offset)).take buffer.length := by
-  rw [Body.sliceBuffer, KBytes.toList_slice body _ _ wf bound, bytes, List.drop_take, List.drop_drop, List.take_take]
-  rw [Nat.min_eq_left (by omega)]
-
 theorem readBatchAt_field {limits : File.Mixed.Signed.Limits} {input : KBytes} (index : Index limits input)
     {n position : Nat} {batch : Batch} {field : SignedMixedField} {column : ObservedColumn}
     (read : index.readBatchAt n = .ok (some batch))
@@ -120,7 +112,8 @@ theorem readBatchAt_field {limits : File.Mixed.Signed.Limits} {input : KBytes} (
   refine ⟨record.descriptor, record.block.message, body, _, selected, frame, length, bytes, nodeAt, values, ?_⟩
   intro buffer member
   have bound := (fits.2.2.2.mem_fits (List.mem_of_mem_drop (List.mem_of_mem_take member))).2.2
-  exact ⟨KBytes.wf_slice body _ _ wf bound, buffer_bytes wf (by simpa only [length] using bytes) bound⟩
+  exact ⟨KBytes.wf_slice body _ _ wf bound,
+    File.Internal.buffer_bytes wf (by simpa only [length] using bytes) bound⟩
 
 theorem readBatchAt_slot {limits : File.Mixed.Signed.Limits} {input : KBytes} (index : Index limits input)
     {n position row : Nat} {batch : Batch} {field : Dictionary.Field} {width : IndexWidth}
@@ -144,17 +137,9 @@ theorem readBatchAt_slot {limits : File.Mixed.Signed.Limits} {input : KBytes} (i
       (arity (.dictionary field width)) := by simp [span]
   obtain ⟨wf, bytes⟩ := buffers data dataMember
   obtain ⟨valid, word, validity, wordAt, bound, decoded⟩ := indices.cell_at slotAt
-  rw [KBytes.readLE_eq _ wf] at wordAt
-  split at wordAt
-  next fits =>
-    refine ⟨descriptor, message, body, bitmap, data, valid, word, selected, frame, bodyBytes, span,
-      validity, ?_, bound, decoded⟩
-    rw [← Option.some.inj wordAt, bytes, List.drop_take, List.drop_drop, List.take_take]
-    have size : width.bytes ≤ data.length - width.bytes * row := by
-      rw [KBytes.length_toList _ wf, Body.sliceBuffer, KBytes.len_slice] at fits
-      omega
-    rw [Nat.min_eq_left size]
-  next => contradiction
+  refine ⟨descriptor, message, body, bitmap, data, valid, word, selected, frame, bodyBytes, span,
+    validity, ?_, bound, decoded⟩
+  exact File.Internal.window_word wf (by simpa only [Body.sliceBuffer, KBytes.len_slice] using bytes) wordAt
 
 theorem observe_failure {limits : File.Mixed.Signed.Limits} {input : KBytes} (index : Index limits input)
     {error : BatchError} (failed : index.observe.failure = some error) :

@@ -53,6 +53,16 @@ theorem Internal.read_columns_first_failure {bases : Many.Bases} {body : KBytes}
     FirstFieldFailure body position bindings nodes descriptors error :=
   Proofs.Formats.Arrow.Dictionary.Stream.Mixed.Integer.read_columns_first_failure failed
 
+theorem Internal.decode_record_slice {limits : Stream.Limits} {input : KBytes} {start : Nat}
+    {bases : Many.Bases} {bindings : List (Internal.Binding bases)} {message : BatchMessage} {batch : Batch}
+    (success : Internal.decodeRecord limits input start bindings message = .ok batch) :
+    ∃ body, readBody limits.ipc input start message.bodyLength = .ok body ∧
+      message.metadata.Fits ((bindings.map Internal.Binding.field).map (Signed.layoutField ∘ widthField)) body.len ∧
+      ColumnsWire bases body (bindings.map Internal.Binding.field) message.metadata.nodes message.metadata.buffers
+        batch := by
+  simpa [List.map_map, Function.comp_def] using
+    Proofs.Formats.Arrow.Dictionary.Stream.Mixed.Integer.decode_slice success
+
 /-- A localized column or index error has a checked original body and
 successful decodes for every preceding field of that record. -/
 theorem Internal.decode_first_field_failure {limits : Stream.Limits} {input : KBytes} {start : Nat}

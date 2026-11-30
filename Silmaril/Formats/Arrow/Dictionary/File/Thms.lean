@@ -40,6 +40,18 @@ theorem CheckedBlock.wire {limits : Limits} {input : KBytes} {descriptor : FileB
     Stream.MessageWire limits input descriptor.offset (descriptor.metadataLength - 8) block.message :=
   Proofs.Formats.Arrow.Dictionary.File.block_wire block wf
 
+theorem Internal.buffer_bytes {input body : KBytes} {start : Nat} {buffer : Buffer}
+    (wf : body.wf = true) (bytes : body.toList = (input.toList.drop start).take body.len)
+    (bound : buffer.offset + buffer.length ≤ body.len) :
+    (Body.sliceBuffer body buffer).toList = (input.toList.drop (start + buffer.offset)).take buffer.length :=
+  Proofs.Formats.Arrow.Dictionary.File.buffer_bytes wf bytes bound
+
+theorem Internal.window_word {input data : KBytes} {start offset width word : Nat}
+    (wf : data.wf = true) (bytes : data.toList = (input.toList.drop start).take data.len)
+    (decoded : data.readLE offset width = some word) :
+    word = KBytes.leVal ((input.toList.drop (start + offset)).take width) :=
+  Proofs.Formats.Arrow.Dictionary.File.window_word wf bytes decoded
+
 theorem Internal.observePrefix_indexed {α ε β : Type} (read : α → Except ε β) (records : List α) :
     let observed := Internal.observePrefix read records
     (∀ n : Nat, n < observed.1.length → records[n]?.mapM read = .ok observed.1[n]?) ∧

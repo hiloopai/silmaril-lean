@@ -919,7 +919,7 @@ def check_mixed_signed_dictionary_file(regenerate):
     print("file-mixed-signed-dictionary-indices: Int64 mutation rejected by PyArrow with full index")
 
 
-def check_mixed_integer_dictionary_stream(regenerate):
+def mixed_integer_dictionary_case():
     schema = pa.schema([
         pa.field("label", pa.string()),
         pa.field("small", pa.dictionary(pa.uint8(), pa.string())),
@@ -942,6 +942,34 @@ def check_mixed_integer_dictionary_stream(regenerate):
         [[], [], [], [], [], [], []],
         [["été", None], [0, 128], [7, -10], [0, None], [257, 256], [0, 1], [None, 1]],
     ]
+    return schema, dictionaries, supplied
+
+
+def mutate_mixed_uint64_index(source, offset, metadata):
+    record = target(source, table_slot(source, target(source, offset + 8), 2))
+    buffers = target(source, table_slot(source, record, 2))
+    wide_offset, wide_size = struct.unpack_from("<qq", source, buffers + 4 + 8 * 16)
+    assert wide_size == 16
+    corrupt = bytearray(source)
+    assert struct.unpack_from("<Q", corrupt, offset + metadata + wide_offset) == (0,)
+    struct.pack_into("<Q", corrupt, offset + metadata + wide_offset, 2**63 + 1)
+    return bytes(corrupt)
+
+
+def check_mixed_uint64_refusal(bad):
+    assert bad.column(3).indices[0].as_py() == 2**63 + 1
+    try:
+        bad.validate(full=True)
+    except pa.ArrowInvalid as error:
+        # PyArrow exposes the unsigned value in the array, but its
+        # validation diagnostic prints the bits as a signed integer.
+        assert "out of bounds: -9223372036854775807" in str(error), error
+    else:
+        raise AssertionError("PyArrow accepted the out-of-range UInt64 index")
+
+
+def check_mixed_integer_dictionary_stream(regenerate):
+    schema, dictionaries, supplied = mixed_integer_dictionary_case()
     produced = write_mixed_utf8_dictionary(ipc.new_stream, schema, dictionaries, supplied)
     path = HERE / "mixed-integer-dictionary-indices.arrows"
     if regenerate:
@@ -967,28 +995,57 @@ def check_mixed_integer_dictionary_stream(regenerate):
 
     # Synthetic mutation of the last record's live UInt64 slot. Its full
     # value is out of range, but its low 32 bits form an in-range index.
-    offset, metadata = frames[-1]
-    record = target(source, table_slot(source, target(source, offset + 8), 2))
-    buffers = target(source, table_slot(source, record, 2))
-    wide_offset, wide_size = struct.unpack_from("<qq", source, buffers + 4 + 8 * 16)
-    assert wide_size == 16
-    corrupt = bytearray(source)
-    assert struct.unpack_from("<Q", corrupt, offset + metadata + wide_offset) == (0,)
-    struct.pack_into("<Q", corrupt, offset + metadata + wide_offset, 2**63 + 1)
-    with ipc.open_stream(bytes(corrupt)) as reader:
+    corrupt = mutate_mixed_uint64_index(source, *frames[-1])
+    with ipc.open_stream(corrupt) as reader:
         for values in supplied[:-1]:
             check_mixed_utf8_dictionary_batch(reader.read_next_batch(), values, dictionaries)
-        bad = reader.read_next_batch()
-        assert bad.column(3).indices[0].as_py() == 2**63 + 1
-        try:
-            bad.validate(full=True)
-        except pa.ArrowInvalid as error:
-            # The array exposes the unsigned value. PyArrow 26.0.1's error
-            # message prints the same 64 bits as a signed integer.
-            assert "out of bounds: -9223372036854775807" in str(error), error
-        else:
-            raise AssertionError("PyArrow accepted the out-of-range UInt64 index")
+        check_mixed_uint64_refusal(reader.read_next_batch())
     print(f"{path.name}: genuine mixed signedness readback and synthetic UInt64 refusal by PyArrow {pa.__version__}")
+
+
+def check_mixed_integer_dictionary_file(regenerate):
+    schema, dictionaries, supplied = mixed_integer_dictionary_case()
+    produced = write_mixed_utf8_dictionary(ipc.new_file, schema, dictionaries, supplied)
+    _, _, (bases, records) = file_block_vectors(produced)
+    assert len(bases) == 5 and len(records) == 3
+    assert [dictionary_header(produced[offset + 8:offset + metadata])
+            for offset, metadata, _ in bases] == [(identifier, False) for identifier in range(5)]
+
+    # Synthetic relocation of complete frames. The frame at record-footer
+    # ordinal 1 comes first physically, before any full dictionary base.
+    physical = [records[2], bases[2], records[0], bases[0], records[1], bases[4], bases[1], bases[3]]
+    record_order = [0, 2, 1]
+    reordered = relocate_file(produced, physical, [bases[i] for i in (3, 1, 0, 4, 2)],
+                              [records[i] for i in record_order])
+    for filename, source, order, label in (
+        ("file-mixed-integer-dictionary-indices.arrow", produced, range(3), "producer"),
+        ("file-mixed-integer-dictionary-indices-reordered.arrow", reordered, record_order, "relocated mutation"),
+    ):
+        path = HERE / filename
+        if regenerate:
+            path.write_bytes(source)
+        assert path.read_bytes() == source, filename
+        with ipc.open_file(path) as reader:
+            assert reader.schema == schema and reader.num_record_batches == len(order)
+            for ordinal in reversed(range(len(order))):
+                check_mixed_utf8_dictionary_batch(reader.get_batch(ordinal), supplied[order[ordinal]], dictionaries)
+            expected = []
+            for position in range(len(schema)):
+                cells = [cell for ordinal in order for cell in supplied[ordinal][position]]
+                if position in dictionaries:
+                    cells = [None if cell is None else dictionaries[position][cell] for cell in cells]
+                expected.append(cells)
+            assert [column.to_pylist() for column in reader.read_all().columns] == expected
+        print(f"{filename}: {label} read in footer order by PyArrow {pa.__version__}")
+
+    # Separate in-memory mutation of the selected live UInt64 slot.
+    _, _, (_, reordered_records) = file_block_vectors(reordered)
+    offset, metadata, _ = reordered_records[1]
+    with ipc.open_file(mutate_mixed_uint64_index(reordered, offset, metadata)) as reader:
+        check_mixed_utf8_dictionary_batch(reader.get_batch(0), supplied[0], dictionaries)
+        check_mixed_uint64_refusal(reader.get_batch(1))
+        check_mixed_utf8_dictionary_batch(reader.get_batch(2), supplied[1], dictionaries)
+    print("file-mixed-integer-dictionary-indices: synthetic UInt64 refusal preserves earlier indexed read")
 
 
 def main():
@@ -1023,6 +1080,7 @@ def main():
     check_mixed_signed_dictionary_stream(args.regenerate)
     check_mixed_signed_dictionary_file(args.regenerate)
     check_mixed_integer_dictionary_stream(args.regenerate)
+    check_mixed_integer_dictionary_file(args.regenerate)
 
 
 if __name__ == "__main__":
