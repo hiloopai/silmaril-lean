@@ -68,6 +68,17 @@ The ordered suite also checks the later pure alignment of
 `timediff('2023-03-01','2023-01-31')` as `+0000-00-29 00:00:00.000`.
 [Pinned weekday and numeric modifiers](https://github.com/sqlite/sqlite/blob/57520227c95396ce39ba6ecaac8d475b78dd3964/src/date.c#L939-L1168)
 
+A cached civil date can also have a negative iJD before weekday
+adjustment. SQLite keeps the signed weekday remainder in that case.
+For `'-4713-11-20', 'weekday 6'`, the positive direction reaches
+`-4713-11-29 00:00:00` before any callback. Localtime queries Unix second
+`943833600` through the mapped year. A following `+1 second, utc`
+queries `943833601` and retains the recovered civil date. The separate
+`weekday -6` control returns SQL NULL. A following `+400 days`
+brings that path into range. It queries `977788800` and renders
+`-4712-12-26 00:00:00.000` under the same UTC callback.
+[Pinned weekday dispatch](https://github.com/sqlite/sqlite/blob/57520227c95396ce39ba6ecaac8d475b78dd3964/src/date.c#L942-L960)
+
 After the same invalid-year reset, a structured `+01:00` uses the
 default date and queries Unix second `946688400`. `+0001-00-00` queries
 `978307200`, while `+0001-00-00 01:02:03.004` queries `978310923` and

@@ -230,6 +230,27 @@ private def unitsAfterReset : List SqlValue :=
 #guard [weekdayAfterReset, unitsAfterReset].all fun args =>
   observe .datetime args utcProvider == some ([], .value .null, .beginStep)
 
+-- SQLite keeps the signed weekday remainder before crossing the lower
+-- iJD grid. The recovered Saturday then uses the mapped-year callback.
+private def beforeGridSaturday : List SqlValue :=
+  [text "-4713-11-20", text "weekday 6"]
+
+#guard observe .datetime beforeGridSaturday utcProvider =
+  some ([], result "-4713-11-29 00:00:00", .beginStep)
+#guard observe .datetime [text "-4713-11-20", text "weekday -6"] utcProvider =
+  some ([], .value .null, .beginStep)
+#guard observe .datetime (beforeGridSaturday ++ [text "localtime", text "subsec"]) utcProvider =
+  some ([.localtime .localtimeR 943833600], result "-4713-11-29 00:00:00.000", .beginStep)
+#guard observe .datetime (beforeGridSaturday ++
+    [text "localtime", text "+1 second", text "utc", text "subsec"]) utcProvider =
+  some ([.localtime .localtimeR 943833600, .localtime .localtimeR 943833601],
+    result "-4713-11-29 00:00:01.000", .beginStep)
+
+#guard observe .datetime
+    [text "-4713-11-20", text "weekday -6", text "+400 days", text "localtime", text "subsec"]
+    utcProvider =
+  some ([.localtime .localtimeR 977788800], result "-4712-12-26 00:00:00.000", .beginStep)
+
 private def ordinaryShift (mods : List String) : List SqlValue :=
   text "2000-01-01" :: mods.map text
 

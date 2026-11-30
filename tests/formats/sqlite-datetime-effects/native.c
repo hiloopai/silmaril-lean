@@ -270,6 +270,14 @@ int main(void) {
               SQLITE_ROW, 4,
               (const char *[]){"2000-01-03 00:00:00.000", NULL, "2000-01-02 00:00:00.000", NULL},
               "RR", (sqlite3_int64[]){946857600, 946771200});
+        query(db, "SELECT datetime('-4713-11-20','weekday 6','localtime','subsec'),"
+                  "datetime('-4713-11-20','weekday 6','localtime','+1 second','utc','subsec'),"
+                  "datetime('-4713-11-20','weekday 6'),datetime('-4713-11-20','weekday -6'),"
+                  "datetime('-4713-11-20','weekday -6','+400 days','localtime','subsec')",
+              SQLITE_ROW, 5,
+              (const char *[]){"-4713-11-29 00:00:00.000", "-4713-11-29 00:00:01.000",
+                              "-4713-11-29 00:00:00", NULL, "-4712-12-26 00:00:00.000"},
+              "RRRR", (sqlite3_int64[]){943833600, 943833600, 943833601, 977788800});
         modifier_recovery_cases(db);
         signed_remainder_cases(db);
         start_reset_cases(db);
