@@ -76,7 +76,7 @@ private theorem next_base_wire {limits : Stream.Limits} {input : KBytes}
           exact base_body_wire wf (Stream.Internal.next_wire wf (mapError_ok read))
             kind (by simpa using declared) fresh success
 
-private theorem bases_wire {limits : Stream.Limits} {input : KBytes} {fields : List Dictionary.Field}
+theorem bases_wire {limits : Stream.Limits} {input : KBytes} {fields : List Dictionary.Field}
     (wf : input.wf = true) (fuel entries : Nat) (cursor : Cursor) (seen : Bases) :
     BasesWire limits input fields fuel entries cursor seen
       (readBases limits input fields fuel entries cursor seen) := by
@@ -152,7 +152,7 @@ private theorem columns_wire {limits : Stream.Limits} {input : KBytes} {start : 
   have bytes := body_exact wf (mapError_ok readBodyOk)
   exact ⟨body, bytes.1, bytes.2, fits, (Body.readColumns_iff ..).mp (mapError_ok decoded)⟩
 
-private theorem record_body_wire {limits : Stream.Limits} {input : KBytes}
+theorem record_body_wire {limits : Stream.Limits} {input : KBytes}
     {fields : List Dictionary.Field} {bases : Bases} {bindings : Bindings}
     {cursor : Cursor} {rows size : Nat} {message : BatchMessage} {result : Option RecordStep}
     (wf : input.wf = true) (matched : BindingsMatch bases fields bindings)
@@ -174,7 +174,7 @@ private theorem record_body_wire {limits : Stream.Limits} {input : KBytes}
     ⟨body, columns, length, bytes, fits, columnsWire, expand_wire matched expanded⟩,
     Nat.le_of_not_gt rowsBound, rfl, Nat.le_of_not_gt workBound, rfl⟩
 
-private theorem eos_wire {limits : Stream.Limits} {input : KBytes} {offset : Nat}
+theorem eos_wire {limits : Stream.Limits} {input : KBytes} {offset : Nat}
     (wf : input.wf = true) (success : Stream.Internal.readNext limits input offset = .ok none) :
     EnvelopeWire limits.ipc input.toList offset .eos := by
   unfold Stream.Internal.readNext at success
@@ -238,6 +238,17 @@ private theorem records_wire {limits : Stream.Limits} {input : KBytes}
         exact .record original.2 (records_wire wf matched more accepted.rows accepted.next)
 termination_by fuel
 
+theorem prepare_wire {fields : List Dictionary.Field} {bases : Bases} {cursor next : Cursor}
+    {entriesUsed : Nat} {bindings : Bindings}
+    (prepared : prepare fields bases cursor entriesUsed = .ok (bindings, next)) :
+    BindingsMatch bases fields bindings := by
+  dsimp only [prepare] at prepared
+  split at prepared
+  · contradiction
+  obtain ⟨_, bound, same⟩ := bind_ok prepared
+  cases same
+  exact binding_match bound
+
 private theorem finish_bases_wire {limits : Many.Limits} {input : KBytes} {fields : List Dictionary.Field}
     {pass : BasePass} (wf : input.wf = true) :
     let result := match pass.failure with
@@ -257,19 +268,17 @@ private theorem finish_bases_wire {limits : Many.Limits} {input : KBytes} {field
     | error cause => exact ⟨rfl, rfl⟩
     | ok pair =>
       obtain ⟨bindings, next⟩ := pair
-      dsimp only [prepare] at prepared
-      split at prepared
-      · contradiction
-      obtain ⟨parsed, bound, same⟩ := bind_ok prepared
-      cases same
-      have matched := binding_match bound
+      have matched := prepare_wire prepared
       exact ⟨matched, records_wire wf matched _ _ _⟩
 
-theorem read_wire {limits : Many.Limits} {input : KBytes} {trace : Many.Trace}
-    (success : Many.read limits input = .ok trace) : TraceWire limits input trace := by
-  unfold Many.read at success
-  obtain ⟨⟨fields, cursor⟩, opened, success⟩ := bind_ok success
-  cases success
+theorem open_schema_wire {limits : Many.Limits} {input : KBytes} {fields : List Dictionary.Field}
+    {cursor : Cursor} (opened : openSchema limits input = .ok (fields, cursor)) :
+    input.len ≤ limits.stream.wireBytes ∧ input.wf = true ∧ (fields.map (·.id)).Nodup ∧
+    ∃ size, EnvelopeWire limits.stream.ipc input.toList 0 (.metadata size) ∧
+      (input.slice 8 size).toList = (input.toList.drop 8).take size ∧
+      readDictionaryFields limits.stream.ipc (input.slice 8 size) = .ok fields ∧
+      schemaWork fields.length ≤ limits.work ∧
+      cursor = ⟨0, 8 + size, limits.work - schemaWork fields.length⟩ := by
   unfold openSchema at opened
   split at opened
   · contradiction
@@ -282,10 +291,17 @@ theorem read_wire {limits : Many.Limits} {input : KBytes} {trace : Many.Trace}
   · rename_i distinct
     cases opened
     obtain ⟨budget, wf, envelope, bytes, schema⟩ := Stream.Internal.openWith_wire (mapError_ok readSchema)
-    refine ⟨budget, wf, distinct, size, _, envelope, bytes, schema, Nat.le_of_not_gt work,
-      bases_wire wf _ _ _ _, rfl, ?_⟩
-    exact finish_bases_wire wf
+    exact ⟨budget, wf, distinct, size, envelope, bytes, schema, Nat.le_of_not_gt work, rfl⟩
   · contradiction
+
+theorem read_wire {limits : Many.Limits} {input : KBytes} {trace : Many.Trace}
+    (success : Many.read limits input = .ok trace) : TraceWire limits input trace := by
+  unfold Many.read at success
+  obtain ⟨⟨fields, cursor⟩, opened, success⟩ := bind_ok success
+  cases success
+  obtain ⟨budget, wf, distinct, size, envelope, bytes, schema, work, rfl⟩ := open_schema_wire opened
+  exact ⟨budget, wf, distinct, size, _, envelope, bytes, schema, work,
+    bases_wire wf _ _ _ _, rfl, finish_bases_wire wf⟩
 
 private theorem seen_distinct {limits : Stream.Limits} {input : KBytes}
     {fields : List Dictionary.Field} {fuel entries : Nat} {cursor : Cursor} {seen : Bases}

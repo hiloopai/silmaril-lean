@@ -33,4 +33,43 @@ theorem TraceWire.batch_uses_schema_ids {limits : Limits} {input : KBytes} {trac
       RecordWire input (offset + 8 + size) trace.fields trace.bases message batch :=
   Proofs.Formats.Arrow.Dictionary.Stream.Many.batch_uses_schema_ids wire member
 
+namespace Internal
+
+theorem open_schema_wire {limits : Limits} {input : KBytes} {fields : List Field}
+    {cursor : Cursor} (opened : openSchema limits input = .ok (fields, cursor)) :
+    input.len ≤ limits.stream.wireBytes ∧ input.wf = true ∧ (fields.map (·.id)).Nodup ∧
+    ∃ size, EnvelopeWire limits.stream.ipc input.toList 0 (.metadata size) ∧
+      (input.slice 8 size).toList = (input.toList.drop 8).take size ∧
+      readDictionaryFields limits.stream.ipc (input.slice 8 size) = .ok fields ∧
+      schemaWork fields.length ≤ limits.work ∧
+      cursor = ⟨0, 8 + size, limits.work - schemaWork fields.length⟩ :=
+  Proofs.Formats.Arrow.Dictionary.Stream.Many.open_schema_wire opened
+
+theorem bases_wire {limits : Stream.Limits} {input : KBytes} {fields : List Field}
+    (wf : input.wf = true) (fuel entries : Nat) (cursor : Cursor) (seen : Bases) :
+    BasesWire limits input fields fuel entries cursor seen
+      (readBases limits input fields fuel entries cursor seen) :=
+  Proofs.Formats.Arrow.Dictionary.Stream.Many.bases_wire wf fuel entries cursor seen
+
+theorem prepare_wire {fields : List Field} {bases : Bases} {cursor next : Cursor}
+    {entriesUsed : Nat} {bindings : Bindings}
+    (prepared : prepare fields bases cursor entriesUsed = .ok (bindings, next)) :
+    BindingsMatch bases fields bindings :=
+  Proofs.Formats.Arrow.Dictionary.Stream.Many.prepare_wire prepared
+
+theorem record_body_wire {limits : Stream.Limits} {input : KBytes} {fields : List Field}
+    {bases : Bases} {bindings : Bindings} {cursor : Cursor} {rows size : Nat} {message : BatchMessage}
+    {result : Option RecordStep} (wf : input.wf = true) (matched : BindingsMatch bases fields bindings)
+    (wire : MessageWire limits input cursor.offset size message) (kind : message.kind = .record)
+    (success : readRecordBody limits input fields bindings cursor rows size message = .ok result) :
+    ∃ accepted, result = some accepted ∧ RecordStepWire limits input fields bases cursor rows accepted :=
+  Proofs.Formats.Arrow.Dictionary.Stream.Many.record_body_wire wf matched wire kind success
+
+theorem eos_wire {limits : Stream.Limits} {input : KBytes} {offset : Nat} (wf : input.wf = true)
+    (success : Stream.Internal.readNext limits input offset = .ok none) :
+    EnvelopeWire limits.ipc input.toList offset .eos :=
+  Proofs.Formats.Arrow.Dictionary.Stream.Many.eos_wire wf success
+
+end Internal
+
 end Silmaril.Formats.Arrow.Dictionary.Stream.Many

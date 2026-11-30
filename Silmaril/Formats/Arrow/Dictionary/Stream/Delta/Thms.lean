@@ -37,4 +37,10 @@ theorem TraceWire.summary {limits : Limits} {input : KBytes} {trace : Trace}
         limits.dictionaryWork :=
   Proofs.Formats.Arrow.Dictionary.Stream.Delta.trace_summary wire
 
+theorem Internal.values_wire {limits : Limits} {input : KBytes} {bodyStart : Nat}
+    {message : BatchMessage} {current work : Nat} {entries : DictionaryValues} (wf : input.wf = true)
+    (success : Internal.readValues limits input bodyStart message current work = .ok entries) :
+    ValuesWire limits input bodyStart message current work entries :=
+  Proofs.Formats.Arrow.Dictionary.Stream.Delta.values_wire wf success
+
 end Silmaril.Formats.Arrow.Dictionary.Stream.Delta

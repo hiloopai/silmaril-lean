@@ -8,6 +8,9 @@ arrive in any order. Both records and EOS require all declared bases.
 [Reader](../../Silmaril/Formats/Arrow/Dictionary/Stream/Many/Defs.lean) ·
 [Arrow IPC stream format](https://arrow.apache.org/docs/format/Columnar.html#ipc-streaming-format)
 
+The [multi-dictionary delta reader](arrow-ipc-dictionary-many-delta-stream.md)
+also admits append updates after all bases.
+
 The trace contains fields in schema order, accepted bases by ID in arrival
 order, and batches in wire order. Each batch has one typed column per field
 in schema order. Its nullable indices and expanded values distinguish an

@@ -64,7 +64,7 @@ theorem appendExpansion_reference (dictionary added : DictionaryValues) (indices
   apply Array.ext'
   simp
 
-private theorem values_wire {limits : Delta.Limits} {input : KBytes} {bodyStart : Nat}
+theorem values_wire {limits : Delta.Limits} {input : KBytes} {bodyStart : Nat}
     {message : BatchMessage} {current work : Nat} {entries : DictionaryValues}
     (wf : input.wf = true)
     (success : readValues limits input bodyStart message current work = .ok entries) :

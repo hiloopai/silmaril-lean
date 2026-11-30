@@ -242,6 +242,114 @@ def check_many_dictionaries(regenerate):
         print(f"many-dictionaries: PyArrow rejected {name} base fixture")
 
 
+def dictionary_header(metadata):
+    def target(offset):
+        return offset + struct.unpack_from("<I", metadata, offset)[0]
+
+    def slot(table, index):
+        vtable = table - struct.unpack_from("<i", metadata, table)[0]
+        position = 4 + 2 * index
+        if position >= struct.unpack_from("<H", metadata, vtable)[0]:
+            return None
+        offset = struct.unpack_from("<H", metadata, vtable + position)[0]
+        return table + offset if offset else None
+
+    payload = target(slot(target(0), 2))
+    identifier, delta = slot(payload, 0), slot(payload, 2)
+    return (
+        0 if identifier is None else struct.unpack_from("<q", metadata, identifier)[0],
+        False if delta is None else bool(metadata[delta]),
+    )
+
+
+def check_many_dictionary_deltas(regenerate):
+    dtype = pa.dictionary(pa.int32(), pa.string())
+    schema = pa.schema([
+        pa.field("fruit", pa.dictionary(pa.int32(), pa.string(), ordered=True)),
+        pa.field("port", dtype),
+        pa.field("required", dtype, nullable=False),
+    ])
+    fruit, port, fixed = ["été", ""], ["雪", None], ["fixed"]
+    fruit_plus, port_plus = fruit + [None, "🍐"], port + ["Oslo"]
+    fruit_more = fruit_plus + ["later"]
+    cases = [
+        ([fruit, port, fixed], [[1, None, 0], [0, 1, None], [0, 0, 0]],
+         [["", None, "été"], ["雪", None, None], ["fixed"] * 3]),
+        ([fruit_plus, port, fixed], [[3, 2, 0, None], [1, 0, None, 0], [0, 0, 0, 0]],
+         [["🍐", None, "été", None], [None, "雪", None, "雪"], ["fixed"] * 4]),
+        ([fruit_plus, port_plus, fixed], [[0, 3], [2, 1], [0, 0]],
+         [["été", "🍐"], ["Oslo", None], ["fixed"] * 2]),
+        ([fruit_plus, port_plus, fixed], [[], [], []], [[], [], []]),
+        ([fruit_more, port_plus, fixed], [[4, None], [2, 0], [0, 0]],
+         [["later", None], ["Oslo", "雪"], ["fixed"] * 2]),
+    ]
+    output = pa.BufferOutputStream()
+    with ipc.new_stream(output, schema, options=ipc.IpcWriteOptions(
+        metadata_version=ipc.MetadataVersion.V5, use_legacy_format=False, emit_dictionary_deltas=True,
+    )) as writer:
+        for dictionaries, indices, _ in cases:
+            columns = [
+                pa.DictionaryArray.from_arrays(
+                    pa.array(column, type=pa.int32()), pa.array(dictionary, type=pa.string()),
+                    ordered=field.type.ordered,
+                )
+                for column, dictionary, field in zip(indices, dictionaries, schema, strict=True)
+            ]
+            writer.write_batch(pa.record_batch(columns, schema=schema))
+    produced = output.getvalue().to_pybytes()
+    path = HERE / "many-dictionary-deltas.arrows"
+    if regenerate:
+        path.write_bytes(produced)
+    pinned = path.read_bytes()
+    assert pinned == produced
+    carrier = pa.BufferReader(pinned)
+    offsets = [0]
+    events = []
+    for message in ipc.MessageReader.open_stream(carrier):
+        assert message.metadata_version == ipc.MetadataVersion.V5
+        events.append(dictionary_header(message.metadata.to_pybytes())
+                      if message.type == "dictionary" else message.type)
+        offsets.append(carrier.tell())
+    assert events == [
+        "schema", (0, False), (1, False), (2, False), "record batch",
+        (0, True), "record batch", (1, True), "record batch", "record batch",
+        (0, True), "record batch",
+    ]
+    assert pinned[offsets[-1]:] == b"\xff" * 4 + b"\0" * 4
+
+    def check_batch(batch, expected):
+        dictionaries, indices, values = expected
+        batch.validate(full=True)
+        assert [col.dictionary.to_pylist() for col in batch.columns] == dictionaries
+        assert [col.indices.to_pylist() for col in batch.columns] == indices
+        assert [col.to_pylist() for col in batch.columns] == values
+
+    # The second replay permutes only the three original base frames.
+    permuted = pinned[:offsets[1]] + b"".join(pinned[offsets[i]:offsets[i + 1]] for i in (3, 1, 2))
+    for label, source in (("original", pinned), ("mutated base order", permuted + pinned[offsets[4]:])):
+        with ipc.open_stream(source) as reader:
+            assert reader.schema == schema
+            batches = list(reader)
+        for batch, expected in zip(batches, cases, strict=True):
+            check_batch(batch, expected)
+        print(f"{path.name}: {label} preserves all snapshots under PyArrow {pa.__version__}")
+
+    # Negative replay mutation. Port index 2 is in bounds only after its delta.
+    corrupt = bytearray(pinned)
+    assert struct.unpack_from("<i", corrupt, 1752) == (1,)
+    struct.pack_into("<i", corrupt, 1752, 2)
+    with ipc.open_stream(bytes(corrupt)) as reader:
+        first = reader.read_next_batch()
+        try:
+            reader.read_next_batch().validate(full=True)
+        except pa.ArrowInvalid as error:
+            assert "out of bounds: 2" in str(error), error
+        else:
+            raise AssertionError("PyArrow accepted a port index before its delta")
+    check_batch(first, cases[0])
+    print(f"{path.name}: mutated premature index rejected, earlier batch preserved")
+
+
 def main():
     import argparse
 
@@ -264,6 +372,7 @@ def main():
     print("PyArrow IPC file writer refused dictionary replacement")
     check_two_dictionaries(args.regenerate)
     check_many_dictionaries(args.regenerate)
+    check_many_dictionary_deltas(args.regenerate)
 
 
 if __name__ == "__main__":
