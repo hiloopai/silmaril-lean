@@ -14,15 +14,16 @@ theorem compile_checked {event : DefineEvent} {body : Body} (compiled : compile 
     profile event body = true :=
   Proofs.compile_checked compiled
 
-/-- The conditional evaluator only depends on callback values at the recorded demands,
-using exactly the old interpretation's evaluations of their ordered actual arguments. -/
+/-- An interpretation of the new symbol can be replaced in the conditional evaluator
+by a callback that agrees at the actual values of all demands in that interpretation. -/
 theorem eval_only_demands (body : Body) {name : String} (valid : body.valid name = true)
-    (prior : Interpretation) (env : Valuation)
-    (f g : List Object → Object)
-    (agree : ∀ c ∈ body.demanded prior env,
-      f (c.actuals.map (Term.eval prior env)) = g (c.actuals.map (Term.eval prior env))) :
-    body.eval prior env f = body.eval prior env g :=
-  Proofs.eval_congr body valid agree
+    (prior interpret : Interpretation) (env : Valuation) (g : List Object → Object)
+    (base : prior.BaseCompatible)
+    (keep : ∀ target, target ≠ name → ∀ values, interpret target values = prior target values)
+    (agree : ∀ c ∈ body.demanded name interpret env,
+      interpret name (c.actuals.map (Term.eval interpret env)) = g (c.actuals.map (Term.eval interpret env))) :
+    body.eval prior env (interpret name) = body.eval prior env g :=
+  Proofs.eval_congr base keep body valid agree
 
 /-- Applying the source substitution to a lambda's call-map entry preserves the ordered
 actual and ruler values obtained in its bound local valuation. -/
@@ -38,7 +39,7 @@ theorem eval_substituted_call (prior : Interpretation) (env : Valuation)
 /-- The live entries retain their order, including those substituted through lambdas. -/
 theorem demands_in_source_order (prior : Interpretation) (env : Valuation)
     {event : DefineEvent} {body : Body} (checked : profile event body = true) :
-    (body.demanded prior env).Sublist (callMap event.name event.body) :=
+    (body.demanded event.name prior env).Sublist (callMap event.name event.body) :=
   Proofs.demands_in_source_order prior env checked
 
 /-- The admitted recursion-free measure has the same value after assigning the new signature. -/
@@ -46,12 +47,10 @@ theorem measure_unchanged {event : DefineEvent} {body : Body}
     (checked : profile event body = true) (prior : Interpretation) (run : List Object → Object)
     (input : List Object) :
     measureAt event (event.assign run prior) input = measureAt event prior input :=
-  Admission.Proofs.eval_agrees
-    (fun target different args => Admission.Proofs.assign_agrees event run prior target args
-      (.inl different)) _ _ (Proofs.measure_absent checked)
+  Proofs.measure_assigned checked prior run input
 
 /-- A measure closed over an aligned prefix of formals ignores the remaining values.
-This allows a future nested-argument rule to separate measurement from an accumulator. -/
+For example, the measure on X in LOGIC.FLAG-TERM-VARS ignores its accumulator. -/
 theorem measure_ignores_suffix (event : DefineEvent) (prior : Interpretation)
     (prefixFormals suffixFormals : List String) (values suffixValues : List Object)
     (formals : event.formals = prefixFormals ++ suffixFormals)
@@ -68,7 +67,7 @@ theorem demand_decreases {event : DefineEvent} {state next : State} {prior : Int
     {body : Body} (model : state.ValidModel prior) (checked : profile event body = true)
     (notPresent : notEquation ∈ state.context.axioms) (accepted : event.admit state = .ok next)
     (input : List Object) (call : RecursiveCall)
-    (demanded : call ∈ body.demanded prior (bindValues event.formals input)) :
+    (demanded : call ∈ body.demanded event.name prior (bindValues event.formals input)) :
     call ∈ callMap event.name event.body ∧
       (∀ ruler ∈ call.rulers, ruler.eval prior (bindValues event.formals input) ≠ .nil) ∧
       decreases event prior (call.actuals.map (Term.eval prior (bindValues event.formals input))) input :=
@@ -89,7 +88,7 @@ theorem admit_valid {event : DefineEvent} {state next : State} {prior : Interpre
     let updated := event.assign (run event prior body wf) prior
     next.context.arities = (event.name, event.formals.length) :: state.context.arities ∧
       event.Realizes updated ∧ event.equation.Valid updated ∧ next.ValidModel updated :=
-  let realized := Proofs.realizes model checked notPresent accepted wf
+  let realized := Proofs.realizes model fresh checked notPresent accepted wf
   let ⟨arities, valid⟩ := Admission.Proofs.assignment_sound model fresh realized accepted
   ⟨arities, realized, Admission.Proofs.define_admit_equation_valid realized accepted, valid⟩
 

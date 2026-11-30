@@ -7,15 +7,14 @@ public import Silmaril.Logic.Milawa.Admission.Extension.Defs
 namespace Silmaril.Milawa.Admission.Recursive
 
 mutual
-  /-- Conditional tests and recursive actuals evaluate in the old interpretation.
-  A lambda may have self-calls in its body or in its actuals. -/
+  /-- An evaluation plan retaining the original Milawa term, including conditional
+  tests and applied lambda bindings. -/
   inductive Body where
     | stable (term : Term)
-    | self (args : Arguments)
-    | branch (test : Term) (yes no : Body)
+    | self (args : Actuals)
+    | branch (test yes no : Body)
     | call (target : String) (args : Actuals)
-    | lambdaBody (formals : List String) (body : Body) (actuals : Arguments)
-    | lambdaActuals (formals : List String) (body : Term) (actuals : Actuals)
+    | lambdaApp (formals : List String) (body : Body) (actuals : Actuals)
     deriving Repr
 
   inductive Actuals where
@@ -32,11 +31,10 @@ def notEquation : Formula :=
 mutual
   def Body.term (name : String) : Body → Term
     | .stable term => term
-    | .self args => .call name args
-    | .branch test yes no => .call "IF" (.ofList [test, yes.term name, no.term name])
+    | .self args => .call name (args.terms name)
+    | .branch test yes no => .call "IF" (.ofList [test.term name, yes.term name, no.term name])
     | .call target args => .call target (args.terms name)
-    | .lambdaBody formals body actuals => .lambdaApp formals (body.term name) actuals
-    | .lambdaActuals formals body actuals => .lambdaApp formals body (actuals.terms name)
+    | .lambdaApp formals body actuals => .lambdaApp formals (body.term name) (actuals.terms name)
 
   def Actuals.terms (name : String) : Actuals → Arguments
     | .nil => .nil
@@ -44,18 +42,19 @@ mutual
 end
 
 mutual
-  def Body.calls : Body → List RecursiveCall
+  def Body.calls (name : String) : Body → List RecursiveCall
     | .stable _ => []
-    | .self args => [⟨args.toList, []⟩]
-    | .branch test yes no => addRuler test yes.calls ++ addRuler (negate test) no.calls
-    | .call _ args => args.calls
-    | .lambdaBody formals body actuals =>
-      body.calls.map (RecursiveCall.substitute (formals.zip actuals.toList))
-    | .lambdaActuals _ _ actuals => actuals.calls
+    | .self args => ⟨(args.terms name).toList, []⟩ :: args.calls name
+    | .branch test yes no => test.calls name ++
+      (addRuler (test.term name) (yes.calls name) ++ addRuler (negate (test.term name)) (no.calls name))
+    | .call _ args => args.calls name
+    | .lambdaApp formals body actuals =>
+      actuals.calls name ++
+        (body.calls name).map (RecursiveCall.substitute (formals.zip (actuals.terms name).toList))
 
-  def Actuals.calls : Actuals → List RecursiveCall
+  def Actuals.calls (name : String) : Actuals → List RecursiveCall
     | .nil => []
-    | .cons head tail => head.calls ++ tail.calls
+    | .cons head tail => head.calls name ++ tail.calls name
 end
 
 /-- All actuals and rulers use only the enclosing lambda's formals. -/
@@ -65,14 +64,12 @@ def callClosedOver (formals : List String) (call : RecursiveCall) : Bool :=
 mutual
   def Body.valid (name : String) : Body → Bool
     | .stable term => !term.mentions name
-    | .self args => !args.mentions name
-    | .branch test yes no => name != "IF" && !test.mentions name && yes.valid name && no.valid name
+    | .self args => args.valid name
+    | .branch test yes no => name != "IF" && test.valid name && yes.valid name && no.valid name
     | .call target args => target != name && args.valid name
-    | .lambdaBody formals body actuals =>
-      !actuals.mentions name && lambdaBinderValid formals (body.term name) actuals &&
-        body.valid name && body.calls.all (callClosedOver formals)
-    | .lambdaActuals formals body actuals =>
-      !body.mentions name && lambdaBinderValid formals body (actuals.terms name) && actuals.valid name
+    | .lambdaApp formals body actuals =>
+      lambdaBinderValid formals (body.term name) (actuals.terms name) &&
+        actuals.valid name && body.valid name && (body.calls name).all (callClosedOver formals)
 
   def Actuals.valid (name : String) : Actuals → Bool
     | .nil => true
@@ -80,39 +77,44 @@ mutual
 end
 
 mutual
-  /-- Call-map entries demanded at this valuation, with their original rulers.
-  The test depends on the old interpretation, so this list is independent of the
-  recursive results. -/
-  def Body.demanded (prior : Interpretation) (env : Valuation) : Body → List RecursiveCall
+  /-- The calls demanded under the supplied interpretation, listed in source map
+  order. A self-call entry precedes its argument entries in this order. Its actuals
+  are evaluated before the self-call by the executable evaluator. -/
+  def Body.demanded (name : String) (interpret : Interpretation) (env : Valuation) :
+      Body → List RecursiveCall
     | .stable _ => []
-    | .self args => [⟨args.toList, []⟩]
+    | .self args => ⟨(args.terms name).toList, []⟩ :: args.demanded name interpret env
     | .branch test yes no =>
-      if test.eval prior env = .nil then addRuler (negate test) (no.demanded prior env)
-      else addRuler test (yes.demanded prior env)
-    | .call _ args => args.demanded prior env
-    | .lambdaBody formals body actuals =>
-      let localEnv := bindValues formals (Term.evalArgs prior env actuals)
-      (body.demanded prior localEnv).map (RecursiveCall.substitute (formals.zip actuals.toList))
-    | .lambdaActuals _ _ actuals => actuals.demanded prior env
+      let testTerm := test.term name
+      test.demanded name interpret env ++
+        if testTerm.eval interpret env = .nil then
+          addRuler (negate testTerm) (no.demanded name interpret env)
+        else addRuler testTerm (yes.demanded name interpret env)
+    | .call _ args => args.demanded name interpret env
+    | .lambdaApp formals body actuals =>
+      let terms := actuals.terms name
+      let localEnv := bindValues formals (Term.evalArgs interpret env terms)
+      actuals.demanded name interpret env ++
+        (body.demanded name interpret localEnv).map (RecursiveCall.substitute (formals.zip terms.toList))
 
-  def Actuals.demanded (prior : Interpretation) (env : Valuation) : Actuals → List RecursiveCall
+  def Actuals.demanded (name : String) (interpret : Interpretation) (env : Valuation) :
+      Actuals → List RecursiveCall
     | .nil => []
-    | .cons head tail => head.demanded prior env ++ tail.demanded prior env
+    | .cons head tail => head.demanded name interpret env ++ tail.demanded name interpret env
 end
 
 mutual
-  /-- Select exactly one IF branch. All ordinary application arguments are evaluated. -/
+  /-- Select exactly one IF branch. Ordinary and recursive application arguments
+  are evaluated before the operation is called. -/
   def Body.eval (prior : Interpretation) (env : Valuation) (self : List Object → Object) :
       Body → Object
     | .stable term => term.eval prior env
-    | .self args => self (Term.evalArgs prior env args)
+    | .self args => self (args.eval prior env self)
     | .branch test yes no =>
-      if test.eval prior env = .nil then no.eval prior env self else yes.eval prior env self
+      if test.eval prior env self = .nil then no.eval prior env self else yes.eval prior env self
     | .call target args => prior target (args.eval prior env self)
-    | .lambdaBody formals body actuals =>
-      body.eval prior (bindValues formals (Term.evalArgs prior env actuals)) self
-    | .lambdaActuals formals body actuals =>
-      body.eval prior (bindValues formals (actuals.eval prior env self))
+    | .lambdaApp formals body actuals =>
+      body.eval prior (bindValues formals (actuals.eval prior env self)) self
 
   def Actuals.eval (prior : Interpretation) (env : Valuation) (self : List Object → Object) :
       Actuals → List Object
@@ -125,19 +127,12 @@ mutual
     if !body.mentions name then .ok (.stable body) else
     match body with
     | .call "IF" (.cons test (.cons yes (.cons no .nil))) =>
-      if test.mentions name then .error "self-call in IF test"
-      else return .branch test (← compileBody name yes) (← compileBody name no)
-    | .call target args =>
-      if target = name then
-        if args.mentions name then .error "nested self-call in recursive actuals"
-        else .ok (.self args)
-      else .call target <$> compileActuals name args
+      return .branch (← compileBody name test) (← compileBody name yes) (← compileBody name no)
+    | .call target args => do
+      let compiled ← compileActuals name args
+      return if target = name then .self compiled else .call target compiled
     | .lambdaApp formals lambdaBody actuals =>
-      if !actuals.mentions name then
-        return .lambdaBody formals (← compileBody name lambdaBody) actuals
-      else if !lambdaBody.mentions name then
-        return .lambdaActuals formals lambdaBody (← compileActuals name actuals)
-      else .error "self-calls in both lambda body and actuals"
+      return .lambdaApp formals (← compileBody name lambdaBody) (← compileActuals name actuals)
     | _ => .error "unrecognized recursive term"
 
   def compileActuals (name : String) : Arguments → Except String Actuals
@@ -149,9 +144,9 @@ end
 Admission still checks the actual source proof objects separately. -/
 def profile (event : DefineEvent) (body : Body) : Bool :=
   !event.measure.mentions event.name && body.valid event.name &&
-  body.term event.name == event.body && body.calls == callMap event.name event.body &&
-  !body.calls.isEmpty &&
-  body.calls.all (fun call => call.actuals.length == event.formals.length)
+  body.term event.name == event.body && body.calls event.name == callMap event.name event.body &&
+  !(body.calls event.name).isEmpty &&
+  (body.calls event.name).all (fun call => call.actuals.length == event.formals.length)
 
 def compile (event : DefineEvent) : Except String Body := do
   if event.measure.mentions event.name then throw "self-call in measure"
@@ -172,8 +167,8 @@ instance (event : DefineEvent) (prior : Interpretation) (child parent : List Obj
 The demand theorem shows that the fallback branch cannot affect any supported body. -/
 def run (event : DefineEvent) (prior : Interpretation) (body : Body)
     (wf : WellFounded (decreases event prior)) (input : List Object) : Object :=
-  body.eval prior (bindValues event.formals input) fun child =>
-    if _smaller : decreases event prior child input then run event prior body wf child else .nil
+  body.eval prior (bindValues event.formals input) (event.assign (fun child =>
+    if _smaller : decreases event prior child input then run event prior body wf child else .nil) prior event.name)
 termination_by wf.wrap input
 decreasing_by exact _smaller
 

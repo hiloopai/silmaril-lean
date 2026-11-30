@@ -95,7 +95,9 @@ private def replayReconstructed (source root : System.FilePath) : IO UInt32 := d
       if let .define defn := event then
         let action := if defn.equation ∈ current.state.context.axioms then "retained"
           else if recursive then "constructed recursive" else "extended"
-        IO.println s!"event {i + 1} DEFINE {defn.name}: {action} interpretation"
+        let out ← IO.getStdout
+        out.putStrLn s!"event {i + 1} DEFINE {defn.name}: {action} interpretation"
+        out.flush
       current := updated
   summary current lines.size
   return 0

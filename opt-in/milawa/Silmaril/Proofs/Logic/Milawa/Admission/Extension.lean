@@ -119,15 +119,13 @@ private theorem ordinal_agrees
   · intro x y
     exact (agree "ORD<" (Ne.symm ordLess) _).trans (ordinal.2 x y)
 
-theorem assignment_sound {event : DefineEvent} {state next : State} {prior : Interpretation}
-    {run : List Object → Object} (model : state.ValidModel prior)
-    (fresh : event.freshSignature state = true) (realized : event.Realizes (event.assign run prior))
-    (accepted : event.admit state = .ok next) :
-    next.context.arities = (event.name, event.formals.length) :: state.context.arities ∧
-      next.ValidModel (event.assign run prior) := by
+theorem reassignment_model {event : DefineEvent} {state : State} {prior : Interpretation}
+    (run : List Object → Object) (model : state.ValidModel prior)
+    (fresh : event.freshSignature state = true) :
+    state.ValidModel (event.assign run prior) := by
   simp only [DefineEvent.freshSignature, Bool.and_eq_true, Option.isNone_iff_eq_none,
     bne_iff_ne] at fresh
-  obtain ⟨⟨⟨⟨⟨⟨arityFresh, _⟩, baseFresh⟩, ordpFresh⟩, ordLessFresh⟩, axiomsFresh⟩, thmsFresh⟩ := fresh
+  obtain ⟨⟨⟨⟨⟨⟨_, _⟩, baseFresh⟩, ordpFresh⟩, ordLessFresh⟩, axiomsFresh⟩, thmsFresh⟩ := fresh
   have agree target different args := assign_agrees event run prior target args (Or.inl different)
   have preserve (formulas : List Formula)
       (absent : formulas.all (fun f => !f.mentions event.name) = true)
@@ -139,8 +137,20 @@ theorem assignment_sound {event : DefineEvent} {state next : State} {prior : Int
     exact (holds_agrees agree env formula absent').mpr (valid formula mem env)
   have old : state.context.Valid (event.assign run prior) :=
     ⟨preserve _ axiomsFresh model.1.1, preserve _ thmsFresh model.1.2⟩
-  exact ⟨define_admit_fresh_arities arityFresh accepted, define_admit_valid old realized accepted,
-    base_agrees agree baseFresh model.2.1, ordinal_agrees agree ordpFresh ordLessFresh model.2.2⟩
+  exact ⟨old, base_agrees agree baseFresh model.2.1, ordinal_agrees agree ordpFresh ordLessFresh model.2.2⟩
+
+theorem assignment_sound {event : DefineEvent} {state next : State} {prior : Interpretation}
+    {run : List Object → Object} (model : state.ValidModel prior)
+    (fresh : event.freshSignature state = true) (realized : event.Realizes (event.assign run prior))
+    (accepted : event.admit state = .ok next) :
+    next.context.arities = (event.name, event.formals.length) :: state.context.arities ∧
+      next.ValidModel (event.assign run prior) := by
+  have preserved := reassignment_model run model fresh
+  have arityFresh : state.context.arities.lookup event.name = none := by
+    simp only [DefineEvent.freshSignature, Bool.and_eq_true, Option.isNone_iff_eq_none] at fresh
+    exact fresh.1.1.1.1.1.1
+  exact ⟨define_admit_fresh_arities arityFresh accepted, define_admit_valid preserved.1 realized accepted,
+    preserved.2⟩
 
 theorem fresh_sound {event : DefineEvent} {state next : State} {prior : Interpretation}
     (model : state.ValidModel prior) (fresh : event.freshNonrecursive state = true)

@@ -52,9 +52,9 @@ theorem measure_ignores_suffix (event : DefineEvent) (prior : Interpretation)
 private structure CheckedProfile (event : DefineEvent) (body : Body) : Prop where
   valid : body.valid event.name = true
   termEq : body.term event.name = event.body
-  mapEq : body.calls = callMap event.name event.body
-  nonempty : body.calls ≠ []
-  arity : ∀ c ∈ body.calls, c.actuals.length = event.formals.length
+  mapEq : body.calls event.name = callMap event.name event.body
+  nonempty : body.calls event.name ≠ []
+  arity : ∀ c ∈ body.calls event.name, c.actuals.length = event.formals.length
 
 private theorem check_profile (checked : profile event body = true) : CheckedProfile event body := by
   simp only [profile, Bool.and_eq_true, beq_iff_eq] at checked
@@ -64,16 +64,16 @@ private theorem check_profile (checked : profile event body = true) : CheckedPro
 
 theorem demands_in_source_order (prior : Interpretation) (env : Valuation)
     (checked : profile event body = true) :
-    (body.demanded prior env).Sublist (callMap event.name event.body) :=
-  (check_profile checked).mapEq ▸ demands_sublist body prior env
+    (body.demanded event.name prior env).Sublist (callMap event.name event.body) :=
+  (check_profile checked).mapEq ▸ demands_sublist body event.name prior env
 
 private theorem obligation_member (checked : CheckedProfile event body) :
     event.ordinalObligation ∈ event.obligations ∧
-      ∀ c ∈ body.calls, event.progressObligation c ∈ event.obligations := by
-  have eq : event.obligations = event.ordinalObligation :: body.calls.map event.progressObligation := by
+      ∀ c ∈ body.calls event.name, event.progressObligation c ∈ event.obligations := by
+  have eq : event.obligations = event.ordinalObligation :: (body.calls event.name).map event.progressObligation := by
     unfold DefineEvent.obligations
     rw [← checked.mapEq]
-    cases h : body.calls with
+    cases h : body.calls event.name with
     | nil => exact False.elim (checked.nonempty h)
     | cons _ _ => rfl
   rw [eq]
@@ -93,7 +93,7 @@ theorem admitted_wf (model : state.ValidModel prior) (checked : profile event bo
 
 private theorem progress (model : state.ValidModel prior) (checked : CheckedProfile event body)
     (accepted : event.admit state = .ok next) (input : List Object)
-    (call : RecursiveCall) (member : call ∈ body.calls)
+    (call : RecursiveCall) (member : call ∈ body.calls event.name)
     (live : ∀ ruler ∈ call.rulers, ruler.eval prior (bindValues event.formals input) ≠ .nil) :
     decreases event prior (call.actuals.map (Term.eval prior (bindValues event.formals input))) input := by
   let env := bindValues event.formals input
@@ -115,17 +115,25 @@ private theorem progress (model : state.ValidModel prior) (checked : CheckedProf
 theorem demand_progress (model : state.ValidModel prior) (checked : profile event body = true)
     (notPresent : notEquation ∈ state.context.axioms) (accepted : event.admit state = .ok next)
     (input : List Object) (call : RecursiveCall)
-    (demanded : call ∈ body.demanded prior (bindValues event.formals input)) :
+    (demanded : call ∈ body.demanded event.name prior (bindValues event.formals input)) :
     call ∈ callMap event.name event.body ∧
       (∀ ruler ∈ call.rulers, ruler.eval prior (bindValues event.formals input) ≠ .nil) ∧
       decreases event prior (call.actuals.map (Term.eval prior (bindValues event.formals input))) input := by
   have profile' := check_profile checked
   have law := notExact model.2.1 (model.1.1 _ notPresent)
-  have member := (demands_sublist body prior _).mem demanded
+  have member := (demands_sublist body event.name prior _).mem demanded
   have live := demanded_rulers law body profile'.valid call demanded
   exact ⟨profile'.mapEq ▸ member, live, progress model profile' accepted input call member live⟩
 
-theorem realizes (model : state.ValidModel prior) (checked : profile event body = true)
+theorem measure_assigned (checked : profile event body = true) (prior : Interpretation)
+    (run : List Object → Object) (input : List Object) :
+    measureAt event (event.assign run prior) input = measureAt event prior input :=
+  Admission.Proofs.eval_agrees
+    (fun target different args => Admission.Proofs.assign_agrees event run prior target args
+      (.inl different)) _ _ (measure_absent checked)
+
+theorem realizes (model : state.ValidModel prior) (fresh : event.freshSignature state = true)
+    (checked : profile event body = true)
     (notPresent : notEquation ∈ state.context.axioms) (accepted : event.admit state = .ok next)
     (wf : WellFounded (decreases event prior)) :
     event.Realizes (event.assign (run event prior body wf) prior) := by
@@ -140,12 +148,32 @@ theorem realizes (model : state.ValidModel prior) (checked : profile event body 
   have self (values : List Object) (len : values.length = event.formals.length) :
       after event.name values = run event prior body wf values := by
     simp [after, DefineEvent.assign, len]
+  let bounded := fun child =>
+    if decreases event prior child input then run event prior body wf child else .nil
+  let approx := event.assign bounded prior
+  have approxModel : state.ValidModel approx :=
+    Admission.Proofs.reassignment_model bounded model fresh
+  have keepApprox (target : String) (different : target ≠ event.name) (args : List Object) :
+      approx target args = prior target args :=
+    Admission.Proofs.assign_agrees event _ prior target args (.inl different)
   rw [self input arity, ← profile'.termEq, ← eval_term model.2.1 keep body profile'.valid]
   rw [run.eq_def]
-  apply eval_congr body profile'.valid
+  change body.eval prior env (approx event.name) = body.eval prior env (after event.name)
+  apply eval_congr model.2.1 keepApprox body profile'.valid
   intro call demanded
-  obtain ⟨member, _, smaller⟩ := demand_progress model checked notPresent accepted input call demanded
+  obtain ⟨member, _, smaller⟩ := demand_progress approxModel checked notPresent accepted input call demanded
   rw [← profile'.mapEq] at member
-  rw [dite_eq_left smaller, self _ (by simpa only [List.length_map] using profile'.arity call member)]
+  let values := call.actuals.map (Term.eval approx env)
+  have len : values.length = event.formals.length := by
+    simpa only [List.length_map, values] using profile'.arity call member
+  have smallerInPrior : decreases event prior values input := by
+    change approx "ORD<" [measureAt event approx values, measureAt event approx input] =
+      .symbol "T" at smaller
+    rw [measure_assigned checked prior bounded values, measure_assigned checked prior bounded input,
+      approxModel.2.2.2, ← model.2.2.2] at smaller
+    exact smaller
+  change approx event.name values = after event.name values
+  rw [self values len]
+  simp [approx, DefineEvent.assign, len, bounded, smallerInPrior]
 
 end Silmaril.Milawa.Admission.Recursive.Proofs

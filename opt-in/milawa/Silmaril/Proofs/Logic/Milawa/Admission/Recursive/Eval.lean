@@ -41,27 +41,31 @@ theorem eval_substituted_call (prior : Interpretation) (env : Valuation)
     eval_substitute_terms prior env formals actuals call.rulers length closed.2⟩
 
 mutual
-  theorem demands_sublist (body : Body) (prior : Interpretation) (env : Valuation) :
-      (body.demanded prior env).Sublist body.calls := by
+  theorem demands_sublist (body : Body) (name : String) (interpret : Interpretation) (env : Valuation) :
+      (body.demanded name interpret env).Sublist (body.calls name) := by
     cases body with
-    | stable | self => exact List.Sublist.refl _
-    | call _ args | lambdaActuals _ _ args => exact actuals_demands_sublist args prior env
-    | lambdaBody formals body actuals =>
-      exact (demands_sublist body prior (bindValues formals (Term.evalArgs prior env actuals))).map _
+    | stable => exact List.Sublist.refl _
+    | self args => exact (actuals_demands_sublist args name interpret env).cons_cons _
+    | call _ args => exact actuals_demands_sublist args name interpret env
+    | lambdaApp formals body args =>
+      exact (actuals_demands_sublist args name interpret env).append
+        ((demands_sublist body name interpret
+          (bindValues formals (Term.evalArgs interpret env (args.terms name)))).map _)
     | branch test yes no =>
       simp only [Body.demanded, Body.calls]
-      by_cases inactive : test.eval prior env = .nil
+      apply (demands_sublist test name interpret env).append
+      by_cases inactive : (test.term name).eval interpret env = .nil
       · rw [ite_eq_left inactive]
-        exact List.sublist_append_of_sublist_right ((demands_sublist no prior env).map _)
+        exact List.sublist_append_of_sublist_right ((demands_sublist no name interpret env).map _)
       · rw [ite_eq_right inactive]
-        exact List.sublist_append_of_sublist_left ((demands_sublist yes prior env).map _)
+        exact List.sublist_append_of_sublist_left ((demands_sublist yes name interpret env).map _)
 
-  theorem actuals_demands_sublist (args : Actuals) (prior : Interpretation) (env : Valuation) :
-      (args.demanded prior env).Sublist args.calls := by
+  theorem actuals_demands_sublist (args : Actuals) (name : String) (interpret : Interpretation)
+      (env : Valuation) : (args.demanded name interpret env).Sublist (args.calls name) := by
     cases args with
     | nil => exact List.Sublist.refl _
     | cons head tail =>
-      exact (demands_sublist head prior env).append (actuals_demands_sublist tail prior env)
+      exact (demands_sublist head name interpret env).append (actuals_demands_sublist tail name interpret env)
 end
 
 private theorem lift_live {test : Term} {rest : List RecursiveCall}
@@ -75,62 +79,65 @@ private theorem lift_live {test : Term} {rest : List RecursiveCall}
   · exact live
   · exact ih entry inRest ruler inTail
 
-private theorem lambda_body_guards {formals : List String} {inner : Body} {actuals : Arguments}
-    (valid : (Body.lambdaBody formals inner actuals).valid name = true) :
-    actuals.mentions name = false ∧ formals.length = actuals.length ∧
-      inner.valid name = true ∧ ∀ c ∈ inner.calls, callClosedOver formals c = true := by
+private theorem lambda_guards {formals : List String} {inner : Body} {actuals : Actuals}
+    (valid : (Body.lambdaApp formals inner actuals).valid name = true) :
+    formals.length = (actuals.terms name).length ∧ actuals.valid name = true ∧
+      inner.valid name = true ∧ ∀ c ∈ inner.calls name, callClosedOver formals c = true := by
   simp only [Body.valid, Bool.and_eq_true] at valid
-  obtain ⟨⟨⟨stable, binder⟩, innerValid⟩, closed⟩ := valid
-  have length := ((Silmaril.Milawa.Proofs.lambdaBinderValid_iff formals (inner.term name) actuals).mp
-    binder).2.2.2
-  exact ⟨by simpa using stable, length, innerValid, List.all_eq_true.mp closed⟩
+  obtain ⟨⟨⟨binder, actualsValid⟩, innerValid⟩, closed⟩ := valid
+  have length := ((Silmaril.Milawa.Proofs.lambdaBinderValid_iff formals (inner.term name)
+    (actuals.terms name)).mp binder).2.2.2
+  exact ⟨length, actualsValid, innerValid, List.all_eq_true.mp closed⟩
 
 mutual
-  theorem demanded_rulers {env : Valuation} (notLaw : ∀ x, prior "NOT" [x] = if x = .nil then .symbol "T" else .nil)
+  theorem demanded_rulers {env : Valuation}
+      (notLaw : ∀ x, prior "NOT" [x] = if x = .nil then .symbol "T" else .nil)
       (body : Body) (valid : body.valid name = true) (c : RecursiveCall)
-      (mem : c ∈ body.demanded prior env) : ∀ ruler ∈ c.rulers, ruler.eval prior env ≠ .nil := by
+      (mem : c ∈ body.demanded name prior env) : ∀ ruler ∈ c.rulers, ruler.eval prior env ≠ .nil := by
     cases body with
     | stable _ => simp [Body.demanded] at mem
     | self args =>
-      simp only [Body.demanded, List.mem_singleton] at mem
-      subst c
-      simp
+      rcases List.mem_cons.mp mem with rfl | inArgs
+      · simp
+      · exact actuals_demanded_rulers notLaw args valid c inArgs
     | call _ args =>
       simp only [Body.valid, Bool.and_eq_true] at valid
       exact actuals_demanded_rulers notLaw args valid.2 c mem
-    | lambdaActuals _ _ args =>
-      simp only [Body.valid, Bool.and_eq_true] at valid
-      exact actuals_demanded_rulers notLaw args valid.2 c mem
-    | lambdaBody formals inner actuals =>
-      obtain ⟨_, length, innerValid, closed⟩ := lambda_body_guards valid
-      simp only [Body.demanded] at mem
-      obtain ⟨original, demand, rfl⟩ := List.mem_map.mp mem
-      let localEnv := bindValues formals (Term.evalArgs prior env actuals)
-      have close := closed original ((demands_sublist inner prior localEnv).mem demand)
-      have eq := (eval_substituted_call prior env formals actuals original length close).2
-      intro ruler inRulers
-      have valueMem := List.mem_map_of_mem (f := Term.eval prior env) inRulers
-      rw [eq] at valueMem
-      obtain ⟨localRuler, inOriginal, same⟩ := List.mem_map.mp valueMem
-      rw [← same]
-      exact demanded_rulers (env := localEnv) notLaw inner innerValid original demand localRuler inOriginal
+    | lambdaApp formals inner actuals =>
+      obtain ⟨length, actualsValid, innerValid, closed⟩ := lambda_guards valid
+      simp only [Body.demanded, List.mem_append] at mem
+      rcases mem with inActuals | inBody
+      · exact actuals_demanded_rulers notLaw actuals actualsValid c inActuals
+      · obtain ⟨original, demand, rfl⟩ := List.mem_map.mp inBody
+        let terms := actuals.terms name
+        let localEnv := bindValues formals (Term.evalArgs prior env terms)
+        have close := closed original ((demands_sublist inner name prior localEnv).mem demand)
+        have eq := (eval_substituted_call prior env formals terms original length close).2
+        intro ruler inRulers
+        have valueMem := List.mem_map_of_mem (f := Term.eval prior env) inRulers
+        rw [eq] at valueMem
+        obtain ⟨localRuler, inOriginal, same⟩ := List.mem_map.mp valueMem
+        rw [← same]
+        exact demanded_rulers (env := localEnv) notLaw inner innerValid original demand localRuler inOriginal
     | branch test yes no =>
-      simp only [Body.demanded] at mem
+      simp only [Body.demanded, List.mem_append] at mem
       simp only [Body.valid, Bool.and_eq_true] at valid
-      by_cases inactive : test.eval prior env = .nil
-      · rw [ite_eq_left inactive] at mem
-        have live : (negate test).eval prior env ≠ .nil := by
-          simp [negate, Term.eval, Term.evalArgs, notLaw, inactive, Object.nil]
-        exact lift_live live (fun entry reached =>
-          demanded_rulers notLaw no valid.2 entry reached) c mem
-      · rw [ite_eq_right inactive] at mem
-        exact lift_live inactive (fun entry reached =>
-          demanded_rulers notLaw yes valid.1.2 entry reached) c mem
+      rcases mem with inTest | inBranch
+      · exact demanded_rulers notLaw test valid.1.1.2 c inTest
+      · by_cases inactive : (test.term name).eval prior env = .nil
+        · rw [ite_eq_left inactive] at inBranch
+          have live : (negate (test.term name)).eval prior env ≠ .nil := by
+            simp [negate, Term.eval, Term.evalArgs, notLaw, inactive, Object.nil]
+          exact lift_live live (fun entry reached =>
+            demanded_rulers notLaw no valid.2 entry reached) c inBranch
+        · rw [ite_eq_right inactive] at inBranch
+          exact lift_live inactive (fun entry reached =>
+            demanded_rulers notLaw yes valid.1.2 entry reached) c inBranch
 
   theorem actuals_demanded_rulers {env : Valuation}
       (notLaw : ∀ x, prior "NOT" [x] = if x = .nil then .symbol "T" else .nil)
       (args : Actuals) (valid : args.valid name = true) (c : RecursiveCall)
-      (mem : c ∈ args.demanded prior env) : ∀ ruler ∈ c.rulers, ruler.eval prior env ≠ .nil := by
+      (mem : c ∈ args.demanded name prior env) : ∀ ruler ∈ c.rulers, ruler.eval prior env ≠ .nil := by
     cases args with
     | nil => simp [Actuals.demanded] at mem
     | cons head tail =>
@@ -139,66 +146,6 @@ mutual
       rcases mem with inHead | inTail
       · exact demanded_rulers notLaw head valid.1 c inHead
       · exact actuals_demanded_rulers notLaw tail valid.2 c inTail
-end
-
-private theorem mem_addRuler (test : Term) {c : RecursiveCall} {cs : List RecursiveCall}
-    (mem : c ∈ cs) : { c with rulers := test :: c.rulers } ∈ addRuler test cs :=
-  List.mem_map_of_mem mem
-
-variable {f g : List Object → Object}
-
-mutual
-  theorem eval_congr {env : Valuation} (body : Body) (valid : body.valid name = true)
-      (agree : ∀ c ∈ body.demanded prior env,
-        f (c.actuals.map (Term.eval prior env)) = g (c.actuals.map (Term.eval prior env))) :
-      body.eval prior env f = body.eval prior env g := by
-    cases body with
-    | stable _ => rfl
-    | self args =>
-      simp only [Body.eval, Silmaril.Milawa.Proofs.evalArgs_map]
-      exact agree ⟨args.toList, []⟩ (by simp [Body.demanded])
-    | call target args =>
-      simp only [Body.valid, Bool.and_eq_true] at valid
-      exact congrArg (prior target) (actuals_eval_congr args valid.2 agree)
-    | lambdaActuals formals inner args =>
-      simp only [Body.valid, Bool.and_eq_true] at valid
-      exact congrArg (fun values => inner.eval prior (bindValues formals values))
-        (actuals_eval_congr args valid.2 agree)
-    | lambdaBody formals inner actuals =>
-      obtain ⟨_, length, innerValid, closed⟩ := lambda_body_guards valid
-      simp only [Body.eval]
-      apply eval_congr (env := bindValues formals (Term.evalArgs prior env actuals)) inner innerValid
-      intro c mem
-      let localEnv := bindValues formals (Term.evalArgs prior env actuals)
-      have close := closed c ((demands_sublist inner prior localEnv).mem mem)
-      have eq := (eval_substituted_call prior env formals actuals c length close).1
-      rw [← eq]
-      exact agree _ (List.mem_map_of_mem mem)
-    | branch test yes no =>
-      simp only [Body.valid, Bool.and_eq_true] at valid
-      by_cases inactive : test.eval prior env = .nil
-      · simp only [Body.eval, ite_eq_left inactive]
-        apply eval_congr no valid.2
-        intro c mem
-        exact agree { c with rulers := negate test :: c.rulers } (by
-          simpa only [Body.demanded, ite_eq_left inactive] using mem_addRuler (negate test) mem)
-      · simp only [Body.eval, ite_eq_right inactive]
-        apply eval_congr yes valid.1.2
-        intro c mem
-        exact agree { c with rulers := test :: c.rulers } (by
-          simpa only [Body.demanded, ite_eq_right inactive] using mem_addRuler test mem)
-
-  theorem actuals_eval_congr {env : Valuation} (args : Actuals) (valid : args.valid name = true)
-      (agree : ∀ c ∈ args.demanded prior env,
-        f (c.actuals.map (Term.eval prior env)) = g (c.actuals.map (Term.eval prior env))) :
-      args.eval prior env f = args.eval prior env g := by
-    cases args with
-    | nil => rfl
-    | cons head tail =>
-      simp only [Actuals.valid, Bool.and_eq_true] at valid
-      simp only [Actuals.eval]
-      rw [eval_congr head valid.1 (fun c mem => agree c (List.mem_append_left _ mem)),
-        actuals_eval_congr tail valid.2 (fun c mem => agree c (List.mem_append_right _ mem))]
 end
 
 mutual
@@ -210,27 +157,22 @@ mutual
     | stable term =>
       exact (Admission.Proofs.eval_agrees keep env term (by simpa [Body.valid] using valid)).symm
     | self args =>
-      simp only [Body.eval, Body.term, Term.eval]
-      rw [Admission.Proofs.evalArgs_agrees keep env args (by simpa [Body.valid] using valid)]
+      simp only [Body.eval, Body.term, Term.eval, actuals_eval_term base keep args valid]
     | call target args =>
       simp only [Body.valid, Bool.and_eq_true, bne_iff_ne] at valid
       simp only [Body.eval, Body.term, Term.eval, keep target valid.1,
         actuals_eval_term base keep args valid.2]
-    | lambdaBody formals inner actuals =>
-      obtain ⟨stable, _, innerValid, _⟩ := lambda_body_guards valid
-      simp only [Body.eval, Body.term, Term.eval, Admission.Proofs.evalArgs_agrees keep env actuals stable]
-      exact eval_term (env := bindValues formals (Term.evalArgs prior env actuals)) base keep inner innerValid
-    | lambdaActuals formals inner actuals =>
-      simp only [Body.valid, Bool.and_eq_true] at valid
-      simp only [Body.eval, Body.term, Term.eval, actuals_eval_term base keep actuals valid.2]
-      exact (Admission.Proofs.eval_agrees keep _ inner (by simpa using valid.1.1)).symm
+    | lambdaApp formals inner actuals =>
+      obtain ⟨_, actualsValid, innerValid, _⟩ := lambda_guards valid
+      simp only [Body.eval, Body.term, Term.eval, actuals_eval_term base keep actuals actualsValid]
+      exact eval_term (env := bindValues formals (Term.evalArgs after env (actuals.terms name)))
+        base keep inner innerValid
     | branch test yes no =>
       simp only [Body.valid, Bool.and_eq_true, bne_iff_ne] at valid
-      obtain ⟨⟨⟨notIf, testStable⟩, yesValid⟩, noValid⟩ := valid
-      have testEq := Admission.Proofs.eval_agrees keep env test (by simpa using testStable)
-      simp only [Body.eval, Body.term, Arguments.ofList, Term.eval, Term.evalArgs, testEq,
-        keep "IF" (Ne.symm notIf), base "IF" _ rfl, eval_term base keep yes yesValid,
-        eval_term base keep no noValid]
+      obtain ⟨⟨⟨notIf, testValid⟩, yesValid⟩, noValid⟩ := valid
+      simp only [Body.eval, Body.term, Arguments.ofList, Term.eval, Term.evalArgs,
+        keep "IF" (Ne.symm notIf), base "IF" _ rfl, eval_term base keep test testValid,
+        eval_term base keep yes yesValid, eval_term base keep no noValid]
 
   theorem actuals_eval_term {env : Valuation} (base : prior.BaseCompatible)
       (keep : ∀ target, target ≠ name → ∀ values, after target values = prior target values)
@@ -242,6 +184,77 @@ mutual
       simp only [Actuals.valid, Bool.and_eq_true] at valid
       simp only [Actuals.eval, Actuals.terms, Term.evalArgs,
         eval_term base keep head valid.1, actuals_eval_term base keep tail valid.2]
+end
+
+private theorem mem_addRuler (test : Term) {c : RecursiveCall} {cs : List RecursiveCall}
+    (mem : c ∈ cs) : { c with rulers := test :: c.rulers } ∈ addRuler test cs :=
+  List.mem_map_of_mem mem
+
+variable {g : List Object → Object}
+
+mutual
+  theorem eval_congr {env : Valuation} (base : prior.BaseCompatible)
+      (keep : ∀ target, target ≠ name → ∀ values, after target values = prior target values)
+      (body : Body) (valid : body.valid name = true)
+      (agree : ∀ c ∈ body.demanded name after env,
+        after name (c.actuals.map (Term.eval after env)) = g (c.actuals.map (Term.eval after env))) :
+      body.eval prior env (after name) = body.eval prior env g := by
+    cases body with
+    | stable _ => rfl
+    | self args =>
+      have argsSame := actuals_eval_congr base keep args valid
+        (fun c mem => agree c (List.mem_cons_of_mem _ mem))
+      simp only [Body.eval, ← argsSame, actuals_eval_term base keep args valid,
+        Silmaril.Milawa.Proofs.evalArgs_map]
+      exact agree ⟨(args.terms name).toList, []⟩ List.mem_cons_self
+    | call target args =>
+      simp only [Body.valid, Bool.and_eq_true] at valid
+      exact congrArg (prior target) (actuals_eval_congr base keep args valid.2 agree)
+    | lambdaApp formals inner actuals =>
+      obtain ⟨length, actualsValid, innerValid, closed⟩ := lambda_guards valid
+      have argsSame := actuals_eval_congr base keep actuals actualsValid
+        (fun c mem => agree c (List.mem_append_left _ mem))
+      simp only [Body.eval, ← argsSame, actuals_eval_term base keep actuals actualsValid]
+      let terms := actuals.terms name
+      let localEnv := bindValues formals (Term.evalArgs after env terms)
+      apply eval_congr (env := localEnv) base keep inner innerValid
+      intro c mem
+      have close := closed c ((demands_sublist inner name after localEnv).mem mem)
+      have eq := (eval_substituted_call after env formals terms c length close).1
+      rw [← eq]
+      exact agree _ (List.mem_append_right _ (List.mem_map_of_mem mem))
+    | branch test yes no =>
+      simp only [Body.valid, Bool.and_eq_true] at valid
+      have testSame := eval_congr base keep test valid.1.1.2
+        (fun c mem => agree c (List.mem_append_left _ mem))
+      simp only [Body.eval, ← testSame, eval_term base keep test valid.1.1.2]
+      by_cases inactive : (test.term name).eval after env = .nil
+      · simp only [ite_eq_left inactive]
+        apply eval_congr base keep no valid.2
+        intro c mem
+        exact agree { c with rulers := negate (test.term name) :: c.rulers }
+          (List.mem_append_right _ (by
+            simpa only [ite_eq_left inactive] using mem_addRuler (negate (test.term name)) mem))
+      · simp only [ite_eq_right inactive]
+        apply eval_congr base keep yes valid.1.2
+        intro c mem
+        exact agree { c with rulers := test.term name :: c.rulers }
+          (List.mem_append_right _ (by
+            simpa only [ite_eq_right inactive] using mem_addRuler (test.term name) mem))
+
+  theorem actuals_eval_congr {env : Valuation} (base : prior.BaseCompatible)
+      (keep : ∀ target, target ≠ name → ∀ values, after target values = prior target values)
+      (args : Actuals) (valid : args.valid name = true)
+      (agree : ∀ c ∈ args.demanded name after env,
+        after name (c.actuals.map (Term.eval after env)) = g (c.actuals.map (Term.eval after env))) :
+      args.eval prior env (after name) = args.eval prior env g := by
+    cases args with
+    | nil => rfl
+    | cons head tail =>
+      simp only [Actuals.valid, Bool.and_eq_true] at valid
+      simp only [Actuals.eval]
+      rw [eval_congr base keep head valid.1 (fun c mem => agree c (List.mem_append_left _ mem)),
+        actuals_eval_congr base keep tail valid.2 (fun c mem => agree c (List.mem_append_right _ mem))]
 end
 
 end Silmaril.Milawa.Admission.Recursive.Proofs
