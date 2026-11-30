@@ -38,9 +38,9 @@ one test out from the innermost branch. The regression elaborates the
 same resolved source as an ordinary core term in the extended signature
 and proves that it equals the recursive block's equation body. It then
 proves pointwise agreement with the admitted interpretation for every
-standard-object valuation. Changed import homes, self-call homes, arity,
-a qualified formal, a nondecreasing argument, the measure slot, and the
-certificate path are covered by rejection tests.
+standard-object valuation. The rejection tests cover changed import and
+self-call homes, call arity, the home of a qualified formal reference in
+the body, a nondecreasing argument, the measure slot, and the certificate path.
 [Lean proof and regressions](../../tests/acl2/CheckPackageRecursion.lean)
 
 Stock ACL2 independently certifies the same book, includes it in a fresh
