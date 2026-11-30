@@ -1,7 +1,8 @@
 module
 
-public import Silmaril.SSA.Isotope.BrookesLetParIter.Divergence.Native.Comparison.Plan.Defs
+public import Silmaril.SSA.Isotope.BrookesLetParIter.Divergence.Native.Defs
 public import Silmaril.SSA.Isotope.BrookesLetParIter.Divergence.IterationLaw.Comparison
+public import Silmaril.SSA.Isotope.BrookesLetParIter.Divergence.StructuralLaws.Defs
 public import Silmaril.Semantics.Brookes.Divergence.Context.Defs
 import Silmaril.SSA.Isotope.BrookesLetParIter.Divergence.Native.Renaming.Thms
 import Silmaril.SSA.Isotope.BrookesLetParIter.Divergence.IterationLaw.Simulation.Thms
@@ -52,8 +53,11 @@ private theorem unfold_comparison (ha : HasType Instr Γ β a A)
     (fun current => lowerNative hb γ (ρ, current))
 
 public theorem iterUnfold_compares (ha : HasType Instr Γ β a A)
-    (hb : HasType Instr Γ (.snoc β A) b (coprod B A)) : Native.Compares (.iterFixpoint ha hb) :=
-  fun γ ρ => (unfold_comparison ha hb γ ρ).mutuallySimulates
+    (hb : HasType Instr Γ (.snoc β A) b (coprod B A)) (γ : CtxDen Γ) (ρ : BoundDen β) :
+    (lowerNative (.iter ha hb) γ ρ).MutuallySimulates
+      (lowerNative (.let₁ ha (.case hb HasType.newest
+        (.iter HasType.newest hb.underBinder.underBinder))) γ ρ) :=
+  (unfold_comparison ha hb γ ρ).mutuallySimulates
 
 public theorem iterUnfold_parallelEquivalent (ha : HasType Instr Γ β a A)
     (hb : HasType Instr Γ (.snoc β A) b (coprod B A)) (γ : CtxDen Γ) (ρ : BoundDen β) :
