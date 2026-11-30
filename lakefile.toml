@@ -1093,6 +1093,20 @@ name = "parquetTimestampMixedCodecV2Lz4WrongCodec"
 path = "tools/parquet-timestamp-mixed-codec-v2-lz4/mutated_wrong_codec.parquet"
 
 [[lean_exe]]
+name = "parquet-timestamp-mixed-lz4-plain-regression"
+srcDir = "tools/parquet-timestamp-mixed-codec-v2-lz4-plain"
+root = "ParquetTimestampMixedLz4PlainRegression"
+needs = ["parquetTimestampMixedLz4PlainAssembly", "parquetTimestampMixedLz4PlainBadCRC"]
+
+[[input_file]]
+name = "parquetTimestampMixedLz4PlainAssembly"
+path = "tools/parquet-timestamp-mixed-codec-v2-lz4-plain/assembled_required.parquet"
+
+[[input_file]]
+name = "parquetTimestampMixedLz4PlainBadCRC"
+path = "tools/parquet-timestamp-mixed-codec-v2-lz4-plain/mutated_competing_crc.parquet"
+
+[[lean_exe]]
 name = "hive-parquet-discovery-stress"
 root = "tests.formats.HiveParquetDiscoveryStress"
 

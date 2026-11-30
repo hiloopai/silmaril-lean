@@ -1,0 +1,23 @@
+{
+  "assemblies_and_controls": {
+    "assembled_late_delta": "3a32e4192c40e39f73eb84c3f2ba1ffca2d834ccea2a6d9115066b651510c250",
+    "assembled_late_v1": "b4412673eb18a68581b9eebc30fffeb0d9bab6b4ba57746a4f0dede7861642b8",
+    "assembled_nullable": "7e7ba4347d99823cf6cc00510feb5080eb89a7ffc6678aafd66871bae1ee6365",
+    "assembled_predecessor": "383b85a294792e15f99cc12faff37215b80d76d7d2c57d24cff0b2d42c5122b2",
+    "assembled_required": "d0af61269496a16571ad8d1797253045b48989868e5a2851631f072cbff0c2c6",
+    "mutated_competing_crc": "b9cfb39fc89d67af39689c4dc85a43ea983e2730fa31f3702e89b2c19764464d",
+    "mutated_negative_size": "bca9008c39e1f70de9027df946444f0b0d8c686b17cb3b29d87721e905c2ac49",
+    "mutated_raw_tail": "2c34b7a2ab7948552986e521258287890600c17297c10e293f18fcb06e2ced18",
+    "mutated_required_crc": "ec3b928d507a3c519a588fe66620337e23d810b61474f04220b9eba34f631638"
+  },
+  "producers": {
+    "dictionary_nullable": "8639f5ce2d7a787c781a06730c7bd123f1b1d59e34eaa5e48a3794c814c2ac0b",
+    "dictionary_required": "77be92bea0fce5b86eab6a2e0fb2ba02a5e3c16ae6e5a518d8d2928610aac66a",
+    "lz4_delta_control": "8abc2a2a629a9d21d6936517aabfaeba0266289e52f0404b2a737aa90eee05aa",
+    "lz4_v1_control": "8c74da33c6491200e9d79cabf0958882aa3566516acfbc98d5baeee923515427",
+    "plain_nullable": "0dad5b9ab93ed71f844c78dc3f19639f03686ff4b5c12869d6ffc1e6bf419557",
+    "plain_required": "0457a24ceb9d75063f98c89a6a994dd2f95b27e3ac0c70ceef17d128c7293e7d",
+    "zero_nullable": "d4c4ef689010cf886b688be517d5c8e0c48ef43e88ccfc3d5b88fc01945609ee",
+    "zero_required": "f28121c37e461e313016bb86656fea3bcb18b9c7b83762d63608280a0231fa9a"
+  }
+}

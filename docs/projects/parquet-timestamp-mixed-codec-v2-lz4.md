@@ -21,6 +21,7 @@ fallible Events observation before IPC.
 | `MixedCodec.V2`, `WithSnappy`, `WithUncompressed` | Per-group V2 dispatch starts with GZIP and Zstandard then adds Snappy and uncompressed through explicit entry points. The strict dispatchers admit PLAIN, dictionary-only or terminal fallback under their own rules. |
 | `ScalarAndDictionary` and its `WithV1` and `AllCodecs` entry points | Per-group dispatch between scalar and dictionary profiles for codec IDs 0, 1, 2 and 6. The latter entry points add specific V1 dictionary admissions. |
 | `MixedCodec.V2.WithLz4Raw` | The four-codec V2 dispatcher with an additional codec-7 V2 dictionary/fallback branch. |
+| [`MixedCodec.V2.WithLz4Raw.WithPlain`](parquet-timestamp-mixed-codec-v2-lz4-plain.md) | Opt-in codec-7 V2 dictionary-free PLAIN alongside the dictionary and other codec branches. |
 
 [Scalar dispatch](parquet-timestamp-scalar-dispatch.md) ·
 [Nullable LZ4_RAW PLAIN](parquet-timestamp-lz4-raw.md) ·
