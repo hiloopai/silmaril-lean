@@ -72,5 +72,7 @@ jobs:
             ${{ runner.temp }}/sqlite-ledger/replay/julian-day/receipt.json
             ${{ runner.temp }}/sqlite-ledger/replay/*.axioms.txt
             ${{ runner.temp }}/sqlite-ledger/replay/batches/*.axioms.txt
+            ${{ runner.temp }}/sqlite-ledger/replay/batches/canonical/*.lean
             ${{ runner.temp }}/sqlite-ledger/replay/batches/batch-b/*.lean
+            ${{ runner.temp }}/sqlite-ledger/replay/batches/batch-c/*.json
           retention-days: 14

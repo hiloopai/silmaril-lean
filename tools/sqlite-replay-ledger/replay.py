@@ -488,6 +488,9 @@ def replay_batch_b(ledger, work, out, batch):
     receipts = read(driver / "records.json")
     require((receipts["schema"], receipts["audit"], receipts["abi"]) == (1, BASELINE, "SysV AMD64"),
             "unexpected Batch B receipt profile")
+    pairs = receipts["pairs"]
+    require(pairs.keys() == batch["domains"].keys(), "unexpected Batch B downstream proof set")
+    namespace = batch["namespace"]
     scratch = out / "batch-b.bin"
     rows, aliases = [], []
     for profile, report in receipts["profiles"].items():
@@ -495,7 +498,12 @@ def replay_batch_b(ledger, work, out, batch):
             row = batch_row(ledger, scratch, profile, symbol, receipt["extent"], receipt["bodyHex"])
             require(row["normalized"] == [op.replace(" -> instruction ", " instruction ") for op in receipt["stream"]],
                     f"{profile}/{symbol}: Batch B stream changed")
-            row.update(status="accepted", theorem=f"{batch['namespace']}.{receipt['theorem']}",
+            pair = pairs[symbol]
+            require(receipt["spec"] == pair["spec"], f"{profile}/{symbol}: Batch B result spec changed")
+            row.update(status="accepted", theorem=f"{namespace}.{receipt['theorem']}",
+                       validation_theorem=f"{namespace}.{receipt['validation']}",
+                       downstream_theorem=f"{namespace}.{pair['downstreamTheorem']}",
+                       evaluator=f"{namespace}.{pair['evaluator']}",
                        spec=receipt["spec"], max_retirements=receipt["maxRetirements"],
                        domain=batch["domains"][symbol])
             rows.append(row)
@@ -510,10 +518,50 @@ def replay_batch_b(ledger, work, out, batch):
     batch["aliases"] = aliases
 
 
+def replay_batch_c(ledger, work, out, batch):
+    driver = TOOLS / "sqlite-getters-batch-c"
+    output = out / "batch-c"
+    python(driver / "replay.py", work, output)
+    receipts = read(output / "checked-records.json")
+    require((receipts["schema"], receipts["auditMain"], receipts["crossBinaryReuseCredit"])
+            == ("sqlite-getters-batch-c/v1", BASELINE, 0), "unexpected Batch C receipt profile")
+    rows, seen = [], set()
+    by_symbol = defaultdict(list)
+    for receipt in receipts["rows"]:
+        profile, symbol, extent = (receipt[k] for k in ("profile", "symbol", "extent"))
+        found = ledger.images[profile].symbols([symbol])[symbol]
+        data = bytes(found["bytes"])
+        require(found["extent"] == extent and not found["hasRelocation"]
+                and data.hex() == receipt["bodyHex"] and digest(data) == receipt["bodySha256"]
+                and (receipt["abi"], receipt["entryOffset"]) == ("sysv64", 0),
+                f"{profile}/{symbol}: Batch C receipt changed")
+        key = profile, symbol, extent["symbolIndex"]
+        require(key not in seen and ledger.rows.get(key, {}).get("status") != "accepted",
+                f"{profile}/{symbol}: duplicate Batch C coverage")
+        seen.add(key)
+        row = {"profile": profile, "symbol": symbol, "extent": extent, "abi": receipt["abi"],
+               "status": "accepted", "body_sha256": receipt["bodySha256"], "body_hex": receipt["bodyHex"],
+               "normalized": receipt["instructionStream"], "theorem": receipt["theorem"],
+               "contract": receipt["contract"], "domain": batch["domains"][symbol]}
+        if "image" in receipt:
+            row["image"] = receipt["image"]
+        rows.append(row)
+        by_symbol[symbol].append(row)
+    require(by_symbol.keys() == batch["domains"].keys(), "unexpected Batch C symbol set")
+    for symbol, pair_rows in by_symbol.items():
+        prefix = "diagnostic" if symbol == "sqlite3PagerBackupPtr" else "matrix-3.54.1"
+        require(len(pair_rows) == 2 and {r["profile"] for r in pair_rows} == {prefix + "-gcc", prefix + "-clang"}
+                and len({tuple(r["normalized"]) for r in pair_rows}) == 1,
+                f"{symbol}: unexpected Batch C compiler pair")
+    batch.update(rows=rows, distinct_names=len(by_symbol), new_exact_symbol_entries=len(rows),
+                 byte_distinct_bodies=len({r["body_sha256"] for r in rows}), meaningful_stream_differences=0)
+
+
 def replay_batches(ledger, out, work):
     out.mkdir()
     specs = read(HERE / "batches.json")
-    python(TOOLS / "sqlite-canonical-pure/replay.py", "--matrix", work, "--out", out / "canonical")
+    run("bash", ROOT / "examples/sqlite-source-spec/check-timeout.sh",
+        "--matrix", work, "--out", out / "canonical")
     canonical = specs["canonical"]
     timeout = pair(ledger, "sqlite3_setlk_timeout", ("matrix-3.54.1-gcc", "matrix-3.54.1-clang"),
                    canonical["module"], canonical["theorem"])
@@ -521,6 +569,7 @@ def replay_batches(ledger, out, work):
     canonical.update(reuse=timeout, new_exact_symbol_entries=0)
     replay_batch_a(ledger, work, out, specs["batch_a"])
     replay_batch_b(ledger, work, out, specs["batch_b"])
+    replay_batch_c(ledger, work, out, specs["batch_c"])
 
     related = specs["related"]
     imports = list(dict.fromkeys(item["module"] for item in related))

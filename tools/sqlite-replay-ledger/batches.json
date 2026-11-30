@@ -10,7 +10,22 @@
     "frame": "One backed return-slot read, unchanged memory and FS base, preserved registers outside RAX, RCX, RDX and RSP. Flags and allowed scratch registers may differ.",
     "source_interface": "SETLK_TIMEOUT and API_ARMOR absent. Canonical IR returns 25 for ms < -1, otherwise 0. No named imports.",
     "kernel_scope": "Both checked-in receipts validate to one i32 expression; first return is conditional on EntryMapped and CallReady.",
-    "provenance": "Host re-extraction checks full ELF and macro digests, symbol and executable extent, and relocation restriction. Lean checks equality to both compiled receipts."
+    "provenance": "Host re-extraction checks full ELF and macro digests, symbol and executable extent, and relocation restriction. Lean checks equality to both compiled receipts.",
+    "source_refinement": {
+      "pr": 6364,
+      "merge": "466856b8dc966c8ba4d6efd4f267a4addab6acbf",
+      "hosted_ci": "https://github.com/hiloopai/silmaril-lean/actions/runs/46458623186/attempts/2",
+      "kind": "generated-c-contract",
+      "module": "SqliteSourceSpec.Timeout",
+      "agreement_theorem": "SqliteSourceSpec.Timeout.canonical_agrees",
+      "result_theorem": "SqliteSourceSpec.Timeout.returns_generated",
+      "source_theorem": "SqliteSourceSpec.Timeout.returns_with_source",
+      "contract": "Silmaril.Compiler.C.PureSpec.Sqlite.Timeout.sqlite3_setlk_timeoutContract",
+      "source_interface": "GNU C17 SysV LP64 typed int (sqlite3 *, int, int). Both macros are undefined. Low RSI and RDX supply ms and flags. The initialized db pointer is supplied as a C value.",
+      "kernel_scope": "One AgreesOn proof specializes to the two existing #6328 exact receipts. The first return theorem retains EntryMapped, CallReady and the canonical frame, and the typed C invocation preserves memory.",
+      "provenance": "The host pins both preprocessing profiles, complete preprocessed source and header digests, and separately re-extracts both canonical ELF receipts.",
+      "new_exact_symbol_entries": 0
+    }
   },
   "related": [
     {
@@ -92,12 +107,34 @@
     "namespace": "Silmaril.Elf.Corpus.SqliteDiagnosticB",
     "frame": "Open9 first near return within the binary-specific retirement bound, one backed return-slot read and otherwise no data access. Memory and FS base are unchanged. Callee state is preserved outside RAX, RCX, RDX and the required RSP increment.",
     "source_interface": "Input is the low word of RDI. ASCII hex is guarded, abs saturates on INT_MIN, and frame-page arithmetic uses the C u32 and size_t widths fixed by the build.",
-    "kernel_scope": "Six first-return theorems over the full executable symbol bytes conditional on EntryMapped, CallReady and the per-function guard. Each pair uses a single result specification and allows binary-specific scratch and flag effects.",
+    "kernel_scope": "Each image validation establishes bounded first return and frame against an image-independent evaluator under EntryMapped, CallReady and the per-function guard. The GCC and Clang validations for each symbol share one downstream result theorem.",
     "provenance": "The batch driver checks exact ELF and fixture metadata, mapped static symbol extent, relocation exclusion and bytes with GNU and LLVM boundary checks. Lean checks the regenerated slices and the bounded machine proofs.",
     "domains": {
       "sqlite3AbsInt32": "All signed i32 inputs. Saturating absolute value including INT_MIN.",
       "sqlite3HexToInt": "ASCII 0 through 9, A through F or a through f in low RDI. AL is the digit value.",
       "walFramePage": "All u32 frame inputs. The 32-bit addition of 4096 wraps before the 64-bit size_t subtraction and division, and the observed result is low EAX."
+    },
+    "refinement": {
+      "pr": 6423,
+      "merge": "34a7525e5e358a5d9a5af09e568c8b4288ab6ff3",
+      "composition": "Silmaril.Elf.Corpus.SqliteDiagnosticB.Correct.of_eval",
+      "new_exact_symbol_entries": 0
+    }
+  },
+  "batch_c": {
+    "pr": 6351,
+    "merge": "c75f8aa44a4b479521856d9905b55e91e1b12a41",
+    "kind": "final-elf",
+    "module": "SqliteGettersBatchC",
+    "frame": "X86.Ext first return with an exact data-read trace including RET. Only RAX, RIP, RSP and the stated modeled flags may change. Memory and FS base are preserved.",
+    "kernel_scope": "Per-symbol first-return contracts conditional on exact executable mapping, backed SysV return slot and the stated data, layout or resolved-image premises.",
+    "provenance": "Host whole ELF, exact static extent, GNU and LLVM boundaries, relocation clearance, and exact image data and bindings where needed. Lean checks the decoded paths and the runtime contracts.",
+    "domains": {
+      "sqlite3_db_handle": "Null returns null. A non-null Vdbe supplies a backed readable 8-byte db field at RDI and an opaque pointer result.",
+      "sqlite3_str_errcode": "Null returns SQLITE_NOMEM (7). A non-null accumulator supplies a readable accError byte at RDI + 28, zero-extended to RAX.",
+      "sqlite3PagerBackupPtr": "A non-null correctly laid-out Pager supplies a lower-canonical pBackup member span at RDI + 112. LEA forms its address.",
+      "sqlite3_sourceid": "The RIP-relative image address has the backed readable pinned NUL-terminated source ID bytes.",
+      "sqlite3_libversion": "A backed readable GOT slot contains this image’s local sqlite3_version address and the pinned NUL-terminated version string is readable at that address."
     }
   }
 }

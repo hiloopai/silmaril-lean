@@ -60,7 +60,7 @@ disjoint from the input, outer return word and live code.
 | Pair | Verified evidence | Instruction comparison |
 | --- | --- | --- |
 | `sqlite3_str_length`, legacy GCC `0x10060` and Clang `0x12e70` | Whole-image SHA-256, exact executable symbol spans, and both extracted slices equal the inputs of `strLength_pair`. GCC also has `GccStrLengthFile.CFG.symbol_code_at`. | GCC zeroes EAX before TEST/JE and uses a common RET. Clang branches to a separate zero-return block. |
-| `sqlite3_setlk_timeout`, matrix GCC `0x286a0` and Clang `0x242e0` | #6328 is an explicit post-baseline adapter. Full ELF, macro and symbol pins are reread and matched to its compiled receipts. `timeout_returns` uses one `timeout_agrees` proof. | GCC compares first and uses MOV into EDX for zero. Clang zeroes ECX with XOR before its comparison. Both return the same canonical signed-i32 result. |
+| `sqlite3_setlk_timeout`, matrix GCC `0x286a0` and Clang `0x242e0` | #6328 checks both exact receipts against one canonical expression. #6364 connects the two accepted receipts to the generated typed C contract through `SqliteSourceSpec.Timeout.canonical_agrees` and `AgreesOn`. Both contributions share the same ledger pair and add zero receipts to the baseline. [Typed C contract][timeout-source] | GCC compares first and uses MOV into EDX for zero. Clang zeroes ECX with XOR before its comparison. Both return the same canonical signed-i32 result. |
 | `btreeParseCellPtrNoPayload`, corpus and matrix GCC | Two checked full caller extents share the private address-parameterized first-return proof with the one-byte guard. | Only the rel32 CALL immediate changes. The two normalized streams coincide. |
 | `sqlite3_libversion_number`, legacy GCC and Clang | `libversionNumber_pair` applies the same first-return theorem at each executable slice. | The six bytes are identical. |
 
@@ -70,30 +70,44 @@ non-null entries, each state must admit a four-byte read at its own
 The C layout and source digest identify the interface; the proof starts from
 loaded machine bytes. For timeout, the second integer argument is low RSI,
 both SETLK_TIMEOUT and API_ARMOR are disabled, and a valid modeled SysV
-return slot is required. The pure return result permits the observed
-differences in scratch state.
+return slot is required. The typed C signature is `int (sqlite3 *, int, int)`.
+`returns_with_source` supplies an initialized `db` as a C value, interprets
+low RSI and RDX as `ms` and `flags`, and retains the canonical first-return
+frame. The host replay checks both C preprocessing profiles and ELF
+receipts. [Source composition][timeout-source] · [#6364 hosted CI][timeout-ci]
 
 The #5718 source-to-IR rung, #5824 symbolic path proof and #5815 abstract
 call-evidence proof have dedicated theorem references. #6335 contributes
 generated C contracts, including `sqlite3AbsInt32`. #6337 contributes
 abstract WAL recovery and native-data fixtures.
 
-The merged diagnostic batches are explicit additions. The #5510 baseline
+The merged batches are explicit additions. The #5510 baseline
 rows retain their original checker outcome.
 
 | Addition | Names | Exact linked entries | Byte-distinct bodies | Pairs with different meaningful streams |
 | --- | ---: | ---: | ---: | ---: |
 | Batch A | 4 | 8 | 4 | 0 |
 | Batch B | 3 | 6 | 6 | 3 |
+| Batch C | 5 | 10 | 9 | 0 |
 
 Batch A uses byte-identical compiler variants for `walNextHash`, `walHash`,
 `pwr10to2` and `pwr2to10`. Its source domain retains the positive page
 assertion and the signed overflow bounds. Batch B covers signed saturating
 `sqlite3AbsInt32`, guarded ASCII `sqlite3HexToInt` and unsigned
-`walFramePage`. Its shared specifications retain each body's retirement
-bound and modeled frame. The `jsonHexToInt` alias shares the GCC extent
+`walFramePage`. The updated Batch B adapter replays #6423. For each
+function, two exact image validations compose through `Correct.of_eval`
+with a shared downstream theorem (`absEval_sound`, `hexEval_sound` or
+`walEval_sound`). The original six entries retain their retirement bounds
+and modeled frames. The `jsonHexToInt` alias shares the GCC extent
 and has the same bytes at a separate Clang extent, with zero coverage
-from either occurrence. [Batch A][batch-a] · [Batch B][batch-b]
+from either occurrence. [Batch A][batch-a] · [Batch B][batch-b] · [Shared Batch B proofs][batch-b-refinement]
+
+Batch C covers five getter pairs across the stock matrix and diagnostic
+builds. The ledger retains each ELF entry address, body and any required
+image data. The normalized streams ignore padding,
+branch distances and RIP-relative displacements, so these pairs add no
+credit for reuse across different streams. The version getter requires the
+locally resolved GOT slot and readable pinned string. [Batch C][batch-c]
 
 ## Replay
 
@@ -124,7 +138,11 @@ kernel rejections.
 contains `census/targets.json`, the full census, `pure/census-summary.json`,
 `pure/cfg-census-summary.json`, `dasl/coverage.json`, the four `dasl/*.dasl`
 records, `julian-day/receipt.json`, and the generated certificate sources.
-`batches/canonical/CanonicalTimeoutReceipts.lean` binds the #6328 fixtures.
+`batches/canonical/CanonicalTimeoutReceipts.lean` binds the #6328 fixtures
+during the #6364 source replay. `batches/batch-b/Audit.lean` checks the
+separate image validations and the shared result proofs. Batch C retains
+its re-extracted `batches/batch-c/checked-records.json` and normalized
+`batches/batch-c/streams.json`.
 The [hosted replay workflow][ci] publishes the ledger, logs and selected
 adapter artifacts.
 
@@ -151,3 +169,7 @@ audit revision.
 [ci]: ../../.github/workflows/sqlite-replay-ledger.yml
 [batch-a]: ../sqlite-pure-batch-a/README.md
 [batch-b]: ../sqlite-pure-batch-b/README.md
+[batch-b-refinement]: https://github.com/hiloopai/silmaril-lean/pull/6423
+[batch-c]: ../sqlite-getters-batch-c/README.md
+[timeout-source]: ../../docs/projects/sqlite-source-specs.md#canonical-timeout-across-gcc-and-clang
+[timeout-ci]: https://github.com/hiloopai/silmaril-lean/actions/runs/46458623186/attempts/2

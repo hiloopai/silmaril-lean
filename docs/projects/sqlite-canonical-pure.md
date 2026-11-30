@@ -113,6 +113,18 @@ body. In the optional replay it checks that the host-extracted records
 equal the checked-in records and kernel-replays that evidence.
 [Matrix build recipe](sqlite-pure-translation.md#signed-timeout)
 
+The generated C contract in #6364 uses the full typed prototype
+`int (sqlite3 *, int, int)`. One `AgreesOn` proof,
+`SqliteSourceSpec.Timeout.canonical_agrees`, relates the common canonical
+expression to the generated result. `returns_generated` applies that
+proof to each #6328 receipt. `returns_with_source` also checks the typed C
+invocation and preserves the canonical first-return frame. Low RSI and
+RDX supply `ms` and `flags`. The caller supplies an initialized C
+`db` value. The ledger records a single GCC and Clang receipt pair
+with both proof references.
+[Generated source contract](sqlite-source-specs.md#canonical-timeout-across-gcc-and-clang) ·
+[Ledger](../../tools/sqlite-replay-ledger/README.md#cross-build-inspection)
+
 The host reader and SHA-256 checks supply file provenance. The theorem
 assumes the supplied receipt, its executable mapping in machine memory,
 the admitted stack slot and the declared ABI input interpretation.
