@@ -242,10 +242,14 @@ def record_metadata(nodes, descriptors, body_length, codec=1, method=0, counts=(
     return finish_message(builder, 3, builder.EndObject(), body_length)
 
 
+def zstd_block(kind, size, body=b"", *, last=False):
+    return (8 * size + 2 * kind + int(last)).to_bytes(3, "little") + body
+
+
 def raw_frame(data):
     # RFC 8878 single-segment frame, one last raw block, no checksum.
     assert len(data) < 256
-    return bytes.fromhex("28b52ffd20") + bytes([len(data)]) + (8 * len(data) + 1).to_bytes(3, "little") + data
+    return bytes.fromhex("28b52ffd20") + bytes([len(data)]) + zstd_block(0, len(data), data, last=True)
 
 
 def length_word(length, data=b""):
@@ -288,7 +292,7 @@ def independent(add, directory):
     ]
     observation = expected(batch, nodes, body, descriptors, encodings, expanded)
     total = sum(map(len, expanded))
-    add("independent", schema, metadata, body, observation, cap=total)
+    add("independent", schema, metadata, body, observation, cap=total, work_cap=0)
     add("compressed-feature", schema_metadata((2,)), metadata, body, observation,
         legacy=["unsupported (schemaFeatures)", "unsupported (compression)",
                 "metadata (unsupported (schemaFeatures))"])
@@ -297,13 +301,39 @@ def independent(add, directory):
     add("big-endian", schema_metadata(endian=1), metadata, body, "schema (unsupported (endianness 1))")
 
     def rejected(name, error, *, changed_pieces=pieces, changed_nodes=nodes,
-                 change_layout=lambda ranges: ranges, change_body=lambda body: body, cap=CAP, **options):
+                 change_layout=lambda ranges: ranges, change_body=lambda body: body,
+                 cap=CAP, work_cap=None, **options):
         ranges, source = place(changed_pieces)
         wire = record_metadata(changed_nodes, change_layout(ranges), len(source), **options)
-        add(name, schema, wire, change_body(source), error, cap=cap)
+        add(name, schema, wire, change_body(source), error, cap=cap, work_cap=work_cap)
 
     def replace(index, replacement):
         return [replacement if i == index else piece for i, piece in enumerate(pieces)]
+
+    # The empty raw and compressed blocks charge 2*8 and 5*8 respectively.
+    int_frame = (bytes.fromhex("28b52ffd2008") + zstd_block(0, 8, int_data)
+                 + zstd_block(0, 0) + zstd_block(2, 2, b"\0\0", last=True))
+    # An 8 MiB advertised window retains only 7 bytes before the last two blocks.
+    tail_frame = (bytes.fromhex("28b52ffd0068") + zstd_block(0, 7, tail[:7])
+                  + zstd_block(0, 0) + zstd_block(1, 1, tail[7:], last=True))
+    history_pieces = replace(1, length_word(8, int_frame))
+    history_pieces[-1] = length_word(8, tail_frame)
+    ranges, source = place(history_pieces)
+    wire = record_metadata(nodes, ranges, len(source))
+    carrier = framed(schema) + framed(wire, source) + EOS
+    (directory / "history.arrows").write_bytes(carrier)
+    with pa.ipc.open_stream(carrier) as reader:
+        assert list(reader) == [batch]
+    history_observation = expected(batch, nodes, source, ranges, encodings, expanded)
+    charge = 56 + 28
+    add("history-default", schema, wire, source, history_observation, cap=total)
+    add("history-at-cap", schema, wire, source, history_observation, cap=total, work_cap=charge)
+    add("history-below-cap", schema, wire, source, f"historyWorkLimit {charge} {charge - 1}",
+        cap=total, work_cap=charge - 1)
+    # A bad suffix in the earlier frame would fail if decoded before the later buffer is budgeted.
+    history_pieces[1] += b"\0"
+    rejected("history-before-codec", f"historyWorkLimit {charge} {charge - 1}",
+             changed_pieces=history_pieces, cap=total, work_cap=charge - 1)
 
     rejected("lz4-default", "metadata (unsupportedCodec 0)", codec=0)
     rejected("unknown-codec", "metadata (unsupportedCodec 9)", codec=9)
@@ -330,6 +360,9 @@ def independent(add, directory):
     rejected("frame-suffix", "buffer 1 (zstd (frame (trailingInput)))", changed_pieces=replace(1, pieces[1] + b"\0"))
     rejected("second-frame", "buffer 1 (zstd (frame (trailingInput)))",
              changed_pieces=replace(1, pieces[1] + raw_frame(b"")))
+    dictionary_frame = bytes.fromhex("28b52ffd210108") + zstd_block(0, 8, int_data, last=True)
+    rejected("dictionary-frame", "buffer 1 (zstd (frame (unsupportedDictionary 1)))",
+             changed_pieces=replace(1, length_word(8, dictionary_frame)))
     rejected("aggregate-limit", f"expansionLimit {total} {total - 1}", cap=total - 1)
     rejected("aggregate-before-codec", f"expansionLimit {total} {total - 1}",
              changed_pieces=replace(1, length_word(8, b"invalid")), cap=total - 1)
@@ -355,17 +388,19 @@ def main():
     directory.mkdir(parents=True, exist_ok=True)
     cases = {}
 
-    def add(name, schema, record, body, observation, cap=CAP, legacy=None):
+    def add(name, schema, record, body, observation, cap=CAP, work_cap=None, legacy=None):
         assert name not in cases
         for suffix, data in [("schema", schema), ("record", record), ("body", body)]:
             (directory / f"{name}.{suffix}").write_bytes(data)
         if legacy is None and isinstance(observation, dict):
             legacy = ["ok", "unsupported (compression)", "metadata (unsupported (compression))"]
-        cases[name] = cap, observation, legacy
+        cases[name] = cap, work_cap if work_cap is not None else "-", observation, legacy
 
     compressed_count = genuine(add, directory)
     independent(add, directory)
-    (directory / "cases.tsv").write_text("".join(f"{name}\t{case[0]}\n" for name, case in cases.items()))
+    (directory / "cases.tsv").write_text("".join(
+        f"{name}\t{cap}\t{work_cap}\n" for name, (cap, work_cap, _, _) in cases.items()
+    ))
     result = subprocess.run(
         [LAKE, "env", "lean", "-DautoImplicit=false", "-DwarningAsError=true", "--run", DRIVER, directory],
         cwd=ROOT, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
@@ -375,7 +410,7 @@ def main():
         sys.exit(result.stdout)
     results = {entry["case"]: entry for entry in map(json.loads, result.stdout.splitlines())}
     assert results.keys() == cases.keys()
-    for name, (_, expectation, legacy) in cases.items():
+    for name, (_, _, expectation, legacy) in cases.items():
         entry = results[name]
         saw = entry["outcome"]
         if isinstance(expectation, str):
@@ -385,9 +420,9 @@ def main():
         if legacy is not None:
             observed = [canonical_error(entry[key]) for key in ("primitiveSchema", "primitiveRecord", "mixed")]
             assert observed == list(map(canonical_error, legacy)), (name, observed, legacy)
-    for name in ("pyarrow-zstd.arrows", "pyarrow-plain.arrows", "independent.arrows"):
+    for name in ("pyarrow-zstd.arrows", "pyarrow-plain.arrows", "independent.arrows", "history.arrows"):
         print(f"{hashlib.sha256((directory / name).read_bytes()).hexdigest()}  {name}")
-    accepted = sum(isinstance(case[1], dict) for case in cases.values())
+    accepted = sum(isinstance(case[2], dict) for case in cases.values())
     print(f"PyArrow {pa.__version__}: {compressed_count} genuinely compressed buffers, "
           f"{accepted} exact batch observations, {len(cases) - accepted} typed rejection cases.")
 

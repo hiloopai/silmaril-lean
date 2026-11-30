@@ -41,11 +41,10 @@ private def describe {α ε : Type} [Repr ε] : Except ε α → Json
   | .ok _ => toJson "ok"
   | .error error => toJson (reprStr error)
 
-private def check (directory : System.FilePath) (name : String) (cap : Nat) : IO Json := do
+private def check (directory : System.FilePath) (name : String) (limits : BodyCompression.Limits) : IO Json := do
   let schema ← load (directory / (name ++ ".schema"))
   let record ← load (directory / (name ++ ".record"))
   let body ← load (directory / (name ++ ".body"))
-  let limits : BodyCompression.Limits := { expandedBytes := cap }
   let outcome := match BodyCompression.readBatch limits schema record body with
     | .ok batch => observationJson batch
     | .error error => toJson (reprStr error)
@@ -60,7 +59,9 @@ public def main (args : List String) : IO UInt32 := do
   let [path] := args | return 2
   let directory := System.FilePath.mk path
   for line in ← IO.FS.lines (directory / "cases.tsv") do
-    let [name, capText] := line.splitOn "\t" | return 2
+    let [name, capText, workCapText] := line.splitOn "\t" | return 2
     let some cap := capText.toNat? | return 2
-    IO.println (← check directory name cap).compress
+    let limits : BodyCompression.Limits := { expandedBytes := cap }
+    let some workCap := if workCapText == "-" then some limits.historyWork else workCapText.toNat? | return 2
+    IO.println (← check directory name { limits with historyWork := workCap }).compress
   return 0

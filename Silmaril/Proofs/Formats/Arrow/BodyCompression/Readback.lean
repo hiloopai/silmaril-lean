@@ -174,6 +174,7 @@ theorem readBatch_sound {limits : BodyCompression.Limits} {schema record body : 
   obtain ⟨budget, budgetOk, success⟩ := bind_ok success
   obtain ⟨plans, plansOk, success⟩ := bind_ok success
   obtain ⟨expansionCheck, expansionOk, success⟩ := bind_ok success
+  obtain ⟨_, _, success⟩ := bind_ok success
   obtain ⟨buffers, buffersOk, success⟩ := bind_ok success
   obtain ⟨columns, columnsOk, success⟩ := bind_ok success
   cases success

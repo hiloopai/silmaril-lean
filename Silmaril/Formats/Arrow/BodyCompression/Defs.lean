@@ -11,6 +11,7 @@ exact RecordBatch body. Descriptor offsets are relative to that original body. -
 
 namespace Silmaril.Formats.Arrow.BodyCompression
 
+open Silmaril.Formats.Compression.Zstd
 open Silmaril.Formats.Compression.Zstd.CheckedFrame
 
 structure Limits where
@@ -18,6 +19,8 @@ structure Limits where
   expandedBytes : Nat := 64 * 1024 * 1024
   zstdWindow : Nat := 8 * 1024 * 1024
   commandsPerBlock : Nat := 131072 / 3
+  /-- Maximum charged visits to retained Zstd history bytes across one batch. -/
+  historyWork : Nat := 512 * 1024 * 1024
   deriving Repr
 
 inductive BufferError where
@@ -33,6 +36,7 @@ inductive Error where
   | body (cause : Arrow.Error)
   | buffer (index : Nat) (cause : BufferError)
   | expansionLimit (declared limit : Nat)
+  | historyWorkLimit (charged limit : Nat)
   | column (index : Nat) (cause : Arrow.Error)
   deriving DecidableEq, Repr
 
@@ -190,10 +194,44 @@ def checkExpansion (limit : Nat) (plans : List BufferPlan) : Except Error Unit :
   let total := (plans.map BufferPlan.expandedLength).sum
   if total > limit then .error (.expansionLimit total limit) else .ok ()
 
+/-- Scan complete physical blocks. The retained bound starts at zero in each
+dictionary-free frame. Charge the append and extract in `History.advance`,
+including on the last block. A compressed block also charges the sequence
+executor's first history copy, array-to-list conversion and prefix drop.
+Array growth after the first copy is amortized against block output. -/
+def scanHistory (maximum retention limit : Nat)
+    (available retained charged : Nat) (input : List UInt8) : Except Error Nat := do
+  let first :: second :: third :: rest := input | return charged
+  let block := BlockHeader.ofBytes first second third
+  if block.size > maximum || block.kind == 3 then return charged
+  let wireSize := if block.kind == 1 then 1 else block.size
+  if available < 3 + wireSize then return charged
+  let nextCharge := charged + (if block.kind == 2 then 5 else 2) * retained
+  if nextCharge > limit then throw (.historyWorkLimit nextCharge limit)
+  if block.last then return nextCharge
+  let outputBound := if block.kind == 2 then maximum else block.size
+  scanHistory maximum retention limit (available - (3 + wireSize))
+    (min retention (retained + outputBound)) nextCharge (rest.drop wireSize)
+termination_by available
+
+/-- Budget the full batch before expanding its first descriptor. Malformed
+envelopes or incomplete block chains stop that scan and leave diagnostics to
+the decoder, which still checks the original bytes. -/
+def checkHistoryWork (limits : Limits) (body : KBytes) (plans : List BufferPlan) :
+    Except Error Unit := do
+  let mut charged := 0
+  for plan in plans do
+    if let .zstd declared := plan.encoding then
+      let input := payload body plan.wire
+      let frameLimits := (zstdLimits limits input.len declared).frame
+      if let .ok (_, header, blocks) := CheckedFrame.Internal.openFrame frameLimits input.toList then
+        charged ← scanHistory (blockMaximum header) (min header.windowSize declared)
+          limits.historyWork blocks.length 0 charged blocks
+
 end Internal
 
-/-- Check the entire original layout, cell budget and aggregate expansion
-before slicing any payload, decoding any frame or allocating any column. -/
+/-- Check the original layout, cell budget and aggregate expansion before
+slicing payloads, then check history work before decoding any frame. -/
 def readBatch (limits : Limits) (schema record body : KBytes) : Except Error Observed := do
   let ipc := limits.observation.ipc
   let fields ← (readSchema ipc schema).mapError .schema
@@ -203,6 +241,7 @@ def readBatch (limits : Limits) (schema record body : KBytes) : Except Error Obs
   (Body.checkBudget limits.observation fields.length metadata.batch.rowCount).mapError .body
   let plans ← Internal.planBuffers body 0 metadata.batch.buffers
   Internal.checkExpansion limits.expandedBytes plans
+  Internal.checkHistoryWork limits body plans
   let buffers ← Internal.expandBuffers limits body 0 plans
   let columns ← Internal.readColumns 0 fields metadata.batch.nodes buffers
   return ⟨fields, metadata, buffers, columns⟩
