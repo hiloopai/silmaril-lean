@@ -17,8 +17,8 @@ conversion between TT and TDB.
 
 Use `Positions.NonzeroRays` when evaluating elongation and phase together.
 New Moon corresponds to a phase angle near π and full Moon to one near zero.
-The finite Sun distance means that phase angle and elongation need not sum to
-π. The waxing indicator is positive when the Moon's projected longitude
+In a nondegenerate Earth–Moon–Sun triangle, their sum falls short of π by
+the angle at the Sun. The waxing indicator is positive when the Moon's projected longitude
 leads the Sun's by an angle in (0, π). Negative means waning in that
 convention. A zero determinant leaves the sense indeterminate, including at
 a vanishing projection. The ecliptic pole must be in the same right-handed
@@ -50,17 +50,17 @@ SHA-256 of `moon98.c` is
 The source implements Jean Meeus, *Astronomical Algorithms*, 2nd ed.,
 Willmann-Bell, 1998, ch. 47, and cites the fundamental arguments of
 Simon et al. The subset omits all other rows and additive corrections.
-It supplies position in the ecliptic axes directly. ERFA's accuracy
-statistics for its fuller model over 1950–2100 do not apply to this subset.
-There is no certified date range or physical accuracy envelope for it.
+It supplies position in the ecliptic axes directly. ERFA reports accuracy
+statistics over 1950–2100 for its fuller model. This subset's validity range
+and physical accuracy remain uncertified.
 [Simon et al., 1994](https://ui.adsabs.harvard.edu/abs/1994A%26A...282..663S/abstract)
 
 ## Error bounds
 
 `vector_error_of_time` composes same-instant truncation error with a
 reference displacement bound. For a body with truncation allowance ε and
-displacement bound \(L|\Delta t|\), the resulting allowance is
-\(\delta = \epsilon + L|\Delta t|\). Here \(\Delta t\) is the difference of
+displacement bound $L|\Delta t|$, the resulting allowance is
+$\delta = \epsilon + L|\Delta t|$. Here $\Delta t$ is the difference of
 the reference epochs in days on one scale. The caller supplies the
 same-instant comparison for the approximate model at its own scale and
 the reference at the model instant. Bounds apply to coordinates measured
@@ -68,13 +68,13 @@ from one common origin across snapshots. For mean ecliptic of date, a
 displacement bound includes the change in axes.
 
 `phaseAngle_error_of_time` applies these allowances to each body. If
-\(r_E\) and \(r_S\) are the reference Moon-to-Earth and Moon-to-Sun rays,
+$r_E$ and $r_S$ are the reference Moon-to-Earth and Moon-to-Sun rays,
 the bound in radians is
 
-\[
+$$
 \pi \left(\frac{\delta_E + \delta_M}{\|r_E\|}
           + \frac{\delta_S + \delta_M}{\|r_S\|}\right).
-\]
+$$
 
 Both rays must be nonzero in each snapshot. The proof uses the triangle
 inequality for vector angles and bounds the angular distance between
@@ -107,9 +107,9 @@ The comparison evaluates a Python transcription of the Lean orbit with
 the same reference Sun. Across these dates the largest observed Moon
 vector difference is about 1,300 km and the largest phase-angle difference
 is about 0.147°. The longitude sense differs in the near-new and near-full
-cases, where small longitude errors can cross a sign boundary. These
-samples establish regression values for the specified dates; the Lean
-error theorems are separate from the numerical evaluation.
+cases, where small longitude errors can cross a sign boundary. The
+sampled differences are regression values for these dates. The physical
+error allowances in the Lean theorems remain hypotheses.
 [Reference fixture](../../tests/science/lunar/de440s-cases.json)
 
 ```sh
