@@ -222,13 +222,45 @@ over two processors and an address. Its four cache reads use the fixed graph
 application policy. If both values differ from `NoVal`, they must agree.
 
 The `RdMiss` and `DoWr` endpoint equations expose the strict capacity guard
-and the exact enqueue payload for use in transition proofs. Inductive
-preservation across the original action and both original theorem
-entailments remain open.
+and the exact enqueue payload for the safety proof.
 [Enqueue equations](tla-sequences.md#writethroughcache-enqueue-actions) ·
 [Pinned predicates](https://github.com/tlaplus/tlaplus/blob/bc1b506bdcad80bb518bf3776a9161c34ff0fc4c/tlatools/org.lamport.tlatools/test-model/examples/SpecifyingSystems/CachingMemory/WriteThroughCache.tla#L12-L21) ·
 [Pinned Seq body](https://github.com/tlaplus/tlaplus/blob/bc1b506bdcad80bb518bf3776a9161c34ff0fc4c/tlatools/org.lamport.tlatools/src/tla2sany/StandardModules/Sequences.tla#L20) ·
 [Lean shapes and equations](../../tests/semantics/tla-named-functions/CachePredicates.lean)
+
+### WriteThroughCache safety
+
+`write_through_cache_safety` proves `Spec => [](TypeInvariant /\ Coherence)`
+for the original anonymous theorem at zero-based unit 18. The hash gate checks
+that its three operands resolve to `Spec`, `TypeInvariant`, and `Coherence` at
+units 17, 5, and 6. The Lean statement composes the denotation of the original
+temporal formula with the checked denotations of those state definitions.
+
+The induction strengthens the five type conditions with the request record
+schema for every busy or waiting buffer and agreement of every present cache
+entry with `vmem`. The `vmem` certificate identifies the exact source predecessor
+with a left fold in queue order. Appending a read or removing a read leaves
+the view unchanged. Appending a write updates the view at the requested
+address. Committing the head write to `wmem` and removing it preserves the view.
+`MemQRd` fills from the current view, and `DoWr` updates the writer and each
+cache that already holds the address. The proof covers `Req`, `Rsp`, `RdMiss`,
+`DoRd`, `DoWr`, `Evict`, `MemQWr`, `MemQRd`, initialization and stuttering of
+the original six-coordinate tuple. Both expanded `Tail` CASE expressions
+use the original binder and evaluate to the tuple of remaining entries.
+
+The model premises are tagged sets for `Proc`, `Adr` and `Val`, a positive
+natural `QLen` as in the source assumption, Boolean-valued instances of the
+captured `Send` and `Reply`, and invalid binary and list disjunction branches
+that never return TRUE. The last premise is satisfied by returning FALSE on
+those invalid operands and lets the Next equation extract a true disjunct.
+The proof uses the fixed tagged choice, application and collection policies
+and the pinned standard numeric interpretations. The data sets may be
+infinite and the interface state and initial interface set are supplied by
+the model. The second root theorem `Spec => LM!Spec` remains open.
+
+[Pinned root theorem](https://github.com/tlaplus/tlaplus/blob/bc1b506bdcad80bb518bf3776a9161c34ff0fc4c/tlatools/org.lamport.tlatools/test-model/examples/SpecifyingSystems/CachingMemory/WriteThroughCache.tla#L88-L89) ·
+[Lean proof and axiom audit](../../tests/semantics/tla-temporal-source/InstanceReplay.lean) ·
+[Source gate](../../tests/semantics/tla-temporal-source/check.py)
 
 Other recursive bodies, top-level named functions and refinement remain open.
 [SelectSeq source adapter](tla-sequences.md#selectseq) ·

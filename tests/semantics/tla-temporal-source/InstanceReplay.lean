@@ -1,8 +1,15 @@
 module
 
+import CachePredicates
+
 public import Silmaril.Logic.Temporal.TLA.DataElab.Temporal.Thms
 import Silmaril.Logic.Temporal.TLA.DataElab.Temporal.Predecessor.Defs
 import Silmaril.Logic.Temporal.TLA.DataElab.NamedFunctions.Source.Thms
+import Silmaril.Logic.Temporal.TLA.DataElab.WriteThroughCache.Thms
+import Silmaril.Logic.Temporal.TLA.DataElab.Case.Thms
+import Silmaril.Logic.Temporal.TLA.Data.Thms
+import Silmaril.Logic.Temporal.TLA.DataElab.Sequences.Thms
+import all Silmaril.Logic.Temporal.TLA.DataElab.WriteThroughCache.Defs
 import all Silmaril.Logic.Temporal.TLA.Resolution.Names
 import all Silmaril.Logic.Temporal.TLA.DataElab.Sequences.Defs
 meta import Silmaril.Logic.Temporal.TLA.DataElab.Temporal.Predecessor.Defs
@@ -17,6 +24,8 @@ meta import Silmaril.Logic.Temporal.TLA.DataElab.Collections.Defs
 meta import Silmaril.Logic.Temporal.TLA.Surface.Parser.Defs
 
 open Silmaril.Logic.Temporal.TLA Resolution DataElab Temporal Data.Tagged
+
+attribute [-simp] Tagged.Policy.holds_eq
 
 private meta abbrev interfaceConstant (i : Nat) : BindingId :=
   .declared ⟨"MemoryInterface", [.unit 1, .member i]⟩
@@ -41,7 +50,7 @@ private meta def internalMemoryCoordinate (i : Nat) : BindingId :=
   .declared ⟨"InternalMemory", [.unit 0, .member i]⟩
 
 private meta def cacheCoordinate (i : Nat) : BindingId :=
-  .declared ⟨"WriteThroughCache", [.unit 0, .member i]⟩
+  WriteThroughCache.coordinate i
 
 private meta abbrev cacheInitSite : Site := ⟨"WriteThroughCache", [.unit 4]⟩
 
@@ -179,6 +188,21 @@ private def checkCacheNextOrigins (registry : CheckedRegistry) : Except String U
     if name == "Evict" then require (path ++ [.argument 1]) a
   let _ ← checkCacheMember registry ⟨root, [.unit 8, .body, .operand 0]⟩
     (.declared ⟨"InternalMemory", [.unit 5]⟩) 1
+
+-- Link the behavior and state-predicate certificates to the first root theorem.
+private def checkCacheSafetyStatement (registry : CheckedRegistry) : Except String Unit := do
+  let some root := registry.moduleAt cacheInitSite.moduleId | throw "missing WriteThroughCache"
+  let body := [Step.unit 18, .body]
+  let some (.theoremDecl ⟨none, .expr (.infix (.symbol "=>")
+      (.ref (.operator (.ident "Spec")) [] []) (.prefix .always (.infix (.symbol "/\\")
+        (.ref (.operator (.ident "TypeInvariant")) [] [])
+        (.ref (.operator (.ident "Coherence")) [] [])))), none⟩) := root.source.bind (·.units[18]?)
+    | throw "expected the original anonymous WriteThroughCache safety theorem at unit 18"
+  let refs := [(body ++ [.operand 0], 17), (body ++ [.operand 1, .operand 0, .operand 0], 5),
+    (body ++ [.operand 1, .operand 0, .operand 1], 6)]
+  for (path, unit) in refs do
+    unless (root.referenceAt path).map (·.target) == some (.declared ⟨cacheInitSite.moduleId, [.unit unit]⟩) do
+      throw s!"unexpected safety theorem reference at {reprStr path}"
 
 private def predecessorScope (dir : System.FilePath) : IO (ScopedExpr CacheSignature .collections) := do
   let standards := [("Naturals", Sequences.naturalsId), ("Sequences", Sequences.sequencesId)]
@@ -459,6 +483,7 @@ private noncomputable def cacheSpec : CacheForm := by_elab
   let some dir ← IO.getEnv "SILMARIL_TLA_MEMORY_FIXTURES"
     | throwError "the pinned WriteThroughCache fixture directory is required"
   let registry ← cacheGraph dir
+  Lean.ofExcept (checkCacheSafetyStatement registry)
   let checked ← Lean.ofExcept ((lowerFormulaWithPredecessor registry [] signature 96
     (.declared ⟨cacheInitSite.moduleId, [.unit 17]⟩)).mapError reprStr)
   quoteForm Lean.toExpr (Lean.mkConst ``CacheSignature) checked.form
@@ -2369,8 +2394,10 @@ private theorem cache_dord_endpoints (policy : Tagged.Policy) (invalid : Tagged.
   change (Value.mem _ (Value.set (SetData.enum _)) ∧ _ ∧ _ ∧ _ ∧ _ ∧ _) ↔ _
   have absent (w : Nat → V) := cache_absent_eval policy invalid seq external ρ s t w 13
   simp only [cacheEval, cacheInterpretation] at absent
-  simp [absent, Value.mem_set, SetData.mem_enum, withWitness, readHitFrame,
-    Operations.collection, Tagged.Policy.collectionOperations, Tagged.Policy.operations, Value.updateClauses]
+  rw [absent]
+  simp [Value.mem_set, SetData.mem_enum, withWitness, readHitFrame, Term.evalList, Term.eval,
+    Operations.collection, Tagged.Policy.collectionOperations, Tagged.Policy.operations,
+    Value.updateClauses, Value.updatePath_single]
 
 private theorem cache_evict_endpoints (policy : Tagged.Policy) (invalid : Tagged.CollectionPolicy)
     (seq : SequencePolicy) (external : ExternalInterpretation V signature)
@@ -2391,10 +2418,329 @@ private theorem cache_evict_endpoints (policy : Tagged.Policy) (invalid : Tagged
   · have absent (w : Nat → V) := cache_absent_eval policy invalid seq external ρ s t w 30
     simp only [cacheEval, cacheInterpretation] at absent
     simp [Term.evalList, Term.eval, processorControl, processorAddress, cacheAssign,
-      queueFrame, Term.evalClauses, implies_ofProp, Booleans.holds_ofProp, absent, withWitness,
-      evictFrame, Operations.collection, Tagged.Policy.collectionOperations, Tagged.Policy.operations,
-      Value.updateClauses]
+      queueFrame, Term.evalClauses, implies_ofProp, Booleans.holds_ofProp, absent,
+      withWitness, evictFrame]
+    rfl
   · simp [Term.evalList, Term.eval, cacheAssign, queueFrame, implies_ofProp, Booleans.isBoolean_ofProp]
+
+private theorem queue_entries_snoc {processes addresses values : SetData.{0}} {entries : List V}
+    (typed : QueueEntries processes addresses values entries) {p request : V}
+    (hp : processes.mem p) (hr : RequestSchema addresses values request) :
+    QueueEntries processes addresses values (entries ++ [Value.tuple [p, request]]) := by
+  intro e he
+  simp only [List.mem_append, List.mem_singleton] at he
+  rcases he with inQueue | rfl
+  · exact typed e inQueue
+  · exact ⟨p, request, hp, hr, rfl⟩
+
+set_option maxHeartbeats 2000000 in
+private theorem cache_rdmiss_invariant (policy : Tagged.Policy) (seq : SequencePolicy)
+    (ρ : RigidEnv V) {s t : S} {processes addresses values : SetData.{0}} {p : V}
+    {entries : List V} {limit : Int} (hp : processes.mem p)
+    (inv : CacheInvariant policy ρ processes addresses values s)
+    (queue : s (cacheCoordinate 4) = .tuple entries)
+    (step : WriteThroughCache.rdMissStep policy seq ρ s t p entries limit) :
+    CacheInvariant policy ρ processes addresses values t := by
+  classical
+  obtain ⟨old, oldQueue, typed, agrees⟩ := inv.queue
+  have oldEq := Value.tuple_injective (oldQueue.trans queue)
+  subst old
+  unfold WriteThroughCache.rdMissStep at step
+  obtain ⟨busy, read, _, _, hQueue, hCtl, _, hMem, hBuf, hCache⟩ := step
+  change t (cacheCoordinate 0) = s (cacheCoordinate 0) at hMem
+  change t (cacheCoordinate 1) = (s (cacheCoordinate 1)).update policy.numeric p (.string "waiting") at hCtl
+  change t (cacheCoordinate 2) = s (cacheCoordinate 2) at hBuf
+  change t (cacheCoordinate 3) = s (cacheCoordinate 3) at hCache
+  let request := (s (cacheCoordinate 2)).apply policy.numeric p
+  have hr : RequestSchema addresses values request := inv.pending p hp (Or.inl busy)
+  change t (cacheCoordinate 4) = (s (cacheCoordinate 4)).append seq (.tuple [p, request]) at hQueue
+  rw [queue, Value.append_tuple] at hQueue
+  refine ⟨?_, ?_, ?_, ?_, ?_,
+    entries ++ [.tuple [p, request]], hQueue.symm, queue_entries_snoc typed hp hr, ?_⟩
+  · simpa only [hMem] using inv.memory
+  · rw [hCtl]
+    exact update_in_function_set _ _ _ _ _ _ inv.control (by simp [cacheControlStates, SetData.mem_enum])
+  · simpa only [hBuf] using inv.buffer
+  · simpa only [hCache] using inv.cache
+  · rw [hCtl, hBuf]
+    exact pending_after_control_update _ inv.control hp inv.pending (fun _ => hr)
+  · rw [hMem, hCache, NamedFunctions.vmem_snoc, vmem_pair_step, ite_eq_left read]
+    exact agrees
+
+open Classical in
+private theorem cache_write_invariant (graph : Unspecified.{0})
+    {processes addresses range viewRange : SetData.{0}} {cache view absent p a value : V}
+    (typed : (processes.functionSet (addresses.functionSet range)).mem cache)
+    (viewTyped : (addresses.functionSet viewRange).mem view)
+    (ha : addresses.mem a) (valueTyped : range.mem value)
+    (agrees : CacheAgrees graph processes addresses absent cache view) :
+    let line := fun q => cache.apply graph q
+    let nextLine := fun q =>
+      if p = q ∨ (line q).apply graph a ≠ absent then (line q).update graph a value else line q
+    let next := Value.function (Graph.ofFn processes nextLine)
+    (processes.functionSet (addresses.functionSet range)).mem next ∧
+      CacheAgrees graph processes addresses absent next (view.update graph a value) := by
+  dsimp only
+  refine ⟨SetData.mem_functionSet.mpr ⟨_, rfl, Graph.domain_ofFn _ _, ?_⟩, ?_⟩
+  · intro q x rel
+    obtain ⟨hq, rfl⟩ := Graph.relates_ofFn.mp rel
+    have lineTyped := apply_of_typed_function graph typed hq
+    split
+    · exact update_in_function_set _ _ _ _ _ _ lineTyped valueTyped
+    · exact lineTyped
+  · intro q b hq hb
+    rw [Value.apply_function graph (Graph.relates_ofFn.mpr ⟨hq, rfl⟩),
+      apply_update_of_typed_function graph viewTyped ha hb]
+    have lineTyped := apply_of_typed_function graph typed hq
+    by_cases update : p = q ∨ (cache.apply graph q).apply graph a ≠ absent
+    · rw [ite_eq_left update, apply_update_of_typed_function graph lineTyped ha hb]
+      by_cases same : b = a
+      · simp only [ite_eq_left same, eq_self, implies_true]
+      · simp only [ite_eq_right same]
+        exact agrees q b hq hb
+    · rw [ite_eq_right update]
+      by_cases same : b = a
+      · subst b
+        exact fun present => (update (Or.inr present)).elim
+      · simp only [ite_eq_right same]
+        exact agrees q b hq hb
+
+set_option maxHeartbeats 2000000 in
+private theorem cache_dowr_invariant (policy : Tagged.Policy) (invalid : Tagged.CollectionPolicy)
+    (seq : SequencePolicy) (ρ : RigidEnv V) {s t : S} {processes addresses values : SetData.{0}}
+    {p : V} {entries : List V} {limit : Int} (hp : processes.mem p)
+    (proc : ρ (interfaceConstant 3) = .set processes)
+    (inv : CacheInvariant policy ρ processes addresses values s)
+    (queue : s (cacheCoordinate 4) = .tuple entries)
+    (step : WriteThroughCache.doWrStep policy invalid seq ρ s t p entries limit) :
+    CacheInvariant policy ρ processes addresses values t := by
+  classical
+  obtain ⟨old, oldQueue, typed, agrees⟩ := inv.queue
+  have oldEq := Value.tuple_injective (oldQueue.trans queue)
+  subst old
+  unfold WriteThroughCache.doWrStep at step
+  obtain ⟨busy, write, _, hCache, hQueue, hBuf, hCtl, _, hMem⟩ := step
+  change t (cacheCoordinate 0) = s (cacheCoordinate 0) at hMem
+  let request := (s (cacheCoordinate 2)).apply policy.numeric p
+  have hr : RequestSchema addresses values request := inv.pending p hp (Or.inl busy)
+  have fields := request_schema_fields policy.numeric hr
+  rcases fields with ⟨read, _⟩ | ⟨_, ha, hv⟩
+  · change request.apply policy.numeric (.string "op") = .string "Wr" at write
+    simp [write, Value.string_injective.eq_iff] at read
+  have viewTyped := vmem_typed policy.numeric inv.memory typed
+  have valueTyped : (cacheLineRange policy ρ values).mem (request.apply policy.numeric (.string "val")) :=
+    SetData.mem_union.mpr (Or.inl hv)
+  obtain ⟨nextCache, nextAgrees⟩ := cache_write_invariant policy.numeric inv.cache viewTyped ha valueTyped agrees
+    (p := p)
+  have hCache' : t (cacheCoordinate 3) = _ := hCache
+  change t (cacheCoordinate 3) = WriteThroughCache.writeCache policy invalid ρ s p request at hCache'
+  simp only [WriteThroughCache.writeCache, show ρ WriteThroughCache.proc = .set processes from proc,
+    Tagged.Policy.collectionOperations, Value.asSet_set] at hCache'
+  have absentTyped : (bufferRange policy ρ addresses values).mem (WriteThroughCache.noVal policy ρ) := by
+    unfold bufferRange
+    apply SetData.mem_union.mpr
+    right
+    change (SetData.enum [WriteThroughCache.noVal policy ρ]).mem (WriteThroughCache.noVal policy ρ)
+    simp [SetData.mem_enum]
+  obtain ⟨ctl, buffer, pending⟩ := cache_invariant_control_buffer policy ρ hp inv
+    (by simp [cacheControlStates, SetData.mem_enum]) absentTyped
+    (by simp [Value.string_injective.eq_iff]) hCtl hBuf
+  change t (cacheCoordinate 4) = (s (cacheCoordinate 4)).append seq (.tuple [p, request]) at hQueue
+  rw [queue, Value.append_tuple] at hQueue
+  refine ⟨?_, ctl, buffer, ?_, pending, entries ++ [.tuple [p, request]],
+    hQueue.symm, queue_entries_snoc typed hp hr, ?_⟩
+  · simpa only [hMem] using inv.memory
+  · rw [hCache']
+    exact nextCache
+  · rw [hCache', hMem, NamedFunctions.vmem_snoc, vmem_pair_step]
+    change request.apply policy.numeric (.string "op") = .string "Wr" at write
+    rw [ite_eq_right (by simp [write, Value.string_injective.eq_iff])]
+    exact nextAgrees
+
+private noncomputable def cacheTailTerm (slot : Nat) : CacheTerm :=
+  let source : Site := ⟨Sequences.sequencesId, [.unit 6, .body, .arm 0, .operand 1]⟩
+  let queue : CacheTerm := .flexible (cacheCoordinate 4)
+  .cases [(.eq true queue (.tuple rfl []),
+    .function rfl source (.declared (source.child (.bound 0) |>.child (.binder 0))) (slot + 1)
+      (WriteThroughCache.interval (.numeral 1) (WriteThroughCache.numeric 2 .sub (by
+        simp [Sequences.parsedOperatorAt, Sequences.parsedLenId, Sequences.parsedNumericAt,
+          Sequences.naturalsId, Sequences.sequencesId, Sequences.revision, List.lookup])
+        [WriteThroughCache.lengthTerm slot queue, .numeral 1]))
+      (.index rfl queue (WriteThroughCache.numeric 1 .add (by
+        simp [Sequences.parsedOperatorAt, Sequences.parsedLenId, Sequences.parsedNumericAt,
+          Sequences.naturalsId, Sequences.sequencesId, Sequences.revision, List.lookup])
+        [.witness (slot + 1), .numeral 1])))] none
+
+private theorem cache_tail_shapes : readTail = cacheTailTerm 0 ∧ writeTail = cacheTailTerm 1 :=
+  ⟨rfl, rfl⟩
+
+private theorem cache_tail_graph (graph : Unspecified.{0}) (head : V) (entries : List V) :
+    Graph.ofFn (.intRange 1 entries.length)
+      (fun key => (Value.tuple (head :: entries)).apply graph (Value.add graph key (.integer 1))) =
+      Graph.tuple entries := by
+  apply Graph.ext_of_domain_lookup (by simp)
+  intro key hKey
+  rw [Graph.domain_ofFn] at hKey
+  obtain ⟨j, rfl, lo, hi⟩ := (SetData.mem_intRange 1 entries.length).mp hKey
+  let i := (j - 1).toNat
+  have hi' : i < entries.length := by omega
+  have hNext : i + 1 < (head :: entries).length := by simpa using hi'
+  have tailKey : (↑(i + 1) : Int) = j := by omega
+  have headKey : j + 1 = (↑(i + 1 + 1) : Int) := by omega
+  rw [Graph.lookup_ofFn hKey, Value.add_integer, headKey, ← tailKey, Graph.lookup_tuple _ hi']
+  congr 1
+  exact Value.apply_function graph (Graph.lookup_eq_some.mp (Graph.lookup_tuple _ hNext))
+
+private theorem cache_tail_agrees (policy : Tagged.Policy) (invalid : Tagged.CollectionPolicy)
+    (seq : SequencePolicy) (external : ExternalInterpretation V signature)
+    (ρ : RigidEnv V) (s t : S) (slot : Nat) (head : V) (entries : List V)
+    (queue : s (cacheCoordinate 4) = .tuple (head :: entries)) :
+    cacheEval (cacheInterpretation policy invalid seq external) ρ s t cacheWitnesses (cacheTailTerm slot) =
+      .tuple entries := by
+  have length : cacheEval (cacheInterpretation policy invalid seq external) ρ s t cacheWitnesses
+      (WriteThroughCache.lengthTerm slot (.flexible (cacheCoordinate 4))) =
+      .integer (head :: entries).length := by
+    have agrees := WriteThroughCache.length_agrees policy invalid seq external ρ s t
+      cacheWitnesses slot (head :: entries) queue
+    rw [show s WriteThroughCache.memQ = .tuple (head :: entries) from queue, Value.len_tuple] at agrees
+    exact agrees
+  have nonempty : s (cacheCoordinate 4) ≠ .tuple [] := fun h =>
+    List.cons_ne_nil head entries (Value.tuple_injective (queue.symm.trans h))
+  have numeric (unit : Nat) (op : Tagged.NumericPrimitive)
+      (found : Sequences.parsedOperatorAt (.declared ⟨Sequences.naturalsId, [.unit unit]⟩) =
+        some (.inl op)) (args : List V) :=
+    Sequences.parsedExternal_apply policy seq external found args
+  unfold cacheEval cacheInterpretation at length ⊢
+  simp only [cacheTailTerm, WriteThroughCache.interval, WriteThroughCache.numeric,
+    Term.eval, Term.evalCaseArms, Term.evalList, numeric, Sequences.numeric_apply,
+    Tagged.Policy.interval_apply, Tagged.Policy.sub_apply, Tagged.Policy.add_apply,
+    withWitness, ite_true, ite_false, Bool.false_eq_true, length, Booleans.ofProp_true,
+    nonempty, Booleans.evalCase_single_true]
+  change (policy.collectionOperations invalid).function
+    (Value.interval policy.numeric (.integer 1)
+      (Value.sub policy.numeric (.integer (head :: entries).length) (.integer 1)))
+    (fun key => (s (cacheCoordinate 4)).apply policy.numeric (Value.add policy.numeric key (.integer 1))) = _
+  have size : ((head :: entries).length : Int) - 1 = (entries.length : Int) := by simp
+  rw [Value.sub_integer, size, Value.interval_integer, queue]
+  simp only [Tagged.Policy.collectionOperations, Value.asSet_set]
+  exact congrArg Value.function (cache_tail_graph policy.numeric head entries)
+
+private theorem cache_enqueue_shapes :
+    cacheBranches.rdMiss = WriteThroughCache.rdMissTerm ∧
+    cacheBranches.doWr = WriteThroughCache.doWrTerm :=
+  ⟨rfl, rfl⟩
+
+private theorem cache_next_invariant (policy : Tagged.Policy) (invalid : Tagged.CollectionPolicy)
+    (seq : SequencePolicy) (external : ExternalInterpretation V signature) (ρ : RigidEnv V)
+    {s t : S} {processes addresses values : SetData.{0}} {limit : Int}
+    (proc : ρ (interfaceConstant 3) = .set processes)
+    (adr : ρ (interfaceConstant 4) = .set addresses)
+    (val : ρ (interfaceConstant 5) = .set values)
+    (capacity : ρ WriteThroughCache.qLen = .integer limit)
+    (sendBoolean : BooleanInterface policy (send external))
+    (replyBoolean : BooleanInterface policy (reply external))
+    (inv : CacheInvariant policy ρ processes addresses values s)
+    (step : cacheBranchDisjunction (cacheInterpretation policy invalid seq external) ρ s t) :
+    CacheInvariant policy ρ processes addresses values t := by
+  obtain ⟨entries, queue, _, _⟩ := inv.queue
+  let I := cacheInterpretation policy invalid seq external
+  change cacheBranchDisjunction I ρ s t at step
+  rcases step with ⟨p, hp, req | rsp | miss | hit | write | ⟨a, ha, evict⟩⟩ | commit | fill
+  · obtain ⟨req, frame⟩ :=
+      (cache_req_endpoints policy invalid seq external ρ s t p addresses values adr val sendBoolean).mp req
+    exact cache_req_invariant policy external ρ (by simpa only [proc, Value.mem_set] using hp) inv req frame
+  · obtain ⟨rsp, frame⟩ := (cache_rsp_endpoints policy invalid seq external ρ s t p replyBoolean).mp rsp
+    exact cache_rsp_invariant policy external ρ (by simpa only [proc, Value.mem_set] using hp) inv rsp frame
+  · rw [cache_enqueue_shapes.1] at miss
+    have normalized := (WriteThroughCache.rdMiss_denotation policy invalid seq external ρ s t
+      cacheWitnesses p entries limit queue.symm capacity).mp miss
+    exact cache_rdmiss_invariant policy seq ρ (by simpa only [proc, Value.mem_set] using hp)
+      inv queue.symm normalized
+  · obtain ⟨active, _, present, hBuf, hCtl, frame⟩ :=
+      (cache_dord_endpoints policy invalid seq external ρ s t p).mp hit
+    exact cache_dord_invariant policy ρ (by simpa only [proc, Value.mem_set] using hp)
+      inv active present hBuf hCtl frame
+  · rw [cache_enqueue_shapes.2] at write
+    have normalized := (WriteThroughCache.doWr_denotation policy invalid seq external ρ s t
+      cacheWitnesses p entries limit queue.symm capacity).mp write
+    exact cache_dowr_invariant policy invalid seq ρ (by simpa only [proc, Value.mem_set] using hp)
+      proc inv queue.symm normalized
+  · obtain ⟨_, hCache, frame⟩ := (cache_evict_endpoints policy invalid seq external ρ s t p a).mp evict
+    exact cache_evict_invariant policy ρ (by simpa only [proc, Value.mem_set] using hp)
+      (by simpa only [adr, Value.mem_set] using ha) inv hCache frame
+  · have normalized := (cache_memqwr_endpoints policy invalid seq external ρ s t).mp commit
+    cases entries with
+    | nil => exact (normalized.1.1 queue.symm).elim
+    | cons head tail =>
+        exact cache_memqwr_invariant policy ρ inv queue.symm normalized
+          (cache_tail_shapes.2 ▸ cache_tail_agrees policy invalid seq external ρ s t 1 head tail queue.symm)
+  · have normalized := (cache_memqrd_endpoints policy invalid seq external ρ s t entries queue.symm).mp fill
+    cases entries with
+    | nil => exact (normalized.1.1 queue.symm).elim
+    | cons head tail =>
+        exact cache_memqrd_invariant policy ρ inv queue.symm normalized
+          (cache_tail_shapes.1 ▸ cache_tail_agrees policy invalid seq external ρ s t 0 head tail queue.symm)
+
+/-- Exact source Spec implies the strengthened tagged invariant at every state. -/
+private theorem write_through_cache_invariant (policy : Tagged.Policy) (invalid : Tagged.CollectionPolicy)
+    (seq : SequencePolicy) (external : ExternalInterpretation V signature)
+    (ρ : RigidEnv V) (σ : Behavior S) (processes addresses values : SetData.{0}) (limit : Int)
+    (proc : ρ (interfaceConstant 3) = .set processes)
+    (adr : ρ (interfaceConstant 4) = .set addresses)
+    (val : ρ (interfaceConstant 5) = .set values)
+    (capacity : ρ WriteThroughCache.qLen = .integer limit)
+    (sendBoolean : BooleanInterface policy (send external))
+    (replyBoolean : BooleanInterface policy (reply external))
+    (disjunction : DisjunctionPolicy policy)
+    (spec : (cacheSpec.toFormula (cacheInterpretation policy invalid seq external) ρ).Sat σ) :
+    ∀ n, CacheInvariant policy ρ processes addresses values (σ n) := by
+  obtain ⟨initial, next⟩ :=
+    (write_through_cache_spec_denotation policy invalid seq external ρ σ disjunction).mp spec
+  intro n
+  induction n with
+  | zero => exact cache_init_invariant policy invalid ρ (σ 0) processes addresses values proc adr val initial
+  | succ n ih =>
+      rcases next n with step | stutter
+      · exact cache_next_invariant policy invalid seq external ρ proc adr val capacity
+          sendBoolean replyBoolean ih step
+      · exact cache_invariant_stutter policy ρ ih stutter
+
+/-- The first root theorem at unit 18 of the pinned WriteThroughCache graph. -/
+private theorem write_through_cache_safety (policy : Tagged.Policy) (invalid : Tagged.CollectionPolicy)
+    (seq : SequencePolicy) (external : ExternalInterpretation V signature)
+    (ρ : RigidEnv V) (σ : Behavior S) (processes addresses values : SetData.{0}) (limit : Nat)
+    (proc : ρ (interfaceConstant 3) = .set processes)
+    (adr : ρ (interfaceConstant 4) = .set addresses)
+    (val : ρ (interfaceConstant 5) = .set values)
+    (capacity : ρ WriteThroughCache.qLen = .integer limit)
+    (_capacityPositive : 0 < limit)
+    (sendBoolean : BooleanInterface policy (send external))
+    (replyBoolean : BooleanInterface policy (reply external))
+    (disjunction : DisjunctionPolicy policy) :
+    ((cacheSpec.toFormula (cacheInterpretation policy invalid seq external) ρ).imp
+      (.always (.state fun s =>
+        CachePredicates.HoldsTypeInvariant policy invalid seq ⟨ρ, s⟩ ∧
+        CachePredicates.HoldsCoherence policy invalid seq ⟨ρ, s⟩))).Sat σ := by
+  change Formula.Holds σ (Formula.imp _ _) 0
+  rw [Formula.holds_imp]
+  intro spec n _
+  have inv := write_through_cache_invariant policy invalid seq external ρ σ processes addresses values limit
+    proc adr val capacity sendBoolean replyBoolean disjunction spec n
+  change CachePredicates.HoldsTypeInvariant policy invalid seq ⟨ρ, σ n⟩ ∧
+    CachePredicates.HoldsCoherence policy invalid seq ⟨ρ, σ n⟩
+  constructor
+  · apply (CachePredicates.typeInvariant_denotation policy invalid seq ⟨ρ, σ n⟩ proc adr val).mpr
+    obtain ⟨entries, queue, typed, _⟩ := inv.queue
+    refine ⟨inv.memory, inv.control, inv.buffer, inv.cache, entries, queue, ?_⟩
+    intro entry he
+    obtain ⟨p, request, hp, hr, eq⟩ := typed entry he
+    exact ⟨p, request, hp, SetData.mem_union.mpr hr, eq⟩
+  · apply (CachePredicates.coherence_denotation policy invalid seq ⟨ρ, σ n⟩ proc adr val).mpr
+    intro p q a hp hq ha presentP presentQ
+    have absent : CachePredicates.absent policy values = cacheAbsent policy ρ := by
+      simp only [CachePredicates.absent, cacheAbsent, val, Value.mem_set]
+    rw [absent] at presentP presentQ
+    exact cache_invariant_coherence policy ρ inv hp hq ha (Ne.symm presentP) (Ne.symm presentQ)
 
 open Lean in
 run_cmd do
@@ -2411,7 +2757,9 @@ run_cmd do
     ``Tagged.Policy.setUnion_set, ``Tagged.Policy.setUnion_of_asSet_none,
     ``lowerActionWithPredecessor, ``lowerFormulaWithPredecessor, ``write_through_cache_next_shape,
     ``write_through_cache_spec_shape, ``cache_predecessor_scope_shape, ``cache_predecessor_scope_denotation,
-    ``cache_memq_shapes, ``cache_tail_origins, ``write_through_cache_next_endpoints, ``write_through_cache_spec_denotation]
+    ``cache_memq_shapes, ``cache_tail_origins, ``write_through_cache_next_endpoints, ``write_through_cache_spec_denotation,
+    ``NamedFunctions.vmem_eq_foldl, ``NamedFunctions.vmem_nil, ``NamedFunctions.vmem_append,
+    ``NamedFunctions.vmem_snoc, ``NamedFunctions.vmem_cons, ``write_through_cache_invariant, ``write_through_cache_safety]
   let allowed := [``propext, ``Classical.choice, ``Quot.sound]
   for name in declarations do
     let axioms ← collectAxioms name

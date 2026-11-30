@@ -16,8 +16,8 @@ namespace Silmaril.Logic.Temporal.TLA.CachePredicates
 
 open Resolution DataElab Data.Tagged DataElab.NamedFunctions.Source
 
-private abbrev cacheVar (i : Nat) : BindingId := .declared ⟨"WriteThroughCache", [.unit 0, .member i]⟩
-private abbrev input (i : Nat) : BindingId := .declared ⟨"MemoryInterface", [.unit 1, .member i]⟩
+public abbrev cacheVar (i : Nat) : BindingId := .declared ⟨"WriteThroughCache", [.unit 0, .member i]⟩
+public abbrev input (i : Nat) : BindingId := .declared ⟨"MemoryInterface", [.unit 1, .member i]⟩
 
 meta section
 
@@ -202,11 +202,11 @@ private noncomputable def evaluate (term : Expr) (env : Nat → Value.{u}) : Val
 
 private def emptyEnv : Nat → Value.{u} := fun _ => .set .empty
 
-private noncomputable def requestSet (addresses values : SetData.{u}) : SetData.{u} :=
+@[expose] public noncomputable def requestSet (addresses values : SetData.{u}) : SetData.{u} :=
   (SetData.recordSet [("op", .enum [.string "Rd"]), ("adr", addresses)]).union
     (SetData.recordSet [("op", .enum [.string "Wr"]), ("adr", addresses), ("val", values)])
 
-private noncomputable def absent (policy : Tagged.Policy.{u}) (values : SetData.{u}) : Value.{u} :=
+@[expose] public noncomputable def absent (policy : Tagged.Policy.{u}) (values : SetData.{u}) : Value.{u} :=
   policy.choice.choose (fun x => ¬ values.mem x)
 
 theorem absent_outside_values (values : SetData.{u}) : ¬ values.mem (absent policy values) :=
@@ -364,17 +364,21 @@ private theorem holds_conjunction (B : Booleans Value.{u}) (ps : List Prop) :
   · rw [ite_eq_left (bad.mpr all)]
     exact iff_of_false B.not_holds_false all
 
-private noncomputable def withAbsent (values : SetData.{u}) : SetData.{u} :=
+@[expose] public noncomputable def withAbsent (values : SetData.{u}) : SetData.{u} :=
   values.union (.enum [absent policy values])
 
-private noncomputable def controlSet : SetData.{u} :=
+@[expose] public noncomputable def controlSet : SetData.{u} :=
   .enum (["rdy", "busy", "waiting", "done"].map Value.string)
 
+/-- Satisfaction of the original state predicate at unit 5. -/
+public noncomputable def HoldsTypeInvariant : Prop :=
+  policy.booleans.holds (evaluate policy invalid sequence state originalType emptyEnv)
+
 /-- All five state conjuncts evaluated against the original declarations. -/
-theorem typeInvariant_denotation {processors addresses values : SetData.{u}}
+public theorem typeInvariant_denotation {processors addresses values : SetData.{u}}
     (procAt : state.rigid (input 3) = .set processors) (addressesAt : state.rigid (input 4) = .set addresses)
     (valuesAt : state.rigid (input 5) = .set values) :
-    policy.booleans.holds (evaluate policy invalid sequence state originalType emptyEnv) ↔
+    HoldsTypeInvariant policy invalid sequence state ↔
       (addresses.functionSet values).mem (state.flexible (cacheVar 0)) ∧
       (processors.functionSet controlSet).mem (state.flexible (cacheVar 1)) ∧
       (processors.functionSet (((requestSet addresses values).union values).union
@@ -385,7 +389,7 @@ theorem typeInvariant_denotation {processors addresses values : SetData.{u}}
         ∀ entry ∈ entries, ∃ p r, processors.mem p ∧ (requestSet addresses values).mem r ∧
           Value.tuple [p, r] = entry := by
   classical
-  rw [typeInvariant_shape]
+  rw [HoldsTypeInvariant, typeInvariant_shape]
   let B := policy.booleans
   let valuesOf := fun (ts : List Expr) => Term.evalList (policy.collectionOperations invalid) B
     (Sequences.external policy sequence) state ts emptyEnv state.flexible
@@ -425,7 +429,7 @@ theorem typeInvariant_denotation {processors addresses values : SetData.{u}}
   simp only [all, List.mem_cons, List.not_mem_nil, or_false, forall_eq_or_imp, forall_eq,
     queue_denotation policy invalid sequence state procAt addressesAt valuesAt]
 
-private noncomputable def readCache (p a : Value.{u}) : Value.{u} :=
+@[expose] public noncomputable def readCache (p a : Value.{u}) : Value.{u} :=
   ((state.flexible (cacheVar 3)).apply policy.numeric p).apply policy.numeric a
 
 private theorem holds_implies (B : Booleans Value.{u}) (p q : Prop) :
@@ -452,16 +456,20 @@ private theorem coherence_clause {values : SetData.{u}}
   simp only [Value.mem_set, SetData.mem_enum, List.mem_cons, List.not_mem_nil, or_false, not_or, and_imp]
   rfl
 
+/-- Satisfaction of the original state predicate at unit 6. -/
+public noncomputable def HoldsCoherence : Prop :=
+  policy.booleans.holds (evaluate policy invalid sequence state originalCoherence emptyEnv)
+
 /-- Two processors' cache values at the same address agree whenever both are present. -/
-theorem coherence_denotation {processors addresses values : SetData.{u}}
+public theorem coherence_denotation {processors addresses values : SetData.{u}}
     (procAt : state.rigid (input 3) = .set processors) (addressesAt : state.rigid (input 4) = .set addresses)
     (valuesAt : state.rigid (input 5) = .set values) :
-    policy.booleans.holds (evaluate policy invalid sequence state originalCoherence emptyEnv) ↔
+    HoldsCoherence policy invalid sequence state ↔
       ∀ p q a, processors.mem p → processors.mem q → addresses.mem a →
         absent policy values ≠ readCache policy state p a →
         absent policy values ≠ readCache policy state q a →
         readCache policy state p a = readCache policy state q a := by
-  rw [coherence_shape]
+  rw [HoldsCoherence, coherence_shape]
   let B := policy.booleans
   change B.holds (B.ofProp (Bounded.quantify (policy.collectionOperations invalid) .forall
     (fun env => B.holds (evaluate policy invalid sequence state coherenceClause env))
