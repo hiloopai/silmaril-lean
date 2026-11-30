@@ -3,7 +3,7 @@ module
 public import Silmaril.Logic.ACL2.Standard.BitSelection.Thms
 public import Silmaril.Logic.ACL2.Standard.FixedWidth.Thms
 public import Silmaril.Logic.ACL2.X86Run.WithStep.Frontier.Defs
-public import Silmaril.Logic.ACL2.X86Run.Status.AppView.Thms
+public import Silmaril.Logic.ACL2.X86Run.Status.BooleanReaders.Thms
 public import Silmaril.Logic.ACL2.X86Run.WithStep.Thms
 
 @[expose] public section
@@ -16,7 +16,7 @@ open Standard
 theorem installed_exact : installedEntries =
     [(⟨"ACL2", "MV-NTH"⟩, 2), (⟨"BITOPS", "PART-SELECT-LOW-HIGH$INLINE"⟩, 3),
       (⟨"COMMON-LISP", "EQL"⟩, 2), (⟨"COMMON-LISP", "NOT"⟩, 1), (Status.appViewName, 1),
-      (⟨"X86ISA", "FAULT"⟩, 1),
+      (⟨"X86ISA", "ENABLE-PERIPHERALS"⟩, 1), (⟨"X86ISA", "FAULT"⟩, 1), (⟨"X86ISA", "HANDLE-EXCEPTIONS"⟩, 1),
       (⟨"X86ISA", "MS"⟩, 1), (⟨"X86ISA", "PREFIXES->ADR$INLINE"⟩, 1),
       (⟨"X86ISA", "PREFIXES->NUM$INLINE"⟩, 1), (⟨"X86ISA", "PREFIXES->NXT$INLINE"⟩, 1)] := by decide
 
@@ -29,10 +29,8 @@ theorem remaining_entries_exact : remainingEntries =
       (⟨"X86ISA", "!VEX-PREFIXES->BYTE0$INLINE"⟩, 2),
       (⟨"X86ISA", "!VEX-PREFIXES->BYTE1$INLINE"⟩, 2),
       (⟨"X86ISA", "ADD-TO-*IP$INLINE"⟩, 4),
-      (⟨"X86ISA", "ENABLE-PERIPHERALS"⟩, 1),
       (⟨"X86ISA", "EVEX-DECODE-AND-EXECUTE"⟩, 7),
       (⟨"X86ISA", "GET-PREFIXES"⟩, 6),
-      (⟨"X86ISA", "HANDLE-EXCEPTIONS"⟩, 1),
       (⟨"X86ISA", "HANDLE-FAULTS"⟩, 1),
       (⟨"X86ISA", "INHIBIT-INTERRUPTS-ONE-INSTRUCTION"⟩, 1),
       (⟨"X86ISA", "ONE-BYTE-OPCODE-EXECUTE"⟩, 9),
@@ -57,7 +55,7 @@ theorem remaining_iff (entry : Name × Nat) :
   cases h : fixedBinding entry.1 entry.2 <;>
     simp [remaining_exact, remainingEntries, installedEntries, h]
 
-theorem remaining_count : remainingEntries.length = 23 := by simp [remaining_entries_exact]
+theorem remaining_count : remainingEntries.length = 21 := by simp [remaining_entries_exact]
 
 theorem extend_of_fixed (bindings : Bindings) {k : Nat} (f : X86Step.frontier.Symbol k)
     {op : (Fin k → Object) → Object} (h : fixedBinding f.val k = some op) (args : Fin k → Object) :
@@ -88,6 +86,20 @@ theorem appView_agrees (bindings : Bindings) (x86 : Object) :
       Status.AppView.eval Status.AppView.Source.appViewFormals Status.AppView.Source.appView
         (by decide) (fun _ => x86) :=
   Status.AppView.appView_equation x86
+
+theorem enablePeripherals_agrees (bindings : Bindings) (x86 : Object) :
+    extend bindings (⟨Status.BooleanReaders.enablePeripheralsName, by decide⟩ : X86Step.frontier.Symbol 1)
+        (fun _ => x86) =
+      Status.AppView.eval Status.BooleanReaders.Source.enablePeripheralsFormals
+        Status.BooleanReaders.Source.enablePeripherals (by decide) (fun _ => x86) :=
+  Status.BooleanReaders.enablePeripherals_equation x86
+
+theorem handleExceptions_agrees (bindings : Bindings) (x86 : Object) :
+    extend bindings (⟨Status.BooleanReaders.handleExceptionsName, by decide⟩ : X86Step.frontier.Symbol 1)
+        (fun _ => x86) =
+      Status.AppView.eval Status.BooleanReaders.Source.handleExceptionsFormals
+        Status.BooleanReaders.Source.handleExceptions (by decide) (fun _ => x86) :=
+  Status.BooleanReaders.handleExceptions_equation x86
 
 /-- The selected declaration agrees with its translated logical body on all arguments. -/
 theorem partSelectLowHigh_agrees (bindings : Bindings) (args : Fin 3 → Object) :

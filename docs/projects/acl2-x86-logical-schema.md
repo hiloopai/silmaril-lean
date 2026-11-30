@@ -45,8 +45,8 @@ are immediate roots.
 | Public operation | Positional field support | Remaining public operation proof |
 | --- | --- | --- |
 | `APP-VIEW/1` | Boolean | Reader agreement proved for the field projection below |
-| `ENABLE-PERIPHERALS/1` | Boolean | Persistent reader |
-| `HANDLE-EXCEPTIONS/1` | Boolean | Persistent reader |
+| `ENABLE-PERIPHERALS/1` | Boolean | Persistent reader checked and installed |
+| `HANDLE-EXCEPTIONS/1` | Boolean | Persistent reader checked and installed |
 | `INHIBIT-INTERRUPTS-ONE-INSTRUCTION/1` | Boolean | Persistent reader |
 | `!INHIBIT-INTERRUPTS-ONE-INSTRUCTION/2` | Boolean | Persistent writer and fix |
 | `!MS/2` | Unrestricted object missing | Persistent writer |
@@ -140,13 +140,42 @@ reader path does not invoke the writer's element fix. Lean also
 checks the separately exported `BOOL-FIX$INLINE` equation.
 [Reader equations][reader-thms] · [Native replay][reader-export]
 
-The frontier removes exactly `X86ISA::APP-VIEW/1` from the 24-root
-snapshot. The persistent reader returns T on NIL, whereas the
-foundation projection returns NIL. Using the persistent reader
-preserves the all-object step and run defining equations and
-`X86-RUN-HALTED` for every interpretation of the other 23 entries.
-Foundation correspondence remains the separate field-local result
-above. [Frontier theorems][frontier]
+Installing `X86ISA::APP-VIEW/1` reduced the historical 24-root
+snapshot to 23. The persistent reader returns T on NIL, whereas the
+foundation projection returns NIL. Foundation correspondence remains the
+separate field-local result above. [Frontier theorems][frontier]
+
+### Persistent Boolean scalar readers
+
+The native schema audit and the 23-root list place
+`ENABLE-PERIPHERALS/1` and `HANDLE-EXCEPTIONS/1` together at distance
+zero. Both use the same default T, Boolean predicate and writer fix as
+APP-VIEW. The other field-reader roots have different defaults or
+element semantics. `INHIBIT-INTERRUPTS-ONE-INSTRUCTION/1` defaults to
+NIL, and `RIP/1` is a signed 48-bit field with a separate fix.
+
+The public bodies call their respective `$A` methods. Each `$A` body
+calls XR with the exact keyword and a quoted NIL scalar index. Lean
+checks both equations on every standard object using the existing
+total XR and record repair equations. If X86REC-P rejects the input,
+repair supplies an empty entry spine and both readers return T.
+An accepted spine with a bad tail can still contain a stored NIL.
+The native fixture exercises missing fields, either or both stored
+NIL values, invalid field values, wrong order, atoms and bad tails.
+[Reader equations][boolean-reader-thms] · [Certified bodies and observations][boolean-reader-fixture]
+
+Each writer's translated wrapper and guard, its XW call, and its
+selected `X86-ELEM-FIX` branch are pinned. Both fix branches specialize
+to the checked `BOOL-FIX$INLINE` equation. On a logical off-guard write
+of integer zero, the fix yields T and the sparse record drops the
+default entry for that key. The native fixtures observe that result
+through the readers. The scope covers two reader admissions and the
+selected fix cases. Both writers remain outside the installation.
+
+The frontier drops exactly the two unary public names, taking 23
+bindings to 21. The step and run defining equations and
+`X86-RUN-HALTED` hold on the same all-object domain for every
+interpretation of the remaining 21 entries. [Frontier theorems][frontier]
 
 ## Reproduce
 
@@ -171,6 +200,10 @@ python3 -I tools/acl2-x86isa/check_app_view.py
 python3 -I tools/acl2-x86isa/check_app_view_reader.py --checkout "$acl2_source" --emit-native "$work/reader-first.json"
 python3 -I tools/acl2-x86isa/check_app_view_reader.py --checkout "$acl2_source" --emit-native "$work/reader-second.json"
 cmp "$work/reader-first.json" "$work/reader-second.json"
+python3 -I tools/acl2-x86isa/check_boolean_readers.py --checkout "$acl2_source" --emit "$work/boolean-first.json"
+python3 -I tools/acl2-x86isa/check_boolean_readers.py --checkout "$acl2_source" --emit "$work/boolean-second.json"
+cmp "$work/boolean-first.json" "$work/boolean-second.json"
+cmp "$work/boolean-first.json" corpus/acl2/x86-logical-schema/boolean-readers-8.7.json
 python3 -I tests/acl2/check_logical_schema.py
 lake build --wfail +Silmaril.Logic.ACL2.X86Schema.Tests +Silmaril.Logic.ACL2.Standard.FixedLayout.Tests +Silmaril.Logic.ACL2.X86Run.WithStep.Frontier.Tests
 ```
@@ -201,3 +234,5 @@ the repository's three-axiom ceiling.
 [frontier]: ../../Silmaril/Logic/ACL2/X86Run/WithStep/Frontier/Thms.lean
 [reader-thms]: ../../Silmaril/Logic/ACL2/X86Run/Status/AppView/Thms.lean
 [reader-export]: ../../tools/acl2-x86isa/check_app_view_reader.py
+[boolean-reader-thms]: ../../Silmaril/Logic/ACL2/X86Run/Status/BooleanReaders/Thms.lean
+[boolean-reader-fixture]: ../../corpus/acl2/x86-logical-schema/boolean-readers-8.7.json
