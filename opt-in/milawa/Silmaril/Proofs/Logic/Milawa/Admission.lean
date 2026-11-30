@@ -1,11 +1,23 @@
 module
 
 public import Silmaril.Logic.Milawa.Admission.Defs
+public import Silmaril.Logic.Milawa.Staged.Defs
 import Silmaril.Proofs.Logic.Milawa.Soundness
 
 public section
 
 namespace Silmaril.Milawa.Admission.Proofs
+
+theorem ordered_witnesses {ctx : Context} (claims : List Formula)
+    (proved : ∀ f ∈ claims, BaselineDerivable ctx f) :
+    ∃ proofs, proofs.map Appeal.conclusion = claims ∧ Appeal.checkList ctx proofs = true := by
+  induction claims with
+  | nil => exact ⟨[], rfl, rfl⟩
+  | cons head tail ih =>
+    obtain ⟨proof, checked, exactClaim⟩ := proved head (by simp)
+    obtain ⟨rest, order, checks⟩ := ih (fun f mem => proved f (List.mem_cons_of_mem _ mem))
+    exact ⟨proof :: rest, by simp [exactClaim, order],
+      by simp [Appeal.checkList_cons, checked, checks]⟩
 
 private theorem eval_formals (interpret : Interpretation) (env : Valuation)
     (formals : List String) :

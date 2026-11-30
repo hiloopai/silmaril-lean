@@ -1,8 +1,8 @@
 module
 
-import Silmaril.ProofFormats.Milawa.SecondSwitch.Defs
+import Silmaril.ProofFormats.Milawa.ThirdSwitch.Defs
 import Silmaril.ProofFormats.Milawa.Admission.Receipt.Defs
-meta import Silmaril.ProofFormats.Milawa.SecondSwitch.Defs
+meta import Silmaril.ProofFormats.Milawa.ThirdSwitch.Defs
 
 open Silmaril.Milawa
 
@@ -127,7 +127,7 @@ private def rejectControl (label : String) (result : Except String FirstSwitch.S
   | .ok _ => throw (IO.userError s!"{label}: unexpectedly accepted")
 
 private def finishSecondSwitch (root : System.FilePath) (state : FirstSwitch.State)
-    (lines : Array String) : IO UInt32 := do
+    (lines : Array String) : IO (Except String SecondSwitch.Restricted) := do
   let (fidelity, path) ← IO.ofExcept (Wire.readStandaloneCommand lines[5656]!)
   let (switch, switchPath) ← IO.ofExcept (Wire.readStandaloneCommand lines[5657]!)
   let #[controlLine] ← IO.FS.lines (root / "reflexivity-control.events") |
@@ -139,24 +139,69 @@ private def finishSecondSwitch (root : System.FilePath) (state : FirstSwitch.Sta
   let controlText ← IO.ofExcept (← Wire.readStagedProofText root controlName)
   match Wire.secondSwitchTail state ⟨fidelity, path, none⟩ ⟨switch, switchPath, none⟩
       ⟨control, controlPath, none⟩ fidelityText controlText with
-  | .error reason =>
-    IO.eprintln s!"blocked at second-switch tail (5657–5658): {reason}"
-    return 1
+  | .error reason => return .error reason
   | .ok next =>
     IO.println "omitted Level 3 fidelity VERIFY: rejected"
     IO.println "Level 2 predecessor reflexivity control: rejected"
     IO.println "accepted 5657 VERIFY INSTALL-NEW-PROOFP-LEVEL3.PROOFP"
-    IO.println "accepted 5658 SWITCH LEVEL3.PROOFP (restricted native successor)"
-    IO.println "restricted successor reflexivity control: accepted with a checked Level 1 witness"
-    Wire.writeStateReceipt root next.history
-    summary next.history lines.size
-    return 0
+    IO.println "accepted 5658 SWITCH LEVEL3.PROOFP (native Level 3 successor)"
+    IO.println "Level 3 successor reflexivity control: accepted with a checked Level 1 witness"
+    return .ok next
+
+private def replayLevel4 (root : System.FilePath) (lines : Array String)
+    (initial : SecondSwitch.Restricted) (stop : Nat) : IO (Except String SecondSwitch.Restricted) := do
+  let stdout ← IO.getStdout
+  let mut state := initial
+  for i in [5658:stop] do
+    let checked ← match Wire.readStandaloneCommand lines[i]! with
+      | .error reason => pure (.error reason)
+      | .ok (_, none) => pure (.error "expected a Level 4 proof path")
+      | .ok (header, some path) => do
+        let text ← Wire.readStagedProofText root path
+        pure do
+          if i + 1 == 6822 && header != Object.application "VERIFY"
+              [.symbol "INSTALL-NEW-PROOFP-LEVEL4.PROOFP", (Staged.fidelity "LEVEL4.PROOFP").toObject] then
+            throw "expected the exact Level 4 fidelity VERIFY"
+          return (header, ← Wire.level3DagStep state header path (← text))
+    match checked with
+    | .error reason => return .error s!"blocked {i + 1}: {reason}"
+    | .ok (header, after) =>
+      stdout.putStrLn s!"accepted {i + 1} {eventTag header}"
+      stdout.flush
+      state := after
+  return .ok state
+
+private def finishThirdSwitch (root : System.FilePath) (state : SecondSwitch.Restricted)
+    (lines : Array String) : IO (Except String ThirdSwitch.Restricted) := do
+  let (fidelity, some fidelityPath) ← IO.ofExcept (Wire.readStandaloneCommand lines[6821]!) |
+    throw (IO.userError "missing Level 4 fidelity proof path")
+  let (switch, switchPath) ← IO.ofExcept (Wire.readStandaloneCommand lines[6822]!)
+  let #[controlLine] ← IO.FS.lines (root / "standardize-negative-control.events") |
+    throw (IO.userError "expected one negative-term control")
+  let (control, some controlPath) ← IO.ofExcept (Wire.readStandaloneCommand controlLine) |
+    throw (IO.userError "missing negative-term control proof path")
+  let definitions ← IO.ofExcept (Wire.readLevel4DefinitionPins
+    (← IO.FS.lines (root / "level4-definitions.events")))
+  let fidelityText ← IO.ofExcept (← Wire.readStagedProofText root fidelityPath)
+  let controlText ← IO.ofExcept (← Wire.readStagedProofText root controlPath)
+  match Wire.thirdSwitchTail state definitions ⟨fidelity, some fidelityPath, none⟩
+      ⟨switch, switchPath, none⟩ ⟨control, some controlPath, none⟩ fidelityText controlText with
+  | .error reason => return .error reason
+  | .ok next =>
+    IO.println "omitted Level 4 fidelity VERIFY: rejected"
+    IO.println "accepted 6822 VERIFY INSTALL-NEW-PROOFP-LEVEL4.PROOFP"
+    IO.println "Level 3 predecessor negative-term control: rejected"
+    IO.println "accepted 6823 SWITCH LEVEL4.PROOFP (restricted native successor)"
+    IO.println "Level 4 successor negative-term control: accepted with a checked Level 1 witness"
+    return .ok next
 
 private def replayFirstSwitch (root : System.FilePath) (seed : Admission.State)
-    (throughLevel3 := false) (secondSwitch := false) : IO UInt32 := do
+    (throughLevel3 := false) (secondSwitch := false) (throughLevel4 := false) (thirdSwitch := false) : IO UInt32 := do
   let lines ← IO.FS.lines (root / "history.events")
   let validCount :=
-    if secondSwitch then lines.size = 5658
+    if thirdSwitch then lines.size = 6823
+    else if throughLevel4 then 5658 < lines.size && lines.size ≤ 6822
+    else if secondSwitch then lines.size = 5658
     else if throughLevel3 then 4612 < lines.size && lines.size ≤ 5657
     else lines.size = 4612
   if !validCount then
@@ -204,7 +249,7 @@ private def replayFirstSwitch (root : System.FilePath) (seed : Admission.State)
       let stdout ← IO.getStdout
       stdout.flush
       let mut current := successor
-      let bound := if secondSwitch then 5656 else lines.size
+      let bound := if secondSwitch || throughLevel4 || thirdSwitch then 5656 else lines.size
       for i in [4612:bound] do
         match ← level2Step root current lines[i]! (i + 1) with
         | .error reason =>
@@ -214,9 +259,28 @@ private def replayFirstSwitch (root : System.FilePath) (seed : Admission.State)
           stdout.putStrLn s!"accepted {i + 1} {eventTag header}"
           stdout.flush
           current := after
-      if secondSwitch then return ← finishSecondSwitch root current lines
-      Wire.writeStateReceipt root current.history
-      summary current.history lines.size
+      let history ← if secondSwitch || throughLevel4 || thirdSwitch then do
+        let installed ← finishSecondSwitch root current lines
+        let .ok installed := installed | do
+          if let .error reason := installed then
+            IO.eprintln s!"blocked at second-switch tail (5657–5658): {reason}"
+          return 1
+        if throughLevel4 || thirdSwitch then
+          let level4Predecessor ← replayLevel4 root lines installed (if thirdSwitch then 6821 else lines.size)
+          let .ok final := level4Predecessor | do
+            if let .error reason := level4Predecessor then IO.eprintln reason
+            return 1
+          if thirdSwitch then
+            match ← finishThirdSwitch root final lines with
+            | .ok successor => pure successor.history
+            | .error reason =>
+              IO.eprintln s!"blocked at third-switch tail (6822–6823): {reason}"
+              return 1
+          else pure final.history
+        else pure installed.history
+      else pure current.history
+      Wire.writeStateReceipt root history
+      summary history lines.size
       return 0
 
 private def initialState (path : System.FilePath) : IO Admission.State := do
@@ -232,5 +296,7 @@ public def main (args : List String) : IO UInt32 := do
   | [source, "--first-switch", root] => replayFirstSwitch root (← initialState source)
   | [source, "--level3-prefix", root] => replayFirstSwitch root (← initialState source) true
   | [source, "--second-switch", root] => replayFirstSwitch root (← initialState source) (secondSwitch := true)
+  | [source, "--level4-prefix", root] => replayFirstSwitch root (← initialState source) (throughLevel4 := true)
+  | [source, "--third-switch", root] => replayFirstSwitch root (← initialState source) (thirdSwitch := true)
   | _ => throw (IO.userError
-      "usage: milawa-admission <verified source> <events | --reconstructed dir | --first-switch dir | --level3-prefix dir | --second-switch dir>")
+      "usage: milawa-admission <verified source> <events | --reconstructed dir | --first-switch dir | --level3-prefix dir | --second-switch dir | --level4-prefix dir | --third-switch dir>")

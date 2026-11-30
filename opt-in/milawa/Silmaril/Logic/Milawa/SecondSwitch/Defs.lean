@@ -42,7 +42,7 @@ structure Predecessor where
     else .error "Level 3 fidelity requires the active Level 2 checker"
   else .error "expected the exact Level 3 fidelity record"
 
-/-- The installed native checker has the five supported Level 3 rules and the Level 2 fallback. -/
+/-- The installed native checker uses the pinned Level 3 rules and the Level 2 fallback. -/
 structure Restricted where
   history : Admission.State
 
@@ -57,7 +57,7 @@ structure Restricted where
   else .ok ⟨prior.state.history⟩
 
 @[expose] def Restricted.verify (state : Restricted) (raw : RawCommand) (statement : Formula)
-    (dag : Level2.Dag) : Except String Admission.State :=
+    (dag : Level3.Proof) : Except String Admission.State :=
   let ctx := state.history.context
   if !raw.exactConclusion then .error "VERIFY raw conclusion differs from the statement"
   else if !statement.wellFormed (Admission.arity ctx) then
@@ -67,5 +67,12 @@ structure Restricted where
   else
     let theorems := Admission.insertFormula statement ctx.theorems
     .ok { state.history with context := { ctx with theorems } }
+
+@[expose] def Restricted.define (state : Restricted) (definition : Admission.DefineEvent)
+    (proof : Level3.Proof) : Except String Restricted := do
+  let some claims := proof.dag.claims | throw "invalid termination proof graph root"
+  let history ← definition.admitWith state.history claims fun ctx =>
+    wrapperGate ctx && Level3.check ctx proof == some claims
+  return ⟨history⟩
 
 end Silmaril.Milawa.SecondSwitch

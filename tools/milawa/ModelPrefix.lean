@@ -8,7 +8,8 @@ import Silmaril.Logic.Milawa.Admission.Thms
 import Silmaril.Logic.Milawa.Indexed.Thms
 import Silmaril.Logic.Milawa.FirstSwitch.Thms
 import Silmaril.Logic.Milawa.SecondSwitch.Thms
-import Silmaril.ProofFormats.Milawa.SecondSwitch.Defs
+import Silmaril.Logic.Milawa.ThirdSwitch.Thms
+import Silmaril.ProofFormats.Milawa.ThirdSwitch.Defs
 import Silmaril.ProofFormats.Milawa.Admission.Defs
 import Silmaril.ProofFormats.Milawa.Admission.Receipt.Defs
 meta import Silmaril.Logic.Milawa.InitialTheory.Defs
@@ -16,7 +17,7 @@ meta import Silmaril.Logic.Milawa.Admission.Extension.Defs
 meta import Silmaril.Logic.Milawa.Admission.Recursive.Defs
 meta import Silmaril.Logic.Milawa.Admission.Skolem.Defs
 meta import Silmaril.Logic.Milawa.Indexed.Defs
-meta import Silmaril.ProofFormats.Milawa.SecondSwitch.Defs
+meta import Silmaril.ProofFormats.Milawa.ThirdSwitch.Defs
 meta import Silmaril.ProofFormats.Milawa.Admission.Defs
 
 open Silmaril.Milawa Silmaril.Milawa.Admission
@@ -75,6 +76,13 @@ private theorem verifyModel {prior next : State} {entry : VerifyEvent}
   obtain ⟨interpret, valid⟩ := model
   exact ⟨interpret, Event.admit_valid (event := .verify entry) valid.1
     (fun _ => valid.2.1) (fun _ => valid.2.2) trivial accepted, valid.2⟩
+
+private theorem verifyWitnessModel {prior next : State} {statement : Formula}
+    (model : prior.HasModel)
+    (witness : ∃ appeal, (Event.verify ⟨"", statement, appeal⟩).admit prior = .ok next) :
+    next.HasModel := by
+  obtain ⟨_, checked⟩ := witness
+  exact verifyModel model checked
 
 private def advance (event : Event) (current : ModeledState) (next : State)
     (accepted : event.admit current.val = .ok next) : Except String { _label : String // next.HasModel } := do
@@ -175,9 +183,8 @@ private def switchStep (current : ModeledSwitch) (raw : FirstSwitch.RawCommand) 
 
 private theorem graphVerifyModel {state next : FirstSwitch.State} {raw : FirstSwitch.RawCommand}
     {statement : Formula} {dag : Level2.Dag} (model : state.history.HasModel)
-    (checked : state.admitDagVerify raw statement dag = .ok next) : next.history.HasModel := by
-  obtain ⟨_, verified⟩ := FirstSwitch.dag_verify_refines checked
-  exact verifyModel model verified
+    (checked : state.admitDagVerify raw statement dag = .ok next) : next.history.HasModel :=
+  verifyWitnessModel model (FirstSwitch.dag_verify_refines checked)
 
 private def graphStep (current : ModeledSwitch) (command : Wire.Level2Command) :
     Except String (ModeledSwitch × String) := do
@@ -231,18 +238,15 @@ private def rejectControl {α : Type} (label : String) (result : Except String �
 
 private abbrev ModeledRestricted := { state : SecondSwitch.Restricted // state.history.HasModel }
 
-private def restrictedVerify (state : ModeledRestricted) (raw : FirstSwitch.RawCommand)
-    (statement : Formula) (dag : Level2.Dag) : Except String ModeledState :=
-  match accepted : state.val.verify raw statement dag with
+private def level3Verify (state : ModeledRestricted) (raw : FirstSwitch.RawCommand)
+    (statement : Formula) (proof : Level3.Proof) : Except String ModeledRestricted :=
+  match accepted : state.val.verify raw statement proof with
   | .error reason => .error reason
   | .ok next =>
-    have model : next.HasModel := by
-      obtain ⟨_, checked⟩ := SecondSwitch.restricted_verify_refines accepted
-      exact verifyModel state.property checked
-    .ok ⟨next, model⟩
+    .ok ⟨⟨next⟩, verifyWitnessModel state.property (SecondSwitch.restricted_verify_refines accepted)⟩
 
 private def finishSecondSwitch (root : System.FilePath) (current : ModeledSwitch)
-    (lines : Array String) (out : IO.FS.Stream) : IO UInt32 := do
+    (lines : Array String) (out : IO.FS.Stream) : IO (Except String ModeledRestricted) := do
   let (header, path) ← IO.ofExcept (Wire.readStandaloneCommand lines[5656]!)
   let switch ← IO.ofExcept (← Wire.readStagedCommand root lines[5657]!)
   let #[controlLine] ← IO.FS.lines (root / "reflexivity-control.events")
@@ -256,39 +260,130 @@ private def finishSecondSwitch (root : System.FilePath) (current : ModeledSwitch
     (({ state := current.val } : SecondSwitch.Predecessor).install switch)
     "the exact Level 3 fidelity formula has not been verified by Level 2"
   rejectControl "Level 2 predecessor reflexivity control"
-    (current.val.admitDagVerify control statement controlDag) "VERIFY has no checked Level 1 witness"
+    (current.val.admitDagVerify control statement controlDag.dag) "VERIFY has no checked Level 1 witness"
   let some fidelityPath := path | throw (IO.userError "missing Level 3 fidelity proof path")
   let input ← Wire.readStagedProofText root fidelityPath
   match input >>= fun text => Wire.readLevel2Dag text false with
-  | .error reason =>
-    IO.eprintln s!"blocked 5657: {reason}"
-    return 1
+  | .error reason => return .error s!"blocked 5657: {reason}"
   | .ok (proof, dag) =>
     let raw : FirstSwitch.RawCommand := ⟨header, path, some proof⟩
     match accepted : SecondSwitch.verifyFidelity current.val raw dag with
-    | .error reason =>
-      IO.eprintln s!"blocked 5657: {reason}"
-      return 1
+    | .error reason => return .error s!"blocked 5657: {reason}"
     | .ok verified =>
       let before : ModeledState := ⟨verified.state.history,
         graphVerifyModel current.property (SecondSwitch.verifyFidelity_refines accepted)⟩
       out.putStrLn s!"event 5657 {eventTag header}"
       match installWithModel SecondSwitch.Restricted.history before (verified.install switch)
           (fun _ checked => (SecondSwitch.install_authorized checked).2.2.2.2.2.2) with
-      | .error reason =>
-        IO.eprintln s!"blocked 5658: {reason}"
-        return 1
+      | .error reason => return .error s!"blocked 5658: {reason}"
       | .ok successor =>
         out.putStrLn s!"event 5658 {eventTag switch.header}"
-        let _ ← IO.ofExcept (restrictedVerify successor control statement controlDag)
-        out.putStrLn "restricted successor reflexivity control: accepted with model preservation in a discarded state"
+        let _ ← IO.ofExcept (level3Verify successor control statement controlDag)
+        out.putStrLn "Level 3 successor reflexivity control: accepted with model preservation in a discarded state"
         out.flush
-        Wire.writeStateReceipt root successor.val.history
-        summary ⟨successor.val.history, successor.property⟩ lines.size
-        return 0
+        return .ok successor
+
+private def level3Step (root : System.FilePath) (current : ModeledRestricted) (line : String)
+    (index : Nat) : IO (Except String (ModeledRestricted × String)) := do
+  match Wire.readStandaloneCommand line with
+  | .error reason => return .error reason
+  | .ok (_, none) => return .error "expected a Level 4 proof path"
+  | .ok (header, some path) =>
+    let input ← Wire.readStagedProofText root path
+    return do
+      if index == 6822 && (header != ThirdSwitch.fidelityHeader || path != ThirdSwitch.fidelityPath) then
+        throw "expected the exact Level 4 fidelity record"
+      let command ← Wire.decodeLevel3Command header path (← input)
+      let label := eventTag header
+      match command with
+      | .verify raw statement proof =>
+        return (← level3Verify current raw statement proof, s!"{label}: checked graph")
+      | .define definition proof =>
+        match checked : current.val.define definition proof with
+        | .error reason => throw reason
+        | .ok next =>
+          let ⟨action, model⟩ ← defineStep definition ⟨current.val.history, current.property⟩
+            next.history (SecondSwitch.restricted_define_refines checked)
+          return (⟨next, model⟩, s!"{label}: {action} ({proof.dag.roots.length} ordered roots)")
+
+/-- The live 5,721 state is shared by both pinned streams. Try its literal
+next proof path before consuming the separately authenticated repair. -/
+private def checkLiteralFailure (root : System.FilePath) (repaired : String) : IO Unit := do
+  let #[literal] ← IO.FS.lines (root / "level4-literal-failure.events")
+    | throw (IO.userError "expected the one pinned literal failure record")
+  let (header, path) ← IO.ofExcept (Wire.readStandaloneCommand literal)
+  let (repairedHeader, repairedPath) ← IO.ofExcept (Wire.readStandaloneCommand repaired)
+  let missing := "Proofs/level4/admit-definition-of-not.proofs"
+  if header != repairedHeader || path != some missing ||
+      repairedPath != some "Proofs/level4-reconstructed/admit-definition-of-not.proofs" then
+    throw (IO.userError "literal record does not match the first pinned repair")
+  try
+    let _ ← IO.FS.readFile (root / missing)
+    throw (IO.userError "literal Level 4 admission unexpectedly has proof bytes")
+  catch
+    | .noFileOrDirectory .. => IO.println s!"literal control 5722 {eventTag header}: missing {missing}"
+    | error => throw error
+
+private def replayLevel3 (root : System.FilePath) (initial : ModeledRestricted)
+    (lines : Array String) (bound : Nat) (out : IO.FS.Stream) : IO (Except String ModeledRestricted) := do
+  let mut current := initial
+  for i in [5658:bound] do
+    if i + 1 == 5722 then checkLiteralFailure root lines[i]!
+    match ← level3Step root current lines[i]! (i + 1) with
+    | .error reason => return .error s!"blocked {i + 1}: {reason}"
+    | .ok (next, label) =>
+      current := next
+      out.putStrLn s!"event {i + 1} {label}"
+      out.flush
+  return .ok current
+
+private def finishThirdSwitch (root : System.FilePath) (current : ModeledRestricted)
+    (lines : Array String) (out : IO.FS.Stream) : IO (Except String ModeledState) := do
+  let pins ← IO.ofExcept (Wire.readLevel4DefinitionPins (← IO.FS.lines (root / "level4-definitions.events")))
+  let (header, path) ← IO.ofExcept (Wire.readStandaloneCommand lines[6821]!)
+  let switch ← IO.ofExcept (← Wire.readStagedCommand root lines[6822]!)
+  let #[controlLine] ← IO.FS.lines (root / "standardize-negative-control.events")
+    | throw (IO.userError "expected one standardize-negative control")
+  let (controlHeader, controlPath) ← IO.ofExcept (Wire.readStandaloneCommand controlLine)
+  let some controlName := controlPath | throw (IO.userError "missing standardize-negative control path")
+  let controlText ← IO.ofExcept (← Wire.readStagedProofText root controlName)
+  let (control, controlProof) ← IO.ofExcept (Wire.readStandardizeNegativeControl
+    ⟨controlHeader, controlPath, none⟩ controlText)
+  rejectControl "omitted Level 4 fidelity VERIFY"
+    (({ state := current.val } : ThirdSwitch.Predecessor).install switch pins)
+    "the exact Level 4 fidelity formula has not been verified by Level 3"
+  let some fidelityPath := path | return .error "blocked 6822: missing Level 4 fidelity proof path"
+  let input ← Wire.readStagedProofText root fidelityPath
+  match input >>= fun text => Wire.readLevel3Dag text false with
+  | .error reason => return .error s!"blocked 6822: {reason}"
+  | .ok (raw, proof) =>
+    let command : FirstSwitch.RawCommand := ⟨header, path, some raw⟩
+    match accepted : ThirdSwitch.verifyFidelity current.val command proof with
+    | .error reason => return .error s!"blocked 6822: {reason}"
+    | .ok verified =>
+      have checked := ThirdSwitch.verifyFidelity_refines accepted
+      let before : ModeledState := ⟨verified.state.history,
+        verifyWitnessModel current.property (SecondSwitch.restricted_verify_refines checked)⟩
+      out.putStrLn s!"event 6822 {eventTag header}"
+      let statement := Wire.standardizeNegativeStatement
+      rejectControl "Level 3 predecessor standardize-negative control"
+        (verified.state.verify control statement controlProof) "VERIFY has no checked Level 1 witness"
+      match installWithModel ThirdSwitch.Restricted.history before (verified.install switch pins)
+          (fun _ installed => (ThirdSwitch.install_authorized installed).2.2.2.2.2) with
+      | .error reason => return .error s!"blocked 6823: {reason}"
+      | .ok successor =>
+        out.putStrLn s!"event 6823 {eventTag switch.header}"
+        match controlAccepted : successor.val.verify control statement controlProof with
+        | .error reason => throw (IO.userError s!"Level 4 successor control: {reason}")
+        | .ok next =>
+          let _discarded : ModeledState := ⟨next, verifyWitnessModel successor.property
+            (ThirdSwitch.restricted_verify_refines controlAccepted)⟩
+          out.putStrLn "restricted Level 4 standardize-negative control: accepted with model preservation in a discarded state"
+          out.flush
+          return .ok ⟨successor.val.history, successor.property⟩
 
 private inductive SwitchTarget where
-  | first | level2Prefix | second
+  | first | level2Prefix | second | level3Prefix | third
 
 private def replaySwitch (source root : System.FilePath) (target : SwitchTarget) : IO UInt32 := do
   let initial ← IO.ofExcept (seed (← IO.FS.readFile source))
@@ -302,6 +397,8 @@ private def replaySwitch (source root : System.FilePath) (target : SwitchTarget)
     | .first => lines.size = 4612
     | .level2Prefix => 4612 < lines.size && lines.size ≤ 5657
     | .second => lines.size = 5658
+    | .level3Prefix => 5658 < lines.size && lines.size ≤ 6822
+    | .third => lines.size = 6823
   if !validCount then
     throw (IO.userError "expected the complete first switch and the requested source prefix")
   let out ← IO.getStdout
@@ -343,7 +440,7 @@ private def replaySwitch (source root : System.FilePath) (target : SwitchTarget)
       out.putStrLn "successor control: accepted by the modeled graph checker in a discarded state"
       out.flush
       let bound := match target with
-        | .second => 5656
+        | .second | .level3Prefix | .third => 5656
         | _ => lines.size
       for i in [4612:bound] do
         match ← successorStep root current lines[i]! (i + 1) with
@@ -354,9 +451,25 @@ private def replaySwitch (source root : System.FilePath) (target : SwitchTarget)
           current := updated
           out.putStrLn s!"event {i + 1} {label}"
           out.flush
-      if let .second := target then return ← finishSecondSwitch root current lines out
-      Wire.writeStateReceipt root current.val.history
-      summary ⟨current.val.history, current.property⟩ lines.size
+      let result ← match target with
+        | .first | .level2Prefix => pure (.ok ⟨current.val.history, current.property⟩)
+        | .second | .level3Prefix | .third => do
+          match ← finishSecondSwitch root current lines out with
+          | .error reason => pure (.error reason)
+          | .ok level3 =>
+            let bound := match target with
+              | .third => 6821
+              | _ => lines.size
+            match ← replayLevel3 root level3 lines bound out with
+            | .error reason => pure (.error reason)
+            | .ok final =>
+              if let .third := target then finishThirdSwitch root final lines out
+              else pure (.ok ⟨final.val.history, final.property⟩)
+      let .ok final := result | do
+        if let .error reason := result then IO.eprintln reason
+        return 1
+      Wire.writeStateReceipt root final.val
+      summary final lines.size
       return 0
 
 public def main (args : List String) : IO UInt32 := do
@@ -365,5 +478,7 @@ public def main (args : List String) : IO UInt32 := do
   | [source, "--first-switch", root] => replaySwitch source root .first
   | [source, "--level3-prefix", root] => replaySwitch source root .level2Prefix
   | [source, "--second-switch", root] => replaySwitch source root .second
+  | [source, "--level4-prefix", root] => replaySwitch source root .level3Prefix
+  | [source, "--third-switch", root] => replaySwitch source root .third
   | [source, events, limit] => replayInline source events limit
   | _ => throw (IO.userError "expected verified source and staged history or mirror and count")

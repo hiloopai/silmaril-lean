@@ -43,6 +43,15 @@ theorem DefineEvent.admitWith_witness {state next : State} {event : DefineEvent}
     ∃ proofs, { event with appeals := proofs }.admit state = .ok next :=
   Proofs.define_admitWith_witness accepted witnesses
 
+/-- Baseline derivability of all declared roots recovers the ordered witnesses
+in the graph admission's proposed-arity context. -/
+theorem DefineEvent.admitWith_derivable {state next : State} {event : DefineEvent}
+    {conclusions : List Formula} {checker : Context → Bool}
+    (accepted : event.admitWith state conclusions checker = .ok next)
+    (derived : ∀ ctx, checker ctx = true → ∀ f ∈ conclusions, BaselineDerivable ctx f) :
+    ∃ proofs, { event with appeals := proofs }.admit state = .ok next :=
+  admitWith_witness accepted (fun ctx checked => Proofs.ordered_witnesses conclusions (derived ctx checked))
+
 /-- The entire ordered termination list checks in the old theory with the new arity. -/
 theorem DefineEvent.obligations_valid {event : DefineEvent} {state next : State}
     {interpret : Interpretation}
