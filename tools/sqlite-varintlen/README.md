@@ -90,7 +90,7 @@ git fetch origin 44cd86269f54efd2f34fc014b0ca02d03bee5c31
 git fetch origin a29561a4a16ee37a98e569412a4b8ede52e47793
 python3 -B tools/sqlite-pure-fixture/replay.py --llvm llvm-objdump-19 \
   "$scratch/build" "$scratch/census"
-python3 -B tools/sqlite-varintlen/replay.py "$scratch/build" "$scratch/verified"
+python3 -I -B tools/sqlite-varintlen/replay.py "$scratch/build" "$scratch/verified"
 ```
 
 The second command checks the ELF and source pins, runs the warning-strict

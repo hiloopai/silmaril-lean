@@ -8,11 +8,15 @@ import os
 import re
 import runpy
 import subprocess
-
-from source import SYMBOL, TOPIC as SOURCE, collect, rejection_probes, render
+import sys
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
+# The hosted worker omits the script directory in Python safe-path mode.
+sys.path.insert(0, str(HERE))
+
+from source import SYMBOL, TOPIC as SOURCE, collect, rejection_probes, render
+
 BATCH = runpy.run_path(str(HERE.parent / "sqlite-pure-batch-b/replay.py"))
 Elf, scan, run, load = (BATCH[key] for key in ("Elf", "scan", "run", "load"))
 PROFILES = ("diagnostic-gcc", "diagnostic-clang")

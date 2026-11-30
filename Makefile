@@ -592,7 +592,7 @@ check-integrations-tools:
 	$(if $(filter Silmaril $(SQLITE_DIAGNOSTIC_PREDICATE_TARGETS),$(CHECK_TARGETS)),\
 		LAKE="$(LAKE)" $(PYTHON) -I -B tools/sqlite-diagnostic-predicates/replay.py --lean-only)
 	$(if $(filter Silmaril $(SQLITE_VARINTLEN_TARGETS),$(CHECK_TARGETS)),\
-		LAKE="$(LAKE)" $(PYTHON) -B tools/sqlite-varintlen/replay.py --lean-only)
+		LAKE="$(LAKE)" $(PYTHON) -I -B tools/sqlite-varintlen/replay.py --lean-only)
 	$(if $(filter Silmaril +Silmaril.X86.PureLeaf.Thms +Silmaril.X86.PureLeaf.CFG.Thms sqlite-pure-propose,$(CHECK_TARGETS)),LAKE="$(LAKE)" $(PYTHON) -I tools/sqlite-pure-leaf/check.py)
 	$(if $(filter Silmaril +Silmaril.Elf.LeafBundle.Thms,$(CHECK_TARGETS)),LAKE="$(LAKE)" $(PYTHON) -IB tools/sqlite-leaf-bundle/check.py)
 	$(if $(filter Silmaril +Silmaril.Elf.LeafBundle.Dasl.%,$(CHECK_TARGETS)),LAKE="$(LAKE)" $(PYTHON) -IB tools/sqlite-leaf-bundle/dasl.py --linked-only --out .lake/sqlite-leaf-bundle/dasl-check)
