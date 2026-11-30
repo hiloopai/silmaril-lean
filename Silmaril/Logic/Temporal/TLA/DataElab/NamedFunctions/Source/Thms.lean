@@ -47,6 +47,21 @@ theorem Predecessor.eval_prime_eq_vmem (p : Predecessor) (site : Site) (policy :
   p.eval_eq_vmem policy invalid sequence graph ⟨endpoints.rigid, endpoints.target, endpoints.target⟩
     witnesses entries queue
 
+/-- The same fixed-point equation for the overloads at the original parsed
+declaration IDs, with any additional interface interpretations. -/
+theorem Predecessor.eval_parsed_eq_vmem (p : Predecessor) (policy : Tagged.Policy.{u})
+    (invalid : Tagged.CollectionPolicy.{u}) (sequence : SequencePolicy.{u}) (graph : Unspecified.{u})
+    {additional : ExternalSignature} (external : ExternalInterpretation Value.{u} additional)
+    (endpoints : Endpoints.EndpointValuation Value.{u}) (witnesses : Nat → Value.{u})
+    (entries : List Value.{u}) (queue : endpoints.source p.queue = .tuple entries) :
+    (p.termWith (parsedOperators additional)).eval (policy.collectionOperations invalid graph)
+        policy.booleans (Sequences.parsedExternal policy sequence external)
+        ⟨endpoints.rigid, endpoints.source⟩ witnesses endpoints.target =
+      vmem graph (endpoints.source p.base) entries :=
+  (Proofs.evalWith_eq_choose_apply_len p policy invalid sequence graph endpoints
+    (Proofs.parsedLaws policy sequence external) witnesses entries queue).trans
+    (vmem_eq_choose_apply_len policy.choice graph sequence _ entries).symm
+
 /-- Evaluate the admitted source term as the reference CHOOSE equation followed
 by the original IN expression. The complete predicate agrees for every candidate. -/
 theorem CheckedVMem.eval_eq_choose_apply_len (checked : CheckedVMem) (policy : Tagged.Policy.{u})

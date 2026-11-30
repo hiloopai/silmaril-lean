@@ -156,23 +156,55 @@ behavior equation requires a witness with `IInit`, bracketed steps throughout,
 and a `memInt` trace matching up to stuttering.
 [Memory replay and equations](../../tests/semantics/tla-temporal-source/InstanceReplay.lean)
 
-The same hash-checked temporal gate lowers the original WriteThroughCache
-`Init` using all six parsed modules. Its equation holds at the first state of
-any tagged behavior for fixed adapter policies, rigid values and interface
-interpretation. It gives the four replayed `IInit` constraints on `wmem`,
-`ctl`, `buf` and `memInt`, the constant nested cache function with value
-`NoVal`, and the empty tuple for `memQ`. The original `QLen` assumption
-remains in the checked graph. The equation for the `Req(p)` call under
-`Next`'s `Proc` binder uses set-valued `Adr` and `Val` and Boolean-valued
-`Send`. It combines the replayed request step with equality of the
-`<<cache, memQ>>` observation at both endpoints. The original `MemQWr` lowers
-through the `CASE` in `Sequences.Tail`. Full `Next` and `Spec` first stop at
-the named predecessor function in `vmem`, reached from `MemQRd`.
-The parsed standard graph includes
-`SelectSeq`, which the WriteThroughCache actions never call.
-[Pinned Init](https://github.com/tlaplus/tlaplus/blob/bc1b506bdcad80bb518bf3776a9161c34ff0fc4c/tlatools/org.lamport.tlatools/test-model/examples/SpecifyingSystems/CachingMemory/WriteThroughCache.tla#L5-L10) ·
+### WriteThroughCache Next and Spec
+
+The temporal predecessor profile lowers the original `Init`, `Next` and
+`Spec` at zero-based units 4, 16 and 17 of the same six hash-checked parsed
+modules. It keeps the original `QLen` assumption and both theorem statements
+in the graph. The exact action shape is
+
+```text
+(∃ p ∈ Proc, Req(p) ∨ Rsp(p) ∨ RdMiss(p) ∨ DoRd(p) ∨ DoWr(p) ∨ (∃ a ∈ Adr, Evict(p,a)))
+∨ MemQWr ∨ MemQRd
+```
+
+Here the existentials and disjunctions describe the endpoint equation. The
+kernel shape check also retains the original grouping. The lone `Do` name
+belongs to `InternalMemory.INext`. The `Spec` shape is the original
+`Init /\ [][Next]_<<memInt, wmem, buf, ctl, cache, memQ>>`. The behavior
+equation gives the `IInit` constraints, the nested `NoVal` cache and the empty
+queue at state zero, and requires a branch or equality on those six
+coordinates at each step. The disjunction equation assumes that the tagged
+invalid-value policies for binary and list disjunctions never produce TRUE.
+
+The endpoint equation specializes `Req` and `Rsp` to the captured
+`MemoryInterface.Send` and `Reply` with both `memInt` endpoints, the original
+`mem <- wmem` replacement, and the unchanged cache and queue. It assumes
+set-valued `Adr` and `Val`, Boolean interface results, and a tuple-valued
+source queue for the `vmem` equation in `MemQRd`. Both queue branches keep the
+original expanded `Tail` CASE and their source guards, updates and frame
+constraints. The processor equation retains the interpreted source terms
+for `RdMiss`, `DoRd`, `DoWr` and `Evict`.
+
+The adapter interprets the pinned Naturals tool stubs by their parsed
+declaration IDs. Within the certified predecessor it uses the tagged sequence
+length at the parsed `Len` ID. Other `Len` calls, `Head`, `Tail`, and
+`Append` expand from the parsed Sequences definitions. The abstract
+`Send` and `Reply` interpretations and the `QLen` assumption are separate
+from the standard-operator interpretations. The scope regression checks
+the original home binder, the captured flexible coordinates, an enclosing
+rigid witness and a LET inside a bracketed action. Prime moves the
+predecessor's flexible reads to the target. An INSTANCE actual that expands
+to a composite queue expression is rejected by this certificate.
+
+The next source blocker for safety is the Cartesian product `Proc \X MReq`
+in `TypeInvariant` at unit 5, body operand 4, membership operand 1, argument
+0. The following denotation work includes sequence membership and the
+normalized `Len` and `Append` queue equations for `RdMiss` and `DoWr`.
+Both original theorem entailments remain open.
 [Pinned Next and Spec](https://github.com/tlaplus/tlaplus/blob/bc1b506bdcad80bb518bf3776a9161c34ff0fc4c/tlatools/org.lamport.tlatools/test-model/examples/SpecifyingSystems/CachingMemory/WriteThroughCache.tla#L81-L87) ·
-[Lean equations](../../tests/semantics/tla-temporal-source/InstanceReplay.lean) ·
+[Lean shapes and equations](../../tests/semantics/tla-temporal-source/InstanceReplay.lean) ·
+[Temporal source profile](../../Silmaril/Logic/Temporal/TLA/DataElab/Temporal/Predecessor/Defs.lean) ·
 [Tail lowering](tla-sequences.md#original-tail-body)
 
 Other recursive bodies, top-level named functions and refinement remain open.
@@ -204,9 +236,6 @@ probe reuses the same pinned `vmem` in a fresh lexical scope. In that probe
 current-state reads. The original `QLen` assumption is retained in the graph
 and is unused in the endpoint equations.
 
-The default temporal selector still needs a way to apply this predecessor
-profile during INSTANCE-aware `Next` and `Spec` lowering. Both original
-theorem entailments remain open.
 [Pinned MemQRd](https://github.com/tlaplus/tlaplus/blob/bc1b506bdcad80bb518bf3776a9161c34ff0fc4c/tlatools/org.lamport.tlatools/test-model/examples/SpecifyingSystems/CachingMemory/WriteThroughCache.tla#L69-L75) ·
 [Endpoint equations and scope regression](../../tests/semantics/tla-named-functions/MemQRd.lean) ·
 [Predecessor endpoint laws](../../Silmaril/Logic/Temporal/TLA/DataElab/NamedFunctions/Source/Thms.lean) ·

@@ -52,6 +52,29 @@ def operatorAt : BindingId → Option Operator
 
 def signature : ExternalSignature := fun id => (operatorAt id).map Operator.arity
 
+/-- Tool interpretations for the numeric stubs at their original parsed declaration IDs.
+The caller must link the reserved module ID to the pinned standard source. -/
+def parsedNumericAt : BindingId → Option NumericPrimitive
+  | .declared ⟨id, [.unit unit]⟩ =>
+    if id = naturalsId then
+      [(0, .naturals), (1, .add), (2, .sub), (5, .lt), (6, .gt), (7, .le), (11, .interval)].lookup unit
+    else none
+  | _ => none
+
+def parsedLenId : BindingId := .declared ⟨sequencesId, [.unit 2]⟩
+
+/-- Also admit the Len interpretation used inside the certified predecessor.
+The other sequence definitions are replayed from their parsed bodies. -/
+def parsedOperatorAt (id : BindingId) : Option Operator :=
+  if id = parsedLenId then some (.inr .len) else (parsedNumericAt id).map Sum.inl
+
+def parsedSignature (additional : ExternalSignature) : ExternalSignature :=
+  fun id => ((parsedOperatorAt id).map Operator.arity).orElse (fun _ => additional id)
+
+theorem parsedSignature_eq (additional : ExternalSignature) {id : BindingId} {op : Operator}
+    (found : parsedOperatorAt id = some op) : parsedSignature additional id = some op.arity := by
+  simp [parsedSignature, found]
+
 end
 
 /-- Every admitted argument contributes to the result and may be action level. -/
@@ -95,6 +118,15 @@ private noncomputable def interpret (policy : Policy.{u}) (invalid : SequencePol
 noncomputable def external (policy : Policy.{u}) (invalid : SequencePolicy.{u}) :
     ExternalInterpretation Value.{u} signature :=
   fun id arity => interpret policy invalid arity (operatorAt id)
+
+/-- Interpret the pinned overrides and use the caller's interface interpretation
+for all other external declarations. -/
+noncomputable def parsedExternal (policy : Policy.{u}) (invalid : SequencePolicy.{u})
+    {additional : ExternalSignature} (external : ExternalInterpretation Value.{u} additional) :
+    ExternalInterpretation Value.{u} (parsedSignature additional) :=
+  fun id arity admitted => match h : parsedOperatorAt id with
+    | none => external id arity (by simpa [parsedSignature, h] using admitted)
+    | some op => interpret policy invalid arity (some op) (by simpa [parsedSignature, h] using admitted)
 
 end
 end Silmaril.Logic.Temporal.TLA.DataElab.Sequences

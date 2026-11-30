@@ -37,6 +37,8 @@ def main():
             "+Silmaril.Logic.Temporal.TLA.DataElab.Collections.Tagged",
             "+Silmaril.Logic.Temporal.TLA.DataElab.Tagged.Thms",
             "+Silmaril.Logic.Temporal.TLA.DataElab.Temporal.Thms",
+            "+Silmaril.Logic.Temporal.TLA.DataElab.Temporal.Predecessor.Defs",
+            "+Silmaril.Logic.Temporal.TLA.DataElab.NamedFunctions.Source.Thms",
             "+Silmaril.Logic.Temporal.TLA.StutterReduction.Thms",
             "+Mathlib.Data.Nat.Find",
         ],

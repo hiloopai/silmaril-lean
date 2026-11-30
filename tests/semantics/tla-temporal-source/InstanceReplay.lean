@@ -1,6 +1,11 @@
 module
 
 public import Silmaril.Logic.Temporal.TLA.DataElab.Temporal.Thms
+import Silmaril.Logic.Temporal.TLA.DataElab.Temporal.Predecessor.Defs
+import Silmaril.Logic.Temporal.TLA.DataElab.NamedFunctions.Source.Thms
+import all Silmaril.Logic.Temporal.TLA.Resolution.Names
+import all Silmaril.Logic.Temporal.TLA.DataElab.Sequences.Defs
+meta import Silmaril.Logic.Temporal.TLA.DataElab.Temporal.Predecessor.Defs
 import Silmaril.Logic.Temporal.TLA.Data.Tagged.Collections.Thms
 import Silmaril.Logic.Temporal.TLA.Data.Tagged.Collections.RecordSet.Thms
 import Silmaril.Logic.Temporal.TLA.DataElab.Collections.Tagged
@@ -24,6 +29,11 @@ private meta abbrev signature : ExternalSignature := fun id =>
 
 private abbrev CheckedForm := Form signature .collections
 private abbrev CheckedTerm := Term signature .collections
+
+private meta abbrev CacheSignature := Sequences.parsedSignature signature
+private abbrev CacheTerm := Term CacheSignature .collections
+private abbrev CachePredicate := Predicate CacheSignature .collections
+private abbrev CacheForm := Form CacheSignature .collections
 
 private def memoryCoordinate (i : Nat) : BindingId := .declared ⟨"Memory", [.unit 1, .body, .binder i]⟩
 
@@ -62,12 +72,16 @@ private def memoryGraph (dir : System.FilePath) : IO CheckedRegistry := do
 
 private def cacheGraph (dir : System.FilePath) : IO CheckedRegistry := do
   let root := cacheInitSite.moduleId
-  let edges := [(root, ["Naturals", "Sequences", "MemoryInterface", "InternalMemory", "Memory"]),
-    ("Naturals", []), ("Sequences", ["Naturals"]), ("MemoryInterface", []),
-    ("InternalMemory", ["MemoryInterface"]), ("Memory", ["MemoryInterface", "InternalMemory"])]
-  let inputs ← edges.mapM fun (name, imports) => do
+  let standards := [("Naturals", Sequences.naturalsId), ("Sequences", Sequences.sequencesId)]
+  let memory := ["MemoryInterface", "InternalMemory", "Memory"].map fun name => (name, name)
+  let edges := [(root, root, standards ++ memory),
+    ("Naturals", Sequences.naturalsId, []), ("Sequences", Sequences.sequencesId, standards.take 1),
+    ("MemoryInterface", "MemoryInterface", []),
+    ("InternalMemory", "InternalMemory", memory.take 1), ("Memory", "Memory", memory.take 2)]
+  let inputs ← edges.mapM fun (name, id, imports) => do
     let raw ← IO.FS.readFile (dir / (name ++ ".tla"))
-    IO.ofExcept (parse name raw (imports.map fun n => (n, n)))
+    let (_, input) ← IO.ofExcept (parse name raw imports)
+    return (id, input)
   let registry ← IO.ofExcept ((resolveWith .namedFunctionInstanceSyntax inputs root).mapError reprStr)
   unless registry.modules.length == inputs.length &&
       registry.modules.all (fun (_, m) => m.source.isSome && m.selectedUnit.isNone) do
@@ -109,15 +123,6 @@ private def checkedCacheInit (registry : CheckedRegistry) : Except String Checke
 
 private def checkedCacheReq (registry : CheckedRegistry) : Except String (ScopedExpr signature .collections) := do
   let next := BindingId.declared ⟨cacheInitSite.moduleId, [.unit 16]⟩
-  let spec := BindingId.declared ⟨cacheInitSite.moduleId, [.unit 17]⟩
-  let predecessor : Site := ⟨cacheInitSite.moduleId, [.unit 12, .body, .letDecl 0]⟩
-  let blocker := Temporal.Diagnostic.data ⟨predecessor, .unsupported .letDeclaration⟩
-  let .error nextError := Temporal.lowerAction registry [] signature 96 next .collections
-    | throw "expected the original Next to stop at the named function in vmem"
-  let .error specError := lowerFormula registry [] signature 96 spec .collections
-    | throw "expected the original Spec to stop at the named function in vmem"
-  unless nextError == blocker && specError == blocker do
-    throw s!"unexpected original Next/Spec blockers: {reprStr (nextError, specError)}"
   let (ctx, site, body) ← (Temporal.select registry [] signature next).mapError reprStr
   let .junction .disjunction (.rigidQuant .exists (.bounded [⟨.names ["p"], proc⟩])
       (.junction .disjunction (.infix (.symbol "\\/") req _ :: _)) :: _) := body
@@ -140,6 +145,81 @@ private def checkedCacheReq (registry : CheckedRegistry) : Except String (Scoped
     ((bindRigidGroups registry [] [(group, ["p"], ())]).run nextSlot).mapError reprStr
   lowerData { ctx with allowInstances := true } { locals, slots := slots.map Prod.fst, nextSlot }
     96 call req .action |>.mapError reprStr
+
+private def checkCacheNextOrigins (registry : CheckedRegistry) : Except String Unit := do
+  let root := cacheInitSite.moduleId
+  let some m := registry.moduleAt root | throw "missing WriteThroughCache"
+  let require (path : Path) (id : BindingId) : Except String Unit :=
+    unless (m.referenceAt path).map (·.target) == some id do
+      throw s!"unexpected WriteThroughCache declaration at {reprStr path}"
+  let next := [Step.unit 16, .body]
+  let processor := next ++ [.operand 0]
+  let body := processor ++ [.body]
+  let address := body ++ [.operand 2]
+  let calls := [
+    ("Req", 7, body ++ [.operand 0, .operand 0]),
+    ("Rsp", 8, body ++ [.operand 0, .operand 1]),
+    ("RdMiss", 9, body ++ [.operand 1, .operand 0, .operand 0]),
+    ("DoRd", 10, body ++ [.operand 1, .operand 0, .operand 1]),
+    ("DoWr", 11, body ++ [.operand 1, .operand 1]),
+    ("Evict", 15, address ++ [.body]),
+    ("MemQWr", 13, next ++ [.operand 1, .operand 0]),
+    ("MemQRd", 14, next ++ [.operand 1, .operand 1])]
+  require (processor ++ [.bound 0, .domain]) (interfaceConstant 3)
+  require (address ++ [.bound 0, .domain]) (interfaceConstant 4)
+  let p := BindingId.declared ⟨root, processor ++ [.bound 0, .binder 0]⟩
+  let a := BindingId.declared ⟨root, address ++ [.bound 0, .binder 0]⟩
+  for (name, unit, path) in calls do
+    let id := BindingId.declared ⟨root, [.unit unit]⟩
+    unless (m.bindingAt (.ident name)).map (·.id) == some id do
+      throw s!"unexpected original declaration for {name}"
+    require path id
+    if name != "MemQWr" && name != "MemQRd" then
+      require (path ++ [.argument 0]) p
+    if name == "Evict" then require (path ++ [.argument 1]) a
+  let _ ← checkCacheMember registry ⟨root, [.unit 8, .body, .operand 0]⟩
+    (.declared ⟨"InternalMemory", [.unit 5]⟩) 1
+
+private def predecessorScope (dir : System.FilePath) : IO (ScopedExpr CacheSignature .collections) := do
+  let standards := [("Naturals", Sequences.naturalsId), ("Sequences", Sequences.sequencesId)]
+  let inputs ← standards.mapM fun (name, id) => do
+    let (_, input) ← IO.ofExcept (parse name (← IO.FS.readFile (dir / (name ++ ".tla"))) standards)
+    return (id, input)
+  let view ← IO.ofExcept <| parse "ProfileView" r#"
+---- MODULE ProfileView ----
+EXTENDS Naturals, Sequences
+VARIABLES q, b
+View == LET f[i \in 0..Len(q)] ==
+          IF i = 0 THEN b ELSE IF q[i][2].op = "Rd" THEN f[i-1]
+            ELSE [f[i-1] EXCEPT ![q[i][2].adr] = q[i][2].val]
+        IN f[Len(q)]
+====
+"# standards
+  let host ← IO.ofExcept (parse "ProfileScope" r"
+---- MODULE ProfileScope ----
+VARIABLE cell
+I(x) == INSTANCE ProfileView WITH q <- x, b <- cell
+Probe == \EE h : \E r : [][(\E i \in {r} : LET f == i IN (I(h)!View)' = f)]_<<h,cell>>
+Bad == [][(I(<<cell>>)!View)' = cell]_cell
+====
+" [("ProfileView", "ProfileView")])
+  let registry ← IO.ofExcept ((resolveWith .namedFunctionInstanceSyntax (host :: view :: inputs)
+    "ProfileScope").mapError reprStr)
+  let select := fun i => lowerFormulaWithPredecessor registry [] signature 96
+    (.declared ⟨"ProfileScope", [.unit i]⟩)
+  let probe ← IO.ofExcept ((select 2).mapError reprStr)
+  let .flexQuant .exists coordinate (.rigidQuant .exists 0 none (.alwaysBracket (.data e) [hiddenObs, cell])) :=
+    probe.form | throw (IO.userError "unexpected predecessor scope")
+  let .flexible observed := hiddenObs.term | throw (IO.userError "missing hidden coordinate")
+  let .flexible captured := cell.term | throw (IO.userError "missing captured cell")
+  unless coordinate == .declared ⟨"ProfileScope", [.unit 2, .body, .binder 0]⟩ &&
+      observed == coordinate && captured == .declared ⟨"ProfileScope", [.unit 0, .member 0]⟩ do
+    throw (IO.userError "unexpected scope observation identities")
+  let .error (.data ⟨site, .unsupported .letDeclaration⟩) := select 3
+    | throw (IO.userError "expected rejection of a non-coordinate queue substitution")
+  unless site == ⟨"ProfileView", [.unit 1, .body]⟩ do
+    throw (IO.userError "unexpected predecessor rejection site")
+  return e
 
 private def checkedMemorySpec (registry : CheckedRegistry) : Except String CheckedForm := do
   let id : BindingId := .declared ⟨"MemoryHost", [.unit 1]⟩
@@ -261,18 +341,20 @@ deriving instance ToExpr for Bounded
 
 -- Quote the production lowering so the kernel checks its behavior equations.
 -- Only the constructors used by the admitted source and controls are needed.
-private partial def quoteData (flexible : BindingId → Lean.Expr)
-    (term : CheckedTerm) : Elab.Term.TermElabM Lean.Expr := do
+private partial def quoteData {sig : ExternalSignature} (flexible : BindingId → Lean.Expr)
+    (term : Term sig .collections) (qSig : Lean.Expr := mkConst ``signature) :
+    Elab.Term.TermElabM Lean.Expr := do
   let node := fun ctor fields => mkAppN (mkConst ctor)
-    (#[mkConst ``signature, mkConst ``Fragment.collections] ++ fields)
+    (#[qSig, mkConst ``Fragment.collections] ++ fields)
   let type := node ``DataElab.Term #[]
-  let quote := quoteData flexible
+  let quote := fun term => quoteData flexible term qSig
   let quoteTerms := fun items => do Meta.mkListLit type (← items.mapM quote)
   let proof ← Meta.mkEqRefl (mkConst ``Fragment.collections)
   match term with
   | .flexible id => return node ``Term.flexible #[flexible id]
   | .rigid id => return node ``Term.rigid #[toExpr id]
   | .witness slot => return node ``Term.witness #[toExpr slot]
+  | .numeral n => return node ``Term.numeral #[toExpr n]
   | .boolean value => return node ``Term.boolean #[toExpr value]
   | .string _ value => return node ``Term.string #[proof, toExpr value]
   | .prime site t => return node ``Term.prime #[toExpr site, ← quote t]
@@ -308,48 +390,101 @@ private partial def quoteData (flexible : BindingId → Lean.Expr)
     return node ``Term.except #[proof, ← quote root, ← Meta.mkListLit clauseType entries]
   | .external id arity _ args =>
     let key := toExpr id
-    let expected ← Meta.mkEq (mkApp (mkConst ``signature) key) (toExpr (some arity))
+    let expected ← Meta.mkEq (mkApp qSig key) (toExpr (some arity))
     let admitted ← Elab.Term.elabTerm (← `(by
-      first | exact ite_eq_left (Or.inl rfl) | exact ite_eq_left (Or.inr rfl))) (some expected)
+      first
+      | exact ite_eq_left (Or.inl rfl)
+      | exact ite_eq_left (Or.inr rfl)
+      | decide +kernel
+      | simp [CacheSignature, Sequences.parsedSignature, Sequences.parsedOperatorAt, Sequences.parsedLenId,
+          Sequences.parsedNumericAt, Sequences.naturalsId, Sequences.sequencesId, Sequences.revision,
+          List.lookup, Sequences.Operator.arity, Tagged.NumericPrimitive.arity, Data.Tagged.SequenceOp.arity,
+          signature, interfaceConstant])) (some expected)
     return node ``Term.external #[key, toExpr arity, admitted, ← quoteTerms args]
-  | .choose slot none body =>
-    let bound := mkApp (mkConst ``Option.none [0]) (node ``DataElab.Term #[])
+  | .choose slot bound body =>
+    let bound ← match bound with
+      | none => pure (mkApp (mkConst ``Option.none [0]) type)
+      | some range => Meta.mkAppM ``Option.some #[← quote range]
     return node ``Term.choose #[toExpr slot, bound, ← quote body]
+  | .graphDomain _ operand => return node ``Term.graphDomain #[proof, ← quote operand]
+  | .cases [(guard, result)] none =>
+    let arm ← Meta.mkAppM ``Prod.mk #[← quote guard, ← quote result]
+    let arms ← Meta.mkListLit (← Meta.inferType arm) [arm]
+    return node ``Term.cases #[arms, mkApp (mkConst ``Option.none [0]) type]
   | _ => throwError "unexpected replayed data term: {reprStr term}"
 
-private def quoteScoped (flexible : BindingId → Lean.Expr) (e : ScopedExpr signature .collections) :
-    Elab.Term.TermElabM Lean.Expr :=
-  do Meta.mkAppM ``ScopedExpr.mk #[← quoteData flexible e.term, toExpr e.slots, ← Meta.mkEqRefl (toExpr true)]
+private def quoteScoped {sig : ExternalSignature} (flexible : BindingId → Lean.Expr)
+    (e : ScopedExpr sig .collections) (qSig : Lean.Expr := mkConst ``signature) :
+    Elab.Term.TermElabM Lean.Expr := do
+  Meta.mkAppM ``ScopedExpr.mk #[← quoteData flexible e.term qSig, toExpr e.slots, ← Meta.mkEqRefl (toExpr true)]
 
-private partial def quotePredicate (flexible : BindingId → Lean.Expr) :
-    Predicate signature .collections → Elab.Term.TermElabM Lean.Expr
-  | .data e => do Meta.mkAppM ``Predicate.data #[← quoteScoped flexible e]
+private partial def quotePredicate {sig : ExternalSignature} (flexible : BindingId → Lean.Expr)
+    (qSig : Lean.Expr := mkConst ``signature) : Predicate sig .collections → Elab.Term.TermElabM Lean.Expr
+  | .data e => do Meta.mkAppM ``Predicate.data #[← quoteScoped flexible e qSig]
+  | .binary op p q => do
+    Meta.mkAppM ``Predicate.binary #[toExpr op, ← quotePredicate flexible qSig p, ← quotePredicate flexible qSig q]
   | .junction kind items => do
-    let type := mkApp2 (mkConst ``Predicate) (mkConst ``signature) (mkConst ``Fragment.collections)
-    Meta.mkAppM ``Predicate.junction #[toExpr kind, ← Meta.mkListLit type (← items.mapM (quotePredicate flexible))]
+    let type := mkApp2 (mkConst ``Predicate) qSig (mkConst ``Fragment.collections)
+    Meta.mkAppM ``Predicate.junction #[toExpr kind, ← Meta.mkListLit type (← items.mapM (quotePredicate flexible qSig))]
   | _ => throwError "unexpected replayed predicate"
 
-private partial def quoteForm (flexible : BindingId → Lean.Expr) :
-    CheckedForm → Elab.Term.TermElabM Lean.Expr
-  | .state p => do Meta.mkAppM ``Form.state #[← quotePredicate flexible p]
-  | .binary op p q => do Meta.mkAppM ``Form.binary #[toExpr op, ← quoteForm flexible p, ← quoteForm flexible q]
+private partial def quoteForm {sig : ExternalSignature} (flexible : BindingId → Lean.Expr)
+    (qSig : Lean.Expr := mkConst ``signature) : Form sig .collections → Elab.Term.TermElabM Lean.Expr
+  | .state p => do Meta.mkAppM ``Form.state #[← quotePredicate flexible qSig p]
+  | .binary op p q => do Meta.mkAppM ``Form.binary #[toExpr op, ← quoteForm flexible qSig p, ← quoteForm flexible qSig q]
   | .junction kind items => do
-    let type := mkApp2 (mkConst ``Form) (mkConst ``signature) (mkConst ``Fragment.collections)
-    Meta.mkAppM ``Form.junction #[toExpr kind, ← Meta.mkListLit type (← items.mapM (quoteForm flexible))]
-  | .flexQuant kind id p => do Meta.mkAppM ``Form.flexQuant #[toExpr kind, toExpr id, ← quoteForm flexible p]
-  | .always p => do Meta.mkAppM ``Form.always #[← quoteForm flexible p]
+    let type := mkApp2 (mkConst ``Form) qSig (mkConst ``Fragment.collections)
+    Meta.mkAppM ``Form.junction #[toExpr kind, ← Meta.mkListLit type (← items.mapM (quoteForm flexible qSig))]
+  | .flexQuant kind id p => do Meta.mkAppM ``Form.flexQuant #[toExpr kind, toExpr id, ← quoteForm flexible qSig p]
+  | .always p => do Meta.mkAppM ``Form.always #[← quoteForm flexible qSig p]
   | .alwaysBracket p obs => do
-    let type := mkApp2 (mkConst ``ScopedExpr) (mkConst ``signature) (mkConst ``Fragment.collections)
-    Meta.mkAppM ``Form.alwaysBracket #[← quotePredicate flexible p, ← Meta.mkListLit type (← obs.mapM (quoteScoped flexible))]
+    let type := mkApp2 (mkConst ``ScopedExpr) qSig (mkConst ``Fragment.collections)
+    Meta.mkAppM ``Form.alwaysBracket #[← quotePredicate flexible qSig p, ← Meta.mkListLit type (← obs.mapM (fun e => quoteScoped flexible e qSig))]
   | _ => throwError "unexpected replayed formula"
 
 end
+
+private noncomputable def cacheNext : CachePredicate := by_elab
+  let some dir ← IO.getEnv "SILMARIL_TLA_MEMORY_FIXTURES"
+    | throwError "the pinned WriteThroughCache fixture directory is required"
+  let registry ← cacheGraph dir
+  Lean.ofExcept (checkCacheNextOrigins registry)
+  let checked ← Lean.ofExcept ((lowerActionWithPredecessor registry [] signature 96
+    (.declared ⟨cacheInitSite.moduleId, [.unit 16]⟩)).mapError reprStr)
+  let .error (.data ⟨site, .unsupported .cartesian⟩) :=
+      lowerFormulaWithPredecessor registry [] signature 96 (.declared ⟨cacheInitSite.moduleId, [.unit 5]⟩)
+    | throwError "expected the original type invariant to require Cartesian product lowering"
+  unless site == ⟨cacheInitSite.moduleId, [.unit 5, .body, .operand 4, .operand 1, .argument 0]⟩ do
+    throwError "unexpected TypeInvariant blocker at {reprStr site}"
+  quotePredicate Lean.toExpr (Lean.mkConst ``CacheSignature) checked.predicate
+
+private noncomputable def cacheSpec : CacheForm := by_elab
+  let some dir ← IO.getEnv "SILMARIL_TLA_MEMORY_FIXTURES"
+    | throwError "the pinned WriteThroughCache fixture directory is required"
+  let registry ← cacheGraph dir
+  let checked ← Lean.ofExcept ((lowerFormulaWithPredecessor registry [] signature 96
+    (.declared ⟨cacheInitSite.moduleId, [.unit 17]⟩)).mapError reprStr)
+  quoteForm Lean.toExpr (Lean.mkConst ``CacheSignature) checked.form
+
+private noncomputable def cacheScopeProbe : ScopedExpr CacheSignature .collections := by_elab
+  let some dir ← IO.getEnv "SILMARIL_TLA_MEMORY_FIXTURES"
+    | throwError "the pinned standard fixture directory is required"
+  let e ← predecessorScope dir
+  quoteScoped Lean.toExpr e (Lean.mkConst ``CacheSignature)
+
+private noncomputable def cacheInit : CacheForm := by_elab
+  let some dir ← IO.getEnv "SILMARIL_TLA_MEMORY_FIXTURES"
+    | throwError "the pinned WriteThroughCache fixture directory is required"
+  let registry ← cacheGraph dir
+  let checked ← Lean.ofExcept ((lowerFormulaWithPredecessor registry [] signature 96
+    (.declared cacheInitSite)).mapError reprStr)
+  quoteForm Lean.toExpr (Lean.mkConst ``CacheSignature) checked.form
 
 private noncomputable def memoryInit : CheckedForm := by_elab
   let some dir ← IO.getEnv "SILMARIL_TLA_MEMORY_FIXTURES"
     | throwError "the pinned Memory fixture directory is required"
   let registry ← memoryGraph dir
-  quoteForm Lean.toExpr (← Lean.ofExcept (memorySlice registry))
+  quoteForm Lean.toExpr (Lean.mkConst ``signature) (← Lean.ofExcept (memorySlice registry))
 
 private noncomputable def memorySpec : CheckedForm := by_elab
   let some dir ← IO.getEnv "SILMARIL_TLA_MEMORY_FIXTURES"
@@ -357,13 +492,13 @@ private noncomputable def memorySpec : CheckedForm := by_elab
   let registry ← memoryGraph dir
   let spec ← Lean.ofExcept (checkedMemorySpec registry)
   Lean.logInfo "Full original Memory.Spec lowered with IInit, INext and all three hidden variables"
-  quoteForm Lean.toExpr spec
+  quoteForm Lean.toExpr (Lean.mkConst ``signature) spec
 
 private noncomputable def writeThroughCacheInit : CheckedForm := by_elab
   let some dir ← IO.getEnv "SILMARIL_TLA_MEMORY_FIXTURES"
     | throwError "the pinned Memory fixture directory is required"
   let registry ← cacheGraph dir
-  quoteForm Lean.toExpr (← Lean.ofExcept (checkedCacheInit registry))
+  quoteForm Lean.toExpr (Lean.mkConst ``signature) (← Lean.ofExcept (checkedCacheInit registry))
 
 private noncomputable def writeThroughCacheReq : ScopedExpr signature .collections := by_elab
   let some dir ← IO.getEnv "SILMARIL_TLA_MEMORY_FIXTURES"
@@ -383,7 +518,7 @@ private noncomputable def memoryBody (coordinate : Nat → BindingId) : CheckedF
   let coord ← Lean.Elab.Term.elabTerm (Lean.mkIdent `coordinate) none
   quoteForm (fun id => match (List.range 3).find? (fun i => memoryCoordinate i == id) with
     | some i => Lean.mkApp coord (Lean.toExpr i)
-    | none => Lean.toExpr id) body
+    | none => Lean.toExpr id) (Lean.mkConst ``signature) body
 
 private def splitMemoryBody {sig : ExternalSignature} : Form sig .collections →
     Option (Predicate sig .collections × ScopedExpr sig .collections × Observation sig .collections)
@@ -406,7 +541,7 @@ private noncomputable def internalMemoryStatement : CheckedForm := by_elab
   let checked ← Lean.ofExcept ((lowerStatement registry [] signature 96 site .collections).mapError reprStr)
   let .binary .implies (.binary .and (.state _) (.alwaysBracket _ _)) (.always (.state _)) := checked.form
     | throwError "expected the original InternalMemory statement ISpec => []TypeInvariant"
-  quoteForm Lean.toExpr checked.form
+  quoteForm Lean.toExpr (Lean.mkConst ``signature) checked.form
 
 private def invariantConsequent {sig : ExternalSignature} :
     Form sig .collections → Option (Predicate sig .collections)
@@ -422,13 +557,13 @@ private theorem internal_memory_statement_shape :
   rfl
 
 private noncomputable def scopeControl : CheckedForm := by_elab
-  quoteForm Lean.toExpr (← Lean.ofExcept (genericGraph >>= (selected · (.declared ⟨"Host", [.unit 2]⟩))))
+  quoteForm Lean.toExpr (Lean.mkConst ``signature) (← Lean.ofExcept (genericGraph >>= (selected · (.declared ⟨"Host", [.unit 2]⟩))))
 
 private noncomputable def scalarControl : CheckedForm := by_elab
-  quoteForm Lean.toExpr (← Lean.ofExcept (genericGraph >>= (selected · (.declared ⟨"Host", [.unit 5]⟩))))
+  quoteForm Lean.toExpr (Lean.mkConst ``signature) (← Lean.ofExcept (genericGraph >>= (selected · (.declared ⟨"Host", [.unit 5]⟩))))
 
 private noncomputable def unionControl : CheckedForm := by_elab
-  quoteForm Lean.toExpr (← Lean.ofExcept (genericGraph >>= (selected · (.declared ⟨"Host", [.unit 8]⟩))))
+  quoteForm Lean.toExpr (Lean.mkConst ``signature) (← Lean.ofExcept (genericGraph >>= (selected · (.declared ⟨"Host", [.unit 8]⟩))))
 
 private noncomputable def memoryRequest : CheckedTerm := by_elab
   let some dir ← IO.getEnv "SILMARIL_TLA_MEMORY_FIXTURES"
@@ -626,6 +761,50 @@ private theorem write_through_cache_init_denotation (policy : Tagged.Policy)
     rw [memory_init_state_value]
     exact Booleans.isBoolean_ofProp _ _
 
+private structure CacheBranches where
+  req : CacheTerm
+  rsp : CacheTerm
+  rdMiss : CacheTerm
+  doRd : CacheTerm
+  doWr : CacheTerm
+  evict : CacheTerm
+  memQWr : ScopedExpr CacheSignature .collections
+  memQRd : ScopedExpr CacheSignature .collections
+
+private noncomputable def splitCacheNext : CachePredicate → Option CacheBranches
+  | .junction .disjunction [.data ⟨.bounded _ (.quant .exists) [([.name 0], .rigid _)]
+      (.junction .disjunction [.logic .or req rsp, .logic .or (.logic .or rdMiss doRd) doWr,
+        .bounded _ (.quant .exists) [([.name 28], .rigid _)] evict]), [], _⟩,
+      .binary .or (.data memQWr) (.data memQRd)] =>
+    some ⟨req, rsp, rdMiss, doRd, doWr, evict, memQWr, memQRd⟩
+  | _ => none
+
+private noncomputable abbrev cacheBranches : CacheBranches := (splitCacheNext cacheNext).get (by rfl)
+
+private noncomputable def cacheProcessorBody : CacheTerm :=
+  .junction .disjunction [
+    .logic .or cacheBranches.req cacheBranches.rsp,
+    .logic .or (.logic .or cacheBranches.rdMiss cacheBranches.doRd) cacheBranches.doWr,
+    .bounded rfl (.quant .exists) [([.name 28], .rigid (interfaceConstant 4))] cacheBranches.evict]
+
+private noncomputable def cacheProcessor : ScopedExpr CacheSignature .collections :=
+  ⟨.bounded rfl (.quant .exists) [([.name 0], .rigid (interfaceConstant 3))] cacheProcessorBody, [], by rfl⟩
+
+private noncomputable def cacheObservationIds : List BindingId :=
+  [memInt, cacheCoordinate 0, cacheCoordinate 2, cacheCoordinate 1, cacheCoordinate 3, cacheCoordinate 4]
+
+private noncomputable def cacheSpecObservation : Observation CacheSignature .collections :=
+  cacheObservationIds.map fun id => ⟨.flexible id, [], rfl⟩
+
+private theorem write_through_cache_next_shape :
+    cacheNext = .junction .disjunction [.data cacheProcessor,
+      .binary .or (.data cacheBranches.memQWr) (.data cacheBranches.memQRd)] :=
+  rfl
+
+private theorem write_through_cache_spec_shape :
+    cacheSpec = .binary .and cacheInit (.alwaysBracket cacheNext cacheSpecObservation) :=
+  rfl
+
 private theorem memory_init_denotation (policy : Tagged.Policy) (invalid : Tagged.CollectionPolicy)
     (external : ExternalInterpretation V signature) (ρ : RigidEnv V) (σ : Behavior S) :
     (memoryInit.toFormula (interpretation policy invalid external) ρ).Sat σ ↔
@@ -744,17 +923,17 @@ private theorem quantify_name (ops : CollectionOperations V) (p : (Nat → V) �
       ∃ x, ops.mem x domain ∧ p (withWitness witnesses slot x) := by
   simp [Bounded.axes, Bounded.quantify, BinderPattern.bind]
 
-private theorem eval_conjunction (ops : CollectionOperations V) (B : Booleans V)
-    (external : ExternalInterpretation V signature) (v : Valuation V) (w : Nat → V) (t : S)
-    (items : List CheckedTerm)
+private theorem eval_conjunction {sig : ExternalSignature} (ops : CollectionOperations V) (B : Booleans V)
+    (external : ExternalInterpretation V sig) (v : Valuation V) (w : Nat → V) (t : S)
+    (items : List (Term sig .collections))
     (h : ∀ value ∈ Term.evalList ops B external v items w t, B.IsBoolean value) :
     Term.eval ops B external v (.junction .conjunction items) w t =
       B.ofProp (∀ value ∈ Term.evalList ops B external v items w t, B.holds value) :=
   conjunction_value B _ h
 
-private theorem eval_exists_name (ops : CollectionOperations V) (B : Booleans V)
-    (external : ExternalInterpretation V signature) (v : Valuation V) (w : Nat → V) (t : S)
-    (slot : Nat) (bound body : CheckedTerm) :
+private theorem eval_exists_name {sig : ExternalSignature} (ops : CollectionOperations V) (B : Booleans V)
+    (external : ExternalInterpretation V sig) (v : Valuation V) (w : Nat → V) (t : S)
+    (slot : Nat) (bound body : Term sig .collections) :
     Term.eval ops B external v (.bounded rfl (.quant .exists) [([.name slot], bound)] body) w t =
       B.ofProp (∃ x, ops.mem x (bound.eval ops B external v w t) ∧
         B.holds (body.eval ops B external v (withWitness w slot x) t)) := by
@@ -1309,6 +1488,421 @@ private theorem internal_memory_type_invariant (policy : Tagged.Policy) (invalid
   exact (memory_type_invariant_denotation policy invalid external ρ (σ n) processes addresses values proc adr val).mpr
     (hStrong n hn).1
 
+private noncomputable def cacheInterpretation (policy : Tagged.Policy) (invalid : Tagged.CollectionPolicy)
+    (seq : SequencePolicy) (external : ExternalInterpretation V signature) :
+    Interpretation V CacheSignature .collections :=
+  ⟨policy.collectionOperations invalid, policy.booleans, Sequences.parsedExternal policy seq external⟩
+
+private def DisjunctionPolicy (policy : Tagged.Policy) : Prop :=
+  (∀ values, ¬ (policy.invalidBoolean (.binary .or) values).isTrue) ∧
+  (∀ values, ¬ (policy.invalidBoolean (.junction .disjunction) values).isTrue)
+
+open Classical in
+private theorem holds_binary_or (policy : Tagged.Policy) (h : DisjunctionPolicy policy) (v w : V) :
+    (Logic.or.eval policy.booleans v w).isTrue ↔ v.isTrue ∨ w.isTrue := by
+  change (Logic.or.eval policy.booleans v w).isTrue ↔ v = .boolean true ∨ w = .boolean true
+  let B := policy.booleans
+  change (Logic.or.eval B v w).isTrue ↔ v = B.trueValue ∨ w = B.trueValue
+  simp only [Logic.eval]
+  by_cases absorbing : v = B.trueValue ∨ w = B.trueValue
+  · rw [ite_eq_left absorbing]
+    exact ⟨fun _ => absorbing, fun _ => B.holds_true⟩
+  rw [ite_eq_right absorbing]
+  split
+  · exact B.holds_ofProp _
+  · exact iff_of_false (h.1 _) absorbing
+
+open Classical in
+private theorem holds_disjunction (policy : Tagged.Policy) (h : DisjunctionPolicy policy) (values : List V) :
+    (if policy.booleans.trueValue ∈ values then policy.booleans.trueValue
+      else if ∀ v ∈ values, policy.booleans.IsBoolean v then policy.booleans.falseValue
+      else policy.booleans.invalid (.junction .disjunction) values).isTrue ↔
+      policy.booleans.trueValue ∈ values := by
+  by_cases present : policy.booleans.trueValue ∈ values
+  · rw [ite_eq_left present]
+    exact ⟨fun _ => present, fun _ => policy.booleans.holds_true⟩
+  rw [ite_eq_right present]
+  split
+  · exact iff_of_false policy.booleans.not_holds_false present
+  · exact iff_of_false (h.2 _) present
+
+private noncomputable def cacheEval (I : Interpretation V CacheSignature .collections)
+    (ρ : RigidEnv V) (s t : S) (w : Nat → V) (term : CacheTerm) : V :=
+  term.eval I.data I.booleans I.external ⟨ρ, s⟩ w t
+
+private noncomputable def cacheWitnesses : Nat → V := fun _ => .set (SetData.enum [])
+
+private noncomputable def cacheBranchDisjunction (I : Interpretation V CacheSignature .collections)
+    (ρ : RigidEnv V) (s t : S) : Prop :=
+  let b := cacheBranches
+  let atProcessor := fun p => withWitness cacheWitnesses 0 p
+  let step := fun term p => I.booleans.holds (cacheEval I ρ s t (atProcessor p) term)
+  (∃ p, p.mem (ρ (interfaceConstant 3)) ∧
+    (step b.req p ∨ step b.rsp p ∨ step b.rdMiss p ∨ step b.doRd p ∨ step b.doWr p ∨
+      ∃ a, a.mem (ρ (interfaceConstant 4)) ∧
+        I.booleans.holds (cacheEval I ρ s t (withWitness (atProcessor p) 28 a) b.evict))) ∨
+    (Predicate.data b.memQWr).toAction I ρ s t ∨ (Predicate.data b.memQRd).toAction I ρ s t
+
+private theorem cache_next_branches (policy : Tagged.Policy) (invalid : Tagged.CollectionPolicy)
+    (seq : SequencePolicy) (external : ExternalInterpretation V signature) (ρ : RigidEnv V)
+    (s t : S) (h : DisjunctionPolicy policy) :
+    let I := cacheInterpretation policy invalid seq external
+    cacheNext.toAction I ρ s t ↔ cacheBranchDisjunction I ρ s t := by
+  classical
+  let I := cacheInterpretation policy invalid seq external
+  have binary := holds_binary_or policy h
+  have junction := holds_disjunction policy h
+  rw [write_through_cache_next_shape]
+  let values := Predicate.evalListIn I ρ cacheWitnesses id
+    [.data cacheProcessor, .binary .or (.data cacheBranches.memQWr) (.data cacheBranches.memQRd)] s t
+  change (if policy.booleans.trueValue ∈ values then policy.booleans.trueValue
+    else if ∀ v ∈ values, policy.booleans.IsBoolean v then policy.booleans.falseValue
+    else policy.booleans.invalid (.junction .disjunction) values).isTrue ↔ _
+  rw [junction]
+  simp only [values, Predicate.evalListIn, Predicate.evalIn, List.mem_cons, List.not_mem_nil, or_false]
+  rw [eq_comm (a := policy.booleans.trueValue), eq_comm (a := policy.booleans.trueValue)]
+  change _ = policy.booleans.trueValue ∨
+    (Logic.or.eval policy.booleans _ _).isTrue ↔ _
+  rw [binary]
+  unfold cacheBranchDisjunction
+  refine or_congr ?_ Iff.rfl
+  change I.booleans.holds (cacheEval I ρ s t cacheWitnesses cacheProcessor.term) ↔ _
+  unfold cacheProcessor cacheEval
+  rw [eval_exists_name, Booleans.holds_ofProp]
+  change (∃ p, p.mem (ρ (interfaceConstant 3)) ∧
+    (cacheEval I ρ s t (withWitness cacheWitnesses 0 p) cacheProcessorBody).isTrue) ↔ _
+  apply exists_congr
+  intro p
+  apply and_congr_right
+  intro _
+  let w := withWitness cacheWitnesses 0 p
+  let values := Term.evalList I.data I.booleans I.external ⟨ρ, s⟩
+    [.logic .or cacheBranches.req cacheBranches.rsp,
+      .logic .or (.logic .or cacheBranches.rdMiss cacheBranches.doRd) cacheBranches.doWr,
+      .bounded rfl (.quant .exists) [([.name 28], .rigid (interfaceConstant 4))] cacheBranches.evict] w t
+  change (if policy.booleans.trueValue ∈ values then policy.booleans.trueValue
+    else if ∀ v ∈ values, policy.booleans.IsBoolean v then policy.booleans.falseValue
+    else policy.booleans.invalid (.junction .disjunction) values).isTrue ↔ _
+  rw [junction]
+  simp only [values, Term.evalList, List.mem_cons, List.not_mem_nil, or_false]
+  rw [eq_comm (a := policy.booleans.trueValue), eq_comm (a := policy.booleans.trueValue),
+    eq_comm (a := policy.booleans.trueValue)]
+  change (Logic.or.eval policy.booleans _ _).isTrue ∨
+    (Logic.or.eval policy.booleans _ _).isTrue ∨
+    (cacheEval I ρ s t w (.bounded rfl (.quant .exists)
+      [([.name 28], .rigid (interfaceConstant 4))] cacheBranches.evict)).isTrue ↔ _
+  simp only [Term.eval, binary]
+  rw [show (cacheEval I ρ s t w (.bounded rfl (.quant .exists)
+      [([.name 28], .rigid (interfaceConstant 4))] cacheBranches.evict)).isTrue ↔
+        ∃ a, a.mem (ρ (interfaceConstant 4)) ∧
+          (cacheEval I ρ s t (withWitness w 28 a) cacheBranches.evict).isTrue from by
+      change I.booleans.holds (cacheEval I ρ s t w _) ↔ _
+      unfold cacheEval
+      rw [eval_exists_name, Booleans.holds_ofProp]
+      rfl]
+  simp only [show I.booleans = policy.booleans from rfl, binary, or_assoc]
+  rfl
+
+private theorem cache_req_endpoints (policy : Tagged.Policy) (invalid : Tagged.CollectionPolicy)
+    (seq : SequencePolicy) (external : ExternalInterpretation V signature) (ρ : RigidEnv V)
+    (s t : S) (p : V) (addresses values : SetData.{0})
+    (adr : ρ (interfaceConstant 4) = .set addresses) (val : ρ (interfaceConstant 5) = .set values)
+    (sendBoolean : BooleanInterface policy (send external)) :
+    (cacheEval (cacheInterpretation policy invalid seq external) ρ s t
+      (withWitness cacheWitnesses 0 p) cacheBranches.req).isTrue ↔
+    reqStep cacheCoordinate policy external addresses values s t p ∧
+      Value.tuple [t (cacheCoordinate 3), t (cacheCoordinate 4)] =
+        Value.tuple [s (cacheCoordinate 3), s (cacheCoordinate 4)] := by
+  exact write_through_cache_req_denotation policy invalid external ρ s t cacheWitnesses p addresses values
+    adr val sendBoolean
+
+private theorem cache_rsp_endpoints (policy : Tagged.Policy) (invalid : Tagged.CollectionPolicy)
+    (seq : SequencePolicy) (external : ExternalInterpretation V signature) (ρ : RigidEnv V)
+    (s t : S) (p : V) (replyBoolean : BooleanInterface policy (reply external)) :
+    (cacheEval (cacheInterpretation policy invalid seq external) ρ s t
+      (withWitness cacheWitnesses 0 p) cacheBranches.rsp).isTrue ↔
+    rspStep cacheCoordinate policy external s t p ∧
+      Value.tuple [t (cacheCoordinate 3), t (cacheCoordinate 4)] =
+        Value.tuple [s (cacheCoordinate 3), s (cacheCoordinate 4)] := by
+  change policy.booleans.holds (Logic.and.eval policy.booleans
+    (evalMemory policy invalid external ρ s t (withWitness cacheWitnesses 0 p)
+      (memoryBranches cacheCoordinate).rsp)
+    (policy.booleans.ofProp (_ = _))) ↔ _
+  have rsp := memory_rsp_denotation cacheCoordinate policy invalid external ρ s t cacheWitnesses p replyBoolean
+  change evalMemory policy invalid external ρ s t (withWitness cacheWitnesses 0 p)
+    (memoryBranches cacheCoordinate).rsp = _ at rsp
+  rw [rsp, and_ofProp, Booleans.holds_ofProp]
+  rfl
+
+open NamedFunctions.Source in
+private noncomputable def cachePredecessor : Predecessor :=
+  ⟨⟨"WriteThroughCache", [.unit 12, .body, .letDecl 0]⟩, 3, 4, 5,
+    cacheCoordinate 4, cacheCoordinate 0, by decide, by decide⟩
+
+private noncomputable def cacheHead : CacheTerm := .index rfl (.flexible (cacheCoordinate 4)) (.numeral 1)
+private noncomputable def cacheRequest : CacheTerm := .index rfl cacheHead (.numeral 2)
+private noncomputable def cacheField (field : String) : CacheTerm :=
+  .index rfl cacheRequest (.string rfl field)
+
+private noncomputable def queueGuard (op : String) : CacheTerm :=
+  .logic .and (.eq true (.flexible (cacheCoordinate 4)) (.tuple rfl []))
+    (.eq false (cacheField "op") (.string rfl op))
+
+private noncomputable def queueTail (term : CacheTerm) : Option CacheTerm :=
+  match term with
+  | .junction .conjunction [_, .eq false _ rhs@(.cases [_] none), _, _]
+  | .junction .conjunction [_, _, .eq false _ rhs@(.cases [_] none), _] => some rhs
+  | _ => none
+
+private noncomputable abbrev readTail := (queueTail cacheBranches.memQRd.term).get (by rfl)
+private noncomputable abbrev writeTail := (queueTail cacheBranches.memQWr.term).get (by rfl)
+
+private noncomputable def tailOrigin : CacheTerm → Option Site
+  | .cases [(_, .function _ origin _ _ _ _)] none => some origin
+  | _ => none
+
+private theorem cache_tail_origins :
+    let origin := some (⟨Sequences.sequencesId, [.unit 6, .body, .arm 0, .operand 1]⟩ : Site)
+    tailOrigin readTail = origin ∧ tailOrigin writeTail = origin :=
+  ⟨rfl, rfl⟩
+
+private noncomputable def queueAssignment (site : Site) (tail : CacheTerm) : CacheTerm :=
+  .eq false (.prime site (.flexible (cacheCoordinate 4))) tail
+
+private noncomputable def queueFrame (site : Site) (ids : List BindingId) : CacheTerm :=
+  let frame := Term.tuple rfl (ids.map .flexible)
+  .eq false (.prime site frame) frame
+
+private noncomputable def readFrameIds : List BindingId :=
+  [memInt, cacheCoordinate 0, cacheCoordinate 2, cacheCoordinate 1]
+
+private noncomputable def writeFrameIds : List BindingId :=
+  [memInt, cacheCoordinate 2, cacheCoordinate 1, cacheCoordinate 3]
+
+private noncomputable def queueReadUpdate (value : CacheTerm) : CacheTerm :=
+  .eq false (.prime ⟨"WriteThroughCache", [.unit 14, .body, .body, .operand 2, .operand 0]⟩
+      (.flexible (cacheCoordinate 3)))
+    (.except rfl (.flexible (cacheCoordinate 3))
+      [(2, [.index rfl cacheHead (.numeral 1), cacheField "adr"], .index rfl value (cacheField "adr"))])
+
+private noncomputable def queueWriteUpdate : CacheTerm :=
+  .eq false (.prime ⟨"WriteThroughCache", [.unit 13, .body, .body, .operand 1, .operand 0]⟩
+      (.flexible (cacheCoordinate 0)))
+    (.except rfl (.flexible (cacheCoordinate 0)) [(0, [cacheField "adr"], cacheField "val")])
+
+open NamedFunctions.Source in
+private theorem cache_memq_shapes :
+    cacheBranches.memQRd.term = .junction .conjunction [
+      queueGuard "Rd",
+      queueAssignment ⟨"WriteThroughCache", [.unit 14, .body, .body, .operand 1, .operand 0]⟩ readTail,
+      queueReadUpdate (cachePredecessor.termWith (parsedOperators signature)),
+      queueFrame ⟨"WriteThroughCache", [.unit 14, .body, .body, .operand 3]⟩ readFrameIds] ∧
+    cacheBranches.memQWr.term = .junction .conjunction [
+      queueGuard "Wr",
+      queueWriteUpdate,
+      queueAssignment ⟨"WriteThroughCache", [.unit 13, .body, .body, .operand 2, .operand 0]⟩ writeTail,
+      queueFrame ⟨"WriteThroughCache", [.unit 13, .body, .body, .operand 3]⟩ writeFrameIds] :=
+  ⟨rfl, rfl⟩
+
+private noncomputable def syntheticQueue : BindingId := .declared ⟨"ProfileScope", [.unit 2, .body, .binder 0]⟩
+private noncomputable def syntheticBase : BindingId := .declared ⟨"ProfileScope", [.unit 0, .member 0]⟩
+
+open NamedFunctions.Source in
+private noncomputable def scopePredecessor : Predecessor :=
+  ⟨⟨"ProfileView", [.unit 1, .body, .letDecl 0]⟩, 2, 3, 4, syntheticQueue, syntheticBase,
+    by decide, by decide⟩
+
+open NamedFunctions.Source in
+private theorem cache_predecessor_scope_shape :
+    cacheScopeProbe.term = .bounded rfl (.quant .exists) [([.name 1], .enum [.witness 0])]
+      (.eq false (.prime ⟨"ProfileScope", [.unit 2, .body, .body, .body, .operand 0,
+        .operand 0, .body, .body, .operand 0]⟩ (scopePredecessor.termWith (parsedOperators signature)))
+        (.witness 1)) ∧ cacheScopeProbe.slots = [0] :=
+  ⟨rfl, rfl⟩
+
+open NamedFunctions.Source in
+private theorem cache_predecessor_scope_denotation (policy : Tagged.Policy)
+    (invalid : Tagged.CollectionPolicy) (seq : SequencePolicy)
+    (external : ExternalInterpretation V signature) (ρ : RigidEnv V) (s t : S) (w : Nat → V)
+    (entries : List V) (h : t syntheticQueue = .tuple entries) :
+    (cacheScopeProbe.eval (cacheInterpretation policy invalid seq external) ρ w s t).isTrue ↔
+      NamedFunctions.vmem policy.numeric (t syntheticBase) entries = w 0 := by
+  change policy.booleans.holds
+    (cacheEval (cacheInterpretation policy invalid seq external) ρ s t w cacheScopeProbe.term) ↔ _
+  rw [cache_predecessor_scope_shape.1]
+  simp only [cacheEval, cacheInterpretation]
+  rw [eval_exists_name, Booleans.holds_ofProp]
+  have value (x : V) := scopePredecessor.eval_parsed_eq_vmem policy invalid seq
+    policy.numeric external ⟨ρ, t, t⟩ (withWitness w 1 x) entries h
+  -- The CHOOSE body reads the target, and the other operand is the LET-bound witness.
+  simp only [Term.eval, Term.evalList, Tagged.Policy.collectionOperations, Tagged.Policy.operations,
+    Value.mem_set, SetData.mem_enum, List.mem_singleton, Bool.false_eq_true, ite_false,
+    Booleans.holds_ofProp, withWitness, ite_true]
+  change (∃ x, x = w 0 ∧
+    (scopePredecessor.termWith (parsedOperators signature)).eval (policy.collectionOperations invalid)
+      policy.booleans (Sequences.parsedExternal policy seq external) ⟨ρ, t⟩
+      (withWitness w 1 x) t = x) ↔ _
+  simp only [value, exists_eq_left]
+  rfl
+
+private noncomputable def queueEntry (graph : Unspecified) (s : S) : V :=
+  (s (cacheCoordinate 4)).apply graph (.integer 1)
+
+private noncomputable def queueField (graph : Unspecified) (s : S) (field : String) : V :=
+  ((queueEntry graph s).apply graph (.integer 2)).apply graph (.string field)
+
+private theorem cache_queue_guard (policy : Tagged.Policy) (invalid : Tagged.CollectionPolicy)
+    (seq : SequencePolicy) (external : ExternalInterpretation V signature) (ρ : RigidEnv V)
+    (s t : S) (op : String) :
+    cacheEval (cacheInterpretation policy invalid seq external) ρ s t cacheWitnesses (queueGuard op) =
+      policy.booleans.ofProp (s (cacheCoordinate 4) ≠ .tuple [] ∧
+        queueField policy.numeric s "op" = .string op) := by
+  change Logic.and.eval policy.booleans (policy.booleans.ofProp (_ ≠ _))
+    (policy.booleans.ofProp (_ = _)) = _
+  rw [and_ofProp]
+  rfl
+
+private noncomputable def MemQWrStep (I : Interpretation V CacheSignature .collections)
+    (graph : Unspecified) (ρ : RigidEnv V) (s t : S) : Prop :=
+  let field := queueField graph s
+  (s (cacheCoordinate 4) ≠ .tuple [] ∧ field "op" = .string "Wr") ∧
+  t (cacheCoordinate 0) = (s (cacheCoordinate 0)).update graph (field "adr") (field "val") ∧
+  t (cacheCoordinate 4) = cacheEval I ρ s t cacheWitnesses writeTail ∧
+  Value.tuple (writeFrameIds.map t) = Value.tuple (writeFrameIds.map s)
+
+private noncomputable def MemQRdStep (I : Interpretation V CacheSignature .collections)
+    (graph : Unspecified) (ρ : RigidEnv V) (s t : S) (entries : List V) : Prop :=
+  let p := (queueEntry graph s).apply graph (.integer 1)
+  let a := queueField graph s "adr"
+  let view := NamedFunctions.vmem graph (s (cacheCoordinate 0)) entries
+  (s (cacheCoordinate 4) ≠ .tuple [] ∧ queueField graph s "op" = .string "Rd") ∧
+  t (cacheCoordinate 4) = cacheEval I ρ s t cacheWitnesses readTail ∧
+  t (cacheCoordinate 3) = (s (cacheCoordinate 3)).updatePath graph [p, a] (fun _ => view.apply graph a) ∧
+  Value.tuple (readFrameIds.map t) = Value.tuple (readFrameIds.map s)
+
+private theorem cache_memqwr_endpoints (policy : Tagged.Policy) (invalid : Tagged.CollectionPolicy)
+    (seq : SequencePolicy) (external : ExternalInterpretation V signature) (ρ : RigidEnv V) (s t : S) :
+    let I := cacheInterpretation policy invalid seq external
+    (Predicate.data cacheBranches.memQWr).toAction I ρ s t ↔ MemQWrStep I policy.numeric ρ s t := by
+  classical
+  let _ : Nonempty V := ⟨.boolean true⟩
+  change policy.booleans.holds (cacheEval (cacheInterpretation policy invalid seq external) ρ s t cacheWitnesses cacheBranches.memQWr.term) ↔ _
+  rw [cache_memq_shapes.2]
+  simp only [cacheEval, cacheInterpretation]
+  rw [eval_conjunction]
+  · have guard := cache_queue_guard policy invalid seq external ρ s t "Wr"
+    simp only [cacheEval, cacheInterpretation] at guard
+    simp only [Term.evalList, guard, List.forall_mem_cons, List.not_mem_nil,
+      false_implies, forall_const, and_true, Booleans.holds_ofProp]
+    simp only [queueWriteUpdate, queueAssignment, queueFrame, Term.eval,
+      Bool.false_eq_true, ite_false, Booleans.holds_ofProp]
+    rfl
+  · have guard := cache_queue_guard policy invalid seq external ρ s t "Wr"
+    simp only [cacheEval, cacheInterpretation] at guard
+    simp only [Term.evalList, guard, List.forall_mem_cons, List.not_mem_nil, false_implies,
+      forall_const, Booleans.isBoolean_ofProp, true_and]
+    simp only [queueWriteUpdate, queueAssignment, queueFrame, Term.eval,
+      Bool.false_eq_true, ite_false, Booleans.isBoolean_ofProp, and_true]
+
+open NamedFunctions.Source in
+private theorem cache_memqrd_endpoints (policy : Tagged.Policy) (invalid : Tagged.CollectionPolicy)
+    (seq : SequencePolicy) (external : ExternalInterpretation V signature) (ρ : RigidEnv V) (s t : S)
+    (entries : List V) (h : s (cacheCoordinate 4) = .tuple entries) :
+    let I := cacheInterpretation policy invalid seq external
+    (Predicate.data cacheBranches.memQRd).toAction I ρ s t ↔ MemQRdStep I policy.numeric ρ s t entries := by
+  classical
+  let _ : Nonempty V := ⟨.boolean true⟩
+  change policy.booleans.holds (cacheEval (cacheInterpretation policy invalid seq external) ρ s t cacheWitnesses cacheBranches.memQRd.term) ↔ _
+  rw [cache_memq_shapes.1]
+  have view (w : Nat → V) := cachePredecessor.eval_parsed_eq_vmem policy invalid seq policy.numeric
+    external ⟨ρ, s, t⟩ w entries h
+  have guard := cache_queue_guard policy invalid seq external ρ s t "Rd"
+  simp only [cacheEval, cacheInterpretation] at guard
+  simp only [cacheEval, cacheInterpretation]
+  rw [eval_conjunction]
+  · simp only [Term.evalList, guard, List.forall_mem_cons, List.not_mem_nil,
+      false_implies, forall_const, and_true, Booleans.holds_ofProp]
+    simp only [queueAssignment, queueFrame, Term.eval,
+      Bool.false_eq_true, ite_false, Booleans.holds_ofProp]
+    refine and_congr Iff.rfl (and_congr Iff.rfl (and_congr ?_ Iff.rfl))
+    simp only [queueReadUpdate, Term.eval, Bool.false_eq_true, ite_false, Booleans.holds_ofProp,
+      Term.evalClauses]
+    change t (cacheCoordinate 3) = (s (cacheCoordinate 3)).updatePath policy.numeric _ (fun old =>
+      (((cachePredecessor.termWith (parsedOperators signature)).eval
+        (policy.collectionOperations invalid) policy.booleans (Sequences.parsedExternal policy seq external)
+        ⟨ρ, s⟩ (withWitness cacheWitnesses 2 old) t).apply policy.numeric (queueField policy.numeric s "adr"))) ↔ _
+    simp only [view]
+    rfl
+  · simp only [Term.evalList, guard, List.forall_mem_cons, List.not_mem_nil, false_implies,
+      forall_const, Booleans.isBoolean_ofProp, true_and]
+    simp only [queueReadUpdate, queueAssignment, queueFrame, Term.eval,
+      Bool.false_eq_true, ite_false, Booleans.isBoolean_ofProp, and_true]
+
+private noncomputable def cacheEndpointStep (policy : Tagged.Policy) (invalid : Tagged.CollectionPolicy)
+    (seq : SequencePolicy) (external : ExternalInterpretation V signature) (ρ : RigidEnv V)
+    (s t : S) (addresses values : SetData.{0}) (entries : List V) : Prop :=
+  let I := cacheInterpretation policy invalid seq external
+  let b := cacheBranches
+  let step := fun term p => (cacheEval I ρ s t (withWitness cacheWitnesses 0 p) term).isTrue
+  let sameCache := Value.tuple [t (cacheCoordinate 3), t (cacheCoordinate 4)] =
+    Value.tuple [s (cacheCoordinate 3), s (cacheCoordinate 4)]
+  (∃ p, p.mem (ρ (interfaceConstant 3)) ∧
+    ((reqStep cacheCoordinate policy external addresses values s t p ∧ sameCache) ∨
+      (rspStep cacheCoordinate policy external s t p ∧ sameCache) ∨
+      step b.rdMiss p ∨ step b.doRd p ∨ step b.doWr p ∨
+      ∃ a, a.mem (ρ (interfaceConstant 4)) ∧
+        (cacheEval I ρ s t (withWitness (withWitness cacheWitnesses 0 p) 28 a) b.evict).isTrue)) ∨
+  MemQWrStep I policy.numeric ρ s t ∨ MemQRdStep I policy.numeric ρ s t entries
+
+private theorem write_through_cache_next_endpoints (policy : Tagged.Policy)
+    (invalid : Tagged.CollectionPolicy) (seq : SequencePolicy)
+    (external : ExternalInterpretation V signature) (ρ : RigidEnv V) (s t : S)
+    (addresses values : SetData.{0}) (entries : List V)
+    (adr : ρ (interfaceConstant 4) = .set addresses) (val : ρ (interfaceConstant 5) = .set values)
+    (queue : s (cacheCoordinate 4) = .tuple entries)
+    (sendBoolean : BooleanInterface policy (send external))
+    (replyBoolean : BooleanInterface policy (reply external)) (h : DisjunctionPolicy policy) :
+    cacheNext.toAction (cacheInterpretation policy invalid seq external) ρ s t ↔
+      cacheEndpointStep policy invalid seq external ρ s t addresses values entries := by
+  refine (cache_next_branches policy invalid seq external ρ s t h).trans ?_
+  let I := cacheInterpretation policy invalid seq external
+  have wr : (Predicate.data cacheBranches.memQWr).toAction I ρ s t ↔ MemQWrStep I policy.numeric ρ s t :=
+    cache_memqwr_endpoints policy invalid seq external ρ s t
+  have rd : (Predicate.data cacheBranches.memQRd).toAction I ρ s t ↔ MemQRdStep I policy.numeric ρ s t entries :=
+    cache_memqrd_endpoints policy invalid seq external ρ s t entries queue
+  unfold cacheBranchDisjunction cacheEndpointStep
+  refine or_congr (exists_congr fun p => and_congr_right fun _ => ?_) (or_congr wr rd)
+  exact or_congr (cache_req_endpoints policy invalid seq external ρ s t p addresses values adr val sendBoolean)
+    (or_congr (cache_rsp_endpoints policy invalid seq external ρ s t p replyBoolean) Iff.rfl)
+
+private noncomputable def cacheInitialized (policy : Tagged.Policy) (invalid : Tagged.CollectionPolicy)
+    (ρ : RigidEnv V) (s : S) : Prop :=
+  let ops := policy.collectionOperations invalid
+  let noVal := policy.choice.choose (fun v => ¬v.mem (ρ (interfaceConstant 5)))
+  memoryInitialized cacheCoordinate policy invalid ρ s ∧
+    s (cacheCoordinate 3) = ops.function (ρ (interfaceConstant 3))
+      (fun _ => ops.function (ρ (interfaceConstant 4)) (fun _ => noVal)) ∧
+    s (cacheCoordinate 4) = .tuple []
+
+private theorem write_through_cache_spec_denotation (policy : Tagged.Policy)
+    (invalid : Tagged.CollectionPolicy) (seq : SequencePolicy)
+    (external : ExternalInterpretation V signature) (ρ : RigidEnv V) (σ : Behavior S)
+    (h : DisjunctionPolicy policy) :
+    let I := cacheInterpretation policy invalid seq external
+    (cacheSpec.toFormula I ρ).Sat σ ↔ cacheInitialized policy invalid ρ (σ 0) ∧ ∀ n,
+      cacheBranchDisjunction I ρ (σ n) (σ (n + 1)) ∨
+        cacheObservationIds.map (σ (n + 1)) = cacheObservationIds.map (σ n) := by
+  let I := cacheInterpretation policy invalid seq external
+  rw [write_through_cache_spec_shape]
+  change (cacheInit.toFormula I ρ).Sat σ ∧ (∀ n : Nat, 0 ≤ n →
+    cacheNext.toAction I ρ (σ n) (σ (n + 1)) ∨
+      cacheObservationIds.map (σ (n + 1)) = cacheObservationIds.map (σ n)) ↔ _
+  apply and_congr
+  · change (writeThroughCacheInit.toFormula (interpretation policy invalid external) ρ).Sat σ ↔ _
+    exact write_through_cache_init_denotation policy invalid external ρ σ
+  · simp only [Nat.zero_le, forall_const]
+    exact forall_congr' fun _ => or_congr_left (cache_next_branches policy invalid seq external ρ _ _ h)
+
 open Lean in
 run_cmd do
   let declarations := [``scope_denotation, ``scalar_denotation, ``union_scope_denotation,
@@ -1321,7 +1915,10 @@ run_cmd do
     ``memory_req_strengthened, ``memory_do_strengthened, ``memory_rsp_strengthened, ``memory_stutter_strengthened,
     ``memory_bracket_strengthened, ``internal_memory_type_invariant,
     ``Booleans.isBoolean_ofProp, ``lowerFormula, ``SetData.mem_union,
-    ``Tagged.Policy.setUnion_set, ``Tagged.Policy.setUnion_of_asSet_none]
+    ``Tagged.Policy.setUnion_set, ``Tagged.Policy.setUnion_of_asSet_none,
+    ``lowerActionWithPredecessor, ``lowerFormulaWithPredecessor, ``write_through_cache_next_shape,
+    ``write_through_cache_spec_shape, ``cache_predecessor_scope_shape, ``cache_predecessor_scope_denotation,
+    ``cache_memq_shapes, ``cache_tail_origins, ``write_through_cache_next_endpoints, ``write_through_cache_spec_denotation]
   let allowed := [``propext, ``Classical.choice, ``Quot.sound]
   for name in declarations do
     let axioms ← collectAxioms name
