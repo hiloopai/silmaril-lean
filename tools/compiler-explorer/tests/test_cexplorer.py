@@ -476,6 +476,11 @@ class Project(Base):
         self.assertNotIn('rejected', [o['status'] for o in other['obligations']])
         missing = views['programs/msort/O2']
         self.assertNotIn('proved', [o['status'] for o in missing['obligations']])
+        layout = views['compact/layout/member']
+        self.assertFalse(layout['bindings_checked'])
+        self.assertEqual({(o['id'], o['status']) for o in layout['obligations']},
+                         {('layout_projection', 'unchecked'), ('core_elaboration', 'unchecked')})
+        self.assertTrue(all('evidence' not in o for o in layout['obligations']))
         self.assertIn('not every corpus function', (output / 'index.html').read_text())
         # A repeated Pages build must refresh evidence rather than keep a prior proof.
         project = sqlite3.connect(self.tmp / 'project.sqlite')
