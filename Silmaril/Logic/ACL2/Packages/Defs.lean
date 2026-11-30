@@ -88,7 +88,7 @@ def resolve (env : PackageEnv) (active : String) : SymbolRef → Except PackageE
 private def validUserPackage (pkg : String) : Bool :=
   let cs := pkg.toList
   (cs.head?.any Char.isUpper) && cs.all (fun c => c.isUpper || c.isDigit || c == '-') &&
-    !(pkg.startsWith "ACL2-") &&
+    !("ACL2-".toList.isPrefixOf cs) &&
     !(["LISP", "CL", "CL-USER", "COMMON-LISP-USER", "USER", "BIB"].contains pkg)
 
 private def addImport (env : PackageEnv) (pkg : String) (imports : List Name) (name : Name) :
