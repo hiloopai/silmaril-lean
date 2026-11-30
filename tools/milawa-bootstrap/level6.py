@@ -27,7 +27,6 @@ CONTROL_PROOF = (b"(CLAUSE.SIMPLE-SPLIT-BLDR " + CONTROL_FORMULA
                  + b" ((CLAUSE.OBVIOUS-TERM-BLDR " + CONTROL_FORMULA + b")) ((QUOTE T)))\n")
 CONTROL = (b"(VERIFY SIMPLE-SPLIT-CONTROL " + CONTROL_FORMULA
            + b' "' + CONTROL_PATH.encode("ascii") + b'")\n')
-PROOF_PATH = re.compile(rb' "(Proofs/level6/[a-z0-9_.$+-]+)"\)$')
 TARGET = re.compile(r"^(bootstrap/level6/[^\s]+\.mpcert) : \$\(([^)]+)\)$", re.M)
 LEVEL3_CORE = "08b687cafcfbfca784e63a9c6ae720968923f6a65ad135efcc60fd5c56c4444f"
 TRACKED = (
@@ -92,19 +91,24 @@ def index_records(raw):
     return rows
 
 
-def export_manifest(milawa, work, records):
+def export_manifest(milawa, work, records, *, stage=6, predecessor=PREDECESSOR):
+    """Record every literal export entry before reporting absent proof paths."""
+    label = f"level{stage}"
+    index_name = f"Proofs/{label}.events"
+    switch = f"(SWITCH LEVEL{stage}.PROOFP)".encode("ascii")
+    proof_path = re.compile(rb' "(Proofs/' + label.encode("ascii") + rb'/[a-z0-9_.$+-]+)"\)$')
     references = defaultdict(list)
     rows = ["event\tkind\tname\tcommand_sha256\tproof\tproof_sha256\n"]
     absent = ["event\tproof\tcommand_sha256\n"]
     file_rows = {}
-    for event, command in enumerate(records, PREDECESSOR + 1):
+    for event, command in enumerate(records, predecessor + 1):
         kind, name = level5.COMMAND.match(command).groups()
         digest = sha256(command + b"\n").hexdigest()
         proof, proof_digest = "-", "-"
-        if command != SWITCH:
-            match = PROOF_PATH.search(command)
+        if command != switch:
+            match = proof_path.search(command)
             if not match:
-                raise ValueError(f"event {event}: invalid literal Level 6 proof path")
+                raise ValueError(f"event {event}: invalid literal Level {stage} proof path")
             proof = match[1].decode("ascii")
             references[proof].append(event)
             path = milawa / proof
@@ -117,18 +121,18 @@ def export_manifest(milawa, work, records):
             else:
                 absent.append(f"{event}\t{proof}\t{digest}\n")
         rows.append(f"{event}\t{kind.decode()}\t{name.decode()}\t{digest}\t{proof}\t{proof_digest}\n")
-    index = milawa / INDEX
-    file_rows[INDEX] = f"{first.sha256(index)}\t{index.stat().st_size}\t{INDEX}\n"
+    index = milawa / index_name
+    file_rows[index_name] = f"{first.sha256(index)}\t{index.stat().st_size}\t{index_name}\n"
     manifest = "".join(file_rows[name] for name in sorted(file_rows)).encode("ascii")
-    (work / "level6-manifest.tsv").write_bytes(manifest)
-    (work / "level6-event-order.tsv").write_text("".join(rows), encoding="ascii")
-    (work / "level6-missing.tsv").write_text("".join(absent), encoding="ascii")
+    (work / f"{label}-manifest.tsv").write_bytes(manifest)
+    (work / f"{label}-event-order.tsv").write_text("".join(rows), encoding="ascii")
+    (work / f"{label}-missing.tsv").write_text("".join(absent), encoding="ascii")
     duplicates = [(path, events) for path, events in sorted(references.items()) if len(events) > 1]
-    (work / "level6-duplicate-paths.tsv").write_text(
+    (work / f"{label}-duplicate-paths.tsv").write_text(
         "proof\tevents\n" + "".join(path + "\t" + ",".join(map(str, events)) + "\n"
                                   for path, events in duplicates), encoding="ascii")
     if len(absent) > 1:
-        raise ValueError(f"{len(absent) - 1} missing Level 6 proof references; first {absent[1].strip()}")
+        raise ValueError(f"{len(absent) - 1} missing Level {stage} proof references; first {absent[1].strip()}")
     return manifest
 
 
