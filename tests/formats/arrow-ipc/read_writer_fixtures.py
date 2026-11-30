@@ -404,11 +404,7 @@ def check_mixed_dictionary_stream(directory):
     print(f"{name}: base IDs [2, 7], {len(expected)} batches, {len(source)} stream bytes, SHA-256 {digest}")
 
 
-def check_mixed_utf8_dictionary_stream(directory):
-    name = "mixed-utf8-int32-dictionary-writer"
-    source = (directory / f"{name}.arrows").read_bytes()
-    digest = hashlib.sha256(source).hexdigest()
-    assert digest == "acaabcdfed557a56425eb2ab1e6a7df05aaf7fd7f2894d2e19e53839bebc3af9", (name, digest)
+def mixed_utf8_writer_case():
     schema = pa.schema([
         pa.field("label", pa.string()), dictionary_field("fruit", True, True),
         pa.field("count", pa.int32()), pa.field("note", pa.string(), nullable=False),
@@ -421,6 +417,26 @@ def check_mixed_utf8_dictionary_stream(directory):
         [[None, "été"], [0, 2], [7, -10], ["", "β"], [1, 0], [9, 0]],
     ]
     dictionaries = {1: ["été", None, "🍐"], 4: ["雪", "Paris"]}
+    return schema, supplied, dictionaries
+
+
+def check_mixed_utf8_writer_batch(batch, columns, dictionaries):
+    batch.validate(full=True)
+    for position, (column, cells) in enumerate(zip(batch.columns, columns, strict=True)):
+        if position in dictionaries:
+            base = dictionaries[position]
+            assert column.dictionary.to_pylist() == base
+            assert column.indices.to_pylist() == cells
+            cells = [None if index is None else base[index] for index in cells]
+        assert column.to_pylist() == cells
+
+
+def check_mixed_utf8_dictionary_stream(directory):
+    name = "mixed-utf8-int32-dictionary-writer"
+    source = (directory / f"{name}.arrows").read_bytes()
+    digest = hashlib.sha256(source).hexdigest()
+    assert digest == "acaabcdfed557a56425eb2ab1e6a7df05aaf7fd7f2894d2e19e53839bebc3af9", (name, digest)
+    schema, supplied, dictionaries = mixed_utf8_writer_case()
     assert source[:4] == b"\xff" * 4 and source[-8:] == b"\xff" * 4 + b"\0" * 4
     messages = list(pa.ipc.MessageReader.open_stream(source))
     assert [message.type for message in messages] == [
@@ -445,14 +461,7 @@ def check_mixed_utf8_dictionary_stream(directory):
     with pa.ipc.open_stream(source) as reader:
         assert reader.schema == schema
         for batch, expected_columns in zip(reader, supplied, strict=True):
-            batch.validate(full=True)
-            for position, (column, cells) in enumerate(zip(batch.columns, expected_columns, strict=True)):
-                if position in dictionaries:
-                    base = dictionaries[position]
-                    assert column.dictionary.to_pylist() == base
-                    assert column.indices.to_pylist() == cells
-                    cells = [None if index is None else base[index] for index in cells]
-                assert column.to_pylist() == cells
+            check_mixed_utf8_writer_batch(batch, expected_columns, dictionaries)
     print(f"{name}: base IDs [2, 17], {len(supplied)} batches, {len(source)} stream bytes, SHA-256 {digest}")
 
 
@@ -516,6 +525,30 @@ def check_many_dictionary_file(directory):
     check_dictionary_list_file_wire(source, ids, [(id_, 0) for id_ in ids], len(batches))
     check_dictionary_list_file_rows(source, fields, MANY_DICTIONARY_BASES, batches)
     print(f"{name}: full bases {ids}, ordered and indexed batches, {len(source)} file bytes, SHA-256 {digest}")
+
+
+def check_mixed_utf8_dictionary_file(directory):
+    name = "mixed-utf8-int32-dictionary-writer"
+    source = (directory / f"{name}.arrow").read_bytes()
+    digest = hashlib.sha256(source).hexdigest()
+    assert digest == "105378999fdff75b86939ad7a81e38582a31fa93e1a8d9a4bd191e3c30039173", (name, digest)
+    stream_schema, stream_columns, stream_dictionaries = mixed_utf8_writer_case()
+    order = [1, 0, 2, 4, 3, 5]
+    schema = pa.schema([stream_schema[index] for index in order])
+    supplied = [[batch[index] for index in order] for batch in stream_columns]
+    dictionaries = {new: stream_dictionaries[old] for new, old in enumerate(order)
+                    if old in stream_dictionaries}
+    check_dictionary_list_file_wire(source, [17, None, None, 2, None, None], [(17, 0), (2, 0)], len(supplied))
+    with pa.ipc.open_file(source) as reader:
+        assert reader.schema == schema and reader.num_record_batches == len(supplied)
+        for ordinal in reversed(range(len(supplied))):
+            check_mixed_utf8_writer_batch(reader.get_batch(ordinal), supplied[ordinal], dictionaries)
+        expected = [[cell for batch in supplied for cell in batch[position]] for position in range(len(schema))]
+        for position, base in dictionaries.items():
+            expected[position] = [None if index is None else base[index] for index in expected[position]]
+        assert [column.to_pylist() for column in reader.read_all().columns] == expected
+    print(f"{name}: full bases [17, 2], {len(supplied)} indexed batches, {len(source)} file bytes, SHA-256 {digest}")
+
 
 def check_many_dictionary_delta_file(directory):
     name = "dictionary-file-many-deltas"
@@ -707,6 +740,7 @@ def main():
             for name, case in DICTIONARY_DELTA_FILES.items():
                 check_dictionary_file(args.directory, name, *case, deltas=2)
             check_many_dictionary_file(args.directory)
+            check_mixed_utf8_dictionary_file(args.directory)
             check_many_dictionary_delta_file(args.directory)
         if args.streams:
             for name, case in DICTIONARY_STREAMS.items():

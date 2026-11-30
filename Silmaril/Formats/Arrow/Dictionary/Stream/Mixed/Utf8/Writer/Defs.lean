@@ -70,26 +70,35 @@ def reference (input : Input) : Option (List Batch) :=
 namespace Internal
 
 open File.Writer.Internal (assembleStream)
-open Many.Writer.Internal (baseFrames checkBaseBodies checkPhysicalRecordWith checkSchema orderBases
-  physicalBatchInput recordLimits schemaPayloadSizeWith)
-open Mixed.Writer.Internal (flatFragmentSize flatSchemaFrame)
+open Many.Writer.Internal (Budget baseFrames checkBaseBodies checkPhysicalRecordWith checkSchema
+  orderBases physicalBatchInput recordLimits)
+open Mixed.Writer.Internal (flatSchemaFrame flatSchemaPayloadSize)
 
-def checkShapeAndLimits (limits : Limits) (input : Input) : Except Error Unit := do
-  if !(input.columns.drop limits.stream.ipc.fields).isEmpty then
+def checkBasesWith (limits : Limits) (columns : List FieldInput) (reserveWork : Nat → Nat → Nat) :
+    Except Error (Budget × Nat) := do
+  if !(columns.drop limits.stream.ipc.fields).isEmpty then
     throw (.shape (.encoding (.wire (.limit .fields))))
-  let fields := input.fields
-  let dictionaries := input.columns.filterMap FieldInput.base?
+  let fields := columns.map FieldInput.field
+  let dictionaries := columns.filterMap FieldInput.base?
   let width := fields.length
   if dictionaries.isEmpty || dictionaries.length == width then throw .schemaKinds
   let initial ← (checkSchema limits width (dictionaries.map Prod.fst)
-    (48 + schemaPayloadSizeWith (fields.map flatFragmentSize))).mapError .shape
-  let (initial, _) ← (checkBaseBodies limits width dictionaries initial
-    (Many.Internal.recordFrameWork width)).mapError .shape
+    (48 + flatSchemaPayloadSize fields)).mapError .shape
+  (checkBaseBodies limits width dictionaries initial (reserveWork width dictionaries.length)).mapError .shape
+
+def checkRecords (limits : Limits) (fields : List MixedFlatField) (records : List (List RecordColumn))
+    (initial : Budget) : Except Error Budget := do
   let physical := fields.map MixedFlatField.physical
   let buffers := (fields.map arity).sum
   let mut budget := initial
-  for record in input.records do
+  for record in records do
     budget ← (checkPhysicalRecordWith limits physical buffers record RecordColumn.physical budget).mapError .shape
+  return budget
+
+def checkShapeAndLimits (limits : Limits) (input : Input) : Except Error Unit := do
+  let (initial, _) ← checkBasesWith limits input.columns (fun width _ => Many.Internal.recordFrameWork width)
+  let _ ← checkRecords limits input.fields input.records initial
+  return ()
 
 inductive Binding where
   | plain (kind : FieldType)
@@ -122,14 +131,18 @@ def expandRecords (bindings : List Binding) : Nat → List (List RecordColumn) �
 def expectedRecords (input : Input) : Except Error (List Batch) :=
   expandRecords (input.columns.map FieldInput.binding) input.baseOrder.length input.records
 
-def assemble (limits : Limits) (input : Input) (ordered : Many.Bases) : Except Error KBytes := do
-  let fields := input.fields
+def recordFrames (limits : Limits) (fields : List MixedFlatField) (records : List (List RecordColumn)) :
+    Except Error (List FileWriter.RecordFrame) :=
   let width := fields.length
   let physical := fields.map MixedFlatField.physical
-  let first :: later ← (baseFrames limits width ordered).mapError .shape | throw .schemaKinds
-  let records ← input.records.mapM fun record =>
+  records.mapM fun record =>
     (FileWriter.emitRecord (recordLimits limits width) physical
       (physicalBatchInput physical (record.map RecordColumn.physical))).mapError (.shape ∘ .encoding ∘ .wire)
+
+def assemble (limits : Limits) (input : Input) (ordered : Many.Bases) : Except Error KBytes := do
+  let fields := input.fields
+  let first :: later ← (baseFrames limits fields.length ordered).mapError .shape | throw .schemaKinds
+  let records ← recordFrames limits fields input.records
   return assembleStream (flatSchemaFrame fields) first (later ++ records)
 
 def Readback (limits : Limits) (input : Input) (wire : KBytes) : Prop :=

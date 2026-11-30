@@ -36,18 +36,27 @@ def reference (input : Input) : Option (List Batch) :=
 
 namespace Internal
 
-open Stream.Many.Writer.Internal (baseFrames checkBasesWith checkRecord debit expandRecords
-  recordFrames schemaFrame schemaPayload schemaPayloadSize)
-open File.Writer.Internal (AssemblyOf checkMetadataSize footerMetadataWith)
+open Stream.Many.Writer.Internal (Budget baseFrames checkBasesWith checkRecord debit expandRecords
+  recordFrames schemaPayload schemaPayloadSize)
+open File.Writer.Internal (AssemblyOf checkMetadataSize footerMetadataWith frame)
 
 def streamLimits (limits : Limits) : Stream.Many.Limits :=
   ⟨limits.file, limits.work⟩
 
+def footerSizeFor (schemaBytes dictionaries records : Nat) : Nat :=
+  48 + 24 * (dictionaries + records) + schemaBytes
+
 def footerSizeWith (fields : List Field) (dictionaries records : Nat) : Nat :=
-  48 + 24 * (dictionaries + records) + schemaPayloadSize fields
+  footerSizeFor (schemaPayloadSize fields) dictionaries records
 
 def footerSize (fields : List Field) (records : Nat) : Nat :=
   footerSizeWith fields fields.length records
+
+def reserveFooter (ipc : Arrow.Limits) (footerBytes : Nat) (budget : Budget) :
+    Except Stream.Many.Writer.Error Budget := do
+  (checkMetadataSize ipc footerBytes).mapError .encoding
+  let wire ← debit .wireLimit budget.wire (8 + footerBytes + 10)
+  return { budget with wire }
 
 /-- Debit the reader's file layout work, base bodies and record budgets
 before serializing any frames. The stream checks already reserve EOS bytes. -/
@@ -60,10 +69,7 @@ def checkShapeAndLimits (limits : Limits) (input : Input) : Except Error Unit :=
     (fun width => Many.Internal.layoutWork (width + count))).mapError .shape
   if dictionaryBytes > limits.dictionaryBytes then throw .dictionaryBytesLimit
   let fields := input.fields
-  let footerBytes := footerSize fields count
-  (checkMetadataSize ipc footerBytes).mapError (.shape ∘ .encoding)
-  let wire ← (debit .wireLimit bases.wire (8 + footerBytes + 10)).mapError .shape
-  let mut budget := { bases with wire }
+  let mut budget ← (reserveFooter ipc (footerSize fields count) bases).mapError .shape
   for indices in input.records do
     budget ← (checkRecord shared fields indices budget).mapError .shape
   if limits.file.wireBytes - budget.wire ≥ 2^63 then
@@ -72,18 +78,22 @@ def checkShapeAndLimits (limits : Limits) (input : Input) : Except Error Unit :=
 def expectedRecords (input : Input) : Except Stream.Many.Writer.Error (List Batch) :=
   expandRecords (input.columns.map fun (field, values) => (field, values.toArray)) 0 input.records
 
-def assembleFrames (fields : List Field) (dictionaries records : List FileWriter.RecordFrame) :
-    AssemblyOf ManyFileFooter :=
-  let schema := schemaFrame fields
+def assembleFramesWith {Footer : Type} (payload : KBytes) (describe : List FileBlock → List FileBlock → Footer)
+    (dictionaries records : List FileWriter.RecordFrame) : AssemblyOf Footer :=
+  let schema := frame (MetadataWriter.Wire.messagePrefix 1 56 0 ++ payload) KBytes.empty
   let schemaEnd := 8 + schema.len
   let (blocks, body) := FileWriter.packRecords schemaEnd (dictionaries ++ records)
   let dictionaryBlocks := blocks.take dictionaries.length
   let recordBlocks := blocks.drop dictionaries.length
-  let footer := footerMetadataWith (schemaPayload fields) dictionaryBlocks recordBlocks
+  let footer := footerMetadataWith payload dictionaryBlocks recordBlocks
   let footerStart := schemaEnd + body.len
   let trailer := KBytes.leaf 4 footer.len ++ KBytes.leaf 6 FileReader.magic
   let bytes := KBytes.leaf 8 FileReader.magic ++ (schema ++ (body ++ (footer ++ trailer)))
-  ⟨bytes.canon 4096, ⟨fields, dictionaryBlocks, recordBlocks⟩, schemaEnd, footerStart, footer.len⟩
+  ⟨bytes.canon 4096, describe dictionaryBlocks recordBlocks, schemaEnd, footerStart, footer.len⟩
+
+def assembleFrames (fields : List Field) (dictionaries records : List FileWriter.RecordFrame) :
+    AssemblyOf ManyFileFooter :=
+  assembleFramesWith (schemaPayload fields) (ManyFileFooter.mk fields) dictionaries records
 
 def assemble (limits : Limits) (input : Input) : Except Error (AssemblyOf ManyFileFooter) := do
   let fields := input.fields

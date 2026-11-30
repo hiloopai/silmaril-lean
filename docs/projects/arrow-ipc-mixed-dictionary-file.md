@@ -42,3 +42,36 @@ in footer record 1 preserves the earlier batch and leaves record 2
 readable. Native controls also exercise incorrect footer schema,
 metadata extents, overlap and dictionary coverage.
 [Producer and oracle](../../scripts/arrow-ipc-dictionary/fixtures.py)
+
+## Checked writer
+
+`Dictionary.File.Mixed.Writer.emit` takes mixed stream writer fields and
+record columns in caller order. Each dictionary field supplies its full base.
+The file writes the schema, full bases in schema order, caller-ordered
+records, EOS and the footer. The two footer vectors describe the same
+physical frames and preserve their respective orders.
+
+Before encoding, the writer checks shape, nullability, signed UTF-8
+offsets, UTF-8 byte totals, and each index against its field's base.
+It reserves the reader's shared limits, including padded dictionary
+bytes, all record arities, physical layout work, and the full footer.
+The public indexed reader checks the assembled bytes against the planned
+schema and extents. The Lean round-trip theorem recovers exact bases,
+original physical columns and typed batches by ordinal and proves
+agreement with sequential observation.
+[Writer theorems](../../Silmaril/Formats/Arrow/Dictionary/File/Mixed/Writer/Thms.lean)
+
+PyArrow 26.0.1 independently reads
+`mixed-utf8-int32-dictionary-writer.arrow`. It checks six interleaved
+fields with dictionary IDs 17 and 2, three batches including a zero-row
+batch, multibyte and empty strings, signed Int32 values and nulls.
+The oracle also compares the footer descriptors to the original frame
+offsets and extents. The 3,434-byte file has SHA-256
+`105378999fdff75b86939ad7a81e38582a31fa93e1a8d9a4bd191e3c30039173`.
+
+```sh
+lake build arrow_ipc_metadata_tests
+mkdir -p /tmp/arrow-file-writer-fixtures
+.lake/build/bin/arrow_ipc_metadata_tests --write-file-fixtures /tmp/arrow-file-writer-fixtures
+python -I tests/formats/arrow-ipc/read_writer_fixtures.py /tmp/arrow-file-writer-fixtures --files
+```

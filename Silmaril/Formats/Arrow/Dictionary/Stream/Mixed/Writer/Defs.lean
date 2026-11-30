@@ -93,8 +93,14 @@ def fragment (field : MixedField) : Nat × KBytes := flatFragment (asFlatField f
 
 def fragmentSize (field : MixedField) : Nat := flatFragmentSize (asFlatField field)
 
+def flatSchemaPayload (fields : List MixedFlatField) : KBytes :=
+  schemaPayloadWith (fields.map flatFragment)
+
+def flatSchemaPayloadSize (fields : List MixedFlatField) : Nat :=
+  schemaPayloadSizeWith (fields.map flatFragmentSize)
+
 def flatSchemaFrame (fields : List MixedFlatField) : KBytes :=
-  frame (messagePrefix 1 56 0 ++ schemaPayloadWith (fields.map flatFragment)) KBytes.empty
+  frame (messagePrefix 1 56 0 ++ flatSchemaPayload fields) KBytes.empty
 
 def schemaFrame (fields : List MixedField) : KBytes :=
   flatSchemaFrame (fields.map asFlatField)
