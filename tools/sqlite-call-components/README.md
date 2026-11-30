@@ -135,8 +135,11 @@ imports = [[name, internalCaller, siteId, targetOrEmpty], ...]
   port and a possible open ingress. Its unlisted target can be any member.
   The formal cut checker requires a named entry for each admitted member of
   an outside open site. Its coverage check on these views requires expanding
-  the report's open ingress into per-target entry rows.
-  [Lean component codec and cut checker](https://github.com/hiloopai/silmaril-lean/pull/5500)
+  the report's open ingress into per-target entry rows. The compact checker
+  checks those sites through a detached companion and retains the original
+  component bytes.
+  [Lean component codec and original cut checker](https://github.com/hiloopai/silmaril-lean/pull/5500) ·
+  [Compact checker replay](../sqlite-component-checker/README.md)
 - Port digests hash compact JSON of `[caller, siteId, target]` for a known
   endpoint or `[caller, siteId]` for a wildcard. The role prefix and graph
   identity scope these names. Reordering input rows or reusing a port in a

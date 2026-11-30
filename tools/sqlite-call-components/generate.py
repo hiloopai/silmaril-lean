@@ -71,6 +71,11 @@ class Graph:
     sites: tuple[Site, ...]
 
 
+def canonical_graph_value(identity, labels, sites):
+    return [GRAPH_SCHEMA, [identity, sorted(labels.items()),
+                         [[s.caller, s.id, s.kind, s.mode, s.targets] for s in sorted(sites)]]]
+
+
 def load_graph(value):
     schema, payload = array(value, "graph", 2)
     if schema != GRAPH_SCHEMA:
@@ -105,8 +110,7 @@ def load_graph(value):
             raise ValueError(f"{context}: duplicate or undeclared target")
         graph_sites[caller, site] = Site(caller, site, kind, mode, targets)
     sorted_sites = tuple(sorted(graph_sites.values()))
-    canonical = [GRAPH_SCHEMA, [[sha, model, scope], sorted(labels.items()),
-                 [[s.caller, s.id, s.kind, s.mode, s.targets] for s in sorted_sites]]]
+    canonical = canonical_graph_value((sha, model, scope), labels, sorted_sites)
     return Graph(f"sha256:{digest(canonical)}", (sha, model, scope), labels, sorted_sites)
 
 
