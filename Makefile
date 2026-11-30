@@ -584,7 +584,9 @@ PAGES_SOURCE_REV ?=
 # prove service's per-output-file transfer limit without changing that limit.
 .PHONY: pages-archive
 pages-archive: pages
+	cp build/bin/silmaril-project _site/.silmaril-project-bin
 	tar -czf pages-site.tar.gz _site
+	rm -f _site/.silmaril-project-bin
 
 pages: project-tool
 	build/bin/silmaril-project dump --lake lake
