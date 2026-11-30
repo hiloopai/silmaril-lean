@@ -11,6 +11,16 @@ namespace Silmaril.Formats.Hive.Manifest.Heterogeneous
 open Silmaril.Relational
 open Parquet.FlatProjection.Events (Cell)
 
+/-- The admitted literal path and parser assignments determine the exact virtual cells. -/
+theorem prepareFileWithFileParser_binding {schema : Schema} {parse : FileParser}
+    {options : PartitionPath.Options} {path : String} {file : File schema.partitions Cell}
+    (accepted : prepareFileWithFileParser schema.partitions parse options path = .ok file) :
+    file.path.declared = path ∧ ∃ directory leaf entries,
+      splitFile path = .ok (directory, leaf) ∧ parse options directory leaf = .ok entries ∧
+      TypedPartitions.decode schema.partitions convertCell entries = .ok file.cells :=
+  Proofs.Formats.Hive.Manifest.ParquetSnapshot.Heterogeneous.prepareFileWithFileParser_binding
+    (schema := schema) accepted
+
 /-- A successful profile binding uses the shared typed tuple for its chosen directory parser. -/
 theorem prepareFileWith_exact {schema : Schema} {parse : DirectoryParser}
     {options : PartitionPath.Options} {path : String} {file : File schema.partitions Cell}

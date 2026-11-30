@@ -75,15 +75,19 @@ def checkSchema (schema : Schema) : Except Error Unit := do
     match field.kind with | .timestamp _ => true | _ => false) then
     throw (.unsupportedPartition field.name)
 
-/-- Bind a directory profile with the heterogeneous virtual field policies. -/
-def prepareFileWith (partitions : PartitionSchema Kind) (parse : DirectoryParser)
+/-- Bind a path profile with the heterogeneous virtual field policies. -/
+def prepareFileWithFileParser (partitions : PartitionSchema Kind) (parse : FileParser)
     (options : PartitionPath.Options) (path : String) :
     Except FileError (File partitions Cell) := do
-  let file ← (Manifest.prepareFileWith partitions parse options convertCell path).mapError .path
+  let file ← (Manifest.prepareFileWithFileParser partitions parse options convertCell path).mapError .path
   if let some position := (List.finRange partitions.toScan.width).find? (fun i =>
       !nullable (partitions.toScan.kind i).2 && (file.cells i).isNone) then
     throw (.requiredNull (partitions.toScan.kind position).1)
   return file
+
+def prepareFileWith (partitions : PartitionSchema Kind) (parse : DirectoryParser)
+    (options : PartitionPath.Options) (path : String) : Except FileError (File partitions Cell) :=
+  prepareFileWithFileParser partitions parse.asFileParser options path
 
 def prepareFile (partitions : PartitionSchema Kind) (options : PartitionPath.Options) (path : String) :
     Except FileError (File partitions Cell) :=

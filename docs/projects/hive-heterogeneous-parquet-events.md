@@ -57,8 +57,8 @@ A safe path is a candidate exactly when its literal leaf ends in lowercase
 `.parquet`. This excludes the three ordinary control leaves and names such
 as `part.PARQUET` and `part%2Eparquet`. Dot and underscore prefixes have no
 special rule. Only candidates undergo the heterogeneous reader's Hive URI
-directory parsing, typed binding and required-null checks. The directory-prefix
-profile below uses the same listing checks.
+directory parsing, typed binding and required-null checks. The directory
+and filename prefix profiles below use the same listing checks.
 The first rejection reports its original spelling and ordinal.
 
 `Discovery.entry` attaches bytes at the exact literal key.
@@ -107,6 +107,42 @@ exercises width-zero projection after the same failure.
 ```sh
 lake build --wfail +Silmaril.Formats.Hive.Manifest.ParquetSnapshot.Heterogeneous.PositionalPrefix.Checks
 lake env leanchecker --fresh Silmaril.Formats.Hive.Manifest.ParquetSnapshot.Heterogeneous.PositionalPrefix.Thms
+python -I scripts/hive-heterogeneous-parquet-events-oracle/check.py
+```
+
+## Positional filename prefixes
+
+`Heterogeneous.FilenamePrefix.scan` uses the same ordered selected INT32,
+UTF8, and modern TIMESTAMP reader with the FilenamePartitioning prefix
+parser. The parser bounds the original leaf's UTF-8 bytes and splits at its
+last literal underscore. The parent and required nonempty suffix are
+opaque to partition decoding. URI mode decodes the prefix tokens after
+splitting, so an escaped underscore stays in its token. Literal mode
+preserves percent text. Omitted trailing virtual cells use their declared
+missing policy, and required virtual fields must be present.
+[Filename parser](hive-filename-partition.md#omitted-trailing-filename-positions)
+
+The shared listing check retains literal lowercase `.parquet` candidates
+with their original ordinals and repeats. The scan uses the full literal key
+to obtain each reached file's supplied bytes. Its projected Arrow trace
+equals the projection of the reference ordered selected scans, including
+repeated output columns, exact batches, and the first terminal outcome.
+Logical projection preserves a selected reader error even when the
+projection omits the failing column.
+[Definitions](../../Silmaril/Formats/Hive/Manifest/ParquetSnapshot/Heterogeneous/FilenamePrefix/Defs.lean) ·
+[Theorems](../../Silmaril/Formats/Hive/Manifest/ParquetSnapshot/Heterogeneous/FilenamePrefix/Thms.lean)
+
+The PyArrow oracle compares URI and literal `FilenamePartitioning` with
+escaped and raw Unicode values, a missing nullable UTF8 tail, and repeated
+paths and columns. The corrupted TIMESTAMP variant fails in its second
+group at the abbreviated filename's original listing ordinal. Both
+the reordered projection and the zero-width projection preserve that
+failure and the completed batch counts.
+[Fixture hashes](../../scripts/hive-heterogeneous-parquet-events-oracle/filename-fixtures.json)
+
+```sh
+lake build --wfail +Silmaril.Formats.Hive.Manifest.ParquetSnapshot.Heterogeneous.FilenamePrefix.Checks
+lake env leanchecker --fresh Silmaril.Formats.Hive.Manifest.ParquetSnapshot.Heterogeneous.FilenamePrefix.Thms
 python -I scripts/hive-heterogeneous-parquet-events-oracle/check.py
 ```
 

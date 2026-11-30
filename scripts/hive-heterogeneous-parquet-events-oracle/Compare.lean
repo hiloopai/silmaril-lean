@@ -4,11 +4,14 @@ import Silmaril.Formats.Hive.Manifest.ParquetSnapshot.Heterogeneous.Discovery.Pr
 meta import Silmaril.Formats.Hive.Manifest.ParquetSnapshot.Heterogeneous.Discovery.Prepared.Defs
 import Silmaril.Formats.Hive.Manifest.ParquetSnapshot.Heterogeneous.PositionalPrefix.Defs
 meta import Silmaril.Formats.Hive.Manifest.ParquetSnapshot.Heterogeneous.PositionalPrefix.Defs
+import Silmaril.Formats.Hive.Manifest.ParquetSnapshot.Heterogeneous.FilenamePrefix.Defs
+meta import Silmaril.Formats.Hive.Manifest.ParquetSnapshot.Heterogeneous.FilenamePrefix.Defs
 
 open Silmaril Silmaril.Formats Silmaril.Relational
 open Silmaril.Formats.Hive.Manifest.Heterogeneous
 open Silmaril.Formats.Parquet.FlatProjection.Events (Kind Cell)
 open Silmaril.Numeric.Timestamp (TickUnit)
+open Hive.PartitionPath.Positional (Encoding)
 
 private def declared : Schema :=
   { fields := #[
@@ -102,39 +105,42 @@ private def select (schema : Scan.Schema String Kind) (positions : Array Nat) :
     else throw (IO.userError s!"invalid projected position {position}")
   return Scan.Projection.ofArray indices
 
-private def checkPositional (directory : System.FilePath) (offset : Nat) : IO Unit := do
+private def checkPrefix (directory : System.FilePath) (offset : Nat) (profile : String)
+    (discover : Schema → Hive.Manifest.Inventory.Limits → List String →
+      Except Discovery.Error (List Discovery.Occurrence))
+    (scan : (schema : Schema) → Encoding → Hive.Manifest.Inventory.Limits → (String → Bytes) → List String →
+      (projection : Scan.Projection schema.output) →
+      Except Discovery.Error (Arrow.Events.Trace projection.schema Cell Error)) : IO Unit := do
   let schema : Schema := {declared with partitions :=
     ⟨#[⟨"rank", .int32 false, .asNull⟩, ⟨"region", .utf8 true, .asNull⟩]⟩}
-  let paths := (← IO.FS.readFile (directory / "positional-manifest.txt")).splitOn "\n"
-  let [first, third, repeated, omitted, last] := paths | throw (IO.userError "unexpected positional fixture")
-  unless first == repeated && third == last do throw (IO.userError "missing repeated positional paths")
-  let good ← load (directory / "positional-native") paths
-  let bad ← load (directory / "positional-late") paths
+  let paths := (← IO.FS.readFile (directory / (profile ++ "-manifest.txt"))).splitOn "\n"
+  let [first, third, repeated, omitted, last] := paths | throw (IO.userError s!"unexpected {profile} fixture")
+  unless first == repeated && third == last do throw (IO.userError s!"missing repeated {profile} paths")
+  let good ← load (directory / (profile ++ "-native")) paths
+  let bad ← load (directory / (profile ++ "-late")) paths
   let listing := ["_SUCCESS", first, third, "ignored/%GG/notes.txt", repeated, omitted, last]
   let admission : Hive.Manifest.Inventory.Limits := ⟨7, 512⟩
-  let admitted ← require (PositionalPrefix.discover schema 128 .uri {} admission listing)
+  let admitted ← require (discover schema admission listing)
   unless admitted == [(first, 1), (third, 2), (first, 4), (omitted, 5), (third, 6)] do
-    throw (IO.userError "positional admission changed literal keys or listing ordinals")
+    throw (IO.userError s!"{profile} admission changed literal keys or listing ordinals")
   let projection ← select schema.output #[6, 1, 2, 0, 5, 6, 4]
-  for (mode, encoding) in [("positional_uri", Hive.PartitionPath.Positional.Encoding.uri),
-      ("positional_literal", .literal)] do
-    let trace ← require (PositionalPrefix.scan schema 128 encoding {} admission {} (listingBytes good)
-      listing projection)
+  for (mode, encoding) in [("uri", Encoding.uri), ("literal", .literal)] do
+    let trace ← require (scan schema encoding admission (listingBytes good) listing projection)
     requireEos trace
-    compare directory mode trace
-  let late ← require (PositionalPrefix.scan schema 128 .uri {} admission {} (listingBytes bad) listing projection)
+    compare directory (profile ++ "_" ++ mode) trace
+  let late ← require (scan schema .uri admission (listingBytes bad) listing projection)
   expectLate late omitted offset 5
-  compare directory "positional_error" late
+  compare directory (profile ++ "_error") late
   let zero ← select schema.output #[]
-  let zeroWidth ← require (PositionalPrefix.scan schema 128 .uri {} admission {} (listingBytes bad) listing zero)
+  let zeroWidth ← require (scan schema .uri admission (listingBytes bad) listing zero)
   expectLate zeroWidth omitted offset 5
-  compare directory "positional_zero" zeroWidth
+  compare directory (profile ++ "_zero") zeroWidth
   let rejectRegion : Schema := {schema with partitions :=
     ⟨schema.partitions.fields.set! 1 ⟨"region", .utf8 true, .reject⟩⟩}
-  match PositionalPrefix.discover rejectRegion 128 .uri {} admission ["_SUCCESS", omitted] with
+  match discover rejectRegion admission ["_SUCCESS", omitted] with
   | .error (.entry 1 path (.path (.binding key (.missingKey "region")))) =>
-    unless path == omitted && key == omitted do throw (IO.userError "positional missing key lost its literal path")
-  | _ => throw (IO.userError "the positional profile ignored the declared missing policy")
+    unless path == omitted && key == omitted do throw (IO.userError s!"{profile} missing key lost its literal path")
+  | _ => throw (IO.userError s!"the {profile} profile ignored the declared missing policy")
 
 private def checkPrepared (directory : System.FilePath) (good bad : List Entry) (offset : Nat) : IO Unit := do
   let [first, second, third, fourth] := good.map (·.path) | throw (IO.userError "unexpected fixture count")
@@ -255,5 +261,10 @@ public def main (args : List String) : IO Unit := do
   controls entry
   checkDiscovery directory good bad offset
   checkPrepared directory good bad offset
-  checkPositional directory offset
-  IO.println "Verified ordered Hive and DirectoryPartitioning typed Events, projections and terminal outcomes"
+  checkPrefix directory offset "positional"
+    (fun schema => PositionalPrefix.discover schema 128 .uri {})
+    (fun schema encoding admission => PositionalPrefix.scan schema 128 encoding {} admission {})
+  checkPrefix directory offset "filename"
+    (fun schema => FilenamePrefix.discover schema 128 .uri {})
+    (fun schema encoding admission => FilenamePrefix.scan schema 128 encoding {} admission {})
+  IO.println "Verified ordered Hive, DirectoryPartitioning and FilenamePartitioning typed Events and terminal outcomes"

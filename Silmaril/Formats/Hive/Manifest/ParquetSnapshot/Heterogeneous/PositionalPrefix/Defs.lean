@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.Formats.Hive.Manifest.ParquetSnapshot.Heterogeneous.Discovery.Defs
+public import Silmaril.Formats.Hive.Manifest.ParquetSnapshot.Heterogeneous.Discovery.Projected.Defs
 public import Silmaril.Formats.Hive.PartitionPath.Positional.Prefix.Defs
 
 /-! Directory-prefix partitioning over the selected heterogeneous Parquet reader. -/
@@ -31,10 +31,7 @@ prefix. Report errors at the original listing ordinal and byte lookup key. -/
 def readFile (schema : Schema) (maxDirectoryBytes : Nat) (encoding : Encoding)
     (options : PartitionPath.Options) (limits : Parquet.FlatProjection.Events.Limits)
     (bytes : String → Bytes) (occurrence : Discovery.Occurrence) : Trace schema :=
-  let tagged := Discovery.entry bytes occurrence
-  match bindFileWith schema (prepareFile schema maxDirectoryBytes encoding options) limits tagged.1 with
-  | .error cause => ⟨[], .readError (.file tagged.2 tagged.1.path cause)⟩
-  | .ok bound => extend tagged bound.partition.cells (bound.trace limits)
+  Discovery.Projected.readFile schema (prepareFile schema maxDirectoryBytes encoding options) limits bytes occurrence
 
 /-- Admit the supplied listing before reading any bytes. Project each reached
 file in order, with its original selected reader controlling termination. -/
@@ -43,9 +40,7 @@ def scan (schema : Schema) (maxDirectoryBytes : Nat) (encoding : Encoding)
     (limits : Parquet.FlatProjection.Events.Limits) (bytes : String → Bytes) (listing : List String)
     (projection : Scan.Projection schema.output) :
     Except Discovery.Error (Events.Trace projection.schema Cell Heterogeneous.Error) :=
-  (discover schema maxDirectoryBytes encoding options admission listing).map fun occurrences =>
-    ParquetScan.assembleTR (fun occurrence =>
-      (readFile schema maxDirectoryBytes encoding options limits bytes occurrence).scan
-        projection (fun _ => some true)) occurrences
+  Discovery.Projected.scan schema (prepareFile schema maxDirectoryBytes encoding options)
+    admission limits bytes listing projection
 
 end Silmaril.Formats.Hive.Manifest.Heterogeneous.PositionalPrefix

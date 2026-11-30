@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Formats.Hive.Manifest.ParquetSnapshot.Heterogeneous.Defs
 import Silmaril.Formats.Hive.ParquetScan.Thms
+import Silmaril.Formats.Hive.Manifest.Thms
 import Silmaril.Formats.Parquet.FlatProjection.Events.Thms
 import Silmaril.Semantics.Relational.Scan.Thms
 import Mathlib.Data.List.Forall2
@@ -25,16 +26,48 @@ private theorem unmap_error_ok {ε δ α : Type} {result : Except ε α} {wrap :
   cases result <;> cases accepted
   rfl
 
-theorem prepareFileWith_exact {schema : Schema} {parse : DirectoryParser}
+private theorem prepareFileWithFileParser_exact {schema : Schema} {parse : FileParser}
     {options : PartitionPath.Options} {path : String}
     {file : File schema.partitions Cell}
-    (accepted : Heterogeneous.prepareFileWith schema.partitions parse options path = .ok file) :
-    Manifest.prepareFileWith schema.partitions parse options convertCell path = .ok file := by
+    (accepted : Heterogeneous.prepareFileWithFileParser schema.partitions parse options path = .ok file) :
+    Manifest.prepareFileWithFileParser schema.partitions parse options convertCell path = .ok file := by
   obtain ⟨prepared, bound, accepted⟩ := bind_ok accepted
   split at accepted
   · contradiction
   cases Except.ok.inj accepted
   exact unmap_error_ok bound
+
+theorem prepareFileWith_exact {schema : Schema} {parse : DirectoryParser}
+    {options : PartitionPath.Options} {path : String} {file : File schema.partitions Cell}
+    (accepted : Heterogeneous.prepareFileWith schema.partitions parse options path = .ok file) :
+    Manifest.prepareFileWith schema.partitions parse options convertCell path = .ok file :=
+  prepareFileWithFileParser_exact (schema := schema) accepted
+
+theorem prepareFileWithFileParser_binding {schema : Schema} {parse : FileParser}
+    {options : PartitionPath.Options} {path : String} {file : File schema.partitions Cell}
+    (accepted : Heterogeneous.prepareFileWithFileParser schema.partitions parse options path = .ok file) :
+    file.path.declared = path ∧ ∃ directory leaf entries,
+      splitFile path = .ok (directory, leaf) ∧ parse options directory leaf = .ok entries ∧
+      TypedPartitions.decode schema.partitions convertCell entries = .ok file.cells := by
+  have bound := prepareFileWithFileParser_exact (schema := schema) accepted
+  refine ⟨prepareFileWithFileParser_declared _ _ _ bound, ?_⟩
+  unfold Manifest.prepareFileWithFileParser at bound
+  cases lexical : splitFile path with
+  | error cause => simp [lexical, Except.bind, Except.mapError] at bound
+  | ok parts =>
+    obtain ⟨directory, leaf⟩ := parts
+    cases parsed : parse options directory leaf with
+    | error cause => simp [lexical, parsed, Except.bind, Except.mapError] at bound
+    | ok entries =>
+      cases rendered : PartitionPath.render options entries with
+      | error cause => simp [lexical, parsed, rendered, Except.bind, Except.mapError] at bound
+      | ok canonical =>
+        cases cells : TypedPartitions.decode schema.partitions convertCell entries with
+        | error cause =>
+          simp [lexical, parsed, rendered, cells, Except.bind, Except.mapError, Except.map] at bound
+        | ok row =>
+          simp [lexical, parsed, rendered, cells, Except.bind, Except.mapError, Except.map] at bound
+          exact ⟨directory, leaf, entries, rfl, parsed, bound ▸ cells⟩
 
 theorem bindFileWith_exact {schema : Schema}
     {prepare : String → Except FileError (File schema.partitions Cell)}

@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Formats.Hive.Manifest.ParquetSnapshot.Heterogeneous.PositionalPrefix.Defs
 import Silmaril.Formats.Hive.Manifest.ParquetSnapshot.Heterogeneous.Discovery.Thms
+import Silmaril.Formats.Hive.Manifest.ParquetSnapshot.Heterogeneous.Discovery.Projected.Thms
 import Silmaril.Proofs.Formats.Hive.Manifest.ParquetSnapshot.Heterogeneous.PositionalPrefix
 
 public section
@@ -42,7 +43,7 @@ theorem readFile_direct {limits : Parquet.FlatProjection.Events.Limits} {bytes :
         .ok ⟨bound.physical.schema, bound.physical.trace limits⟩ ∧
       readFile schema maxDirectoryBytes encoding options limits bytes occurrence =
         extend (Discovery.entry bytes occurrence) bound.partition.cells (bound.trace limits) :=
-  Proofs.Formats.Hive.Manifest.Heterogeneous.PositionalPrefix.readFile_direct accepted
+  Discovery.Projected.readFile_direct accepted
 
 /-- Exact typed trace equality with the ordered selected file scans followed
 by projection. This preserves the projected schema, batch boundaries, rows
@@ -55,7 +56,7 @@ theorem scan_eq_reference (schema : Schema) (maxDirectoryBytes : Nat) (encoding 
       (discover schema maxDirectoryBytes encoding options admission listing).map (fun occurrences =>
         (ParquetScan.assemble (readFile schema maxDirectoryBytes encoding options limits bytes) occurrences).scan
           projection (fun _ => some true)) :=
-  Proofs.Formats.Hive.Manifest.Heterogeneous.PositionalPrefix.scan_eq_reference
-    schema maxDirectoryBytes encoding options admission limits bytes listing projection
+  Discovery.Projected.scan_eq_reference schema (prepareFile schema maxDirectoryBytes encoding options)
+    admission limits bytes listing projection
 
 end Silmaril.Formats.Hive.Manifest.Heterogeneous.PositionalPrefix
