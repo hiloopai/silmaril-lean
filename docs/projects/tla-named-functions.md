@@ -197,15 +197,36 @@ rigid witness and a LET inside a bracketed action. Prime moves the
 predecessor's flexible reads to the target. An INSTANCE actual that expands
 to a composite queue expression is rejected by this certificate.
 
-The next source blocker for safety is the Cartesian product `Proc \X MReq`
-in `TypeInvariant` at unit 5, body operand 4, membership operand 1, argument
-0. The following denotation work includes sequence membership and the
-normalized `Len` and `Append` queue equations for `RdMiss` and `DoWr`.
-Both original theorem entailments remain open.
 [Pinned Next and Spec](https://github.com/tlaplus/tlaplus/blob/bc1b506bdcad80bb518bf3776a9161c34ff0fc4c/tlatools/org.lamport.tlatools/test-model/examples/SpecifyingSystems/CachingMemory/WriteThroughCache.tla#L81-L87) ·
 [Lean shapes and equations](../../tests/semantics/tla-temporal-source/InstanceReplay.lean) ·
 [Temporal source profile](../../Silmaril/Logic/Temporal/TLA/DataElab/Temporal/Predecessor/Defs.lean) ·
 [Tail lowering](tla-sequences.md#original-tail-body)
+
+### WriteThroughCache state predicates
+
+The same six-module hash gate lowers `TypeInvariant` and `Coherence` at their
+original zero-based units 5 and 6. The fixture checks the resolved origins of
+`Seq`, `Proc`, `MReq`, `NoVal`, `Nat` and `..` and reifies both full lowered
+terms for kernel-checked shape and denotation equations. The original `Seq`
+body expands as `UNION {[1..n -> S] : n \in Nat}`. The parsed `Nat` and `..`
+tool stubs link to tagged natural numbers and integer intervals, respectively.
+`MReq` expands to the source read and write record schemas. `NoVal` uses the
+model's `CHOOSE` and is outside `Val` by its witness law.
+
+The equations require `Proc`, `Adr` and `Val` to be tagged sets. The five
+`TypeInvariant` conjuncts give four exact graph schemas and a finite queue:
+each queue entry is the two-element tuple `<<p, r>>` with `p` in `Proc` and
+`r` in `MReq`. Existence of that finite tuple characterizes membership in
+the source `Seq` bound at every value. `Coherence` quantifies independently
+over two processors and an address. Its four cache reads use the fixed graph
+application policy. If both values differ from `NoVal`, they must agree.
+
+The next transition obligations include normalized `Len` and `Append`
+equations for `RdMiss` and `DoWr` and inductive preservation across the
+original action. Both original theorem entailments remain open.
+[Pinned predicates](https://github.com/tlaplus/tlaplus/blob/bc1b506bdcad80bb518bf3776a9161c34ff0fc4c/tlatools/org.lamport.tlatools/test-model/examples/SpecifyingSystems/CachingMemory/WriteThroughCache.tla#L12-L21) ·
+[Pinned Seq body](https://github.com/tlaplus/tlaplus/blob/bc1b506bdcad80bb518bf3776a9161c34ff0fc4c/tlatools/org.lamport.tlatools/src/tla2sany/StandardModules/Sequences.tla#L21-L23) ·
+[Lean shapes and equations](../../tests/semantics/tla-named-functions/CachePredicates.lean)
 
 Other recursive bodies, top-level named functions and refinement remain open.
 [SelectSeq source adapter](tla-sequences.md#selectseq) ·

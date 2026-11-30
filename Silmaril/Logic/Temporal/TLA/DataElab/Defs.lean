@@ -154,6 +154,9 @@ private def lowerBuiltin (site : Site) (name : Name) (args : List (Term signatur
   | .symbol .infix "\\union", [l, r] =>
     if enabled : fragment = .collections then pure (.setUnion enabled l r)
     else fail site (.unsupportedBuiltin (.builtin name))
+  | .symbol .prefix "UNION", [operand] =>
+    if enabled : fragment = .collections then pure (.sUnion enabled operand)
+    else fail site (.unsupportedBuiltin (.builtin name))
   | .symbol .infix "\\land", [l, r] => pure (.logic .and l r)
   | .symbol .infix "\\lor", [l, r] => pure (.logic .or l r)
   | .symbol .infix "=>", [l, r] => pure (.logic .implies l r)
@@ -480,7 +483,9 @@ private def lowerWith (registry : CheckedRegistry) (fragment : Fragment)
       if enabled : fragment = .collections then pure (.string enabled value)
       else unsupported .literal
     | .literal _ => unsupported .literal
-    | .cartesian _ => unsupported .cartesian
+    | .cartesian factors =>
+      if enabled : fragment = .collections then return .cartesian enabled (← operands factors)
+      else unsupported .cartesian
     | .function bounds body =>
       if enabled : fragment = .collections then
         lowerFunction registry visit locals site enabled bounds body

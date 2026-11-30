@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check the pinned memory sources and parsed INSTANCE substitutions."""
+"""Check the pinned memory sources, INSTANCE substitutions, and cache predicates."""
 
 import argparse
 import os
@@ -127,7 +127,7 @@ def check_sany(staging, work):
     classifications.extend([
         ("Sequences", []),
         ("Memory", ["Spec", "3"]),
-        ("WriteThroughCache", ["Init", "1", "Coherence", "1", "vmem", "1",
+        ("WriteThroughCache", ["Init", "1", "TypeInvariant", "1", "Coherence", "1", "vmem", "1",
                                "MemQRd", "2", "Next", "2", "Spec", "3"]),
     ])
     for name, checks in classifications:
@@ -149,7 +149,11 @@ def main():
          "+Silmaril.Logic.Temporal.TLA.Resolution.Instances.Defs",
          "+Silmaril.Logic.Temporal.TLA.DataElab.Assumptions.Defs",
          "+Silmaril.Logic.Temporal.TLA.DataElab.NamedFunctions.Examples",
-         "+Silmaril.Logic.Temporal.TLA.DataElab.NamedFunctions.Source.Thms"],
+         "+Silmaril.Logic.Temporal.TLA.DataElab.NamedFunctions.Source.Thms",
+         "+Silmaril.Logic.Temporal.TLA.DataElab.Sequences.Thms",
+         "+Silmaril.Logic.Temporal.TLA.Data.Tagged.Collections.Binders.Thms",
+         "+Silmaril.Logic.Temporal.TLA.Data.Tagged.Collections.RecordSet.Thms",
+         "+Silmaril.Logic.Temporal.TLA.Data.Tagged.Collections.Union.Thms"],
         cwd=ROOT,
         check=True,
     )
@@ -165,13 +169,14 @@ def main():
             cwd=ROOT,
             check=True,
         )
-        subprocess.run(
-            [lake, "env", "lean", "-DautoImplicit=false", "-DwarningAsError=true",
-             str(HERE / "MemQRd.lean")],
-            cwd=ROOT,
-            env={**os.environ, "SILMARIL_TLA_VMEM_FIXTURES": temporary},
-            check=True,
-        )
+        for fixture in ("MemQRd.lean", "CachePredicates.lean"):
+            subprocess.run(
+                [lake, "env", "lean", "-DautoImplicit=false", "-DwarningAsError=true",
+                 str(HERE / fixture)],
+                cwd=ROOT,
+                env={**os.environ, "SILMARIL_TLA_VMEM_FIXTURES": temporary},
+                check=True,
+            )
         if args.sany:
             check_sany(staging, directory)
 

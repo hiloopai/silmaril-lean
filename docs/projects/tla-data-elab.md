@@ -134,10 +134,18 @@ scalar and `Endpoints` entry points use the core fragment.
 - `S \cup T` lowers through the resolved binary union builtin. Both operands
   contribute to its level and may reach action level. For two tagged sets,
   membership in the result is membership in either operand.
+- `UNION F` lowers through the resolved unary builtin. For a tagged set of
+  tagged sets, membership is membership in some member of `F`.
+- `S \X T \X U` contains flat triples with one component from each set.
+  `(S \X T) \X U` contains pairs whose first component is itself a pair.
+  Lowering preserves the parsed factor sites and grouping.
 - The tagged adapter uses a fixed `CollectionPolicy` for an unrecognized
   union operand, function bound, function-set operand or malformed record
   schema. Union passes both evaluated operands to `.setUnion` in source order
-  if either fails to decode as a set. The record-set error identifies the
+  if either fails to decode as a set. Unary union reports its entire operand
+  through `.sUnion` if it or one of its members lacks the set tag. A source
+  product passes all evaluated factors, in order, to `.cartesian` if one
+  lacks the set tag. The record-set error identifies the
   first non-set field in source order.
 
 `Collections.lowerAction` also lowers `UNCHANGED e` to equality of the
@@ -176,8 +184,8 @@ vary independently in `S`, and `z` varies in `T`.
   uses the original function or image policy.
 
 This entry supports anonymous function constructors and data-level selection.
-Explicit source `\X`, named function definitions (including recursive
-definitions), and temporal binder lowering remain outside this entry.
+Named function definitions (including recursive definitions) and temporal
+binder lowering remain outside this entry.
 [Reference §§16.1.1–2](https://lamport.azurewebsites.net/tla/book-21-07-04.pdf#page=311) ·
 [Reference §§16.1.6–9](https://lamport.azurewebsites.net/tla/book-21-07-04.pdf#page=317) ·
 [Tagged binder laws](../../Silmaril/Logic/Temporal/TLA/Data/Tagged/Collections/Binders/Thms.lean)
@@ -240,8 +248,8 @@ actual. Retained nested primes also report a lowering diagnostic.
 [Collection action API](../../Silmaril/Logic/Temporal/TLA/DataElab/Collections/Defs.lean)
 
 For checked first-order module calls, use the collection selectors in
-`DataElab.Instances`. Source limits include explicit Cartesian product syntax,
-`STRING`, decimal literals, recursion, and temporal and proof forms.
+`DataElab.Instances`. Source limits include `STRING`, decimal literals,
+recursion, and temporal and proof forms.
 The resolver diagnoses an `@` outside an active RHS. The parser and resolver
 reject malformed empty index and update forms before lowering.
 [Collection INSTANCE replay](tla-instance-denotation.md)

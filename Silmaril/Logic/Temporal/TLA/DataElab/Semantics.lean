@@ -56,6 +56,7 @@ inductive BinderMap where
 /-- The additional denotations required for the collection fragment. -/
 structure CollectionOperations (V : Type u) extends DataOperations V where
   setUnion : V → V → V
+  sUnion : V → V
   function : V → (V → V) → V
   record : List (String × V) → V
   functionSet : V → V → V
@@ -67,6 +68,8 @@ structure CollectionOperations (V : Type u) extends DataOperations V where
   untuple : Nat → V → Option (List V)
   /-- A flat product of set operands, with one tuple coordinate per operand. -/
   product : List V → Option V
+  /-- The result of a source Cartesian product with a non-set factor. -/
+  invalidProduct : List V → V
   /-- An invalid product reports the original bounds, once per source group. -/
   invalidBounds : BinderMap → List V → V
   string : String → V
@@ -190,6 +193,8 @@ inductive Term (signature : ExternalSignature) (fragment : Fragment := .core) wh
       (other : Option (Term signature fragment))
   | enum (items : List (Term signature fragment))
   | setUnion (enabled : fragment = .collections) (left right : Term signature fragment)
+  | sUnion (enabled : fragment = .collections) (operand : Term signature fragment)
+  | cartesian (enabled : fragment = .collections) (factors : List (Term signature fragment))
   | filter (slot : Nat) (bound body : Term signature fragment)
   | image (slot : Nat) (bound body : Term signature fragment)
   | quant (kind : Surface.Quantifier) (slot : Nat) (bound : Option (Term signature fragment))
@@ -243,12 +248,13 @@ def Term.checkScope (term : Term signature fragment) (scope : WitnessScope) : Bo
   | .oldValue _ slot => scope.oldValues.contains slot
   | .eq _ l r | .mem _ l r | .logic _ l r | .setUnion _ l r | .functionSet _ _ l r | .index _ l r =>
     l.checkScope scope && r.checkScope scope
-  | .not arg | .graphDomain _ arg => arg.checkScope scope
+  | .not arg | .sUnion _ arg | .graphDomain _ arg => arg.checkScope scope
   | .prime _ arg => arg.checkScope { scope with oldValues := [] }
   | .ite c y n => c.checkScope scope && y.checkScope scope && n.checkScope scope
   | .cases arms other =>
     checkCaseArms arms scope && (match other with | none => true | some term => term.checkScope scope)
   | .junction _ args | .enum args | .tuple _ args => checkArgs args scope
+  | .cartesian _ factors => 2 ≤ factors.length && checkArgs factors scope
   | .filter slot bound body | .image slot bound body | .function _ _ _ slot bound body =>
     scope.isFresh slot && bound.checkScope scope &&
       body.checkScope { scope with ordinary := slot :: scope.ordinary }
@@ -345,11 +351,12 @@ def Term.firstPrime (term : Term signature fragment) : Option Site :=
   | .oldValue .. | .string .. => none
   | .eq _ l r | .mem _ l r | .logic _ l r | .setUnion _ l r | .functionSet _ _ l r | .index _ l r =>
     l.firstPrime.or r.firstPrime
-  | .not arg | .graphDomain _ arg => arg.firstPrime
+  | .not arg | .sUnion _ arg | .graphDomain _ arg => arg.firstPrime
   | .ite c y n => c.firstPrime.or (y.firstPrime.or n.firstPrime)
   | .cases arms other =>
     (firstPrimeInCaseArms arms).or (match other with | none => none | some term => term.firstPrime)
-  | .junction _ args | .enum args | .tuple _ args | .external _ _ _ args => firstPrimeIn args
+  | .junction _ args | .enum args | .cartesian _ args | .tuple _ args | .external _ _ _ args =>
+    firstPrimeIn args
   | .filter _ bound body | .image _ bound body | .function _ _ _ _ bound body =>
     bound.firstPrime.or body.firstPrime
   | .quant _ _ none body | .choose _ none body | .chooseTuple _ _ none body => body.firstPrime
@@ -574,6 +581,14 @@ noncomputable def Term.eval (ops : Operations V fragment) (B : Booleans V)
   | .setUnion enabled l r =>
     (Operations.collection ops enabled).setUnion (eval ops B external valuation l witnesses target)
       (eval ops B external valuation r witnesses target)
+  | .sUnion enabled operand =>
+    (Operations.collection ops enabled).sUnion (eval ops B external valuation operand witnesses target)
+  | .cartesian enabled factors =>
+    let collection := Operations.collection ops enabled
+    let values := evalList ops B external valuation factors witnesses target
+    match collection.product values with
+    | some result => result
+    | none => collection.invalidProduct values
   | .functionSet enabled _ domain range =>
     (Operations.collection ops enabled).functionSet (eval ops B external valuation domain witnesses target)
       (eval ops B external valuation range witnesses target)
