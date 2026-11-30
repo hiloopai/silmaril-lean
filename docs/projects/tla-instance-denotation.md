@@ -28,16 +28,16 @@ binds the namespace arguments first and passes the remaining arguments to the
 member's home declaration. When the home is another generated member, replay
 continues in the enclosing instance's frame.
 
-A WITH replacement is expanded at its recorded host site, or through its
-captured host binding for an implicit replacement. Each one reads the incoming
-host frame and that namespace's formals. All replacements are expanded before
-the new target frame is installed. This matters when the host and instancee
-inherit the same declaration ID. Ordinary source bodies and their LOCAL
-helpers still resolve references at their original home sites, within the
-current instance's frame. Each invocation has its own substitutions, even
-when several instances share a home declaration.
+Each expression replacement is expanded in the incoming host frame with the
+namespace's formals. An operator replacement captures its resolved binding and
+that host frame. When the home body applies the replaced operator, the arguments
+are expanded in the home frame and the captured operator is invoked in its
+host frame. The new frame is installed after preparing every replacement.
+This preserves simultaneous WITH when the host and instancee share
+declaration IDs. Source bodies and their LOCAL helpers resolve references
+at their original home sites.
 
-Actuals and replacements are expanded terms. A prime on the host call
+Expression actuals and replacements are expanded terms. A prime on the host call
 or in a home definition shifts flexible reads in the substituted operand to
 the target endpoint. Rigid assignments and enclosing witness values retain
 their scope. Bounds and bodies inside a primed operand use the target. A
@@ -48,8 +48,8 @@ prime whose expanded operand reads `@` from an enclosing EXCEPT reports
 Unsupported syntax and expansion exhaustion report source sites. An expanded
 term needs a mathematical value interpretation, including the caller's
 ID-keyed external primitives. Direct selection of a generated member,
-operator-valued WITH, modal substitution, recursion, theorem substitution,
-and source proof verification remain outside this profile.
+general operator-valued WITH, modal substitution, recursion, theorem
+substitution and source proof verification remain outside this profile.
 
 ## Verification
 
@@ -77,6 +77,14 @@ kernel checks the source and target values for their lowered definitions.
 The fixture includes ENABLED in a home theorem and an unproved FALSE
 statement. Both stay outside definition replay.
 [Theorem and assumption scope](tla-module-instantiation.md#theorem-and-assumption-scope)
+
+A nested operator-valued WITH fixture replaces an inherited operator with a
+LOCAL host definition and replaces a shared constant in the same WITH.
+The kernel checks the endpoint equation for arbitrary Boolean valuations.
+The host operator reads the original constant, and the home body reads the
+replacement. A nested implicit forwarding preserves the captured operator
+across both frames. The theorem's axiom closure is audited.
+[Endpoint equation](../../Silmaril/Logic/Temporal/TLA/DataElab/Instances/Examples.lean)
 
 The collection fixture checks equations for a named call with a record actual,
 an anonymous call building a graph after a simultaneous swap, and two actions.

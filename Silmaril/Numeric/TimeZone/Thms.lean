@@ -99,6 +99,13 @@ theorem offsetAt_isSome_iff {rules : Rules} {time : UnixTime} :
     (rules.offsetAt? time).isSome = true ↔ rules.Supports time :=
   Proofs.Numeric.TimeZone.offsetAt_isSome_iff
 
+/-- The segment bound applies pointwise to every effective offset lookup. -/
+theorem offsetAt_bounds {rules : Rules} {lower upper : Int}
+    (bounded : rules.OffsetsWithin lower upper) {time : UnixTime} {offset : Offset}
+    (actual : rules.offsetAt? time = some offset) :
+    lower ≤ offset.nanoseconds ∧ offset.nanoseconds ≤ upper :=
+  Proofs.Numeric.TimeZone.offset_bounds bounded actual
+
 theorem toLocal_isSome_iff {rules : Rules} {time : UnixTime} :
     (rules.toLocal? time).isSome = true ↔ rules.Supports time := by
   simpa only [toLocal?, Option.isSome_map] using (offsetAt_isSome_iff (rules := rules) (time := time))

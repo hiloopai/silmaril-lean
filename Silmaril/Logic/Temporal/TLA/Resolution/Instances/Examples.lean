@@ -193,6 +193,8 @@ private def bindingError (root lib : String) (path : Path) (cause : Resolution.D
   [.unit 1, .substitution 0] (.arityMismatch (.ident "F") 1 0)
 #guard bindingError "F(x) == x\nINSTANCE Lib" "CONSTANT F\nOut == F"
   [.unit 1] (.arityMismatch (.ident "F") 0 1)
+#guard bindingError "F(x,y) == x\nINSTANCE Lib" "CONSTANT F(_)\nOut == F(TRUE)"
+  [.unit 1] (.arityMismatch (.ident "F") 1 2)
 #guard bindingError "INSTANCE Lib WITH F <- LAMBDA x: x" "CONSTANT F(_)\nOut == F(TRUE)"
   [.unit 0, .substitution 0] (.unsupported .operatorSubstitution)
 #guard bindingError "I(F(_)) == INSTANCE Lib" "Out == TRUE"

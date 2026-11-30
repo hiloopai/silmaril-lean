@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.Numeric.Gregorian.Defs
+public import Silmaril.Numeric.Gregorian.ISODate.Defs
 public import Silmaril.Numeric.UnixRepresentation.Defs
 
 /-! # Arrow Date32/Date64 and Parquet DATE scalar adapters
@@ -15,7 +15,7 @@ year convention of the proleptic Gregorian model.
 
 namespace Silmaril.Formats.DateInterop
 
-open Silmaril.Numeric.Gregorian (CivilDate)
+open Silmaril.Numeric.Gregorian (CivilDate WeekDate OrdinalDate)
 open Silmaril.Numeric.UnixRepresentation (WordFormat)
 
 namespace Internal
@@ -70,6 +70,12 @@ abbrev toEpochDay := Date32.toEpochDay
 abbrev ofEpochDay? := Date32.ofEpochDay?
 abbrev toCivil := Date32.toCivil
 abbrev ofCivil? := Date32.ofCivil?
+
+/-- Encode a valid ISO week date whose epoch day fits Parquet DATE. -/
+def ofWeekDate? (date : WeekDate) : Option Payload := date.toEpochDay?.bind ofEpochDay?
+
+/-- Encode a valid ISO ordinal date whose epoch day fits Parquet DATE. -/
+def ofOrdinalDate? (date : OrdinalDate) : Option Payload := date.toEpochDay?.bind ofEpochDay?
 
 end ParquetDate
 
