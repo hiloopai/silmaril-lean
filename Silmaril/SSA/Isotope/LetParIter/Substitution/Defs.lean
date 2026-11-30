@@ -16,6 +16,30 @@ variable {τ : Type u} [TypeFormers τ] {ν : Type v} [DecidableEq ν]
   {Φ : Type w} [HasTy Φ τ] {Γ : Ctx ν τ} {n k : Nat}
   {β : BoundCtx τ n} {δ : BoundCtx τ k}
 
+/-! The dependent index view of bound environments also serves the monadic and
+machine interpretations. -/
+
+section Environment
+
+open LetIter.ProofRelevant.Semantics
+
+universe s
+
+variable [Subtyping τ] [TypeModel.{u, s} τ]
+
+/-- Build the native snoc environment from its dependent index view. -/
+def envOf : {n : Nat} → (β : BoundCtx τ n) →
+    ((i : Fin n) → TyDen (β.get i)) → BoundDen β
+  | 0, .nil, _ => PUnit.unit
+  | _ + 1, .snoc β _, f => (envOf β (fun i => f i.succ), f 0)
+
+/-- Read the target environment at the renamed indices, transporting each value
+back to the type of the corresponding source slot. -/
+def pullBound (r : BoundCtx.Renaming β δ) (ρ : BoundDen δ) : BoundDen β :=
+  envOf β fun i => r.typed i ▸ BoundDen.get ρ (r.toFun i)
+
+end Environment
+
 abbrev Subst (β : BoundCtx τ n) (δ : BoundCtx τ k) (σ : Fin n → Tm ν Φ k) :=
   ∀ i, Derivation Φ Γ δ (σ i) (β.get i)
 
