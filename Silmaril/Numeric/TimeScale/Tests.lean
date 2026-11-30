@@ -14,6 +14,7 @@ open UnixClock (iersSchedule Schedule)
 
 noncomputable section
 
+-- Use the July 2026 snapshot retrospectively for the 1980 and 2025 examples.
 private def utc : UTCData where
   source := ⟨"IERS Leap_Second.dat", "Bulletin C 72"⟩
   window := ⟨⟨63072010⟩, ⟨1814140837⟩, by norm_num⟩

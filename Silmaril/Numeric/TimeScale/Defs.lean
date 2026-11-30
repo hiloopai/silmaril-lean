@@ -37,8 +37,10 @@ abbrev UT1 := Reading .ut1
 /-- TAI minus conventional GPS for calendar readings using the same origin. -/
 def taiMinusGPS : ℝ := 19
 
-/-- TAI reading at 1980-01-06 00:00:00 UTC. The nominal day count contributes
-    315964800 seconds and TAI minus UTC at that epoch contributes 19 seconds. -/
+/-- Conventional GPS epoch on the TAI axis, aligned to 1980-01-06 00:00:00 UTC.
+    The nominal day count contributes 315964800 seconds and TAI minus UTC at
+    that epoch contributes 19 seconds. IS-GPS-200N references UTC(USNO) for
+    the system realization's epoch. -/
 def gpsEpochTAI : TAI := ⟨315964800 + taiMinusGPS⟩
 
 /-- Signed conventional GPS seconds from the GPS epoch. -/

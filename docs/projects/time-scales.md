@@ -17,10 +17,11 @@ seconds. The interface is a noncomputable Lean model, like
 
 Each calendar coordinate has zero at its own 1970-01-01 midnight reading.
 The scale relation determines the physical correspondence between origins.
-The GPS offset combines
-315964800 nominal seconds from 1970 to the GPS epoch and the then-current
-TAI − UTC offset of 19 s. IS-GPS-200N §3.3.4 defines the system epoch using
-UTC(USNO) and describes real control-segment drift and broadcast corrections.
+The conventional GPS zero is aligned to 1980-01-06 00:00:00 UTC. Its TAI
+reading combines 315964800 nominal seconds from 1970 and the then-current
+TAI − UTC offset of 19 s. IS-GPS-200N §3.3.4 references UTC(USNO) for the
+GPS system realization's epoch and describes control-segment drift and
+broadcast corrections.
 The signed `taiGPS` equivalence expresses the conventional relation over
 the whole mathematical axis. The physical system path requires supplied
 correction data. Circular T §4 reports UTC relative to GNSS-broadcast
@@ -41,10 +42,12 @@ window and a `UnixClock.Schedule`. Within the window, the existing schedule
 validates `CivilLabel`, including an inserted second or a deleted second.
 `UTCData.roundtrip` proves the two partial UTC/TAI conversions are inverse
 where defined. The caller is responsible for the provenance and validity of
-the input policy. The IERS C 72 example uses
-`[63072010, 1814140837)` TAI seconds, from 1972-01-01 through the exclusive
-2027-06-28 UTC expiry. Pre-1972 fractional steps and rate changes are outside
-the step-UTC model. [Unix clock snapshot and provenance](unix-clock.md)
+the input policy. The examples use the 6 July 2026 IERS C 72 snapshot
+retrospectively for the 1980 GPS epoch and 2025 sample epochs. This snapshot
+was unavailable on 25 March 2026. Its support is `[63072010, 1814140837)` TAI
+seconds, from 1972-01-01 00:00:00 UTC to the exclusive 2027-06-28 00:00:00 UTC
+expiry. Pre-1972 fractional steps and rate changes are outside the step-UTC
+model. [Unix clock snapshot and provenance](unix-clock.md)
 
 `UTCData.toTAIOfTicks?` decodes the existing nominal Unix ticks as ordinary
 UTC fields before applying the step schedule. It accepts normalized
@@ -104,6 +107,10 @@ and barycentric conversions open. [Clemence (1948), pp. 169–179][clemence] ·
 [IERS Conventions (2010), Appendix B.3][tn36] · [NAIF SPICE Time Required Reading][spice]
 
 ## Source pins and check
+
+The leap table through C 72 and Bulletin C 72 are July 2026 sources. A
+leap-policy query as of 25 March 2026 requires a snapshot available by that
+date.
 
 | Snapshot | SHA-256 of published bytes |
 | --- | --- |
