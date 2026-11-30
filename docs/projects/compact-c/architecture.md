@@ -43,6 +43,13 @@ exit. Use normalized bodies with no observable scope exit or lifetime shrinkage.
 `Except` does not retain a post-state on a stop; a dialect that must observe
 events before a stop has to retain them explicitly, not silently drop them.
 
+Flow itself has no C evaluation semantics: `eval` and its state/effect relation
+come from the dialect and its adapter. The current compact dialects use pure
+expressions (they may read or stop, but do not update storage) and fix their own
+operand order. Order can still affect which stop is reported. A C0 or Core
+claim needs an explicit relation to that model; a deterministic compact run
+does not prove that all C evaluation orders agree.
+
 [Flow.Thms](../../../Silmaril/Compiler/C/Flow/Thms.lean) has two forms of composition:
 
 - **Inside a body:** `Semantics.Agrees` assumes expression evaluation, local

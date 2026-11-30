@@ -6,7 +6,8 @@ checked; it is not a replacement C parser or a complete interpretation of C.
 
 ## Quickstart
 
-From the repository root with the pinned Lean toolchain:
+From the repository root with the pinned Lean toolchain. A first build may
+need to build or restore the imported Lean closure.
 
 ```sh
 make compact-c-check
@@ -18,6 +19,10 @@ Ail/Core harness, audits axioms and replays the selected proof modules. The
 template shows two fillings, including an early return. The check needs no
 Docker and does not replay the whole import closure.
 
+Look for `add3 = 6`, scalar narrowing `257 → 1`, and the padded member `37`.
+The template prints `40` for its copy filling on `20`, `2` for the test filling
+on `20`, and an early return of `9` on `0`. The member read is not a cast test.
+
 To inspect the artifacts in a browser:
 
 ```sh
@@ -25,8 +30,9 @@ make compiler-explorer-check
 make compiler-explorer-serve
 ```
 
-Open [the local compiler explorer](http://127.0.0.1:8765/) and use **Compact C
-examples**. Select **Exact text** to leave the formatted display, or
+`make compiler-explorer-serve` stays running in its terminal. Open
+[the local compiler explorer](http://127.0.0.1:8765/) and use **Compact C examples**.
+Select **Exact text** to leave the formatted display, or
 **Exact bytes** to download the content-addressed artifact. For the padded
 struct, switch the source between C, typed Ail and Core and the target between
 the compact tree and its origin table. A verified stage means the exporter
