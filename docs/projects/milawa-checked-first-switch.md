@@ -88,6 +88,18 @@ and proof hashes. On success it writes the unchanged admitted theory in
 the predecessor’s receipt format for hashing. The receipt is output only. Reconstructed SBCL replay establishes the reference
 verdicts. The Lean run establishes its own coverage from its checked state.
 
+The end-to-end Lean run checked all 4,612 original records from the source
+seed. It recorded the pinned wrapper at event 4,579, rejected the
+fidelity-omission switch and the predecessor control, accepted the original
+fidelity VERIFY at 4,611 and the SWITCH at 4,612, and accepted the same
+control with a checked Level 1 witness. The successor retained 437 arities,
+477 axioms and 4,185 distinct theorems.
+
+That run used the executable at `061745657`. The subsequent predecessor
+sync adds diagnostics and output-only receipt serialization after the
+same first-switch checks. The synced build, local controls and 350-event
+reconstructed fingerprint regression also passed.
+
 The local regression uses an authored prefix with the same wrapper and
 control. In that fixture, an admitted definition of `LOGIC.APPEALP` makes
 the first fidelity disjunct derivable by Level 1. The fixture exercises the
