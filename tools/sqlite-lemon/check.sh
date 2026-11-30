@@ -8,6 +8,7 @@ source_only=0
 automaton_only=0
 first_only=0
 lookahead_only=0
+actions_only=0
 control_output=()
 while (( $# )); do
   case $1 in
@@ -16,16 +17,17 @@ while (( $# )); do
     --automaton-only) automaton_only=1; shift ;;
     --first-only) first_only=1; shift ;;
     --lookahead-only) lookahead_only=1; shift ;;
+    --actions-only) actions_only=1; shift ;;
     --emit-control)
       [[ $# -ge 2 ]] || { echo "--emit-control requires an output directory" >&2; exit 2; }
       control_output=(--write "$2"); shift 2 ;;
     *)
       echo "usage: $0 [--push] [--emit-control OUTPUT_ROOT]" >&2
-      echo "       $0 [--source-only] [--automaton-only] [--first-only] [--lookahead-only]" >&2
+      echo "       $0 [--source-only] [--automaton-only] [--first-only] [--lookahead-only] [--actions-only]" >&2
       exit 2 ;;
   esac
 done
-scoped=$((source_only || automaton_only || first_only || lookahead_only))
+scoped=$((source_only || automaton_only || first_only || lookahead_only || actions_only))
 if (( scoped && (push_checks || ${#control_output[@]}) )); then
   echo "--push and --emit-control require the full suite" >&2
   exit 2
@@ -157,11 +159,18 @@ check_lookahead_certificate() {
   echo "SQLite $profile ranked lookahead witness matches the pinned native export"
 }
 
+check_action_certificate() {
+  local profile=$1
+  python3 -I "$tool/automaton-certificate.py" "$profile" "$tmp/native" --actions | \
+    cmp - "$certificate/Actions/${profile^}.lean"
+  echo "SQLite $profile ordered logical action rows match the pinned native export"
+}
+
 if (( source_only || ! scoped )); then
   check_source_certificate
 fi
 if (( scoped )); then
-  if (( automaton_only || first_only || lookahead_only )); then
+  if (( automaton_only || first_only || lookahead_only || actions_only )); then
     report=(-q)
     if (( first_only )); then report=(-b); fi
     cp "$grammar" "$tmp/parse.y"
@@ -172,6 +181,7 @@ if (( scoped )); then
       if (( automaton_only )); then check_automaton_certificate "$profile"; fi
       if (( first_only )); then check_first_certificate "$profile"; fi
       if (( lookahead_only )); then check_lookahead_certificate "$profile"; fi
+      if (( actions_only )); then check_action_certificate "$profile"; fi
     done
   fi
   exit 0
@@ -253,12 +263,14 @@ compare() {
       check_automaton_certificate default
       check_first_certificate default
       check_lookahead_certificate default
+      check_action_certificate default
       ;;
     sqlite-extended)
       check_source extended "$extended_sha" "${flags[@]}"
       check_automaton_certificate extended
       check_first_certificate extended
       check_lookahead_certificate extended
+      check_action_certificate extended
       ;;
   esac
   if [[ "$label" == sqlite-* ]]; then

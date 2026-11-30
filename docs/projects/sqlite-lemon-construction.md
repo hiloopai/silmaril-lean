@@ -52,5 +52,6 @@ indices and derive the advance and closure links directly from source slots.
 The [exact nullable and FIRST proof](sqlite-lemon-first.md) supplies the
 suffix facts. The [exact lookahead proof](sqlite-lemon-lookahead.md) checks
 finite provenance and coverage for all 246,446 default and 257,956 extended
-item/lookahead pairs. Ordered precedence survivors remain open.
+item/lookahead pairs. The [ordered action certificate](sqlite-lemon-actions.md)
+checks the surviving cells against the source candidates.
 [Certificate plan](https://github.com/hiloopai/silmaril-lean/blob/85985e0ca6b4d63c958d51195dd05cfd1b2692dd/docs/projects/sqlite-lemon-certificate.md)

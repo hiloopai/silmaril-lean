@@ -61,6 +61,6 @@ for profile in Default Extended; do
 done
 ```
 
-The source-to-commitment proof can consume these exact item lookaheads for
-reduction candidates. Ordered precedence survivor certification is the
-remaining step at the logical action boundary.
+The [ordered action certificate](sqlite-lemon-actions.md) consumes these exact
+item lookaheads for reduction candidates and checks the precedence survivors
+for both profiles.
