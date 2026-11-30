@@ -57,7 +57,7 @@ theorem resolveLatest_spec {rules : Rules} {wall : WallTime} {time : UnixTime}
     exact head_rel (fun _ => Int.le_refl _) sorted head member
   exact ⟨mem_candidates_iff.mp (List.mem_of_getLast? resolved), fun _ h => bound h⟩
 
-private theorem offset_bounds {rules : Rules} {lower upper : Int}
+theorem offset_bounds {rules : Rules} {lower upper : Int}
     (bounded : rules.OffsetsWithin lower upper)
     {time : UnixTime} {offset : Offset} (actual : rules.offsetAt? time = some offset) :
     lower ≤ offset.nanoseconds ∧ offset.nanoseconds ≤ upper := by
