@@ -34,6 +34,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
       - name: Fetch pinned fixture revisions
         run: |
@@ -57,6 +58,8 @@ jobs:
               python3 -B tools/sqlite-replay-ledger/replay.py \
                 --matrix /evidence/matrix --legacy-clang /evidence/legacy/libsqlite3-clang-19.so \
                 --out /evidence/replay
+              cd /evidence/replay
+              sha256sum ledger.json first-milestone.json > SHA256SUMS
             ' 2>&1 | tee "$RUNNER_TEMP/sqlite-ledger/replay.log"
           test -s "$RUNNER_TEMP/sqlite-ledger/replay/ledger.json"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
@@ -66,6 +69,8 @@ jobs:
           path: |
             ${{ runner.temp }}/sqlite-ledger/replay.log
             ${{ runner.temp }}/sqlite-ledger/replay/ledger.json
+            ${{ runner.temp }}/sqlite-ledger/replay/first-milestone.json
+            ${{ runner.temp }}/sqlite-ledger/replay/SHA256SUMS
             ${{ runner.temp }}/sqlite-ledger/replay/pure/*summary.json
             ${{ runner.temp }}/sqlite-ledger/replay/dasl/coverage.json
             ${{ runner.temp }}/sqlite-ledger/replay/dasl/*.dasl
@@ -75,4 +80,7 @@ jobs:
             ${{ runner.temp }}/sqlite-ledger/replay/batches/canonical/*.lean
             ${{ runner.temp }}/sqlite-ledger/replay/batches/batch-b/*.lean
             ${{ runner.temp }}/sqlite-ledger/replay/batches/batch-c/*.json
+            ${{ runner.temp }}/sqlite-ledger/replay/batches/sqlite-*/checked-records.json
+            ${{ runner.temp }}/sqlite-ledger/replay/batches/sqlite-getters-*/*.txt
+            ${{ runner.temp }}/sqlite-ledger/replay/batches/sqlite-getters-*/*.lean
           retention-days: 14

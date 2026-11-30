@@ -109,6 +109,76 @@ branch distances and RIP-relative displacements, so these pairs add no
 credit for reuse across different streams. The version getter requires the
 locally resolved GOT slot and readable pinned string. [Batch C][batch-c]
 
+## Second milestone
+
+The frozen [#6473 checkpoint][first-milestone] has 52 linked names and 347
+exact entries, with five distinct-stream reuse cases. The current ledger
+derives 68 linked names and 379 exact entries by joining the following
+standalone manifests to the existing ledger. Each accepted linked identity
+is unique by whole ELF SHA-256, static symbol table and symbol index. The
+five ET_REL entries and two dependent reader windows retain their own
+counts. The Batch B alias records retain zero coverage.
+
+| Linked coverage | Names | Exact entries | Byte-distinct bodies | Normalized streams |
+| --- | ---: | ---: | ---: | ---: |
+| First milestone | 52 | 347 | 40 | 35 |
+| Second milestone | 68 | 379 | 64 | 59 |
+
+| Addition | Linked names | Exact linked entries | Byte-distinct bodies | Pairs with different meaningful streams | Reuse credit |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| [Ordered getters #6444][batch-d] | 7 | 14 | 7 | 0 | 0 |
+| [Diagnostic predicates #6456][predicates] | 2 | 4 | 4 | 2 | 2 |
+| [Guarded getters #6469][batch-e] | 7 | 14 | 13 | 6 | 0 |
+
+The ordered getter rows reference the exact `ReadPlan`, named field spec,
+and field-read bound. Backup counts and the vtab distinct field are
+four-byte results, the mutex field is a qword, and the encoding is a byte.
+The context and user-data queries read a pointer followed by a field
+through that pointer. Each object base used must be nonzero and each
+read must have a fully backed, lower-canonical span. The C interpretation
+assumes live SQLite objects in the unarmored stock LP64 profile, including
+the appended `HiddenIndexInfo` for a planner-owned `sqlite3_index_info`.
+Both compilers check the layout probe. [Row specs and caller domains][batch-d]
+
+The diagnostic predicate rows record each listing and validation theorem,
+retirement bound, and generated C contract. All signed i32 EDI inputs
+are admitted. `isFatalError` excludes SQLite codes 0, 5 and 6.
+`allowedOp` recognizes the signed interval 54–58 and the tokens 45, 50
+and 51. The source replay checks the compiler, headers, macros,
+preprocessed definitions and typed projection. Each compiler's exact
+validation feeds the same downstream result proof through
+`Correct.of_eval` for each predicate (`fatalEval_sound` and
+`allowedEval_sound`). [Proofs and replay conditions][predicates]
+
+The guarded getter rows record the compiler-specific ordered read
+offsets, widths and predicates, including the RET slot. The four
+statement getters admit null with no object read. The three value getters
+require a live non-null `Mem`. Subtype reads the subtype byte only when
+the flag is set. The bind count uses a signed two-byte field. The common
+entry domain for readonly, isexplain, frombind and nochange supplies a
+four-byte span, even though GCC only reads one byte for the first three
+and two for nochange. The source replay checks both layouts, macro
+profiles and the pinned C return expressions. [Row specs and caller domains][batch-e]
+
+The guarded-getter `*_both` theorems use `agree` on two proofs of
+`Query.Correct`. Each compiler-indexed `*Sound` proof uses its own
+checked recipe to establish the result and trace, with the compiler
+cases discharging the path effects separately. The shared `finish`
+lemma lifts a path evaluation whose result already equals the getter
+specification. The remaining comparison uses equal null status and
+the same snapshot. These six distinct-stream pairs establish common
+results on that domain. New reuse credit requires a common downstream
+result proof applied to the separately checked executions, as in Batch B
+and the diagnostic predicates. The frozen tally retains its legacy
+`sqlite3_str_length` paired-return proof. Subtype has identical streams.
+The ledger therefore records seven credited pairs in total.
+[Guarded execution and agreement proof][guarded-proof]
+
+The diagnostic manifest retains `operatorMask` and `countLeadingZeros`
+as candidate extents with zero coverage in this milestone. The source
+and proof obligations for those candidates are in the diagnostic guide.
+[Candidate conditions][predicate-candidates]
+
 ## Replay
 
 Use the repository's Lean toolchain and the exact Debian compiler environment
@@ -134,7 +204,14 @@ valid Clang ELF for the pinned GCC profile. Both must be rejected. The
 DASL fixture additionally exercises changed receipt data and existing
 kernel rejections.
 
-`ledger.json` is written after all selected checks pass. The output also
+`first-milestone.json` reproduces the complete #6473 ledger byte for
+byte and is checked against the hosted SHA-256 in the
+[checkpoint lock](first-milestone.json). Pass `--first-milestone` to
+run that replay on its own. The prior census outcomes and adapter rows
+are available in that report.
+
+`ledger.json` schema 2 contains the unified accepted rows and is
+written after all checks pass. The output also
 contains `census/targets.json`, the full census, `pure/census-summary.json`,
 `pure/cfg-census-summary.json`, `dasl/coverage.json`, the four `dasl/*.dasl`
 records, `julian-day/receipt.json`, and the generated certificate sources.
@@ -143,8 +220,11 @@ during the #6364 source replay. `batches/batch-b/Audit.lean` checks the
 separate image validations and the shared result proofs. Batch C retains
 its re-extracted `batches/batch-c/checked-records.json` and normalized
 `batches/batch-c/streams.json`.
-The [hosted replay workflow][ci] publishes the ledger, logs and selected
-adapter artifacts.
+The new adapters retain independently checked records under
+`batches/sqlite-*/checked-records.json`. The
+[hosted replay workflow][ci] runs the full replay on the exact PR head
+against one pinned matrix build and publishes both ledgers, checksums,
+logs and selected adapter artifacts.
 
 ## Batch handoff
 
@@ -171,5 +251,11 @@ audit revision.
 [batch-b]: ../sqlite-pure-batch-b/README.md
 [batch-b-refinement]: https://github.com/hiloopai/silmaril-lean/pull/6423
 [batch-c]: ../sqlite-getters-batch-c/README.md
+[batch-d]: ../sqlite-getters-batch-d/README.md
+[batch-e]: ../sqlite-getters-batch-e/README.md
+[predicates]: ../sqlite-diagnostic-predicates/README.md
+[predicate-candidates]: ../sqlite-diagnostic-predicates/README.md#remaining-census-rows
+[guarded-proof]: ../../Silmaril/Proofs/X86/SqliteGetters/Guarded/Stock35401.lean
+[first-milestone]: https://github.com/hiloopai/silmaril-lean/pull/6473
 [timeout-source]: ../../docs/projects/sqlite-source-specs.md#canonical-timeout-across-gcc-and-clang
 [timeout-ci]: https://github.com/hiloopai/silmaril-lean/actions/runs/46458623186/attempts/2

@@ -125,6 +125,13 @@ with both proof references.
 [Generated source contract](sqlite-source-specs.md#canonical-timeout-across-gcc-and-clang) ·
 [Ledger](../../tools/sqlite-replay-ledger/README.md#cross-build-inspection)
 
+The strict ledger's second milestone covers 68 linked names and 379 exact
+entries. The two diagnostic predicates use separate ELF validations with
+one downstream result proof per predicate, bringing distinct-stream reuse
+to seven pairs. The guarded getter entries retain compiler-specific read
+traces and paired result theorems on the shared snapshot domain.
+[Second milestone](../../tools/sqlite-replay-ledger/README.md#second-milestone)
+
 The host reader and SHA-256 checks supply file provenance. The theorem
 assumes the supplied receipt, its executable mapping in machine memory,
 the admitted stack slot and the declared ABI input interpretation.

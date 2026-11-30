@@ -3,6 +3,7 @@
 
 import argparse
 from collections import Counter, defaultdict
+from copy import deepcopy
 from hashlib import sha256
 import importlib.util
 import json
@@ -39,7 +40,11 @@ def read(path):
 
 
 def write(path, value):
-    path.write_text(json.dumps(value, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    path.write_bytes(report_bytes(value))
+
+
+def report_bytes(value):
+    return (json.dumps(value, indent=2, sort_keys=True) + "\n").encode("utf-8")
 
 
 def run(*args):
@@ -117,18 +122,20 @@ class Ledger:
         self.profiles[name] = {"sha256": sha, "kind": kind}
         self.images[name] = bundle.elf.Elf(data, {"id": name, "sha256": sha, "kind": kind})
 
-    def body(self, data, calls=None):
+    def body(self, data, calls=None, normalized=None):
         body_sha = digest(data)
-        if body_sha not in self.bodies or calls:
-            stream = normalize(data, self.out / "disassembly.bin", calls or {})
+        if body_sha not in self.bodies or calls or normalized is not None:
+            stream = normalized if normalized is not None else normalize(
+                data, self.out / "disassembly.bin", calls or {})
             stream_sha = digest(json.dumps(stream, separators=(",", ":")).encode())
             self.streams[stream_sha] = stream
             if body_sha in self.bodies:
-                require(self.bodies[body_sha]["stream"] == stream_sha, "body has conflicting call identities")
+                require(self.bodies[body_sha]["stream"] == stream_sha, "body has conflicting normalized streams")
             self.bodies[body_sha] = {"hex": data.hex(), "stream": stream_sha}
         return body_sha
 
-    def row(self, profile, symbol, scope, proof=None, *, expected=None, reason=None, calls=None):
+    def row(self, profile, symbol, scope, proof=None, *, expected=None, reason=None, calls=None,
+            normalized=None):
         image = self.images[profile]
         found = image.symbols([symbol]).get(symbol)
         if expected is not None:
@@ -156,7 +163,7 @@ class Ledger:
         if proof is not None:
             require(found and not found["hasRelocation"], f"{profile}/{symbol}: inadmissible proof extent")
             data = bytes(found["bytes"])
-            require(self.body(data, calls) == row["body_sha256"], "inconsistent exact body")
+            require(self.body(data, calls, normalized) == row["body_sha256"], "inconsistent exact body")
             row["status"] = "accepted"
             evidence.update(status="accepted", **proof)
         elif reason:
@@ -585,11 +592,145 @@ def replay_batches(ledger, out, work):
     return specs
 
 
+def replay_increment(ledger, work, out):
+    batches = {}
+    for name, tool, pr, merge, module, profile, schema in (
+        ("batch_d", "sqlite-getters-batch-d", 6444, "98094786a498ebed98cc122db4684b214167dd64",
+         "Silmaril.X86.SqliteGetters.Stock35401.Thms", "matrix-3.54.1", "sqlite-getters-batch-d/v1"),
+        ("diagnostic_predicates", "sqlite-diagnostic-predicates", 6456, "116668122f903cb8e25f7b85b2a39a812064e518",
+         "DiagnosticPredicateResults", "diagnostic", 1),
+        ("batch_e", "sqlite-getters-batch-e", 6469, "cd9ac733c1ffa8b57eab235bf4b1652c85aa01fa",
+         "Silmaril.X86.SqliteGetters.Guarded.Stock35401.Thms", "matrix-3.54.1", "sqlite-getters-batch-e/v1"),
+    ):
+        output = out / tool
+        python(TOOLS / tool / "replay.py", work, output)
+        checked = output / "checked-records.json"
+        if name == "diagnostic_predicates":
+            # Its standalone driver checks the entire re-extracted manifest
+            # against records.json and replays the proofs before returning.
+            write(checked, read(TOOLS / tool / "records.json"))
+        report = read(checked)
+        require(report["schema"] == schema and set(report["profiles"]) == {profile + "-gcc", profile + "-clang"},
+                f"{tool}: unexpected checked manifest")
+        batch = {
+            "pr": pr, "merge": merge, "kind": "final-elf", "module": module,
+            "contract_guide": f"tools/{tool}/README.md",
+            "checked_records": str(checked.relative_to(out.parent)),
+            "checked_records_sha256": digest(checked.read_bytes()),
+        }
+        rows = report.get("rows")
+        if name == "diagnostic_predicates":
+            rows = [dict(row, symbol=symbol, profile=tag, **report["pairs"][symbol])
+                    for tag, record in report["profiles"].items() for symbol, row in record["rows"].items()]
+            batch["open_candidates"] = {tag: record["deferred"] for tag, record in report["profiles"].items()}
+            source = TOOLS / tool / "source.json"
+            batch["checked_source_profile"] = {"path": str(source.relative_to(ROOT)),
+                                               "sha256": digest(source.read_bytes())}
+        converted = []
+        for receipt in rows:
+            tag, symbol, extent = (receipt[key] for key in ("profile", "symbol", "extent"))
+            row = batch_row(ledger, output / "disassembly.bin", tag, symbol, extent, receipt["bodyHex"])
+            require(row["body_sha256"] == receipt["bodySha256"], f"{tag}/{symbol}: body hash mismatch")
+            if "abi" in receipt:
+                require((receipt["abi"], receipt["entryOffset"]) == ("sysv64", 0),
+                        f"{tag}/{symbol}: unexpected entry convention")
+            if "stream" in receipt:
+                require(row["normalized"] == [op.replace(" -> instruction ", " instruction ")
+                                               for op in receipt["stream"]],
+                        f"{tag}/{symbol}: diagnostic stream mismatch")
+            details = {key: receipt[key] for key in (
+                "reads", "fieldReadBound", "plan", "spec", "query", "pairedTheorem",
+                "syntax", "validation", "maxRetirements", "source", "sharedResultTheorem",
+            ) if key in receipt}
+            converted.append(dict(row, status="accepted", theorem=receipt["theorem"], **details))
+        (output / "disassembly.bin").unlink()
+        batch["rows"] = converted
+        batch["compiler_pairs"] = increment_pairs(name, converted, profile)
+        batch.update(
+            distinct_names=len(batch["compiler_pairs"]),
+            new_exact_symbol_entries=len(converted),
+            byte_distinct_bodies=len({row["body_sha256"] for row in converted}),
+            meaningful_stream_differences=sum(pair["meaningful_stream_difference"]
+                                              for pair in batch["compiler_pairs"]),
+        )
+        batches[name] = batch
+    require([(b["distinct_names"], b["new_exact_symbol_entries"], b["meaningful_stream_differences"])
+             for b in batches.values()] == [(7, 14, 0), (2, 4, 2), (7, 14, 6)],
+            "unexpected increment counts")
+    return batches
+
+
+def increment_pairs(name, rows, profile):
+    by_symbol = defaultdict(list)
+    for row in rows:
+        by_symbol[row["symbol"]].append(row)
+    pairs = []
+    for symbol, entries in sorted(by_symbol.items()):
+        require(len(entries) == 2 and {r["profile"] for r in entries} == {profile + "-gcc", profile + "-clang"},
+                f"{symbol}: incomplete compiler pair")
+        byte_distinct = len({r["body_sha256"] for r in entries}) == 2
+        different = entries[0]["normalized"] != entries[1]["normalized"]
+        require(byte_distinct == different, f"{symbol}: unexpected padding or displacement difference")
+        report = {"symbol": symbol, "byte_distinct": byte_distinct, "meaningful_stream_difference": different,
+                  "reuse_credit": False}
+        if name == "diagnostic_predicates":
+            theorem = entries[0]["sharedResultTheorem"]
+            require(different and theorem == entries[1]["sharedResultTheorem"],
+                    f"{symbol}: missing shared downstream theorem on differing streams")
+            report.update(reuse_credit=True, downstream_theorem=theorem)
+        elif name == "batch_e":
+            theorem = entries[0]["pairedTheorem"]
+            require(theorem == entries[1]["pairedTheorem"], f"{symbol}: mismatched paired theorem")
+            # The paired theorem consumes two Correct proofs whose results are
+            # already established by compiler-indexed executions.
+            report["agreement_after_correctness"] = theorem
+        pairs.append(report)
+    return pairs
+
+
+def promote(ledger, batches, keys):
+    for key in keys:
+        batch = batches[key]
+        for row in batch["rows"]:
+            profile, symbol, extent = (row[k] for k in ("profile", "symbol", "extent"))
+            identity = profile, symbol, extent["symbolIndex"]
+            require(ledger.profiles[profile]["kind"] == "shared"
+                    and ledger.rows.get(identity, {}).get("status") != "accepted",
+                    f"{profile}/{symbol}: overlapping linked coverage")
+            expected = (extent["symbolIndex"], extent["address"], extent["fileOffset"], extent["size"],
+                        row["body_sha256"])
+            actual = ledger.row(profile, symbol, key, evidence(key, batch["module"], row["theorem"]),
+                                expected=expected, normalized=row["normalized"])
+            require(actual["extent"] == extent, f"{profile}/{symbol}: linked extent mismatch")
+
+
+def linked_entries(result):
+    rows = [row for row in result["rows"] if row["status"] == "accepted"
+            and result["profiles"][row["profile"]]["kind"] == "shared"]
+    keys = {tuple(row["extent"][k] for k in ("sha256", "symbolTable", "symbolIndex")) for row in rows}
+    require(len(keys) == len(rows), "duplicate linked artifact/table/symbol identity")
+    return keys
+
+
+def reuse_pairs(first, increment):
+    batch_b = first["batches"]["batch_b"]
+    batch_b_proofs = {row["symbol"]: row["downstream_theorem"] for row in batch_b["rows"]}
+    reuse = [{"symbol": first["comparisons"][0]["symbol"], "theorem": first["comparisons"][0]["theorem"]},
+             {"symbol": first["batches"]["canonical"]["reuse"]["symbol"],
+              "theorem": first["batches"]["canonical"]["common_spec_theorem"]}]
+    reuse.extend({"symbol": symbol, "theorem": theorem} for symbol, theorem in sorted(batch_b_proofs.items()))
+    require(len(reuse) == 5, "first milestone reuse changed")
+    reuse.extend({"symbol": pair["symbol"], "theorem": pair["downstream_theorem"]}
+                 for pair in increment["diagnostic_predicates"]["compiler_pairs"] if pair["reuse_credit"])
+    return reuse
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--matrix", type=Path, required=True, help="directory for new or existing pinned matrix builds")
     parser.add_argument("--reuse-builds", action="store_true")
     parser.add_argument("--legacy-clang", type=Path, required=True, help="the pinned pre-matrix Clang ELF")
+    parser.add_argument("--first-milestone", action="store_true", help="stop after replaying frozen #6473")
     parser.add_argument("--out", type=Path, required=True, help="new directory for ledger and replay evidence")
     args = parser.parse_args()
     config = read(HERE / "baseline.json")
@@ -632,9 +773,44 @@ def main():
     require(result["baseline_lock"] == expected, "baseline counts or dependent windows changed")
     result["negative_checks"] = changed_inputs(ledger, out, work, fixture)
     result["batches"] = replay_batches(ledger, out / "batches", work)
-    write(out / "ledger.json", result)
+    milestone = read(HERE / "first-milestone.json")
+    checkpoint = report_bytes(result)
+    require(digest(checkpoint) == milestone["ledger_sha256"],
+            "replayed first milestone differs from the #6473 hosted ledger")
+    (out / "first-milestone.json").write_bytes(checkpoint)
+    if args.first_milestone:
+        (out / "disassembly.bin").unlink()
+        return
+
+    # Keep the original report (including census outcomes) intact while
+    # building the unified coverage from independently replayed batch rows.
+    ledger.rows = deepcopy(ledger.rows)
+    promote(ledger, result["batches"], ("batch_a", "batch_b", "batch_c"))
+    first = ledger.result()
+    old_entries = linked_entries(first)
+    old_names = set(first["totals"]["final_elf"]["name_list"])
+    require((len(old_names), len(old_entries)) == (52, 347), "first milestone coverage changed")
+    additions = replay_increment(ledger, work, out / "batches")
+    promote(ledger, additions, additions)
+    combined = ledger.result()
+    new_entries = linked_entries(combined)
+    new_names = set(combined["totals"]["final_elf"]["name_list"])
+    require(old_names < new_names and old_entries < new_entries
+            and (len(new_names - old_names), len(new_entries - old_entries)) == (16, 32),
+            "increment overlaps first milestone or has unexpected coverage")
+    combined.update(
+        schema=2,
+        revision=capture("git", "rev-parse", "HEAD").strip(),
+        first_milestone={**milestone, "totals": first["totals"]},
+        baseline_lock=result["baseline_lock"],
+        negative_checks=result["negative_checks"],
+        comparisons=result["comparisons"],
+        batches={**result["batches"], **additions},
+        distinct_stream_reuse=reuse_pairs(result, additions),
+    )
     (out / "disassembly.bin").unlink()
-    print(json.dumps(result["totals"], indent=2))
+    write(out / "ledger.json", combined)
+    print(json.dumps(combined["totals"], indent=2))
 
 
 if __name__ == "__main__":
