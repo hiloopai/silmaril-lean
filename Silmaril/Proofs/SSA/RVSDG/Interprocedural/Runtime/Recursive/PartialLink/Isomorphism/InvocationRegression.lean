@@ -4,10 +4,13 @@ import Silmaril.SSA.RVSDG.Interprocedural.Runtime.Recursive.PartialLink.Isomorph
 import Silmaril.SSA.RVSDG.Interprocedural.Runtime.Recursive.PartialLink.Invocation.Thms
 import Silmaril.SSA.RVSDG.Interprocedural.Runtime.Recursive.Continuation.Partial.Feedback.Thms
 import Silmaril.SSA.RVSDG.Interprocedural.Isomorphism.Thms
+import Silmaril.SSA.RVSDG.NestedTheta.Isomorphism.Terms.Thms
 import Silmaril.SSA.RVSDG.NestedTheta.Isomorphism.Thms
 import Silmaril.SSA.RVSDG.Thms
 
 namespace Silmaril.SSA.RVSDG.Interprocedural.Runtime.Recursive.PartialLink.Isomorphism.Invocation.Tests
+
+open NestedTheta.Term (isomorphic_toGraph_iff)
 
 open Continuation.Partial
 open Continuation.Descent (Pending)
@@ -150,7 +153,7 @@ private theorem ordered : Ordered Op (renameVertex positions) [num] [fn.port]
     left.toGraph.toTerm.region right.toGraph.toTerm.region := by
   rw [OmegaTerm.toTerm_toGraph, OmegaTerm.toTerm_toGraph]
   exact .emptyRight (.bind rfl (.delta ⟨rfl, rfl⟩ seedTerm) (.emptyLeft
-    (.bind rfl (.lambda ⟨⟨rfl, rfl⟩, .refl _⟩) (.ret _ _))))
+    (.bind rfl (.lambda ⟨⟨rfl, rfl⟩, (isomorphic_toGraph_iff _ _).mp (.refl _)⟩) (.ret _ _))))
 
 private def globalAt (vertex : Nat) : machine.Val global := .global 73 vertex (.data (8 : Nat))
 

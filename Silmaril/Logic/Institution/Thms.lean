@@ -7,6 +7,7 @@ public import Silmaril.Logic.Institution.Colimits
 public import Silmaril.Logic.Institution.Faithful
 public import Silmaril.Logic.Institution.Theoroidal
 public import Silmaril.Logic.Institution.Theory
+public import Silmaril.Logic.Institution.Specification.Thms
 public import Silmaril.Logic.Institution.Examples.Comorphisms
 public import Silmaril.Logic.Institution.Examples.Sanity
 public import Silmaril.Logic.Institution.Examples.UnsortedToFOL

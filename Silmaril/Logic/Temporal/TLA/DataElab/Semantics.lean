@@ -55,6 +55,7 @@ inductive BinderMap where
 
 /-- The additional denotations required for the collection fragment. -/
 structure CollectionOperations (V : Type u) extends DataOperations V where
+  setUnion : V → V → V
   function : V → (V → V) → V
   record : List (String × V) → V
   functionSet : V → V → V
@@ -129,6 +130,10 @@ theorem holds_ofProp (B : Booleans V) (p : Prop) : B.holds (B.ofProp p) ↔ p :=
   classical
   by_cases p <;> simp_all [ofProp, B.holds_true, B.not_holds_false]
 
+theorem isBoolean_ofProp (B : Booleans V) (p : Prop) : B.IsBoolean (B.ofProp p) := by
+  classical
+  by_cases h : p <;> simp [IsBoolean, ofProp, h]
+
 end Booleans
 
 /-- Rigid constants use the same assignment at every state. The flexible
@@ -169,6 +174,7 @@ inductive Term (signature : ExternalSignature) (fragment : Fragment := .core) wh
   | junction (kind : Surface.Junction) (args : List (Term signature fragment))
   | ite (condition yes no : Term signature fragment)
   | enum (items : List (Term signature fragment))
+  | setUnion (enabled : fragment = .collections) (left right : Term signature fragment)
   | filter (slot : Nat) (bound body : Term signature fragment)
   | image (slot : Nat) (bound body : Term signature fragment)
   | quant (kind : Surface.Quantifier) (slot : Nat) (bound : Option (Term signature fragment))
@@ -220,7 +226,7 @@ def Term.checkScope (term : Term signature fragment) (scope : WitnessScope) : Bo
   | .rigid _ | .flexible _ | .numeral _ | .boolean _ | .booleanSet | .string .. => true
   | .witness slot => scope.allowFreeOrdinary || scope.ordinary.contains slot
   | .oldValue _ slot => scope.oldValues.contains slot
-  | .eq _ l r | .mem _ l r | .logic _ l r | .functionSet _ _ l r | .index _ l r =>
+  | .eq _ l r | .mem _ l r | .logic _ l r | .setUnion _ l r | .functionSet _ _ l r | .index _ l r =>
     l.checkScope scope && r.checkScope scope
   | .not arg | .graphDomain _ arg => arg.checkScope scope
   | .prime _ arg => arg.checkScope { scope with oldValues := [] }
@@ -312,7 +318,7 @@ def Term.firstPrime (term : Term signature fragment) : Option Site :=
   | .prime site _ => some site
   | .rigid _ | .flexible _ | .witness _ | .numeral _ | .boolean _ | .booleanSet
   | .oldValue .. | .string .. => none
-  | .eq _ l r | .mem _ l r | .logic _ l r | .functionSet _ _ l r | .index _ l r =>
+  | .eq _ l r | .mem _ l r | .logic _ l r | .setUnion _ l r | .functionSet _ _ l r | .index _ l r =>
     l.firstPrime.or r.firstPrime
   | .not arg | .graphDomain _ arg => arg.firstPrime
   | .ite c y n => c.firstPrime.or (y.firstPrime.or n.firstPrime)
@@ -528,6 +534,9 @@ noncomputable def Term.eval (ops : Operations V fragment) (B : Booleans V)
   | .function enabled _ _ slot bound body =>
     (Operations.collection ops enabled).function (eval ops B external valuation bound witnesses target)
       (fun x => eval ops B external valuation body (withWitness witnesses slot x) target)
+  | .setUnion enabled l r =>
+    (Operations.collection ops enabled).setUnion (eval ops B external valuation l witnesses target)
+      (eval ops B external valuation r witnesses target)
   | .functionSet enabled _ domain range =>
     (Operations.collection ops enabled).functionSet (eval ops B external valuation domain witnesses target)
       (eval ops B external valuation range witnesses target)

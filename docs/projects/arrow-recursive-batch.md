@@ -94,3 +94,46 @@ python3 scripts/arrow-recursive-placement-oracle/check.py
 
 [Placement fixture pins](../../scripts/arrow-recursive-placement-oracle/fixtures.json) ·
 [Schema writer fixture pins](../../scripts/arrow-recursive-schema-writer-oracle/fixtures.json)
+
+## Mixed signed and Boolean batch reads
+
+`Arrow.RecursiveSchema.Batch.Rows.readFirstFor LogicalKind` admits a V5
+Schema with BOOLEAN, signed INT32 and INT64, Struct and List. It reads the
+first original RecordBatch and yields typed logical rows and a checked
+frame. For another batch, use `Batch.readFrame` with the returned
+declaration and original next cursor, then `Batch.Rows.decode`.
+
+The same preorder walk checks every original FieldNode and Buffer,
+including the Boolean leaf's validity and value descriptors. The
+Boolean value descriptor has exactly `(length + 7) / 8` bytes, with
+one LSB-first bit per physical slot. Validity is checked independently
+against the declared null count. Ancestor visibility determines which
+slots contribute to logical rows. A visible valid false value yields
+`some (.boolean false)`, and a visible invalid slot yields null.
+A zero-row Boolean column has a zero-byte value descriptor.
+
+`Rows.readFirstFor_wire` and `Rows.decode_wire` bind the typed logical
+rows to the original physical columns, including all List windows and
+nested Struct positions. `First.wire` and `Frame.wire` retain the checked
+schema, envelope, exact descriptor vectors and slot bound.
+`Semantics.ObservationWire.packed_boolean_at` identifies the original
+absolute carrier bit of a checked Boolean slot. The original signed
+entry points still admit the signed wire declaration. Mixed support
+covers uncompressed schema and batch reads, with record iteration and
+EOS checked by the caller.
+
+The pinned oracle compares genuine PyArrow metadata, node words, buffer
+regions, packed bits and typed rows. The populated carrier includes
+Boolean spans longer than one byte, true and false beside null, signed
+extrema, nullable Structs and null and empty Lists. It is followed by
+an explicit zero-row batch. Typed controls exercise Boolean descriptor
+extents, node length, null count, the slot limit, schema-only EOS and
+the original signed admission. The edited later null count leaves the
+original first frame intact.
+[Fixture pins](../../scripts/arrow-recursive-boolean-batch-oracle/fixtures.json)
+
+~~~sh
+lake build --wfail +Silmaril.Formats.Arrow.RecursiveSchema.Batch.Rows.Thms
+lake env lean -DautoImplicit=false -DwarningAsError=true scripts/arrow-recursive-boolean-batch-oracle/Axioms.lean
+python3 scripts/arrow-recursive-boolean-batch-oracle/check.py
+~~~

@@ -51,12 +51,12 @@ def Policy.booleans (policy : Policy.{u}) : Booleans Value.{u} where
   invalid := policy.invalidBoolean
 
 inductive NumericPrimitive where
-  | interval | add | sub | modulo | le | lt | naturals | integers
+  | interval | add | sub | modulo | le | lt | gt | naturals | integers
   deriving DecidableEq, Repr
 
 def NumericPrimitive.arity : NumericPrimitive → Nat
   | .naturals | .integers => 0
-  | .interval | .add | .sub | .modulo | .le | .lt => 2
+  | .interval | .add | .sub | .modulo | .le | .lt | .gt => 2
 
 /-- The caller selects the admitted declarations by resolved identity. -/
 def numericSignature (table : BindingId → Option NumericPrimitive) : ExternalSignature :=
@@ -102,6 +102,8 @@ noncomputable def Policy.primitive (policy : Policy.{u}) :
       (fun a b result => result = Value.ofProp (a ≤ b)) (Value.le_integer policy.numeric)
   | .lt => integerBinary (Value.lt policy.numeric)
       (fun a b result => result.isTrue ↔ a < b) (Value.lt_integer policy.numeric)
+  | .gt => integerBinary (fun x y => Value.lt policy.numeric y x)
+      (fun a b result => result.isTrue ↔ b < a) (fun a b => Value.lt_integer policy.numeric b a)
   | .naturals => constant (Value.set SetData.naturals)
   | .integers => constant (Value.set SetData.integers)
 

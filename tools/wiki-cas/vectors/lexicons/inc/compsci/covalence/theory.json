@@ -1,0 +1,41 @@
+{
+  "lexicon": 1,
+  "id": "inc.compsci.covalence.theory",
+  "defs": {
+    "main": {
+      "type": "object",
+      "description": "A finite HOL theory: link-free axiom terms.",
+      "required": [
+        "axioms"
+      ],
+      "properties": {
+        "axioms": {
+          "type": "array",
+          "items": {
+            "type": "union",
+            "closed": true,
+            "refs": [
+              "inc.compsci.covalence.term#bvar",
+              "inc.compsci.covalence.term#fvar",
+              "inc.compsci.covalence.term#const",
+              "inc.compsci.covalence.term#app",
+              "inc.compsci.covalence.term#lam",
+              "inc.compsci.covalence.term#ref",
+              "inc.compsci.covalence.term#true",
+              "inc.compsci.covalence.term#false",
+              "inc.compsci.covalence.term#not",
+              "inc.compsci.covalence.term#imp",
+              "inc.compsci.covalence.term#and",
+              "inc.compsci.covalence.term#or"
+            ]
+          }
+        },
+        "meta": {
+          "type": "ref",
+          "ref": "inc.compsci.covalence.defs#metadata",
+          "description": "Semantically neutral metadata; never affects meaning."
+        }
+      }
+    }
+  }
+}

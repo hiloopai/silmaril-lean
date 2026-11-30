@@ -85,6 +85,11 @@ def check_record(pa, schema, record, logical_columns):
                 offsets.append(len(children))
             add(b"".join(struct.pack("<i", offset) for offset in offsets))
             walk(kind.value_field, children)
+        elif pa.types.is_boolean(kind):
+            payload = bytearray((len(values) + 7) // 8)
+            for index, value in enumerate(values):
+                payload[index // 8] |= int(value is True) << (index % 8)
+            add(payload)
         else:
             require(kind in (pa.int32(), pa.int64()), "unexpected type")
             code = "<i" if kind.bit_width == 32 else "<q"

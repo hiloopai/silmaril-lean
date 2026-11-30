@@ -68,7 +68,7 @@ def inspect(wire, field, groups, expected_tags, codecs=BASE_CODECS):
         assert leaf[1] == (TType.I32, 2) and leaf[3] == (TType.I32, int(field.nullable))
         annotation = leaf[10][1][8][1]
         assert annotation[1] == (TType.BOOL, field.type.tz == "UTC")
-        assert annotation[2][1] == {{"us": 2, "ns": 3}[field.type.unit]: (TType.STRUCT, {})}
+        assert annotation[2][1] == {{"ms": 1, "us": 2, "ns": 3}[field.type.unit]: (TType.STRUCT, {})}
         codec = column[4][1]
         assert codec in codecs and column[1][1] == 2 and column[5][1] == len(expected)
         assert THRIFT["list_field"](column, 3) == [b"ticks"] and not (set(column) & {10, 11})

@@ -1,0 +1,10 @@
+c8dac2fde85cb3ae79513dc425bb759258a3d5278bbdc29ff68450b45e81bcb9  lean-toolchain
+7554e4c1231c29e7a8b3d49c039b4ff8e567a27930604092c5c9876f9d4ce530  lake-manifest.json
+683cc02f69f6a72874671907850448f558c57c3047a2b1d27301789a1fed6fa0  examples/compiles-to/compact-layout-scalar/field-cast.c
+aad3f13d03eccdbd1b1810a7b9a6a22bcbe5a938801c61774b7c3671d5ef13f1  examples/compiles-to/compact-layout-scalar/field-cast.ail.sexp
+e2807438f28cb3a2f7df8b3301d3ca6abd3381de03c02cd3f28f8d4dedff8ffa  examples/compiles-to/compact-layout-scalar/field-cast.core.sexp
+67f63ec69fd6990c63475677ce6349db7a83264296b226b772962ff9b32fa4a7  examples/compiles-to/compact-layout-scalar/field-cast.layout.sexp
+9947abd068c2e17650796ce0040892fe9447d229fa6e5653f38771e9cf617c25  examples/compiles-to/compact-layout-scalar/field-cast.origins.sexp
+9879f317d66fd917fb4ca3e2d0e06c30fbffa875d8169587c1502d4ed9ea0952  examples/compiles-to/compact-layout-scalar/field-cast.scalar.sexp
+1601b56fc82549a0a28ba2362e1b4c5a87a7d6358282d9dd8d867aa55df279ca  examples/compiles-to/compact-layout-scalar/results.tsv
+2cfcf98569ac545a6f422fd3f325893e3ce3d9181794d2d6cc6912cb8d442352  examples/compiles-to/compact-layout-scalar/explorer.json

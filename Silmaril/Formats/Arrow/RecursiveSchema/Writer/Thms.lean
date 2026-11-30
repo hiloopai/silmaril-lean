@@ -11,12 +11,12 @@ namespace Silmaril.Formats.Arrow.RecursiveSchema.Writer
 theorem Wire.fieldHeader_extent (name : Option String) (nullable : Bool)
     (kind : RecursiveSchema.Wire.Kind) (children : Nat) :
     (Wire.fieldHeader name nullable kind children).len = 68 :=
-  Proofs.Formats.Arrow.RecursiveSchema.Writer.header_extent name nullable kind children
+  Proofs.Formats.Arrow.RecursiveSchema.Writer.header_extent name nullable (.wire kind) children
 
 theorem Wire.fieldPrefix_extent (name : Option String) (nullable : Bool)
     (kind : RecursiveSchema.Wire.Kind) (children : List KBytes) :
     (Wire.fieldPrefix name nullable kind children).len = Wire.fieldPrefixSize name children.length :=
-  Proofs.Formats.Arrow.RecursiveSchema.Writer.prefix_extent name nullable kind children
+  Proofs.Formats.Arrow.RecursiveSchema.Writer.prefix_extent name nullable (.wire kind) children
 
 theorem Wire.metadata_extent (schema : Schema) :
     (Wire.metadata schema).len = Wire.metadataSize schema :=
@@ -63,6 +63,26 @@ theorem serializeFrame_extent {limits : Limits} {schema : Schema} {bytes : KByte
       budget.bytes ≤ limits.ipc.metadataBytes ∧
       bytes = StreamWriter.envelopeBytes budget.bytes ++ Wire.metadata schema :=
   Proofs.Formats.Arrow.RecursiveSchema.Writer.serializeFrame_extent written
+
+theorem equalSchemaFor_exact {K : Type} [DecidableEq K] {depth : Nat} {left right : Schema K}
+    (same : equalFields (equalFieldFor depth) left.fields right.fields = true) : left = right :=
+  Proofs.Formats.Arrow.RecursiveSchema.Writer.equalSchema_exact same
+
+theorem serializeFrameFor_extent {K : Type} [IpcKind K] {limits : Limits} {schema : Schema K}
+    {bytes : KBytes} (written : serializeFrameFor limits schema = .ok bytes) :
+    ∃ budget, planFor limits schema = .ok budget ∧
+      budget.bytes = (Wire.metadataFor schema).len ∧ budget.bytes < 2^31 ∧
+      budget.bytes ≤ limits.ipc.metadataBytes ∧
+      bytes = StreamWriter.envelopeBytes budget.bytes ++ Wire.metadataFor schema :=
+  Proofs.Formats.Arrow.RecursiveSchema.Writer.serializeFrame_extent written
+
+theorem serializeFrameWith_extent {K : Type} {select : K → Binary.Kind}
+    {limits : Limits} {schema : Schema K} {bytes : KBytes} (written : serializeFrameWith select limits schema = .ok bytes) :
+    ∃ budget, planWith select limits schema = .ok budget ∧
+      budget.bytes = (Wire.metadataWith select schema).len ∧ budget.bytes < 2^31 ∧
+      budget.bytes ≤ limits.ipc.metadataBytes ∧
+      bytes = StreamWriter.envelopeBytes budget.bytes ++ Wire.metadataWith select schema :=
+  Proofs.Formats.Arrow.RecursiveSchema.Writer.serializeFrame_extent_with written
 
 /-- Successful emission certifies exact readback of the original schema,
 zero RecordBatches and the native modern EOS at the end of the carrier. -/

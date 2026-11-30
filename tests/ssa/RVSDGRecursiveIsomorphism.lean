@@ -152,6 +152,7 @@ private def right : OmegaTerm Op [word] exports sigsR :=
 
 private theorem deltaIso (rename : Nat → Nat) (n : Nat) {past past' : List (Ports T)} :
     (delta (past := past) n).Renumbered rename (delta (past := past') n) := by
+  apply (DeltaTerm.renumbered_toGraph_iff _ _ _).1
   refine ⟨⟨rfl, rfl⟩, .intro rfl rfl (Equiv.refl _) ?_ ?_ rfl ?_⟩
   · exact Fin.cases rfl (fun i => i.elim0)
   · exact Fin.cases rfl (fun i => i.elim0)
@@ -177,6 +178,7 @@ private theorem bodyIso : NestedTheta.Graph.Isomorphic (Instruction Op) bodyL.to
 private theorem groupsIso :
     (group (past := [[address]]) (.output (0 : Fin 1) .head) bodyL).Renumbered (renameVertex rotate)
       (group (past := [[address], [address]]) (.output (1 : Fin 2) .head) bodyR) :=
+  (PhiTerm.renumbered_toGraph_iff _ _ _).1 <|
   ⟨⟨rfl, rfl⟩, Fin.cases ⟨⟨rfl, rfl⟩, bodyIso⟩ (Fin.cases ⟨⟨rfl, rfl⟩, bodyIso⟩ (fun i => i.elim0))⟩
 
 private theorem termsIso : left.RenumberedBy right rotate :=

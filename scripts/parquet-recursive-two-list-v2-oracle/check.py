@@ -57,13 +57,16 @@ private structure ExpectedPage""" + CHUNK_CHECKS.replace(
 )
 
 
-def inspect(wire, nullable, width, groups, *, codec=0, expand=None):
+def inspect(wire, nullable, width, groups, *, codecs=None, expand=None):
     """Read the original Compact headers, counted levels, and exact signed suffix."""
     parquet = pq.ParquetFile(pa.BufferReader(wire), page_checksum_verification=True)
     assert parquet.schema_arrow.equals(schema_for(nullable, width))
     assert parquet.num_row_groups == len(groups)
+    codecs = [0] * len(groups) if codecs is None else codecs
+    assert len(codecs) == len(groups)
     outer, inner, maximum = thresholds(nullable)
     for (group, column), metadata, start, stop in V2["columns"](wire):
+        codec = codecs[group]
         assert column == 0 and metadata[4][1] == codec and metadata[9][1] == start
         assert [name.decode() for name in metadata[3][1][1]] == PATH
         assert parquet.read_row_group(group).column(0).to_pylist() == groups[group]
@@ -89,7 +92,7 @@ def inspect(wire, nullable, width, groups, *, codec=0, expand=None):
                 flag = info.get(7, (TType.BOOL, True))[1]
                 extent = header[2][1] - rl - dl
                 if codec != 0 and flag:
-                    suffix = expand(suffix, extent)
+                    suffix = expand(codec, suffix, extent)
                 assert len(suffix) == extent
                 assert not reps or reps[0] == 0
                 assert reps.count(0) == row_count and len(defs) - defs.count(maximum) == nulls
@@ -100,7 +103,7 @@ def inspect(wire, nullable, width, groups, *, codec=0, expand=None):
                 info = header[5][1]
                 count = info[1][1]
                 assert [info[i][1] for i in (2, 3, 4)] == [0, 3, 3]
-                decoded = expand(body, header[2][1]) if codec != 0 else body
+                decoded = expand(codec, body, header[2][1]) if codec != 0 else body
                 assert len(decoded) == header[2][1]
                 reps, rest = CHUNK["CHUNK"]["level_section"](decoded, 2, count)
                 defs, suffix = CHUNK["CHUNK"]["level_section"](rest, maximum, count)
@@ -124,7 +127,7 @@ def inspect(wire, nullable, width, groups, *, codec=0, expand=None):
         yield group, start, stop, cursor, pages
 
 
-def checked_page_term(page, nullable, width):
+def checked_page_term(page, nullable, width, encoding=0):
     original, data_v2 = page
     expected = page_term(original, nullable, width)
     v2 = "none"
@@ -132,16 +135,17 @@ def checked_page_term(page, nullable, width):
         count, nulls, rows, dl, rl, compressed = data_v2
         _, payload, end, *_ = original
         rep_end, def_end = payload + rl, payload + rl + dl
-        v2 = (f"some (⟨{count}, {nulls}, {rows}, 0, {dl}, {rl}, {str(compressed).lower()}⟩, "
+        v2 = (f"some (⟨{count}, {nulls}, {rows}, {encoding}, {dl}, {rl}, {str(compressed).lower()}⟩, "
               f"⟨⟨{payload}, {rep_end}⟩, ⟨{rep_end}, {def_end}⟩, ⟨{def_end}, {end}⟩⟩)")
     return f"{expected[:-1]}, {v2}⟩"
 
 
-def v2_frame(template, trace, *, flag=False, mutation=None, extra_rep=b"", extra_word=b"", crc=True):
+def v2_frame(template, trace, *, width=32, flag=False, mutation=None, extra_rep=b"", extra_word=b"", crc=True):
     header, _ = header_body(template)
     reps = b"".join(bytes([2, rep]) for rep, _, _ in trace) + extra_rep
     defs = b"".join(bytes([2, definition]) for _, definition, _ in trace)
-    words = b"".join(struct.pack("<i", word) for _, _, word in trace if word is not None) + extra_word
+    fmt = "<i" if width == 32 else "<q"
+    words = b"".join(struct.pack(fmt, word) for _, _, word in trace if word is not None) + extra_word
     values = [len(trace), sum(word is None for _, _, word in trace), sum(rep == 0 for rep, _, _ in trace),
               0, len(defs), len(reps)]
     info = {field: (TType.I32, value) for field, value in enumerate(values, 1)}

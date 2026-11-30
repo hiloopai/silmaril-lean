@@ -86,6 +86,13 @@ theorem admitV2Page_wire {codec : ColumnCodec} {frame : Page.Frame} {remaining :
       (codec.v2 info = 0 → frame.value.uncompressedSize = frame.value.compressedSize) :=
   Proofs.Formats.Parquet.RecursiveSchema.Repeated.Chunk.admitV2Page_wire read
 
+theorem checkV2Counts_wire {α ε : Type} {info : Page.DataV2} {reps : List Nat}
+    {slot : Nat} {report : PageCause → ε} {absent : α → Nat} {decode : Unit → Except ε α} {decoded : α}
+    (accepted : checkV2Counts info reps slot report absent decode = .ok decoded) :
+    reps.head?.getD 0 = 0 ∧ reps.count 0 = info.numRows ∧ absent decoded = info.numNulls ∧
+      decode () = .ok decoded :=
+  Proofs.Formats.Parquet.RecursiveSchema.Repeated.Chunk.checkV2Counts_wire accepted
+
 theorem readV2SectionsWith_wire {limits : RecursiveSchema.Chunk.Limits}
     {maxRepetition maxDefinition : Nat} {source : Bytes}
     {frame : Page.Frame} {info : Page.DataV2} {sections : V2Sections}
@@ -165,6 +172,19 @@ theorem PrefixWire.matchesBinding {schemaLimits : Snapshot.Limits} {snapshot : S
 
 /-- The ordered entries come from exact signed words in the original
 checksum-checked dictionary frame. -/
+theorem readDictionaryWith_wire {limits : Limits} {kind : RecursiveSchema.Kind} {source : Bytes}
+    {frame : Page.Frame} {dictionary : Dictionary} {codec : DictionaryCodec}
+    (read : readDictionaryWith limits kind source frame codec = .ok dictionary) :
+    dictionary.frame = frame ∧ dictionary.codec = codec ∧ DictionaryContentsWire limits kind source dictionary :=
+  Proofs.Formats.Parquet.RecursiveSchema.Repeated.Chunk.readDictionaryWith_wire read
+
+theorem readFramedDictionary_wire {limits : Limits} {kind : RecursiveSchema.Kind}
+    {source : Bytes} {span : Footer.Span} {metadata : Footer.ColumnMetadata} {frames rest : List Page.Frame}
+    {codec : DictionaryCodec} {table : Dictionary}
+    (read : readFramedDictionary limits kind source span metadata frames codec = .ok (table, rest)) :
+    FramedDictionaryWire limits kind source span metadata frames codec table rest :=
+  Proofs.Formats.Parquet.RecursiveSchema.Repeated.Chunk.readFramedDictionary_wire read
+
 theorem readDictionary_wire {limits : Limits} {leaf : Leaf} {source : Bytes}
     {frame : Page.Frame} {dictionary : Dictionary} {codec : DictionaryCodec}
     (read : readDictionary limits leaf source frame codec = .ok dictionary) :

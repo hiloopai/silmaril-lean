@@ -10,8 +10,8 @@ namespace Silmaril.Proofs.Formats.Arrow.RecursiveSchema
 open Silmaril.Formats.Arrow (EnvelopeWire readEnvelope readEnvelope_iff metadata_exact)
 open Silmaril.Formats.Arrow.RecursiveSchema
 
-private theorem readFieldsAt_wire {bytes : KBytes} {depth : Nat}
-    {readField : Nat → Nat → Except Error (Field × Nat)}
+private theorem readFieldsAt_wire {K : Type} [SchemaKind K] {bytes : KBytes} {depth : Nat}
+    {readField : Nat → Nat → Except Error (Field K × Nat)}
     (fieldLaw : ∀ {position supplied field remaining},
       readField position supplied = .ok (field, remaining) →
       ∃ used, FieldWire bytes depth position field used ∧ remaining + used = supplied)
@@ -44,25 +44,26 @@ private theorem readFieldsAt_wire {bytes : KBytes} {depth : Nat}
           obtain ⟨usedTail, tailWire, tailBudget⟩ := ih rest
           exact ⟨usedHead + usedTail, .cons offset headWire tailWire, by omega⟩
 
-private theorem readFieldAt_wire {bytes : KBytes} {depth position supplied field remaining}
-    (accepted : readFieldAt bytes depth position supplied = .ok (field, remaining)) :
+private theorem readFieldAt_wire {K : Type} [SchemaKind K] {bytes : KBytes} {field : Field K}
+    {depth position supplied remaining}
+    (accepted : readFieldAtFor bytes depth position supplied = .ok (field, remaining)) :
     ∃ used, FieldWire bytes depth position field used ∧ remaining + used = supplied := by
   induction depth generalizing position supplied field remaining with
-  | zero => simp [readFieldAt] at accepted
+  | zero => simp [readFieldAtFor] at accepted
   | succ depth ih =>
     cases supplied with
-    | zero => simp [readFieldAt] at accepted
+    | zero => simp [readFieldAtFor] at accepted
     | succ supplied =>
-      simp only [readFieldAt, bind, Except.bind] at accepted
-      cases headerRead : Wire.fieldHeader bytes position with
+      simp only [readFieldAtFor, bind, Except.bind] at accepted
+      cases headerRead : SchemaKind.header (K := K) bytes position with
       | error cause => simp [Except.mapError, headerRead] at accepted
       | ok header =>
         simp only [Except.mapError, headerRead] at accepted
-        cases arity : validArity header.kind header.childrenCount with
+        cases arity : SchemaKind.arity header.kind header.childrenCount with
         | false => simp [arity, throw] at accepted
         | true =>
           simp only [arity, Bool.not_true, Bool.false_eq_true, ite_false] at accepted
-          cases childrenRead : readFieldsAt bytes (readFieldAt bytes depth)
+          cases childrenRead : readFieldsAt bytes (readFieldAtFor (K := K) bytes depth)
               header.childrenCount header.childrenFirst supplied with
           | error cause => simp [childrenRead] at accepted
           | ok result =>
@@ -72,16 +73,16 @@ private theorem readFieldAt_wire {bytes : KBytes} {depth position supplied field
             obtain ⟨used, childrenWire, budget⟩ := readFieldsAt_wire (fun h => ih h) childrenRead
             exact ⟨used + 1, .node headerRead arity childrenWire, by omega⟩
 
-theorem readMessage_wire {limits : Limits} {bytes : KBytes} {schema : Schema}
-    (accepted : readMessage limits bytes = .ok schema) :
+theorem readMessageFor_wire {K : Type} [SchemaKind K] {limits : Limits} {bytes : KBytes} {schema : Schema K}
+    (accepted : readMessageFor K limits bytes = .ok schema) :
     SchemaWire limits bytes schema := by
-  simp only [readMessage, bind, Except.bind] at accepted
+  simp only [readMessageFor, bind, Except.bind] at accepted
   cases root : Wire.rootFields limits.ipc bytes with
   | error cause => simp [Except.mapError, root] at accepted
   | ok span =>
     obtain ⟨first, count⟩ := span
     simp only [Except.mapError, root] at accepted
-    cases fieldsRead : readFieldsAt bytes (readFieldAt bytes limits.depth)
+    cases fieldsRead : readFieldsAt bytes (readFieldAtFor (K := K) bytes limits.depth)
         count first limits.ipc.fields with
     | error cause => simp [fieldsRead] at accepted
     | ok result =>
@@ -91,13 +92,44 @@ theorem readMessage_wire {limits : Limits} {bytes : KBytes} {schema : Schema}
       obtain ⟨used, wire, budget⟩ := readFieldsAt_wire readFieldAt_wire fieldsRead
       exact ⟨first, count, used, root, wire, by omega⟩
 
-theorem readFrame_wire {limits : Limits} {input : KBytes} {schema : Schema} {next : Nat}
-    (accepted : readFrame limits input = .ok (schema, next)) :
+private theorem readFieldsAt_replay {K : Type} [SchemaKind K] {bytes : KBytes}
+    {depth word count : Nat} {fields : List (Field K)} {used : Nat}
+    (wire : FieldsWire bytes depth word count fields used) :
+    ∀ budget, used ≤ budget →
+      readFieldsAt bytes (readFieldAtFor bytes depth) count word budget = .ok (fields, budget - used) := by
+  apply FieldsWire.rec
+    (motive_1 := fun depth position field used _ => ∀ budget, used ≤ budget →
+      readFieldAtFor bytes depth position budget = .ok (field, budget - used))
+    (motive_2 := fun depth word count fields used _ => ∀ budget, used ≤ budget →
+      readFieldsAt bytes (readFieldAtFor bytes depth) count word budget = .ok (fields, budget - used)) _ _ _ wire
+  · intro depth position header children used field arity _ replay budget enough
+    cases budget with
+    | zero => omega
+    | succ remaining =>
+      have child := replay remaining (by omega)
+      simp [readFieldAtFor, bind, Except.bind, Except.mapError, field, arity, child, pure, Except.pure,
+        Nat.succ_sub_succ_eq_sub]
+  · intro depth word budget _
+    simp [readFieldsAt]
+  · intro depth word count position field fields head tail atWord _ _ replayHead replayTail budget enough
+    have first := replayHead budget (by omega)
+    have rest := replayTail (budget - head) (by omega)
+    simp [readFieldsAt, bind, Except.bind, Except.mapError, atWord, first, rest, pure, Except.pure, Nat.sub_sub]
+
+theorem readMessageFor_replay {K : Type} [SchemaKind K] {limits : Limits} {metadata : KBytes} {schema : Schema K}
+    (wire : SchemaWire limits metadata schema) : readMessageFor K limits metadata = .ok schema := by
+  obtain ⟨first, count, used, original, fields, bound⟩ := wire
+  have decoded := readFieldsAt_replay fields limits.ipc.fields bound
+  cases schema
+  simp [readMessageFor, bind, Except.bind, Except.mapError, original, decoded, pure, Except.pure]
+
+theorem readFrameFor_wire {K : Type} [SchemaKind K] {limits : Limits} {input : KBytes} {schema : Schema K} {next : Nat}
+    (accepted : readFrameFor K limits input = .ok (schema, next)) :
     ∃ size, next = 8 + size ∧
       EnvelopeWire limits.ipc input.toList 0 (.metadata size) ∧
       (input.slice 8 size).toList = (input.toList.drop 8).take size ∧
       SchemaWire limits (input.slice 8 size) schema := by
-  unfold readFrame at accepted
+  unfold readFrameFor at accepted
   cases wf : input.wf
   · simp [wf, throw, bind, Except.bind] at accepted
   simp only [wf, Bool.not_true, Bool.false_eq_true, ite_false, bind, Except.bind] at accepted
@@ -108,12 +140,12 @@ theorem readFrame_wire {limits : Limits} {input : KBytes} {schema : Schema} {nex
     | eos => simp [Except.mapError, envelope, throw] at accepted
     | metadata size =>
       simp only [Except.mapError, envelope] at accepted
-      cases parsed : readMessage limits (input.slice 8 size) with
+      cases parsed : readMessageFor K limits (input.slice 8 size) with
       | error cause => simp [parsed] at accepted
       | ok observed =>
         simp [parsed, pure, Except.pure] at accepted
         obtain ⟨rfl, rfl⟩ := accepted
         exact ⟨size, rfl, (readEnvelope_iff _ _ _ _ wf).mp envelope,
-          metadata_exact wf envelope, readMessage_wire parsed⟩
+          metadata_exact wf envelope, readMessageFor_wire parsed⟩
 
 end Silmaril.Proofs.Formats.Arrow.RecursiveSchema

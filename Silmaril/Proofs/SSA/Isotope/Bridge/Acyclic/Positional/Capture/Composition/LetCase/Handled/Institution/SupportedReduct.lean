@@ -133,6 +133,7 @@ private instance (pe : ε) (P : InstrSig τ ε) : IsDiscrete (supportedRankedRoo
     congrArg (ShrinkHoms.toShrinkHoms ∘ Discrete.mk)
       (Discrete.eq_of_hom ((ShrinkHoms.inverse.{0} (Discrete (SupportedModel J pe P))).map f))
 
+omit [FreydCategory.CentralUnit J] in
 theorem supportedFunctor_ext_proof {D : Type*} [Category* D]
     {F G : (supportedRankedRoom J pe P).Mod ⥤ D} (h : ∀ N, F.obj N = G.obj N) : F = G := by
   refine Functor.ext_of_iso (NatIso.ofComponents (fun N => eqToIso (h N)) ?_) h (fun _ => rfl)
@@ -142,12 +143,14 @@ theorem supportedFunctor_ext_proof {D : Type*} [Category* D]
   subst f
   simp
 
+omit [FreydCategory.CentralUnit J] in
 theorem supportedReduct_id_proof (P : InstrSig τ ε)
     (closed : ∀ N : SupportedModel J pe P, Supported pe (N.1.reduct (𝟙 P))) :
     supportedReductOf J pe (𝟙 P) closed = 𝟭 _ :=
   supportedFunctor_ext_proof fun N => congrArg (ShrinkHoms.toShrinkHoms ∘ Discrete.mk)
     (Subtype.ext (CoherentRegionModel.reduct_id N.fromShrinkHoms.as.1))
 
+omit [FreydCategory.CentralUnit J] in
 theorem supportedReduct_comp_proof (f : P ⟶ Q) (g : Q ⟶ S)
     (closedF : ∀ N : SupportedModel J pe Q, Supported pe (N.1.reduct f))
     (closedG : ∀ N : SupportedModel J pe S, Supported pe (N.1.reduct g))

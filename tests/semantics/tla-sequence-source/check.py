@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check the pinned BoundedQueue denotations and safety theorem."""
+"""Check pinned sequence denotations, BoundedQueue safety and SelectSeq lowering."""
 
 import os
 from pathlib import Path
@@ -27,6 +27,7 @@ def main():
         [lake, "build", "--wfail",
          "+Silmaril.Logic.Temporal.TLA.Surface.Parser.Defs",
          "+Silmaril.Logic.Temporal.TLA.DataElab.Sequences.Thms",
+         "+Silmaril.Logic.Temporal.TLA.DataElab.Sequences.SelectSeq.Thms",
          "+Silmaril.Logic.Temporal.TLA.DataElab.Temporal.Thms"],
         cwd=ROOT,
         check=True,
@@ -35,15 +36,16 @@ def main():
         for name, digest in STANDARD.items():
             staging["download"](f"{staging['RAW']}/src/tla2sany/StandardModules/{name}",
                                 Path(directory) / name, digest)
-        subprocess.run(
-            [lake, "env", "lean", "-DautoImplicit=false", "-DwarningAsError=true",
-             str(HERE / "BoundedQueue.lean")],
-            cwd=ROOT,
-            env={**os.environ, "SILMARIL_TLA_SEQUENCE_FIXTURES": directory,
-                 "SILMARIL_TLA_SEQUENCE_REVISION": staging["REVISION"],
-                 "SILMARIL_TLA_QUEUE_FIXTURE": str(queue)},
-            check=True,
-        )
+        for fixture in ("BoundedQueue.lean", "SelectSeq.lean"):
+            subprocess.run(
+                [lake, "env", "lean", "-DautoImplicit=false", "-DwarningAsError=true",
+                 str(HERE / fixture)],
+                cwd=ROOT,
+                env={**os.environ, "SILMARIL_TLA_SEQUENCE_FIXTURES": directory,
+                     "SILMARIL_TLA_SEQUENCE_REVISION": staging["REVISION"],
+                     "SILMARIL_TLA_QUEUE_FIXTURE": str(queue)},
+                check=True,
+            )
 
 
 if __name__ == "__main__":

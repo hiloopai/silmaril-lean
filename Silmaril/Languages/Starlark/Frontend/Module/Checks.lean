@@ -161,7 +161,7 @@ private def parameterSpans : Option (List (String × Span × Option Span)) := do
   match commands with
   | [⟨_, .define fn⟩] =>
     some (fn.parameters.map fun parameter =>
-      (parameter.name, parameter.span, parameter.defaultValue.map LocatedArgument.span))
+      (parameter.name, parameter.span, parameter.defaultValue.map CallOperand.span))
   | _ => none
 
 example : parameterSpans = some [("a", ⟨⟨6, 1, 7⟩, ⟨7, 1, 8⟩⟩, none),

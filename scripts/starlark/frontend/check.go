@@ -21,6 +21,7 @@ type fixture struct {
 	BranchTests   [][4]int32
 	ListDisplays  [][4]int32
 	TupleDisplays [][4]int32
+	HeaderFormals [][4]int32
 }
 
 type moduleControl struct {
@@ -30,17 +31,102 @@ type moduleControl struct {
 }
 
 type loaderControl struct {
-	Phase    string
-	Want     string
-	Label    string
-	Producer string
-	Marker   string
-	Wrapper  string
+	Phase     string
+	Want      string
+	Sources   map[string]string
+	Requests  []string
+	Preload   string
+	Marker    string
+	Wrapper   string
+	Tuple     *tupleControl
+	Published []string
+	Prints    []string
+}
+
+type tupleControl struct {
+	AliasName      string
+	AliasPositions []int
+	DictAlias      *dictAliasControl
+	SharedLists    [][]int
+}
+
+type dictAliasControl struct {
+	Position int
+	Keys     []string
 }
 
 func isInteger(value starlark.Value, want string) bool {
 	integer, ok := value.(starlark.Int)
 	return ok && integer.String() == want
+}
+
+func checkLoadedTuple(globals starlark.StringDict, want string, control tupleControl) error {
+	out, ok := globals["out"].(starlark.Tuple)
+	if !ok || out.String() != want {
+		return fmt.Errorf("want out = %s, got %v", want, globals["out"])
+	}
+	for _, positions := range control.SharedLists {
+		if len(positions) < 2 {
+			return fmt.Errorf("a tuple alias check needs at least two positions, got %v", positions)
+		}
+		first := positions[0]
+		if first < 0 || first >= out.Len() {
+			return fmt.Errorf("tuple alias index %d is out of range", first)
+		}
+		list, ok := out.Index(first).(*starlark.List)
+		if !ok {
+			return fmt.Errorf("want tuple element %d to be a list, got %v", first, out.Index(first))
+		}
+		if err := checkTupleAliases(out, list, positions[1:]); err != nil {
+			return err
+		}
+	}
+	if control.AliasName == "" {
+		return nil
+	}
+	original, ok := globals[control.AliasName].(*starlark.List)
+	if !ok {
+		return fmt.Errorf("want %s to be a list, got %v", control.AliasName, globals[control.AliasName])
+	}
+	if err := checkTupleAliases(out, original, control.AliasPositions); err != nil {
+		return err
+	}
+	if alias := control.DictAlias; alias != nil {
+		return checkDictAliases(out, original, *alias)
+	}
+	return nil
+}
+
+func checkDictAliases(out starlark.Tuple, original *starlark.List, alias dictAliasControl) error {
+	if alias.Position < 0 || alias.Position >= out.Len() {
+		return fmt.Errorf("dictionary position %d is out of range", alias.Position)
+	}
+	dict, ok := out.Index(alias.Position).(*starlark.Dict)
+	if !ok {
+		return fmt.Errorf("want tuple element %d to be a dictionary, got %v", alias.Position, out.Index(alias.Position))
+	}
+	for _, key := range alias.Keys {
+		value, found, err := dict.Get(starlark.String(key))
+		if err != nil || !found || value != original {
+			return fmt.Errorf("want %q to alias %v, got %v (found %t, error %v)", key, original, value, found, err)
+		}
+	}
+	if err := dict.SetKey(starlark.String("probe"), starlark.None); err == nil || !strings.Contains(err.Error(), "frozen") {
+		return fmt.Errorf("want the published dictionary to be frozen, got %v", err)
+	}
+	return nil
+}
+
+func checkTupleAliases(out starlark.Tuple, original *starlark.List, positions []int) error {
+	for _, index := range positions {
+		if index < 0 || index >= out.Len() || out.Index(index) != original {
+			return fmt.Errorf("want tuple element %d to alias list %v, got %v", index, original, out)
+		}
+	}
+	if err := original.Append(starlark.None); err == nil || !strings.Contains(err.Error(), "frozen") {
+		return fmt.Errorf("want the published alias to be frozen, got %v", err)
+	}
+	return nil
 }
 
 func checkNodeSpans(file *syntax.File, want [][4]int32, locate func(syntax.Node) []syntax.Node) error {
@@ -65,6 +151,17 @@ func checkNodeSpans(file *syntax.File, want [][4]int32, locate func(syntax.Node)
 func branchTestNodes(node syntax.Node) []syntax.Node {
 	if branch, ok := node.(*syntax.IfStmt); ok {
 		return []syntax.Node{branch.Cond}
+	}
+	return nil
+}
+
+func formalNodes(node syntax.Node) []syntax.Node {
+	if function, ok := node.(*syntax.DefStmt); ok {
+		nodes := make([]syntax.Node, 0, len(function.Params))
+		for _, parameter := range function.Params {
+			nodes = append(nodes, parameter)
+		}
+		return nodes
 	}
 	return nil
 }
@@ -161,18 +258,41 @@ func checkLoader(file *syntax.File, parseError error, control loaderControl) err
 		return fmt.Errorf("unexpected validation error: %w", err)
 	}
 
-	var requested []string
-	thread := &starlark.Thread{Load: func(_ *starlark.Thread, label string) (starlark.StringDict, error) {
+	var requested, published, prints []string
+	cache := make(map[string]starlark.StringDict)
+	print := func(_ *starlark.Thread, message string) { prints = append(prints, message) }
+	var load func(*starlark.Thread, string) (starlark.StringDict, error)
+	load = func(_ *starlark.Thread, label string) (starlark.StringDict, error) {
 		requested = append(requested, label)
-		if label != control.Label {
+		if exports, ok := cache[label]; ok {
+			return exports, nil
+		}
+		source, ok := control.Sources[label]
+		if !ok {
 			return nil, fmt.Errorf("unexpected label %q", label)
 		}
-		return starlark.ExecFileOptions(&syntax.FileOptions{}, new(starlark.Thread),
-			"producer.star", []byte(control.Producer), nil)
-	}}
-	globals, err := program.Init(thread, nil)
-	if len(requested) != 1 || requested[0] != control.Label {
-		return fmt.Errorf("want one request for %q, got %v", control.Label, requested)
+		exports, err := starlark.ExecFileOptions(&syntax.FileOptions{}, &starlark.Thread{Load: load, Print: print},
+			label+".star", []byte(source), nil)
+		if err == nil {
+			cache[label] = exports
+			published = append(published, label)
+		}
+		return exports, err
+	}
+	if control.Preload != "" {
+		if _, err := load(nil, control.Preload); err != nil {
+			return fmt.Errorf("preload %q: %w", control.Preload, err)
+		}
+	}
+	globals, err := program.Init(&starlark.Thread{Load: load, Print: print}, nil)
+	if !slices.Equal(requested, control.Requests) {
+		return fmt.Errorf("want load order %v, got %v", control.Requests, requested)
+	}
+	if control.Published != nil && !slices.Equal(published, control.Published) {
+		return fmt.Errorf("want loaded publications %v, got %v", control.Published, published)
+	}
+	if control.Prints != nil && !slices.Equal(prints, control.Prints) {
+		return fmt.Errorf("want printed effects %v, got %v", control.Prints, prints)
 	}
 	if control.Phase == "runtime" {
 		marker := globals["marker"]
@@ -196,6 +316,15 @@ func checkLoader(file *syntax.File, parseError error, control loaderControl) err
 		if _, ok := globals[control.Wrapper].(*starlark.Function); !ok {
 			return fmt.Errorf("want wrapper function %s, got %v", control.Wrapper, globals)
 		}
+	}
+	if control.Tuple != nil {
+		if control.Tuple.AliasName != "" {
+			wantCount++
+		}
+		if len(globals) != wantCount {
+			return fmt.Errorf("want %d globals, got %v", wantCount, globals)
+		}
+		return checkLoadedTuple(globals, control.Want, *control.Tuple)
 	}
 	if len(globals) != wantCount || !isInteger(globals["out"], control.Want) {
 		return fmt.Errorf("want out = %s among %d globals, got %v", control.Want, wantCount, globals)
@@ -256,6 +385,12 @@ func main() {
 		}
 		if f.TupleDisplays != nil {
 			if err := checkNodeSpans(file, f.TupleDisplays, tupleDisplayNodes); err != nil {
+				fmt.Fprintf(os.Stderr, "%s: %v\n", f.Name, err)
+				failed = true
+			}
+		}
+		if f.HeaderFormals != nil {
+			if err := checkNodeSpans(file, f.HeaderFormals, formalNodes); err != nil {
 				fmt.Fprintf(os.Stderr, "%s: %v\n", f.Name, err)
 				failed = true
 			}

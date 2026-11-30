@@ -30,43 +30,47 @@ or saturating negative offsets. -/
   else none
 
 private structure SchemaGroup where
-  pathRev : List String
+  pathRev : List (Nat × String)
   remaining : Nat
   names : Std.HashSet String := {}
 
-/-- Extract ordered physical leaves from a checked depth-first schema. The root
-name is omitted from column paths. The legacy required root marker is admitted. -/
-def schemaLeaves (maxDepth : Nat) (schema : List SchemaElement) :
-    Except ValidationError (List (List String × PhysicalType)) := do
+/-- Visit the ordered physical leaves of the checked depth-first schema.
+Each path carries the original preorder ordinal alongside its field name.
+The root name and ordinal are omitted from the path. -/
+def schemaLeavesWith {α : Type} (project : List (Nat × String) → PhysicalType → α)
+    (maxDepth : Nat) (schema : List SchemaElement) : Except ValidationError (List α) := do
   let root :: nodes := schema | throw .schema
   let some count := root.numChildren | throw .schema
   if root.physicalType.isSome || root.typeLength.isSome || count ≤ 0 ||
       (root.repetition.isSome && root.repetition != some .required) then throw .schema
   if maxDepth = 0 then throw .schemaDepth
-  go nodes [⟨[], count.toNat, {}⟩] []
+  go nodes 1 [⟨[], count.toNat, {}⟩] []
 where
-  go (nodes : List SchemaElement) (groups : List SchemaGroup)
-      (leaves : List (List String × PhysicalType)) :
-      Except ValidationError (List (List String × PhysicalType)) := do
+  go (nodes : List SchemaElement) (ordinal : Nat) (groups : List SchemaGroup)
+      (leaves : List α) : Except ValidationError (List α) := do
     let groups := groups.dropWhile (·.remaining == 0)
     match nodes, groups with
     | [], [] => pure leaves.reverse
     | node :: nodes, parent :: ancestors =>
       if parent.names.contains node.name || node.repetition.isNone then throw .schema
       if maxDepth ≤ groups.length then throw .schemaDepth
-      let path := node.name :: parent.pathRev
+      let path := (ordinal, node.name) :: parent.pathRev
       let parent := { parent with remaining := parent.remaining - 1, names := parent.names.insert node.name }
       let groups := parent :: ancestors
       match node.physicalType with
       | some type =>
         if node.numChildren.getD 0 ≠ 0 || (type == .fixedLenByteArray && node.typeLength.getD 0 ≤ 0) then
           throw .schema
-        go nodes groups ((path.reverse, type) :: leaves)
+        go nodes (ordinal + 1) groups (project path.reverse type :: leaves)
       | none =>
         let count := node.numChildren.getD 0
         if count ≤ 0 || node.typeLength.isSome then throw .schema
-        go nodes (⟨path, count.toNat, {}⟩ :: groups) leaves
+        go nodes (ordinal + 1) (⟨path, count.toNat, {}⟩ :: groups) leaves
     | _, _ => throw .schema
+
+def schemaLeaves (maxDepth : Nat) (schema : List SchemaElement) :
+    Except ValidationError (List (List String × PhysicalType)) :=
+  schemaLeavesWith (fun path physical => (path.map Prod.snd, physical)) maxDepth schema
 
 private def validateColumn (footerStart : Nat) (column : ColumnChunk) :
     Except ValidationError Unit := do

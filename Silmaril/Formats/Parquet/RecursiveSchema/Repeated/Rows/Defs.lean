@@ -169,17 +169,18 @@ private def requireSingletons (position : Position) (site : Location) (inputs : 
     if let some extra := slice.at 1 then
       throw (.extra position site extra.point)
 
-private def listLength (position : Position) (site : Location) (inputs : List Slice) :
-    Except Error Nat := do
-  let first :: rest := inputs | throw (.shape position)
-  for other in rest do
-    if first.count < other.count then
-      throw (.missing { position with element := some (site, first.count) } site first.address
-        ((other.at first.count).map Addressed.point))
-    if other.count < first.count then
-      throw (.missing { position with element := some (site, other.count) } site other.address
-        ((first.at other.count).map Addressed.point))
-  return first.count
+/-- Compare every common element before reporting a missing element.
+Choosing the shortest slice also locates the first unmatched element
+when more than two physical columns share the list. -/
+private def commonLength (first : Slice) (rest : List Slice) : Nat :=
+  rest.foldl (fun common slice => min common slice.count) first.count
+
+private def requireLength (position : Position) (site : Location) (inputs : List Slice)
+    (length : Nat) : Except Error Unit := do
+  if let some longer := inputs.find? (fun slice => length < slice.count) then
+    let some shorter := inputs.find? (fun slice => slice.count = length) | throw (.shape position)
+    throw (.missing { position with element := some (site, length) } site shorter.address
+      ((longer.at length).map Addressed.point))
 
 private def assembleFields (position : Position)
     (assemble : (field : Field) → List Slice → Except Error (CheckedCell field)) :
@@ -209,16 +210,16 @@ private def assembleLeaf (position : Position) (plan : Repeated.Leaf) (inputs : 
   | .absent (.optional loc _), none =>
     if loc = site then
       if optional : plan.site.nullable = true then
-        return ⟨none, by rw [Field.arrow, optional]; exact .null⟩
+        return ⟨none, by rw [Field.arrow, Field.arrowFor, optional]; exact .null⟩
       else throw (.presence position site slot.point)
     else throw (.presence position site slot.point)
   | .value, some (.int32 word) =>
     if kind : plan.kind = .int32 then
-      return ⟨some (.int32 word), by rw [Field.arrow, kind]; exact .int32⟩
+      return ⟨some (.int32 word), by rw [Field.arrow, Field.arrowFor, kind]; exact .int32⟩
     else throw (.signedType position site slot.point)
   | .value, some (.int64 word) =>
     if kind : plan.kind = .int64 then
-      return ⟨some (.int64 word), by rw [Field.arrow, kind]; exact .int64⟩
+      return ⟨some (.int64 word), by rw [Field.arrow, Field.arrowFor, kind]; exact .int64⟩
     else throw (.signedType position site slot.point)
   | _, _ => throw (.presence position site slot.point)
 
@@ -231,35 +232,37 @@ private def assembleField :
     if absent then
       requireSingletons position site.location inputs
       if optional : site.nullable = true then
-        return ⟨none, by rw [Field.arrow, optional]; exact .null⟩
+        return ⟨none, by rw [Field.arrow, Field.arrowFor, optional]; exact .null⟩
       else
         let first :: _ := inputs | throw (.shape position)
         let slot ← firstSlot position site.location inputs first
         throw (.presence position site.location slot.point)
     else
       let row ← assembleFields position (assembleField depth position) children inputs
-      return ⟨some (.struct row.value), by rw [Field.arrow]; exact .struct row.fits⟩
+      return ⟨some (.struct row.value), by rw [Field.arrow, Field.arrowFor]; exact .struct row.fits⟩
   | depth + 1, position, .list site _ element, inputs => do
     let state ← agree position site.location (·.listState site.location) inputs
     match state with
     | .null =>
       requireSingletons position site.location inputs
       if optional : site.nullable = true then
-        return ⟨none, by rw [Field.arrow, optional]; exact .null⟩
+        return ⟨none, by rw [Field.arrow, Field.arrowFor, optional]; exact .null⟩
       else
         let first :: _ := inputs | throw (.shape position)
         let slot ← firstSlot position site.location inputs first
         throw (.presence position site.location slot.point)
     | .empty =>
       requireSingletons position site.location inputs
-      return ⟨some (.list []), by rw [Field.arrow]; exact .list .nil⟩
+      return ⟨some (.list []), by rw [Field.arrow, Field.arrowFor]; exact .list .nil⟩
     | .live =>
-      let length ← listLength position site.location inputs
+      let first :: rest := inputs | throw (.shape position)
+      let length := commonLength first rest
       let elements ← (List.range length).mapM fun index =>
         assembleField depth { position with element := some (site.location, index) }
           element (inputs.map (·.element index))
+      requireLength position site.location inputs length
       return ⟨some (.list (elements.map CheckedCell.value)), by
-        rw [Field.arrow]
+        rw [Field.arrow, Field.arrowFor]
         exact .list (elements_fit element elements)⟩
 
 @[expose] public section

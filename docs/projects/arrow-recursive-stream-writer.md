@@ -50,3 +50,46 @@ counts at width zero. Seven typed refusals include batch-count precedence,
 two different late ordinals in the same source sequence, and a late
 required-null refusal.
 [Fixture pins](../../scripts/arrow-recursive-stream-writer-oracle/fixtures.json)
+
+## Mixed Boolean and signed leaves
+
+`emitFor` accepts the shared `Schema LogicalKind` and the same ordered
+batch observations. It uses the signed writer's schema sizing, preorder
+node traversal, body packer and stream assembly. BOOLEAN uses Arrow
+union tag 6 and an empty type table. A Boolean node has a validity
+buffer and a separate LSB-first value buffer of exactly
+`(length + 7) / 8` bytes. Present false has a valid slot and a clear
+value bit. A visible null has a clear validity bit. Hidden Struct
+descendants have valid physical slots with false Boolean bits, zero
+signed words or empty List windows. The reader takes visibility from
+the ancestor Struct, so hidden slots remain absent from the observation.
+Zero-row Boolean buffers have zero length.
+
+`emitFor_construction` binds each input batch to its emitted frame in
+order. `serializeFor_frame`, `encode_wire` and `bit_at` give the planned
+regions, their exact packed extents and the Boolean value at each
+in-range bit. `emitFor_readback` certifies successful output via
+`Stream.readFor LogicalKind` at the supplied limits. It recovers the
+same declaration, ordered observations and row counts, together with
+the original-wire cursor chain and exact final EOS. A reached batch
+refusal carries its typed cause and ordinal. `emitFor_batch_error`
+identifies its completed frame prefix.
+[Mixed reader](arrow-recursive-stream.md#mixed-signed-and-boolean-streams)
+
+The oracle reuses three pinned genuine PyArrow carriers and adds a
+genuine PyArrow stream with true Boolean bits and nonempty List windows
+hidden by a null Struct. PyArrow checks declaration and observations.
+Independent wire inspection checks type tags, preorder node counts,
+validity, packed values, canonical hidden slots, List offsets, signed
+word bytes, body padding, frame boundaries and EOS. The four emitted
+streams cover five batches, including an explicit zero-row batch and
+schema-only EOS. Seven controls cover batch, body and slot limits,
+an invalid Boolean declaration and indexed row-count, required-null
+and wrong-kind refusals.
+[Fixture pins](../../scripts/arrow-recursive-boolean-stream-writer-oracle/fixtures.json)
+
+~~~sh
+lake build --wfail +Silmaril.Formats.Arrow.RecursiveSchema.Stream.Writer.Thms
+lake env lean -DautoImplicit=false -DwarningAsError=true scripts/arrow-recursive-boolean-stream-writer-oracle/Axioms.lean
+python3 scripts/arrow-recursive-boolean-stream-writer-oracle/check.py
+~~~

@@ -1048,10 +1048,10 @@ order and first failure of definition-time defaults. The exact
 Lean correspondence retains the reached heap, restores the caller
 and leaves the call destination and tail unexecuted after failure.
 
-The pinned prose and existing Lean validator require at least one
-defaulted formal after bare `*`. Pinned Go also accepts a suffix
-consisting only of required formals. This extension keeps the
-existing checked validation rule. The nullary call diagnostic
+The pinned prose requires at least one defaulted formal after bare
+`*`. Shared checked validation follows pinned Go and also accepts
+a nonempty required-only suffix. `Signature.validateCore` enforces the
+prose rule for strict normalized signature checks. The nullary call diagnostic
 difference is tracked separately above. The tracked suite also supports
 named positional collection as described below.
 [Recursive header theorems](../../Silmaril/Languages/Starlark/Modules/Resolve/Capture/Trace/Defaults/Nested/Sequence/Recursive/Thms.lean) · [Binder and call theorems](../../Silmaril/Languages/Starlark/Modules/Resolve/Capture/Trace/Defaults/Nested/Sequence/Recursive/Call/Named/Thms.lean) · [Pinned function-definition spec](https://github.com/bazelbuild/starlark/blob/c0af0ea03dc90d3bbc021394b693e6957cc15030/spec.md#function-definitions) · [Go resolver](https://github.com/google/starlark-go/blob/4f4267fb140d1e8b91c9bce55cee2f809e8840dd/resolve/resolve.go#L819-L899) · [Pinned Go controls](../../scripts/starlark/forwarded-default/check.go)
@@ -1081,9 +1081,9 @@ list element, a live lexical capture, a child with no lexical captures,
 and required keyword-only parameters after named `*args`. They also
 cover omitted binding, a reached operand failure and a reached body
 failure. Lean checks ordered retained allocations, the empty tuple key,
-the exact packed contents and restored caller state. The requirements
-and Go differences for bare `*` and nullary calls remain as documented
-above. Keyword collection composes with this profile as described below.
+the exact packed contents and restored caller state. The nullary call
+diagnostic difference still applies. Keyword collection composes with
+this profile as described below.
 [Binder and packing theorems](../../Silmaril/Languages/Starlark/Modules/Resolve/Capture/Trace/Defaults/Nested/Sequence/Recursive/Call/Named/Thms.lean) · [Lean controls](../../Silmaril/Languages/Starlark/Modules/Resolve/Capture/Trace/Defaults/Nested/Sequence/Recursive/Call/Suite/Provenance/VarargsChecks.lean) · [Pinned spec](https://github.com/bazelbuild/starlark/blob/c0af0ea03dc90d3bbc021394b693e6957cc15030/spec.md#functions) · [Go binding](https://github.com/google/starlark-go/blob/4f4267fb140d1e8b91c9bce55cee2f809e8840dd/starlark/eval.go#L1384-L1512) · [Go controls](../../scripts/starlark/forwarded-default/check.go)
 
 ### Terminal keyword collection in checked local suites
@@ -1122,8 +1122,8 @@ the dictionary first when both are present. The Lean heap commits the
 tuple and dictionary only after successful binding. The differential
 checks compare visible results and errors. Allocation order and the
 absence of packs in the residual Lean heap are properties of the Lean
-model. The earlier bare-star and nullary diagnostic differences still
-apply. The checked positional and mapping call-site spreads below
+model. The earlier nullary diagnostic difference still applies.
+The checked positional and mapping call-site spreads below
 compose with this binder. Arbitrary dispatch and module publication
 remain outside this checked suite theorem.
 [Binder and packing theorems](../../Silmaril/Languages/Starlark/Modules/Resolve/Capture/Trace/Defaults/Nested/Sequence/Recursive/Call/Named/Thms.lean) · [Lean controls](../../Silmaril/Languages/Starlark/Modules/Resolve/Capture/Trace/Defaults/Nested/Sequence/Recursive/Call/Suite/Provenance/KwargsChecks.lean) · [Pinned spec](https://github.com/bazelbuild/starlark/blob/c0af0ea03dc90d3bbc021394b693e6957cc15030/spec.md#functions) · [Pinned Go binder](https://github.com/google/starlark-go/blob/4f4267fb140d1e8b91c9bce55cee2f809e8840dd/starlark/eval.go#L1418-L1512) · [Go controls](../../scripts/starlark/forwarded-default/check.go)
@@ -1338,10 +1338,11 @@ through the consumer wrapper.
 The UTF-8 adapter compiles normalized modules in manifest order and feeds
 the final linked table to the loader. The source theorem starts at
 normalized commands. The checked wrapper header admits required and
-defaulted positional parameters and required and defaulted keyword-only
-formals. Defaults use the existing lexical operand profile of reads,
-integer literals, singleton list allocation and indexing. Definition-time
-calls, collectors and broader wrapper bodies remain separate.
+defaulted positional parameters, a named positional collector, and
+required and defaulted keyword-only formals. Defaults use the existing
+lexical operand profile of reads, integer literals, singleton list
+allocation and indexing. Definition-time calls, keyword collectors and
+broader wrapper bodies remain separate.
 [Suite theorems](../../Silmaril/Languages/Starlark/Modules/Resolve/Capture/Trace/Published/Imports/Thms.lean) · [Lean controls](../../Silmaril/Languages/Starlark/Modules/Resolve/Capture/Trace/Published/ReturnChecks.lean) · [Pinned Go controls](../../scripts/starlark/imported-checked/check.go)
 
 ### Composing checked imports
@@ -1425,11 +1426,35 @@ a list-valued keyword default. They cover both kinds of duplicate, unknown
 and missing names, positional overflow, and a later operand error that
 preempts an unknown-name error. Go instruments reached operands to observe
 their order. Lean checks the exact retained allocations and restored caller
-state. This tranche uses normalized keyword-only headers. The UTF-8
-frontend accepts named call arguments and currently rejects the bare
-`*` header. Arbitrary incoming caches, calls in defaults, collectors,
-untracked exports and calls through parameter values remain outside this proof.
-[Pinned compiler](https://github.com/google/starlark-go/blob/4f4267fb140d1e8b91c9bce55cee2f809e8840dd/internal/compile/compile.go#L1223-L1237) · [Pinned interpreter](https://github.com/google/starlark-go/blob/4f4267fb140d1e8b91c9bce55cee2f809e8840dd/starlark/interp.go#L580-L617)
+state. The wrapper proof starts at normalized keyword-only headers. The
+frontend guide tracks which headers and call arguments the UTF-8 adapter accepts.
+[Frontend coverage](starlark-frontend.md) · [Pinned compiler](https://github.com/google/starlark-go/blob/4f4267fb140d1e8b91c9bce55cee2f809e8840dd/internal/compile/compile.go#L1223-L1237) · [Pinned interpreter](https://github.com/google/starlark-go/blob/4f4267fb140d1e8b91c9bce55cee2f809e8840dd/starlark/interp.go#L580-L617)
+
+With named `*args`, the ordinary binder assigns the positional prefix to
+ordinary parameters and places the remaining values in encounter order in
+the collector tuple, preserving their references. Successful preparation
+allocates the tuple at a fresh address, including a tuple with the canonical
+empty key when there is no surplus. Activation uses the reached closure's
+original captures and saved defaults. The declaration-index guard and loader
+agreement apply to the same normalized wrapper suite. Cold and wrapper-preloaded
+controls check an empty collector, an ordered nonempty collector with a list
+alias, keyword override and omission, binding failures and a later operand
+error. The Lean controls check cache reuse, caller restoration and the
+retained heap, including the absence of a new tuple on binding failure.
+Pinned Go constructs its private tuple during binding before keyword
+validation. Failed binding exposes no tuple through the Go API, so the Go
+controls compare observable outcomes and reached operand effects.
+[Wrapper preparation theorem](../../Silmaril/Languages/Starlark/Modules/Resolve/Capture/Trace/Published/Imports/Thms.lean) · [Pinned Go binder](https://github.com/google/starlark-go/blob/4f4267fb140d1e8b91c9bce55cee2f809e8840dd/starlark/eval.go#L1430-L1499)
+
+The UTF-8 frontend also accepts `*rest` and uses this normalized collector
+path. [Frontend coverage](starlark-frontend.md#named-positional-collectors)
+The general checked UTF-8 loader also supports direct-call defaults through
+the ordinary normalized definition rule. The specialized wrapper trace in
+this section continues to use lexical defaults.
+[Direct-call defaults](starlark-frontend.md#direct-calls-in-defaults)
+Arbitrary incoming caches, calls in defaults, `**kwargs` collectors,
+untracked exports and calls through parameter values remain outside the
+checked wrapper profile.
 
 [Chain theorems](../../Silmaril/Languages/Starlark/Modules/Resolve/Capture/Trace/Published/Imports/Chain/Thms.lean)
 

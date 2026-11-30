@@ -30,8 +30,9 @@ requested interval using such a type makes schedule construction fail.
 With transitions, the last transition is the exclusive ceiling even when
 there is a nonempty footer. With zero transitions, only an empty footer and a
 specified type zero yield a constant schedule under the caller's bounds.
-This deliberately leaves POSIX tail interpretation, version 4, leap seconds,
-and zone database lookup to separate profiles.
+The [database ingestion profile](tzif-database.md) uses the same support
+checks for named zones and adds IANA link records. POSIX tail interpretation,
+version 4 and leap seconds remain outside both profiles.
 
 `locate_bounds` verifies the file limit and room for footer framing.
 `parse_selected_sequence` identifies the wire-order read of the selected

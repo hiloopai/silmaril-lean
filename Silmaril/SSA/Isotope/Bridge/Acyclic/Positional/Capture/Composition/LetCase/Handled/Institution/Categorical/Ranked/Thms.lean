@@ -68,6 +68,7 @@ variable {V C : Type 1} [Category.{0} V] [Category.{0} C]
   [Iteration C] [ElgotCategory C] {J : V ⥤ C} [StrongElgotFreydCategory J]
   [FreydCategory.CentralUnit J] (K : CoherentRegionModel J P)
 
+omit [FreydCategory.CentralUnit J] in
 /-- Satisfaction in the existing ranked room is equality of the original
 ordered-exit arrows of the two entries. -/
 theorem sat_iff_denoteRanked (e : RankedEquation P) :

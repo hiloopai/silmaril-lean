@@ -76,12 +76,11 @@ private theorem bodyIso : NestedTheta.Graph.Isomorphic (Instruction Op) body.toG
     rfl (Fin.cases (Fin.cases stopIso (Fin.cases recurseIso (fun i => i.elim0))) (fun i => i.elim0))
 
 private theorem modulesIso : left.toGraph.RenumberedBy right.toGraph swap :=
-  (left.renumberedBy_toGraph_iff right swap).2
-    ⟨Fin.cases
-      (.delta ⟨⟨rfl, rfl⟩, .intro rfl rfl (Equiv.refl _) (fun i => i.elim0) (fun i => i.elim0)
-        rfl (fun i => i.elim0)⟩)
-      (Fin.cases (.phi ⟨⟨rfl, rfl⟩, Fin.cases ⟨⟨rfl, rfl⟩, bodyIso⟩ (fun i => i.elim0)⟩)
-        (fun i => i.elim0)), rfl⟩
+  ⟨Fin.cases
+    (.delta ⟨⟨rfl, rfl⟩, .intro rfl rfl (Equiv.refl _) (fun i => i.elim0) (fun i => i.elim0)
+      rfl (fun i => i.elim0)⟩)
+    (Fin.cases (.phi ⟨⟨rfl, rfl⟩, Fin.cases ⟨⟨rfl, rfl⟩, bodyIso⟩ (fun i => i.elim0)⟩)
+      (fun i => i.elim0)), rfl⟩
 
 private def ids : GlobalRel :=
   fun l r => l.1 = 17 ∧ r.1 = 39 ∧ renameVertex swap l.2 = r.2

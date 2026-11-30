@@ -13,6 +13,11 @@ theorem readOffset_sound {width : Width} {buffers : Buffers} {index offset : Nat
     (read : readOffset width buffers index = .ok offset) : OffsetWire width buffers index offset :=
   Proofs.Formats.Arrow.Binary.Offsets.readOffset_sound read
 
+theorem readWindow_sound {width : Width} {buffers : Buffers} {index lo hi : Nat}
+    (read : readWindow width buffers index = .ok (lo, hi)) :
+    OffsetWire width buffers index lo ∧ OffsetWire width buffers (index + 1) hi ∧ lo ≤ hi :=
+  Proofs.Formats.Arrow.Binary.Offsets.readWindow_sound read
+
 theorem readSlot_sound {width : Width} {buffers : Buffers} {index : Nat} {value : Option KBytes}
     (read : readSlot width buffers index = .ok value) : SlotWire width buffers index value :=
   Proofs.Formats.Arrow.Binary.Offsets.readSlot_sound read

@@ -86,6 +86,17 @@ theorem trace_project_prefix {checked : Checked} {limits : Limits} (p : Scan.Pro
         ((checked.project p).traceGroups limits rest).termination⟩ :=
   Proofs.Formats.Parquet.FlatProjection.Events.trace_project_prefix p split earlier
 
+/-- Logical projection and the narrowed physical read share the exact prefix
+of completed wider groups. Each path observes its own terminal outcome. -/
+theorem trace_scan_prefix {checked : Checked} {limits : Limits} (p : Scan.Projection checked.schema)
+    {before rest : List Nat} {batches : List (Scan.Columns checked.schema Cell)}
+    (split : checked.indices = before ++ rest)
+    (earlier : before.mapM (checked.readGroup limits) = .ok batches) :
+    List.IsPrefix (batches.map (checked.projectBatch p))
+        ((checked.trace limits).scan p (fun _ => some true)).batches ∧
+      List.IsPrefix (batches.map (checked.projectBatch p)) ((checked.project p).trace limits).batches :=
+  Proofs.Formats.Parquet.FlatProjection.Events.trace_scan_prefix p split earlier
+
 /-- Wider EOS implies exact logical and physical projection agreement, including batch boundaries. -/
 theorem trace_scan (checked : Checked) (limits : Limits) (p : Scan.Projection checked.schema)
     (eos : (checked.trace limits).termination = .eos) :

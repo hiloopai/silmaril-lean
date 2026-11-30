@@ -92,6 +92,37 @@ noncomputable def freydCaseAlgebra (M : TypeModel τ V) (I : InstructionModel J 
 
 end FreydModels
 
+section CoherentInterpretation
+
+universe u v w x y h k
+
+variable {σ : Type u} [TypeFormers σ]
+  {V : Type x} {C : Type y} [Category.{h} V] [Category.{k} C]
+  [CartesianMonoidalCategory V] [SymmetricCategory V]
+  [PremonoidalCategory C] [SymmetricPremonoidalCategory C]
+  [HasFiniteCoproducts V] [HasFiniteCoproducts C]
+  [DistributiveTensor V] [DistributivePremonoidalCategory C]
+  [Iteration C] [ElgotCategory C] (J : V ⥤ C) [StrongElgotFreydCategory J]
+
+/-- Type and instruction interpretations with coherent region typing in a
+strong Elgot Freyd category. The sorts, instructions, objects and arrows
+may live in independent universes. -/
+structure CoherentRegionInterpretation (Φ : Type v) [HasTy Φ σ] where
+  types : TypeModel σ V
+  instructions : InstructionModel J types Φ
+  coherent : letI := instructions; RegionTypingCoherent (Φ := Φ) J types
+
+/-- A coherent interpretation of the typed instructions of a signature. -/
+abbrev CoherentRegionModel {ρ : Type w} (P : InstrSig.WithUniverses.{u, v, w} σ ρ) :=
+  CoherentRegionInterpretation (σ := σ) J P.Instr
+
+/-- The discrete category of coherent interpretations, with small homs. -/
+noncomputable abbrev coherentModelCategory {ρ : Type w}
+    (P : InstrSig.WithUniverses.{u, v, w} σ ρ) : Cat.{0, max u v x h k} :=
+  Cat.of (ShrinkHoms (Discrete (CoherentRegionModel J P)))
+
+end CoherentInterpretation
+
 section Models
 
 variable {V C : Type 1} [Category.{0} V] [Category.{0} C]
@@ -101,14 +132,6 @@ variable {V C : Type 1} [Category.{0} V] [Category.{0} C]
   [DistributiveTensor V] [DistributivePremonoidalCategory C]
   [Iteration C] [ElgotCategory C] (J : V ⥤ C) [StrongElgotFreydCategory J]
   [FreydCategory.CentralUnit J]
-
-/-- The common model class for the comparison with existing λSSA denotation.
-Its objects are type and instruction interpretations in the chosen strong
-Elgot Freyd category satisfying region typing coherence. -/
-structure CoherentRegionModel (P : InstrSig τ ε) where
-  types : TypeModel τ V
-  instructions : InstructionModel J types P.Instr
-  coherent : letI := instructions; RegionTypingCoherent (Φ := P.Instr) J types
 
 variable {J} {P : InstrSig τ ε}
 
@@ -140,7 +163,7 @@ comparison requires no choice of a category of Freyd model morphisms. -/
 noncomputable def ssaRoom (J : V ⥤ C) [StrongElgotFreydCategory J]
     [FreydCategory.CentralUnit J] (P : InstrSig τ ε) : Room.{0, 0, 1} where
   Sen := SSAEquation P
-  Mod := Cat.of (ShrinkHoms (Discrete (CoherentRegionModel J P)))
+  Mod := coherentModelCategory J P
   Sat K e :=
     let model := (ShrinkHoms.fromShrinkHoms K).as
     model.denoteSSA e.2.1 = model.denoteSSA e.2.2

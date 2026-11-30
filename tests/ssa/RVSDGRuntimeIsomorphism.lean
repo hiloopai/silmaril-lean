@@ -150,12 +150,14 @@ private def moduleR : OmegaTerm Op [word] [address, callable] sigs :=
 private theorem deltaIso (rename : Nat → Nat) (n : Nat)
     {past past' : List (Ports T)} :
     (delta (past := past) n).Renumbered rename (delta (past := past') n) := by
+  apply (DeltaTerm.renumbered_toGraph_iff _ _ _).1
   refine ⟨⟨rfl, rfl⟩, .intro rfl rfl (Equiv.refl _) ?_ ?_ rfl ?_⟩
   · exact Fin.cases rfl (fun i => i.elim0)
   · exact Fin.cases rfl (fun i => i.elim0)
   · exact Fin.cases (fun j => j.elim0) (fun i => i.elim0)
 
 private theorem workerIso : workL.Renumbered (renameVertex (swap 2)) workR := by
+  apply (LambdaTerm.renumbered_toGraph_iff _ _ _).1
   refine ⟨⟨rfl, rfl⟩, .intro rfl rfl (swap 1) ?_ ?_ rfl ?_⟩
   · exact Fin.cases rfl (Fin.cases rfl (Fin.cases rfl (fun i => i.elim0)))
   · exact Fin.cases rfl (Fin.cases rfl (Fin.cases rfl (fun i => i.elim0)))
@@ -163,6 +165,7 @@ private theorem workerIso : workL.Renumbered (renameVertex (swap 2)) workR := by
       (Fin.cases (fun j => j.elim0) (fun i => i.elim0)))
 
 private theorem wrapperIso : wrap.Renumbered (renameVertex (swap 2)) wrap := by
+  apply (LambdaTerm.renumbered_toGraph_iff _ _ _).1
   refine ⟨⟨rfl, rfl⟩, .intro rfl rfl (Equiv.refl _) ?_ ?_ rfl ?_⟩
   · exact Fin.cases rfl (fun i => i.elim0)
   · exact Fin.cases rfl (fun i => i.elim0)

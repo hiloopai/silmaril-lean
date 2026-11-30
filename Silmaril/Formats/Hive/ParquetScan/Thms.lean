@@ -19,6 +19,12 @@ theorem readFile_eq_reader {Group : Type*}
     (Parquet.Reader.batchReader (id : Parquet.Reader.OpenResult Group String Value Error → _)).read
         fuel (.ok ⟨physical, source⟩) = .ok ⟨physical, readFile source fuel⟩ := rfl
 
+/-- Tail-recursive assembly preserves every batch boundary and the terminal outcome. -/
+theorem assembleTR_eq {Item : Type*} {output : Scan.Schema String Kind}
+    (traceOf : Item → Events.Trace output Value Error) (items : List Item) :
+    assembleTR traceOf items = assemble traceOf items :=
+  Proofs.Formats.Hive.ParquetScan.assembleTR_eq traceOf items
+
 /-- On EOF, keep the current ordered rows before all rows from the remaining items. -/
 theorem assemble_eof {Item : Type*} {output : Scan.Schema String Kind}
     (traceOf : Item → Events.Trace output Value Error) (item : Item) (rest : List Item)
@@ -34,6 +40,22 @@ theorem assemble_stops {Item : Type*} {output : Scan.Schema String Kind}
     (stop : (traceOf item).termination ≠ .eos) :
     assemble traceOf (item :: rest) = traceOf item := by
   cases outcome : (traceOf item).termination <;> simp [assemble, outcome] at stop ⊢
+
+/-- Retain every batch of the exhausted prefix before the suffix's batches and outcome. -/
+theorem assemble_prefix {Item : Type*} {output : Scan.Schema String Kind}
+    (traceOf : Item → Events.Trace output Value Error) {before rest : List Item}
+    (earlier : ∀ item ∈ before, (traceOf item).termination = .eos) :
+    assemble traceOf (before ++ rest) =
+      ⟨before.flatMap (fun item => (traceOf item).batches) ++ (assemble traceOf rest).batches,
+        (assemble traceOf rest).termination⟩ :=
+  Proofs.Formats.Hive.ParquetScan.assemble_prefix traceOf earlier
+
+/-- Exact assembly depends only on traces of items in the supplied list. -/
+theorem assemble_congr {Item : Type*} {output : Scan.Schema String Kind}
+    (left right : Item → Events.Trace output Value Error) (items : List Item)
+    (equal : ∀ item ∈ items, left item = right item) :
+    assemble left items = assemble right items :=
+  Proofs.Formats.Hive.ParquetScan.assemble_congr left right items equal
 
 theorem rows_extendTrace (trace : Events.Trace physical Value Error)
     (cells : Scan.Row schema.toScan Value) :

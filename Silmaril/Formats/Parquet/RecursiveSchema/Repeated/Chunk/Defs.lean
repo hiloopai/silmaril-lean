@@ -511,19 +511,23 @@ def admitV2Page (codec : ColumnCodec) (frame : Page.Frame) (remaining : Nat)
     else .ok info
   | kind => .error (.header (.pageKind kind))
 
-/-- Check the V2 row boundary and counts around either signed value decoder.
-Delay the decoder until after the original repetition checks. -/
-def checkV2Slots (info : Page.DataV2) (reps : List Nat) (start : State)
-    (decode : Unit → Except PageCause DecodedPage) : Except PageCause DecodedPage :=
+/-- Check the header's row start, row count and null count around the
+value decoder. The caller supplies its cursor and signed slot observation. -/
+def checkV2Counts {α ε : Type} (info : Page.DataV2) (reps : List Nat) (slot : Nat)
+    (report : PageCause → ε) (absent : α → Nat) (decode : Unit → Except ε α) : Except ε α :=
   let first := reps.head?.getD 0
   let rows := reps.count 0
-  if first ≠ 0 then .error (.v2RowBoundary start.slot first)
-  else if rows ≠ info.numRows then .error (.v2Rows info.numRows rows)
+  if first ≠ 0 then .error (report (.v2RowBoundary slot first))
+  else if rows ≠ info.numRows then .error (report (.v2Rows info.numRows rows))
   else do
     let checked ← decode ()
-    let nulls := absentSlots checked
-    if nulls ≠ info.numNulls then .error (.v2Nulls info.numNulls nulls)
-    else .ok (closeV2 checked)
+    let nulls := absent checked
+    if nulls ≠ info.numNulls then .error (report (.v2Nulls info.numNulls nulls))
+    else .ok checked
+
+def checkV2Slots (info : Page.DataV2) (reps : List Nat) (start : State)
+    (decode : Unit → Except PageCause DecodedPage) : Except PageCause DecodedPage :=
+  (checkV2Counts info reps start.slot id absentSlots decode).map closeV2
 
 def decodeV2Slots (leaf : Leaf) (info : Page.DataV2) (reps defs : List Nat) (suffix : Bytes)
     (start : State) (rowCeiling : Nat) : Except PageCause DecodedPage :=
@@ -604,6 +608,7 @@ structure V2SectionsWireWith (limits : RecursiveSchema.Chunk.Limits)
   definitions : V2LevelWire limits.levels maxDefinition info.numValues
     (bytesAt source sections.spans.definition) sections.definitions
   count : sections.repetitions.length = info.numValues
+  definitionCount : sections.definitions.length = info.numValues
 
 structure V2SectionsWire (limits : Limits) (leaf : Leaf) (source : Bytes) (frame : Page.Frame)
     (info : Page.DataV2) (sections : V2Sections) : Prop where
@@ -664,7 +669,7 @@ structure Dictionary where
   codec : DictionaryCodec
   deriving Repr
 
-def readDictionary (limits : Limits) (leaf : Leaf) (source : Bytes) (frame : Page.Frame)
+def readDictionaryWith (limits : Limits) (kind : RecursiveSchema.Kind) (source : Bytes) (frame : Page.Frame)
     (codec : DictionaryCodec := .uncompressed) : Except PageCause Dictionary := do
   let .dictionary info := frame.value.kind | throw .missingDictionary
   if info.encoding ≠ 0 then throw (.dictionaryEncoding info.encoding)
@@ -677,28 +682,68 @@ def readDictionary (limits : Limits) (leaf : Leaf) (source : Bytes) (frame : Pag
     throw (.header (.pageSizes frame.value.uncompressedSize frame.value.compressedSize))
   else
     let body ← readV1Body limits codec.column source frame
-    let entries ← (RecursiveSchema.Chunk.readWords leaf.kind info.numValues body).mapError .plain
+    let entries ← (RecursiveSchema.Chunk.readWords kind info.numValues body).mapError .plain
     return ⟨frame, entries.toArray, codec⟩
 
-structure DictionaryWire (limits : Limits) (leaf : Leaf) (source : Bytes)
-    (dictionary : Dictionary) : Prop where
-  original : ∃ (info : Page.Dictionary) (body : Bytes) (words : List (List UInt8)),
+def readDictionary (limits : Limits) (leaf : Leaf) (source : Bytes) (frame : Page.Frame)
+    (codec : DictionaryCodec := .uncompressed) : Except PageCause Dictionary :=
+  readDictionaryWith limits leaf.kind source frame codec
+
+def DictionaryContentsWire (limits : Limits) (kind : RecursiveSchema.Kind) (source : Bytes)
+    (dictionary : Dictionary) : Prop :=
+  ∃ (info : Page.Dictionary) (body : Bytes) (words : List (List UInt8)),
     dictionary.frame.value.kind = .dictionary info ∧ info.encoding = 0 ∧
     info.numValues ≤ limits.maxDictionaryEntries ∧
     dictionary.frame.value.compressedSize ≤ limits.maxDictionaryBytes ∧
     dictionary.frame.value.uncompressedSize ≤ limits.maxDictionaryBytes ∧
     V1BodyWire limits dictionary.codec.column source dictionary.frame body ∧
     body.toList = words.flatten ∧ words.length = info.numValues ∧
-    (∀ word ∈ words, word.length = RecursiveSchema.Chunk.wordWidth leaf.kind) ∧
-    dictionary.entries = (words.map (RecursiveSchema.Chunk.readWord leaf.kind)).toArray
+    (∀ word ∈ words, word.length = RecursiveSchema.Chunk.wordWidth kind) ∧
+    dictionary.entries = (words.map (RecursiveSchema.Chunk.readWord kind)).toArray
+
+structure DictionaryPrefixError where
+  ordinal : Nat
+  byte : Nat
+  cause : PageCause
+
+/-- Consume a leading dictionary from the original frame chain. Its
+successor cursor must equal the original data anchor. -/
+def readFramedDictionary (limits : Limits) (kind : RecursiveSchema.Kind) (source : Bytes)
+    (span : Footer.Span) (metadata : Footer.ColumnMetadata) (frames : List Page.Frame)
+    (codec : DictionaryCodec) : Except DictionaryPrefixError (Dictionary × List Page.Frame) :=
+  let fail := DictionaryPrefixError.mk 0 span.start
+  match metadata.dictionaryPageOffset with
+  | none => .error (fail .missingDictionary)
+  | some offset =>
+    if offset ≠ Int.ofNat span.start then .error (fail (.dictionaryOffset offset))
+    else match frames with
+      | [] => .error (fail .missingDictionary)
+      | frame :: rest => do
+        let table ← (readDictionaryWith limits kind source frame codec).mapError fail
+        if metadata.dataPageOffset ≠ Int.ofNat frame.payload.stop ∨ frame.payload.stop ≥ span.stop then
+          .error ⟨1, frame.payload.stop, .dataOffset metadata.dataPageOffset frame.payload.stop⟩
+        else .ok (table, rest)
+
+structure FramedDictionaryWire (limits : Limits) (kind : RecursiveSchema.Kind) (source : Bytes)
+    (span : Footer.Span) (metadata : Footer.ColumnMetadata) (frames : List Page.Frame)
+    (codec : DictionaryCodec) (table : Dictionary) (rest : List Page.Frame) : Prop where
+  original : frames = table.frame :: rest
+  codecExact : table.codec = codec
+  dictionaryOffset : metadata.dictionaryPageOffset = some (Int.ofNat span.start)
+  dataOffset : metadata.dataPageOffset = Int.ofNat table.frame.payload.stop
+  hasData : table.frame.payload.stop < span.stop
+  contents : DictionaryContentsWire limits kind source table
+
+structure DictionaryWire (limits : Limits) (leaf : Leaf) (source : Bytes)
+    (dictionary : Dictionary) : Prop where
+  original : DictionaryContentsWire limits leaf.kind source dictionary
 
 def decodeDictionarySlots (limits : Limits) (leaf : Leaf) (dictionary : Array Word)
     (repetitions definitions : List Nat) (suffix : Bytes) (start : State) (rowCeiling : Nat) :
     Except PageCause DecodedPage := do
   let classified ← classifySlots leaf rowCeiling repetitions definitions start
   let mask := classified.levels.map LevelSlot.present
-  let indices ← (DictionaryIndex.readIndices limits.indices (mask.count true) suffix).mapError .dictionaryIndices
-  let words ← (DictionaryIndex.select dictionary indices).mapError .dictionaryIndices
+  let words ← (DictionaryIndex.readValues limits.indices dictionary (mask.count true) suffix).mapError .dictionaryIndices
   let aligned ← (FlatPage.reconstruct mask words).mapError .alignment
   return ⟨classified.levels, aligned, classified.after⟩
 

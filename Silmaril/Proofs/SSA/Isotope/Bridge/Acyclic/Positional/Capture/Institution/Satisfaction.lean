@@ -15,8 +15,80 @@ open LambdaSSA.Acyclic.Positional.Capture.Reverse
 
 set_option backward.isDefEq.respectTransparency false
 
-variable {τ υ κ ε δ ξ : Type} [TypeFormers τ] [TypeFormers υ] [TypeFormers κ]
-  {P : InstrSig τ ε} {Q : InstrSig υ δ} {S : InstrSig κ ξ}
+section RankedPullback
+
+universe u v w x y h k
+
+variable {τ υ : Type u} {ε δ : Type w} [TypeFormers τ] [TypeFormers υ]
+  {P : InstrSig.WithUniverses.{u, v, w} τ ε} {Q : InstrSig.WithUniverses.{u, v, w} υ δ}
+  (g : SignatureMap P.Instr Q.Instr τ υ ε δ) [g.PreservesProducts] [g.PreservesSums]
+  {V : Type x} {C : Type y} [Category.{h} V] [Category.{k} C]
+  [CartesianMonoidalCategory V] [SymmetricCategory V]
+  [PremonoidalCategory C] [SymmetricPremonoidalCategory C]
+  [HasFiniteCoproducts V] [HasFiniteCoproducts C]
+  [DistributiveTensor V] [DistributivePremonoidalCategory C]
+  [Iteration C] [ElgotCategory C] {J : V ⥤ C} [StrongElgotFreydCategory J]
+
+open LambdaSSA.Semantics.Categorical (denoteRegion)
+
+theorem denoteRanked_map_proof (K : CoherentRegionModel J Q)
+    {d : Nat} {β : BoundCtx τ d} {L : List τ} (p : RankedEntry P.Instr β L) :
+    HEq (denoteRanked J (K.pullbackOfWitness g (regionWitnessPullback g K)) p)
+      (denoteRanked J K (p.mapSignature g)) := by
+  have h := K.denoteRegion_pullback g (regionWitnessPullback g K)
+    (p.table.toSSA_hasType p.index p.entry)
+  have agree {Γ Γ' : LambdaSSA.VCtx υ} {r r' : LambdaSSA.Region Q.Instr}
+      (eΓ : Γ = Γ') (er : r = r') {hr : LambdaSSA.Region.HasType Γ r (L.map g.ty)}
+      {hr' : LambdaSSA.Region.HasType Γ' r' (L.map g.ty)} :
+      letI := K.instructions
+      HEq (denoteRegion J K.types hr) (denoteRegion J K.types hr') := by
+    cases eΓ
+    cases er
+    rfl
+  exact h.trans (agree (boundCtx_toList_mapTypes g.ty β).symm
+    (p.table.toSSA_mapSignature g p.index p.entry).symm)
+
+theorem sat_ranked_pullback_proof (K : CoherentRegionModel J Q) (e : RankedEquation P) :
+    let K' := K.pullbackOfWitness g (regionWitnessPullback g K)
+    denoteRanked J K (mapRanked g e).2.1 = denoteRanked J K (mapRanked g e).2.2 ↔
+      denoteRanked J K' e.2.1 = denoteRanked J K' e.2.2 := by
+  have hl := denoteRanked_map_proof g K e.2.1
+  have hr := denoteRanked_map_proof g K e.2.2
+  constructor <;> intro hEq
+  · exact eq_of_heq (hl.trans ((heq_of_eq hEq).trans hr.symm))
+  · exact eq_of_heq (hl.symm.trans ((heq_of_eq hEq).trans hr))
+
+private theorem rankedReduct_ext {D : Type*} [Category* D]
+    {F G : D ⥤ (rankedRoom J P).Mod} (he : ∀ K, F.obj K = G.obj K) : F = G := by
+  refine CategoryTheory.Functor.ext he (fun _ _ _ => ?_)
+  exact (ShrinkHoms.inverse.{0} (Discrete (CoherentRegionModel J P))).map_injective
+    (Subsingleton.elim _ _)
+
+theorem rankedReduct_id_proof :
+    rankedReduct (P := P) (Q := P) (J := J) SignatureMap.id = 𝟭 (rankedRoom J P).Mod := by
+  apply rankedReduct_ext
+  intro K
+  exact congrArg (ShrinkHoms.toShrinkHoms ∘ Discrete.mk) (K.fromShrinkHoms.as.pullback_id _)
+
+variable {κ : Type u} {ξ : Type w} [TypeFormers κ] {S : InstrSig.WithUniverses.{u, v, w} κ ξ}
+  (h : SignatureMap Q.Instr S.Instr υ κ δ ξ) [h.PreservesProducts] [h.PreservesSums]
+
+theorem rankedReduct_comp_proof :
+    rankedReduct (J := J) (h.comp g) = rankedReduct (J := J) h ⋙ rankedReduct (J := J) g := by
+  apply rankedReduct_ext
+  intro K
+  exact congrArg (ShrinkHoms.toShrinkHoms ∘ Discrete.mk)
+    (K.fromShrinkHoms.as.pullback_comp g h _ _ _)
+
+end RankedPullback
+
+section RankedMaps
+
+universe u v w
+
+variable {τ υ κ : Type u} {ε δ ξ : Type w} [TypeFormers τ] [TypeFormers υ] [TypeFormers κ]
+  {P : InstrSig.WithUniverses.{u, v, w} τ ε} {Q : InstrSig.WithUniverses.{u, v, w} υ δ}
+  {S : InstrSig.WithUniverses.{u, v, w} κ ξ}
   (g : SignatureMap P.Instr Q.Instr τ υ ε δ) [g.PreservesProducts] [g.PreservesSums]
   (h : SignatureMap Q.Instr S.Instr υ κ δ ξ) [h.PreservesProducts] [h.PreservesSums]
   {d : Nat} {β : BoundCtx τ d} {L : List τ}
@@ -52,6 +124,14 @@ theorem mapRanked_comp_proof (e : RankedEquation P) :
   have hr := ranked_map_comp g h r
   unfold mapRanked
   congr! (config := .unfoldSameFun) 2 <;> simp [SignatureMap.comp, List.map_map]
+
+end RankedMaps
+
+variable {τ υ κ ε δ ξ : Type} [TypeFormers τ] [TypeFormers υ] [TypeFormers κ]
+  {P : InstrSig τ ε} {Q : InstrSig υ δ} {S : InstrSig κ ξ}
+  (g : SignatureMap P.Instr Q.Instr τ υ ε δ) [g.PreservesProducts] [g.PreservesSums]
+  (h : SignatureMap Q.Instr S.Instr υ κ δ ξ) [h.PreservesProducts] [h.PreservesSums]
+  {d : Nat} {β : BoundCtx τ d} {L : List τ}
 
 theorem mapGrammar_id_proof (e : GrammarEquation P) :
     mapGrammar (P := P) (Q := P) SignatureMap.id e = e := by
@@ -116,15 +196,6 @@ private theorem denote_ranked_finite (K : CoherentRegionModel J P) (p : RankedEn
   let _ := K.coherent
   exact p.table.toFiniteExit_denote J K.types p.checked p.index p.entry
 
-theorem denoteRanked_map_proof (K : CoherentRegionModel J Q) (p : RankedEntry P.Instr β L) :
-    HEq (denoteRanked J (K.pullbackOfWitness g (regionWitnessPullback g K)) p)
-      (denoteRanked J K (p.mapSignature g)) := by
-  let K' := K.pullbackOfWitness g (regionWitnessPullback g K)
-  exact (heq_of_eq (denote_ranked_finite K' p).symm).trans
-    ((denoteFiniteExit_pullback g K p.toFiniteExit).trans (heq_of_eq
-      ((congrArg (K.denoteFiniteExit J) (ranked_finite_map_entry g p).symm).trans
-        (denote_ranked_finite K (p.mapSignature g)))))
-
 theorem sat_ranked_finite_proof (K : (rankedRoom J P).Mod) (e : RankedEquation P) :
     (finiteExitRoom J P).Sat K (rankedFiniteExit e) ↔ (rankedRoom J P).Sat K e := by
   change K.fromShrinkHoms.as.denoteFiniteExit J e.2.1.toFiniteExit =
@@ -135,14 +206,6 @@ theorem sat_ranked_finite_proof (K : (rankedRoom J P).Mod) (e : RankedEquation P
 private theorem denote_number (K : CoherentRegionModel J P) (p : Program P.Instr β L) :
     denoteRanked J K (ofGrammar p) = K.denoteFiniteExit J p.toFiniteExit :=
   (denote_ranked_finite K (ofGrammar p)).symm.trans (congrArg (K.denoteFiniteExit J) p.toTable_render)
-
-theorem sat_mapRanked_proof (K : (rankedRoom J Q).Mod) (e : RankedEquation P) :
-    (rankedRoom J Q).Sat K (mapRanked g e) ↔
-      (rankedRoom J P).Sat ((ssaSignatureCorridor g).mod.obj K) e := by
-  have h := sat_ranked_finite_proof K (mapRanked g e)
-  rw [map_rankedFiniteExit_proof] at h
-  exact h.symm.trans (((finiteExitCorridor g).sat K (rankedFiniteExit e)).trans
-    (sat_ranked_finite_proof _ e))
 
 omit [FreydCategory.CentralUnit J] in
 theorem sat_mapGrammar_proof (A : (grammarRoom J Q).Mod) (e : GrammarEquation P) :

@@ -14,7 +14,7 @@ development-environment checks, but defer the full Lean build until ready.
 | Development environments | Docker and Nix cross-tool smoke, in parallel | 10 minutes each |
 | CI helpers | Cache credential/path tests and timing tests | 2 minutes |
 | CI | Require every selected check to pass | 1 minute |
-| CI time budget | Fail separately when the attempt exceeds five minutes, not counting module compilation | 2 minutes |
+| CI time budget | Enforce the timing limits below after correctness checks finish | 2 minutes |
 
 `make check` builds the full Lean library and native tools with `--wfail`. It runs
 the layout, process facts, header, SHA artifact, x86 catalogue and offline LPS
@@ -33,13 +33,30 @@ changed. These changes check everything:
 - any other file that is not in the Makefile's `SCOPE_EXCLUDE` list (files that
   Lake never reads), such as `.github/`, the `Makefile` or `tools/binaryen-lean/`.
 With no Lake target, the job restores nothing and runs only the source checks.
-The timing check waits for all selected correctness jobs. It includes their
-setup, cache transfer, tests and publication, plus waits after the attempt
-starts. Time Lake spends compiling modules the run had to build does not count:
-the check reads Lake's `Built … (duration)` lines from the job logs and reports
-both the elapsed time and the compile time. Restores and no-op Lake walks
-still count. GitHub's wait before `run_started_at` and final workflow teardown are
-outside this measurement. Reruns use the current attempt's start time.
+
+## CI time budget
+
+The timing check runs after the correctness result. It fails above 300 seconds
+or, when the prove job selects the full Lake target list, above 600 seconds.
+The full-suite limit also applies to pull requests that select that list.
+
+The [collector](../scripts/check-ci-time.py) takes the union of active job
+intervals using each job's latest attempt. It skips jobs that GitHub marks
+skipped or that have yet to start. Each interval starts at the job's GitHub
+start time and ends at its completion or the time of measurement. Overlapping
+jobs count once. A rerun keeps earlier passing jobs that GitHub carries forward.
+The summary reports gaps with no active job as waiting time and excludes them
+from the budget. The collector's own elapsed time through the measurement counts.
+
+The collector subtracts the union of compilation intervals inferred from
+timestamped Lake `Built … (duration)` lines in completed job logs. Setup,
+cache restores, no-op Lake walks, and tests still count outside those intervals.
+
+The timing job checks out only `scripts/check-ci-time.py` and fetches the job
+metadata and logs from GitHub with read-only permissions. This sparse checkout
+leaves check coverage and permissions unchanged. The savings are confined to
+checkout on the timing runner. Remote `make check` retains its runtime and
+variance.
 
 ## Cache and first run
 
@@ -63,15 +80,14 @@ outside this measurement. Reruns use the current attempt's start time.
 
 After a toolchain or archive-tool change no published build matches. Run **CI**
 manually on **main** with **seed** checked: it builds cold with a 90-minute Lean
-limit, runs all correctness checks, and publishes. Only this explicit manual mode
-skips the five-minute timing check.
+limit, runs all correctness checks, and publishes. This explicit manual mode
+skips the timing check.
 
 A fork pull request's public Linux runner has four CPUs and 16 GB RAM.
 `LEAN_NUM_THREADS=2` limits Lake's worker pool; the native release suites run one
 per core.
 Logs record available disk and memory, build-tree size and `time -v` results.
 The latter reports the largest process RSS, not total concurrent memory.
-A cold build's compilation does not count against the time budget.
 
 Thomas owns the manual seed and timing helper. Remove the seed when the standard
 Lean action supports main-only publication without it; remove the timing helper when

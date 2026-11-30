@@ -46,14 +46,28 @@ structure CheckedGroup where
   chunk : Leaf.Chunk
   frames : List Parquet.Page.Frame
 
-def checkGroup (limits : Leaf.Limits) (bound : Bound) (index : Nat) :
-    Except Leaf.Error CheckedGroup := do
-  let chunk ← Leaf.selectChunkWith .scalarDispatch limits bound index
+/-- The LZ4_RAW group reader requires a modern nullable binding. -/
+inductive Profile (bound : Bound) where
+  | scalarDispatch
+  | lz4RawPlain (admitted : bound.ModernOptional)
+
+def Profile.selectChunk {bound : Bound} (profile : Profile bound) (limits : Leaf.Limits)
+    (index : Nat) : Except Leaf.Error Leaf.Chunk :=
+  match profile with
+  | .scalarDispatch => Leaf.selectChunkWith .scalarDispatch limits bound index
+  | .lz4RawPlain admitted => Leaf.selectLz4RawChunk limits bound admitted index
+
+def checkGroupWith (limits : Leaf.Limits) (bound : Bound) (profile : Profile bound)
+    (index : Nat) : Except Leaf.Error CheckedGroup := do
+  let chunk ← profile.selectChunk limits index
   let frames ← (Parquet.Page.readChunk limits.framing bound.snapshot.bytes chunk.span).mapError .framing
   let expected := chunk.group.numRows.toNat
   let actual := (frames.map Internal.pageSlots).sum
   if actual ≠ expected then throw (.rowCount expected actual)
   return ⟨chunk, frames⟩
+
+def checkGroup (limits : Leaf.Limits) (bound : Bound) :=
+  checkGroupWith limits bound .scalarDispatch
 
 /-- Select a single decoder from the original data header and selected footer declaration. -/
 def route (declared : List Int) (frame : Parquet.Page.Frame) (ordinal : Nat) :
@@ -67,7 +81,8 @@ def route (declared : List Int) (frame : Parquet.Page.Frame) (ordinal : Nat) :
     | some encoding =>
       if declared.contains tag then .ok encoding else .error (atPage (.undeclaredEncoding tag))
 
-/-- PLAIN uses the same exact preparation for V1 and V2 as the standalone readers. -/
+/-- Decode the physical PLAIN words of a supplied frame with the bound leaf's level layout.
+The caller supplies the codec and frame. Chunk and annotation admission are separate. -/
 def decodePlain (limits : ScalarPage.Limits) (bound : Bound) (codec : Int)
     (frame : Parquet.Page.Frame) (ordinal : Nat) : Except Leaf.Error (List (Option Int64)) := do
   let _ ← (Parquet.Page.Checksum.verify limits.compressedBytes bound.snapshot.bytes frame).mapError
@@ -103,6 +118,7 @@ def decodeZstd (scalars : Limits) (limits : ScalarPage.Limits) (bound : Bound)
   let values ← decodeZstdValues scalars encoding prepared frame ordinal
   (FlatPage.reconstruct prepared.mask values).mapError (atPage ∘ .zstd ∘ .scalar ∘ .levels)
 
+/-- Decode a supplied frame using the caller's codec and value encoding. -/
 def decodeSelected (scalars : Limits) (limits : ScalarPage.Limits) (bound : Bound) (codec : Int)
     (encoding : Encoding) (frame : Parquet.Page.Frame) (ordinal : Nat) : Except Leaf.Error (List (Option Int64)) :=
   if codec = 6 then decodeZstd scalars limits bound encoding frame ordinal
@@ -113,6 +129,8 @@ def decodeSelected (scalars : Limits) (limits : ScalarPage.Limits) (bound : Boun
     | .delta => Delta.decodePage scalars.delta page bound codec frame ordinal
     | .split => ByteStreamSplit.decodePage scalars.split page bound codec frame ordinal
 
+/-- Route and decode physical slots from a supplied frame and declarations. Checked chunk
+admission belongs to `Profile.selectChunk`, which supplies the original footer declarations. -/
 def decodePage (scalars : Limits) (limits : ScalarPage.Limits) (bound : Bound) (codec : Int)
     (declared : List Int) (frame : Parquet.Page.Frame) (ordinal : Nat) : Except Leaf.Error (List (Option Int64)) := do
   let encoding ← route declared frame ordinal
@@ -179,13 +197,16 @@ def PageWire (scalars : Limits) (limits : ScalarPage.Limits) (bound : Bound) (co
         | .delta => Delta.PageWire scalars.delta page bound codec frame slots
         | .split => ByteStreamSplit.PageWire scalars.split page bound codec frame slots
 
-def readGroup (scalars : Limits) (limits : Leaf.Limits) (bound : Bound) (index : Nat) :
-    Except Leaf.Error (Slots bound) := do
-  let group ← checkGroup limits bound index
+def readGroupWith (scalars : Limits) (limits : Leaf.Limits) (bound : Bound)
+    (profile : Profile bound) (index : Nat) : Except Leaf.Error (Slots bound) := do
+  let group ← checkGroupWith limits bound profile index
   let metadata := group.chunk.column.metadata
   let pages ← group.frames.zipIdx.mapM fun (frame, ordinal) =>
     decodePage scalars limits.page bound metadata.codec metadata.encodings frame ordinal
   return pages.flatten.map (Option.map bound.binding.descriptor.decode)
+
+def readGroup (scalars : Limits) (limits : Leaf.Limits) (bound : Bound) :=
+  readGroupWith scalars limits bound .scalarDispatch
 
 def readBound (scalars : Limits) (limits : Leaf.Limits) (bound : Bound) : Events.ToIpc.Source :=
   Events.readBoundWith bound (readGroup scalars limits bound)

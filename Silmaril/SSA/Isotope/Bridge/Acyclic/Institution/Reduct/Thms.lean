@@ -13,8 +13,12 @@ open CategoryTheory CategoryTheory.Limits
 open Silmaril.Logic.Metatheory.TheoryModel
 open LambdaSSA.Semantics.Categorical
 
-variable {τ ε : Type} [TypeFormers τ] {P Q S : InstrSig τ ε}
-  {V C : Type 1} [Category.{0} V] [Category.{0} C]
+section
+
+universe u v w x y h k
+
+variable {τ : Type u} {ε : Type w} [TypeFormers τ] {P Q S : InstrSig.WithUniverses.{u, v, w} τ ε}
+  {V : Type x} {C : Type y} [Category.{h} V] [Category.{k} C]
   [CartesianMonoidalCategory V] [SymmetricCategory V]
   [PremonoidalCategory C] [SymmetricPremonoidalCategory C]
   [HasFiniteCoproducts V] [HasFiniteCoproducts C]
@@ -47,13 +51,6 @@ witnesses to the same typed target region, so target coherence suffices. -/
       simp only [CoherentRegionModel.reduct, restrictInstructions_comp_proof]
       rfl
 
-/-- The reduct square agrees with the existing operation-algebra reduct,
-including transport at primitives whose type equalities are propositional. -/
-theorem CoherentRegionModel.caseAlgebra_reduct (g : P ⟶ Q) (K : CoherentRegionModel J Q) :
-    (K.reduct g).caseAlgebra =
-      Algebra.reductObj (LetCase.sigHom (Ctx.nil : Ctx Empty τ) g) K.caseAlgebra :=
-  (caseAlgebra_reduct_proof g K).symm
-
 /-- Categorical denotation in the reduct equals the denotation after relabelling. -/
 theorem CoherentRegionModel.denoteRegion_reduct (g : P ⟶ Q) (K : CoherentRegionModel J Q)
     {Γ : LambdaSSA.VCtx τ} {r : LambdaSSA.Region P.Instr} {L : LambdaSSA.LCtx τ}
@@ -62,5 +59,27 @@ theorem CoherentRegionModel.denoteRegion_reduct (g : P ⟶ Q) (K : CoherentRegio
     (letI := K.instructions
      denoteRegion J K.types (hr.mapInstr (InstrSig.Hom.instr g) ⟨g.source, g.target⟩)) :=
   denoteRegion_reduct_proof g K hr
+
+end
+
+section
+
+variable {τ ε : Type} [TypeFormers τ] {P Q S : InstrSig τ ε}
+  {V C : Type 1} [Category.{0} V] [Category.{0} C]
+  [CartesianMonoidalCategory V] [SymmetricCategory V]
+  [PremonoidalCategory C] [SymmetricPremonoidalCategory C]
+  [HasFiniteCoproducts V] [HasFiniteCoproducts C]
+  [DistributiveTensor V] [DistributivePremonoidalCategory C]
+  [Iteration C] [ElgotCategory C] {J : V ⥤ C} [StrongElgotFreydCategory J]
+
+/-- The reduct square agrees with the existing operation-algebra reduct,
+including transport at primitives whose type equalities are propositional. -/
+theorem CoherentRegionModel.caseAlgebra_reduct (g : P ⟶ Q) (K : CoherentRegionModel J Q) :
+    (K.reduct g).caseAlgebra =
+      Algebra.reductObj (LetCase.sigHom (Ctx.nil : Ctx Empty τ) g) K.caseAlgebra :=
+  (caseAlgebra_reduct_proof g K).symm
+
+
+end
 
 end Silmaril.Isotope.Institution.Acyclic

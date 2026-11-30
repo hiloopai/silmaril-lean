@@ -91,7 +91,7 @@ private theorem unique {arity : Nat} {request : Request arity} {first second : R
     cases right with
     | equalTuple _ _ same => contradiction
     | unequalTuple => rfl
-  | asserted | assertionFailed | textConversion | truthConversion | intFromBool | callable | isinstance | distinctIntBool | copyTuple | copyTupleObject => cases right; rfl
+  | asserted | assertionFailed | equalStockClass | textConversion | truthConversion | intFromBool | callable | isinstance | distinctIntBool | copyTuple | copyTupleObject => cases right; rfl
   | falseAsserted | falseAssertionFailed | tupleAsserted | tupleAssertionFailed => cases right; rfl
   | listAsserted _ nonempty =>
     cases right with
@@ -152,10 +152,13 @@ private theorem computed (callee : Value) (arguments : List Value) :
     | compare left right =>
       rw [invoke, decoded]
       by_cases same : left = right
-      · simp [same]
+      · simp [Silmaril.Languages.Python.Core.Closure.assertEqualIntegers, same, Except.map, Except.mapError]
         exact .equal _ _ rfl
-      · simp [same]
+      · simp [Silmaril.Languages.Python.Core.Closure.assertEqualIntegers, same, Except.map, Except.mapError]
         exact .unequal _ _ same
+    | compareStockClass =>
+      rw [invoke, decoded]
+      exact .equalStockClass
     | compareNumeric left right =>
       rw [invoke, decoded]
       by_cases same : left.equal right = true

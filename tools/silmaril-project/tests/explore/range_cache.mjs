@@ -5,6 +5,7 @@ import { spawn, execFileSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { waitForPagesServer } from "./pages-server-ready.mjs";
 
 const site = path.resolve(process.argv[2]);
 const pw = await import(process.env.PLAYWRIGHT_CORE || "/usr/local/lib/node_modules/playwright-core/index.mjs");
@@ -55,11 +56,7 @@ const srv = spawn("python3", ["-I", new URL("./pages_server.py", import.meta.url
   "--root", tmp, "--port", String(port), "--log", log], { stdio: "inherit" });
 const browser = await pw.chromium.launch({ executablePath: chrome });
 try {
-  for (let i = 0; ; i++) {
-    try { if ((await fetch(server)).ok) break; } catch { /* waiting for listen */ }
-    if (i === 100) throw new Error("Pages test server did not start");
-    await new Promise(resolve => setTimeout(resolve, 25));
-  }
+  await waitForPagesServer(server);
   const ctx = await browser.newContext();
   const page = await ctx.newPage();
   const entries = () => fs.readFileSync(log, "utf8").trim().split("\n").filter(Boolean).map(JSON.parse)

@@ -118,15 +118,12 @@ jobs:
         uses: ./.github/actions/lake-cache-tool
       - name: Choose the Lake targets
         id: targets
-        # A pull request checks what its diff can change (HEAD^1 is the base of the
-        # merge commit); main, a manual or a nightly check covers everything. The prove client
-        # takes `CHECK_TARGETS=…` as one argv element of at most 4096 characters (#752): a
-        # longer narrowed list falls back to the full list, which covers it
-        # (scripts/ci-targets.py; it fails rather than drop a target).
+        # A pull request checks what its diff can change. HEAD^1 is the base
+        # of the merge commit. Lake does not read this workflow.
         run: |
-          scoped=$(make -s scope BASE=${{ github.event_name == 'pull_request' && 'HEAD^1' || '' }})
+          targets=$(make -s scope BASE=${{ github.event_name == 'pull_request' && 'HEAD^1' || '' }} \
+            --eval='scope: SCOPE_EXCLUDE += ".github/workflows/ci-lean.yml"')
           full=$(make -s scope)
-          targets=$(python3 scripts/ci-targets.py --scoped "$scoped" --full "$full")
           echo "CHECK_TARGETS=$targets" >> "$GITHUB_ENV"
           full_suite=false
           if [ -n "$targets" ] && [ "$targets" = "$full" ]; then
@@ -169,10 +166,15 @@ jobs:
           args=()
           for target in $CHECK_TARGETS; do args+=(--build "$target"); done
           case " $CHECK_TARGETS " in *" wasm-opt "*) args+=(--out build/wasm-checks.json) ;; esac
-          args+=(-- make check "CHECK_TARGETS=$CHECK_TARGETS")
+          check_jobs=2
           if [[ '${{ steps.targets.outputs.full-suite }}' == 'true' ]]; then
-            args+=(CHECK_JOBS=3)
+            check_jobs=3
           fi
+          chunks=$(python3 scripts/ci-targets.py "$CHECK_TARGETS")
+          mapfile -t target_chunks <<< "$chunks"
+          # The client limits each argv entry. Join target chunks on the worker.
+          args+=(-- bash -c 'jobs=$1; shift; exec make check "CHECK_TARGETS=$*" "CHECK_JOBS=$jobs"' \
+            check "$check_jobs" "${target_chunks[@]}")
           hiloop-prove run "${args[@]}"
       - name: Retain native check results
         if: always()

@@ -69,16 +69,20 @@ def readOffset (width : Width) (buffers : Buffers) (index : Nat) : Except Error 
   else if word > buffers.data.len then .error (.offsetOutsideData index word buffers.data.len)
   else .ok word
 
-/-- Even a null slot must have a valid adjacent offset pair. A valid slot
-with equal offsets returns present zero-length bytes. -/
-def readSlot (width : Width) (buffers : Buffers) (index : Nat) : Except Error (Option KBytes) := do
+/-- Check the adjacent physical words independently of validity. -/
+def readWindow (width : Width) (buffers : Buffers) (index : Nat) : Except Error (Nat × Nat) := do
   let lo ← readOffset width buffers index
   let hi ← readOffset width buffers (index + 1)
   if hi < lo then .error (.offsetDescending (index + 1) lo hi)
-  else
-    match Body.validAt buffers.validity index with
-    | none => .error (.ipc (.malformed .validityBitmap))
-    | some valid => .ok (if valid then some (buffers.data.slice lo (hi - lo)) else none)
+  else .ok (lo, hi)
+
+/-- Even a null slot must have a valid adjacent offset pair. A valid slot
+with equal offsets returns present zero-length bytes. -/
+def readSlot (width : Width) (buffers : Buffers) (index : Nat) : Except Error (Option KBytes) := do
+  let (lo, hi) ← readWindow width buffers index
+  match Body.validAt buffers.validity index with
+  | none => .error (.ipc (.malformed .validityBitmap))
+  | some valid => .ok (if valid then some (buffers.data.slice lo (hi - lo)) else none)
 
 /-- Validate offset zero even for zero rows. Nonzero initial offsets and
 trailing bytes are admitted as long as all logical windows fit. -/

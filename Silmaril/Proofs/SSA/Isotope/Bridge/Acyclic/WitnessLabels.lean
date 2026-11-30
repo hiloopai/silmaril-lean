@@ -13,9 +13,11 @@ open LetIter.Semantics.Categorical (TypeModel)
 open LambdaSSA.Semantics.Categorical
 open scoped MonoidalCategory
 
-variable {τ υ ε δ : Type} [TypeFormers τ] [TypeFormers υ]
-  {P : InstrSig τ ε} {Q : InstrSig υ δ}
-  {V : Type 1} [Category.{0} V] [CartesianMonoidalCategory V] [HasFiniteCoproducts V]
+universe u v w x h
+
+variable {τ υ : Type u} {ε δ : Type w} [TypeFormers τ] [TypeFormers υ]
+  {P : InstrSig.WithUniverses.{u, v, w} τ ε} {Q : InstrSig.WithUniverses.{u, v, w} υ δ}
+  {V : Type x} [Category.{h} V] [CartesianMonoidalCategory V] [HasFiniteCoproducts V]
   (g : SignatureMap P.Instr Q.Instr τ υ ε δ) [g.PreservesProducts] [g.PreservesSums]
   (M : TypeModel υ V)
 
@@ -48,7 +50,7 @@ private theorem heq_of_sigma_ι_comp {n m : Nat} (hn : n = m) {F : Fin n → V} 
   intro i
   exact eq_of_heq (h i i rfl)
 
-private theorem labelInject_get_heq {σ : Type} [TypeFormers σ] (T : TypeModel σ V)
+private theorem labelInject_get_heq {σ : Type u} [TypeFormers σ] (T : TypeModel σ V)
     {L : LambdaSSA.LCtx σ} (j : Fin L.length) {A : σ} (h : LambdaSSA.At L j.val A) :
     HEq (labelInject T j.val h) (Sigma.ι (fun k : Fin L.length => T.obj (L.get k)) j) := by
   have hA : L.get j = A := by
@@ -67,12 +69,12 @@ private theorem comp_left_heq {A A' B D : V} (hA : A = A') {f : A ⟶ B} {f' : A
   cases eq_of_heq hf
   rfl
 
-private theorem labelInject_index_eq {σ : Type} [TypeFormers σ] (T : TypeModel σ V)
+private theorem labelInject_index_eq {σ : Type u} [TypeFormers σ] (T : TypeModel σ V)
     {L : LambdaSSA.LCtx σ} {i j : Nat} {A : σ} (e : i = j)
     (hi : LambdaSSA.At L i A) (hj : LambdaSSA.At L j A) :
     labelInject T i hi = labelInject T j hj := by subst j; rfl
 
-private theorem labelInject_list_heq {σ : Type} [TypeFormers σ] (T : TypeModel σ V)
+private theorem labelInject_list_heq {σ : Type u} [TypeFormers σ] (T : TypeModel σ V)
     {L L' : LambdaSSA.LCtx σ} {i : Nat} {A : σ} (e : L = L')
     (hi : LambdaSSA.At L i A) (hj : LambdaSSA.At L' i A) :
     HEq (labelInject T i hi) (labelInject T i hj) := by subst L'; rfl

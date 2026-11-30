@@ -257,6 +257,15 @@ import Silmaril.SSA.SeaOfNodes.Loop.LambdaSSA.Generic.Thms
   and `Graph.returns_iff_denote` compares the return and entire final heap.
   Allocation, split state and memory motion remain open.
   [Linear theorems][son-memory-thms] · [Forwarding][son-memory-forwarding-thms] · [Linear RVSDG lowering][son-memory-rvsdg-thms] · [Diamond theorems][son-memory-diamond-thms] · [Linear worked example][son-memory] · [#3231][pr-memory] · [#3280][pr-memory-diamond]
+- A separate, more specialized track checks guarded dispatch-family
+  native loops (fixed i64 banks with ordered feedback rows, distinct
+  from the `Loop.Graph` pipeline above) and emits both resized RTL.SSA
+  and typed MLIR CF for them. `Producer.Exit.Inversion.returns_iff`,
+  `cf_returns_iff`, `returns_exists_iff`/`rtl_oracle_iff`/`no_return_iff`
+  and `region_returns_iff`/`region_no_return_iff` give forward/converse
+  finite-return and all-budget-absence equivalences between the two
+  backends and the canonical λSSA Region, for that checked profile only.
+  [Guide and decision table][guarded-feedback-rtl] · [Theorems][son-guarded-exit-inversion-thms]
 
 ## Editions and source boundaries
 
@@ -348,8 +357,8 @@ analyses account for loop feedback.
 | Dissertation chapters | Lean obligation | Coverage on main |
 | --- | --- | --- |
 | Ch. 1, introduction | Fix the source/target semantics, permitted optimization observations, and intermediate graph invariant. | Partial. [The three admitted profiles](#start-here) give typed graph boundaries and returned-value observations. [`Diamond.Institution.inst`][son-diamond-inst-thms] gives the native diamond equation contract. The general optimization contract stays open. |
-| Ch. 2, optimistic assumption | Justify what the initial optimistic element says about unknown values and paths. Prove that iterating cyclic equations yields facts safe to use at the chosen fixed point. | Open. |
-| §§3.2–3.5, framework, constant propagation and solving | Instantiate a monotone finite-height framework with primitive transfer functions and a concretization. Establish termination and greatest fixed point in the thesis’s order, or give the order-dual statement explicitly. | Open. |
+| Ch. 2, optimistic assumption | Justify what the initial optimistic element says about unknown values and paths. Prove semantic soundness of the facts derived by iterating cyclic equations. | Partial for Boolean reachability. [`GCM.SCCP.Reachability.solve`][sccp-reachability-defs] starts with nothing marked reachable (the optimistic assumption). [`solve_eq_true_iff_indexedEntryPath`][sccp-reachability-thms] characterizes its marks by finite structural entry paths over the supplied indices. [`solve_eq_true_iff_reachable`][sccp-reachability-thms] extends the result to whole-CFG structural reachability with checked successor closure and an explicit index-to-target equality. [`exists_marked_index_of_mem_runPrefix`][sccp-execution-thms] shows that every block visited by a finite concrete entry prefix of the typed CFG has a marked index in the checked closed inventory. This is a necessary condition for execution. The converse, constant values, and preservation after code removal stay open. |
+| §§3.2–3.5, framework, constant propagation and solving | Instantiate a monotone finite-height framework with primitive transfer functions and a concretization. Establish termination and greatest fixed point in the thesis’s order, or give the order-dual statement explicitly. | Partial for the Boolean reachability sub-lattice. [`GCM.SCCP.Reachability`][sccp-reachability-defs] instantiates the existing generic solver [`HeightBound`][heightbound-thms] over the supplied finite inventory. [`solve_fixed` and `solve_isLeast`][sccp-reachability-thms] establish stability and leastness after bounded iteration from the all-unmarked start. This is the ascending/least reading for a *may* fact, the order dual of the thesis’s descending/greatest convention for the combined product lattice. Primitive transfer functions for constant values, a concretization, and the combined termination bound stay open. |
 | §§3.6–3.9, unreachable code, combined analyses and GVN | Prove value facts and executable-edge facts mutually sound, with Phi transfer over executable edges. State when the combined result improves separate analyses. Use the TOPLAS article’s §§2–4 for the framework and iteration, §§5–6 for the reachability/constant product and profitability, and §7 for adding value numbering. | Open. |
 | §§4.1–4.5, efficient combined algorithm | Specify Hopcroft-style partition refinement, splitting and the effects of executable inputs and constants. Prove the optimized solver computes its specified partition and analysis facts. Keep the complexity bound as a separate theorem with a cost model. | Partial for the congruence-partition slice, open for the combination with executable inputs and constants. [`GVN.Cyclic.refine_eq_iff` and `checkStable_eq_true_iff`][son-gvn-cyclic-thms] give one synchronous partition-refinement round and a checked stability test over a finite typed producer view of one Loop Region. [`GVN.Cyclic.FixedPoint.normalize_stable` and `normalize_coarsest`][son-gvn-cyclic-fixedpoint-thms] iterate that round to a certified coarsest stable structural partition, with a strict-growth fuel bound in place of Hopcroft-style splitting. Combining this with executable-edge and constant facts, the complexity bound, and the execution (semantic) correspondence of the computed classes stay open. |
 | §§4.6–4.11, identities and using the partition | Handle subtraction/comparison, leader/follower identities, and equal-input Phi/Max cases under explicit hypotheses. Prove the resulting equivalences before replacing uses and scheduling. Record any congruences the solver intentionally misses. | Partial. [`Diamond.PhiElim.eliminate_eq_some_iff`][son-phi-elim-thms] covers the equal-address Phi case in a pure diamond. [`GVN.Cyclic.Pass`][son-gvn-cyclic-pass-thms] enumerates single-use redirects from the partition above and checks one shrinking deletion on a supplied loop view, explicitly leaving view extraction, multi-use redirection and iteration across changed views out of scope. [`TwoBackedges.Family.Discovery.Return.Deletion`][son-gvn-cyclic-dead-header-thms] and its `Cleanup` extension check and repeat dead-header-write erasure after automatic return redirection in one two-backedge quad loop family. Algebraic identities beyond equal addresses, and partition-derived rewrites outside this one-view, single-use shape, stay open. |
@@ -689,6 +698,10 @@ validation stay open at the boundaries identified above.
 [egraph]: ../../guarded-egraph.md
 [dataflow]: ../../../Silmaril/Calculi/Dataflow/Thms.lean
 [compiler]: ../compilers.md
+[sccp-reachability-defs]: ../../../Silmaril/SSA/SeaOfNodes/GCM/SCCP/Reachability/Defs.lean
+[sccp-reachability-thms]: ../../../Silmaril/SSA/SeaOfNodes/GCM/SCCP/Reachability/Thms.lean
+[sccp-execution-thms]: ../../../Silmaril/SSA/SeaOfNodes/GCM/SCCP/Reachability/Execution/Thms.lean
+[heightbound-thms]: ../../../Silmaril/Semantics/Dataflow/FiniteHeight/Thms.lean
 [regions]: ../../../regions.toml
 [agents]: ../../../AGENTS.md
 [s01]: https://github.com/SeaOfNodes/Simple/blob/f0a6c6757a795b8e186de0076836a87acef59fa7/chapter01/README.md
@@ -719,3 +732,6 @@ validation stay open at the boundaries identified above.
 [s28b]: https://github.com/SeaOfNodes/Simple/blob/f0a6c6757a795b8e186de0076836a87acef59fa7/chapter28b/README.md
 [s29]: https://github.com/SeaOfNodes/Simple/blob/f0a6c6757a795b8e186de0076836a87acef59fa7/chapter29/README.md
 [s31]: https://github.com/SeaOfNodes/Simple/blob/f0a6c6757a795b8e186de0076836a87acef59fa7/chapter31/README.md
+
+[guarded-feedback-rtl]: ../sea-of-nodes-guarded-feedback-rows-rtl.md
+[son-guarded-exit-inversion-thms]: ../../../Silmaril/Machine/SeaOfNodes/Loop/RTL/Routing/Guarded/Rows/Native/Preheader/Table/Width/Dispatch/Family/MLIR/Prefix/Producer/Exit/Inversion/Thms.lean

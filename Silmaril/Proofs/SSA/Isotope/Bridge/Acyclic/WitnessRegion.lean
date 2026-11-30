@@ -13,9 +13,11 @@ open LetIter.Semantics.Categorical (TypeModel InstructionModel)
 open LambdaSSA.Semantics.Categorical
 open scoped MonoidalCategory
 
-variable {τ υ ε δ : Type} [TypeFormers τ] [TypeFormers υ]
-  {P : InstrSig τ ε} {Q : InstrSig υ δ}
-  {V C : Type 1} [Category.{0} V] [Category.{0} C]
+universe u v w x y h k
+
+variable {τ υ : Type u} {ε δ : Type w} [TypeFormers τ] [TypeFormers υ]
+  {P : InstrSig.WithUniverses.{u, v, w} τ ε} {Q : InstrSig.WithUniverses.{u, v, w} υ δ}
+  {V : Type x} {C : Type y} [Category.{h} V] [Category.{k} C]
   [CartesianMonoidalCategory V] [SymmetricCategory V]
   [PremonoidalCategory C] [SymmetricPremonoidalCategory C]
   [HasFiniteCoproducts V] [HasFiniteCoproducts C]
@@ -25,14 +27,14 @@ variable {τ υ ε δ : Type} [TypeFormers τ] [TypeFormers υ]
   (M : TypeModel υ V) (I : InstructionModel J M Q.Instr)
 
 private def RegionImage (Γ : LambdaSSA.VCtx τ) (r : LambdaSSA.Region P.Instr)
-    (L' : LambdaSSA.LCtx υ) {X : Type} (f : X) : Prop :=
+    (L' : LambdaSSA.LCtx υ) {X : Type k} (f : X) : Prop :=
   ∃ (hr : LambdaSSA.Region.HasType (Γ.map g.ty) (r.mapInstr g.instr) L')
     (a : J.obj (ctxObj M (Γ.map g.ty)) ⟶ J.obj (labelObj M L')),
     (letI := I; RegionDenotes J M hr a) ∧ HEq f a
 
 omit [TypeFormers τ] [g.PreservesProducts] [g.PreservesSums] in
 private theorem retargetRegion {Γ : LambdaSSA.VCtx τ} {r : LambdaSSA.Region P.Instr}
-    {L L' : LambdaSSA.LCtx υ} {X : Type} {f : X} (e : L = L')
+    {L L' : LambdaSSA.LCtx υ} {X : Type k} {f : X} (e : L = L')
     (a : RegionImage g M I Γ r L f) : RegionImage g M I Γ r L' f :=
   e ▸ a
 

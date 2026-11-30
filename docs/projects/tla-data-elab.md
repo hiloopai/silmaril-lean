@@ -124,11 +124,14 @@ scalar and `Endpoints` entry points use the core fragment.
   `[a : S, b : T]` contains the graphs with exactly the listed keys and
   each field value in its own bound. Field expressions use their original
   indexed sites. A repeated label is rejected at its second occurrence.
+- `S \cup T` lowers through the resolved binary union builtin. Both operands
+  contribute to its level and may reach action level. For two tagged sets,
+  membership in the result is membership in either operand.
 - The tagged adapter uses a fixed `CollectionPolicy` for an unrecognized
-  function bound, either unrecognized function-set operand, or a malformed
-  record schema. The policy receives the original operands and the record-set
-  error identifies the first non-set field in source order. No graph or set
-  is assembled from a partial schema.
+  union operand, function bound, function-set operand or malformed record
+  schema. Union passes both evaluated operands to `.setUnion` in source order
+  if either fails to decode as a set. The record-set error identifies the
+  first non-set field in source order.
 
 `Collections.lowerAction` also lowers `UNCHANGED e` to equality of the
 primed and current values of `e`. It uses the same expanded-operand
@@ -184,11 +187,10 @@ from a parsed host, checking the replacement bounds, the graph supplied by
 WITH at all four reads, and the host bindings. The Lean examples independently
 check the mathematical denotations of in-memory source cases.
 
-The whole-module check without a dependency registry stops at the first
-`EXTENDS` edge, `Naturals`. It requires the imported modules and the
-`InternalMemory` and `Memory` instance dependencies. The `vmem` projection
-uses a dedicated source checker for its bounded predecessor LET. Other
-collection clauses still need additional primitives.
+The separate `vmem` gate resolves all three original `EXTENDS` sources
+and certifies the bounded predecessor LET at its original unit index. Its
+documentation records the assumption and instance edges that still block
+whole-module intake. Other collection clauses still need additional primitives.
 [Named predecessor source profile](tla-named-functions.md#source-profile)
 [Pinned module](https://github.com/tlaplus/tlaplus/blob/bc1b506bdcad80bb518bf3776a9161c34ff0fc4c/tlatools/org.lamport.tlatools/test-model/examples/SpecifyingSystems/CachingMemory/WriteThroughCache.tla) ·
 [Corpus gate](../../tests/semantics/tla-collection-binders/WriteThroughCache.lean) ·

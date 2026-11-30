@@ -114,9 +114,9 @@ def linkBody {layout : Layout} (first : Nat) (tree : ScopeTree) : Body.Code layo
   | .assertCodeNames receiver needle rest =>
     let tail := linkBody first tree rest
     ⟨.assertCodeNames receiver needle tail.code, tail.children⟩
-  | .discardCall callee rest =>
+  | .discardCall callee arguments rest =>
     let tail := linkBody first tree rest
-    ⟨.discardCall callee tail.code, tail.children⟩
+    ⟨.discardCall callee arguments tail.code, tail.children⟩
   | .assign slot value rest =>
     let tail := linkBody first tree rest
     ⟨.assign slot value tail.code, tail.children⟩

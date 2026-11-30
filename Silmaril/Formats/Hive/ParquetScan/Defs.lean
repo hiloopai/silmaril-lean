@@ -53,6 +53,21 @@ def assemble {Item : Type*} {output : Scan.Schema String Kind}
       ⟨current.batches ++ tail.batches, tail.termination⟩
     | .closed | .readError _ | .closeError _ => current
 
+/-- Assemble reached traces in order with constant stack use across items.
+Accumulate completed batches in reverse order and reverse once at termination. -/
+def assembleTR {Item : Type*} {output : Scan.Schema String Kind}
+    (traceOf : Item → Events.Trace output Value Error) (items : List Item) :
+    Events.Trace output Value Error := go items []
+where
+  go : List Item → List (Events.Batch output Value) → Events.Trace output Value Error
+    | [], batchesRev => ⟨batchesRev.reverse, .eos⟩
+    | item :: rest, batchesRev =>
+      let current := traceOf item
+      let batchesRev := current.batches.reverseAux batchesRev
+      match current.termination with
+      | .eos => go rest batchesRev
+      | .closed | .readError _ | .closeError _ => ⟨batchesRev.reverse, current.termination⟩
+
 /-- Extend every row of an available trace, keeping the batches and terminal outcome. -/
 def extendTrace (trace : Events.Trace physical Value Error) (cells : Scan.Row schema.toScan Value) :
     Events.Trace (schema.extend physical) Value Error :=

@@ -1,0 +1,115 @@
+module
+
+import Silmaril.SSA.Isotope.Bridge.Acyclic.Positional.Capture.Categorical.WeakTree.Defs
+import Silmaril.SSA.Isotope.Bridge.Acyclic.Positional.Capture.Institution.Thms
+
+/-! # Ranked satisfaction under a type- and effect-changing weak-tree reduct -/
+
+namespace Silmaril.Isotope.Institution.Acyclic.Captured.WeakTreeRegression
+
+open CategoryTheory
+open Silmaril.Elgot.ITree (Tree vis vis_bind)
+open Silmaril.Logic.Institution (Inst)
+open LambdaSSA.Acyclic.Positional.Capture (Table)
+open LambdaSSA.Acyclic.Positional.Capture.WeakTree (rankedModel)
+open LambdaSSA.Semantics.Interaction.Typed (AtomValues ModelTree typeModel)
+open LambdaSSA.Semantics.Interaction.Typed.Ordered (Model)
+open LetIter.ProofRelevant.Semantics.Categorical (typeJ)
+
+private abbrev SortName := ULift.{1} Bool
+
+private instance : AtomValues SortName := ⟨fun _ => ULift.{1} Unit⟩
+attribute [local instance] typeModel
+
+private abbrev Runtime := Sigma (AtomValues.carrier (κ := SortName))
+
+private inductive Opcode
+  | ping
+  | pong
+
+private instance : HasTy Opcode (Ty SortName) := ⟨fun _ => .unit, fun _ => .unit⟩
+private instance : HasEff Opcode Bool := ⟨fun _ => true⟩
+private instance : HasTy Bool (Ty SortName) := ⟨fun _ => .unit, fun _ => .unit⟩
+private instance : HasEff Bool Unit := ⟨fun _ => ()⟩
+
+private abbrev source : TypeSignature.WithUniverses.{1, 0, 0} where
+  types := Ty SortName
+  effects := Unit
+  prim := { Instr := Bool }
+
+private abbrev target : TypeSignature.WithUniverses.{1, 0, 0} where
+  types := Ty SortName
+  effects := Bool
+  prim := { Instr := Opcode }
+
+private abbrev rename : source ⟶ target where
+  signatureMap :=
+    { instr := fun b => if b then Opcode.pong else Opcode.ping
+      ty := Ty.map (fun a => ⟨!a.down⟩)
+      eff := fun _ => true
+      source := fun _ => rfl
+      target := fun _ => rfl
+      effect := fun _ => rfl }
+  products := ⟨rfl, fun _ _ => rfl⟩
+  sums := ⟨rfl, fun _ _ => rfl⟩
+
+private instance : rename.signatureMap.PreservesProducts := rename.products
+private instance : rename.signatureMap.PreservesSums := rename.sums
+
+private inductive Event : Type → Type
+  | call (op : Opcode) : Event Nat
+
+private def model : Model (κ := SortName) Event Opcode where
+  instructions :=
+    { denote := fun op _ => vis (.call op) (fun _ => pure PUnit.unit)
+      denotePure := fun _ h => Bool.noConfusion h
+      denote_pure := fun _ h => Bool.noConfusion h }
+  raw := fun op _ => vis (.call op) (fun _ => pure .unit)
+  compatible := by
+    dsimp only
+    intro op input
+    simp only [vis_bind]
+    congr 1
+    funext reply
+    change (pure .unit : Tree Event (Value Runtime)) =
+      ((pure PUnit.unit : Tree Event PUnit.{2}) >>= fun _ => pure .unit)
+    rw [pure_bind]
+
+private noncomputable abbrev weakJ := typeJ (m := ModelTree Event)
+
+private noncomputable abbrev institution : Inst.{2, 1, 1, 0, 2} := rankedInstitution.{1, 0, 0} weakJ
+
+private noncomputable def targetModel : (institution.I.obj target).Mod :=
+  ShrinkHoms.toShrinkHoms (Discrete.mk (rankedModel model))
+
+-- The room model is an actual event interpreter and the categorical map
+-- changes atomic sorts, effects, and instruction syntax.
+example (e : RankedEquation source.prim) :
+    (institution.I.obj target).Sat targetModel (mapRanked rename.signatureMap e) ↔
+      (institution.I.obj source).Sat ((institution.I.map rename).mod.obj targetModel) e :=
+  (institution.I.map rename).sat targetModel e
+
+private abbrev captured : BoundCtx (Ty SortName) 1 := .snoc .nil (.base ⟨false⟩)
+private abbrev exits : List (Ty SortName) := [.unit, .unit]
+
+private def table (i : Nat) (hi : LambdaSSA.At exits i .unit) :
+    Table source.prim.Instr captured exits 0 where
+  types _ := .unit
+  block _ := .jump ⟨.unit, .unit⟩ (.exit hi)
+
+private def entry (i : Nat) (hi : LambdaSSA.At exits i .unit) :
+    RankedEntry source.prim.Instr captured exits :=
+  ⟨0, table i hi, rfl, 0, ⟨.op true .unit, .op .unit⟩⟩
+
+private def sentence : RankedEquation source.prim :=
+  ⟨⟨1, captured, exits⟩, entry 0 rfl, entry 1 rfl⟩
+
+example : (mapRanked rename.signatureMap sentence).1.bound.get ⟨0, Nat.zero_lt_succ 0⟩ =
+    .base ⟨true⟩ := rfl
+example : (mapRanked rename.signatureMap sentence).2.1.entry.1 = .op Opcode.pong .unit := rfl
+
+example : (institution.I.obj target).Sat targetModel ((institution.I.map rename).sen sentence) ↔
+    (institution.I.obj source).Sat ((institution.I.map rename).mod.obj targetModel) sentence :=
+  (institution.I.map rename).sat targetModel sentence
+
+end Silmaril.Isotope.Institution.Acyclic.Captured.WeakTreeRegression

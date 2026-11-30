@@ -1,0 +1,383 @@
+{
+  "lexicon": 1,
+  "id": "inc.compsci.covalence.kernelProof",
+  "defs": {
+    "main": {
+      "type": "object",
+      "description": "A HOL Light kernel certificate.",
+      "required": [
+        "proof"
+      ],
+      "properties": {
+        "proof": {
+          "type": "union",
+          "closed": true,
+          "refs": [
+            "inc.compsci.covalence.kernelProof#refl",
+            "inc.compsci.covalence.kernelProof#assume",
+            "inc.compsci.covalence.kernelProof#axiom",
+            "inc.compsci.covalence.kernelProof#trans",
+            "inc.compsci.covalence.kernelProof#mkComb",
+            "inc.compsci.covalence.kernelProof#eqMp",
+            "inc.compsci.covalence.kernelProof#deductAntisym",
+            "inc.compsci.covalence.kernelProof#abs",
+            "inc.compsci.covalence.kernelProof#beta"
+          ]
+        },
+        "meta": {
+          "type": "ref",
+          "ref": "inc.compsci.covalence.defs#metadata",
+          "description": "Semantically neutral metadata; never affects meaning."
+        }
+      }
+    },
+    "refl": {
+      "type": "object",
+      "required": [
+        "term"
+      ],
+      "properties": {
+        "term": {
+          "type": "union",
+          "closed": true,
+          "refs": [
+            "inc.compsci.covalence.term#bvar",
+            "inc.compsci.covalence.term#fvar",
+            "inc.compsci.covalence.term#const",
+            "inc.compsci.covalence.term#app",
+            "inc.compsci.covalence.term#lam",
+            "inc.compsci.covalence.term#ref",
+            "inc.compsci.covalence.term#true",
+            "inc.compsci.covalence.term#false",
+            "inc.compsci.covalence.term#not",
+            "inc.compsci.covalence.term#imp",
+            "inc.compsci.covalence.term#and",
+            "inc.compsci.covalence.term#or"
+          ]
+        },
+        "meta": {
+          "type": "ref",
+          "ref": "inc.compsci.covalence.defs#metadata",
+          "description": "Semantically neutral metadata; never affects meaning."
+        }
+      }
+    },
+    "assume": {
+      "type": "object",
+      "required": [
+        "term"
+      ],
+      "properties": {
+        "term": {
+          "type": "union",
+          "closed": true,
+          "refs": [
+            "inc.compsci.covalence.term#bvar",
+            "inc.compsci.covalence.term#fvar",
+            "inc.compsci.covalence.term#const",
+            "inc.compsci.covalence.term#app",
+            "inc.compsci.covalence.term#lam",
+            "inc.compsci.covalence.term#ref",
+            "inc.compsci.covalence.term#true",
+            "inc.compsci.covalence.term#false",
+            "inc.compsci.covalence.term#not",
+            "inc.compsci.covalence.term#imp",
+            "inc.compsci.covalence.term#and",
+            "inc.compsci.covalence.term#or"
+          ]
+        },
+        "meta": {
+          "type": "ref",
+          "ref": "inc.compsci.covalence.defs#metadata",
+          "description": "Semantically neutral metadata; never affects meaning."
+        }
+      }
+    },
+    "axiom": {
+      "type": "object",
+      "required": [
+        "index"
+      ],
+      "properties": {
+        "index": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "meta": {
+          "type": "ref",
+          "ref": "inc.compsci.covalence.defs#metadata",
+          "description": "Semantically neutral metadata; never affects meaning."
+        }
+      }
+    },
+    "trans": {
+      "type": "object",
+      "required": [
+        "left",
+        "right"
+      ],
+      "properties": {
+        "left": {
+          "type": "union",
+          "closed": true,
+          "refs": [
+            "inc.compsci.covalence.kernelProof#refl",
+            "inc.compsci.covalence.kernelProof#assume",
+            "inc.compsci.covalence.kernelProof#axiom",
+            "inc.compsci.covalence.kernelProof#trans",
+            "inc.compsci.covalence.kernelProof#mkComb",
+            "inc.compsci.covalence.kernelProof#eqMp",
+            "inc.compsci.covalence.kernelProof#deductAntisym",
+            "inc.compsci.covalence.kernelProof#abs",
+            "inc.compsci.covalence.kernelProof#beta"
+          ]
+        },
+        "right": {
+          "type": "union",
+          "closed": true,
+          "refs": [
+            "inc.compsci.covalence.kernelProof#refl",
+            "inc.compsci.covalence.kernelProof#assume",
+            "inc.compsci.covalence.kernelProof#axiom",
+            "inc.compsci.covalence.kernelProof#trans",
+            "inc.compsci.covalence.kernelProof#mkComb",
+            "inc.compsci.covalence.kernelProof#eqMp",
+            "inc.compsci.covalence.kernelProof#deductAntisym",
+            "inc.compsci.covalence.kernelProof#abs",
+            "inc.compsci.covalence.kernelProof#beta"
+          ]
+        },
+        "meta": {
+          "type": "ref",
+          "ref": "inc.compsci.covalence.defs#metadata",
+          "description": "Semantically neutral metadata; never affects meaning."
+        }
+      }
+    },
+    "mkComb": {
+      "type": "object",
+      "required": [
+        "functions",
+        "arguments"
+      ],
+      "properties": {
+        "functions": {
+          "type": "union",
+          "closed": true,
+          "refs": [
+            "inc.compsci.covalence.kernelProof#refl",
+            "inc.compsci.covalence.kernelProof#assume",
+            "inc.compsci.covalence.kernelProof#axiom",
+            "inc.compsci.covalence.kernelProof#trans",
+            "inc.compsci.covalence.kernelProof#mkComb",
+            "inc.compsci.covalence.kernelProof#eqMp",
+            "inc.compsci.covalence.kernelProof#deductAntisym",
+            "inc.compsci.covalence.kernelProof#abs",
+            "inc.compsci.covalence.kernelProof#beta"
+          ]
+        },
+        "arguments": {
+          "type": "union",
+          "closed": true,
+          "refs": [
+            "inc.compsci.covalence.kernelProof#refl",
+            "inc.compsci.covalence.kernelProof#assume",
+            "inc.compsci.covalence.kernelProof#axiom",
+            "inc.compsci.covalence.kernelProof#trans",
+            "inc.compsci.covalence.kernelProof#mkComb",
+            "inc.compsci.covalence.kernelProof#eqMp",
+            "inc.compsci.covalence.kernelProof#deductAntisym",
+            "inc.compsci.covalence.kernelProof#abs",
+            "inc.compsci.covalence.kernelProof#beta"
+          ]
+        },
+        "meta": {
+          "type": "ref",
+          "ref": "inc.compsci.covalence.defs#metadata",
+          "description": "Semantically neutral metadata; never affects meaning."
+        }
+      }
+    },
+    "eqMp": {
+      "type": "object",
+      "required": [
+        "equivalence",
+        "premise"
+      ],
+      "properties": {
+        "equivalence": {
+          "type": "union",
+          "closed": true,
+          "refs": [
+            "inc.compsci.covalence.kernelProof#refl",
+            "inc.compsci.covalence.kernelProof#assume",
+            "inc.compsci.covalence.kernelProof#axiom",
+            "inc.compsci.covalence.kernelProof#trans",
+            "inc.compsci.covalence.kernelProof#mkComb",
+            "inc.compsci.covalence.kernelProof#eqMp",
+            "inc.compsci.covalence.kernelProof#deductAntisym",
+            "inc.compsci.covalence.kernelProof#abs",
+            "inc.compsci.covalence.kernelProof#beta"
+          ]
+        },
+        "premise": {
+          "type": "union",
+          "closed": true,
+          "refs": [
+            "inc.compsci.covalence.kernelProof#refl",
+            "inc.compsci.covalence.kernelProof#assume",
+            "inc.compsci.covalence.kernelProof#axiom",
+            "inc.compsci.covalence.kernelProof#trans",
+            "inc.compsci.covalence.kernelProof#mkComb",
+            "inc.compsci.covalence.kernelProof#eqMp",
+            "inc.compsci.covalence.kernelProof#deductAntisym",
+            "inc.compsci.covalence.kernelProof#abs",
+            "inc.compsci.covalence.kernelProof#beta"
+          ]
+        },
+        "meta": {
+          "type": "ref",
+          "ref": "inc.compsci.covalence.defs#metadata",
+          "description": "Semantically neutral metadata; never affects meaning."
+        }
+      }
+    },
+    "deductAntisym": {
+      "type": "object",
+      "required": [
+        "left",
+        "right"
+      ],
+      "properties": {
+        "left": {
+          "type": "union",
+          "closed": true,
+          "refs": [
+            "inc.compsci.covalence.kernelProof#refl",
+            "inc.compsci.covalence.kernelProof#assume",
+            "inc.compsci.covalence.kernelProof#axiom",
+            "inc.compsci.covalence.kernelProof#trans",
+            "inc.compsci.covalence.kernelProof#mkComb",
+            "inc.compsci.covalence.kernelProof#eqMp",
+            "inc.compsci.covalence.kernelProof#deductAntisym",
+            "inc.compsci.covalence.kernelProof#abs",
+            "inc.compsci.covalence.kernelProof#beta"
+          ]
+        },
+        "right": {
+          "type": "union",
+          "closed": true,
+          "refs": [
+            "inc.compsci.covalence.kernelProof#refl",
+            "inc.compsci.covalence.kernelProof#assume",
+            "inc.compsci.covalence.kernelProof#axiom",
+            "inc.compsci.covalence.kernelProof#trans",
+            "inc.compsci.covalence.kernelProof#mkComb",
+            "inc.compsci.covalence.kernelProof#eqMp",
+            "inc.compsci.covalence.kernelProof#deductAntisym",
+            "inc.compsci.covalence.kernelProof#abs",
+            "inc.compsci.covalence.kernelProof#beta"
+          ]
+        },
+        "meta": {
+          "type": "ref",
+          "ref": "inc.compsci.covalence.defs#metadata",
+          "description": "Semantically neutral metadata; never affects meaning."
+        }
+      }
+    },
+    "abs": {
+      "type": "object",
+      "required": [
+        "name",
+        "domain",
+        "premise"
+      ],
+      "properties": {
+        "name": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "domain": {
+          "type": "union",
+          "closed": true,
+          "refs": [
+            "inc.compsci.covalence.type#var",
+            "inc.compsci.covalence.type#bool",
+            "inc.compsci.covalence.type#ind",
+            "inc.compsci.covalence.type#arr",
+            "inc.compsci.covalence.type#app"
+          ]
+        },
+        "premise": {
+          "type": "union",
+          "closed": true,
+          "refs": [
+            "inc.compsci.covalence.kernelProof#refl",
+            "inc.compsci.covalence.kernelProof#assume",
+            "inc.compsci.covalence.kernelProof#axiom",
+            "inc.compsci.covalence.kernelProof#trans",
+            "inc.compsci.covalence.kernelProof#mkComb",
+            "inc.compsci.covalence.kernelProof#eqMp",
+            "inc.compsci.covalence.kernelProof#deductAntisym",
+            "inc.compsci.covalence.kernelProof#abs",
+            "inc.compsci.covalence.kernelProof#beta"
+          ]
+        },
+        "meta": {
+          "type": "ref",
+          "ref": "inc.compsci.covalence.defs#metadata",
+          "description": "Semantically neutral metadata; never affects meaning."
+        }
+      }
+    },
+    "beta": {
+      "type": "object",
+      "required": [
+        "name",
+        "domain",
+        "body"
+      ],
+      "properties": {
+        "name": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "domain": {
+          "type": "union",
+          "closed": true,
+          "refs": [
+            "inc.compsci.covalence.type#var",
+            "inc.compsci.covalence.type#bool",
+            "inc.compsci.covalence.type#ind",
+            "inc.compsci.covalence.type#arr",
+            "inc.compsci.covalence.type#app"
+          ]
+        },
+        "body": {
+          "type": "union",
+          "closed": true,
+          "refs": [
+            "inc.compsci.covalence.term#bvar",
+            "inc.compsci.covalence.term#fvar",
+            "inc.compsci.covalence.term#const",
+            "inc.compsci.covalence.term#app",
+            "inc.compsci.covalence.term#lam",
+            "inc.compsci.covalence.term#ref",
+            "inc.compsci.covalence.term#true",
+            "inc.compsci.covalence.term#false",
+            "inc.compsci.covalence.term#not",
+            "inc.compsci.covalence.term#imp",
+            "inc.compsci.covalence.term#and",
+            "inc.compsci.covalence.term#or"
+          ]
+        },
+        "meta": {
+          "type": "ref",
+          "ref": "inc.compsci.covalence.defs#metadata",
+          "description": "Semantically neutral metadata; never affects meaning."
+        }
+      }
+    }
+  }
+}

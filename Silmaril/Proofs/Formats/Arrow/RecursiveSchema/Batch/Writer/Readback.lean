@@ -7,12 +7,12 @@ import Silmaril.Formats.Arrow.RecursiveSchema.Batch.Rows.Thms
 
 namespace Silmaril.Proofs.Formats.Arrow.RecursiveSchema.Batch.Writer
 
-open Silmaril.Formats.Arrow.RecursiveSchema (Schema)
+open Silmaril.Formats.Arrow.RecursiveSchema (IpcKind Schema)
 open Silmaril.Formats.Arrow.RecursiveSchema.Batch (Frame Limits readFrame)
 open Silmaril.Formats.Arrow.RecursiveSchema.Batch.Writer
 open Silmaril.Formats.Arrow.RecursiveSchema.Batch.Rows (Cell Observation Value decode decode_wire)
 
-private theorem list_exact {α : Type} {equal : α → α → Bool}
+theorem list_exact {α : Type} {equal : α → α → Bool}
     (compare : ∀ {left right}, equal left right = true → left = right)
     {left right : List α} (same : left.isEqv right equal = true) : left = right := by
   induction left generalizing right with
@@ -61,14 +61,22 @@ private theorem map_ok {α ε δ : Type} {input : Except ε α} {f : ε → δ} 
   | error => simp [Except.mapError] at read
   | ok => simpa only [Except.mapError, Except.ok.injEq] using read
 
-theorem serialize_frame {limits : Limits} {schema : Schema} {input : Observation} {bytes : KBytes}
-    (written : serialize limits schema input = .ok bytes) :
-    ∃ planned, plan limits schema input = .ok planned ∧
+theorem serialize_with_frame {K V : Type} {access : Access K V} {limits : Limits}
+    {schema : Schema K} {input : Observation V} {bytes : KBytes}
+    (written : serializeWith access limits schema input = .ok bytes) :
+    ∃ planned, planWith access limits schema input = .ok planned ∧
       let record := encode input.rowCount planned
       Formats.Arrow.StreamWriter.emitFrame limits.schema.ipc record.message record.body = .ok bytes := by
-  unfold serialize at written
+  unfold serializeWith at written
   obtain ⟨planned, measured, framed⟩ := bind_ok written
   exact ⟨planned, measured, map_ok framed⟩
+
+theorem serialize_frame {K : Type} [IpcKind K] {limits : Limits} {schema : Schema K} {input : Observation} {bytes : KBytes}
+    (written : serializeFor limits schema input = .ok bytes) :
+    ∃ planned, planFor limits schema input = .ok planned ∧
+      let record := encode input.rowCount planned
+      Formats.Arrow.StreamWriter.emitFrame limits.schema.ipc record.message record.body = .ok bytes :=
+  serialize_with_frame written
 
 theorem emit_wire {limits : Limits} {schema : Schema} {input : Observation} {bytes : KBytes}
     (written : emit limits schema input = .ok bytes) : EmissionWire limits schema input bytes := by

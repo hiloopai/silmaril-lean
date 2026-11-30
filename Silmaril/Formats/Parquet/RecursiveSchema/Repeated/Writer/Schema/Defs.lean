@@ -10,11 +10,14 @@ public import Silmaril.Formats.Arrow.RecursiveSchema.Writer.Defs
 namespace Silmaril.Formats.Parquet.RecursiveSchema.Repeated.Writer.Schema
 
 open RecursiveSchema (Kind)
+open Arrow.RecursiveSchema (IpcKind LogicalKind)
 
 @[expose] public section
 
 inductive Entry where
   | leaf (name : String) (nullable : Bool) (kind : Kind)
+  | boolean (name : String) (nullable : Bool)
+  | byteArray (name : String) (nullable : Bool)
   | struct (name : String) (nullable : Bool) (children : Nat)
   | list (name : String) (nullable : Bool)
   | wrapper
@@ -25,6 +28,8 @@ def repetition (nullable : Bool) : Footer.Repetition :=
 
 def Entry.element : Entry → Footer.SchemaElement
   | .leaf name nullable kind => ⟨some kind.physical, none, some (repetition nullable), name, none⟩
+  | .boolean name nullable => ⟨some .boolean, none, some (repetition nullable), name, none⟩
+  | .byteArray name nullable => ⟨some .byteArray, none, some (repetition nullable), name, none⟩
   | .struct name nullable children => ⟨none, none, some (repetition nullable), name, some children⟩
   | .list name nullable => ⟨none, none, some (repetition nullable), name, some 1⟩
   | .wrapper => ⟨none, none, some .repeated, "list", some 1⟩
@@ -51,19 +56,35 @@ inductive Error where
   | nameBudget (path : List String)
   | duplicate (path : List String)
   | arity (path : List String) (kind : Arrow.RecursiveSchema.Wire.Kind) (count : Nat)
+  | booleanArity (path : List String) (count : Nat)
+  | byteArrayArity (path : List String) (count : Nat)
   | nestedList (path : List String)
+  | listElementName (path : List String)
   | fileLimit
   | compact (cause : FlatInt32Writer.Compact.Error)
   | openReadback (cause : Repeated.Error)
   | readbackMismatch
   deriving DecidableEq, Repr
 
-def planSiblings (parent : List String)
-    (visit : Arrow.RecursiveSchema.Field → Nat → Except Error (List Entry × Nat))
-    (fields : List Arrow.RecursiveSchema.Field) (remaining : Nat) : Except Error (List Entry × Nat) :=
+/-- Parquet footer planning can admit a binary leaf independently of any
+Arrow IPC record layout. -/
+inductive FieldType where
+  | ordinary (kind : LogicalKind)
+  | byteArray
+
+class PlanKind (A : Type) where
+  fieldType : A → FieldType
+  canonicalListNames : Bool := false
+
+instance {A : Type} [IpcKind A] : PlanKind A where
+  fieldType := .ordinary ∘ IpcKind.logical
+
+def planSiblings {A : Type} (parent : List String)
+    (visit : Arrow.RecursiveSchema.Field A → Nat → Except Error (List Entry × Nat))
+    (fields : List (Arrow.RecursiveSchema.Field A)) (remaining : Nat) : Except Error (List Entry × Nat) :=
   go fields remaining {}
 where
-  go : List Arrow.RecursiveSchema.Field → Nat → Std.HashSet String → Except Error (List Entry × Nat)
+  go : List (Arrow.RecursiveSchema.Field A) → Nat → Std.HashSet String → Except Error (List Entry × Nat)
     | [], remaining, _ => .ok ([], remaining)
     | field@(.node name _ _ _) :: rest, remaining, names => do
       let some name := name | throw (.missingName parent)
@@ -72,65 +93,92 @@ where
       let (tail, remaining) ← go rest remaining (names.insert name)
       return (first ++ tail, remaining)
 
-def planField (nameBytes : Nat) :
-    Nat → Bool → List String → Arrow.RecursiveSchema.Field → Nat → Except Error (List Entry × Nat)
+def planFieldForKind {A : Type} [PlanKind A] (nameBytes : Nat) (allowNested : Bool) :
+    Nat → Bool → List String → Arrow.RecursiveSchema.Field A → Nat → Except Error (List Entry × Nat)
   | 0, _, parent, _, _ => .error (.depth parent)
   | _ + 1, _, _, _, 0 => .error .fieldLimit
   | depth + 1, repeated, parent, .node name nullable kind children, remaining + 1 => do
     let some name := name | throw (.missingName parent)
     let path := parent ++ [name]
     if name.utf8ByteSize > nameBytes then throw (.nameBudget path)
-    match kind with
-    | .int32 | .int64 =>
-      if !children.isEmpty then throw (.arity path kind children.length)
-      return ([.leaf name nullable (if kind == .int32 then .int32 else .int64)], remaining)
-    | .struct =>
-      if children.isEmpty then throw (.arity path kind 0)
-      let (entries, remaining) ← planSiblings path (planField nameBytes depth repeated path)
-        children remaining
-      return (.struct name nullable children.length :: entries, remaining)
-    | .list =>
-      if repeated then throw (.nestedList path)
-      let [child] := children | throw (.arity path kind children.length)
-      let depth + 1 := depth | throw (.depth path)
-      let remaining + 1 := remaining | throw .fieldLimit
-      let (entries, remaining) ← planField nameBytes depth true (path ++ ["list"]) child remaining
-      return (.list name nullable :: .wrapper :: entries, remaining)
+    match PlanKind.fieldType kind with
+    | .byteArray =>
+      if !children.isEmpty then throw (.byteArrayArity path children.length)
+      return ([.byteArray name nullable], remaining)
+    | .ordinary .boolean =>
+      if !children.isEmpty then throw (.booleanArity path children.length)
+      return ([.boolean name nullable], remaining)
+    | .ordinary (.wire wire) =>
+      match wire with
+      | .int32 | .int64 =>
+        let narrow := wire == .int32
+        if !children.isEmpty then throw (.arity path (if narrow then .int32 else .int64) children.length)
+        return ([.leaf name nullable (if narrow then .int32 else .int64)], remaining)
+      | .struct =>
+        if children.isEmpty then throw (.arity path .struct 0)
+        let (entries, remaining) ← planSiblings path (planFieldForKind nameBytes allowNested depth repeated path)
+          children remaining
+        return (.struct name nullable children.length :: entries, remaining)
+      | .list =>
+        if repeated && !allowNested then throw (.nestedList path)
+        let [child] := children | throw (.arity path .list children.length)
+        let depth + 1 := depth | throw (.depth path)
+        let remaining + 1 := remaining | throw .fieldLimit
+        let (entries, remaining) ← planFieldForKind nameBytes allowNested depth true (path ++ ["list"]) child remaining
+        if PlanKind.canonicalListNames (A := A) then
+          if let .node (some childName) _ _ _ := child then
+            if childName != "element" then throw (.listElementName (path ++ ["list", childName]))
+        return (.list name nullable :: .wrapper :: entries, remaining)
 
-def plan (limits : Limits) (schema : Arrow.RecursiveSchema.Schema) : Except Error Plan := do
+abbrev planFieldFor {A : Type} [IpcKind A] := planFieldForKind (A := A)
+
+abbrev planFieldWith := planFieldFor (A := Arrow.RecursiveSchema.Wire.Kind)
+
+def planField (nameBytes : Nat) := planFieldWith nameBytes false
+
+def planForKind {A : Type} [PlanKind A] (limits : Limits) (allowNested : Bool) (schema : Arrow.RecursiveSchema.Schema A) : Except Error Plan := do
   if schema.fields.isEmpty then throw .emptyRoot
   let compact := limits.snapshot.footer.compact
   let names := compact.maxBinaryBytes
   if names < "schema".utf8ByteSize then throw (.nameBudget [])
   let budget := min limits.maxFields compact.maxCollectionSize
   if budget = 0 then throw .fieldLimit
-  let (entries, _) ← planSiblings [] (planField names (limits.snapshot.maxSchemaDepth - 1) false [])
+  let (entries, _) ← planSiblings [] (planFieldForKind names allowNested (limits.snapshot.maxSchemaDepth - 1) false [])
     schema.fields (budget - 1)
   return ⟨schema.fields.length, entries⟩
 
+abbrev planFor {A : Type} [IpcKind A] := planForKind (A := A)
+
+abbrev planWith := planFor (A := Arrow.RecursiveSchema.Wire.Kind)
+
+def plan (limits : Limits) (schema : Arrow.RecursiveSchema.Schema) : Except Error Plan :=
+  planWith limits false schema
+
 /-- Only actual emitted chunk extents are supplied by the file writer. -/
-structure ColumnIndex where
-  kind : Kind
+structure ColumnIndex (K : Type := Kind) where
+  kind : K
   path : List String
   slots : Nat
   dataPageOffset : Nat
   size : Nat
 
-def ColumnIndex.metadata (column : ColumnIndex) : Footer.ColumnChunk :=
-  ⟨0, ⟨column.kind.physical, [0, 3], column.path, 0, column.slots, column.size, column.size,
+def ColumnIndex.metadata {K : Type} [LeafKind K] (column : ColumnIndex K) : Footer.ColumnChunk :=
+  ⟨0, ⟨LeafKind.physical column.kind, [0, 3], column.path, 0, column.slots, column.size, column.size,
     column.dataPageOffset, none, none, none, none⟩, none, none, none, none⟩
 
-structure GroupIndex where
+structure GroupIndex (K : Type := Kind) where
   rows : Nat
-  columns : List ColumnIndex
+  columns : List (ColumnIndex K)
 
-def GroupIndex.size (group : GroupIndex) : Nat := (group.columns.map (·.size)).sum
+def GroupIndex.size {K : Type} (group : GroupIndex K) : Nat := (group.columns.map (·.size)).sum
 
-def GroupIndex.metadata (group : GroupIndex) : Footer.RowGroup :=
+def GroupIndex.metadata {K : Type} [LeafKind K] (group : GroupIndex K) : Footer.RowGroup :=
   ⟨group.columns.map ColumnIndex.metadata, group.size, group.rows, none, none⟩
 
-def metadata (schema : Plan) (groups : List GroupIndex) : Footer.Metadata :=
+def metadataFor {K : Type} [LeafKind K] (schema : Plan) (groups : List (GroupIndex K)) : Footer.Metadata :=
   ⟨1, schema.schema, (groups.map (·.rows)).sum, groups.map GroupIndex.metadata, none⟩
+
+abbrev metadata := metadataFor (K := Kind)
 
 namespace Compact
 
@@ -139,6 +187,8 @@ open FlatInt32Writer.Compact (Write field integer octet text listHeader root)
 def entry : Entry → Write Unit
   | .leaf name nullable kind =>
     NestedPoint.Multi.Writer.Compact.leaf (if kind = .int32 then 1 else 2) nullable name
+  | .boolean name nullable => NestedPoint.Multi.Writer.Compact.leaf 0 nullable name
+  | .byteArray name nullable => NestedPoint.Multi.Writer.Compact.leaf 6 nullable name
   | .wrapper => ListFile.Writer.Compact.repeatedGroup
   | .struct name nullable children => do
     field 3 5
@@ -163,12 +213,22 @@ def entry : Entry → Write Unit
     octet 0
     octet 0
 
-def chunk (column : ColumnIndex) : Write Unit := do
+def physicalCode : Footer.PhysicalType → Nat
+  | .boolean => 0
+  | .int32 => 1
+  | .int64 => 2
+  | .int96 => 3
+  | .float => 4
+  | .double => 5
+  | .byteArray => 6
+  | .fixedLenByteArray => 7
+
+def chunk {K : Type} [LeafKind K] (column : ColumnIndex K) : Write Unit := do
   field 2 6
   integer .i64 0
   field 1 12
   field 1 5
-  integer .i32 (if column.kind = .int32 then 1 else 2)
+  integer .i32 (physicalCode (LeafKind.physical column.kind))
   field 1 9
   listHeader 5 2
   integer .i32 0
@@ -189,7 +249,7 @@ def chunk (column : ColumnIndex) : Write Unit := do
   octet 0
   octet 0
 
-def group (index : GroupIndex) : Write Unit := do
+def group {K : Type} [LeafKind K] (index : GroupIndex K) : Write Unit := do
   field 1 9
   listHeader 12 index.columns.length
   for column in index.columns do chunk column
@@ -199,7 +259,7 @@ def group (index : GroupIndex) : Write Unit := do
   integer .i64 index.rows
   octet 0
 
-def footer (schema : Plan) (groups : List GroupIndex) : Write Unit := do
+def footer {K : Type} [LeafKind K] (schema : Plan) (groups : List (GroupIndex K)) : Write Unit := do
   field 1 5
   integer .i32 1
   field 1 9
@@ -213,9 +273,11 @@ def footer (schema : Plan) (groups : List GroupIndex) : Write Unit := do
   for index in groups do group index
   octet 0
 
-def encode (cap : Nat) (schema : Plan) (groups : List GroupIndex) :
+def encodeFor {K : Type} [LeafKind K] (cap : Nat) (schema : Plan) (groups : List (GroupIndex K)) :
     Except FlatInt32Writer.Compact.Error Bytes :=
   ((footer schema groups).run ⟨cap, .empty⟩).map (·.2.bytes)
+
+abbrev encode := encodeFor (K := Kind)
 
 end Compact
 
@@ -227,23 +289,29 @@ def footerCap (limits : Limits) (start : Nat) : Nat :=
   min limits.snapshot.footer.maxFooterBytes (min (2^32 - 1) (limits.fileBytes - start - 8))
 
 /-- Assemble the ordinary PAR1 envelope with a bounded Compact footer. -/
-def wrap (limits : Limits) (payload : Bytes) (schema : Plan) (groups : List GroupIndex) :
+def wrapFor {K : Type} [LeafKind K] (limits : Limits) (payload : Bytes) (schema : Plan)
+    (groups : List (GroupIndex K)) :
     Except Error Envelope := do
   let start := 4 + payload.length
   if start + 8 > limits.fileBytes then throw .fileLimit
-  let footer ← (Compact.encode (footerCap limits start) schema groups).mapError .compact
+  let footer ← (Compact.encodeFor (footerCap limits start) schema groups).mapError .compact
   let bytes := (((Footer.magic.append payload).append footer).append
     (Bytes.ofList (KBytes.unpack 4 footer.length))).append Footer.magic
   return ⟨bytes, ⟨start, start + footer.length⟩⟩
+
+abbrev wrap := wrapFor (K := Kind)
 
 structure Checked (limits : Limits) where
   plan : Plan
   envelope : Envelope
   source : Repeated.Source limits.snapshot envelope.bytes
 
-def equal (depth : Nat) (left right : Arrow.RecursiveSchema.Schema) : Bool :=
-  Arrow.RecursiveSchema.Writer.equalFields (Arrow.RecursiveSchema.Writer.equalField depth)
+def equalFor {A : Type} [DecidableEq A] (depth : Nat)
+    (left right : Arrow.RecursiveSchema.Schema A) : Bool :=
+  Arrow.RecursiveSchema.Writer.equalFields (Arrow.RecursiveSchema.Writer.equalFieldFor depth)
     left.fields right.fields
+
+abbrev equal := equalFor (A := Arrow.RecursiveSchema.Wire.Kind)
 
 /-- Obtain the leaf plans from the existing compiler on actual schema-only
 Parquet bytes. Those same planned schema entries are used in the final footer. -/

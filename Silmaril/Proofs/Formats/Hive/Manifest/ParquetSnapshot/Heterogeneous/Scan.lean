@@ -149,19 +149,6 @@ theorem read_eos {schema : Schema} {options : PartitionPath.Options}
     simp [Heterogeneous.read, checked, Except.map] at readOk
     exact readOk ▸ assemble_eos options limits manifest.zipIdx (readOk.symm ▸ eos)
 
-private theorem assemble_prefix {α : Type} {schema : Schema} (run : α → Trace schema)
-    {before rest : List α} (earlier : ∀ entry ∈ before, (run entry).termination = .eos) :
-    ParquetScan.assemble run (before ++ rest) =
-      ⟨before.flatMap (fun entry => (run entry).batches) ++ (ParquetScan.assemble run rest).batches,
-        (ParquetScan.assemble run rest).termination⟩ := by
-  induction before with
-  | nil => cases observed : ParquetScan.assemble run rest
-           simp [observed]
-  | cons first tail ih =>
-    have head := earlier first (by simp)
-    have following := ih (fun entry member => earlier entry (by simp [member]))
-    simp [ParquetScan.assemble, head, following, List.append_assoc]
-
 theorem read_first_error {schema : Schema} {options : PartitionPath.Options}
     {limits : Parquet.FlatProjection.Events.Limits} {manifest : List Entry}
     {before after : List (Entry × Nat)} {current : Entry × Nat} {cause : Error}
@@ -173,7 +160,7 @@ theorem read_first_error {schema : Schema} {options : PartitionPath.Options}
       ⟨before.flatMap (fun entry => (readFile schema options limits entry).batches) ++
         (readFile schema options limits current).batches, .readError cause⟩ := by
   have stop : (readFile schema options limits current).termination ≠ .eos := by simp [failed]
-  simp only [Heterogeneous.read, admitted, Except.map, split, assemble_prefix _ earlier,
+  simp only [Heterogeneous.read, admitted, Except.map, split, ParquetScan.assemble_prefix _ earlier,
     ParquetScan.assemble_stops _ current after stop, failed]
 
 theorem project_agrees (schema : Schema) (options : PartitionPath.Options)
@@ -183,10 +170,5 @@ theorem project_agrees (schema : Schema) (options : PartitionPath.Options)
   cases checked : checkSchema schema with
   | error => simp [project, Heterogeneous.read, checked, Except.map]
   | ok _ => simp [project, Heterogeneous.read, checked, Except.map, ParquetScan.assemble_scan]
-
-theorem project_counts {schema : Schema} (p : Scan.Projection schema.output) (trace : Trace schema) :
-    (trace.scan p (fun _ => some true)).batches.map (·.rowCount) = trace.batches.map (·.rowCount) := by
-  simp [Arrow.Events.Trace.scan, Scan.Projection.scan, Scan.select, List.map_map, Function.comp_def,
-    Scan.Projection.project, AlignedColumns.ofRows]
 
 end Silmaril.Proofs.Formats.Hive.Manifest.ParquetSnapshot.Heterogeneous

@@ -29,49 +29,65 @@ open CategoryTheory
 open Silmaril.Isotope.Morphism
 open Silmaril.Logic.Metatheory.TheoryModel Silmaril.Logic.Metatheory.TheoryModel
 
-universe u a b
-
-/-- A primitive instruction signature over types `τ` and effects `ε`. -/
-structure InstrSig (τ : Type u) (ε : Type u) where
+/-- A primitive instruction signature with independent sort, instruction and effect universes. -/
+structure InstrSig.WithUniverses.{u, v, w} (τ : Type u) (ε : Type w) where
   /-- The primitive instructions. -/
-  Instr : Type u
+  Instr : Type v
   [hasTy : HasTy Instr τ]
   [hasEff : HasEff Instr ε]
 
-attribute [instance] InstrSig.hasTy InstrSig.hasEff
+attribute [instance] InstrSig.WithUniverses.hasTy InstrSig.WithUniverses.hasEff
+
+/-- The same-universe specialization used by the exact syntax institutions. -/
+abbrev InstrSig.{u} (τ ε : Type u) := InstrSig.WithUniverses.{u, u, u} τ ε
+
+universe u v w a b
 
 namespace InstrSig
 
-variable {τ : Type u} {ε : Type u}
+/-- Construct a same-universe signature from its instructions and assignments. -/
+abbrev mk {τ ε : Type u} (Instr : Type u) [HasTy Instr τ] [HasEff Instr ε] : InstrSig τ ε :=
+  ⟨Instr⟩
+
+/-- The instruction carrier of a same-universe signature. -/
+abbrev Instr {τ ε : Type u} (P : InstrSig τ ε) : Type u := WithUniverses.Instr P
+
+/-- The source and target assignments of a same-universe signature. -/
+abbrev hasTy {τ ε : Type u} (P : InstrSig τ ε) : HasTy P.Instr τ := WithUniverses.hasTy P
+
+/-- The effect assignment of a same-universe signature. -/
+abbrev hasEff {τ ε : Type u} (P : InstrSig τ ε) : HasEff P.Instr ε := WithUniverses.hasEff P
+
+variable {τ : Type u} {ε : Type w}
 
 /-- A relabelling of primitive instructions preserving sources, targets and effects. -/
-structure Hom (P Q : InstrSig τ ε) where
+structure Hom (P Q : InstrSig.WithUniverses.{u, v, w} τ ε) where
   /-- The instruction map. -/
   instr : P.Instr → Q.Instr
   source : ∀ f, instrSrc (τ := τ) (instr f) = instrSrc f
   target : ∀ f, instrTrg (τ := τ) (instr f) = instrTrg f
   effect : ∀ f, instrEff (ε := ε) (instr f) = instrEff f
 
-@[ext] theorem Hom.ext {P Q : InstrSig τ ε} {f g : Hom P Q} (h : f.instr = g.instr) :
-    f = g := by
+@[ext] theorem Hom.ext {P Q : InstrSig.WithUniverses.{u, v, w} τ ε} {f g : Hom P Q}
+    (h : f.instr = g.instr) : f = g := by
   cases f
   cases g
   cases h
   rfl
 
-instance category : Category.{u} (InstrSig τ ε) where
+instance category : Category.{v} (InstrSig.WithUniverses.{u, v, w} τ ε) where
   Hom := Hom
   id _ := ⟨id, fun _ => rfl, fun _ => rfl, fun _ => rfl⟩
   comp f g := ⟨g.instr ∘ f.instr, fun x => (g.source _).trans (f.source x),
     fun x => (g.target _).trans (f.target x), fun x => (g.effect _).trans (f.effect x)⟩
 
-@[simp] theorem id_instr (P : InstrSig τ ε) : Hom.instr (𝟙 P) = id := rfl
+@[simp] theorem id_instr (P : InstrSig.WithUniverses.{u, v, w} τ ε) : Hom.instr (𝟙 P) = id := rfl
 
-@[simp] theorem comp_instr {P Q R : InstrSig τ ε} (f : P ⟶ Q) (g : Q ⟶ R) :
+@[simp] theorem comp_instr {P Q R : InstrSig.WithUniverses.{u, v, w} τ ε} (f : P ⟶ Q) (g : Q ⟶ R) :
     Hom.instr (f ≫ g) = g.instr ∘ f.instr := rfl
 
 /-- The underlying primitive signature map, with identity type and effect components. -/
-def Hom.toSignatureMap {P Q : InstrSig τ ε} (g : Hom P Q) :
+def Hom.toSignatureMap {P Q : InstrSig.WithUniverses.{u, v, w} τ ε} (g : Hom P Q) :
     SignatureMap P.Instr Q.Instr τ τ ε ε where
   instr := g.instr
   ty := id
@@ -80,20 +96,21 @@ def Hom.toSignatureMap {P Q : InstrSig τ ε} (g : Hom P Q) :
   target := g.target
   effect := g.effect
 
-instance {P Q : InstrSig τ ε} [HasProduct τ] [HasUnit τ] (g : Hom P Q) :
+instance {P Q : InstrSig.WithUniverses.{u, v, w} τ ε} [HasProduct τ] [HasUnit τ] (g : Hom P Q) :
     g.toSignatureMap.PreservesProducts where
   unit := rfl
   product _ _ := rfl
 
-instance {P Q : InstrSig τ ε} [HasCoproduct τ] [HasEmpty τ] (g : Hom P Q) :
+instance {P Q : InstrSig.WithUniverses.{u, v, w} τ ε} [HasCoproduct τ] [HasEmpty τ]
+    (g : Hom P Q) :
     g.toSignatureMap.PreservesSums where
   empty := rfl
   coprod _ _ := rfl
 
-theorem toSignatureMap_id (P : InstrSig τ ε) :
+theorem toSignatureMap_id (P : InstrSig.WithUniverses.{u, v, w} τ ε) :
     Hom.toSignatureMap (𝟙 P) = SignatureMap.id := rfl
 
-theorem toSignatureMap_comp {P Q R : InstrSig τ ε} (f : P ⟶ Q) (g : Q ⟶ R) :
+theorem toSignatureMap_comp {P Q R : InstrSig.WithUniverses.{u, v, w} τ ε} (f : P ⟶ Q) (g : Q ⟶ R) :
     Hom.toSignatureMap (f ≫ g) = g.toSignatureMap.comp f.toSignatureMap := rfl
 
 end InstrSig

@@ -3,8 +3,8 @@ module
 public import Silmaril.Formats.Parquet.RecursiveSchema.Defs
 public import Silmaril.Formats.Parquet.ListFile.Defs
 
-/-! Canonical Parquet LIST declarations with at most one repeated site
-on each physical leaf path. This layer checks the footer only. -/
+/-! Checked canonical Parquet LIST and Struct declarations.
+The legacy entry point admits at most one repeated site per leaf. -/
 
 namespace Silmaril.Formats.Parquet.RecursiveSchema.Repeated
 
@@ -37,16 +37,28 @@ structure Boundary where
   emptyLevel : Nat
   deriving DecidableEq, Repr
 
-structure Leaf where
+-- A leaf profile selects an admitted kind together with its exact physical tag.
+class LeafKind (K : Type) where
+  physical : K → Footer.PhysicalType
+  select : (tag : Footer.PhysicalType) → Option {kind : K // physical kind = tag}
+
+instance : LeafKind Kind where
+  physical := Kind.physical
+  select
+    | .int32 => some ⟨.int32, rfl⟩
+    | .int64 => some ⟨.int64, rfl⟩
+    | _ => none
+
+structure Leaf (K : Type := Kind) where
   site : Site
-  kind : Kind
+  kind : K
   steps : List Step
   repeated : Option Boundary
   deriving DecidableEq, Repr
 
-def Leaf.maxDefinition (leaf : Leaf) : Nat := leaf.steps.length
+def Leaf.maxDefinition {K : Type} (leaf : Leaf K) : Nat := leaf.steps.length
 
-def Leaf.maxRepetition (leaf : Leaf) : Nat := if leaf.repeated.isSome then 1 else 0
+def Leaf.maxRepetition {K : Type} (leaf : Leaf K) : Nat := if leaf.repeated.isSome then 1 else 0
 
 def Leaf.ofNonRepeated (leaf : RecursiveSchema.Leaf) : Leaf :=
   ⟨leaf.site, leaf.kind, leaf.optional.map (fun site => .optional site .node), none⟩
@@ -72,7 +84,7 @@ inductive LevelError where
   | continuation (leaf : Location) (slot definition : Nat)
   deriving DecidableEq, Repr
 
-def Leaf.classifyDefinition (leaf : Leaf) (slot level : Nat) : Except LevelError Presence :=
+def Leaf.classifyDefinition {K : Type} (leaf : Leaf K) (slot level : Nat) : Except LevelError Presence :=
   if level = leaf.maxDefinition then .ok .value else
     match leaf.steps[level]? with
     | some step => .ok (.absent step)
@@ -80,7 +92,7 @@ def Leaf.classifyDefinition (leaf : Leaf) (slot level : Nat) : Except LevelError
 
 /-- Classify one pair locally. A continuation must reach an element slot.
 Whether a previous slot opened this List is checked by a later consumer. -/
-def Leaf.classify (leaf : Leaf) (slot repetition definition : Nat) : Except LevelError Slot := do
+def Leaf.classify {K : Type} (leaf : Leaf K) (slot repetition definition : Nat) : Except LevelError Slot := do
   if repetition > leaf.maxRepetition then
     throw (.repetition leaf.site.location slot repetition leaf.maxRepetition)
   let present ← leaf.classifyDefinition slot definition
@@ -89,27 +101,33 @@ def Leaf.classify (leaf : Leaf) (slot repetition definition : Nat) : Except Leve
     return ⟨.continuation, present⟩
   .error (.continuation leaf.site.location slot definition)
 
-inductive Field where
-  | group (site : Site) (children : List Field)
-  | list (site : Site) (wrapper : Location) (element : Field)
-  | leaf (plan : Leaf)
+inductive Field (K : Type := Kind) where
+  | group (site : Site) (children : List (Field K))
+  | list (site : Site) (wrapper : Location) (element : Field K)
+  | leaf (plan : Leaf K)
   deriving Repr
 
-def Field.leaves : Field → List Leaf
+def Field.leaves {K : Type} : Field K → List (Leaf K)
   | .group _ children => children.flatMap Field.leaves
   | .list _ _ element => element.leaves
   | .leaf plan => [plan]
 
-def Field.arrow : Field → Arrow.RecursiveSchema.Field
-  | .group site children => .node (some site.name) site.nullable .struct (children.map Field.arrow)
-  | .list site _ element => .node (some site.name) site.nullable .list [element.arrow]
-  | .leaf plan => .node (some plan.site.name) plan.site.nullable plan.kind.arrow []
+def Field.arrowFor {K A : Type} [Arrow.RecursiveSchema.FieldKind A] (leafKind : K → A) :
+    Field K → Arrow.RecursiveSchema.Field A
+  | .group site children =>
+    .node (some site.name) site.nullable (Arrow.RecursiveSchema.FieldKind.ofWire .struct) (children.map (arrowFor leafKind))
+  | .list site _ element =>
+    .node (some site.name) site.nullable (Arrow.RecursiveSchema.FieldKind.ofWire .list) [element.arrowFor leafKind]
+  | .leaf plan => .node (some plan.site.name) plan.site.nullable (leafKind plan.kind) []
+
+def Field.arrow : Field → Arrow.RecursiveSchema.Field := Field.arrowFor Kind.arrow
 
 structure Context where
   path : List String := []
   steps : List Step := []
   repeated : Option Boundary := none
   elementRoot : Bool := false
+  allowNested : Bool := false
 
 def Context.site (ctx : Context) (ordinal : Nat) (name : String) (nullable : Bool) : Site :=
   (RecursiveSchema.Context.mk ctx.path []).site ordinal name nullable
@@ -120,7 +138,7 @@ def Context.role (ctx : Context) : Absence :=
 def Context.enter (ctx : Context) (site : Site) : Context :=
   ⟨site.location.path,
     if site.nullable then ctx.steps ++ [.optional site.location ctx.role] else ctx.steps,
-    ctx.repeated, false⟩
+    ctx.repeated, false, ctx.allowNested⟩
 
 def wrapperAt (site : Site) (ordinal : Nat) (entry : Entry) : Location :=
   ⟨ordinal + 1, site.location.path ++ [entry.1.name]⟩
@@ -128,7 +146,14 @@ def wrapperAt (site : Site) (ordinal : Nat) (entry : Entry) : Location :=
 def Context.enterList (ctx : Context) (site : Site) (wrapper : Location) : Context :=
   let steps := if site.nullable then ctx.steps ++ [.optional site.location .list] else ctx.steps
   ⟨wrapper.path, steps ++ [.emptyList site.location wrapper],
-    some ⟨site.location, wrapper, steps.length⟩, true⟩
+    some ⟨site.location, wrapper, steps.length⟩, true, ctx.allowNested⟩
+
+def Context.admitsList (ctx : Context) : Prop :=
+  ctx.allowNested = true ∨ ctx.repeated = none
+
+instance (ctx : Context) : Decidable ctx.admitsList := by
+  unfold Context.admitsList
+  infer_instance
 
 def Wrapper (entry : Entry) : Prop :=
   entry.1.name = "list" ∧ entry.1.repetition = some .repeated ∧
@@ -160,11 +185,11 @@ mutual
 /-- Every admitted branch consumes original SchemaElements in physical
 preorder. A List consumes its unannotated repeated wrapper between the
 outer item and element, although the wrapper is absent from Arrow. -/
-inductive FieldWire (reader : ThriftCompact.Traversal.Reader) (original : Array Entry) :
-    Nat → Context → Nat → Field → Nat → Prop where
+inductive FieldWire {K : Type} [LeafKind K] (reader : ThriftCompact.Traversal.Reader) (original : Array Entry) :
+    Nat → Context → Nat → Field K → Nat → Prop where
   | leaf {depth ctx ordinal entry nullable kind} :
       original[ordinal]? = some entry → Unannotated entry → RepetitionWire entry nullable →
-      entry.1.typeLength = none → entry.1.physicalType = some kind.physical →
+      entry.1.typeLength = none → entry.1.physicalType = some (LeafKind.physical kind) →
       entry.1.numChildren.getD 0 = 0 →
       FieldWire reader original (depth + 1) ctx ordinal
         (.leaf ⟨ctx.site ordinal entry.1.name nullable, kind,
@@ -179,7 +204,7 @@ inductive FieldWire (reader : ThriftCompact.Traversal.Reader) (original : Array 
         (.group (ctx.site ordinal entry.1.name nullable) children) next
   | list {depth ctx ordinal entry nullable wrapper element next} :
       original[ordinal]? = some entry → RepetitionWire entry nullable → ListOuter entry →
-      ListFile.checkList reader entry.2 = .ok () → ctx.repeated = none →
+      ListFile.checkList reader entry.2 = .ok () → ctx.admitsList →
       original[ordinal + 1]? = some wrapper → Wrapper wrapper →
       FieldWire reader original depth
         (ctx.enterList (ctx.site ordinal entry.1.name nullable)
@@ -189,8 +214,8 @@ inductive FieldWire (reader : ThriftCompact.Traversal.Reader) (original : Array 
         (.list (ctx.site ordinal entry.1.name nullable)
           (wrapperAt (ctx.site ordinal entry.1.name nullable) ordinal wrapper) element) next
 
-inductive FieldsWire (reader : ThriftCompact.Traversal.Reader) (original : Array Entry) :
-    Nat → Context → Nat → Nat → List Field → Nat → Prop where
+inductive FieldsWire {K : Type} [LeafKind K] (reader : ThriftCompact.Traversal.Reader) (original : Array Entry) :
+    Nat → Context → Nat → Nat → List (Field K) → Nat → Prop where
   | nil {depth ctx ordinal} : FieldsWire reader original depth ctx 0 ordinal [] ordinal
   | cons {depth ctx count ordinal field more middle next} :
       FieldWire reader original depth ctx ordinal field middle →
@@ -199,14 +224,14 @@ inductive FieldsWire (reader : ThriftCompact.Traversal.Reader) (original : Array
 
 end
 
-structure RootWire (reader : ThriftCompact.Traversal.Reader) (original : Array Entry)
-    (depth : Nat) (root : Entry) (fields : List Field) : Prop where
+structure RootWire {K : Type} [LeafKind K] (reader : ThriftCompact.Traversal.Reader) (original : Array Entry)
+    (depth : Nat) (root : Entry) (fields : List (Field K)) (allowNested : Bool := false) : Prop where
   originalRoot : original[0]? = some root
   unannotated : Unannotated root
   group : root.1.physicalType = none ∧ root.1.typeLength = none
   repetition : root.1.repetition = none ∨ root.1.repetition = some .required
   children : ∃ count, root.1.numChildren = some count ∧ 0 < count ∧
-    FieldsWire reader original depth {} count.toNat 1 fields original.size
+    FieldsWire reader original depth { allowNested := allowNested } count.toNat 1 fields original.size
 
 def NamedAt (original : Array Entry) (location : Location) (entry : Entry) : Prop :=
   original[location.ordinal]? = some entry ∧
@@ -233,16 +258,17 @@ structure StepsWire (reader : ThriftCompact.Traversal.Reader) (original : Array 
   wrappers : steps.filterMap Step.wrapper? = repeated.toList.map (fun b => (b.outer, b.wrapper))
   boundary : ∀ b, repeated = some b → steps[b.emptyLevel]? = some (.emptyList b.outer b.wrapper)
 
-structure Compiled (limits : Snapshot.Limits) (snapshot : Snapshot.Checked) where
+structure Compiled (limits : Snapshot.Limits) (snapshot : Snapshot.Checked) (allowNested : Bool := false)
+    (K : Type := Kind) [LeafKind K] where
   container : ThriftCompact.Traversal.Field
   items : List Footer.ColumnOrder.Item
   root : Entry
-  fields : List Field
-  leaves : Array Leaf
+  fields : List (Field K)
+  leaves : Array (Leaf K)
   originalItems : Footer.NestedLeaf.readItems limits.footer snapshot = .ok (container, items)
   aligned : snapshot.metadata.schema.length = items.length
   grammar : RootWire (Footer.ColumnOrder.footerReader limits.footer snapshot) (entries snapshot items)
-    (limits.maxSchemaDepth - 1) root fields
+    (limits.maxSchemaDepth - 1) root fields allowNested
   ordered : leaves = (fields.flatMap Field.leaves).toArray
 
 structure Source (limits : Snapshot.Limits) (bytes : Bytes) where
@@ -250,8 +276,8 @@ structure Source (limits : Snapshot.Limits) (bytes : Bytes) where
   schema : Compiled limits snapshot
   original : Snapshot.checkRecursive limits bytes = .ok snapshot
 
-def Compiled.arrow {limits : Snapshot.Limits} {snapshot : Snapshot.Checked}
-    (schema : Compiled limits snapshot) : Arrow.RecursiveSchema.Schema :=
+def Compiled.arrow {limits : Snapshot.Limits} {snapshot : Snapshot.Checked} {allowNested : Bool}
+    (schema : Compiled limits snapshot allowNested) : Arrow.RecursiveSchema.Schema :=
   ⟨schema.fields.map Field.arrow⟩
 
 end
@@ -269,31 +295,31 @@ private def checkRepetition (entry : Entry) (location : Location) :
   | some .optional => .ok ⟨true, found⟩
   | other => .error (.original (.repetition location other))
 
-private structure FieldResult (reader : ThriftCompact.Traversal.Reader) (original : Array Entry)
+private structure FieldResult (K : Type) [LeafKind K] (reader : ThriftCompact.Traversal.Reader) (original : Array Entry)
     (depth : Nat) (ctx : Context) (ordinal : Nat) where
-  field : Field
+  field : Field K
   next : Nat
   wire : FieldWire reader original depth ctx ordinal field next
 
-private structure FieldsResult (reader : ThriftCompact.Traversal.Reader) (original : Array Entry)
+private structure FieldsResult (K : Type) [LeafKind K] (reader : ThriftCompact.Traversal.Reader) (original : Array Entry)
     (depth : Nat) (ctx : Context) (count ordinal : Nat) where
-  fields : List Field
+  fields : List (Field K)
   next : Nat
   wire : FieldsWire reader original depth ctx count ordinal fields next
 
-private def readFields {reader : ThriftCompact.Traversal.Reader} {original : Array Entry}
+private def readFields {K : Type} [LeafKind K] {reader : ThriftCompact.Traversal.Reader} {original : Array Entry}
     {depth : Nat} {ctx : Context}
-    (readField : (ordinal : Nat) → Except Error (FieldResult reader original depth ctx ordinal)) :
-    (count ordinal : Nat) → Except Error (FieldsResult reader original depth ctx count ordinal)
+    (readField : (ordinal : Nat) → Except Error (FieldResult K reader original depth ctx ordinal)) :
+    (count ordinal : Nat) → Except Error (FieldsResult K reader original depth ctx count ordinal)
   | 0, ordinal => .ok ⟨[], ordinal, .nil⟩
   | count + 1, ordinal => do
     let first ← readField ordinal
     let rest ← readFields readField count first.next
     return ⟨first.field :: rest.fields, rest.next, .cons first.wire rest.wire⟩
 
-private def readField (reader : ThriftCompact.Traversal.Reader) (original : Array Entry) :
+private def readField (K : Type) [LeafKind K] (reader : ThriftCompact.Traversal.Reader) (original : Array Entry) :
     (depth : Nat) → (ctx : Context) → (ordinal : Nat) →
-      Except Error (FieldResult reader original depth ctx ordinal)
+      Except Error (FieldResult K reader original depth ctx ordinal)
   | 0, ctx, ordinal => do
     let entry ← entryAt original ordinal (.original (.missing ⟨ordinal, ctx.path⟩))
     throw (.original (.depth (ctx.site ordinal entry.val.1.name false).location))
@@ -311,21 +337,18 @@ private def readField (reader : ThriftCompact.Traversal.Reader) (original : Arra
           | none => throw (.original (.arity location none))
           | some children =>
             if positive : 0 < children then
-              let parsed ← readFields (readField reader original depth childContext)
+              let parsed ← readFields (readField K reader original depth childContext)
                 children.toNat (ordinal + 1)
               return ⟨.group site parsed.fields, parsed.next,
                 .group found unannotated repetition natural physical count positive parsed.wire⟩
             else throw (.original (.arity location (some children)))
         | some type =>
           if terminal : entry.1.numChildren.getD 0 = 0 then
-            match kind : type with
-            | .int32 =>
-              return ⟨.leaf ⟨site, .int32, childContext.steps, ctx.repeated⟩, ordinal + 1,
-                .leaf found unannotated repetition natural (physical.trans (congrArg some kind)) terminal⟩
-            | .int64 =>
-              return ⟨.leaf ⟨site, .int64, childContext.steps, ctx.repeated⟩, ordinal + 1,
-                .leaf found unannotated repetition natural (physical.trans (congrArg some kind)) terminal⟩
-            | other => throw (.original (.physical location other))
+            match LeafKind.select (K := K) type with
+            | some ⟨kind, named⟩ =>
+              return ⟨.leaf ⟨site, kind, childContext.steps, ctx.repeated⟩, ordinal + 1,
+                .leaf found unannotated repetition natural (physical.trans (congrArg some named.symm)) terminal⟩
+            | none => throw (.original (.physical location type))
           else throw (.original (.arity location entry.1.numChildren))
       else throw (.original (.typeLength location))
     else
@@ -333,9 +356,7 @@ private def readField (reader : ThriftCompact.Traversal.Reader) (original : Arra
       | .error cause => throw (.annotation location cause)
       | .ok () =>
         if shape : ListOuter entry then
-          match repeated : ctx.repeated with
-          | some prior => throw (.nestedRepeated location prior.wrapper)
-          | none =>
+          if admitted : ctx.admitsList then
             let ⟨wrapper, wrapperFound⟩ ←
               entryAt original (ordinal + 1) (.original (.missing ⟨ordinal + 1, site.location.path⟩))
             let wrapperLocation := wrapperAt site ordinal wrapper
@@ -343,15 +364,20 @@ private def readField (reader : ThriftCompact.Traversal.Reader) (original : Arra
             | 0 => throw (.original (.depth wrapperLocation))
             | remaining + 1 =>
               if wrapperShape : Wrapper wrapper then
-                let child ← readField reader original remaining (ctx.enterList site wrapperLocation) (ordinal + 2)
+                let child ← readField K reader original remaining (ctx.enterList site wrapperLocation) (ordinal + 2)
                 return ⟨.list site wrapperLocation child.field, child.next, by
                   rw [depthEq]
-                  exact .list found repetition shape annotation repeated wrapperFound wrapperShape child.wire⟩
+                  exact .list found repetition shape annotation admitted wrapperFound wrapperShape child.wire⟩
               else throw (.wrapper wrapperLocation)
+          else
+            match repeated : ctx.repeated with
+            | some prior => throw (.nestedRepeated location prior.wrapper)
+            | none => (admitted (.inr repeated)).elim
         else throw (.listShape location)
 
-private def readRoot (reader : ThriftCompact.Traversal.Reader) (original : Array Entry) (depth : Nat) :
-    Except Error {value : Entry × List Field // RootWire reader original depth value.1 value.2} := do
+private def readRoot (K : Type) [LeafKind K] (reader : ThriftCompact.Traversal.Reader) (original : Array Entry)
+    (depth : Nat) (allowNested : Bool) :
+    Except Error {value : Entry × List (Field K) // RootWire reader original depth value.1 value.2 allowNested} := do
   let ⟨root, found⟩ ← entryAt original 0 (.original .root)
   if unannotated : Unannotated root then
     if group : root.1.physicalType = none ∧ root.1.typeLength = none then
@@ -360,7 +386,7 @@ private def readRoot (reader : ThriftCompact.Traversal.Reader) (original : Array
         | none => throw (.original .root)
         | some children =>
           if positive : 0 < children then
-            let parsed ← readFields (readField reader original depth {}) children.toNat 1
+            let parsed ← readFields (readField K reader original depth { allowNested := allowNested }) children.toNat 1
             if exactEnd : parsed.next = original.size then
               return ⟨(root, parsed.fields), ⟨found, unannotated, group, repetition,
                 children, count, positive, exactEnd ▸ parsed.wire⟩⟩
@@ -370,17 +396,26 @@ private def readRoot (reader : ThriftCompact.Traversal.Reader) (original : Array
     else throw (.original .root)
   else throw (.original (.annotation ⟨0, []⟩))
 
-public def compile (limits : Snapshot.Limits) (snapshot : Snapshot.Checked) :
-    Except Error (Compiled limits snapshot) := do
+/-- The same checked footer traversal serves the single-wrapper reader and the nested tree compiler. -/
+public def compileFor (K : Type) [LeafKind K] (limits : Snapshot.Limits) (snapshot : Snapshot.Checked) (allowNested : Bool) :
+    Except Error (Compiled limits snapshot allowNested K) := do
   match original : Footer.NestedLeaf.readItems limits.footer snapshot with
   | .error cause => throw (.original (.footerItems cause))
   | .ok (container, items) =>
     if aligned : snapshot.metadata.schema.length = items.length then
       let reader := Footer.ColumnOrder.footerReader limits.footer snapshot
-      let ⟨(root, fields), grammar⟩ ← readRoot reader (entries snapshot items) (limits.maxSchemaDepth - 1)
+      let ⟨(root, fields), grammar⟩ ← readRoot K reader (entries snapshot items) (limits.maxSchemaDepth - 1) allowNested
       return ⟨container, items, root, fields, (fields.flatMap Field.leaves).toArray,
         original, aligned, grammar, rfl⟩
     else throw (.original (.schemaExtent snapshot.metadata.schema.length items.length))
+
+public def compileWith (limits : Snapshot.Limits) (snapshot : Snapshot.Checked) (allowNested : Bool) :
+    Except Error (Compiled limits snapshot allowNested) :=
+  compileFor Kind limits snapshot allowNested
+
+public def compile (limits : Snapshot.Limits) (snapshot : Snapshot.Checked) :
+    Except Error (Compiled limits snapshot) :=
+  compileWith limits snapshot false
 
 public def openFile (limits : Snapshot.Limits) (bytes : Bytes) : Except Error (Source limits bytes) := do
   match original : Snapshot.checkRecursive limits bytes with

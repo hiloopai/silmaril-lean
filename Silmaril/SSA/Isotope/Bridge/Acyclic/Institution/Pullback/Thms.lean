@@ -15,12 +15,17 @@ open Morphism (SignatureMap)
 open LetIter.Semantics.Categorical (TypeModel InstructionModel)
 open LambdaSSA.Semantics.Categorical (ctxObj labelObj RegionTypingCoherent denoteRegion)
 
-variable {τ υ κ ε δ ξ : Type} [TypeFormers τ] [TypeFormers υ] [TypeFormers κ]
-  {P : InstrSig τ ε} {Q : InstrSig υ δ} {S : InstrSig κ ξ}
+section Transport
+
+universe u v w x y h k
+
+variable {τ υ κ : Type u} {ε δ ξ : Type w} [TypeFormers τ] [TypeFormers υ] [TypeFormers κ]
+  {P : InstrSig.WithUniverses.{u, v, w} τ ε} {Q : InstrSig.WithUniverses.{u, v, w} υ δ}
+  {S : InstrSig.WithUniverses.{u, v, w} κ ξ}
   (g : SignatureMap P.Instr Q.Instr τ υ ε δ)
   (h : SignatureMap Q.Instr S.Instr υ κ δ ξ)
   [g.PreservesProducts] [g.PreservesSums] [h.PreservesProducts] [h.PreservesSums]
-  {V C : Type 1} [Category.{0} V] [Category.{0} C]
+  {V : Type x} {C : Type y} [Category.{h} V] [Category.{k} C]
   [CartesianMonoidalCategory V] [HasFiniteCoproducts V] {J : V ⥤ C}
 
 @[simp] theorem pullbackTypes_id (M : TypeModel τ V) :
@@ -66,21 +71,17 @@ theorem mapContextLookup (f : τ → υ) {L : List τ} {i : Nat} {A : τ}
     (ha : LambdaSSA.At L i A) : LambdaSSA.At (L.map f) i (f A) :=
   mapContextLookup_proof f ha
 
+omit [TypeFormers τ] [TypeFormers υ] in
+/-- Mapping the bound context maps its newest-first SSA context. -/
+theorem boundCtx_toList_mapTypes (f : τ → υ) {n : Nat} (β : BoundCtx τ n) :
+    (β.mapTypes f).toList = β.toList.map f :=
+  boundCtx_toList_mapTypes_proof f β
+
 /-- Relabelling preserves positional region typing, including local layouts. -/
 theorem mapRegionTyping {Γ : LambdaSSA.VCtx τ} {r : LambdaSSA.Region P.Instr}
     {L : LambdaSSA.LCtx τ} (hr : LambdaSSA.Region.HasType Γ r L) :
     LambdaSSA.Region.HasType (Γ.map g.ty) (r.mapInstr g.instr) (L.map g.ty) :=
   mapRegionTyping_proof g hr
-
-/-- Compilation commutes with the type-changing map on exact equations. -/
-theorem compile_mapSSASignature (e : SSAEquation P) :
-    compile (mapSSASignature g e) = mapCaseSignature g (compile e) :=
-  compile_mapSSASignature_proof g e
-
-/-- Reification commutes with the type-changing map on exact equations. -/
-theorem reify_mapCaseSignature (e : CaseEquation P) :
-    reify (mapCaseSignature g e) = mapSSASignature g (reify e) :=
-  reify_mapCaseSignature_proof g e
 
 section Regions
 
@@ -100,8 +101,15 @@ noncomputable def CoherentRegionModel.pullbackOfWitness (K : CoherentRegionModel
     (w : RegionWitnessPullback g K) : CoherentRegionModel J P :=
   K.pullback g (K.pullback_coherent g w)
 
+/-- The coherent model reduct, acting contravariantly on the discrete model categories. -/
+noncomputable def pullbackModels (w : ∀ K : CoherentRegionModel J Q, RegionWitnessPullback g K) :
+    coherentModelCategory J Q ⥤ coherentModelCategory J P :=
+  ShrinkHoms.inverse.{0} (Discrete (CoherentRegionModel J Q)) ⋙
+    Discrete.functor (fun K => Discrete.mk (K.pullbackOfWitness g (w K))) ⋙
+    ShrinkHoms.functor.{0} (Discrete (CoherentRegionModel J P))
+
 /-- The existing fixed-type proof supplies the witness law for primitive maps. -/
-theorem regionWitnessPullback_primitive {P Q : InstrSig τ ε} (f : P ⟶ Q)
+theorem regionWitnessPullback_primitive {P Q : InstrSig.WithUniverses.{u, v, w} τ ε} (f : P ⟶ Q)
     (K : CoherentRegionModel J Q) : RegionWitnessPullback f.toSignatureMap K :=
   regionWitnessPullback_primitive_proof f K
 
@@ -124,7 +132,7 @@ theorem regionWitnessPullback_of_thin [Quiver.IsThin C] (K : CoherentRegionModel
 
 /-- On the existing primitive signature category the pulled-back model
 is exactly the model used by the fixed-type corridor. -/
-theorem CoherentRegionModel.pullback_primitive {P Q : InstrSig τ ε} (f : P ⟶ Q)
+theorem CoherentRegionModel.pullback_primitive {P Q : InstrSig.WithUniverses.{u, v, w} τ ε} (f : P ⟶ Q)
     (K : CoherentRegionModel J Q) (coh : letI := pullbackInstructions f.toSignatureMap K.instructions
       RegionTypingCoherent (Φ := P.Instr) J (pullbackTypes f.toSignatureMap K.types)) :
     K.pullback f.toSignatureMap coh = K.reduct f :=
@@ -169,6 +177,33 @@ theorem regionWitnessPullback_iff (K : CoherentRegionModel J Q) :
           (letI := K.instructions; denoteRegion J K.types (mapRegionTyping g hr)) :=
   regionWitnessPullback_iff_proof g K
 
+end Regions
+end Transport
+
+variable {τ υ κ ε δ ξ : Type} [TypeFormers τ] [TypeFormers υ] [TypeFormers κ]
+  {P : InstrSig τ ε} {Q : InstrSig υ δ} {S : InstrSig κ ξ}
+  (g : SignatureMap P.Instr Q.Instr τ υ ε δ)
+  (h : SignatureMap Q.Instr S.Instr υ κ δ ξ)
+  [g.PreservesProducts] [g.PreservesSums] [h.PreservesProducts] [h.PreservesSums]
+  {V C : Type 1} [Category.{0} V] [Category.{0} C]
+  [CartesianMonoidalCategory V] [HasFiniteCoproducts V] {J : V ⥤ C}
+
+/-- Compilation commutes with the type-changing map on exact equations. -/
+theorem compile_mapSSASignature (e : SSAEquation P) :
+    compile (mapSSASignature g e) = mapCaseSignature g (compile e) :=
+  compile_mapSSASignature_proof g e
+
+/-- Reification commutes with the type-changing map on exact equations. -/
+theorem reify_mapCaseSignature (e : CaseEquation P) :
+    reify (mapCaseSignature g e) = mapSSASignature g (reify e) :=
+  reify_mapCaseSignature_proof g e
+
+section ExactRegions
+
+variable [SymmetricCategory V] [PremonoidalCategory C] [SymmetricPremonoidalCategory C]
+  [HasFiniteCoproducts C] [DistributiveTensor V] [DistributivePremonoidalCategory C]
+  [Iteration C] [ElgotCategory C] [StrongElgotFreydCategory J]
+
 /-- The typed single-exit translation commutes with dependent model pullback. -/
 theorem CoherentRegionModel.denoteSSA_pullback (K : CoherentRegionModel J Q)
     (w : RegionWitnessPullback g K) {n : Nat} {β : BoundCtx τ n} {A : τ}
@@ -200,9 +235,7 @@ LetCase sentences by `reify_mapCaseSignature`, and reduces models by
 noncomputable def ssaTypeCorridor (w : ∀ K : CoherentRegionModel J Q, RegionWitnessPullback g K) :
     ssaRoom J P ⟶ ssaRoom J Q where
   sen := mapSSASignature g
-  mod := ShrinkHoms.inverse.{0} (Discrete (CoherentRegionModel J Q)) ⋙
-    Discrete.functor (fun K => Discrete.mk (K.pullbackOfWitness g (w K))) ⋙
-    ShrinkHoms.functor.{0} (Discrete (CoherentRegionModel J P))
+  mod := pullbackModels g w
   sat K e := ssaSat_pullback g K.fromShrinkHoms.as (w K.fromShrinkHoms.as) e
 
 /-- The composite with the existing reification corridor has the expected
@@ -212,5 +245,5 @@ theorem reifyCorridor_typeChange_sen (w : ∀ K : CoherentRegionModel J Q, Regio
       (reifyCorridor J Q).sen ∘ mapCaseSignature g :=
   funext fun e => (reify_mapCaseSignature g e).symm
 
-end Regions
+end ExactRegions
 end Silmaril.Isotope.Institution.Acyclic

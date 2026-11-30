@@ -1,0 +1,74 @@
+{
+  "producer": {
+    "cpython": "3.13.5",
+    "pyarrow": "26.0.1"
+  },
+  "genuine_ipc": {
+    "nested": {
+      "bytes": 1288,
+      "sha256": "248e4039595beb3c68550720e76e5c09eed12475d66bca413dd5ef9f2dcf3585"
+    },
+    "schema_only": {
+      "bytes": 616,
+      "sha256": "f07394b3bd38e74a63dfc208a20ef076219957819d7c81f3abd0b7e7863a3b02"
+    },
+    "empty": {
+      "bytes": 64,
+      "sha256": "6664aa09a0ed75fadf7d69595d4a1b0af8f81605f3c244753545049a9d2720dc"
+    },
+    "large_binary": {
+      "bytes": 168,
+      "sha256": "29c64c42b91a9b3c2ba5f4756fb933ad95260daeb339cb02b992797f716126d7"
+    },
+    "binary_view": {
+      "bytes": 168,
+      "sha256": "b2de6fa329997562c870887e7039191497f6ebcc969a094c4c7c3b79af0875c2"
+    },
+    "fixed_size_binary": {
+      "bytes": 176,
+      "sha256": "82f3be5d283956f103dd5e988485868b396ad2a75ece75e09d781e1c7eb39ad4"
+    },
+    "utf8": {
+      "bytes": 168,
+      "sha256": "6f440b00b573319eba466c40d1f0b42629f56a2ecee0614dc510326eac16cf50"
+    },
+    "large_utf8": {
+      "bytes": 168,
+      "sha256": "9ef0e342bff6636294d9f29be0e04e1d857b28d39b5d778f44de1fa78ce2b5ed"
+    },
+    "dictionary": {
+      "bytes": 216,
+      "sha256": "d1fe78bbb628e9bf795f8d1a416fbafef9a4a903ad79f1521eed70d1eab9a844"
+    },
+    "extension_metadata": {
+      "bytes": 272,
+      "sha256": "77463912724934eac8c30fbe5aa494cf68070b196f6962bfb5afe23cf05b22b1"
+    }
+  },
+  "authored_ipc": {
+    "binary_arity": {
+      "bytes": 1288,
+      "sha256": "800330e40b1bd499f6d6338690cd3e9fe33961d6fba39dc59365b38012e52c6d"
+    },
+    "nonempty_type_table": {
+      "bytes": 1288,
+      "sha256": "eaf770ad5d6f24133355f83d46bf26f50cb52fe918baf39d6571893af499e042"
+    },
+    "missing_type_table": {
+      "bytes": 1288,
+      "sha256": "a3fc90632caf143a0be4ca460c5d06756630656c1cb4ebaf3ac9d0c2263e7d43"
+    },
+    "bad_child_offset": {
+      "bytes": 1288,
+      "sha256": "9d603e4b3a9d88d4f7a203795063206263305a14a2a45147905bfe473e53f07f"
+    },
+    "truncated_metadata": {
+      "bytes": 607,
+      "sha256": "10b8a13cde98e81996160ba2889925f53baccd3ee5b180cfb52dd99f610c7f0d"
+    },
+    "record_at_start": {
+      "bytes": 680,
+      "sha256": "0fe7ac863edba82c357759b2d5f399f3eb6bd10f5fe5db03d7369bec446fc8b2"
+    }
+  }
+}

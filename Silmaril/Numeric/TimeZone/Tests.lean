@@ -1,6 +1,7 @@
 module
 
 import Silmaril.Numeric.TimeZone.Thms
+import Silmaril.Numeric.TimeZone.Named.Iana2025b.Defs
 -- Expose the standard calendar definitions to kernel reduction in the fixtures.
 import all Std.Time.Date.Unit.Year
 import all Std.Time.Date.Unit.Month
@@ -21,12 +22,7 @@ private def civil (year : Int) (month day : Nat) (secondsOfDay : Int)
     (extraNanoseconds : Int := 0) : CivilReading :=
   ⟨⟨year, month, day⟩, secondsOfDay * 1000000000 + extraNanoseconds⟩
 
-private def newYorkSchedule : Schedule :=
-  ⟨unix 1735689600, unix 1767225600, Offset.ofSeconds (-18000),
-    [⟨unix 1741503600, Offset.ofSeconds (-14400)⟩, ⟨unix 1762063200, Offset.ofSeconds (-18000)⟩],
-    by decide +kernel⟩
-
-private def newYork : Rules := .scheduled newYorkSchedule
+private def newYork : Rules := Iana2025b.newYork2025.rules
 
 -- March 9, 2025, 07:00:00 nominal UTC. The wall clock skips [02:00, 03:00).
 example : CivilReading.ofWall ⟨(unix 1741503600).ticks⟩ = civil 2025 3 9 (7 * 3600) := by decide +kernel

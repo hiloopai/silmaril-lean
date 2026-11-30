@@ -59,3 +59,40 @@ layout and framing failures, missing EOS, trailing bytes, and schema
 open failure. Limit controls check the exact batch boundary and the
 precedence of a reached malformed envelope.
 [Fixture pins](../../scripts/arrow-recursive-stream-oracle/fixtures.json)
+
+## Mixed signed and Boolean streams
+
+`Arrow.RecursiveSchema.Stream.readFor LogicalKind` reads an uncompressed
+V5 stream with Boolean and signed leaves, including nested Lists and
+Structs. The reader uses the same bounded cursor and RecordBatch
+decoders as the signed entry point. Success requires the explicit
+modern EOS marker to consume exactly the remaining bytes.
+
+`readTraceFor LogicalKind` retains the checked original declaration,
+completed batches, and typed terminal cause. `readTraceFor_wire` ties
+these results to the original metadata, batch envelopes, physical
+buffers and typed rows. Each record spends one unit of the batch
+budget, including an explicit zero-row batch. A schema-only stream can
+reach EOS with a zero batch budget. `CursorChain.end_offset` locates EOS
+or the first failure at the exact end of the completed prefix.
+
+`Stream.Events.readFor LogicalKind` uses the shared abstract Arrow
+Events and preserves each original batch, row count and terminal
+outcome. `readProjectedFor` uses the existing ordered positional
+projection, including reordered fields, repeated positions and empty
+selection. A reached source failure and the selected completed prefix
+are preserved even at width zero.
+
+The pinned stream oracle reuses the genuine PyArrow batch fixtures and
+the late Boolean null-count control. It compares original V5 metadata,
+batch coordinates and logical observations, including an explicit
+zero-row batch and schema-only EOS. Additional controls check missing
+EOS, trailing bytes, batch budget, and the signed admission. The
+scope is mixed stream reads and their Events.
+[Fixture pins](../../scripts/arrow-recursive-boolean-stream-oracle/fixtures.json)
+
+~~~sh
+lake build --wfail +Silmaril.Formats.Arrow.RecursiveSchema.Stream.Events.Thms
+lake env lean -DautoImplicit=false -DwarningAsError=true scripts/arrow-recursive-boolean-stream-oracle/Axioms.lean
+python3 scripts/arrow-recursive-boolean-stream-oracle/check.py
+~~~
