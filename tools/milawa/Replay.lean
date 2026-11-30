@@ -9,17 +9,11 @@ private def quotedData (source marker : String) : Except String Object := do
   let [_, suffix] := source.splitOn marker | throw "missing or ambiguous initial-context source marker"
   Wire.readLeadingObject suffix
 
-private def decodeArities : Object → Except String ArityTable
-  | .symbol "NIL" => pure []
-  | .cons (.cons (.symbol name) (.nat arity)) tail =>
-    return (name, arity) :: (← decodeArities tail)
-  | _ => throw "invalid initial arity table"
-
 /-- Compare the Lean context to the two literal arity lists and the first three axioms
 in the pinned simplified checker source. No Lisp definitions are evaluated. -/
 private def checkReferenceContext (source : String) : Except String Unit := do
-  let base ← decodeArities (← quotedData source "(logic.initial-arity-table\n        ()\n        '")
-  let ordinal ← decodeArities (← quotedData source "(core.initial-atbl ()\n                          (app '")
+  let base ← Wire.decodeArities (← quotedData source "(logic.initial-arity-table\n        ()\n        '")
+  let ordinal ← Wire.decodeArities (← quotedData source "(core.initial-atbl ()\n                          (app '")
   if ordinal ++ base != prefixContext.arities then
     throw "initial arities differ from the pinned Milawa source"
   let data ← quotedData source "(core.initial-axioms\n        ()\n        (app '"

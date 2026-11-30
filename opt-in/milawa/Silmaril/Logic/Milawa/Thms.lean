@@ -7,17 +7,46 @@ public section
 
 namespace Silmaril.Milawa
 
-/-- The checker establishes validity in every interpretation satisfying its input context. -/
+theorem BaseFunction.eval_isSome_iff (primitive : BaseFunction) (args : List Object) :
+    (primitive.eval args).isSome = true ↔ args.length = primitive.arity :=
+  Proofs.baseFunction_eval_isSome primitive args
+
+theorem baseInterpretation_compatible (fallback : Interpretation) :
+    (baseInterpretation fallback).BaseCompatible :=
+  Proofs.baseInterpretation_compatible fallback
+
+/-- The base evaluator's domain is precisely the whitelist and its immediate quoted arguments
+at the primitive arity. The appeal checker also applies the active context's arity table. -/
+theorem baseValue_isSome_iff (name : String) (args : Arguments) :
+    (baseValue name args).isSome = true ↔
+      ∃ primitive values, baseFunctions.lookup name = some primitive ∧
+        args.quotedValues = some values ∧ values.length = primitive.arity :=
+  Proofs.baseValue_isSome name args
+
+/-- A computed primitive value agrees with term evaluation in every compatible interpretation. -/
+theorem baseValue_sound {interpret : Interpretation} (compatible : interpret.BaseCompatible)
+    (env : Valuation) {name : String} {args : Arguments} {value : Object}
+    (computed : baseValue name args = some value) : (Term.call name args).eval interpret env = value :=
+  Proofs.baseValue_sound compatible env computed
+
+/-- The functional equality schema holds for arbitrary function assignments. -/
+theorem Formula.functionalEquality_valid (interpret : Interpretation) {formula : Formula}
+    (checked : formula.functionalEquality [] [] = true) : formula.Valid interpret :=
+  Proofs.functionalEquality_valid interpret checked
+
+/-- The checker establishes validity under its input theory and, when enabled, the primitive semantics. -/
 theorem Appeal.check_sound {interpret : Interpretation} {ctx : Context} {appeal : Appeal}
-    (valid : ctx.Valid interpret) (accepted : appeal.check ctx = true) :
+    (valid : ctx.Valid interpret) (compatible : ctx.baseEval = true → interpret.BaseCompatible)
+    (accepted : appeal.check ctx = true) :
     appeal.conclusion.Valid interpret :=
-  Proofs.check_sound valid appeal accepted
+  Proofs.check_sound valid compatible appeal accepted
 
 /-- VERIFY establishes the announced statement and preserves validity of the theorem context. -/
 theorem VerifyEvent.apply_sound {interpret : Interpretation} {ctx next : Context} {event : VerifyEvent}
-    (valid : ctx.Valid interpret) (accepted : event.apply ctx = some next) :
+    (valid : ctx.Valid interpret) (compatible : ctx.baseEval = true → interpret.BaseCompatible)
+    (accepted : event.apply ctx = some next) :
     event.statement.Valid interpret ∧ next.Valid interpret :=
-  Proofs.verify_sound valid accepted
+  Proofs.verify_sound valid compatible accepted
 
 /-- The three source axioms used by the replay hold in the object semantics. -/
 theorem prefixContext_valid (interpret : Interpretation) : prefixContext.Valid interpret :=

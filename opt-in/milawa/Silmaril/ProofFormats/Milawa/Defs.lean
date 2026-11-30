@@ -83,6 +83,13 @@ def readLeadingObject (text : String) : Except String Object := do
   let some (raw, _) := SExpReader.readPrefix lexer text.toList | throw "invalid leading Milawa datum"
   return (← resolve [] raw).1
 
+/-- Decode a proper alist of dotted symbol and natural-number entries. -/
+def decodeArities : Object → Except String ArityTable
+  | .symbol "NIL" => pure []
+  | .cons (.cons (.symbol name) (.nat arity)) tail =>
+    return (name, arity) :: (← decodeArities tail)
+  | _ => throw "invalid arity table"
+
 mutual
   def decodeTerm : Object → Except String Term
     | .symbol x =>
@@ -117,6 +124,8 @@ private def decodeMethod : String → Except String Method
   | "ASSOCIATIVITY" => pure .associativity
   | "CUT" => pure .cut
   | "INSTANTIATION" => pure .instantiation
+  | "FUNCTIONAL-EQUALITY" => pure .functionalEquality
+  | "BASE-EVAL" => pure .baseEval
   | name => throw s!"unsupported appeal method {name}"
 
 private def decodeSigma : Object → Except String Substitution

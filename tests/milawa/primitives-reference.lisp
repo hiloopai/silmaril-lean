@@ -1,0 +1,31 @@
+;; Run only against the independently hash-verified original milawa.lsp.
+;; Load its forms up to the image-save event and call its public logical checker.
+(defconstant image-extension "milawa-fixture")
+
+(defun load-for-fixtures (path)
+  (let ((*package* (find-package "CL-USER"))
+        (*read-eval* nil)
+        (eof (gensym)))
+    (with-open-file (source path)
+      (loop for form = (read source nil eof)
+            when (eq form eof) do (error "Missing Milawa image-save event")
+            until (equal form '(save-and-exit "base"))
+            do (eval form)))))
+
+(destructuring-bind (source fixture) (cdr sb-ext:*posix-argv*)
+  (load-for-fixtures source)
+  (let* ((package (find-package "MILAWA"))
+         (*package* package)
+         (*read-eval* nil)
+         (appealp (find-symbol "LOGIC.APPEALP" package))
+         (proofp (find-symbol "LOGIC.PROOFP" package))
+         (axioms (symbol-value '*axioms*))
+         (arities (symbol-value '*arity-table*)))
+    (with-open-file (input fixture)
+      (dolist (entry (read input))
+        (destructuring-bind (name want overrides appeal) entry
+          (let ((actual (and (funcall appealp appeal)
+                             (funcall proofp appeal axioms nil (append overrides arities)))))
+            (unless (eq (not (not actual)) want)
+              (error "Unexpected reference verdict for ~a" name))
+            (format t "~a ~a~%" (symbol-name name) (if actual "accept" "reject"))))))))

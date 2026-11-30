@@ -1,4 +1,9 @@
 {
+  "standaloneKernel": {
+    "url": "https://raw.githubusercontent.com/acl2/acl2/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/milawa.lsp",
+    "bytes": 68803,
+    "sha256": "7d02cc564b294aa6239567f2f368e52ce54fbbce2e81f4458c56a86da1b7c2ce"
+  },
   "kernel": {
     "url": "https://raw.githubusercontent.com/acl2/acl2/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/milawa2.lsp",
     "bytes": 78012,
