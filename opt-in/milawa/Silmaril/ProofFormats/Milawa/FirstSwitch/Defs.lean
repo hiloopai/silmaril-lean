@@ -17,12 +17,8 @@ def firstSwitchStep (state : State) (raw : RawCommand) : Except String State := 
   | .cons (.symbol "SWITCH") (.cons (.symbol name) (.symbol "NIL")), none, none =>
     state.switch name
   | .cons (.symbol "SWITCH") _, _, _ => throw "invalid SWITCH command"
-  | .cons (.symbol "VERIFY") (.cons (.symbol name) (.cons statement (.symbol "NIL"))),
-      some _, some proof =>
-    state.admit raw (.verify ⟨name, ← decodeFormula statement, ← decodeLevel2Appeal proof⟩)
-  | .cons (.symbol "VERIFY") _, _, _ => throw "invalid standalone VERIFY command or proof"
   | _, _, _ =>
-    if state.active = .level2 then throw "only VERIFY is supported after the first switch"
-    state.admit raw (← decodeStandaloneHistoryEvent raw.header raw.proof)
+    let decodeProofs := if state.active = .level2 then decodeLevel2AppealList else decodeAppealList
+    state.admit raw (← decodeStandaloneHistoryEventWith decodeLevel2Appeal decodeProofs raw.header raw.proof)
 
 end Silmaril.Milawa.Wire

@@ -73,11 +73,12 @@ private theorem prepare_preserves {state next : State} {name : String} {formals 
   exact ⟨rfl, rfl, rfl, rfl⟩
 
 private theorem define_checked {state next : State} {event : DefineEvent}
-    (checked : event.check state = .ok next) :
+    {checker : Context → List Appeal → Bool}
+    (checked : event.check state checker = .ok next) :
     state.prepare event.name event.formals (.function event.formals event.rawBody) = .ok next ∧
       closedOver event.formals event.body = true ∧
       event.appeals.map Appeal.conclusion = event.obligations ∧
-      Appeal.checkList next.context event.appeals = true := by
+      checker next.context event.appeals = true := by
   unfold DefineEvent.check at checked
   cases body : translateTerm event.rawBody with
   | error => simp [body, Bind.bind, Except.bind] at checked
@@ -104,6 +105,19 @@ private theorem define_checked {state next : State} {event : DefineEvent}
               · rename_i proofs
                 cases checked
                 simp_all
+
+theorem define_admit_obligations {state next : State} {event : DefineEvent}
+    {checker : Context → List Appeal → Bool}
+    (accepted : event.admit state checker = .ok next) :
+    ∃ ready, state.prepare event.name event.formals (.function event.formals event.rawBody) = .ok ready ∧
+      event.appeals.map Appeal.conclusion = event.obligations ∧
+      checker ready.context event.appeals = true := by
+  unfold DefineEvent.admit at accepted
+  cases checked : event.check state checker with
+  | error => simp [checked, Bind.bind, Except.bind] at accepted
+  | ok ready =>
+    obtain ⟨prepared, _, order, proofs⟩ := define_checked checked
+    exact ⟨ready, prepared, order, proofs⟩
 
 private theorem skolem_checked {state next : State} {event : SkolemEvent}
     (checked : event.check state = .ok next) :
