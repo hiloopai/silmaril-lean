@@ -84,6 +84,14 @@ def validate (limits : Limits) (schema : Scan.Schema String Unit) (bytes : Bytes
 
 variable {limits : Limits} {bytes : Bytes} {column : Fin schema.width}
 
+/-- Original ordinal decoder restricted by the checked bounds for this
+comparison. Apply the same comparison to the returned rows. -/
+def Checked.prunedSource (checked : Checked limits schema bytes column)
+    (comparison : Comparison) (value : Int32) : Reader.Source Nat schema Cell ReadError :=
+  let query : Query := ⟨column.val, comparison, value⟩
+  let source := checked.snapshot.source checked.decode
+  { source with groups := source.groups.filter (query.keep checked.bounds) }
+
 /-- Reuse the admitted source for another comparison and projection. The scan
 filters original ordinals using the cached bounds before decoding retained groups. -/
 def Checked.scan (checked : Checked limits schema bytes column)
@@ -91,8 +99,6 @@ def Checked.scan (checked : Checked limits schema bytes column)
     (projection : (s : Scan.Schema String Unit) → Scan.Projection s) :
     Events.EventStream String Cell ReadError :=
   let query : Query := ⟨column.val, comparison, value⟩
-  let source := checked.snapshot.source checked.decode
-  let pruned := { source with groups := source.groups.filter (query.keep checked.bounds) }
-  (Reader.readAll (.ok ⟨schema, pruned⟩)).scan projection query.predicate
+  (Reader.readAll (.ok ⟨schema, checked.prunedSource comparison value⟩)).scan projection query.predicate
 
 end Silmaril.Formats.Parquet.Snapshot.FlatInt32.Pruning.Validation

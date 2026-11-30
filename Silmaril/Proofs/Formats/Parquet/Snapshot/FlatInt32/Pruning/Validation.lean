@@ -68,6 +68,16 @@ theorem inputSound (checked : Checked limits schema bytes column)
   exact checkGroup_sound _ _ _ _ _ atIndex
     (checkGroup_of_forM _ _ checked.verified index mem) comparison value
 
+theorem prunedSource_spec (checked : Checked limits schema bytes column)
+    (comparison : Comparison) (value : Int32) :
+    ∃ snapshot decode,
+      Snapshot.check (Failure := Snapshot.FlatInt32.Error Unit) limits.reader.snapshot bytes = .ok snapshot ∧
+      Snapshot.FlatInt32.bind limits.reader schema snapshot.metadata = .ok decode ∧
+      checked.prunedSource comparison value =
+        (Query.mk column.val comparison value).pruneSource limits.reader snapshot decode := by
+  refine ⟨checked.snapshot, checked.decode, checked.opened, checked.bound, ?_⟩
+  simp [Checked.prunedSource, Query.pruneSource, Query.bounds, checked.readBounds]
+
 theorem scan_equivalent (checked : Checked limits schema bytes column)
     (comparison : Comparison) (value : Int32)
     (projection : (s : Scan.Schema String Unit) → Scan.Projection s) :
@@ -76,7 +86,7 @@ theorem scan_equivalent (checked : Checked limits schema bytes column)
         (Query.mk column.val comparison value).predicate) := by
   have law := (Query.mk column.val comparison value).readAllPruned_equivalent
     limits.reader schema bytes projection (inputSound checked comparison value)
-  simpa [Checked.scan, Query.readAllPruned, checked.opened, checked.bound, Query.scanPruned,
+  simpa [Checked.scan, Checked.prunedSource, Query.readAllPruned, checked.opened, checked.bound, Query.scanPruned,
     Query.pruneSource, Query.bounds, checked.readBounds] using law
 
 end Silmaril.Proofs.Formats.Parquet.Snapshot.FlatInt32.Pruning.Validation
