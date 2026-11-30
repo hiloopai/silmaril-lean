@@ -669,6 +669,20 @@ public def readSchemaFor (replacement : Bool) (limits : Limits) (bytes : KBytes)
 @[expose] public def readSchema (limits : Limits) (bytes : KBytes) : Except Error Field :=
   readSchemaFor false limits bytes
 
+/-- A bodyless V5 Schema with two flat dictionary fields in field order.
+The stream reader checks that the IDs are distinct before routing frames. -/
+public def readTwoFieldSchema (limits : Limits) (bytes : KBytes) :
+    Except Error (Field × Field) := do
+  let (tag, payload, bodyLength) ← messageParts limits bytes
+  if tag ≠ 1 then throw (.unsupported (.messageKind tag))
+  if bodyLength ≠ 0 then throw (.malformed .bodyLength)
+  let (_, first, count) ← schemaFields limits bytes payload
+    (fun endian => if endian = 0 then .ok () else .error (.unsupported (.endianness endian)))
+    (fun () => dictionaryFeatures false bytes payload)
+  if count ≠ 2 then throw (.unsupported .dictionary)
+  return (← dictionaryField bytes (← target bytes first),
+    ← dictionaryField bytes (← target bytes (first + 4)))
+
 /-- Decode the original RecordBatch table in either message kind, with the
 same no-compression and descriptor checks as the flat reader. -/
 public def readBatchMessage (limits : Limits) (bytes : KBytes) : Except Error BatchMessage := do

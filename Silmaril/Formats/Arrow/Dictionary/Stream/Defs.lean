@@ -194,15 +194,19 @@ def readAfterSchema (limits : Limits) (input : KBytes) (field : Field) (offset :
           1 (bodyStart + message.bodyLength) limits.totalRows)
   ⟨field, suffix.1, suffix.2.1, suffix.2.2⟩
 
-def openSchemaFor (replacement : Bool) (limits : Limits) (input : KBytes) :
-    Except OpenError (Nat × Field) :=
+def openWith {α : Type} (schema : Arrow.Limits → KBytes → Except Arrow.Error α)
+    (limits : Limits) (input : KBytes) : Except OpenError (Nat × α) :=
   if input.len > limits.wireBytes then .error .wireLimit
   else if !Internal.boundedSource 32 input then .error .sourceRepresentation
   else do
     let .metadata size ← (readEnvelope limits.ipc input 0).mapError .envelope
       | .error (.envelope (.malformed .schemaOrder))
-    let field ← (readSchemaFor replacement limits.ipc (input.slice 8 size)).mapError .schema
+    let field ← (schema limits.ipc (input.slice 8 size)).mapError .schema
     return (size, field)
+
+def openSchemaFor (replacement : Bool) (limits : Limits) (input : KBytes) :
+    Except OpenError (Nat × Field) :=
+  openWith (readSchemaFor replacement) limits input
 
 def openSchema (limits : Limits) (input : KBytes) : Except OpenError (Nat × Field) :=
   openSchemaFor false limits input

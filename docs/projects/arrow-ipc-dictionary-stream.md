@@ -10,7 +10,8 @@ nullable strings, in wire order and with empty records preserved.
 [Arrow Schema and Message IDLs](https://github.com/apache/arrow/tree/9e5d6978e9acf372cc989aaaf94e863fe8582c90/format)
 
 The [delta append reader](arrow-ipc-dictionary-delta-stream.md) is a separate
-entry point for streams that update the dictionary.
+entry point for streams that update the dictionary. The [two-dictionary
+reader](arrow-ipc-dictionary-two-stream.md) accepts two distinct IDs.
 
 After the Schema, exact EOS is valid immediately. Otherwise the first
 message must load a non-delta dictionary for the declared ID. Every record,

@@ -94,13 +94,74 @@ def check_file_replacement(source):
         raise AssertionError("PyArrow accepted replacement in an IPC file")
 
 
+def two_dictionaries():
+    schema = pa.schema([
+        pa.field("fruit", pa.dictionary(pa.int32(), pa.string(), ordered=True)),
+        pa.field("place", pa.dictionary(pa.int32(), pa.string())),
+    ])
+    values = [["é", None, "pear"], ["雪", ""]]
+    indices = [
+        [[2, None, 1, 0], [0, 1, None, 0]],
+        [[], []],
+        [[0, 2], [1, 0]],
+    ]
+    expected = [
+        [["pear", None, None, "é"], ["雪", "", None, "雪"]],
+        [[], []],
+        [["é", "pear"], ["", "雪"]],
+    ]
+    output = pa.BufferOutputStream()
+    with ipc.new_stream(output, schema, options=ipc.IpcWriteOptions(
+        metadata_version=ipc.MetadataVersion.V5, use_legacy_format=False,
+    )) as writer:
+        for batch_indices in indices:
+            arrays = [
+                pa.DictionaryArray.from_arrays(
+                    pa.array(column_indices, type=pa.int32()), pa.array(dictionary, type=pa.string()),
+                    ordered=field.type.ordered,
+                )
+                for field, column_indices, dictionary in zip(schema, batch_indices, values, strict=True)
+            ]
+            writer.write_batch(pa.record_batch(arrays, schema=schema))
+    return output.getvalue().to_pybytes(), schema, values, indices, expected
+
+
+def check_two_dictionaries(regenerate):
+    produced, schema, values, indices, expected = two_dictionaries()
+    path = HERE / "two-dictionaries.arrows"
+    if regenerate:
+        path.write_bytes(produced)
+    pinned = path.read_bytes()
+    assert pinned == produced
+    carrier = pa.BufferReader(pinned)
+    messages = ipc.MessageReader.open_stream(carrier)
+    ends = []
+    for kind in ("schema", "dictionary", "dictionary"):
+        assert messages.read_next_message().type == kind
+        ends.append(carrier.tell())
+    schema_end, first_end, second_end = ends
+    reversed_bases = (
+        pinned[:schema_end] + pinned[first_end:second_end] +
+        pinned[schema_end:first_end] + pinned[second_end:]
+    )
+    for source in (pinned, reversed_bases):
+        reader = ipc.open_stream(source)
+        assert reader.schema == schema
+        for batch, batch_indices, batch_values in zip(reader, indices, expected, strict=True):
+            batch.validate(full=True)
+            assert [col.dictionary.to_pylist() for col in batch.columns] == values
+            assert [col.indices.to_pylist() for col in batch.columns] == batch_indices
+            assert [col.to_pylist() for col in batch.columns] == batch_values
+    print(f"{path.name}: reproduced and both base orders read by PyArrow {pa.__version__}")
+
+
 def main():
     import argparse
 
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--regenerate", action="store_true", help="write producer bytes")
     args = parser.parse_args()
-    assert pa.__version__ == "26.0.1"
+    assert pa.__version__ == pa.cpp_version == "26.0.1"
     for name, (produced, expected) in fixtures().items():
         path = HERE / name
         if args.regenerate:
@@ -114,6 +175,7 @@ def main():
         print(f"{name}: reproduced and read by PyArrow {pa.__version__}")
     check_file_replacement((HERE / "replacement.arrows").read_bytes())
     print("PyArrow IPC file writer refused dictionary replacement")
+    check_two_dictionaries(args.regenerate)
 
 
 if __name__ == "__main__":

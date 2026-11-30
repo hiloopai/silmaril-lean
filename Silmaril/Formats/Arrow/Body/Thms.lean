@@ -27,6 +27,12 @@ theorem Body.readColumn_iff (node : FieldNode) (buffers : Body.ColumnBuffers) (v
     Body.readColumn node buffers = .ok values ↔ Body.ColumnWire node buffers values :=
   Proofs.Formats.Arrow.readColumn_iff node buffers values
 
+theorem Body.readColumns_iff (body : KBytes) (fields : List Field) (nodes : List FieldNode)
+    (descriptors : List Buffer) (columns : List Column) :
+    Body.readColumns body fields nodes descriptors = .ok columns ↔
+      Body.ColumnsWire body fields nodes descriptors columns :=
+  Proofs.Formats.Arrow.readColumns_iff body fields nodes descriptors columns
+
 /-- The returned rows are exactly the ordered observation of checked buffers,
 provided that the frame passes the source and allocation guards. -/
 theorem decodeBatch_iff (limits : ObservationLimits) {fields : List Field}
