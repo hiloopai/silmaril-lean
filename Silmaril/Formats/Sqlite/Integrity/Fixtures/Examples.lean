@@ -9,9 +9,9 @@ public meta import Silmaril.Formats.Sqlite.Integrity.Fixtures.Defs
 /-! # Byte-level fixtures
 
 `data/valid.db` and `data/foreign-key.db` were written by stock SQLite
-(`data/generate.py`; hashes and native verdicts in `README.md`). Each check
-below runs the untrusted decoder, checks its output against `Realizes`, and
-runs the abstract check: `checkFile`. The edited files exist only here, in
+(generator in `data/README.md`; hashes and native verdicts in the topic
+`README.md`). Each check below runs the untrusted decoder, checks its output
+against `Realizes`, and runs the abstract check: `checkFile`. The edited files exist only here, in
 memory; they are never given to native SQLite.
 
 These are evaluated regression checks (`#guard`), not kernel proofs: the

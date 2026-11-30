@@ -1,8 +1,16 @@
-"""Regenerate the stock SQLite fixture databases and record native verdicts.
+# Stock-SQLite fixture files
 
-Only stock SQLite writes these files, through ordinary SQL; nothing here
-edits database bytes. Run with `python3 -I generate.py <output-dir>`.
-"""
+`valid.db` and `foreign-key.db` were written by stock SQLite through ordinary
+SQL only; no database bytes were edited. The generator lives here as a
+Markdown code block rather than a `.py` file so that `make scope` does not
+treat it as a build input. Its native results and hashes are in the topic
+README (`../../README.md`, "Fixtures").
+
+To regenerate, save the block as `generate.py` outside the repository and run
+`python3 -I generate.py <output-dir>`. Then compare the printed hashes with
+the README.
+
+```python
 import hashlib
 import os
 import sqlite3
@@ -56,3 +64,4 @@ def main(out):
 
 if __name__ == "__main__":
     main(sys.argv[1])
+```

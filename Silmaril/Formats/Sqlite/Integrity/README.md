@@ -243,8 +243,8 @@ The decoded fixtures (`Fixtures/Defs.lean`) mirror the schema and rows of
 `full_satisfiable` and `quick_strictly_weaker` show that neither profile is
 vacuous and that the full profile is strictly stronger.
 
-`data/generate.py` writes the byte fixtures with stock SQLite, through
-ordinary SQL only, using 512-byte pages, a rollback journal and no
+The generator in `data/README.md` writes the byte fixtures with stock SQLite,
+through ordinary SQL only, using 512-byte pages, a rollback journal and no
 auto-vacuum. Native results with Python's SQLite 3.46.1:
 
 | File             | Size | SHA-256                                                            | integrity_check | quick_check | foreign_key_check |
@@ -273,5 +273,5 @@ lake build --wfail +Silmaril.Formats.Sqlite.Integrity.Check.Thms \
   +Silmaril.Formats.Sqlite.Integrity.ForeignKey.Thms \
   +Silmaril.Formats.Sqlite.Integrity.Fixtures.Thms \
   +Silmaril.Formats.Sqlite.Integrity.Fixtures.Examples
-python3 -I Silmaril/Formats/Sqlite/Integrity/Fixtures/data/generate.py /tmp/out   # regenerate and compare hashes
+# Regenerate the stock files: see Fixtures/data/README.md, then compare hashes.
 ```
