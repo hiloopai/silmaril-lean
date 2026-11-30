@@ -13,12 +13,6 @@ universe u v w q r
 
 variable {τ : Type u} [TypeFormers τ] [Subtyping τ] [TypeModel.{u, v} τ]
 
-/-- Build the native snoc environment from its dependent index view. -/
-def envOf : {n : Nat} → (β : BoundCtx τ n) →
-    ((i : Fin n) → TyDen (β.get i)) → BoundDen β
-  | 0, .nil, _ => PUnit.unit
-  | _ + 1, .snoc β _, f => (envOf β (fun i => f i.succ), f 0)
-
 @[simp] theorem get_envOf {n : Nat} (β : BoundCtx τ n)
     (f : (i : Fin n) → TyDen (β.get i)) (i : Fin n) : BoundDen.get (envOf β f) i = f i := by
   induction β with
@@ -34,9 +28,9 @@ def envOf : {n : Nat} → (β : BoundCtx τ n) →
       rw [ih]
       rfl
 
-def pull {n k : Nat} {β : BoundCtx τ n} {δ : BoundCtx τ k}
+abbrev pull {n k : Nat} {β : BoundCtx τ n} {δ : BoundCtx τ k}
     (r : BoundCtx.Renaming β δ) (ρ : BoundDen δ) : BoundDen β :=
-  envOf β fun i => r.typed i ▸ BoundDen.get ρ (r.toFun i)
+  pullBound r ρ
 
 @[simp] theorem pull_up {n k : Nat} {β : BoundCtx τ n} {δ : BoundCtx τ k}
     (r : BoundCtx.Renaming β δ) (ρ : BoundDen δ) (A : τ) (a : TyDen A) :
@@ -88,7 +82,7 @@ theorem denote_rename (d : Derivation Φ Γ β a A) (r : BoundCtx.Renaming β δ
   induction d generalizing k δ with
   | fv | unit => simp only [Typing.rename, denote]
   | bv =>
-      simp only [Typing.rename, denote, pull, get_envOf]
+      simp only [Typing.rename, denote, pull, pullBound, get_envOf]
       exact denote_bv_cast P γ _ _ _
   | op _ ih | inl _ ih | inr _ ih | abort _ ih =>
       simp only [Typing.rename, denote, ih]
