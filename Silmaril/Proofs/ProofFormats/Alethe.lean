@@ -28,6 +28,16 @@ theorem finish_sound {a φs : List SE} {ls : List (Line Rule Clause)} (h : finis
     · cases h
   · cases h
 
+theorem checkAssertions_sound {assertions : List SE} {proof : List UInt8}
+    (h : checkAssertions assertions proof = .ok ()) :
+    ¬ ∃ v : SE → Prop, ∀ φ ∈ assertions, Holds v φ := by
+  simp only [checkAssertions, bind, Except.bind] at h
+  split at h
+  · cases h
+  · split at h
+    · cases h
+    · next _ accepted => exact refutes_units (finish_sound accepted).2
+
 theorem checkRefutation_sound {problem proof : List UInt8} {φs : List SE}
     (h : checkRefutation problem proof = .ok φs) : ¬ ∃ v : SE → Prop, ∀ φ ∈ φs, Holds v φ := by
   simp only [checkRefutation, bind, Except.bind] at h

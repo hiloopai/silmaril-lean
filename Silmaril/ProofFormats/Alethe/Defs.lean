@@ -229,13 +229,24 @@ def finish (assertions : List SE) (ls : List (Line Rule Clause)) : Except Alethe
     if (ls.getLast?.map Line.concl) = some [] then .ok assertions else .error .notRefutation
   else .error .rejected
 
+/-- Translate a proof against an already constructed list of assertions. -/
+def readProof (assertions : List SE) (proof : List UInt8) :
+    Except AletheError (List (Line Rule Clause)) := do
+  let some forms := readForms proof | throw (.syntax "the proof is not S-expressions")
+  let cs ← proofCommands forms
+  translate assertions ⟨[], [], []⟩ 0 cs
+
+/-- Check a proof against an already constructed list of assertions. -/
+def checkAssertions (assertions : List SE) (proof : List UInt8) : Except AletheError Unit := do
+  let lines ← readProof assertions proof
+  let _ ← finish assertions lines
+  pure ()
+
 /-- Read the problem's assertions and translate the proof into lines. -/
 def read (problem proof : List UInt8) : Except AletheError (List SE × List (Line Rule Clause)) := do
   let some pforms := readForms problem | throw (.syntax "the problem is not S-expressions")
   let assertions ← problemAssertions pforms
-  let some forms := readForms proof | throw (.syntax "the proof is not S-expressions")
-  let cs ← proofCommands forms
-  return (assertions, ← translate assertions ⟨[], [], []⟩ 0 cs)
+  return (assertions, ← readProof assertions proof)
 
 /-- **Check an Alethe refutation** of an SMT-LIB problem: the problem's assertions, when the
 proof checks and ends with the empty clause. -/
