@@ -36,14 +36,15 @@ theorem string_printParse : string.PrintParse := by
 
 variable {Kind : Type*} {Value : Kind → Type*} {schema : Schema Kind}
 variable {codecs : (kind : Kind) → CellCodec (Value kind)}
+variable {dialect : Silmaril.Formats.Csv.Utf8.Dialect}
 
 theorem decode_encode (law : ∀ k, (codecs k).ParsePrint)
-    {table : Table schema Value} {wire : Bytes} (h : encode schema codecs table = .ok wire) :
-    decode schema codecs wire = .ok table := by
+    {table : Table schema Value} {wire : Bytes} (h : encode schema codecs table dialect = .ok wire) :
+    decode schema codecs wire dialect = .ok table := by
   cases emitted : exportRows schema codecs table with
   | error e => simp [encode, emitted] at h
   | ok rows =>
-    cases rendered : Silmaril.Formats.Csv.Utf8.encode rows with
+    cases rendered : Silmaril.Formats.Csv.Utf8.encode rows dialect with
     | none => simp [encode, emitted, rendered] at h
     | some bytes =>
       have eq : bytes = wire := by simpa [encode, emitted, rendered] using h
@@ -52,21 +53,16 @@ theorem decode_encode (law : ∀ k, (codecs k).ParsePrint)
         Silmaril.Formats.Csv.Typed.importRows_exportRows law emitted]
 
 theorem encode_of_decode (law : ∀ k, (codecs k).PrintParse)
-    {table : Table schema Value} {input : Bytes} (h : decode schema codecs input = .ok table) :
-    ∃ output, encode schema codecs table = .ok output ∧
-      Silmaril.Formats.Csv.Utf8.decode output = Silmaril.Formats.Csv.Utf8.decode input := by
-  cases scanned : Silmaril.Formats.Csv.Utf8.decode input with
+    {table : Table schema Value} {input : Bytes} (h : decode schema codecs input dialect = .ok table) :
+    ∃ output, encode schema codecs table dialect = .ok output ∧
+      Silmaril.Formats.Csv.Utf8.decode output dialect = Silmaril.Formats.Csv.Utf8.decode input dialect := by
+  cases scanned : Silmaril.Formats.Csv.Utf8.decode input dialect with
   | none => simp [decode, scanned] at h
   | some rows =>
     have parsed : importRows schema codecs rows = .ok table := by simpa [decode, scanned] using h
     have emitted := Silmaril.Formats.Csv.Typed.exportRows_importRows law parsed
-    cases rendered : Silmaril.Formats.Csv.Utf8.encode rows with
-    | none =>
-      simp [Silmaril.Formats.Csv.Utf8.encode,
-        Silmaril.Formats.Csv.Utf8.decode_rowsOK scanned] at rendered
-    | some output =>
-      exact ⟨output, by simp [encode, emitted, rendered],
-        Silmaril.Formats.Csv.Utf8.decode_encode rendered⟩
+    obtain ⟨output, rendered, rescanned⟩ := Silmaril.Formats.Csv.Utf8.encode_of_decode scanned
+    exact ⟨output, by simp [encode, emitted, rendered], rescanned⟩
 
 theorem encode_eq_ascii (table : Table schema Value)
     (ascii : ∀ rows, exportRows schema codecs table = .ok rows →

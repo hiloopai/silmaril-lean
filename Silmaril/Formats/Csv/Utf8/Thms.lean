@@ -21,17 +21,31 @@ theorem encode_eq_ascii (rows : Rows)
   Proofs.Formats.Csv.Utf8.encode_eq_ascii rows ascii
 
 /-- A successful export round-trips exactly, including every UTF-8 byte. -/
-theorem decode_encode {rows : Rows} {wire : Bytes} (h : encode rows = some wire) :
-    decode wire = some rows :=
+theorem decode_encode {dialect : Dialect} {rows : Rows} {wire : Bytes}
+    (h : encode rows dialect = some wire) : decode wire dialect = some rows :=
   Proofs.Formats.Csv.Utf8.decode_encode h
 
 /-- Every successfully decoded row sequence is representable by the writer. -/
-theorem decode_rowsOK {wire : Bytes} {rows : Rows} (h : decode wire = some rows) :
-    rowsOK rows = true :=
+theorem decode_rowsOK {dialect : Dialect} {wire : Bytes} {rows : Rows}
+    (h : decode wire dialect = some rows) : rowsOK rows dialect = true :=
   Proofs.Formats.Csv.Utf8.decode_rowsOK h
 
+/-- The writer rejects exactly the inputs outside its row and field domain. -/
+theorem encode_eq_none_iff (rows : Rows) (dialect : Dialect := .csv) :
+    encode rows dialect = none ↔ rowsOK rows dialect = false := by
+  cases h : rowsOK rows dialect <;> simp [encode, h]
+
+/-- Re-encoding accepted input gives canonical bytes for the same rows. -/
+theorem encode_of_decode {dialect : Dialect} {wire : Bytes} {rows : Rows}
+    (h : decode wire dialect = some rows) :
+    ∃ output, encode rows dialect = some output ∧ decode output dialect = some rows := by
+  have emitted : encode rows dialect = some (Internal.render rows dialect.separator) := by
+    simp [encode, decode_rowsOK h]
+  exact ⟨_, emitted, decode_encode emitted⟩
+
 /-- Every field returned by the decoder is valid UTF-8. -/
-theorem decode_fields_utf8 {wire : Bytes} {rows : Rows} (h : decode wire = some rows) :
+theorem decode_fields_utf8 {dialect : Dialect} {wire : Bytes} {rows : Rows}
+    (h : decode wire dialect = some rows) :
     ∀ row ∈ rows, ∀ field ∈ row, (⟨field.toArray⟩ : ByteArray).IsValidUTF8 :=
   Proofs.Formats.Csv.Utf8.decode_fields_utf8 h
 

@@ -1,5 +1,5 @@
 {
-  "profile": "RFC 4180 section 2 ASCII lexical rows",
+  "profile": "RFC 4180 ASCII CSV and configurable UTF-8 lexical rows",
   "fixture_license": "MIT",
   "oracle": {
     "implementation": "CPython",
@@ -97,6 +97,51 @@
       "rows": [
         [
           "ends in \""
+        ]
+      ]
+    },
+    {
+      "name": "utf8_tsv",
+      "source": "cpython-writer",
+      "separator": "\t",
+      "wire_hex": "22636166c3a92ce69db1e4baac22092261096222092273617920222268692222220922ceb10d0aceb2220922220d0a22220922f09f99822209222209226f6e650a74776f220922220d0a",
+      "wire_sha256": "9a84b101dfc7e9c8ce456e3d3225e6faf76c89aa553249ea8a0b31c73dcfd8d2",
+      "writer_sha256": "9a84b101dfc7e9c8ce456e3d3225e6faf76c89aa553249ea8a0b31c73dcfd8d2",
+      "rows": [
+        [
+          "café,東京",
+          "a\tb",
+          "say \"hi\"",
+          "α\r\nβ",
+          ""
+        ],
+        [
+          "",
+          "🙂",
+          "",
+          "one\ntwo",
+          ""
+        ]
+      ]
+    },
+    {
+      "name": "utf8_semicolon",
+      "source": "handwritten",
+      "separator": ";",
+      "wire_hex": "612c623b22783b79223b22c3a02222ceb2223b0d0ae69db1e4baac3b3b",
+      "wire_sha256": "2f9da55c5ff199937e656a2d53a0ed20694285903e1a6fa23305741f322e0641",
+      "writer_sha256": "8e5b229d92ddac980044f2cb3a9a3c15ef3bc505d3ed2fac910505d98cbe85e0",
+      "rows": [
+        [
+          "a,b",
+          "x;y",
+          "à\"β",
+          ""
+        ],
+        [
+          "東京",
+          "",
+          ""
         ]
       ]
     }
