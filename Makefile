@@ -69,6 +69,7 @@ SQLITE_LEMON_SOURCE_TARGET := +Silmaril.Formats.Sqlite.Grammar.Lemon.Pinned.Thms
 SQLITE_LEMON_TARGETS += $(SQLITE_LEMON_SOURCE_TARGET)
 SQLITE_LEMON_CONTROL := +Silmaril.Formats.Sqlite.Grammar.Lemon.Emitted.Thms
 SQLITE_LEMON_TARGETS += $(SQLITE_LEMON_CONTROL)
+SQLITE_LEMON_TARGETS += +Silmaril.Formats.Sqlite.Grammar.Lemon.Emitted.SourceLoop.Thms
 
 # Files Lake never reads. Source gates and standalone tool checks are separate.
 SCOPE_EXCLUDE := 'docs/**' '**/*.md' 'scripts/**' 'apps/**' 'problems/**' 'specs/wasm/**' \

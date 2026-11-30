@@ -52,6 +52,8 @@ interface. The C template's stack, integer representation, allocator,
 preprocessor, SQL driver and C actions lie outside the theorem. SQLite's
 generated parser uses a growable stack, and the native trace regression
 checks executions that remain on its inline stack.
+The [source-loop simulation](sqlite-lemon-source-loop.md) relates the
+decoded machine to independent transition rules for the pinned template.
 
 ## Reproduction and trust boundary
 
