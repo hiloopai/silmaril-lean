@@ -68,7 +68,7 @@ theorem openLeafWith_sound {profile : Timestamp.AnnotationProfile} {limits : Sna
       simpa [openLeafWith, checked, Bind.bind, Except.bind, Except.mapError] using accepted
     simp [(bindWith_sound boundRead).1, boundRead]
 
-private theorem selectChunkFor_sound {limits : Limits} {bound : Bound}
+theorem selectChunkFor_sound {limits : Limits} {bound : Bound}
     {policy : Internal.ChunkPolicy bound} {index : Nat} {chunk : Chunk}
     (selected : Internal.selectChunkFor limits bound policy index = .ok chunk) :
     bound.snapshot.groupAt index = some chunk.group ∧

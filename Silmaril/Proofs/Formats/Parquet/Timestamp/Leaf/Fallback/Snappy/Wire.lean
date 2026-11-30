@@ -118,9 +118,10 @@ private theorem pages_wire {dictionaryTag : Int} {limits : Leaf.Dictionary.Limit
     obtain ⟨_, decoded⟩ := head
     exact .cons (decodePage_wireWith (admitted _ (List.mem_cons_self ..)) decoded)
       (ih fun page member => admitted page (List.mem_cons_of_mem _ member))
-theorem readGroupUsing_wire {dictionaryTag : Int} {limits : Leaf.Dictionary.Limits} {leafLimits : Leaf.Limits} {bound : Bound}
+theorem readGroupUsing_tags_wire {dictionaryTag : Int} {limits : Leaf.Dictionary.Limits} {leafLimits : Leaf.Limits} {bound : Bound}
     {admission : Except Leaf.Error CheckedChunk} {slots : Slots bound}
-    (order : ∀ {checked}, admission = .ok checked → Leaf.Fallback.OrderedWith dictionaryTag checked.data)
+    (tags : ∀ {checked}, admission = .ok checked →
+      ∀ page ∈ checked.data, page.params.encoding = dictionaryTag ∨ page.params.encoding = 0)
     (read : readGroupUsing limits leafLimits bound admission = .ok slots) :
     ∃ checked pages, admission = .ok checked ∧
       List.Forall₂ (DataWireWith dictionaryTag limits leafLimits bound checked.entries.toArray) checked.data pages ∧
@@ -130,9 +131,9 @@ theorem readGroupUsing_wire {dictionaryTag : Int} {limits : Leaf.Dictionary.Limi
   obtain ⟨checked, selected, read⟩ := bind_ok read
   obtain ⟨pages, decoded, read⟩ := bind_ok read
   have raw := pages_wire (List.mapM_eq_ok_iff_forall₂.mp decoded)
-    (fun _ member => (order selected).tags member)
+    (tags selected)
   have sizes : pages.map List.length = checked.data.map (·.params.numValues) := by
-    clear read decoded order selected
+    clear read decoded tags selected
     generalize checked.data = data at raw ⊢
     induction raw with
     | nil => rfl
@@ -142,6 +143,16 @@ theorem readGroupUsing_wire {dictionaryTag : Int} {limits : Leaf.Dictionary.Limi
   have mapped := (Except.ok.inj read).symm
   refine ⟨checked, pages, selected, raw, mapped, ?_⟩
   rw [mapped, List.length_map, List.length_flatten, sizes]
+
+theorem readGroupUsing_wire {dictionaryTag : Int} {limits : Leaf.Dictionary.Limits} {leafLimits : Leaf.Limits} {bound : Bound}
+    {admission : Except Leaf.Error CheckedChunk} {slots : Slots bound}
+    (order : ∀ {checked}, admission = .ok checked → Leaf.Fallback.OrderedWith dictionaryTag checked.data)
+    (read : readGroupUsing limits leafLimits bound admission = .ok slots) :
+    ∃ checked pages, admission = .ok checked ∧
+      List.Forall₂ (DataWireWith dictionaryTag limits leafLimits bound checked.entries.toArray) checked.data pages ∧
+      slots = pages.flatten.map (Option.map bound.binding.descriptor.decode) ∧
+      slots.length = (checked.data.map (·.params.numValues)).sum :=
+  readGroupUsing_tags_wire (fun success _ member => (order success).tags member) read
 
 theorem readGroup_wire {limits : Leaf.Dictionary.Limits} {leafLimits : Leaf.Limits} {bound : Bound}
     {index : Nat} {slots : Slots bound} (read : readGroup limits leafLimits bound index = .ok slots) :

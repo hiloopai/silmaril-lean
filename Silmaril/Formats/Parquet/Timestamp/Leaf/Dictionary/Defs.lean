@@ -68,9 +68,9 @@ def FramedChunk.frames (framed : FramedChunk) : List Parquet.Page.Frame :=
   framed.dictionary :: framed.data
 
 /-- Read the selected original chunk once and check the two footer offsets. -/
-def frameGroupUsing (encoding : Leaf.ChunkEncoding) (limits : Limits) (leafLimits : Leaf.Limits)
-    (bound : Bound) (index : Nat) : Except Leaf.Error FramedChunk := do
-  let chunk ← selectChunkWith encoding leafLimits bound index
+def frameGroupFrom (limits : Limits) (leafLimits : Leaf.Limits) (bound : Bound)
+    (selected : Except Leaf.Error Chunk) : Except Leaf.Error FramedChunk := do
+  let chunk ← selected
   if limits.maxChunkBytes < chunk.span.stop - chunk.span.start then throw .dictionaryChunkLimit
   let frames ← (Parquet.Page.readChunk leafLimits.framing bound.snapshot.bytes chunk.span).mapError .framing
   let dictionary :: rest := frames | throw .dictionaryMissing
@@ -80,6 +80,14 @@ def frameGroupUsing (encoding : Leaf.ChunkEncoding) (limits : Limits) (leafLimit
   if chunk.column.metadata.dataPageOffset ≠ (first.header.start : Int) then
     throw (atFrame 1 first .dataOffset)
   return ⟨chunk, dictionary, first, following⟩
+
+@[simp] theorem frameGroupFrom_error (limits : Limits) (leafLimits : Leaf.Limits)
+    (bound : Bound) (cause : Leaf.Error) :
+    frameGroupFrom limits leafLimits bound (.error cause) = .error cause := rfl
+
+def frameGroupUsing (encoding : Leaf.ChunkEncoding) (limits : Limits) (leafLimits : Leaf.Limits)
+    (bound : Bound) (index : Nat) : Except Leaf.Error FramedChunk :=
+  frameGroupFrom limits leafLimits bound (selectChunkWith encoding leafLimits bound index)
 
 /-- Finish a framed dictionary chunk whose data headers have already been planned. -/
 def checkPlannedUsing (framed : FramedChunk) (data : List DataPage)

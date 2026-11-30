@@ -87,6 +87,17 @@ theorem plain_decodes {limits : Dictionary.Limits} {leafLimits : Leaf.Limits} {b
   Proofs.Formats.Parquet.Timestamp.Leaf.Fallback.Snappy.plain_decodes plain read
 
 /-- Bind every successful page to the admitted phase order and exact declared slot total. -/
+theorem readGroupUsing_tags_wire {dictionaryTag : Int} {limits : Leaf.Dictionary.Limits} {leafLimits : Leaf.Limits} {bound : Bound}
+    {admission : Except Leaf.Error CheckedChunk} {slots : Slots bound}
+    (tags : ∀ {checked}, admission = .ok checked →
+      ∀ page ∈ checked.data, page.params.encoding = dictionaryTag ∨ page.params.encoding = 0)
+    (read : readGroupUsing limits leafLimits bound admission = .ok slots) :
+    ∃ checked pages, admission = .ok checked ∧
+      List.Forall₂ (DataWireWith dictionaryTag limits leafLimits bound checked.entries.toArray) checked.data pages ∧
+      slots = pages.flatten.map (Option.map bound.binding.descriptor.decode) ∧
+      slots.length = (checked.data.map (·.params.numValues)).sum :=
+  Proofs.Formats.Parquet.Timestamp.Leaf.Fallback.Snappy.readGroupUsing_tags_wire tags read
+
 theorem readGroupUsing_wire {dictionaryTag : Int} {limits : Leaf.Dictionary.Limits} {leafLimits : Leaf.Limits} {bound : Bound}
     {admission : Except Leaf.Error CheckedChunk} {slots : Slots bound}
     (order : ∀ {checked}, admission = .ok checked → Leaf.Fallback.OrderedWith dictionaryTag checked.data)
@@ -95,7 +106,7 @@ theorem readGroupUsing_wire {dictionaryTag : Int} {limits : Leaf.Dictionary.Limi
       List.Forall₂ (DataWireWith dictionaryTag limits leafLimits bound checked.entries.toArray) checked.data pages ∧
       slots = pages.flatten.map (Option.map bound.binding.descriptor.decode) ∧
       slots.length = (checked.data.map (·.params.numValues)).sum :=
-  Proofs.Formats.Parquet.Timestamp.Leaf.Fallback.Snappy.readGroupUsing_wire order read
+  readGroupUsing_tags_wire (fun success _ member => (order success).tags member) read
 
 /-- The group concatenates the two data segments in wire order, retaining the
 selected descriptor and the declared number of nullable signed slots. -/

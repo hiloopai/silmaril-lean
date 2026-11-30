@@ -64,8 +64,10 @@ descriptor. This path emits the caller's converted-only interpretation
 entirely outside the checked codec-7 TIMESTAMP profile. Admission to that
 nullable profile requires `Bound.ModernOptional` for the exact snapshot and
 leaf ordinal through the evidence-bearing entry points above. The companion
-required profile has its own evidence and IPC entry point.
-[Required LZ4_RAW](parquet-timestamp-required-lz4-raw.md)
+required profile has its own evidence and IPC entry point. Nullable modern
+V1 dictionaries and PLAIN fallback have a dedicated chunk policy and IPC reader.
+[Required LZ4_RAW](parquet-timestamp-required-lz4-raw.md) ·
+[V1 LZ4_RAW dictionaries](parquet-timestamp-lz4-dictionary.md)
 
 ## Original pages and failures
 

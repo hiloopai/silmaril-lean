@@ -106,17 +106,17 @@ private theorem planPages_wire (plan : Parquet.Page.Frame → Except Leaf.Dictio
       · exact original
       · exact each item later
 
-theorem frameGroupUsing_wire {encoding : Leaf.ChunkEncoding} {limits : Limits}
-    {leafLimits : Leaf.Limits} {bound : Bound} {index : Nat} {framed : FramedChunk}
-    (accepted : frameGroupUsing encoding limits leafLimits bound index = .ok framed) :
-    selectChunkWith encoding leafLimits bound index = .ok framed.chunk ∧
+theorem frameGroupFrom_wire {limits : Limits}
+    {leafLimits : Leaf.Limits} {bound : Bound} {selected : Except Leaf.Error Leaf.Chunk} {framed : FramedChunk}
+    (accepted : frameGroupFrom limits leafLimits bound selected = .ok framed) :
+    selected = .ok framed.chunk ∧
       framed.chunk.span.stop - framed.chunk.span.start ≤ limits.maxChunkBytes ∧
       Parquet.Page.readChunk leafLimits.framing bound.snapshot.bytes framed.chunk.span = .ok framed.frames ∧
       Parquet.Page.Chain framed.chunk.span framed.chunk.span.start framed.chunk.span.stop framed.frames ∧
       framed.chunk.column.metadata.dictionaryPageOffset = some (framed.dictionary.header.start : Int) ∧
       framed.chunk.column.metadata.dataPageOffset = (framed.firstData.header.start : Int) := by
-  unfold frameGroupUsing at accepted
-  obtain ⟨chunk, selected, accepted⟩ := bind_ok accepted
+  unfold frameGroupFrom at accepted
+  obtain ⟨chunk, selectedOk, accepted⟩ := bind_ok accepted
   split at accepted
   · contradiction
   rename_i cap
@@ -137,10 +137,21 @@ theorem frameGroupUsing_wire {encoding : Leaf.ChunkEncoding} {limits : Limits}
       · contradiction
       rename_i dataOffset
       cases Except.ok.inj accepted
-      exact ⟨selected, Nat.le_of_not_gt cap, wire, (Parquet.Page.readChunk_chain wire).2.2,
+      exact ⟨selectedOk, Nat.le_of_not_gt cap, wire, (Parquet.Page.readChunk_chain wire).2.2,
         Decidable.not_not.mp dictionaryOffset, Decidable.not_not.mp dataOffset⟩
 
-private theorem checkFramedUsing_wire {framed : FramedChunk}
+theorem frameGroupUsing_wire {encoding : Leaf.ChunkEncoding} {limits : Limits}
+    {leafLimits : Leaf.Limits} {bound : Bound} {index : Nat} {framed : FramedChunk}
+    (accepted : frameGroupUsing encoding limits leafLimits bound index = .ok framed) :
+    selectChunkWith encoding leafLimits bound index = .ok framed.chunk ∧
+      framed.chunk.span.stop - framed.chunk.span.start ≤ limits.maxChunkBytes ∧
+      Parquet.Page.readChunk leafLimits.framing bound.snapshot.bytes framed.chunk.span = .ok framed.frames ∧
+      Parquet.Page.Chain framed.chunk.span framed.chunk.span.start framed.chunk.span.stop framed.frames ∧
+      framed.chunk.column.metadata.dictionaryPageOffset = some (framed.dictionary.header.start : Int) ∧
+      framed.chunk.column.metadata.dataPageOffset = (framed.firstData.header.start : Int) :=
+  frameGroupFrom_wire accepted
+
+theorem checkFramedUsing_wire {framed : FramedChunk}
     {plan : Parquet.Page.Frame → Except Leaf.DictionaryPageError DataPage}
     {validate : List DataPage → Except Leaf.Error Unit}
     {read : Parquet.Page.Frame → Except Leaf.DictionaryPageError (List Int64)} {checked : CheckedChunk}

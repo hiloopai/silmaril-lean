@@ -41,6 +41,17 @@ theorem planData_wire {bound : Bound} {frame : Parquet.Page.Frame} {page : DataP
   Proofs.Formats.Parquet.Timestamp.Leaf.Dictionary.planData_wire read
 
 /-- One scan preserves the selected chunk's original frames and footer offsets. -/
+theorem frameGroupFrom_wire {limits : Limits}
+    {leafLimits : Leaf.Limits} {bound : Bound} {selected : Except Leaf.Error Leaf.Chunk} {framed : FramedChunk}
+    (accepted : frameGroupFrom limits leafLimits bound selected = .ok framed) :
+    selected = .ok framed.chunk ∧
+      framed.chunk.span.stop - framed.chunk.span.start ≤ limits.maxChunkBytes ∧
+      Parquet.Page.readChunk leafLimits.framing bound.snapshot.bytes framed.chunk.span = .ok framed.frames ∧
+      Parquet.Page.Chain framed.chunk.span framed.chunk.span.start framed.chunk.span.stop framed.frames ∧
+      framed.chunk.column.metadata.dictionaryPageOffset = some (framed.dictionary.header.start : Int) ∧
+      framed.chunk.column.metadata.dataPageOffset = (framed.firstData.header.start : Int) :=
+  Proofs.Formats.Parquet.Timestamp.Leaf.Dictionary.frameGroupFrom_wire accepted
+
 theorem frameGroupUsing_wire {encoding : Leaf.ChunkEncoding} {limits : Limits}
     {leafLimits : Leaf.Limits} {bound : Bound} {index : Nat} {framed : FramedChunk}
     (accepted : frameGroupUsing encoding limits leafLimits bound index = .ok framed) :
@@ -50,7 +61,21 @@ theorem frameGroupUsing_wire {encoding : Leaf.ChunkEncoding} {limits : Limits}
       Parquet.Page.Chain framed.chunk.span framed.chunk.span.start framed.chunk.span.stop framed.frames ∧
       framed.chunk.column.metadata.dictionaryPageOffset = some (framed.dictionary.header.start : Int) ∧
       framed.chunk.column.metadata.dataPageOffset = (framed.firstData.header.start : Int) :=
-  Proofs.Formats.Parquet.Timestamp.Leaf.Dictionary.frameGroupUsing_wire accepted
+  frameGroupFrom_wire accepted
+
+theorem checkFramedUsing_wire {framed : FramedChunk}
+    {plan : Parquet.Page.Frame → Except Leaf.DictionaryPageError DataPage}
+    {validate : List DataPage → Except Leaf.Error Unit}
+    {read : Parquet.Page.Frame → Except Leaf.DictionaryPageError (List Int64)} {checked : CheckedChunk}
+    (keepsFrame : ∀ {frame page}, plan frame = .ok page → page.frame = frame)
+    (accepted : checkFramedUsing framed plan validate read = .ok checked) :
+    checked.chunk = framed.chunk ∧ checked.dictionary = framed.dictionary ∧
+      checked.data.map (·.frame) = framed.data ∧
+      read checked.dictionary = .ok checked.entries ∧
+      (∀ page ∈ checked.data, plan page.frame = .ok page) ∧
+      validate checked.data = .ok () ∧
+      (checked.data.map (·.params.numValues)).sum = checked.chunk.group.numRows.toNat :=
+  Proofs.Formats.Parquet.Timestamp.Leaf.Dictionary.checkFramedUsing_wire keepsFrame accepted
 
 /-- The codec-specific planners keep the same checked chunk, original
 frame offsets and declared row count. -/

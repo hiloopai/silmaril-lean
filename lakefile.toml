@@ -993,6 +993,20 @@ name = "parquetTimestampRequiredLz4Nulls"
 path = "tools/parquet-timestamp-required-lz4/v2_nulls.parquet"
 
 [[lean_exe]]
+name = "parquet-timestamp-lz4-dictionary-regression"
+srcDir = "tools/parquet-timestamp-lz4-dictionary"
+root = "ParquetTimestampLz4DictionaryRegression"
+needs = ["parquetTimestampLz4DictionaryFallback", "parquetTimestampLz4DictionaryIndexError"]
+
+[[input_file]]
+name = "parquetTimestampLz4DictionaryFallback"
+path = "tools/parquet-timestamp-lz4-dictionary/fallback.parquet"
+
+[[input_file]]
+name = "parquetTimestampLz4DictionaryIndexError"
+path = "tools/parquet-timestamp-lz4-dictionary/index_oob.parquet"
+
+[[lean_exe]]
 name = "hive-parquet-discovery-stress"
 root = "tests.formats.HiveParquetDiscoveryStress"
 

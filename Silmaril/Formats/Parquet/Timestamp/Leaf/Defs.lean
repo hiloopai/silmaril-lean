@@ -207,6 +207,7 @@ inductive Error where
   | pageChecksum (pageIndex headerOffset : Nat) (cause : Parquet.Page.Checksum.Error)
   | page (pageIndex : Nat) (cause : Timestamp.Page.Error)
   | dictionaryChunkLimit
+  | dictionaryExpandedChunkLimit (maximum actual : Nat)
   | dictionaryMissing
   | dictionaryOffset
   | dictionaryMissingData
@@ -350,18 +351,21 @@ inductive ChunkPolicy (bound : Bound) where
   | standard (encoding : ChunkEncoding)
   | lz4RawPlain (admitted : bound.ModernOptional)
   | lz4RawRequiredPlain (admitted : bound.ModernRequired)
+  | lz4RawDictionary (admitted : bound.ModernOptional)
 
 @[expose] def ChunkPolicy.admitsCodec {bound : Bound} (policy : ChunkPolicy bound)
     (limits : Limits) (code : Int) : Bool :=
   match policy with
   | .standard encoding => encoding.admitsCodec limits code
-  | .lz4RawPlain _ | .lz4RawRequiredPlain _ => code == 7
+  | .lz4RawPlain _ | .lz4RawRequiredPlain _ | .lz4RawDictionary _ => code == 7
 
 @[expose] def ChunkPolicy.admitsMetadata {bound : Bound} (policy : ChunkPolicy bound)
     (metadata : Footer.ColumnMetadata) (rows : Int) : Bool :=
   match policy with
   | .standard encoding => encoding.admitsMetadata metadata rows
   | .lz4RawPlain _ | .lz4RawRequiredPlain _ => ChunkEncoding.plain.admitsMetadata metadata rows
+  | .lz4RawDictionary _ =>
+    metadata.encodings.contains 0 && ChunkEncoding.snappyDictionary.admitsMetadata metadata rows
 
 @[expose] def selectChunkFor (limits : Limits) (bound : Bound) (policy : ChunkPolicy bound)
     (index : Nat) : Except Error Chunk := do
