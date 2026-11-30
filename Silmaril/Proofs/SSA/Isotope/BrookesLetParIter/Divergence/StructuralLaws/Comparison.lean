@@ -21,7 +21,7 @@ private theorem compare {R S : Type} {p : Lowered R} {q : Lowered S} {tail : R �
     (total : ∀ a, (tail a).machine.SilentReturn (tail a).entry n (result a)) :
     (p.bind tail).MutuallySimulates q := by
   have h := Machine.compare_return_extension iso total p.entry
-  simpa only [Lowered.MutuallySimulates, Lowered.bind, starts] using h
+  simpa only [Lowered.MutuallySimulates, Lowered.Simulates, Lowered.bind, starts] using h
 
 variable {ν : Type} [DecidableEq ν] {Γ : Ctx ν SCType} {n : Nat} {β : BoundCtx SCType n}
   {a b c : LetParIter.Tm ν Instr n} {A B C : SCType}
