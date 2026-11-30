@@ -31,7 +31,7 @@ identify the UTF-8 wikitext returned by MediaWiki `action=query` with
 | Declination shortcuts | Calendar-day cosine with fixed tilt, Spencer's Fourier series, and an inverse-sine eccentric-orbit approximation are declination-only alternatives. The references also cover seasonal extrema and transit altitude. |
 | NOAA/Meeus, Blanco-Muriel et al., and Reda–Andreas SPA | NOAA supplies the selected geometric orbit coefficients. Blanco-Muriel is a separate solar-vector approximation. SPA uses VSOP87-derived terms, nutation, distance-dependent aberration, topocentric parallax, and optional refraction. This model takes the SPA scalar aberration term. |
 | Refraction, equation of time, and the analemma | Atmospheric elevation, the difference of apparent and mean solar time, and the fixed-local-time declination/equation-of-time locus are separate quantities. The horizon returned here is airless and geometric. |
-| Ephemeris and calculator references | The revision links to JPL Horizons, IMCCE, SPA/NOAA calculators, and other implementations. The reproducible comparison below uses pinned ERFA rather than a live calculator. |
+| Ephemeris and calculator references | The revision links to JPL Horizons, IMCCE, SPA/NOAA calculators, and other implementations. The reference comparisons use pinned ERFA. |
 | Solar annual aberration and the linked light-time account | The solar case gives a nearly constant westward deflection of about 20.5 arcseconds. Its short-transit, circular-orbit approximation interprets the same first-order effect as the displacement during about 499 seconds at 1 AU. The pipeline applies one longitude correction and evaluates the orbit at the supplied observation TT. |
 | Classical/relativistic explanations and other aberrations | The aberration revision describes general velocity-dependent aberration, its relativistic form, the relation to light-time, and distinct diurnal, secular and planetary cases. Only the solar annual longitude term is in this profile. |
 
@@ -117,8 +117,7 @@ that interval.
 
 These are conditional perturbation theorems. Geometric orbit discrepancies,
 orientation discrepancies and clock mismatches are supplied as errors in
-their stated frames and units. They do not certify the physical accuracy of
-the low-order orbit or mathematical validity of a conversion between scales.
+their stated frames and units. Physical accuracy and conversion between scales require separate bounds and models.
 
 ## Reference cases
 
@@ -149,7 +148,9 @@ minus ERFA reduced modulo a full turn. The cases exercise conventions and
 sampled discrepancies. A physical error envelope would require separate
 bounds over the entire claimed interval.
 
-From the repository root, with Git, a C compiler and Python 3.8 or later:
+### Reproduction
+
+Run these commands from the repository root with Git, a C compiler, and Python 3.8 or later.
 
 ```sh
 solar_erfa="$(mktemp -d)"
@@ -166,7 +167,9 @@ python3 tests/science/solar/reference.py "$solar_erfa/liberfa.so" --check
 Omit `--check` to print the CSV. The check tolerances allow binary64
 variation across toolchains and are fixture reproducibility tolerances.
 
-The exact branch, singularity, and sign cases use Lean's real model:
+### Lean cases
+
+The branch, singularity, and sign cases use Lean's real model.
 
 ```sh
 lake build --wfail +Silmaril.Science.Astronomy.Solar.Thms
