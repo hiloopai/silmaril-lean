@@ -1,5 +1,6 @@
 module
 import Silmaril.Formats.Lemon.Semantics.Execution.Thms
+public meta import Silmaril.Formats.Lemon.Semantics.Execution.Agreement.Defs
 public meta import Silmaril.Formats.Lemon.Semantics.Execution.Defs
 public meta import Silmaril.Formats.Lemon.Runtime.Execution.Defs
 
@@ -103,6 +104,9 @@ private def foldedPolicy : Policy PushControl where
       [("start", .accept), ("outer", afterItem), ("item", afterItem), ("pair", afterItem)]⟩),
     (afterFirst, ⟨[(.token "A", .shift pendingPair), (.token "ANY", .shift pendingPair)], .error, []⟩),
     (pendingPair, ⟨[], .reduce pair.id, []⟩),
+    (pendingItem, ⟨[], .reduce item.id, []⟩),
+    (.lookup (.pending outer.id), ⟨[], .reduce outer.id, []⟩),
+    (.lookup (.pending foldedStart.id), ⟨[], .reduce foldedStart.id, []⟩),
     (afterItem, ⟨[(.eof, .reduce start.id)], .error, []⟩),
     (.accept, ⟨[], .accept, []⟩)]
   edges := [(initial, .terminal (.token "A"), afterFirst),
