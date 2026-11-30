@@ -1,0 +1,93 @@
+schema = 1
+reference = "reference.json"
+inventory = "inventory.json"
+coverage_ledger = "coverage.toml"
+queue = "experimental/sequential-queue.toml#bitmap"
+foundation = "data-bindings.toml"
+status = "experimental"
+upstream_refinement = "unproved"
+
+[profile]
+release = "8.12.0"
+inventory_profile = "standalone-core"
+mode = "standalone-primary"
+platform = "linux/amd64 (LP64, two's complement)"
+assumptions = [
+  "One finite typed Data.Store with string bytes, lists and hashes, without expiry, eviction, allocation failure or external mutation. bitmap-default-roaring is no and the store contains no native bitmap.",
+  "Ordinary requests after dispatch and transport admission. Arguments are grouped decoded suboperations, in order. Invalid groups and failed lexical operands can be supplied explicitly. Raw RESP, token classification and integer spelling are outside the Lean model.",
+  "The active proto-max-bulk-len is a valid Data.Limits value. Signed arguments and scaled offsets are checked as signed 64-bit values, with a nonnegative offset and starting byte strictly below the limit.",
+  "Argument counts and string lengths fit the pinned upstream representations.",
+]
+observations = [
+  "Logical RESP2 array with integer or null scalar slots, or a command-level handler error.",
+  "Existence, type and logical bytes of the dense value and the typed store at command boundaries.",
+]
+
+[model]
+defs = "Silmaril/Servers/Redis/Data/PackedBitfields/Defs.lean"
+theorems = "Silmaril/Servers/Redis/Data/PackedBitfields/Thms.lean"
+proofs = "Silmaril/Proofs/Servers/Redis/Data/PackedBitfields/Basic.lean"
+kernel_examples = "Silmaril/Servers/Redis/Data/PackedBitfields/Checks.lean"
+atomic = "Silmaril.Servers.Redis.Data.PackedBitfields.atomic"
+
+[empirical]
+kind = "sample differential check"
+runtime_pin = "reference.json#runtime.image"
+fixture = "tests/servers/redis-data/PackedBitfieldsDifferential.lean"
+runner = "tests/servers/redis-data/check_packed_bitfields.py"
+command = "python3 -B tests/servers/redis-data/check_packed_bitfields.py"
+matched_steps = 549
+configuration = "bitmap-default-roaring no; proto-max-bulk-len 1048576"
+observations = ["Exact RESP2 replies and error text", "Fixture key types and bytes, including zero fill", "Total key count"]
+
+[abstraction]
+coordinates = "Signed widths 1–64 and unsigned widths 1–63. Offsets count bits from the first byte's most significant bit. A # index is multiplied by field width. Fields are most-significant-bit first across byte boundaries, and signed fields use two's complement."
+preparation = "Validate all operands before lookup or growth. BITFIELD_RO rejects a mutation after preparation, before lookup. Mode starts at WRAP for every command; mode changes affect only subsequent mutations and consume no reply slot. Valid mode changes alone are accepted even by BITFIELD_RO."
+execution = "GET reads zeroes for missing bytes. Grow a writable command's string to the maximum requested field end before executing any slot, preserving old bytes and zero-filling the rest. SET returns the old value; INCRBY returns the new value. A FAIL slot writes no bits and later operations see the unchanged prepared buffer. The growth phase may create or extend a key even if every mutation fails."
+overflow = "WRAP truncates to field width, SAT clamps and FAIL returns a null slot. Unsigned SET casts the signed operand to uint64_t and negative values saturate high. Signed SAT SET below width 64 also saturates high when upper minus operand is at least 2^63, following the pinned signed-intermediate check. INCRBY saturation follows the direction of the mathematical sum."
+excluded = [
+  "Native Roaring, mixed representations, automatic conversion and internal propagation commands.",
+  "ACL, write admission, OOM checks, TTL and eviction, physical encoding and bookkeeping, notifications, replication, persistence and upstream refinement.",
+]
+
+[[forms]]
+inventory_entry = "bitfield"
+form = "BITFIELD key [GET encoding offset | SET encoding offset value | INCRBY encoding offset increment | OVERFLOW (WRAP|SAT|FAIL)] ..."
+constructor = "bitfield"
+area = "scalars"
+coverage = "partial"
+redis_source = ["src/commands/bitfield.json", "src/bitops.c", "tests/unit/bitfield.tcl", "tests/unit/bitops.tcl"]
+docs = "content/commands/bitfield.md"
+empirical_cases = [
+  "Empty and OVERFLOW-only commands, width and integer validation, late invalid groups before mutation and lookup.",
+  "Unaligned reads and writes, # offsets, cross-byte bit order, signed readback, missing and empty strings, zero-filled gaps and partial reads.",
+  "All admitted widths, signed 64-bit extrema, unsigned negative SET and signed SAT threshold, local mode changes and reset, nil slots with and without growth, later successful mutations.",
+  "Wrong type, offset starting-byte bulk boundary, and two-bit write spanning that boundary.",
+]
+excluded_forms = ["Native or automatically converted Roaring bitmap execution and outer command admission."]
+
+[[forms]]
+inventory_entry = "bitfield_ro"
+form = "BITFIELD_RO key [GET encoding offset | OVERFLOW (WRAP|SAT|FAIL)] ..."
+constructor = "bitfieldRo"
+area = "scalars"
+coverage = "partial"
+redis_source = ["src/commands/bitfield_ro.json", "src/bitops.c", "tests/unit/bitfield.tcl"]
+docs = "content/commands/bitfield_ro.md"
+empirical_cases = [
+  "Empty, missing and wrong-type reads, mode directives with no reply slot, read probes at every admitted width, with unaligned and partial cases.",
+  "Valid writes rejected after parsing and before lookup, lexical and range errors, and signed # multiplication overflow.",
+]
+excluded_forms = ["Native Roaring bitmap execution and outer command admission."]
+
+[[gaps]]
+inventory_entry = "bitrangeintarray"
+form = "BITRANGEINTARRAY key start end [BIT|BYTE] [LIMIT count] [ZEROS]"
+boundary = "bitmap-layout"
+reason = "The range scan is a separate read-only command that needs signed inclusive range normalization and pagination laws. The packed field proofs cover fixed-width integer reads and writes."
+obligations = [
+  "Validate signed endpoints and ordered options before lookup. Match BYTE default, last unit and LIMIT wins, rejection of negative LIMIT, LIMIT 0 and wrong type.",
+  "Check missing or empty strings, reversed negative endpoints, clamping and ZEROS restricted to existing bytes. Prove ascending matching positions within the normalized range.",
+  "Prove that BIT LIMIT stops at count and BYTE LIMIT completes the byte containing the count-th match, possibly emitting up to seven more offsets. Check word and byte boundaries and page continuation. The existing bitmap-grammar probe is upstream-only.",
+]
+redis_source = ["src/commands/bitrangeintarray.json", "src/bitops.c", "tests/unit/bitroar.tcl"]

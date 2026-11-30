@@ -9,6 +9,7 @@ import sys
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools/acl2-x86isa"))
 import check_app_view as app_view
 import check_app_view_reader as reader
+import check_boolean_readers as boolean_readers
 from check_logical_schema import FIXTURE, NIL, SOURCE, TRUTH, check, read_pinned, render_source, sym
 
 
@@ -114,7 +115,58 @@ def test_app_view_reader():
     print("Rejected APP-VIEW reader lexical scope and call arity mutations")
 
 
+def test_boolean_readers():
+    data = boolean_readers.FIXTURE.read_bytes()
+    document = json.loads(data)
+    generated = boolean_readers.render_pinned()
+    assert boolean_readers.SOURCE.read_text(encoding="utf-8") == generated
+    mutations = [
+        ("logical tuple", ("readers", 0, 1, 1), sym("X86ISA", "ENABLE-PERIPHERALS$C"), "reader DEFABSSTOBJ tuple"),
+        ("scalar key", ("readers", 0, 3, 1, 1, 1, 1), sym("KEYWORD", "HANDLE-EXCEPTIONS"), "logical body"),
+        ("scalar index", ("readers", 1, 3, 1, 1, 2, 1), 0, "logical body"),
+        ("input stobj", ("readers", 1, 3, 0, 0, 3, 0), NIL, "signature"),
+        ("writer guard", ("readers", 1, 3, 3, 2, 0), sym("COMMON-LISP", "NOT"), "guard"),
+        ("fix call", ("readers", 0, 4, 2, 0), sym("ACL2", "NFIX"), "fix body"),
+        ("off-guard result", ("samples", 8, 2), NIL, "fix observations"),
+    ]
+    for label, path, value, expected in mutations:
+        changed = deepcopy(document)
+        parent = changed
+        for index in path[:-1]:
+            parent = parent[index]
+        assert parent[path[-1]] != value, label
+        parent[path[-1]] = value
+        reject(boolean_readers.check, changed, expected)
+        reject(boolean_readers.read_pinned, json.dumps(changed).encode(), "fixture digest")
+        print(f"Rejected persistent Boolean reader {label} mutation")
+
+
+def test_inhibit_reader():
+    data = boolean_readers.INHIBIT_FIXTURE.read_bytes()
+    document = json.loads(data)
+    mutations = [
+        ("read key", ("inhibit", 3, 1, 1, 1, 1), sym("KEYWORD", "APP-VIEW"), "logical body"),
+        ("write index", ("inhibit", 3, 3, 1, 2, 1), 0, "logical body"),
+        ("fix branch", ("inhibit", 4, 2, 0), sym("ACL2", "NFIX"), "fix body"),
+        ("setter recursion", ("set_entries", 1, 3, 3, 2, 3, 0, 2), "CAR", "X86REC-SET1 body"),
+        ("setter guard", ("set_entries", 2, 0, 2), "X86REC-P", "X86REC-SET1 body"),
+        ("malformed fallback", ("inhibit_samples", 4, 2), TRUTH, "reader observations"),
+    ]
+    for label, path, value, expected in mutations:
+        changed = deepcopy(document)
+        parent = changed
+        for index in path[:-1]:
+            parent = parent[index]
+        assert parent[path[-1]] != value, label
+        parent[path[-1]] = value
+        reject(boolean_readers.check_inhibit, changed, expected)
+        reject(boolean_readers.read_inhibit_pinned, json.dumps(changed).encode(), "fixture digest")
+        print(f"Rejected inhibit reader {label} mutation")
+
+
 if __name__ == "__main__":
     main()
     test_app_view()
     test_app_view_reader()
+    test_boolean_readers()
+    test_inhibit_reader()

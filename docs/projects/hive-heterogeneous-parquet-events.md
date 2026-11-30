@@ -75,6 +75,38 @@ Varying bytes only at dropped paths leaves the trace exactly equal.
 [Discovery laws](../../Silmaril/Formats/Hive/Manifest/ParquetSnapshot/Heterogeneous/Discovery/Thms.lean) ·
 [Inventory admission](hive-manifest-inventory.md)
 
+## Prepared partition pruning
+
+`Discovery.Prepared.prepare` uses the same caller-ordered discovery and
+fixed heterogeneous physical selection. It captures every admitted literal
+occurrence, including repeats, and binds its immutable bytes once with the
+existing selected reader. The checked value fixes the listing, selected field
+order, partition schema, options and reader limits.
+
+Preparation checks full-reader EOF with the original ordinal decoder for the
+declared INT32, UTF8 and modern TIMESTAMP fields. It decodes one group at a
+time and discards its batch. The reader already bounds bytes, rows, selected
+fields and groups. The additional `maxCheckGroups` argument bounds EOF
+certification per occurrence. Files beyond that cap and files with open or
+decode failures stay on the ordinary query path. The application supplies
+the immutable bytes, so any I/O to capture them happens before warm queries.
+
+`Checked.run` reuses the captured bindings. It omits an occurrence only when
+the partition decision and the logical partition predicate are both
+explicitly false and EOF was checked for that reader and capture. Unknown
+decisions retain the occurrence. Retained files decode the original selected
+groups before logical filtering and projection. The observation law
+preserves projected schema, ordered rows and the first terminal outcome,
+including the original listing ordinal, path and typed cause. It also
+preserves discovery errors at the prepared entry point.
+
+The independent fixture compares the prepared query with the full selected
+scan and PyArrow. It exercises reordered and repeated fields, repeated literal
+paths, clean EOF, an unknown decision, the certification cap, and a late
+TIMESTAMP decode failure in an explicitly rejected file.
+[Prepared API](../../Silmaril/Formats/Hive/Manifest/ParquetSnapshot/Heterogeneous/Discovery/Prepared/Defs.lean) ·
+[Observation laws](../../Silmaril/Formats/Hive/Manifest/ParquetSnapshot/Heterogeneous/Discovery/Prepared/Thms.lean)
+
 ## Independent comparison
 
 Pinned PyArrow writes three genuine Parquet V1/V2 files in Hive-style
@@ -104,6 +136,8 @@ prefix and reports its original listing ordinal.
 ```sh
 lake build --wfail +Silmaril.Formats.Hive.Manifest.ParquetSnapshot.Heterogeneous.Thms
 lake build --wfail +Silmaril.Formats.Hive.Manifest.ParquetSnapshot.Heterogeneous.Discovery.Checks
+lake build --wfail +Silmaril.Formats.Hive.Manifest.ParquetSnapshot.Heterogeneous.Discovery.Prepared.Checks
+lake env leanchecker --fresh Silmaril.Formats.Hive.Manifest.ParquetSnapshot.Heterogeneous.Discovery.Prepared.Thms
 lake env lean -DautoImplicit=false -DwarningAsError=true scripts/hive-heterogeneous-parquet-events-oracle/Axioms.lean
 python3 -m venv /tmp/hive-heterogeneous-parquet-events
 /tmp/hive-heterogeneous-parquet-events/bin/pip install --no-deps --require-hashes -r tests/formats/columnar-timestamp-wire/requirements.txt

@@ -139,9 +139,11 @@ theorem recount_erase_proof (count : a = b) (g : FiniteCFG Φ a exits n) :
   subst count
   rfl
 
-omit [AtomValues κ] [DecidableEq κ] [HasEff Φ Bool] in
-theorem recount_typed_proof (count : a = b) {g : FiniteCFG Φ a exits n} {β : BoundCtx (Ty κ) n}
-    {R : Fin a → Ty κ} {D : Fin exits → Ty κ} (typed : g.HasType β R D) :
+variable {τ : Type*} [TypeFormers τ] [HasTy Φ τ]
+omit [HasTy Φ (Ty κ)] [HasEff Φ Bool] in
+
+theorem recount_typed_proof (count : a = b) {g : FiniteCFG Φ a exits n} {β : BoundCtx (τ) n}
+    {R : Fin a → τ} {D : Fin exits → τ} (typed : g.HasType β R D) :
     (recount count g).HasType β (fun i => R (Fin.cast count.symm i)) D := by
   subst count
   exact typed

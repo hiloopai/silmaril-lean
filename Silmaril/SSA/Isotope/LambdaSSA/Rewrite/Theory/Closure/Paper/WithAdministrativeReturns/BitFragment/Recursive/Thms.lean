@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.SSA.Isotope.LambdaSSA.Rewrite.Theory.Closure.Paper.WithAdministrativeReturns.BitFragment.Recursive.Packed.Defs
+public import Silmaril.SSA.Isotope.LambdaSSA.Rewrite.Theory.Closure.Paper.WithConstructorCaseOperands.WithUnaryReturn.Defs
 import Silmaril.Proofs.SSA.Isotope.LambdaSSA.Rewrite.Paper.WithAdministrativeReturns.BitFragment.Recursive.Syntax
 import Silmaril.Proofs.SSA.Isotope.LambdaSSA.Rewrite.Paper.WithAdministrativeReturns.BitFragment.Recursive.Normalization
 import Silmaril.Proofs.SSA.Isotope.LambdaSSA.Rewrite.Paper.WithAdministrativeReturns.BitFragment.Recursive.Reflection
@@ -28,6 +29,14 @@ let and case depth and with the actual returned slots substituted. -/
 theorem Code.normalize_eqv {k n m : Nat} (c : Code k n) (ρ : Fin n → Fin m) :
     Eqv false (Live m) (c.region ρ) (c.normalize ρ).region (Live k) :=
   Silmaril.Proofs.SSA.Isotope.LambdaSSA.Rewrite.Paper.WithAdministrativeReturns.BitFragment.Recursive.replay c ρ
+
+/-- Distinct normal leaf labels rule out requests inside Bit producers.
+Each such request would copy the same nonempty continuation exit list. -/
+theorem Code.normalize_eqv_of_nodup {k n m : Nat} (c : Code k n) (ρ : Fin n → Fin m)
+    (nd : (c.normalize ρ).exitOrder.Nodup) :
+    WithConstructorCaseOperands.WithUnaryReturn.Eqv (Live m) (c.region ρ)
+      (c.normalize ρ).region (Live k) :=
+  Silmaril.Proofs.SSA.Isotope.LambdaSSA.Rewrite.Paper.WithAdministrativeReturns.BitFragment.Recursive.replay_of_nodup c ρ nd
 
 theorem ofStaged_packed (p : BitFragment.Program) : (ofStaged p).packed = p.packed := by
   apply (Paper.Extension.Singleton.ofRegion_eq_iff (Step false) (ofStaged p).typed.packExits p.typed.packExits).2

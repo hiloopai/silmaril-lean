@@ -231,11 +231,12 @@ def read_graph(data):
 
 
 def check_lean(roots):
-    # Keep the native closure snapshot intact. Compare the live frontier to
-    # the exact ordered snapshot with only the now-checked reader removed.
-    app_view = ["symbol", "X86ISA", "APP-VIEW"]
-    require([app_view, 1] in roots, "snapshot is missing APP-VIEW/1")
-    current = [row for row in roots if row != [app_view, 1]]
+    # Preserve the native snapshot and compare its ordered residual projection.
+    readers = ("APP-VIEW", "ENABLE-PERIPHERALS", "HANDLE-EXCEPTIONS", "INHIBIT-INTERRUPTS-ONE-INSTRUCTION")
+    installed = {("X86ISA", name, 1) for name in readers}
+    require(installed <= {(*symbol(ident), arity) for ident, arity in roots},
+            "a checked scalar reader is missing from the historical snapshot")
+    current = [row for row in roots if (*symbol(row[0]), row[1]) not in installed]
     source = f"""module
 
 public import Silmaril.Logic.ACL2.X86Run.WithStep.Frontier.Defs

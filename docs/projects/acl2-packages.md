@@ -94,4 +94,5 @@ certification and the differential sample are observations of this fixture.
   versioned treatment. Macro expansion, translated lambdas, `make-event`,
   and recursion have their own inputs and checking obligations.
   [ACL2 readtable](https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/acl2.lisp#L2026) ·
+  [Checked packaged recursion](acl2-package-recursion.md) ·
   [x86isa closure inventory](acl2-x86isa.md)

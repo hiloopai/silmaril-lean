@@ -2,9 +2,10 @@
 
 This ledger records the C1 source inventory, C4 bridges and supporting
 Sea of Nodes results. The original ledger used Silmaril `main` at
-`08337a41d017aeec6653dcaeb39b5a24ae0f62b5`. The coverage below credits
-merged results through the [theorem cutoff][coverage-cutoff] at
-`6e351345b6f5497ed986813c6abda35742b83ea5`.
+`08337a41d017aeec6653dcaeb39b5a24ae0f62b5`. The [theorem cutoff][coverage-cutoff]
+at `6e351345b6f5497ed986813c6abda35742b83ea5` identifies the snapshot used for
+the baseline coverage audit. Later targeted updates cover the results described
+below.
 Each source row keeps its full obligation. The coverage column names the
 proved portion and records the remaining scope. The [proof sequence](#proof-sequence)
 continues to track the broader work. The initial Lean comparison used
@@ -30,6 +31,11 @@ it previously credited here. The §§2/2.1–2.4 rows below now cite it. This pa
 still does not re-audit the rest of the ledger against current `main`; in
 particular `GCM.Hoist`, `GCM.Sink` and the thesis/Quads/Simple rows beyond
 §§2–2.4 were not re-checked.
+
+The thesis row for §§3.6–3.9 credits a later SCCP increment.
+[`Global.Prune.runPrefix_eq`][sccp-prune] proves exact-fuel execution agreement
+for checked conditional-arm pruning on the pure typed CFG with seed-covered
+inputs.
 
 ## Start here
 
@@ -358,8 +364,8 @@ analyses account for loop feedback.
 | --- | --- | --- |
 | Ch. 1, introduction | Fix the source/target semantics, permitted optimization observations, and intermediate graph invariant. | Partial. [The three admitted profiles](#start-here) give typed graph boundaries and returned-value observations. [`Diamond.Institution.inst`][son-diamond-inst-thms] gives the native diamond equation contract. The general optimization contract stays open. |
 | Ch. 2, optimistic assumption | Justify what the initial optimistic element says about unknown values and paths. Prove semantic soundness of the facts derived by iterating cyclic equations. | Partial for Boolean reachability. [`GCM.SCCP.Reachability.solve`][sccp-reachability-defs] starts with nothing marked reachable (the optimistic assumption). [`solve_eq_true_iff_indexedEntryPath`][sccp-reachability-thms] characterizes its marks by finite structural entry paths over the supplied indices. [`solve_eq_true_iff_reachable`][sccp-reachability-thms] extends the result to whole-CFG structural reachability with checked successor closure and an explicit index-to-target equality. [`exists_marked_index_of_mem_runPrefix`][sccp-execution-thms] shows that every block visited by a finite concrete entry prefix of the typed CFG has a marked index in the checked closed inventory. This is a necessary condition for execution. The converse and preservation after code removal stay open. |
-| §§3.2–3.5, framework, constant propagation and solving | Instantiate a monotone finite-height framework with primitive transfer functions and a concretization. Establish termination and greatest fixed point in the thesis’s order, or give the order-dual statement explicitly. | Partial for Boolean reachability and local value transfer. [`GCM.SCCP.Reachability`][sccp-reachability-defs] instantiates the generic solver [`HeightBound`][heightbound-thms] over the supplied finite inventory. [`solve_fixed` and `solve_isLeast`][sccp-reachability-thms] establish stability and leastness after bounded iteration from the all-unmarked start. This is the ascending/least reading for a *may* fact, the order dual of the thesis’s descending/greatest convention for the combined product lattice. The [GCM value layer][sccp-values] reuses the flat constant domain at each word width, with a height-two bound, sound joins, and a monotone local transfer covering the concrete `Code.eval` binding at a marked block with covered inputs. Value coverage across CFG steps and a combined termination bound stay open. |
-| §§3.6–3.9, unreachable code, combined analyses and GVN | Prove value facts and executable-edge facts mutually sound, with Phi transfer over executable edges. State when the combined result improves separate analyses. Use the TOPLAS article’s §§2–4 for the framework and iteration, §§5–6 for the reachability/constant product and profitability, and §7 for adding value numbering. | Open. |
+| §§3.2–3.5, framework, constant propagation and solving | Instantiate a monotone finite-height framework with primitive transfer functions and a concretization. Establish termination and greatest fixed point in the thesis’s order, or give the order-dual statement explicitly. | Partial. [`GCM.SCCP.Reachability`][sccp-reachability-defs] instantiates the generic solver [`HeightBound`][heightbound-thms] over the supplied finite inventory. [`solve_fixed` and `solve_isLeast`][sccp-reachability-thms] establish stability and leastness for Boolean reachability in the ascending *may* order. The [GCM value layer][sccp-values] reuses the flat constant domain at each word width, with a height-two bound and sound local transfer and joins. [`GCM.SCCP.Global.step`][sccp-global] combines those transfers in a monotone sweep over the inventory. [`Global.Solver`][sccp-solver] bounds the simultaneous state by its supported coordinates and computes the least supported post-fixpoint by bounded bottom iteration. |
+| §§3.6–3.9, unreachable code, combined analyses and GVN | Prove value facts and executable-edge facts mutually sound, with Phi transfer over executable edges. State when the combined result improves separate analyses. Use the TOPLAS article’s §§2–4 for the framework and iteration, §§5–6 for the reachability/constant product and profitability, and §7 for adding value numbering. | Partial. [`transferBlock_of_eval_branch` and `joinIncoming_covers`][sccp-successors] cover the actual selected slot, its typed packet, and its contribution to the destination join. [`closed_of_step_le`, `arrives_sound`, and `traversed_sound`][sccp-global] prove covered arrivals and recorded concrete occurrences for a post-fixpoint on a checked closed inventory with covered entry input. [`Global.Solver`][sccp-solver] instantiates these execution guarantees for the computed solution and a covered seed. [`Global.Prune`][sccp-prune] rewrites typed CFG conditionals with exactly one recorded slot, preserves occurrence provenance, and proves exact-fuel execution agreement for covered inputs. For this whole-CFG development, dead-block removal, substitution of constants into `letOp` bindings, profitability, and integration with GVN stay open. The [conditional-arm pruning guide][sccp-pruning-guide] describes the pass and its regression. |
 | §§4.1–4.5, efficient combined algorithm | Specify Hopcroft-style partition refinement, splitting and the effects of executable inputs and constants. Prove the optimized solver computes its specified partition and analysis facts. Keep the complexity bound as a separate theorem with a cost model. | Partial for the congruence-partition slice, open for the combination with executable inputs and constants. [`GVN.Cyclic.refine_eq_iff` and `checkStable_eq_true_iff`][son-gvn-cyclic-thms] give one synchronous partition-refinement round and a checked stability test over a finite typed producer view of one Loop Region. [`GVN.Cyclic.FixedPoint.normalize_stable` and `normalize_coarsest`][son-gvn-cyclic-fixedpoint-thms] iterate that round to a certified coarsest stable structural partition, with a strict-growth fuel bound in place of Hopcroft-style splitting. Combining this with executable-edge and constant facts, the complexity bound, and the execution (semantic) correspondence of the computed classes stay open. |
 | §§4.6–4.11, identities and using the partition | Handle subtraction/comparison, leader/follower identities, and equal-input Phi/Max cases under explicit hypotheses. Prove the resulting equivalences before replacing uses and scheduling. Record any congruences the solver intentionally misses. | Partial. [`Diamond.PhiElim.eliminate_eq_some_iff`][son-phi-elim-thms] covers the equal-address Phi case in a pure diamond. [`GVN.Cyclic.Pass`][son-gvn-cyclic-pass-thms] enumerates single-use redirects from the partition above and checks one shrinking deletion on a supplied loop view, explicitly leaving view extraction, multi-use redirection and iteration across changed views out of scope. [`TwoBackedges.Family.Discovery.Return.Deletion`][son-gvn-cyclic-dead-header-thms] and its `Cleanup` extension check and repeat dead-header-write erasure after automatic return redirection in one two-backedge quad loop family. Algebraic identities beyond equal addresses, and partition-derived rewrites outside this one-view, single-use shape, stay open. |
 | Ch. 5, experimental data | Preserve the link to the reported ILOC experiments and leave benchmark reproduction outside semantic correctness. | Historical context. |
@@ -702,6 +708,11 @@ validation stay open at the boundaries identified above.
 [sccp-reachability-thms]: ../../../Silmaril/SSA/SeaOfNodes/GCM/SCCP/Reachability/Thms.lean
 [sccp-execution-thms]: ../../../Silmaril/SSA/SeaOfNodes/GCM/SCCP/Reachability/Execution/Thms.lean
 [sccp-values]: ../sea-of-nodes-gcm-sccp-values.md
+[sccp-successors]: ../../../Silmaril/SSA/SeaOfNodes/GCM/SCCP/Values/Successors/Thms.lean
+[sccp-global]: ../../../Silmaril/SSA/SeaOfNodes/GCM/SCCP/Global/Thms.lean
+[sccp-solver]: ../../../Silmaril/SSA/SeaOfNodes/GCM/SCCP/Global/Solver/Thms.lean
+[sccp-prune]: ../../../Silmaril/SSA/SeaOfNodes/GCM/SCCP/Global/Prune/Thms.lean
+[sccp-pruning-guide]: ../sea-of-nodes-gcm-sccp-values.md#conditional-arm-pruning
 [heightbound-thms]: ../../../Silmaril/Semantics/Dataflow/FiniteHeight/Thms.lean
 [regions]: ../../../regions.toml
 [agents]: ../../../AGENTS.md

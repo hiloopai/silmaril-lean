@@ -4,6 +4,7 @@ public import Silmaril.Logic.Temporal.TLA.DataElab.NamedFunctions.Defs
 public import Silmaril.Logic.Temporal.TLA.Data.Tagged.Sequences.Thms
 public import Silmaril.Logic.Temporal.TLA.Data.Tagged.Except.Thms
 import Silmaril.Proofs.Logic.Temporal.TLA.DataElab.NamedFunctions.FixedPoint
+import Silmaril.Proofs.Logic.Temporal.TLA.DataElab.NamedFunctions.Fold
 
 public section
 
@@ -55,6 +56,35 @@ theorem choose_eq (choice : ChoicePolicy Value.{u}) (d : Definition.{u}) (policy
   d.eq_of_fixedPoint (choice.witness ⟨_, d.graph_fixedPoint policy⟩)
 
 end Definition
+
+/-- Pending entries act on memory in queue order. -/
+theorem vmem_eq_foldl (policy : Unspecified.{u}) (wmem : Value.{u}) (entries : List Value.{u}) :
+    vmem policy wmem entries =
+      entries.foldl (fun previous entry => (vmemStep policy entry).apply policy previous) wmem :=
+  Proofs.vmem_eq_foldl policy wmem entries
+
+@[simp] theorem vmem_nil (policy : Unspecified.{u}) (wmem : Value.{u}) :
+    vmem policy wmem [] = wmem :=
+  vmem_eq_foldl policy wmem []
+
+theorem vmem_append (policy : Unspecified.{u}) (wmem : Value.{u})
+    (entries more : List Value.{u}) :
+    vmem policy wmem (entries ++ more) = vmem policy (vmem policy wmem entries) more := by
+  simp only [vmem_eq_foldl, List.foldl_append]
+
+theorem vmem_snoc (policy : Unspecified.{u}) (wmem : Value.{u})
+    (entries : List Value.{u}) (entry : Value.{u}) :
+    vmem policy wmem (entries ++ [entry]) =
+      (vmemStep policy entry).apply policy (vmem policy wmem entries) := by
+  simp only [vmem_eq_foldl, List.foldl_append, List.foldl_cons, List.foldl_nil]
+
+/-- Dequeueing the head preserves virtual memory when its effect is applied to
+the base. A read head leaves the base unchanged. -/
+theorem vmem_cons (policy : Unspecified.{u}) (wmem entry : Value.{u})
+    (entries : List Value.{u}) :
+    vmem policy wmem (entry :: entries) =
+      vmem policy ((vmemStep policy entry).apply policy wmem) entries := by
+  simp only [vmem_eq_foldl, List.foldl_cons]
 
 theorem vmem_rhs_domain (policy : Unspecified.{u}) (sequence : SequencePolicy.{u})
     (wmem : Value.{u}) (entries : List Value.{u}) (candidate : Value.{u}) :

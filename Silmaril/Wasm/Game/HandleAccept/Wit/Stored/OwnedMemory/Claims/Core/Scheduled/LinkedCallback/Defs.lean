@@ -36,7 +36,7 @@ structure ClosedGive (bindings : List (Binding sig)) (start : State grow sig) wh
   rest : List (Activation (core3 grow) (HostState sig))
   entry : InstState
   parked : start.ctl = ⟨thread, .core core next, frames⟩ :: rest
-  calling : (core3 grow).status start.store.core core = .callout (.embedder name type) args
+  calling : (core3 grow).status start.core core = .callout (.embedder name type) args
   linked : resolveBinding bindings name type = .ok ⟨name, inst,
     schema.elim (.givePayload destination) (.giveFlat destination)⟩
   caller : Plain.callerInstance start.store thread = .ok (some inst)
@@ -56,7 +56,7 @@ def ClosedGive.resume {bindings : List (Binding sig)} {start : State grow sig}
   { start with
     host := (start.host.enter callout.name callout.type callout.args).record callout.reply.1
     ctl := ⟨callout.thread,
-      .core ((core3 grow).resume start.store.core callout.core (.values callout.reply.2)) callout.next,
+      .core ((core3 grow).resume start.core callout.core (.values callout.reply.2)) callout.next,
       callout.frames⟩ :: callout.rest }
 
 /-- Only host predicates consulted when filtering this reached instance's
@@ -167,8 +167,8 @@ def ReachedCollectionTail (profile : ProfileKind) (ready : HostReady (HostState 
     (entries : List Stored.Endpoints.RecordLower.Field) (area : Layout) (output : Stored.Lower.Output)
     (index pointer : Nat) (checked : State grow sig) : Prop :=
   ∀ (reference : State grow sig) (bytes : Nat),
-    ptrTypeIn checked.store (destination.context inst) = destination.width →
-    (core3 grow).memSize? checked.store.core destination.memory = some bytes →
+    ptrTypeIn ((core3 grow).view checked.core) (destination.context inst) = destination.width →
+    (core3 grow).memSize? checked.core destination.memory = some bytes →
     PayloadPrefix.CollectionTailAt profile ready (specDispatch ready (host bindings)) destination inst entries area
       output index pointer bytes checked reference
 
@@ -188,11 +188,12 @@ abbrev CollectionCommonPop (profile : ProfileKind) (ready : HostReady (HostState
   CollectionCommonPopOver profile ready bindings (ReturnFrame.Only first second)
 
 /-- The frame at a reached child entry. Blocked activations and the cursor
-tails can still contain substituted return frames; only the store and the
+tails can still contain substituted return frames; only the component and core stores and the
 pending, result, and cancellation data must be equal. -/
 structure ChildFrameOver (changes : ReturnFrame.Substitutions (core3 grow) (HostState sig))
     (left right : State grow sig) (check canon : Cursor (E := core3 grow) (HostState sig)) : Prop where
   store : left.store = right.store
+  core : left.core = right.core
   pending : left.pending = right.pending
   results : left.results = right.results
   cancels : left.cancels = right.cancels
@@ -274,28 +275,28 @@ inductive StringPlanCut (profile : ProfileKind) (ready : HostReady (HostState si
   | done (localRun : StringLocalCut profile ready (specDispatch ready (host bindings)) left right check canon
       checkNext canonNext) : StringPlanCut profile ready bindings changes cx length left right check canon checkNext canonNext
   | installed (ptr : Nat) (oldSize : Option Nat) (alignment : Alignment) (size : Nat) (rest : List StoreStep)
-      (shorter : rest.length < length) {store : CStore (core3 grow)} {labels : List (Label (core3 grow) (HostState sig))}
+      (shorter : rest.length < length) {reached : StorePair (core3 grow)} {labels : List (Label (core3 grow) (HostState sig))}
       (checked : CoreGrowthSteps profile ready (specDispatch ready (host bindings)) left labels
-        (stringReallocEntry ready bindings cx ptr oldSize alignment size rest checkNext { left with store } check))
+        (stringReallocEntry ready bindings cx ptr oldSize alignment size rest checkNext { left with store := reached.1, core := reached.2 } check))
       (canonical : CoreGrowthSteps profile ready (specDispatch ready (host bindings)) right labels
-        (stringReallocEntry ready bindings cx ptr oldSize alignment size rest canonNext { right with store } canon))
+        (stringReallocEntry ready bindings cx ptr oldSize alignment size rest canonNext { right with store := reached.1, core := reached.2 } canon))
       (silent : LocalLeafLabels (.ok ()) labels)
       (tracked : ∀ depth,
         ReturnFrame.Occurrence.Prefix profile ready (specDispatch ready (host bindings)) left (.active 0 depth) labels
-          (stringReallocEntry ready bindings cx ptr oldSize alignment size rest checkNext { left with store } check)
+          (stringReallocEntry ready bindings cx ptr oldSize alignment size rest checkNext { left with store := reached.1, core := reached.2 } check)
           (.active 0 (depth + 1)) ∧
         ReturnFrame.Occurrence.Prefix profile ready (specDispatch ready (host bindings)) right (.active 0 depth) labels
-          (stringReallocEntry ready bindings cx ptr oldSize alignment size rest canonNext { right with store } canon)
+          (stringReallocEntry ready bindings cx ptr oldSize alignment size rest canonNext { right with store := reached.1, core := reached.2 } canon)
           (.active 0 (depth + 1)))
       (paired : HostFrame.Related.Paired (ReturnFrame.Extend changes (stringPlanResume cx rest checkNext)
           (stringPlanResume cx rest canonNext))
-        (stringReallocEntry ready bindings cx ptr oldSize alignment size rest checkNext { left with store } check)
-        (stringReallocEntry ready bindings cx ptr oldSize alignment size rest canonNext { right with store } canon))
+        (stringReallocEntry ready bindings cx ptr oldSize alignment size rest checkNext { left with store := reached.1, core := reached.2 } check)
+        (stringReallocEntry ready bindings cx ptr oldSize alignment size rest canonNext { right with store := reached.1, core := reached.2 } canon))
       (outside : ReturnFrame.Occurrence.Outside changes
         (ReturnFrame.Occurrence.segmentStorage
-          (stringReallocEntry ready bindings cx ptr oldSize alignment size rest checkNext { left with store } check))
+          (stringReallocEntry ready bindings cx ptr oldSize alignment size rest checkNext { left with store := reached.1, core := reached.2 } check))
         (ReturnFrame.Occurrence.segmentStorage
-          (stringReallocEntry ready bindings cx ptr oldSize alignment size rest canonNext { right with store } canon))
+          (stringReallocEntry ready bindings cx ptr oldSize alignment size rest canonNext { right with store := reached.1, core := reached.2 } canon))
         (some (.active 0 0))) :
         StringPlanCut profile ready bindings changes cx length left right check canon checkNext canonNext
 
@@ -312,39 +313,39 @@ inductive StringReplayLayer (profile : ProfileKind) (ready : HostReady (HostStat
       Cursor (E := core3 grow) (HostState sig) → Cursor (E := core3 grow) (HostState sig) → Prop) :
     State grow sig → State grow sig → Cursor (E := core3 grow) (HostState sig) →
       Cursor (E := core3 grow) (HostState sig) → Prop where
-  | done {left right check canon} {store : CStore (core3 grow)} {result : Except TrapReason Nat} {labels}
+  | done {left right check canon} {reached : StorePair (core3 grow)} {result : Except TrapReason Nat} {labels}
       (silent : LocalLeafLabels result labels)
       (checked : CoreGrowthSteps profile ready (specDispatch ready (host bindings)) left labels
-        (localLeafEnd left left.host store check.thread check.frames check.rest checkNext result))
+        (localLeafEnd left left.host reached.1 reached.2 check.thread check.frames check.rest checkNext result))
       (canonical : CoreGrowthSteps profile ready (specDispatch ready (host bindings)) right labels
-        (localLeafEnd right right.host store canon.thread canon.frames canon.rest canonNext result))
+        (localLeafEnd right right.host reached.1 reached.2 canon.thread canon.frames canon.rest canonNext result))
       (tracked : ∀ pointer, result = .ok pointer → ∀ depth,
         ReturnFrame.Occurrence.Prefix profile ready (specDispatch ready (host bindings)) left (.active 0 depth) labels
-          { left with store, ctl := check.control (checkNext pointer) } (.active 0 depth) ∧
+          { left with store := reached.1, core := reached.2, ctl := check.control (checkNext pointer) } (.active 0 depth) ∧
         ReturnFrame.Occurrence.Prefix profile ready (specDispatch ready (host bindings)) right (.active 0 depth) labels
-          { right with store, ctl := canon.control (canonNext pointer) } (.active 0 depth))
+          { right with store := reached.1, core := reached.2, ctl := canon.control (canonNext pointer) } (.active 0 depth))
       (finished : ∀ pointer, result = .ok pointer → finish
-        { left with store, ctl := check.control (checkNext pointer) }
-        { right with store, ctl := canon.control (canonNext pointer) } check canon pointer) :
+        { left with store := reached.1, core := reached.2, ctl := check.control (checkNext pointer) }
+        { right with store := reached.1, core := reached.2, ctl := canon.control (canonNext pointer) } check canon pointer) :
         StringReplayLayer profile ready bindings older cx checkNext canonNext finish length smaller left right check canon
   | allocated {left right check canon} (ptr : Nat) (oldSize : Option Nat) (alignment : Alignment) (size : Nat)
-      (rest : List StoreStep) (shorter : rest.length < length) {store : CStore (core3 grow)} {labels}
+      (rest : List StoreStep) (shorter : rest.length < length) {reached : StorePair (core3 grow)} {labels}
       (checked : CoreGrowthSteps profile ready (specDispatch ready (host bindings)) left labels
-        (stringReallocEntry ready bindings cx ptr oldSize alignment size rest checkNext { left with store } check))
+        (stringReallocEntry ready bindings cx ptr oldSize alignment size rest checkNext { left with store := reached.1, core := reached.2 } check))
       (canonical : CoreGrowthSteps profile ready (specDispatch ready (host bindings)) right labels
-        (stringReallocEntry ready bindings cx ptr oldSize alignment size rest canonNext { right with store } canon))
+        (stringReallocEntry ready bindings cx ptr oldSize alignment size rest canonNext { right with store := reached.1, core := reached.2 } canon))
       (silent : LocalLeafLabels (.ok ()) labels)
       (tracked : ∀ depth,
         ReturnFrame.Occurrence.Prefix profile ready (specDispatch ready (host bindings)) left (.active 0 depth) labels
-          (stringReallocEntry ready bindings cx ptr oldSize alignment size rest checkNext { left with store } check)
+          (stringReallocEntry ready bindings cx ptr oldSize alignment size rest checkNext { left with store := reached.1, core := reached.2 } check)
           (.active 0 (depth + 1)) ∧
         ReturnFrame.Occurrence.Prefix profile ready (specDispatch ready (host bindings)) right (.active 0 depth) labels
-          (stringReallocEntry ready bindings cx ptr oldSize alignment size rest canonNext { right with store } canon)
+          (stringReallocEntry ready bindings cx ptr oldSize alignment size rest canonNext { right with store := reached.1, core := reached.2 } canon)
           (.active 0 (depth + 1)))
       (replay :
         let dispatch := specDispatch ready (host (grow := grow) bindings)
-        let leftEntry := stringReallocEntry ready bindings cx ptr oldSize alignment size rest checkNext { left with store } check
-        let rightEntry := stringReallocEntry ready bindings cx ptr oldSize alignment size rest canonNext { right with store } canon
+        let leftEntry := stringReallocEntry ready bindings cx ptr oldSize alignment size rest checkNext { left with store := reached.1, core := reached.2 } check
+        let rightEntry := stringReallocEntry ready bindings cx ptr oldSize alignment size rest canonNext { right with store := reached.1, core := reached.2 } canon
         let first := stringPlanResume cx rest checkNext
         let second := stringPlanResume cx rest canonNext
         let changes := ReturnFrame.Extend older first second
@@ -392,9 +393,9 @@ def LocalThen {Result : Type} (profile : ProfileKind) (ready : HostReady (HostSt
     (next : Result → State grow sig → State grow sig → Cursor (E := core3 grow) (HostState sig) →
       Cursor (E := core3 grow) (HostState sig) → Prop) : Prop :=
   let dispatch := specDispatch ready (host bindings)
-  ∃ (store : CStore (core3 grow)) (result : Except TrapReason Result) (labels : List (Label (core3 grow) (HostState sig))),
-    let lhs := localLeafEnd left left.host store check.thread check.frames check.rest checkNext
-    let rhs := localLeafEnd right right.host store canon.thread canon.frames canon.rest canonNext
+  ∃ (store : StorePair (core3 grow)) (result : Except TrapReason Result) (labels : List (Label (core3 grow) (HostState sig))),
+    let lhs := localLeafEnd left left.host store.1 store.2 check.thread check.frames check.rest checkNext
+    let rhs := localLeafEnd right right.host store.1 store.2 canon.thread canon.frames canon.rest canonNext
     LocalLeafLabels result labels ∧ CoreGrowthSteps profile ready dispatch left labels (lhs result) ∧
     CoreGrowthSteps profile ready dispatch right labels (rhs result) ∧
     ∀ value, result = .ok value →
@@ -448,28 +449,29 @@ def HandleFieldThenBetween (profile : ProfileKind) (ready : HostReady (HostState
       LeafGuardSteps profile ready dispatch left labels { left with ctl := check.control (checkNext (.error issue)) } none
   | .ok plan =>
     let spent := plan.elim left.host (fun spend => { left.host with writer := spend.apply left.host.writer })
-    ∃ (store : CStore (core3 grow)) (result : Except TrapReason output.Result)
+    ∃ (store : CStore (core3 grow)) (core : (core3 grow).Store (CanonHost (core3 grow)))
+      (result : Except TrapReason output.Result)
       (leading checkLabels canonLabels : List (Label (core3 grow) (HostState sig))),
       (∀ label ∈ leading, label = .tau) ∧ LocalLeafLabels result checkLabels ∧ LocalLeafLabels result canonLabels ∧
       Steps profile ready dispatch left (leading ++ checkLabels)
-        (localLeafEnd left spent store check.thread check.frames check.rest (fun value => checkNext (.ok value)) result) ∧
+        (localLeafEnd left spent store core check.thread check.frames check.rest (fun value => checkNext (.ok value)) result) ∧
       Steps profile ready reference right canonLabels
-        (localLeafEnd right right.host store canon.thread canon.frames canon.rest canonNext result) ∧
+        (localLeafEnd right right.host store core canon.thread canon.frames canon.rest canonNext result) ∧
       (∀ mark, ReturnFrame.Occurrence.Trail profile ready dispatch left mark (leading ++ checkLabels)
-        (localLeafEnd left spent store check.thread check.frames check.rest (fun value => checkNext (.ok value)) result)
+        (localLeafEnd left spent store core check.thread check.frames check.rest (fun value => checkNext (.ok value)) result)
         (localOccurrenceEnd result mark) ∧
         ReturnFrame.Occurrence.Trail profile ready reference right mark canonLabels
-          (localLeafEnd right right.host store canon.thread canon.frames canon.rest canonNext result)
+          (localLeafEnd right right.host store core canon.thread canon.frames canon.rest canonNext result)
           (localOccurrenceEnd result mark)) ∧
       (GuardedLeafSteps profile ready dispatch reference left right leading checkLabels canonLabels
-        (localLeafEnd left spent store check.thread check.frames check.rest (fun value => checkNext (.ok value)) result)
-        (localLeafEnd right right.host store canon.thread canon.frames canon.rest canonNext result) plan ∧
+        (localLeafEnd left spent store core check.thread check.frames check.rest (fun value => checkNext (.ok value)) result)
+        (localLeafEnd right right.host store core canon.thread canon.frames canon.rest canonNext result) plan ∧
       ∀ update, plan = some update → ExclusiveLeafWriterFlow update left.host right.host
-        (localLeafEnd left spent store check.thread check.frames check.rest (fun value => checkNext (.ok value)) result).host
-        (localLeafEnd right right.host store canon.thread canon.frames canon.rest canonNext result).host) ∧
+        (localLeafEnd left spent store core check.thread check.frames check.rest (fun value => checkNext (.ok value)) result).host
+        (localLeafEnd right right.host store core canon.thread canon.frames canon.rest canonNext result).host) ∧
       ∀ value, result = .ok value →
-        let lhs := { left with store, host := spent, ctl := check.control (checkNext (.ok value)) }
-        let rhs := { right with store, ctl := canon.control (canonNext value) }
+        let lhs := { left with store, core, host := spent, ctl := check.control (checkNext (.ok value)) }
+        let rhs := { right with store, core, ctl := canon.control (canonNext value) }
         ReturnFrame.Occurrence.RetainsActiveSlots profile ready dispatch left (leading ++ checkLabels) lhs ∧
         ReturnFrame.Occurrence.RetainsActiveSlots profile ready reference right canonLabels rhs ∧
         next value lhs rhs check canon
@@ -505,16 +507,16 @@ abbrev FlatFieldComparison (grow : SingleThreaded.GrowOracle) (sig : Signature) 
     Cursor (E := core3 grow) (HostState sig) → FlatSequenceCheckNext grow sig → FlatSequenceCanonNext grow sig → FlatResultCut grow sig → Prop
 
 def FlatFieldRule (compare : FlatFieldComparison grow sig)
-    (older : ReturnFrame.Substitutions (core3 grow) (HostState sig)) (origin : CStore (core3 grow))
+    (older : ReturnFrame.Substitutions (core3 grow) (HostState sig)) (origin : (core3 grow).Store (CanonHost (core3 grow)))
     (destination : RecordDestination) (inst : InstId) (item : Field) : Prop :=
   ∀ index (checkNext : FlatSequenceCheckNext grow sig) (canonNext : FlatSequenceCanonNext grow sig) left right check canon,
-    ChildFrameOver older left right check canon → Core3.Grows origin.core left.store.core →
+    ChildFrameOver older left right check canon → Core3.Grows origin left.core →
     left.ctl = check.control (Record.Effects.field recordClaims Limits.spec Quirks.none
       (destination.context inst) destination.width item index .flat >>= checkNext) →
     right.ctl = canon.control (Stored.Endpoints.RecordLower.CanonicalTree.field Limits.spec Quirks.none
       (destination.context inst) destination.width item .flat >>= canonNext) →
     ∀ next, (∀ words reached reference check canon, ChildFrameOver older reached reference check canon →
-      Core3.Grows origin.core reached.store.core → reached.ctl = check.control (checkNext (.ok words)) →
+      Core3.Grows origin reached.core → reached.ctl = check.control (checkNext (.ok words)) →
       reference.ctl = canon.control (canonNext words) → next words reached reference check canon) →
     compare item index left right check canon checkNext canonNext next
 
@@ -550,9 +552,9 @@ def LocalFieldThen (profile : ProfileKind) (ready : HostReady (HostState sig)) (
     (canonNext : output.Result → Session grow sig (Ret (core3 grow)))
     (finish : output.Result → State grow sig → State grow sig → Cursor (E := core3 grow) (HostState sig) →
       Cursor (E := core3 grow) (HostState sig) → Prop) : Prop :=
-  ∃ store result checkLabels canonLabels,
-    let lhs := localLeafEnd left left.host store check.thread check.frames check.rest (fun value => checkNext (.ok value)) result
-    let rhs := localLeafEnd right right.host store canon.thread canon.frames canon.rest canonNext result
+  ∃ (store : StorePair (core3 grow)), ∃ result checkLabels canonLabels,
+    let lhs := localLeafEnd left left.host store.1 store.2 check.thread check.frames check.rest (fun value => checkNext (.ok value)) result
+    let rhs := localLeafEnd right right.host store.1 store.2 canon.thread canon.frames canon.rest canonNext result
     Steps profile ready (specDispatch ready (host bindings)) left checkLabels lhs ∧
     LocalSteps profile ready (specDispatch ready (host bindings)) right canonLabels rhs ∧
     visible checkLabels = visible canonLabels ∧
@@ -659,11 +661,11 @@ inductive RangeCutOver (profile : ProfileKind) (ready : HostReady (HostState sig
     (allowCommon : Prop := True) (mark : Option ReturnFrame.Occurrence.Location := none) : Prop where
   | reached {reference : State grow sig} {canonCursor : Cursor (E := core3 grow) (HostState sig)} {bytes : Nat}
       {checkLabels canonLabels : List (Label (core3 grow) (HostState sig))}
-      (width : (core3 grow).memAddrType? last.store.core destination.memory = some destination.width)
-      (sized : (core3 grow).memSize? last.store.core destination.memory = some bytes)
+      (width : (core3 grow).memAddrType? last.core destination.memory = some destination.width)
+      (sized : (core3 grow).memSize? last.core destination.memory = some bytes)
       (aligned : pointer = alignTo pointer area.alignment) (bounds : pointer + count * area.size ≤ bytes)
       (frame : ChildFrameOver changes last reference cursor canonCursor)
-      (growth : Core3.Grows left.store.core last.store.core)
+      (growth : Core3.Grows left.core last.core)
       (checked : ReturnRangeTrace profile ready bindings left last checkLabels
         { last with ctl := cursor.control (checkNext pointer (Record.prepare last.store last.host.writer plan)) } mark)
       (canonical : ReturnRangeTrace profile ready bindings right reference canonLabels
@@ -675,7 +677,7 @@ inductive RangeCutOver (profile : ProfileKind) (ready : HostReady (HostState sig
       RangeCutOver profile ready bindings changes resume left right last cursor destination area count pointer plan checkNext canonNext seen allowCommon mark
   | trapped {reference : State grow sig} {reason : TrapReason}
       {checkLabels canonLabels : List (Label (core3 grow) (HostState sig))}
-      (stores : last.store = reference.store)
+      (stores : storePair last = storePair reference)
       (checked : Steps profile ready (specDispatch ready (host bindings)) left checkLabels (StepDefs.trapCfg last))
       (canonical : Steps profile ready (specDispatch ready (host bindings)) right canonLabels (StepDefs.trapCfg reference))
       (classified : ReplayTrace profile ready bindings left checkLabels (StepDefs.trapCfg last)
@@ -788,7 +790,7 @@ def CollectionCut {Result : Type} (profile : ProfileKind) (ready : HostReady (Ho
 /-- A cut that supplies a reached continuation invariant on successful
 completion, without treating other cuts as completion. -/
 def CollectionCutKeeping {Result : Type} (profile : ProfileKind) (ready : HostReady (HostState sig))
-    (bindings : List (Binding sig)) (keep : CStore (core3 grow) → Prop)
+    (bindings : List (Binding sig)) (keep : StorePair (core3 grow) → Prop)
     (first second : ReturnFrame.Continuation (core3 grow) (HostState sig))
     (left right afterPop : State grow sig) (cursor : PayloadPrefix.Cursor (E := core3 grow) (HostState sig))
     (checkNext : Except Endpoints.RecordLower.Issue Result → Session grow sig (Ret (core3 grow)))

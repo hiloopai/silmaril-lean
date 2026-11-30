@@ -1,0 +1,68 @@
+schema = 1
+status = "experimental"
+reference = "../reference.json"
+inventory = "../inventory.json"
+projection = ["timed-session.toml", "../session-transactions.toml"]
+
+[profile]
+mode = "Standalone primary with configured logical DBs, fixed live clients and already decoded requests"
+observations = ["Identified abstract replies and EXEC entry reply order", "DB selection and retained entries/deadlines", "Shared snapshot", "DB/key WATCH signals grouped by cleanup and write within each command"]
+clock = "Advance clamps against the current global snapshot and retains all entries. WATCH and EXEC's preflight use the same strict lookup test as ordinary commands. A successful EXEC uses one fixed snapshot for every FIFO entry, including relative deadlines."
+outside = [
+  "Other command forms including SET options and counted LPOP, and bulk DB operations such as FLUSHDB and SWAPDB",
+  "Wrong arity at command-table admission for expiry setters, expiry queries and PERSIST. The inherited rejection types lack those command names. Decoded setter argument and option errors are modeled at execution.",
+  "ACL changes, memory errors, loading, client lifecycle and clock rollback",
+  "Signals injected against a stale-but-still-retained key without the preceding lookup/removal, as may occur with extensions or other expiry policies",
+  "Active expiry scheduling and budgeting, inter-key DEL signal interleaving, keyspace Pub/Sub and per-key module jobs, client tracking, statistics and propagation",
+  "Wire encoding, scripts, modules, eviction, replication, hash-field and set-member expiry",
+]
+
+[forms]
+core = { get = 2, set = -3, del = -2, lpush = -3, lpop = -2 }
+expiry = { expire = -3, expireat = -3, pexpire = -3, pexpireat = -3, ttl = 2, pttl = 2, expiretime = 2, pexpiretime = 2, persist = 2 }
+session = { select = 2, ping = -1, echo = 2 }
+transaction = { multi = 1, exec = 1, discard = 1, watch = -2, unwatch = 1 }
+
+[cases]
+stale_at_watch = "Register the DB/key with a stale mark without deleting the retained entry. Repeat WATCH preserves its original mark. Later active/passive removal clears the mark and preserves that watch. Subsequent recreation invalidates the watch."
+elapsed_at_exec = "A retained entry newly stale since WATCH causes a clean EXEC to reply null. Preflight leaves the retained entry in its DB and executes none of the queue. A queue error wins over either expiry or mutation."
+removed_before_exec = "Active or passive removal of an entry first watched live signals a conflict. Cleanup is observable even when the triggering command returns nil or zero."
+deadline_equality = "Retained entries are lookup-visible at equality, active samples can remove at equality, and a successful setter for a deadline at or before its snapshot deletes immediately."
+setter = "Successful future assignment signals even if the same deadline was already present. Successful immediate deletion is a distinct write signal. Failed validation returns before lookup. A zero reply after lookup can report passive removal."
+persist = "Successful deadline removal signals. A persistent key gives zero without a signal. An already expired retained key gives zero with a passive-removal signal."
+db_key = "WATCH captures the selected DB. Each queued entry uses the DB selected at its execution. Expiry checks and signals use both DB and key."
+fifo = "Admitted data and session commands and UNWATCH share the FIFO. The issuer is unwatched before executing the entries, while peers receive entry signals. Valid commands queued after watch or queue invalidation still return QUEUED."
+
+[projections]
+watch = "Lift a WATCH request schedule from an embedded deadline-free WATCH state and erase effect observations. Separate laws erase clock updates and sampled cleanup attempts in that fragment."
+timed_session = "Lift a TimedSession schedule from empty queues and registrations and erase effect observations. Requests, clock advances and sampled cleanup attempts preserve the timed state and identified replies."
+
+[source]
+"src/multi.c" = ["watchForKey", "isWatchedKeyExpired", "touchWatchedKey", "execCommand", "queueMultiCommand", "watchCommand", "unwatchCommand"]
+"src/db.c" = ["keyIsExpired", "expireIfNeeded", "deleteKeyAndPropagate", "keyModified", "delGenericCommand", "selectCommand"]
+"src/expire.c" = ["activeExpireCycleTryExpire", "expireGenericCommand", "checkAlreadyExpired", "ttlGenericCommand", "persistCommand"]
+"src/server.c" = ["commandTimeSnapshot", "enterExecutionUnit", "call", "processCommand"]
+"src/t_list.c" = ["lpushCommand", "lpopCommand"]
+"src/t_string.c" = ["getCommand", "setCommand", "setGenericCommand"]
+
+[upstream_cases]
+"tests/unit/expire.tcl" = [
+  "PERSIST can undo an EXPIRE",
+  "PERSIST returns 0 against non existing or non volatile keys",
+  "PEXPIRETIME returns absolute expiration time in milliseconds",
+  "EXPIRE with NX option on a key with ttl",
+]
+"tests/unit/multi.tcl" = [
+  "EXEC fail on lazy expired WATCHed key",
+  "WATCH stale keys should not fail EXEC",
+  "Delete WATCHed stale keys should not fail EXEC",
+  "WATCH will consider touched keys target of EXPIRE",
+  "WATCH will consider touched expired keys",
+]
+
+[evidence]
+defs = "Silmaril/Servers/Redis/SessionTransaction/TimedWatch/Defs.lean"
+theorems = "Silmaril/Servers/Redis/SessionTransaction/TimedWatch/Thms.lean"
+checks = "Silmaril/Servers/Redis/SessionTransaction/TimedWatch/Checks.lean"
+probe = "docs/projects/redis-c1/experimental/check_timed_watch.py"
+upstream_tests = ["tests/unit/multi.tcl", "tests/unit/expire.tcl"]

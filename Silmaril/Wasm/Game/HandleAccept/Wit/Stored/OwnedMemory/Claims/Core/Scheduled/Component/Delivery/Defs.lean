@@ -35,6 +35,10 @@ inductive Retaining {E : CoreEngine} {Host : Type} (profile : ProfileKind) (read
 
 variable {grow : SingleThreaded.GrowOracle} {sig : Signature}
 
+def writeCoreBytes (memory : (core3 grow).MemAddr) (address : Nat) (bytes : ByteArray)
+    (core : (core3 grow).Store (CanonHost (core3 grow))) : (core3 grow).Store (CanonHost (core3 grow)) :=
+  ((core3 grow).memWrite? core memory address bytes).getD core
+
 structure LinkedResolution (cfg : Config (core3 grow) (HostState sig)) (subtask : SubtaskId) (index : Nat) where
   callee : Callee sig
   ticket : Nat
@@ -57,7 +61,7 @@ structure LinkedResolution (cfg : Config (core3 grow) (HostState sig)) (subtask 
   options : context.opts = callee.options
   atCursor : args[position]? = some pointer
   aligned : flatNat pointer = ABI.alignTo (flatNat pointer) .four
-  sized : (core3 grow).memSize? cfg.store.core callee.memory = some bytes
+  sized : (core3 grow).memSize? cfg.core callee.memory = some bytes
   inBounds : flatNat pointer + 8 ≤ bytes
   registered : cfg.host.writer.register tree = .ok writer
   room : writer.accepted.length < 2 ^ 32
@@ -68,10 +72,11 @@ def LinkedResolution.committed {cfg : Config (core3 grow) (HostState sig)} {subt
   let handle := resolve.writer.accepted.length
   let out := flatNat resolve.pointer
   let queued := cfg.store.setPendingSt (.subtask subtask) (.subtask subtask)
-  let tagged := writeMemSt resolve.callee.memory out (intToLE 1 0) queued
-  let written := writeMemSt resolve.callee.memory (out + 4) (intToLE 4 handle) tagged
+  let tagged := writeCoreBytes resolve.callee.memory out (intToLE 1 0) cfg.core
+  let written := writeCoreBytes resolve.callee.memory (out + 4) (intToLE 4 handle) tagged
   { cfg with
-    store := written.subtaskResolveSt subtask .returned []
+    store := queued.subtaskResolveSt subtask .returned []
+    core := written
     host := (({ cfg.host with writer := resolve.writer } : HostState sig).record (.published resolve.ticket handle)).record
       (.returned resolve.ticket handle)
     ctl := ⟨resolve.thread, .prog (.pure (.cancel .none)), resolve.segments⟩ :: resolve.rest }
@@ -91,7 +96,7 @@ structure PollAdmission (cfg : Config (core3 grow) (HostState sig)) where
   segments : List (Seg (core3 grow) (HostState sig))
   rest : List (Activation (core3 grow) (HostState sig))
   focused : cfg.ctl = ⟨some thread, .core core next, segments⟩ :: rest
-  callout : (core3 grow).status cfg.store.core core =
+  callout : (core3 grow).status cfg.core core =
     .callout (.builtin (.waitableSetPoll memory) task.inst) [slot, out]
   liveThread : ArenaField.threads.get? cfg.store thread = some active
   liveTask : ArenaField.tasks.get? cfg.store active.task = some task
@@ -157,16 +162,16 @@ def ParkedPoll.steps {cfg : Config (core3 grow) (HostState sig)} {subtask : Subt
     (leading : List (Label (core3 grow) (HostState sig))) : Prop :=
   let ptr := flatNat poll.out
   let delivered := poll.delivered
-  let written := writeMemSt poll.memory (ptr + 4) (u32Bytes SubtaskState.returned.toNat)
-    (writeMemSt poll.memory ptr (u32Bytes index) delivered)
+  let written := writeCoreBytes poll.memory (ptr + 4) (u32Bytes SubtaskState.returned.toNat)
+    (writeCoreBytes poll.memory ptr (u32Bytes index) cfg.core)
   let labels := leading ++ (List.replicate 10 .tau ++ [.choice (.shuffle poll.set.elems.length) poll.perm] ++ List.replicate 4 .tau)
   let trapped := { cfg with store := StepDefs.lockdownSt delivered, ctl := [] }
-  let resumed := { cfg with store := written, ctl := ⟨some poll.thread,
-    .core ((core3 grow).resume written.core poll.core (.values [i32Flat EventCode.subtask.toNat])) poll.next,
+  let resumed := { cfg with store := delivered, core := written, ctl := ⟨some poll.thread,
+    .core ((core3 grow).resume written poll.core (.values [i32Flat EventCode.subtask.toNat])) poll.next,
     poll.segments⟩ :: poll.rest }
   let dispatch := specDispatch ready impl
   (ptr % 4 ≠ 0 → Steps profile ready dispatch initial (labels ++ [.trap .unalignedPointer]) trapped) ∧
-  (∀ size, ptr % 4 = 0 → (core3 grow).memSize? cfg.store.core poll.memory = some size →
+  (∀ size, ptr % 4 = 0 → (core3 grow).memSize? cfg.core poll.memory = some size →
     (ptr + 8 ≤ size → Steps profile ready dispatch initial (labels ++ List.replicate 6 .tau) resumed) ∧
     (size < ptr + 8 → Steps profile ready dispatch initial (labels ++ [.tau, .trap .outOfBounds]) trapped))
 
@@ -186,7 +191,7 @@ structure ParkedWait (cfg : Config (core3 grow) (HostState sig)) where
   segments : List (Seg (core3 grow) (HostState sig))
   rest : List (Activation (core3 grow) (HostState sig))
   focused : cfg.ctl = ⟨some thread, .core core next, segments⟩ :: rest
-  callout : (core3 grow).status cfg.store.core core =
+  callout : (core3 grow).status cfg.core core =
     .callout (.builtin (.waitableSetWait memory) task.inst) [slot, out]
   liveThread : ArenaField.threads.get? cfg.store thread = some active
   liveTask : ArenaField.tasks.get? cfg.store active.task = some task
@@ -302,17 +307,17 @@ def PollAdmission.retentionOutcomes {cfg : Config (core3 grow) (HostState sig)} 
   let reached := poll.beforeUnpack selection.reached
   let event := selection.reached.2
   let ptr := flatNat poll.out
-  let written := writeMemSt poll.memory (ptr + 4) (u32Bytes event.payload)
-    (writeMemSt poll.memory ptr (u32Bytes event.index) reached.store)
+  let written := writeCoreBytes poll.memory (ptr + 4) (u32Bytes event.payload)
+    (writeCoreBytes poll.memory ptr (u32Bytes event.index) reached.core)
   let resumed := { reached with
-    store := written
+    core := written
     ctl := ⟨some poll.thread,
-      .core ((core3 grow).resume written.core poll.core (.values [i32Flat event.code.toNat])) poll.next,
+      .core ((core3 grow).resume written poll.core (.values [i32Flat event.code.toNat])) poll.next,
       poll.segments⟩ :: poll.rest }
   let retaining := ParkedRetaining profile ready (specDispatch ready impl) saved target index cfg
   let leading := List.replicate 8 .tau ++ selection.labels
   (ptr % 4 ≠ 0 → retaining (leading ++ [.trap .unalignedPointer]) (StepDefs.trapCfg reached)) ∧
-    ∀ size, ptr % 4 = 0 → (core3 grow).memSize? reached.store.core poll.memory = some size →
+    ∀ size, ptr % 4 = 0 → (core3 grow).memSize? reached.core poll.memory = some size →
       (ptr + 8 ≤ size → retaining (leading ++ List.replicate 6 .tau) resumed) ∧
       (size < ptr + 8 → retaining (leading ++ [.tau, .trap .outOfBounds]) (StepDefs.trapCfg reached))
 
@@ -341,10 +346,10 @@ def WaitDelivery.labels (delivery : WaitDelivery wait reached profile subtask) :
 
 def WaitDelivery.resumed (delivery : WaitDelivery wait reached profile subtask) (index : Nat) : Config (core3 grow) (HostState sig) :=
   let ptr := flatNat wait.out
-  let written := writeMemSt wait.memory (ptr + 4) (u32Bytes SubtaskState.returned.toNat)
-    (writeMemSt wait.memory ptr (u32Bytes index) delivery.delivered)
-  { reached with store := written, ctl := ⟨some wait.thread,
-    .core ((core3 grow).resume written.core wait.core (.values [i32Flat EventCode.subtask.toNat])) wait.next,
+  let written := writeCoreBytes wait.memory (ptr + 4) (u32Bytes SubtaskState.returned.toNat)
+    (writeCoreBytes wait.memory ptr (u32Bytes index) reached.core)
+  { reached with store := delivery.delivered, core := written, ctl := ⟨some wait.thread,
+    .core ((core3 grow).resume written wait.core (.values [i32Flat EventCode.subtask.toNat])) wait.next,
     wait.segments⟩ :: reached.ctl.drop 1 }
 
 def WaitDelivery.outcomes (delivery : WaitDelivery wait reached profile subtask) (index : Nat)
@@ -356,7 +361,7 @@ def WaitDelivery.outcomes (delivery : WaitDelivery wait reached profile subtask)
   let trapped := { reached with store := StepDefs.lockdownSt delivery.delivered, ctl := [] }
   let dispatch := specDispatch ready impl
   (ptr % 4 ≠ 0 → Steps profile ready dispatch initial (labels ++ [.trap .unalignedPointer]) trapped) ∧
-  (∀ size, ptr % 4 = 0 → (core3 grow).memSize? delivery.delivered.core wait.memory = some size →
+  (∀ size, ptr % 4 = 0 → (core3 grow).memSize? reached.core wait.memory = some size →
     (ptr + 8 ≤ size → Steps profile ready dispatch initial (labels ++ List.replicate 6 .tau) (delivery.resumed index)) ∧
     (size < ptr + 8 → Steps profile ready dispatch initial (labels ++ [.tau, .trap .outOfBounds]) trapped))
 
@@ -375,7 +380,7 @@ structure ParkedCancel (cfg : Config (core3 grow) (HostState sig)) (subtask : Su
   segments : List (Seg (core3 grow) (HostState sig))
   rest : List (Activation (core3 grow) (HostState sig))
   focused : cfg.ctl = ⟨some thread, .core core next, segments⟩ :: rest
-  callout : (core3 grow).status cfg.store.core core =
+  callout : (core3 grow).status cfg.core core =
     .callout (.builtin (.subtaskCancel async_) task.inst) [slot]
   liveThread : ArenaField.threads.get? cfg.store thread = some active
   liveTask : ArenaField.tasks.get? cfg.store active.task = some task
@@ -397,7 +402,7 @@ def ParkedCancel.resumed {cfg : Config (core3 grow) (HostState sig)} {subtask : 
   let delivered := cancelDelivered cfg.store subtask
   let result := (subtaskCancelResult (some .returned))
   { cfg with store := delivered, ctl := ⟨some cancel.thread,
-    .core ((core3 grow).resume delivered.core cancel.core (.values [i32Flat result])) cancel.next,
+    .core ((core3 grow).resume cfg.core cancel.core (.values [i32Flat result])) cancel.next,
     cancel.segments⟩ :: cancel.rest }
 
 def ParkedCancel.result {grow : SingleThreaded.GrowOracle} {sig : Signature} (subtask : SubtaskId) (resolved : Bool) :
@@ -416,7 +421,7 @@ def ParkedCancel.finishReply {cfg : Config (core3 grow) (HostState sig)} {subtas
     (state : SubtaskState) (rest : List (Activation (core3 grow) (HostState sig))) : Config (core3 grow) (HostState sig) :=
   let store := cancelDelivered (reached.store.setSyncWaiterSt (.subtask subtask) none) subtask
   { reached with store, ctl := ⟨some cancel.thread,
-    .core ((core3 grow).resume store.core cancel.core (.values [i32Flat (subtaskCancelResult (some state))]))
+    .core ((core3 grow).resume reached.core cancel.core (.values [i32Flat (subtaskCancelResult (some state))]))
       cancel.next, cancel.segments⟩ :: rest }
 
 def ParkedCancel.afterCallback {cfg : Config (core3 grow) (HostState sig)} {subtask : SubtaskId}
@@ -480,7 +485,7 @@ def StartedCancel.resumed {cfg : Config (core3 grow) (HostState sig)} {subtask :
     {cancel : ParkedCancel cfg subtask} (request : StartedCancel cancel) : Config (core3 grow) (HostState sig) :=
   let store := request.settledStore
   { cfg with store := store, ctl := ⟨some cancel.thread,
-    .core ((core3 grow).resume store.core cancel.core (.values [i32Flat (subtaskCancelResult none)])) cancel.next,
+    .core ((core3 grow).resume cfg.core cancel.core (.values [i32Flat (subtaskCancelResult none)])) cancel.next,
     cancel.segments⟩ :: cancel.rest }
 
 /-- The reached callback return before K8 reads the subtask. -/

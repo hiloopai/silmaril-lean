@@ -106,10 +106,12 @@ private theorem memoryHistoryDemand {sig : Signature} {Value : Type}
 
 set_option maxHeartbeats 400000 in
 private theorem flatHistoryDemand {sig : Signature} {grow : SingleThreaded.GrowOracle}
-    {source : FlatSource sig} {store : CStore (core3 grow)} {left right : Stored.OwnedMemory.Claims.State sig}
+    {source : FlatSource sig} {store : CStore (core3 grow)}
+    {view : CoreEngine.CoreView (core3 grow) (CanonHost (core3 grow))} {left right : Stored.OwnedMemory.Claims.State sig}
     {args : List FlatValue}
-    (different : source.preflight ⟨store, left⟩ args ≠ source.preflight ⟨store, right⟩ args) :
-    LegacyFlatChildDemand source store left right args := by
+    (different : let core := Stored.Endpoints.Core.memorySnapshot view (some source.memory)
+      source.preflight ⟨store, left⟩ core args ≠ source.preflight ⟨store, right⟩ core args) :
+    LegacyFlatChildDemand source view left right args := by
   unfold FlatSource.preflight at different
   obtain ⟨⟨⟩, schema, different⟩ := different_after_bind different
   obtain ⟨observed, callout, different⟩ := different_after_bind different
@@ -124,7 +126,7 @@ private theorem flatHistoryDemand {sig : Signature} {grow : SingleThreaded.GrowO
   case true => exact False.elim (different (by simp only [types, ite_true]; rfl))
   simp only [types, Bool.false_eq_true, ↓reduceIte] at different
   refine ⟨observed, pointer, count, payload, schema, ?_, rfl, operands, types, ?_⟩
-  · cases h : checkedCallout source.name source.memory ⟨0, { mems := store.core.mems }, []⟩ source.width <;>
+  · cases h : checkedCallout source.name source.memory ⟨0, { mems := (Stored.Endpoints.Core.memorySnapshot view (some source.memory)).mems }, []⟩ source.width <;>
       simp only [h, Except.mapError] at callout <;> cases callout; rfl
   by_cases capacity : checkChildren sig source.tag left.accepted.length (flatNat pointer) (flatNat count) =
       checkChildren sig source.tag right.accepted.length (flatNat pointer) (flatNat count)
@@ -146,8 +148,9 @@ private theorem flatHistoryDemand {sig : Signature} {grow : SingleThreaded.GrowO
 theorem ofLoaderDifference {sig : Signature} {grow : SingleThreaded.GrowOracle} {bindings : List (Binding sig)}
     {name kind args inst loader} {left right : World grow sig}
     (source : LinkedCoreAcceptLoader bindings name kind args inst loader)
-    (stores : left.reference = right.reference) (different : loader left ≠ loader right) :
-    LinkedCoreAcceptHistoryDemand bindings name kind args left right inst loader := by
+    (stores : left.reference = right.reference) {view : CoreEngine.CoreView (core3 grow) (CanonHost (core3 grow))}
+    (different : loader left view ≠ loader right view) :
+    LinkedCoreAcceptHistoryDemand bindings name kind args left right view inst loader := by
   rcases left with ⟨leftStore, leftWriter⟩
   rcases right with ⟨rightStore, rightWriter⟩
   change leftStore = rightStore at stores
@@ -157,17 +160,19 @@ theorem ofLoaderDifference {sig : Signature} {grow : SingleThreaded.GrowOracle} 
     refine .memory contract memory linked rfl (memoryHistoryDemand ?_)
     intro agrees
     apply different
-    let call := Stored.Endpoints.Core.Scheduled.nodeCall contract leftStore args
+    let call := Stored.Endpoints.Core.Scheduled.nodeCall contract memory view args
     change Stored.OwnedMemory.Claims.Core.load contract memory ⟨leftStore, leftWriter⟩ call =
       Stored.OwnedMemory.Claims.Core.load contract memory ⟨leftStore, rightWriter⟩ call
     unfold Stored.OwnedMemory.Claims.Core.load Stored.OwnedMemory.Claims.Core.preflight
     dsimp only
     rw [agrees]
   | flat source linked =>
-    refine .flat source linked rfl (flatHistoryDemand ?_)
+    refine .flat source linked rfl (flatHistoryDemand (store := leftStore) ?_)
+    dsimp only
     intro agrees
     apply different
-    change source.load ⟨leftStore, leftWriter⟩ args = source.load ⟨leftStore, rightWriter⟩ args
+    let core := Stored.Endpoints.Core.memorySnapshot view (some source.memory)
+    change source.load ⟨leftStore, leftWriter⟩ core args = source.load ⟨leftStore, rightWriter⟩ core args
     unfold FlatSource.load
     rw [agrees]
 

@@ -11,7 +11,7 @@ open Silmaril.Languages.Starlark.Functions
 open Silmaril.Languages.Starlark.Lists (State)
 open Silmaril.Languages.Starlark.Modules
 
-private theorem eq_command_of_exec {program : Program} {host : Catalog} {s : State}
+theorem eq_command_of_exec {program : Program} {host : Catalog} {s : State}
     {command : Command} {out : Result Unit} (h : Executes program host s command out) :
     runCommand program host command s = out := by
   cases h with
@@ -20,7 +20,7 @@ private theorem eq_command_of_exec {program : Program} {host : Catalog} {s : Sta
     simp [runCommand, run, evaluated]
   | load => rfl
 
-private theorem command_run (program : Program) (host : Catalog) (command : Command) (s : State) :
+theorem command_run (program : Program) (host : Catalog) (command : Command) (s : State) :
     Executes program host s command (runCommand program host command s) := by
   cases command with
   | exec code => exact .exec ((exec_iff_denoteBody _ _ _ _ _).mpr rfl)

@@ -18,4 +18,11 @@ theorem compile_mapOp {V K : Type w} {F G : Type u}
     compile (g.mapOp f) = (compile g).mapOp f :=
   Silmaril.Proofs.SSA.LambdaRTL.CFG.CyclicVersion.compile_mapOp f g
 
+/-- Literal primitive relabelling also commutes with the empty-record
+versioner used for packet-local admission. -/
+theorem compilePacketLocal_mapOp {V K : Type w} {F G : Type u}
+    [DecidableEq V] [DecidableEq K] (f : F → G) (g : CFG V K F) :
+    compilePacketLocal (g.mapOp f) = (compilePacketLocal g).mapOp f :=
+  Silmaril.Proofs.SSA.LambdaRTL.CFG.CyclicVersion.compilePacketLocal_mapOp f g
+
 end Silmaril.SSA.LambdaRTL.CFG.Cyclic.Versioning

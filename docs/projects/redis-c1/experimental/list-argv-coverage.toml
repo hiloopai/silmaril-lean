@@ -1,0 +1,47 @@
+schema = 1
+status = "experimental"
+release = "8.12.0"
+server_commit = "215f2e33da9dfb2e0783cdd3a7acd29f8f6e9dd2"
+reference = "reference.json"
+inventory = "inventory.json"
+typed_family = "data-bindings-lists.toml"
+profile = "experimental/list-argv.md"
+upstream_refinement = "unproved"
+
+[model]
+defs = "Silmaril/Servers/Redis/ListArgv/Defs.lean"
+theorems = "Silmaril/Servers/Redis/ListArgv/Thms.lean"
+kernel_examples = "Silmaril/Servers/Redis/ListArgv/Checks.lean"
+framing = "Silmaril.Servers.Redis.Wire.readFrame"
+grammar = "Silmaril.Servers.Redis.ListArgv.Parses"
+decoder = "Silmaril.Servers.Redis.ListArgv.decode"
+driver = "Silmaril.Servers.Redis.ListArgv.driveFrame"
+handler = "Silmaril.Servers.Redis.Data.Lists.atomic"
+
+[empirical]
+kind = "sample probes with explicit expected observations"
+runtime_pin = "reference.json#runtime.image"
+runner = "tests/servers/redis-data/check_list_argv.py"
+command = "python3 -B tests/servers/redis-data/check_list_argv.py"
+list_max_listpack_size = [-2, 1]
+observations = ["RESP2 replies including error text", "logical type and byte contents of fixture keys", "total key count"]
+
+[forms]
+lpush = "LPUSH key element [element ...]"
+lpop = "LPOP key [count]"
+llen = "LLEN key"
+lindex = "LINDEX key index"
+lrange = "LRANGE key start stop"
+lset = "LSET key index element"
+linsert = "LINSERT key <BEFORE|AFTER> pivot element"
+lpos = "LPOS key element (RANK rank | COUNT matches | MAXLEN len)*"
+lrem = "LREM key count element"
+ltrim = "LTRIM key start stop"
+lpushx = "LPUSHX key element [element ...]"
+rpush = "RPUSH key element [element ...]"
+rpushx = "RPUSHX key element [element ...]"
+rpop = "RPOP key [count]"
+lmove = "LMOVE source destination <LEFT|RIGHT> <LEFT|RIGHT>"
+rpoplpush = "RPOPLPUSH source destination"
+lmpop = "LMPOP numkeys key [key ...] <LEFT|RIGHT> [COUNT count]"
+lmovem = "LMOVEM source destination <LEFT|RIGHT> <LEFT|RIGHT> [<COUNT|EXACTLY> count <OBO|BULK>]"

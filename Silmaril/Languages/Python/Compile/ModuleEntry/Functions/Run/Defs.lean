@@ -218,7 +218,7 @@ def embed : Core.Module.Value → Value
   | .none => .none
 
 def seed (globals : Core.Module.Globals) (heap : Heap := .empty) : Session :=
-  ⟨fun name => (globals.lookup name).map embed, heap, .empty⟩
+  ⟨fun name => (globals.lookup name).map embed, heap, .empty, .missing⟩
 
 inductive Completion where
   | normal
@@ -236,7 +236,8 @@ def tupleBinding (session : Session) : Option Core.Module.TupleDispatch.TypeBind
     | .none => .noneValue
     | .int _ | .bool _ | .float64 _ | .text _ | .tuple _ | .tupleObject _
     | .exceptionInstance _ | .dictionary _ | .dictionaryData _ | .stockObject _ => .nonCallable
-    | .exceptionClass _ | .function _ | .stockObjectClass | .stockTypeClass | .assertEqualHelper | .assertTrueHelper | .assertFalseHelper | .stockHasattr => .outsideProfile
+    | .linkedInstance _ => .nonCallable
+    | .exceptionClass _ | .function _ | .linkedClass _ | .stockObjectClass | .stockTypeClass | .assertEqualHelper | .assertTrueHelper | .assertFalseHelper | .stockHasattr => .outsideProfile
 
 def tupleLookup (session : Session) : TupleChain.Lookup :=
   ⟨fun _ => tupleBinding session, fun name => (session.globals name).map TupleChain.Compared.ofClosure⟩
@@ -311,7 +312,7 @@ def prepareNestedCall (session : Session) (destination : Core.Module.Functions.D
   let invoke := Body.call result (.read callee) (slots.map fun slot => .read (.local slot)) (.ret (.read result))
   let body := (slots.zip arguments).foldr (fun (slot, argument) next => argument.emit slot next) invoke
   let frame : Frame layout := ⟨fun _ => none, Fin.elim0, Fin.elim0⟩
-  ⟨session.globals, destination, .running session.heap frame (.store callee (.readGlobal name) body) [], session.lists⟩
+  ⟨session.globals, destination, .running session.heap frame (.store callee (.readGlobal name) body) [], session.lists, session.classBuilder⟩
 
 inductive State (scope : Scope) where
   | ready (session : Session) (instructions : List (Instruction scope))
@@ -340,7 +341,7 @@ def Completion.isPythonError : Completion → Bool
 def raiseValue : Value → ExceptionalTry.RaiseValue
   | .exceptionClass kind => .stockClass kind
   | .exceptionInstance value => .exceptionInstance value
-  | .function _ | .stockObjectClass | .stockTypeClass | .assertEqualHelper | .assertTrueHelper | .assertFalseHelper | .stockHasattr => .otherCallable
+  | .function _ | .linkedClass _ | .stockObjectClass | .stockTypeClass | .assertEqualHelper | .assertTrueHelper | .assertFalseHelper | .stockHasattr => .otherCallable
   | _ => .nonCallable
 
 def raiseText? : Value → Option Core.Text
@@ -438,7 +439,10 @@ def operandFailure : Core.Closure.Failure → Completion
   | .unsupportedStockComparisonOperands => .executorFault .unsupportedStockComparisonOperands
   | .unsupportedPreparedCall => .executorFault .unsupportedPreparedCall
   | .unsupportedHandlerFilter => .executorFault .unsupportedHandlerFilter
+  | .unsupportedStockAttributeStore => .executorFault .unsupportedStockAttributeStore
+  | .unsupportedAssertionMessage => .executorFault .unsupportedAssertionMessage
   | .unsupportedCallable => .executorFault .unsupportedCallable
+  | .unsupportedClass => .executorFault .unsupportedClass
 
 def bindTuple (session : Session) (name : String) (items : List Core.Closure.GlobalTupleItem)
     (trackClosed : Bool := false) : Except Completion Session :=

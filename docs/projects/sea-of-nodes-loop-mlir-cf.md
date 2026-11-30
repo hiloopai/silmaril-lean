@@ -148,15 +148,81 @@ for the two visits from dispatch to the next header and identifies the
 bank supplied by the selected column.
 [Execution laws](../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/TwoBackedges/MLIR/CF/Phi/Execution/Thms.lean)
 
+`rows.returns_iff_numbered input value` compares the Φ runner with the
+existing `TwoBackedges.Numbered.lower p` on the same original program.
+CF receives `encodeValues input`, and the numbered graph receives `input`
+in the RVSDG model induced by the same word operations. A finite CF block
+budget returns the singleton word `value` if and only if some finite θ
+bound returns that word. The proof uses both lowerings' finite-return laws
+for the same native run.
+[Finite-return bridge](../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/TwoBackedges/MLIR/CF/Phi/Numbered/Thms.lean)
+
 The fixture carries two predicate bits, an `i8` byte, and an `i16`
-halfword. Both runners return `19` and `33` along the two respective
-dispatch paths at six visits. Zero and five visits exhaust the budget.
+halfword. The Φ runner and emitted CF return `19` and `33` along the two
+dispatch paths at six visits. Zero and five visits exhaust their block
+budgets. The numbered graph returns the same words at θ bound one and
+exhausts bound zero on both inputs.
 Substituting the other feedback packet at the common header changes
 the return from `19` to `33` at the same continuation budget.
+
+### Partial denotation of the original loop
+
+`Program.denote m input` evaluates the typed preheader and applies the
+existing partial Elgot iteration to `Program.step`. Each iteration evaluates
+the header assignments, then either returns the selected register or dispatches
+to the selected feedback block and continues with its updated bank.
+`Program.mem_denote_iff_native` proves that a value belongs to this partial
+denotation exactly when the original five-block runner returns it at some
+finite budget from the same bank. The native runner spends one visit at
+entry, one at the returning header and three per taken backedge.
+[Iteration API](../../Silmaril/Semantics/Elgot/Thms.lean) ·
+[Native adequacy](../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/TwoBackedges/Denotation/Thms.lean)
+
+For the mixed-width word model, `mem_denote_iff_readRows` identifies the
+runner produced by reading the actual emitted Φ columns.
+`mem_denote_iff_numbered` carries the same word and input bank to the
+original numbered RVSDG. These are finite-return laws with independent CF
+and θ bounds.
+[Φ and RVSDG adequacy](../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/TwoBackedges/MLIR/CF/Phi/Denotation/Thms.lean)
+
+`Program.denote_eq_none_iff` characterizes undefined denotation by
+exhaustion at every native budget. Both terminating fixture inputs have
+defined denotations even though four native visits and five Φ visits exhaust
+their respective budgets. Replacing the feedback assignments by empty blocks
+makes each input bank recur unchanged with the continuation predicate true.
+An invariant of the typed transfer proves that these executions have
+undefined denotations.
+[Checked fixtures](../../Silmaril/Proofs/SSA/SeaOfNodes/Quads/Loop/Tail/TwoBackedges/MLIR/CF/Phi/Regression.lean)
+
+### Comparing finite returns with coloured Petri firing
+
+`rows.returns_iff_petri input word` compares the Φ runner with the coloured
+net of `TwoBackedges.Numbered.lower p`. A finite CF block budget returning
+`word` exists exactly when a finite sequence of firings from the original
+graph's initial marking completes with the singleton packet containing
+`word`. The CF runner receives `encodeValues input` and the net receives the
+same typed input bank in the model induced by the same word operations.
+[Finite-return laws](../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/TwoBackedges/MLIR/CF/Phi/Petri/Thms.lean) ·
+[Coloured firing semantics](rvsdg/semantics/rvsdg-nested-petri.md)
+
+`rows.returns_iff_linked_petri success input word` gives the same comparison
+with the actual graph returned by `EntryGuard.compile p facts`. The
+compilation-success premise identifies the linked graph for the same source
+program. The compiler's finite-return law handles both the specialized child
+and the original fallback, so the equivalence holds for every input bank.
+[Linked entry-guarded net](rice-loop-sccp-guarded-petri.md)
+
+On the mixed-width fixture, certified traces from the existing firing
+enumerator complete with `19` on true and `33` on false. The original net
+takes 12 firings on each tested trace. The linked net takes 15 on the
+specialized true route and 18 on the original false route. Both Φ runs
+return after six block visits.
 [Runnable regression](../../Silmaril/Proofs/SSA/SeaOfNodes/Quads/Loop/Tail/TwoBackedges/MLIR/CF/Phi/Regression.lean)
 
 ```sh
-lake build --wfail +Silmaril.Proofs.SSA.SeaOfNodes.Quads.Loop.Tail.TwoBackedges.MLIR.CF.Phi.Regression
+lake build --wfail \
+  +Silmaril.SSA.SeaOfNodes.Quads.Loop.Tail.TwoBackedges.MLIR.CF.Phi.Petri.Thms \
+  +Silmaril.Proofs.SSA.SeaOfNodes.Quads.Loop.Tail.TwoBackedges.MLIR.CF.Phi.Regression
 ```
 
 ## Signed i64 operations shared with RTL

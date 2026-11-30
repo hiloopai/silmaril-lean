@@ -115,3 +115,6 @@ The build prints the transitive axioms of the public theorems. The example check
 the singleton call at nonzero bias with a single readable input byte, using kernel
 decision for the bounded memory witness.
 [Example and axiom audit](../../Silmaril/Elf/Corpus/SqliteOneByteVarint/Checks.lean)
+
+The [GCC matrix replay](sqlite-varint-matrix-reuse.md) checks the one-byte path
+on a second pinned ELF with different addresses and a different call immediate.

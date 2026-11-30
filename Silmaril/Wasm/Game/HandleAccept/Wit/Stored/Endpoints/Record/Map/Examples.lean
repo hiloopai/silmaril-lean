@@ -45,9 +45,9 @@ private noncomputable def session (memory reenter : Bool) : P Mock.mock World (R
   return .unit
 
 private noncomputable def initial (memory reenter : Bool) : Machine.Config Mock.mock World where
-  store := { CStore.empty with
-    core := { mems := [⟨.i32, ⟨Array.replicate 64 0 ++ #[80, 0, 0, 0, 3, 0, 0, 0, 1, 0, 0, 0,
+  core := { mems := [⟨.i32, ⟨Array.replicate 64 0 ++ #[80, 0, 0, 0, 3, 0, 0, 0, 1, 0, 0, 0,
       0, 0, 0, 0, 107, 101, 121]⟩⟩] }
+  store := { CStore.empty with
     insts := [{}]
     tasks := [{ ft := ⟨[], none, false⟩, opts := {}, inst := ⟨0⟩, caller := ⟨0⟩ }]
     threads := [{ status := .running, task := ⟨0⟩ }] }
@@ -78,7 +78,7 @@ theorem map_session_sound (exec : Mock.mock.Exec) (memory reenter : Bool) :
 
 theorem map_entries_use_canonical_key_and_value_layout (exec : Mock.mock.Exec) (memory : Bool) :
     let result := run exec memory false
-    let bytes := (result.config.store.core.mems[0]?.map (·.bytes)).getD ByteArray.empty
+    let bytes := (result.config.core.mems[0]?.map (·.bytes)).getD ByteArray.empty
     (result.outcome, result.config.host.held, (bytes.extract 0 12).data, (bytes.extract 24 36).data,
       (bytes.extract 48 51).data, (bytes.extract 56 58).data) =
       (.resolved, [], (if memory then #[42, 0, 0, 0, 24, 0, 0, 0, 1, 0, 0, 0] else Array.replicate 12 0),
@@ -87,7 +87,7 @@ theorem map_entries_use_canonical_key_and_value_layout (exec : Mock.mock.Exec) (
 
 theorem reentrant_key_realloc_keeps_key_but_does_not_publish_map (exec : Mock.mock.Exec) :
     let result := run exec true true
-    let bytes := (result.config.store.core.mems[0]?.map (·.bytes)).getD ByteArray.empty
+    let bytes := (result.config.core.mems[0]?.map (·.bytes)).getD ByteArray.empty
     (result.outcome, result.config.host.held, (bytes.extract 0 12).data, (bytes.extract 24 36).data,
       (bytes.extract 48 51).data, (bytes.extract 56 58).data) =
       (.resolved, [], #[42, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],

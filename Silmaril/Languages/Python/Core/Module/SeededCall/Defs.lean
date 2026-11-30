@@ -68,6 +68,7 @@ inductive Builtin where
   | isinstance
   | str
   | hasattr
+  | buildClass
   deriving DecidableEq, Repr
 
 inductive Value where
@@ -84,6 +85,8 @@ inductive Value where
   | stockObjectClass
   | stockTypeClass
   | stockObject (identity : Core.Closure.CellId)
+  | linkedClass (value : Core.Closure.LinkedClass)
+  | linkedInstance (value : Core.Closure.LinkedInstance)
   | exceptionClass (kind : ExceptionClass)
   | exceptionInstance (value : Core.Closure.ExceptionInstance)
   | helper (descriptor : Helper)
@@ -97,7 +100,7 @@ def Value.scalar? : Value → Option Core.Module.Value
   | .none => some .none
   | .float64 _ | .text _ | .exceptionClass _ | .exceptionInstance _ | .helper _ | .builtin _ | .function _ | .listObject _
   | .returnedTuple _ | .tupleObject _ | .dictionary _ | .dictionaryData _
-  | .stockObjectClass | .stockTypeClass | .stockObject _ => Option.none
+  | .stockObjectClass | .stockTypeClass | .stockObject _ | .linkedClass _ | .linkedInstance _ => Option.none
 
 def Value.ofScalar : Core.Module.Value → Value
   | .int value => .int value
@@ -136,11 +139,11 @@ abbrev Result := Except Failure Value
 /-- Read both exact payloads from the reached heap. An invalid handle
 cannot supply a value for a checked helper call. -/
 def assertDictionaryEqual (heap : Core.Closure.Heap) (left right : Core.Module.Dictionary.Object) : Result :=
-  match heap.dictionaryEntries? left, heap.dictionaryEntries? right with
-  | some lhs, some rhs =>
-    if Core.Module.Dictionary.equalContents lhs rhs then .ok .none
-    else .error (.raised (.assertionError (.dictionaryPair lhs rhs)))
-  | _, _ => .error .unsupported
+  match heap.compareDictionaries left right with
+  | .ok () => .ok .none
+  | .error (.defined (.unequalDictionaries lhs rhs)) =>
+    .error (.raised (.assertionError (.dictionaryPair lhs rhs)))
+  | .error _ => .error .unsupported
 
 abbrev Bindings := List (String × Value)
 

@@ -39,8 +39,8 @@ private def store : Store (CanonHost E) :=
 -- The local state at the forwarded import, with the owner and host function installed.
 private noncomputable def runCfg : Config E Nat where
   host := 10
+  core := store
   store := {
-    core := store
     insts := [{}]
     funcs := [.host ty ⟨0⟩]
     tasks := [{ ft := ty, opts := {}, inst := ⟨0⟩, caller := ⟨0⟩ }]
@@ -48,7 +48,7 @@ private noncomputable def runCfg : Config E Nat where
   ctl := [⟨some ⟨0⟩, .core (ready.inst.initThread exportOp) (fun rs => .pure (.flat rs)), []⟩]
 
 private theorem at_callout :
-    (E).status runCfg.store.core (ready.inst.initThread exportOp) = .callout lower [Flat.i32 3] := by
+    (E).status runCfg.core (ready.inst.initThread exportOp) = .callout lower [Flat.i32 3] := by
   let thread := ready.inst.initThread exportOp
   have ha : hostArity? store 0 = some (lower, 1) := rfl
   have hd : decompose? store (thread.config store).code =

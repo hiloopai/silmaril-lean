@@ -1,0 +1,45 @@
+schema = 1
+status = "experimental"
+area = "scripts_functions"
+reference = "../reference.json"
+
+[profile]
+mode = "Standalone primary, one already selected database, ordinary EVAL and default script reply conversions"
+observations = ["Typed script exit and outer reply", "Reached ordinary handlers in order with their core replies", "Final logical store"]
+
+# Registry arities identify the pinned rows. The Lean forms are the valid EVAL
+# fragment and the narrower five-command core (plain SET and count-free LPOP).
+[registry_arities]
+eval = -3
+get = 2
+set = -3
+del = -2
+lpush = -3
+lpop = -2
+
+[source]
+"src/eval.c" = ["evalCommand", "evalGenericCommand"]
+"src/script.c" = ["scriptPrepareForRun", "scriptVerifyClusterState", "scriptCall"]
+"src/script_lua.c" = ["luaCreateArray", "luaCallFunction", "luaRedisGenericCommand", "luaRedisCallCommand", "luaRedisPCallCommand", "redisProtocolToLuaType_Int", "redisProtocolToLuaType_NullBulkString", "redisProtocolToLuaType_BulkString", "redisProtocolToLuaType_Status", "redisProtocolToLuaType_Error", "luaReplyToRedisReply"]
+"src/t_string.c" = ["getCommand", "setCommand"]
+"src/t_list.c" = ["lpushCommand", "lpopCommand"]
+"src/db.c" = ["delCommand"]
+
+[upstream_tests]
+"tests/unit/scripting.tcl" = [
+  "EVAL - Are the KEYS and ARGV arrays populated correctly?",
+  "EVAL - is Lua able to call Redis API?",
+  "EVAL - Is the Lua client using the currently selected DB?",
+  "EVAL - redis.call variant raises a Lua error on Redis cmd error (1)",
+  "EVAL - Redis integer -> Lua type conversion",
+  "EVAL - Redis bulk -> Lua type conversion",
+  "EVAL - Redis status reply -> Lua type conversion",
+  "EVAL - Redis error reply -> Lua type conversion",
+  "EVAL - Redis nil bulk reply -> Lua type conversion",
+]
+
+[evidence]
+defs = "Silmaril/Servers/Redis/Script/Defs.lean"
+theorems = "Silmaril/Servers/Redis/Script/Thms.lean"
+checks = "Silmaril/Servers/Redis/Script/Checks.lean"
+probe = "docs/projects/redis-c1/experimental/check_atomic_script.py"

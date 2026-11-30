@@ -62,10 +62,10 @@ noncomputable def session (finish : Finish) : P Mock.mock (State mixed) (Ret Moc
 noncomputable def initial (finish : Finish) : Machine.Config Mock.mock (State mixed) where
   store := { CStore.empty with
     insts := [{}]
-    core := { mems := [⟨.i32, ⟨#[1, 0, 0, 0, 1, 0, 0, 0, 3, 0, 0, 0]⟩⟩] }
     tasks := [{ ft := ⟨[], none, false⟩, opts := {}, inst := ⟨0⟩, caller := ⟨0⟩ }]
     threads := [{ status := .running, task := ⟨0⟩ }] }
   host := {}
+  core := { mems := [⟨.i32, ⟨#[1, 0, 0, 0, 1, 0, 0, 0, 3, 0, 0, 0]⟩⟩] }
   ctl := [Machine.Activation.ofProg (some ⟨0⟩) (session finish)]
 
 def noReady : HostReady (State mixed) := fun _ _ => false
@@ -106,7 +106,7 @@ theorem late_table_trap_spends_only_transferred_claim (exec : Mock.mock.Exec) :
 
 theorem validated_compound_writes_canonical_memory (exec : Mock.mock.Exec) :
     let result := run exec .memory
-    (result.outcome, result.config.host.held, result.config.store.core.mems[0]?.map (·.bytes.data)) =
+    (result.outcome, result.config.host.held, result.config.core.mems[0]?.map (·.bytes.data)) =
       (.resolved, [], some #[1, 0, 0, 0, 3, 0, 0, 0, 1, 0, 0, 0]) := by
   dsimp only
   kernel_rfl

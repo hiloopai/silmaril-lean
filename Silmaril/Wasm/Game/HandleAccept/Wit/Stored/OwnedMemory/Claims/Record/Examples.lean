@@ -95,8 +95,8 @@ private noncomputable def dispatch : Canon.Call Mock.mock → P Mock.mock World 
   | _ => internal "unexpected allocator call"
 
 private noncomputable def initial (program : P Mock.mock World (Ret Mock.mock)) : Machine.Config Mock.mock World where
+  core := { mems := [⟨.i32, ⟨Array.replicate 48 0 ++ #[1, 0, 0, 0, 2, 0, 0, 0]⟩⟩] }
   store := { CStore.empty with
-    core := { mems := [⟨.i32, ⟨Array.replicate 48 0 ++ #[1, 0, 0, 0, 2, 0, 0, 0]⟩⟩] }
     insts := [{}]
     resourceTypes := [{ impl := some ⟨0⟩ }]
     tasks := [{ ft := ⟨[], none, false⟩, opts := {}, inst := ⟨0⟩, caller := ⟨0⟩ }]
@@ -124,7 +124,7 @@ theorem correct_retry_lowers_distinct_equal_rep_owners_and_future (exec : Mock.m
 
 theorem reentry_preserves_allocator_effects_and_leaves_future_held (exec : Mock.mock.Exec) :
     let result := run exec allocating
-    let bytes := (result.config.store.core.mems[0]?.map (·.bytes)).getD ByteArray.empty
+    let bytes := (result.config.core.mems[0]?.map (·.bytes)).getD ByteArray.empty
     (result.outcome, result.config.host.accepted.length, result.config.host.held.map receiptId,
       result.config.host.endpoints, (bytes.extract 0 32).data, bytes[32]?) =
       (.resolved, 1, [], [⟨0⟩], Array.replicate 32 0, some 7) := by
@@ -133,7 +133,7 @@ theorem reentry_preserves_allocator_effects_and_leaves_future_held (exec : Mock.
 
 theorem late_trap_preserves_committed_owner_and_prefix (exec : Mock.mock.Exec) :
     let result := run exec lateTrap
-    let bytes := (result.config.store.core.mems[0]?.map (·.bytes)).getD ByteArray.empty
+    let bytes := (result.config.core.mems[0]?.map (·.bytes)).getD ByteArray.empty
     (result.labels.any (fun label => match label with | .trap .outOfBounds => true | _ => false),
       result.config.host.accepted.length, result.config.host.held.map receiptId,
       (result.config.store.inst? ⟨0⟩).bind (fun inst => inst.handles.get? 1), (bytes.extract 0 12).data) =
@@ -146,7 +146,7 @@ theorem failed_insertion_spends_owner_in_recursive_emitter (exec : Mock.mock.Exe
     let state := result.config.host
     let store := result.config.store
     let refused := match state.prepare resource ⟨0⟩ with | .error .unclaimed => true | _ => false
-    let bytes := (store.core.mems[0]?.map (·.bytes)).getD ByteArray.empty
+    let bytes := (result.config.core.mems[0]?.map (·.bytes)).getD ByteArray.empty
     (result.labels.any (fun label => match label with
       | .trap (.internal "dangling arena id") => true
       | _ => false), refused, state.accepted.length, state.held.map receiptId, state.endpoints,

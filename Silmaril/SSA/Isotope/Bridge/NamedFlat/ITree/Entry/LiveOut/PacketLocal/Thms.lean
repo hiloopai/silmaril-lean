@@ -8,9 +8,9 @@ public section
 namespace Silmaril.Isotope.Bridge.NamedFlat.Entry.LiveOut.PacketLocal
 
 open Silmaril.SSA.LambdaRTL (CFG)
-open LambdaSSA (Region)
+open LambdaSSA (FiniteCFG Region)
 open LambdaSSA.Semantics (Env extend)
-open LambdaSSA.Semantics.Interaction (region)
+open LambdaSSA.Semantics.Interaction (Primitive region)
 open LambdaSSA.Semantics.Interaction.Typed (AtomValues)
 open LambdaSSA.Semantics.Interaction.Typed.Ordered
 open Silmaril.Isotope.Semantics (encodeValue)
@@ -19,7 +19,21 @@ universe u v
 variable {κ V K : Type (u + 1)} [DecidableEq V] [DecidableEq K]
   {P : FlatInstitution.Signature.{u, v} κ} {I : Interface κ V K}
   {fields : K → List (V × Ty κ)} {source : CFG V K P.Instr}
-  [AtomValues κ] {Events : Type u → Type u}
+  {Events : Type u → Type u}
+
+/-- Number and pack the actual generated lexical runner's returns. Its
+full weak tree equals the original mutable run with the ordered live-out
+projection, at the store supplied by the input's version-zero bindings. -/
+theorem Admission.observe_versionedRaw {α : Type (u + 1)}
+    (instr : Primitive Events P.Instr α) (a : Admission P I fields source)
+    (input : V × Nat → Value α) :
+    (CFG.Cyclic.runSSA (treeModel instr) a.versioned.source input >>= fun out =>
+      pure (FiniteCFG.packedTreeOutput (treeExitNumber I.exits out))) =
+      LiveOut.observeRaw instr I.exits (fun k => (fields k).map Prod.fst) source
+        (fun r => input (r, 0)) :=
+  Proofs.SSA.Isotope.Bridge.NamedFlat.Entry.LiveOut.PacketLocal.observe_versioned_raw instr a input
+
+variable [AtomValues κ]
 
 local notation "A" => Region.packedInputType I.context.toList
 local notation "C" => AtomValues.carrier (κ := κ)

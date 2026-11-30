@@ -102,6 +102,9 @@ fi
 
 "$WASM_TOOLS" parse "$d/quad.wat" -o "$work/quad.core.wasm" && "$WASM_TOOLS" parse "$d/dbl.wat" -o "$work/dbl.core.wasm" \
   || { echo "wasm-tools parse failed"; exit 1; }
+for c in quad dbl; do
+  cmp -s "$work/$c.core.wasm" "$d/$c.core.wasm" && ok || bad "$c: the pinned Lean fixture differs from wasm-tools parse"
+done
 if "$J" new "$work/quad.core.wasm" --ref --wit "$d/quad.wit" --world quad -o "$work/quad.wasm" > "$work/quad.log" 2>&1; then
   ok
   grep -q "^ref: the bytes are the reference component SimpleI.toRef" "$work/quad.log" && ok || bad "quad: no ref: line"
@@ -111,6 +114,15 @@ else
 fi
 "$J" new "$work/dbl.core.wasm" --ref --wit "$d/dbl.wit" --world dbl -o "$work/dbl.wasm" > "$work/dbl.log" 2>&1 \
   && ok || bad "dbl: new --ref: $(tail -1 "$work/dbl.log")"
+for c in quad dbl; do
+  cmp -s "$work/$c.wasm" "$d/$c.ref.wasm" && ok || bad "$c: the pinned --ref output differs"
+done
+sed 's/-> bool/-> u32/' "$d/dbl.wit" > "$work/dbl-retyped.wit"
+if "$J" new "$work/dbl.core.wasm" --ref --wit "$work/dbl-retyped.wit" --world dbl -o "$work/dbl-retyped.wasm" > "$work/dbl-retyped.log" 2>&1; then
+  cmp -s "$work/dbl-retyped.wasm" "$d/dbl-retyped.ref.wasm" && ok || bad "dbl-retyped: the pinned --ref output differs"
+else
+  bad "dbl-retyped: new --ref: $(tail -1 "$work/dbl-retyped.log")"
+fi
 for c in quad dbl; do
   "$WASM_TOOLS" validate "$work/$c.wasm" && ok || bad "$c: wasm-tools validate"
   "$J" validate "$work/$c.wasm" | grep -q "^reference-valid: yes" && ok || bad "$c: not reference-valid"

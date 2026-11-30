@@ -80,20 +80,22 @@ def checkRequired (schema : Rows.Schema) (rows : Scan.Table schema (fun _ => Cel
 
 /-- Check the declared profile, row bound, and required cells before encoding.
 The output byte bound is checked after encoding. -/
-def encode (limits : Limits) (table : Rows.Table) : Except Error Csv.Bytes := do
+def encode (limits : Limits) (table : Rows.Table) (dialect : Csv.Utf8.Dialect := .csv) :
+    Except Error Csv.Bytes := do
   checkSchema table.schema
   if table.rows.length > limits.maxRows then throw (.rowLimit limits.maxRows)
   checkRequired table.schema table.rows
-  let wire ← (Utf8.encode (csvSchema table.schema) codecs table.rows).mapError Error.csv
+  let wire ← (Utf8.encode (csvSchema table.schema) codecs table.rows dialect).mapError Error.csv
   if wire.length > limits.maxBytes then throw (.byteLimit limits.maxBytes wire.length)
   return wire
 
 /-- Check the byte bound and exact declared schema before complete bounded
 typed UTF-8 decoding. Retain required/nullable flags for the returned rows. -/
-def decode (limits : Limits) (schema : Rows.Schema) (wire : Csv.Bytes) : Except Error Rows.Table := do
+def decode (limits : Limits) (schema : Rows.Schema) (wire : Csv.Bytes)
+    (dialect : Csv.Utf8.Dialect := .csv) : Except Error Rows.Table := do
   if wire.length > limits.maxBytes then throw (.byteLimit limits.maxBytes wire.length)
   checkSchema schema
-  let rows ← (Bounded.decode limits.maxRows (csvSchema schema) codecs wire).mapError fun
+  let rows ← (Bounded.decode limits.maxRows (csvSchema schema) codecs wire dialect).mapError fun
     | .csv cause => Error.csv cause
     | .rowLimit => Error.rowLimit limits.maxRows
   checkRequired schema rows

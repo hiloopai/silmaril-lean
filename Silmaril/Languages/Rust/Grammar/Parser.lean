@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Languages.Rust.Grammar.Rules
 public import Silmaril.Languages.Rust.Token.Defs
+public import Silmaril.Languages.Rust.Syntax.AssociatedFunction.Defs
 
 /-! # Recursive descent over grouped Rust tokens -/
 
@@ -68,14 +69,17 @@ private def equals (c : Cursor) : Option (Span × Cursor) :=
 private def methodDot (c : Cursor) : Option (Span × Cursor) :=
   if (jointPair '.' '.' c).isSome then none else punct '.' c
 
-private def group (delim : Delimiter) (c : Cursor) : Option (Span × Cursor × Cursor) :=
+private def groupTokens (delim : Delimiter) (c : Cursor) : Option (Span × Span × Cursor × Cursor) :=
   match c.trees with
   | .group found openSpan closeSpan children :: rest =>
     if found == delim then
-      some (⟨openSpan.startByte, closeSpan.endByte⟩, ⟨children, closeSpan.startByte⟩,
-        { c with trees := rest })
+      some (openSpan, closeSpan, ⟨children, closeSpan.startByte⟩, { c with trees := rest })
     else none
   | _ => none
+
+private def group (delim : Delimiter) (c : Cursor) : Option (Span × Cursor × Cursor) :=
+  (groupTokens delim c).map fun (openSpan, closeSpan, inside, rest) =>
+    (⟨openSpan.startByte, closeSpan.endByte⟩, inside, rest)
 
 private def identifier (c : Cursor) : Except Diagnostic (Parsed Ident) :=
   match c.trees with
@@ -358,21 +362,29 @@ public def fnTypeParams (fuel eofByte : Nat) (trees : List TokenTree) :
   distinctNames typeParams
   return (typeParams, rest.trees)
 
-private def parseFunction (fuel : Nat) (c : Cursor) : Except Diagnostic (Parsed FnItem) := do
+private def parseFnHeader (fuel : Nat) (allowTypeParams : Bool) (c : Cursor) :
+    Except Diagnostic (Parsed (AssociatedFnHeader × List Ident)) := do
   let (start, rest) ← require (word "fn" c) c "fn"
   let (name, rest) ← identifier rest
-  let (typeParams, trees) ← fnTypeParams fuel rest.eofByte rest.trees
+  let (typeParams, trees) ←
+    if allowTypeParams then fnTypeParams fuel rest.eofByte rest.trees
+    else pure ([], rest.trees)
   let rest := { rest with trees }
-  let (_, inside, rest) ← require (group .paren rest) rest "parameter group"
+  let (openParen, closeParen, inside, rest) ← require (groupTokens .paren rest) rest "parameter group"
   let params ← groupList (parseParam fuel) fuel inside
   distinctNames (params.map (·.binder.name))
-  let (returnTy, rest) ←
+  let (returnType, rest) ←
     if (punct '-' rest).isSome then do
-      let (_, afterArrow) ← require (jointPair '-' '>' rest) rest "->"
-      (parseTy fuel afterArrow).map fun (ty, rest) => (some ty, rest)
+      let (arrowSpan, afterArrow) ← require (jointPair '-' '>' rest) rest "->"
+      (parseTy fuel afterArrow).map fun (ty, rest) => (some (arrowSpan, ty), rest)
     else pure (none, rest)
+  return ((⟨start, name, openParen, closeParen, params, returnType⟩, typeParams), rest)
+
+private def parseFunction (fuel : Nat) (c : Cursor) : Except Diagnostic (Parsed FnItem) := do
+  let ((header, typeParams), rest) ← parseFnHeader fuel true c
   let (body, rest) ← parseBlock fuel rest
-  return (⟨⟨start.startByte, body.span.endByte⟩, name, typeParams, params, returnTy, body⟩, rest)
+  return (⟨⟨header.keywordSpan.startByte, body.span.endByte⟩, header.name, typeParams,
+    header.params, header.returnType.map Prod.snd, body⟩, rest)
 
 private def parseItems : Nat → Cursor → Except Diagnostic (List FnItem)
   | 0, c => .error (exhausted c)
@@ -396,6 +408,35 @@ public def functionPrefix (eofByte : Nat) (trees : List TokenTree) :
     Except Diagnostic (FnItem × List TokenTree) := do
   let (item, rest) ← parseFunction (budget eofByte) ⟨trees, eofByte⟩
   return (item, rest.trees)
+
+/-- Parse one nongeneric associated function after decoration. Only a trait
+declaration may pass `allowDeclaration := true` to admit a semicolon body. -/
+public def associatedFunctionPrefix (eofByte : Nat) (allowDeclaration : Bool)
+    (trees : List TokenTree) : Except Diagnostic (AssociatedFn × List TokenTree) := do
+  let fuel := budget eofByte
+  let ((header, _), rest) ← parseFnHeader fuel false ⟨trees, eofByte⟩
+  let start := header.keywordSpan.startByte
+  match rest.trees with
+  | .group .brace openBrace closeBrace _ :: _ =>
+    let (block, rest) ← parseBlock fuel rest
+    return (⟨⟨start, closeBrace.endByte⟩, header, .definition openBrace closeBrace block⟩, rest.trees)
+  | .leaf semiSpan (.punct ';' _) :: suffix =>
+    if allowDeclaration then
+      return (⟨⟨start, semiSpan.endByte⟩, header, .declaration semiSpan⟩, suffix)
+    throw (expected rest "brace group")
+  | _ => throw (expected rest (if allowDeclaration then "brace group or ;" else "brace group"))
+
+/-- Use the existing identifier grammar at the front of a sibling list. -/
+public def identPrefix (eofByte : Nat) (trees : List TokenTree) :
+    Except Diagnostic (Ident × List TokenTree) := do
+  let (name, rest) ← identifier ⟨trees, eofByte⟩
+  return (name, rest.trees)
+
+/-- Use the existing type grammar with the source-sized budget. -/
+public def typePrefix (eofByte : Nat) (trees : List TokenTree) :
+    Except Diagnostic (Ty × List TokenTree) := do
+  let (ty, rest) ← parseTy (budget eofByte) ⟨trees, eofByte⟩
+  return (ty, rest.trees)
 
 /-- Implementation of the complete-file entry point. -/
 public def file (eofByte : Nat) (trees : List TokenTree) : Except Diagnostic File := do

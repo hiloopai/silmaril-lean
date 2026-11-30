@@ -73,6 +73,11 @@ def Normal.region {k : Nat} : {n : Nat} → Normal k n → Region signature.Inst
   | _, .ret out i => .br out.val (.var i.val)
   | _, .ask label i l r => .case (request label (.read i)) l.region r.region
 
+/-- The branch labels at the leaves, in left-to-right order. -/
+def Normal.exitOrder {k : Nat} : {n : Nat} → Normal k n → List (Fin k)
+  | _, .ret out _ => [out]
+  | _, .ask _ _ l r => l.exitOrder ++ r.exitOrder
+
 /-- Each continuation receives both the retained-slot map and the actual
 slot returned on that path. Only a request extends the physical context. -/
 def Normal.bind {k : Nat} : {n : Nat} → Normal 1 n →

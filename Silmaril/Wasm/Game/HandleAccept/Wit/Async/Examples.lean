@@ -112,15 +112,14 @@ noncomputable def byteStreamSession : P Mock.mock Unit (Ret Mock.mock) := do
 
 noncomputable def byteStreamInitial : Machine.Config Mock.mock Unit :=
   let init := initial byteStreamSession
-  { init with store := { init.store with
-      core := { mems := [⟨.i32, ⟨#[41, 97, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]⟩⟩] } } }
+  { init with core := { mems := [⟨.i32, ⟨#[41, 97, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]⟩⟩] } }
 
 noncomputable def byteStreamRun (X : Mock.mock.Exec) :=
   Machine.run noHostReady noForeignCalls X Machine.Oracle.first 256 byteStreamInitial
 
 theorem byte_stream_copies_values_and_delivers_write_event (X : Mock.mock.Exec) :
     let result := byteStreamRun X
-    let mem := result.config.store.core.mems.head?.map (·.bytes.data)
+    let mem := result.config.core.mems.head?.map (·.bytes.data)
     (result.outcome, mem) = (.resolved, some (#[41, 97, 41, 97] ++
       (u32Bytes 2).data ++ (u32Bytes (packStreamCopyResult .completed 2)).data)) := by
   dsimp only

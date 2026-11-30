@@ -1,5 +1,6 @@
 """Compare Lean's supplied Hive manifest with genuine PyArrow directory files."""
 
+from argparse import ArgumentParser
 from hashlib import sha256
 from importlib.metadata import version
 import json
@@ -76,7 +77,7 @@ def cell(value):
     return "text:" + value if isinstance(value, str) else str(value)
 
 
-def observe(root, order, partition_cells, positions, *, broken=None):
+def observe(root, order, partition_cells, positions, *, broken=None, rejected=()):
     fields = [OUTPUT[i] for i in positions]
     lines = ["schema|" + "|".join(map(field_label, fields))]
     for path in order:
@@ -93,6 +94,8 @@ def observe(root, order, partition_cells, positions, *, broken=None):
                     values = (native.cast(pa.int64()) if pa.types.is_timestamp(field.type) else native).to_pylist()
                 assert len(values) == rows
                 columns.append(",".join(map(cell, values)))
+            if path in rejected:
+                rows, columns = 0, [""] * len(fields)
             lines.append("|".join([str(rows), *columns]))
         if path == broken:
             try:
@@ -105,7 +108,7 @@ def observe(root, order, partition_cells, positions, *, broken=None):
     return "\n".join(lines)
 
 
-def main():
+def main(comparator=None):
     assert platform.python_implementation() == "CPython" and platform.python_version() == "3.13.5"
     assert pa.__version__ == "26.0.1" and version("thrift") == "0.25.0"
     clean, bad, ordered, offset = fixture_inputs()
@@ -123,6 +126,8 @@ def main():
         assert good_cells[ordered[2]] == {"rank": 0}
         (out / "manifest.txt").write_text("\n".join(ordered), encoding="utf-8")
         full = list(range(len(OUTPUT)))
+        projected = [5, 3, 6, 0, 4, 2, 5]
+        rejected = ordered[1]
         observations = {
             "wide": observe(good_root, ordered, good_cells, full),
             "reordered": observe(good_root, ordered, good_cells, [5, 3, 6, 0, 5]),
@@ -131,13 +136,23 @@ def main():
             "late": observe(bad_root, ordered, bad_cells, full, broken=ordered[1]),
             "late_projected": observe(bad_root, ordered, bad_cells, [5, 6, 2], broken=ordered[1]),
             "late_narrow": observe(bad_root, ordered, bad_cells, [0, 1, 2, 4, 5, 6]),
+            "prepared_clean": observe(good_root, [path for path in ordered if path != rejected],
+                                      good_cells, projected),
+            "prepared_unknown": observe(good_root, ordered, good_cells, projected, rejected=[rejected]),
+            "prepared_null": observe(good_root, ordered, good_cells, projected,
+                                     rejected=[path for path in ordered if good_cells[path].get("region") is None]),
+            "prepared_late": observe(bad_root, ordered, bad_cells, projected,
+                                     broken=rejected, rejected=[rejected]),
         }
         for name, value in observations.items():
             (out / f"{name}.txt").write_text(value, encoding="utf-8")
-        subprocess.run([os.environ.get("LAKE", "lake"), "env", "lean", "-DautoImplicit=false",
-                        "-DwarningAsError=true", "--run", str(HERE / "Compare.lean"), str(out), str(offset)],
-                       cwd=ROOT, check=True)
+        command = [str(comparator.resolve())] if comparator else [
+            os.environ.get("LAKE", "lake"), "env", "lean", "-DautoImplicit=false",
+            "-DwarningAsError=true", "--run", str(HERE / "Compare.lean")]
+        subprocess.run([*command, str(out), str(offset)], cwd=ROOT, check=True)
 
 
 if __name__ == "__main__":
-    main()
+    parser = ArgumentParser(description=__doc__)
+    parser.add_argument("--comparator", type=Path, help="run a compiled Lean comparator")
+    main(parser.parse_args().comparator)

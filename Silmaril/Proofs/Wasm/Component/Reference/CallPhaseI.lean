@@ -58,7 +58,7 @@ theorem result_of_resolvesA {m₁ m' : Machine.Config (E3 P) σ} {rs : List Silm
     (hs : Steps prof (answerHostS P g).hr (DA P g) m₁ tr m')
     (hev : ∀ ev, Label.host ev ∈ tr → CallHostEvent ⟨0⟩ ev)
     (ho : out.Holds (answerHostS P g).hr ⟨0⟩ m') :
-    out = .resolved (some rs) ∧ m'.store.core = m₁.store.core ∧ m'.host = m₁.host := by
+    out = .resolved (some rs) ∧ m'.core = m₁.core ∧ m'.host = m₁.host := by
   obtain ⟨tr₃, mE, hlr, hctl, hlock, hres, hcore, hhost, htick⟩ := hR
   rcases hlr.inv hs with hl | ⟨tr₄, e, r⟩
   · exact absurd ho (hl.not_holds _ _)

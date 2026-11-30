@@ -68,9 +68,9 @@ noncomputable def writer : P Mock.mock (State signature) (Ret Mock.mock) := do
   pure .unit
 
 noncomputable def initial : Machine.Config Mock.mock (State signature) where
-  store := { CStore.empty with
-    core := { mems := [⟨.i32, ⟨#[0x34, 0x12, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0]⟩⟩,
+  core := { mems := [⟨.i32, ⟨#[0x34, 0x12, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0]⟩⟩,
       ⟨.i32, ⟨#[0, 0, 0, 0]⟩⟩] }
+  store := { CStore.empty with
     insts := [{}, {}]
     tasks := [{ ft := ⟨[], none, false⟩, opts := {}, inst := ⟨0⟩, caller := ⟨0⟩ },
       { ft := ⟨[], none, false⟩, opts := {}, inst := ⟨1⟩, caller := ⟨1⟩ }]
@@ -94,7 +94,7 @@ theorem session_sound (exec : Mock.mock.Exec) :
 theorem future_handoff_cancel_retry_and_copy (exec : Mock.mock.Exec) :
     let result := run exec
     (result.outcome, result.config.host.accepted.map rootIds, result.config.host.held,
-      result.config.store.core.mems.map (·.bytes.data),
+      result.config.core.mems.map (·.bytes.data),
       result.config.store.insts.map (fun inst => [1, 2].map inst.handles.get?)) =
       (.resolved, [[⟨0⟩]], [], [#[0x34, 0x12, 1, 1] ++ (u32Bytes 2).data ++
         (u32Bytes (futureCopyPayload .completed)).data, #[0x34, 0x12, 1, 1]],

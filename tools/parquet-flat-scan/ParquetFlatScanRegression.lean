@@ -1,6 +1,8 @@
 module
 
 import Silmaril.Formats.Parquet.FlatScan.Scalar.Defs
+import Silmaril.Formats.Parquet.Snapshot.FlatInt32.Pruning.Validation.Defs
+import Silmaril.Formats.Hive.Manifest.ParquetSnapshot.FlatInt32.Query.Prepared.Regression
 import Silmaril.Data.IncludeBytes
 import Batteries.Data.Except
 
@@ -117,9 +119,113 @@ private def pageNegatives : IO Unit := do
   expectError "non-PLAIN data page" (run [0x15, 0, 0x15, 0, 0x15, 0, 0x2c,
     0x15, 2, 0x15, 10, 0x15, 6, 0x15, 6, 0, 0]) .unsupportedPageEncoding
 
+namespace SourceValidation
+
+open Silmaril.Relational Silmaril.Formats Silmaril.Formats.Arrow Silmaril.Formats.Parquet
+open Snapshot.FlatInt32 Snapshot.FlatInt32.Pruning Snapshot.FlatInt32.Pruning.Validation
+
+private def schema : Scan.Schema String Unit :=
+  ⟨2, fun i => (if i.val = 0 then "payload" else "number", ())⟩
+
+private def number : Fin schema.width := ⟨1, by decide⟩
+private def payload : Fin schema.width := ⟨0, by decide⟩
+
+private def onlyPayload (s : Scan.Schema String Unit) : Scan.Projection s :=
+  if h : 0 < s.width then Scan.Projection.ofArray #[⟨0, h⟩] else Scan.Projection.id s
+
+private def replace (bytes : Bytes) (offset : Nat) (byte : UInt8) : Bytes :=
+  (Footer.fileBytes bytes 0 offset).append
+    ((Bytes.ofList [byte]).append (Footer.fileBytes bytes (offset + 1) bytes.length))
+
+private def expectEqual {α : Type} [DecidableEq α] [Repr α] (label : String)
+    (result expected : α) : IO Unit :=
+  unless result = expected do
+    throw (IO.userError s!"{label}: got {repr result}, expected {repr expected}")
+
+private def expectError {α : Type} (label : String) (result : Except Validation.Error α)
+    (expected : Validation.Error) : IO Unit :=
+  expectEqual label (result.map fun _ => ()) (.error expected)
+
+private structure Observed where
+  batches : List Nat
+  names : List String
+  rows : List (List (Option Int32))
+  termination : Events.Termination ReadError
+  deriving DecidableEq
+
+private def expectObservation (label : String) (result expected : Observed) : IO Unit :=
+  assertThat label (decide (result = expected))
+
+private def observe (events : Events.EventStream String Cell ReadError) : IO Observed :=
+  success "open query" <| events.map fun ⟨s, trace⟩ =>
+    ⟨trace.batches.map (·.rowCount), List.ofFn (fun i => (s.kind i).1),
+      trace.rows.map List.ofFn, trace.termination⟩
+
+private def payloadRows (values : List Int32) : List (List (Option Int32)) :=
+  values.map fun value => [some value]
+
+private def readErrorAt (index : Nat) : ReadError :=
+  .decode index (.profile (.page (.header (.missingField 1))))
+
+private def fixture : Bytes :=
+  ⟨include_bytes "../../data/parquet-int32-row-group-pruning/nullable.parquet"⟩
+
+private def checkSourceValidation : IO Unit := do
+  let checked ← success "validate truthful bounds at admission caps"
+    (validate {maxSnapshotBytes := fixture.length, maxGroups := 4} schema fixture number)
+  let queries : List (String × Comparison × Int32 × List Nat × List Int32) :=
+    [("lt", .lt, 0, [2, 0, 2], [11, 13, 31, 31]),
+     ("eq", .eq, -8, [1, 0], [11]),
+     ("gt", .gt, 0, [3, 0], [100, 101, 102])]
+  for (label, comparison, literal, batches, values) in queries do
+    let observed ← observe (checked.scan comparison literal onlyPayload)
+    expectObservation label observed ⟨batches, ["payload"], payloadRows values, .eos⟩
+    let output := String.intercalate "," ((observed.rows.filterMap fun row => row.head?.join).map toString)
+    IO.println s!"source-validation\t{label}\t{output}"
+  let zero ← observe (checked.scan .lt 0 fun _ => Scan.Projection.ofArray #[])
+  expectObservation "zero-column projection" zero ⟨[2, 0, 2], [], [[], [], [], []], .eos⟩
+
+  -- The first number bound is [7, 11]. All mutations leave the data pages intact.
+  let badLower := replace fixture 666 8
+  let badUpper := replace fixture 660 10
+  expectError "misleading minimum" (validate {} schema badLower number) (.boundsViolation 0 ⟨8, 11⟩)
+  expectError "misleading maximum" (validate {} schema badUpper number) (.boundsViolation 0 ⟨7, 10⟩)
+  let other ← success "only the selected leaf's claims are checked" (validate {} schema badLower payload)
+  expectObservation "selected payload" (← observe (other.scan .gt 99 onlyPayload))
+    ⟨[3], ["payload"], payloadRows [100, 101, 102], .eos⟩
+  let loose := replace (replace fixture 666 6) 660 12
+  let checkedLoose ← success "loose but containing bounds" (validate {} schema loose number)
+  expectObservation "loose bounds still prune" (← observe (checkedLoose.scan .lt 0 onlyPayload))
+    ⟨[2, 0, 2], ["payload"], payloadRows [11, 13, 31, 31], .eos⟩
+
+  let inexact := replace fixture 670 0x12
+  let fallback ← success "inexact bounds" (validate {} schema inexact number)
+  expectObservation "keep an inexact group" (← observe (fallback.scan .lt 0 onlyPayload))
+    ⟨[0, 2, 0, 2], ["payload"], payloadRows [11, 13, 31, 31], .eos⟩
+  expectError "damage in an otherwise skippable group's other column"
+    (validate {} schema (replace fixture 4 0) number) (.reader (readErrorAt 0))
+  expectError "check a later skippable candidate"
+    (validate {} schema (replace fixture 352 0) number) (.reader (readErrorAt 3))
+  let allNullDamaged := replace fixture 260 0
+  let keepDamaged ← success "missing bounds keep a damaged group" (validate {} schema allNullDamaged number)
+  expectObservation "first retained failure includes the original ordinal and prefix"
+    (← observe (keepDamaged.scan .lt 0 onlyPayload))
+    ⟨[2], ["payload"], payloadRows [11, 13], .readError (readErrorAt 2)⟩
+
+  expectError "snapshot byte admission cap"
+    (validate {maxSnapshotBytes := fixture.length - 1} schema fixture number)
+    (.snapshotByteLimit (fixture.length - 1) fixture.length)
+  expectError "group admission cap" (validate {maxGroups := 3} schema fixture number) (.groupLimit 3 4)
+  expectError "same limits apply to the validation decoder"
+    (validate {reader.groups.maxRows := 2} schema fixture number) (.reader (.decode 0 (.profile .rowLimit)))
+
+end SourceValidation
+
 public def main : IO Unit := do
   checkFile v1 v1Windows
   checkFile v2 v2Windows
   metadataNegatives
   pageNegatives
+  SourceValidation.checkSourceValidation
+  Silmaril.Formats.Hive.Manifest.FlatInt32Query.Prepared.runRegression
   IO.println "Parquet flat scan: 24 PyArrow page windows, scalar-adapter rows, and rejection checks passed"

@@ -15,7 +15,7 @@ open Stored.Endpoints.RecordLower (Field)
 /-- The effects needed to lower a canonical handle. In particular neither
 the canonical handle table operations nor the slot write calls the host. -/
 def LocalStoreOp {E : CoreEngine} {Host : Type} : Op E Host → Prop
-  | .get | .modify _ | .currentThread | .trap _ => True
+  | .get | .modify _ | .readCore | .memWrite .. | .currentThread | .trap _ => True
   | _ => False
 
 def CanonicalHandle : Field → Prop
@@ -32,10 +32,11 @@ def LocalLeafLabels {E : CoreEngine} {Host Result : Type} (outcome : Except Trap
 /-- Keep the actual reached store even on a trap. Only a successful local
 operation enters the sequence's next continuation. -/
 def localLeafEnd {E : CoreEngine} {Host Result : Type} (start : Config E Host) (host : Host) (store : CStore E)
+    (core : E.Store (CanonHost E))
     (thread : Option ThreadId) (frames : List (Seg E Host)) (rest : List (Activation E Host))
     (finish : Result → P E Host (Ret E)) : Except TrapReason Result → Config E Host
-  | .ok value => { start with store, host, ctl := ⟨thread, .prog (finish value), frames⟩ :: rest }
-  | .error _ => StepDefs.trapCfg { start with store, host }
+  | .ok value => { start with store, core, host, ctl := ⟨thread, .prog (finish value), frames⟩ :: rest }
+  | .error _ => StepDefs.trapCfg { start with store, core, host }
 
 def localOccurrenceEnd {Result : Type} (result : Except TrapReason Result)
     (mark : Option ReturnFrame.Occurrence.Location) : Option ReturnFrame.Occurrence.Location :=
@@ -48,9 +49,10 @@ and hosts. Each reached store agrees; no body step changes either host. -/
 inductive PairedLeafSteps {E : CoreEngine} {Host : Type} (profile : ProfileKind) (ready : HostReady Host)
     (dispatch reference : Call E → P E Host (Ret E)) :
     Config E Host → Config E Host → List (Label E Host) → Config E Host → Config E Host → Prop where
-  | done {left right} (store : left.store = right.store) : PairedLeafSteps profile ready dispatch reference left right [] left right
+  | done {left right} (store : (left.store, left.core) = (right.store, right.core)) :
+      PairedLeafSteps profile ready dispatch reference left right [] left right
   | step {left right middle peer after canonical label labels}
-      (store : left.store = right.store)
+      (store : (left.store, left.core) = (right.store, right.core))
       (checked : Step profile ready dispatch left label middle) (raw : Step profile ready reference right label peer)
       (checkHost : middle.host = left.host) (rawHost : peer.host = right.host)
       (checkedEdit : ReturnFrame.Occurrence.transitionEdit left label =

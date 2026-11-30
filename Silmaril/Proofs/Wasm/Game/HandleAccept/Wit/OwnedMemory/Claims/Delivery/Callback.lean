@@ -186,7 +186,7 @@ private theorem callbackReturnBody (wait : CallbackWait grow sig) (values : List
 theorem callbackReturned (wait : CallbackWait grow sig) {core : (core3 grow).Thread (CanonHost (core3 grow))}
     {values : List FlatValue}
     (focused : reached.ctl = ⟨some wait.thread, .core core wait.afterCore, wait.segments⟩ :: rest)
-    (result : (core3 grow).status reached.store.core core = .returned (.values values)) :
+    (result : (core3 grow).status reached.core core = .returned (.values values)) :
     match callbackReturn values with
     | .ok next => Steps profile ready (specDispatch ready impl) reached [.tau, .tau] (wait.nextIteration reached next rest)
     | .error reason => Steps profile ready (specDispatch ready impl) reached [.tau, .trap reason] (StepDefs.trapCfg reached) := by
@@ -219,7 +219,7 @@ theorem callbackExitUnresolved (wait : CallbackWait grow sig) {index : Nat} {liv
 
 theorem callbackNextWait (wait : CallbackWait grow sig) {core : (core3 grow).Thread (CanonHost (core3 grow))}
     {values : List FlatValue} (focused : reached.ctl = ⟨some wait.thread, .core core wait.afterCore, wait.segments⟩ :: rest)
-    (result : (core3 grow).status reached.store.core core = .returned (.values values))
+    (result : (core3 grow).status reached.core core = .returned (.values values))
     {kind : CallbackWaitKind} {index : Nat} (decoded : callbackReturn values = .ok (kind.code, index))
     {liveTask : Task (core3 grow)} (live : reached.store.task? wait.taskId = some liveTask)
     (noCancel : liveTask.state ≠ .pendingCancel) (selected : (wait.followingWait liveTask kind).selected reached index) :
@@ -239,7 +239,7 @@ theorem callbackNextWait (wait : CallbackWait grow sig) {core : (core3 grow).Thr
 
 theorem callbackReparks (wait : CallbackWait grow sig) {core : (core3 grow).Thread (CanonHost (core3 grow))}
     {values : List FlatValue} (focused : reached.ctl = ⟨some wait.thread, .core core wait.afterCore, wait.segments⟩ :: rest)
-    (result : (core3 grow).status reached.store.core core = .returned (.values values))
+    (result : (core3 grow).status reached.core core = .returned (.values values))
     {kind : CallbackWaitKind} {index : Nat} (decoded : callbackReturn values = .ok (kind.code, index))
     {liveTask : Task (core3 grow)} (live : reached.store.task? wait.taskId = some liveTask)
     (noCancel : liveTask.state ≠ .pendingCancel) (selected : (wait.followingWait liveTask kind).selected reached index) :

@@ -339,7 +339,9 @@ The obligations, in the order a proof meets them:
    clients.
 8. **Specification.** RESP over TCP as an interface of the server institution, with the key-value
    commands linearizable against a sequential map (`Servers.State` already has key-value state models
-   and Herlihy–Wing linearizability). Persistence, replication and modules are out of scope at first.
+   and Herlihy–Wing linearizability). The [Redis command model](redis.md) gives a first
+   atomic and concurrent specification with a RESP request parser. Persistence, replication
+   and modules are out of scope at first.
 
 What can honestly be proved first: items 1–4 and 7 as facts about the pinned octets, and item 8 as a
 specification; that `redis-server` implements item 8 is a much larger proof about its C code and is

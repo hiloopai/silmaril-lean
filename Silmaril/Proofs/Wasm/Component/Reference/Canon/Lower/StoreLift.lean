@@ -47,6 +47,9 @@ private theorem orTrap (reason : TrapReason) (value : Option α) :
 
 private theorem getStore : Local (scope := scope) (Canon.getStore : P E σ (CStore E)) := .lift .read
 
+private theorem getCoreView : Local (scope := scope) (Canon.readCore : P E σ (CoreEngine.CoreView E (CanonHost E))) :=
+  .lift .readCore
+
 private theorem modifyStore (update : CStore E → CStore E)
     (allowed : LowerSt.ValueLiftOp (σ := σ) scope (.modify update)) :
     Local (scope := scope) (Canon.modifyStore update : P E σ Unit) := .lift allowed
@@ -55,18 +58,18 @@ private theorem getObj {Key : Type} (field : ArenaField E Key α) (index : Key) 
     Local (scope := scope) (Canon.getObj field index : P E σ α) := bind getStore fun _ => orTrap _ _
 
 private theorem ptrType (cx : LiftLowerContext E) : Local (scope := scope) (Canon.ptrType cx : P E σ _) :=
-  bind getStore fun _ => pure _
+  bind getCoreView fun _ => pure _
 
 private theorem memAddr (cx : LiftLowerContext E) : Local (scope := scope) (Canon.memAddr cx : P E σ _) :=
   orTrap _ _
 
 private theorem readMem (cx : LiftLowerContext E) (ptr length : Nat) :
     Local (scope := scope) (Canon.readMem cx ptr length : P E σ ByteArray) :=
-  bind (memAddr cx) fun _ => bind getStore fun _ => orTrap _ _
+  bind (memAddr cx) fun _ => bind getCoreView fun _ => orTrap _ _
 
 private theorem checkInBounds (cx : LiftLowerContext E) (ptr length : Nat) :
     Local (scope := scope) (Canon.checkInBounds cx ptr length : P E σ Unit) :=
-  bind (bind (memAddr cx) fun _ => bind getStore fun _ => orTrap _ _) fun _ => trapIf _ _
+  bind (bind (memAddr cx) fun _ => bind getCoreView fun _ => orTrap _ _) fun _ => trapIf _ _
 
 private theorem loadInt (cx : LiftLowerContext E) (ptr length : Nat) (signed : Bool) :
     Local (scope := scope) (Canon.loadInt cx ptr length signed : P E σ Int) :=
@@ -502,7 +505,7 @@ public theorem lowerOnStart_caller_shape (lim : Limits) (q : Quirks) (caller : C
   | sub => exact .op trivial fun response => nomatch response
 
 public theorem lowerOnStart_every (lim : Limits) (q : Quirks) (caller : CallerId)
-    {allow : Op E σ → Prop} (get : allow .get) (modify : ∀ update, allow (.modify update))
+    {allow : Op E σ → Prop} (get : allow .get) (read : allow .readCore) (modify : ∀ update, allow (.modify update))
     (fail : ∀ reason, allow (.trap reason)) :
     Prog.Every (S := Eff E σ) allow (Canon.lowerOnStart lim q caller) := by
   have weaken {α : Type} {program : P E σ α} (localProgram : Arguments program) :
@@ -511,7 +514,7 @@ public theorem lowerOnStart_every (lim : Limits) (q : Quirks) (caller : CallerId
     | pure value => exact .pure value
     | @op op _ allowed _ ih =>
       refine .op ?_ ih
-      cases op <;> first | exact get | exact modify _ | exact fail _ | exact False.elim allowed
+      cases op <;> first | exact get | exact read | exact modify _ | exact fail _ | exact False.elim allowed
   exact weaken (lowerOnStart_caller_shape lim q caller)
 
 end Silmaril.Proofs.Wasm.Component.Reference.Canon.Lower.StoreLift

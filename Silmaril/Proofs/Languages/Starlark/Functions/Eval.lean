@@ -153,7 +153,7 @@ theorem exec_denote (program : Program) (available : List DeclarationId) (body :
         Outcome.resume (evalExpr subscript next) fun index next =>
           Outcome.resume (readIndex target index next) fun previous next =>
             Outcome.resume (evalExpr rhs next) fun value next =>
-              Outcome.resume (fromExcept (applyIntegerAdd previous value) next) fun sum next =>
+              Outcome.resume (applyIndexedAdd previous value next) fun sum next =>
                 Outcome.resume (writeIndex target index sum next) fun _ => pure .next)
     have receiverRun := exprRun receiver state
     cases selected : evalExpr receiver state with

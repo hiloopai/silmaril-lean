@@ -29,7 +29,7 @@ private theorem initialFrame (call : PayloadRoot.Site grow sig (.flat schema)) (
   have saved : ∀ act, ReturnFrame.Related.Saved older act act
     | none => .none
     | some act => .some (active act)
-  exact ⟨rfl, rfl, rfl, rfl, List.forall₂_same.mpr fun act _ => saved act, rfl,
+  exact ⟨rfl, rfl, rfl, rfl, rfl, List.forall₂_same.mpr fun act _ => saved act, rfl,
     segments call.cursor.frames, List.forall₂_same.mpr fun act _ => active act⟩
 
 theorem parked (call : PayloadRoot.Site grow sig (.flat schema)) (linked : call.Linked bindings)
@@ -49,7 +49,7 @@ theorem parked (call : PayloadRoot.Site grow sig (.flat schema)) (linked : call.
     exact ⟨item, equal, by simpa only [StringField.field, Field.type, Field.value, Lower.fits, decide_eq_true_eq] using checked⟩
   unfold Body
   exact nested_flat_strings call.destination call.inst depth call.field
-    (call.destination.check_width call.start.store linked.destination) realloc fits
+    (call.destination.check_width call.start.core linked.destination) realloc fits
     (fun path => call.destination.compiled_payload_sum_tag call.inst (sig.payload call.tag) call.payload .flat compiled admitted path)
     0 call.reply next call.checked (call.reference next) call.cursor call.cursor (initialFrame call next _)
     (Core3.Grows.refl _) rfl (call.reference_at linked next)
@@ -74,7 +74,7 @@ theorem parkedMixed (call : PayloadRoot.Site grow sig (.flat schema)) (linked : 
   unfold MixedBody bodyUsing
   exact nested_flat_rule call.destination call.inst _ _
     (fun field fit => mixed_flat_rule call.destination call.inst field
-      (call.destination.check_width call.start.store linked.destination) (fun _ => ⟨_, realloc⟩) fit) depth call.field fits
+      (call.destination.check_width call.start.core linked.destination) (fun _ => ⟨_, realloc⟩) fit) depth call.field fits
     (fun path => call.destination.compiled_payload_sum_tag call.inst (sig.payload call.tag) call.payload .flat compiled admitted path)
     0 call.reply next call.checked (call.reference next) call.cursor call.cursor (initialFrame call next _)
     (Core3.Grows.refl _) rfl (call.reference_at linked next)

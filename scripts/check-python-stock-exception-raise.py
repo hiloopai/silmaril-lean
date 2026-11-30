@@ -31,7 +31,7 @@ private def ordinaryRaise (source : Source.Module) (seed expected : Bindings) (s
   let lookup name := match lookupBinding seed name with
     | some (.exceptionClass kind) => some (.exceptionClass kind)
     | other => other.bind Run.Seeded.ordinaryValue?
-  let initial : Core.Module.Functions.Session := ⟨lookup, reachedHeap, reachedLists⟩
+  let initial : Core.Module.Functions.Session := ⟨lookup, reachedHeap, reachedLists, .missing⟩
   let (actualEvents, state) := Run.runPrefix compiled.table 1000 (.ready initial compiled.instructions)
   let .finished result completed := state | return false
   let names := (compiled.checked.tree.scope.context.assigned ++ seed.map Prod.fst).eraseDups

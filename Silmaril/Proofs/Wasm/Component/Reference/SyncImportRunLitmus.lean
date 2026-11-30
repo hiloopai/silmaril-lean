@@ -69,7 +69,7 @@ theorem fwd_reference_calls :
     have arity : hostArity? s 0 = some (lower, 1) := rfl
     rw [decompose?_top (pre := [Val.i32 3]) (n := 1) (by rfl) arity (Nat.le_refl 1)]
     rfl
-  have status : (E₀).status M.store.core thread = .callout lower [Flat.i32 3] := by
+  have status : (E₀).status M.core thread = .callout lower [Flat.i32 3] := by
     rw [atCore.core]
     change flatStatus (Silmaril.Wasm.Game.statusP P₀ cs thread) = _
     have noValues : ¬ ∃ vs, (thread.config cs).code = vals vs := by

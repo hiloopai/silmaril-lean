@@ -152,6 +152,91 @@ four after one backedge, and the immediate-exit loop returns zero at fuel three.
 An unchanged nonzero latch excludes every finite return.
 [Regression](../../../../Silmaril/Proofs/SSA/SeaOfNodes/Loop/MLIR/CF/Phi/Institution/Regression.lean)
 
+`translateProgram_id` and `translateProgram_comp` identify the emitted graph
+and its checked Φ rows after identity and successive typed opcode maps.
+`translateProgram_run_comp` gives equality of the actual runner at every input
+and block fuel. `translateProgram_returns_comp` identifies its finite returns
+with native returns in the successive primitive reducts. The sentence
+translation is a comorphism from the existing admitted CF source institution
+to the fixed Φ room. Realization-preserving maps commute with the translation
+as an equality of explicit Φ sentences.
+[Φ coherence](../../../../Silmaril/SSA/SeaOfNodes/Loop/MLIR/CF/Phi/Institution/Thms.lean)
+
+The admissible θ reduct preserves identity and composition on the full runtime
+model, including interpretations of stored readback tables.
+`theta_satisfaction_comp` compares the twice-reindexed Φ sentence with the
+original native sentence in the model extracted from the two actual θ reducts.
+The composition regression swaps two pairs of nullary opcodes in three realized
+signatures. The forward order takes a backedge and returns zero at fuel four.
+Reversing the underlying opcode maps exits at fuel three with one.
+[θ reduct](../../../../Silmaril/SSA/SeaOfNodes/Loop/Theta/Institution/Admissible/Thms.lean) ·
+[Composition regression](../../../../Silmaril/Proofs/SSA/SeaOfNodes/Loop/MLIR/CF/Phi/Institution/Regression.lean)
+
 ```sh
 make check CHECK_TARGETS='+Silmaril.SSA.SeaOfNodes.Loop.MLIR.CF.Phi.Institution.Thms +Silmaril.Proofs.SSA.SeaOfNodes.Loop.MLIR.CF.Phi.Institution.Regression'
+```
+
+### Varying Φ opcode signatures
+
+`Reindex.Program` stores the emitted preheader bindings and header bindings.
+Each incoming Φ column is indexed by the scope at the end of its predecessor.
+The header also carries the typed guard and exit operands. `Program.map`
+relabels the bindings at their original operand and result widths and retains
+those scoped payloads. The artifact can be relabelled using its own syntax.
+[Typed programs and translation](../../../../Silmaril/SSA/SeaOfNodes/Loop/MLIR/CF/Phi/Institution/Reindex/Defs.lean)
+
+`Reindex.Realizes` requires the target opcode map to commute with the source
+opcode map and the two emissions at each typed profile. Under this law,
+`translateProgram_map` equates the two paths on the whole Φ program and
+`translate_map` lifts the equality to equations and termination sentences.
+`Program.run_map` holds for any typed Φ program at every raw block fuel.
+When the target evaluator interprets the emitted primitives as in the matched
+CF model, `translateProgram_run_eq` compares with the existing Φ runner at
+the same fuel. The return and satisfaction theorems then identify observations
+of the independently relabelled program with those of the source in the
+primitive reduct along the source opcode map.
+[Square and observation theorems](../../../../Silmaril/SSA/SeaOfNodes/Loop/MLIR/CF/Phi/Institution/Reindex/Thms.lean)
+
+The i1 regression moves to a distinct target opcode family and checks that the
+actual fourth header binding changes from `addi` to `subi`. It checks both
+sentence shapes, exhaustion at fuel three, and a return of zero at fuel four
+after a backedge. It also checks the return in the compatible primitive reduct
+and reflects failure of universal termination for the unchanged nonzero latch.
+[Regression](../../../../Silmaril/Proofs/SSA/SeaOfNodes/Loop/MLIR/CF/Phi/Institution/Regression.lean)
+
+```sh
+make check CHECK_TARGETS='+Silmaril.SSA.SeaOfNodes.Loop.MLIR.CF.Phi.Institution.Reindex.Thms +Silmaril.Proofs.SSA.SeaOfNodes.Loop.MLIR.CF.Phi.Institution.Regression'
+```
+
+#### Institution and CF comorphism
+
+`Reindex.inst` gives each typed opcode signature a room of Φ equations and
+termination sentences and a discrete category of total primitive evaluators.
+`Signature.unrestricted` admits every evaluator, and `Signature.Hom.unrestricted`
+takes any width-preserving opcode map. The sentence functor applies the
+independent `Sentence.map`. The contravariant model functor precomposes the
+evaluator with the opcode map. `Sentence.satisfaction` uses `Program.run_map`
+at each input and block fuel, so it transports each finite return witness.
+[Institution interface](../../../../Silmaril/SSA/SeaOfNodes/Loop/MLIR/CF/Phi/Institution/Reindex/Category/Thms.lean)
+
+`Reindex.comorphism` pulls back the realized CF source institution along
+`Emission.sourceFunctor`. An `Emission` pairs a CF realization with its typed
+Φ opcode family and emission. Its arrows carry both opcode maps and require
+`Realizes` on individual primitives. `Emission.targetFunctor` takes each
+pair to the Φ signature whose evaluators satisfy `Interprets`. This condition
+fixes evaluation on the emitted primitives and leaves the others free.
+`Emission.interprets_reduct` follows from `Realizes` and commutation with CF
+realization. The source model map lands in CF's single matched primitive
+model. Sentence naturality uses `translate_map`, and comorphism satisfaction
+uses the finite-return comparison with that CF model.
+[Paired signatures and reduct](../../../../Silmaril/SSA/SeaOfNodes/Loop/MLIR/CF/Phi/Institution/Reindex/Category/Defs.lean)
+
+The public-API regression maps the i1 `addi` binding to tagged `subi` through
+the comorphism's signature functor and checks the mapped sentence and its
+four-block return. An unrestricted evaluator also gives tagged subtraction a
+distinct value at zero operands, making the direction of the reduct observable.
+[Regression](../../../../Silmaril/Proofs/SSA/SeaOfNodes/Loop/MLIR/CF/Phi/Institution/Regression.lean)
+
+```sh
+make check CHECK_TARGETS='+Silmaril.SSA.SeaOfNodes.Loop.MLIR.CF.Phi.Institution.Reindex.Category.Thms +Silmaril.Proofs.SSA.SeaOfNodes.Loop.MLIR.CF.Phi.Institution.Regression'
 ```

@@ -47,30 +47,30 @@ def PushTable.queries (table : PushTable) : PushQueries where
   gotoAction := table.tables.goto
   retained state := (table.tables.rows[state]?.join).isSome
 
+def PushQueries.decideKey (table : PushQueries) (control : PushControl) (key : Lookahead) :
+    Silmaril.Formats.Lemon.Runtime.Decision PushControl RuleId :=
+  if !table.known key then .invalid
+  else match control with
+  | .accept => .accept
+  | .invalid => .invalid
+  | .lookup state =>
+    match table.terminal state key with
+    | some (.shift target) => .shift (.lookup (.state target))
+    | some (.shiftReduce rule) => .shift (.lookup (.pending rule))
+    | some (.reduce rule) =>
+      match table.production rule with
+      | some production => .reduce rule production.rhs.size
+      | none => .invalid
+    | some .accept => .accept
+    | some .error => .error
+    | none => .invalid
+
 def PushQueries.decide {T : Type} (table : PushQueries) (control : PushControl)
     (input : Input Key T) : Silmaril.Formats.Lemon.Runtime.Decision PushControl RuleId :=
-  let key := match input with
-    | .eof _ => some Lookahead.eof
-    | .token (.terminal (.token name)) _ => some (.token name)
-    | _ => none
-  match key with
-  | none => .invalid
-  | some key =>
-    if !table.known key then .invalid
-    else match control with
-    | .accept => .accept
-    | .invalid => .invalid
-    | .lookup state =>
-      match table.terminal state key with
-      | some (.shift target) => .shift (.lookup (.state target))
-      | some (.shiftReduce rule) => .shift (.lookup (.pending rule))
-      | some (.reduce rule) =>
-        match table.production rule with
-        | some production => .reduce rule production.rhs.size
-        | none => .invalid
-      | some .accept => .accept
-      | some .error => .error
-      | none => .invalid
+  match input with
+  | .eof _ => table.decideKey control .eof
+  | .token (.terminal (.token name)) _ => table.decideKey control (.token name)
+  | _ => .invalid
 
 def PushQueries.gotoLhs (table : PushQueries) (base : PushControl) (lhs : String) : PushControl :=
   match base with

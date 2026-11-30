@@ -16,18 +16,18 @@ open Silmaril.Formats.Parquet.FlatProjection.Composition.Ipc
 open Silmaril.Formats.Relational.NamedTable (importCollected_ok_iff schemaMatches schemaMatches_eq_true_iff)
 
 theorem importCsv_ok_iff {Name : Type*} [DecidableEq Name] {db next : Database Name}
-    {name : Name} {expected declared : Rows.Schema} {limits : Limits} {input : Csv.Bytes} :
-    importCsv db name expected declared limits input = .ok next ↔
+    {name : Name} {expected declared : Rows.Schema} {limits : Limits} {dialect : Csv.Utf8.Dialect} {input : Csv.Bytes} :
+    importCsv db name expected declared limits input dialect = .ok next ↔
       db name = none ∧ declared = expected ∧ ∃ rows : Scan.Table expected (fun _ => Cell),
-        decode limits declared input = .ok ⟨expected, rows⟩ ∧
+        decode limits declared input dialect = .ok ⟨expected, rows⟩ ∧
         next = Function.update db name (some ⟨expected, rows⟩) := by
-  have gate : importCsv db name expected declared limits input = .ok next ↔
+  have gate : importCsv db name expected declared limits input dialect = .ok next ↔
       db name = none ∧ ∃ rows : Scan.Table expected (fun _ => Cell),
-        decode limits declared input = .ok ⟨expected, rows⟩ ∧
+        decode limits declared input dialect = .ok ⟨expected, rows⟩ ∧
         next = Function.update db name (some ⟨expected, rows⟩) := by
     unfold importCsv
     rw [importCollected_ok_iff]
-    cases decode limits declared input <;> simp [Except.map]
+    cases decode limits declared input dialect <;> simp [Except.map]
   rw [gate]
   constructor
   · rintro ⟨vacant, rows, decoded, update⟩
@@ -36,11 +36,11 @@ theorem importCsv_ok_iff {Name : Type*} [DecidableEq Name] {db next : Database N
     exact ⟨vacant, rows, decoded, update⟩
 
 theorem exportCsv_ok_iff {Name : Type*} {db : Database Name} {name : Name}
-    {expected : Rows.Schema} {limits : Limits} {output : Output} :
-    exportCsv db name expected limits = .ok output ↔
+    {expected : Rows.Schema} {limits : Limits} {dialect : Csv.Utf8.Dialect} {output : Output} :
+    exportCsv db name expected limits dialect = .ok output ↔
       ∃ rows : Scan.Table expected (fun _ => Cell),
         Scan.observePacked db name = some ⟨expected, rows⟩ ∧
-        output.schema = expected ∧ encode limits ⟨expected, rows⟩ = .ok output.wire := by
+        output.schema = expected ∧ encode limits ⟨expected, rows⟩ dialect = .ok output.wire := by
   cases found : Scan.observePacked db name with
   | none => simp [exportCsv, found]
   | some table =>
@@ -48,7 +48,7 @@ theorem exportCsv_ok_iff {Name : Type*} {db : Database Name} {name : Name}
     | mk schema rows =>
       by_cases same : expected = schema
       · subst schema
-        cases encoded : encode limits ⟨expected, rows⟩ with
+        cases encoded : encode limits ⟨expected, rows⟩ dialect with
         | error cause =>
           simp [exportCsv, found, encoded, Except.map, Except.mapError]
         | ok wire =>
@@ -76,6 +76,23 @@ theorem exportCsv_ok_iff {Name : Type*} {db : Database Name} {name : Name}
           have equalTable := Option.some.inj equal
           exact (same (congrArg Scan.Observation.schema equalTable).symm).elim
 
+theorem export_toIpc_readback {Name : Type*} {db : Database Name} {name : Name}
+    {expected : Rows.Schema} {exportLimits importLimits : Limits} {ipc : Arrow.MixedFlat.Limits}
+    {dialect : Csv.Utf8.Dialect} {exported : Output} {wire : KBytes}
+    (written : exportCsv db name expected exportLimits dialect = .ok exported)
+    (emitted : ToIpc.convert importLimits ipc exported.schema exported.wire dialect = .ok wire) :
+    ∃ rows : Scan.Table expected (fun _ => Cell),
+      Scan.observePacked db name = some ⟨expected, rows⟩ ∧ exported.schema = expected ∧
+      Rows.readRows ipc wire = some ⟨expected, rows⟩ ∧
+      readEvents ipc wire = some
+        ⟨ToIpc.fields expected, [Rows.observeColumns (AlignedColumns.ofRows rows)]⟩ := by
+  obtain ⟨rows, observed, schema, encoded⟩ := exportCsv_ok_iff.mp written
+  obtain ⟨recovered, decoded, _, events, read⟩ := ToIpc.convert_readback emitted
+  rw [schema] at decoded events
+  have exactRows := decode_agrees (decode_encode encoded) decoded
+  subst recovered
+  exact ⟨rows, observed, schema, read, events⟩
+
 theorem ipc_roundtrip {Name : Type*} [DecidableEq Name] {db next : Database Name}
     {name : Name} {expected : Rows.Schema} {source sink : Arrow.MixedFlat.Limits}
     {sourceCsv importLimits exportLimits sinkCsv : Limits} {input output : KBytes} {csv exported : Output}
@@ -95,13 +112,10 @@ theorem ipc_roundtrip {Name : Type*} [DecidableEq Name] {db next : Database Name
   have atName : Scan.observePacked next name = some ⟨expected, rows⟩ := by
     rw [update]
     simp [Scan.observePacked, Database.Packed.erase, Database.Partial.map]
-  obtain ⟨stored, observed, exportSchema, encoded⟩ := exportCsv_ok_iff.mp written
+  obtain ⟨stored, observed, exportSchema, sinkRead, sinkEvents⟩ :=
+    export_toIpc_readback written emitted
   have sameRows : rows = stored := by simpa [atName] using observed
   subst stored
-  obtain ⟨recovered, sinkDecoded, _, sinkEvents, sinkRead⟩ := ToIpc.convert_readback emitted
-  rw [exportSchema] at sinkDecoded sinkEvents
-  have sameRecovered := decode_agrees (decode_encode encoded) sinkDecoded
-  subst recovered
   exact ⟨⟨expected, rows⟩, sourceRead, atName, sourceSchema, exportSchema, sinkRead, sinkEvents⟩
 
 end Silmaril.Proofs.Formats.Csv.Typed.Utf8.MixedIpc.NamedTable

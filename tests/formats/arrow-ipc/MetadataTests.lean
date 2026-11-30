@@ -5,6 +5,10 @@ import Silmaril.Formats.Arrow.Body.Defs
 import Silmaril.Formats.Arrow.StreamWriter.Defs
 import Silmaril.Formats.Arrow.FileWriter.Defs
 import Lean.Data.Json.FromToJson.Basic
+import Silmaril.Formats.Arrow.Dictionary.Stream.Tests
+import Silmaril.Formats.Arrow.Dictionary.Stream.Delta.Tests
+import Silmaril.Formats.Arrow.Dictionary.Stream.Replacement.Tests
+import Silmaril.Formats.Arrow.Dictionary.File.Tests
 
 open Silmaril Silmaril.Formats.Arrow
 
@@ -271,7 +275,7 @@ private def fileFixtures : List (String × ByteArray) :=
    ("file-schema-only.arrow", include_bytes "file-schema-only.arrow"),
    ("file-zero-columns.arrow", include_bytes "file-zero-columns.arrow"),
    ("file-dictionary.arrow", include_bytes "file-dictionary.arrow"),
-   ("file-int64.arrow", include_bytes "file-int64.arrow")]
+   ("file-int64.arrow", include_bytes "file-int64.arrow")] ++ Dictionary.File.Tests.fixtures
 
 private def fileFixture (name : String) : IO ByteArray :=
   match fileFixtures.lookup name with
@@ -426,3 +430,7 @@ public def main (args : List String) : IO Unit := do
   PhysicalWriterTests.runStreams streamDirectory
   fileRegressions
   PhysicalWriterTests.runFiles fileDirectory
+  Dictionary.Stream.Tests.run
+  Dictionary.Stream.Delta.Tests.run
+  Dictionary.Stream.Replacement.Tests.run
+  Dictionary.File.Tests.run

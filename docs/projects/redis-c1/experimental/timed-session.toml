@@ -1,0 +1,31 @@
+schema = 1
+status = "experimental"
+reference = "../reference.json"
+inventory = "../inventory.json"
+projection = ["../session-coverage.toml", "../lifetime.toml"]
+
+[profile]
+mode = "Standalone primary with configured logical DBs and already decoded ordinary requests from established connections"
+observations = ["Identified abstract replies", "Connection DB selections", "Retained entries and their key deadlines", "Shared logical snapshot"]
+clock = "Each atomic command uses the current shared snapshot. An explicit advance applies Lifetime's monotone clock policy and keeps retained entries. Every DB projection retains every clock event."
+active_expiry = "An explicit DB/key attempt uses the current snapshot and Lifetime's inclusive active test. A real scan samples a key in that DB's expires index. Missing DBs, missing keys and persistent keys admit no-ops in the model. Redis scan cursors, budgets, scheduling, distributions and liveness are outside this slice."
+outside = ["Other command forms including SET and LPOP options", "Wire parsing and reply serialization", "WATCH and transaction integration", "Eviction", "Replication", "Rollback of the wall clock", "Hash-field and set-member expiry"]
+
+[forms]
+core = { get = 2, set = -3, del = -2, lpush = -3, lpop = -2 }
+expiry = { expire = -3, expireat = -3, pexpire = -3, pexpireat = -3, ttl = 2, pttl = 2, expiretime = 2, pexpiretime = 2, persist = 2 }
+session = { select = 2, ping = -1, echo = 2 }
+
+[source]
+"src/db.c" = ["selectDb", "selectCommand", "delCommand", "keyIsExpired", "expireIfNeeded"]
+"src/expire.c" = ["activeExpireCycle", "expireScanCallback", "activeExpireCycleTryExpire", "expireGenericCommand", "ttlGenericCommand", "persistCommand"]
+"src/server.c" = ["commandTimeSnapshot", "enterExecutionUnit", "pingCommand", "echoCommand"]
+"src/t_list.c" = ["lpushCommand", "lpopCommand"]
+"src/t_string.c" = ["getCommand", "setCommand"]
+
+[evidence]
+defs = "Silmaril/Servers/Redis/TimedSession/Defs.lean"
+theorems = "Silmaril/Servers/Redis/TimedSession/Thms.lean"
+checks = "Silmaril/Servers/Redis/TimedSession/Checks.lean"
+probe = "docs/projects/redis-c1/experimental/check_timed_session.py"
+upstream_tests = ["tests/unit/expire.tcl", "tests/unit/type/list.tcl", "tests/unit/type/string.tcl"]

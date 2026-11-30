@@ -865,10 +865,30 @@ rules with the direct denotation on the exact outcome, frame, heap and
 iterator stack under the existing finite declaration descent. Normalized
 function and module statements expose `addIndex receiver subscript rhs`
 without introducing a lexical binding. Successful writes cover existing
-list elements and dictionary entries. Operand pairs outside integer addition
-report `integerAddType` in this profile. Other augmented operators,
-field targets, and Go's in-place list addition remain open.
+list elements and dictionary entries.
 [Augmented assignments in the pinned spec][augmented] · [Go compilation][go-augmented] · [Go operator dispatch][go-inplace-add] · [Go write dispatch][go-write] · [Lean fixtures](../../Silmaril/Languages/Starlark/Functions/NativeSubscriptChecks.lean) · [Pinned Go fixtures](../../examples/starlark/subscript-assignment/check.go)
+
+#### In-place list values in indexed augmentation
+
+The native operation also admits a list as the saved old value and a
+list, tuple, dictionary or range as the RHS. It checks the old list's
+freeze and iterator guards, materializes the core cursor in yield order,
+then extends the original address. Dictionary operands yield keys. This
+preserves element references and snapshots the RHS even when it is the
+same list. The resulting reference goes to the ordinary write-back.
+An active iterator on the outer list or dictionary can reject that write
+after the distinct inner list has already grown. The exact residual
+state keeps the in-place change. `exec_addIndexExpr_of_write_failure`
+exposes this case directly.
+
+Pinned Go performs this list mutation in `INPLACE_ADD`, then executes
+`SETINDEX`. The checked operation uses the existing core cursor
+snapshot. It admits integer addition and these list extensions.
+Other pairs report `integerAddType`. Go's wider binary fallback,
+including string and tuple concatenation, remains outside this profile.
+The staged comprehension and lexical-name routes below still use
+integer addition.
+[Exact agreement and write-failure rule](../../Silmaril/Languages/Starlark/Functions/Lowering/Denotation/Thms.lean) · [Pinned Go operation][go-inplace-add]
 
 #### Comprehension operands in integer augmentation
 

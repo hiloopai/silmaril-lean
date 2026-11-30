@@ -35,11 +35,11 @@ theorem GiveEffectRoute.parked_framed_tracks {sig : Signature} {grow : SingleThr
     (start : Machine.Config (core3 grow) (HostState sig)) (thread : Option ThreadId)
     (profile : ProfileKind) (ready : HostReady (HostState sig)) {core continuation segments rest}
     (parked : start.ctl = ⟨thread, .core core continuation, segments⟩ :: rest)
-    (calling : (core3 grow).status start.store.core core = .callout (.embedder name type) (route.args handle))
+    (calling : (core3 grow).status start.core core = .callout (.embedder name type) (route.args handle))
     (linked : resolveBinding bindings name type = .ok ⟨name, inst, route.action destination⟩)
     (caller : Plain.callerInstance start.store thread = .ok (some inst))
     (mayLeave : (start.store.inst? inst).any (·.mayLeave) = true)
-    (destinationChecked : destination.check start.store = .ok ())
+    (destinationChecked : destination.check ((core3 grow).view start.core) = .ok ())
     (selected : Endpoints.Core.childFromHistory start.host.writer.accepted handle = some tree)
     (admitted : route.admits destination tree)
     (impl : HostImpl (core3 grow) (HostState sig) := host bindings)
@@ -62,11 +62,11 @@ theorem GiveEffectRoute.parked_tracks {sig : Signature} {grow : SingleThreaded.G
     (start : Machine.Config (core3 grow) (HostState sig)) (thread : Option ThreadId)
     (profile : ProfileKind) (ready : HostReady (HostState sig)) {core continuation segments rest}
     (parked : start.ctl = ⟨thread, .core core continuation, segments⟩ :: rest)
-    (calling : (core3 grow).status start.store.core core = .callout (.embedder name type) (route.args handle))
+    (calling : (core3 grow).status start.core core = .callout (.embedder name type) (route.args handle))
     (linked : resolveBinding bindings name type = .ok ⟨name, inst, route.action destination⟩)
     (caller : Plain.callerInstance start.store thread = .ok (some inst))
     (mayLeave : (start.store.inst? inst).any (·.mayLeave) = true)
-    (destinationChecked : destination.check start.store = .ok ())
+    (destinationChecked : destination.check ((core3 grow).view start.core) = .ok ())
     (selected : Endpoints.Core.childFromHistory start.host.writer.accepted handle = some tree)
     (admitted : route.admits destination tree)
     (impl : HostImpl (core3 grow) (HostState sig) := host bindings)
@@ -90,11 +90,11 @@ theorem GiveEffectRoute.parked {sig : Signature} {grow : SingleThreaded.GrowOrac
     (start : Machine.Config (core3 grow) (HostState sig)) (thread : Option ThreadId)
     (profile : ProfileKind) (ready : HostReady (HostState sig)) {core continuation segments rest}
     (parked : start.ctl = ⟨thread, .core core continuation, segments⟩ :: rest)
-    (calling : (core3 grow).status start.store.core core = .callout (.embedder name type) (route.args handle))
+    (calling : (core3 grow).status start.core core = .callout (.embedder name type) (route.args handle))
     (linked : resolveBinding bindings name type = .ok ⟨name, inst, route.action destination⟩)
     (caller : Plain.callerInstance start.store thread = .ok (some inst))
     (mayLeave : (start.store.inst? inst).any (·.mayLeave) = true)
-    (destinationChecked : destination.check start.store = .ok ())
+    (destinationChecked : destination.check ((core3 grow).view start.core) = .ok ())
     (selected : Endpoints.Core.childFromHistory start.host.writer.accepted handle = some tree)
     (admitted : route.admits destination tree)
     (impl : HostImpl (core3 grow) (HostState sig) := host bindings)
@@ -120,7 +120,7 @@ theorem RecordDestination.compiled_payload_effects {sig : Signature} {grow : Sin
     (finish : Except Endpoints.RecordLower.Issue output.Result → Session grow sig (Ret (core3 grow)))
     (compiled : Record.preflightValue (destination.context (grow := grow) inst) (sig.payload tag)
       payload output = .ok (field, plan))
-    (destinationChecked : destination.check reached.store = .ok ()) {thread segments rest}
+    (destinationChecked : destination.check ((core3 grow).view reached.core) = .ok ()) {thread segments rest}
     {arity : Nat} {children : Fin arity → OwnedMemory.Tree sig}
     (focused : reached.ctl = ⟨thread, .prog (Record.Effects.lowerTree recordClaims Limits.spec Quirks.none
       (destination.context inst) (.tag ⟨tag, payload⟩ arity children) output >>= finish), segments⟩ :: rest) :
@@ -131,7 +131,7 @@ theorem RecordDestination.compiled_payload_effects {sig : Signature} {grow : Sin
     (∃ next : Except Stored.Endpoints.RecordLower.Issue Unit → Session grow sig (Ret (core3 grow)),
       reached.ctl = ⟨thread, .prog (.op .get (fun store => .op .hostGet fun current =>
         next (Stored.OwnedMemory.Claims.Record.prepare store current.writer field.objects))), segments⟩ :: rest ∧
-      (∃ width, next (.ok ()) = .op .get width)) ∧
+      (∃ width, next (.ok ()) = .op .readCore width)) ∧
     match Record.prepare reached.store reached.host.writer field.objects with
     | .error issue => (∀ place, Prefix profile ready dispatch reached place [.tau, .tau]
         { reached with ctl := ⟨thread, .prog (finish (.error issue)), segments⟩ :: rest } place) ∧

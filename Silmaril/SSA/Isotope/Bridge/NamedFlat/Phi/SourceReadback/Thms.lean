@@ -146,11 +146,13 @@ theorem recount_erase (count : a = b) (g : FiniteCFG Φ a exits n) :
     (recount count g).erase = g.erase :=
   recount_erase_proof count g
 
-omit [AtomValues κ] [DecidableEq κ] [HasEff Φ Bool] in
+variable {τ : Type*} [TypeFormers τ] [HasTy Φ τ]
+omit [HasTy Φ (Ty κ)] [HasEff Φ Bool] in
+
 /-- Recounting keeps the typing, with the packet types at the recounted
 positions. -/
-theorem recount_typed (count : a = b) {g : FiniteCFG Φ a exits n} {β : BoundCtx (Ty κ) n}
-    {R : Fin a → Ty κ} {D : Fin exits → Ty κ} (typed : g.HasType β R D) :
+theorem recount_typed (count : a = b) {g : FiniteCFG Φ a exits n} {β : BoundCtx (τ) n}
+    {R : Fin a → τ} {D : Fin exits → τ} (typed : g.HasType β R D) :
     (recount count g).HasType β (fun i => R (Fin.cast count.symm i)) D :=
   recount_typed_proof count typed
 

@@ -96,15 +96,21 @@ python3.13 -B scripts/parquet-opaque-typed-csv-oracle/check.py --out /tmp/parque
 ### Typed hex CSV back to Parquet
 
 `Parquet.Plain.ByteArray.FromCsv.convert` accepts the out-of-band
-BinaryView descriptor and checked typed hex CSV. The descriptor
-supplies the exact leaf name and required or optional layout. Bounded
-CSV decoding validates the header, tags, hex, byte and row limits
-before the unannotated PLAIN V1 BYTE_ARRAY writer runs. Each successful
+BinaryView descriptor and checked typed hex CSV. The optional final
+dialect argument defaults to comma, doubled double quotes, and CRLF.
+The descriptor supplies the exact leaf name and required or optional
+layout. Conversion checks the profile and input byte cap, then reads
+the header and tagged hex cells under the selected dialect. The row cap
+precedes inspection of any further record. Required-slot checks follow
+a complete CSV decode, and the unannotated PLAIN V1 BYTE_ARRAY writer
+applies its own limits. Each successful
 file has one leaf at column zero and one framed row group at group zero,
 including for header-only CSV.
 
 `convert_readback` ties the exact checked footer and group zero to the
-CSV's original ordered slots. A present empty value and a null slot
+CSV's original ordered slots. `convert_typed_readback` joins group zero
+to the existing complete typed UTF-8 decoder under the same dialect and
+establishes the input byte and row bounds. A present empty value and a null slot
 remain distinct. The error laws preserve the typed CSV refusal before
 any writer check, and the original writer error after CSV admission.
 
@@ -115,9 +121,14 @@ on the descriptor and rows. The output writer always uses one group.
 [Reverse bridge laws](../../Silmaril/Formats/Parquet/Plain/ByteArray/FromCsv/Thms.lean)
 
 The comparator reuses the four pinned forward sources and reads the
-actual Lean CSV from each. PyArrow and CPython with Thrift verify five
-Lean-produced files, including a standalone required header-only CSV,
-and compare names, nullability, ordered octets, and native page framing.
+actual Lean CSV from each. CPython 3.13.5, PyArrow 26.0.1 and Thrift 0.25.0
+verify six Lean-produced files, including a standalone required header-only
+CSV and a pinned tab-separated LF input with apostrophe quoting. The new
+fixture has a leaf name containing an apostrophe, tab, and non-ASCII
+text. The comparator checks exact names, nullability, ordered octets,
+native page framing, and the existing default hashes. Refusal controls
+exercise the selected separator and terminator, a malformed suffix,
+and precedence across the CSV and writer bounds.
 [Comparator](../../scripts/parquet-byte-array-from-typed-csv-oracle/check.py) ·
 [Artifact pins](../../scripts/parquet-byte-array-from-typed-csv-oracle/sha256.json)
 

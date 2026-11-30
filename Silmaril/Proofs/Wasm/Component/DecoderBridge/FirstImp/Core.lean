@@ -148,14 +148,15 @@ variable {E : CoreEngine} {σ : Type} {prof : ProfileKind} {hr : HostReady σ}
 /-- **Preparation against the trampolines fails**: the core instantiation traps `coreTrap`. -/
 theorem instantiateCore_noneX {f : Frame E} {mi : Nat} {cargs : List (String × Nat)}
     {md : E.Module} {m₁ : Machine.Config E σ} {xs : List E.ExternVal}
-    (hmd : f.coreModule? mi = some md) (hc : coreImportsFor? m₁.store.core md cargs f = some xs)
-    (hp : E.prepare? m₁.store.core md xs = none) :
+    (hmd : f.coreModule? mi = some md) (hc : coreImportsFor? m₁.core md cargs f = some xs)
+    (hp : E.prepare? m₁.core md xs = none) :
     ∃ tr mT, TrapsQS dispatch none (instantiateCore ⟨0⟩ f mi cargs) m₁ tr mT := by
   unfold instantiateCore
   simp only [hmd, need, orTrap, pure_bind]
-  obtain ⟨tr, hrun, -⟩ := SRuns.runsQ (dispatch := dispatch) (TRuns.getStore m₁) none
+  obtain ⟨tr, hrun, -⟩ := SRuns.runsQ (dispatch := dispatch) (TRuns.readCore m₁) none
   refine ⟨tr ++ [], m₁, .bind hrun ?_⟩
-  simp only [hc, pure_bind, hp]
+  rw [coreImports_view, hc]
+  simp only [pure_bind, CoreEngine.view, hp, Option.map_none]
   exact .trap _ (isSpecTrap_trap (fun _ h => by cases h))
 
 /-- **Preparation against the trampolines reports a start function**: the core instantiation
@@ -163,15 +164,18 @@ reaches it, the core store replaced. -/
 theorem instantiateCore_startX {f : Frame E} {mi : Nat} {cargs : List (String × Nat)}
     {md : E.Module} {m₁ : Machine.Config E σ} {xs : List E.ExternVal}
     {core' : E.Store (CanonHost E)} {ci : E.Inst} {sf : E.FuncAddr}
-    (hmd : f.coreModule? mi = some md) (hc : coreImportsFor? m₁.store.core md cargs f = some xs)
-    (hp : E.prepare? m₁.store.core md xs = some (core', ci, some sf)) :
+    (hmd : f.coreModule? mi = some md) (hc : coreImportsFor? m₁.core md cargs f = some xs)
+    (hp : E.prepare? m₁.core md xs = some (core', ci, some sf)) :
     FocusAt prof hr dispatch none (Instantiate.runStart ⟨0⟩ sf) (instantiateCore ⟨0⟩ f mi cargs) m₁
-      { m₁ with store := setCoreSt core' m₁.store } := by
+      { m₁ with core := core' } := by
   unfold instantiateCore
   simp only [hmd, need, orTrap, pure_bind]
-  refine FocusAt.silent (TRuns.getStore m₁) ?_
-  simp only [hc, pure_bind, hp]
-  refine FocusAt.silent (TRuns.modifyStore (f := setCoreSt core') (fun _ => rfl) m₁) ?_
+  refine FocusAt.silent (TRuns.readCore m₁) ?_
+  rw [coreImports_view, hc]
+  simp only [pure_bind, corePrepare_view hp]
+  have allocated := TRuns.prepareOp md xs m₁
+  simp only [Machine.prepareCore, hp] at allocated
+  refine FocusAt.silent allocated ?_
   exact FocusAt.here _ _
 
 end Core

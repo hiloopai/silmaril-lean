@@ -60,6 +60,7 @@ private structure Context where
   allowInstances : Bool := false
 
 private structure Scope (signature : ExternalSignature) (fragment : Fragment) where
+  lowering : DataElab.Lowering signature fragment := {}
   locals : DataElab.Context signature fragment := []
   slots : List Nat := []
   nextSlot : Nat := 0
@@ -107,7 +108,7 @@ private def lowerDataWithSlots (ctx : Context) {signature : ExternalSignature} {
     (site : Site) (expr : Surface.Expr) (ceiling : Levels.Level) :
     Except Diagnostic (ScopedExpr signature fragment × Nat) := do
   ctx.checkAtMost scope site ceiling
-  let visit := DataElab.lower (signature := signature) ctx.registry fragment true ctx.allowInstances fuel
+  let visit := DataElab.lowerWith ctx.registry fragment scope.lowering true ctx.allowInstances fuel
     scope.frame scope.locals site (.expression expr)
   let (term, nextSlot) ← (StateT.run visit scope.nextSlot).mapError Diagnostic.data
   if ceiling = .state then
@@ -131,7 +132,7 @@ private def enterMember (ctx : Context) {signature : ExternalSignature} {fragmen
     (levels : List Levels.LevelTerm) :
     Except Diagnostic (Scope signature fragment × Site × Surface.Expr) := do
   let remaining + 1 := fuel | throw (exhausted site)
-  let visit := DataElab.lower (signature := signature) ctx.registry fragment true true remaining scope.frame
+  let visit := DataElab.lowerWith ctx.registry fragment scope.lowering true true remaining scope.frame
   let prep := prepareInstance ctx.registry site plan member args scope.frame
     (fun locals rhs expr => visit locals rhs (.expression expr))
     (fun locals rhs binding values => visit locals rhs (.invoke binding values))
@@ -176,6 +177,8 @@ private def expandedBody (ctx : Context) {signature : ExternalSignature} {fragme
         actuals := actuals.reverse
         return some (← enterMember ctx { scope with nextSlot } fuel site plan member (actuals.map Prod.fst)
           (actuals.map Prod.snd))
+  if let some target := ctx.target site then
+    if scope.lowering.parsedPrimitive target then return none
   return (aliasBody ctx site expr).map fun (home, body) => (scope, home, body)
 
 private def bindFlexible {signature : ExternalSignature} {fragment : Fragment}
@@ -329,17 +332,22 @@ public def lowerFormula (registry : CheckedRegistry) (externalLevels : Levels.Ex
   let (ctx, site, body) ← select registry externalLevels signature id
   return ⟨← lowerForm (signature := signature) { ctx with allowInstances := true } {} maxDepth site body⟩
 
+private def statementBody (registry : CheckedRegistry) (site : Site) :
+    Except Diagnostic Surface.Expr := do
+  let some source := (registry.moduleAt site.moduleId).bind (·.source)
+    | throw (.expectedStatement site)
+  let [.unit index] := site.path | throw (.expectedStatement site)
+  let some (.theoremDecl ⟨none, .expr body, none⟩) := source.units[index]?
+    | throw (.expectedStatement site)
+  return body
+
 /-- Lower an anonymous, proof-free theorem expression at its resolved module unit.
 The expression is read from the checked registry and lowered at its original body
 site. This selects a statement for interpretation, without checking a proof. -/
 public def lowerStatement (registry : CheckedRegistry) (externalLevels : Levels.ExternalLevels)
     (signature : ExternalSignature) (maxDepth : Nat) (site : Site) (fragment : Fragment := .core) :
     Except Diagnostic (CheckedFormula signature fragment) := do
-  let some source := (registry.moduleAt site.moduleId).bind (·.source)
-    | throw (.expectedStatement site)
-  let [.unit index] := site.path | throw (.expectedStatement site)
-  let some (.theoremDecl ⟨none, .expr body, none⟩) := source.units[index]?
-    | throw (.expectedStatement site)
+  let body ← statementBody registry site
   let ctx ← checkedContext registry externalLevels signature
   return ⟨← lowerForm (signature := signature) ctx {} maxDepth (site.child .body) body⟩
 

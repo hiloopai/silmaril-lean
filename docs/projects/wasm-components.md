@@ -271,7 +271,7 @@ make check CHECK_TARGETS='+Silmaril.Wasm.Component.SyncImportITree.Examples +Sil
 | --- | --- | --- |
 | Component model | `Silmaril.Wasm.Component` | the component binary codec behind one facade (`Codec`: `mvp`, `strict`, `async` and `lax` variants, with `mvp ⊆ lax` and `strict ⊆ lax` proved), the validator (proved sound), the canonical ABI, a reference component machine, resources, streams and futures |
 | WIT | `Silmaril.Wasm.Wit` | WIT text and binary packages: parser, printer, elaboration and the custom-section encoding |
-| jco | `Silmaril.Wasm.Jco`, `Silmaril.Wasm.JcoTool` | the transpilation of components to core modules and JavaScript glue, with the stream stack |
+| jco | `Silmaril.Wasm.Jco`, `Silmaril.Wasm.JcoTool` | scalar lift/lower and adaptor models, component construction and checked read-back, with the stream stack |
 | WAC | `Silmaril.Wasm.Wac` | the WAC composition language: text, resolution and composition of components |
 | Perf | `Silmaril.Wasm.Perf` | fast paths (validator, decoder, encoder, printer) used through `@[csimp]`; each states its equation with the verified version in `Thms` |
 | Versions | `Silmaril.Wasm.Versions` | Wasm 1.0, 2.0 and Lime1 models with translations to Core 3.0 |
@@ -286,7 +286,7 @@ make check CHECK_TARGETS='+Silmaril.Wasm.Component.SyncImportITree.Examples +Sil
 | `wasm-tools` | `tools/wasm-tools` | the full build: the core subcommands plus `component new/wit/embed/targets/unbundle/semver-check`, `compose`, `smith`, `mutate`, `shrink`, `wit-smith`; every command line is read through `Silmaril.Cli.Spec.WasmTools.tool` |
 | `wasm-tools-gen` | `tools/wasm-tools` | the generator subcommands alone |
 | `wasm-tools-gen-check` | `tools/wasm-tools-gen-check` | measures how often each checked generator or mutator falls back |
-| `wasm-jco` | `tools/wasm-jco` | a jco 1.39.0 work-alike (`transpile`, `new`, `wit`, `embed`, …) |
+| `wasm-jco` | `tools/wasm-jco` | component construction, WIT extraction and embedding (`new`, `component wit`, `embed`), with a jco 1.39.0 differential suite |
 | `wasm-wac` | `tools/wasm-wac` | a WAC 0.12.0 work-alike (`compose`, `plug`, `parse`, `resolve`) |
 | `wasm-wit` | `tools/wasm-wit` | WIT text and package tools |
 | `wasm-perf` | `tools/wasm-perf` | runs the fast paths on inputs, for benchmarks |
@@ -297,7 +297,61 @@ Build them with Lake:
 ```sh
 lake build wasm-tools wasm-tools-gen wasm-tools-gen-check wasm-jco wasm-wac wasm-wit wasm-perf cli-spec cli-harness cli-demo
 .lake/build/bin/wasm-tools component wit some-component.wasm
-.lake/build/bin/wasm-jco transpile some-component.wasm -o out
+.lake/build/bin/wasm-jco component wit some-component.wasm
+```
+
+## Linking the scalar jco fixture
+
+The existing [`refsimple/dbl` and `refsimple/quad` fixture](https://github.com/hiloopai/silmaril-lean/tree/f34f4229833056aae2e2d80d0b78ef942c8a6d8d/tools/wasm-jco/tests/refsimple)
+from commit `f34f4229833056aae2e2d80d0b78ef942c8a6d8d` exercises `wasm-jco new --ref`
+and WAC plug. Both worlds belong to `test:refs`. The Core binaries checked
+here are the outputs of `wasm-tools 1.262.0 parse dbl.wat` and `parse quad.wat`
+using the [suite's pins](../../tools/wasm-jco/tests/pins.sh).
+[`ref-simple.sh`](../../tools/wasm-jco/tests/ref-simple.sh) checks byte equality
+when it regenerates the Core inputs and the `wasm-jco new --ref` outputs,
+including the retyped provider.
+
+| Fixture binary | SHA-256 |
+| --- | --- |
+| `dbl.core.wasm` | `e91f32cc2117ab4dce9ead14a40db1d60f20289af6d4636177a6a9d75d15113a` |
+| `quad.core.wasm` | `1218f9fb307453b00c2d051f793152c166397fa153531ab6a06e80678582a2cc` |
+| `dbl.ref.wasm` | `bd2fbcec90c9b8c91f3eac6a943e260e7cbf90aca71060ede64c78b8e9251adf` |
+| `quad.ref.wasm` | `d62f200b598a20e8e0679d0c3490b3895c7aaf9ae715bf9459ed3e3162bad85b` |
+| `dbl-retyped.ref.wasm` | `6e098466dc6aebbcbc2bf68e07b376e4e1af98f3ab7eb2a7321518e4267fcb33` |
+
+The [Lean bridge](../../Silmaril/Wasm/Link/JcoRef/Fixture/Thms.lean) relates
+each emitted component binary to both its decoded WAC package type and the
+typed projection of its embedded Core module. It uses the existing
+[`RefSimple.readSimple_ref`](../../Silmaril/Wasm/JcoTool/RefSimple/Thms.lean)
+and [`RefSimpleI.readSimpleI_ref`](../../Silmaril/Wasm/JcoTool/RefSimpleI/Thms.lean)
+receipts. The scalar fragment uses synchronous, empty-option canonical
+lifts and lowers. The ports are freestanding function names. The read-back
+layout labels the WIT parameter `x` as `a`. Each function takes a `u32` and
+returns a `u32` or `bool`, with Core signature `(i32) -> i32`. The jco reader
+checks the flat types, the lift indices, and the Core socket instantiation's
+`env` argument.
+
+The `transport` theorem uses the link/translation `Forth` relation for
+these two component binaries. The WAC route sends the `plug:p0` exports
+`double` and `is-odd` to the corresponding `plug:socket` arguments.
+The checked Core link resolves `env.double` and `env.is-odd` to
+function indices 0 and 1. The two routes have no remaining imports and
+agree on the socket's public `quad` and `odd-double` exports. The Core
+merge puts those exports at function indices 2 and 3, after the two
+provider exports. Changing the provider's `is-odd` result to `u32`
+preserves its Core module. WAC elaboration rejects the explicit binding at
+the scalar interface. Upstream `wac plug` 0.12.0 leaves that socket import
+open. These claims concern static routing. The existing reference
+execution theorems retain their instantiation and host hypotheses.
+The differential suite calls upstream `jco transpile` for its JavaScript
+and Core artifacts.
+
+```sh
+lake build --wfail +Silmaril.Wasm.Link.JcoRef.Fixture.Thms
+for m in Silmaril.Wasm.Link.JcoRef.Defs Silmaril.Wasm.Link.JcoRef.Fixture.Defs \
+    Silmaril.Proofs.Wasm.Link.JcoRef.Fixture Silmaril.Wasm.Link.JcoRef.Fixture.Thms; do
+  SILMARIL_REPLAY_MODULE="$m" lake env lean -DwarningAsError=true tools/compiler-explorer/Replay.lean
+done
 ```
 
 ## The `wasm-tools` command line, specified

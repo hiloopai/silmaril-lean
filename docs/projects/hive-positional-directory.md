@@ -54,6 +54,93 @@ every value present. Existing `prepareInventoryWith_eq_reference`,
 `prepareOrderedInventoryWith_scanSkippingRejected_eq_reference` apply to
 the positional parser through the shared admission interface.
 
+## Omitted trailing positions
+
+`PartitionPath.Positional.Prefix.parse` admits a prefix of the declared keys.
+The empty parent assigns zero keys. The parser checks the incoming directory's
+UTF-8 byte length, splits at literal slashes, rejects excess positions, then
+validates the whole key declaration and decodes supplied positions in order.
+Each position must be nonempty. In URI mode a single strict percent-decoding
+step checks UTF-8 and leaves decoded slashes inside their original values.
+Literal mode preserves segment text, including percent signs. Equals signs
+are ordinary text in both modes.
+
+The parser produces only present text assignments. Missing trailing keys have
+no assignment, so the typed binder applies each field's declared
+`.asNull` or `.reject` policy. `Manifest.PositionalPrefix.prepare` also adds
+each required field to the caller's required keys. The paired reader profile
+binds INT32 as ASCII decimal digits with an optional leading minus and checks
+the signed range. It binds BYTE_ARRAY constants as the UTF-8 bytes of the
+decoded text. The Hive marker string is ordinary positional text. To store
+that string as a present value, choose a distinct `nullMarker` for the
+manifest's internal canonical directory renderer.
+
+The profile agrees with PyArrow 26.0.1 DirectoryPartitioning on these supplied
+values, including omitted trailing positions. The Lean profile rejects
+surplus positions, empty components, and malformed URI escapes. PyArrow
+may ignore surplus positions or accept malformed escape text. The manifest
+checks lexical paths and complete path byte and entry limits in caller order.
+The three literal control leaves bypass partition parsing. Every other
+admitted occurrence retains its original byte lookup path, including repeats.
+
+`prepare_cells` relates each admitted virtual tuple to its decoded positional
+assignments and the same ordered typed binder. `prepare_paths` preserves the
+data occurrences in caller order. `scan_eq_reference` equates the complete
+result with independent indexed admission followed by the selected INT32 and
+BYTE_ARRAY group fold. It preserves projected batches, including zero-row
+groups, and the first typed failure. A false or unknown partition predicate
+filters rows and still observes the reached file's decoder outcome. The
+manifest supplies immutable bytes at literal paths.
+[Parser](../../Silmaril/Formats/Hive/PartitionPath/Positional/Prefix/Defs.lean) ·
+[Scan laws](../../Silmaril/Formats/Hive/Manifest/ParquetSnapshot/Int32ByteArray/PositionalPrefix/Thms.lean)
+
+The [prefix oracle](../../scripts/hive-positional-prefix-oracle/check.py)
+uses the same pinned Parquet bytes as the exact-arity profile and the
+[PyArrow 26.0.1 wheel pins](../../tests/formats/columnar-timestamp-wire/requirements.txt)
+with CPython 3.13.5. The full-scan controls compare ordered virtual assignments
+and 73 projected rows, including root files, repetitions, omitted positions, both encodings,
+and a selected payload error in the third group of a later file.
+
+```sh
+lake build --wfail +Silmaril.Formats.Hive.Manifest.ParquetSnapshot.Int32ByteArray.PositionalPrefix.Checks
+lake env leanchecker --fresh Silmaril.Formats.Hive.Manifest.ParquetSnapshot.Int32ByteArray.PositionalPrefix.Thms
+python -I scripts/hive-positional-prefix-oracle/check.py
+```
+
+### Prepared scans with checked EOF
+
+`PositionalPrefix.Prepared.prepare` applies the same directory-prefix
+admission, captures the lookup result at each original literal path in
+caller order and binds the same selected pair reader. Repeated paths
+remain separate occurrences. Preparation checks EOF once per occurrence
+with the ordinary file, footer, page and row limits and an additional
+`maxCheckGroups` cap. The check stops at the first decoder failure and
+discards successful groups. A failed source or an over-cap source stays
+in the prepared listing for ordinary execution.
+
+A warm `Checked.run` omits an occurrence only if the partition predicate
+returns `some false` and the captured reader verified EOF. Unknown
+predicates keep the reader path, including any decoder error. Lean proves
+equality with the full prefix scan for the entire projected trace, including
+its schema, ordered rows and batches, and first terminal outcome. Preparing
+and running also preserves the full scan's admission failures.
+[Definitions](../../Silmaril/Formats/Hive/Manifest/ParquetSnapshot/Int32ByteArray/PositionalPrefix/Prepared/Defs.lean) ·
+[Theorems](../../Silmaril/Formats/Hive/Manifest/ParquetSnapshot/Int32ByteArray/PositionalPrefix/Prepared/Thms.lean)
+
+The oracle compares 45 additional projected rows across a certified
+scan, a scan above its certification cap, and a scan whose rejected file
+fails in its third group. It pins the clean and corrupted bytes and
+uses PyArrow to read every reached group before applying the partition
+filter. The Lean comparator checks skip eligibility, literal paths,
+unknown and lookup failures, and the exact nested cause of the late error.
+[Oracle](../../scripts/hive-positional-prefix-oracle/check.py)
+
+```sh
+lake build --wfail +Silmaril.Formats.Hive.Manifest.ParquetSnapshot.Int32ByteArray.PositionalPrefix.Prepared.Checks
+lake env leanchecker --fresh Silmaril.Formats.Hive.Manifest.ParquetSnapshot.Int32ByteArray.PositionalPrefix.Prepared.Thms
+python -I scripts/hive-positional-prefix-oracle/check.py
+```
+
 ## Replay
 
 [The oracle](../../scripts/hive-positional-path-oracle/Oracle.py)

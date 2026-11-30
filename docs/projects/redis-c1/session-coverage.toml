@@ -1,0 +1,110 @@
+schema = 1
+status = "partial-model-evidence"
+reference = "reference.json"
+lean_definitions = "Silmaril.Servers.Redis.Session.Defs"
+lean_theorems = "Silmaril.Servers.Redis.Session.Thms"
+lean_examples = "Silmaril.Servers.Redis.Session.Checks"
+
+[profile]
+mode = "standalone linux/amd64, ordinary synchronous clients with no authentication gate"
+input = "already-framed byte argv, in supplied server execution order"
+observations = ["typed replies and errors", "selected database per connection", "logical stores"]
+initial_database = 0
+default_database_count = 16
+sources = ["src/networking.c#L126-L145", "src/config.c#L4309", "src/server.c#L3175-L3204"]
+excluded = ["wire encoding and exact error text", "connection lifecycle and network scheduling", "HELLO and RESP negotiation", "subscribed-mode PING", "authentication and ACL", "transactions", "expiry", "cluster and replication", "persistence and resource limits", "commands and options absent from this shard"]
+
+[[form]]
+argv = "SELECT index"
+metadata = "src/commands/select.json"
+source = ["src/db.c#L1212-L1217", "src/db.c#L1602-L1622"]
+observation = "OK changes only the issuing connection's database. The selected store is shared with every connection on that database."
+lean = ["ControlArgv", "MultiClient"]
+
+[[form]]
+argv = "PING"
+metadata = "src/commands/ping.json"
+source = ["src/server.c#L5587-L5609"]
+observation = "Simple PONG outside subscribed mode."
+lean = ["ControlArgv"]
+
+[[form]]
+argv = "PING message"
+metadata = "src/commands/ping.json"
+source = ["src/server.c#L5587-L5609"]
+observation = "Bulk message, including empty or binary data, outside subscribed mode."
+lean = ["ControlArgv"]
+
+[[form]]
+argv = "ECHO message"
+metadata = "src/commands/echo.json"
+source = ["src/server.c#L5611-L5613"]
+observation = "Bulk message, including empty or binary data."
+lean = ["ControlArgv"]
+
+[[form]]
+argv = "GET key"
+metadata = "src/commands/get.json"
+source = ["src/t_string.c#L458-L478"]
+observation = "Delegates bulk, null and wrong-type replies to the core at the selected store."
+lean = ["DataArgv", "MultiClient"]
+
+[[form]]
+argv = "SET key value"
+metadata = "src/commands/set.json"
+source = ["src/t_string.c#L87-L178", "src/t_string.c#L436-L445"]
+observation = "Delegates plain SET to the core at the selected store."
+lean = ["DataArgv", "MultiClient"]
+
+[[form]]
+argv = "DEL key [key ...]"
+metadata = "src/commands/del.json"
+source = ["src/db.c#L1468-L1489"]
+observation = "Delegates variadic DEL to the core at the selected store, including repeated keys."
+lean = ["DataArgv", "MultiClient"]
+
+[[form]]
+argv = "LPUSH key element [element ...]"
+metadata = "src/commands/lpush.json"
+source = ["src/t_list.c#L484-L531"]
+observation = "Delegates list insertion to the core at the selected store."
+lean = ["DataArgv", "MultiClient"]
+
+[[form]]
+argv = "LPOP key"
+metadata = "src/commands/lpop.json"
+source = ["src/t_list.c#L818-L869", "src/t_list.c#L913-L916"]
+observation = "Delegates count-free LPOP to the core at the selected store."
+lean = ["DataArgv", "MultiClient"]
+
+[[failure]]
+form = "SELECT or ECHO with zero or multiple operands, or PING with multiple operands"
+source = ["src/server.c#L4667-L4679", "src/server.c#L5587-L5595"]
+result = "ArgError.wrongArity before operand conversion"
+lean = ["ControlArgv"]
+
+[[failure]]
+form = "SELECT with noncanonical decimal or signed 64-bit overflow"
+source = ["src/util.c#L477-L552", "src/util.h#L31", "src/object.c#L1228-L1245", "src/object.c#L1267-L1278"]
+result = "ArgError.invalidInteger"
+lean = ["ControlArgv"]
+
+[[failure]]
+form = "SELECT with a signed 64-bit value outside the C int range"
+source = ["src/object.c#L1267-L1326"]
+result = "ArgError.integerOutOfRange"
+lean = ["ControlArgv"]
+
+[[failure]]
+form = "SELECT with a negative C int or a C int at least the configured database count"
+source = ["src/db.c#L1212-L1217", "src/db.c#L1602-L1622"]
+result = "ExecutionError.databaseOutOfRange with the previous selection intact"
+lean = ["ControlArgv", "MultiClient"]
+
+[[failure]]
+form = "SELECT of an in-range database with no store, or a data command with no selected store"
+source = []
+result = "ExecutionError.missingStore with no state change"
+scope = "Partial model states only. The reference allocates every configured store at startup."
+lean = ["MissingStores"]
+theorem = "Silmaril.Servers.Redis.Session.step_ne_missingStore"

@@ -58,6 +58,31 @@ Native LambdaSSA packing supports operand schedules whose silent residuals conta
 
 The audit ran targeted Lake builds at the pinned revisions. The Moria n-ary, MLIR loop and λRTL round-trip modules and the legacy canonical RTL module passed with `--wfail`. The thesis TAC and de Bruijn quotient checks also built. The audited capstone axiom closures are subsets of `propext`, `Classical.choice` and `Quot.sound`. The selected historical branch tips and the legacy quantitative and observational results were compared by source. The paper-fix theorem was inspected as manuscript text. The Nucleus branch ran `cargo test --locked -p covalence-logic-hol-derived --test lambda_seq`.
 
+## Relabeling computed-product producers
+
+For the singleton computed-product branch-binding quotient, use `rawFunctor`
+and `guardedFunctor` with a type- and effect-preserving `InstrSig` map.
+`normalize_natural` says that normalization commutes with relabeling, and
+`homNaturalIso` gives that comparison for fixed source and target types.
+The maps preserve the scoped composition, fixed-factor actions, exact
+copairing and bind-first feedback. The result uses the computed-product
+seed and its guarded representatives.
+[Public maps and laws](../../Silmaril/SSA/Isotope/LambdaSSA/Rewrite/Theory/Closure/Paper/WithComputedProductProducers/BranchBinding/InstructionMap/Thms.lean)
+
+`interpret_reduct` compares relabeled arrows with interpretation in the
+reduct of a coherent model. The raw and guarded equation maps preserve
+satisfaction for the stated strong Elgot Freyd models with central unit
+and the shared tensor comparison. The checked example forgets a Boolean
+tag on an effectful producer and verifies both the raw equation and the
+guarded once-only arrow.
+[Model reduct and satisfaction](../../Silmaril/SSA/Isotope/LambdaSSA/Rewrite/Theory/Closure/Paper/WithComputedProductProducers/BranchBinding/InstructionMap/Institution/Thms.lean) ·
+[Checked example](../../Silmaril/SSA/Isotope/LambdaSSA/Rewrite/Theory/Closure/Paper/WithComputedProductProducers/BranchBinding/InstructionMap/Example/Thms.lean)
+
+```sh
+lake build --wfail +Silmaril.SSA.Isotope.LambdaSSA.Rewrite.Theory.Closure.Paper.WithComputedProductProducers.BranchBinding.InstructionMap.Example.Thms \
+  +Silmaril.SSA.Isotope.LambdaSSA.Rewrite.Theory.Closure.Paper.WithComputedProductProducers.BranchBinding.InstructionMap.Institution.Thms
+```
+
 ## Alternating feedback and binary-fold uniformity
 
 `Region.Paper.WithCaseReturns.BinaryFold.local_square` derives the literal simulation square in the existing case-return relation for an alternating two-mode step. It uses a guarded case for the ordinary coproduct fold, then substitutes the case-return equation for the bound fold. The separately named binary-fold quotient adds the typed one-block simulation seed. Its `double_step` theorem applies to every guarded chosen-coproduct step in that quotient. The seed is sound under the shared-tensor strong Elgot Freyd hypotheses used by Paper soundness. Reflection of equations back to the case-return quotient remains open.

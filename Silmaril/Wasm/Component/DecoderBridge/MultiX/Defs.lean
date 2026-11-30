@@ -192,14 +192,14 @@ structure NodesInv (r : RefComponent) (xs : List NodeRun)
   insts : ∃ ι, M.store.insts = [ι] ∧ InstOk ι
   func0 : ArenaField.funcs.get? M.store ⟨0⟩ = some (.host fWit ⟨0⟩)
   calls : M.pending = [] ∧ M.results = []
-  core : Silmaril.Wasm.Execution.Core.StoreOk M.store.core ∧ HostTy M.store.core
+  core : Silmaril.Wasm.Execution.Core.StoreOk M.core ∧ HostTy M.core
   frame : ∃ (R : RSt) (sc : Instantiate.Scope (core3 neverFail)) (pre : RefComponent) (mi : Nat)
       (cargs : List (String × Nat)) (post : RefComponent)
       (esN : List (List (String × Silmaril.Wasm.Execution.Core.ExternAddr))),
     refRead r = some R ∧ firstCore? r = some (pre, mi, cargs, post) ∧
     es = funcExports sc.exports ∧ FrameRelX (coreMods pre) R sc M.store ∧
     sc.frame.coreInstances = instsVal (preInsts pre) ++ esN ∧
-    List.Forall₂ (NodeAt M.store.core) xs esN
+    List.Forall₂ (NodeAt M.core) xs esN
 
 /-! ## The pieces -/
 
@@ -330,9 +330,9 @@ def Task.callLift : Prop :=
     (v : BitVec 32),
     M.ctl = [] → M.store.lockdown = false → M.store.nestingDepth = 0 →
     (∃ ι, M.store.insts = [ι] ∧ InstOk ι) → M.pending = [] → M.results = [] →
-    Silmaril.Wasm.Execution.Core.StoreOk M.store.core → HostTy M.store.core →
+    Silmaril.Wasm.Execution.Core.StoreOk M.core → HostTy M.core →
     ArenaField.funcs.get? M.store f = some (.lifted a ty {} ⟨0⟩) → TyRel ty getTy →
-    Silmaril.Wasm.Component.Engine.CoreEngine.Steps (core3 neverFail) (M.store.core, (core3 neverFail).invoke a []) y →
+    Silmaril.Wasm.Component.Engine.CoreEngine.Steps (core3 neverFail) (M.core, (core3 neverFail).invoke a []) y →
     (core3 neverFail).status y.1 y.2 = .returned (.values [⟨.int .i32, v⟩]) →
     ∃ M', LinkedSession.SessRun first.prof (Host.ofEmbedder embL) M 0 [(f, [])]
       [some [toRefVal (.u32 v)]] M' ∧ M'.host = M.host

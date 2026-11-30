@@ -1,7 +1,7 @@
 module
 
-import Silmaril.Formats.Hive.Manifest.ParquetSnapshot.Heterogeneous.Discovery.Defs
-meta import Silmaril.Formats.Hive.Manifest.ParquetSnapshot.Heterogeneous.Discovery.Defs
+import Silmaril.Formats.Hive.Manifest.ParquetSnapshot.Heterogeneous.Discovery.Prepared.Defs
+meta import Silmaril.Formats.Hive.Manifest.ParquetSnapshot.Heterogeneous.Discovery.Prepared.Defs
 
 open Silmaril Silmaril.Formats Silmaril.Relational
 open Silmaril.Formats.Hive.Manifest.Heterogeneous
@@ -100,6 +100,47 @@ private def select (schema : Scan.Schema String Kind) (positions : Array Nat) :
     else throw (IO.userError s!"invalid projected position {position}")
   return Scan.Projection.ofArray indices
 
+private def checkPrepared (directory : System.FilePath) (good bad : List Entry) (offset : Nat) : IO Unit := do
+  let [first, second, third, fourth] := good.map (·.path) | throw (IO.userError "unexpected fixture count")
+  let listing := ["_SUCCESS", first, "ignored/%GG/notes.txt", second, "_common_metadata", third, fourth]
+  let projection ← select declared.output #[5, 3, 6, 0, 4, 2, 5]
+  let predicate : Scan.Predicate declared.partitions.toScan Cell :=
+    fun row => (row (1 : Fin 2)).map (fun rank => decide (rank.toInt < 9))
+  let prepare := Discovery.Prepared.prepare declared {} ⟨7, 512⟩ {}
+  let prepared ← require (prepare 16 (listingBytes good) listing)
+  let clean := prepared.run predicate predicate projection
+  requireEos clean
+  compare directory "prepared_clean" clean
+  compare directory "prepared_clean" (prepared.run predicate (fun _ => some false) projection)
+  let unknown := prepared.run predicate (fun _ => none) projection
+  requireEos unknown
+  compare directory "prepared_unknown" unknown
+  let caps ← require (prepare 0 (listingBytes good) listing)
+  compare directory "prepared_unknown" (caps.run predicate predicate projection)
+  let full ← require (Discovery.scan declared {} ⟨7, 512⟩ {} (listingBytes good) listing)
+  compare directory "prepared_unknown"
+    (full.scan projection (fun row => predicate (Hive.TypedPartitions.partitionCells row)))
+
+  let byRegion : Scan.Predicate declared.partitions.toScan Cell :=
+    fun row => (row (0 : Fin 2)).map (fun _ => true)
+  let nullable := prepared.run byRegion (fun _ => some false) projection
+  requireEos nullable
+  compare directory "prepared_null" nullable
+  let damaged ← require (prepare 16 (listingBytes bad) listing)
+  let late := damaged.run predicate predicate projection
+  expectLate late second offset 3
+  compare directory "prepared_late" late
+
+  let badOpen := fun path => if path = second then ⟨ByteArray.empty⟩ else listingBytes good path
+  let opened ← require (prepare 16 badOpen listing)
+  match (opened.run predicate predicate projection).termination with
+  | .readError (.file 3 path (.openParquet _)) =>
+    unless path == second do throw (IO.userError "prepared open error changed the literal path")
+  | _ => throw (IO.userError "prepared scan hid a file open error")
+  match prepare 16 (listingBytes good) ["_SUCCESS", "../bad.parquet"] with
+  | .error (.entry 1 "../bad.parquet" (.path (.relativePath "../bad.parquet" .invalidSegment))) => pure ()
+  | _ => throw (IO.userError "prepared scan changed the listing admission error")
+
 private def controls (entry : Entry) : IO Unit := do
   let file ← require (prepareFile declared.partitions {} entry.path)
   unless file.path.declared == entry.path && file.path.filename == "z%41.parquet" do
@@ -177,4 +218,5 @@ public def main (args : List String) : IO Unit := do
   unless entry.path == first do throw (IO.userError "manifest order lost")
   controls entry
   checkDiscovery directory good bad offset
-  IO.println "Verified ordered Hive typed Events, projections, listing discovery and original late Parquet prefix"
+  checkPrepared directory good bad offset
+  IO.println "Verified ordered Hive typed Events, projections, discovery and checked EOF pruning"

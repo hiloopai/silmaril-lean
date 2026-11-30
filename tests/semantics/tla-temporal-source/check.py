@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check parsed flexible quantification, LiveHourClock and pinned Memory replay."""
+"""Check parsed flexible quantification, LiveHourClock and pinned cache theorems."""
 
 import os
 from pathlib import Path
@@ -33,10 +33,17 @@ def main():
             lake, "build", "--wfail",
             "+Silmaril.Logic.Temporal.TLA.Surface.Parser.Defs",
             "+Silmaril.Logic.Temporal.TLA.Data.Tagged.Collections.Thms",
+            "+Silmaril.Logic.Temporal.TLA.Data.Tagged.Collections.Binders.Thms",
+            "+Silmaril.Logic.Temporal.TLA.Data.Tagged.Collections.Union.Thms",
+            "+Silmaril.Logic.Temporal.TLA.Data.Thms",
+            "+Silmaril.Logic.Temporal.TLA.DataElab.Case.Thms",
             "+Silmaril.Logic.Temporal.TLA.Data.Tagged.Collections.RecordSet.Thms",
             "+Silmaril.Logic.Temporal.TLA.DataElab.Collections.Tagged",
             "+Silmaril.Logic.Temporal.TLA.DataElab.Tagged.Thms",
             "+Silmaril.Logic.Temporal.TLA.DataElab.Temporal.Thms",
+            "+Silmaril.Logic.Temporal.TLA.DataElab.Temporal.Predecessor.Defs",
+            "+Silmaril.Logic.Temporal.TLA.DataElab.NamedFunctions.Source.Thms",
+            "+Silmaril.Logic.Temporal.TLA.DataElab.WriteThroughCache.Thms",
             "+Silmaril.Logic.Temporal.TLA.StutterReduction.Thms",
             "+Mathlib.Data.Nat.Find",
         ],
@@ -62,13 +69,27 @@ def main():
             check=True,
         )
         memory["stage_write_through_cache_sources"](staging, Path(temporary))
+        predicates = HERE.parent / "tla-named-functions"
         subprocess.run(
             [lake, "env", "lean", "-DautoImplicit=false", "-DwarningAsError=true",
-             str(HERE / "InstanceReplay.lean")],
+             f"--root={predicates}", "-o", str(Path(temporary) / "CachePredicates.olean"),
+             str(predicates / "CachePredicates.lean")],
             cwd=ROOT,
-            env={**os.environ, "SILMARIL_TLA_MEMORY_FIXTURES": temporary},
+            env={**os.environ, "SILMARIL_TLA_VMEM_FIXTURES": temporary},
             check=True,
         )
+        lean_path = os.pathsep.join(filter(None, (temporary, os.environ.get("LEAN_PATH"))))
+        for fixture in ("InstanceReplay", "WriteThroughCacheEnqueue", "WriteThroughCacheRefinement"):
+            output = []
+            if fixture == "InstanceReplay":
+                output = [f"--root={HERE}", "-o", str(Path(temporary) / "InstanceReplay.olean")]
+            subprocess.run(
+                [lake, "env", "lean", "-DautoImplicit=false", "-DwarningAsError=true",
+                 *output, str(HERE / f"{fixture}.lean")],
+                cwd=ROOT,
+                env={**os.environ, "LEAN_PATH": lean_path, "SILMARIL_TLA_MEMORY_FIXTURES": temporary},
+                check=True,
+            )
 
 
 if __name__ == "__main__":

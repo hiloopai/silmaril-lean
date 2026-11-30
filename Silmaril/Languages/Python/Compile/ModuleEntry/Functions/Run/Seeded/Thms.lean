@@ -345,7 +345,7 @@ theorem effect_conditionalAssert {scope : Source.Scope} (space : Namespace) (con
 theorem callback_path (space : Namespace) (context : CallContext) (closure : Function) :
     let invocation := callbackInvocation space context.heap closure
     let (events, residual) := invocation.runPrefix context.table context.fuel
-    (labelledIn context.table (callbackSession space context.heap).globals).Path
+    (Core.Closure.Executor.labelledWith context.table invocation.globals invocation.classBuilder).Path
       invocation.state events residual.state :=
   (callbackInvocation space context.heap closure).run_path context.table context.fuel
 
@@ -937,7 +937,8 @@ theorem textSliceOperand_agrees {layout : Core.Closure.Layout} (space : Namespac
           | _ => .unsupported) := by
   cases sliced : receiver.slice? bounds <;>
     simp [lowerCallOperand, Core.Module.SeededCall.Operand.eval, Core.Module.Functions.Operand.lower,
-      Core.Closure.Executor.Operand.evalIn, sliced, Except.map, Except.mapError, seededValue]
+      Core.Closure.Executor.Operand.evalIn, Core.Closure.Executor.Operand.prepareIn,
+      Core.Closure.Executor.Operand.evalWith, Core.Closure.Executor.withHeap, Core.Closure.Executor.preparationResult, sliced, Except.map, Except.mapError, seededValue]
 
 theorem observeArgumentIn_textSlice {space : Namespace} {context : CallContext}
     {receiver result : Core.Text} {bounds : Core.SliceBounds} (allowEscaped : Bool)
@@ -1005,7 +1006,9 @@ theorem invokeDescriptor_dictionaryEqual (heap : Heap) (left right : Core.Module
     invokeDescriptor heap (.helper .assertEqual) [.dictionary left, .dictionary right] =
       (⟨if Core.Module.Dictionary.equalContents lhs rhs then .ok .none
         else .error (.raised (.assertionError (.dictionaryPair lhs rhs))), none⟩, heap) := by
-  simp [invokeDescriptor, Core.Module.SeededCall.assertDictionaryEqual, leftLive, rightLive]
+  by_cases equal : Core.Module.Dictionary.equalContents lhs rhs = true <;>
+    simp [invokeDescriptor, Core.Module.SeededCall.assertDictionaryEqual,
+      Core.Closure.Heap.compareDictionaries, leftLive, rightLive, equal]
 
 theorem observeNestedCallIn_settledArguments {space : Namespace} {context : CallContext}
     {destination : Core.Module.Functions.Destination} {name : String} {callee : Value}

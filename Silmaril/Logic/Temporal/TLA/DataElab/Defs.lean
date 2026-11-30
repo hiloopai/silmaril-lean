@@ -20,7 +20,7 @@ universe u
 public section
 
 inductive Unsupported where
-  | literal | cartesian | caseExpression | tupleBinder | setMapBounds
+  | literal | cartesian | tupleBinder | setMapBounds
   | function | functionBounds | functionSet | index | tuple | record | recordSet | field
   | except | actionOrTemporal | proofOrQualifiedReference | labeled | letDeclaration
   deriving DecidableEq, Repr
@@ -83,6 +83,7 @@ private inductive Local (signature : ExternalSignature) (fragment : Fragment) wh
   | expression (term : Term signature fragment)
   | closure (home : Site) (body : Surface.Expr) (captured : List (BindingId × Local signature fragment))
   | named (binding : Binding)
+  | primitive (id : BindingId)
   | instanceOperator (site : Site) (binding : Binding)
       (host : List (BindingId × Local signature fragment))
 
@@ -91,6 +92,15 @@ private abbrev Context (signature : ExternalSignature) (fragment : Fragment) :=
 
 private abbrev Visit (signature : ExternalSignature) (fragment : Fragment) :=
   Context signature fragment → Site → Surface.Expr → LowerM (Term signature fragment)
+
+private abbrev LowerNamedLet (signature : ExternalSignature) (fragment : Fragment) :=
+  Visit signature fragment → Context signature fragment → Site → List Surface.Bound →
+    Surface.Expr → Surface.Expr → LowerM (Term signature fragment)
+
+private structure Lowering (signature : ExternalSignature) (fragment : Fragment) where
+  namedLet : LowerNamedLet signature fragment := fun _ _ site _ _ _ =>
+    fail (site.child (.letDecl 0)) (.unsupported .letDeclaration)
+  parsedPrimitive : BindingId → Bool := fun _ => false
 
 private abbrev GlobalApply (signature : ExternalSignature) (fragment : Fragment) :=
   Site → Binding → List (Local signature fragment) → LowerM (Term signature fragment)
@@ -144,6 +154,9 @@ private def lowerBuiltin (site : Site) (name : Name) (args : List (Term signatur
   | .symbol .infix "\\union", [l, r] =>
     if enabled : fragment = .collections then pure (.setUnion enabled l r)
     else fail site (.unsupportedBuiltin (.builtin name))
+  | .symbol .prefix "UNION", [operand] =>
+    if enabled : fragment = .collections then pure (.sUnion enabled operand)
+    else fail site (.unsupportedBuiltin (.builtin name))
   | .symbol .infix "\\land", [l, r] => pure (.logic .and l r)
   | .symbol .infix "\\lor", [l, r] => pure (.logic .or l r)
   | .symbol .infix "=>", [l, r] => pure (.logic .implies l r)
@@ -179,6 +192,7 @@ private def applyClosure (visit : Visit signature fragment) (home : Site) (body 
   visit (formals ++ captured) (home.child .body) body
 
 private def applyGlobal (registry : CheckedRegistry) (visit : Visit signature fragment)
+    (parsedPrimitive : BindingId → Bool)
     (site : Site) (binding : Binding) (args : List (Local signature fragment)) :
     LowerM (Term signature fragment) := do
   match binding.id with
@@ -192,13 +206,14 @@ private def applyGlobal (registry : CheckedRegistry) (visit : Visit signature fr
     | .variable =>
       if args.isEmpty then pure (.flexible binding.id) else fail site (.invalidApplication binding.id)
     | .operator =>
-      let some mod := registry.moduleAt home.moduleId
-        | fail site (.unavailableDefinition binding.id)
-      match mod.source with
-      | none => lowerPrimitive site binding args
-      | some source =>
-        let some body := sourceBody source home.path | fail site (.unavailableDefinition binding.id)
-        applyClosure visit home body [] args
+      if parsedPrimitive binding.id then lowerPrimitive site binding args else do
+        let some mod := registry.moduleAt home.moduleId
+          | fail site (.unavailableDefinition binding.id)
+        match mod.source with
+        | none => lowerPrimitive site binding args
+        | some source =>
+          let some body := sourceBody source home.path | fail site (.unavailableDefinition binding.id)
+          applyClosure visit home body [] args
     | _ => fail site (.missingLexicalBinding binding.id)
 
 private def applyBinding (visit : Visit signature fragment) (global : GlobalApply signature fragment)
@@ -210,6 +225,7 @@ private def applyBinding (visit : Visit signature fragment) (global : GlobalAppl
     if args.isEmpty then pure term else fail site (.invalidApplication binding.id)
   | some (.closure home body captured) => applyClosure visit home body captured args
   | some (.named target) => global site target args
+  | some (.primitive id) => lowerPrimitive site { binding with id } args
   | some (.instanceOperator origin target host) => invoke host origin target args
   | none => global site binding args
 
@@ -368,14 +384,15 @@ private def prepareInstance (registry : CheckedRegistry) (site : Site) (plan : I
     (fun formals rhs target => return .expression (← invoke formals rhs target []))
     (fun rhs target => .instanceOperator rhs target frame)
 
-private def lower (registry : CheckedRegistry) (fragment : Fragment)
+private def lowerWith (registry : CheckedRegistry) (fragment : Fragment)
+    (profile : Lowering signature fragment)
     (allowPrime allowInstances : Bool) (fuel : Nat) (frame : Context signature fragment)
     (locals : Context signature fragment) (site : Site) (request : Request signature fragment) :
     LowerM (Term signature fragment) := do
   match fuel with
   | 0 => fail site .expansionLimit
   | remaining + 1 =>
-    let descend := lower registry fragment allowPrime allowInstances remaining
+    let descend := lowerWith registry fragment profile allowPrime allowInstances remaining
     let visit : Visit signature fragment := fun context origin expr =>
       descend frame context origin (.expression expr)
     let invoke (host : Context signature fragment) : GlobalApply signature fragment :=
@@ -386,7 +403,7 @@ private def lower (registry : CheckedRegistry) (fragment : Fragment)
           let step ← prepareInstance registry origin plan member args frame visit
             (fun formals rhs target args => descend frame formals rhs (.invoke target args))
           return ← invoke step.frame origin step.home step.arguments
-      applyGlobal registry visit origin binding args
+      applyGlobal registry visit profile.parsedPrimitive origin binding args
     let apply := applyBinding visit global invoke frame locals site
     if let .invoke binding args := request then
       return ← apply binding args
@@ -411,7 +428,15 @@ private def lower (registry : CheckedRegistry) (fragment : Fragment)
     | .ifThenElse condition yes no =>
       return .ite (← visit locals (site.child (.operand 0)) condition)
         (← visit locals (site.child (.operand 1)) yes) (← visit locals (site.child (.operand 2)) no)
+    | .cases arms other =>
+      let values ← arms.zipIdx.mapM fun (arm, i) => do
+        let armSite := site.child (.arm i)
+        return (← visit locals (armSite.child (.operand 0)) arm.condition,
+          ← visit locals (armSite.child (.operand 1)) arm.result)
+      return .cases values (← other.mapM (visit locals (site.child .other)))
     | .junction kind items => return .junction kind (← operands items)
+    | .letIn [.definition (.function _ _ bounds rhs)] body =>
+      profile.namedLet visit locals site bounds rhs body
     | .letIn declarations body =>
       visit (← lowerLetContext locals site declarations) (site.child .body) body
     | .rigidQuant kind binders body =>
@@ -458,8 +483,9 @@ private def lower (registry : CheckedRegistry) (fragment : Fragment)
       if enabled : fragment = .collections then pure (.string enabled value)
       else unsupported .literal
     | .literal _ => unsupported .literal
-    | .cartesian _ => unsupported .cartesian
-    | .cases .. => unsupported .caseExpression
+    | .cartesian factors =>
+      if enabled : fragment = .collections then return .cartesian enabled (← operands factors)
+      else unsupported .cartesian
     | .function bounds body =>
       if enabled : fragment = .collections then
         lowerFunction registry visit locals site enabled bounds body
@@ -498,6 +524,9 @@ private def lower (registry : CheckedRegistry) (fragment : Fragment)
     | .action .. | .fairness .. | .temporalQuant .. => unsupported .actionOrTemporal
     | .labeled .. => unsupported .labeled
 termination_by structural fuel
+
+private def lower (registry : CheckedRegistry) (fragment : Fragment) :=
+  lowerWith (signature := signature) registry fragment {}
 
 private def definitionBody (registry : CheckedRegistry) (id : BindingId) :
     Except Diagnostic (Site × Surface.Expr) := do

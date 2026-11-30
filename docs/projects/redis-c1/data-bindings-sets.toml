@@ -1,0 +1,309 @@
+schema = 1
+reference = "reference.json"
+inventory = "inventory.json"
+coverage_ledger = "coverage.toml"
+batch = 2
+status = "experimental"
+upstream_refinement = "unproved"
+requires = ["data-bindings.toml"]
+
+[profile]
+release = "8.12.0"
+inventory_profile = "standalone-core"
+mode = "standalone-primary"
+platform = "linux/amd64 (LP64, two's complement)"
+observations = [
+  "Logical reply or handler error, and key/type/byte contents after each atomic step",
+  "Sets by member equality, unordered replies by permutation, and SMISMEMBER by argument position",
+  "Random commands by finite admissible samples and, for SPOP, removal of exactly the sampled members",
+]
+assumptions = [
+  "Ordinary requests after handler admission, with byte arguments admitted by transport and resource limits.",
+  "One finite logical database of strings and nonempty lists, hashes and sets, with no key or member deadlines, expiry sweeps, eviction, external mutation, or allocation failures.",
+  "Argument counts, set sizes and reply lengths fit the upstream representations. Numeric operands modeled as Int are canonical signed decimal arguments, including values that overflow signed 64-bit.",
+]
+excluded_observations = [
+  "Wire/session/dispatch ownership: inline and multibulk framing, lexical integer failures, option-token decoding (including tokens with embedded NUL), wrong arity, RESP2 versus RESP3 collection tags, ACL and replication/transaction dispatch.",
+  "Clock and expiry ownership: key and member deadlines, lazy and active expiry, metadata on mutations, and expiry propagation.",
+  "Layout and resource ownership: intset, listpack and hash table encoding, iteration order, sampling distribution and implementation-specific support, accounting, resource failures and asynchronous effects.",
+  "Cluster, persistence, plugins, and other collection families, including sorted sets.",
+]
+
+[coverage]
+full = "All decoded forms of the entry within this profile."
+partial = "Only the covered forms or operands, with exact exclusions stated."
+family = "set"
+area = "collections"
+
+[model]
+defs = "Silmaril/Servers/Redis/Data/Sets/Defs.lean"
+theorems = "Silmaril/Servers/Redis/Data/Sets/Thms.lean"
+kernel_examples = "Silmaril/Servers/Redis/Data/Sets/Checks.lean"
+unordered_reply = "Silmaril.Servers.Redis.Data.Sets.unorderedReply_eq_some_iff"
+error_store = "Silmaril.Servers.Redis.Data.Sets.error_preserves_store"
+
+[empirical]
+kind = "sample differential check"
+runtime_pin = "reference.json#runtime.image"
+fixture = "tests/servers/redis-data/SetsDifferential.lean"
+runner = "tests/servers/redis-data/check_sets.py"
+command = "python3 -B tests/servers/redis-data/check_sets.py"
+initial_database = "empty"
+observations = [
+  "RESP2 replies including error text, with observed unordered enumerations and random samples replayed as candidate choices",
+  "Logical contents for each fixture key and total key count after each request",
+  "Shared list and hash type errors on set keys, set type errors on hash keys, null-array versus empty replies, and STORE preserving or replacing a hash destination",
+]
+
+[[forms]]
+id = "sadd"
+inventory_entry = "sadd"
+form = "SADD key member [member ...]"
+constructor = "sadd"
+coverage = "full"
+redis_source = ["src/commands/sadd.json", "src/t_set.c", "tests/unit/type/set.tcl"]
+docs = "content/commands/sadd.md"
+empirical_cases = ["new and existing keys", "duplicate and binary members", "wrong type"]
+
+[[forms]]
+id = "srem"
+inventory_entry = "srem"
+form = "SREM key member [member ...]"
+constructor = "srem"
+coverage = "full"
+redis_source = ["src/commands/srem.json", "src/t_set.c", "tests/unit/type/set.tcl"]
+docs = "content/commands/srem.md"
+empirical_cases = ["missing members", "duplicates", "delete on empty", "wrong type"]
+
+[[forms]]
+id = "scard"
+inventory_entry = "scard"
+form = "SCARD key"
+constructor = "scard"
+coverage = "full"
+redis_source = ["src/commands/scard.json", "src/t_set.c", "tests/unit/type/set.tcl"]
+docs = "content/commands/scard.md"
+empirical_cases = ["missing and existing keys", "wrong type"]
+
+[[forms]]
+id = "sismember"
+inventory_entry = "sismember"
+form = "SISMEMBER key member"
+constructor = "sismember"
+coverage = "full"
+redis_source = ["src/commands/sismember.json", "src/t_set.c", "tests/unit/type/set.tcl"]
+docs = "content/commands/sismember.md"
+empirical_cases = ["missing and existing keys", "wrong type"]
+
+[[forms]]
+id = "smismember"
+inventory_entry = "smismember"
+form = "SMISMEMBER key member [member ...]"
+constructor = "smismember"
+coverage = "full"
+redis_source = ["src/commands/smismember.json", "src/t_set.c", "tests/unit/type/set.tcl"]
+docs = "content/commands/smismember.md"
+empirical_cases = ["order", "duplicate queries", "missing key", "wrong type"]
+
+[[forms]]
+id = "smove"
+inventory_entry = "smove"
+form = "SMOVE source destination member"
+constructor = "smove"
+coverage = "full"
+redis_source = ["src/commands/smove.json", "src/t_set.c", "tests/unit/type/set.tcl"]
+docs = "content/commands/smove.md"
+empirical_cases = ["missing source masks destination error", "wrong destination before member lookup", "aliasing", "new destination", "existing member"]
+
+[[forms]]
+id = "smembers"
+inventory_entry = "smembers"
+form = "SMEMBERS key"
+constructor = "smembers"
+coverage = "full"
+redis_source = ["src/commands/smembers.json", "src/t_set.c", "tests/unit/type/set.tcl"]
+docs = "content/commands/smembers.md"
+empirical_cases = ["missing and existing keys", "unordered enumeration"]
+
+[[forms]]
+id = "sdiff"
+inventory_entry = "sdiff"
+form = "SDIFF key [key ...]"
+constructor = "sdiff"
+coverage = "full"
+redis_source = ["src/commands/sdiff.json", "src/t_set.c", "tests/unit/type/set.tcl"]
+docs = "content/commands/sdiff.md"
+empirical_cases = ["missing inputs", "first-key alias", "wrong type after missing key"]
+
+[[forms]]
+id = "sinter"
+inventory_entry = "sinter"
+form = "SINTER key [key ...]"
+constructor = "sinter"
+coverage = "full"
+redis_source = ["src/commands/sinter.json", "src/t_set.c", "tests/unit/type/set.tcl"]
+docs = "content/commands/sinter.md"
+empirical_cases = ["repeated keys", "missing inputs", "wrong type after missing key"]
+
+[[forms]]
+id = "sunion"
+inventory_entry = "sunion"
+form = "SUNION key [key ...]"
+constructor = "sunion"
+coverage = "full"
+redis_source = ["src/commands/sunion.json", "src/t_set.c", "tests/unit/type/set.tcl"]
+docs = "content/commands/sunion.md"
+empirical_cases = ["overlap", "repeated and missing keys", "wrong type"]
+
+[[forms]]
+id = "sdiffstore"
+inventory_entry = "sdiffstore"
+form = "SDIFFSTORE destination key [key ...]"
+constructor = "sdiffstore"
+coverage = "full"
+redis_source = ["src/commands/sdiffstore.json", "src/t_set.c", "tests/unit/type/set.tcl"]
+docs = "content/commands/sdiffstore.md"
+empirical_cases = ["nonempty result and empty result deleting destination"]
+
+[[forms]]
+id = "sinterstore"
+inventory_entry = "sinterstore"
+form = "SINTERSTORE destination key [key ...]"
+constructor = "sinterstore"
+coverage = "full"
+redis_source = ["src/commands/sinterstore.json", "src/t_set.c", "tests/unit/type/set.tcl"]
+docs = "content/commands/sinterstore.md"
+empirical_cases = ["overlap", "empty result deleting destination", "error preserves destination"]
+
+[[forms]]
+id = "sunionstore"
+inventory_entry = "sunionstore"
+form = "SUNIONSTORE destination key [key ...]"
+constructor = "sunionstore"
+coverage = "full"
+redis_source = ["src/commands/sunionstore.json", "src/t_set.c", "tests/unit/type/set.tcl"]
+docs = "content/commands/sunionstore.md"
+empirical_cases = ["overwrite string", "destination aliases source", "invalid source preserves destination"]
+
+[[forms]]
+id = "sdiffcard"
+inventory_entry = "sdiffcard"
+form = "SDIFFCARD numkeys key [key ...]"
+constructor = "sdiffcard"
+coverage = "partial"
+redis_source = ["src/commands/sdiffcard.json", "src/t_set.c", "tests/unit/type/set.tcl"]
+docs = "content/commands/sdiffcard.md"
+empirical_cases = ["exact count over decoded source keys"]
+excluded_forms = ["Invalid numkeys, including non-integers, nonpositive values, signed overflow, and values greater than the number of remaining arguments."]
+
+[[forms]]
+id = "sdiffcard.limit"
+inventory_entry = "sdiffcard"
+form = "SDIFFCARD numkeys key [key ...] LIMIT limit [LIMIT limit ...]"
+constructor = "sdiffcard"
+coverage = "partial"
+redis_source = ["src/commands/sdiffcard.json", "src/t_set.c", "tests/unit/type/set.tcl"]
+docs = "content/commands/sdiffcard.md"
+empirical_cases = ["cap", "zero or signed maximum", "option or type errors"]
+excluded_forms = ["Invalid numkeys, including non-integers, nonpositive values, signed overflow, and values greater than the number of remaining arguments.", "Malformed options (unknown token, missing value, or lexically invalid limit)."]
+semantics = ["Case-insensitive LIMIT in source. Every operand is checked before source lookup, including repeated operands. The last limit wins, and zero means uncapped."]
+
+[[forms]]
+id = "sintercard"
+inventory_entry = "sintercard"
+form = "SINTERCARD numkeys key [key ...]"
+constructor = "sintercard"
+coverage = "partial"
+redis_source = ["src/commands/sintercard.json", "src/t_set.c", "tests/unit/type/set.tcl"]
+docs = "content/commands/sintercard.md"
+empirical_cases = ["exact count over decoded source keys"]
+excluded_forms = ["Invalid numkeys, including non-integers, nonpositive values, signed overflow, and values greater than the number of remaining arguments."]
+
+[[forms]]
+id = "sintercard.limit"
+inventory_entry = "sintercard"
+form = "SINTERCARD numkeys key [key ...] LIMIT limit [LIMIT limit ...]"
+constructor = "sintercard"
+coverage = "partial"
+redis_source = ["src/commands/sintercard.json", "src/t_set.c", "tests/unit/type/set.tcl"]
+docs = "content/commands/sintercard.md"
+empirical_cases = ["cap", "zero or signed maximum", "option or type errors"]
+excluded_forms = ["Invalid numkeys, including non-integers, nonpositive values, signed overflow, and values greater than the number of remaining arguments.", "Malformed options (unknown token, missing value, or lexically invalid limit)."]
+semantics = ["Case-insensitive LIMIT in source. Every operand is checked before source lookup, including repeated operands. The last limit wins, and zero means uncapped."]
+
+[[forms]]
+id = "sunioncard"
+inventory_entry = "sunioncard"
+form = "SUNIONCARD numkeys key [key ...]"
+constructor = "sunioncard"
+coverage = "partial"
+redis_source = ["src/commands/sunioncard.json", "src/t_set.c", "tests/unit/type/set.tcl"]
+docs = "content/commands/sunioncard.md"
+empirical_cases = ["exact count over decoded source keys"]
+excluded_forms = ["Invalid numkeys, including non-integers, nonpositive values, signed overflow, and values greater than the number of remaining arguments.", "APPROX in any position, including combinations with LIMIT. Owned by the approximation model."]
+
+[[forms]]
+id = "sunioncard.limit"
+inventory_entry = "sunioncard"
+form = "SUNIONCARD numkeys key [key ...] LIMIT limit [LIMIT limit ...]"
+constructor = "sunioncard"
+coverage = "partial"
+redis_source = ["src/commands/sunioncard.json", "src/t_set.c", "tests/unit/type/set.tcl"]
+docs = "content/commands/sunioncard.md"
+empirical_cases = ["cap", "zero or signed maximum", "option or type errors"]
+excluded_forms = ["Invalid numkeys, including non-integers, nonpositive values, signed overflow, and values greater than the number of remaining arguments.", "APPROX in any position, including combinations with LIMIT. Owned by the approximation model.", "Malformed options (unknown token, missing value, or lexically invalid limit)."]
+semantics = ["Case-insensitive LIMIT in source. Every operand is checked before source lookup, including repeated operands. The last limit wins, and zero means uncapped."]
+
+[[forms]]
+id = "srandmember"
+inventory_entry = "srandmember"
+form = "SRANDMEMBER key"
+constructor = "srandmember"
+coverage = "full"
+redis_source = ["src/commands/srandmember.json", "src/t_set.c", "tests/unit/type/set.tcl"]
+docs = "content/commands/srandmember.md"
+empirical_cases = ["one bulk member", "missing key returns null"]
+
+[[forms]]
+id = "srandmember.count"
+inventory_entry = "srandmember"
+form = "SRANDMEMBER key count"
+constructor = "srandmember"
+coverage = "partial"
+redis_source = ["src/commands/srandmember.json", "src/t_set.c", "tests/unit/type/set.tcl"]
+docs = "content/commands/srandmember.md"
+empirical_cases = ["distinct nonnegative samples", "negative sample with replacement", "zero and missing return an empty array", "wrong type and signed range errors"]
+excluded_forms = ["Lexically invalid count bytes."]
+semantics = ["LONG_MIN gives a range error. Sample length is min(count, size) for nonnegative count and abs(count) for negative count on a present set."]
+
+[[forms]]
+id = "spop"
+inventory_entry = "spop"
+form = "SPOP key"
+constructor = "spop"
+coverage = "full"
+redis_source = ["src/commands/spop.json", "src/t_set.c", "tests/unit/type/set.tcl"]
+docs = "content/commands/spop.md"
+empirical_cases = ["one bulk member removed", "missing key returns null"]
+
+[[forms]]
+id = "spop.count"
+inventory_entry = "spop"
+form = "SPOP key count"
+constructor = "spop"
+coverage = "partial"
+redis_source = ["src/commands/spop.json", "src/t_set.c", "tests/unit/type/set.tcl"]
+docs = "content/commands/spop.md"
+empirical_cases = ["zero leaves set intact", "partial and complete pop", "missing returns an empty collection", "wrong type and signed range errors"]
+excluded_forms = ["Lexically invalid count bytes."]
+semantics = ["Count must be a nonnegative signed long and is checked before key type. A complete pop deletes the key."]
+
+[[gaps]]
+owner = "clock and set-member TTL"
+inventory_entries = ["saddex", "sexpire", "sexpireat", "sexpiretime", "spersist", "spexpire", "spexpireat", "spexpiretime", "spttl", "sttl"]
+forms = "All forms. SADDEX includes the option-free form and every MNX, MXX, EX, PX, EXAT, PXAT and KEEPTTL combination. These require the shared expiry and member metadata model."
+
+[[gaps]]
+owner = "cursor and layout"
+inventory_entries = ["sscan"]
+forms = "All SSCAN cursor forms, including MATCH and COUNT."

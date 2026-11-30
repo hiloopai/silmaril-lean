@@ -82,7 +82,7 @@ store and outer frames. Bad arity or an unsupported code traps in place. -/
 theorem CallbackWait.core_returned (wait : CallbackWait grow sig) {core : (core3 grow).Thread (CanonHost (core3 grow))}
     {values : List FlatValue}
     (focused : reached.ctl = ⟨some wait.thread, .core core wait.afterCore, wait.segments⟩ :: rest)
-    (result : (core3 grow).status reached.store.core core = .returned (.values values)) :
+    (result : (core3 grow).status reached.core core = .returned (.values values)) :
     match callbackReturn values with
     | .ok next => Steps profile ready (specDispatch ready impl) reached [.tau, .tau] (wait.nextIteration reached next rest)
     | .error reason => Steps profile ready (specDispatch ready impl) reached [.tau, .trap reason] (StepDefs.trapCfg reached) :=
@@ -92,7 +92,7 @@ theorem CallbackWait.core_returned (wait : CallbackWait grow sig) {core : (core3
 cancellation reply. Lockdown retains the reached store's earlier effects. -/
 theorem CallbackWait.core_trapped (wait : CallbackWait grow sig) {core : (core3 grow).Thread (CanonHost (core3 grow))}
     (focused : reached.ctl = ⟨some wait.thread, .core core wait.afterCore, wait.segments⟩ :: rest)
-    (result : (core3 grow).status reached.store.core core = .returned .trap) :
+    (result : (core3 grow).status reached.core core = .returned .trap) :
     Step profile ready (specDispatch ready impl) reached (.trap .coreTrap) (StepDefs.trapCfg reached) :=
   .coreTrap focused result
 
@@ -114,7 +114,7 @@ set identity from the preceding iteration. The original resumer stays below
 the new saved activation, with no assumption of another return. -/
 theorem CallbackWait.core_reparks (wait : CallbackWait grow sig) {core : (core3 grow).Thread (CanonHost (core3 grow))}
     {values : List FlatValue} (focused : reached.ctl = ⟨some wait.thread, .core core wait.afterCore, wait.segments⟩ :: rest)
-    (result : (core3 grow).status reached.store.core core = .returned (.values values))
+    (result : (core3 grow).status reached.core core = .returned (.values values))
     {kind : CallbackWaitKind} {index : Nat} (decoded : callbackReturn values = .ok (kind.code, index))
     {liveTask : Task (core3 grow)} (live : reached.store.task? wait.taskId = some liveTask)
     (noCancel : liveTask.state ≠ .pendingCancel) (selected : (wait.followingWait liveTask kind).selected reached index) :
@@ -183,7 +183,7 @@ theorem CallbackWait.core_only_cut (wait : CallbackWait grow sig)
     {core : (core3 grow).Thread (CanonHost (core3 grow))} {count : Nat}
     (focused : start.ctl = ⟨some wait.thread, .core core wait.afterCore, wait.segments⟩ :: rest)
     (run : Steps profile ready (specDispatch ready impl) start (List.replicate count .core) reached) :
-    ∃ next, reached = wait.coreAt start reached.store.core next rest :=
+    ∃ next, reached = wait.coreAt start reached.core next rest :=
   Silmaril.Proofs.Wasm.Game.HandleAccept.Wit.OwnedMemory.Claims.Delivery.callbackCoreOnlyCut wait focused run
 
 /-- After the reached task.cancel import, a finite host-free Core suffix
@@ -206,7 +206,7 @@ theorem CallbackCancelImport.delivers_started {wait : CallbackWait grow sig}
     (run : Steps profile ready (specDispatch ready impl) (entry.resumed resolution) (List.replicate count .core) cut)
     {core : (core3 grow).Thread (CanonHost (core3 grow))} {values : List FlatValue} {exitIndex : Nat}
     (focused : cut.ctl = ⟨some wait.thread, .core core wait.afterCore, wait.segments⟩ :: entry.rest)
-    (returned : (core3 grow).status cut.store.core core = .returned (.values values))
+    (returned : (core3 grow).status cut.core core = .returned (.values values))
     (decoded : callbackReturn values = .ok (.exit, exitIndex)) :
     ∃ exited,
       Steps profile ready (specDispatch ready impl) reached

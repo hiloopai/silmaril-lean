@@ -1,0 +1,39 @@
+schema = 1
+status = "experimental"
+area = "cluster"
+reference = "../reference.json"
+
+[profile]
+mode = "Healthy, fully assigned Redis OSS Cluster of primaries, DB 0, shared fixed slot owners"
+input = "Already decoded GET, plain SET, DEL, LPUSH and count-free LPOP"
+precedence = ["CROSSSLOT on mixed slots", "MOVED to the owner of an agreed slot", "Standalone handler on the addressed owner"]
+observations = ["Abstract core reply or typed routing rejection", "Per-owner logical stores"]
+exclusions = [
+  "Framing, wire reply bytes, endpoint discovery and ACL or other admission guards",
+  "Unassigned slots, cluster-down, ASK, migration, trimming and topology changes",
+  "Replicas, read scaling, consensus, managed failover and persistence",
+  "Transactions, scripts, expiry and command forms outside the decoded core",
+]
+
+# Values describe the pinned registry, whose SET and LPOP forms are broader.
+[registry_arities]
+get = 2
+set = -3
+del = -2
+lpush = -3
+lpop = -2
+
+[source]
+"src/crc16.c" = ["crc16"]
+"src/cluster.h" = ["keyHashSlot"]
+"src/cluster.c" = ["extractSlotFromKeysResult", "getNodeByQuery", "clusterRedirectClient", "clusterCommand"]
+"src/server.c" = ["preprocessCommand", "processCommand"]
+"src/db.c" = ["selectCommand", "delCommand"]
+"src/t_string.c" = ["getCommand", "setCommand"]
+"src/t_list.c" = ["lpushCommand", "lpopCommand"]
+
+[evidence]
+defs = "Silmaril/Servers/Redis/Cluster/Defs.lean"
+theorems = "Silmaril/Servers/Redis/Cluster/Thms.lean"
+checks = "Silmaril/Servers/Redis/Cluster/Checks.lean"
+probe = "docs/projects/redis-c1/experimental/check_stable_cluster.py"

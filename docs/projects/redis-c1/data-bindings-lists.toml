@@ -1,0 +1,207 @@
+schema = 1
+reference = "reference.json"
+inventory = "inventory.json"
+coverage_ledger = "coverage.toml"
+foundation = "data-bindings.toml"
+batch = 2
+status = "experimental"
+upstream_refinement = "unproved"
+
+[profile]
+release = "8.12.0"
+inventory_profile = "standalone-core"
+inherits = "data-bindings.toml#profile"
+assumptions = [
+  "The request supplies decoded directions, placement and option tokens. LPOS retains the order of option occurrences, including repetitions.",
+  "Integer operands are canonical mathematical integers. LMPOP derives numkeys from the supplied nonempty key sequence.",
+  "Initial stores contain strings and nonempty lists. Upstream internal lengths and indices fit the representations used by the corresponding handlers.",
+]
+observations = ["logical reply (including null array), or handler error", "logical key/type/byte contents after each step"]
+
+[model]
+defs = "Silmaril/Servers/Redis/Data/Lists/Defs.lean"
+kernel_examples = "Silmaril/Servers/Redis/Data/Lists/Checks.lean"
+namespace = "Silmaril.Servers.Redis.Data.Lists"
+adapter = "Silmaril.Servers.Redis.Data.Lists.step"
+atomic = "Silmaril.Servers.Redis.Data.Lists.atomic"
+
+[empirical]
+kind = "sample differential check"
+runtime_pin = "reference.json#runtime.image"
+fixture = "tests/servers/redis-data/ListsDifferential.lean"
+runner = "tests/servers/redis-data/check_lists.py"
+command = "python3 -B tests/servers/redis-data/check_lists.py"
+list_max_listpack_size = [-2, 1]
+initial_database = "empty"
+observations = ["RESP2 replies including error text and null kind", "type and bytes of each fixture key", "total key count"]
+
+[[forms]]
+inventory_entry = "llen"
+form = "LLEN key"
+constructor = "llen"
+coverage = "full"
+redis_source = ["src/commands/llen.json", "src/t_list.c", "tests/unit/type/list.tcl"]
+empirical_cases = ["missing, string, existing list"]
+
+[[forms]]
+inventory_entry = "lindex"
+form = "LINDEX key index"
+constructor = "lindex"
+coverage = "partial"
+excluded_forms = ["Lexically invalid index bytes"]
+redis_source = ["src/commands/lindex.json", "src/t_list.c", "tests/unit/type/list.tcl"]
+empirical_cases = ["negative indexing, signed bounds and overflow, lookup before index validation"]
+
+[[forms]]
+inventory_entry = "lrange"
+form = "LRANGE key start stop"
+constructor = "lrange"
+coverage = "partial"
+excluded_forms = ["Lexically invalid index bytes"]
+redis_source = ["src/commands/lrange.json", "src/t_list.c", "tests/unit/type/list.tcl"]
+empirical_cases = ["inclusive range, reversed and overnegative endpoints, signed bounds, validation before lookup"]
+
+[[forms]]
+inventory_entry = "lset"
+form = "LSET key index element"
+constructor = "lset"
+coverage = "partial"
+excluded_forms = ["Lexically invalid index bytes"]
+redis_source = ["src/commands/lset.json", "src/t_list.c", "tests/unit/type/list.tcl"]
+empirical_cases = ["negative replacement, missing and bounds errors, lookup before index validation"]
+
+[[forms]]
+inventory_entry = "linsert"
+form = "LINSERT key <BEFORE|AFTER> pivot element"
+constructor = "linsert"
+coverage = "full"
+redis_source = ["src/commands/linsert.json", "src/t_list.c", "tests/unit/type/list.tcl"]
+empirical_cases = ["missing key and pivot, first matching pivot, BEFORE and AFTER, byte equality"]
+
+[[forms]]
+inventory_entry = "lpos"
+form = "LPOS key element [RANK rank] [COUNT num-matches] [MAXLEN len]"
+constructor = "lpos"
+coverage = "partial"
+excluded_forms = ["Malformed options and lexically invalid integer bytes"]
+redis_source = ["src/commands/lpos.json", "src/t_list.c", "src/object.c", "tests/unit/type/list.tcl"]
+empirical_cases = ["scalar and array replies, negative rank, COUNT and MAXLEN zero, option repetitions and error order, signed bounds"]
+
+[[forms]]
+inventory_entry = "lrem"
+form = "LREM key count element"
+constructor = "lrem"
+coverage = "partial"
+excluded_forms = ["Lexically invalid count bytes"]
+redis_source = ["src/commands/lrem.json", "src/t_list.c", "src/object.c", "tests/unit/type/list.tcl"]
+empirical_cases = ["positive, negative and zero counts, signed bounds, byte equality, delete after last removal"]
+
+[[forms]]
+inventory_entry = "ltrim"
+form = "LTRIM key start stop"
+constructor = "ltrim"
+coverage = "partial"
+excluded_forms = ["Lexically invalid index bytes"]
+redis_source = ["src/commands/ltrim.json", "src/t_list.c", "tests/unit/type/list.tcl"]
+empirical_cases = ["missing and wrong-type keys, negative endpoint, empty trim deletes key, overflow"]
+
+[[forms]]
+inventory_entry = "lpushx"
+form = "LPUSHX key element [element ...]"
+constructor = "lpushx"
+coverage = "full"
+redis_source = ["src/commands/lpushx.json", "src/t_list.c", "tests/unit/type/list.tcl"]
+empirical_cases = ["missing key, string wrong type, reverse argument order"]
+
+[[forms]]
+inventory_entry = "rpush"
+form = "RPUSH key element [element ...]"
+constructor = "rpush"
+coverage = "full"
+redis_source = ["src/commands/rpush.json", "src/t_list.c", "tests/unit/type/list.tcl"]
+empirical_cases = ["create or extend list, string wrong type, argument order"]
+
+[[forms]]
+inventory_entry = "rpushx"
+form = "RPUSHX key element [element ...]"
+constructor = "rpushx"
+coverage = "full"
+redis_source = ["src/commands/rpushx.json", "src/t_list.c", "tests/unit/type/list.tcl"]
+empirical_cases = ["missing key, string wrong type, argument order"]
+
+[[forms]]
+inventory_entry = "lpop"
+form = "LPOP key count"
+constructor = "lpop"
+coverage = "partial"
+excluded_forms = ["LPOP key is supplied by the foundation", "Lexically invalid count bytes"]
+redis_source = ["src/commands/lpop.json", "src/t_list.c", "src/object.c", "tests/unit/type/list.tcl"]
+empirical_cases = ["zero count on missing, existing and wrong-type keys; count bounds; left-first reply; final pop deletes key"]
+
+[[forms]]
+inventory_entry = "rpop"
+form = "RPOP key [count]"
+constructor = "rpop"
+coverage = "partial"
+excluded_forms = ["Lexically invalid count bytes"]
+redis_source = ["src/commands/rpop.json", "src/t_list.c", "src/object.c", "tests/unit/type/list.tcl"]
+empirical_cases = ["scalar and array forms, missing null shape, zero count, right-first reply, delete after final pop"]
+
+[[forms]]
+inventory_entry = "lmove"
+form = "LMOVE source destination <LEFT|RIGHT> <LEFT|RIGHT>"
+constructor = "lmove"
+coverage = "full"
+redis_source = ["src/commands/lmove.json", "src/t_list.c", "tests/unit/type/list.tcl"]
+empirical_cases = ["all direction pairs, same-key rotation, missing source, wrong-type source and destination"]
+
+[[forms]]
+inventory_entry = "rpoplpush"
+form = "RPOPLPUSH source destination"
+constructor = "rpoplpush"
+coverage = "full"
+alias_of = "LMOVE source destination RIGHT LEFT"
+redis_source = ["src/commands/rpoplpush.json", "src/t_list.c", "tests/unit/type/list.tcl"]
+empirical_cases = ["missing source, bad destination, same-key rotation, distinct destination"]
+
+[[forms]]
+inventory_entry = "lmpop"
+form = "LMPOP numkeys key [key ...] <LEFT|RIGHT> [COUNT count]"
+constructor = "lmpop"
+coverage = "partial"
+excluded_forms = ["Invalid key-count syntax or count/key mismatch, malformed options, lexically invalid count bytes"]
+redis_source = ["src/commands/lmpop.json", "src/t_list.c", "src/object.c", "tests/unit/type/list.tcl"]
+empirical_cases = ["missing and duplicate keys, first-hit order and type-error precedence, both sides, nil and nested replies, positive count bounds"]
+
+[[forms]]
+inventory_entry = "lmovem"
+form = "LMOVEM source destination <LEFT|RIGHT> <LEFT|RIGHT> [<COUNT|EXACTLY> count <OBO|BULK>]"
+constructor = "lmovem"
+coverage = "partial"
+excluded_forms = ["Malformed options and lexically invalid count bytes"]
+redis_source = ["src/commands/lmovem.json", "src/t_list.c", "src/object.c", "tests/unit/type/list-4.tcl"]
+empirical_cases = ["default single element array, COUNT, EXACTLY, OBO and BULK order, missing source and nil array, alias rotation, type and count errors"]
+
+[[deferred]]
+inventory_entry = "blmove"
+form = "BLMOVE source destination <LEFT|RIGHT> <LEFT|RIGHT> timeout"
+
+[[deferred]]
+inventory_entry = "blmovem"
+form = "BLMOVEM source destination <LEFT|RIGHT> <LEFT|RIGHT> timeout [<COUNT|EXACTLY> count <OBO|BULK>]"
+
+[[deferred]]
+inventory_entry = "blmpop"
+form = "BLMPOP timeout numkeys key [key ...] <LEFT|RIGHT> [COUNT count]"
+
+[[deferred]]
+inventory_entry = "blpop"
+form = "BLPOP key [key ...] timeout"
+
+[[deferred]]
+inventory_entry = "brpop"
+form = "BRPOP key [key ...] timeout"
+
+[[deferred]]
+inventory_entry = "brpoplpush"
+form = "BRPOPLPUSH source destination timeout"

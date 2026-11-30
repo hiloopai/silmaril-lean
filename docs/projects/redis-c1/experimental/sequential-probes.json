@@ -1,0 +1,365 @@
+{
+  "schema": 1,
+  "profile": "standalone-bundled",
+  "protocol": 3,
+  "status": "targeted-observations",
+  "observation": "Normalized redis-cli JSON replies or error prefixes. A fixture connection groups commands that share Redis connection state. All cases use an isolated server and fixture-owned keys.",
+  "registry_flags": {
+    "bitfield": {"present": ["write"]},
+    "bitfield_ro": {"present": ["readonly"]},
+    "georadius": {"present": ["movablekeys", "write"]},
+    "getex": {"present": ["write"]},
+    "hgetex": {"present": ["write"]},
+    "pfcount": {"present": ["readonly"]},
+    "sort": {"present": ["movablekeys", "write"]},
+    "sort_ro": {"present": ["movablekeys", "readonly"]},
+    "ts.read": {"present": ["module", "readonly"], "absent": ["blocking"]},
+    "xread": {"present": ["blocking", "readonly"]},
+    "xreadgroup": {"present": ["blocking", "write"]}
+  },
+  "cases": [
+    {
+      "id": "getex-ttl-fragments",
+      "rows": ["getex"],
+      "server": ["src/t_string.c", "src/expire.c"],
+      "docs": ["content/commands/getex.md"],
+      "connections": [
+        [
+          {"argv": ["SET", "p:getex", "v", "EXAT", "4102444800"], "expected": {"reply": "OK"}},
+          {"argv": ["GETEX", "p:getex"], "expected": {"reply": "v"}},
+          {"argv": ["PEXPIRETIME", "p:getex"], "expected": {"reply": 4102444800000}},
+          {"argv": ["GETEX", "p:getex", "PERSIST"], "expected": {"reply": "v"}},
+          {"argv": ["PEXPIRETIME", "p:getex"], "expected": {"reply": -1}}
+        ]
+      ]
+    },
+    {
+      "id": "set-get-conditions",
+      "rows": [
+        "set",
+        "msetex"
+      ],
+      "server": [
+        "src/t_string.c"
+      ],
+      "docs": [
+        "content/commands/set.md",
+        "content/commands/msetex.md"
+      ],
+      "connections": [
+        [
+          {"argv": ["SET", "p:str", "value", "NX", "GET", "GET"], "expected": {"reply": null}},
+          {"argv": ["SET", "p:str", "other", "NX", "GET"], "expected": {"reply": "value"}},
+          {"argv": ["MSETEX", "1", "p:counted", "value"], "expected": {"reply": 1}}
+        ]
+      ]
+    },
+    {
+      "id": "key-expiry-options",
+      "rows": [
+        "expire"
+      ],
+      "server": [
+        "src/expire.c"
+      ],
+      "docs": [
+        "content/commands/expire.md"
+      ],
+      "connections": [
+        [
+          {"argv": ["SET", "p:expire", "value"], "expected": {"reply": "OK"}},
+          {"argv": ["EXPIRE", "p:expire", "60"], "expected": {"reply": 1}},
+          {"argv": ["EXPIRE", "p:expire", "120", "XX", "GT"], "expected": {"reply": 1}},
+          {"argv": ["EXPIRE", "p:expire", "60", "NX", "LT"], "expected": {"error_prefix": "ERR NX and XX, GT or LT"}}
+        ]
+      ]
+    },
+    {
+      "id": "copy-db-alias",
+      "rows": [
+        "copy"
+      ],
+      "server": [
+        "src/db.c"
+      ],
+      "docs": [
+        "content/commands/copy.md"
+      ],
+      "connections": [
+        [
+          {"argv": ["SET", "p:src", "val"], "expected": {"reply": "OK"}},
+          {"argv": ["COPY", "p:src", "p:copy", "DB", "0", "REPLACE"], "expected": {"reply": 1}},
+          {"argv": ["COPY", "p:absent", "p:absent", "DB", "0"], "expected": {"error_prefix": "ERR source and destination objects are the same"}},
+          {"argv": ["COPY", "p:src", "p:src", "DB", "1"], "expected": {"reply": 1}},
+          {"argv": ["SELECT", "1"], "expected": {"reply": "OK"}},
+          {"argv": ["GET", "p:src"], "expected": {"reply": "val"}}
+        ]
+      ]
+    },
+    {
+      "id": "delex-precedence",
+      "rows": [
+        "delex"
+      ],
+      "server": [
+        "src/db.c"
+      ],
+      "docs": [
+        "content/commands/delex.md"
+      ],
+      "connections": [
+        [
+          {"argv": ["DELEX", "p:absent", "BADCOND", "probe"], "expected": {"reply": 0}},
+          {"argv": ["SET", "p:delex", "value"], "expected": {"reply": "OK"}},
+          {"argv": ["DELEX", "p:delex", "BADCOND", "probe"], "expected": {"error_prefix": "ERR Invalid condition"}}
+        ]
+      ]
+    },
+    {
+      "id": "himport-client-fieldsets",
+      "rows": [
+        "himport|prepare",
+        "himport|set"
+      ],
+      "server": [
+        "src/t_hash.c"
+      ],
+      "docs": [
+        "content/commands/himport-set.md"
+      ],
+      "connections": [
+        [
+          {"argv": ["HIMPORT", "PREPARE", "fs", "field"], "expected": {"reply": "OK"}},
+          {"argv": ["HIMPORT", "SET", "p:h", "fs", "value"], "expected": {"reply": "OK"}},
+          {"argv": ["HGET", "p:h", "field"], "expected": {"reply": "value"}}
+        ],
+        [
+          {"argv": ["HIMPORT", "SET", "p:h", "fs", "value"], "expected": {"error_prefix": "ERR no such fieldset"}}
+        ]
+      ]
+    },
+    {
+      "id": "bitmap-grammar",
+      "rows": [
+        "bitfield",
+        "bitop",
+        "bitrangeintarray"
+      ],
+      "server": [
+        "src/bitops.c"
+      ],
+      "docs": [
+        "content/commands/bitfield.md",
+        "content/commands/bitrangeintarray.md"
+      ],
+      "connections": [
+        [
+          {"argv": ["BITFIELD", "p:no-bits", "GET", "u4", "0"], "expected": {"reply": [0]}},
+          {"argv": ["BITFIELD", "p:no-bits", "OVERFLOW", "FAIL"], "expected": {"reply": []}},
+          {"argv": ["BITOP", "NOT", "p:result", "p:a", "p:b"], "expected": {"error_prefix": "ERR BITOP NOT must be called with a single source key"}},
+          {"argv": ["SET", "p:bits", "value"], "expected": {"reply": "OK"}},
+          {"argv": ["BITRANGEINTARRAY", "p:bits", "0", "0", "BYTE", "LIMIT", "1"], "expected": {"reply": [1, 2, 3, 5, 6]}}
+        ]
+      ]
+    },
+    {
+      "id": "bitmap-native-type",
+      "rows": [
+        "setbit",
+        "type",
+        "get"
+      ],
+      "server": [
+        "src/bitops.c",
+        "src/config.c"
+      ],
+      "docs": [
+        "content/commands/setbit.md",
+        "content/commands/type.md"
+      ],
+      "connections": [
+        [
+          {"argv": ["CONFIG", "SET", "bitmap-default-roaring", "yes"], "expected": {"reply": "OK"}},
+          {"argv": ["SETBIT", "p:native", "0", "1"], "expected": {"reply": 0}},
+          {"argv": ["TYPE", "p:native"], "expected": {"reply": "bitmap"}},
+          {"argv": ["GET", "p:native"], "expected": {"error_prefix": "WRONGTYPE"}},
+          {"argv": ["CONFIG", "SET", "bitmap-default-roaring", "no"], "expected": {"reply": "OK"}}
+        ]
+      ]
+    },
+    {
+      "id": "source-only-visibility",
+      "rows": [
+        "bitconvert",
+        "bitroarop",
+        "sflush"
+      ],
+      "server": [
+        "src/server.c",
+        "src/commands/bitconvert.json",
+        "src/commands/bitroarop.json",
+        "src/commands/sflush.json",
+        "utils/generate-command-code.py"
+      ],
+      "docs": [],
+      "connections": [
+        [
+          {"argv": ["BITCONVERT", "p:bits"], "expected": {"error_prefix": "ERR unknown command"}},
+          {"argv": ["BITROAROP", "OR", "p:result", "p:bits"], "expected": {"error_prefix": "ERR unknown command"}},
+          {"argv": ["SFLUSH", "0", "1"], "expected": {"error_prefix": "ERR unknown command"}}
+        ]
+      ]
+    },
+    {
+      "id": "pfcount-cache",
+      "rows": [
+        "pfcount"
+      ],
+      "server": [
+        "src/hyperloglog.c"
+      ],
+      "docs": [
+        "content/commands/pfcount.md"
+      ],
+      "connections": [
+        [
+          {"argv": ["PFADD", "p:hll", "a", "b", "c"], "expected": {"reply": 1}},
+          {"argv": ["GETBIT", "p:hll", "120"], "expected": {"reply": 1}},
+          {"argv": ["PFCOUNT", "p:hll"], "expected": {"reply": 3}},
+          {"argv": ["GETBIT", "p:hll", "120"], "expected": {"reply": 0}}
+        ]
+      ]
+    },
+    {
+      "id": "member-ttl-transfer",
+      "rows": [
+        "saddex",
+        "smove",
+        "spexpiretime"
+      ],
+      "server": [
+        "src/t_set.c"
+      ],
+      "docs": [
+        "content/commands/saddex.md",
+        "content/commands/smove.md"
+      ],
+      "connections": [
+        [
+          {"argv": ["SADDEX", "p:members", "EXAT", "4102444800", "MEMBERS", "1", "alpha"], "expected": {"reply": 1}},
+          {"argv": ["SMOVE", "p:members", "p:destmembers", "alpha"], "expected": {"reply": 1}},
+          {"argv": ["SPEXPIRETIME", "p:destmembers", "MEMBERS", "1", "alpha"], "expected": {"reply": [4102444800000]}},
+          {"argv": ["SADDEX", "p:destmembers", "MXX", "MEMBERS", "1", "alpha"], "expected": {"reply": 1}},
+          {"argv": ["SPEXPIRETIME", "p:destmembers", "MEMBERS", "1", "alpha"], "expected": {"reply": [-1]}}
+        ]
+      ]
+    },
+    {
+      "id": "zset-move-options",
+      "rows": [
+        "zmove",
+        "zmovemember",
+        "bzmove"
+      ],
+      "server": [
+        "src/t_zset.c"
+      ],
+      "docs": [
+        "content/commands/zmovemember.md",
+        "content/commands/zmove.md",
+        "content/commands/bzmove.md"
+      ],
+      "connections": [
+        [
+          {"argv": ["ZADD", "p:zsrc", "2", "a", "1", "NX"], "expected": {"reply": 2}},
+          {"argv": ["ZMOVEMEMBER", "p:zsrc", "p:zdst", "MEMBERS", "2", "a", "NX", "NX"], "expected": {"reply": [["a", 2], ["NX", 1]]}},
+          {"argv": ["ZMOVE", "p:zdst", "p:zsrc", "BYSCORE", "-inf", "+inf"], "expected": {"reply": [["NX", 1], ["a", 2]]}},
+          {"argv": ["BZMOVE", "p:zsrc", "p:zdst", "BYSCORE", "-inf", "+inf", "0.001"], "expected": {"error_prefix": "ERR syntax error"}}
+        ]
+      ]
+    },
+    {
+      "id": "stream-read-forms",
+      "rows": [
+        "xread"
+      ],
+      "server": [
+        "src/t_stream.c"
+      ],
+      "docs": [
+        "content/commands/xread.md"
+      ],
+      "connections": [
+        [
+          {"argv": ["XADD", "p:s", "1-0", "f", "v"], "expected": {"reply": "1-0"}},
+          {"argv": ["XREAD", "STREAMS", "p:s", "+"], "expected": {"reply": {"p:s": [["1-0", ["f", "v"]]]}}},
+          {"argv": ["XREAD", "COUNT", "2", "MAXCOUNT", "1", "STREAMS", "p:s", "0"], "expected": {"error_prefix": "ERR MAXCOUNT must be greater than or equal to COUNT"}},
+          {"argv": ["XREAD", "COUNT", "1", "MAXSIZE", "1", "STREAMS", "p:s", "0"], "expected": {"reply": {"p:s": [["1-0", ["f", "v"]]]}}},
+          {"argv": ["XREAD", "BLOCK", "1", "STREAMS", "p:absent", "0"], "expected": {"reply": null}}
+        ]
+      ]
+    },
+    {
+      "id": "stream-trim-and-dedup-guards",
+      "rows": [
+        "xadd",
+        "xtrim"
+      ],
+      "server": [
+        "src/t_stream.c"
+      ],
+      "docs": [
+        "content/commands/xadd.md",
+        "content/commands/xtrim.md"
+      ],
+      "connections": [
+        [
+          {"argv": ["XADD", "p:s", "IDMP", "p", "i", "2-0", "f", "v"], "expected": {"error_prefix": "ERR syntax error, IDMP/IDMPAUTO can be used only with auto-generated IDs"}},
+          {"argv": ["XTRIM", "p:s", "MAXLEN", "=", "0", "LIMIT", "0"], "expected": {"error_prefix": "ERR syntax error, LIMIT cannot be used without the special ~ option"}}
+        ]
+      ]
+    },
+    {
+      "id": "json-format",
+      "rows": [
+        "json.set",
+        "json.get"
+      ],
+      "server": [],
+      "docs": [
+        "content/commands/json.set.md",
+        "content/commands/json.get.md"
+      ],
+      "module_source": [
+        "redisjson:redis_json/src/commands.rs"
+      ],
+      "connections": [
+        [
+          {"argv": ["JSON.SET", "p:json", "$", "{\"a\":1}", "FORMAT", "JSON"], "expected": {"reply": "OK"}},
+          {"argv": ["JSON.GET", "p:json", "FORMAT", "EXPAND"], "expected": {"reply": [[{"a": 1}]]}}
+        ]
+      ]
+    },
+    {
+      "id": "timeseries-read-forms",
+      "rows": [
+        "ts.read"
+      ],
+      "server": [],
+      "docs": [
+        "content/commands/ts.read.md"
+      ],
+      "module_source": [
+        "redistimeseries:src/module.c"
+      ],
+      "connections": [
+        [
+          {"argv": ["TS.ADD", "p:ts", "100", "1"], "expected": {"reply": 100}},
+          {"argv": ["TS.READ", "p:ts", "0", "MAX_COUNT", "1"], "expected": {"reply": [[100, 1]]}},
+          {"argv": ["TS.READ", "p:ts", "0", "BLOCK", "1", "2", "MAX_COUNT", "1"], "expected": {"error_prefix": "TSDB: BLOCK min_count must be <= MAX_COUNT"}},
+          {"argv": ["TS.READ", "p:ts", "0", "BLOCK", "10", "2", "MAX_COUNT", "2"], "expected": {"reply": [[100, 1]]}}
+        ]
+      ]
+    }
+  ]
+}

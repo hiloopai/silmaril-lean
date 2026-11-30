@@ -77,7 +77,7 @@ private theorem tabulate_map {A : Type u} {B : Type v} (map : A → B) (n : Nat)
 variable [DecidableEq K]
 
 omit [DecidableEq V] in
-private theorem labelIndex_map (bs : List (K × Block V K F)) (exits : List K) (k : K) :
+theorem labelIndex_map (bs : List (K × Block V K F)) (exits : List K) (k : K) :
     labelIndex (bs.map (fun b => (b.1, b.2.mapOp f))) exits k =
       (labelIndex bs exits k).map
         (Fin.cast (congrArg (· + exits.length) (List.length_map ..).symm)) := by

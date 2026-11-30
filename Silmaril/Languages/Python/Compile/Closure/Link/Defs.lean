@@ -117,6 +117,9 @@ def linkBody {layout : Layout} (first : Nat) (tree : ScopeTree) : Body.Code layo
   | .discardCall callee arguments rest =>
     let tail := linkBody first tree rest
     ⟨.discardCall callee arguments tail.code, tail.children⟩
+  | .defineClass destination plan rest =>
+    let tail := linkBody first tree rest
+    ⟨.defineClass destination plan tail.code, tail.children⟩
   | .tryExcept plan rest =>
     let tail := linkBody first tree rest
     ⟨.tryExcept plan tail.code, tail.children⟩

@@ -1,0 +1,69 @@
+schema = 1
+status = "experimental"
+reference = "reference.json"
+inventory_profile = "standalone-core"
+areas = ["blocking_scheduling", "collections", "dispatch_transactions"]
+release = "8.12.0"
+
+[profile]
+database = "DB 0, list or absent keys only, no expiry"
+clients = "Fixed authorized connections with at most one outstanding command per client. Logical replies in server order"
+reply_protocol = "RESP2 logical blocking-pop replies and leaf push replies; EXEC envelope and delivery are outside the model"
+time = "Monotonic integer milliseconds in [0, 2^63 - 60000); poll at an idle boundary when at most one client is due"
+timeout = "Decoded integer seconds in [0, 60]; zero has no deadline, positive times are due strictly after the absolute deadline"
+transactions = "A nonempty sequence of LPUSH/RPUSH commands from one unblocked client as one atomic EXEC data unit"
+excluded = [
+  "All other data types, wrong-type replies, invalid timeout/arity and fractional or out-of-range durations",
+  "Competing due timeouts in the same poll, actual poll scheduling and arrival races",
+  "CLIENT UNBLOCK TIMEOUT, disconnect, reconnect, client ID allocation and pipelined input",
+  "Transaction queue protocol, mixed or empty transactions, blocking pops in EXEC, DISCARD and WATCH",
+  "Lua/functions, streams, blocking sorted sets, expiry, eviction, modules, replication, persistence and cluster",
+]
+
+[form.blpop]
+arity = -3
+admitted = "One or more keys, including duplicates, and an admitted timeout. Pops the leftmost item"
+server = ["src/commands/blpop.json", "src/t_list.c", "src/blocked.c", "src/timeout.c"]
+
+[form.brpop]
+arity = -3
+admitted = "One or more keys, including duplicates, and an admitted timeout. Pops the rightmost item"
+server = ["src/commands/brpop.json", "src/t_list.c", "src/blocked.c", "src/timeout.c"]
+
+[form.lpush]
+arity = -3
+admitted = "One key and one or more binary elements; top-level or inside the push-only EXEC"
+server = ["src/commands/lpush.json", "src/t_list.c", "src/db.c"]
+
+[form.rpush]
+arity = -3
+admitted = "One key and one or more binary elements; top-level or inside the push-only EXEC"
+server = ["src/commands/rpush.json", "src/t_list.c", "src/db.c"]
+
+[form."client|unblock"]
+arity = -3
+admitted = "Explicit ERROR reason from a nonblocked client. Completes a waiting target once or return zero"
+server = ["src/commands/client-unblock.json", "src/networking.c", "src/blocked.c"]
+
+[form.multi]
+arity = 1
+admitted = "Only the composition boundary for a push-only EXEC; abstracted together with EXEC"
+server = ["src/commands/multi.json", "src/multi.c"]
+
+[form.exec]
+arity = 1
+admitted = "Only the atomic data work and post-command ready drain of a push-only EXEC"
+server = ["src/commands/exec.json", "src/multi.c", "src/server.c", "src/blocked.c"]
+
+[excluded_blocking_list]
+blmove = "Source/destination mutation, destination errors and cascading signals"
+blmovem = "Bulk and exact-count eligibility, reblocking and cascading signals"
+blmpop = "Counted and nested-reply variants"
+brpoplpush = "Source/destination mutation and cascading signals"
+
+[evidence]
+defs = "Silmaril/Servers/Redis/BlockingLists/Defs.lean"
+theorems = "Silmaril/Servers/Redis/BlockingLists/Thms.lean"
+checks = "Silmaril/Servers/Redis/BlockingLists/Checks.lean"
+probe = "scripts/check-redis-blocking-lists.py"
+upstream_tests = ["tests/unit/type/list.tcl", "tests/unit/multi.tcl"]

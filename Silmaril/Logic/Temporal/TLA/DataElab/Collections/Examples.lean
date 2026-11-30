@@ -5,6 +5,7 @@ import all Silmaril.Logic.Temporal.TLA.DataElab.Collections.Defs
 import all Silmaril.Logic.Temporal.TLA.DataElab.Defs
 import Silmaril.Logic.Temporal.TLA.Data.Tagged.Collections.Binders.Thms
 import Silmaril.Logic.Temporal.TLA.Data.Tagged.Collections.RecordSet.Thms
+import Silmaril.Logic.Temporal.TLA.Data.Tagged.Collections.Union.Thms
 import Silmaril.Logic.Temporal.TLA.Data.Tagged.Except.Thms
 import Silmaril.Logic.Temporal.TLA.Data.Thms
 public import Silmaril.Logic.Temporal.TLA.Resolution.Names
@@ -66,6 +67,12 @@ UnicodeUnion == {TRUE} ∪ {TRUE}
 BadUnionLeft == TRUE \cup p
 BadUnionRight == p \cup FALSE
 ActionUnion == {v} \cup {v'}
+UnionFamily == UNION {{TRUE}, {FALSE}}
+BadUnionFamily == UNION {{TRUE}, FALSE}
+Cartesian == {TRUE} \X {FALSE} \X {TRUE}
+GroupedCartesian == ({TRUE} \X {FALSE}) \X {TRUE}
+BadCartesian == {TRUE} \X FALSE \X {}
+ActionCartesian == UNION ({ {k} \X {v'} })
 ====
 "#
 
@@ -100,7 +107,13 @@ private meta def rejects (definition : String) (path : Path) (kind : DiagnosticK
 #guard rejects "[a |-> TRUE][1.0]" [.operand 1] (.unsupported .literal)
 #guard rejects "[[a |-> TRUE] EXCEPT ![TRUE, 1.0] = @]"
   [.update 0, .updateComponent 0, .argument 1] (.unsupported .literal)
-#guard rejects "UNION {{TRUE}}" [] (.unsupportedBuiltin (.builtin (.symbol .prefix "UNION")))
+#guard rejects "{TRUE} \\X 1.0" [.operand 1] (.unsupported .literal)
+
+#guard match lower "ActionCartesian" true with
+  | .ok ⟨term@(.sUnion _ (.enum [.cartesian _ [.enum [.flexible _],
+      .enum [.prime origin (.flexible _)]]])), _⟩ =>
+    term.firstPrime == some origin && origin.path.getLast? == some (.operand 0)
+  | _ => false
 
 #guard match lower "UnicodeUnion" with
   | .ok ⟨.setUnion _ (.enum [.boolean true]) (.enum [.boolean true]), _⟩ => true
@@ -237,6 +250,8 @@ private partial def quoteTerm (term : Term noPrimitives .collections) :
   | .prime site arg => return node ``Term.prime #[toExpr site, ← quoteTerm arg]
   | .enum values => return node ``Term.enum #[← terms values]
   | .setUnion _ l r => return node ``Term.setUnion #[enabled, ← quoteTerm l, ← quoteTerm r]
+  | .sUnion _ arg => return node ``Term.sUnion #[enabled, ← quoteTerm arg]
+  | .cartesian _ factors => return node ``Term.cartesian #[enabled, ← terms factors]
   | .function _ site binder slot domain body =>
     return node ``Term.function #[enabled, toExpr site, toExpr binder, toExpr slot,
       ← quoteTerm domain, ← quoteTerm body]
@@ -286,6 +301,11 @@ private noncomputable def badBound : CheckedExpr noPrimitives .collections := by
 private noncomputable def unionExpr : CheckedExpr noPrimitives .collections := by_elab emit "Union"
 private noncomputable def badUnionLeft : CheckedExpr noPrimitives .collections := by_elab emit "BadUnionLeft"
 private noncomputable def badUnionRight : CheckedExpr noPrimitives .collections := by_elab emit "BadUnionRight"
+private noncomputable def unionFamily : CheckedExpr noPrimitives .collections := by_elab emit "UnionFamily"
+private noncomputable def badUnionFamily : CheckedExpr noPrimitives .collections := by_elab emit "BadUnionFamily"
+private noncomputable def cartesian : CheckedExpr noPrimitives .collections := by_elab emit "Cartesian"
+private noncomputable def groupedCartesian : CheckedExpr noPrimitives .collections := by_elab emit "GroupedCartesian"
+private noncomputable def badCartesian : CheckedExpr noPrimitives .collections := by_elab emit "BadCartesian"
 private noncomputable def badRange : CheckedExpr noPrimitives .collections := by_elab emit "BadRange"
 private noncomputable def badFields : CheckedExpr noPrimitives .collections := by_elab emit "BadFields"
 private noncomputable def badDomain : CheckedExpr noPrimitives .collections := by_elab emit "BadDomain"
@@ -424,6 +444,48 @@ private theorem invalid_union (domain : SetData.{u}) :
   simp [evaluate, CheckedExpr.eval, badUnionLeft, badUnionRight, Term.eval, Operations.collection,
     Tagged.Policy.collectionOperations, Tagged.Policy.booleans, valuation, participantsId]
 
+private abbrev t : Value.{u} := .boolean true
+private abbrev f : Value.{u} := .boolean false
+
+private theorem union_family_members (domain : SetData.{u}) (x : Value.{u}) :
+    x.mem (evaluate policy invalid unionFamily domain) ↔ x = t ∨ x = f := by
+  let family := SetData.enum [Value.set (SetData.enum [t]), Value.set (SetData.enum [f])]
+  change x.mem ((policy.collectionOperations invalid).sUnion (.set family)) ↔ _
+  have sets : ∀ member, family.mem member → ∃ s, Value.set s = member := by
+    intro member hm
+    simp only [family, SetData.mem_enum, List.mem_cons, List.not_mem_nil, or_false] at hm
+    rcases hm with rfl | rfl <;> exact ⟨_, rfl⟩
+  rw [policy.sUnion_set invalid policy.numeric family sets, Value.mem_set, SetData.mem_sUnion]
+  simp [family, Value.set_injective.eq_iff]
+
+private theorem invalid_union_family (domain : SetData.{u}) :
+    evaluate policy invalid badUnionFamily domain =
+      invalid (.sUnion (.set (SetData.enum [.set (SetData.enum [t]), f]))) := by
+  have bad : ¬ ∀ member : Value.{u}, (SetData.enum [.set (SetData.enum [t]), f]).mem member →
+      ∃ s, Value.set s = member := by
+    intro h
+    obtain ⟨s, hs⟩ := h f (by simp)
+    cases (Value.tagged_inj.mp hs).1
+  change (policy.collectionOperations invalid).sUnion (.set (SetData.enum [.set (SetData.enum [t]), f])) = _
+  simp only [Tagged.Policy.collectionOperations, Value.asSet_set, ite_eq_right bad]
+
+private theorem source_products (domain : SetData.{u}) :
+    evaluate policy invalid cartesian domain =
+      .set (.cartesian [SetData.enum [t], SetData.enum [f], SetData.enum [t]]) ∧
+    evaluate policy invalid groupedCartesian domain =
+      .set (.cartesian [.cartesian [SetData.enum [t], SetData.enum [f]], SetData.enum [t]]) := by
+  simp [evaluate, CheckedExpr.eval, cartesian, groupedCartesian, Term.eval, Term.evalList,
+    Operations.collection, Operations.base, Tagged.Policy.collectionOperations,
+    Tagged.Policy.operations, Tagged.Policy.booleans, Value.cartesian, List.mapM_cons]
+
+private theorem invalid_source_product (domain : SetData.{u}) :
+    evaluate policy invalid badCartesian domain =
+      invalid (.cartesian [.set (SetData.enum [t]), f, .set .empty]) := by
+  simp [evaluate, CheckedExpr.eval, badCartesian, Term.eval, Term.evalList,
+    Operations.collection, Operations.base, Tagged.Policy.collectionOperations,
+    Tagged.Policy.operations, Tagged.Policy.booleans, Value.cartesian, List.mapM_cons]
+  rfl
+
 private theorem invalid_range (domain : SetData.{u}) :
     evaluate policy invalid badRange domain = invalid (.functionSet (.set domain) (.boolean true)) := by
   simp [evaluate, CheckedExpr.eval, badRange, Term.eval, Operations.collection,
@@ -555,8 +617,6 @@ private theorem mixed_endpoint_eq (e : Endpoints.EndpointValuation Value.{u}) (g
   rw [hf, Value.updatePath_single, Value.apply_function _ h, Value.update_function]
   simp [conditional, Tagged.Policy.booleans, Booleans.IsBoolean]
 
-private abbrev t : Value.{u} := .boolean true
-private abbrev f : Value.{u} := .boolean false
 
 private theorem cartesian_values (a b c : SetData.{u}) :
     Value.cartesian [.set a, .set b, .set c] = some (.set (SetData.cartesian [a, b, c])) :=

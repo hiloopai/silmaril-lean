@@ -65,7 +65,7 @@ private theorem metadataRun :
     (semantic profiled.project).Execution start.project [none, none, none, some (.complete success)] finished
       [start.project, afterIn.project, afterNotIn.project, delivering, finished] :=
   .stepL (.assertFreevarsTrue rfl) (.stepL (.assertFreevarsTrue rfl)
-    (.stepL (.ret (.read aliasSlot)) (.stepL (.complete _ _) (.refl _))))
+    (.stepL (.ret (.read _ aliasSlot)) (.stepL (.complete _ _) (.refl _))))
 
 example : ∃ last states, (presented profiled).Execution start [none, none, none, some (.complete success)] last states ∧
     states.map State.project = [start.project, afterIn.project, afterNotIn.project, delivering, finished] ∧
@@ -118,7 +118,7 @@ private theorem cellvarsRun :
       [none, none, none, some (.complete success)] finished
       [cellvarsStart.project, afterCellvarsNotIn.project, afterNotIn.project, delivering, finished] :=
   .stepL (.assertCellvarsTrue rfl) (.stepL (.assertCellvarsTrue rfl)
-    (.stepL (.ret (.read aliasSlot)) (.stepL (.complete _ _) (.refl _))))
+    (.stepL (.ret (.read _ aliasSlot)) (.stepL (.complete _ _) (.refl _))))
 
 example : ∃ final states, (presented profiled).Execution cellvarsStart
       [none, none, none, some (.complete success)] final states ∧
@@ -184,7 +184,7 @@ private theorem codeNamesRun :
       [none, none, none, some (.complete success)] finished
       [codeNamesStart.project, afterFirstCodeName.project, afterNotIn.project, delivering, finished] :=
   .stepL (.assertCodeNamesTrue rfl) (.stepL (.assertCodeNamesTrue rfl)
-    (.stepL (.ret (.read aliasSlot)) (.stepL (.complete _ _) (.refl _))))
+    (.stepL (.ret (.read _ aliasSlot)) (.stepL (.complete _ _) (.refl _))))
 
 example : ∃ final states, (presented codeNamesProfiled).Execution codeNamesStart
       [none, none, none, some (.complete success)] final states ∧

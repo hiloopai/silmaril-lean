@@ -248,7 +248,7 @@ def FirstKX : Prop :=
         (.host (instantiateTop r (importArgs hostI)) :: tr) M ∧ (∀ ev, Label.host ev ∉ tr) ∧
         traceObs tr = []) ∧
       (∃ es₀, sc.frame.coreInstances = instsVal (preInsts pre) ++ [es₀] ∧
-        NodeAt M.store.core x es₀) ∧
+        NodeAt M.core x es₀) ∧
       ∀ R₀, (pre ++ [Syntax.Definition.coreInstance (.instantiate mi cargs)]).foldlM refStep
           ({ env := (r.filter isFuncImport).length } : RSt) = some R₀ →
         FrameRelX (coreMods pre) R₀ sc M.store
@@ -289,9 +289,9 @@ def LaterCoreStepX : Prop :=
         y.1 = e.name ∧ ∀ i, e.index = .func i → ∃ a : Nat, y.2 = Silmaril.Wasm.Execution.Core.ExternAddr.func a)
         m.exports ((core3 neverFail).exports (g.sh.minst x.minst)) ∧
       sc'.frame.types = sc.frame.types ∧ sc'.frame.funcs = sc.frame.funcs ∧
-      g.pre = M.store.core ∧
+      g.pre = M.core ∧
       g.PreOk (Silmaril.Proofs.Wasm.Component.Reference.Store.mapH gL x.store).funcs ∧
-      M'.store.core = g.rel (Silmaril.Proofs.Wasm.Component.Reference.Store.mapH gL x.store) ∧
+      M'.core = g.rel (Silmaril.Proofs.Wasm.Component.Reference.Store.mapH gL x.store) ∧
       (∃ fs, M'.store.funcs = M.store.funcs ++ fs) ∧
       M'.pending = M.pending ∧ M'.results = M.results
 

@@ -56,6 +56,17 @@ theorem openFile_rowLimit {limits : File.Limits} {input : Bytes} {int32 byteArra
     else Except.error (.fileRowLimit limits.maxFileRows projection.snapshot.metadata.numRows.toNat)) = _
   exact dite_eq_right (Nat.not_le_of_gt over)
 
+theorem openFile_of_projection {limits : File.Limits} {input : Bytes} {int32 byteArray : Field}
+    {projection : Int32ByteArrayGroup.Checked int32 byteArray}
+    (opened : Int32ByteArrayGroup.openFile limits.group input int32 byteArray = .ok projection)
+    (within : projection.snapshot.metadata.numRows.toNat ≤ limits.maxFileRows) :
+    ∃ checked, File.openFile limits input int32 byteArray = .ok checked ∧
+      checked.projection = projection := by
+  refine ⟨⟨projection, within⟩, ?_, rfl⟩
+  unfold File.openFile
+  rw [opened]
+  exact dite_eq_left within
+
 theorem batch_projections (int32 byteArray : Field) (pairs : List Int32ByteArrayGroup.Row) :
     let batch := AlignedColumns.ofRows (File.rows int32 byteArray pairs)
     batch.rowCount = pairs.length ∧

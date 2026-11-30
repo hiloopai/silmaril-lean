@@ -2,6 +2,8 @@ module
 
 public import Silmaril.Logic.Arithmetic.Peano
 public import Silmaril.Logic.Arithmetic.Completeness.QuantifierFree
+public import Silmaril.Logic.Arithmetic.Hierarchy.Thms
+public import Silmaril.Logic.Arithmetic.Soundness.Thms
 
 @[expose] public section
 

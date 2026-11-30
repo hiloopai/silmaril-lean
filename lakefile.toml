@@ -79,7 +79,7 @@ name = "Silmaril"
 roots = ["Silmaril.Prelude"]
 globs = [
   "Silmaril", "Silmaril.Apps.+", "Silmaril.Automata.+", "Silmaril.Proofs.Automata.+",
-  "Silmaril.Calculi.*", "Silmaril.Cli.*", "Silmaril.Compile.+",
+  "Silmaril.Calculi.*", "Silmaril.Cli.*", "Silmaril.Compile.+", "Silmaril.Computability.+",
   "Silmaril.Containers.+", "Silmaril.Courses.+", "Silmaril.Papers.Calco2019.+", "Silmaril.Crypto.+", "Silmaril.Proofs.Crypto.+", "Silmaril.Data.+", "Silmaril.Elf.+", "Silmaril.Encoding.*",
   "Silmaril.Formats.+", "Silmaril.Foundations.+", "Silmaril.Games.+", "Silmaril.Sim.+", "Silmaril.Libc.+", "Silmaril.Logic.*", "Silmaril.LogicGraph.Nodes.+", "Silmaril.LogicGraph.Edges.+", "Silmaril.LogicGraph.Audit.+", "Silmaril.LogicGraph.Consequence.+",
   "Silmaril.Languages.+", "Silmaril.Machine.+", "Silmaril.Numeric.+", "Silmaril.Parse.+", "Silmaril.Prelude.+", "Silmaril.ProofFormats.*", "Silmaril.Science.+",
@@ -91,7 +91,7 @@ globs = [
   "Silmaril.Project.Core.+", "Silmaril.Project.Formats.+", "Silmaril.Project.Languages.+",
   "Silmaril.Project.Registry.+",
   "Silmaril.Project.Room.+", "Silmaril.Project.Shapes.+",
-  "Silmaril.Proofs.Calculi.+",
+  "Silmaril.Proofs.Calculi.+", "Silmaril.Proofs.Computability.+",
   "Silmaril.Proofs.Cli.+", "Silmaril.Proofs.Containers.+", "Silmaril.Proofs.Compile.+", "Silmaril.Proofs.Data.+", "Silmaril.Proofs.Prelude.+", "Silmaril.Proofs.Elf.+",
   "Silmaril.Proofs.Formats.+", "Silmaril.Proofs.Languages.+", "Silmaril.Proofs.Libc.+", "Silmaril.Proofs.Numeric.+",
   "Silmaril.Proofs.Games.+", "Silmaril.Proofs.Sim.+", "Silmaril.Proofs.Logic.+", "Silmaril.Raw.Logic.+", "Silmaril.Proofs.Problems.+",
@@ -157,7 +157,7 @@ globs = [
   # `Silmaril.Wasi.Versions.WitImport.*` are `SilmarilWasiWit` below.
   "Silmaril.ML.+", "Silmaril.Net.+", "Silmaril.Proofs.Net.+", "Silmaril.Proofs.Wasi.+",
   "Silmaril.Proofs.Wasm.Category.+", "Silmaril.Proofs.Wasm.Dataflow.+",
-  "Silmaril.Proofs.Wasm.Det.+", "Silmaril.Proofs.Wasm.Institution.+",
+  "Silmaril.Proofs.Wasm.Det.+", "Silmaril.Proofs.Wasm.Institution.+", "Silmaril.Proofs.Wasm.Link.+",
   "Silmaril.Proofs.Wasm.LambdaRTL.+", "Silmaril.Proofs.Wasm.OCaml.+",
   "Silmaril.Proofs.Wasm.Replace.+", "Silmaril.Proofs.Wasm.Wasmi.+",
   "Silmaril.Proofs.Wasm.WatSpec.+", "Silmaril.Raw.ML.+", "Silmaril.Raw.Wasm.LimeCompile.+",
@@ -487,6 +487,11 @@ globs = ["tests.ssa.LetIterWeakTreeSoundness"]
 [[lean_lib]]
 name = "DuoidalTests"
 globs = ["tests.calculi.duoidal.Regression"]
+
+# Experimental BLC connections to Mathlib TM2 and the Busy Beaver transition tables.
+[[lean_lib]]
+name = "BLCTuringExperiment"
+globs = ["tests.calculi.blc_turing.+"]
 
 # Check the bounded time-zone models for the Infinite Undo demo.
 [[lean_lib]]
@@ -885,6 +890,21 @@ name = "sqlite_file_format_compatibility"
 srcDir = "tests/formats/sqlite-tranche"
 root = "Compatibility"
 
+[[lean_exe]]
+name = "sqlite-result-csv-regression"
+srcDir = "tests/formats/sqlite-result-csv"
+root = "SqliteResultCsv"
+
+[[lean_exe]]
+name = "sqlite-result-parquet-regression"
+srcDir = "tests/formats/sqlite-result-parquet"
+root = "SqliteResultParquet"
+
+[[lean_exe]]
+name = "sqlite-result-text-regression"
+srcDir = "tests/formats/sqlite-result-text"
+root = "SqliteResultText"
+
 [[lean_lib]]
 name = "SqliteCreate"
 srcDir = "tools/sqlite-lean"
@@ -973,6 +993,66 @@ path = "tools/parquet-page/fixtures/datapage_v2.snappy.parquet"
 [[lean_exe]]
 name = "parquet-physical-writer-regression"
 root = "tests.formats.ParquetPhysicalWriter"
+
+[[lean_exe]]
+name = "parquet-timestamp-required-lz4-regression"
+srcDir = "tools/parquet-timestamp-required-lz4"
+root = "ParquetTimestampRequiredLz4Regression"
+needs = ["parquetTimestampRequiredLz4V1", "parquetTimestampRequiredLz4V2", "parquetTimestampRequiredLz4Nulls"]
+
+[[input_file]]
+name = "parquetTimestampRequiredLz4V1"
+path = "tools/parquet-timestamp-required-lz4/v1_us_UTC.parquet"
+
+[[input_file]]
+name = "parquetTimestampRequiredLz4V2"
+path = "tools/parquet-timestamp-required-lz4/v2_ns_local.parquet"
+
+[[input_file]]
+name = "parquetTimestampRequiredLz4Nulls"
+path = "tools/parquet-timestamp-required-lz4/v2_nulls.parquet"
+
+[[lean_exe]]
+name = "parquet-timestamp-lz4-dictionary-regression"
+srcDir = "tools/parquet-timestamp-lz4-dictionary"
+root = "ParquetTimestampLz4DictionaryRegression"
+needs = ["parquetTimestampLz4DictionaryFallback", "parquetTimestampLz4DictionaryIndexError"]
+
+[[input_file]]
+name = "parquetTimestampLz4DictionaryFallback"
+path = "tools/parquet-timestamp-lz4-dictionary/fallback.parquet"
+
+[[input_file]]
+name = "parquetTimestampLz4DictionaryIndexError"
+path = "tools/parquet-timestamp-lz4-dictionary/index_oob.parquet"
+
+[[lean_exe]]
+name = "parquet-timestamp-lz4-dictionary-v2-regression"
+srcDir = "tools/parquet-timestamp-lz4-dictionary-v2"
+root = "ParquetTimestampLz4DictionaryV2Regression"
+needs = ["parquetTimestampLz4DictionaryV2Literal", "parquetTimestampLz4DictionaryV2InvalidNulls"]
+
+[[input_file]]
+name = "parquetTimestampLz4DictionaryV2Literal"
+path = "tools/parquet-timestamp-lz4-dictionary-v2/literal.parquet"
+
+[[input_file]]
+name = "parquetTimestampLz4DictionaryV2InvalidNulls"
+path = "tools/parquet-timestamp-lz4-dictionary-v2/header_nulls_invalid.parquet"
+
+[[lean_exe]]
+name = "parquet-timestamp-required-lz4-dictionary-v1-regression"
+srcDir = "tools/parquet-timestamp-required-lz4-dictionary-v1"
+root = "ParquetTimestampRequiredLz4DictionaryV1Regression"
+needs = ["parquetTimestampRequiredLz4DictionaryV1Fallback", "parquetTimestampRequiredLz4DictionaryV1IndexError"]
+
+[[input_file]]
+name = "parquetTimestampRequiredLz4DictionaryV1Fallback"
+path = "tools/parquet-timestamp-required-lz4-dictionary-v1/fallback.parquet"
+
+[[input_file]]
+name = "parquetTimestampRequiredLz4DictionaryV1IndexError"
+path = "tools/parquet-timestamp-required-lz4-dictionary-v1/index_oob.parquet"
 
 [[lean_exe]]
 name = "hive-parquet-discovery-stress"

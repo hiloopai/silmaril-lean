@@ -31,6 +31,6 @@ theorem tuple_return {scalars : List Core.Module.TupleDispatch.Element} (table :
     (evaluated : evalTupleIn globals heap frame items = .ok (.tuple scalars)) :
     advanceIn table globals (.running heap frame (.ret (.tuple items)) stack) =
       some (none, .delivering heap stack (.ok (.tuple scalars))) := by
-  simp [advanceIn, Operand.evalIn, evaluated]
+  simp [advanceIn, advanceWith, Operand.prepareIn, Operand.evalWith, readHeap, Preparation.ordinary, withHeap, evaluated]
 
 end Silmaril.Languages.Python.Core.Closure.Executor

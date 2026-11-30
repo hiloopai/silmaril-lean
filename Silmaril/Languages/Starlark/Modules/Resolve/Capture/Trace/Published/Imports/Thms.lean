@@ -16,7 +16,7 @@ namespace Silmaril.Languages.Starlark.Modules.Resolve.Capture.Trace.Published.Im
 open Functions (Program DeclarationId Actual BoundArguments prepareExpanded activate)
 open Defaults.Nested.Sequence (PreservesDeclarations)
 open Defaults.Nested.Sequence.Recursive.Call (ClosureAt)
-open Defaults.Nested.Sequence.Recursive.Call.Named (SiteBinding)
+open Defaults.Nested.Sequence.Recursive.Call.Named (SiteBinding keywordEntries)
 open Lists (State)
 open Loader (Session)
 
@@ -24,14 +24,14 @@ open Loader (Session)
 in declaration order. Required positional formals introduce no defaults. -/
 theorem wrapper_positional_binding {importName aliases globals}
     (relay : WrapperDeclaration importName aliases globals) (positionalOnly : relay.keywordOnly = [])
-    (noVarargs : relay.varargs = none) (requiredOnly : relay.parameters.optional = [])
+    (noVarargs : relay.varargs = none) (noKwargs : relay.kwargs = none) (requiredOnly : relay.parameters.optional = [])
     {values : List Lists.Value}
     {result : Except Lists.Error (List (Binding × Lists.Value))}
     (checked : relay.site.declaration.signature.validate = .ok ())
     (source : Entry.Binds relay.parameters.required values result) :
     Functions.bindArguments relay.site.declaration.signature [] ⟨values, []⟩ =
       result.map (fun bound => ⟨bound, [], []⟩) := by
-  rw [Silmaril.Proofs.Languages.Starlark.Modules.Resolve.Capture.Trace.Published.Imports.wrapper_required_signature relay positionalOnly noVarargs requiredOnly] at checked ⊢
+  rw [Silmaril.Proofs.Languages.Starlark.Modules.Resolve.Capture.Trace.Published.Imports.wrapper_required_signature relay positionalOnly noVarargs noKwargs requiredOnly] at checked ⊢
   exact Entry.required_binds checked source
 
 /-- Preparing a positional call uses the actual saved values of the reached
@@ -39,7 +39,7 @@ wrapper. Omitted arguments, explicit overrides and arity failures use the
 ordinary binder, with the original capture vector on success. -/
 theorem wrapper_prepare_saved {importName aliases globals}
     (relay : WrapperDeclaration importName aliases globals) (positionalOnly : relay.keywordOnly = [])
-    (noVarargs : relay.varargs = none) {commands : List Command} {seed : Program} {resolved : ResolvedModule}
+    (noVarargs : relay.varargs = none) (noKwargs : relay.kwargs = none) {commands : List Command} {seed : Program} {resolved : ResolvedModule}
     (checked : resolve commands seed = .ok resolved) (id : DeclarationId)
     (available : List DeclarationId) (permitted : id ∈ available)
     (found : resolved.program[id]? = some relay.site.declaration)
@@ -52,13 +52,13 @@ theorem wrapper_prepare_saved {importName aliases globals}
       | .ok assigned => .ok (.closure ⟨id, permitted, relay.site.declaration.body⟩)
         (activate state relay.site.declaration record.captures assigned) :=
   Silmaril.Proofs.Languages.Starlark.Modules.Resolve.Capture.Trace.Published.Imports.wrapper_prepare_saved
-    relay positionalOnly noVarargs checked id available permitted found record source
+    relay positionalOnly noVarargs noKwargs checked id available permitted found record source
 
 /-- The ordinary named binder prepares the reached wrapper using its saved
 defaults. A binding failure leaves the operand state intact. Success
 activates the original capture vector without either collector allocation. -/
 theorem wrapper_prepare_named {importName aliases globals}
-    (relay : WrapperDeclaration importName aliases globals) (noVarargs : relay.varargs = none) (program : Program)
+    (relay : WrapperDeclaration importName aliases globals) (noVarargs : relay.varargs = none) (noKwargs : relay.kwargs = none) (program : Program)
     (id : DeclarationId) (available : List DeclarationId) (permitted : id ∈ available)
     (found : program[id]? = some relay.site.declaration)
     {state defining : State} {address : Nat} (record : ClosureAt relay.site id defining state address)
@@ -70,7 +70,7 @@ theorem wrapper_prepare_named {importName aliases globals}
       | .ok assigned => .ok (.closure ⟨id, permitted, relay.site.declaration.body⟩)
         (activate state relay.site.declaration record.captures assigned.named) :=
   Silmaril.Proofs.Languages.Starlark.Modules.Resolve.Capture.Trace.Published.Imports.wrapper_prepare_named
-    relay noVarargs program id available permitted found record actual binding
+    relay noVarargs noKwargs program id available permitted found record actual binding
 
 /-- After ordinary positional and named binding, pack the exact surplus
 in encounter order at a fresh address. The empty tuple has its canonical
@@ -78,7 +78,7 @@ key. Preparation preserves the original capture vector and retains the
 operand heap, including on binding failure. -/
 theorem wrapper_prepare_varargs {importName aliases globals}
     (relay : WrapperDeclaration importName aliases globals) {collector : String}
-    (positionalCollector : relay.varargs = some collector) (program : Program)
+    (positionalCollector : relay.varargs = some collector) (noKwargs : relay.kwargs = none) (program : Program)
     (id : DeclarationId) (available : List DeclarationId) (permitted : id ∈ available)
     (found : program[id]? = some relay.site.declaration)
     {state defining : State} {address : Nat} (record : ClosureAt relay.site id defining state address)
@@ -96,7 +96,41 @@ theorem wrapper_prepare_varargs {importName aliases globals}
           .ok (.closure ⟨id, permitted, relay.site.declaration.body⟩)
             (activate packed relay.site.declaration record.captures assigned) := by
   have prepared := Silmaril.Proofs.Languages.Starlark.Modules.Resolve.Capture.Trace.Published.Imports.wrapper_prepare_varargs
-    relay positionalCollector program id available permitted found record actual binding
+    relay positionalCollector noKwargs program id available permitted found record actual binding
+  cases result <;> exact prepared
+
+/-- A reached wrapper collects the unmatched names in encounter order, retaining
+their values and the original capture vector. When both collectors are present,
+the tuple occupies the first fresh address and the dictionary the next.
+A binding error preserves the exact operand state. -/
+theorem wrapper_prepare_kwargs {importName aliases globals}
+    (relay : WrapperDeclaration importName aliases globals) {collector : String}
+    (keywordCollector : relay.kwargs = some collector) (program : Program)
+    (id : DeclarationId) (available : List DeclarationId) (permitted : id ∈ available)
+    (found : program[id]? = some relay.site.declaration)
+    {state defining : State} {address : Nat} (record : ClosureAt relay.site id defining state address)
+    (actual : Actual) {result : Except Lists.Error BoundArguments}
+    (binding : SiteBinding relay.site record.defaults actual result) :
+    match result with
+    | .error error => prepareExpanded program available actual (.function address) state = .error error state
+    | .ok bound =>
+      let signature := relay.site.declaration.signature
+      let extras := actual.keywords.filter (fun (name, _) =>
+        (signature.named.find? (fun formal => formal.slot.name == name)).isNone)
+      let dictionary := state.heap.size + relay.varargs.isSome.toNat
+      ∃ assigned packed, Defaults.Body.Keeps state.heap.size state packed ∧ packed.bindings = state.bindings ∧
+        assigned.head? = some (fileSlot collector, .dict dictionary) ∧
+        packed.heap[dictionary]? = some ⟨.dict (keywordEntries extras), false⟩ ∧
+        (∀ positional, relay.varargs = some positional →
+          assigned = (fileSlot collector, .dict dictionary) :: (fileSlot positional, .tuple state.heap.size) ::
+            bound.named ∧
+          Lists.tupleElements state.heap.size packed =
+            .ok (actual.positional.drop signature.positional.length) packed) ∧
+        prepareExpanded program available actual (.function address) state =
+          .ok (.closure ⟨id, permitted, relay.site.declaration.body⟩)
+            (activate packed relay.site.declaration record.captures assigned) := by
+  have prepared := Silmaril.Proofs.Languages.Starlark.Modules.Resolve.Capture.Trace.Published.Imports.wrapper_prepare_kwargs
+    relay keywordCollector program id available permitted found record actual binding
   cases result <;> exact prepared
 
 /-- The importer elaborates in source order and appends each declaration to the linked table. -/

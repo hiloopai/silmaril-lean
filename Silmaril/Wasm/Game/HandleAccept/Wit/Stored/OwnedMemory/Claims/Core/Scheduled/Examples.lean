@@ -110,11 +110,11 @@ private def initial (trapping : Bool) : Option (ModuleInst × Machine.Config eng
   let (store, inst) ← instantiate trapping
   let dtor ← exportAddr inst "destructor"
   let reference : CStore engine := { CStore.empty with
-    core := store, insts := [{}], resourceTypes := [{ impl := some ⟨0⟩, dtor := some dtor }],
+    insts := [{}], resourceTypes := [{ impl := some ⟨0⟩, dtor := some dtor }],
     tasks := [{ ft := ⟨[], none, false⟩, opts := {}, inst := ⟨0⟩, caller := ⟨0⟩ }],
     threads := [{ status := .running, task := ⟨0⟩ }] }
   return (inst, {
-    store := reference, host := {}, conts := [none]
+    store := reference, core := store, host := {}, conts := [none]
     ctl := [Machine.Activation.ofProg (some ⟨0⟩) (session inst)] })
 
 private def run (inst : ModuleInst) (config : Machine.Config engine (HostState signature)) :=
@@ -163,7 +163,7 @@ private def regression (trapping : Bool) : Bool :=
     writer.accepted.flatMap rootEndpoints == (if trapping then [⟨0⟩] else [⟨0⟩, ⟨0⟩]) &&
     writer.endpoints == (if trapping then [⟨0⟩] else []) &&
     (store.insts[0]?.bind fun state => state.handles.get? 3) == some (.resource ⟨2⟩) &&
-    (store.core.mems[0]?.map fun mem => (mem.bytes.extract 16 20).data) == some #[77, 0, 0, 0] &&
+    (result.config.core.mems[0]?.map fun mem => (mem.bytes.extract 16 20).data) == some #[77, 0, 0, 0] &&
     result.config.host.transcript == expectedTranscript trapping &&
     result.config.host.refusals == (if trapping then expected
       else .claim .unclaimed :: .claim .unclaimedEndpoint :: .claim .unclaimed :: expected)

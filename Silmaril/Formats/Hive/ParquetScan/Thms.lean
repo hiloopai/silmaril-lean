@@ -87,6 +87,15 @@ theorem assemble_observation {Item : Type*} {output : Scan.Schema String Kind}
       (assemble left items).termination = (assemble right items).termination :=
   Proofs.Formats.Hive.ParquetScan.assemble_observation left right items equal
 
+/-- Assembly agreement needs evidence only for occurrences in the supplied list. -/
+theorem assemble_observation_of_mem {Item : Type*} {output : Scan.Schema String Kind}
+    (left right : Item → Events.Trace output Value Error) (items : List Item)
+    (equal : ∀ item ∈ items, (left item).rows = (right item).rows ∧
+      (left item).termination = (right item).termination) :
+    (assemble left items).rows = (assemble right items).rows ∧
+      (assemble left items).termination = (assemble right items).termination :=
+  Proofs.Formats.Hive.ParquetScan.assemble_observation_of_mem left right items equal
+
 /-- Both scans observe ordered projected rows and the same terminal outcome.
 Batch boundaries can differ. This compares supplied traces, with no open skipping. -/
 theorem scanHoisted_equivalent (manifest : List (Partition physical schema Value Error))

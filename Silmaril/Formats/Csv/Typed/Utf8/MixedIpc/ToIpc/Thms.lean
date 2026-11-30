@@ -28,27 +28,27 @@ theorem emitted_table {limits : Arrow.MixedFlat.Limits} {table : Rows.Table} {ba
 
 /-- Successful conversion recovers the exact imported dependent table
 under its declared schema and the single-batch policy. -/
-theorem convert_readback {csv : MixedIpc.Limits} {ipc : Arrow.MixedFlat.Limits}
+theorem convert_readback {dialect : Csv.Utf8.Dialect} {csv : MixedIpc.Limits} {ipc : Arrow.MixedFlat.Limits}
     {schema : Rows.Schema} {input : Csv.Bytes} {wire : KBytes}
-    (converted : convert csv ipc schema input = .ok wire) :
-    ∃ table, MixedIpc.decode csv schema input = .ok table ∧ table.schema = schema ∧
+    (converted : convert csv ipc schema input dialect = .ok wire) :
+    ∃ table, MixedIpc.decode csv schema input dialect = .ok table ∧ table.schema = schema ∧
       readEvents ipc wire = some ⟨fields schema, [Rows.observeColumns (AlignedColumns.ofRows table.rows)]⟩ ∧
       Rows.readRows ipc wire = some table :=
   Proofs.Formats.Csv.Typed.Utf8.MixedIpc.ToIpc.convert_readback converted
 
 /-- Successful CSV export and native conversion recover the exact initial Scan table. -/
-theorem encoded_readback {csv : MixedIpc.Limits} {ipc : Arrow.MixedFlat.Limits}
+theorem encoded_readback {dialect : Csv.Utf8.Dialect} {csv : MixedIpc.Limits} {ipc : Arrow.MixedFlat.Limits}
     {table : Rows.Table} {input : Csv.Bytes} {wire : KBytes}
-    (encoded : MixedIpc.encode csv table = .ok input)
-    (converted : convert csv ipc table.schema input = .ok wire) :
+    (encoded : MixedIpc.encode csv table dialect = .ok input)
+    (converted : convert csv ipc table.schema input dialect = .ok wire) :
     Rows.readRows ipc wire = some table :=
   Proofs.Formats.Csv.Typed.Utf8.MixedIpc.ToIpc.encoded_readback encoded converted
 
 /-- The checked source refusal propagates before any writer call. -/
-theorem convert_source_error {csv : MixedIpc.Limits} {ipc : Arrow.MixedFlat.Limits}
+theorem convert_source_error {dialect : Csv.Utf8.Dialect} {csv : MixedIpc.Limits} {ipc : Arrow.MixedFlat.Limits}
     {schema : Rows.Schema} {input : Csv.Bytes} {cause : MixedIpc.Error}
-    (refused : MixedIpc.decode csv schema input = .error cause) :
-    convert csv ipc schema input = .error (.source cause) := by
+    (refused : MixedIpc.decode csv schema input dialect = .error cause) :
+    convert csv ipc schema input dialect = .error (.source cause) := by
   simp [convert, refused, Except.mapError, Bind.bind, Except.bind]
 
 end Silmaril.Formats.Csv.Typed.Utf8.MixedIpc.ToIpc

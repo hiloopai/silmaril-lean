@@ -1,0 +1,51 @@
+schema = 1
+area = "pubsub"
+reference = "reference.json"
+inventory = "inventory.json"
+status = "experimental-model"
+implementation_refinement = "open"
+
+[profile]
+inventory = "standalone-core"
+input = "Three decoded commands after command lookup and arity checks, in server execution order"
+connections = "Fixed live roster, each with fixed RESP2 or RESP3"
+observation = "Typed per-connection enqueue history, direct subscription membership, ordinary session projection"
+assumptions = ["Standalone primary", "Unrestricted ACLs and no environmental dispatch gates",
+  "Only direct subscriptions and explicit publishes", "Reply output enabled and no client disconnect or eviction"]
+out_of_scope = ["Pattern subscriptions and glob grammar", "Sharded and clustered pub/sub",
+  "Keyspace notifications and other publish sources", "Network delivery, failures and replay",
+  "Transactions and scripts", "RESP encoding, negotiation and exact error text",
+  "Ordinary and administrative command dispatch", "Inter-recipient ordering"]
+
+[form.subscribe]
+arity = -2
+handler = "subscribeCommand"
+source = "src/commands/subscribe.json"
+cases = ["At least one channel", "Process arguments in order", "Confirm duplicates with the current count",
+  "Enter subscribed state"]
+
+[form.unsubscribe]
+arity = -1
+handler = "unsubscribeCommand"
+source = "src/commands/unsubscribe.json"
+cases = ["Confirm every explicit argument in order, even when missing or repeated",
+  "Remove all in a server-selected permutation", "Use a null channel for the no-argument empty case",
+  "Leave subscribed state when the direct count reaches zero"]
+
+[form.publish]
+arity = 3
+handler = "publishCommand"
+source = "src/commands/publish.json"
+cases = ["Reject while subscribed in RESP2", "Allow while subscribed in RESP3",
+  "One message per current direct subscriber across DBs", "Integer count including self when subscribed",
+  "Integer precedes the self-push", "Retain publish order per recipient", "Zero recipients"]
+
+[evidence]
+notes = "docs/projects/redis-c1/pubsub.md"
+defs = "Silmaril/Servers/Redis/PubSub/Defs.lean"
+theorems = "Silmaril/Servers/Redis/PubSub/Thms.lean"
+checks = "Silmaril/Servers/Redis/PubSub/Checks.lean"
+audit = "tests/servers/redis-pubsub/Axioms.lean"
+probe = "tests/servers/redis-pubsub/probe.py"
+server = ["src/pubsub.c", "src/server.c", "src/networking.c", "tests/unit/pubsub.tcl"]
+docs = ["content/develop/pubsub/_index.md"]

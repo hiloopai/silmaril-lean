@@ -298,8 +298,8 @@ def framePrefix (body : KBytes) (wire : Buffer) : List UInt8 :=
 /-- Use the same opener as the decoder on the bounded prefix. Its remainder
 gives the first block offset. Invalid envelopes and incomplete chains still
 go through the exact frame decoder. -/
-def checkFrameWork (limits : Limits) (body : KBytes) (plans : List BufferPlan) :
-    Except Error Unit := do
+def measureFrameWork (limits : Limits) (body : KBytes) (plans : List BufferPlan) :
+    Except Error FrameWork := do
   let mut work : FrameWork := {}
   for plan in plans do
     if let .zstd declared := plan.encoding then
@@ -311,10 +311,14 @@ def checkFrameWork (limits : Limits) (body : KBytes) (plans : List BufferPlan) :
           let consumed := headerBytes.length - suffix.length
           work ← scanFrameWork limits body header declared (span.offset + consumed)
             (span.length - consumed) 0 work
+  return work
+
+def checkFrameWork (limits : Limits) (body : KBytes) (plans : List BufferPlan) : Except Error Unit :=
+  (measureFrameWork limits body plans).map fun _ => ()
 
 /-- Bound list materialization even for an invalid suffix. Literal buffers
 need this cap because the typed Utf8 reader can convert an entire value. -/
-def checkBufferBytes (limits : Limits) (plans : List BufferPlan) : Except Error Unit := do
+def measureBufferBytes (limits : Limits) (plans : List BufferPlan) : Except Error Nat := do
   let mut compressed := 0
   for (plan, index) in plans.zipIdx do
     let wire := match plan.encoding with
@@ -326,6 +330,46 @@ def checkBufferBytes (limits : Limits) (plans : List BufferPlan) : Except Error 
     if limits.compressedBytes < compressed then
       throw (.compressedBytesLimit compressed limits.compressedBytes)
 
+  return compressed
+
+def checkBufferBytes (limits : Limits) (plans : List BufferPlan) : Except Error Unit :=
+  (measureBufferBytes limits plans).map fun _ => ()
+
+/-- Checked descriptor plans and the work charged by the existing preflight scanners. -/
+structure Prepared where
+  plans : List BufferPlan
+  work : FrameWork
+  compressed : Nat
+
+def openSchema (limits : Limits) (schema : KBytes) : Except Error (List Field) := do
+  checkSource .schema schema
+  checkSchemaNames limits schema
+  (readSchema limits.observation.ipc schema).mapError .schema
+
+def openRecord (ipc : Arrow.Limits) (fields : List Field) (record : KBytes) : Except Error Metadata := do
+  checkSource .record record
+  (readMetadata ipc fields record).mapError .metadata
+
+/-- No expanded payload or typed column is materialized during preflight. -/
+def prepare (limits : Limits) (fields : List Field) (metadata : Metadata) (body : KBytes) :
+    Except Error Prepared := do
+  (checkBodyExtent metadata.bodyLength body.len).mapError .body
+  checkSource .body body
+  (checkBodySource body).mapError .body
+  let _ ← (validateBatch fields metadata.batch body).mapError .body
+  (Body.checkBudget limits.observation fields.length metadata.batch.rowCount).mapError .body
+  let plans ← planBuffers body 0 metadata.batch.buffers
+  checkExpansion limits.expandedBytes plans
+  let work ← measureFrameWork limits body plans
+  let compressed ← measureBufferBytes limits plans
+  return ⟨plans, work, compressed⟩
+
+def decodePrepared (limits : Limits) (fields : List Field) (metadata : Metadata)
+    (body : KBytes) (prepared : Prepared) : Except Error Observed := do
+  let buffers ← expandBuffers limits body 0 prepared.plans
+  let columns ← readColumns 0 fields metadata.batch.nodes buffers
+  return ⟨fields, metadata, buffers, columns⟩
+
 end Internal
 
 /-- Check cached input sizes before walking the input trees. Check the original
@@ -334,22 +378,9 @@ slicing payloads or decoding frames. -/
 def readBatch (limits : Limits) (schema record body : KBytes) : Except Error Observed := do
   let ipc := limits.observation.ipc
   Internal.checkInputSizes ipc schema record body
-  Internal.checkSource .schema schema
-  Internal.checkSchemaNames limits schema
-  let fields ← (readSchema ipc schema).mapError .schema
-  Internal.checkSource .record record
-  let metadata ← (readMetadata ipc fields record).mapError .metadata
-  (Internal.checkBodyExtent metadata.bodyLength body.len).mapError .body
-  Internal.checkSource .body body
-  (Internal.checkBodySource body).mapError .body
-  let _ ← (validateBatch fields metadata.batch body).mapError .body
-  (Body.checkBudget limits.observation fields.length metadata.batch.rowCount).mapError .body
-  let plans ← Internal.planBuffers body 0 metadata.batch.buffers
-  Internal.checkExpansion limits.expandedBytes plans
-  Internal.checkFrameWork limits body plans
-  Internal.checkBufferBytes limits plans
-  let buffers ← Internal.expandBuffers limits body 0 plans
-  let columns ← Internal.readColumns 0 fields metadata.batch.nodes buffers
-  return ⟨fields, metadata, buffers, columns⟩
+  let fields ← Internal.openSchema limits schema
+  let metadata ← Internal.openRecord ipc fields record
+  let prepared ← Internal.prepare limits fields metadata body
+  Internal.decodePrepared limits fields metadata body prepared
 
 end Silmaril.Formats.Arrow.BodyCompression

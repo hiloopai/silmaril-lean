@@ -1,0 +1,109 @@
+schema = 1
+reference = "reference.json"
+inventory = "inventory.json"
+coverage_ledger = "coverage.toml"
+queue = "experimental/sequential-queue.toml#shared-strings"
+status = "experimental"
+upstream_refinement = "unproved"
+requires = ["data-bindings.toml"]
+
+[profile]
+release = "8.12.0"
+inventory_profile = "standalone-core"
+mode = "standalone-primary"
+platform = "linux/amd64 (LP64)"
+observations = ["Decoded logical LCS reply or handler error", "Entire logical Data.Store before and after the command"]
+assumptions = [
+  "One logical database without expiry, eviction or concurrent writes; the inputs have reached the handler.",
+  "The configured proto-max-bulk-len is between 1 MiB and 4 * 2^32 bytes inclusive, and real allocations succeed after the arithmetic and configured guards pass.",
+  "The numeric operand, if supplied, is the mathematical value of a canonical signed decimal argument, including values outside signed 64-bit range.",
+]
+excluded_observations = [
+  "Wire decoding, RESP negotiation, command admission, replica, cluster and session behavior",
+  "Physical allocation failure, metadata effects of lookup, and the C table indexing behavior outside the configured envelope",
+]
+
+[model]
+defs = "Silmaril/Servers/Redis/Data/Lcs/Defs.lean"
+theorems = "Silmaril/Servers/Redis/Data/Lcs/Thms.lean"
+kernel_examples = "Silmaril/Servers/Redis/Data/Lcs/Checks.lean"
+
+[empirical]
+kind = "sample differential check"
+runtime_pin = "reference.json#runtime.image"
+fixture = "tests/servers/redis-data/LcsDifferential.lean"
+runner = "tests/servers/redis-data/check_lcs.py"
+command = "python3 -B tests/servers/redis-data/check_lcs.py"
+observations = ["Exact RESP2 replies and errors, logical fixture key contents and total key count"]
+
+[[forms]]
+id = "lcs.base"
+inventory_entry = "lcs"
+form = "LCS key1 key2"
+constructor = "base"
+coverage = "partial"
+area = "scalars"
+redis_source = ["src/commands/lcs.json", "src/t_string.c", "tests/unit/type/string.tcl"]
+docs = "content/commands/lcs.md"
+empirical_cases = ["missing, empty and binary strings", "numeric-encoded strings", "equal-length choices in both argument orders", "non-string operand", "workspace cap"]
+excluded_forms = ["Ignored MINMATCHLEN or WITHMATCHLEN without IDX, repeated flags, and raw syntax or dispatch errors"]
+
+[[forms]]
+id = "lcs.len"
+inventory_entry = "lcs"
+form = "LCS key1 key2 LEN"
+constructor = "len"
+coverage = "partial"
+area = "scalars"
+redis_source = ["src/commands/lcs.json", "src/t_string.c", "tests/unit/type/string.tcl"]
+docs = "content/commands/lcs.md"
+empirical_cases = ["missing and empty strings", "full subsequence length", "non-string operand", "workspace cap"]
+excluded_forms = ["LEN combined with IDX, ignored IDX modifiers outside IDX mode, repeated flags, and raw syntax errors"]
+
+[[forms]]
+id = "lcs.idx"
+inventory_entry = "lcs"
+form = "LCS key1 key2 IDX"
+constructor = "idx"
+coverage = "partial"
+area = "scalars"
+redis_source = ["src/commands/lcs.json", "src/t_string.c", "tests/unit/type/string.tcl"]
+docs = "content/commands/lcs.md"
+empirical_cases = ["descending inclusive ranges", "asymmetric gaps and tied alignments", "alias and absent keys", "non-string operand"]
+excluded_forms = ["LEN combined with IDX, repeated flags, and raw syntax errors"]
+
+[[forms]]
+id = "lcs.idx.withmatchlen"
+inventory_entry = "lcs"
+form = "LCS key1 key2 IDX WITHMATCHLEN"
+constructor = "idx"
+coverage = "partial"
+area = "scalars"
+redis_source = ["src/commands/lcs.json", "src/t_string.c", "tests/unit/type/string.tcl"]
+docs = "content/commands/lcs.md"
+empirical_cases = ["single-byte and multi-byte match lengths", "unfiltered total length"]
+excluded_forms = ["LEN combined with IDX, repeated flags, and raw syntax errors"]
+
+[[forms]]
+id = "lcs.idx.minmatchlen"
+inventory_entry = "lcs"
+form = "LCS key1 key2 IDX MINMATCHLEN min"
+constructor = "idx"
+coverage = "partial"
+area = "scalars"
+redis_source = ["src/commands/lcs.json", "src/t_string.c", "tests/unit/type/string.tcl"]
+docs = "content/commands/lcs.md"
+empirical_cases = ["threshold equality", "some or all runs filtered", "negative and signed-limit operands"]
+excluded_forms = ["LEN combined with IDX, repeated flags or thresholds, and lexical integer errors"]
+
+[[forms]]
+id = "lcs.idx.withmatchlen.minmatchlen"
+inventory_entry = "lcs"
+form = "LCS key1 key2 IDX WITHMATCHLEN MINMATCHLEN min"
+constructor = "idx"
+coverage = "partial"
+area = "scalars"
+redis_source = ["src/commands/lcs.json", "src/t_string.c", "tests/unit/type/string.tcl"]
+docs = "content/commands/lcs.md"
+empirical_cases = ["retained widths and full length", "all runs filtered", "non-string error before signed overflow"]
+excluded_forms = ["LEN combined with IDX, repeated flags or thresholds, and lexical integer errors"]

@@ -45,10 +45,10 @@ are immediate roots.
 | Public operation | Positional field support | Remaining public operation proof |
 | --- | --- | --- |
 | `APP-VIEW/1` | Boolean | Reader agreement proved for the field projection below |
-| `ENABLE-PERIPHERALS/1` | Boolean | Persistent reader |
-| `HANDLE-EXCEPTIONS/1` | Boolean | Persistent reader |
-| `INHIBIT-INTERRUPTS-ONE-INSTRUCTION/1` | Boolean | Persistent reader |
-| `!INHIBIT-INTERRUPTS-ONE-INSTRUCTION/2` | Boolean | Persistent writer and fix |
+| `ENABLE-PERIPHERALS/1` | Boolean | Persistent reader checked and installed |
+| `HANDLE-EXCEPTIONS/1` | Boolean | Persistent reader checked and installed |
+| `INHIBIT-INTERRUPTS-ONE-INSTRUCTION/1` | Boolean | Persistent reader checked and installed |
+| `!INHIBIT-INTERRUPTS-ONE-INSTRUCTION/2` | Boolean | Sparse setter and fix checked. Outer writer composition remains |
 | `!MS/2` | Unrestricted object missing | Persistent writer |
 | `RIP/1` | Signed 48-bit scalar missing | Persistent reader |
 
@@ -140,13 +140,74 @@ reader path does not invoke the writer's element fix. Lean also
 checks the separately exported `BOOL-FIX$INLINE` equation.
 [Reader equations][reader-thms] · [Native replay][reader-export]
 
-The frontier removes exactly `X86ISA::APP-VIEW/1` from the 24-root
-snapshot. The persistent reader returns T on NIL, whereas the
-foundation projection returns NIL. Using the persistent reader
-preserves the all-object step and run defining equations and
-`X86-RUN-HALTED` for every interpretation of the other 23 entries.
-Foundation correspondence remains the separate field-local result
-above. [Frontier theorems][frontier]
+Installing `X86ISA::APP-VIEW/1` reduced the historical 24-root
+snapshot to 23. The persistent reader returns T on NIL, whereas the
+foundation projection returns NIL. Foundation correspondence remains the
+separate field-local result above. [Frontier theorems][frontier]
+
+### Persistent Boolean scalar readers
+
+The native schema audit and the 23-root list place
+`ENABLE-PERIPHERALS/1` and `HANDLE-EXCEPTIONS/1` together at distance
+zero. Both use the same default T, Boolean predicate and writer fix as
+APP-VIEW. The other field-reader roots have different defaults or
+element semantics. `INHIBIT-INTERRUPTS-ONE-INSTRUCTION/1` defaults to
+NIL, and `RIP/1` is a signed 48-bit field with a separate fix.
+
+The public bodies call their respective `$A` methods. Each `$A` body
+calls XR with the exact keyword and a quoted NIL scalar index. Lean
+checks both equations on every standard object using the existing
+total XR and record repair equations. If X86REC-P rejects the input,
+repair supplies an empty entry spine and both readers return T.
+An accepted spine with a bad tail can still contain a stored NIL.
+The native fixture exercises missing fields, either or both stored
+NIL values, invalid field values, wrong order, atoms and bad tails.
+[Reader equations][boolean-reader-thms] · [Certified bodies and observations][boolean-reader-fixture]
+
+Each writer's translated wrapper and guard, its XW call, and its
+selected `X86-ELEM-FIX` branch are pinned. Both fix branches specialize
+to the checked `BOOL-FIX$INLINE` equation. On a logical off-guard write
+of integer zero, the fix yields T and the sparse record drops the
+default entry for that key. The native fixtures observe that result
+through the readers. The scope covers two reader admissions and the
+selected fix cases. Both writers remain outside the installation.
+
+The frontier drops exactly the two unary public names, taking 23
+bindings to 21. The step and run defining equations and
+`X86-RUN-HALTED` hold on the same all-object domain for every
+interpretation of the remaining 21 entries. [Frontier theorems][frontier]
+
+### Interrupt-inhibition reader and sparse setter
+
+In the post-#5810 list, the literal call closure of either the
+interrupt-inhibition reader or RIP adds just the public and `$A`
+wrappers beyond the checked scalar reader closure. The interrupt
+reader also reuses the pinned Boolean fix. RIP has a separate signed
+integer fix. Either public writer in the same list reaches 17 extra
+literal declarations, including the general element-fix dispatch and
+its other field cases.
+
+Lean checks `INHIBIT-INTERRUPTS-ONE-INSTRUCTION/1` and its `$A` body against
+the existing XR interpretation on every standard object. The scalar
+index is the quoted NIL and this field's default is also NIL. A
+rejected record repairs to an empty entry spine. A bad tail on an
+accepted entry spine still yields the stored T. Native samples also
+cover the real Boolean fix. An off-guard write of integer zero stores
+T and a write of NIL removes that entry.
+
+The separately exported `X86REC-SET1` receives a key, an already fixed
+value and an entry spine. Its Lean equation holds for arbitrary
+objects at all three parameters, including atomic tails. It uses the
+existing total order and field-default dispatch. The public updater
+still requires composition of XW's literal scalar call, the
+`X86-ELEM-FIX-TOP` specialization and `X86REC-SET`'s outer repair and
+bad-tail rebuild. The SET1 theorem alone gives no whole-record writer
+equation. [Setter equation][setter-thms] · [Pinned inhibit reader and setter][inhibit-fixture]
+
+Installing the unary reader removes exactly one binding from the
+21-root frontier. The public updater remains among the 20 bindings.
+The step and run equations and `X86-RUN-HALTED` keep their all-object
+domain. [Frontier theorems][frontier]
 
 ## Reproduce
 
@@ -171,6 +232,14 @@ python3 -I tools/acl2-x86isa/check_app_view.py
 python3 -I tools/acl2-x86isa/check_app_view_reader.py --checkout "$acl2_source" --emit-native "$work/reader-first.json"
 python3 -I tools/acl2-x86isa/check_app_view_reader.py --checkout "$acl2_source" --emit-native "$work/reader-second.json"
 cmp "$work/reader-first.json" "$work/reader-second.json"
+python3 -I tools/acl2-x86isa/check_boolean_readers.py --checkout "$acl2_source" --emit "$work/boolean-first.json"
+python3 -I tools/acl2-x86isa/check_boolean_readers.py --checkout "$acl2_source" --emit "$work/boolean-second.json"
+cmp "$work/boolean-first.json" "$work/boolean-second.json"
+cmp "$work/boolean-first.json" corpus/acl2/x86-logical-schema/boolean-readers-8.7.json
+python3 -I tools/acl2-x86isa/check_boolean_readers.py --inhibit --checkout "$acl2_source" --emit "$work/inhibit-first.json"
+python3 -I tools/acl2-x86isa/check_boolean_readers.py --inhibit --checkout "$acl2_source" --emit "$work/inhibit-second.json"
+cmp "$work/inhibit-first.json" "$work/inhibit-second.json"
+cmp "$work/inhibit-first.json" corpus/acl2/x86-logical-schema/inhibit-reader-8.7.json
 python3 -I tests/acl2/check_logical_schema.py
 lake build --wfail +Silmaril.Logic.ACL2.X86Schema.Tests +Silmaril.Logic.ACL2.Standard.FixedLayout.Tests +Silmaril.Logic.ACL2.X86Run.WithStep.Frontier.Tests
 ```
@@ -201,3 +270,7 @@ the repository's three-axiom ceiling.
 [frontier]: ../../Silmaril/Logic/ACL2/X86Run/WithStep/Frontier/Thms.lean
 [reader-thms]: ../../Silmaril/Logic/ACL2/X86Run/Status/AppView/Thms.lean
 [reader-export]: ../../tools/acl2-x86isa/check_app_view_reader.py
+[boolean-reader-thms]: ../../Silmaril/Logic/ACL2/X86Run/Status/BooleanReaders/Thms.lean
+[boolean-reader-fixture]: ../../corpus/acl2/x86-logical-schema/boolean-readers-8.7.json
+[setter-thms]: ../../Silmaril/Logic/ACL2/X86Run/Status/RecordUpdate/Thms.lean
+[inhibit-fixture]: ../../corpus/acl2/x86-logical-schema/inhibit-reader-8.7.json

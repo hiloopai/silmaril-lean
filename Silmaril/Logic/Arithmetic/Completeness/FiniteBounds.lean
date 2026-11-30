@@ -245,18 +245,10 @@ def finiteFirstSumBound (k : ℕ) (s t : Term n) :
 
 /-- Strict order in the same pure arithmetic presentation used by the hierarchy
 bridge: `∃ z, S(s)+z=bound`. -/
-def below (s bound : Term n) : Formula n :=
-  .ex (.equal (.add (.succ s.shift) (.var 0)) bound.shift)
+abbrev below (s bound : Term n) : Formula n := Formula.strictOrder s bound
 
 theorem below_eval (s bound : Term n) (e : Assignment n) :
-    (below s bound).eval e ↔ s.eval e < bound.eval e := by
-  simp only [below, Formula.eval, Term.eval, Term.eval_shift, extend, Fin.cases_zero]
-  constructor
-  · rintro ⟨z, hz⟩
-    omega
-  · intro h
-    obtain ⟨z, hz⟩ := Nat.exists_eq_add_of_le (Nat.succ_le_of_lt h)
-    exact ⟨z, by omega⟩
+    (below s bound).eval e ↔ s.eval e < bound.eval e := Formula.eval_below s bound e
 
 /-- The actual strict-order arithmetic graph yields a finite Q case split.
 The enumeration conservatively includes the endpoint; strictness can exclude it. -/
@@ -265,7 +257,7 @@ def belowFinite (k : ℕ) (s : Term n) :
   apply Derivation.impIntro
   apply Derivation.exElim
     (φ := .equal (.add (.succ s.shift) (.var 0)) (Term.numeral k).shift)
-    (.hyp (by simp [below]))
+    (.hyp (by simp [below, Formula.strictOrder]))
   let Δ : Context (n + 1) := (.equal (.add (.succ s.shift) (.var 0)) (Term.numeral k).shift) ::
     (below s (.numeral k) :: Γ).map Formula.shift
   have hs : QProof Δ (.equal (.add (.succ s.shift) (.var 0)) (.numeral k)) := by

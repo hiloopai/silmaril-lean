@@ -7,6 +7,9 @@ import all Silmaril.Languages.Rust.Grammar.Parser
 import Silmaril.Languages.Rust.Syntax.Fixtures
 import all Silmaril.Languages.Rust.Token.Group
 import all Silmaril.Languages.Rust.Token.Lex
+meta import Silmaril.Languages.Rust.Frontend.Defs
+meta import Silmaril.Languages.Rust.Source.Defs
+meta import Silmaril.Languages.Rust.Syntax.Defs
 
 /-! Kernel-checked reductions from source strings to ASTs and diagnostics.
 `cbv` uses the scanner's recursion equations to reduce concrete inputs. -/
@@ -121,6 +124,28 @@ example : issue (parseFile "({ //é\r\n") =
 example : issue (parseFile "fn gen() {}") = some (.parse, .expected, ⟨3, 6⟩, none) := by cbv
 example : issue (parseFile "fn f<gen>() {}") = some (.parse, .expected, ⟨5, 8⟩, none) := by cbv
 example : issue (parseFile "fn f<T, r#T>() {}") = some (.parse, .expected, ⟨8, 11⟩, none) := by cbv
+
+-- Canonically equivalent spellings stay distinct in the AST and duplicate check.
+#guard match parseFile "fn r#東京(é: T, é: T) { é }" with
+  | .ok ⟨⟨0, 34⟩, [item]⟩ =>
+    decide (item.name = ⟨⟨3, 11⟩, "東京", true⟩ ∧
+      item.params.map (·.binder.name) = [⟨⟨12, 14⟩, "é", false⟩, ⟨⟨19, 22⟩, "é", false⟩]) &&
+    match item.body.tail with
+    | some (.path ⟨29, 32⟩ ⟨⟨29, 32⟩, "é", false⟩ []) => true
+    | _ => false
+  | _ => false
+
+#guard issue (parseFile "fn f(é: T, r#é: T) {}") =
+  some (.parse, .expected, ⟨12, 16⟩, none)
+
+#guard match parseExpr "genλ" with
+  | .ok (.path ⟨0, 5⟩ ⟨⟨0, 5⟩, "genλ", false⟩ []) => true
+  | _ => false
+
+example : issue (parseFile "fn _() {}") = some (.parse, .expected, ⟨3, 4⟩, none) := by cbv
+#guard issue (parseFile "fn λ#tag() {}") = some (.lex, .unsupported, ⟨3, 6⟩, none)
+#guard issue (parseFile "fn ́x() {}") = some (.lex, .unsupported, ⟨3, 5⟩, none)
+#guard issue (parseFile "fn r#́x() {}") = some (.lex, .unsupported, ⟨3, 7⟩, none)
 
 -- Trivia breaks punctuation adjacency even though grouping discards it.
 example : issue (parseExpr "id:/*é*/:<T>") = some (.parse, .trailingInput, ⟨2, 3⟩, none) := by cbv

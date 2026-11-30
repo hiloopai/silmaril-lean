@@ -19,6 +19,14 @@ theorem elaborateAt_eq (g : CFG V K F) (exits : List K) (captures : Fin n → V)
     elaborateAt g exits captures g.blocks.length rfl = elaborate g exits captures :=
   Proofs.SSA.Isotope.Bridge.NamedFlat.elaborateAt_eq g exits captures
 
+omit [DecidableEq V] in
+/-- Primitive relabelling preserves first-match numbering for both
+internal labels and the ordered exits. -/
+theorem labelIndex_mapOp (f : F → G) (g : CFG V K F) (exits : List K) (label : K) :
+    (labelIndex (g.mapOp f).blocks exits label).map Fin.val = (labelIndex g.blocks exits label).map Fin.val := by
+  rw [CFG.mapOp, Proofs.SSA.Isotope.Bridge.NamedFlat.labelIndex_map f]
+  simp only [Option.map_map, Function.comp_def, Fin.val_cast]
+
 /-- The elaborator preserves acceptance and failure under primitive
 relabelling. The common count identifies the original positional indices. -/
 theorem elaborateAt_mapOp (f : F → G) (g : CFG V K F) (exits : List K)

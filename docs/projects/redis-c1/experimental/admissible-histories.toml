@@ -1,0 +1,18 @@
+schema = 1
+status = "experimental"
+reference = "../reference.json"
+documentation = "admissible-histories.md"
+
+[profile]
+mode = "Standalone typed handlers over one logical store, with finite completed histories and client program order"
+composition = ["foundation", "nonblocking lists", "hashes", "counted hashes", "sets"]
+observations = ["Identified serial operations", "Exact replies including array order", "Entire final typed store"]
+exclusions = ["Pending calls", "Real-time constraints", "Sockets and wire parsing", "Replication", "Probabilities"]
+
+[evidence]
+definitions = "Silmaril/Servers/Redis/Data/AdmissibleHistory/Defs.lean"
+theorems = "Silmaril/Servers/Redis/Data/AdmissibleHistory/Thms.lean"
+scheduler = "Silmaril/Servers/Redis/Trace/Thms.lean"
+checks = "Silmaril/Servers/Redis/Data/AdmissibleHistory/Checks.lean"
+claims = ["replay_sound", "replay_complete", "project_iff", "serialTrace_legal", "legacy_iff"]
+examples = ["Pipelined HSET/HGETALL with another client's LLEN", "Both concrete HGETALL orders at the same final store", "Reject inverted program order or mismatched replies", "Reject truncated or surplus choice lists"]

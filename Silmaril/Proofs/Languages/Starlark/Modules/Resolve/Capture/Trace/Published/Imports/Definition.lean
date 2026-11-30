@@ -25,7 +25,8 @@ open Silmaril.Languages.Starlark.Modules.Resolve.Capture.Trace.Defaults.Nested.S
 open Silmaril.Languages.Starlark.Modules.Resolve.Capture.Trace.Defaults.Nested.Sequence.Recursive (compile_site parameterNames site_slots lexical_defaults default_layout)
 open Silmaril.Languages.Starlark.Modules.Resolve.Capture.Trace.Defaults.Nested.Sequence.Recursive.Call (ClosureAt)
 open Silmaril.Languages.Starlark.Modules.Resolve.Capture.Trace.Defaults.Nested.Sequence.Recursive.Call.Named
-  (resolves_at runs_at SiteBinding Packs prepare_exact packed_tuple packed_empty_key binding_positional_surplus)
+  (resolves_at runs_at SiteBinding Packs prepare_exact packed_tuple packed_empty_key binding_positional_surplus
+   binding_surplus packed_dictionary packed_both keywordEntries)
 open Silmaril.Languages.Starlark.Modules.Resolve.Capture.Trace.Published
 open Silmaril.Languages.Starlark.Modules.Resolve.Capture.Trace.Published.Imports
 open Silmaril.Languages.Starlark.Functions
@@ -34,19 +35,19 @@ open Silmaril.Languages.Starlark.Lists.Iteration (Flow finishState)
 
 theorem wrapper_import_origin {importName aliases globals} (relay : WrapperDeclaration importName aliases globals) :
     importName ∉ relay.site.block.owned ∧ importName ∈ relay.site.block.enclosing := by
-  change importName ∉ (wrapperBlock relay.parameters relay.keywordOnly relay.varargs aliases globals).owned ∧ importName ∈ aliases ++ []
+  change importName ∉ (wrapperBlock relay.parameters relay.keywordOnly relay.varargs relay.kwargs aliases globals).owned ∧ importName ∈ aliases ++ []
   exact ⟨by simpa [wrapperBlock] using relay.unshadowed,
     by simpa using relay.visible⟩
 
 theorem wrapper_signature {importName aliases globals} (relay : WrapperDeclaration importName aliases globals)
-    (positionalOnly : relay.keywordOnly = []) (noVarargs : relay.varargs = none) :
+    (positionalOnly : relay.keywordOnly = []) (noVarargs : relay.varargs = none) (noKwargs : relay.kwargs = none) :
     relay.site.declaration.signature = relay.parameters.signature (relay.defaults.map PlainPositionalDefault.value) := by
-  simp [WrapperDeclaration.site, Nested.Sequence.Recursive.Site.declaration, Parameters.signature, positionalOnly, noVarargs]
+  simp [WrapperDeclaration.site, Nested.Sequence.Recursive.Site.declaration, Parameters.signature, positionalOnly, noVarargs, noKwargs]
 
 theorem wrapper_required_signature {importName aliases globals} (relay : WrapperDeclaration importName aliases globals)
-    (positionalOnly : relay.keywordOnly = []) (noVarargs : relay.varargs = none) (requiredOnly : relay.parameters.optional = []) :
+    (positionalOnly : relay.keywordOnly = []) (noVarargs : relay.varargs = none) (noKwargs : relay.kwargs = none) (requiredOnly : relay.parameters.optional = []) :
     relay.site.declaration.signature = requiredSignature relay.parameters.required := by
-  rw [wrapper_signature relay positionalOnly noVarargs]
+  rw [wrapper_signature relay positionalOnly noVarargs noKwargs]
   simp [Parameters.signature, requiredOnly, requiredSignature]
 
 theorem wrapper_import_slot {importName aliases globals}
@@ -147,7 +148,7 @@ private theorem wrapper_positional_sources {importName aliases globals}
   rfl
 
 theorem wrapper_prepare_saved {importName aliases globals}
-    (relay : WrapperDeclaration importName aliases globals) (positionalOnly : relay.keywordOnly = []) (noVarargs : relay.varargs = none)
+    (relay : WrapperDeclaration importName aliases globals) (positionalOnly : relay.keywordOnly = []) (noVarargs : relay.varargs = none) (noKwargs : relay.kwargs = none)
     {commands : List Modules.Resolve.Command} {seed : Program} {resolved : ResolvedModule}
     (checked : resolve commands seed = .ok resolved) (id : DeclarationId)
     (available : List DeclarationId) (permitted : id ∈ available)
@@ -163,7 +164,7 @@ theorem wrapper_prepare_saved {importName aliases globals}
   have count : (relay.defaults.map PlainPositionalDefault.value).length = relay.parameters.optional.length := by
     simpa using congrArg List.length (Lexical.translates relay.lexical).1
   have agreement := Silmaril.Languages.Starlark.Modules.Resolve.Capture.Trace.Defaults.checked_prepare_positional checked id available permitted relay.parameters relay.site.declaration
-    _ found (wrapper_signature relay positionalOnly noVarargs)
+    _ found (wrapper_signature relay positionalOnly noVarargs noKwargs)
     count state address record.frozen record.captures record.defaults actuals
     (by simpa only [wrapper_positional_sources relay positionalOnly] using record.length)
     (by simpa only [Nested.Sequence.Recursive.Site.defaultKeys, wrapper_positional_sources relay positionalOnly]
@@ -171,7 +172,7 @@ theorem wrapper_prepare_saved {importName aliases globals}
   cases result <;> exact agreement
 
 theorem wrapper_prepare_named {importName aliases globals}
-    (relay : WrapperDeclaration importName aliases globals) (noVarargs : relay.varargs = none) (program : Program)
+    (relay : WrapperDeclaration importName aliases globals) (noVarargs : relay.varargs = none) (noKwargs : relay.kwargs = none) (program : Program)
     (id : DeclarationId) (available : List DeclarationId) (permitted : id ∈ available)
     (found : program[id]? = some relay.site.declaration)
     {state defining : State} {address : Nat} (record : ClosureAt relay.site id defining state address)
@@ -191,8 +192,8 @@ theorem wrapper_prepare_named {importName aliases globals}
       change relay.varargs.map fileSlot = none
       rw [noVarargs]
       rfl
-    change Packs relay.site.declaration.signature.varargs none state bound assigned packed at packing
-    rw [varargs] at packing
+    change Packs relay.site.declaration.signature.varargs (relay.kwargs.map fileSlot) state bound assigned packed at packing
+    rw [varargs, noKwargs] at packing
     obtain ⟨_, _, positional, keywords⟩ := packing
     cases positional
     cases keywords
@@ -200,7 +201,7 @@ theorem wrapper_prepare_named {importName aliases globals}
 
 theorem wrapper_prepare_varargs {importName aliases globals}
     (relay : WrapperDeclaration importName aliases globals) {collector : String}
-    (positionalCollector : relay.varargs = some collector) (program : Program)
+    (positionalCollector : relay.varargs = some collector) (noKwargs : relay.kwargs = none) (program : Program)
     (id : DeclarationId) (available : List DeclarationId) (permitted : id ∈ available)
     (found : program[id]? = some relay.site.declaration)
     {state defining : State} {address : Nat} (record : ClosureAt relay.site id defining state address)
@@ -226,13 +227,57 @@ theorem wrapper_prepare_varargs {importName aliases globals}
       change relay.varargs.map fileSlot = some (fileSlot collector)
       rw [positionalCollector]
       rfl
-    change Packs relay.site.declaration.signature.varargs none state bound assigned packed at packing
-    rw [varargs] at packing
+    change Packs relay.site.declaration.signature.varargs (relay.kwargs.map fileSlot) state bound assigned packed at packing
+    rw [varargs, noKwargs] at packing
     obtain ⟨sameAssigned, elements⟩ := packed_tuple packing
     have surplus := binding_positional_surplus binding
     refine ⟨packed, kept, bindings, surplus ▸ elements, ?_, sameAssigned ▸ agreed⟩
     intro empty
     exact packed_empty_key packing (surplus.trans empty)
+
+theorem wrapper_prepare_kwargs {importName aliases globals}
+    (relay : WrapperDeclaration importName aliases globals) {collector : String}
+    (keywordCollector : relay.kwargs = some collector) (program : Program)
+    (id : DeclarationId) (available : List DeclarationId) (permitted : id ∈ available)
+    (found : program[id]? = some relay.site.declaration)
+    {state defining : State} {address : Nat} (record : ClosureAt relay.site id defining state address)
+    (actual : Actual) {result : Except Lists.Error BoundArguments}
+    (binding : SiteBinding relay.site record.defaults actual result) :
+    match result with
+    | .error error => prepareExpanded program available actual (.function address) state = .error error state
+    | .ok bound =>
+      let signature := relay.site.declaration.signature
+      let extras := actual.keywords.filter (fun (name, _) =>
+        (signature.named.find? (fun formal => formal.slot.name == name)).isNone)
+      let dictionary := state.heap.size + relay.varargs.isSome.toNat
+      ∃ assigned packed, Body.Keeps state.heap.size state packed ∧ packed.bindings = state.bindings ∧
+        assigned.head? = some (fileSlot collector, .dict dictionary) ∧
+        packed.heap[dictionary]? = some ⟨.dict (keywordEntries extras), false⟩ ∧
+        (∀ positional, relay.varargs = some positional →
+          assigned = (fileSlot collector, .dict dictionary) :: (fileSlot positional, .tuple state.heap.size) ::
+            bound.named ∧
+          Lists.tupleElements state.heap.size packed =
+            .ok (actual.positional.drop signature.positional.length) packed) ∧
+        prepareExpanded program available actual (.function address) state =
+          .ok (.closure ⟨id, permitted, relay.site.declaration.body⟩)
+            (activate packed relay.site.declaration record.captures assigned) := by
+  have prepared := prepare_exact relay.site program available id permitted found record actual binding
+  cases result with
+  | error => exact prepared
+  | ok bound =>
+    obtain ⟨assigned, packed, packing, kept, bindings, agreed⟩ := prepared
+    change Packs (relay.varargs.map fileSlot) (relay.kwargs.map fileSlot) state bound assigned packed at packing
+    rw [keywordCollector] at packing
+    have ⟨slot, contents⟩ := packed_dictionary packing
+    rw [binding_surplus binding] at contents
+    refine ⟨assigned, packed, kept, bindings, ?_, ?_, ?_, agreed⟩
+    · simpa using slot
+    · simpa using contents
+    · intro positional collected
+      rw [collected] at packing
+      have ⟨slots, tuple, _⟩ := packed_both packing
+      rw [binding_positional_surplus binding] at tuple
+      exact ⟨by simpa [collected] using slots, tuple⟩
 
 /-- Defaults run in the reached defining frame. Installation records their
 values and the original alias cell only after all default operands succeed. -/

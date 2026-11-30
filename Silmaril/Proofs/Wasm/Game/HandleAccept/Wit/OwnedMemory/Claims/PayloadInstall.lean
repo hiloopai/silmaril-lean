@@ -41,7 +41,7 @@ theorem install (bindings : List (Binding sig)) (ready : HostReady (HostState si
           cases operation <;> simp only [CoreGrowthInstall, LinkedPayloadInstall, control] at linked ⊢
           all_goals exact call_growing bindings ready linked
       | core core next =>
-        cases status : (core3 grow).status reached.store.core core <;>
+        cases status : (core3 grow).status reached.core core <;>
           simp only [CoreGrowthInstall, LinkedPayloadInstall, control, status] at linked ⊢
         exact call_growing bindings ready linked
   | _ => trivial

@@ -46,7 +46,7 @@ example :
       finished.host = 11 ∧ a.val.map toRefVal = result ∧ cs.length = 1 ∧
       HostReplies (c := fwdS) fwdC 10 cs finished.host ∧
       Sees ((body neverFail ready exportAsk).run ⟨ready.inst.store⟩).run cs
-        (.reply (some a) (Store.mapH trampIdx finished.store.core)) := by
+        (.reply (some a) (Store.mapH trampIdx finished.core)) := by
   obtain ⟨_, finished, _, _, init, lookup, run, host⟩ := fwd_reference_calls
   obtain ⟨a, cs, returned, replies, seen⟩ := sees_of_reference_return (o := neverFail)
     ready fwdS_inst exportAsk fwdC_ok init lookup run

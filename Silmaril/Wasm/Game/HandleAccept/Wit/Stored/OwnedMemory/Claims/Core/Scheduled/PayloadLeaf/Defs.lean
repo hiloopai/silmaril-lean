@@ -36,7 +36,8 @@ inductive LeafGuardSteps {sig : Signature} {grow : SingleThreaded.GrowOracle}
   | read {before middle after labels spend}
       (step : Step profile ready dispatch before .tau middle)
       (edit : transitionEdit before .tau = .same)
-      (store : middle.store = before.store) (host : middle.host = before.host)
+      (store : middle.store = before.store) (core : middle.core = before.core)
+      (host : middle.host = before.host)
       (tail : LeafGuardSteps profile ready dispatch middle labels after spend) :
       LeafGuardSteps profile ready dispatch before (.tau :: labels) after spend
   | commit {before spend thread frames rest next}

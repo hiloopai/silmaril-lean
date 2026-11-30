@@ -62,8 +62,8 @@ def prepare (table : Rows.Table) : Except PrepareError Arrow.MixedFlat.OrderedWr
 /-- Finish checked typed CSV import before the writer runs. Every success
 emits one RecordBatch, including for a header-only CSV, and modern EOS. -/
 def convert (csv : MixedIpc.Limits) (ipc : Arrow.MixedFlat.Limits) (schema : Rows.Schema)
-    (input : Csv.Bytes) : Except Error KBytes := do
-  let table ← (MixedIpc.decode csv schema input).mapError Error.source
+    (input : Csv.Bytes) (dialect : Csv.Utf8.Dialect := .csv) : Except Error KBytes := do
+  let table ← (MixedIpc.decode csv schema input dialect).mapError Error.source
   let batch ← (prepare table).mapError Error.prepare
   (Arrow.MixedFlat.OrderedWriter.emitWith ipc (fields table.schema) [batch]
     (fun signature => signature.all MixedIpc.supported)).mapError Error.writer

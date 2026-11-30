@@ -10,6 +10,10 @@ against pinned upstream Lemon and SQLite.
 | --- | --- | --- |
 | Source AST, reader, and broad CFG projection | [`Lemon/Defs.lean`](../../Silmaril/Formats/Lemon/Defs.lean), [`Lemon/Reader/Defs.lean`](../../Silmaril/Formats/Lemon/Reader/Defs.lean), [`Sqlite/Grammar/Lemon/Defs.lean`](../../Silmaril/Formats/Sqlite/Grammar/Lemon/Defs.lean) | [Source and broad CFG](#source-and-broad-cfg) |
 | Logical LALR automaton and lookup laws | [`Table/Defs.lean`](../../Silmaril/Formats/Lemon/Table/Defs.lean), [`Table/Source/Defs.lean`](../../Silmaril/Formats/Lemon/Table/Source/Defs.lean), [`Table/Construction/Defs.lean`](../../Silmaril/Formats/Lemon/Table/Construction/Defs.lean), [`Table/Thms.lean`](../../Silmaril/Formats/Lemon/Table/Thms.lean) | [Logical and packed tables](#logical-and-packed-tables) |
+| Checked LR(0) construction | [Pinned construction theorems](../../Silmaril/Formats/Sqlite/Grammar/Lemon/Pinned/Construction/Thms.lean) | [LR(0) witness and regeneration](sqlite-lemon-construction.md) |
+| Exact nullable and FIRST | [Pinned FIRST theorems](../../Silmaril/Formats/Sqlite/Grammar/Lemon/Pinned/First/Thms.lean) | [Rank witnesses and regeneration](sqlite-lemon-first.md) |
+| Exact propagated lookaheads | [Pinned lookahead theorems](../../Silmaril/Formats/Sqlite/Grammar/Lemon/Pinned/Lookahead/Thms.lean) | [Source links and rank replay](sqlite-lemon-lookahead.md) |
+| Exact ordered logical actions | [Pinned action theorems](../../Silmaril/Formats/Sqlite/Grammar/Lemon/Pinned/Actions/Thms.lean) | [Candidate coverage and precedence](sqlite-lemon-actions.md) |
 | Normalized runtime tables and packed lookup | [`Table/Runtime/Defs.lean`](../../Silmaril/Formats/Lemon/Table/Runtime/Defs.lean), [`Table/Runtime/Normalize/Defs.lean`](../../Silmaril/Formats/Lemon/Table/Runtime/Normalize/Defs.lean), [`Table/Runtime/Thms.lean`](../../Silmaril/Formats/Lemon/Table/Runtime/Thms.lean) | [Logical and packed tables](#logical-and-packed-tables) |
 | Bounded push adapter, interpreter, and transaction algebra | [`Table/Runtime/Push/Defs.lean`](../../Silmaril/Formats/Lemon/Table/Runtime/Push/Defs.lean), [`Table/Runtime/Push/Thms.lean`](../../Silmaril/Formats/Lemon/Table/Runtime/Push/Thms.lean), [`Runtime/Execution/Defs.lean`](../../Silmaril/Formats/Lemon/Runtime/Execution/Defs.lean), [`Runtime/Execution/Thms.lean`](../../Silmaril/Formats/Lemon/Runtime/Execution/Thms.lean), [`Transactions/Lemon/Defs.lean`](../../Silmaril/Formats/Sqlite/Sql/Transactions/Lemon/Defs.lean) | [Bounded push and transaction syntax](#bounded-push-and-transaction-syntax) |
 | Grammar derivations and interpreter correspondence | [`Semantics/Defs.lean`](../../Silmaril/Formats/Lemon/Semantics/Defs.lean), [`Semantics/Execution/Thms.lean`](../../Silmaril/Formats/Lemon/Semantics/Execution/Thms.lean) | [Certified grammar derivations](#certified-grammar-derivations) |
@@ -380,12 +384,24 @@ sentinel counted in capacity. Exhaustion and overflow are distinct interpreter
 outcomes. [Certificate theorem](../../Silmaril/Formats/Lemon/Semantics/Thms.lean) · [Correspondence](../../Silmaril/Formats/Lemon/Semantics/Execution/Thms.lean)
 
 A shift-reduce edge shifts the raw terminal into a pending control. A goto to
-a pending control reduces during the current push. The next grammar proof
-needs to certify each committed row against the LALR candidate items, the
-ordered precedence survivors and Lemon's default removal and substitutions.
-A code-free unary goto fold also needs a local witness for its chain of omitted
-occurrences. That witness must reconstruct the grammar nodes while preserving
-the stored major and erasing those occurrences from the runtime callback
-trace. Full SQLite instantiation needs those witnesses and the independent
-packed-table agreement certificate. SQLite's C actions, growable-stack
-allocation and tokenizer remain outside this theorem. [Pinned compression](https://github.com/sqlite/sqlite/blob/1e4e45df2465b56feeccc75f413be502768f95a9/tool/lemon.c#L5170)
+a pending control reduces during the current push. The policy certificates
+check code-free unary goto folds. The grammar trees restore the omitted
+occurrences, while the abstract trace records the modeled runtime callbacks.
+[Pinned compression](https://github.com/sqlite/sqlite/blob/1e4e45df2465b56feeccc75f413be502768f95a9/tool/lemon.c#L5170) ·
+[Normalized policy certificates](sqlite-lemon-normalized.md)
+
+For either pinned SQLite profile, fix a positive stack capacity and a
+per-call fuel budget. Clean acceptance by the decoded source loop after the
+complete token list and explicit EOF is equivalent to a checked policy
+`Stream` derivation at that capacity and within that budget. The source
+witness keeps every call report and the ordered syntax events. The
+derivation gives a syntax tree that yields the original tokens. Exhaustion
+remains a separate outcome. The equivalence concerns the checked committed
+policy. Unrestricted CFG recognition, native C execution, growable stacks,
+C action bodies, and SQLite tokenization are outside its scope.
+[Source-loop acceptance and finite bounds](sqlite-lemon-source-loop.md#source-acceptance-and-syntax-trees)
+
+The public grammar-to-source theorem connects the exact ordered survivors
+from the pinned grammar to the checked normalization image through the
+state permutation. Its bounded derivation uses the policy of that
+same normalized input. [Grammar-to-source theorem and reproduction](sqlite-lemon-grammar-source.md)

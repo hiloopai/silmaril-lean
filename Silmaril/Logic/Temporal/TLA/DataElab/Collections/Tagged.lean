@@ -4,6 +4,7 @@ public import Silmaril.Logic.Temporal.TLA.DataElab.Collections.Defs
 public import Silmaril.Logic.Temporal.TLA.DataElab.Tagged.Defs
 public import Silmaril.Logic.Temporal.TLA.Data.Tagged.Collections.Binders.Defs
 public import Silmaril.Logic.Temporal.TLA.Data.Tagged.Collections.RecordSet.Defs
+public import Silmaril.Logic.Temporal.TLA.Data.Tagged.Collections.Union.Defs
 public import Silmaril.Logic.Temporal.TLA.Data.Tagged.Except.Defs
 
 /-! The tagged graph and collection adapter for checked source expressions. -/
@@ -19,6 +20,8 @@ universe u
 /-- Inputs to the fixed policy for malformed collection operands. -/
 inductive InvalidCollection where
   | setUnion (left right : Value.{u})
+  | sUnion (operand : Value.{u})
+  | cartesian (factors : List Value.{u})
   | function (bound : Value.{u})
   | binderBounds (kind : BinderMap) (bounds : List Value.{u})
   | functionSet (domain range : Value.{u})
@@ -39,6 +42,13 @@ noncomputable def Policy.collectionOperations (policy : Policy.{u})
     match left.asSet, right.asSet with
     | some s, some t => Value.set (s.union t)
     | _, _ => invalid (.setUnion left right)
+  sUnion := fun operand =>
+    open Classical in
+    match operand.asSet with
+    | some s =>
+      if ∀ member, s.mem member → ∃ t, Value.set t = member then Value.set s.sUnion
+      else invalid (.sUnion operand)
+    | none => invalid (.sUnion operand)
   function := fun bound body =>
     match bound.asSet with
     | some domain => Value.function (Graph.ofFn domain body)
@@ -58,6 +68,7 @@ noncomputable def Policy.collectionOperations (policy : Policy.{u})
   tuple := Value.tuple
   untuple := Value.untuple
   product := Value.cartesian
+  invalidProduct := fun factors => invalid (.cartesian factors)
   invalidBounds := fun kind bounds => invalid (.binderBounds kind bounds)
   string := Value.string
   except := fun root clauses =>
@@ -72,6 +83,12 @@ theorem Policy.setUnion_of_asSet_none (policy : Policy.{u}) (invalid : Collectio
     {left right : Value.{u}} (h : left.asSet = none ∨ right.asSet = none) :
     (policy.collectionOperations invalid).setUnion left right = invalid (.setUnion left right) := by
   rcases h with h | h <;> simp [Policy.collectionOperations, h]
+
+theorem Policy.sUnion_set (policy : Policy.{u}) (invalid : CollectionPolicy.{u})
+    (graph : Unspecified.{u}) (s : SetData.{u})
+    (sets : ∀ member, s.mem member → ∃ t, Value.set t = member) :
+    (policy.collectionOperations invalid graph).sUnion (.set s) = .set s.sUnion := by
+  simp only [Policy.collectionOperations, Value.asSet_set, ite_eq_left sets]
 
 end
 end Silmaril.Logic.Temporal.TLA.DataElab.Tagged

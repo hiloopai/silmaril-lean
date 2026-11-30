@@ -10,6 +10,8 @@ import Silmaril.SSA.Isotope.Institution.UndefinedBehaviour.LambdaSSA.Overlay.Sha
 import Silmaril.SSA.Isotope.Institution.UndefinedBehaviour.LambdaSSA.Overlay.Shape.Category.Iteration.Finite.CFG.Dependent.Native.ExitUB.Thms
 import Mathlib.Logic.Function.Iterate
 
+import Silmaril.SSA.Isotope.Institution.UndefinedBehaviour.LambdaSSA.Overlay.Feedback.Elimination.Acceleration.Thms
+
 public section
 
 namespace Silmaril.Proofs.Isotope.LambdaSSA.UB.Overlay.Shape.DependentRequestTree.NativeExtraction.OpenOperands.Silent.Dispatch
@@ -31,10 +33,6 @@ open Relation (ReflTransGen TransGen)
 universe u v
 
 variable {Φ : Type u} [HasTy Φ Syntax.Ty] {S : RequestSignature Φ} {R : List Syntax.Ty} {σ : Type v}
-
-/-- Native singleton internal branches also carry the exact post-request store. -/
-private abbrev Branch (f : Feedback.Run R Exits Unit σ) (p q : Feedback.Point R.length Unit σ) : Prop :=
-  ∃ i a s, q = .block i a s ∧ f p = WithTop.some {Outcome.ret (Feedback.internal R Exits i) a s}
 
 private noncomputable def continuation (f : Feedback.Run R Exits Unit σ) :
     StateTransition R σ → Behaviour Exits.length Unit σ
@@ -76,14 +74,14 @@ private theorem original_close_step (g : Table S R) (configs : ConfigurationEnum
 private theorem original_progress (g : Table S R) (configs : ConfigurationEnumeration R)
     (caller : Payload (R.get g.entry)) (prim : StatePrimitives Φ σ) (p q : Packet R) (s t : σ)
     (next : (g.head configs caller p).execute prim s = .repeat q t) :
-    TransGen (Branch (g.feedback caller prim)) (blockPoint p s) (blockPoint q t) := by
+    TransGen (Feedback.Branch (g.feedback caller prim)) (blockPoint p s) (blockPoint q t) := by
   unfold Table.head at next
   cases found : g.scan caller configs.configs.length p with
   | none => simp [found, Head.execute] at next
   | some head =>
     have run : head.execute prim s = .repeat q t := by simpa only [found, Option.getD_some] using next
     obtain ⟨ready, reaches, exposes⟩ := scan_ready g caller _ p found
-    have prefixPath : ReflTransGen (Branch (g.feedback caller prim)) (blockPoint p s) (blockPoint ready s) := by
+    have prefixPath : ReflTransGen (Feedback.Branch (g.feedback caller prim)) (blockPoint p s) (blockPoint ready s) := by
       clear exposes
       induction reaches with
       | refl => exact .refl
@@ -96,66 +94,38 @@ theorem close_normalized (g : Table S R) (configs : ConfigurationEnumeration R)
     (caller : Payload (R.get g.entry)) (prim : StatePrimitives Φ σ) (p : Packet R) (s : σ) :
     Feedback.close (g.feedback caller prim) (blockPoint p s) =
       Feedback.close (g.normalizedFeedback configs caller prim) (blockPoint p s) := by
-  classical
-  let execute (x : Packet R × σ) := (g.head configs caller x.1).execute prim x.2
-  let advance (x : Packet R × σ) := match execute x with
-    | .repeat q t => (q, t)
-    | _ => x
-  let path (n : Nat) := (advance^[n]) (p, s)
-  let point (n : Nat) := blockPoint (path n).1 (path n).2
-  let repeats (n : Nat) := ∃ q t, execute (path n) = .repeat q t
-  have step (n : Nat) (continues : repeats n) :
-      execute (path n) = .repeat (path (n + 1)).1 (path (n + 1)).2 := by
-    obtain ⟨q, t, run⟩ := continues
-    have arrives : path (n + 1) = (q, t) := by
-      change (advance^[n + 1]) (p, s) = _
-      rw [Function.iterate_succ_apply']
-      dsimp only [advance]
-      rw [run]
-    rw [arrives]
-    exact run
   let f := g.feedback caller prim
   let h := g.normalizedFeedback configs caller prim
-  have source (n : Nat) : Feedback.close f (point n) = continuation f (execute (path n)) :=
-    original_close_step g configs caller prim _ _
-  have target (n : Nat) : Feedback.close h (point n) = continuation h (execute (path n)) :=
-    close_step (normalized_step g configs caller prim _ _)
-  change Feedback.close f (point 0) = Feedback.close h (point 0)
-  by_cases stops : ∃ n, ¬ repeats n
-  · let stop := Nat.find stops
-    have prior (n : Nat) (before : n < stop) : repeats n := by
-      by_contra failed
-      exact (Nat.not_le_of_lt before) (Nat.find_min' stops failed)
-    have prefixPath (n : Nat) (within : n ≤ stop) :
-        Feedback.close f (point 0) = Feedback.close f (point n) ∧
-          Feedback.close h (point 0) = Feedback.close h (point n) := by
-      induction n with
-      | zero => exact ⟨rfl, rfl⟩
-      | succ n ih =>
-        obtain ⟨left, right⟩ := ih (Nat.le_of_succ_le within)
-        have next := step n (prior n (Nat.lt_of_succ_le within))
-        rw [source n, next] at left
-        rw [target n, next] at right
-        exact ⟨left, right⟩
-    obtain ⟨left, right⟩ := prefixPath stop le_rfl
-    rw [left, right, source stop, target stop]
-    have done : ¬ repeats stop := Nat.find_spec stops
-    cases last : execute (path stop) with
-    | exit | fault | diverge => rfl
-    | «repeat» q t => exact (done ⟨q, t, last⟩).elim
-  · have runs (n : Nat) : repeats n := by
-      by_contra failed
-      exact stops ⟨n, failed⟩
-    have allSegments (n : Nat) : TransGen (Branch f) (point n) (point (n + 1)) :=
-      original_progress g configs caller prim _ _ _ _ (step n (runs n))
-    obtain ⟨expanded, first, edges⟩ := Feedback.transitive_segments_path point allSegments
-    have diverges : Feedback.close f (point 0) = WithTop.some {Outcome.diverge} :=
-      (congrArg (Feedback.close f) first.symm).trans (close_infinite_of_singleton expanded edges)
-    refine diverges.trans ?_
-    symm
-    exact close_infinite_of_singleton point (fun n =>
-      ⟨(path (n + 1)).1.1, (path (n + 1)).1.2.val, (path (n + 1)).2, rfl,
-        (normalized_step g configs caller prim _ _).trans (congrArg StateTransition.routed (step n (runs n)))⟩)
+  let point (x : Packet R × σ) := blockPoint x.1 x.2
+  let execute (x : Packet R × σ) := (g.head configs caller x.1).execute prim x.2
+  let next (x : Packet R × σ) : (Packet R × σ) ⊕ Outcome Exits.length Unit σ :=
+    match execute x with
+    | .repeat q t => .inl (q, t)
+    | .exit i _ t => .inr (.ret i .unit t)
+    | .fault t => .inr (.fault t)
+    | .diverge => .inr .diverge
+  have repeats (x y : Packet R × σ) (edge : next x = .inl y) : execute x = .repeat y.1 y.2 := by
+    cases result : execute x <;> simp only [next, result, reduceCtorEq, Sum.inl.injEq] at edge
+    obtain rfl := edge
+    rfl
+  refine Feedback.close_eq_of_segments (R := R) (L := Exits) f h point next ?_ ?_ ?_ ?_ (p, s)
+  · intro x
+    rw [show Feedback.close f (point x) = continuation f (execute x) from
+      original_close_step g configs caller prim x.1 x.2]
+    unfold next
+    cases execute x <;> rfl
+  · intro x
+    rw [show Feedback.close h (point x) = continuation h (execute x) from
+      close_step (normalized_step g configs caller prim x.1 x.2)]
+    unfold next
+    cases execute x <;> rfl
+  · intro x y edge
+    have run := repeats x y edge
+    exact original_progress g configs caller prim x.1 y.1 x.2 y.2 run
+  · intro x y edge
+    have run := repeats x y edge
+    exact .single ⟨y.1.1, y.1.2.val, y.2, rfl,
+      (normalized_step g configs caller prim x.1 x.2).trans (congrArg StateTransition.routed run)⟩
 
 theorem observe_step (g : Table S R) (configs : ConfigurationEnumeration R)
     (caller : Payload (R.get g.entry)) (prim : StatePrimitives Φ σ) (p : Packet R) (s : σ) :

@@ -1,0 +1,102 @@
+schema = 1
+area = "session_transactions"
+reference = "reference.json"
+inventory = "inventory.json"
+status = "experimental-model"
+implementation_refinement = "open"
+
+[profile]
+mode = "standalone"
+input = "Decoded command-table admissions and rejections from fixed clients in dispatch order"
+data_forms = ["GET", "SET (plain)", "DEL", "LPUSH", "LPOP (without count)"]
+session_forms = ["SELECT index", "PING [message]", "ECHO message"]
+transaction_forms = ["MULTI", "EXEC", "DISCARD"]
+observation = ["semantic replies", "logical databases", "per-client selections and queues"]
+out_of_scope = ["RESP decoding and reply encoding", "ACL and environmental gates", "client lifetime",
+  "WATCH and touched-key notifications", "expiry", "persistence", "other command forms"]
+
+[model]
+defs = "Silmaril.Servers.Redis.SessionTransaction.Defs"
+thms = "Silmaril.Servers.Redis.SessionTransaction.Thms"
+checks = "Silmaril.Servers.Redis.SessionTransaction.Checks"
+laws = ["dispatch_session", "run_session", "dispatch_transaction", "run_transaction",
+  "exec_atomic_iff", "exec_other_client"]
+
+[rule.queue]
+server = ["src/commands/select.json", "src/commands/ping.json", "src/commands/echo.json",
+  "src/server.c", "src/multi.c"]
+symbols = ["processCommand", "queueMultiCommand", "execCommand", "discardTransaction"]
+
+[rule.select]
+server = ["src/db.c", "src/object.c"]
+symbols = ["selectCommand", "selectDb", "getIntFromObjectOrReply"]
+checks = ["SELECT executes in FIFO order and updates the issuer's current database",
+  "Failed SELECT retains the current database and contributes one error reply",
+  "Successful SELECT remains in effect after EXEC"]
+
+[rule.errors]
+server = ["src/server.c", "src/multi.c", "src/t_list.c"]
+symbols = ["commandCheckArity", "rejectCommandSds", "pingCommand", "flagTransaction",
+  "execCommand", "lpopCommand"]
+checks = ["SELECT and ECHO table arity rejections dirty MULTI",
+  "Excess PING arguments and SELECT integer conversion errors execute in their FIFO positions",
+  "Runtime errors allow subsequent execution and preserve prior writes"]
+
+# WATCH extends the decoded five-command profile above.
+[watch]
+status = "experimental-model"
+base = "Silmaril.Servers.Redis.SessionTransaction.Defs"
+forms = ["WATCH key [key ...]", "UNWATCH", "watched EXEC"]
+observation = ["semantic replies including null EXEC", "per-client watch registrations and invalidation",
+  "logical databases", "per-client selections and queues"]
+out_of_scope = ["key expiry and stale registrations", "eviction", "replication",
+  "FLUSHDB and FLUSHALL", "SWAPDB", "client disconnect, RESET and other lifetime operations",
+  "persistence", "cluster routing", "ACL and environmental gates",
+  "RESP decoding and reply encoding", "other commands and argument forms",
+  "keyspace Pub/Sub, client tracking, and WATCH memory and statistics"]
+
+[watch.model]
+defs = "Silmaril.Servers.Redis.SessionTransaction.Watch.Defs"
+thms = "Silmaril.Servers.Redis.SessionTransaction.Watch.Thms"
+checks = "Silmaril.Servers.Redis.SessionTransaction.Watch.Checks"
+notification = "Server.notifyModified consumes a (DB, key) signal without editing stores or queues"
+laws = ["dispatch_no_watch", "run_no_watch", "notify_listener", "notify_other",
+  "queue_after_watch_dirty", "exec_watch_abort", "exec_queue_abort"]
+
+[watch.rules.registration]
+server = ["src/commands/watch.json", "src/commands/unwatch.json", "src/server.c", "src/multi.c",
+  "src/db.c"]
+symbols = ["processCommand", "commandCheckArity", "flagTransaction", "watchForKey",
+  "watchCommand", "unwatchCommand", "selectDb"]
+tests = ["tests/unit/multi.tcl"]
+cases = ["WATCH in MULTI is an immediate handler error that leaves the queue clean",
+  "Wrong WATCH or UNWATCH arity is a command-table rejection that dirties an active queue",
+  "Duplicate keys coalesce within a database, including missing keys",
+  "SELECT preserves earlier registrations and qualifies new ones with the selected DB",
+  "WATCH on an invalidated client returns OK and leaves the client invalidated",
+  "UNWATCH clears registrations and invalidation immediately outside MULTI and queues inside MULTI"]
+
+[watch.rules.notifications]
+server = ["src/db.c", "src/t_string.c", "src/t_list.c", "src/multi.c"]
+symbols = ["setGenericCommand", "setKeyByLink", "keyModified", "delGenericCommand",
+  "pushGenericCommand", "listElementsRemoved", "popGenericCommand", "touchWatchedKey"]
+cases = ["Plain SET signals even when the bytes are unchanged",
+  "GET, wrong-type list operations, missing LPOP and missing DEL targets emit no modeled signal",
+  "DEL signals on each actual deletion, once per present key even with duplicate arguments",
+  "LPUSH and LPOP signal on success, including deletion of the last list element",
+  "Signals are issued at execution, using the DB selected at that FIFO position",
+  "Matching listeners, including the issuing client when registered, become dirty and release all registrations"]
+
+[watch.rules.exec]
+server = ["src/server.c", "src/multi.c"]
+symbols = ["queueMultiCommand", "rejectCommandSds", "execCommandAbort", "execCommand",
+  "discardTransaction", "discardCommand"]
+tests = ["tests/unit/multi.tcl"]
+cases = ["After watch invalidation an admitted entry in MULTI returns QUEUED without appending",
+  "A dirty queue takes precedence and returns EXECABORT",
+  "Watch invalidation returns null EXEC and runs no queued entries, including UNWATCH",
+  "A clean EXEC releases the issuer's registrations before running the FIFO and can invalidate peers",
+  "A successful empty EXEC returns an empty array",
+  "Active EXEC and DISCARD clear the caller's transaction and watch state",
+  "EXEC and DISCARD without MULTI leave watches alone",
+  "A wrong-arity EXEC clears the watch state even outside MULTI"]

@@ -51,11 +51,11 @@ abbrev System := List Ineq
 namespace Ineq
 
 /-- The left-hand side at the point `x`. -/
-def eval {K : Type*} [Field K] (r : Ineq) (x : ℕ → K) : K :=
+def eval {K : Type*} [Ring K] (r : Ineq) (x : ℕ → K) : K :=
   (r.coeffs.map fun e => (e.2 : K) * x e.1).sum
 
 /-- The point `x` satisfies the inequality. -/
-def Sat {K : Type*} [Field K] [LinearOrder K] (r : Ineq) (x : ℕ → K) : Prop :=
+def Sat {K : Type*} [Ring K] [LinearOrder K] (r : Ineq) (x : ℕ → K) : Prop :=
   r.eval x ≤ (r.bound : K)
 
 /-- The total coefficient of variable `j`. -/

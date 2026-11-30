@@ -8,7 +8,8 @@ namespace Silmaril.Proofs.Semantics.Rust.TreeBorrows.PLDI25
 
 open Silmaril.Semantics.Rust.TreeBorrows.PLDI25
 
-private theorem subst_commutes (x y : String) (a b : Result) (distinct : x ≠ y) (e : Expr) :
+theorem subst_commutes {V P : Type} (x y : String) (a b : Result V P)
+    (distinct : x ≠ y) (e : Expr V P) :
     (e.subst x a).subst y b = (e.subst y b).subst x a := by
   cases e
   case var name =>

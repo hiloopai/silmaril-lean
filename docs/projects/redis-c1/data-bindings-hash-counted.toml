@@ -1,0 +1,150 @@
+schema = 1
+reference = "reference.json"
+inventory = "inventory.json"
+queue_batch = "hash-local"
+requires = ["data-bindings-hash.toml"]
+status = "experimental"
+upstream_refinement = "unproved"
+
+[profile]
+release = "8.12.0"
+inventory_profile = "standalone-core"
+inherits = "data-bindings-hash.toml#profile"
+assumptions = [
+  "The initial and subsequent Redis states have no key or hash-field deadlines. The Lean Store has no deadline components.",
+  "A single finite standalone-primary database on linux/amd64, with admitted dispatch and no eviction, external mutation or allocation failure.",
+  "The FIELDS block is already decoded. It contains a positive count matching the number of fields or field-value pairs and fits Redis argument and reply representations. The source checks HGETDEL's count in 1..LONG_MAX and HGETEX/HSETEX's count in 1..INT_MAX, subject to argv size.",
+]
+observations = [
+  "Logical RESP2 replies including one slot per field, plus type and contents of the store.",
+  "Byte identity of keys, fields and values. Physical hash order and encoding are outside the logical observation.",
+]
+
+[pin]
+server_commit = "215f2e33da9dfb2e0783cdd3a7acd29f8f6e9dd2"
+docs_commit = "6a3fc1a8cfd79f58a63859f1823da66946b8b74f"
+
+[model]
+defs = "Silmaril/Servers/Redis/Data/Hash/Counted/Defs.lean"
+theorems = "Silmaril/Servers/Redis/Data/Hash/Counted/Thms.lean"
+kernel_examples = "Silmaril/Servers/Redis/Data/Hash/Counted/Checks.lean"
+atomic = "Silmaril.Servers.Redis.Data.Hash.Counted.atomic"
+composition = "Silmaril.Servers.Redis.Data.Hash.Counted.atomicWithCounted"
+
+[abstraction]
+option_order = "The forms below use canonical spellings for decoded option sets. HGETDEL requires FIELDS immediately after the key. HGETEX here has only the FIELDS block. HSETEX admits any permutation of the indivisible FIELDS block, at most one of FNX/FXX, and at most one KEEPTTL, after the key. Tokens inside the counted block are raw field or value bytes."
+lexical_exclusions = [
+  "Command dispatch, token case and embedded-NUL handling, numeric count parsing, arity and error precedence for malformed requests.",
+  "Missing, repeated, misplaced or short FIELDS blocks, mismatched counts, repeated options, simultaneous FNX and FXX, and unknown options.",
+]
+expiry_exclusions = [
+  "All initial or later key and field deadlines, lazy and active expiry, clock reads and expiry command effects.",
+  "HGETEX with EX, PX, EXAT, PXAT or PERSIST. HSETEX with EX, PX, EXAT or PXAT.",
+]
+keep_ttl = "Command metadata groups KEEPTTL with the expiry options. In t_hash.c it suppresses discarding an existing field deadline and does not initialize or set a deadline. With no existing deadlines, the same HSETEX condition and bindings give the same reply and store with or without KEEPTTL."
+other_exclusions = [
+  "Server-side encodings, allocation, size histograms, notification and WATCH effects, persistence, propagation, sessions and transport.",
+]
+
+[empirical]
+kind = "sample differential check"
+runtime_pin = "reference.json#runtime.image"
+fixture = "tests/servers/redis-data/HashCountedDifferential.lean"
+runner = "tests/servers/redis-data/check_hash_counted.py"
+command = "python3 -B tests/servers/redis-data/check_hash_counted.py"
+encodings = ["listpack", "hashtable", "template-listpack"]
+observations = ["RESP2 replies including wrong-type error text", "type and contents of fixture keys, including preserved set membership on wrong type", "total key count"]
+
+[[forms]]
+id = "hgetdel"
+inventory_entry = "hgetdel"
+form = "HGETDEL key FIELDS numfields field [field ...]"
+constructor = "hgetdel"
+coverage = "full"
+redis_source = ["src/commands/hgetdel.json", "src/t_hash.c", "tests/unit/type/hash-field-expire.tcl", "tests/unit/type/hash-templates.tcl"]
+docs = "content/commands/hgetdel.md"
+semantics = "Read each slot before deleting its field. A field reports its original value on first occurrence and null on later occurrences. Missing fields and missing keys give null slots. The key is removed when the last stored field is deleted. Wrong type gives an error and preserves the store."
+empirical_cases = ["missing key and fields", "non-adjacent repeats", "empty and binary values", "partial deletion", "last-field removal", "wrong types including a set key"]
+
+[[forms]]
+id = "hgetex"
+inventory_entry = "hgetex"
+form = "HGETEX key FIELDS numfields field [field ...]"
+constructor = "hgetex"
+coverage = "full"
+redis_source = ["src/commands/hgetex.json", "src/t_hash.c", "tests/unit/type/hash-field-expire.tcl", "tests/unit/type/hash-templates.tcl"]
+docs = "content/commands/hgetex.md"
+semantics = "Read every slot in order from the original hash, including repetitions. Missing fields and missing keys give null slots. Wrong type gives an error. The store is preserved."
+excluded_forms = ["HGETEX key [EX seconds | PX milliseconds | EXAT unix-time-seconds | PXAT unix-time-milliseconds | PERSIST] FIELDS numfields field [field ...] with an expiry option"]
+empirical_cases = ["missing key", "ordered repeats and absent slots", "empty and binary values", "wrong types including a set key"]
+
+[[forms]]
+id = "hsetex-plain"
+inventory_entry = "hsetex"
+form = "HSETEX key FIELDS numfields field value [field value ...]"
+constructor = "hsetex"
+coverage = "full"
+redis_source = ["src/commands/hsetex.json", "src/t_hash.c", "tests/unit/type/hash-field-expire.tcl", "tests/unit/type/hash-templates.tcl"]
+docs = "content/commands/hsetex.md"
+semantics = "Write every pair. Success returns one and the last value wins on duplicates. Wrong type gives an error and preserves the store."
+empirical_cases = ["unconditional overwrite, creation of new fields and duplicate last-write-wins", "set key gives wrong type"]
+
+[[forms]]
+id = "hsetex-plain-keepttl"
+inventory_entry = "hsetex"
+form = "HSETEX key KEEPTTL FIELDS numfields field value [field value ...]"
+constructor = "hsetex"
+coverage = "full"
+redis_source = ["src/commands/hsetex.json", "src/t_hash.c", "tests/unit/type/hash-field-expire.tcl", "tests/unit/type/hash-templates.tcl"]
+docs = "content/commands/hsetex.md"
+semantics = "Write every pair. Success returns one and the last value wins on duplicates. Wrong type gives an error and preserves the store."
+empirical_cases = ["unconditional overwrite with a repeated field"]
+
+[[forms]]
+id = "hsetex-fnx"
+inventory_entry = "hsetex"
+form = "HSETEX key FNX FIELDS numfields field value [field value ...]"
+constructor = "hsetex"
+coverage = "full"
+redis_source = ["src/commands/hsetex.json", "src/t_hash.c", "tests/unit/type/hash-field-expire.tcl", "tests/unit/type/hash-templates.tcl"]
+docs = "content/commands/hsetex.md"
+semantics = "Write every pair only if none of its requested fields exists in the original hash. A failed precheck returns zero with the original store. Success returns one and the last value wins on duplicates. Wrong type gives an error and preserves the store."
+empirical_cases = ["duplicate creation on a missing key and failure after an absent field"]
+
+[[forms]]
+id = "hsetex-fnx-keepttl"
+inventory_entry = "hsetex"
+form = "HSETEX key FNX KEEPTTL FIELDS numfields field value [field value ...]"
+constructor = "hsetex"
+coverage = "full"
+redis_source = ["src/commands/hsetex.json", "src/t_hash.c", "tests/unit/type/hash-field-expire.tcl", "tests/unit/type/hash-templates.tcl"]
+docs = "content/commands/hsetex.md"
+semantics = "Write every pair only if none of its requested fields exists in the original hash. A failed precheck returns zero with the original store. Success returns one and the last value wins on duplicates. Wrong type gives an error and preserves the store."
+empirical_cases = ["duplicate creation with keyword-like field and value bytes, suffix options", "wrong types including a set key"]
+
+[[forms]]
+id = "hsetex-fxx"
+inventory_entry = "hsetex"
+form = "HSETEX key FXX FIELDS numfields field value [field value ...]"
+constructor = "hsetex"
+coverage = "full"
+redis_source = ["src/commands/hsetex.json", "src/t_hash.c", "tests/unit/type/hash-field-expire.tcl", "tests/unit/type/hash-templates.tcl"]
+docs = "content/commands/hsetex.md"
+semantics = "Write every pair only if all of its requested fields exist in the original hash. A failed precheck returns zero with the original store. Success returns one and the last value wins on duplicates. Wrong type gives an error and preserves the store."
+empirical_cases = ["missing key and partial presence failure, repeated present field and suffix option", "set key gives wrong type"]
+
+[[forms]]
+id = "hsetex-fxx-keepttl"
+inventory_entry = "hsetex"
+form = "HSETEX key FXX KEEPTTL FIELDS numfields field value [field value ...]"
+constructor = "hsetex"
+coverage = "full"
+redis_source = ["src/commands/hsetex.json", "src/t_hash.c", "tests/unit/type/hash-field-expire.tcl", "tests/unit/type/hash-templates.tcl"]
+docs = "content/commands/hsetex.md"
+semantics = "Write every pair only if all of its requested fields exist in the original hash. A failed precheck returns zero with the original store. Success returns one and the last value wins on duplicates. Wrong type gives an error and preserves the store."
+empirical_cases = ["partial presence failure, repeated existing fields and reversed suffix options"]
+
+[[excluded]]
+inventory_entry = "hsetex"
+forms = ["HSETEX key [FNX | FXX] [EX seconds | PX milliseconds | EXAT unix-time-seconds | PXAT unix-time-milliseconds] FIELDS numfields field value [field value ...] with a deadline option"]
+boundary = "Deadline-setting forms require key and field expiry semantics."

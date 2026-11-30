@@ -28,6 +28,7 @@ the Simple implementation, and the scope of the current Lean results.
 - [A cyclic quad loop with typed header arguments](control-flow/sea-of-nodes-quad-loop.md)
 - [Straight-line quads and use-def edges](control-flow/sea-of-nodes-quads.md)
 - [Sea of Nodes diamond equations in the RVSDG room](../sea-of-nodes-diamond-rvsdg-institution.md)
+- [Checked SCCP pruning of conditional arms](../sea-of-nodes-gcm-sccp-values.md#conditional-arm-pruning)
 
 ## Memory
 

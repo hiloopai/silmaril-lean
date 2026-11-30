@@ -97,6 +97,7 @@ private theorem spread_resolves {block : LexicalBlock} (spread : Spread block) (
     simp [attached, resolves_positional related, Spread.code, Spread.reads, bind, StateT.bind, Except.bind,
       pure, StateT.pure, Except.pure]
   | integer value => exact Body.resolves_at (.int value) initial
+  | operand related => exact Body.resolves_at related initial
 
 theorem spread_origins {block : LexicalBlock} (star : Option (Spread block)) :
     ∀ binding ∈ spreadReads star, ∃ origin, Silmaril.Languages.Starlark.Modules.Resolve.Capture.ReadOrigin block binding origin := by
@@ -113,6 +114,7 @@ theorem spread_origins {block : LexicalBlock} (star : Option (Spread block)) :
     cases star with
     | list related | tuple related => exact origins related
     | integer => simp [spreadReads, Spread.reads]
+    | operand related => exact Body.operand_origins related
 
 private theorem resolves_display_operand {block : LexicalBlock} {source code reads}
     (operand : DisplayOperand block source code reads) (initial : List Binding) :
@@ -135,23 +137,26 @@ private theorem resolves_entries {block : LexicalBlock} {source codes reads}
 
 private theorem mapping_resolves {block : LexicalBlock} (mapping : Mapping block) (initial : List Binding) :
     resolveExpr block.context mapping.source initial = .ok (mapping.code, mapping.reads.reverse ++ initial) := by
-  have attached :
-      (mapping.entries.attach.mapM fun pair =>
-        StateT.bind (resolveExpr block.context pair.val.1) fun key =>
-          StateT.bind (resolveExpr block.context pair.val.2) fun value => StateT.pure (key, value)) =
-      (mapping.entries.mapM fun pair : SourceExpr × SourceExpr =>
-        StateT.bind (resolveExpr block.context pair.1) fun key =>
-          StateT.bind (resolveExpr block.context pair.2) fun value => StateT.pure (key, value)) := by
-    calc
-      _ = (mapping.entries.attach.map Subtype.val).mapM (fun pair : SourceExpr × SourceExpr =>
-        StateT.bind (resolveExpr block.context pair.1) fun key =>
-          StateT.bind (resolveExpr block.context pair.2) fun value => StateT.pure (key, value)) := by
-        simp only [List.mapM_map, Function.comp_def]
-      _ = _ := by rw [List.attach_map_subtype_val]
-  rw [Mapping.source, resolveExpr.eq_def]
-  simp only [bind, StateT.bind, pure, StateT.pure]
-  rw [attached, resolves_entries mapping.related]
-  rfl
+  cases mapping with
+  | operand related => exact Body.resolves_at related initial
+  | display display =>
+    have attached :
+        (display.entries.attach.mapM fun pair =>
+          StateT.bind (resolveExpr block.context pair.val.1) fun key =>
+            StateT.bind (resolveExpr block.context pair.val.2) fun value => StateT.pure (key, value)) =
+        (display.entries.mapM fun pair : SourceExpr × SourceExpr =>
+          StateT.bind (resolveExpr block.context pair.1) fun key =>
+            StateT.bind (resolveExpr block.context pair.2) fun value => StateT.pure (key, value)) := by
+      calc
+        _ = (display.entries.attach.map Subtype.val).mapM (fun pair : SourceExpr × SourceExpr =>
+          StateT.bind (resolveExpr block.context pair.1) fun key =>
+            StateT.bind (resolveExpr block.context pair.2) fun value => StateT.pure (key, value)) := by
+          simp only [List.mapM_map, Function.comp_def]
+        _ = _ := by rw [List.attach_map_subtype_val]
+    rw [Mapping.source, resolveExpr.eq_def]
+    simp only [bind, StateT.bind, pure, StateT.pure]
+    rw [attached, resolves_entries display.related]
+    rfl
 
 theorem mapping_origins {block : LexicalBlock} (mapping : Option (Mapping block)) :
     ∀ binding ∈ mappingReads mapping, ∃ origin, ReadOrigin block binding origin := by
@@ -171,7 +176,10 @@ theorem mapping_origins {block : LexicalBlock} (mapping : Option (Mapping block)
       · exact ih binding tail
   cases mapping with
   | none => simp [mappingReads]
-  | some mapping => exact entries_origins mapping.related
+  | some mapping =>
+    cases mapping with
+    | display display => exact entries_origins display.related
+    | operand related => exact Body.operand_origins related
 
 private theorem optional_resolves {α : Type} {block : LexicalBlock}
     (operand : Option α) (source : α → SourceExpr) (code : α → Lowering.Expr) (reads : α → List Binding)

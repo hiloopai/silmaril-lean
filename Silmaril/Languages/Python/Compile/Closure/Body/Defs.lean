@@ -2,6 +2,8 @@ module
 
 public import Silmaril.Languages.Python.Compile.Closure.Thms
 public import Silmaril.Languages.Python.Core.Closure.Try.Defs
+public import Silmaril.Languages.Python.Core.Closure.Class.Defs
+public import Silmaril.Languages.Python.Compile.ModuleEntry.Functions.Dictionary.Defs
 
 /-! # Source closure bodies awaiting code linking
 
@@ -14,7 +16,7 @@ operands so a code linker can choose the numeric key.
 namespace Silmaril.Languages.Python.Compile.Closure.Body
 
 open Source (BlockPath Name Scope ScopeTree)
-open Core.Closure (CaptureSlot Parameters Slot TupleItem)
+open Core.Closure
 
 @[expose] public section
 
@@ -32,6 +34,8 @@ inductive Expr (layout : Core.Closure.Layout) where
   | read (slot : Slot layout)
   | globalName (name : Name)
   | readStockClass (receiver : Expr layout)
+  | instanceDictionary (receiver : Expr layout)
+  | dictionaryDisplay (entries : List Core.Module.Dictionary.Entry)
   | stockObjectNe (left right : Expr layout)
   /-- Equality against an integer literal in a message-free assertion. -/
   | eqInt (left : Expr layout) (right : Int)
@@ -74,6 +78,9 @@ inductive TupleItemsTranslation (scope : Scope) :
 mutual
   inductive ExprTranslation (scope : Scope) : Source.Expr → Expr (frameLayout scope) → Prop where
     | integer (value : Int) : ExprTranslation scope (.integer value) (.integer value)
+    | dictionaryDisplay {entries values}
+        (checked : entries.mapM Compile.ModuleEntry.Functions.Dictionary.entry? = some values) :
+        ExprTranslation scope (.dictionary entries) (.dictionaryDisplay values)
     | text {points value} (checked : Core.Text.ofPoints? points = some value) :
         ExprTranslation scope (.text points) (.text value)
     | read {name : Name} {slot : Slot (frameLayout scope)}
@@ -82,6 +89,8 @@ mutual
         ExprTranslation scope (.name name) (.globalName name)
     | readStockClass {name receiver} (read : ExprTranslation scope (.name name) receiver) :
         ExprTranslation scope (.attribute (.name name) "__class__") (.readStockClass receiver)
+    | instanceDictionary {name receiver} (read : ExprTranslation scope (.name name) receiver) :
+        ExprTranslation scope (.attribute (.name name) "__dict__") (.instanceDictionary receiver)
     | stockObjectNe {left right lhs rhs} (first : ExprTranslation scope (.name left) lhs)
         (second : ExprTranslation scope (.name right) rhs) :
         ExprTranslation scope (.comparison (.name left) [(.ne, .name right)]) (.stockObjectNe lhs rhs)
@@ -130,6 +139,12 @@ def lowerNameRead (scope : Scope) (allowGlobals : Bool) (name : Name) :
     .ok ⟨.global name, .global (.declared declared.2)⟩
   else (lowerSlot scope name).map fun slot => ⟨.read slot.val, .read slot.property⟩
 
+def lowerDictionaryArgument (scope : Scope) (entries : List (Option Source.Expr × Source.Expr)) :
+    Except Error {target // ExprTranslation scope (.dictionary entries) target} :=
+  match checked : entries.mapM Compile.ModuleEntry.Functions.Dictionary.entry? with
+  | some values => .ok ⟨.dictionaryDisplay values, .dictionaryDisplay checked⟩
+  | none => .error .expressionShape
+
 mutual
   def lowerExprWith (scope : Scope) (allowGlobals : Bool) : (source : Source.Expr) →
       Except Error {target // ExprTranslation scope source target}
@@ -149,6 +164,9 @@ mutual
     | .attribute (.name name) "__class__" => do
       let receiver ← lowerExprWith scope allowGlobals (.name name)
       return ⟨.readStockClass receiver.val, .readStockClass receiver.property⟩
+    | .attribute (.name name) "__dict__" => do
+      let receiver ← lowerExprWith scope allowGlobals (.name name)
+      return ⟨.instanceDictionary receiver.val, .instanceDictionary receiver.property⟩
     | .comparison (.name left) [(.ne, .name right)] => do
       let lhs ← lowerExprWith scope allowGlobals (.name left)
       let rhs ← lowerExprWith scope allowGlobals (.name right)
@@ -175,6 +193,10 @@ mutual
   def lowerArgumentsWith (scope : Scope) (allowGlobals : Bool) : (sources : List Source.Expr) →
       Except Error {targets // ArgumentsTranslation scope sources targets}
     | [] => .ok ⟨[], .nil⟩
+    | .dictionary entries :: rest => do
+      let first ← lowerDictionaryArgument scope entries
+      let tail ← lowerArgumentsWith scope allowGlobals rest
+      return ⟨first.val :: tail.val, .cons first.property tail.property⟩
     | source :: rest => do
       let first ← lowerExprWith scope allowGlobals source
       let tail ← lowerArgumentsWith scope allowGlobals rest
@@ -184,6 +206,10 @@ mutual
   def lowerTaggedArgumentsWith (scope : Scope) (allowGlobals : Bool) : (sources : List (Source.ArgumentKind × Source.Expr)) →
       Except Error {targets // TaggedArgumentsTranslation scope sources targets}
     | [] => .ok ⟨[], .nil⟩
+    | (.positional, .dictionary entries) :: rest => do
+      let first ← lowerDictionaryArgument scope entries
+      let tail ← lowerTaggedArgumentsWith scope allowGlobals rest
+      return ⟨first.val :: tail.val, .cons first.property tail.property⟩
     | (.positional, source) :: rest => do
       let first ← lowerExprWith scope allowGlobals source
       let tail ← lowerTaggedArgumentsWith scope allowGlobals rest
@@ -235,6 +261,8 @@ inductive Code : Core.Closure.Layout → Type where
   | assertCellVars {layout} (receiver : Expr layout) (needle : List UInt32) (next : Code layout) : Code layout
   | assertCodeNames {layout} (receiver : Expr layout) (needle : List UInt32) (next : Code layout) : Code layout
   | discardCall {layout} (callee : Expr layout) (arguments : List (Expr layout)) (next : Code layout) : Code layout
+  | defineClass {layout} (destination : Slot layout) (plan : Class.Plan layout (Expr layout))
+      (next : Code layout) : Code layout
   | tryExcept {layout} (plan : TryPlan layout) (next : Code layout) : Code layout
   | assign {layout} (destination : Slot layout) (value : Expr layout) (next : Code layout) : Code layout
   | closure {layout} (destination : Slot layout) (path : BlockPath) (childLayout : Core.Closure.Layout)
@@ -251,7 +279,7 @@ def Code.childPaths {layout : Core.Closure.Layout} : Code layout → List BlockP
   | .ret _ => []
   | .assign _ _ next | .assert _ next | .assertFreeVars _ _ _ next
   | .assertCellVars _ _ next | .assertCodeNames _ _ next | .discardCall _ _ next
-  | .tryExcept _ next => next.childPaths
+  | .tryExcept _ next | .defineClass _ _ next => next.childPaths
   | .closure _ path _ _ _ child next => path :: (child.childPaths ++ next.childPaths)
   | .returnClosure path _ _ _ child _ => path :: child.childPaths
 
@@ -356,6 +384,20 @@ private def terminalLambda? (scope : Scope) (allowGlobals : Bool) : (source : So
     return ⟨(declaration, body, some positional.val), .callWith positional.property⟩
   | _ => none
 
+inductive TryTest (scope : Scope) : Source.Expr → Expr (frameLayout scope) → Prop where
+  | operand {source test} (translated : ExprTranslation scope source test) : TryTest scope source test
+  | boolean (value : Bool) : TryTest scope (.boolean value) (.boolean value)
+  | eqInt {name left} (translated : ExprTranslation scope (.name name) left) (right : Int) :
+      TryTest scope (.comparison (.name name) [(.eq, .integer right)]) (.eqInt left right)
+
+def tryTest (scope : Scope) (allowGlobals : Bool) :
+    (source : Source.Expr) → Except Error {test // TryTest scope source test}
+  | .boolean value => .ok ⟨.boolean value, .boolean value⟩
+  | .comparison (.name name) [(.eq, .integer right)] =>
+    (lowerExprWith scope allowGlobals (.name name)).map fun left =>
+      ⟨.eqInt left.val right, .eqInt left.property right⟩
+  | source => (lowerExprWith scope allowGlobals source).map fun test => ⟨test.val, .operand test.property⟩
+
 /-- Bounded suites commit same-frame writes and assertions. A bare raise
 uses the active exception supplied by the selected handler. -/
 inductive TrySuite (scope : Scope) : List Source.Stmt → List (TryAction (frameLayout scope)) → Prop where
@@ -365,15 +407,17 @@ inductive TrySuite (scope : Scope) : List Source.Stmt → List (TryAction (frame
       (destination : SlotTranslation scope name slot) (translated : ExprTranslation scope source value)
       (tail : TrySuite scope rest actions) :
       TrySuite scope (statement :: rest) (.store slot value :: actions)
-  | assert {source test rest actions} (translated : ExprTranslation scope source test)
+  | storeAttribute {name field source receiver value rest actions}
+      (rhs : ExprTranslation scope source value) (target : ExprTranslation scope (.name name) receiver)
+      (tail : TrySuite scope rest actions) :
+      TrySuite scope (.assignTargets [.attribute (.name name) field] source :: rest)
+        (.storeAttribute receiver field value :: actions)
+  | assert {source test rest actions} (translated : TryTest scope source test)
       (tail : TrySuite scope rest actions) :
       TrySuite scope (.assert_ source none :: rest) (.assert test :: actions)
-  | assertBoolean {value rest actions} (tail : TrySuite scope rest actions) :
-      TrySuite scope (.assert_ (.boolean value) none :: rest) (.assert (.boolean value) :: actions)
-  | assertEqInt {name left right rest actions} (translated : ExprTranslation scope (.name name) left)
-      (tail : TrySuite scope rest actions) :
-      TrySuite scope (.assert_ (.comparison (.name name) [(.eq, .integer right)]) none :: rest)
-        (.assert (.eqInt left right) :: actions)
+  | assertMessage {source test message text rest actions} (translated : TryTest scope source test)
+      (payload : ExprTranslation scope message text) (tail : TrySuite scope rest actions) :
+      TrySuite scope (.assert_ source (some message) :: rest) (.assert test (some text) :: actions)
   | reraise {rest actions} (tail : TrySuite scope rest actions) :
       TrySuite scope (.raise_ none none :: rest) (.reraise :: actions)
 
@@ -383,17 +427,21 @@ def trySuite (scope : Scope) (allowGlobals : Bool) :
   | .pass :: rest => do
     let tail ← trySuite scope allowGlobals rest
     return ⟨tail.val, .pass tail.property⟩
-  | .assert_ (.boolean value) none :: rest => do
+  | .assignTargets [.attribute (.name name) field] source :: rest => do
+    let value ← lowerExprWith scope allowGlobals source
+    let receiver ← lowerExprWith scope allowGlobals (.name name)
     let tail ← trySuite scope allowGlobals rest
-    return ⟨.assert (.boolean value) :: tail.val, .assertBoolean tail.property⟩
-  | .assert_ (.comparison (.name name) [(.eq, .integer right)]) none :: rest => do
-    let left ← lowerExprWith scope allowGlobals (.name name)
-    let tail ← trySuite scope allowGlobals rest
-    return ⟨.assert (.eqInt left.val right) :: tail.val, .assertEqInt left.property tail.property⟩
+    return ⟨.storeAttribute receiver.val field value.val :: tail.val,
+      .storeAttribute value.property receiver.property tail.property⟩
   | .assert_ source none :: rest => do
-    let test ← lowerExprWith scope allowGlobals source
+    let test ← tryTest scope allowGlobals source
     let tail ← trySuite scope allowGlobals rest
     return ⟨.assert test.val :: tail.val, .assert test.property tail.property⟩
+  | .assert_ source (some message) :: rest => do
+    let test ← tryTest scope allowGlobals source
+    let payload ← lowerExprWith scope allowGlobals message
+    let tail ← trySuite scope allowGlobals rest
+    return ⟨.assert test.val (some payload.val) :: tail.val, .assertMessage test.property payload.property tail.property⟩
   | .raise_ none none :: rest => do
     let tail ← trySuite scope allowGlobals rest
     return ⟨.reraise :: tail.val, .reraise tail.property⟩
@@ -458,6 +506,52 @@ def tryHandlers (scope : Scope) (allowGlobals : Bool) :
     let tail ← tryHandlers scope allowGlobals rest
     return ⟨⟨some filter.val, suite.val⟩ :: tail.val, .filtered filter.property suite.property tail.property⟩
   | _ => .error .bodyShape
+
+def classRead? (parent child : Scope) :
+    Source.Expr → Option (Class.Read (frameLayout parent))
+  | .name name => do
+    if Class.reserved name then none else
+      match child.access name with
+      | some .className => some (.namespaceName name)
+      | some (.classFree origin) =>
+        match Source.Closure.Slot.find? parent ⟨name, origin⟩ with
+        | some (.owned index _ _) => some (.capture name (.owned index))
+        | some (.forwarded index _ _) => some (.capture name (.forwarded index))
+        | none => none
+      | _ => none
+  | source => (Compile.ModuleEntry.Functions.Dictionary.atom? source).map .literal
+
+def classAssignments? (parent child : Scope) :
+    List Source.Stmt → Option (List (String × Class.Read (frameLayout parent)))
+  | [] => some []
+  | .pass :: rest => classAssignments? parent child rest
+  | .assign name value :: rest | .assignTargets [.name name] value :: rest => do
+    if Class.reserved name || child.access name != some .className then none else
+      let read ← classRead? parent child value
+      let tail ← classAssignments? parent child rest
+      return (name, read) :: tail
+  | _ => none
+
+def classBase? (scope : Scope) (allowGlobals : Bool) :
+    List Source.Expr → Option (Option (Expr (frameLayout scope)))
+  | [] => some none
+  | [.none_] => some (some .none)
+  | [.boolean value] => some (some (.boolean value))
+  | [.name name] =>
+    (lowerExprWith scope allowGlobals (.name name)).toOption.map (some ∘ Subtype.val)
+  | [.integer value] => some (some (.integer value))
+  | [.call (.name name) []] =>
+    (lowerExprWith scope allowGlobals (.call (.name name) [])).toOption.map (some ∘ Subtype.val)
+  | [.callWith (.name name) []] =>
+    (lowerExprWith scope allowGlobals (.callWith (.name name) [])).toOption.map (some ∘ Subtype.val)
+  | _ => none
+
+def classPlan? (parent child : Scope) (allowGlobals : Bool) (name : Name)
+    (bases : List Source.Expr) (body : List Source.Stmt) : Option (Class.Plan (frameLayout parent) (Expr (frameLayout parent))) := do
+  if child.context.kind != .class_ || Class.reserved name then none else
+    let base ← classBase? parent allowGlobals bases
+    let assignments ← classAssignments? parent child body
+    return ⟨name, base, assignments⟩
 
 inductive Translation : (tree : ScopeTree) → Nat → List Source.Stmt →
     Code (frameLayout tree.scope) → Prop where
@@ -526,6 +620,14 @@ inductive Translation : (tree : ScopeTree) → Nat → List Source.Stmt →
       Translation tree index (.functionDef name declaration body [] none :: rest)
         (.closure slot (tree.scope.context.path ++ [index]) (frameLayout child.scope) parameters
           (captureOperands captures) code next)
+
+  | defineClass {tree index name bases body rest child slot plan next allowGlobals}
+      (found : tree.children[index]? = some child) (emptyChildren : child.children = [])
+      (path : child.scope.context.path = tree.scope.context.path ++ [index])
+      (destination : SlotTranslation tree.scope name slot)
+      (checked : classPlan? tree.scope child.scope allowGlobals name bases body = some plan)
+      (tail : Translation tree (index + 1) rest next) :
+      Translation tree index (.classDef name bases body [] [] :: rest) (.defineClass slot plan next)
 
   | returnLambda {tree index source declaration body child parameters code arguments}
       (shape : TerminalLambda tree.scope source declaration body arguments)
@@ -622,6 +724,20 @@ private def lowerOrdinaryBody (tree : ScopeTree) (allowGlobals : Bool)
     unless allowGlobals do throw .bodyShape
     let tail ← lowerOrdinaryBody tree allowGlobals ordinary childIndex rest
     return ⟨tail.val, .global tail.property⟩
+  | .classDef name bases body [] [] :: rest => do
+    let path := tree.scope.context.path ++ [childIndex]
+    match found : tree.children[childIndex]? with
+    | none => throw (.scopeTree path)
+    | some child =>
+      if shape : child.children = [] ∧ child.scope.context.path = path then
+        let destination ← lowerSlot tree.scope name
+        match checked : classPlan? tree.scope child.scope allowGlobals name bases body with
+        | none => throw .bodyShape
+        | some plan =>
+          let tail ← lowerOrdinaryBody tree allowGlobals ordinary (childIndex + 1) rest
+          return ⟨.defineClass destination.val plan tail.val,
+            .defineClass found shape.1 shape.2 destination.property checked tail.property⟩
+      else throw .bodyShape
   | .functionDef name declaration body [] none :: rest => do
     let path := tree.scope.context.path ++ [childIndex]
     match found : tree.children[childIndex]? with

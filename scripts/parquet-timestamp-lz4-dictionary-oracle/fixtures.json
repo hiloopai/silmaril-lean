@@ -1,0 +1,21 @@
+{
+  "converted_only": "fd190ca1b03f8b69e34665828f12fca61c3abfddca7812180c020bf6a8ac3f74",
+  "dictionary_crc": "00c585ac54250bb8778dce9ca4ff3fbcc44080217ef5e0f5d1226ba218c356f8",
+  "dictionary_legacy_tag": "4b10f2e2f26e17acb815aaa2cc9220e9a76accc845d4e9dc2b21c381aacd98a1",
+  "dictionary_ms_UTC": "802769986c759da8fa82ffec17e93c32b07dcbbda58fb84857b2c91b67161933",
+  "dictionary_ms_local": "d2aa6439793f742074e412267e65a685ab13161cbe2897236858860c2f2bd7ae",
+  "dictionary_ns_UTC": "89e4fb5bcd4af5996a766bf6b556f8419b1baf96c46319cabe76c14ef73a499a",
+  "dictionary_ns_local": "477fe70d57481d2b5b156292b2b19e26e40ab00eb62fbff75d292ef64e36bc89",
+  "dictionary_us_UTC": "a66b3ca9f33994db932eebc21a053727affb6b6538429e33ff79407889228fd7",
+  "dictionary_us_local": "8bb23f4dddc91d710b065a464d602ad559b46d0a1b036f4fd9147b6828d5a927",
+  "fallback": "5da2fd68b1c933d8acd4459167ca2255c96850d202c5b42257e16da75fabd9c9",
+  "index_oob": "4b872dafb2ad91167efc1e08152402ba09c97edfcb79f9de2e077142d8f695ac",
+  "index_width": "1de7a9f979b41d90a04c0f5a656fec061394224c48db2e39f5fb364186b559cc",
+  "required": "d065dde676d6ac8e49ae10742d67267caf888a13c13129995bd736349b304d24",
+  "return_to_dictionary": "f5841ae2ad0409de03f96c09800b2305334f234ac41c8b3248b31495ad9c0cfe",
+  "schema_only": "5fd79fcaa6577a15772a1b6c666fc2951c9c411d6cb312adc869980f5a87c961",
+  "second_dictionary": "092e9cdd99294bf56ebe293e9d1ff9f394ee7297a08d616930eed8f02fc3999c",
+  "snappy": "7999cacde2a28090141ab0826fa57be481fdf2793322fc739b1c4997cadad9aa",
+  "undeclared_plain": "605eba5401c7a5b5b3867f791404ee56ac5459796192f4ef736d5d18a369aa4b",
+  "v2": "fdefa77be99cff9b1b94c55d7fac59af7084099917fd76dc60685e1cc27c2699"
+}

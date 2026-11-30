@@ -10,7 +10,9 @@ import Silmaril.SSA.SeaOfNodes.Loop.MLIR.CF.Phi.Thms
 
 namespace Silmaril.SSA.SeaOfNodes.Loop.MLIR.CF.Phi.Institution
 
-open CF.Institution (Profile SourceSentence)
+open Silmaril.Logic.Institution (Room)
+open CategoryTheory
+open CF.Institution (Profile SourceSentence concrete)
 open SeaOfNodes.MLIR (Word)
 open Silmaril.MLIR.Arith (Env Width)
 
@@ -37,20 +39,25 @@ def TargetSentence.Holds : TargetSentence B → Prop
   | .equation lhs rhs => ∀ input value, lhs.Returns input value ↔ rhs.Returns input value
   | .terminates p => ∀ input, ∃ value, p.Returns input value
 
-/-- Realize the typed opcodes and read the Φ rows of the emitted loop. -/
-def translateProgram (S : CF.Institution.Signature)
-    (p : Loop.Institution.Program S.left (inputSorts B.inputs) (.data B.result))
+/-- Read the Φ rows of the emitted loop over the concrete opcode signature. -/
+def lowerProgram
+    (p : Loop.Institution.Program concrete (inputSorts B.inputs) (.data B.result))
     (oneLatch : p.carried = [.data B.carried]) : TargetProgram B := by
   obtain ⟨carried, entrySigs, headerSigs, graph⟩ := p
   cases oneLatch
-  let g : CF.Program B.inputs B.carried B.result entrySigs headerSigs :=
-    Loop.Institution.mapGraph S.hom graph
+  let g : CF.Program B.inputs B.carried B.result entrySigs headerSigs := graph
   exact ⟨entrySigs, headerSigs, g, (Bank.Phi.readRows g).get (by
     obtain ⟨rows, found⟩ := Bank.Phi.readRows_exists g
     rw [found]
     rfl)⟩
 
-def translate (S : CF.Institution.Signature) (s : SourceSentence B S.left) : TargetSentence B := by
+/-- Realize the typed opcodes before lowering to explicit Φ rows. -/
+def translateProgram (S : CF.Institution.Signature)
+    (p : Loop.Institution.Program S.left (inputSorts B.inputs) (.data B.result))
+    (oneLatch : p.carried = [.data B.carried]) : TargetProgram B :=
+  lowerProgram (p.map S.hom) oneLatch
+
+def lowerSentence (s : SourceSentence B concrete) : TargetSentence B := by
   obtain ⟨s, admitted⟩ := s
   cases s with
   | equation e =>
@@ -60,11 +67,20 @@ def translate (S : CF.Institution.Signature) (s : SourceSentence B S.left) : Tar
     change out = .data B.result at sameResult
     subst inputs
     subst out
-    exact .equation (translateProgram S lhs leftLatch) (translateProgram S rhs rightLatch)
+    exact .equation (lowerProgram lhs leftLatch) (lowerProgram rhs rightLatch)
   | terminates p =>
     obtain ⟨sameInputs, sameResult, latch⟩ := admitted
     cases sameInputs
     cases sameResult
-    exact .terminates (translateProgram S p latch)
+    exact .terminates (lowerProgram p latch)
+
+def translate (S : CF.Institution.Signature) (s : SourceSentence B S.left) : TargetSentence B :=
+  lowerSentence (s.map S.hom)
+
+/-- The concrete target uses the fixed emitted CF evaluator and the Φ runner. -/
+def targetRoom (B : Profile) : Room.{0, 0, 0} where
+  Sen := TargetSentence B
+  Mod := Cat.of (Discrete Unit)
+  Sat _ s := s.Holds
 
 end Silmaril.SSA.SeaOfNodes.Loop.MLIR.CF.Phi.Institution

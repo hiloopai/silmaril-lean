@@ -34,6 +34,11 @@ def Cursor.control {E : CoreEngine} {Host : Type} (cursor : Cursor (E := E) Host
 def visible {E : CoreEngine} {Host : Type} (labels : List (Label E Host)) : List (Label E Host) :=
   labels.filter fun label => match label with | .tau => false | _ => true
 
+abbrev StorePair (E : CoreEngine) := CStore E × E.Store (CanonHost E)
+
+def storePair {E : CoreEngine} {Host : Type} (config : Config E Host) : StorePair E :=
+  (config.store, config.core)
+
 /-- Two finite prefixes compared with independently saved continuations.
 Success enters both continuations. A typed refusal leaves the reference at
 an actual prefix with no fictitious result. A trap records the common final
@@ -45,7 +50,7 @@ def Reaches {E : CoreEngine} {Host Result : Type} (profile : ProfileKind) (ready
   ∃ outcome : Outcome Result, ∃ checkLabels canonLabels checkEnd canonEnd,
     Steps profile ready dispatch left checkLabels checkEnd ∧
     Steps profile ready dispatch right canonLabels canonEnd ∧
-    checkEnd.store = canonEnd.store ∧ visible checkLabels = visible canonLabels ∧
+    storePair checkEnd = storePair canonEnd ∧ visible checkLabels = visible canonLabels ∧
     match outcome with
     | .returned value => checkEnd.ctl = checkCursor.control (checkNext (.ok value)) ∧
         canonEnd.ctl = canonCursor.control (canonNext value)
@@ -56,14 +61,14 @@ def Reaches {E : CoreEngine} {Host Result : Type} (profile : ProfileKind) (ready
 /-- A paired segment that also supplies the reached invariant needed by a
 subsequent child. Refusals and traps do not enter that child. -/
 def ReachesKeeping {E : CoreEngine} {Host Result : Type} (profile : ProfileKind) (ready : HostReady Host)
-    (dispatch : Call E → P E Host (Ret E)) (keep : CStore E → Prop) (left right : Config E Host)
+    (dispatch : Call E → P E Host (Ret E)) (keep : StorePair E → Prop) (left right : Config E Host)
     (checkCursor canonCursor : Cursor (E := E) Host)
     (checkNext : Except RecordLower.Issue Result → P E Host (Ret E)) (canonNext : Result → P E Host (Ret E)) : Prop :=
   ∃ outcome : Outcome Result, ∃ checkLabels canonLabels checkEnd canonEnd,
     Steps profile ready dispatch left checkLabels checkEnd ∧
     Steps profile ready dispatch right canonLabels canonEnd ∧
-    checkEnd.store = canonEnd.store ∧ visible checkLabels = visible canonLabels ∧
-    (match outcome with | .returned _ => keep canonEnd.store | _ => True) ∧
+    storePair checkEnd = storePair canonEnd ∧ visible checkLabels = visible canonLabels ∧
+    (match outcome with | .returned _ => keep (storePair canonEnd) | _ => True) ∧
     match outcome with
     | .returned value => checkEnd.ctl = checkCursor.control (checkNext (.ok value)) ∧
         canonEnd.ctl = canonCursor.control (canonNext value)
@@ -72,9 +77,9 @@ def ReachesKeeping {E : CoreEngine} {Host Result : Type} (profile : ProfileKind)
         ∃ leading, visible canonLabels = leading ++ [.trap reason]
 
 def CompareKeepingAt {E : CoreEngine} {Host Result : Type} (profile : ProfileKind) (ready : HostReady Host)
-    (dispatch : Call E → P E Host (Ret E)) (keep : CStore E → Prop) (left right : Config E Host)
+    (dispatch : Call E → P E Host (Ret E)) (keep : StorePair E → Prop) (left right : Config E Host)
     (checked : P E Host (Except RecordLower.Issue Result)) (canonical : P E Host Result) : Prop :=
-  left.store = right.store →
+  storePair left = storePair right →
     ∀ (checkCursor canonCursor : Cursor (E := E) Host), checkCursor.thread = canonCursor.thread →
       ∀ (checkNext : Except RecordLower.Issue Result → P E Host (Ret E)) (canonNext : Result → P E Host (Ret E)),
         left.ctl = checkCursor.control (checked >>= checkNext) →
@@ -93,7 +98,7 @@ def checkedSequenceNext {E : CoreEngine} {Host Result Next : Type}
 def CompareAt {E : CoreEngine} {Host Result : Type} (profile : ProfileKind) (ready : HostReady Host)
     (dispatch : Call E → P E Host (Ret E)) (left right : Config E Host)
     (checked : P E Host (Except Stored.Endpoints.RecordLower.Issue Result)) (canonical : P E Host Result) : Prop :=
-  left.store = right.store →
+  storePair left = storePair right →
     ∀ (checkCursor canonCursor : Cursor (E := E) Host), checkCursor.thread = canonCursor.thread →
       ∀ (checkNext : Except Stored.Endpoints.RecordLower.Issue Result → P E Host (Ret E)) (canonNext : Result → P E Host (Ret E)),
         left.ctl = checkCursor.control (checked >>= checkNext) →
@@ -169,10 +174,11 @@ def memoryReply {grow : SingleThreaded.GrowOracle} {sig : Signature}
 
 /-- `Canon.store` treats root placement as a precondition; the public route
 checks it explicitly. An invalid placement has no matching canonical step. -/
-def placement {grow : SingleThreaded.GrowOracle} (destination : RecordDestination) (store : CStore (core3 grow))
+def placement {grow : SingleThreaded.GrowOracle} (destination : RecordDestination)
+    (core : (core3 grow).Store (CanonHost (core3 grow)))
     (area : Layout) (ptr : Nat) : Except TrapReason Unit := do
   if ptr % area.alignment.bytes != 0 then throw .unalignedPointer
-  let some size := (core3 grow).memSize? store.core destination.memory
+  let some size := (core3 grow).memSize? core destination.memory
     | throw (.internal "dangling memory address")
   if ptr + area.size > size then throw .outOfBounds
 
@@ -182,9 +188,9 @@ inductive LocalDataType : TypeOf → Prop where
   | flags {labels : List String} : Lower.checkSchema (.flags labels) = .ok () → LocalDataType (.flags labels)
 
 def rootPlacement {grow : SingleThreaded.GrowOracle} (destination : RecordDestination)
-    (store : CStore (core3 grow)) (type : TypeOf) : Lower.Output → Except TrapReason Unit
+    (core : (core3 grow).Store (CanonHost (core3 grow))) (type : TypeOf) : Lower.Output → Except TrapReason Unit
   | .flat => .ok ()
-  | .memory ptr => placement destination store (layout destination.width type) ptr
+  | .memory ptr => placement destination core (layout destination.width type) ptr
 
 open ReturnFrame.Occurrence in
 /-- A failed placement has either zero or one store read before the trap.
@@ -193,7 +199,7 @@ structure PlacementFault {E : CoreEngine} {Host : Type} (profile : ProfileKind) 
     (dispatch : Call E → P E Host (Ret E)) (start beforeTrap : Config E Host)
     (count : Nat) (reason : TrapReason) : Prop where
   bounded : count ≤ 1
-  store : beforeTrap.store = start.store
+  store : storePair beforeTrap = storePair start
   host : beforeTrap.host = start.host
   tracks : ∀ place, Prefix profile ready dispatch start place (List.replicate count .tau) beforeTrap place
   fault : Step profile ready dispatch beforeTrap (.trap reason) (StepDefs.trapCfg start)
@@ -255,25 +261,25 @@ def StringLocalCutBetween {grow : SingleThreaded.GrowOracle} {Host Result : Type
     (ready : HostReady Host) (dispatch reference : Call (core3 grow) → P (core3 grow) Host (Ret (core3 grow)))
     (left right : Config (core3 grow) Host) (check canon : Cursor (E := core3 grow) Host)
     (checkNext canonNext : Result → P (core3 grow) Host (Ret (core3 grow))) (trackOccurrences : Bool := false) : Prop :=
-  ∃ (store : CStore (core3 grow)) (result : Except TrapReason Result) (labels : List (Label (core3 grow) Host)),
+  ∃ (store : StorePair (core3 grow)) (result : Except TrapReason Result) (labels : List (Label (core3 grow) Host)),
     LocalLeafLabels result labels ∧
     CoreGrowthSteps profile ready dispatch left labels
-      (localLeafEnd left left.host store check.thread check.frames check.rest checkNext result) ∧
+      (localLeafEnd left left.host store.1 store.2 check.thread check.frames check.rest checkNext result) ∧
     CoreGrowthSteps profile ready reference right labels
-      (localLeafEnd right right.host store canon.thread canon.frames canon.rest canonNext result) ∧
+      (localLeafEnd right right.host store.1 store.2 canon.thread canon.frames canon.rest canonNext result) ∧
     let active := ∀ value, result = .ok value → ∀ depth,
       ReturnFrame.Occurrence.Prefix profile ready dispatch left (.active 0 depth) labels
-        (localLeafEnd left left.host store check.thread check.frames check.rest checkNext result) (.active 0 depth) ∧
+        (localLeafEnd left left.host store.1 store.2 check.thread check.frames check.rest checkNext result) (.active 0 depth) ∧
       ReturnFrame.Occurrence.Prefix profile ready reference right (.active 0 depth) labels
-        (localLeafEnd right right.host store canon.thread canon.frames canon.rest canonNext result) (.active 0 depth)
+        (localLeafEnd right right.host store.1 store.2 canon.thread canon.frames canon.rest canonNext result) (.active 0 depth)
     if trackOccurrences then active ∧
       PairedLeafSteps profile ready dispatch reference left right labels
-        (localLeafEnd left left.host store check.thread check.frames check.rest checkNext result)
-        (localLeafEnd right right.host store canon.thread canon.frames canon.rest canonNext result) ∧ ∀ mark,
+        (localLeafEnd left left.host store.1 store.2 check.thread check.frames check.rest checkNext result)
+        (localLeafEnd right right.host store.1 store.2 canon.thread canon.frames canon.rest canonNext result) ∧ ∀ mark,
       ReturnFrame.Occurrence.Trail profile ready dispatch left mark labels
-        (localLeafEnd left left.host store check.thread check.frames check.rest checkNext result) (localOccurrenceEnd result mark) ∧
+        (localLeafEnd left left.host store.1 store.2 check.thread check.frames check.rest checkNext result) (localOccurrenceEnd result mark) ∧
       ReturnFrame.Occurrence.Trail profile ready reference right mark labels
-        (localLeafEnd right right.host store canon.thread canon.frames canon.rest canonNext result) (localOccurrenceEnd result mark)
+        (localLeafEnd right right.host store.1 store.2 canon.thread canon.frames canon.rest canonNext result) (localOccurrenceEnd result mark)
     else active
 
 abbrev StringLocalCut {grow : SingleThreaded.GrowOracle} {Host Result : Type} (profile : ProfileKind)
@@ -289,7 +295,7 @@ def MemoryReaches {E : CoreEngine} {Host : Type} (profile : ProfileKind) (ready 
   Reaches profile ready dispatch left right checkCursor canonCursor checkNext canonNext ∨
     ∃ reason count reached, placementVerdict = .error reason ∧
       Steps profile ready dispatch left (List.replicate count .tau ++ [.trap reason]) reached ∧
-      reached.ctl = [] ∧ reached.store = StepDefs.lockdownSt left.store
+      reached.ctl = [] ∧ storePair reached = (StepDefs.lockdownSt left.store, left.core)
 
 /-- Focus at a local operation, or at the reply to a saved Core caller. No
 direct or Core callout is about to install a program, no host query is run,
@@ -298,16 +304,18 @@ def LocalFocus {E : CoreEngine} {Host : Type} (cfg : Config E Host) : Prop :=
   match cfg.ctl with
   | ⟨_, .prog (.op operation _), _⟩ :: _ =>
     match operation with
-    | .get | .modify _ | .currentThread | .trap _ | .choose _ => True
+    | .get | .readCore | .modify _ | .memWrite .. | .currentThread | .trap _ | .choose _ => True
     | _ => False
   | ⟨_, .prog (.pure _), .core .. :: _⟩ :: _ => True
   | _ => False
 
 /-- Local programs can replay the response at an actual choice. Their store
 writes must preserve the invariant supplied by the current visitor. -/
-def LocalProgramOp {E : CoreEngine} {Host : Type} (keep : CStore E → Prop) : Op E Host → Prop
+def LocalProgramOp {E : CoreEngine} {Host : Type} (keep : StorePair E → Prop) : Op E Host → Prop
   | .choose _ => True
-  | .modify update => ∀ store, keep store → keep (update store)
+  | .modify update => ∀ store, keep store → keep (update store.1, store.2)
+  | .memWrite memory address bytes => ∀ store, keep store →
+      keep (store.1, (E.memWrite? store.2 memory address bytes).getD store.2)
   | other => LocalStoreOp other
 
 /-- Actual scheduler steps confined to local foci. The endpoint can be an
@@ -324,7 +332,7 @@ locations. The proof is about this edge, not just its enclosing segment. -/
 structure SilentLocalStep {E : CoreEngine} {Host : Type} (profile : ProfileKind) (ready : HostReady Host)
     (dispatch : Call E → P E Host (Ret E)) (before after : Config E Host) : Prop where
   tracks : ∀ place, ReturnFrame.Occurrence.Prefix profile ready dispatch before place [.tau] after place
-  store : before.store = after.store
+  store : storePair before = storePair after
   host : after.host = before.host
 
 inductive SilentLocalPath {E : CoreEngine} {Host : Type} (profile : ProfileKind) (ready : HostReady Host)
@@ -340,7 +348,7 @@ have the same actual label and edit, and leave each host unchanged. -/
 inductive PairedLocalPath {E : CoreEngine} {Host : Type} (profile : ProfileKind) (ready : HostReady Host)
     (dispatch reference : Call E → P E Host (Ret E)) :
     Config E Host → Config E Host → List (Label E Host) → List (Label E Host) → Config E Host → Config E Host → Prop where
-  | done {left right} (store : left.store = right.store) :
+  | done {left right} (store : storePair left = storePair right) :
       PairedLocalPath profile ready dispatch reference left right [] [] left right
   | checkedRead {left middle right checked canonical after peer}
       (read : SilentLocalStep profile ready dispatch left middle)
@@ -351,7 +359,7 @@ inductive PairedLocalPath {E : CoreEngine} {Host : Type} (profile : ProfileKind)
       (tail : PairedLocalPath profile ready dispatch reference left middle checked canonical after peer) :
       PairedLocalPath profile ready dispatch reference left right checked (.tau :: canonical) after peer
   | step {left right middle peer after reached label checked canonical}
-      (store : left.store = right.store)
+      (store : storePair left = storePair right)
       (lhs : Step profile ready dispatch left label middle) (rhs : Step profile ready reference right label peer)
       (leftHost : middle.host = left.host) (rightHost : peer.host = right.host)
       (edit : ReturnFrame.Occurrence.transitionEdit right label = ReturnFrame.Occurrence.transitionEdit left label)
@@ -361,12 +369,12 @@ inductive PairedLocalPath {E : CoreEngine} {Host : Type} (profile : ProfileKind)
 /-- A local comparison with exact reached configurations. Unlike the
 handle-only cut, it permits synchronized observations such as NaN choices. -/
 def LocalCutKeepingBetween {E : CoreEngine} {Host Result : Type} (profile : ProfileKind) (ready : HostReady Host)
-    (dispatch reference : Call E → P E Host (Ret E)) (keep : CStore E → Prop) (left right : Config E Host)
+    (dispatch reference : Call E → P E Host (Ret E)) (keep : StorePair E → Prop) (left right : Config E Host)
     (check canon : Cursor (E := E) Host) (checkNext canonNext : Result → P E Host (Ret E))
     (trackOccurrences : Bool := false) : Prop :=
-  ∃ (store : CStore E) (result : Except TrapReason Result) (checked canonical : List (Label E Host)),
-    let lhs := localLeafEnd left left.host store check.thread check.frames check.rest checkNext result
-    let rhs := localLeafEnd right right.host store canon.thread canon.frames canon.rest canonNext result
+  ∃ (store : StorePair E) (result : Except TrapReason Result) (checked canonical : List (Label E Host)),
+    let lhs := localLeafEnd left left.host store.1 store.2 check.thread check.frames check.rest checkNext result
+    let rhs := localLeafEnd right right.host store.1 store.2 canon.thread canon.frames canon.rest canonNext result
     Steps profile ready dispatch left checked lhs ∧ LocalSteps profile ready reference right canonical rhs ∧
     visible checked = visible canonical ∧
     let outcome := match result with
@@ -379,14 +387,14 @@ def LocalCutKeepingBetween {E : CoreEngine} {Host Result : Type} (profile : Prof
     else outcome
 
 abbrev LocalCutKeeping {E : CoreEngine} {Host Result : Type} (profile : ProfileKind) (ready : HostReady Host)
-    (dispatch : Call E → P E Host (Ret E)) (keep : CStore E → Prop) (left right : Config E Host)
+    (dispatch : Call E → P E Host (Ret E)) (keep : StorePair E → Prop) (left right : Config E Host)
     (check canon : Cursor (E := E) Host) (checkNext canonNext : Result → P E Host (Ret E)) : Prop :=
   LocalCutKeepingBetween profile ready dispatch dispatch keep left right check canon checkNext canonNext
 
 def CompareLocalKeepingBetween {E : CoreEngine} {Host Result : Type} (profile : ProfileKind) (ready : HostReady Host)
-    (dispatch reference : Call E → P E Host (Ret E)) (keep : CStore E → Prop) (left right : Config E Host)
+    (dispatch reference : Call E → P E Host (Ret E)) (keep : StorePair E → Prop) (left right : Config E Host)
     (checked : P E Host (Except RecordLower.Issue Result)) (canonical : P E Host Result) (trackOccurrences : Bool := false) : Prop :=
-  left.store = right.store →
+  storePair left = storePair right →
     ∀ (check canon : Cursor (E := E) Host), check.thread = canon.thread →
       ∀ (checkNext : Except RecordLower.Issue Result → P E Host (Ret E)) (canonNext : Result → P E Host (Ret E)),
         left.ctl = check.control (checked >>= checkNext) → right.ctl = canon.control (canonical >>= canonNext) →
@@ -394,7 +402,7 @@ def CompareLocalKeepingBetween {E : CoreEngine} {Host Result : Type} (profile : 
           (fun value => checkNext (.ok value)) canonNext trackOccurrences
 
 abbrev CompareLocalKeepingAt {E : CoreEngine} {Host Result : Type} (profile : ProfileKind) (ready : HostReady Host)
-    (dispatch : Call E → P E Host (Ret E)) (keep : CStore E → Prop) (left right : Config E Host)
+    (dispatch : Call E → P E Host (Ret E)) (keep : StorePair E → Prop) (left right : Config E Host)
     (checked : P E Host (Except RecordLower.Issue Result)) (canonical : P E Host Result) : Prop :=
   CompareLocalKeepingBetween profile ready dispatch dispatch keep left right checked canonical
 
@@ -444,7 +452,7 @@ def CollectionTailUsing {grow : SingleThreaded.GrowOracle} {sig : Signature}
   ptr = alignTo ptr area.alignment → ptr + entries.length * area.size ≤ bytes →
   Record.prepare left.store left.host.writer (Field.listObjects entries) = .ok () →
   ∀ checked canonical : Config (core3 grow) (HostState sig),
-    checked.store = left.store → canonical.store = right.store →
+    storePair checked = storePair left → storePair canonical = storePair right →
     checked.host = left.host → canonical.host = right.host →
     compare checked canonical
       (checkedCollectionTail destination inst entries area index output ptr (.ok ()))
@@ -464,7 +472,7 @@ def CollectionTailAt {grow : SingleThreaded.GrowOracle} {sig : Signature}
 on a common return. A refusal or trap does not require that invariant. -/
 def CollectionTailKeepingAt {grow : SingleThreaded.GrowOracle} {sig : Signature}
     (profile : ProfileKind) (ready : HostReady (HostState sig))
-    (dispatch : Call (core3 grow) → Session grow sig (Ret (core3 grow))) (keep : CStore (core3 grow) → Prop)
+    (dispatch : Call (core3 grow) → Session grow sig (Ret (core3 grow))) (keep : StorePair (core3 grow) → Prop)
     (destination : RecordDestination) (inst : InstId) (entries : List Field) (area : Layout)
     (output : Lower.Output) (index ptr bytes : Nat) (left right : Config (core3 grow) (HostState sig)) : Prop :=
   CollectionTailUsing destination inst entries area output index ptr bytes left right (CompareKeepingAt profile ready dispatch keep)
@@ -476,13 +484,13 @@ def MemoryChildRule {grow : SingleThreaded.GrowOracle} {sig : Signature}
     (profile : ProfileKind) (ready : HostReady (HostState sig))
     (dispatch : Call (core3 grow) → Session grow sig (Ret (core3 grow)))
     (destination : RecordDestination) (inst : InstId) (item : Field) (type : TypeOf) : Prop :=
-  ∀ (origin : CStore (core3 grow)) (index address bytes : Nat),
-    (core3 grow).memAddrType? origin.core destination.memory = some destination.width →
-    (core3 grow).memSize? origin.core destination.memory = some bytes →
+  ∀ (origin : (core3 grow).Store (CanonHost (core3 grow))) (index address bytes : Nat),
+    (core3 grow).memAddrType? origin destination.memory = some destination.width →
+    (core3 grow).memSize? origin destination.memory = some bytes →
     address % (layout destination.width type).alignment.bytes = 0 →
     address + (layout destination.width type).size ≤ bytes →
-    ∀ left right : Config (core3 grow) (HostState sig), Core3.Grows origin.core right.store.core →
-      CompareKeepingAt profile ready dispatch (fun store => Core3.Grows origin.core store.core) left right
+    ∀ left right : Config (core3 grow) (HostState sig), Core3.Grows origin right.core →
+      CompareKeepingAt profile ready dispatch (fun reached => Core3.Grows origin reached.2) left right
         (Record.Effects.field recordClaims Limits.spec Quirks.none (destination.context inst) destination.width
           item index (.memory address))
         (RecordLower.CanonicalTree.field Limits.spec Quirks.none (destination.context inst) destination.width item (.memory address))

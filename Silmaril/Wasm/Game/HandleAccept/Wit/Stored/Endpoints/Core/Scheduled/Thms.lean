@@ -15,24 +15,26 @@ variable {sig : Signature} {grow : SingleThreaded.GrowOracle}
 /-- Preflight failure records a typed diagnostic, preserving both the reference store
 and the accepted trees and claims. A later export may retry using the same store. -/
 theorem acceptAttempt_preflight_refusal (contract : Contract sig) (memory : Option Nat)
-    (state : HostState sig) (reference : CStore (core3 grow)) (args : List FlatValue)
+    (state : HostState sig) (reference : CStore (core3 grow))
+    (view : CoreEngine.CoreView (core3 grow) (CanonHost (core3 grow))) (args : List FlatValue)
     {issue : Core.Issue}
-    (refused : contract.preflight memory state.writer (nodeCall contract reference args) = .error issue) :
-    acceptAttempt contract memory state reference args =
+    (refused : contract.preflight memory state.writer (nodeCall contract memory view args) = .error issue) :
+    acceptAttempt contract memory state reference view args =
       (reference, { state with refusals := .accept issue :: state.refusals }, [i32Flat 1, i32Flat 0]) := by
   unfold acceptAttempt
   rw [@Core.preflight_refusal sig grow contract memory ⟨reference, state.writer⟩
-    (nodeCall contract reference args) issue refused]
+    (nodeCall contract memory view args) issue refused]
   rfl
 
 /-- A later load trap records an error without rolling back the preceding canonical
 effects and without publishing a partial root. -/
 theorem acceptAttempt_load_refusal (contract : Contract sig) (memory : Option Nat)
-    (state : HostState sig) (reference updated : CStore (core3 grow)) (args : List FlatValue)
+    (state : HostState sig) (reference updated : CStore (core3 grow))
+    (view : CoreEngine.CoreView (core3 grow) (CanonHost (core3 grow))) (args : List FlatValue)
     {issue : Core.Issue}
     (refused : contract.attempt memory (⟨reference, state.writer⟩ : World grow sig)
-      (nodeCall contract reference args) = (⟨updated, state.writer⟩, .error issue)) :
-    acceptAttempt contract memory state reference args =
+      (nodeCall contract memory view args) = (⟨updated, state.writer⟩, .error issue)) :
+    acceptAttempt contract memory state reference view args =
       (updated, { state with refusals := .accept issue :: state.refusals }, [i32Flat 1, i32Flat 0]) := by
   unfold acceptAttempt
   rw [refused]

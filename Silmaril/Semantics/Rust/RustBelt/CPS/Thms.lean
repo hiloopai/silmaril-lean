@@ -1,9 +1,12 @@
 module
 
-public import Silmaril.Semantics.Rust.RustBelt.CPS.Defs
+public import Silmaril.Semantics.Rust.RustBelt.CPS.Operational.Defs
 
 import Silmaril.Proofs.Semantics.Rust.RustBelt.CPS.Binding
 import Silmaril.Proofs.Semantics.Rust.RustBelt.CPS.Contexts
+import Silmaril.Proofs.Semantics.Rust.RustBelt.CPS.HeadStep
+import Silmaril.Proofs.Semantics.Rust.RustBelt.CPS.ContextStep
+import Silmaril.Proofs.Semantics.Rust.RustBelt.CPS.Resolved
 
 public section
 
@@ -65,5 +68,57 @@ theorem fillItem_noValue_injective {left right : ContextItem} {e d : Expr}
 
 @[simp] theorem fillItem_toValue (frame : ContextItem) (e : Expr) : (frame.fill e).toValue = none :=
   Proofs.Semantics.Rust.RustBelt.CPS.fillItem_toValue frame e
+
+/-- This is the closure invariant for all cells, including recursive payloads. -/
+theorem heap_value_closed {heap : Heap} {l : Operational.Location} {cell : Cell}
+    (_lookup : heap l = some cell) : cell.value.toExpr.Closed [] :=
+  cell.value.closed
+
+/-- Any positive allocation can choose a fresh block of a finite heap. -/
+theorem alloc_fresh {heap : Heap} {size : Int} (finite : heap.Finite) (positive : 0 < size) :
+    ∃ l, HeadStep (.alloc (.lit (.int size))) heap (.lit (.loc l)) (heap.initMem l size) [] :=
+  Proofs.Semantics.Rust.RustBelt.CPS.alloc_fresh finite positive
+
+theorem headStep_preserves_finite {e result : Expr} {heap next : Heap} {children : List Expr}
+    (step : HeadStep e heap result next children) (finite : heap.Finite) : next.Finite :=
+  Proofs.Semantics.Rust.RustBelt.CPS.headStep_preserves_finite step finite
+
+theorem headStep_preserves_closed {e result : Expr} {heap next : Heap} {children : List Expr}
+    (step : HeadStep e heap result next children) (closed : e.Closed []) :
+    result.Closed [] ∧ Expr.areClosed [] children = true :=
+  Proofs.Semantics.Rust.RustBelt.CPS.headStep_preserves_closed step closed
+
+theorem headStep_not_value {e result : Expr} {heap next : Heap} {children : List Expr}
+    (step : HeadStep e heap result next children) : e.toValue = none :=
+  Proofs.Semantics.Rust.RustBelt.CPS.headStep_not_value step
+
+/-- The artifact's `head_ctx_step_val`. A head step at a filled frame requires a value in its hole. -/
+theorem headStep_fillItem_value {frame : ContextItem} {e result : Expr}
+    {heap next : Heap} {children : List Expr}
+    (step : HeadStep (frame.fill e) heap result next children) : e.toValue.isSome = true :=
+  Proofs.Semantics.Rust.RustBelt.CPS.headStep_fillItem_value step
+
+theorem stuck_not_headStep {heap next : Heap} {result : Expr} {children : List Expr} :
+    ¬HeadStep Expr.stuck heap result next children :=
+  Proofs.Semantics.Rust.RustBelt.CPS.stuck_not_headStep
+
+theorem contextStep_preserves {e result : Expr} {heap next : Heap} {children : List Expr}
+    (step : ContextStep e heap result next children) (closed : e.Closed []) (finite : heap.Finite) :
+    result.Closed [] ∧ Expr.areClosed [] children = true ∧ next.Finite :=
+  Proofs.Semantics.Rust.RustBelt.CPS.contextStep_preserves step closed finite
+
+theorem contextStep_fill (outer : Context) {e result : Expr} {heap next : Heap}
+    {children : List Expr} (step : ContextStep e heap result next children) :
+    ContextStep (outer.fill e) heap (outer.fill result) next children :=
+  Proofs.Semantics.Rust.RustBelt.CPS.contextStep_fill outer step
+
+/-- The embeddings preserve and reflect every resolved head step. Reflection gives an
+embedded result, heap and list of fork children for every CPS step on embedded inputs. -/
+theorem resolved_headStep_iff {e : Operational.Expr} {heap : Operational.Heap}
+    {result : Expr} {next : Heap} {children : List Expr} :
+    HeadStep (ofResolved e) (Heap.ofResolved heap) result next children ↔
+      ∃ r h cs, Operational.HeadStep e heap r h cs ∧
+        result = ofResolved r ∧ next = Heap.ofResolved h ∧ children = cs.map ofResolved :=
+  Proofs.Semantics.Rust.RustBelt.CPS.resolved_headStep_iff
 
 end Silmaril.Semantics.Rust.RustBelt.CPS

@@ -43,7 +43,7 @@ theorem answer (r : Ready c)
       resolved.ctl = ⟨cut.owner, .prog (.pure (.flat (lowerArgs c.imports[m.index].2.results a.val))),
         .core cut.thread cut.returnTo :: cut.frames⟩ :: cut.resumers ∧
       Step prof host.hr host.dispatch resolved .tau next ∧
-      next.host = s' ∧ next.store.core = M.store.core ∧
+      next.host = s' ∧ next.core = M.core ∧
       next.ctl = ⟨cut.owner, .core (cut.resume (some a)).2 cut.returnTo, cut.frames⟩ :: cut.resumers :=
   Silmaril.Proofs.Wasm.Component.Reference.SyncImportCut.answer r cut ready a reply
 

@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Languages.Rust.Grammar.FnTypeParams
+public import Silmaril.Languages.Rust.Syntax.AssociatedFunction.Defs
 import Silmaril.Languages.Rust.Grammar.Parser
 
 /-!
@@ -60,6 +61,26 @@ unconsumed. The trees and `eofByte` follow the `TokenStream` source contract. -/
 def parseFnPrefix (eofByte : Nat) (trees : List TokenTree) :
     Except Diagnostic (FnItem × List TokenTree) :=
   Parser.functionPrefix eofByte trees
+
+/-- Parse one nongeneric associated function starting at `fn`, leaving its
+following siblings unconsumed. Use the start of the containing closing brace
+as `eofByte`. Set `allowDeclaration` for trait signatures ending in `;`. -/
+def parseAssociatedFnPrefix (eofByte : Nat) (allowDeclaration : Bool)
+    (trees : List TokenTree) : Except Diagnostic (AssociatedFn × List TokenTree) :=
+  Parser.associatedFunctionPrefix eofByte allowDeclaration trees
+
+/-- Parse one identifier with the same rules as function names. Leave the
+following sibling trees unconsumed. -/
+def parseIdentPrefix (eofByte : Nat) (trees : List TokenTree) :
+    Except Diagnostic (Ident × List TokenTree) :=
+  Parser.identPrefix eofByte trees
+
+/-- Parse one type in the same fragment as function signatures, leaving its
+following sibling trees unconsumed. Use the original EOF byte at file level or
+the closing delimiter's start byte inside a group. -/
+def parseTyPrefix (eofByte : Nat) (trees : List TokenTree) :
+    Except Diagnostic (Ty × List TokenTree) :=
+  Parser.typePrefix eofByte trees
 
 /-- Parse a complete file from explicit trees and an original-source EOF byte offset.
 The caller supplies the lexical, grouping, and span guarantees of `TokenStream`. -/

@@ -1,0 +1,126 @@
+{
+  "schema": 1,
+  "reference": "reference.json",
+  "scope": "Pure argv framing at a fresh request boundary for an ordinary authenticated client. Upstream samples observe RESP2 replies to ECHO and PING.",
+  "profile": {
+    "inline_prefix_max_octets": 65536,
+    "inline_raw_octets": "01-7f before the first 0a",
+    "multibulk": "Existing Resp.Frame profile for positive arrays of non-null bulk strings",
+    "coverage_limits": [
+      "Raw NUL, high-bit inline octets, and lines above the inline prefix cap",
+      "Multibulk no-command frames and noncanonical delimiters",
+      "Receive state, authentication gates, query-buffer limits, replication effects, statistics, socket timing and errors"
+    ]
+  },
+  "sources": {
+    "inline_frame": "src/networking.c#L3243-L3350",
+    "inline_split": "src/sds.c#L1016-L1171",
+    "prefix_limit": "src/server.h#L210",
+    "fresh_dispatch": "src/networking.c#L3875-L3975",
+    "upstream_regressions": "tests/unit/protocol.tcl#L1-L121"
+  },
+  "lean": {
+    "namespace": "Silmaril.Servers.Redis.Wire",
+    "checks": "Silmaril.Servers.Redis.Wire.Checks",
+    "inline_success": "Inline.readFrame_iff",
+    "inline_incomplete": "Inline.readFrame_incomplete_iff",
+    "inline_invalid": "Inline.readFrame_invalid_iff",
+    "dispatch_success": "readFrame_iff",
+    "suffix": "readFrame_append"
+  },
+  "forms": {
+    "bare_lf": [
+      "bare_lf"
+    ],
+    "crlf_and_tabs": [
+      "quoted_tail",
+      "empty_and_no_command"
+    ],
+    "single_quote_and_literal_backslashes": [
+      "quoted_tail",
+      "single_literal"
+    ],
+    "double_quote_hex_named_and_fallback_escapes": [
+      "double_escapes"
+    ],
+    "position_sensitive_whitespace": [
+      "whitespace"
+    ],
+    "empty_argv_and_empty_argument": [
+      "empty_and_no_command"
+    ],
+    "unterminated_line": [
+      "split_receive"
+    ],
+    "unbalanced_or_bad_quote_suffix": [
+      "quote_suffix_error"
+    ],
+    "inline_and_multibulk_pipeline": [
+      "mixed_pipeline"
+    ]
+  },
+  "probe": {
+    "driver": "tests/servers/redis/inline_probe.py",
+    "encoding": "Strings denote octets via Latin-1",
+    "cases": {
+      "bare_lf": [
+        {
+          "send": "ECHO plain\nPING\r\n",
+          "expect": "$5\r\nplain\r\n+PONG\r\n"
+        }
+      ],
+      "quoted_tail": [
+        {
+          "send": "\tECHO\tpre'k\\'y'\r\nPING\n",
+          "expect": "$6\r\nprek'y\r\n+PONG\r\n"
+        }
+      ],
+      "single_literal": [
+        {
+          "send": "ECHO 'a\\nb\\\\c'\nPING\n",
+          "expect": "$7\r\na\\nb\\\\c\r\n+PONG\r\n"
+        }
+      ],
+      "double_escapes": [
+        {
+          "send": "ECHO \"\\x00\\xFf\\n\\r\\t\\b\\a\\q\\\\\\\"\\xZ1\\xA\"\r\nPING\n",
+          "expect": "$15\r\n\u0000\u00ff\n\r\t\b\u0007q\\\"xZ1xA\r\n+PONG\r\n"
+        }
+      ],
+      "whitespace": [
+        {
+          "send": "ECHO \u000b\f'k'\u000b\f\nECHO a\u000b\fb\nPING\n",
+          "expect": "$1\r\nk\r\n$4\r\na\u000b\fb\r\n+PONG\r\n"
+        }
+      ],
+      "empty_and_no_command": [
+        {
+          "send": "\n\r\n \t\u000b\f\r\nECHO ''\r\nPING\n",
+          "expect": "$0\r\n\r\n+PONG\r\n"
+        }
+      ],
+      "split_receive": [
+        {
+          "send": "ECHO \"hi ",
+          "expect": ""
+        },
+        {
+          "send": "there\"\r\nPING\n",
+          "expect": "$8\r\nhi there\r\n+PONG\r\n"
+        }
+      ],
+      "quote_suffix_error": [
+        {
+          "send": "ECHO \"x\"more\n",
+          "expect": "-ERR Protocol error: unbalanced quotes in request\r\n"
+        }
+      ],
+      "mixed_pipeline": [
+        {
+          "send": "PING\n*2\r\n$4\r\nECHO\r\n$1\r\nb\r\nECHO c\n",
+          "expect": "+PONG\r\n$1\r\nb\r\n$1\r\nc\r\n"
+        }
+      ]
+    }
+  }
+}

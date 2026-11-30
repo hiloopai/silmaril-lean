@@ -50,10 +50,84 @@ outside the result. Interpreter fuel bounds the replay, including the
 returning iteration. An exhausted or invalid report lies outside the
 source return relation.
 
+## Complete streams
+
+`runComplete` takes ordinary token calls and an explicit EOF payload and
+argument. It logs each call's original report and appends the events in call
+order. Only an ordinary shift advances to the next call. Overflow, syntax
+error, invalidity and exhaustion stop the stream. Exhaustion retains its
+committed events and its own halt reason. An accept on an ordinary token
+keeps the raw call report and yields an invalid stream summary, matching the
+grammar runner. After all tokens shift, the final call supplies EOF.
+
+`SourceLoop.sequence_iff` gives a bounded source return for each executed
+call whenever all those calls return. The calls of any run are an exact
+prefix of `runPushes` over the complete request list. With source witnesses
+for the full list and acceptance at EOF, `accepted_replay` gives the same
+reports and concatenated events as replaying the full list. Both results
+have pinned-profile instances. [Sequence theorems](../../Silmaril/Formats/Lemon/Runtime/SourceLoop/Sequence/Thms.lean) ·
+[Pinned instances](../../Silmaril/Formats/Sqlite/Grammar/Lemon/Emitted/SourceLoop/Sequence/Thms.lean)
+
+For the syntax hooks and a fitting initial stack,
+`Semantics.runCompleteSyntax_eq_run` identifies the summary with
+`Semantics.run`, including early stops. Its result can be combined with the
+existing grammar acceptance theorem by supplying that theorem's policy and
+runtime agreement premises. [Syntax bridge](../../Silmaril/Formats/Lemon/Semantics/Execution/SourceLoop/Thms.lean) ·
+[Grammar acceptance](../../Silmaril/Formats/Lemon/Semantics/Execution/Thms.lean)
+
+### Source acceptance and syntax trees
+
+`SourceAccepted` keeps the bounded source returns, every replayed call
+report, the accepting EOF report, and the exact concatenated events. The
+accepted summary has an empty stack. `sourceAccepted_iff` relates this
+result to a policy derivation with a bound per call and a source tree whose
+yield is the original token list. The tree and the observations are those
+of the abstract syntax hooks and grammar, with ordinary grammar premises.
+`not_sourceAccepted_of_exhaustion` excludes an exhausted run from the
+acceptance relation.
+
+`sourceAccepted_iff_of_queries` takes the reference `QueryAgreement`
+certificate and a `QueryBridge` to the source table. The bridge
+covers payload-free decisions, productions at policy occurrences, and
+goto and target validity along policy edges. The theorem transports these
+facts into the source table's policy agreement and applies the same
+acceptance proof. This allows a sparse query certificate to supply the
+reference premises. [Acceptance header](../../Silmaril/Formats/Lemon/Semantics/Execution/SourceLoop/Acceptance/Thms.lean)
+
+`Profile.source_stream_accepted_iff` closes the policy and query premises
+for both pinned SQLite profiles. For each supplied positive fixed stack
+capacity and per-call fuel, the decoded source loop accepts a complete
+token list at explicit EOF with the given syntax trace exactly when the
+checked policy has a `Stream` derivation at that capacity and within that
+fuel. The derivation records its maximum decision count across calls and
+a syntax tree whose yield is the original token list. The source witnesses
+keep every call report and the same ordered abstract events. Exhaustion
+remains a separate outcome.
+
+The equivalence describes the checked committed policy at finite bounds.
+Recognition of the unrestricted context-free grammar and native C
+execution are outside its scope. An existential version follows by
+quantifying over positive capacity and fuel and choosing fuel equal to the
+derivation's maximum decision count in the reverse direction. This
+consequence still quantifies over finite-stack derivations and has no
+separate theorem in the public header.
+[Pinned theorem](../../Silmaril/Formats/Sqlite/Grammar/Lemon/Emitted/SourceLoop/Acceptance/Thms.lean) ·
+[Query certificate](sqlite-lemon-emitted-bridge.md)
+
+The fixed-depth native fixture, generated with the pinned template, checks
+that shift and empty-rule overflow destroy the three live entries top first,
+then invoke the overflow hook. It checks the exact recorded event order and
+empty return stack. The corresponding Lean stream replay also checks
+acceptance at EOF, early rejection, both overflows, and exhaustion after a
+committed pending reduction with later calls still scheduled. [Fixture](../../tests/formats/sqlite-lemon/fixtures/lemon-push.y) ·
+[Trace checks](../../tests/formats/sqlite-lemon/LemonPush.lean)
+
 ## Check
 
 ```sh
-lake build --wfail +Silmaril.Formats.Sqlite.Grammar.Lemon.Emitted.SourceLoop.Thms
+lake build --wfail +Silmaril.Formats.Sqlite.Grammar.Lemon.Emitted.SourceLoop.Sequence.Thms \
+  +Silmaril.Formats.Lemon.Semantics.Execution.SourceLoop.Acceptance.Thms \
+  +Silmaril.Formats.Sqlite.Grammar.Lemon.Emitted.SourceLoop.Acceptance.Thms
 ```
 
 The SQLite Lemon target list also includes the theorem for `make check`

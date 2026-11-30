@@ -33,12 +33,13 @@ The three insertion lemmas use the following environment shapes.
 The [regression][regression] exercises contraction, a lifted parallel
 store and load loop, and insertion below one and two binders. The
 [audit][audit] checks the theorem and environment API dependencies
-transitively.
+and the four regression theorems transitively. Its import of the regression
+makes both part of the same Lake target for scoped and full CI.
 
 ```sh
 make check CHECK_TARGETS='+Silmaril.SSA.Isotope.BrookesLetParIter.Divergence.Transport.Thms +Silmaril.Proofs.SSA.Isotope.BrookesLetParIter.Divergence.Transport.Axioms'
 ```
 
 [transport]: ../../Silmaril/SSA/Isotope/BrookesLetParIter/Divergence/Transport/Thms.lean
-[regression]: ../../tests/ssa/BrookesLetParIterLowerTransport.lean
+[regression]: ../../Silmaril/Proofs/SSA/Isotope/BrookesLetParIter/Divergence/Transport/Regression.lean
 [audit]: ../../Silmaril/Proofs/SSA/Isotope/BrookesLetParIter/Divergence/Transport/Axioms.lean

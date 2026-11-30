@@ -38,13 +38,13 @@ def BufferResult.finish {α : Type} (result : BufferResult) (resumed trapped : �
 
 /-- Buffer validation is after event consumption. The size is read in the
 state used by the corresponding canonical bounds check. -/
-inductive BufferBranch (store : CStore (core3 grow)) (memory ptr : Nat) :
+inductive BufferBranch (core : (core3 grow).Store (CanonHost (core3 grow))) (memory ptr : Nat) :
     BufferResult → Trace grow sig → Prop where
-  | unaligned (bad : ptr % 4 ≠ 0) : BufferBranch store memory ptr (.trapped .unalignedPointer) [.trap .unalignedPointer]
-  | outside {size} (aligned : ptr % 4 = 0) (sized : (core3 grow).memSize? store.core memory = some size)
-      (bad : size < ptr + 8) : BufferBranch store memory ptr (.trapped .outOfBounds) [.tau, .trap .outOfBounds]
-  | inside {size} (aligned : ptr % 4 = 0) (sized : (core3 grow).memSize? store.core memory = some size)
-      (fits : ptr + 8 ≤ size) : BufferBranch store memory ptr .replied (List.replicate 6 .tau)
+  | unaligned (bad : ptr % 4 ≠ 0) : BufferBranch core memory ptr (.trapped .unalignedPointer) [.trap .unalignedPointer]
+  | outside {size} (aligned : ptr % 4 = 0) (sized : (core3 grow).memSize? core memory = some size)
+      (bad : size < ptr + 8) : BufferBranch core memory ptr (.trapped .outOfBounds) [.tau, .trap .outOfBounds]
+  | inside {size} (aligned : ptr % 4 = 0) (sized : (core3 grow).memSize? core memory = some size)
+      (fits : ptr + 8 ≤ size) : BufferBranch core memory ptr .replied (List.replicate 6 .tau)
 
 /-- The reference side stops at a real prefix on a checked refusal. Only
 the trap case requires both traces to end with an actual canonical trap. -/
@@ -65,7 +65,7 @@ def GiveCutDispatch (profile : ProfileKind) (ready : HostReady (HostState sig)) 
     (callees : List (Callee sig)) {route : GiveEffectRoute} (site : PayloadRoot.Site grow sig route) : Prop :=
   ∀ {checkLabels canonLabels reached reference check phase},
     GiveStop site check phase canonLabels reached reference →
-    reached.store = reference.store → PayloadPrefix.visible checkLabels = PayloadPrefix.visible canonLabels →
+    PayloadPrefix.storePair reached = PayloadPrefix.storePair reference → PayloadPrefix.visible checkLabels = PayloadPrefix.visible canonLabels →
     Steps profile ready (Dispatch.coreOnly ready bindings) site.checked checkLabels reached →
     Steps profile ready (Dispatch.coreOnly ready bindings) (site.reference site.referenceReply) canonLabels reference →
     Dispatch.Compatible profile ready bindings callees site.checked checkLabels reached ∧
@@ -93,16 +93,16 @@ def refusedBodyReply {route : GiveEffectRoute} (site : PayloadRoot.Site grow sig
   let reply := route.reply site.destination site.start.host.nextTicket (.error issue)
   { reached with
     host := reached.host.record reply.1
-    ctl := ⟨check.thread, .core ((core3 grow).resume reached.store.core site.core (.values reply.2)) site.resume,
+    ctl := ⟨check.thread, .core ((core3 grow).resume reached.core site.core (.values reply.2)) site.resume,
       segments⟩ :: check.rest }
 
 def pollReply {start : State grow sig} {target : SubtaskId} (poll : ParkedPoll start target profile)
     (index : Nat) : State grow sig :=
   let ptr := flatNat poll.out
-  let written := writeMemSt poll.memory (ptr + 4) (u32Bytes SubtaskState.returned.toNat)
-    (writeMemSt poll.memory ptr (u32Bytes index) poll.delivered)
-  { start with store := written, ctl := ⟨some poll.thread,
-      .core ((core3 grow).resume written.core poll.core (.values [i32Flat EventCode.subtask.toNat])) poll.next,
+  let written := writeCoreBytes poll.memory (ptr + 4) (u32Bytes SubtaskState.returned.toNat)
+    (writeCoreBytes poll.memory ptr (u32Bytes index) start.core)
+  { start with store := poll.delivered, core := written, ctl := ⟨some poll.thread,
+      .core ((core3 grow).resume written poll.core (.values [i32Flat EventCode.subtask.toNat])) poll.next,
       poll.segments⟩ :: poll.rest }
 
 def pollLabels {start : State grow sig} {target : SubtaskId} (poll : ParkedPoll start target profile) : Trace grow sig :=
@@ -321,7 +321,7 @@ def DirectArgument.address (arg : DirectArgument) (width : AddrType) (ptr : Nat)
 /-- The last store before the continuation or canonical lockdown. Each
 successful field has one width read, one write check and one write effect. -/
 structure ScalarTupleEffect (grow : SingleThreaded.GrowOracle) where
-  store : CStore (core3 grow)
+  core : (core3 grow).Store (CanonHost (core3 grow))
   ticks : Nat
   trap : Option TrapReason
 
@@ -332,33 +332,32 @@ def ScalarTupleEffect.finish (effect : ScalarTupleEffect grow) (state : State gr
     (thread : Option ThreadId) (segments : List (Seg (core3 grow) (HostState sig)))
     (rest : List (Activation (core3 grow) (HostState sig))) (tail : Session grow sig (Ret (core3 grow))) : State grow sig :=
   match effect.trap with
-  | none => { state with store := effect.store, ctl := ⟨thread, .prog tail, segments⟩ :: rest }
-  | some _ => StepDefs.trapCfg { state with store := effect.store }
+  | none => { state with core := effect.core, ctl := ⟨thread, .prog tail, segments⟩ :: rest }
+  | some _ => StepDefs.trapCfg { state with core := effect.core }
 
 /-- Compute effects in ABI field order, testing each write against the
 store produced by the preceding fields rather than prevalidating the tuple. -/
 def scalarTupleEffect (context : LiftLowerContext (core3 grow)) (memory : (core3 grow).MemAddr) :
-    List DirectArgument → Nat → CStore (core3 grow) → ScalarTupleEffect grow
-  | [], _, store => ⟨store, 0, none⟩
-  | arg :: args, pointer, store =>
-    let width := ptrTypeIn store context
+    List DirectArgument → Nat → (core3 grow).Store (CanonHost (core3 grow)) → ScalarTupleEffect grow
+  | [], _, core => ⟨core, 0, none⟩
+  | arg :: args, pointer, core =>
+    let width := ptrTypeIn ((core3 grow).view core) context
     let address := arg.address width pointer
-    match (core3 grow).memWrite? store.core memory address arg.bytes with
-    | none => ⟨store, 2, some .outOfBounds⟩
-    | some _ =>
-      let next := scalarTupleEffect context memory args (address + (ABI.layout width arg.type).size)
-        (writeMemSt memory address arg.bytes store)
+    match (core3 grow).memWrite? core memory address arg.bytes with
+    | none => ⟨core, 2, some .outOfBounds⟩
+    | some written =>
+      let next := scalarTupleEffect context memory args (address + (ABI.layout width arg.type).size) written
       { next with ticks := 3 + next.ticks }
 
 /-- The reached bytes and decoded values at each canonical tuple-field offset. -/
-inductive ScalarSpill (store : CStore (core3 grow)) (memory : (core3 grow).MemAddr) (width : AddrType) :
+inductive ScalarSpill (core : (core3 grow).Store (CanonHost (core3 grow))) (memory : (core3 grow).MemAddr) (width : AddrType) :
     List DirectArgument → Nat → Prop where
-  | nil (ptr : Nat) : ScalarSpill store memory width [] ptr
+  | nil (ptr : Nat) : ScalarSpill core memory width [] ptr
   | cons {arg args ptr} (bytes : ByteArray)
-      (read : (core3 grow).memRead? store.core memory (arg.address width ptr) arg.byteCount = some bytes)
+      (read : (core3 grow).memRead? core memory (arg.address width ptr) arg.byteCount = some bytes)
       (decoded : arg.decode bytes = arg.value)
-      (rest : ScalarSpill store memory width args (arg.address width ptr + (ABI.layout width arg.type).size)) :
-      ScalarSpill store memory width (arg :: args) ptr
+      (rest : ScalarSpill core memory width args (arg.address width ptr + (ABI.layout width arg.type).size)) :
+      ScalarSpill core memory width (arg :: args) ptr
 
 /-- The exact host request reached in a guest activation, with the Core
 continuation that the machine will park beneath the callout. -/
@@ -371,7 +370,7 @@ structure CoreCallSite (start : State grow sig) where
   target : CanonHost (core3 grow)
   args : List FlatValue
   focused : start.ctl = ⟨thread, .core core next, segments⟩ :: rest
-  calling : (core3 grow).status start.store.core core = .callout target args
+  calling : (core3 grow).status start.core core = .callout target args
 
 def CoreCallSite.reached {start : State grow sig} (site : CoreCallSite start)
     (ready : HostReady (HostState sig)) (impl : HostImpl (core3 grow) (HostState sig)) : State grow sig :=
@@ -467,7 +466,7 @@ def LowerReturn.pending (returned : LowerReturn request reached) (record : Subta
 
 def LowerReturn.pendingReply (returned : LowerReturn request reached) (record : Subtask) (index : Nat) : State grow sig :=
   { returned.pending record index with ctl :=
-    ⟨site.thread, .core ((core3 grow).resume (returned.indexedStore index).core site.core
+    ⟨site.thread, .core ((core3 grow).resume reached.core site.core
       (.values (LowerReturn.pendingValues record index))) site.next, site.segments⟩ :: site.rest }
 
 def LowerReturn.tableFull (returned : LowerReturn request reached) : State grow sig :=
@@ -545,7 +544,7 @@ def LowerStartAt.types (handoff : LowerStartAt site) : List Stored.TypeOf := han
 
 def LowerStartAt.cursor (handoff : LowerStartAt site) : FlatCursor := ⟨handoff.flat, handoff.pos⟩
 
-def LowerStartAt.readWidth (handoff : LowerStartAt site) : AddrType := ptrTypeIn handoff.reading.store handoff.context
+def LowerStartAt.readWidth (handoff : LowerStartAt site) : AddrType := ptrTypeIn ((core3 grow).view handoff.reading.core) handoff.context
 
 def LowerStartAt.finishRead (_handoff : LowerStartAt site) (result : List Value.Val × FlatCursor) :
     Session grow sig (Ret (core3 grow)) := do
@@ -611,7 +610,7 @@ def CalleeArguments.context (args : CalleeArguments returned) : LiftLowerContext
   { opts := args.record.opts, inst := args.record.inst, scope := .task args.task }
 
 def CalleeArguments.width (args : CalleeArguments returned) : AddrType :=
-  ptrTypeIn returned.resumed.store args.context
+  ptrTypeIn ((core3 grow).view returned.resumed.core) args.context
 
 def CalleeArguments.types (args : CalleeArguments returned) := paramTypes args.record.ft
 
@@ -640,7 +639,7 @@ def CalleeArguments.place (args : CalleeArguments returned) (pointer : Nat) : Se
 /-- The live plan width is read by the string itself; it need not be
 identified with the earlier flat ABI width or the spill field offset. -/
 def argumentStringBody (context : LiftLowerContext (core3 grow)) (flatWidth : AddrType)
-    (output : Stored.Lower.Output) (value : Value.StrVal) (current : CStore (core3 grow)) :
+    (output : Stored.Lower.Output) (value : Value.StrVal) (current : CoreEngine.CoreView (core3 grow) (CanonHost (core3 grow))) :
     Session grow sig output.Result :=
   let plan := storePlanFor .none context.opts.encoding (ptrTypeIn current context) value
   runStoreSteps context 0 plan.steps >>= PayloadPrefix.stringPlanTail context flatWidth output plan
@@ -654,7 +653,7 @@ def directStringTail (context : LiftLowerContext (core3 grow)) (width : AddrType
 the remaining fields, even if allocating the field changes the reached store. -/
 def spilledStringBody (context : LiftLowerContext (core3 grow)) (width : AddrType) (value : Value.StrVal)
     (values : List Value.Val) (types : List Stored.TypeOf) (pointer : Nat) (enter : Session grow sig (Ret (core3 grow)))
-    (current : CStore (core3 grow)) : Session grow sig (Ret (core3 grow)) :=
+    (current : CoreEngine.CoreView (core3 grow) (CanonHost (core3 grow))) : Session grow sig (Ret (core3 grow)) :=
   let layout := ABI.layout width (.prim .string : Stored.TypeOf)
   let address := ABI.alignTo pointer layout.alignment
   argumentStringBody context width (.memory address) value current >>= fun _ =>
@@ -724,8 +723,8 @@ def CalleeSpillReturn.scalarFinished {args : CalleeArguments returned} {state : 
     (args.enter [ptrFlat args.width result.pointer])
 
 def CalleeSpillReturn.enteredStackful {args : CalleeArguments returned} {state : State grow sig}
-    (result : CalleeSpillReturn args state) (store : CStore (core3 grow)) : State grow sig :=
-  { state with store, ctl :=
+    (result : CalleeSpillReturn args state) (core : (core3 grow).Store (CanonHost (core3 grow))) : State grow sig :=
+  { state with core, ctl :=
       ⟨some site.thread, .core ((core3 grow).invoke args.callee [ptrFlat args.width result.pointer])
         (fun _ => Task.exitImplicitThread args.task >>= fun _ => pure .unit), result.segments⟩ :: result.rest }
 
@@ -760,7 +759,7 @@ structure StackfulReturn (reached : State grow sig) where
   segments : List (Seg (core3 grow) (HostState sig))
   rest : List (Activation (core3 grow) (HostState sig))
   focused : reached.ctl = ⟨some thread, .core core (stackfulTail taskId), segments⟩ :: rest
-  returned : (core3 grow).status reached.store.core core = .returned (.values values)
+  returned : (core3 grow).status reached.core core = .returned (.values values)
 
 /-- Registration witnessed in the store at Core return, not the store at admission. -/
 structure StackfulExit {reached : State grow sig} (site : StackfulReturn reached) where
@@ -919,7 +918,7 @@ inductive Transition (profile : ProfileKind) (ready : HostReady (HostState sig))
       (found : handoff.flat[handoff.pos]? = some pointer)
       (aligned : flatNat pointer = ABI.alignTo (flatNat pointer) (handoff.spillLayout handoff.readWidth).alignment)
       (selected : handoff.context.opts.memory = some memory)
-      (sized : (core3 grow).memSize? handoff.selectedRead.store.core memory = some size)
+      (sized : (core3 grow).memSize? handoff.selectedRead.core memory = some size)
       (fits : flatNat pointer + (handoff.spillLayout handoff.readWidth).size ≤ size) :
       Transition profile ready impl handoff.selectedRead (.lowerSpill site.caller) [.tau] (handoff.spillBody pointer)
   | lowerSpillRangeTrap {start} {site : OnStartSite start} (handoff : LowerStartAt site)
@@ -928,7 +927,7 @@ inductive Transition (profile : ProfileKind) (ready : HostReady (HostState sig))
       (found : handoff.flat[handoff.pos]? = some pointer)
       (aligned : flatNat pointer = ABI.alignTo (flatNat pointer) (handoff.spillLayout handoff.readWidth).alignment)
       (selected : handoff.context.opts.memory = some memory)
-      (sized : (core3 grow).memSize? handoff.selectedRead.store.core memory = some size)
+      (sized : (core3 grow).memSize? handoff.selectedRead.core memory = some size)
       (outside : size < flatNat pointer + (handoff.spillLayout handoff.readWidth).size) :
       Transition profile ready impl handoff.selectedRead (.lowerSpillTrap site.caller .outOfBounds)
         [.tau, .trap .outOfBounds] (StepDefs.trapCfg handoff.selectedRead)
@@ -936,7 +935,7 @@ inductive Transition (profile : ProfileKind) (ready : HostReady (HostState sig))
       {pointer : FlatValue} {memory : (core3 grow).MemAddr} {args : List DirectArgument}
       (schema : handoff.types = args.map DirectArgument.type)
       (selected : handoff.context.opts.memory = some memory)
-      (fields : ScalarSpill handoff.selectedRead.store memory handoff.readWidth args (flatNat pointer)) :
+      (fields : ScalarSpill handoff.selectedRead.core memory handoff.readWidth args (flatNat pointer)) :
       Transition profile ready impl (handoff.spillBody pointer) (.lowerLoadScalars site.caller)
         (List.replicate args.length .tau) (handoff.spillLoaded (args.map DirectArgument.value))
   | lowerArgsReturn {start reached} {site : OnStartSite start} {handoff : LowerStartAt site}
@@ -965,14 +964,14 @@ inductive Transition (profile : ProfileKind) (ready : HostReady (HostState sig))
   | calleePlaced {start reached state} {site : OnStartSite start} {handoff : LowerStartAt site}
       {returned : LowerArgumentReturn handoff reached} {args : CalleeArguments returned} (result : CalleeSpillReturn args state)
       {memory size} (aligned : result.pointer = ABI.alignTo result.pointer args.layout.alignment)
-      (selected : args.context.opts.memory = some memory) (sized : (core3 grow).memSize? state.store.core memory = some size)
+      (selected : args.context.opts.memory = some memory) (sized : (core3 grow).memSize? state.core memory = some size)
       (fits : result.pointer + args.layout.size ≤ size) :
       Transition profile ready impl state (.calleeSpillPlacement site.thread none) [.tau, .tau]
         result.writing
   | calleeOutside {start reached state} {site : OnStartSite start} {handoff : LowerStartAt site}
       {returned : LowerArgumentReturn handoff reached} {args : CalleeArguments returned} (result : CalleeSpillReturn args state)
       {memory size} (aligned : result.pointer = ABI.alignTo result.pointer args.layout.alignment)
-      (selected : args.context.opts.memory = some memory) (sized : (core3 grow).memSize? state.store.core memory = some size)
+      (selected : args.context.opts.memory = some memory) (sized : (core3 grow).memSize? state.core memory = some size)
       (outside : size < result.pointer + args.layout.size) :
       Transition profile ready impl state (.calleeSpillPlacement site.thread (some .outOfBounds))
         [.tau, .tau, .trap .outOfBounds] (StepDefs.trapCfg state)
@@ -981,9 +980,9 @@ inductive Transition (profile : ProfileKind) (ready : HostReady (HostState sig))
       {memory} (scalars : List DirectArgument) (schema : args.types = scalars.map DirectArgument.type)
       (values : returned.values = scalars.map DirectArgument.value) (selected : args.context.opts.memory = some memory) :
       Transition profile ready impl result.writing
-        (.calleeSpillScalars site.thread (scalarTupleEffect args.context memory scalars result.pointer state.store).trap)
-        (scalarTupleEffect args.context memory scalars result.pointer state.store).labels
-        (result.scalarFinished (scalarTupleEffect args.context memory scalars result.pointer state.store))
+        (.calleeSpillScalars site.thread (scalarTupleEffect args.context memory scalars result.pointer state.core).trap)
+        (scalarTupleEffect args.context memory scalars result.pointer state.core).labels
+        (result.scalarFinished (scalarTupleEffect args.context memory scalars result.pointer state.core))
   | calleeStackfulCore {start reached state} {site : OnStartSite start} {handoff : LowerStartAt site}
       {returned : LowerArgumentReturn handoff reached} (args : CalleeArguments returned) {flat segments rest}
       (focused : state.ctl = ⟨some site.thread, .prog (args.enter flat), segments⟩ :: rest)
@@ -992,8 +991,8 @@ inductive Transition (profile : ProfileKind) (ready : HostReady (HostState sig))
         { state with ctl :=
             ⟨some site.thread, .core ((core3 grow).invoke args.callee flat) (stackfulTail args.task), segments⟩ :: rest }
   | lowerDirectCore {start reached} {site : OnStartSite start} {callee flat next read}
-      (focused : reached.ctl = ⟨some site.thread, .prog (.op .get read), site.segments⟩ :: site.rest)
-      (selected : read reached.store = .op (.callCore callee flat) next) :
+      (focused : reached.ctl = ⟨some site.thread, .prog (.op .readCore read), site.segments⟩ :: site.rest)
+      (selected : read ((core3 grow).view reached.core) = .op (.callCore callee flat) next) :
       Transition profile ready impl reached (.coreEnter site.thread) [.tau, .tau] (site.entered reached callee flat next)
   | lowerEmptyArgs {site : LiftSite grow sig} (handoff : LowerStart site) (empty : handoff.fnType.params = []) :
       Transition profile ready impl handoff.reading (.lowerEmptyArgs site.registeredTask.caller) [.tau, .tau, .tau]
@@ -1043,7 +1042,7 @@ inductive Transition (profile : ProfileKind) (ready : HostReady (HostState sig))
   | coreReply {start thread core next segments rest values}
       (focused : start.ctl = ⟨thread, .prog (.pure (.flat values)), .core core next :: segments⟩ :: rest) :
       Transition profile ready impl start (.coreReply values) [.tau]
-        { start with ctl := ⟨thread, .core ((core3 grow).resume start.store.core core (.values values)) next, segments⟩ :: rest }
+        { start with ctl := ⟨thread, .core ((core3 grow).resume start.core core (.values values)) next, segments⟩ :: rest }
   | tick {start thread} (tick : SelectedTick thread start ready profile) :
       Transition profile ready impl start (.tick thread) tick.selectionLabels tick.atResume
   | k1Resume {atWait start thread task} {wait : K1Wait atWait thread task}
@@ -1058,22 +1057,22 @@ inductive Transition (profile : ProfileKind) (ready : HostReady (HostState sig))
       Transition profile ready impl resume.admitted (.k1Start task) handoff.labels handoff.onStart
   | coreInternal {start thread core next segments rest coreStore advanced}
       (focused : start.ctl = ⟨thread, .core core next, segments⟩ :: rest)
-      (running : (core3 grow).status start.store.core core = .running ∨ (core3 grow).status start.store.core core = .stuck)
-      (step : (core3 grow).Internal (start.store.core, core) (coreStore, advanced)) :
+      (running : (core3 grow).status start.core core = .running ∨ (core3 grow).status start.core core = .stuck)
+      (step : (core3 grow).Internal (start.core, core) (coreStore, advanced)) :
       Transition profile ready impl start .coreStep [.core]
-        { start with store := { start.store with core := coreStore }, ctl := ⟨thread, .core advanced next, segments⟩ :: rest }
+        { start with core := coreStore, ctl := ⟨thread, .core advanced next, segments⟩ :: rest }
   | coreReturned {start thread core next segments rest values}
       (focused : start.ctl = ⟨thread, .core core next, segments⟩ :: rest)
-      (returned : (core3 grow).status start.store.core core = .returned (.values values)) :
+      (returned : (core3 grow).status start.core core = .returned (.values values)) :
       Transition profile ready impl start .coreReturn [.tau] { start with ctl := ⟨thread, .prog (next values), segments⟩ :: rest }
   | coreTrap {start thread core next segments rest}
       (focused : start.ctl = ⟨thread, .core core next, segments⟩ :: rest)
-      (trapped : (core3 grow).status start.store.core core = .returned .trap) :
+      (trapped : (core3 grow).status start.core core = .returned .trap) :
       Transition profile ready impl start .coreTrap [.trap .coreTrap] (StepDefs.trapCfg start)
   | commit {start target index} (resolve : LinkedResolution start target index) :
       Transition profile ready impl start (.commit target index) (List.replicate 17 .tau) resolve.committed
   | poll {start target index result suffix} (poll : ParkedPoll start target profile)
-      (pending : PendingAt start.store target index) (branch : BufferBranch start.store poll.memory (flatNat poll.out) result suffix) :
+      (pending : PendingAt start.store target index) (branch : BufferBranch start.core poll.memory (flatNat poll.out) result suffix) :
       Transition profile ready impl start (.poll target index result) (pollLabels poll ++ suffix)
         (result.finish (pollReply poll index) { start with store := StepDefs.lockdownSt poll.delivered, ctl := [] })
   | waitBlock {start} (wait : ParkedWait start) (empty : start.store.wsetHasEvent wait.ws = false) :
@@ -1089,7 +1088,7 @@ inductive Transition (profile : ProfileKind) (ready : HostReady (HostState sig))
       (delivery : WaitDelivery wait start profile target)
       (focused : start.ctl = ⟨some wait.thread, .prog wait.takeEvent, .core wait.core wait.next :: wait.segments⟩ :: start.ctl.drop 1)
       (pending : PendingAt start.store target index)
-      (branch : BufferBranch delivery.delivered wait.memory (flatNat wait.out) result suffix) :
+      (branch : BufferBranch start.core wait.memory (flatNat wait.out) result suffix) :
       Transition profile ready impl start (.wait target index result) (delivery.labels ++ suffix)
         (result.finish (delivery.resumed index) { start with store := StepDefs.lockdownSt delivery.delivered, ctl := [] })
   | cancelReturned {start target index} (cancel : ParkedCancel start target)
@@ -1158,7 +1157,7 @@ inductive Transition (profile : ProfileKind) (ready : HostReady (HostState sig))
       Transition profile ready impl start (.closedCallback target) labels finish
   | giveEntry {route bindings labels} (site : PayloadRoot.Site grow sig route) (linked : site.Linked bindings)
       (silent : PayloadPrefix.visible labels = [])
-      (placed : PayloadPrefix.rootPlacement site.destination site.start.store (sig.payload site.tag) route.output = .ok ())
+      (placed : PayloadPrefix.rootPlacement site.destination site.start.core (sig.payload site.tag) route.output = .ok ())
       (prepared : OwnedMemory.Claims.Record.prepare site.start.store site.start.host.writer site.field.objects = .ok ())
       (run : Steps profile ready (specDispatch ready impl) site.start labels site.checked) :
       Transition profile ready impl site.start (.give route .entered) labels site.checked
@@ -1168,7 +1167,7 @@ inductive Transition (profile : ProfileKind) (ready : HostReady (HostState sig))
       Transition profile ready impl site.start (.give route (.refused issue)) (labels ++ [.tau, .tau, .tau]) (site.refusedReply issue)
   | givePlacementTrap {route bindings} (site : PayloadRoot.Site grow sig route) (linked : site.Linked bindings)
       (reason : TrapReason) (count : Nat)
-      (verdict : PayloadPrefix.rootPlacement site.destination site.start.store (sig.payload site.tag) route.output = .error reason)
+      (verdict : PayloadPrefix.rootPlacement site.destination site.start.core (sig.payload site.tag) route.output = .error reason)
       (run : Steps profile ready (specDispatch ready impl) site.start (List.replicate count .tau ++ [.trap reason])
         (StepDefs.trapCfg site.checked)) :
       Transition profile ready impl site.start (.give route (.placementTrap reason))
@@ -1186,7 +1185,7 @@ inductive Transition (profile : ProfileKind) (ready : HostReady (HostState sig))
       (checked : Dispatch.Compatible profile ready bindings callees site.checked checkLabels reached)
       (canonical : Dispatch.Compatible profile ready bindings callees (site.reference site.referenceReply) canonLabels reference)
       (seen : PayloadPrefix.visible checkLabels = PayloadPrefix.visible canonLabels)
-      (store : reached.store = reference.store) (stopped : GiveStop site check phase canonLabels reached reference) :
+      (store : PayloadPrefix.storePair reached = PayloadPrefix.storePair reference) (stopped : GiveStop site check phase canonLabels reached reference) :
       Transition profile ready impl site.checked (.give route phase) checkLabels reached
   | giveRefusalReply {route reached check segments issue} (site : PayloadRoot.Site grow sig route)
       (control : reached.ctl = check.control (site.reply (.error issue)))
@@ -1214,7 +1213,7 @@ inductive GiveBodyCut (profile : ProfileKind) (ready : HostReady (HostState sig)
   | returned {value checkLabels canonLabels reached reference}
       (checked : Steps profile ready (Dispatch.coreOnly ready bindings) site.checked checkLabels reached)
       (canonical : Steps profile ready (Dispatch.coreOnly ready bindings) (site.reference site.referenceReply) canonLabels reference)
-      (seen : PayloadPrefix.visible checkLabels = PayloadPrefix.visible canonLabels) (store : reached.store = reference.store)
+      (seen : PayloadPrefix.visible checkLabels = PayloadPrefix.visible canonLabels) (store : PayloadPrefix.storePair reached = PayloadPrefix.storePair reference)
       (checkControl : reached.ctl = check.control (site.reply (.ok value)))
       (canonControl : reference.ctl = canon.control (site.referenceReply value)) :
       GiveBodyCut profile ready bindings callees site check canon

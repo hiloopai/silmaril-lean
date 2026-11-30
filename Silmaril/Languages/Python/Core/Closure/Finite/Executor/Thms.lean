@@ -10,6 +10,12 @@ namespace Silmaril.Languages.Python.Core.Closure.Finite.Executor
 open Closure.Executor (Event GlobalLookup)
 open Semantics.Operational
 
+theorem advanceWith_project (rows : CodeRows) (globals : GlobalLookup) (builder : Class.Builder)
+    (source : State) :
+    (advanceWith rows globals builder source).map Transition.project =
+      Closure.Executor.advanceWith rows.project globals builder source.project :=
+  Proofs.Languages.Python.Core.Closure.Finite.Executor.advanceWith_project rows globals builder source
+
 /-- A finite step computes the exact Core label and full projected state,
 including the residual heap, saved stack and current control. -/
 theorem advanceIn_project (rows : CodeRows) (globals : GlobalLookup) (source : State) :
@@ -44,6 +50,12 @@ theorem executionIn_readback {rows : CodeRows} {globals : GlobalLookup} {source 
     ∃ final witnesses, (presentedIn rows globals).Execution source labels final witnesses ∧
       witnesses.map State.project = states ∧ final.project = target :=
   Proofs.Languages.Python.Core.Closure.Finite.Executor.executionIn_readback run
+
+theorem runPrefixWith_project (rows : CodeRows) (globals : GlobalLookup) (builder : Class.Builder)
+    (fuel : Nat) (source : State) :
+    let next := runPrefixWith rows globals builder fuel source
+    (next.1, next.2.project) = Closure.Executor.runPrefixWith rows.project globals builder fuel source.project :=
+  Proofs.Languages.Python.Core.Closure.Finite.Executor.runPrefixWith_project rows globals builder fuel source
 
 theorem runPrefixIn_project (rows : CodeRows) (globals : GlobalLookup) (fuel : Nat) (source : State) :
     let next := runPrefixIn rows globals fuel source

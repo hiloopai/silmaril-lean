@@ -201,10 +201,10 @@ theorem tOrT_checkImport (e : Except String Unit) (m : Machine.Config E σ) :
   | error e => exact TOrT.trap (isSpecTrap_trap (r := .hostTrap _) fun _ h => by cases h)
   | ok u => exact TOrT.runs (TRuns.pure () m) rfl
 
-/-- The store at the first core instantiation: the nesting depth incremented, the root
-instance allocated, the core store `c'`. -/
-def firstStore (S : CStore E) (c' : E.Store (CanonHost E)) : CStore E :=
-  { ArenaOps.allocSt ArenaField.insts {} (DispatchSt.incNestingSt S) with core := c' }
+/-- The component arena at the first core instantiation: the nesting depth is
+incremented and the root instance has been allocated. -/
+def firstStore (S : CStore E) : CStore E :=
+  ArenaOps.allocSt ArenaField.insts {} (DispatchSt.incNestingSt S)
 
 /-- **Root instantiation up to the first core instantiation.** -/
 theorem root_first [∀ a b, Decidable (E.ExternSub a b)] {m : Machine.Config E σ}
@@ -215,13 +215,13 @@ theorem root_first [∀ a b, Decidable (E.ExternSub a b)] {m : Machine.Config E 
     (∃ tr mT, TrapsQS dispatch none (instantiateProg r args) m tr mT) ∨
       ∃ (f : Frame E) (c' : E.Store (CanonHost E)),
         FocusAt prof hr dispatch none (instantiateCore ⟨0⟩ f mi cargs) (instantiateProg r args) m
-          { m with store := firstStore m.store c' } ∧
-        HostAllocs E m.store.core c' ∧ f.coreModules = coreMods pre := by
+          { m with store := firstStore m.store, core := c' } ∧
+        HostAllocs E m.core c' ∧ f.coreModules = coreMods pre := by
   have hrr := firstCore?_eq r hs
   suffices h : FOut prof hr dispatch (fun p : Frame E × E.Store (CanonHost E) =>
       (instantiateCore (σ := σ) ⟨0⟩ p.1 mi cargs)) (instantiateProg r args) m
-      (fun p m₁ => m₁ = { m with store := firstStore m.store p.2 } ∧
-        HostAllocs E m.store.core p.2 ∧ p.1.coreModules = coreMods pre) by
+      (fun p m₁ => m₁ = { m with store := firstStore m.store, core := p.2 } ∧
+        HostAllocs E m.core p.2 ∧ p.1.coreModules = coreMods pre) by
     rcases h with h | ⟨⟨f, c'⟩, m₁, hf, rfl, hc, hm⟩
     · exact .inl h
     · exact .inr ⟨f, c', hf, hc, hm⟩
@@ -273,17 +273,39 @@ theorem coreImportsFor_nil {s : E.Store (CanonHost E)} {md : E.Module} {cargs : 
   rw [h]
   rfl
 
+theorem coreImports_view (s : E.Store (CanonHost E)) (md : E.Module)
+    (cargs : List (String × Nat)) (f : Frame E) :
+    coreImportsWith? (E.view s).externType? md cargs f = coreImportsFor? s md cargs f := rfl
+
+omit [∀ a b, Decidable (E.ExternSub a b)] in
+theorem corePrepare_view {s : E.Store (CanonHost E)} {md : E.Module} {imports : List E.ExternVal}
+    {core' : E.Store (CanonHost E)} {ci : E.Inst} {start : Option E.FuncAddr}
+    (prepared : E.prepare? s md imports = some (core', ci, start)) :
+    (E.view s).prepare? md imports = some (E.exports ci, start) := by
+  simp only [CoreEngine.view, prepared, Option.map_some]
+
+omit [∀ a b, Decidable (E.ExternSub a b)] in
+theorem prepare_runsQ {m : Machine.Config E σ} {md : E.Module} {imports : List E.ExternVal}
+    {th : Option ThreadId} {core' : E.Store (CanonHost E)} {ci : E.Inst} {start : Option E.FuncAddr}
+    (prepared : E.prepare? m.core md imports = some (core', ci, start)) :
+    RunsQ dispatch th (prepareOp md imports) m [.tau] () { m with core := core' } := by
+  have computed : prepareCore m.core md imports = core' := by simp only [prepareCore, prepared]
+  simpa only [computed] using
+    (show RunsQ dispatch th (prepareOp md imports) m [.tau] ()
+      { m with core := prepareCore m.core md imports } from .prepare (.pure _ _))
+
 /-- **Preparation fails**: the core instantiation traps `coreTrap`. -/
 theorem instantiateCore_none {f : Frame E} {mi : Nat} {cargs : List (String × Nat)}
     {md : E.Module} {m₁ : Machine.Config E σ} (hmd : f.coreModule? mi = some md)
-    (himp : E.importTypes md = []) (hp : E.prepare? m₁.store.core md [] = none) :
+    (himp : E.importTypes md = []) (hp : E.prepare? m₁.core md [] = none) :
     ∃ tr mT, TrapsQS dispatch none (instantiateCore ⟨0⟩ f mi cargs) m₁ tr mT := by
-  have hc := coreImportsFor_nil (s := m₁.store.core) (cargs := cargs) (f := f) himp
+  have hc := coreImportsFor_nil (s := m₁.core) (cargs := cargs) (f := f) himp
   unfold instantiateCore
   simp only [hmd, need, orTrap, pure_bind]
-  obtain ⟨tr, hrun, -⟩ := SRuns.runsQ (dispatch := dispatch) (TRuns.getStore m₁) none
+  obtain ⟨tr, hrun, -⟩ := SRuns.runsQ (dispatch := dispatch) (TRuns.readCore m₁) none
   refine ⟨tr ++ [], m₁, .bind hrun ?_⟩
-  simp only [hc, pure_bind, hp]
+  rw [coreImports_view, hc]
+  simp only [pure_bind, CoreEngine.view, hp, Option.map_none]
   exact .trap _ (isSpecTrap_trap (fun _ h => by cases h))
 
 /-- **Preparation reports a start function**: the core instantiation reaches it, the core
@@ -291,15 +313,18 @@ store replaced. -/
 theorem instantiateCore_start {f : Frame E} {mi : Nat} {cargs : List (String × Nat)}
     {md : E.Module} {m₁ : Machine.Config E σ} {core' : E.Store (CanonHost E)} {ci : E.Inst}
     {sf : E.FuncAddr} (hmd : f.coreModule? mi = some md) (himp : E.importTypes md = [])
-    (hp : E.prepare? m₁.store.core md [] = some (core', ci, some sf)) :
+    (hp : E.prepare? m₁.core md [] = some (core', ci, some sf)) :
     FocusAt prof hr dispatch none (Instantiate.runStart ⟨0⟩ sf) (instantiateCore ⟨0⟩ f mi cargs) m₁
-      { m₁ with store := setCoreSt core' m₁.store } := by
-  have hc := coreImportsFor_nil (s := m₁.store.core) (cargs := cargs) (f := f) himp
+      { m₁ with core := core' } := by
+  have hc := coreImportsFor_nil (s := m₁.core) (cargs := cargs) (f := f) himp
   unfold instantiateCore
   simp only [hmd, need, orTrap, pure_bind]
-  refine FocusAt.silent (TRuns.getStore m₁) ?_
-  simp only [hc, pure_bind, hp]
-  refine FocusAt.silent (TRuns.modifyStore (f := setCoreSt core') (fun _ => rfl) m₁) ?_
+  refine FocusAt.silent (TRuns.readCore m₁) ?_
+  rw [coreImports_view, hc]
+  simp only [pure_bind, corePrepare_view hp]
+  have allocated := TRuns.prepareOp md [] m₁
+  simp only [Machine.prepareCore, hp] at allocated
+  refine FocusAt.silent allocated ?_
   exact FocusAt.here _ _
 
 end Core

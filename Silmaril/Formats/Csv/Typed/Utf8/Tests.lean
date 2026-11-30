@@ -80,6 +80,55 @@ private def zeroRows : Table zero Value := [fun i => i.elim0, fun i => i.elim0]
 #guard (decode zero codecs (bytes "\"\"\r\nN")).map List.length = .error .zeroColumnMarker
 #guard encode zero codecs zeroRows = Silmaril.Formats.Csv.Typed.encode zero codecs zeroRows
 
+-- The dialect feeds the same ordered nullable Scan table.
+private def tabData : Table schema Value := data ++ [row (some "é\t界") none]
+private def tabWire : Bytes := bytes <|
+  "\"名前\"\t\"i32\"\r\n\"N\"\t\"T-2147483648\"\r\n\"T\"\t\"N\"\r\n\"TN\"\t\"T0\"\r\n" ++
+    "\"Té,界\"\"🙂\r\n\"\t\"T2147483647\"\r\n\"Té\t界\"\t\"N\"\r\n"
+
+#guard encode schema codecs tabData .tsv = .ok tabWire
+#guard (decode schema codecs tabWire .tsv).map observe = .ok (observe tabData)
+#guard (decode schema codecs (bytes "名前\ti32\r\nN\t") .tsv).map observe = .error (.invalidTag 1)
+#guard (decode schema codecs (bytes "名前\ti32\r\nN") .tsv).map observe = .error (.width 2 1)
+#guard (decode schema codecs (bytes "名前\ti32\r\nN\tT01") .tsv).map observe = .error (.parseCell 1)
+#guard (decode schema codecs (bytes "名前\ti32\r\nN\t\"T1") .tsv).map observe = .error .malformedWire
+#guard (decode schema codecs (bytes "i32\t名前") .tsv).map observe = .error .headerMismatch
+#guard (decode zero codecs (bytes "\"\"\r\n\"\"\r\n") .tsv).map List.length = .ok 1
+
+private def lfTsv : Silmaril.Formats.Csv.Utf8.Dialect :=
+  { Silmaril.Formats.Csv.Utf8.Dialect.tsv with recordEnding := .lf }
+private def lfWire : Bytes := bytes <|
+  "\"名前\"\t\"i32\"\n\"N\"\t\"T-2147483648\"\n\"T\"\t\"N\"\n\"TN\"\t\"T0\"\n" ++
+    "\"Té,界\"\"🙂\r\n\"\t\"T2147483647\"\n\"Té\t界\"\t\"N\"\n"
+
+#guard encode schema codecs tabData lfTsv = .ok lfWire
+#guard (decode schema codecs lfWire lfTsv).map observe = .ok (observe tabData)
+#guard (decode schema codecs lfWire .tsv).map observe = .error .malformedWire
+#guard (decode schema codecs tabWire lfTsv).map observe = .error .malformedWire
+#guard (decode schema codecs (bytes "名前\ti32\nN\tT+1") lfTsv).map observe = .error (.parseCell 1)
+#guard (decode schema codecs (bytes "名前\ti32\nN\tT+1\nN\tN\r\n") lfTsv).map observe =
+  .error .malformedWire
+#guard (decode schema codecs (bytes "i32\t名前\nN\tN\r\n") lfTsv).map observe =
+  .error .malformedWire
+#guard (decode schema codecs (bytes "i32\t名前\nN\tN") lfTsv).map observe = .error .headerMismatch
+
+private def apostropheTsv : Silmaril.Formats.Csv.Utf8.Dialect :=
+  { lfTsv with quotePolicy := ⟨0x27, by decide⟩ }
+
+private def apostropheData : Table schema Value :=
+  [row (some "a'b\t\"é\r\n") none, row (some "") (some 0), row none (some (-1))]
+
+private def apostropheWire : Bytes :=
+  bytes "'名前'\t'i32'\n'Ta''b\t\"é\r\n'\t'N'\n'T'\t'T0'\n'N'\t'T-1'\n"
+
+#guard encode schema codecs apostropheData apostropheTsv = .ok apostropheWire
+#guard (decode schema codecs apostropheWire apostropheTsv).map observe = .ok (observe apostropheData)
+#guard (decode schema codecs apostropheWire lfTsv).map observe = .error .malformedWire
+#guard (decode schema codecs (bytes "名前\ti32\nTbad'quote\tN") apostropheTsv).map observe =
+  .error .malformedWire
+#guard (decode schema codecs (bytes "名前\ti32\n'N'\t'T01'") apostropheTsv).map observe =
+  .error (.parseCell 1)
+
 example {table : Table schema Value} {output : Bytes} (h : encode schema codecs table = .ok output) :
     decode schema codecs output = .ok table :=
   Silmaril.Formats.Csv.Typed.Utf8.decode_encode

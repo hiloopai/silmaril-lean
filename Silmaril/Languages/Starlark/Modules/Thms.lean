@@ -10,6 +10,13 @@ namespace Silmaril.Languages.Starlark.Modules
 open Functions (Program)
 open Lists (State)
 
+/-- Exact agreement on a reached command in the current module frame. -/
+theorem executes_iff_runCommand (program : Program) (host : Catalog) (command : Command)
+    (state : State) (out : Result Unit) :
+    Executes program host state command out ↔ runCommand program host command state = out :=
+  ⟨Proofs.Languages.Starlark.Modules.eq_command_of_exec,
+    fun h => h ▸ Proofs.Languages.Starlark.Modules.command_run program host command state⟩
+
 /-- Exact agreement on command execution before publication or caller restoration. -/
 theorem runs_iff_runCommands (program : Program) (host : Catalog) (commands : List Command)
     (state : State) (out : Result Unit) :

@@ -26,14 +26,14 @@ def prepare (field : OpaqueIpc.Descriptor) (values : OpaqueIpc.Slots) :
   PlainByteArrayV1Writer.File.Input.ofSlots field.name (layout field.nullable)
     (values.map (Option.map Bytes.ofList))
 
-/-- Check the out-of-band BinaryView descriptor and the complete typed CSV
-before offering one group of original nullable octets to the file writer.
+/-- Check the out-of-band BinaryView descriptor and the complete typed input
+under the selected dialect before offering one group to the file writer.
 Header-only CSV still writes one framed zero-row group. -/
 def convert (csv : OpaqueIpc.CsvLimits) (limits : PlainByteArrayV1Writer.File.Limits)
-    (field : OpaqueIpc.Descriptor) (input : Csv.Bytes) :
+    (field : OpaqueIpc.Descriptor) (input : Csv.Bytes) (dialect : Csv.Utf8.Dialect := .csv) :
     Except Error PlainByteArrayV1Writer.File.Encoded := do
   if field.layout ≠ .binaryView then throw (.expectedBinaryView field.layout)
-  let values ← (OpaqueIpc.decode csv field input).mapError .csv
+  let values ← (OpaqueIpc.decode csv field input dialect).mapError .csv
   let some prepared := prepare field values | throw .requiredSlot
   (PlainByteArrayV1Writer.File.emit limits prepared).mapError .writer
 

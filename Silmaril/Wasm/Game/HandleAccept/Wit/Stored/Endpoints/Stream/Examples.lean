@@ -93,9 +93,9 @@ private noncomputable def writer : P Mock.mock (State signature) (Ret Mock.mock)
   pure .unit
 
 private noncomputable def initial (stale : Bool) : Machine.Config Mock.mock (State signature) where
-  store := { CStore.empty with
-    core := { mems := [⟨.i32, ⟨#[12, 0, 0, 0, 3, 0, 0, 0, 31, 0, 0, 0, 4, 0, 0, 0,
+  core := { mems := [⟨.i32, ⟨#[12, 0, 0, 0, 3, 0, 0, 0, 31, 0, 0, 0, 4, 0, 0, 0,
         0, 0, 0, 0, 0, 0, 0, 0]⟩⟩, ⟨.i32, ⟨#[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]⟩⟩] }
+  store := { CStore.empty with
     insts := [{}, {}]
     resourceTypes := [{ impl := some ⟨0⟩ }]
     tasks := [{ ft := ⟨[], none, false⟩, opts := {}, inst := ⟨0⟩, caller := ⟨0⟩ },
@@ -121,7 +121,7 @@ theorem session_sound (exec : Mock.mock.Exec) (stale : Bool) :
 theorem stream_transfers_owners_once_and_closes (exec : Mock.mock.Exec) :
     let result := run exec false
     (result.outcome, result.config.host.accepted.map rootIds, result.config.host.held,
-      (result.config.store.core.mems[1]?).map (·.bytes.data),
+      (result.config.core.mems[1]?).map (·.bytes.data),
       result.config.store.insts.map (fun inst => [1, 2, 3, 4].map inst.handles.get?)) =
       (.resolved, [[⟨0⟩]], [], some #[12, 0, 0, 0, 2, 0, 0, 0, 31, 0, 0, 0, 3, 0, 0, 0],
         [[none, none, none, none], [none, none, none, none]]) := by

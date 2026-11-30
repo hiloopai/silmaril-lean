@@ -1,0 +1,230 @@
+schema = 1
+reference = "reference.json"
+inventory = "inventory.json"
+status = "experimental"
+upstream_refinement = "unproved"
+
+[profile]
+release = "8.12.0"
+inventory_profile = "standalone-core"
+mode = "standalone-primary"
+platform = "linux/amd64 (LP64, two's complement)"
+assumptions = [
+  "A single finite database with no key or field deadlines, eviction, allocation failure or external mutation.",
+  "Ordinary requests reach decoded handler forms after dispatch, arity and transport admission.",
+  "Initial store values are strings, nonempty lists or nonempty hashes with distinct byte-string field names.",
+  "Argument counts, field and value sizes, hash sizes and reply sizes fit the upstream representations.",
+]
+observations = [
+  "Logical response or handler error, with flat paired replies using the RESP2 shape.",
+  "Key, value type and logical byte contents. Hash bindings are observed up to permutation.",
+]
+
+[model]
+value = "Silmaril/Servers/Redis/Data/Hash/Value.lean"
+defs = "Silmaril/Servers/Redis/Data/Hash/Defs.lean"
+kernel_examples = "Silmaril/Servers/Redis/Data/Hash/Checks.lean"
+atomic = "Silmaril.Servers.Redis.Data.Hash.atomic"
+
+[empirical]
+kind = "sample differential check"
+runtime_pin = "reference.json#runtime.image"
+fixture = "tests/servers/redis-data/HashDifferential.lean"
+runner = "tests/servers/redis-data/check_hash.py"
+command = "python3 -B tests/servers/redis-data/check_hash.py"
+encodings = ["listpack", "hashtable", "template-listpack"]
+mixed_cases = [
+  "Hash commands against lists and strings.",
+  "List commands against hashes, including LMOVE and LMPOP error paths and counted RPOP null arrays.",
+  "Foundation GET, MGET, LPUSH, LPOP, SET, MSET and DEL over a shared store of hashes, lists and strings.",
+]
+observations = ["RESP2 replies including error text", "type and contents of fixture keys", "total key count"]
+
+[abstraction]
+enumeration = "An arbitrary permutation of the current bindings, projected to fields, values or adjacent field/value pairs. Value multiplicity is preserved."
+sampling = "Uncounted returns one eligible field. Positive count caps at hash size and requires distinct field names. Negative count selects exactly the absolute count with replacement. WITHVALUES projects paired bindings."
+excluded = [
+  "Exact encoding-dependent order and order correlations across enumeration and sampling calls.",
+  "RNG state, seeded replay, reachability under a specific layout and sampling distribution.",
+  "Wire shapes other than the flat logical reply, command dispatch, arity errors and malformed option tokens.",
+  "Key/field TTL interactions, notifications, memory accounting, replication and persistence.",
+]
+
+[[forms]]
+inventory_entry = "hset"
+form = "HSET key field value [field value ...]"
+constructor = "hset"
+coverage = "full"
+redis_source = ["src/commands/hset.json", "src/t_hash.c", "tests/unit/type/hash.tcl"]
+docs = "content/commands/hset.md"
+empirical_cases = ["new fields counted once", "argument-order last write wins", "raw field identity", "wrong type"]
+
+[[forms]]
+inventory_entry = "hmset"
+form = "HMSET key field value [field value ...]"
+constructor = "hmset"
+coverage = "full"
+redis_source = ["src/commands/hmset.json", "src/t_hash.c", "tests/unit/type/hash.tcl"]
+docs = "content/commands/hmset.md"
+empirical_cases = ["OK reply", "duplicate last write wins", "wrong type"]
+
+[[forms]]
+inventory_entry = "hsetnx"
+form = "HSETNX key field value"
+constructor = "hsetnx"
+coverage = "full"
+redis_source = ["src/commands/hsetnx.json", "src/t_hash.c", "tests/unit/type/hash.tcl"]
+docs = "content/commands/hsetnx.md"
+empirical_cases = ["missing key", "missing field", "existing empty value", "wrong type"]
+
+[[forms]]
+inventory_entry = "hget"
+form = "HGET key field"
+constructor = "hget"
+coverage = "full"
+redis_source = ["src/commands/hget.json", "src/t_hash.c", "tests/unit/type/hash.tcl"]
+docs = "content/commands/hget.md"
+empirical_cases = ["missing key", "empty value distinct from null", "canonical integer bytes", "wrong type"]
+
+[[forms]]
+inventory_entry = "hmget"
+form = "HMGET key field [field ...]"
+constructor = "hmget"
+coverage = "full"
+redis_source = ["src/commands/hmget.json", "src/t_hash.c", "tests/unit/type/hash.tcl"]
+docs = "content/commands/hmget.md"
+empirical_cases = ["request order including duplicates and null positions", "missing key", "wrong type"]
+
+[[forms]]
+inventory_entry = "hexists"
+form = "HEXISTS key field"
+constructor = "hexists"
+coverage = "full"
+redis_source = ["src/commands/hexists.json", "src/t_hash.c", "tests/unit/type/hash.tcl"]
+docs = "content/commands/hexists.md"
+empirical_cases = ["missing key", "present empty value", "wrong type"]
+
+[[forms]]
+inventory_entry = "hdel"
+form = "HDEL key field [field ...]"
+constructor = "hdel"
+coverage = "full"
+redis_source = ["src/commands/hdel.json", "src/t_hash.c", "tests/unit/type/hash.tcl"]
+docs = "content/commands/hdel.md"
+empirical_cases = ["duplicates and missing fields", "partial removal", "delete after last field", "wrong type"]
+
+[[forms]]
+inventory_entry = "hlen"
+form = "HLEN key"
+constructor = "hlen"
+coverage = "full"
+redis_source = ["src/commands/hlen.json", "src/t_hash.c", "tests/unit/type/hash.tcl"]
+docs = "content/commands/hlen.md"
+empirical_cases = ["missing and deleted key", "distinct field count", "wrong type"]
+
+[[forms]]
+inventory_entry = "hstrlen"
+form = "HSTRLEN key field"
+constructor = "hstrlen"
+coverage = "full"
+redis_source = ["src/commands/hstrlen.json", "src/t_hash.c", "tests/unit/type/hash.tcl"]
+docs = "content/commands/hstrlen.md"
+empirical_cases = ["empty and binary values", "missing key and field", "wrong type"]
+
+[[forms]]
+inventory_entry = "hgetall"
+form = "HGETALL key"
+constructor = "hgetall"
+coverage = "relational"
+redis_source = ["src/commands/hgetall.json", "src/t_hash.c", "tests/unit/type/hash.tcl"]
+docs = "content/commands/hgetall.md"
+empirical_cases = ["all bindings with adjacent field/value pairs", "empty and wrong type"]
+
+[[forms]]
+inventory_entry = "hkeys"
+form = "HKEYS key"
+constructor = "hkeys"
+coverage = "relational"
+redis_source = ["src/commands/hkeys.json", "src/t_hash.c", "tests/unit/type/hash.tcl"]
+docs = "content/commands/hkeys.md"
+empirical_cases = ["all field names", "empty and wrong type"]
+
+[[forms]]
+inventory_entry = "hvals"
+form = "HVALS key"
+constructor = "hvals"
+coverage = "relational"
+redis_source = ["src/commands/hvals.json", "src/t_hash.c", "tests/unit/type/hash.tcl"]
+docs = "content/commands/hvals.md"
+empirical_cases = ["value multiplicity", "empty and wrong type"]
+
+[[forms]]
+inventory_entry = "hincrby"
+form = "HINCRBY key field increment"
+constructor = "hincrby"
+coverage = "full"
+redis_source = ["src/commands/hincrby.json", "src/t_hash.c", "src/object.c", "src/util.c", "tests/unit/type/hash.tcl"]
+docs = "content/commands/hincrby.md"
+empirical_cases = ["missing key and field", "signed bounds and both overflow directions", "canonical decimal grammar", "invalid stored value", "increment parsed before type lookup", "store preserved on error"]
+
+[[forms]]
+inventory_entry = "hrandfield"
+form = "HRANDFIELD key"
+constructor = "hrandfield"
+coverage = "relational"
+argc = 2
+redis_source = ["src/commands/hrandfield.json", "src/t_hash.c", "src/object.c", "src/util.c", "tests/unit/type/hash.tcl"]
+docs = "content/commands/hrandfield.md"
+empirical_cases = ["single eligible field", "missing key", "wrong type"]
+
+[[forms]]
+inventory_entry = "hrandfield"
+form = "HRANDFIELD key count"
+constructor = "hrandfieldCount"
+coverage = "relational"
+argc = 3
+redis_source = ["src/commands/hrandfield.json", "src/t_hash.c", "src/object.c", "src/util.c", "tests/unit/type/hash.tcl"]
+docs = "content/commands/hrandfield.md"
+empirical_cases = ["zero", "distinct and capped positive count", "negative count with replacement", "count parsing and bounds"]
+
+[[forms]]
+inventory_entry = "hrandfield"
+form = "HRANDFIELD key count WITHVALUES"
+constructor = "hrandfieldCount"
+coverage = "relational"
+argc = 4
+redis_source = ["src/commands/hrandfield.json", "src/t_hash.c", "src/object.c", "src/util.c", "tests/unit/type/hash.tcl"]
+docs = "content/commands/hrandfield.md"
+empirical_cases = ["zero and missing", "distinct and capped positive count", "negative count with replacement", "associated field/value pairs", "count bounds before key lookup"]
+
+[[deferred]]
+inventory_entries = ["hgetdel", "hgetex", "hsetex"]
+forms = [
+  "HGETDEL key FIELDS numfields field [field ...]",
+  "HGETEX key [EX seconds | PX milliseconds | EXAT unix-time-seconds | PXAT unix-time-milliseconds | PERSIST] FIELDS numfields field [field ...]",
+  "HSETEX key [FNX | FXX] [EX seconds | PX milliseconds | EXAT unix-time-seconds | PXAT unix-time-milliseconds | KEEPTTL] FIELDS numfields field value [field value ...]",
+]
+boundary = "Counted FIELDS blocks, including HGETEX without a TTL option and HSETEX without a TTL option (including FNX/FXX). TTL options require independent key and field deadlines."
+
+[[deferred]]
+inventory_entries = ["hexpire", "hexpireat", "hexpiretime", "hpersist", "hpexpire", "hpexpireat", "hpexpiretime", "hpttl", "httl"]
+boundary = "All field expiry setters, including NX/XX/GT/LT, expiry time and TTL queries, and HPERSIST. Ordinary hash commands also need behavior on deadline-bearing keys and fields."
+
+[[deferred]]
+inventory_entries = ["hincrbyfloat"]
+boundary = "Redis long-double parsing, arithmetic, finite-result checks and byte formatting."
+
+[[deferred]]
+inventory_entries = ["hscan"]
+forms = ["HSCAN key cursor [MATCH pattern] [COUNT count] [NOVALUES]"]
+boundary = "Cursor continuation, matching, count hints, duplicate and coverage guarantees and exact cursor encoding."
+
+[[deferred]]
+inventory_entries = ["himport", "himport|prepare", "himport|set", "himport|discard", "himport|discardall"]
+forms = [
+  "HIMPORT PREPARE fieldset-name field [field ...]",
+  "HIMPORT SET key fieldset-name value [value ...]",
+  "HIMPORT DISCARD fieldset-name",
+  "HIMPORT DISCARDALL",
+]
+boundary = "Per-connection fieldset lifetime, destination type and value-count checks, replacement and metadata."

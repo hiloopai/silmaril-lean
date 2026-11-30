@@ -208,6 +208,7 @@ theorem roundtrip_of_sink {ipc : Arrow.Limits} {writeLimits : FromIpc.Limits}
   have checkedModern : Leaf.openLeafWith .modernOnly readLimits.snapshot middle 1 = .ok bound := checked
   have opened : Leaf.Events.ToIpc.openBound readLimits middle 1 = .ok bound := by
     simp only [Leaf.Events.ToIpc.openBound, Leaf.Events.ToIpc.openBoundWith, Leaf.Events.ToIpc.openBoundUsing,
+      Leaf.Events.ToIpc.openSelectionUsing, id_eq,
       checkedModern, count, rows, Nat.not_lt.mpr middleBounds.fileBytes, Nat.not_lt.mpr middleBounds.groups,
       Nat.not_lt.mpr middleBounds.rows, ↓reduceIte, Bind.bind, Except.bind, Except.mapError]
   have admitted := emit_iff_sink.mpr sink

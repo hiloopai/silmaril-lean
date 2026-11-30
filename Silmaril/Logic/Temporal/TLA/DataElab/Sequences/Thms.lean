@@ -23,6 +23,16 @@ theorem external_apply {id : BindingId} {op : Operator} {arity : Nat}
   rw [found]
   exact fun admitted => by cases Option.some.inj admitted; rfl
 
+theorem parsedExternal_apply {additional : ExternalSignature}
+    (external : ExternalInterpretation Value.{u} additional) {id : BindingId} {op : Operator}
+    (found : parsedOperatorAt id = some op) (args : List Value.{u}) :
+    (parsedExternal policy invalid external id op.arity (parsedSignature_eq additional found)).apply args =
+      (primitive policy invalid op).apply args := by
+  unfold parsedExternal
+  split <;> rename_i h
+  · cases h.symm.trans found
+  · cases Option.some.inj (h.symm.trans found); rfl
+
 @[simp] theorem numeric_apply (op : Tagged.NumericPrimitive) (args : List Value.{u}) :
     (primitive policy invalid (.inl op)).apply args = (policy.primitive op).apply args := by rfl
 

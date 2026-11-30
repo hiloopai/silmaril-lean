@@ -205,6 +205,19 @@ def applyIntegerAdd (left right : Lists.Value) : Except Error Lists.Value :=
       .integerAddType left right
   | _, _ => .error (.integerAddType left right)
 
+/-- Indexed `+=` also extends an old list in place. Core iterable cursors
+can be collected before the write, including when both values alias it. -/
+def applyIndexedAdd : Lists.Value → Lists.Value → Meaning Lists.Value
+  | .list address, right@(.list _) | .list address, right@(.tuple _)
+  | .list address, right@(.dict _) | .list address, right@(.range _) => fun state =>
+    Outcome.resume (editCell address (fun
+      | .list elements =>
+        match Iteration.acquireIterator right state with
+        | .ok (_, cursor) _ => .ok (.list (elements ++ cursor.collect))
+        | .error error _ => .error error
+      | _ => .error (.wrongCellKind address)) state) fun () => pure (.list address)
+  | left, right => fromExcept (applyIntegerAdd left right)
+
 def assignIntegerAdd (target left right : Binding) : Meaning Flow := do
   let left ← fun state : State => state.read (.bound left)
   let right ← fun state : State => state.read (.bound right)

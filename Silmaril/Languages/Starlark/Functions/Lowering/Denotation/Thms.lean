@@ -66,8 +66,8 @@ theorem exec_setIndexExpr_iff_denoteExpr (program : Program) (available : List D
             Outcome.resume (Lists.writeIndex target index value next) fun _ => pure .next) = out := by
   rw [exec_iff_denoteBody, denoteBody]
 
-/-- Integer `+=` reads the saved target before the RHS and writes the sum
-through the same receiver and subscript in the resulting state. -/
+/-- Indexed `+=` reads before its RHS and writes through the saved target.
+An in-place addition's effects survive even if the final store fails. -/
 theorem exec_addIndexExpr_iff_denoteExpr (program : Program) (available : List DeclarationId)
     (receiver subscript rhs : Expr) (state : State) (out : Outcome Flow) :
     Exec program available state (.addIndexExpr receiver subscript rhs) out ↔
@@ -75,9 +75,25 @@ theorem exec_addIndexExpr_iff_denoteExpr (program : Program) (available : List D
         Outcome.resume (denoteExpr program available subscript next) fun index next =>
           Outcome.resume (Lists.readIndex target index next) fun previous next =>
             Outcome.resume (denoteExpr program available rhs next) fun value next =>
-              Outcome.resume (Lists.fromExcept (applyIntegerAdd previous value) next) fun sum next =>
+              Outcome.resume (applyIndexedAdd previous value next) fun sum next =>
                 Outcome.resume (Lists.writeIndex target index sum next) fun _ => pure .next) = out := by
   rw [exec_iff_denoteBody, denoteBody]
+
+/-- A reached write failure reports the write's state, including the
+successful in-place addition's effects. -/
+theorem exec_addIndexExpr_of_write_failure
+    {program : Program} {available : List DeclarationId} {receiver subscript rhs : Expr}
+    {initial selected indexed loaded evaluated added failed : State}
+    {target index previous value sum : Lists.Value} {error : Lists.Error}
+    (receiverRan : denoteExpr program available receiver initial = .ok target selected)
+    (indexRan : denoteExpr program available subscript selected = .ok index indexed)
+    (read : Lists.readIndex target index indexed = .ok previous loaded)
+    (rhsRan : denoteExpr program available rhs loaded = .ok value evaluated)
+    (addition : applyIndexedAdd previous value evaluated = .ok sum added)
+    (write : Lists.writeIndex target index sum added = .error error failed) :
+    Exec program available initial (.addIndexExpr receiver subscript rhs) (.error error failed) :=
+  (exec_addIndexExpr_iff_denoteExpr _ _ _ _ _ _ _).2 (by
+    simp only [receiverRan, indexRan, read, rhsRan, addition, write, Outcome.resume])
 
 /-- A successful test selects one body in its resulting state. Errors propagate with their state. -/
 theorem exec_branchExpr_iff_denoteExpr (program : Program) (available : List DeclarationId)

@@ -59,11 +59,11 @@ theorem liftFlatValues_scoped (lim : Limits) (q : Quirks) (cx : LiftLowerContext
 /-- The direct and spilled argument lifts, including recursive loads and
 handle transfers, issue only store reads, store modifications and traps. -/
 theorem lowerOnStart_every (lim : Limits) (q : Quirks) (caller : CallerId)
-    {allow : Op E σ → Prop} (get : allow .get) (modify : ∀ update, allow (.modify update))
+    {allow : Op E σ → Prop} (get : allow .get) (read : allow .readCore) (modify : ∀ update, allow (.modify update))
     (fail : ∀ reason, allow (.trap reason)) :
     Prog.Every (S := Eff E σ) allow (lowerOnStart lim q caller) :=
   Silmaril.Proofs.Wasm.Component.Reference.Canon.Lower.StoreLift.lowerOnStart_every
-    lim q caller get modify fail
+    lim q caller get read modify fail
 
 /-- All recursively reached modifications in direct and spilled argument
 lifting preserve the caller shapes, while their positions and other store data may change. -/

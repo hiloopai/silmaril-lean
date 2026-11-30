@@ -138,6 +138,11 @@ private meta partial def quoteTerm (term : Term fixtureSignature) : Elab.Term.Te
   | .logic op l r => return node ``Term.logic #[toExpr op, ← quoteTerm l, ← quoteTerm r]
   | .junction kind args => return node ``Term.junction #[toExpr kind, ← list args]
   | .ite c y n => return node ``Term.ite #[← quoteTerm c, ← quoteTerm y, ← quoteTerm n]
+  | .cases arms other =>
+    let pair ← Meta.mkAppM ``Prod #[type, type]
+    let arms ← arms.mapM fun (guard, result) => do
+      Meta.mkAppM ``Prod.mk #[← quoteTerm guard, ← quoteTerm result]
+    return node ``Term.cases #[← Meta.mkListLit pair arms, ← opt other]
   | .enum args => return node ``Term.enum #[← list args]
   | .filter i s p => return node ``Term.filter #[toExpr i, ← quoteTerm s, ← quoteTerm p]
   | .image i s f => return node ``Term.image #[toExpr i, ← quoteTerm s, ← quoteTerm f]

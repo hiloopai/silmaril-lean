@@ -23,6 +23,9 @@ INPUTS = {
     "odd-hex": [["blob"], ["T0"]],
     "required-null": [["key"], ["T"], ["N"]],
 }
+DIALECT = {"delimiter": "\t", "quotechar": "'", "lineterminator": "\n", "doublequote": True}
+DIALECT_FIELD = "clé'\t雪"
+DIALECT_VALUES = [None, b"", b"\x00\xff\x80", b"'\t\r\n", None]
 
 
 def main():
@@ -32,7 +35,8 @@ def main():
     fixtures = out / "input"
     fixtures.mkdir(parents=True, exist_ok=True)
     assert pa.__version__ == pa.cpp_build_info.version == "26.0.1"
-    assert sys.version_info[:2] == (3, 13) and version("thrift") == "0.25.0"
+    assert sys.implementation.name == "cpython" and sys.version_info[:3] == (3, 13, 5)
+    assert version("thrift") == "0.25.0"
 
     forward = ROOT / "scripts/parquet-opaque-typed-csv-oracle/check.py"
     subprocess.run([sys.executable, str(forward), "--out", str(out / "forward")], cwd=ROOT, check=True)
@@ -41,8 +45,15 @@ def main():
         with (fixtures / f"{name}.csv").open("w", encoding="utf-8", newline="") as stream:
             csv.writer(stream, lineterminator="\r\n").writerows(records)
     (fixtures / "malformed.csv").write_bytes(b"blob\r\nT\xff\r\n")
+    with (fixtures / "dialect.csv").open("w", encoding="utf-8", newline="") as stream:
+        csv.writer(stream, **DIALECT, quoting=csv.QUOTE_ALL).writerows(
+            source["tokens"](DIALECT_FIELD, DIALECT_VALUES)
+        )
 
-    expected = {"required-empty": ("empty", False, [])}
+    expected = {
+        "required-empty": ("empty", False, []),
+        "dialect": (DIALECT_FIELD, True, DIALECT_VALUES),
+    }
     for file, stem, name, nullable, counts in source["CASES"]:
         groups = source["checked_rows"](out / "forward" / "source" / file, name, nullable, counts)
         values = [value for group in groups for value in group]
@@ -64,13 +75,13 @@ def main():
 
     pins = json.loads((HERE / "sha256.json").read_text(encoding="utf-8"))
     assert set(pins) == {f"{stem}.parquet" for stem in expected} | {
-        f"input/{stem}.csv" for stem in (*INPUTS, "malformed")
+        f"input/{stem}.csv" for stem in (*INPUTS, "malformed", "dialect")
     }
     for name, digest in pins.items():
         actual = sha256((out / name).read_bytes()).hexdigest()
         assert digest == actual, f"{name}: fixture hash changed"
         print(f"{actual}  {name}")
-    print("PyArrow, CPython and Thrift verified the selected slots and all five native return files.")
+    print("PyArrow, CPython and Thrift verified six native return files, including apostrophe-quoted LF TSV.")
 
 
 if __name__ == "__main__":

@@ -169,20 +169,24 @@ theorem memoryAccess_preserves_protected {stacks base size access tag calls afte
     simp [found, updated, kept]
   · rw [outside _ covered]
 
-private theorem access_stack_invariants {stack access tag calls index result}
+theorem access_stack_metadata {stack access tag calls index result}
     (rel : AccessRel stack access tag calls index result) :
-    result ≠ [] ∧ taggedIds result <+ taggedIds stack := by
+    result ≠ [] ∧
+      result.map (fun item => (item.tag, item.protector)) <+
+        stack.map (fun item => (item.tag, item.protector)) := by
   obtain ⟨above, grantor, below, ⟨rfl, _⟩, _, guard⟩ := rel
   cases access with
   | read =>
     obtain ⟨_, rfl⟩ := guard
-    have sameTags : (above.map Item.afterRead).map Item.tag = above.map Item.tag := by
+    let metadata := fun item : Item => (item.tag, item.protector)
+    have same : (above.map Item.afterRead).map metadata = above.map metadata := by
       rw [List.map_map]
       apply List.map_congr_left
       intro item _
       by_cases unique : item.permission = .unique <;>
-        simp [Item.afterRead, unique]
-    simp [taggedIds, sameTags]
+        simp [metadata, Item.afterRead, unique]
+    change _ ∧ List.map metadata _ <+ List.map metadata _
+    simp [same]
   | write =>
     obtain ⟨removed, kept, split, _, rfl⟩ := guard
     have parts : above = removed ++ kept := by
@@ -196,7 +200,7 @@ private theorem access_stack_invariants {stack access tag calls index result}
       rw [parts, List.append_assoc]
       exact List.sublist_append_right _ _
     refine ⟨by simp, ?_⟩
-    exact (sub.map Item.tag).filterMap _
+    exact sub.map _
 
 theorem memoryAccess_stack_invariants {stacks base size access tag calls after} {loc : Location} {result : Stack}
     (success : memoryAccess stacks base size access tag calls = some after)
@@ -209,8 +213,10 @@ theorem memoryAccess_stack_invariants {stacks base size access tag calls after} 
     obtain ⟨stack, index, updated, found, looked, rel⟩ := inside i hi
     have same : updated = result := Option.some.inj (looked.symm.trans lookup)
     subst updated
-    obtain ⟨nonempty, tags⟩ := access_stack_invariants rel
-    exact ⟨stack, found, fun _ => nonempty, tags⟩
+    obtain ⟨nonempty, metadata⟩ := access_stack_metadata rel
+    have tags : result.map Item.tag <+ stack.map Item.tag := by
+      simpa only [List.map_map, Function.comp_def] using metadata.map Prod.fst
+    exact ⟨stack, found, fun _ => nonempty, tags.filterMap _⟩
   · rw [outside _ covered] at lookup
     exact ⟨result, lookup, id, List.Sublist.refl _⟩
 

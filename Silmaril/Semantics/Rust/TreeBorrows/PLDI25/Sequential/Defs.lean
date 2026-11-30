@@ -20,46 +20,47 @@ namespace Silmaril.Semantics.Rust.TreeBorrows.PLDI25
 inductive BinOp where
   | add | sub | eq | lt | le | offset
 
-inductive Expr where
-  | val (value : Value)
+/-- The grammar can carry either addressed or sparse values and places. -/
+inductive Expr (V : Type := Value) (P : Type := Place) where
+  | val (value : V)
   | var (name : String)
-  | call (fn arg : Expr)
+  | call (fn arg : Expr V P)
   | initCall
-  | endCall (call : Expr)
-  | proj (value index : Expr)
-  | conc (left right : Expr)
-  | binOp (op : BinOp) (left right : Expr)
-  | place (address : Place)
-  | deref (pointer : Expr) (size : Nat)
-  | ref (place : Expr)
-  | copy (place : Expr)
-  | write (place value : Expr)
+  | endCall (call : Expr V P)
+  | proj (value index : Expr V P)
+  | conc (left right : Expr V P)
+  | binOp (op : BinOp) (left right : Expr V P)
+  | place (address : P)
+  | deref (pointer : Expr V P) (size : Nat)
+  | ref (place : Expr V P)
+  | copy (place : Expr V P)
+  | write (place value : Expr V P)
   | alloc (size : Nat)
-  | free (place : Expr)
-  | retag (pointer call : Expr) (kind : PointerKind) (interiorMutable : Bool)
+  | free (place : Expr V P)
+  | retag (pointer call : Expr V P) (kind : PointerKind) (interiorMutable : Bool)
       (size : Nat) (retagKind : RetagKind)
-  | letE (binder : Option String) (rhs body : Expr)
-  | caseE (scrutinee : Expr) (branches : List Expr)
-  | fork (body : Expr)
-  | whileE (test body : Expr)
+  | letE (binder : Option String) (rhs body : Expr V P)
+  | caseE (scrutinee : Expr V P) (branches : List (Expr V P))
+  | fork (body : Expr V P)
+  | whileE (test body : Expr V P)
 
-inductive Result where
-  | val (value : Value)
-  | place (address : Place)
+inductive Result (V : Type := Value) (P : Type := Place) where
+  | val (value : V)
+  | place (address : P)
 
-@[expose] def Result.toExpr : Result → Expr
+@[expose] def Result.toExpr {V P : Type} : Result V P → Expr V P
   | .val v => .val v
   | .place p => .place p
 
 /-- Both values and places are irreducible results in the archive. -/
-@[expose] def Expr.toResult : Expr → Option Result
+@[expose] def Expr.toResult {V P : Type} : Expr V P → Option (Result V P)
   | .val v => some (.val v)
   | .place p => some (.place p)
   | _ => none
 
 /-- Substitute a closed result, with shadowing at a named let binder.
 The binder scopes only over the body. -/
-@[expose] def Expr.subst (name : String) (value : Result) : Expr → Expr
+@[expose] def Expr.subst {V P : Type} (name : String) (value : Result V P) : Expr V P → Expr V P
   | .var x => if x = name then value.toExpr else .var x
   | .call fn arg => .call (fn.subst name value) (arg.subst name value)
   | .endCall e => .endCall (e.subst name value)
@@ -83,7 +84,8 @@ The binder scopes only over the body. -/
   | .initCall => .initCall
   | .alloc size => .alloc size
 
-@[expose] def Expr.bindResult (binder : Option String) (value : Result) (body : Expr) : Expr :=
+@[expose] def Expr.bindResult {V P : Type} (binder : Option String)
+    (value : Result V P) (body : Expr V P) : Expr V P :=
   binder.elim body fun name => body.subst name value
 
 /-- Head forms governed by the surrounding semantics cannot add reductions

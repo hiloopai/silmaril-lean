@@ -89,6 +89,13 @@ INSTANCE, and proof interpretation.
   operand. The `invalid` policy supplies the result in the remaining cases.
   A predicate position in a binder uses the supplied `holds`.
   [Lamport, §§16.1.3–16.1.4](https://lamport.azurewebsites.net/tla/book-21-07-04.pdf#page=314)
+- With Boolean guards, CASE applies the model's choice to the predicate of
+  result values from all true arms. If all guards are false it returns OTHER
+  when present, or `choice.noWitness` otherwise. A non-Boolean guard invokes
+  `invalid .caseGuards` with the guard values in source order. Guards, results
+  and OTHER use the ordinary endpoint rules for prime.
+  [CASE equations](../../Silmaril/Logic/Temporal/TLA/DataElab/Case/Thms.lean) ·
+  [Native parsed regressions](../../tests/semantics/tla-sequence-source/Case.lean)
 - `ExternalSignature` lists admitted declaration IDs and expression arities.
   A used signature-only operator or positive-arity CONSTANT operator must
   match both the resolved signature and the admission table. A nullary
@@ -101,7 +108,7 @@ INSTANCE, and proof interpretation.
   by name.
 
 The core fragment excludes decimal and string literals, tuples and tuple
-binders, multi-binder images and CASE. The original entry point produces a
+binders, and multi-binder images. The original entry point produces a
 single-state data denotation. Endpoint selection adds prime in the checked
 fragment. Level checking can classify a proof-free theorem statement without
 treating it as a selectable definition or proof.
@@ -127,10 +134,18 @@ scalar and `Endpoints` entry points use the core fragment.
 - `S \cup T` lowers through the resolved binary union builtin. Both operands
   contribute to its level and may reach action level. For two tagged sets,
   membership in the result is membership in either operand.
+- `UNION F` lowers through the resolved unary builtin. For a tagged set of
+  tagged sets, membership is membership in some member of `F`.
+- `S \X T \X U` contains flat triples with one component from each set.
+  `(S \X T) \X U` contains pairs whose first component is itself a pair.
+  Lowering preserves the parsed factor sites and grouping.
 - The tagged adapter uses a fixed `CollectionPolicy` for an unrecognized
   union operand, function bound, function-set operand or malformed record
   schema. Union passes both evaluated operands to `.setUnion` in source order
-  if either fails to decode as a set. The record-set error identifies the
+  if either fails to decode as a set. Unary union reports its entire operand
+  through `.sUnion` if it or one of its members lacks the set tag. A source
+  product passes all evaluated factors, in order, to `.cartesian` if one
+  lacks the set tag. The record-set error identifies the
   first non-set field in source order.
 
 `Collections.lowerAction` also lowers `UNCHANGED e` to equality of the
@@ -169,8 +184,8 @@ vary independently in `S`, and `z` varies in `T`.
   uses the original function or image policy.
 
 This entry supports anonymous function constructors and data-level selection.
-Explicit source `\X`, named function definitions (including recursive
-definitions), and temporal binder lowering remain outside this entry.
+Named function definitions (including recursive definitions) and temporal
+binder lowering remain outside this entry.
 [Reference §§16.1.1–2](https://lamport.azurewebsites.net/tla/book-21-07-04.pdf#page=311) ·
 [Reference §§16.1.6–9](https://lamport.azurewebsites.net/tla/book-21-07-04.pdf#page=317) ·
 [Tagged binder laws](../../Silmaril/Logic/Temporal/TLA/Data/Tagged/Collections/Binders/Thms.lean)
@@ -233,8 +248,8 @@ actual. Retained nested primes also report a lowering diagnostic.
 [Collection action API](../../Silmaril/Logic/Temporal/TLA/DataElab/Collections/Defs.lean)
 
 For checked first-order module calls, use the collection selectors in
-`DataElab.Instances`. Source limits include explicit Cartesian product syntax,
-`STRING`, decimal literals, recursion, and temporal and proof forms.
+`DataElab.Instances`. Source limits include `STRING`, decimal literals,
+recursion, and temporal and proof forms.
 The resolver diagnoses an `@` outside an active RHS. The parser and resolver
 reject malformed empty index and update forms before lowering.
 [Collection INSTANCE replay](tla-instance-denotation.md)

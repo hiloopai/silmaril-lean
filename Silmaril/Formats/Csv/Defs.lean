@@ -20,6 +20,11 @@ abbrev Field := Bytes
 abbrev Row := List Field
 abbrev Rows := List Row
 
+/-- Record terminators recognized outside quotes. Each mode requires its exact bytes. -/
+inductive RecordEnding where
+  | crlf
+  | lf
+
 namespace Internal
 
 def quote : UInt8 := 0x22
@@ -41,30 +46,53 @@ def fieldData (b : UInt8) : Bool := b == quote || quotedData b
 inductive Alphabet where
   | ascii
   | utf8Bytes
+  | delimited (separator quoteByte : UInt8)
+
+@[simp] def Alphabet.separator : Alphabet → UInt8
+  | .ascii | .utf8Bytes => comma
+  | .delimited separator _ => separator
+
+def Alphabet.quoteByte : Alphabet → UInt8
+  | .ascii | .utf8Bytes => quote
+  | .delimited _ quoteByte => quoteByte
+
+@[simp] theorem Alphabet.quoteByte_ascii : Alphabet.ascii.quoteByte = quote := rfl
+@[simp] theorem Alphabet.quoteByte_utf8Bytes : Alphabet.utf8Bytes.quoteByte = quote := rfl
 
 def bareData : Alphabet → UInt8 → Bool
   | .ascii => textData
   | .utf8Bytes => fun b => textData b || decide (0x80 ≤ b)
+  | .delimited separator quoteByte => fun b =>
+      b != separator && b != quoteByte &&
+        ((0x20 ≤ b && b ≤ 0x7E) || decide (0x80 ≤ b))
 
 def quotedDataFor (alphabet : Alphabet) (b : UInt8) : Bool :=
-  bareData alphabet b || b == comma || b == cr || b == lf
+  bareData alphabet b || b == alphabet.separator || b == cr || b == lf
 
-def fieldDataFor (alphabet : Alphabet) (b : UInt8) : Bool := b == quote || quotedDataFor alphabet b
+def fieldDataFor (alphabet : Alphabet) (b : UInt8) : Bool :=
+  b == alphabet.quoteByte || quotedDataFor alphabet b
 
 @[simp] theorem bareData_ascii : bareData .ascii = textData := rfl
 @[simp] theorem quotedDataFor_ascii : quotedDataFor .ascii = quotedData := rfl
 @[simp] theorem fieldDataFor_ascii : fieldDataFor .ascii = fieldData := rfl
 
-/-- Double every quote in a field. -/
-def escape : Field → Bytes
-  | [] => []
-  | b :: rest => if b = quote then quote :: quote :: escape rest else b :: escape rest
+/-- Double every occurrence of the selected quote byte. -/
+def escape : Field → (quoteByte : UInt8 := quote) → Bytes
+  | [], _ => []
+  | b :: rest, quoteByte =>
+    if b = quoteByte then quoteByte :: quoteByte :: escape rest quoteByte else b :: escape rest quoteByte
 
-def quoteField (field : Field) : Bytes := quote :: escape field ++ [quote]
+def quoteField (field : Field) (quoteByte : UInt8 := quote) : Bytes :=
+  quoteByte :: escape field quoteByte ++ [quoteByte]
 
 end Internal
 
 open Internal
+
+/-- The canonical record terminator written after each row. -/
+def RecordEnding.bytes : RecordEnding → Bytes
+  | .crlf => [cr, Internal.lf]
+  | .lf => [Internal.lf]
 
 /-- Field contents and arities representable by the wire profile. -/
 def WellFormed (rows : Rows) : Prop :=
@@ -110,11 +138,11 @@ structure ParsedField (input : Bytes) where
 def readQuoted : (input : Bytes) → (alphabet : Alphabet := .ascii) → Option (ParsedField input)
   | [], _ => none
   | b :: bs, alphabet =>
-    if b = quote then
+    if b = alphabet.quoteByte then
       match bs with
       | [] => some ⟨[], [], by simp⟩
       | c :: cs =>
-        if c = quote then (readQuoted cs alphabet).map fun p => ⟨quote :: p.field, p.rest, by
+        if c = alphabet.quoteByte then (readQuoted cs alphabet).map fun p => ⟨c :: p.field, p.rest, by
           have := p.rest_le
           simp only [List.length_cons]; omega⟩
         else some ⟨[], c :: cs, by simp⟩
@@ -128,42 +156,55 @@ def readField (input : Bytes) (alphabet : Alphabet := .ascii) : Option (ParsedFi
   match input with
   | [] => some ⟨[], [], Nat.le_refl _⟩
   | b :: bs =>
-    if b = quote then (readQuoted bs alphabet).map fun p => ⟨p.field, p.rest, by
+    if b = alphabet.quoteByte then (readQuoted bs alphabet).map fun p => ⟨p.field, p.rest, by
       exact Nat.le_trans p.rest_le (Nat.le_succ _)⟩
     else some ⟨(b :: bs).takeWhile (bareData alphabet), (b :: bs).dropWhile (bareData alphabet),
       (List.dropWhile_sublist (bareData alphabet)).length_le⟩
 
+/-- Consume a record terminator from the nonempty suffix left by a field. -/
+def readRecordEnd (ending : RecordEnding) (b : UInt8) (bs : Bytes) :
+    Option {rest : Bytes // rest.length ≤ bs.length} :=
+  match ending with
+  | .lf => if b = lf then some ⟨bs, Nat.le_refl _⟩ else none
+  | .crlf =>
+    if b = cr then
+      match bs with
+      | c :: rest => if c = lf then some ⟨rest, Nat.le_succ _⟩ else none
+      | [] => none
+    else none
+
 /-- Finish a row and the following rows. An empty input here is an empty field. -/
-def readRecords (input : Bytes) (alphabet : Alphabet := .ascii) : Option (Row × Rows) := do
+def readRecords (input : Bytes) (alphabet : Alphabet := .ascii)
+    (ending : RecordEnding := .crlf) : Option (Row × Rows) := do
   let p ← readField input alphabet
   have _bound := p.rest_le
   match _h : p.rest with
   | [] => pure ([p.field], [])
   | b :: bs =>
-    if b = comma then
-      let (row, rows) ← readRecords bs alphabet
+    if b = alphabet.separator then
+      let (row, rows) ← readRecords bs alphabet ending
       pure (p.field :: row, rows)
-    else if b = cr then
-      match _hbs : bs with
-      | c :: rest =>
-        if c = lf then
-          match _hr : rest with
-          | [] => pure ([p.field], [])
-          | d :: ds =>
-            let (row, rows) ← readRecords (d :: ds) alphabet
-            pure ([p.field], row :: rows)
-        else none
-      | [] => none
-    else none
+    else
+      let suffix ← readRecordEnd ending b bs
+      have _suffixBound := suffix.property
+      match _hr : suffix.val with
+      | [] => pure ([p.field], [])
+      | d :: ds =>
+        let (row, rows) ← readRecords (d :: ds) alphabet ending
+        pure ([p.field], row :: rows)
 termination_by input.length
 decreasing_by all_goals simp_all only [List.length_cons]; omega
 
-def renderRow : Row → Bytes
-  | [] => []
-  | [field] => quoteField field ++ [cr, lf]
-  | field :: next :: rest => quoteField field ++ comma :: renderRow (next :: rest)
+def renderRow : Row → (separator : UInt8 := comma) → (ending : RecordEnding := .crlf) →
+    (quoteByte : UInt8 := quote) → Bytes
+  | [], _, _, _ => []
+  | [field], _, ending, quoteByte => quoteField field quoteByte ++ ending.bytes
+  | field :: next :: rest, separator, ending, quoteByte =>
+    quoteField field quoteByte ++ separator :: renderRow (next :: rest) separator ending quoteByte
 
-def render (rows : Rows) : Bytes := rows.flatMap renderRow
+def render (rows : Rows) (separator : UInt8 := comma) (ending : RecordEnding := .crlf)
+    (quoteByte : UInt8 := quote) : Bytes :=
+  rows.flatMap (renderRow · separator ending quoteByte)
 
 end Internal
 

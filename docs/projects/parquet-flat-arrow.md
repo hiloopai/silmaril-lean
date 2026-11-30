@@ -46,8 +46,9 @@ and successful decoding. Under this premise, `readAllPruned_equivalent`
 preserves the exact Arrow observation, including schema, ordered rows
 with duplicates, and the original outcome or retained error ordinal.
 Batch boundaries and bounded pull behavior lie outside this observation.
-The existing Hive partition path remains a separate pruning profile.
-[Query laws](../../Silmaril/Formats/Parquet/Snapshot/FlatInt32/Pruning/Thms.lean)
+[Query laws](../../Silmaril/Formats/Parquet/Snapshot/FlatInt32/Pruning/Thms.lean) ·
+[Checked source validation](#checked-source-validation) ·
+[Hive composition](#combined-hive-and-row-group-query)
 
 The four-group nullable fixture covers signed comparisons, retained order
 and duplicates, malformed or absent claims, and a retained group error.
@@ -61,6 +62,48 @@ checks ordered query results. The fixture SHA-256 is
 ```sh
 lake build --wfail +Silmaril.Formats.Parquet.Snapshot.FlatInt32.Pruning.Checks
 python3 scripts/parquet-int32-row-group-pruning/Oracle.py
+```
+
+### Checked source validation
+
+`FlatInt32.Pruning.Validation.validate limits schema bytes column` admits
+one immutable byte value and one physical leaf ordinal. It opens with the
+flat INT32 reader, reads the selected leaf's footer bounds once, and runs
+the original ordinal decoder for every group with usable bounds. Each
+successful decode checks the whole row group, including the other columns.
+Every present value in the selected leaf must lie inside the signed bounds.
+Nulls need no containment test, and loose containing bounds are accepted.
+[Runtime API](../../Silmaril/Formats/Parquet/Snapshot/FlatInt32/Pruning/Validation/Defs.lean)
+
+Admission defaults to 128 MiB of input and 1,024 row groups. The byte cap
+is checked before footer parsing and the group cap before group decoding.
+The existing reader limits govern footer traversal, group assembly and
+page decoding. An eligible group's decode failure or containment violation
+rejects admission with its original ordinal. Missing, inexact or otherwise
+ineligible statistics keep their groups, which may still report a read
+failure when queried.
+
+The successful `Checked` value is constructed privately and indexed by
+the exact bytes, schema, selected column and admission and reader limits.
+`Checked.scan` takes a comparison, literal and projection. The public
+proofs discharge `Query.InputSound` and apply the existing byte-reader
+observation law. The result has the same projected schema, ordered rows
+with duplicates, and terminal outcome, including the original ordinal of
+a retained failure. Batch boundaries remain outside the observation.
+[Theorems](../../Silmaril/Formats/Parquet/Snapshot/FlatInt32/Pruning/Validation/Thms.lean)
+
+Admission is a one-time pass over all candidates, which can require
+decoding the entire snapshot. The checked value keeps the snapshot,
+decoder and bounds. Each subsequent query filters ordinals with the cached
+bounds and decodes only the retained groups reached before EOF or an error.
+The regression observes fewer batches for excluding queries on the pinned
+fixture and compares the resulting ordered rows against PyArrow.
+
+```sh
+lake build --wfail +Silmaril.Formats.Parquet.Snapshot.FlatInt32.Pruning.Validation.Checks parquet-flat-scan-regression
+lake env leanchecker --fresh Silmaril.Formats.Parquet.Snapshot.FlatInt32.Pruning.Validation.Thms
+.lake/build/bin/parquet-flat-scan-regression > /tmp/parquet-source-validation.tsv
+python3 scripts/parquet-int32-row-group-pruning/Oracle.py /tmp/parquet-source-validation.tsv
 ```
 
 ## Hive scans
@@ -80,6 +123,102 @@ failure. Skip-open produces that same observation under
 real standalone snapshot exhaustion under the same binder, including lookup,
 open and every group read. A rejected file that opens and later fails can
 distinguish the two scan policies. [Composition laws](../../Silmaril/Formats/Hive/Manifest/ParquetSnapshot/Scan/Thms.lean)
+
+### Combined Hive and row-group query
+
+`Manifest.FlatInt32Query.runOrdered` checks a supplied listing using the
+bounded Hive inventory reader, then orders accepted occurrences by the
+literal lookup key. Repeated paths contribute repeated occurrences. The
+physical schema is the flat INT32 profile above and the virtual partition
+fields are nullable INT32. The query keeps a row only if both its typed
+partition predicate and its physical comparison return true. Projection
+can reorder or repeat columns and can have width zero.
+
+The optional partition decision is computed from the typed manifest cells.
+Only explicit false skips an occurrence before lookup. An unavailable or
+ineligible decision returns unknown and keeps the occurrence eligible for
+reading. The default caller pattern uses the typed partition predicate as
+the decision. For an opened file, the existing Parquet pruner removes
+excluding group ordinals before page decoding. Groups with unavailable
+or ineligible bounds stay in the source. The logical query still runs
+on all available rows, including rows from partition and statistics
+fallbacks. [Executable profile](../../Silmaril/Formats/Hive/Manifest/ParquetSnapshot/FlatInt32/Query/Defs.lean)
+
+`PartitionSound` requires each skip decision to agree with the logical
+partition predicate on its admitted virtual values, and the rejected
+file to open and reach EOF in the full reference. The manifest and
+lookup describe the caller's immutable dataset. Admission validates the
+supplied listing and its typed bindings. `BoundsSound` requires that
+each skipped group in a retained, opened file would decode successfully
+and that its bounds contain the present query values. Outside these
+premises a skipped lookup, open or read error can be absent from the
+optimized observation. A retained failure carries the original literal
+path, open or source stage, and original group ordinal when applicable.
+
+The theorem preserves the full ordered rows with their projected schema
+and terminal outcome, or the original indexed listing admission error.
+Empty batches and physical batch boundaries are outside the observation.
+The PyArrow 26.0.1 oracle compares Lean's ordered output with independent
+Hive path binding and full group reads, including the prefix before a
+damaged retained group. The schema-only fixture has SHA-256
+`126591d5de60c8516dd4de70d5752688d98b20a9e979aaf875edf9a146bdd98f`.
+[Observation laws](../../Silmaril/Formats/Hive/Manifest/ParquetSnapshot/FlatInt32/Query/Thms.lean)
+
+```sh
+lake build --wfail +Silmaril.Formats.Hive.Manifest.ParquetSnapshot.FlatInt32.Query.Checks
+lake env lean --run Silmaril/Formats/Hive/Manifest/ParquetSnapshot/FlatInt32/Query/Checks.lean > /tmp/hive-query.tsv
+python3 scripts/hive-flat-int32-query/Oracle.py /tmp/hive-query.tsv
+```
+
+### Prepared Hive query
+
+`FlatInt32Query.Prepared.prepare` applies the same bounded ordered listing
+admission, then captures a source for each data occurrence at its literal
+lookup key. Repeated paths remain separate occurrences. The prepared value has
+a private constructor and fixes the flat INT32 schema, selected leaf,
+reader limits, and immutable byte lookup. This entry point uses the standalone
+validator's `Unit` lookup error profile. Its query reports the original
+literal path, open or source stage, and group ordinal when available.
+[Runtime API](../../Silmaril/Formats/Hive/Manifest/ParquetSnapshot/FlatInt32/Query/Prepared/Defs.lean)
+
+**Preparation.** The application supplies the immutable byte lookup, including
+any I/O needed to capture the files. Preparation resolves every occurrence
+once, including repeats and files a later query may reject. It checks
+containment and full-group decoding for groups with usable bounds at the
+selected leaf. After successful group admission, an EOF check reuses the
+evidence of those decodes and checks the remaining groups for decoder
+success under the same limits. It discards decoded rows and records whether
+the full reader would finish. This work is query-independent and can decode
+every group once per occurrence. The validation caps default to 128 MiB and
+1,024 groups per
+snapshot, with the existing footer, page and decoder limits. Exceeding a cap
+or failing group admission leaves the occurrence ineligible for file
+skipping and caches the original full opener's result. An open or lookup
+failure stays at its original position.
+
+**Warm queries.** A query traverses the prepared occurrences and reuses the
+captured sources. Checked sources consult cached bounds and decode retained
+groups. Fallback sources use the full decoder. The runner omits a file
+only when the partition decision and logical partition predicate are both
+explicitly false and the captured source has checked EOF. Unsuccessful EOF
+checks and unknown decisions leave the file on the ordinary reader path,
+where original failures remain observable. Warm queries reuse the captured
+bytes in memory and can vary the comparison, literal, decision and
+projection. File omission saves warm decoder work for this immutable
+capture. The cost of obtaining the bytes belongs to preparation.
+
+The observation theorem uses the full reader on the same ordered listing and
+lookup. It preserves the projected schema, ordered rows with duplicates, and
+the first terminal outcome. The prepared query establishes its own group
+and file skip conditions. The EOF proof uses the exact captured bytes,
+schema, original group order and reader limits. [Observation laws](../../Silmaril/Formats/Hive/Manifest/ParquetSnapshot/FlatInt32/Query/Prepared/Thms.lean)
+
+```sh
+lake build --wfail +Silmaril.Formats.Hive.Manifest.ParquetSnapshot.FlatInt32.Query.Prepared.Checks parquet-flat-scan-regression
+lake env leanchecker --fresh Silmaril.Formats.Hive.Manifest.ParquetSnapshot.FlatInt32.Query.Prepared.Thms
+.lake/build/bin/parquet-flat-scan-regression > /tmp/hive-prepared-query.tsv
+python3 scripts/hive-flat-int32-query/Oracle.py --prepared /tmp/hive-prepared-query.tsv
+```
 
 ## Fixtures and checks
 

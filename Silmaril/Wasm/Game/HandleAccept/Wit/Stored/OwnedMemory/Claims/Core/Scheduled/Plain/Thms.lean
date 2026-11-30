@@ -21,35 +21,35 @@ open Machine.ReturnFrame.Occurrence (Edit Prefix)
 accepted tree index on its own side. This does not prove agreement of the
 preceding nominal prepare reads. -/
 theorem runBody_claimSpend {grow : SingleThreaded.GrowOracle} {sig : Signature}
-    (update : Spend) (reference : CStore (core3 grow)) (state : HostState sig) (thread : Option (Option ThreadId)) :
-    runBody (claims.spend update) reference state thread = (reference, { state with writer := update.apply state.writer }, .ok ()) := rfl
+    (update : Spend) {view : CoreEngine.CoreView (core3 grow) (CanonHost (core3 grow))} (reference : CStore (core3 grow)) (state : HostState sig) (thread : Option (Option ThreadId)) :
+    runBody (claims.spend update) view reference state thread = (reference, { state with writer := update.apply state.writer }, .ok ()) := rfl
 
 /-- At the actual publication read, alias, stale index and exhaustion agree;
 successful writes preserve indexed claim agreement without sharing tickets or journals. -/
 theorem runBody_publishRootAt_agrees {grow : SingleThreaded.GrowOracle} {sig : Signature}
-    {left right : HostState sig} (agrees : left.writer.IndexedClaimsAgree right.writer) (reference : CStore (core3 grow))
+    {left right : HostState sig} (agrees : left.writer.IndexedClaimsAgree right.writer) {view : CoreEngine.CoreView (core3 grow) (CanonHost (core3 grow))} (reference : CStore (core3 grow))
     (tree : Tree sig) (leftTicket rightTicket : Nat) (expected : Option Nat) (thread : Option (Option ThreadId)) :
     ∃ lhs rhs verdict,
-      runBody (publishRootAt leftTicket tree expected) reference left thread = (reference, lhs, .ok verdict) ∧
-      runBody (publishRootAt rightTicket tree expected) reference right thread = (reference, rhs, .ok verdict) ∧
+      runBody (publishRootAt leftTicket tree expected) view reference left thread = (reference, lhs, .ok verdict) ∧
+      runBody (publishRootAt rightTicket tree expected) view reference right thread = (reference, rhs, .ok verdict) ∧
       lhs.writer.IndexedClaimsAgree rhs.writer :=
   Silmaril.Proofs.Wasm.Game.HandleAccept.Wit.OwnedMemory.Claims.PlainScheduled.indexedClaims_publishRootAt
     agrees reference tree leftTicket rightTicket expected thread
 
 /-- The non-suspending interpreter resolves the caller from its live thread and task arenas. -/
 theorem runBody_currentInst {E : CoreEngine} {Host Result : Type} (next : Option InstId → P E Host Result)
-    (reference : CStore E) (host : Host) (thread : Option ThreadId) :
-    runBody (currentInst?.bind next) reference host (some thread) =
+    {view : CoreEngine.CoreView E (CanonHost E)} (reference : CStore E) (host : Host) (thread : Option ThreadId) :
+    runBody (currentInst?.bind next) view reference host (some thread) =
       match callerInstance reference thread with
-      | .ok caller => runBody (next caller) reference host (some thread)
+      | .ok caller => runBody (next caller) view reference host (some thread)
       | .error issue => (reference, host, .error issue) :=
   Silmaril.Proofs.Wasm.Game.HandleAccept.Wit.OwnedMemory.Claims.PlainScheduled.resolve_caller next reference host thread
 
 theorem runBody_confined_currentInst {E : CoreEngine} {Host Result : Type} (next : Option InstId → P E Host Result)
-    (reference : CStore E) (host : Host) (thread : Option ThreadId) :
-    runBody (confine (currentInst?.bind next)) reference host (some thread) =
+    {view : CoreEngine.CoreView E (CanonHost E)} (reference : CStore E) (host : Host) (thread : Option ThreadId) :
+    runBody (confine (currentInst?.bind next)) view reference host (some thread) =
       match callerInstance reference thread with
-      | .ok caller => runBody (confine (next caller)) reference host (some thread)
+      | .ok caller => runBody (confine (next caller)) view reference host (some thread)
       | .error issue => (reference, host, .error issue) :=
   Silmaril.Proofs.Wasm.Game.HandleAccept.Wit.OwnedMemory.Claims.PlainScheduled.resolve_caller_confined next reference host thread
 
@@ -61,7 +61,7 @@ theorem runBody_steps {E : CoreEngine} {Host Result : Type} (body : P E Host Res
     (segs : List (Machine.Seg E Host)) (rest : List (Machine.Activation E Host))
     (profile : ProfileKind) (ready : HostReady Host) (dispatch : Call E → P E Host (Ret E))
     (focused : start.ctl = ⟨thread, .prog (body >>= finish), segs⟩ :: rest)
-    (success : runBody body start.store start.host = (updated, host, .ok result)) :
+    (success : runBody body (E.view start.core) start.store start.host = (updated, host, .ok result)) :
     ∃ labels, labels.all (· matches .tau) = true ∧
       Machine.Steps profile ready dispatch start labels
         { start with store := updated, host, ctl := ⟨thread, .prog (finish result), segs⟩ :: rest } :=
@@ -76,7 +76,7 @@ theorem runBody_thread_steps {E : CoreEngine} {Host Result : Type} (body : P E H
     (segs : List (Machine.Seg E Host)) (rest : List (Machine.Activation E Host))
     (profile : ProfileKind) (ready : HostReady Host) (dispatch : Call E → P E Host (Ret E))
     (focused : start.ctl = ⟨thread, .prog (body >>= finish), segs⟩ :: rest)
-    (success : runBody body start.store start.host (some thread) = (updated, host, .ok result)) :
+    (success : runBody body (E.view start.core) start.store start.host (some thread) = (updated, host, .ok result)) :
     ∃ labels, labels.all (· matches .tau) = true ∧
       Machine.Steps profile ready dispatch start labels
         { start with store := updated, host, ctl := ⟨thread, .prog (finish result), segs⟩ :: rest } :=
@@ -91,7 +91,7 @@ theorem runBody_thread_tracks_all {E : CoreEngine} {Host Result : Type} (body : 
     (segs : List (Machine.Seg E Host)) (rest : List (Machine.Activation E Host))
     (profile : ProfileKind) (ready : HostReady Host) (dispatch : Call E → P E Host (Ret E))
     (focused : start.ctl = ⟨thread, .prog (body >>= finish), segs⟩ :: rest)
-    (success : runBody body start.store start.host (some thread) = (updated, host, .ok result)) :
+    (success : runBody body (E.view start.core) start.store start.host (some thread) = (updated, host, .ok result)) :
     ∃ labels, labels.all (· matches .tau) = true ∧
       ∀ place, Machine.ReturnFrame.Occurrence.Prefix profile ready dispatch start place labels
         { start with store := updated, host, ctl := ⟨thread, .prog (finish result), segs⟩ :: rest } place :=
@@ -106,8 +106,8 @@ theorem runBody_thread_tracks_framed {E : CoreEngine} {Host Result Observed : Ty
     (segs : List (Machine.Seg E Host)) (rest : List (Machine.Activation E Host))
     (profile : ProfileKind) (ready : HostReady Host) (dispatch : Call E → P E Host (Ret E))
     (focused : start.ctl = ⟨thread, .prog (body >>= finish), segs⟩ :: rest)
-    (success : runBody body start.store start.host (some thread) = (updated, host, .ok result))
-    (project : Host → Observed) (framed : FramesHost project body start.store start.host (some thread)) :
+    (success : runBody body (E.view start.core) start.store start.host (some thread) = (updated, host, .ok result))
+    (project : Host → Observed) (framed : FramesHost project body (E.view start.core) start.store start.host (some thread)) :
     ∃ labels, labels.all (· matches .tau) = true ∧
       let reached := { start with store := updated, host, ctl := ⟨thread, .prog (finish result), segs⟩ :: rest }
       (∀ place, Machine.ReturnFrame.Occurrence.Prefix profile ready dispatch start place labels reached place) ∧
@@ -135,28 +135,28 @@ theorem HostFramedSteps.project_eq {E : CoreEngine} {Host Observed : Type} {proj
   | next _ frame _ ih => exact ih.trans frame
 
 theorem framesHost_currentInst {E : CoreEngine} {Host Result Observed : Type} (project : Host → Observed)
-    (rest : Option InstId → P E Host Result) (reference : CStore E) (host : Host) (thread : Option ThreadId) :
-    FramesHost project (currentInst?.bind rest) reference host (some thread) =
+    (rest : Option InstId → P E Host Result) {view : CoreEngine.CoreView E (CanonHost E)} (reference : CStore E) (host : Host) (thread : Option ThreadId) :
+    FramesHost project (currentInst?.bind rest) view reference host (some thread) =
       match callerInstance reference thread with
-      | .ok caller => FramesHost project (rest caller) reference host (some thread)
+      | .ok caller => FramesHost project (rest caller) view reference host (some thread)
       | .error _ => True :=
   Silmaril.Proofs.Wasm.Game.HandleAccept.Wit.OwnedMemory.Claims.PlainScheduled.framesCaller project rest reference host thread
 
 theorem framesHost_memorySelection {grow : SingleThreaded.GrowOracle} {sig : Signature}
     (destination : RecordDestination) (pointer : FlatValue) (handle : BitVec 32)
-    (store : CStore (core3 grow)) (state : HostState sig) (thread : Option ThreadId)
+    {view : CoreEngine.CoreView (core3 grow) (CanonHost (core3 grow))} (store : CStore (core3 grow)) (state : HostState sig) (thread : Option ThreadId)
     (word : Stored.flatType pointer = ABI.pointerType destination.width)
-    (checked : destination.check store = .ok ()) :
+    (checked : destination.check view = .ok ()) :
     FramesHost HostState.writer (selectMemoryDestination destination [.int .i32 handle, pointer])
-      store state (some thread) :=
+      view store state (some thread) :=
   Silmaril.Proofs.Wasm.Game.HandleAccept.Wit.OwnedMemory.Claims.PlainScheduled.framesMemorySelection
     destination pointer handle store state thread word checked
 
 theorem framesHost_flatSelection {grow : SingleThreaded.GrowOracle} {sig : Signature}
     (destination : RecordDestination) (schema : Stored.TypeOf) (handle : BitVec 32)
-    (store : CStore (core3 grow)) (state : HostState sig) (thread : Option ThreadId)
-    (checked : destination.check store = .ok ()) :
-    FramesHost HostState.writer (selectFlatDestination destination schema [.int .i32 handle]) store state (some thread) :=
+    {view : CoreEngine.CoreView (core3 grow) (CanonHost (core3 grow))} (store : CStore (core3 grow)) (state : HostState sig) (thread : Option ThreadId)
+    (checked : destination.check view = .ok ()) :
+    FramesHost HostState.writer (selectFlatDestination destination schema [.int .i32 handle]) view store state (some thread) :=
   Silmaril.Proofs.Wasm.Game.HandleAccept.Wit.OwnedMemory.Claims.PlainScheduled.framesFlatSelection
     destination schema handle store state thread checked
 
@@ -166,7 +166,7 @@ theorem runBody_thread_tracks {E : CoreEngine} {Host Result : Type} (body : P E 
     (segs : List (Machine.Seg E Host)) (rest : List (Machine.Activation E Host))
     (profile : ProfileKind) (ready : HostReady Host) (dispatch : Call E → P E Host (Ret E))
     (focused : start.ctl = ⟨thread, .prog (body >>= finish), segs⟩ :: rest)
-    (success : runBody body start.store start.host (some thread) = (updated, host, .ok result)) :
+    (success : runBody body (E.view start.core) start.store start.host (some thread) = (updated, host, .ok result)) :
     ∃ labels, labels.all (· matches .tau) = true ∧
       Machine.ReturnFrame.Occurrence.RetainsActiveSlots profile ready dispatch start labels
         { start with store := updated, host, ctl := ⟨thread, .prog (finish result), segs⟩ :: rest } := by
@@ -182,7 +182,7 @@ theorem runBody_trap_tracks {E : CoreEngine} {Host Result : Type} (body : P E Ho
     (segs : List (Machine.Seg E Host)) (rest : List (Machine.Activation E Host))
     (profile : ProfileKind) (ready : HostReady Host) (dispatch : Call E → P E Host (Ret E))
     (focused : start.ctl = ⟨thread, .prog (body >>= finish), segs⟩ :: rest)
-    (failed : runBody body start.store start.host (some thread) = (updated, host, .error (.trapped reason))) :
+    (failed : runBody body (E.view start.core) start.store start.host (some thread) = (updated, host, .error (.trapped reason))) :
     ∃ count, ∀ mark, Trail profile ready dispatch start mark (List.replicate count .tau ++ [.trap reason])
       (Machine.StepDefs.trapCfg { start with store := updated, host }) (mark.bind (Edit.clear : Edit E Host).follow) :=
   Silmaril.Proofs.Wasm.Game.HandleAccept.Wit.OwnedMemory.Claims.PlainScheduled.body_trap_tracks
@@ -197,7 +197,7 @@ theorem runBody_trap_steps {E : CoreEngine} {Host Result : Type} (body : P E Hos
     (segs : List (Machine.Seg E Host)) (rest : List (Machine.Activation E Host))
     (profile : ProfileKind) (ready : HostReady Host) (dispatch : Call E → P E Host (Ret E))
     (focused : start.ctl = ⟨thread, .prog (body >>= finish), segs⟩ :: rest)
-    (failed : runBody body start.store start.host (some thread) = (updated, host, .error (.trapped reason))) :
+    (failed : runBody body (E.view start.core) start.store start.host (some thread) = (updated, host, .error (.trapped reason))) :
     ∃ count, Machine.Steps profile ready dispatch start (List.replicate count .tau ++ [.trap reason])
       (Machine.StepDefs.trapCfg { start with store := updated, host }) :=
   Silmaril.Proofs.Wasm.Game.HandleAccept.Wit.OwnedMemory.Claims.PlainScheduled.body_trap_steps
@@ -207,15 +207,16 @@ theorem runBody_trap_steps {E : CoreEngine} {Host Result : Type} (body : P E Hos
 before lifting. An ordinary refusal has the same canonical store and authority
 as entry; the only effect is its typed reply in the journal. -/
 theorem invoke_memory {sig : Stored.Signature} {grow : SingleThreaded.GrowOracle}
+    {view : CoreEngine.CoreView (core3 grow) (CanonHost (core3 grow))}
     (ticket : Nat) (contract : Contract sig) (memory : Option Nat) (args : List FlatValue)
     (reference : CStore (core3 grow)) (host : HostState sig) (thread : Option ThreadId) :
     let binding : Binding sig := ⟨contract.name.2, contract.inst, .accept contract memory⟩
-    runBody (do Scheduled.finish ticket (← Scheduled.invoke ticket binding args)) reference host (some thread) =
+    runBody (do Scheduled.finish ticket (← Scheduled.invoke ticket binding args)) view reference host (some thread) =
       match callerInstance reference thread with
       | .error issue => (reference, host, .error issue)
       | .ok caller =>
         if caller = some contract.inst ∧ (reference.inst? contract.inst).any (·.mayLeave) then
-          runBody (do Scheduled.finish ticket (← Scheduled.accept ticket contract memory args)) reference host (some thread)
+          runBody (do Scheduled.finish ticket (← Scheduled.accept ticket contract memory args)) view reference host (some thread)
         else
           (reference, host.record (.refused ticket .wrongContext), .ok [i32Flat 1, i32Flat 0]) :=
   Silmaril.Proofs.Wasm.Game.HandleAccept.Wit.OwnedMemory.Claims.PlainScheduled.invoke_memory
@@ -224,18 +225,19 @@ theorem invoke_memory {sig : Stored.Signature} {grow : SingleThreaded.GrowOracle
 /-- The actual Core host embedder applies the memory admission rule after
 recording the entry ticket. A caller refusal neither lifts nor publishes. -/
 theorem embedder_memory {sig : Signature} {grow : SingleThreaded.GrowOracle}
+    {view : CoreEngine.CoreView (core3 grow) (CanonHost (core3 grow))}
     (bindings : List (Binding sig)) (name : String) (type : V1.FuncType)
     (contract : Contract sig) (memory : Option Nat) (args : List FlatValue)
     (reference : CStore (core3 grow)) (state : HostState sig) (thread : Option ThreadId)
     (linked : resolveBinding bindings name type = .ok ⟨contract.name.2, contract.inst, .accept contract memory⟩) :
     let entered := state.enter name type args
     let ticket := state.nextTicket
-    runBody ((host bindings).embedder name type args) reference state (some thread) =
+    runBody ((host bindings).embedder name type args) view reference state (some thread) =
       match callerInstance reference thread with
       | .error issue => (reference, entered, .error issue)
       | .ok caller =>
         if caller = some contract.inst ∧ (reference.inst? contract.inst).any (·.mayLeave) then
-          runBody (do Scheduled.finish ticket (← Scheduled.accept ticket contract memory args)) reference entered (some thread)
+          runBody (do Scheduled.finish ticket (← Scheduled.accept ticket contract memory args)) view reference entered (some thread)
         else (reference, entered.record (.refused ticket .wrongContext), .ok [i32Flat 1, i32Flat 0]) :=
   Silmaril.Proofs.Wasm.Game.HandleAccept.Wit.OwnedMemory.Claims.PlainScheduled.embedder_memory
     bindings name type contract memory args reference state thread linked
@@ -243,10 +245,11 @@ theorem embedder_memory {sig : Signature} {grow : SingleThreaded.GrowOracle}
 /-- Failed binding resolution records its typed reason and traps without running
 any binding body. Machine lockdown is given by `runBody_trap_steps`. -/
 theorem embedder_unresolved {sig : Signature} {grow : SingleThreaded.GrowOracle}
+    {view : CoreEngine.CoreView (core3 grow) (CanonHost (core3 grow))}
     (bindings : List (Binding sig)) (name : String) (type : V1.FuncType) (args : List FlatValue)
     (reference : CStore (core3 grow)) (state : HostState sig) (thread : Option ThreadId) (issue : Issue)
     (unresolved : resolveBinding bindings name type = .error issue) :
-    runBody ((host bindings).embedder name type args) reference state (some thread) =
+    runBody ((host bindings).embedder name type args) view reference state (some thread) =
       (reference, (state.enter name type args).record (.bindingTrap state.nextTicket issue),
         .error (.trapped (.hostTrap "invalid mixed acceptor import binding"))) :=
   Silmaril.Proofs.Wasm.Game.HandleAccept.Wit.OwnedMemory.Claims.PlainScheduled.embedder_unresolved
@@ -255,15 +258,16 @@ theorem embedder_unresolved {sig : Signature} {grow : SingleThreaded.GrowOracle}
 /-- The memory accept body writes exactly the checked arena result. It records a
 publication followed by a successful return, or a typed refusal without publishing. -/
 theorem accept_body {sig : Signature} {grow : SingleThreaded.GrowOracle}
+    {view : CoreEngine.CoreView (core3 grow) (CanonHost (core3 grow))}
     (ticket : Nat) (contract : Contract sig) (memory : Option Nat) (args : List FlatValue)
     (reference : CStore (core3 grow)) (host : HostState sig) :
-    let call := Endpoints.Core.Scheduled.nodeCall contract reference args
+    let call := Endpoints.Core.Scheduled.nodeCall contract memory view args
     let attempt := Core.attempt contract memory ⟨reference, host.writer⟩ call
     let state : HostState sig := { host with writer := attempt.1.writer }
     let reply := match attempt.2 with
       | .ok handle => (state.record (.published ticket handle.toNat), completion ticket (.ok handle.toNat))
       | .error issue => (state, completion ticket (.error (.accept issue)))
-    runBody (do Scheduled.finish ticket (← Scheduled.accept ticket contract memory args)) reference host =
+    runBody (do Scheduled.finish ticket (← Scheduled.accept ticket contract memory args)) view reference host =
       (attempt.1.reference, reply.1.record reply.2.1, .ok reply.2.2) :=
   Silmaril.Proofs.Wasm.Game.HandleAccept.Wit.OwnedMemory.Claims.PlainScheduled.body
     ticket contract memory args reference host
@@ -271,13 +275,14 @@ theorem accept_body {sig : Signature} {grow : SingleThreaded.GrowOracle}
 /-- Once the binding admits the caller, both memory accept paths have the same
 canonical store effects, status and handle, embedded writer state and typed refusal. -/
 theorem memory_plain (sig : PlainSignature) {grow : SingleThreaded.GrowOracle}
+    {view : CoreEngine.CoreView (core3 grow) (CanonHost (core3 grow))}
     (ticket : Nat) (contract : Contract sig.val) (memory : Option Nat) (args : List FlatValue)
     (reference : CStore (core3 grow)) (oldHost : Endpoints.Core.Scheduled.HostState sig.val)
     (journal : HostState sig.val)
     (writer : journal.writer = (Core.Plain.embedWorld sig (⟨reference, oldHost.writer⟩ :
       Endpoints.Core.World grow sig.val)).writer) :
-    let old := Endpoints.Core.Scheduled.acceptAttempt contract memory oldHost reference args
-    let new := runBody (do Scheduled.finish ticket (← Scheduled.accept ticket contract memory args)) reference journal
+    let old := Endpoints.Core.Scheduled.acceptAttempt contract memory oldHost reference view args
+    let new := runBody (do Scheduled.finish ticket (← Scheduled.accept ticket contract memory args)) view reference journal
     let refused := new.2.1.newestFirst.head?.bind fun event => match event with
       | .refused _ issue => oldIssue issue
       | _ => none
@@ -292,6 +297,7 @@ theorem memory_plain (sig : PlainSignature) {grow : SingleThreaded.GrowOracle}
 plain writer embedding and the endpoint-only load's store, result and refusal.
 The new journal additionally records entry and, on success, publication. -/
 theorem embedder_admitted_plain (sig : PlainSignature) {grow : SingleThreaded.GrowOracle}
+    {view : CoreEngine.CoreView (core3 grow) (CanonHost (core3 grow))}
     (bindings : List (Binding sig.val)) (name : String) (type : V1.FuncType)
     (contract : Contract sig.val) (memory : Option Nat) (args : List FlatValue)
     (reference : CStore (core3 grow)) (oldHost : Endpoints.Core.Scheduled.HostState sig.val)
@@ -301,8 +307,8 @@ theorem embedder_admitted_plain (sig : PlainSignature) {grow : SingleThreaded.Gr
     (mayLeave : (reference.inst? contract.inst).any (·.mayLeave) = true)
     (writer : state.writer = (Core.Plain.embedWorld sig (⟨reference, oldHost.writer⟩ :
       Endpoints.Core.World grow sig.val)).writer) :
-    let old := Endpoints.Core.Scheduled.acceptAttempt contract memory oldHost reference args
-    let new := runBody ((host bindings).embedder name type args) reference state (some thread)
+    let old := Endpoints.Core.Scheduled.acceptAttempt contract memory oldHost reference view args
+    let new := runBody ((host bindings).embedder name type args) view reference state (some thread)
     let refused := new.2.1.newestFirst.head?.bind fun event => match event with
       | .refused _ issue => oldIssue issue
       | _ => none
@@ -331,7 +337,7 @@ theorem embedder_admitted_plain_steps (sig : PlainSignature) {grow : SingleThrea
     (mayLeave : (start.store.inst? contract.inst).any (·.mayLeave) = true)
     (writer : start.host.writer = (Core.Plain.embedWorld sig (⟨start.store, oldHost.writer⟩ :
       Endpoints.Core.World grow sig.val)).writer) :
-    let old := Endpoints.Core.Scheduled.acceptAttempt contract memory oldHost start.store args
+    let old := Endpoints.Core.Scheduled.acceptAttempt contract memory oldHost start.store ((core3 grow).view start.core) args
     ∃ (labels : List (Machine.Label (core3 grow) (HostState sig.val))) (reached : HostState sig.val),
       (∀ label ∈ labels, label = .tau) ∧
       Machine.Steps profile ready (specDispatch ready (host (grow := grow) bindings)) start labels
@@ -346,7 +352,7 @@ theorem embedder_admitted_plain_steps (sig : PlainSignature) {grow : SingleThrea
         | _ => none).toList ++ oldHost.refusals ∧
       reached.publications = start.host.publications ++
         ((Claims.Core.attempt contract memory ⟨start.store, start.host.writer⟩
-          (Endpoints.Core.Scheduled.nodeCall contract start.store args)).2.toOption.map
+          (Endpoints.Core.Scheduled.nodeCall contract memory ((core3 grow).view start.core) args)).2.toOption.map
             fun handle => (start.host.nextTicket, handle.toNat)).toList :=
   Silmaril.Proofs.Wasm.Game.HandleAccept.Wit.OwnedMemory.Claims.PlainScheduled.embedder_admitted_plain_steps
     sig bindings name type contract memory args start oldHost thread segments rest profile ready focused
@@ -411,7 +417,7 @@ theorem prepend_embedder_callout {E : CoreEngine} {Host : Type}
     {start final : Machine.Config E Host} {thread continuation}
     {core : E.Thread (CanonHost E)} {segments rest name type args labels}
     (parked : start.ctl = ⟨thread, .core core continuation, segments⟩ :: rest)
-    (calling : E.status start.store.core core = .callout (.embedder name type) args)
+    (calling : E.status start.core core = .callout (.embedder name type) args)
     (tail : Machine.Steps profile ready (specDispatch ready impl)
       { start with ctl := ⟨thread, .prog (calloutBody Limits.spec Quirks.none ready impl
           start.store thread (.embedder name type) args),
@@ -433,22 +439,22 @@ theorem parked_admitted_plain_steps (sig : PlainSignature) {grow : SingleThreade
     (profile : ProfileKind) (ready : HostReady (HostState sig.val))
     {core continuation segments rest}
     (parked : start.ctl = ⟨thread, .core core continuation, segments⟩ :: rest)
-    (calling : (core3 grow).status start.store.core core = .callout (.embedder name type) args)
+    (calling : (core3 grow).status start.core core = .callout (.embedder name type) args)
     (linked : resolveBinding bindings name type = .ok ⟨contract.name.2, contract.inst, .accept contract memory⟩)
     (caller : callerInstance start.store thread = .ok (some contract.inst))
     (mayLeave : (start.store.inst? contract.inst).any (·.mayLeave) = true)
     (writer : start.host.writer = (Core.Plain.embedWorld sig (⟨start.store, oldHost.writer⟩ :
       Endpoints.Core.World grow sig.val)).writer) :
-    let old := Endpoints.Core.Scheduled.acceptAttempt contract memory oldHost start.store args
+    let old := Endpoints.Core.Scheduled.acceptAttempt contract memory oldHost start.store ((core3 grow).view start.core) args
     let attempt := Claims.Core.attempt contract memory ⟨start.store, start.host.writer⟩
-      (Endpoints.Core.Scheduled.nodeCall contract start.store args)
+      (Endpoints.Core.Scheduled.nodeCall contract memory ((core3 grow).view start.core) args)
     ∃ (labels : List (Machine.Label (core3 grow) (HostState sig.val))) (reached : HostState sig.val),
       (∀ label ∈ labels, label = .tau) ∧
       Machine.Steps profile ready (specDispatch ready (host (grow := grow) bindings)) start labels
         { start with
           store := old.1
           host := reached
-          ctl := ⟨thread, .core ((core3 grow).resume old.1.core core (.values old.2.2)) continuation,
+          ctl := ⟨thread, .core ((core3 grow).resume start.core core (.values old.2.2)) continuation,
             segments⟩ :: rest } ∧
       reached.writer = (Core.Plain.embedWorld sig (⟨old.1, old.2.1.writer⟩ :
         Endpoints.Core.World grow sig.val)).writer ∧
@@ -472,7 +478,7 @@ theorem parked_binding_trap_steps {sig : Signature} {grow : SingleThreaded.GrowO
     (profile : ProfileKind) (ready : HostReady (HostState sig)) (issue : Issue)
     {core continuation segments rest}
     (parked : start.ctl = ⟨thread, .core core continuation, segments⟩ :: rest)
-    (calling : (core3 grow).status start.store.core core = .callout (.embedder name type) args)
+    (calling : (core3 grow).status start.core core = .callout (.embedder name type) args)
     (unresolved : resolveBinding bindings name type = .error issue) :
     let reached := (start.host.enter name type args).record (.bindingTrap start.host.nextTicket issue)
     let reason := TrapReason.hostTrap "invalid mixed acceptor import binding"
@@ -491,7 +497,7 @@ theorem parked_caller_refusal_steps {sig : Signature} {grow : SingleThreaded.Gro
     (profile : ProfileKind) (ready : HostReady (HostState sig))
     {core continuation segments rest}
     (parked : start.ctl = ⟨thread, .core core continuation, segments⟩ :: rest)
-    (calling : (core3 grow).status start.store.core core = .callout (.embedder name type) args)
+    (calling : (core3 grow).status start.core core = .callout (.embedder name type) args)
     (linked : resolveBinding bindings name type = .ok ⟨contract.name.2, contract.inst, .accept contract memory⟩)
     (caller : Option InstId) (resolved : callerInstance start.store thread = .ok caller)
     (refused : ¬(caller = some contract.inst ∧ (start.store.inst? contract.inst).any (·.mayLeave))) :
@@ -501,7 +507,7 @@ theorem parked_caller_refusal_steps {sig : Signature} {grow : SingleThreaded.Gro
       Machine.Steps profile ready (specDispatch ready (host (grow := grow) bindings)) start labels
         { start with
           host := reached
-          ctl := ⟨thread, .core ((core3 grow).resume start.store.core core (.values [i32Flat 1, i32Flat 0]))
+          ctl := ⟨thread, .core ((core3 grow).resume start.core core (.values [i32Flat 1, i32Flat 0]))
             continuation, segments⟩ :: rest } ∧
       reached.writer = start.host.writer ∧ reached.publications = start.host.publications :=
   Silmaril.Proofs.Wasm.Game.HandleAccept.Wit.OwnedMemory.Claims.PlainScheduled.parked_caller_refusal_steps
@@ -519,7 +525,7 @@ theorem parked_closed_give_steps {sig : Signature} {grow : SingleThreaded.GrowOr
     (profile : ProfileKind) (ready : HostReady (HostState sig)) {entry : InstState}
     {core continuation segments rest}
     (parked : start.ctl = ⟨thread, .core core continuation, segments⟩ :: rest)
-    (calling : (core3 grow).status start.store.core core = .callout (.embedder name type) args)
+    (calling : (core3 grow).status start.core core = .callout (.embedder name type) args)
     (linked : resolveBinding bindings name type = .ok ⟨name, inst,
       schema.elim (.givePayload destination) (.giveFlat destination)⟩)
     (caller : callerInstance start.store thread = .ok (some inst))
@@ -534,16 +540,16 @@ theorem parked_closed_give_steps {sig : Signature} {grow : SingleThreaded.GrowOr
       (List.replicate count .tau)
       { start with
         host := reached
-        ctl := ⟨thread, .core ((core3 grow).resume start.store.core core (.values reply.2))
+        ctl := ⟨thread, .core ((core3 grow).resume start.core core (.values reply.2))
           continuation, segments⟩ :: rest } ∧ reached.writer = start.host.writer ∧
       (start.CoreGrowing → Machine.Config.CoreGrowing { start with
         host := reached
-        ctl := ⟨thread, .core ((core3 grow).resume start.store.core core (.values reply.2))
+        ctl := ⟨thread, .core ((core3 grow).resume start.core core (.values reply.2))
           continuation, segments⟩ :: rest }) ∧
       (∀ place, Machine.ReturnFrame.Occurrence.Prefix profile ready (specDispatch ready impl)
         start place (List.replicate count .tau)
         { start with host := reached, ctl := ⟨thread,
-          .core ((core3 grow).resume start.store.core core (.values reply.2)) continuation, segments⟩ :: rest } place) := by
+          .core ((core3 grow).resume start.core core (.values reply.2)) continuation, segments⟩ :: rest } place) := by
   obtain ⟨count, run, writer, growing, tracks, _⟩ :=
     Silmaril.Proofs.Wasm.Game.HandleAccept.Wit.OwnedMemory.Claims.PlainScheduled.parked_closed_give_steps
       bindings name type args inst destination schema start thread profile ready parked calling linked caller live closed impl embedder
@@ -566,7 +572,7 @@ theorem parked_closed_give_rejoin {sig : Signature} {grow : SingleThreaded.GrowO
     (profile : ProfileKind) (ready : HostReady (HostState sig)) {entry : InstState}
     {core continuation segments rest}
     (parked : start.ctl = ⟨thread, .core core continuation, segments⟩ :: rest)
-    (calling : (core3 grow).status start.store.core core = .callout (.embedder name type) args)
+    (calling : (core3 grow).status start.core core = .callout (.embedder name type) args)
     (linked : resolveBinding bindings name type = .ok ⟨name, inst,
       schema.elim (.givePayload destination) (.giveFlat destination)⟩)
     (caller : callerInstance start.store thread = .ok (some inst))
@@ -575,7 +581,7 @@ theorem parked_closed_give_rejoin {sig : Signature} {grow : SingleThreaded.GrowO
     let reply := schema.elim (completion start.host.nextTicket (.error .wrongContext))
       (fun payload => flatCompletion start.host.nextTicket (ABI.flatten destination.width payload)
         (.error .wrongContext))
-    let next := Machine.Focus.core ((core3 grow).resume start.store.core core (.values reply.2)) continuation
+    let next := Machine.Focus.core ((core3 grow).resume start.core core (.values reply.2)) continuation
     let leftNext := { start with
       host := (start.host.enter name type args).record reply.1, ctl := ⟨thread, next, segments⟩ :: rest }
     ∃ leftCount rightCount rightNext otherSegments otherRest,
@@ -608,12 +614,12 @@ theorem parked_give_payload {sig : Signature} {grow : SingleThreaded.GrowOracle}
     (start : Machine.Config (core3 grow) (HostState sig)) (thread : Option ThreadId)
     (profile : ProfileKind) (ready : HostReady (HostState sig)) {core continuation segments rest}
     (parked : start.ctl = ⟨thread, .core core continuation, segments⟩ :: rest)
-    (calling : (core3 grow).status start.store.core core = .callout (.embedder name type) [.int .i32 handle, pointer])
+    (calling : (core3 grow).status start.core core = .callout (.embedder name type) [.int .i32 handle, pointer])
     (linked : resolveBinding bindings name type = .ok ⟨name, inst, .givePayload destination⟩)
     (caller : callerInstance start.store thread = .ok (some inst))
     (mayLeave : (start.store.inst? inst).any (·.mayLeave) = true)
     (word : Stored.flatType pointer = ABI.pointerType destination.width)
-    (destinationChecked : destination.check start.store = .ok ())
+    (destinationChecked : destination.check ((core3 grow).view start.core) = .ok ())
     (selected : Stored.Endpoints.Core.childFromHistory start.host.writer.accepted handle = some tree)
     (impl : HostImpl (core3 grow) (HostState sig) := host bindings)
     (embedder : impl.embedder = (host (grow := grow) bindings).embedder := by rfl) :
@@ -641,11 +647,11 @@ theorem parked_give_flat {sig : Signature} {grow : SingleThreaded.GrowOracle}
     (start : Machine.Config (core3 grow) (HostState sig)) (thread : Option ThreadId)
     (profile : ProfileKind) (ready : HostReady (HostState sig)) {core continuation segments rest}
     (parked : start.ctl = ⟨thread, .core core continuation, segments⟩ :: rest)
-    (calling : (core3 grow).status start.store.core core = .callout (.embedder name type) [.int .i32 handle])
+    (calling : (core3 grow).status start.core core = .callout (.embedder name type) [.int .i32 handle])
     (linked : resolveBinding bindings name type = .ok ⟨name, inst, .giveFlat destination payload⟩)
     (caller : callerInstance start.store thread = .ok (some inst))
     (mayLeave : (start.store.inst? inst).any (·.mayLeave) = true)
-    (destinationChecked : destination.check start.store = .ok ())
+    (destinationChecked : destination.check ((core3 grow).view start.core) = .ok ())
     (selected : Stored.Endpoints.Core.childFromHistory start.host.writer.accepted handle = some tree)
     (schema : rootHasSchema tree payload = true)
     (impl : HostImpl (core3 grow) (HostState sig) := host bindings)
@@ -676,7 +682,7 @@ theorem give_completion_steps {sig : Signature} {grow : SingleThreaded.GrowOracl
       .core core continuation :: segments⟩ :: rest) :
     Machine.Steps profile ready dispatch start [.tau, .tau, .tau]
       { start with host := start.host.record reply.1
-                   ctl := ⟨thread, .core ((core3 grow).resume start.store.core core (.values reply.2))
+                   ctl := ⟨thread, .core ((core3 grow).resume start.core core (.values reply.2))
                      continuation, segments⟩ :: rest } :=
   .cons (.hostGet reached) (.cons (.hostSet rfl) (.cons (.popCore rfl) (.refl _)))
 
@@ -688,7 +694,7 @@ theorem give_completion_framed {sig : Signature} {grow : SingleThreaded.GrowOrac
       .core core continuation :: segments⟩ :: rest) :
     HostFramedSteps HostState.writer profile ready dispatch start [.tau, .tau, .tau]
       { start with host := start.host.record reply.1
-                   ctl := ⟨thread, .core ((core3 grow).resume start.store.core core (.values reply.2))
+                   ctl := ⟨thread, .core ((core3 grow).resume start.core core (.values reply.2))
                      continuation, segments⟩ :: rest } :=
   .next (.hostGet reached) rfl (.next (.hostSet rfl) rfl (.next (.popCore rfl) rfl (.done _)))
 
@@ -707,7 +713,7 @@ theorem give_completion_write {sig : Signature} {grow : SingleThreaded.GrowOracl
     (∀ place, Prefix profile ready dispatch start place [.tau, .tau] written place) ∧
     HostFramedSteps HostState.writer profile ready dispatch start [.tau, .tau] written ∧
     Machine.Step profile ready dispatch written .tau
-      { written with ctl := ⟨thread, .core ((core3 grow).resume start.store.core core (.values reply.2))
+      { written with ctl := ⟨thread, .core ((core3 grow).resume start.core core (.values reply.2))
         continuation, segments⟩ :: rest } ∧ transitionEdit written .tau = .pop :=
   Silmaril.Proofs.Wasm.Game.HandleAccept.Wit.OwnedMemory.Claims.PlainScheduled.giveCompletionWrite reply reached
 
@@ -722,7 +728,7 @@ theorem give_completion_trail {sig : Signature} {grow : SingleThreaded.GrowOracl
       .core core continuation :: segments⟩ :: rest) :
     Trail profile ready dispatch start (some place) [.tau, .tau, .tau]
       { start with host := start.host.record reply.1
-                   ctl := ⟨thread, .core ((core3 grow).resume start.store.core core (.values reply.2))
+                   ctl := ⟨thread, .core ((core3 grow).resume start.core core (.values reply.2))
                      continuation, segments⟩ :: rest } ((Edit.pop : Edit (core3 grow) (HostState sig)).follow place) :=
   Silmaril.Proofs.Wasm.Game.HandleAccept.Wit.OwnedMemory.Claims.PlainScheduled.giveCompletionTrail reply place reached
 

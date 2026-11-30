@@ -1,0 +1,165 @@
+schema = 1
+reference = "reference.json"
+inventory = "inventory.json"
+coverage_ledger = "coverage.toml"
+batch = 1
+status = "experimental"
+upstream_refinement = "unproved"
+
+[profile]
+release = "8.12.0"
+inventory_profile = "standalone-core"
+mode = "standalone-primary"
+platform = "linux/amd64 (LP64, two's complement)"
+observations = ["logical reply or handler error", "logical key/type/byte contents after each step"]
+assumptions = [
+  "Single finite logical database with no expiry, eviction, allocation failure, or external mutation.",
+  "Ordinary client requests reach the handler after dispatch, arity and transport admission. Byte arguments satisfy client-side limits; ordinary multibulk requests bound each bulk by proto-max-bulk-len.",
+  "Observe strings and nonempty lists in the model and initial stores. Existing strings may exceed the currently configured write limit.",
+  "Argument counts, logical sizes and counts fit their upstream representations. Sufficient memory for a successful command's allocations is assumed.",
+]
+excluded_observations = [
+  "Wire parsing and serialization, protocol or session state, ACL and dispatch rejection",
+  "Logical expiry and TTL or metadata updates, notifications, encoding, resource accounting",
+  "Transactions, persistence, replication, cluster and plugins",
+]
+proto_max_bulk_len = { default = 536870912, min = 1048576, max = 9223372036854775807 }
+configuration_source = [
+  "src/config.c", "src/networking.c", "src/t_string.c", "src/object.c", "src/util.c",
+]
+
+[coverage]
+full = "All decoded forms of this inventory entry within the declared profile and value domain."
+partial = "Only the form or input cases listed, with remaining cases excluded."
+
+[model]
+defs = "Silmaril/Servers/Redis/Data/Defs.lean"
+theorems = "Silmaril/Servers/Redis/Data/Thms.lean"
+kernel_examples = "Silmaril/Servers/Redis/Data/Checks.lean"
+legacy_step = "Silmaril.Servers.Redis.Data.Legacy.step_agrees"
+legacy_sequence = "Silmaril.Servers.Redis.Data.Legacy.run_agrees"
+error_store = "Silmaril.Servers.Redis.Data.error_preserves_store"
+
+[empirical]
+kind = "sample differential check"
+runtime_pin = "reference.json#runtime.image"
+fixture = "tests/servers/redis-data/Differential.lean"
+runner = "tests/servers/redis-data/check.py"
+command = "python3 -B tests/servers/redis-data/check.py"
+proto_max_bulk_len = 1048576
+initial_database = "empty"
+observations = ["RESP2 replies including error text", "type and bytes of each fixture key", "total key count"]
+
+[[forms]]
+inventory_entry = "get"
+area = "scalars"
+form = "GET key"
+constructor = "get"
+coverage = "full"
+redis_source = ["src/commands/get.json", "src/t_string.c", "tests/unit/type/string.tcl"]
+docs = "content/commands/get.md"
+empirical_cases = ["missing", "empty and binary strings", "list wrong type"]
+
+[[forms]]
+inventory_entry = "set"
+area = "scalars"
+form = "SET key value"
+constructor = "set"
+coverage = "partial"
+excluded_forms = ["All SET options (expiry, retention, conditions, old-value reply)"]
+redis_source = ["src/commands/set.json", "src/t_string.c", "tests/unit/type/string.tcl"]
+docs = "content/commands/set.md"
+empirical_cases = ["empty string", "overwrite list"]
+
+[[forms]]
+inventory_entry = "del"
+area = "key_lifecycle"
+form = "DEL key [key ...]"
+constructor = "del"
+coverage = "full"
+redis_source = ["src/commands/del.json", "src/db.c", "tests/unit/keyspace.tcl"]
+docs = "content/commands/del.md"
+empirical_cases = ["multiple keys", "duplicates", "missing", "string and list removal"]
+
+[[forms]]
+inventory_entry = "lpush"
+area = "collections"
+form = "LPUSH key element [element ...]"
+constructor = "lpush"
+coverage = "full"
+redis_source = ["src/commands/lpush.json", "src/t_list.c", "tests/unit/type/list.tcl"]
+docs = "content/commands/lpush.md"
+empirical_cases = ["missing", "existing list", "reverse argument order", "empty element", "string wrong type"]
+
+[[forms]]
+inventory_entry = "lpop"
+area = "collections"
+form = "LPOP key"
+constructor = "lpop"
+coverage = "partial"
+excluded_forms = ["LPOP key count"]
+redis_source = ["src/commands/lpop.json", "src/t_list.c", "tests/unit/type/list.tcl"]
+docs = "content/commands/lpop.md"
+empirical_cases = ["pop front", "empty element", "delete after final pop", "missing", "string wrong type"]
+
+[[forms]]
+inventory_entry = "append"
+area = "scalars"
+form = "APPEND key value"
+constructor = "append"
+coverage = "full"
+redis_source = ["src/commands/append.json", "src/t_string.c", "tests/unit/other.tcl", "tests/unit/type/string.tcl"]
+docs = "content/commands/append.md"
+empirical_cases = ["create empty string", "binary append", "integer-encoded string", "list wrong type"]
+
+[[forms]]
+inventory_entry = "strlen"
+area = "scalars"
+form = "STRLEN key"
+constructor = "strlen"
+coverage = "full"
+redis_source = ["src/commands/strlen.json", "src/t_string.c", "tests/unit/type/string.tcl"]
+docs = "content/commands/strlen.md"
+empirical_cases = ["missing", "empty string", "byte length", "list wrong type"]
+
+[[forms]]
+inventory_entry = "getrange"
+area = "scalars"
+form = "GETRANGE key start end"
+constructor = "getrange"
+coverage = "partial"
+excluded_forms = ["Lexically invalid integer byte arguments. The model accepts canonical mathematical integer inputs, including signed 64-bit overflow."]
+redis_source = ["src/commands/getrange.json", "src/t_string.c", "tests/unit/type/string.tcl"]
+docs = "content/commands/getrange.md"
+empirical_cases = ["missing and empty", "list wrong type", "inclusive byte slices", "negative clipping", "reversed negative indices", "signed endpoints and overflow", "integer error before type error"]
+
+[[forms]]
+inventory_entry = "setrange"
+area = "scalars"
+form = "SETRANGE key offset value"
+constructor = "setrange"
+coverage = "partial"
+excluded_forms = ["Lexically invalid offset byte arguments. The model accepts canonical mathematical integer inputs, including signed 64-bit overflow."]
+redis_source = ["src/commands/setrange.json", "src/t_string.c", "tests/unit/type/string.tcl"]
+docs = "content/commands/setrange.md"
+empirical_cases = ["overwrite preserving suffix", "zero-fill gap", "create missing key", "empty write keeps existing or missing key", "negative offset", "offset parsing boundary", "extent exceeds limit", "signed overflow of extent", "type error precedes size error"]
+
+[[forms]]
+inventory_entry = "mget"
+area = "scalars"
+form = "MGET key [key ...]"
+constructor = "mget"
+coverage = "full"
+redis_source = ["src/commands/mget.json", "src/t_string.c", "tests/unit/type/string.tcl"]
+docs = "content/commands/mget.md"
+empirical_cases = ["argument order and repeated key", "missing and list yield null", "null distinct from empty string"]
+
+[[forms]]
+inventory_entry = "mset"
+area = "scalars"
+form = "MSET key value [key value ...]"
+constructor = "mset"
+coverage = "full"
+redis_source = ["src/commands/mset.json", "src/t_string.c", "tests/unit/type/string.tcl"]
+docs = "content/commands/mset.md"
+empirical_cases = ["multiple writes", "last duplicate wins", "overwrite list", "empty string and binary bytes"]

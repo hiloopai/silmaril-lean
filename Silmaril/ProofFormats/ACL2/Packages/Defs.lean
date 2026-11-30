@@ -10,7 +10,7 @@ namespace Silmaril.ProofFormats.ACL2
 
 open Silmaril.Formats Silmaril.Logic.ACL2
 
-/-- The subset of read atoms needed for package setup and the nonrecursive core.
+/-- The subset of read atoms needed for package setup and the ACL2 core.
 The resolved datum represents `COMMON-LISP::NIL` by the empty list. -/
 inductive ResolvedAtom where
   | symbol (name : Name)
@@ -158,7 +158,8 @@ where
     | _ => throw (.wrongArity fn 2 args.length)
 
 mutual
-  private def elaborateTerm (S : Signature) (vars : List Name) :
+  /-- Elaborate a resolved old-world term in the ordered scope of its formals. -/
+  def elaborateResolvedTerm (S : Signature) (vars : List Name) :
       ResolvedDatum → Except PackageSourceError (Term S vars.length)
     | .nil => pure .nil
     | .atom (.symbol ⟨"COMMON-LISP", "T"⟩) => pure .truth
@@ -171,13 +172,14 @@ mutual
       | some [.nil] => pure .nil
       | some [.atom (.symbol ⟨"COMMON-LISP", "T"⟩)] => pure .truth
       | _ => throw .unsupportedTerm
-    | .cons (.atom (.symbol fn)) tail => do elaborateCall fn (← elaborateArgs S vars tail)
+    | .cons (.atom (.symbol fn)) tail => do elaborateCall fn (← elaborateResolvedArgs S vars tail)
     | _ => throw .unsupportedTerm
 
-  private def elaborateArgs (S : Signature) (vars : List Name) :
+  /-- Elaborate a proper list of actuals in the same old-world lexical scope. -/
+  def elaborateResolvedArgs (S : Signature) (vars : List Name) :
       ResolvedDatum → Except PackageSourceError (List (Term S vars.length))
     | .nil => pure []
-    | .cons x xs => return (← elaborateTerm S vars x) :: (← elaborateArgs S vars xs)
+    | .cons x xs => return (← elaborateResolvedTerm S vars x) :: (← elaborateResolvedArgs S vars xs)
     | .atom _ => throw .unsupportedTerm
 end
 
@@ -205,8 +207,14 @@ private def formalName (env : PackageEnv) : ResolvedDatum → Except PackageSour
     else throw .invalidFormals
   | _ => throw .invalidFormals
 
-private def admitDefinitionForm (reader : PackageReader) (W : World) (form : ResolvedDatum) :
-    Except PackageSourceError (PackageDefinition W) := do
+/-- A bare definition with its canonical name, ordered lexical formals and resolved body. -/
+structure ResolvedDefinition where
+  name : Name
+  formals : List Name
+  body : ResolvedDatum
+
+private def readDefinitionForm (reader : PackageReader) (form : ResolvedDatum) :
+    Except PackageSourceError ResolvedDefinition := do
   let some [.atom (.symbol ⟨"COMMON-LISP", "DEFUN"⟩), .atom (.symbol name), formals, body] :=
     properList? form | throw .unsupportedDefinition
   if name.package != reader.active || (reader.env.userImports reader.active).isNone ||
@@ -215,27 +223,37 @@ private def admitDefinitionForm (reader : PackageReader) (W : World) (form : Res
   let some formals := properList? formals | throw .invalidFormals
   let vars ← formals.mapM (formalName reader.env)
   if !(decide vars.Nodup) then throw .invalidFormals
-  let body ← elaborateTerm W.signature vars body
-  match h₁ : W.signature.arity name, h₂ : W.theoremAt name with
-  | none, none => return ⟨name, vars.length, ⟨h₁, h₂⟩, body⟩
-  | _, _ => throw (.unavailableName name)
+  return ⟨name, vars, body⟩
+
+/-- Resolve a one-definition book's header in ACL2 and its definition in the selected
+package. Both source admission profiles use this reader and formal-name check. -/
+def readPackageDefinition (env : PackageEnv) (source : String) :
+    Except PackageSourceError ResolvedDefinition := do
+  let [header, definition] ← parsePackageSource source | throw .unsupportedDefinition
+  let header ← resolveDatum env "ACL2" header
+  let some [.atom (.symbol ⟨"COMMON-LISP", "IN-PACKAGE"⟩), .atom (.string pkg)] :=
+    properList? header | throw .unsupportedDefinition
+  let reader ← (PackageReader.start env).select pkg
+  readDefinitionForm reader (← resolveDatum env reader.active definition)
+
+private def admitResolvedDefinition (W : World) (source : ResolvedDefinition) :
+    Except PackageSourceError (PackageDefinition W) := do
+  let body ← elaborateResolvedTerm W.signature source.formals source.body
+  match h₁ : W.signature.arity source.name, h₂ : W.theoremAt source.name with
+  | none, none => return ⟨source.name, source.formals.length, ⟨h₁, h₂⟩, body⟩
+  | _, _ => throw (.unavailableName source.name)
 
 /-- Lower one bare `defun` in a user package into a checked nonrecursive definition.
 The supported bodies use formals, `T`/`NIL` (optionally quoted), core primitives,
 and calls at the arity declared by the prior world. -/
 def PackageReader.admitDefinition (reader : PackageReader) (W : World) (source : String) :
     Except PackageSourceError (PackageDefinition W) := do
-  admitDefinitionForm reader W (← reader.read source)
+  admitResolvedDefinition W (← readDefinitionForm reader (← reader.read source))
 
 /-- Check a one-definition book source. ACL2 reads the leading selector in the ACL2
 package and reads the definition in the selected package. Package setup is separate. -/
 def admitPackageBook (env : PackageEnv) (W : World) (source : String) :
     Except PackageSourceError (PackageDefinition W) := do
-  let [header, definition] ← parsePackageSource source | throw .unsupportedDefinition
-  let header ← resolveDatum env "ACL2" header
-  let some [.atom (.symbol ⟨"COMMON-LISP", "IN-PACKAGE"⟩), .atom (.string pkg)] :=
-    properList? header | throw .unsupportedDefinition
-  let reader ← (PackageReader.start env).select pkg
-  admitDefinitionForm reader W (← resolveDatum env reader.active definition)
+  admitResolvedDefinition W (← readPackageDefinition env source)
 
 end Silmaril.ProofFormats.ACL2

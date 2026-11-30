@@ -77,9 +77,16 @@ theorem readStockClass_allocated (heap : Heap) :
   simp [Value.readStockClass, Heap.materializeStockObject_live]
 
 theorem stockHasattr_live {heap : Heap} {identity : CellId} {name : Core.Text} {present : Bool}
-    (live : heap.hasStockObject identity = true) (checked : stockHasattrName name = some present) :
+    (live : heap.hasStockObject identity = true) (checked : stockHasattrQuery name = some present) :
     invokeStockHasattr heap [.stockObject identity, .text name] = .ok (.bool present) := by
   simp [invokeStockHasattr, live, checked]
+
+theorem rejectStockAttributeStore_live {heap : Heap} {identity : CellId} {name : String}
+    (live : heap.hasStockObject identity = true)
+    (missing : stockHasattrName (Core.Text.ofString name) = some false) :
+    Value.rejectStockAttributeStore heap name (.stockObject identity) =
+      .defined (.raisedInstance (.message .attributeError (stockMissingAttributeMessage name))) := by
+  simp [Value.rejectStockAttributeStore, live, missing]
 
 theorem stockObjectNe_live {heap : Heap} {left right : CellId}
     (leftLive : heap.hasStockObject left = true) (rightLive : heap.hasStockObject right = true) :

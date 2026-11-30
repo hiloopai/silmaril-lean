@@ -123,9 +123,9 @@ private def make : Invocation globals where
   keywords := .empty
 
 private def mapping (bad : Bool) : Mapping (moduleLex globals) :=
-  if bad then ⟨[(.string "key", starlark%[8])], [(.atom (.string "key"), int 8)], [],
+  if bad then .display ⟨[(.string "key", starlark%[8])], [(.atom (.string "key"), int 8)], [],
     .entry (.string "key") (.plain (.int 8)) .empty⟩
-  else ⟨[(.string "extra", starlark%[late])], [(.atom (.string "extra"), globalRead "late")], [globalSlot "late"],
+  else .display ⟨[(.string "extra", starlark%[late])], [(.atom (.string "extra"), globalRead "late")], [globalSlot "late"],
     .entry (.string "extra") (.plain (fromGlobal (by decide) (by decide))) .empty⟩
 
 private def invoke (bad : Bool) : Invocation globals where
@@ -227,10 +227,10 @@ private def importerGlobals : List String := ["starter", "made", "held", "marker
 private def importsMapping (test : ImportCase) : Mapping (block ["loaded"] importerGlobals) :=
   match test with
   | .bodyError =>
-    ⟨[(.string "key", starlark%[8])], [(.atom (.string "key"), int 8)], [],
+    .display ⟨[(.string "key", starlark%[8])], [(.atom (.string "key"), int 8)], [],
       .entry (.string "key") (.plain (.int 8)) .empty⟩
   | .ok | .missing =>
-    ⟨[(.string "extra", starlark%[9])], [(.atom (.string "extra"), int 9)], [],
+    .display ⟨[(.string "extra", starlark%[9])], [(.atom (.string "extra"), int 9)], [],
       .entry (.string "extra") (.plain (.int 9)) .empty⟩
 
 private def factoryCall : Imports.Invocation ["loaded"] importerGlobals where
@@ -378,9 +378,9 @@ private def failedImport (test : ImportCase) (warm : Bool) (expected : Modules.E
 
 private def wrapperMapping (test : ImportCase) : Mapping ⟨[], ["loaded"], ["relay", "result"]⟩ :=
   match test with
-  | .bodyError => ⟨[(.string "key", starlark%[8])], [(.atom (.string "key"), int 8)], [],
+  | .bodyError => .display ⟨[(.string "key", starlark%[8])], [(.atom (.string "key"), int 8)], [],
       .entry (.string "key") (.plain (.int 8)) .empty⟩
-  | .ok | .missing => ⟨[(.string "extra", starlark%[9])], [(.atom (.string "extra"), int 9)], [],
+  | .ok | .missing => .display ⟨[(.string "extra", starlark%[9])], [(.atom (.string "extra"), int 9)], [],
       .entry (.string "extra") (.plain (.int 9)) .empty⟩
 
 private def consumerWrapper (test : ImportCase) : Imports.Wrapper where
@@ -488,13 +488,13 @@ private def declarationGlobals : List String :=
 private def relayMapping (second bad : Bool) : Mapping ⟨[], ["loaded"], declarationGlobals⟩ :=
   if second then
     if bad then
-      ⟨[(.string "key", starlark%[8])], [(.atom (.string "key"), int 8)], [],
+      .display ⟨[(.string "key", starlark%[8])], [(.atom (.string "key"), int 8)], [],
         .entry (.string "key") (.plain (.int 8)) .empty⟩
     else
-      ⟨[(.string "key", starlark%[[72]])], [(.atom (.string "key"), boxed 72)], [],
+      .display ⟨[(.string "key", starlark%[[72]])], [(.atom (.string "key"), boxed 72)], [],
         .entry (.string "key") (.plain (.list (.int 72))) .empty⟩
   else
-    ⟨[(.string "extra", starlark%[9])], [(.atom (.string "extra"), int 9)], [],
+    .display ⟨[(.string "extra", starlark%[9])], [(.atom (.string "extra"), int 9)], [],
       .entry (.string "extra") (.plain (.int 9)) .empty⟩
 
 private def relayDeclaration (second bad : Bool) : Imports.WrapperDeclaration "loaded" ["loaded"] declarationGlobals where
@@ -505,6 +505,7 @@ private def relayDeclaration (second bad : Bool) : Imports.WrapperDeclaration "l
   parameters := ⟨[], []⟩
   keywordOnly := []
   varargs := none
+  kwargs := none
   arguments := []
   codes := []
   reads := []
@@ -713,9 +714,9 @@ private def middleConsumer : Consumer where
 private def lastGlobals : List String := ["held", "first", "marker", "answer", "after"]
 
 private def lastMapping (bad : Bool) : Mapping (block ["transferred"] lastGlobals) :=
-  if bad then ⟨[(.string "key", starlark%[8])], [(.atom (.string "key"), int 8)], [],
+  if bad then .display ⟨[(.string "key", starlark%[8])], [(.atom (.string "key"), int 8)], [],
     .entry (.string "key") (.plain (.int 8)) .empty⟩
-  else ⟨[(.string "key", starlark%[[72]])], [(.atom (.string "key"), boxed 72)], [],
+  else .display ⟨[(.string "key", starlark%[[72]])], [(.atom (.string "key"), boxed 72)], [],
     .entry (.string "key") (.plain (.list (.int 72))) .empty⟩
 
 private def lastCall (second bad : Bool) : Imports.Invocation ["transferred"] lastGlobals where
@@ -896,8 +897,8 @@ private def chainError (preload : Option Nat) : Bool :=
 
 private def exportedWrapper (bad : Bool) : Imports.WrapperDeclaration "loaded" ["loaded"] middleGlobals :=
   { middleWrapper with
-    mapping := if bad then some ⟨[(.string "key", starlark%[8])], [(.atom (.string "key"), int 8)], [],
-      .entry (.string "key") (.plain (.int 8)) .empty⟩ else none
+    mapping := if bad then some (.display ⟨[(.string "key", starlark%[8])], [(.atom (.string "key"), int 8)], [],
+      .entry (.string "key") (.plain (.int 8)) .empty⟩) else none
     selects := by cases bad <;> exact .enclosing (.enclosing (by decide) (by decide)) .nil }
 
 private def middleWithWrapper (bad : Bool) : Consumer :=
@@ -1379,7 +1380,7 @@ private def forwardingWrapper : Imports.WrapperDeclaration "loaded" forwardingLo
 example (x y : Lists.Value) (checked : forwardingWrapper.site.declaration.signature.validate = .ok ()) :
     Functions.bindArguments forwardingWrapper.site.declaration.signature [] ⟨[x, y], []⟩ =
       .ok ⟨[(fileSlot "x", x), (fileSlot "y", y)], [], []⟩ :=
-  Imports.wrapper_positional_binding forwardingWrapper rfl rfl rfl checked (.success (.cons (.cons .nil)))
+  Imports.wrapper_positional_binding forwardingWrapper rfl rfl rfl rfl checked (.success (.cons (.cons .nil)))
 
 private def forwarder : OrderedConsumer where
   imports := [forwardingLoad]
@@ -1960,11 +1961,11 @@ example (test : KeywordTest) {producer middle consumer : ResolvedModule}
   obtain ⟨out, source, _, meaning, reached⟩ := Imports.Chain.agrees graph 2 (by change 2 < 3; decide) entered valid
   exact ⟨entered, out, requests, source, meaning, reached⟩
 
-private def runRelayWithSetup (wrapper consumerPlan : OrderedConsumer) (warm : Bool) :
+private def runRelayCommands (wrapper : OrderedConsumer) (commands : List Resolve.Command) (warm : Bool) :
     Option (Loader.Result Modules.Published × Lists.State × Lists.State) := do
   let producer ← (resolve positionalCommands).toOption
   let middle ← (resolve wrapper.commands producer.program).toOption
-  let consumer ← (resolve consumerPlan.commands middle.program).toOption
+  let consumer ← (resolve commands middle.program).toOption
   let manifest := positionalManifest producer middle consumer
   let cold : Loader.Session := {runtime := forwardingCaller}
   let entry ← if warm then
@@ -1973,6 +1974,9 @@ private def runRelayWithSetup (wrapper consumerPlan : OrderedConsumer) (warm : B
       | .error .. => none
     else some cold
   some (Loader.load consumer.program manifest 2 entry, enter consumer.source entry.runtime, entry.runtime)
+
+private def runRelayWithSetup (wrapper consumerPlan : OrderedConsumer) (warm : Bool) :=
+  runRelayCommands wrapper consumerPlan.commands warm
 
 private def keywordRun (test : KeywordTest) (warm : Bool) :=
   runRelayWithSetup keywordForwarder (keywordDownstream test) warm
@@ -2033,7 +2037,10 @@ private def keywordFailure (test : KeywordTest) (warm : Bool) : Bool :=
   | .error (.validation (.syntax (.duplicateExplicitKeyword "at"))) => true
   | _ => false
 
-private def collectorWrapper : Imports.WrapperDeclaration "loaded" forwardingLoad.aliases savedGlobals where
+private def collectorResult (collectKeywords : Bool) : String :=
+  if collectKeywords then "extras" else "rest"
+
+private def collectorWrapper (collectKeywords : Bool) : Imports.WrapperDeclaration "loaded" forwardingLoad.aliases savedGlobals where
   name := "relay"
   target := by decide
   visible := by decide
@@ -2041,25 +2048,43 @@ private def collectorWrapper : Imports.WrapperDeclaration "loaded" forwardingLoa
   parameters := ⟨["x"], []⟩
   keywordOnly := [.required "at", .defaulted ⟨"key", starlark%[[0]], boxed 0, []⟩]
   varargs := some "rest"
-  unshadowed := by decide
+  kwargs := if collectKeywords then some "extras" else none
+  unshadowed := by cases collectKeywords <;> decide
   keywordLexical := .cons (.list (.int 0)) .nil
-  arguments := [starlark%[rest], .index starlark%[key] (.scalar (.read "at"))]
-  codes := [localRead "rest", .index (localRead "key") (localRead "at")]
-  reads := [fileSlot "rest", fileSlot "key", fileSlot "at"]
-  operands := .cons (.read (by decide) (.owned (by decide)) (.owned (by decide)))
-    (.cons (.index (.read (by decide) (.owned (by decide)) (.owned (by decide)))
-      (.read (by decide) (.owned (by decide)) (.owned (by decide)))) .nil)
+  arguments := [.scalar (.read (collectorResult collectKeywords)), .index starlark%[key] (.scalar (.read "at"))]
+  codes := [localRead (collectorResult collectKeywords), .index (localRead "key") (localRead "at")]
+  reads := [fileSlot (collectorResult collectKeywords), fileSlot "key", fileSlot "at"]
+  operands := by
+    cases collectKeywords <;>
+      exact .cons (.read (by decide) (.owned (by decide)) (.owned (by decide)))
+        (.cons (.index (.read (by decide) (.owned (by decide)) (.owned (by decide)))
+          (.read (by decide) (.owned (by decide)) (.owned (by decide)))) .nil)
   keywords := .empty
-  selects := .enclosing (.enclosing (by decide) (by decide))
-    (.owned (.owned (by decide)) (.owned (.owned (by decide)) (.owned (.owned (by decide)) .nil)))
+  selects := by
+    cases collectKeywords <;>
+      exact .enclosing (.enclosing (by decide) (by decide))
+        (.owned (.owned (by decide)) (.owned (.owned (by decide)) (.owned (.owned (by decide)) .nil)))
 
-private def collectorForwarder : OrderedConsumer := relayWithSetup collectorWrapper rfl
+private def collectorForwarder (collectKeywords : Bool) : OrderedConsumer :=
+  relayWithSetup (collectorWrapper collectKeywords) rfl
 
 private inductive CollectorTest where
-  | success | missing | unknown | operandError
+  | success | missing | unknown | duplicate | operandError | bodyError
   deriving DecidableEq
 
-private def collectorCall (destination : String) (declared : destination ∈ savedDownstreamGlobals)
+private theorem markerOwned :
+    Body.Operand DownstreamBlock starlark%[marker] (globalRead "marker") [globalSlot "marker"] :=
+  .read (by decide) (.global (by decide) (by decide) (by decide)) (.module (by decide) (by decide) (by decide))
+
+private def collectedKeywords (atIndex : Int) : Operands DownstreamBlock :=
+  ⟨[("zeta", starlark%[marker]), ("key", .list [.scalar (.int (-1))]),
+      ("at", .scalar (.int atIndex)), ("alpha", starlark%[marker])],
+    [("zeta", globalRead "marker"), ("key", boxed (-1)), ("at", int atIndex), ("alpha", globalRead "marker")],
+    [globalSlot "marker", globalSlot "marker"],
+    .cons markerOwned (.cons (.list (.int (-1))) (.cons (.int atIndex) (.cons markerOwned .nil))),
+    show ["zeta", "key", "at", "alpha"].Nodup by decide⟩
+
+private def collectorCall (collectKeywords : Bool) (destination : String) (declared : destination ∈ savedDownstreamGlobals)
     (test : Option CollectorTest) : Imports.Invocation downstreamLoad.aliases savedDownstreamGlobals where
   callee := "bound"
   declared := .inl (by decide)
@@ -2068,53 +2093,55 @@ private def collectorCall (destination : String) (declared : destination ∈ sav
   destinationGlobal := declared
   arguments := starlark%[91] :: match test with
     | none => []
-    | some .success => [starlark%[17], starlark%[marker], starlark%[18]]
+    | some .success | some .bodyError => [starlark%[17], starlark%[marker], starlark%[18]]
     | some .missing => [starlark%[[63]]]
     | _ => [starlark%[17]]
   codes := int 91 :: match test with
     | none => []
-    | some .success => [int 17, globalRead "marker", int 18]
+    | some .success | some .bodyError => [int 17, globalRead "marker", int 18]
     | some .missing => [boxed 63]
     | _ => [int 17]
-  reads := if test = some .success then [globalSlot "marker"] else []
+  reads := if test = some .success ∨ test = some .bodyError then [globalSlot "marker"] else []
   operands := by
     cases test with
     | none => exact .cons (.int 91) .nil
     | some test =>
       cases test with
-      | success =>
-        exact .cons (.int 91) (.cons (.int 17) (.cons (.read (by decide)
-          (.global (by decide) (by decide) (by decide)) (.module (by decide) (by decide) (by decide)))
-          (.cons (.int 18) .nil)))
+      | success | bodyError =>
+        exact .cons (.int 91) (.cons (.int 17) (.cons markerOwned (.cons (.int 18) .nil)))
       | missing => exact .cons (.int 91) (.cons (.list (.int 63)) .nil)
-      | unknown | operandError => exact .cons (.int 91) (.cons (.int 17) .nil)
+      | unknown | duplicate | operandError => exact .cons (.int 91) (.cons (.int 17) .nil)
   keywords := match test with
     | none => ⟨[("at", starlark%[0])], [("at", int 0)], [], .cons (.int 0) .nil, by decide⟩
-    | some .success =>
+      | some .success => if collectKeywords then collectedKeywords 0 else
       ⟨[("key", .list [.scalar (.int (-1))]), ("at", starlark%[0])], [("key", boxed (-1)), ("at", int 0)], [],
         .cons (.list (.int (-1))) (.cons (.int 0) .nil), by decide⟩
-    | some .missing => .empty
+    | some .bodyError => collectedKeywords 1
+    | some .missing => if collectKeywords then
+        ⟨[("extra", starlark%[[64]])], [("extra", boxed 64)], [], .cons (.list (.int 64)) .nil, by decide⟩
+      else .empty
+    | some .duplicate => keywordArguments .duplicate
     | some .unknown => keywordArguments .unknown
     | some .operandError => keywordArguments .operandError
 
-private def collectorDownstream (test : CollectorTest) : OrderedConsumer where
+private def collectorDownstream (collectKeywords : Bool) (test : CollectorTest) : OrderedConsumer where
   imports := [downstreamLoad]
   globals := savedDownstreamGlobals
   body :=
-    [.invoke (collectorCall "firstResult" (by decide) none),
+    [.invoke (collectorCall collectKeywords "firstResult" (by decide) none),
      .assign "marker" (by decide) (.list (.int 88)) .forget,
-     .invoke (collectorCall "out" (by decide) (some test)),
-     .invoke (collectorCall "again" (by decide) none),
+     .invoke (collectorCall collectKeywords "out" (by decide) (some test)),
+     .invoke (collectorCall collectKeywords "again" (by decide) none),
      .assign "after" (by decide) (.list (.int 198)) .forget]
   declared := rfl
 
-private def checkedCollectorWrapper (test : CollectorTest) {producer middle consumer : ResolvedModule}
+private def checkedCollectorWrapper (collectKeywords : Bool) (test : CollectorTest) {producer middle consumer : ResolvedModule}
     (prod : resolve positionalCommands #[] = .ok producer)
-    (mid : resolve collectorForwarder.commands producer.program = .ok middle)
-    (top : resolve (collectorDownstream test).commands middle.program = .ok consumer) :
+    (mid : resolve (collectorForwarder collectKeywords).commands producer.program = .ok middle)
+    (top : resolve (collectorDownstream collectKeywords test).commands middle.program = .ok consumer) :
     Imports.Chain.Graph producer.program (positionalManifest producer middle consumer) := by
-  let wrapper := Callee.wrapper collectorWrapper producer.program.size (.regular pickRoot.callable)
-  apply checkedRelayWithSetup collectorWrapper rfl (collectorDownstream test) rfl prod mid top
+  let wrapper := Callee.wrapper (collectorWrapper collectKeywords) producer.program.size (.regular pickRoot.callable)
+  apply checkedRelayWithSetup (collectorWrapper collectKeywords) rfl (collectorDownstream collectKeywords test) rfl prod mid top
   refine ⟨⟨wrapper, rfl, wrapper, rfl, wrapper, rfl, trivial⟩, ?_⟩
   funext name
   change (none : Option Callee) = _
@@ -2124,22 +2151,23 @@ private def checkedCollectorWrapper (test : CollectorTest) {producer middle cons
   · simp [collectorDownstream, savedDownstreamGlobals, collectorCall, Imports.trackSuite, Imports.Step.advance,
       Imports.Copy.track, Imports.initial, Imports.track, isAlias, Callee.returned, Root.callable, pickRoot]
 
-example (test : CollectorTest) {producer middle consumer : ResolvedModule}
+example (collectKeywords : Bool) (test : CollectorTest) {producer middle consumer : ResolvedModule}
     (prod : resolve positionalCommands #[] = .ok producer)
-    (mid : resolve collectorForwarder.commands producer.program = .ok middle)
-    (top : resolve (collectorDownstream test).commands middle.program = .ok consumer)
+    (mid : resolve (collectorForwarder collectKeywords).commands producer.program = .ok middle)
+    (top : resolve (collectorDownstream collectKeywords test).commands middle.program = .ok consumer)
     (caller : Lists.State) (history : List Nat) (bounded : ∀ id ∈ history, id < 3) :
-    let graph := checkedCollectorWrapper test prod mid top
+    let graph := checkedCollectorWrapper collectKeywords test prod mid top
     ∃ entered out, Imports.Chain.Requests graph history ⟨caller, []⟩ entered ∧
       Imports.Chain.TraceRun (positionalManifest producer middle consumer) 2 entered out ∧
+      Loader.Runs consumer.program (positionalManifest producer middle consumer) [] (.initialize 2) entered out ∧
       Loader.load consumer.program (positionalManifest producer middle consumer) 2 entered = out ∧
       Imports.Chain.Reached producer.program consumer.program (positionalManifest producer middle consumer)
         graph.exports 2 entered out := by
   intro graph
   obtain ⟨entered, requests, valid⟩ := Imports.Chain.requests graph history bounded ⟨caller, []⟩
     (fun _ _ impossible => nomatch impossible)
-  obtain ⟨out, source, _, meaning, reached⟩ := Imports.Chain.agrees graph 2 (by change 2 < 3; decide) entered valid
-  exact ⟨entered, out, requests, source, meaning, reached⟩
+  obtain ⟨out, source, operational, meaning, reached⟩ := Imports.Chain.agrees graph 2 (by change 2 < 3; decide) entered valid
+  exact ⟨entered, out, requests, source, operational, meaning, reached⟩
 
 private def tupleCount (state : Lists.State) : Nat :=
   (state.heap.toList.filter (fun cell => match cell.contents with | .tuple .. => true | _ => false)).length
@@ -2148,7 +2176,7 @@ private def emptyTupleCell (state : Lists.State) (address : Nat) (frozen : Bool)
   state.heap[address]? == some ⟨.tuple [] (some [.openTuple, .closeTuple]), frozen⟩
 
 private def collectorSuccess (warm : Bool) : Bool :=
-  match runRelayWithSetup collectorForwarder (collectorDownstream .success) warm with
+  match runRelayWithSetup (collectorForwarder false) (collectorDownstream false .success) warm with
   | some (.ok published final, _, caller) =>
     match published.exports.lookup "firstResult", published.exports.lookup "out",
         published.exports.lookup "again", published.exports.lookup "marker" with
@@ -2163,7 +2191,7 @@ private def collectorSuccess (warm : Bool) : Bool :=
   | _ => false
 
 private def collectorFailure (test : CollectorTest) (warm : Bool) : Bool :=
-  match runRelayWithSetup collectorForwarder (collectorDownstream test) warm with
+  match runRelayWithSetup (collectorForwarder false) (collectorDownstream false test) warm with
   | some (.error (.initialization 2 (.runtime error)) final, frame, caller) =>
     let correct := match test, error with
       | .missing, .missingArguments ["at"] | .unknown, .unexpectedKeyword "extra"
@@ -2186,5 +2214,426 @@ private def collectorFailure (test : CollectorTest) (warm : Bool) : Bool :=
 #guard collectorSuccess true
 #guard [.missing, .unknown, .operandError].all (fun test =>
   collectorFailure test false && collectorFailure test true)
+
+private def dictCount (state : Lists.State) : Nat :=
+  (state.heap.toList.filter (fun cell => match cell.contents with | .dict .. => true | _ => false)).length
+
+private def bothCollectorCells (state : Lists.State) (dictionary marker : Nat) (frozen : Bool) : Bool :=
+  let entries := Defaults.Nested.Sequence.Recursive.Call.Named.keywordEntries
+    [("zeta", .list marker), ("alpha", .list marker)]
+  state.heap[dictionary]? == some ⟨.dict entries, frozen⟩ &&
+    state.heap[dictionary - 1]? ==
+      some ⟨.tuple [.scalar (.int 17), .list marker, .scalar (.int 18)] none, false⟩ &&
+    state.heap[marker]? == some ⟨.list [.scalar (.int 88)], frozen⟩
+
+private def keywordCollectorSuccess (warm : Bool) : Bool :=
+  match runRelayWithSetup (collectorForwarder true) (collectorDownstream true .success) warm with
+  | some (.ok published final, _, caller) =>
+    match published.exports.lookup "firstResult", published.exports.lookup "out",
+        published.exports.lookup "again", published.exports.lookup "marker" with
+    | some (.dict first), some (.dict ordered), some (.dict again), some (.list marker) =>
+      first != again && final.runtime.heap[first]? == some ⟨.dict [], true⟩ &&
+      final.runtime.heap[again]? == some ⟨.dict [], true⟩ &&
+      emptyTupleCell final.runtime (first - 1) false && emptyTupleCell final.runtime (again - 1) false &&
+      bothCollectorCells final.runtime ordered marker true &&
+      tupleCount final.runtime == 3 && dictCount final.runtime == 3 &&
+      final.runtime.heap.any (fun cell => cell.contents == .binding (some (.scalar (.int (-1))))) &&
+      final.cache.map Prod.fst == [2, 1, 0] && relayDefaultRecord final 0 &&
+      callerRestored caller final.runtime && (final.runtime.slots (fileSlot "bound")).isNone
+    | _, _, _, _ => false
+  | _ => false
+
+private def keywordCollectorFailure (test : CollectorTest) (warm : Bool) : Bool :=
+  match runRelayWithSetup (collectorForwarder true) (collectorDownstream true test) warm with
+  | some (.error (.initialization 2 (.runtime error)) final, frame, caller) =>
+    let observed := match test, error with
+      | .missing, .missingArguments ["at"] => some ([63, 64], 35, 1)
+      | .duplicate, .multipleArgumentValues "x" => some ([70, 71], 35, 1)
+      | .operandError, .indexRange 1 1 => some ([64, 65], 35, 1)
+      | .bodyError, .indexRange 1 1 => some ([-1], 41, 2)
+      | _, _ => none
+    match observed, importCell frame final.runtime (globalSlot "firstResult"),
+        importCell frame final.runtime (globalSlot "marker") with
+    | some (operands, size, count), some ⟨.binding (some (.dict first)), false⟩,
+        some ⟨.binding (some (.list marker)), false⟩ =>
+      final.runtime.heap[first]? == some ⟨.dict [], false⟩ && emptyTupleCell final.runtime (first - 1) false &&
+      final.runtime.heap[marker]? == some ⟨.list [.scalar (.int 88)], false⟩ &&
+      (test != .bodyError || bothCollectorCells final.runtime 35 marker false) &&
+      [globalSlot "out", globalSlot "again", globalSlot "after"].all (fun slot =>
+        importCell frame final.runtime slot == some ⟨.binding none, false⟩) &&
+      singletonInts final.runtime == [76, 0, 199, 88] ++ operands &&
+      final.runtime.heap.size == size && tupleCount final.runtime == count && dictCount final.runtime == count &&
+      final.cache.map Prod.fst == [1, 0] && relayDefaultRecord final 0 &&
+      callerRestored caller final.runtime && (final.runtime.slots (fileSlot "bound")).isNone
+    | _, _, _ => false
+  | _ => false
+
+#guard keywordCollectorSuccess false
+#guard keywordCollectorSuccess true
+#guard [.missing, .duplicate, .operandError, .bodyError].all (fun test =>
+  keywordCollectorFailure test false && keywordCollectorFailure test true)
+
+private inductive LiveSpreadTest where
+  | tuple | list | collision | invalid | mappingKey | mappingOperand
+  deriving DecidableEq
+
+private def liveSpreadCarrier : LiveSpreadTest → String
+  | .tuple | .collision => "rest"
+  | _ => "carrier"
+
+private abbrev LiveSpreadBlock :=
+  Imports.wrapperBlock ⟨["carrier"], []⟩ [] (some "rest") none forwardingLoad.aliases savedGlobals
+
+private def liveSpreadMapping : LiveSpreadTest → Option (Mapping LiveSpreadBlock)
+  | .mappingKey => some (.display ⟨[(starlark%[9], starlark%[[66]])], [(int 9, boxed 66)], [],
+      .entry (.plain (.int 9)) (.plain (.list (.int 66))) .empty⟩)
+  | .mappingOperand => some (.display ⟨[(.string "second", starlark%[[66][1]])],
+      [(.atom (.string "second"), .index (boxed 66) (int 1))], [],
+      .entry (.string "second") (.plain (.index (.list (.int 66)) (.int 1))) .empty⟩)
+  | _ => none
+
+private def liveSpreadRelay (test : LiveSpreadTest) :
+    Imports.WrapperDeclaration "loaded" forwardingLoad.aliases savedGlobals where
+  name := "relay"
+  target := by decide
+  visible := by decide
+  legalAlias := by decide
+  parameters := ⟨["carrier"], []⟩
+  keywordOnly := []
+  varargs := some "rest"
+  kwargs := none
+  unshadowed := by decide
+  arguments := []
+  codes := []
+  reads := []
+  operands := .nil
+  keywords := match test with
+    | .tuple => .empty
+    | _ => ⟨[("second", starlark%[[0][0]])], [("second", .index (boxed 0) (int 0))], [],
+      .cons (.index (.list (.int 0)) (.int 0)) .nil, by decide⟩
+  star := some (.operand (source := .scalar (.read (liveSpreadCarrier test)))
+    (code := localRead (liveSpreadCarrier test)) (reads := [fileSlot (liveSpreadCarrier test)])
+    (by cases test <;> exact .read (by decide) (.owned (by decide)) (.owned (by decide))))
+  mapping := liveSpreadMapping test
+  selects := by
+    cases test <;>
+      exact .enclosing (.enclosing (by decide) (by decide))
+        (.owned (.owned (by decide)) .nil)
+
+private def liveSpreadGlobals : List String := ["marker", "out", "after"]
+
+private theorem liveSpreadMarker :
+    Body.Operand (Imports.block downstreamLoad.aliases liveSpreadGlobals) starlark%[marker]
+      (globalRead "marker") [globalSlot "marker"] :=
+  .read (by decide) (.global (by decide) (by decide) (by decide)) (.module (by decide) (by decide) (by decide))
+
+private def liveSpreadCall (test : LiveSpreadTest) :
+    Imports.Invocation downstreamLoad.aliases liveSpreadGlobals where
+  callee := "bound"
+  declared := .inl (by decide)
+  legal := by decide
+  destination := "out"
+  destinationGlobal := by decide
+  arguments := match test with
+    | .tuple => [starlark%[91], starlark%[marker], starlark%[0]]
+    | .collision => [starlark%[91], starlark%[marker], starlark%[9]]
+    | .list => [starlark%[[marker]]]
+    | _ => [starlark%[17]]
+  codes := match test with
+    | .tuple => [int 91, globalRead "marker", int 0]
+    | .collision => [int 91, globalRead "marker", int 9]
+    | .list => [.list [globalRead "marker"]]
+    | _ => [int 17]
+  reads := match test with
+    | .tuple | .collision | .list => [globalSlot "marker"]
+    | _ => []
+  operands := by
+    cases test with
+    | tuple => exact .cons (.int 91) (.cons liveSpreadMarker (.cons (.int 0) .nil))
+    | collision => exact .cons (.int 91) (.cons liveSpreadMarker (.cons (.int 9) .nil))
+    | list => exact .cons (.list liveSpreadMarker) .nil
+    | invalid | mappingKey | mappingOperand => exact .cons (.int 17) .nil
+  keywords := .empty
+
+private def liveSpreadDownstream (test : LiveSpreadTest) : OrderedConsumer where
+  imports := [downstreamLoad]
+  globals := liveSpreadGlobals
+  body := [.assign "marker" (by decide) (.list (.int 88)) .forget, .invoke (liveSpreadCall test),
+    .assign "after" (by decide) (.list (.int 198)) .forget]
+  declared := rfl
+
+private def checkedLiveSpread (test : LiveSpreadTest) {producer middle consumer : ResolvedModule}
+    (prod : resolve positionalCommands #[] = .ok producer)
+    (mid : resolve (relayWithSetup (liveSpreadRelay test) rfl).commands producer.program = .ok middle)
+    (top : resolve (liveSpreadDownstream test).commands middle.program = .ok consumer) :
+    Imports.Chain.Graph producer.program (positionalManifest producer middle consumer) := by
+  let wrapper := Callee.wrapper (liveSpreadRelay test) producer.program.size (.regular pickRoot.callable)
+  apply checkedRelayWithSetup (liveSpreadRelay test) rfl (liveSpreadDownstream test) rfl prod mid top
+  refine ⟨⟨wrapper, rfl, trivial⟩, ?_⟩
+  funext name
+  change (none : Option Callee) = _
+  by_cases isAlias : name = "bound"
+  · subst name
+    rfl
+  · simp [liveSpreadDownstream, liveSpreadGlobals, liveSpreadCall, Imports.trackSuite, Imports.Step.advance,
+      Imports.Copy.track, Imports.initial, Imports.track, isAlias, Callee.returned, Root.callable, pickRoot]
+
+example (test : LiveSpreadTest) {producer middle consumer : ResolvedModule}
+    (prod : resolve positionalCommands #[] = .ok producer)
+    (mid : resolve (relayWithSetup (liveSpreadRelay test) rfl).commands producer.program = .ok middle)
+    (top : resolve (liveSpreadDownstream test).commands middle.program = .ok consumer)
+    (caller : Lists.State) (history : List Nat) (bounded : ∀ id ∈ history, id < 3) :
+    let graph := checkedLiveSpread test prod mid top
+    ∃ entered out, Imports.Chain.Requests graph history ⟨caller, []⟩ entered ∧
+      Imports.Chain.TraceRun (positionalManifest producer middle consumer) 2 entered out ∧
+      Loader.Runs consumer.program (positionalManifest producer middle consumer) [] (.initialize 2) entered out ∧
+      Loader.load consumer.program (positionalManifest producer middle consumer) 2 entered = out ∧
+      Imports.Chain.Reached producer.program consumer.program (positionalManifest producer middle consumer)
+        graph.exports 2 entered out := by
+  intro graph
+  obtain ⟨entered, requests, valid⟩ := Imports.Chain.requests graph history bounded ⟨caller, []⟩
+    (fun _ _ impossible => nomatch impossible)
+  obtain ⟨out, source, operational, meaning, reached⟩ := Imports.Chain.agrees graph 2 (by change 2 < 3; decide) entered valid
+  exact ⟨entered, out, requests, source, operational, meaning, reached⟩
+
+private def liveSpreadRun (test : LiveSpreadTest) (warm : Bool) :=
+  runRelayWithSetup (relayWithSetup (liveSpreadRelay test) rfl) (liveSpreadDownstream test) warm
+
+private def liveSpreadSuccess (test : LiveSpreadTest) (warm : Bool) : Bool :=
+  match liveSpreadRun test warm with
+  | some (.ok published final, _, caller) =>
+    match published.exports.lookup "marker" with
+    | some (.list marker) =>
+      published.exports.lookup "out" == some (.list marker) &&
+        final.runtime.heap[marker]? == some ⟨.list [.scalar (.int 88)], true⟩ &&
+        singletonInts final.runtime == (if test == .tuple then [76, 199, 88, 198] else [76, 199, 88, 0, 198]) &&
+        (test != .tuple || final.runtime.heap.any (· == ⟨.tuple [.list marker, .scalar (.int 0)] none, false⟩)) &&
+        tupleCount final.runtime == 1 && final.cache.map Prod.fst == [2, 1, 0] &&
+        forwardingRecord final && callerRestored caller final.runtime
+    | _ => false
+  | _ => false
+
+private def liveSpreadTemporaries (test : LiveSpreadTest) (state : Lists.State) (marker : Nat) : Bool :=
+  match test with
+  | .collision => state.heap.any (· == ⟨.tuple [.list marker, .scalar (.int 9)] none, false⟩)
+  | .mappingKey => state.heap.any fun cell =>
+    match cell with
+    | ⟨.dict [⟨.scalar (.int 9), _, .list operand⟩], false⟩ =>
+      state.heap[operand]? == some ⟨.list [.scalar (.int 66)], false⟩
+    | _ => false
+  | .mappingOperand => state.heap.any (· == ⟨.dict [], false⟩)
+  | _ => true
+
+private def liveSpreadFailure (test : LiveSpreadTest) (warm : Bool) : Bool :=
+  match liveSpreadRun test warm with
+  | some (.error (.initialization 2 (.runtime error)) final, frame, caller) =>
+    let expected : Option (List Int × Nat) := match test, error with
+      | .collision, .multipleArgumentValues "second" | .invalid, .invalidStar => some ([0], 0)
+      | .mappingKey, .keywordMustBeString (.scalar (.int 9))
+      | .mappingOperand, .indexRange 1 1 => some ([0, 66], 1)
+      | _, _ => none
+    match expected, importCell frame final.runtime (globalSlot "marker") with
+    | some (operands, dictionaries), some ⟨.binding (some (.list marker)), false⟩ =>
+      final.runtime.heap[marker]? == some ⟨.list [.scalar (.int 88)], false⟩ &&
+      [globalSlot "out", globalSlot "after"].all (fun slot =>
+        importCell frame final.runtime slot == some ⟨.binding none, false⟩) &&
+      singletonInts final.runtime == [76, 199, 88] ++ operands &&
+      final.runtime.heap.size == 22 + operands.length + dictionaries &&
+      tupleCount final.runtime == 1 && dictCount final.runtime == dictionaries &&
+      liveSpreadTemporaries test final.runtime marker &&
+      final.cache.map Prod.fst == [1, 0] && forwardingRecord final && callerRestored caller final.runtime
+    | _, _ => false
+  | _ => false
+
+#guard [.tuple, .list].all (fun test => liveSpreadSuccess test false && liveSpreadSuccess test true)
+#guard [.collision, .invalid, .mappingKey, .mappingOperand].all (fun test =>
+  liveSpreadFailure test false && liveSpreadFailure test true)
+
+private inductive LiveMappingTest where
+  | collector | collision | nonmapping | operandError
+  deriving DecidableEq
+
+private def liveMappingName : LiveMappingTest → String
+  | .collector | .collision => "extras"
+  | _ => "carrier"
+
+private abbrev LiveMappingBlock :=
+  Imports.wrapperBlock ⟨["carrier"], []⟩ [] none (some "extras") forwardingLoad.aliases savedGlobals
+
+private def liveMappingKeywords : LiveMappingTest → Operands LiveMappingBlock
+  | .collector => .empty
+  | .collision =>
+    ⟨[("first", starlark%[[71]]), ("second", starlark%[[70][0]])],
+      [("first", boxed 71), ("second", .index (boxed 70) (int 0))], [],
+      .cons (.list (.int 71)) (.cons (.index (.list (.int 70)) (.int 0)) .nil), by decide⟩
+  | _ =>
+    ⟨[("second", starlark%[[70][0]])], [("second", .index (boxed 70) (int 0))], [],
+      .cons (.index (.list (.int 70)) (.int 0)) .nil, by decide⟩
+
+private def liveMappingIndex (test : LiveMappingTest) : Int :=
+  if test == .operandError then 1 else 0
+
+private theorem liveMappingRead (test : LiveMappingTest) :
+    Body.Operand LiveMappingBlock (.scalar (.read (liveMappingName test)))
+      (localRead (liveMappingName test)) [fileSlot (liveMappingName test)] := by
+  cases test <;> exact .read (by decide) (.owned (by decide)) (.owned (by decide))
+
+private def liveMappingRelay (test : LiveMappingTest) :
+    Imports.WrapperDeclaration "loaded" forwardingLoad.aliases savedGlobals where
+  name := "relay"
+  target := by decide
+  visible := by decide
+  legalAlias := by decide
+  parameters := ⟨["carrier"], []⟩
+  keywordOnly := []
+  varargs := none
+  kwargs := some "extras"
+  unshadowed := by decide
+  arguments := []
+  codes := []
+  reads := []
+  operands := .nil
+  keywords := liveMappingKeywords test
+  star := match test with
+    | .collector | .collision => none
+    | _ => some (.operand (.index (.list (.int 72)) (.int 0)))
+  mapping := some (.operand
+    (source := .index (.list [.scalar (.read (liveMappingName test))]) (.scalar (.int (liveMappingIndex test))))
+    (code := .index (.list [localRead (liveMappingName test)]) (int (liveMappingIndex test)))
+    (reads := [fileSlot (liveMappingName test)])
+    (.index (.list (liveMappingRead test)) (.int (liveMappingIndex test))))
+  selects := by
+    cases test <;> exact .enclosing (.enclosing (by decide) (by decide)) (.owned (.owned (by decide)) .nil)
+
+private def liveMappingCall (test : LiveMappingTest) :
+    Imports.Invocation downstreamLoad.aliases liveSpreadGlobals where
+  callee := "bound"
+  declared := .inl (by decide)
+  legal := by decide
+  destination := "out"
+  destinationGlobal := by decide
+  arguments := [starlark%[17]]
+  codes := [int 17]
+  reads := []
+  operands := .cons (.int 17) .nil
+  keywords := match test with
+    | .collector | .collision =>
+      ⟨[("second", starlark%[0]), ("first", starlark%[marker])],
+        [("second", int 0), ("first", globalRead "marker")], [globalSlot "marker"],
+        .cons (.int 0) (.cons liveSpreadMarker .nil), by decide⟩
+    | _ => .empty
+
+private def liveMappingDownstream (test : LiveMappingTest) : OrderedConsumer where
+  imports := [downstreamLoad]
+  globals := liveSpreadGlobals
+  body := [.assign "marker" (by decide) (.list (.int 88)) .forget, .invoke (liveMappingCall test),
+    .assign "after" (by decide) (.list (.int 198)) .forget]
+  declared := rfl
+
+private def checkedLiveMapping (test : LiveMappingTest) {producer middle consumer : ResolvedModule}
+    (prod : resolve positionalCommands #[] = .ok producer)
+    (mid : resolve (relayWithSetup (liveMappingRelay test) rfl).commands producer.program = .ok middle)
+    (top : resolve (liveMappingDownstream test).commands middle.program = .ok consumer) :
+    Imports.Chain.Graph producer.program (positionalManifest producer middle consumer) := by
+  let wrapper := Callee.wrapper (liveMappingRelay test) producer.program.size (.regular pickRoot.callable)
+  apply checkedRelayWithSetup (liveMappingRelay test) rfl (liveMappingDownstream test) rfl prod mid top
+  refine ⟨⟨wrapper, rfl, trivial⟩, ?_⟩
+  funext name
+  change (none : Option Callee) = _
+  by_cases isAlias : name = "bound"
+  · subst name
+    rfl
+  · simp [liveMappingDownstream, liveSpreadGlobals, liveMappingCall, Imports.trackSuite, Imports.Step.advance,
+      Imports.Copy.track, Imports.initial, Imports.track, isAlias, Callee.returned, Root.callable, pickRoot]
+
+example (test : LiveMappingTest) {producer middle consumer : ResolvedModule}
+    (prod : resolve positionalCommands #[] = .ok producer)
+    (mid : resolve (relayWithSetup (liveMappingRelay test) rfl).commands producer.program = .ok middle)
+    (top : resolve (liveMappingDownstream test).commands middle.program = .ok consumer)
+    (caller : Lists.State) (history : List Nat) (bounded : ∀ id ∈ history, id < 3) :
+    let graph := checkedLiveMapping test prod mid top
+    ∃ entered out, Imports.Chain.Requests graph history ⟨caller, []⟩ entered ∧
+      Imports.Chain.TraceRun (positionalManifest producer middle consumer) 2 entered out ∧
+      Loader.Runs consumer.program (positionalManifest producer middle consumer) [] (.initialize 2) entered out ∧
+      Loader.load consumer.program (positionalManifest producer middle consumer) 2 entered = out ∧
+      Imports.Chain.Reached producer.program consumer.program (positionalManifest producer middle consumer)
+        graph.exports 2 entered out := by
+  intro graph
+  obtain ⟨entered, requests, valid⟩ := Imports.Chain.requests graph history bounded ⟨caller, []⟩
+    (fun _ _ impossible => nomatch impossible)
+  obtain ⟨out, source, operational, meaning, reached⟩ := Imports.Chain.agrees graph 2 (by change 2 < 3; decide) entered valid
+  exact ⟨entered, out, requests, source, operational, meaning, reached⟩
+
+private def liveMappingRun (test : LiveMappingTest) (warm : Bool) :=
+  runRelayWithSetup (relayWithSetup (liveMappingRelay test) rfl) (liveMappingDownstream test) warm
+
+-- The general normalized caller creates a non-string-key dictionary and passes it
+-- as an ordinary argument. The same checked wrapper reads it from its owned slot.
+private def nonStringMappingRun (warm : Bool) :=
+  runRelayCommands (relayWithSetup (liveMappingRelay .nonmapping) rfl)
+    [.load downstreamLoad.label (downstreamLoad.bindings.map ImportBinding.item), .assign "marker" starlark%[[88]],
+     .assign "out" (.call starlark%[bound] [.dict [(starlark%[9], starlark%[marker])]] [] none none),
+     .assign "after" starlark%[[198]]] warm
+
+private def collectedMapping (state : Lists.State) (marker : Nat) : Bool :=
+  let entries := Defaults.Nested.Sequence.Recursive.Call.Named.keywordEntries
+    [("second", .scalar (.int 0)), ("first", .list marker)]
+  state.heap.toList.zipIdx.any fun pair =>
+    pair.1 == ⟨.dict entries, false⟩ &&
+      (state.heap.toList.filter (· == ⟨.list [.dict pair.2], false⟩)).length == 1
+
+private def liveMappingSuccess (warm : Bool) : Bool :=
+  match liveMappingRun .collector warm with
+  | some (.ok published final, _, caller) =>
+    match published.exports.lookup "marker" with
+    | some (.list marker) =>
+      published.exports.lookup "out" == some (.list marker) &&
+        final.runtime.heap[marker]? == some ⟨.list [.scalar (.int 88)], true⟩ &&
+        collectedMapping final.runtime marker && dictCount final.runtime == 1 &&
+        singletonInts final.runtime == [76, 199, 88, 198] && final.cache.map Prod.fst == [2, 1, 0] &&
+        forwardingRecord final && callerRestored caller final.runtime
+    | _ => false
+  | _ => false
+
+private def liveMappingResidual (final : Loader.Session) (frame caller : Lists.State)
+    (check : Lists.State → Nat → Bool) : Bool :=
+  match importCell frame final.runtime (globalSlot "marker") with
+  | some ⟨.binding (some (.list marker)), false⟩ =>
+    final.runtime.heap[marker]? == some ⟨.list [.scalar (.int 88)], false⟩ &&
+      [globalSlot "out", globalSlot "after"].all (fun slot =>
+        importCell frame final.runtime slot == some ⟨.binding none, false⟩) &&
+      check final.runtime marker && final.cache.map Prod.fst == [1, 0] &&
+      forwardingRecord final && callerRestored caller final.runtime
+  | _ => false
+
+private def liveMappingFailure (test : LiveMappingTest) (warm : Bool) : Bool :=
+  match liveMappingRun test warm with
+  | some (.error (.initialization 2 (.runtime error)) final, frame, caller) =>
+    liveMappingResidual final frame caller fun state marker =>
+      dictCount state == 1 && state.heap.size == 25 &&
+      match test, error with
+      | .collision, .multipleArgumentValues "second" =>
+        singletonInts state == [76, 199, 88, 71, 70] && collectedMapping state marker
+      | .nonmapping, .invalidStarStar | .operandError, .indexRange 1 1 =>
+        singletonInts state == [76, 199, 88, 70, 72, 17]
+      | _, _ => false
+  | _ => false
+
+private def nonStringMappingFailure (warm : Bool) : Bool :=
+  match nonStringMappingRun warm with
+  | some (.error (.initialization 2 (.runtime (.keywordMustBeString (.scalar (.int 9))))) final, frame, caller) =>
+    liveMappingResidual final frame caller fun state marker =>
+      dictCount state == 2 && state.heap.size == 26 && singletonInts state == [76, 199, 88, 70, 72] &&
+      state.heap.toList.zipIdx.any fun pair =>
+        match pair.1 with
+        | ⟨.dict [⟨.scalar (.int 9), _, .list value⟩], false⟩ =>
+          value == marker && (state.heap.toList.filter (· == ⟨.list [.dict pair.2], false⟩)).length == 1
+        | _ => false
+  | _ => false
+
+#guard liveMappingSuccess false && liveMappingSuccess true
+#guard [.collision, .nonmapping, .operandError].all (fun test =>
+  liveMappingFailure test false && liveMappingFailure test true)
+#guard nonStringMappingFailure false && nonStringMappingFailure true
 
 end Silmaril.Languages.Starlark.Modules.Resolve.Capture.Trace.Published

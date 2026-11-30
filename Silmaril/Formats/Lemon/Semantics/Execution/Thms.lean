@@ -5,7 +5,7 @@ import Silmaril.Proofs.Formats.Lemon.GrammarDerivation
 
 namespace Silmaril.Formats.Lemon.Semantics
 
-open Table.Runtime (PushTable PushControl)
+open Table.Runtime (PushTable PushControl PushQueries)
 
 variable {T : Type} {table : PushTable} {policy : Policy PushControl} {capacity : Nat}
 
@@ -45,5 +45,16 @@ public theorem run_accepted_iff_of_checks (agreement : Agreement.check table pol
       ∃ root bound, bound ≤ fuel ∧ Stream policy capacity eof tokens [] root trace bound ∧
         root.tree.yield = tokens :=
   run_accepted_iff (Agreement.of_check agreement) checked capacityPositive fuel tokens eof trace
+
+/-- The same accepted-stream and callback observation theorem at the query boundary. -/
+public theorem run_with_accepted_iff {queries : PushQueries}
+    (agreement : QueryAgreement queries policy) (checked : policy.check = true)
+    (capacityPositive : 0 < capacity) (fuel : Nat) (tokens : List (Token T))
+    (eof : T) (trace : Trace T) :
+    runWith queries capacity fuel eof tokens [] = ⟨.accepted, [], (), trace⟩ ↔
+      ∃ root bound, bound ≤ fuel ∧ Stream policy capacity eof tokens [] root trace bound ∧
+        root.tree.yield = tokens :=
+  Proofs.Formats.Lemon.GrammarDerivation.run_accepted_iff agreement
+    (Policy.local_of_check checked) capacityPositive fuel tokens eof trace
 
 end Silmaril.Formats.Lemon.Semantics

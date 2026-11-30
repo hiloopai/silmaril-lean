@@ -89,7 +89,7 @@ theorem sees_of_reference_return (r : Ready c) (wired : c.Inst)
     ∃ (a : Values (exportIface c)[q.index].2.results) (cs : List (Call (signature c.imports))),
       a.val.map toRefVal = rs ∧ HostReplies (c := c) g s₀ cs finished.host ∧
       Sees ((body o r q).run ⟨r.inst.store⟩).run cs
-        (.reply (some a) (Store.mapH trampIdx finished.store.core)) := by
+        (.reply (some a) (Store.mapH trampIdx finished.core)) := by
   obtain ⟨I, cs, hI, hcs, tramp, instantiated⟩ := instPhaseIS P[o] prof c r.good wired r.arity
   have same : I = r.inst := ImpModule.IsInst.unique hI r.isInst
   subst I
@@ -168,7 +168,7 @@ theorem sees_of_reference_return (r : Ready c) (wired : c.Inst)
           simp only [cutFront, answerPayload_of_ofResult? checked, flatResult, Option.map_some,
             Option.bind_some, liftValues, Option.pmap_some' eq]
         obtain ⟨calls, replies, seen⟩ := observes_segment seg rel code' checked front
-        change finished.store.core = y.1 at finalCore
+        change finished.core = y.1 at finalCore
         change finished.host = s' at finalHost
         rw [← hostEq, finalHost, finalCore]
         refine ⟨a, calls, rfl, replies, (body_sees_iff entryEq).mpr ?_⟩

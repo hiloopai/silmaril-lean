@@ -156,8 +156,8 @@ private noncomputable def endpointRelift (checked : Bool) : P Mock.mock World (R
 
 private noncomputable def initial (program : P Mock.mock World (Ret Mock.mock)) :
     Machine.Config Mock.mock World where
+  core := { mems := [⟨.i32, ⟨#[1, 0, 0, 0, 2, 0, 0, 0]⟩⟩] }
   store := { CStore.empty with
-    core := { mems := [⟨.i32, ⟨#[1, 0, 0, 0, 2, 0, 0, 0]⟩⟩] }
     insts := [{}]
     resourceTypes := [{ impl := some ⟨0⟩ }]
     tasks := [{ ft := ⟨[], none, false⟩, opts := {}, inst := ⟨0⟩, caller := ⟨0⟩ }]
@@ -213,7 +213,7 @@ theorem trapping_give_spends_claim_before_insertion (X : Mock.mock.Exec) :
       | _ => false), refused, state.accepted.length, state.held.map receiptId,
       (store.inst? ⟨0⟩).bind (·.handles.get? 2),
       (store.resHandle? ⟨3⟩).map (fun handle => (handle.rt, handle.rep, handle.own)),
-      (store.core.mems[0]?.map (·.bytes)).bind (·[0]?)) =
+      (result.config.core.mems[0]?.map (·.bytes)).bind (·[0]?)) =
       (true, true, 1, [], some (.resource ⟨2⟩), some (resource, 77, true), some 7) := by
   dsimp only
   kernel_rfl

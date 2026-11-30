@@ -1,7 +1,9 @@
 {
+  "dialect.parquet": "a8d2f9dda32c60b211adf56f36240f286dd4edb44c118be5791fe6c60c154d27",
   "empty-batch.parquet": "f33d84076308adb45f9666a917d94763531805742edbee4a4022e07201fba076",
   "input/bad-header.csv": "7a2bd9eb4e4487f91dd1cc137c702ddaab3a49558e44626dce5ab9e569a41fb3",
   "input/bad-hex.csv": "55ad6e7f9c5b136406622f6300dcaa9cc8771cc51e1bd3c6c7d9d9c3d8abdf40",
+  "input/dialect.csv": "a1a9005cd6d8ed8c2ff734d2ad020b006dfb7c439449d380a073220baf408437",
   "input/malformed.csv": "f5e60b2e83999a68cd82f4f932c3ae96718897e89e18ca0f599932e60cd31f3d",
   "input/odd-hex.csv": "00fa0c9b3ed4a82b7c688062afea609bebf3709a0886e175b1864efcd5af7fbf",
   "input/required-empty.csv": "24526432f951ea86e61db71a2c7df058d690643d1792c6525c784823544d3c03",

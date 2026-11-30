@@ -67,8 +67,16 @@ theorem memoryAccess_preserves_protected {stacks base size access tag calls afte
       stacks[loc]?.map (List.filter (Item.isProtected calls)) :=
   Proofs.Semantics.Rust.StackedBorrows.POPL20.memoryAccess_preserves_protected success loc
 
-/-- Access preserves nonempty stacks and can only take a sublist of tagged IDs.
-In particular, per-stack uniqueness of tagged IDs is preserved. -/
+/-- Access leaves a nonempty stack and can only take a sublist of the pairs of
+tags and protector IDs. A read may change an item's permission. -/
+theorem access_stack_metadata {stack access tag calls index result}
+    (rel : AccessRel stack access tag calls index result) :
+    result ≠ [] ∧
+      result.map (fun item => (item.tag, item.protector)) <+
+        stack.map (fun item => (item.tag, item.protector)) :=
+  Proofs.Semantics.Rust.StackedBorrows.POPL20.access_stack_metadata rel
+
+/-- The range access preserves nonemptiness and per-stack tagged-ID uniqueness. -/
 theorem memoryAccess_stack_invariants {stacks base size access tag calls after} {loc : Location} {result : Stack}
     (success : memoryAccess stacks base size access tag calls = some after)
     (lookup : after[loc]? = some result) :

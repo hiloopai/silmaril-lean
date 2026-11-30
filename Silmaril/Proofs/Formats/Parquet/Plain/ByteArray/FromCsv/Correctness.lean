@@ -16,12 +16,13 @@ open Silmaril.Formats.Parquet.Plain.ByteArray.FromCsv
 open Silmaril.Formats.Csv.Typed.Utf8
 
 private theorem convert_steps {csv : OpaqueIpc.CsvLimits} {limits : PlainByteArrayV1Writer.File.Limits}
-    {field : OpaqueIpc.Descriptor} {input : Csv.Bytes} {output : PlainByteArrayV1Writer.File.Encoded}
-    (converted : convert csv limits field input = .ok output) :
-    field.layout = .binaryView ∧ ∃ values prepared, OpaqueIpc.decode csv field input = .ok values ∧
+    {field : OpaqueIpc.Descriptor} {input : Csv.Bytes} {dialect : Csv.Utf8.Dialect}
+    {output : PlainByteArrayV1Writer.File.Encoded}
+    (converted : convert csv limits field input dialect = .ok output) :
+    field.layout = .binaryView ∧ ∃ values prepared, OpaqueIpc.decode csv field input dialect = .ok values ∧
       prepare field values = some prepared ∧ PlainByteArrayV1Writer.File.emit limits prepared = .ok output := by
   by_cases profile : field.layout = .binaryView
-  · cases parsed : OpaqueIpc.decode csv field input with
+  · cases parsed : OpaqueIpc.decode csv field input dialect with
     | error cause => simp [convert, profile, parsed, Except.mapError, Bind.bind, Except.bind] at converted
     | ok values =>
       cases prepared : prepare field values with
@@ -35,10 +36,11 @@ private theorem convert_steps {csv : OpaqueIpc.CsvLimits} {limits : PlainByteArr
   · simp [convert, profile, Bind.bind, Except.bind, throw, throwThe, MonadExceptOf.throw] at converted
 
 theorem convert_readback {csv : OpaqueIpc.CsvLimits} {limits : PlainByteArrayV1Writer.File.Limits}
-    {field : OpaqueIpc.Descriptor} {input : Csv.Bytes} {output : PlainByteArrayV1Writer.File.Encoded}
-    (converted : convert csv limits field input = .ok output) :
+    {field : OpaqueIpc.Descriptor} {input : Csv.Bytes} {dialect : Csv.Utf8.Dialect}
+    {output : PlainByteArrayV1Writer.File.Encoded}
+    (converted : convert csv limits field input dialect = .ok output) :
     ∃ (values : OpaqueIpc.Slots) (prepared : PlainByteArrayV1Writer.File.Input), field.layout = .binaryView ∧
-      OpaqueIpc.decode csv field input = .ok values ∧
+      OpaqueIpc.decode csv field input dialect = .ok values ∧
       prepared.name = field.name ∧ prepared.layout = layout field.nullable ∧
       prepared.page.slots = values.map (Option.map Bytes.ofList) ∧
       Footer.readFooter limits.snapshot.footer output.bytes =
@@ -53,6 +55,22 @@ theorem convert_readback {csv : OpaqueIpc.CsvLimits} {limits : PlainByteArrayV1W
   obtain ⟨name, shape, slots⟩ := PlainByteArrayV1Writer.File.Input.ofSlots_exact admitted
   exact ⟨values, prepared, profile, parsed, name, shape, slots,
     PlainByteArrayV1Writer.File.emit_ofSlots_readback admitted written⟩
+
+theorem convert_typed_readback {csv : OpaqueIpc.CsvLimits} {limits : PlainByteArrayV1Writer.File.Limits}
+    {field : OpaqueIpc.Descriptor} {input : Csv.Bytes} {dialect : Csv.Utf8.Dialect}
+    {output : PlainByteArrayV1Writer.File.Encoded}
+    (converted : convert csv limits field input dialect = .ok output) :
+    ∃ (rows : Csv.Typed.Table (OpaqueIpc.schema field) (fun _ => List UInt8))
+      (checked : File.Checked field.name (layout field.nullable)),
+      field.layout = .binaryView ∧ input.length ≤ csv.maxBytes ∧ rows.length ≤ csv.maxRows ∧
+      Csv.Typed.Utf8.decode (OpaqueIpc.schema field) OpaqueIpc.codecs input dialect = .ok rows ∧
+      File.openFile limits output.bytes field.name (layout field.nullable) = .ok checked ∧
+      checked.binding.columnOrdinal = 0 ∧ checked.snapshot.groupCount = 1 ∧
+      checked.readGroup limits 0 = .ok ((OpaqueIpc.readRows rows).map (Option.map Bytes.ofList)) := by
+  obtain ⟨values, _, profile, parsed, _, _, _, _, checked, opened, ordinal, count, read⟩ :=
+    convert_readback converted
+  obtain ⟨byteBound, rows, decoded, rowBound, rfl, _⟩ := OpaqueIpc.decode_ok_iff.mp parsed
+  exact ⟨rows, checked, profile, byteBound, rowBound, decoded, opened, ordinal, count, read⟩
 
 theorem roundtrip {source sink : File.Limits} {ipc : OpaqueIpc.IpcLimits}
     {exportLimits importLimits : OpaqueIpc.CsvLimits} {input : Bytes} {name : String}

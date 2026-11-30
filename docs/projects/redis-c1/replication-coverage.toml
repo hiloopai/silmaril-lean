@@ -1,0 +1,165 @@
+schema = 1
+area = "replication"
+profile = "static-primary-follower"
+status = "experimental-lean-model"
+evidence = "Lean model theorems and manual pinned source anchors"
+implementation_refinement = "open"
+reference = "reference.json"
+release = "8.12.0"
+server_commit = "215f2e33da9dfb2e0783cdd3a7acd29f8f6e9dd2"
+documentation_commit = "6a3fc1a8cfd79f58a63859f1823da66946b8b74f"
+lean_namespace = "Silmaril.Servers.Redis.Replication"
+lean_definitions = "Silmaril.Servers.Redis.Replication.Defs"
+lean_theorems = "Silmaril.Servers.Redis.Replication.Thms"
+lean_checks = "Silmaril.Proofs.Servers.Redis.Replication.Checks"
+
+[profile_inputs]
+primary_commands = ["GET key", "SET key value", "DEL key"]
+follower_commands = ["GET key"]
+initial = "One common typed Redis core store, one logical database, empty log, both counters zero."
+calls = "Finite interleaving of atomic completed calls and explicit deliveries. Call identities are globally distinct."
+log = "One effect per plain SET including same-value SET, one per successful singleton DEL, zero per missing-key DEL and GET."
+index = "Zero-based effect position for delivery, or count of applied effects for the follower cursor."
+observations = ["core replies by call identity", "primary store", "follower store", "ordered logical effects"]
+
+[[checked]]
+id = "completed_primary_projection"
+assumptions = ["Admissible history from the common initial store", "Allowed commands and Redis core step"]
+theorems = ["occurrence_ids", "primary_projection", "primary_legal", "effect_log", "primary_replay"]
+source_anchors = ["plain-set", "get", "singleton-del", "propagation"]
+
+[[checked]]
+id = "ordered_follower_prefix"
+assumptions = ["Admissible history from the common initial store", "Static read-only follower serving GET", "One effect per delivery"]
+theorems = ["delivery_index", "follower_prefix", "follower_read_from_prefix"]
+source_anchors = ["readonly-replica", "processed-stream", "async-docs", "readonly-docs"]
+
+[[checked]]
+id = "finite_catch_up"
+assumptions = ["Admissible finite prefix", "No further primary calls in the constructed suffix", "Deliver all remaining effects"]
+theorems = ["trace_append_iff", "catch_up"]
+source_anchors = ["async-docs", "upstream-set-wait"]
+
+[[checked]]
+id = "stale_after_write_reply"
+assumptions = ["Empty initial store", "Completed SET before follower GET", "No delivery before that GET"]
+theorems = ["stale_read_after_write"]
+source_anchors = ["plain-set", "get", "async-docs"]
+
+[gaps]
+stream = ["RESP framing and bytes", "replication IDs and byte offsets", "control traffic and SELECT", "command rewriting and transaction envelopes", "network and backlog"]
+roles = ["replica write rejection replies", "writable replicas", "freshness and loading guards", "multiple replicas and chained replication", "promotion and failover"]
+recovery = ["PSYNC and full resynchronization", "snapshots and crash/restart", "AOF and RDB durability"]
+acknowledgements = ["per-client write offsets", "ACK and FACK", "WAIT and WAITAOF", "timeouts and write gates"]
+environment = ["key expiry and eviction", "ACLs and sessions", "overlapping and pending calls", "unconditional delivery or fairness"]
+claims = ["general linearizability or sequential consistency", "C source or binary refinement"]
+extension_anchors = ["stream-bytes", "stream-framing", "offset-docs", "write-offset", "ack", "wait", "failover"]
+
+[[anchor]]
+id = "plain-set"
+repository = "server"
+path = "src/t_string.c"
+symbol = "setGenericCommand"
+lines = [179, 220]
+
+[[anchor]]
+id = "get"
+repository = "server"
+path = "src/t_string.c"
+symbol = "getGenericCommand"
+lines = [462, 477]
+
+[[anchor]]
+id = "singleton-del"
+repository = "server"
+path = "src/db.c"
+symbol = "delGenericCommand"
+lines = [1467, 1489]
+
+[[anchor]]
+id = "propagation"
+repository = "server"
+path = "src/server.c"
+symbol = "call"
+lines = [4443, 4474]
+
+[[anchor]]
+id = "stream-bytes"
+repository = "server"
+path = "src/replication.c"
+symbol = "replBufWriterEnd"
+lines = [604, 618]
+
+[[anchor]]
+id = "stream-framing"
+repository = "server"
+path = "src/replication.c"
+symbol = "replicationFeedSlaves"
+lines = [713, 767]
+
+[[anchor]]
+id = "processed-stream"
+repository = "server"
+path = "src/networking.c"
+symbol = "commandProcessed"
+lines = [3641, 3675]
+
+[[anchor]]
+id = "readonly-replica"
+repository = "server"
+path = "src/server.c"
+symbol = "processCommand"
+lines = [5013, 5021]
+
+[[anchor]]
+id = "upstream-set-wait"
+repository = "server"
+path = "tests/integration/replication.tcl"
+symbol = "SET on the master should immediately propagate"
+lines = [292, 300]
+
+[[anchor]]
+id = "write-offset"
+repository = "server"
+path = "src/server.c"
+symbol = "call"
+lines = [4536, 4539]
+
+[[anchor]]
+id = "ack"
+repository = "server"
+path = "src/replication.c"
+symbol = "replicationSendAck"
+lines = [4675, 4696]
+
+[[anchor]]
+id = "wait"
+repository = "server"
+path = "src/replication.c"
+symbol = "waitCommand / waitaofCommand"
+lines = [4962, 5038]
+
+[[anchor]]
+id = "failover"
+repository = "server"
+path = "src/replication.c"
+symbol = "failoverCommand"
+lines = [5489, 5508]
+
+[[anchor]]
+id = "async-docs"
+repository = "documentation"
+path = "content/operate/oss_and_stack/management/replication.md"
+lines = [17, 37]
+
+[[anchor]]
+id = "offset-docs"
+repository = "documentation"
+path = "content/operate/oss_and_stack/management/replication.md"
+lines = [72, 94]
+
+[[anchor]]
+id = "readonly-docs"
+repository = "documentation"
+path = "content/operate/oss_and_stack/management/replication.md"
+lines = [176, 181]

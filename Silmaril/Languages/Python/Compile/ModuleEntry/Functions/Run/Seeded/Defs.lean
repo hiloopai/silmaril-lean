@@ -178,7 +178,7 @@ def truth (value : Value) (heap : Heap := .empty) : Bool :=
   | .text value => value.truth
   | .none => false
   | .listObject object => !object.contents.isEmpty
-  | .exceptionClass _ | .exceptionInstance _ | .helper _ | .builtin _ | .stockObjectClass | .stockTypeClass | .stockObject _ => true
+  | .exceptionClass _ | .exceptionInstance _ | .helper _ | .builtin _ | .stockObjectClass | .stockTypeClass | .stockObject _ | .linkedClass _ | .linkedInstance _ => true
   | .function closure => (Core.Closure.Value.function closure).truth heap
   | .returnedTuple items => !items.isEmpty
   | .tupleObject object => !object.contents.isEmpty
@@ -241,6 +241,8 @@ def ordinaryValue? : Value → Option Core.Closure.Value
   | .stockObjectClass => some .stockObjectClass
   | .stockTypeClass => some .stockTypeClass
   | .stockObject identity => some (.stockObject identity)
+  | .linkedClass value => some (.linkedClass value)
+  | .linkedInstance value => some (.linkedInstance value)
   | .exceptionClass kind => some (.exceptionClass kind)
   | .exceptionInstance value => some (.exceptionInstance value)
   | .helper .assertEqual => some .assertEqualHelper
@@ -265,13 +267,28 @@ def seededValue : Core.Closure.Value → Value
   | .stockObjectClass => .stockObjectClass
   | .stockTypeClass => .stockTypeClass
   | .stockObject identity => .stockObject identity
+  | .linkedClass value => .linkedClass value
+  | .linkedInstance value => .linkedInstance value
   | .assertEqualHelper => .helper .assertEqual
   | .assertTrueHelper => .helper .assertTrue
   | .assertFalseHelper => .helper .assertFalse
   | .stockHasattr => .builtin .hasattr
 
+/-- Project only the builtin table entry used by LOAD_BUILD_CLASS. -/
+def classBuilder (space : Namespace) : Core.Closure.Class.Builder :=
+  match Core.Module.SeededCall.lookupBinding space.builtins "__build_class__" with
+  | none => .missing
+  | some (.builtin .buildClass) => .stock
+  | some (.int _) | some (.bool _) | some .none | some (.text _) => .nonCallable
+  | some _ => .unsupported
+
+def linkedClassSeed (space : Namespace) (moduleName : Core.Text) : Namespace :=
+  { (space.bindGlobal "__name__" (.text moduleName)) with
+    builtins := ("__build_class__", .builtin .buildClass) ::
+      space.builtins.filter (fun entry => entry.1 != "__build_class__") }
+
 def callbackSession (space : Namespace) (heap : Heap) : Core.Module.Functions.Session :=
-  ⟨fun name => (space.lookupGlobal name).bind ordinaryValue?, heap, .empty⟩
+  ⟨fun name => (space.lookupGlobal name).bind ordinaryValue?, heap, .empty, classBuilder space⟩
 
 def callbackInvocation (space : Namespace) (heap : Heap) (closure : Function) :
     Core.Module.Functions.Invocation :=
@@ -290,6 +307,7 @@ def callbackError (space : Namespace) (error : Core.Closure.RuntimeError) : Fail
   | .assertionError => .raised (.assertionError .empty)
   | .assertionBoolean value => .raised (.assertionError (.boolean value))
   | .unequalIntegers left right => .raised (.assertionError (.integerPair left right))
+  | .unequalDictionaries left right => .raised (.assertionError (.dictionaryPair left right))
   | _ => .raised (.runtime error)
 
 /-- Deliver only a completed ordinary callback to the existing expectation.
@@ -445,7 +463,8 @@ def observeFactory (space : Namespace) (state : Core.Closure.Executor.State) :
   | .finished heap (.ok .stockObjectClass) | .finished heap (.ok (.stockObject _))
   | .finished heap (.ok .assertEqualHelper) | .finished heap (.ok .assertTrueHelper)
   | .finished heap (.ok .stockTypeClass) | .finished heap (.ok .stockHasattr)
-  | .finished heap (.ok .assertFalseHelper) =>
+  | .finished heap (.ok .assertFalseHelper)
+  | .finished heap (.ok (.linkedClass _)) | .finished heap (.ok (.linkedInstance _)) =>
     (.ok ⟨.error .unsupported, none⟩, heap)
   | _ => observeDirectCall space state
 
@@ -805,8 +824,8 @@ def tupleBinding (space : Namespace) : Option Core.Module.TupleDispatch.TypeBind
     | .builtin .tuple => .stockTuple
     | .none => .noneValue
     | .int _ | .bool _ | .float64 _ | .text _ | .returnedTuple _ | .listObject _
-    | .tupleObject _ | .exceptionInstance _ | .dictionary _ | .dictionaryData _ | .stockObject _ => .nonCallable
-    | .exceptionClass _ | .helper _ | .builtin _ | .function _ | .stockObjectClass | .stockTypeClass => .outsideProfile
+    | .tupleObject _ | .exceptionInstance _ | .dictionary _ | .dictionaryData _ | .stockObject _ | .linkedInstance _ => .nonCallable
+    | .exceptionClass _ | .helper _ | .builtin _ | .function _ | .stockObjectClass | .stockTypeClass | .linkedClass _ => .outsideProfile
 
 def tupleLookup (space : Namespace) : TupleChain.Lookup :=
   ⟨fun _ => tupleBinding space, fun name =>
@@ -925,7 +944,7 @@ def ModuleFailure.isPythonError : ModuleFailure → Bool
 def raiseValue : Value → ExceptionalTry.RaiseValue
   | .exceptionClass kind => .stockClass kind
   | .exceptionInstance value => .exceptionInstance value
-  | .helper _ | .builtin _ | .function _ | .stockObjectClass | .stockTypeClass => .otherCallable
+  | .helper _ | .builtin _ | .function _ | .stockObjectClass | .stockTypeClass | .linkedClass _ => .otherCallable
   | _ => .nonCallable
 
 def raiseText? : Value → Option Core.Text

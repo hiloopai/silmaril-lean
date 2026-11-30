@@ -1,0 +1,259 @@
+schema = 1
+status = "obligations-only"
+shards = ["lifetime.toml", "blocking-lists.toml", "pubsub-coverage.toml", "experimental/atomic-script.toml", "experimental/stable-cluster.toml"]
+
+[claim]
+unit = "Pinned release × build × loaded components × mode and role × initial settings × environment assumptions × observation boundary"
+requirements = [
+  "Account for every inventory row and every legal command form in the profile. Supply parser and dispatch rules for valid requests, unknown or malformed requests, unavailable commands, access denial, and ordered failure cases. Record evidence for any unreachable path.",
+  "Define per-form result and state-transition relations including mutations before errors, key read/write sets, reply shape, asynchronous effects, and generated persistence and replication actions. Resolve dispatch options implemented inside handlers in addition to registered subcommands.",
+  "Specify the permitted client, timer, peer, storage, scheduling, resource and randomness traces. Name any assumed fairness or availability for liveness. Provide separate observations for wire responses, logical state and optional admin, storage and peer interfaces.",
+  "Give reference traces for successes, competing errors and interleavings. Prove the abstract model's properties over the named profile. A claim of conformance to the pinned implementation also needs a simulation or trace-refinement argument at the declared boundary. State the other direction separately if claiming trace equality.",
+  "For an open interface such as arbitrary modules or host I/O, state the assumptions and observations of the interface and give a refinement or applicability argument for each concrete component included in the claim.",
+]
+
+[batches]
+1 = "Wire and session types, request decoding and dispatch, key lifecycle and scalar commands"
+2 = "Collections and domain operations, clock and expiry, intrinsic resource and object interfaces"
+3 = "Multi-client traces with transactions, blocking, pub/sub, tracking and Lua/functions"
+4 = "Administration, persistence, restart and resource/fault profiles"
+5 = "Replication, coordinated failover, Sentinel and Cluster"
+6 = "Vector sets, all bundled module APIs and integration, third-party module contract"
+
+[area.wire]
+batch = 1
+boundary = ["intrinsic", "configurable", "environment"]
+examples = ["hello", "command|docs", "command|getkeysandflags"]
+observables = [
+  "Incremental byte framing and pipelined input, binary-safe bulk arguments, legacy inline requests, length limits, malformed or truncated frames and error/close behavior.",
+  "Separate request frames, byte argument vectors, command lookup and typed command/option AST. Include case-insensitive names, aliases, nested registered commands and inline handler options or subgrammars. Key specifications are metadata for finding keys and have dynamic exceptions.",
+  "Default RESP2 and per-connection RESP3 negotiation. Preserve simple and bulk strings, RESP2 null bulk versus null array, RESP3 null, integers, doubles, booleans, verbatim strings, big numbers, arrays, maps, sets, errors, attributes and pushes where emitted. Specify ordering and protocol-specific shape changes.",
+  "Preserve empty, null, false and absent replies, including suppressed replies and disconnects. Define error kind/prefix and observable text policy, distinguishing protocol, unknown command, arity/syntax, numeric range, wrong type, authorization and state gates with their precedence.",
+]
+server = ["src/networking.c", "src/resp_parser.c", "src/server.c", "src/commands/README.md", "tests/unit/protocol.tcl"]
+docs = ["content/develop/reference/protocol-spec.md", "content/develop/reference/key-specs.md", "content/develop/using-commands/pipelining.md", "content/develop/reference/errors/common"]
+
+[area.connection]
+batch = 1
+boundary = ["intrinsic", "configurable", "environment"]
+families = ["connection"]
+examples = ["auth", "select", "reset", "client|reply", "client|tracking", "client|no-touch"]
+observables = [
+  "Connection identity, authentication/user, negotiated RESP version, selected DB, client name and library metadata, reset/quit/disconnect and reconnection.",
+  "Ordered per-connection request/reply accounting across pipeline buffering, reply OFF/SKIP/ON, unsolicited tracking invalidation, subscription mode and output limits. Represent connection close and client eviction with pending requests.",
+  "Tracking modes, redirects, prefixes, invalidation, NOLOOP and caching opt-in/opt-out. Carry transaction, blocking, subscription and replica-read flags as session state.",
+  "Distinguish TCP, Unix sockets and build/runtime TLS profiles. Where transport is abstracted, specify connect, byte delivery, backpressure, authentication context, failure and teardown assumptions.",
+]
+server = ["src/networking.c", "src/tracking.c", "src/connection.c", "src/tls.c", "TLS.md", "tests/unit/tracking.tcl"]
+docs = ["content/develop/reference/client-side-caching.md", "content/operate/oss_and_stack/management/security/encryption.md"]
+
+[area.key_lifecycle]
+batch = 1
+boundary = ["intrinsic", "configurable", "deployment-mode"]
+families = ["generic"]
+examples = ["set", "copy", "rename", "move", "unlink", "object|encoding", "scan", "dump", "restore", "migrate"]
+observables = [
+  "Byte keys per logical DB, absence, type/encoding, object metadata, insertion, replacement, deletion and delete-on-empty. Track TTL and policy metadata when commands overwrite, mutate in place, rename, copy or move values.",
+  "FLUSH, SWAPDB, lazy free, DB/key counts, SORT/STORE cross-type reads and writes, key scan cursor/duplicates/order guarantees, random selection, glob matching and collection scans.",
+  "Typed errors including WRONGTYPE and BUSYKEY, logically missing versus expired-but-retained keys, no-op versus mutation, and synchronous logical deletion versus deferred memory reclamation.",
+  "Define whether introspection exposes physical encodings, reference counts, LRU/LFU and memory, and whether DUMP/RESTORE match exact versioned payload bytes. Treat MIGRATE/RESTORE-ASKING as inter-server effects.",
+]
+server = ["src/db.c", "src/object.c", "src/keymeta.c", "src/lazyfree.c", "src/sort.c", "src/cluster.c", "tests/unit/keyspace.tcl", "tests/unit/dump.tcl"]
+docs = ["content/develop/using-commands/keyspace.md"]
+
+[area.scalars]
+batch = 1
+boundary = ["intrinsic", "configurable", "environment"]
+families = ["string", "bitmap", "hyperloglog"]
+examples = ["msetex", "increx", "delex", "digest", "bitfield", "bitrangeintarray", "bitconvert", "bitroarop", "pfcount"]
+observables = [
+  "Strings as byte sequences with numeric parsing, integer overflow, floating conversion, ranges and binary lengths. Specify conditional and multi-key writes, increments and expiry option combinations.",
+  "Bit offsets, signed/unsigned bitfields and overflow policies. Cover both dense string-backed bitmaps and the compressed bitmap object, including conversion, type and encoding observations. Track the internal BITCONVERT and BITROAROP propagation commands alongside ordinary bit operations.",
+  "HyperLogLog estimate and merge, error bounds or exact reproducibility contract, string encoding and observable cached estimates. Give per-command type compatibility and WRONGTYPE behavior for bit operations, strings and HyperLogLog.",
+]
+server = ["src/t_string.c", "src/bitops.c", "src/hyperloglog.c", "tests/unit/bitroar.tcl", "tests/unit/hyperloglog.tcl", "tests/unit/type/increx.tcl"]
+docs = ["content/develop/data-types/strings/_index.md", "content/develop/data-types/strings/bitmaps.md", "content/develop/data-types/probabilistic/hyperloglogs.md"]
+
+[area.collections]
+batch = 2
+boundary = ["intrinsic", "configurable", "environment"]
+families = ["array", "list", "hash", "set", "sorted-set", "geo", "stream"]
+examples = ["armset", "arring", "lmovem", "hsetex", "himport|prepare", "saddex", "zmovemember", "geosearchstore", "xreadgroup", "xackdel", "xnack", "xidmprecord"]
+observables = [
+  "Sparse arrays with holes, slices, search, cursor and ring operations. Lists with directional index/range, ordered inserts, trim, pop and atomic moves.",
+  "Hashes with field options, field TTL and staged HIMPORT operations. Sets with unordered membership, member TTL, random selection and store variants. Sorted sets with score and lexicographic tie ordering, range bounds, aggregation, conditional and batch moves.",
+  "Geospatial quantization, distances, result order and stored results over sorted-set state. State numeric domains, rounding and permitted ordering for all relevant containers.",
+  "Streams with explicit and generated IDs, deduplication, retention and approximate trimming, group cursors, consumer state, pending entries, claim and delivery counters, acknowledgements and reference removal. Distinguish a stored stream entry from consumer-group metadata and pub/sub.",
+]
+server = ["src/t_array.c", "src/t_list.c", "src/t_hash.c", "src/t_set.c", "src/t_zset.c", "src/geo.c", "src/t_stream.c", "tests/unit/type"]
+docs = ["content/develop/data-types/arrays.md", "content/develop/data-types/lists.md", "content/develop/data-types/hashes.md", "content/develop/data-types/sets.md", "content/develop/data-types/sorted-sets.md", "content/develop/data-types/geospatial.md", "content/develop/data-types/streams/_index.md", "content/develop/data-types/streams/idempotency.md"]
+
+[area.clock_events_resources]
+batch = 2
+boundary = ["intrinsic", "configurable", "environment", "deployment-mode"]
+examples = ["time", "expire", "pexpiretime", "persist", "hexpire", "sexpire", "spersist", "bless|set", "config|set"]
+observables = [
+  "Model wall clock, command time snapshots, scheduler and timeout clocks explicitly. Distinguish relative TTL, absolute deadlines, TTL rounding and the missing-key/no-expiration sentinels at key, hash-field and set-member level.",
+  "Lazy access-triggered expiry and active expiry, clock jumps, time of invisibility versus physical deletion and notification, persistence/reload expiry, primary propagation and replica visibility. Include expiry effects on WATCH, trackers and blockers.",
+  "Keyspace, keyevent and subkey notifications with event flags, enablement, payload encoding, deletion/expiry/eviction distinctions and per-node delivery. Connect them to actual state changes and module callbacks.",
+  "Resource budgets and policy for DENYOOM, maxmemory, key and client eviction, BLESS protection, LRU/LFU and sampled/approximate behavior. Stateful resource observations may require modeling representation or a named environment contract.",
+]
+server = ["src/expire.c", "src/db.c", "src/t_hash.c", "src/t_set.c", "src/evict.c", "src/notify.c", "redis.conf", "tests/unit/expire.tcl", "tests/unit/type/hash-field-expire.tcl", "tests/unit/type/set-member-expire.tcl", "tests/unit/bless.tcl"]
+docs = ["content/develop/pubsub/keyspace-notifications.md", "content/develop/pubsub/subkeyspace-notifications.md", "content/develop/reference/eviction/index.md"]
+
+[area.dispatch_transactions]
+batch = 3
+boundary = ["intrinsic", "configurable", "deployment-mode"]
+families = ["transactions"]
+examples = ["multi", "exec", "watch", "discard", "msetnx", "zmove"]
+observables = [
+  "Define the transition boundary for ordinary synchronous dispatch and conditional/multi-key operations, separating isolation from rollback, durability and distributed atomicity. Account for distinct effects of rejected requests, handler errors and successful mutations.",
+  "MULTI queue and QUEUED, dirty-queue EXECABORT, watched-key invalidation and null abort, DISCARD/UNWATCH/reset, and sequential isolated EXEC with a positional result or error per queued command. Runtime errors can coexist with earlier and later writes.",
+  "Account for ACL/role/slot checks, blocking behavior inside EXEC, queue/self mutations and expiry interactions, along with propagation of transactional effects where enabled.",
+]
+server = ["src/server.c", "src/multi.c", "tests/unit/multi.tcl"]
+docs = ["content/develop/using-commands/transactions.md", "content/develop/using-commands/pipelining.md"]
+
+[area.blocking_scheduling]
+batch = 3
+boundary = ["intrinsic", "configurable", "deployment-mode", "plugin-dependent", "environment"]
+examples = ["blpop", "blmovem", "bzmove", "xread", "xreadgroup", "wait", "waitaof", "client|unblock", "client|pause"]
+observables = [
+  "Suspend only the eligible client/request, preserve pending pipelined input, and define multi-key choice, ready-key scheduling, wait queues, timeout and wake/retry ordering. Include disconnection, explicit unblock with timeout/error, pause/unpause and cancellation.",
+  "Distinguish immediate replies, delayed completion, timeout-specific null/reply shapes, replicate/AOF acknowledgements, and contexts that disallow blocking. Background timers or worker callbacks may change later observations.",
+  "Name inter-client interleaving, event-loop steps, progress/fairness assumptions, and module-specific blocked-client contracts. A linearization point for synchronous commands cannot alone account for delayed replies or push traces.",
+]
+server = ["src/blocked.c", "src/server.c", "src/networking.c", "src/module.c", "tests/unit/type/list-3.tcl", "tests/unit/type/zset-move.tcl", "tests/unit/wait.tcl"]
+docs = ["content/commands/blpop.md", "content/develop/reference/modules/modules-blocking-ops.md"]
+
+[area.pubsub]
+batch = 3
+boundary = ["intrinsic", "configurable", "deployment-mode", "environment"]
+families = ["pubsub"]
+examples = ["subscribe", "psubscribe", "ssubscribe", "publish", "spublish", "pubsub|shardnumsub"]
+observables = [
+  "Direct, pattern and shard subscriptions, subscription confirmations/counts, payload shapes and duplicate deliveries from overlapping subscriptions. Track subscriber-mode command eligibility in RESP2 and RESP3 push behavior.",
+  "Model at-most-once, loss on disconnect and server-side send/receive ordering assumptions, no DB isolation for ordinary pub/sub, global versus sharded cluster routing, and distinction from persisted streams.",
+]
+server = ["src/pubsub.c", "tests/unit/pubsub.tcl", "tests/unit/pubsubshard.tcl", "tests/unit/cluster/pubsubshard.tcl"]
+docs = ["content/develop/pubsub/_index.md"]
+
+[area.scripts_functions]
+batch = 3
+boundary = ["intrinsic", "configurable", "deployment-mode", "environment"]
+families = ["scripting"]
+examples = ["eval", "evalsha_ro", "script|kill", "function|load", "function|restore", "fcall_ro"]
+observables = [
+  "Lua program semantics and Redis API contract, declared keys and arguments, redis.call versus redis.pcall, Lua/RESP conversions, command restrictions, ACL and script/function flags, read-only variants, cluster slot checks and effect propagation.",
+  "Script atomicity with retained writes before errors, Lua limits/busy state and kill restrictions, cache lifetime/eviction and NOSCRIPT. Distinguish script cache from Functions libraries and their create/replace/delete/dump/restore plus restart and replication.",
+]
+server = ["src/script.c", "src/script_lua.c", "src/eval.c", "src/functions.c", "src/function_lua.c", "tests/unit/scripting.tcl", "tests/unit/functions.tcl"]
+docs = ["content/develop/programmability/eval-intro.md", "content/develop/programmability/functions-intro.md", "content/develop/programmability/lua-api.md"]
+
+[area.admin]
+batch = 4
+boundary = ["intrinsic", "configurable", "plugin-dependent", "deployment-mode", "environment"]
+families = ["server"]
+examples = ["acl|setuser", "acl|dryrun", "acl|log", "config|rewrite", "module|loadex", "debug", "info", "monitor", "hotkeys|get", "slowlog|get", "memory|usage"]
+observables = [
+  "ACL authentication, users/selectors and command, key and channel rules, error priority, ACL logging/load/save and state change effects. Include protected commands, local-only rules, startup and mutable configuration, aliases/renames and module configuration.",
+  "Server lifecycle and visibility, configuration persistence, introspection, monitor traces, counters, diagnostics, memory and latency/hot-key observations. Abstract measured values only under explicit contracts; include failures and reset semantics.",
+  "Separate administration from peer and persistence command roles within the same command group. State optional TLS, OS, files, resource controls and deployment policy at their interfaces.",
+]
+server = ["src/acl.c", "src/config.c", "src/debug.c", "src/server.c", "src/hotkeys.c", "src/latency.c", "src/slowlog.c", "redis.conf", "tests/unit/acl.tcl"]
+docs = ["content/operate/oss_and_stack/management/security/acl.md", "content/operate/oss_and_stack/management/config.md"]
+
+[area.persistence]
+batch = 4
+boundary = ["intrinsic", "configurable", "plugin-dependent", "environment"]
+examples = ["save", "bgsave", "bgrewriteaof", "lastsave", "backup|start", "backup|seal", "waitaof", "shutdown"]
+observables = [
+  "RDB snapshots and background save points, AOF append, fsync and multipart rewrite/manifest, startup loading, truncated/corrupt input policy, restore and backup lifecycle. Model load/save failures, child/background effects and crash/restart cut points.",
+  "Persistence-disabled and enabled profiles, exact durable-write boundary and local/replica WAITAOF acknowledgements. Separate logical recovery properties from byte format compatibility, identifying any RDB/AOF/serialized outputs claimed observable.",
+  "Account for type encoding versions, absolute expiry and expired-key handling, function libraries, and module-specific load/save/rewrites.",
+]
+server = ["src/rdb.c", "src/aof.c", "src/server.c", "src/rio.c", "tests/integration/rdb.tcl", "tests/integration/aof-multi-part.tcl", "tests/integration/backup.tcl"]
+docs = ["content/operate/oss_and_stack/management/persistence.md"]
+
+[area.replication]
+batch = 5
+boundary = ["deployment-mode", "configurable", "environment", "plugin-dependent"]
+examples = ["replicaof", "role", "sync", "psync", "replconf", "wait", "waitaof", "failover"]
+observables = [
+  "Primary/replica roles, asynchronous offsets and backlog, partial and full resynchronization, snapshots/diskless load and stream propagation. Include versions, compression, replication/AOF rewriting of effects and role-specific expiry.",
+  "Replica read-only and stale settings, minimum replica write gates, acknowledgements and timeout counts, data loss windows under partitions and promotion, and the coordinated FAILOVER state machine.",
+  "Define peer messages, durable offset assumptions, network schedules and failure model. Specify client reconnect and role-change observations and module hooks where applicable.",
+]
+server = ["src/replication.c", "src/server.c", "redis.conf", "tests/integration/replication.tcl", "tests/integration/replication-psync.tcl", "tests/integration/failover.tcl"]
+docs = ["content/operate/oss_and_stack/management/replication.md"]
+
+[area.sentinel]
+batch = 5
+boundary = ["deployment-mode", "configurable", "environment"]
+families = ["sentinel"]
+examples = ["sentinel|get-master-addr-by-name", "sentinel|ckquorum", "sentinel|failover"]
+observables = [
+  "Separate Sentinel process and command mode, instance monitoring and discovery, subjective/objective down, quorum and leader election, failover/promotion and replica reconfiguration.",
+  "Model config rewrite and epochs, TILT, clock/link faults, notifications, client endpoint discovery and reconnection, and any script/host side effects within the selected profile.",
+]
+server = ["src/sentinel.c", "sentinel.conf", "tests/sentinel"]
+docs = ["content/operate/oss_and_stack/management/sentinel.md", "content/develop/reference/sentinel-clients.md"]
+
+[area.cluster]
+batch = 5
+boundary = ["deployment-mode", "configurable", "environment", "plugin-dependent"]
+families = ["cluster"]
+examples = ["asking", "readonly", "readwrite", "cluster|shards", "cluster|setslot", "cluster|migration", "cluster|syncslots", "trimslots", "sflush"]
+observables = [
+  "DB 0 and 16,384 hash slots with tags, slot ownership, multi-key and script/transaction eligibility, replica reads, MOVED/ASK/TRYAGAIN/CROSSSLOT/CLUSTERDOWN and one-shot ASKING.",
+  "Cluster bus, node/shard membership, gossip/failure detection and epochs/elections, failover and stale topology. Include legacy migration plus atomic slot migration snapshot and incremental phases, peer operations and topology output.",
+  "Model shard pub/sub, node-local notifications/configuration, slot/role transitions, partial failure and replicated data loss assumptions. Account for plugin coordination and mode-dependent command registration or rejection.",
+]
+server = ["src/cluster.c", "src/cluster_legacy.c", "src/cluster_asm.c", "src/cluster_slot_stats.c", "src/server.c", "tests/unit/cluster/atomic-slot-migration.tcl", "tests/unit/cluster/failover.tcl"]
+docs = ["content/operate/oss_and_stack/reference/cluster-spec.md", "content/operate/oss_and_stack/management/scaling.md"]
+
+[area.vector_sets]
+batch = 6
+boundary = ["configurable", "plugin-dependent", "environment"]
+families = ["vector-sets"]
+examples = ["vadd", "vsim", "vsetattr", "vrange"]
+observables = [
+  "In-tree default-enabled vector-set implementation registers through the module API. Track the compile-time omission profile, element lifecycle, dimensions and quantization, approximate HNSW search, scoring, filtering, attributes and concurrency options.",
+  "Specify approximation and randomness obligations, ties, worker scheduling, memory and persistence observations and interoperability with generic key operations.",
+]
+server = ["modules/vector-sets", "src/module.c", "src/Makefile", "tests/vectorset"]
+docs = ["content/develop/data-types/vector-sets/_index.md"]
+
+[area.bundled_modules]
+batch = 6
+boundary = ["plugin-dependent", "configurable", "deployment-mode", "environment"]
+families = ["bf", "cf", "cms", "topk", "tdigest", "json", "ft", "_ft", "search", "ts", "timeseries"]
+examples = ["bf.reserve", "cf.compact", "cms.merge", "topk.add", "tdigest.quantile", "json.mset", "ft.hybrid", "ft.config", "_ft.debug", "search.clusterinfo", "ts.createrule", "timeseries.refreshcluster"]
+observables = [
+  "RedisBloom filter/sketch bounds and seeds, capacity/resize and dump chunks. RedisJSON document state, JSONPath versus legacy path, multi-match shape, numeric behavior and partial failure.",
+  "RediSearch index lifecycle over hashes/JSON, asynchronous indexing, query grammar, aggregation/cursors, scores, ordering, vector/text/hybrid search, timeouts, coordinator and underscore/debug commands.",
+  "RedisTimeSeries sample timestamps, retention, duplicates, labels, compaction/aggregation, distributed queries and coordination.",
+  "For each exact module and build variant, reconcile client-visible, private/internal, test-only and conditional registrations and handler subgrammars. Cover module-defined state, side effects, server callbacks, ACL, errors, background work, inter-module dependencies, persistence and deployment behavior.",
+]
+server = ["modules/modules.yaml", "modules/MODULES.md", "README.md", "src/module.c"]
+docs = ["content/develop/data-types/probabilistic/_index.md", "content/develop/data-types/json/_index.md", "content/develop/ai/search-and-query/_index.md", "content/develop/data-types/timeseries/_index.md"]
+modules = [
+  "redisbloom:src/rebloom.c",
+  "redisearch:src/module.c",
+  "redisearch:src/module-init/module-init.c",
+  "redisjson:redis_json/src/lib.rs",
+  "redisjson:redis_json/src/commands.rs",
+  "redistimeseries:src/module.c",
+]
+
+[area.open_boundaries]
+batch = 6
+boundary = ["plugin-dependent", "configurable", "environment"]
+examples = ["module|list", "module|load", "module|unload"]
+observables = [
+  "Arbitrary external modules need an abstract API for command registration/filtering, native types, callbacks, worker/blocking behavior, configuration, persistence, replication and peer messages. The open plugin universe has no single finite command catalog.",
+  "Name artifact/build/licensing boundaries for optional closed-source optimizations, OS/runtime/allocator contracts, external services and proprietary managed products. Include each by a separately identified contract and witness when its behavior is claimed.",
+  "Account for conditional or dormant source separately from released command forms. The tag retains GCRA implementation under ENABLE_GCRA and has no GCRA command declaration in its generated registry. Builds omitting vector sets, changing TLS transport or enabling diagnostics also need their own observation profile.",
+]
+server = ["src/module.c", "src/redismodule.h", "src/gcra.c", "src/commands.def", "utils/generate-command-code.py", "modules/MODULES.md", "README.md"]
+docs = ["content/develop/reference/modules/modules-api-ref.md", "content/develop/reference/modules/modules-native-types.md"]

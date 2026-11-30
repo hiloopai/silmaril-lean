@@ -21,18 +21,22 @@ variable {grow : SingleThreaded.GrowOracle} {Host : Type}
 /-- Only the arbitrary store-update rule needs a local proof. Core instructions
 may change bytes or grow memories; scheduler and trap bookkeeping keep Core intact. -/
 theorem Step.core_grows (step : Step profile ready dispatch before label after)
-    (updates : CoreUpdateGrows before) : Core3.Grows before.store.core after.store.core :=
+    (updates : CoreUpdateGrows before) : Core3.Grows before.core after.core :=
   Silmaril.Proofs.Wasm.Component.Reference.MachineCoreGrowth.step_grows step updates
 
 theorem CoreUpdateGrows.of_inv {thread segments rest} (program : P (core3 grow) Host (Ret (core3 grow)))
     (focused : before.ctl = ⟨thread, .prog program, segments⟩ :: rest)
-    (preserves : P.Inv (fun store => Core3.Grows before.store.core store.core) program) :
+    (preserves : CoreGrowing program) :
     CoreUpdateGrows before :=
   Silmaril.Proofs.Wasm.Component.Reference.MachineCoreGrowth.update_of_inv program focused preserves
 
 theorem CoreGrowthSteps.steps (run : CoreGrowthSteps profile ready dispatch before trace after) :
     Steps profile ready dispatch before trace after :=
   Silmaril.Proofs.Wasm.Component.Reference.MachineCoreGrowth.steps run
+
+theorem CoreGrowthSteps.of_steps (run : Steps profile ready dispatch before trace after) :
+    CoreGrowthSteps profile ready dispatch before trace after :=
+  Silmaril.Proofs.Wasm.Component.Reference.MachineCoreGrowth.of_steps run
 
 /-- Arbitrarily many guest Core instructions supply their own growth certificate.
 The Core rule cannot change the scheduler's host writer. -/
@@ -44,23 +48,27 @@ theorem CoreGrowthSteps.of_core_steps (run : Steps profile ready dispatch before
 /-- The canonical write update can change bytes, but not invalidate live memory
 addresses or shrink the allocation. This is the reached update, including no-op
 behavior if the low-level write cannot be performed. -/
-theorem writeMemSt_grows (store : CStore (core3 grow)) (memory ptr : Nat) (bytes : ByteArray) :
-    Core3.Grows store.core (writeMemSt memory ptr bytes store).core :=
-  Silmaril.Proofs.Wasm.Component.Reference.MachineCoreGrowth.writeMemSt_grows store memory ptr bytes
+theorem writeMemSt_grows (core : (core3 grow).Store (CanonHost (core3 grow)))
+    (memory ptr : Nat) (bytes : ByteArray) :
+    Core3.Grows core (((core3 grow).memWrite? core memory ptr bytes).getD core) :=
+  Silmaril.Proofs.Wasm.Component.Reference.MachineCoreGrowth.writeMemSt_grows core memory ptr bytes
+
+theorem CoreGrowing.of_program {Result : Type} (program : P (core3 grow) Host Result) :
+    CoreGrowing program :=
+  Silmaril.Proofs.Wasm.Component.Reference.MachineCoreGrowth.program_growing program
 
 /-- Realloc's own dispatcher program preserves Core growth across its named
 canonical updates. Late-bound callees, saved continuations and the guest Core
 body run separately in the scheduler; this is deliberately a local program law. -/
 theorem realloc_local_grows (ready : HostReady Host) (host : HostImpl (core3 grow) Host)
-    (base : CStore (core3 grow)) (context : LiftLowerContext (core3 grow))
+    (context : LiftLowerContext (core3 grow))
     (old oldLen align newLen : Nat) :
-    P.Inv (fun store => Core3.Grows base.core store.core)
-      (specDispatch ready host (.reallocate context old oldLen align newLen)) :=
+    CoreGrowing (specDispatch ready host (.reallocate context old oldLen align newLen)) :=
   Silmaril.Proofs.Wasm.Component.Reference.MachineCoreGrowth.realloc_local_grows
-    ready host base context old oldLen align newLen
+    ready host context old oldLen align newLen
 
 theorem CoreGrowthSteps.grows (run : CoreGrowthSteps profile ready dispatch before trace after) :
-    Core3.Grows before.store.core after.store.core :=
+    Core3.Grows before.core after.core :=
   Silmaril.Proofs.Wasm.Component.Reference.MachineCoreGrowth.grows run
 
 theorem CoreGrowthSteps.append {middle : Config (core3 grow) Host} {suffix : List (Label (core3 grow) Host)}
@@ -75,11 +83,12 @@ validity of a pointer newly returned by realloc, follows from growth. -/
 theorem CoreGrowthSteps.linked_region (run : CoreGrowthSteps profile ready dispatch before trace after)
     (context : LiftLowerContext (core3 grow)) {memory start length size : Nat} {width : AddrType}
     (linked : context.opts.memory = some memory)
-    (present : (core3 grow).memAddrType? before.store.core memory = some width)
-    (sized : (core3 grow).memSize? before.store.core memory = some size)
+    (present : (core3 grow).memAddrType? before.core memory = some width)
+    (sized : (core3 grow).memSize? before.core memory = some size)
     (bounds : start + length ≤ size) :
-    ptrTypeIn before.store context = width ∧ ptrTypeIn after.store context = width ∧
-      ∃ reachedSize, (core3 grow).memSize? after.store.core memory = some reachedSize ∧
+    ptrTypeIn ((core3 grow).view before.core) context = width ∧
+      ptrTypeIn ((core3 grow).view after.core) context = width ∧
+      ∃ reachedSize, (core3 grow).memSize? after.core memory = some reachedSize ∧
         size ≤ reachedSize ∧ start + length ≤ reachedSize :=
   Silmaril.Proofs.Wasm.Component.Reference.MachineCoreGrowth.linked_region run context linked present sized bounds
 

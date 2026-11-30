@@ -1,0 +1,310 @@
+schema = 1
+area = "replication"
+profile = "static-primary-follower-logical-ack-wait"
+status = "experimental-lean-model"
+evidence = "Lean model theorems, checked model examples, and manually verified pinned upstream anchors"
+implementation_refinement = "open"
+reference = "reference.json"
+release = "8.12.0"
+server_commit = "215f2e33da9dfb2e0783cdd3a7acd29f8f6e9dd2"
+documentation_commit = "6a3fc1a8cfd79f58a63859f1823da66946b8b74f"
+lean_namespace = "Silmaril.Servers.Redis.Replication.Ack"
+lean_definitions = "Silmaril.Servers.Redis.Replication.Ack.Defs"
+lean_theorems = "Silmaril.Servers.Redis.Replication.Ack.Thms"
+lean_checks = "Silmaril.Proofs.Servers.Redis.Replication.Ack.Checks"
+
+[base]
+pull_request = "https://github.com/hiloopai/silmaril-lean/pull/5970"
+commit = "e39bac58c8bfcd38857f959d5fbc3fe12215e7e8"
+coverage = "replication-coverage.toml"
+
+[profile_inputs]
+lineage = "One fixed primary and one online read-only follower sharing an initial store and a single append-only logical effect log."
+calls = "Base GET, plain SET, singleton DEL and follower GET. One distinguished primary connection supplies the tracked calls. Other primary calls can advance the log."
+unit = "Count of logical effects. A SET emitting an effect or a successful singleton DEL advances the stream by one."
+target = "Zero before any stream-advancing call on the tracked connection. Otherwise retain its latest advancing call ID, effect and end offset."
+ack = "A follower send samples its applied-effect count. One honest sample may be in flight; receipt raises the primary's observed maximum, initialized to zero."
+wait = "Typed nonnegative arguments at the primary. The invocation cut captures the connection's target. The online follower counts if its recorded ACK meets the target."
+immediate = "Observe at invocation if the count meets the request or the context disallows blocking."
+timeout = "Observe after a supplied interval with no tracked calls, initial shortfall, blocking allowed, positive timeout, and a supplied elapsed time strictly past that timeout."
+outcome = "Return the count at the cut. Satisfaction compares that count with the requested threshold, regardless of which eligible cut supplied the count."
+zero_cases = "The online follower counts for target zero with the initialized ACK. Requesting zero is immediately satisfied and returns the actual count. Timeout zero excludes the timeout cut."
+
+[[checked]]
+id = "static_projection"
+theorems = ["trace_projects", "admissible_projects"]
+source_anchors = ["plain-set", "readonly-replica", "async-docs"]
+
+[[checked]]
+id = "tracked_effect"
+theorems = ["last_write", "tracked_write_effect"]
+examples = ["last_write_survives_other_calls"]
+source_anchors = ["write-offset", "initial-offsets", "wait-target-docs"]
+
+[[checked]]
+id = "applied_and_observed"
+theorems = ["observed_ack_bounds"]
+examples = ["reply_apply_ack_lag"]
+source_anchors = ["processed-stream", "ack-send", "ack-receive", "async-docs", "upstream-set-propagates", "upstream-wait-busy"]
+
+[[checked]]
+id = "wait_at_eligible_cut"
+theorems = ["wait_reply_spec", "wait_reply_prefix", "wait_reply_tracked_effect"]
+examples = ["reply_apply_ack_lag", "zero_wait_corners", "positive_wait_then_stale_read"]
+source_anchors = ["wait-count", "wait-gate", "wait-capture", "wait-timeout", "timeout-scan", "wait-docs", "wait-target-docs", "upstream-wait"]
+
+[[checked]]
+id = "fsync_independent_of_processed_ack"
+theorems = ["positive_wait_allows_unfsynced"]
+source_anchors = ["ack-send", "ack-receive", "waitaof-count", "waitaof-gate", "waitaof-docs", "waitaof-offset-docs", "upstream-waitaof", "upstream-wait-vs-waitaof"]
+
+[recovery_interface]
+lean_type = "Silmaril.Servers.Redis.Replication.Ack.FsyncCut"
+input = "Independent logical fsynced prefixes for local primary and follower, bounded respectively by the existing log and follower applied count."
+waitaof_obligation = "A future WAITAOF slice must supply local fsync evidence and follower FACK evidence separately, through the captured target as requested."
+recovery_obligation = "A crash/recovery slice must justify which persisted prefix survives and how it is replayed, including the initial store if needed."
+witness = "A positive WAIT at a nonzero target is compatible with both fsynced prefixes empty."
+
+[gaps]
+topology = ["Multiple followers and count aggregation", "Offline and loading followers", "Chained replication", "Promotion, failover, generation changes and PSYNC or full sync"]
+stream = ["Wire bytes, framing and control traffic", "Network transport, buffering and ACK loss, retransmission or multiple samples in flight", "Untrusted ACKs"]
+clients = ["Retries, reconnects and ambiguous outcomes", "Signed argument parsing and range errors", "WAIT on replicas", "Overlapping tracked calls, transaction and script execution"]
+scheduling = ["GETACK dispatch and periodic ACK decisions", "Clock progression, blocked scheduling and ACK-triggered wakeup", "Availability, fairness and eventual delivery", "Minimum-replica write admission"]
+persistence = ["FACK production and WAITAOF execution", "AOF and RDB persistence", "Crash, restart and recovery"]
+claims = ["Global freshness", "Observer linearizability", "Implementation refinement"]
+source_anchors = ["getack", "blocked-wakeup", "write-admission", "stream-bytes", "psync", "replication-topology-docs", "lineage-docs", "retry-docs", "wait-failover-docs", "aof-recovery-docs", "upstream-wait-timeout-inputs", "upstream-wait-vs-waitaof"]
+
+[[anchor]]
+id = "plain-set"
+repository = "server"
+path = "src/t_string.c"
+symbol = "setGenericCommand"
+lines = [179, 220]
+
+[[anchor]]
+id = "readonly-replica"
+repository = "server"
+path = "src/server.c"
+symbol = "processCommand"
+lines = [5013, 5021]
+
+[[anchor]]
+id = "write-offset"
+repository = "server"
+path = "src/server.c"
+symbol = "call"
+lines = [4536, 4539]
+
+[[anchor]]
+id = "initial-offsets"
+repository = "server"
+path = "src/networking.c"
+symbol = "createClient"
+lines = [204, 227]
+
+[[anchor]]
+id = "processed-stream"
+repository = "server"
+path = "src/networking.c"
+symbol = "commandProcessed"
+lines = [3641, 3667]
+
+[[anchor]]
+id = "ack-send"
+repository = "server"
+path = "src/replication.c"
+symbol = "replicationSendAck"
+lines = [4675, 4691]
+
+[[anchor]]
+id = "ack-receive"
+repository = "server"
+path = "src/replication.c"
+symbol = "replconfCommand"
+lines = [1558, 1575]
+
+[[anchor]]
+id = "getack"
+repository = "server"
+path = "src/replication.c"
+symbol = "replicationRequestAckFromSlaves"
+lines = [4920, 4926]
+
+[[anchor]]
+id = "wait-count"
+repository = "server"
+path = "src/replication.c"
+symbol = "replicationCountAcksByOffset"
+lines = [4928, 4943]
+
+[[anchor]]
+id = "wait-gate"
+repository = "server"
+path = "src/replication.c"
+symbol = "waitCommand"
+lines = [4962, 4994]
+
+[[anchor]]
+id = "wait-capture"
+repository = "server"
+path = "src/blocked.c"
+symbol = "blockForReplication"
+lines = [680, 687]
+
+[[anchor]]
+id = "wait-timeout"
+repository = "server"
+path = "src/blocked.c"
+symbol = "replyToBlockedClientTimedOut"
+lines = [254, 259]
+
+[[anchor]]
+id = "timeout-scan"
+repository = "server"
+path = "src/timeout.c"
+symbol = "addClientToTimeoutTable / handleBlockedClientsTimeout"
+lines = [93, 132]
+
+[[anchor]]
+id = "blocked-wakeup"
+repository = "server"
+path = "src/replication.c"
+symbol = "processClientsWaitingReplicas"
+lines = [5049, 5122]
+
+[[anchor]]
+id = "waitaof-count"
+repository = "server"
+path = "src/replication.c"
+symbol = "replicationCountAOFAcksByOffset"
+lines = [4945, 4960]
+
+[[anchor]]
+id = "waitaof-gate"
+repository = "server"
+path = "src/replication.c"
+symbol = "waitaofCommand"
+lines = [4996, 5036]
+
+[[anchor]]
+id = "write-admission"
+repository = "server"
+path = "src/server.c"
+symbol = "processCommand"
+lines = [5006, 5011]
+
+[[anchor]]
+id = "stream-bytes"
+repository = "server"
+path = "src/replication.c"
+symbol = "replBufWriterEnd"
+lines = [604, 618]
+
+[[anchor]]
+id = "psync"
+repository = "server"
+path = "src/replication.c"
+symbol = "masterTryPartialResynchronization"
+lines = [1023, 1043]
+
+[[anchor]]
+id = "async-docs"
+repository = "documentation"
+path = "content/operate/oss_and_stack/management/replication.md"
+lines = [17, 37]
+
+[[anchor]]
+id = "replication-topology-docs"
+repository = "documentation"
+path = "content/operate/oss_and_stack/management/replication.md"
+lines = [42, 50]
+
+[[anchor]]
+id = "lineage-docs"
+repository = "documentation"
+path = "content/operate/oss_and_stack/management/replication.md"
+lines = [72, 94]
+
+[[anchor]]
+id = "wait-docs"
+repository = "documentation"
+path = "content/commands/wait.md"
+lines = [54, 69]
+
+[[anchor]]
+id = "wait-target-docs"
+repository = "documentation"
+path = "content/commands/wait.md"
+lines = [96, 107]
+
+[[anchor]]
+id = "wait-failover-docs"
+repository = "documentation"
+path = "content/commands/wait.md"
+lines = [86, 94]
+
+[[anchor]]
+id = "waitaof-docs"
+repository = "documentation"
+path = "content/commands/waitaof.md"
+lines = [52, 68]
+
+[[anchor]]
+id = "waitaof-offset-docs"
+repository = "documentation"
+path = "content/commands/waitaof.md"
+lines = [100, 113]
+
+[[anchor]]
+id = "retry-docs"
+repository = "documentation"
+path = "content/develop/clients/go/produsage.md"
+lines = [82, 107]
+
+[[anchor]]
+id = "aof-recovery-docs"
+repository = "documentation"
+path = "content/operate/oss_and_stack/management/persistence.md"
+lines = [153, 176]
+
+[[anchor]]
+id = "upstream-set-propagates"
+repository = "server"
+path = "tests/integration/replication.tcl"
+symbol = "SET on the master should immediately propagate"
+lines = [292, 300]
+
+[[anchor]]
+id = "upstream-wait"
+repository = "server"
+path = "tests/unit/wait.tcl"
+symbol = "WAIT should acknowledge 1 additional copy of the data / WAIT should not acknowledge 2 additional copies of the data / WAIT should not acknowledge 1 additional copy if slave is blocked"
+lines = [35, 58]
+
+[[anchor]]
+id = "upstream-wait-timeout-inputs"
+repository = "server"
+path = "tests/unit/wait.tcl"
+symbol = "WAIT out of range timeout (milliseconds)"
+lines = [22, 33]
+
+[[anchor]]
+id = "upstream-wait-busy"
+repository = "server"
+path = "tests/integration/replication-iothreads.tcl"
+symbol = "Replication resumes after $kind BUSY without upstream traffic ($variant)"
+lines = [563, 606]
+
+[[anchor]]
+id = "upstream-waitaof"
+repository = "server"
+path = "tests/unit/wait.tcl"
+symbol = "WAITAOF replica copy before fsync / WAITAOF replica copy everysec"
+lines = [225, 237]
+
+[[anchor]]
+id = "upstream-wait-vs-waitaof"
+repository = "server"
+path = "tests/unit/wait.tcl"
+symbol = "WAIT and WAITAOF replica multiple clients unblock - reuse last result"
+lines = [479, 516]

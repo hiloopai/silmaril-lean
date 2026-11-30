@@ -1133,17 +1133,19 @@ remain outside this checked suite theorem.
 A tracked-local call assignment can supply a single `*` operand
 after all explicit positional and named arguments. The normalized
 shape has one optional positional spread field. It admits direct
-list and tuple displays of checked body operands, including reads of
-live references, and an integer literal as a noniterable control.
+list and tuple displays and checked body operands, including lexical
+reads of live carriers. The reached value determines how to expand it.
 The pinned prose and Go resolver require the same placement, reject
 a second positional spread, and reject explicit arguments after it.
 
 The independent argument rules derive the callee read, ordered
 explicit operands and reached terminal operand before binding.
 The display evaluates its elements left to right and allocates the
-ordinary list or tuple. Expansion then reads its exact element
-sequence with the original references and appends that sequence to
-the explicit positional prefix. It adds no heap cell. The existing
+ordinary list or tuple. A lexical read uses the reached value directly.
+Expansion reads the ordered elements of lists and tuples, the ordered
+keys of dictionaries, or the elements yielded by a range cursor. It
+appends them to the explicit positional prefix with their original
+references and allocates no language heap cell. The existing
 binder delivers fixed positional and named arguments, saved defaults
 and `*args` from those actuals. Lean proves agreement with resolved
 execution and denotation, including the retained heap and restored
@@ -1159,10 +1161,9 @@ Go controls check order, alias identity, saved defaults, positional
 and variadic delivery, and error precedence. The exact layout and
 residual private heap are Lean observations.
 
-An arbitrary spread expression yielding a list or tuple needs
-evidence of its reached carrier kind to enter this proof. Other
-iterable carriers, general dispatch and module publication remain
-separate.
+Call-bearing spread operands need a separate checked evaluation rule.
+General dispatch remains outside the tracked-local proof. The published
+wrapper proof below composes the same positional operand rule with loading.
 [Call theorems](../../Silmaril/Languages/Starlark/Modules/Resolve/Capture/Trace/Defaults/Nested/Sequence/Recursive/Call/Named/Thms.lean) · [Lean controls](../../Silmaril/Languages/Starlark/Modules/Resolve/Capture/Trace/Defaults/Nested/Sequence/Recursive/Call/Suite/Provenance/SpreadChecks.lean) · [Pinned spec](https://github.com/bazelbuild/starlark/blob/c0af0ea03dc90d3bbc021394b693e6957cc15030/spec.md#functions) · [Go resolver](https://github.com/google/starlark-go/blob/4f4267fb140d1e8b91c9bce55cee2f809e8840dd/resolve/resolve.go#L737-L798) · [Go compiler](https://github.com/google/starlark-go/blob/4f4267fb140d1e8b91c9bce55cee2f809e8840dd/internal/compile/compile.go#L1650-L1727) · [Go call instruction](https://github.com/google/starlark-go/blob/4f4267fb140d1e8b91c9bce55cee2f809e8840dd/starlark/interp.go#L298-L380) · [Differential controls](../../scripts/starlark/forwarded-default/check.go)
 
 ### Terminal mapping spread in checked local suites
@@ -1172,14 +1173,16 @@ positional and named arguments and any positional `*` field. The
 pinned prose describes argument evaluation in source order and dynamic
 errors for explicit names repeated by a mapping. The pinned Go resolver
 requires this terminal placement and rejects a repeated `**` field.
-The checked mapping operand is a direct dictionary display of checked
-body operands and string literals.
+A checked `**` operand can be a dictionary display of checked body
+operands and string literals or a checked body operand that supplies a
+live value.
 
 The dictionary display allocates its own cell, then evaluates each key
 and value from left to right and checks that pair before the next. A
 reached operand or display error stops the call before expansion.
 After every operand succeeds, expansion reads the mapping entries in
-insertion order and validates that every key is a string. It keeps the
+insertion order and validates that every key is a string. A live value
+of another kind fails at the same expansion step. Expansion keeps the
 original value references and appends the resulting pairs after
 explicit names. Mapping validation precedes positional expansion,
 even though the positional spread operand evaluates first.
@@ -1199,7 +1202,7 @@ with both spreads. Go's duplicate-display instruction checks uniqueness
 after setting the entry in its private temporary. Lean rejects without
 replacing the accepted prefix. The differential checks compare visible
 errors and effects, while the Lean checks inspect that private prefix and
-the exact retained state. Arbitrary carrier expressions and untracked
+the exact retained state. Call-bearing carrier expressions and untracked
 dispatch remain separate. The module theorem below uses the same
 argument rules for reached global aliases.
 [Call and mapping theorems](../../Silmaril/Languages/Starlark/Modules/Resolve/Capture/Trace/Defaults/Nested/Sequence/Recursive/Call/Named/Thms.lean) · [Lean controls](../../Silmaril/Languages/Starlark/Modules/Resolve/Capture/Trace/Defaults/Nested/Sequence/Recursive/Call/Suite/Provenance/MappingChecks.lean) · [Pinned prose](https://github.com/bazelbuild/starlark/blob/c0af0ea03dc90d3bbc021394b693e6957cc15030/spec.md#functions) · [Go resolver](https://github.com/google/starlark-go/blob/4f4267fb140d1e8b91c9bce55cee2f809e8840dd/resolve/resolve.go#L737-L798) · [Go call instruction](https://github.com/google/starlark-go/blob/4f4267fb140d1e8b91c9bce55cee2f809e8840dd/starlark/interp.go#L298-L380) · [Go dictionary insertion](https://github.com/google/starlark-go/blob/4f4267fb140d1e8b91c9bce55cee2f809e8840dd/starlark/interp.go#L469-L487) · [Differential controls](../../scripts/starlark/forwarded-default/check.go)
@@ -1338,11 +1341,12 @@ through the consumer wrapper.
 The UTF-8 adapter compiles normalized modules in manifest order and feeds
 the final linked table to the loader. The source theorem starts at
 normalized commands. The checked wrapper header admits required and
-defaulted positional parameters, a named positional collector, and
-required and defaulted keyword-only formals. Defaults use the existing
+defaulted positional parameters, a named positional collector,
+required and defaulted keyword-only formals, and a terminal keyword
+collector. Defaults use the existing
 lexical operand profile of reads, integer literals, singleton list
-allocation and indexing. Definition-time calls, keyword collectors and
-broader wrapper bodies remain separate.
+allocation and indexing. Definition-time calls and broader wrapper
+bodies remain separate.
 [Suite theorems](../../Silmaril/Languages/Starlark/Modules/Resolve/Capture/Trace/Published/Imports/Thms.lean) · [Lean controls](../../Silmaril/Languages/Starlark/Modules/Resolve/Capture/Trace/Published/ReturnChecks.lean) · [Pinned Go controls](../../scripts/starlark/imported-checked/check.go)
 
 ### Composing checked imports
@@ -1446,15 +1450,77 @@ validation. Failed binding exposes no tuple through the Go API, so the Go
 controls compare observable outcomes and reached operand effects.
 [Wrapper preparation theorem](../../Silmaril/Languages/Starlark/Modules/Resolve/Capture/Trace/Published/Imports/Thms.lean) · [Pinned Go binder](https://github.com/google/starlark-go/blob/4f4267fb140d1e8b91c9bce55cee2f809e8840dd/starlark/eval.go#L1430-L1499)
 
-The UTF-8 frontend also accepts `*rest` and uses this normalized collector
-path. [Frontend coverage](starlark-frontend.md#named-positional-collectors)
+With terminal `**kwargs`, the same checked wrapper layout places the
+keyword collector after the ordinary formals and any positional collector.
+The preparation theorem uses the saved defaults and actual capture vector.
+It assigns recognized names to the ordinary formals and preserves the
+unmatched keys and their original value references in encounter order.
+Successful preparation gives the collector a fresh unfrozen dictionary,
+including when empty. With both collectors, Lean allocates the tuple first
+and the dictionary next. The checked loader graph theorem gives exact
+source, operational and denotational agreement through publication and
+actual preloads. The regressions check that a returned dictionary and its
+reachable shared list freeze on publication. Binding and operand failures
+skip collection. A reached wrapper-body failure retains both collector
+allocations and leaves the residual consumer cells unfrozen. All failures
+preserve earlier publications and restore the caller.
+[Wrapper preparation theorem](../../Silmaril/Languages/Starlark/Modules/Resolve/Capture/Trace/Published/Imports/Thms.lean) · [Lean controls](../../Silmaril/Languages/Starlark/Modules/Resolve/Capture/Trace/Published/ReturnChecks.lean)
+
+Pinned Go privately allocates the keyword dictionary before the positional
+tuple and can populate it before a later binding failure. The oracle checks
+ordered keys and shared identity on success, plus visible prior bindings,
+operand effects and unwound calls on failure. The private collector cells
+on failed calls are outside that comparison.
+[Pinned Go binder](https://github.com/google/starlark-go/blob/4f4267fb140d1e8b91c9bce55cee2f809e8840dd/starlark/eval.go#L1420-L1499)
+
+A normalized published wrapper can forward a live positional carrier
+through its captured import, including its own `*rest` tuple or a list
+supplied in a parameter. The existing lexical proof supplies the reached
+value to the argument rules. The guarded call and loader correspondence
+use the same declaration and capture across cold and preloaded requests.
+The controls distinguish ordered tuple elements, a returned list alias,
+a positional collision with an explicit keyword, and a noniterable
+carrier. A later mapping operand can fail before any expansion, and a
+non-string mapping key fails before positional expansion. Both failures
+retain the reached temporaries and skip the imported body and consumer
+publication. Cold and genuinely preloaded controls check caller restoration
+and retained cache entries.
+[Lean controls](../../Silmaril/Languages/Starlark/Modules/Resolve/Capture/Trace/Published/ReturnChecks.lean) · [Pinned Go controls](../../scripts/starlark/imported-checked/check.go)
+
+The pinned prose gives source-order operand evaluation and terminal spread
+placement. The precedence between the two expansion checks follows the
+pinned Go call instruction, which validates the mapping's keys before it
+iterates the positional carrier. The Go controls compare observable
+operand effects, error order and alias identity. Exact temporary heap
+cells are observations of the Lean model.
+[Pinned prose](https://github.com/bazelbuild/starlark/blob/c0af0ea03dc90d3bbc021394b693e6957cc15030/spec.md#functions) · [Go resolver](https://github.com/google/starlark-go/blob/4f4267fb140d1e8b91c9bce55cee2f809e8840dd/resolve/resolve.go#L737-L790) · [Go call instruction](https://github.com/google/starlark-go/blob/4f4267fb140d1e8b91c9bce55cee2f809e8840dd/starlark/interp.go#L298-L385)
+
+A normalized published wrapper can also forward a live `**` value,
+including its own keyword collector, through the captured import. The
+source operand rule evaluates the carrier once in its lexical frame,
+after explicit operands and any `*` operand. The ordinary mapping
+expansion validates its string keys in encounter order, transports the
+original values, and allocates no language heap cell. The binder sees
+explicit keywords first and reports the first overlap in the expanded
+order. Cold and genuinely preloaded controls exercise a shared list
+reference, ordered collisions, and three failures that preempt iteration
+of an invalid `*` carrier. They cover a failing `**` operand, a
+nonmapping value, and a dictionary containing a non-string key. The
+last control supplies the dictionary through the general normalized
+caller, whose ordinary argument admits a dictionary display. The
+other controls instantiate the checked importer graph. Lean checks
+the retained temporaries, preserved dependency cache and restored caller.
+[Lean controls](../../Silmaril/Languages/Starlark/Modules/Resolve/Capture/Trace/Published/ReturnChecks.lean) · [Pinned Go controls](../../scripts/starlark/imported-checked/check.go)
+
+The wrapper theorem starts at normalized syntax. The UTF-8 frontend guide
+tracks accepted headers and operand syntax.
+[Frontend coverage](starlark-frontend.md)
 The general checked UTF-8 loader also supports direct-call defaults through
 the ordinary normalized definition rule. The specialized wrapper trace in
 this section continues to use lexical defaults.
 [Direct-call defaults](starlark-frontend.md#direct-calls-in-defaults)
-Arbitrary incoming caches, calls in defaults, `**kwargs` collectors,
-untracked exports and calls through parameter values remain outside the
-checked wrapper profile.
+Arbitrary incoming caches, calls in defaults, untracked exports and calls
+through parameter values remain outside the checked wrapper profile.
 
 [Chain theorems](../../Silmaril/Languages/Starlark/Modules/Resolve/Capture/Trace/Published/Imports/Chain/Thms.lean)
 
@@ -1524,7 +1590,8 @@ lake build --wfail +Silmaril.Languages.Starlark.Modules.Checks \
   +Silmaril.Languages.Starlark.Modules.Resolve.Capture.Trace.Bindings.Defaults.Checks \
   +Silmaril.Languages.Starlark.Modules.Resolve.Capture.Trace.Defaults.Escape.Checks \
   +Silmaril.Languages.Starlark.Modules.Resolve.Capture.Trace.Defaults.Body.Checks \
-  +Silmaril.Languages.Starlark.Modules.Resolve.Capture.Trace.Defaults.Escape.Scoped.Checks
+  +Silmaril.Languages.Starlark.Modules.Resolve.Capture.Trace.Defaults.Escape.Scoped.Checks \
+  +Silmaril.Languages.Starlark.Modules.Resolve.Capture.Trace.Published.ReturnChecks
 ```
 
 Use Go 1.25 or newer and run from the repository root.
@@ -1538,13 +1605,14 @@ default_trace="$(pwd)/scripts/starlark/default-call-trace/check.go"
 escaping_defaults="$(pwd)/scripts/starlark/escaping-defaults/check.go"
 defaulted_body="$(pwd)/scripts/starlark/defaulted-body/check.go"
 nested_default_body="$(pwd)/scripts/starlark/nested-default-body/check.go"
+imported_checked="$(pwd)/scripts/starlark/imported-checked/check.go"
 oracle="$(mktemp -d)"
 git clone https://github.com/google/starlark-go.git "$oracle"
 git -C "$oracle" checkout --detach 4f4267fb140d1e8b91c9bce55cee2f809e8840dd
 (cd "$oracle" && go run "$fixtures/modules/check.go" && go run "$fixtures/loader/check.go" &&
   go run "$fixtures/scope/check.go" && go run "$mixed_leaf" && go run "$multi_callee" &&
   go run "$defaults" && go run "$default_trace" && go run "$escaping_defaults" &&
-  go run "$defaulted_body" && go run "$nested_default_body")
+  go run "$defaulted_body" && go run "$nested_default_body" && go run "$imported_checked")
 ```
 
 [default-parameters]: https://github.com/bazelbuild/starlark/blob/c0af0ea03dc90d3bbc021394b693e6957cc15030/spec.md#functions

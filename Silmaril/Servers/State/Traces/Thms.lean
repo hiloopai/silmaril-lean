@@ -5,6 +5,7 @@ public import Silmaril.Servers.State.Thms
 public import Silmaril.Servers.Core.Thms
 public import Silmaril.Servers.Http.Defs
 import Silmaril.Proofs.Servers.State.Traces.Basic
+import Silmaril.Proofs.Servers.State.Traces.Greedy
 import Silmaril.Proofs.Servers.State.Traces.Wf
 
 /-!
@@ -60,6 +61,11 @@ theorem toTrace_onePerConn (H : Hist Req Resp) : OnePerConn (toTrace H) :=
 
 theorem orderly_of_wf {H : Hist Req Resp} (h : Sen.WF (toTrace H)) : Orderly [] H :=
   Proofs.Servers.State.Traces.orderly_of_wf h
+
+/-- An orderly history with a linearization is reachable in the closed host. -/
+theorem closed_hists_of_linearizable {A : Atomic σ Req Resp} {s₀ : σ} {H : Hist Req Resp}
+    (ho : Orderly [] H) (h : Linearizable A s₀ H) : (Server.closed A s₀).Hists H :=
+  Proofs.Servers.State.Traces.hists_of_linearizable ho h
 
 /-- **The closed host is the core's atomic-handler server**, on traces with one connection per
 request. -/

@@ -37,9 +37,9 @@ def tagged(field, token):
     return int(value) if pa.types.is_int32(field.type) else value
 
 
-def compare(out, name, schema):
+def compare(out, name, schema, **dialect):
     with (out / f"{name}.csv").open(encoding="utf-8", newline="") as stream:
-        header, *rows = list(csv.reader(stream, strict=True))
+        header, *rows = list(csv.reader(stream, strict=True, **dialect))
     assert header == (schema.names or [""])
     if len(schema) == 0:
         assert all(row == [""] for row in rows)

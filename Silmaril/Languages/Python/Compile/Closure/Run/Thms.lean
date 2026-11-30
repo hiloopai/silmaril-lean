@@ -64,36 +64,36 @@ theorem returnClosure_delivers {layout : Layout} (table : Core.Closure.Executor.
     (stack : Core.Closure.Executor.Stack) :
     Core.Closure.Executor.StepIn table globals (.running heap frame (.ret (.closure ref captures)) stack)
       none (.delivering heap stack (.ok (.function (frame.closure ref captures)))) :=
-  .ret (.closure ref captures)
+  .ret (.closure heap ref captures)
 
 /-- The lexical descriptor uses the current frame, then operands are read
 in order. Dispatch enters the child with an ordinary return continuation. -/
 theorem returnClosureCall_enters {table : Core.Closure.Executor.CodeTable}
-    {globals : Core.Closure.Executor.GlobalLookup} {heap : Core.Closure.Heap}
+    {globals : Core.Closure.Executor.GlobalLookup} {heap reached : Core.Closure.Heap}
     {layout : Layout} {frame : Core.Closure.Frame layout} {ref : CodeRef}
     {captures : Fin ref.layout.captures → Core.Closure.CaptureSlot layout}
     {stack : Core.Closure.Executor.Stack} {operands : List (Core.Closure.Executor.Operand layout)}
     {values : List Value} {active : Core.Closure.Dispatch.Active Core.Closure.Executor.Body
       Core.Closure.Executor.Continuation}
-    (arguments : Core.Closure.Executor.ArgumentsIn globals heap frame operands (.ok values))
-    (entered : Core.Closure.Dispatch.Dispatches table values heap ⟨layout, frame, none⟩ stack
+    (arguments : Core.Closure.Executor.ArgumentsIn globals frame heap operands (.ok values reached))
+    (entered : Core.Closure.Dispatch.Dispatches table values reached ⟨layout, frame, none⟩ stack
       (.function (frame.closure ref captures)) active) :
     Core.Closure.Executor.StepIn table globals
       (.running heap frame (.returnCall (.closure ref captures) operands) stack)
       (some (.enter (.function (frame.closure ref captures)))) (Core.Closure.Executor.enter active) :=
-  .call (.ok (.closure ref captures) arguments) entered
+  .call (.ok (.closure heap ref captures) arguments) entered
 
 theorem returnClosureCall_argumentError {table : Core.Closure.Executor.CodeTable}
-    {globals : Core.Closure.Executor.GlobalLookup} {heap : Core.Closure.Heap}
+    {globals : Core.Closure.Executor.GlobalLookup} {heap reached : Core.Closure.Heap}
     {layout : Layout} {frame : Core.Closure.Frame layout} {ref : CodeRef}
     {captures : Fin ref.layout.captures → Core.Closure.CaptureSlot layout}
     {stack : Core.Closure.Executor.Stack} {operands : List (Core.Closure.Executor.Operand layout)}
     {error : Core.Closure.RuntimeError}
-    (failed : Core.Closure.Executor.ArgumentsIn globals heap frame operands (.error (.defined error))) :
+    (failed : Core.Closure.Executor.ArgumentsIn globals frame heap operands (.error (.defined error) reached)) :
     Core.Closure.Executor.StepIn table globals
       (.running heap frame (.returnCall (.closure ref captures) operands) stack)
-      none (.delivering heap stack (.error error)) :=
-  .callError (.argumentError (.closure ref captures) failed)
+      none (.delivering reached stack (.error error)) :=
+  .callError (.argumentError (.closure heap ref captures) failed)
 
 theorem returnClosureCall_forwards (table : Core.Closure.Executor.CodeTable)
     (globals : Core.Closure.Executor.GlobalLookup) (heap : Core.Closure.Heap)

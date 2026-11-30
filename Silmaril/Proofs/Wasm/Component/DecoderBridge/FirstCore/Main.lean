@@ -111,8 +111,8 @@ theorem ref_first_trap {r : Core3Component} {pre post : Core3Component} {mi : Na
     have hsh := prepareE_shift (fun _ => phHost) c' hseg
     rcases hIR with hn | ⟨s', mi', a, c, hp, hrun, hst⟩
     · have hpr : (core3 neverFail).prepare?
-          ({ hostConfigX with store := firstStore hostConfigX.store c' } :
-            Machine.Config (core3 neverFail) _).store.core m [] = none := by
+          ({ hostConfigX with store := firstStore hostConfigX.store, core := c' } :
+            Machine.Config (core3 neverFail) _).core m [] = none := by
         show Silmaril.Wasm.Component.Engine.Core3.prepareE? c' m [] = none
         rw [hsh, hn]
         rfl
@@ -123,8 +123,8 @@ theorem ref_first_trap {r : Core3Component} {pre post : Core3Component} {mi : Na
         ht.lrun (prof := first.prof) (hr := embL.hr) rfl K [] []
       exact ⟨_, instTraps_of_lrun hready (r₁.trans r₂) hlive hu.1 hrr⟩
     · have hpr : (core3 neverFail).prepare?
-          ({ hostConfigX with store := firstStore hostConfigX.store c' } :
-            Machine.Config (core3 neverFail) _).store.core m [] =
+          ({ hostConfigX with store := firstStore hostConfigX.store, core := c' } :
+            Machine.Config (core3 neverFail) _).core m [] =
             some (reloc c' (Store.mapH (fun _ => phHost) s'),
               (sh c').minst mi', some (c'.funcs.length + a)) := by
         show Silmaril.Wasm.Component.Engine.Core3.prepareE? c' m [] = _
@@ -136,10 +136,9 @@ theorem ref_first_trap {r : Core3Component} {pre post : Core3Component} {mi : Na
       obtain ⟨ι', hadd⟩ : ∃ ι', ({} : InstState).addThread? ⟨0⟩ = some (1, ι') := ⟨_, rfl⟩
       obtain ⟨M₀, thc, Kc, segsc, restc, tr₂, r₂, hc₀, hcore₀, hl₀⟩ :=
         start_coreG (impl := embL.host) first.prof
-          { ({ ({ hostConfigX with store := firstStore hostConfigX.store c' } :
-              Machine.Config (core3 neverFail) _) with
-            store := setCoreSt (reloc c' (Store.mapH (fun _ => phHost) s'))
-              (firstStore hostConfigX.store c') } : Machine.Config (core3 neverFail) _) with
+          { hostConfigX with
+            store := firstStore hostConfigX.store
+            core := reloc c' (Store.mapH (fun _ => phHost) s')
             ctl := [⟨none, .prog (Instantiate.runStart ⟨0⟩ (c'.funcs.length + a) >>= K), []⟩] }
           _ {} ι' rfl rfl rfl hadd
       have hok : Silmaril.Wasm.Execution.Core.StoreOk c' :=

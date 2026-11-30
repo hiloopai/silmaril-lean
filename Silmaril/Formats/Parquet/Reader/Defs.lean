@@ -57,6 +57,14 @@ def readAll (opened : OpenResult Group Id Value Error) : Events.EventStream Id V
   | .error error => .error error
   | .ok source => (batchReader id).read (source.snd.groups.length + 1) (.ok source)
 
+/-- Check each group in order using the supplied decoder and discard successful
+results. Stop at the first failure. The caller bounds the descriptor list. -/
+def groupsFinish {Batch : Type*} (readGroup : Group → Except Error Batch) (groups : List Group) : Bool :=
+  groups.all fun group =>
+    match readGroup group with
+    | .ok _ => true
+    | .error _ => false
+
 /-- The ordered denotation stops at the first failed group and retains every
 successful preceding group. An exhausted source denotes EOS. -/
 def denoteGroups (readGroup : Group → Except Error (RowGroup schema Value)) :

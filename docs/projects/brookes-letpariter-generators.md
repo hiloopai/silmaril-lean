@@ -29,7 +29,9 @@ specified derivations and their direct machine presentations.
 The actual generated-equation counterexample category is empty in this
 assessment. The generic Boolean-store example from #5695 refutes closure
 of mutual isolated machine observation inclusion under parallel. It has
-no `LetParIter.Equiv` witness. [Context analysis][contexts]
+no `LetParIter.Equiv` witness. The subsequent [canonical lowering audit][audit]
+checks the purity and completed-projection boundaries and the closed native
+`unitEta` case. [Context analysis][contexts]
 
 ## Typed fixpoint instance
 
@@ -92,3 +94,4 @@ lake env lean -DautoImplicit=false -DwarningAsError=true tests/ssa/BrookesLetPar
 [5695]: https://github.com/hiloopai/silmaril-lean/pull/5695
 [5700]: https://github.com/hiloopai/silmaril-lean/pull/5700
 [5727]: https://github.com/hiloopai/silmaril-lean/pull/5727
+[audit]: brookes-letpariter-obstruction.md

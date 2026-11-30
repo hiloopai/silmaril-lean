@@ -53,6 +53,10 @@ theorem step {before after : Config E Host} {label : Label E Host} (other : Host
   | coreCallout focused status => exact .inl ⟨other, .coreCallout focused status⟩
   | get focused => exact .inl ⟨other, .get focused⟩
   | modify focused => exact .inl ⟨other, .modify focused⟩
+  | readCore focused => exact .inl ⟨other, .readCore focused⟩
+  | memWrite focused => exact .inl ⟨other, .memWrite focused⟩
+  | allocHost focused => exact .inl ⟨other, .allocHost focused⟩
+  | prepare focused => exact .inl ⟨other, .prepare focused⟩
   | trap focused => exact .inl ⟨other, .trap focused⟩
   | choose answer focused allowed => exact .inl ⟨other, .choose answer focused allowed⟩
   | currentThread focused => exact .inl ⟨other, .currentThread focused⟩
@@ -188,15 +192,11 @@ private theorem pairedUpdateGrows {grow : SingleThreaded.GrowOracle}
     simp only [CoreUpdateGrows, empty]
   · have atReplaced : (replace left right.host).ctl = ⟨thread, focus, frames⟩ :: rest := active
     obtain ⟨_, _, matched, _⟩ := ReturnFrame.Related.Paired.retarget paired atReplaced focus right.host
-    have sameStore : left.store = right.store := (ReturnFrame.Related.Paired.data paired).1
     rw [CoreUpdateGrows, active] at growth
-    rw [CoreUpdateGrows, matched, ← sameStore]
+    rw [CoreUpdateGrows, matched]
     cases focus with
     | core _ _ => trivial
-    | prog program =>
-      cases program with
-      | pure _ => trivial
-      | op operation _ => cases operation <;> exact growth
+    | prog program => cases program <;> exact growth
 
 theorem paired_growing_steps {grow : SingleThreaded.GrowOracle}
     {ready : HostReady Host} {dispatch : Call (core3 grow) → P (core3 grow) Host (Ret (core3 grow))}

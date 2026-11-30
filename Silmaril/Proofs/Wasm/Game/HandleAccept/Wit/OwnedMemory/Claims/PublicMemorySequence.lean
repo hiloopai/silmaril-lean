@@ -48,16 +48,16 @@ private theorem refineShape {stringLeaf fits : Field → Prop} (depth : Nat) (fi
       refine .aggregate fun child member => ih child (children child member) ?_
       exact fun leaf path string => reached leaf (.aggregate member path) string
 
-private theorem placementFits (destination : RecordDestination) (store : CStore (core3 grow)) (field : Field) (address : Nat)
-    (placed : placement destination store (layout destination.width field.type) address = .ok ()) :
-    ∃ bytes, (core3 grow).memSize? store.core destination.memory = some bytes ∧ SlotFits destination.width bytes field address := by
+private theorem placementFits (destination : RecordDestination) (core : (core3 grow).Store (CanonHost (core3 grow)))
+    (field : Field) (address : Nat) (placed : placement destination core (layout destination.width field.type) address = .ok ()) :
+    ∃ bytes, (core3 grow).memSize? core destination.memory = some bytes ∧ SlotFits destination.width bytes field address := by
   let area := layout destination.width field.type
   have aligned : address % area.alignment.bytes = 0 := by
     by_contra invalid
     simp [placement, area, invalid] at placed
     change Except.error TrapReason.unalignedPointer = .ok () at placed
     contradiction
-  cases sized : (core3 grow).memSize? store.core destination.memory with
+  cases sized : (core3 grow).memSize? core destination.memory with
   | none => simp [placement, area, aligned, sized] at placed
   | some bytes =>
     refine ⟨bytes, rfl, aligned, ?_⟩
@@ -74,7 +74,7 @@ private theorem initialFrame {route : GiveEffectRoute} (call : PayloadRoot.Site 
   have saved : ∀ act, ReturnFrame.Related.Saved older act act
     | none => .none
     | some act => .some (active act)
-  exact ⟨rfl, rfl, rfl, rfl, List.forall₂_same.mpr fun act _ => saved act, rfl,
+  exact ⟨rfl, rfl, rfl, rfl, rfl, List.forall₂_same.mpr fun act _ => saved act, rfl,
     segments call.cursor.frames, List.forall₂_same.mpr fun act _ => active act⟩
 
 theorem parked (call : PayloadRoot.Site grow sig (.memory pointer)) (linked : call.Linked bindings)
@@ -85,9 +85,9 @@ theorem parked (call : PayloadRoot.Site grow sig (.memory pointer)) (linked : ca
   intro admitted placed
   obtain ⟨plan, compiled⟩ := linked.compiled
   have matched := OwnedMemory.Claims.Record.preflightValue_layout _ _ _ _ _ _ compiled
-  change placement call.destination call.start.store (layout call.destination.width (sig.payload call.tag)) (flatNat pointer) = .ok () at placed
+  change placement call.destination call.start.core (layout call.destination.width (sig.payload call.tag)) (flatNat pointer) = .ok () at placed
   rw [← matched.type_eq] at placed
-  obtain ⟨bytes, sized, slot⟩ := placementFits call.destination call.start.store call.field (flatNat pointer) placed
+  obtain ⟨bytes, sized, slot⟩ := placementFits call.destination call.start.core call.field (flatNat pointer) placed
   have fits : AggregateShape (StringField.Fits call.destination) depth call.field := by
     apply refineShape depth call.field shape
     intro leaf path leafShape
@@ -99,7 +99,7 @@ theorem parked (call : PayloadRoot.Site grow sig (.memory pointer)) (linked : ca
   unfold ParkedBody
   have layoutMatch : call.field.LayoutMatches call.field.type := matched.type_eq.symm ▸ matched
   exact nested_rule call.destination call.inst depth call.field (flatNat pointer)
-    (call.destination.check_width call.start.store linked.destination) sized realloc fits layoutMatch slot
+    (call.destination.check_width call.start.core linked.destination) sized realloc fits layoutMatch slot
     0 call.reply next call.checked (call.reference next) call.cursor call.cursor (initialFrame call next _)
     (Core3.Grows.refl _) rfl (call.reference_at linked next) _ (fun _ _ _ _ frame _ checked canonical => ⟨frame, checked, canonical⟩)
 
@@ -126,10 +126,10 @@ theorem parkedList {route : GiveEffectRoute} (call : PayloadRoot.Site grow sig r
     have checked := (call.destination.compiled_payload_descendant call.inst (sig.payload call.tag)
       call.payload route.output (plan := plan) compiled admitted descent).2
     exact ⟨string, equal, by simpa only [StringField.field, Field.type, Field.value, Lower.fits, decide_eq_true_eq] using checked⟩
-  have width := call.destination.check_width call.start.store linked.destination
-  have sizeExists : ((core3 grow).memSize? call.start.store.core call.destination.memory).isSome = true := by
+  have width := call.destination.check_width call.start.core linked.destination
+  have sizeExists : ((core3 grow).memSize? call.start.core call.destination.memory).isSome = true := by
     apply Core3.memAddrType?_isSome_iff.mp
-    change ((core3 grow).memAddrType? call.start.store.core call.destination.memory).isSome = true
+    change ((core3 grow).memAddrType? call.start.core call.destination.memory).isSome = true
     rw [width]
     rfl
   obtain ⟨bytes, sized⟩ := Option.isSome_iff_exists.mp sizeExists
@@ -206,9 +206,9 @@ theorem parkedListTree (call : PayloadRoot.Site grow sig (.memory pointer)) (lin
   intro admitted placed
   obtain ⟨plan, compiled⟩ := linked.compiled
   have matched := OwnedMemory.Claims.Record.preflightValue_layout _ _ _ _ _ _ compiled
-  change placement call.destination call.start.store (layout call.destination.width (sig.payload call.tag)) (flatNat pointer) = .ok () at placed
+  change placement call.destination call.start.core (layout call.destination.width (sig.payload call.tag)) (flatNat pointer) = .ok () at placed
   rw [← matched.type_eq] at placed
-  obtain ⟨bytes, sized, slot⟩ := placementFits call.destination call.start.store call.field (flatNat pointer) placed
+  obtain ⟨bytes, sized, slot⟩ := placementFits call.destination call.start.core call.field (flatNat pointer) placed
   have fits : ListTreeShape (StringField.Fits call.destination) depth call.field := by
     apply fitListTree depth call.field shape
     intro leaf path leafShape
@@ -219,7 +219,7 @@ theorem parkedListTree (call : PayloadRoot.Site grow sig (.memory pointer)) (lin
     exact ⟨item, equal, by simpa only [StringField.field, Field.type, Field.value, Lower.fits, decide_eq_true_eq] using checked⟩
   unfold ParkedListTreeBody
   exact list_tree_rule call.destination call.inst depth call.field (flatNat pointer)
-    (call.destination.check_width call.start.store linked.destination) sized (linkedAllocator call linked)
+    (call.destination.check_width call.start.core linked.destination) sized (linkedAllocator call linked)
     fits (matched.type_eq.symm ▸ matched) slot
     0 call.reply next call.checked (call.reference next) call.cursor call.cursor (initialFrame call next _)
     (Core3.Grows.refl _) rfl (call.reference_at linked next) _ (fun _ _ _ _ frame _ checked canonical => ⟨frame, checked, canonical⟩)
@@ -249,10 +249,10 @@ theorem parkedRecursiveValue {route : GiveEffectRoute} (call : PayloadRoot.Site 
     have checked := (call.destination.compiled_payload_descendant call.inst (sig.payload call.tag)
       call.payload route.output (plan := plan) compiled admitted descent).2
     exact ⟨string, equal, by simpa only [StringField.field, Field.type, Field.value, Lower.fits, decide_eq_true_eq] using checked⟩
-  have width := call.destination.check_width call.start.store linked.destination
-  have sizeExists : ((core3 grow).memSize? call.start.store.core call.destination.memory).isSome = true := by
+  have width := call.destination.check_width call.start.core linked.destination
+  have sizeExists : ((core3 grow).memSize? call.start.core call.destination.memory).isSome = true := by
     apply Core3.memAddrType?_isSome_iff.mp
-    change ((core3 grow).memAddrType? call.start.store.core call.destination.memory).isSome = true
+    change ((core3 grow).memAddrType? call.start.core call.destination.memory).isSome = true
     rw [width]
     rfl
   obtain ⟨bytes, sized⟩ := Option.isSome_iff_exists.mp sizeExists
@@ -277,9 +277,9 @@ theorem parkedRecursiveValue {route : GiveEffectRoute} (call : PayloadRoot.Site 
   · exact fun _ _ _ _ _ frame _ checked canonical => ⟨frame, checked, canonical⟩
 
 private theorem flatAllocatingRule {older : ReturnFrame.Substitutions (core3 grow) (HostState sig)}
-    {origin : CStore (core3 grow)} (destination : RecordDestination) (inst : InstId) (depth : Nat) (item : Field)
-    (present : (core3 grow).memAddrType? origin.core destination.memory = some destination.width)
-    {bytes : Nat} (sized : (core3 grow).memSize? origin.core destination.memory = some bytes)
+    {origin : (core3 grow).Store (CanonHost (core3 grow))} (destination : RecordDestination) (inst : InstId) (depth : Nat) (item : Field)
+    (present : (core3 grow).memAddrType? origin destination.memory = some destination.width)
+    {bytes : Nat} (sized : (core3 grow).memSize? origin destination.memory = some bytes)
     (allocator : Field.AllocatorFor destination.realloc item)
     (fit : FlatAllocatingLeaf (StringField.Fits destination) depth item)
     (matched : item.LayoutMatches item.type) :
@@ -289,20 +289,20 @@ private theorem flatAllocatingRule {older : ReturnFrame.Substitutions (core3 gro
   · exact .inl (mixed_flat_rule destination inst item present (allocator item (.self item)) leaf
       index checkNext canonNext left right check canon frame growth checkAt canonAt finish ends)
   · obtain ⟨type, payload, rfl, data⟩ := scalar
-    have reachedWidth : (core3 grow).memAddrType? left.store.core destination.memory = some destination.width :=
+    have reachedWidth : (core3 grow).memAddrType? left.core destination.memory = some destination.width :=
       growth.memAddrType present
-    have width : ptrTypeIn left.store (destination.context inst) = destination.width := by
-      simp [ptrTypeIn, CanonOpts.ptrType, RecordDestination.context, reachedWidth]
+    have width : ptrTypeIn ((core3 grow).view left.core) (destination.context inst) = destination.width := by
+      simp [ptrTypeIn, CanonOpts.ptrType, CoreEngine.view, RecordDestination.context, reachedWidth]
     obtain ⟨store, result, chk, ref, checkRun, canonRun, labels, status⟩ :=
       local_data_leaf_frame (profile := profile) (ready := ready) (dispatch := specDispatch ready (host bindings))
-        destination inst type data payload index .flat origin left right (frame.store ▸ growth) width rfl
-        frame.store check canon frame.thread checkNext canonNext checkAt canonAt
+        destination inst type data payload index .flat origin left right (frame.core ▸ growth) width rfl
+        (Prod.ext frame.store frame.core) check canon frame.thread checkNext canonNext checkAt canonAt
     refine .inr (.inl ⟨⟨type, payload, rfl, data⟩, store, result, chk, ref, checkRun, canonRun, labels, ?_⟩)
     cases result with
     | error _ => exact status
     | ok words =>
       exact ⟨status.2.1, status.2.2,
-        ends words _ _ _ _ ⟨rfl, frame.pending, frame.results, frame.cancels, frame.blocked, frame.thread, frame.frames, frame.rest⟩
+        ends words _ _ _ _ ⟨rfl, rfl, frame.pending, frame.results, frame.cancels, frame.blocked, frame.thread, frame.frames, frame.rest⟩
           status.1 rfl rfl⟩
   · have certs : Field.EntriesMatch entries element ∧ CanonicalTree.EntryMode.forOutput destination.width type .flat = .value := by
       cases matched with
@@ -312,7 +312,7 @@ private theorem flatAllocatingRule {older : ReturnFrame.Substitutions (core3 gro
     cases prepared : Record.prepare left.store left.host.writer (Field.listObjects entries) with
     | error issue =>
       exact dynamic_refused_before_allocation destination inst type element entries .flat index
-        left right check canon checkNext canonNext frame.store issue prepared checkAt
+        left right check canon checkNext canonNext (Prod.ext frame.store frame.core) issue prepared checkAt
     | ok result =>
       cases result
       obtain ⟨reachedBytes, reachedSize, _⟩ := growth.memSize sized
@@ -334,10 +334,10 @@ theorem parkedFlat {schema : TypeOf} (call : PayloadRoot.Site grow sig (.flat sc
   refine call.parked_after_fit linked _ ?_ impl embedder
   intro admitted
   obtain ⟨plan, compiled⟩ := linked.compiled
-  have width := call.destination.check_width call.start.store linked.destination
-  have sizeExists : ((core3 grow).memSize? call.start.store.core call.destination.memory).isSome = true := by
+  have width := call.destination.check_width call.start.core linked.destination
+  have sizeExists : ((core3 grow).memSize? call.start.core call.destination.memory).isSome = true := by
     apply Core3.memAddrType?_isSome_iff.mp
-    change ((core3 grow).memAddrType? call.start.store.core call.destination.memory).isSome = true
+    change ((core3 grow).memAddrType? call.start.core call.destination.memory).isSome = true
     rw [width]
     rfl
   obtain ⟨bytes, sized⟩ := Option.isSome_iff_exists.mp sizeExists
@@ -515,7 +515,8 @@ private theorem pairedCoreHead {route : GiveEffectRoute} (call : PayloadRoot.Sit
   | cons head tails => cases head with | same => exact ⟨_, rfl, tails⟩
 
 private theorem rejoinedMachine {older : ReturnFrame.Substitutions (core3 grow) (HostState sig)}
-    {left right : State grow sig} (store : left.store = right.store) (pending : left.pending = right.pending)
+    {left right : State grow sig} (store : left.store = right.store) (core : left.core = right.core)
+    (pending : left.pending = right.pending)
     (results : left.results = right.results) (cancels : left.cancels = right.cancels)
     (control : List.Forall₂ (ReturnFrame.Related.Active older) left.ctl right.ctl)
     (blocked : List.Forall₂ (ReturnFrame.Related.Saved older) left.conts right.conts) :
@@ -536,7 +537,7 @@ theorem resumeReturned {route : GiveEffectRoute} (call : PayloadRoot.Site grow s
     (canonical : reference.ctl = canon.control (call.referenceReply value)) :
     let reply := route.reply call.destination call.start.host.nextTicket (.ok value)
     ∃ left right, (∀ dispatch, Steps profile ready dispatch reached [.tau, .tau, .tau] left) ∧
-      (∀ dispatch, Steps profile ready dispatch reference [.tau] right) ∧ left.store = right.store ∧
+      (∀ dispatch, Steps profile ready dispatch reference [.tau] right) ∧ storePair left = storePair right ∧
       left.host = reached.host.record reply.1 ∧ right.host = reference.host ∧
       HostFrame.Related.Paired older left right ∧
       (∀ dispatch place, Trail profile ready dispatch reached (some place) [.tau, .tau, .tau] left
@@ -551,17 +552,18 @@ theorem resumeReturned {route : GiveEffectRoute} (call : PayloadRoot.Site grow s
   rw [Cursor.control, referenceCaller] at canonical
   have checkRun dispatch := Plain.give_completion_steps (profile := profile) (ready := ready) (dispatch := dispatch) reply checked
   have referenceRun (dispatch) : Steps profile ready dispatch reference [.tau]
-      { reference with ctl := ⟨canon.thread, .core ((core3 grow).resume reference.store.core call.core (.values reply.2))
+      { reference with ctl := ⟨canon.thread, .core ((core3 grow).resume reference.core call.core (.values reply.2))
         call.resume, referenceSegments⟩ :: canon.rest } := .cons (.popCore canonical) (.refl _)
-  refine ⟨_, _, checkRun, referenceRun, frame.store, rfl, rfl, ?_,
+  refine ⟨_, _, checkRun, referenceRun, Prod.ext frame.store frame.core, rfl, rfl, ?_,
     fun _ place => Plain.give_completion_trail reply place checked, fun _ place => Trail.pop_core place canonical⟩
-  refine rejoinedMachine ?_ ?_ ?_ ?_ ?_ ?_
+  refine rejoinedMachine ?_ ?_ ?_ ?_ ?_ ?_ ?_
   · exact frame.store
+  · exact frame.core
   · exact frame.pending
   · exact frame.results
   · exact frame.cancels
   · dsimp only
-    rw [frame.store, frame.thread]
+    rw [frame.core, frame.thread]
     exact .cons (.mk tails) frame.rest
   · exact frame.blocked
 

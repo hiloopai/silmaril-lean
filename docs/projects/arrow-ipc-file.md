@@ -68,8 +68,11 @@ python3 -I tests/formats/arrow-ipc/file_fixture.py --regenerate
 ```
 
 Regeneration uses the environment installed from the hash-pinned requirements.
-Dictionaries, nested types, compression, legacy
-framing, and incremental file I/O remain outside the profile.
+Nested types, compression, legacy framing, and incremental file I/O remain
+outside this profile. An opt-in reader covers indexed V5 files with one
+Utf8 dictionary and signed Int32 indices, with a separate entry point for
+footer-ordered deltas.
+[Dictionary file profile](arrow-ipc-dictionary-file.md)
 
 ## Checked file writer
 

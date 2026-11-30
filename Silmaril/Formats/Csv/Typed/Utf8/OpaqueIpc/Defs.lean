@@ -106,9 +106,10 @@ def encode (limits : CsvLimits) (field : Descriptor) (values : Slots) : Except C
   if wire.length > limits.maxBytes then throw (.byteLimit limits.maxBytes wire.length)
   return wire
 
-def decode (limits : CsvLimits) (field : Descriptor) (wire : Csv.Bytes) : Except CsvError Slots := do
+def decode (limits : CsvLimits) (field : Descriptor) (wire : Csv.Bytes)
+    (dialect : Csv.Utf8.Dialect := .csv) : Except CsvError Slots := do
   if wire.length > limits.maxBytes then throw (.byteLimit limits.maxBytes wire.length)
-  let rows ← (Bounded.decode limits.maxRows (schema field) codecs wire).mapError fun
+  let rows ← (Bounded.decode limits.maxRows (schema field) codecs wire dialect).mapError fun
     | .csv cause => CsvError.csv cause
     | .rowLimit => CsvError.rowLimit limits.maxRows
   let values := readRows rows

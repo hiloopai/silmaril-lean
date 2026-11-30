@@ -126,10 +126,10 @@ theorem uniqueStep_core {m : Machine.Config (core3 o) σ} {th : Option ThreadId}
     {rest : List (Activation (core3 o) σ)}
     {y : Store (CanonHost (core3 o)) × Silmaril.Wasm.SingleThreaded.Thread}
     (hc : m.ctl = ⟨th, .core ct k, segs⟩ :: rest)
-    (hs : (core3 o).status m.store.core ct = .running)
-    (hi : internalC (stepI o) (m.store.core, ct) = some y) :
+    (hs : (core3 o).status m.core ct = .running)
+    (hi : internalC (stepI o) (m.core, ct) = some y) :
     UniqueStep prof hr dispatch m .core
-      { m with store := { m.store with core := y.1 }, ctl := ⟨th, .core y.2 k, segs⟩ :: rest } := by
+      { m with core := y.1, ctl := ⟨th, .core y.2 k, segs⟩ :: rest } := by
   refine ⟨.coreInternal hc (.inl hs) hi, fun l' m' h' => ?_⟩
   cases h' with
   | coreInternal hc' _ hi' =>
@@ -185,27 +185,27 @@ theorem lrun_runC {th : Option ThreadId}
     ∀ (n : Nat) {s s' : Store (CanonHost (core3 o))} {t t' : Silmaril.Wasm.SingleThreaded.Thread}
       {st : Silmaril.Wasm.SingleThreaded.Status (CanonHost (core3 o))},
       runC (stepI o) n s t = (s', t', st) → ∀ (M : Machine.Config (core3 o) σ),
-      M.ctl = ⟨th, .core t k, segs⟩ :: rest → M.store.core = s → M.store.lockdown = false →
+      M.ctl = ⟨th, .core t k, segs⟩ :: rest → M.core = s → M.store.lockdown = false →
       ∃ tr, LRun prof hr dispatch M tr
-        { M with store := { M.store with core := s' }, ctl := ⟨th, .core t' k, segs⟩ :: rest } ∧
+        { M with core := s', ctl := ⟨th, .core t' k, segs⟩ :: rest } ∧
         traceObs tr = []
   | 0, s, s', t, t', st, h, M, hc, hcore, _ => by
     simp only [runC, Prod.mk.injEq] at h
     obtain ⟨rfl, rfl, -⟩ := h
     refine ⟨[], ?_, rfl⟩
-    obtain ⟨S, h₀, conts, ctl, pending, results, cancels⟩ := M
+    obtain ⟨S, coreStore, h₀, conts, ctl, pending, results, cancels⟩ := M
     dsimp only at hc hcore ⊢
     subst hc hcore
     exact .refl _
   | n + 1, s, s', t, t', st, h, M, hc, hcore, hl => by
     have stop : (s, t) = (s', t') → ∃ tr, LRun prof hr dispatch M tr
-        { M with store := { M.store with core := s' }, ctl := ⟨th, .core t' k, segs⟩ :: rest } ∧
+        { M with core := s', ctl := ⟨th, .core t' k, segs⟩ :: rest } ∧
         traceObs tr = [] := by
       intro e
       simp only [Prod.mk.injEq] at e
       obtain ⟨rfl, rfl⟩ := e
       refine ⟨[], ?_, rfl⟩
-      obtain ⟨S, h₀, conts, ctl, pending, results, cancels⟩ := M
+      obtain ⟨S, coreStore, h₀, conts, ctl₀, pending, results, cancels⟩ := M
       dsimp only at hc hcore ⊢
       subst hc hcore
       exact .refl _
@@ -222,12 +222,12 @@ theorem lrun_runC {th : Option ThreadId}
       | some p =>
         obtain ⟨s₁, t₁⟩ := p
         rw [hin] at h
-        have hst : (core3 o).status M.store.core t = .running := by
+        have hst : (core3 o).status M.core t = .running := by
           rw [hcore]; exact status_core3_running hs
-        have hi' : internalC (stepI o) (M.store.core, t) = some (s₁, t₁) := by rw [hcore]; exact hin
+        have hi' : internalC (stepI o) (M.core, t) = some (s₁, t₁) := by rw [hcore]; exact hin
         have u := uniqueStep_core (prof := prof) (hr := hr) (dispatch := dispatch) hc hst hi'
         obtain ⟨tr, r, hob⟩ := lrun_runC n h
-          { M with store := { M.store with core := s₁ }, ctl := ⟨th, .core t₁ k, segs⟩ :: rest }
+          { M with core := s₁, ctl := ⟨th, .core t₁ k, segs⟩ :: rest }
           rfl rfl hl
         exact ⟨_, .cons ⟨by rw [hc]; exact List.cons_ne_nil _ _, hl⟩ u r, by
           simpa [traceObs, Label.obs?] using hob⟩
@@ -252,7 +252,7 @@ theorem lrun_coreTrap {th : Option ThreadId}
     {t t' : Silmaril.Wasm.SingleThreaded.Thread}
     (h : runC (stepI o) n s t = (s', t', .returned .trap))
     (hs' : statusC (stepI o) s' t' = .returned .trap) (M : Machine.Config (core3 o) σ)
-    (hc : M.ctl = ⟨th, .core t k, segs⟩ :: rest) (hcore : M.store.core = s)
+    (hc : M.ctl = ⟨th, .core t k, segs⟩ :: rest) (hcore : M.core = s)
     (hl : M.store.lockdown = false) :
     ∃ tr mT, LRun prof hr dispatch M tr mT ∧ Live mT ∧
       UniqueStep prof hr dispatch mT (.trap .coreTrap) (trapCfg mT) := by

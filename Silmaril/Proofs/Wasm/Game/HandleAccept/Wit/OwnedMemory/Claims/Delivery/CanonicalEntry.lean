@@ -76,6 +76,10 @@ theorem replayStep (site : Site grow sig route) {label}
   | coreReturned focused status => exact .coreReturned focused status
   | coreTrap focused status => exact .coreTrap focused status
   | get focused => exact .get focused
+  | readCore focused => exact .readCore focused
+  | memWrite focused => exact .memWrite focused
+  | allocHost focused => exact .allocHost focused
+  | prepare focused => exact .prepare focused
   | modify focused => exact .modify focused
   | trap focused => exact .trap focused
   | choose answer focused allowed => exact .choose answer focused allowed

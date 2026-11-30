@@ -44,6 +44,16 @@ def eval {n : ℕ} (e : Assignment n) : Formula n → Prop
   | .all φ => ∀ x, eval (extend e x) φ
   | .ex φ => ∃ x, eval (extend e x) φ
 
+theorem eval_below (s t : Term n) (e : Assignment n) :
+    (strictOrder s t).eval e ↔ s.eval e < t.eval e := by
+  simp only [strictOrder, eval, Term.eval, Term.eval_shift, extend, Fin.cases_zero]
+  constructor
+  · rintro ⟨z, hz⟩
+    omega
+  · intro h
+    obtain ⟨z, hz⟩ := Nat.exists_eq_add_of_le (Nat.succ_le_of_lt h)
+    exact ⟨z, by omega⟩
+
 @[simp] theorem eval_rename (φ : Formula n) (ρ : Fin n → Fin m) (e : Assignment m) :
     (φ.rename ρ).eval e ↔ φ.eval (e ∘ ρ) := by
   induction φ generalizing m with

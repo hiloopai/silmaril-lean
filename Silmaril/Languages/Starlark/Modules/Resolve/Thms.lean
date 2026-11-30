@@ -40,4 +40,78 @@ theorem compileBody_plainBranch (block : BlockContext) (test : Lowering.Resolve.
   simp [compileBody, readExpr, operand, compiledYes, compiledNo, Except.mapError,
     bind, StateT.bind, Except.bind, lift_ok, pure, StateT.pure, Except.pure]
 
+open Functions Lowering.Resolve in
+/-- A name-target loop resolves its iterable in the collected block, then
+compiles the suite. The target already has a slot in the function frame. -/
+theorem compileBody_plainFor (block : BlockContext) (target : String) (iterable : Lowering.Resolve.SourceExpr)
+    (body : Statement) (program final : Program) (value : Lowering.Expr) (reads : List Binding)
+    (suite : ResolvedBody) (operand : resolveTracked block.reads iterable = .ok (value, reads))
+    (compiled : compileBody block body program = .ok (suite, final)) :
+    compileBody block (.forIn target iterable body) program =
+      .ok (⟨.forInExpr (fileSlot target) value suite.code, reads ++ suite.reads⟩, final) := by
+  simp [compileBody, readExpr, operand, compiled, Except.mapError,
+    bind, StateT.bind, Except.bind, lift_ok, pure, StateT.pure, Except.pure]
+
+open Functions Lowering.Resolve Lists.Iteration in
+/-- Pattern resolution introduces owned binder occurrences, while the iterable
+and suite supply all the reads. -/
+theorem compileBody_patternFor (block : BlockContext) (target iterable : Lowering.Resolve.SourceExpr)
+    (body : Statement) (program final : Program) (layout : LoopTarget × List String)
+    (value : Lowering.Expr) (reads : List Binding) (suite : ResolvedBody)
+    (checked : resolveTarget fileSlot .unsupportedLoopTarget target = .ok layout)
+    (operand : resolveTracked block.reads iterable = .ok (value, reads))
+    (compiled : compileBody block body program = .ok (suite, final)) :
+    compileBody block (.forInTarget target iterable body) program =
+      .ok (⟨.forInExpr layout.1 value suite.code, reads ++ suite.reads⟩, final) := by
+  simp [compileBody, checked, readExpr, operand, compiled, Except.mapError,
+    bind, StateT.bind, Except.bind, lift_ok, pure, StateT.pure, Except.pure]
+
+open Functions Lowering.Resolve Lists.Iteration in
+/-- A name-pattern assignment obtains its write slots from the target
+and its reads from the RHS in the collected block. -/
+theorem compileBody_patternAssignment (block : BlockContext) (target rhs : Lowering.Resolve.SourceExpr)
+    (program : Program) (layout : LoopTarget × List String) (value : Lowering.Expr) (reads : List Binding)
+    (checked : resolveTarget fileSlot .unsupportedAssignmentTarget target = .ok layout)
+    (operand : resolveTracked block.reads rhs = .ok (value, reads)) :
+    compileBody block (.assignTarget target rhs) program =
+      .ok (⟨.assignTargetExpr layout.1 value, reads⟩, program) := by
+  simp [compileBody, checked, readExpr, operand, Except.mapError,
+    bind, StateT.bind, Except.bind, lift_ok, pure, StateT.pure, Except.pure]
+
+open Functions Lowering.Resolve in
+/-- Resolve the RHS, receiver and subscript in evaluation order. -/
+theorem compileBody_setIndex (block : BlockContext) (receiver subscript rhs : Lowering.Resolve.SourceExpr)
+    (program : Program) (target key value : Lowering.Expr) (targetReads keyReads valueReads : List Binding)
+    (rhsRead : resolveTracked block.reads rhs = .ok (value, valueReads))
+    (targetRead : resolveTracked block.reads receiver = .ok (target, targetReads))
+    (keyRead : resolveTracked block.reads subscript = .ok (key, keyReads)) :
+    compileBody block (.setIndex receiver subscript rhs) program =
+      .ok (⟨.setIndexExpr target key value, valueReads ++ (targetReads ++ keyReads)⟩, program) := by
+  simp [compileBody, resolveSetIndex, resolveSubscript, readExpr, rhsRead, targetRead, keyRead,
+    Except.mapError, bind, StateT.bind, Except.bind, lift_ok, pure, StateT.pure, Except.pure]
+
+open Functions Lowering.Resolve in
+/-- Augmentation resolves the target operands before the RHS. -/
+theorem compileBody_addIndex (block : BlockContext) (receiver subscript rhs : Lowering.Resolve.SourceExpr)
+    (program : Program) (target key value : Lowering.Expr) (targetReads keyReads valueReads : List Binding)
+    (targetRead : resolveTracked block.reads receiver = .ok (target, targetReads))
+    (keyRead : resolveTracked block.reads subscript = .ok (key, keyReads))
+    (rhsRead : resolveTracked block.reads rhs = .ok (value, valueReads)) :
+    compileBody block (.addIndex receiver subscript rhs) program =
+      .ok (⟨.addIndexExpr target key value, targetReads ++ keyReads ++ valueReads⟩, program) := by
+  simp [compileBody, resolveAddIndex, resolveSubscript, readExpr, rhsRead, targetRead, keyRead,
+    Except.mapError, bind, StateT.bind, Except.bind, lift_ok, pure, StateT.pure, Except.pure]
+
+open Functions Lowering.Resolve Lists.Iteration in
+/-- Module pattern assignment uses global slots and the existing RHS
+resolver in the collected module block. -/
+theorem elaborateCommand_patternAssignment (block : BlockContext) (target rhs : Lowering.Resolve.SourceExpr)
+    (program : Program) (layout : LoopTarget × List String) (value : Lowering.Expr) (reads : List Binding)
+    (checked : resolveTarget globalSlot .unsupportedAssignmentTarget target = .ok layout)
+    (operand : resolveTracked block.reads rhs = .ok (value, reads)) :
+    elaborateCommand block (.assignTarget target rhs) program =
+      .ok (.exec (.assignTargetExpr layout.1 value), program) := by
+  simp [elaborateCommand, checked, readExpr, operand, Except.mapError,
+    bind, StateT.bind, Except.bind, lift_ok, pure, StateT.pure, Except.pure]
+
 end Silmaril.Languages.Starlark.Modules.Resolve

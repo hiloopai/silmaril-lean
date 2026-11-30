@@ -91,14 +91,18 @@ private theorem destinations_map (g : CFG V K F) :
   | none => rfl
   | some b => exact congrArg some (slots_map f g b)
 
-private theorem compileBlock_map (g : CFG V K F) (b : Block V K F) :
-    compileBlock (g.mapOp f) (b.mapOp f) = (compileBlock g b).mapOp f := by
-  unfold compileBlock compileBlockWith
-  rw [slots_map, destinations_map, registers_map]
+private theorem compileBlockWith_map (dst : K → Option (List V)) (live regs : List V) (b : Block V K F) :
+    compileBlockWith dst live regs (b.mapOp f) = (compileBlockWith dst live regs b).mapOp f := by
   change Block.mk (b.param, 0) (.let2 _ _ _
     (unpackBody _ _ _ (versionBody (b.body.mapOp f) _ _ _ _))) = _
   rw [versionBody_map, unpackBody_map]
   rfl
+
+private theorem compileBlock_map (g : CFG V K F) (b : Block V K F) :
+    compileBlock (g.mapOp f) (b.mapOp f) = (compileBlock g b).mapOp f := by
+  unfold compileBlock
+  rw [slots_map, destinations_map, registers_map]
+  exact compileBlockWith_map f _ _ _ b
 
 theorem compile_mapOp (g : CFG V K F) : compile (g.mapOp f) = (compile g).mapOp f := by
   unfold compile
@@ -108,5 +112,19 @@ theorem compile_mapOp (g : CFG V K F) : compile (g.mapOp f) = (compile g).mapOp 
   simp only [CFG.mapOp, List.map_map, Function.comp_def]
   change CFG.mk _ (g.blocks.map (fun x => (x.1, compileBlock (g.mapOp f) (x.2.mapOp f)))) = _
   simp only [compileBlock_map]
+
+theorem compilePacketLocal_mapOp (g : CFG V K F) :
+    compilePacketLocal (g.mapOp f) = (compilePacketLocal g).mapOp f := by
+  have labels : destinationsWith (g.mapOp f) (fun _ => []) = destinationsWith g (fun _ => []) := by
+    funext k
+    simp only [destinationsWith, CFG.mapOp, lookup_map, Option.map_map]
+    rfl
+  unfold compilePacketLocal
+  rw [labels]
+  change CFG.mk (versionBody (g.entry.mapOp f) _ _ _ _) _ = _
+  rw [versionBody_map]
+  simp only [CFG.mapOp, List.map_map, Function.comp_def]
+  change CFG.mk _ (g.blocks.map fun x => (x.1, compileBlockWith _ [] [] (x.2.mapOp f))) = _
+  simp only [compileBlockWith_map]
 
 end Silmaril.Proofs.SSA.LambdaRTL.CFG.CyclicVersion

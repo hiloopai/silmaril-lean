@@ -7,6 +7,12 @@ import Silmaril.Proofs.Semantics.Rust.TreeBorrows.PLDI25.Sequential
 public section
 namespace Silmaril.Semantics.Rust.TreeBorrows.PLDI25
 
+/-- Distinct binders exchange substitutions of closed results (`subst_val_twice_exchange`). -/
+theorem Expr.subst_commutes {V P : Type} (x y : String) (a b : Result V P)
+    (distinct : x ≠ y) (e : Expr V P) :
+    (e.subst x a).subst y b = (e.subst y b).subst x a :=
+  Proofs.Semantics.Rust.TreeBorrows.PLDI25.subst_commutes x y a b distinct e
+
 /-- Exact four-step inversion and construction for the addressed prefix.
 Successful traces reach the twice-substituted continuation and the two-copy
 state. A fault at either copy prevents a four-step trace. -/

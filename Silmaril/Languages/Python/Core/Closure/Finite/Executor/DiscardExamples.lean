@@ -48,7 +48,7 @@ private theorem discardRun :
     (semantic returning.project).Execution receiving.project [none, none, some (.complete success)] finished
       [receiving.project, resumed.project, delivering, finished] :=
   .stepL (.receiveDiscard rfl)
-    (.stepL (.ret (.read observedCell)) (.stepL (.complete _ _) (.refl _)))
+    (.stepL (.ret (.read residual.project observedCell)) (.stepL (.complete _ _) (.refl _)))
 
 example : ∃ final states, (presented returning).Execution receiving [none, none, some (.complete success)]
       final states ∧ states.map State.project = [receiving.project, resumed.project, delivering, finished] ∧

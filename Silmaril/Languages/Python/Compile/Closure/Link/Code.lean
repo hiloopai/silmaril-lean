@@ -15,6 +15,8 @@ inductive Code (layout : Layout) where
   | assertCellVars (receiver : Body.Expr layout) (needle : List UInt32) (next : Code layout)
   | assertCodeNames (receiver : Body.Expr layout) (needle : List UInt32) (next : Code layout)
   | discardCall (callee : Body.Expr layout) (arguments : List (Body.Expr layout)) (next : Code layout)
+  | defineClass {layout} (destination : Core.Closure.Slot layout)
+      (plan : Core.Closure.Class.Plan layout (Body.Expr layout)) (next : Code layout) : Code layout
   | tryExcept (plan : Body.TryPlan layout) (next : Code layout)
   | assign (destination : Slot layout) (value : Body.Expr layout) (next : Code layout)
   | closure (destination : Slot layout) (path : BlockPath) (ref : CodeRef)
@@ -26,7 +28,7 @@ def Code.references {layout : Layout} : Code layout → List (BlockPath × CodeR
   | .ret _ => []
   | .assign _ _ next | .assert _ next | .assertFreeVars _ _ _ next
   | .assertCellVars _ _ next | .assertCodeNames _ _ next | .discardCall _ _ next
-  | .tryExcept _ next => next.references
+  | .tryExcept _ next | .defineClass _ _ next => next.references
   | .closure _ path ref _ next => (path, ref) :: next.references
   | .returnClosure path ref _ _ => [(path, ref)]
 

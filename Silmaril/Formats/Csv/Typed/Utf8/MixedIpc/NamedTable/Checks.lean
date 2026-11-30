@@ -8,4 +8,5 @@ open Silmaril.Formats.Csv.Typed.Utf8.MixedIpc.NamedTable
 #print axioms importCsv_ok_iff
 #print axioms exportCsv_ok_iff
 #print axioms import_exportCsv
+#print axioms export_toIpc_readback
 #print axioms ipc_roundtrip

@@ -142,13 +142,13 @@ theorem emitted_table {limits : Arrow.MixedFlat.Limits} {table : Rows.Table} {ba
   have materialized := Rows.toTable_columns table.schema [AlignedColumns.ofRows table.rows]
   simpa [Rows.readRows, exactEvents, fields, AlignedColumns.toRows_ofRows] using materialized
 
-theorem convert_readback {csv : Csv.Typed.Utf8.MixedIpc.Limits} {ipc : Arrow.MixedFlat.Limits}
+theorem convert_readback {dialect : Csv.Utf8.Dialect} {csv : Csv.Typed.Utf8.MixedIpc.Limits} {ipc : Arrow.MixedFlat.Limits}
     {schema : Rows.Schema} {input : Csv.Bytes} {wire : KBytes}
-    (converted : convert csv ipc schema input = .ok wire) :
-    ∃ table, Csv.Typed.Utf8.MixedIpc.decode csv schema input = .ok table ∧ table.schema = schema ∧
+    (converted : convert csv ipc schema input dialect = .ok wire) :
+    ∃ table, Csv.Typed.Utf8.MixedIpc.decode csv schema input dialect = .ok table ∧ table.schema = schema ∧
       readEvents ipc wire = some ⟨fields schema, [Rows.observeColumns (AlignedColumns.ofRows table.rows)]⟩ ∧
       Rows.readRows ipc wire = some table := by
-  cases read : Csv.Typed.Utf8.MixedIpc.decode csv schema input with
+  cases read : Csv.Typed.Utf8.MixedIpc.decode csv schema input dialect with
   | error cause => simp [convert, read, Except.mapError, Bind.bind, Except.bind] at converted
   | ok table =>
     cases prepared : prepare table with
@@ -165,10 +165,10 @@ theorem convert_readback {csv : Csv.Typed.Utf8.MixedIpc.Limits} {ipc : Arrow.Mix
         obtain ⟨events, rows⟩ := emitted_table prepared emitted
         exact ⟨table, rfl, exactSchema, by simpa [exactSchema] using events, rows⟩
 
-theorem encoded_readback {csv : Csv.Typed.Utf8.MixedIpc.Limits} {ipc : Arrow.MixedFlat.Limits}
+theorem encoded_readback {dialect : Csv.Utf8.Dialect} {csv : Csv.Typed.Utf8.MixedIpc.Limits} {ipc : Arrow.MixedFlat.Limits}
     {table : Rows.Table} {input : Csv.Bytes} {wire : KBytes}
-    (encoded : Csv.Typed.Utf8.MixedIpc.encode csv table = .ok input)
-    (converted : convert csv ipc table.schema input = .ok wire) :
+    (encoded : Csv.Typed.Utf8.MixedIpc.encode csv table dialect = .ok input)
+    (converted : convert csv ipc table.schema input dialect = .ok wire) :
     Rows.readRows ipc wire = some table := by
   obtain ⟨readTable, read, _, _, rows⟩ := convert_readback converted
   rw [Except.ok.inj (read.symm.trans (Csv.Typed.Utf8.MixedIpc.decode_encode encoded))] at rows

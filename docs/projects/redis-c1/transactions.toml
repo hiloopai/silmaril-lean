@@ -1,0 +1,119 @@
+schema = 1
+area = "dispatch_transactions"
+reference = "reference.json"
+inventory = "inventory.json"
+status = "model-checked"
+implementation_refinement = "open"
+
+[profile]
+mode = "standalone"
+role = "primary"
+database_count = 1
+input = "Decoded requests from fixed clients, supplied in dispatch order. Arity rejections are command-table failures. Unknown-command rejections represent names Redis does not recognize."
+observation = ["logical string/list store", "per-client queue and dirty flag", "abstract replies in dispatch order"]
+assumptions = ["all admitted requests are authorized", "no external interference or resource rejection"]
+out_of_scope = [
+  "WATCH/UNWATCH, touched-key invalidation, and null EXEC aborts",
+  "SELECT, connection lifetime, RESET/QUIT, pipelining and RESP framing, exact wire replies and error text",
+  "AUTH and ACL checks or changes, including EXEC-time permission rechecks",
+  "expiry, eviction, memory and other resource limits, loading, pause and busy gates",
+  "other commands, SET options and handler syntax errors, counted LPOP, and other value types",
+  "blocking, scripting, module hooks, notifications, persistence, replication and cluster",
+]
+
+[model]
+defs = "Silmaril.Servers.Redis.Transaction.Defs"
+checks = "Silmaril.Servers.Redis.Transaction.Checks"
+theorems = [
+  "exec_atomic_iff", "dispatch_other_client", "dispatch_agrees", "run_agrees_blocks",
+  "run_blockAtomic", "run_agrees_sequential", "run_error_continues",
+]
+
+[rule.dispatch]
+server = ["src/server.c", "src/multi.c"]
+server_symbols = ["processCommand", "queueMultiCommand"]
+docs = ["content/develop/using-commands/transactions.md"]
+behavior = "Outside MULTI, dispatch to the core handler immediately. In clean MULTI, append the command and reply QUEUED. In dirty MULTI, still reply QUEUED without appending. MULTI, EXEC and DISCARD dispatch immediately."
+
+[rule.rejection]
+server = ["src/server.c", "src/multi.c"]
+server_symbols = ["commandCheckExistence", "commandCheckArity", "rejectCommandSds", "flagTransaction", "execCommandAbort"]
+docs = ["content/develop/using-commands/transactions.md"]
+tests = ["tests/unit/multi.tcl"]
+test_names = ["EXEC fails if there are errors while queueing commands #1", "If EXEC aborts, the client MULTI state is cleared"]
+behavior = "Unknown names and command-table arity failures reply immediately and dirty an open queue. A known EXEC with wrong arity instead aborts immediately with EXECABORT and clears client transaction state, even when idle."
+
+[form.multi]
+argv = "MULTI"
+arity = 1
+server = ["src/commands/multi.json", "src/multi.c"]
+server_symbols = ["multiCommand"]
+docs = ["content/commands/multi.md"]
+tests = ["tests/unit/multi.tcl"]
+test_names = ["MULTI / EXEC basics", "Nested MULTI are not allowed"]
+behavior = "Enter clean MULTI with an empty queue and reply OK. Nested MULTI returns an error and preserves the existing queue and dirty flag."
+
+[form.exec]
+argv = "EXEC"
+arity = 1
+server = ["src/commands/exec.json", "src/multi.c"]
+server_symbols = ["execCommand", "discardTransaction"]
+docs = ["content/commands/exec.md", "content/develop/using-commands/transactions.md"]
+tests = ["tests/unit/multi.tcl"]
+test_names = ["MULTI / EXEC basics", "EXEC fails if there are errors while queueing commands #1", "If EXEC aborts, the client MULTI state is cleared"]
+behavior = "Idle EXEC returns an error. Dirty EXEC returns EXECABORT and clears the queue. Clean EXEC runs the whole FIFO queue against the current store, returns every positional reply or error, and clears the queue. An empty queue gives an empty array. Handler errors do not stop the fold or roll back writes."
+
+[form.discard]
+argv = "DISCARD"
+arity = 1
+server = ["src/commands/discard.json", "src/multi.c"]
+server_symbols = ["discardCommand", "discardTransaction"]
+docs = ["content/commands/discard.md"]
+tests = ["tests/unit/multi.tcl"]
+test_names = ["DISCARD"]
+behavior = "Idle DISCARD returns an error. With MULTI open, drop the queue, clear the dirty flag and reply OK without touching the store."
+
+[form.get]
+argv = "GET key"
+arity = 2
+server = ["src/commands/get.json", "src/t_string.c"]
+server_symbols = ["getCommand", "getGenericCommand"]
+docs = ["content/commands/get.md"]
+rule = "dispatch"
+behavior = "Return the string or null for a missing key, or WRONGTYPE for a list."
+
+[form.set]
+argv = "SET key value"
+arity = -3
+server = ["src/commands/set.json", "src/t_string.c"]
+server_symbols = ["setCommand", "setGenericCommand"]
+docs = ["content/commands/set.md"]
+rule = "dispatch"
+behavior = "Replace the value with a string and return OK. This form has no options."
+
+[form.del]
+argv = "DEL key [key ...]"
+arity = -2
+server = ["src/commands/del.json", "src/db.c"]
+server_symbols = ["delCommand", "delGenericCommand"]
+docs = ["content/commands/del.md"]
+rule = "dispatch"
+behavior = "Delete present keys and return the deletion count, counting repeated keys at most once."
+
+[form.lpush]
+argv = "LPUSH key element [element ...]"
+arity = -3
+server = ["src/commands/lpush.json", "src/t_list.c"]
+server_symbols = ["lpushCommand", "pushGenericCommand"]
+docs = ["content/commands/lpush.md"]
+rule = "dispatch"
+behavior = "Push each element on the left in argument order and return the new length, or WRONGTYPE for a string."
+
+[form.lpop]
+argv = "LPOP key"
+arity = -2
+server = ["src/commands/lpop.json", "src/t_list.c"]
+server_symbols = ["lpopCommand", "popGenericCommand"]
+docs = ["content/commands/lpop.md"]
+rule = "dispatch"
+behavior = "Pop the leftmost element and remove the key on the final pop. Return null for a missing key or WRONGTYPE for a string. This form omits the optional count."

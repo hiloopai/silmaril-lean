@@ -82,6 +82,10 @@ def subst {n m : ℕ} (σ : Fin n → Term m) : Formula n → Formula m
 
 abbrev shift (φ : Formula n) : Formula (n + 1) := φ.rename Fin.succ
 
+/-- Strict order in the equality-only signature, expanded as `∃ z, S(s)+z=t`. -/
+def strictOrder (s t : Term n) : Formula n :=
+  .ex (.equal (.add (.succ s.shift) (.var 0)) t.shift)
+
 /-- Substitute a term for the newest variable, retaining all parameters. -/
 abbrev inst (φ : Formula (n + 1)) (t : Term n) : Formula n :=
   φ.subst (Fin.cases t Term.var)

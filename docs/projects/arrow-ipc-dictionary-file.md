@@ -1,0 +1,74 @@
+# Indexed Arrow IPC dictionary files
+
+`Silmaril.Formats.Arrow.Dictionary.File.readIndex` admits modern,
+uncompressed, little-endian V5 IPC files declaring one Utf8 dictionary field
+with signed Int32 indices. It requires an embedded Schema matching the
+footer, exactly one full DictionaryBatch for the declared ID, and modern
+EOS immediately before the footer. The opt-in `File.Delta.readIndex` adds
+same-ID delta appends. Both profiles require a base and reject replacement.
+Multiple dictionaries and schema-only files without a base are outside
+these profiles.
+[Reader](../../Silmaril/Formats/Arrow/Dictionary/File/Defs.lean) ·
+[Delta reader](../../Silmaril/Formats/Arrow/Dictionary/File/Delta/Defs.lean) ·
+[Arrow file rules](https://github.com/apache/arrow/blob/9e5d6978e9acf372cc989aaaf94e863fe8582c90/docs/source/format/Columnar.rst#ipc-file-format) ·
+[Footer IDL](https://github.com/apache/arrow/blob/9e5d6978e9acf372cc989aaaf94e863fe8582c90/format/File.fbs)
+
+The reader checks the signed footer length, both Block vectors and their
+descriptor widths, and a contiguous aligned layout from the embedded
+Schema to EOS. Record descriptors are in physical order. The dictionary
+may occupy any block position. Before decoding a body, both readers check
+every descriptor against its original continuation prefix, padded metadata
+length and Message body length. A record slot must contain a RecordBatch.
+The first dictionary slot must contain the full batch for the matching signed ID.
+With deltas enabled, later dictionary slots must contain deltas for that ID.
+The physical layout check uses offsets. The reader applies dictionary updates
+in the order of the footer's dictionary vector and uses the final dictionary
+for every record ordinal, including records physically before a delta.
+[Metadata decoder](../../Silmaril/Formats/Arrow/Metadata/Defs.lean)
+
+The wire cap and the dictionary stream's byte-tree limits apply before
+decoding metadata. Opening also checks the per-message metadata and row
+limits, footer record count, and aggregate declared record rows in footer
+order. The dictionary entry and body caps apply before the dictionary
+column is decoded. The delta reader also bounds the delta descriptor count and
+debits the base and every delta in footer order before any dictionary body
+decode. It charges the padded body length against `dictionaryBytes`, the
+declared row count against `file.entries`, and the dictionary size after each
+update against `dictionaryWork`. The per-message body cap and physical column
+checks apply when each indexed record is read. The loaded array is reused for
+every batch.
+
+`Index.readBatchAt` returns nullable signed indices and their expanded
+nullable strings. An absent ordinal returns `.ok none`. A malformed
+selected body or index reports its absolute frame offset. Invalid signed
+indices also report the zero-based row in that batch. `Index.observe`
+reads in footer order and retains the prefix before the first failure.
+The prefix length gives the failed record ordinal, including empty
+records. Independently selecting that ordinal reproduces the error.
+Deltas use the same indexed observation and report dictionary opening failures
+with the zero-based ordinal in the dictionary vector and the frame offset.
+The delta lookup theorem expands the original nullable Int32 column against
+the concatenation of the original base and deltas in footer order.
+[Index laws](../../Silmaril/Formats/Arrow/Dictionary/File/Thms.lean) ·
+[Delta laws](../../Silmaril/Formats/Arrow/Dictionary/File/Delta/Thms.lean) ·
+[Delta axiom audit](../../Silmaril/Formats/Arrow/Dictionary/File/Delta/Axioms.lean)
+
+PyArrow 26.0.1 produces and independently reads the pinned files by
+record ordinal, checking the schema, signed indices and expanded values.
+The base file includes null indices, a null dictionary entry, an empty
+string, multibyte Utf8, and an empty record batch. The fixtures also cover an
+empty dictionary, one delta, and two deltas interleaved with records. Native
+controls include reordered delta descriptors, an early record that uses the
+last delta, invalid updates and frame extents, and cumulative budget failures
+with a malformed base body.
+[Fixture hashes](../../tests/formats/arrow-ipc/file-fixtures.json) ·
+[Wheel pins](../../tests/formats/arrow-ipc/requirements.txt) ·
+[Native tests](../../Silmaril/Formats/Arrow/Dictionary/File/Tests.lean)
+
+```sh
+make check CHECK_TARGETS='+Silmaril.Formats.Arrow.Dictionary.File.Axioms +Silmaril.Formats.Arrow.Dictionary.File.Delta.Axioms arrow_ipc_metadata_tests'
+lake env leanchecker --fresh Silmaril.Formats.Arrow.Dictionary.File.Delta.Thms
+python3.14 -m venv /tmp/arrow-ipc-venv
+/tmp/arrow-ipc-venv/bin/pip install --require-hashes -r tests/formats/arrow-ipc/requirements.txt
+/tmp/arrow-ipc-venv/bin/python -I tests/formats/arrow-ipc/file_fixture.py --regenerate
+```

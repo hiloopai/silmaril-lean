@@ -1,0 +1,627 @@
+schema = 1
+area = "replication"
+profile = "static-primary-follower-prefix-recovery"
+status = "experimental-lean-model"
+evidence = "Lean model theorems, kernel-checked examples, and pinned upstream reference anchors"
+implementation_refinement = "open"
+reference = "reference.json"
+release = "8.12.0"
+server_commit = "215f2e33da9dfb2e0783cdd3a7acd29f8f6e9dd2"
+documentation_commit = "6a3fc1a8cfd79f58a63859f1823da66946b8b74f"
+lean_namespace = "Silmaril.Servers.Redis.Replication.Recovery"
+lean_definitions = "Silmaril.Servers.Redis.Replication.Recovery.Defs"
+lean_theorems = "Silmaril.Servers.Redis.Replication.Recovery.Thms"
+lean_checks = "Silmaril.Proofs.Servers.Redis.Replication.Recovery.Checks"
+
+[base]
+pull_request = "https://github.com/hiloopai/silmaril-lean/pull/6011"
+commit = "affcbe22e4ac718ef1af3ef821ed9c3255625b2d"
+coverage = "replication-ack-coverage.toml"
+
+[profile_inputs]
+lineage = "One primary and one online read-only follower in the ACK profile."
+initial = "The same durable typed store at both nodes, with zero stable effects after the base."
+unit = "Logical effect counts, with zero-based positions within the effect list."
+live = "Lift ACK events including completed calls, delivery, ACK send, and ACK receipt. WAIT is an Ack.WaitReply observation at an eligible ACK cut."
+fsync = "At a fixed persistence-enabled node, supply a successful flush through fsync. Set that node's cut between its previous stable count and its applied count, inclusive."
+restart = "Both nodes crash and restart at the same cut. Observe the chosen node by replaying exactly its surviving stable prefix on the common base."
+selection = "Alternatively select the currently live follower and observe its applied prefix and volatile store."
+terminal = "The cut yields a store and effect list. A subsequent lineage and its ACK state are outside the profile."
+
+[[checked]]
+id = "ack_projection"
+theorems = ["trace_projects", "admissible_projects", "lift_trace"]
+source_anchors = ["ack-send", "ack-receive", "wait-applied-test"]
+
+[[checked]]
+id = "stable_cuts"
+theorems = ["stable_bounds", "trace_stable_growth", "live_trace_preserves_stable"]
+source_anchors = ["aof-fsync", "aof-background-fsync", "wait-vs-waitaof-test"]
+
+[[checked]]
+id = "restart_replay"
+theorems = ["restart_replays", "recovered_effect_iff"]
+examples = ["positive_wait_then_restart_miss", "fsync_covers_only_selected_node", "recovered_effect_can_be_overwritten"]
+source_anchors = ["wait-durability-docs", "aof-recovery-docs", "startup-load"]
+
+[[checked]]
+id = "live_follower_selection"
+theorems = ["selected_follower_replays"]
+examples = ["select_lagging_follower_loses_replied_set"]
+source_anchors = ["replication-docs", "role-change"]
+
+[[obligation]]
+id = "successful_fsync"
+status = "open"
+scope = "Relate a successful per-node persistence step to completed writes and synchronous or background fsync for that node's actual AOF stream. Include appendfsync policies, fsync errors, and suppression during rewrite."
+source_anchors = ["aof-write", "aof-fsync", "aof-background-fsync", "aof-fsync-config"]
+
+[[obligation]]
+id = "storage_survival"
+status = "open"
+scope = "Justify the model's surviving common base and exact stable prefix per node against a specified failure class and filesystem/device behavior. Distinguish process termination from loss of OS caches or power and account for retained unfsynced data and metadata durability."
+source_anchors = ["aof-write", "rdb-publication", "aof-recovery-docs"]
+
+[[obligation]]
+id = "rdb_snapshot"
+status = "open"
+scope = "Choose the snapshot point for SAVE or BGSAVE, establish what is captured, justify temporary-file fsync/rename and directory durability, and relate the loaded snapshot to logical effects and replication metadata."
+source_anchors = ["rdb-fsync", "rdb-publication", "rdb-docs", "psync-rdb-restart-test"]
+
+[[obligation]]
+id = "aof_write"
+status = "open"
+scope = "Relate logical effects to buffered AOF commands and file writes. Account for short writes, truncating partial writes, and write failure handling."
+source_anchors = ["aof-write", "disk-error-admission"]
+
+[[obligation]]
+id = "aof_rewrite"
+status = "open"
+scope = "Show that the rewritten base and incremental files encode the same dataset through manifest publication, cleanup, and rewrite failure."
+source_anchors = ["aof-rewrite-manifest", "aof-rewrite-test"]
+
+[[obligation]]
+id = "aof_truncation"
+status = "open"
+scope = "Justify valid-prefix loading for incomplete or corrupt tails, including MULTI boundaries, truncation policy, and nonterminal corruption."
+source_anchors = ["aof-truncated-tail", "aof-truncation-test"]
+
+[[obligation]]
+id = "aof_startup"
+status = "open"
+scope = "Account for preload overrides, AOF/RDB selection and startup errors, including missing manifest parts."
+source_anchors = ["startup-preload", "startup-load", "aof-missing-part-test"]
+
+[[obligation]]
+id = "fack_transport"
+status = "open"
+scope = "Relate a replica's fsynced byte offset to a separately sent FACK and the primary's received repl_aof_off. Account for sampling, delivery, online status, and lineage changes."
+source_anchors = ["fsync-offset-publication", "ack-send", "ack-receive", "waitaof-count"]
+
+[[obligation]]
+id = "waitaof_scheduling"
+status = "open"
+scope = "Model local fsynced offset and primary-observed replica FACK counts at the captured client offset, immediate and blocked reply paths, timeout, and acknowledgement-triggered unblock."
+source_anchors = ["waitaof-count", "waitaof-command", "waitaof-unblock", "fsync-offset-publication", "waitaof-timeout", "waitaof-fsync-test", "wait-vs-waitaof-test"]
+
+[[obligation]]
+id = "psync_ids_and_secondary_offset"
+status = "open"
+scope = "Relate byte offsets and current or secondary replication IDs to lineage. Bound acceptance of the inherited ID by second_replid_offset and account for persisted replication metadata and restart."
+source_anchors = ["psync-id", "shift-id", "psync-rdb-restart-test", "replication-id-docs", "secondary-id-docs"]
+
+[[obligation]]
+id = "psync_backlog_range"
+status = "open"
+scope = "Check the requested next-byte offset against retained backlog range and handle expiry, missed windows, and backlog replay on partial resynchronization."
+source_anchors = ["psync-backlog", "psync-backlog-test", "replication-id-docs"]
+
+[[obligation]]
+id = "full_resync_snapshot_and_stream"
+status = "open"
+scope = "When partial sync is unavailable, model FULLRESYNC, disk or socket RDB transfer/loading, buffered stream application after the snapshot, and separate RDB channel ordering."
+source_anchors = ["fullresync-fallback", "fullresync-bgsave", "fullresync-stream-buffer", "rdb-channel-apply", "replication-id-docs"]
+
+[[obligation]]
+id = "stale_and_loading_policies"
+status = "open"
+scope = "Model read availability for disconnected or syncing replicas under replica-serve-stale-data, normal LOADING and async loading, including diskless loading policies."
+source_anchors = ["stale-loading-guards", "loading-test", "replication-docs"]
+
+[[obligation]]
+id = "topology_and_role_change"
+status = "open"
+scope = "Establish demotion, promotion, link/disconnect and reconnect behavior, reconciliation and multiple or chained replicas. Define subsequent lineages and which replication metadata remains valid."
+source_anchors = ["replication-docs", "role-change", "role-demotion", "shift-id", "replication-id-docs"]
+
+[[obligation]]
+id = "coordinated_failover_catch_up"
+status = "open"
+scope = "Model standalone FAILOVER write pausing, target selection with processed ACK catch-up, demotion, and PSYNC FAILOVER handoff. The live-selection example is an externally chosen cut."
+source_anchors = ["failover-write-pause", "failover-catch-up", "failover-docs", "failover-coordinated-test"]
+
+[[obligation]]
+id = "coordinated_failover_force_timeout"
+status = "open"
+scope = "Distinguish the TIMEOUT abort path from FORCE proceeding with a specified lagging replica. Include handoff rejection and abort."
+source_anchors = ["failover-timeout", "failover-docs", "failover-force-test", "failover-timeout-test"]
+
+[[obligation]]
+id = "sentinel_failover"
+status = "open"
+scope = "Model SDOWN/ODOWN, quorum and majority authorization, election and configuration epochs, replica eligibility and priority/offset/run-ID ordering, and partition and rapid primary reboot scenarios."
+source_anchors = ["sentinel-select", "sentinel-selection-docs", "sentinel-quorum-epochs-docs", "sentinel-down-test", "sentinel-reboot-test"]
+
+[[obligation]]
+id = "cluster_failover"
+status = "open"
+scope = "Model failure detection and replica ranking, voting and configuration epochs, slot ownership and asymmetric partitions. Distinguish automatic failover, coordinated manual failover, FORCE, and TAKEOVER."
+source_anchors = ["cluster-election", "cluster-election-docs", "cluster-partition-docs", "cluster-manual-docs", "cluster-crash-test", "cluster-manual-test"]
+
+[[obligation]]
+id = "data_loss_controls"
+status = "open"
+scope = "Relate min-replicas-to-write and min-replicas-max-lag to write admission, stop-writes-on-bgsave-error to snapshot failures, and restart policy to the risk of an empty unpersisted primary replacing live replicas' state."
+source_anchors = ["minimum-replicas", "write-admission", "disk-error-admission", "rdb-write-stop-config", "replication-restart-docs", "replication-admission-docs"]
+
+[[anchor]]
+id = "ack-send"
+repository = "server"
+path = "src/replication.c"
+symbol = "replicationSendAck"
+lines = [4678, 4692]
+
+[[anchor]]
+id = "ack-receive"
+repository = "server"
+path = "src/replication.c"
+symbol = "replconfCommand"
+lines = [1558, 1575]
+
+[[anchor]]
+id = "wait-applied-test"
+repository = "server"
+path = "tests/unit/wait.tcl"
+symbol = "WAIT should acknowledge 1 additional copy of the data"
+lines = [35, 42]
+
+[[anchor]]
+id = "wait-vs-waitaof-test"
+repository = "server"
+path = "tests/unit/wait.tcl"
+symbol = "WAIT and WAITAOF replica multiple clients unblock - reuse last result"
+lines = [479, 516]
+
+[[anchor]]
+id = "wait-durability-docs"
+repository = "documentation"
+path = "content/commands/wait.md"
+symbol = "Consistency and WAIT"
+lines = [86, 94]
+
+[[anchor]]
+id = "aof-write"
+repository = "server"
+path = "src/aof.c"
+symbol = "flushAppendOnlyFile"
+lines = [1499, 1597]
+
+[[anchor]]
+id = "aof-fsync"
+repository = "server"
+path = "src/aof.c"
+symbol = "flushAppendOnlyFile"
+lines = [1619, 1651]
+
+[[anchor]]
+id = "aof-background-fsync"
+repository = "server"
+path = "src/bio.c"
+symbol = "bioProcessBackgroundJobs"
+lines = [316, 334]
+
+[[anchor]]
+id = "aof-fsync-config"
+repository = "server"
+path = "redis.conf"
+symbol = "appendfsync and no-appendfsync-on-rewrite"
+lines = [1593, 1633]
+
+[[anchor]]
+id = "aof-recovery-docs"
+repository = "documentation"
+path = "content/operate/oss_and_stack/management/persistence.md"
+symbol = "AOF durability and truncated files"
+lines = [153, 176]
+
+[[anchor]]
+id = "rdb-fsync"
+repository = "server"
+path = "src/rdb.c"
+symbol = "rdbSaveInternal"
+lines = [2262, 2289]
+
+[[anchor]]
+id = "rdb-publication"
+repository = "server"
+path = "src/rdb.c"
+symbol = "rdbSave"
+lines = [2309, 2349]
+
+[[anchor]]
+id = "rdb-docs"
+repository = "documentation"
+path = "content/operate/oss_and_stack/management/persistence.md"
+symbol = "RDB advantages and disadvantages"
+lines = [27, 38]
+
+[[anchor]]
+id = "aof-rewrite-manifest"
+repository = "server"
+path = "src/aof.c"
+symbol = "backgroundRewriteDoneHandler"
+lines = [4030, 4100]
+
+[[anchor]]
+id = "aof-rewrite-test"
+repository = "server"
+path = "tests/integration/aof-multi-part.tcl"
+symbol = "AOF multiple rewrite failures will open multiple INCR AOFs"
+lines = [830, 882]
+
+[[anchor]]
+id = "aof-truncated-tail"
+repository = "server"
+path = "src/aof.c"
+symbol = "loadSingleAppendOnlyFile"
+lines = [2073, 2128]
+
+[[anchor]]
+id = "aof-truncation-test"
+repository = "server"
+path = "tests/integration/aof.tcl"
+symbol = "Unexpected EOF with aof-load-truncated enabled"
+lines = [40, 81]
+
+[[anchor]]
+id = "startup-preload"
+repository = "server"
+path = "src/server.c"
+symbol = "loadDataFromDisk"
+lines = [8111, 8158]
+
+[[anchor]]
+id = "startup-load"
+repository = "server"
+path = "src/server.c"
+symbol = "loadDataFromDisk"
+lines = [8160, 8185]
+
+[[anchor]]
+id = "aof-missing-part-test"
+repository = "server"
+path = "tests/integration/aof-multi-part.tcl"
+symbol = "Multi Part AOF can't load data when some file missing"
+lines = [26, 49]
+
+[[anchor]]
+id = "waitaof-count"
+repository = "server"
+path = "src/replication.c"
+symbol = "replicationCountAOFAcksByOffset"
+lines = [4945, 4960]
+
+[[anchor]]
+id = "waitaof-command"
+repository = "server"
+path = "src/replication.c"
+symbol = "waitaofCommand"
+lines = [4998, 5036]
+
+[[anchor]]
+id = "fsync-offset-publication"
+repository = "server"
+path = "src/server.c"
+symbol = "beforeSleep"
+lines = [2096, 2117]
+
+[[anchor]]
+id = "waitaof-unblock"
+repository = "server"
+path = "src/replication.c"
+symbol = "processClientsWaitingReplicas"
+lines = [5065, 5115]
+
+[[anchor]]
+id = "waitaof-timeout"
+repository = "server"
+path = "src/blocked.c"
+symbol = "replyToBlockedClientTimedOut"
+lines = [254, 264]
+
+[[anchor]]
+id = "waitaof-fsync-test"
+repository = "server"
+path = "tests/unit/wait.tcl"
+symbol = "WAITAOF replica copy before fsync / everysec"
+lines = [225, 237]
+
+[[anchor]]
+id = "psync-id"
+repository = "server"
+path = "src/replication.c"
+symbol = "masterTryPartialResynchronization"
+lines = [1028, 1064]
+
+[[anchor]]
+id = "shift-id"
+repository = "server"
+path = "src/replication.c"
+symbol = "shiftReplicationId"
+lines = [2163, 2174]
+
+[[anchor]]
+id = "psync-rdb-restart-test"
+repository = "server"
+path = "tests/integration/psync2-master-restart.tcl"
+symbol = "PSYNC2 partial resync after restart using RDB aux fields"
+lines = [75, 112]
+
+[[anchor]]
+id = "replication-id-docs"
+repository = "documentation"
+path = "content/operate/oss_and_stack/management/replication.md"
+symbol = "How Redis replication works"
+lines = [72, 101]
+
+[[anchor]]
+id = "secondary-id-docs"
+repository = "documentation"
+path = "content/operate/oss_and_stack/management/replication.md"
+symbol = "Replication ID after promotion"
+lines = [126, 138]
+
+[[anchor]]
+id = "psync-backlog"
+repository = "server"
+path = "src/replication.c"
+symbol = "masterTryPartialResynchronization"
+lines = [1066, 1083]
+
+[[anchor]]
+id = "psync-backlog-test"
+repository = "server"
+path = "tests/integration/replication-psync.tcl"
+symbol = "PSYNC with retained, insufficient, and expired backlog"
+lines = [148, 162]
+
+[[anchor]]
+id = "fullresync-fallback"
+repository = "server"
+path = "src/replication.c"
+symbol = "syncCommand"
+lines = [1295, 1322]
+
+[[anchor]]
+id = "fullresync-bgsave"
+repository = "server"
+path = "src/replication.c"
+symbol = "startBgsaveForReplication"
+lines = [1145, 1173]
+
+[[anchor]]
+id = "fullresync-stream-buffer"
+repository = "server"
+path = "src/replication.c"
+symbol = "syncCommand"
+lines = [1385, 1412]
+
+[[anchor]]
+id = "rdb-channel-apply"
+repository = "server"
+path = "src/replication.c"
+symbol = "rdbChannelStreamReplDataToDb"
+lines = [4421, 4455]
+
+[[anchor]]
+id = "stale-loading-guards"
+repository = "server"
+path = "src/server.c"
+symbol = "processCommand"
+lines = [5063, 5086]
+
+[[anchor]]
+id = "loading-test"
+repository = "server"
+path = "tests/integration/replication.tcl"
+symbol = "Replica should reply LOADING while flushing a large db"
+lines = [1612, 1662]
+
+[[anchor]]
+id = "replication-docs"
+repository = "documentation"
+path = "content/operate/oss_and_stack/management/replication.md"
+symbol = "Replication, topology and availability"
+lines = [17, 51]
+
+[[anchor]]
+id = "role-change"
+repository = "server"
+path = "src/replication.c"
+symbol = "replicationUnsetMaster"
+lines = [3705, 3739]
+
+[[anchor]]
+id = "role-demotion"
+repository = "server"
+path = "src/replication.c"
+symbol = "replicationSetMaster"
+lines = [3652, 3696]
+
+[[anchor]]
+id = "failover-write-pause"
+repository = "server"
+path = "src/replication.c"
+symbol = "failoverCommand"
+lines = [5570, 5596]
+
+[[anchor]]
+id = "failover-catch-up"
+repository = "server"
+path = "src/replication.c"
+symbol = "updateFailoverStatus"
+lines = [5627, 5665]
+
+[[anchor]]
+id = "failover-timeout"
+repository = "server"
+path = "src/replication.c"
+symbol = "updateFailoverStatus"
+lines = [5605, 5625]
+
+[[anchor]]
+id = "failover-docs"
+repository = "documentation"
+path = "content/commands/failover.md"
+symbol = "Coordinated failover and optional arguments"
+lines = [67, 100]
+
+[[anchor]]
+id = "failover-coordinated-test"
+repository = "server"
+path = "tests/integration/failover.tcl"
+symbol = "failover command to specific replica works"
+lines = [69, 91]
+
+[[anchor]]
+id = "failover-force-test"
+repository = "server"
+path = "tests/integration/failover.tcl"
+symbol = "failover to a replica with force works"
+lines = [143, 169]
+
+[[anchor]]
+id = "failover-timeout-test"
+repository = "server"
+path = "tests/integration/failover.tcl"
+symbol = "failover with timeout aborts if replica never catches up"
+lines = [196, 219]
+
+[[anchor]]
+id = "sentinel-select"
+repository = "server"
+path = "src/sentinel.c"
+symbol = "compareSlavesForPromotion and sentinelSelectSlave"
+lines = [5241, 5314]
+
+[[anchor]]
+id = "sentinel-quorum-epochs-docs"
+repository = "documentation"
+path = "content/operate/oss_and_stack/management/sentinel.md"
+symbol = "Quorum and configuration epochs"
+lines = [1076, 1110]
+
+[[anchor]]
+id = "sentinel-selection-docs"
+repository = "documentation"
+path = "content/operate/oss_and_stack/management/sentinel.md"
+symbol = "Replica eligibility and ranking"
+lines = [1035, 1053]
+
+[[anchor]]
+id = "sentinel-down-test"
+repository = "server"
+path = "tests/sentinel/tests/07-down-conditions.tcl"
+symbol = "SDOWN for non-responding and crashed instances"
+lines = [40, 66]
+
+[[anchor]]
+id = "sentinel-reboot-test"
+repository = "server"
+path = "tests/sentinel/tests/12-master-reboot.tcl"
+symbol = "Master reboot in very short time"
+lines = [38, 72]
+
+[[anchor]]
+id = "cluster-election"
+repository = "server"
+path = "src/cluster_legacy.c"
+symbol = "clusterHandleSlaveFailover"
+lines = [4663, 4693]
+
+[[anchor]]
+id = "cluster-election-docs"
+repository = "documentation"
+path = "content/operate/oss_and_stack/reference/cluster-spec.md"
+symbol = "Replica election and promotion"
+lines = [812, 860]
+
+[[anchor]]
+id = "cluster-partition-docs"
+repository = "documentation"
+path = "content/operate/oss_and_stack/reference/cluster-spec.md"
+symbol = "Write safety"
+lines = [77, 101]
+
+[[anchor]]
+id = "cluster-manual-docs"
+repository = "documentation"
+path = "content/commands/cluster-failover.md"
+symbol = "Coordinated failover, FORCE, and TAKEOVER"
+lines = [53, 109]
+
+[[anchor]]
+id = "cluster-crash-test"
+repository = "server"
+path = "tests/unit/cluster/failover.tcl"
+symbol = "Primary killed, promoted replacement, old primary rejoins"
+lines = [23, 55]
+
+[[anchor]]
+id = "cluster-manual-test"
+repository = "server"
+path = "tests/unit/cluster/manual-failover.tcl"
+symbol = "CLUSTER FAILOVER under write load"
+lines = [28, 80]
+
+[[anchor]]
+id = "minimum-replicas"
+repository = "server"
+path = "src/replication.c"
+symbol = "refreshGoodSlavesCount and checkGoodReplicasStatus"
+lines = [4867, 4892]
+
+[[anchor]]
+id = "write-admission"
+repository = "server"
+path = "src/server.c"
+symbol = "processCommand"
+lines = [5006, 5011]
+
+[[anchor]]
+id = "disk-error-admission"
+repository = "server"
+path = "src/server.c"
+symbol = "writeCommandsDeniedByDiskError"
+lines = [5553, 5572]
+
+[[anchor]]
+id = "rdb-write-stop-config"
+repository = "server"
+path = "redis.conf"
+symbol = "stop-writes-on-bgsave-error"
+lines = [543, 554]
+
+[[anchor]]
+id = "replication-restart-docs"
+repository = "documentation"
+path = "content/operate/oss_and_stack/management/replication.md"
+symbol = "Safety of replication with persistence disabled"
+lines = [53, 70]
+
+[[anchor]]
+id = "replication-admission-docs"
+repository = "documentation"
+path = "content/operate/oss_and_stack/management/replication.md"
+symbol = "Write admission and maximum lag"
+lines = [247, 260]

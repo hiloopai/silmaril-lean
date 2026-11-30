@@ -15,7 +15,7 @@ its resolved code reference and ordered captures.
 @[expose] public section
 namespace Silmaril.Languages.Python.Compile.Closure.Run
 
-open Core.Closure (CodeRef Heap Layout Value)
+open Core.Closure
 open Core.Closure.Dispatch (Entry)
 open Core.Closure.Executor (Operand NameRead PreparedArgument State Event)
 
@@ -38,6 +38,10 @@ inductive OperandTranslation {layout : Layout} : Body.Expr layout → Operand la
   | globalName (name : Source.Name) : OperandTranslation (.globalName name) (.readGlobal name)
   | readStockClass {source receiver} (read : NameReadTranslation source receiver) :
       OperandTranslation (.readStockClass source) (.readStockClass receiver)
+  | instanceDictionary {source receiver} (read : NameReadTranslation source receiver) :
+      OperandTranslation (.instanceDictionary source) (.instanceDictionary receiver)
+  | dictionaryDisplay (entries : List Core.Module.Dictionary.Entry) :
+      OperandTranslation (.dictionaryDisplay entries) (.dictionaryDisplay entries)
   | stockObjectNe {left right lhs rhs}
       (first : NameReadTranslation left lhs) (second : NameReadTranslation right rhs) :
       OperandTranslation (.stockObjectNe left right) (.stockObjectNe lhs rhs)
@@ -61,6 +65,9 @@ def operand? {layout : Layout} : (source : Body.Expr layout) →
   | .globalName name => some ⟨.readGlobal name, .globalName name⟩
   | .readStockClass source =>
     (nameRead? source).map fun receiver => ⟨.readStockClass receiver.val, .readStockClass receiver.property⟩
+  | .instanceDictionary source =>
+    (nameRead? source).map fun receiver => ⟨.instanceDictionary receiver.val, .instanceDictionary receiver.property⟩
+  | .dictionaryDisplay entries => some ⟨.dictionaryDisplay entries, .dictionaryDisplay entries⟩
   | .stockObjectNe left right => do
     let lhs ← nameRead? left
     let rhs ← nameRead? right
@@ -82,10 +89,13 @@ inductive PreparedArgumentTranslation {layout : Layout} :
   | name {source target} (read : NameReadTranslation source target) :
       PreparedArgumentTranslation source (.name target)
   | text (value : Core.Text) : PreparedArgumentTranslation (.text value) (.text value)
+  | nullaryCall {source target} (callee : NameReadTranslation source target) :
+      PreparedArgumentTranslation (.call source []) (.nullaryCall target)
 
 def preparedArgument? {layout : Layout} : (source : Body.Expr layout) →
     Option {target // PreparedArgumentTranslation source target}
   | .text value => some ⟨.text value, .text value⟩
+  | .call callee [] => (nameRead? callee).map fun read => ⟨.nullaryCall read.val, .nullaryCall read.property⟩
   | source => (nameRead? source).map fun read => ⟨.name read.val, .name read.property⟩
 
 inductive PreparedArgumentsTranslation {layout : Layout} :
@@ -157,14 +167,28 @@ inductive TryActionTranslation {layout : Layout} :
     Body.TryAction layout → Action layout (Operand layout) → Prop where
   | store {slot source operand} (value : OperandTranslation source operand) :
       TryActionTranslation (.store slot source) (.store slot operand)
+  | storeAttribute {receiver target name source operand}
+      (rhs : ArgumentTranslation source operand) (object : OperandTranslation receiver target) :
+      TryActionTranslation (.storeAttribute receiver name source) (.storeAttribute target name operand)
   | assert {source operand} (test : OperandTranslation source operand) :
       TryActionTranslation (.assert source) (.assert operand)
+  | assertMessage {source operand message payload} (test : OperandTranslation source operand)
+      (text : ArgumentTranslation message payload) :
+      TryActionTranslation (.assert source (some message)) (.assert operand (some payload))
   | reraise : TryActionTranslation .reraise .reraise
 
 def tryAction? {layout : Layout} : (source : Body.TryAction layout) →
     Option {target // TryActionTranslation source target}
   | .store slot source => (operand? source).map fun value => ⟨.store slot value.val, .store value.property⟩
-  | .assert source => (operand? source).map fun test => ⟨.assert test.val, .assert test.property⟩
+  | .storeAttribute receiver name source => do
+    let value ← argument? source
+    let object ← operand? receiver
+    return ⟨.storeAttribute object.val name value.val, .storeAttribute value.property object.property⟩
+  | .assert source none => (operand? source).map fun test => ⟨.assert test.val, .assert test.property⟩
+  | .assert source (some message) => do
+    let test ← operand? source
+    let payload ← argument? message
+    return ⟨.assert test.val (some payload.val), .assertMessage test.property payload.property⟩
   | .reraise => some ⟨.reraise, .reraise⟩
 
 inductive TryFilterTranslation {layout : Layout} :
@@ -208,6 +232,13 @@ def tryPlan? {layout : Layout} (source : Body.TryPlan layout) : Option {target /
   let otherwise ← translateList? tryAction? source.otherwise
   return ⟨⟨body.val, handlers.val, otherwise.val⟩, ⟨body.property, handlers.property, otherwise.property⟩⟩
 
+def classPlan? {layout : Layout} (source : Class.Plan layout (Body.Expr layout)) :
+    Option (Class.Plan layout (Operand layout)) := do
+  let base ← match source.base with
+    | none => some none
+    | some base => (argument? base).map (some ∘ Subtype.val)
+  return ⟨source.name, base, source.assignments⟩
+
 inductive Translation {layout : Layout} :
     Link.Code layout → Core.Closure.Executor.Body layout → Prop where
   | ret {source target} (value : OperandTranslation source target) :
@@ -237,6 +268,9 @@ inductive Translation {layout : Layout} :
       (calleeTranslation : OperandTranslation callee function)
       (argumentTranslation : ArgumentsTranslation arguments operands) (tail : Translation rest next) :
       Translation (.discardCall callee arguments rest) (.callTo .discard function operands next)
+  | defineClass {slot source plan rest next} (checked : classPlan? source = some plan)
+      (tail : Translation rest next) :
+      Translation (.defineClass slot source rest) (.defineClass slot plan next)
   | tryExcept {source target rest next} (plan : TryPlanTranslation source target) (tail : Translation rest next) :
       Translation (.tryExcept source rest) (.tryExcept target next)
   | assign {slot source target rest next}
@@ -293,6 +327,12 @@ def lowerCode {layout : Layout} : (code : Link.Code layout) →
     let tail ← lowerCode rest
     return ⟨.callTo .discard function.val operands.val tail.val,
       .discardCall function.property operands.property tail.property⟩
+  | .defineClass slot source rest => do
+    match checked : classPlan? source with
+    | none => none
+    | some plan =>
+      let tail ← lowerCode rest
+      return ⟨.defineClass slot plan tail.val, .defineClass checked tail.property⟩
   | .tryExcept source rest => do
     let plan ← tryPlan? source
     let tail ← lowerCode rest

@@ -1,0 +1,552 @@
+# Select exact inventory names, @family, or root|* (root and registered children).
+# A leading ! subtracts from the selection. Form boundaries can overlap batch rows.
+schema = 1
+status = "experimental"
+implementation_status = "planned"
+audit_status = "targeted"
+scope = "standalone-core"
+inventory = "../inventory.json"
+reference = "../reference.json"
+coverage = "../coverage.toml"
+probes = "sequential-probes.json"
+release = "8.12.0"
+initial_profile = "Authorized standalone primary, selected DB 0, sequential typed argv, no deadlines or background changes, logical replies and state."
+remainder = "Rows outside the queue retain their obligations in coverage.toml. Standalone-bundled remains a separate discovery and invocation profile."
+observation = "Projection from typed results to exact RESP replies, physical representations, persistence and peer effects depends on the named interfaces."
+
+[interfaces]
+typed-core = "Shared typed argv, values, logical replies and the existing legacy embedding."
+choices = "Validated per-command choice witnesses. State soundness and existential completeness for finite model traces."
+numeric = "Pinned numeric parser, overflow, floating operations and formatting where observable."
+key-ttl = "Key deadlines, lookup visibility, deletion and keep/clear/transfer on writes."
+field-ttl = "Per-hash-field deadline and ordered result statuses."
+member-ttl = "Per-set-member deadline and ordered result statuses."
+clock = "Wall time, command-time snapshots and per-handler timeout readings."
+scan-state = "Continuation history with iteration guarantees and representation refinement for exact cursor bytes."
+stream-data = "Stream entry, ID, retention and consumer-reference hooks shared across stream batches."
+session = "Client state, authentication, selected DB, negotiated protocol, queues, reply policy and lifetime."
+database-map = "Configured DB index domain and per-DB key identity/state."
+wire = "Argv framing and RESP2/RESP3 observation, with byte budgets, exact reply shapes, suppressed replies and pushes."
+blocking = "Immediate/park/wake/retry/timeout/cancel effects with eligibility and ready ordering."
+config = "Pinned feature/settings profile, including deadline, lazyfree and bitmap behavior."
+physical = "Object/layout/recency observations and resource details beyond logical values."
+resources = "Resource guards, allocation, reclamation, eviction and failure effects."
+events = "Notifications, tracking and other externally visible asynchronous effects."
+dynamic-key-access = "Invocation-specific keys, including derived SORT keys and GEO destinations."
+acl = "Authentication and permissions for commands, keys and channels, with guard precedence."
+byte-regex = "Pinned TRE byte pattern acceptance and matching."
+bitmap-representation = "Dense and native Roaring value contracts plus internal replay."
+hll-encoding = "Pinned HLL registers, sparse/dense/cache bytes and estimator."
+rdb-codec = "Versioned payload, checksum and decode failure behavior."
+persistence = "Persistence metadata, AOF/RDB effects and crash or durability boundaries."
+peer = "Peer, deployment and replication effects and guards."
+internal-dispatch = "Client visibility and privileged replay dispatch."
+registry = "Release/profile metadata, containers, aliases and dynamic key extraction."
+bundled = "Exact in-tree or loadable components with their module API contracts."
+workers = "Module background work, callbacks and completion order."
+lua-vm = "Lua and Redis host-call semantics for scripts/functions."
+
+[[batch]]
+id = "shared-strings"
+area = "scalars"
+stage = "reserved"
+selectors = ["@string"]
+requires = ["typed-core"]
+obligation = "Reserve the existing typed-model and first-string work. Track unallocated string forms here, including MSETEX, comparison/digest forms, INCREX and LCS."
+server = ["src/t_string.c", "src/db.c", "src/object.c"]
+docs = ["content/commands/set.md", "content/commands/msetex.md"]
+
+[[batch]]
+id = "keyspace-local"
+area = "key_lifecycle"
+stage = "data"
+selectors = ["copy", "dbsize", "del", "exists", "flushall", "flushdb", "keys", "randomkey", "rename", "renamenx", "touch", "type", "unlink"]
+requires = ["typed-core", "choices"]
+obligation = "DEL, EXISTS and TOUCH count differently on duplicate keys. Specify COPY/RENAME aliases and overwrite, TYPE tags, unordered KEYS, eligible RANDOMKEY and logical UNLINK/FLUSH."
+server = ["src/db.c", "src/sort.c", "src/lazyfree.c"]
+docs = ["content/commands/copy.md", "content/commands/sort.md"]
+
+[[batch]]
+id = "sort"
+area = "key_lifecycle"
+stage = "data"
+selectors = ["sort", "sort_ro"]
+requires = ["typed-core", "dynamic-key-access", "choices", "numeric"]
+obligation = "Differentiate rank source, numeric/ALPHA, BY patterns, repeated GET, LIMIT and STORE. STORE has a destination and SORT_RO rejects it. Derived keys need dynamic lookup and ACL rules."
+server = ["src/sort.c", "src/db.c"]
+docs = ["content/commands/sort.md", "content/commands/sort_ro.md"]
+
+[[batch]]
+id = "cross-db"
+area = "key_lifecycle"
+stage = "extension"
+selectors = ["move", "swapdb"]
+after = ["keyspace-local"]
+requires = ["typed-core", "database-map", "session", "key-ttl"]
+obligation = "Add MOVE and SWAPDB with DB index validation and related expiry, watch and blocking effects. Reuse the interface for COPY, SELECT and FLUSHALL forms."
+server = ["src/db.c", "src/multi.c", "src/blocked.c"]
+docs = ["content/commands/move.md", "content/commands/swapdb.md"]
+
+[[batch]]
+id = "scan"
+area = "key_lifecycle"
+stage = "data"
+selectors = ["hscan", "scan", "sscan", "zscan"]
+requires = ["typed-core", "choices", "scan-state"]
+obligation = "Model correlated cursor steps with filters, COUNT as a hint, HSCAN NOVALUES, empty nonterminal pages, allowed duplicates and full-traversal guarantees."
+server = ["src/db.c", "src/dict.c", "src/kvstore.c"]
+docs = ["content/commands/scan.md", "content/commands/hscan.md"]
+
+[[batch]]
+id = "key-expiry"
+area = "clock_events_resources"
+stage = "data"
+selectors = ["expire", "expireat", "expiretime", "persist", "pexpire", "pexpireat", "pexpiretime", "pttl", "ttl"]
+requires = ["typed-core", "clock", "key-ttl"]
+obligation = "Check XX+GT/LT conjunctions, conflicts, overflow, immediate deletion and TTL sentinels. Lookup uses now > deadline while accepted writes can expire immediately at deadline <= now."
+server = ["src/expire.c", "src/db.c", "src/server.c"]
+docs = ["content/commands/expire.md", "content/commands/expiretime.md"]
+
+[[batch]]
+id = "hash-local"
+area = "collections"
+stage = "data"
+selectors = ["@hash", "!hscan", "!himport|*", "!hexpire", "!hexpireat", "!hexpiretime", "!hpersist", "!hpexpire", "!hpexpireat", "!hpexpiretime", "!hpttl", "!httl"]
+requires = ["typed-core", "choices"]
+obligation = "Keep counted FIELDS arguments, overwrite versus in-place updates, FNX/FXX gating, delete-on-empty, signed HRANDFIELD counts and paired reply shapes."
+server = ["src/t_hash.c"]
+docs = ["content/commands/hset.md", "content/commands/hmget.md"]
+
+[[batch]]
+id = "hash-expiry"
+area = "clock_events_resources"
+stage = "data"
+selectors = ["hexpire", "hexpireat", "hexpiretime", "hpersist", "hpexpire", "hpexpireat", "hpexpiretime", "hpttl", "httl"]
+after = ["hash-local"]
+requires = ["typed-core", "clock", "field-ttl", "key-ttl"]
+obligation = "Define per-position field states, independent key and field deadlines, clock rules and last-live-field deletion."
+server = ["src/t_hash.c", "src/expire.c"]
+docs = ["content/commands/hexpire.md", "content/commands/httl.md"]
+
+[[batch]]
+id = "hash-import"
+area = "connection"
+stage = "extension"
+selectors = ["himport|*"]
+after = ["hash-local"]
+requires = ["typed-core", "session"]
+obligation = "Use the connection fieldset table. SET checks destination type, then fieldset/value count, replaces hash metadata and can propagate as RESTORE."
+server = ["src/t_hash.c", "src/networking.c"]
+docs = ["content/commands/himport-prepare.md", "content/commands/himport-set.md"]
+
+[[batch]]
+id = "lists-local"
+area = "collections"
+stage = "data"
+selectors = ["@list", "!blmove", "!blmovem", "!blmpop", "!blpop", "!brpop", "!brpoplpush"]
+requires = ["typed-core"]
+obligation = "Preserve counted/singular pops, LPOS options, same-key rotation, first eligible key for LMPOP, and LMOVEM COUNT/EXACTLY with OBO/BULK."
+server = ["src/t_list.c"]
+docs = ["content/commands/lpop.md", "content/commands/lpos.md"]
+
+[[batch]]
+id = "lists-blocking"
+area = "blocking_scheduling"
+stage = "extension"
+selectors = ["blmove", "blmovem", "blmpop", "blpop", "brpop", "brpoplpush"]
+after = ["lists-local"]
+requires = ["typed-core", "session", "blocking", "clock"]
+obligation = "Share local movement/pop kernels. Add ready-key ordering, eligibility, timeout, cancellation and retry type checks."
+server = ["src/t_list.c", "src/blocked.c", "src/timeout.c"]
+docs = ["content/commands/blpop.md", "content/commands/blmovem.md"]
+
+[[batch]]
+id = "sets-local"
+area = "collections"
+stage = "data"
+selectors = ["@set", "!sscan", "!sexpire", "!sexpireat", "!sexpiretime", "!spersist", "!spexpire", "!spexpireat", "!spexpiretime", "!spttl", "!sttl"]
+requires = ["typed-core", "choices"]
+obligation = "Cover signed sampling counts, destructive picks, algebra/store alias and LIMIT, SADDEX counted MEMBERS with MNX/MXX, and SMOVE member-deadline transfer."
+server = ["src/t_set.c", "src/hyperloglog.c"]
+docs = ["content/commands/spop.md", "content/commands/srandmember.md"]
+
+[[batch]]
+id = "set-expiry"
+area = "clock_events_resources"
+stage = "data"
+selectors = ["sexpire", "sexpireat", "sexpiretime", "spersist", "spexpire", "spexpireat", "spexpiretime", "spttl", "sttl"]
+after = ["sets-local"]
+requires = ["typed-core", "clock", "member-ttl", "key-ttl"]
+obligation = "Define per-position member expiry replies, SADDEX actual changes versus conditional success, and lazy or active expiry of the last live member."
+server = ["src/t_set.c", "src/expire.c"]
+docs = ["content/commands/sexpire.md", "content/commands/sttl.md"]
+
+[[batch]]
+id = "zset-local"
+area = "collections"
+stage = "data"
+selectors = ["@sorted-set", "!zscan", "!bzmove", "!bzmpop", "!bzpopmax", "!bzpopmin"]
+requires = ["typed-core", "choices", "numeric"]
+obligation = "Pin score ordering and arithmetic, rank/score/lex bounds, REV/LIMIT, weighted aggregates including COUNT and ZMOVE/ZMOVEMEMBER selection and destination conditions."
+server = ["src/t_zset.c", "src/db.c"]
+docs = ["content/commands/zadd.md", "content/commands/zrange.md"]
+
+[[batch]]
+id = "zset-blocking"
+area = "blocking_scheduling"
+stage = "extension"
+selectors = ["bzmove", "bzmpop", "bzpopmax", "bzpopmin"]
+after = ["zset-local"]
+requires = ["typed-core", "numeric", "session", "blocking", "clock"]
+obligation = "Reuse ordered pops and moves with ready-key and timeout rules. BZMOVE has MIN/MAX and may defer destination validation until the source is ready."
+server = ["src/t_zset.c", "src/blocked.c", "src/timeout.c"]
+docs = ["content/commands/bzmove.md", "content/commands/bzmpop.md"]
+
+[[batch]]
+id = "geo"
+area = "collections"
+stage = "data"
+selectors = ["@geo"]
+after = ["zset-local"]
+requires = ["typed-core", "numeric", "choices"]
+obligation = "Reuse zset state and pin coordinate/score conversion. Separate radius/box, centers, ordering, ANY, output columns and STORE/STOREDIST effects."
+server = ["src/geo.c", "src/geohash.c", "src/geohash_helper.c"]
+docs = ["content/commands/geoadd.md", "content/commands/georadius.md"]
+
+[[batch]]
+id = "arrays-local"
+area = "collections"
+stage = "data"
+selectors = ["@array"]
+requires = ["typed-core", "numeric"]
+obligation = "Track sparse holes, occupied count versus length and the insertion/ring cursor. ARSCAN is an ordered range operation. ARGREP RE and exact ARINFO depend on named interfaces."
+server = ["src/t_array.c", "src/sparsearray.c"]
+docs = ["content/commands/argrep.md", "content/commands/arop.md"]
+
+[[batch]]
+id = "bitmap"
+area = "scalars"
+stage = "data"
+selectors = ["@bitmap", "!bitconvert", "!bitroarop"]
+requires = ["typed-core", "numeric"]
+obligation = "Include dense bytes, native Roaring and config-driven transitions. Check BITFIELD operation order and BITRANGEINTARRAY byte-boundary completion beyond LIMIT."
+server = ["src/bitops.c", "src/db.c", "src/config.c"]
+docs = ["content/commands/bitfield.md", "content/commands/bitfield_ro.md"]
+
+[[batch]]
+id = "bitmap-propagation"
+area = "replication"
+stage = "extension"
+selectors = ["bitconvert", "bitroarop"]
+after = ["bitmap"]
+requires = ["typed-core", "bitmap-representation", "peer", "persistence", "internal-dispatch"]
+obligation = "BITCONVERT and BITROAROP are internal-client replay rows. Preserve their effects under differently configured replay nodes."
+server = ["src/bitops.c", "src/server.c", "src/aof.c"]
+docs = []
+
+[[batch]]
+id = "hll"
+area = "scalars"
+stage = "data"
+selectors = ["pfadd", "pfcount", "pfmerge"]
+requires = ["typed-core", "hll-encoding", "numeric"]
+obligation = "HLL is a byte-observable string encoding. Single-key PFCOUNT can update cached cardinality; multi-key PFCOUNT computes a transient union."
+server = ["src/hyperloglog.c", "src/t_string.c", "src/t_set.c"]
+docs = ["content/commands/pfadd.md", "content/commands/pfcount.md"]
+
+[[batch]]
+id = "hll-debug"
+area = "admin"
+stage = "extension"
+selectors = ["pfdebug", "pfselftest"]
+after = ["hll"]
+requires = ["hll-encoding", "physical", "config", "resources"]
+obligation = "PFDEBUG includes encoding conversion and a global SIMD form. PFSELFTEST is a diagnostic command."
+server = ["src/hyperloglog.c"]
+docs = ["content/commands/pfdebug.md", "content/commands/pfselftest.md"]
+
+[[batch]]
+id = "stream-data"
+area = "collections"
+stage = "data"
+selectors = ["xadd", "xcfgset", "xdel", "xdelex", "xidmprecord", "xinfo", "xinfo|help", "xinfo|stream", "xlen", "xrange", "xread", "xrevrange", "xsetid", "xtrim"]
+requires = ["typed-core", "numeric"]
+obligation = "Separate explicit and generated IDs, expiry of idempotency records, exact and approximate trimming, reference policies and XREAD reply limits."
+server = ["src/t_stream.c", "src/stream.h", "src/db.c"]
+docs = ["content/commands/xadd.md", "content/commands/xread.md"]
+
+[[batch]]
+id = "stream-groups"
+area = "collections"
+stage = "data"
+selectors = ["xack", "xackdel", "xautoclaim", "xclaim", "xgroup", "xgroup|create", "xgroup|createconsumer", "xgroup|delconsumer", "xgroup|destroy", "xgroup|help", "xgroup|setid", "xinfo|consumers", "xinfo|groups", "xnack", "xpending", "xreadgroup"]
+after = ["stream-data"]
+requires = ["typed-core", "stream-data"]
+obligation = "Define group and consumer pending state, historical versus new IDs, claim timing, reference removal, counters and XREADGROUP immediate delivery."
+server = ["src/t_stream.c", "src/stream.h", "src/blocked.c"]
+docs = ["content/commands/xreadgroup.md", "content/commands/xclaim.md"]
+
+[[batch]]
+id = "connection"
+area = "connection"
+stage = "extension"
+selectors = ["@connection"]
+requires = ["session", "config", "wire"]
+obligation = "PING/ECHO reply immediately in the initial profile. Track AUTH/HELLO/SELECT, CLIENT options, RESET and QUIT in session and wire extensions."
+server = ["src/networking.c", "src/server.c", "src/tracking.c"]
+docs = ["content/commands/hello.md", "content/commands/client-reply.md"]
+
+[[batch]]
+id = "serialization"
+area = "persistence"
+stage = "extension"
+selectors = ["dump", "restore", "restore-asking"]
+requires = ["typed-core", "rdb-codec", "key-ttl", "clock", "physical"]
+obligation = "Separate encoded DUMP/RESTORE payload, TTL and optional object metadata. RESTORE-ASKING shares the restore handler with cluster admission differences."
+server = ["src/cluster.c", "src/rdb.c", "src/db.c"]
+docs = ["content/commands/dump.md", "content/commands/restore.md"]
+
+[[batch]]
+id = "server-clock"
+area = "clock_events_resources"
+stage = "extension"
+selectors = ["time"]
+requires = ["clock"]
+obligation = "TIME reads wall seconds and microseconds. Command expiry snapshots and blocking timeout clocks have distinct interfaces."
+server = ["src/server.c", "src/timeout.c"]
+docs = ["content/commands/time.md"]
+
+[[batch]]
+id = "metadata"
+area = "wire"
+stage = "extension"
+selectors = ["command|*"]
+requires = ["typed-core", "registry", "wire", "acl", "bundled"]
+obligation = "COMMAND and registered subcommands run against the selected registry, with protocol shapes, dynamic keys and ACL information."
+server = ["src/server.c", "src/db.c", "src/commands.def"]
+docs = ["content/commands/command.md", "content/commands/command-info.md"]
+
+[[boundary]]
+id = "key-ttl-strings"
+selectors = ["set", "msetex", "getex", "increx", "setex", "psetex"]
+local = "SET/MSETEX omit expiry, GETEX omit options, INCREX omit expiry; check numeric and conditional variants under a TTL-free input profile."
+extension = "Relative/absolute EX/PX/EXAT/PXAT, KEEPTTL (preserve the existing deadline directly), PERSIST and INCREX ENX plus an expiry token; SETEX/PSETEX are entirely TTL-dependent. Even the ordinary forms can clear or preserve existing key TTL on TTL-bearing states."
+requires = ["key-ttl", "clock"]
+server = ["src/t_string.c"]
+
+[[boundary]]
+id = "key-lifecycle-ttl"
+selectors = ["@generic", "@string", "@list", "@hash", "@set", "@sorted-set", "@array", "@bitmap", "@hyperloglog", "@geo", "@stream", "dbsize", "flushdb", "flushall", "swapdb"]
+local = "Most local data forms can be developed on states without deadlines."
+extension = "Apply lookup expiry, key-deadline retain/clear/transfer, event changes and expired-but-retained counting on TTL-bearing states. Recheck scope for all observers, overwrite/STORE, copy/move/rename and mutation aliasing."
+requires = ["key-ttl", "clock", "events"]
+server = ["src/db.c", "src/expire.c"]
+
+[[boundary]]
+id = "hash-field-ttl"
+selectors = ["hsetex", "hgetex", "@hash"]
+local = "HGETEX with no TTL option; HSETEX without TTL options, including FNX/FXX. Other local operations on non-expiring fields."
+extension = "HSETEX EX/PX/EXAT/PXAT/KEEPTTL and HGETEX EX/PX/EXAT/PXAT/PERSIST, HEXPIRE-family setters/queries, and existing-field TTL interactions on ordinary reads/writes/scans. Whole-key and field TTL remain independent."
+requires = ["field-ttl", "key-ttl", "clock"]
+server = ["src/t_hash.c"]
+
+[[boundary]]
+id = "set-member-ttl"
+selectors = ["@set"]
+local = "SADDEX without TTL options, including MNX/MXX, and other local forms on non-expiring members."
+extension = "SADDEX EX/PX/EXAT/PXAT/KEEPTTL, SEXPIRE-family setters/queries and ordinary set operation behavior on expired or expiring members, especially SMOVE and STORE."
+requires = ["member-ttl", "key-ttl", "clock"]
+server = ["src/t_set.c"]
+
+[[boundary]]
+id = "database-selection"
+selectors = ["copy", "move", "select", "swapdb", "flushdb", "flushall", "dbsize"]
+local = "Fixed DB 0 and configured index domain. COPY omitted DB or destination equals selected DB, optionally REPLACE. SELECT current valid DB is a local session edge. FLUSHDB operates on that DB."
+extension = "SELECT changes selection, COPY to another DB, MOVE, SWAPDB, FLUSHALL over all databases and per-DB DBSIZE. Record invalid/same DB and source/destination aliases, including same bytes across distinct DBs."
+requires = ["database-map", "session", "key-ttl"]
+server = ["src/db.c"]
+
+[[boundary]]
+id = "client-controls"
+selectors = ["@connection", "himport|*", "@transactions", "@pubsub"]
+local = "PING/ECHO and any purely immediate handler case under a fixed established session can be consumed by typed steps."
+extension = "Session sequencing for HELLO/AUTH/SELECT/RESET/QUIT, HIMPORT prepared fieldsets, CLIENT reply suppression, tracking/no-touch/no-evict/caching/pausing, transaction and subscription states. Session features may alter logical handler behavior as well as wire observations."
+requires = ["session", "acl", "wire", "events", "blocking"]
+server = ["src/networking.c", "src/multi.c", "src/t_hash.c", "src/pubsub.c"]
+
+[[boundary]]
+id = "scan-pages"
+selectors = ["scan", "hscan", "sscan", "zscan", "bless|scan"]
+local = "Argument parsing and filters; KEYS/RANDOMKEY and ordered ARSCAN have their own contracts."
+extension = "Opaque continuation with correlated layout history, integer cursor encoding, duplicate/coverage/termination guarantees and dictionary, compact encoding and zset scan implementation witness."
+requires = ["scan-state", "choices", "physical"]
+server = ["src/db.c", "src/dict.c", "src/kvstore.c"]
+
+[[boundary]]
+id = "sort-derived"
+selectors = ["sort", "sort_ro"]
+local = "Base list/set/zset order, LIMIT, ASC/DESC, ALPHA, literal BY/no-sort, GET #, and SORT STORE on already-modelled types."
+extension = "External BY/GET wildcard/hash-field reads, repeated GET output shape, dynamic ACL/key extraction, ordering/collation and store alias, expiry and event consequences; STORE is illegal for SORT_RO."
+requires = ["dynamic-key-access", "acl", "numeric", "choices", "key-ttl"]
+server = ["src/sort.c", "src/db.c"]
+
+[[boundary]]
+id = "geo-store-and-any"
+selectors = ["georadius", "georadiusbymember", "georadius_ro", "georadiusbymember_ro", "geosearch", "geosearchstore"]
+local = "Read-only argument branches including WITHDIST/WITHHASH/WITHCOORD; result ordering and geohash conversion."
+extension = "Optional STORE/STOREDIST on legacy non-RO roots and dedicated GEOSEARCHSTORE, destination alias and overwrite; COUNT ANY search traversal and equal-distance cases need witness or pinned algorithm."
+requires = ["numeric", "choices", "key-ttl"]
+server = ["src/geo.c"]
+
+[[boundary]]
+id = "bitmap-layout"
+selectors = ["@bitmap"]
+local = "Dense byte-string branch under bitmap-default-roaring=no and dense input. BITFIELD GET-only/overflow-only is logically read-only but retains its registered write guard."
+extension = "Native bitmap input/output and configuration-triggered promotion, bitmap-specific limits, mixed BITOP operands and internal BITCONVERT/BITROAROP replay. Check TYPE/GET/STRLEN/copy/serialization cross-representation effects."
+requires = ["bitmap-representation", "config", "resources", "internal-dispatch", "peer", "persistence"]
+server = ["src/bitops.c", "src/bitroar.c", "src/config.c"]
+
+[[boundary]]
+id = "approx-estimator"
+selectors = ["sunioncard", "pfadd", "pfcount", "pfmerge", "pfdebug"]
+local = "SUNIONCARD exact counting with optional LIMIT; split HLL encoded state into its own reusable batch."
+extension = "SUNIONCARD APPROX with/without LIMIT and HLL estimate/cache/encoding operations. Use a pinned estimator or qualify EXACT reply compatibility by an explicit approximation contract; a logical-set-only model loses observable HLL bytes."
+requires = ["hll-encoding", "numeric", "physical"]
+server = ["src/t_set.c", "src/hyperloglog.c"]
+
+[[boundary]]
+id = "list-zset-blocking"
+selectors = ["blmove", "blmovem", "blmpop", "blpop", "brpop", "brpoplpush", "bzmove", "bzmpop", "bzpopmax", "bzpopmin"]
+local = "Immediate success, handler errors and no-block context branches can reuse the synchronous operation with command-specific reply mapping."
+extension = "Park/wake/retry/timeout/cancellation, ordered ready-key selection, destination validation at command-specific time and fractions/seconds clock handling, with explicit fairness only for liveness."
+requires = ["blocking", "session", "clock"]
+server = ["src/t_list.c", "src/t_zset.c", "src/blocked.c", "src/timeout.c"]
+
+[[boundary]]
+id = "stream-block"
+selectors = ["xread", "xreadgroup"]
+local = "Omit BLOCK: XREAD immediately reads; XREADGROUP updates group/consumer or history state. BLOCK can also complete immediately with available inputs."
+extension = "BLOCK wait/timeout/retry for eligible IDs, including snapshot of $ and group PEL eligibility, denial in some contexts, CLAIM time and any multi-stream wakeup order."
+requires = ["blocking", "session", "clock", "wire"]
+server = ["src/t_stream.c", "src/blocked.c"]
+
+[[boundary]]
+id = "stream-clock"
+selectors = ["xadd", "xcfgset", "xidmprecord", "xackdel", "xautoclaim", "xclaim", "xinfo|consumers", "xinfo|stream", "xpending", "xreadgroup", "xnack"]
+local = "Start with fully explicit XADD IDs and exact trimming and selected group operations over explicit deterministic state."
+extension = "XADD * uses command time and monotonic ID succession, ms-* uses supplied milliseconds and derives sequence from prior ID, and IDMP/IDMPAUTO retention/dedupe uses time and config. Consumer seen/active/idle, claim delivery time and XPENDING IDLE need time even without BLOCK."
+requires = ["clock", "stream-data", "config"]
+server = ["src/t_stream.c"]
+
+[[boundary]]
+id = "stream-trim-layout"
+selectors = ["xadd", "xtrim", "xdelex", "xackdel", "xinfo|stream"]
+local = "Exact retention counters/ranges and reference policies over abstract entries and group state."
+extension = "Approximate ~ macro-node cut points, LIMIT and representation-sensitive diagnostics (including XINFO STREAM and FULL layout/count details)."
+requires = ["physical", "config", "stream-data"]
+server = ["src/t_stream.c"]
+
+[[boundary]]
+id = "stream-reply-budget"
+selectors = ["xread", "xreadgroup"]
+local = "COUNT per stream and MAXCOUNT across streams; parser validates MAXCOUNT >= COUNT when both are supplied."
+extension = "MAXSIZE is cumulative reply-byte accounting with protocol shape and first oversized item allowance; EXEC has distinct accounting handling."
+requires = ["wire", "session"]
+server = ["src/t_stream.c", "src/networking.c"]
+
+[[boundary]]
+id = "array-regex-layout"
+selectors = ["argrep", "arinfo"]
+local = "ARGREP EXACT/MATCH/GLOB and ordered combinations; ARINFO can project logical fields in an explicitly weakened observation."
+extension = "RE byte patterns need pinned TRE behavior and malformed pattern rejection. Both ARINFO forms expose representation, with additional per-encoding statistics under FULL."
+requires = ["byte-regex", "physical"]
+server = ["src/t_array.c"]
+
+[[boundary]]
+id = "background-flush"
+selectors = ["flushdb", "flushall", "unlink", "del"]
+local = "SYNC/ASYNC underlying logical flush or delete, modeled as removal from visible keyspace at the handler step."
+extension = "Lazyfree default and physical reclamation, pending jobs, relevant notifications and FLUSHALL persistence metadata."
+requires = ["resources", "events", "config", "persistence"]
+server = ["src/db.c", "src/lazyfree.c"]
+
+[[boundary]]
+id = "serialization"
+selectors = ["dump", "restore", "restore-asking", "migrate"]
+local = "A typed payload abstraction can expose logical import/export with stated domain and codec witness."
+extension = "Exact version, checksum and bytes, RESTORE TTL and physical metadata, native/plugin encodings and cluster admission for RESTORE-ASKING. MIGRATE KEYS consumes a literal empty positional key. Its source declaration has the empty-key marker and live COMMAND DOCS omits the token text."
+requires = ["rdb-codec", "key-ttl", "clock", "peer", "physical", "bundled"]
+server = ["src/cluster.c", "src/rdb.c", "src/commands/migrate.json"]
+docs = ["content/commands/migrate.md"]
+
+[[boundary]]
+id = "vector-threads"
+selectors = ["vadd", "vsim"]
+local = "VADD without CAS and VSIM NOTHREAD still require the loaded vector module and pinned numeric/graph/filter model."
+extension = "CAS worker and VSIM optional main-thread vs default worker paths, conditions, retries/fallback, and reply observation; TRUTH controls algorithm choice."
+requires = ["bundled", "workers", "blocking", "choices"]
+server = ["modules/vector-sets/vset.c"]
+
+[[boundary]]
+id = "timeseries-block"
+selectors = ["ts.read"]
+local = "Immediate TS.READ without BLOCK, including MAX_COUNT. BLOCK with sufficient samples can reply inline."
+extension = "BLOCK milliseconds min_count, max-count constraint, key wake, timeout with partial results, context restrictions and clock."
+requires = ["bundled", "blocking", "clock", "workers"]
+module_source = ["redistimeseries:src/module.c"]
+
+[[boundary]]
+id = "json-protocol"
+selectors = ["json.get", "json.arrpop", "json.set", "json.merge"]
+local = "Standard JSON text and ordinary JSONPath forms within the loaded module."
+extension = "GET/ARRPOP EXPAND-style output depends on RESP3. JSON.SET and JSON.MERGE have input FORMAT variants. The pinned JSON.SET public syntax lists FPHA, while runtime argument metadata and the handler also expose FORMAT."
+requires = ["bundled", "wire", "numeric"]
+module_source = ["redisjson:redis_json/src/commands.rs"]
+
+[[boundary]]
+id = "lua-session"
+selectors = ["@scripting"]
+local = "Typed commands remain the host interface for script calls."
+extension = "EVAL/FCALL and SCRIPT/FUNCTION subcommands use the Lua VM, cache/library session effects and Redis call/coercion rules."
+requires = ["lua-vm", "session", "persistence", "peer"]
+server = ["src/eval.c", "src/script_lua.c", "src/functions.c"]
+
+[[choice]]
+id = "sample"
+forms = "RANDOMKEY, SPOP, SRANDMEMBER, HRANDFIELD, ZRANDMEMBER, VRANDMEMBER"
+constraint = "Use the eligible live domain and command-specific count/shape. Signed random-read count controls replacement. Bind the exact sampled members to removals; preserve paired fields/scores. Uniformity/distribution is a separate claim."
+
+[[choice]]
+id = "order"
+forms = "KEYS, SMEMBERS and set algebra, hash enumeration, relevant metadata and geo"
+constraint = "Choose only an admissible permutation or permitted prefix, preserve field/value and score associations. Sorted-set rank ties use member order; do not permute order fixed by the handler."
+
+[[choice]]
+id = "cursor"
+forms = "SCAN, SSCAN, HSCAN, ZSCAN, BLESS SCAN, XAUTOCLAIM"
+constraint = "Choice witnesses a cursor step in shared scan history or a pinned representation. Track stable members through a full traversal. XAUTOCLAIM uses its own pending-entry order, ID cursor, count and scan bound."
+
+[[choice]]
+id = "wall-clock"
+forms = "TTL, key/field/member expiry, TIME, XADD *, group timestamps and claims, IDMP retention, TS *"
+constraint = "Use a single command time snapshot where upstream does, with a distinct live TIME reading where needed; derive IDs and replies under the stated wall-clock trace and checked integer bounds."
+
+[[choice]]
+id = "monotonic-clock"
+forms = "Blocking and other timeout forms"
+constraint = "Explicit readings and deadline units per handler; distinguish them from command wall snapshots. Some timeout paths use wall time in the shipped handlers, so map each by implementation."
+
+[[choice]]
+id = "housekeeping"
+forms = "Active expiry, lazyfree, eviction, background trimming and workers"
+constraint = "Declare which environment steps and observations are enabled and how they affect logical versus retained state. Derive state from validated transitions; include resource and failure policies as required."
+
+[[choice]]
+id = "representation"
+forms = "Approximate XTRIM, COUNT ANY geo, HLL, native bitmap, scans, encoding observations"
+constraint = "Witness only choices admitted by fixed algorithm/config, layout or a qualified abstraction. Pin deterministic arithmetic/hash and byte formatting when claiming exact replies. Avoid unconstrained estimate/trim/search choices."
+
+[[choice]]
+id = "schedule"
+forms = "BLOCK/WAIT/WAITAOF, pubsub, session pushes, modules with workers"
+constraint = "Explicit ready-key, timeout and completion events; bind decisions to state and pending requests. Model observable silence, timeout and push as distinct from completed ordinary replies."
