@@ -173,11 +173,37 @@ at the parser. The extended profile shifts their semicolon and SQLite reports
 an execution error. Some transaction commands stop at the semicolon in the
 driver. An explicit EOF on their Lean prefixes reaches parser acceptance.
 
-The [transaction syntax algebra](../../Silmaril/Formats/Sqlite/Sql/Transactions/Lemon/Defs.lean)
-projects unnamed BEGIN (deferred, immediate, exclusive), COMMIT/END, and
-ROLLBACK. Tests check the projections after EOF acceptance, including the
-native BEGIN IMMEDIATE and COMMIT streams. An observed command reduction can
-precede a later syntax error. Named transaction suffixes and savepoint
-syntax are outside the algebra. This check gives an initial projection.
-An independent transaction parser equivalence theorem, growable-stack
-refinement, and semantic refinement of SQLite's C actions and driver remain open.
+## Transaction token correspondence
+
+The [independent recognizer](../../Silmaril/Formats/Sqlite/Sql/Transactions/Lemon/Language/Defs.lean)
+accepts lists over BEGIN, DEFERRED, IMMEDIATE, EXCLUSIVE, TRANSACTION,
+COMMIT, END, ROLLBACK, ID, STRING and SEMI. A list must contain one or more
+semicolon-terminated commands. A bare semicolon is an empty command. BEGIN
+allows an optional mode, with DEFERRED as the default. BEGIN, COMMIT/END and
+ROLLBACK allow an optional TRANSACTION suffix with an optional name. In the
+name position the alphabet supplies ID, STRING and the six keywords that
+fall back to ID. Each unnamed transaction contributes one
+[transaction AST](../../Silmaril/Formats/Sqlite/Sql/Transactions/Lemon/Defs.lean).
+Named transactions and empty commands contribute no AST.
+
+The [correspondence](../../Silmaril/Formats/Sqlite/Sql/Transactions/Lemon/Pinned/Thms.lean)
+proves two-way acceptance with the exact AST list in source order. It starts
+with an empty stack, stops on the first failed push, and supplies one explicit
+EOF after all token shifts. It covers arbitrary list lengths at a fixed capacity
+of 50 entries, including the sentinel, and at least eight decisions of fuel per
+push. Under these conditions every list produces acceptance or syntax rejection.
+Smaller fuel budgets may exhaust and leave a push unfinished. Savepoints,
+ROLLBACK TO, EXPLAIN, tokens outside the listed alphabet, tokenizer behavior,
+and SQLite execution are outside this contract.
+
+The finite proof checks 190 concrete stack and syntax-phase pairs with every
+token and EOF using a list-backed view of the normalized table. Both the view
+and the full table use the same terminal lookup, push adapter and bounded
+interpreter. The normal regression reconstructs both full tables from the
+SHA-256-checked pin, compares the direct footprint cells and production
+metadata, and compares all 2,280 bounded one-push reports for each profile.
+The kernel checks the correspondence on the view and the theorem that lifts it
+to any full table passing the finite report comparison. The source downloads,
+reader and full-table reconstruction run in the regression. Generated C
+control, growable stacks, semantic C actions and the SQLite driver have
+separate validation boundaries.

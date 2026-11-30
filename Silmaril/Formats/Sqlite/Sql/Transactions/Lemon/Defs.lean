@@ -1,5 +1,6 @@
 module
 public import Silmaril.Formats.Lemon.Table.Defs
+public import Silmaril.Formats.Sqlite.Sql.Transactions.Lemon.Language.Defs
 
 /-! A scoped semantic algebra for unnamed transaction commands. The caller
 selects the production by source occurrence and supplies the RHS values top first. -/
@@ -8,24 +9,12 @@ namespace Silmaril.Formats.Sqlite.Sql.Transactions.Lemon
 
 open Silmaril.Formats.Lemon.Table (Production)
 
-inductive TransactionMode where
-  | deferred
-  | immediate
-  | exclusive
-  deriving DecidableEq, Repr
-
-/-- The syntax projected by the unnamed-transaction reduction algebra. -/
-inductive TransactionStatement where
-  | begin (mode : TransactionMode)
-  | commit
-  | rollback
-  deriving DecidableEq, Repr
-
 inductive TransactionValue where
   | other
   | mode (value : TransactionMode)
   | unnamedSuffix
   | statement (value : TransactionStatement)
+  deriving DecidableEq, Repr
 
 /-- Project begin modes and unnamed BEGIN, COMMIT/END and ROLLBACK commands.
 A command reduction can occur before a later syntax error. A caller consuming

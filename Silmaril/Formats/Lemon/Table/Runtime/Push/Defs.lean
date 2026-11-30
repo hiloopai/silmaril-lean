@@ -31,7 +31,23 @@ def Tables.forPush (table : Tables) (grammar : Grammar) : PushTable :=
 def terminalInput {T : Type} (name : String) (payload : T) : Input Key T :=
   .token (.terminal (.token name)) payload
 
-def PushTable.decide {T : Type} (table : PushTable) (control : PushControl)
+/-- The part of a normalized table used by the bounded push adapter.
+A finite certificate can supply these queries using a list of checked cells. -/
+structure PushQueries where
+  known : Lookahead → Bool
+  terminal : Control → Lookahead → Option Decision
+  production : RuleId → Option Production
+  gotoAction : Nat → String → Option Decision
+  retained : Nat → Bool
+
+def PushTable.queries (table : PushTable) : PushQueries where
+  known key := table.tables.codes.contains (.terminal key)
+  terminal := table.tables.terminal
+  production rule := table.productions[rule]?
+  gotoAction := table.tables.goto
+  retained state := (table.tables.rows[state]?.join).isSome
+
+def PushQueries.decide {T : Type} (table : PushQueries) (control : PushControl)
     (input : Input Key T) : Silmaril.Formats.Lemon.Runtime.Decision PushControl RuleId :=
   let key := match input with
     | .eof _ => some Lookahead.eof
@@ -40,45 +56,55 @@ def PushTable.decide {T : Type} (table : PushTable) (control : PushControl)
   match key with
   | none => .invalid
   | some key =>
-    if !table.tables.codes.contains (.terminal key) then .invalid
+    if !table.known key then .invalid
     else match control with
     | .accept => .accept
     | .invalid => .invalid
     | .lookup state =>
-      match table.tables.terminal state key with
+      match table.terminal state key with
       | some (.shift target) => .shift (.lookup (.state target))
       | some (.shiftReduce rule) => .shift (.lookup (.pending rule))
       | some (.reduce rule) =>
-        match table.productions[rule]? with
+        match table.production rule with
         | some production => .reduce rule production.rhs.size
         | none => .invalid
       | some .accept => .accept
       | some .error => .error
       | none => .invalid
 
-def PushTable.goto (table : PushTable) (rule : RuleId) (base : PushControl) : PushControl :=
-  match base, table.productions[rule]? with
+def PushQueries.goto (table : PushQueries) (rule : RuleId) (base : PushControl) : PushControl :=
+  match base, table.production rule with
   | .lookup (.state state), some production =>
-    match table.tables.goto state production.lhs with
+    match table.gotoAction state production.lhs with
     | some (.shift target) => .lookup (.state target)
     | some (.reduce next) => .lookup (.pending next)
     | some .accept => .accept
     | _ => .invalid
   | _, _ => .invalid
 
-def PushTable.validTarget (table : PushTable) : PushControl → Bool
-  | .lookup (.state id) => (table.tables.rows[id]?.join).isSome
-  | .lookup (.pending rule) => table.productions.contains rule
+def PushQueries.validTarget (table : PushQueries) : PushControl → Bool
+  | .lookup (.state id) => table.retained id
+  | .lookup (.pending rule) => (table.production rule).isSome
   | .accept => true
   | .invalid => false
 
-def PushTable.machine {T V : Type} (table : PushTable) (shiftValue : T → V) :
+def PushQueries.machine {T V : Type} (table : PushQueries) (shiftValue : T → V) :
     Machine PushControl Key RuleId T V where
   initial := .lookup (.state 0)
   decide := table.decide
   shiftValue := shiftValue
-  lhs rule := .nonterminal ((table.productions[rule]?.map Production.lhs).getD "")
+  lhs rule := .nonterminal (((table.production rule).map Production.lhs).getD "")
   goto := table.goto
   validTarget := table.validTarget
+
+abbrev PushTable.decide {T : Type} (table : PushTable) := table.queries.decide (T := T)
+
+abbrev PushTable.goto (table : PushTable) := table.queries.goto
+
+abbrev PushTable.validTarget (table : PushTable) := table.queries.validTarget
+
+def PushTable.machine {T V : Type} (table : PushTable) (shiftValue : T → V) :
+    Machine PushControl Key RuleId T V :=
+  table.queries.machine shiftValue
 
 end Silmaril.Formats.Lemon.Table.Runtime

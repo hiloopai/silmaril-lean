@@ -37,7 +37,8 @@ CHECK_TARGETS ?= sqlite_file_format_compatibility sqlite_lean sqlite_image_lean 
 CHECK_TARGETS += +Silmaril.X86.PureLeaf.Thms sqlite-pure-propose
 SQLITE_LEMON_TARGETS := sqlite-lemon-tables +Silmaril.Formats.Lemon.Runtime.Tests \
 	+Silmaril.Formats.Lemon.Runtime.Execution.Thms +Silmaril.Formats.Lemon.Table.Thms \
-	+Silmaril.Formats.Lemon.Table.Runtime.Thms +Silmaril.Formats.Lemon.Table.Runtime.Push.Thms
+	+Silmaril.Formats.Lemon.Table.Runtime.Thms +Silmaril.Formats.Lemon.Table.Runtime.Push.Thms \
+	+Silmaril.Formats.Sqlite.Sql.Transactions.Lemon.Pinned.Thms
 CHECK_TARGETS += $(SQLITE_LEMON_TARGETS)
 CHECK_TARGETS += +Silmaril.Wasm.Execution.Core.MemoryProfile.Thms LetIterPackingImportTests LetIterWeakTreeSoundnessTests PEGCoreTests
 CHECK_TARGETS += PEGIRBridgeTests PEGForwardCFGTests
