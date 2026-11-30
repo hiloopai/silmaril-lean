@@ -175,15 +175,18 @@ the list of axioms play no role in fidelity membership.
 
 In Lean, keep baseline derivability fixed and prove that each admitted
 checker is sound for it. Relate admitted function bodies to evaluator
-behavior and preserve that relation through DEFINE and SKOLEM. This covers
-arity and variable checks, the generated termination obligations, freshness
-and protected preinstalled definitions. A theorem accepted by the old
-checker then justifies the executable candidate using the evaluator
-correspondence. Treat decoding, SHA-256, ACL2 proof production and upstream
-replay as sources of input and conformance evidence. The Lean state invariant
-and kernel-checked soundness argument justify switching. Validate the
-candidate’s 26 added rule branches and base fallback against the pinned
-definitions. [Level 2 definitions and theorems][level2] ·
+behavior and preserve that relation through DEFINE and SKOLEM. DEFINE checks
+distinct formals, variable scope and arities. For recursive definitions it
+checks the ordinal and decreasing-call appeals against a tentative arity
+table. The function table accepts repeated definitions only when the
+formals and body match.
+SKOLEM adds the witness axiom and registers a protected runtime stub.
+A theorem accepted by the old checker then justifies the executable
+candidate using the evaluator correspondence. Treat decoding, SHA-256, ACL2
+proof production and upstream replay as sources of input and conformance
+evidence. The Lean state invariant and kernel-checked soundness argument
+justify switching. Validate the candidate’s 26 added rule branches and base
+fallback against the pinned definitions. [Level 2 definitions and theorems][level2] ·
 [HOL4 account of the reflective invariant][soundness]
 
 ## Verification scope
@@ -200,6 +203,19 @@ The clean smoke fetched and verified the source archive, built the standalone
 image, and passed all four runtime checks. A separate manifest audit matched
 all 4,613 reference rows and both joined stream digests. The audit rejected a
 copy of the Level 2 event index with one byte appended.
+
+A complete generation in a fresh directory used the pinned local source
+archive and `--jobs 12`. Its three build commands took 17m38s in total. The
+result used 4.9 GiB of scratch disk and matched every byte count and digest in
+the reference manifest and both joined streams.
+
+A complete run of the driver used a fresh replay directory and the earlier
+corpus with the same manifest. It checked the first 4,610 events in 24m23s,
+accepted the fidelity VERIFY and switch, and produced the expected verdicts
+on the fidelity-deletion input and both isolated-appeal runs.
+A separate direct replay of the exact joined stream exited 0 after event
+4,612 and printed `All commands have been accepted.` It took 24m18s and
+used 1,038,924 KiB peak RSS.
 
 The next milestone is to reconstruct the remaining checker stages through
 Level 11 and compare their generated corpus growth.
