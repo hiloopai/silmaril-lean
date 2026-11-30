@@ -70,6 +70,16 @@ private def loadAndWrite : LetParIter.Tm Unit Instr 1 :=
 private def captured : Parallel.Derivation Instr Γ β loadAndWrite (product word .unit) :=
   .par (.iter .bv (.inr (.let₁ (.op .unit) .bv))) (.op .bv)
 
+-- An environment-uniform image proof alone is sufficient under feedback and
+-- parallel, including the capture under the load's binder.
+example (v : CtxDen Γ → BoundDen β → (i : Fin 1) → value (β.get i))
+    (h : ∀ (free : CtxDen Γ) (bound : BoundDen β) (i : Fin 1),
+      (lower (images i) free bound).MutuallySimulates
+        (Lowered.returning (v free bound i))) (free : CtxDen Γ) (bound : BoundDen β) :
+    (lower (Typing.bsubst images captured) free bound).MutuallySimulates
+      (lower captured free (pullValue (v free bound))) :=
+  lower_bsubst_pullValue captured images free bound (v free bound) (h free bound)
+
 private def betaBody := Typing.underBinder (X := word) captured
 
 -- The let-bound word is duplicated under an effectful feedback loop and its
