@@ -112,9 +112,8 @@ def checkAppend (limits : Many.Limits) {fields : List MixedValueField} (cursor :
     deltas := cursor.deltas - 1
     ordinal := cursor.ordinal + 1 }
 
-def recordBinding {bases : Bases} : Values.Internal.Binding bases → Values.Writer.Internal.Binding
-  | .plain field => .plain field.type
-  | .dictionary field kind index cells _ => .dictionary field.id kind index cells
+def recordBinding {bases : Bases} : Values.Internal.Binding bases → Values.Writer.Internal.Binding :=
+  Values.Writer.Internal.Binding.ofReader
 
 def checkStep (limits : Many.Limits) {fields : List MixedValueField} (cursor : Cursor fields) :
     Step → Except Error ((Event × FramePlan) × Cursor fields)

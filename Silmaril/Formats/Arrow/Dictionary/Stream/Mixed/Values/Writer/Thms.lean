@@ -15,6 +15,16 @@ theorem Internal.records_reference {columns : List FieldInput} {records : List (
       batches.map (List.map ObservedColumn.indices?) = records.map (List.map RecordColumn.indices?) :=
   Proofs.Formats.Arrow.Dictionary.Stream.Mixed.Values.Writer.records_reference expanded
 
+/-- Expansion from checked dictionary bindings retains optional index slots
+and agrees with reference expansion for those same dictionaries. -/
+theorem Internal.bound_records_reference {bindings : List Internal.Binding}
+    {records : List (List RecordColumn)} {first : Nat} {batches : List Batch}
+    (expanded : Signed.Writer.Internal.expandRecordsWith Internal.expandColumn
+      (.shape Signed.Writer.Internal.layoutError) bindings records first = .ok batches) :
+    records.mapM (Signed.Writer.referenceBatchWith Internal.referenceBinding bindings) = some batches ∧
+      batches.map (List.map ObservedColumn.indices?) = records.map (List.map RecordColumn.indices?) :=
+  Proofs.Formats.Arrow.Dictionary.Stream.Mixed.Values.Writer.bound_records_reference expanded
+
 /-- The public reader recovers the schema, typed bases in caller order,
 original index validity and values, and reference-expanded batches through EOS.
 Retaining indices distinguishes a null index from a live index into a null cell. -/

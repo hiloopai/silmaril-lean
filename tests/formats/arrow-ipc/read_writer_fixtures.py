@@ -838,6 +838,44 @@ def check_mixed_dictionary_values_file(directory):
     print(f"{name}: typed bases [0, 1], {len(expected)} indexed batches, {len(source)} file bytes, SHA-256 {digest}")
 
 
+def check_mixed_dictionary_value_delta_file(directory):
+    name = "mixed-dictionary-value-delta-writer"
+    source = (directory / f"{name}.arrow").read_bytes()
+    digest = hashlib.sha256(source).hexdigest()
+    assert digest == "99041725ce96520a6223977c30c55fce620554dfebde22b5752b2cf7259a4973", (name, digest)
+    producer = HERE / "dictionary" / "file-mixed-dictionary-value-deltas.arrow"
+    with pa.ipc.open_file(producer) as original, pa.ipc.open_file(source) as reader:
+        assert reader.schema == original.schema and reader.num_record_batches == 4
+        check_mixed_dictionary_value_schema(reader.schema)
+        expected = [original.get_batch(ordinal) for ordinal in (3, 0, 2, 1)]
+        for ordinal in reversed(range(len(expected))):
+            check_mixed_index_batch(reader.get_batch(ordinal), expected[ordinal], (1, 3))
+        assert reader.read_all().equals(pa.Table.from_batches(expected, schema=reader.schema))
+        first = reader.get_batch(0)
+        assert first[1].indices.to_pylist() == [4, 2] and first[1].to_pylist() == [-7, 2147483647]
+        assert first[3].indices.to_pylist() == [1, 3] and first[3].to_pylist() == [None, "雪"]
+        assert first[3].null_count == 0
+        nullable = reader.get_batch(1)[1]
+        assert nullable.indices.to_pylist() == [0, 1, None]
+        assert nullable.to_pylist() == [-2147483648, None, None] and nullable.null_count == 1
+
+    headers = [(0, 0), (1, 0), (0, 1), (1, 1), (0, 1)]
+    footer = check_dictionary_list_file_wire(source, [None, 0, None, 1], headers, len(expected))
+    schema = pa.ipc.read_message(source[8:footer]).metadata.to_pybytes()
+    assert schema_dictionary_index_types(schema) == [(8, 0), (16, 1)]
+    layouts = [(2, 0b01, (1, 8), 1), (2, 0b01, (1, 12, 2), 1),
+               (2, 0b01, (1, 8), 1), (2, 0b11, (1, 12, 3), 0), (1, 0b1, (1, 4), 0)]
+    for (offset, metadata, body), (id_, delta), (rows, bitmap, sizes, nulls) in zip(
+        footer_blocks(source, footer, 2), headers, layouts, strict=True,
+    ):
+        message = pa.ipc.read_message(source[offset:offset + metadata + body])
+        check_typed_dictionary_wire(message, id_, rows, bitmap, sizes, nulls=nulls, delta=delta)
+    for (offset, metadata, body), batch in zip(footer_blocks(source, footer, 3), expected, strict=True):
+        message = pa.ipc.read_message(source[offset:offset + metadata + body])
+        check_mixed_index_record_wire(message, batch.num_rows, [(3, 1), (7, 2)], 4, 9)
+    print(f"{name}: typed appends [0, 1, 0], {len(expected)} indexed batches, {len(source)} file bytes, SHA-256 {digest}")
+
+
 def check_many_dictionary_delta_file(directory):
     name = "dictionary-file-many-deltas"
     source = (directory / f"{name}.arrow").read_bytes()
@@ -1032,6 +1070,7 @@ def main():
             check_mixed_signed_dictionary_file(args.directory)
             check_mixed_integer_dictionary_file(args.directory)
             check_mixed_dictionary_values_file(args.directory)
+            check_mixed_dictionary_value_delta_file(args.directory)
             check_many_dictionary_delta_file(args.directory)
         if args.streams:
             for name, case in DICTIONARY_STREAMS.items():

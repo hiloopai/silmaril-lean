@@ -24,25 +24,53 @@ private theorem map_error_ok {ε δ α : Type} {x : Except ε α} {f : ε → δ
     (success : x.mapError f = .ok a) : x = .ok a := by
   cases x <;> simp_all [Except.mapError]
 
-private theorem column_reference {ordinal column : Nat} {field : FieldInput} {values : RecordColumn}
+private theorem binding_reference {ordinal column : Nat} {binding : Binding} {values : RecordColumn}
     {observed : Values.ObservedColumn}
-    (success : expandColumn ordinal column (FieldInput.binding field) values = .ok observed) :
-    referenceColumn field values = some observed ∧
+    (success : expandColumn ordinal column binding values = .ok observed) :
+    referenceBinding binding values = some observed ∧
       Stream.Mixed.Values.Writer.ObservedColumn.indices? observed = values.indices? := by
-  cases field with
-  | plain field =>
-    obtain ⟨name, nullable, kind⟩ := field
+  cases binding with
+  | plain kind =>
     cases kind <;> cases values <;> first | contradiction | cases success; exact ⟨rfl, rfl⟩
-  | dictionary field kind index base =>
+  | dictionary id kind index base =>
     cases values with
     | int32 | utf8 => contradiction
     | indices indices =>
       obtain ⟨_, _, success⟩ := bind_ok success
       obtain ⟨values, expanded, exactColumn⟩ := bind_ok success
       cases exactColumn
-      have reference := (Signed.expand_reference base.observe indices 0).symm
-      rw [map_error_ok expanded] at reference
-      exact ⟨by simp [referenceColumn, reference, Except.toOption], rfl⟩
+      have reference := (Signed.expand_reference base.toList indices 0).symm
+      have expandedArray := map_error_ok expanded
+      have expandedList : Signed.expandFrom base.toList.toArray 0 indices = .ok values := by
+        simpa using expandedArray
+      rw [expandedList] at reference
+      exact ⟨by simp [referenceBinding, reference, Except.toOption], rfl⟩
+
+private theorem column_reference {ordinal column : Nat} {field : FieldInput} {values : RecordColumn}
+    {observed : Values.ObservedColumn}
+    (success : expandColumn ordinal column (FieldInput.binding field) values = .ok observed) :
+    referenceColumn field values = some observed ∧
+      Stream.Mixed.Values.Writer.ObservedColumn.indices? observed = values.indices? := by
+  have bound := binding_reference success
+  cases field with
+  | plain field =>
+    obtain ⟨name, nullable, kind⟩ := field
+    cases kind <;> cases values <;> exact bound
+  | dictionary field kind index base =>
+    cases values with
+    | int32 | utf8 => exact bound
+    | indices _ => simpa [FieldInput.binding, referenceBinding, referenceColumn] using bound
+
+theorem bound_records_reference {bindings : List Binding} {records : List (List RecordColumn)}
+    {first : Nat} {batches : List Values.Batch}
+    (expanded : Signed.Writer.Internal.expandRecordsWith expandColumn (.shape Signed.Writer.Internal.layoutError)
+      bindings records first = .ok batches) :
+    records.mapM (Signed.Writer.referenceBatchWith referenceBinding bindings) = some batches ∧
+      batches.map (List.map Stream.Mixed.Values.Writer.ObservedColumn.indices?) =
+        records.map (List.map RecordColumn.indices?) :=
+  Signed.Writer.Internal.records_reference_by
+    (reference := referenceBinding) (binding := id) (fields := bindings)
+    (fun _ _ _ _ _ decoded => binding_reference decoded) (by simpa using expanded)
 
 theorem records_reference {columns : List FieldInput} {records : List (List RecordColumn)}
     {first : Nat} {batches : List Values.Batch} (expanded : expandRecords columns records first = .ok batches) :

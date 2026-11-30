@@ -97,3 +97,28 @@ The first physical record then uses indices from physically later deltas.
 Both readers agree on the changed Int32 lookup and the unchanged UTF-8 lookup.
 Native controls include a UTF-8 delta relabeled as Int32 and an invalid
 live index in the second footer record. [Fixture hashes](../../scripts/arrow-ipc-dictionary/SHA256SUMS)
+
+## Append-only indexed writing
+
+`Dictionary.File.Mixed.Values.Delta.Writer.emit` supplies one typed full
+base per schema ID, a list of typed appends, and a list of records. The file
+places bases in schema order, appends in caller order, and then records in
+caller order. Its two footer vectors describe those frames explicitly.
+Preflight checks declared types, exact physical layouts and the shared
+dictionary and file budgets. Each live record index must fit both its
+declared wire width and the final dictionary for its schema ID. A null
+index remains separate from a live index selecting a null cell.
+
+`Writer.emit_readback` ties the emitted footer and extents to the public
+indexed reader. `Writer.emit_roundtrip` proves exact schema, typed
+updates, final dictionaries and original optional indices, with
+reference-expanded record batches by footer ordinal and in sequence.
+
+The emitted `mixed-dictionary-value-delta-writer.arrow` has an Int32
+append, a UTF-8 append, and a second Int32 append. PyArrow 26.0.1 reads
+four batches and checks all footer descriptors and typed layouts. Its
+first record selects appended indices under file lookup rules. Native
+tests pass that same record before the appends to the typed stream
+writer and observe its bounds refusal. Further controls cover a wrong
+typed delta, an out-of-range index and a live index that exceeds its
+wire width even though its final dictionary contains the cell.

@@ -50,7 +50,7 @@ namespace Internal
 
 open Stream.Many.Writer.Internal (checkBaseSchema checkRecord debit expandRecords recordFrames)
 open Stream.Many.Internal (baseFrameWork bindingWork)
-open File.Writer.Internal (AssemblyOf checkBody checkMetadataSize dictionaryFrame dictionaryInput dictionarySize)
+open File.Writer.Internal (AssemblyOf checkBody checkMetadataSize dictionaryFrame typedDictionaryInput dictionarySizeFor)
 open Many.Writer.Internal (assembleFrames footerSizeWith streamLimits)
 open Delta.Internal (Budget advanceSizes initialBudget previousSize)
 
@@ -59,25 +59,37 @@ structure DictionaryCursor where
   budget : Budget
   wire : Nat
 
-def checkUpdate (limits : File.Limits) (fields : List Field) (ordinal : Nat)
-    (cursor : DictionaryCursor) (update : Update) : Except Error DictionaryCursor := do
+/-- Check the shared file-update budgets before measuring or serializing a
+typed dictionary body. The caller checks its value layout against the schema. -/
+def checkTypedUpdate (limits : File.Limits) (fields : List Field) (ordinal : Nat)
+    (cursor : DictionaryCursor) (id : Int) (delta : Bool) (values : Arrow.Writer.ColumnValues) :
+    Except Error DictionaryCursor := do
   let refuse := Error.dictionary ordinal
-  let old ← (previousSize fields cursor.sizes update.id update.delta).mapError refuse
+  let old ← (previousSize fields cursor.sizes id delta).mapError refuse
   let budget := cursor.budget
   let frameWork := baseFrameWork limits.ipc.fields
   -- Bound traversal of caller-supplied cells before measuring UTF-8 sizes.
   let cap := min limits.ipc.rows (min (min budget.entries budget.decoded)
     (min (budget.copies - old) (budget.work - frameWork - old)))
-  let count := if (update.values.drop cap).isEmpty then update.values.length else cap + 1
+  let exceeds := match values with
+    | .int32 cells => !(cells.drop cap).isEmpty
+    | .utf8 cells => !(cells.drop cap).isEmpty
+  let count := if exceeds then cap + 1 else values.length
   if count > limits.ipc.rows then throw (.shape (.encoding (.wire (.limit .rows))))
   let size := old + count
-  let budget ← (budget.debit update.delta 0 count size frameWork).mapError refuse
-  let batch := dictionaryInput update.values
+  let budget ← (budget.debit delta 0 count size frameWork).mapError refuse
+  let metadataBytes := dictionarySizeFor values.type
+  (checkMetadataSize limits.ipc metadataBytes).mapError (.shape ∘ .encoding)
+  let batch := typedDictionaryInput values
   (checkBody limits batch).mapError (.shape ∘ .encoding)
   let bytes := batch.bodySize
   let budget ← (budget.debitBytes bytes).mapError refuse
-  let wire ← (debit .wireLimit cursor.wire (8 + dictionarySize + bytes)).mapError .shape
-  return ⟨advanceSizes cursor.sizes update.id update.delta size, budget, wire⟩
+  let wire ← (debit .wireLimit cursor.wire (8 + metadataBytes + bytes)).mapError .shape
+  return ⟨advanceSizes cursor.sizes id delta size, budget, wire⟩
+
+def checkUpdate (limits : File.Limits) (fields : List Field) (ordinal : Nat)
+    (cursor : DictionaryCursor) (update : Update) : Except Error DictionaryCursor :=
+  checkTypedUpdate limits fields ordinal cursor update.id update.delta (.utf8 update.values)
 
 /-- Validate and charge every planned dictionary and record block before
 constructing the final dictionaries or serializing any frames. -/

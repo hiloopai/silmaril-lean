@@ -90,10 +90,9 @@ def schemaPayloadSize (fields : List MixedValueField) : Nat :=
 
 def schemaFrame (fields : List MixedValueField) : KBytes := schemaFrameWith (schemaPayload fields)
 
-/-- Charge the schema, full typed bases and binding. The caller supplies
-the additional work for stream EOS or the indexed file layout. -/
-def prepareBasesWith (limits : Limits) (columns : List FieldInput) (reserveWork : Nat → Nat → Nat) :
-    Except Error (Budget × Nat) := do
+/-- Check the shared schema, reserving its frame and EOS and validating
+the supplied type of each full base. -/
+def prepareSchema (limits : Limits) (columns : List FieldInput) : Except Error Budget := do
   if !(columns.drop limits.stream.ipc.fields).isEmpty then
     throw (.shape (.shape (.encoding (.wire (.limit .fields)))))
   let fields := columns.map FieldInput.field
@@ -106,8 +105,16 @@ def prepareBasesWith (limits : Limits) (columns : List FieldInput) (reserveWork 
   for column in columns do
     if let .dictionary field kind _ base := column then
       if kind != base.type then throw (.baseType field.id kind base.type)
-  (checkBaseValues limits fields.length (bases.map Prod.snd) initial
-    (reserveWork fields.length dictionaries.length)).mapError (.shape ∘ .shape)
+  return initial
+
+/-- Charge the schema, full typed bases and binding. The caller supplies
+the additional work for stream EOS or the indexed file layout. -/
+def prepareBasesWith (limits : Limits) (columns : List FieldInput) (reserveWork : Nat → Nat → Nat) :
+    Except Error (Budget × Nat) := do
+  let initial ← prepareSchema limits columns
+  let bases := basesOf columns
+  (checkBaseValues limits columns.length (bases.map Prod.snd) initial
+    (reserveWork columns.length bases.length)).mapError (.shape ∘ .shape)
 
 def prepareBases (limits : Limits) (input : Input) : Except Error (Budget × Nat) :=
   prepareBasesWith limits input.columns (fun width _ => recordFrameWork width)
@@ -125,6 +132,17 @@ inductive Binding where
 def FieldInput.binding : FieldInput → Binding
   | .plain field => .plain field.type
   | .dictionary field kind index base => .dictionary field.id kind index base.observe.toArray
+
+def Binding.ofReader {bases : Bases} : Values.Internal.Binding bases → Binding
+  | .plain field => .plain field.type
+  | .dictionary field kind index cells _ => .dictionary field.id kind index cells
+
+def referenceBinding : Binding → RecordColumn → Option Values.ObservedColumn
+  | .plain .int32, .int32 values => some (.plain (ColumnValues.int32 values).observe)
+  | .plain .utf8, .utf8 values => some (.plain (ColumnValues.utf8 values).observe)
+  | .dictionary _ kind _ base, .indices indices =>
+    (Signed.referenceExpand base.toList indices).map fun values => .dictionary indices ⟨kind, values⟩
+  | _, _ => none
 
 def expandColumn (ordinal column : Nat) :
     Binding → RecordColumn → Except Error Values.ObservedColumn
