@@ -12,4 +12,5 @@ open Silmaril.Formats.Hive.Manifest.Heterogeneous
 #print axioms read_eos
 #print axioms read_first_error
 #print axioms project_agrees
+#print axioms project_prefix
 #print axioms project_counts
