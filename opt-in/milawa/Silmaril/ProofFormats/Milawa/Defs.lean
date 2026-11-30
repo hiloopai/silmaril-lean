@@ -126,6 +126,11 @@ def decodeFormula : Object → Except String Formula
     return .por (← decodeFormula a) (← decodeFormula b)
   | _ => throw "invalid formula"
 
+def decodeFormulas : Object → Except String (List Formula)
+  | .symbol "NIL" => pure []
+  | .cons head tail => return (← decodeFormula head) :: (← decodeFormulas tail)
+  | _ => throw "invalid formula list"
+
 private def decodeMethod : String → Except String Method
   | "AXIOM" => pure .axiom
   | "THEOREM" => pure .theorem
@@ -147,6 +152,22 @@ private def decodeSigma : Object → Except String Substitution
     return (key, ← decodeTerm replacement) :: (← decodeSigma rest)
   | _ => throw "invalid substitution list"
 
+private def decodeSigmas : Object → Except String (List Substitution)
+  | .symbol "NIL" => pure []
+  | .cons head tail => return (← decodeSigma head) :: (← decodeSigmas tail)
+  | _ => throw "invalid list of substitutions"
+
+private def decodeBranches : List Formula → Object → Except String (List InductionBranch)
+  | [], .symbol "NIL" => pure []
+  | condition :: rest, .cons head tail =>
+    return ⟨condition, ← decodeSigmas head⟩ :: (← decodeBranches rest tail)
+  | _, _ => throw "induction cases and substitution lists must have equal lengths"
+
+private def decodeInduction : Object → Except String InductionData
+  | .cons measure (.cons cases (.cons substitutions (.symbol "NIL"))) =>
+    return ⟨← decodeTerm measure, ← decodeBranches (← decodeFormulas cases) substitutions⟩
+  | _ => throw "invalid induction extras"
+
 private def decodeExtras (method : Method) (raw : Object) : Except String (Option Substitution) :=
   match method, raw with
   | _, .symbol "NIL" => pure none
@@ -156,10 +177,13 @@ private def decodeExtras (method : Method) (raw : Object) : Except String (Optio
 mutual
   def decodeAppeal : Object → Except String Appeal
     | .cons (.symbol tag) (.cons result rest) => do
-      let method ← decodeMethod tag
       let conclusion ← decodeFormula result
       let (subproofs, rawExtras) ← decodeAppealTail rest
-      return .node method conclusion subproofs (← decodeExtras method rawExtras)
+      if tag == "INDUCTION" then
+        return .node (.induction (← decodeInduction rawExtras)) conclusion subproofs none
+      else
+        let method ← decodeMethod tag
+        return .node method conclusion subproofs (← decodeExtras method rawExtras)
     | _ => throw "invalid appeal"
 
   private def decodeAppealTail : Object → Except String (List Appeal × Object)

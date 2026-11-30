@@ -31,30 +31,49 @@ find "${source_dirs[@]}" -name '*.lean' -print0 | xargs -0 awk '
     }
   }
   END { exit bad }' || status=1
-# Each module in these source trees is matched by exactly one library's globs.
+# Check library ownership by module name across source directories, as the Lake cache does.
 python3 -I - <<'PY' || status=1
-import pathlib, tomllib
+import pathlib, sys, tomllib
+from collections import defaultdict
+
 names = {"Silmaril", "SilmarilSpecTec", "SilmarilSpecTecMeta", "SilmarilWasiWit",
          "SilmarilWasmProject", "SilmarilLogicGraphData", "SilmarilMilawa"}
-libs = [lib for lib in tomllib.load(open("lakefile.toml", "rb"))["lean_lib"] if lib["name"] in names]
-roots = {pathlib.Path(lib.get("srcDir", ".")) for lib in libs}
-def hit(g, m):
-    if g.endswith(".*"): return m == g[:-2] or m.startswith(g[:-1])
-    if g.endswith(".+"): return m.startswith(g[:-1])
-    return m == g
+libraries = tomllib.load(open("lakefile.toml", "rb"))["lean_lib"]
+source_roots = {}
+glob_owners = defaultdict(set)
+for lib in libraries:
+    name = lib["name"]
+    source_roots[name] = pathlib.Path(lib.get("srcDir", "."))
+    roots = lib.get("roots") or [name]
+    for glob in lib.get("globs") or roots:
+        glob_owners[glob].add(name)
+
+def owners(module):
+    found = glob_owners.get(module, set()) | glob_owners.get(module + ".*", set())
+    prefix = module
+    while "." in prefix:
+        prefix = prefix.rsplit(".", 1)[0]
+        found.update(glob_owners.get(prefix + ".*", ()))
+        found.update(glob_owners.get(prefix + ".+", ()))
+    return found
+
+# A root matched by its library's globs also claims every module below it.
+for lib in libraries:
+    name = lib["name"]
+    for root in lib.get("roots") or [name]:
+        if name in owners(root):
+            glob_owners[root + ".+"].add(name)
+
 bad = 0
-for root in sorted(roots):
+for root in sorted({source_roots[name] for name in names if name in source_roots}):
     paths = sorted((root / "Silmaril").rglob("*.lean"))
     if (root / "Silmaril.lean").is_file():
         paths.append(root / "Silmaril.lean")
-    for p in paths:
-        m = ".".join(p.relative_to(root).with_suffix("").parts)
-        owners = [lib["name"] for lib in libs
-                  if pathlib.Path(lib.get("srcDir", ".")) == root
-                  and any(hit(g, m) for g in lib["globs"])]
-        if len(owners) != 1:
-            print(f"error: {p} is matched by {owners or 'no'} library globs in lakefile.toml",
-                  file=__import__("sys").stderr)
+    for path in paths:
+        module = ".".join(path.relative_to(root).with_suffix("").parts)
+        found = owners(module)
+        if len(found) != 1 or any(source_roots[name] != root for name in found):
+            print(f"error: {path} needs one library owner at {root}; found {sorted(found)}", file=sys.stderr)
             bad = 1
 raise SystemExit(bad)
 PY

@@ -1,6 +1,8 @@
 module
 
 public import Silmaril.Logic.Milawa.Defs
+public import Silmaril.Logic.ACL2.Ordinals.Defs
+import Silmaril.Proofs.Logic.Milawa.Ordinals
 import Silmaril.Proofs.Logic.Milawa.Soundness
 
 public section
@@ -56,19 +58,58 @@ theorem Formula.functionalEquality_valid (interpret : Interpretation) {formula :
     (checked : formula.functionalEquality [] [] = true) : formula.Valid interpret :=
   Proofs.functionalEquality_valid interpret checked
 
-/-- The checker establishes validity under its input theory and, when enabled, the primitive semantics. -/
+/-- Preserve naturals and pairs for comparison with ACL2's ordinal notation. -/
+def Object.ordinalEncoding (value : Object) : Silmaril.Logic.ACL2.Ordinals.Encoding :=
+  Proofs.ordinalEncoding value
+
+/-- Milawa and ACL2 recognize exactly the same ordinal encodings on the translated objects. -/
+theorem Object.ordp_eq_ordinalEncoding (value : Object) :
+    value.ordp = value.ordinalEncoding.oP :=
+  Proofs.ordp_eq value
+
+/-- The total source comparison agrees with ACL2's order on recognized operands. -/
+theorem Object.ordLess_eq_ordinalEncoding {a b : Object}
+    (ha : a.ordp = true) (hb : b.ordp = true) :
+    a.ordLess b = a.ordinalEncoding.oLt b.ordinalEncoding :=
+  Proofs.ordLess_of_valid a b ((Proofs.ordp_eq a) ▸ ha) ((Proofs.ordp_eq b) ▸ hb)
+
+theorem ordinalInterpretation_compatible (fallback : Interpretation) :
+    (ordinalInterpretation fallback).OrdinalCompatible :=
+  Proofs.ordinalInterpretation_compatible fallback
+
+/-- Assigning the ORD operations preserves compatibility with the base-evaluation whitelist. -/
+theorem ordinalInterpretation_preservesBase {fallback : Interpretation}
+    (compatible : fallback.BaseCompatible) : (ordinalInterpretation fallback).BaseCompatible :=
+  Proofs.ordinalInterpretation_preservesBase compatible
+
+/-- The standalone comparison is well-founded on values accepted by the standalone recognizer. -/
+theorem Interpretation.OrdinalCompatible.wellFounded {interpret : Interpretation}
+    (compatible : interpret.OrdinalCompatible) : WellFounded interpret.ordinalLt :=
+  Proofs.ordinalCompatible_wellFounded compatible
+
+/-- Basis, cases, ordinal recognition and all decreases imply the result by well-founded
+induction on the measure evaluated at each valuation. -/
+theorem InductionData.valid_of_obligations {interpret : Interpretation}
+    (wf : WellFounded interpret.ordinalLt) {data : InductionData} {result : Formula}
+    (proved : ∀ f ∈ data.obligations result, f.Valid interpret) : result.Valid interpret :=
+  Proofs.induction_sound wf proved
+
+/-- The checker establishes validity under its input theory and the semantics of the
+explicitly enabled rule families. -/
 theorem Appeal.check_sound {interpret : Interpretation} {ctx : Context} {appeal : Appeal}
     (valid : ctx.Valid interpret) (compatible : ctx.baseEval = true → interpret.BaseCompatible)
+    (ordinal : ctx.induction = true → interpret.OrdinalCompatible)
     (accepted : appeal.check ctx = true) :
     appeal.conclusion.Valid interpret :=
-  Proofs.check_sound valid compatible appeal accepted
+  Proofs.check_sound valid compatible (fun enabled => (ordinal enabled).wellFounded) appeal accepted
 
 /-- VERIFY establishes the announced statement and preserves validity of the theorem context. -/
 theorem VerifyEvent.apply_sound {interpret : Interpretation} {ctx next : Context} {event : VerifyEvent}
     (valid : ctx.Valid interpret) (compatible : ctx.baseEval = true → interpret.BaseCompatible)
+    (ordinal : ctx.induction = true → interpret.OrdinalCompatible)
     (accepted : event.apply ctx = some next) :
     event.statement.Valid interpret ∧ next.Valid interpret :=
-  Proofs.verify_sound valid compatible accepted
+  Proofs.verify_sound valid compatible (fun enabled => (ordinal enabled).wellFounded) accepted
 
 /-- The three source axioms used by the replay hold in the object semantics. -/
 theorem prefixContext_valid (interpret : Interpretation) : prefixContext.Valid interpret :=
