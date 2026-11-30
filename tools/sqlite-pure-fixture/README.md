@@ -1,8 +1,10 @@
 # SQLite pure IR target fixture
 
 Start with `sqlite3_setlk_timeout` in the default corpus and matched Clang
-3.54.1 builds. It gives two straight-line implementations of the same
-guarded return contract. `sqlite3MemRoundup`, `sqlite3_libversion_number`
+3.54.1 builds. With `SQLITE_ENABLE_SETLK_TIMEOUT` and
+`SQLITE_ENABLE_API_ARMOR` absent, both straight-line bodies return
+`SQLITE_RANGE` for signed `ms < -1` and `SQLITE_OK` otherwise.
+`sqlite3MemRoundup`, `sqlite3_libversion_number`
 and `sqlite3_threadsafe` are replay controls with existing exact-state
 proofs for those two artifacts.
 [Existing proofs](../sqlite-leaf-check/README.md)
@@ -45,9 +47,9 @@ profile JSON files retain the census. `targets.json` joins the curated
 contracts with matching symbol rows, sizes, offsets, body hex and
 normalized instructions. Empty body lists represent absent matching
 symbols. Source coordinates pair the embedded source filename with a
-physical line number in the 3.54.1 amalgamation. The original comparison
-used the same compiler and linker
-flags for each compiler. The default corpus uses a separate recipe.
+physical line number in the 3.54.1 amalgamation. The matrix passes the
+same compiler and linker flags to both drivers. The default corpus uses
+a separate recipe.
 [Matrix builder](https://github.com/hiloopai/silmaril-lean/tree/a29561a4a16ee37a98e569412a4b8ede52e47793/reports/sqlite/elf-comparison) · [Default corpus receipt](../../corpus/elf/sqlite/x86_64/receipt.json) · [Small receipt](../../corpus/variants/sqlite/3.54.1/small/x86_64/O2/unstripped/receipt.json)
 
 ## Measurement scope
@@ -61,8 +63,11 @@ instruction boundaries from the symbol entry. The whitelist is for
 scalar GPR instructions. Both edges of a conditional branch are visited.
 C includes rejected bodies and cases outside the whitelist. The inventory
 covers symbols, so inline regions are outside its denominator.
+The default GCC corpus has 1,626 symbol rows and 1,617 distinct nonempty
+extents. Of those rows, 31 are A, one is B, and 1,594 are C.
 
-- **A** has a straight-line register-only path to a plain SysV `RET`.
+- **A** has a straight-line register-only path to a plain SysV `RET`,
+  which reads the eight-byte return slot.
 - **B** has in-region acyclic branches or a pinned diagnostic cycle
   with a separately audited bound. The loop on `sqlite3VarintLen`
   shifts a u64 by 7 each iteration. The loop on
@@ -82,3 +87,16 @@ The timeout's forms are in `X86.Ext`. The errno specialization uses
 `Ext9` register BT. The GCC conversion additionally needs immediate
 IMUL and ADC from `Ext9` and the 16-bit SAR form from `Narrow9`.
 [Call-graph inventory](../sqlite-call-graph/README.md) · [Source atlas](https://github.com/hiloopai/silmaril-lean/pull/5404)
+
+## Lean proof coverage
+
+The Python replay produces measurements. The independent Lean checker
+replays conditional machine-execution certificates for all 245 stock A
+rows, including `sqlite3_global_recover`. Its signed timeout result theorem
+covers the four matched GCC and Clang objects for 3.50.4 and 3.54.1. Its
+acyclic result theorem covers the two byte-identical Clang
+`sqliteErrorFromPosixError` spans in the 3.54.1 stock matrix and diagnostic
+builds. These certificates take executable entry mapping and a valid
+SysV return slot as premises. The original three controls also have the
+ELF placement and relocation checks in #5506.
+[Checker and certificate replay](../../docs/projects/sqlite-pure-translation.md) · [ELF proofs](../sqlite-leaf-check/README.md)
