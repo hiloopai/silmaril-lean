@@ -131,7 +131,7 @@ theorem evalArgs_map (interpret : Interpretation) (env : Valuation) (args : Argu
   | cons head tail => simp [Term.evalArgs, Arguments.toList, evalArgs_map interpret env tail]
 termination_by structural args
 
-private theorem length_toList (args : Arguments) : args.toList.length = args.length := by
+theorem length_toList (args : Arguments) : args.toList.length = args.length := by
   cases args with
   | nil => rfl
   | cons head tail => simp [Arguments.toList, Arguments.length, length_toList tail]
@@ -148,7 +148,7 @@ private theorem lookup_zip_map {α β : Type} (f : α → β) (formals : List St
     | cons arg args =>
       cases hit : name == formal <;> simp [List.lookup_cons, hit, ih]
 
-private theorem lookup_zip_isSome {α : Type} {formals : List String} {args : List α}
+theorem lookup_zip_isSome {α : Type} {formals : List String} {args : List α}
     {name : String} (length : formals.length ≤ args.length) (mem : name ∈ formals) :
     ((formals.zip args).lookup name).isSome := by
   rw [← List.map_fst_zip length] at mem

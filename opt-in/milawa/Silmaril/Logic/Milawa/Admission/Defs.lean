@@ -14,6 +14,10 @@ structure RecursiveCall where
   rulers : List Term
   deriving DecidableEq, Repr
 
+/-- Apply the source lambda substitution to both ordered components of a call. -/
+def RecursiveCall.substitute (sigma : Substitution) (call : RecursiveCall) : RecursiveCall :=
+  ⟨call.actuals.map (Term.substitute sigma), call.rulers.map (Term.substitute sigma)⟩
+
 def addRuler (test : Term) (calls : List RecursiveCall) : List RecursiveCall :=
   calls.map fun call => { call with rulers := test :: call.rulers }
 
@@ -29,8 +33,7 @@ mutual
       if target = name then ⟨args.toList, []⟩ :: calls else calls
     | .lambdaApp formals body actuals =>
       let sigma := formals.zip actuals.toList
-      argsCallMap name actuals ++ (callMap name body).map fun call =>
-        ⟨call.actuals.map (Term.substitute sigma), call.rulers.map (Term.substitute sigma)⟩
+      argsCallMap name actuals ++ (callMap name body).map (RecursiveCall.substitute sigma)
 
   def argsCallMap (name : String) : Arguments → List RecursiveCall
     | .nil => []
