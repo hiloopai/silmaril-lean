@@ -38,8 +38,8 @@ private noncomputable def liftBoth (input : Input := .memory 0) : P Mock.mock Wo
 
 private noncomputable def initial (lastSlot : UInt8)
     (input : Input := .memory 0) : Machine.Config Mock.mock World where
+  core := { mems := [⟨.i32, data lastSlot⟩] }
   store := { CStore.empty with
-    core := { mems := [⟨.i32, data lastSlot⟩] }
     insts := [{}]
     resourceTypes := [{ impl := some ⟨0⟩ }]
     tasks := [{ ft := ⟨[], none, false⟩, opts := {}, inst := ⟨0⟩, caller := ⟨0⟩ }]
@@ -214,9 +214,9 @@ private noncomputable def callerProgram (mode : ResolveMode) (spill : Bool) (slo
 
 private noncomputable def callerInitial (mode : ResolveMode) (spill : Bool) (slot : UInt8) :
     Machine.Config Mock.mock CallerLog where
-  store := { (initial 0).store with
-    core := { mems := [⟨.i32, ⟨#[1, 0, 0, 0, slot, 0, 0, 0, 10, 0, 0, 0,
-      11, 0, 0, 0, 12, 0, 0, 0, 0, 0, 0, 0]⟩⟩] } }
+  core := { mems := [⟨.i32, ⟨#[1, 0, 0, 0, slot, 0, 0, 0, 10, 0, 0, 0,
+      11, 0, 0, 0, 12, 0, 0, 0, 0, 0, 0, 0]⟩⟩] }
+  store := (initial 0).store
   host := {}
   ctl := [Machine.Activation.ofProg (some ⟨0⟩) (callerProgram mode spill slot)]
 
@@ -243,7 +243,7 @@ theorem whole_caller_lift_keeps_nominal_identity_and_resolve_uses_cursor (X : Mo
       let result := runCaller X .immediate spill 2
       (result.outcome, result.config.host.owners.map receiptSummary,
         result.config.host.lowerReply, callerPosition result.config.store,
-        result.config.store.core.mems[0]?.bind (·.bytes.data[20]?)) =
+        result.config.core.mems[0]?.bind (·.bytes.data[20]?)) =
       (.resolved, [(⟨0⟩, 77), (⟨1⟩, 77)], [i32Flat AsyncRef.AsyncLowerResult.returned.pack],
         some (if spill then 1 else 2), some 42) := by
   intro spill
@@ -264,7 +264,7 @@ theorem cancelling_before_or_after_start_preserves_the_reference_phase (X : Mock
         true 2
       (result.outcome, result.config.host.owners.map receiptSummary, result.config.host.lowerReply,
         result.config.host.cancelReply, callerPosition result.config.store,
-        result.config.store.core.mems[0]?.bind (·.bytes.data[20]?)) =
+        result.config.core.mems[0]?.bind (·.bytes.data[20]?)) =
       (.resolved, if beforeStart then [] else [(⟨0⟩, 77), (⟨1⟩, 77)],
         [i32Flat (if beforeStart then AsyncRef.AsyncLowerResult.pending .starting 3
           else .pending .started 2).pack],

@@ -109,12 +109,12 @@ private def config (spill async_ : Bool) (storedBorrow : Bool := false) (scenari
     Option (Machine.Config engine (HostState (signature spill storedBorrow))) := do
   let (core, inst) ← instantiate spill async_ storedBorrow
   let store : CStore engine := { CStore.empty with
-    core, insts := [{}], resourceTypes := [{ impl := some ⟨0⟩ }],
+    insts := [{}], resourceTypes := [{ impl := some ⟨0⟩ }],
     funcs := [.host (callee spill async_ storedBorrow).funcType ⟨0⟩]
     tasks := [{ ft := ⟨[], none, false⟩, opts := {}, inst := ⟨0⟩, caller := ⟨0⟩ }]
     threads := [{ status := .running, task := ⟨0⟩ }] }
   return {
-    store, host := {}, conts := [none]
+    store, core, host := {}, conts := [none]
     ctl := [Machine.Activation.ofProg (some ⟨0⟩) (program spill async_ storedBorrow inst scenario)] }
 
 private def ready {spill storedBorrow : Bool} : HostReady (HostState (signature spill storedBorrow)) := fun _ _ => false
@@ -142,7 +142,7 @@ private def regression (spill async_ : Bool) : Bool :=
     result.outcome == .resolved && state.publications == [(1, 1), (2, 2)] &&
     state.refusals == [.accept (.boundary (.invalidChild 1))] && summaries == [[2, 3], [0, 1]] &&
     journaled == [some [0, 1], some [2, 3]] &&
-    (result.config.store.core.mems[0]?.map fun mem => (mem.bytes.extract 128 152).data) ==
+    (result.config.core.mems[0]?.map fun mem => (mem.bytes.extract 128 152).data) ==
       some #[1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0]
 
 #guard regression false false
@@ -166,7 +166,7 @@ private def rejectedSchema (out : Nat) (resultTraps : Bool) : Bool :=
         result.outcome == .trap && result.labels.any (fun label => match label with
           | .trap .outOfBounds => true
           | _ => false)
-      else result.outcome == .resolved && result.config.store.core.mems[0]?.bind (·.bytes.data[out]?) == some 1)
+      else result.outcome == .resolved && result.config.core.mems[0]?.bind (·.bytes.data[out]?) == some 1)
 
 private def rejectedMemoryWidth : Bool :=
   match config false false false (.one 2 128) with
@@ -234,12 +234,12 @@ private def deferredConfig (spill stale : Bool) (pollOut : Option Nat := none) :
     Option (Machine.Config engine (HostState (signature spill))) := do
   let (core, inst) ← instantiate spill true false true
   let store : CStore engine := { CStore.empty with
-    core, insts := [{}], resourceTypes := [{ impl := some ⟨0⟩ }],
+    insts := [{}], resourceTypes := [{ impl := some ⟨0⟩ }],
     funcs := [.host (callee spill true).funcType ⟨0⟩],
     tasks := [{ ft := ⟨[], none, false⟩, opts := {}, inst := ⟨0⟩, caller := ⟨0⟩ }],
     threads := [{ status := .running, task := ⟨0⟩ }] }
   return {
-    store, host := {}, conts := [none]
+    store, core, host := {}, conts := [none]
     ctl := [Machine.Activation.ofProg (some ⟨0⟩) (deferredProgram spill stale pollOut inst)] }
 
 private def deferredDispatch (spill : Bool) := specDispatch ready
@@ -271,7 +271,7 @@ private def deferredRegression (spill stale : Bool) (pollOut : Option Nat := non
       state.pendingAccepts.isEmpty && summary == [some [(0, 77), (1, 77)]] &&
       state.transcript.filter (fun event => match event with | .queued _ | .cancelled _ => true | _ => false) ==
         [.queued 0, .cancelled 0, .queued 1] &&
-      (result.config.store.core.mems[0]?.map fun mem => (mem.bytes.extract 128 144).data) ==
+      (result.config.core.mems[0]?.map fun mem => (mem.bytes.extract 128 144).data) ==
         some #[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0]
 
 #guard deferredRegression false false

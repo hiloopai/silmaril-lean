@@ -183,12 +183,13 @@ private def initial (channel : Channel) (stale : Bool) :
   let (store, readerInst) ← instantiateReader channel store
   guard (writerInst.mems == [0] && readerInst.mems == [1])
   let reference : CStore engine := { CStore.empty with
-      core := store, insts := [{}, {}], resourceTypes := [{ impl := some ⟨0⟩ }],
+      insts := [{}, {}], resourceTypes := [{ impl := some ⟨0⟩ }],
       tasks := [{ ft := ⟨[], none, false⟩, opts := {}, inst := ⟨0⟩, caller := ⟨0⟩ },
         { ft := ⟨[], none, false⟩, opts := {}, inst := ⟨1⟩, caller := ⟨1⟩ }],
       threads := [{ status := .running, task := ⟨0⟩ }, { status := .blocked, task := ⟨1⟩ }] }
   return (writerInst, {
     store := reference
+    core := store
     host := {}, conts := [none, some (Machine.Activation.ofProg (some ⟨1⟩) (reader channel readerInst stale))],
     ctl := [Machine.Activation.ofProg (some ⟨0⟩) (writer channel writerInst)] })
 
@@ -215,7 +216,7 @@ private def regression (channel : Channel) (stale : Bool) : Bool :=
     observed.writer.accepted.map rootIds == [[⟨0⟩]] && observed.writer.held.isEmpty &&
     observed.refusals == [.give .unclaimed, .accept (.localEffect (.trapped (.unknownHandle 1))),
       .accept (.stored (.lift .storedBorrow))] &&
-    (store.core.mems[1]?.map fun mem => (mem.bytes.extract 0 16).data) ==
+    (result.config.core.mems[1]?.map fun mem => (mem.bytes.extract 0 16).data) ==
       some (#[12, 0, 0, 0, 2, 0, 0, 0] ++
         if channel == .stream then #[31, 0, 0, 0, 3, 0, 0, 0] else #[0, 0, 0, 0, 0, 0, 0, 0]) &&
     store.insts.map (fun inst => [1, 2, 3, 4].map inst.handles.get?) ==

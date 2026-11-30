@@ -39,7 +39,7 @@ def GiveReplies {route : GiveEffectRoute} (call : PayloadRoot.Site grow sig rout
   let reply := route.reply call.destination call.start.host.nextTicket (.ok value)
   let older : ReturnFrame.Substitutions (core3 grow) (HostState sig) := fun _ _ => False
   (∀ dispatch, Steps profile ready dispatch reached [.tau, .tau, .tau] left) ∧
-    (∀ dispatch, Steps profile ready dispatch reference [.tau] right) ∧ left.store = right.store ∧
+    (∀ dispatch, Steps profile ready dispatch reference [.tau] right) ∧ storePair left = storePair right ∧
     left.host = reached.host.record reply.1 ∧ right.host = reference.host ∧
     HostFrame.Related.Paired older left right
 
@@ -81,7 +81,7 @@ into a return. -/
 def OnGiveReturn {route : GiveEffectRoute} (call : PayloadRoot.Site grow sig route) (profile : ProfileKind)
     (ready : HostReady (HostState sig)) (bindings : List (Binding sig)) (impl : HostImpl (core3 grow) (HostState sig))
     (finish : route.output.Result → State grow sig → State grow sig → Prop) : Prop :=
-  ∀ {labels}, visible labels = [] → rootPlacement call.destination call.start.store (sig.payload call.tag) route.output = .ok () →
+  ∀ {labels}, visible labels = [] → rootPlacement call.destination call.start.core (sig.payload call.tag) route.output = .ok () →
     Record.prepare call.start.store call.start.host.writer call.field.objects = .ok () →
     Steps profile ready (specDispatch ready impl) call.start labels call.checked →
     ∀ value reached reference, RejoinedGive call value profile ready bindings reached reference → finish value reached reference

@@ -99,7 +99,7 @@ theorem request {host : Host E[o] σ} {before : Config E[o] σ} {t : Thread} {tr
   have ei := ifaceOp?_some he
   have hcall : CalloutAt (refCursor M cut.thread).1 cut.thread m.index.val args :=
     ⟨ctx, addr, by
-      let cs : Store (CanonHost E[o]) := M.store.core
+      let cs : Store (CanonHost E[o]) := M.core
       calc
         _ = (decompose? cs (cut.thread.config cs).code).map (mapR trampIdx) :=
           decompose?_config_mapH trampIdx cs cut.thread
@@ -132,7 +132,7 @@ theorem answer (r : Ready c)
       resolved.ctl = ⟨cut.owner, .prog (.pure (.flat (lowerArgs c.imports[m.index].2.results a.val))),
         .core cut.thread cut.returnTo :: cut.frames⟩ :: cut.resumers ∧
       Step prof host.hr host.dispatch resolved .tau next ∧
-      next.host = s' ∧ next.store.core = M.store.core ∧
+      next.host = s' ∧ next.core = M.core ∧
       next.ctl = ⟨cut.owner, .core (cut.resume (some a)).2 cut.returnTo, cut.frames⟩ :: cut.resumers := by
   let host := answerHostS (profile o) g
   let park := cut.parked host
@@ -151,15 +151,12 @@ theorem answer (r : Ready c)
       .core cut.thread cut.returnTo :: cut.frames⟩ :: cut.resumers }
   have path :=
     (run.lrun_at (prof := prof) (hr := host.hr) ready.unlocked Prog.pure (parked_bind cut host)).steps
-  have storeCore : resolved.store.core = M.store.core := by
-    change (calloutSt park.store ⟨0⟩ cut.flatArgs c.imports[m.index].2 pos flat).core = M.store.core
-    rw [calloutSt_eq]
-    rfl
+  have storeCore : resolved.core = M.core := rfl
   let next := { resolved with
-    ctl := ⟨cut.owner, .core (E[o].resume resolved.store.core cut.thread (.values flat))
+    ctl := ⟨cut.owner, .core (E[o].resume resolved.core cut.thread (.values flat))
       cut.returnTo, cut.frames⟩ :: cut.resumers }
   refine ⟨tr, resolved, next, path, rfl, .popCore rfl, rfl, storeCore, ?_⟩
-  have same : E[o].resume resolved.store.core cut.thread (.values flat) = (cut.resume (some a)).2 := by
+  have same : E[o].resume resolved.core cut.thread (.values flat) = (cut.resume (some a)).2 := by
     rw [storeCore, resume_values]
     exact (resumeResult_mapH trampIdx _ _ _).symm
   change _ :: _ = _

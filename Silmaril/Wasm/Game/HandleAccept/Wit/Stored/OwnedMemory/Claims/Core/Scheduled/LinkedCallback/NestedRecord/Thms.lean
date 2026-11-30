@@ -20,11 +20,11 @@ variable {grow : SingleThreaded.GrowOracle} {sig : Signature} {profile : Profile
 the actual sibling programs on a common return. The enclosing region survives
 Core growth, not arbitrary byte equality. A refusal, trap, or common-frame
 pop does not execute the sibling programs. -/
-theorem Site.compare_at_cursor (site : Site) {origin : CStore (core3 grow)} {bytes : Nat}
+theorem Site.compare_at_cursor (site : Site) {origin : (core3 grow).Store (CanonHost (core3 grow))} {bytes : Nat}
     (region : site.Region origin bytes) (left right : State grow sig)
     (cursor : Cursor (E := core3 grow) (HostState sig)) (checkNext : CheckNext grow sig) (canonNext : CanonNext grow sig)
     (same : { left with ctl := right.ctl, host := right.host } = right)
-    (growth : Core3.Grows origin.core right.store.core)
+    (growth : Core3.Grows origin right.core)
     (children : ∀ item ∈ site.entries, MemoryChildRule profile ready (specDispatch ready (host (grow := grow) bindings))
       site.destination site.inst item site.element)
     (following : ∀ item ∈ site.following, MemoryChildRule profile ready (specDispatch ready (host (grow := grow) bindings))

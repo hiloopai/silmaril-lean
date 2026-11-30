@@ -63,10 +63,10 @@ theorem parked (site : Site grow sig) (profile : ProfileKind) (ready : HostReady
   · have canonAt : (site.reference next).ctl = site.cursor.control
         (CanonicalTree.field Limits.spec Quirks.none (site.destination.context site.inst) site.destination.width
           site.field site.route.output >>= next) := site.toRoot.reference_at rootLinked next
-    have width := site.destination.check_width site.start.store linked.destination
+    have width := site.destination.check_width site.start.core linked.destination
     have sizePresent := (Silmaril.Wasm.Component.Engine.Core3.memAddrType?_isSome_iff
-      (s := site.start.store.core) (m := site.destination.memory)).mp (show
-        ((core3 grow).memAddrType? site.start.store.core site.destination.memory).isSome by
+      (s := site.start.core) (m := site.destination.memory)).mp (show
+        ((core3 grow).memAddrType? site.start.core site.destination.memory).isSome by
       simp [width])
     obtain ⟨bytes, sized⟩ := Option.isSome_iff_exists.mp sizePresent
     obtain ⟨lhs, rhs, paired⟩ := collection_install (profile := profile) (ready := ready) (dispatch := dispatch)

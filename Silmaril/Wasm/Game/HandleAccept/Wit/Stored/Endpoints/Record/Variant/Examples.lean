@@ -49,8 +49,8 @@ private noncomputable def session (memory : Bool) : P Mock.mock World (Ret Mock.
     pure .unit
 
 private noncomputable def initial (memory : Bool) : Machine.Config Mock.mock World where
+  core := { mems := [⟨.i32, ⟨Array.replicate 56 0 ++ #[1, 0, 0, 0]⟩⟩] }
   store := { CStore.empty with
-    core := { mems := [⟨.i32, ⟨Array.replicate 56 0 ++ #[1, 0, 0, 0]⟩⟩] }
     insts := [{}]
     tasks := [{ ft := ⟨[], none, false⟩, opts := {}, inst := ⟨0⟩, caller := ⟨0⟩ }]
     threads := [{ status := .running, task := ⟨0⟩ }] }
@@ -81,7 +81,7 @@ theorem variant_flat_slots (exec : Mock.mock.Exec) :
 
 theorem variant_aligned_payload_and_prefix (exec : Mock.mock.Exec) :
     let result := run exec true 40
-    let bytes := (result.config.store.core.mems[0]?.map (·.bytes)).getD ByteArray.empty
+    let bytes := (result.config.core.mems[0]?.map (·.bytes)).getD ByteArray.empty
     (result.outcome, result.config.host.held, (bytes.extract 0 25).data, bytes[48]?) =
       (.resolved, [], #[0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0,
         40, 0, 0, 0, 1, 0, 0, 0, 42], some 9) := by
@@ -90,7 +90,7 @@ theorem variant_aligned_payload_and_prefix (exec : Mock.mock.Exec) :
 
 theorem variant_allocator_trap_preserves_tags_and_claim (exec : Mock.mock.Exec) :
     let result := run exec true 41
-    let bytes := (result.config.store.core.mems[0]?.map (·.bytes)).getD ByteArray.empty
+    let bytes := (result.config.core.mems[0]?.map (·.bytes)).getD ByteArray.empty
     (result.labels.any (· matches .trap .unalignedPointer), result.config.host.held,
       bytes[8]?, bytes[24]?, bytes[48]?) = (true, [⟨0⟩], some 1, some 0, some 9) := by
   dsimp only

@@ -18,18 +18,18 @@ variable {grow : SingleThreaded.GrowOracle} {Host : Type}
 theorem read_width (run : CoreGrowthSteps profile ready dispatch before trace after)
     (context : LiftLowerContext (core3 grow)) {memory : Nat} {width : AddrType}
     (linked : context.opts.memory = some memory)
-    (known : (core3 grow).memAddrType? before.store.core memory = some width)
+    (known : (core3 grow).memAddrType? before.core memory = some width)
     (next : AddrType → P (core3 grow) Host (Ret (core3 grow))) {thread segments rest}
     (focused : after.ctl = ⟨thread, .prog (ptrType context >>= next), segments⟩ :: rest) :
     CoreGrowthSteps profile ready dispatch after [.tau]
       { after with ctl := ⟨thread, .prog (next width), segments⟩ :: rest } := by
-  have reached : (core3 grow).memAddrType? after.store.core memory = some width := run.grows.memAddrType known
-  have readsWidth : ptrTypeIn after.store context = width := by
-    simp [ptrTypeIn, CanonOpts.ptrType, linked, reached]
-  have read : after.ctl = ⟨thread, .prog (.op .get (fun current => next (ptrTypeIn current context))),
+  have reached : (core3 grow).memAddrType? after.core memory = some width := run.grows.memAddrType known
+  have readsWidth : ptrTypeIn ((core3 grow).view after.core) context = width := by
+    simp [ptrTypeIn, CanonOpts.ptrType, CoreEngine.view, linked, reached]
+  have read : after.ctl = ⟨thread, .prog (.op .readCore (fun current => next (ptrTypeIn current context))),
       segments⟩ :: rest := focused
-  have step := Step.get (prof := profile) (hr := ready) (dispatch := dispatch) read
+  have step := Step.readCore (prof := profile) (hr := ready) (dispatch := dispatch) read
   rw [readsWidth] at step
-  exact .cons (by simp [CoreUpdateGrows, read]) step (.refl _)
+  exact .cons (by simp [CoreUpdateGrows, CoreOpGrows, read]) step (.refl _)
 
 end Silmaril.Proofs.Wasm.Component.Reference.MachineCoreWidth

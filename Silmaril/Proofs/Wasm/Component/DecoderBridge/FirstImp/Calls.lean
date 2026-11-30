@@ -196,8 +196,8 @@ section Ref
 theorem coreCfg_self {E : CoreEngine} {σ : Type} {M : Machine.Config E σ} {th : Option ThreadId}
     {t : E.Thread (CanonHost E)} {K : List Flat → Canon.P E σ (Ret E)} {segs : List (Seg E σ)}
     {rest : List (Activation E σ)} (h : M.ctl = ⟨th, .core t K, segs⟩ :: rest) :
-    coreCfg M th K segs rest (M.store.core, t) = M := by
-  obtain ⟨S, h₀, conts, ctl, pending, results, cancels⟩ := M
+    coreCfg M th K segs rest (M.core, t) = M := by
+  obtain ⟨S, coreStore, h₀, conts, ctl₀, pending, results, cancels⟩ := M
   simp only at h
   subst h
   rfl
@@ -235,7 +235,7 @@ theorem ref_firstImp_start {r : Core3Component} {pre post : Core3Component} {mi 
       (tR : STh),
       LRun first.prof embL.hr (DG embL.host) (initCfg r) tr M ∧
       M.ctl = ⟨thc, .core tR K, segs⟩ :: rest ∧
-      (core3 neverFail).status M.store.core tR = .returned rr ∧ M.store.lockdown = false ∧
+      (core3 neverFail).status M.core tR = .returned rr ∧ M.store.lockdown = false ∧
       M.host = ((), coreLog ys) := by
   have hready : HostReadyCfg hostConfigX := ⟨rfl, rfl, rfl⟩
   rcases root_firstX (prof := first.prof) (hr := embL.hr) (dispatch := DG embL.host)
@@ -249,7 +249,7 @@ theorem ref_firstImp_start {r : Core3Component} {pre post : Core3Component} {mi 
       simp only [Frame.coreModule?, hfm]
       exact hm
     let M₁ : Machine.Config (core3 neverFail) _ := lowCfg hostConfigX (preLowers pre) lowH
-    have hcore : M₁.store.core = lowStore m.imports.length lowH := by
+    have hcore : M₁.core = lowStore m.imports.length lowH := by
       show lowStore (preLowers pre) lowH = _
       rw [hn]
     have hci := coreImportsFor_low (o := neverFail) (h := lowH) (md := m) hfi hlow hrt
@@ -265,7 +265,7 @@ theorem ref_firstImp_start {r : Core3Component} {pre post : Core3Component} {mi 
       have hsh := prepareE_mapH (fun _ : Nat => lowH) (irStore m.imports.length) m
         ((List.range m.imports.length).map Silmaril.Wasm.Execution.Core.ExternAddr.func)
       rw [mapH_irStore, ← hcore] at hsh
-      have hpr : (core3 neverFail).prepare? M₁.store.core m
+      have hpr : (core3 neverFail).prepare? M₁.core m
           ((List.range m.imports.length).map Silmaril.Wasm.Execution.Core.ExternAddr.func) =
           some (Store.mapH gL s', mi', some a) :=
         hsh.trans (by rw [hp]; rfl)
@@ -273,9 +273,9 @@ theorem ref_firstImp_start {r : Core3Component} {pre post : Core3Component} {mi 
         (dispatch := DG embL.host) hmd hci hpr
       obtain ⟨K, tr₁, r₁⟩ := (FocusAt.trans hF rfl hF₂) (fun _ => pure .unit) [] [] rfl
       obtain ⟨ι', hadd⟩ : ∃ ι', ({} : InstState).addThread? ⟨0⟩ = some (1, ι') := ⟨_, rfl⟩
-      obtain ⟨M₀, thc, Kc, segsc, restc, tr₂, r₂, hc₀, hst₀, hth₀, hh₀⟩ :=
+      obtain ⟨M₀, thc, Kc, segsc, restc, tr₂, r₂, hc₀, hst₀, hth₀, hh₀, hcore₀⟩ :=
         start_coreX (impl := embL.host) first.prof
-          { ({ M₁ with store := setCoreSt (Store.mapH gL s') M₁.store } :
+          { ({ M₁ with core := Store.mapH gL s' } :
               Machine.Config (core3 neverFail) _) with
             ctl := [⟨none, .prog (Instantiate.runStart ⟨0⟩ a >>= K), []⟩] }
           _ {} ι' rfl rfl rfl hadd
@@ -312,7 +312,7 @@ theorem ref_firstImp_start {r : Core3Component} {pre post : Core3Component} {mi 
       have hM₀ : coreCfg M₀ thc Kc segsc restc
           (Store.mapH gL s', Silmaril.Wasm.SingleThreaded.Thread.invoke a []) = M₀ := by
         have e := coreCfg_self hc₀
-        have hco : M₀.store.core = Store.mapH gL s' := by rw [hst₀]; rfl
+        have hco : M₀.core = Store.mapH gL s' := hcore₀
         rw [hco] at e
         exact e
       obtain ⟨tr₃, B', tR', d₃, hstat, hB', hhost⟩ := startRun_ref (prof := first.prof)
@@ -388,7 +388,7 @@ theorem traps_of_coreTrap {r : Core3Component}
     {segs : List (Seg (core3 neverFail) _)} {rest : List (Activation (core3 neverFail) _)} {tR : STh}
     (d : LRun first.prof embL.hr (DG embL.host) (initCfg r) tr M)
     (hctl : M.ctl = ⟨thc, .core tR K, segs⟩ :: rest)
-    (hst : (core3 neverFail).status M.store.core tR = .returned .trap)
+    (hst : (core3 neverFail).status M.core tR = .returned .trap)
     (hl : M.store.lockdown = false) :
     InstResult.traps ∈ instBehaviours first.prof (Host.ofEmbedder embL) hostConfigX r
       (importArgs hostI) := by
@@ -458,7 +458,7 @@ theorem firstImp_ready_ref {b : ByteArray} {c : Comp Binary.CoreMod} {r : RefCom
       (tR : STh) (fvs : List Flat),
       LRun first.prof embL.hr (DG embL.host) (initCfg r) tr M ∧
       M.ctl = ⟨thc, .core tR K, segs⟩ :: rest ∧
-      (core3 neverFail).status M.store.core tR = .returned (.values fvs) ∧
+      (core3 neverFail).status M.core tR = .returned (.values fvs) ∧
       M.store.lockdown = false ∧ M.host = ((), logOfCalls t) := by
   obtain ⟨p, ps', rfl⟩ : ∃ p ps', ps = p :: ps' := by
     cases ps with
@@ -505,7 +505,7 @@ theorem firstImp_ready_steps {b : ByteArray} {c : Comp Binary.CoreMod} {r : RefC
         { hostConfigX with ctl := [.ofProg none (StepDefs.runProg (instantiateProg r (importArgs hostI)))] }
         tr M ∧
       M.ctl = ⟨thc, .core tR K, segs⟩ :: rest ∧
-      (core3 neverFail).status M.store.core tR = .returned (.values fvs) ∧
+      (core3 neverFail).status M.core tR = .returned (.values fvs) ∧
       M.host = ((), logOfCalls t) := by
   rcases firstImp_ready_ref hc hr hw hf himp hn h0 hu hq with h | h |
     ⟨tr, M, thc, K, segs, rest, tR, fvs, d, hctl, hst, -, hh⟩

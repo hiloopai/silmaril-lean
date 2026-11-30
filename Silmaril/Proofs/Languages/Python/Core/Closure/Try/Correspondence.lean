@@ -13,8 +13,8 @@ variable {layout : Layout} {first second operand read : Type}
   {project : first → second}
 
 private theorem step_project
-    (eval : ∀ env input, left.eval env input = right.eval (project env) input)
-    (truth : ∀ env value, left.truth env value = right.truth (project env) value)
+    (eval : ∀ env, left.eval env = right.eval (project env))
+    (heaps : ∀ env, left.heap env = right.heap (project env))
     (write : ∀ env slot value, (left.write env slot value).map project = right.write (project env) slot value)
     (active : Option RuntimeError) (env : first) (action : Action layout operand) :
     (step left active env action).map project = step right active (project env) action := by
@@ -24,45 +24,52 @@ private theorem step_project
     cases left.eval env input with
     | error error => rfl
     | ok value => exact write env slot value
-  | assert input =>
-    simp only [step, ← eval, ← truth]
+  | storeAttribute receiver name source =>
+    simp only [step, ← eval, ← heaps]
+    cases left.eval env source with
+    | error error => rfl
+    | ok value => cases left.eval env receiver <;> rfl
+  | assert input message =>
+    simp only [step, ← eval, ← heaps]
     cases left.eval env input with
     | error error => rfl
     | ok value =>
-      change (if left.truth env value then Except.ok env else .error (Failure.defined .assertionError)).map project =
-        (if left.truth env value then .ok (project env) else .error (Failure.defined .assertionError))
+      change (if value.truth (left.heap env) then Except.ok env
+        else .error (assertionFailure (left.eval env) message)).map project =
+        (if value.truth (left.heap env) then .ok (project env)
+          else .error (assertionFailure (left.eval env) message))
       split <;> rfl
   | reraise => rfl
 
 private theorem suite_project
-    (eval : ∀ env input, left.eval env input = right.eval (project env) input)
-    (truth : ∀ env value, left.truth env value = right.truth (project env) value)
+    (eval : ∀ env, left.eval env = right.eval (project env))
+    (heaps : ∀ env, left.heap env = right.heap (project env))
     (write : ∀ env slot value, (left.write env slot value).map project = right.write (project env) slot value)
     (active : Option RuntimeError) (env : first) (actions : List (Action layout operand)) :
     (runSuite left active env actions).map project = runSuite right active (project env) actions := by
   induction actions generalizing env with
   | nil => rfl
   | cons action rest ih =>
-    simp only [runSuite, ← step_project eval truth write]
+    simp only [runSuite, ← step_project eval heaps write]
     cases step left active env action with
     | error error => rfl
     | ok reached => exact ih reached
 
 theorem run_project
-    (eval : ∀ env input, left.eval env input = right.eval (project env) input)
+    (eval : ∀ env, left.eval env = right.eval (project env))
     (reads : ∀ env, left.readName env = right.readName (project env))
-    (truth : ∀ env value, left.truth env value = right.truth (project env) value)
+    (heaps : ∀ env, left.heap env = right.heap (project env))
     (write : ∀ env slot value, (left.write env slot value).map project = right.write (project env) slot value)
     (env : first) (plan : Plan layout operand read) :
     (run left env plan).map project = run right (project env) plan := by
   unfold run
-  rw [← suite_project eval truth write]
+  rw [← suite_project eval heaps write]
   generalize runSuite left none env plan.body = protectedSuite
   obtain ⟨reached, result⟩ := protectedSuite
   cases result with
   | ok result =>
     cases result
-    exact suite_project eval truth write none reached plan.otherwise
+    exact suite_project eval heaps write none reached plan.otherwise
   | error failure =>
     cases failure with
     | defined pending =>
@@ -72,7 +79,7 @@ theorem run_project
       | ok selected =>
         cases selected with
         | none => rfl
-        | some body => exact suite_project eval truth write (some pending) reached body
+        | some body => exact suite_project eval heaps write (some pending) reached body
     | _ => rfl
 
 end Silmaril.Proofs.Languages.Python.Core.Closure.Try

@@ -41,7 +41,7 @@ theorem DirectWire.terminalReadbackOfInstantiation {w : DirectWire} {P : Profile
       Entry.Finishes P Det.noHost
         (invoke (Store.mapH (fun _ => 0) shared) (I.addr question.1) question.2.val) core result ∧
       answer.toResult = result ∧ Reports x out result ∧
-      core.store = Store.mapH (fun _ => 0) final.store.core ∧
+      core.store = Store.mapH (fun _ => 0) final.core ∧
       I.Activation P (Store.mapH (fun _ => 0) shared)
         [.inr (.ask question), .inr (.ans question answer)] core.store :=
   Silmaril.Proofs.Wasm.Component.Reference.DirectLift.terminalReadbackOfInstantiation
@@ -62,7 +62,7 @@ theorem DirectWire.terminalForwardOfInstantiation {w : DirectWire} {P : Profile}
     (run : Entry.Finishes P Det.noHost
       (invoke (Store.mapH (fun _ => 0) shared) (I.addr question.1) question.2.val) core result) :
     ∃ final out, Calls prof (refHost P).hr (D P) cfg ⟨call⟩ func (args.map toRefVal) final out ∧
-      Reports x out result ∧ core.store = Store.mapH (fun _ => 0) final.store.core :=
+      Reports x out result ∧ core.store = Store.mapH (fun _ => 0) final.core :=
   Silmaril.Proofs.Wasm.Component.Reference.DirectLift.terminalForwardOfInstantiation
     data abi signature init named run
 
@@ -79,7 +79,7 @@ theorem DirectWire.terminalObservationIff {w : DirectWire} {P : Profile} {I : Sc
     (init : Instantiates prof (refHost P).hr (D P) (initConfig ()) w.component [] cfg owner exports)
     (named : exports.lookup x.name = some func) :
     (∃ final, Calls prof (refHost P).hr (D P) cfg ⟨call⟩ func (args.map toRefVal) final out ∧
-      store = Store.mapH (fun _ => 0) final.store.core) ↔
+      store = Store.mapH (fun _ => 0) final.core) ↔
     (∃ (core : Execution.Core.Config Nat) (result : Result),
       Entry.Finishes P Det.noHost
         (invoke (Store.mapH (fun _ => 0) shared) (I.addr question.1) question.2.val) core result ∧

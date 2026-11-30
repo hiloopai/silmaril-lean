@@ -233,7 +233,7 @@ theorem firstKX : FirstKX := by
   generalize hK : (fun b => Kr b >>= fun _ => pure Ret.unit) = K at d₁
   have hKF' : KFin K := hK ▸ hKF
   let M₁ : Machine.Config (core3 neverFail) Σh := lowCfg hostConfigX (preLowers pre) lowH
-  have hcore : M₁.store.core = lowStore m.imports.length lowH := by
+  have hcore : M₁.core = lowStore m.imports.length lowH := by
     show lowStore (preLowers pre) lowH = _
     rw [hlen]
   have hmd : sc'.frame.coreModule? mi = some m := by
@@ -252,7 +252,7 @@ theorem firstKX : FirstKX := by
   have hsh := prepareE_mapH (fun _ : Nat => lowH) (irStore m.imports.length) m
     ((List.range m.imports.length).map Silmaril.Wasm.Execution.Core.ExternAddr.func)
   rw [mapH_irStore, ← hcore] at hsh
-  have hpr : (core3 neverFail).prepare? M₁.store.core m
+  have hpr : (core3 neverFail).prepare? M₁.core m
       ((List.range m.imports.length).map Silmaril.Wasm.Execution.Core.ExternAddr.func) =
       some (Store.mapH gL J.store, mi₂, J.start) :=
     hsh.trans (by rw [hp]; rfl)
@@ -328,7 +328,7 @@ theorem firstKX : FirstKX := by
       M.store.lockdown = false → M.host = ((), logOfCalls t₀) → LaterInv pre sc M →
       M.pending = [] → M.results = [] →
       (∃ es₀, sc.frame.coreInstances = instsVal (preInsts pre) ++ [es₀] ∧
-        NodeAt M.store.core ⟨t₀, J, mi₂, xs⟩ es₀) →
+        NodeAt M.core ⟨t₀, J, mi₂, xs⟩ es₀) →
       (∀ R₀, (pre ++ [Syntax.Definition.coreInstance (.instantiate mi cargs)]).foldlM refStep
         ({ env := (r.filter isFuncImport).length } : RSt) = some R₀ →
         FrameRelX (coreMods pre) R₀ sc M.store) →
@@ -338,7 +338,7 @@ theorem firstKX : FirstKX := by
           (.host (instantiateTop r (importArgs hostI)) :: tr) M ∧ (∀ ev, Label.host ev ∉ tr) ∧
           traceObs tr = []) ∧
         (∃ es₀, sc.frame.coreInstances = instsVal (preInsts pre) ++ [es₀] ∧
-          NodeAt M.store.core ⟨t₀, J, mi₂, xs⟩ es₀) ∧
+          NodeAt M.core ⟨t₀, J, mi₂, xs⟩ es₀) ∧
         ∀ R₀, (pre ++ [Syntax.Definition.coreInstance (.instantiate mi cargs)]).foldlM refStep
           ({ env := (r.filter isFuncImport).length } : RSt) = some R₀ →
           FrameRelX (coreMods pre) R₀ sc M.store := by
@@ -354,23 +354,23 @@ theorem firstKX : FirstKX := by
     have ht₀ : t₀ = [] := by cases hF; rfl
     subst ht₀
     rw [hnone] at hpr
-    have hcore' : ∀ M : Machine.Config (core3 neverFail) Σh, M.store = M₁.store →
+    have hcore' : ∀ M : Machine.Config (core3 neverFail) Σh, M.core = M₁.core →
         RunsQ (DG embL.host) none (instantiateCore ⟨0⟩ sc'.frame mi cargs) M
         [.tau, .tau] ((core3 neverFail).exports mi₂)
-        { M with store := setCoreSt (Store.mapH gL J.store) M.store } := by
+        { M with core := (Store.mapH gL J.store) } := by
       intro M hM
       unfold instantiateCore
       simp only [hmd, need, orTrap]
       refine RunsQ.bind (tr₁ := []) (.pure _ _) ?_
-      refine RunsQ.bind (tr₁ := [.tau]) (.get (.pure _ _)) ?_
+      refine RunsQ.bind (tr₁ := [.tau]) (.readCore (.pure _ _)) ?_
       have hci' := hci
       have hpr' := hpr
       rw [← hM] at hci' hpr'
-      rw [hci']
+      erw [coreImports_view (E := core3 neverFail), hci']
       refine RunsQ.bind (tr₁ := []) (.pure _ _) ?_
-      erw [hpr']
+      erw [corePrepare_view (E := core3 neverFail) hpr']
       exact RunsQ.bind (tr₁ := [.tau])
-        (.modify (f := setCoreSt (E := core3 neverFail) (Store.mapH gL J.store)) rfl (.pure _ _))
+        (prepare_runsQ hpr')
         (.pure _ _)
     have d₂ := RunsQ.lrun_at (prof := first.prof) (hr := embL.hr) (RunsQ.bind (f := fun es =>
           pushEntry sc'.frame (.core .instance_) (.coreInstance es) >>= fun f =>
@@ -399,18 +399,18 @@ theorem firstKX : FirstKX := by
     have hR : Reaches first.prof embL.hr (DG embL.host) none
         (Instantiate.runStart ⟨0⟩ f) (instantiateCore ⟨0⟩ sc'.frame mi cargs) M₁
         ([] ++ ([.tau] ++ ([] ++ ([.tau] ++ []))))
-        { M₁ with store := setCoreSt (Store.mapH gL J.store) M₁.store }
+        { M₁ with core := (Store.mapH gL J.store) }
         (fun m₂ tr' a m' => RunsQ (DG embL.host) none
           ((fun _ => pure ((core3 neverFail).exports mi₂)) ()) m₂ tr' a m') := by
       unfold instantiateCore
       simp only [hmd, need, orTrap]
       refine Reaches.seq (tr₁ := []) (.pure _ _) ?_
-      refine Reaches.seq (tr₁ := [.tau]) (.get (.pure _ _)) ?_
-      rw [hci]
+      refine Reaches.seq (tr₁ := [.tau]) (.readCore (.pure _ _)) ?_
+      erw [coreImports_view (E := core3 neverFail), hci]
       refine Reaches.seq (tr₁ := []) (.pure _ _) ?_
-      erw [hpr]
+      erw [corePrepare_view (E := core3 neverFail) hpr]
       refine Reaches.seq (tr₁ := [.tau])
-        (.modify (f := setCoreSt (E := core3 neverFail) (Store.mapH gL J.store)) rfl (.pure _ _)) ?_
+        (prepare_runsQ hpr) ?_
       exact Reaches.here _ _
     obtain ⟨K', d₂, hK'⟩ := hR (fun es =>
         (pushEntry sc'.frame (.core .instance_) (.coreInstance es) >>= fun f =>
@@ -421,7 +421,7 @@ theorem firstKX : FirstKX := by
     obtain ⟨ι', hadd, hrem⟩ : ∃ ι', ({} : InstState).addThread? ⟨0⟩ = some (1, ι') ∧
         ι'.removeThread? 1 = some (⟨0⟩, InstState.removeThread 1 ι') := ⟨_, rfl, rfl⟩
     obtain ⟨M₀, thc, Kc, segsc, restc, tr₃, d₃, hob₃, hS⟩ := start_atG (impl := embL.host) first.prof
-      { ({ M₁ with store := setCoreSt (Store.mapH gL J.store) M₁.store } :
+      { ({ M₁ with core := (Store.mapH gL J.store) } :
           Machine.Config (core3 neverFail) Σh) with
         ctl := ⟨none, .prog (Instantiate.runStart ⟨0⟩ f >>= K'), []⟩ :: [] }
       f {} ι' rfl rfl rfl hadd hrem
@@ -460,7 +460,7 @@ theorem firstKX : FirstKX := by
     have hM₀ : coreCfg M₀ thc Kc segsc restc
         (Store.mapH gL J.store, Silmaril.Wasm.SingleThreaded.Thread.invoke f []) = M₀ := by
       have e := coreCfg_self hS.ctl
-      have hco : M₀.store.core = Store.mapH gL J.store := by rw [hS.store]; rfl
+      have hco : M₀.core = Store.mapH gL J.store := hS.core
       rw [hco] at e
       exact e
     -- the start run with its host calls
@@ -480,12 +480,12 @@ theorem firstKX : FirstKX := by
     obtain ⟨h, xs, cs, rfl⟩ := hExt
     obtain ⟨tr₆, d₆, hob₆⟩ := hS.ret (Store.mapH gL c'.1, tR') h xs cs
     -- back in the core instantiation, then the core instance on the frame
-    obtain ⟨d₇, -⟩ := hK' (startedCfgG embL.host { ({ M₁ with store := setCoreSt (Store.mapH gL J.store) M₁.store } :
+    obtain ⟨d₇, -⟩ := hK' (startedCfgG embL.host { ({ M₁ with core := (Store.mapH gL J.store) } :
           Machine.Config (core3 neverFail) Σh) with
           ctl := ⟨none, .prog (Instantiate.runStart ⟨0⟩ f >>= K'), []⟩ :: [] }
           f ι' (Store.mapH gL c'.1) h xs cs) [] ((core3 neverFail).exports mi₂) _ (.pure _ _) rfl
     have d₈ := RunsQ.lrun_at (prof := first.prof) (hr := embL.hr) (hpush ((core3 neverFail).exports mi₂)
-        { startedCfgG embL.host { ({ M₁ with store := setCoreSt (Store.mapH gL J.store) M₁.store } :
+        { startedCfgG embL.host { ({ M₁ with core := (Store.mapH gL J.store) } :
           Machine.Config (core3 neverFail) Σh) with
           ctl := ⟨none, .prog (Instantiate.runStart ⟨0⟩ f >>= K'), []⟩ :: [] }
           f ι' (Store.mapH gL c'.1) h xs cs with

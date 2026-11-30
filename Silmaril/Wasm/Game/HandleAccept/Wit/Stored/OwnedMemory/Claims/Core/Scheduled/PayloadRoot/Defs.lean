@@ -51,7 +51,7 @@ def Site.refusedReply (site : Site grow sig route) (issue : RecordLower.Issue) :
   let reply := route.reply site.destination site.start.host.nextTicket (.error issue)
   let reached := site.withBody (site.reply (.error issue))
   { reached with host := reached.host.record reply.1
-                 ctl := ⟨site.thread, .core ((core3 grow).resume reached.store.core site.core (.values reply.2))
+                 ctl := ⟨site.thread, .core ((core3 grow).resume reached.core site.core (.values reply.2))
                    site.resume, site.frames⟩ :: site.rest }
 
 def Site.checked (site : Site grow sig route) : Config (core3 grow) (HostState sig) :=
@@ -80,12 +80,12 @@ noncomputable def Site.reference (site : Site grow sig route) (next : site.Refer
 allocation fit and placement are executed rather than assumed. -/
 structure Site.Linked (site : Site grow sig route) (bindings : List (Binding sig)) : Prop where
   parked : site.start.ctl = ⟨site.thread, .core site.core site.resume, site.frames⟩ :: site.rest
-  calling : (core3 grow).status site.start.store.core site.core = .callout (.embedder site.name site.functionType)
+  calling : (core3 grow).status site.start.core site.core = .callout (.embedder site.name site.functionType)
     (route.args site.handle)
   linked : resolveBinding bindings site.name site.functionType = .ok ⟨site.name, site.inst, route.action site.destination⟩
   caller : Plain.callerInstance site.start.store site.thread = .ok (some site.inst)
   mayLeave : (site.start.store.inst? site.inst).any (·.mayLeave) = true
-  destination : site.destination.check site.start.store = .ok ()
+  destination : site.destination.check ((core3 grow).view site.start.core) = .ok ()
   selected : Endpoints.Core.childFromHistory site.start.host.writer.accepted site.handle = some site.tree
   admitted : route.admits site.destination site.tree
   compiled : ∃ plan, Record.preflightValue (site.destination.context (grow := grow) site.inst) (sig.payload site.tag)
@@ -127,7 +127,7 @@ structure Site.PrepareEntry (site : Site grow sig route) (profile : ProfileKind)
   quiet : visible front = []
   getFocus : site.entered.ctl = site.cursor.control (.op .get (fun store => .op .hostGet fun current =>
     next (Record.prepare store current.writer site.field.objects)))
-  widthFocus : ∃ proceed, next (.ok ()) = .op .get proceed
+  widthFocus : ∃ proceed, next (.ok ()) = .op .readCore proceed
   length : front.length = 11
 
 def Site.PreparedEntry (site : Site grow sig route) (profile : ProfileKind) (ready : HostReady (HostState sig))
@@ -153,7 +153,7 @@ inductive Cut (site : Site grow sig route) (profile : ProfileKind) (ready : Host
       site.PreparedEntry profile ready impl labels →
       Cut site profile ready bindings body impl
   | placementTrap (reason : TrapReason) (count : Nat)
-      (verdict : rootPlacement site.destination site.start.store (sig.payload site.tag) route.output = .error reason) :
+      (verdict : rootPlacement site.destination site.start.core (sig.payload site.tag) route.output = .error reason) :
       site.EntryTrap profile ready impl (List.replicate count .tau ++ [.trap reason]) →
       Plain.HostFramedSteps HostState.writer profile ready (specDispatch ready impl) site.start
         (List.replicate count .tau ++ [.trap reason]) (StepDefs.trapCfg site.checked) →
@@ -161,7 +161,7 @@ inductive Cut (site : Site grow sig route) (profile : ProfileKind) (ready : Host
       site.PlacementPrefix profile ready impl count reason →
       Cut site profile ready bindings body impl
   | placed {labels} (silent : visible labels = [])
-      (verdict : rootPlacement site.destination site.start.store (sig.payload site.tag) route.output = .ok ())
+      (verdict : rootPlacement site.destination site.start.core (sig.payload site.tag) route.output = .ok ())
       (prepared : Record.prepare site.start.store site.start.host.writer site.field.objects = .ok ()) :
       site.EntryPrefix profile ready impl labels site.checked → body →
       Plain.HostFramedSteps HostState.writer profile ready (specDispatch ready impl) site.start labels site.checked →

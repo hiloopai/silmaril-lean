@@ -69,11 +69,18 @@ structure CheckedVMem where
   predecessor : Predecessor
   shape : term = predecessor.term
 
+/-- A closed two-endpoint expansion in the predecessor data profile. -/
+structure CheckedAction where
+  private mk ::
+  term : Expr
+  wellFormed : term.isWellFormed [] = true
+
 inductive Diagnostic where
   | resolution (error : Resolution.Diagnostic)
   | levels (error : Levels.Diagnostic)
   | lowering (error : DataElab.Diagnostic)
   | unsupportedPredecessor (site : Site)
+  | notClosedAction (site : Site)
   deriving Repr
 
 end
@@ -111,18 +118,17 @@ private def certify (term : Expr) : Option { p : Predecessor // term = p.term } 
     else none
   | _ => none
 
-private def lowerLet (registry : CheckedRegistry) (maxDepth : Nat) (site : Site)
+private def lowerLet (registry : CheckedRegistry) (visit : Visit Sequences.signature .collections)
+    (locals : Context Sequences.signature .collections) (site : Site)
     (bounds : List Surface.Bound) (body result : Surface.Expr) : LowerM Expr := do
   let decl := site.child (.letDecl 0)
   let some binding := registry.findBinding (.declared decl) | fail decl .invalidExpansion
   unless binding.kind = .namedFunction do fail decl .invalidExpansion
   let slot ← freshWitness
-  let visit : Visit Sequences.signature .collections := fun locals origin expr =>
-    lower registry .collections false false maxDepth [] locals origin (.expression expr)
-  let rhs ← lowerFunction registry visit [(binding.id, .expression (.witness slot))]
+  let rhs ← lowerFunction registry visit ((binding.id, .expression (.witness slot)) :: locals)
     decl rfl bounds body
   let value := Term.choose slot none (.eq false (.witness slot) rhs)
-  visit [(binding.id, .expression value)] (site.child .body) result
+  visit ((binding.id, .expression value) :: locals) (site.child .body) result
 
 private def checkBody (registry : CheckedRegistry) (levels : Levels.CheckedLevels)
     (maxDepth : Nat) (id : BindingId) : Except Diagnostic CheckedVMem := do
@@ -134,7 +140,9 @@ private def checkBody (registry : CheckedRegistry) (levels : Levels.CheckedLevel
     throw (.unsupportedPredecessor site)
   let .letIn [.definition (.function _ _ bounds body)] result := expression
     | throw (.unsupportedPredecessor site)
-  let (term, _) ← ((lowerLet registry maxDepth site bounds body result).run 0).mapError .lowering
+  let visit : Visit Sequences.signature .collections := fun locals origin expr =>
+    lower registry .collections false false maxDepth [] locals origin (.expression expr)
+  let (term, _) ← ((lowerLet registry visit [] site bounds body result).run 0).mapError .lowering
   let some ⟨p, shape⟩ := certify term | throw (.unsupportedPredecessor site)
   if wellFormed : term.isWellFormed [] = true then
     return ⟨term, wellFormed, p, shape⟩
@@ -162,6 +170,52 @@ public def checkSelected (inputs : Registry) (root : ModuleId) (unit maxDepth : 
     unit).mapError .resolution
   let levels ← (Levels.checkSelectedOperator registry (externalLevels registry)).mapError .levels
   checkBody registry levels maxDepth (.declared ⟨root, [.unit unit]⟩)
+
+-- Link the available numeric primitives by their resolved pinned source IDs.
+-- Other source operators, including Tail, expand through their parsed bodies.
+private def parsedNumerics : Context Sequences.signature .collections :=
+  [(0, 0), (5, 1), (7, 2), (11, 3), (2, 4), (6, 5), (1, 6)].map fun (unit, member) =>
+    (.declared ⟨Sequences.naturalsId, [.unit unit]⟩,
+      .primitive (.declared ⟨Sequences.naturalsId, [.member member]⟩))
+
+private def lowerCertifiedLet (registry : CheckedRegistry) :
+    LowerNamedLet Sequences.signature .collections := fun visit locals site bounds rhs result => do
+  let len : BindingId := .declared ⟨Sequences.sequencesId, [.unit 2]⟩
+  let term ← lowerLet registry visit (locals ++ [(len, .primitive lenId)]) site bounds rhs result
+  unless (certify term).isSome do fail site (.unsupported .letDeclaration)
+  return term
+
+private def lowerActionExpression (registry : CheckedRegistry) (maxDepth : Nat) :=
+  lowerWithNamedLet registry .collections (lowerCertifiedLet registry) true false maxDepth parsedNumerics
+
+/-- Expand a closed data action with the same named LET as `checkSelected`.
+The full registry is checked first, including module-level instances. This
+selector links the admitted numeric operators and expands unqualified data
+calls. The reserved parsed standard module IDs must identify the pinned
+`Sequences.revision` sources. The LET allocates witnesses in the caller's
+scope, so prime shifts its state reads with the rest of the operand. -/
+public def lowerActionData (registry : CheckedRegistry) (maxDepth : Nat) (id : BindingId) :
+    Except Diagnostic CheckedAction := do
+  let (home, body) ← (definitionBody registry id).mapError .lowering
+  let site := home.child .body
+  let levels ← (Levels.check registry).mapError .levels
+  let some summary := levels.operatorAt id | throw (.notClosedAction site)
+  unless summary.result.floor.atMost .action && summary.parameters.isEmpty && summary.result.dependencies.isEmpty &&
+      summary.requirements.isEmpty do
+    throw (.notClosedAction site)
+  let (term, _) ← ((lowerActionExpression registry maxDepth [] site (.expression body)).run 0)
+    |>.mapError .lowering
+  if wellFormed : term.isWellFormed [] = true then
+    return ⟨term, wellFormed⟩
+  else throw (.lowering ⟨site, .invalidExpansion⟩)
+
+@[expose] public noncomputable def CheckedAction.eval (action : CheckedAction)
+    (policy : Tagged.Policy.{u}) (invalid : Tagged.CollectionPolicy.{u})
+    (sequence : SequencePolicy.{u}) (graph : Unspecified.{u})
+    (endpoints : Endpoints.EndpointValuation Value.{u}) : Value.{u} :=
+  action.term.eval (policy.collectionOperations invalid graph) policy.booleans
+    (Sequences.external policy sequence) ⟨endpoints.rigid, endpoints.source⟩
+    (fun _ => .set .empty) endpoints.target
 
 /-- Interpret the admitted term using ordinary collection evaluation, including the
 anonymous constructor, CHOOSE, and the final application. -/

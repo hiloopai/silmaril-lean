@@ -58,7 +58,7 @@ def KFin (K : Scope (core3 neverFail) → Canon.P (core3 neverFail) Σh (Ret (co
     M.store.lockdown = false → M.ctl = [.ofProg none (K sc)] →
     ∃ tr M', LRun first.prof embL.hr (DG embL.host) M tr M' ∧
       (∀ ev, Label.host ev ∉ tr) ∧ M'.ctl = [] ∧ M'.store.lockdown = false ∧
-      M'.host = M.host ∧ M'.store.core = M.store.core ∧
+      M'.host = M.host ∧ M'.core = M.core ∧
       (traceObs tr).findSome? decodeInstantiated? = some (⟨0⟩, funcExports sc.exports) ∧
       M' = { M with store := DispatchSt.decNestingSt M.store, ctl := [] }
 
@@ -99,9 +99,9 @@ structure LaterInv (pre : RefComponent) (sc : Scope (core3 neverFail))
   lock : M.store.lockdown = false
   func0 : ArenaField.funcs.get? M.store ⟨0⟩ = some (.host fWit ⟨0⟩)
   inst : ∃ ι, M.store.insts = [ι] ∧ InstOk ι
-  tramp : ∀ i, i < preLowers pre → M.store.core.funcs[i]? = some (lowFI lowH)
-  ok : Silmaril.Wasm.Execution.Core.StoreOk M.store.core
-  hosts : HostTy M.store.core
+  tramp : ∀ i, i < preLowers pre → M.core.funcs[i]? = some (lowFI lowH)
+  ok : Silmaril.Wasm.Execution.Core.StoreOk M.core
+  hosts : HostTy M.core
   /-- Inside the host's instantiation program (`nesting_depth += 1`). -/
   depth : M.store.nestingDepth = 1
 
@@ -111,10 +111,11 @@ theorem LaterInv.congr {pre : RefComponent} {sc sc' : Scope (core3 neverFail)}
     (hm : sc'.frame.coreModules = sc.frame.coreModules)
     (hi : sc'.frame.coreInstances = sc.frame.coreInstances)
     {fs : List (CFuncInst (core3 neverFail))}
-    (hs : M'.store = { M.store with funcs := M.store.funcs ++ fs }) : LaterInv pre sc' M' := by
+    (hs : M'.store = { M.store with funcs := M.store.funcs ++ fs })
+    (hcore : M'.core = M.core) : LaterInv pre sc' M' := by
   obtain ⟨hmods, hinsts, hlock, hf0, hinst, htr, hok, hh, hd⟩ := h
   refine ⟨hm.trans hmods, hi ▸ hinsts, by rw [hs]; exact hlock, ?_, by rw [hs]; exact hinst,
-    by rw [hs]; exact htr, by rw [hs]; exact hok, by rw [hs]; exact hh, by rw [hs]; exact hd⟩
+    hcore.symm ▸ htr, hcore.symm ▸ hok, hcore.symm ▸ hh, by rw [hs]; exact hd⟩
   rw [hs]
   have h0 : M.store.funcs[0]? = some (.host fWit ⟨0⟩) := hf0
   show (M.store.funcs ++ fs)[0]? = _

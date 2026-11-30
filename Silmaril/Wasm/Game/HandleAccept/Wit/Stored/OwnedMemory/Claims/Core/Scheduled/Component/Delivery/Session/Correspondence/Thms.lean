@@ -144,7 +144,7 @@ theorem Transition.commit_paired {target index} (resolve : LinkedResolution star
 Both buffer traps retain the consumed event and lock down the delivered store. -/
 theorem Transition.poll_paired {target index result suffix} (poll : ParkedPoll start target profile)
     (pending : PendingAt start.store target index)
-    (branch : BufferBranch start.store poll.memory (flatNat poll.out) result suffix)
+    (branch : BufferBranch start.core poll.memory (flatNat poll.out) result suffix)
     {other : State grow sig} {older : ReturnFrame.Substitutions (core3 grow) (HostState sig)}
     (paired : HostFrame.Related.Paired older start other) :
     ∃ reached, Transition profile ready impl other (.poll target index result) (pollLabels poll ++ suffix) reached ∧
@@ -186,7 +186,7 @@ theorem Transition.wait_take_paired {initial : State grow sig} {wait : ParkedWai
     (delivery : WaitDelivery wait start profile target)
     (focused : start.ctl = ⟨some wait.thread, .prog wait.takeEvent, .core wait.core wait.next :: wait.segments⟩ :: start.ctl.drop 1)
     (pending : PendingAt start.store target index)
-    (branch : BufferBranch delivery.delivered wait.memory (flatNat wait.out) result suffix)
+    (branch : BufferBranch start.core wait.memory (flatNat wait.out) result suffix)
     {other : State grow sig} {older : ReturnFrame.Substitutions (core3 grow) (HostState sig)}
     (paired : HostFrame.Related.Paired older start other) :
     ∃ reached, Transition profile ready impl other (.wait target index result) (delivery.labels ++ suffix) reached ∧
@@ -363,7 +363,7 @@ theorem JournalInterleaving.next_stopped_give {bindings : List (Binding sig)} {c
     (entry : Transition profile ready (ComponentCall.hostWithComponent bindings callees) site.start (.give route .entered)
       entryLabels site.checked)
     {check : PayloadPrefix.Cursor (E := core3 grow) (HostState sig)}
-    (stop : GiveStop site check phase canonLabels reached reference) (sameStore : reached.store = reference.store)
+    (stop : GiveStop site check phase canonLabels reached reference) (sameStore : PayloadPrefix.storePair reached = PayloadPrefix.storePair reference)
     (seen : PayloadPrefix.visible checkLabels = PayloadPrefix.visible canonLabels)
     (checked : Steps profile ready (Dispatch.coreOnly ready bindings) site.checked checkLabels reached)
     (canonical : Steps profile ready (Dispatch.coreOnly ready bindings) (site.reference site.referenceReply) canonLabels reference)

@@ -21,7 +21,7 @@ prefix may write bytes, grow the memory, or execute certified reentrant calls. -
 theorem CoreGrowthSteps.read_width (run : CoreGrowthSteps profile ready dispatch before trace after)
     (context : LiftLowerContext (core3 grow)) {memory : Nat} {width : AddrType}
     (linked : context.opts.memory = some memory)
-    (known : (core3 grow).memAddrType? before.store.core memory = some width)
+    (known : (core3 grow).memAddrType? before.core memory = some width)
     (next : AddrType → P (core3 grow) Host (Ret (core3 grow))) {thread segments rest}
     (focused : after.ctl = ⟨thread, .prog (ptrType context >>= next), segments⟩ :: rest) :
     CoreGrowthSteps profile ready dispatch after [.tau]

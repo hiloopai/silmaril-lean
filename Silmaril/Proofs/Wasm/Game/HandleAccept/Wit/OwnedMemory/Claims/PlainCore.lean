@@ -106,15 +106,20 @@ private theorem preflight (sig : PlainSignature) {grow : SingleThreaded.GrowOrac
     rfl
 
 private theorem runLocalMap {E : CoreEngine} {α β : Type} (embed : α → β)
-    (program : P E Unit α) (store : CStore E) :
-    runLocal (embed <$> program) store = ((runLocal program store).1, (runLocal program store).2.map embed) := by
-  induction program generalizing store with
+    (program : P E Unit α) (store : CStore E) (core : E.Store (CanonHost E)) :
+    runLocal (embed <$> program) store core =
+      ((runLocal program store core).1, (runLocal program store core).2.map embed) := by
+  induction program generalizing store core with
   | pure _ => rfl
   | op op next ih =>
-    change runLocal (.op op (fun response => embed <$> next response)) store = _
+    change runLocal (.op op (fun response => embed <$> next response)) store core = _
     cases op with
-    | get => exact ih store store
-    | modify update => exact ih () (update store)
+    | get => exact ih store store core
+    | modify update => exact ih () (update store) core
+    | readCore => exact ih (E.view core) store core
+    | memWrite addr ptr bytes => exact ih () store ((E.memWrite? core addr ptr bytes).getD core)
+    | allocHost type host => exact ih () store (E.allocHost core type host).1
+    | prepare md imports => exact ih () store (Machine.prepareCore core md imports)
     | _ => rfl
 
 private theorem load (sig : PlainSignature) {grow : SingleThreaded.GrowOracle}
@@ -131,11 +136,14 @@ private theorem load (sig : PlainSignature) {grow : SingleThreaded.GrowOracle}
   | ok result =>
     obtain ⟨args, children⟩ := result
     dsimp only [Except.map, Except.mapError, embedWorld]
-    rw [buildNode_plain, runLocalMap]
+    rw [buildNode_plain]
+    erw [runLocalMap (E := core3 grow)]
     constructor
     · rfl
-    · generalize runLocal _ _ = executed
-      obtain ⟨store, result⟩ := executed
+    · let cx : LiftLowerContext (core3 grow) :=
+        { opts := { encoding := contract.mode.encoding, memory := memory }, inst := contract.inst }
+      generalize (runLocal (Stored.buildNode sig.val Limits.spec Quirks.none cx args.tag
+        (.memory args.payload) children) state.reference { mems := call.store.mems }).2 = result
       cases result with
       | error _ => rfl
       | ok checked => cases checked <;> rfl

@@ -24,11 +24,11 @@ theorem parkedTracks {sig : Signature} {grow : SingleThreaded.GrowOracle}
     (start : Machine.Config (core3 grow) (HostState sig)) (thread : Option ThreadId)
     (profile : ProfileKind) (ready : HostReady (HostState sig)) {core continuation segments rest}
     (parked : start.ctl = ⟨thread, .core core continuation, segments⟩ :: rest)
-    (calling : (core3 grow).status start.store.core core = .callout (.embedder name type) (route.args handle))
+    (calling : (core3 grow).status start.core core = .callout (.embedder name type) (route.args handle))
     (linked : resolveBinding bindings name type = .ok ⟨name, inst, route.action destination⟩)
     (caller : Plain.callerInstance start.store thread = .ok (some inst))
     (mayLeave : (start.store.inst? inst).any (·.mayLeave) = true)
-    (destinationChecked : destination.check start.store = .ok ())
+    (destinationChecked : destination.check ((core3 grow).view start.core) = .ok ())
     (selected : Endpoints.Core.childFromHistory start.host.writer.accepted handle = some tree)
     (admitted : route.admits destination tree)
     (impl : HostImpl (core3 grow) (HostState sig)) (embedder : impl.embedder = (host (grow := grow) bindings).embedder) :

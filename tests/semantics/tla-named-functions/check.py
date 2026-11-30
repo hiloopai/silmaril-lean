@@ -128,7 +128,7 @@ def check_sany(staging, work):
         ("Sequences", []),
         ("Memory", ["Spec", "3"]),
         ("WriteThroughCache", ["Init", "1", "Coherence", "1", "vmem", "1",
-                               "Next", "2", "Spec", "3"]),
+                               "MemQRd", "2", "Next", "2", "Spec", "3"]),
     ])
     for name, checks in classifications:
         subprocess.run(["java", "-cp", os.pathsep.join([str(work), classes]), "SanyLevels",
@@ -163,6 +163,13 @@ def main():
              *(arg for name, _, expected, _ in OPERATOR_CASES for arg in (name, expected)),
              *(arg for name, _, expected, _ in CALL_CASES for arg in (name, "call-" + expected))],
             cwd=ROOT,
+            check=True,
+        )
+        subprocess.run(
+            [lake, "env", "lean", "-DautoImplicit=false", "-DwarningAsError=true",
+             str(HERE / "MemQRd.lean")],
+            cwd=ROOT,
+            env={**os.environ, "SILMARIL_TLA_VMEM_FIXTURES": temporary},
             check=True,
         )
         if args.sany:

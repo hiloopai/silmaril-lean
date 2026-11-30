@@ -70,11 +70,10 @@ private def checkedText (bytes : ByteArray) :=
     (⟨("wit", "node"), [.i32 0, .i32 0, .i32 0, .i32 0], some bytes⟩ : Callout)
 
 private def referenceText (bytes : ByteArray) :=
-  let initial : CStore Mock.mock := { store with core := { mems := [⟨.i32, bytes⟩] } }
   let cx := { context with opts := { memory := some 0, encoding := .latin1Utf16 } }
   Stored.Endpoints.Core.runLocal (Stored.OwnedMemory.lift Limits.spec Quirks.none cx
     (.record [("first", .option (.own resource)), ("rest", .list (.own resource)), ("text", .prim .string)])
-    (.memory 0)) initial
+    (.memory 0)) store { mems := [⟨.i32, bytes⟩] }
 
 private def referenceObservation (bytes : ByteArray) : Option (String × List (HandleObjId × Nat)) := do
   let .ok (.ok payload) := (referenceText bytes).2 | none

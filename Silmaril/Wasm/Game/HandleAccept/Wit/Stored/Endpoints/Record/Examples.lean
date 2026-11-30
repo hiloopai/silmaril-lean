@@ -111,10 +111,10 @@ noncomputable def dispatch (reenter : Bool) (ptr : Nat) (nested : Bool) :
 
 noncomputable def initial (reenter memory : Bool) (nested : Bool := false) :
     Machine.Config Mock.mock (State (signature nested)) where
+  core := { mems := [⟨.i32, ⟨#[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 0, 0, 0]⟩⟩] }
   store := { CStore.empty with
     insts := [{}]
-    core := { mems := [⟨.i32, ⟨#[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-      0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 0, 0, 0]⟩⟩] }
     tasks := [{ ft := ⟨[], none, false⟩, opts := {}, inst := ⟨0⟩, caller := ⟨0⟩ }]
     threads := [{ status := .running, task := ⟨0⟩ }] }
   host := {}
@@ -135,7 +135,7 @@ theorem session_sound (exec : Mock.mock.Exec) (reenter memory : Bool) (ptr : Nat
 theorem publish_memory (exec : Mock.mock.Exec) :
     let result := run exec false true
     (result.outcome, result.config.host.accepted.map rootIds, result.config.host.held,
-      Mock.mock.memRead? result.config.store.core 0 0 29,
+      Mock.mock.memRead? result.config.core 0 0 29,
       (result.config.store.insts.get? 0).bind (fun inst => inst.handles.get? 6)) =
       (.resolved, [[⟨0⟩, ⟨2⟩]], [], some ⟨#[3, 0, 0, 0, 24, 0, 0, 0, 1, 0, 0, 0,
         2, 1, 0, 0, 6, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 9]⟩, some (.errCtx ⟨0⟩)) := by
@@ -144,14 +144,14 @@ theorem publish_memory (exec : Mock.mock.Exec) :
 
 theorem publish_flat (exec : Mock.mock.Exec) :
     let result := run exec false false
-    (result.outcome, result.config.host.held, Mock.mock.memRead? result.config.store.core 0 0 4) =
+    (result.outcome, result.config.host.held, Mock.mock.memRead? result.config.core 0 0 4) =
       (.resolved, [], some ⟨#[0, 0, 0, 0]⟩) := by
   dsimp only
   kernel_rfl
 
 theorem reentry_preserves_earlier_field (exec : Mock.mock.Exec) :
     let result := run exec true true
-    (result.outcome, result.config.host.held, Mock.mock.memRead? result.config.store.core 0 0 29,
+    (result.outcome, result.config.host.held, Mock.mock.memRead? result.config.core 0 0 29,
       (result.config.store.insts.get? 0).map (fun inst => [inst.handles.get? 3, inst.handles.get? 1])) =
       (.resolved, [], some ⟨#[3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
         0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 9]⟩,
@@ -163,7 +163,7 @@ theorem allocation_trap_preserves_earlier_field (exec : Mock.mock.Exec) :
     let result := run exec false true 25
     (result.labels.any (fun label => match label with
       | .trap .unalignedPointer => true
-      | _ => false), result.config.host.held, Mock.mock.memRead? result.config.store.core 0 0 29) =
+      | _ => false), result.config.host.held, Mock.mock.memRead? result.config.core 0 0 29) =
       (true, [⟨2⟩], some ⟨#[3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
         0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 9]⟩) := by
   dsimp only
@@ -172,7 +172,7 @@ theorem allocation_trap_preserves_earlier_field (exec : Mock.mock.Exec) :
 theorem nested_memory_respects_record_padding (exec : Mock.mock.Exec) :
     let result := run exec false true (nested := true)
     (result.outcome, result.config.host.accepted.map rootIds, result.config.host.held,
-      Mock.mock.memRead? result.config.store.core 0 0 29) =
+      Mock.mock.memRead? result.config.core 0 0 29) =
       (.resolved, [[⟨0⟩, ⟨2⟩]], [], some ⟨#[3, 0, 0, 0, 24, 0, 0, 0, 1, 0, 0, 0,
         2, 1, 0, 0, 11, 0, 0, 0, 6, 0, 0, 0, 1, 0, 0, 0, 9]⟩) := by
   dsimp only
@@ -186,7 +186,7 @@ theorem nested_flat_same_operand_order (exec : Mock.mock.Exec) :
 
 theorem nested_reentry_preserves_completed_prefix (exec : Mock.mock.Exec) :
     let result := run exec true true (nested := true)
-    (result.outcome, result.config.host.held, Mock.mock.memRead? result.config.store.core 0 0 29) =
+    (result.outcome, result.config.host.held, Mock.mock.memRead? result.config.core 0 0 29) =
       (.resolved, [], some ⟨#[3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
         0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 9]⟩) := by
   dsimp only

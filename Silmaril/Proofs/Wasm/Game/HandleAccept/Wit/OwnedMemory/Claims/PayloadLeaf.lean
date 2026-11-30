@@ -94,7 +94,7 @@ theorem guard_tracks {before after labels spend}
     Prefix profile ready dispatch before place labels after place := by
   induction run with
   | done state => exact .done state place
-  | read step edit _ _ _ ih => exact .step step (by rw [edit]; rfl) ih
+  | read step edit _ _ _ _ ih => exact .step step (by rw [edit]; rfl) ih
   | commit focus => exact .step (.hostSet focus) (by rw [transitionEdit, focus]; rfl) (.done _ _)
 
 private theorem guard_append {before middle after checked trailing frontSpend spend}
@@ -103,7 +103,7 @@ private theorem guard_append {before middle after checked trailing frontSpend sp
     LeafGuardSteps profile ready dispatch before (checked ++ trailing) after spend := by
   induction front with
   | done => exact back
-  | read step edit store host _ ih => exact .read step edit store host (ih unspent back)
+  | read step edit store core host _ ih => exact .read step edit store core host (ih unspent back)
   | commit => cases unspent
 
 private theorem reads (reached : Machine.Config (core3 grow) (HostState sig)) (item : Field) (index : Nat)
@@ -114,9 +114,9 @@ private theorem reads (reached : Machine.Config (core3 grow) (HostState sig)) (i
         segments⟩ :: rest } none := by
   cases item with
   | owner => exact ⟨[.tau], by simp, .read (.hostGet focused)
-      (by rw [transitionEdit, focused]; rfl) rfl rfl (.done _)⟩
+      (by rw [transitionEdit, focused]; rfl) rfl rfl rfl (.done _)⟩
   | endpoint | context => exact ⟨[.tau, .tau], by simp, .read (.hostGet focused)
-      (by rw [transitionEdit, focused]; rfl) rfl rfl (.read (.get rfl) rfl rfl rfl (.done _))⟩
+      (by rw [transitionEdit, focused]; rfl) rfl rfl rfl (.read (.get rfl) rfl rfl rfl rfl (.done _))⟩
   | _ =>
     refine ⟨[], by simp, ?_⟩
     change reached.ctl = ⟨thread, .prog (finish (.ok none)), segments⟩ :: rest at focused
@@ -132,7 +132,7 @@ private theorem spends (reached : Machine.Config (core3 grow) (HostState sig)) (
     LeafGuardSteps profile ready dispatch reached [.tau, .tau]
       { reached with host := { reached.host with writer := spend.apply reached.host.writer }
                      ctl := ⟨thread, .prog finish, segments⟩ :: rest } (some spend) :=
-  .read (.hostGet focused) (by rw [transitionEdit, focused]; rfl) rfl rfl
+  .read (.hostGet focused) (by rw [transitionEdit, focused]; rfl) rfl rfl rfl
     (.commit (next := fun _ => finish) rfl)
 
 theorem leaf_prefix (reached : Machine.Config (core3 grow) (HostState sig)) (destination : RecordDestination)

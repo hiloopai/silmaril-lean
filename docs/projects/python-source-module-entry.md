@@ -827,8 +827,8 @@ With stock `hasattr` and the pinned false helper also supplied, the prefix
 through line 9 completes in both runners and CPython 3.13.5.
 
 A linked `try` with handlers and optional `else` supports bounded
-same-frame suites of slot writes, message-free assertions, passes, and
-bare raises. Each successful write updates the current frame or its
+same-frame suites of slot writes, checked attribute stores, assertions,
+passes, and bare raises. Each successful write updates the current frame or its
 heap cell before the next action. A Python error selects a handler using
 that reached environment. A selected suite receives the saved error
 for bare re-raise, and its completion leaves the handler list. Normal
@@ -843,12 +843,24 @@ completion with the reached frame and heap preserved. Both heap
 presentations use this transfer, with a projection theorem relating
 their completions and reached environments.
 
+Attribute assignment first evaluates its RHS through the linked operand
+path, then reads the named receiver. A live exact stock object and a
+checked missing attribute produce the stock `AttributeError` text
+without changing the frame or heap. The payload carries the exception
+class and message. Exception attributes such as `name` and `obj`, nonstock
+receivers, and descriptor writes are outside this profile. A message-bearing
+assertion evaluates the message only if its condition is false. Exact text
+becomes the single `AssertionError` argument. A reached message evaluation
+error propagates as the completion.
+
 Entered calls inside these suites, handler targets, nested try, cleanup,
 and exception chaining are outside the profile. The unchanged
-`test_object_class.py` block at lines 11–16 still requires the protected
-stock attribute store at line 12 and a message-bearing assertion in
-`else`. Its tuple-filter form and stock class descriptors are supported
-by the linked handler path. The four fixed seeds are unchanged.
+`test_object_class.py` prefix through line 16 completes with the
+supplemental stock classes and both pinned helper placements. It throws
+on the store and selects the tuple handler. The four fixed seeds still
+reach missing `object` on the prefix. The next rejected prefix adds
+`hasattr(object(), "__dict__")` at line 17. Preparing the allocated
+receiver and checking that double-underscore name need separate rules.
 
 The adjacent keyword discard profile checks a bare call immediately
 after its undecorated function definition. The definition has one required

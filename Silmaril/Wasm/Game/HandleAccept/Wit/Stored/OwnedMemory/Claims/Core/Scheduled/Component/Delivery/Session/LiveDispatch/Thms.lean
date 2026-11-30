@@ -21,7 +21,7 @@ without modifying the store or journal. Neither caller kind is assumed. -/
 theorem LiveDispatch.GiveSelector.result (request : LiveDispatch.GiveSelector bindings)
     (start : Config (core3 grow) (HostState sig)) (thread : Option ThreadId) :
     (∃ reason, Plain.callerInstance start.store thread = .error (.trapped reason)) ∨
-    ∃ result, Plain.runBody request.program start.store start.host (some thread) = (start.store, start.host, .ok result) :=
+    ∃ result, Plain.runBody request.program ((core3 grow).view start.core) start.store start.host (some thread) = (start.store, start.host, .ok result) :=
   Silmaril.Proofs.Wasm.Game.HandleAccept.Wit.OwnedMemory.Claims.Delivery.LiveDispatch.giveSelectorResult request start thread
 
 /-- The evaluated selector fixes the admitted live caller, input route and
@@ -29,7 +29,7 @@ nominal source lookup, without requiring either lowering program to return. -/
 theorem LiveDispatch.GiveSelector.admitted (request : LiveDispatch.GiveSelector bindings)
     (start : Config (core3 grow) (HostState sig)) (thread : Option ThreadId)
     {selected : LiveDispatch.SelectionValue sig request.schema}
-    (evaluation : Plain.runBody request.program start.store start.host (some thread) =
+    (evaluation : Plain.runBody request.program ((core3 grow).view start.core) start.store start.host (some thread) =
       (start.store, start.host, .ok (.ok selected))) :
     request.Admitted start thread selected :=
   Silmaril.Proofs.Wasm.Game.HandleAccept.Wit.OwnedMemory.Claims.Delivery.LiveDispatch.giveSelectorAdmitted
@@ -55,10 +55,10 @@ theorem LiveDispatch.GiveSelector.entry_tracks (request : LiveDispatch.GiveSelec
     (peerFocus : other.ctl = ⟨thread, .prog (calloutBody Limits.spec Quirks.none ready (LiveDispatch.host bindings base)
       other.store thread (.embedder request.name request.kind) request.args), peerFrames⟩ :: peerRest)
     (embedder : base.embedder = (Scheduled.host (grow := grow) bindings).embedder)
-    (sameStore : start.store = other.store)
+    (sameStore : start.store = other.store) (sameCore : start.core = other.core)
     {selected : Except Issue (LiveDispatch.SelectionValue sig request.schema)}
-    (evaluated : Plain.runBody request.program start.store start.host (some thread) = (start.store, start.host, .ok selected))
-    (reads : ∀ handle, request.lookupDemand start.store thread = some handle →
+    (evaluated : Plain.runBody request.program ((core3 grow).view start.core) start.store start.host (some thread) = (start.store, start.host, .ok selected))
+    (reads : ∀ handle, request.lookupDemand start.store ((core3 grow).view start.core) thread = some handle →
       Stored.Endpoints.Core.childFromHistory start.host.writer.accepted handle =
         Stored.Endpoints.Core.childFromHistory other.host.writer.accepted handle) :
     let entered := start.host.enter request.name request.kind request.args
@@ -71,7 +71,7 @@ theorem LiveDispatch.GiveSelector.entry_tracks (request : LiveDispatch.GiveSelec
       ∀ mark, Prefix profile ready (specDispatch ready (LiveDispatch.host bindings base)) other mark
         (List.replicate canonical .tau) right mark :=
   Silmaril.Proofs.Wasm.Game.HandleAccept.Wit.OwnedMemory.Claims.Delivery.LiveDispatch.giveSelectorEntryTracks
-    request start other thread focus peerFocus embedder sameStore evaluated reads
+    request start other thread focus peerFocus embedder sameStore sameCore evaluated reads
 
 /-- The admitted checked continuation enters the compiled effect program,
 without assuming its preparation, placement or recursive effects succeed. -/
@@ -119,17 +119,17 @@ theorem LiveDispatch.GiveSelector.refusal_bodies (request : LiveDispatch.GiveSel
     (start : Config (core3 grow) (HostState sig)) (thread : Option ThreadId) (other : HostState sig)
     (impl : HostImpl (core3 grow) (HostState sig))
     (embedder : impl.embedder = (Scheduled.host (grow := grow) bindings).embedder)
-    {issue : Issue} (refused : Plain.runBody request.program start.store start.host (some thread) =
+    {issue : Issue} (refused : Plain.runBody request.program ((core3 grow).view start.core) start.store start.host (some thread) =
       (start.store, start.host, .ok (.error issue)))
-    (reads : ∀ handle, request.lookupDemand start.store thread = some handle →
+    (reads : ∀ handle, request.lookupDemand start.store ((core3 grow).view start.core) thread = some handle →
       Stored.Endpoints.Core.childFromHistory start.host.writer.accepted handle =
         Stored.Endpoints.Core.childFromHistory other.writer.accepted handle) :
     let entered := start.host.enter request.name request.kind request.args
     let reply := LiveDispatch.giveAdmissionReply start.host.nextTicket request.destination request.schema issue
     Plain.runBody (calloutBody Limits.spec Quirks.none ready impl start.store thread (.embedder request.name request.kind) request.args)
-      start.store start.host (some thread) = (start.store, entered.record reply.1, .ok (.flat reply.2)) ∧
+      ((core3 grow).view start.core) start.store start.host (some thread) = (start.store, entered.record reply.1, .ok (.flat reply.2)) ∧
     Plain.runBody (calloutBody Limits.spec Quirks.none ready (LiveDispatch.host bindings base) start.store thread
-      (.embedder request.name request.kind) request.args) start.store other (some thread) = (start.store, other, .ok (.flat reply.2)) :=
+      (.embedder request.name request.kind) request.args) ((core3 grow).view start.core) start.store other (some thread) = (start.store, other, .ok (.flat reply.2)) :=
   Silmaril.Proofs.Wasm.Game.HandleAccept.Wit.OwnedMemory.Claims.Delivery.LiveDispatch.giveSelectorRefusalBodies
     request start thread other impl embedder refused reads
 
@@ -142,9 +142,9 @@ theorem LiveDispatch.GiveSelector.trap_bodies (request : LiveDispatch.GiveSelect
     {reason : TrapReason} (trapped : Plain.callerInstance start.store thread = .error (.trapped reason)) :
     let entered := start.host.enter request.name request.kind request.args
     Plain.runBody (calloutBody Limits.spec Quirks.none ready impl start.store thread (.embedder request.name request.kind) request.args)
-      start.store start.host (some thread) = (start.store, entered, .error (.trapped reason)) ∧
+      ((core3 grow).view start.core) start.store start.host (some thread) = (start.store, entered, .error (.trapped reason)) ∧
     Plain.runBody (calloutBody Limits.spec Quirks.none ready (LiveDispatch.host bindings base) start.store thread
-      (.embedder request.name request.kind) request.args) start.store other (some thread) = (start.store, other, .error (.trapped reason)) :=
+      (.embedder request.name request.kind) request.args) ((core3 grow).view start.core) start.store other (some thread) = (start.store, other, .error (.trapped reason)) :=
   Silmaril.Proofs.Wasm.Game.HandleAccept.Wit.OwnedMemory.Claims.Delivery.LiveDispatch.giveSelectorTrapBodies
     request start thread other impl embedder trapped
 
@@ -297,7 +297,7 @@ theorem LiveDispatch.GiveInstall.request {dispatch : Call (core3 grow) → Sessi
 theorem LiveDispatch.CoreGiveRequest.memory_selection (request : LiveDispatch.CoreGiveRequest bindings start)
     (memory : request.schema = none) {tree : Stored.OwnedMemory.Tree sig} {address : Nat}
     (evaluation : Plain.runBody (LiveDispatch.admit request.inst (selectMemoryDestination request.destination request.args))
-      start.store start.host (some request.thread) = (start.store, start.host, .ok (.ok (tree, address)))) :
+      ((core3 grow).view start.core) start.store start.host (some request.thread) = (start.store, start.host, .ok (.ok (tree, address)))) :
     ∃ (pointer : FlatValue) (selection : request.Selected (.memory pointer)), selection.tree = tree ∧ flatNat pointer = address :=
   Silmaril.Proofs.Wasm.Game.HandleAccept.Wit.OwnedMemory.Claims.Delivery.LiveDispatch.memorySelection request memory evaluation
 
@@ -305,7 +305,7 @@ theorem LiveDispatch.CoreGiveRequest.memory_selection (request : LiveDispatch.Co
 theorem LiveDispatch.CoreGiveRequest.flat_selection (request : LiveDispatch.CoreGiveRequest bindings start)
     {schema : Stored.TypeOf} (flat : request.schema = some schema) {tree : Stored.OwnedMemory.Tree sig}
     (evaluation : Plain.runBody (LiveDispatch.admit request.inst
-      (selectFlatDestination request.destination schema request.args)) start.store start.host (some request.thread) =
+      (selectFlatDestination request.destination schema request.args)) ((core3 grow).view start.core) start.store start.host (some request.thread) =
       (start.store, start.host, .ok (.ok tree))) :
     ∃ selection : request.Selected (.flat schema), selection.tree = tree :=
   Silmaril.Proofs.Wasm.Game.HandleAccept.Wit.OwnedMemory.Claims.Delivery.LiveDispatch.flatSelection request flat evaluation
@@ -315,13 +315,13 @@ produces an ordinary admission verdict. It cannot run an emitter, suspend,
 or execute a callout. -/
 theorem LiveDispatch.CoreGiveRequest.selector_result (request : LiveDispatch.CoreGiveRequest bindings start) :
     (∃ reason, Plain.callerInstance start.store request.thread = .error (.trapped reason)) ∨
-    ∃ result, Plain.runBody request.selectionProgram start.store start.host (some request.thread) =
+    ∃ result, Plain.runBody request.selectionProgram ((core3 grow).view start.core) start.store start.host (some request.thread) =
       (start.store, start.host, .ok result) :=
   Silmaril.Proofs.Wasm.Game.HandleAccept.Wit.OwnedMemory.Claims.Delivery.LiveDispatch.selectorResult request
 
 theorem LiveDispatch.CoreGiveRequest.selected_of_return (request : LiveDispatch.CoreGiveRequest bindings start)
     {result : LiveDispatch.SelectionValue sig request.schema}
-    (evaluation : Plain.runBody request.selectionProgram start.store start.host (some request.thread) =
+    (evaluation : Plain.runBody request.selectionProgram ((core3 grow).view start.core) start.store start.host (some request.thread) =
       (start.store, start.host, .ok (.ok result))) :
     ∃ route, Nonempty (request.Selected route) :=
   Silmaril.Proofs.Wasm.Game.HandleAccept.Wit.OwnedMemory.Claims.Delivery.LiveDispatch.selectedOfReturn request evaluation
@@ -401,9 +401,9 @@ theorem LiveDispatch.CoreGiveRequest.paired_selection (request : LiveDispatch.Co
         Stored.Endpoints.Core.childFromHistory other.host.writer.accepted handle) :
     ∃ otherFrames otherRest verdict,
       other.ctl = ⟨request.thread, .core request.core request.next, otherFrames⟩ :: otherRest ∧
-      (core3 grow).status other.store.core request.core = .callout (.embedder request.name request.kind) request.args ∧
-      Plain.runBody request.selectionProgram start.store start.host (some request.thread) = (start.store, start.host, verdict) ∧
-      Plain.runBody request.selectionProgram other.store other.host (some request.thread) = (other.store, other.host, verdict) :=
+      (core3 grow).status other.core request.core = .callout (.embedder request.name request.kind) request.args ∧
+      Plain.runBody request.selectionProgram ((core3 grow).view start.core) start.store start.host (some request.thread) = (start.store, start.host, verdict) ∧
+      Plain.runBody request.selectionProgram ((core3 grow).view other.core) other.store other.host (some request.thread) = (other.store, other.host, verdict) :=
   Silmaril.Proofs.Wasm.Game.HandleAccept.Wit.OwnedMemory.Claims.Delivery.LiveDispatch.pairedSelectionObservations request paired reads
 
 /-- Compare the actual paired caller's selector or expose the differing live
@@ -414,9 +414,9 @@ theorem LiveDispatch.CoreGiveRequest.paired_selection_or_lookup_difference (requ
     (paired : HostFrame.Related.Paired older start other) :
     (∃ otherFrames otherRest verdict,
       other.ctl = ⟨request.thread, .core request.core request.next, otherFrames⟩ :: otherRest ∧
-      (core3 grow).status other.store.core request.core = .callout (.embedder request.name request.kind) request.args ∧
-      Plain.runBody request.selectionProgram start.store start.host (some request.thread) = (start.store, start.host, verdict) ∧
-      Plain.runBody request.selectionProgram other.store other.host (some request.thread) = (other.store, other.host, verdict)) ∨
+      (core3 grow).status other.core request.core = .callout (.embedder request.name request.kind) request.args ∧
+      Plain.runBody request.selectionProgram ((core3 grow).view start.core) start.store start.host (some request.thread) = (start.store, start.host, verdict) ∧
+      Plain.runBody request.selectionProgram ((core3 grow).view other.core) other.store other.host (some request.thread) = (other.store, other.host, verdict)) ∨
     ∃ handle, request.lookupDemand = some handle ∧
       Stored.Endpoints.Core.childFromHistory start.host.writer.accepted handle ≠
         Stored.Endpoints.Core.childFromHistory other.host.writer.accepted handle :=
@@ -430,7 +430,7 @@ theorem LiveDispatch.CoreGiveRequest.paired_admission_refusal (request : LiveDis
     (embedder : impl.embedder = (Core.Scheduled.host (grow := grow) bindings).embedder)
     {older : ReturnFrame.Substitutions (core3 grow) (HostState sig)} {other : Config (core3 grow) (HostState sig)}
     (paired : HostFrame.Related.Paired older start other) {issue : Issue}
-    (refused : Plain.runBody request.selectionProgram start.store start.host (some request.thread) =
+    (refused : Plain.runBody request.selectionProgram ((core3 grow).view start.core) start.store start.host (some request.thread) =
       (start.store, start.host, .ok (.error issue)))
     (reads : ∀ handle, request.lookupDemand = some handle →
       Stored.Endpoints.Core.childFromHistory start.host.writer.accepted handle =
@@ -452,7 +452,7 @@ theorem LiveDispatch.CoreGiveRequest.paired_admission_refusal_tracks (request : 
     (embedder : impl.embedder = (Core.Scheduled.host (grow := grow) bindings).embedder)
     {older : ReturnFrame.Substitutions (core3 grow) (HostState sig)} {other : Config (core3 grow) (HostState sig)}
     (paired : HostFrame.Related.Paired older start other) {issue : Issue}
-    (refused : Plain.runBody request.selectionProgram start.store start.host (some request.thread) =
+    (refused : Plain.runBody request.selectionProgram ((core3 grow).view start.core) start.store start.host (some request.thread) =
       (start.store, start.host, .ok (.error issue)))
     (reads : ∀ handle, request.lookupDemand = some handle →
       Stored.Endpoints.Core.childFromHistory start.host.writer.accepted handle =
@@ -666,7 +666,7 @@ theorem LiveDispatch.CoreGiveRequest.refusal_after_interleaving (request : LiveD
     (embedder : base.embedder = (Core.Scheduled.host (grow := grow) bindings).embedder)
     {actions labels incoming outgoing} (between : JournalInterleaving profile ready base start incoming actions labels finish outgoing)
     (roots : incoming.writer.accepted = start.host.writer.accepted) {issue : Issue}
-    (refused : Plain.runBody request.selectionProgram finish.store finish.host (some request.thread) =
+    (refused : Plain.runBody request.selectionProgram ((core3 grow).view finish.core) finish.store finish.host (some request.thread) =
       (finish.store, finish.host, .ok (.error issue))) :
     ∃ leftCount rightCount checked canonical,
       Steps profile ready (specDispatch ready base) start (labels ++ List.replicate leftCount .tau) checked ∧

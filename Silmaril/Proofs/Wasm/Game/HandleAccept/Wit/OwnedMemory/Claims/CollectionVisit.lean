@@ -94,19 +94,19 @@ theorem memoryMap {older : ReturnFrame.Substitutions (core3 grow) (HostState sig
           (.memoryMap destination.width key element) >>= canonNext) seen False (some (.active 0 0))) :
     let area := layout destination.width (.record (mapEntryFields key element))
     CollectionVisit.Outcome profile ready bindings older destination inst (.map key element) area entries index pointer (.memory address)
-      left right last check checkNext canonNext seen (reachesNext profile ready bindings left.store checkNext canonNext) := by
+      left right last check checkNext canonNext seen (reachesNext profile ready bindings left.core checkNext canonNext) := by
   dsimp only
   refine afterRange destination inst (.map key element) _ entries index pointer (.memory address) checkNext canonNext _ cut ?_
   intro bytes reference canon region
   let entryArea := layout destination.width (.record (mapEntryFields key element))
-  have grown : Core3.Grows last.store.core reference.store.core := by rw [← region.frame.store]; exact Core3.Grows.refl _
-  have compared := PayloadPrefix.memory_map_tail destination inst key element last.store pointer bytes index address
+  have grown : Core3.Grows last.core reference.core := by rw [← region.frame.core]; exact Core3.Grows.refl _
+  have compared := PayloadPrefix.memory_map_tail destination inst key element last.core pointer bytes index address
     region.width region.sized entries region.aligned region.bounds children
     { last with ctl := check.control (checkedCollectionTail destination inst entries entryArea index (.memory address) pointer (.ok ()) >>= checkNext) }
     { reference with ctl := canon.control (canonicalCollectionTail destination inst entries entryArea (.memory address) pointer
       (.memoryMap destination.width key element) >>= canonNext) }
     grown
-  exact (compared region.frame.store check canon region.frame.thread checkNext canonNext rfl rfl).weaken
+  exact (compared (Prod.ext region.frame.store region.frame.core) check canon region.frame.thread checkNext canonNext rfl rfl).weaken
     fun _ growth => region.growth.trans growth
 
 theorem reaches {older : ReturnFrame.Substitutions (core3 grow) (HostState sig)} {destination : RecordDestination}
@@ -115,18 +115,20 @@ theorem reaches {older : ReturnFrame.Substitutions (core3 grow) (HostState sig)}
     {checkNext : Except RecordLower.Issue output.Result → Session grow sig (Ret (core3 grow))}
     {canonNext : output.Result → Session grow sig (Ret (core3 grow))}
     (cut : CollectionVisit.Outcome profile ready bindings older destination inst type area entries index pointer output
-      left right last check checkNext canonNext seen (reachesNext profile ready bindings left.store checkNext canonNext)) :
+      left right last check checkNext canonNext seen (reachesNext profile ready bindings left.core checkNext canonNext)) :
     ∃ canon, ReachesKeeping profile ready (specDispatch ready (host bindings))
-      (fun store => Core3.Grows left.store.core store.core) left right check canon checkNext canonNext := by
+      (fun store => Core3.Grows left.core store.2) left right check canon checkNext canonNext := by
   cases cut with
   | admitted _ checked canonical _ checkSeen canonSeen visit =>
     exact ⟨_, ReachesKeeping.prepend (returnRangeSteps checked) (returnRangeSteps canonical) (checkSeen.trans canonSeen.symm) visit⟩
   | @refused reference canon issue checkLabels canonLabels _ frame checked canonical _ checkSeen canonSeen =>
-    exact ⟨canon, .refused _, checkLabels, canonLabels, _, _, returnRangeSteps checked, returnRangeSteps canonical, frame.store,
+    exact ⟨canon, .refused _, checkLabels, canonLabels, _, _, returnRangeSteps checked, returnRangeSteps canonical,
+      Prod.ext frame.store frame.core,
       checkSeen.trans canonSeen.symm, trivial, rfl⟩
   | @rangeTrap reference reason checkLabels canonLabels same checked canonical _ checkSeen canonSeen =>
     exact ⟨check, .trapped reason, checkLabels, canonLabels, StepDefs.trapCfg last, StepDefs.trapCfg reference,
-      checked, canonical, congrArg StepDefs.lockdownSt same, checkSeen.trans canonSeen.symm, trivial, rfl, rfl, seen, canonSeen⟩
+      checked, canonical, congrArg (fun store => (StepDefs.lockdownSt store.1, store.2)) same,
+      checkSeen.trans canonSeen.symm, trivial, rfl, rfl, seen, canonSeen⟩
 
 theorem localMapEntries (destination : RecordDestination) (inst : InstId) (key : WIT.KeyType) (element : TypeOf)
     {entries : List Field} (matched : Field.EntriesMatch entries (.record (mapEntryFields key element)))
@@ -176,7 +178,7 @@ theorem memoryMapReplay {older : ReturnFrame.Substitutions (core3 grow) (HostSta
     CollectionReplayFor profile ready bindings older destination inst (.map key element)
       (.record (mapEntryFields key element)) entries index (.memory address) left right check canon checkNext canonNext
       (fun installed reference _ cursor _ _ => ∃ canonCursor, ReachesKeeping profile ready (specDispatch ready (host bindings))
-        (fun store => Core3.Grows installed.store.core store.core) installed reference cursor canonCursor checkNext canonNext) := by
+        (fun store => Core3.Grows installed.core store.2) installed reference cursor canonCursor checkNext canonNext) := by
   obtain ⟨checkInstall, canonInstall, continueRun⟩ := replay
   refine ⟨checkInstall, canonInstall, ?_⟩
   intro last seen protectedReturn path covers

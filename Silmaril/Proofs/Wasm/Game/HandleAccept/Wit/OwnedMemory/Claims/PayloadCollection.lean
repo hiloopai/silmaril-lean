@@ -40,7 +40,7 @@ private theorem append_steps {first middle last : Machine.Config (core3 grow) Ho
   | cons step _ ih => exact .cons step (ih suffixSteps)
 
 theorem canonical_dynamic_call (run : CoreGrowthSteps profile ready dispatch before trace after)
-    (destination : RecordDestination) (inst : InstId) (checked : destination.check before.store = .ok ())
+    (destination : RecordDestination) (inst : InstId) (checked : destination.check ((core3 grow).view before.core) = .ok ())
     (element : Stored.TypeOf) (entries : List Field) (output : Stored.Lower.Output)
     (storeEntry : AddrType → Field → Nat → P (core3 grow) Host Unit)
     (finish : output.Result → P (core3 grow) Host (Ret (core3 grow))) {thread segments rest}
@@ -64,7 +64,7 @@ theorem canonical_dynamic_call (run : CoreGrowthSteps profile ready dispatch bef
       elementSequence (fun _ => storeEntry width) entries area.size ptr 0
       let result ← ListLower.publish cx destination.width ptr entries.length output
       finish result
-  have widthStep := run.read_width cx rfl (destination.check_width before.store checked) next
+  have widthStep := run.read_width cx rfl (destination.check_width before.core checked) next
     (by simpa only [canonicalDynamic, bind_assoc, cx, next] using focused)
   let middle := { after with ctl := ⟨thread, .prog (next destination.width), segments⟩ :: rest }
   obtain ⟨resume, agreement, callStep⟩ := listRange_call (after := middle) (profile := profile)
@@ -134,7 +134,7 @@ theorem paired_dynamic_call {sig : Stored.Signature} {ready : HostReady (HostSta
     (bindings : List (Binding sig))
     {initial canonical checked : Machine.Config (core3 grow) (HostState sig)} {trace}
     (canonicalRun : CoreGrowthSteps profile ready (specDispatch ready (host bindings)) initial trace canonical)
-    (destination : RecordDestination) (inst : InstId) (checkedDestination : destination.check initial.store = .ok ())
+    (destination : RecordDestination) (inst : InstId) (checkedDestination : destination.check ((core3 grow).view initial.core) = .ok ())
     (type element : Stored.TypeOf) (entries : List Field) (index : Nat) (output : Stored.Lower.Output)
     (storeEntry : AddrType → Field → Nat → Session grow sig Unit)
     (finishCanonical : output.Result → Session grow sig (Ret (core3 grow)))
@@ -196,7 +196,7 @@ theorem paired_range_recheck {sig : Stored.Signature} {ready : HostReady (HostSt
     {thread checkedFrames canonicalFrames checkedRest canonicalRest}
     (checkedAt : checked.ctl = ⟨thread, .prog (.pure (.nat pointer)), .prog checkedResume :: checkedFrames⟩ :: checkedRest)
     (canonicalAt : canonical.ctl = ⟨thread, .prog (.pure (.nat pointer)), .prog canonicalResume :: canonicalFrames⟩ :: canonicalRest)
-    {bytes : Nat} (sized : (core3 grow).memSize? checked.store.core destination.memory = some bytes)
+    {bytes : Nat} (sized : (core3 grow).memSize? checked.core destination.memory = some bytes)
     (canonicalDispatch : Call (core3 grow) → Session grow sig (Ret (core3 grow))) :
     let trapped := fun reason =>
       (∃ steps, Machine.Steps profile ready dispatch checked (List.replicate steps .tau ++ [.trap reason])
@@ -211,8 +211,8 @@ theorem paired_range_recheck {sig : Stored.Signature} {ready : HostReady (HostSt
       (∃ labels, (∀ label ∈ labels, label = .tau) ∧ RetainsBelowTop profile ready canonicalDispatch canonical labels
         { canonical with ctl := ⟨thread, .prog (canonNext pointer), canonicalFrames⟩ :: canonicalRest })
     else trapped .outOfBounds := by
-  have canonSize : (core3 grow).memSize? canonical.store.core destination.memory = some bytes := by
-    rw [← paired.data.1]
+  have canonSize : (core3 grow).memSize? canonical.core destination.memory = some bytes := by
+    rw [← paired.core_eq]
     exact sized
   have checkPrefix := destination.listRange_resume (after := checked) (profile := profile) (ready := ready)
     (dispatch := dispatch) inst area count pointer (fun ptr => do
@@ -221,8 +221,8 @@ theorem paired_range_recheck {sig : Stored.Signature} {ready : HostReady (HostSt
   have canonPrefix := destination.listRange_resume (after := canonical) (profile := profile) (ready := ready)
     (dispatch := canonicalDispatch) inst area count pointer canonNext canonicalResume canonicalBody canonicalAt
   dsimp only at checkPrefix canonPrefix
-  rw [destination.listRange_body, sized] at checkPrefix
-  rw [destination.listRange_body, canonSize] at canonPrefix
+  simp only [destination.listRange_body, CoreEngine.view, sized] at checkPrefix
+  simp only [destination.listRange_body, CoreEngine.view, canonSize] at canonPrefix
   by_cases alignment : pointer ≠ alignTo pointer area.alignment
   · simp only [ite_eq_left alignment] at checkPrefix canonPrefix ⊢
     exact ⟨checkPrefix, canonPrefix⟩
@@ -242,8 +242,8 @@ theorem linked_range_resume {sig : Stored.Signature} {ready : HostReady (HostSta
       Machine.Steps profile ready (specDispatch ready (host bindings)) initial leading current →
       Step profile ready (specDispatch ready (host bindings)) current label next →
       LinkedPayloadInstall bindings current label ∨ CoreGrowthInstall (specDispatch ready (host bindings)) current label)
-    (destination : RecordDestination) (inst : InstId) (checked : destination.check initial.store = .ok ())
-    (start length initialBytes : Nat) (sized : (core3 grow).memSize? initial.store.core destination.memory = some initialBytes)
+    (destination : RecordDestination) (inst : InstId) (checked : destination.check ((core3 grow).view initial.core) = .ok ())
+    (start length initialBytes : Nat) (sized : (core3 grow).memSize? initial.core destination.memory = some initialBytes)
     (oldBounds : start + length ≤ initialBytes) (area : Layout) (count pointer : Nat)
     (finish : Nat → Session grow sig (Ret (core3 grow))) (resume : Ret (core3 grow) → Session grow sig (Ret (core3 grow)))
     (resumes : resume (.nat pointer) = (validateListRange (destination.context inst) area count pointer >>= finish))
@@ -252,8 +252,8 @@ theorem linked_range_resume {sig : Stored.Signature} {ready : HostReady (HostSta
     let dispatch := specDispatch ready (host (grow := grow) bindings)
     let trapped := fun reason => ∃ steps, Machine.Steps profile ready dispatch reached
       (List.replicate steps .tau ++ [.trap reason]) (Machine.StepDefs.trapCfg reached)
-    ptrTypeIn reached.store (destination.context inst) = destination.width ∧
-    ∃ bytes, (core3 grow).memSize? reached.store.core destination.memory = some bytes ∧
+    ptrTypeIn ((core3 grow).view reached.core) (destination.context inst) = destination.width ∧
+    ∃ bytes, (core3 grow).memSize? reached.core destination.memory = some bytes ∧
       initialBytes ≤ bytes ∧ start + length ≤ bytes ∧
       if pointer ≠ alignTo pointer area.alignment then trapped .unalignedPointer
       else if pointer + count * area.size ≤ bytes then
@@ -263,12 +263,12 @@ theorem linked_range_resume {sig : Stored.Signature} {ready : HostReady (HostSta
       else trapped .outOfBounds := by
   obtain ⟨prefixSteps, _⟩ := linked_payload_prefix_growth run growing installs
   obtain ⟨_, width, bytes, memSize, monotone, valid⟩ := prefixSteps.linked_region
-    (destination.context inst) rfl (destination.check_width initial.store checked) sized oldBounds
+    (destination.context inst) rfl (destination.check_width initial.core checked) sized oldBounds
   refine ⟨width, bytes, memSize, monotone, valid, ?_⟩
   have next := destination.listRange_resume (after := reached) (profile := profile) (ready := ready)
     (dispatch := specDispatch ready (host bindings)) inst area count pointer finish resume resumes returned
   dsimp only at next
-  rw [destination.listRange_body inst area count pointer reached.store reached.host thread, memSize] at next
+  simp only [destination.listRange_body, CoreEngine.view, memSize] at next
   by_cases aligned : pointer ≠ alignTo pointer area.alignment
   · simpa [aligned] using next
   · by_cases fits : pointer + count * area.size ≤ bytes
@@ -286,8 +286,8 @@ theorem linked_dynamic_refusal {sig : Stored.Signature} {ready : HostReady (Host
       Machine.Steps profile ready (specDispatch ready (host bindings)) initial leading current →
       Step profile ready (specDispatch ready (host bindings)) current label next →
       LinkedPayloadInstall bindings current label ∨ CoreGrowthInstall (specDispatch ready (host bindings)) current label)
-    (destination : RecordDestination) (inst : InstId) (checked : destination.check initial.store = .ok ())
-    (start length initialBytes : Nat) (sized : (core3 grow).memSize? initial.store.core destination.memory = some initialBytes)
+    (destination : RecordDestination) (inst : InstId) (checked : destination.check ((core3 grow).view initial.core) = .ok ())
+    (start length initialBytes : Nat) (sized : (core3 grow).memSize? initial.core destination.memory = some initialBytes)
     (oldBounds : start + length ≤ initialBytes) (element : Stored.TypeOf) (entries : List Field)
     (index pointer : Nat) (output : Stored.Lower.Output)
     (finish : Except RecordLower.Issue output.Result → Session grow sig (Ret (core3 grow)))
@@ -310,8 +310,8 @@ theorem linked_dynamic_refusal {sig : Stored.Signature} {ready : HostReady (Host
     let stopped := match issue with
       | .preflight bad => RecordLower.Issue.field index (.afterAllocation bad)
       | other => RecordLower.Issue.nested index other
-    ptrTypeIn reached.store (destination.context inst) = destination.width ∧
-    ∃ bytes, (core3 grow).memSize? reached.store.core destination.memory = some bytes ∧
+    ptrTypeIn ((core3 grow).view reached.core) (destination.context inst) = destination.width ∧
+    ∃ bytes, (core3 grow).memSize? reached.core destination.memory = some bytes ∧
       initialBytes ≤ bytes ∧ start + length ≤ bytes ∧
       if pointer ≠ alignTo pointer area.alignment then trapped .unalignedPointer
       else if pointer + entries.length * area.size ≤ bytes then
@@ -346,11 +346,11 @@ theorem linked_dynamic_refusal {sig : Stored.Signature} {ready : HostReady (Host
     · simpa [area, misaligned, fits] using range
 
 theorem record_field_guard (run : CoreGrowthSteps profile ready dispatch before trace after)
-    (destination : RecordDestination) (inst : InstId) (checked : destination.check before.store = .ok ())
+    (destination : RecordDestination) (inst : InstId) (checked : destination.check ((core3 grow).view before.core) = .ok ())
     (fields : List Layout) (base index offset bytes : Nat) (field : Layout)
     (aligned : (recordAlignment fields).bytes ∣ base)
     (member : fields[index]? = some field) (placed : (fieldOffsets base fields)[index]? = some offset)
-    (sized : (core3 grow).memSize? before.store.core destination.memory = some bytes)
+    (sized : (core3 grow).memSize? before.core destination.memory = some bytes)
     (bounds : base + (recordLayout fields).size ≤ bytes)
     (finish : P (core3 grow) Host (Ret (core3 grow))) {thread segments rest}
     (focused : after.ctl = ⟨thread, .prog (checkInBounds (destination.context inst) offset field.size >>= fun _ => finish),
@@ -360,17 +360,17 @@ theorem record_field_guard (run : CoreGrowthSteps profile ready dispatch before 
       { after with ctl := ⟨thread, .prog finish, segments⟩ :: rest } := by
   obtain ⟨_, placedAlign, placedBound⟩ := recordLayout_field_fits fields base index offset field aligned member placed
   obtain ⟨_, _, reachedBytes, reachedSize, _, fits⟩ := run.linked_region (destination.context inst) rfl
-    (destination.check_width before.store checked) sized bounds
-  let next := fun (current : CStore (core3 grow)) =>
-    (orTrap (.internal "dangling memory address") ((core3 grow).memSize? current.core destination.memory) >>=
+    (destination.check_width before.core checked) sized bounds
+  let next := fun (current : CoreEngine.CoreView (core3 grow) (CanonHost (core3 grow))) =>
+    (orTrap (.internal "dangling memory address") (current.memSize? destination.memory) >>=
       fun size => trapIf (decide (offset + field.size > size)) .outOfBounds) >>= fun _ => finish
-  have get : after.ctl = ⟨thread, .prog (.op .get next), segments⟩ :: rest := focused
+  have read : after.ctl = ⟨thread, .prog (.op .readCore next), segments⟩ :: rest := focused
   have safe : ¬ offset + field.size > reachedBytes := Nat.not_lt.mpr (Nat.le_trans placedBound fits)
-  have completed : next after.store = finish := by
-    simp [next, reachedSize, orTrap, trapIf, safe]
-  have step := Step.get (prof := profile) (hr := ready) (dispatch := dispatch) get
+  have completed : next ((core3 grow).view after.core) = finish := by
+    simp [next, CoreEngine.view, reachedSize, orTrap, trapIf, safe]
+  have step := Step.readCore (prof := profile) (hr := ready) (dispatch := dispatch) read
   rw [completed] at step
   refine ⟨placedAlign, .cons ?_ step (.refl _)⟩
-  simp only [CoreUpdateGrows, get]
+  simp only [CoreUpdateGrows, read, CoreOpGrows]
 
 end Silmaril.Proofs.Wasm.Game.HandleAccept.Wit.OwnedMemory.Claims.PayloadCollection

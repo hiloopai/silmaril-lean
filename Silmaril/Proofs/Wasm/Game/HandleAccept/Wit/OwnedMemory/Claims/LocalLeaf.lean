@@ -1,7 +1,6 @@
 module
 
 public import Silmaril.Wasm.Game.HandleAccept.Wit.Stored.OwnedMemory.Claims.Core.Scheduled.PayloadLeaf.Local.Defs
-public import Silmaril.Wasm.Game.HandleAccept.Wit.Stored.OwnedMemory.Claims.Core.Scheduled.Plain.Defs
 public import Silmaril.Wasm.Game.HandleAccept.Wit.Stored.Endpoints.Record.CanonicalTree.Defs
 public import Silmaril.Wasm.Component.Reference.Engine.Core3.Grows.Defs
 public import Silmaril.Wasm.Component.Reference.Machine.ReturnFrame.Occurrence.Defs
@@ -9,7 +8,6 @@ import Silmaril.Wasm.Component.Reference.Canon.Prog.Thms
 import Silmaril.Wasm.Component.Reference.Canon.Flat.Thms
 import Silmaril.Wasm.Component.Reference.Machine.CoreGrowth.Thms
 import Silmaril.Wasm.Component.Reference.Machine.ReturnFrame.Occurrence.Thms
-import Silmaril.Wasm.Game.HandleAccept.Wit.Stored.OwnedMemory.Claims.Core.Scheduled.Plain.Thms
 import Silmaril.Wasm.Game.HandleAccept.Wit.Stored.OwnedMemory.Claims.Core.Scheduled.PayloadLeaf.Thms
 import Silmaril.Wasm.Game.HandleAccept.Wit.Stored.OwnedMemory.Claims.Thms
 
@@ -29,19 +27,87 @@ variable {E : CoreEngine} {Host Result : Type}
 
 local notation "LocalProg" => Prog.Every (S := Eff E Host) LocalStoreOp
 
-theorem eval {body : P E Host Result} (only : LocalProg body) (thread : Option ThreadId) (store : CStore E) :
-    ∃ (reached : CStore E) (outcome : Except TrapReason Result), ∀ host,
-      Plain.runBody body store host (some thread) = (reached, host, outcome.mapError .trapped) := by
-  induction only generalizing store with
-  | pure value => exact ⟨store, .ok value, fun _ => rfl⟩
-  | @op op next allowed continuation ih =>
-    cases op <;> try contradiction
-    · exact ih store store
-    · rename_i update
-      exact ih () (update store)
-    · rename_i reason
-      exact ⟨store, .error reason, fun _ => rfl⟩
-    · exact ih thread store
+private theorem prepend_tau {outcome : Except TrapReason Result} {labels : List (Label E Host)}
+    (localLabels : LocalLeafLabels outcome labels) : LocalLeafLabels outcome (.tau :: labels) := by
+  cases outcome with
+  | ok _ => exact localLabels
+  | error _ =>
+    obtain ⟨count, rfl⟩ := localLabels
+    exact ⟨count + 1, by rw [List.replicate_succ, List.cons_append]⟩
+
+private def ReplaysLocally (profile : ProfileKind) (ready : HostReady Host) (dispatch : Call E → P E Host (Ret E))
+    (body : P E Host Result) (thread : Option ThreadId) (store : CStore E) (core : E.Store (CanonHost E)) : Prop :=
+    ∃ (reached : CStore E) (reachedCore : E.Store (CanonHost E)) (outcome : Except TrapReason Result),
+      ∀ (start : Config E Host) (finish : Result → P E Host (Ret E)) {frames rest},
+        start.store = store → start.core = core →
+        start.ctl = ⟨thread, .prog (body >>= finish), frames⟩ :: rest →
+        ∃ labels, LocalLeafLabels outcome labels ∧ Steps profile ready dispatch start labels
+          (localLeafEnd start start.host reached reachedCore thread frames rest finish outcome)
+
+private theorem eval {profile : ProfileKind} {ready : HostReady Host} {dispatch : Call E → P E Host (Ret E)}
+    {body : P E Host Result} (only : LocalProg body) (thread : Option ThreadId)
+    (store : CStore E) (core : E.Store (CanonHost E)) :
+    ReplaysLocally profile ready dispatch body thread store core := by
+  induction only generalizing store core with
+  | pure value =>
+    refine ⟨store, core, .ok value, ?_⟩
+    intro start finish frames rest sameStore sameCore focused
+    subst store core
+    refine ⟨[], rfl, ?_⟩
+    have same : localLeafEnd start start.host start.store start.core thread frames rest finish (.ok value) = start := by
+      simp only [localLeafEnd, show finish value = (.pure value : P E Host Result) >>= finish from rfl, ← focused]
+    rw [same]
+    exact .refl _
+  | @op operation next allowed _ ih =>
+    let body := (Prog.op (S := Eff E Host) operation next)
+    have extend (answer : (Eff E Host).Resp operation) (updated : CStore E)
+        (updatedCore : E.Store (CanonHost E))
+        (take : ∀ (start : Config E Host) (finish : Result → P E Host (Ret E)) {frames rest},
+          start.store = store → start.core = core → start.ctl = ⟨thread, .prog (body >>= finish), frames⟩ :: rest →
+          Step profile ready dispatch start .tau
+            { start with store := updated, core := updatedCore,
+                         ctl := ⟨thread, .prog (next answer >>= finish), frames⟩ :: rest }) :
+        ReplaysLocally profile ready dispatch body thread store core := by
+      obtain ⟨reached, reachedCore, outcome, replay⟩ := ih answer updated updatedCore
+      refine ⟨reached, reachedCore, outcome, ?_⟩
+      intro start finish frames rest sameStore sameCore focused
+      let middle := { start with store := updated, core := updatedCore,
+                                 ctl := ⟨thread, .prog (next answer >>= finish), frames⟩ :: rest }
+      obtain ⟨labels, localLabels, suffix⟩ := replay middle finish rfl rfl rfl
+      refine ⟨.tau :: labels, prepend_tau localLabels, .cons (take start finish sameStore sameCore focused) ?_⟩
+      cases outcome <;> exact suffix
+    cases operation with
+    | get =>
+      exact extend store store core (by
+        intro start finish frames rest sameStore sameCore focused
+        subst store core
+        exact .get focused)
+    | modify update =>
+      exact extend () (update store) core (by
+        intro start finish frames rest sameStore sameCore focused
+        subst store core
+        exact .modify focused)
+    | readCore =>
+      exact extend (E.view core) store core (by
+        intro start finish frames rest sameStore sameCore focused
+        subst store core
+        exact .readCore focused)
+    | memWrite address ptr bytes =>
+      exact extend () store ((E.memWrite? core address ptr bytes).getD core) (by
+        intro start finish frames rest sameStore sameCore focused
+        subst store core
+        exact .memWrite focused)
+    | currentThread =>
+      exact extend thread store core (by
+        intro start finish frames rest sameStore sameCore focused
+        subst store core
+        exact .currentThread focused)
+    | trap reason =>
+      refine ⟨store, core, .error reason, ?_⟩
+      intro start finish frames rest sameStore sameCore focused
+      subst store core
+      exact ⟨[.trap reason], ⟨0, rfl⟩, .cons (.trap focused) (.refl _)⟩
+    | _ => contradiction
 
 private theorem localGet : LocalProg (getStore : P E Host (CStore E)) :=
   .op trivial (fun _ => .pure _)
@@ -117,10 +183,11 @@ private theorem localEnd (limits : Component.Limits) (kind : EndKind) (cx : Lift
 private theorem localWord (cx : LiftLowerContext E) (word : Nat) (ptr : Nat) :
     LocalProg (storeInt cx word ptr 4 : P E Host Unit) := by
   unfold storeInt writeMem memAddr
-  refine (localOrTrap _ _).bind fun address => localGet.bind fun store => ?_
+  have localRead : LocalProg (readCore : P E Host _) := .op trivial (fun _ => .pure _)
+  refine (localOrTrap _ _).bind fun address => localRead.bind fun view => ?_
   split
   · exact localTrap _
-  · exact localModify _
+  · exact .op trivial (fun _ => .pure _)
 
 theorem localHandle (limits : Component.Limits) (quirks : Quirks) (cx : LiftLowerContext E)
     (width : AddrType) (item : Field) (output : Stored.Lower.Output) (handle : CanonicalHandle item) :
@@ -153,67 +220,74 @@ theorem localHandle (limits : Component.Limits) (quirks : Quirks) (cx : LiftLowe
 
 private theorem executePair {profile : ProfileKind} {ready : HostReady Host}
     {dispatch reference : Call E → P E Host (Ret E)} {body : P E Host Result} (only : LocalProg body)
-    (left right : Config E Host) (reached : CStore E) (outcome : Except TrapReason Result)
+    (left right : Config E Host)
     (checkNext canonNext : Result → P E Host (Ret E)) {thread checkFrames checkRest canonFrames canonRest}
-    (same : left.store = right.store)
+    (sameStore : left.store = right.store) (sameCore : left.core = right.core)
     (checkAt : left.ctl = ⟨thread, .prog (body >>= checkNext), checkFrames⟩ :: checkRest)
-    (canonAt : right.ctl = ⟨thread, .prog (body >>= canonNext), canonFrames⟩ :: canonRest)
-    (evaluated : Plain.runBody body left.store left.host (some thread) =
-      (reached, left.host, outcome.mapError .trapped)) :
-    ∃ labels, LocalLeafLabels outcome labels ∧ PairedLeafSteps profile ready dispatch reference left right labels
-      (localLeafEnd left left.host reached thread checkFrames checkRest checkNext outcome)
-      (localLeafEnd right right.host reached thread canonFrames canonRest canonNext outcome) := by
+    (canonAt : right.ctl = ⟨thread, .prog (body >>= canonNext), canonFrames⟩ :: canonRest) :
+    ∃ reached reachedCore outcome labels, LocalLeafLabels outcome labels ∧
+      PairedLeafSteps profile ready dispatch reference left right labels
+        (localLeafEnd left left.host reached reachedCore thread checkFrames checkRest checkNext outcome)
+        (localLeafEnd right right.host reached reachedCore thread canonFrames canonRest canonNext outcome) := by
   induction only generalizing left right with
   | pure value =>
-    cases outcome <;> simp [Plain.runBody, Except.mapError] at evaluated
-    obtain ⟨rfl, rfl⟩ := evaluated
-    have leftEnd : localLeafEnd left left.host left.store thread checkFrames checkRest checkNext (.ok value) = left := by
-      cases left; simp_all [localLeafEnd]
-    have rightEnd : localLeafEnd right right.host left.store thread canonFrames canonRest canonNext (.ok value) = right := by
-      cases right; simp_all [localLeafEnd]
+    have leftEnd : localLeafEnd left left.host right.store right.core thread checkFrames checkRest checkNext (.ok value) =
+        left := by
+      simp only [localLeafEnd, ← sameStore, ← sameCore,
+        show checkNext value = (.pure value : P E Host Result) >>= checkNext from rfl, ← checkAt]
+    have rightEnd : localLeafEnd right right.host right.store right.core thread canonFrames canonRest canonNext (.ok value) =
+        right := by
+      simp only [localLeafEnd, show canonNext value = (.pure value : P E Host Result) >>= canonNext from rfl, ← canonAt]
+    refine ⟨right.store, right.core, .ok value, [], rfl, ?_⟩
     rw [leftEnd, rightEnd]
-    exact ⟨[], by simp [LocalLeafLabels], .done same⟩
+    exact .done (Prod.ext sameStore sameCore)
   | @op operation next allowed children ih =>
-    have advance (response : operation.Resp) (leftStore rightStore : CStore E)
-        (store : leftStore = rightStore)
+    have advance (response : operation.Resp) (store : CStore E) (core : E.Store (CanonHost E))
         (checkStep : Step profile ready dispatch left .tau
-          { left with store := leftStore, ctl := ⟨thread, .prog (next response >>= checkNext), checkFrames⟩ :: checkRest })
+          { left with store, core, ctl := ⟨thread, .prog (next response >>= checkNext), checkFrames⟩ :: checkRest })
         (canonStep : Step profile ready reference right .tau
-          { right with store := rightStore, ctl := ⟨thread, .prog (next response >>= canonNext), canonFrames⟩ :: canonRest })
-        (checkEdit : transitionEdit left .tau = .same) (canonEdit : transitionEdit right .tau = .same)
-        (evaluated : Plain.runBody (next response) leftStore left.host (some thread) =
-          (reached, left.host, outcome.mapError .trapped)) :
-        ∃ labels, LocalLeafLabels outcome labels ∧ PairedLeafSteps profile ready dispatch reference left right labels
-          (localLeafEnd left left.host reached thread checkFrames checkRest checkNext outcome)
-          (localLeafEnd right right.host reached thread canonFrames canonRest canonNext outcome) := by
-      obtain ⟨labels, kind, tail⟩ := ih response
-        { left with store := leftStore, ctl := ⟨thread, .prog (next response >>= checkNext), checkFrames⟩ :: checkRest }
-        { right with store := rightStore, ctl := ⟨thread, .prog (next response >>= canonNext), canonFrames⟩ :: canonRest }
-        store rfl rfl evaluated
-      refine ⟨.tau :: labels, ?_, ?_⟩
-      · cases outcome with
-        | ok value => simpa [LocalLeafLabels] using kind
-        | error reason =>
-          obtain ⟨count, rfl⟩ := kind
-          exact ⟨count + 1, by rw [List.replicate_succ, List.cons_append]⟩
-      · cases outcome <;> exact .step same checkStep canonStep rfl rfl checkEdit (canonEdit.trans checkEdit.symm) tail
-    cases operation <;> try contradiction
-    case get =>
-      exact advance left.store left.store right.store same (.get checkAt) (by rw [same]; exact .get canonAt)
-        (by rw [transitionEdit, checkAt]; rfl) (by rw [transitionEdit, canonAt]; rfl) evaluated
-    case modify update =>
-      exact advance () (update left.store) (update right.store) (congrArg update same) (.modify checkAt) (.modify canonAt)
-        (by rw [transitionEdit, checkAt]; rfl) (by rw [transitionEdit, canonAt]; rfl) evaluated
-    case trap reason =>
-      cases outcome <;> simp [Plain.runBody, Except.mapError] at evaluated
-      obtain ⟨rfl, rfl⟩ := evaluated
-      rw [show localLeafEnd right right.host left.store thread canonFrames canonRest canonNext (.error reason) =
-        StepDefs.trapCfg right by rw [same]; rfl]
-      exact ⟨[.trap reason], ⟨0, rfl⟩, .step same (.trap checkAt) (.trap canonAt) rfl rfl rfl rfl
-        (.done (congrArg StepDefs.lockdownSt same))⟩
-    case currentThread =>
-      exact advance thread left.store right.store same (.currentThread checkAt) (.currentThread canonAt)
-        (by rw [transitionEdit, checkAt]; rfl) (by rw [transitionEdit, canonAt]; rfl) evaluated
+          { right with store, core, ctl := ⟨thread, .prog (next response >>= canonNext), canonFrames⟩ :: canonRest })
+        (checkEdit : transitionEdit left .tau = .same) (canonEdit : transitionEdit right .tau = .same) :
+        ∃ reached reachedCore outcome labels, LocalLeafLabels outcome labels ∧
+          PairedLeafSteps profile ready dispatch reference left right labels
+            (localLeafEnd left left.host reached reachedCore thread checkFrames checkRest checkNext outcome)
+            (localLeafEnd right right.host reached reachedCore thread canonFrames canonRest canonNext outcome) := by
+      obtain ⟨reached, reachedCore, outcome, labels, kind, tail⟩ := ih response
+        { left with store, core, ctl := ⟨thread, .prog (next response >>= checkNext), checkFrames⟩ :: checkRest }
+        { right with store, core, ctl := ⟨thread, .prog (next response >>= canonNext), canonFrames⟩ :: canonRest }
+        rfl rfl rfl rfl
+      refine ⟨reached, reachedCore, outcome, .tau :: labels, prepend_tau kind, ?_⟩
+      cases outcome <;> exact .step (Prod.ext sameStore sameCore) checkStep canonStep rfl rfl checkEdit
+        (canonEdit.trans checkEdit.symm) tail
+    cases operation with
+    | get =>
+      exact advance right.store right.store right.core
+        (by rw [← sameStore, ← sameCore]; exact .get checkAt)
+        (.get canonAt) (by rw [transitionEdit, checkAt]; rfl) (by rw [transitionEdit, canonAt]; rfl)
+    | modify update =>
+      exact advance () (update right.store) right.core
+        (by rw [← sameStore, ← sameCore]; exact .modify checkAt)
+        (.modify canonAt) (by rw [transitionEdit, checkAt]; rfl) (by rw [transitionEdit, canonAt]; rfl)
+    | readCore =>
+      exact advance (E.view right.core) right.store right.core
+        (by rw [← sameStore, ← sameCore]; exact .readCore checkAt)
+        (.readCore canonAt) (by rw [transitionEdit, checkAt]; rfl) (by rw [transitionEdit, canonAt]; rfl)
+    | memWrite memory address bytes =>
+      exact advance () right.store ((E.memWrite? right.core memory address bytes).getD right.core)
+        (by rw [← sameStore, ← sameCore]; exact .memWrite checkAt)
+        (.memWrite canonAt) (by rw [transitionEdit, checkAt]; rfl) (by rw [transitionEdit, canonAt]; rfl)
+    | currentThread =>
+      exact advance thread right.store right.core
+        (by rw [← sameStore, ← sameCore]; exact .currentThread checkAt)
+        (.currentThread canonAt) (by rw [transitionEdit, checkAt]; rfl) (by rw [transitionEdit, canonAt]; rfl)
+    | trap reason =>
+      refine ⟨right.store, right.core, .error reason, [.trap reason], ⟨0, rfl⟩, ?_⟩
+      have leftEnd : localLeafEnd left left.host right.store right.core thread checkFrames checkRest checkNext (.error reason) =
+          StepDefs.trapCfg left := by rw [← sameStore, ← sameCore]; rfl
+      rw [leftEnd]
+      exact .step (Prod.ext sameStore sameCore) (.trap checkAt) (.trap canonAt) rfl rfl rfl rfl
+        (.done (Prod.ext (congrArg StepDefs.lockdownSt sameStore) sameCore))
+    | _ => contradiction
 
 private theorem pairTracks {profile : ProfileKind} {ready : HostReady Host}
     {dispatch reference : Call E → P E Host (Ret E)} {left right reached peer labels} {outcome : Except TrapReason Result}
@@ -259,7 +333,6 @@ private theorem pairTracks {profile : ProfileKind} {ready : HostReady Host}
       | error reason =>
         obtain ⟨count, shape⟩ := kind
         cases count <;> simp [List.replicate_succ] at shape
-
 variable {grow : SingleThreaded.GrowOracle} {sig : Stored.Signature}
   {profile : ProfileKind} {ready : HostReady (HostState sig)}
   {dispatch : Call (core3 grow) → Session grow sig (Ret (core3 grow))}
@@ -271,38 +344,10 @@ private theorem chain {before middle after : Config (core3 grow) (HostState sig)
   | refl => exact right
   | cons step _ ih => exact .cons step (ih right)
 
-private theorem runBody_keeps {keep : CStore E → Prop} {body : P E Host Result}
-    (invariant : P.Inv keep body) (thread : Option ThreadId) (reference : CStore E) (host : Host)
-    (valid : keep reference) : keep (Plain.runBody body reference host (some thread)).1 := by
-  induction invariant generalizing reference host with
-  | pure result => exact valid
-  | @op operation next admitted _ ih =>
-    cases operation <;> simp only [Plain.runBody]
-    all_goals first
-      | exact valid
-      | exact ih reference reference host valid
-      | exact ih () _ host (admitted reference valid)
-      | exact ih host reference host valid
-      | exact ih () reference _ valid
-      | exact ih thread reference host valid
-
-private theorem canonical_growth (base : CStore (core3 grow)) (destination : RecordDestination) (inst : InstId)
-    (item : Field) (output : Stored.Lower.Output) :
-    P.Inv (fun (store : CStore (core3 grow)) => Core3.Grows base.core store.core)
-      (CanonicalTree.leaf Component.Limits.spec Quirks.none (destination.context inst) destination.width item output :
-        Session grow sig output.Result) := by
-  let keep := fun (store : CStore (core3 grow)) => Core3.Grows base.core store.core
-  have laws : P.Inv.StorePres keep :=
-    ⟨fun mem ptr bytes store valid => valid.trans (writeMemSt_grows store mem ptr bytes),
-      fun _ _ valid => valid, fun _ _ _ valid => valid, fun _ _ valid => valid,
-      fun _ _ _ valid => valid, fun _ _ _ valid => valid⟩
-  cases output with
-  | memory ptr => exact P.Inv.store laws _ _ _ _ _ ptr
-  | flat => exact P.Inv.lowerFlatAt laws _ _ _ _ _ _
-
 theorem compare {reference : Call (core3 grow) → Session grow sig (Ret (core3 grow))}
     {checked canonical : Config (core3 grow) (HostState sig)}
-    (sameStore : checked.store = canonical.store) (destination : RecordDestination) (inst : InstId)
+    (sameStore : checked.store = canonical.store) (sameCore : checked.core = canonical.core)
+    (destination : RecordDestination) (inst : InstId)
     (item : Field) (handle : CanonicalHandle item) (index : Nat) (output : Stored.Lower.Output)
     (checkNext : Except Stored.Endpoints.RecordLower.Issue output.Result → Session grow sig (Ret (core3 grow)))
     (canonNext : output.Result → Session grow sig (Ret (core3 grow))) {thread checkFrames checkRest canonFrames canonRest}
@@ -315,30 +360,30 @@ theorem compare {reference : Call (core3 grow) → Session grow sig (Ret (core3 
         { checked with ctl := ⟨thread, .prog (checkNext (.error issue)), checkFrames⟩ :: checkRest } none
     | .ok plan =>
       let host := plan.elim checked.host (fun spend => { checked.host with writer := spend.apply checked.host.writer })
-      ∃ reached outcome leading checkLabels canonLabels,
-        Core3.Grows canonical.store.core reached.core ∧
+      ∃ reached reachedCore outcome leading checkLabels canonLabels,
+        Core3.Grows canonical.core reachedCore ∧
         (∀ label ∈ leading, label = .tau) ∧ LocalLeafLabels outcome checkLabels ∧ LocalLeafLabels outcome canonLabels ∧
         Steps profile ready dispatch checked (leading ++ checkLabels)
-          (localLeafEnd checked host reached thread checkFrames checkRest (fun result => checkNext (.ok result)) outcome) ∧
+          (localLeafEnd checked host reached reachedCore thread checkFrames checkRest (fun result => checkNext (.ok result)) outcome) ∧
         Steps profile ready reference canonical canonLabels
-          (localLeafEnd canonical canonical.host reached thread canonFrames canonRest canonNext outcome) ∧
+          (localLeafEnd canonical canonical.host reached reachedCore thread canonFrames canonRest canonNext outcome) ∧
         (∀ mark, Trail profile ready dispatch checked mark (leading ++ checkLabels)
-          (localLeafEnd checked host reached thread checkFrames checkRest (fun result => checkNext (.ok result)) outcome)
+          (localLeafEnd checked host reached reachedCore thread checkFrames checkRest (fun result => checkNext (.ok result)) outcome)
           (localOccurrenceEnd outcome mark) ∧
           Trail profile ready reference canonical mark canonLabels
-            (localLeafEnd canonical canonical.host reached thread canonFrames canonRest canonNext outcome)
+            (localLeafEnd canonical canonical.host reached reachedCore thread canonFrames canonRest canonNext outcome)
             (localOccurrenceEnd outcome mark)) ∧
         (∀ value, outcome = .ok value →
           RetainsActiveSlots profile ready dispatch checked (leading ++ checkLabels)
-            (localLeafEnd checked host reached thread checkFrames checkRest (fun result => checkNext (.ok result)) (.ok value)) ∧
+            (localLeafEnd checked host reached reachedCore thread checkFrames checkRest (fun result => checkNext (.ok result)) (.ok value)) ∧
           RetainsActiveSlots profile ready reference canonical canonLabels
-            (localLeafEnd canonical canonical.host reached thread canonFrames canonRest canonNext (.ok value))) ∧
+            (localLeafEnd canonical canonical.host reached reachedCore thread canonFrames canonRest canonNext (.ok value))) ∧
         GuardedLeafSteps profile ready dispatch reference checked canonical leading checkLabels canonLabels
-          (localLeafEnd checked host reached thread checkFrames checkRest (fun result => checkNext (.ok result)) outcome)
-          (localLeafEnd canonical canonical.host reached thread canonFrames canonRest canonNext outcome) plan ∧
+          (localLeafEnd checked host reached reachedCore thread checkFrames checkRest (fun result => checkNext (.ok result)) outcome)
+          (localLeafEnd canonical canonical.host reached reachedCore thread canonFrames canonRest canonNext outcome) plan ∧
         ∀ update, plan = some update → ExclusiveLeafWriterFlow update checked.host canonical.host
-          (localLeafEnd checked host reached thread checkFrames checkRest (fun result => checkNext (.ok result)) outcome).host
-          (localLeafEnd canonical canonical.host reached thread canonFrames canonRest canonNext outcome).host := by
+          (localLeafEnd checked host reached reachedCore thread checkFrames checkRest (fun result => checkNext (.ok result)) outcome).host
+          (localLeafEnd canonical canonical.host reached reachedCore thread canonFrames canonRest canonNext outcome).host := by
   let body := (CanonicalTree.leaf Component.Limits.spec Quirks.none (destination.context inst)
     destination.width item output : Session grow sig output.Result)
   obtain ⟨guardLabels, guardSilent, guardSteps⟩ := RecordDestination.checked_leaf_prefix
@@ -353,25 +398,15 @@ theorem compare {reference : Call (core3 grow) → Session grow sig (Ret (core3 
     have guard : LeafGuardSteps profile ready dispatch checked guardLabels checkedNext plan := by
       cases plan <;> simpa only [verdict, checkedNext, host, body, Option.elim, Except.toOption, Option.join, Option.bind, id] using guardSteps
     have prefixTracks := guard.tracks
-    obtain ⟨reached, outcome, evaluated⟩ := eval
+    obtain ⟨reached, reachedCore, outcome, labels, trace, bodyRun⟩ := executePair
+      (profile := profile) (ready := ready) (dispatch := dispatch) (reference := reference)
       (localHandle Component.Limits.spec Quirks.none (destination.context inst) destination.width item output handle)
-      thread checked.store
-    have checkedEval : Plain.runBody body checkedNext.store checkedNext.host (some thread) =
-        (reached, checkedNext.host, outcome.mapError .trapped) := evaluated host
-    have canonEval : Plain.runBody body canonical.store canonical.host (some thread) =
-        (reached, canonical.host, outcome.mapError .trapped) := sameStore ▸ evaluated canonical.host
-    have grown : Core3.Grows canonical.store.core reached.core := by
-      have kept := runBody_keeps (canonical_growth (sig := sig) canonical.store destination inst item output)
-        thread canonical.store canonical.host (Core3.Grows.refl _)
-      change Core3.Grows canonical.store.core (Plain.runBody body canonical.store canonical.host (some thread)).1.core at kept
-      rw [canonEval] at kept
-      exact kept
-    obtain ⟨labels, trace, bodyRun⟩ := executePair (profile := profile) (ready := ready) (dispatch := dispatch) (reference := reference)
-      (localHandle Component.Limits.spec Quirks.none (destination.context inst) destination.width item output handle)
-      checkedNext canonical reached outcome (fun result => checkNext (.ok result)) canonNext sameStore rfl canonAt checkedEval
+      checkedNext canonical (fun result => checkNext (.ok result)) canonNext sameStore sameCore rfl canonAt
     have tracks := pairTracks bodyRun trace
+    have growth := (CoreGrowthSteps.of_steps (tracks none).2.steps).grows
+    have grown : Core3.Grows canonical.core reachedCore := by cases outcome <;> exact growth
     have guardRun := (prefix_survives (prefixTracks (.active 0 0))).1
-    refine ⟨reached, outcome, guardLabels, labels, labels, grown, guardSilent, trace, trace,
+    refine ⟨reached, reachedCore, outcome, guardLabels, labels, labels, grown, guardSilent, trace, trace,
       ?_, (tracks none).2.steps, ?_, ?_, ⟨checkedNext,
         ⟨destination, inst, item, index, output, checkNext, thread, checkFrames, checkRest, checkAt, verdict⟩,
         guard, rfl, ?_⟩, ?_⟩

@@ -81,6 +81,13 @@ theorem stockHasattr_live {heap : Heap} {identity : CellId} {name : Core.Text} {
     invokeStockHasattr heap [.stockObject identity, .text name] = .ok (.bool present) := by
   simp [invokeStockHasattr, live, checked]
 
+theorem rejectStockAttributeStore_live {heap : Heap} {identity : CellId} {name : String}
+    (live : heap.hasStockObject identity = true)
+    (missing : stockHasattrName (Core.Text.ofString name) = some false) :
+    Value.rejectStockAttributeStore heap name (.stockObject identity) =
+      .defined (.raisedInstance (.message .attributeError (stockMissingAttributeMessage name))) := by
+  simp [Value.rejectStockAttributeStore, live, missing]
+
 theorem stockObjectNe_live {heap : Heap} {left right : CellId}
     (leftLive : heap.hasStockObject left = true) (rightLive : heap.hasStockObject right = true) :
     Value.stockObjectNe heap (.stockObject left) (.stockObject right) = .ok (.bool (decide (left ≠ right))) := by

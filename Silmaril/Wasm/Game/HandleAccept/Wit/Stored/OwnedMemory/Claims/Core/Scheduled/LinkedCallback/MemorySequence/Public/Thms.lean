@@ -116,7 +116,7 @@ theorem resume_returned_give {route : GiveEffectRoute} (call : PayloadRoot.Site 
     (canonical : reference.ctl = canon.control (call.referenceReply value)) :
     let reply := route.reply call.destination call.start.host.nextTicket (.ok value)
     ∃ left right, (∀ dispatch, Steps profile ready dispatch reached [.tau, .tau, .tau] left) ∧
-      (∀ dispatch, Steps profile ready dispatch reference [.tau] right) ∧ left.store = right.store ∧
+      (∀ dispatch, Steps profile ready dispatch reference [.tau] right) ∧ storePair left = storePair right ∧
       left.host = reached.host.record reply.1 ∧ right.host = reference.host ∧
       HostFrame.Related.Paired older left right ∧
       (∀ dispatch place, Trail profile ready dispatch reached (some place) [.tau, .tau, .tau] left

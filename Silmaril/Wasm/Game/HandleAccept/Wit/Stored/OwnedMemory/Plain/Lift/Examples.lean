@@ -32,8 +32,8 @@ private noncomputable def program (receipts : Bool) (input : Stored.Input) :
 
 private noncomputable def initial (receipts : Bool) (input : Stored.Input) :
     Machine.Config Mock.mock World where
+  core := { mems := [⟨.i32, ⟨#[1, 0, 0, 0, 9, 0, 0, 0, 16, 0, 0, 0, 2, 0, 0, 0, 3, 8]⟩⟩] }
   store := { CStore.empty with
-    core := { mems := [⟨.i32, ⟨#[1, 0, 0, 0, 9, 0, 0, 0, 16, 0, 0, 0, 2, 0, 0, 0, 3, 8]⟩⟩] }
     insts := [{}]
     tasks := [{ ft := ⟨[], none, false⟩, opts := {}, inst := ⟨0⟩, caller := ⟨0⟩ }]
     threads := [{ status := .running, task := ⟨0⟩ }] }

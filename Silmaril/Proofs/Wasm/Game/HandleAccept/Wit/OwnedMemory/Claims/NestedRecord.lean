@@ -38,19 +38,19 @@ private theorem appendSteps {dispatch : Call (core3 grow) → Session grow sig (
   | refl => exact trailing
   | cons step _ next => exact .cons step (next trailing)
 
-private theorem widthOf (site : Site) {origin store : CStore (core3 grow)} {bytes : Nat}
-    (region : site.Region origin bytes) (growth : Core3.Grows origin.core store.core) :
-    ptrTypeIn store (site.destination.context site.inst) = site.destination.width := by
-  have reached : (core3 grow).memAddrType? store.core site.destination.memory = some site.destination.width :=
+private theorem widthOf (site : Site) {origin store : (core3 grow).Store (CanonHost (core3 grow))} {bytes : Nat}
+    (region : site.Region origin bytes) (growth : Core3.Grows origin store) :
+    ptrTypeIn ((core3 grow).view store) (site.destination.context site.inst) = site.destination.width := by
+  have reached : (core3 grow).memAddrType? store site.destination.memory = some site.destination.width :=
     growth.memAddrType region.width
-  simp [ptrTypeIn, CanonOpts.ptrType, RecordDestination.context, reached]
+  simp [ptrTypeIn, CanonOpts.ptrType, CoreEngine.view, RecordDestination.context, reached]
 
-private theorem suffix (site : Site) {origin : CStore (core3 grow)} {bytes : Nat} (region : site.Region origin bytes)
+private theorem suffix (site : Site) {origin : (core3 grow).Store (CanonHost (core3 grow))} {bytes : Nat} (region : site.Region origin bytes)
     (child : ∀ item ∈ site.following, MemoryChildRule profile ready (specDispatch ready (host (grow := grow) bindings))
       site.destination site.inst item item.type)
-    (left right : State grow sig) (growth : Core3.Grows origin.core right.store.core) :
+    (left right : State grow sig) (growth : Core3.Grows origin right.core) :
     CompareKeepingAt profile ready (specDispatch ready (host (grow := grow) bindings))
-      (fun store => Core3.Grows origin.core store.core) left right site.checkedTail site.canonicalTail := by
+      (fun store => Core3.Grows origin store.2) left right site.checkedTail site.canonicalTail := by
   let layouts := site.fields.map fun item => layout site.destination.width item.type
   have layoutEq : layout site.destination.width site.schema = recordLayout layouts :=
     compiled_aggregate_layout site.destination.width region.layoutMatch
@@ -69,11 +69,11 @@ private theorem suffix (site : Site) {origin : CStore (core3 grow)} {bytes : Nat
   exact child item (List.mem_of_getElem? found) origin (site.index + 1 + slot) address bytes
     region.width region.sized addressAligned (fits.trans bounds) checked canonical grown
 
-theorem atCursor (site : Site) {origin : CStore (core3 grow)} {bytes : Nat} (region : site.Region origin bytes)
+theorem atCursor (site : Site) {origin : (core3 grow).Store (CanonHost (core3 grow))} {bytes : Nat} (region : site.Region origin bytes)
     (left right : State grow sig) (cursor : Cursor (E := core3 grow) (HostState sig))
     (checkNext : CheckNext grow sig) (canonNext : CanonNext grow sig)
     (same : { left with ctl := right.ctl, host := right.host } = right)
-    (growth : Core3.Grows origin.core right.store.core)
+    (growth : Core3.Grows origin right.core)
     (children : ∀ item ∈ site.entries, MemoryChildRule profile ready (specDispatch ready (host (grow := grow) bindings))
       site.destination site.inst item site.element)
     (following : ∀ item ∈ site.following, MemoryChildRule profile ready (specDispatch ready (host (grow := grow) bindings))
@@ -85,7 +85,7 @@ theorem atCursor (site : Site) {origin : CStore (core3 grow)} {bytes : Nat} (reg
     site.Outcome profile ready bindings origin left right cursor checkNext canonNext := by
   let dispatch := specDispatch ready (host (grow := grow) bindings)
   let cx := site.destination.context (grow := grow) site.inst
-  let keep := fun (store : CStore (core3 grow)) => Core3.Grows origin.core store.core
+  let keep := fun (store : StorePair (core3 grow)) => Core3.Grows origin store.2
   let checkHeadNext := checkedSequenceNext id (fun _ : Unit => site.checkedTail) checkNext
   let canonHeadNext := fun _ : Unit => site.canonicalTail >>= canonNext
   have checkHead : left.ctl = cursor.control (Record.Effects.field recordClaims Limits.spec Quirks.none cx
@@ -101,17 +101,17 @@ theorem atCursor (site : Site) {origin : CStore (core3 grow)} {bytes : Nat} (reg
     cases verdict with
     | ok value => cases value; rfl
     | error _ => rfl
-  have later (_ : Unit) (entered reference : State grow sig) (grown : keep reference.store) :
+  have later (_ : Unit) (entered reference : State grow sig) (grown : keep (storePair reference)) :
       CompareKeepingAt profile ready dispatch keep entered reference site.checkedTail site.canonicalTail :=
     suffix site region following entered reference grown
   unfold Site.Outcome
   cases prepared : Record.prepare left.store left.host.writer (Field.listObjects site.entries) with
   | error issue =>
-    have sameStore : left.store = right.store := by
-      simpa only using congrArg (fun (cfg : State grow sig) => cfg.store) same
+    have sameStores : storePair left = storePair right := by
+      simpa only [storePair] using congrArg (fun cfg : State grow sig => storePair cfg) same
     have stopped := dynamic_refused_before_allocation (profile := profile) (ready := ready) (dispatch := dispatch)
       site.destination site.inst (.list site.element) site.element site.entries (.memory site.address) site.index
-      left right cursor cursor checkHeadNext canonHeadNext sameStore issue prepared checkHead (keep := keep)
+      left right cursor cursor checkHeadNext canonHeadNext sameStores issue prepared checkHead (keep := keep)
     exact ReachesKeeping.bind_reached rfl id (fun _ : Unit => site.checkedTail) (fun _ => site.canonicalTail) stopped later
   | ok passed =>
     cases passed
@@ -126,9 +126,9 @@ theorem atCursor (site : Site) {origin : CStore (core3 grow)} {bytes : Nat} (reg
       simpa only [cx, canonBody, Prog.bind_eq, Prog.bind_assoc] using canonAt
     let entered := { right with ctl := cursor.control (canonBody site.destination.width >>= canonNext) }
     have read : Step profile ready dispatch right .tau entered := by
-      have step := Step.get (prof := profile) (hr := ready) (dispatch := dispatch)
-        (k := fun store => canonBody (ptrTypeIn store cx) >>= canonNext) readAt
-      have width : ptrTypeIn right.store cx = site.destination.width := widthOf site region growth
+      have step := Step.readCore (prof := profile) (hr := ready) (dispatch := dispatch)
+        (k := fun view => canonBody (ptrTypeIn view cx) >>= canonNext) readAt
+      have width : ptrTypeIn ((core3 grow).view right.core) cx = site.destination.width := widthOf site region growth
       simpa only [entered, Cursor.control, width] using step
     have sameEntered : { left with ctl := entered.ctl, host := entered.host } = entered :=
       congrArg (fun cfg : State grow sig => { cfg with ctl := entered.ctl }) same
@@ -146,9 +146,9 @@ theorem atCursor (site : Site) {origin : CStore (core3 grow)} {bytes : Nat} (reg
         left entered cursor checkHeadNext canonHeadNext sameEntered reachedWidth rfl prepared checkHead canonHead
       obtain ⟨checkedLabels, canonicalLabels, other, checkedRun, canonicalRun, related, checkedSeen, canonicalSeen⟩ :=
         path.replay paired
-      have sameStore : left.store = right.store := by
-        simpa only using congrArg (fun cfg : State grow sig => cfg.store) same
-      have grown : keep last.store := (sameStore ▸ growth).trans checkedRun.grows
+      have sameStores : storePair left = storePair right := by
+        simpa only [storePair] using congrArg (fun cfg : State grow sig => storePair cfg) same
+      have grown : keep (storePair last) := ((show left.core = right.core from congrArg Prod.snd sameStores) ▸ growth).trans checkedRun.grows
       exact ⟨_, _, other, appendSteps checkedInstall checkedRun.steps, .cons read (appendSteps canonicalInstall canonicalRun.steps),
         related, checkedSeen, canonicalSeen, grown⟩
     intro pointer last seen reached path returned
@@ -189,13 +189,13 @@ private theorem listAndTail {schema element : TypeOf} {entries following : List 
   | record fields => exact both fields
   | tuple fields => exact both fields
 
-private theorem placedRegion (site : Site) (start : CStore (core3 grow))
+private theorem placedRegion (site : Site) (start : (core3 grow).Store (CanonHost (core3 grow)))
     (matched : Field.LayoutMatches (.aggregate site.schema site.fields) site.schema)
-    (width : (core3 grow).memAddrType? start.core site.destination.memory = some site.destination.width)
+    (width : (core3 grow).memAddrType? start site.destination.memory = some site.destination.width)
     (placed : placement site.destination start (layout site.destination.width site.schema) site.base = .ok ()) :
     ∃ bytes, site.Region start bytes := by
   by_cases aligned : site.base % (layout site.destination.width site.schema).alignment.bytes = 0
-  · cases sized : (core3 grow).memSize? start.core site.destination.memory with
+  · cases sized : (core3 grow).memSize? start site.destination.memory with
     | none => simp [placement, aligned, sized] at placed
     | some bytes =>
       by_cases fits : site.base + (layout site.destination.width site.schema).size ≤ bytes
@@ -217,8 +217,8 @@ theorem parked {pointer : FlatValue} (call : PayloadRoot.Site grow sig (.memory 
   · obtain ⟨plan, compiled⟩ := linked.compiled
     have matched := Record.preflightValue_layout _ _ _ _ _ plan compiled
     rw [field] at matched
-    have width := call.destination.check_width call.start.store linked.destination
-    obtain ⟨bytes, region⟩ := placedRegion site call.start.store matched width placed
+    have width := call.destination.check_width call.start.core linked.destination
+    obtain ⟨bytes, region⟩ := placedRegion site call.start.core matched width placed
     obtain ⟨childMatch, tailMatch⟩ := listAndTail matched
     let area := layout call.destination.width (sig.payload call.tag)
     have checked : call.checked.ctl = call.cursor.control (do
@@ -242,7 +242,7 @@ theorem parked {pointer : FlatValue} (call : PayloadRoot.Site grow sig (.memory 
     have bounds := check_placement_steps (profile := profile) (placementReady := ready)
       (placementDispatch := specDispatch ready (host (grow := grow) bindings))
       call.destination call.inst call.checked area (flatNat pointer) call.cursor (publicBody call site) checked
-    have placedHere : placement call.destination call.checked.store area (flatNat pointer) = .ok () := placed
+    have placedHere : placement call.destination call.checked.core area (flatNat pointer) = .ok () := placed
     rw [placedHere] at bounds
     have reference : (call.reference next).ctl = call.cursor.control (CanonicalTree.memory Limits.spec Quirks.none
         (site.destination.context site.inst) site.destination.width site.fields site.base >>= next) := by
@@ -257,13 +257,13 @@ theorem parked {pointer : FlatValue} (call : PayloadRoot.Site grow sig (.memory 
       (fun item member => MemoryChildRule.local_memory site.destination site.inst (localTail item member) (tailMatch item member))
       rfl reference⟩ framed read
 
-theorem flatAtCursor (site : FlatSite) {origin : CStore (core3 grow)} {bytes : Nat}
-    (width : (core3 grow).memAddrType? origin.core site.destination.memory = some site.destination.width)
-    (sized : (core3 grow).memSize? origin.core site.destination.memory = some bytes)
+theorem flatAtCursor (site : FlatSite) {origin : (core3 grow).Store (CanonHost (core3 grow))} {bytes : Nat}
+    (width : (core3 grow).memAddrType? origin site.destination.memory = some site.destination.width)
+    (sized : (core3 grow).memSize? origin site.destination.memory = some bytes)
     (left right : State grow sig) (cursor : Cursor (E := core3 grow) (HostState sig))
     (checkNext : FlatCheckNext grow sig) (canonNext : FlatCanonNext grow sig)
     (same : { left with ctl := right.ctl, host := right.host } = right)
-    (growth : Core3.Grows origin.core right.store.core)
+    (growth : Core3.Grows origin right.core)
     (children : ∀ item ∈ site.entries, MemoryChildRule profile ready (specDispatch ready (host (grow := grow) bindings))
       site.destination site.inst item site.element)
     (following : HandleFieldsWhere Nat.lt site.following)
@@ -304,14 +304,14 @@ theorem flatAtCursor (site : FlatSite) {origin : CStore (core3 grow)} {bytes : N
     intro stores checkCursor canonCursor thread checkFinish canonFinish checked canonical
     exact (flat_fields_prepend site.destination site.inst site.following following (site.index + 1) words
       entered reference stores checkCursor canonCursor thread checkFinish canonFinish checked canonical).remember_true
-  have sameStore : left.store = right.store := by
-    simpa only using congrArg (fun cfg : State grow sig => cfg.store) same
+  have sameStores : storePair left = storePair right := by
+    simpa only [storePair] using congrArg (fun cfg : State grow sig => storePair cfg) same
   unfold FlatSite.Outcome
   cases prepared : Record.prepare left.store left.host.writer (Field.listObjects site.entries) with
   | error issue =>
     have stopped := dynamic_refused_before_allocation (profile := profile) (ready := ready) (dispatch := dispatch)
       site.destination site.inst type site.element site.entries .flat site.index left right cursor cursor
-      checkHeadNext canonHeadNext sameStore issue prepared checkHead (keep := fun _ => True)
+      checkHeadNext canonHeadNext sameStores issue prepared checkHead (keep := fun _ => True)
     exact (stopped.bind_reached rfl id site.checkedTail site.canonicalTail (fun words entered reference _ =>
       later words entered reference)).forget
   | ok passed =>
@@ -323,7 +323,7 @@ theorem flatAtCursor (site : FlatSite) {origin : CStore (core3 grow)} {bytes : N
         canonHeadNext same (growth.memAddrType width) rfl prepared checkHead canonHead
       obtain ⟨_, _, other, checkedRun, canonicalRun, related, checkedSeen, canonicalSeen⟩ := path.replay paired
       exact ⟨_, _, other, appendSteps checkedInstall checkedRun.steps, appendSteps canonicalInstall canonicalRun.steps,
-        related, checkedSeen, canonicalSeen, (sameStore ▸ growth).trans checkedRun.grows⟩
+        related, checkedSeen, canonicalSeen, ((show left.core = right.core from congrArg Prod.snd sameStores) ▸ growth).trans checkedRun.grows⟩
     intro pointer last seen reached path returned
     have cut := Prefix.collection_memory site.destination site.inst type site.element site.entries .flat site.index
       pointer cursor reached checkHeadNext canonHeadNext same growth width sized rfl prepared checkHead canonHead
@@ -372,10 +372,10 @@ theorem parkedFlat {schema : TypeOf} (call : PayloadRoot.Site grow sig (.flat sc
         call.destination.width call.field .flat >>= next) = _
       rw [field, CanonicalTree.field]
       rfl
-    have width := call.destination.check_width call.start.store linked.destination
+    have width := call.destination.check_width call.start.core linked.destination
     have sizePresent := (Silmaril.Wasm.Component.Engine.Core3.memAddrType?_isSome_iff
-      (s := call.start.store.core) (m := call.destination.memory)).mp
-      (show ((core3 grow).memAddrType? call.start.store.core call.destination.memory).isSome by simp [width])
+      (s := call.start.core) (m := call.destination.memory)).mp
+      (show ((core3 grow).memAddrType? call.start.core call.destination.memory).isSome by simp [width])
     obtain ⟨bytes, sized⟩ := Option.isSome_iff_exists.mp sizePresent
     exact .placed silent placed prepared run (flatAtCursor site width sized call.checked (call.reference next) call.cursor
       (publicFlatReply call) next rfl (Core3.Grows.refl _) (fun item member => MemoryChildRule.local_memory

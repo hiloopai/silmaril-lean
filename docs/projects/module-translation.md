@@ -275,6 +275,38 @@ above and the institution comorphisms have their own composition laws.
 [Satisfaction ceilings](../../Silmaril/Logic/Inst/TranslationCeiling/Thms.lean) ·
 [Institution API](../../Silmaril/Logic/Inst/Core/Thms.lean)
 
+### Relation sandwiches
+
+A relation sandwich stores a required relation `L` and an allowed relation
+`U` over the same typed artifact pairs. A candidate `R` is compatible when
+`L ≤ R ≤ U`. Increasing precision enlarges `L` and shrinks `U`. The ambient
+complete lattice retains both endpoints, including when a pair in
+`L \ U` witnesses a conflict. Precision joins combine lower bounds by
+union and upper bounds by intersection. Consistent sandwiches have binary
+and nonempty meets. Two consistent sandwiches have a common refinement
+exactly when each lower bound lies below the other's upper bound, in which
+case the ambient join is their least common refinement. A separate map
+collapses every inconsistent sandwich to one greatest element.
+[Bounds and laws](../../Silmaril/Semantics/RelationSandwich/Thms.lean)
+
+Intersecting both endpoints with `P` retains the information on the profile.
+A validity relation `V` coexists with the sandwich there when the lower bound
+is sound for `V` and the upper bound is complete for `V` under the original
+profiled judgments. Soundness under an additional premise `H` uses the
+profile `P ⊓ H`. The positive and negative presentation uses
+`E = L` and `D = Uᶜ`, or the relative complement inside `P` on a profile.
+Consistency corresponds to disjointness, and refinement to inclusion in
+both evidence relations. [Evidence laws](../../Silmaril/Semantics/RelationSandwich/Evidence.lean)
+
+The Boolean example marks an equal pair and a distinct pair while leaving
+another equal pair unknown. The positive evidence is sound for equality
+even though it lacks reflexivity. The union of two equivalence predicates
+on three elements can fail transitivity. The SQLite example uses the pinned
+rounding function and checks its good and stale proposals against the pure
+bitvector denotation from #5719.
+[Equivalence checks](../../Silmaril/Semantics/RelationSandwich/Checks.lean) ·
+[SQLite checks](../../Silmaril/Elf/Corpus/SqliteLeaves/TranslationCeiling/SandwichChecks.lean)
+
 ### Choosing an interpretation
 
 - An **operational** ceiling can use `ObservationRefines`. For every

@@ -39,9 +39,9 @@ private noncomputable def session (reenter : Bool) : P Mock.mock World (Ret Mock
   pure .unit
 
 private noncomputable def initial (reenter : Bool) : Machine.Config Mock.mock World where
-  store := { CStore.empty with
-    core := { mems := [⟨.i32, ⟨Array.replicate 64 0 ++ #[11, 0, 0, 0, 1, 0, 0, 0, 3, 0, 0, 0,
+  core := { mems := [⟨.i32, ⟨Array.replicate 64 0 ++ #[11, 0, 0, 0, 1, 0, 0, 0, 3, 0, 0, 0,
       22, 0, 0, 0, 5, 0, 0, 0, 7, 0, 0, 0]⟩⟩] }
+  store := { CStore.empty with
     insts := [{}]
     tasks := [{ ft := ⟨[], none, false⟩, opts := {}, inst := ⟨0⟩, caller := ⟨0⟩ }]
     threads := [{ status := .running, task := ⟨0⟩ }] }
@@ -69,7 +69,7 @@ theorem compound_list_session_sound (exec : Mock.mock.Exec) (reenter : Bool) :
 
 theorem aligned_elements_and_canonical_stride (exec : Mock.mock.Exec) :
     let result := run exec false
-    let bytes := (result.config.store.core.mems[0]?.map (·.bytes)).getD ByteArray.empty
+    let bytes := (result.config.core.mems[0]?.map (·.bytes)).getD ByteArray.empty
     (result.outcome, result.config.host.held, (bytes.extract 0 12).data, (bytes.extract 24 48).data) =
       (.resolved, [], #[42, 0, 0, 0, 24, 0, 0, 0, 2, 0, 0, 0],
         #[11, 0, 0, 0, 7, 0, 0, 0, 5, 0, 0, 0, 22, 0, 0, 0, 3, 0, 0, 0, 1, 0, 0, 0]) := by
@@ -78,7 +78,7 @@ theorem aligned_elements_and_canonical_stride (exec : Mock.mock.Exec) :
 
 theorem post_allocation_refusal_keeps_prefix_and_other_claims (exec : Mock.mock.Exec) :
     let result := run exec true
-    let bytes := (result.config.store.core.mems[0]?.map (·.bytes)).getD ByteArray.empty
+    let bytes := (result.config.core.mems[0]?.map (·.bytes)).getD ByteArray.empty
     (result.outcome, result.config.host.held, (bytes.extract 0 12).data,
       bytes[24]?, bytes[28]?, bytes[56]?) =
       (.resolved, [⟨2⟩, ⟨4⟩, ⟨6⟩], #[42, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], some 0, some 0, some 9) := by

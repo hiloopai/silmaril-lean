@@ -151,7 +151,7 @@ theorem laterFailStep : LaterFailStep := by
   have hIR := nodeFailImp_cases (o := neverFail) hnames hno.imps hno.wl hno.wires hEI hys
   rw [hilen] at hIR
   -- the gap of the shared store
-  let g : Gap (CanonHost (core3 neverFail)) := ⟨M.store.core, m.imports.length⟩
+  let g : Gap (CanonHost (core3 neverFail)) := ⟨M.core, m.imports.length⟩
   have htr : ∀ i, i < g.b → g.pre.funcs[i]? = some (lowFI lowH) :=
     fun i hi => hI.tramp i (Nat.lt_of_lt_of_le hi hle)
   have hP₀ := preOk_irStore g htr
@@ -159,7 +159,7 @@ theorem laterFailStep : LaterFailStep := by
   have hmd : sc.frame.coreModule? mi = some m := by
     simp only [Frame.coreModule?, hI.mods]
     exact hmi
-  have hci := coreImportsFor_shared (o := neverFail) (s := M.store.core) (h := lowH) hI.insts
+  have hci := coreImportsFor_shared (o := neverFail) (s := M.core) (h := lowH) hI.insts
     (fun i hi => hI.tramp i (Nat.lt_of_lt_of_le hi hle)) hlow hrt
   have hX : (List.foldlM (instantiateDef callRecurse ⟨0⟩ [] (importArgs hostI)) sc
       (Syntax.Definition.coreInstance (.instantiate mi cargs) :: ds) >>= K) =
@@ -175,20 +175,20 @@ theorem laterFailStep : LaterFailStep := by
       pure ({ sc with frame := f } : Scope (core3 neverFail))) >>= fun sc =>
     List.foldlM (instantiateDef callRecurse ⟨0⟩ [] (importArgs hostI)) sc ds >>= K
   have hM : M = { M with ctl := ⟨none, .prog (instantiateCore ⟨0⟩ sc.frame mi cargs >>= Kc), []⟩ :: [] } := by
-    obtain ⟨S, h₀, conts, ctl, pending, results, cancels⟩ := M
+    cases M
     simp only at hctl ⊢
     rw [hctl, ← hX]
     rfl
   cases hv : Silmaril.Wasm.Validation.validate? m with
   | none =>
     -- the preparation fails
-    have hpn : (core3 neverFail).prepare? M.store.core m
+    have hpn : (core3 neverFail).prepare? M.core m
         ((List.range (Core3.importTypesE m).length).map
           Silmaril.Wasm.Execution.Core.ExternAddr.func) = none := by
       show Core3.prepareE? _ m _ = none
       unfold Core3.prepareE?
       rw [hv]
-    obtain ⟨tr, mT, ht⟩ := instantiateCore_noneX (dispatch := DG embL.host) hmd hci hpn
+    obtain ⟨tr, mT, ht⟩ := instantiateCore_noneX (dispatch := DG embL.host) (m₁ := M) hmd hci hpn
     obtain ⟨q, segs', rr, hrr, r₂, hlive, hu⟩ :=
       ht.lrun (prof := first.prof) (hr := embL.hr) hI.lock Kc [] []
     rw [← hM] at r₂
@@ -199,17 +199,17 @@ theorem laterFailStep : LaterFailStep := by
   rcases hIR with hnone | ⟨s', mi', a, c, hp, hrun, hst⟩
   · -- the preparation fails
     rw [hnone] at hpg
-    have hpn : (core3 neverFail).prepare? M.store.core m
+    have hpn : (core3 neverFail).prepare? M.core m
         ((List.range m.imports.length).map Silmaril.Wasm.Execution.Core.ExternAddr.func) = none :=
       hpg
-    obtain ⟨tr, mT, ht⟩ := instantiateCore_noneX (dispatch := DG embL.host) hmd hci hpn
+    obtain ⟨tr, mT, ht⟩ := instantiateCore_noneX (dispatch := DG embL.host) (m₁ := M) hmd hci hpn
     obtain ⟨q, segs', rr, hrr, r₂, hlive, hu⟩ :=
       ht.lrun (prof := first.prof) (hr := embL.hr) hI.lock Kc [] []
     rw [← hM] at r₂
     exact ⟨_, _, _, rr, r₂, hlive, hu.1, hrr⟩
   · -- the start function traps
     rw [hp] at hpg
-    have hpr : (core3 neverFail).prepare? M.store.core m
+    have hpr : (core3 neverFail).prepare? M.core m
         ((List.range m.imports.length).map Silmaril.Wasm.Execution.Core.ExternAddr.func) =
         some (g.rel (Store.mapH FirstImp.gL s'), g.sh.minst mi', some (g.sh.fn a)) := hpg
     obtain ⟨hsJ, -, ⟨newJ, hnewJ, hwasmJ⟩, hcfgJ⟩ :=
@@ -224,14 +224,14 @@ theorem laterFailStep : LaterFailStep := by
         cases hcode
     -- the core instantiation, up to its start call
     have hF₂ := instantiateCore_startX (prof := first.prof) (hr := embL.hr)
-      (dispatch := DG embL.host) hmd hci hpr
+      (dispatch := DG embL.host) (m₁ := M) hmd hci hpr
     obtain ⟨K', tr₁, r₁⟩ := hF₂ Kc [] [] hI.lock
     rw [← hM] at r₁
     obtain ⟨ι, hιs, hιok⟩ := hI.inst
     obtain ⟨ι', hadd, -, -, -⟩ := inst_round hιok ⟨M.store.threads.length⟩
     obtain ⟨M₀, thc, Kc₀, segsc, restc, tr₂, r₂, hc₀, hcore₀, hl₀⟩ :=
       start_coreG (impl := embL.host) first.prof
-        { ({ M with store := setCoreSt (g.rel (Store.mapH FirstImp.gL s')) M.store } :
+        { ({ M with core := g.rel (Store.mapH FirstImp.gL s') } :
             Machine.Config (core3 neverFail) Σh) with
           ctl := [⟨none, .prog (Instantiate.runStart ⟨0⟩ (g.sh.fn a) >>= K'), []⟩] }
         _ ι ι' rfl hI.lock hιs hadd
@@ -407,9 +407,10 @@ theorem later_fail {pre : RefComponent} :
       have hY0 := hY₁' hi
       subst hY0
       obtain ⟨tr₂, mT, m', r, d₂, hlive, hs, hr⟩ :=
-        later_fail ds R₁ Rf sc₁ { M₁ with ctl := _ } K L ps j hfold hpost
+        later_fail ds R₁ Rf sc₁ { M₁ with ctl := [.ofProg none
+          (ds.foldlM (instantiateDef callRecurse ⟨0⟩ [] (importArgs hostI)) sc₁ >>= K)] } K L ps j hfold hpost
           ⟨X, by rw [hX, hY₁, List.append_nil], hW⟩ hok hready hfail hF₁
-          (hL₁.congr rfl rfl (fs := []) (by simp)) rfl (by rw [← hh, ← hh₁])
+          (hL₁.congr rfl rfl (fs := []) (by simp) rfl) rfl (by rw [← hh, ← hh₁])
       exact ⟨tr₁ ++ tr₂, mT, m', r, d₁.trans d₂, hlive, hs, hr⟩
 
 /-! ## A later node fails -/

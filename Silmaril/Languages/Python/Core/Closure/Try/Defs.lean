@@ -9,7 +9,8 @@ namespace Silmaril.Languages.Python.Core.Closure.Try
 
 inductive Action (layout : Layout) (operand : Type) where
   | store (destination : Slot layout) (value : operand)
-  | assert (test : operand)
+  | storeAttribute (receiver : operand) (name : String) (value : operand)
+  | assert (test : operand) (message : Option operand := none)
   | reraise
 
 inductive Filter (read : Type) where
@@ -28,7 +29,7 @@ structure Plan (layout : Layout) (operand read : Type) where
 structure Operations (layout : Layout) (environment operand read : Type) where
   eval : environment → operand → Except Failure Value
   readName : environment → read → Except Failure Value
-  truth : environment → Value → Bool
+  heap : environment → Heap
   write : environment → Slot layout → Value → Except Failure environment
 
 structure Outcome (environment : Type) where
@@ -41,12 +42,25 @@ def Outcome.map {first second : Type} (project : first → second) (outcome : Ou
 
 variable {layout : Layout} {environment operand read : Type}
 
+def assertionFailure (eval : operand → Except Failure Value) : Option operand → Failure
+  | none => .defined .assertionError
+  | some message =>
+    match eval message with
+    | .ok (.text text) => .defined (.raisedInstance (.message .assertionError text))
+    | .ok _ => .unsupportedAssertionMessage
+    | .error failure => failure
+
 def step (ops : Operations layout environment operand read) (active : Option RuntimeError)
     (before : environment) : Action layout operand → Except Failure environment
   | .store destination source => (ops.eval before source).bind (ops.write before destination)
-  | .assert test => do
-    let value ← ops.eval before test
-    if ops.truth before value then .ok before else .error (.defined .assertionError)
+  | .storeAttribute receiver name source =>
+    (ops.eval before source).bind fun _ =>
+      (ops.eval before receiver).bind fun target =>
+        .error (target.rejectStockAttributeStore (ops.heap before) name)
+  | .assert test message =>
+    (ops.eval before test).bind fun value =>
+      if value.truth (ops.heap before) then .ok before
+      else .error (assertionFailure (ops.eval before) message)
   | .reraise => .error (.defined (active.getD .noActiveException))
 
 /-- Successful writes settle before the next action. The failed action's

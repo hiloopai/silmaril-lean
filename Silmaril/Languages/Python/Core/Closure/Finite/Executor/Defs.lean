@@ -52,6 +52,8 @@ def fail (heap : HeapTable) (stack : Stack) : Failure → Transition
   | .unsupportedStockComparisonOperands => fault heap stack .unsupportedStockComparisonOperands
   | .unsupportedPreparedCall => fault heap stack .unsupportedPreparedCall
   | .unsupportedHandlerFilter => fault heap stack .unsupportedHandlerFilter
+  | .unsupportedStockAttributeStore => fault heap stack .unsupportedStockAttributeStore
+  | .unsupportedAssertionMessage => fault heap stack .unsupportedAssertionMessage
   | .unsupportedCallable => fault heap stack .unsupportedCallable
 
 def failDispatch (heap : HeapTable) (stack : Stack) : Closure.Dispatch.Failure → Transition
@@ -98,7 +100,7 @@ def tryOperations {layout : Layout} (globals : GlobalLookup) :
     Try.Operations layout (Snapshot layout) (Closure.Executor.Operand layout) (Closure.Executor.NameRead layout) where
   eval environment operand := operand.evalIn globals environment.heap.project environment.frame
   readName environment name := name.evalIn globals environment.heap.project environment.frame
-  truth environment value := value.truth environment.heap.project
+  heap environment := environment.heap.project
   write environment slot value := environment.write slot value
 
 def afterTry {layout : Layout} (outcome : Try.Outcome (Snapshot layout))

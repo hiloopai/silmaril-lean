@@ -63,7 +63,7 @@ theorem collectionInstallLinked {bindings : List (Binding sig)} {callees : List 
     {entries : List Field} {index : Nat} {output : Stored.Lower.Output}
     {left right : State grow sig} {check canon : Cursor (E := core3 grow) (HostState sig)}
     {checkNext canonNext}
-    (width : (core3 grow).memAddrType? right.store.core destination.memory = some destination.width)
+    (width : (core3 grow).memAddrType? right.core destination.memory = some destination.width)
     (prepared : Stored.OwnedMemory.Claims.Record.prepare left.store left.host.writer (Field.listObjects entries) = .ok ())
     (checkAt : left.ctl = check.control (Stored.OwnedMemory.Claims.Record.Effects.field recordClaims Limits.spec Quirks.none
       (destination.context inst) destination.width (.dynamic type element entries) index output >>= checkNext))
@@ -107,7 +107,7 @@ theorem liftLaunchSteps (site : LiftSite grow sig) :
   let taskData := liftTaskData site.fnType site.opts site.inst site.caller
   let task := site.storeAndTask.2
   let thread := site.storeAndThread.2
-  let body := ThreadBody.liftImplicit task site.core
+  let body : ThreadBody (core3 grow) := ThreadBody.liftImplicit task site.core
   let finish := fun _ : Unit => liftAfterThread (grow := grow) (sig := sig) task site.fnType.async_
   let install := fun target => Thread.resume target >>= finish
   let installProg : Session grow sig (Ret (core3 grow)) := .op (.newThread body) install
@@ -249,7 +249,7 @@ theorem liftArguments (site : LiftSite grow sig) {call args}
     (live : ArenaField.callers.get? site.start.store site.caller = some (.host call args 0)) :
     Steps profile ready (specDispatch ready impl) site.onStart [.tau, .tau, .obs (.started call), .tau]
       (site.withArguments args) := by
-  obtain ⟨_, _, _, _, _, _, _, _, _, _, _, callerFrame⟩ :=
+  obtain ⟨_, _, _, _, _, _, _, _, _, _, callerFrame⟩ :=
     CStore.registerThreadSt_frame site.storeAndTask.2 site.storeAndThread.2 site.entryStore
   have reached : ArenaField.callers.get? site.onStart.store site.registeredTask.caller = some (.host call args 0) := by
     change ((site.entryStore.registerThreadSt site.storeAndTask.2 site.storeAndThread.2).callers.get? _) = _
@@ -281,8 +281,8 @@ theorem lowerDirectArguments {engine : CoreEngine} {hostState : Type} (cx : Lift
 theorem directCalleePlan (task : TaskId) (callee : (core3 grow).FuncAddr) (record : Task (core3 grow))
     (args : List DirectArgument) (schema : paramTypes record.ft = args.map DirectArgument.type)
     (fits : args.length ≤ ABI.maxFlatParams) :
-    ∃ (read : CStore (core3 grow) → Session grow sig (Ret (core3 grow))),
-      liftArgumentsBody .spec .none task callee record (args.map DirectArgument.value) = .op .get read ∧
+    ∃ (read : CoreEngine.CoreView (core3 grow) (CanonHost (core3 grow)) → Session grow sig (Ret (core3 grow))),
+      liftArgumentsBody .spec .none task callee record (args.map DirectArgument.value) = .op .readCore read ∧
       ∀ store, ∃ next, read store = (callCore callee (args.map DirectArgument.flat) >>= next) ∧
         (record.opts.async_ = true → record.opts.callback = none → next = stackfulTail task) := by
   let values := args.map DirectArgument.value
@@ -311,10 +311,10 @@ theorem liftDirectCoreAt (site : LiftSite grow sig) (state : State grow sig) (ar
     ∃ next, ∀ (profile : ProfileKind) (ready : HostReady (HostState sig)) (impl : HostImpl (core3 grow) (HostState sig)),
       Steps profile ready (specDispatch ready impl) state [.tau, .tau] (site.coreEnteredAt state (args.map DirectArgument.flat) next) := by
   obtain ⟨read, body, call⟩ := directCalleePlan site.storeAndTask.2 site.core site.registeredTask args schema fits
-  obtain ⟨next, selected, _⟩ := call state.store
-  have focus : state.ctl = ⟨some site.storeAndThread.2, .prog (.op .get read), []⟩ :: site.workerTail := by
+  obtain ⟨next, selected, _⟩ := call ((core3 grow).view state.core)
+  have focus : state.ctl = ⟨some site.storeAndThread.2, .prog (.op .readCore read), []⟩ :: site.workerTail := by
     rw [focused, LiftSite.withArguments, LiftSite.argumentsTail, body]
-  exact ⟨next, fun _ _ _ => .cons (.get focus) (.cons (.callCore (by rw [selected]; rfl)) (.refl _))⟩
+  exact ⟨next, fun _ _ _ => .cons (.readCore focus) (.cons (.callCore (by rw [selected]; rfl)) (.refl _))⟩
 
 theorem liftDirectCore (site : LiftSite grow sig) (args : List DirectArgument)
     (schema : paramTypes site.registeredTask.ft = args.map DirectArgument.type)
@@ -447,22 +447,22 @@ theorem lowerReadWidth {site : OnStartSite start} (handoff : LowerStartAt site) 
       handoff.readAt width >>= handoff.finishRead) := by
     rw [← lowerReadPlan]
     rfl
-  exact .cons (.get focus) (.refl _)
+  exact .cons (.readCore focus) (.refl _)
 
 theorem lowerSpill {site : OnStartSite start} (handoff : LowerStartAt site) {pointer memory size}
     (spilled : handoff.maxParams < (ABI.flattenTypes handoff.readWidth handoff.types).length)
     (found : handoff.flat[handoff.pos]? = some pointer)
     (aligned : flatNat pointer = ABI.alignTo (flatNat pointer) (handoff.spillLayout handoff.readWidth).alignment)
     (selected : handoff.context.opts.memory = some memory)
-    (sized : (core3 grow).memSize? handoff.selectedRead.store.core memory = some size)
+    (sized : (core3 grow).memSize? handoff.selectedRead.core memory = some size)
     (fits : flatNat pointer + (handoff.spillLayout handoff.readWidth).size ≤ size) :
     Steps profile ready (specDispatch ready impl) handoff.selectedRead [.tau] (handoff.spillBody pointer) := by
   have focus := show handoff.selectedRead.ctl = handoff.readControl
       (handoff.readAt handoff.readWidth >>= handoff.finishRead) from rfl
   simp [LowerStartAt.readAt, spilled, FlatCursor.next, LowerStartAt.cursor, found, Prog.bind, pure,
-    trapIf, ← aligned, checkInBounds, memLen, memAddr, selected, orTrap] at focus
-  refine .cons (.get focus) ?_
-  simp [sized, Nat.not_lt.mpr fits, Prog.bind, Prog.bind_assoc, LowerStartAt.spillBody]
+    trapIf, ← aligned, checkInBounds, memLen, memAddr, selected, orTrap, readCore] at focus
+  refine .cons (.readCore focus) ?_
+  simp [CoreEngine.view, sized, Nat.not_lt.mpr fits, Prog.bind, Prog.bind_assoc, LowerStartAt.spillBody]
   exact .refl _
 
 theorem lowerSpillRangeTrap {site : OnStartSite start} (handoff : LowerStartAt site) {pointer memory size}
@@ -470,16 +470,16 @@ theorem lowerSpillRangeTrap {site : OnStartSite start} (handoff : LowerStartAt s
     (found : handoff.flat[handoff.pos]? = some pointer)
     (aligned : flatNat pointer = ABI.alignTo (flatNat pointer) (handoff.spillLayout handoff.readWidth).alignment)
     (selected : handoff.context.opts.memory = some memory)
-    (sized : (core3 grow).memSize? handoff.selectedRead.store.core memory = some size)
+    (sized : (core3 grow).memSize? handoff.selectedRead.core memory = some size)
     (outside : size < flatNat pointer + (handoff.spillLayout handoff.readWidth).size) :
     Steps profile ready (specDispatch ready impl) handoff.selectedRead [.tau, .trap .outOfBounds]
       (StepDefs.trapCfg handoff.selectedRead) := by
   have focus := show handoff.selectedRead.ctl = handoff.readControl
       (handoff.readAt handoff.readWidth >>= handoff.finishRead) from rfl
   simp [LowerStartAt.readAt, spilled, FlatCursor.next, LowerStartAt.cursor, found, Prog.bind, pure,
-    trapIf, ← aligned, checkInBounds, memLen, memAddr, selected, orTrap] at focus
-  refine .cons (.get focus) ?_
-  simp [sized, outside, Prog.bind]
+    trapIf, ← aligned, checkInBounds, memLen, memAddr, selected, orTrap, readCore] at focus
+  refine .cons (.readCore focus) ?_
+  simp [CoreEngine.view, sized, outside, Prog.bind]
   exact .cons (.trap rfl) (.refl _)
 
 theorem loadDirectArgument (cx : LiftLowerContext (core3 grow)) (width : AddrType) (arg : DirectArgument) (ptr : Nat) :
@@ -490,9 +490,9 @@ theorem loadDirectArgument (cx : LiftLowerContext (core3 grow)) (width : AddrTyp
     loadAtWith, LoadCarrier.reference, loadPrim, loadInt, Prog.bind_eq, Prog.pure_eq, Prog.bind_assoc, Prog.pure_bind']
 
 theorem loadScalarSpill (cx : LiftLowerContext (core3 grow)) {memory : (core3 grow).MemAddr} (width : AddrType)
-    (selected : cx.opts.memory = some memory) {store : CStore (core3 grow)} {args : List DirectArgument} {ptr : Nat}
-    (fields : ScalarSpill store memory width args ptr) {state : State grow sig}
-    (live : state.store = store) {thread segments rest}
+    (selected : cx.opts.memory = some memory) {core : (core3 grow).Store (CanonHost (core3 grow))} {args : List DirectArgument} {ptr : Nat}
+    (fields : ScalarSpill core memory width args ptr) {state : State grow sig}
+    (live : state.core = core) {thread segments rest}
     (consume : List Value.Val → Session grow sig (Ret (core3 grow)))
     (focused : state.ctl = ⟨thread, .prog (loadTypesAt .spec .none cx width (args.map DirectArgument.type) ptr >>= consume),
       segments⟩ :: rest) :
@@ -507,16 +507,16 @@ theorem loadScalarSpill (cx : LiftLowerContext (core3 grow)) {memory : (core3 gr
     rw [same]
     exact .refl _
   | @cons arg args ptr bytes read decoded remaining ih =>
-    have readHere : (core3 grow).memRead? state.store.core memory (ABI.alignTo ptr (ABI.layout width arg.type).alignment)
+    have readHere : (core3 grow).memRead? state.core memory (ABI.alignTo ptr (ABI.layout width arg.type).alignment)
         arg.byteCount = some bytes := by
       rw [live]
       exact read
     simp only [List.map_cons, loadTypesAtWith, loadDirectArgument,
       Prog.bind_eq, Prog.pure_eq, Prog.bind_assoc, Prog.pure_bind'] at focused
-    simp [readMem, memAddr, selected, orTrap, Prog.bind, pure] at focused
+    simp [readMem, memAddr, selected, orTrap, Prog.bind, pure, readCore] at focused
     simp only [List.length_cons, List.replicate_succ]
-    refine .cons (.get focused) ?_
-    simp only [readHere, Prog.bind, Prog.pure_bind', decoded]
+    refine .cons (.readCore focused) ?_
+    simp only [CoreEngine.view, readHere, Prog.bind, Prog.pure_bind', decoded]
     apply ih _ (fun values => consume (arg.value :: values))
     · rfl
     · exact live
@@ -524,7 +524,7 @@ theorem loadScalarSpill (cx : LiftLowerContext (core3 grow)) {memory : (core3 gr
 theorem lowerLoadScalars {site : OnStartSite start} (handoff : LowerStartAt site)
     {pointer : FlatValue} {memory : (core3 grow).MemAddr} {args : List DirectArgument}
     (schema : handoff.types = args.map DirectArgument.type) (selected : handoff.context.opts.memory = some memory)
-    (fields : ScalarSpill handoff.selectedRead.store memory handoff.readWidth args (flatNat pointer)) :
+    (fields : ScalarSpill handoff.selectedRead.core memory handoff.readWidth args (flatNat pointer)) :
     Steps profile ready (specDispatch ready impl) (handoff.spillBody pointer) (List.replicate args.length .tau)
       (handoff.spillLoaded (args.map DirectArgument.value)) := by
   apply loadScalarSpill handoff.context handoff.readWidth selected fields (state := handoff.spillBody pointer) rfl
@@ -600,7 +600,7 @@ theorem lowerEmptyArgs {site : LiftSite grow sig} (handoff : LowerStart site) (e
       pure (.vals [])), [.prog site.startCursor.resume]⟩ :: site.workerTail := by
     rw [LowerStartAt.reading, plan]
     rfl
-  exact .cons (.get focused) (.cons (.modify rfl) (.cons (.popProg rfl) (.refl _)))
+  exact .cons (.readCore focused) (.cons (.modify rfl) (.cons (.popProg rfl) (.refl _)))
 
 theorem lowerEmptyPair {site : LiftSite grow sig} (handoff : LowerStart site)
     (bindings : List (Binding sig)) (callees : List (Callee sig))
@@ -616,7 +616,7 @@ theorem lowerEmptyPair {site : LiftSite grow sig} (handoff : LowerStart site)
 private def lowerFreshStart {site : CoreCallSite start} (request : LowerRequest site) {core fnType opts inst} :
     LowerStart (request.lifted core fnType opts inst) := by
   let lift := request.lifted core fnType opts inst
-  obtain ⟨_, _, subtaskFrame, _, _, _, _, _, _, _, _, callerFrame⟩ :=
+  obtain ⟨_, subtaskFrame, _, _, _, _, _, _, _, _, callerFrame⟩ :=
     CStore.registerThreadSt_frame lift.storeAndTask.2 lift.storeAndThread.2 lift.entryStore
   refine ⟨request.storeAndSubtask.2, ⟨request.opts, request.inst, .subtask request.storeAndSubtask.2⟩,
     site.args, 0, request.fnType, (lowerLimits request.opts.async_).1, (lowerLimits request.opts.async_).2,
@@ -1019,7 +1019,7 @@ theorem k1LowerHandoff {atGate atHost : State grow sig} {thread : ThreadId} {tas
         Steps profile ready (Dispatch.coreOnly ready bindings) atHost labels cursor.reading ∧
         Steps profile ready (Dispatch.linked ready bindings callees) atHost labels cursor.reading ∧
         cursor.reading.store.subtask? subtask = some cursor.startedRecord := by
-  obtain ⟨_, _, subtaskFrame, _, _, _, _, _, _, _, _, callerFrame⟩ :=
+  obtain ⟨_, subtaskFrame, _, _, _, _, _, _, _, _, callerFrame⟩ :=
     CStore.registerThreadSt_frame task thread (resume.entryStore (entry := entry))
   let cursor : LowerStartAt handoff.startCursor := by
     refine ⟨subtask, context, flat, pos, fnType, maxParams, maxResults, subtaskRecord, ?_, ?_⟩
@@ -1074,7 +1074,7 @@ theorem stackfulUnresolved {reached : State grow sig} (site : StackfulReturn rea
 
 theorem stackfulFrames {reached : State grow sig} {site : StackfulReturn reached} (exit : StackfulExit site) :
     exit.finished.store.subtasks = reached.store.subtasks ∧ exit.finished.store.callers = reached.store.callers := by
-  obtain ⟨_, _, _, subtasks, _, _, _, _, _, _, _, _, callers⟩ :=
+  obtain ⟨_, _, subtasks, _, _, _, _, _, _, _, _, callers⟩ :=
     CStore.unregisterThreadSt_frame site.taskId site.thread exit.slot reached.store
   unfold StackfulExit.finished StackfulExit.completed
   split <;> exact ⟨subtasks, callers⟩
@@ -1106,7 +1106,7 @@ theorem calleeRead (args : CalleeArguments returned) :
     Step profile ready (specDispatch ready impl) returned.resumed .tau
       (args.atProgram returned.resumed (calleeSelected args args.width)) := by
   have focused : returned.resumed.ctl = ⟨some site.thread, .prog (site.next returned.values), site.segments⟩ :: site.rest := rfl
-  exact .get (k := fun store => calleeSelected args (ptrTypeIn store args.context)) (by rw [focused, args.body]; rfl)
+  exact .readCore (k := fun store => calleeSelected args (ptrTypeIn store args.context)) (by rw [focused, args.body]; rfl)
 
 theorem calleeDirect (args : CalleeArguments returned)
     (fits : (ABI.flattenTypes args.width args.types).length ≤ ABI.maxFlatParams) :
@@ -1159,41 +1159,41 @@ theorem calleeUnaligned {state : State grow sig} (result : CalleeSpillReturn arg
 theorem calleePlaced {state : State grow sig} (result : CalleeSpillReturn args state) {memory size}
     (aligned : result.pointer = ABI.alignTo result.pointer args.layout.alignment)
     (selected : args.context.opts.memory = some memory)
-    (sized : (core3 grow).memSize? state.store.core memory = some size)
+    (sized : (core3 grow).memSize? state.core memory = some size)
     (fits : result.pointer + args.layout.size ≤ size) :
     Steps profile ready (specDispatch ready impl) state [.tau, .tau] result.writing := by
   refine .cons (.popProg result.focused) ?_
   simp [CalleeArguments.afterAllocate, CalleeArguments.place, ← aligned, trapIf,
-    checkInBounds, memLen, memAddr, selected, orTrap, Prog.bind, pure]
-  refine .cons (.get rfl) ?_
-  simp [sized, Nat.not_lt.mpr fits, Prog.bind, CalleeSpillReturn.writing]
+    checkInBounds, memLen, memAddr, selected, orTrap, readCore, Prog.bind, pure]
+  refine .cons (.readCore rfl) ?_
+  simp [CoreEngine.view, sized, Nat.not_lt.mpr fits, Prog.bind, CalleeSpillReturn.writing]
   exact .refl _
 
 theorem calleeOutside {state : State grow sig} (result : CalleeSpillReturn args state) {memory size}
     (aligned : result.pointer = ABI.alignTo result.pointer args.layout.alignment)
     (selected : args.context.opts.memory = some memory)
-    (sized : (core3 grow).memSize? state.store.core memory = some size)
+    (sized : (core3 grow).memSize? state.core memory = some size)
     (outside : size < result.pointer + args.layout.size) :
     Steps profile ready (specDispatch ready impl) state [.tau, .tau, .trap .outOfBounds] (StepDefs.trapCfg state) := by
   refine .cons (.popProg result.focused) ?_
   simp [CalleeArguments.afterAllocate, CalleeArguments.place, ← aligned, trapIf,
-    checkInBounds, memLen, memAddr, selected, orTrap, Prog.bind, pure]
-  refine .cons (.get rfl) ?_
-  simp [sized, outside, Prog.bind]
+    checkInBounds, memLen, memAddr, selected, orTrap, readCore, Prog.bind, pure]
+  refine .cons (.readCore rfl) ?_
+  simp [CoreEngine.view, sized, outside, Prog.bind]
   exact .cons (.trap rfl) (.refl _)
 
 end CalleeArguments
 
 theorem flatArgumentString (context : LiftLowerContext (core3 grow)) (width : AddrType) (value : Value.StrVal) :
     (lowerFlatAt .spec .none context width (.string value) (.prim .string) : Session grow sig (List FlatValue)) =
-      .op .get (argumentStringBody context width .flat value) := by
+      .op .readCore (argumentStringBody context width .flat value) := by
   simp only [lowerFlatAt, lowerFlatPrim, storeStringIntoRange, Prog.bind_eq, Prog.bind_assoc]
   rfl
 
 theorem memoryArgumentString (context : LiftLowerContext (core3 grow)) (width : AddrType)
     (value : Value.StrVal) (address : Nat) :
     (store .spec .none context (.string value) (.prim .string) address : Session grow sig Unit) =
-      .op .get (argumentStringBody context width (.memory address) value) := by
+      .op .readCore (argumentStringBody context width (.memory address) value) := by
   simp only [store.eq_def, storePrim, storeString, storeStringIntoRange, Prog.bind_eq, Prog.bind_assoc]
   rfl
 
@@ -1204,14 +1204,14 @@ theorem directStringPlan {dispatch : Call (core3 grow) → Session grow sig (Ret
     (focused : start.ctl = cursor.control (lowerFlatTypes .spec .none context width
       (.string value :: values) (.prim .string :: types) >>= enter)) :
     Steps profile ready dispatch start [.tau]
-      { start with ctl := cursor.control (argumentStringBody context width .flat value start.store >>=
+      { start with ctl := cursor.control (argumentStringBody context width .flat value ((core3 grow).view start.core) >>=
           directStringTail context width values types enter) } := by
-  have atRead : start.ctl = cursor.control (.op .get fun current =>
+  have atRead : start.ctl = cursor.control (.op .readCore fun current =>
       argumentStringBody context width .flat value current >>= directStringTail context width values types enter) := by
     rw [focused, lowerFlatTypes, flatArgumentString]
     simp only [Prog.bind_eq, Prog.bind_assoc, Prog.pure_eq, Prog.pure_bind']
     rfl
-  exact .cons (.get atRead) (.refl _)
+  exact .cons (.readCore atRead) (.refl _)
 
 theorem spilledStringPlan {dispatch : Call (core3 grow) → Session grow sig (Ret (core3 grow))}
     (context : LiftLowerContext (core3 grow)) (value : Value.StrVal)
@@ -1220,15 +1220,15 @@ theorem spilledStringPlan {dispatch : Call (core3 grow) → Session grow sig (Re
     (focused : start.ctl = cursor.control (storeTuple .spec .none context
       (.string value :: values) (.prim .string :: types) pointer >>= fun _ => enter)) :
     Steps profile ready dispatch start [.tau, .tau]
-      { start with ctl := cursor.control (spilledStringBody context (ptrTypeIn start.store context)
-          value values types pointer enter start.store) } := by
-  have atRead : start.ctl = cursor.control (.op .get fun current => .op .get fun live =>
+      { start with ctl := cursor.control (spilledStringBody context (ptrTypeIn ((core3 grow).view start.core) context)
+          value values types pointer enter ((core3 grow).view start.core)) } := by
+  have atRead : start.ctl = cursor.control (.op .readCore fun current => .op .readCore fun live =>
       spilledStringBody context (ptrTypeIn current context) value values types pointer enter live) := by
     rw [focused, storeTuple.eq_def]
-    simp only [memoryArgumentString context (ptrTypeIn start.store context), spilledStringBody]
+    simp only [memoryArgumentString context (ptrTypeIn ((core3 grow).view start.core) context), spilledStringBody]
     simp only [Prog.bind_eq, Prog.bind_assoc]
     rfl
-  exact .cons (.get atRead) (.cons (.get rfl) (.refl _))
+  exact .cons (.readCore atRead) (.cons (.readCore rfl) (.refl _))
 
 theorem stringArgumentInstall (alloc : ArgumentStringAllocation start) (ready : HostReady (HostState sig))
     (bindings : List (Binding sig)) (callees : List (Callee sig)) :
@@ -1280,7 +1280,7 @@ theorem storeScalarTuple (context : LiftLowerContext (core3 grow)) {memory : (co
     (state : State grow sig) {thread segments rest} (tail : Session grow sig (Ret (core3 grow)))
     (focused : state.ctl = ⟨thread, .prog (storeTuple .spec .none context
       (args.map DirectArgument.value) (args.map DirectArgument.type) pointer >>= fun _ => tail), segments⟩ :: rest) :
-    let effect := scalarTupleEffect context memory args pointer state.store
+    let effect := scalarTupleEffect context memory args pointer state.core
     Steps profile ready (specDispatch ready impl) state effect.labels (effect.finish state thread segments rest tail) := by
   induction args generalizing pointer state with
   | nil =>
@@ -1291,11 +1291,11 @@ theorem storeScalarTuple (context : LiftLowerContext (core3 grow)) {memory : (co
     rw [same]
     exact .refl _
   | cons arg args ih =>
-    let width := ptrTypeIn state.store context
+    let width := ptrTypeIn ((core3 grow).view state.core) context
     let address := arg.address width pointer
     let remaining (width : AddrType) := storeTuple .spec .none context (args.map DirectArgument.value)
       (args.map DirectArgument.type) (arg.address width pointer + (ABI.layout width arg.type).size) >>= fun _ => tail
-    have widthRead : state.ctl = ⟨thread, .prog (.op .get (fun current =>
+    have widthRead : state.ctl = ⟨thread, .prog (.op .readCore (fun current =>
         writeMem context (arg.address (ptrTypeIn current context) pointer) arg.bytes >>= fun _ =>
           remaining (ptrTypeIn current context))), segments⟩ :: rest := by
       rw [focused]
@@ -1304,60 +1304,41 @@ theorem storeScalarTuple (context : LiftLowerContext (core3 grow)) {memory : (co
       rfl
     let afterWidth := { state with ctl := ⟨thread, .prog (writeMem context address arg.bytes >>= fun _ => remaining width),
       segments⟩ :: rest }
-    have readWidth : Step profile ready (specDispatch ready impl) state .tau afterWidth := .get widthRead
-    have focusWrite : afterWidth.ctl = ⟨thread, .prog (.op .get (fun current =>
-        (match (core3 grow).memWrite? current.core memory address arg.bytes with
-        | none => trap .outOfBounds
-        | some _ => modifyStore (writeMemSt memory address arg.bytes)) >>= fun _ => remaining width)), segments⟩ :: rest := by
-      let write (current : CStore (core3 grow)) : Session grow sig Unit :=
-          match (core3 grow).memWrite? current.core memory address arg.bytes with
-          | none => trap .outOfBounds
-          | some _ => modifyStore (writeMemSt memory address arg.bytes)
-      have expanded : (writeMem context address arg.bytes : Session grow sig Unit) = .op .get write := by
-        unfold writeMem memAddr
-        rw [selected]
-        simp only [orTrap, getStore, perform, Prog.lift, Prog.bind_eq, Prog.pure_eq, Prog.pure_bind']
-        change (Prog.op (S := Eff (core3 grow) (HostState sig)) .get Prog.pure).bind _ = _
-        refine (@Prog.op_bind (Eff (core3 grow) (HostState sig)) (CStore (core3 grow)) Unit .get Prog.pure _).trans ?_
-        apply congrArg (Prog.op (S := Eff (core3 grow) (HostState sig)) .get)
-        funext current
-        change (Prog.pure (S := Eff (core3 grow) (HostState sig)) (α := CStore (core3 grow)) current).bind _ = _
-        refine (@Prog.pure_bind' (Eff (core3 grow) (HostState sig)) (CStore (core3 grow)) Unit current _).trans ?_
-        dsimp only [write]
-        cases (core3 grow).memWrite? current.core memory address arg.bytes <;> rfl
-      have bound : ((writeMem context address arg.bytes : Session grow sig Unit) >>= fun _ => remaining width) =
-          .op .get (fun current =>
-            (match (core3 grow).memWrite? current.core memory address arg.bytes with
-            | none => trap .outOfBounds
-            | some _ => modifyStore (writeMemSt memory address arg.bytes)) >>= fun _ => remaining width) := by
-        rw [expanded]
-        exact @Prog.op_bind (Eff (core3 grow) (HostState sig)) Unit (Ret (core3 grow)) .get _ _
-      simp only [afterWidth, bound]
-    have readWrite := Step.get (prof := profile) (hr := ready) (dispatch := specDispatch ready impl) focusWrite
-    cases written : (core3 grow).memWrite? state.store.core memory address arg.bytes with
+    have readWidth : Step profile ready (specDispatch ready impl) state .tau afterWidth := .readCore widthRead
+    have focusWrite : afterWidth.ctl = ⟨thread, .prog (.op .readCore (fun current =>
+        (match current.memWriteOk memory address arg.bytes with
+        | false => trap .outOfBounds
+        | true => memWriteOp memory address arg.bytes) >>= fun _ => remaining width)), segments⟩ :: rest := by
+      simp [afterWidth, writeMem, memAddr, selected, orTrap, readCore, Prog.bind, pure]
+      rfl
+    have readWrite := Step.readCore (prof := profile) (hr := ready) (dispatch := specDispatch ready impl) focusWrite
+    cases written : (core3 grow).memWrite? state.core memory address arg.bytes with
     | none =>
       have failed := written
       dsimp [address, width] at failed
       simp only [scalarTupleEffect, failed]
       refine .cons readWidth (.cons readWrite ?_)
-      simp only [afterWidth, written, Prog.bind_eq]
+      simp only [afterWidth, CoreEngine.view, written]
       exact .cons (.trap rfl) (.refl _)
     | some core =>
       have checked := written
       dsimp [address, width] at checked
-      let writtenState := { state with
-        store := writeMemSt memory address arg.bytes state.store
-        ctl := ⟨thread, .prog (remaining width), segments⟩ :: rest }
+      let writtenState := { state with core, ctl := ⟨thread, .prog (remaining width), segments⟩ :: rest }
       have tailSteps := ih (address + (ABI.layout width arg.type).size) writtenState rfl
-      have restSteps := Steps.cons readWrite (Steps.cons (Step.modify (f := writeMemSt memory address arg.bytes)
-        (k := fun _ => remaining width) (by
-          simp only [afterWidth, written, modifyStore, perform, Prog.lift]
-          rfl))
-        tailSteps)
+      let beforeWrite := { afterWidth with ctl := ⟨thread,
+        .prog (memWriteOp memory address arg.bytes >>= fun _ => remaining width), segments⟩ :: rest }
+      have writeField : Step profile ready (specDispatch ready impl) beforeWrite .tau writtenState := by
+        have step := Step.memWrite (prof := profile) (hr := ready) (dispatch := specDispatch ready impl)
+          (m := beforeWrite) (a := memory) (ptr := address) (bytes := arg.bytes)
+          (k := fun _ => remaining width) rfl
+        simpa only [writtenState, beforeWrite, afterWidth, written, Option.getD_some] using step
+      have restSteps := Steps.cons readWrite (by
+        simp only [afterWidth, CoreEngine.view, written]
+        exact .cons writeField tailSteps)
       have whole := Steps.cons readWidth restSteps
       simp only [scalarTupleEffect, checked]
       cases trapAt : (scalarTupleEffect context memory args (address + (ABI.layout width arg.type).size)
-          writtenState.store).trap <;>
+          writtenState.core).trap <;>
         simpa only [writtenState, ScalarTupleEffect.labels, ScalarTupleEffect.finish, trapAt, List.replicate_add,
           List.append_assoc, StepDefs.trapCfg, List.replicate_succ, List.replicate_zero, List.nil_append,
           List.cons_append] using whole
@@ -1367,7 +1348,7 @@ theorem calleeStoreScalars {site : OnStartSite start} {handoff : LowerStartAt si
     (result : CalleeSpillReturn args state) {memory} (scalars : List DirectArgument)
     (schema : args.types = scalars.map DirectArgument.type) (values : returned.values = scalars.map DirectArgument.value)
     (selected : args.context.opts.memory = some memory) :
-    let effect := scalarTupleEffect args.context memory scalars result.pointer state.store
+    let effect := scalarTupleEffect args.context memory scalars result.pointer state.core
     Steps profile ready (specDispatch ready impl) result.writing effect.labels (result.scalarFinished effect) := by
   apply storeScalarTuple args.context selected scalars result.pointer result.writing
   simp only [CalleeSpillReturn.writing, CalleeArguments.write, schema, values]
@@ -1406,7 +1387,7 @@ theorem transitionSteps {action leading} (edge : Transition profile ready impl s
       rfl
     exact .cons (.callCore (by rw [focused, call])) (.refl _)
   | lowerDirectCore focused selected =>
-    exact .cons (.get focused) (.cons (.callCore (by rw [selected])) (.refl _))
+    exact .cons (.readCore focused) (.cons (.callCore (by rw [selected])) (.refl _))
   | lowerEmptyCore _ entry => exact entry
   | invokeReturn focused => exact invokeReturnSteps focused
   | lowerInstallCancel returned => exact lowerInstallCancel returned
@@ -1595,7 +1576,7 @@ theorem calleeDirectStringPlan {site : OnStartSite start} {handoff : LowerStartA
     {value values types} (schema : args.types = .prim .string :: types) (input : returned.values = .string value :: values)
     (fits : (ABI.flattenTypes args.width args.types).length ≤ ABI.maxFlatParams) :
     Steps profile ready (specDispatch ready impl) reached [.tau, .tau, .tau, .tau]
-      (args.atProgram returned.resumed (argumentStringBody args.context args.width .flat value returned.resumed.store >>=
+      (args.atProgram returned.resumed (argumentStringBody args.context args.width .flat value ((core3 grow).view returned.resumed.core) >>=
         directStringTail args.context args.width values types args.enter)) := by
   have atString : args.direct.ctl = (⟨some site.thread, site.segments, site.rest⟩ : Cursor (HostState sig)).control
       (lowerFlatTypes .spec .none args.context args.width (.string value :: values) (.prim .string :: types) >>= args.enter) := by
@@ -1608,12 +1589,12 @@ theorem calleeSpillStringPlan {site : OnStartSite start} {handoff : LowerStartAt
     (result : CalleeSpillReturn args state) {memory size value values types}
     (schema : args.types = .prim .string :: types) (input : returned.values = .string value :: values)
     (aligned : result.pointer = ABI.alignTo result.pointer args.layout.alignment)
-    (selected : args.context.opts.memory = some memory) (sized : (core3 grow).memSize? state.store.core memory = some size)
+    (selected : args.context.opts.memory = some memory) (sized : (core3 grow).memSize? state.core memory = some size)
     (fits : result.pointer + args.layout.size ≤ size) :
     Steps profile ready (specDispatch ready impl) state [.tau, .tau, .tau, .tau]
       { state with ctl := ((⟨some site.thread, result.segments, result.rest⟩ : Cursor (HostState sig)).control
-          (spilledStringBody args.context (ptrTypeIn state.store args.context) value values types result.pointer
-            (args.enter [ptrFlat args.width result.pointer]) state.store)) } := by
+          (spilledStringBody args.context (ptrTypeIn ((core3 grow).view state.core) args.context) value values types result.pointer
+            (args.enter [ptrFlat args.width result.pointer]) ((core3 grow).view state.core))) } := by
   have atString : result.writing.ctl = (⟨some site.thread, result.segments, result.rest⟩ : Cursor (HostState sig)).control
       (storeTuple .spec .none args.context (.string value :: values) (.prim .string :: types) result.pointer >>=
         fun _ => args.enter [ptrFlat args.width result.pointer]) := by
@@ -1626,14 +1607,14 @@ theorem spillScalarStackful {site : OnStartSite start} {handoff : LowerStartAt s
     (result : CalleeSpillReturn args state) {memory size} (scalars : List DirectArgument)
     (schema : args.types = scalars.map DirectArgument.type) (values : returned.values = scalars.map DirectArgument.value)
     (aligned : result.pointer = ABI.alignTo result.pointer args.layout.alignment)
-    (selected : args.context.opts.memory = some memory) (sized : (core3 grow).memSize? state.store.core memory = some size)
+    (selected : args.context.opts.memory = some memory) (sized : (core3 grow).memSize? state.core memory = some size)
     (fits : result.pointer + args.layout.size ≤ size)
     (asyncMode : args.record.opts.async_ = true) (callback : args.record.opts.callback = none)
-    (written : (scalarTupleEffect args.context memory scalars result.pointer state.store).trap = none) :
-    let effect := scalarTupleEffect args.context memory scalars result.pointer state.store
+    (written : (scalarTupleEffect args.context memory scalars result.pointer state.core).trap = none) :
+    let effect := scalarTupleEffect args.context memory scalars result.pointer state.core
     ∀ impl, Run profile ready impl state
       [.calleeSpillPlacement site.thread none, .calleeSpillScalars site.thread effect.trap, .coreEnter site.thread]
-      ([.tau, .tau] ++ (effect.labels ++ [.tau])) (result.enteredStackful effect.store) := by
+      ([.tau, .tau] ++ (effect.labels ++ [.tau])) (result.enteredStackful effect.core) := by
   intro effect impl
   refine .next (.calleePlaced result aligned selected sized fits) (.next (.calleeSpillScalars result scalars schema values selected) ?_)
   refine .next (.calleeStackfulCore args (flat := [ptrFlat args.width result.pointer])
@@ -1651,8 +1632,8 @@ theorem lowerEnterDirect {site : OnStartSite start} {handoff : LowerStartAt site
       ∀ impl, Transition profile ready impl returned.resumed (.coreEnter site.thread) [.tau, .tau]
         (site.entered returned.resumed callee (args.map DirectArgument.flat) next) := by
   obtain ⟨read, plan, call⟩ := directCalleePlan task callee record args schema fits
-  obtain ⟨next, selected, stackful⟩ := call returned.resumed.store
-  have focused : returned.resumed.ctl = ⟨some site.thread, .prog (.op .get read), site.segments⟩ :: site.rest := by
+  obtain ⟨next, selected, stackful⟩ := call ((core3 grow).view returned.resumed.core)
+  have focused : returned.resumed.ctl = ⟨some site.thread, .prog (.op .readCore read), site.segments⟩ :: site.rest := by
     change ⟨some site.thread, .prog (site.next returned.values), site.segments⟩ :: site.rest = _
     rw [values, body, plan]
   exact ⟨next, stackful, fun _ => .lowerDirectCore (site := site) focused (by rw [selected]; rfl)⟩
@@ -1684,9 +1665,9 @@ theorem runLowerSpilledScalars {site : OnStartSite start} (handoff : LowerStartA
     (found : handoff.flat[handoff.pos]? = some pointer)
     (aligned : flatNat pointer = ABI.alignTo (flatNat pointer) (handoff.spillLayout handoff.readWidth).alignment)
     (selected : handoff.context.opts.memory = some memory)
-    (sized : (core3 grow).memSize? handoff.selectedRead.store.core memory = some size)
+    (sized : (core3 grow).memSize? handoff.selectedRead.core memory = some size)
     (fits : flatNat pointer + (handoff.spillLayout handoff.readWidth).size ≤ size)
-    (fields : ScalarSpill handoff.selectedRead.store memory handoff.readWidth args (flatNat pointer)) :
+    (fields : ScalarSpill handoff.selectedRead.core memory handoff.readWidth args (flatNat pointer)) :
     ∃ (returned : LowerArgumentReturn handoff (handoff.spillLoaded (args.map DirectArgument.value))), ∃ next,
       returned.cursor.pos = handoff.pos + 1 ∧
       (record.opts.async_ = true → record.opts.callback = none → next = stackfulTail task) ∧
@@ -1775,7 +1756,7 @@ theorem giveCollectionCut {bindings : List (Binding sig)} {callees : List (Calle
     (seenEntry : PayloadPrefix.visible checkLabels = PayloadPrefix.visible canonLabels)
     (cut : LinkedCallback.CollectionVisit.Outcome profile ready bindings older site.destination site.inst type area entries index pointer
       route.output left right last check site.reply site.referenceReply seen
-      (LinkedCallback.CollectionVisit.reachesNext profile ready bindings left.store site.reply site.referenceReply))
+      (LinkedCallback.CollectionVisit.reachesNext profile ready bindings left.core site.reply site.referenceReply))
     (dispatch : GiveCutDispatch profile ready bindings callees site) :
     ∃ canon, GiveBodyCut profile ready bindings callees site check canon := by
   obtain ⟨canon, path⟩ := cut.reaches

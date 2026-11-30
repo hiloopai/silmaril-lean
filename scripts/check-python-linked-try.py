@@ -12,7 +12,7 @@ from textwrap import dedent, indent
 
 
 STOCK = runpy.run_path(str(Path(__file__).with_name("check-python-stock-object.py")))
-LEAN = STOCK["LEAN"] + """
+TRY_LEAN = """
 private def trySpace (placement : Seeded.SeedPlacement) : Namespace :=
   let classes : Bindings := [
     ("Exception", .exceptionClass .exception), ("AssertionError", .exceptionClass .assertionError),
@@ -53,6 +53,8 @@ private def linkedTry (source : Source.Module) (marker : Int) (ordinary : Comple
   return check .builtin && check .preamble
 """
 
+LEAN = STOCK["LEAN"] + TRY_LEAN
+
 CLASSES = {
     "Exception": Exception, "AssertionError": AssertionError, "AttributeError": AttributeError,
     "TypeError": TypeError, "NameError": NameError, "RuntimeError": RuntimeError,
@@ -82,6 +84,8 @@ def execute(source, preamble):
         outcome = ("type", error.args[0])
     except AssertionError as error:
         outcome = ("assert", error.args)
+    except AttributeError as error:
+        outcome = ("attribute", error.args)
     else:
         outcome = None
     finally:
@@ -263,9 +267,7 @@ def cases(upstream):
         "b8bfecc2020e6a2380a2fa7d74f3c246e798f0afdc13d08f81a4face5669af5d")
     lines = raw.splitlines(keepends=True)
     yield "".join(lines[:9]) + "\n" + lines[-1], "#guard (compile pythonSource).isOk"
-    yield "".join(lines[:16]) + "\n" + lines[-1], """#guard match compile pythonSource with
-  | .error (.source (.functionBody .bodyShape)) => true
-  | _ => false"""
+    yield "".join(lines[:16]) + "\n" + lines[-1], "#guard (compile pythonSource).isOk"
     yield raw, "#guard !(compile pythonSource).isOk"
 
 
@@ -282,4 +284,4 @@ if __name__ == "__main__":
         STOCK["INTAKE"]["check_lean_batch"](fixture_path, fixture_path.with_suffix(".lean"), fixtures, LEAN,
                                             extra_imports=STOCK["IMPORTS"])
     print(json.dumps({"cpython": "3.13.5", "controls": len(fixtures) - 3,
-                      "compiled_pin_prefix": 9, "rejected_try_block": [11, 16]}))
+                      "compiled_pin_prefix": 16, "full_pin_admitted": False}))

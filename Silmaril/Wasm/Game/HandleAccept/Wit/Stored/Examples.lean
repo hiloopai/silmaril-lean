@@ -54,8 +54,8 @@ noncomputable def repeatSlot : P Mock.mock (List (Tree twoFutures)) (Ret Mock.mo
 
 noncomputable def initial {sig : Signature} (body : P Mock.mock (List (Tree sig)) (Ret Mock.mock)) :
     Machine.Config Mock.mock (List (Tree sig)) where
+  core := { mems := [⟨.i32, ⟨#[1, 0, 0, 0, 1, 0, 0, 0]⟩⟩] }
   store := { CStore.empty with
-    core := { mems := [⟨.i32, ⟨#[1, 0, 0, 0, 1, 0, 0, 0]⟩⟩] }
     insts := [{}]
     tasks := [{ ft := ⟨[], none, false⟩, opts := {}, inst := ⟨0⟩, caller := ⟨0⟩ }]
     threads := [{ status := .running, task := ⟨0⟩ }] }

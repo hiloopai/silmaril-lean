@@ -3,6 +3,7 @@ module
 public import Silmaril.Wasm.Game.HandleAccept.Wit.Stored.Endpoints.Defs
 public import Silmaril.Wasm.Game.HandleAccept.MemSound.WitAst.Own.Session.Defs
 public import Silmaril.Wasm.Component.Engine.Core3.Defs
+public import Silmaril.Wasm.Component.Reference.Machine.Config.Defs
 
 @[expose] public section
 
@@ -29,21 +30,29 @@ inductive LocalIssue where
 
 /-- Run the reference load's read and update operations in order. The result retains
 the store even when a later operation traps or needs an unsupported capability. -/
-def runLocal {E : CoreEngine} {Value : Type} (program : P E Unit Value) (store : CStore E) :
-    CStore E × Except LocalIssue Value :=
+def runLocalState {E : CoreEngine} {Value : Type} (program : P E Unit Value) (store : CStore E)
+    (core : E.Store (CanonHost E)) : E.Store (CanonHost E) × CStore E × Except LocalIssue Value :=
   match program with
-  | .pure value => (store, .ok value)
+  | .pure value => (core, store, .ok value)
   | .op op next =>
     match op with
-    | .get => runLocal (next store) store
-    | .modify update => runLocal (next ()) (update store)
-    | .trap reason => (store, .error (.trapped reason))
-    | .choose _ => (store, .error .choice)
-    | .callCore _ _ => (store, .error .coreCall)
-    | .call _ => (store, .error .canonicalCall)
-    | .currentThread | .newThread _ | .block _ | .resumeThread _ => (store, .error .scheduling)
-    | .hostGet | .hostSet _ | .emit _ => (store, .error .hostEffect)
+    | .get => runLocalState (next store) store core
+    | .modify update => runLocalState (next ()) (update store) core
+    | .readCore => runLocalState (next (E.view core)) store core
+    | .memWrite addr ptr bytes => runLocalState (next ()) store ((E.memWrite? core addr ptr bytes).getD core)
+    | .allocHost type host => runLocalState (next ()) store (E.allocHost core type host).1
+    | .prepare md imports => runLocalState (next ()) store (Machine.prepareCore core md imports)
+    | .trap reason => (core, store, .error (.trapped reason))
+    | .choose _ => (core, store, .error .choice)
+    | .callCore _ _ => (core, store, .error .coreCall)
+    | .call _ => (core, store, .error .canonicalCall)
+    | .currentThread | .newThread _ | .block _ | .resumeThread _ => (core, store, .error .scheduling)
+    | .hostGet | .hostSet _ | .emit _ => (core, store, .error .hostEffect)
 termination_by structural program
+
+def runLocal {E : CoreEngine} {Value : Type} (program : P E Unit Value) (store : CStore E)
+    (core : E.Store (CanonHost E) := E.empty (CanonHost E)) : CStore E × Except LocalIssue Value :=
+  (runLocalState program store core).2
 
 inductive Issue where
   | unexpectedImport (target : Nat)
@@ -70,6 +79,19 @@ structure Contract (sig : Signature) where
   inst : InstId
 
 variable {sig : Signature} {grow : SingleThreaded.GrowOracle}
+
+/-- Isolate the selected memory for the existing call-local loader. Only the
+selected address and its width and bytes are observable by that loader. -/
+def memorySnapshot (view : CoreEngine.CoreView (core3 grow) (CanonHost (core3 grow)))
+    (memory : Option Nat) : Store (CanonHost (core3 grow)) :=
+  let selected : Option (List MemInst) := do
+    let addr ← memory
+    let width ← view.memAddrType? addr
+    let size ← view.memSize? addr
+    let bytes ← view.memRead? addr 0 size
+    return List.replicate addr (⟨⟨.i32, ⟨0, none⟩⟩, ByteArray.empty⟩ : MemInst) ++
+      [⟨⟨width, ⟨0, none⟩⟩, bytes⟩]
+  { mems := selected.getD [] }
 
 def Contract.importType (contract : Contract sig) : FnType :=
   let tag : ScalarType := .num (.int .i32)
@@ -141,11 +163,10 @@ def Contract.load (contract : Contract sig) (memory : Option Nat) (state : World
   | .ok (args, children) =>
     let cx : LiftLowerContext (core3 grow) :=
       { opts := { memory, encoding := contract.mode.encoding }, inst := contract.inst }
-    let live := { state.reference with core := { mems := call.store.mems } }
     let (after, result) := runLocal
-      (buildNode sig Component.Limits.spec Quirks.none cx args.tag (.memory args.payload) children) live
-    ({ after with core := state.reference.core },
-      (result.mapError .localEffect).bind fun lifted => lifted.mapError (.stored ∘ .lift))
+      (buildNode sig Component.Limits.spec Quirks.none cx args.tag (.memory args.payload) children)
+      state.reference { mems := call.store.mems }
+    (after, (result.mapError .localEffect).bind fun lifted => lifted.mapError (.stored ∘ .lift))
 
 /-- Atomic accept-node: only after the complete canonical load and claim registration
 can the writer publish a new tree and return its handle. -/

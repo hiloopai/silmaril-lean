@@ -367,6 +367,18 @@ theorem step {left right next : Config E Host} {label : Label E Host}
     | modify focused =>
       obtain ⟨_, _, atRight, frames, tail⟩ := activeHead control focused
       exact .inl ⟨_, .modify atRight, .mk (.cons (.mk frames) tail) blocked⟩
+    | readCore focused =>
+      obtain ⟨_, _, atRight, frames, tail⟩ := activeHead control focused
+      exact .inl ⟨_, .readCore atRight, .mk (.cons (.mk frames) tail) blocked⟩
+    | memWrite focused =>
+      obtain ⟨_, _, atRight, frames, tail⟩ := activeHead control focused
+      exact .inl ⟨_, .memWrite atRight, .mk (.cons (.mk frames) tail) blocked⟩
+    | allocHost focused =>
+      obtain ⟨_, _, atRight, frames, tail⟩ := activeHead control focused
+      exact .inl ⟨_, .allocHost atRight, .mk (.cons (.mk frames) tail) blocked⟩
+    | prepare focused =>
+      obtain ⟨_, _, atRight, frames, tail⟩ := activeHead control focused
+      exact .inl ⟨_, .prepare atRight, .mk (.cons (.mk frames) tail) blocked⟩
     | trap focused =>
       obtain ⟨_, _, atRight, _, _⟩ := activeHead control focused
       exact .inl ⟨_, .trap atRight, .mk .nil blocked⟩

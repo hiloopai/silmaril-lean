@@ -138,13 +138,13 @@ theorem ref_firstImp_trap {r : Core3Component} {pre post : Core3Component} {mi :
       simp only [Frame.coreModule?, hfm]
       exact hm
     let M₁ : Machine.Config (core3 neverFail) _ := lowCfg hostConfigX (preLowers pre) lowH
-    have hcore : M₁.store.core = lowStore m.imports.length lowH := by
+    have hcore : M₁.core = lowStore m.imports.length lowH := by
       show lowStore (preLowers pre) lowH = _
       rw [hn]
     have hci := coreImportsFor_low (o := neverFail) (h := lowH) (md := m) hfi hlow hrt
     rw [← hcore] at hci
-    have trapNone : ∀ xs, coreImportsFor? M₁.store.core m cargs f = some xs →
-        (core3 neverFail).prepare? M₁.store.core m xs = none →
+    have trapNone : ∀ xs, coreImportsFor? M₁.core m cargs f = some xs →
+        (core3 neverFail).prepare? M₁.core m xs = none →
         InstResult.traps ∈ instBehaviours first.prof (Host.ofEmbedder embL) hostConfigX r
           (importArgs hostI) := by
       intro xs hc hpr
@@ -167,7 +167,7 @@ theorem ref_firstImp_trap {r : Core3Component} {pre post : Core3Component} {mi :
       rcases hIR with hnone | ⟨s', mi', a, c, hp, hrun, hst⟩
       · refine trapNone _ hci ?_
         exact hsh.trans (by rw [hnone]; rfl)
-      · have hpr : (core3 neverFail).prepare? M₁.store.core m
+      · have hpr : (core3 neverFail).prepare? M₁.core m
             ((List.range m.imports.length).map Silmaril.Wasm.Execution.Core.ExternAddr.func) =
             some (Store.mapH (fun _ : Nat => lowH) s', mi', some a) := by
           exact hsh.trans (by rw [hp]; rfl)
@@ -178,8 +178,7 @@ theorem ref_firstImp_trap {r : Core3Component} {pre post : Core3Component} {mi :
         obtain ⟨M₀, thc, Kc, segsc, restc, tr₂, r₂, hc₀, hcore₀, hl₀⟩ :=
           start_coreG (impl := embL.host) first.prof
             { ({ M₁ with
-              store := setCoreSt (Store.mapH (fun _ : Nat => lowH) s')
-                M₁.store } : Machine.Config (core3 neverFail) _) with
+              core := Store.mapH (fun _ : Nat => lowH) s' } : Machine.Config (core3 neverFail) _) with
               ctl := [⟨none, .prog (Instantiate.runStart ⟨0⟩ a >>= K), []⟩] }
             _ {} ι' rfl rfl rfl hadd
         have hok : Silmaril.Wasm.Execution.Core.StoreOk

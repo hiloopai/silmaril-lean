@@ -64,7 +64,7 @@ theorem nonCore_stepX {pre : RefComponent} {R R' : RSt}
     (hL : LaterInv pre sc M) :
     ∃ sc' M', TRuns (instantiateDef callRecurse ⟨0⟩ [] (importArgs hostI) sc d) M sc' M' ∧
       FrameRelX (coreMods pre) R' sc' M'.store ∧ LaterInv pre sc' M' ∧ M'.host = M.host ∧
-      M'.store.core = M.store.core ∧ (∃ fs, M'.store.funcs = M.store.funcs ++ fs) ∧
+      M'.core = M.core ∧ (∃ fs, M'.store.funcs = M.store.funcs ++ fs) ∧
       M'.pending = M.pending ∧ M'.results = M.results ∧
       sc'.frame.coreInstances = sc.frame.coreInstances := by
   have hS0 : ∃ fs, M.store.funcs = M.store.funcs ++ fs := ⟨[], by simp⟩
@@ -152,7 +152,7 @@ theorem nonCore_stepX {pre : RefComponent} {R R' : RSt}
               hF.funcs) ?_, hF.inline,
           forall₂_imp_mono (fun x y ⟨fid, h1, h2⟩ =>
             ⟨fid, h1, funcRelS_mono h2 hS1 (hX0 _ rfl) ⟨[], (List.append_nil _).symm⟩⟩) hF.exports⟩,
-        hL.congr rfl rfl (fs := [_]) rfl, rfl, rfl, hS1, rfl, rfl, rfl⟩
+        hL.congr rfl rfl (fs := [_]) rfl rfl, rfl, rfl, hS1, rfl, rfl, rfl⟩
       intro ft' e he
       obtain ⟨he1, he2⟩ : ft' = ft ∧ im = Impl.fwd e := by
         obtain ⟨c, tg⟩ := im
@@ -203,7 +203,7 @@ theorem later_runX (h2 : LaterCoreStepX) {pre : RefComponent} :
       (∀ y ∈ (xs.map NodeRun.calls).flatten, y.2 = InstTests.unitV) →
       FrameRelX (coreMods pre) R sc M.store → LaterInv pre sc M → KFin K →
       sc.frame.coreInstances = instsVal (preInsts pre) ++ esN₀ →
-      List.Forall₂ (NodeAt M.store.core) xs₀ esN₀ →
+      List.Forall₂ (NodeAt M.core) xs₀ esN₀ →
       M.ctl = [.ofProg none
         (ds.foldlM (instantiateDef callRecurse ⟨0⟩ [] (importArgs hostI)) sc >>= K)] →
       M.host = ((), L) →
@@ -216,7 +216,7 @@ theorem later_runX (h2 : LaterCoreStepX) {pre : RefComponent} :
         (traceObs tr).findSome? decodeInstantiated? = some (⟨0⟩, funcExports scF.exports) ∧
         FrameRelX (coreMods pre) Rf scF Mf.store ∧ LaterInv pre scF Mf ∧
         scF.frame.coreInstances = instsVal (preInsts pre) ++ esN ∧
-        List.Forall₂ (NodeAt Mf.store.core) (xs₀ ++ xs) esN ∧
+        List.Forall₂ (NodeAt Mf.core) (xs₀ ++ xs) esN ∧
         Mf.pending = M.pending ∧ Mf.results = M.results ∧
         M' = { Mf with store := DispatchSt.decNestingSt Mf.store, ctl := [] }
   | [], R, Rf, sc, M, K, L, ps, xs, xs₀, esN₀, hfold, _, hX, _, hNC, _, hF, hL, hK, hci, hN, hc,
@@ -285,7 +285,7 @@ theorem later_runX (h2 : LaterCoreStepX) {pre : RefComponent} :
         h2 pre mi cargs ds sc M m p nx L K hm' hd hmod hilen (hok p List.mem_cons_self) ht
           (fun y hy => hu y (.inl hy)) hL hc hh
       have hF₁ := frameRelX_inst hF hR hm' hci₁ hcf₁ hty₁ hfn₁ hex₁ hE hfs₁
-      have hN₁ : List.Forall₂ (NodeAt M₁.store.core) (xs₀ ++ [nx])
+      have hN₁ : List.Forall₂ (NodeAt M₁.core) (xs₀ ++ [nx])
           (esN₀ ++ ([(core3 neverFail).exports (g.sh.minst nx.minst)] :
             List (List (String × Silmaril.Wasm.Execution.Core.ExternAddr)))) := by
         refine forall₂_concat (forall₂_imp_mono (fun x es h => ?_) hN)
@@ -325,9 +325,9 @@ theorem later_runX (h2 : LaterCoreStepX) {pre : RefComponent} :
           (ds.foldlM (instantiateDef callRecurse ⟨0⟩ [] (importArgs hostI)) sc₁ >>= K)] }
           K L ps xs xs₀ esN₀ hfold hpost
           ⟨X, by rw [hX, hY₁, List.append_nil], hW⟩ hok hNC hu hF₁
-          (hL₁.congr rfl rfl (fs := []) (by simp)) hK (by rw [hci₁, hci])
-          (by rw [show ({ M₁ with ctl := _ } : Machine.Config (core3 neverFail) Σh).store.core =
-            M.store.core from hcore₁]; exact hN) rfl (by rw [← hh, ← hh₁])
+          (hL₁.congr rfl rfl (fs := []) (by simp) rfl) hK (by rw [hci₁, hci])
+          (by rw [show ({ M₁ with ctl := _ } : Machine.Config (core3 neverFail) Σh).core =
+            M.core from hcore₁]; exact hN) rfl (by rw [← hh, ← hh₁])
       refine ⟨tr₁ ++ tr₂, M₂, scF, Mf, esN, Adequacy.steps_append d₁.steps d₂, ?_, hctl, hlock,
         hhost, ?_, hFf, hLf, hcif', hNf, hpf.trans hpend₁, hrf.trans hres₁, hM₂⟩
       · intro ev hev
@@ -399,7 +399,7 @@ theorem nodesRefX_of (h1 : FirstKX) (h2 : LaterCoreStepX) : Task.nodesRefX := by
       (fun q hq => hok q (List.mem_cons_of_mem _ hq)) hNC' (fun y hy => hu y (.inr hy))
       hFR₀ hL hK hci₀ (.cons hN₀ .nil) hc hh
   have hS : M'.store.funcs = Mf.store.funcs := by rw [hM']; rfl
-  have hC : M'.store.core = Mf.store.core := by rw [hM']; rfl
+  have hC : M'.core = Mf.core := by rw [hM']
   refine ⟨M', ⟨0⟩, funcExports scF.exports, ⟨tr₀ ++ tr₁, Adequacy.steps_append hs₀ d, ?_, hctl,
     hlock, ?_⟩, ?_, ?_⟩
   · intro ev hev

@@ -150,12 +150,12 @@ def RecordDestination.link (linked : ModuleInst) (memoryIndex : Nat) (width : Ad
   return ⟨memory, width, realloc, encoding⟩
 
 def RecordDestination.check {grow : SingleThreaded.GrowOracle} (destination : RecordDestination)
-    (reference : CStore (core3 grow)) :
+    (view : CoreEngine.CoreView (core3 grow) (CanonHost (core3 grow))) :
     Except Issue Unit := do
-  if (core3 grow).memAddrType? reference.core destination.memory != some destination.width then
+  if view.memAddrType? destination.memory != some destination.width then
     throw .badLoweringMemory
   if let some realloc := destination.realloc then
-    let type := ((core3 grow).funcType? reference.core realloc).bind (core3 grow).flatType?
+    let type := view.flatFuncType? realloc
     if type != some (Silmaril.Wasm.Component.Validation.reallocType destination.width) then
       throw .badLoweringRealloc
 
@@ -258,8 +258,9 @@ def acceptWith (ticket : Nat) (loadNode : World grow sig → CStore (core3 grow)
   | .ok tree => publishRoot ticket tree
 
 def accept (ticket : Nat) (contract : Contract sig) (memory : Option Nat) (args : List FlatValue) :
-    Session grow sig (Except Issue Nat) :=
-  acceptWith ticket fun state => load contract memory state (Endpoints.Core.Scheduled.nodeCall contract state.reference args)
+    Session grow sig (Except Issue Nat) := do
+  let view ← readCore
+  acceptWith ticket fun state => load contract memory state (Endpoints.Core.Scheduled.nodeCall contract memory view args)
 
 def select (handle : BitVec 32) : Session grow sig (Option (Tree sig)) := do
   return Endpoints.Core.childFromHistory (← hostGet).writer.accepted handle
@@ -281,7 +282,7 @@ def selectMemoryDestination (destination : RecordDestination) (args : List FlatV
     Session grow sig (Except Issue (Tree sig × Nat)) := do
   let [.int .i32 handle, pointer] := args | return .error .wrongType
   if Stored.flatType pointer != ABI.pointerType destination.width then return .error .wrongType
-  if let .error issue := destination.check (← getStore) then return .error issue
+  if let .error issue := destination.check (← readCore) then return .error issue
   let some tree ← select handle | return .error .badSelection
   return .ok (tree, flatNat pointer)
 
@@ -313,7 +314,7 @@ def rootHasSchema (tree : Tree sig) (type : Stored.TypeOf) : Bool :=
 def selectFlatDestination (destination : RecordDestination) (payload : Stored.TypeOf)
     (args : List FlatValue) : Session grow sig (Except Issue (Tree sig)) := do
   let [.int .i32 handle] := args | return .error .wrongType
-  if let .error issue := destination.check (← getStore) then return .error issue
+  if let .error issue := destination.check (← readCore) then return .error issue
   let some tree ← select handle | return .error .badSelection
   if !rootHasSchema tree payload then return .error .wrongPayloadType
   return .ok tree
@@ -350,7 +351,8 @@ def invoke (ticket : Nat) (binding : Binding sig) (args : List FlatValue) : Sess
     accept ticket contract memory args
   | .acceptFlat source =>
     if source.inst != binding.inst then return .error .wrongContext
-    acceptWith ticket fun state => source.load state args
+    let view ← readCore
+    acceptWith ticket fun state => source.load state (Endpoints.Core.memorySnapshot view (some source.memory)) args
   | .giveOwner resource => withTree args fun tree position => do
     let some receipt := (rootReceipts tree)[position]? | return .error .badSelection
     return (← claims.give Limits.spec cx resource (receiptId receipt)).mapError .claim

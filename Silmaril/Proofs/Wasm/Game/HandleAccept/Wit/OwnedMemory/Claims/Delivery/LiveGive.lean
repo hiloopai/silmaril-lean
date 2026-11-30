@@ -103,7 +103,8 @@ theorem stopped (site : PayloadRoot.Site grow sig route) (linked : site.Linked b
     (roots : incoming.writer.accepted = start.host.writer.accepted)
     (entry : Transition profile ready (hostWithComponent bindings callees) site.start (.give route .entered) entryLabels site.checked)
     {check : PayloadPrefix.Cursor (E := core3 grow) (HostState sig)}
-    (stop : GiveStop site check phase canonLabels reached reference) (sameStore : reached.store = reference.store)
+    (stop : GiveStop site check phase canonLabels reached reference)
+    (sameStore : PayloadPrefix.storePair reached = PayloadPrefix.storePair reference)
     (seen : PayloadPrefix.visible checkLabels = PayloadPrefix.visible canonLabels)
     (checked : Steps profile ready (Dispatch.coreOnly ready bindings) site.checked checkLabels reached)
     (canonical : Steps profile ready (Dispatch.coreOnly ready bindings) (site.reference site.referenceReply) canonLabels reference)
@@ -116,7 +117,7 @@ theorem stopped (site : PayloadRoot.Site grow sig route) (linked : site.Linked b
       Steps profile ready (specDispatch ready (LiveDispatch.host bindings (hostWithComponent bindings callees)))
         (HostFrame.replace start incoming) (leading ++ installed ++ canonLabels) (HostFrame.replace reference after) ∧
       PayloadPrefix.visible (leading ++ entryLabels ++ checkLabels) = PayloadPrefix.visible (leading ++ installed ++ canonLabels) ∧
-      reached.store = (HostFrame.replace reference after).store := by
+      PayloadPrefix.storePair reached = PayloadPrefix.storePair (HostFrame.replace reference after) := by
   obtain ⟨checkPath, canonPath⟩ := agreement stop sameStore seen checked canonical
   obtain ⟨installed, after, checkRun, canonRun, visible⟩ := episode site linked between roots entry
     (.giveStopped site rfl checkPath canonPath seen sameStore stop) canonPath.steps seen observes
@@ -127,7 +128,8 @@ theorem sessionRuns {incoming actions finish} (session : LiveSession profile rea
       Run profile ready (hostWithComponent bindings callees) start actions checkLabels finish ∧
       Steps profile ready (specDispatch ready (LiveDispatch.host bindings (hostWithComponent bindings callees)))
         (HostFrame.replace start incoming) canonLabels reference ∧
-      PayloadPrefix.visible checkLabels = PayloadPrefix.visible canonLabels ∧ finish.store = reference.store := by
+      PayloadPrefix.visible checkLabels = PayloadPrefix.visible canonLabels ∧
+      PayloadPrefix.storePair finish = PayloadPrefix.storePair reference := by
   induction session with
   | interleaving path =>
     exact ⟨_, _, _, path.runs.1, LiveDispatch.interleaving_steps path, rfl, rfl⟩
@@ -175,7 +177,8 @@ theorem ofRejoined (site : PayloadRoot.Site grow sig route) (linked : site.Linke
   exact .returned site linked between roots entry value checkRun canonRun replies seen (observes canonRun replies) (tail replies)
 
 private theorem pairedStore {changes : ReturnFrame.Substitutions (core3 grow) (HostState sig)}
-    {left right : State grow sig} (paired : ReturnFrame.Related.Paired changes left right) : left.store = right.store := by
+    {left right : State grow sig} (paired : ReturnFrame.Related.Paired changes left right) :
+    PayloadPrefix.storePair left = PayloadPrefix.storePair right := by
   cases paired
   rfl
 

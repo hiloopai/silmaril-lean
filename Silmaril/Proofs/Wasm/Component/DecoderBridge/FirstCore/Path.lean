@@ -200,7 +200,7 @@ theorem runs_enterG' {m : Machine.Config E σ} {Gt : List (Runtime.Task E)}
   apply RunsQ.bind (runs_getObjG ArenaField.insts _ _ (by exact hi))
   rw [hadd]
   exact RunsQ.bind (runs_modifyStoreG _ _
-    (CStore.registerThreadSt_frame (E := E) _ _ _).2.2.2.2.2.2.1) (.pure _ _)
+    (CStore.registerThreadSt_frame (E := E) _ _ _).2.2.2.2.2.1) (.pure _ _)
   rfl
 
 /-! ## The start caller and the start task -/
@@ -258,7 +258,7 @@ theorem runs_lower_nilG {th : Option ThreadId} (cx : LiftLowerContext E) (m : Ma
   rw [show paramTypes Instantiate.startType = toClosedList [] from rfl,
     lowerFlatValues_toClosed Limits.spec Quirks.none cx (max := ABI.maxFlatParams) (ts := []) (vs := []) rfl rfl
       (Nat.zero_le _)]
-  exact .get (.pure _ _)
+  exact .readCore (.pure _ _)
 
 /-! ## The stores of the start call -/
 
@@ -293,8 +293,8 @@ theorem start_coreG (prof : ProfileKind) (M : Machine.Config E σ) (a : E.FuncAd
     (hadd : ι.addThread? ⟨M.store.threads.length⟩ = some (1, ι')) :
     ∃ M₀ thc Kc segsc restc tr, LRun prof (fun _ _ => false) (DG impl) M tr M₀ ∧
       M₀.ctl = ⟨thc, .core (E.invoke a []) Kc, segsc⟩ :: restc ∧
-      M₀.store.core = M.store.core ∧ M₀.store.lockdown = false := by
-  obtain ⟨S, h₀, ctl₀, conts, pending, results, cancels⟩ := M
+      M₀.core = M.core ∧ M₀.store.lockdown = false := by
+  obtain ⟨S, core, host, conts, ctl, pending, results, cancels⟩ := M
   dsimp only at hc hl hi hadd ⊢
   subst hc
   apply Exists.intro; apply Exists.intro; apply Exists.intro

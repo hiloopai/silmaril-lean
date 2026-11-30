@@ -136,6 +136,13 @@ theorem Prefix.read {before : Config E Host} {thread frames rest}
       { before with ctl := ⟨thread, .prog (next before.store), frames⟩ :: rest } (.active 0 depth) :=
   Prefix.read_at (.active 0 depth) focused
 
+theorem Prefix.read_core_at {before : Config E Host} {thread frames rest}
+    {next : CoreEngine.CoreView E (CanonHost E) → P E Host (Ret E)} (place : Location)
+    (focused : before.ctl = ⟨thread, .prog (.op (S := Eff E Host) .readCore next), frames⟩ :: rest) :
+    Prefix profile ready dispatch before place [.tau]
+      { before with ctl := ⟨thread, .prog (next (E.view before.core)), frames⟩ :: rest } place :=
+  .step (.readCore focused) (by rw [transitionEdit, focused]; cases place <;> rfl) (.done _ _)
+
 /-- Pop the actual return frame, keeping every slot below it. -/
 theorem Prefix.pop_return {before : Config E Host} {thread frames rest value} {resume : Continuation E Host}
     (returning : before.ctl = ⟨thread, .prog (.pure value), .prog resume :: frames⟩ :: rest) :
@@ -229,7 +236,7 @@ move one slot up; suspended and other active activations are untouched. -/
 theorem Trail.pop_core {before : Config E Host} {thread values core next frames rest} (mark : Location)
     (focused : before.ctl = ⟨thread, .prog (.pure (.flat values)), .core core next :: frames⟩ :: rest) :
     Trail profile ready dispatch before (some mark) [.tau]
-      { before with ctl := ⟨thread, .core (E.resume before.store.core core (.values values)) next, frames⟩ :: rest }
+      { before with ctl := ⟨thread, .core (E.resume before.core core (.values values)) next, frames⟩ :: rest }
       ((Edit.pop : Edit E Host).follow mark) :=
   .step (.popCore focused) (by rw [transitionEdit, focused]; exact .done _ _)
 

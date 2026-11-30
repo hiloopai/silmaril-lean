@@ -175,16 +175,42 @@ The parsed standard graph includes
 [Lean equations](../../tests/semantics/tla-temporal-source/InstanceReplay.lean) ·
 [Tail lowering](tla-sequences.md#original-tail-body)
 
-The selected state certificate covers `vmem`. The SelectSeq source adapter
-covers direct state calls. Primed or action-level uses of the predecessor
-fragment, other recursive bodies, top-level named functions and refinement
-remain open.
+Other recursive bodies, top-level named functions and refinement remain open.
 [SelectSeq source adapter](tla-sequences.md#selectseq) ·
 [Pinned INSTANCE checks](../../tests/semantics/tla-named-functions/WriteThroughCache.lean) ·
 [Instance contract](tla-module-instantiation.md) ·
 [Pinned MemoryInterface](https://github.com/tlaplus/tlaplus/blob/bc1b506bdcad80bb518bf3776a9161c34ff0fc4c/tlatools/org.lamport.tlatools/test-model/examples/SpecifyingSystems/CachingMemory/MemoryInterface.tla) ·
 [Pinned InternalMemory](https://github.com/tlaplus/tlaplus/blob/bc1b506bdcad80bb518bf3776a9161c34ff0fc4c/tlatools/org.lamport.tlatools/test-model/examples/SpecifyingSystems/CachingMemory/InternalMemory.tla) ·
 [Pinned Memory](https://github.com/tlaplus/tlaplus/blob/bc1b506bdcad80bb518bf3776a9161c34ff0fc4c/tlatools/org.lamport.tlatools/test-model/examples/SpecifyingSystems/CachingMemory/Memory.tla)
+
+### MemQRd action
+
+The regression resolves the same six parsed modules, including `QLen` and the
+unchanged WriteThroughCache units. The action selector level-checks that graph and links
+the admitted pinned Naturals declarations to the tagged numeric primitives by
+their resolved IDs. The `vmem` expansion links the original `Len` reference to
+the existing sequence primitive and certifies the same CHOOSE term as the state
+selector. The action allocates the CHOOSE, index and old-value witnesses in the
+enclosing action's slot supply.
+
+For a tuple-valued current queue, the exact endpoint equation checks that the
+queue is nonempty, the head request has operation `"Rd"`, the target queue is
+the value of the original expanded `Tail(memQ)`, and the target cache is the
+current cache updated at `[p][r.adr]` with `vmem[r.adr]`. Both keys and the
+predecessor memory come from the current state. The equation includes equality
+of the `<<memInt, wmem, buf, ctl>>` endpoint observations. The separate prime
+probe reuses the same pinned `vmem` in a fresh lexical scope. In that probe
+`vmem'` reads target memory and target queue while `p` and `r.adr` remain
+current-state reads. The original `QLen` assumption is retained in the graph
+and is unused in the endpoint equations.
+
+The default temporal selector still needs a way to apply this predecessor
+profile during INSTANCE-aware `Next` and `Spec` lowering. Both original
+theorem entailments remain open.
+[Pinned MemQRd](https://github.com/tlaplus/tlaplus/blob/bc1b506bdcad80bb518bf3776a9161c34ff0fc4c/tlatools/org.lamport.tlatools/test-model/examples/SpecifyingSystems/CachingMemory/WriteThroughCache.tla#L69-L75) ·
+[Endpoint equations and scope regression](../../tests/semantics/tla-named-functions/MemQRd.lean) ·
+[Predecessor endpoint laws](../../Silmaril/Logic/Temporal/TLA/DataElab/NamedFunctions/Source/Thms.lean) ·
+[Tail source profile](tla-sequences.md)
 
 ## Checks
 

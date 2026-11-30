@@ -78,6 +78,10 @@ theorem overlayStep {label} (agrees : AgreesAt ready bindings callees start)
   | coreTrap focus status => exact .coreTrap focus status
   | get focus => exact .get focus
   | modify focus => exact .modify focus
+  | readCore focus => exact .readCore focus
+  | memWrite focus => exact .memWrite focus
+  | allocHost focus => exact .allocHost focus
+  | prepare focus => exact .prepare focus
   | trap focus => exact .trap focus
   | choose answer focus allowed => exact .choose answer focus allowed
   | currentThread focus => exact .currentThread focus

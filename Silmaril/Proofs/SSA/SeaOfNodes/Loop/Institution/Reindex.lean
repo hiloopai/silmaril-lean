@@ -19,12 +19,12 @@ variable {Data : Type u} {P Q R : Signature.{u, v} Data}
 variable {inputs carried : List (ValueSort Data)}
 variable {entrySigs headerSigs : List (List (Ty Data))} {out : ValueSort Data}
 
-private theorem mapGraph_id (g : Graph P.op inputs carried entrySigs headerSigs out) :
+theorem mapGraph_id (g : Graph P.op inputs carried entrySigs headerSigs out) :
     mapGraph (𝟙 P) g = g := by
   cases g
   simp only [mapGraph, mapDataflow_id]
 
-private theorem mapGraph_comp (h : P ⟶ Q) (k : Q ⟶ R)
+theorem mapGraph_comp (h : P ⟶ Q) (k : Q ⟶ R)
     (g : Graph P.op inputs carried entrySigs headerSigs out) :
     mapGraph (h ≫ k) g = mapGraph k (mapGraph h g) := by
   simp only [mapGraph, mapDataflow_comp]

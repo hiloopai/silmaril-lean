@@ -36,13 +36,13 @@ theorem start_coreX (prof : ProfileKind) (M : Machine.Config E σ) (a : E.FuncAd
     ∃ M₀ thc Kc segsc restc tr, LRun prof (fun _ _ => false) (DG impl) M tr M₀ ∧
       M₀.ctl = ⟨thc, .core (E.invoke a []) Kc, segsc⟩ :: restc ∧
       M₀.store = gStore₃ M.store a ι' ∧ thc = some ⟨M.store.threads.length⟩ ∧
-      M₀.host = M.host := by
-  obtain ⟨S, h₀, ctl₀, conts, pending, results, cancels⟩ := M
+      M₀.host = M.host ∧ M₀.core = M.core := by
+  obtain ⟨S, coreStore, h₀, conts, ctl₀, pending, results, cancels⟩ := M
   dsimp only at hc hl hi hadd ⊢
   subst hc
   apply Exists.intro; apply Exists.intro; apply Exists.intro
   apply Exists.intro; apply Exists.intro; apply Exists.intro
-  refine ⟨?_, ?_, ?_, ?_, ?_⟩
+  refine ⟨?_, ?_, ?_, ?_, ?_, ?_⟩
   apply RunsQ.chunk2 rfl (runs_allocObjG ArenaField.funcs (.lifted a Instantiate.startType {} ⟨0⟩) _ rfl) hl
   apply RunsQ.chunk2 rfl (runs_allocObjG ArenaField.callers (.sub .start) _ rfl) hl
   apply LRun.prog rfl (fun _ _ e => by cases e) hl (.call rfl)
@@ -82,6 +82,7 @@ theorem start_coreX (prof : ProfileKind) (M : Machine.Config E σ) (a : E.FuncAd
       rfl _)
   mstepG
   exact .refl _
+  · rfl
   · rfl
   · rfl
   · rfl

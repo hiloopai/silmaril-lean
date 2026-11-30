@@ -32,7 +32,7 @@ variable {o : GrowOracle} {σ : Type} {prof : ProfileKind} {hr : HostReady σ}
 of `n` trampolines `h`. -/
 def lowCfg (m : Machine.Config (core3 o) σ) (n : Nat) (h : CanonHost (core3 o)) :
     Machine.Config (core3 o) σ :=
-  { m with store := firstStore m.store (lowStore n h) }
+  { m with store := firstStore m.store, core := lowStore n h }
 
 /-- **Root instantiation up to the first core instantiation, with its trampolines.** -/
 theorem root_firstX {m : Machine.Config (core3 o) σ}
@@ -45,7 +45,7 @@ theorem root_firstX {m : Machine.Config (core3 o) σ}
     (hty : ∀ at_, (CanonHost.lowered g0 fx.ft {} ⟨0⟩ : CanonHost (core3 o)).coreType at_ =
       Param.v1Type fFlat)
     (hl : m.store.lockdown = false) (hi : m.store.insts = [])
-    (hcore : m.store.core = ({} : Silmaril.Wasm.Execution.Core.Store (CanonHost (core3 o)))) :
+    (hcore : m.core = ({} : Silmaril.Wasm.Execution.Core.Store (CanonHost (core3 o)))) :
     (∃ tr mT, TrapsQS dispatch none (instantiateProg r args) m tr mT) ∨
       ∃ f : Frame (core3 o),
         FocusAt prof hr dispatch none (instantiateCore ⟨0⟩ f mi cargs) (instantiateProg r args) m

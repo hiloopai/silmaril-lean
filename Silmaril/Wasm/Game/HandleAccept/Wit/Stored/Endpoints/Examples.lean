@@ -61,8 +61,8 @@ noncomputable def mixedSession : P Mock.mock (State mixed) (Ret Mock.mock) := do
   pure .unit
 
 noncomputable def initial : Machine.Config Mock.mock (State mixed) where
+  core := { mems := [⟨.i32, ⟨#[1, 0, 0, 0, 1, 0, 0, 0, 3, 0, 0, 0, 41, 97, 0, 0]⟩⟩] }
   store := { CStore.empty with
-    core := { mems := [⟨.i32, ⟨#[1, 0, 0, 0, 1, 0, 0, 0, 3, 0, 0, 0, 41, 97, 0, 0]⟩⟩] }
     insts := [{}]
     tasks := [{ ft := ⟨[], none, false⟩, opts := {}, inst := ⟨0⟩, caller := ⟨0⟩ }]
     threads := [{ status := .running, task := ⟨0⟩ }] }
@@ -80,7 +80,7 @@ noncomputable def run (exec : Mock.mock.Exec) :=
 theorem mixed_tree_transfers_once_and_stream_delivers_bytes (exec : Mock.mock.Exec) :
     let result := run exec
     (result.outcome, result.config.host.accepted.map rootIds, result.config.host.held,
-      result.config.store.core.mems.head?.map (·.bytes.data)) =
+      result.config.core.mems.head?.map (·.bytes.data)) =
       (.resolved, [[⟨0⟩, ⟨2⟩]], [], some #[1, 0, 0, 0, 1, 0, 0, 0, 3, 0, 0, 0, 41, 97, 41, 97]) := by
   dsimp only
   kernel_rfl

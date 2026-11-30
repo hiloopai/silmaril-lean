@@ -173,11 +173,11 @@ private def setup (useTuple : Bool) : Option (List (Binding signature) × Machin
   let bindings := [Binding.accept contract inst 0, lower, lowerPayload, badRealloc,
     ⟨"bad-memory", ⟨0⟩, if useTuple then .givePayload badMemory else .giveRecord badMemory⟩]
   let reference : CStore engine := { CStore.empty with
-    core := store, insts := [{}], resourceTypes := [{ impl := some ⟨0⟩ }],
+    insts := [{}], resourceTypes := [{ impl := some ⟨0⟩ }],
     tasks := [{ ft := ⟨[], none, false⟩, opts := {}, inst := ⟨0⟩, caller := ⟨0⟩ }],
     threads := [{ status := .running, task := ⟨0⟩ }] }
   return (bindings, {
-    store := reference, host := {}, conts := [none]
+    store := reference, core := store, host := {}, conts := [none]
     ctl := [Machine.Activation.ofProg (some ⟨0⟩) (session inst useTuple)] })
 
 private def run {sig : Signature} (bindings : List (Binding sig)) (config : Machine.Config engine (HostState sig)) :=
@@ -194,7 +194,7 @@ private def regression (useTuple : Bool) : Bool :=
   | some (bindings, config) =>
     let result := run bindings config
     let writer := result.config.host.writer
-    let bytes := (result.config.store.core.mems[0]?.map (·.bytes)).getD ByteArray.empty
+    let bytes := (result.config.core.mems[0]?.map (·.bytes)).getD ByteArray.empty
     let spent := if useTuple then Issue.lowerPayload (.claims .unclaimed) else .lowerRecord (.claims .unclaimed)
     let tag := if useTuple then 1 else 0
     let name := if useTuple then "give-payload" else "give-record"
@@ -241,9 +241,8 @@ private def flatSetup : Option (List (Binding signature) × Machine.Config engin
   let .ok flat := Binding.giveFlat "give-flat" ⟨0⟩ inst 0 .i32 .utf8 (signature.payload true) | none
   let .ok wrong := Binding.giveFlat "wrong-flat-schema" ⟨0⟩ inst 0 .i32 .utf8 (signature.payload false) | none
   let (_, initial) ← setup true
-  let reference := { initial.store with core := store }
   return ([Binding.accept contract inst 0, flat, wrong],
-    { initial with store := reference, ctl := [Machine.Activation.ofProg (some ⟨0⟩) (flatSession inst)] })
+    { initial with core := store, ctl := [Machine.Activation.ofProg (some ⟨0⟩) (flatSession inst)] })
 
 private def flatRegression : Bool :=
   match flatSetup with
@@ -295,9 +294,8 @@ private def flatInputSetup (program : ModuleInst → Session grow signature (Ret
   let .ok wide := Binding.acceptFlat ("host", "wide-flat") ⟨0⟩ inst 0 { address := .i64, passing := .flat } true | none
   let .ok output := Binding.giveFlat "give-flat" ⟨0⟩ inst 0 .i32 .utf8 (signature.payload true) | none
   let (_, initial) ← setup true
-  let reference := { initial.store with core := store }
   return ([input, wide, output],
-    { initial with store := reference, ctl := [Machine.Activation.ofProg (some ⟨0⟩) (program inst)] })
+    { initial with core := store, ctl := [Machine.Activation.ofProg (some ⟨0⟩) (program inst)] })
 
 private def flatInputRegression : Bool :=
   match flatInputSetup flatInputSession with
@@ -376,11 +374,11 @@ private def inlineEndpointSetup (channel : Channel) (probe : Bool := false) :
   let .ok flat := Binding.giveFlat (sig := sig) "give-flat" ⟨0⟩ inst 0 .i32 .utf8 (sig.payload ()) | none
   let .ok memory := Binding.givePayload (sig := sig) "give-payload" ⟨0⟩ inst 0 .i32 .utf8 | none
   let reference : CStore engine := { CStore.empty with
-    core := store, insts := [{}],
+    insts := [{}],
     tasks := [{ ft := ⟨[], none, false⟩, opts := {}, inst := ⟨0⟩, caller := ⟨0⟩ }],
     threads := [{ status := .running, task := ⟨0⟩ }] }
   return ([input, flat, memory], {
-    store := reference, host := {}, conts := [none]
+    store := reference, core := store, host := {}, conts := [none]
     ctl := [Machine.Activation.ofProg (some ⟨0⟩) (inlineEndpointSession channel inst probe)] })
 
 private def inlineEndpointRegression (channel : Channel) : Bool :=
@@ -391,7 +389,7 @@ private def inlineEndpointRegression (channel : Channel) : Bool :=
     let state := result.config.host
     result.outcome == .resolved && state.refusals.isEmpty && state.publications == [(0, 1), (2, 2)] &&
     state.writer.held.isEmpty && state.writer.endpoints.isEmpty &&
-    (result.config.store.core.mems[0]?.map fun mem => (mem.bytes.extract 16 24).data) ==
+    (result.config.core.mems[0]?.map fun mem => (mem.bytes.extract 16 24).data) ==
       some #[37, 0, 0, 0, 1, 0, 0, 0] &&
     (result.config.store.insts[0]?.map fun inst => [inst.handles.get? 1, inst.handles.get? 2]) ==
       some [none, some (.waitable (.end_ ⟨1⟩))]
@@ -489,11 +487,11 @@ private def reallocSetup (flat invalid : Bool) :
     Option (List (Binding reallocSignature) × Machine.Config engine (HostState reallocSignature)) := do
   let (bindings, store, inst) ← reallocModule invalid
   let reference : CStore engine := { CStore.empty with
-    core := store, insts := [{}], resourceTypes := [{ impl := some ⟨0⟩ }],
+    insts := [{}], resourceTypes := [{ impl := some ⟨0⟩ }],
     tasks := [{ ft := ⟨[], none, false⟩, opts := {}, inst := ⟨0⟩, caller := ⟨0⟩ }],
     threads := [{ status := .running, task := ⟨0⟩ }] }
   return (bindings, {
-    store := reference, host := {}, conts := [none],
+    store := reference, core := store, host := {}, conts := [none],
     ctl := [Machine.Activation.ofProg (some ⟨0⟩) (reallocSession inst flat)] })
 
 private def expectWords (expected : List Nat) : List Instr :=
@@ -524,9 +522,9 @@ private def liftedReallocSetup (flat invalid : Bool) :
     [("run", wordFn 0 0, liftedReallocBody flat)]
   let address ← exportAddr inst "run"
   let store : CStore engine := { CStore.empty with
-    core, insts := [{}], resourceTypes := [{ impl := some ⟨0⟩ }],
+    insts := [{}], resourceTypes := [{ impl := some ⟨0⟩ }],
     funcs := [.lifted address liftedType liftedOptions ⟨0⟩] }
-  return (bindings, { store, host := {} })
+  return (bindings, { store, core, host := {} })
 
 private def runLiftedRealloc (bindings : List (Binding reallocSignature))
     (start : Machine.Config engine (HostState reallocSignature)) :=
@@ -555,7 +553,7 @@ private def liftedReallocRegression (flat invalid : Bool) : Bool := Id.run do
   let some (bindings, start) := liftedReallocSetup flat invalid | return false
   let some replay := runLiftedRealloc bindings start | return false
   let final := replay.config
-  let bytes := (final.store.core.mems[0]?.map (·.bytes)).getD ByteArray.empty
+  let bytes := (final.core.mems[0]?.map (·.bytes)).getD ByteArray.empty
   let ticked := replay.labels.any (· matches .host .tick)
   let returned := if flat then .returnedFlat 1 ([1, 65536, 1, 91].map i32Flat) else Event.returned 1 0
   let returnRecorded := final.host.transcript.contains returned
@@ -629,15 +627,15 @@ private def liftedDeliverySetup (flat : Bool) (route : DeliveryRoute) (badBuffer
   let entry ← exportAddr inst "run"
   let producer ← exportAddr inst "produce-local"
   let store : CStore engine := { CStore.empty with
-    core, insts := [{}, {}], resourceTypes := [{ impl := some ⟨0⟩ }],
+    insts := [{}, {}], resourceTypes := [{ impl := some ⟨0⟩ }],
     funcs := [.lifted entry liftedType liftedOptions ⟨0⟩, .lifted producer liftedType liftedOptions ⟨1⟩] }
-  return (bindings, { store, host := {} })
+  return (bindings, { store, core, host := {} })
 
 private def liftedDeliveryRegression (flat : Bool) (route : DeliveryRoute) (badBuffer : Bool := false) : Bool := Id.run do
   let some (bindings, start) := liftedDeliverySetup flat route badBuffer | return false
   let some replay := runLiftedRealloc bindings start | return false
   let state := replay.config
-  let bytes := (state.store.core.mems[0]?.map (·.bytes)).getD ByteArray.empty
+  let bytes := (state.core.mems[0]?.map (·.bytes)).getD ByteArray.empty
   let reply := if flat then .returnedFlat 1 ([1, 65536, 1, 91].map i32Flat) else Event.returned 1 0
   let outcome := if badBuffer then
       replay.outcome == .trap && replay.labels.any (· matches .trap .outOfBounds) &&
@@ -658,7 +656,7 @@ private def liftedDeliveryParked (flat : Bool) : Bool := Id.run do
   let state := paused.config
   let reply := if flat then .returnedFlat 1 ([1, 65536, 1, 91].map i32Flat) else Event.returned 1 0
   let some record := state.store.subtask? ⟨0⟩ | return false
-  let bytes := (state.store.core.mems[0]?.map (·.bytes)).getD ByteArray.empty
+  let bytes := (state.core.mems[0]?.map (·.bytes)).getD ByteArray.empty
   return paused.outcome == .running && state.hostReady && state.conts.countP Option.isSome == 2 &&
     state.host.transcript.contains reply && (state.result? ⟨0⟩).isNone && record.state == .started &&
     !state.store.waitableHasEvent (.subtask ⟨0⟩) && (bytes.extract 224 228).data == #[0, 0, 0, 0]
@@ -680,7 +678,7 @@ private def reallocRegression (flat invalid : Bool) : Bool :=
   | some (bindings, config) =>
     let result := run bindings config
     let state := result.config.host
-    let bytes := (result.config.store.core.mems[0]?.map (·.bytes)).getD ByteArray.empty
+    let bytes := (result.config.core.mems[0]?.map (·.bytes)).getD ByteArray.empty
     let completion := if invalid then [] else if flat then [.returnedFlat 1 ([1, 65536, 1, 91].map i32Flat)]
       else [.returned 1 0]
     let outer := if flat then Event.entered 1 "give-flat" (wordFn 1 5) [i32Flat 1]
@@ -741,10 +739,10 @@ private def localListSetup (flat invalid nested : Bool) :
   let .ok flatBinding := Binding.giveFlat (sig := localListSignature nested) "give-flat" ⟨0⟩ inst 0 .i32 .utf8
     ((localListSignature nested).payload ()) reallocIndex | none
   let reference : CStore engine := { CStore.empty with
-    core := store, insts := [{}], tasks := [{ ft := ⟨[], none, false⟩, opts := {}, inst := ⟨0⟩, caller := ⟨0⟩ }],
+    insts := [{}], tasks := [{ ft := ⟨[], none, false⟩, opts := {}, inst := ⟨0⟩, caller := ⟨0⟩ }],
     threads := [{ status := .running, task := ⟨0⟩ }] }
   return ([Binding.accept (localListContract nested) inst 0, memory, flatBinding], {
-    store := reference, host := {}, conts := [none],
+    store := reference, core := store, host := {}, conts := [none],
     ctl := [Machine.Activation.ofProg (some ⟨0⟩) (localListSession inst flat nested)] })
 
 private def localListRegression (flat invalid : Bool) (nested : Bool := false) : Bool :=
@@ -752,7 +750,7 @@ private def localListRegression (flat invalid : Bool) (nested : Bool := false) :
   | none => false
   | some (bindings, config) =>
     let result := run bindings config
-    let bytes := (result.config.store.core.mems[0]?.map (·.bytes)).getD ByteArray.empty
+    let bytes := (result.config.core.mems[0]?.map (·.bytes)).getD ByteArray.empty
     let completion := if invalid then [] else if flat then [.returnedFlat 1 ([65536, 3].map i32Flat)] else [.returned 1 0]
     let outer := if flat then Event.entered 1 "give-flat" (wordFn 1 3) [i32Flat 1]
       else .entered 1 "give-payload" (wordFn 2 2) ([1, 0].map i32Flat)
@@ -870,13 +868,14 @@ private def flatChannelSetup (channel : Channel) (stale canonical : Bool) :
   let .ok input := Binding.acceptFlat ("host", "accept-flat") ⟨0⟩ writer 0 { passing := .flat } true | none
   let .ok output := Binding.giveFlat "give-flat" ⟨1⟩ reader 0 .i32 .utf8 (signature.payload true) | none
   let reference : CStore engine := { CStore.empty with
-    core := store, insts := [{}, {}], resourceTypes := [{ impl := some ⟨0⟩ }],
+    insts := [{}, {}], resourceTypes := [{ impl := some ⟨0⟩ }],
     funcs := if canonical then [.host (canonicalCallee channel).funcType ⟨0⟩] else [],
     tasks := [{ ft := ⟨[], none, false⟩, opts := {}, inst := ⟨0⟩, caller := ⟨0⟩ },
       { ft := ⟨[], none, false⟩, opts := {}, inst := ⟨1⟩, caller := ⟨1⟩ }],
     threads := [{ status := .running, task := ⟨0⟩ }, { status := .blocked, task := ⟨1⟩ }] }
   let config : Machine.Config engine (HostState signature) := {
     store := reference
+    core := store
     host := {}
     conts := [none, some (Machine.Activation.ofProg (some ⟨1⟩) (flatChannelReader channel reader stale))],
     ctl := [Machine.Activation.ofProg (some ⟨0⟩) (flatChannelWriter channel writer canonical)] }
@@ -894,7 +893,7 @@ private def flatChannelRegression (channel : Channel) (stale : Bool) (canonical 
     traps == (if stale then [.unknownHandle 3] else []) &&
     writer.accepted.length == 1 && writer.held.isEmpty && writer.endpoints.isEmpty &&
     result.config.host.refusals.isEmpty && result.config.host.publications == [(0, 1)] &&
-    (result.config.store.core.mems[1]?.map fun mem => (mem.bytes.extract 80 88).data) ==
+    (result.config.core.mems[1]?.map fun mem => (mem.bytes.extract 80 88).data) ==
       some #[1, 1, 0, 0, 5, 0, 0, 0] &&
     result.config.store.insts.map (fun inst => [1, 2, 3, 4, 5].map inst.handles.get?) ==
       [[none, none, none, none, none], [none, none, none, none, none]]

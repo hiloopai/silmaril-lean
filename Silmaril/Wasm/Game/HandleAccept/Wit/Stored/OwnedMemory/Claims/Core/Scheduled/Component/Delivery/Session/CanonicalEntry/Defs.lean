@@ -36,7 +36,7 @@ structure Site.NoEntryAt (site : Site grow sig route) (state : Config (core3 gro
   direct : ∀ {thread request next frames rest}, state.ctl = ⟨thread, .prog (.op (.call request) next), frames⟩ :: rest →
     ¬ site.EntryRequest request
   core : ∀ {thread core next frames rest callee args}, state.ctl = ⟨thread, .core core next, frames⟩ :: rest →
-    (core3 grow).status state.store.core core = .callout callee args → ¬ site.EntryRequest (.hostCallout callee args)
+    (core3 grow).status state.core core = .callout callee args → ¬ site.EntryRequest (.hostCallout callee args)
 
 def Site.NoEntryThrough (site : Site grow sig route) (profile : ProfileKind) (ready : HostReady (HostState sig))
     (base : HostImpl (core3 grow) (HostState sig)) (start : Config (core3 grow) (HostState sig))

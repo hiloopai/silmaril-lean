@@ -92,12 +92,14 @@ private theorem child_list_agrees {left right : List (Tree sig)} (values : List 
       simp [List.mapM_cons, selectChild, handle, chosen, other, rest]
 
 theorem plan_children_agrees (callee : Callee sig) (cx : LiftLowerContext (core3 grow)) (args : List FlatValue)
-    (store : CStore (core3 grow)) {left right : List (Tree sig)}
-    (agrees : ∀ handle ∈ callee.plannedChildLookups cx args store left,
+    (store : CStore (core3 grow))
+    (view : CoreEngine.CoreView (core3 grow) (CanonHost (core3 grow))) {left right : List (Tree sig)}
+    (agrees : ∀ handle ∈ callee.plannedChildLookups cx args store view left,
       Stored.Endpoints.Core.childFromHistory left handle = Stored.Endpoints.Core.childFromHistory right handle) :
-    planChildren callee cx args store left = planChildren callee cx args store right := by
+    planChildren callee cx args store view left = planChildren callee cx args store view right := by
   unfold planChildren
-  cases seen : (Stored.Endpoints.Core.runLocal (readChildren callee cx args) store).2 with
+  cases seen : (Stored.Endpoints.Core.runLocal (readChildren callee cx args) store
+    (Stored.Endpoints.Core.memorySnapshot view cx.opts.memory)).2 with
   | error issue => cases issue <;> rfl
   | ok value =>
     cases value <;> try rfl
@@ -111,9 +113,10 @@ theorem plan_children_agrees (callee : Callee sig) (cx : LiftLowerContext (core3
     · simp [selectChildren, arity]; rfl
 
 theorem child_preflight_agrees (callee : Callee sig) {left right : List (Tree sig)}
-    {store : CStore (core3 grow)} {cx : LiftLowerContext (core3 grow)} {args : List FlatValue}
-    (agrees : callee.ChildObservationsAgree left right store cx args) :
-    callee.childPreflight left store cx args = callee.childPreflight right store cx args := by
+    {store : CStore (core3 grow)} {view : CoreEngine.CoreView (core3 grow) (CanonHost (core3 grow))}
+    {cx : LiftLowerContext (core3 grow)} {args : List FlatValue}
+    (agrees : callee.ChildObservationsAgree left right store view cx args) :
+    callee.childPreflight left store view cx args = callee.childPreflight right store view cx args := by
   unfold Callee.childPreflight
   cases schema : Stored.OwnedMemory.checkSchema (sig.payload callee.tag) with
   | error _ => rfl
@@ -123,7 +126,7 @@ theorem child_preflight_agrees (callee : Callee sig) {left right : List (Tree si
     by_cases full : left.length + 1 ≥ 2 ^ 32
     · simp only [ite_eq_left full, ite_eq_left (capacity.mp full)]
     · have peer := fun exhausted => full (capacity.mpr exhausted)
-      have plans := plan_children_agrees callee cx args store (agrees.lookups schema (Nat.lt_of_not_ge full))
+      have plans := plan_children_agrees callee cx args store view (agrees.lookups schema (Nat.lt_of_not_ge full))
       simpa only [ite_eq_right full, ite_eq_right peer] using plans
 
 theorem invoke_lower_entry (callee : Callee sig) (caller : CallerId)
@@ -153,12 +156,12 @@ theorem invoke_lower_admitted (callee : Callee sig) (caller : CallerId) (snapsho
     (liveThread : ArenaField.threads.get? config.store active = some entry)
     (liveTask : ArenaField.tasks.get? config.store entry.task = some task)
     (context : task.inst = callee.inst)
-    (admitted : callee.check config.store subtask cx args pos ft (limits, results) = .ok ())
+    (admitted : callee.check config.store ((core3 grow).view config.core) subtask cx args pos ft (limits, results) = .ok ())
     (pending : config.ctl = ⟨some active, .prog (invokeLower callee caller snapshot subtask cx args pos ft limits results),
       segments⟩ :: rest) :
-    ∀ place, Prefix prof ready dispatch config place [.tau, .tau, .tau, .tau]
+    ∀ place, Prefix prof ready dispatch config place [.tau, .tau, .tau, .tau, .tau]
       { config with ctl := ⟨some active, .prog (acceptCaller callee caller snapshot.nextTicket snapshot.writer.accepted
-        config.store cx args), segments⟩ :: rest } place := by
+        config.store ((core3 grow).view config.core) cx args), segments⟩ :: rest } place := by
   intro place
   refine .step (middle := place) (.get pending) ?_ ?_
   · rw [transitionEdit, pending]
@@ -167,7 +170,9 @@ theorem invoke_lower_admitted (callee : Callee sig) (caller : CallerId) (snapsho
     (.step (middle := place) (.get rfl) (by cases place <;> rfl) ?_)
   simp only [Prog.bind, liveThread]
   refine .step (middle := place) (.get rfl) (by cases place <;> rfl) ?_
-  simp only [Prog.bind, liveTask, pure, context, bne_self_eq_false, Bool.false_eq_true, ite_false, admitted]
+  simp only [Prog.bind, liveTask, pure, context, bne_self_eq_false, Bool.false_eq_true, ite_false]
+  refine .step (middle := place) (.readCore rfl) (by cases place <;> rfl) ?_
+  simp only [Prog.bind, admitted]
   exact .done _ _
 
 theorem complete_commit_tracks (ticket handle : Nat) (tree : Tree sig) (writer : State sig)
@@ -702,19 +707,13 @@ theorem result_payload_offset (out : Nat) (aligned : out = ABI.alignTo out .four
   simp only [ABI.alignTo, ABI.Alignment.bytes] at aligned ⊢
   omega
 
-private theorem write_subtask (store : CStore (core3 grow)) (address ptr : Nat)
-    (bytes : ByteArray) (subtask : SubtaskId) :
-    (writeMemSt address ptr bytes store).subtask? subtask = store.subtask? subtask := by
-  unfold writeMemSt
-  split <;> rfl
-
 theorem resolve_indirect_write (ticket handle : Nat) (tree : Tree sig) (subtask : SubtaskId)
     (cx : LiftLowerContext (core3 grow)) (cursor : FlatCursor) (maxResults : Nat)
     (indirect : maxResults ≤ 1) (pointer : FlatValue) (address : Nat)
     (atCursor : cursor.values[cursor.pos]? = some pointer)
     (aligned : flatNat pointer = ABI.alignTo (flatNat pointer) .four)
     (memory : cx.opts.memory = some address) (size : Nat)
-    (sized : (core3 grow).memSize? config.store.core address = some size)
+    (sized : (core3 grow).memSize? config.core address = some size)
     (inBounds : flatNat pointer + 8 ≤ size) (record : Subtask)
     (live : config.store.subtask? subtask = some record)
     (focused : config.ctl = ⟨thread, .prog (do
@@ -723,9 +722,9 @@ theorem resolve_indirect_write (ticket handle : Nat) (tree : Tree sig) (subtask 
         Subtask.resolve subtask .returned flat
         completeResolvedTree ticket tree handle), segments⟩ :: rest) :
     let out := flatNat pointer
-    let tagged := writeMemSt address out (intToLE 1 0) config.store
+    let tagged := writeCoreBytes address out (intToLE 1 0) config.core
     let final : Config (core3 grow) (HostState sig) := { config with
-      store := writeMemSt address (out + 4) (intToLE 4 handle) tagged
+      core := writeCoreBytes address (out + 4) (intToLE 4 handle) tagged
       ctl := ⟨thread, .prog (do
         Subtask.resolve subtask .returned []
         completeResolvedTree ticket tree handle), segments⟩ :: rest }
@@ -734,42 +733,43 @@ theorem resolve_indirect_write (ticket handle : Nat) (tree : Tree sig) (subtask 
   let out := flatNat pointer
   have payloadOffset : ABI.alignTo (flatNat pointer + 1) .four = flatNat pointer + 4 := by
     simpa only [← aligned] using result_payload_offset (flatNat pointer) aligned
-  have tagWrite : ((core3 grow).memWrite? config.store.core address out (intToLE 1 0)).isSome := by
+  have tagWrite : ((core3 grow).memWrite? config.core address out (intToLE 1 0)).isSome := by
     apply Core3.memWrite?_isSome_iff.2
     exact ⟨size, sized, by change out + 1 ≤ size; omega⟩
   obtain ⟨tagCore, tagged⟩ := Option.isSome_iff_exists.mp tagWrite
-  have tagSize : (core3 grow).memSize? (writeMemSt address out (intToLE 1 0) config.store).core address = some size := by
-    simp only [writeMemSt, tagged]
+  have tagSize : (core3 grow).memSize? (writeCoreBytes address out (intToLE 1 0) config.core) address = some size := by
+    simp only [writeCoreBytes, tagged, Option.getD_some]
     exact (Core3.memWrite?_memSize tagged address).trans sized
-  have payloadWrite : ((core3 grow).memWrite? (writeMemSt address out (intToLE 1 0) config.store).core
+  have payloadWrite : ((core3 grow).memWrite? (writeCoreBytes address out (intToLE 1 0) config.core)
       address (out + 4) (intToLE 4 handle)).isSome := by
     apply Core3.memWrite?_isSome_iff.2
     exact ⟨size, tagSize, by change out + 4 + 4 ≤ size; omega⟩
   obtain ⟨payloadCore, payload⟩ := Option.isSome_iff_exists.mp payloadWrite
   dsimp only [out] at tagged payload
+  simp only [writeCoreBytes, tagged, Option.getD_some] at payload
   refine ⟨?_, ?_⟩
   · intro saved
     have program := lower_result_program (sig := sig) cx cursor maxResults indirect (some handle)
     simp only [Option.elim_some] at program
     rw [program] at focused
-    have first := Step.get (prof := prof) (hr := ready) (dispatch := dispatch) focused
+    have first := Step.readCore (prof := prof) (hr := ready) (dispatch := dispatch) focused
     refine .step first ?_ ?_
     · rw [transitionEdit, focused]
       rfl
     simp [Prog.bind, FlatCursor.next, atCursor, pure, trapIf, ← aligned, checkInBounds, memLen,
-      memAddr, memory, orTrap]
-    refine .step (.get rfl) rfl ?_
-    simp [sized, Nat.not_lt.mpr inBounds, Prog.bind]
-    refine .step (.get rfl) rfl (.step (.get rfl) rfl ?_)
-    simp only [storeInt, writeMem, memAddr, memory, orTrap, Prog.bind, pure]
-    refine .step (.get rfl) rfl ?_
-    simp only [Prog.bind, tagged, payloadOffset]
-    refine .step (.modify rfl) rfl (.step (.get rfl) rfl ?_)
-    simp only [Prog.bind, payload]
-    exact .step (.modify rfl) rfl (.done _)
-  · change (writeMemSt address (out + 4) (intToLE 4 handle)
-      (writeMemSt address out (intToLE 1 0) config.store)).subtask? subtask = some record
-    simpa only [write_subtask] using live
+      memAddr, memory, orTrap, readCore]
+    refine .step (.readCore rfl) rfl ?_
+    simp [CoreEngine.view, sized, Nat.not_lt.mpr inBounds, Prog.bind]
+    refine .step (.readCore rfl) rfl (.step (.readCore rfl) rfl ?_)
+    simp only [storeInt, writeMem, memAddr, memory, orTrap, readCore, memWriteOp, Prog.bind, pure]
+    refine .step (.readCore rfl) rfl ?_
+    simp only [Prog.bind, CoreEngine.view, tagged, payloadOffset]
+    refine .step (.memWrite rfl) rfl (.step (.readCore rfl) rfl ?_)
+    simp [Prog.bind, CoreEngine.view, writeCoreBytes, tagged, payload]
+    refine .step (.memWrite rfl) rfl ?_
+    simp only [payloadOffset, payload, Option.getD_some]
+    exact .done _
+  · exact live
 
 theorem resolve_indirect_range_trap (ticket handle : Nat) (tree : Tree sig) (subtask : SubtaskId)
     (cx : LiftLowerContext (core3 grow)) (cursor : FlatCursor) (maxResults : Nat)
@@ -777,7 +777,7 @@ theorem resolve_indirect_range_trap (ticket handle : Nat) (tree : Tree sig) (sub
     (atCursor : cursor.values[cursor.pos]? = some pointer)
     (aligned : flatNat pointer = ABI.alignTo (flatNat pointer) .four)
     (memory : cx.opts.memory = some address) (size : Nat)
-    (sized : (core3 grow).memSize? config.store.core address = some size)
+    (sized : (core3 grow).memSize? config.core address = some size)
     (outside : size < flatNat pointer + 8)
     (focused : config.ctl = ⟨thread, .prog (do
         let flat ← lowerFlatValues Limits.spec Quirks.none cx maxResults
@@ -788,11 +788,11 @@ theorem resolve_indirect_range_trap (ticket handle : Nat) (tree : Tree sig) (sub
   have program := lower_result_program (sig := sig) cx cursor maxResults indirect (some handle)
   simp only [Option.elim_some] at program
   rw [program] at focused
-  refine .cons (.get focused) ?_
+  refine .cons (.readCore focused) ?_
   simp [Prog.bind, FlatCursor.next, atCursor, pure, trapIf, ← aligned, checkInBounds, memLen,
-    memAddr, memory, orTrap]
-  refine .cons (.get rfl) ?_
-  simp [sized, outside, Prog.bind]
+    memAddr, memory, orTrap, readCore]
+  refine .cons (.readCore rfl) ?_
+  simp [CoreEngine.view, sized, outside, Prog.bind]
   exact .cons (.trap rfl) (.refl _)
 
 theorem resolve_indirect_alignment_trap (ticket handle : Nat) (tree : Tree sig) (subtask : SubtaskId)
@@ -809,7 +809,7 @@ theorem resolve_indirect_alignment_trap (ticket handle : Nat) (tree : Tree sig) 
   have program := lower_result_program (sig := sig) cx cursor maxResults indirect (some handle)
   simp only [Option.elim_some] at program
   rw [program] at focused
-  refine .cons (.get focused) ?_
+  refine .cons (.readCore focused) ?_
   simp [Prog.bind, FlatCursor.next, atCursor, pure, trapIf, misaligned]
   exact .cons (.trap rfl) (.refl _)
 
@@ -834,7 +834,7 @@ theorem resolve_direct_words (ticket handle : Nat) (tree : Tree sig) (subtask : 
       IntKind.ofPrimitive, coerceLowerSlots, coerceLower, Prog.bind, pure, lowerFlatInt, intKindCore,
       i32Flat, BitVec.ofInt_natCast]
     rfl
-  have step := Step.get (prof := prof) (hr := ready) (dispatch := dispatch) focused
+  have step := Step.readCore (prof := prof) (hr := ready) (dispatch := dispatch) focused
   simpa [Prog.bind, resultFlatCount, Nat.not_lt.mpr direct, lowered, pure] using step
 
 private theorem appendSteps {first middle last : Config (core3 grow) (HostState sig)} {leading trailing}
@@ -850,7 +850,7 @@ theorem parked_poll_entry (saved : ThreadId) (target : SubtaskId) (index : Nat)
     (instance_ : InstState) (core : (core3 grow).Thread (CanonHost (core3 grow)))
     (next : List FlatValue → Session grow sig (Ret (core3 grow)))
     (focused : config.ctl = ⟨some th, .core core next, segments⟩ :: rest)
-    (callout : (core3 grow).status config.store.core core =
+    (callout : (core3 grow).status config.core core =
       .callout (.builtin (.waitableSetPoll mem) task.inst) [slot, out])
     (liveThread : ArenaField.threads.get? config.store th = some active)
     (liveTask : ArenaField.tasks.get? config.store active.task = some task)
@@ -954,55 +954,52 @@ theorem get_delivers_returned (ws : WsetId) (set : WaitableSet) (perm : List Nat
   exact appendSteps (get_selects ws set perm (.subtask subtask) setLive allowed selects resume focused)
     (deliver_pending (config := shuffled) subtask record index live returned indexed eventPending resume rfl)
 
-private theorem writeMemSt_keepsSubtask (store : CStore (core3 grow)) (address ptr : Nat)
-    (bytes : ByteArray) (target : SubtaskId) :
-    (writeMemSt address ptr bytes store).subtask? target = store.subtask? target := by
-  unfold writeMemSt
-  split <;> rfl
-
 private theorem unpack_event_write_retaining (saved : ThreadId) (target : SubtaskId) (index : Nat)
     (cx : LiftLowerContext (core3 grow)) (ptr address size : Nat) (event : EventTuple)
     (aligned : ptr % 4 = 0) (memory : cx.opts.memory = some address)
-    (sized : (core3 grow).memSize? config.store.core address = some size) (inBounds : ptr + 8 ≤ size)
+    (sized : (core3 grow).memSize? config.core address = some size) (inBounds : ptr + 8 ≤ size)
     (resume : Nat → Session grow sig (Ret (core3 grow)))
     (focused : config.ctl = ⟨thread, .prog (unpackEvent cx ptr event >>= resume), segments⟩ :: rest) :
-    let indexed := writeMemSt address ptr (u32Bytes event.index) config.store
+    let indexed := writeCoreBytes address ptr (u32Bytes event.index) config.core
     ParkedRetaining prof ready dispatch saved target index config [.tau, .tau, .tau, .tau, .tau]
       { config with
-        store := writeMemSt address (ptr + 4) (u32Bytes event.payload) indexed
+        core := writeCoreBytes address (ptr + 4) (u32Bytes event.payload) indexed
         ctl := ⟨thread, .prog (resume event.code.toNat), segments⟩ :: rest } := by
-  have indexWrite : ((core3 grow).memWrite? config.store.core address ptr (u32Bytes event.index)).isSome := by
+  have indexWrite : ((core3 grow).memWrite? config.core address ptr (u32Bytes event.index)).isSome := by
     apply Core3.memWrite?_isSome_iff.2
     exact ⟨size, sized, by change ptr + 4 ≤ size; omega⟩
   obtain ⟨indexCore, wroteIndex⟩ := Option.isSome_iff_exists.mp indexWrite
-  have indexSize : (core3 grow).memSize? (writeMemSt address ptr (u32Bytes event.index) config.store).core address = some size := by
-    simp only [writeMemSt, wroteIndex]
+  have indexSize : (core3 grow).memSize? (writeCoreBytes address ptr (u32Bytes event.index) config.core) address = some size := by
+    simp only [writeCoreBytes, wroteIndex, Option.getD_some]
     exact (Core3.memWrite?_memSize wroteIndex address).trans sized
-  have payloadWrite : ((core3 grow).memWrite? (writeMemSt address ptr (u32Bytes event.index) config.store).core
+  have payloadWrite : ((core3 grow).memWrite? (writeCoreBytes address ptr (u32Bytes event.index) config.core)
       address (ptr + 4) (u32Bytes event.payload)).isSome := by
     apply Core3.memWrite?_isSome_iff.2
     exact ⟨size, indexSize, by change ptr + 4 + 4 ≤ size; omega⟩
   obtain ⟨payloadCore, wrotePayload⟩ := Option.isSome_iff_exists.mp payloadWrite
-  simp [unpackEvent, checkAligned, aligned, Prog.bind, pure, trapIf, checkInBounds, memLen, memAddr, memory, orTrap] at focused
-  refine retainingStep (.get focused) ?_ rfl ?_
+  simp only [writeCoreBytes, wroteIndex, Option.getD_some] at wrotePayload
+  simp [unpackEvent, checkAligned, aligned, Prog.bind, pure, trapIf, checkInBounds, memLen, memAddr, memory, orTrap, readCore] at focused
+  refine retainingStep (.readCore focused) ?_ rfl ?_
   · rw [transitionEdit, focused]
     rfl
-  simp [sized, Nat.not_lt.mpr inBounds, Prog.bind, writeMem, memAddr, memory, orTrap, pure]
-  refine retainingStep (.get rfl) rfl rfl ?_
-  simp only [Prog.bind, wroteIndex]
-  refine retainingStep (.modify rfl) rfl (writeMemSt_keepsSubtask _ _ _ _ _) (retainingStep (.get rfl) rfl rfl ?_)
-  simp only [Prog.bind, wrotePayload]
-  exact retainingStep (.modify rfl) rfl (writeMemSt_keepsSubtask _ _ _ _ _) (.done _)
+  simp [CoreEngine.view, sized, Nat.not_lt.mpr inBounds, Prog.bind, writeMem, memAddr, memory, orTrap, readCore, memWriteOp, pure]
+  refine retainingStep (.readCore rfl) rfl rfl ?_
+  simp only [Prog.bind, CoreEngine.view, wroteIndex]
+  refine retainingStep (.memWrite rfl) rfl rfl (retainingStep (.readCore rfl) rfl rfl ?_)
+  simp [Prog.bind, CoreEngine.view, writeCoreBytes, wroteIndex, wrotePayload]
+  refine retainingStep (.memWrite rfl) rfl rfl ?_
+  simp only [wrotePayload, Option.getD_some]
+  exact .done _
 
 theorem unpack_event_write (cx : LiftLowerContext (core3 grow)) (ptr address size : Nat) (event : EventTuple)
     (aligned : ptr % 4 = 0) (memory : cx.opts.memory = some address)
-    (sized : (core3 grow).memSize? config.store.core address = some size) (inBounds : ptr + 8 ≤ size)
+    (sized : (core3 grow).memSize? config.core address = some size) (inBounds : ptr + 8 ≤ size)
     (resume : Nat → Session grow sig (Ret (core3 grow)))
     (focused : config.ctl = ⟨thread, .prog (unpackEvent cx ptr event >>= resume), segments⟩ :: rest) :
-    let indexed := writeMemSt address ptr (u32Bytes event.index) config.store
+    let indexed := writeCoreBytes address ptr (u32Bytes event.index) config.core
     Steps prof ready dispatch config [.tau, .tau, .tau, .tau, .tau]
       { config with
-        store := writeMemSt address (ptr + 4) (u32Bytes event.payload) indexed
+        core := writeCoreBytes address (ptr + 4) (u32Bytes event.payload) indexed
         ctl := ⟨thread, .prog (resume event.code.toNat), segments⟩ :: rest } :=
   retainingSteps (unpack_event_write_retaining ⟨0⟩ ⟨0⟩ 0 cx ptr address size event
     aligned memory sized inBounds resume focused)
@@ -1024,20 +1021,20 @@ theorem unpack_event_bad_alignment (cx : LiftLowerContext (core3 grow)) (ptr : N
 private theorem unpack_event_bad_range_retaining (saved : ThreadId) (target : SubtaskId) (index : Nat)
     (cx : LiftLowerContext (core3 grow)) (ptr address size : Nat) (event : EventTuple)
     (aligned : ptr % 4 = 0) (memory : cx.opts.memory = some address)
-    (sized : (core3 grow).memSize? config.store.core address = some size) (outside : size < ptr + 8)
+    (sized : (core3 grow).memSize? config.core address = some size) (outside : size < ptr + 8)
     (resume : Nat → Session grow sig (Ret (core3 grow)))
     (focused : config.ctl = ⟨thread, .prog (unpackEvent cx ptr event >>= resume), segments⟩ :: rest) :
     ParkedRetaining prof ready dispatch saved target index config [.tau, .trap .outOfBounds] (StepDefs.trapCfg config) := by
-  simp [unpackEvent, checkAligned, aligned, Prog.bind, pure, trapIf, checkInBounds, memLen, memAddr, memory, orTrap] at focused
-  refine retainingStep (.get focused) ?_ rfl ?_
+  simp [unpackEvent, checkAligned, aligned, Prog.bind, pure, trapIf, checkInBounds, memLen, memAddr, memory, orTrap, readCore] at focused
+  refine retainingStep (.readCore focused) ?_ rfl ?_
   · rw [transitionEdit, focused]
     rfl
-  simp [sized, outside, Prog.bind]
+  simp [CoreEngine.view, sized, outside, Prog.bind]
   exact retainingStep (.trap rfl) rfl rfl (.done _)
 
 theorem unpack_event_bad_range (cx : LiftLowerContext (core3 grow)) (ptr address size : Nat) (event : EventTuple)
     (aligned : ptr % 4 = 0) (memory : cx.opts.memory = some address)
-    (sized : (core3 grow).memSize? config.store.core address = some size) (outside : size < ptr + 8)
+    (sized : (core3 grow).memSize? config.core address = some size) (outside : size < ptr + 8)
     (resume : Nat → Session grow sig (Ret (core3 grow)))
     (focused : config.ctl = ⟨thread, .prog (unpackEvent cx ptr event >>= resume), segments⟩ :: rest) :
     Steps prof ready dispatch config [.tau, .trap .outOfBounds] (StepDefs.trapCfg config) :=
@@ -1068,20 +1065,6 @@ theorem poll_retention_outcomes (impl : HostImpl (core3 grow) (HostState sig))
       exact retainingAppend prefixRun (unpack_event_bad_range_retaining (config := reached) saved target index
         cx ptr poll.memory size event aligned rfl sized outside reply rfl)
 
-private theorem lenders_core (store : CStore (core3 grow)) (lenders : List HandleObjId) :
-    (lenders.foldl (fun acc handle => ArenaField.resHandles.modify acc handle fun entry =>
-      { entry with numLends := entry.numLends - 1 }) store).core = store.core := by
-  induction lenders generalizing store with
-  | nil => rfl
-  | cons handle lenders ih => exact ih (ArenaField.resHandles.modify store handle _)
-
-private theorem delivered_core (store : CStore (core3 grow)) (subtask : SubtaskId) :
-    (store.deliverResolveSt subtask).core = store.core := by
-  unfold CStore.deliverResolveSt
-  split
-  · rfl
-  · exact lenders_core store _
-
 theorem poll_returned_bad_range (ws : WsetId) (set : WaitableSet) (perm : List Nat)
     (subtask : SubtaskId) (record : Subtask) (index : Nat)
     (setLive : config.store.wset? ws = some set) (member : .subtask subtask ∈ set.elems)
@@ -1093,7 +1076,7 @@ theorem poll_returned_bad_range (ws : WsetId) (set : WaitableSet) (perm : List N
     (eventPending : record.common.pending = some (.subtask subtask))
     (cx : LiftLowerContext (core3 grow)) (ptr address size : Nat)
     (aligned : ptr % 4 = 0) (memory : cx.opts.memory = some address)
-    (sized : (core3 grow).memSize? config.store.core address = some size) (outside : size < ptr + 8)
+    (sized : (core3 grow).memSize? config.core address = some size) (outside : size < ptr + 8)
     (resume : Nat → Session grow sig (Ret (core3 grow)))
     (focused : config.ctl = ⟨thread, .prog (wsetPoll ws >>= fun event => unpackEvent cx ptr event >>= resume),
       segments⟩ :: rest) :
@@ -1110,12 +1093,10 @@ theorem poll_returned_bad_range (ws : WsetId) (set : WaitableSet) (perm : List N
   let reached := { config with
     store := delivered
     ctl := ⟨thread, .prog (unpackEvent cx ptr event >>= resume), segments⟩ :: rest }
-  have sameCore : reached.store.core = config.store.core :=
-    delivered_core (shuffled.modifyWaitableCommon (.subtask subtask) fun common => { common with pending := none }) subtask
   have poll := poll_delivers_returned (prof := prof) (ready := ready) (dispatch := dispatch)
     ws set perm subtask record index setLive member allowed selects live returned indexed eventPending _ focused
   exact appendSteps poll (unpack_event_bad_range (config := reached) cx ptr address size event aligned memory
-    (by rw [sameCore]; exact sized) outside resume rfl)
+    sized outside resume rfl)
 
 theorem resolve_linked_commit (callee : Callee sig) (ticket : Nat) (caller : CallerId)
     (tree : Tree sig) (writer : State sig) (subtask : SubtaskId) (record : Subtask)
@@ -1125,7 +1106,7 @@ theorem resolve_linked_commit (callee : Callee sig) (ticket : Nat) (caller : Cal
     (live : config.store.subtask? subtask = some record) (context : cx.opts = callee.options)
     (pointer : FlatValue) (atCursor : args[pos]? = some pointer)
     (aligned : flatNat pointer = ABI.alignTo (flatNat pointer) .four)
-    (size : Nat) (sized : (core3 grow).memSize? config.store.core callee.memory = some size)
+    (size : Nat) (sized : (core3 grow).memSize? config.core callee.memory = some size)
     (inBounds : flatNat pointer + 8 ≤ size)
     (registered : config.host.writer.register tree = .ok writer) (room : writer.accepted.length < 2 ^ 32)
     (focused : config.ctl = ⟨thread, .prog (resolveTree ticket caller tree), segments⟩ :: rest) :
@@ -1133,10 +1114,11 @@ theorem resolve_linked_commit (callee : Callee sig) (ticket : Nat) (caller : Cal
     let out := flatNat pointer
     let queued := if record.index.isSome then config.store.setPendingSt (.subtask subtask) (.subtask subtask)
       else config.store
-    let tagged := writeMemSt callee.memory out (intToLE 1 0) queued
-    let written := writeMemSt callee.memory (out + 4) (intToLE 4 handle) tagged
+    let tagged := writeCoreBytes callee.memory out (intToLE 1 0) config.core
+    let written := writeCoreBytes callee.memory (out + 4) (intToLE 4 handle) tagged
     let final : Config (core3 grow) (HostState sig) := { config with
-      store := written.subtaskResolveSt subtask .returned []
+      store := queued.subtaskResolveSt subtask .returned []
+      core := written
       host := (({ config.host with writer } : HostState sig).record (.published ticket handle)).record
         (.returned ticket handle)
       ctl := ⟨thread, .prog (.pure (.cancel .none)), segments⟩ :: rest }
@@ -1153,9 +1135,6 @@ theorem resolve_linked_commit (callee : Callee sig) (ticket : Nat) (caller : Cal
     { record.common with pending := some (.subtask subtask) } else record.common }
   have memory : cx.opts.memory = some callee.memory := by rw [context]; rfl
   have spill : (lowerLimits callee.async_).2 ≤ 1 := by cases callee.async_ <;> decide
-  have queuedSize : (core3 grow).memSize? queued.core callee.memory = some size := by
-    unfold queued
-    split <;> exact sized
   let callReady : Config (core3 grow) (HostState sig) := { config with ctl := ⟨thread, .prog (do
     lowerOnResolve Limits.spec Quirks.none caller (some [.variant 0 (some (Val.u32 handle))])
     completeResolvedTree ticket tree handle), segments⟩ :: rest }
@@ -1171,7 +1150,7 @@ theorem resolve_linked_commit (callee : Callee sig) (ticket : Nat) (caller : Cal
     ticket handle caller tree subtask cx args pos callee.funcType _ _ record callerRecord live rfl
   have write := resolve_indirect_write (prof := prof) (ready := ready) (dispatch := dispatch) (config := resultReady)
     ticket handle tree subtask cx ⟨args, pos⟩ _ spill pointer callee.memory atCursor aligned memory size
-    queuedSize inBounds progressed progress.2 rfl
+    sized inBounds progressed progress.2 rfl
   have commit := resolve_commit (prof := prof) (ready := ready) (dispatch := dispatch)
     ticket handle tree writer subtask [] progressed write.2 registered rfl room rfl
   refine ⟨?_, commit.2⟩
@@ -1188,7 +1167,7 @@ theorem parked_poll_returned (impl : HostImpl (core3 grow) (HostState sig)) (mem
     (instance_ : InstState) (core : (core3 grow).Thread (CanonHost (core3 grow)))
     (next : List FlatValue → Session grow sig (Ret (core3 grow)))
     (focused : config.ctl = ⟨some th, .core core next, segments⟩ :: rest)
-    (callout : (core3 grow).status config.store.core core =
+    (callout : (core3 grow).status config.core core =
       .callout (.builtin (.waitableSetPoll mem) task.inst) [slot, out])
     (liveThread : ArenaField.threads.get? config.store th = some active)
     (liveTask : ArenaField.tasks.get? config.store active.task = some task)
@@ -1205,16 +1184,16 @@ theorem parked_poll_returned (impl : HostImpl (core3 grow) (HostState sig)) (mem
     let shuffled := config.store.wsetSetElemsSt ws (applyPerm perm set.elems)
     let delivered := (shuffled.modifyWaitableCommon (.subtask subtask) fun common => { common with pending := none })
       |>.deliverResolveSt subtask
-    let written := writeMemSt mem (flatNat out + 4) (u32Bytes SubtaskState.returned.toNat)
-      (writeMemSt mem (flatNat out) (u32Bytes index) delivered)
+    let written := writeCoreBytes mem (flatNat out + 4) (u32Bytes SubtaskState.returned.toNat)
+      (writeCoreBytes mem (flatNat out) (u32Bytes index) config.core)
     let deliveredLabels := List.replicate 10 (Label.tau (E := core3 grow) (σ := HostState sig)) ++
       [.choice (.shuffle set.elems.length) perm] ++ List.replicate 4 .tau
     (flatNat out % 4 ≠ 0 → Steps prof ready (specDispatch ready impl) config (deliveredLabels ++ [.trap .unalignedPointer])
       { config with store := StepDefs.lockdownSt delivered, ctl := [] }) ∧
-    (∀ size, flatNat out % 4 = 0 → (core3 grow).memSize? config.store.core mem = some size →
+    (∀ size, flatNat out % 4 = 0 → (core3 grow).memSize? config.core mem = some size →
       (flatNat out + 8 ≤ size → Steps prof ready (specDispatch ready impl) config (deliveredLabels ++ List.replicate 6 .tau)
-        { config with store := written, ctl := ⟨some th,
-            .core ((core3 grow).resume written.core core (.values [i32Flat EventCode.subtask.toNat])) next,
+        { config with store := delivered, core := written, ctl := ⟨some th,
+            .core ((core3 grow).resume written core (.values [i32Flat EventCode.subtask.toNat])) next,
             segments⟩ :: rest }) ∧
       (size < flatNat out + 8 → Steps prof ready (specDispatch ready impl) config
         (deliveredLabels ++ [.tau, .trap .outOfBounds]) { config with store := StepDefs.lockdownSt delivered, ctl := [] })) := by
@@ -1235,13 +1214,11 @@ theorem parked_poll_returned (impl : HostImpl (core3 grow) (HostState sig)) (mem
     (config := entered) ws set perm subtask record index setLive member allowed selects live returned indexed eventPending
     (fun event => unpackEvent cx (flatNat out) event >>= reply) rfl
   have run := appendSteps enter poll
-  have sameCore : reached.store.core = config.store.core :=
-    delivered_core (shuffled.modifyWaitableCommon (.subtask subtask) fun common => { common with pending := none }) subtask
   refine ⟨?_, ?_⟩
   · intro misaligned
     exact appendSteps run (unpack_event_bad_alignment (config := reached) cx (flatNat out) event misaligned reply rfl)
   · intro size aligned sized
-    have reachedSize : (core3 grow).memSize? reached.store.core mem = some size := by rw [sameCore]; exact sized
+    have reachedSize : (core3 grow).memSize? reached.core mem = some size := sized
     constructor
     · intro inBounds
       have write := unpack_event_write (prof := prof) (ready := ready) (dispatch := specDispatch ready impl)

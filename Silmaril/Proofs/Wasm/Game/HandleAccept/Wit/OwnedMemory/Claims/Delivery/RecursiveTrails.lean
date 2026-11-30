@@ -65,7 +65,7 @@ theorem allocationPaths {destination : RecordDestination} {inst : InstId} {type 
     (run : LiveCollectionPaths profile ready base bindings older destination inst type element entries index output checkNext canonNext
       left right check canon (fun pointer bytes _ => visit pointer bytes))
     (next : ∀ pointer bytes observed lhs rhs cursor peer,
-      ComparedSlots profile ready base bindings start incoming observed lhs rhs offset → lhs.store = rhs.store →
+      ComparedSlots profile ready base bindings start incoming observed lhs rhs offset → PayloadPrefix.storePair lhs = PayloadPrefix.storePair rhs →
       visit pointer bytes lhs rhs cursor peer → path pointer bytes observed lhs rhs cursor peer) :
     LiveCollectionPaths profile ready base bindings older destination inst type element entries index output checkNext canonNext
       left right check canon path start incoming seen offset sink := by
@@ -81,7 +81,7 @@ theorem allocationPaths {destination : RecordDestination} {inst : InstId} {type 
     children bytes sized aligned bounds fresh
   have reached := CallbackPrefix.appendComparedSlots leading tracks
   exact ⟨lhs, rhs, peer, reached, occurrences, retained, frame, width, size, align, bound, growth, checkAt, canonAt,
-    exactRange, next pointer bytes (seen ++ suffix) lhs rhs cursor peer reached frame.store body⟩
+    exactRange, next pointer bytes (seen ++ suffix) lhs rhs cursor peer reached (Prod.ext frame.store frame.core) body⟩
 
 theorem collectionEntryPaths {destination : RecordDestination} {inst : InstId} {type element : Stored.TypeOf}
     {entries : List Field} {index : Nat} {output : Stored.Lower.Output}
@@ -94,7 +94,7 @@ theorem collectionEntryPaths {destination : RecordDestination} {inst : InstId} {
     (run : LiveCollectionEntry profile ready base bindings older destination inst type element entries index output checkNext canonNext
       left right check canon (fun pointer bytes _ => visit pointer bytes))
     (next : ∀ pointer bytes observed lhs rhs cursor peer,
-      ComparedSlots profile ready base bindings start incoming observed lhs rhs offset → lhs.store = rhs.store →
+      ComparedSlots profile ready base bindings start incoming observed lhs rhs offset → PayloadPrefix.storePair lhs = PayloadPrefix.storePair rhs →
       visit pointer bytes lhs rhs cursor peer → path pointer bytes observed lhs rhs cursor peer) :
     LiveCollectionEntry profile ready base bindings older destination inst type element entries index output checkNext canonNext
       left right check canon path start incoming seen offset sink := by
@@ -207,7 +207,7 @@ theorem descriptorPaths {output : Stored.Lower.Output} {checkNext : ValueCheckNe
     (leading : ComparedSlots profile ready base bindings start incoming seen left right offset)
     (run : LiveListPublish profile ready base bindings output checkNext canonNext finish left right check canon)
     (next : ∀ value observed lhs rhs cursor peer,
-      ComparedSlots profile ready base bindings start incoming observed lhs rhs offset → lhs.store = rhs.store →
+      ComparedSlots profile ready base bindings start incoming observed lhs rhs offset → PayloadPrefix.storePair lhs = PayloadPrefix.storePair rhs →
       finish value lhs rhs cursor peer → visit observed lhs rhs cursor peer) :
     LocalPathsThen profile ready base bindings start incoming seen offset visit := by
   obtain ⟨store, result, labels, shape, lhs, rhs, _, _, continued⟩ := run
@@ -229,7 +229,7 @@ theorem descriptorOccurrences {output : Stored.Lower.Output} {checkNext : ValueC
     (leading : ComparedOccurrencePaths profile ready base bindings start incoming seen left right)
     (run : LiveValueCommit profile ready base bindings output checkNext canonNext finish left right check canon)
     (next : ∀ value observed lhs rhs cursor peer,
-      ComparedOccurrencePaths profile ready base bindings start incoming observed lhs rhs → lhs.store = rhs.store →
+      ComparedOccurrencePaths profile ready base bindings start incoming observed lhs rhs → PayloadPrefix.storePair lhs = PayloadPrefix.storePair rhs →
       finish value lhs rhs cursor peer → visit observed lhs rhs cursor peer) :
     LocalOccurrenceThen profile ready base bindings start incoming seen visit := by
   obtain ⟨store, result, labels, shape, _, _, _, paths, continued⟩ := run
@@ -285,7 +285,7 @@ theorem mapEntryPaths {destination : RecordDestination} {inst : InstId} {key : W
       child checkNext canonNext finish left right check canon)
     (admitted : sink.admits (fun issue => checkNext (.error issue)))
     (next : ∀ observed lhs rhs cursor peer,
-      ComparedSlots profile ready base bindings start incoming observed lhs rhs offset → lhs.store = rhs.store →
+      ComparedSlots profile ready base bindings start incoming observed lhs rhs offset → PayloadPrefix.storePair lhs = PayloadPrefix.storePair rhs →
       finish lhs rhs cursor peer → visit observed lhs rhs cursor peer) :
     liveMapEntryPaths profile ready base bindings older destination inst key element output start incoming offset paths
       field value index pointer checkNext canonNext visit seen left right check canon := by
@@ -322,12 +322,12 @@ theorem mapElementsPaths {destination : RecordDestination} {inst : InstId} {key 
     {left right : Config (core3 grow) (HostState sig)} {check canon : PayloadPrefix.Cursor (E := core3 grow) (HostState sig)}
     (lift : LiftsFieldPaths profile ready base bindings start incoming offset child paths sink)
     (leading : ComparedSlots profile ready base bindings start incoming seen left right offset)
-    (same : left.store = right.store)
+    (same : PayloadPrefix.storePair left = PayloadPrefix.storePair right)
     (run : liveMapElementsWith (liveCollectionMapEntry profile ready base bindings older destination inst key element output)
       destination inst key element output child checkNext canonNext finish entries index pointer left right check canon)
     (admitted : sink.admits (fun issue => checkNext (.error issue)))
     (next : ∀ observed lhs rhs cursor peer,
-      ComparedSlots profile ready base bindings start incoming observed lhs rhs offset → lhs.store = rhs.store →
+      ComparedSlots profile ready base bindings start incoming observed lhs rhs offset → PayloadPrefix.storePair lhs = PayloadPrefix.storePair rhs →
       finish lhs rhs cursor peer → visit observed lhs rhs cursor peer) :
     liveMapElementsPaths (liveMapEntryPaths profile ready base bindings older destination inst key element output start incoming offset paths)
       destination inst key element output checkNext canonNext visit entries index pointer seen left right check canon := by
@@ -344,12 +344,12 @@ theorem fixedPaths {destination : RecordDestination} {inst : InstId} {element : 
     {left right : Config (core3 grow) (HostState sig)} {check canon : PayloadPrefix.Cursor (E := core3 grow) (HostState sig)}
     (lift : LiftsFieldPaths profile ready base bindings start incoming offset child paths sink)
     (leading : ComparedSlots profile ready base bindings start incoming seen left right offset)
-    (same : left.store = right.store)
+    (same : PayloadPrefix.storePair left = PayloadPrefix.storePair right)
     (run : LiveFixedThen profile ready base bindings destination inst child element entries index address checkNext canonNext finish
       left right check canon)
     (admitted : sink.admits (fun issue => checkNext (.error issue)))
     (next : ∀ observed lhs rhs cursor peer,
-      ComparedSlots profile ready base bindings start incoming observed lhs rhs offset → lhs.store = rhs.store →
+      ComparedSlots profile ready base bindings start incoming observed lhs rhs offset → PayloadPrefix.storePair lhs = PayloadPrefix.storePair rhs →
       finish lhs rhs cursor peer → visit observed lhs rhs cursor peer) :
     liveFixedPaths profile ready base bindings destination inst paths element entries index address checkNext canonNext visit
       seen left right check canon := by
@@ -504,7 +504,7 @@ theorem listOccurrencePaths {destination : RecordDestination} {inst : InstId} {e
       (fun pointer bytes _ => liveListTail profile ready base bindings destination inst element entries index output child checkNext canonNext finish pointer bytes))
     (admitted : sink.admits (fun issue => checkNext (.error issue)))
     (next : ∀ value observed lhs rhs cursor peer,
-      ComparedOccurrencePaths profile ready base bindings start incoming observed lhs rhs → lhs.store = rhs.store →
+      ComparedOccurrencePaths profile ready base bindings start incoming observed lhs rhs → PayloadPrefix.storePair lhs = PayloadPrefix.storePair rhs →
       finish value lhs rhs cursor peer → visit observed lhs rhs cursor peer) :
     LiveCollectionOccurrenceEntry profile ready base bindings older destination inst (.list element) element entries index output
       checkNext canonNext start incoming left right seen check canon
@@ -512,7 +512,7 @@ theorem listOccurrencePaths {destination : RecordDestination} {inst : InstId} {e
         (fun observed _ _ _ _ => LocalOccurrenceThen profile ready base bindings start incoming observed visit)) sink := by
   apply collectionEntryOccurrences covers admitted leading run
   intro pointer bytes observed lhs rhs cursor peer history body
-  have shared : lhs.store = rhs.store := by
+  have shared : PayloadPrefix.storePair lhs = PayloadPrefix.storePair rhs := by
     obtain ⟨_, _, _, _, _, shared⟩ := history
     exact shared
   refine CallbackPrefix.liveElementsPathsFrom lift history shared body (sink.nested _ admitted index) ?_
@@ -556,7 +556,7 @@ private theorem mapEntryOccurrences {destination : RecordDestination} {inst : In
       child checkNext canonNext finish left right check canon)
     (admitted : sink.admits (fun issue => checkNext (.error issue)))
     (next : ∀ observed lhs rhs cursor peer,
-      ComparedOccurrencePaths profile ready base bindings start incoming observed lhs rhs → lhs.store = rhs.store →
+      ComparedOccurrencePaths profile ready base bindings start incoming observed lhs rhs → PayloadPrefix.storePair lhs = PayloadPrefix.storePair rhs →
       finish lhs rhs cursor peer → visit observed lhs rhs cursor peer) :
     mapEntryOccurrencePaths profile ready base bindings older destination inst key element output start incoming paths
       field value index pointer checkNext canonNext visit seen left right check canon := by
@@ -569,7 +569,7 @@ private theorem mapEntryOccurrences {destination : RecordDestination} {inst : In
   · rename_i notString
     simp only [notString, ↓reduceIte]
     obtain ⟨_, keyQuiet, keyTracks, store, result, lhsLabels, rhsLabels, _, _, same, occurrences, tail⟩ := run
-    have shared : left.store = right.store := by
+    have shared : PayloadPrefix.storePair left = PayloadPrefix.storePair right := by
       obtain ⟨_, _, _, _, _, shared⟩ := leading
       exact shared
     have atKey := CallbackPrefix.appendQuietCanonicalRead leading keyTracks keyQuiet shared
@@ -625,7 +625,7 @@ theorem mapOccurrencePaths {destination : RecordDestination} {inst : InstId} {ke
         destination inst key element entries index output child checkNext canonNext finish pointer bytes))
     (admitted : sink.admits (fun issue => checkNext (.error issue)))
     (next : ∀ value observed lhs rhs cursor peer,
-      ComparedOccurrencePaths profile ready base bindings start incoming observed lhs rhs → lhs.store = rhs.store →
+      ComparedOccurrencePaths profile ready base bindings start incoming observed lhs rhs → PayloadPrefix.storePair lhs = PayloadPrefix.storePair rhs →
       finish value lhs rhs cursor peer → visit observed lhs rhs cursor peer) :
     LiveCollectionOccurrenceEntry profile ready base bindings older destination inst (.map key element)
       (.record (ABI.mapEntryFields key element)) entries index output checkNext canonNext start incoming left right seen check canon
@@ -649,7 +649,7 @@ private theorem mapEntryTransport {destination : RecordDestination} {inst : Inst
       child checkNext canonNext finish left right check canon)
     (admitted : sink.admits (fun issue => checkNext (.error issue)))
     (next : ∀ observed lhs rhs cursor peer,
-      ComparedOccurrenceTransport profile ready base bindings start incoming observed lhs rhs → lhs.store = rhs.store →
+      ComparedOccurrenceTransport profile ready base bindings start incoming observed lhs rhs → PayloadPrefix.storePair lhs = PayloadPrefix.storePair rhs →
       finish lhs rhs cursor peer → visit observed lhs rhs cursor peer) :
     mapEntryTransportPaths profile ready base bindings older destination inst key element output start incoming paths
       field value index pointer checkNext canonNext visit seen left right check canon := by
@@ -738,12 +738,12 @@ private theorem fixedOccurrencePaths {destination : RecordDestination} {inst : I
     {left right : Config (core3 grow) (HostState sig)} {check canon : PayloadPrefix.Cursor (E := core3 grow) (HostState sig)}
     (lift : LiftsFieldOccurrencePaths profile ready base bindings start incoming child paths sink)
     (leading : ComparedOccurrencePaths profile ready base bindings start incoming seen left right)
-    (same : left.store = right.store)
+    (same : PayloadPrefix.storePair left = PayloadPrefix.storePair right)
     (run : LiveFixedThen profile ready base bindings destination inst child element entries index address checkNext canonNext finish
       left right check canon)
     (admitted : sink.admits (fun issue => checkNext (.error issue)))
     (next : ∀ observed lhs rhs cursor peer,
-      ComparedOccurrencePaths profile ready base bindings start incoming observed lhs rhs → lhs.store = rhs.store →
+      ComparedOccurrencePaths profile ready base bindings start incoming observed lhs rhs → PayloadPrefix.storePair lhs = PayloadPrefix.storePair rhs →
       finish lhs rhs cursor peer → visit observed lhs rhs cursor peer) :
     liveFixedPaths profile ready base bindings destination inst paths element entries index address checkNext canonNext visit
       seen left right check canon := by
@@ -874,12 +874,12 @@ private theorem fixedTransport {destination : RecordDestination} {inst : InstId}
     {left right : Config (core3 grow) (HostState sig)} {check canon : PayloadPrefix.Cursor (E := core3 grow) (HostState sig)}
     (lift : LiftsFieldTransportPaths profile ready base bindings start incoming child paths sink)
     (leading : ComparedOccurrenceTransport profile ready base bindings start incoming seen left right)
-    (same : left.store = right.store)
+    (same : PayloadPrefix.storePair left = PayloadPrefix.storePair right)
     (run : LiveFixedThen profile ready base bindings destination inst child element entries index address checkNext canonNext finish
       left right check canon)
     (admitted : sink.admits (fun issue => checkNext (.error issue)))
     (next : ∀ observed lhs rhs cursor peer,
-      ComparedOccurrenceTransport profile ready base bindings start incoming observed lhs rhs → lhs.store = rhs.store →
+      ComparedOccurrenceTransport profile ready base bindings start incoming observed lhs rhs → PayloadPrefix.storePair lhs = PayloadPrefix.storePair rhs →
       finish lhs rhs cursor peer → visit observed lhs rhs cursor peer) :
     liveFixedPaths profile ready base bindings destination inst paths element entries index address checkNext canonNext visit
       seen left right check canon := by
@@ -898,7 +898,7 @@ private theorem sumTransport {destination : RecordDestination} {inst : InstId}
       checkNext canonNext finish left right check canon)
     (admitted : sink.admits (fun issue => checkNext (.error issue)))
     (next : ∀ observed lhs rhs cursor peer,
-      ComparedOccurrenceTransport profile ready base bindings start incoming observed lhs rhs → lhs.store = rhs.store →
+      ComparedOccurrenceTransport profile ready base bindings start incoming observed lhs rhs → PayloadPrefix.storePair lhs = PayloadPrefix.storePair rhs →
       finish lhs rhs cursor peer → visit observed lhs rhs cursor peer) :
     LocalTransportThen profile ready base bindings start incoming seen
       (match selected with
@@ -983,12 +983,12 @@ private theorem aggregateTransport {destination : RecordDestination} {inst : Ins
     {check canon : PayloadPrefix.Cursor (E := core3 grow) (HostState sig)}
     (lift : LiftsFieldTransportPaths profile ready base bindings start incoming child paths sink)
     (leading : ComparedOccurrenceTransport profile ready base bindings start incoming seen left right)
-    (same : left.store = right.store)
+    (same : PayloadPrefix.storePair left = PayloadPrefix.storePair right)
     (run : LiveAggregateThen profile ready base bindings destination inst child items index address checkNext canonNext finish
       left right check canon)
     (admitted : sink.admits (fun issue => checkNext (.error issue)))
     (next : ∀ observed lhs rhs cursor peer,
-      ComparedOccurrenceTransport profile ready base bindings start incoming observed lhs rhs → lhs.store = rhs.store →
+      ComparedOccurrenceTransport profile ready base bindings start incoming observed lhs rhs → PayloadPrefix.storePair lhs = PayloadPrefix.storePair rhs →
       finish lhs rhs cursor peer → visit observed lhs rhs cursor peer) :
     liveAggregatePaths profile ready base bindings destination inst paths items index address checkNext canonNext visit
       seen left right check canon := by

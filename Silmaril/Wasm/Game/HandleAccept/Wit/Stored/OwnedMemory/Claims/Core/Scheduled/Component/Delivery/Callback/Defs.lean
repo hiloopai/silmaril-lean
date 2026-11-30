@@ -161,7 +161,7 @@ structure CallbackCancelImport (wait : CallbackWait grow sig) (reached : Config 
   liveThread : Thread
   liveInst : InstState
   focused : reached.ctl = ⟨some wait.thread, .core core wait.afterCore, wait.segments⟩ :: rest
-  callout : (core3 grow).status reached.store.core core = .callout (.builtin .taskCancel liveTask.inst) []
+  callout : (core3 grow).status reached.core core = .callout (.builtin .taskCancel liveTask.inst) []
   threadRecord : ArenaField.threads.get? reached.store wait.thread = some liveThread
   taskIdentity : liveThread.task = wait.taskId
   taskRecord : reached.store.task? wait.taskId = some liveTask
@@ -187,7 +187,7 @@ def CallbackCancelImport.resumed (entry : CallbackCancelImport wait reached) {su
   let store := resolution.resolvedStore.setTaskState wait.taskId .resolved
   { reached with
     store := store
-    ctl := ⟨some wait.thread, .core ((core3 grow).resume store.core entry.core (.values []))
+    ctl := ⟨some wait.thread, .core ((core3 grow).resume reached.core entry.core (.values []))
       wait.afterCore, wait.segments⟩ :: entry.rest }
 
 /-- A cut of the same running callback with the reached Core store and
@@ -197,7 +197,7 @@ def CallbackWait.coreAt (wait : CallbackWait grow sig) (base : Config (core3 gro
     (core : (core3 grow).Thread (CanonHost (core3 grow)))
     (rest : List (Activation (core3 grow) (HostState sig))) : Config (core3 grow) (HostState sig) :=
   { base with
-    store := { base.store with core := coreStore }
+    core := coreStore
     ctl := ⟨some wait.thread, .core core wait.afterCore, wait.segments⟩ :: rest }
 
 /-- The ready branch enters the same suffix as resumption, without
@@ -264,7 +264,7 @@ inductive ClosedCallbackPrefix (profile : ProfileKind) (ready : HostReady (HostS
       ClosedCallbackPrefix profile ready impl target start (List.replicate count .core ++ labels) last
   | nextWait {start last labels} (wait : CallbackWait grow sig) {rest core values}
       (focused : start.ctl = ⟨some wait.thread, .core core wait.afterCore, wait.segments⟩ :: rest)
-      (returned : (core3 grow).status start.store.core core = .returned (.values values))
+      (returned : (core3 grow).status start.core core = .returned (.values values))
       {kind : CallbackWaitKind} {index : Nat} (decoded : callbackReturn values = .ok (kind.code, index))
       {task : Task (core3 grow)} (live : start.store.task? wait.taskId = some task)
       (noCancel : task.state ≠ .pendingCancel) (selected : (wait.followingWait task kind).selected start index)
@@ -329,7 +329,7 @@ structure CallbackExit (wait : CallbackWait grow sig) (cut : Config (core3 grow)
   instance_ : InstState
   removed : InstState
   focused : cut.ctl = ⟨some wait.thread, .core core wait.afterCore, wait.segments⟩ :: rest
-  returned : (core3 grow).status cut.store.core core = .returned (.values values)
+  returned : (core3 grow).status cut.core core = .returned (.values values)
   decoded : callbackReturn values = .ok (.exit, index)
   taskLive : cut.store.task? wait.taskId = some task
   implicitThread : task.implicitThread = some wait.thread

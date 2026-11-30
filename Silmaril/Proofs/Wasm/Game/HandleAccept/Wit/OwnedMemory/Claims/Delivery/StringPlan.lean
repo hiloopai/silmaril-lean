@@ -134,7 +134,7 @@ theorem walk (context : LiftLowerContext (core3 grow)) (width : AddrType) (outpu
   | ok front =>
     cases front with
     | done final =>
-      let cut := localLeafEnd start start.host store cursor.thread cursor.frames cursor.rest
+      let cut := localLeafEnd start start.host store.1 store.2 cursor.thread cursor.frames cursor.rest
         (fun front : StringFront steps.length => front.remaining context >>= finish) (.ok (.done final))
       have atDescriptor : cut.ctl = cursor.control (PayloadPrefix.stringPlanTail context width output plan final >>= next) := rfl
       obtain ⟨storeAfter, resultAfter, trailing, trailObserved, trailLeft, trailRight, _⟩ :=
@@ -142,7 +142,7 @@ theorem walk (context : LiftLowerContext (core3 grow)) (width : AddrType) (outpu
           (dispatch := Dispatch.coreOnly ready bindings) (reference := Dispatch.linked ready bindings callees)
           context width output plan final cut cut cursor cursor next next rfl atDescriptor atDescriptor
       have endAt : StringPlanEnd profile ready bindings cut next trailing
-          (localLeafEnd cut cut.host storeAfter cursor.thread cursor.frames cursor.rest next resultAfter) := by
+          (localLeafEnd cut cut.host storeAfter.1 storeAfter.2 cursor.thread cursor.frames cursor.rest next resultAfter) := by
         cases resultAfter with
         | ok value => exact .complete cursor value rfl
         | error reason =>
@@ -151,7 +151,7 @@ theorem walk (context : LiftLowerContext (core3 grow)) (width : AddrType) (outpu
       exact prependPair left.steps right.steps ⟨_, _, trailLeft.steps, trailRight.steps, endAt⟩
     | call pointer oldSize alignment size residual shorter =>
       let alloc : ArgumentStringAllocation
-          (localLeafEnd start start.host store cursor.thread cursor.frames cursor.rest
+          (localLeafEnd start start.host store.1 store.2 cursor.thread cursor.frames cursor.rest
             (fun front : StringFront steps.length => front.remaining context >>= finish)
             (.ok (.call pointer oldSize alignment size residual shorter))) :=
         ⟨context, pointer, oldSize, alignment, size, residual, finish, cursor, rfl⟩
@@ -184,26 +184,26 @@ private theorem validateRange (context : LiftLowerContext (core3 grow)) (layout 
       rw [focused]
       simp [validateListRange, notMisaligned, trapIf, checkInBounds, memLen, memAddr, selected, orTrap, bindTrap]
     | some memory =>
-      let body := fun (live : CStore (core3 grow)) =>
-        (orTrap (.internal "dangling memory address") ((core3 grow).memSize? live.core memory)).bind
+      let body := fun (live : CoreEngine.CoreView (core3 grow) (CanonHost (core3 grow))) =>
+        (orTrap (.internal "dangling memory address") (live.memSize? memory)).bind
           fun size => (trapIf (decide (ptr + count * layout.size > size)) .outOfBounds).bind fun _ => next ptr
-      let afterRead := { start with ctl := cursor.control (body start.store) }
-      have readAt : start.ctl = cursor.control (.op .get body) := by
+      let afterRead := { start with ctl := cursor.control (body ((core3 grow).view start.core)) }
+      have readAt : start.ctl = cursor.control (.op .readCore body) := by
         rw [focused]
-        simp [validateListRange, notMisaligned, trapIf, checkInBounds, memLen, memAddr, selected, orTrap, getStore,
+        simp [validateListRange, notMisaligned, trapIf, checkInBounds, memLen, memAddr, selected, orTrap, readCore,
           body, Prog.bind_assoc]
         rfl
-      apply prependPair (middle := afterRead) (.cons (.get readAt) (.refl _)) (.cons (.get readAt) (.refl _))
-      cases sized : (core3 grow).memSize? start.store.core memory with
+      apply prependPair (middle := afterRead) (.cons (.readCore readAt) (.refl _)) (.cons (.readCore readAt) (.refl _))
+      cases sized : (core3 grow).memSize? start.core memory with
       | none =>
         apply argumentTrap (.internal "dangling memory address") afterRead cursor
-        simp [afterRead, body, sized, orTrap, bindTrap]
+        simp [afterRead, body, CoreEngine.view, sized, orTrap, bindTrap]
       | some size =>
         by_cases fits : ptr + count * layout.size ≤ size
         · exact ⟨[], afterRead, .refl _, .refl _, .complete cursor ptr (by
-            simp [afterRead, body, sized, orTrap, trapIf, Nat.not_lt.mpr fits])⟩
+            simp [afterRead, body, CoreEngine.view, sized, orTrap, trapIf, Nat.not_lt.mpr fits])⟩
         · apply argumentTrap .outOfBounds afterRead cursor
-          simp [afterRead, body, sized, orTrap, trapIf, Nat.lt_of_not_ge fits, bindTrap]
+          simp [afterRead, body, CoreEngine.view, sized, orTrap, trapIf, Nat.lt_of_not_ge fits, bindTrap]
   · apply argumentTrap .unalignedPointer start cursor
     rw [focused]
     simp [validateListRange, aligned, trapIf, bindTrap]
@@ -228,7 +228,7 @@ theorem directCallee {start reached : State grow sig} {site : OnStartSite start}
     (fits : (ABI.flattenTypes args.width args.types).length ≤ ABI.maxFlatParams)
     (choose : ArgumentAllocatorSelection grow sig profile ready bindings) :
     StringPlanPair profile ready bindings callees reached (directStringTail args.context args.width values types args.enter) := by
-  let plan := storePlanFor .none args.context.opts.encoding (ptrTypeIn returned.resumed.store args.context) value
+  let plan := storePlanFor .none args.context.opts.encoding (ptrTypeIn ((core3 grow).view returned.resumed.core) args.context) value
   let cursor : Cursor (E := core3 grow) (HostState sig) := ⟨some site.thread, site.segments, site.rest⟩
   let tail := directStringTail args.context args.width values types args.enter
   apply prependPair (args.direct_string_plan (impl := host bindings) schema input fits)
@@ -242,14 +242,14 @@ theorem spilledCallee {start reached state : State grow sig} {site : OnStartSite
     (result : CalleeSpillReturn args state) {memory size value values types}
     (schema : args.types = .prim .string :: types) (input : returned.values = .string value :: values)
     (aligned : result.pointer = ABI.alignTo result.pointer args.layout.alignment)
-    (selected : args.context.opts.memory = some memory) (sized : (core3 grow).memSize? state.store.core memory = some size)
+    (selected : args.context.opts.memory = some memory) (sized : (core3 grow).memSize? state.core memory = some size)
     (fits : result.pointer + args.layout.size ≤ size) (choose : ArgumentAllocatorSelection grow sig profile ready bindings) :
-    let field := ABI.layout (ptrTypeIn state.store args.context) (.prim .string : Stored.TypeOf)
+    let field := ABI.layout (ptrTypeIn ((core3 grow).view state.core) args.context) (.prim .string : Stored.TypeOf)
     let address := ABI.alignTo result.pointer field.alignment
     StringPlanPair profile ready bindings callees state (fun _ : Unit =>
       storeTuple .spec .none args.context values types (address + field.size) >>= fun _ =>
         args.enter [ptrFlat args.width result.pointer]) := by
-  let width := ptrTypeIn state.store args.context
+  let width := ptrTypeIn ((core3 grow).view state.core) args.context
   let field := ABI.layout width (.prim .string : Stored.TypeOf)
   let address := ABI.alignTo result.pointer field.alignment
   let plan := storePlanFor .none args.context.opts.encoding width value
@@ -274,12 +274,12 @@ private theorem argumentStringRead (context : LiftLowerContext (core3 grow)) (wi
     (output : Stored.Lower.Output) (value : Value.StrVal) (next : output.Result → Session grow sig (Ret (core3 grow)))
     (choose : ArgumentAllocatorSelection grow sig profile ready bindings) (start : State grow sig)
     (cursor : Cursor (E := core3 grow) (HostState sig))
-    (focused : start.ctl = cursor.control (.op .get (argumentStringBody context width output value) >>= next)) :
+    (focused : start.ctl = cursor.control (.op .readCore (argumentStringBody context width output value) >>= next)) :
     StringPlanPair profile ready bindings callees start next := by
-  let plan := storePlanFor .none context.opts.encoding (ptrTypeIn start.store context) value
-  let afterRead := { start with ctl := cursor.control (argumentStringBody context width output value start.store >>= next) }
-  have readAt : start.ctl = cursor.control (.op .get fun live => argumentStringBody context width output value live >>= next) := focused
-  apply prependPair (middle := afterRead) (.cons (.get readAt) (.refl _)) (.cons (.get readAt) (.refl _))
+  let plan := storePlanFor .none context.opts.encoding (ptrTypeIn ((core3 grow).view start.core) context) value
+  let afterRead := { start with ctl := cursor.control (argumentStringBody context width output value ((core3 grow).view start.core) >>= next) }
+  have readAt : start.ctl = cursor.control (.op .readCore fun live => argumentStringBody context width output value live >>= next) := focused
+  apply prependPair (middle := afterRead) (.cons (.readCore readAt) (.refl _)) (.cons (.readCore readAt) (.refl _))
   exact walk context width output plan next choose 0 plan.steps afterRead cursor
     (congrArg cursor.control (Prog.bind_assoc (runStoreSteps context 0 plan.steps)
       (PayloadPrefix.stringPlanTail context width output plan) next))
@@ -307,13 +307,13 @@ private theorem descriptor (context : LiftLowerContext (core3 grow)) (ptr count 
   let body := fun live =>
     let size := ptrSizeOf (ptrTypeIn live context)
     writeMem context address (intToLE size ptr) >>= fun _ => tail size
-  let afterWidth := { start with ctl := cursor.control (body start.store) }
-  have readAt : start.ctl = cursor.control (.op .get body) := by
+  let afterWidth := { start with ctl := cursor.control (body ((core3 grow).view start.core)) }
+  have readAt : start.ctl = cursor.control (.op .readCore body) := by
     rw [focused]
     simp only [storeListDescriptor, ptrSize, storeInt, Prog.bind_eq, Prog.bind_assoc, Prog.pure_eq, Prog.pure_bind']
     rfl
-  apply prependPair (middle := afterWidth) (.cons (.get readAt) (.refl _)) (.cons (.get readAt) (.refl _))
-  let size := ptrSizeOf (ptrTypeIn start.store context)
+  apply prependPair (middle := afterWidth) (.cons (.readCore readAt) (.refl _)) (.cons (.readCore readAt) (.refl _))
+  let size := ptrSizeOf (ptrTypeIn ((core3 grow).view start.core) context)
   exact continuePair (argumentWrite context address (intToLE size ptr) (fun _ => tail size) afterWidth cursor rfl)
     (fun last reached _ nextAt => argumentWrite context (address + size) (intToLE size count) next last reached nextAt)
 
@@ -342,10 +342,10 @@ private theorem collection (context : LiftLowerContext (core3 grow)) (width : Ad
   let body := fun live =>
     let liveWidth := ptrTypeIn live context
     allocateListRange context (area liveWidth) values.length >>= tail liveWidth
-  let afterWidth := { start with ctl := cursor.control (body start.store) }
-  have readAt : start.ctl = cursor.control (.op .get body) := focused
-  apply prependPair (middle := afterWidth) (.cons (.get readAt) (.refl _)) (.cons (.get readAt) (.refl _))
-  let liveWidth := ptrTypeIn start.store context
+  let afterWidth := { start with ctl := cursor.control (body ((core3 grow).view start.core)) }
+  have readAt : start.ctl = cursor.control (.op .readCore body) := focused
+  apply prependPair (middle := afterWidth) (.cons (.readCore readAt) (.refl _)) (.cons (.readCore readAt) (.refl _))
+  let liveWidth := ptrTypeIn ((core3 grow).view start.core) context
   apply continuePair (listRange context (area liveWidth) values.length (tail liveWidth) choose afterWidth cursor rfl)
   intro last reached ptr nextAt
   apply continuePair (elements liveWidth ptr last reached (fun _ => publish ptr) nextAt)
@@ -469,13 +469,13 @@ private theorem sumTag (context : LiftLowerContext (core3 grow)) (payloadAlign :
   let body := fun live =>
     let width := ptrTypeIn live context
     writeMem context ptr bytes >>= fun _ => next (width, address width)
-  let afterWidth := { start with ctl := cursor.control (body start.store) }
-  have readAt : start.ctl = cursor.control (.op .get body) := by
+  let afterWidth := { start with ctl := cursor.control (body ((core3 grow).view start.core)) }
+  have readAt : start.ctl = cursor.control (.op .readCore body) := by
     rw [focused]
     simp only [storeVariantHead, storeInt, Prog.bind_eq, Prog.bind_assoc, Prog.pure_eq, Prog.pure_bind']
     rfl
-  apply prependPair (middle := afterWidth) (.cons (.get readAt) (.refl _)) (.cons (.get readAt) (.refl _))
-  let width := ptrTypeIn start.store context
+  apply prependPair (middle := afterWidth) (.cons (.readCore readAt) (.refl _)) (.cons (.readCore readAt) (.refl _))
+  let width := ptrTypeIn ((core3 grow).view start.core) context
   exact mapPair next (fun _ : Unit => (width, address width))
     (argumentWrite context ptr bytes _ afterWidth cursor rfl)
 
@@ -529,6 +529,11 @@ private theorem runArgumentOps {Result : Type} {program : Session grow sig Resul
       cases op with
       | get => exact prependPair (.cons (.get focused) (.refl _)) (.cons (.get focused) (.refl _)) (ih start.store _ rfl)
       | modify _ => exact prependPair (.cons (.modify focused) (.refl _)) (.cons (.modify focused) (.refl _)) (ih () _ rfl)
+      | readCore =>
+        exact prependPair (.cons (.readCore focused) (.refl _)) (.cons (.readCore focused) (.refl _))
+          (ih ((core3 grow).view start.core) _ rfl)
+      | memWrite _ _ _ =>
+        exact prependPair (.cons (.memWrite focused) (.refl _)) (.cons (.memWrite focused) (.refl _)) (ih () _ rfl)
       | trap reason =>
         exact ⟨[.trap reason], _, .cons (.trap focused) (.refl _), .cons (.trap focused) (.refl _), .trap (leading := []) reason⟩
       | currentThread =>
@@ -950,13 +955,13 @@ private theorem spilledSequence (context : LiftLowerContext (core3 grow)) (next 
     let body := fun live =>
       let width := ptrTypeIn live context
       field.lower context width (.memory (address width)) >>= tail width
-    let afterWidth := { start with ctl := cursor.control (body start.store) }
-    have readAt : start.ctl = cursor.control (.op .get body) := by
+    let afterWidth := { start with ctl := cursor.control (body ((core3 grow).view start.core)) }
+    have readAt : start.ctl = cursor.control (.op .readCore body) := by
       rw [focused, List.map_cons, List.map_cons, storeTuple.eq_def]
       simp only [Prog.bind_eq, Prog.bind_assoc]
       rfl
-    apply prependPair (middle := afterWidth) (.cons (.get readAt) (.refl _)) (.cons (.get readAt) (.refl _))
-    let width := ptrTypeIn start.store context
+    apply prependPair (middle := afterWidth) (.cons (.readCore readAt) (.refl _)) (.cons (.readCore readAt) (.refl _))
+    let width := ptrTypeIn ((core3 grow).view start.core) context
     exact continuePair
       (lowerArgument context width (.memory (address width)) (tail width) choose field
         (typed field (List.mem_cons_self ..)) afterWidth cursor rfl)
@@ -987,7 +992,7 @@ theorem spilledArguments {start reached state : State grow sig} {site : OnStartS
     (schema : args.types = fields.map ArgumentField.type) (input : returned.values = fields.map ArgumentField.value)
     (typed : ∀ field ∈ fields, ArgumentField.Valid field)
     (aligned : result.pointer = ABI.alignTo result.pointer args.layout.alignment)
-    (selected : args.context.opts.memory = some memory) (sized : (core3 grow).memSize? state.store.core memory = some size)
+    (selected : args.context.opts.memory = some memory) (sized : (core3 grow).memSize? state.core memory = some size)
     (fits : result.pointer + args.layout.size ≤ size) (choose : ArgumentAllocatorSelection grow sig profile ready bindings) :
     StringPlanPair profile ready bindings callees state (fun _ : Unit => args.enter [ptrFlat args.width result.pointer]) := by
   apply prependPair (Transition.calleePlaced (impl := host bindings) result aligned selected sized fits).steps

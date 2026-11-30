@@ -202,7 +202,7 @@ private theorem resolvedWire :
     (coreConsumer WireHost).frame.module.funcs = [0, 1] ∧ liftAddress? = some 1 := by
   exact ⟨by with_unfolding_all rfl, by with_unfolding_all rfl, by with_unfolding_all rfl⟩
 
-private theorem referenceReadyStore : refReady.store.core = (coreConsumer WireHost).store :=
+private theorem referenceReadyStore : refReady.core = (coreConsumer WireHost).store :=
   by with_unfolding_all rfl
 
 private def refCall := (emb.callTop oracle 100 ⟨0⟩ runExport [] refReady).get (by decide +kernel)
@@ -237,16 +237,16 @@ private theorem coreReturnUnique {Host : Type} {terminal : Execution.Core.Config
     (finished : Finishes selected Det.noHost (invoke (coreConsumer Host).store 1 []) terminal result) :
     terminal = coreTerminal Host ∧ result = .values [.i32 42] := finishes_unique finished executeRun
 
-private theorem referenceReturnStore : refCall.config.store.core = (coreTerminal WireHost).store :=
+private theorem referenceReturnStore : refCall.config.core = (coreTerminal WireHost).store :=
   by with_unfolding_all rfl
 
 private theorem linkedReferenceWitness :
     Instantiates oracle.prof emb.hr emb.dispatch (Reference.initConfig ()) linkedClosed.2.val.erase []
       refReady refInstantiation.2.1 refInstantiation.2.2 ∧
     refInstantiation.2.2.lookup "run" = some runExport ∧
-    refReady.store.core = (ready (coreConsumer WireHost)).store ∧
+    refReady.core = (ready (coreConsumer WireHost)).store ∧
     Calls oracle.prof emb.hr emb.dispatch refReady ⟨0⟩ runExport [] refCall.config (.resolved (some [.u32 42])) ∧
-    refCall.config.store.core = (coreTerminal WireHost).store :=
+    refCall.config.core = (coreTerminal WireHost).store :=
   ⟨emb.instantiateRun_sound oracle instantiateReference, lookupReference, referenceReadyStore,
     emb.callTop_sound oracle callReference result_is_42, referenceReturnStore⟩
 
@@ -258,8 +258,8 @@ private def scalarStore? (store : Store WireHost) : Option (Store Nat) := do
     | .host _ => none
   return { store with funcs }
 
-private theorem gameStores : scalarStore? refReady.store.core = some gameInstance.store ∧
-    scalarStore? refCall.config.store.core = some (coreTerminal Nat).store :=
+private theorem gameStores : scalarStore? refReady.core = some gameInstance.store ∧
+    scalarStore? refCall.config.core = some (coreTerminal Nat).store :=
   ⟨by rw [referenceReadyStore]; with_unfolding_all rfl,
     by rw [referenceReturnStore]; with_unfolding_all rfl⟩
 
@@ -348,7 +348,7 @@ private theorem linkedForward :
     ∃ final, Calls oracle.prof (refHost selected).hr (D selected)
       (wire.ready (coreConsumer (ProfileHost selected)).store 1) ⟨7⟩ ⟨0⟩ [] final
       (.resolved (some [.u32 42])) ∧
-      (coreTerminal Nat).store = Store.mapH (fun _ => 0) final.store.core := by
+      (coreTerminal Nat).store = Store.mapH (fun _ => 0) final.core := by
   have init := relationalInstantiation selected oracle.prof
   rw [wireErasure] at init
   exact (wire.terminalObservationIff (preparations selected) (boundary selected) rfl init (by rfl)).2
@@ -358,7 +358,7 @@ private theorem linkedReadback {final : Component.Machine.Config (core3P selecte
     (ran : Calls oracle.prof (refHost selected).hr (D selected)
       (wire.ready (coreConsumer (ProfileHost selected)).store 1) ⟨0⟩ ⟨0⟩ [] final out) :
     out = .resolved (some [.u32 42]) ∧
-    Store.mapH (fun _ => 0) final.store.core = (coreTerminal Nat).store := by
+    Store.mapH (fun _ => 0) final.core = (coreTerminal Nat).store := by
   have entry := relationalInstantiation selected oracle.prof
   rw [wireErasure] at entry
   obtain ⟨core, result, ans, finished, _, reports, storeEq, _⟩ := wire.terminalReadbackOfInstantiation

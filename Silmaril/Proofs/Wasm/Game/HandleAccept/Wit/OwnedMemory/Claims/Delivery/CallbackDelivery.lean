@@ -24,7 +24,7 @@ theorem callbackCoreOnlyCut (wait : CallbackWait grow sig)
     {core : (core3 grow).Thread (CanonHost (core3 grow))} {count : Nat}
     (focused : start.ctl = ⟨some wait.thread, .core core wait.afterCore, wait.segments⟩ :: rest)
     (run : Steps profile ready (specDispatch ready impl) start (List.replicate count .core) reached) :
-    ∃ next, reached = wait.coreAt start reached.store.core next rest := by
+    ∃ next, reached = wait.coreAt start reached.core next rest := by
   induction count generalizing start reached core with
   | zero =>
     simp only [List.replicate_zero] at run
@@ -46,7 +46,7 @@ theorem callbackCoreOnlyCut (wait : CallbackWait grow sig)
 private theorem exitSubtasks (wait : CallbackWait grow sig) (cut : Config (core3 grow) (HostState sig))
     (liveTask : Task (core3 grow)) (slot : Nat) :
     (wait.exitComplete cut liveTask slot rest).store.subtasks = cut.store.subtasks := by
-  have frame := (cut.store.unregisterThreadSt_frame wait.taskId wait.thread slot).2.2.2.1
+  have frame := (cut.store.unregisterThreadSt_frame wait.taskId wait.thread slot).2.2.1
   unfold CallbackWait.exitComplete
   split <;> exact frame
 
@@ -89,7 +89,7 @@ theorem callbackCancelDeliversStarted {wait : CallbackWait grow sig}
     (run : Steps profile ready (specDispatch ready impl) (entry.resumed resolution) (List.replicate count .core) cut)
     {core : (core3 grow).Thread (CanonHost (core3 grow))} {values : List FlatValue} {exitIndex : Nat}
     (focused : cut.ctl = ⟨some wait.thread, .core core wait.afterCore, wait.segments⟩ :: entry.rest)
-    (returned : (core3 grow).status cut.store.core core = .returned (.values values))
+    (returned : (core3 grow).status cut.core core = .returned (.values values))
     (decoded : callbackReturn values = .ok (.exit, exitIndex)) :
     ∃ exited,
       Steps profile ready (specDispatch ready impl) reached

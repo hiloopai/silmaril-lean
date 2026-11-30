@@ -110,8 +110,8 @@ structure PreInv (sc : Scope E) (m : Machine.Config E σ) (nf ncf : Nat) (mods :
 store changed, by host allocations, and the frame satisfies the invariant. -/
 def PreOut (m : Machine.Config E σ) (mods : List E.Module) (sc' : Scope E)
     (m' : Machine.Config E σ) : Prop :=
-  ∃ c' nf' ncf', m' = { m with store := { m.store with core := c' } } ∧
-    HostAllocs E m.store.core c' ∧ PreInv sc' m' nf' ncf' mods
+  ∃ c' nf' ncf', m' = { m with core := c' } ∧
+    HostAllocs E m.core c' ∧ PreInv sc' m' nf' ncf' mods
 
 /-! ## One definition -/
 
@@ -172,10 +172,9 @@ theorem TRuns.getObjG {Id α : Type} (F : ArenaField E Id α) (i : Id) {x : α}
 
 theorem TRuns.allocCoreHostG (h : CanonHost E) (m : Machine.Config E σ) :
     TRuns (Instantiate.allocCoreHost h : Canon.P E σ _) m
-      (E.allocHost m.store.core (h.coreType (addrTypesOf m.store)) h).2
-      { m with store := allocHostSt (h.coreType (addrTypesOf m.store)) h m.store } :=
-  (TRuns.getStore m).bind ((TRuns.modifyStore
-    (f := allocHostSt (h.coreType (addrTypesOf m.store)) h) (fun _ => rfl) m).bind
+      (E.allocHost m.core (h.coreType (addrTypesOf (E.view m.core))) h).2
+      { m with core := (E.allocHost m.core (h.coreType (addrTypesOf (E.view m.core))) h).1 } :=
+  (TRuns.readCore m).bind ((TRuns.allocHostOp (h.coreType (addrTypesOf (E.view m.core))) h m).bind
     (TRuns.pure _ _))
 
 theorem externAt_func {f : Frame E} {i : Nat} (h : i < f.coreFuncs.length) :
@@ -209,13 +208,13 @@ variable [∀ a b, Decidable (E.ExternSub a b)] {R : Recurse E σ} {inst : InstI
 the invariant with `nf` component and `ncf` core functions and the core modules `mods`. -/
 def PreStep (m : Machine.Config E σ) (nf ncf : Nat) (mods : List E.Module) (sc' : Scope E)
     (m' : Machine.Config E σ) : Prop :=
-  ∃ c', m' = { m with store := { m.store with core := c' } } ∧ HostAllocs E m.store.core c' ∧
+  ∃ c', m' = { m with core := c' } ∧ HostAllocs E m.core c' ∧
     PreInv sc' m' nf ncf mods
 
 omit [∀ a b, Decidable (E.ExternSub a b)] in
 theorem preStep_refl {sc : Scope E} {m : Machine.Config E σ} {nf ncf : Nat}
     {mods : List E.Module} (h : PreInv sc m nf ncf mods) : PreStep m nf ncf mods sc m :=
-  ⟨m.store.core, rfl, .refl _, h⟩
+  ⟨m.core, rfl, .refl _, h⟩
 
 theorem step_coreModule {sc : Scope E} {m : Machine.Config E σ} {nf ncf : Nat}
     {mods : List E.Module} (h : PreInv sc m nf ncf mods) (mo : E.Module) :
@@ -295,7 +294,7 @@ theorem step_exports {sc : Scope E} {m : Machine.Config E σ} {nf ncf : Nat}
 
 omit [∀ a b, Decidable (E.ExternSub a b)] in
 theorem argsOk_core {m : Machine.Config E σ} (h : ArgsOk args m) (c : E.Store (CanonHost E)) :
-    ArgsOk args { m with store := { m.store with core := c } } := h
+    ArgsOk args { m with core := c } := h
 
 /-- **The definitions before the first core instantiation** trap with a specification trap, or
 run silently, only allocating host functions in the core store. -/
@@ -305,7 +304,7 @@ theorem prefix_run : ∀ (pre : List (Syntax.Definition E.Module)) (nf ncf : Nat
     TOrT dispatch (pre.foldlM (instantiateDef R inst outer args) sc) m
       (PreOut m (mods ++ coreMods pre))
   | [], nf, ncf, sc, m, mods, _, _, h =>
-    TOrT.runs (TRuns.pure _ m) ⟨m.store.core, nf, ncf, rfl, .refl _, by simpa [coreMods] using h⟩
+    TOrT.runs (TRuns.pure _ m) ⟨m.core, nf, ncf, rfl, .refl _, by simpa [coreMods] using h⟩
   | d :: ds, nf, ncf, sc, m, mods, ha, hp, h => by
     rw [List.foldlM_cons]
     have cont : ∀ nf' ncf' mods', preOk nf' ncf' ds = true → mods' ++ coreMods ds = mods ++ coreMods (d :: ds) →

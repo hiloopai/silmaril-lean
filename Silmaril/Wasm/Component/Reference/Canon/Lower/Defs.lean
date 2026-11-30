@@ -137,6 +137,7 @@ instance and subtask scope come from the lifting context. These constructors
 classify the individual effects, including before a later trap. -/
 inductive ValueLiftOp (cx : LiftLowerContext E) : Op E σ → Prop where
   | read : ValueLiftOp cx .get
+  | readCore : ValueLiftOp cx .readCore
   | trap (reason : TrapReason) : ValueLiftOp cx (.trap reason)
   | removeHandle (slot : Nat) : ValueLiftOp cx (.modify
       (ArenaField.insts.modify · cx.inst (InstState.removeHandle slot)))
@@ -147,7 +148,7 @@ inductive ValueLiftOp (cx : LiftLowerContext E) : Op E σ → Prop where
 /-- Argument lifting may update the store and advance the cursor, but does
 not alter a caller's ABI data or install/remove a caller. -/
 def argumentLiftOp : Op E σ → Prop
-  | .get | .trap _ => True
+  | .get | .readCore | .trap _ => True
   | .modify update => ∀ store caller, callerShape (update store) caller = callerShape store caller
   | _ => False
 

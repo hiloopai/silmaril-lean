@@ -36,11 +36,10 @@ def load (contract : Contract sig) (memory : Option Nat) (state : World grow sig
   | .ok (args, children) =>
     let cx : LiftLowerContext (core3 grow) :=
       { opts := { memory, encoding := contract.mode.encoding }, inst := contract.inst }
-    let live := { state.reference with core := { mems := call.store.mems } }
     let (after, result) := runLocal
-      (OwnedMemory.buildNode sig Component.Limits.spec Quirks.none cx args.tag (.memory args.payload) children) live
-    ({ after with core := state.reference.core },
-      (result.mapError .localEffect).bind fun lifted => lifted.mapError (Issue.claims ∘ Claims.Issue.lift))
+      (OwnedMemory.buildNode sig Component.Limits.spec Quirks.none cx args.tag (.memory args.payload) children)
+      state.reference { mems := call.store.mems }
+    (after, (result.mapError .localEffect).bind fun lifted => lifted.mapError (Issue.claims ∘ Claims.Issue.lift))
 
 /-- A fixed tag selects the flat WIT schema. Child handles and indirect list/string
 contents are still read from the linked memory. This import does not suspend the caller. -/
@@ -55,10 +54,11 @@ structure FlatSource (sig : Signature) where
 def checkFlatSchema (payload : Stored.TypeOf) : Except Issue Unit :=
   (OwnedMemory.checkSchema payload).mapError (.claims ∘ .lift ∘ .schema)
 
-def FlatSource.preflight (source : FlatSource sig) (state : World grow sig) (args : List FlatValue) :
+def FlatSource.preflight (source : FlatSource sig) (state : World grow sig)
+    (core : Store (CanonHost (core3 grow))) (args : List FlatValue) :
     Except Issue (List FlatValue × List (Tree sig)) := do
   checkFlatSchema (sig.payload source.tag)
-  let call : UCall Nat := ⟨0, { mems := state.reference.core.mems }, []⟩
+  let call : UCall Nat := ⟨0, { mems := core.mems }, []⟩
   let observed ← (checkedCallout source.name source.memory call source.width).mapError (.boundary ∘ .boundary)
   let pointer :: count :: payload := args | throw (.boundary (.boundary .badArguments))
   let word := ABI.pointerType source.width
@@ -72,15 +72,17 @@ def FlatSource.preflight (source : FlatSource sig) (state : World grow sig) (arg
     (flatNat count)).mapError .boundary
   return (payload, children)
 
-def FlatSource.load (source : FlatSource sig) (state : World grow sig) (args : List FlatValue) :
+def FlatSource.load (source : FlatSource sig) (state : World grow sig)
+    (core : Store (CanonHost (core3 grow))) (args : List FlatValue) :
     CStore (core3 grow) × Except Issue (Tree sig) :=
-  match source.preflight state args with
+  match source.preflight state core args with
   | .error issue => (state.reference, .error issue)
   | .ok (payload, children) =>
     let cx : LiftLowerContext (core3 grow) :=
       { opts := { memory := some source.memory, encoding := source.encoding }, inst := source.inst }
     let (after, result) := runLocal
-      (OwnedMemory.buildNode sig Component.Limits.spec Quirks.none cx source.tag (.flat payload) children) state.reference
+      (OwnedMemory.buildNode sig Component.Limits.spec Quirks.none cx source.tag (.flat payload) children)
+      state.reference core
     (after, (result.mapError .localEffect).bind fun lifted => lifted.mapError (Issue.claims ∘ Claims.Issue.lift))
 
 /-- Receipt-aware atomic `accept-node`. A load trap preserves canonical table effects,

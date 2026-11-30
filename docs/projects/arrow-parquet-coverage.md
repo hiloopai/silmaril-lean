@@ -90,12 +90,12 @@ from the pending connections.
    representable inputs, then connect one existing ordered Arrow or Parquet
    profile. Use CPython with the same dialect and test empty tables, embedded
    delimiters/newlines, null-token collisions and malformed records.
-4. **Next — basic Arrow operations.** Give nullable Int32/Utf8 a bounded
-   mask filter and contiguous row slice with explicit null-mask semantics.
-   Prove stable Scan row agreement and recomputed bitmap/offset spans. Compare
-   actual native output with PyArrow before generalizing to take, concat or
-   additional layouts. Keep exact batch observations separate from row
-   equivalence after rebatching.
+4. **Partial — basic Arrow operations.** The bounded nullable Int32/Utf8
+   row filter keeps only true rows, proves stable Scan agreement and preserves
+   each batch ordinal. The IPC adapter rebuilds flat buffers with the checked
+   stream writer, with actual output compared against PyArrow.
+   [Row filter laws and fixtures](arrow-row-filter.md)
+   A contiguous row slice, take, concat and additional layouts remain open.
 5. **Next — Parquet timestamp and encoding coverage.** Extend one
    positive profile at a time. A first candidate is required modern INT64
    TIMESTAMP PLAIN with LZ4_RAW through original group reads and IPC, with its

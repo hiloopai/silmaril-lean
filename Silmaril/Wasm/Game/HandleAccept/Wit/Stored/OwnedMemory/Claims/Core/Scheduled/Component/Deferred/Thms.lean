@@ -37,12 +37,13 @@ theorem stage_table_full_steps {prof : ProfileKind} {ready : HostReady (HostStat
     (onTask : config.store.task? threadInfo.task = some task) (current : task.inst = callee.inst)
     (live : config.store.inst? callee.inst = some instance_)
     (async : callee.async_ = true)
-    (checked : callee.check config.store subtask cx args pos ft (limits, results) = .ok ())
+    (checked : callee.check config.store ((core3 grow).view config.core) subtask cx args pos ft
+      (limits, results) = .ok ())
     (schema : OwnedMemory.checkSchema (sig.payload callee.tag) = .ok ())
     (full : instance_.addHandle? (.waitable (.subtask subtask)) = none)
     (pending : config.ctl = ⟨some thread,
       .prog (stage callee caller ticket subtask cx args pos ft limits results), segments⟩ :: rest) :
-    Steps prof ready dispatch config [.tau, .tau, .tau, .tau, .tau, .tau]
+    Steps prof ready dispatch config [.tau, .tau, .tau, .tau, .tau, .tau, .tau]
       { config with
         host := config.host.record (.refused ticket .subtaskTableFull)
         ctl := ⟨some thread, .prog (.pure (.cancel .none)), segments⟩ :: rest } :=

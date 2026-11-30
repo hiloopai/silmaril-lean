@@ -77,7 +77,7 @@ structure UnchangedAt (bindings : List (Binding sig)) (state : Config (core3 gro
   direct : ∀ {thread call next frames rest}, state.ctl = ⟨thread, .prog (.op (.call call) next), frames⟩ :: rest →
     Unchanged bindings call
   core : ∀ {thread core next frames rest callee args}, state.ctl = ⟨thread, .core core next, frames⟩ :: rest →
-    (core3 grow).status state.store.core core = .callout callee args → Unchanged bindings (.hostCallout callee args)
+    (core3 grow).status state.core core = .callout callee args → Unchanged bindings (.hostCallout callee args)
 
 def UnchangedThrough (bindings : List (Binding sig)) (profile : ProfileKind) (ready : HostReady (HostState sig))
     (base : HostImpl (core3 grow) (HostState sig))
@@ -100,7 +100,7 @@ inductive GiveInstall (bindings : List (Binding sig))
         { state with ctl := ⟨thread, .prog (dispatch call), .prog next :: frames⟩ :: rest }
   | core {state thread core next frames rest callee args}
       (focused : state.ctl = ⟨thread, .core core next, frames⟩ :: rest)
-      (calling : (core3 grow).status state.store.core core = .callout callee args)
+      (calling : (core3 grow).status state.core core = .callout callee args)
       (give : ¬ Unchanged bindings (.hostCallout callee args)) :
       GiveInstall bindings dispatch state .tau
         { state with ctl := ⟨thread, .prog (dispatch (.hostCallout callee args)), .core core next :: frames⟩ :: rest }
@@ -120,7 +120,7 @@ structure CoreGiveRequest (bindings : List (Binding sig)) (state : Config (core3
   frames : List (Seg (core3 grow) (HostState sig))
   rest : List (Activation (core3 grow) (HostState sig))
   focused : state.ctl = ⟨thread, .core core next, frames⟩ :: rest
-  calling : (core3 grow).status state.store.core core = .callout (.embedder name kind) args
+  calling : (core3 grow).status state.core core = .callout (.embedder name kind) args
   linked : resolveBinding bindings name kind = .ok ⟨name, inst,
     schema.elim (.givePayload destination) (.giveFlat destination)⟩
 
@@ -166,7 +166,7 @@ structure GiveSelector.Admitted {bindings : List (Binding sig)} (request : GiveS
   caller : Plain.callerInstance start.store thread = .ok (some request.inst)
   mayLeave : (start.store.inst? request.inst).any (·.mayLeave) = true
   unconfined : threadMayLeave start.store thread = true
-  destination : request.destination.check start.store = .ok ()
+  destination : request.destination.check ((core3 grow).view start.core) = .ok ()
   selectedRoute : ∃ (route : GiveEffectRoute) (handle : BitVec IntType.i32.width),
     request.args = route.args handle ∧ route.output = SelectionValue.output request.schema selected ∧
     route.admits request.destination (SelectionValue.tree request.schema selected) ∧
@@ -289,10 +289,11 @@ def GiveSelector.placementContinuation {bindings : List (Binding sig)} (request 
 
 /-- The placement check for the selected route and nominal root. -/
 def GiveSelector.selectedPlacement {bindings : List (Binding sig)} (request : GiveSelector bindings)
-    (selected : SelectionValue sig request.schema) (store : CStore (core3 grow)) : Except TrapReason Unit :=
+    (selected : SelectionValue sig request.schema)
+    (core : (core3 grow).Store (CanonHost (core3 grow))) : Except TrapReason Unit :=
   match SelectionValue.tree request.schema selected with
   | .atom impossible => impossible.elim
-  | .tag payload _ _ => PayloadPrefix.rootPlacement request.destination store (sig.payload payload.1)
+  | .tag payload _ _ => PayloadPrefix.rootPlacement request.destination core (sig.payload payload.1)
       (SelectionValue.output request.schema selected)
 
 /-- The compiled field visitor, with the original public completion still
@@ -338,7 +339,8 @@ def CoreGiveRequest.admissionReply {bindings : List (Binding sig)} {state : Conf
 /-- The one journal read actually demanded by the guarded selector. Wrong
 callers, invalid argument words and invalid destinations do not consult it.
 The flat schema check itself comes after this read. -/
-def giveLookupDemand (store : CStore (core3 grow)) (thread : Option ThreadId) (inst : InstId)
+def giveLookupDemand (store : CStore (core3 grow)) (view : CoreEngine.CoreView (core3 grow) (CanonHost (core3 grow)))
+    (thread : Option ThreadId) (inst : InstId)
     (destination : RecordDestination) (schema : Option Stored.TypeOf) (args : List FlatValue) : Option (BitVec IntType.i32.width) :=
   match Plain.callerInstance store thread with
   | .error _ => none
@@ -347,18 +349,19 @@ def giveLookupDemand (store : CStore (core3 grow)) (thread : Option ThreadId) (i
     else match schema, args with
     | none, [.int .i32 handle, pointer] =>
       if Stored.flatType pointer != ABI.pointerType destination.width then none
-      else if let .error _ := destination.check store then none else some handle
+      else if let .error _ := destination.check view then none else some handle
     | some _, [.int .i32 handle] =>
-      if let .error _ := destination.check store then none else some handle
+      if let .error _ := destination.check view then none else some handle
     | _, _ => none
 
 def GiveSelector.lookupDemand {bindings : List (Binding sig)} (request : GiveSelector bindings)
-    (store : CStore (core3 grow)) (thread : Option ThreadId) : Option (BitVec IntType.i32.width) :=
-  giveLookupDemand store thread request.inst request.destination request.schema request.args
+    (store : CStore (core3 grow)) (view : CoreEngine.CoreView (core3 grow) (CanonHost (core3 grow)))
+    (thread : Option ThreadId) : Option (BitVec IntType.i32.width) :=
+  giveLookupDemand store view thread request.inst request.destination request.schema request.args
 
 def CoreGiveRequest.lookupDemand {bindings : List (Binding sig)} {state : Config (core3 grow) (HostState sig)}
     (request : CoreGiveRequest bindings state) : Option (BitVec IntType.i32.width) :=
-  giveLookupDemand state.store request.thread request.inst request.destination request.schema request.args
+  giveLookupDemand state.store ((core3 grow).view state.core) request.thread request.inst request.destination request.schema request.args
 
 /-- A direct program call has a program return frame, not the parked Core
 caller of the two public give routes. Its actual focus is kept separate. -/
@@ -378,7 +381,7 @@ structure CoreGiveRequest.Selected {bindings : List (Binding sig)} {state : Conf
     .ok ⟨request.name, request.inst, route.action request.destination⟩
   caller : Plain.callerInstance state.store request.thread = .ok (some request.inst)
   mayLeave : (state.store.inst? request.inst).any (·.mayLeave) = true
-  destination : request.destination.check state.store = .ok ()
+  destination : request.destination.check ((core3 grow).view state.core) = .ok ()
   selected : Stored.Endpoints.Core.childFromHistory state.host.writer.accepted handle = some tree
   admitted : route.admits request.destination tree
 
@@ -417,7 +420,7 @@ def CoreGiveRequest.Selected.compilerRefused {bindings : List (Binding sig)} {st
     (issue : RecordLower.Issue) : Config (core3 grow) (HostState sig) :=
   let reply := route.reply request.destination state.host.nextTicket (.error issue)
   { state with host := (state.host.enter request.name request.kind (route.args selection.handle)).record reply.1
-               ctl := ⟨request.thread, .core ((core3 grow).resume state.store.core request.core (.values reply.2))
+               ctl := ⟨request.thread, .core ((core3 grow).resume state.core request.core (.values reply.2))
                  request.next, request.frames⟩ :: request.rest }
 
 /-- Replay up to the first reached give installation, divergent host read, or

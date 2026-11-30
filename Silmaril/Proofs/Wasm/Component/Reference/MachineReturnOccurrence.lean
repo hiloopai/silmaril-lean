@@ -492,6 +492,7 @@ theorem step_edit {before after : Config E Host} {label : Label E Host}
     cases obs <;> simp [transitionEdit, observe, Config.resolve, segmentStorage, Edit.apply, focused]
   | coreReturned focused done => simp [transitionEdit, done, segmentStorage, Edit.apply, focused]
   | callCore focused | coreInternal focused _ _ | get focused | modify focused
+  | readCore focused | memWrite focused | allocHost focused | prepare focused
   | choose _ focused _ | currentThread focused | hostGet focused | hostSet focused =>
     simp [transitionEdit, segmentStorage, Edit.apply, focused]
 
@@ -561,6 +562,7 @@ theorem step_pop {before after : Config E Host} {label : Label E Host} {place : 
   | coreReturned focused done => simp [transitionEdit, focused, done, Edit.pops] at pops
   | coreCallout focused called => simp [transitionEdit, focused, called, Edit.pops] at pops
   | threadExit focused | hostDone focused | call focused | callCore focused | get focused | modify focused
+  | readCore focused | memWrite focused | allocHost focused | prepare focused
   | newThread focused _ | block focused | blockSwitch focused _ | resumeThread focused _
   | currentThread focused | hostGet focused | hostSet focused => simp [transitionEdit, focused, Edit.pops] at pops
   | choose _ _ _ | coreInternal _ _ _ | emit _ | trap _ | coreTrap _ _ | fault _

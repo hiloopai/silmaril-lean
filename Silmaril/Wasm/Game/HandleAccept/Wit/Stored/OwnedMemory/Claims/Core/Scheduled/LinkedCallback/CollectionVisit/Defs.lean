@@ -23,12 +23,12 @@ not from a prediction made before invoking it. -/
 structure Admitted (older : ReturnFrame.Substitutions (core3 grow) (HostState sig))
     (destination : RecordDestination) (area : Layout) (entries : List Field) (pointer bytes : Nat)
     (initial checked canonical : State grow sig) (check canon : Cursor (E := core3 grow) (HostState sig)) : Prop where
-  width : (core3 grow).memAddrType? checked.store.core destination.memory = some destination.width
-  sized : (core3 grow).memSize? checked.store.core destination.memory = some bytes
+  width : (core3 grow).memAddrType? checked.core destination.memory = some destination.width
+  sized : (core3 grow).memSize? checked.core destination.memory = some bytes
   aligned : pointer = alignTo pointer area.alignment
   bounds : pointer + entries.length * area.size ≤ bytes
   frame : ChildFrameOver older checked canonical check canon
-  growth : Core3.Grows initial.store.core checked.store.core
+  growth : Core3.Grows initial.core checked.core
   prepared : Record.prepare checked.store checked.host.writer (Field.listObjects entries) = .ok ()
 
 abbrev Next (grow : SingleThreaded.GrowOracle) (sig : Signature) :=
@@ -36,10 +36,10 @@ abbrev Next (grow : SingleThreaded.GrowOracle) (sig : Signature) :=
     Cursor (E := core3 grow) (HostState sig) → Prop
 
 def reachesNext {Result : Type} (profile : ProfileKind) (ready : HostReady (HostState sig)) (bindings : List (Binding sig))
-    (origin : CStore (core3 grow)) (checkNext : Except RecordLower.Issue Result → Session grow sig (Ret (core3 grow)))
+    (origin : (core3 grow).Store (CanonHost (core3 grow))) (checkNext : Except RecordLower.Issue Result → Session grow sig (Ret (core3 grow)))
     (canonNext : Result → Session grow sig (Ret (core3 grow))) : Next grow sig :=
   fun _ left right check canon => ReachesKeeping profile ready (specDispatch ready (host bindings))
-    (fun store => Core3.Grows origin.core store.core) left right check canon checkNext canonNext
+    (fun store => Core3.Grows origin store.2) left right check canon checkNext canonNext
 
 /-- Consume the marked allocator's range cut. The canonical side stops
 at its real entry tail on a typed refusal. Neither that stop nor a range
@@ -87,7 +87,7 @@ inductive Outcome (profile : ProfileKind) (ready : HostReady (HostState sig)) (b
       Outcome profile ready bindings older destination inst type area entries index pointer output left right last check checkNext canonNext seen next
   | rangeTrap {reference : State grow sig} {reason : TrapReason}
       {checkLabels canonLabels : List (Label (core3 grow) (HostState sig))}
-      (same : last.store = reference.store)
+      (same : storePair last = storePair reference)
       (checked : Steps profile ready (specDispatch ready (host bindings)) left checkLabels (StepDefs.trapCfg last))
       (canonical : Steps profile ready (specDispatch ready (host bindings)) right canonLabels (StepDefs.trapCfg reference))
       (classified : ReplayTrace profile ready bindings left checkLabels (StepDefs.trapCfg last)

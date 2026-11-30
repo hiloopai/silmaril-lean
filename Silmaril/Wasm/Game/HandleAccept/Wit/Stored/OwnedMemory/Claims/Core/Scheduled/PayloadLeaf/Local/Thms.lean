@@ -43,7 +43,8 @@ theorem RecordDestination.compare_handle_leaf_between {grow : SingleThreaded.Gro
     {profile : ProfileKind} {ready : HostReady (HostState sig)}
     {dispatch reference : Call (core3 grow) → Session grow sig (Ret (core3 grow))}
     {checked canonical : Config (core3 grow) (HostState sig)}
-    (sameStore : checked.store = canonical.store) (destination : RecordDestination) (inst : InstId)
+    (sameStore : checked.store = canonical.store) (sameCore : checked.core = canonical.core)
+    (destination : RecordDestination) (inst : InstId)
     (item : Field) (handle : CanonicalHandle item) (index : Nat) (output : Stored.Lower.Output)
     (checkNext : Except Endpoints.RecordLower.Issue output.Result → Session grow sig (Ret (core3 grow)))
     (canonNext : output.Result → Session grow sig (Ret (core3 grow))) {thread checkFrames checkRest canonFrames canonRest}
@@ -56,32 +57,32 @@ theorem RecordDestination.compare_handle_leaf_between {grow : SingleThreaded.Gro
         { checked with ctl := ⟨thread, .prog (checkNext (.error issue)), checkFrames⟩ :: checkRest } none
     | .ok plan =>
       let host := plan.elim checked.host (fun spend => { checked.host with writer := spend.apply checked.host.writer })
-      ∃ reached outcome leading checkLabels canonLabels,
-        Core3.Grows canonical.store.core reached.core ∧
+      ∃ reached reachedCore outcome leading checkLabels canonLabels,
+        Core3.Grows canonical.core reachedCore ∧
         (∀ label ∈ leading, label = .tau) ∧ LocalLeafLabels outcome checkLabels ∧ LocalLeafLabels outcome canonLabels ∧
         Steps profile ready dispatch checked (leading ++ checkLabels)
-          (localLeafEnd checked host reached thread checkFrames checkRest (fun result => checkNext (.ok result)) outcome) ∧
+          (localLeafEnd checked host reached reachedCore thread checkFrames checkRest (fun result => checkNext (.ok result)) outcome) ∧
         Steps profile ready reference canonical canonLabels
-          (localLeafEnd canonical canonical.host reached thread canonFrames canonRest canonNext outcome) ∧
+          (localLeafEnd canonical canonical.host reached reachedCore thread canonFrames canonRest canonNext outcome) ∧
         (∀ mark, Trail profile ready dispatch checked mark (leading ++ checkLabels)
-          (localLeafEnd checked host reached thread checkFrames checkRest (fun result => checkNext (.ok result)) outcome)
+          (localLeafEnd checked host reached reachedCore thread checkFrames checkRest (fun result => checkNext (.ok result)) outcome)
           (localOccurrenceEnd outcome mark) ∧
           Trail profile ready reference canonical mark canonLabels
-            (localLeafEnd canonical canonical.host reached thread canonFrames canonRest canonNext outcome)
+            (localLeafEnd canonical canonical.host reached reachedCore thread canonFrames canonRest canonNext outcome)
             (localOccurrenceEnd outcome mark)) ∧
         (∀ value, outcome = .ok value →
           RetainsActiveSlots profile ready dispatch checked (leading ++ checkLabels)
-            (localLeafEnd checked host reached thread checkFrames checkRest (fun result => checkNext (.ok result)) (.ok value)) ∧
+            (localLeafEnd checked host reached reachedCore thread checkFrames checkRest (fun result => checkNext (.ok result)) (.ok value)) ∧
           RetainsActiveSlots profile ready reference canonical canonLabels
-            (localLeafEnd canonical canonical.host reached thread canonFrames canonRest canonNext (.ok value))) ∧
+            (localLeafEnd canonical canonical.host reached reachedCore thread canonFrames canonRest canonNext (.ok value))) ∧
         GuardedLeafSteps profile ready dispatch reference checked canonical leading checkLabels canonLabels
-          (localLeafEnd checked host reached thread checkFrames checkRest (fun result => checkNext (.ok result)) outcome)
-          (localLeafEnd canonical canonical.host reached thread canonFrames canonRest canonNext outcome) plan ∧
+          (localLeafEnd checked host reached reachedCore thread checkFrames checkRest (fun result => checkNext (.ok result)) outcome)
+          (localLeafEnd canonical canonical.host reached reachedCore thread canonFrames canonRest canonNext outcome) plan ∧
         ∀ update, plan = some update → ExclusiveLeafWriterFlow update checked.host canonical.host
-          (localLeafEnd checked host reached thread checkFrames checkRest (fun result => checkNext (.ok result)) outcome).host
-          (localLeafEnd canonical canonical.host reached thread canonFrames canonRest canonNext outcome).host :=
+          (localLeafEnd checked host reached reachedCore thread checkFrames checkRest (fun result => checkNext (.ok result)) outcome).host
+          (localLeafEnd canonical canonical.host reached reachedCore thread canonFrames canonRest canonNext outcome).host :=
   Silmaril.Proofs.Wasm.Game.HandleAccept.Wit.OwnedMemory.Claims.LocalLeaf.compare
-    sameStore destination inst item handle index output checkNext canonNext checkAt canonAt
+    sameStore sameCore destination inst item handle index output checkNext canonNext checkAt canonAt
 
 abbrev RecordDestination.compare_handle_leaf {grow : SingleThreaded.GrowOracle} {sig : Signature}
     {profile : ProfileKind} {ready : HostReady (HostState sig)}

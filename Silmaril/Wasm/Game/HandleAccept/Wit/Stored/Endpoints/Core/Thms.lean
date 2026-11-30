@@ -41,28 +41,30 @@ theorem refusal_keeps_writer {issue : Issue} {updated : World grow sig}
 /-- Success of the call-local interpreter has precisely the reference store effects
 of evaluating the read/update prefix, up to the caller's result continuation. -/
 theorem runLocal_steps {E : CoreEngine} {Value : Type} (program : P E Unit Value)
-    (store updated : CStore E) (value : Value) (finish : Value → P E Unit (Ret E))
+    (store updated : CStore E) (core finalCore : E.Store (CanonHost E))
+    (value : Value) (finish : Value → P E Unit (Ret E))
     (ready : HostReady Unit) (dispatch : Call E → P E Unit (Ret E))
-    (success : runLocal program store = (updated, .ok value)) :
+    (success : runLocalState program store core = (finalCore, updated, .ok value)) :
     ∃ labels, labels.all (· matches .tau) = true ∧
       Machine.Steps .deterministic ready dispatch
-        { store, host := (), ctl := [.ofProg none (program >>= finish)] } labels
-        { store := updated, host := (), ctl := [.ofProg none (finish value)] } :=
+        { store, core, host := (), ctl := [.ofProg none (program >>= finish)] } labels
+        { store := updated, core := finalCore, host := (), ctl := [.ofProg none (finish value)] } :=
   Silmaril.Proofs.Wasm.Game.HandleAccept.Wit.Stored.Endpoints.Core.runLocal_steps
-    program store updated value finish ready dispatch success
+    program store updated core finalCore value finish ready dispatch success
 
 /-- On a canonical trap, the call-local interpreter retains the store at the trap.
 The complete reference machine additionally locks it down; the Core contract instead
 traps only the enclosing Core call and does not roll back the preceding updates. -/
 theorem runLocal_trap_steps {E : CoreEngine} {Value : Type} (program : P E Unit Value)
-    (store updated : CStore E) (reason : TrapReason) (finish : Value → P E Unit (Ret E))
+    (store updated : CStore E) (core finalCore : E.Store (CanonHost E))
+    (reason : TrapReason) (finish : Value → P E Unit (Ret E))
     (ready : HostReady Unit) (dispatch : Call E → P E Unit (Ret E))
-    (failure : runLocal program store = (updated, .error (.trapped reason))) :
+    (failure : runLocalState program store core = (finalCore, updated, .error (.trapped reason))) :
     ∃ labels, labels.all (· matches .tau) = true ∧
       Machine.Steps .deterministic ready dispatch
-        { store, host := (), ctl := [.ofProg none (program >>= finish)] } (labels ++ [.trap reason])
-        { store := Machine.StepDefs.lockdownSt updated, host := (), ctl := [] } :=
+        { store, core, host := (), ctl := [.ofProg none (program >>= finish)] } (labels ++ [.trap reason])
+        { store := Machine.StepDefs.lockdownSt updated, core := finalCore, host := (), ctl := [] } :=
   Silmaril.Proofs.Wasm.Game.HandleAccept.Wit.Stored.Endpoints.Core.runLocal_trap_steps
-    program store updated reason finish ready dispatch failure
+    program store updated core finalCore reason finish ready dispatch failure
 
 end Silmaril.Wasm.Game.HandleAccept.Wit.Stored.Endpoints.Core

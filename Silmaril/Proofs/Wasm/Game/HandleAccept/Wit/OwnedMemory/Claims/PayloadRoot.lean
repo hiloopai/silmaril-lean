@@ -44,7 +44,7 @@ theorem refusalResumes (site : Site grow sig route) (issue : Endpoints.RecordLow
     let reached := site.withBody (site.reply (.error issue))
     Steps profile ready (specDispatch ready impl) site.start (labels ++ [.tau, .tau, .tau])
       { reached with host := reached.host.record reply.1
-                     ctl := ⟨site.thread, .core ((core3 grow).resume reached.store.core site.core (.values reply.2))
+                     ctl := ⟨site.thread, .core ((core3 grow).resume reached.core site.core (.values reply.2))
                        site.resume, site.frames⟩ :: site.rest } :=
   appendSteps run (Plain.give_completion_steps _ rfl)
 
@@ -79,7 +79,7 @@ private theorem placementWriter {dispatch : Call (core3 grow) → Session grow s
 theorem parkedAfterAdmission (site : Site grow sig route) (linked : site.Linked bindings) (body : Prop)
     (afterFit : Lower.fits Quirks.none site.destination.encoding site.destination.width (sig.payload site.tag)
       site.payload.val.value = true →
-      rootPlacement site.destination site.start.store (sig.payload site.tag) route.output = .ok () →
+      rootPlacement site.destination site.start.core (sig.payload site.tag) route.output = .ok () →
       Record.prepare site.start.store site.start.host.writer site.field.objects = .ok () → body)
     (impl : HostImpl (core3 grow) (HostState sig)) (embedder : impl.embedder = (host (grow := grow) bindings).embedder) :
     Cut site profile ready bindings body impl := by
@@ -130,11 +130,11 @@ theorem parkedAfterAdmission (site : Site grow sig route) (linked : site.Linked 
         fun place => (entryRun place).append (started.1 (site.entryPlace place))
       have placement := root_placement_prefix (profile := profile) (ready := ready) (dispatch := dispatch)
         site.destination site.inst (sig.payload site.tag) site.field route.output root site.cursor site.reply rfl
-      change (match rootPlacement site.destination site.start.store (sig.payload site.tag) route.output with
+      change (match rootPlacement site.destination site.start.core (sig.payload site.tag) route.output with
         | .ok () => ∃ labels, (labels = [] ∨ labels = [.tau]) ∧ visible labels = [] ∧
             ∀ place, Prefix profile ready dispatch root place labels site.checked place
         | .error reason => ∃ count, PlacementFault profile ready dispatch root (site.withBody (trap reason)) count reason) at placement
-      cases placed : rootPlacement site.destination site.start.store (sig.payload site.tag) route.output with
+      cases placed : rootPlacement site.destination site.start.core (sig.payload site.tag) route.output with
       | error reason =>
         rw [placed] at placement
         obtain ⟨count, fault⟩ := placement
@@ -178,7 +178,7 @@ theorem parkedAfterAdmission (site : Site grow sig route) (linked : site.Linked 
 theorem parkedAfterPlacement (site : Site grow sig route) (linked : site.Linked bindings) (body : Prop)
     (afterFit : Lower.fits Quirks.none site.destination.encoding site.destination.width (sig.payload site.tag)
       site.payload.val.value = true →
-      rootPlacement site.destination site.start.store (sig.payload site.tag) route.output = .ok () → body) :
+      rootPlacement site.destination site.start.core (sig.payload site.tag) route.output = .ok () → body) :
     Cut site profile ready bindings body :=
   parkedAfterAdmission site linked body (fun fits placed _ => afterFit fits placed) (host bindings) rfl
 

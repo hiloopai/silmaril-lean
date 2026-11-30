@@ -65,8 +65,8 @@ theorem collectionRange (destination : RecordDestination) (inst : InstId) (type 
         canonStart canonEntry second) checkTrace canonTrace checked canonical (some (.active 0 0)) →
     HostFrame.Related.Paired wider checked canonical →
     checked.ctl = { cursor with frames := .prog first :: cursor.frames }.control (.pure (.nat pointer)) →
-    (core3 grow).memAddrType? start.store.core destination.memory = some destination.width →
-    Core3.Grows start.store.core checked.store.core →
+    (core3 grow).memAddrType? start.core destination.memory = some destination.width →
+    Core3.Grows start.core checked.core →
     CollectionRangeCut profile ready base bindings older checked canonical cursor destination area entries.length pointer
       (Field.listObjects entries)
       (fun addr verdict => PayloadPrefix.checkedCollectionTail destination inst entries area index output addr verdict >>= checkNext)
@@ -77,10 +77,10 @@ theorem collectionRange (destination : RecordDestination) (inst : InstId) (type 
   have canonicalTop : segmentAt (segmentStorage canonical) (.active 0 0) = some (.prog second) :=
     (prefix_survives trail).2.trans rfl
   obtain ⟨canonCursor, frame, canonicalAt⟩ := LinkedCallback.marked_pop_frame paired marked.outside returning canonicalTop
-  have width : (core3 grow).memAddrType? checked.store.core destination.memory = some destination.width := growth.memAddrType present
-  have hasSize : ((core3 grow).memSize? checked.store.core destination.memory).isSome := by
+  have width : (core3 grow).memAddrType? checked.core destination.memory = some destination.width := growth.memAddrType present
+  have hasSize : ((core3 grow).memSize? checked.core destination.memory).isSome := by
     apply Core3.memAddrType?_isSome_iff.mp
-    change ((core3 grow).memAddrType? checked.store.core destination.memory).isSome = true
+    change ((core3 grow).memAddrType? checked.core destination.memory).isSome = true
     rw [width]
     rfl
   obtain ⟨bytes, sized⟩ := Option.isSome_iff_exists.mp hasSize
@@ -126,14 +126,14 @@ private def RangePath (profile : ProfileKind) (ready : HostReady (HostState sig)
   ∀ mark, Trail profile ready (specDispatch ready base) checked mark leftLabels left (move mark) ∧
     Trail profile ready (specDispatch ready (LiveDispatch.host bindings base)) canonical mark rightLabels right (move mark)
 
-private theorem rangeDone {left right : Config (core3 grow) (HostState sig)} (same : left.store = right.store) :
+private theorem rangeDone {left right : Config (core3 grow) (HostState sig)} (same : PayloadPrefix.storePair left = PayloadPrefix.storePair right) :
     RangePath profile ready base bindings left right [] [] left right id :=
   ⟨.done same, fun mark => ⟨.done _ mark, .done _ mark⟩⟩
 
 private theorem rangeStep {checked canonical lhs rhs left right : Config (core3 grow) (HostState sig)}
     {leftLabels rightLabels : Trace grow sig} {label : Label (core3 grow) (HostState sig)}
     {move : Option Location → Option Location} (edit : Edit (core3 grow) (HostState sig))
-    (same : checked.store = canonical.store)
+    (same : PayloadPrefix.storePair checked = PayloadPrefix.storePair canonical)
     (step : Step profile ready (specDispatch ready base) checked label lhs)
     (peerStep : Step profile ready (specDispatch ready (LiveDispatch.host bindings base)) canonical label rhs)
     (leftHost : lhs.host = checked.host) (rightHost : rhs.host = canonical.host)
@@ -163,18 +163,19 @@ theorem rangeTrapBind {Result Next : Type} (reason : TrapReason) (next : Result 
   exact nomatch impossible
 
 @[expose] def collectionRangeRead (destination : RecordDestination) (area : Layout) (count pointer : Nat)
-    (next : Nat → Session grow sig (Ret (core3 grow))) (store : CStore (core3 grow)) : Session grow sig (Ret (core3 grow)) :=
-  (orTrap (.internal "dangling memory address") ((core3 grow).memSize? store.core destination.memory) >>= fun capacity =>
+    (next : Nat → Session grow sig (Ret (core3 grow)))
+    (view : CoreEngine.CoreView (core3 grow) (CanonHost (core3 grow))) : Session grow sig (Ret (core3 grow)) :=
+  (orTrap (.internal "dangling memory address") (view.memSize? destination.memory) >>= fun capacity =>
     trapIf (decide (pointer + count * area.size > capacity)) .outOfBounds) >>= fun _ => next pointer
 
 theorem collectionRangeReadFocus (destination : RecordDestination) (inst : InstId) (area : Layout) (count pointer : Nat)
     (next : Nat → Session grow sig (Ret (core3 grow))) (aligned : pointer = alignTo pointer area.alignment) :
     listRangeResume (destination.context inst) area count next (.nat pointer) =
-      .op .get (collectionRangeRead destination area count pointer next) := by
+      .op .readCore (collectionRangeRead destination area count pointer next) := by
   have memoryAt : (destination.context (grow := grow) inst).opts.memory = some destination.memory := rfl
   unfold collectionRangeRead
   simp [listRangeResume, validateListRange, trapIf, checkInBounds, memLen, memAddr, orTrap, memoryAt,
-    getStore, Prog.bind_assoc]
+    readCore, Prog.bind_assoc]
   rw [ite_eq_left aligned]
   rfl
 
@@ -183,8 +184,8 @@ private theorem collectionRangeSites (destination : RecordDestination) (inst : I
     (finish : Nat → Except Stored.Endpoints.RecordLower.Issue Unit → Session grow sig (Ret (core3 grow)))
     (peerFinish : Nat → Session grow sig (Ret (core3 grow)))
     {checked canonical : Config (core3 grow) (HostState sig)} {check canon : Cursor (E := core3 grow) (HostState sig)}
-    (same : checked.store = canonical.store)
-    (size : (core3 grow).memSize? checked.store.core destination.memory = some bytes)
+    (same : PayloadPrefix.storePair checked = PayloadPrefix.storePair canonical)
+    (size : (core3 grow).memSize? checked.core destination.memory = some bytes)
     (leftAt : checked.ctl = { check with frames := .prog (listRangeResume (destination.context inst) area count
       (fun address => do
         let verdict ← (Record.authority recordClaims Limits.spec (destination.context inst)).prepare plan
@@ -214,7 +215,7 @@ private theorem collectionRangeSites (destination : RecordDestination) (inst : I
     rangeStep .pop same (.popProg leftAt) (.popProg rightAt) rfl rfl
       (by rw [transitionEdit, leftAt]; rfl) (by rw [transitionEdit, rightAt]; rfl) tail
   have trapPair {reason : TrapReason} {lhs rhs : Config (core3 grow) (HostState sig)}
-      (leftStore : lhs.store = checked.store) (rightStore : rhs.store = canonical.store)
+      (leftStore : PayloadPrefix.storePair lhs = PayloadPrefix.storePair checked) (rightStore : PayloadPrefix.storePair rhs = PayloadPrefix.storePair canonical)
       (leftHost : StepDefs.trapCfg lhs = StepDefs.trapCfg checked) (rightHost : StepDefs.trapCfg rhs = StepDefs.trapCfg canonical)
       (leftStep : Step profile ready (specDispatch ready base) lhs (.trap reason) (StepDefs.trapCfg lhs))
       (rightStep : Step profile ready (specDispatch ready (LiveDispatch.host bindings base)) rhs (.trap reason) (StepDefs.trapCfg rhs)) :
@@ -222,7 +223,7 @@ private theorem collectionRangeSites (destination : RecordDestination) (inst : I
         (StepDefs.trapCfg checked) (StepDefs.trapCfg canonical) (fun mark => mark.bind (Edit.clear : Edit (core3 grow) (HostState sig)).follow) := by
     rw [← leftHost, ← rightHost]
     have stores := leftStore.trans (same.trans rightStore.symm)
-    exact rangeStep .clear stores leftStep rightStep rfl rfl rfl rfl (rangeDone (congrArg StepDefs.lockdownSt stores))
+    exact rangeStep .clear stores leftStep rightStep rfl rfl rfl rfl (rangeDone (congrArg (fun store : PayloadPrefix.StorePair (core3 grow) => (StepDefs.lockdownSt store.1, store.2)) stores))
   dsimp only
   by_cases misaligned : pointer ≠ alignTo pointer area.alignment
   · rw [ite_eq_left misaligned]
@@ -234,23 +235,24 @@ private theorem collectionRangeSites (destination : RecordDestination) (inst : I
   rw [ite_eq_right misaligned]
   let readRange := collectionRangeRead (grow := grow) (sig := sig) destination area count pointer
   have rangeFocus (next : Nat → Session grow sig (Ret (core3 grow))) :
-      listRangeResume context area count next (.nat pointer) = .op .get (readRange next) :=
+      listRangeResume context area count next (.nat pointer) = .op .readCore (readRange next) :=
     collectionRangeReadFocus destination inst area count pointer next (not_ne_iff.mp misaligned)
-  let leftRange := { checked with ctl := check.control (readRange recheck checked.store) }
-  let rightRange := { canonical with ctl := canon.control (readRange peerFinish canonical.store) }
-  have leftRead : leftPop.ctl = check.control (.op .get (readRange recheck)) := congrArg check.control (rangeFocus recheck)
-  have rightRead : rightPop.ctl = canon.control (.op .get (readRange peerFinish)) := congrArg canon.control (rangeFocus peerFinish)
+  let leftRange := { checked with ctl := check.control (readRange recheck ((core3 grow).view checked.core)) }
+  let rightRange := { canonical with ctl := canon.control (readRange peerFinish ((core3 grow).view canonical.core)) }
+  have leftRead : leftPop.ctl = check.control (.op .readCore (readRange recheck)) := congrArg check.control (rangeFocus recheck)
+  have rightRead : rightPop.ctl = canon.control (.op .readCore (readRange peerFinish)) := congrArg canon.control (rangeFocus peerFinish)
   have reads {left right leftLabels rightLabels move}
       (tail : RangePath profile ready base bindings leftRange rightRange leftLabels rightLabels left right move) :=
-    rangeStep (checked := leftPop) (canonical := rightPop) .same same (.get leftRead) (.get rightRead) rfl rfl
+    rangeStep (checked := leftPop) (canonical := rightPop) .same same (.readCore leftRead) (.readCore rightRead) rfl rfl
       (by rw [transitionEdit, leftRead]; rfl) (by rw [transitionEdit, rightRead]; rfl) tail
-  have peerSize : (core3 grow).memSize? canonical.store.core destination.memory = some bytes := same ▸ size
+  have sameCore : checked.core = canonical.core := congrArg Prod.snd same
+  have peerSize : (core3 grow).memSize? canonical.core destination.memory = some bytes := sameCore ▸ size
   by_cases fits : pointer + count * area.size ≤ bytes
   · rw [ite_eq_left fits]
     have leftNext : leftRange.ctl = check.control (recheck pointer) := by
-      simp [leftRange, readRange, collectionRangeRead, size, trapIf, Nat.not_lt.mpr fits, orTrap, Prog.bind_eq]
+      simp [leftRange, readRange, collectionRangeRead, CoreEngine.view, size, trapIf, Nat.not_lt.mpr fits, orTrap, Prog.bind_eq]
     have rightNext : rightRange = { canonical with ctl := canon.control (peerFinish pointer) } := by
-      simp [rightRange, readRange, collectionRangeRead, peerSize, trapIf, Nat.not_lt.mpr fits, orTrap, Prog.bind_eq]
+      simp [rightRange, readRange, collectionRangeRead, CoreEngine.view, peerSize, trapIf, Nat.not_lt.mpr fits, orTrap, Prog.bind_eq]
     let continuation := fun (store : CStore (core3 grow)) (host : HostState sig) => finish pointer (Record.prepare store host.writer plan)
     let afterStore := { checked with ctl := check.control (.op .hostGet (continuation checked.store)) }
     have recheckAt : leftRange.ctl = check.control (.op .get fun store => .op .hostGet (continuation store)) := leftNext
@@ -274,9 +276,9 @@ private theorem collectionRangeSites (destination : RecordDestination) (inst : I
       exact ⟨fun mark => (beforeRead.2 mark).1, fun mark => (beforeRead.2 mark).2, rfl, hostGet, rfl, rfl, same⟩
   · rw [ite_eq_right fits]
     have leftTrap : leftRange.ctl = check.control (trap .outOfBounds) := by
-      simp [leftRange, readRange, collectionRangeRead, size, trapIf, Nat.lt_of_not_ge fits, orTrap, rangeTrapBind]
+      simp [leftRange, readRange, collectionRangeRead, CoreEngine.view, size, trapIf, Nat.lt_of_not_ge fits, orTrap, rangeTrapBind]
     have rightTrap : rightRange.ctl = canon.control (trap .outOfBounds) := by
-      simp [rightRange, readRange, collectionRangeRead, peerSize, trapIf, Nat.lt_of_not_ge fits, orTrap, rangeTrapBind]
+      simp [rightRange, readRange, collectionRangeRead, CoreEngine.view, peerSize, trapIf, Nat.lt_of_not_ge fits, orTrap, rangeTrapBind]
     have move : (fun mark => ((mark.bind (Edit.pop : Edit (core3 grow) (HostState sig)).follow).bind
         (Edit.same : Edit (core3 grow) (HostState sig)).follow).bind
         (Edit.clear : Edit (core3 grow) (HostState sig)).follow) = rangeMove grow sig true := by
@@ -318,7 +320,7 @@ private theorem rangeTransport {checked canonical lhs rhs : Config (core3 grow) 
     (left : RangeReturnTrails profile ready (specDispatch ready base) checked leftLabels lhs trapped)
     (right : RangeReturnTrails profile ready (specDispatch ready (LiveDispatch.host bindings base)) canonical rightLabels rhs trapped)
     (locked : trapped = true → lhs.ctl = []) (checkSeen : visible leftLabels = observed) (canonSeen : visible rightLabels = observed)
-    (same : lhs.store = rhs.store)
+    (same : PayloadPrefix.storePair lhs = PayloadPrefix.storePair rhs)
     (path : PairedLocalPath profile ready (specDispatch ready base) (specDispatch ready (LiveDispatch.host bindings base))
       checked canonical leftLabels rightLabels lhs rhs)
     (traceShape : Trace grow sig → Trace grow sig → Prop := fun _ _ => True)
@@ -340,7 +342,7 @@ private theorem comparedRange {checked canonical lhs rhs : Config (core3 grow) (
     (left : RangeReturnTrails profile ready (specDispatch ready base) checked leftLabels lhs trapped)
     (right : RangeReturnTrails profile ready (specDispatch ready (LiveDispatch.host bindings base))
       canonical rightLabels rhs trapped)
-    (leftSeen : visible leftLabels = seen) (rightSeen : visible rightLabels = seen) (same : lhs.store = rhs.store) :
+    (leftSeen : visible leftLabels = seen) (rightSeen : visible rightLabels = seen) (same : PayloadPrefix.storePair lhs = PayloadPrefix.storePair rhs) :
     ComparedOccurrencePaths profile ready base bindings checked canonical seen lhs rhs :=
   ⟨leftLabels, rightLabels, fun mark => ⟨_, left mark, right mark⟩, leftSeen, rightSeen, same⟩
 
@@ -369,8 +371,8 @@ theorem collectionRangeOccurrences (destination : RecordDestination) (inst : Ins
         canonStart canonEntry second) checkTrace canonTrace checked canonical (some (.active 0 0)) →
     HostFrame.Related.Paired wider checked canonical →
     checked.ctl = { cursor with frames := .prog first :: cursor.frames }.control (.pure (.nat pointer)) →
-    (core3 grow).memAddrType? start.store.core destination.memory = some destination.width →
-    Core3.Grows start.store.core checked.store.core →
+    (core3 grow).memAddrType? start.core destination.memory = some destination.width →
+    Core3.Grows start.core checked.core →
     ComparedOccurrencePaths profile ready base bindings leftStart rightStart seen checked canonical →
     CollectionRangeOccurrences profile ready base bindings older leftStart rightStart checked canonical seen
       cursor destination area entries.length pointer (Field.listObjects entries)
@@ -382,10 +384,10 @@ theorem collectionRangeOccurrences (destination : RecordDestination) (inst : Ins
   have top : segmentAt (segmentStorage canonical) (.active 0 0) = some (.prog second) :=
     (prefix_survives trail).2.trans rfl
   obtain ⟨canon, frame, canonAt⟩ := LinkedCallback.marked_pop_frame paired marked.outside returning top
-  have width : (core3 grow).memAddrType? checked.store.core destination.memory = some destination.width := growth.memAddrType present
-  have hasSize : ((core3 grow).memSize? checked.store.core destination.memory).isSome := by
+  have width : (core3 grow).memAddrType? checked.core destination.memory = some destination.width := growth.memAddrType present
+  have hasSize : ((core3 grow).memSize? checked.core destination.memory).isSome := by
     apply Core3.memAddrType?_isSome_iff.mp
-    change ((core3 grow).memAddrType? checked.store.core destination.memory).isSome = true
+    change ((core3 grow).memAddrType? checked.core destination.memory).isSome = true
     rw [width]
     rfl
   obtain ⟨bytes, sized⟩ := Option.isSome_iff_exists.mp hasSize
@@ -395,7 +397,7 @@ theorem collectionRangeOccurrences (destination : RecordDestination) (inst : Ins
   have canonicalAt : canonical.ctl = ⟨canon.thread, .prog (.pure (.nat pointer)), .prog second :: canon.frames⟩ :: canon.rest := canonAt
   have sites := collectionRangeSites (profile := profile) (ready := ready) (base := base) (bindings := bindings)
     destination inst area entries.length pointer bytes (Field.listObjects entries) lhs rhs
-    frame.store sized checkedAt canonicalAt
+    (Prod.ext frame.store frame.core) sized checkedAt canonicalAt
   refine ⟨bytes, width, sized, ?_⟩
   have traps (reason : TrapReason) (count : Nat)
       (sites : RangePath profile ready base bindings checked canonical
@@ -404,7 +406,9 @@ theorem collectionRangeOccurrences (destination : RecordDestination) (inst : Ins
       ComparedOccurrencePaths profile ready base bindings leftStart rightStart (seen ++ [.trap reason])
         (StepDefs.trapCfg checked) (StepDefs.trapCfg canonical) ∧
       CollectionRangeTransport profile ready base bindings checked canonical (StepDefs.trapCfg checked) (StepDefs.trapCfg canonical) [.trap reason] := by
-    have same := congrArg StepDefs.lockdownSt frame.store
+    have stores : PayloadPrefix.storePair checked = PayloadPrefix.storePair canonical := Prod.ext frame.store frame.core
+    have same := congrArg (fun store : PayloadPrefix.StorePair (core3 grow) =>
+      (StepDefs.lockdownSt store.1, store.2)) stores
     have observed := trapVisible (grow := grow) (sig := sig) count reason
     have left (mark : Option Location) := (sites.2 mark).1
     have right (mark : Option Location) := (sites.2 mark).2
@@ -422,11 +426,11 @@ theorem collectionRangeOccurrences (destination : RecordDestination) (inst : Ins
       have right (mark : Option Location) := (localPath.2 mark).2
       have leftQuiet : visible ([.tau, .tau, .tau, .tau] : Trace grow sig) = [] := rfl
       have rightQuiet : visible ([.tau, .tau] : Trace grow sig) = [] := rfl
-      refine ⟨canon, ⟨frame.store, frame.pending, frame.results, frame.cancels, frame.blocked, frame.thread, frame.frames, frame.rest⟩,
+      refine ⟨canon, ⟨frame.store, frame.core, frame.pending, frame.results, frame.cancels, frame.blocked, frame.thread, frame.frames, frame.rest⟩,
         ⟨_, by simp, left⟩, ⟨_, by simp, right⟩, ?_, ?_, readSite⟩
       · simpa only [List.append_nil, Cursor.control, lhs, rhs] using CallbackPrefix.appendComparedOccurrences leading
-          (comparedRange left right leftQuiet rightQuiet frame.store)
-      · exact rangeTransport left right (fun impossible => Bool.noConfusion impossible) leftQuiet rightQuiet frame.store localPath.1 _ ⟨rfl, rfl⟩
+          (comparedRange left right leftQuiet rightQuiet (Prod.ext frame.store frame.core))
+      · exact rangeTransport left right (fun impossible => Bool.noConfusion impossible) leftQuiet rightQuiet (Prod.ext frame.store frame.core) localPath.1 _ ⟨rfl, rfl⟩
     · simp only [ite_eq_right bounds] at sites ⊢
       exact traps .outOfBounds 2 sites
 
@@ -438,7 +442,7 @@ theorem collectionOccurrences (destination : RecordDestination) (inst : InstId) 
     {start incoming finish : Config (core3 grow) (HostState sig)} {check canon : Cursor (E := core3 grow) (HostState sig)}
     {seen : Trace grow sig}
     (frame : LinkedCallback.ChildFrameOver older start incoming check canon)
-    (width : (core3 grow).memAddrType? incoming.store.core destination.memory = some destination.width)
+    (width : (core3 grow).memAddrType? incoming.core destination.memory = some destination.width)
     (prepared : Record.prepare start.store start.host.writer (Field.listObjects entries) = .ok ())
     (checkAt : start.ctl = check.control (Record.Effects.field recordClaims Limits.spec Quirks.none
       (destination.context inst) destination.width (.dynamic type element entries) index output >>= checkNext))
@@ -472,7 +476,7 @@ theorem collectionOccurrences (destination : RecordDestination) (inst : InstId) 
   intro pointer cursor active returning
   subst mark
   exact collectionRangeOccurrences destination inst type element entries output index pointer checkNext canonNext
-    marked paired returning (frame.store ▸ width) growth paths
+    marked paired returning (frame.core ▸ width) growth paths
 
 private theorem appendRun {dispatch : Call (core3 grow) → Session grow sig (Ret (core3 grow))}
     {start middle finish : Config (core3 grow) (HostState sig)} {leading trailing}
@@ -493,14 +497,14 @@ private def CollectionVisitor (destination : RecordDestination) (inst : InstId) 
     (entries : List Field) (index : Nat) (output : Stored.Lower.Output)
     (checkNext : Except RecordLower.Issue output.Result → Session grow sig (Ret (core3 grow)))
     (canonNext : output.Result → Session grow sig (Ret (core3 grow)))
-    (older : ReturnFrame.Substitutions (core3 grow) (HostState sig)) (origin : CStore (core3 grow))
+    (older : ReturnFrame.Substitutions (core3 grow) (HostState sig)) (origin : (core3 grow).Store (CanonHost (core3 grow)))
     (visit : Nat → Nat → Finish grow sig) : Prop :=
   let area := layout destination.width element
   let mode := CanonicalTree.EntryMode.forOutput destination.width type output
   ∀ pointer bytes lhs rhs check canon, LinkedCallback.ChildFrameOver older lhs rhs check canon →
-    Core3.Grows origin.core lhs.store.core →
-    (core3 grow).memAddrType? lhs.store.core destination.memory = some destination.width →
-    (core3 grow).memSize? lhs.store.core destination.memory = some bytes →
+    Core3.Grows origin lhs.core →
+    (core3 grow).memAddrType? lhs.core destination.memory = some destination.width →
+    (core3 grow).memSize? lhs.core destination.memory = some bytes →
     pointer = alignTo pointer area.alignment → pointer + entries.length * area.size ≤ bytes →
     lhs.ctl = check.control (checkedCollectionTail destination inst entries area index output pointer (.ok ()) >>= checkNext) →
     rhs.ctl = canon.control (canonicalCollectionTail destination inst entries area output pointer mode >>= canonNext) →
@@ -513,7 +517,7 @@ private theorem collectionPathsFrom (destination : RecordDestination) (inst : In
     {older : ReturnFrame.Substitutions (core3 grow) (HostState sig)}
     {start incoming : Config (core3 grow) (HostState sig)} {check canon : Cursor (E := core3 grow) (HostState sig)}
     (frame : LinkedCallback.ChildFrameOver older start incoming check canon)
-    (width : (core3 grow).memAddrType? incoming.store.core destination.memory = some destination.width)
+    (width : (core3 grow).memAddrType? incoming.core destination.memory = some destination.width)
     (prepared : Record.prepare start.store start.host.writer (Field.listObjects entries) = .ok ())
     (checkAt : start.ctl = check.control (Record.Effects.field recordClaims Limits.spec Quirks.none
       (destination.context inst) destination.width (.dynamic type element entries) index output >>= checkNext))
@@ -521,7 +525,7 @@ private theorem collectionPathsFrom (destination : RecordDestination) (inst : In
       (destination.context inst) destination.width (.dynamic type element entries) output >>= canonNext))
     (embedder : base.embedder = (Scheduled.host (grow := grow) bindings).embedder)
     (visit : Nat → Nat → Finish grow sig)
-    (children : CollectionVisitor destination inst type element entries index output checkNext canonNext older start.store visit)
+    (children : CollectionVisitor destination inst type element entries index output checkNext canonNext older start.core visit)
     {leftStart rightStart : Config (core3 grow) (HostState sig)} {before : Trace grow sig} {offset : Nat}
     (leading : ComparedSlots profile ready base bindings leftStart rightStart before start incoming offset) :
     LiveCollectionPaths profile ready base bindings older destination inst type element entries index output checkNext canonNext
@@ -545,7 +549,7 @@ private theorem collectionPathsFrom (destination : RecordDestination) (inst : In
     rw [appendVisible, silent (by simp), List.nil_append, checkSeen]
   have canonObserved : visible ([.tau, .tau] ++ rhs) = seen := by
     rw [appendVisible, silent (by simp), List.nil_append, canonSeen]
-  have sameStore : finish.store = reached.store := by
+  have sameStore : PayloadPrefix.storePair finish = PayloadPrefix.storePair reached := by
     change ReturnFrame.Related.Paired _ (HostFrame.replace finish reached.host) reached at paired
     generalize reached.host = observer at paired
     cases paired
@@ -566,10 +570,10 @@ private theorem collectionPathsFrom (destination : RecordDestination) (inst : In
     obtain ⟨labels, peers, paths, leftSeen, rightSeen, shared, _⟩ := suffix transport
     exact ⟨_, _, paths, by rw [appendVisible, checkObserved, leftSeen], by rw [appendVisible, canonObserved, rightSeen], shared⟩
   have cut := collectionRange (profile := profile) (ready := ready) destination inst type element entries output index pointer
-    checkNext canonNext marked paired returning (frame.store ▸ width) growth
+    checkNext canonNext marked paired returning (frame.core ▸ width) growth
   obtain ⟨capacity, liveWidth, liveSize, outcomes⟩ := collectionRangeOccurrences (profile := profile) (ready := ready)
     destination inst type element entries output index pointer checkNext canonNext marked paired returning
-    (frame.store ▸ width) growth occurrences
+    (frame.core ▸ width) growth occurrences
   have slotsAfter {left right : Config (core3 grow) (HostState sig)} {checkTail canonTail : Trace grow sig}
       (checkTau : ∀ label ∈ checkTail, label = .tau) (canonTau : ∀ label ∈ canonTail, label = .tau)
       (checkTracks : RetainsBelowTop profile ready (specDispatch ready base) finish checkTail left)
@@ -631,7 +635,7 @@ private theorem collectionEntryVisiting (destination : RecordDestination) (inst 
       (destination.context inst) destination.width (.dynamic type element entries) output >>= canonNext))
     (embedder : base.embedder = (Scheduled.host (grow := grow) bindings).embedder)
     (visit : Nat → Nat → Finish grow sig)
-    (children : CollectionVisitor destination inst type element entries index output checkNext canonNext older start.store visit)
+    (children : CollectionVisitor destination inst type element entries index output checkNext canonNext older start.core visit)
     {leftStart rightStart : Config (core3 grow) (HostState sig)} {before : Trace grow sig} {offset : Nat}
     (leading : ComparedSlots profile ready base bindings leftStart rightStart before start incoming offset) :
     LiveCollectionEntry profile ready base bindings older destination inst type element entries index output checkNext canonNext
@@ -668,7 +672,7 @@ private theorem collectionEntryVisiting (destination : RecordDestination) (inst 
     rw [show visible ([.tau, .tau] : Trace grow sig) = [] from rfl, List.append_nil] at reached
     have occurrences : ComparedOccurrencePaths profile ready base bindings start incoming []
         { start with ctl := check.control (entered (.error issue)) } incoming := by
-      refine ⟨[.tau, .tau], [], ?_, rfl, rfl, frame.store⟩
+      refine ⟨[.tau, .tau], [], ?_, rfl, rfl, (Prod.ext frame.store frame.core)⟩
       intro mark
       cases mark with
       | none => exact ⟨none, Trail.absent (prefix_survives (track (.active 0 0))).1, .done _ _⟩
@@ -678,7 +682,7 @@ private theorem collectionEntryVisiting (destination : RecordDestination) (inst 
       refine ⟨id, fun mark => ⟨CallbackPrefix.unchangedTrail track mark, .done _ mark⟩, ?_⟩
       intro _ _ invariant
       simpa only [List.nil_append, List.map_id, segmentStorage, fetched, Cursor.control, List.map_cons, Activation.segs] using invariant
-    exact ⟨frame.store, canonAt, by cases issue <;> exact reached, by cases issue <;> exact occurrences,
+    exact ⟨(Prod.ext frame.store frame.core), canonAt, by cases issue <;> exact reached, by cases issue <;> exact occurrences,
       by cases issue <;> exact transport, trivial⟩
 
 theorem collectionEntryPathsFrom (destination : RecordDestination) (inst : InstId) (type element : Stored.TypeOf)
@@ -718,7 +722,7 @@ private theorem prependSegment {older : ReturnFrame.Substitutions (core3 grow) (
     {cursor : Cursor (E := core3 grow) (HostState sig)} {Result : Type}
     {checkNext : Except RecordLower.Issue Result → Session grow sig (Ret (core3 grow))}
     {canonNext : Result → Session grow sig (Ret (core3 grow))}
-    {stopsAt : Session grow sig (Ret (core3 grow)) → Prop} {keep : CStore (core3 grow) → Prop} {offset : Nat}
+    {stopsAt : Session grow sig (Ret (core3 grow)) → Prop} {keep : PayloadPrefix.StorePair (core3 grow) → Prop} {offset : Nat}
     (leftTracks : ∀ depth, Prefix profile ready (specDispatch ready base) startLeft (.active 0 (depth + offset)) leftLabels left (.active 0 depth))
     (rightTracks : ∀ depth, Prefix profile ready (specDispatch ready (LiveDispatch.host bindings base))
       startRight (.active 0 (depth + offset)) rightLabels right (.active 0 depth))
@@ -757,7 +761,7 @@ private theorem nominalElements (destination : RecordDestination) (inst : InstId
   induction entries generalizing ptr index left right check canon with
   | nil =>
     simp only [Record.Effects.elements, CanonicalTree.elements, Prog.bind_eq, Prog.pure_eq, Prog.pure_bind'] at checkAt canonAt
-    exact ⟨canon, .returned (), [], [], left, right, .refl _, .refl _, frame.store, rfl,
+    exact ⟨canon, .returned (), [], [], left, right, .refl _, .refl _, (Prod.ext frame.store frame.core), rfl,
       frame, checkAt, canonAt, fun depth => .done _ _, fun depth => .done _ _, trivial⟩
   | cons item rest ih =>
     let checkTail : Except RecordLower.Issue Unit → Session grow sig (Ret (core3 grow)) := fun verdict =>
@@ -798,11 +802,11 @@ private theorem nominalElements (destination : RecordDestination) (inst : InstId
       obtain ⟨labels, tau, steps⟩ := leaf
       have tracks := steps.tracks
       exact ⟨canon, .refused issue, labels, [], _, right, (prefix_survives (tracks (.active 0 0))).1, .refl _,
-        frame.store, silent tau, _, ⟨[], item :: rest, rfl, by simp, by simp⟩, rfl, canonAt,
+        (Prod.ext frame.store frame.core), silent tau, _, ⟨[], item :: rest, rfl, by simp, by simp⟩, rfl, canonAt,
         fun depth => tracks (.active 0 depth), fun depth => .done _ _⟩
     | ok plan =>
       rw [live] at leaf
-      obtain ⟨store, result, initial, leftLabels, rightLabels, quiet, seenLeft, seenRight, runLeft, runRight, _, _, success⟩ := leaf
+      obtain ⟨store, core, result, initial, leftLabels, rightLabels, quiet, seenLeft, seenRight, runLeft, runRight, _, _, success⟩ := leaf
       cases result with
       | error reason =>
         have seen := leafTrap seenRight
@@ -898,7 +902,7 @@ private theorem finishElements (destination : RecordDestination) (inst : InstId)
         by rw [appendVisible, leafTrap observed]⟩
     | ok descriptor =>
       exact ⟨reached, .returned descriptor, _, _, _, _, leftRun, rightRun, rfl, labelMatch,
-        ⟨rfl, paired.pending, paired.results, paired.cancels, paired.blocked, paired.thread, paired.frames, paired.rest⟩,
+        ⟨rfl, rfl, paired.pending, paired.results, paired.cancels, paired.blocked, paired.thread, paired.frames, paired.rest⟩,
         rfl, rfl, fun depth => (tracksLeft depth).append (tracks descriptor rfl depth).1,
         fun depth => (tracksRight depth).append (tracks descriptor rfl depth).2, trivial⟩
 
@@ -915,8 +919,8 @@ private theorem rangeThenUnless (destination : RecordDestination) (inst : InstId
     let rhs := fun addr => canonicalCollectionTail destination inst entries area output addr mode >>= canonNext
     stopsAt (rhs pointer) →
     (∀ bytes (left right : Config (core3 grow) (HostState sig)) (canon : Cursor (E := core3 grow) (HostState sig)),
-      (core3 grow).memAddrType? left.store.core destination.memory = some destination.width →
-      (core3 grow).memSize? left.store.core destination.memory = some bytes →
+      (core3 grow).memAddrType? left.core destination.memory = some destination.width →
+      (core3 grow).memSize? left.core destination.memory = some bytes →
       pointer = alignTo pointer area.alignment → pointer + entries.length * area.size ≤ bytes →
       LinkedCallback.ChildFrameOver older left right check canon →
       left.ctl = check.control (lhs pointer (.ok ())) → right.ctl = canon.control (rhs pointer) →
@@ -946,7 +950,8 @@ private theorem rangeThenUnless (destination : RecordDestination) (inst : InstId
         (fun _ member => List.eq_of_mem_replicate member)]
       rfl
     exact ⟨canon, .trapped reason, _, _, _, _, left, right,
-      congrArg StepDefs.lockdownSt frame.store, (seen leftCount).trans (seen rightCount).symm, rfl, rfl, [], seen rightCount⟩
+      congrArg (fun store : PayloadPrefix.StorePair (core3 grow) => (StepDefs.lockdownSt store.1, store.2))
+        (show PayloadPrefix.storePair checked = PayloadPrefix.storePair canonical from Prod.ext frame.store frame.core), (seen leftCount).trans (seen rightCount).symm, rfl, rfl, [], seen rightCount⟩
   by_cases aligned : pointer = alignTo pointer area.alignment
   · simp only [ite_eq_right (not_not_intro aligned)] at range
     by_cases bounds : pointer + entries.length * area.size ≤ bytes
@@ -961,13 +966,13 @@ private theorem rangeThenUnless (destination : RecordDestination) (inst : InstId
         have stop : lhs pointer (.error issue) = checkNext (.error refused) := by cases issue <;> rfl
         rw [stop] at checkRun
         exact .inl ⟨canon, .refused refused, _, _, _, other, (prefix_survives (checkRun 0)).1,
-          (prefix_survives (canonRun 0)).1, frame.store, prefixSeen, rhs pointer, acceptsInitial, rfl, rfl, checkRun, canonRun⟩
+          (prefix_survives (canonRun 0)).1, (Prod.ext frame.store frame.core), prefixSeen, rhs pointer, acceptsInitial, rfl, rfl, checkRun, canonRun⟩
       | ok result =>
         cases result
         rw [prepared] at checkRun
         let entered := { checked with ctl := check.control (lhs pointer (.ok ())) }
         have child : LinkedCallback.ChildFrameOver older entered other check canon :=
-          ⟨frame.store, frame.pending, frame.results, frame.cancels, frame.blocked, frame.thread, frame.frames, frame.rest⟩
+          ⟨frame.store, frame.core, frame.pending, frame.results, frame.cancels, frame.blocked, frame.thread, frame.frames, frame.rest⟩
         rcases visit bytes entered other canon width sized aligned bounds child rfl rfl leading referenceLabels checkRun canonRun prefixSeen with
           ⟨reached, outcome, checkedTail, canonTail, leftEnd, rightEnd, checkedRun, canonicalRun, same, seen, result⟩ | later
         · have left := appendRun (prefix_survives (checkRun 0)).1 checkedRun
@@ -1007,8 +1012,8 @@ private theorem rangeThen (destination : RecordDestination) (inst : InstId) (ele
     let rhs := fun addr => canonicalCollectionTail destination inst entries area output addr mode >>= canonNext
     stopsAt (rhs pointer) →
     (∀ bytes (left right : Config (core3 grow) (HostState sig)) (canon : Cursor (E := core3 grow) (HostState sig)),
-      (core3 grow).memAddrType? left.store.core destination.memory = some destination.width →
-      (core3 grow).memSize? left.store.core destination.memory = some bytes →
+      (core3 grow).memAddrType? left.core destination.memory = some destination.width →
+      (core3 grow).memSize? left.core destination.memory = some bytes →
       pointer = alignTo pointer area.alignment → pointer + entries.length * area.size ≤ bytes →
       LinkedCallback.ChildFrameOver older left right check canon →
       left.ctl = check.control (lhs pointer (.ok ())) → right.ctl = canon.control (rhs pointer) →
@@ -1031,13 +1036,13 @@ private theorem localTail (destination : RecordDestination) (inst : InstId) (ele
     let lhs := fun addr verdict => checkedCollectionTail destination inst entries area index output addr verdict >>= checkNext
     let rhs := fun addr => canonicalCollectionTail destination inst entries area output addr mode >>= canonNext
     (∀ bytes (left right : Config (core3 grow) (HostState sig)) (canon : Cursor (E := core3 grow) (HostState sig)),
-      (core3 grow).memAddrType? left.store.core destination.memory = some destination.width →
-      (core3 grow).memSize? left.store.core destination.memory = some bytes →
+      (core3 grow).memAddrType? left.core destination.memory = some destination.width →
+      (core3 grow).memSize? left.core destination.memory = some bytes →
       pointer = alignTo pointer area.alignment → pointer + entries.length * area.size ≤ bytes →
-      left.store = right.store → check.thread = canon.thread → left.ctl = check.control (lhs pointer (.ok ())) →
+      PayloadPrefix.storePair left = PayloadPrefix.storePair right → check.thread = canon.thread → left.ctl = check.control (lhs pointer (.ok ())) →
       right.ctl = canon.control (rhs pointer) →
       LocalCutKeepingBetween profile ready (specDispatch ready base) (specDispatch ready (LiveDispatch.host bindings base))
-        (fun store => Core3.Grows left.store.core store.core) left right check canon (fun value => checkNext (.ok value)) canonNext) →
+        (fun store => Core3.Grows left.core store.2) left right check canon (fun value => checkNext (.ok value)) canonNext) →
     CollectionRangeCut profile ready base bindings older checked canonical check destination area entries.length pointer
       (Field.listObjects entries) lhs rhs →
     CollectionReturn profile ready base bindings older checked canonical check checkNext canonNext (rhs pointer) := by
@@ -1045,11 +1050,11 @@ private theorem localTail (destination : RecordDestination) (inst : InstId) (ele
   refine rangeThen destination inst element entries mode output index pointer checkNext canonNext _ rfl ?_ cut
   intro bytes left right canon width sized aligned bounds frame checkAt canonAt
   obtain ⟨store, outcome, checkedTail, canonTail, checkedRun, canonicalRun, seen, result⟩ :=
-    visit bytes left right canon width sized aligned bounds frame.store frame.thread checkAt canonAt
+    visit bytes left right canon width sized aligned bounds (Prod.ext frame.store frame.core) frame.thread checkAt canonAt
   cases outcome with
   | ok value =>
     exact ⟨canon, .returned value, _, _, _, _, checkedRun, canonicalRun.steps, rfl, seen,
-      ⟨rfl, frame.pending, frame.results, frame.cancels, frame.blocked, frame.thread, frame.frames, frame.rest⟩,
+      ⟨rfl, rfl, frame.pending, frame.results, frame.cancels, frame.blocked, frame.thread, frame.frames, frame.rest⟩,
       rfl, rfl, result.2.1, result.2.2, trivial⟩
   | error reason =>
     exact ⟨canon, .trapped reason, _, _, _, _, checkedRun, canonicalRun.steps, rfl, seen, rfl, rfl, result⟩
@@ -1101,7 +1106,7 @@ theorem replies {route : GiveEffectRoute} (site : PayloadRoot.Site grow sig rout
       simpa only [Cursor.control, callerAt, PayloadRoot.Site.reply, reply] using checkAt
     let finished := { left with
       host := left.host.record reply.1
-      ctl := ⟨check.thread, .core ((core3 grow).resume left.store.core site.core (.values reply.2)) site.resume, segments⟩ :: check.rest }
+      ctl := ⟨check.thread, .core ((core3 grow).resume left.core site.core (.values reply.2)) site.resume, segments⟩ :: check.rest }
     have resumes (dispatch : Call (core3 grow) → Session grow sig (Ret (core3 grow))) :
         Steps profile ready dispatch left [.tau, .tau, .tau] finished := Plain.give_completion_steps reply atReply
     exact ⟨.refused issue, _, rhs, finished, right, appendRun checkedRun (resumes _), canonRun, same,
@@ -1153,18 +1158,18 @@ private theorem listCompiled {item : Field} {element : Stored.TypeOf} (matched :
   | primitive | enum | flags | context | owner | aggregate | fixed | map | sum => cases matched
 
 private def PlacedFieldRule (compare : FieldComparison grow sig)
-    (older : ReturnFrame.Substitutions (core3 grow) (HostState sig)) (origin : CStore (core3 grow))
+    (older : ReturnFrame.Substitutions (core3 grow) (HostState sig)) (origin : (core3 grow).Store (CanonHost (core3 grow)))
     (destination : RecordDestination) (inst : InstId) (item : Field) (address : Nat) : Prop :=
   ∀ index (checkNext : CheckNext grow sig) (canonNext : CanonNext grow sig) left right check canon,
-    LinkedCallback.ChildFrameOver older left right check canon → Core3.Grows origin.core left.store.core →
-    (core3 grow).memAddrType? left.store.core destination.memory = some destination.width →
-    placement destination left.store (layout destination.width item.type) address = .ok () →
+    LinkedCallback.ChildFrameOver older left right check canon → Core3.Grows origin left.core →
+    (core3 grow).memAddrType? left.core destination.memory = some destination.width →
+    placement destination left.core (layout destination.width item.type) address = .ok () →
     left.ctl = check.control (Record.Effects.field recordClaims Limits.spec Quirks.none (destination.context inst)
       destination.width item index (.memory address) >>= checkNext) →
     right.ctl = canon.control (CanonicalTree.field Limits.spec Quirks.none (destination.context inst)
       destination.width item (.memory address) >>= canonNext) →
     ∀ finish : Finish grow sig, (∀ reached reference check canon, LinkedCallback.ChildFrameOver older reached reference check canon →
-      Core3.Grows origin.core reached.store.core → reached.ctl = check.control (checkNext (.ok ())) →
+      Core3.Grows origin reached.core → reached.ctl = check.control (checkNext (.ok ())) →
       reference.ctl = canon.control (canonNext ()) → finish reached reference check canon) →
     compare item index address left right check canon checkNext canonNext finish
 
@@ -1176,9 +1181,9 @@ private theorem placedFieldOfRule {compare : FieldComparison grow sig} {older or
 
 private theorem liveElementsRule (destination : RecordDestination) (inst : InstId) (element : Stored.TypeOf)
     (entries : List Field) (index basePtr count position bytes : Nat) (compare : FieldComparison grow sig)
-    (older : ReturnFrame.Substitutions (core3 grow) (HostState sig)) (origin : CStore (core3 grow))
-    (width : (core3 grow).memAddrType? origin.core destination.memory = some destination.width)
-    (sized : (core3 grow).memSize? origin.core destination.memory = some bytes)
+    (older : ReturnFrame.Substitutions (core3 grow) (HostState sig)) (origin : (core3 grow).Store (CanonHost (core3 grow)))
+    (width : (core3 grow).memAddrType? origin destination.memory = some destination.width)
+    (sized : (core3 grow).memSize? origin destination.memory = some bytes)
     (aligned : basePtr = alignTo basePtr (layout destination.width element).alignment)
     (bounds : basePtr + count * (layout destination.width element).size ≤ bytes)
     (remaining : position + entries.length ≤ count)
@@ -1186,10 +1191,10 @@ private theorem liveElementsRule (destination : RecordDestination) (inst : InstI
     (children : ∀ item ∈ entries, ∀ address, PlacedFieldRule compare older origin destination inst item address)
     (checkNext : CheckNext grow sig) (canonNext : CanonNext grow sig) (finish : Finish grow sig)
     (done : ∀ left right check canon, LinkedCallback.ChildFrameOver older left right check canon →
-      Core3.Grows origin.core left.store.core → left.ctl = check.control (checkNext (.ok ())) →
+      Core3.Grows origin left.core → left.ctl = check.control (checkNext (.ok ())) →
       right.ctl = canon.control (canonNext ()) → finish left right check canon)
     {left right : Config (core3 grow) (HostState sig)} {check canon : Cursor (E := core3 grow) (HostState sig)}
-    (frame : LinkedCallback.ChildFrameOver older left right check canon) (growth : Core3.Grows origin.core left.store.core) :
+    (frame : LinkedCallback.ChildFrameOver older left right check canon) (growth : Core3.Grows origin left.core) :
     let stride := (layout destination.width element).size
     let pointer := basePtr + position * stride
     left.ctl = check.control (Record.Effects.elements recordClaims Limits.spec Quirks.none
@@ -1222,7 +1227,7 @@ private theorem liveElementsRule (destination : RecordDestination) (inst : InstI
       change Prog.bind (Prog.bind _ (fun _ => _)) canonNext = Prog.bind _ canonical
       exact Prog.bind_assoc _ _ _
     have valid : position < count := Nat.lt_of_lt_of_le (by simp) remaining
-    have placed : placement destination left.store (layout destination.width item.type) pointer = .ok () := by
+    have placed : placement destination left.core (layout destination.width item.type) pointer = .ok () := by
       rw [shapes item (by simp)]
       exact (list_entry_placement_of_growth destination inst element growth width sized aligned bounds valid).2
     refine children item (by simp) pointer index checked canonical left right check canon frame growth
@@ -1240,25 +1245,25 @@ private theorem liveElementsRule (destination : RecordDestination) (inst : InstI
 theorem livePublish (destination : RecordDestination) (inst : InstId) (pointer count : Nat)
     (output : Stored.Lower.Output) (checkNext : ValueCheckNext grow sig output) (canonNext : ValueCanonNext grow sig output)
     (finish : ValueFinish grow sig output) {older : ReturnFrame.Substitutions (core3 grow) (HostState sig)}
-    {origin : CStore (core3 grow)}
+    {origin : (core3 grow).Store (CanonHost (core3 grow))}
     (done : ∀ value left right check canon, LinkedCallback.ChildFrameOver older left right check canon →
-      Core3.Grows origin.core left.store.core → left.ctl = check.control (checkNext (.ok value)) →
+      Core3.Grows origin left.core → left.ctl = check.control (checkNext (.ok value)) →
       right.ctl = canon.control (canonNext value) → finish value left right check canon)
     {left right : Config (core3 grow) (HostState sig)} {check canon : Cursor (E := core3 grow) (HostState sig)}
-    (paired : LinkedCallback.ChildFrameOver older left right check canon) (kept : Core3.Grows origin.core left.store.core)
+    (paired : LinkedCallback.ChildFrameOver older left right check canon) (kept : Core3.Grows origin left.core)
     (leftAt : left.ctl = check.control (ListLower.publish (destination.context inst) destination.width pointer count output >>= fun value => checkNext (.ok value)))
     (rightAt : right.ctl = canon.control (ListLower.publish (destination.context inst) destination.width pointer count output >>= canonNext)) :
     LiveListPublish profile ready base bindings output checkNext canonNext finish left right check canon := by
   obtain ⟨store, result, labels, observed, lhsRun, rhsRun, tracks, path, occurrences⟩ :=
     collection_descriptor_occurrences_between (profile := profile) (ready := ready) (dispatch := specDispatch ready base)
       (reference := specDispatch ready (LiveDispatch.host bindings base)) (destination.context inst) destination.width
-      output pointer count left right check canon (fun value => checkNext (.ok value)) canonNext paired.store leftAt rightAt
+      output pointer count left right check canon (fun value => checkNext (.ok value)) canonNext (Prod.ext paired.store paired.core) leftAt rightAt
   refine ⟨store, result, labels, observed, lhsRun, rhsRun, path, CallbackPrefix.localLeafTransport occurrences, ?_⟩
   intro value returned
   have chain := kept.trans lhsRun.grows
   subst result
   exact ⟨fun depth => (tracks value rfl depth).1, fun depth => (tracks value rfl depth).2,
-    done value _ _ check canon ⟨rfl, paired.pending, paired.results, paired.cancels, paired.blocked, paired.thread,
+    done value _ _ check canon ⟨rfl, rfl, paired.pending, paired.results, paired.cancels, paired.blocked, paired.thread,
       paired.frames, paired.rest⟩ chain rfl rfl⟩
 
 theorem collectionElementFoci (destination : RecordDestination) (inst : InstId) (entries : List Field)
@@ -1287,13 +1292,13 @@ theorem collectionElementFoci (destination : RecordDestination) (inst : InstId) 
 private theorem liveListVisitor (destination : RecordDestination) (inst : InstId) (element : Stored.TypeOf)
     (entries : List Field) (index : Nat) (output : Stored.Lower.Output) (compare : FieldComparison grow sig)
     (older : ReturnFrame.Substitutions (core3 grow) (HostState sig))
-    (origin initial : CStore (core3 grow)) (growth : Core3.Grows origin.core initial.core)
+    (origin initial : (core3 grow).Store (CanonHost (core3 grow))) (growth : Core3.Grows origin initial)
     (shapes : Field.EntriesMatch entries element)
     (children : ∀ item ∈ entries, ∀ reached address, PlacedFieldRule compare older reached destination inst item address)
     (checkNext : ValueCheckNext grow sig output) (canonNext : ValueCanonNext grow sig output)
     (finish : ValueFinish grow sig output)
     (done : ∀ value left right check canon, LinkedCallback.ChildFrameOver older left right check canon →
-      Core3.Grows origin.core left.store.core → left.ctl = check.control (checkNext (.ok value)) →
+      Core3.Grows origin left.core → left.ctl = check.control (checkNext (.ok value)) →
       right.ctl = canon.control (canonNext value) → finish value left right check canon) :
     CollectionVisitor destination inst (.list element) element entries index output checkNext canonNext older initial
       (liveListTail profile ready base bindings destination inst element entries index output compare checkNext canonNext finish) := by
@@ -1310,9 +1315,9 @@ private theorem liveListVisitor (destination : RecordDestination) (inst : InstId
       destination inst pointer entries.length output checkNext canonNext finish done
       (left := left) (right := right) (check := cursor) (canon := peer) paired (growth.trans (grown.trans kept)) leftAt rightAt
   simpa only [liveListTail, Nat.zero_mul, Nat.add_zero] using
-    liveElementsRule destination inst element entries 0 pointer entries.length 0 bytes compare older lhs.store
+    liveElementsRule destination inst element entries 0 pointer entries.length 0 bytes compare older lhs.core
       width sized aligned bounds (Nat.zero_add _).le
-      (fun item member => (entries_match_of_mem shapes member).type_eq) (fun item member => children item member lhs.store)
+      (fun item member => (entries_match_of_mem shapes member).type_eq) (fun item member => children item member lhs.core)
       checked canonical _ publish frame (Core3.Grows.refl _)
       (by simpa only [Nat.zero_mul, Nat.add_zero] using checkElements)
       (by simpa only [Nat.zero_mul, Nat.add_zero, mode] using canonElements)
@@ -1320,7 +1325,7 @@ private theorem liveListVisitor (destination : RecordDestination) (inst : InstId
 private theorem nominalListRule (destination : RecordDestination) (inst : InstId) (depth : Nat)
     {schema : Stored.TypeOf} (family : NominalListType depth schema) (item : Field) (address : Nat)
     (matched : item.LayoutMatches schema) (emitted : item.Emitted)
-    {origin : CStore (core3 grow)}
+    {origin : (core3 grow).Store (CanonHost (core3 grow))}
     (embedder : base.embedder = (Scheduled.host (grow := grow) bindings).embedder)
     {older : ReturnFrame.Substitutions (core3 grow) (HostState sig)} :
     FieldRule (liveNominalList profile ready base bindings older destination inst depth) older origin destination inst item address := by
@@ -1338,7 +1343,7 @@ private theorem nominalListRule (destination : RecordDestination) (inst : InstId
       intro index checkNext canonNext left right check canon frame growth checkAt canonAt finish ends
       exact ⟨element, entries, rfl, collectionEntryVisiting destination inst (.list element) element entries index (.memory address)
         checkNext canonNext frame checkAt canonAt embedder _
-          (liveListVisitor destination inst element entries index (.memory address) _ older origin left.store growth
+          (liveListVisitor destination inst element entries index (.memory address) _ older origin left.core growth
             shapes (fun child member _ slot => placedFieldOfRule
               (ih family child slot (entries_match_of_mem shapes member) (compiled child member)))
             checkNext canonNext (fun () => finish) (fun _ => ends)) (initialSlots left right)⟩
@@ -1347,7 +1352,7 @@ private theorem mapPlacementOccurrences (destination : RecordDestination) (inst 
     (element : Stored.TypeOf) (output : Stored.Lower.Output)
     (before : Config (core3 grow) (HostState sig)) (canon : Cursor (E := core3 grow) (HostState sig))
     (next : AddrType → Session grow sig (Ret (core3 grow)))
-    (width : (core3 grow).memAddrType? before.store.core destination.memory = some destination.width)
+    (width : (core3 grow).memAddrType? before.core destination.memory = some destination.width)
     (atPlacement : before.ctl = canon.control (mapFieldPlacement (destination.context inst)
       (CanonicalTree.EntryMode.forOutput destination.width (.map key element) output) next)) :
     ∃ labels, visible labels = [] ∧ (∀ place, Prefix profile ready
@@ -1362,12 +1367,12 @@ private theorem mapPlacementOccurrences (destination : RecordDestination) (inst 
       simp_all [mapFieldPlacement, CanonicalTree.EntryMode.forOutput]
     exact ⟨[], rfl, fun place => same ▸ .done before place, same ▸ .done before⟩
   | flat =>
-    have reached : ptrTypeIn before.store (destination.context inst) = destination.width := by
-      simp [ptrTypeIn, RecordDestination.context, CanonOpts.ptrType, width]
+    have reached : ptrTypeIn ((core3 grow).view before.core) (destination.context inst) = destination.width := by
+      simp [ptrTypeIn, RecordDestination.context, CanonOpts.ptrType, CoreEngine.view, width]
     have tracks (place : Location) : Prefix profile ready (specDispatch ready (LiveDispatch.host bindings base)) before place [.tau]
         { before with ctl := canon.control (next destination.width) } place := by
-      change before.ctl = canon.control (.op .get (fun store => next (ptrTypeIn store (destination.context inst)))) at atPlacement
-      simpa only [reached, Cursor.control] using (Prefix.read_at (profile := profile)
+      change before.ctl = canon.control (.op .readCore (fun view => next (ptrTypeIn view (destination.context inst)))) at atPlacement
+      simpa only [reached, Cursor.control] using (Prefix.read_core_at (profile := profile)
         (ready := ready) (dispatch := specDispatch ready (LiveDispatch.host bindings base)) place atPlacement)
     exact ⟨[.tau], rfl, tracks, .read ⟨tracks, rfl, rfl⟩ (.done _)⟩
 
@@ -1375,7 +1380,7 @@ private theorem mapPlacement (destination : RecordDestination) (inst : InstId) (
     (element : Stored.TypeOf) (output : Stored.Lower.Output)
     (before : Config (core3 grow) (HostState sig)) (canon : Cursor (E := core3 grow) (HostState sig))
     (next : AddrType → Session grow sig (Ret (core3 grow)))
-    (width : (core3 grow).memAddrType? before.store.core destination.memory = some destination.width)
+    (width : (core3 grow).memAddrType? before.core destination.memory = some destination.width)
     (atPlacement : before.ctl = canon.control (mapFieldPlacement (destination.context inst)
       (CanonicalTree.EntryMode.forOutput destination.width (.map key element) output) next)) :
     ∃ labels, visible labels = [] ∧ RetainsActiveSlots profile ready
@@ -1390,9 +1395,9 @@ theorem stringMapKey (destination : RecordDestination) (inst : InstId) (element 
     (fitRoot : Stored.Lower.fits Quirks.none destination.encoding destination.width schema root.value = true)
     (allocator : Field.AllocatorFor destination.realloc root)
     (path : Field.Descendant root (.aggregate (.record (mapEntryFields .string element)) [key.field, value]))
-    (origin : CStore (core3 grow)) (basePtr bytes count entryIndex issueIndex : Nat)
-    (width : (core3 grow).memAddrType? origin.core destination.memory = some destination.width)
-    (sized : (core3 grow).memSize? origin.core destination.memory = some bytes)
+    (origin : (core3 grow).Store (CanonHost (core3 grow))) (basePtr bytes count entryIndex issueIndex : Nat)
+    (width : (core3 grow).memAddrType? origin destination.memory = some destination.width)
+    (sized : (core3 grow).memSize? origin destination.memory = some bytes)
     (aligned : basePtr = alignTo basePtr (layout destination.width (.record (mapEntryFields .string element))).alignment)
     (bounds : basePtr + count * (layout destination.width (.record (mapEntryFields .string element))).size ≤ bytes)
     (entry : entryIndex < count)
@@ -1400,7 +1405,7 @@ theorem stringMapKey (destination : RecordDestination) (inst : InstId) (element 
     (canonNext : Unit → Session grow sig (Ret (core3 grow)))
     {older : ReturnFrame.Substitutions (core3 grow) (HostState sig)}
     {left right : Config (core3 grow) (HostState sig)} {check canon : Cursor (E := core3 grow) (HostState sig)}
-    (frame : LinkedCallback.ChildFrameOver older left right check canon) (growth : Core3.Grows origin.core right.store.core)
+    (frame : LinkedCallback.ChildFrameOver older left right check canon) (growth : Core3.Grows origin right.core)
     (embedder : base.embedder = (Scheduled.host (grow := grow) bindings).embedder) :
     let cx := destination.context inst
     let type : Stored.TypeOf := .record (mapEntryFields .string element)
@@ -1430,7 +1435,7 @@ theorem stringMapKey (destination : RecordDestination) (inst : InstId) (element 
   have currentWidth := growth.memAddrType width
   obtain ⟨placed, checkTracks⟩ := map_key_placement (profile := profile) (ready := ready) (dispatch := specDispatch ready base)
     destination inst .string element keyPayload value origin basePtr bytes count entryIndex width sized aligned bounds entry issueIndex
-    left (frame.store ▸ growth) check checkNext checkAt
+    left (frame.core ▸ growth) check checkNext checkAt
   obtain ⟨canonLabels, canonQuiet, canonTracks, canonPlacement⟩ := mapPlacementOccurrences (profile := profile) (ready := ready) (base := base)
     (bindings := bindings) destination inst .string element output right canon _ currentWidth canonAt
   let checkKey := { left with ctl := check.control (Record.Effects.field recordClaims Limits.spec Quirks.none cx destination.width
@@ -1439,7 +1444,7 @@ theorem stringMapKey (destination : RecordDestination) (inst : InstId) (element 
     key.field keyOutput >>= afterKey destination.width) }
   obtain ⟨reads, keyLeft, keyRight, keyReads, canonReads⟩ := string_plan_entry_occurrences (profile := profile) (ready := ready)
     (dispatch := specDispatch ready base) (reference := specDispatch ready (LiveDispatch.host bindings base)) destination inst
-    key.value key.valid 0 keyOutput checkKey canonKey check canon following (afterKey destination.width) frame.store currentWidth
+    key.value key.valid 0 keyOutput checkKey canonKey check canon following (afterKey destination.width) (Prod.ext frame.store frame.core) currentWidth
     realloc fit placed rfl rfl
   unfold StringKeyReplay StringKeyThen
   have placementReads : SilentLocalPath profile ready (specDispatch ready base) left [.tau] checkKey :=
@@ -1452,26 +1457,26 @@ theorem stringMapKey (destination : RecordDestination) (inst : InstId) (element 
     rfl
   · exact fun depth => (checkTracks depth).append (keyLeft depth)
   · exact fun depth => (canonTracks depth).append (keyRight depth)
-  · exact ⟨frame.store, frame.pending, frame.results, frame.cancels, frame.blocked, frame.thread, frame.frames, frame.rest⟩
+  · exact ⟨frame.store, frame.core, frame.pending, frame.results, frame.cancels, frame.blocked, frame.thread, frame.frames, frame.rest⟩
   · refine CallbackPrefix.stringReplay (origin := origin) _ 0 _ _ _ ?_ ?_ ?_ ?_ embedder ?_
-    · exact ⟨frame.store, frame.pending, frame.results, frame.cancels, frame.blocked, frame.thread, frame.frames, frame.rest⟩
-    · exact frame.store ▸ growth
+    · exact ⟨frame.store, frame.core, frame.pending, frame.results, frame.cancels, frame.blocked, frame.thread, frame.frames, frame.rest⟩
+    · exact frame.core ▸ growth
     · rfl
     · rfl
     · intro pointer lhs rhs cursor peer frame grew checkAt canonAt
       refine ⟨frame, grew, ?_⟩
       exact string_descriptor_occurrences cx destination.width keyOutput _ pointer lhs rhs cursor peer
-        (fun result => following (.ok result)) (afterKey destination.width) frame.store checkAt canonAt
+        (fun result => following (.ok result)) (afterKey destination.width) (Prod.ext frame.store frame.core) checkAt canonAt
 
 private theorem nominalMapValue (destination : RecordDestination) (inst : InstId) (key : WIT.KeyType)
     (element : Stored.TypeOf) (output : Stored.Lower.Output) (value : Field) (afterKey issueIndex : Nat)
     (nominal : NominalElement element) (matched : value.LayoutMatches element) (emitted : value.Emitted)
-    (origin : CStore (core3 grow)) (width : (core3 grow).memAddrType? origin.core destination.memory = some destination.width)
+    (origin : (core3 grow).Store (CanonHost (core3 grow))) (width : (core3 grow).memAddrType? origin destination.memory = some destination.width)
     (checkNext : Except RecordLower.Issue Unit → Session grow sig (Ret (core3 grow)))
     (canonNext : Unit → Session grow sig (Ret (core3 grow)))
     {older : ReturnFrame.Substitutions (core3 grow) (HostState sig)}
     {left right : Config (core3 grow) (HostState sig)} {check canon : Cursor (E := core3 grow) (HostState sig)}
-    (frame : LinkedCallback.ChildFrameOver older left right check canon) (growth : Core3.Grows origin.core left.store.core) :
+    (frame : LinkedCallback.ChildFrameOver older left right check canon) (growth : Core3.Grows origin left.core) :
     let cx := destination.context inst
     let mode := CanonicalTree.EntryMode.forOutput destination.width (.map key element) output
     let pending := mapValueProgram destination inst mode value afterKey canonNext
@@ -1480,21 +1485,21 @@ private theorem nominalMapValue (destination : RecordDestination) (inst : InstId
     left.ctl = check.control (Record.Effects.field recordClaims Limits.spec Quirks.none cx destination.width value 1
       (.memory valPtr) >>= report) → right.ctl = canon.control pending →
     CollectionSegment profile ready base bindings older left right check checkNext canonNext 0
-      (· = pending) (fun reached => Core3.Grows origin.core reached.core) := by
+      (· = pending) (fun reached => Core3.Grows origin reached.2) := by
   intro cx mode pending valPtr report checkAt canonAt
   let canonBody := fun reached => CanonicalTree.field Limits.spec Quirks.none cx destination.width value
     (.memory (alignTo afterKey (layout reached value.type).alignment)) >>= canonNext
   obtain ⟨placement, quietPlacement, tracksPlacement⟩ := mapPlacement (profile := profile) (ready := ready) (base := base)
     (bindings := bindings) destination inst key element output right canon canonBody
-    ((frame.store ▸ growth : Core3.Grows origin.core right.store.core).memAddrType width) canonAt
+    ((frame.core ▸ growth : Core3.Grows origin right.core).memAddrType width) canonAt
   let afterPlacement := { right with ctl := canon.control (canonBody destination.width) }
   have placed : LinkedCallback.ChildFrameOver older left afterPlacement check canon :=
-    ⟨frame.store, frame.pending, frame.results, frame.cancels, frame.blocked, frame.thread, frame.frames, frame.rest⟩
+    ⟨frame.store, frame.core, frame.pending, frame.results, frame.cancels, frame.blocked, frame.thread, frame.frames, frame.rest⟩
   have leaf := LinkedCallback.ChildFrameOver.handle_field_then_between
     (profile := profile) (ready := ready) (dispatch := specDispatch ready base)
     (reference := specDispatch ready (LiveDispatch.host bindings base)) destination inst value (nominalEntry nominal matched emitted)
     1 (.memory valPtr) report canonNext placed growth checkAt rfl
-    (next := fun _ lhs rhs check canon => LinkedCallback.ChildFrameOver older lhs rhs check canon ∧ Core3.Grows origin.core lhs.store.core)
+    (next := fun _ lhs rhs check canon => LinkedCallback.ChildFrameOver older lhs rhs check canon ∧ Core3.Grows origin lhs.core)
     (fun _ _ _ _ _ related grown _ _ => ⟨related, grown⟩)
   unfold LinkedCallback.HandleFieldThenBetween at leaf
   cases live : liveLeafPlan left.store left.host.writer 1 value with
@@ -1503,10 +1508,10 @@ private theorem nominalMapValue (destination : RecordDestination) (inst : InstId
     obtain ⟨labels, quiet, steps⟩ := leaf
     have tracks := steps.tracks
     exact ⟨canon, .refused (.nested issueIndex issue), labels, [], _, right, (prefix_survives (tracks (.active 0 0))).1,
-      .refl _, frame.store, silent quiet, pending, rfl, rfl, canonAt, fun depth => tracks (.active 0 depth), fun depth => .done _ _⟩
+      .refl _, (Prod.ext frame.store frame.core), silent quiet, pending, rfl, rfl, canonAt, fun depth => tracks (.active 0 depth), fun depth => .done _ _⟩
   | ok plan =>
     rw [live] at leaf
-    obtain ⟨store, result, guard, checkLabels, canonLabels, quiet, seenLeft, seenRight, runLeft, runRight, _, _, success⟩ := leaf
+    obtain ⟨store, core, result, guard, checkLabels, canonLabels, quiet, seenLeft, seenRight, runLeft, runRight, _, _, success⟩ := leaf
     have runCanonical := appendRun (prefix_survives (tracksPlacement 0)).1 runRight
     cases result with
     | error reason =>
@@ -1520,10 +1525,10 @@ private theorem nominalMapValue (destination : RecordDestination) (inst : InstId
         fun depth => (tracksPlacement depth).append (rightTracks depth), kept⟩
       simp only [appendVisible, silent quiet, quietPlacement, List.nil_append, leafSilent seenLeft, leafSilent seenRight]
 
-theorem stringKeyNominalValue (origin : CStore (core3 grow)) (destination : RecordDestination) (inst : InstId)
+theorem stringKeyNominalValue (origin : (core3 grow).Store (CanonHost (core3 grow))) (destination : RecordDestination) (inst : InstId)
     (element : Stored.TypeOf) (output : Stored.Lower.Output) (key : LinkedCallback.StringField) (value : Field) (address issueIndex : Nat)
     (nominal : NominalElement element) (matched : value.LayoutMatches element) (emitted : value.Emitted)
-    (width : (core3 grow).memAddrType? origin.core destination.memory = some destination.width)
+    (width : (core3 grow).memAddrType? origin destination.memory = some destination.width)
     (checkNext : Except RecordLower.Issue Unit → Session grow sig (Ret (core3 grow)))
     (canonNext : Unit → Session grow sig (Ret (core3 grow)))
     {older : ReturnFrame.Substitutions (core3 grow) (HostState sig)}
@@ -1544,10 +1549,10 @@ theorem stringKeyNominalValue (origin : CStore (core3 grow)) (destination : Reco
     exact ⟨peer, .trapped reason, _, _, _, _, leftRun.steps, rightRun.steps, rfl, rfl, rfl, rfl, [], leafTrap observed⟩
   | ok result =>
     cases result
-    let checkValue := { lhs with store, ctl := cursor.control (following (.ok ())) }
-    let canonValue := { rhs with store, ctl := peer.control pending }
+    let checkValue := { lhs with store := store.1, core := store.2, ctl := cursor.control (following (.ok ())) }
+    let canonValue := { rhs with store := store.1, core := store.2, ctl := peer.control pending }
     have valueFrame : LinkedCallback.ChildFrameOver older checkValue canonValue cursor peer :=
-      ⟨rfl, frame.pending, frame.results, frame.cancels, frame.blocked, frame.thread, frame.frames, frame.rest⟩
+      ⟨rfl, rfl, frame.pending, frame.results, frame.cancels, frame.blocked, frame.thread, frame.frames, frame.rest⟩
     have tail := nominalMapValue (profile := profile) (ready := ready) (base := base) (bindings := bindings)
       destination inst .string element output value afterKey issueIndex nominal matched emitted origin width checkNext canonNext
       valueFrame (growth.trans leftRun.grows) rfl rfl
@@ -1557,9 +1562,9 @@ private theorem nominalMapEntry (destination : RecordDestination) (inst : InstId
     (output : Stored.Lower.Output)
     (keyData : LocalDataType (.prim key.toPrimitive)) (keyPayload : Stored.Payload (.prim key.toPrimitive))
     (value : Field) (nominal : NominalElement element) (matched : value.LayoutMatches element) (emitted : value.Emitted)
-    (origin : CStore (core3 grow)) (basePtr bytes count entryIndex : Nat)
-    (width : (core3 grow).memAddrType? origin.core destination.memory = some destination.width)
-    (sized : (core3 grow).memSize? origin.core destination.memory = some bytes)
+    (origin : (core3 grow).Store (CanonHost (core3 grow))) (basePtr bytes count entryIndex : Nat)
+    (width : (core3 grow).memAddrType? origin destination.memory = some destination.width)
+    (sized : (core3 grow).memSize? origin destination.memory = some bytes)
     (aligned : basePtr = alignTo basePtr (layout destination.width (.record (mapEntryFields key element))).alignment)
     (bounds : basePtr + count * (layout destination.width (.record (mapEntryFields key element))).size ≤ bytes)
     (entry : entryIndex < count) (issueIndex : Nat)
@@ -1567,7 +1572,7 @@ private theorem nominalMapEntry (destination : RecordDestination) (inst : InstId
     (canonNext : Unit → Session grow sig (Ret (core3 grow)))
     {older : ReturnFrame.Substitutions (core3 grow) (HostState sig)}
     {left right : Config (core3 grow) (HostState sig)} {check canon : Cursor (E := core3 grow) (HostState sig)}
-    (frame : LinkedCallback.ChildFrameOver older left right check canon) (growth : Core3.Grows origin.core right.store.core) :
+    (frame : LinkedCallback.ChildFrameOver older left right check canon) (growth : Core3.Grows origin right.core) :
     let cx := destination.context inst
     let type : Stored.TypeOf := .record (mapEntryFields key element)
     let ptr := basePtr + entryIndex * (layout destination.width type).size
@@ -1583,7 +1588,7 @@ private theorem nominalMapEntry (destination : RecordDestination) (inst : InstId
       CanonicalTree.field Limits.spec Quirks.none cx destination.width keyField
         (.memory (alignTo ptr (layout reached keyField.type).alignment)) >>= afterKey reached) →
     CollectionSegment profile ready base bindings older left right check checkNext canonNext 0
-      (· = afterKey destination.width ()) (fun reached => Core3.Grows origin.core reached.core) := by
+      (· = afterKey destination.width ()) (fun reached => Core3.Grows origin reached.2) := by
   intro cx type ptr keyField mode afterKey checkAt canonAt
   let keyArea := layout destination.width keyField.type
   let keyPtr := alignTo ptr keyArea.alignment
@@ -1598,7 +1603,7 @@ private theorem nominalMapEntry (destination : RecordDestination) (inst : InstId
   obtain ⟨store, result, checkKey, canonKey, runCheckKey, runCanonKey, keyLabels, keyStatus⟩ :=
     local_map_key_then_between (profile := profile) (ready := ready) (dispatch := specDispatch ready base)
       (reference := specDispatch ready (LiveDispatch.host bindings base)) destination inst key element keyData keyPayload value
-      origin basePtr bytes count entryIndex width sized aligned bounds entry issueIndex left canonKeyStart growth frame.store
+      origin basePtr bytes count entryIndex width sized aligned bounds entry issueIndex left canonKeyStart growth (Prod.ext frame.store frame.core)
       check canon frame.thread checkNext (afterKey destination.width) false checkAt rfl
   have keyRun := appendRun (prefix_survives (headTracks 0)).1 runCanonKey.steps
   have keySeen : visible checkKey = visible (headLabels ++ canonKey) := by
@@ -1611,10 +1616,10 @@ private theorem nominalMapEntry (destination : RecordDestination) (inst : InstId
   | ok result =>
     cases result
     obtain ⟨grown, trackedLeft, trackedRight⟩ := keyStatus
-    let checked := { left with store, ctl := check.control (checkValue >>= onChecked) }
-    let valueStart := { right with store, ctl := canon.control (afterKey destination.width ()) }
+    let checked := { left with store := store.1, core := store.2, ctl := check.control (checkValue >>= onChecked) }
+    let valueStart := { right with store := store.1, core := store.2, ctl := canon.control (afterKey destination.width ()) }
     have reached : LinkedCallback.ChildFrameOver older checked valueStart check canon :=
-      ⟨rfl, frame.pending, frame.results, frame.cancels, frame.blocked, frame.thread, frame.frames, frame.rest⟩
+      ⟨rfl, rfl, frame.pending, frame.results, frame.cancels, frame.blocked, frame.thread, frame.frames, frame.rest⟩
     have tail := nominalMapValue (profile := profile) (ready := ready) (base := base) (bindings := bindings)
       destination inst key element output value (keyPtr + keyArea.size) issueIndex nominal matched emitted origin width checkNext canonNext
       reached grown rfl rfl
@@ -1636,7 +1641,7 @@ theorem refusalReply {route : GiveEffectRoute} (site : PayloadRoot.Site grow sig
       (fun addr => canonicalCollectionTail site.destination site.inst entries area route.output addr
         (CanonicalTree.EntryMode.forOutput site.destination.width type route.output) >>= site.referenceReply) →
     Prefix profile ready (specDispatch ready base) site.checked (.active 0 0) leading checked (.active 0 1) →
-    (core3 grow).memSize? checked.store.core site.destination.memory = some bytes →
+    (core3 grow).memSize? checked.core site.destination.memory = some bytes →
     pointer = alignTo pointer area.alignment → pointer + entries.length * area.size ≤ bytes →
     Stored.OwnedMemory.Claims.Record.prepare checked.store checked.host.writer (Field.listObjects entries) = .error issue →
     ∃ (canon : Cursor (E := core3 grow) (HostState sig)) (checkedLabels canonLabels : Trace grow sig)
@@ -1645,7 +1650,7 @@ theorem refusalReply {route : GiveEffectRoute} (site : PayloadRoot.Site grow sig
       Steps profile ready (specDispatch ready base) checked (checkedLabels ++ [.tau, .tau, .tau])
         { checked with
           host := checked.host.record reply.1
-          ctl := ⟨check.thread, .core ((core3 grow).resume checked.store.core site.core (.values reply.2)) site.resume,
+          ctl := ⟨check.thread, .core ((core3 grow).resume checked.core site.core (.values reply.2)) site.resume,
             segments⟩ :: check.rest } ∧
       RetainsBelowTop profile ready (specDispatch ready (LiveDispatch.host bindings base)) canonical canonLabels
         { canonical with ctl := canon.control child } := by
@@ -1680,7 +1685,7 @@ theorem collectionCaller {route : GiveEffectRoute} (site : PayloadRoot.Site grow
       (some (.active 0 0)) checkTrace checked (some (.active 0 0)) →
     ∃ trace, Prefix profile ready (specDispatch ready base) site.checked (.active 0 0) trace checked (.active 0 1) := by
   intro area resume trail
-  have width := site.destination.check_width site.start.store linked.destination
+  have width := site.destination.check_width site.start.core linked.destination
   have checkAt : site.checked.ctl = site.cursor.control (Stored.OwnedMemory.Claims.Record.Effects.field
       recordClaims Limits.spec Quirks.none (site.destination.context site.inst) site.destination.width
       (.dynamic type element entries) 0 route.output >>= site.reply) := by
@@ -1709,7 +1714,7 @@ theorem localListReplies {route : GiveEffectRoute} (site : PayloadRoot.Site grow
         (site.reference site.referenceReply) site.cursor second) checkTrace canonTrace checked canonical (some (.active 0 0)) →
     HostFrame.Related.Paired wider checked canonical →
     checked.ctl = { check with frames := .prog first :: check.frames }.control (.pure (.nat pointer)) →
-    Core3.Grows site.checked.store.core checked.store.core →
+    Core3.Grows site.checked.core checked.core →
     CollectionReplies profile ready base bindings older site checked canonical
       (canonicalCollectionTail site.destination site.inst entries area route.output pointer >>= site.referenceReply) := by
   intro area first second mark paired returned growth
@@ -1717,7 +1722,7 @@ theorem localListReplies {route : GiveEffectRoute} (site : PayloadRoot.Site grow
   have matched := Stored.OwnedMemory.Claims.Record.preflightValue_layout _ _ _ _ _ objects compiled
   rw [field] at matched
   have children := listEntries matched
-  have width := site.destination.check_width site.start.store linked.destination
+  have width := site.destination.check_width site.start.core linked.destination
   have prepared : Stored.OwnedMemory.Claims.Record.prepare site.checked.store site.checked.host.writer
       (Field.listObjects entries) = .ok () := by rw [local_data_objects data children]; rfl
   obtain ⟨_, caller⟩ := collectionCaller site linked (.list element) element entries field prepared mark.checkedTrail
@@ -1744,7 +1749,7 @@ theorem nominalListReplies {route : GiveEffectRoute} (site : PayloadRoot.Site gr
         (site.reference site.referenceReply) site.cursor second) checkTrace canonTrace checked canonical (some (.active 0 0)) →
     HostFrame.Related.Paired wider checked canonical →
     checked.ctl = { check with frames := .prog first :: check.frames }.control (.pure (.nat pointer)) →
-    Core3.Grows site.checked.store.core checked.store.core →
+    Core3.Grows site.checked.core checked.core →
     CollectionSegmentReplies profile ready base bindings older site checked canonical
       (ListReturnStop site.destination site.inst entries area route.output pointer site.referenceReply) := by
   intro area first second mark paired returned growth
@@ -1758,7 +1763,7 @@ theorem nominalListReplies {route : GiveEffectRoute} (site : PayloadRoot.Site gr
     have handles : ∀ item ∈ entries, CanonicalHandle item := fun item member =>
       nominalEntry nominal (entries_match_of_mem entriesMatch member) (children item member)
     obtain ⟨_, caller⟩ := collectionCaller site linked (.list element) element entries field admitted mark.checkedTrail
-    have width := site.destination.check_width site.start.store linked.destination
+    have width := site.destination.check_width site.start.core linked.destination
     have cut := collectionRange (profile := profile) (ready := ready) site.destination site.inst (.list element) element
       entries route.output 0 pointer site.reply site.referenceReply mark paired returned width growth
     refine replies site caller (rangeThen site.destination site.inst element entries .value route.output 0 pointer
@@ -1780,9 +1785,9 @@ theorem nominalListReplies {route : GiveEffectRoute} (site : PayloadRoot.Site gr
 private theorem nominalMapElements (destination : RecordDestination) (inst : InstId) (key : WIT.KeyType) (element : Stored.TypeOf)
     (output : Stored.Lower.Output)
     (keyData : LocalDataType (.prim key.toPrimitive)) (nominal : NominalElement element)
-    (origin : CStore (core3 grow)) (basePtr bytes count : Nat)
-    (width : (core3 grow).memAddrType? origin.core destination.memory = some destination.width)
-    (sized : (core3 grow).memSize? origin.core destination.memory = some bytes)
+    (origin : (core3 grow).Store (CanonHost (core3 grow))) (basePtr bytes count : Nat)
+    (width : (core3 grow).memAddrType? origin destination.memory = some destination.width)
+    (sized : (core3 grow).memSize? origin destination.memory = some bytes)
     (aligned : basePtr = alignTo basePtr (layout destination.width (.record (mapEntryFields key element))).alignment)
     (bounds : basePtr + count * (layout destination.width (.record (mapEntryFields key element))).size ≤ bytes)
     (entries : List Field) (index : Nat) (room : index + entries.length ≤ count)
@@ -1793,7 +1798,7 @@ private theorem nominalMapElements (destination : RecordDestination) (inst : Ins
     (canonNext : Unit → Session grow sig (Ret (core3 grow)))
     {older : ReturnFrame.Substitutions (core3 grow) (HostState sig)}
     {left right : Config (core3 grow) (HostState sig)} {check canon : Cursor (E := core3 grow) (HostState sig)}
-    (frame : LinkedCallback.ChildFrameOver older left right check canon) (growth : Core3.Grows origin.core right.store.core) :
+    (frame : LinkedCallback.ChildFrameOver older left right check canon) (growth : Core3.Grows origin right.core) :
     let stride := (layout destination.width (.record (mapEntryFields key element))).size
     let ptr := basePtr + index * stride
     let cx := destination.context inst
@@ -1807,7 +1812,7 @@ private theorem nominalMapElements (destination : RecordDestination) (inst : Ins
   | nil =>
     intro _ _ _ _ checkAt canonAt
     simp only [Record.Effects.elements, CanonicalTree.elements, Prog.bind_eq, Prog.pure_eq, Prog.pure_bind'] at checkAt canonAt
-    exact ⟨canon, .returned (), [], [], left, right, .refl _, .refl _, frame.store, rfl,
+    exact ⟨canon, .returned (), [], [], left, right, .refl _, .refl _, (Prod.ext frame.store frame.core), rfl,
       frame, checkAt, canonAt, fun depth => .done _ _, fun depth => .done _ _, trivial⟩
   | cons item rest ih =>
     intro stride ptr cx mode checkAt canonAt
@@ -1880,7 +1885,7 @@ private theorem nominalMapElements (destination : RecordDestination) (inst : Ins
       cases result
       obtain ⟨paired, reachedLeft, reachedRight, leftTracks, rightTracks, grown⟩ := status
       have next := ih (index + 1) nextRoom (fun child member => shape child (List.mem_cons_of_mem _ member))
-        paired (paired.store ▸ grown)
+        paired (paired.core ▸ grown)
       dsimp only at next
       have advance : basePtr + (index + 1) * (layout destination.width (.record (mapEntryFields key element))).size = ptr + stride := nextPtr
       rw [advance] at next
@@ -1926,19 +1931,19 @@ private theorem mapValueLayout {key : WIT.KeyType} {element : Stored.TypeOf} {ke
 
 private theorem liveMapEntry (destination : RecordDestination) (inst : InstId) (key : WIT.KeyType) (element : Stored.TypeOf)
     (output : Stored.Lower.Output) (keyData : LocalDataType (.prim key.toPrimitive))
-    (keyPayload : Stored.Payload (.prim key.toPrimitive)) (value : Field) (origin : CStore (core3 grow))
+    (keyPayload : Stored.Payload (.prim key.toPrimitive)) (value : Field) (origin : (core3 grow).Store (CanonHost (core3 grow)))
     (basePtr bytes count idx : Nat)
-    (width : (core3 grow).memAddrType? origin.core destination.memory = some destination.width)
-    (sized : (core3 grow).memSize? origin.core destination.memory = some bytes)
+    (width : (core3 grow).memAddrType? origin destination.memory = some destination.width)
+    (sized : (core3 grow).memSize? origin destination.memory = some bytes)
     (aligned : basePtr = alignTo basePtr (layout destination.width (.record (mapEntryFields key element))).alignment)
     (bounds : basePtr + count * (layout destination.width (.record (mapEntryFields key element))).size ≤ bytes)
     (entry : idx < count) (compare : FieldComparison grow sig)
     (checkNext : CheckNext grow sig) (canonNext : CanonNext grow sig) (finish : Finish grow sig)
     {older : ReturnFrame.Substitutions (core3 grow) (HostState sig)}
     {left right : Config (core3 grow) (HostState sig)} {check canon : Cursor (E := core3 grow) (HostState sig)}
-    (frame : LinkedCallback.ChildFrameOver older left right check canon) (growth : Core3.Grows origin.core right.store.core)
+    (frame : LinkedCallback.ChildFrameOver older left right check canon) (growth : Core3.Grows origin right.core)
     (done : ∀ lhs rhs check canon, LinkedCallback.ChildFrameOver older lhs rhs check canon →
-      Core3.Grows origin.core lhs.store.core → lhs.ctl = check.control (checkNext (.ok ())) →
+      Core3.Grows origin lhs.core → lhs.ctl = check.control (checkNext (.ok ())) →
       rhs.ctl = canon.control (canonNext ()) → finish lhs rhs check canon) :
     let type : Stored.TypeOf := .record (mapEntryFields key element)
     let ptr := basePtr + idx * (layout destination.width type).size
@@ -1963,7 +1968,7 @@ private theorem liveMapEntry (destination : RecordDestination) (inst : InstId) (
   obtain ⟨store, result, lhs, rhs, checkRun, canonRun, observed, keyResult, _, occurrences⟩ :=
     local_map_key_then_between (profile := profile) (ready := ready) (dispatch := specDispatch ready base)
       (reference := specDispatch ready (LiveDispatch.host bindings base)) destination inst key element keyData keyPayload value
-      origin basePtr bytes count idx width sized aligned bounds entry idx left atKey growth frame.store
+      origin basePtr bytes count idx width sized aligned bounds entry idx left atKey growth (Prod.ext frame.store frame.core)
       check canon frame.thread checkNext pending true checkAt rfl
   refine ⟨keyRead, quiet, tracks, store, result, lhs, rhs, checkRun, canonRun, observed,
     CallbackPrefix.localLeafTransport occurrences, ?_⟩
@@ -1972,14 +1977,14 @@ private theorem liveMapEntry (destination : RecordDestination) (inst : InstId) (
   | ok data =>
     cases data
     obtain ⟨grown, checked, canonical⟩ := keyResult
-    let beforeValue := { right with store, ctl := canon.control (pending ()) }
+    let beforeValue := { right with store := store.1, core := store.2, ctl := canon.control (pending ()) }
     let valueBody := fun reached => CanonicalTree.field Limits.spec Quirks.none cx destination.width value
       (.memory (alignTo afterKey (layout reached value.type).alignment)) >>= canonNext
     obtain ⟨valueRead, silent, valueTracks, _⟩ := mapPlacementOccurrences (profile := profile) (ready := ready) (base := base) (bindings := bindings)
       destination inst key element output beforeValue canon valueBody (grown.memAddrType width) rfl
     refine ⟨checked, canonical, valueRead, silent, valueTracks, ?_⟩
     apply rule address 1 report canonNext
-    · exact ⟨rfl, frame.pending, frame.results, frame.cancels, frame.blocked, frame.thread, frame.frames, frame.rest⟩
+    · exact ⟨rfl, rfl, frame.pending, frame.results, frame.cancels, frame.blocked, frame.thread, frame.frames, frame.rest⟩
     · exact grown
     · exact grown.memAddrType width
     · simp only [address, valueType]
@@ -1989,7 +1994,7 @@ private theorem liveMapEntry (destination : RecordDestination) (inst : InstId) (
     · exact done
 
 private def MapSlotRule (destination : RecordDestination) (inst : InstId) (key : WIT.KeyType)
-    (element : Stored.TypeOf) (output : Stored.Lower.Output) (origin : CStore (core3 grow))
+    (element : Stored.TypeOf) (output : Stored.Lower.Output) (origin : (core3 grow).Store (CanonHost (core3 grow)))
     (older : ReturnFrame.Substitutions (core3 grow) (HostState sig))
     (payload : Stored.Payload (.prim key.toPrimitive)) (value : Field) (idx ptr : Nat)
     (compare : FieldComparison grow sig) (entry : MapEntryComparison grow sig) : Prop :=
@@ -1999,10 +2004,10 @@ private def MapSlotRule (destination : RecordDestination) (inst : InstId) (key :
   let mode := CanonicalTree.EntryMode.forOutput destination.width (.map key element) output
   ∀ (checkNext : CheckNext grow sig) (canonNext : CanonNext grow sig) (finish : Finish grow sig)
     {left right : Config (core3 grow) (HostState sig)} {check canon : Cursor (E := core3 grow) (HostState sig)},
-    LinkedCallback.ChildFrameOver older left right check canon → Core3.Grows origin.core right.store.core →
+    LinkedCallback.ChildFrameOver older left right check canon → Core3.Grows origin right.core →
     (∀ address, PlacedFieldRule compare older origin destination inst value address) →
     (∀ lhs rhs check canon, LinkedCallback.ChildFrameOver older lhs rhs check canon →
-      Core3.Grows origin.core lhs.store.core → lhs.ctl = check.control (checkNext (.ok ())) →
+      Core3.Grows origin lhs.core → lhs.ctl = check.control (checkNext (.ok ())) →
       rhs.ctl = canon.control (canonNext ()) → finish lhs rhs check canon) →
     left.ctl = check.control (Record.Effects.field recordClaims Limits.spec Quirks.none cx destination.width
       (.aggregate type [keyField, value]) idx (.memory ptr) >>= checkNext) →
@@ -2011,7 +2016,7 @@ private def MapSlotRule (destination : RecordDestination) (inst : InstId) (key :
 
 private theorem liveMapElementsRule (destination : RecordDestination) (inst : InstId) (key : WIT.KeyType)
     (element : Stored.TypeOf) (output : Stored.Lower.Output) (entryRule : MapEntryComparison grow sig)
-    (origin : CStore (core3 grow)) (basePtr count : Nat)
+    (origin : (core3 grow).Store (CanonHost (core3 grow))) (basePtr count : Nat)
     (entries : List Field) (idx : Nat) (room : idx + entries.length ≤ count) (compare : FieldComparison grow sig)
     {older : ReturnFrame.Substitutions (core3 grow) (HostState sig)}
     (keyAllowed : Stored.Payload (.prim key.toPrimitive) → Field → Prop)
@@ -2023,10 +2028,10 @@ private theorem liveMapElementsRule (destination : RecordDestination) (inst : In
         keyAllowed keyPayload value ∧ ∀ address, PlacedFieldRule compare older origin destination inst value address)
     (checkNext : CheckNext grow sig) (canonNext : CanonNext grow sig) (finish : Finish grow sig)
     (done : ∀ lhs rhs check canon, LinkedCallback.ChildFrameOver older lhs rhs check canon →
-      Core3.Grows origin.core lhs.store.core → lhs.ctl = check.control (checkNext (.ok ())) →
+      Core3.Grows origin lhs.core → lhs.ctl = check.control (checkNext (.ok ())) →
       rhs.ctl = canon.control (canonNext ()) → finish lhs rhs check canon)
     {left right : Config (core3 grow) (HostState sig)} {check canon : Cursor (E := core3 grow) (HostState sig)}
-    (frame : LinkedCallback.ChildFrameOver older left right check canon) (growth : Core3.Grows origin.core left.store.core) :
+    (frame : LinkedCallback.ChildFrameOver older left right check canon) (growth : Core3.Grows origin left.core) :
     let stride := (layout destination.width (.record (mapEntryFields key element))).size
     let ptr := basePtr + idx * stride
     let cx := destination.context inst
@@ -2084,7 +2089,7 @@ private theorem liveMapElementsRule (destination : RecordDestination) (inst : In
             readWidth.bind fun reached => (valueBody keyWidth reached).bind canonical)
         simp only [canonical, Prog.bind_eq, Prog.bind_assoc, Prog.pure_bind']
     refine ⟨keyPayload, value, entry, solve keyPayload value allowed idx valid checked canonical _
-      frame (frame.store ▸ growth) rule ?_ atHead atCanonHead⟩
+      frame (frame.core ▸ growth) rule ?_ atHead atCanonHead⟩
     intro lhs rhs check canon paired kept checkAt canonAt
     have tail := ih (idx + 1) nextRoom (fun child member => shape child (.tail _ member)) paired kept
     dsimp only at tail
@@ -2096,9 +2101,9 @@ private def MapEntryResolver (destination : RecordDestination) (inst : InstId) (
     (entry : MapEntryComparison grow sig) (older : ReturnFrame.Substitutions (core3 grow) (HostState sig))
     (keyAllowed : Stored.Payload (.prim key.toPrimitive) → Field → Prop) : Prop :=
   let area := layout destination.width (.record (mapEntryFields key element))
-  ∀ (origin : CStore (core3 grow)) (pointer bytes : Nat),
-    (core3 grow).memAddrType? origin.core destination.memory = some destination.width →
-    (core3 grow).memSize? origin.core destination.memory = some bytes →
+  ∀ (origin : (core3 grow).Store (CanonHost (core3 grow))) (pointer bytes : Nat),
+    (core3 grow).memAddrType? origin destination.memory = some destination.width →
+    (core3 grow).memSize? origin destination.memory = some bytes →
     pointer = alignTo pointer area.alignment → pointer + count * area.size ≤ bytes →
     ∀ payload value, keyAllowed payload value → ∀ idx, idx < count →
       MapSlotRule destination inst key element output origin older payload value idx (pointer + idx * area.size) compare entry
@@ -2106,16 +2111,16 @@ private def MapEntryResolver (destination : RecordDestination) (inst : InstId) (
 private theorem liveMapVisitorWith (destination : RecordDestination) (inst : InstId) (key : WIT.KeyType) (element : Stored.TypeOf)
     (entries : List Field) (index : Nat) (output : Stored.Lower.Output) (compare : FieldComparison grow sig)
     (entry : MapEntryComparison grow sig) (older : ReturnFrame.Substitutions (core3 grow) (HostState sig))
-    (origin : CStore (core3 grow))
+    (origin : (core3 grow).Store (CanonHost (core3 grow)))
     (keyAllowed : Stored.Payload (.prim key.toPrimitive) → Field → Prop)
     (solve : MapEntryResolver destination inst key element entries.length output compare entry older keyAllowed)
     (shape : ∀ item ∈ entries, ∃ (payload : Stored.Payload (.prim key.toPrimitive)) (value : Field),
       item = .aggregate (.record (mapEntryFields key element)) [.data (.prim key.toPrimitive) payload, value] ∧
-        keyAllowed payload value ∧ ∀ (reached : CStore (core3 grow)) address, PlacedFieldRule compare older reached destination inst value address)
+        keyAllowed payload value ∧ ∀ (reached : (core3 grow).Store (CanonHost (core3 grow))) address, PlacedFieldRule compare older reached destination inst value address)
     (checkNext : ValueCheckNext grow sig output) (canonNext : ValueCanonNext grow sig output)
     (finish : ValueFinish grow sig output)
     (done : ∀ value lhs rhs check canon, LinkedCallback.ChildFrameOver older lhs rhs check canon →
-      Core3.Grows origin.core lhs.store.core → lhs.ctl = check.control (checkNext (.ok value)) →
+      Core3.Grows origin lhs.core → lhs.ctl = check.control (checkNext (.ok value)) →
       rhs.ctl = canon.control (canonNext value) → finish value lhs rhs check canon) :
     CollectionVisitor destination inst (.map key element) (.record (mapEntryFields key element)) entries index output
       checkNext canonNext older origin
@@ -2129,17 +2134,17 @@ private theorem liveMapVisitorWith (destination : RecordDestination) (inst : Ins
     checkNext canonNext checkAt canonAt
   have visits : ∀ item ∈ entries, ∃ (payload : Stored.Payload (.prim key.toPrimitive)) (value : Field),
       item = .aggregate (.record (mapEntryFields key element)) [.data (.prim key.toPrimitive) payload, value] ∧
-        keyAllowed payload value ∧ ∀ address, PlacedFieldRule compare older lhs.store destination inst value address := by
+        keyAllowed payload value ∧ ∀ address, PlacedFieldRule compare older lhs.core destination inst value address := by
     intro item member
     obtain ⟨payload, value, shape, allowed, compareAt⟩ := shape item member
-    exact ⟨payload, value, shape, allowed, compareAt lhs.store⟩
+    exact ⟨payload, value, shape, allowed, compareAt lhs.core⟩
   have publish := fun left right cursor peer paired kept leftAt rightAt =>
     livePublish (profile := profile) (ready := ready) (base := base) (bindings := bindings)
       destination inst pointer entries.length output checkNext canonNext finish done
       (left := left) (right := right) (check := cursor) (canon := peer) paired (grown.trans kept) leftAt rightAt
   simpa only [liveMapTailWith, Nat.zero_mul, Nat.add_zero] using
-    liveMapElementsRule destination inst key element output entry lhs.store pointer entries.length entries 0 (Nat.zero_add _).le
-      compare keyAllowed (solve lhs.store pointer bytes width sized aligned bounds) visits checked canonical
+    liveMapElementsRule destination inst key element output entry lhs.core pointer entries.length entries 0 (Nat.zero_add _).le
+      compare keyAllowed (solve lhs.core pointer bytes width sized aligned bounds) visits checked canonical
       (LiveListPublish profile ready base bindings output checkNext canonNext finish) publish frame (Core3.Grows.refl _)
       (by simpa only [Nat.zero_mul, Nat.add_zero] using checkElements)
       (by simpa only [Nat.zero_mul, Nat.add_zero] using canonElements)
@@ -2147,14 +2152,14 @@ private theorem liveMapVisitorWith (destination : RecordDestination) (inst : Ins
 private theorem liveMapVisitor (destination : RecordDestination) (inst : InstId) (key : WIT.KeyType) (element : Stored.TypeOf)
     (entries : List Field) (index : Nat) (output : Stored.Lower.Output) (compare : FieldComparison grow sig)
     (keyData : LocalDataType (.prim key.toPrimitive)) (older : ReturnFrame.Substitutions (core3 grow) (HostState sig))
-    (origin : CStore (core3 grow))
+    (origin : (core3 grow).Store (CanonHost (core3 grow)))
     (shape : ∀ item ∈ entries, ∃ (payload : Stored.Payload (.prim key.toPrimitive)) (value : Field),
       item = .aggregate (.record (mapEntryFields key element)) [.data (.prim key.toPrimitive) payload, value] ∧
-        value.type = element ∧ ∀ (reached : CStore (core3 grow)) address, FieldRule compare older reached destination inst value address)
+        value.type = element ∧ ∀ (reached : (core3 grow).Store (CanonHost (core3 grow))) address, FieldRule compare older reached destination inst value address)
     (checkNext : ValueCheckNext grow sig output) (canonNext : ValueCanonNext grow sig output)
     (finish : ValueFinish grow sig output)
     (done : ∀ value lhs rhs check canon, LinkedCallback.ChildFrameOver older lhs rhs check canon →
-      Core3.Grows origin.core lhs.store.core → lhs.ctl = check.control (checkNext (.ok value)) →
+      Core3.Grows origin lhs.core → lhs.ctl = check.control (checkNext (.ok value)) →
       rhs.ctl = canon.control (canonNext value) → finish value lhs rhs check canon) :
     CollectionVisitor destination inst (.map key element) (.record (mapEntryFields key element)) entries index output
       checkNext canonNext older origin
@@ -2229,9 +2234,9 @@ private theorem stringMapSlotRule (destination : RecordDestination) (inst : Inst
     (fitRoot : Stored.Lower.fits Quirks.none destination.encoding destination.width schema root.value = true)
     (allocator : Field.AllocatorFor destination.realloc root)
     {older : ReturnFrame.Substitutions (core3 grow) (HostState sig)}
-    (origin : CStore (core3 grow)) (pointer bytes count : Nat)
-    (width : (core3 grow).memAddrType? origin.core destination.memory = some destination.width)
-    (sized : (core3 grow).memSize? origin.core destination.memory = some bytes)
+    (origin : (core3 grow).Store (CanonHost (core3 grow))) (pointer bytes count : Nat)
+    (width : (core3 grow).memAddrType? origin destination.memory = some destination.width)
+    (sized : (core3 grow).memSize? origin destination.memory = some bytes)
     (aligned : pointer = alignTo pointer (layout destination.width (.record (mapEntryFields .string element))).alignment)
     (bounds : pointer + count * (layout destination.width (.record (mapEntryFields .string element))).size ≤ bytes)
     (payload : Stored.Payload (.prim .string)) (value : Field)
@@ -2267,7 +2272,7 @@ private theorem stringMapSlotRule (destination : RecordDestination) (inst : Inst
     | error reason => exact True.intro
     | ok valueDone =>
       cases valueDone
-      let beforeValue := { rhs with store, ctl := peer.control (pending ()) }
+      let beforeValue := { rhs with store := store.1, core := store.2, ctl := peer.control (pending ()) }
       let valueBody := fun reached => CanonicalTree.field Limits.spec Quirks.none cx destination.width value
         (.memory (alignTo keyEnd (layout reached value.type).alignment)) >>= canonNext
       have grew := kept.trans checkRun.grows
@@ -2275,7 +2280,7 @@ private theorem stringMapSlotRule (destination : RecordDestination) (inst : Inst
         (bindings := bindings) destination inst .string element output beforeValue peer valueBody (grew.memAddrType width) rfl
       refine ⟨fun depth => (tracks () rfl depth).1, fun depth => (tracks () rfl depth).2, widthRead, silent, placed, ?_⟩
       apply rule valuePtr 1 (aggregateNext idx checkNext) canonNext
-      · exact ⟨rfl, related.pending, related.results, related.cancels, related.blocked, related.thread, related.frames, related.rest⟩
+      · exact ⟨rfl, rfl, related.pending, related.results, related.cancels, related.blocked, related.thread, related.frames, related.rest⟩
       · exact grew
       · exact grew.memAddrType width
       · simp only [valuePtr, valueType]
@@ -2298,7 +2303,7 @@ private theorem dataCompiled {type : Stored.TypeOf} {item : Field} (data : Local
 
 private theorem localFieldThen (destination : RecordDestination) (inst : InstId) (type : Stored.TypeOf)
     (data : LocalDataType type) (payload : Stored.Payload type) (address : Nat)
-    {older : ReturnFrame.Substitutions (core3 grow) (HostState sig)} {origin : CStore (core3 grow)} :
+    {older : ReturnFrame.Substitutions (core3 grow) (HostState sig)} {origin : (core3 grow).Store (CanonHost (core3 grow))} :
     PlacedFieldRule (fun _ _ _ left right check canon checkNext canonNext finish =>
       LiveLocalFieldThen profile ready base bindings checkNext canonNext finish left right check canon)
       older origin destination inst (.data type payload) address := by
@@ -2306,9 +2311,9 @@ private theorem localFieldThen (destination : RecordDestination) (inst : InstId)
   obtain ⟨store, result, lhsTrace, rhsTrace, lhs, rhs, observed, cut, _, trails⟩ :=
     local_data_leaf_frame_between (profile := profile) (ready := ready) (dispatch := specDispatch ready base)
       (reference := specDispatch ready (LiveDispatch.host bindings base)) destination inst type data payload index
-      (.memory address) origin left right (frame.store ▸ growth)
-      (by simp [ptrTypeIn, CanonOpts.ptrType, RecordDestination.context, width]) placed
-      (trackOccurrences := true) frame.store check canon frame.thread checkNext canonNext checkAt canonAt
+      (.memory address) origin left right (frame.core ▸ growth)
+      (by simp [ptrTypeIn, CanonOpts.ptrType, RecordDestination.context, CoreEngine.view, width]) placed
+      (trackOccurrences := true) (Prod.ext frame.store frame.core) check canon frame.thread checkNext canonNext checkAt canonAt
   refine ⟨store, result, lhsTrace, rhsTrace, lhs, rhs.steps, observed, CallbackPrefix.localLeafTransport trails, ?_⟩
   cases result with
   | error reason => exact cut
@@ -2316,7 +2321,7 @@ private theorem localFieldThen (destination : RecordDestination) (inst : InstId)
     cases val
     obtain ⟨grew, checkTracks, canonTracks⟩ := cut
     exact ⟨checkTracks, canonTracks, ends _ _ check canon
-      ⟨rfl, frame.pending, frame.results, frame.cancels, frame.blocked, frame.thread, frame.frames, frame.rest⟩ grew rfl rfl⟩
+      ⟨rfl, rfl, frame.pending, frame.results, frame.cancels, frame.blocked, frame.thread, frame.frames, frame.rest⟩ grew rfl rfl⟩
 
 theorem stringCompiled {item : Field} (matched : item.LayoutMatches (.prim .string)) (emitted : item.Emitted) :
     ∃ str : LinkedCallback.StringField, item = str.field := by
@@ -2334,18 +2339,18 @@ private theorem stringValueThen (destination : RecordDestination) (inst : InstId
     (output : Stored.Lower.Output) {root : Field} {rootSchema : Stored.TypeOf}
     (source : CollectionSource destination root rootSchema) (path : Field.Descendant root str.field)
     (embedder : base.embedder = (Scheduled.host (grow := grow) bindings).embedder)
-    {older : ReturnFrame.Substitutions (core3 grow) (HostState sig)} {origin : CStore (core3 grow)}
+    {older : ReturnFrame.Substitutions (core3 grow) (HostState sig)} {origin : (core3 grow).Store (CanonHost (core3 grow))}
     {index : Nat} {left right : Config (core3 grow) (HostState sig)} {check canon : Cursor (E := core3 grow) (HostState sig)}
     {checkNext : ValueCheckNext grow sig output} {canonNext : ValueCanonNext grow sig output}
-    (frame : LinkedCallback.ChildFrameOver older left right check canon) (growth : Core3.Grows origin.core left.store.core)
-    (width : (core3 grow).memAddrType? left.store.core destination.memory = some destination.width)
-    (placed : rootPlacement destination left.store (.prim .string) output = .ok ())
+    (frame : LinkedCallback.ChildFrameOver older left right check canon) (growth : Core3.Grows origin left.core)
+    (width : (core3 grow).memAddrType? left.core destination.memory = some destination.width)
+    (placed : rootPlacement destination left.core (.prim .string) output = .ok ())
     (checkAt : left.ctl = check.control (Record.Effects.field recordClaims Limits.spec Quirks.none (destination.context inst)
       destination.width str.field index output >>= checkNext))
     (canonAt : right.ctl = canon.control (CanonicalTree.field Limits.spec Quirks.none (destination.context inst)
       destination.width str.field output >>= canonNext)) {finish : Nat → Finish grow sig}
     (ends : ∀ pointer lhs rhs cursor peer, LinkedCallback.ChildFrameOver older lhs rhs cursor peer →
-      Core3.Grows origin.core lhs.store.core →
+      Core3.Grows origin lhs.core →
       let plan := storePlanFor Quirks.none destination.encoding destination.width str.value
       lhs.ctl = cursor.control (stringPlanTail (destination.context inst) destination.width output plan pointer >>= fun res => checkNext (.ok res)) →
       rhs.ctl = peer.control (stringPlanTail (destination.context inst) destination.width output plan pointer >>= canonNext) →
@@ -2358,17 +2363,17 @@ private theorem stringValueThen (destination : RecordDestination) (inst : InstId
   obtain ⟨alloc, realloc⟩ := source.allocator str.field path rfl
   obtain ⟨reads, lhs, rhs, checkReads, canonReads⟩ := string_plan_entry_occurrences (profile := profile) (ready := ready)
     (dispatch := specDispatch ready base) (reference := specDispatch ready (LiveDispatch.host bindings base))
-    destination inst str.value str.valid index output left right check canon checkNext canonNext frame.store
-    (frame.store ▸ width) realloc fit placed checkAt canonAt
+    destination inst str.value str.valid index output left right check canon checkNext canonNext (Prod.ext frame.store frame.core)
+    (frame.core ▸ width) realloc fit placed checkAt canonAt
   let checked := fun pointer => stringPlanTail cx destination.width output plan pointer >>= fun res => checkNext (.ok res)
   let canonical := fun pointer => stringPlanTail cx destination.width output plan pointer >>= canonNext
   let checkBody := { left with ctl := check.control (runStoreSteps cx 0 plan.steps >>= checked) }
   let canonBody := { right with ctl := canon.control (runStoreSteps cx 0 plan.steps >>= canonical) }
   refine ⟨List.replicate reads .tau, [.tau], silent (fun _ member => List.eq_of_mem_replicate member),
-    rfl, lhs, rhs, checkReads, canonReads, ⟨frame.store, frame.pending, frame.results, frame.cancels, frame.blocked,
+    rfl, lhs, rhs, checkReads, canonReads, ⟨frame.store, frame.core, frame.pending, frame.results, frame.cancels, frame.blocked,
       frame.thread, frame.frames, frame.rest⟩, ?_⟩
   refine CallbackPrefix.stringReplay (origin := origin) (left := checkBody) (right := canonBody) cx 0 plan.steps checked canonical
-    ⟨frame.store, frame.pending, frame.results, frame.cancels, frame.blocked, frame.thread, frame.frames, frame.rest⟩
+    ⟨frame.store, frame.core, frame.pending, frame.results, frame.cancels, frame.blocked, frame.thread, frame.frames, frame.rest⟩
     growth rfl rfl embedder ends
 
 private theorem stringValueCommitWith (cx : LiftLowerContext (core3 grow)) (width : AddrType) (output : Stored.Lower.Output)
@@ -2381,18 +2386,18 @@ private theorem stringValueCommitWith (cx : LiftLowerContext (core3 grow)) (widt
     (canonAt : right.ctl = canon.control (stringPlanTail cx width output plan pointer >>= canonNext))
     {published : ValueFinish grow sig output}
     (done : ∀ value lhs rhs check canon, LinkedCallback.ChildFrameOver older lhs rhs check canon →
-      Core3.Grows left.store.core lhs.store.core →
+      Core3.Grows left.core lhs.core →
       lhs.ctl = check.control (checkNext (.ok value)) → rhs.ctl = canon.control (canonNext value) → published value lhs rhs check canon) :
     LiveValueCommit profile ready base bindings output checkNext canonNext published left right check canon := by
   obtain ⟨store, outcome, labels, seen, checked, reference, tracks, path, occurrences⟩ := string_descriptor_occurrences
     (profile := profile) (ready := ready) (dispatch := specDispatch ready base)
     (reference := specDispatch ready (LiveDispatch.host bindings base)) cx width output plan pointer left right check canon
-    (fun value => checkNext (.ok value)) canonNext frame.store checkAt canonAt
+    (fun value => checkNext (.ok value)) canonNext (Prod.ext frame.store frame.core) checkAt canonAt
   refine ⟨store, outcome, labels, seen, checked, reference, path, CallbackPrefix.localLeafTransport occurrences, ?_⟩
   intro value equal
   subst outcome
   exact ⟨fun depth => (tracks value rfl depth).1, fun depth => (tracks value rfl depth).2,
-    done value _ _ check canon ⟨rfl, frame.pending, frame.results, frame.cancels, frame.blocked, frame.thread, frame.frames, frame.rest⟩
+    done value _ _ check canon ⟨rfl, rfl, frame.pending, frame.results, frame.cancels, frame.blocked, frame.thread, frame.frames, frame.rest⟩
       checked.grows rfl rfl⟩
 
 private theorem stringValueCommit (cx : LiftLowerContext (core3 grow)) (width : AddrType) (output : Stored.Lower.Output)
@@ -2418,15 +2423,15 @@ theorem compiledStringCommit (destination : RecordDestination) (inst : InstId) (
     {index : Nat} {left right : Config (core3 grow) (HostState sig)} {check canon : Cursor (E := core3 grow) (HostState sig)}
     {checkNext : ValueCheckNext grow sig output} {canonNext : ValueCanonNext grow sig output}
     (frame : LinkedCallback.ChildFrameOver older left right check canon)
-    (width : (core3 grow).memAddrType? left.store.core destination.memory = some destination.width)
-    (placed : rootPlacement destination left.store (.prim .string) output = .ok ())
+    (width : (core3 grow).memAddrType? left.core destination.memory = some destination.width)
+    (placed : rootPlacement destination left.core (.prim .string) output = .ok ())
     (checkAt : left.ctl = check.control (Record.Effects.field recordClaims Limits.spec Quirks.none (destination.context inst)
       destination.width item index output >>= checkNext))
     (canonAt : right.ctl = canon.control (CanonicalTree.field Limits.spec Quirks.none (destination.context inst)
       destination.width item output >>= canonNext)) :
     ∃ str, StringValueThen profile ready base bindings older destination inst str output left right check canon checkNext canonNext
       (fun _ => LiveValueCommit profile ready base bindings output checkNext canonNext (fun value lhs rhs cursor peer =>
-        LinkedCallback.ChildFrameOver older lhs rhs cursor peer ∧ Core3.Grows left.store.core lhs.store.core ∧
+        LinkedCallback.ChildFrameOver older lhs rhs cursor peer ∧ Core3.Grows left.core lhs.core ∧
           lhs.ctl = cursor.control (checkNext (.ok value)) ∧ rhs.ctl = peer.control (canonNext value))) := by
   obtain ⟨str, rfl⟩ := stringCompiled matched emitted
   exact ⟨str, stringValueThen destination inst str output ⟨rootLayout, fits, allocates⟩ path embedder frame
@@ -2438,7 +2443,7 @@ private theorem stringFieldThen (destination : RecordDestination) (inst : InstId
     (address : Nat) {root : Field} {rootSchema : Stored.TypeOf}
     (source : CollectionSource destination root rootSchema) (path : Field.Descendant root str.field)
     (embedder : base.embedder = (Scheduled.host (grow := grow) bindings).embedder)
-    {older : ReturnFrame.Substitutions (core3 grow) (HostState sig)} {origin : CStore (core3 grow)} :
+    {older : ReturnFrame.Substitutions (core3 grow) (HostState sig)} {origin : (core3 grow).Store (CanonHost (core3 grow))} :
     PlacedFieldRule (liveCollectionField profile ready base bindings older destination inst (.prim .string))
       older origin destination inst str.field address := by
   intro index checkNext canonNext left right check canon frame growth width placed checkAt canonAt finish ends
@@ -2449,20 +2454,20 @@ private theorem stringFieldThen (destination : RecordDestination) (inst : InstId
   intro pointer lhs rhs cursor peer paired grew _ checkAt canonAt
   obtain ⟨store, result, labels, observed, lhsRun, rhsRun, tracks, _, trails⟩ :=
     string_descriptor_occurrences cx destination.width output plan pointer lhs rhs cursor peer
-      (fun result => checkNext (.ok result)) canonNext paired.store checkAt canonAt
+      (fun result => checkNext (.ok result)) canonNext (Prod.ext paired.store paired.core) checkAt canonAt
   refine ⟨store, result, labels, labels, lhsRun.steps, rhsRun.steps, rfl, CallbackPrefix.localLeafTransport trails, ?_⟩
   cases result with
   | error reason => exact ⟨[], leafTrap observed⟩
   | ok val =>
     cases val
     exact ⟨fun depth => (tracks () rfl depth).1, fun depth => (tracks () rfl depth).2,
-      ends _ _ cursor peer ⟨rfl, paired.pending, paired.results, paired.cancels, paired.blocked,
+      ends _ _ cursor peer ⟨rfl, rfl, paired.pending, paired.results, paired.cancels, paired.blocked,
         paired.thread, paired.frames, paired.rest⟩ (grew.trans lhsRun.grows) rfl rfl⟩
 
 private theorem liveCompiledMapVisitor (destination : RecordDestination) (inst : InstId) (key : WIT.KeyType)
     (element : Stored.TypeOf) (entries : List Field) (index : Nat) (output : Stored.Lower.Output)
     (compare : FieldComparison grow sig) (older : ReturnFrame.Substitutions (core3 grow) (HostState sig))
-    (origin : CStore (core3 grow)) {root : Field} {schema : Stored.TypeOf}
+    (origin : (core3 grow).Store (CanonHost (core3 grow))) {root : Field} {schema : Stored.TypeOf}
     (source : CollectionSource destination root schema)
     (path : Field.Descendant root (.dynamic (.map key element) (.record (mapEntryFields key element)) entries))
     (shapes : ∀ item ∈ entries, ∃ (payload : Stored.Payload (.prim key.toPrimitive)) (value : Field),
@@ -2474,7 +2479,7 @@ private theorem liveCompiledMapVisitor (destination : RecordDestination) (inst :
     (checkNext : ValueCheckNext grow sig output) (canonNext : ValueCanonNext grow sig output)
     (finish : ValueFinish grow sig output)
     (done : ∀ value lhs rhs check canon, LinkedCallback.ChildFrameOver older lhs rhs check canon →
-      Core3.Grows origin.core lhs.store.core → lhs.ctl = check.control (checkNext (.ok value)) →
+      Core3.Grows origin lhs.core → lhs.ctl = check.control (checkNext (.ok value)) →
       rhs.ctl = canon.control (canonNext value) → finish value lhs rhs check canon) :
     CollectionVisitor destination inst (.map key element) (.record (mapEntryFields key element)) entries index output
       checkNext canonNext older origin (liveMapTailWith profile ready base bindings
@@ -2503,16 +2508,16 @@ private theorem liveCompiledMapVisitor (destination : RecordDestination) (inst :
     have valuePath : Field.Descendant root value := entryPath.trans (.aggregate (by simp) (.self _))
     exact ⟨payload, value, shape, ⟨layout.type_eq, entryPath⟩, child value valuePath layout emitted⟩
 
-theorem placementInterval (destination : RecordDestination) (before : CStore (core3 grow))
+theorem placementInterval (destination : RecordDestination) (before : (core3 grow).Store (CanonHost (core3 grow)))
     (area : Layout) (address : Nat) (placed : placement destination before area address = .ok ()) :
     address % area.alignment.bytes = 0 ∧ ∃ bytes,
-      (core3 grow).memSize? before.core destination.memory = some bytes ∧ address + area.size ≤ bytes := by
+      (core3 grow).memSize? before destination.memory = some bytes ∧ address + area.size ≤ bytes := by
   have aligned : address % area.alignment.bytes = 0 := by
     by_contra invalid
     simp [placement, invalid] at placed
     change Except.error TrapReason.unalignedPointer = .ok () at placed
     contradiction
-  cases sized : (core3 grow).memSize? before.core destination.memory with
+  cases sized : (core3 grow).memSize? before destination.memory with
   | none => simp [placement, aligned, sized] at placed
   | some bytes =>
     refine ⟨aligned, bytes, rfl, ?_⟩
@@ -2520,11 +2525,11 @@ theorem placementInterval (destination : RecordDestination) (before : CStore (co
     simp [placement, aligned, sized, Nat.lt_of_not_ge invalid] at placed
 
 private theorem sumArmPlacement (destination : RecordDestination) (type : Stored.TypeOf)
-    (arms : List (Option Stored.TypeOf)) (item : Field) (address : Nat) {before after : CStore (core3 grow)}
+    (arms : List (Option Stored.TypeOf)) (item : Field) (address : Nat) {before after : (core3 grow).Store (CanonHost (core3 grow))}
     (shape : layout destination.width type = variantLayout (arms.map (layoutOption destination.width)))
     (member : some (layout destination.width item.type) ∈ arms.map (layoutOption destination.width))
     (placed : placement destination before (layout destination.width type) address = .ok ())
-    (growth : Core3.Grows before.core after.core) :
+    (growth : Core3.Grows before after) :
     placement destination after (layout destination.width item.type) (sumPayloadAddress destination.width arms address) = .ok () := by
   rw [shape] at placed
   let area := variantLayout (arms.map (layoutOption destination.width))
@@ -2533,7 +2538,7 @@ private theorem sumArmPlacement (destination : RecordDestination) (type : Stored
     (Nat.dvd_of_mod_eq_zero aligned) member
   rw [List.length_map] at modulo within
   obtain ⟨reachedBytes, reachedSize, larger⟩ := growth.memSize sized
-  have sizeAt : (core3 grow).memSize? after.core destination.memory = some reachedBytes := reachedSize
+  have sizeAt : (core3 grow).memSize? after destination.memory = some reachedBytes := reachedSize
   have fits : sumPayloadAddress destination.width arms address + (layout destination.width item.type).size ≤ reachedBytes :=
     within.trans (bounds.trans larger)
   change sumPayloadAddress destination.width arms address % (layout destination.width item.type).alignment.bytes = 0 at modulo
@@ -2543,7 +2548,7 @@ private theorem sumArmPlacement (destination : RecordDestination) (type : Stored
 private theorem liveSumRule (destination : RecordDestination) (inst : InstId) (type : Stored.TypeOf)
     (arms : List (Option Stored.TypeOf)) (tag address : Nat) (selected : Option Field)
     (compare : FieldComparison grow sig)
-    {older : ReturnFrame.Substitutions (core3 grow) (HostState sig)} {origin : CStore (core3 grow)}
+    {older : ReturnFrame.Substitutions (core3 grow) (HostState sig)} {origin : (core3 grow).Store (CanonHost (core3 grow))}
     (child : ∀ item, selected = some item →
       layout destination.width type = variantLayout (arms.map (layoutOption destination.width)) ∧
       some (layout destination.width item.type) ∈ arms.map (layoutOption destination.width) ∧
@@ -2552,13 +2557,13 @@ private theorem liveSumRule (destination : RecordDestination) (inst : InstId) (t
       LiveSumThen profile ready base bindings destination inst compare arms selected index address checkNext canonNext finish
         left right check canon) older origin destination inst (.sum type arms tag selected) address := by
   intro index checkNext canonNext left right check canon frame growth width placed checkAt canonAt finish ends
-  have widthAt : (core3 grow).memAddrType? right.store.core destination.memory = some destination.width := frame.store ▸ width
+  have widthAt : (core3 grow).memAddrType? right.core destination.memory = some destination.width := frame.core ▸ width
   obtain ⟨store, result, lhsLabels, rhsLabels, lhs, rhs, observed, cut, _, occurrences⟩ :=
     memory_sum_tag_between (profile := profile) (ready := ready) (dispatch := specDispatch ready base)
       (reference := specDispatch ready (LiveDispatch.host bindings base)) destination inst type arms tag index address selected
-      left.store left right check canon checkNext canonNext frame.store frame.thread
-      (by simp [ptrTypeIn, CanonOpts.ptrType, RecordDestination.context, widthAt])
-      (frame.store ▸ Core3.Grows.refl left.store.core) checkAt canonAt true
+      left.core left right check canon checkNext canonNext (Prod.ext frame.store frame.core) frame.thread
+      (by simp [ptrTypeIn, CanonOpts.ptrType, RecordDestination.context, CoreEngine.view, widthAt])
+      (frame.core ▸ Core3.Grows.refl left.core) checkAt canonAt true
   refine ⟨store, result, lhsLabels, rhsLabels, lhs, rhs.steps, observed,
     CallbackPrefix.localLeafTransport occurrences, ?_⟩
   cases result with
@@ -2570,17 +2575,17 @@ private theorem liveSumRule (destination : RecordDestination) (inst : InstId) (t
     cases selected with
     | none =>
       exact ends _ _ check canon
-        ⟨rfl, frame.pending, frame.results, frame.cancels, frame.blocked, frame.thread, frame.frames, frame.rest⟩
+        ⟨rfl, rfl, frame.pending, frame.results, frame.cancels, frame.blocked, frame.thread, frame.frames, frame.rest⟩
         (growth.trans grew) rfl rfl
     | some item =>
       obtain ⟨shape, member, rule⟩ := child item rfl
       let addr := sumPayloadAddress destination.width arms address
-      let atChild := localLeafEnd left left.host store check.thread check.frames check.rest
+      let atChild := localLeafEnd left left.host store.1 store.2 check.thread check.frames check.rest
         (sumCheckedNext destination inst (some item) index addr checkNext) (.ok ())
-      let atCanonChild := localLeafEnd right right.host store canon.thread canon.frames canon.rest
+      let atCanonChild := localLeafEnd right right.host store.1 store.2 canon.thread canon.frames canon.rest
         (sumCanonicalNext destination inst (some item) addr canonNext) (.ok ())
       exact rule 0 (aggregateNext index checkNext) canonNext atChild atCanonChild check canon
-        ⟨rfl, frame.pending, frame.results, frame.cancels, frame.blocked, frame.thread, frame.frames, frame.rest⟩
+        ⟨rfl, rfl, frame.pending, frame.results, frame.cancels, frame.blocked, frame.thread, frame.frames, frame.rest⟩
         (growth.trans grew) (grew.memAddrType width) (sumArmPlacement destination type arms item address shape member placed grew)
         rfl rfl finish ends
 
@@ -2623,7 +2628,7 @@ theorem fixedEntryFoci (destination : RecordDestination) (inst : InstId) (elemen
     (length : Nat) (entries : List Field) (index address : Nat)
     (left right : Config (core3 grow) (HostState sig)) (check canon : Cursor (E := core3 grow) (HostState sig))
     (checkNext : CheckNext grow sig) (canonNext : CanonNext grow sig)
-    (width : (core3 grow).memAddrType? right.store.core destination.memory = some destination.width)
+    (width : (core3 grow).memAddrType? right.core destination.memory = some destination.width)
     (checkAt : left.ctl = check.control (Record.Effects.field recordClaims Limits.spec Quirks.none (destination.context inst)
       destination.width (.fixed element length entries) index (.memory address) >>= checkNext))
     (canonAt : right.ctl = canon.control (CanonicalTree.field Limits.spec Quirks.none (destination.context inst)
@@ -2634,9 +2639,9 @@ theorem fixedEntryFoci (destination : RecordDestination) (inst : InstId) (elemen
     left.ctl = check.control (Track.checked (.elements stride) destination inst entries 0 address >>= aggregateNext index checkNext) := by
   let cx : LiftLowerContext (core3 grow) := destination.context inst
   let body (reached : AddrType) := Track.canonical (.elements (layout reached element).size) destination inst entries address >>= canonNext
-  have reachedWidth : ptrTypeIn right.store cx = destination.width := by
-    simp [cx, ptrTypeIn, CanonOpts.ptrType, RecordDestination.context, width]
-  have focus : right.ctl = canon.control (.op .get (fun store => body (ptrTypeIn store cx))) := by
+  have reachedWidth : ptrTypeIn ((core3 grow).view right.core) cx = destination.width := by
+    simp [cx, ptrTypeIn, CanonOpts.ptrType, RecordDestination.context, CoreEngine.view, width]
+  have focus : right.ctl = canon.control (.op .readCore (fun view => body (ptrTypeIn view cx))) := by
     rw [canonAt, CanonicalTree.field]
     let elements (reached : AddrType) : Session grow sig Unit :=
       Track.canonical (.elements (layout reached element).size) destination inst entries address
@@ -2645,7 +2650,7 @@ theorem fixedEntryFoci (destination : RecordDestination) (inst : InstId) (elemen
     rfl
   constructor
   · intro place
-    simpa only [reachedWidth, Cursor.control, body] using (Prefix.read_at (profile := profile)
+    simpa only [reachedWidth, Cursor.control, body] using (Prefix.read_core_at (profile := profile)
       (ready := ready) (dispatch := specDispatch ready (LiveDispatch.host bindings base)) place focus)
   · rw [checkAt, Record.Effects.field]
     let elements : Session grow sig (Except RecordLower.Issue Unit) :=
@@ -2657,7 +2662,7 @@ theorem fixedEntryFoci (destination : RecordDestination) (inst : InstId) (elemen
 private theorem liveFixedRule (destination : RecordDestination) (inst : InstId) (element : Stored.TypeOf)
     (length : Nat) (entries : List Field) (address : Nat)
     (count : entries.length = length) (matching : Field.EntriesMatch entries element) (compare : FieldComparison grow sig)
-    {older : ReturnFrame.Substitutions (core3 grow) (HostState sig)} {origin : CStore (core3 grow)}
+    {older : ReturnFrame.Substitutions (core3 grow) (HostState sig)} {origin : (core3 grow).Store (CanonHost (core3 grow))}
     (child : ∀ item ∈ entries, ∀ reached slot, PlacedFieldRule compare older reached destination inst item slot) :
     PlacedFieldRule (fun _ index address left right check canon checkNext canonNext finish =>
       LiveFixedThen profile ready base bindings destination inst compare element entries index address checkNext canonNext finish
@@ -2665,11 +2670,11 @@ private theorem liveFixedRule (destination : RecordDestination) (inst : InstId) 
   intro index checkNext canonNext left right check canon frame growth width placed checkAt canonAt finish ends
   let area := layout destination.width element
   let reference := { right with ctl := canon.control (Track.canonical (.elements area.size) destination inst entries address >>= canonNext) }
-  have widthAt : (core3 grow).memAddrType? right.store.core destination.memory = some destination.width := frame.store ▸ width
+  have widthAt : (core3 grow).memAddrType? right.core destination.memory = some destination.width := frame.core ▸ width
   obtain ⟨focused, checkBody⟩ := fixedEntryFoci (profile := profile) (ready := ready) (base := base) (bindings := bindings)
     destination inst element length entries index address left right check canon checkNext canonNext widthAt checkAt canonAt
   refine ⟨focused, ?_⟩
-  · obtain ⟨modulo, bytes, sized, fits⟩ := placementInterval destination left.store
+  · obtain ⟨modulo, bytes, sized, fits⟩ := placementInterval destination left.core
       (layout destination.width (.fixedList element length)) address placed
     rw [layout] at modulo fits
     have aligned : address = alignTo address area.alignment := by
@@ -2683,12 +2688,12 @@ private theorem liveFixedRule (destination : RecordDestination) (inst : InstId) 
     change liveElements destination inst area.size compare (aggregateNext index checkNext) canonNext finish
       entries 0 address left reference check canon
     simpa only [Nat.zero_mul, Nat.add_zero, aggregateNext] using
-      liveElementsRule destination inst element entries 0 address entries.length 0 bytes compare older left.store
+      liveElementsRule destination inst element entries 0 address entries.length 0 bytes compare older left.core
         width sized aligned bounds (Nat.zero_add _).le
-        (fun item member => (entries_match_of_mem matching member).type_eq) (fun item member => child item member left.store)
+        (fun item member => (entries_match_of_mem matching member).type_eq) (fun item member => child item member left.core)
         (aggregateNext index checkNext) canonNext finish done
         (left := left) (right := reference) (check := check) (canon := canon)
-        ⟨frame.store, frame.pending, frame.results, frame.cancels, frame.blocked, frame.thread, frame.frames, frame.rest⟩
+        ⟨frame.store, frame.core, frame.pending, frame.results, frame.cancels, frame.blocked, frame.thread, frame.frames, frame.rest⟩
         (Core3.Grows.refl _) (by simpa only [Nat.zero_mul, Nat.add_zero, Track.checked, area] using checkBody)
         (by simp only [reference, Track.canonical, area, Nat.zero_mul, Nat.add_zero])
 
@@ -2761,7 +2766,7 @@ private theorem tupleCompiled {item : Field} {types : List Stored.TypeOf}
 
 private theorem flatDataPaths (destination : RecordDestination) (inst : InstId) (type : Stored.TypeOf)
     (data : LocalDataType type) (payload : Stored.Payload type) {older origin start incoming offset sink}
-    (memoryWidth : (core3 grow).memAddrType? origin.core destination.memory = some destination.width) :
+    (memoryWidth : (core3 grow).memAddrType? origin destination.memory = some destination.width) :
     DerivesFlatFieldTrail profile ready base bindings older origin start incoming offset destination inst sink
       (fun _ _ _ _ finish before left right _ _ =>
         LocatedLocalPathsThen profile ready base bindings start incoming left right before offset (flatWordVisit finish))
@@ -2771,12 +2776,12 @@ private theorem flatDataPaths (destination : RecordDestination) (inst : InstId) 
   have cut :=
     local_data_leaf_frame_between (profile := profile) (ready := ready) (dispatch := specDispatch ready base)
       (reference := specDispatch ready (LiveDispatch.host bindings base)) destination inst type data payload index
-      .flat origin left right (frame.store ▸ growth)
+      .flat origin left right (frame.core ▸ growth)
       (by
-        change ((core3 grow).memAddrType? left.store.core destination.memory).getD .i32 = destination.width
-        rw [show (core3 grow).memAddrType? left.store.core destination.memory = some destination.width from width]
+        change ((core3 grow).memAddrType? left.core destination.memory).getD .i32 = destination.width
+        rw [show (core3 grow).memAddrType? left.core destination.memory = some destination.width from width]
         rfl) rfl
-      (trackOccurrences := true) frame.store check canon frame.thread checkNext canonNext checkAt canonAt
+      (trackOccurrences := true) (Prod.ext frame.store frame.core) check canon frame.thread checkNext canonNext checkAt canonAt
   exact CallbackPrefix.locatedLocalPaths frame leading cut fun words _ _ _ grew paired trails lhsAt rhsAt =>
     ⟨words, ends words _ _ _ _ _ paired grew trails lhsAt rhsAt⟩
 
@@ -2784,12 +2789,12 @@ private theorem flatStringPaths (destination : RecordDestination) (inst : InstId
     {root rootSchema} (source : CollectionSource destination root rootSchema) (path : Field.Descendant root str.field)
     (embedder : base.embedder = (Scheduled.host (grow := grow) bindings).embedder)
     {older origin start incoming offset sink}
-    (memoryWidth : (core3 grow).memAddrType? origin.core destination.memory = some destination.width) :
+    (memoryWidth : (core3 grow).memAddrType? origin destination.memory = some destination.width) :
     DerivesFlatFieldTrail profile ready base bindings older origin start incoming offset destination inst sink
       (liveFlatPaths profile ready base bindings older destination inst start incoming offset sink (.prim .string)) str.field := by
   intro index checkNext canonNext finish before left right check canon frame growth leading _ checkAt canonAt ends
   let keep : List FlatValue → Finish grow sig := fun _ lhs rhs cursor peer =>
-    LinkedCallback.ChildFrameOver older lhs rhs cursor peer ∧ Core3.Grows origin.core lhs.store.core
+    LinkedCallback.ChildFrameOver older lhs rhs cursor peer ∧ Core3.Grows origin lhs.core
   let commit : Nat → Finish grow sig := fun _ => LiveValueCommit profile ready base bindings .flat checkNext canonNext keep
   have body := stringValueThen (profile := profile) (ready := ready) (base := base) (origin := origin)
     destination inst str .flat source path embedder frame growth (growth.memAddrType memoryWidth) rfl checkAt canonAt
@@ -2863,7 +2868,7 @@ private theorem liveTupleMember (destination : RecordDestination) (inst : InstId
     · exact List.mem_cons_of_mem _ (ih later)
 
 private theorem aggregateChildRule {comparisons : List (Stored.TypeOf × FieldComparison grow sig)}
-    {older : ReturnFrame.Substitutions (core3 grow) (HostState sig)} {origin : CStore (core3 grow)}
+    {older : ReturnFrame.Substitutions (core3 grow) (HostState sig)} {origin : (core3 grow).Store (CanonHost (core3 grow))}
     {destination : RecordDestination} {inst : InstId} {item : Field} {address : Nat} {type : Stored.TypeOf}
     (matching : item.LayoutMatches type) {compare : FieldComparison grow sig} (member : (type, compare) ∈ comparisons)
     (rule : PlacedFieldRule compare older origin destination inst item address) :
@@ -2874,7 +2879,7 @@ private theorem aggregateChildRule {comparisons : List (Stored.TypeOf × FieldCo
 
 private theorem flatDataOccurrences (destination : RecordDestination) (inst : InstId) (type : Stored.TypeOf)
     (data : LocalDataType type) (payload : Stored.Payload type) {older origin start incoming sink}
-    (memoryWidth : (core3 grow).memAddrType? origin.core destination.memory = some destination.width) :
+    (memoryWidth : (core3 grow).memAddrType? origin destination.memory = some destination.width) :
     DerivesFlatFieldTrailWith (ComparedOccurrencePaths profile ready base bindings start incoming) older origin destination inst sink
       (fun _ _ _ _ finish before _ _ _ _ =>
         LocalOccurrenceThen profile ready base bindings start incoming before (flatWordVisit finish))
@@ -2884,12 +2889,12 @@ private theorem flatDataOccurrences (destination : RecordDestination) (inst : In
   have cut :=
     local_data_leaf_frame_between (profile := profile) (ready := ready) (dispatch := specDispatch ready base)
       (reference := specDispatch ready (LiveDispatch.host bindings base)) destination inst type data payload index
-      .flat origin left right (frame.store ▸ growth)
+      .flat origin left right (frame.core ▸ growth)
       (by
-        change ((core3 grow).memAddrType? left.store.core destination.memory).getD .i32 = destination.width
-        rw [show (core3 grow).memAddrType? left.store.core destination.memory = some destination.width from width]
+        change ((core3 grow).memAddrType? left.core destination.memory).getD .i32 = destination.width
+        rw [show (core3 grow).memAddrType? left.core destination.memory = some destination.width from width]
         rfl) rfl
-      (trackOccurrences := true) frame.store check canon frame.thread checkNext canonNext checkAt canonAt
+      (trackOccurrences := true) (Prod.ext frame.store frame.core) check canon frame.thread checkNext canonNext checkAt canonAt
   exact CallbackPrefix.localCutOccurrences frame leading cut fun words _ _ _ grew paired trails lhsAt rhsAt =>
     ⟨words, ends words _ _ _ _ _ paired grew trails lhsAt rhsAt⟩
 
@@ -2897,12 +2902,12 @@ private theorem flatStringOccurrences (destination : RecordDestination) (inst : 
     {root rootSchema} (source : CollectionSource destination root rootSchema) (path : Field.Descendant root str.field)
     (embedder : base.embedder = (Scheduled.host (grow := grow) bindings).embedder)
     {older origin start incoming sink}
-    (memoryWidth : (core3 grow).memAddrType? origin.core destination.memory = some destination.width) :
+    (memoryWidth : (core3 grow).memAddrType? origin destination.memory = some destination.width) :
     DerivesFlatFieldTrailWith (ComparedOccurrencePaths profile ready base bindings start incoming) older origin destination inst sink
       (structuralFlatOccurrencePaths profile ready base bindings older destination inst start incoming sink (.prim .string)) str.field := by
   intro index checkNext canonNext finish before left right check canon frame growth leading _ checkAt canonAt ends
   let keep : List FlatValue → Finish grow sig := fun words lhs rhs cursor peer =>
-    LinkedCallback.ChildFrameOver older lhs rhs cursor peer ∧ Core3.Grows origin.core lhs.store.core ∧
+    LinkedCallback.ChildFrameOver older lhs rhs cursor peer ∧ Core3.Grows origin lhs.core ∧
     lhs.ctl = cursor.control (checkNext (.ok words)) ∧ rhs.ctl = peer.control (canonNext words)
   let commit : Nat → Finish grow sig := fun _ => LiveValueCommit profile ready base bindings .flat checkNext canonNext keep
   have body := stringValueThen (profile := profile) (ready := ready) (base := base) (origin := origin)
@@ -2944,7 +2949,7 @@ private theorem flatAggregateFieldOccurrences (destination : RecordDestination) 
 
 private theorem flatDataTransport (destination : RecordDestination) (inst : InstId) (type : Stored.TypeOf)
     (data : LocalDataType type) (payload : Stored.Payload type) {older origin start incoming sink}
-    (memoryWidth : (core3 grow).memAddrType? origin.core destination.memory = some destination.width) :
+    (memoryWidth : (core3 grow).memAddrType? origin destination.memory = some destination.width) :
     DerivesFlatFieldTrailWith (ComparedOccurrenceTransport profile ready base bindings start incoming) older origin destination inst sink
       (fun _ _ _ _ finish before _ _ _ _ =>
         LocalTransportThen profile ready base bindings start incoming before (flatWordVisit finish))
@@ -2954,12 +2959,12 @@ private theorem flatDataTransport (destination : RecordDestination) (inst : Inst
   have cut :=
     local_data_leaf_frame_between (profile := profile) (ready := ready) (dispatch := specDispatch ready base)
       (reference := specDispatch ready (LiveDispatch.host bindings base)) destination inst type data payload index
-      .flat origin left right (frame.store ▸ growth)
+      .flat origin left right (frame.core ▸ growth)
       (by
-        change ((core3 grow).memAddrType? left.store.core destination.memory).getD .i32 = destination.width
-        rw [show (core3 grow).memAddrType? left.store.core destination.memory = some destination.width from width]
+        change ((core3 grow).memAddrType? left.core destination.memory).getD .i32 = destination.width
+        rw [show (core3 grow).memAddrType? left.core destination.memory = some destination.width from width]
         rfl) rfl
-      (trackOccurrences := true) frame.store check canon frame.thread checkNext canonNext checkAt canonAt
+      (trackOccurrences := true) (Prod.ext frame.store frame.core) check canon frame.thread checkNext canonNext checkAt canonAt
   exact CallbackPrefix.localCutTransport frame leading cut fun words _ _ _ grew paired trails lhsAt rhsAt =>
     ⟨words, ends words _ _ _ _ _ paired grew trails lhsAt rhsAt⟩
 
@@ -2967,12 +2972,12 @@ private theorem flatStringTransport (destination : RecordDestination) (inst : In
     {root rootSchema} (source : CollectionSource destination root rootSchema) (path : Field.Descendant root str.field)
     (embedder : base.embedder = (Scheduled.host (grow := grow) bindings).embedder)
     {older origin start incoming sink}
-    (memoryWidth : (core3 grow).memAddrType? origin.core destination.memory = some destination.width) :
+    (memoryWidth : (core3 grow).memAddrType? origin destination.memory = some destination.width) :
     DerivesFlatFieldTrailWith (ComparedOccurrenceTransport profile ready base bindings start incoming) older origin destination inst sink
       (structuralFlatTransportPaths profile ready base bindings older destination inst start incoming sink (.prim .string)) str.field := by
   intro index checkNext canonNext finish before left right check canon frame growth leading _ checkAt canonAt ends
   let keep : List FlatValue → Finish grow sig := fun words lhs rhs cursor peer =>
-    LinkedCallback.ChildFrameOver older lhs rhs cursor peer ∧ Core3.Grows origin.core lhs.store.core ∧
+    LinkedCallback.ChildFrameOver older lhs rhs cursor peer ∧ Core3.Grows origin lhs.core ∧
     lhs.ctl = cursor.control (checkNext (.ok words)) ∧ rhs.ctl = peer.control (canonNext words)
   let commit : Nat → Finish grow sig := fun _ => LiveValueCommit profile ready base bindings .flat checkNext canonNext keep
   have body := stringValueThen (profile := profile) (ready := ready) (base := base) (origin := origin)
@@ -3018,30 +3023,30 @@ private theorem flatAggregateFieldTransport (destination : RecordDestination) (i
 private theorem liveAggregateRule (destination : RecordDestination) (inst : InstId) (type : Stored.TypeOf)
     (fields : List Field) (address : Nat) (matching : Field.LayoutMatches (.aggregate type fields) type)
     (compare : FieldComparison grow sig)
-    {older : ReturnFrame.Substitutions (core3 grow) (HostState sig)} {origin : CStore (core3 grow)}
+    {older : ReturnFrame.Substitutions (core3 grow) (HostState sig)} {origin : (core3 grow).Store (CanonHost (core3 grow))}
     (children : ∀ item ∈ fields, ∀ reached slot, PlacedFieldRule compare older reached destination inst item slot) :
     PlacedFieldRule (fun _ index address left right check canon checkNext canonNext finish =>
       LiveAggregateThen profile ready base bindings destination inst compare fields index address checkNext canonNext finish
         left right check canon) older origin destination inst (.aggregate type fields) address := by
   intro index checkNext canonNext left right check canon frame growth width placed checkAt canonAt finish ends
-  obtain ⟨aligned, bytes, sized, bounds⟩ := placementInterval destination left.store (layout destination.width type) address placed
-  refine aggregate_replay_between (origin := left.store) destination inst type fields index address compare checkNext canonNext
+  obtain ⟨aligned, bytes, sized, bounds⟩ := placementInterval destination left.core (layout destination.width type) address placed
+  refine aggregate_replay_between (origin := left.core) destination inst type fields index address compare checkNext canonNext
     finish frame (Core3.Grows.refl _) width sized matching aligned bounds ?_ (fun lhs rhs check canon paired grew =>
       ends lhs rhs check canon paired (growth.trans grew)) checkAt canonAt
   intro item member slot fits childIndex childCheck childCanon lhs rhs check canon paired grew checkBody canonBody done next
   obtain ⟨reachedBytes, sizeAt, widened⟩ := grew.memSize sized
-  change (core3 grow).memSize? lhs.store.core destination.memory = some reachedBytes at sizeAt
-  have placedChild : placement destination lhs.store (layout destination.width item.type) slot = .ok () := by
+  change (core3 grow).memSize? lhs.core destination.memory = some reachedBytes at sizeAt
+  have placedChild : placement destination lhs.core (layout destination.width item.type) slot = .ok () := by
     simp [placement, fits.1, sizeAt, Nat.not_lt.mpr (fits.2.trans widened)]
     rfl
-  exact children item member left.store slot childIndex childCheck childCanon lhs rhs check canon paired grew
+  exact children item member left.core slot childIndex childCheck childCanon lhs rhs check canon paired grew
     (grew.memAddrType width) placedChild checkBody canonBody done next
 
 private theorem collectionFieldRule (destination : RecordDestination) (inst : InstId)
     {schema : Stored.TypeOf} (family : RecursiveCollectionType schema) (item : Field) (address : Nat)
     (matched : item.LayoutMatches schema) (emitted : item.Emitted) {root : Field} {rootSchema : Stored.TypeOf}
     (source : CollectionSource destination root rootSchema) (path : Field.Descendant root item)
-    {origin : CStore (core3 grow)}
+    {origin : (core3 grow).Store (CanonHost (core3 grow))}
     (embedder : base.embedder = (Scheduled.host (grow := grow) bindings).embedder)
     {older : ReturnFrame.Substitutions (core3 grow) (HostState sig)} :
     PlacedFieldRule (liveCollectionField profile ready base bindings older destination inst schema)
@@ -3069,7 +3074,7 @@ private theorem collectionFieldRule (destination : RecordDestination) (inst : In
     intro index checkNext canonNext left right check canon frame growth _ _ checkAt canonAt finish ends
     exact ⟨entries, rfl, collectionEntryVisiting destination inst (.list element) element entries index (.memory address)
       checkNext canonNext frame checkAt canonAt embedder _
-        (liveListVisitor destination inst element entries index (.memory address) _ older origin left.store growth
+        (liveListVisitor destination inst element entries index (.memory address) _ older origin left.core growth
           shapes (fun child member _ slot => ih child slot (entries_match_of_mem shapes member) (compiled child member)
             (path.trans (.dynamic member (.self _)))) checkNext canonNext (fun () => finish) (fun _ => ends))
         (initialSlots left right)⟩
@@ -3078,7 +3083,7 @@ private theorem collectionFieldRule (destination : RecordDestination) (inst : In
     intro index checkNext canonNext left right check canon frame growth _ _ checkAt canonAt finish ends
     refine ⟨entries, rfl, collectionEntryVisiting destination inst (.map key element) (.record (mapEntryFields key element))
       entries index (.memory address) checkNext canonNext frame checkAt canonAt embedder _
-        (liveCompiledMapVisitor destination inst key element entries index (.memory address) _ older left.store source path shapes
+        (liveCompiledMapVisitor destination inst key element entries index (.memory address) _ older left.core source path shapes
           (fun value ancestry layout compiled _ slot => ih value slot layout compiled ancestry) embedder
           checkNext canonNext (fun () => finish) ?_) (initialSlots left right)⟩
     intro _ lhs rhs cursor peer paired kept leftAt rightAt
@@ -3204,7 +3209,7 @@ private theorem flatCompiledField (destination : RecordDestination) (inst : Inst
     (source : CollectionSource destination root rootSchema) (path : Field.Descendant root item)
     (embedder : base.embedder = (Scheduled.host (grow := grow) bindings).embedder)
     {older origin start incoming offset sink}
-    (memoryWidth : (core3 grow).memAddrType? origin.core destination.memory = some destination.width)
+    (memoryWidth : (core3 grow).memAddrType? origin destination.memory = some destination.width)
     (covers : sink.Covers profile ready base bindings start incoming offset) :
     DerivesFlatFieldTrail profile ready base bindings older origin start incoming offset destination inst sink
       (liveFlatPaths profile ready base bindings older destination inst start incoming offset sink schema) item := by
@@ -3220,11 +3225,11 @@ private theorem flatCompiledField (destination : RecordDestination) (inst : Inst
     have handle := nominalEntry nominal matched emitted
     cases nominal <;>
       intro index checkNext canonNext finish before left right check canon frame growth trail admitted checkAt canonAt ends <;>
-      exact CallbackPrefix.handleValuePaths trail frame.store
+      exact CallbackPrefix.handleValuePaths trail (Prod.ext frame.store frame.core)
         (LinkedCallback.ChildFrameOver.handle_field_then_between destination inst item handle index .flat
           checkNext canonNext frame growth checkAt canonAt (fun words lhs rhs cursor peer paired grew lhsAt rhsAt =>
             ⟨paired, grew, lhsAt, rhsAt⟩ : ∀ words lhs rhs cursor peer, _ → _ → _ → _ →
-              LinkedCallback.ChildFrameOver older lhs rhs cursor peer ∧ Core3.Grows origin.core lhs.store.core ∧
+              LinkedCallback.ChildFrameOver older lhs rhs cursor peer ∧ Core3.Grows origin lhs.core ∧
               lhs.ctl = cursor.control (checkNext (.ok words)) ∧ rhs.ctl = peer.control (canonNext words)))
         covers admitted (fun words seen lhs rhs cursor peer reached _ ⟨paired, grew, lhsAt, rhsAt⟩ =>
           ⟨words, ends words seen lhs rhs cursor peer paired grew reached lhsAt rhsAt⟩)
@@ -3236,10 +3241,10 @@ private theorem flatCompiledField (destination : RecordDestination) (inst : Inst
     intro index checkNext canonNext finish before left right check canon frame growth leading admitted checkAt canonAt ends
     let compare := liveCollectionField profile ready base bindings older destination inst element
     let done : ValueFinish grow sig .flat := fun words lhs rhs cursor peer =>
-      LinkedCallback.ChildFrameOver older lhs rhs cursor peer ∧ Core3.Grows origin.core lhs.store.core ∧
+      LinkedCallback.ChildFrameOver older lhs rhs cursor peer ∧ Core3.Grows origin lhs.core ∧
       lhs.ctl = cursor.control (checkNext (.ok words)) ∧ rhs.ctl = peer.control (canonNext words)
     have visitor := liveListVisitor (profile := profile) (ready := ready) (base := base) (bindings := bindings)
-      destination inst element entries index .flat compare older origin left.store growth shapes
+      destination inst element entries index .flat compare older origin left.core growth shapes
       (fun child member _ address => collectionFieldRule destination inst family child address
         (entries_match_of_mem shapes member) (compiled child member) source (path.trans (.dynamic member (.self _))) embedder)
       checkNext canonNext done (fun _ _ _ _ _ paired grew lhsAt rhsAt => ⟨paired, grew, lhsAt, rhsAt⟩)
@@ -3257,10 +3262,10 @@ private theorem flatCompiledField (destination : RecordDestination) (inst : Inst
     intro index checkNext canonNext finish before left right check canon frame growth leading admitted checkAt canonAt ends
     let compare := liveCollectionField profile ready base bindings older destination inst element
     let done : ValueFinish grow sig .flat := fun words lhs rhs cursor peer =>
-      LinkedCallback.ChildFrameOver older lhs rhs cursor peer ∧ Core3.Grows origin.core lhs.store.core ∧
+      LinkedCallback.ChildFrameOver older lhs rhs cursor peer ∧ Core3.Grows origin lhs.core ∧
       lhs.ctl = cursor.control (checkNext (.ok words)) ∧ rhs.ctl = peer.control (canonNext words)
     have visitor := liveCompiledMapVisitor (profile := profile) (ready := ready) (base := base) (bindings := bindings)
-      destination inst key element entries index .flat compare older left.store source path shapes
+      destination inst key element entries index .flat compare older left.core source path shapes
       (fun value ancestry layout compiled _ address => collectionFieldRule destination inst family value address
         layout compiled source ancestry embedder) embedder checkNext canonNext done
       (fun _ _ _ _ _ paired grew lhsAt rhsAt => ⟨paired, growth.trans grew, lhsAt, rhsAt⟩)
@@ -3349,7 +3354,7 @@ private theorem flatCompiledFieldOccurrences (destination : RecordDestination) (
     (source : CollectionSource destination root rootSchema) (path : Field.Descendant root item)
     (embedder : base.embedder = (Scheduled.host (grow := grow) bindings).embedder)
     {older origin start incoming sink}
-    (memoryWidth : (core3 grow).memAddrType? origin.core destination.memory = some destination.width)
+    (memoryWidth : (core3 grow).memAddrType? origin destination.memory = some destination.width)
     (covers : sink.CoversOccurrences profile ready base bindings start incoming) :
     DerivesFlatFieldTrailWith (ComparedOccurrencePaths profile ready base bindings start incoming) older origin destination inst sink
       (structuralFlatOccurrencePaths profile ready base bindings older destination inst start incoming sink schema) item := by
@@ -3365,11 +3370,11 @@ private theorem flatCompiledFieldOccurrences (destination : RecordDestination) (
     have handle := nominalEntry nominal matched emitted
     cases nominal <;>
       intro index checkNext canonNext finish before left right check canon frame growth trail admitted checkAt canonAt ends <;>
-      exact CallbackPrefix.handleValueOccurrences trail frame.store
+      exact CallbackPrefix.handleValueOccurrences trail (Prod.ext frame.store frame.core)
         (LinkedCallback.ChildFrameOver.handle_field_then_between destination inst item handle index .flat
           checkNext canonNext frame growth checkAt canonAt (fun words lhs rhs cursor peer paired grew lhsAt rhsAt =>
             ⟨paired, grew, lhsAt, rhsAt⟩ : ∀ words lhs rhs cursor peer, _ → _ → _ → _ →
-              LinkedCallback.ChildFrameOver older lhs rhs cursor peer ∧ Core3.Grows origin.core lhs.store.core ∧
+              LinkedCallback.ChildFrameOver older lhs rhs cursor peer ∧ Core3.Grows origin lhs.core ∧
               lhs.ctl = cursor.control (checkNext (.ok words)) ∧ rhs.ctl = peer.control (canonNext words)))
         covers admitted (fun words seen lhs rhs cursor peer reached _ ⟨paired, grew, lhsAt, rhsAt⟩ =>
           ⟨words, ends words seen lhs rhs cursor peer paired grew reached lhsAt rhsAt⟩)
@@ -3381,10 +3386,10 @@ private theorem flatCompiledFieldOccurrences (destination : RecordDestination) (
     intro index checkNext canonNext finish before left right check canon frame growth leading admitted checkAt canonAt ends
     let compare := liveCollectionField profile ready base bindings older destination inst element
     let done : ValueFinish grow sig .flat := fun words lhs rhs cursor peer =>
-      LinkedCallback.ChildFrameOver older lhs rhs cursor peer ∧ Core3.Grows origin.core lhs.store.core ∧
+      LinkedCallback.ChildFrameOver older lhs rhs cursor peer ∧ Core3.Grows origin lhs.core ∧
       lhs.ctl = cursor.control (checkNext (.ok words)) ∧ rhs.ctl = peer.control (canonNext words)
     have visitor := liveListVisitor (profile := profile) (ready := ready) (base := base) (bindings := bindings)
-      destination inst element entries index .flat compare older origin left.store growth shapes
+      destination inst element entries index .flat compare older origin left.core growth shapes
       (fun child member _ address => collectionFieldRule destination inst family child address
         (entries_match_of_mem shapes member) (compiled child member) source (path.trans (.dynamic member (.self _))) embedder)
       checkNext canonNext done (fun _ _ _ _ _ paired grew lhsAt rhsAt => ⟨paired, grew, lhsAt, rhsAt⟩)
@@ -3400,10 +3405,10 @@ private theorem flatCompiledFieldOccurrences (destination : RecordDestination) (
     intro index checkNext canonNext finish before left right check canon frame growth leading admitted checkAt canonAt ends
     let compare := liveCollectionField profile ready base bindings older destination inst element
     let done : ValueFinish grow sig .flat := fun words lhs rhs cursor peer =>
-      LinkedCallback.ChildFrameOver older lhs rhs cursor peer ∧ Core3.Grows origin.core lhs.store.core ∧
+      LinkedCallback.ChildFrameOver older lhs rhs cursor peer ∧ Core3.Grows origin lhs.core ∧
       lhs.ctl = cursor.control (checkNext (.ok words)) ∧ rhs.ctl = peer.control (canonNext words)
     have visitor := liveCompiledMapVisitor (profile := profile) (ready := ready) (base := base) (bindings := bindings)
-      destination inst key element entries index .flat compare older left.store source path shapes
+      destination inst key element entries index .flat compare older left.core source path shapes
       (fun value ancestry layout compiled _ address => collectionFieldRule destination inst family value address
         layout compiled source ancestry embedder) embedder checkNext canonNext done
       (fun _ _ _ _ _ paired grew lhsAt rhsAt => ⟨paired, growth.trans grew, lhsAt, rhsAt⟩)
@@ -3491,7 +3496,7 @@ private theorem flatCompiledFieldTransport (destination : RecordDestination) (in
     (source : CollectionSource destination root rootSchema) (path : Field.Descendant root item)
     (embedder : base.embedder = (Scheduled.host (grow := grow) bindings).embedder)
     {older origin start incoming sink}
-    (memoryWidth : (core3 grow).memAddrType? origin.core destination.memory = some destination.width)
+    (memoryWidth : (core3 grow).memAddrType? origin destination.memory = some destination.width)
     (covers : sink.CoversOccurrences profile ready base bindings start incoming) :
     DerivesFlatFieldTrailWith (ComparedOccurrenceTransport profile ready base bindings start incoming) older origin destination inst sink
       (structuralFlatTransportPaths profile ready base bindings older destination inst start incoming sink schema) item := by
@@ -3511,7 +3516,7 @@ private theorem flatCompiledFieldTransport (destination : RecordDestination) (in
         (LinkedCallback.ChildFrameOver.handle_field_then_between destination inst item handle index .flat
           checkNext canonNext frame growth checkAt canonAt (fun words lhs rhs cursor peer paired grew lhsAt rhsAt =>
             ⟨paired, grew, lhsAt, rhsAt⟩ : ∀ words lhs rhs cursor peer, _ → _ → _ → _ →
-              LinkedCallback.ChildFrameOver older lhs rhs cursor peer ∧ Core3.Grows origin.core lhs.store.core ∧
+              LinkedCallback.ChildFrameOver older lhs rhs cursor peer ∧ Core3.Grows origin lhs.core ∧
               lhs.ctl = cursor.control (checkNext (.ok words)) ∧ rhs.ctl = peer.control (canonNext words)))
         covers admitted (fun words seen lhs rhs cursor peer reached _ ⟨paired, grew, lhsAt, rhsAt⟩ =>
           ⟨words, ends words seen lhs rhs cursor peer paired grew reached lhsAt rhsAt⟩)
@@ -3523,10 +3528,10 @@ private theorem flatCompiledFieldTransport (destination : RecordDestination) (in
     intro index checkNext canonNext finish before left right check canon frame growth leading admitted checkAt canonAt ends
     let compare := liveCollectionField profile ready base bindings older destination inst element
     let done : ValueFinish grow sig .flat := fun words lhs rhs cursor peer =>
-      LinkedCallback.ChildFrameOver older lhs rhs cursor peer ∧ Core3.Grows origin.core lhs.store.core ∧
+      LinkedCallback.ChildFrameOver older lhs rhs cursor peer ∧ Core3.Grows origin lhs.core ∧
       lhs.ctl = cursor.control (checkNext (.ok words)) ∧ rhs.ctl = peer.control (canonNext words)
     have visitor := liveListVisitor (profile := profile) (ready := ready) (base := base) (bindings := bindings)
-      destination inst element entries index .flat compare older origin left.store growth shapes
+      destination inst element entries index .flat compare older origin left.core growth shapes
       (fun child member _ address => collectionFieldRule destination inst family child address
         (entries_match_of_mem shapes member) (compiled child member) source (path.trans (.dynamic member (.self _))) embedder)
       checkNext canonNext done (fun _ _ _ _ _ paired grew lhsAt rhsAt => ⟨paired, grew, lhsAt, rhsAt⟩)
@@ -3542,10 +3547,10 @@ private theorem flatCompiledFieldTransport (destination : RecordDestination) (in
     intro index checkNext canonNext finish before left right check canon frame growth leading admitted checkAt canonAt ends
     let compare := liveCollectionField profile ready base bindings older destination inst element
     let done : ValueFinish grow sig .flat := fun words lhs rhs cursor peer =>
-      LinkedCallback.ChildFrameOver older lhs rhs cursor peer ∧ Core3.Grows origin.core lhs.store.core ∧
+      LinkedCallback.ChildFrameOver older lhs rhs cursor peer ∧ Core3.Grows origin lhs.core ∧
       lhs.ctl = cursor.control (checkNext (.ok words)) ∧ rhs.ctl = peer.control (canonNext words)
     have visitor := liveCompiledMapVisitor (profile := profile) (ready := ready) (base := base) (bindings := bindings)
-      destination inst key element entries index .flat compare older left.store source path shapes
+      destination inst key element entries index .flat compare older left.core source path shapes
       (fun value ancestry layout compiled _ address => collectionFieldRule destination inst family value address
         layout compiled source ancestry embedder) embedder checkNext canonNext done
       (fun _ _ _ _ _ paired grew lhsAt rhsAt => ⟨paired, growth.trans grew, lhsAt, rhsAt⟩)
@@ -3632,21 +3637,21 @@ theorem linkedStringMapEntry {route : GiveEffectRoute} (site : PayloadRoot.Site 
     (nominal : NominalElement element)
     (field : site.field = .dynamic (.map .string element) (.record (mapEntryFields .string element)) entries)
     (fits : Stored.Lower.fits Quirks.none site.destination.encoding site.destination.width (sig.payload site.tag) site.payload.val.value = true)
-    (origin : CStore (core3 grow)) (basePtr bytes : Nat)
-    (width : (core3 grow).memAddrType? origin.core site.destination.memory = some site.destination.width)
-    (sized : (core3 grow).memSize? origin.core site.destination.memory = some bytes)
+    (origin : (core3 grow).Store (CanonHost (core3 grow))) (basePtr bytes : Nat)
+    (width : (core3 grow).memAddrType? origin site.destination.memory = some site.destination.width)
+    (sized : (core3 grow).memSize? origin site.destination.memory = some bytes)
     (aligned : basePtr = alignTo basePtr (layout site.destination.width (.record (mapEntryFields .string element))).alignment)
     (bounds : basePtr + entries.length * (layout site.destination.width (.record (mapEntryFields .string element))).size ≤ bytes)
     (checkNext : Except RecordLower.Issue Unit → Session grow sig (Ret (core3 grow)))
     (canonNext : Unit → Session grow sig (Ret (core3 grow)))
     {older : ReturnFrame.Substitutions (core3 grow) (HostState sig)}
     {left right : Config (core3 grow) (HostState sig)} {check canon : Cursor (E := core3 grow) (HostState sig)}
-    (frame : LinkedCallback.ChildFrameOver older left right check canon) (growth : Core3.Grows origin.core right.store.core)
+    (frame : LinkedCallback.ChildFrameOver older left right check canon) (growth : Core3.Grows origin right.core)
     (embedder : base.embedder = (Scheduled.host (grow := grow) bindings).embedder)
     (next : Config (core3 grow) (HostState sig) → Config (core3 grow) (HostState sig) →
       Cursor (E := core3 grow) (HostState sig) → Cursor (E := core3 grow) (HostState sig) → Prop)
     (follow : ∀ lhs rhs cursor peer, LinkedCallback.ChildFrameOver older lhs rhs cursor peer →
-      Core3.Grows origin.core lhs.store.core →
+      Core3.Grows origin lhs.core →
       (let stride := (layout site.destination.width (.record (mapEntryFields .string element))).size
        let addr := basePtr + index.val * stride + stride
        let cx := site.destination.context site.inst
@@ -3738,16 +3743,16 @@ theorem linkedStringMapTraversal {route : GiveEffectRoute} (site : PayloadRoot.S
     (nominal : NominalElement element)
     (field : site.field = .dynamic (.map .string element) (.record (mapEntryFields .string element)) entries)
     (fits : Stored.Lower.fits Quirks.none site.destination.encoding site.destination.width (sig.payload site.tag) site.payload.val.value = true)
-    (origin : CStore (core3 grow)) (basePtr bytes : Nat)
-    (width : (core3 grow).memAddrType? origin.core site.destination.memory = some site.destination.width)
-    (sized : (core3 grow).memSize? origin.core site.destination.memory = some bytes)
+    (origin : (core3 grow).Store (CanonHost (core3 grow))) (basePtr bytes : Nat)
+    (width : (core3 grow).memAddrType? origin site.destination.memory = some site.destination.width)
+    (sized : (core3 grow).memSize? origin site.destination.memory = some bytes)
     (aligned : basePtr = alignTo basePtr (layout site.destination.width (.record (mapEntryFields .string element))).alignment)
     (bounds : basePtr + entries.length * (layout site.destination.width (.record (mapEntryFields .string element))).size ≤ bytes)
     (checkNext : Except RecordLower.Issue Unit → Session grow sig (Ret (core3 grow)))
     (canonNext : Unit → Session grow sig (Ret (core3 grow)))
     {older : ReturnFrame.Substitutions (core3 grow) (HostState sig)}
     {left right : Config (core3 grow) (HostState sig)} {check canon : Cursor (E := core3 grow) (HostState sig)}
-    (frame : LinkedCallback.ChildFrameOver older left right check canon) (growth : Core3.Grows origin.core right.store.core)
+    (frame : LinkedCallback.ChildFrameOver older left right check canon) (growth : Core3.Grows origin right.core)
     (embedder : base.embedder = (Scheduled.host (grow := grow) bindings).embedder)
     (atSuffix : LinkedStringMapAt site element entries index basePtr left right check canon checkNext canonNext)
     (finish : Config (core3 grow) (HostState sig) → Config (core3 grow) (HostState sig) →
@@ -3764,7 +3769,7 @@ theorem linkedStringMapTraversal {route : GiveEffectRoute} (site : PayloadRoot.S
       aligned bounds checkNext canonNext frame growth embedder _ ?_
     intro lhs rhs cursor peer paired grown stride addr cx mode checkAt canonAt
     refine linkedStringMapTraversal site linked element entries (index + 1) nominal field fits origin basePtr bytes width sized
-      aligned bounds checkNext canonNext paired (paired.store ▸ grown) embedder ?_ finish atFinish
+      aligned bounds checkNext canonNext paired (paired.core ▸ grown) embedder ?_ finish atFinish
     unfold LinkedStringMapAt
     dsimp only [addr] at checkAt canonAt
     simpa only [Nat.add_mul, Nat.one_mul, Nat.add_assoc] using And.intro checkAt canonAt
@@ -3772,7 +3777,7 @@ theorem linkedStringMapTraversal {route : GiveEffectRoute} (site : PayloadRoot.S
     obtain ⟨checkAt, canonAt⟩ := atSuffix
     rw [List.drop_eq_nil_of_le (Nat.le_of_not_gt absent)] at checkAt canonAt
     simp only [Record.Effects.elements, CanonicalTree.elements, Prog.bind_eq, Prog.pure_eq, Prog.pure_bind'] at checkAt canonAt
-    exact ⟨frame, checkAt, canonAt, frame.store.symm ▸ growth, atFinish left right check canon frame checkAt canonAt⟩
+    exact ⟨frame, checkAt, canonAt, frame.core.symm ▸ growth, atFinish left right check canon frame checkAt canonAt⟩
 termination_by entries.length - index
 
 theorem linkedStringMapBody {route : GiveEffectRoute} (site : PayloadRoot.Site grow sig route)
@@ -3783,8 +3788,8 @@ theorem linkedStringMapBody {route : GiveEffectRoute} (site : PayloadRoot.Site g
     (basePtr bytes : Nat)
     {older : ReturnFrame.Substitutions (core3 grow) (HostState sig)}
     {left right : Config (core3 grow) (HostState sig)} {check canon : Cursor (E := core3 grow) (HostState sig)}
-    (width : (core3 grow).memAddrType? left.store.core site.destination.memory = some site.destination.width)
-    (sized : (core3 grow).memSize? left.store.core site.destination.memory = some bytes)
+    (width : (core3 grow).memAddrType? left.core site.destination.memory = some site.destination.width)
+    (sized : (core3 grow).memSize? left.core site.destination.memory = some bytes)
     (aligned : basePtr = alignTo basePtr (layout site.destination.width (.record (mapEntryFields .string element))).alignment)
     (bounds : basePtr + entries.length * (layout site.destination.width (.record (mapEntryFields .string element))).size ≤ bytes)
     (frame : LinkedCallback.ChildFrameOver older left right check canon)
@@ -3797,8 +3802,8 @@ theorem linkedStringMapBody {route : GiveEffectRoute} (site : PayloadRoot.Site g
   intro area mode checkAt canonAt
   unfold LinkedStringMapBody
   intro publish checkTail canonTail
-  refine linkedStringMapTraversal site linked element entries 0 nominal field fits left.store basePtr bytes width sized
-    aligned bounds checkTail canonTail frame (frame.store ▸ Core3.Grows.refl _) embedder ?_ _ ?_
+  refine linkedStringMapTraversal site linked element entries 0 nominal field fits left.core basePtr bytes width sized
+    aligned bounds checkTail canonTail frame (frame.core ▸ Core3.Grows.refl _) embedder ?_ _ ?_
   · unfold LinkedStringMapAt
     simp only [List.drop_zero, Nat.zero_mul, Nat.add_zero]
     constructor
@@ -3822,20 +3827,20 @@ theorem linkedStringMapBody {route : GiveEffectRoute} (site : PayloadRoot.Site g
     obtain ⟨store, result, labels, observed, leftWrites, rightWrites, tracks⟩ :=
       collection_descriptor_cut_between (profile := profile) (ready := ready) (dispatch := specDispatch ready base)
         (reference := specDispatch ready (LiveDispatch.host bindings base)) (site.destination.context site.inst)
-        site.destination.width route.output basePtr entries.length lhs rhs cursor peer onChecked site.referenceReply paired.store leftPublish rhsAt
+        site.destination.width route.output basePtr entries.length lhs rhs cursor peer onChecked site.referenceReply (Prod.ext paired.store paired.core) leftPublish rhsAt
     cases result with
     | error reason =>
       exact ⟨peer, .trapped reason, labels, labels, _, _, leftWrites.steps, rightWrites.steps, rfl, rfl, rfl, rfl, [], leafTrap observed⟩
     | ok descriptor =>
       exact ⟨peer, .returned descriptor, labels, labels, _, _, leftWrites.steps, rightWrites.steps, rfl, rfl,
-        ⟨rfl, paired.pending, paired.results, paired.cancels, paired.blocked, paired.thread, paired.frames, paired.rest⟩,
+        ⟨rfl, rfl, paired.pending, paired.results, paired.cancels, paired.blocked, paired.thread, paired.frames, paired.rest⟩,
         rfl, rfl, fun depth => (tracks descriptor rfl depth).1, fun depth => (tracks descriptor rfl depth).2, trivial⟩
 
 theorem linkedStringMapPaths {route : GiveEffectRoute} (site : PayloadRoot.Site grow sig route)
     (element : Stored.TypeOf) (entries : List Field) (index basePtr : Nat)
     {older : ReturnFrame.Substitutions (core3 grow) (HostState sig)}
     {leftStart rightStart left right : Config (core3 grow) (HostState sig)}
-    {check canon : Cursor (E := core3 grow) (HostState sig)} {seen callerLabels} {origin : CStore (core3 grow)}
+    {check canon : Cursor (E := core3 grow) (HostState sig)} {seen callerLabels} {origin : (core3 grow).Store (CanonHost (core3 grow))}
     {offset : Nat}
     (caller : Prefix profile ready (specDispatch ready base) site.checked (.active 0 0) callerLabels leftStart (.active 0 offset))
     (leading : ComparedSlots profile ready base bindings leftStart rightStart seen left right offset)
@@ -3929,12 +3934,12 @@ theorem linkedStringMapReturn {route : GiveEffectRoute} (site : PayloadRoot.Site
         canonStart canonEntry second) checkTrace canonTrace checked canonical (some (.active 0 0)) →
     HostFrame.Related.Paired wider checked canonical →
     checked.ctl = { check with frames := .prog first :: check.frames }.control (.pure (.nat pointer)) →
-    Core3.Grows site.checked.store.core checked.store.core →
+    Core3.Grows site.checked.core checked.core →
     LinkedStringMapReturn profile ready base bindings older site element entries pointer checked canonical check := by
   intro entryType area output mode first second mark paired returned growth
   rw [field] at admitted
   obtain ⟨_, caller⟩ := collectionCaller site linked (.map .string element) entryType entries field admitted mark.checkedTrail
-  have width := site.destination.check_width site.start.store linked.destination
+  have width := site.destination.check_width site.start.core linked.destination
   have cut := collectionRange (profile := profile) (ready := ready) site.destination site.inst (.map .string element) entryType
     entries output 0 pointer site.reply site.referenceReply mark paired returned width growth
   unfold LinkedStringMapReturn
@@ -3967,7 +3972,7 @@ theorem linkedStringMapReturnPaths {route : GiveEffectRoute} (site : PayloadRoot
         canonStart canonEntry second) checkTrace canonTrace checked canonical (some (.active 0 0)) →
     HostFrame.Related.Paired wider checked canonical →
     checked.ctl = { check with frames := .prog first :: check.frames }.control (.pure (.nat pointer)) →
-    Core3.Grows site.checked.store.core checked.store.core →
+    Core3.Grows site.checked.core checked.core →
     LinkedStringMapReturnPaths profile ready base bindings older site element entries pointer checked canonical check := by
   intro entryType area output mode first second mark paired returned growth
   rcases linkedStringMapReturn site linked element entries nominal field fits pointer admitted embedder mark paired returned growth with
@@ -4006,7 +4011,7 @@ theorem referenceFrame {route : GiveEffectRoute} (site : PayloadRoot.Site grow s
       cases entry with
       | mk frames =>
         rename_i peerFrames
-        exact ⟨⟨site.cursor.thread, peerFrames, peerRest⟩, ⟨rfl, rfl, rfl, rfl, saved, rfl, frames, rest⟩, rfl⟩
+        exact ⟨⟨site.cursor.thread, peerFrames, peerRest⟩, ⟨rfl, rfl, rfl, rfl, rfl, saved, rfl, frames, rest⟩, rfl⟩
 
 private theorem linkedCollection {route : GiveEffectRoute} (site : PayloadRoot.Site grow sig route)
     (linked : site.Linked bindings) (type element : Stored.TypeOf) (entries : List Field)
@@ -4018,7 +4023,7 @@ private theorem linkedCollection {route : GiveEffectRoute} (site : PayloadRoot.S
     (prepared : Record.prepare site.start.store site.start.host.writer site.field.objects = .ok ())
     (visit : List Field → Nat → Nat → Finish grow sig)
     (children : CollectionVisitor site.destination site.inst type element entries 0 route.output site.reply site.referenceReply
-      older site.checked.store (visit entries)) :
+      older site.checked.core (visit entries)) :
     LinkedCollectionBody profile ready base bindings older site type element incoming (fun _ entries pointer bytes _ => visit entries pointer bytes) := by
   obtain ⟨leading, entered, quiet, installed, framePaired, enteredHost⟩ :=
     LiveDispatch.entry_paired_tracks (profile := profile) (ready := ready) (base := base) site linked paired selected
@@ -4031,10 +4036,10 @@ private theorem linkedCollection {route : GiveEffectRoute} (site : PayloadRoot.S
   have live : Record.prepare site.checked.store site.checked.host.writer (Field.listObjects entries) = .ok () := by
     change Record.prepare site.start.store site.start.host.writer (Field.listObjects entries) = .ok ()
     simpa only [field, Field.objects] using prepared
-  have width := site.destination.check_width site.start.store linked.destination
+  have width := site.destination.check_width site.start.core linked.destination
   refine ⟨entries, leading, entered, peer, field, silent ?_, installed, enteredHost,
     collectionPathsFrom site.destination site.inst type element entries 0 route.output site.reply site.referenceReply frame
-      (frame.store ▸ width) live checkAt canonAt embedder (visit entries) children (initialSlots site.checked entered)⟩
+      (frame.core ▸ width) live checkAt canonAt embedder (visit entries) children (initialSlots site.checked entered)⟩
   intro label member
   have tau := List.all_eq_true.mp quiet label member
   cases label <;> simp_all
@@ -4054,7 +4059,7 @@ theorem linkedNominalListBody {route : GiveEffectRoute} (site : PayloadRoot.Site
   rw [schema] at matched
   obtain ⟨entries, field, shapes, emitted⟩ := listCompiled matched linked.emitted
   exact linkedCollection site linked (.list element) element entries field paired selected embedder prepared _
-    (liveListVisitor site.destination site.inst element entries 0 route.output _ older site.checked.store site.checked.store (Core3.Grows.refl _)
+    (liveListVisitor site.destination site.inst element entries 0 route.output _ older site.checked.core site.checked.core (Core3.Grows.refl _)
       shapes (fun item member _ address => placedFieldOfRule (nominalListRule site.destination site.inst depth family item address
         (entries_match_of_mem shapes member) (emitted item member) embedder)) site.reply site.referenceReply _ (by intros; trivial))
 
@@ -4075,7 +4080,7 @@ theorem linkedMapListBody {route : GiveEffectRoute} (site : PayloadRoot.Site gro
   obtain ⟨entries, field, shapes⟩ := mapCompiled matched linked.emitted
   refine linkedCollection site linked (.map key element) (.record (mapEntryFields key element)) entries field paired selected
     embedder prepared _ (liveMapVisitor site.destination site.inst key element entries 0 route.output _ keyData older
-      site.checked.store ?_ site.reply site.referenceReply _ (by intros; trivial))
+      site.checked.core ?_ site.reply site.referenceReply _ (by intros; trivial))
   intro item member
   obtain ⟨payload, value, shape, layout, emitted⟩ := shapes item member
   exact ⟨payload, value, shape, layout.type_eq, fun _ address => nominalListRule site.destination site.inst depth family value address layout emitted embedder⟩
@@ -4110,7 +4115,7 @@ theorem linkedRecursiveCollectionBody {route : GiveEffectRoute} (site : PayloadR
     have rootPath : Field.Descendant site.field (.dynamic (.list element) element entries) := by
       rw [← field]; exact .self _
     exact linkedCollection site linked (.list element) element entries field paired selected embedder prepared _
-      (liveListVisitor site.destination site.inst element entries 0 route.output _ older site.checked.store site.checked.store
+      (liveListVisitor site.destination site.inst element entries 0 route.output _ older site.checked.core site.checked.core
         (Core3.Grows.refl _) shapes (fun item member _ address => collectionFieldRule site.destination site.inst child item address
           (entries_match_of_mem shapes member) (emitted item member) source (rootPath.trans (.dynamic member (.self _))) embedder)
         site.reply site.referenceReply _ (fun _ _ _ _ _ frame _ _ _ => frame))
@@ -4120,7 +4125,7 @@ theorem linkedRecursiveCollectionBody {route : GiveEffectRoute} (site : PayloadR
       rw [← field]; exact .self _
     exact linkedCollection site linked (.map key element) (.record (mapEntryFields key element)) entries field paired selected
       embedder prepared _ (liveCompiledMapVisitor site.destination site.inst key element entries 0 route.output _ older
-        site.checked.store source rootPath shapes (fun value ancestry layout emitted _ address =>
+        site.checked.core source rootPath shapes (fun value ancestry layout emitted _ address =>
           collectionFieldRule site.destination site.inst child value address layout emitted source ancestry embedder)
         embedder site.reply site.referenceReply _ (fun _ _ _ _ _ frame _ _ _ => frame))
 
@@ -4143,7 +4148,7 @@ private theorem liftLinkedCollection {route : GiveEffectRoute} {site : PayloadRo
     (body : LinkedCollectionBody profile ready base bindings older site type element incoming (fun entered entries ptr bytes _ =>
       raw entered entries ptr bytes))
     (next : ∀ entered entries pointer bytes observed lhs rhs cursor peer,
-      ComparedSlots profile ready base bindings site.checked entered observed lhs rhs → lhs.store = rhs.store →
+      ComparedSlots profile ready base bindings site.checked entered observed lhs rhs → PayloadPrefix.storePair lhs = PayloadPrefix.storePair rhs →
       raw entered entries pointer bytes lhs rhs cursor peer → visit entered entries pointer bytes observed lhs rhs cursor peer) :
     LinkedCollectionBody profile ready base bindings older site type element incoming visit := by
   obtain ⟨entries, leading, entered, peer, shape, quiet, entry, host, paths⟩ := body
@@ -4223,14 +4228,14 @@ theorem linkedStringRejoinPaths {route : GiveEffectRoute} (site : PayloadRoot.Si
   obtain ⟨leading, entered, quiet, installed, framePaired, enteredHost⟩ :=
     LiveDispatch.entry_paired_tracks (profile := profile) (ready := ready) (base := base) site linked paired selected
   obtain ⟨peer, frame, canonAt⟩ := referenceFrame site (site.reference_at linked site.referenceReply) framePaired
-  have width := site.destination.check_width site.start.store linked.destination
+  have width := site.destination.check_width site.start.core linked.destination
   have checkAt : site.checked.ctl = site.cursor.control (Record.Effects.field recordClaims Limits.spec Quirks.none
       (site.destination.context site.inst) site.destination.width str.field 0 route.output >>= site.reply) := by
     simp only [PayloadRoot.Site.checked, PayloadRoot.Site.withBody, field]
   let finish : Nat → Finish grow sig := fun _ => LiveValueCommit profile ready base bindings route.output site.reply site.referenceReply
     (fun _ => LinkedCallback.ChildFrameOver older)
   rw [field] at canonAt
-  have body := stringValueThen (profile := profile) (ready := ready) (base := base) (origin := site.checked.store)
+  have body := stringValueThen (profile := profile) (ready := ready) (base := base) (origin := site.checked.core)
     site.destination site.inst str route.output source descent embedder frame (Core3.Grows.refl _) width (schema ▸ placed)
     checkAt canonAt (finish := finish) (fun pointer _ _ _ _ related _ lhsAt rhsAt =>
       stringValueCommit (site.destination.context site.inst) site.destination.width route.output _ pointer related lhsAt rhsAt)
@@ -4255,7 +4260,7 @@ private theorem rejoinReady {route : GiveEffectRoute} (site : PayloadRoot.Site g
   obtain ⟨lhs, rhs, checked, canonical, seenLeft, seenRight⟩ := leading
   have terminal : CollectionSegment profile ready base bindings older left right check site.reply site.referenceReply 0
       (fun _ => False) :=
-    ⟨canon, .returned value, [], [], left, right, .refl _, .refl _, frame.store, rfl, frame, checkAt, canonAt,
+    ⟨canon, .returned value, [], [], left, right, .refl _, .refl _, (Prod.ext frame.store frame.core), rfl, frame, checkAt, canonAt,
       fun _ => .done _ _, fun _ => .done _ _, trivial⟩
   exact replies site (.done _ _) (prependSegment checked canonical (seenLeft.trans seenRight.symm) terminal) afterReturn next
 
@@ -4276,11 +4281,11 @@ theorem linkedMemoryRejoinPaths {pointer : FlatValue} (site : PayloadRoot.Site g
   obtain ⟨leading, entered, quiet, installed, framePaired, enteredHost⟩ :=
     LiveDispatch.entry_paired_tracks (profile := profile) (ready := ready) (base := base) site linked paired selected
   obtain ⟨peer, frame, canonAt⟩ := referenceFrame site (site.reference_at linked site.referenceReply) framePaired
-  have width := site.destination.check_width site.start.store linked.destination
-  have position : placement site.destination site.checked.store (layout site.destination.width site.field.type) (flatNat pointer) = .ok () :=
+  have width := site.destination.check_width site.start.core linked.destination
+  have position : placement site.destination site.checked.core (layout site.destination.width site.field.type) (flatNat pointer) = .ok () :=
     matched.type_eq.symm ▸ placed
   have compiledBody := collectionFieldRule (profile := profile) (ready := ready) (base := base) (older := older)
-    (origin := site.checked.store) site.destination site.inst family site.field (flatNat pointer)
+    (origin := site.checked.core) site.destination site.inst family site.field (flatNat pointer)
     matched linked.emitted source (.self _) embedder
   have body := compiledBody 0 site.reply site.referenceReply site.checked entered site.cursor peer frame
     (Core3.Grows.refl _) width position rfl canonAt (MemoryRootFinish older site)
@@ -4290,7 +4295,7 @@ theorem linkedMemoryRejoinPaths {pointer : FlatValue} (site : PayloadRoot.Site g
     have tau := List.all_eq_true.mp quiet label member
     cases label <;> simp_all
   · exact RecursiveTrails.fieldPaths (publicRefusalCovers site entered) family site.field 0 (flatNat pointer) _ _ _ _
-      site.reply site.referenceReply _ _ [] body (initialSlots site.checked entered) frame.store
+      site.reply site.referenceReply _ _ [] body (initialSlots site.checked entered) (Prod.ext frame.store frame.core)
       (fun issue => ⟨issue, rfl⟩) (fun _ _ _ _ _ tracks _ ⟨paired, checkAt, canonAt⟩ =>
         rejoinReady site tracks () paired checkAt canonAt next)
 
@@ -4311,9 +4316,9 @@ theorem linkedFlatAggregateRejoinPaths {type : Stored.TypeOf} (site : PayloadRoo
   obtain ⟨leading, entered, quiet, installed, framePaired, enteredHost⟩ :=
     LiveDispatch.entry_paired_tracks (profile := profile) (ready := ready) (base := base) site linked paired selected
   obtain ⟨peer, frame, canonAt⟩ := referenceFrame site (site.reference_at linked site.referenceReply) framePaired
-  have width := site.destination.check_width site.start.store linked.destination
+  have width := site.destination.check_width site.start.core linked.destination
   have traversal := flatCompiledField (profile := profile) (ready := ready) (base := base) (bindings := bindings)
-    (origin := site.checked.store) (older := older) site.destination site.inst
+    (origin := site.checked.core) (older := older) site.destination site.inst
     family site.field matched linked.emitted source (.self _) embedder width (publicRefusalCovers site entered)
   refine ⟨leading, entered, peer, silent ?_, installed, enteredHost, ?_⟩
   · intro label member
@@ -4472,16 +4477,16 @@ theorem linkedFlatOccurrenceBody {type : Stored.TypeOf} (site : PayloadRoot.Site
   obtain ⟨labels, entered, quiet, installed, aligned, hostSame⟩ :=
     LiveDispatch.entry_paired_tracks (profile := profile) (ready := ready) (base := base) site linked paired selected
   obtain ⟨peer, frame, canonAt⟩ := referenceFrame site (site.reference_at linked site.referenceReply) aligned
-  have width := site.destination.check_width site.start.store linked.destination
+  have width := site.destination.check_width site.start.core linked.destination
   have traversal := flatCompiledFieldOccurrences (profile := profile) (ready := ready) (base := base) (bindings := bindings)
-    (origin := site.checked.store) (older := older) site.destination site.inst
+    (origin := site.checked.core) (older := older) site.destination site.inst
     family site.field matched linked.emitted source (.self _) embedder width (publicOccurrenceCovers (older := older) site entered)
   refine ⟨labels, entered, peer, silent ?_, installed, hostSame, ?_⟩
   · intro label member
     have tau := List.all_eq_true.mp quiet label member
     cases label <;> simp_all
   · exact traversal 0 site.reply site.referenceReply _ [] site.checked entered site.cursor peer frame (Core3.Grows.refl _)
-      ⟨[], [], fun mark => ⟨mark, .done _ _, .done _ _⟩, rfl, rfl, frame.store⟩
+      ⟨[], [], fun mark => ⟨mark, .done _ _, .done _ _⟩, rfl, rfl, (Prod.ext frame.store frame.core)⟩
       (fun issue => ⟨issue, rfl⟩) rfl canonAt
       (fun words _ _ _ _ _ paired _ tracks lhs rhs => publicOccurrenceRejoin site words tracks paired lhs rhs)
 
@@ -4500,11 +4505,11 @@ theorem linkedMemoryOccurrenceBody {pointer : FlatValue} (site : PayloadRoot.Sit
   obtain ⟨labels, entered, quiet, installed, aligned, hostSame⟩ :=
     LiveDispatch.entry_paired_tracks (profile := profile) (ready := ready) (base := base) site linked paired selected
   obtain ⟨peer, frame, canonAt⟩ := referenceFrame site (site.reference_at linked site.referenceReply) aligned
-  have width := site.destination.check_width site.start.store linked.destination
-  have position : placement site.destination site.checked.store (layout site.destination.width site.field.type) (flatNat pointer) = .ok () :=
+  have width := site.destination.check_width site.start.core linked.destination
+  have position : placement site.destination site.checked.core (layout site.destination.width site.field.type) (flatNat pointer) = .ok () :=
     matched.type_eq.symm ▸ placed
   have compiledBody := collectionFieldRule (profile := profile) (ready := ready) (base := base) (older := older)
-    (origin := site.checked.store) site.destination site.inst family site.field (flatNat pointer)
+    (origin := site.checked.core) site.destination site.inst family site.field (flatNat pointer)
     matched linked.emitted source (.self _) embedder
   have body := compiledBody 0 site.reply site.referenceReply site.checked entered site.cursor peer frame
     (Core3.Grows.refl _) width position rfl canonAt (MemoryRootFinish older site)
@@ -4515,7 +4520,7 @@ theorem linkedMemoryOccurrenceBody {pointer : FlatValue} (site : PayloadRoot.Sit
     cases label <;> simp_all
   · exact RecursiveTrails.structuralFieldOccurrences (publicOccurrenceCovers (older := older) site entered) family
       site.field 0 (flatNat pointer) _ _ _ _ site.reply site.referenceReply _ _ [] body
-      ⟨[], [], fun mark => ⟨mark, .done _ _, .done _ _⟩, rfl, rfl, frame.store⟩ frame.store
+      ⟨[], [], fun mark => ⟨mark, .done _ _, .done _ _⟩, rfl, rfl, (Prod.ext frame.store frame.core)⟩ (Prod.ext frame.store frame.core)
       (fun issue => ⟨issue, rfl⟩) (fun _ _ _ _ _ tracks _ ⟨paired, checkAt, canonicalAt⟩ =>
         publicOccurrenceRejoin site () tracks paired checkAt canonicalAt)
 
@@ -4664,15 +4669,16 @@ theorem completePublicTransport {route : GiveEffectRoute} (site : PayloadRoot.Si
   have returned := CallbackPrefix.transportCoreCompletion (reply := reply) checkAt canonAt combined
   let checked := { left with
     host := left.host.record reply.1
-    ctl := ⟨check.thread, .core ((core3 grow).resume left.store.core site.core (.values reply.2)) site.resume, checkFrames⟩ :: check.rest }
+    ctl := ⟨check.thread, .core ((core3 grow).resume left.core site.core (.values reply.2)) site.resume, checkFrames⟩ :: check.rest }
   let canonical := { right with
-    ctl := ⟨check.thread, .core ((core3 grow).resume right.store.core site.core (.values reply.2)) site.resume, canonFrames⟩ :: canon.rest }
+    ctl := ⟨check.thread, .core ((core3 grow).resume right.core site.core (.values reply.2)) site.resume, canonFrames⟩ :: canon.rest }
   refine ⟨checked, canonical, rfl, rfl, ?_, returned, .framed ?_ ?_,
     fun run short => checkedCoreReplyPrefix reply checkAt run short⟩
   rotate_left
   · exact .same (.hostGet checkAt) rfl (.same (.hostSet rfl) rfl (.same (.popCore rfl) rfl (.done _)))
   · exact .same (.popCore canonAt) rfl (.done _)
   have pair {lhs rhs : Config (core3 grow) (HostState sig)} (store : lhs.store = rhs.store)
+      (core : lhs.core = rhs.core)
       (pending : lhs.pending = rhs.pending) (results : lhs.results = rhs.results) (cancels : lhs.cancels = rhs.cancels)
       (active : List.Forall₂ (ReturnFrame.Related.Active older) lhs.ctl rhs.ctl)
       (blocked : List.Forall₂ (ReturnFrame.Related.Saved older) lhs.conts rhs.conts) : HostFrame.Related.Paired older lhs rhs := by
@@ -4681,11 +4687,11 @@ theorem completePublicTransport {route : GiveEffectRoute} (site : PayloadRoot.Si
     dsimp only at *
     subst_vars
     exact .mk active blocked
-  apply pair (lhs := checked) (rhs := canonical) frame.store frame.pending frame.results frame.cancels _ frame.blocked
+  apply pair (lhs := checked) (rhs := canonical) frame.store frame.core frame.pending frame.results frame.cancels _ frame.blocked
   change List.Forall₂ (ReturnFrame.Related.Active older)
-    (⟨check.thread, .core ((core3 grow).resume left.store.core site.core (.values reply.2)) site.resume, checkFrames⟩ :: check.rest)
-    (⟨check.thread, .core ((core3 grow).resume right.store.core site.core (.values reply.2)) site.resume, canonFrames⟩ :: canon.rest)
-  rw [frame.store]
+    (⟨check.thread, .core ((core3 grow).resume left.core site.core (.values reply.2)) site.resume, checkFrames⟩ :: check.rest)
+    (⟨check.thread, .core ((core3 grow).resume right.core site.core (.values reply.2)) site.resume, canonFrames⟩ :: canon.rest)
+  rw [frame.core]
   exact .cons (.mk tails) frame.rest
 
 set_option maxHeartbeats 2000000 in
@@ -4737,7 +4743,7 @@ theorem parkedPrepareWriter {route : GiveEffectRoute} (site : PayloadRoot.Site g
     {front raw : Trace grow sig} {next : site.PrepareNext} {incoming peer : Config (core3 grow) (HostState sig)}
     (entry : site.PrepareEntry profile ready base front next)
     (canonical : WriterPath profile ready (specDispatch ready (LiveDispatch.host bindings base)) incoming raw peer [])
-    (shared : site.start.store = peer.store) :
+    (shared : PayloadPrefix.storePair site.start = PayloadPrefix.storePair peer) :
     VisitorWriterPath profile ready base bindings site.start incoming (front ++ [.tau, .tau]) raw (site.prepared next) peer := by
   let reader := site.prepareReader next
   let reached := site.prepared next
@@ -4757,7 +4763,7 @@ theorem parkedAdmissionWriters {route : GiveEffectRoute} (site : PayloadRoot.Sit
     (prepared : site.PreparedEntry profile ready base used)
     (checked : Plain.HostFramedSteps HostState.writer profile ready (specDispatch ready base) site.start used left)
     (canonical : Plain.HostFramedSteps HostState.writer profile ready (specDispatch ready (LiveDispatch.host bindings base))
-      incoming raw peer) (shared : site.start.store = peer.store) :
+      incoming raw peer) (shared : PayloadPrefix.storePair site.start = PayloadPrefix.storePair peer) :
     VisitorWriterPath profile ready base bindings site.start incoming used raw left peer := by
   obtain ⟨front, next, tail, rfl, entry⟩ := prepared
   obtain ⟨get, read⟩ := parkedPrepareSteps site entry
@@ -4819,7 +4825,7 @@ theorem linkedFlatTransportBodyWith {type : Stored.TypeOf} (site : PayloadRoot.S
   obtain ⟨labels, entered, quiet, installed, aligned, hostSame, storage, rawFramed⟩ :=
     LiveDispatch.entry_paired_framed_storage (profile := profile) (ready := ready) (base := base) site linked paired selected
   obtain ⟨peer, frame, canonAt⟩ := referenceFrame site (site.reference_at linked site.referenceReply) aligned
-  have width := site.destination.check_width site.start.store linked.destination
+  have width := site.destination.check_width site.start.core linked.destination
   have canonQuiet : PayloadPrefix.visible labels = [] := silent (by
     intro label member
     have tau := List.all_eq_true.mp quiet label member
@@ -4827,7 +4833,7 @@ theorem linkedFlatTransportBodyWith {type : Stored.TypeOf} (site : PayloadRoot.S
   refine ⟨labels, entered, peer, canonQuiet, installed, hostSame, ?_⟩
   intro checkLabels checked checkFramed prepared
   have entry := publicEntryTransport site linked checked installed storage
-  have entryWriters := parkedAdmissionWriters site prepared checkFramed rawFramed aligned.data.1
+  have entryWriters := parkedAdmissionWriters site prepared checkFramed rawFramed (show PayloadPrefix.storePair (site.reference site.referenceReply) = PayloadPrefix.storePair entered from CallbackPrefix.pairedStores aligned)
   have covers : (publicOccurrenceSinkWith profile ready base bindings older site entered (refused checkLabels labels entered)).CoversOccurrences
       profile ready base bindings site.checked entered := by
     intro next admitted issue seen left right check focus paths
@@ -4835,7 +4841,7 @@ theorem linkedFlatTransportBodyWith {type : Stored.TypeOf} (site : PayloadRoot.S
     exact ⟨reported, atReply, reached, observeRefused _ _ _ _ _ _ _ checked installed canonQuiet reached⟩
   exact flatCompiledFieldTransport site.destination site.inst family site.field matched linked.emitted source (.self _) embedder width covers
     0 site.reply site.referenceReply _ [] site.checked entered site.cursor peer frame (Core3.Grows.refl _)
-    ⟨[], [], CallbackPrefix.stationaryTransport (fun place => .done _ place) (fun place => .done _ place), rfl, rfl, frame.store⟩
+    ⟨[], [], CallbackPrefix.stationaryTransport (fun place => .done _ place) (fun place => .done _ place), rfl, rfl, (Prod.ext frame.store frame.core)⟩
     (fun issue => ⟨issue, rfl⟩) rfl canonAt
     (fun words _ _ _ _ _ paired _ tracks lhs rhs =>
       observe _ _ _ words _ _ _ (publicSuccessTransport site words entry entryWriters tracks paired lhs rhs))
@@ -4869,11 +4875,11 @@ theorem linkedMemoryTransportBodyWith {pointer : FlatValue} (site : PayloadRoot.
   obtain ⟨labels, entered, quiet, installed, aligned, hostSame, storage, rawFramed⟩ :=
     LiveDispatch.entry_paired_framed_storage (profile := profile) (ready := ready) (base := base) site linked paired selected
   obtain ⟨peer, frame, canonAt⟩ := referenceFrame site (site.reference_at linked site.referenceReply) aligned
-  have width := site.destination.check_width site.start.store linked.destination
-  have position : placement site.destination site.checked.store (layout site.destination.width site.field.type) (flatNat pointer) = .ok () :=
+  have width := site.destination.check_width site.start.core linked.destination
+  have position : placement site.destination site.checked.core (layout site.destination.width site.field.type) (flatNat pointer) = .ok () :=
     matched.type_eq.symm ▸ placed
   have compiledBody := collectionFieldRule (profile := profile) (ready := ready) (base := base) (older := older)
-    (origin := site.checked.store) site.destination site.inst family site.field (flatNat pointer)
+    (origin := site.checked.core) site.destination site.inst family site.field (flatNat pointer)
     matched linked.emitted source (.self _) embedder
   have body := compiledBody 0 site.reply site.referenceReply site.checked entered site.cursor peer frame
     (Core3.Grows.refl _) width position rfl canonAt (MemoryRootFinish older site)
@@ -4885,7 +4891,7 @@ theorem linkedMemoryTransportBodyWith {pointer : FlatValue} (site : PayloadRoot.
   refine ⟨labels, entered, peer, canonQuiet, installed, hostSame, ?_⟩
   intro checkLabels checked checkFramed prepared
   have entry := publicEntryTransport site linked checked installed storage
-  have entryWriters := parkedAdmissionWriters site prepared checkFramed rawFramed aligned.data.1
+  have entryWriters := parkedAdmissionWriters site prepared checkFramed rawFramed (show PayloadPrefix.storePair (site.reference site.referenceReply) = PayloadPrefix.storePair entered from CallbackPrefix.pairedStores aligned)
   have covers : (publicOccurrenceSinkWith profile ready base bindings older site entered (refused checkLabels labels entered)).CoversOccurrences
       profile ready base bindings site.checked entered := by
     intro next admitted issue seen left right check focus paths
@@ -4893,7 +4899,7 @@ theorem linkedMemoryTransportBodyWith {pointer : FlatValue} (site : PayloadRoot.
     exact ⟨reported, atReply, reached, observeRefused _ _ _ _ _ _ _ checked installed canonQuiet reached⟩
   exact RecursiveTrails.recursiveAllocatingTransport covers family
       site.field 0 (flatNat pointer) _ _ _ _ site.reply site.referenceReply _ _ [] body
-      ⟨[], [], CallbackPrefix.stationaryTransport (fun place => .done _ place) (fun place => .done _ place), rfl, rfl, frame.store⟩ frame.store
+      ⟨[], [], CallbackPrefix.stationaryTransport (fun place => .done _ place) (fun place => .done _ place), rfl, rfl, (Prod.ext frame.store frame.core)⟩ (Prod.ext frame.store frame.core)
       (fun issue => ⟨issue, rfl⟩) (fun _ _ _ _ _ reached _ ⟨endFrame, checkAt, referenceAt⟩ =>
         observe _ _ _ _ _ _ (publicSuccessTransport site () entry entryWriters reached endFrame checkAt referenceAt))
 
@@ -4921,7 +4927,7 @@ private theorem collectionReturnFailure {route : GiveEffectRoute} (site : Payloa
         route.output addr (CanonicalTree.EntryMode.forOutput site.destination.width type route.output) >>= site.referenceReply)) :
     CollectionReturnFailure profile ready base bindings site type element entries pointer checked canonical check := by
   have ⟨_, bytes, _, sized, frame, verdict⟩ := range
-  refine ⟨frame.store, bytes, sized, ?_⟩
+  refine ⟨Prod.ext frame.store frame.core, bytes, sized, ?_⟩
   by_cases aligned : pointer = alignTo pointer (layout site.destination.width element).alignment
   · simp only [ite_eq_right (not_not_intro aligned)] at verdict ⊢
     by_cases bounds : pointer + entries.length * (layout site.destination.width element).size ≤ bytes
@@ -5000,7 +5006,7 @@ theorem linkedStringMapDispatch {route : GiveEffectRoute} (site : PayloadRoot.Si
       (site.destination.context site.inst) site.destination.width
       (.dynamic (.map .string element) (.record (mapEntryFields .string element)) entries) 0 route.output >>= site.reply) := by
     simp only [PayloadRoot.Site.checked, PayloadRoot.Site.withBody, field]
-  have width := site.destination.check_width site.start.store linked.destination
+  have width := site.destination.check_width site.start.core linked.destination
   have preparedAt : Record.prepare site.checked.store site.checked.host.writer (Field.listObjects entries) = .ok () := by
     change Record.prepare site.start.store site.start.host.writer (Field.listObjects entries) = .ok ()
     simpa only [field, Field.objects] using prepared
@@ -5015,8 +5021,8 @@ theorem linkedStringMapDispatch {route : GiveEffectRoute} (site : PayloadRoot.Si
   obtain ⟨lhs, rhs, reached, mark, left, right, live, seenLeft, seenRight, growth, _, _, tracked, _, _⟩ :=
     CallbackPrefix.collectionPrefix (profile := profile) (ready := ready) site.destination site.inst (.map .string element)
       (.record (mapEntryFields .string element)) entries route.output 0 site.reply site.referenceReply frame
-      (frame.store ▸ width) preparedAt checkAt canonAt embedder path
-  have same : checked.store = reached.store := by
+      (frame.core ▸ width) preparedAt checkAt canonAt embedder path
+  have same : PayloadPrefix.storePair checked = PayloadPrefix.storePair reached := by
     change ReturnFrame.Related.Paired _ (HostFrame.replace checked reached.host) reached at live
     generalize reached.host = observer at live
     cases live
@@ -5048,7 +5054,7 @@ theorem nominalMapReplies {route : GiveEffectRoute} (site : PayloadRoot.Site gro
         (site.reference site.referenceReply) site.cursor second) checkTrace canonTrace checked canonical (some (.active 0 0)) →
     HostFrame.Related.Paired wider checked canonical →
     checked.ctl = { check with frames := .prog first :: check.frames }.control (.pure (.nat pointer)) →
-    Core3.Grows site.checked.store.core checked.store.core →
+    Core3.Grows site.checked.core checked.core →
     CollectionSegmentReplies profile ready base bindings older site checked canonical
       (MapReturnStop site.destination site.inst key element entries output pointer site.referenceReply) := by
   intro entryType area output mode first second mark paired returned growth
@@ -5067,7 +5073,7 @@ theorem nominalMapReplies {route : GiveEffectRoute} (site : PayloadRoot.Site gro
       obtain ⟨keyPayload, value, rfl⟩ := shapes item member
       exact ⟨keyPayload, value, rfl, mapValueLayout layout, emitted keyPayload value member⟩
     obtain ⟨_, caller⟩ := collectionCaller site linked (.map key element) entryType entries field admitted mark.checkedTrail
-    have width := site.destination.check_width site.start.store linked.destination
+    have width := site.destination.check_width site.start.core linked.destination
     have cut := collectionRange (profile := profile) (ready := ready) site.destination site.inst (.map key element) entryType
       entries output 0 pointer site.reply site.referenceReply mark paired returned width growth
     refine replies site caller (rangeThen site.destination site.inst entryType entries mode output 0 pointer
@@ -5079,8 +5085,8 @@ theorem nominalMapReplies {route : GiveEffectRoute} (site : PayloadRoot.Site gro
         (MapValueStop site.destination site.inst key element mode entries area.size pointer)
         (fun checkTail canonTail lhs rhs => by
           have visit := nominalMapElements (profile := profile) (ready := ready) (base := base) (bindings := bindings)
-            site.destination site.inst key element output keyData nominal left.store pointer bytes entries.length reachedWidth sized aligned bounds
-            entries 0 (by simp) shape checkTail canonTail frame (frame.store ▸ Core3.Grows.refl _)
+            site.destination site.inst key element output keyData nominal left.core pointer bytes entries.length reachedWidth sized aligned bounds
+            entries 0 (by simp) shape checkTail canonTail frame (frame.core ▸ Core3.Grows.refl _)
           simp only [Nat.zero_mul, Nat.add_zero] at visit
           exact visit lhs rhs)
     refine ⟨reached, outcome, lhs, rhs, finalLeft, finalRight, leftRun, rightRun, same, seen, ?_⟩
@@ -5109,7 +5115,7 @@ theorem localMapReplies {outputPointer : FlatValue} (site : PayloadRoot.Site gro
         (site.reference site.referenceReply) site.cursor second) checkTrace canonTrace checked canonical (some (.active 0 0)) →
     HostFrame.Related.Paired wider checked canonical →
     checked.ctl = { check with frames := .prog first :: check.frames }.control (.pure (.nat pointer)) →
-    Core3.Grows site.checked.store.core checked.store.core →
+    Core3.Grows site.checked.core checked.core →
     CollectionReplies profile ready base bindings older site checked canonical
       (canonicalCollectionTail site.destination site.inst entries area output pointer mode >>= site.referenceReply) := by
   intro entryType area mode output first second mark paired returned growth
@@ -5121,7 +5127,7 @@ theorem localMapReplies {outputPointer : FlatValue} (site : PayloadRoot.Site gro
   have prepared : Stored.OwnedMemory.Claims.Record.prepare site.checked.store site.checked.host.writer
       (Field.listObjects entries) = .ok () := by rw [local_data_map_objects valueData children emitted]; rfl
   obtain ⟨_, caller⟩ := collectionCaller site linked (.map key element) entryType entries field prepared mark.checkedTrail
-  have width := site.destination.check_width site.start.store linked.destination
+  have width := site.destination.check_width site.start.core linked.destination
   have cut := collectionRange (profile := profile) (ready := ready) site.destination site.inst (.map key element) entryType
     entries output 0 pointer site.reply site.referenceReply mark paired returned width growth
   exact replies site caller (localTail site.destination site.inst entryType entries mode output 0 pointer site.reply site.referenceReply

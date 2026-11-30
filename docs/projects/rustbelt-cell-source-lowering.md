@@ -183,34 +183,157 @@ only. The following are explicitly outside its scope:
   excluded.
 - **MIR:** lowering goes directly from the v1 source AST to sequential
   `RustBelt.Action` traces without MIR or Miri equivalence.
-- **RVSDG and typed-import institution:** connecting resolved calls to the
-  [typed-import institution](rvsdg/semantics/rvsdg-import-institution.md) and
-  [RVSDG action scripts](rvsdg/semantics/rvsdg-action-script.md) is separate
-  C4 follow-up work.
 - **RustBelt paper / Iris adequacy:** there is no formal connection here to
   RustBelt's Iris model, `λRust`, or concurrency (`!Sync` is assumed by
   sequential execution).
 
+## Typed RVSDG execution
+
+The RVSDG bridge lowers a signature-checked `Plan` into a numbered RVSDG via the
+[RustBelt paper-import adapter][adapter] and proves execution agreement with the
+linked source host. [Bridge definitions][graph-defs] ·
+[Theorem statements][graph-thms]
+
+### Typed input alignment
+
+For a lowered `plan : Plan`, `Plan.GraphInput plan` is the typed entry tuple
+`Tuple adapter.Val (entryPorts (adapter.names plan.actions))`:
+
+- Port `0` has sort `.state ()` and carries the initial `RustBelt.State` (its
+  handle table and tagged store slots).
+- Each subsequent port `1 + i` has sort `.value name` for the `i`-th call in
+  source order, carrying the call's packed operand bundle (`Handle` for `get`
+  and `read`; `Handle × Word` for `set` and `write`).
+
+`Plan.graphInput plan state` (`adapter.input state plan.actions`) constructs the
+canonical entry tuple pairing `state` with the operands evaluated from the
+source entry's `inputs : List Value` and literals during lowering. The state
+output of each call vertex feeds the next call vertex in source order.
+
+### Exact theorem hypotheses and result semantics
+
+Both public agreement theorems in [`RVSDG/Thms.lean`][graph-thms] require the
+same hypotheses:
+
+- `agreement : host.Agrees linkage` — the linked host agrees with
+  `RustBelt.step` on every call resolved by `linkage.resolve` with well-shaped
+  operands (state, observation, and fault);
+- `lowered : Lowers linkage entry inputs plan` — a syntax-directed source
+  admission derivation for `entry` and `inputs` (such as the certificate
+  returned by `lower` on a parsed file's selected entry), under the explicit
+  `Linkage` and closed-namespace assumptions above;
+- `state : RustBelt.State` — the shared starting handle table and store, so
+  handle aliasing and runtime handle/slot failures match;
+- `input : plan.GraphInput` with `related : input = plan.graphInput state` —
+  exact typed input alignment between the RVSDG entry tuple and the lowered
+  source operands plus initial state.
+
+As with direct replay, **source admission** (`lower` / `Lowers`) and **runtime
+faults** (`RustBelt.Fault`) remain distinct layers: a static source rejection
+(`Except.error SourceError`) produces no `Plan` and no graph, while an admitted
+graph can still fault at runtime (`unknownHandle`, `missingSlot`,
+`expectedCell`, `expectedOrdinary`, or `writeThroughShared`) because static
+reference sorts do not certify the runtime handle table or slot tags in `state`.
+
+Graph execution (`Plan.runGraph`) returns
+`GraphResult := List RustBelt.Observation × Except RustBelt.Fault RustBelt.State`:
+
+- **Ordered observations:** every successful call appends one
+  `RustBelt.Observation` in source order, including `;`-terminated call
+  statements whose Rust return values are discarded.
+- **First-fault semantics and retained prefix:** execution stops at the first
+  failing call without executing trailing calls. On fault, `Plan.runGraph`
+  returns `(prefixObservations, .error firstFault)` — retaining the ordered
+  observations from all earlier successful calls, while omitting the
+  intermediate `RustBelt.State` (the model state is returned only on `.ok final`).
+- **Distinction from `Plan.runHost`:** `Plan.runHostObserved` steps `host` with
+  the same `GraphResult` return type, so
+  `runGraph_eq_runHostObserved : plan.runGraph input = plan.runHostObserved host state`
+  equates both the final state / first fault and the exact retained successful
+  observation prefix. By contrast, the pre-existing host API
+  `Plan.runHost : Host → RustBelt.State → Plan → Except RustBelt.Fault (RustBelt.State × List RustBelt.Observation)`
+  does **not** expose the successful observation prefix (or any intermediate
+  state) on failure: it returns `.error firstFault` alone.
+  `GraphResult.toHostResult` maps `(observations, .ok final)` to
+  `.ok (final, observations)` and projects `(prefixObservations, .error firstFault)`
+  to `.error firstFault`, discarding the prefix, and
+  `runGraph_eq_runHost : (plan.runGraph input).toHostResult = Plan.runHost host state plan`
+  proves exact agreement with that host API.
+
+### Raw-source fixtures
+
+[`RVSDG/Checks.lean`][graph-checks] parses raw Rust source text with
+`Frontend.parseFile`, checks and lowers the entry with `lower`, and executes
+`plan.runGraph (plan.graphInput initial)` on
+`initial = ⟨[1, 0, 1], [.ordinary 19, .cell 0]⟩` with wrapper declarations
+`put ↦ .set`, `peek ↦ .get`, `read_word ↦ .read`, and
+`try_write ↦ .sharedWrite`:
+
+1. **Aliased `Cell<i32>` write and read-back:**
+   `fn entry(left: &Cell<i32>, right: &Cell<i32>, word: &i32) -> i32 { peek(right); put(left, 20); read_word(word); peek(right) }`
+   with `[.cellRef 0, .cellRef 2, .sharedRef 1]`. Handles `0` (`left`) and `2`
+   (`right`) alias slot `1` (`.cell 0`), while handle `1` (`word`) maps to
+   slot `0` (`.ordinary 19`). Graph execution returns
+   `([.value 0, .unit, .value 19, .value 20], .ok ⟨[1, 0, 1], [.ordinary 19, .cell 20]⟩)`,
+   confirming aliased read-back (`20`) and ordinary-word preservation (`19`),
+   and `toHostResult` returns `.ok (final, observations)`.
+2. **Negative runtime-fault fixture (forbidden shared write with retained prefix):**
+   `fn entry(left: &Cell<i32>, word: &i32, missing: &Cell<i32>) { peek(left); put(left, 20); try_write(word, 21); peek(missing); }`
+   with `[.cellRef 0, .sharedRef 1, .cellRef 7]`. Source admission succeeds,
+   then graph execution observes `.value 0` (`peek(left)`) and `.unit`
+   (`put(left, 20)`) before `try_write(word, 21)` faults on ordinary handle `1`
+   with `.writeThroughShared 1`, stopping before `peek(missing)`
+   (`.unknownHandle 7`). `Plan.runGraph` returns
+   `([.value 0, .unit], .error (.writeThroughShared 1))` (retaining the exact
+   two-call prefix), whereas `toHostResult` projects to
+   `.error (.writeThroughShared 1)` without the prefix (matching `Plan.runHost`).
+3. **Negative source-admission fixture (static argument-type rejection):**
+   `fn entry(w: &i32) { put(w, 20); }` with `[.sharedRef 1]`. Parsing succeeds,
+   but `lower` rejects the call before any plan or RVSDG is built with
+   `SourceError.mk ⟨202, 212⟩ .wrongArgumentType` — the exact byte span of
+   `put(w, 20)`.
+
+### Exclusions for the RVSDG bridge
+
+The RVSDG execution agreement inherits all exclusions in
+[Scope and exclusions](#scope-and-exclusions): it does **not** verify actual
+wrapper bodies (only declared signatures are checked; `Host.Agrees` is an
+explicit assumption), Rust method/trait/dynamic dispatch, general Rust typing
+or lifetimes (`&mut`, `'a`, generics, borrow checking), MIR or Miri
+equivalence, or full RustBelt / Iris / `λRust` adequacy and concurrency.
+
 ## Checks
 
 ```sh
-targets='+Silmaril.Languages.Rust.CellLowering.Checks +Silmaril.Languages.Rust.Frontend.Checks +Silmaril.Languages.Rust.Syntax.Checks +Silmaril.Languages.Rust.Grammar.Checks +Silmaril.Semantics.Rust.RustBelt.Tests'
-lake build --wfail $targets
-make check CHECK_TARGETS="$targets"
+targets=(
+  +Silmaril.Languages.Rust.CellLowering.RVSDG.Checks
+  +Silmaril.Languages.Rust.CellLowering.Checks
+  +Silmaril.Languages.Rust.Frontend.Checks
+  +Silmaril.Languages.Rust.Syntax.Checks
+  +Silmaril.Languages.Rust.Grammar.Checks
+  +Silmaril.Semantics.Rust.RustBelt.Tests
+)
+lake build --wfail "${targets[@]}"
+make check CHECK_TARGETS="${targets[*]}"
 for module in \
   Silmaril.Languages.Rust.CellLowering.{Defs,Lower,Thms,Checks} \
-  Silmaril.Proofs.Languages.Rust.CellLowering.Replay
+  Silmaril.Proofs.Languages.Rust.CellLowering.Replay \
+  Silmaril.Languages.Rust.CellLowering.RVSDG.{Defs,Thms,Checks} \
+  Silmaril.Proofs.Languages.Rust.CellLowering.RVSDG.Agreement
 do
   SILMARIL_REPLAY_MODULE="$module" lake env lean -DwarningAsError=true \
     tools/compiler-explorer/Replay.lean || exit
 done
 ```
 
-`Checks.lean` runs 34 `#guard` fixtures (33 source-text fixtures through the v1
-frontend and checker plus 1 hand-built AST check for `openEntry`'s
-`duplicateParameter` guard), covering aliased `Cell` updates, exact call spans,
-all five `RustBelt.Fault` cases, and all 19 `ErrorCode` source rejections. The
-kernel replay checks the declarations of each new module.
+`CellLowering/Checks.lean` runs 34 `#guard` fixtures (33 source-text fixtures
+through the v1 frontend and checker plus 1 hand-built AST check for
+`openEntry`'s `duplicateParameter` guard), covering aliased `Cell` updates,
+exact call spans, all five `RustBelt.Fault` cases, and all 19 `ErrorCode`
+source rejections. `CellLowering/RVSDG/Checks.lean` runs 3 raw-source `#guard`
+fixtures covering aliased write/read-back, a first-fault run with its retained
+observation prefix and `toHostResult` projection, and a source rejection with
+its call byte span. The kernel replay checks the declarations of each module.
 
 [syntax]: https://github.com/hiloopai/silmaril-lean/pull/5715
 [model]: https://github.com/hiloopai/silmaril-lean/pull/5646
@@ -219,3 +342,7 @@ kernel replay checks the declarations of each new module.
 [defs]: ../../Silmaril/Languages/Rust/CellLowering/Defs.lean
 [lower]: ../../Silmaril/Languages/Rust/CellLowering/Lower.lean
 [thms]: ../../Silmaril/Languages/Rust/CellLowering/Thms.lean
+[graph-defs]: ../../Silmaril/Languages/Rust/CellLowering/RVSDG/Defs.lean
+[graph-thms]: ../../Silmaril/Languages/Rust/CellLowering/RVSDG/Thms.lean
+[graph-checks]: ../../Silmaril/Languages/Rust/CellLowering/RVSDG/Checks.lean
+[adapter]: rvsdg/semantics/rust-paper-imports.md

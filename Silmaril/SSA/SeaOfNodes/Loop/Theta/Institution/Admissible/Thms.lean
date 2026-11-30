@@ -16,7 +16,7 @@ open Diamond.Institution (Signature)
 
 universe u v w
 
-variable {Data : Type u} {P Q : Signature.{u, v} Data}
+variable {Data : Type u} {P Q R : Signature.{u, v} Data}
 
 /-- The two local laws determine the structural part of the runtime. -/
 theorem Model.induce_extract (m : Model.{u, v, w} P) : thetaRuntime m.extract = m.runtime :=
@@ -40,6 +40,21 @@ theorem Model.runtime_reduct (h : P ⟶ Q) (m : Model.{u, v, w} Q) :
 
 theorem Model.extract_reduct (h : P ⟶ Q) (m : Model.{u, v, w} Q) :
     (m.reduct h).extract = Diamond.Institution.reduct h m.extract := rfl
+
+@[simp] theorem Model.reduct_id (m : Model.{u, v, w} P) : m.reduct (𝟙 P) = m := by
+  cases m with
+  | mk value run route readExit =>
+    unfold Model.reduct
+    congr 1
+    exact congrArg (fun h : target P ⟶ target P =>
+      fun {_ _} op input => run (RVSDG.Institution.Signature.opcodeMap h op) input) (signatureMap_id P)
+
+theorem Model.reduct_comp (h : P ⟶ Q) (k : Q ⟶ R) (m : Model.{u, v, w} R) :
+    m.reduct (h ≫ k) = (m.reduct k).reduct h := by
+  unfold Model.reduct
+  congr 1
+  exact congrArg (fun f : target P ⟶ target R =>
+    fun {_ _} op input => m.run (RVSDG.Institution.Signature.opcodeMap f op) input) (signatureMap_comp h k)
 
 /-- A native partial equation or termination sentence holds in the extracted
 model exactly when its translation holds in the given target runtime. -/

@@ -132,29 +132,26 @@ private theorem eval_function (entries : List Value.{u}) (queue : endpoints.sour
       simp only [body, eval_body, nonzero, ite_false, fieldAt]
       rw [queue]
 
-public theorem eval_eq_choose_apply_len (checked : CheckedVMem) (entries : List Value.{u})
-    (queue : endpoints.source checked.predecessor.queue = .tuple entries) :
-    checked.eval policy invalid sequence graph endpoints =
-      (policy.choice.choose ((vmemDefinition graph (endpoints.source checked.predecessor.base)
+public theorem eval_eq_choose_apply_len (witnesses : Nat → Value.{u}) (entries : List Value.{u})
+    (queue : endpoints.source p.queue = .tuple entries) :
+    p.term.eval (policy.collectionOperations invalid graph) policy.booleans
+        (Sequences.external policy sequence) ⟨endpoints.rigid, endpoints.source⟩
+        witnesses endpoints.target =
+      (policy.choice.choose ((vmemDefinition graph (endpoints.source p.base)
         entries).FixedPoint graph)).apply graph (Value.len sequence (.tuple entries)) := by
-  let p := checked.predecessor
-  unfold CheckedVMem.eval
-  rw [checked.shape]
-  change (evaluate policy invalid sequence graph endpoints p.term (fun _ => .set .empty)) = _
-  simp only [Predecessor.term, evaluate, Term.eval, Operations.collection, cast_eq, Bool.false_eq_true,
+  simp only [Predecessor.term, Term.eval, Operations.collection, cast_eq, Bool.false_eq_true,
     ite_false, Booleans.holds_ofProp, eval_len]
-  let empty : Nat → Value.{u} := fun _ => .set .empty
   change Value.apply graph (policy.choice.choose (fun candidate =>
-    withWitness empty p.self candidate p.self =
+    withWitness witnesses p.self candidate p.self =
       evaluate policy invalid sequence graph endpoints p.function
-        (withWitness empty p.self candidate)))
+        (withWitness witnesses p.self candidate)))
     ((endpoints.source p.queue).len sequence) = _
-  have self (candidate : Value.{u}) : withWitness empty p.self candidate p.self = candidate :=
+  have self (candidate : Value.{u}) : withWitness witnesses p.self candidate p.self = candidate :=
     by simp [withWitness]
   simp only [self]
   have equation : (fun candidate => candidate =
       evaluate policy invalid sequence graph endpoints p.function
-        (withWitness empty p.self candidate)) =
+        (withWitness witnesses p.self candidate)) =
       (vmemDefinition graph (endpoints.source p.base) entries).FixedPoint graph := by
     funext candidate
     rw [eval_function p policy invalid sequence graph endpoints entries queue]
