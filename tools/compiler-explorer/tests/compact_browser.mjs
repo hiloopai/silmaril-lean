@@ -9,7 +9,7 @@ const { chromium } = await import(process.env.PLAYWRIGHT_CORE || "playwright-cor
 const digest = bytes => createHash("sha256").update(bytes).digest("hex");
 const cases = [
   { id: "compiles-to/straight/O0/add3", side: "source", role: "compact", proofs: ["compact_projection"], needle: "compact-c-i32-v1", image: "signed-int" },
-  { id: "compact/layout/member", side: "target", role: "target", proofs: ["layout_projection", "core_elaboration"], needle: "compact-layout-lp64-v1", image: "layout" },
+  { id: "compact/layout/member", side: "target", role: "target", proofs: ["layout_projection", "core_elaboration"], needle: "compact-c-layout-lp64-v1", image: "layout" },
   { id: "compact/scalars/narrowing", side: "target", role: "target", proofs: [], needle: "compact-c-scalars-v1", image: "scalars" },
   { id: "compact/template/doubling", side: "target", role: "target", proofs: [], needle: "expr-hole 0", image: "template" },
 ];
