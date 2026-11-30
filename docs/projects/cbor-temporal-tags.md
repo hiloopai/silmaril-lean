@@ -12,7 +12,9 @@ integer versus integral float to the application profile. [RFC 8949 §§3.4, 4.1
 
 ## Tag 0 parser contract
 
-Supply a `String → Except ε α` to `Temporal.interpret` or `Temporal.decode`.
+Use `Temporal.interpretRFC3339` or `Temporal.decodeRFC3339` to select the
+project's `RFC3339.parseUppercase` parser. For a different parser profile,
+supply a `String → Except ε α` to `Temporal.interpret` or `Temporal.decode`.
 The adapter requires a text payload and strict UTF-8. Its spelling guard
 requires ASCII and excludes lowercase `t`, lowercase `z` and the alternative
 space separator. The callback checks the entire RFC 3339 `date-time` production,
@@ -20,9 +22,9 @@ including the required offset, calendar validity and its leap-second policy.
 Date-only strings and IXDTF suffixes are outside this production. The callback
 can report invalid text and valid but unsupported cases separately through
 `ε`. The result carries the parsed value and the complete original spelling,
-including the fraction and offset. The executable test uses a fixture
-callback. The shared RFC 3339 parser can be passed directly when it exposes
-this contract, or through an error adapter. [RFC 8949 §3.4.1](https://www.rfc-editor.org/rfc/rfc8949.html#section-3.4.1) · [RFC 3339 §§5.6–8](https://www.rfc-editor.org/rfc/rfc3339.html#section-5.6) · [RFC 4287 §3.3](https://www.rfc-editor.org/rfc/rfc4287.html#section-3.3)
+including the fraction and offset. The concrete parser admits leap labels for
+separate validation. The nominal Parquet bridge rejects second 60 at projection.
+[Datetime bridge](datetime-parquet-interop.md) · [RFC 8949 §3.4.1](https://www.rfc-editor.org/rfc/rfc8949.html#section-3.4.1) · [RFC 3339 §§5.6–8](https://www.rfc-editor.org/rfc/rfc3339.html#section-5.6) · [RFC 4287 §3.3](https://www.rfc-editor.org/rfc/rfc4287.html#section-3.3)
 
 An instant bridge should use the parsed offset and explicit calendar and
 leap-second policies. Retain the spelling or typed offset metadata when

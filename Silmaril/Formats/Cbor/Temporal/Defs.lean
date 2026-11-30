@@ -1,12 +1,14 @@
 module
 
 public import Silmaril.Formats.Cbor.Value.Defs
+public import Silmaril.Formats.RFC3339.Defs
 public import Silmaril.Numeric.Ieee754
 
 /-! # CBOR standard date/time tags
 
 RFC 8949 §§3.4.1–2 over `Cbor.Value`. Tag 0 delegates RFC 3339 parsing to a
-caller-supplied parser, with an RFC 4287 spelling guard. Tag 1 interprets
+caller-supplied parser, with an RFC 4287 spelling guard. The RFC 3339 entry
+points below supply the project's uppercase parser. Tag 1 interprets
 basic integers and finite IEEE 754 values as exact signed epoch seconds.
 See `docs/projects/cbor-temporal-tags.md` for the parser contract, wire
 profile and interop boundaries.
@@ -120,5 +122,14 @@ def decode {α ε : Type} (parse : DateTimeParser α ε) (bytes : List UInt8) :
   match Cbor.decode bytes with
   | some v => interpret parse v
   | none => if isWellFormed bytes then .error .unsupportedWireEncoding else .error .malformedWire
+
+/-- Interpret the CBOR standard datetime tags with the Atom spelling profile
+and the RFC 3339 parser. Leap-second labels remain subject to caller policy. -/
+def interpretRFC3339 (value : Value) : Except (Error RFC3339.Error) (DateTime RFC3339.DateTime) :=
+  interpret RFC3339.parseUppercase value
+
+/-- Decode one whole CBOR datetime tag using the project's RFC 3339 parser. -/
+def decodeRFC3339 (bytes : List UInt8) : Except (Error RFC3339.Error) (DateTime RFC3339.DateTime) :=
+  decode RFC3339.parseUppercase bytes
 
 end Silmaril.Formats.Cbor.Temporal
