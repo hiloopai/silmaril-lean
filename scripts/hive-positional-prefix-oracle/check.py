@@ -16,11 +16,16 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 FIXTURE = ROOT / "data/parquet-int32-byte-array-file/empty-middle-v2.parquet"
 DIGEST = "4417fe68ce84210af4979a2f7ef19d05764fc3ce3bf71f83b25b546658e76f48"
+BROKEN_DIGEST = "72a904c768dfb34aa87ef43f18029252ac0a7d040a6231cfcd76cfa79fc0bd32"
 COMPLETE = "z=/0007/A.parquet"
 PARTIAL = "caf%C3%A9%2f%252F/B%2Eparquet"
 MARKER = "__HIVE_DEFAULT_PARTITION__/marker.parquet"
 LATE = "fault/late.parquet"
-LISTING = [COMPLETE, PARTIAL, "root.parquet", MARKER, "west/-2147483648/D.parquet", PARTIAL]
+ENDPOINT = "west/-2147483648/D.parquet"
+ALTERNATE = "east/7/C.parquet"
+EXCLUDED_LATE = "fault/-1/late.parquet"
+LISTING = [COMPLETE, PARTIAL, "root.parquet", MARKER, ENDPOINT, PARTIAL]
+PREPARED_LISTING = [COMPLETE, PARTIAL, ENDPOINT, ALTERNATE, "root.parquet", COMPLETE]
 PARTITIONS = pa.schema([("region", pa.string()), ("rank", pa.int32())])
 
 
@@ -61,9 +66,10 @@ def cell(value):
     return str(value)
 
 
-def observation(label, root, paths, partitioner, broken=False):
+def observation(label, root, paths, partitioner, *, failure=None, rank=None, terminal=False):
     groups = []
     rows = []
+    outcome = ("eos",)
     for index, path in enumerate(paths):
         constants = assigned(partitioner, path)
         region = constants.get("region")
@@ -73,21 +79,24 @@ def observation(label, root, paths, partitioner, broken=False):
             try:
                 physical = parquet.read_row_group(group, columns=["ordinal", "payload"], use_threads=False)
             except OSError as error:
-                assert broken and path == LATE and index == 2 and group == 2
+                assert (path, index, group) == failure
                 assert "RLE" in str(error)
+                outcome = ("read-error", path, str(group))
                 break
-            groups.append(physical.num_rows)
-            rows.extend((encoded, row["ordinal"], constants.get("rank"), encoded, row["payload"])
-                        for row in physical.to_pylist())
+            if rank is None or constants.get("rank") == rank:
+                groups.append(physical.num_rows)
+                rows.extend((encoded, row["ordinal"], constants.get("rank"), encoded, row["payload"])
+                            for row in physical.to_pylist())
         else:
             continue
         break
     else:
-        assert not broken
+        assert failure is None
     return [
         "\t".join((label, "schema", "region", "ordinal", "rank", "region", "payload")),
         "\t".join((label, "batches", *map(str, groups))),
         *("\t".join((label, "row", *map(cell, row))) for row in rows),
+        *(["\t".join((label, "terminal", *outcome))] if terminal else []),
     ]
 
 
@@ -96,19 +105,27 @@ def main(comparator):
     assert pa.__version__ == pa.cpp_build_info.version == "26.0.1"
     wire = FIXTURE.read_bytes()
     assert sha256(wire).hexdigest() == DIGEST and wire[122] == 0
+    broken = wire[:122] + b"\x06" + wire[123:]
+    assert sha256(broken).hexdigest() == BROKEN_DIGEST
     uri = ds.DirectoryPartitioning(PARTITIONS, segment_encoding="uri")
     literal = ds.DirectoryPartitioning(PARTITIONS, segment_encoding="none")
     controls(uri, literal)
 
     with tempfile.TemporaryDirectory(prefix="positional-prefix-") as directory:
         root = Path(directory)
-        for path in set(LISTING + [LATE]):
+        for path in set(LISTING + PREPARED_LISTING + [LATE, EXCLUDED_LATE]):
             file = root / path
             file.parent.mkdir(parents=True, exist_ok=True)
-            file.write_bytes(wire if path != LATE else wire[:122] + b"\x06" + wire[123:])
+            file.write_bytes(broken if path in (LATE, EXCLUDED_LATE) else wire)
         expected = observation("uri", root, LISTING, uri)
         expected += observation("literal", root, LISTING, literal)
-        expected += observation("late", root, [PARTIAL, COMPLETE, LATE, "unavailable.parquet"], uri, broken=True)
+        expected += observation("late", root, [PARTIAL, COMPLETE, LATE, "unavailable.parquet"],
+                                uri, failure=(LATE, 2, 2))
+        for label in ("prepared", "prepared-cap"):
+            expected += observation(label, root, PREPARED_LISTING, uri, rank=7, terminal=True)
+        expected += observation("prepared-late", root,
+                                [*PREPARED_LISTING, EXCLUDED_LATE, "missing/0/absent.parquet", ALTERNATE],
+                                uri, rank=7, terminal=True, failure=(EXCLUDED_LATE, len(PREPARED_LISTING), 2))
         for profile in (uri, literal):
             dataset = ds.dataset([str(root / path) for path in LISTING], format="parquet",
                                  partitioning=profile, partition_base_dir=str(root))
@@ -128,8 +145,8 @@ def main(comparator):
         actual = compared.stdout.splitlines()
         assert actual == expected
         rows = sum(line.split("\t")[1] == "row" for line in actual)
-        assert rows == 73
-    print(f"PyArrow {pa.__version__} matched {rows} projected rows, group counts and the late error control.")
+        assert rows == 118
+    print(f"PyArrow {pa.__version__} matched {rows} projected rows, group counts and the late error controls.")
 
 
 if __name__ == "__main__":

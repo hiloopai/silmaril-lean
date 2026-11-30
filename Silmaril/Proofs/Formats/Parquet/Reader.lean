@@ -12,6 +12,19 @@ open Silmaril.Relational Silmaril.Formats.Arrow Silmaril.Formats.Parquet.Reader
 
 variable {Group Id Kind Error : Type*} {Value : Kind → Type*} {schema : Scan.Schema Id Kind}
 
+theorem groupsFinish_eof (readGroup : Group → Except Error (RowGroup schema Value))
+    (groups : List Group) (verified : groupsFinish readGroup groups = true) :
+    (denoteGroups readGroup groups).2 = .eos := by
+  induction groups with
+  | nil => rfl
+  | cons group rest ih =>
+    cases decoded : readGroup group with
+    | error cause => simp [groupsFinish, decoded] at verified
+    | ok rows =>
+      have tail : groupsFinish readGroup rest = true := by
+        simpa [groupsFinish, decoded] using verified
+      simp [denoteGroups, decoded, ih tail]
+
 private theorem pull_eq (groups : List Group)
     (readGroup : Group → Except Error (RowGroup schema Value)) (close : List Group → Except Error Unit)
     (seen : List (Events.Batch schema Value)) :

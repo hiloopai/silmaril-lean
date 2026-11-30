@@ -2,6 +2,8 @@ module
 
 import Silmaril.Formats.Hive.Manifest.ParquetSnapshot.Int32ByteArray.PositionalPrefix.Defs
 meta import Silmaril.Formats.Hive.Manifest.ParquetSnapshot.Int32ByteArray.PositionalPrefix.Defs
+import all Silmaril.Formats.Hive.Manifest.ParquetSnapshot.Int32ByteArray.PositionalPrefix.Prepared.Defs
+meta import Silmaril.Formats.Hive.Manifest.ParquetSnapshot.Int32ByteArray.PositionalPrefix.Prepared.Defs
 
 open Silmaril.Formats Silmaril.Formats.Arrow Silmaril.Formats.Parquet Silmaril.Relational
 open Hive.Manifest Hive.Manifest.PositionalPrefix
@@ -26,6 +28,9 @@ private def root := "root.parquet"
 private def marker := "__HIVE_DEFAULT_PARTITION__/marker.parquet"
 private def endpoint := "west/-2147483648/D.parquet"
 private def late := "fault/late.parquet"
+private def alternate := "east/7/C.parquet"
+private def excludedLate := "fault/-1/late.parquet"
+private def unavailable := "missing/0/absent.parquet"
 private def listing := [complete, "folder/_metadata", omittedRank, root, marker, endpoint, omittedRank]
 private def lateListing := [omittedRank, "_SUCCESS", complete, late, "unavailable.parquet"]
 
@@ -36,8 +41,8 @@ private abbrev ReadError := FileError (Int32ByteArray.Error String)
 private abbrev AdmissionError := Inventory.Error Int32ByteArray.Ingress.CastError
 
 private def lookup (fixture : Bytes) (path : String) : Except String Bytes :=
-  if path = late then .ok ⟨fixture.data.set! 122 6⟩
-  else if path ≠ "folder/_metadata" && listing.contains path then .ok fixture
+  if path = late || path = excludedLate then .ok ⟨fixture.data.set! 122 6⟩
+  else if path = alternate || (path ≠ "folder/_metadata" && listing.contains path) then .ok fixture
   else .error path
 
 private def require {α ε : Type} [Repr ε] (result : Except ε α) : IO α :=
@@ -103,6 +108,49 @@ private def report (label : String) (trace : Events.Trace projection.schema Valu
       intCell (row ⟨1, by decide⟩), intCell (row ⟨2, by decide⟩), textCell (row ⟨3, by decide⟩),
       textCell (row ⟨4, by decide⟩)])
 
+private def lateCause (path : String) : Events.Termination ReadError :=
+  .readError (.source path (.parquet (.groupFailure 2 (.byteArray (.page 2 1 "payload" 0 108 (.encoding 3))))))
+
+private def checkPrepared (fixture : Bytes) : IO Unit := do
+  let paths := [complete, omittedRank, endpoint, alternate, root, complete]
+  let keep : Scan.Predicate partitions.toScan Value :=
+    fun row => (row ⟨1, by decide⟩).map (· == (7 : Int32))
+  let capture := fun paths cap =>
+    PositionalPrefix.Prepared.prepare ordinal payload partitions admission 128 .uri options paths {}
+      (lookup fixture) cap
+  let prepared ← require (capture ("_SUCCESS" :: paths) 3)
+  check (prepared.paths == paths) "prepared paths lost literal spelling, order or multiplicity"
+  check (prepared.entries.map (·.canSkip keep) == [false, false, true, false, false, false])
+    "only the verified, explicitly rejected occurrence can be skipped"
+  let clean := prepared.run projection keep
+  check (decide (clean.termination = .eos)) "prepared scan lost EOF"
+  report "prepared" clean
+  IO.println "prepared\tterminal\teos"
+  check ((prepared.run projection (fun _ => some true)).rows.length == 30)
+    "the same captured reader must support a different predicate"
+  let capped ← require (capture paths 2)
+  check (capped.entries.all (fun entry => !entry.eof)) "over-cap readers must remain uncertified"
+  let fallback := capped.run projection keep
+  check (decide (fallback.termination = .eos)) "group cap changed ordinary execution"
+  report "prepared-cap" fallback
+  IO.println "prepared-cap\tterminal\teos"
+  let failed ← require (capture (paths ++ [excludedLate, unavailable, alternate]) 3)
+  check (failed.entries.map (·.canSkip keep) == [false, false, true, false, false, false, false, false, false])
+    "an explicitly rejected late error or lookup failure cannot be skipped"
+  let broken := failed.run projection keep
+  check (decide (broken.termination = lateCause excludedLate))
+    "the excluded file's first terminal error must keep the original path, group and cause"
+  report "prepared-late" broken
+  IO.println s!"prepared-late\tterminal\tread-error\t{excludedLate}\t2"
+  let unknown ← require (capture [omittedRank, late, unavailable] 3)
+  check (decide ((unknown.run projection keep).termination = lateCause late))
+    "an unknown predicate must preserve its late decoder error"
+  let missing ← require (capture [endpoint, unavailable, alternate] 3)
+  check (decide ((missing.run projection keep).termination = .readError (.open unavailable (.lookup unavailable))))
+    "an explicitly rejected failed lookup must still terminate the scan"
+  expectAdmission "prepared admission" (capture ["_SUCCESS", "west/+7/x.parquet"] 3)
+    (.entry 1 (.binding "west/+7/x.parquet" (.conversion "rank" (.invalidInt32 "+7"))))
+
 public def main (args : List String) : IO Unit := do
   let [path] := args | throw (IO.userError "expected the pinned Parquet fixture path")
   let fixture : Bytes := ⟨← IO.FS.readBinFile path⟩
@@ -117,11 +165,11 @@ public def main (args : List String) : IO Unit := do
     check (decide (trace.termination = .eos)) "a clean scan did not reach EOF"
     report mode trace
   let failed ← require (run .uri lateListing (fun _ => some true))
-  let cause : Events.Termination ReadError :=
-    .readError (.source late (.parquet (.groupFailure 2 (.byteArray (.page 2 1 "payload" 0 108 (.encoding 3))))))
+  let cause := lateCause late
   check (decide (failed.termination = cause)) "the first read failure lost its path, group or cause"
   report "late" failed
   let strict ← require (run .uri lateListing (fun row => (row ⟨1, by decide⟩).map (· == (7 : Int32))))
   check (decide (strict.termination = cause) && strict.rows.length == 5)
     "the scan must read through unknown partition tests and preserve their failures"
+  checkPrepared fixture
   negatives

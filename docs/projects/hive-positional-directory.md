@@ -97,13 +97,47 @@ manifest supplies immutable bytes at literal paths.
 The [prefix oracle](../../scripts/hive-positional-prefix-oracle/check.py)
 uses the same pinned Parquet bytes as the exact-arity profile and the
 [PyArrow 26.0.1 wheel pins](../../tests/formats/columnar-timestamp-wire/requirements.txt)
-with CPython 3.13.5. It compares ordered virtual assignments and 73 projected
-rows, including root files, repetitions, omitted positions, both encodings,
+with CPython 3.13.5. The full-scan controls compare ordered virtual assignments
+and 73 projected rows, including root files, repetitions, omitted positions, both encodings,
 and a selected payload error in the third group of a later file.
 
 ```sh
 lake build --wfail +Silmaril.Formats.Hive.Manifest.ParquetSnapshot.Int32ByteArray.PositionalPrefix.Checks
 lake env leanchecker --fresh Silmaril.Formats.Hive.Manifest.ParquetSnapshot.Int32ByteArray.PositionalPrefix.Thms
+python -I scripts/hive-positional-prefix-oracle/check.py
+```
+
+### Prepared scans with checked EOF
+
+`PositionalPrefix.Prepared.prepare` applies the same directory-prefix
+admission, captures the lookup result at each original literal path in
+caller order and binds the same selected pair reader. Repeated paths
+remain separate occurrences. Preparation checks EOF once per occurrence
+with the ordinary file, footer, page and row limits and an additional
+`maxCheckGroups` cap. The check stops at the first decoder failure and
+discards successful groups. A failed source or an over-cap source stays
+in the prepared listing for ordinary execution.
+
+A warm `Checked.run` omits an occurrence only if the partition predicate
+returns `some false` and the captured reader verified EOF. Unknown
+predicates keep the reader path, including any decoder error. Lean proves
+equality with the full prefix scan for the entire projected trace, including
+its schema, ordered rows and batches, and first terminal outcome. Preparing
+and running also preserves the full scan's admission failures.
+[Definitions](../../Silmaril/Formats/Hive/Manifest/ParquetSnapshot/Int32ByteArray/PositionalPrefix/Prepared/Defs.lean) ·
+[Theorems](../../Silmaril/Formats/Hive/Manifest/ParquetSnapshot/Int32ByteArray/PositionalPrefix/Prepared/Thms.lean)
+
+The oracle compares 45 additional projected rows across a certified
+scan, a scan above its certification cap, and a scan whose rejected file
+fails in its third group. It pins the clean and corrupted bytes and
+uses PyArrow to read every reached group before applying the partition
+filter. The Lean comparator checks skip eligibility, literal paths,
+unknown and lookup failures, and the exact nested cause of the late error.
+[Oracle](../../scripts/hive-positional-prefix-oracle/check.py)
+
+```sh
+lake build --wfail +Silmaril.Formats.Hive.Manifest.ParquetSnapshot.Int32ByteArray.PositionalPrefix.Prepared.Checks
+lake env leanchecker --fresh Silmaril.Formats.Hive.Manifest.ParquetSnapshot.Int32ByteArray.PositionalPrefix.Prepared.Thms
 python -I scripts/hive-positional-prefix-oracle/check.py
 ```
 

@@ -14,6 +14,12 @@ open Silmaril.Relational Silmaril.Formats.Arrow
 
 variable {Group Id Kind Error : Type*} {Value : Kind → Type*} {schema : Scan.Schema Id Kind}
 
+/-- A successful group check certifies exhaustion of the same decoder and descriptors. -/
+theorem groupsFinish_eof (readGroup : Group → Except Error (RowGroup schema Value))
+    (groups : List Group) (verified : groupsFinish readGroup groups = true) :
+    (denoteGroups readGroup groups).2 = .eos :=
+  Proofs.Formats.Parquet.Reader.groupsFinish_eof readGroup groups verified
+
 /-- Arrow emits one aligned batch per successful group in its source order. -/
 theorem readAll_opened (source : Source Group schema Value Error) :
     readAll (.ok ⟨schema, source⟩) = .ok ⟨schema,

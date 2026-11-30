@@ -62,7 +62,8 @@ def main(comparator):
             file.write_bytes(wire if path != LATE else wire[:122] + b"\x06" + wire[123:])
         expected = observation("uri", root, LISTING, uri)
         expected += observation("literal", root, LISTING, literal)
-        expected += observation("late", root, [OMITTED_RANK, COMPLETE, LATE, "unavailable.parquet"], uri, broken=True)
+        expected += observation("late", root, [OMITTED_RANK, COMPLETE, LATE, "unavailable.parquet"],
+                                uri, failure=(LATE, 2, 2))
         for profile in (uri, literal):
             dataset = ds.dataset([str(root / path) for path in LISTING], format="parquet",
                                  partitioning=profile, partition_base_dir=str(root))

@@ -23,16 +23,16 @@ variable {bytes : String → Bytes} {listing : List String}
 
 private theorem groupsFinish_eof (physical : Parquet.FlatProjection.Events.Checked)
     (limits : Parquet.FlatProjection.Events.Limits) (groups : List Nat)
-    (certified : groupsFinish physical limits groups = true) :
+    (certified : Parquet.Reader.groupsFinish (physical.readGroup limits) groups = true) :
     (physical.traceGroups limits groups).termination = .eos := by
   induction groups with
   | nil => rfl
   | cons group rest ih =>
     cases decoded : physical.readGroup limits group with
-    | error cause => simp [groupsFinish, decoded] at certified
+    | error cause => simp [Parquet.Reader.groupsFinish, decoded] at certified
     | ok batch =>
-      have tail : groupsFinish physical limits rest = true := by
-        simpa [groupsFinish, decoded] using certified
+      have tail : Parquet.Reader.groupsFinish (physical.readGroup limits) rest = true := by
+        simpa [Parquet.Reader.groupsFinish, decoded] using certified
       simp [Parquet.FlatProjection.Events.Checked.traceGroups, decoded, ih tail]
 
 private theorem termination_cast {s t : Scan.Schema String Kind} (same : s = t)
