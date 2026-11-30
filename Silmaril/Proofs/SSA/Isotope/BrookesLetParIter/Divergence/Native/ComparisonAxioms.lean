@@ -11,8 +11,8 @@ open Silmaril.Isotope.BrookesLetParIter.Divergence.Native.Regression
 run_cmd do
   for decl in [``mutual_observations, ``mutual_refl, ``mutual_symm, ``mutual_trans, ``lowerNative_rename, ``pure_lowerNative_silentReturn, ``equivalent_letEta, ``equivalent_unitEta,
       ``equivalent_pairEta, ``equivalent_caseEta, ``equivalent_emptyInitial, ``equivalent_bindLet,
-      ``equivalent_bindLetPair, ``equivalent_bindLetCase, ``equivalent_bindOp, ``equivalent_bindPair,
-      ``equivalent_bindCase, ``equivalent_pairBeta, ``equivalent_caseBetaL, ``equivalent_caseBetaR,
+      ``equivalent_bindLetPair, ``equivalent_bindLetCase, ``mutual_bind,
+      ``mutual_bind_assoc, ``mutual_bind_leftUnit, ``equivalent_pairBeta, ``equivalent_caseBetaL, ``equivalent_caseBetaR,
       ``lowerNative_bsubst, ``lowerNative_instantiate, ``lowerNative_underBinder_instantiate,
       ``equivalent_letBeta, ``compares_of, ``compares_imported_of,
       ``imported_eta_equivalent,

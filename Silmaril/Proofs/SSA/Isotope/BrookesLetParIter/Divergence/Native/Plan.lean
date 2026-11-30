@@ -51,12 +51,12 @@ theorem compares_of (rules : Discharge ν) (d : Deriv (⊥ : Bool) Γ da db) : C
   | caseBetaL d e f => exact fun γ ρ => equivalent_caseBetaL d e f γ ρ
   | caseBetaR d e f => exact fun γ ρ => equivalent_caseBetaR d e f γ ρ
   | caseEta d => exact fun γ ρ => equivalent_caseEta d γ ρ
-  | bindOp d e => exact fun γ ρ => equivalent_bindOp d e γ ρ
+  | bindOp d e => exact rules (.bindOp d e) trivial trivial
   | bindLet d e f => exact fun γ ρ => equivalent_bindLet d e f γ ρ
   | bindLetPair d e f => exact fun γ ρ => equivalent_bindLetPair d e f γ ρ
   | bindLetCase d e f g => exact fun γ ρ => equivalent_bindLetCase d e f g γ ρ
-  | bindPair d e => exact fun γ ρ => equivalent_bindPair d e γ ρ
-  | bindCase d e f => exact fun γ ρ => equivalent_bindCase d e f γ ρ
+  | bindPair d e => exact rules (.bindPair d e) trivial trivial
+  | bindCase d e f => exact rules (.bindCase d e f) trivial trivial
   | emptyInitial d e f => exact fun γ ρ => equivalent_emptyInitial d e f γ ρ
   | iterFixpoint d e => exact rules (.iterFixpoint d e) trivial trivial
   | iterNaturality d e f => exact rules (.iterNaturality d e f) trivial trivial
