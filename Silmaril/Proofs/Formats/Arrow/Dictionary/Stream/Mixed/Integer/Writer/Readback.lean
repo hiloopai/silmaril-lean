@@ -28,6 +28,15 @@ theorem index_word_exact {indexType : DictionaryIndexType} {index : Int} (fits :
     rw [word]
     exact ⟨(Int.toNat_lt bounds.1).mpr bounds.2, Int.toNat_of_nonneg bounds.1⟩
 
+theorem records_reference {columns : List FieldInput} {records : List (List RecordColumn)}
+    {first : Nat} {batches : List Integer.Batch} (expanded : expandRecords columns records first = .ok batches) :
+    referenceRecords columns records = some batches ∧
+      batches.map (List.map Signed.Writer.ObservedColumn.indices?) = records.map (List.map RecordColumn.indices?) :=
+  Signed.Writer.Internal.records_reference_with
+    (physical := FieldInput.widthInput) (binding := FieldInput.binding)
+    (expand := expandColumn) (refuseLayout := .shape Signed.Writer.Internal.layoutError)
+    (fun _ _ _ _ _ decoded => Signed.Writer.Internal.column_reference_with decoded) expanded
+
 theorem emit_roundtrip {limits : Integer.Limits} {input : Input} {wire : KBytes}
     (written : emit limits input = .ok wire) :
     ∃ bases batches, bases.Perm input.bases ∧ bases.map Prod.fst = input.baseOrder ∧
@@ -42,10 +51,7 @@ theorem emit_roundtrip {limits : Integer.Limits} {input : Input} {wire : KBytes}
     subst wire
     obtain ⟨bases, batches, order, expanded, parsed⟩ := result.property
     obtain ⟨perm, ids⟩ := Stream.Many.Writer.Internal.checked_order order
-    obtain ⟨typed, slots⟩ := Signed.Writer.Internal.records_reference_with
-      (physical := FieldInput.widthInput) (binding := FieldInput.binding)
-      (expand := expandColumn) (refuseLayout := .shape Signed.Writer.Internal.layoutError)
-      (fun _ _ _ _ _ decoded => Signed.Writer.Internal.column_reference_with decoded) expanded
+    obtain ⟨typed, slots⟩ := records_reference expanded
     exact ⟨bases, batches, perm, ids, typed, slots, parsed⟩
 
 end Silmaril.Proofs.Formats.Arrow.Dictionary.Stream.Mixed.Integer.Writer

@@ -174,3 +174,29 @@ and reject the invalid row. PyArrow exposes the full positive index
 in the array and prints its signed interpretation in the validation
 diagnostic. The native reader reports the full unsigned value.
 [Producer and oracle](../../scripts/arrow-ipc-dictionary/fixtures.py)
+
+### Checked signed and unsigned file writer
+
+`Dictionary.File.Mixed.Integer.Writer.emit` takes ordered fields
+and record columns, with one full Utf8 base per dictionary ID.
+Each dictionary field declares its own width and signedness. The
+file contains the schema, bases in schema order, caller-ordered
+records, EOS, and both footer vectors.
+
+The writer uses the stream preflight and encoder to check mathematical
+wire representability separately from each live index's base bounds.
+It reserves the width-based file budgets and complete footer before
+allocating wire buffers. Theorems show that the public reader recovers
+the exact planned footer descriptors and extents, declared schema
+widths and signedness, full bases, original integer slots and typed
+batches. Indexed and sequential reads agree by footer ordinal.
+[Writer theorems](../../Silmaril/Formats/Arrow/Dictionary/File/Mixed/Integer/Writer/Thms.lean)
+
+PyArrow 26.0.1 reads the 6,354-byte
+`mixed-integer-dictionary-writer.arrow` with all four unsigned widths,
+signed fields, and three batches including a zero-row batch. The
+oracle checks the embedded and footer schemas, exact frame descriptors
+and index extents, and UInt8 index 128. Native tests accept UInt8 index
+255 and reject 256 in a 257-entry base. The emitted file has SHA-256
+`53eda3a2d4fe4ec45210c81b54b1e13a4487f9cb130a3717111bc68a54ace382`.
+[Readback oracle](../../tests/formats/arrow-ipc/read_writer_fixtures.py)

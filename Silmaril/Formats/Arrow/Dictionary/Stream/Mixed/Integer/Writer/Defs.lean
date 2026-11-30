@@ -31,9 +31,11 @@ structure Input where
 def Input.fields (input : Input) : List IntegerMixedField :=
   input.columns.map FieldInput.field
 
-def Input.bases (input : Input) : Many.Bases :=
-  (input.columns.filterMap (Signed.Writer.FieldInput.base? ∘ FieldInput.widthInput)).map
+def basesOf (columns : List FieldInput) : Many.Bases :=
+  (columns.filterMap (Signed.Writer.FieldInput.base? ∘ FieldInput.widthInput)).map
     fun (field, values) => (field.id, values)
+
+def Input.bases (input : Input) : Many.Bases := basesOf input.columns
 
 inductive Error where
   | shape (cause : Signed.Writer.Error)
@@ -50,32 +52,50 @@ instance (indexType : DictionaryIndexType) (index : Int) : Decidable (Representa
   unfold Representable
   infer_instance
 
+def referenceRecords (columns : List FieldInput) (records : List (List RecordColumn)) :
+    Option (List Batch) :=
+  records.mapM (Signed.Writer.referenceBatch (columns.map FieldInput.widthInput))
+
 def reference (input : Input) : Option (List Batch) :=
-  input.records.mapM (Signed.Writer.referenceBatch (input.columns.map FieldInput.widthInput))
+  referenceRecords input.columns input.records
 
 namespace Internal
 
 open File.Writer.Internal (fieldFragmentFor)
 open Many.Internal (recordFrameWork)
-open Many.Writer.Internal (orderBases schemaPayloadWith)
+open Many.Writer.Internal (Budget orderBases schemaPayloadWith)
 open Signed.Writer.Internal (RecordPlan assembleWith checkRepresentableWith expandColumnWith expandRecordsWith
-  layoutError prepareBases prepareRecordList schemaFrameWith)
+  layoutError schemaFrameWith)
 
 def fragment : IntegerMixedField → Nat × KBytes
   | .plain field => Signed.Writer.Internal.fragment (.plain field)
   | .dictionary field index => (16, fieldFragmentFor field (8 * index.width.bytes) index.signed)
 
+def schemaPayload (fields : List IntegerMixedField) : KBytes :=
+  schemaPayloadWith (fields.map fragment)
+
+def schemaPayloadSize (fields : List IntegerMixedField) : Nat :=
+  Signed.Writer.Internal.schemaPayloadSize (fields.map widthField)
+
 def schemaFrame (fields : List IntegerMixedField) : KBytes :=
-  schemaFrameWith (schemaPayloadWith (fields.map fragment))
+  schemaFrameWith (schemaPayload fields)
+
+def prepareBases (limits : Limits) (columns : List FieldInput) (reserveWork : Nat → Nat → Nat) :
+    Except Error (Budget × Nat) := do
+  if !(columns.drop limits.stream.ipc.fields).isEmpty then
+    throw (.shape (.shape (.encoding (.wire (.limit .fields)))))
+  (Signed.Writer.Internal.prepareBases limits (columns.map FieldInput.widthInput) reserveWork).mapError .shape
+
+/-- Like the reader's row work calculation, physical planning uses the
+width projection because signedness leaves extents unchanged. -/
+def prepareRecordList (limits : Limits) (fields : List IntegerMixedField)
+    (records : List (List RecordColumn)) (first : Nat) (budget : Budget) :
+    Except Error (List RecordPlan × Budget) :=
+  (Signed.Writer.Internal.prepareRecordList limits (fields.map widthField) records first budget).mapError .shape
 
 def prepareRecords (limits : Limits) (input : Input) : Except Error (List RecordPlan) := do
-  if !(input.columns.drop limits.stream.ipc.fields).isEmpty then
-    throw (.shape (.shape (.encoding (.wire (.limit .fields)))))
-  let columns := input.columns.map FieldInput.widthInput
-  let (initial, _) ← (prepareBases limits columns (fun width _ => recordFrameWork width)).mapError .shape
-  -- Signedness leaves both buffer arity and the width-based row charge unchanged.
-  let (plans, _) ← (prepareRecordList limits (input.fields.map widthField) input.records input.bases.length
-    initial).mapError .shape
+  let (initial, _) ← prepareBases limits input.columns (fun width _ => recordFrameWork width)
+  let (plans, _) ← prepareRecordList limits input.fields input.records input.bases.length initial
   return plans
 
 abbrev Binding := Signed.Writer.Internal.Binding × Bool
@@ -91,9 +111,12 @@ def expandColumn (ordinal column : Nat) (binding : Binding) (values : RecordColu
   expandColumnWith check (fun id cause => .shape (.index ordinal column id cause))
     (.shape (.columnKind ordinal column)) binding.1 values
 
+def expandRecords (columns : List FieldInput) (records : List (List RecordColumn)) (first : Nat) :
+    Except Error (List Batch) :=
+  expandRecordsWith expandColumn (.shape layoutError) (columns.map FieldInput.binding) records first
+
 def expectedRecords (input : Input) : Except Error (List Batch) :=
-  expandRecordsWith expandColumn (.shape layoutError) (input.columns.map FieldInput.binding)
-    input.records input.baseOrder.length
+  expandRecords input.columns input.records input.baseOrder.length
 
 def Readback (limits : Limits) (input : Input) (wire : KBytes) : Prop :=
   ∃ bases batches, orderBases input.baseOrder input.bases = some bases ∧

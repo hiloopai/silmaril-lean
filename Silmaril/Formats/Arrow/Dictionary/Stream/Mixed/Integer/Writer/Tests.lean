@@ -1,6 +1,6 @@
 module
 
-import Silmaril.Formats.Arrow.Dictionary.Stream.Mixed.Integer.Writer.Defs
+public import Silmaril.Formats.Arrow.Dictionary.Stream.Mixed.Integer.Writer.Defs
 import Silmaril.Formats.Arrow.Dictionary.Stream.Mixed.Integer.Tests
 
 namespace Silmaril.Formats.Arrow.Dictionary.Stream.Mixed.Integer.Writer.Tests
@@ -18,7 +18,8 @@ private def recordColumn (field : IntegerMixedField) : Signed.ObservedColumn →
     | _ => .utf8 (values.map Stream.utf8?)
   | .dictionary batch => .indices batch.indices
 
-private def input : Input :=
+/-- Logical input shared by the stream and file writer fixture checks. -/
+public def input : Input :=
   let fixture := Integer.Tests.expected
   ⟨fixture.fields.map (fieldInput fixture.bases), [4, 1, 0, 3, 2],
     fixture.batches.map (fixture.fields.zipWith recordColumn)⟩

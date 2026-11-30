@@ -16,6 +16,12 @@ theorem index_word_exact {indexType : DictionaryIndexType} {index : Int} (fits :
       Signed.indexValue indexType.signed indexType.width (indexWord indexType.width index) = index :=
   Proofs.Formats.Arrow.Dictionary.Stream.Mixed.Integer.Writer.index_word_exact fits
 
+theorem Internal.records_reference {columns : List FieldInput} {records : List (List RecordColumn)}
+    {first : Nat} {batches : List Batch} (expanded : Internal.expandRecords columns records first = .ok batches) :
+    referenceRecords columns records = some batches ∧
+      batches.map (List.map Signed.Writer.ObservedColumn.indices?) = records.map (List.map RecordColumn.indices?) :=
+  Proofs.Formats.Arrow.Dictionary.Stream.Mixed.Integer.Writer.records_reference expanded
+
 /-- Public readback recovers the exact schema widths and signedness,
 base order, original nullable index slots and typed batches through EOS. -/
 theorem emit_roundtrip {limits : Limits} {input : Input} {wire : KBytes}
