@@ -1,0 +1,13 @@
+{
+  "architecture/byte-codec": {"symbol": "sqlite3(?:GetVarint(?:32)?|PutVarint|VarintLen|(?:Get|Put)[24]byte)|(?:get|put)Varint(?:32|64)?|get[24]byte(?:NotZero)?"},
+  "architecture/btree": {"section": "btree\\.c"},
+  "architecture/frontend": {"section": "(?:parse|tokenize|prepare|select|expr|where)\\.c"},
+  "architecture/pager-wal": {"section": "(?:pager|wal|pcache|pcache1)\\.c"},
+  "architecture/vdbe": {"section": "vdbe(?:api|aux|mem|sort|trace|Int)?\\.[ch]"},
+  "architecture/vfs": {"section": "os(?:_unix|_win)?\\.c"},
+  "proof/buffer-interface": {"observed": "pointer-parameter"},
+  "proof/callback-site": {"observed": "indirect-call"},
+  "proof/filesystem-candidate": {"hypothesis": "filesystem"},
+  "proof/shared-state-reference": {"observed": "nonlocal-object-reference"},
+  "topology/high-fan-out": {"minFanOut": 20}
+}
