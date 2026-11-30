@@ -61,7 +61,7 @@ def main():
             env={**os.environ, "SILMARIL_TLA_LIVE_CLOCK_FIXTURES": temporary},
             check=True,
         )
-        memory["stage_memory_sources"](staging, Path(temporary))
+        memory["stage_write_through_cache_sources"](staging, Path(temporary))
         subprocess.run(
             [lake, "env", "lean", "-DautoImplicit=false", "-DwarningAsError=true",
              str(HERE / "InstanceReplay.lean")],

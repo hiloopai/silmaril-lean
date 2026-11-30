@@ -312,12 +312,13 @@ public def lowerState (registry : CheckedRegistry) (externalLevels : Levels.Exte
   return ⟨← lowerPredicate (signature := signature) ctx {} .state maxDepth site body⟩
 
 /-- Select a constant-, state- or action-level source definition as a raw
-two-endpoint relation. -/
+two-endpoint relation, replaying module-level INSTANCE calls. -/
 public def lowerAction (registry : CheckedRegistry) (externalLevels : Levels.ExternalLevels)
     (signature : ExternalSignature) (maxDepth : Nat) (id : BindingId) (fragment : Fragment := .core) :
     Except Diagnostic (CheckedAction signature fragment) := do
   let (ctx, site, body) ← select registry externalLevels signature id
-  return ⟨← lowerPredicate (signature := signature) ctx {} .action maxDepth site body⟩
+  return ⟨← lowerPredicate (signature := signature) { ctx with allowInstances := true } {}
+    .action maxDepth site body⟩
 
 /-- Select a formula from the same registry that produced its level annotations.
 Module-level INSTANCE calls replay with scalar actuals, captured replacements

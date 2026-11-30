@@ -53,8 +53,8 @@ proof verification remain outside this profile.
 
 ## Temporal formulas
 
-`DataElab.Temporal.lowerFormula` checks the resolved registry and follows
-module-level INSTANCE calls from a nullary source definition. Replay takes
+`DataElab.Temporal.lowerFormula` and `lowerAction` check the resolved registry
+and follow module-level INSTANCE calls from a nullary source definition. Replay takes
 data expressions as instance and operator actuals. It uses the level
 annotations for the current instance path, with parameter levels supplied
 by the caller. Each WITH replacement uses its captured host frame.

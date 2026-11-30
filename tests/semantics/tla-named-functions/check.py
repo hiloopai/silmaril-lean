@@ -96,6 +96,14 @@ def stage_memory_sources(staging, directory):
     (directory / "MemoryHost.tla").write_bytes((HERE / "MemoryHost.tla").read_bytes())
 
 
+def stage_write_through_cache_sources(staging, directory):
+    for name, sha256 in STANDARD.items():
+        standard = f"src/tla2sany/StandardModules/{name}.tla"
+        staging["download"](f"{staging['RAW']}/{standard}", directory / f"{name}.tla", sha256)
+    stage_memory_sources(staging, directory)
+    staging["download"](f"{staging['RAW']}/{SOURCE}", directory / Path(SOURCE).name, SHA256)
+
+
 def check_sany(staging, work):
     classes = staging["build_sany"](work)
     cases = [(name, expected) for name, _, _, expected in OPERATOR_CASES + CALL_CASES]
@@ -147,11 +155,7 @@ def main():
     )
     with tempfile.TemporaryDirectory(prefix="silmaril-tla-vmem-") as temporary:
         directory = Path(temporary)
-        for name, sha256 in STANDARD.items():
-            standard = f"src/tla2sany/StandardModules/{name}.tla"
-            staging["download"](f"{staging['RAW']}/{standard}", directory / f"{name}.tla", sha256)
-        stage_memory_sources(staging, directory)
-        staging["download"](f"{staging['RAW']}/{SOURCE}", directory / Path(SOURCE).name, SHA256)
+        stage_write_through_cache_sources(staging, directory)
         stage_operator_cases(directory)
         subprocess.run(
             [lake, "env", "lean", "-DautoImplicit=false", "-DwarningAsError=true", "--run",
