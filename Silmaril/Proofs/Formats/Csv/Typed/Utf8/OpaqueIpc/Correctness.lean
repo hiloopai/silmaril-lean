@@ -50,15 +50,16 @@ theorem emitIpc_readback {limits : IpcLimits} {field : Descriptor} {values : Slo
       exact congrArg (fun slots => [slots]) normalized
     simp [readIpc, read, descriptor, exactRows, Except.mapError, Bind.bind, Except.bind, pure, Except.pure]
 
-private theorem decode_spec {limits : CsvLimits} {field : Descriptor} {wire : Csv.Bytes} {values : Slots} :
-    decode limits field wire = .ok values ↔ wire.length ≤ limits.maxBytes ∧
-      ∃ rows, Utf8.decode (schema field) codecs wire = .ok rows ∧ rows.length ≤ limits.maxRows ∧
+theorem decode_ok_iff {limits : CsvLimits} {field : Descriptor} {wire : Csv.Bytes} {values : Slots}
+    {dialect : Csv.Utf8.Dialect} :
+    decode limits field wire dialect = .ok values ↔ wire.length ≤ limits.maxBytes ∧
+      ∃ rows, Utf8.decode (schema field) codecs wire dialect = .ok rows ∧ rows.length ≤ limits.maxRows ∧
         values = readRows rows ∧ checkRequired field values = .ok () := by
   constructor
   · intro parsed
     by_cases tooWide : limits.maxBytes < wire.length
     · simp [decode, tooWide, Bind.bind, Except.bind, throw, throwThe, MonadExceptOf.throw] at parsed
-    cases bounded : Utf8.Bounded.decode limits.maxRows (schema field) codecs wire with
+    cases bounded : Utf8.Bounded.decode limits.maxRows (schema field) codecs wire dialect with
     | error cause =>
       cases cause <;> simp [decode, tooWide, bounded, Except.mapError, Bind.bind, Except.bind] at parsed
     | ok rows =>
@@ -70,18 +71,19 @@ private theorem decode_spec {limits : CsvLimits} {field : Descriptor} {wire : Cs
         have same : readRows rows = values := by
           simpa [decode, tooWide, bounded, required, Except.mapError, Bind.bind, Except.bind, pure,
             Except.pure] using parsed
-        obtain ⟨raw, count⟩ := (Utf8.Bounded.decode_ok_iff _ _ _ _ _).mp bounded
+        obtain ⟨raw, count⟩ := (Utf8.Bounded.decode_ok_iff _ _ _ _ _ dialect).mp bounded
         exact ⟨Nat.le_of_not_gt tooWide, rows, raw, count, same.symm, by simpa [same] using required⟩
   · rintro ⟨byteBound, rows, raw, rowBound, rfl, required⟩
-    have bounded := (Utf8.Bounded.decode_ok_iff _ _ _ _ _).mpr ⟨raw, rowBound⟩
+    have bounded := (Utf8.Bounded.decode_ok_iff _ _ _ _ _ dialect).mpr ⟨raw, rowBound⟩
     simp [decode, Nat.not_lt_of_ge byteBound, bounded, required, Except.mapError, Bind.bind, Except.bind,
       pure, Except.pure]
 
 theorem decode_agrees {left right : CsvLimits} {field : Descriptor} {wire : Csv.Bytes}
-    {a b : Slots} (readLeft : decode left field wire = .ok a) (readRight : decode right field wire = .ok b) :
+    {dialect : Csv.Utf8.Dialect} {a b : Slots}
+    (readLeft : decode left field wire dialect = .ok a) (readRight : decode right field wire dialect = .ok b) :
     a = b := by
-  obtain ⟨_, xs, leftRaw, _, rfl, _⟩ := decode_spec.mp readLeft
-  obtain ⟨_, ys, rightRaw, _, rfl, _⟩ := decode_spec.mp readRight
+  obtain ⟨_, xs, leftRaw, _, rfl, _⟩ := decode_ok_iff.mp readLeft
+  obtain ⟨_, ys, rightRaw, _, rfl, _⟩ := decode_ok_iff.mp readRight
   rw [Except.ok.inj (leftRaw.symm.trans rightRaw)]
 
 theorem decode_encode {limits : CsvLimits} {field : Descriptor} {values : Slots} {wire : Csv.Bytes}
@@ -103,7 +105,7 @@ theorem decode_encode {limits : CsvLimits} {field : Descriptor} {values : Slots}
           pure, Except.pure] using written
       subst wire
       have parsed := Utf8.decode_encode (fun _ => Codecs.Hex.parsePrint) raw
-      exact decode_spec.mpr ⟨Nat.le_of_not_gt tooWide, _, parsed, by simpa using Nat.le_of_not_gt tooMany,
+      exact decode_ok_iff.mpr ⟨Nat.le_of_not_gt tooWide, _, parsed, by simpa using Nat.le_of_not_gt tooMany,
         by simp [readRows, List.map_map, Function.comp_def], required⟩
 
 theorem toCsv_observation {ipc : IpcLimits} {csv : CsvLimits} {layout : Layout} {input : KBytes}

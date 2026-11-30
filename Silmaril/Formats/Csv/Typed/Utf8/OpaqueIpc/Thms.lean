@@ -12,10 +12,21 @@ theorem decode_encode {limits : CsvLimits} {field : Descriptor} {values : Slots}
     (written : encode limits field values = .ok wire) : decode limits field wire = .ok values :=
   Proofs.Formats.Csv.Typed.Utf8.OpaqueIpc.decode_encode written
 
-/-- Successful imports of the same declared descriptor and wire agree
-under independent byte and row limits. -/
+/-- Successful bounded import is exactly complete typed decoding under the selected dialect
+with the byte, row and required-slot conditions satisfied. -/
+theorem decode_ok_iff {limits : CsvLimits} {field : Descriptor} {wire : Csv.Bytes} {values : Slots}
+    {dialect : Csv.Utf8.Dialect} :
+    decode limits field wire dialect = .ok values ↔ wire.length ≤ limits.maxBytes ∧
+      ∃ rows, Csv.Typed.Utf8.decode (schema field) codecs wire dialect = .ok rows ∧
+        rows.length ≤ limits.maxRows ∧ values = readRows rows ∧ checkRequired field values = .ok () :=
+  Proofs.Formats.Csv.Typed.Utf8.OpaqueIpc.decode_ok_iff
+
+/-- Successful imports of the same descriptor, wire and dialect agree under
+independent byte and row limits. -/
 theorem decode_agrees {left right : CsvLimits} {field : Descriptor} {wire : Csv.Bytes} {a b : Slots}
-    (readLeft : decode left field wire = .ok a) (readRight : decode right field wire = .ok b) : a = b :=
+    {dialect : Csv.Utf8.Dialect}
+    (readLeft : decode left field wire dialect = .ok a)
+    (readRight : decode right field wire dialect = .ok b) : a = b :=
   Proofs.Formats.Csv.Typed.Utf8.OpaqueIpc.decode_agrees readLeft readRight
 
 /-- A successful export comes from a complete checked source with this exact

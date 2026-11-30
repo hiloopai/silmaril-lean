@@ -87,6 +87,53 @@ private def check (root : System.FilePath) (file stem name : String)
   if stem == "optional-v2" then checkErrors root csv.field csv.wire output
   IO.FS.writeBinFile (root / (stem ++ ".parquet")) output.bytes.data
 
+private def checkDialect (root : System.FilePath) : IO Unit := do
+  let some dialect := ({ Csv.Utf8.Dialect.tsv with recordEnding := .lf }).withQuote 0x27
+    | throw (IO.userError "invalid fixture dialect")
+  let field : OpaqueIpc.Descriptor := ⟨"clé'\t雪", true, .binaryView⟩
+  let wire ← loadCsv (root / "input") "dialect"
+  let .ok rows := Csv.Typed.Utf8.decode (OpaqueIpc.schema field) OpaqueIpc.codecs wire dialect
+    | throw (IO.userError "alternate dialect typed observation failed")
+  let csv : OpaqueIpc.CsvLimits := ⟨wire.length, rows.length⟩
+  let sink : File.Limits := { maxFileRows := rows.length }
+  let .ok output := FromCsv.convert csv sink field wire dialect
+    | throw (IO.userError "alternate dialect conversion failed")
+  checkReturned "dialect" field sink output ((OpaqueIpc.readRows rows).map (Option.map Bytes.ofList))
+  let .ok finalRecord := FromCsv.convert csv sink field wire.dropLast dialect
+    | throw (IO.userError "alternate dialect final record without LF failed")
+  unless finalRecord.bytes == output.bytes do
+    throw (IO.userError "optional final LF changed Parquet bytes")
+  IO.FS.writeBinFile (root / "dialect.parquet") output.bytes.data
+
+  let badWriter : File.Limits := { maxFileBytes := 4 }
+  let late := wire ++ [0x27]
+  let larger : OpaqueIpc.CsvLimits := ⟨wire.length + 4, rows.length + 1⟩
+  expectError "layout precedes CSV caps with alternate dialect"
+    (FromCsv.convert ⟨0, 0⟩ badWriter { field with layout := .binary } late dialect)
+    (.expectedBinaryView .binary)
+  expectError "byte cap precedes malformed suffix with alternate dialect"
+    (FromCsv.convert csv badWriter field late dialect) (.csv (.byteLimit wire.length late.length))
+  expectError "row cap precedes malformed suffix with alternate dialect"
+    (FromCsv.convert { larger with maxRows := rows.length } badWriter field late dialect)
+    (.csv (.rowLimit rows.length))
+  expectError "malformed suffix precedes requiredness and writer checks"
+    (FromCsv.convert larger badWriter { field with nullable := false } late dialect)
+    (.csv (.csv .malformedWire))
+  expectError "selected LF rejects trailing CRLF"
+    (FromCsv.convert larger badWriter field (wire ++ [0x4E, 0x0D, 0x0A]) dialect)
+    (.csv (.csv .malformedWire))
+  expectError "selected tab separates extra cells"
+    (FromCsv.convert larger badWriter field (wire ++ [0x4E, 0x09, 0x4E, 0x0A]) dialect)
+    (.csv (.csv (.width 1 2)))
+  expectError "required null precedes writer checks with alternate dialect"
+    (FromCsv.convert csv badWriter { field with nullable := false } wire dialect)
+    (.csv (.requiredNull 0))
+  expectError "valid alternate dialect reaches writer limits"
+    (FromCsv.convert csv { maxFileRows := rows.length - 1 } field wire dialect)
+    (.writer (.rowLimit (rows.length - 1) rows.length))
+  expectError "default dialect rejects the alternate wire"
+    (FromCsv.convert csv sink field wire) (.csv (.csv .malformedWire))
+
 public def main (args : List String) : IO Unit := do
   let [directory] := args | throw (IO.userError "expected fixture directory")
   let root := System.FilePath.mk directory
@@ -100,4 +147,5 @@ public def main (args : List String) : IO Unit := do
     | throw (IO.userError "header-only required CSV failed")
   checkReturned "required-empty" field { maxFileRows := 0 } output []
   IO.FS.writeBinFile (root / "required-empty.parquet") output.bytes.data
-  IO.println "Four original Parquet-to-CSV-to-Parquet comparisons, five independent CSV imports and twelve typed refusals."
+  checkDialect root
+  IO.println "Four original Parquet round trips, independent CSV imports, and 21 typed refusals passed."
