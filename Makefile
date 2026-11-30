@@ -43,11 +43,13 @@ CHECK_TARGETS += +Silmaril.Logic.ACL2.Dependencies.Defs
 CHECK_TARGETS += +Silmaril.Logic.ACL2.X86Step.Tests
 CHECK_TARGETS += +Silmaril.Logic.ACL2.X86Run.WithStep.Tests
 CHECK_TARGETS += +Silmaril.Logic.ACL2.X86Run.WithStep.Frontier.Tests
+CHECK_TARGETS += +Silmaril.Languages.DateTime.Tests
 
 CHECK_TARGETS += PeggyInstitutionTests PeggySortMapTests
 CHECK_TARGETS += PeggyEquationalTests
 CHECK_TARGETS += PEGRulesTests
 CHECK_TARGETS += PEGCanonicalWhileTests
+CHECK_TARGETS += DatetimeFalsehoodClockTests
 
 # Files Lake never reads. Source gates and standalone tool checks are separate.
 SCOPE_EXCLUDE := 'docs/**' '**/*.md' 'scripts/**' 'apps/**' 'problems/**' 'specs/wasm/**' \
@@ -77,6 +79,7 @@ cache:
 
 CHECK_TARGETS += PEGStructuredThetaTests
 CHECK_TARGETS += arrow_ipc_metadata_tests
+CHECK_TARGETS += +Silmaril.Formats.IonTimestamp.Tests
 CHECK_TARGETS += +Silmaril.Formats.MessagePack.Thms messagepack-timestamp-regression
 CHECK_TARGETS += +Silmaril.Formats.Parquet.Footer.Thms parquet-footer-regression
 CHECK_TARGETS += +Silmaril.Formats.Parquet.Page.Thms parquet-page-regression

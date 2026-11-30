@@ -91,6 +91,8 @@ inductive Step where
   | substitution (index : Nat)
   | instanceMember (index : Nat)
   | selector (index : Nat)
+  /-- A denotational coordinate for a repeated expansion, never a source path. -/
+  | replayCoordinate (depth : Nat)
   deriving DecidableEq, Repr
 
 abbrev Path := List Step

@@ -57,8 +57,34 @@ adds it back exactly. Coverage clipping is applied to both directions.
 | `Asia/Kathmandu` | 1985-12-31 to 1986-01-02 | Fifteen-minute gap and local date rollover |
 | `Europe/Paris` | 1911-03-10 to 1911-03-12 | Pre-epoch fold with a 561-second offset change |
 
+## Datetime room
+
+Import `Silmaril.Project.Room.Datetime.Thms` for the shared room, the two
+models, and their satisfaction proofs. The named model uses
+`Iana2025b.newYork2025`, the 2025 excerpt also used by the core time-zone
+tests. The independent oracle checks that the exported key, endpoints,
+initial offset and both transition rows agree with the pinned wheel.
+[Exported excerpt](../../Silmaril/Numeric/TimeZone/Named/Iana2025b/Defs.lean) ·
+[IANA source reproduction](time-zone-rules.md#iana-examples)
+
+`uniqueAtFold` says that the only observed preimage of 2025-11-02 01:30:00
+at the installed key `America/New_York` is 05:30 nominal UTC.
+`fixedOffset_satisfies` proves the sentence for a total UTC−04:00 model.
+`newYork_refutes` uses the second preimage at 06:30 nominal UTC.
+`newYork_fold` proves the exact pair within the half-open nominal UTC
+horizon `[2025-01-01, 2026-01-01)`. Instants count nanoseconds from
+1970-01-01 00:00:00 nominal UTC. Wall readings count nanoseconds from
+1970-01-01 00:00:00 local time on uniform days.
+[Room statements](../../Silmaril/Project/Room/Datetime/Thms.lean)
+
+`fixed_complete` proves the full singleton inverse of a fixed offset.
+Scheduled rules certify matches within their support and leave broader
+local completeness unspecified. Alias lookup, TZif footer expansion in
+Lean, extrapolation and physical time are outside the room profiles.
+[Adapter definitions](../../Silmaril/Project/Room/Datetime/Defs.lean)
+
 ```sh
-lake build --wfail +Silmaril.Numeric.TimeZone.Named.Thms +Silmaril.Numeric.TimeZone.Named.Tests
+lake build --wfail +Silmaril.Project.Room.Datetime.Thms +Silmaril.Numeric.TimeZone.Tests +Silmaril.Numeric.TimeZone.Named.Tests
 make check CHECK_TARGETS='+Silmaril.Numeric.TimeZone.Named.Thms +Silmaril.Numeric.TimeZone.Named.Tests'
 lake env lean -DautoImplicit=false -DwarningAsError=true tests/numeric/named-zone/Axioms.lean
 curl -fLsS https://files.pythonhosted.org/packages/5c/23/c7abc0ca0a1526a0774eca151daeb8de62ec457e77262b66b359c3c7679e/tzdata-2025.2-py2.py3-none-any.whl -o /tmp/tzdata-2025.2.whl

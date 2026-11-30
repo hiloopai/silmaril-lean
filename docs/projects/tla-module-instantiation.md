@@ -181,17 +181,20 @@ well as the home identity. When a home binding is itself a member, replay
 its plan in the enclosing instance environment.
 
 The level certificate has a summary at each generated member ID.
-`expressionAt` continues to describe original source sites in their own
-module contexts. Specialized child annotations belong to the replay and
-are not installed as global changes to those sites.
+`expressionAt` describes original source sites in their own module
+contexts. `expressionInReplay` selects the specialized annotations using
+the sites of the enclosing INSTANCE declarations, innermost first.
 
 ## Scope and checks
 
 Operator formals of an instance namespace, LET instances, submodules,
 recursive operators and cyclic module graphs are outside the profile. The
-instancee and its EXTENDS closure require parsed source. Replay rejects
-ENABLED, fairness and flexible temporal quantifiers in definition bodies
-because §17.8 requires special treatment for implicit and flexible bindings.
+instancee and its EXTENDS closure require parsed source. Replay checks
+flexible existential bodies at their home sites and requires a non-action
+operand. Captured data terms keep their resolved coordinate under the
+existential. ENABLED, fairness and flexible universal quantification
+remain outside replay.
+[Temporal denotation](tla-instance-denotation.md#temporal-formulas)
 
 ```sh
 lake build --wfail +Silmaril.Logic.Temporal.TLA.Resolution.Examples \
