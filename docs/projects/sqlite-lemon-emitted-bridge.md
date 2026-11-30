@@ -22,8 +22,10 @@ Each profile replays 14 adjacent blocks of 64 logical indices in the
 kernel, covering 867 default or 879 extended logical slots. Both finite
 inputs were certified by the [emitted control proof](sqlite-lemon-emitted-control.md)
 and [normalized policy proof](sqlite-lemon-normalized.md) at their respective
-interfaces. The remaining source-to-normalization obligation is to connect
-the precedence-resolved logical rows to these normalized commitments.
+interfaces. The pinned normalization image connects the precedence-resolved
+source rows to the same policy inputs. The public umbrella ties that
+lineage to bounded source-loop acceptance.
+[Pinned normalization](lemon-logical-normalization.md) · [Grammar-to-source theorem](sqlite-lemon-grammar-source.md)
 
 `Profile.replay_machine_eq` and `Profile.replay_syntaxHooks_eq` rewrite
 the machine and hooks used by sequence and source-loop consumers.

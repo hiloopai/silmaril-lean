@@ -401,6 +401,7 @@ policy. Unrestricted CFG recognition, native C execution, growable stacks,
 C action bodies, and SQLite tokenization are outside its scope.
 [Source-loop acceptance and finite bounds](sqlite-lemon-source-loop.md#source-acceptance-and-syntax-trees)
 
-The remaining source-to-policy obligation is to connect ordered
-precedence survivors from the exact LALR lookaheads to the normalized
-inputs used by these certificates.
+The public grammar-to-source theorem connects the exact ordered survivors
+from the pinned grammar to the checked normalization image through the
+state permutation. Its bounded derivation uses the policy of that
+same normalized input. [Grammar-to-source theorem and reproduction](sqlite-lemon-grammar-source.md)
