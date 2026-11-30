@@ -7,7 +7,7 @@ public section
 
 namespace Silmaril.Milawa.Wire
 
-private def level2Method (name : String) : Except String Method :=
+def level2Method (name : String) : Except String Method :=
   if (Level2.findRule name).isSome then pure (.unsupported name)
   else throw s!"unsupported appeal method {name}"
 
