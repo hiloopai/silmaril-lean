@@ -7,6 +7,12 @@ public section
 
 namespace Silmaril.Formats.Arrow.Dictionary.Stream.Mixed.Utf8
 
+theorem Internal.decode_record_wire {limits : Stream.Limits} {input : KBytes} {start : Nat}
+    {bases : Many.Bases} {bindings : List (Internal.Binding bases)} {message : BatchMessage} {batch : Batch}
+    (wf : input.wf = true) (success : Internal.decodeRecord limits input start bindings message = .ok batch) :
+    RecordWire input start (bindings.map Internal.Binding.field) bases message batch :=
+  Proofs.Formats.Arrow.Dictionary.Stream.Mixed.Utf8.decode_wire wf success
+
 /-- Original frames cover the completed prefix, in order, up to the first
 failure or the exact EOS marker. -/
 theorem read_wire {limits : Limits} {input : KBytes} {trace : Trace}

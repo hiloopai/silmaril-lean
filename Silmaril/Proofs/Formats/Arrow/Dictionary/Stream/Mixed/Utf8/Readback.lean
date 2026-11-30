@@ -92,7 +92,7 @@ theorem field_at {bases : Many.Bases} {body : KBytes} {fields : List MixedFlatFi
       obtain ⟨buffers, bytes, columnWire⟩ := ih fieldAt nodeAt columnAt
       exact ⟨buffers, by simpa only [bufferIndex, List.drop_drop, Nat.add_comm] using bytes, columnWire⟩
 
-private theorem decode_wire {limits : Stream.Limits} {input : KBytes} {start : Nat}
+theorem decode_wire {limits : Stream.Limits} {input : KBytes} {start : Nat}
     {bases : Many.Bases} {bindings : List (Binding bases)} {message : BatchMessage} {batch : Mixed.Utf8.Batch}
     (wf : input.wf = true)
     (success : decodeRecord limits input start bindings message = .ok batch) :

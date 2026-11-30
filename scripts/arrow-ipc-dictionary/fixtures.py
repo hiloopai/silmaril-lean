@@ -663,7 +663,7 @@ def check_mixed_dictionary_stream(regenerate):
         print(f"{path.name}: {label} agrees with PyArrow {pa.__version__}")
 
 
-def check_mixed_utf8_dictionary_stream(regenerate):
+def mixed_utf8_dictionary_case():
     schema = pa.schema([
         pa.field("label", pa.string()),
         pa.field("fruit", pa.dictionary(pa.int32(), pa.string(), ordered=True)),
@@ -679,8 +679,12 @@ def check_mixed_utf8_dictionary_stream(regenerate):
         [[], [], [], [], [], []],
         [[None, "été"], [0, 2], [7, -10], ["", "β"], [1, 0], [9, 0]],
     ]
+    return schema, dictionaries, supplied
+
+
+def write_mixed_utf8_dictionary(open_writer, schema, dictionaries, supplied):
     output = pa.BufferOutputStream()
-    with ipc.new_stream(output, schema, options=ipc.IpcWriteOptions(
+    with open_writer(output, schema, options=ipc.IpcWriteOptions(
         metadata_version=ipc.MetadataVersion.V5, use_legacy_format=False,
     )) as writer:
         for values in supplied:
@@ -694,7 +698,23 @@ def check_mixed_utf8_dictionary_stream(regenerate):
                 else:
                     columns.append(pa.array(cells, type=field.type))
             writer.write_batch(pa.record_batch(columns, schema=schema))
-    produced = output.getvalue().to_pybytes()
+    return output.getvalue().to_pybytes()
+
+
+def check_mixed_utf8_dictionary_batch(batch, values, dictionaries):
+    batch.validate(full=True)
+    for position, (column, cells) in enumerate(zip(batch.columns, values, strict=True)):
+        if position in dictionaries:
+            base = dictionaries[position]
+            assert column.dictionary.to_pylist() == base
+            assert column.indices.to_pylist() == cells
+            cells = [None if index is None else base[index] for index in cells]
+        assert column.to_pylist() == cells
+
+
+def check_mixed_utf8_dictionary_stream(regenerate):
+    schema, dictionaries, supplied = mixed_utf8_dictionary_case()
+    produced = write_mixed_utf8_dictionary(ipc.new_stream, schema, dictionaries, supplied)
     path = HERE / "mixed-dictionary-utf8-int32.arrows"
     if regenerate:
         path.write_bytes(produced)
@@ -713,15 +733,57 @@ def check_mixed_utf8_dictionary_stream(regenerate):
     with ipc.open_stream(source) as reader:
         assert reader.schema == schema
         for batch, values in zip(reader, supplied, strict=True):
-            batch.validate(full=True)
-            for position, (column, cells) in enumerate(zip(batch.columns, values, strict=True)):
-                if position in dictionaries:
-                    base = dictionaries[position]
-                    assert column.dictionary.to_pylist() == base
-                    assert column.indices.to_pylist() == cells
-                    cells = [None if index is None else base[index] for index in cells]
-                assert column.to_pylist() == cells
+            check_mixed_utf8_dictionary_batch(batch, values, dictionaries)
     print(f"{path.name}: reproduced and read by PyArrow {pa.__version__}")
+
+
+def check_mixed_utf8_dictionary_file(regenerate):
+    schema, dictionaries, supplied = mixed_utf8_dictionary_case()
+    produced = write_mixed_utf8_dictionary(ipc.new_file, schema, dictionaries, supplied)
+    _, _, (bases, records) = file_block_vectors(produced)
+    assert len(bases) == 2 and len(records) == 3
+    for identifier, (offset, metadata, _) in enumerate(bases):
+        assert dictionary_header(produced[offset + 8:offset + metadata]) == (identifier, False)
+
+    # Relocate intact frames and permute both footer vectors. The first
+    # physical record becomes the second record by footer ordinal.
+    reordered = relocate_file(produced, [records[2], bases[0], records[0], records[1], bases[1]],
+                              list(reversed(bases)), [records[0], records[2], records[1]])
+    for filename, source, order, label in (
+        ("file-mixed-dictionary-utf8-int32.arrow", produced, [0, 1, 2], "producer"),
+        ("file-mixed-dictionary-utf8-int32-reordered.arrow", reordered, [0, 2, 1], "relocated mutation"),
+    ):
+        path = HERE / filename
+        if regenerate:
+            path.write_bytes(source)
+        assert path.read_bytes() == source, filename
+        with ipc.open_file(path) as reader:
+            assert reader.schema == schema and reader.num_record_batches == len(order)
+            for ordinal in reversed(range(len(order))):
+                check_mixed_utf8_dictionary_batch(reader.get_batch(ordinal), supplied[order[ordinal]], dictionaries)
+            expected = [list(cells) for ordinal in order
+                        for cells in zip(*supplied[ordinal], strict=True)]
+            for row in expected:
+                for position, base in dictionaries.items():
+                    row[position] = None if row[position] is None else base[row[position]]
+            assert [list(row) for row in zip(*(col.to_pylist() for col in reader.read_all().columns),
+                                            strict=True)] == expected
+        print(f"{filename}: {label} read in footer order by PyArrow {pa.__version__}")
+
+    # Mutate the note field's first row end in footer record 1.
+    corrupt = bytearray(reordered)
+    assert struct.unpack_from("<i", corrupt, 972) == (0,)
+    struct.pack_into("<i", corrupt, 972, 3)
+    with ipc.open_file(bytes(corrupt)) as reader:
+        check_mixed_utf8_dictionary_batch(reader.get_batch(0), supplied[0], dictionaries)
+        try:
+            reader.get_batch(1).validate(full=True)
+        except pa.ArrowInvalid as error:
+            assert "offset" in str(error).lower(), error
+        else:
+            raise AssertionError("PyArrow accepted a mutated plain Utf8 offset")
+        check_mixed_utf8_dictionary_batch(reader.get_batch(2), supplied[1], dictionaries)
+    print("file-mixed-dictionary-utf8-int32: bad-offset mutation rejected by PyArrow")
 
 
 def main():
@@ -752,6 +814,7 @@ def main():
     check_many_dictionary_replacements(args.regenerate)
     check_mixed_dictionary_stream(args.regenerate)
     check_mixed_utf8_dictionary_stream(args.regenerate)
+    check_mixed_utf8_dictionary_file(args.regenerate)
 
 
 if __name__ == "__main__":

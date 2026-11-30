@@ -56,6 +56,20 @@ private theorem decoded_lookup {limits : File.Limits} {input : KBytes}
       obtain ⟨block, member, key, body⟩ := later
       exact ⟨block, List.mem_cons_of_mem _ member, key, body⟩
 
+theorem base_lookup_exact {limits : File.Limits} {input : KBytes}
+    {blocks : List (BaseBlock limits input)} {bases : Stream.Many.Bases} {id : Int}
+    {values : Stream.DictionaryValues} (decoded : BasesDecoded blocks bases)
+    (wf : input.wf = true) (found : bases.lookup id = some values) :
+    ∃ base ∈ blocks,
+      Stream.MessageWire limits input base.descriptor.offset (base.descriptor.metadataLength - 8)
+        base.block.message ∧ base.block.message.bodyLength = base.descriptor.bodyLength ∧
+      base.block.message.kind = .dictionary id false ∧
+      ∃ column, Stream.ColumnWire input (base.descriptor.offset + base.descriptor.metadataLength)
+        base.block.message Stream.Internal.valueField column ∧ values = column.map Stream.utf8? := by
+  obtain ⟨base, member, key, column, read, exactValues⟩ := decoded_lookup decoded found
+  exact ⟨base, member, base.block.wire wf, base.block.bodyLength, key ▸ base.kind, column,
+    Stream.Internal.column_wire wf read, exactValues⟩
+
 theorem base_exact {limits : File.Many.Limits} {input : KBytes} (index : Index limits input)
     {field : Dictionary.Field} (member : field ∈ index.footer.fields) :
     ∃ base ∈ index.baseBlocks, ∃ values,
@@ -68,13 +82,12 @@ theorem base_exact {limits : File.Many.Limits} {input : KBytes} (index : Index l
       ∃ column, Stream.ColumnWire input (base.descriptor.offset + base.descriptor.metadataLength)
         base.block.message Stream.Internal.valueField column ∧ values = column.map Stream.utf8? := by
   obtain ⟨values, found⟩ := binding_lookup (Stream.Many.Internal.binding_match index.bindingRead) member
-  obtain ⟨base, belongs, key, column, read, exactValues⟩ := decoded_lookup index.decoded found
+  obtain ⟨base, belongs, frame, bodyLength, kind, column⟩ :=
+    base_lookup_exact index.decoded index.span.source found
   have descriptor : base.descriptor ∈ index.footer.dictionaries := by
     rw [← index.baseOrder]
     exact List.mem_map_of_mem belongs
-  exact ⟨base, belongs, values, descriptor,
-    base.block.wire index.span.source, base.block.bodyLength, key ▸ base.kind, found, column,
-    Stream.Internal.column_wire index.span.source read, exactValues⟩
+  exact ⟨base, belongs, values, descriptor, frame, bodyLength, kind, found, column⟩
 
 theorem readBatchAt_exact {limits : File.Limits} {input : KBytes} {fields : List Dictionary.Field}
     {bases : Stream.Many.Bases} {descriptors : List FileBlock}

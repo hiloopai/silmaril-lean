@@ -26,6 +26,18 @@ theorem Index.block_order {limits : Limits} {input : KBytes} (index : Index limi
       ((physicalLayout index.footer).map Prod.snd) :=
   index.fits.block_order
 
+theorem BasesDecoded.lookup_exact {limits : File.Limits} {input : KBytes}
+    {blocks : List (BaseBlock limits input)} {bases : Stream.Many.Bases} {id : Int}
+    {values : Stream.DictionaryValues} (decoded : BasesDecoded blocks bases)
+    (wf : input.wf = true) (found : bases.lookup id = some values) :
+    ∃ base ∈ blocks,
+      Stream.MessageWire limits input base.descriptor.offset (base.descriptor.metadataLength - 8)
+        base.block.message ∧ base.block.message.bodyLength = base.descriptor.bodyLength ∧
+      base.block.message.kind = .dictionary id false ∧
+      ∃ column, Stream.ColumnWire input (base.descriptor.offset + base.descriptor.metadataLength)
+        base.block.message Stream.Internal.valueField column ∧ values = column.map Stream.utf8? :=
+  Proofs.Formats.Arrow.Dictionary.File.Many.base_lookup_exact decoded wf found
+
 /-- Each schema ID resolves to a full base backed by its original
 dictionary descriptor and typed Utf8 body. -/
 theorem Index.base_exact {limits : Limits} {input : KBytes} (index : Index limits input)

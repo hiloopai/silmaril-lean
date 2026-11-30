@@ -758,17 +758,21 @@ private def mixedFieldWith {α β : Type} (bytes : KBytes) (pos : Nat)
   else
     fieldWith bytes pos plainType plain
 
-private def readMixedFieldsWith {β : Type} (limits : Limits) (bytes : KBytes)
+private def mixedSchemaWith {β : Type} (limits : Limits) (bytes : KBytes) (payload : Table)
     (parseField : Nat → Except Error β) (dictionary? : β → Option Field) : Except Error (List β) := do
-  let (tag, payload, bodyLength) ← messageParts limits bytes
-  if tag ≠ 1 then throw (.unsupported (.messageKind tag))
-  if bodyLength ≠ 0 then throw (.malformed .bodyLength)
   let (_, fields) ← schemaWith limits bytes payload
     (fun endian => if endian = 0 then .ok () else .error (.unsupported (.endianness endian)))
     parseField
   let dictionaries := fields.filterMap dictionary?
   if dictionaries.isEmpty || dictionaries.length == fields.length then throw (.unsupported .dictionary)
   return fields
+
+private def readMixedFieldsWith {β : Type} (limits : Limits) (bytes : KBytes)
+    (parseField : Nat → Except Error β) (dictionary? : β → Option Field) : Except Error (List β) := do
+  let (tag, payload, bodyLength) ← messageParts limits bytes
+  if tag ≠ 1 then throw (.unsupported (.messageKind tag))
+  if bodyLength ≠ 0 then throw (.malformed .bodyLength)
+  mixedSchemaWith limits bytes payload parseField dictionary?
 
 /-- Read a bodyless V5 Schema containing both flat dictionary Utf8 fields
 and ordinary signed Int32 fields, in their original order. -/
@@ -778,11 +782,19 @@ public def readMixedFields (limits : Limits) (bytes : KBytes) : Except Error (Li
       if tag = 2 then checkSignedInteger bytes payload 32 else .error (.unsupported (.fieldType tag)))
       (fun name nullable _ => .int32 name nullable) .dictionary) MixedField.dictionary?
 
+private def mixedFlatField (bytes : KBytes) (pos : Nat) : Except Error MixedFlatField :=
+  mixedFieldWith bytes pos (primitiveFieldType bytes) (fun name nullable kind => .plain ⟨name, nullable, kind⟩)
+    .dictionary
+
 /-- Read both flat primitive value fields and dictionary fields in schema order. -/
 public def readMixedFlatFields (limits : Limits) (bytes : KBytes) : Except Error (List MixedFlatField) :=
-  readMixedFieldsWith limits bytes (fun pos =>
-    mixedFieldWith bytes pos (primitiveFieldType bytes) (fun name nullable kind => .plain ⟨name, nullable, kind⟩)
-      .dictionary) MixedFlatField.dictionary?
+  readMixedFieldsWith limits bytes (mixedFlatField bytes) MixedFlatField.dictionary?
+
+public structure MixedFileFooter where
+  fields : List MixedFlatField
+  dictionaries : List FileBlock
+  records : List FileBlock
+  deriving DecidableEq, Repr
 
 /-- Decode the original RecordBatch table in either message kind, with the
 same no-compression and descriptor checks as the flat reader. -/
@@ -1362,22 +1374,36 @@ public def Dictionary.readFileFooter (limits : Limits) (bytes : KBytes) :
   let field ← Dictionary.dictionarySchema false limits bytes schemaTable
   return ⟨field, ← readFileBlock bytes first, ← fileRecordBlocks limits bytes value⟩
 
-/-- Decode bounded vectors of dictionary and record blocks in footer order.
-The indexed reader checks that each schema ID has exactly one full base. -/
-public def Dictionary.readManyFileFooterWith (limits : Limits) (extra : Nat) (bytes : KBytes) :
-    Except Error Dictionary.ManyFileFooter := do
+private def dictionaryFileFooterWith {α : Type} (limits : Limits) (extra : Nat) (bytes : KBytes)
+    (readSchema : Table → Except Error α) : Except Error (α × List FileBlock × List FileBlock) := do
   let value ← fileFooterTable limits bytes
   let (first, count) ← vector bytes value 2 24 8
   if count > limits.fields + extra then throw (.limit .fields)
   emptyVector bytes value 4 4 4 .customMetadata
   let schemaTable ← table bytes (← require (← reference bytes value 1))
-  let (_, fields) ← Dictionary.dictionaryFields false limits bytes schemaTable
+  let fields ← readSchema schemaTable
   let dictionaries ← (List.range count).mapM fun i => readFileBlock bytes (first + 24 * i)
-  return ⟨fields, dictionaries, ← fileRecordBlocks limits bytes value⟩
+  return (fields, dictionaries, ← fileRecordBlocks limits bytes value)
+
+/-- Decode bounded vectors of dictionary and record blocks in footer order.
+The indexed reader checks that each schema ID has exactly one full base. -/
+public def Dictionary.readManyFileFooterWith (limits : Limits) (extra : Nat) (bytes : KBytes) :
+    Except Error Dictionary.ManyFileFooter := do
+  let (fields, dictionaries, records) ← dictionaryFileFooterWith limits extra bytes
+    (fun schemaTable => (Dictionary.dictionaryFields false limits bytes schemaTable).map Prod.snd)
+  return ⟨fields, dictionaries, records⟩
 
 public def Dictionary.readManyFileFooter (limits : Limits) (bytes : KBytes) :
     Except Error Dictionary.ManyFileFooter :=
   Dictionary.readManyFileFooterWith limits 0 bytes
+
+/-- Decode the mixed primitive and dictionary schema and both footer vectors. -/
+public def Dictionary.readMixedFileFooter (limits : Limits) (bytes : KBytes) :
+    Except Error Dictionary.MixedFileFooter := do
+  let (fields, dictionaries, records) ← dictionaryFileFooterWith limits 0 bytes
+    (fun schemaTable => Dictionary.mixedSchemaWith limits bytes schemaTable
+      (Dictionary.mixedFlatField bytes) Dictionary.MixedFlatField.dictionary?)
+  return ⟨fields, dictionaries, records⟩
 
 /-- Read the dictionary vector in footer order, bounding the number of deltas
 before reading their descriptors. -/
