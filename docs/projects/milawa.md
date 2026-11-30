@@ -161,9 +161,11 @@ Lean driver is available for inspecting inputs outside the wrapper’s provenanc
 The four library modules live under `opt-in/milawa/Silmaril` with the usual module names:
 `Silmaril.Logic.Milawa.Defs`, `Silmaril.Logic.Milawa.Thms`,
 `Silmaril.Proofs.Logic.Milawa.Soundness` and `Silmaril.ProofFormats.Milawa.Defs`.
-The separate Lake library is absent from `defaultTargets` and the default library’s source
-directory globs. The runtime reader imports the core definitions and Common Lisp reader.
-The soundness proofs are imported through the theorem header.
+The `SilmarilMilawa` library owns these module prefixes and stays outside `defaultTargets`.
+`Silmaril` lists its Logic and ProofFormats topics explicitly, since the cache checks library
+ownership by module name across source directories. Add a glob when introducing a new default
+topic in one of these trees. The runtime reader imports the core definitions and Common Lisp
+reader. The theorem header imports the soundness proofs.
 
 [tree]: https://github.com/acl2/acl2/tree/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa
 [archive]: https://web.archive.org/web/20160424193800id_/http://www.cs.utexas.edu:80/~jared/milawa/jitawa-core/readme.html
