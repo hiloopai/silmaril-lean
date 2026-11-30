@@ -1,4 +1,4 @@
-use crate::elf::{decode, Image, Region};
+use crate::elf::{decode, Image};
 use crate::graph::{va_id, Graph, Kind, Mode, Site};
 use crate::{hex, sha256, va, Result, DIGEST};
 use iced_x86::{Code, FlowControl};
@@ -7,7 +7,8 @@ use std::collections::BTreeMap;
 
 const MODEL: &str = "open9-retired-near-call-common-bias/v1";
 const SCOPE: &str = "sqlite-btree-parse-cell-no-payload-one-byte-first-return/v1";
-const CALL: u64 = 0x117ba;
+const CALL_OFFSET: usize = 0xa;
+const CALL: u64 = CALLER.start + CALL_OFFSET as u64;
 const CALLER: Window = Window {
     start: 0x117b0,
     end: 0x117e2,
@@ -29,10 +30,10 @@ struct Window {
 }
 
 impl Window {
-    fn bytes<'a>(&self, regions: &[Region<'a>]) -> Result<&'a [u8]> {
-        let region = regions
-            .iter()
-            .find(|region| {
+    fn bind<'a>(&self, image: &Image<'a>) -> Result<&'a [u8]> {
+        let region = image
+            .region_at(self.start)
+            .filter(|region| {
                 region.address == self.start
                     && region.end() >= self.end
                     && region.names.contains(self.symbol)
@@ -88,17 +89,52 @@ fn rel32_call_target(site: u64, bytes: &[u8]) -> Result<u64> {
         .wrapping_add_signed(i64::from(displacement)))
 }
 
-fn checked_target(site: u64, bytes: &[u8]) -> Result<u64> {
+fn check_target(site: u64, bytes: &[u8], bound_target: u64) -> Result<()> {
     let target = rel32_call_target(site, bytes)?;
     let instr = decode(bytes, site).decode();
     if instr.code() != Code::Call_rel32_64
         || instr.len() != bytes.len()
         || instr.near_branch_target() != target
-        || target != CALLEE.start
+        || target != bound_target
     {
         return Err("call decode or scoped callee target mismatch".into());
     }
-    Ok(target)
+    Ok(())
+}
+
+/// Check the call inventory of one placed code window. An expected call uses a
+/// window-relative instruction offset and a target in the same address space
+/// as the supplied entry.
+fn check_window(
+    bytes: &[u8],
+    entry: u64,
+    expected_call: Option<(usize, u64)>,
+) -> Result<Option<&[u8]>> {
+    let mut call = None;
+    for instr in decode(bytes, entry) {
+        if instr.is_invalid() {
+            return Err("invalid decode in pinned sample window".into());
+        }
+        if matches!(
+            instr.flow_control(),
+            FlowControl::Call | FlowControl::IndirectCall
+        ) {
+            let offset = instr.ip().wrapping_sub(entry) as usize;
+            let Some((expected_offset, target)) = expected_call else {
+                return Err("unexpected call in pinned sample window".into());
+            };
+            if offset != expected_offset || call.is_some() {
+                return Err("unexpected call in pinned sample window".into());
+            }
+            let encoded = &bytes[offset..offset + instr.len()];
+            check_target(instr.ip(), encoded, target)?;
+            call = Some(encoded);
+        }
+    }
+    if expected_call.is_some() && call.is_none() {
+        return Err("sample CALL missing".into());
+    }
+    Ok(call)
 }
 
 /// Projection for already admitted, successfully retired near CALLs. The source
@@ -117,27 +153,12 @@ fn project_call(bias: u64, pre_pc: u64, post_pc: u64) -> Option<(String, String,
 }
 
 pub fn extract(image: &Image<'_>) -> Result<(Graph, Evidence)> {
-    let mut call_bytes = None;
-    for window in [CALLER, CALLEE] {
-        let bytes = window.bytes(&image.regions)?;
-        for instr in decode(bytes, window.start) {
-            if instr.is_invalid() {
-                return Err("invalid decode in pinned sample window".into());
-            }
-            if matches!(
-                instr.flow_control(),
-                FlowControl::Call | FlowControl::IndirectCall
-            ) {
-                if instr.ip() != CALL || call_bytes.is_some() {
-                    return Err("unexpected call in pinned sample windows".into());
-                }
-                let offset = (instr.ip() - window.start) as usize;
-                call_bytes = Some(&bytes[offset..offset + instr.len()]);
-            }
-        }
-    }
-    let call_bytes = call_bytes.ok_or("sample CALL missing")?;
-    let target = checked_target(CALL, call_bytes)?;
+    let caller = CALLER.bind(image)?;
+    let callee = CALLEE.bind(image)?;
+    let target = CALLEE.start;
+    let call_bytes = check_window(caller, CALLER.start, Some((CALL_OFFSET, target)))?
+        .ok_or("sample CALL missing")?;
+    check_window(callee, CALLEE.start, None)?;
     let graph = Graph::new(
         MODEL,
         SCOPE,
@@ -178,12 +199,21 @@ mod tests {
     use super::*;
 
     #[test]
-    fn changed_call_displacement_fails_scoped_target_check() {
+    fn checks_placed_window_and_rejects_changed_call_displacement() {
+        let bias = 0x100000;
+        let entry = CALL - 1 + bias;
+        let target = CALLEE.start + bias;
+        let mut bytes = [0x90, 0xe8, 0x81, 0xf2, 0xff, 0xff];
         assert_eq!(
-            checked_target(CALL, &[0xe8, 0x81, 0xf2, 0xff, 0xff]).unwrap(),
-            CALLEE.start
+            check_window(&bytes, entry, Some((1, target))).unwrap(),
+            Some(&bytes[1..])
         );
-        assert!(checked_target(CALL, &[0xe8, 0x82, 0xf2, 0xff, 0xff]).is_err());
+        assert!(check_window(&bytes, entry, Some((0, target))).is_err());
+        assert!(check_window(&bytes, entry, None).is_err());
+        assert!(check_window(&bytes[..1], entry, Some((1, target))).is_err());
+
+        bytes[2] = 0x82;
+        assert!(check_window(&bytes, entry, Some((1, target))).is_err());
     }
 
     #[test]

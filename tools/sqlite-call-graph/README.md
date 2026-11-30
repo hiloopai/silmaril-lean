@@ -36,8 +36,8 @@ It checks v1 row ordering and references, and compares seven instruction windows
 with both disassemblers, including each transfer's bytes, operand class, direct
 destination and RIP-relative memory operand where present. A file mutation of
 the varint call's displacement fails the SHA-256 gate. A Rust test separately
-checks that the changed displacement fails the scoped target check even with
-the digest gate bypassed in the unit test. Other tests reject an absent site and
+checks that the changed displacement fails the scoped target check on a
+standalone code window. Other tests reject an absent site and
 a wrong finite target, and accept an unlisted target at an explicit open site.
 
 ## Outputs
@@ -142,3 +142,33 @@ windows before the outer return. These are the premises of the finite sample.
 A Lean refinement certificate connecting the projected Open9 trace to the
 exported graph is still separate work. The broad inventory carries no SQLite
 runtime refinement or feasibility claim.
+
+## Function-object handoff
+
+The sample's ELF adapter binds each named symbol to its window and checks the
+pinned bytes. The call checker then takes one window's bytes and placed start
+address, plus an optional window-relative call offset and its bound destination.
+The caller and callee are checked separately. A test exercises a placed window
+at a nonzero bias from literal bytes. The exporter remains the end-to-end ELF
+fixture for the same check.
+
+For a downstream Lean bridge, the byte object can be an
+[existing `Decompile.Region`](../../Silmaril/X86/Decompile/Region.lean)
+(`base`, `bytes`), with [`FunctionSpec`](../../Silmaril/X86/Decompile/Functions.lean)
+for a named function extent and separate context for external code or data
+bindings. The PC within the object is relative to its base. The graph ID can
+join this object to the inventory using the original entry VA. Where the ABI
+and C signature are known, [`AbiFunction`](../../Silmaril/X86/AbiFunction/Defs.lean)
+also carries a body and metadata, with `Placement`, a symbol valuation, and
+`placedIn` for exact assembly-to-bytes checking.
+
+Bind these inputs upstream. The staged [SQLite decomposition](../../Silmaril/Elf/Staged/Corpus/Sqlite/X8664/Libsqlite3So/Decomp.lean)
+and its `sym_26_74` and `sym_26_27` records already ground the two local
+symbol extents. Use [`CodeAt` and `SymbolAt`](../../Silmaril/Elf/Facts/Defs.lean)
+to certify bytes and indexed local symbols, as in [#5410](https://github.com/hiloopai/silmaril-lean/pull/5410).
+For supported named definitions, `Binds` packages selector lookup and code
+bytes. The file adapter can use `Placement` and `ElfBind.RoLoaded` to discharge
+loaded-byte premises. `Relocs` attests to the file's relocation records.
+Any use of a relocated target also needs evidence of the applied relocation
+and its binding in the modeled layout. This export records relocation
+observations and leaves those targets open.
