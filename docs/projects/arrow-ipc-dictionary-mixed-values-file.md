@@ -1,0 +1,44 @@
+# Indexed Arrow IPC V5 mixed dictionary values
+
+`Dictionary.File.Mixed.Values.readIndex` opens flat little-endian,
+uncompressed V5 files with plain Utf8 and signed Int32 fields and dictionary
+fields whose values are Utf8 or signed Int32. Each distinct dictionary ID
+requires one full base. Index widths and signedness come from each field's
+declaration and use the same decoder as the
+[mixed-value stream reader](arrow-ipc-dictionary-mixed-values-stream.md).
+
+The footer schema must equal the parsed opening Schema. The reader checks
+the bounded descriptor vectors, exact metadata and body extents, physical
+overlap, and EOS before loading any base. Shared entry, padded dictionary
+byte, row, frame, and work limits apply across IDs and records. It routes each
+base through its declared value layout and keeps the bases in dictionary
+footer order. Selected records decode on demand in record-footer order.
+Physical offsets determine buffer locations and error locations. Footer
+ordinals determine which record `readBatchAt` selects.
+
+The observer retains each optional integer index alongside its expanded
+cell. A null index and a live index that selects a null base cell remain
+distinct, including for required fields whose indices must be live. This
+follows the [Arrow dictionary encoding layout](https://arrow.apache.org/docs/format/Columnar.html#dictionary-encoded-layout).
+
+`Index.footer_exact` and `Index.block_order` establish the original bounded
+footer span and nonoverlapping physical extents. `Index.base_exact`
+identifies the dictionary-footer ordinal and original value buffers for a
+typed base. `Index.readBatchAt_field` proves absolute buffer spans by schema
+position, and `Index.readBatchAt_slot` identifies the original index word
+without narrowing. `Index.dictionary_cells_typed` proves that each live
+expanded cell has its declared value type. `Index.observe_indexed` and
+`Index.observe_failure` connect separate reads with the successful prefix
+and the first localized sequential failure.
+
+PyArrow 26.0.1 independently produces and reads
+`file-mixed-dictionary-values.arrow` with three batches, both Int32
+endpoints, null indices, and live indices selecting null base cells. In the
+labeled relocation fixture, the second footer record is physically first,
+before either base. Both readers agree on footer order. Synthetic native
+controls exercise a short Utf8 dictionary layout, unsupported Int32
+declaration width, inconsistent extents and overlaps, limits, and an
+out-of-range index in the physically first record. The first footer batch
+remains visible and the later batch stays independently selectable.
+The [fixture hashes](../../scripts/arrow-ipc-dictionary/SHA256SUMS) pin both
+the producer output and the relocation.

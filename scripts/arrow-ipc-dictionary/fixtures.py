@@ -1048,7 +1048,7 @@ def check_mixed_integer_dictionary_file(regenerate):
     print("file-mixed-integer-dictionary-indices: synthetic UInt64 refusal preserves earlier indexed read")
 
 
-def check_mixed_dictionary_values(regenerate):
+def mixed_dictionary_values_case():
     schema = pa.schema([
         pa.field("label", pa.string()),
         pa.field("amount", pa.dictionary(pa.uint8(), pa.int32())),
@@ -1060,6 +1060,11 @@ def check_mixed_dictionary_values(regenerate):
         [["α", "", None, "雪", "z"], [0, 1, None, 2, 3], [-1, None, 0, 1, 2], [1, 0, 2, 0, 1]],
         [[None, "β"], [3, 0], [-2, 7], [2, 0]],
     ]
+    return schema, dictionaries, supplied
+
+
+def check_mixed_dictionary_values(regenerate):
+    schema, dictionaries, supplied = mixed_dictionary_values_case()
     path = HERE / "mixed-dictionary-values.arrows"
     produced = write_mixed_dictionary(ipc.new_stream, schema, dictionaries, supplied)
     if regenerate:
@@ -1125,6 +1130,71 @@ def check_mixed_dictionary_values(regenerate):
     print(f"{path.name}: Int32 endpoints, both null routes, and synthetic layout/index refusals by PyArrow {pa.__version__}")
 
 
+def check_mixed_dictionary_value_file(regenerate):
+    schema, dictionaries, supplied = mixed_dictionary_values_case()
+    supplied.append([["δ"], [2], [9], [1]])
+    produced = write_mixed_dictionary(ipc.new_file, schema, dictionaries, supplied)
+    _, _, (bases, records) = file_block_vectors(produced)
+    assert len(bases) == 2 and len(records) == 3
+    assert [dictionary_header(produced[offset + 8:offset + metadata])
+            for offset, metadata, _ in bases] == [(0, False), (1, False)]
+
+    # Relocate complete frames and update descriptor offsets. The second
+    # record-footer ordinal comes physically before both dictionary bodies.
+    reordered = relocate_file(produced, [records[2], bases[0], records[0], bases[1], records[1]],
+                              bases[::-1], [records[i] for i in (0, 2, 1)])
+    for filename, source, order, label in (
+        ("file-mixed-dictionary-values.arrow", produced, (0, 1, 2), "producer"),
+        ("file-mixed-dictionary-values-reordered.arrow", reordered, (0, 2, 1), "relocated mutation"),
+    ):
+        path = HERE / filename
+        if regenerate:
+            path.write_bytes(source)
+        assert path.read_bytes() == source, filename
+        with ipc.open_file(source) as reader:
+            assert reader.schema == schema and reader.num_record_batches == len(order)
+            for ordinal in reversed(range(len(order))):
+                check_mixed_dictionary_batch(reader.get_batch(ordinal), supplied[order[ordinal]], dictionaries)
+            first = reader.get_batch(0)
+            numeric, text = first[1], first[3]
+            assert numeric.dictionary.to_pylist() == [-2147483648, None, 2147483647, -7]
+            assert numeric.indices.to_pylist() == [0, 1, None, 2, 3]
+            assert numeric.null_count == 1
+            assert numeric.to_pylist() == [-2147483648, None, None, 2147483647, -7]
+            assert not reader.schema[3].nullable and text.null_count == 0
+            assert text.indices[0].as_py() == 1 and text[0].as_py() is None
+            columns = []
+            for position in range(len(schema)):
+                cells = [cell for ordinal in order for cell in supplied[ordinal][position]]
+                if position in dictionaries:
+                    cells = [None if cell is None else dictionaries[position][cell] for cell in cells]
+                columns.append(cells)
+            assert [column.to_pylist() for column in reader.read_all().columns] == columns
+        print(f"{filename}: {label} read in footer order by PyArrow {pa.__version__}")
+
+    # Synthetic UInt8 slot mutation in the physically first record, which
+    # is second in footer order. The earlier and later reads still succeed.
+    _, _, (_, selected) = file_block_vectors(reordered)
+    offset, metadata, _ = selected[1]
+    record = target(reordered, table_slot(reordered, target(reordered, offset + 8), 2))
+    buffers = target(reordered, table_slot(reordered, record, 2))
+    relative, length = struct.unpack_from("<qq", reordered, buffers + 4 + 4 * 16)
+    assert length == 1
+    slot = offset + metadata + relative
+    assert reordered[slot] == 2
+    bad = reordered[:slot] + bytes([4]) + reordered[slot + 1:]
+    with ipc.open_file(bad) as reader:
+        check_mixed_dictionary_batch(reader.get_batch(0), supplied[0], dictionaries)
+        try:
+            reader.get_batch(1).validate(full=True)
+        except pa.ArrowInvalid as error:
+            assert "out of bounds: 4" in str(error), error
+        else:
+            raise AssertionError("PyArrow accepted an out-of-range Int32 dictionary index")
+        check_mixed_dictionary_batch(reader.get_batch(2), supplied[1], dictionaries)
+    print("file-mixed-dictionary-values: synthetic index refusal preserves independent indexed reads")
+
+
 def main():
     import argparse
 
@@ -1159,6 +1229,7 @@ def main():
     check_mixed_integer_dictionary_stream(args.regenerate)
     check_mixed_integer_dictionary_file(args.regenerate)
     check_mixed_dictionary_values(args.regenerate)
+    check_mixed_dictionary_value_file(args.regenerate)
 
 
 if __name__ == "__main__":

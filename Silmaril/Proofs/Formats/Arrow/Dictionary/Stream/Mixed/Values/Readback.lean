@@ -30,6 +30,18 @@ private theorem mapError_ok {ε δ α : Type} {x : Except ε α} {f : ε → δ}
     (success : x.mapError f = .ok a) : x = .ok a := by
   cases x <;> simp_all [Except.mapError]
 
+theorem read_base_wire {limits : Stream.Limits} {input : KBytes} {start : Nat}
+    {message : BatchMessage} {kind : Arrow.FieldType} {values : TypedColumn}
+    (wf : input.wf = true) (success : readBase limits input start message kind = .ok values) :
+    values.kind = kind ∧ Stream.ColumnWire input start message (baseField kind) values.cells := by
+  unfold readBase at success
+  cases read : Stream.Internal.readColumn limits input start message (baseField kind) with
+  | error cause => simp [read, Except.map] at success
+  | ok cells =>
+    simp [read, Except.map] at success
+    subst values
+    exact ⟨rfl, Stream.Internal.column_wire wf read⟩
+
 private theorem base_body_wire {limits : Stream.Limits} {input : KBytes} {fields : List MixedValueField}
     {seen : Bases} {cursor : Cursor} {entries size : Nat} {message : BatchMessage}
     {field : Dictionary.Field} {kind : Arrow.FieldType} {id : Int} {delta : Bool} {base : BaseStep TypedColumn}
@@ -420,15 +432,21 @@ private theorem cells_typed (kind : Arrow.FieldType) (body : KBytes) (descriptor
             trivial
       · exact ih rest later
 
+theorem base_column_typed {input : KBytes} {start : Nat} {message : BatchMessage}
+    {kind : Arrow.FieldType} {cells : Column}
+    (original : Stream.ColumnWire input start message (baseField kind) cells)
+    {cell : Option Value} (selected : cell ∈ cells) : CellHasType kind cell := by
+  obtain ⟨_, _, _, _, _, _, _, layout, column⟩ := original
+  exact cells_typed kind _ _ layout column.2.2.1 selected
+
 theorem base_cells_typed {limits : Limits} {input : KBytes} {trace : Trace}
     (wire : TraceWire limits input trace) {id : Int} {values : TypedColumn}
     (member : (id, values) ∈ trace.bases) {cell : Option Value} (selected : cell ∈ values.cells) :
     CellHasType values.kind cell := by
   obtain ⟨_, _, _, _, _, _, _, _, original⟩ := base_uses_schema wire member
-  obtain ⟨_, _, _, _, _, _, _, layout, column⟩ := original
-  exact cells_typed values.kind _ _ layout column.2.2.1 selected
+  exact base_column_typed original selected
 
-private theorem expanded_cell_typed {kind : Arrow.FieldType} {cells : Column}
+theorem expanded_cell_typed {kind : Arrow.FieldType} {cells : Column}
     (typed : ∀ cell ∈ cells, CellHasType kind cell) {indices : Mixed.Signed.Indices}
     {values : Column} (expanded : Mixed.Signed.referenceExpand cells indices = some values)
     {cell : Option Value} (member : cell ∈ values) : CellHasType kind cell := by

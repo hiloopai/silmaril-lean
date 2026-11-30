@@ -916,6 +916,12 @@ public structure IntegerMixedFileFooter where
   records : List FileBlock
   deriving DecidableEq, Repr
 
+public structure MixedValueFileFooter where
+  fields : List MixedValueField
+  dictionaries : List FileBlock
+  records : List FileBlock
+  deriving DecidableEq, Repr
+
 /-- Decode the original RecordBatch table in either message kind, with the
 same no-compression and descriptor checks as the flat reader. -/
 public def readBatchMessage (limits : Limits) (bytes : KBytes) : Except Error BatchMessage := do
@@ -1539,6 +1545,14 @@ public def Dictionary.readIntegerMixedFileFooter (limits : Limits) (bytes : KByt
   let (fields, dictionaries, records) ← dictionaryFileFooterWith limits 0 bytes
     (fun schemaTable => Dictionary.mixedSchemaWith limits bytes schemaTable
       (Dictionary.integerMixedField bytes) Dictionary.IntegerMixedField.dictionary?)
+  return ⟨fields, dictionaries, records⟩
+
+/-- Decode the flat mixed-value schema and original block vectors in footer order. -/
+public def Dictionary.readMixedValueFileFooter (limits : Limits) (bytes : KBytes) :
+    Except Error Dictionary.MixedValueFileFooter := do
+  let (fields, dictionaries, records) ← dictionaryFileFooterWith limits 0 bytes
+    (fun schemaTable => Dictionary.mixedSchemaWith limits bytes schemaTable
+      (Dictionary.mixedValueField bytes) Dictionary.MixedValueField.dictionary? false)
   return ⟨fields, dictionaries, records⟩
 
 /-- Read the dictionary vector in footer order, bounding the number of deltas

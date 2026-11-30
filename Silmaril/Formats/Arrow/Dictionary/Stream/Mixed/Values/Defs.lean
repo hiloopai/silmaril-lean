@@ -47,6 +47,9 @@ def physical : MixedValueField → SignedMixedField
 
 def arity (field : MixedValueField) : Nat := Signed.arity (physical field)
 
+def bufferIndex (fields : List MixedValueField) (position : Nat) : Nat :=
+  Signed.bufferIndex (fields.map physical) position
+
 def rowWork (fields : List MixedValueField) : Nat := Signed.rowWork (fields.map physical)
 
 def dictionaryFields (fields : List MixedValueField) : List Field :=
@@ -61,11 +64,15 @@ def baseField (kind : Arrow.FieldType) : Arrow.Field := ⟨"", true, kind⟩
 
 namespace Internal
 
+def readBase (limits : Stream.Limits) (input : KBytes) (offset : Nat)
+    (message : BatchMessage) (kind : Arrow.FieldType) : Except Stream.Error TypedColumn :=
+  (Stream.Internal.readColumn limits input offset message (baseField kind)).map (TypedColumn.mk kind)
+
 def nextBase (limits : Stream.Limits) (input : KBytes) (fields : List MixedValueField)
     (seen : Bases) (missing entries : Nat) (cursor : Cursor) : Except Many.Error (BaseStep TypedColumn) :=
   nextBaseWith limits input (baseDeclarations fields) (·.1.id) seen missing cursor fun (_, kind) size message id delta =>
-    readBaseBodyWith limits cursor entries size message id delta fun offset =>
-      (Stream.Internal.readColumn limits input offset message (baseField kind)).map (TypedColumn.mk kind)
+    readBaseBodyWith limits cursor entries size message id delta (fun offset =>
+      readBase limits input offset message kind)
 
 inductive Binding (bases : Bases) where
   | plain (field : Arrow.Field)

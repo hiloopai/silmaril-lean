@@ -56,6 +56,33 @@ theorem TraceWire.dictionary_cells_typed {limits : Limits} {input : KBytes} {tra
     CellHasType kind cell :=
   Proofs.Formats.Arrow.Dictionary.Stream.Mixed.Values.dictionary_cells_typed wire column member
 
+theorem Internal.read_base_wire {limits : Stream.Limits} {input : KBytes} {start : Nat}
+    {message : BatchMessage} {kind : Arrow.FieldType} {values : TypedColumn}
+    (wf : input.wf = true) (success : Internal.readBase limits input start message kind = .ok values) :
+    values.kind = kind ∧ Stream.ColumnWire input start message (baseField kind) values.cells :=
+  Proofs.Formats.Arrow.Dictionary.Stream.Mixed.Values.read_base_wire wf success
+
+theorem base_column_typed {input : KBytes} {start : Nat} {message : BatchMessage}
+    {kind : Arrow.FieldType} {cells : Column}
+    (original : Stream.ColumnWire input start message (baseField kind) cells)
+    {cell : Option Value} (selected : cell ∈ cells) : CellHasType kind cell :=
+  Proofs.Formats.Arrow.Dictionary.Stream.Mixed.Values.base_column_typed original selected
+
+theorem expanded_cell_typed {kind : Arrow.FieldType} {cells : Column}
+    (typed : ∀ cell ∈ cells, CellHasType kind cell) {indices : Signed.Indices}
+    {values : Column} (expanded : Signed.referenceExpand cells indices = some values)
+    {cell : Option Value} (member : cell ∈ values) : CellHasType kind cell :=
+  Proofs.Formats.Arrow.Dictionary.Stream.Mixed.Values.expanded_cell_typed typed expanded member
+
+theorem Internal.decode_record_slice {limits : Stream.Limits} {input : KBytes} {start : Nat}
+    {bases : Bases} {bindings : List (Internal.Binding bases)} {message : BatchMessage} {batch : Batch}
+    (success : Internal.decodeRecord limits input start bindings message = .ok batch) :
+    ∃ body, readBody limits.ipc input start message.bodyLength = .ok body ∧
+      message.metadata.Fits ((bindings.map Internal.Binding.field).map (Signed.layoutField ∘ physical)) body.len ∧
+      ColumnsWire bases body (bindings.map Internal.Binding.field) message.metadata.nodes message.metadata.buffers batch := by
+  simpa only [List.map_map, Function.comp_def] using
+    Proofs.Formats.Arrow.Dictionary.Stream.Mixed.Values.decode_slice success
+
 /-- For a column or index refusal, the body was checked and all preceding
 fields of that record decoded from their own buffer spans. -/
 theorem Internal.decode_first_field_failure {limits : Stream.Limits} {input : KBytes} {start : Nat}

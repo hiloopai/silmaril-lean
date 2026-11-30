@@ -270,11 +270,19 @@ structure Frames (limits : Limits) (input : KBytes) (width : Nat) (dictionaries 
   recordOrder : recordBlocks.map (·.descriptor) = records
   rowBudget : (recordBlocks.map (·.block.message.metadata.rowCount)).sum ≤ limits.file.totalRows
 
+structure FrameHeaders (limits : Limits) (input : KBytes) (width : Nat)
+    (dictionaries records : List FileBlock) where
+  baseBlocks : List (BaseBlock (narrow limits width) input)
+  baseOrder : baseBlocks.map (·.descriptor) = dictionaries
+  recordBlocks : List (RecordBlock (narrow limits width) input)
+  recordOrder : recordBlocks.map (·.descriptor) = records
+  rowBudget : (recordBlocks.map (·.block.message.metadata.rowCount)).sum ≤ limits.file.totalRows
+
 /-- Validate both footer vectors and debit all structural, dictionary and
 record budgets before loading any base bodies. -/
-def checkFramesWith (limits : Limits) (input : KBytes) (width perRow : Nat) (fields : List Field)
+def checkFrameHeaders (limits : Limits) (input : KBytes) (width perRow : Nat) (fields : List Field)
     (work : Nat) (dictionaries records : List FileBlock) :
-    Except OpenError (Frames limits input width dictionaries records) := do
+    Except OpenError (FrameHeaders limits input width dictionaries records) := do
   let narrowLimits := narrow limits width
   let pass ← checkBases narrowLimits input fields 0 fields
     ⟨limits.dictionaryBytes, limits.file.entries, work⟩ dictionaries
@@ -283,9 +291,15 @@ def checkFramesWith (limits : Limits) (input : KBytes) (width perRow : Nat) (fie
   if bindingsWork > budget.work then throw .workLimit
   let checked ← checkRecordsWith narrowLimits input perRow 0 limits.file.totalRows
     (budget.work - bindingsWork) records
-  let bases ← loadBases 0 pass.val.blocks
-  return ⟨pass.val.blocks, pass.property, bases.val, bases.property, checked.val, checked.property.1,
-    checked.property.2⟩
+  return ⟨pass.val.blocks, pass.property, checked.val, checked.property.1, checked.property.2⟩
+
+def checkFramesWith (limits : Limits) (input : KBytes) (width perRow : Nat) (fields : List Field)
+    (work : Nat) (dictionaries records : List FileBlock) :
+    Except OpenError (Frames limits input width dictionaries records) := do
+  let headers ← checkFrameHeaders limits input width perRow fields work dictionaries records
+  let bases ← loadBases 0 headers.baseBlocks
+  return ⟨headers.baseBlocks, headers.baseOrder, bases.val, bases.property, headers.recordBlocks,
+    headers.recordOrder, headers.rowBudget⟩
 
 def checkFrames (limits : Limits) (input : KBytes) (width : Nat) (fields : List Field)
     (work : Nat) (dictionaries records : List FileBlock) :
