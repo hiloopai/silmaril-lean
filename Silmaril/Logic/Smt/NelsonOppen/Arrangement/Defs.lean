@@ -1,5 +1,9 @@
 module
 
+public import Mathlib.Data.Fintype.Pi
+public import Mathlib.Data.Fintype.Prod
+public import Silmaril.Logic.Institution.Examples.FirstOrder
+
 @[expose] public section
 
 /-!
@@ -42,6 +46,10 @@ def Matrix.Valid (m : Matrix Γ) : Prop :=
     m.equal j l = true →
     m ⟨(i, l.val), l.property.symm⟩ = true)
 
+/-- Validity is decidable by testing the finite domain of each quantified condition. -/
+instance [DecidableEq S] (m : Matrix Γ) : Decidable m.Valid :=
+  inferInstanceAs (Decidable (_ ∧ _ ∧ _))
+
 end Arrangement
 
 /-- A complete, consistent choice of equality or disequality on each sort fiber. -/
@@ -56,6 +64,17 @@ namespace Arrangement
 
 variable {Γ : Fin k → S} {A : S → Type v}
 
+/-- Enumerate all Boolean matrices and keep those satisfying the equivalence laws.
+This is exhaustive search over one bit per ordered same-sort pair. The sort type itself need
+only have decidable equality. -/
+def enumerate (Γ : Fin k → S) [DecidableEq S] : Finset (Arrangement Γ) :=
+  (Subtype.fintype (Matrix.Valid (Γ := Γ))).elems
+
+/-- The candidate matrix obtained by comparing the values of each sorted pair. -/
+def Matrix.ofAssignment (ρ : ∀ i, A (Γ i)) [∀ s, DecidableEq (A s)] : Matrix Γ :=
+  fun p => decide
+    (fiberValue ρ ⟨p.val.1, p.property⟩ = fiberValue ρ ⟨p.val.2, rfl⟩)
+
 /-- The equality bit of an arrangement on a sort fiber. -/
 def equal (a : Arrangement Γ) {s : S} (i j : Fiber Γ s) : Bool :=
   Matrix.equal a.val i j
@@ -68,6 +87,30 @@ def Realizes (a : Arrangement Γ) (ρ : ∀ i, A (Γ i)) : Prop :=
 def SamePattern {B : S → Type w} (ρ : ∀ i, A (Γ i)) (σ : ∀ i, B (Γ i)) : Prop :=
   ∀ (s : S) (i j : Fiber Γ s), fiberValue ρ i = fiberValue ρ j ↔
     fiberValue σ i = fiberValue σ j
+
+open Silmaril.Logic.Institution.Examples
+
+variable {Sg : FOL.Signature} {Δ : Fin k → Sg.S}
+
+/-- The FOL term for a variable in a sort fiber. -/
+def fiberTerm {s : Sg.S} (i : Fiber Δ s) : EQ.Term Sg.toSignature Δ s :=
+  i.property ▸ .var i.val
+
+/-- The positive or negative FOL equality literal picked by the arrangement. -/
+def literal (a : Arrangement Δ) {s : Sg.S} (i j : Fiber Δ s) : FOL.Formula Sg Δ :=
+  let eq := FOL.Formula.eq (fiberTerm i) (fiberTerm j)
+  if a.equal i j then eq else .not eq
+
+/-- The same-sort pairs in context index order. -/
+def pairs (Γ : Fin k → S) [DecidableEq S] : List (Pair Γ) :=
+  (List.finRange k).flatMap fun i =>
+    (List.finRange k).filterMap fun j =>
+      if h : Γ i = Γ j then some ⟨(i, j), h⟩ else none
+
+/-- The conjunction of all arrangement literals, with `true` as the empty conjunction. -/
+def formula (a : Arrangement Δ) [DecidableEq Sg.S] : FOL.Formula Sg Δ :=
+  (pairs Δ).foldr
+    (fun p tail => .and (a.literal ⟨p.val.1, p.property⟩ ⟨p.val.2, rfl⟩) tail) .tt
 
 end Arrangement
 
