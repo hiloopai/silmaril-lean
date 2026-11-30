@@ -20,7 +20,7 @@ inductive AdmissionError where
 it checks the arity of the registered function. -/
 @[expose] def admit (limits : Limits) (function : Function) (argc : Nat) :
     Except AdmissionError Unit :=
-  if argc > limits.functionArgs then .error (.tooManyArguments function argc)
+  if argc > min 1000 limits.functionArgs then .error (.tooManyArguments function argc)
   else if !function.acceptsArity argc then .error (.wrongArity function argc)
   else .ok ()
 

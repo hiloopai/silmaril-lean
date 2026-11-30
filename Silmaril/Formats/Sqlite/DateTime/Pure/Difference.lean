@@ -18,6 +18,15 @@ structure Difference where
   remainingMillis : IJD
   deriving DecidableEq, Repr
 
+/-- The signed displacement after the calendar part has been applied. -/
+@[expose] def Difference.signedResidual (d : Difference) : IJD :=
+  if d.negative then -d.remainingMillis else d.remainingMillis
+
+/-- Record the remaining grid displacement from the chosen calendar anchor. -/
+@[expose] def Difference.fromAnchor (negative : Bool) (years months : Int)
+    (target anchor : IJD) : Difference :=
+  ⟨negative, years, months, if negative then anchor - target else target - anchor⟩
+
 private def retarget (state : DateState) (date : CivilDate) : DateState :=
   ({ state with iJD := none, ymd := some date } : DateState).computeJD
 
@@ -34,10 +43,10 @@ private def alignedMonths (target source : CivilDate) (direction : Int) : Int ×
 private def align (negative : Bool) (target : IJD) (start : Alignment) : Option Alignment := do
   let direction : Int := if negative then -1 else 1
   let mut next := start
-  -- The first comparison uses the same year and month as the target. A
-  -- 31st can spill three days, and the time-of-day contributes less than
-  -- one day. The adjacent month bounds any such overshoot.
-  for _ in [:2] do
+  -- Start in the target's month. A forward alignment can overshoot even
+  -- after one retreat (for example, February 31 against March 1).
+  -- A spill is at most three days, so a second retreat crosses the target.
+  for _ in [:3] do
     let jd ← next.base.iJD
     if (if negative then jd ≥ target else jd ≤ target) then return next
     let date ← next.base.ymd
@@ -64,7 +73,7 @@ def difference (target source : DateState) : Option Difference := do
     else retarget source { sourceDate with year := targetDate.year, month := targetDate.month }
   let alignment ← align negative a ⟨years, months, base⟩
   let base ← alignment.base.iJD
-  return ⟨negative, alignment.years, alignment.months, direction * (a - base)⟩
+  return .fromAnchor negative alignment.years alignment.months a base
 
 /-- The source renders the residual by treating it as an offset from the
 fixed Julian instant for 0000-01-01. -/

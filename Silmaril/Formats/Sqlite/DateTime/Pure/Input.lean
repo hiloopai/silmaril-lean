@@ -80,7 +80,7 @@ def parseInitial (arg : Option SqlValue) : Stage Initial := do
     let some bytes := materializeText arg | throw .null
     let input := Internal.cString bytes
     if let some state := Internal.parseFixed input then
-      if state.error == some .nonfiniteSeconds || state.hms.any (fun h => !h.seconds.isFinite) then
+      if state.error == some .nonfiniteSeconds then
         throw (.unsupported .nonfiniteFraction)
       return .state state
     let name := String.ofList (input.map Char.toLower)

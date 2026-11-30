@@ -16,18 +16,21 @@ structure Limits where
   length : Nat := 1000000000
   deriving DecidableEq, Repr
 
+/-- SQLite clamps the requested connection length limit to its compiled range. -/
+def Limits.effectiveLength (limits : Limits) : Nat := min 1000000000 (max 30 limits.length)
+
 def tooBig : EvalResult := .sqlError (.runtime 18 "string or blob too big")
 
 /-- Store UTF-8 output using the SQL length limit, in bytes. -/
 def textResult (limits : Limits) (bytes : ByteArray) : EvalResult :=
-  if bytes.size > limits.length then tooBig else .value (.text ⟨.utf8, bytes⟩)
+  if bytes.size > limits.effectiveLength then tooBig else .value (.text ⟨.utf8, bytes⟩)
 
 /-- SQLite printf width counts the sign. It is a minimum width. -/
-def padInt (width : Nat) (value : Int) (fill : Char := '0') : String :=
+def padInt (width : Nat) (value : Int) : String :=
   let digits := toString value.natAbs
   let sign := if value < 0 then "-" else ""
-  let padding := String.ofList (List.replicate (width - digits.length - sign.length) fill)
-  if fill == '0' then sign ++ padding ++ digits else padding ++ sign ++ digits
+  let padding := String.ofList (List.replicate (width - digits.length - sign.length) '0')
+  sign ++ padding ++ digits
 
 private def daysAfterJan01 (state : DateState) (jd : IJD) : Int :=
   let jan : DateState := { state with iJD := none, ymd := state.ymd.map (fun (date : CivilDate) => { date with month := 1, day := 1 }) }
@@ -65,20 +68,22 @@ private def substitutions (x : FormatState) (code : UInt8) : Option (List PrintP
   let seconds := x.clock.seconds.toInt64.toInt
   let lit := fun s => ({ text := s } : PrintPart)
   let num := fun width n => lit (padInt width n)
+  let spacePad := fun (n : Int) =>
+    if 0 ≤ n && n < 10 then [lit " ", num 0 n] else [num 0 n]
   let hhmm := fun () => [num 2 h, lit ":", num 2 x.clock.minute]
   let float := fun (text, reserve) => ({ text, reserve } : PrintPart)
   return ← match Char.ofNat code.toNat with
     | 'd' => some [num 2 x.date.day]
-    | 'e' => some [lit (padInt 2 x.date.day ' ')]
+    | 'e' => some (spacePad x.date.day)
     | 'f' => some [float (Number.fixed3WithReserve (min x.clock.seconds
         (Float.Model.ofScientific 59999 (-3))) 6)]
     | 'F' => some [num 4 x.date.year, lit "-", num 2 x.date.month, lit "-", num 2 x.date.day]
     | 'G' => some [num 4 ((iso ()).ymd.getD zeroDate).year]
     | 'g' => some [num 2 (((iso ()).ymd.getD zeroDate).year.tmod 100)]
     | 'H' => some [num 2 h]
-    | 'k' => some [lit (padInt 2 h ' ')]
+    | 'k' => some (spacePad h)
     | 'I' => some [num 2 h12]
-    | 'l' => some [lit (padInt 2 h12 ' ')]
+    | 'l' => some (spacePad h12)
     | 'j' => some [num 3 (ordinal () + 1)]
     | 'J' => some [float (Number.generalWithReserve (julianDay x.jd) false)]
     | 'm' => some [num 2 x.date.month]
@@ -100,7 +105,7 @@ private def substitutions (x : FormatState) (code : UInt8) : Option (List PrintP
       -- zero. The Jan01 copy can still compute the default 2000-01-01.
       let isoDay := match iso.iJD with
         | some jd => daysAfterJan01 iso jd
-        | none => ((-midnight 10957 + noonOffset).tdiv msPerDay)
+        | none => daysAfterJan01 {} 0
       some [num 2 (isoDay.tdiv 7 + 1)]
     | 'W' => some [num 2 ((ordinal () - monday + 7).tdiv 7)]
     | 'Y' => some [num 4 x.date.year]
@@ -146,15 +151,15 @@ def strftime (limits : Limits) (format : ByteArray) (state : DateState) : EvalRe
     if inDirective then
       let some parts := substitutions x byte | return .value .null
       for part in parts do
-        acc := append acc limits.length part.text.toUTF8 part.reserve
+        acc := append acc limits.effectiveLength part.text.toUTF8 part.reserve
       literalStart := i + 1
       inDirective := false
     else if byte == 37 then
       if literalStart < i then
-        acc := append acc limits.length ⟨format.extract literalStart i⟩
+        acc := append acc limits.effectiveLength ⟨format.extract literalStart i⟩
       inDirective := true
   if inDirective then return .value .null
-  if literalStart < endPos then acc := append acc limits.length ⟨format.extract literalStart endPos⟩
+  if literalStart < endPos then acc := append acc limits.effectiveLength ⟨format.extract literalStart endPos⟩
   return if acc.tooBig then tooBig else textResult limits acc.bytes
 
 /-- Output for the six variadic functions after date evaluation. The

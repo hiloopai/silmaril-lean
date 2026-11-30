@@ -39,7 +39,7 @@ private def powerOfTen (p : Int) : Nat × Nat :=
   else
     let scale := scalePowers[(p / 27 + 13).toNat]!
     let rem := (p % 27).toNat
-    let power := if rem == 0 then scale else scale * basePowers[rem]! >>> 64
+    let power := if rem == 0 then scale else (scale * basePowers[rem]!) >>> 64
     let power := if power < 2^95 then (power <<< 1) + 1 else power
     (power >>> 32, power % 2^32)
 
@@ -60,7 +60,7 @@ def fromDecimal (d : Nat) (p : Int) : Float.Model := Id.run do
   let product := x * (high + if low == 0 then 0 else 1)
   let hi := product >>> 64
   let mid1 := (product >>> 32) % 2^32
-  let mid2 := if low == 0 then 0 else x * (2^32 - 1 - low) >>> 64
+  let mid2 := if low == 0 then 0 else (x * (2^32 - 1 - low)) >>> 64
   let (hi, sticky) :=
     if hi % (2^shift) == 0 then
       (hi - (if mid1 < mid2 then 1 else 0), if (mid1 + 2^32 - mid2) % 2^32 > 1 then 1 else 0)
@@ -212,15 +212,12 @@ def fixed3WithReserve (r : Float.Model) (width : Nat) : String × Nat :=
   let padding := String.ofList (zeros (width - text.length - if negative then 1 else 0))
   ((if negative then "-" else "") ++ padding ++ text, (point - 1).toNat + 13 + width)
 
-/-- The fixed conversion text without a field width. -/
-def fixed3 (r : Float.Model) : String := (fixed3WithReserve r 0).1
-
 end Number
 
 def julianDay (jd : IJD) : Float.Model :=
   Float.Model.ofInt jd / Float.Model.ofInt msPerDay
 
-def unixSeconds (jd : IJD) : Int := jd.tdiv 1000 - unixEpoch.tdiv 1000
+@[expose] def unixSeconds (jd : IJD) : Int := jd.tdiv 1000 - unixEpoch.tdiv 1000
 
 def unixSecondsSubsec (jd : IJD) : Float.Model :=
   Float.Model.ofInt (jd - unixEpoch) / Float.Model.ofNat 1000

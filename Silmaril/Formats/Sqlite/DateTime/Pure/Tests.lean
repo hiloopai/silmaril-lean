@@ -1,0 +1,82 @@
+module
+
+import Silmaril.Formats.Sqlite.DateTime.Pure.Thms
+meta import Silmaril.Formats.Sqlite.DateTime.Pure.Defs
+
+namespace Silmaril.Formats.Sqlite.DateTime.Pure
+
+open Silmaril.SQLite.Relational (SqlValue)
+
+private def text (s : String) : SqlValue := .text (.utf8 s)
+
+-- The Effects handoff observes omitted input, NULL and clock requests separately.
+#guard parseInitial none = .ok (.current .omitted)
+#guard parseInitial (some .null) = .error .null
+#guard parseInitial (some (text "NoW")) = .ok (.current .now)
+#guard parseInitial (some (text "SuBsEcOnD")) = .ok (.current .subsec)
+#guard parseInitial (some (text "now ")) = .error .null
+#guard supplyCurrent .now none = .error .null
+#guard supplyCurrent .now (some 0) = .error .null
+#guard supplyCurrent .subsec (some unixEpoch) =
+  .ok { iJD := some unixEpoch, isUtc := true, useSubsec := true }
+
+private def utcState : DateState := { iJD := some unixEpoch, isUtc := true }
+private def localState : DateState :=
+  { iJD := some unixEpoch, isLocal := true, useSubsec := true, nFloor := 2 }
+
+#guard applyModifier 1 (text "UTC") utcState = .ok (.zone .utc utcState)
+#guard applyModifier 2 (text "localtime") localState = .ok (.zone .localtime localState)
+#guard eval {} .strftime [text "%Q", text "now"] = .unsupported .currentTime
+#guard eval {} .strftime [.null, text "now"] = .value .null
+#guard eval {} .timediff [.null, text "now"] = .value .null
+#guard eval {} .timediff [text "now", .null] = .unsupported .currentTime
+#guard eval {} .date [text "invalid", text "localtime"] = .value .null
+#guard eval {} .date [text "2000-01-01", text "invalid", text "localtime"] = .value .null
+#guard eval {} .date [text "2000-01-01", text "utc"] = .unsupported .modifiers
+#guard admit { functionArgs := 1 } .timediff 3 = .error (.tooManyArguments .timediff 3)
+#guard admit {} .timediff 3 = .error (.wrongArity .timediff 3)
+
+-- The two raw fields coexist on the overlapping Unix/JD input range.
+private def numeric : DateState := setRawDateNumber (Float.Model.ofNat 1)
+#guard numeric.rawSeconds = some (Float.Model.ofNat 1)
+#guard numeric.iJD = some msPerDay
+#guard applyModifier 1 (text "auto") numeric = .ok (.state { numeric with rawSeconds := none })
+#guard applyModifier 1 (text "julianday") numeric = .ok (.state { numeric with rawSeconds := none })
+#guard applyModifier 2 (text "julianday") numeric = .error .null
+#guard applyModifier 1 (text "unixepoch") numeric = .ok (.state { iJD := some (unixEpoch + 1000) })
+
+-- A NaN seconds field reaches an undefined float-to-integer cast in C.
+private def extremeFraction : String := "00:00:00." ++ String.ofList (List.replicate 310 '9')
+#guard eval {} .time [text extremeFraction] = .unsupported .nonfiniteFraction
+#guard eval {} .time [text extremeFraction, text "start of day"] = .value (text "00:00:00")
+#guard eval {} .time [text extremeFraction, .null] = .value .null
+#guard eval {} .time [text extremeFraction, text "0 ms"] = .value .null
+#guard eval {} .time [text extremeFraction, text "0 invalid"] = .unsupported .nonfiniteFraction
+#guard eval {} .time [text "00:00", text ("+" ++ extremeFraction)] = .unsupported .nonfiniteFraction
+#guard eval {} .time [text ("24:00:00." ++ String.ofList (List.replicate 310 '9'))] = .value .null
+
+private def cancelLargeShifts (count : Nat) : EvalResult :=
+  eval {} .date ([text "2000-01-01"] ++
+    List.replicate count (text "400000000000000 seconds") ++
+    List.replicate count (text "-400000000000000 seconds"))
+
+#guard cancelLargeShifts 20 = .value (text "2000-01-01")
+#guard cancelLargeShifts 24 = .unsupported .modifiers
+
+private def replays (target source : SqlValue) : Bool :=
+  match eval {} .timediff [target, source] with
+  | .value (.text offset) =>
+    let expected := eval {} .julianday [target]
+    expected != .value .null && eval {} .julianday [source, .text offset] = expected
+  | _ => false
+
+-- Reapply SQLite's actual text through the modifier parser at millisecond precision.
+#guard replays (text "2024-03-01 00:00:00.001") (text "2023-01-31 23:59:59.999")
+#guard replays (text "2023-01-31 23:59:59.999") (text "2024-03-01 00:00:00.001")
+#guard replays (text "2024-02-29") (text "2023-03-31")
+#guard replays (text "2023-03-31") (text "2024-02-29")
+#guard replays (text "9999-12-31 23:59:59.999") (.integer 0)
+#guard replays (.integer 0) (text "9999-12-31 23:59:59.999")
+#guard replays (.integer 0) (.integer 0)
+
+end Silmaril.Formats.Sqlite.DateTime.Pure

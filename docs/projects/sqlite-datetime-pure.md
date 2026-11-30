@@ -41,7 +41,7 @@ values separately, target first, before calling `outputDifference`.
 Consumers that compare prepare diagnostics can use `admit` directly.
 
 The profile models the direct-amalgamation Linux x86-64 build in the baseline, with
-the default length and function-argument limits and 17-digit alternate-form REAL
+SQLite's length and function-argument limit clamps and 17-digit alternate-form REAL
 stringification. The SQL carrier holds logical storage values after binding. Pointer
 objects can project through `Value.toSql`, and NaN maps to NULL through
 `SqlValue.ofRealBits`. UTF-16 translation assumes `SQLITE_REPLACE_INVALID_UTF` is
@@ -54,5 +54,47 @@ SQLite's size-tracking allocator in the direct-amalgamation build. Other allocat
 profiles and allocation failure are outside this model. Host time, VDBE context,
 local-time oracle replies, and binding transformations such as a UTF-16 BOM are
 adapter responsibilities. The pure evaluator reports clock and zone delegation as
-unsupported when reached. Source float-to-int casts of NaN during civil fraction
-computation are also outside the modeled domain.
+unsupported when reached.
+
+## Checks and scope
+
+```sh
+lake build --wfail +Silmaril.Formats.Sqlite.DateTime.Pure.Tests +Silmaril.Formats.Sqlite.DateTime.Tests
+LC_ALL=C TZ=UTC0 python3 -I tests/formats/sqlite-datetime/pure/check.py
+bash tests/formats/sqlite-datetime/run.sh
+```
+
+The differential runner checks the manifest hashes and runtime source ID. It binds
+storage values through the C API and compares result classes, UTF-8 bytes, REAL bits,
+prepare outcome and step error code. The additional C entry point observes
+`sqlite3AtoF` before conversion to Julian milliseconds. The checks use the baseline's
+direct build flags and default connection floating-point digit setting.
+
+| Release behavior | Lean implementation | Checks |
+| --- | --- | --- |
+| Initial civil, numeric, NULL and byte inputs | [Input](../../Silmaril/Formats/Sqlite/DateTime/Pure/Input.lean), [Number](../../Silmaril/Formats/Sqlite/DateTime/Pure/Number.lean) | Bound int64 endpoints and binary64 cut neighbors, decimal exponent sweep, malformed text, UTF-16LE/BE, invalid UTF, NUL and BLOBs. Independent decimal and REAL-to-text comparisons exercise both conversion directions. |
+| Ordered deterministic modifiers and raw state | [Modifier](../../Silmaril/Formats/Sqlite/DateTime/Pure/Modifier.lean) | All six units, calendar and clock offsets, named boundaries, weekday signs, raw numeric modes and placement, cache and floor chains, large in-range int64 shifts that cancel. |
+| Outputs, directives and limits | [Format](../../Silmaril/Formats/Sqlite/DateTime/Pure/Format.lean) | All 27 directives including percent, unknown and dangling directives, format coercion, ISO year edges, scratch reservation, UTF-8 output lengths and the 30-byte minimum connection limit. |
+| Directional difference | [Difference](../../Silmaril/Formats/Sqlite/DateTime/Pure/Difference.lean) | Full span in both directions, millisecond replay, leap and day spill, and a two-retreat case where February 31 still falls after the March target. |
+| Pure admission and Effects requests | [Defs](../../Silmaril/Formats/Sqlite/DateTime/Pure/Defs.lean), [Tests](../../Silmaril/Formats/Sqlite/DateTime/Pure/Tests.lean) | Both prepare failures, NULL format short-circuit, ordered `timediff` input reads and provenance-preserving delegation. |
+
+The [checked laws](../../Silmaril/Formats/Sqlite/DateTime/Pure/Thms.lean) establish
+the final iJD bounds, linear month coordinates with preserved day, composition of
+integer iJD shifts and their raw/floor flags, Unix epoch flooring, and exact replay
+of the signed residual from a chosen calendar anchor. Calendar-anchor selection and
+reapplication of rendered `timediff` text are checked by the regression suite.
+The Lean statements concern the model. The C link consists of pinned source
+correspondence and differential observations.
+
+Calls reaching a NaN-to-integer cast in civil computation return
+`.unsupported .nonfiniteFraction`. A start/end boundary can replace the cached
+fraction before any cast. A modifier that pushes an intermediate iJD outside signed
+int64 returns `.unsupported .modifiers`, even if a later modifier would bring the
+unbounded sum back into range. The underlying C signed addition is undefined there.
+
+The Effects contract accepts signed int64 statement replies and assumes an
+in-range iJD for the shared output stage. Omitted values take the early C branch,
+so out-of-range positive synthetic clock readings belong to the Effects profile.
+Connection-specific REAL text settings, alternative allocators, OOM, SQL parsing
+and the engine's argument binding and materialization failures also remain adapter
+boundaries.

@@ -53,6 +53,7 @@ private def autoAdjust (state : DateState) : DateState :=
     else state
 
 private def bound (state : DateState) (ending : Bool) (unit : String) : Stage DateState := do
+  if unit != "day" && unit != "month" && unit != "year" then throw .null
   if state.iJD.isNone && state.ymd.isNone && state.hms.isNone then throw .null
   let state := state.computeYMD
   let some date := state.ymd | return state
@@ -77,8 +78,7 @@ private def weekday (state : DateState) (input : List Char) : Stage DateState :=
   let some r := Number.parseDecimal input | throw .null
   if !(Float.Model.ofInt (-6) ≤ r && r ≤ Float.Model.ofNat 6) then throw .null
   let n := r.toInt64.toInt
-  if r != Float.Model.ofInt n && r != Float.Model.ofNat 0 &&
-      r != Float.Model.ofBits 0x8000000000000000 then throw .null
+  if !(r == Float.Model.ofInt n) then throw .null
   let fields := state.computeYMD_HMS
   let state := ({ fields with iJD := none, tzMinutes := 0 } : DateState).computeJD
   let some jd := state.iJD | return state
@@ -104,11 +104,13 @@ private def unitScale : String → Option UnitScale
 
 private def addUnits (state : DateState) (r : Float.Model) (input : List Char) : Stage DateState := do
   let name := (input.dropWhile Internal.isSpace).map Char.toLower
+  if name.length < 3 || name.length > 10 then throw .null
+  let state := { state.computeJD with nFloor := 0 }
+  if state.error == some .nonfiniteSeconds then throw (.unsupported .nonfiniteFraction)
   let name := if name.getLast? == some 's' then name.dropLast else name
   let some unit := unitScale (String.ofList name) | throw .null
   let limit := Float.Model.ofNat unit.limit
   if !(-limit < r && r < limit) then throw .null
-  let state := { state.computeJD with nFloor := 0 }
   let (state, fraction) :=
     if unit.calendar == 0 then (state, r) else
       let fields := state.computeYMD_HMS
@@ -145,6 +147,7 @@ private def addCalendar (state : DateState) (direction : Int) (width : Nat)
     | some date =>
       (setShiftedDate state (shiftCivilMonth date (direction * year) (direction * month))).computeJD
     | none => state
+  if state.error == some .nonfiniteSeconds then throw (.unsupported .nonfiniteFraction)
   -- The date-only branch leaves the timezone slot alone. In admitted computed
   -- states, computeJD has already cleared it if it was nonzero.
   let state := { state with
@@ -212,6 +215,12 @@ def applyModifier (index : Nat) (value : SqlValue) (state : DateState) : Stage M
   let name := String.ofList (input.map Char.toLower)
   if name == "localtime" then return .zone .localtime state
   if name == "utc" then return .zone .utc state
-  return .state (← deterministic index state input name)
+  let state ← deterministic index state input name
+  if state.error == some .nonfiniteSeconds then throw (.unsupported .nonfiniteFraction)
+  -- Repeated fixed-unit shifts can exceed the C i64 even when each step's
+  -- float-to-integer conversion is in range.
+  if state.iJD.any (fun jd => jd < -9223372036854775808 || jd > 9223372036854775807) then
+    throw (.unsupported .modifiers)
+  return .state state
 
 end Silmaril.Formats.Sqlite.DateTime.Pure
