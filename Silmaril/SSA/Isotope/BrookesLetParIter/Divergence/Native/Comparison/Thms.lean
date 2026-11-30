@@ -166,12 +166,19 @@ theorem lowerNative_bsubst {t : Tm ν Instr n} (d : HasType Instr Γ β t A)
 
 /-- Opening the newest binder with a computation that silently returns
 `result` compares to supplying that value in the bound environment. -/
-theorem lowerNative_instantiate {B : SCType} {a : Tm ν Instr n} {b : Tm ν Instr (n + 1)}
+theorem lowerNative_instantiate_silentReturn {B : SCType} {a : Tm ν Instr n} {b : Tm ν Instr (n + 1)}
     (ha : HasType Instr Γ β a A) (hb : HasType Instr Γ (.snoc β A) b B)
     (γ : CtxDen Γ) (ρ : BoundDen β) {len : Nat} {result : value A}
     (returned : (lowerNative ha γ ρ).machine.SilentReturn (lowerNative ha γ ρ).entry len result) :
     (lowerNative (hb.instantiate ha) γ ρ).MutuallySimulates (lowerNative hb γ (ρ, result)) :=
   Proofs.SSA.Isotope.BrookesLetParIter.Divergence.Native.lowerNative_instantiate ha hb γ ρ returned
+
+theorem lowerNative_instantiate {B : SCType} {a : Tm ν Instr n} {b : Tm ν Instr (n + 1)}
+    (ha : HasType Instr Γ β a A) (hb : HasType Instr Γ (.snoc β A) b B)
+    (γ : CtxDen Γ) (ρ : BoundDen β) {len : Nat} {result : value A}
+    (returned : (lowerNative ha γ ρ).machine.SilentReturn (lowerNative ha γ ρ).entry len result) :
+    (lowerNative (hb.instantiate ha) γ ρ).MutuallySimulates (lowerNative hb γ (ρ, result)) :=
+  lowerNative_instantiate_silentReturn ha hb γ ρ returned
 
 /-- A pure state image can open a weakened native body at its original
 typed entry with the mapped value. -/
@@ -183,7 +190,7 @@ theorem lowerNative_underBinder_instantiate {A' B : SCType} {h b : Tm ν Instr (
     (lowerNative ((hb.underBinder (X := A)).instantiate hh) γ (ρ, a)).MutuallySimulates
       (lowerNative hb γ (ρ, mapped)) :=
   (lowerNative_underBinder (X := A) hb γ ρ a mapped) ▸
-    lowerNative_instantiate hh (hb.underBinder (X := A)) γ (ρ, a) returned
+    lowerNative_instantiate_silentReturn hh (hb.underBinder (X := A)) γ (ρ, a) returned
 
 theorem equivalent_letBeta {B : SCType} {a : Tm ν Instr n} {b : Tm ν Instr (n + 1)}
     (hp : Pure (⊥ : Bool) a) (ha : HasType Instr Γ β a A)
