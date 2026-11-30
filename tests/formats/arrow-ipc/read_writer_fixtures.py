@@ -404,6 +404,58 @@ def check_mixed_dictionary_stream(directory):
     print(f"{name}: base IDs [2, 7], {len(expected)} batches, {len(source)} stream bytes, SHA-256 {digest}")
 
 
+def check_mixed_utf8_dictionary_stream(directory):
+    name = "mixed-utf8-int32-dictionary-writer"
+    source = (directory / f"{name}.arrows").read_bytes()
+    digest = hashlib.sha256(source).hexdigest()
+    assert digest == "acaabcdfed557a56425eb2ab1e6a7df05aaf7fd7f2894d2e19e53839bebc3af9", (name, digest)
+    schema = pa.schema([
+        pa.field("label", pa.string()), dictionary_field("fruit", True, True),
+        pa.field("count", pa.int32()), pa.field("note", pa.string(), nullable=False),
+        dictionary_field("port", False, False), pa.field("required", pa.int32(), nullable=False),
+    ])
+    supplied = [
+        [["", None, "α", "🍐"], [2, None, 1, 0], [-1, None, 17, -2147483648],
+         ["雪", "", "東京", "é"], [1, 0, 1, 0], [0, -8, 12, 2147483647]],
+        [[], [], [], [], [], []],
+        [[None, "été"], [0, 2], [7, -10], ["", "β"], [1, 0], [9, 0]],
+    ]
+    dictionaries = {1: ["été", None, "🍐"], 4: ["雪", "Paris"]}
+    assert source[:4] == b"\xff" * 4 and source[-8:] == b"\xff" * 4 + b"\0" * 4
+    messages = list(pa.ipc.MessageReader.open_stream(source))
+    assert [message.type for message in messages] == [
+        "schema", "dictionary", "dictionary", "record batch", "record batch", "record batch",
+    ]
+    assert all(message.metadata_version == pa.ipc.MetadataVersion.V5 for message in messages)
+    assert sum(8 + message.metadata.size + message.body.size for message in messages) + 8 == len(source)
+    metadata = messages[0].metadata.to_pybytes()
+    assert schema_dictionary_ids(metadata) == [None, 17, None, None, 2, None]
+    assert schema_features(metadata) == []
+    bases = [message.metadata.to_pybytes() for message in messages[1:3]]
+    assert [dictionary_id(data, message_payload(data)) for data in bases] == [2, 17]
+    assert [dictionary_flag(data) for data in bases] == [0, 0]
+    for message in messages[3:]:
+        metadata = message.metadata.to_pybytes()
+        record = message_payload(metadata)
+        nodes = reference(metadata, table_slot(metadata, record, 1))
+        buffers = reference(metadata, table_slot(metadata, record, 2))
+        assert struct.unpack_from("<I", metadata, nodes) == (6,)
+        assert struct.unpack_from("<I", metadata, buffers) == (14,)
+        assert table_slot(metadata, record, 3) is None
+    with pa.ipc.open_stream(source) as reader:
+        assert reader.schema == schema
+        for batch, expected_columns in zip(reader, supplied, strict=True):
+            batch.validate(full=True)
+            for position, (column, cells) in enumerate(zip(batch.columns, expected_columns, strict=True)):
+                if position in dictionaries:
+                    base = dictionaries[position]
+                    assert column.dictionary.to_pylist() == base
+                    assert column.indices.to_pylist() == cells
+                    cells = [None if index is None else base[index] for index in cells]
+                assert column.to_pylist() == cells
+    print(f"{name}: base IDs [2, 17], {len(supplied)} batches, {len(source)} stream bytes, SHA-256 {digest}")
+
+
 def check_dictionary_list_file_wire(source, ids, expected_headers, count):
     footer = file_footer_start(source)
     messages = list(pa.ipc.MessageReader.open_stream(source[8:footer]))
@@ -669,6 +721,7 @@ def main():
             check_many_dictionary_delta_stream(args.directory)
             check_many_dictionary_replacement_stream(args.directory)
             check_mixed_dictionary_stream(args.directory)
+            check_mixed_utf8_dictionary_stream(args.directory)
             source, messages = check_dictionary_stream(
                 args.directory, "dictionary-stream-replacement", *DICTIONARY_REPLACEMENT_STREAM,
                 flags=(0, 0, 1, 0), features=(1,),

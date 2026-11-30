@@ -75,18 +75,29 @@ open MetadataWriter.Wire (fieldBytes messagePrefix)
 open Many.Writer.Internal (baseFrames checkBaseBodies checkPhysicalRecord checkSchema orderBases physicalInput
   recordLimits schemaPayloadSizeWith schemaPayloadWith)
 
-def fragment : MixedField → Nat × KBytes
-  | .int32 name nullable => (12, fieldBytes ⟨name, nullable, .int32⟩)
+def flatFragment : MixedFlatField → Nat × KBytes
+  | .plain field => (12, fieldBytes field)
   | .dictionary field => (16, fieldFragment field)
 
-def fragmentSize : MixedField → Nat
-  | .int32 name _ =>
-    let size := 53 + name.utf8ByteSize
+def flatFragmentSize : MixedFlatField → Nat
+  | .plain field =>
+    let size := 53 + field.name.utf8ByteSize
     size + Arrow.Writer.padding size
   | .dictionary field => fieldSize field
 
+def asFlatField : MixedField → MixedFlatField
+  | .int32 name nullable => .plain ⟨name, nullable, .int32⟩
+  | .dictionary field => .dictionary field
+
+def fragment (field : MixedField) : Nat × KBytes := flatFragment (asFlatField field)
+
+def fragmentSize (field : MixedField) : Nat := flatFragmentSize (asFlatField field)
+
+def flatSchemaFrame (fields : List MixedFlatField) : KBytes :=
+  frame (messagePrefix 1 56 0 ++ schemaPayloadWith (fields.map flatFragment)) KBytes.empty
+
 def schemaFrame (fields : List MixedField) : KBytes :=
-  frame (messagePrefix 1 56 0 ++ schemaPayloadWith (fields.map fragment)) KBytes.empty
+  flatSchemaFrame (fields.map asFlatField)
 
 def checkShapeAndLimits (limits : Limits) (input : Input) : Except Error Unit := do
   if !(input.columns.drop limits.stream.ipc.fields).isEmpty then

@@ -101,9 +101,13 @@ def schemaPayloadSize (fields : List Field) : Nat :=
 def schemaSize (fields : List Field) : Nat :=
   48 + schemaPayloadSize fields
 
+def physicalBatchInput (fields : List Arrow.Field) (columns : List Arrow.Writer.ColumnValues) :
+    Arrow.Writer.BatchInput :=
+  ⟨(columns.head?.map Arrow.Writer.ColumnValues.length).getD 0,
+    fields.zipWith (fun field column => ⟨field.name, field.nullable, column⟩) columns⟩
+
 def physicalInput (fields : List Arrow.Field) (columns : List Indices) : Arrow.Writer.BatchInput :=
-  ⟨(columns.headD []).length,
-    fields.zipWith (fun field column => ⟨field.name, field.nullable, .int32 column⟩) columns⟩
+  physicalBatchInput fields (columns.map Arrow.Writer.ColumnValues.int32)
 
 def recordInput (fields : List Field) (indices : RecordIndices) : Arrow.Writer.BatchInput :=
   physicalInput (fields.map Stream.Internal.indexField) indices
@@ -169,25 +173,34 @@ def checkBasesWith (limits : Limits) (columns : List (Field × DictionaryValues)
 def checkBases (limits : Limits) (input : Input) : Except Error Budget :=
   (checkBasesWith limits input.columns recordFrameWork).map Prod.fst
 
-def checkPhysicalRecord {α : Type} (limits : Limits) (fields : List Arrow.Field)
-    (columns : List α) (slots : α → Indices)
+/-- Check the logical row limits and physical extents before packing any buffers.
+The schema determines the exact number of buffer descriptors. -/
+def checkPhysicalRecordWith {α : Type} (limits : Limits) (fields : List Arrow.Field)
+    (bufferCount : Nat) (columns : List α) (values : α → Arrow.Writer.ColumnValues)
     (budget : Budget) : Except Error Budget := do
   let width := fields.length
   if budget.records = 0 then throw (.encoding (.wire (.limit .batches)))
   if !(columns.drop width).isEmpty || columns.length ≠ width then
     throw (.encoding (.wire (.malformed .batchLayout)))
-  let indices := columns.map slots
-  if !((indices.headD []).drop budget.rows).isEmpty then
+  let exceedsRows (rows : Nat) : Arrow.Writer.ColumnValues → Bool
+    | .int32 values => !(values.drop rows).isEmpty
+    | .utf8 values => !(values.drop rows).isEmpty
+  let physical := columns.map values
+  if physical.head?.any (exceedsRows budget.rows) then
     throw (.encoding (.wire (.limit .totalRows)))
-  let batch := physicalInput fields indices
+  let batch := physicalBatchInput fields physical
   let work ← debit .workLimit budget.work (recordFrameWork width + width * batch.rowCount)
-  if indices.any (fun column => !(column.drop batch.rowCount).isEmpty) then
+  if physical.any (exceedsRows batch.rowCount) then
     throw (.encoding (.wire (.malformed .batchLayout)))
-  let metadataBytes := batchSize width (2 * width)
+  let metadataBytes := batchSize width bufferCount
   (checkMetadataSize limits.stream.ipc metadataBytes).mapError .encoding
   (Arrow.Writer.checkInput (recordLimits limits width) batch).mapError (.encoding ∘ .wire)
   let wire ← debit .wireLimit budget.wire (8 + metadataBytes + batch.bodySize)
   return { budget with wire, work, rows := budget.rows - batch.rowCount, records := budget.records - 1 }
+
+def checkPhysicalRecord {α : Type} (limits : Limits) (fields : List Arrow.Field)
+    (columns : List α) (slots : α → Indices) (budget : Budget) : Except Error Budget :=
+  checkPhysicalRecordWith limits fields (2 * fields.length) columns (.int32 ∘ slots) budget
 
 def checkRecord (limits : Limits) (fields : List Field) (indices : RecordIndices)
     (budget : Budget) : Except Error Budget :=

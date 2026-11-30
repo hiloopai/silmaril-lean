@@ -103,3 +103,28 @@ strings and nulls. SHA-256 is
 `611fb37258558eb1fcf4dc360f521ef34ca00007ede4516ac3a2c6449de8a081`.
 Native mutations of the final batch exercise offset, layout and ID-specific
 index refusals while checking that both earlier batches are preserved.
+
+## Checked mixed Utf8, Int32 and dictionary writer
+
+`Dictionary.Stream.Mixed.Utf8.Writer.emit` takes caller-ordered schema
+fields and record columns. Each dictionary field supplies its full base,
+and the caller chooses a permutation of the declared IDs as the base
+frame order. Record columns distinguish strings, signed Int32 values
+and dictionary indices.
+
+The writer checks column shape and nullability, Utf8 byte totals and
+signed offset representability, and index bounds against the field's
+base before serialization. It reserves the reader's shared wire,
+entry, row, batch and work budgets using the schema's two- and
+three-buffer arities. On success the public reader recovers the exact
+schema, ordered bases, the original physical values and null slots,
+and the typed batches through EOS.
+[Round-trip theorem](../../Silmaril/Formats/Arrow/Dictionary/Stream/Mixed/Utf8/Writer/Thms.lean)
+
+The native fixture `mixed-utf8-int32-dictionary-writer.arrows` interleaves
+two fields of each kind, writes bases 2 and 17 in that order, and has
+batches of four, zero and two rows. PyArrow 26.0.1 independently checks
+the field types, signed values, dictionaries, indices, strings and nulls.
+The 2,720-byte stream has SHA-256
+`acaabcdfed557a56425eb2ab1e6a7df05aaf7fd7f2894d2e19e53839bebc3af9`.
+The writer-fixture commands above also emit and read this stream.
