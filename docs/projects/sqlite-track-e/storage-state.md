@@ -45,8 +45,8 @@ installation with the existing `PageRead.Cache.install`.
 The OS snapshot and grants are abstract inputs. Native descriptor
 lifetimes, lock acquisition and contention, path normalization and
 mutation, cache eviction and writeback, and crash behavior are outside
-this profile. The later internal graph can connect these typed lookups to
-its lifetime and reachability premises.
+this profile. The [object graph bridge](object-read.md) connects these
+lookups to selected resident pointers.
 
 ## Source pins
 
