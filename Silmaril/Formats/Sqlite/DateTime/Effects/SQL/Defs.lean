@@ -82,17 +82,15 @@ private def evalDateArgs (context : Context) (name : String) (args : List SqlVal
     index := index + 1
   stage (Pure.finish args.length state)
 
-private def output (limits : Pure.Limits) (function : Function) (format : ByteArray)
-    (state : DateState) : EvalResult :=
+private def output (limits : Pure.Limits) (function : Function) (state : DateState) : EvalResult :=
   if state.iJD.any (fun jd => !validIJD jd) then
     -- An out-of-range positive sample can reach this point only through the
     -- omitted time-value path. C's YMD reset leaves zero civil fields.
     match function with
-    | .date | .datetime => Pure.output limits function format
+    | .date | .datetime => Pure.output limits function ByteArray.empty
         { ymd := some ⟨0, 0, 0⟩, hms := some ⟨0, 0, Float.Model.ofNat 0⟩ }
-    | .strftime => .unsupported .currentTime
-    | _ => Pure.output limits function format state
-  else Pure.output limits function format state
+    | _ => Pure.output limits function ByteArray.empty state
+  else Pure.output limits function ByteArray.empty state
 
 private def evalRegistered (context : Context) (function : Function) (name : String)
     (args : List SqlValue) : EvalM EvalResult := do
@@ -100,13 +98,13 @@ private def evalRegistered (context : Context) (function : Function) (name : Str
   | .strftime, [] => return .value .null
   | .strftime, format :: args =>
     let some format := Pure.materializeText format | return .value .null
-    return output context.limits .strftime format (← evalDateArgs context name args)
+    return Pure.strftime context.limits format (← evalDateArgs context name args)
   | .timediff, [target, source] =>
     let target ← evalDateArgs context name [target]
     let source ← evalDateArgs context name [source]
     return Pure.outputDifference context.limits target source
   | _, _ =>
-    return output context.limits function ByteArray.empty (← evalDateArgs context name args)
+    return output context.limits function (← evalDateArgs context name args)
 
 private def run (program : EvalM EvalResult) (cache : ClockCache) :
     Interaction (EvalResult × ClockCache) := do

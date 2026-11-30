@@ -109,6 +109,8 @@ static void query(sqlite3 *db, const char *sql, int code, size_t columns,
         }
     } else if (code == SQLITE_ERROR) {
         require(strcmp(sqlite3_errmsg(db), "local time unavailable") == 0, "SQL error message");
+    } else if (code == SQLITE_TOOBIG) {
+        require(strcmp(sqlite3_errmsg(db), "string or blob too big") == 0, "SQL error message");
     }
     require(strcmp(calls, trace) == 0, "ordered callback kinds");
     for (size_t i = 0; expected_seconds && i < count; ++i) {
@@ -119,6 +121,32 @@ static void query(sqlite3 *db, const char *sql, int code, size_t columns,
         }
     }
     sqlite3_finalize(stmt);
+}
+
+static void strftime_clock_range(sqlite3 *db) {
+    clock_reading = INT64_C(464269060799999);
+    query(db, "SELECT strftime('%F %T %f')", SQLITE_ROW, 1,
+          (const char *[]){"9999-12-31 23:59:59 59.999"}, "I", NULL);
+
+    static const char omitted[] =
+        "SELECT strftime('%d|%e|%f|%F|%G|%g|%H|%k|%I|%l|%j|%J|%m|%M|%p|%P|%R|%s|%S|%T|"
+        "%u|%w|%U|%V|%W|%Y|%%'), strftime('%F %T %J %j','now')";
+    static const char reset[] =
+        "00| 0|00.000|0000-00-00|1999|99|00| 0|12|12|001|2451544.5|00|00|AM|am|"
+        "00:00|946684800|00|00:00:00|6|6|00|52|00|0000|%";
+    clock_reading = INT64_C(464269060800000);
+    query(db, omitted, SQLITE_ROW, 2, (const char *[]){reset, NULL}, "I", NULL);
+    clock_reading = INT64_MAX;
+    query(db, omitted, SQLITE_ROW, 2, (const char *[]){reset, NULL}, "I", NULL);
+    query(db, "SELECT strftime(''),strftime('literal %%'),strftime('%Q%j'),strftime('%j%'),"
+              "strftime('%F'||char(0)||'%j')", SQLITE_ROW, 5,
+          (const char *[]){"", "literal %", NULL, NULL, "0000-00-00"}, "I", NULL);
+
+    const int old_length = sqlite3_limit(db, SQLITE_LIMIT_LENGTH, 30);
+    query(db, "SELECT strftime('%J%J%J%J')", SQLITE_TOOBIG, 0, NULL, "I", NULL);
+    query(db, "SELECT strftime('%J%J%J%J%Q')", SQLITE_ROW, 1,
+          (const char *[]){NULL}, "I", NULL);
+    sqlite3_limit(db, SQLITE_LIMIT_LENGTH, old_length);
 }
 
 int main(void) {
@@ -180,6 +208,7 @@ int main(void) {
     clock_reading = INT64_C(464269060800000);
     query(db, "SELECT datetime(),datetime('now')",
           SQLITE_ROW, 2, (const char *[]){"0000-00-00 00:00:00", NULL}, "I", NULL);
+    strftime_clock_range(db);
     sqlite3_test_control(SQLITE_TESTCTRL_LOCALTIME_FAULT, 0);
     close_clock(db, &base);
 

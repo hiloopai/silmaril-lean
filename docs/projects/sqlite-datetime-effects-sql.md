@@ -21,22 +21,75 @@ the first failed transition. The three bare current-time keywords use
 next call in the same VDBE execution and use `ClockCache.beginStep` at
 execution entry. STAT4 calls without a VDBE use its fresh clock slot and
 bypass the VDBE purity check. Expression hoisting and the rest of the VM
-remain at the caller boundary.
+remain at the caller boundary, including failures loading bound values before
+scalar dispatch.
 
 A nonpositive reading yields SQL NULL. Positive out-of-range VFS readings
 are rejected by the explicit `now` path. The omitted-time path follows the
 C early return, including the zeroed civil output for `date` and `datetime`.
-The adapter reports the shared `unsupported .currentTime` result for an
-omitted-time `strftime` using a positive out-of-range sample. Its C
-formatter can read reset date caches in that case. Argument admission
-retains the shared `SqlError.wrongArity` observation for both the configured
-argument limit and a wrong function arity. The effects and pure profiles
-give the remaining source-definedness and engine limits.
+Argument admission retains the shared `SqlError.wrongArity` observation
+for both the configured argument limit and a wrong function arity. The
+effects and pure profiles give the remaining source-definedness and
+engine limits.
+
+## Omitted-time strftime and the clock range
+
+For every successful signed 64-bit VFS reading `jd` with
+`464269060799999 < jd ≤ 9223372036854775807`, the omitted time-value path
+`strftime(format)` accepts the positive sample without the final `isDate`
+range check. A non-NULL format is needed to reach this path. The nearby
+`strftime(format, 'now')` does run the range check and returns SQL NULL.
+The VFS documentation specifies the Julian-millisecond coordinate and
+method dispatch. The scalar's supported calendar range is a separate
+source check.
+[VFS clock contract](https://sqlite.org/c3ref/vfs.html) ·
+[Pinned `isDate`](https://sqlite.org/src/file?name=src/date.c&ci=555e07ef33f69a0957d24d8e555b702464a131d6f1607f4c3c1e4551e8e6ca76&ln=1184)
+
+In `strftimeFunc`, the initial `computeJD` sees a valid cache flag and
+performs no arithmetic on the sample. Next `computeYMD` compares the iJD
+to its range and zeroes the object via `datetimeError`. `computeHMS` then
+recomputes iJD for the default date, 2000-01-01 00:00:00, and fills HMS.
+The YMD cache stays invalid and its fields stay zero. Hence even
+`INT64_MAX` never reaches the fractional or calendar arithmetic in the
+formatter. This order matters for the C signed-overflow domain.
+[Pinned cache reset and `computeJD`](https://sqlite.org/src/file?name=src/date.c&ci=555e07ef33f69a0957d24d8e555b702464a131d6f1607f4c3c1e4551e8e6ca76&ln=250) ·
+[Pinned YMD/HMS conversion](https://sqlite.org/src/file?name=src/date.c&ci=555e07ef33f69a0957d24d8e555b702464a131d6f1607f4c3c1e4551e8e6ca76&ln=482) ·
+[Pinned formatter](https://sqlite.org/src/file?name=src/date.c&ci=555e07ef33f69a0957d24d8e555b702464a131d6f1607f4c3c1e4551e8e6ca76&ln=1487)
+
+- The pinned release build disables assertions. The documented directives
+  are defined on the reset state under the existing allocator and length
+  profile. Direct field reads give `%F = 0000-00-00` and
+  `%T = 00:00:00`. The recomputed iJD gives `%J = 2451544.5` and
+  `%s = 946684800`. The ISO week projection gives `%G-%V = 1999-52`.
+  `%j`, `%U` and `%W` compute against the default January 1 and yield
+  `001`, `00` and `00`. Literal text and `%%` follow the same scanner.
+- In `SQLITE_DEBUG` builds, reaching `%j`, `%U` or `%W` after the reset
+  fails the `jan01.validYMD` assertion in `daysAfterJan01`. This is a
+  process abort in the asserting profile. `%V` passes a copy with valid
+  YMD after shifting to Thursday. The other documented directives avoid
+  this assertion. The domain boundary is the directives actually reached
+  in the C-string prefix. For example, an unknown directive before `%j`
+  yields SQL NULL, while `%j` before the unknown directive aborts in the
+  asserting profile. The Lean SQL adapter models the release profile.
+- Unknown and dangling directives yield SQL NULL in the release profile.
+  A format that exceeds the configured length budget can yield
+  `SQLITE_TOOBIG`. An unknown directive after the budget is exceeded
+  still yields SQL NULL. A NULL format short-circuits before the clock.
+  [Pinned directive helpers and scanner](https://sqlite.org/src/file?name=src/date.c&ci=555e07ef33f69a0957d24d8e555b702464a131d6f1607f4c3c1e4551e8e6ca76&ln=1416)
+
+This range argument is specific to `strftime`. The omitted-time
+`time()` path calls `computeHMS` without a prior YMD reset, so its
+source-defined arithmetic requires `jd ≤ INT64_MAX - 43200000` on a
+positive sample. The observation profile assumes defined C arithmetic
+for that call.
+[Pinned `timeFunc`](https://sqlite.org/src/file?name=src/date.c&ci=555e07ef33f69a0957d24d8e555b702464a131d6f1607f4c3c1e4551e8e6ca76&ln=1328)
 
 The ordered SQL regressions compare typed output and callback queries with
 the pinned C observations for clock-backed calls, clock-plus-localtime
 pipelines, early NULL and late format rejection, mapped years, folds, gaps
-and a fourth-probe failure. Lean also exercises left-to-right cache and
+and a fourth-probe failure. The clock-range cases cover the last valid
+iJD, first invalid iJD, and `INT64_MAX`, with all 27 directive spellings
+on the invalid samples. Lean also exercises left-to-right cache and
 provenance changes. The executable/relational equivalence applies to the assembled
 interaction, and every UTC search within it satisfies the solver bounds. The selected C comparisons
 exercise conformance with the release, while the proofs concern the Lean

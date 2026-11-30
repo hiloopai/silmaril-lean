@@ -14,12 +14,12 @@ private def text (s : String) : SqlValue := .text (.utf8 s)
 private def context : Context := ⟨{}, .ordinary, ⟨2, true⟩, .statement,
   ⟨.localtimeR, true, false, .alternate⟩⟩
 
-private def clockAndZone (failOn : Nat) : Handler (Nat × Nat) :=
+private def clockAndZone (failOn : Nat) (sample : Option IJD := none) : Handler (Nat × Nat) :=
   fun (times, probes) request =>
     match request with
     | .currentTimeInt64 =>
       let times := times + 1
-      let jd := unixEpoch + 1000 * times + 123
+      let jd := sample.getD (unixEpoch + 1000 * times + 123)
       some (.ok (Int64.ofInt jd), (times, probes))
     | .localtime (.alternate false) second =>
       let probes := probes + 1
@@ -30,9 +30,9 @@ private def clockAndZone (failOn : Nat) : Handler (Nat × Nat) :=
     | _ => none
 
 private def observe (f : Function) (args : List SqlValue) (ctx := context)
-    (failOn := 0) (cache := ClockCache.beginStep) :
+    (failOn := 0) (cache := ClockCache.beginStep) (sample : Option IJD := none) :
     Option (List Request × EvalResult × ClockCache) :=
-  (Interaction.run (clockAndZone failOn) (eval ctx cache f args) (0, 0)).map
+  (Interaction.run (clockAndZone failOn sample) (eval ctx cache f args) (0, 0)).map
     fun (trace, (result, cache), _) => (trace.map (·.request), result, cache)
 
 private def result (s : String) : EvalResult := .value (text s)
@@ -75,6 +75,43 @@ private def alternate (second : Int) := Request.localtime (.alternate false) sec
   some ([], .value .null, ⟨maxIJD + 1⟩)
 #guard observe .datetime [] (cache := ⟨-1⟩) =
   some ([], .value .null, ⟨-1⟩)
+
+-- The C formatter uses the reset civil fields and the recomputed Julian
+-- coordinate even at INT64_MAX. The explicit now operand still finishes
+-- with a range check. Exercise all 27 documented directive spellings.
+private def formats :=
+  "%d|%e|%f|%F|%G|%g|%H|%k|%I|%l|%j|%J|%m|%M|%p|%P|%R|%s|%S|%T|%u|%w|%U|%V|%W|%Y|%%"
+
+private def resetOutput :=
+  "00| 0|00.000|0000-00-00|1999|99|00| 0|12|12|001|2451544.5|00|00|AM|am|" ++
+    "00:00|946684800|00|00:00:00|6|6|00|52|00|0000|%"
+
+private def maxInt64 : IJD := 9223372036854775807
+
+#guard observe .strftime [text formats] (sample := some (maxIJD + 1)) =
+  some ([.currentTimeInt64], result resetOutput, ⟨maxIJD + 1⟩)
+#guard observe .strftime [text formats] (sample := some maxInt64) =
+  some ([.currentTimeInt64], result resetOutput, ⟨maxInt64⟩)
+#guard observe .strftime [text formats, text "now"] (sample := some maxInt64) =
+  some ([.currentTimeInt64], .value .null, ⟨maxInt64⟩)
+#guard observe .strftime [text "%F %T %f"] (sample := some maxIJD) =
+  some ([.currentTimeInt64], result "9999-12-31 23:59:59 59.999", ⟨maxIJD⟩)
+#guard observe .strftime [text ""] (sample := some maxInt64) =
+  some ([.currentTimeInt64], result "", ⟨maxInt64⟩)
+#guard observe .strftime [text "literal %%"] (sample := some maxInt64) =
+  some ([.currentTimeInt64], result "literal %", ⟨maxInt64⟩)
+#guard observe .strftime [text "%Q%j"] (sample := some maxInt64) =
+  some ([.currentTimeInt64], .value .null, ⟨maxInt64⟩)
+#guard observe .strftime [text "%j%"] (sample := some maxInt64) =
+  some ([.currentTimeInt64], .value .null, ⟨maxInt64⟩)
+#guard observe .strftime [text "%F\x00%j"] (sample := some maxInt64) =
+  some ([.currentTimeInt64], result "0000-00-00", ⟨maxInt64⟩)
+#guard observe .strftime [text "%J%J%J%J"] { context with limits.length := 30 }
+    (sample := some maxInt64) =
+  some ([.currentTimeInt64], .sqlError (.runtime 18 "string or blob too big"), ⟨maxInt64⟩)
+#guard observe .strftime [text "%J%J%J%J%Q"] { context with limits.length := 30 }
+    (sample := some maxInt64) =
+  some ([.currentTimeInt64], .value .null, ⟨maxInt64⟩)
 
 private def compareKeywords : Interaction (List EvalResult × ClockCache) := do
   let (date, cache) ← evalCurrentKeyword context .beginStep .currentDate
