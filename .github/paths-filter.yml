@@ -40,6 +40,7 @@ environments:
   - '.github/**'
 
 rust:
+  - 'tools/wiki-cas/**'
   - 'tools/silmaril-project/**'
   # the Wasmtime acceptor harness, its suites and the component bytes they run
   - 'tools/wasm-acceptor-harness/**'

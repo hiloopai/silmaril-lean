@@ -1,0 +1,42 @@
+{
+  "lexicon": 1,
+  "id": "inc.compsci.covalence.meta.groundEvidence",
+  "defs": {
+    "atom": {
+      "type": "object",
+      "required": [
+        "atom",
+        "evidence"
+      ],
+      "properties": {
+        "atom": {
+          "type": "union",
+          "closed": true,
+          "refs": [
+            "inc.compsci.covalence.meta.atom#byteEq",
+            "inc.compsci.covalence.meta.atom#concat",
+            "inc.compsci.covalence.meta.atom#slice",
+            "inc.compsci.covalence.meta.atom#addresses",
+            "inc.compsci.covalence.meta.atom#canonical",
+            "inc.compsci.covalence.meta.atom#decodesTerm",
+            "inc.compsci.covalence.meta.atom#hasType",
+            "inc.compsci.covalence.meta.atom#hol"
+          ]
+        },
+        "evidence": {
+          "type": "union",
+          "closed": true,
+          "refs": [
+            "inc.compsci.covalence.meta.evidence#compute",
+            "inc.compsci.covalence.meta.evidence#object"
+          ]
+        },
+        "meta": {
+          "type": "ref",
+          "ref": "inc.compsci.covalence.defs#metadata",
+          "description": "Semantically neutral metadata; never affects meaning."
+        }
+      }
+    }
+  }
+}

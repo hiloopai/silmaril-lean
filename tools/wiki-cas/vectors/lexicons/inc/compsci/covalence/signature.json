@@ -1,0 +1,64 @@
+{
+  "lexicon": 1,
+  "id": "inc.compsci.covalence.signature",
+  "defs": {
+    "main": {
+      "type": "object",
+      "description": "A HOL signature: type operators and constant schemes.",
+      "required": [
+        "typeOperators",
+        "constants"
+      ],
+      "properties": {
+        "typeOperators": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "constants": {
+          "type": "array",
+          "items": {
+            "type": "ref",
+            "ref": "inc.compsci.covalence.signature#scheme"
+          }
+        },
+        "meta": {
+          "type": "ref",
+          "ref": "inc.compsci.covalence.defs#metadata",
+          "description": "Semantically neutral metadata; never affects meaning."
+        }
+      }
+    },
+    "scheme": {
+      "type": "object",
+      "required": [
+        "arity",
+        "body"
+      ],
+      "properties": {
+        "arity": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "body": {
+          "type": "union",
+          "closed": true,
+          "refs": [
+            "inc.compsci.covalence.type#var",
+            "inc.compsci.covalence.type#bool",
+            "inc.compsci.covalence.type#ind",
+            "inc.compsci.covalence.type#arr",
+            "inc.compsci.covalence.type#app"
+          ]
+        },
+        "meta": {
+          "type": "ref",
+          "ref": "inc.compsci.covalence.defs#metadata",
+          "description": "Semantically neutral metadata; never affects meaning."
+        }
+      }
+    }
+  }
+}

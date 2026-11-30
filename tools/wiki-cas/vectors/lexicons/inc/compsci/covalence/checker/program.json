@@ -1,0 +1,87 @@
+{
+  "lexicon": 1,
+  "id": "inc.compsci.covalence.checker.program",
+  "defs": {
+    "replay": {
+      "type": "object",
+      "required": [],
+      "properties": {
+        "meta": {
+          "type": "ref",
+          "ref": "inc.compsci.covalence.defs#metadata",
+          "description": "Semantically neutral metadata; never affects meaning."
+        }
+      }
+    },
+    "choice": {
+      "type": "object",
+      "required": [
+        "first",
+        "second"
+      ],
+      "properties": {
+        "first": {
+          "type": "union",
+          "closed": true,
+          "refs": [
+            "inc.compsci.covalence.checker.program#replay",
+            "inc.compsci.covalence.checker.program#choice",
+            "inc.compsci.covalence.checker.program#output"
+          ]
+        },
+        "second": {
+          "type": "union",
+          "closed": true,
+          "refs": [
+            "inc.compsci.covalence.checker.program#replay",
+            "inc.compsci.covalence.checker.program#choice",
+            "inc.compsci.covalence.checker.program#output"
+          ]
+        },
+        "meta": {
+          "type": "ref",
+          "ref": "inc.compsci.covalence.defs#metadata",
+          "description": "Semantically neutral metadata; never affects meaning."
+        }
+      }
+    },
+    "output": {
+      "type": "object",
+      "required": [
+        "context",
+        "conclusion"
+      ],
+      "properties": {
+        "context": {
+          "type": "union",
+          "closed": true,
+          "refs": [
+            "inc.compsci.covalence.meta.prop#atom",
+            "inc.compsci.covalence.meta.prop#conj",
+            "inc.compsci.covalence.meta.prop#disj",
+            "inc.compsci.covalence.meta.prop#imp",
+            "inc.compsci.covalence.meta.prop#bottom",
+            "inc.compsci.covalence.meta.prop#ref"
+          ]
+        },
+        "conclusion": {
+          "type": "union",
+          "closed": true,
+          "refs": [
+            "inc.compsci.covalence.meta.prop#atom",
+            "inc.compsci.covalence.meta.prop#conj",
+            "inc.compsci.covalence.meta.prop#disj",
+            "inc.compsci.covalence.meta.prop#imp",
+            "inc.compsci.covalence.meta.prop#bottom",
+            "inc.compsci.covalence.meta.prop#ref"
+          ]
+        },
+        "meta": {
+          "type": "ref",
+          "ref": "inc.compsci.covalence.defs#metadata",
+          "description": "Semantically neutral metadata; never affects meaning."
+        }
+      }
+    }
+  }
+}
