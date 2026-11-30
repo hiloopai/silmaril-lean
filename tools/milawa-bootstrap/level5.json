@@ -1,0 +1,24 @@
+{
+  "source_manifest_sha256": "4b64a4686584bec6b687b53cca8b456d0dab1a7b00908d2fd07fca43dac31758",
+  "dependency_manifest_sha256": "97f16300bded550d993ca1bd3d89d62bcad334a0c99096ae5d450e5d6a83ecdb",
+  "raw_index_sha256": "b7e57198d2593746a88e8040b0f2bda1464f8e0fcaabd9db7f826494281e3c92",
+  "event_counts": {
+    "DEFINE": 196,
+    "VERIFY": 1079,
+    "SWITCH": 1
+  },
+  "manifest_sha256": "05fe606071790c71c7809e5366d7dd9abac638598419d46ddb30e7784f4a35c2",
+  "cumulative_manifest_sha256": "accf36e099eacc364ab4016e31473deac2df8ef6d5e687a49faa11cc1e653b0c",
+  "event_order_sha256": "f81f59802471b355f9ebaa8082203f2884faadacd7023fd52c6f606d24fb7217",
+  "streams": {
+    "level5-stage.events": "3e1e88a6b250e8d721c3d99022b5e2fcccc189bd0c5fb8662b0dec7cba893ae8",
+    "through-level5-literal.events": "13b8fb713a06e00779c2ab1c66cad946c99474a624d32a26c5694445730bc9dd",
+    "through-level5.events": "1d2a817aadb15fe3b06dd36c9ac4c4ec74332e04977d80ce9f7c3eb7ad13472d",
+    "level5-positive.events": "98efdda6aeb749c8892e2d2a7a49ae865e653d3c6e6ea7f2265d26e1ebf9d7b0",
+    "level5-missing-fidelity.events": "8101d76fcef07161353d07ee9ffce8700fdd853a39167fc762c77e7a4ac8b7d2",
+    "level5-predecessor-control.events": "6582970371c15cbf414ff11cb0abfefd2d83888d2c913d57db209cb7c6959b4b",
+    "level5-control.events": "18382f67d72a65c122f9a326510b9c6ff4063e8f5c502d0e1c3d130442c48d9c",
+    "Proofs/nullary-lambda-congruence-control.proof": "e9fc6adf9ae5d716f23c6d162f05ff9ec261ef041fce64929301fb2b5e7bbac1"
+  },
+  "unsupported_uses_sha256": "67fc3a296e258a4cdcc69d7a69cd67ccc8b3810258f654b56e2eb22dd4644266"
+}
