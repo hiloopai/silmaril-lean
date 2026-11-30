@@ -103,6 +103,14 @@ When `computeJD` resets the object during `computeHMS`, SQLite still fills
 HMS from the zeroed iJD slot, which represents noon. The final Pure check still returns SQL NULL when the error is set.
 [Pinned modifier branches](https://github.com/sqlite/sqlite/blob/57520227c95396ce39ba6ecaac8d475b78dd3964/src/date.c#L754-L1168)
 
+A cached civil date before the iJD lower bound can produce a negative
+weekday remainder. The weekday modifier preserves it in the day shift and
+only adds seven days if the remainder exceeds the target. This allows
+`datetime('-4713-11-20','weekday 6')` to reach `-4713-11-29 00:00:00`.
+The negative-direction form can leave the result outside the grid, where the
+final range check yields SQL NULL.
+[Pinned weekday branch](https://github.com/sqlite/sqlite/blob/57520227c95396ce39ba6ecaac8d475b78dd3964/src/date.c#L942-L960)
+
 A zone reply can carry a negative fractional second from the signed remainder
 of an off-grid iJD. The direct `time` and `datetime` renderers use C truncation
 and write ASCII `'0'` plus each signed remainder. For example, a cached

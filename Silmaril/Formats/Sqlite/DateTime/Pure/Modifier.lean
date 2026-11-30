@@ -109,7 +109,9 @@ private def weekday (state : DateState) (input : List Char) : Stage DateState :=
   let some jd := state.iJD | return state
   let today := ((jd + 3 * noonOffset).tdiv msPerDay).tmod 7
   let target := (n.natAbs : Int)
-  let distance := (target - today) % 7
+  -- A cached civil date before the iJD grid can yield a negative remainder.
+  -- SQLite only folds the distance when the current weekday exceeds the target.
+  let distance := if today > target then target - today + 7 else target - today
   let distance := if distance != 0 && input.contains '-' then distance - 7 else distance
   return shiftIJD state (distance * msPerDay)
 

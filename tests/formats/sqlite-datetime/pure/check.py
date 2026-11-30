@@ -290,6 +290,13 @@ def cases():
     for args in continuations:
         yield call("datetime", *args, "subsec")
 
+    # Weekday preserves C's signed remainder for cached dates below the grid.
+    # A later day shift can make results visible even when weekday alone gives NULL.
+    for date, target, tail in itertools.product(
+            ("-4713-01-01", "-4713-11-20", "-4713-11-22", "-4713-11-24", "2024-02-17"),
+            ("0", "-0", "5", "6", "-6", "6e-0"), ([], ["+400 days"])):
+        yield call("datetime", date, f"weekday {target}", *tail, "subsec")
+
     ordered = [
         ("+1 month", "floor"), ("+1 month", "floor", "floor"), ("+1 month", "ceiling", "floor"),
         ("floor", "+1 month"), ("+1.5 months", "floor"), ("+1 day", "-1 month"),

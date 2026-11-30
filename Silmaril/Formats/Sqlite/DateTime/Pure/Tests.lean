@@ -72,6 +72,17 @@ private def boundaries : List (String × DateState × String) :=
 
 #guard applyModifier 2 (text "weekday +1") belowGrid =
   .ok (.state { reset with iJD := some (unixEpoch + 946857600000) })
+-- A cached civil date below the grid reaches weekday with a signed remainder.
+-- Moving forwards can bring the result into range without a zone operation.
+#guard eval {} .datetime [text "-4713-11-20", text "weekday 6"] =
+  .value (text "-4713-11-29 00:00:00")
+#guard eval {} .datetime [text "-4713-11-20", text "weekday -6"] = .value .null
+#guard ["weekday -6", "weekday 6e-0"].all fun modifier =>
+  eval {} .datetime [text "-4713-11-20", text modifier, text "+400 days"] ==
+    .value (text "-4712-12-26 00:00:00")
+#guard eval {} .datetime [text "2024-02-17", text "weekday -6"] =
+  .value (text "2024-02-17 00:00:00")
+
 #guard (parseFixedText "2000-01-01").any (fun state =>
   applyModifier 1 (text "+10000 years") state == .ok (.state reset))
 #guard applyModifier 2 (text "+1 day") reset =
