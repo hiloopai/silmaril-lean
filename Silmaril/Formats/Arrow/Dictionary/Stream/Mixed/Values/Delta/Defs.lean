@@ -75,11 +75,13 @@ def bindAppend {fields : List MixedValueField} (before : Active fields) (id : In
   let bindings ← Values.Internal.bindFields next fields
   return ⟨⟨next, bindings⟩, rfl⟩
 
-/-- The checked cache is refreshed only on append. Reserve both the named
-base's copy work and the cost of rebuilding the active typed bindings. -/
+/-- Work to refresh the typed bindings after an append. The named base's
+copy work is charged separately. -/
+def rebindWorkFor (width used added : Nat) : Nat := bindingWork width (used + added)
+
 def rebindWork {fields : List MixedValueField} (limits : Stream.Limits) (before : Cursor (Active fields))
     (added : Nat) : Nat :=
-  bindingWork limits.ipc.fields (limits.entries - before.entries + added)
+  rebindWorkFor limits.ipc.fields (limits.entries - before.entries) added
 
 def appendStep (limits : Stream.Limits) (input : KBytes) {fields : List MixedValueField}
     (before : Cursor (Active fields)) (size : Nat) (message : BatchMessage) (id : Int) (delta : Bool) :

@@ -13,6 +13,7 @@ import Silmaril.Formats.Arrow.Dictionary.Stream.Mixed.Signed.Tests
 import Silmaril.Formats.Arrow.Dictionary.Stream.Mixed.Integer.Tests
 import Silmaril.Formats.Arrow.Dictionary.Stream.Mixed.Values.Tests
 import Silmaril.Formats.Arrow.Dictionary.Stream.Mixed.Values.Delta.Tests
+import Silmaril.Formats.Arrow.Dictionary.Stream.Mixed.Values.Delta.Writer.Tests
 import Silmaril.Formats.Arrow.Dictionary.Stream.Mixed.Values.Writer.Tests
 import Silmaril.Formats.Arrow.Dictionary.Stream.Mixed.Integer.Writer.Tests
 import Silmaril.Formats.Arrow.Dictionary.Stream.Mixed.Signed.Writer.Tests
@@ -473,6 +474,7 @@ public def main (args : List String) : IO Unit := do
   Dictionary.Stream.Mixed.Integer.Tests.run
   Dictionary.Stream.Mixed.Values.Tests.run
   Dictionary.Stream.Mixed.Values.Delta.Tests.run
+  Dictionary.Stream.Mixed.Values.Delta.Writer.Tests.run streamDirectory
   Dictionary.Stream.Mixed.Integer.Writer.Tests.run streamDirectory
   Dictionary.Stream.Mixed.Values.Writer.Tests.run streamDirectory
   Dictionary.Stream.Mixed.Signed.Writer.Tests.run streamDirectory

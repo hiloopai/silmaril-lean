@@ -104,3 +104,26 @@ controls include a future UTF-8 index, a delta before its base, a malformed
 delta buffer vector, and metadata mutations for an undeclared ID and
 replacement. The [fixture hash](../../scripts/arrow-ipc-dictionary/SHA256SUMS)
 pins the producer output.
+
+### Append-only typed writing
+
+`Dictionary.Stream.Mixed.Values.Delta.Writer.emit` takes schema-ordered
+typed full bases, their ID permutation, and caller-ordered append and
+record steps. Each append supplies its ID and typed cells. Before packing
+frames, the writer checks the declared value layout, the shared entry and
+wire limits, copy and binding work, and delta count. Record preflight
+checks shape, nullability, index representability, and bounds in the
+dictionary at that frame. A required index can select a null base cell.
+
+`emit_roundtrip` recovers the schema, typed bases in their emitted order,
+exact appends, and original optional slots through the public delta reader.
+The original-frame witness relates typed batches to the dictionaries
+available at each frame. `emit_prefix` proves that extending a successful
+stream with further steps preserves every earlier observation when the
+extension also succeeds.
+
+The writer fixture emits permuted full bases and separate Int32 and Utf8
+appends across three batches. PyArrow 26.0.1 re-reads the exact base and
+delta layouts and compares each batch and its retained dictionary snapshot
+with the independent producer fixture. Native controls refuse a future
+index, a wrong typed delta, and overruns of the shared limits.
