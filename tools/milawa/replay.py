@@ -2,9 +2,12 @@
 """Verify the public Milawa source and fixture pins, then run the Lean replay."""
 import argparse
 import hashlib
+import importlib.util
 import json
 from pathlib import Path
+import re
 import subprocess
+import sys
 import tempfile
 from urllib.request import urlopen
 
@@ -25,34 +28,121 @@ def verified_bytes(pin, path):
     return data
 
 
+def print_fingerprints(path):
+    state = hashlib.sha256()
+    theorems = hashlib.sha256(b'["milawa-level1-theorems-v1"]\n')
+    with path.open("rb") as receipt:
+        for line in receipt:
+            state.update(line)
+            if line.startswith(b'["theorem",'):
+                theorems.update(line)
+    print(f"state SHA-256 (milawa-level1-state-v1): {state.hexdigest()}")
+    print(f"theorems SHA-256 (milawa-level1-theorems-v1): {theorems.hexdigest()}")
+
+
+def run_reconstruction(source, args, pins, directory):
+    tool = importlib.util.spec_from_file_location("reconstruction", HERE / "reconstruction.py")
+    reconstruction = importlib.util.module_from_spec(tool)
+    tool.loader.exec_module(reconstruction)
+    manifest = verified_bytes(pins["firstSwitchManifest"], args.manifest)
+    records, table, blocked = reconstruction.stage_prefix(
+        args.reconstructed.resolve(), manifest, directory, args.through)
+    mode = "--reconstructed"
+    if args.first_switch:
+        if blocked:
+            print(f"blocked {blocked}", file=sys.stderr, flush=True)
+            return 1
+        switch_spec = importlib.util.spec_from_file_location("first_switch", HERE / "first_switch.py")
+        first_switch = importlib.util.module_from_spec(switch_spec)
+        switch_spec.loader.exec_module(first_switch)
+        first_switch.stage_controls(directory, records)
+        mode = "--first-switch"
+    result = subprocess.run(
+        ["lake", "--no-cache", "exe", "milawa-admission", str(source),
+         mode, str(directory)],
+        cwd=ROOT, check=False, stderr=subprocess.PIPE,
+    )
+    sys.stderr.buffer.write(result.stderr)
+    rejected = re.search(rb"^blocked (\d+):", result.stderr, re.M)
+    if rejected:
+        index = int(rejected[1])
+        print(reconstruction.event_receipt(index, *records[index - 1], table),
+              file=sys.stderr, flush=True)
+    if result.returncode != 0:
+        return result.returncode
+    if blocked:
+        print(f"blocked {blocked}", file=sys.stderr)
+        return 1
+    print_fingerprints(directory / "state-receipt.jsonl")
+    print(f"last verified input: {reconstruction.event_receipt(args.through, *records[-1], table)}")
+    return 0
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--kernel", type=Path, help="use a local copy of the pinned milawa2.lsp")
     inputs = parser.add_mutually_exclusive_group()
     inputs.add_argument("--events", type=Path, help="use a local copy of the pinned 100.events")
     inputs.add_argument("--prefix", type=Path, help="use the exact first 2622 bytes of the pinned 100.events")
+    inputs.add_argument("--reconstructed", type=Path,
+                        help="local Milawa source tree containing the pinned #5772 Proofs indexes and files")
+    parser.add_argument("--first-switch", action="store_true",
+                        help="check the pinned first switch and its control cases")
+    parser.add_argument("--through", type=int, help="last pre-switch event to attempt in the reconstruction")
+    parser.add_argument("--manifest", type=Path, help="use a local copy of the pinned #5772 manifest")
+    parser.add_argument("--admission", action="store_true",
+                        help="check the consecutive Level 1 history in the full 100.events mirror")
     args = parser.parse_args()
+    if args.first_switch:
+        if args.reconstructed is None or args.through is not None:
+            parser.error("--first-switch requires --reconstructed and selects event 4612")
+        args.through = 4612
+    elif args.reconstructed is not None:
+        if args.through is None or not 1 <= args.through <= 4611:
+            parser.error("--reconstructed needs --through in the range 1..4611")
+    elif args.through is not None or args.manifest is not None:
+        parser.error("--through and --manifest require --reconstructed")
+    if args.admission and args.prefix is not None:
+        parser.error("--admission requires the full mirror")
 
     pins = json.loads((HERE / "sources.json").read_text(encoding="utf-8"))
     try:
         kernel = verified_bytes(pins["kernel"], args.kernel)
-        events = (verified_bytes(pins["prefix"], args.prefix) if args.prefix is not None
-                  else verified_bytes(pins["events"], args.events))
+        if args.reconstructed is None:
+            events = (verified_bytes(pins["prefix"], args.prefix) if args.prefix is not None
+                      else verified_bytes(pins["events"], args.events))
     except (OSError, ValueError) as error:
         parser.exit(1, f"milawa replay: {error}\n")
 
     with tempfile.TemporaryDirectory(prefix="milawa-replay-") as directory:
         source = Path(directory) / "milawa2.lsp"
+        source.write_bytes(kernel)
+        if args.reconstructed is not None:
+            try:
+                return run_reconstruction(source, args, pins, Path(directory))
+            except (KeyError, OSError, ValueError) as error:
+                parser.exit(1, f"milawa reconstruction: {error}\n")
         fixture = Path(directory) / "inline.events"
         # Lean receives the verified bytes of both inputs directly.
-        source.write_bytes(kernel)
         fixture.write_bytes(events)
-        return subprocess.run(
+        result = subprocess.run(
             ["lake", "env", "lean", "-DautoImplicit=false", "-DwarningAsError=true",
-             "--run", str(HERE / "Replay.lean"), str(source), str(fixture)],
+             "--run", str(HERE / ("MilawaAdmission.lean" if args.admission else "Replay.lean")),
+             str(source), str(fixture)],
             cwd=ROOT,
             check=False,
-        ).returncode
+            capture_output=args.admission,
+        )
+        if args.admission:
+            sys.stdout.buffer.write(result.stdout)
+            sys.stderr.buffer.write(result.stderr)
+            blocked = re.search(rb"^blocked \d+ \[(\d+),(\d+)\)", result.stderr, re.M)
+            if blocked:
+                start, stop = map(int, blocked.groups())
+                # This pinned mirror is ASCII. The range includes the leading record whitespace.
+                segment = events[start:stop]
+                print(f"blocked input range SHA-256: {hashlib.sha256(segment).hexdigest()}",
+                      file=sys.stderr, flush=True)
+        return result.returncode
 
 
 if __name__ == "__main__":

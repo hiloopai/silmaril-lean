@@ -38,7 +38,7 @@ mutual
 end
 
 mutual
-  private theorem eval_agree (interpret : Interpretation) (env other : Valuation) (term : Term)
+  theorem eval_agree (interpret : Interpretation) (env other : Valuation) (term : Term)
       (agree : ∀ name ∈ term.freeVars, env name = other name) :
       term.eval interpret env = term.eval interpret other := by
     cases term with
@@ -199,8 +199,52 @@ theorem functionalEquality_valid (interpret : Interpretation) {formula : Formula
     (checked : formula.functionalEquality [] [] = true) : formula.Valid interpret :=
   fun env => functionalEquality_sound interpret env formula [] [] rfl checked
 
+private theorem holds_disjoin (interpret : Interpretation) (env : Valuation)
+    (head : Formula) (tail : List Formula) :
+    (head.disjoin tail).holds interpret env ↔
+      head.holds interpret env ∨ ∃ f ∈ tail, f.holds interpret env := by
+  induction tail generalizing head with
+  | nil => simp [Formula.disjoin]
+  | cons next rest ih => simp [Formula.disjoin, Formula.holds, ih]
+
+theorem induction_sound {interpret : Interpretation} (wf : WellFounded interpret.ordinalLt)
+    {data : InductionData} {result : Formula}
+    (proved : ∀ f ∈ data.obligations result, f.Valid interpret) : result.Valid interpret := by
+  have basis := proved (data.basis result) (by simp [InductionData.obligations])
+  have ordinal := proved data.ordinal (by simp [InductionData.obligations])
+  let measureValue (env : Valuation) : interpret.OrdinalValues :=
+    ⟨data.measure.eval interpret env, ordinal env⟩
+  intro env
+  refine (InvImage.wf measureValue wf).induction (C := fun env => result.holds interpret env) env ?_
+  intro env smaller
+  rcases (holds_disjoin _ _ _ _).mp (basis env) with goal | ⟨q, inCases, active⟩
+  · exact goal
+  obtain ⟨branch, inBranches, rfl⟩ := List.mem_map.mp inCases
+  have step := proved (branch.step result) (by
+    apply List.mem_cons_of_mem
+    apply List.mem_cons_of_mem
+    exact List.mem_flatMap.mpr ⟨branch, inBranches, List.mem_cons_self⟩) env
+  rcases (holds_disjoin _ _ _ _).mp step with goal | ⟨negative, inStep, refuted⟩
+  · exact goal
+  rw [List.mem_cons] at inStep
+  rcases inStep with rfl | inSubstitutions
+  · exact False.elim (refuted active)
+  obtain ⟨sigma, inSigmas, rfl⟩ := List.mem_map.mp inSubstitutions
+  have decrease := proved (branch.decrease data.measure sigma) (by
+    apply List.mem_cons_of_mem
+    apply List.mem_cons_of_mem
+    exact List.mem_flatMap.mpr ⟨branch, inBranches,
+      List.mem_cons_of_mem _ (List.mem_map_of_mem inSigmas)⟩) env
+  let stepEnv (name : String) := ((sigma.lookup name).getD (.var name)).eval interpret env
+  have decreases : InvImage interpret.ordinalLt measureValue stepEnv env := by
+    change interpret "ORD<" [data.measure.eval interpret stepEnv, data.measure.eval interpret env] = .symbol "T"
+    rw [← eval_substitute interpret env sigma data.measure]
+    exact decrease.resolve_left (fun inactive => inactive active)
+  exact False.elim (refuted ((holds_substitute _ _ _ _).mpr (smaller stepEnv decreases)))
+
 theorem checkStep_sound {interpret : Interpretation} {ctx : Context}
     (valid : ctx.Valid interpret) (compatible : ctx.baseEval = true → interpret.BaseCompatible)
+    (ordinal : ctx.induction = true → WellFounded interpret.ordinalLt)
     {method : Method} {result : Formula}
     {premises : List Formula} {extras : Option Substitution}
     (accepted : checkStep ctx method result premises extras = true)
@@ -244,20 +288,25 @@ theorem checkStep_sound {interpret : Interpretation} {ctx : Context}
     intro env
     rw [← ok]
     exact eval_beta interpret env formed.1.1.1
+  · simp only [Bool.and_eq_true, List.all_eq_true, decide_eq_true_eq, and_assoc] at ok
+    exact induction_sound (ordinal ok.1) (fun obligation mem => proved _ (ok.2.2 obligation mem))
   · contradiction
 
 mutual
   theorem check_sound {interpret : Interpretation} {ctx : Context}
       (valid : ctx.Valid interpret) (compatible : ctx.baseEval = true → interpret.BaseCompatible)
+      (ordinal : ctx.induction = true → WellFounded interpret.ordinalLt)
       (appeal : Appeal) (accepted : appeal.check ctx = true) :
       appeal.conclusion.Valid interpret := by
     cases appeal with
     | node method result subproofs extras =>
       simp only [Appeal.check, Bool.and_eq_true] at accepted
-      exact checkStep_sound valid compatible accepted.1 (checkList_sound valid compatible subproofs accepted.2)
+      exact checkStep_sound valid compatible ordinal accepted.1
+        (checkList_sound valid compatible ordinal subproofs accepted.2)
 
   theorem checkList_sound {interpret : Interpretation} {ctx : Context}
       (valid : ctx.Valid interpret) (compatible : ctx.baseEval = true → interpret.BaseCompatible)
+      (ordinal : ctx.induction = true → WellFounded interpret.ordinalLt)
       (appeals : List Appeal) (accepted : Appeal.checkList ctx appeals = true) :
       ∀ f ∈ appeals.map Appeal.conclusion, f.Valid interpret := by
     cases appeals with
@@ -267,19 +316,20 @@ mutual
       intro f mem
       simp only [List.map_cons, List.mem_cons] at mem
       rcases mem with rfl | mem
-      · exact check_sound valid compatible appeal accepted.1
-      · exact checkList_sound valid compatible appeals accepted.2 f mem
+      · exact check_sound valid compatible ordinal appeal accepted.1
+      · exact checkList_sound valid compatible ordinal appeals accepted.2 f mem
 end
 
 theorem verify_sound {interpret : Interpretation} {ctx next : Context}
     (valid : ctx.Valid interpret) (compatible : ctx.baseEval = true → interpret.BaseCompatible)
+    (ordinal : ctx.induction = true → WellFounded interpret.ordinalLt)
     {event : VerifyEvent} (accepted : event.apply ctx = some next) :
     event.statement.Valid interpret ∧ next.Valid interpret := by
   unfold VerifyEvent.apply at accepted
   split at accepted
   next checked =>
     cases accepted
-    have statement := checked.1 ▸ check_sound valid compatible event.appeal checked.2
+    have statement := checked.1 ▸ check_sound valid compatible ordinal event.appeal checked.2
     exact ⟨statement, valid.1, fun f mem => (List.mem_cons.mp mem).elim
       (fun h => h ▸ statement) (valid.2 f)⟩
   next => contradiction

@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Logic.Milawa.Staged.Defs
 public import Silmaril.Formats.SExp.CommonLisp.Defs
+public import Std.Data.HashMap.Basic
 
 /-!
 # Milawa inline event reader
@@ -38,6 +39,10 @@ private def labelToken (input : List Char) : Step Atom Unit (List Char) :=
   | some id, '#' :: rest => .token (.atom (.reference id)) rest
   | _, _ => .error
 
+private def adjacentLetters : List Char → Bool
+  | a :: b :: rest => (a.isAlpha && b.isAlpha) || adjacentLetters (b :: rest)
+  | _ => false
+
 private def step (input : List Char) : Step Atom Unit (List Char) :=
   match CommonLisp.skip input with
   | none => .error
@@ -46,42 +51,110 @@ private def step (input : List Char) : Step Atom Unit (List Char) :=
   | some (c :: rest) =>
     match CommonLisp.dispatch c rest with
     | .token t tail => .token (ordinaryToken t) tail
-    | .error => .error
+    | .error =>
+      -- The common lexer rejects a superset of potential numbers. Adjacent letters
+      -- rule out that classification for source names such as 1CDR.
+      let (token, tail) := takeToken (fun ch => !CommonLisp.terminates ch) (c :: rest)
+      if token.all CommonLisp.potChar && token.any Char.isDigit && adjacentLetters token then
+        .token (.atom (.ordinary (.symbol (String.ofList (token.map Char.toUpper))))) tail
+      else .error
     | .eof => .eof
 
-private def lexer : Lexer Atom Unit (List Char) := ⟨step, List.length⟩
+private structure Input where
+  remaining : List Char
+  budget : Nat
 
-private abbrev Labels := List (Nat × Object)
+private def inputFromString (text : String) : Input :=
+  ⟨text.toList, text.length⟩
 
-private def resolve (labels : Labels) : SExp2 Atom → Except String (Object × Labels)
+-- A decimal label or any other token consumes at least one character. A token budget seeded
+-- by the input length avoids rescanning the whole remaining stream on every lexer step.
+private def lexer : Lexer Atom Unit Input := ⟨fun input =>
+  match step input.remaining with
+  | .token token tail => .token token ⟨tail, input.budget - 1⟩
+  | .error => .error
+  | .eof => .eof, Input.budget⟩
+
+private abbrev Labels := Std.HashMap Nat Object
+
+private def resolve (allowRuntimeName : Bool) (labels : Labels) : SExp2 Atom → Except String (Object × Labels)
   | .nil => pure (.nil, labels)
   | .atom (.ordinary (.symbol name)) => pure (.symbol name, labels)
+  | .atom (.ordinary (.qualified "CL-USER" "FUNCALL" true)) =>
+    if allowRuntimeName then pure (.symbol "CL-USER::FUNCALL", labels)
+    else throw "unsupported Milawa object or reader form"
   | .atom (.ordinary (.rational q)) =>
     if q.isInt && q.num >= 0 then pure (.nat q.num.toNat, labels)
     else throw "expected a natural number"
   | .atom (.reference id) => do
-    let some object := labels.lookup id | throw s!"undefined numeric label {id}"
+    let some object := labels[id]? | throw s!"undefined numeric label {id}"
     pure (object, labels)
   | .cons (.atom (.label id)) (.cons body .nil) => do
-    if (labels.lookup id).isSome then throw s!"duplicate numeric label {id}"
-    let (object, labels') ← resolve labels body
-    if (labels'.lookup id).isSome then throw s!"duplicate numeric label {id}"
-    pure (object, (id, object) :: labels')
+    if (labels[id]?).isSome then throw s!"duplicate numeric label {id}"
+    let (object, labels') ← resolve allowRuntimeName labels body
+    if (labels'[id]?).isSome then throw s!"duplicate numeric label {id}"
+    pure (object, labels'.insert id object)
   | .cons left right => do
-    let (car, labels') ← resolve labels left
-    let (cdr, labels'') ← resolve labels' right
+    let (car, labels') ← resolve allowRuntimeName labels left
+    let (cdr, labels'') ← resolve allowRuntimeName labels' right
     pure (.cons car cdr, labels'')
   | .atom _ => throw "unsupported Milawa object or reader form"
 
 /-- Read one complete object, with a fresh sharing-label context. -/
 def readObject (text : String) : Except String Object := do
-  let some raw := SExpReader.read lexer text.toList | throw "invalid Milawa object syntax"
-  return (← resolve [] raw).1
+  let some raw := SExpReader.read lexer (inputFromString text) | throw "invalid Milawa object syntax"
+  return (← resolve false {} raw).1
 
 /-- Read the leading datum with a fresh label context. Subsequent source text is ignored. -/
-def readLeadingObject (text : String) : Except String Object := do
-  let some (raw, _) := SExpReader.readPrefix lexer text.toList | throw "invalid leading Milawa datum"
-  return (← resolve [] raw).1
+def readLeadingObject (text : String) (allowRuntimeName : Bool := false) : Except String Object := do
+  let some (raw, _) := SExpReader.readPrefix lexer (inputFromString text) | throw "invalid leading Milawa datum"
+  return (← resolve allowRuntimeName {} raw).1
+
+/-- Inline streams share numeric labels across events. -/
+structure InlineCursor where
+  remaining : List Char
+  budget : Nat
+  labels : Std.HashMap Nat Object
+
+def openInline (text : String) : Except String InlineCursor :=
+  match lexer.next (inputFromString text) with
+  | .token (.open none () true) input => pure ⟨input.remaining, input.budget, {}⟩
+  | _ => throw "expected the outer event list"
+
+def InlineCursor.next (cursor : InlineCursor) : Except String (Object × InlineCursor) := do
+  let some (raw, tail) := SExpReader.readPrefix lexer ⟨cursor.remaining, cursor.budget⟩
+    | throw "invalid or missing event syntax"
+  let (event, labels) ← resolve false cursor.labels raw
+  return (event, ⟨tail.remaining, tail.budget, labels⟩)
+
+def InlineCursor.atEnd (cursor : InlineCursor) : Bool :=
+  match lexer.next ⟨cursor.remaining, cursor.budget⟩ with
+  | .token (.close ()) tail =>
+    match lexer.next tail with
+    | .eof => true
+    | _ => false
+  | _ => false
+
+private def splitProofPath : SExp2 Atom → Except String (SExp2 Atom × String)
+  | .cons (.atom (.ordinary (.string path))) .nil => pure (.nil, path)
+  | .cons head rest => do
+    let (rest, path) ← splitProofPath rest
+    return (.cons head rest, path)
+  | _ => throw "expected a final standalone proof path"
+
+/-- A standalone command's only string is its proof path. Proof files are read separately
+with their own numeric label scopes. -/
+def readStandaloneCommand (text : String) : Except String (Object × Option String) := do
+  let some raw := SExpReader.read lexer (inputFromString text)
+    | throw "invalid standalone command syntax"
+  match raw with
+  | .cons (.atom (.ordinary (.symbol tag))) _ =>
+    if tag = "VERIFY" || tag = "DEFINE" then
+      let (header, path) ← splitProofPath raw
+      return ((← resolve false {} header).1, some path)
+    else
+      return ((← resolve false {} raw).1, none)
+  | _ => throw "invalid standalone command"
 
 /-- Decode a proper alist of dotted symbol and natural-number entries. -/
 def decodeArities : Object → Except String ArityTable
@@ -126,6 +199,11 @@ def decodeFormula : Object → Except String Formula
     return .por (← decodeFormula a) (← decodeFormula b)
   | _ => throw "invalid formula"
 
+def decodeFormulas : Object → Except String (List Formula)
+  | .symbol "NIL" => pure []
+  | .cons head tail => return (← decodeFormula head) :: (← decodeFormulas tail)
+  | _ => throw "invalid formula list"
+
 private def decodeMethod (extension : String → Except String Method) : String → Except String Method
   | "AXIOM" => pure .axiom
   | "THEOREM" => pure .theorem
@@ -154,6 +232,22 @@ private def decodeSigma : Object → Except String Substitution
     return (key, ← decodeTerm replacement) :: (← decodeSigma rest)
   | _ => throw "invalid substitution list"
 
+private def decodeSigmas : Object → Except String (List Substitution)
+  | .symbol "NIL" => pure []
+  | .cons head tail => return (← decodeSigma head) :: (← decodeSigmas tail)
+  | _ => throw "invalid list of substitutions"
+
+private def decodeBranches : List Formula → Object → Except String (List InductionBranch)
+  | [], .symbol "NIL" => pure []
+  | condition :: rest, .cons head tail =>
+    return ⟨condition, ← decodeSigmas head⟩ :: (← decodeBranches rest tail)
+  | _, _ => throw "induction cases and substitution lists must have equal lengths"
+
+private def decodeInduction : Object → Except String InductionData
+  | .cons measure (.cons cases (.cons substitutions (.symbol "NIL"))) =>
+    return ⟨← decodeTerm measure, ← decodeBranches (← decodeFormulas cases) substitutions⟩
+  | _ => throw "invalid induction extras"
+
 private def decodeExtras (method : Method) (raw : Object) : Except String (Option Substitution) :=
   match method, raw with
   | _, .symbol "NIL" => pure none
@@ -163,25 +257,32 @@ private def decodeExtras (method : Method) (raw : Object) : Except String (Optio
 mutual
   def decodeAppealWith (extension : String → Except String Method) : Object → Except String Appeal
     | .cons (.symbol tag) (.cons result rest) => do
-      let method ← decodeMethod extension tag
       let conclusion ← decodeFormula result
       let (subproofs, rawExtras) ← decodeAppealTail extension rest
-      return .node method conclusion subproofs (← decodeExtras method rawExtras)
+      if tag == "INDUCTION" then
+        return .node (.induction (← decodeInduction rawExtras)) conclusion subproofs none
+      else
+        let method ← decodeMethod extension tag
+        return .node method conclusion subproofs (← decodeExtras method rawExtras)
     | _ => throw "invalid appeal"
 
   private def decodeAppealTail (extension : String → Except String Method) : Object → Except String (List Appeal × Object)
     | .symbol "NIL" => pure ([], .nil)
-    | .cons subproofs (.symbol "NIL") => return (← decodeAppealList extension subproofs, .nil)
-    | .cons subproofs (.cons extras (.symbol "NIL")) => return (← decodeAppealList extension subproofs, extras)
+    | .cons subproofs (.symbol "NIL") => return (← decodeAppealListWith extension subproofs, .nil)
+    | .cons subproofs (.cons extras (.symbol "NIL")) => return (← decodeAppealListWith extension subproofs, extras)
     | _ => throw "invalid appeal subproof and extras fields"
 
-  private def decodeAppealList (extension : String → Except String Method) : Object → Except String (List Appeal)
+  private def decodeAppealListWith (extension : String → Except String Method) :
+      Object → Except String (List Appeal)
     | .symbol "NIL" => pure []
-    | .cons first rest => return (← decodeAppealWith extension first) :: (← decodeAppealList extension rest)
+    | .cons first rest => return (← decodeAppealWith extension first) :: (← decodeAppealListWith extension rest)
     | _ => throw "improper subproof list"
 end
 
 def decodeAppeal : Object → Except String Appeal := decodeAppealWith unsupportedMethod
+
+def decodeAppealList : Object → Except String (List Appeal) :=
+  decodeAppealListWith unsupportedMethod
 
 def decodeEvent : Object → Except String VerifyEvent
   | .cons (.symbol "VERIFY") (.cons (.symbol name) (.cons statement (.cons appeal (.symbol "NIL")))) =>
@@ -190,19 +291,16 @@ def decodeEvent : Object → Except String VerifyEvent
   | .cons (.symbol tag) _ => throw s!"unsupported event {tag}"
   | _ => throw "invalid event"
 
-private def prefixEvents {α : Type} (decode : Object → Except String α)
-    (labels : Labels) (input : List Char) : Nat → Except String (List α)
+private def prefixEvents {α : Type} (decode : Object → Except String α) (cursor : InlineCursor) :
+    Nat → Except String (List α)
   | 0 => pure []
   | count + 1 => do
-    let some (raw, tail) := SExpReader.readPrefix lexer input | throw "invalid or missing event syntax"
-    let (event, labels') ← resolve labels raw
-    return (← decode event) :: (← prefixEvents decode labels' tail count)
+    let (raw, next) ← cursor.next
+    return (← decode raw) :: (← prefixEvents decode next count)
 
 private def readPrefixWith {α : Type} (decode : Object → Except String α)
-    (count : Nat) (text : String) : Except String (List α) :=
-  match lexer.next text.toList with
-  | .token (.open none () true) input => prefixEvents decode [] input count
-  | _ => throw "expected the outer event list"
+    (count : Nat) (text : String) : Except String (List α) := do
+  prefixEvents decode (← openInline text) count
 
 /-- Read the requested prefix of an inline event list. The suffix is left outside the profile. -/
 def readPrefix : Nat → String → Except String (List VerifyEvent) := readPrefixWith decodeEvent

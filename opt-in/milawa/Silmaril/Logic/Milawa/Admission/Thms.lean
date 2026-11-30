@@ -1,0 +1,31 @@
+module
+
+public import Silmaril.Logic.Milawa.Admission.Defs
+public import Silmaril.Logic.Milawa.Thms
+import Silmaril.Proofs.Logic.Milawa.Admission
+
+public section
+
+namespace Silmaril.Milawa.Admission
+
+/-- The entire ordered termination list checks in the old theory with the new arity. -/
+theorem DefineEvent.obligations_valid {event : DefineEvent} {state next : State}
+    {interpret : Interpretation}
+    (prior : state.context.Valid interpret)
+    (base : state.context.baseEval = true → interpret.BaseCompatible)
+    (ordinal : state.context.induction = true → interpret.OrdinalCompatible)
+    (accepted : event.admit state = .ok next) :
+    ∀ f ∈ event.obligations, f.Valid interpret :=
+  Proofs.define_obligations_valid prior base (fun enabled => (ordinal enabled).wellFounded) accepted
+
+/-- A checked event preserves validity in any model of the prior theory and the enabled
+rule semantics whose operation or witness realizes the source event's body. -/
+theorem Event.admit_valid {event : Event} {state next : State} {interpret : Interpretation}
+    (prior : state.context.Valid interpret)
+    (base : state.context.baseEval = true → interpret.BaseCompatible)
+    (ordinal : state.context.induction = true → interpret.OrdinalCompatible)
+    (realized : event.Realizes interpret)
+    (accepted : event.admit state = .ok next) : next.context.Valid interpret :=
+  Proofs.event_admit_valid prior base (fun enabled => (ordinal enabled).wellFounded) realized accepted
+
+end Silmaril.Milawa.Admission

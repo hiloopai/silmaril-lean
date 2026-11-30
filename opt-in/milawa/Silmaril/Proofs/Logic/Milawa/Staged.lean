@@ -9,9 +9,10 @@ namespace Silmaril.Milawa.Staged.Proofs
 
 theorem baseline_valid {ctx : Context} {formula : Formula} {interpret : Interpretation}
     (theoryValid : ctx.Valid interpret) (compatible : ctx.baseEval = true → interpret.BaseCompatible)
+    (ordinal : ctx.induction = true → interpret.OrdinalCompatible)
     (derived : BaselineDerivable ctx formula) : formula.Valid interpret := by
   obtain ⟨witness, accepted, rfl⟩ := derived
-  exact Appeal.check_sound theoryValid compatible accepted
+  exact Appeal.check_sound theoryValid compatible ordinal accepted
 
 private theorem properList_list (objects : List Object) :
     (Object.list objects).properList = some objects := by
@@ -101,7 +102,7 @@ private theorem decodedContext_valid {profile : Profile} {state : State} {ctx : 
     (axioms : profile.ValidObjects profile.axioms)
     (theorems : profile.ValidObjects state.theorems)
     (decoded : profile.decodeContext (.list profile.axioms) (.list state.theorems)
-      profile.arities = some ctx) : ctx.Valid profile.interpret := by
+      profile.arities = some ctx) : ctx.Valid profile.interpret ∧ ctx.induction = false := by
   simp only [Profile.decodeContext, properList_list] at decoded
   cases ha : profile.codec.arities profile.arities <;> simp [ha] at decoded
   case some atbl =>
@@ -110,7 +111,7 @@ private theorem decodedContext_valid {profile : Profile} {state : State} {ctx : 
       cases ht : profile.codec.formulas state.theorems <;> simp [ht] at decoded
       case some th =>
         subst ctx
-        exact ⟨decodedFormulas_valid axioms hx, decodedFormulas_valid theorems ht⟩
+        exact ⟨⟨decodedFormulas_valid axioms hx, decodedFormulas_valid theorems ht⟩, rfl⟩
 
 theorem initial_invariant (profile : Profile) : State.initial.Invariant profile := by
   constructor
@@ -155,8 +156,9 @@ theorem step_invariant {profile : Profile} {state next : State} {event : Event}
             have conclusion := profile.codec.conclusion a
             rw [← guard.1, f] at conclusion
             cases conclusion
-            have valid := baseline_valid (decodedContext_valid axioms inv.theoremsValid c)
-              (fun _ => baseInterpretation_compatible _) derived
+            obtain ⟨validCtx, disabled⟩ := decodedContext_valid axioms inv.theoremsValid c
+            have valid := baseline_valid validCtx (fun _ => baseInterpretation_compatible _)
+              (fun enabled => by rw [disabled] at enabled; contradiction) derived
             intro object recorded
             rcases List.mem_cons.mp recorded with rfl | recorded
             · exact ⟨_, f, valid⟩

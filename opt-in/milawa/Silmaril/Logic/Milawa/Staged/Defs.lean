@@ -137,7 +137,7 @@ def Profile.decodeContext (profile : Profile) (axioms thms atbl : Object) : Opti
   let arities ← profile.codec.arities atbl
   let axioms ← axioms.properList >>= profile.codec.formulas
   let thms ← thms.properList >>= profile.codec.formulas
-  return ⟨arities, axioms, thms, profile.baseEval⟩
+  return { arities, axioms, theorems := thms, baseEval := profile.baseEval }
 
 def Profile.checkObject (profile : Profile) (name : String) (raw axioms thms atbl : Object) : Bool :=
   match profile.codec.appeal raw, profile.decodeContext axioms thms atbl with

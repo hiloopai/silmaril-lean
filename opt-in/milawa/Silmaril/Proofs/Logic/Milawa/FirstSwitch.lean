@@ -1,0 +1,95 @@
+module
+
+public import Silmaril.Logic.Milawa.FirstSwitch.Defs
+import all Silmaril.Logic.Milawa.Admission.Syntax
+public import Silmaril.Logic.Milawa.Admission.Thms
+public import Silmaril.Logic.Milawa.Level2.Thms
+
+public section
+
+namespace Silmaril.Milawa.FirstSwitch.Proofs
+
+theorem active_derivable {state : State} {appeal : Appeal}
+    (accepted : state.check appeal = true) : BaselineDerivable state.history.context appeal.conclusion := by
+  cases active : state.active with
+  | predecessor => exact ⟨appeal, by simpa [State.check, active] using accepted, rfl⟩
+  | level2 => exact Level2.checked_derivable (by simpa [State.check, active] using accepted)
+
+theorem switch_authorized {state next : State} {name : String}
+    (accepted : state.switch name = .ok next) :
+    state.active = .predecessor ∧ name = candidate ∧
+      state.history.context.arities.lookup name = some 4 ∧
+      state.history.definitions.lookup name = some (.function formals body.toObject) ∧
+      state.candidateRecord.isSome = true ∧ state.fidelityRecord.isSome = true ∧
+      Staged.fidelity name ∈ state.history.context.theorems ∧
+      next = { state with active := .level2 } := by
+  by_cases active : state.active = .predecessor <;> simp [State.switch, active] at accepted
+  by_cases target : name = candidate <;> simp [target] at accepted
+  by_cases arity : state.history.context.arities.lookup candidate = some 4 <;> simp [arity] at accepted
+  by_cases definition :
+      state.history.definitions.lookup candidate = some (.function formals body.toObject) ∧
+        state.candidateRecord.isSome = true <;> simp [definition] at accepted
+  by_cases fidelity :
+      state.fidelityRecord.isSome = true ∧ Staged.fidelity candidate ∈ state.history.context.theorems <;>
+    simp [fidelity] at accepted
+  subst_vars
+  exact ⟨active, rfl, arity, definition.1, definition.2, fidelity.1, fidelity.2, rfl⟩
+
+theorem wrapper_value (receipt : DefinitionReceipt) (interpret : Interpretation)
+    (x axioms thms atbl : Object) :
+    receipt.event.body.eval interpret (bindValues receipt.event.formals [x, axioms, thms, atbl]) =
+      interpret flagChecker [.symbol "PROOF", x, axioms, thms, atbl] := by
+  rw [receipt.pinned.2.1, receipt.pinned.2.2.2]
+  rfl
+
+theorem flag_proof_body_value (fallback : Interpretation) (x axioms thms atbl : Object) :
+    (Admission.translateTerm flagBody).map (fun term =>
+      term.eval (baseInterpretation fallback)
+        (bindValues ("FLAG" :: formals) [.symbol "PROOF", x, axioms, thms, atbl])) =
+    .ok (if fallback "LEVEL2.STEP-OKP" [x, axioms, thms, atbl] = .nil then .nil
+      else fallback flagChecker
+        [.symbol "LIST", fallback "LOGIC.SUBPROOFS" [x], axioms, thms, atbl]) := by rfl
+
+theorem flag_list_body_value (fallback : Interpretation) (x axioms thms atbl : Object) :
+    (Admission.translateTerm flagBody).map (fun term =>
+      term.eval (baseInterpretation fallback)
+        (bindValues ("FLAG" :: formals) [.symbol "LIST", x, axioms, thms, atbl])) =
+    .ok (if x.isCons then
+        if fallback flagChecker [.symbol "PROOF", x.car, axioms, thms, atbl] = .nil then .nil
+        else fallback flagChecker [.symbol "LIST", x.cdr, axioms, thms, atbl]
+      else .symbol "T") := by cases x <;> rfl
+
+theorem realized_wrapper (receipt : DefinitionReceipt) (interpret : Interpretation)
+    (realized : receipt.event.Realizes interpret) (x axioms thms atbl : Object) :
+    interpret candidate [x, axioms, thms, atbl] =
+      interpret flagChecker [.symbol "PROOF", x, axioms, thms, atbl] := by
+  have value := realized [x, axioms, thms, atbl] (by rw [receipt.pinned.2.1]; rfl)
+  rw [receipt.pinned.1] at value
+  exact value.trans (wrapper_value receipt interpret x axioms thms atbl)
+
+theorem candidate_agreement_of_flag (receipt : DefinitionReceipt) (interpret : Interpretation)
+    (realized : receipt.event.Realizes interpret)
+    (x axioms thms atbl : Object) (ctx : Context) (appeal : Appeal)
+    (flag : interpret flagChecker [.symbol "PROOF", x, axioms, thms, atbl] ≠ .nil ↔
+      Level2.check ctx appeal = true)
+    (complete : Level2.check ctx appeal = true → Level2.checked ctx appeal = true) :
+    interpret candidate [x, axioms, thms, atbl] ≠ .nil ↔ Level2.checked ctx appeal = true := by
+  rw [realized_wrapper receipt interpret realized]
+  refine ⟨fun accepts => complete (flag.mp accepts), fun accepts => flag.mpr ?_⟩
+  cases proof : Level2.witness ctx appeal with
+  | none => simp [Level2.checked, proof] at accepts
+  | some witness => exact (Level2.witness_spec proof).1
+
+theorem fidelity_valid {verify : VerifyEvent} {before after : Admission.State}
+    {interpret : Interpretation} (exact : verify.statement = Staged.fidelity candidate)
+    (prior : before.context.Valid interpret)
+    (base : before.context.baseEval = true → interpret.BaseCompatible)
+    (ordinal : before.context.induction = true → interpret.OrdinalCompatible)
+    (accepted : (Admission.Event.verify verify).admit before = .ok after) :
+    (Staged.fidelity candidate).Valid interpret := by
+  unfold Admission.Event.admit at accepted
+  cases checked : verify.apply before.context <;> simp [checked] at accepted
+  have valid := (VerifyEvent.apply_sound prior base ordinal checked).1
+  simpa [exact] using valid
+
+end Silmaril.Milawa.FirstSwitch.Proofs
