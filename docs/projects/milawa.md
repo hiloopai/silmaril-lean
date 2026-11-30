@@ -247,6 +247,16 @@ prefix. The report identifies the first blocked event and its command and proof 
 when those records are available. SWITCH belongs to the separate transition work.
 [Reconstruction and byte inventory][construction] · [Inline export][export]
 
+Successful reconstructed replay reports the checked VERIFY and termination appeal roots,
+the final table sizes, and two SHA-256 fingerprints. `milawa-level1-state-v1` hashes
+compact UTF-8 JSON arrays with one LF after each row. Its header records the two enabled
+rule flags. The subsequent rows record the arity table, axioms, theorems and protected
+runtime entries in stored order. Formula, term and object constructors have explicit tags.
+`milawa-level1-theorems-v1` hashes the header `["milawa-level1-theorems-v1"]` followed by
+LF and the same theorem rows in the same order. The wrapper hashes the write-only
+receipt in its temporary workspace after the checker succeeds. Replay starts at event 1
+with the pinned initial theory on every invocation.
+
 The reconstructed replay checked the first 350 events from the same seed, with 16
 DEFINEs and 334 VERIFYs. It first used induction at event 306 and first checked a
 nonempty termination proof list at event 316. The command digests include the
@@ -336,6 +346,16 @@ python3 -I tests/milawa/check_reconstruction.py
 python3 -I tools/milawa/replay.py --admission
 lake build --wfail milawa-admission
 python3 -I tools/milawa/replay.py --reconstructed /path/to/books/projects/milawa --through 350
+```
+
+For an end-to-end measurement of the full pre-switch replay, build the executable
+first and use local copies of the pinned inputs. This measures the wrapper, proof
+file verification and staging, Lake and the native checker together.
+
+```sh
+LC_ALL=C /usr/bin/time -v python3 -I tools/milawa/replay.py \
+  --kernel /path/to/milawa2.lsp --manifest /path/to/reference.tsv \
+  --reconstructed /path/to/books/projects/milawa --through 4611 > pre-switch.log
 ```
 
 Use `--kernel`, `--events` and `--manifest` to supply local copies of the pinned inputs.
