@@ -48,7 +48,7 @@ def Update.retained : Update → Nat → Nat
   | .append, count => count
   | .replace, _ => 0
 
-def Update.values : Update → DictionaryValues → DictionaryValues → DictionaryValues
+def Update.values {α : Type} : Update → List α → List α → List α
   | .append, current, added => current ++ added
   | .replace, _, entries => entries
 

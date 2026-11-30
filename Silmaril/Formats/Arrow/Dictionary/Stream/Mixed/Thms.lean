@@ -7,6 +7,20 @@ public section
 
 namespace Silmaril.Formats.Arrow.Dictionary.Stream.Mixed
 
+theorem Internal.open_schema_as_wire {α β : Type}
+    {parse : Arrow.Limits → KBytes → Except Arrow.Error α}
+    {fieldsOf : α → List β} {dictionaries : List β → List Field}
+    {limits : Limits} {input : KBytes} {schema : α} {cursor : Many.Internal.Cursor}
+    (opened : Internal.openSchemaAs parse fieldsOf dictionaries limits input = .ok (schema, cursor)) :
+    input.len ≤ limits.stream.wireBytes ∧ input.wf = true ∧
+    ((dictionaries (fieldsOf schema)).map (·.id)).Nodup ∧
+    ∃ size, EnvelopeWire limits.stream.ipc input.toList 0 (.metadata size) ∧
+      (input.slice 8 size).toList = (input.toList.drop 8).take size ∧
+      parse limits.stream.ipc (input.slice 8 size) = .ok schema ∧
+      Many.Internal.schemaWork (fieldsOf schema).length ≤ limits.work ∧
+      cursor = ⟨0, 8 + size, limits.work - Many.Internal.schemaWork (fieldsOf schema).length⟩ :=
+  Proofs.Formats.Arrow.Dictionary.Stream.Mixed.open_schema_as_wire opened
+
 theorem Internal.open_schema_with_wire {α : Type}
     {parse : Arrow.Limits → KBytes → Except Arrow.Error (List α)} {dictionaries : List α → List Field}
     {limits : Limits} {input : KBytes} {fields : List α} {cursor : Many.Internal.Cursor}

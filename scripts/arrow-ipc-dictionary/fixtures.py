@@ -505,6 +505,20 @@ def check_many_dictionary_deltas(regenerate):
     print(f"{path.name}: mutated premature index rejected, earlier batch preserved")
 
 
+def advertise_replacement_feature(produced):
+    # Insert a Schema table pointing at the producer's original field vector.
+    # The original dictionary, record and EOS frames remain byte-identical.
+    metadata_size, = struct.unpack_from("<I", produced, 4)
+    assert struct.unpack_from("<I", produced, 32) == (12,)
+    prefix = bytearray(produced[:36])
+    struct.pack_into("<I", prefix, 4, metadata_size + 40)
+    struct.pack_into("<I", prefix, 32, 16)
+    fragment = struct.pack("<6H4IQI", 12, 12, 0, 4, 0, 8, 12, 40, 4, 1, 1, 0)
+    advertised = bytes(prefix) + fragment + produced[36:]
+    assert advertised[8 + metadata_size + 40:] == produced[8 + metadata_size:]
+    return advertised
+
+
 def check_many_dictionary_replacements(regenerate):
     dtype = pa.dictionary(pa.int32(), pa.string())
     schema = pa.schema([
@@ -541,16 +555,9 @@ def check_many_dictionary_replacements(regenerate):
             writer.write_batch(pa.record_batch(columns, schema=schema))
     produced = output.getvalue().to_pybytes()
 
-    # PyArrow emits full replacements without advertising the feature. Insert a
-    # Schema table declaring DICTIONARY_REPLACEMENT, pointing at the original fields.
-    # Dictionary, record and EOS frames are byte-identical to the producer's.
+    # PyArrow emits full replacements without advertising the feature.
     assert struct.unpack_from("<I", produced, 4) == (336,)
-    assert struct.unpack_from("<I", produced, 32) == (12,)
-    prefix = bytearray(produced[:36])
-    struct.pack_into("<I", prefix, 4, 376)
-    struct.pack_into("<I", prefix, 32, 16)
-    fragment = struct.pack("<6H4IQI", 12, 12, 0, 4, 0, 8, 12, 40, 4, 1, 1, 0)
-    advertised = bytes(prefix) + fragment + produced[36:]
+    advertised = advertise_replacement_feature(produced)
 
     def check_batch(batch, expected):
         dictionaries, indices, values = expected
@@ -1322,6 +1329,88 @@ def check_mixed_dictionary_value_delta_file(regenerate):
         print(f"{filename}: {label} with typed final footer dictionaries read by PyArrow {pa.__version__}")
 
 
+def check_mixed_dictionary_value_replacements(regenerate):
+    schema, _, _ = mixed_dictionary_values_case()
+    numeric_base, text_base = [-2147483648, None, 7], ["é", None, "old"]
+    numeric_new, text_new = [2147483647, None], ["雪", None]
+    snapshots = [
+        {1: numeric_base, 3: text_base}, {1: numeric_new, 3: text_base}, {1: numeric_new, 3: text_new},
+        {1: numeric_new + [-7], 3: text_new}, {1: [], 3: text_new},
+    ]
+    supplied = [
+        [["α", "", None, "old"], [2, 1, None, 0], [-1, None, 0, 1], [1, 2, 0, 1]],
+        [[None, "β"], [0, 1], [-2, 7], [2, 1]],
+        [["δ", ""], [1, 0], [9, 0], [0, 1]],
+        [["next", None], [2, 1], [5, None], [1, 0]],
+        [[None], [None], [0], [0]],
+    ]
+    produced = write_mixed_dictionary_snapshots(
+        ipc.new_stream, schema, zip(snapshots, supplied, strict=True), deltas=True,
+    )
+    advertised = advertise_replacement_feature(produced)
+
+    for filename, source, feature in (
+        ("mixed-dictionary-value-replacements.arrows", produced, []),
+        ("mixed-dictionary-value-replacements-advertised.arrows", advertised, [1]),
+    ):
+        path = HERE / filename
+        if regenerate:
+            path.write_bytes(source)
+        assert path.read_bytes() == source
+        carrier = pa.BufferReader(source)
+        frames, headers = [], []
+        offset = 0
+        for message in ipc.MessageReader.open_stream(carrier):
+            assert message.metadata_version == ipc.MetadataVersion.V5
+            metadata = message.metadata.to_pybytes()
+            if message.type == "schema":
+                payload = target(metadata, table_slot(metadata, target(metadata, 0), 2))
+                vector = table_slot(metadata, payload, 3)
+                features = []
+                if vector is not None:
+                    start = target(metadata, vector)
+                    count, = struct.unpack_from("<I", metadata, start)
+                    features = list(struct.unpack_from(f"<{count}q", metadata, start + 4))
+                assert features == feature
+            headers.append(dictionary_header(metadata) if message.type == "dictionary" else message.type)
+            frames.append((offset, 8 + message.metadata.size))
+            offset = carrier.tell()
+        assert headers == ["schema", (0, False), (1, False), "record batch", (0, False), "record batch",
+                           (1, False), "record batch", (0, True), "record batch", (0, False), "record batch"]
+        assert source[offset:] == b"\xff" * 4 + b"\0" * 4
+        with ipc.open_stream(source) as reader:
+            assert reader.schema == schema
+            batches = list(reader)
+        for batch, values, dictionaries in zip(batches, supplied, snapshots, strict=True):
+            check_mixed_dictionary_batch(batch, values, dictionaries)
+        assert batches[0][1].indices.to_pylist() == [2, 1, None, 0]
+        assert batches[0][1].to_pylist() == [7, None, None, -2147483648]
+        assert batches[0][1].null_count == 1 and batches[0][3].null_count == 0
+        assert batches[0][3].indices[0].as_py() == 1 and batches[0][3][0].as_py() is None
+        label = "Schema feature mutation" if feature else "unmodified producer"
+        print(f"{filename}: {label} and all typed generation snapshots replayed by PyArrow {pa.__version__}")
+
+    # Synthetic stale index in the first record after the Int32 shrink.
+    offset, metadata = frames[5]
+    record = target(advertised, table_slot(advertised, target(advertised, offset + 8), 2))
+    buffers = target(advertised, table_slot(advertised, record, 2))
+    relative, size = struct.unpack_from("<qq", advertised, buffers + 4 + 4 * 16)
+    assert size == 2
+    slot = offset + metadata + relative
+    assert advertised[slot] == 0
+    stale = advertised[:slot] + bytes([2]) + advertised[slot + 1:]
+    with ipc.open_stream(stale) as reader:
+        first = reader.read_next_batch()
+        try:
+            reader.read_next_batch().validate(full=True)
+        except pa.ArrowInvalid as error:
+            assert "out of bounds: 2" in str(error), error
+        else:
+            raise AssertionError("PyArrow accepted a retired numeric index")
+    check_mixed_dictionary_batch(first, supplied[0], snapshots[0])
+    print("mixed typed replacements: synthetic retired index refused; earlier PyArrow batch preserved")
+
+
 def main():
     import argparse
 
@@ -1358,6 +1447,7 @@ def main():
     check_mixed_dictionary_values(args.regenerate)
     check_mixed_dictionary_value_file(args.regenerate)
     check_mixed_dictionary_value_deltas(args.regenerate)
+    check_mixed_dictionary_value_replacements(args.regenerate)
     check_mixed_dictionary_value_delta_file(args.regenerate)
 
 

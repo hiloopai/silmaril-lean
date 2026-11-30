@@ -132,18 +132,31 @@ def Cursor.afterRecord (before : Cursor) (accepted : Many.Internal.RecordStep) (
 
 /-- Only the updated ID can release active capacity. Decode and work
 balances receive no credit when a replacement retires entries. -/
+def valueLimitsFor (limits : Stream.Limits) (entries current : Nat) : Stream.Replacement.Limits :=
+  { stream := { limits with entries := entries + current } }
+
 def valueLimits (limits : Stream.Limits) (before : Cursor) (current : Nat) : Stream.Replacement.Limits :=
-  { stream := { limits with entries := before.entries + current } }
+  valueLimitsFor limits before.entries current
 
 def valueWork (limits : Stream.Limits) (before : Cursor) : Nat :=
   before.wire.work - baseFrameWork limits.ipc.fields
+
+def remainingEntries (update : Update) (entries current count : Nat) : Nat :=
+  entries + current - (update.retained current + count)
+
+def updateWork (width current count : Nat) : Nat := baseFrameWork width + current + count
+
+def featureRequired (delta advertised : Bool) : Bool := !delta && !advertised
+
+def generationExhausted (delta : Bool) (current highest : Nat) : Bool :=
+  !delta && decide (current ≥ highest)
 
 def Cursor.updated (before : Cursor) (limits : Stream.Limits) (id : Int) (update : Update)
     (values : DictionaryValues) (current more size bodyLength count : Nat) : Cursor :=
   { before with
     active := updateSlots id update values before.active
-    wire := before.wire.advance size bodyLength (baseFrameWork limits.ipc.fields + current + count)
-    entries := before.entries + current - (update.retained current + count)
+    wire := before.wire.advance size bodyLength (updateWork limits.ipc.fields current count)
+    entries := remainingEntries update before.entries current count
     decoded := before.decoded - count
     updates := more }
 
@@ -161,8 +174,8 @@ def updateStep (limits : Stream.Limits) (input : KBytes) (advertised : Bool) (hi
   match lookup id before.active with
   | none => .refused (.stream (.unknownId id))
   | some slot =>
-    if !delta && !advertised then .refused (.replacementFeature id)
-    else if !delta && slot.generation ≥ highest then .refused (.generationLimit id)
+    if featureRequired delta advertised then .refused (.replacementFeature id)
+    else if generationExhausted delta slot.generation highest then .refused (.generationLimit id)
     else if baseFrameWork limits.ipc.fields > before.wire.work then .refused (.stream .workLimit)
     else
       match count : before.updates with
@@ -219,7 +232,7 @@ termination_by cursor.fuel
 
 def baseCapacity (limits : Limits) : Nat := min limits.many.stream.entries limits.decodedEntries
 
-def entriesUsed (limits : Limits) (pass : BasePass) : Nat := baseCapacity limits - pass.entries
+def entriesUsed {α : Type} (limits : Limits) (pass : BasePass α) : Nat := baseCapacity limits - pass.entries
 
 def baseError (limits : Limits) (cause : Many.Error) : Error :=
   if cause = .frame .entryLimit && limits.decodedEntries < limits.many.stream.entries then .baseDecodeLimit

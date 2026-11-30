@@ -127,3 +127,42 @@ appends across three batches. PyArrow 26.0.1 re-reads the exact base and
 delta layouts and compares each batch and its retained dictionary snapshot
 with the independent producer fixture. Native controls refuse a future
 index, a wrong typed delta, and overruns of the shared limits.
+
+## Replacement generations
+
+`Dictionary.Stream.Mixed.Values.Replacement.read` admits one full typed
+base per schema ID, then interleaved records, appends and full replacements.
+An append keeps the generation number. A replacement starts the next
+generation of the named ID and can shrink or empty its dictionary. Each
+record retains its optional indices and the active generation tags in
+dictionary schema order. Its live indices address only the dictionary in
+that generation. A required index can select a null dictionary cell.
+
+The replacement profile accepts an absent or empty Schema feature vector,
+or the singleton `DICTIONARY_REPLACEMENT` value. Following the many-ID
+replacement profile, a full post-base update requires that feature. The
+Arrow Schema definition uses value 1 to signal multiple full dictionaries
+with the same ID. [Arrow V5 feature definitions](https://github.com/apache/arrow/blob/apache-arrow-26.0.1/format/Schema.fbs#L66-L80) · [Many-ID replacement policy](arrow-ipc-dictionary-many-replacement-stream.md)
+
+The input wire limit covers all generations. Replacing a dictionary
+credits only its retired active entries. The cumulative decode budget
+never receives that credit. Both updates debit the old and incoming slots
+and the cost of binding the resulting active dictionaries. The shared
+update cap spans IDs, while the generation cap applies to each ID.
+
+`read_wire`, `TraceWire.update_at`, and `TraceWire.dictionary_at` link
+the completed prefix to the original frames, generation tags, layouts,
+validity bits and full-width slots. `replace_other` proves isolation by
+ID. `TraceWire.dictionary_stable` proves that the same earlier frames
+and indices retain their typed dictionary observations under later
+updates. The trace retains completed batches through the first refusal.
+
+PyArrow 26.0.1 produces shrinking Int32 and UTF-8 replacements at separate
+record boundaries, an Int32 append, and an empty Int32 replacement across
+five batches. The genuine producer omits the feature and the checked
+reader refuses its first replacement. The separately pinned Schema-only
+edit supplies the feature and preserves the complete post-Schema byte
+sequence. PyArrow independently replays both and verifies earlier
+dictionary snapshots after EOS. Native controls cover a retired UInt8
+index and a UTF-8 replacement frame relabeled under an Int32 ID.
+[Fixture hashes](../../scripts/arrow-ipc-dictionary/SHA256SUMS)
