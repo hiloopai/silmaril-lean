@@ -79,6 +79,19 @@ A continuation through `'+1 second', 'utc'` queries the original localtime
 second and then the next second, preserving the fractional millisecond
 part of the recovered date.
 
+## Signed localtime remainders
+
+A negative intermediate iJD can reach localtime before the final range
+check. The year mapping chooses the backend request, but the returned
+seconds inherit the original signed millisecond remainder. For
+`0, '-1 day', '+00:00:00.001', 'localtime', 'subsec'`, the UTC callback
+receives `946684800` and the direct datetime renderer emits
+`0000-01-01 00:00:00.''(`. The direct time renderer uses the same signed
+digit bytes. The ordered probes check neighboring remainders, whole
+seconds, the separate `strftime` observation, and NULL without localtime.
+[Pinned conversion and renderer](https://github.com/sqlite/sqlite/blob/57520227c95396ce39ba6ecaac8d475b78dd3964/src/date.c#L1273-L1348) ·
+[Shared Pure renderer](sqlite-datetime-pure.md)
+
 ## Omitted-time strftime and the clock range
 
 For every successful signed 64-bit VFS reading `jd` with

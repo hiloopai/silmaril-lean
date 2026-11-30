@@ -257,6 +257,30 @@ private def recoveryCases : List (List SqlValue × List SqlValue × Int × Strin
     some ([.localtime .localtimeR second, .localtime .localtimeR (second + 1)],
       result shifted, .beginStep)
 
+-- A localtime callback can restore a signed remainder from an off-grid
+-- iJD. Direct civil rendering and strftime observe those seconds differently.
+private def offGridShift (modifier : String) : List SqlValue :=
+  [.integer 0, text "-1 day", text modifier]
+
+private def offGridCases : List (String × String) :=
+  [("+00:00:00.001", "00:00:00.''("), ("+00:00:00.004", "00:00:00.''+"),
+   ("+00:00:00.999", "00:00:00.000"), ("+00:00", "00:00:00.000")]
+
+#guard offGridCases.all fun (modifier, civilTime) =>
+  let args := offGridShift modifier
+  let zoned := args ++ [text "localtime", text "subsec"]
+  let trace := [.localtime .localtimeR 946684800]
+  observe .time zoned utcProvider == some (trace, result civilTime, .beginStep) &&
+  observe .datetime zoned utcProvider ==
+    some (trace, result ("0000-01-01 " ++ civilTime), .beginStep) &&
+  observe .datetime args utcProvider == some ([], .value .null, .beginStep)
+#guard observe .datetime (offGridShift "+00:00:00.001" ++ [text "localtime"]) utcProvider =
+  some ([.localtime .localtimeR 946684800], result "0000-01-01 00:00:00", .beginStep)
+#guard observe .strftime (text "%f|%S|%T|%s" :: offGridShift "+00:00:00.001" ++
+    [text "localtime", text "subsec"]) utcProvider =
+  some ([.localtime .localtimeR 946684800], result "-0.999|00|00:00:00|-62167219200.998",
+    .beginStep)
+
 #guard observe .timediff [text "2023-03-01", text "2023-01-31"] =
   some ([], result "+0000-00-29 00:00:00.000", .beginStep)
 

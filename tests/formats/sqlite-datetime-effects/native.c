@@ -174,6 +174,34 @@ static void modifier_recovery_cases(sqlite3 *db) {
     }
 }
 
+static void signed_remainder_cases(sqlite3 *db) {
+    const struct {
+        const char *modifier;
+        const char *time;
+        const char *datetime;
+    } cases[] = {
+        {"+00:00:00.001", "00:00:00.''(", "0000-01-01 00:00:00.''("},
+        {"+00:00:00.004", "00:00:00.''+", "0000-01-01 00:00:00.''+"},
+        {"+00:00:00.999", "00:00:00.000", "0000-01-01 00:00:00.000"},
+        {"+00:00", "00:00:00.000", "0000-01-01 00:00:00.000"},
+    };
+    for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); ++i) {
+        char sql[256];
+        const int length = snprintf(sql, sizeof(sql),
+            "SELECT time(0,'-1 day','%s','localtime','subsec'),"
+            "datetime(0,'-1 day','%s','localtime','subsec'),datetime(0,'-1 day','%s')",
+            cases[i].modifier, cases[i].modifier, cases[i].modifier);
+        running_case = "signed remainder probe";
+        require(length >= 0 && (size_t)length < sizeof(sql), "format SQL");
+        query(db, sql, SQLITE_ROW, 3, (const char *[]){cases[i].time, cases[i].datetime, NULL},
+              "RR", (sqlite3_int64[]){946684800, 946684800});
+    }
+    query(db, "SELECT datetime(0,'-1 day','+00:00:00.001','localtime'),"
+              "strftime('%f|%S|%T|%s',0,'-1 day','+00:00:00.001','localtime','subsec')",
+          SQLITE_ROW, 2, (const char *[]){"0000-01-01 00:00:00", "-0.999|00|00:00:00|-62167219200.998"},
+          "RR", (sqlite3_int64[]){946684800, 946684800});
+}
+
 static void strftime_clock_range(sqlite3 *db) {
     clock_reading = INT64_C(464269060799999);
     query(db, "SELECT strftime('%F %T %f')", SQLITE_ROW, 1,
@@ -243,6 +271,7 @@ int main(void) {
               (const char *[]){"2000-01-03 00:00:00.000", NULL, "2000-01-02 00:00:00.000", NULL},
               "RR", (sqlite3_int64[]){946857600, 946771200});
         modifier_recovery_cases(db);
+        signed_remainder_cases(db);
         start_reset_cases(db);
         query(db, "SELECT timediff('2023-03-01','2023-01-31')",
               SQLITE_ROW, 1, (const char *[]){"+0000-00-29 00:00:00.000"}, "", NULL);
