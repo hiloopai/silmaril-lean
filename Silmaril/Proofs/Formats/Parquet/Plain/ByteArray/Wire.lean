@@ -155,23 +155,29 @@ public theorem encode_ok_iff {limits : Limits} {values : List Bytes} {source : B
   constructor
   · intro h
     unfold encode at h
-    split at h
-    · contradiction
-    · rename_i hrepr
-      split at h
+    cases measured : Parquet.Plain.ByteArray.measure limits values with
+    | error cause => simp [measured, Except.map] at h
+    | ok size =>
+      simp [measured, Except.map] at h
+      subst source
+      unfold Parquet.Plain.ByteArray.measure at measured
+      split at measured
       · contradiction
-      · rename_i hcap
-        split at h
+      · rename_i hrepr
+        split at measured
         · contradiction
-        · rename_i total
-          cases h
-          exact ⟨by omega, Bytes.toList_ofList _, fun value member =>
-            ⟨repr.mp (by simpa using hrepr) value member,
-              cap.mp (by simpa using hcap) value member⟩⟩
+        · rename_i hcap
+          dsimp only at measured
+          split at measured
+          · contradiction
+          · rename_i total
+            exact ⟨by omega, Bytes.toList_ofList _, fun value member =>
+              ⟨repr.mp (by simpa using hrepr) value member,
+                cap.mp (by simpa using hcap) value member⟩⟩
   · rintro ⟨total, bytes, fits⟩
     have hrepr := repr.mpr fun value member => (fits value member).1
     have hcap := cap.mpr fun value member => (fits value member).2
-    simp [encode, hrepr, hcap, Nat.not_lt_of_ge total, ← bytes]
+    simp [encode, Parquet.Plain.ByteArray.measure, Except.map, hrepr, hcap, Nat.not_lt_of_ge total, ← bytes]
 
 public theorem decode_size {limits : Limits} {count : Nat} {source : Bytes} {values : List Bytes}
     (h : decode limits count source = .ok values) : source.length = encodedSize values := by
