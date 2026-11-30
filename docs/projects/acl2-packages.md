@@ -77,6 +77,9 @@ host and paths. The missing-certificate check removes each certificate in a
 separate run and requires replay to stop before loading the consumer. Native
 certification and the differential sample are observations of this fixture.
 
+The same package reader supports singleton recursive definitions with a
+supplied CDR certificate. [Recursive admission from package source](acl2-package-recursion.md)
+
 ## Open reader and package rules for x86isa
 
 - Import expressions need ordered evaluation or a pinned native export.
