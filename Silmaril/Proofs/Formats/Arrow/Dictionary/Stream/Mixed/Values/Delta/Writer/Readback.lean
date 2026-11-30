@@ -59,7 +59,7 @@ private theorem column_slots {ordinal column : Nat} {binding : Binding} {values 
       cases exactColumn
       rfl
 
-private theorem batch_slots {ordinal column : Nat} {bindings : List Binding} {columns : List RecordColumn}
+theorem batch_slots {ordinal column : Nat} {bindings : List Binding} {columns : List RecordColumn}
     {batch : Values.Batch}
     (success : expandBatchWith (expandColumn ordinal) (.shape layoutError) column bindings columns = .ok batch) :
     batch.map original = columns.map supplied := by

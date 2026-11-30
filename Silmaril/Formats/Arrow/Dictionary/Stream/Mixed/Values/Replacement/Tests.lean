@@ -1,7 +1,7 @@
 module
 
 import Silmaril.Data.IncludeBytes
-import Silmaril.Formats.Arrow.Dictionary.Stream.Mixed.Values.Replacement.Defs
+public import Silmaril.Formats.Arrow.Dictionary.Stream.Mixed.Values.Replacement.Defs
 import Silmaril.Formats.Arrow.Dictionary.Stream.Mixed.Values.Tests
 
 namespace Silmaril.Formats.Arrow.Dictionary.Stream.Mixed.Values.Replacement.Tests
@@ -33,7 +33,7 @@ private def first : Batch :=
    .plain (int32 [some (-1), none, some 0, some 1]).cells,
    .dictionary [some 1, some 2, some 0, some 1] (utf8 [none, some "old", some "é", none])]
 
-private def expected : Trace :=
+public def expected : Trace :=
   ⟨true, Values.Tests.expected.fields,
    [(0, int32 [some (-2147483648), none, some 7]), (1, utf8 [some "é", none, some "old"])],
    [.record [(0, 0), (1, 0)] first,

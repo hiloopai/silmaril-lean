@@ -92,9 +92,12 @@ def initialCursor {fields : List MixedValueField} (limits : Limits) (pass : Base
   ⟨active, wire, limits.many.stream.entries - used, limits.many.stream.ipc.batches,
     limits.updates, limits.many.stream.totalRows⟩
 
+def rebindWorkFor (limits : Stream.Limits) (entries : Nat) (update : Update) (current count : Nat) : Nat :=
+  bindingWork limits.ipc.fields (limits.entries - remainingEntries update entries current count)
+
 def rebindWork {fields : List MixedValueField} (limits : Stream.Limits) (before : Cursor (Active fields))
     (update : Update) (current count : Nat) : Nat :=
-  bindingWork limits.ipc.fields (limits.entries - remainingEntries update before.entries current count)
+  rebindWorkFor limits before.entries update current count
 
 def consumeUpdate {fields : List MixedValueField} (limits : Stream.Limits)
     (before : Cursor (Active fields)) (after : Active fields) (update : Update)

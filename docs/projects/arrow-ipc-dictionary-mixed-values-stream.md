@@ -166,3 +166,29 @@ sequence. PyArrow independently replays both and verifies earlier
 dictionary snapshots after EOS. Native controls cover a retired UInt8
 index and a UTF-8 replacement frame relabeled under an Int32 ID.
 [Fixture hashes](../../scripts/arrow-ipc-dictionary/SHA256SUMS)
+
+### Writing replacement generations
+
+`Dictionary.Stream.Mixed.Values.Replacement.Writer.emit` accepts the
+schema and full typed bases, a permutation of base IDs, and caller-ordered
+record, append and replacement steps. It advertises the singleton
+`DICTIONARY_REPLACEMENT` feature when the steps include a full replacement.
+Base-only and append-only inputs use the ordinary featureless Schema.
+
+The writer preflights all steps and the feature's wire allowance before
+packing frames. It checks declared types, per-generation live index
+bounds, wire representability, required indices, and the shared entry,
+decode, work, row and wire budgets. A replacement may shrink or empty
+its dictionary. Appends retain the active generation.
+
+`emit_roundtrip` proves exact public-reader recovery of the advertised
+feature, schema, ordered bases and updates, original optional indices,
+and active-generation record expansions through EOS. `emit_prefix`
+preserves earlier observations for successful extensions, including
+extensions that add the Schema feature.
+
+PyArrow 26.0.1 reads the emitted fixture with shrinking Int32 and UTF-8
+replacements, an Int32 append and an empty replacement across five
+batches. It checks each batch's snapshot after EOS. Native controls
+refuse a retired index and a wrong typed replacement. An append-only
+case produces the same bytes as the existing typed append writer.
