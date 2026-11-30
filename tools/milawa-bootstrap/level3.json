@@ -1,0 +1,13 @@
+{
+  "stage_events": 1046,
+  "manifest_sha256": "d0d1cecf76aa33abcdb652abba54a6c5e92f1d581894e150430bd491a5249a33",
+  "cumulative_manifest_sha256": "c97114d950b43c348c4793f35e01565f9b2e0526b9a32eafaaa3b45f89d0ebc7",
+  "control_event_sha256": "21a2d3a4a3dafefa23142a53628d14e89e8f5684db80c7c5fc890b76487851f6",
+  "control_proof_sha256": "30f1a6488d3e961ce38a1b4e286fe093860bbe2c4cbe4c41220d5bbb8b531ad4",
+  "streams": {
+    "level3-stage": "200c3c1eed6d33ffcb5a8d8e351d1c7e9db9084b78270aa3b5e723e7dee91e1b",
+    "level3-stage-missing-fidelity": "23432d5b9aa63fe1fc1cbd04ac3d0155842176edcf861aede2311c1f9f16f382",
+    "through-level3": "1a57eeae63ddbd12de28cc951d8f39112717114a2812e171b405acdb02717f29",
+    "through-level3-missing-fidelity": "61f52bbe2a9ed3dbae0d4f710651a36858a2e8fc717ad1f86ed6ee2d77a280f5"
+  }
+}
