@@ -1,8 +1,9 @@
 # Compact C layout and pointers
 
-This prototype implements the C2 layout workstream using the shared Flow
-interface.
-[Flow architecture](architecture.md) · [Workstream contract](workstreams.md)
+Compact C Layout models direct struct member reads, fixed layout queries,
+and bounded array pointer operations under LP64. The worked member fixture
+follows `p->value` through compact evaluation, C2, and Core.
+[Flow architecture](architecture.md)
 
 ## Model and entry contract
 
@@ -26,14 +27,14 @@ profile.
 | Member read | A supplied live object ID, matching nominal tag and slab schema, named direct field and initialized signed observation in range | Null or absent provenance, wrong tag/schema, missing member, uninitialized data, bit-fields, unions, flexible arrays, packed or explicitly aligned fields, qualified/atomic access, arbitrary C alias forms |
 | Layout query | `sizeof` of either complete slab, `offsetof` of a named direct field in it | Incomplete types, VLA sizes, layout attributes, arbitrary nested designators or expression `sizeof` |
 | Pointer formation and load | One registered positive-length array of signed char or signed int, a stride-aligned starting displacement, a signed index and an in-range result. Formation admits the endpoint. Loading requires a strictly interior index and initialized value | Pointer/integer round trips, address aliasing, pointer subtraction/comparisons, cross-object traversal and unchecked byte offsets |
-| Flow | Read-only object table, checked signed locals, sequencing, truth on signed values, one projected read followed by a related continuation | C allocation/deallocation, lifetime transitions, block cleanup, writes through pointers, scalar cast semantics |
+| Layout Flow | Read-only object table, checked signed locals, sequencing, truth on signed values, one projected read followed by a related continuation | C allocation/deallocation, lifetime transitions, block cleanup, writes through pointers |
 
-The caller supplies the entry table. Compact storage consists of logical
-object IDs, typed field or cell observations and object-relative offsets.
-Absolute addresses and initialized bytes belong to the seeded C2 and Core
-execution states. A struct member location retains the parent ID, nominal
-tag, member path, relative byte offset and type. An array pointer retains
-the array ID, element type and byte displacement within that same object.
+The caller supplies the entry table. Compact storage consists entirely of
+logical object IDs, typed field or cell observations, and object-relative
+offsets. Absolute addresses and memory bytes belong to the seeded C2 and
+Core execution states. A struct member location retains the parent ID,
+nominal tag, member path, relative byte offset, and type. An array pointer
+retains the array ID, element type, and byte displacement within that object.
 The element index is the displacement divided by the checked stride. The
 byte extent is the cell count times the stride and is capped at
 `2^63 - 1`. Formation checks both
@@ -45,7 +46,7 @@ unobservable and missing cells are uninitialized. Successful compact expressions
 leave the object table and locals unchanged. A Flow declaration extends only the
 private slot table.
 
-## Kernel laws and the scalar handoff
+## Layout laws
 
 `Layout.Thms` proves size/alignment and ordered named offsets against the pinned Cerberus layout
 operations for both admitted declarations and any tag symbol. The member laws
@@ -74,93 +75,28 @@ The related syntax can branch, introduce declarations and return or stop.
 The closed example initializes a slot from the field, branches on it and
 returns it.
 
-The survey's candidate for the first joint exercise is
-`return (int)(unsigned char)p->value;`. For the same padded-struct source,
-the survey observed 37 in C2 and seeded Core with the initialized `value`
-field set to 37 at byte offset 4. This is a closed result for that seed.
+## Read a field and cast it
 
-### Proposed joint adapter
+In the joint fixture, `return (int)(unsigned char)p->value;` reads the
+initialized signed `int` value `n` into a private Scalar slot. The fixture checks
+static admission and both dynamic cast premises. The unsigned cast computes
+`n % 256`, which fits in the outer signed `int`. Compact evaluation,
+projected Scalar Flow, C2, and Core all return 37, 255, and 44 for seeds 37,
+−1, and 300 in the recorded bounded runs.
+[Worked C source](../../../examples/compiles-to/compact-layout-scalar/field-cast.c) ·
+[Joint fixture and reproduction](layout-scalar.md)
 
-PR #5524 at `ff91b3d8b588bc17a4b92730aba287c08cc38fa5` documents
-`Expr.admit`, `defined_cast`, `observeSignedInt` and `body_run_agrees`.
-The merged import is `Silmaril.Compiler.C.Compact.Scalar.Defs`.
-Its `Scalar.ErasedExpr.admit` takes the scope and expected type and returns
-a scoped `Expr scope ty`. Admission checks capacity,
-lexical scope and the result type. `ErasedExpr.asSignedInt` specializes it
-to `.int`.
-[Pinned scalar notes](https://github.com/hiloopai/silmaril-lean/blob/ff91b3d8b588bc17a4b92730aba287c08cc38fa5/docs/projects/compact-c/scalars.md) ·
-[Merged scalar module](https://github.com/hiloopai/silmaril-lean/blob/189fb64b393e9ca19d8f7f9a65143100a52119cf/Silmaril/Compiler/C/Compact/Scalar/Defs.lean) ·
-[Merged scalar notes](https://github.com/hiloopai/silmaril-lean/blob/043b047c3c2287cf1163977697bbda94aa763bc0/docs/projects/compact-c/scalars.md)
-
-Admit `.cast .int (.cast .uchar (.slot .int 0))` with
-`ErasedExpr.asSignedInt [.int]`. The continuation takes a successful
-layout value `.signed .sint n` and evaluates the admitted expression with
-`Scalar.Env.ofRead` over a function that returns `some n` at slot 0 and
-`none` elsewhere. The slot binds the signed 32-bit field observation
-for this evaluation alone. `Expr.eval_erase` relates this evaluation to
-the pure `ErasedExpr.eval` reader interface. The continuation returns
-the signed-int result with its input state. Give layout stops and scalar
-`C0.Stop` values separate constructors in a sum, and use the layout
-type-mismatch stop for an unexpected input value tag.
-
-The proposed boundary theorem is `Flow.Step.Agrees view.StateRel Eq Eq` between
-`Layout.semantics.eval (.member view.ref view.field)` and
-`view.semantics.eval .read`, each bound to this continuation with stops
-lifted into the same sum. Use `projection_agrees` for the first steps.
-Equal signed field values give identical slot readers, so the continuation
-preserves `view.StateRel` on success and propagates equal stops.
-`Flow.Step.Agrees.bind` gives agreement of the composed steps.
-[`Flow.Step.Agrees.bind`](../../../Silmaril/Compiler/C/Flow/Thms.lean) ·
-[`projection_agrees`](../../../Silmaril/Compiler/C/Compact/Layout/Thms.lean)
-
-For the successful fixture, discharge the dynamic premises separately
-from admission. The initialized slot must yield an in-range signed
-`int` value `n`. Apply `Scalar.Expr.defined_cast` to each cast. The
-inner operand must evaluate to `n` and satisfy `.uchar.castDefined n`.
-The inner cast must produce `m` with `.int.castDefined m` for the outer
-cast. The scalar bounds give `0 ≤ m ≤ 255` for the successful unsigned
-cast. The seed-37 check establishes `n = m = 37` and expects 37 from the
-composed step.
-
-For a scalar body check, seed a fresh scalar activation with the single
-typed slot `#[⟨.int, n⟩]` and return the admitted expression's erasure
-in a body with an empty declaration list. Its scope is `[.int]` and its
-slot count and expression depth are within the scalar limits.
-`Scalar.Expr.eval_flow` links the pure continuation to the scalar
-expression step in this activation. Apply `Scalar.observeSignedInt` to the
-body result and expect `.ok (some 37)` at the seed. Fallthrough maps to
-`.ok none` and a stopped body propagates its stop.
-
-`Scalar.body_run_agrees` can compare the scalar body with a matched body
-that adds a final same-type cast. Use equal scalar entries, matched empty
-declaration lists and `ErasedExpr.Rel.castSelf` with room for the extra
-cast. This establishes agreement on typed returns, fallthrough, final
-slot state and stops before projection. The field-read handoff concerns
-one normalized activation with a fixed live-object table and append-only
-scalar slots.
-
-For the scalar-to-C0 check, `Scalar.Expr.eval_toAil` applies to the canonical slot
-cast when slot 0's symbol reads as `n` in the C0 frame and environment,
-the scalar evaluation succeeds, and fuel is at least the cast tree's
-depth of 3. The full same-source C2 and seeded Core runs remain separate
-fixture checks. Their entry witness links the live compact object ID and
-nominal tag to the aligned 12-byte C2 extent and the live Core allocation.
-The Core parameter's stored pointer must carry that allocation ID and
-refer to its base. The witness matches the initialized signed-int
-observation at the direct `value` field path, offset 4 within each object.
-The scalar slot contains this observed integer, while the provenance
-witness stays with the layout entry.
-[Merged scalar theorems](https://github.com/hiloopai/silmaril-lean/blob/043b047c3c2287cf1163977697bbda94aa763bc0/Silmaril/Compiler/C/Compact/Scalar/Thms.lean)
-
-The joint fixture must pin the Core runtime in its execution record.
-Use the corrected explorer runtime or explicitly identify the chosen
-runtime and limit the observation to that configuration. A run with a
-captured runtime is evidence for that runtime. The scalar workstream tracks
-the explorer conversion mismatch and correction in PR #5526. The layout
-laws apply independently of this runtime choice.
-[Explorer conversion work #5526](https://github.com/hiloopai/silmaril-lean/pull/5526) ·
-[`ElabAil` runtime configuration](../../../Silmaril/Project/Shapes/C/Defs.lean) ·
-[Scalar workstream](workstreams.md)
+`LayoutScalar.run_agrees` uses `Flow.Step.Agrees.bind` to compose the
+checked read with an admitted Scalar continuation over one signed-int slot.
+`EntryRel` supplies a live object ID, matching nominal tag and slab schema,
+member metadata, an aligned base, and the same initialized in-range integer
+in the field projection and the typed slot. The composed steps agree on
+the typed result or stop and preserve `EntryRel` on success. Layout and
+Scalar stops carry separate tags. The generic theorem covers the compact
+Flow handoff, and `run_readonly` preserves the complete Layout state on
+success.
+[Adapter and entry relation](../../../Silmaril/Compiler/C/Compact/LayoutScalar/Defs.lean) ·
+[Agreement and preservation theorems](../../../Silmaril/Compiler/C/Compact/LayoutScalar/Thms.lean)
 
 ## Exact source and model checks
 
@@ -175,46 +111,43 @@ laws apply independently of this runtime choice.
 | Same two query sources and [`offset.c`](../../../examples/compiles-to/compact-layout/offset.c) | Actual explorer elaboration via `FrontendAil` → `ElabAil` | Typed Ail obtained for all three sources. Explorer elaboration refuses each input before execution |
 | [`array-read.sexp`](../../../examples/compiles-to/compact-layout/array-read.sexp) and [`array-past.sexp`](../../../examples/compiles-to/compact-layout/array-past.sexp) | Standalone compact-model inputs with `arrayEntry` from `Model.lean` | Kernel checks return signed int −7 and form the one-past pointer at displacement 12. Loading that endpoint gives `outOfBounds` |
 
-The two array S-expressions have model-state inputs only. The separate
-`offset.c` source checks elaborator coverage. The C2 and Core runs
-reproduced below exercise the member read.
+The two array fixtures are model-only, with the compact S-expressions and
+`arrayEntry` as their sole inputs. The separate `offset.c` source stops at
+the pointer-addition elaboration guard. The C2 and Core executions in this
+guide are member reads.
 
-The direct `offsetof` spelling is the frontend's keyword form. The two
-query expressions reach the elaborator's unsupported expression-form case.
-The pointer addition reaches the direct scalar arithmetic operand guard.
-`elabRefusals` records the exact diagnostics. These refusals happen after
-successful C parsing and typing and report coverage gaps in the Lean
-Ail-to-Core port. The scalar fixture's unported `float_of_string`
-diagnostic has the same status. A C undefined behavior judgment requires
-separate semantic evidence.
-[Scalar rejection fixtures](scalars.md#wire-fixtures-and-execution)
+`sizeof.c`, `offsetof.c`, and `offset.c` all parse and type-check to Ail.
+The direct `offsetof` spelling uses the frontend's keyword form. The query
+expressions reach the elaborator's unsupported-expression diagnostic, and
+pointer addition reaches its direct scalar arithmetic operand guard.
+`elabRefusals` records these coverage limits in the Lean Ail-to-Core port.
+A C undefined behavior judgment is a separate semantic question.
+[Elaboration checks](../../../examples/compiles-to/CompilesToExamples/CompactLayout/Checks.lean)
 
-The same exact member Ail supplies the function and struct tag for both the
-compact projection and the seeded C2 call. The seed values are `prefix = -3`,
-`value = 37`, and `tail = 9`. The compact object ID 0 denotes the aligned
-12-byte C2 extent returned by the flat allocator. The Core binding maps it
-to live allocation ID 7 at byte address 8192. Core's separate parameter
-allocation ID 0 at 12288 stores an allocated pointer with provenance 7 and
-the exact target tag. `entriesRelated` checks the allocation metadata and
-pointer load, then independently reads each initialized typed field at its
-relative byte offset in C2 and Core and compares it with the compact
-observation. Core starts after caller-side parameter setup and uses
-`Core.Dynamics.run` at that procedure entry. The closed return comparison
-is for that seed and bounded scheduler run.
+The exact typed Ail supplies the function, the `value` member path, and the
+matched nominal struct tag, numbered 1 in this Ail. The fixture supplies
+the binding for `p` that chooses live compact object ID 0. That entry has tag 1 and schema `padded`,
+giving `(member 0 1 padded value)`. The initialized fields are
+`prefix = -3`, `value = 37`, and `tail = 9` at byte offsets 0, 4, and 8.
+The same compact object denotes a 12-byte C2 extent with alignment 4,
+returned by the flat allocator, and maps to live, unexposed Core allocation
+7 at byte address 8192. Core's separate eight-byte parameter allocation 0 at
+12288 stores a typed pointer to that base with provenance 7 and the exact
+target tag.
 
-`Checks.lean` binds the fixture's generated compact expression and origin sidecar to the
-quoted Ail. In `(member 0 1 padded value)`, object ID 0 comes from the
-fixture's seeded binding for `p`. Tag 1 comes from the matched Ail struct
-tag. That pair names the object selected by the seed. The origin table
-uses the actual member-expression location for
-compact occurrence 0. `elaboratesMember` proves the exact Ail-to-Core
-elaboration equality. The compiled frontend guard compares source-derived
-bytes to the quoted Ail artifact. A separate compiled guard checks the entry
-relation and the three execution observations. An entry-parametric C2/Core
-bridge would need a
-simulation relating distinct live object IDs to C2 regions and Core allocation
-provenance, and preservation of the typed subobject relation through parameter
-setup, member-address evaluation and all admitted continuations and schedules.
+`entriesRelated` checks allocation metadata, alignment, and the stored
+pointer, then compares each initialized typed field in C2 and Core with
+the compact observation. Core starts at the procedure entry after caller-side
+parameter setup. The return comparison covers this seed and schedule.
+
+`Checks.lean` binds the compact expression and origin sidecar to the
+quoted Ail. The sidecar uses the member-expression location for compact
+occurrence 0. `elaboratesMember` proves the exact Ail-to-Core elaboration
+equality with the Core capture under the Explorer LP64 runtime. The compiled
+frontend check compares source-derived Ail with the quoted artifact. A
+separate check verifies the entry relation and the three execution
+observations.
+[Explorer LP64 runtime correction](https://github.com/hiloopai/silmaril-lean/pull/5526) ·
 [Seeded fixture and routes](../../../examples/compiles-to/CompilesToExamples/CompactLayout/Fixture.lean) ·
 [Exact artifact and route checks](../../../examples/compiles-to/CompilesToExamples/CompactLayout/Checks.lean)
 
@@ -243,8 +176,8 @@ python3 -I tools/compiler-explorer/cexplorer.py ingest "$out/explorer.sqlite" "$
 python3 -I tools/compiler-explorer/cexplorer.py serve "$out/explorer.sqlite"
 ```
 
-The standalone explorer manifest hashes the exact member source, typed Ail,
-Core, compact expression and origin sidecar. It supplies a preview with
-selectable artifacts. It has no proof badge because the existing explorer
-evidence families bind different artifact roles and statements. The Lean
-checks and replay above provide the evidence for this dialect.
+The standalone Explorer manifest hashes the member source, typed Ail, Core,
+compact expression, and origin sidecar. The preview makes these artifacts
+selectable. The current manifest has an empty obligations list. The Lean
+checks and replay above verify the fixture.
+[Standalone Explorer manifest](../../../examples/compiles-to/compact-layout/explorer.json)
