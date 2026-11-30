@@ -3,6 +3,7 @@ module
 public import Silmaril.Logic.Milawa.SecondSwitch.Defs
 import Silmaril.Logic.Milawa.FirstSwitch.Thms
 import Silmaril.Logic.Milawa.Level3.Thms
+public import Silmaril.Logic.Milawa.Admission.Thms
 
 public section
 
@@ -16,15 +17,27 @@ theorem install_authorized {prior : Predecessor} {raw : FirstSwitch.RawCommand} 
       (∃ receipt : Fidelity prior.state, prior.fidelity = some receipt) ∧
       next.history = prior.state.history := by
   classical
-  by_cases record : raw = switchCommand <;> by_cases active : prior.state.active = .level2 <;>
-    by_cases pins : hasPinnedBodies prior.state.history = true <;>
-    by_cases gate : wrapperGate prior.state.history.context = true <;>
-    by_cases mem : Staged.fidelity candidate ∈ prior.state.history.context.theorems <;>
-    cases receiptEq : prior.fidelity <;>
-    simp_all [Predecessor.install]
-  rename_i receipt
-  subst next
-  exact ⟨⟨receipt, trivial⟩, rfl⟩
+  by_cases record : raw = switchCommand
+  swap
+  · simp [Predecessor.install, record] at installed
+  by_cases active : prior.state.active = .level2
+  swap
+  · simp [Predecessor.install, record, active] at installed
+  by_cases pins : hasPinnedBodies prior.state.history = true
+  swap
+  · simp [Predecessor.install, record, active, pins] at installed
+  cases receiptEq : prior.fidelity with
+  | none => simp [Predecessor.install, record, active, pins, receiptEq] at installed
+  | some receipt =>
+    by_cases mem : Staged.fidelity candidate ∈ prior.state.history.context.theorems
+    swap
+    · simp [Predecessor.install, record, active, pins, receiptEq, mem] at installed
+    by_cases gate : wrapperGate prior.state.history.context = true
+    swap
+    · simp [Predecessor.install, record, active, pins, receiptEq, mem, gate] at installed
+    simp [Predecessor.install, record, active, pins, receiptEq, mem, gate] at installed
+    subst next
+    exact ⟨record, active, pins, gate, mem, ⟨receipt, rfl⟩, rfl⟩
 
 theorem fidelity_derivable {after : FirstSwitch.State} (receipt : Fidelity after) :
     ∃ before : FirstSwitch.State,
@@ -45,5 +58,29 @@ theorem restricted_verify_derivable {state : Restricted} {raw : FirstSwitch.RawC
       · simp [Restricted.verify, exact, wellFormed, gate] at accepted
     · simp [Restricted.verify, exact, wellFormed] at accepted
   · simp [Restricted.verify, exact] at accepted
+
+theorem verifyFidelity_refines {prior : FirstSwitch.State} {raw : FirstSwitch.RawCommand}
+    {dag : Level2.Dag} {next : Predecessor} (accepted : verifyFidelity prior raw dag = .ok next) :
+    prior.admitDagVerify raw (Staged.fidelity candidate) dag = .ok next.state := by
+  unfold verifyFidelity at accepted
+  split at accepted <;> try contradiction
+  split at accepted <;> try contradiction
+  split at accepted <;> try contradiction
+  rename_i checked
+  cases accepted
+  exact checked
+
+theorem restricted_verify_refines {state : Restricted} {raw : FirstSwitch.RawCommand}
+    {statement : Formula} {dag : Level2.Dag} {next : Admission.State}
+    (accepted : state.verify raw statement dag = .ok next) :
+    ∃ proof, (Admission.Event.verify ⟨"", statement, proof⟩).admit state.history = .ok next := by
+  have derived := restricted_verify_derivable accepted
+  simp only [Restricted.verify] at accepted
+  split at accepted <;> try contradiction
+  split at accepted <;> try contradiction
+  split at accepted <;> try contradiction
+  split at accepted <;> try contradiction
+  cases accepted
+  exact Admission.Event.verify_of_derivable state.history derived
 
 end Silmaril.Milawa.SecondSwitch.Proofs

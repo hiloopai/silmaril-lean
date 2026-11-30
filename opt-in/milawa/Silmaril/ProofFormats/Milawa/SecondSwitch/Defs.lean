@@ -23,20 +23,25 @@ private def requireRejection {α : Type} (result : Except String α) (expected :
   | .error message => if message = expected then .ok () else .error message
   | .ok _ => .error "second-switch negative control unexpectedly accepted"
 
+/-- Decode the pinned control once for use on both sides of the switch. -/
+def readReflexivityControl (raw : RawCommand) (text : String) :
+    Except String (RawCommand × Level2.Dag) := do
+  let statement := Level3.reflexivityAxiom
+  let header := Object.application "VERIFY" [.symbol "REFLEXIVITY-CONTROL", statement.toObject]
+  let proof := Object.application "BUILD.REFLEXIVITY" [statement.toObject]
+  let (actualProof, dag) ← readLevel3Dag text false
+  if raw.header != header || raw.path != some "Proofs/reflexivity-control.proof" || actualProof != proof then
+    throw "expected the exact Level 3 successor control"
+  return ({ raw with proof := some actualProof }, dag)
+
 /-- Replay the original two-record tail and controls from the live 5,656 state.
 The control runs against both checkers on the same decoded appeal. -/
 def secondSwitchTail (prior : FirstSwitch.State) (fidelity switch control : RawCommand)
     (fidelityText controlText : String) : Except String SecondSwitch.Restricted := do
   requireRejection (({ state := prior } : SecondSwitch.Predecessor).install switch)
     "the exact Level 3 fidelity formula has not been verified by Level 2"
+  let (controlRaw, controlDag) ← readReflexivityControl control controlText
   let statement := Level3.reflexivityAxiom
-  let expectedHeader := Object.application "VERIFY" [.symbol "REFLEXIVITY-CONTROL", statement.toObject]
-  let expectedProof := Object.application "BUILD.REFLEXIVITY" [statement.toObject]
-  let (controlProof, controlDag) ← readLevel3Dag controlText false
-  if control.header != expectedHeader || control.path != some "Proofs/reflexivity-control.proof" ||
-      controlProof != expectedProof then
-    throw "expected the exact Level 3 successor control"
-  let controlRaw := { control with proof := some controlProof }
   requireRejection (prior.admitDagVerify controlRaw statement controlDag)
     "VERIFY has no checked Level 1 witness"
   let (proof, dag) ← readLevel2Dag fidelityText false

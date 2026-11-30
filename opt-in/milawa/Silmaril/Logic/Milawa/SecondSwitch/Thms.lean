@@ -29,4 +29,17 @@ theorem restricted_verify_derivable {state : Restricted} {raw : FirstSwitch.RawC
     BaselineDerivable state.history.context statement :=
   Proofs.restricted_verify_derivable accepted
 
+/-- The fidelity receipt and admitted state come from one graph VERIFY in the live context. -/
+theorem verifyFidelity_refines {prior : FirstSwitch.State} {raw : FirstSwitch.RawCommand}
+    {dag : Level2.Dag} {next : Predecessor} (accepted : verifyFidelity prior raw dag = .ok next) :
+    prior.admitDagVerify raw (Staged.fidelity candidate) dag = .ok next.state :=
+  Proofs.verifyFidelity_refines accepted
+
+/-- A restricted native VERIFY gives the exact baseline successor history. -/
+theorem restricted_verify_refines {state : Restricted} {raw : FirstSwitch.RawCommand}
+    {statement : Formula} {dag : Level2.Dag} {next : Admission.State}
+    (accepted : state.verify raw statement dag = .ok next) :
+    ∃ proof, (Admission.Event.verify ⟨"", statement, proof⟩).admit state.history = .ok next :=
+  Proofs.restricted_verify_refines accepted
+
 end Silmaril.Milawa.SecondSwitch

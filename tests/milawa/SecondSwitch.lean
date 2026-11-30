@@ -1,6 +1,7 @@
 module
 
 import Silmaril.Logic.Milawa.SecondSwitch.Thms
+import Silmaril.Logic.Milawa.Admission.Thms
 import Silmaril.Logic.Milawa.Level3.Thms
 import Silmaril.ProofFormats.Milawa.SecondSwitch.Defs
 meta import Silmaril.ProofFormats.Milawa.SecondSwitch.Defs
@@ -120,3 +121,6 @@ public def main (args : List String) : IO Unit := do
 #print axioms SecondSwitch.install_authorized
 #print axioms SecondSwitch.fidelity_derivable
 #print axioms SecondSwitch.restricted_verify_derivable
+#print axioms Admission.Event.verify_of_derivable
+#print axioms SecondSwitch.verifyFidelity_refines
+#print axioms SecondSwitch.restricted_verify_refines

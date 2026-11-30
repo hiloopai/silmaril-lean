@@ -32,7 +32,7 @@ structure Predecessor where
   state : FirstSwitch.State
   fidelity : Option (Fidelity state) := none
 
-def verifyFidelity (prior : FirstSwitch.State) (raw : RawCommand) (dag : Level2.Dag) :
+@[expose] def verifyFidelity (prior : FirstSwitch.State) (raw : RawCommand) (dag : Level2.Dag) :
     Except String Predecessor :=
   if exact : exactFidelity raw then
     if active : prior.active = .level2 then
