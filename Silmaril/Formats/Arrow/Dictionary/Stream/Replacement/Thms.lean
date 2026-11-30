@@ -7,6 +7,10 @@ public section
 
 namespace Silmaril.Formats.Arrow.Dictionary.Stream.Replacement
 
+theorem Update.apply_toList (update : Update) (current : Array (Option String)) (entries : DictionaryValues) :
+    (update.apply current entries).toList = update.values current.toList entries :=
+  Proofs.Formats.Arrow.Dictionary.Stream.Replacement.apply_toList update current entries
+
 /-- At a record event, its generation and expansion are determined by the
 dictionary updates strictly before it. Later events cannot change the result. -/
 theorem generation_lookup {generation : Nat} {dictionary : DictionaryValues}

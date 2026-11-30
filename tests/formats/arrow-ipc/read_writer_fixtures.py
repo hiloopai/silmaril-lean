@@ -72,6 +72,16 @@ DICTIONARY_STREAMS = {
         [([], [None], [None]), ([], [], []), ([None, "雪"], [1, 0], ["雪", None])],
     ),
 }
+DICTIONARY_REPLACEMENT_STREAM = (
+    "7c847d3afa6a6f312a4bb39a576e78fd7423f3c1785f9cb83602a0c4132ae86e",
+    ("état", True, True),
+    ["schema", "dictionary", "record batch", "dictionary", "record batch", "dictionary",
+     "record batch", "dictionary", "record batch"],
+    [(["old", "gone", "retired"], [0, 2, None], ["old", "retired", None]),
+     (["néw"], [0, None], ["néw", None]),
+     (["néw", None, "雪"], [2, 1, 0], ["雪", None, "néw"]),
+     ([], [None], [None])],
+)
 
 
 def check(directory, name, schema, expected):
@@ -178,10 +188,22 @@ def footer_blocks(data, footer_start, slot):
     return [struct.unpack_from("<qi4xq", data, vector + 4 + 24 * i) for i in range(count)]
 
 
+def message_payload(metadata):
+    return reference(metadata, table_slot(metadata, reference(metadata, 0), 2))
+
+
 def dictionary_flag(metadata):
-    payload = reference(metadata, table_slot(metadata, reference(metadata, 0), 2))
-    flag = table_slot(metadata, payload, 2)
+    flag = table_slot(metadata, message_payload(metadata), 2)
     return 0 if flag is None else metadata[flag]
+
+
+def schema_features(metadata):
+    slot = table_slot(metadata, message_payload(metadata), 3)
+    if slot is None:
+        return []
+    vector = reference(metadata, slot)
+    count = struct.unpack_from("<I", metadata, vector)[0]
+    return [struct.unpack_from("<q", metadata, vector + 4 + 8 * i)[0] for i in range(count)]
 
 
 def dictionary_schema(field):
@@ -232,7 +254,7 @@ def check_dictionary_file(directory, name, sha256, field, dictionary, batches, d
     print(f"{name}: {deltas} deltas, {len(batches)} indexed batches, {len(source)} file bytes, SHA-256 {digest}")
 
 
-def check_dictionary_stream(directory, name, sha256, field, kinds, batches):
+def check_dictionary_stream(directory, name, sha256, field, kinds, batches, flags=(0, 1, 1), features=()):
     source = (directory / f"{name}.arrows").read_bytes()
     digest = hashlib.sha256(source).hexdigest()
     assert digest == sha256, (name, digest)
@@ -240,8 +262,11 @@ def check_dictionary_stream(directory, name, sha256, field, kinds, batches):
     messages = list(pa.ipc.MessageReader.open_stream(source))
     assert [message.type for message in messages] == kinds
     assert all(message.metadata_version == pa.ipc.MetadataVersion.V5 for message in messages)
-    flags = [dictionary_flag(message.metadata.to_pybytes()) for message in messages if message.type == "dictionary"]
-    assert flags == [0, 1, 1]
+    observed_flags = [
+        dictionary_flag(message.metadata.to_pybytes()) for message in messages if message.type == "dictionary"
+    ]
+    assert observed_flags == list(flags)
+    assert schema_features(messages[0].metadata.to_pybytes()) == list(features)
     extent = sum(8 + m.metadata.size + (0 if m.body is None else m.body.size) for m in messages)
     assert extent + 8 == len(source)
     with pa.ipc.open_stream(source) as reader:
@@ -250,7 +275,42 @@ def check_dictionary_stream(directory, name, sha256, field, kinds, batches):
     # Retain the early batches through EOS and check each original dictionary.
     for batch, expected in zip(observed, batches, strict=True):
         check_dictionary_batch(batch, *expected)
-    print(f"{name}: {len(flags) - 1} deltas, {len(batches)} batches, {len(source)} stream bytes, SHA-256 {digest}")
+    print(f"{name}: {sum(flags)} deltas, {len(flags) - 1 - sum(flags)} replacements, "
+          f"{len(batches)} batches, {len(source)} stream bytes, SHA-256 {digest}")
+    return source, messages
+
+
+def check_retired_index(source, messages, expected_early):
+    offset = 0
+    records = 0
+    for message in messages:
+        metadata = message.metadata.to_pybytes()
+        body = offset + 8 + len(metadata)
+        if message.type == "record batch":
+            records += 1
+            if records == 2:
+                buffers = reference(metadata, table_slot(metadata, message_payload(metadata), 2))
+                assert struct.unpack_from("<I", metadata, buffers)[0] == 2
+                index_offset, index_bytes = struct.unpack_from("<qq", metadata, buffers + 4 + 16)
+                assert index_bytes >= 4
+                break
+        offset = body + (0 if message.body is None else message.body.size)
+    else:
+        raise AssertionError("missing post-replacement record")
+    mutated = bytearray(source)
+    struct.pack_into("<i", mutated, body + index_offset, 2)
+    digest = hashlib.sha256(mutated).hexdigest()
+    assert digest == "a4bbf4138b279337f10d4a6f978ae34b332114eda3d74288b980f4814042853c"
+    with pa.ipc.open_stream(bytes(mutated)) as reader:
+        early = reader.read_next_batch()
+        try:
+            reader.read_next_batch().validate(full=True)
+        except pa.ArrowInvalid as error:
+            assert "out of bounds: 2 (should be in [0, 0])" in str(error)
+        else:
+            raise AssertionError("PyArrow accepted a retired dictionary index")
+    check_dictionary_batch(early, *expected_early)
+    print(f"retired index: rejected after the shrinking replacement, earlier batch preserved, SHA-256 {digest}")
 
 
 def main():
@@ -278,6 +338,11 @@ def main():
         if args.streams:
             for name, case in DICTIONARY_STREAMS.items():
                 check_dictionary_stream(args.directory, name, *case)
+            source, messages = check_dictionary_stream(
+                args.directory, "dictionary-stream-replacement", *DICTIONARY_REPLACEMENT_STREAM,
+                flags=(0, 0, 1, 0), features=(1,),
+            )
+            check_retired_index(source, messages, DICTIONARY_REPLACEMENT_STREAM[3][0])
     else:
         for name, (schema, expected) in CASES.items():
             check(args.directory, name, schema, expected)

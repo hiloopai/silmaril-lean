@@ -46,7 +46,7 @@ namespace Internal
 open File.Writer.Internal
 
 def checkBody (limits : Stream.Limits) (batch : Arrow.Writer.BatchInput) : Except Error Unit :=
-  (Arrow.Writer.checkInput (physicalLimits limits) batch).mapError (Error.encoding ∘ .wire)
+  (File.Writer.Internal.checkBody limits batch).mapError .encoding
 
 def debitWire (remaining bytes : Nat) : Except Error Nat :=
   if bytes > remaining then .error .wireLimit else .ok (remaining - bytes)
@@ -112,8 +112,7 @@ def encodeStep (limits : Stream.Limits) (field : Field) :
 def assemble (limits : Stream.Limits) (input : Input) : Except File.Writer.Error KBytes := do
   let base ← dictionaryFrame limits input.field.id false input.base
   let frames ← input.steps.mapM (encodeStep limits input.field)
-  let suffix := frames.foldr (fun frame tail => frame.bytes ++ tail) StreamWriter.eos
-  return (schemaFrame input.field ++ (base.bytes ++ suffix)).canon 4096
+  return assembleStream (schemaFrame input.field) base frames
 
 def Readback (limits : Limits) (input : Input) (wire : KBytes) : Prop :=
   ∃ events trace, interpret input.base.toArray 1 input.steps = .ok events ∧

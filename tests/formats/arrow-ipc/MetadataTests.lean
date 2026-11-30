@@ -9,6 +9,7 @@ import Silmaril.Formats.Arrow.Dictionary.Stream.Tests
 import Silmaril.Formats.Arrow.Dictionary.Stream.Delta.Tests
 import Silmaril.Formats.Arrow.Dictionary.Stream.Delta.Writer.Tests
 import Silmaril.Formats.Arrow.Dictionary.Stream.Replacement.Tests
+import Silmaril.Formats.Arrow.Dictionary.Stream.Replacement.Writer.Tests
 import Silmaril.Formats.Arrow.Dictionary.File.Tests
 import Silmaril.Formats.Arrow.Dictionary.File.Writer.Tests
 import Silmaril.Formats.Arrow.Dictionary.File.Delta.Writer.Tests
@@ -437,6 +438,7 @@ public def main (args : List String) : IO Unit := do
   Dictionary.Stream.Delta.Tests.run
   Dictionary.Stream.Delta.Writer.Tests.run streamDirectory
   Dictionary.Stream.Replacement.Tests.run
+  Dictionary.Stream.Replacement.Writer.Tests.run streamDirectory
   Dictionary.File.Tests.run
   Dictionary.File.Writer.Tests.run fileDirectory
   Dictionary.File.Delta.Writer.Tests.run fileDirectory

@@ -66,3 +66,39 @@ python3.14 -m venv /tmp/arrow-ipc-venv
 /tmp/arrow-ipc-venv/bin/pip install --require-hashes -r tests/formats/arrow-ipc/requirements.txt
 /tmp/arrow-ipc-venv/bin/python -I scripts/arrow-ipc-dictionary/fixtures.py
 ```
+
+## Checked replacement writer
+
+`Dictionary.Stream.Replacement.Writer.emit` writes the supplied base and
+explicit record, replacement and append steps in order. A full replacement
+uses `isDelta = false` and starts the next generation. A record can address
+only the active dictionary at its frame. The writer advertises
+`DICTIONARY_REPLACEMENT` when the steps contain a replacement. Append-only
+inputs retain the original stream encoding.
+[Writer](../../Silmaril/Formats/Arrow/Dictionary/Stream/Replacement/Writer/Defs.lean)
+
+The writer checks wire and frame sizes, active entries, cumulative decoded
+entries and dictionary work before encoding. An empty replacement still
+charges the outgoing dictionary size. The checked public reader certifies
+the output. `emit_roundtrip` gives the exact typed events and `emit_prefix`
+proves that a successful extension preserves earlier events and batches.
+The native controls also check the file reader's refusal of a full update
+in a delta slot.
+[Round-trip and prefix laws](../../Silmaril/Formats/Arrow/Dictionary/Stream/Replacement/Writer/Thms.lean) ·
+[Axiom audit](../../Silmaril/Formats/Arrow/Dictionary/Stream/Replacement/Writer/Axioms.lean)
+
+Pinned PyArrow 26.0.1 reads the emitted stream with a shrinking replacement,
+an append and an empty replacement. The oracle retains the earlier batches
+through EOS and checks each original dictionary and its typed values. A
+deterministic mutation places an index from the base in the first record
+after the shrinking replacement. PyArrow's full batch validation rejects
+that index, and the saved earlier batch retains its original values.
+[Native tests](../../Silmaril/Formats/Arrow/Dictionary/Stream/Replacement/Writer/Tests.lean) ·
+[Independent reader and hashes](../../tests/formats/arrow-ipc/read_writer_fixtures.py)
+
+```sh
+make check CHECK_TARGETS='+Silmaril.Formats.Arrow.Dictionary.Stream.Replacement.Axioms +Silmaril.Formats.Arrow.Dictionary.Stream.Replacement.Writer.Axioms arrow_ipc_metadata_tests'
+lake env leanchecker --fresh Silmaril.Formats.Arrow.Dictionary.Stream.Replacement.Writer.Thms
+.lake/build/bin/arrow_ipc_metadata_tests --write-stream-fixtures /tmp/arrow-streams
+/tmp/arrow-ipc-venv/bin/python -I tests/formats/arrow-ipc/read_writer_fixtures.py --streams /tmp/arrow-streams
+```

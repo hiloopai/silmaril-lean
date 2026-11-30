@@ -36,7 +36,7 @@ def fieldSize (field : Field) : Nat :=
 
 /-- The field, Utf8, DictionaryEncoding and Int tables begin at offsets
 16, 40, 56 and 88 in the field fragment. The name starts at 100. -/
-def schemaPayload (field : Field) : KBytes :=
+def fieldFragment (field : Field) : KBytes :=
   let nullable := if field.nullable then 1 else 0
   let ordered := if field.ordered then 1 else 0
   let name := Arrow.Writer.emitWords 1 (field.name.toByteArray.data.toList.map UInt8.toNat)
@@ -47,7 +47,10 @@ def schemaPayload (field : Field) : KBytes :=
     (longs [idWord field.id] ++
       (words [16, ordered, halfwords 8 12, halfwords 4 8, 8, 32, 1, name.len] ++
         (name ++ KBytes.zeros 1)))
-  words [halfwords 8 8, halfwords 0 4, 8, 4, 1, 20] ++ pad fragment
+  pad fragment
+
+def schemaPayload (field : Field) : KBytes :=
+  words [halfwords 8 8, halfwords 0 4, 8, 4, 1, 20] ++ fieldFragment field
 
 def schemaSize (field : Field) : Nat := 48 + 24 + fieldSize field
 
@@ -86,6 +89,9 @@ def physicalLimits (limits : File.Limits) : ObservationLimits :=
   let rows := max limits.entries limits.totalRows
   ⟨limits.ipc, rows, rows⟩
 
+def checkBody (limits : File.Limits) (batch : Arrow.Writer.BatchInput) : Except Error Unit :=
+  (Arrow.Writer.checkInput (physicalLimits limits) batch).mapError .wire
+
 def checkMetadataSize (limits : Arrow.Limits) (size : Nat) : Except Error Unit :=
   if size ≥ 2^31 then .error (.wire (.malformed .metadataLength))
   else if size > limits.metadataBytes then .error (.wire (.limit .metadataBytes))
@@ -108,7 +114,7 @@ def checkRecordBodies (limits : File.Limits) (field : Field) (batches : List Str
     Except Error Nat := do
   let records := batches.map (recordInput field)
   for record in records do
-    (Arrow.Writer.checkInput (physicalLimits limits) record).mapError .wire
+    checkBody limits record
   return (records.map (·.bodySize)).sum
 
 def checkFileSize (limits : File.Limits) (field : Field)
@@ -125,7 +131,7 @@ def checkShapeAndLimits (limits : File.Limits) (input : Input) : Except Error Un
   if input.dictionary.length > limits.entries then throw .entryLimit
   checkMetadataAndRecordCounts limits input.field 1 input.batches
   let base := dictionaryInput input.dictionary
-  (Arrow.Writer.checkInput (physicalLimits limits) base).mapError .wire
+  checkBody limits base
   let recordBodies ← checkRecordBodies limits input.field input.batches
   checkFileSize limits input.field 1 base.bodySize input.batches.length recordBodies
 
@@ -168,6 +174,11 @@ def recordFrame (limits : File.Limits) (field : Field) (indices : Stream.Indices
 def recordFrames (limits : File.Limits) (field : Field) (batches : List Stream.Indices) :
     Except Error (List FileWriter.RecordFrame) :=
   batches.mapM (recordFrame limits field)
+
+def assembleStream (schema : KBytes) (base : FileWriter.RecordFrame)
+    (frames : List FileWriter.RecordFrame) : KBytes :=
+  let suffix := frames.foldr (fun frame tail => frame.bytes ++ tail) StreamWriter.eos
+  (schema ++ (base.bytes ++ suffix)).canon 4096
 
 /-- Pack a base, its deltas, and the records in wire order. The footer stores
 the dictionary and record descriptors in their respective vectors. -/

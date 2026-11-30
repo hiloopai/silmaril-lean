@@ -105,16 +105,18 @@ def finish (input : KBytes) (ordinal offset : Nat) : Termination :=
   | .failed ordinal pos cause => .failed ordinal pos (.stream cause)
 
 /-- Preflight uses the declared row count before decoding or allocating dictionary entries. -/
-def readValues (limits : Limits) (input : KBytes) (bodyStart : Nat)
-    (message : BatchMessage) (retained current decoded work : Nat) : Except Error DictionaryValues :=
-  let count := message.metadata.rowCount
+def checkValueBudget (limits : Limits) (retained current decoded work count : Nat) : Except Error Unit :=
   if retained + count > limits.stream.entries then .error (.stream .entryLimit)
   else if count > decoded then .error .decodedEntriesLimit
   else if current + count > work then .error .dictionaryWorkLimit
-  else do
-    let cells ← (Stream.Internal.readColumn limits.stream input bodyStart message
-      Stream.Internal.valueField).mapError .stream
-    return cells.map utf8?
+  else .ok ()
+
+def readValues (limits : Limits) (input : KBytes) (bodyStart : Nat)
+    (message : BatchMessage) (retained current decoded work : Nat) : Except Error DictionaryValues := do
+  checkValueBudget limits retained current decoded work message.metadata.rowCount
+  let cells ← (Stream.Internal.readColumn limits.stream input bodyStart message
+    Stream.Internal.valueField).mapError .stream
+  return cells.map utf8?
 
 def loadBase (limits : Limits) (input : KBytes) (bodyStart : Nat)
     (field : Field) (message : BatchMessage) : Except Error DictionaryValues :=

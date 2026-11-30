@@ -21,7 +21,7 @@ private theorem mapError_ok {ε δ α : Type} {x : Except ε α} {f : ε → δ}
     (success : x.mapError f = .ok a) : x = .ok a := by
   cases x <;> simp_all [Except.mapError]
 
-private theorem apply_toList (update : Update) (current : Array (Option String))
+theorem apply_toList (update : Update) (current : Array (Option String))
     (entries : DictionaryValues) :
     (update.apply current entries).toList = update.values current.toList entries := by
   cases update <;> simp [Update.apply, Update.values]
@@ -50,12 +50,13 @@ private theorem values_wire {limits : Replacement.Limits} {input : KBytes} {body
     (success : readValues limits input bodyStart message retained current decoded work = .ok entries) :
     ValuesWire limits input bodyStart message retained current decoded work entries := by
   unfold readValues at success
-  dsimp only at success
-  split at success
+  obtain ⟨_, budget, success⟩ := bind_ok success
+  unfold checkValueBudget at budget
+  split at budget
   · contradiction
-  split at success
+  split at budget
   · contradiction
-  split at success
+  split at budget
   · contradiction
   obtain ⟨column, parsed, success⟩ := bind_ok success
   cases success
