@@ -63,7 +63,9 @@ machine-code theorem concerns a separate kernel and execution model.
 - **Soundness.** `Formula.Valid` means satisfaction under every valuation. Its definition
   evaluates terms with a supplied function interpretation and gives the three formula
   constructors their ordinary logical meanings. `Appeal.check_sound` proves tree checking
-  preserves this validity in every interpretation that satisfies the context.
+  preserves this validity in every interpretation that satisfies the context. If the
+  context explicitly enables base evaluation, soundness also requires
+  `Interpretation.BaseCompatible`, described below.
   `VerifyEvent.apply_sound` proves both validity of the announced formula and preservation of
   context validity. Neither statement depends on the wire parser or the host wrapper.
   The Lean checker is a supported-fragment implementation. No equivalence with either
@@ -78,17 +80,51 @@ machine-code theorem concerns a separate kernel and execution model.
 | associativity | `A ∨ (B ∨ C)` gives `(A ∨ B) ∨ C` |
 | cut | Ordered `A ∨ B`, `¬A ∨ C` give `B ∨ C` |
 | instantiation | One premise and an optional substitution. The conclusion must be its exact simultaneous instance. |
-| functional-equality, beta-reduction, induction, base-eval | Rejected and outside the soundness implementation |
+| functional-equality | An ordered right spine of negated equalities followed by equality of two applications of the same function. The ordered left and right hypothesis terms must exactly match the two argument lists. Zero arguments need no hypotheses. No subappeals or extras. [Source rule][functional-equality] |
+| base-eval | Explicit context opt-in. A whitelisted application to immediate quoted objects must have the primitive and active world arity and equal the computed quoted result. No subappeals or extras. [Source rule][base-eval] |
+| beta-reduction, induction | Rejected and outside the soundness implementation |
 | skip | Rejected. This is an ACL2 host-model method and is omitted by the standalone export. |
 | Other methods | Rejected, including later-level methods and wrapper appeals |
 
 The first appeal has 21 distinct subgraph nodes and uses seven supported methods. The second
 has 32 and adds theorem lookup. These are counts by shared cons identity in the reference
-reader, including the root. The scope covers eight of the 12 standalone dispatch cases.
+reader, including the root. The checker covers ten of the 12 standalone dispatch cases,
+with base evaluation enabled explicitly. Both original appeals use the unchanged replay context.
 The inline reader accepts VERIFY only. DEFINE (including measure proofs), SKOLEM, SWITCH,
 FINISH, historical PRINT and EVAL, and unknown events are rejected if encountered in the
 requested prefix. The remainder of the pinned 100-event list is outside the replay.
 [First proof builder][first] · [Second proof builder][second] · [Standalone event dispatch][events]
+
+### Primitive evaluation and trust
+
+The evaluator uses the source whitelist of twelve names, independent of extensions to the
+active arity table. The table and evaluator share one specification. Arithmetic completes
+non-naturals to zero and subtracts with saturation. Selectors return `NIL` on atoms. Only
+`NIL` is false in `IF`. Symbol comparison fixes non-symbols to `NIL` and compares names
+lexicographically by character code, the order exercised by the SBCL reference runs.
+`baseValue_isSome_iff` proves the exact domain in terms of whitelist membership and the
+primitive arity of the immediate quoted arguments. The appeal checker separately checks the
+active arity table. [Whitelist and evaluator][base-eval] · [Standalone primitive definitions][primitive-objects]
+
+`Interpretation.BaseCompatible` requires equality of the primitive function assignments
+with their specified object operations for every argument tuple at the declared arity.
+`baseValue_sound` proves that this condition transfers a computed value to the independent
+term evaluation semantics. `baseInterpretation_compatible` supplies a model with arbitrary
+fallback operations. Functional equality only uses congruence of function application and
+does not need primitive compatibility. The default `prefixContext` leaves base evaluation
+disabled and retains the same arities and three axioms. [Functional equality source][functional-equality]
+
+The oracle is the original standalone Common Lisp checker. It uses unbounded natural addition
+on the Milawa object universe. The simplified `milawa2.lsp` host wrapper errors on sums at
+or above `2^30`, so the comparison makes no claim about that runtime’s overflow behavior or
+other hosts’ symbol orders. It uses no executable ACL2 state or host attachments.
+[Original arithmetic][primitive-objects] · [Simplified overflow guard][simplified-overflow]
+
+Beta reduction still needs applied-lambda syntax with distinct variable formals, a body closed
+over those formals, matching arity and a substitution/evaluation theorem for local binding.
+Induction still needs the source basis, case, ordinal and decrease obligations, with a
+well-founded semantics for the ordinal interpretation. The named rules are rejected at
+decoding. [Applied lambda guards][terms] · [Beta rule][beta-rule] · [Induction rule][induction-rule]
 
 ## Bootstrap coverage
 
@@ -141,7 +177,7 @@ python3 -I tools/milawa/replay.py
 ```
 
 The test file checks malformed wire data and rejected proof structures, and runs
-`#print axioms` on the three public soundness and validity theorems. The Python wrapper checks
+`#print axioms` on the public soundness, compatibility and guard theorems. The Python wrapper checks
 both input pins before invoking Lean and passes the verified source and event bytes directly.
 Replay executes the proved checker using Lean’s evaluator. A successful run reports both
 theorem names as accepted.
@@ -157,6 +193,29 @@ python3 -I tools/milawa/replay.py --kernel milawa2.lsp --prefix initial-prefix.e
 
 The wrapper verifies the local prefix against its own byte count and digest. The direct
 Lean driver is available for inspecting inputs outside the wrapper’s provenance check.
+
+For the independent primitive comparison, use SBCL and a temporary directory. The shared
+authored fixtures exercise both verdicts for each added rule, all twelve primitives,
+the two arity guards and a sum above the simplified runtime’s bound. The reference driver
+loads the pinned standalone source up to its image-save event and calls its appeal recognizer
+and proof checker. Both runners check the independently specified verdicts.
+
+```sh
+(
+  set -eu
+  milawa_tmp=$(mktemp -d)
+  milawa_source="$milawa_tmp/milawa.lsp"
+  curl -fLsS -o "$milawa_source" \
+    https://raw.githubusercontent.com/acl2/acl2/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/milawa.lsp
+  printf '%s  %s\n' 7d02cc564b294aa6239567f2f368e52ce54fbbce2e81f4458c56a86da1b7c2ce "$milawa_source" |
+    sha256sum -c -
+  sbcl --script tests/milawa/primitives-reference.lisp "$milawa_source" \
+    tests/milawa/level1-primitives.sexp > "$milawa_tmp/reference"
+  lake env lean -DautoImplicit=false -DwarningAsError=true --run tests/milawa/Primitives.lean \
+    tests/milawa/level1-primitives.sexp > "$milawa_tmp/lean"
+  diff -u "$milawa_tmp/reference" "$milawa_tmp/lean"
+)
+```
 
 The four library modules live under `opt-in/milawa/Silmaril` with the usual module names:
 `Silmaril.Logic.Milawa.Defs`, `Silmaril.Logic.Milawa.Thms`,
@@ -206,3 +265,9 @@ The soundness proofs are imported through the theorem header.
 [host]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/ACL2/bootstrap/level11/partition.lisp#L67-L145
 [pr5442]: https://github.com/hiloopai/silmaril-lean/pull/5442
 [acl2-base]: https://github.com/hiloopai/silmaril-lean/commit/ca95b3d58a39cdd8b0df9d74ccbdd1df9337080b
+[functional-equality]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/milawa.lsp#L694-L717
+[base-eval]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/milawa.lsp#L815-L882
+[primitive-objects]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/milawa.lsp#L141-L171
+[simplified-overflow]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/milawa2.lsp#L93-L101
+[beta-rule]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/ACL2/logic/proofp.lisp#L787-L808
+[induction-rule]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/ACL2/logic/proofp.lisp#L885-L956

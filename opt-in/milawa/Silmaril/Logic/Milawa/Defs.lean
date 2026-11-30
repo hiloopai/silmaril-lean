@@ -20,6 +20,36 @@ inductive Object where
 
 def Object.nil : Object := .symbol "NIL"
 
+def Object.ofBool (value : Bool) : Object := if value then .symbol "T" else .nil
+
+def Object.isCons : Object → Bool
+  | .cons .. => true
+  | _ => false
+
+def Object.car : Object → Object
+  | .cons head _ => head
+  | _ => .nil
+
+def Object.cdr : Object → Object
+  | .cons _ tail => tail
+  | _ => .nil
+
+def Object.isSymbol : Object → Bool
+  | .symbol _ => true
+  | _ => false
+
+def Object.symbolName : Object → String
+  | .symbol name => name
+  | _ => "NIL"
+
+def Object.isNat : Object → Bool
+  | .nat _ => true
+  | _ => false
+
+def Object.nfix : Object → Nat
+  | .nat n => n
+  | _ => 0
+
 def variableName (name : String) : Bool := name != "NIL" && name != "T"
 
 def functionName (name : String) : Bool :=
@@ -45,6 +75,16 @@ def Arguments.length : Arguments → Nat
   | .nil => 0
   | .cons _ tail => tail.length + 1
 
+def Arguments.toList : Arguments → List Term
+  | .nil => []
+  | .cons head tail => head :: tail.toList
+
+/-- The source base-evaluation guard permits only immediate quoted arguments. -/
+def Arguments.quotedValues : Arguments → Option (List Object)
+  | .nil => some []
+  | .cons (.quote value) tail => (tail.quotedValues).map (value :: ·)
+  | .cons _ _ => none
+
 /-- The formula connectives are distinct from object-valued functions such as `EQUAL`. -/
 inductive Formula where
   | pequal (lhs rhs : Term)
@@ -56,6 +96,54 @@ abbrev ArityTable := List (String × Nat)
 abbrev Substitution := List (String × Term)
 abbrev Interpretation := String → List Object → Object
 abbrev Valuation := String → Object
+
+/-- The primitive operations of the original, unbounded Milawa object model. -/
+inductive BaseFunction where
+  | unary (run : Object → Object)
+  | binary (run : Object → Object → Object)
+  | ternary (run : Object → Object → Object → Object)
+
+def BaseFunction.arity : BaseFunction → Nat
+  | .unary _ => 1
+  | .binary _ => 2
+  | .ternary _ => 3
+
+def BaseFunction.eval : BaseFunction → List Object → Option Object
+  | .unary f, [a] => some (f a)
+  | .binary f, [a, b] => some (f a b)
+  | .ternary f, [a, b, c] => some (f a b c)
+  | _, _ => none
+
+/-- Exactly the twelve operations in `logic.initial-arity-table`, in source order. -/
+def baseFunctions : List (String × BaseFunction) :=
+  [("IF", .ternary (fun test yes no => if test = .nil then no else yes)),
+   ("EQUAL", .binary (fun a b => .ofBool (decide (a = b)))),
+   ("CONSP", .unary (fun x => .ofBool x.isCons)),
+   ("CONS", .binary Object.cons),
+   ("CAR", .unary Object.car),
+   ("CDR", .unary Object.cdr),
+   ("SYMBOLP", .unary (fun x => .ofBool x.isSymbol)),
+   ("SYMBOL-<", .binary (fun a b => .ofBool (a.symbolName.toList.lex b.symbolName.toList))),
+   ("NATP", .unary (fun x => .ofBool x.isNat)),
+   ("<", .binary (fun a b => .ofBool (decide (a.nfix < b.nfix)))),
+   ("+", .binary (fun a b => .nat (a.nfix + b.nfix))),
+   ("-", .binary (fun a b => .nat (a.nfix - b.nfix)))]
+
+def baseArityTable : ArityTable :=
+  baseFunctions.map (fun (name, primitive) => (name, primitive.arity))
+
+/-- The interpretation agrees with the object operations on their declared arities.
+This condition concerns the primitive function assignments, independently of appeals. -/
+def Interpretation.BaseCompatible (interpret : Interpretation) : Prop :=
+  ∀ name primitive, baseFunctions.lookup name = some primitive →
+    match primitive with
+    | .unary f => ∀ a, interpret name [a] = f a
+    | .binary f => ∀ a b, interpret name [a, b] = f a b
+    | .ternary f => ∀ a b c, interpret name [a, b, c] = f a b c
+
+/-- A total interpretation of the primitives. Other calls may use any interpretation. -/
+def baseInterpretation (fallback : Interpretation) : Interpretation := fun name args =>
+  ((baseFunctions.lookup name).bind (fun f => f.eval args)).getD (fallback name args)
 
 mutual
   def Term.wellFormed (arity : String → Nat → Bool) : Term → Bool
@@ -110,9 +198,23 @@ def Formula.holds (interpret : Interpretation) (env : Valuation) : Formula → P
 def Formula.Valid (interpret : Interpretation) (f : Formula) : Prop :=
   ∀ env, f.holds interpret env
 
+/-- Collect the equality hypotheses from the right spine in reverse order. The final
+equality must apply the same name to exactly the ordered pair of argument lists. -/
+def Formula.functionalEquality (formula : Formula) (left right : List Term) : Bool :=
+  match formula with
+  | .por (.pnot (.pequal a b)) tail => tail.functionalEquality (a :: left) (b :: right)
+  | .pequal (.call f xs) (.call g ys) =>
+    decide (f = g ∧ xs.toList = left.reverse ∧ ys.toList = right.reverse)
+  | _ => false
+
+def baseValue (name : String) (args : Arguments) : Option Object := do
+  let primitive ← baseFunctions.lookup name
+  let values ← args.quotedValues
+  primitive.eval values
+
 inductive Method where
   | axiom | theorem | propositionalSchema | expansion | contraction
-  | associativity | cut | instantiation
+  | associativity | cut | instantiation | functionalEquality | baseEval
   | unsupported (name : String)
   deriving DecidableEq, Repr
 
@@ -130,6 +232,8 @@ structure Context where
   arities : ArityTable
   axioms : List Formula
   theorems : List Formula := []
+  /-- Enable the closed primitive evaluation rule. Soundness requires a compatible interpretation. -/
+  baseEval : Bool := false
 
 def Context.Valid (interpret : Interpretation) (ctx : Context) : Prop :=
   (∀ f ∈ ctx.axioms, f.Valid interpret) ∧ (∀ f ∈ ctx.theorems, f.Valid interpret)
@@ -152,6 +256,9 @@ def checkStep (ctx : Context) (method : Method) (result : Formula)
     let bindings := sigma.getD []
     bindings.all (fun (name, term) => variableName name && term.wellFormed (fun _ _ => true)) &&
       decide (p.substitute bindings = f)
+  | .functionalEquality, f, [], none => f.functionalEquality [] []
+  | .baseEval, .pequal (.call name args) (.quote value), [], none =>
+    ctx.baseEval && decide (baseValue name args = some value)
   | _, _, _, _ => false
 
 mutual
@@ -178,9 +285,7 @@ def VerifyEvent.apply (event : VerifyEvent) (ctx : Context) : Option Context :=
 
 /-- The standalone initial arities and the three initial axioms used in the first two appeals. -/
 def prefixContext : Context where
-  arities := [("RANK", 1), ("ORDP", 1), ("ORD<", 2),
-    ("IF", 3), ("EQUAL", 2), ("CONSP", 1), ("CONS", 2), ("CAR", 1), ("CDR", 1),
-    ("SYMBOLP", 1), ("SYMBOL-<", 2), ("NATP", 1), ("<", 2), ("+", 2), ("-", 2)]
+  arities := [("RANK", 1), ("ORDP", 1), ("ORD<", 2)] ++ baseArityTable
   axioms :=
     let eq (x y : String) := Formula.pequal (.var x) (.var y)
     [.pequal (.var "X") (.var "X"),

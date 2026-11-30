@@ -31,7 +31,7 @@ example : (Appeal.node .axiom eqRefl [axiomAppeal] none).check prefixContext = f
 example : (Appeal.node .axiom eqRefl [] (some [])).check prefixContext = false := by decide
 
 example :
-    let bad := Appeal.node (.unsupported "BASE-EVAL") eqRefl [] none
+    let bad := Appeal.node (.unsupported "INDUCTION") eqRefl [] none
     (Appeal.node .expansion (.por eqRefl eqRefl) [bad] none).check prefixContext = false := by
   decide
 
@@ -66,7 +66,7 @@ example :
   "(verify x (pequal* x x) (axiom (pequal* x x) (foo . bar)))"].all
   (fun text => rejected (readEvent text))
 
-#guard ["functional-equality", "beta-reduction", "induction", "base-eval", "skip", "unknown"].all
+#guard ["beta-reduction", "induction", "skip", "unknown"].all
   (fun method => rejected (readEvent s!"(verify x (pequal* y y) ({method} (pequal* y y)))"))
 
 #guard ["define", "skolem", "switch", "finish", "print", "eval", "unknown"].all
@@ -79,6 +79,27 @@ example :
       (second.apply prefixContext).isNone
   | _ => false
 
+private def natpArgs : Arguments := .cons (.quote (.nat 0)) .nil
+private def natpConclusion : Formula := .pequal (.call "NATP" natpArgs) (.quote (.symbol "T"))
+private def natpAppeal : Appeal := .node .baseEval natpConclusion [] none
+
+example : natpAppeal.check prefixContext = false := by decide
+
+example (fallback : Interpretation) : natpConclusion.Valid (baseInterpretation fallback) :=
+  Appeal.check_sound (ctx := { prefixContext with baseEval := true }) (appeal := natpAppeal)
+    (prefixContext_valid _) (fun _ => baseInterpretation_compatible fallback) (by decide)
+
+example : ¬ Interpretation.BaseCompatible (fun _ _ => Object.nil) := by
+  intro compatible
+  have contradiction := baseValue_sound compatible (fun _ => .nil) (name := "NATP")
+    (args := natpArgs) (value := .symbol "T") (by decide)
+  simp [Term.eval, Object.nil] at contradiction
+
+#print axioms BaseFunction.eval_isSome_iff
+#print axioms baseInterpretation_compatible
+#print axioms baseValue_isSome_iff
+#print axioms baseValue_sound
+#print axioms Formula.functionalEquality_valid
 #print axioms Appeal.check_sound
 #print axioms VerifyEvent.apply_sound
 #print axioms prefixContext_valid
