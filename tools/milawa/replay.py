@@ -48,7 +48,9 @@ def run_reconstruction(source, args, pins, directory):
     tool.loader.exec_module(reconstruction)
     manifest = verified_bytes(pins["firstSwitchManifest"], args.manifest)
     stages = reconstruction.STAGES
-    level5 = args.fourth_switch or args.level5_through is not None
+    level6 = args.level6_through is not None
+    fourth_switch = args.fourth_switch or level6
+    level5 = fourth_switch or args.level5_through is not None
     third_switch = args.third_switch or level5
     level4 = third_switch or args.level4_through is not None
     second_switch = args.second_switch or level4
@@ -87,9 +89,17 @@ def run_reconstruction(source, args, pins, directory):
                         records.extend(suffix)
                         table.update(level5_table)
                         mode = "--level5-prefix"
-                        if args.fourth_switch:
+                        if fourth_switch:
                             records.append(stage_fourth_switch(args.level5_audit.resolve(), directory, records))
                             mode = "--fourth-switch"
+                            if level6:
+                                from level6_prefix import stage_level6
+                                suffix, level6_table = stage_level6(
+                                    args.reconstructed.resolve(), args.level6_audit.resolve(), directory,
+                                    [line for line, _ in records], args.through)
+                                records.extend(suffix)
+                                table.update(level6_table)
+                                mode = "--level6-prefix"
                 table.update(level4_table)
                 (directory / "history.events").write_bytes(b"".join(line for line, _ in records))
         else:
@@ -138,6 +148,9 @@ def main():
                        help="check the Level 5 source prefix under Level 4 in 6824..8098")
     modes.add_argument("--fourth-switch", action="store_true",
                        help="check the exact 8099 switch and identical Level 5 control")
+    modes.add_argument("--level6-through", type=int,
+                       help="check original Level 6 records under Level 5 in 8100..8556")
+    parser.add_argument("--level6-audit", type=Path, help="local audit output from #6402")
     parser.add_argument("--level5-audit", type=Path, help="local audit output from #6258")
     parser.add_argument("--level4-audit", type=Path, help="local audit output from #6137")
     parser.add_argument("--manifest", type=Path, help="use a local copy of the pinned #5772 manifest")
@@ -145,15 +158,18 @@ def main():
     parser.add_argument("--admission", action="store_true",
                         help="check the consecutive Level 1 history in the full 100.events mirror")
     args = parser.parse_args()
+    level6 = args.level6_through is not None
+    level5 = args.level5_through is not None or args.fourth_switch or level6
+    level4 = args.level4_through is not None or args.third_switch or level5
     if args.level3_manifest is not None and not (
-            args.level3_through is not None or args.second_switch or args.level4_through is not None
-            or args.third_switch or args.fourth_switch or args.level5_through is not None):
+            args.level3_through is not None or args.second_switch or level4):
         parser.error("--level3-manifest requires a replay mode that includes Level 3")
-    if (args.level4_audit is not None) != (
-            args.level4_through is not None or args.third_switch or args.fourth_switch or args.level5_through is not None):
+    if (args.level4_audit is not None) != level4:
         parser.error("--level4-audit is required for Level 4 and later replay modes")
-    if (args.level5_audit is not None) != (args.fourth_switch or args.level5_through is not None):
-        parser.error("--level5-audit is required exactly with --level5-through or --fourth-switch")
+    if (args.level5_audit is not None) != level5:
+        parser.error("--level5-audit is required for Level 5 and later replay modes")
+    if (args.level6_audit is not None) != level6:
+        parser.error("--level6-audit is required exactly with --level6-through")
     if args.first_switch:
         if args.reconstructed is None:
             parser.error("--first-switch requires --reconstructed")
@@ -166,6 +182,10 @@ def main():
         if args.reconstructed is None:
             parser.error("--third-switch requires --reconstructed")
         args.through = 6823
+    elif level6:
+        if args.reconstructed is None or not 8100 <= args.level6_through <= 8556:
+            parser.error("--level6-through requires --reconstructed and an event in 8100..8556")
+        args.through = args.level6_through
     elif args.fourth_switch:
         if args.reconstructed is None:
             parser.error("--fourth-switch requires --reconstructed")

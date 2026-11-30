@@ -33,4 +33,18 @@ theorem restricted_verify_derivable {state : Restricted} {raw : FirstSwitch.RawC
     BaselineDerivable state.history.context statement :=
   Proofs.restricted_verify_derivable accepted
 
+theorem restricted_define_derivable {state next : Restricted} {event : Admission.DefineEvent}
+    {proof : Level3.Proof} (accepted : state.define event proof = .ok next) :
+    ∃ ready, state.history.prepare event.name event.formals
+      (.function event.formals event.rawBody) = .ok ready ∧
+      ∀ f ∈ event.obligations, BaselineDerivable ready.context f :=
+  Proofs.restricted_define_derivable accepted
+
+theorem level6_fidelity_derivable {state : Restricted} {raw : FirstSwitch.RawCommand}
+    {proof : Level3.Proof} {next : Admission.State}
+    (accepted : state.verifyLevel6Fidelity raw proof = .ok next) :
+    raw.header = level6FidelityHeader ∧ raw.path = some level6FidelityPath ∧
+      BaselineDerivable state.history.context level6Fidelity :=
+  Proofs.level6_fidelity_derivable accepted
+
 end Silmaril.Milawa.FourthSwitch

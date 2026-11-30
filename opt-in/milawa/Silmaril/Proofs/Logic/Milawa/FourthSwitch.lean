@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Logic.Milawa.FourthSwitch.Defs
 import Silmaril.Logic.Milawa.ThirdSwitch.Thms
+import Silmaril.Logic.Milawa.Admission.Thms
 
 public section
 
@@ -62,5 +63,31 @@ theorem restricted_verify_derivable {state : Restricted} {raw : FirstSwitch.RawC
       · simp [Restricted.verify, exact, wellFormed, gate] at accepted
     · simp [Restricted.verify, exact, wellFormed] at accepted
   · simp [Restricted.verify, exact] at accepted
+
+theorem restricted_define_derivable {state next : Restricted} {event : Admission.DefineEvent}
+    {proof : Level3.Proof} (accepted : state.define event proof = .ok next) :
+    ∃ ready, state.history.prepare event.name event.formals
+      (.function event.formals event.rawBody) = .ok ready ∧
+      ∀ f ∈ event.obligations, BaselineDerivable ready.context f := by
+  cases declared : proof.dag.claims with
+  | none => simp [Restricted.define, declared] at accepted
+  | some claims =>
+    cases h : event.admitWith state.history claims
+        (fun ctx => wrapperGate ctx && Level5.check ctx proof == some claims) with
+    | error => simp [Restricted.define, declared, h, bind, Except.bind] at accepted
+    | ok after =>
+      obtain ⟨ready, prepared, ordered, checked⟩ := Admission.DefineEvent.admitWith_obligations h
+      simp only [Bool.and_eq_true, beq_iff_eq] at checked
+      exact ⟨ready, prepared, ordered ▸ graph_derivable checked.2⟩
+
+theorem level6_fidelity_derivable {state : Restricted} {raw : FirstSwitch.RawCommand}
+    {proof : Level3.Proof} {next : Admission.State}
+    (accepted : state.verifyLevel6Fidelity raw proof = .ok next) :
+    raw.header = level6FidelityHeader ∧ raw.path = some level6FidelityPath ∧
+      BaselineDerivable state.history.context level6Fidelity := by
+  by_cases exact : raw.header = level6FidelityHeader ∧ raw.path = some level6FidelityPath
+  · exact ⟨exact.1, exact.2, restricted_verify_derivable
+      (by simpa [Restricted.verifyLevel6Fidelity, exact] using accepted)⟩
+  · simp [Restricted.verifyLevel6Fidelity, exact] at accepted
 
 end Silmaril.Milawa.FourthSwitch.Proofs

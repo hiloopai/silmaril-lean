@@ -3,6 +3,8 @@ module
 public import Silmaril.Logic.Milawa.Level4.Defs
 public import Silmaril.Logic.Milawa.Level5.Generated.Defs
 public import Silmaril.Logic.Milawa.Level5.Lambda.Defs
+public import Silmaril.Logic.Milawa.Level5.ClauseUpdate.Defs
+public import Silmaril.Logic.Milawa.Level5.EqualityTrace.Defs
 
 public section
 
@@ -17,7 +19,8 @@ private def schemas : Std.HashMap String Level3.Schema :=
 def inDispatcher (name : String) : Bool := (dispatcher.lookup name).isSome
 
 def hasMethod (name : String) : Bool :=
-  inDispatcher name && ((Lambda.variant name).isSome || schemas.contains name)
+  inDispatcher name && ((Lambda.variant name).isSome || (ClauseUpdate.variant name).isSome ||
+    (Eqtrace.variant name).isSome || schemas.contains name)
 
 private structure Lowered where
   indices : Array Nat := #[]
@@ -38,10 +41,16 @@ private def lowerStep (arity : String → Nat → Bool) (built : Lowered)
       let (index, nodes) ← match Lambda.variant tag, payload with
         | some disjoined, .lambdaArgs formals body =>
           Lambda.lower arity disjoined formals body node.conclusion premises prior
-        | none, .none => do
-          let schema ← schemas[tag]?
-          Level3.Schema.lower schemas arity (generatedSchemas.length + 1) schema node.conclusion
-            premises none prior
+        | none, .none =>
+          match ClauseUpdate.variant tag with
+          | some kind => ClauseUpdate.lower kind node.conclusion premises prior
+          | none => do
+            let schema ← schemas[tag]?
+            Level3.Schema.lower schemas arity (generatedSchemas.length + 1) schema node.conclusion
+              premises none prior
+        | none, .equalityTrace trace box => do
+          let contradiction ← Eqtrace.variant tag
+          Eqtrace.lower arity contradiction trace box node.conclusion premises prior
         | _, _ => none
       if (nodes[index]?).map DagNode.conclusion != some node.conclusion then none else
         some ⟨indices.push index, nodes, payloads ++ Array.replicate (nodes.size - oldSize) .none⟩
