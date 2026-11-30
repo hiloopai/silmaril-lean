@@ -1,0 +1,35 @@
+{
+  "authored_parquet": {
+    "late_crc": {
+      "bytes": 4298,
+      "sha256": "1b58d3f2c089ed52f008d3ec271394675985c02eedb86598f00e81cb4cfd47e4"
+    },
+    "late_trailing": {
+      "bytes": 4310,
+      "sha256": "acd33eb7116b5d3a96241ad1dffb02b518e64bb9b9bbafb37d578fabfbed0c7d"
+    }
+  },
+  "genuine_parquet": {
+    "rle_v2": {
+      "bytes": 4356,
+      "sha256": "a3fb8338ae62614c7e263649e14c135740823c0cbe2401744bc6401eac0677ac"
+    },
+    "snappy": {
+      "bytes": 3896,
+      "sha256": "26df24625b8203f534c4e7ad677d07ee3f3b9ed6077a4865eb8e3ad320c185c1"
+    },
+    "v1": {
+      "bytes": 4298,
+      "sha256": "5da6b3a16ada313278ddf098e7543ac86c15a8a95ed62a81ca98f818374c79d5"
+    },
+    "v2": {
+      "bytes": 4266,
+      "sha256": "713bdc0146f9d0c27cad8a406acc5d830a46edeeb685e14c49bf6e35192de5fa"
+    }
+  },
+  "producer": {
+    "cpython": "3.13.5",
+    "pyarrow": "26.0.1",
+    "thrift": "0.25.0"
+  }
+}

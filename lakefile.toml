@@ -80,9 +80,9 @@ roots = ["Silmaril.Prelude"]
 globs = [
   "Silmaril", "Silmaril.Apps.+", "Silmaril.Automata.+", "Silmaril.Proofs.Automata.+",
   "Silmaril.Calculi.*", "Silmaril.Cli.*", "Silmaril.Compile.+",
-  "Silmaril.Containers.+", "Silmaril.Courses.+", "Silmaril.Crypto.+", "Silmaril.Data.+", "Silmaril.Elf.+", "Silmaril.Encoding.*",
+  "Silmaril.Containers.+", "Silmaril.Courses.+", "Silmaril.Papers.Calco2019.+", "Silmaril.Crypto.+", "Silmaril.Proofs.Crypto.+", "Silmaril.Data.+", "Silmaril.Elf.+", "Silmaril.Encoding.*",
   "Silmaril.Formats.+", "Silmaril.Foundations.+", "Silmaril.Games.+", "Silmaril.Sim.+", "Silmaril.Libc.+", "Silmaril.Logic.*", "Silmaril.LogicGraph.Nodes.+", "Silmaril.LogicGraph.Edges.+", "Silmaril.LogicGraph.Audit.+", "Silmaril.LogicGraph.Consequence.+",
-  "Silmaril.Machine.+", "Silmaril.Numeric.+", "Silmaril.Parse.+", "Silmaril.Prelude.+", "Silmaril.ProofFormats.*",
+  "Silmaril.Languages.+", "Silmaril.Machine.+", "Silmaril.Numeric.+", "Silmaril.Parse.+", "Silmaril.Prelude.+", "Silmaril.ProofFormats.*",
   "Silmaril.Raw.Libc.+",
   "Silmaril.Problems.+", "Silmaril.Process.+",
   # Project, except `Project.WasmComponents` and `Project.WasmP3Rust` (`SilmarilWasmProject` below).
@@ -93,7 +93,7 @@ globs = [
   "Silmaril.Project.Room.+", "Silmaril.Project.Shapes.+",
   "Silmaril.Proofs.Calculi.+",
   "Silmaril.Proofs.Cli.+", "Silmaril.Proofs.Containers.+", "Silmaril.Proofs.Compile.+", "Silmaril.Proofs.Data.+", "Silmaril.Proofs.Prelude.+", "Silmaril.Proofs.Elf.+",
-  "Silmaril.Proofs.Formats.+", "Silmaril.Proofs.Libc.+", "Silmaril.Proofs.Numeric.+",
+  "Silmaril.Proofs.Formats.+", "Silmaril.Proofs.Languages.+", "Silmaril.Proofs.Libc.+", "Silmaril.Proofs.Numeric.+",
   "Silmaril.Proofs.Games.+", "Silmaril.Proofs.Sim.+", "Silmaril.Proofs.Logic.+", "Silmaril.Raw.Logic.+", "Silmaril.Proofs.Problems.+",
   "Silmaril.Proofs.Process.+", "Silmaril.Proofs.Project.+", "Silmaril.Proofs.ProofFormats.+", "Silmaril.Proofs.SSA.+",
   "Silmaril.Proofs.Wasm.Abstract.+", "Silmaril.Proofs.Wasm.Acceptor.+", "Silmaril.Proofs.Wasm.Auto.+", "Silmaril.Proofs.Wasm.Auto2.+",
@@ -101,7 +101,7 @@ globs = [
   "Silmaril.Proofs.Wasm.Examples.+", "Silmaril.Proofs.Wasm.Execution.+",
   "Silmaril.Proofs.Wasm.FX.+", "Silmaril.Proofs.Wasm.FnInst.+",
   "Silmaril.Proofs.Wasm.Game.+", "Silmaril.Proofs.Wasm.Interp.+", "Silmaril.Proofs.Wasm.Logic.+",
-  "Silmaril.Proofs.Wasm.SSA.+", "Silmaril.Proofs.Wasm.Spec.+", "Silmaril.Proofs.Wasm.Tools.+",
+  "Silmaril.Proofs.Wasm.Profiles.+", "Silmaril.Proofs.Wasm.Sublanguages.+", "Silmaril.Proofs.Wasm.SSA.+", "Silmaril.Proofs.Wasm.Spec.+", "Silmaril.Proofs.Wasm.Tools.+",
   "Silmaril.Proofs.Wasm.Verify.+", "Silmaril.Proofs.WasmSpec.+", "Silmaril.Proofs.X86.+",
   "Silmaril.Raw.Elf.+", "Silmaril.Raw.Formats.+", "Silmaril.Raw.Process.+", "Silmaril.Raw.Semantics.+",
   "Silmaril.Raw.Wasm.Auto.+", "Silmaril.Raw.Wasm.Auto2.+", "Silmaril.Raw.X86.+",
@@ -114,8 +114,8 @@ globs = [
   "Silmaril.Wasm.FX.+", "Silmaril.Wasm.FnInst.+", "Silmaril.Wasm.Game.+",
   "Silmaril.Wasm.Institution.+", "Silmaril.Wasm.Instructions", "Silmaril.Wasm.Interp.+",
   "Silmaril.Wasm.Lime1.+", "Silmaril.Wasm.Link.+", "Silmaril.Wasm.Logic.+",
-  "Silmaril.Wasm.Models.+", "Silmaril.Wasm.ModuleBuilder", "Silmaril.Wasm.Modules",
-  "Silmaril.Wasm.Numerics.+", "Silmaril.Wasm.Ops", "Silmaril.Wasm.SSA.+",
+  "Silmaril.Wasm.Models.+", "Silmaril.Wasm.ModuleBuilder", "Silmaril.Wasm.Modules", "Silmaril.Wasm.ModuleParts.+",
+  "Silmaril.Wasm.Numerics.+", "Silmaril.Wasm.Ops", "Silmaril.Wasm.Profiles.+", "Silmaril.Wasm.SSA.+", "Silmaril.Wasm.Sublanguages.+",
   "Silmaril.Wasm.Scalar.+", "Silmaril.Wasm.SingleThreaded.+", "Silmaril.Wasm.Spec.+",
   "Silmaril.Wasm.Text.+", "Silmaril.Wasm.Tools.+", "Silmaril.Wasm.TypeUse", "Silmaril.Wasm.Types",
   "Silmaril.Wasm.V1.+", "Silmaril.Wasm.V2.+", "Silmaril.Wasm.Validation.+",
@@ -125,7 +125,7 @@ globs = [
   "Silmaril.Proofs.Wasm.Instantiation.+", "Silmaril.Proofs.Wasm.Jco.+",
   "Silmaril.Proofs.Wasm.JcoTool.+", "Silmaril.Proofs.Wasm.LimeCompile.+",
   "Silmaril.Proofs.Wasm.Models.+", "Silmaril.Proofs.Wasm.Perf.+",
-  "Silmaril.Proofs.Wasm.Resource.+", "Silmaril.Proofs.Wasm.Validation.+", "Silmaril.Proofs.Wasm.Wac.+", "Silmaril.Proofs.Wasm.Wit.+",
+  "Silmaril.Proofs.Wasm.Resource.+", "Silmaril.Proofs.Wasm.V1.+", "Silmaril.Proofs.Wasm.Validation.+", "Silmaril.Proofs.Wasm.Wac.+", "Silmaril.Proofs.Wasm.Wit.+",
   "Silmaril.Raw.Wasm.Component.+", "Silmaril.Raw.Wasm.Tools.+", "Silmaril.Raw.Wasm.Versions.+",
   "Silmaril.Raw.Wasm.Wit.+", "Silmaril.Raw.Wasm.Logic.+", "Silmaril.Wasm.Atlas.+", "Silmaril.Wasm.Category.+",
   "Silmaril.Wasm.InstObs.+", "Silmaril.Wasm.Instantiation.+", "Silmaril.Wasm.Jco.+",
@@ -462,6 +462,85 @@ supportInterpreter = true
 name = "WasmAutoTests"
 globs = ["tests.wasm.auto.+", "tests.wasm.auto2.+"]
 
+# Elaborate the exact and repaired LetIter packing headers together in both import orders.
+[[lean_lib]]
+name = "LetIterPackingImportTests"
+globs = ["tests.ssa.LetIterPackingImports.+"]
+
+# Check native soundness and original-bound unary separation through the public headers.
+[[lean_lib]]
+name = "LetIterWeakTreeSoundnessTests"
+globs = ["tests.ssa.LetIterWeakTreeSoundness"]
+
+# Check the typed PEG core, the paper guard counterexample, and SIMPLE translation and reversion.
+[[lean_lib]]
+name = "PEGCoreTests"
+globs = ["tests.ssa.PEG", "tests.ssa.PEGSimple", "tests.ssa.PEGRevert"]
+
+# Check finite first-exit agreement for the actual PEG and RVSDG loop evaluators.
+[[lean_lib]]
+name = "PEGStructuredThetaTests"
+globs = ["tests.ssa.PEGStructuredTheta"]
+
+# Check the PEG bridge against the Figure 11, ordered RVSDG and MLIR evaluators.
+[[lean_lib]]
+name = "PEGIRBridgeTests"
+globs = ["tests.ssa.PEGIRBridge"]
+
+# Check PEG lowering into the existing λRTL region and flat CFG evaluators.
+[[lean_lib]]
+name = "PEGForwardCFGTests"
+globs = ["tests.ssa.PEGForwardCFG"]
+
+# Check open PEG equations and composition of Peggy opcode translations.
+[[lean_lib]]
+name = "PeggyDialectTests"
+globs = ["tests.ssa.PeggyDialect"]
+
+# Check typed acyclic PEG unfolding and sorted Egg replay.
+[[lean_lib]]
+name = "PeggyEggTests"
+globs = ["tests.ssa.PeggyEgg"]
+
+# Check fixed-sort Peggy satisfaction against guarded Figure 11 denotation.
+[[lean_lib]]
+name = "PeggyInstitutionTests"
+globs = ["tests.ssa.PeggyInstitution"]
+
+[[lean_lib]]
+name = "PeggySortMapTests"
+globs = ["tests.ssa.PeggySortMap"]
+
+# Check the ordinary many-sorted equational comorphism into total-primitive Peggy.
+[[lean_lib]]
+name = "PeggyEquationalTests"
+globs = ["tests.ssa.PeggyEquational"]
+
+# Check guarded Figure 11 rewrites, including cyclic feedback and negative cases.
+[[lean_lib]]
+name = "PEGRulesTests"
+globs = ["tests.ssa.PEGRules"]
+
+# Check exact canonical PEG loop extraction and its SIMPLE return observation.
+[[lean_lib]]
+name = "PEGCanonicalWhileTests"
+globs = ["tests.ssa.PEGCanonicalWhile"]
+
+# Check the executable Peggy field heap and its guarded Figure 11 observation.
+[[lean_lib]]
+name = "PeggyFieldHeapTests"
+globs = ["tests.ssa.PeggyFieldHeap"]
+
+# Check replay-validated optimization through emitted SIMPLE execution.
+[[lean_lib]]
+name = "PeggySimpleValidationTests"
+globs = ["tests.ssa.PeggySimpleValidation"]
+
+# Check straight-line heap-token reversion and rejection of forked effects.
+[[lean_lib]]
+name = "PeggyFieldHeapLinearizeTests"
+globs = ["tests.ssa.PeggyFieldHeapLinearize"]
+
 # The component and generator tools of the Wasm release (docs/projects/wasm-components.md).
 [[lean_exe]]
 name = "wasm-tools-gen"
@@ -778,3 +857,66 @@ srcDir = "tools/elf-pages"
 name = "wasm-region-map"
 root = "Report"
 srcDir = "tools/wasm-region-map"
+
+[[lean_exe]]
+name = "sqlite_file_format_compatibility"
+srcDir = "tests/formats/sqlite-tranche"
+root = "Compatibility"
+
+[[lean_lib]]
+name = "SqliteCreate"
+srcDir = "tools/sqlite-lean"
+
+[[lean_exe]]
+name = "sqlite_lean"
+srcDir = "tools/sqlite-lean"
+root = "SqliteLean"
+
+[[lean_exe]]
+name = "sqlite_image_lean"
+srcDir = "tools/sqlite-image-lean"
+root = "SqliteImageLean"
+
+[[lean_exe]]
+name = "sqlite_write_profile_tests"
+srcDir = "tests/formats/sqlite-shell"
+root = "SqliteWriteProfile"
+
+[[lean_exe]]
+name = "arrow_ipc_metadata_tests"
+srcDir = "tests/formats/arrow-ipc"
+root = "MetadataTests"
+
+[[lean_exe]]
+name = "parquet-footer-regression"
+srcDir = "tools/parquet-footer"
+root = "ParquetFooterRegression"
+needs = ["parquetFooterFixture"]
+
+[[input_file]]
+name = "parquetFooterFixture"
+path = "tools/parquet-footer/fixtures/alltypes_plain.parquet"
+
+[[lean_exe]]
+name = "parquet-page-regression"
+srcDir = "tools/parquet-page"
+root = "ParquetPageRegression"
+needs = ["parquetFooterFixture", "parquetV2PageFixture"]
+
+[[input_file]]
+name = "parquetV2PageFixture"
+path = "tools/parquet-page/fixtures/datapage_v2.snappy.parquet"
+
+[[lean_exe]]
+name = "parquet-flat-scan-regression"
+srcDir = "tools/parquet-flat-scan"
+root = "ParquetFlatScanRegression"
+needs = ["parquetFlatScanV1", "parquetFlatScanV2"]
+
+[[input_file]]
+name = "parquetFlatScanV1"
+path = "tools/parquet-flat-scan/fixtures/flat-plain-v1.parquet"
+
+[[input_file]]
+name = "parquetFlatScanV2"
+path = "tools/parquet-flat-scan/fixtures/flat-plain-v2.parquet"

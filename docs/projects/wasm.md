@@ -136,10 +136,10 @@ Terms used above:
 - **Macro:** source shorthand expanded into supported Core syntax before validation.
 - **Proof root:** a Lean module selected to build a tool's correctness theorems and their dependencies.
 
-## Confidence in the Wasm semantics
+## Component and evaluator confidence ledger
 
 This is a snapshot of evidence on `main` and on separate branches as of
-2026-11-21. A theorem about one model or fragment is not a conformance claim
+2026-11-30. A theorem about one model or fragment is not a conformance claim
 for the entire toolchain. The linked ledgers give the precise domains and open goals.
 
 | Evidence on `main` | What is proved | What it does not establish |
@@ -155,11 +155,14 @@ for the entire toolchain. The linked ledgers give the precise domains and open g
 
 ### Evidence not yet on `main`
 
-- **KMem evaluator (#796, `746b31b1`):** the canonical memory-representation and
-  evaluator stack. The public `hi_mem` theorem uses a kernel run on `KMem` and
-  transfers it to the `ByteArray` REF engine (`core3 neverFail`) without a run
-  hypothesis. It is acceptance of the particular `"hi!"` fixture, not a claim
-  of general acceptance or equivalence to the specification.
+- **KMem evaluator ([#796](https://github.com/hiloopai/silmaril-lean/pull/796)):**
+  the canonical memory-representation and evaluator stack. The public
+  `hi_mem` theorem uses a kernel run on `KMem` and transfers it to the
+  `ByteArray` REF engine (`core3 neverFail`) without a run hypothesis, with
+  the same fixture, logging host and `first.prof` as `hi_mem_direct`.
+  The split-store proof and fixture build passed at `e7f9dc50f` against
+  `e34345645`; it is not a check against newer `main`. This is acceptance of
+  a particular fixture, not general acceptance or equivalence to the spec.
 - **Selected WAST corpus (#931, `6f8c669d`, depends on #796):** at the pinned
   `WebAssembly/spec` revision `608711107b7f1edb13efd57b7d79b49477462d36`, the
   branch's `examples/wasm-wast/report.json` records **8,674 commands: 8,620
@@ -169,6 +172,11 @@ for the entire toolchain. The linked ledgers give the precise domains and open g
   native-only context actions. Script digests were rechecked; 16 wrong
   expectations were rejected and five controls passed. This is test-wise
   agreement, not a proof about Wasmtime or the whole spec suite.
+  At the recorded branch head, follow the pins and replay commands in
+  [the oracle guide](https://github.com/hiloopai/silmaril-lean/blob/6f8c669d1f008b4ff6979db10e048b6f24d01435/docs/projects/wasm-wast.md#the-ci-oracle-job):
+  replay `verify --scripts`, `oracle --check`, and `regress`, and build
+  `Silmaril.Project.WasmWast.Thms` with `lake build --wfail` for the kernel checks.
+
 The WAST counts combine different kinds of evidence:
 
 - **Deterministic execution:** return and trap rows use Core reduction at
@@ -212,6 +220,33 @@ parallel typed Core. A denotational comparison must agree on observations of
 state, traps, divergence, host effects and permissible NaN and resource choices.
 [Checked component declaration wiring](wasm-components.md#checked-declaration-wiring)
 is a starting point for linking, not a component execution equivalence.
+
+## Checked semantics and replay
+
+The execution results below have different entry conditions and observations.
+Start from the row that matches the input and the result you need to compare.
+
+| Boundary | Checked result and scope | Entry point |
+| --- | --- | --- |
+| Core module and named export | The entry semantics takes resolved import addresses and runs allocation, segments, and any start before publishing the ready store. Finite invocation records the actual final configuration. The typed integer/local result has its own registration and typing premises. | [Core entry semantics](wasm-opsem-entry.md) |
+| Intrinsic scalar Core | The checked erasure and execution bridges relate typed code to Core. Live integer instruction sequences have an exact lift on the covered slice. Behaviour-set equality for registered scalar calls uses the stated host and store premises. | [Intrinsic live lift](wasm-intrinsic-live-lift.md) · [Registered scalar denotation](wasm-intrinsic-denotation.md) |
+| Component direct wire | `ComponentModel.operationalReaches_iff` matches a fixed scalar ABI outcome and exact mapped store in both directions, for a prepared, start-free direct wire. The finite Core run uses `Det.noHost` and unit labels. | [Terminal observation theorem](../../Silmaril/Wasm/Institution/DirectLiftTerminal/Thms.lean) · [Core adapter](operational-institutions.md#checked-model-connections) |
+| Component calls with a typed host | `HLinked2.sessAccepted_iff` equates the existence of a logged acceptance for an adequate linked pair under a typed host. Other linking shapes, pending calls, and host-event traces have their own hypotheses and observation relations. | [Host session theorem](../../Silmaril/Wasi/Component/Accept/Ref/HostSession/Thms.lean) · [Component semantics](component-semantics.md#concrete-component-bridge-reference-machine-ir-and-canonical-objects) |
+| Core memory | `load_step_iff` and `store_step_iff` describe exact one-page i32 accesses on the `ByteArray` profile, including out-of-bounds traps. `Memory.writeSlice_eq` gives a kernel-friendly implementation of the existing write operation. A different memory representation needs its own execution correspondence. | [One-page memory theorems](../../Silmaril/Wasm/Execution/Core/MemoryProfile/Thms.lean) · [Kernel memory guide](wasm-kernel-memory.md) |
+| SpecTec agreement | The matrix records two-way whole-step results for stated domains of Wasm 1.0, 2.0, and 3.0. Validation, instantiation, and host coverage each have additional proof obligations. | [SpecTec bridge matrix](wasm-spec-bridge.md#bridge-matrix) |
+
+The SQLite 3.54.1 WASI fixture quotes a pinned reactor as a Lean Core module.
+For `sqlite3_libversion_number`, a kernel proof selects the actual exported
+body and checks that its fuel-interpreter run returns `3054001` with the input
+store and frame. The encoder replay checks canonical byte agreement. Separate
+Node WASI tests execute both the original and canonical files and compare the
+getter and a concrete SQL query. The kernel claim concerns the getter body.
+[SQLite WASI replay and leaf proof](../../tools/sqlite-wasm/README.md#replay-and-leaf-proof)
+
+The compiled varint helpers have a differential test for values, widths,
+written bytes and the surrounding memory in the fixture. General agreement
+requires a Core execution proof for the compiled calls under the stated memory
+premises. [SQLite varint correspondence target](../../tools/sqlite-wasm-varint/README.md#correspondence-statement)
 
 ## Library entry points
 

@@ -14,6 +14,7 @@ const el = (tag, cls, text) => {
 };
 const COLORS = 8;
 const state = { list: [], problem: null, index: null, locked: null, mode: "navigation", show: {} };
+let loadGeneration = 0;
 
 async function getJSON(url) {
   const r = await fetch(url);
@@ -59,7 +60,10 @@ function fillBuilds(want) {
 }
 
 async function load(id, source, target) {
-  state.problem = await getJSON(state.list.find(p => p.id === id)?.static_path || ("api/problems/" + encodeURIComponent(id)));
+  const generation = ++loadGeneration;
+  const problem = await getJSON(state.list.find(p => p.id === id)?.static_path || ("api/problems/" + encodeURIComponent(id)));
+  if (generation !== loadGeneration) return;
+  state.problem = problem;
   state.locked = null;
   state.pretty = new Map();
   const mode = $("mode");
@@ -95,7 +99,7 @@ function render() {
     const role = state.show[side];
     const exact = text[side];
     if (!state.pretty.has(role)) {
-      state.pretty.set(role, langOf(p.artifacts[role]?.media) === "sexp" ? prettySexp(exact) : null);
+      state.pretty.set(role, langOf(p.artifacts[role]?.media) === "sexp" ? prettySexp(exact, role === "compact" ? 64 : 88) : null);
     }
     const pretty = state.pretty.get(role);
     const showPretty = pretty !== null && !$(`${side}-exact`).checked;
@@ -383,6 +387,10 @@ function stageRow(p, stage) {
     el("span", null, ` ${stage.side}: ${stage.name}`));
   const trace = el("div", "muted", `${stage.input} → ${stage.output}; ${stage.evidence} `);
   appendLinks(trace, [stage.input, stage.output].map((role) => artifactDownload(p, role)));
+  if (stage.origin_table) {
+    const download = artifactDownload(p, stage.origin_table);
+    if (download) appendLinks(trace, [{ ...download, label: "Source origins by preorder node ID" }]);
+  }
   if (evidence) appendLinks(trace, evidence.links || []);
   row.append(trace);
   if (stage.output_decl) {

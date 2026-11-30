@@ -1,0 +1,36 @@
+[
+  "silmaril/call-graph/v1",
+  [
+    ["1111111111111111111111111111111111111111111111111111111111111111", "synthetic", "mixed-cut-fixture"],
+    [
+      ["arith", "sqlite3AddInt64"],
+      ["varint-a", "sqlite3GetVarint"],
+      ["varint-b", "sqlite3GetVarint"],
+      ["bytes", "sqlite3Get4byte"],
+      ["tok", "sqlite3GetToken"],
+      ["parse", "sqlite3RunParser"],
+      ["vm", "sqlite3VdbeExec"],
+      ["builtin", "lengthFunc"],
+      ["bt", "sqlite3BtreeBeginTrans"],
+      ["pager", "sqlite3PagerGet"],
+      ["wal", "sqlite3WalBeginReadTransaction"],
+      ["vfs", "unixOpen"],
+      ["runtime", "sqlite3Malloc"],
+      ["ambiguous", "vdbeCallbackFunc"],
+      ["opaque", ""],
+      ["host-client", "outside observer"],
+      ["plt-open", "open64"],
+      ["host-callback", "application hook"]
+    ],
+    [
+      ["varint-a", "read", "call", "finite", ["varint-b", "bytes"]],
+      ["varint-a", "dispatch", "tail", "open", ["varint-b", "bt"]],
+      ["parse", "dispatch", "unknown", "open", ["varint-a", "tok"]],
+      ["vm", "dispatch", "import", "open", ["plt-open", "host-callback"]],
+      ["vm", "enter", "call", "finite", ["varint-a", "bt"]],
+      ["host-client", "enter", "call", "finite", ["varint-a", "vm"]],
+      ["vfs", "open-file", "import", "finite", ["plt-open"]],
+      ["opaque", "unknown-site", "unknown", "open", []]
+    ]
+  ]
+]

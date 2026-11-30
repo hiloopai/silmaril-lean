@@ -5,9 +5,21 @@ import Silmaril.Elf.Staged.Pinned.HelloClang.Defs
 import Silmaril.Elf.Staged.Pinned.Sha256sum.Defs
 import Silmaril.Elf.Staged.Pinned.ZlibChecksums.Defs
 import Silmaril.Elf.Staged.Pinned.ZlibLibz.Defs
+-- The pages load each pinned file's `Thms` and `Functions` at run time; importing them here makes
+-- `lake build elf-pages` build them, so no separate target list has to name them.
+import Silmaril.Elf.Staged.Pinned.ZlibLibz1211.Defs
+import Silmaril.Elf.Staged.Pinned.ZlibLibz1211.Thms
+import Silmaril.Elf.Staged.Pinned.ZlibLibz1211.Functions
+import Silmaril.Elf.Staged.Pinned.ZlibLibz131Gcc.Defs
+import Silmaril.Elf.Staged.Pinned.ZlibLibz131Gcc.Thms
+import Silmaril.Elf.Staged.Pinned.ZlibLibz131Gcc.Functions
+import Silmaril.Elf.Staged.Pinned.ZlibLibz131Clang.Defs
+import Silmaril.Elf.Staged.Pinned.ZlibLibz131Clang.Thms
+import Silmaril.Elf.Staged.Pinned.ZlibLibz131Clang.Functions
 import Silmaril.Elf.Staged.Pinned.GlibcLibm.Defs
 import Silmaril.Elf.Staged.Pinned.GlibcLibc.Defs
 import Silmaril.Crypto.SHA256
+import Silmaril.Elf.Staged.Pinned.HelloGcc.Regions.Defs
 
 /-!
 # `elf-pages`: the explorer's ELF tab data
@@ -100,6 +112,40 @@ def pinned : List Pinned := [
       ("symbols", "stripped: .dynsym only"),
       ("licence", "zlib licence (NOTICES/zlib)"),
       ("url:source", "https://launchpad.net/ubuntu/+source/zlib/1:1.3.dfsg-3.1ubuntu2.3")] },
+  { slug := "zlib-libz-1.2.11", ns := `Silmaril.Elf.Staged.Pinned.ZlibLibz1211
+    title := "zlib 1.2.11 libz.so.1.2.11 (Ubuntu zlib1g 1:1.2.11.dfsg-2ubuntu9.2, amd64)"
+    path := Pinned.ZlibLibz1211.path, sha256 := Pinned.ZlibLibz1211.sha256, size := Pinned.ZlibLibz1211.size
+    L := Pinned.ZlibLibz1211.L, bodies := Pinned.ZlibLibz1211.bodies, ld := Pinned.ZlibLibz1211.ld
+    provenance := [
+      ("package", "Ubuntu 22.04 zlib1g 1:1.2.11.dfsg-2ubuntu9.2 (amd64), /lib/x86_64-linux-gnu/libz.so.1.2.11, unmodified"),
+      ("url:package", "https://launchpad.net/ubuntu/+archive/primary/+files/zlib1g_1.2.11.dfsg-2ubuntu9.2_amd64.deb"),
+      ("package sha256", "9dc17e51a1be2d9ed63b7b84ef0e4e29c5abe6f1bc62cb03e7181483cce8a2f2 (as in the jammy-updates Packages index)"),
+      ("fetch", "examples/elf/pin.sh --fetch (verifies the package and file hashes)"),
+      ("symbols", "stripped: .dynsym only; crc32_z is an STT_GNU_IFUNC"),
+      ("licence", "zlib licence (NOTICES/zlib)"),
+      ("url:source", "https://launchpad.net/ubuntu/+source/zlib/1:1.2.11.dfsg-2ubuntu9.2")] },
+  { slug := "zlib-libz-1.3.1-gcc", ns := `Silmaril.Elf.Staged.Pinned.ZlibLibz131Gcc
+    title := "zlib 1.3.1 libz.so.1.3.1 (GCC 13.3 -O2, release tarball)"
+    path := Pinned.ZlibLibz131Gcc.path, sha256 := Pinned.ZlibLibz131Gcc.sha256, size := Pinned.ZlibLibz131Gcc.size
+    L := Pinned.ZlibLibz131Gcc.L, bodies := Pinned.ZlibLibz131Gcc.bodies, ld := Pinned.ZlibLibz131Gcc.ld
+    provenance := [
+      ("compiler", "GCC 13.3.0 (Ubuntu 13.3.0-6ubuntu2~24.04.1), GNU ld 2.42"),
+      ("build", "examples/libs/zlib/build.sh: ./configure && make libz.so.1.3.1, CFLAGS -O2, in ubuntu:24.04 pinned by digest with the toolchain from the Ubuntu snapshot archive; byte-for-byte reproducible (build.sh --check)"),
+      ("source", "zlib 1.3.1 release tarball, sha256 9a93b2b7dfdac77ceba5a558a580e74667dd6fede4585b91eefb60f03b72df23"),
+      ("url:source", "https://github.com/madler/zlib/releases/download/v1.3.1/zlib-1.3.1.tar.gz"),
+      ("symbols", ".symtab and .dynsym; crc32 and adler32 tail-call their _z functions through the PLT"),
+      ("licence", "zlib licence (NOTICES/zlib)")] },
+  { slug := "zlib-libz-1.3.1-clang", ns := `Silmaril.Elf.Staged.Pinned.ZlibLibz131Clang
+    title := "zlib 1.3.1 libz.so.1.3.1 (Clang 18.1 -O2, release tarball)"
+    path := Pinned.ZlibLibz131Clang.path, sha256 := Pinned.ZlibLibz131Clang.sha256, size := Pinned.ZlibLibz131Clang.size
+    L := Pinned.ZlibLibz131Clang.L, bodies := Pinned.ZlibLibz131Clang.bodies, ld := Pinned.ZlibLibz131Clang.ld
+    provenance := [
+      ("compiler", "Ubuntu clang 18.1.3 (1ubuntu1), GNU ld 2.42"),
+      ("build", "examples/libs/zlib/build.sh: ./configure && make libz.so.1.3.1, CFLAGS -O2, in ubuntu:24.04 pinned by digest with the toolchain from the Ubuntu snapshot archive; byte-for-byte reproducible (build.sh --check)"),
+      ("source", "zlib 1.3.1 release tarball, sha256 9a93b2b7dfdac77ceba5a558a580e74667dd6fede4585b91eefb60f03b72df23"),
+      ("url:source", "https://github.com/madler/zlib/releases/download/v1.3.1/zlib-1.3.1.tar.gz"),
+      ("symbols", ".symtab and .dynsym; crc32 and adler32 tail-call their _z functions through the PLT"),
+      ("licence", "zlib licence (NOTICES/zlib)")] },
   { slug := "glibc-libm", ns := `Silmaril.Elf.Staged.Pinned.GlibcLibm
     title := "glibc 2.39 libm.so.6 (Ubuntu libc6 2.39-0ubuntu8.9, amd64)"
     path := Pinned.GlibcLibm.path, sha256 := Pinned.GlibcLibm.sha256, size := Pinned.GlibcLibm.size
@@ -238,6 +284,74 @@ def constName? (e : Expr) : Option Name :=
   | .const n _ => some n
   | _ => none
 
+/-- Contract addresses use the standard `Nat` numeral instance. -/
+private def contractNat? (e : Expr) : Option Nat := do
+  let e := e.consumeMData
+  let lit ← if e.isAppOfArity ``OfNat.ofNat 3 then do
+      guard ((e.getArg! 2).isAppOfArity ``instOfNatNat 1)
+      guard ((e.getArg! 2).getArg! 0 == e.getArg! 1)
+      pure (e.getArg! 1)
+    else pure e
+  let .lit (.natVal n) := lit | none
+  pure n
+
+private def contractCodeAt? (F : Name) (e : Expr) : Option (Nat × Name) := do
+  guard (e.isAppOfArity `Silmaril.Elf.CodeAt 3 && constName? (e.getArg! 0) == some F)
+  pure (← contractNat? (e.getArg! 1), ← constName? (e.getArg! 2))
+
+private def rightConjuncts : Expr → List Expr
+  | .mdata _ body => rightConjuncts body
+  | .app (.app (.const ``And _) left) right => left.consumeMData :: rightConjuncts right
+  | e => [e]
+
+private def subtraction? (instanceName : Name) (e : Expr) : Option (Expr × Expr) := do
+  guard (e.isAppOfArity ``HSub.hSub 6)
+  let inst := e.getArg! 3
+  guard (inst.isAppOfArity ``instHSub 2 && (inst.getArg! 1).getAppFn.isConstOf instanceName)
+  pure (e.getArg! 4, e.getArg! 5)
+
+/-- The result of applying the precondition of the same spec that appears in `Total`.
+The entry and state are the two enclosing binders in both the premise and the conclusion. -/
+private def entryConclusion? (identity total : Expr) : Option Expr := do
+  let .forallE _ entryType totalBody _ := total | none
+  guard (totalBody.isAppOfArity `Silmaril.X86.FnContract.Spec.Total 3)
+  let .app spec (.bvar 0) := totalBody.getArg! 2 | none
+  guard spec.isConst
+  let .forallE _ identityEntryType (.forallE _ stateType (.forallE _ premise body _) _) _ := identity
+    | none
+  guard (identityEntryType == entryType && stateType == totalBody.getArg! 0)
+  guard (premise.isAppOfArity `Silmaril.X86.FnContract.Spec.entry 3 &&
+    premise.getArg! 0 == stateType && premise.getArg! 1 == mkApp spec (.bvar 1) &&
+    premise.getArg! 2 == .bvar 0)
+  pure body.consumeMData
+
+private def loadedAddress? (code : Name) (e : Expr) : Option Expr := do
+  guard (e.isAppOfArity `Silmaril.X86.Ext.Loaded 3 && constName? (e.getArg! 2) == some code)
+  let memory := e.getArg! 0
+  guard (memory.isAppOfArity `Silmaril.X86.MState.memory 1 && memory.getArg! 0 == .bvar 1)
+  pure (e.getArg! 1)
+
+private def contractIdentity? (F : Name) (v : Nat) (code : Name) (tail : Expr) : Option Unit := do
+  guard (v < 2 ^ 64)
+  match rightConjuncts tail with
+  | [identity, total] =>
+    let address ← loadedAddress? code (← entryConclusion? identity total)
+    guard (address == .bvar 2)
+  | [callee, identity, placement, total] =>
+    let (calleeAddr, calleeCode) ← contractCodeAt? F callee
+    let [own, other] := rightConjuncts (← entryConclusion? identity total) | none
+    guard ((← loadedAddress? code own) == .bvar 2)
+    let (entry, offset) ← subtraction? ``BitVec.instSub (← loadedAddress? calleeCode other)
+    guard (entry == .bvar 2 && offset.isAppOfArity ``BitVec.ofNat 2)
+    guard (contractNat? (offset.getArg! 0) == some 64)
+    let distance ← contractNat? (offset.getArg! 1)
+    guard (distance ≤ v && v - distance == calleeAddr)
+    guard (placement.isAppOfArity ``Eq 3 && (placement.getArg! 0).isConstOf ``Nat)
+    let (placedAt, placedDistance) ← subtraction? ``instSubNat (placement.getArg! 1)
+    guard (contractNat? placedAt == some v && contractNat? placedDistance == some distance &&
+      contractNat? (placement.getArg! 2) == some calleeAddr)
+  | _ => none
+
 /-- What a theorem says (from its statement). -/
 inductive Claim where
   | part (ws : List Span) (reader : Expr) (value : Name)
@@ -271,9 +385,10 @@ def Claim.ofType? (F : Name) (t : Expr) : Except String Claim := do
     pure (.parses (t.getArg! 1))
   else if t.isAppOfArity ``And 2 && (t.getArg! 0).consumeMData.isAppOfArity `Silmaril.Elf.CodeAt 3 then
     let c := (t.getArg! 0).consumeMData
-    fileIs (c.getArg! 0)
-    let (some v, some code) := (natLit? (c.getArg! 1), constName? (c.getArg! 2))
-      | throw "CodeAt with a non-literal address or code"
+    let some (v, code) := contractCodeAt? F c
+      | throw "CodeAt must name this file, a literal address and a code constant"
+    unless (contractIdentity? F v code (t.getArg! 1)).isSome do
+      throw "the contract's entry precondition must load the CodeAt bytes at entry and any callee at its file displacement"
     pure (.contract v code)
   else throw s!"unrecognised statement: {t}"
 
@@ -390,6 +505,8 @@ structure Thm where
   module : Name
   /-- The statement, pretty-printed (contract theorems only). -/
   stmt : Option String := none
+  /-- The length of the code literal a contract theorem's `CodeAt` names. -/
+  codeLen : Option Nat := none
 
 def standardAxioms : List Name := [``propext, ``Classical.choice, ``Quot.sound]
 
@@ -468,7 +585,13 @@ def theorems (env : Environment) (P : Pinned) : IO (Array Thm) := do
     let stmt ← match claim with
       | .contract .. => some <$> runCore env (do return toString (← (Lean.Meta.ppExpr ti.type).run'))
       | _ => pure none
-    out := out.push { decl := n, claim, role, axioms, line, module, stmt }
+    let codeLen := match claim with
+      | .contract _ code => ((env.find? code).bind (·.value? (allowOpaque := true))).bind
+          fun v => (listLit? v).map (·.length)
+      | _ => none
+    if let .contract _ code := claim then
+      if codeLen.isNone then throw (IO.userError s!"{n}: {code} is not a literal list of bytes")
+    out := out.push { decl := n, claim, role, axioms, line, module, stmt, codeLen }
   pure (out.qsort fun a b => (a.line.getD 0) < (b.line.getD 0))
 
 /-! ## Coverage -/
@@ -702,7 +825,9 @@ def functions (P : Pinned) (thms : Array Thm) : Array Json := Id.run do
     let ver := if tab == "dynsym" then versionOf P i else none
     let thm := symThm[(k, i)]?
     let linked := if undef || n == 0 then #[] else
-      (contracts.filter fun (cv, _) => cv == v).map fun (_, t) => js t.decl.toString
+      -- the same address, and a code literal of exactly the symbol's size (code identity is
+      -- checked in `theorems`: the contract loads that literal)
+      (contracts.filter fun (cv, t) => cv == v && t.codeLen == some n).map fun (_, t) => js t.decl.toString
     out := out.push <| Json.mkObj [
       ("table", js tab), ("sec", jn k), ("idx", jn i), ("name", js (nameStr e.name)),
       ("version", match ver with | some x => js x | none => Json.null),
@@ -788,14 +913,142 @@ def page (P : Pinned) (thms : Array Thm) (dis : Option Json) : Json := Id.run do
 
 /-! ## Driver -/
 
+/-! ## Byte-grounded region/CFG rows, separate from ELF-part coverage -/
+
+/-- Serialized provenance is a sum: native acceptance alone cannot select
+`certifiedByteCFG`; the checked statement/evidence path must supply it. -/
+inductive RegionProvenance where
+  | stated
+  | certifiedByteCFG
+
+def RegionProvenance.tag : RegionProvenance → String
+  | .stated => "stated"
+  | .certifiedByteCFG => "certified-byte-cfg"
+
+/-- Runtime data only. Certificates are discovered from checked theorem types,
+not these names or native acceptance of the candidate. -/
+def regionRows (P : Pinned) : Array (Name × Silmaril.Machine.Region.X86.CFG.Row × String) :=
+  if P.slug != "hello-gcc" then #[] else
+    let ns := ``Silmaril.Elf.Staged.Pinned.HelloGcc.Regions.compareRow |>.getPrefix
+    let R := Silmaril.Elf.Staged.Pinned.HelloGcc.Regions.compareRow
+    #[(ns ++ `compareRow, R, "Conditional branch window"),
+      (ns ++ `tailRow, Silmaril.Elf.Staged.Pinned.HelloGcc.Regions.tailRow, "Direct tail-jump window"),
+      (ns ++ `statedCompare, Silmaril.Elf.Staged.Pinned.HelloGcc.Regions.statedCompare, "Stated matching decomposition"),
+      (ns ++ `missingFallthrough, Silmaril.Elf.Staged.Pinned.HelloGcc.Regions.missingFallthrough,
+        "Stated incomplete alternative (omits conditional fallthrough)")]
+
+def regionPage (env : Environment) (P : Pinned) : IO Json := do
+  let rows := regionRows P
+  let mut evidence : Std.HashMap Name (Array Json) := {}
+  if !rows.isEmpty then
+    let mod := P.ns ++ `Regions.Thms
+    let some idx := env.getModuleIdx? mod | throw (IO.userError s!"{mod}: certificate module not imported")
+    for (name, ci) in env.constants.toList do
+      unless env.getModuleIdxFor? name == some idx do continue
+      let .thmInfo ti := ci | continue
+      if name.isInternal then continue
+      let ty := ti.type.consumeMData
+      unless ty.isAppOfArity ``Silmaril.Elf.Region.CFG.Valid 2 do
+        throw (IO.userError s!"{name}: not an ELF byte/CFG certificate")
+      unless constName? (ty.getArg! 0) == some (P.ns ++ `F) do
+        throw (IO.userError s!"{name}: names another ELF file")
+      let some row := constName? (ty.getArg! 1) | throw (IO.userError s!"{name}: row is not a constant")
+      unless rows.any (fun (n, _, _) => n == row) do
+        throw (IO.userError s!"{name}: unregistered row {row}")
+      let axioms ← runCore env (Lean.collectAxioms name)
+      unless axioms.all (standardAxioms.contains ·) do
+        throw (IO.userError s!"{name}: certificate uses unsupported axioms {axioms}")
+      let line ← runCore env do return (← Lean.findDeclarationRanges? name).map (·.range.pos.line)
+      let statement ← runCore env do return toString (← (Lean.Meta.ppExpr ti.type).run')
+      let proof := Json.mkObj [("decl", js name.toString), ("status", js "checked"),
+        ("row", js row.toString), ("sha256", js P.sha256),
+        ("claim", js "ELF CodeAt and intrinsic direct CFG"),
+        ("file", js (mod.toString.replace "." "/" ++ ".lean")),
+        ("line", toJson line), ("statement", js statement),
+        ("axioms", toJson (axioms.map Name.toString))]
+      evidence := evidence.insert row ((evidence[row]?.getD #[]).push proof)
+  let mut out := #[]
+  for (name, row, title) in rows do
+    let proofs := evidence[name]?.getD #[]
+    let native := decide row.Valid
+    if !proofs.isEmpty && !native then throw (IO.userError s!"{name}: native consistency check disagrees with certificate")
+    let ph := P.L.phdrs.find? (codeSeg row.code.base row.code.bytes.length)
+    let offset := ph.map fun h => h.offset + (row.code.base - h.virtualAddress)
+    out := out.push <| Json.mkObj [
+      ("id", js name.toString), ("title", js title), ("entry", jn row.entry),
+      ("va", jn row.code.base), ("size", jn row.code.bytes.length), ("offset", toJson offset),
+      ("bytes", toJson (row.code.bytes.map BitVec.toNat)),
+      ("vertices", toJson (row.listing.map (·.addr))),
+      ("instructions", toJson (row.listing.map fun d => Json.mkObj [
+        ("address", jn d.addr), ("size", jn d.size), ("instruction", js (reprStr d.instr))])),
+      ("edges", toJson (row.edges.map fun (a, b) => [a, b])), ("exits", toJson row.exits),
+      ("provenance", Json.mkObj [("kind", js (if proofs.isEmpty then RegionProvenance.stated.tag else RegionProvenance.certifiedByteCFG.tag)),
+        ("file", js ((name.getPrefix.toString.replace "." "/") ++ "/Defs.lean")),
+        ("declaration", js name.toString)]),
+      ("certificates", Json.arr proofs), ("nativeIntrinsicAccepted", toJson native),
+      ("execution", js "Conditional theorem available; loading, admitted invariant and interference premises are not discharged for this file")]
+  pure <| Json.mkObj [("schema", js "silmaril.elf-regions.v1"), ("slug", js P.slug),
+    ("sha256", js P.sha256), ("rows", Json.arr out),
+    ("semantics", js "handwritten X86.Ext; normal retired edges; nonretirement is a distinguished halt"),
+    ("scope", js "Two selected windows, four instructions and 14 of 265 .text bytes in hello-gcc; other pinned files have no CFG certificates here")]
+
 def loadEnv : IO Environment := do
   Lean.initSearchPath (← Lean.findSysroot)
   importModules (pinned.toArray.flatMap fun P => #[{ module := P.ns ++ `Thms }, { module := P.ns ++ `Functions }] ++
-    (if P.slug == "zlib-checksums" then #[{ module := P.ns ++ `Contracts }] else #[])) {}
+    (if P.slug == "zlib-checksums" then #[{ module := P.ns ++ `Contracts }] else #[]) ++
+    (if P.slug == "hello-gcc" then #[{ module := P.ns ++ `Regions.Thms }] else #[])) {}
 
-def generate : IO (List (String × Json) × List (String × ByteArray)) := do
+private def testContractMatcher (env : Environment) : IO Unit := do
+  let ns := `Silmaril.Elf.Staged.Pinned.ZlibChecksums
+  let F := ns ++ `F
+  let fixture (n : Name) : IO (List Expr) := do
+    let some (.thmInfo info) := env.find? (ns ++ n)
+      | throw (IO.userError s!"missing contract matcher fixture {n}")
+    pure (rightConjuncts info.type)
+  let [atEntry, identity, total] ← fixture `crc32_z_contract
+    | throw (IO.userError "unexpected crc32_z contract matcher fixture")
+  let [wrapAt, calleeAt, wrapIdentity, placement, wrapTotal] ← fixture `crc32_contract
+    | throw (IO.userError "unexpected crc32 contract matcher fixture")
+  let .forallE _ entryType (.forallE _ stateType (.forallE _ _ loaded _) _) _ := identity
+    | throw (IO.userError "unexpected contract identity fixture")
+  let conjunction := mkApp2 (mkConst ``And)
+  let statement (e : Expr) := conjunction atEntry (conjunction e total)
+  let inHypothesisOnly := mkForall `entry .default entryType <|
+    mkForall `state .default stateType <|
+    mkForall `h .default (loaded.lowerLooseBVars 1 1) (mkConst ``True)
+  let wrongSpec := identity.replace fun e =>
+    if e.isConstOf `Silmaril.X86.Ladder.ZlibChecksums.crc32zContract then
+      some (mkConst `Silmaril.X86.Ladder.ZlibChecksums.crc32Contract)
+    else none
+  let wrongBytes := identity.replace fun e =>
+    if e.isConstOf `Silmaril.X86.Ladder.ZlibChecksums.crc32zCode then
+      some (mkConst `Silmaril.X86.Ladder.ZlibChecksums.crc32WrapCode)
+    else none
+  let wrongEntry := identity.replace fun e =>
+    if e.isAppOfArity `Silmaril.X86.Ext.Loaded 3 then
+      let zeroAddress := mkApp2 (mkConst ``BitVec.ofNat) (mkNatLit 64) (mkNatLit 0)
+      some (mkApp3 e.getAppFn (e.getArg! 0) zeroAddress (e.getArg! 2))
+    else none
+  let wrongDisplacement := wrapIdentity.replace fun e =>
+    if e.isAppOfArity ``BitVec.ofNat 2 && contractNat? (e.getArg! 1) == some 0x130 then
+      some (mkApp e.appFn! (mkNatLit 0x131))
+    else none
+  let cases := [("Loaded only in a hypothesis", statement inHypothesisOnly),
+    ("precondition belongs to another spec", statement wrongSpec),
+    ("Loaded names different bytes", statement wrongBytes),
+    ("Loaded names an address other than the entry", statement wrongEntry),
+    ("callee load disagrees with its file displacement",
+      conjunction wrapAt (conjunction calleeAt (conjunction wrongDisplacement
+        (conjunction placement wrapTotal))))]
+  for (label, type) in cases do
+    if (Claim.ofType? F type).isOk then
+      throw (IO.userError s!"contract matcher accepted {label}")
+  IO.println s!"elf-pages --self-test: {cases.length} malformed contract statements rejected"
+
+def generate (testContracts := false) : IO (List (String × Json) × List (String × ByteArray)) := do
   let e0 ← IO.monoMsNow
   let env ← loadEnv
+  if testContracts then testContractMatcher env
   if (← IO.getEnv "ELF_PAGES_PROFILE").isSome then IO.eprintln s!"import: {(← IO.monoMsNow) - e0} ms"
   let mut files : List (String × Json) := []
   let mut blobs : List (String × ByteArray) := []
@@ -826,9 +1079,10 @@ def generate : IO (List (String × Json) × List (String × ByteArray)) := do
     let dis ← disassemble P bytes
     let t3 ← IO.monoMsNow
     let pg := page P thms (dis.map (·.1))
+    let regions ← regionPage env P
     if (← IO.getEnv "ELF_PAGES_PROFILE").isSome then
       IO.eprintln s!"{P.slug}: theorems {t1 - t0} ms, recheck {t2 - t1} ms, disassembly {t3 - t2} ms, page {(← IO.monoMsNow) - t3} ms ({pg.compress.length} B)"
-    files := files ++ [(s!"f/{P.slug}.json", pg)]
+    files := files ++ [(s!"f/{P.slug}.json", pg), (s!"regions/{P.slug}.json", regions)]
     if let some (d, cs) := dis then
       files := files ++ [(s!"dis/{P.slug}.json", d)] ++ (cs.mapIdx fun k c => (s!"dis/{P.slug}/{k}.json", c)).toList
     blobs := blobs ++ [(s!"blob/{P.slug}.bin", bytes)]
@@ -896,7 +1150,13 @@ def tampers : List (String × String × (Json → Json)) :=
       r.setObjVal! "theorem" ((a[2]?.map (·.getObjValD "theorem")).getD Json.null)) "functions"),
    ("contract linked to another function", "f/zlib-checksums.json", modArr (modFirst
       (fun r => r.getObjValD "name" == Json.str "crc32_z") fun r =>
-        r.setObjVal! "contracts" (Json.arr #[js "Silmaril.Elf.Staged.Pinned.ZlibChecksums.adler32_z_contract"])) "functions")]
+        r.setObjVal! "contracts" (Json.arr #[js "Silmaril.Elf.Staged.Pinned.ZlibChecksums.adler32_z_contract"])) "functions"),
+   ("CFG edge changed", "regions/hello-gcc.json", modArr (fun a => a.modify 0 fun r =>
+      r.setObjVal! "edges" (Json.arr #[])) "rows"),
+   ("stated row promoted without evidence", "regions/hello-gcc.json", modArr (fun a => a.modify 2 fun r =>
+      r.setObjVal! "provenance" (Json.mkObj [("kind", js "certified-byte-cfg")])) "rows"),
+   ("CFG evidence removed", "regions/hello-gcc.json", modArr (fun a => a.modify 0 fun r =>
+      r.setObjVal! "certificates" (Json.arr #[])) "rows")]
 
 def main (args : List String) : IO UInt32 := do
   match args with
@@ -912,7 +1172,7 @@ def main (args : List String) : IO UInt32 := do
     if bad.isEmpty then IO.println "elf-pages: verified"; pure 0 else pure 1
   | ["--self-test", out] =>
     -- one generation: write, verify, then each edit must be rejected
-    let (files, blobs) ← generate
+    let (files, blobs) ← generate (testContracts := true)
     write out files blobs
     unless (← differences out files blobs).isEmpty do
       IO.eprintln "elf-pages --self-test: freshly written pages differ"; return 1
