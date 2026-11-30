@@ -74,7 +74,8 @@ input, and zero-width rows.
 ### Checked single-batch native export
 
 `Csv.Typed.Utf8.MixedIpc.ToIpc.convert` takes the explicit ordered Arrow
-descriptor and bounded typed CSV. It finishes source import before
+descriptor and bounded typed CSV. Its optional final dialect argument
+defaults to comma, doubled double quotes, and CRLF. It finishes source import before
 invoking the opt-in mixed IPC V5 writer for INT32, UTF8, and Utf8View.
 The writer applies its own admission limits. Each successful output
 has one RecordBatch and exact EOS. Header-only input emits a zero-row
@@ -113,12 +114,29 @@ nullability, including repeated names. `exportCsv` looks up the requested
 name and checks the expected descriptor before encoding. It distinguishes
 a missing entry, a descriptor mismatch and a typed encoding failure.
 
+`importCsv` and `exportCsv` take the same optional final dialect argument as
+`ToIpc.convert`. The caller supplies it alongside the descriptor and wire
+bytes. A database table name remains a key in the packed database. The IPC
+stream carries the ordered Arrow field names. CSV byte caps apply to the
+actual wire in the selected dialect. The bounded decoder checks the row cap
+before looking at any further body record.
+
 `import_exportCsv` copies the observed table into a vacant destination
-at the same CSV limits and updates only that key. `ipc_roundtrip` relates
+at the same CSV limits and dialect and updates only that key.
+`export_toIpc_readback` proves that converting a named export under the
+same dialect recovers the exact named table's descriptor and rows under
+independent CSV and IPC limits. `ipc_roundtrip` relates
 the original checked IPC rows, the inserted table and the checked IPC
 returned after named export. Each stage has its own limits. The output
 has one batch through EOS, including a zero-row batch for a schema-only
 source. Positive-row zero-width tables keep their row count.
+
+The named comparator uses CPython 3.13.5 and PyArrow 26.0.1. It pins input and
+output bytes for tab-separated CSV with apostrophe quoting and LF records,
+including repeated field names with a literal apostrophe and tab, quoted
+CRLF in text, present empty strings and nulls. The existing default CSV
+cases retain their byte pins. Failure controls check the named lookup and
+schema gates, exact byte bounds, row-cap precedence and writer limits.
 [Named bridge laws](../../Silmaril/Formats/Csv/Typed/Utf8/MixedIpc/NamedTable/Thms.lean) ·
 [PyArrow and CPython comparator](../../scripts/typed-mixed-csv-named-table-oracle/check.py)
 

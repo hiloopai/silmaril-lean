@@ -20,23 +20,23 @@ theorem readScan_ok_iff {limits : Arrow.MixedFlat.Limits} {wire : KBytes} {table
 
 /-- Checked re-import with the same limits and out-of-band descriptor
 recovers the exact dependent table, including rows at width zero. -/
-theorem decode_encode {limits : Limits} {table : Rows.Table} {wire : Csv.Bytes}
-    (written : encode limits table = .ok wire) :
-    decode limits table.schema wire = .ok table :=
+theorem decode_encode {dialect : Csv.Utf8.Dialect} {limits : Limits} {table : Rows.Table} {wire : Csv.Bytes}
+    (written : encode limits table dialect = .ok wire) :
+    decode limits table.schema wire dialect = .ok table :=
   Proofs.Formats.Csv.Typed.Utf8.MixedIpc.decode_encode written
 
-/-- Successful checked imports of the same descriptor and bytes agree
+/-- Successful checked imports of the same descriptor, bytes and dialect agree
 under independent byte and row caps. -/
-theorem decode_agrees {leftLimits rightLimits : Limits} {schema : Rows.Schema} {wire : Csv.Bytes}
+theorem decode_agrees {dialect : Csv.Utf8.Dialect} {leftLimits rightLimits : Limits} {schema : Rows.Schema} {wire : Csv.Bytes}
     {left right : Rows.Table}
-    (leftRead : decode leftLimits schema wire = .ok left)
-    (rightRead : decode rightLimits schema wire = .ok right) :
+    (leftRead : decode leftLimits schema wire dialect = .ok left)
+    (rightRead : decode rightLimits schema wire dialect = .ok right) :
     left = right :=
   Proofs.Formats.Csv.Typed.Utf8.MixedIpc.decode_agrees leftRead rightRead
 
 /-- A successful decode retains the declared ordered descriptor. -/
-theorem decode_schema {limits : Limits} {schema : Rows.Schema} {wire : Csv.Bytes} {table : Rows.Table}
-    (read : decode limits schema wire = .ok table) : table.schema = schema :=
+theorem decode_schema {dialect : Csv.Utf8.Dialect} {limits : Limits} {schema : Rows.Schema} {wire : Csv.Bytes} {table : Rows.Table}
+    (read : decode limits schema wire dialect = .ok table) : table.schema = schema :=
   Proofs.Formats.Csv.Typed.Utf8.MixedIpc.decode_schema read
 
 /-- IPC → Scan → typed CSV → Scan commutes on every successful conversion.

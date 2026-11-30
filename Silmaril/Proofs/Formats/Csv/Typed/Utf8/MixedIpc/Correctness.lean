@@ -38,9 +38,9 @@ theorem readScan_ok_iff {limits : Arrow.MixedFlat.Limits} {wire : KBytes} {table
     | error cause => simp [result]
     | ok opened => cases terminal : opened.2.termination <;> simp [result, terminal]
 
-theorem decode_encode {limits : Limits} {table : Rows.Table} {wire : Csv.Bytes}
-    (written : encode limits table = .ok wire) :
-    decode limits table.schema wire = .ok table := by
+theorem decode_encode {dialect : Csv.Utf8.Dialect} {limits : Limits} {table : Rows.Table} {wire : Csv.Bytes}
+    (written : encode limits table dialect = .ok wire) :
+    decode limits table.schema wire dialect = .ok table := by
   cases schemaOk : checkSchema table.schema with
   | error cause => simp [encode, schemaOk, Bind.bind, Except.bind] at written
   | ok accepted =>
@@ -52,7 +52,7 @@ theorem decode_encode {limits : Limits} {table : Rows.Table} {wire : Csv.Bytes}
     | error cause => simp [encode, schemaOk, overRows, required, Bind.bind, Except.bind] at written
     | ok accepted =>
       cases accepted
-      cases encoded : Csv.Typed.Utf8.encode (csvSchema table.schema) codecs table.rows with
+      cases encoded : Csv.Typed.Utf8.encode (csvSchema table.schema) codecs table.rows dialect with
       | error cause =>
         simp [encode, schemaOk, overRows, required, encoded, Except.mapError, Bind.bind, Except.bind] at written
       | ok output =>
@@ -65,7 +65,7 @@ theorem decode_encode {limits : Limits} {table : Rows.Table} {wire : Csv.Bytes}
         subst wire
         have lexical := Csv.Typed.Utf8.decode_encode codecs_parsePrint encoded
         have bounded := (Csv.Typed.Utf8.Bounded.decode_ok_iff (csvSchema table.schema) codecs
-          limits.maxRows output table.rows).mpr ⟨lexical, Nat.le_of_not_gt overRows⟩
+          limits.maxRows output table.rows dialect).mpr ⟨lexical, Nat.le_of_not_gt overRows⟩
         simp [decode, overBytes, schemaOk, bounded, required, Except.mapError, Bind.bind, Except.bind,
           pure, Except.pure]
 
@@ -84,9 +84,9 @@ theorem convert_roundtrip {ipc : Arrow.MixedFlat.Limits} {csv : Limits} {input :
       subst output
       exact ⟨table, readScan_ok_iff.mp read, rfl, decode_encode encoded⟩
 
-private theorem decode_rows {limits : Limits} {schema : Rows.Schema} {wire : Csv.Bytes} {table : Rows.Table}
-    (read : decode limits schema wire = .ok table) :
-    ∃ rows, Csv.Typed.Utf8.decode (csvSchema schema) codecs wire = .ok rows ∧
+private theorem decode_rows {dialect : Csv.Utf8.Dialect} {limits : Limits} {schema : Rows.Schema} {wire : Csv.Bytes} {table : Rows.Table}
+    (read : decode limits schema wire dialect = .ok table) :
+    ∃ rows, Csv.Typed.Utf8.decode (csvSchema schema) codecs wire dialect = .ok rows ∧
       table = ⟨schema, rows⟩ := by
   by_cases over : limits.maxBytes < wire.length
   · simp [decode, over, Bind.bind, Except.bind, throw, throwThe, MonadExceptOf.throw] at read
@@ -94,7 +94,7 @@ private theorem decode_rows {limits : Limits} {schema : Rows.Schema} {wire : Csv
   | error cause => simp [decode, over, profile, Bind.bind, Except.bind] at read
   | ok checked =>
     cases checked
-    cases parsed : Csv.Typed.Utf8.Bounded.decode limits.maxRows (csvSchema schema) codecs wire with
+    cases parsed : Csv.Typed.Utf8.Bounded.decode limits.maxRows (csvSchema schema) codecs wire dialect with
     | error cause =>
       cases cause <;>
         simp [decode, over, profile, parsed, Except.mapError, Bind.bind, Except.bind] at read
@@ -107,20 +107,20 @@ private theorem decode_rows {limits : Limits} {schema : Rows.Schema} {wire : Csv
         have exact : (⟨schema, rows⟩ : Rows.Table) = table := by
           simpa [decode, over, profile, parsed, required, Except.mapError, Bind.bind, Except.bind,
             pure, Except.pure] using read
-        exact ⟨rows, ((Csv.Typed.Utf8.Bounded.decode_ok_iff _ _ _ _ _).mp parsed).1, exact.symm⟩
+        exact ⟨rows, ((Csv.Typed.Utf8.Bounded.decode_ok_iff _ _ _ _ _ dialect).mp parsed).1, exact.symm⟩
 
-theorem decode_agrees {leftLimits rightLimits : Limits} {schema : Rows.Schema} {wire : Csv.Bytes}
+theorem decode_agrees {dialect : Csv.Utf8.Dialect} {leftLimits rightLimits : Limits} {schema : Rows.Schema} {wire : Csv.Bytes}
     {left right : Rows.Table}
-    (leftRead : decode leftLimits schema wire = .ok left)
-    (rightRead : decode rightLimits schema wire = .ok right) :
+    (leftRead : decode leftLimits schema wire dialect = .ok left)
+    (rightRead : decode rightLimits schema wire dialect = .ok right) :
     left = right := by
   obtain ⟨leftRows, leftRaw, leftTable⟩ := decode_rows leftRead
   obtain ⟨rightRows, rightRaw, rightTable⟩ := decode_rows rightRead
   have same := Except.ok.inj (leftRaw.symm.trans rightRaw)
   rw [leftTable, rightTable, same]
 
-theorem decode_schema {limits : Limits} {schema : Rows.Schema} {wire : Csv.Bytes}
-    {table : Rows.Table} (read : decode limits schema wire = .ok table) : table.schema = schema := by
+theorem decode_schema {dialect : Csv.Utf8.Dialect} {limits : Limits} {schema : Rows.Schema} {wire : Csv.Bytes}
+    {table : Rows.Table} (read : decode limits schema wire dialect = .ok table) : table.schema = schema := by
   obtain ⟨_, _, rfl⟩ := decode_rows read
   rfl
 
