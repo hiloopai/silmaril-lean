@@ -81,6 +81,24 @@ inductive BasesDecoded {limits : File.Limits} {input : KBytes} :
       (more : BasesDecoded rest tail) :
       BasesDecoded (base :: rest) ((base.id, column.map Stream.utf8?) :: tail)
 
+/-- The checked file framing is shared by the strict and append-only profiles. -/
+structure Layout (limits : Limits) (input : KBytes) (span : FileReader.FooterSpan input)
+    (footer : ManyFileFooter) where
+  schemaEnd : Nat
+  schemaRead : File.Internal.checkSchemaWith readDictionaryFields limits.file input span.start footer.fields =
+    .ok schemaEnd
+  fits : FileReader.BlocksFit span.start schemaEnd ((physicalLayout footer).map Prod.snd)
+  work : Nat
+
+structure RecordIndex (limits : File.Limits) (input : KBytes) (fields : List Field) (bases : Bases)
+    (descriptors : List FileBlock) where
+  source : input.wf = true
+  bindings : Stream.Many.Internal.Bindings
+  bindingRead : Stream.Many.Internal.bindFields bases fields = .ok bindings
+  records : List (RecordBlock limits input)
+  recordOrder : records.map (·.descriptor) = descriptors
+  rowBudget : (records.map (·.block.message.metadata.rowCount)).sum ≤ limits.totalRows
+
 structure Index (limits : Limits) (input : KBytes) where
   wireBound : input.len ≤ limits.file.wireBytes
   span : FileReader.FooterSpan input
@@ -112,6 +130,22 @@ def firstDuplicate : List Field → Option Int
   | field :: rest =>
     if rest.any (fun later => later.id == field.id) then some field.id
     else firstDuplicate rest
+
+def checkLayout (limits : Limits) (input : KBytes) (span : FileReader.FooterSpan input)
+    (footer : ManyFileFooter) : Except OpenError (Layout limits input span footer) := do
+  let structuralWork := schemaWork footer.fields.length +
+    layoutWork (footer.dictionaries.length + footer.records.length)
+  if structuralWork > limits.work then throw .workLimit
+  if let some id := firstDuplicate footer.fields then throw (.duplicateId id)
+  match schemaRead : File.Internal.checkSchemaWith readDictionaryFields limits.file input span.start
+      footer.fields with
+  | .error cause => throw (.file cause)
+  | .ok schemaEnd =>
+    let fits ← File.Internal.checkLayoutWith (fun offset cause => .file (.eos offset cause))
+      (fun role offset cause => .block role offset (.descriptor cause))
+      span.start schemaEnd (physicalLayout footer)
+    (File.Internal.checkEos limits.file input span.start).mapError .file
+    return ⟨schemaEnd, schemaRead, fits.down, limits.work - structuralWork⟩
 
 def checkBlock (limits : File.Limits) (input : KBytes) (role : BlockRole)
     (descriptor : FileBlock) : Except OpenError (CheckedBlock limits input descriptor) := do
@@ -211,51 +245,58 @@ def readIndex (limits : Limits) (input : KBytes) : Except OpenError (Index limit
   | .error cause => throw (.file (.footer cause))
   | .ok footer =>
     let width := footer.fields.length
-    let structuralWork := Stream.Many.Internal.schemaWork width +
-      Internal.layoutWork (footer.dictionaries.length + footer.records.length)
-    if structuralWork > limits.work then throw .workLimit
-    if let some id := Internal.firstDuplicate footer.fields then throw (.duplicateId id)
-    match schemaRead : File.Internal.checkSchemaWith readDictionaryFields limits.file input span.start
-        footer.fields with
-    | .error cause => throw (.file cause)
-    | .ok schemaEnd =>
-      let fits ← File.Internal.checkLayoutWith (fun offset cause => .file (.eos offset cause))
-        (fun role offset cause => .block role offset (.descriptor cause))
-        span.start schemaEnd (physicalLayout footer)
-      (File.Internal.checkEos limits.file input span.start).mapError .file
-      let narrowLimits := narrow limits width
-      let pass ← Internal.checkBases narrowLimits input footer.fields 0 footer.fields
-        ⟨limits.dictionaryBytes, limits.file.entries, limits.work - structuralWork⟩ footer.dictionaries
-      let budget := pass.val.budget
-      let bindingsWork := Stream.Many.Internal.bindingWork width (limits.file.entries - budget.entries)
-      if bindingsWork > budget.work then throw .workLimit
-      let records ← Internal.checkRecords narrowLimits input 0 limits.file.totalRows
-        (budget.work - bindingsWork) footer.records
-      let bases ← Internal.loadBases 0 pass.val.blocks
-      match bindingRead : Stream.Many.Internal.bindFields bases.val footer.fields with
-      | .error (.missingBase id) => throw (.missingBase id)
-      | .error _ => throw (.file (.schema (.malformed .batchLayout)))
-      | .ok bindings =>
-        return ⟨wireBound, span, footer, footerRead, schemaEnd, schemaRead, fits.down,
-          pass.val.blocks, pass.property, bases.val, bases.property, bindings, bindingRead,
-          records.val, records.property.1, records.property.2⟩
+    let layout ← Internal.checkLayout limits input span footer
+    let narrowLimits := narrow limits width
+    let pass ← Internal.checkBases narrowLimits input footer.fields 0 footer.fields
+      ⟨limits.dictionaryBytes, limits.file.entries, layout.work⟩ footer.dictionaries
+    let budget := pass.val.budget
+    let bindingsWork := Stream.Many.Internal.bindingWork width (limits.file.entries - budget.entries)
+    if bindingsWork > budget.work then throw .workLimit
+    let records ← Internal.checkRecords narrowLimits input 0 limits.file.totalRows
+      (budget.work - bindingsWork) footer.records
+    let bases ← Internal.loadBases 0 pass.val.blocks
+    match bindingRead : Stream.Many.Internal.bindFields bases.val footer.fields with
+    | .error (.missingBase id) => throw (.missingBase id)
+    | .error _ => throw (.file (.schema (.malformed .batchLayout)))
+    | .ok bindings =>
+      return ⟨wireBound, span, footer, footerRead, layout.schemaEnd, layout.schemaRead, layout.fits,
+        pass.val.blocks, pass.property, bases.val, bases.property, bindings, bindingRead,
+        records.val, records.property.1, records.property.2⟩
+
+def Index.recordIndex {limits : Limits} {input : KBytes} (index : Index limits input) :
+    RecordIndex (narrow limits index.footer.fields.length) input index.footer.fields index.bases index.footer.records :=
+  ⟨index.span.source, index.bindings, index.bindingRead, index.records, index.recordOrder, index.rowBudget⟩
+
+def RecordIndex.readRecord {limits : File.Limits} {input : KBytes} {fields : List Field}
+    {bases : Bases} {descriptors : List FileBlock} (index : RecordIndex limits input fields bases descriptors)
+    (record : RecordBlock limits input) : Except BatchError Batch :=
+  let descriptor := record.descriptor
+  (Stream.Many.Internal.decodeRecord limits input (descriptor.offset + descriptor.metadataLength)
+    fields index.bindings record.block.message).mapError (BatchError.mk descriptor.offset)
+
+def RecordIndex.readBatchAt {limits : File.Limits} {input : KBytes} {fields : List Field}
+    {bases : Bases} {descriptors : List FileBlock} (index : RecordIndex limits input fields bases descriptors)
+    (n : Nat) : Except BatchError (Option Batch) :=
+  index.records[n]?.mapM index.readRecord
+
+def RecordIndex.observe {limits : File.Limits} {input : KBytes} {fields : List Field}
+    {bases : Bases} {descriptors : List FileBlock} (index : RecordIndex limits input fields bases descriptors) :
+    Observation :=
+  let result := File.Internal.observePrefix index.readRecord index.records
+  ⟨result.1, result.2⟩
 
 def Index.readRecord {limits : Limits} {input : KBytes} (index : Index limits input)
     (record : RecordBlock (narrow limits index.footer.fields.length) input) : Except BatchError Batch :=
-  let descriptor := record.descriptor
-  (Stream.Many.Internal.decodeRecord (narrow limits index.footer.fields.length) input
-    (descriptor.offset + descriptor.metadataLength) index.footer.fields index.bindings
-    record.block.message).mapError (BatchError.mk descriptor.offset)
+  index.recordIndex.readRecord record
 
 /-- Read the selected record in footer order, including when earlier
 record bodies fail. An absent index yields none. -/
 def Index.readBatchAt {limits : Limits} {input : KBytes} (index : Index limits input) (n : Nat) :
     Except BatchError (Option Batch) :=
-  index.records[n]?.mapM index.readRecord
+  index.recordIndex.readBatchAt n
 
 /-- Read footer records in order and retain the prefix before the first error. -/
 def Index.observe {limits : Limits} {input : KBytes} (index : Index limits input) : Observation :=
-  let result := File.Internal.observePrefix index.readRecord index.records
-  ⟨result.1, result.2⟩
+  index.recordIndex.observe
 
 end Silmaril.Formats.Arrow.Dictionary.File.Many

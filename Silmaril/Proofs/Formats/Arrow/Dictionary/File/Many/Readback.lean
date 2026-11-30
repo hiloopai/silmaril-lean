@@ -14,10 +14,11 @@ open Silmaril.Formats.Arrow.Dictionary
 open Silmaril.Formats.Arrow.Dictionary.File (RecordBlock)
 open Silmaril.Formats.Arrow.Dictionary.File.Many
 
-private theorem descriptor_at {limits : File.Many.Limits} {input : KBytes} (index : Index limits input)
-    {n : Nat} {record : RecordBlock (narrow limits index.footer.fields.length) input}
-    (selected : index.records[n]? = some record) :
-    index.footer.records[n]? = some record.descriptor := by
+private theorem descriptor_at {limits : File.Limits} {input : KBytes} {fields : List Dictionary.Field}
+    {bases : Stream.Many.Bases} {descriptors : List FileBlock}
+    (index : RecordIndex limits input fields bases descriptors)
+    {n : Nat} {record : RecordBlock limits input} (selected : index.records[n]? = some record) :
+    descriptors[n]? = some record.descriptor := by
   rw [← index.recordOrder, List.getElem?_map, selected]
   rfl
 
@@ -75,37 +76,41 @@ theorem base_exact {limits : File.Many.Limits} {input : KBytes} (index : Index l
     base.block.wire index.span.source, base.block.bodyLength, key ▸ base.kind, found, column,
     Stream.Internal.column_wire index.span.source read, exactValues⟩
 
-theorem readBatchAt_exact {limits : File.Many.Limits} {input : KBytes} (index : Index limits input)
+theorem readBatchAt_exact {limits : File.Limits} {input : KBytes} {fields : List Dictionary.Field}
+    {bases : Stream.Many.Bases} {descriptors : List FileBlock}
+    (index : RecordIndex limits input fields bases descriptors)
     {n : Nat} {batch : Stream.Many.Batch} (read : index.readBatchAt n = .ok (some batch)) :
-    ∃ record, index.records[n]? = some record ∧ index.footer.records[n]? = some record.descriptor ∧
-      Stream.MessageWire (narrow limits index.footer.fields.length) input record.descriptor.offset
+    ∃ record, index.records[n]? = some record ∧ descriptors[n]? = some record.descriptor ∧
+      Stream.MessageWire limits input record.descriptor.offset
         (record.descriptor.metadataLength - 8) record.block.message ∧
       record.block.message.bodyLength = record.descriptor.bodyLength ∧
       record.block.message.kind = .record ∧
       Stream.Many.RecordWire input (record.descriptor.offset + record.descriptor.metadataLength)
-        index.footer.fields index.bases record.block.message batch := by
-  unfold Index.readBatchAt at read
+        fields bases record.block.message batch := by
+  unfold RecordIndex.readBatchAt at read
   cases selected : index.records[n]? with
   | none => simp [selected, Option.mapM, Pure.pure, Except.pure] at read
   | some record =>
-    have decoded : Stream.Many.Internal.decodeRecord (narrow limits index.footer.fields.length) input
+    have decoded : Stream.Many.Internal.decodeRecord limits input
         (record.descriptor.offset + record.descriptor.metadataLength)
-        index.footer.fields index.bindings record.block.message = .ok batch := by
-      simp only [selected, Option.mapM, Index.readRecord] at read
-      cases raw : Stream.Many.Internal.decodeRecord (narrow limits index.footer.fields.length) input
+        fields index.bindings record.block.message = .ok batch := by
+      simp only [selected, Option.mapM, RecordIndex.readRecord] at read
+      cases raw : Stream.Many.Internal.decodeRecord limits input
         (record.descriptor.offset + record.descriptor.metadataLength)
-        index.footer.fields index.bindings record.block.message <;>
+        fields index.bindings record.block.message <;>
         simp_all [Except.mapError, Functor.map, Except.map]
-    exact ⟨record, rfl, descriptor_at index selected, record.block.wire index.span.source,
+    exact ⟨record, rfl, descriptor_at index selected, record.block.wire index.source,
       record.block.bodyLength, record.kind,
-      Stream.Many.Internal.decode_record_wire index.span.source
+      Stream.Many.Internal.decode_record_wire index.source
         (Stream.Many.Internal.binding_match index.bindingRead) decoded⟩
 
-theorem observe_failure {limits : File.Many.Limits} {input : KBytes} (index : Index limits input)
+theorem observe_failure {limits : File.Limits} {input : KBytes} {fields : List Dictionary.Field}
+    {bases : Stream.Many.Bases} {descriptors : List FileBlock}
+    (index : RecordIndex limits input fields bases descriptors)
     {error : BatchError} (failed : index.observe.failure = some error) :
     let n := index.observe.batches.length
     index.readBatchAt n = .error error ∧
-      ∃ descriptor, index.footer.records[n]? = some descriptor ∧ error.offset = descriptor.offset := by
+      ∃ descriptor, descriptors[n]? = some descriptor ∧ error.offset = descriptor.offset := by
   have same := (File.Internal.observePrefix_indexed index.readRecord index.records).2.2 error failed
   let n := index.observe.batches.length
   change index.records[n]?.mapM index.readRecord = .error error at same
@@ -114,10 +119,10 @@ theorem observe_failure {limits : File.Many.Limits} {input : KBytes} (index : In
   | none => simp [selected, Option.mapM, Pure.pure, Except.pure] at same
   | some record =>
     refine ⟨record.descriptor, descriptor_at index selected, ?_⟩
-    simp only [selected, Option.mapM, Index.readRecord] at same
-    cases raw : Stream.Many.Internal.decodeRecord (narrow limits index.footer.fields.length) input
+    simp only [selected, Option.mapM, RecordIndex.readRecord] at same
+    cases raw : Stream.Many.Internal.decodeRecord limits input
       (record.descriptor.offset + record.descriptor.metadataLength)
-      index.footer.fields index.bindings record.block.message <;>
+      fields index.bindings record.block.message <;>
       simp_all [Except.mapError, Functor.map, Except.map]
     exact (congrArg BatchError.offset same).symm
 

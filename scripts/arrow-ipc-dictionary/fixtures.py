@@ -286,12 +286,28 @@ def file_block_vectors(source):
     return footer, vectors, [blocks(vector) for vector in vectors]
 
 
+def relocate_file(source, physical_order, dictionary_order, record_order):
+    footer, vectors, _ = file_block_vectors(source)
+    assert source[footer - 8:footer] == b"\xff" * 4 + b"\0" * 4
+    physical = bytearray(source[:min(block[0] for block in physical_order)])
+    relocated = {}
+    for block in physical_order:
+        offset, metadata, body = block
+        relocated[block] = (len(physical), metadata, body)
+        physical.extend(source[offset:offset + metadata + body])
+    assert len(physical) == footer - 8
+    reordered = physical + source[footer - 8:]
+    for vector, blocks in zip(vectors, (dictionary_order, record_order), strict=True):
+        for slot, block in enumerate(blocks):
+            struct.pack_into("<qi4xq", reordered, vector + 4 + 24 * slot, *relocated[block])
+    return bytes(reordered)
+
+
 def check_many_dictionary_file(regenerate):
     schema, values, indices, expected = many_dictionary_case()
     source = write_many_dictionaries(ipc.new_file, schema, values, indices)
-    footer, vectors, (bases, records) = file_block_vectors(source)
+    _, _, (bases, records) = file_block_vectors(source)
     assert len(bases) == 4 and len(records) == 3
-    assert source[footer - 8:footer] == b"\xff" * 4 + b"\0" * 4
     for id_, (offset, metadata, _) in enumerate(bases):
         assert dictionary_header(source[offset + 8:offset + metadata]) == (id_, False)
 
@@ -300,21 +316,12 @@ def check_many_dictionary_file(regenerate):
     physical_order = [records[0], bases[2], bases[0], records[1], bases[3], records[2], bases[1]]
     base_order = [1, 3, 0, 2]
     record_order = [2, 0, 1]
-    physical = bytearray(source[:bases[0][0]])
-    relocated = {}
-    for block in physical_order:
-        offset, metadata, body = block
-        relocated[block] = (len(physical), metadata, body)
-        physical.extend(source[offset:offset + metadata + body])
-    assert len(physical) == footer - 8
-    reordered = physical + source[footer - 8:]
-    for vector, blocks, order in zip(vectors, (bases, records), (base_order, record_order), strict=True):
-        for slot, i in enumerate(order):
-            struct.pack_into("<qi4xq", reordered, vector + 4 + 24 * slot, *relocated[blocks[i]])
+    reordered = relocate_file(source, physical_order, [bases[i] for i in base_order],
+                              [records[i] for i in record_order])
 
     for filename, produced, order in (
         ("file-many-dictionaries.arrow", source, range(3)),
-        ("file-many-dictionaries-reordered.arrow", bytes(reordered), record_order),
+        ("file-many-dictionaries-reordered.arrow", reordered, record_order),
     ):
         path = HERE / filename
         if regenerate:
@@ -333,6 +340,81 @@ def check_many_dictionary_file(regenerate):
                 [value for i in order for value in expected[i][column]] for column in range(len(schema))
             ]
         print(f"{filename}: reproduced and read in footer order by PyArrow {pa.__version__}")
+
+
+def check_many_dictionary_delta_file(regenerate):
+    schema = pa.schema([
+        pa.field("fruit", pa.dictionary(pa.int32(), pa.string(), ordered=True)),
+        pa.field("port", pa.dictionary(pa.int32(), pa.string())),
+        pa.field("required", pa.dictionary(pa.int32(), pa.string()), nullable=False),
+    ])
+    fruit, port, required = ["été", ""], ["雪"], ["fixed"]
+    fruit_plus, port_plus = fruit + ["🍐"], port + ["Oslo"]
+    fruit_final = fruit_plus + ["later"]
+    cases = [
+        ([fruit, port, required], [[1, None, 0], [0, 0, None], [0, 0, 0]]),
+        ([fruit_plus, port, required], [[2, 0], [0, None], [0, 0]]),
+        ([fruit_plus, port_plus, required], [[2, None], [1, 0], [0, 0]]),
+        ([fruit_final, port_plus, required], [[3, 2], [1, None], [0, 0]]),
+    ]
+    output = pa.BufferOutputStream()
+    with ipc.new_file(output, schema, options=ipc.IpcWriteOptions(
+        metadata_version=ipc.MetadataVersion.V5, use_legacy_format=False, emit_dictionary_deltas=True,
+    )) as writer:
+        for dictionaries, indices in cases:
+            arrays = [
+                pa.DictionaryArray.from_arrays(
+                    pa.array(column, type=pa.int32()), pa.array(dictionary, type=pa.string()),
+                    ordered=field.type.ordered,
+                )
+                for field, dictionary, column in zip(schema, dictionaries, indices, strict=True)
+            ]
+            writer.write_batch(pa.record_batch(arrays, schema=schema))
+    source = output.getvalue().to_pybytes()
+    _, _, (dictionaries, records) = file_block_vectors(source)
+    assert len(dictionaries) == 6 and len(records) == 4
+
+    # Relocate intact frames, then reorder both footer vectors independently.
+    # In the mutated dictionary footer, ID 0's two appends trade places.
+    physical = [records[3], dictionaries[5], dictionaries[1], records[0], dictionaries[4],
+                dictionaries[0], records[2], dictionaries[3], dictionaries[2], records[1]]
+    dictionary_order = [1, 0, 5, 2, 4, 3]
+    record_order = [3, 0, 1, 2]
+    reordered = relocate_file(source, physical, [dictionaries[i] for i in dictionary_order],
+                              [records[i] for i in record_order])
+
+    for filename, produced, order, final, headers in (
+        ("file-many-dictionary-deltas.arrow", source, range(4), [fruit_final, port_plus, required],
+         [(0, False), (1, False), (2, False), (0, True), (1, True), (0, True)]),
+        ("file-many-dictionary-deltas-reordered.arrow", reordered, record_order,
+         [fruit + ["later", "🍐"], port_plus, required],
+         [(1, False), (0, False), (0, True), (2, False), (1, True), (0, True)]),
+    ):
+        path = HERE / filename
+        if regenerate:
+            path.write_bytes(produced)
+        pinned = path.read_bytes()
+        assert pinned == produced, filename
+        _, _, (base_updates, _) = file_block_vectors(pinned)
+        assert [dictionary_header(pinned[offset + 8:offset + metadata])
+                for offset, metadata, _ in base_updates] == headers
+        expected = [
+            [[None if index is None else dictionary[index] for index in column]
+             for dictionary, column in zip(final, cases[i][1], strict=True)]
+            for i in order
+        ]
+        with ipc.open_file(pinned) as reader:
+            assert reader.schema == schema and reader.num_record_batches == len(order)
+            for i in reversed(range(len(order))):
+                batch = reader.get_batch(i)
+                batch.validate(full=True)
+                assert [col.dictionary.to_pylist() for col in batch.columns] == final
+                assert [col.indices.to_pylist() for col in batch.columns] == cases[order[i]][1]
+                assert [col.to_pylist() for col in batch.columns] == expected[i]
+            assert [column.to_pylist() for column in reader.read_all().columns] == [
+                [cell for batch in expected for cell in batch[column]] for column in range(len(schema))
+            ]
+        print(f"{filename}: independent per-ID footer deltas and indexed readback with PyArrow {pa.__version__}")
 
 
 def check_many_dictionary_deltas(regenerate):
@@ -541,6 +623,7 @@ def main():
     check_two_dictionaries(args.regenerate)
     check_many_dictionaries(args.regenerate)
     check_many_dictionary_file(args.regenerate)
+    check_many_dictionary_delta_file(args.regenerate)
     check_many_dictionary_deltas(args.regenerate)
     check_many_dictionary_replacements(args.regenerate)
 

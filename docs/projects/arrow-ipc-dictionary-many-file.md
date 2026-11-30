@@ -5,7 +5,9 @@ dictionary fields with distinct signed IDs and signed Int32 indices. Each
 declared ID has one full base, which may contain zero entries. The profile
 uses modern uncompressed V5 framing, matching embedded and footer schemas,
 contiguous checked block extents and exact EOS before the footer. It refuses
-dictionary deltas, replacements and base-free files.
+dictionary deltas, replacements and base-free files. The
+[append-only file profile](arrow-ipc-dictionary-many-delta-file.md) has its
+own entry point.
 
 The reader sorts tagged descriptors by physical offset to check alignment,
 bounds, coverage and overlap. Both vectors retain their original footer

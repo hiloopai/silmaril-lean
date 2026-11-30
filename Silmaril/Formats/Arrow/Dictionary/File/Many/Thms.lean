@@ -41,6 +41,32 @@ theorem Index.base_exact {limits : Limits} {input : KBytes} (index : Index limit
         base.block.message Stream.Internal.valueField column ∧ values = column.map Stream.utf8? :=
   Proofs.Formats.Arrow.Dictionary.File.Many.base_exact index member
 
+theorem RecordIndex.readBatchAt_exact {limits : File.Limits} {input : KBytes} {fields : List Field}
+    {bases : Stream.Many.Bases} {descriptors : List FileBlock} (index : RecordIndex limits input fields bases descriptors)
+    {n : Nat} {batch : Stream.Many.Batch} (read : index.readBatchAt n = .ok (some batch)) :
+    ∃ record, index.records[n]? = some record ∧ descriptors[n]? = some record.descriptor ∧
+      Stream.MessageWire limits input record.descriptor.offset (record.descriptor.metadataLength - 8)
+        record.block.message ∧ record.block.message.bodyLength = record.descriptor.bodyLength ∧
+      record.block.message.kind = .record ∧
+      Stream.Many.RecordWire input (record.descriptor.offset + record.descriptor.metadataLength)
+        fields bases record.block.message batch :=
+  Proofs.Formats.Arrow.Dictionary.File.Many.readBatchAt_exact index read
+
+theorem RecordIndex.observe_indexed {limits : File.Limits} {input : KBytes} {fields : List Field}
+    {bases : Stream.Many.Bases} {descriptors : List FileBlock} (index : RecordIndex limits input fields bases descriptors) :
+    (∀ n, n < index.observe.batches.length → index.readBatchAt n = .ok index.observe.batches[n]?) ∧
+    (index.observe.failure = none → ∀ n, index.readBatchAt n = .ok index.observe.batches[n]?) := by
+  have projection := File.Internal.observePrefix_indexed index.readRecord index.records
+  exact ⟨projection.1, projection.2.1⟩
+
+theorem RecordIndex.observe_failure {limits : File.Limits} {input : KBytes} {fields : List Field}
+    {bases : Stream.Many.Bases} {descriptors : List FileBlock} (index : RecordIndex limits input fields bases descriptors)
+    {error : BatchError} (failed : index.observe.failure = some error) :
+    let n := index.observe.batches.length
+    index.readBatchAt n = .error error ∧
+      ∃ descriptor, descriptors[n]? = some descriptor ∧ error.offset = descriptor.offset :=
+  Proofs.Formats.Arrow.Dictionary.File.Many.observe_failure index failed
+
 /-- A successful lookup reads the chosen footer record's original index
 columns and expands them through the full bases named by the schema. -/
 theorem Index.readBatchAt_exact {limits : Limits} {input : KBytes} (index : Index limits input)
@@ -52,13 +78,12 @@ theorem Index.readBatchAt_exact {limits : Limits} {input : KBytes} (index : Inde
       record.block.message.kind = .record ∧
       Stream.Many.RecordWire input (record.descriptor.offset + record.descriptor.metadataLength)
         index.footer.fields index.bases record.block.message batch :=
-  Proofs.Formats.Arrow.Dictionary.File.Many.readBatchAt_exact index read
+  index.recordIndex.readBatchAt_exact read
 
 theorem Index.observe_indexed {limits : Limits} {input : KBytes} (index : Index limits input) :
     (∀ n, n < index.observe.batches.length → index.readBatchAt n = .ok index.observe.batches[n]?) ∧
-    (index.observe.failure = none → ∀ n, index.readBatchAt n = .ok index.observe.batches[n]?) := by
-  have projection := File.Internal.observePrefix_indexed index.readRecord index.records
-  exact ⟨projection.1, projection.2.1⟩
+    (index.observe.failure = none → ∀ n, index.readBatchAt n = .ok index.observe.batches[n]?) :=
+  index.recordIndex.observe_indexed
 
 /-- The first failed sequential read reports the same error as its
 indexed read, at the original footer descriptor's absolute offset. -/
@@ -67,6 +92,6 @@ theorem Index.observe_failure {limits : Limits} {input : KBytes} (index : Index 
     let n := index.observe.batches.length
     index.readBatchAt n = .error error ∧
       ∃ descriptor, index.footer.records[n]? = some descriptor ∧ error.offset = descriptor.offset :=
-  Proofs.Formats.Arrow.Dictionary.File.Many.observe_failure index failed
+  index.recordIndex.observe_failure failed
 
 end Silmaril.Formats.Arrow.Dictionary.File.Many

@@ -1301,16 +1301,20 @@ public def Dictionary.readFileFooter (limits : Limits) (bytes : KBytes) :
 
 /-- Decode bounded vectors of dictionary and record blocks in footer order.
 The indexed reader checks that each schema ID has exactly one full base. -/
-public def Dictionary.readManyFileFooter (limits : Limits) (bytes : KBytes) :
+public def Dictionary.readManyFileFooterWith (limits : Limits) (extra : Nat) (bytes : KBytes) :
     Except Error Dictionary.ManyFileFooter := do
   let value ← fileFooterTable limits bytes
   let (first, count) ← vector bytes value 2 24 8
-  if count > limits.fields then throw (.limit .fields)
+  if count > limits.fields + extra then throw (.limit .fields)
   emptyVector bytes value 4 4 4 .customMetadata
   let schemaTable ← table bytes (← require (← reference bytes value 1))
   let (_, fields) ← Dictionary.dictionaryFields false limits bytes schemaTable
   let dictionaries ← (List.range count).mapM fun i => readFileBlock bytes (first + 24 * i)
   return ⟨fields, dictionaries, ← fileRecordBlocks limits bytes value⟩
+
+public def Dictionary.readManyFileFooter (limits : Limits) (bytes : KBytes) :
+    Except Error Dictionary.ManyFileFooter :=
+  Dictionary.readManyFileFooterWith limits 0 bytes
 
 /-- Read the dictionary vector in footer order, bounding the number of deltas
 before reading their descriptors. -/

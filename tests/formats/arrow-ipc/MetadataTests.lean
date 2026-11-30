@@ -20,6 +20,7 @@ import Silmaril.Formats.Arrow.Dictionary.Stream.Replacement.Tests
 import Silmaril.Formats.Arrow.Dictionary.Stream.Replacement.Writer.Tests
 import Silmaril.Formats.Arrow.Dictionary.File.Tests
 import Silmaril.Formats.Arrow.Dictionary.File.Many.Tests
+import Silmaril.Formats.Arrow.Dictionary.File.Many.Delta.Tests
 import Silmaril.Formats.Arrow.Dictionary.File.Many.Writer.Tests
 import Silmaril.Formats.Arrow.Dictionary.File.Writer.Tests
 import Silmaril.Formats.Arrow.Dictionary.File.Delta.Writer.Tests
@@ -459,6 +460,7 @@ public def main (args : List String) : IO Unit := do
   Dictionary.Stream.Replacement.Writer.Tests.run streamDirectory
   Dictionary.File.Tests.run
   Dictionary.File.Many.Tests.run
+  Dictionary.File.Many.Delta.Tests.run
   Dictionary.File.Many.Writer.Tests.run fileDirectory
   Dictionary.File.Writer.Tests.run fileDirectory
   Dictionary.File.Delta.Writer.Tests.run fileDirectory
