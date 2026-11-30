@@ -10,10 +10,13 @@ import Silmaril.SSA.RVSDG.Interprocedural.Runtime.Recursive.Continuation.Partial
 import Silmaril.SSA.RVSDG.Interprocedural.Runtime.Recursive.PartialLink.Invocation.Thms
 import Silmaril.SSA.RVSDG.Interprocedural.Runtime.Recursive.Continuation.Partial.Feedback.Thms
 import Silmaril.SSA.RVSDG.Interprocedural.Isomorphism.Thms
+import Silmaril.SSA.RVSDG.NestedTheta.Isomorphism.Terms.Thms
 import Silmaril.SSA.RVSDG.NestedTheta.Thms
 import Silmaril.SSA.RVSDG.Thms
 
 namespace Silmaril.SSA.RVSDG.Interprocedural.Runtime.Recursive.PartialLink.Isomorphism.Local.SingleTheta.Tests
+
+open NestedTheta.Term (isomorphic_toGraph_iff)
 
 open Continuation.Partial
 open Continuation.Descent (Pending)
@@ -174,7 +177,7 @@ private theorem moduleIso : (omega left).toGraph.RenumberedBy (omega right).toGr
 private theorem moduleSchedule : Ordered Op (renameVertex modulePositions) [] [fn.port]
     (omega left).toGraph.toTerm.region (omega right).toGraph.toTerm.region := by
   rw [OmegaTerm.toTerm_toGraph, OmegaTerm.toTerm_toGraph]
-  exact .bind rfl (.lambda ⟨⟨rfl, rfl⟩, codeIso⟩) (.ret _ _)
+  exact .bind rfl (.lambda ⟨⟨rfl, rfl⟩, (isomorphic_toGraph_iff _ _).mp codeIso⟩) (.ret _ _)
 
 private def callable {sigs : List (Ports T)} (body : Body Op carried sigs) : machine.Val fn.port :=
   .closure (.nil : Tuple machine.Val []) (code initial body outputs).toGraph

@@ -15,8 +15,12 @@ open Isotope.LetCase.LocallyNameless
 open LetIter.Semantics.Categorical (TypeModel InstructionModel)
 open LambdaSSA.Semantics.Categorical
 
-variable {τ ε : Type} [TypeFormers τ] {P Q S : InstrSig τ ε}
-  {V C : Type 1} [Category.{0} V] [Category.{0} C]
+section
+
+universe u v w x y h k
+
+variable {τ : Type u} {ε : Type w} [TypeFormers τ] {P Q S : InstrSig.WithUniverses.{u, v, w} τ ε}
+  {V : Type x} {C : Type y} [Category.{h} V] [Category.{k} C]
   [CartesianMonoidalCategory V] [SymmetricCategory V]
   [PremonoidalCategory C] [SymmetricPremonoidalCategory C]
   [HasFiniteCoproducts V] [HasFiniteCoproducts C]
@@ -122,6 +126,19 @@ theorem restrictInstructions_comp_proof (f : P ⟶ Q) (g : Q ⟶ S)
   exact (transportArrow_comp (g.source (f.instr op)) (f.source op) (g.target (f.instr op))
     (f.target op) (I.denote (g.instr (f.instr op)))).symm
 
+end
+
+section
+
+variable {τ ε : Type} [TypeFormers τ] {P Q S : InstrSig τ ε}
+  {V C : Type 1} [Category.{0} V] [Category.{0} C]
+  [CartesianMonoidalCategory V] [SymmetricCategory V]
+  [PremonoidalCategory C] [SymmetricPremonoidalCategory C]
+  [HasFiniteCoproducts V] [HasFiniteCoproducts C]
+  [DistributiveTensor V] [DistributivePremonoidalCategory C]
+  [Iteration C] [ElgotCategory C] {J : V ⥤ C} [StrongElgotFreydCategory J]
+  {M : TypeModel τ V}
+
 local notation "Γ₀" => (Ctx.nil : Ctx Empty τ)
 
 private theorem caseAlgebra_reduct_op (K : CoherentRegionModel J Q) {n : Nat}
@@ -159,5 +176,7 @@ theorem caseAlgebra_reduct_proof (g : P ⟶ Q) (K : CoherentRegionModel J Q) :
       change HEq (args k) (args (0 : Fin 1))
       rw [Fin.eq_zero k]
   | fv | bv | let₁ | unit | pair | let₂ | inl | inr | case | abort => rfl
+
+end
 
 end Silmaril.Isotope.Institution.Acyclic

@@ -12,15 +12,20 @@ open LetIter.Semantics.Categorical (TypeModel InstructionModel)
 open LambdaSSA.Semantics.Categorical (ctxObj labelObj)
 open scoped MonoidalCategory
 
-variable {τ υ κ ε δ ξ : Type} [TypeFormers τ] [TypeFormers υ] [TypeFormers κ]
-  {P : InstrSig τ ε} {Q : InstrSig υ δ} {S : InstrSig κ ξ}
+section Transport
+
+universe u v w x y h k
+
+variable {τ υ κ : Type u} {ε δ ξ : Type w} [TypeFormers τ] [TypeFormers υ] [TypeFormers κ]
+  {P : InstrSig.WithUniverses.{u, v, w} τ ε} {Q : InstrSig.WithUniverses.{u, v, w} υ δ}
+  {S : InstrSig.WithUniverses.{u, v, w} κ ξ}
   (g : SignatureMap P.Instr Q.Instr τ υ ε δ)
   (h : SignatureMap Q.Instr S.Instr υ κ δ ξ)
   [g.PreservesProducts] [g.PreservesSums] [h.PreservesProducts] [h.PreservesSums]
-  {V C : Type 1} [Category.{0} V] [Category.{0} C]
+  {V : Type x} {C : Type y} [Category.{h} V] [Category.{k} C]
   [CartesianMonoidalCategory V] [HasFiniteCoproducts V] {J : V ⥤ C}
 
-private theorem pullbackTypes_primitive {P Q : InstrSig τ ε} (f : P ⟶ Q)
+private theorem pullbackTypes_primitive {P Q : InstrSig.WithUniverses.{u, v, w} τ ε} (f : P ⟶ Q)
     (M : TypeModel τ V) : pullbackTypes f.toSignatureMap M = M := by
   cases M
   dsimp only [pullbackTypes, InstrSig.Hom.toSignatureMap, Function.comp_id, id_eq]
@@ -57,7 +62,7 @@ private theorem instructions_heq {M N : TypeModel τ V} (hm : M = N)
   funext f
   exact eq_of_heq (hd f)
 
-private theorem pullbackInstructions_primitive {P Q : InstrSig τ ε} (f : P ⟶ Q)
+private theorem pullbackInstructions_primitive {P Q : InstrSig.WithUniverses.{u, v, w} τ ε} (f : P ⟶ Q)
     {M : TypeModel τ V} (I : InstructionModel J M Q.Instr) :
     HEq (pullbackInstructions f.toSignatureMap I) (restrictInstructions f I) := by
   apply instructions_heq (pullbackTypes_primitive f M)
@@ -169,19 +174,6 @@ theorem mapRegionTyping_proof {Γ : LambdaSSA.VCtx τ} {r : LambdaSSA.Region P.I
     · intro i
       simpa only [List.map_cons, List.map_append, List.map_ofFn, Function.comp_apply] using ihb i
 
-theorem compile_mapSSASignature_proof (e : SSAEquation P) :
-    compile (mapSSASignature g e) = mapCaseSignature g (compile e) := by
-  rcases e with ⟨⟨n, β, A⟩, a, b⟩
-  exact congrArg₂ (fun x y => (⟨⟨n, β.mapTypes g.ty, g.ty A⟩, x, y⟩ : CaseEquation Q))
-    (a.toLetCase_mapSignature g) (b.toLetCase_mapSignature g)
-
-theorem reify_mapCaseSignature_proof (e : CaseEquation P) :
-    reify (mapCaseSignature g e) = mapSSASignature g (reify e) := by
-  rcases e with ⟨⟨n, β, A⟩, ⟨a, da⟩, ⟨b, db⟩⟩
-  exact congrArg₂ (fun x y => (⟨⟨n, β.mapTypes g.ty, g.ty A⟩, x, y⟩ : SSAEquation Q))
-    (LambdaSSA.Acyclic.Code.ofLetCase_mapSignature g da)
-    (LambdaSSA.Acyclic.Code.ofLetCase_mapSignature g db)
-
 section Regions
 
 open LambdaSSA.Semantics.Categorical (RegionTypingCoherent denoteRegion denoteRegion_spec RegionDenotes)
@@ -217,7 +209,7 @@ private theorem regionDenotes_modelCongr {M N : TypeModel τ V} (hm : M = N)
 private theorem regionWitness_congr {M : TypeModel κ V} [InstructionModel J M S.Instr]
     {Γ Γ' : LambdaSSA.VCtx κ} {r r' : LambdaSSA.Region S.Instr}
     {L L' : LambdaSSA.LCtx κ} (eΓ : Γ = Γ') (er : r = r') (eL : L = L')
-    {α : Type} {a : α}
+    {α : Type k} {a : α}
     (w : ∃ (hr : LambdaSSA.Region.HasType Γ r L)
       (b : J.obj (ctxObj M Γ) ⟶ J.obj (labelObj M L)), RegionDenotes J M hr b ∧ HEq a b) :
     ∃ (hr' : LambdaSSA.Region.HasType Γ' r' L')
@@ -259,7 +251,7 @@ private theorem model_ext {K K' : CoherentRegionModel J P} (hm : K.types = K'.ty
   cases eq_of_heq hi
   rfl
 
-theorem regionWitnessPullback_primitive_proof {P Q : InstrSig τ ε} (f : P ⟶ Q)
+theorem regionWitnessPullback_primitive_proof {P Q : InstrSig.WithUniverses.{u, v, w} τ ε} (f : P ⟶ Q)
     (K : CoherentRegionModel J Q) : RegionWitnessPullback f.toSignatureMap K := by
   intro Γ r L hr a da
   obtain ⟨b, db, eab⟩ := regionDenotes_modelCongr (pullbackTypes_primitive f K.types)
@@ -275,7 +267,7 @@ theorem regionWitnessPullback_primitive_proof {P Q : InstrSig τ ε} (f : P ⟶ 
     ⟨hr', denoteRegion J K.types hr', denoteRegion_spec J K.types hr',
       eab.trans (heq_of_eq (eb.trans ec))⟩
 
-theorem pullback_primitive_proof {P Q : InstrSig τ ε} (f : P ⟶ Q)
+theorem pullback_primitive_proof {P Q : InstrSig.WithUniverses.{u, v, w} τ ε} (f : P ⟶ Q)
     (K : CoherentRegionModel J Q) (coh : letI := pullbackInstructions f.toSignatureMap K.instructions
       RegionTypingCoherent (Φ := P.Instr) J (pullbackTypes f.toSignatureMap K.types)) :
     K.pullback f.toSignatureMap coh = K.reduct f :=
@@ -331,6 +323,38 @@ theorem regionWitnessPullback_iff_proof (K : CoherentRegionModel J Q) :
     let hr' := mapRegionTyping_proof g hr
     exact ⟨hr', _, denoteRegion_spec J K.types hr', (heq_of_eq ea).trans (square hr)⟩
 
+end Regions
+end Transport
+
+variable {τ υ κ ε δ ξ : Type} [TypeFormers τ] [TypeFormers υ] [TypeFormers κ]
+  {P : InstrSig τ ε} {Q : InstrSig υ δ} {S : InstrSig κ ξ}
+  (g : SignatureMap P.Instr Q.Instr τ υ ε δ)
+  (h : SignatureMap Q.Instr S.Instr υ κ δ ξ)
+  [g.PreservesProducts] [g.PreservesSums] [h.PreservesProducts] [h.PreservesSums]
+  {V C : Type 1} [Category.{0} V] [Category.{0} C]
+  [CartesianMonoidalCategory V] [HasFiniteCoproducts V] {J : V ⥤ C}
+
+theorem compile_mapSSASignature_proof (e : SSAEquation P) :
+    compile (mapSSASignature g e) = mapCaseSignature g (compile e) := by
+  rcases e with ⟨⟨n, β, A⟩, a, b⟩
+  exact congrArg₂ (fun x y => (⟨⟨n, β.mapTypes g.ty, g.ty A⟩, x, y⟩ : CaseEquation Q))
+    (a.toLetCase_mapSignature g) (b.toLetCase_mapSignature g)
+
+theorem reify_mapCaseSignature_proof (e : CaseEquation P) :
+    reify (mapCaseSignature g e) = mapSSASignature g (reify e) := by
+  rcases e with ⟨⟨n, β, A⟩, ⟨a, da⟩, ⟨b, db⟩⟩
+  exact congrArg₂ (fun x y => (⟨⟨n, β.mapTypes g.ty, g.ty A⟩, x, y⟩ : SSAEquation Q))
+    (LambdaSSA.Acyclic.Code.ofLetCase_mapSignature g da)
+    (LambdaSSA.Acyclic.Code.ofLetCase_mapSignature g db)
+
+section ExactRegions
+
+open LambdaSSA.Semantics.Categorical (RegionTypingCoherent denoteRegion denoteRegion_spec RegionDenotes)
+
+variable [SymmetricCategory V] [PremonoidalCategory C] [SymmetricPremonoidalCategory C]
+  [HasFiniteCoproducts C] [DistributiveTensor V] [DistributivePremonoidalCategory C]
+  [Iteration C] [ElgotCategory C] [StrongElgotFreydCategory J]
+
 theorem denoteSSA_pullback_proof (K : CoherentRegionModel J Q) (w : RegionWitnessPullback g K)
     {n : Nat} {β : BoundCtx τ n} {A : τ} (c : LambdaSSA.Acyclic.Code P.Instr β A) :
     HEq ((K.pullback g (pullback_coherent_proof g K w)).denoteSSA c)
@@ -371,6 +395,6 @@ theorem caseSat_pullback_proof (K : CoherentRegionModel J Q) (w : RegionWitnessP
     reify_mapCaseSignature_proof]
   exact ssaSat_pullback_proof g K w (reify e)
 
-end Regions
+end ExactRegions
 
 end Silmaril.Isotope.Institution.Acyclic

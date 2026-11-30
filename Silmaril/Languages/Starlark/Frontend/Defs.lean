@@ -90,12 +90,19 @@ structure LocatedKeywordOnly where
   parameters : List LocatedParameter
   collector : Option LocatedPositionalCollector := none
 
+structure LocatedKeywordCollector where
+  span : Span
+  separator : Span
+  nameSpan : Span
+  name : String
+
 structure LocatedFunction (Stmt : Type := SourceStmt) where
   name : String
   parameters : List LocatedParameter
   span : Span
   body : List (LocatedStmt Stmt)
   keywordOnly : Option LocatedKeywordOnly := none
+  kwargs : Option LocatedKeywordCollector := none
 
 structure CallSpans where
   positional : List Span
@@ -467,18 +474,28 @@ private def parseLocatedExpr (exprFuel : Nat) (s : Stream) :
 
 private abbrev DefaultParser := Nat → Stream → Except Diagnostic (CallOperand × Stream)
 
+private def hasParameter (positional : List LocatedParameter) (keywordOnly : Option LocatedKeywordOnly)
+    (name : String) : Bool :=
+  let sameName := fun (parameter : LocatedParameter) => parameter.name == name
+  positional.any sameName || keywordOnly.any (fun group =>
+    group.parameters.any sameName || group.collector.any (fun collector => collector.name == name))
+
+private def finishParameters (positional : List LocatedParameter) (keywordOnly : Option LocatedKeywordOnly)
+    (kwargs : Option LocatedKeywordCollector) (rest : Stream) :
+    Except Diagnostic (List LocatedParameter × Option LocatedKeywordOnly × Option LocatedKeywordCollector × Stream) := do
+  if let some group := keywordOnly then
+    if group.collector.isNone && group.parameters.isEmpty then
+      return ← .error ⟨.expected "a keyword-only parameter after '*'", group.separator⟩
+  return (positional.reverse,
+    keywordOnly.map (fun group => { group with parameters := group.parameters.reverse }), kwargs, rest)
+
 private def parseParameters (exprFuel : Nat) (parseDefault : Option DefaultParser) :
     Nat → Stream → List LocatedParameter → Option LocatedKeywordOnly →
-      Except Diagnostic (List LocatedParameter × Option LocatedKeywordOnly × Stream)
+      Except Diagnostic (List LocatedParameter × Option LocatedKeywordOnly × Option LocatedKeywordCollector × Stream)
   | 0, s, _, _ => failAt .exhausted s
   | fuel + 1, s, positional, keywordOnly => do
     match s.peek.kind with
-    | .symbol ")" =>
-      if let some group := keywordOnly then
-        if group.collector.isNone && group.parameters.isEmpty then
-          return ← .error ⟨.expected "a keyword-only parameter after '*'", group.separator⟩
-      return (positional.reverse,
-        keywordOnly.map (fun group => { group with parameters := group.parameters.reverse }), s.pop)
+    | .symbol ")" => finishParameters positional keywordOnly none s.pop
     | .symbol "*" =>
       unless parseDefault.isSome do return ← failAt (.unsupported .parameters) s
       if keywordOnly.isSome then return ← expect "a single '*' parameter boundary" s
@@ -495,12 +512,22 @@ private def parseParameters (exprFuel : Nat) (parseDefault : Option DefaultParse
       | .symbol "," => parseParameters exprFuel parseDefault fuel rest.pop positional (some group)
       | .symbol ")" => parseParameters exprFuel parseDefault fuel rest positional (some group)
       | _ => expect (if collector.isSome then "',' or ')'" else "',' after '*'") rest
-    | .symbol "**" => failAt (.unsupported .parameters) s
+    | .symbol "**" =>
+      unless parseDefault.isSome do return ← failAt (.unsupported .parameters) s
+      let next := s.pop
+      let (name, rest) ← parseName next
+      if hasParameter positional keywordOnly name then
+        return ← failAt (.duplicateParameter name) next
+      let kwargs := ⟨⟨s.peek.span.start, rest.lastEnd⟩, s.peek.span, next.peek.span, name⟩
+      let close ← match rest.peek.kind with
+        | .symbol "," => pure rest.pop
+        | .symbol ")" => pure rest
+        | _ => expect "',' or ')'" rest
+      unless close.peek.kind = .symbol ")" do return ← expect "')' after keyword collector" close
+      finishParameters positional keywordOnly (some kwargs) close.pop
     | _ =>
       let (name, rest) ← parseName s
-      let sameName := fun (parameter : LocatedParameter) => parameter.name == name
-      if positional.any sameName || keywordOnly.any (fun group =>
-          group.parameters.any sameName || group.collector.any (fun collector => collector.name == name)) then
+      if hasParameter positional keywordOnly name then
         return ← failAt (.duplicateParameter name) s
       let (value, rest) ← if rest.peek.kind = .symbol "=" then do
           let some parse := parseDefault | failAt (.unsupported .parameters) rest
@@ -523,9 +550,10 @@ private def parseFunctionAt {Stmt Test : Type} (grammar : SuiteGrammar Stmt Test
     Except Diagnostic (LocatedFunction Stmt × Stream) := do
   unless s.peek.kind = .keyword "def" do return ← expect "'def'" s
   let (name, rest) ← parseName s.pop
-  let (parameters, keywordOnly, rest) ← parseParameters fuel parseDefault fuel (← consumeSymbol "(" rest) [] none
+  let (parameters, keywordOnly, kwargs, rest) ←
+    parseParameters fuel parseDefault fuel (← consumeSymbol "(" rest) [] none
   let (body, rest) ← parseSuite grammar fuel fuel (← consumeSymbol ":" rest)
-  return (⟨name, parameters, ⟨s.peek.span.start, rest.lastEnd⟩, body, keywordOnly⟩, rest)
+  return (⟨name, parameters, ⟨s.peek.span.start, rest.lastEnd⟩, body, keywordOnly, kwargs⟩, rest)
 
 private def parseFunctionTokens (tokens : List Token) : Except Diagnostic ParsedFunction := do
   let (fn, rest) ← parseFunctionAt scalarSuite (parserFuel tokens) none ⟨tokens, {}⟩

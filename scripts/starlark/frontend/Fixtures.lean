@@ -33,6 +33,8 @@ import Silmaril.Languages.Starlark.Frontend.Module.Loader.PositionalCollectorChe
 meta import Silmaril.Languages.Starlark.Frontend.Module.Loader.PositionalCollectorChecks
 import Silmaril.Languages.Starlark.Frontend.Module.Loader.DefaultCallChecks
 meta import Silmaril.Languages.Starlark.Frontend.Module.Loader.DefaultCallChecks
+import Silmaril.Languages.Starlark.Frontend.Module.Loader.KeywordCollectorChecks
+meta import Silmaril.Languages.Starlark.Frontend.Module.Loader.KeywordCollectorChecks
 
 open Lean Silmaril.Languages.Starlark.Frontend
 open Silmaril.Languages.Starlark.Frontend.Module
@@ -91,7 +93,9 @@ open Silmaril.Languages.Starlark.Frontend.Module.Loader
     CollectorControl collectorProducerLabel collectorWrapperLabel collectorProducer collectorWrapper
     collectorControls collectorHeaderControls collectorModuleControls collectorFormalSpans
     defaultProducerLabel defaultWrapperLabel defaultProducer tracedDefaultProducer defaultWrapper failingDefaultWrapper
-    defaultConsumer failingDefaultConsumer defaultHeaderSource defaultFormalSpans defaultCallHeaderControls)
+    defaultConsumer failingDefaultConsumer defaultHeaderSource defaultFormalSpans defaultCallHeaderControls
+    KwargsControl kwargsProducerLabel kwargsWrapperLabel kwargsProducer kwargsWrapper
+    kwargsControls kwargsHeaderControls kwargsModuleControls kwargsFormalSpans)
 
 private def keywordLoaderFixture (wrapper : String) (control : KeywordControl) : Json :=
   let (phase, want) := match control.expected with
@@ -136,6 +140,24 @@ private def defaultLoaderFixture (name : String) (fail trace : Bool) : Json :=
     [defaultWrapperLabel, defaultProducerLabel] ([("published", toJson published)] ++ aliases ++ effects)
   Json.mkObj [("name", toJson name), ("source", toJson consumer), ("accepts", toJson true), ("loader", loader)]
 
+private def kwargsLoaderFixture (control : KwargsControl) (preloaded : Bool) : Json :=
+  let (phase, want, tuple) := match control.expected with
+    | .empty base quota => ("publication", (s!"({base}, False, {quota}, (), " ++ "{})"), some (Json.mkObj []))
+    | .packed => ("publication",
+      "(3, True, 7, (8, [31]), {\"z\": [31], \"rest\": [31], \"kw\": [31], \"a\": 9})",
+      some (Json.mkObj [("aliasName", toJson "item"),
+        ("dictAlias", Json.mkObj [("position", toJson (4 : Nat)), ("keys", toJson ["z", "rest", "kw"])])]))
+    | .overlap key => ("runtime", s!"multiple values for parameter {reprStr key}", none)
+    | .missing => ("runtime", "missing 1 argument (ready)", none)
+  let labels := [kwargsWrapperLabel, kwargsProducerLabel]
+  let requests := if preloaded then labels ++ [kwargsWrapperLabel] else labels
+  let preload := if preloaded then [("preload", toJson kwargsWrapperLabel)] else []
+  let loader := loaderObservation phase want "" ""
+    [(kwargsProducerLabel, kwargsProducer), (kwargsWrapperLabel, kwargsWrapper)] requests
+    ([("published", toJson labels.reverse)] ++ preload ++ tuple.toList.map fun value => ("tuple", value))
+  Json.mkObj [("name", toJson (control.name ++ if preloaded then "-preloaded" else "-cold")),
+    ("source", toJson control.source), ("accepts", toJson true), ("loader", loader)]
+
 private def headerFixture (control : HeaderControl) : Json :=
   let fields := [("name", toJson control.name), ("source", toJson control.source),
     ("accepts", toJson control.goAccepts)]
@@ -152,7 +174,7 @@ public def main (args : List String) : IO Unit := do
   let moduleControls := controls ++ spreadControls ++ computedCallControls ++
     returnCallControls ++ assignmentCallControls ++ callStatementControls ++ logicalCallControls ++
       conditionalCallControls ++ branchCallControls ++ listDisplayControls ++ tupleDisplayControls ++
-      collectorModuleControls
+      collectorModuleControls ++ kwargsModuleControls
   let modules := moduleControls.toArray.map fun control =>
     Json.mkObj [("name", toJson control.name), ("source", toJson control.source),
       ("accepts", toJson true), ("module", moduleObservation control.expected)]
@@ -163,7 +185,8 @@ public def main (args : List String) : IO Unit := do
       defaultLoaderFixture "imported-default-call-reuse-and-override" false false,
       defaultLoaderFixture "imported-default-call-failure-preempts-publication" true false,
       defaultLoaderFixture "go-default-call-effects-once-in-source-order" false true,
-      defaultLoaderFixture "go-default-call-failure-retains-prefix-effects" true true]
+      defaultLoaderFixture "go-default-call-failure-retains-prefix-effects" true true] ++
+    kwargsControls.toArray.flatMap (fun control => #[kwargsLoaderFixture control false, kwargsLoaderFixture control true])
   let moduleSyntax := (branchSyntaxControls ++ listSyntaxControls ++ tupleSyntaxControls).toArray.map
     fun (name, source, _, accepts) =>
       Json.mkObj [("name", toJson name), ("source", toJson source), ("accepts", toJson accepts)]
@@ -188,10 +211,14 @@ public def main (args : List String) : IO Unit := do
   let defaultSpans := Json.mkObj [("name", toJson "utf8-call-default-formal-spans"),
     ("source", toJson defaultHeaderSource), ("accepts", toJson true),
     ("headerFormals", spanCoordinates defaultFormalSpans)]
+  let kwargsSpans := Json.mkObj [("name", toJson "utf8-kwargs-formal-spans"),
+    ("source", toJson kwargsWrapper), ("accepts", toJson true),
+    ("headerFormals", spanCoordinates kwargsFormalSpans)]
   let requiredOnly := Json.mkObj [("name", toJson "required-only-bare-star-without-positionals"),
     ("source", toJson requiredOnlySource), ("accepts", toJson true),
     ("module", moduleObservation (.exportedInt 7))]
   IO.FS.writeFile output
     (Json.arr (entries ++ modules ++ loaders ++ moduleSyntax ++
-      (headerControls ++ collectorHeaderControls ++ defaultCallHeaderControls).toArray.map headerFixture ++
-      #[branchSpans, listSpans, tupleSpans, headerSpans, requiredOnlySpans, collectorSpans, defaultSpans, requiredOnly])).compress
+      (headerControls ++ collectorHeaderControls ++ defaultCallHeaderControls ++ kwargsHeaderControls).toArray.map headerFixture ++
+      #[branchSpans, listSpans, tupleSpans, headerSpans, requiredOnlySpans, collectorSpans, defaultSpans,
+        kwargsSpans, requiredOnly])).compress

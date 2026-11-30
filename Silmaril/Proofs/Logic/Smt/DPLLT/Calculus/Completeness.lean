@@ -24,7 +24,7 @@ private theorem mem_or_opposite (covered : ¬ Fresh σ l.atom) :
   subst j
   cases p <;> cases q <;> simp_all [opposite]
 
-private theorem falsifies_of_total (total : Total σ) (agrees : σ.Agrees τ)
+theorem falsifies_of_total (total : Total σ) (agrees : σ.Agrees τ)
     {C : Clause atoms} (falseClause : (abstractClause atoms C).eval τ = false) :
     Falsifies σ C := by
   apply List.all_eq_true.mpr

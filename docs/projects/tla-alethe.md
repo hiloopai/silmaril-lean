@@ -45,17 +45,50 @@ valuation. A derivation of the empty clause therefore closes the original
 Lean obligation under its actual hypotheses. The Alethe check is the
 repository's existing [propositional resolution checker](formal-rows.md#alethe-a-propositional-fragment-with-real-cvc5-proofs-silmarilproofformatsalethe).
 
-The solver receives no equality theory facts. Equality symmetry,
+The Boolean abstraction gives the solver independent atoms. Equality symmetry,
 transitivity, numeral distinctness, arithmetic, sets, quantifiers, and
 temporal or action terms are outside the checked rules. Some valid inputs
 in this profile can yield a satisfiable abstraction or a solver trace
 outside the supported Alethe rules. The repository's typed fixed-signature
 and packaged UFLIA APIs give richer SMT semantics. Reusing this replay path
 for those problems requires a proved semantic translation and a checker for
-the additional theory rules. Next steps are proved Boolean normalization for
-implication and equivalence, checked equality reflexivity, symmetry,
-transitivity and congruence, and separately typed linear arithmetic with
-checked combination rules. [SMT semantics and profiles](logic-smt.md)
+the additional theory rules. [SMT semantics and profiles](logic-smt.md)
+
+## Rigid equality symmetry
+
+The rigid equality checker takes fixed declarations and assertion trees.
+Each equality compares two declared nullary symbols of the same
+uninterpreted sort. Its denotation uses the typed UFLIA model and the
+existing ground equality atoms. Alethe `not_symm` takes one unit
+disequality and yields its reversal as a unit clause. The checker validates
+both declarations, the premise shape and the exact result. The existing
+propositional rules handle the rest of the proof. `finish_unsat` yields
+`Refutation.Unsat` over the declared SMT models, and `checker` packages it
+for `SoundReduction.certifyChecked`. [Backend](../../Silmaril/Logic/Consequence/Resolution/RigidEquality/Thms.lean)
+· [Alethe adapter](../../Silmaril/ProofFormats/Alethe/RigidEquality/Defs.lean)
+
+The pinned cvc5 fixture `p4` asserts `a = b` and `b /= a`. The solver
+reverses the disequality and resolves to the empty clause. The Lean example
+checks that the fixed declarations and assertions match the recorded
+SMT-LIB file, then kernel-checks the translated trace and proves
+`p4Unsat`. The parsed TLA+ theorem `Symmetry.Swap` has local hypothesis
+`a = b` and goal `b = a`. For each TLA+ valuation, its reduction
+interprets the SMT constants as the values of the two resolved source
+declarations in one carrier. It proves the source and SMT equality tests
+agree in each direction, so the hypothesis and a false goal would satisfy
+the two pinned assertions. The checked refutation yields the original
+`Obligation.Valid` for every interpretation with a `Type` carrier.
+[Pinned trace](../../tests/alethe/cvc5-1.4.2/p4.alethe)
+· [Checked refutation](../../Silmaril/ProofFormats/Alethe/RigidEquality/Examples.lean)
+· [Parsed obligation](../../Silmaril/ProofFormats/TLA/Alethe/Examples.lean)
+
+The source bridge covers this one parsed obligation. A general TLA+
+adapter would reify supported formulas over rigid constants, assign stable
+solver symbols to all resolved declaration identities, and prove
+preservation of equality and Boolean truth for each emitted assertion,
+including the negated goal. The equality replay profile covers disequality
+symmetry. Reflexivity, transitivity, function congruence, interpreted
+operands and other theory rules require additional work.
 
 ## Example and trust boundary
 
@@ -93,7 +126,9 @@ Lean replay requires no solver installation.
 
 ```sh
 lake build --wfail +Silmaril.ProofFormats.TLA.Alethe.Examples \
-  +Silmaril.ProofFormats.Alethe.Examples +Silmaril.Logic.Reduction.Examples
+  +Silmaril.ProofFormats.Alethe.Examples +Silmaril.ProofFormats.Alethe.RigidEquality.Examples \
+  +Silmaril.Logic.Reduction.Examples
+CVC5=/path/to/cvc5-Linux-x86_64-static/bin/cvc5 scripts/alethe/check-fixtures.sh
 ```
 
 To regenerate the recorded proof, set `CVC5` to the pinned executable and

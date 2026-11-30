@@ -46,7 +46,8 @@ private def linkedEquality (source : Source.Module) (supplyHelper : Bool)
 
 
 def execute(source, helpers, preamble, *, supply_type=False):
-    helper = helpers.get("___assertEqual")
+    arities = {"___assertEqual": ("self", "other"), "___assertTrue": ("self",)}
+    traced = {helpers[name].__code__: arguments for name, arguments in arities.items() if name in helpers}
     builtins = {"object": object}
     if supply_type:
         builtins["type"] = type
@@ -55,8 +56,8 @@ def execute(source, helpers, preamble, *, supply_type=False):
     reached_calls = []
 
     def trace(frame, event, _):
-        if helper is not None and event == "call" and frame.f_code is helper.__code__:
-            reached_calls.append((frame.f_locals["self"], frame.f_locals["other"]))
+        if event == "call" and frame.f_code in traced:
+            reached_calls.append(tuple(frame.f_locals[name] for name in traced[frame.f_code]))
         return trace
 
     saved = sys.gettrace()

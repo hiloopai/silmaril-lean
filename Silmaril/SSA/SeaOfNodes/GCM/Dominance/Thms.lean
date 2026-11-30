@@ -29,6 +29,11 @@ theorem boundedClose_eq_reverseClose {B : Type} [DecidableEq B] (edge : B → B 
 
 variable [DecidableEq (Target Label)]
 
+/-- Boolean adjacency means that some source slot has the given typed target. -/
+theorem hasEdge_iff (src : BlockId Label) (dst : Target Label) :
+    hasEdge cfg src (some dst) = true ↔ ∃ slot, (shape cfg src).target slot = some dst :=
+  Proofs.SSA.SeaOfNodes.GCM.Dominance.hasEdge_iff src dst
+
 /-- Successor closure covers every structural path from entry. -/
 theorem path_endpoint_mem (checked : checkClosed cfg blocks = true)
     {b : BlockId Label} {past : List (BlockId Label)} (path : EntryPath cfg b past) :

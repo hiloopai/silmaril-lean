@@ -61,3 +61,30 @@ make check CHECK_TARGETS='+Silmaril.SSA.SeaOfNodes.Loop.Institution.Thms +Silmar
 SILMARIL_REPLAY_MODULE=Silmaril.SSA.SeaOfNodes.Loop.Institution.Thms \
   lake env lean tools/compiler-explorer/Replay.lean
 ```
+
+## Numbered RVSDG θ runtime reduct
+
+The pure single-loop lowering uses one θ with the original inputs followed
+by the current latch tuple. Its target model uses the fixed value sorts,
+Boolean predicates and empty state alphabet. The routing law preserves the
+original captures on feedback, installs the next latch tuple on restart,
+and keeps the current carrier on exit. The readback law evaluates the stored
+header on that stopped carrier and reads the chosen result wire.
+[Lowering](../../../../Silmaril/SSA/SeaOfNodes/Loop/Theta/Defs.lean) ·
+[Target model laws](../../../../Silmaril/SSA/SeaOfNodes/Loop/Theta/Institution/Admissible/Defs.lean)
+
+`Admissible.Model.extract` projects the single output of each pure opcode.
+`Model.extract_reduct` shows that extraction commutes with the actual RVSDG
+opcode reduct, including when the map relabels the table stored by readback.
+`Admissible.satisfaction_map` preserves and reflects native partial equations
+and termination through that square, using the existing numbered RVSDG
+runtime observation. The regression extends a Boolean dialect and compares
+a loop that can take a backedge with a loop that exits immediately. Both return
+the complement of the original capture. Mapping the latch update to the
+extension's `keep` opcode falsifies the equation on `true`.
+[Public theorems](../../../../Silmaril/SSA/SeaOfNodes/Loop/Theta/Institution/Admissible/Thms.lean) ·
+[Regression](../../../../Silmaril/Proofs/SSA/SeaOfNodes/Loop/Theta/Institution/Admissible/Regression.lean)
+
+```sh
+make check CHECK_TARGETS='+Silmaril.SSA.SeaOfNodes.Loop.Theta.Institution.Admissible.Thms +Silmaril.Proofs.SSA.SeaOfNodes.Loop.Theta.Institution.Admissible.Regression'
+```

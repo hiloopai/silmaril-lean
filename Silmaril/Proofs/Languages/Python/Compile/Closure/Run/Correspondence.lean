@@ -25,6 +25,7 @@ private theorem operand_complete {layout : Layout} {source : Body.Expr layout} {
   | addInt _ _ first second => simp [operand?, first, second]
   | mulInt _ _ first second => simp [operand?, first, second]
   | readStockClass read => simp [operand?, name_read_complete read]
+  | stockObjectNe first second => simp [operand?, name_read_complete first, name_read_complete second]
   | _ => rfl
 
 private theorem name_reads_complete {layout : Layout} {sources : List (Body.Expr layout)}

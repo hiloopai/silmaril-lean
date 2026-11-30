@@ -108,6 +108,25 @@ exhausts the budget instead of returning `19`.
 [Execution laws](../../Silmaril/SSA/SeaOfNodes/Loop/MLIR/CF/Phi/Execution/Thms.lean) ·
 [Runnable regression](../../Silmaril/Proofs/SSA/SeaOfNodes/Loop/MLIR/CF/Phi/Regression.lean)
 
+### Comparing finite returns with numbered θ
+
+`rows.returns_iff_theta input value` compares the actual Φ-driven CF
+run with `g.lowerTheta.run` at a fixed returned word. Both emitters
+start from the same native `Bank.Program`. The CF input is `Env Γ`
+and θ receives `sourceInputs input` in the runtime induced by
+`Loop.MLIR.CF.model`. The shared profile has word-valued captures
+and carried arguments at arbitrary positive widths, a predicate
+guard, and a single word result. The native entry and feedback
+columns determine the carried bank.
+
+The theorem has a CF block-fuel witness on one side and a numbered
+θ bound on the other. In the mixed-width fixture, one feedback
+updates the byte counter and the halfword payload. CF returns
+`19` at fuel `4`, and θ returns `19` at bound `2`. Both
+executions exhaust their respective one-below budgets.
+[Finite-return bridge](../../Silmaril/SSA/SeaOfNodes/Loop/MLIR/CF/Phi/Theta/Thms.lean) ·
+[Runnable regression](../../Silmaril/Proofs/SSA/SeaOfNodes/Loop/MLIR/CF/Phi/Regression.lean)
+
 ## Signed i64 operations shared with RTL
 
 The bank emitter maps subtraction to flag-free `arith.subi` and signed

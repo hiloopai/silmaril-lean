@@ -14,6 +14,8 @@ open LambdaSSA.Acyclic (Operand)
 open LetIter.Semantics.Categorical (TypeModel InstructionModel)
 open scoped MonoidalCategory
 
+section Sentences
+
 variable {τ υ ε δ : Type} [TypeFormers τ] [TypeFormers υ]
   {P : InstrSig τ ε} {Q : InstrSig υ δ}
   (g : SignatureMap P.Instr Q.Instr τ υ ε δ)
@@ -31,7 +33,16 @@ def mapCaseSignature (e : CaseEquation P) : CaseEquation Q :=
 def mapSSASignature (e : SSAEquation P) : SSAEquation Q :=
   ⟨mapTypingIndex g e.1, e.2.1.mapSignature g, e.2.2.mapSignature g⟩
 
-variable {V C : Type 1} [Category.{0} V] [Category.{0} C]
+end Sentences
+
+universe u v w x y h k
+
+variable {τ υ : Type u} {ε δ : Type w} [TypeFormers τ] [TypeFormers υ]
+  {P : InstrSig.WithUniverses.{u, v, w} τ ε} {Q : InstrSig.WithUniverses.{u, v, w} υ δ}
+  (g : SignatureMap P.Instr Q.Instr τ υ ε δ)
+  [g.PreservesProducts] [g.PreservesSums]
+
+variable {V : Type x} {C : Type y} [Category.{h} V] [Category.{k} C]
   [CartesianMonoidalCategory V] [HasFiniteCoproducts V] {J : V ⥤ C}
 
 /-- Reinterpret each source type by its image, transporting the target's chosen

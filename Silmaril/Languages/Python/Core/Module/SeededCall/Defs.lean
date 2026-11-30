@@ -355,8 +355,9 @@ def Request.decode (callee : Value) (arguments : List Value) : Request arguments
 same dispatcher as a direct call. -/
 def invoke (callee : Value) (arguments : List Value) : Result :=
   match Request.decode callee arguments with
-  | .assertBoolean true => .ok .none
-  | .assertBoolean false => .error (.raised (.assertionError (.boolean false)))
+  | .assertBoolean value =>
+    (Core.Closure.assertTrueBoolean value).map (fun _ => Value.none) |>.mapError
+      (fun _ => .raised (.assertionError (.boolean value)))
   | .assertFalseBoolean false => .ok .none
   | .assertFalseBoolean true => .error (.raised (.assertionError (.boolean true)))
   | .assertTuple true => .ok .none

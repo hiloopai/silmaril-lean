@@ -246,9 +246,10 @@ private def lowerFunction (fn : LocatedFunction FunctionStmt) :
   let positional ← fn.parameters.mapM lowerParameter
   let keywordOnly ← (fn.keywordOnly.map LocatedKeywordOnly.parameters |>.getD []).mapM lowerParameter
   let varargs := (fn.keywordOnly.bind LocatedKeywordOnly.collector).map LocatedPositionalCollector.name
+  let kwargs := fn.kwargs.map LocatedKeywordCollector.name
   let body ← fn.body.mapM fun stmt => lowerBodyStmt stmt.span stmt.stmt
   return (.define fn.name
-      { positional := positional.map Prod.fst, keywordOnly := keywordOnly.map Prod.fst, varargs }
+      { positional := positional.map Prod.fst, keywordOnly := keywordOnly.map Prod.fst, varargs, kwargs }
       (LoweredBody.sequence body),
     (positional ++ keywordOnly).flatMap Prod.snd ++ body.flatMap LoweredBody.applications)
 

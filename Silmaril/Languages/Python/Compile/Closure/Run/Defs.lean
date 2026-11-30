@@ -38,6 +38,9 @@ inductive OperandTranslation {layout : Layout} : Body.Expr layout → Operand la
   | globalName (name : Source.Name) : OperandTranslation (.globalName name) (.readGlobal name)
   | readStockClass {source receiver} (read : NameReadTranslation source receiver) :
       OperandTranslation (.readStockClass source) (.readStockClass receiver)
+  | stockObjectNe {left right lhs rhs}
+      (first : NameReadTranslation left lhs) (second : NameReadTranslation right rhs) :
+      OperandTranslation (.stockObjectNe left right) (.stockObjectNe lhs rhs)
   | eqIntSlot (slot : Core.Closure.Slot layout) (right : Int) :
       OperandTranslation (.eqInt (.read slot) right) (.eqInt (.slot slot) right)
   | eqIntGlobal (name : Source.Name) (right : Int) :
@@ -58,6 +61,10 @@ def operand? {layout : Layout} : (source : Body.Expr layout) →
   | .globalName name => some ⟨.readGlobal name, .globalName name⟩
   | .readStockClass source =>
     (nameRead? source).map fun receiver => ⟨.readStockClass receiver.val, .readStockClass receiver.property⟩
+  | .stockObjectNe left right => do
+    let lhs ← nameRead? left
+    let rhs ← nameRead? right
+    return ⟨.stockObjectNe lhs.val rhs.val, .stockObjectNe lhs.property rhs.property⟩
   | .eqInt (.read slot) right => some ⟨.eqInt (.slot slot) right, .eqIntSlot slot right⟩
   | .eqInt (.globalName name) right => some ⟨.eqInt (.global name) right, .eqIntGlobal name right⟩
   | .add left right => do

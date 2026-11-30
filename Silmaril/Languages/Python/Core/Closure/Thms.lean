@@ -76,6 +76,11 @@ theorem readStockClass_allocated (heap : Heap) :
     Value.readStockClass reached (.stockObject identity) = .ok .stockObjectClass := by
   simp [Value.readStockClass, Heap.materializeStockObject_live]
 
+theorem stockObjectNe_live {heap : Heap} {left right : CellId}
+    (leftLive : heap.hasStockObject left = true) (rightLive : heap.hasStockObject right = true) :
+    Value.stockObjectNe heap (.stockObject left) (.stockObject right) = .ok (.bool (decide (left ≠ right))) := by
+  simp [Value.stockObjectNe, leftLive, rightLive]
+
 theorem readStockClass_live {heap : Heap} {identity : CellId}
     (live : heap.hasStockObject identity = true) :
     Value.readStockClass heap (.stockObject identity) = .ok .stockObjectClass := by

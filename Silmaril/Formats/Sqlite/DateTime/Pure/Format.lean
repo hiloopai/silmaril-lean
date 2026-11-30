@@ -46,7 +46,14 @@ private def zeroDate : CivilDate := ⟨0, 0, 0⟩
 private def zeroClock : HMS := ⟨0, 0, Float.Model.ofNat 0⟩
 
 private def formatState (state : DateState) : FormatState :=
-  let state := state.computeYMD_HMS
+  let ymd := state.computeYMD
+  -- An omitted time-value can reach the formatter with an invalid iJD.
+  -- After C resets the YMD cache, computeHMS still runs and computes the
+  -- default iJD (2000-01-01 midnight) without making YMD valid again.
+  let hmsInput := if state.error.isNone && ymd.error == some .invalidDate then
+    { ymd with error := none }
+  else ymd
+  let state := hmsInput.computeHMS
   ⟨state, state.iJD.getD 0, state.ymd.getD zeroDate, state.hms.getD zeroClock⟩
 
 /-- A conversion can request scratch capacity before appending its text.

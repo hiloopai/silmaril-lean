@@ -41,6 +41,7 @@ inductive Operand (layout : Layout) where
   | intDivMod (op : IntDivModOp) (numerator divisor : Int)
   | dictionaryGet (test : Core.Module.Dictionary.Get)
   | readStockClass (receiver : NameRead layout)
+  | stockObjectNe (left right : NameRead layout)
   | preparedCall (callee : NameRead layout) (arguments : List (NameRead layout))
   | intTrueDiv (numerator divisor : Int)
   | floatDiv (operands : Core.Binary64.FloatOperands)
@@ -101,6 +102,7 @@ inductive Fault where
   | unsupportedDictionaryOperand
   | unsupportedStockClassReceiver
   | unsupportedEqualityOperands
+  | unsupportedStockComparisonOperands
   | unsupportedPreparedCall
   | unsupportedCallable
   | missingCode (key : Nat)
@@ -199,7 +201,7 @@ def readMetadata (field : MetadataField) (table : CodeTable) : Value → Except 
       | none => .error (field.unavailable fn.code definition)
   | .int _ | .bool _ | .none | .float64 _ | .text _ | .exceptionClass _ | .exceptionInstance _ | .tuple _ | .tupleObject _
   | .dictionary _ | .dictionaryData _ | .stockObjectClass | .stockTypeClass | .stockObject _
-  | .assertEqualHelper => .error .nonFunction
+  | .assertEqualHelper | .assertTrueHelper => .error .nonFunction
 
 abbrev readFreevars := readMetadata .freevars
 abbrev readCellvars := readMetadata .cellvars
@@ -264,6 +266,9 @@ def Operand.evalIn (globals : GlobalLookup) (heap : Heap) (frame : Frame layout)
   | .intDivMod op numerator divisor => (op.eval numerator divisor).map Value.int |>.mapError .defined
   | .dictionaryGet test => evalDictionaryGet heap globals test
   | .readStockClass receiver => (receiver.evalIn globals heap frame).bind (Value.readStockClass heap)
+  | .stockObjectNe left right =>
+    (left.evalIn globals heap frame).bind fun lhs =>
+      (right.evalIn globals heap frame).bind (Value.stockObjectNe heap lhs)
   | .preparedCall callee arguments => evalPreparedCall globals heap frame callee arguments
   | .intTrueDiv numerator divisor => (trueDivideInt numerator divisor).map Value.float64 |>.mapError .defined
   | .floatDivMod op operands => (Core.Closure.floatDivMod op operands).map Value.float64
@@ -302,6 +307,7 @@ def fail (heap : Heap) (stack : Stack) : Failure → Transition
   | .unsupportedDictionaryOperand => fault heap stack .unsupportedDictionaryOperand
   | .unsupportedStockClassReceiver => fault heap stack .unsupportedStockClassReceiver
   | .unsupportedEqualityOperands => fault heap stack .unsupportedEqualityOperands
+  | .unsupportedStockComparisonOperands => fault heap stack .unsupportedStockComparisonOperands
   | .unsupportedPreparedCall => fault heap stack .unsupportedPreparedCall
   | .unsupportedCallable => fault heap stack .unsupportedCallable
 
@@ -431,6 +437,11 @@ inductive EvaluatesIn (globals : GlobalLookup) (heap : Heap) (frame : Frame layo
   | readStockClass {receiver : NameRead layout} {result : Except Failure Value} :
       EvaluatesIn globals heap frame receiver.operand result →
       EvaluatesIn globals heap frame (.readStockClass receiver) (result.bind (Value.readStockClass heap))
+  | stockObjectNe {left right : NameRead layout} {lhs rhs : Except Failure Value} :
+      EvaluatesIn globals heap frame left.operand lhs →
+      EvaluatesIn globals heap frame right.operand rhs →
+      EvaluatesIn globals heap frame (.stockObjectNe left right)
+        (lhs.bind fun a => rhs.bind (Value.stockObjectNe heap a))
   | preparedCall (callee : NameRead layout) (arguments : List (NameRead layout)) :
       EvaluatesIn globals heap frame (.preparedCall callee arguments)
         (evalPreparedCall globals heap frame callee arguments)

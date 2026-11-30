@@ -23,6 +23,10 @@ theorem falsifies_sound (h : Falsifies σ C) (hσ : σ.Agrees τ) :
     (abstractClause atoms C).eval τ = false :=
   Proofs.falsifies_sound h hσ
 
+theorem falsifies_of_total (total : Total σ) (agrees : σ.Agrees τ)
+    (hC : (abstractClause atoms C).eval τ = false) : Falsifies σ C :=
+  Proofs.falsifies_of_total total agrees hC
+
 theorem unit_sound (h : IsUnit σ C l) (hσ : σ.Agrees τ)
     (hC : (abstractClause atoms C).eval τ = true) : Trail.Agrees (l :: σ) τ :=
   Proofs.unit_sound h hσ hC

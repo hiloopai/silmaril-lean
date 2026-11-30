@@ -2402,25 +2402,32 @@ The continuation cannot jump back to its own label.
   use the same coherent weak-tree Kleisli interpretation. The public
   `CoherentRegionInterpretation` and `RankedEntry` accept independent sort
   and instruction universes. `denoteRanked` also accepts independent object
-  and morphism universes, and `CoherentRegionModel` specializes that same
-  interpretation for the small rooms.
+  and morphism universes. `CoherentRegionModel` indexes that interpretation
+  by a primitive signature.
 
-  A full ranked institution at the weak-tree universes still needs a
-  signature with independent levels for sorts, instructions, and effects,
-  which `InstrSig` currently ties together. `TypeSignature`, `SSAEquation`,
-  `FiniteExitIndex`, `FiniteExitEquation`, and `RankedEquation` use the
-  small syntax. `CoherentRegionModel.denoteSSA`,
-  `CoherentRegionModel.denoteFiniteExit`, `ssaRoom`, `finiteExitRoom`, and
-  `rankedRoom` use the small model specialization for `Room.{0, 0, 1}`.
-  The signature action also depends on the small `RankedEntry.mapSignature`,
-  `mapRanked`, `CoherentRegionModel.pullbackOfWitness`, `ssaTypeCorridor`,
-  `ssaSignatureCorridor`, `rankedSignatureCorridor`, `rankedInst`, and
-  `rankedInstitution`. Extending the grammar comparison would also involve
-  `CaseEquation`, `CaseAlgebra`, `GrammarEquation`, `validatedRoom`,
-  `grammarRoom`, `readCorridor`, and `numberCorridor`.
+  `rankedInst` and `rankedInstitution` use `TypeSignature.WithUniverses`
+  and `InstrSig.WithUniverses`, with independent sort, instruction, and
+  effect levels. The existing `TypeSignature` and `InstrSig` names denote
+  their small and same-level specializations, respectively. A signature
+  map preserving the type formers translates both checked entries and
+  pulls back every coherent target model. Region witness transport gives
+  the same native arrows under transport of the endpoints. The corridor
+  preserves and reflects equality of those arrows, and the sentence and
+  model actions preserve identities and composition. The weak-tree
+  regression uses actual visible events and a signature map changing
+  atomic sorts, instruction names, and effects. Its two checked entries
+  retain distinct positions in the same ordered exit list.
+
+  The comparison with the exact finite-exit and grammar institutions
+  remains at the small specialization. In particular, `FiniteExitEquation`,
+  `finiteExitRoom`, `finiteExitInst`, `rankedFiniteExitCorridor`, and
+  `rankedFiniteExitNatural` still specialize the signatures and rooms.
+  The semantic quotient wrapper `rankedSemanticInstitution` also uses
+  the small levels.
   [Weak-tree arrow of a table](../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Categorical/WeakTree/Thms.lean) ·
   [From the φ source to the arrow](../../Silmaril/SSA/Isotope/Bridge/NamedFlat/Phi/SourceCategorical/Thms.lean) ·
-  [Both diamonds](../../Silmaril/Proofs/SSA/Isotope/Bridge/NamedFlat/Phi/SourceSemanticsRegression.lean)
+  [Both diamonds](../../Silmaril/Proofs/SSA/Isotope/Bridge/NamedFlat/Phi/SourceSemanticsRegression.lean) ·
+  [Ranked weak-tree institution regression](../../Silmaril/Proofs/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Institution/WeakTreeRegression.lean)
 - At fixed source syntax, value context, and exits, lifting all target
   denotation witnesses up to equality of transported arrows is equivalent
   to reflection of region typing. Once the source judgement is typable,

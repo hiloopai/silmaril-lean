@@ -1,6 +1,6 @@
 module
 
-import Silmaril.SSA.SeaOfNodes.Loop.MLIR.CF.Phi.Execution.Thms
+import Silmaril.SSA.SeaOfNodes.Loop.MLIR.CF.Phi.Theta.Thms
 import Silmaril.SSA.SeaOfNodes.Loop.MLIR.CF.Thms
 
 namespace Silmaril.SSA.SeaOfNodes.Loop.MLIR.CF.Bank.Phi
@@ -75,5 +75,16 @@ example : rows.runFrom input 2 ⟨.header, bankEnv old⟩ ≠
 
 example (fuel : Nat) : rows.run input fuel = (Bank.lower graph).run evalOp fuel input :=
   rows.run_eq input fuel
+
+example : graph.lowerTheta.run (thetaRuntime model) 1 (sourceInputs input) = none := rfl
+example : graph.lowerTheta.run (thetaRuntime model) 2 (sourceInputs input) =
+    some (.cons (19 : Word i16) .nil) := rfl
+
+example : ∃ thetaFuel, graph.lowerTheta.run (thetaRuntime model) thetaFuel (sourceInputs input) =
+    some (.cons (19 : Word i16) .nil) :=
+  (rows.returns_iff_theta input 19).mp ⟨4, rfl⟩
+
+example : ∃ cfFuel, rows.run input cfFuel = some (.cons (19 : Word i16) .nil) :=
+  (rows.returns_iff_theta input 19).mpr ⟨2, rfl⟩
 
 end Silmaril.SSA.SeaOfNodes.Loop.MLIR.CF.Bank.Phi

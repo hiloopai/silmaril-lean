@@ -5,10 +5,13 @@ import Silmaril.SSA.RVSDG.Interprocedural.Runtime.Recursive.PartialLink.Isomorph
 import Silmaril.SSA.RVSDG.Interprocedural.Runtime.Recursive.PartialLink.Invocation.Thms
 import Silmaril.SSA.RVSDG.Interprocedural.Runtime.Recursive.Continuation.Partial.Feedback.Thms
 import Silmaril.SSA.RVSDG.Interprocedural.Isomorphism.Thms
+import Silmaril.SSA.RVSDG.NestedTheta.Isomorphism.Terms.Thms
 import Silmaril.SSA.RVSDG.NestedTheta.Thms
 import Silmaril.SSA.RVSDG.Thms
 
 namespace Silmaril.SSA.RVSDG.Interprocedural.Runtime.Recursive.PartialLink.Isomorphism.Local.Gamma.Tests
+
+open NestedTheta.Term (isomorphic_toGraph_iff)
 
 open SingleTheta (Body Carries FeedbackPair)
 
@@ -210,7 +213,7 @@ private theorem moduleIso : (omega gammaL).toGraph.RenumberedBy (omega gammaR).t
 private theorem moduleSchedule : Ordered Op (renameVertex modulePositions) [] [fn.port]
     (omega gammaL).toGraph.toTerm.region (omega gammaR).toGraph.toTerm.region := by
   rw [OmegaTerm.toTerm_toGraph, OmegaTerm.toTerm_toGraph]
-  exact .bind rfl (.lambda ⟨⟨rfl, rfl⟩, gammaIso⟩) (.ret _ _)
+  exact .bind rfl (.lambda ⟨⟨rfl, rfl⟩, (isomorphic_toGraph_iff _ _).mp gammaIso⟩) (.ret _ _)
 
 private abbrev LambdaBody := NestedTheta.Term (Instruction Op) params [] [armResults] results
 

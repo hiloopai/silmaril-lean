@@ -8,9 +8,12 @@ import Silmaril.SSA.RVSDG.Interprocedural.Isomorphism.Thms
 import Silmaril.SSA.RVSDG.Interprocedural.Runtime.Isomorphism.Thms
 import Silmaril.SSA.RVSDG.NestedTheta.Thms
 import Silmaril.SSA.RVSDG.NestedTheta.Isomorphism.Thms
+import Silmaril.SSA.RVSDG.NestedTheta.Isomorphism.Terms.Thms
 import Silmaril.SSA.RVSDG.Thms
 
 namespace Silmaril.SSA.RVSDG.Interprocedural.Runtime.Recursive.PartialLink.Isomorphism.Local.NestedLoop.Tests
+
+open NestedTheta.Term (isomorphic_toGraph_iff)
 
 open SingleTheta (Carries FeedbackPair)
 
@@ -237,7 +240,7 @@ private theorem moduleIso : (omega lambdaL).toGraph.RenumberedBy (omega lambdaR)
 private theorem moduleSchedule : Ordered Op (renameVertex modulePositions) [] [fn.port]
     (omega lambdaL).toGraph.toTerm.region (omega lambdaR).toGraph.toTerm.region := by
   rw [OmegaTerm.toTerm_toGraph, OmegaTerm.toTerm_toGraph]
-  exact .bind rfl (.lambda ⟨⟨rfl, rfl⟩, outerIso⟩) (.ret _ _)
+  exact .bind rfl (.lambda ⟨⟨rfl, rfl⟩, (isomorphic_toGraph_iff _ _).mp outerIso⟩) (.ret _ _)
 
 private def callable (body : LambdaBody) : machine.Val fn.port :=
   .closure (.nil : Tuple machine.Val []) body.toGraph
@@ -614,7 +617,7 @@ private theorem deepDispatch (outer inner mode : Fin 2) (n : Nat) :
   have schedule : Ordered Op (renameVertex modulePositions) [] [deepFn.port]
       (deepUnit deepL).toGraph.toTerm.region (deepUnit deepR).toGraph.toTerm.region := by
     rw [OmegaTerm.toTerm_toGraph, OmegaTerm.toTerm_toGraph]
-    exact .bind rfl (.lambda ⟨⟨rfl, rfl⟩, deepIso⟩) (.ret _ _)
+    exact .bind rfl (.lambda ⟨⟨rfl, rfl⟩, (isomorphic_toGraph_iff _ _).mp deepIso⟩) (.ret _ _)
   let args := deepInput outer inner mode n
   have paired := Gamma.link_then_invoke (mapping := deepMap) respects iso schedule
     (fun i => by simp [renameVertex, modulePositions]) .nil .head
@@ -840,8 +843,8 @@ private theorem applicationDispatch (mode : Fin 2) (n : Nat) :
   have schedule : Ordered Op (renameVertex callPositions) moduleImports [callerFn.port]
       (program innerL).toGraph.toTerm.region (program innerR).toGraph.toTerm.region := by
     rw [OmegaTerm.toTerm_toGraph, OmegaTerm.toTerm_toGraph]
-    exact .bind rfl (.lambda ⟨⟨rfl, rfl⟩, innerIso⟩)
-      (.bind rfl (.lambda ⟨⟨rfl, rfl⟩, sameCaller⟩) (.ret _ _))
+    exact .bind rfl (.lambda ⟨⟨rfl, rfl⟩, (isomorphic_toGraph_iff _ _).mp innerIso⟩)
+      (.bind rfl (.lambda ⟨⟨rfl, rfl⟩, (isomorphic_toGraph_iff _ _).mp sameCaller⟩) (.ret _ _))
   let req (body : Gamma.LoopBody Op outerCarry [carried]) :=
     request (m := machine) 17 (program body).toGraph imported .head (carry mode n) 20
   have paired : Gamma.DispatchPair primitives Eq (renameVertex callPositions) innerMap results
@@ -1026,8 +1029,9 @@ private theorem rankedDispatch (mode : Fin 2) (n : Nat) :
   have schedule : Ordered Op (renameVertex positions) moduleImports [callerFn.port]
       (chainProgram innerL).toGraph.toTerm.region (chainProgram innerR).toGraph.toTerm.region := by
     rw [OmegaTerm.toTerm_toGraph, OmegaTerm.toTerm_toGraph]
-    exact .bind rfl (.lambda ⟨⟨rfl, rfl⟩, innerIso⟩)
-      (.bind rfl (.lambda ⟨⟨rfl, rfl⟩, middle⟩) (.bind rfl (.lambda ⟨⟨rfl, rfl⟩, top⟩) (.ret _ _)))
+    exact .bind rfl (.lambda ⟨⟨rfl, rfl⟩, (isomorphic_toGraph_iff _ _).mp innerIso⟩)
+        (.bind rfl (.lambda ⟨⟨rfl, rfl⟩, (isomorphic_toGraph_iff _ _).mp middle⟩)
+        (.bind rfl (.lambda ⟨⟨rfl, rfl⟩, (isomorphic_toGraph_iff _ _).mp top⟩) (.ret _ _)))
   let req (body : Gamma.LoopBody Op outerCarry [carried]) :=
     request (m := machine) 17 (chainProgram body).toGraph imported .head (carry mode n) 20
   have paired : Gamma.DispatchPair primitives Eq (renameVertex positions) innerMap results
@@ -1266,8 +1270,9 @@ private theorem sequenceDispatch (n : Nat) :
   have schedule : Ordered Op (renameVertex positions) moduleImports [callerFn.port]
       (sequenceModule innerL).toGraph.toTerm.region (sequenceModule innerR).toGraph.toTerm.region := by
     rw [OmegaTerm.toTerm_toGraph, OmegaTerm.toTerm_toGraph]
-    exact .bind rfl (.lambda ⟨⟨rfl, rfl⟩, first⟩)
-      (.bind rfl (.lambda ⟨⟨rfl, rfl⟩, innerIso⟩) (.bind rfl (.lambda ⟨⟨rfl, rfl⟩, caller⟩) (.ret _ _)))
+    exact .bind rfl (.lambda ⟨⟨rfl, rfl⟩, (isomorphic_toGraph_iff _ _).mp first⟩)
+        (.bind rfl (.lambda ⟨⟨rfl, rfl⟩, (isomorphic_toGraph_iff _ _).mp innerIso⟩)
+        (.bind rfl (.lambda ⟨⟨rfl, rfl⟩, (isomorphic_toGraph_iff _ _).mp caller⟩) (.ret _ _)))
   let req (body : Gamma.LoopBody Op outerCarry [carried]) :=
     request (m := machine) 17 (sequenceModule body).toGraph imported .head (carry 0 n) 20
   have paired : Gamma.DispatchPair primitives Eq (renameVertex positions) sequenceMap results
@@ -1465,7 +1470,8 @@ private theorem guardedDispatch (tag : Fin 2) (n : Nat) :
   have schedule : Ordered Op (renameVertex positions) moduleImports [guardedFn.port]
       (guardedProgram innerL).toGraph.toTerm.region (guardedProgram innerR).toGraph.toTerm.region := by
     rw [OmegaTerm.toTerm_toGraph, OmegaTerm.toTerm_toGraph]
-    exact .bind rfl (.lambda ⟨⟨rfl, rfl⟩, innerIso⟩) (.bind rfl (.lambda ⟨⟨rfl, rfl⟩, caller⟩) (.ret _ _))
+    exact .bind rfl (.lambda ⟨⟨rfl, rfl⟩, (isomorphic_toGraph_iff _ _).mp innerIso⟩)
+      (.bind rfl (.lambda ⟨⟨rfl, rfl⟩, (isomorphic_toGraph_iff _ _).mp caller⟩) (.ret _ _))
   let req (body : Gamma.LoopBody Op outerCarry [carried]) :=
     request (m := machine) 17 (guardedProgram body).toGraph imported .head (input tag 0 n) 20
   have paired : Gamma.DispatchPair primitives Eq (renameVertex positions) guardedMap results
@@ -1658,7 +1664,8 @@ private theorem rankedThetaDispatch (n : Nat) :
   have schedule : Ordered Op (renameVertex positions) [] [loopCallerFn.port]
       (rankedLoopProgram leafL).toGraph.toTerm.region (rankedLoopProgram leafR).toGraph.toTerm.region := by
     rw [OmegaTerm.toTerm_toGraph, OmegaTerm.toTerm_toGraph]
-    exact .bind rfl (.lambda ⟨⟨rfl, rfl⟩, embeddedIso⟩) (.bind rfl (.lambda ⟨⟨rfl, rfl⟩, caller⟩) (.ret _ _))
+    exact .bind rfl (.lambda ⟨⟨rfl, rfl⟩, (isomorphic_toGraph_iff _ _).mp embeddedIso⟩)
+      (.bind rfl (.lambda ⟨⟨rfl, rfl⟩, (isomorphic_toGraph_iff _ _).mp caller⟩) (.ret _ _))
   let req {sigs : List (Ports T)} (leaf : Gamma.LoopBody Op carried sigs) :=
     request (m := machine) 17 (rankedLoopProgram leaf).toGraph .nil .head (input 1 0 n) 20
   have paired : Gamma.DispatchPair primitives Eq (renameVertex positions) rankedLoopMap results
@@ -1916,8 +1923,9 @@ private theorem choiceDispatchFor {rank : Nat} {callerSigs : List (Ports T)} (ma
   have schedule : Ordered Op (renameVertex positions) [] [choiceFn.port]
       (choiceProgramFor code leafL).toGraph.toTerm.region (choiceProgramFor code leafR).toGraph.toTerm.region := by
     rw [OmegaTerm.toTerm_toGraph, OmegaTerm.toTerm_toGraph]
-    exact .bind rfl (.lambda ⟨⟨rfl, rfl⟩, first⟩)
-      (.bind rfl (.lambda ⟨⟨rfl, rfl⟩, embeddedIso⟩) (.bind rfl (.lambda ⟨⟨rfl, rfl⟩, caller⟩) (.ret _ _)))
+    exact .bind rfl (.lambda ⟨⟨rfl, rfl⟩, (isomorphic_toGraph_iff _ _).mp first⟩)
+        (.bind rfl (.lambda ⟨⟨rfl, rfl⟩, (isomorphic_toGraph_iff _ _).mp embeddedIso⟩)
+        (.bind rfl (.lambda ⟨⟨rfl, rfl⟩, (isomorphic_toGraph_iff _ _).mp caller⟩) (.ret _ _)))
   let req {sigs : List (Ports T)} (leaf : Gamma.LoopBody Op carried sigs) :=
     request (m := machine) 17 (choiceProgramFor code leaf).toGraph .nil .head (input tag 0 n) store
   have paired : Gamma.DispatchPair primitives Eq (renameVertex positions) mapping results

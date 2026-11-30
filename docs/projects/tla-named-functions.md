@@ -137,7 +137,7 @@ interface. The proof front end uses its own premise model.
 | Original declaration or edge | Current limit |
 | --- | --- |
 | WriteThroughCache unit 3, `M == INSTANCE InternalMemory WITH mem <- wmem` | The intact graph resolves and level-checks all units, including the original `Sequences.SelectSeq` and both root theorem statements. `M` implicitly forwards the inherited four-argument `Send` and `Reply` by their `MemoryInterface` declaration IDs. The single-unit selection of `Init` skips the `M` plan and fails to resolve `M!IInit`. |
-| Memory unit 0, `Inner(mem, ctl, buf) == INSTANCE InternalMemory` | The parsed host's `LM!Spec` lowers the original `Spec` at unit 1, including `IInit` and bracketed `INext`. The full hidden behavior equation and type invariant base and partial preservation lemmas are checked. The original `ISpec => []TypeInvariant` entailment and refinement remain open. |
+| Memory unit 0, `Inner(mem, ctl, buf) == INSTANCE InternalMemory` | The parsed host's `LM!Spec` lowers the original `Spec` at unit 1, including `IInit` and bracketed `INext`. The gate proves the hidden behavior equation and, at `InternalMemory` unit 8, the original `ISpec => []TypeInvariant` under the same tagged premises. |
 
 The Memory gate checks full lowering through `LM!Spec` and
 `Inner(mem, ctl, buf)!ISpec`. The kernel checks the `IInit` equation over

@@ -71,7 +71,7 @@ def dispatch (table : CodeTable Body) (callee : Value) (arguments : List Value)
   match callee with
   | .none | .int _ | .bool _ | .float64 _ | .text _ | .exceptionInstance _ | .tuple _ | .tupleObject _
   | .dictionary _ | .dictionaryData _ | .stockObject _ => .error (.call (.defined .notCallable))
-  | .exceptionClass _ | .stockObjectClass | .stockTypeClass | .assertEqualHelper => .error (.call .unsupportedCallable)
+  | .exceptionClass _ | .stockObjectClass | .stockTypeClass | .assertEqualHelper | .assertTrueHelper => .error (.call .unsupportedCallable)
   | .function fn =>
     match resolve table fn.code with
     | .error error => .error error

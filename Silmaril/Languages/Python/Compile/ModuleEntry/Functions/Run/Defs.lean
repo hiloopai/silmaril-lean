@@ -236,7 +236,7 @@ def tupleBinding (session : Session) : Option Core.Module.TupleDispatch.TypeBind
     | .none => .noneValue
     | .int _ | .bool _ | .float64 _ | .text _ | .tuple _ | .tupleObject _
     | .exceptionInstance _ | .dictionary _ | .dictionaryData _ | .stockObject _ => .nonCallable
-    | .exceptionClass _ | .function _ | .stockObjectClass | .stockTypeClass | .assertEqualHelper => .outsideProfile
+    | .exceptionClass _ | .function _ | .stockObjectClass | .stockTypeClass | .assertEqualHelper | .assertTrueHelper => .outsideProfile
 
 def tupleLookup (session : Session) : TupleChain.Lookup :=
   ⟨fun _ => tupleBinding session, fun name => (session.globals name).map TupleChain.Compared.ofClosure⟩
@@ -340,7 +340,7 @@ def Completion.isPythonError : Completion → Bool
 def raiseValue : Value → ExceptionalTry.RaiseValue
   | .exceptionClass kind => .stockClass kind
   | .exceptionInstance value => .exceptionInstance value
-  | .function _ | .stockObjectClass | .stockTypeClass | .assertEqualHelper => .otherCallable
+  | .function _ | .stockObjectClass | .stockTypeClass | .assertEqualHelper | .assertTrueHelper => .otherCallable
   | _ => .nonCallable
 
 def raiseText? : Value → Option Core.Text
@@ -438,6 +438,7 @@ def operandFailure : Core.Closure.Failure → Completion
   | .unsupportedDictionaryOperand => .executorFault .unsupportedDictionaryOperand
   | .unsupportedStockClassReceiver => .executorFault .unsupportedStockClassReceiver
   | .unsupportedEqualityOperands => .executorFault .unsupportedEqualityOperands
+  | .unsupportedStockComparisonOperands => .executorFault .unsupportedStockComparisonOperands
   | .unsupportedPreparedCall => .executorFault .unsupportedPreparedCall
   | .unsupportedCallable => .executorFault .unsupportedCallable
 

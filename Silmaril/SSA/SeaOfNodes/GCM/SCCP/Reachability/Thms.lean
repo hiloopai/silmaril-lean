@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.SSA.SeaOfNodes.GCM.SCCP.Reachability.Defs
+import Silmaril.Proofs.SSA.SeaOfNodes.GCM.SCCP.Reachability.Paths
 
 public section
 
@@ -48,5 +49,17 @@ theorem solve_iterateUntilStable :
     Silmaril.Semantics.Dataflow.iterateUntilStable (transferHom cfg blocks)
         ((heightBound blocks).bound + 1) ⊥ = some (solve cfg blocks) :=
   (heightBound blocks).iterateUntilStable_eq_some (transferHom cfg blocks)
+
+/-- A mark is equivalent to a finite structural entry path through the supplied indices. -/
+theorem solve_eq_true_iff_indexedEntryPath (i : Ix blocks) :
+    solve cfg blocks i = true ↔ IndexedEntryPath cfg blocks i :=
+  ⟨Proofs.indexedEntryPath_of_least solve_isLeast, Proofs.mark_of_indexedEntryPath solve_fixed⟩
+
+/-- With successor closure checked, the mark at `i` characterizes whole-CFG
+structural reachability of the block that `i` names. -/
+theorem solve_eq_true_iff_reachable (checked : Dominance.checkClosed cfg blocks = true)
+    {i : Ix blocks} {b : BlockId Label} (target : i.toBlockId = b) :
+    solve cfg blocks i = true ↔ Reachable cfg b :=
+  (solve_eq_true_iff_indexedEntryPath i).trans (Proofs.indexedEntryPath_iff_reachable checked target)
 
 end Silmaril.SSA.SeaOfNodes.GCM.SCCP.Reachability

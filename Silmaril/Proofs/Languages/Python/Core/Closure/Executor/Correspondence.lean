@@ -76,6 +76,7 @@ private theorem eval_eq {operand : Operand layout} {result : Except Failure Valu
   | globalMissing missing => simp [Operand.evalIn, NameRead.evalIn, missing]
   | eqInt _ ih => rw [Operand.evalIn, ← name_read_eval, ih]
   | readStockClass _ ih => rw [Operand.evalIn, ← name_read_eval, ih]
+  | stockObjectNe _ _ first second => rw [Operand.evalIn, ← name_read_eval, ← name_read_eval, first, second]
   | binaryLeftError _ first => simp [Operand.evalIn, first, Except.bind]
   | binaryRightError _ _ first second => simp [Operand.evalIn, first, second, Except.bind]
   | binaryValues _ _ first second => simp [Operand.evalIn, first, second, Except.bind]
@@ -98,6 +99,7 @@ private theorem eval_rule (operand : Operand layout) :
   | readGlobal name => exact name_rule (.global name)
   | eqInt source _ => exact .eqInt (name_rule source)
   | readStockClass source => exact .readStockClass (name_rule source)
+  | stockObjectNe left right => exact .stockObjectNe (name_rule left) (name_rule right)
   | binaryInt op left right ihLeft ihRight =>
     cases first : left.evalIn globals heap frame with
     | error error =>
@@ -241,7 +243,7 @@ private theorem rejected_rule (native : callee.nativeCallable? = none)
     simp [Dispatch.dispatch] at rejected
     subst failure
     exact .dictionaryData entries
-  | stockObjectClass | stockTypeClass | assertEqualHelper => simp [Value.nativeCallable?] at native
+  | stockObjectClass | stockTypeClass | assertEqualHelper | assertTrueHelper => simp [Value.nativeCallable?] at native
   | stockObject identity =>
     simp [Dispatch.dispatch] at rejected
     subst failure

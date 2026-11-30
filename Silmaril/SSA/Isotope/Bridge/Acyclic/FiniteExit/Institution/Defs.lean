@@ -21,7 +21,7 @@ variable {τ υ ε δ : Type} [TypeFormers τ] [TypeFormers υ]
   {P : InstrSig τ ε} {Q : InstrSig υ δ}
 
 /-- An equation keeps its bound context and its ordered external labels. -/
-structure FiniteExitIndex (τ : Type) where
+structure FiniteExitIndex (τ : Type*) where
   depth : Nat
   bound : BoundCtx τ depth
   exits : List τ

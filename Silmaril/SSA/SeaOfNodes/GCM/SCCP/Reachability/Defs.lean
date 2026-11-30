@@ -51,6 +51,16 @@ abbrev State (blocks : List (Target Label)) := Ix blocks → Bool
 
 variable [DecidableEq (Target Label)]
 
+/-- A finite structural path from the anonymous entry through the supplied
+indices. Each step follows an edge between their projected CFG blocks. -/
+inductive IndexedEntryPath (cfg : Cfg Op Label Input Result) (blocks : List (Target Label)) :
+    Ix blocks → Prop where
+  | entry : IndexedEntryPath cfg blocks none
+  | step {src : Ix blocks} {dst : Fin blocks.length}
+      (path : IndexedEntryPath cfg blocks src)
+      (edge : Dominance.hasEdge cfg src.toBlockId (some (blocks.get dst)) = true) :
+      IndexedEntryPath cfg blocks (some dst)
+
 /-- Every index, entry included, as a candidate predecessor. -/
 def allIx (blocks : List (Target Label)) : List (Ix blocks) :=
   none :: (List.finRange blocks.length).map some
@@ -101,10 +111,9 @@ def transferHom (cfg : Cfg Op Label Input Result) (blocks : List (Target Label))
 /-- Sweep from the optimistic bottom (nothing marked) for exactly as many
 rounds as there are indexed blocks. This is the thesis's extremal
 initialization. The solver accepts the inventory as supplied and computes
-the least fixed point relative to it. For a whole-CFG interpretation,
-callers must supply a successor-closed inventory, which they can validate
-separately with `Dominance.checkClosed`. Equivalence to semantic path
-reachability remains open. -/
+the least fixed point relative to it. Its marks characterize `IndexedEntryPath`.
+For whole-CFG structural reachability, callers can validate successor closure
+with `Dominance.checkClosed` and identify the target via `Ix.toBlockId`. -/
 def solve (cfg : Cfg Op Label Input Result) (blocks : List (Target Label)) : State blocks :=
   (heightBound blocks).solve (transferHom cfg blocks)
 

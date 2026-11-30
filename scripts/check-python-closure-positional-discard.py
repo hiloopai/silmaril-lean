@@ -139,7 +139,7 @@ def metadata():
   | .error _ => false"""
 
 
-def pinned_helpers(upstream):
+def pinned_helpers(upstream, extra_names=()):
     path = "tests/python/evaluation/programs.py"
     harness = SUITE["pinned_source"](upstream, path,
         "55091465bd9ff2b6f784d31b48798f50dfffb98b712e22c96fe4092b6e4eb37f")
@@ -150,7 +150,7 @@ def pinned_helpers(upstream):
     path = "rigorous/semantics/python/basis/source/builtins.py"
     basis = SUITE["pinned_source"](upstream, path,
         "da4e72c25a0c6eb0ca3978cf4fd2ecdfbf9740cdfdec5fc39496843ea249efec")
-    names = {"___assertEqual", "___assertRaises"}
+    names = {"___assertEqual", "___assertRaises", *extra_names}
     for source in (basis, preamble):
         definitions = [node for node in ast.parse(source).body
                        if isinstance(node, ast.FunctionDef) and node.name in names]

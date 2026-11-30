@@ -14,9 +14,13 @@ open Morphism (SignatureMap)
 open LetIter.Semantics.Categorical (TypeModel InstructionModel)
 open LambdaSSA.Semantics.Categorical (ctxObj labelObj Denotes RegionDenotes)
 
-variable {τ υ ε δ : Type} [TypeFormers τ] [TypeFormers υ]
-  {P : InstrSig τ ε} {Q : InstrSig υ δ}
-  {V C : Type 1} [Category.{0} V] [Category.{0} C]
+section Transport
+
+universe u v w x y h k
+
+variable {τ υ : Type u} {ε δ : Type w} [TypeFormers τ] [TypeFormers υ]
+  {P : InstrSig.WithUniverses.{u, v, w} τ ε} {Q : InstrSig.WithUniverses.{u, v, w} υ δ}
+  {V : Type x} {C : Type y} [Category.{h} V] [Category.{k} C]
   [CartesianMonoidalCategory V] [SymmetricCategory V]
   [PremonoidalCategory C] [SymmetricPremonoidalCategory C]
   [HasFiniteCoproducts V] [HasFiniteCoproducts C]
@@ -62,7 +66,18 @@ theorem regionWitnessPullback (K : CoherentRegionModel J Q) : RegionWitnessPullb
   obtain ⟨a, da, e⟩ := mapRegionWitness g K.types K.instructions d
   exact ⟨mapRegionTyping g hr, a, da, e⟩
 
-variable [FreydCategory.CentralUnit J]
+end Transport
+
+variable {τ υ ε δ : Type} [TypeFormers τ] [TypeFormers υ]
+  {P : InstrSig τ ε} {Q : InstrSig υ δ}
+  {V C : Type 1} [Category.{0} V] [Category.{0} C]
+  [CartesianMonoidalCategory V] [SymmetricCategory V]
+  [PremonoidalCategory C] [SymmetricPremonoidalCategory C]
+  [HasFiniteCoproducts V] [HasFiniteCoproducts C]
+  [DistributiveTensor V] [DistributivePremonoidalCategory C]
+  [Iteration C] [ElgotCategory C] {J : V ⥤ C} [StrongElgotFreydCategory J]
+  [FreydCategory.CentralUnit J]
+  (g : SignatureMap P.Instr Q.Instr τ υ ε δ) [g.PreservesProducts] [g.PreservesSums]
 
 /-- The existing exact SSA rooms admit a satisfaction-preserving corridor
 along each type-former-preserving signature map. -/

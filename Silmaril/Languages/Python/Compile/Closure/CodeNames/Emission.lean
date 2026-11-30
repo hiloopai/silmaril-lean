@@ -45,6 +45,10 @@ def valueOperations? {layout : Layout} : Body.Expr layout → Option (List Opera
   | .integer _ | .none => some []
   | .readStockClass receiver =>
     (readOperations? receiver).map (· ++ [.attributeRead "__class__"])
+  | .stockObjectNe left right => do
+    let lhs ← readOperations? left
+    let rhs ← readOperations? right
+    return lhs ++ rhs
   | value => readOperations? value
 
 /-- Follow the lowering order of this straight-line block. The caller

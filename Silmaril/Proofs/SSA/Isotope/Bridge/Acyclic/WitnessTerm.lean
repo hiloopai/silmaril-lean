@@ -13,9 +13,11 @@ open LetIter.ProofRelevant.Semantics.Categorical (bind pair caseWithContext)
 open LambdaSSA.Semantics.Categorical
 open scoped MonoidalCategory
 
-variable {τ υ ε δ : Type} [TypeFormers τ] [TypeFormers υ]
-  {P : InstrSig τ ε} {Q : InstrSig υ δ}
-  {V C : Type 1} [Category.{0} V] [Category.{0} C]
+universe u v w x y h k
+
+variable {τ υ : Type u} {ε δ : Type w} [TypeFormers τ] [TypeFormers υ]
+  {P : InstrSig.WithUniverses.{u, v, w} τ ε} {Q : InstrSig.WithUniverses.{u, v, w} υ δ}
+  {V : Type x} {C : Type y} [Category.{h} V] [Category.{k} C]
   [CartesianMonoidalCategory V] [HasFiniteCoproducts V] {J : V ⥤ C}
   (g : SignatureMap P.Instr Q.Instr τ υ ε δ) [g.PreservesProducts] [g.PreservesSums]
   (M : TypeModel υ V) (I : InstructionModel J M Q.Instr)
@@ -102,14 +104,14 @@ variable [SymmetricCategory V] [PremonoidalCategory C] [SymmetricPremonoidalCate
   [DistributiveFreydCategory J]
 
 @[expose] def TermImage (Γ : LambdaSSA.VCtx τ) (t : LambdaSSA.Tm P.Instr) (A : υ)
-    {X : Type} (f : X) : Prop :=
+    {X : Type k} (f : X) : Prop :=
   ∃ (ht : LambdaSSA.Tm.HasType (Γ.map g.ty) (t.mapInstr g.instr) A)
     (a : J.obj (ctxObj M (Γ.map g.ty)) ⟶ J.obj (M.obj A)),
     (letI := I; Denotes J M ht a) ∧ HEq f a
 
 omit [TypeFormers τ] [g.PreservesProducts] [g.PreservesSums] in
 theorem retargetTermWitness {Γ : LambdaSSA.VCtx τ} {t : LambdaSSA.Tm P.Instr} {A B : υ}
-    {X : Type} {f : X} (e : A = B) (h : TermImage g M I Γ t A f) :
+    {X : Type k} {f : X} (e : A = B) (h : TermImage g M I Γ t A f) :
     TermImage g M I Γ t B f := e ▸ h
 
 theorem mapTermWitness_proof {Γ : LambdaSSA.VCtx τ} {t : LambdaSSA.Tm P.Instr} {A : τ}

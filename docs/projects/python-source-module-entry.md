@@ -802,9 +802,21 @@ only a checked pure native operation. A supplemental `type` descriptor
 returns the stock `object` class for a live exact instance. The same
 descriptor works under an alias after rebinding. Operand calls needing an
 entered function frame or allocation remain outside this profile.
-With stock `object`, stock `type`, and either pinned equality helper
-placement, the byte-exact `test_object_class.py` prefix through line 5
-completes. Linked inequality on line 8 is the next rejected prefix.
+Linked `left != right` for two names reads the operands left to right.
+After both reads succeed, the executor checks that the reached heap contains
+both exact stock-object witnesses and compares their references. The same
+witness yields false and distinct allocations yield true. Other operand
+pairs are outside this comparison profile.
+
+The linked pinned `___assertTrue` descriptor accepts an exact Boolean.
+False raises an assertion with the Boolean as its payload. The descriptor
+is resolved from the live namespace, so a saved helper remains usable
+after its original binding is shadowed. With supplemental stock `object`
+and `type` and either pinned equality and truth helper placement, the
+byte-exact `test_object_class.py` prefix through line 8 completes.
+The first rejected prefix adds `___assertFalse(hasattr(a, "foo"))` on
+line 9. The prepared call there would need a text literal argument and a
+checked `hasattr` descriptor. The four fixed profiles are unchanged.
 
 The adjacent keyword discard profile checks a bare call immediately
 after its undecorated function definition. The definition has one required

@@ -197,13 +197,13 @@ private theorem selectChunk_lookup_error {encoding : Leaf.ChunkEncoding} {limits
   | none =>
     simp [hasDictionary, Leaf.Snappy.Dispatch.V2.hasDictionary, group] at failed
     change Except.error (Leaf.Error.groupIndex index) = .error cause at failed
-    simp [selectChunkWith, group, Except.error.inj failed]
+    simp [selectChunkWith, Leaf.Internal.selectChunkFor, group, Except.error.inj failed]
   | some rowGroup =>
     cases column : rowGroup.columns[bound.ordinal - 1]? with
     | none =>
       simp [hasDictionary, Leaf.Snappy.Dispatch.V2.hasDictionary, group, column] at failed
       change Except.error (Leaf.Error.chunkIndex (bound.ordinal - 1)) = .error cause at failed
-      simp [selectChunkWith, group, column, Except.error.inj failed]
+      simp [selectChunkWith, Leaf.Internal.selectChunkFor, group, column, Except.error.inj failed]
     | some _ => simp [hasDictionary, Leaf.Snappy.Dispatch.V2.hasDictionary, group, column, pure, Except.pure] at failed
 
 theorem readGroup_route_error {limits : Leaf.Dictionary.Limits} {leafLimits : Leaf.Limits} {bound : Bound}

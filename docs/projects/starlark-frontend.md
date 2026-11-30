@@ -87,8 +87,7 @@ function parser. Its expressions, defaults, and call operands use integer
 literals, names, `and`, `or`, and conditional expressions. Unary and binary
 operators produce an unsupported diagnostic spanning the containing statement,
 default, or argument. Module functions admit calls at the root of a return,
-name assignment RHS, or expression statement. Named keyword collectors
-remain outside this profile.
+name assignment RHS, or expression statement.
 
 ### Scalar defaults
 
@@ -155,7 +154,6 @@ after the shared normalized validation. Empty and repeated separators
 and duplicate names receive spanned frontend diagnostics. The Go
 comparison checks its corresponding syntax or validation stage.
 Named `*args` formals use the same boundary with a collector name.
-The `**kwargs` formal remains outside this grammar.
 
 The shared three-file fixture loads an exported wrapper that calls its
 own captured import. It checks omission and override of a saved
@@ -192,10 +190,39 @@ failure keeps the dependencies published, skips the later write, and has
 no collector tuple in the residual heap. Go compares observable outcomes.
 
 The standalone scalar function header retains its prior grammar.
-Terminal `**kwargs` formals remain outside this frontend profile.
 The source checks exercise the existing loader and
 binder on concrete text fixtures.
 [Collector checks](../../Silmaril/Languages/Starlark/Frontend/Module/Loader/PositionalCollectorChecks.lean) · [Checked wrapper scope](starlark-modules.md#composing-checked-imports)
+
+### Terminal keyword collectors
+
+Module function headers admit a terminal `**kw` with an optional trailing
+comma. It can follow positional formals, `*args`, or a keyword-only suffix.
+A bare `*` still requires an ordinary keyword-only formal. The frontend
+retains the half-open spans of the double star, the name, and the whole
+formal, and lowers the name to the normalized `kwargs` field. Resolved
+slot order is positional, keyword-only, `*args`, then `**kwargs`.
+The parser diagnoses absent or duplicate names, collector defaults, and
+formals after the collector. The pinned Go comparison distinguishes its
+syntax and validation stages for those cases.
+
+The three-file fixture calls an exported wrapper that forwards its bound
+parameters and both collectors to its captured import. Cold and preloaded
+cases check that named arguments fill their formal slots, including required
+and defaulted keyword-only slots, before the leftover keys are collected
+in argument order. The returned dictionary preserves references to the
+original list and publication freezes both. Empty packs, repeated explicit
+keywords, overlap with a positional binding or another surplus keyword,
+and missing formals have separate controls. Lean checks caller restoration,
+cache hits and retained heap contents, including operand allocations and
+the absence of collector allocations after binding failure. The Go oracle
+checks observable results, errors, key order, aliasing and host cache reuse.
+
+These fixtures use the general resolved loader and its operational
+correspondence. The specialized published-wrapper trace retains its
+positional-collector scope. The standalone header parser and the admitted
+default expressions retain their existing scope.
+[Keyword collector checks](../../Silmaril/Languages/Starlark/Frontend/Module/Loader/KeywordCollectorChecks.lean) · [Loader correspondence](../../Silmaril/Languages/Starlark/Frontend/Module/Loader/Thms.lean)
 
 ### Call arguments
 
@@ -682,8 +709,8 @@ reports those errors at its source boundary.
 ## Next parser boundary
 
 - Add inline suites and use the layout tokens for `for` and nested definitions.
-  Extend the normalized module adapter with named keyword collectors
-  and additional call positions. Broader load spellings and
+  Extend the normalized module adapter with additional call positions.
+  Broader load spellings and
   positions can extend the leading-load profile.
 - Extend expressions with tuple and collection displays, calls, attributes,
   indexing and slices. Add membership, the remaining operator levels,

@@ -103,6 +103,11 @@ private theorem invokeNative_project (heap : HeapTable) (caller : Call.Saved Con
     cases NativeCallable.invokePure heap.project arguments .assertEqual with
     | ok value => rfl
     | error error => exact fail_project heap stack error
+  | assertTrue =>
+    simp only [invokeNative, coreInvokeNative]
+    cases NativeCallable.invokePure heap.project arguments .assertTrue with
+    | ok value => rfl
+    | error error => exact fail_project heap stack error
 
 private theorem enter_project (active : Silmaril.Languages.Python.Core.Closure.Finite.Dispatch.Active CoreBody Continuation) :
     (enter active).project = coreEnter active.project := rfl

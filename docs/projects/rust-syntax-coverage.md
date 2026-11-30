@@ -1,28 +1,37 @@
 # Rust syntax coverage and specification boundary (v1)
 
-The baseline is `main` at `eaaad9e8dc71409e34660cb1fe7dce5a7e695a51`
+The baseline is `main` at `ef65af3bb76bf7b3d4e78b4f6d3decbf7e525a1b`
 (2026-11-30). This document tracks coverage for the Rust 2024 source-syntax
 lane in `hiloopai/silmaril-lean` across four distinct layers—raw lexing,
 balanced token trees, surface grammar, and `syn`-style AST carriers—grounded
 in pinned upstream artifacts and empirical probes.
-[Main snapshot](https://github.com/hiloopai/silmaril-lean/tree/eaaad9e8dc71409e34660cb1fe7dce5a7e695a51)
+[Main snapshot](https://github.com/hiloopai/silmaril-lean/tree/ef65af3bb76bf7b3d4e78b4f6d3decbf7e525a1b)
 
-**Scope and architectural independence.** This lane owns pure Rust source
-syntax under `Silmaril.Languages.Rust.{Source,Token,Syntax}` (in the
-`Languages` region; see [regions.toml](../../regions.toml)). The AST in
-`Silmaril.Languages.Rust.Syntax.Defs` is strictly independent of operational
-semantics (such as `Silmaril.Semantics.Rust.*`; see
+**Scope and architectural boundaries.** This lane owns pure Rust source
+syntax under `Silmaril.Languages.Rust.{Source,Token,Grammar,Frontend,Syntax}`
+(in the `Languages` region; see [regions.toml](../../regions.toml)). It is
+strictly source-only and independent of operational semantics (such as
+`Silmaril.Semantics.Rust.*`; see
 [rust-semantics-coverage.md](rust-semantics-coverage.md)) and independent of
 any target IR (SSA, RVSDG, MLIR, Wasm, X86, or the RVSDG action-script fixture
 in `Silmaril.Languages.Rust.ActionScript.Defs`). Downstream semantic or
 lowering lanes may import the syntax carriers; the syntax lane does not import
 them.
 
-**No overclaiming.** Nothing in this document claims equivalence with `rustc`'s
-parser/lexer or Rust API parity with `syn` or `proc_macro`. Parser, lexer, and
-supporting passes are developed in parallel increments; rows below move from
-**Planned** to **Carrier fragment**, **Implemented**, or **Checked** only when
-backed by landed Lean modules, tests, or kernel-checked theorems on `main`.
+Explicit exclusions of the current `rust2024V1` surface:
+- **Source-only, no macro expansion or macro hygiene:** no `macro_rules!`
+  expansion, no proc-macro execution, no invisible `Delimiter::None` groups,
+  and no `rustc` `SyntaxContext` / `proc_macro::Span` hygiene methods.
+- **No method calls or field access yet:** `Expr` and `Grammar.Parser` admit
+  postfix calls `callee(args...)`, borrows `&`/`&mut`, deref `*`, and plain
+  right-associative `=`, not `x.m(...)`, `x.f`, or general binary/control-flow
+  expressions.
+- **No claim of `rustc` or crate API parity:** nothing in this document claims
+  equivalence with `rustc`'s lexer/parser or Rust crate API parity with `syn`
+  or `proc_macro`. Rows below move from **Planned** to **Carrier fragment**,
+  **Implemented (fragment)**, or **Checked (scoped)** only when backed by
+  landed Lean modules, regressions, or kernel-checked theorems on `main`, and
+  any restricted theorem scope is stated explicitly.
 
 ## Pinned upstream references
 
@@ -36,27 +45,61 @@ backed by landed Lean modules, tests, or kernel-checked theorems on `main`.
 
 | Status | Meaning |
 | --- | --- |
-| **Checked** | Executable implementation plus kernel-checked Lean theorems (`Thms.lean` / `Proofs/...`, no `sorry`, no `native_decide`) landed on `main`. |
-| **Implemented** | Executable Lean pass (lexer, grouper, parser, or printer) landed on `main` with fixture/regression tests, without full soundness/round-trip proofs yet. |
-| **Carrier fragment** | Pure Lean data types, contracts, and hand-built fixtures/`rfl` checks landed on `main` for a scoped fragment; executable scanning/grouping/parsing is not yet landed. |
+| **Checked (scoped)** | Executable Lean implementation plus at least one kernel-checked theorem (`Thms.lean` / `Proofs/...`, no `sorry`, no `native_decide`) landed on `main` for a **named, restricted property** (for example, lossless raw-text reconstruction or assignment-spine right-association). Does **not** imply full lexer/parser soundness, completeness, or round-trip equivalence. |
+| **Implemented (fragment)** | Executable Lean pass (lexer, grouper, parser, or printer) landed on `main` for a scoped fragment with kernel-checked `rfl`/`#guard` regressions, without general theorems yet. |
+| **Carrier fragment** | Pure Lean data types, contracts, and hand-built fixtures/`rfl` checks landed on `main` for a scoped fragment; executable scanning/grouping/parsing for that row is not yet landed (or the row tracks AST carrier coverage only). |
 | **Planned** | Specified in this roadmap; no Lean carrier or executable pass landed on `main` yet. |
 | **Non-goal** | Explicitly excluded from the pure syntax lane (e.g., macro expansion, compiler-private hygiene, `rustc`/`syn` runtime API parity). |
 
 ## Landed baseline on `main`
 
-PR `#5715` (head commit `344fb756704c6ce4049aae3e93cc3338cd14199b`, merged to
-`main` at `61c2a39d66629e5b032520f56af29e9b6bfd85a2` on 2026-11-30; exact-head
-CI run [`46373270082`](https://github.com/hiloopai/silmaril-lean/actions/runs/46373270082)
-passed `lean / check on prove` and `CI`) landed the initial `rust2024V1`
-carrier fragment and fixtures:
+Four Rust 2024 source-syntax increments have landed on `main` (all verified on
+exact PR heads under `lean / check on prove` and `CI`):
 
-| Module | Contents on `main` | What is not yet present |
+- **PR [`#5715`](https://github.com/hiloopai/silmaril-lean/pull/5715)** (*Define a Rust 2024 source syntax fragment*): head `344fb756704c6ce4049aae3e93cc3338cd14199b`, merged to `main` at [`61c2a39d66629e5b032520f56af29e9b6bfd85a2`](https://github.com/hiloopai/silmaril-lean/commit/61c2a39d66629e5b032520f56af29e9b6bfd85a2) (2026-11-30); exact-head CI run [`46373270082`](https://github.com/hiloopai/silmaril-lean/actions/runs/46373270082). Landed `Source/Defs`, `Token/Defs`, and `Syntax/{Defs,Fixtures,Checks}`.
+- **PR [`#5742`](https://github.com/hiloopai/silmaril-lean/pull/5742)** (*Scan and group the Rust 2024 source token fragment*): head `f2fa659861f065620ffbe2438e504c378dd04d12`, merged to `main` at [`0ba39c87ea1d70195c256a8b633789fb1a2b576b`](https://github.com/hiloopai/silmaril-lean/commit/0ba39c87ea1d70195c256a8b633789fb1a2b576b) (2026-11-30); exact-head CI run [`46374727210`](https://github.com/hiloopai/silmaril-lean/actions/runs/46374727210). Landed `Token/{Lex,Group,Thms,Checks}` and `Proofs/Languages/Rust/Token/Lex`.
+- **PR [`#5747`](https://github.com/hiloopai/silmaril-lean/pull/5747)** (*Parse the Rust 2024 v1 token grammar*): head `667ddff80ef86b72555b5d3ef315f0b3d219c6f5`, merged to `main` at [`6a93129490da312ce44e046c017ec1728519edd3`](https://github.com/hiloopai/silmaril-lean/commit/6a93129490da312ce44e046c017ec1728519edd3) (2026-11-30); exact-head CI run [`46374965803`](https://github.com/hiloopai/silmaril-lean/actions/runs/46374965803). Landed `Grammar/{Rules,Parser,Defs,Thms,Checks}` and `Proofs/Languages/Rust/Grammar/Assignment`.
+- **PR [`#5764`](https://github.com/hiloopai/silmaril-lean/pull/5764)** (*Compose the Rust 2024 v1 source frontend*): head `16d38e37714296e9c9dbb466c054ef1327420d54`, merged to `main` at [`c99ed56dc245740a029d601bd251e4aa612a890e`](https://github.com/hiloopai/silmaril-lean/commit/c99ed56dc245740a029d601bd251e4aa612a890e) (2026-11-30); exact-head CI run [`46375966675`](https://github.com/hiloopai/silmaril-lean/actions/runs/46375966675). Landed `Frontend/{Defs,Checks}` composing `lex`, `group`, and `Grammar.{parseFile,parseExpr}` with kernel-checked `cbv` source-to-AST and diagnostic regressions.
+
+| Module | Landed surface on `main` | Admitted restrictions & what is not yet present |
 | --- | --- | --- |
 | [`Silmaril/Languages/Rust/Source/Defs.lean`](../../Silmaril/Languages/Rust/Source/Defs.lean) | `Profile.rust2024V1`, UTF-8 byte `Span`, `Phase` (`lex \| group \| parse`), `ErrorCode`, `Diagnostic`. | Multi-edition profiles beyond `rust2024V1`, line/column tables, multi-file source maps. |
-| [`Silmaril/Languages/Rust/Token/Defs.lean`](../../Silmaril/Languages/Rust/Token/Defs.lean) | Raw layer (`RawKind`, `Lexeme`, private-ctor `RawStream`) and token-tree layer (`Delimiter`, `Spacing`, `Leaf`, `TokenTree`, `TokenTree.span`, private-ctor `TokenStream`). | Executable scanner (`String → Except Diagnostic RawStream`), grouper (`RawStream → Except Diagnostic TokenStream`), string/char/byte/C-string/float/suffixed-number literals, invisible `Delimiter.none`. |
-| [`Silmaril/Languages/Rust/Syntax/Defs.lean`](../../Silmaril/Languages/Rust/Syntax/Defs.lean) | `Ident`, `Lifetime`, `Mutability`, `Binder`, `Ty` (`path`, `unit`, `ref`), `Expr` (`path`, `unit`, `natLit`, `paren`, `borrow`, `deref`, `assign`, `block`, `call`), `Stmt` (`letBind`, `exprSemi`, `empty`), `Block`, `Param`, `FnItem`, `File`. | Executable parser, pretty-printer, `Thms.lean`/`Proofs/` modules, and the remaining Rust 2024 grammar/AST constructs listed below. |
-| [`Silmaril/Languages/Rust/Syntax/Fixtures.lean`](../../Silmaril/Languages/Rust/Syntax/Fixtures.lean) | Hand-built `Expr`, `Block`, and `FnItem` fixtures with exact byte spans (`sharedBorrow`, `mutableBorrow`, `readLocal`, `readDeref`, `assignDeref`, `borrowWriteRead`, `callStatement`, `callTail`, `genericIdentity`, `explicitInstantiation`). | Raw-text parse fixtures, negative diagnostic fixtures, edition-2024 keyword/literal fixtures. |
-| [`Silmaril/Languages/Rust/Syntax/Checks.lean`](../../Silmaril/Languages/Rust/Syntax/Checks.lean) | `rfl` checks over all `Fixtures` plus a `TokenTree` example (`referenceGroup`) for `(&'a T)` checking `span = ⟨0, 7⟩` and `(&, .alone)` followed by `('\'', .joint)`. | Automated parser/lexer regression suite and oracle comparisons. |
+| [`Silmaril/Languages/Rust/Token/Defs.lean`](../../Silmaril/Languages/Rust/Token/Defs.lean) | Raw layer (`RawKind`, `Lexeme`, private-ctor `RawStream`) and token-tree layer (`Delimiter`, `Spacing`, `Leaf`, `TokenTree`, `TokenTree.span`, private-ctor `TokenStream`). | String/char/byte/C-string/float/suffixed-number literal carriers; invisible `Delimiter.none` (non-goal). |
+| [`Silmaril/Languages/Rust/Token/Lex.lean`](../../Silmaril/Languages/Rust/Token/Lex.lean) | `lex : String → Except Diagnostic RawStream` (private producer of `RawStream`). Admits Rust `Pattern_White_Space` (ASCII 9–13, 32, U+0085, U+200E, U+200F, U+2028, U+2029), `//` line comments, nested `/* ... */` block comments, doc comments (`///`, `//!`, `/**`, `/*!`; with `////`, `/**/`, `/***` ordinary), ASCII words and valid `r#ident`, ordinary ASCII lifetimes (`'a`, `'static`, `'_`), unsuffixed decimal integers with `_` separators (disambiguating `1..=2` and `0.field`), single-char punct (`+-*/%^!&|=<>@.,;:#$?~`), and `()/{}/[]`. | Rejects as `.unsupported`: UTF-8 BOM (`U+FEFF`), `#!` shebangs (when not followed by trivia + `[`), non-ASCII identifiers/lifetimes/tokens, raw lifetimes (`'r#...`), char/string/raw-string/byte/byte-string/C-string literals, hex/octal/binary/float/suffixed numbers, reserved identifier/lifetime prefixes (`word#`, `word"`, `word'`, `'a#`), and Rust 2024 reserved guards (`##`, `#"..."`). Rejects as `.invalidLexeme`: `r#`, `r#_`, `r#crate`, `r#self`, `r#Self`, `r#super`, `r#0`, bare `'`, and unrecognized ASCII chars (e.g., `` ` ``). Retains CRLF verbatim. |
+| [`Silmaril/Languages/Rust/Token/Group.lean`](../../Silmaril/Languages/Rust/Token/Group.lean) | `group : RawStream → Except Diagnostic TokenStream` (private producer of `TokenStream`). Drops ordinary whitespace/line/block comments, balances `()`/`{}`/`[]` with `unexpectedClose`/`mismatchedClose`/`unclosedGroup` (recording opener `relatedSpan`), computes `Punct` `joint`/`alone` spacing from raw byte adjacency *before* projecting lifetimes (`'a` → `Punct '\'' .joint` + `word "a"`, so `&` in `&'a` is `.alone`). | Rejects `.docComment` with `(.group, .unsupported)` rather than desugaring to `#[doc = ...]`. No `group` theorem module yet. |
+| [`Silmaril/Languages/Rust/Token/Thms.lean`](../../Silmaril/Languages/Rust/Token/Thms.lean) & [`Silmaril/Proofs/Languages/Rust/Token/Lex.lean`](../../Silmaril/Proofs/Languages/Rust/Token/Lex.lean) | Kernel-checked theorem `lex_lossless`: `lex source = .ok raw → String.join (raw.lexemes.map Lexeme.text) = source ∧ raw.eofByte = source.utf8ByteSize`. | **Restricted theorem scope:** proves spelling reconstruction and `eofByte` equality for `lex` only. Does not prove span contiguity/monotonicity, UTF-8 boundary alignment, maximal munch, `rustc_lexer` equivalence, or `group` balance/spacing invariants. |
+| [`Silmaril/Languages/Rust/Token/Checks.lean`](../../Silmaril/Languages/Rust/Token/Checks.lean) | `#guard_msgs` privacy checks (`RawStream.mk`, `TokenStream.mk` inaccessible) plus `#guard` regressions for `lex` and `(lex source).bind group`. | Automated differential oracle against `rustc 1.85.0`. |
+| [`Silmaril/Languages/Rust/Grammar/Rules.lean`](../../Silmaril/Languages/Rust/Grammar/Rules.lean), [`Parser.lean`](../../Silmaril/Languages/Rust/Grammar/Parser.lean), [`Defs.lean`](../../Silmaril/Languages/Rust/Grammar/Defs.lean) | `IsNonAssignment`, `RightAssociated`; importable entry points `Grammar.parseFile`, `Grammar.parseExpr`, `Grammar.parseFileTrees`, `Grammar.parseExprTrees`. Recursive descent (fuel `8 * eofByte + 16`) for files of free `fn` items, unique `<T, ...>` type params and `(mut x: Ty, ...)` params (duplicate check after stripping `r#`), joint `->` return types, `Ty` (`()`, `&['a\|'static\|'_] [mut] Ty`, single-ident path with `<...>`/`::<...>`), `Expr` (single-ident path with optional `::<...>`, decimal, `()`, `(e)`, `{ block }`, postfix calls `callee(args...)`, prefix `&`/`&mut`/`*`, right-associative `=` rejecting joint `==`/`=>`), and `Stmt` (`;`, `let [mut] x [: Ty] = e;`, `e;`, optional tail). Enforces Rust 2024 strict+reserved keywords (including `gen`). | Leaves out: semicolon-free block statements before another statement/tail, method calls (`x.m(...)`), field access, general binary/unary operators and control flow, uninitialized/pattern/`else` `let`, item qualifiers, attributes, visibility, bounds, `where` clauses, lifetime/const params/args, raw lifetimes, raw borrows, multi-segment/keyword/qualified paths, and non-`fn` items. Fuel exhaustion reports `.unsupported`. Name resolution, type checking, and assignment-place validation belong to later stages. |
+| [`Silmaril/Languages/Rust/Grammar/Thms.lean`](../../Silmaril/Languages/Rust/Grammar/Thms.lean) & [`Silmaril/Proofs/Languages/Rust/Grammar/Assignment.lean`](../../Silmaril/Proofs/Languages/Rust/Grammar/Assignment.lean) | Kernel-checked theorems `Grammar.parseExprTrees_rightAssociated` and `Grammar.parseExpr_rightAssociated`: successful `parseExprTrees`/`parseExpr` yields `RightAssociated expr`. | **Restricted theorem scope:** proves only unparenthesized assignment-spine right-association for `parseExpr`/`parseExprTrees`. Does not prove full parser soundness/completeness, span containment, fuel sufficiency, `parseFile` invariants, or `rustc` equivalence. |
+| [`Silmaril/Languages/Rust/Grammar/Checks.lean`](../../Silmaril/Languages/Rust/Grammar/Checks.lean) | Kernel-reduced `rfl` regressions over explicit token trees matching `Syntax.Fixtures`, multi-fn files, `fn r#gen<U,T,>(...)`, `*f(x) = y = z` precedence, and negative checks (keywords, raw idents, commas, semicolons, spaced `:`/`:`/`-`/`>`, joint `==`, duplicate params). | Explicit-tree checks only; end-to-end raw-source checks live in `Frontend/Checks.lean`. |
+| [`Silmaril/Languages/Rust/Frontend/Defs.lean`](../../Silmaril/Languages/Rust/Frontend/Defs.lean) & [`Checks.lean`](../../Silmaril/Languages/Rust/Frontend/Checks.lean) | Public source-string entry points `Frontend.parseFile : String → Except Diagnostic File` and `Frontend.parseExpr : String → Except Diagnostic Expr` (composing `lex`, `group`, and `Grammar.{parseFile,parseExpr}`). `Checks.lean` runs kernel-checked `cbv` reductions from raw Rust source strings to `Syntax.Fixtures` (`sharedBorrow`, `mutableBorrow`, `readDeref`, `assignDeref`, `borrowWriteRead`, `callStatement`, `callTail`, `genericIdentity`, `explicitInstantiation`), multi-fn files, UTF-8 trivia/comment byte spans, `r#gen`, and stage-preserving `.lex`/`.group`/`.parse` diagnostics. | No `Frontend/Thms.lean` yet (composition does not yet expose an end-to-end theorem beyond `Token.Thms.lex_lossless` and `Grammar.Thms.parseExpr_rightAssociated`). |
+| [`Silmaril/Languages/Rust/Syntax/Defs.lean`](../../Silmaril/Languages/Rust/Syntax/Defs.lean), [`Fixtures.lean`](../../Silmaril/Languages/Rust/Syntax/Fixtures.lean), [`Checks.lean`](../../Silmaril/Languages/Rust/Syntax/Checks.lean) | AST carriers (`Ident`, `Lifetime`, `Mutability`, `Binder`, `Ty`, `Expr`, `Stmt`, `Block`, `Param`, `FnItem`, `File`), 10 hand-built AST fixtures, and `rfl` checks plus the `referenceGroup` `(&'a T)` token-tree check. | Pretty-printer, `Syntax/Thms.lean`, and the remaining Rust 2024 AST variants listed in Layer 4. |
+
+### Importable entry points and source frontend usage
+
+Consumers can parse raw Rust 2024 v1 source strings directly through
+`Silmaril.Languages.Rust.Frontend.Defs` (which composes `lex`, `group`, and
+`Grammar.{parseFile,parseExpr}`):
+
+```lean
+import Silmaril.Languages.Rust.Frontend.Defs
+
+open Silmaril.Languages.Rust
+
+#check (Frontend.parseFile : String → Except Diagnostic File)
+#check (Frontend.parseExpr : String → Except Diagnostic Expr)
+```
+
+For stage-level access, callers can also import `Silmaril.Languages.Rust.Token.Lex`
+(`lex`), `Silmaril.Languages.Rust.Token.Group` (`group`), and
+`Silmaril.Languages.Rust.Grammar.Defs` (`Grammar.parseFile`, `Grammar.parseExpr`,
+`Grammar.parseFileTrees`, `Grammar.parseExprTrees`).
+
+Public theorem headers importable without internal proof dependencies:
+- `Silmaril.Languages.Rust.Token.Thms`: `Silmaril.Languages.Rust.lex_lossless`
+- `Silmaril.Languages.Rust.Grammar.Thms`:
+  `Silmaril.Languages.Rust.Grammar.parseExpr_rightAssociated`,
+  `Silmaril.Languages.Rust.Grammar.parseExprTrees_rightAssociated`
 
 ---
 
@@ -79,8 +122,10 @@ Two subtle boundary behaviors were probed directly against `rustc 1.85.0`
      (`"&'a T".parse::<proc_macro2::TokenStream>()`) emits
      `Punct('&', Joint), Punct('\'', Joint), Ident("a"), Ident("T")` (and
      `Punct('&', Joint), Punct('&', Joint), ...` for `&&'a T`).
-   - `Silmaril/Languages/Rust/Token/Defs.lean` already specifies the `rustc`
-     `proc_macro` rule (`&` in `&'a` is `.alone`), checked in
+   - `Silmaril/Languages/Rust/Token/Defs.lean` specifies the `rustc`
+     `proc_macro` rule (`&` in `&'a` is `.alone`), implemented in
+     `Silmaril/Languages/Rust/Token/Group.lean` and checked in both
+     `Silmaril/Languages/Rust/Token/Checks.lean` (`&'a`, `&&'a`) and
      `Silmaril/Languages/Rust/Syntax/Checks.lean` (`referenceGroup`).
 
 2. **Bare `gen` is reserved in Rust 2024 (`rustc 1.85.0`) but accepted as an
@@ -99,9 +144,10 @@ Two subtle boundary behaviors were probed directly against `rustc 1.85.0`
      - `syn::parse_str::<syn::File>("fn f() { let gen = 1; }")` returns `Ok(...)`,
      - `syn::parse_str::<syn::Expr>("gen {}")` returns `Ok(...)`,
      - while `syn::parse_str::<syn::Ident>("async")` returns `Err("expected identifier, found keyword 'async'")`.
-   - Consequence for Silmaril: edition-2024 keyword rules must follow the pinned
+   - Consequence for Silmaril: edition-2024 keyword rules follow the pinned
      Rust Reference (`gen` reserved in 2024; `r#gen` allowed), not `syn 2.0.98`'s
-     keyword table.
+     keyword table—implemented in `Silmaril/Languages/Rust/Grammar/Parser.lean`
+     (`reserved`) and checked in `Silmaril/Languages/Rust/Grammar/Checks.lean`.
 
 ---
 
@@ -116,13 +162,13 @@ comments). Reference:
 
 | ID | Feature area | Pinned reference | Planned / landed Lean surface | Status | Explicit gaps and non-goals |
 | --- | --- | --- | --- | --- | --- |
-| `RS-LEX-01` | UTF-8 input, BOM, shebang, byte spans | [Input format](https://github.com/rust-lang/reference/blob/b05d56e8dfab65ac842b898ccdac5cd61c163556/src/input-format.md) | `Source.Span`, `Token.RawStream` | **Carrier fragment** | `Span` and `RawStream` exist on `main`; UTF-8 BOM stripping, `#!` shebang vs `#![attr]` disambiguation, and scanner implementation are not landed. |
-| `RS-LEX-02` | Whitespace and comments (line, nested block, doc comments) | [Whitespace](https://github.com/rust-lang/reference/blob/b05d56e8dfab65ac842b898ccdac5cd61c163556/src/whitespace.md), [Comments](https://github.com/rust-lang/reference/blob/b05d56e8dfab65ac842b898ccdac5cd61c163556/src/comments.md) | `Token.RawKind.{whitespace, lineComment, blockComment, docComment}` | **Carrier fragment** | Variants exist on `main`; Unicode `Pattern_White_Space`, nested `/* /* */ */` depth tracking, and `///`/`//!`/`/**`/`/*!` doc-comment classification (and desugaring to `#[doc = ...]`) are not yet implemented. |
-| `RS-LEX-03` | Identifiers and raw identifiers (`r#ident`) | [Identifiers](https://github.com/rust-lang/reference/blob/b05d56e8dfab65ac842b898ccdac5cd61c163556/src/identifiers.md) | `Token.RawKind.word (raw : Bool)`, `Syntax.Ident` | **Carrier fragment** | Carrier exists; UAX #31 `XID_Start`/`XID_Continue` tables, NFC/ASCII checks, and rejection of `r#crate`/`r#self`/`r#super`/`r#Self` (and `r#_`) are not yet implemented. |
-| `RS-LEX-04` | Keywords (strict, reserved incl. 2024 `gen`, weak incl. `safe`/`raw`) | [Keywords](https://github.com/rust-lang/reference/blob/b05d56e8dfab65ac842b898ccdac5cd61c163556/src/keywords.md) | `Token.RawKind.word` + parser classification | **Planned** | No keyword classification table on `main` yet. Must enforce Rust 2024 reserved `gen` (unlike `syn 2.0.98`) and context-sensitive weak keywords (`macro_rules`, `union`, `'static`, `safe`, `raw`). |
-| `RS-LEX-05` | Lifetimes and loop labels (incl. raw lifetimes `'r#ident`) | [Tokens §Lifetimes](https://github.com/rust-lang/reference/blob/b05d56e8dfab65ac842b898ccdac5cd61c163556/src/tokens.md) | `Token.RawKind.lifetime`, `Syntax.Lifetime` | **Carrier fragment** | Carrier exists; raw lifetimes `'r#...`, `'static`/`'_` handling, and disambiguation from character literals (`'a'` vs `'a`) are not yet implemented. |
-| `RS-LEX-06` | Literals (int, float, char, string, raw string, byte, byte string, C-string `c"..."`/`cr#"..."#`, suffixes) | [Tokens §Literals](https://github.com/rust-lang/reference/blob/b05d56e8dfab65ac842b898ccdac5cd61c163556/src/tokens.md) | `Token.RawKind.decimal` (fragment); planned full literal raw kinds | **Carrier fragment** | Only unsuffixed decimal integers (`RawKind.decimal`) have a carrier. Hex/octal/binary ints, `_` separators, floats, numeric suffixes, escapes, char/byte/string/raw-string/C-string/raw-C-string literals, and literal decoding are planned. |
-| `RS-LEX-07` | Punctuation, delimiters, reserved prefixes (`#`), Rust 2024 reserved guards (`##`) | [Tokens §Punctuation–Reserved guards](https://github.com/rust-lang/reference/blob/b05d56e8dfab65ac842b898ccdac5cd61c163556/src/tokens.md) | `Token.RawKind.{punct, openDelim, closeDelim}` | **Carrier fragment** | Single-char punct and `()/{}/[]` delimiter carriers exist; Rust 2021+ reserved prefixes (`ident#`, `ident"..."`) and Rust 2024 reserved guards (`##...`) diagnostics are planned. |
+| `RS-LEX-01` | UTF-8 input, BOM, shebang, byte spans | [Input format](https://github.com/rust-lang/reference/blob/b05d56e8dfab65ac842b898ccdac5cd61c163556/src/input-format.md) | `Source.Span`, `Token.RawStream`, `Token.lex`, `Token.Thms.lex_lossless` | **Checked (scoped)** | `lex` scans UTF-8 strings into `RawStream`, and `lex_lossless` proves spelling reconstruction + `eofByte = source.utf8ByteSize`. UTF-8 BOM (`U+FEFF`) and `#!` shebangs (disambiguated from `#! /* trivia */ [attr]`) are explicitly rejected as `.unsupported` rather than stripped; CRLF is retained verbatim; span contiguity/monotonicity and UTF-8 boundary proofs are not yet proved. |
+| `RS-LEX-02` | Whitespace and comments (line, nested block, doc comments) | [Whitespace](https://github.com/rust-lang/reference/blob/b05d56e8dfab65ac842b898ccdac5cd61c163556/src/whitespace.md), [Comments](https://github.com/rust-lang/reference/blob/b05d56e8dfab65ac842b898ccdac5cd61c163556/src/comments.md) | `Token.RawKind.{whitespace, lineComment, blockComment, docComment}`, `Token.lex` | **Implemented (fragment)** | `lex` implements Rust `Pattern_White_Space`, `//` line comments, nested `/* /* */ */` depth tracking (with `.unterminatedComment`), and doc-comment classification (`///`/`//!`/`/**`/`/*!`, keeping `////`/`/**/`/`/***` ordinary), checked in `Token.Checks`. `group` rejects `.docComment` as `.unsupported` (desugaring to `#[doc = ...]` is not yet implemented); no general comment/whitespace theorem yet. |
+| `RS-LEX-03` | Identifiers and raw identifiers (`r#ident`) | [Identifiers](https://github.com/rust-lang/reference/blob/b05d56e8dfab65ac842b898ccdac5cd61c163556/src/identifiers.md) | `Token.RawKind.word (raw : Bool)`, `Token.lex`, `Grammar.Parser.identifier`, `Syntax.Ident` | **Implemented (fragment)** | ASCII identifiers and `r#ident` raw identifiers are scanned and parsed, rejecting `r#`, `r#_`, `r#crate`, `r#self`, `r#Self`, `r#super`, and `r#0` (checked in `Token.Checks` and `Grammar.Checks`). Non-ASCII Unicode identifiers (UAX #31 `XID_Start`/`XID_Continue`, NFC checks) are rejected as `.unsupported`. |
+| `RS-LEX-04` | Keywords (strict, reserved incl. 2024 `gen`, weak incl. `safe`/`raw`) | [Keywords](https://github.com/rust-lang/reference/blob/b05d56e8dfab65ac842b898ccdac5cd61c163556/src/keywords.md) | `Token.RawKind.word` + `Grammar.Parser.reserved` | **Implemented (fragment)** | `Grammar.Parser.reserved` enforces the Rust 2024 strict + reserved keyword table (including `gen`, while allowing `r#gen`), checked in `Grammar.Checks`. Context-sensitive weak keywords (`macro_rules`, `union`, `safe`, `raw`; `'static` is handled in lifetime position) are not yet wired into grammar productions. |
+| `RS-LEX-05` | Lifetimes and loop labels (incl. raw lifetimes `'r#ident`) | [Tokens §Lifetimes](https://github.com/rust-lang/reference/blob/b05d56e8dfab65ac842b898ccdac5cd61c163556/src/tokens.md) | `Token.RawKind.lifetime`, `Token.lex`, `Grammar.Parser.lifetime`, `Syntax.Lifetime` | **Implemented (fragment)** | `lex` scans ordinary ASCII lifetimes (`'a`, `'static`, `'_`), rejecting char literals `'x'` and raw/reserved lifetime forms `'r#lt`/`'a#` as `.unsupported`; `Grammar.Parser.lifetime` parses reference lifetimes (`'static` and non-reserved words). Raw lifetimes (`'r#...`), non-ASCII lifetimes, and loop labels are not yet admitted. |
+| `RS-LEX-06` | Literals (int, float, char, string, raw string, byte, byte string, C-string `c"..."`/`cr#"..."#`, suffixes) | [Tokens §Literals](https://github.com/rust-lang/reference/blob/b05d56e8dfab65ac842b898ccdac5cd61c163556/src/tokens.md) | `Token.RawKind.decimal`, `Token.lex` (fragment); planned full literal raw kinds | **Implemented (fragment)** | `lex` scans unsuffixed decimal integers with `_` separators (`12_3`, `01_2`) and disambiguates `1..=2` and `0.field` from floats. Hex/octal/binary ints, floats, numeric suffixes, escapes, char/byte/string/raw-string/C-string/raw-C-string literals are explicitly rejected as `.unsupported`, and literal decoding is planned. |
+| `RS-LEX-07` | Punctuation, delimiters, reserved prefixes (`#`), Rust 2024 reserved guards (`##`) | [Tokens §Punctuation–Reserved guards](https://github.com/rust-lang/reference/blob/b05d56e8dfab65ac842b898ccdac5cd61c163556/src/tokens.md) | `Token.RawKind.{punct, openDelim, closeDelim}`, `Token.lex` | **Implemented (fragment)** | Single-char punct (`+-*/%^!&|=<>@.,;:#$?~`) and `()/{}/[]` delimiters are scanned; reserved identifier/lifetime prefixes (`word#`, `word"`, `word'`, `'a#`) and Rust 2024 reserved guards (`##`, `#"..."`) are rejected as `.unsupported` (checked in `Token.Checks`). Full multi-char operator tables beyond `->`, `::`, `==`, `=>` in `Grammar.Parser` are planned. |
 
 ### Layer 2: Balanced token trees (`proc_macro` model)
 
@@ -136,11 +182,11 @@ and
 
 | ID | Feature area | Pinned reference | Planned / landed Lean surface | Status | Explicit gaps and non-goals |
 | --- | --- | --- | --- | --- | --- |
-| `RS-TT-01` | Balanced `Group` (`Parenthesis`, `Brace`, `Bracket`) and delimiter diagnostics | `proc_macro::Group`, `proc_macro::Delimiter` | `Token.Delimiter`, `Token.TokenTree.group`, `Source.ErrorCode.{unexpectedClose, mismatchedClose, unclosedGroup}` | **Carrier fragment** | Types and `TokenTree.span` landed on `main`; executable grouping pass is not yet landed. `Delimiter::None` (invisible macro-expansion groups) is not in `Token.Delimiter` (see `RS-TT-05`). |
-| `RS-TT-02` | `Punct` `Joint`/`Alone` spacing and lifetime projection (`&'a`) | `proc_macro::Punct`, `proc_macro::Spacing` | `Token.Spacing`, `Token.Leaf.punct` | **Carrier fragment** | Contract on `main` specifies `rustc` 1.85.0 spacing (`&` in `&'a` is `.alone`; `'a` projects to `Punct '\'' .joint` + `word "a"`), checked on a fixture in `Checks.lean`; executable projection pass is not yet landed. |
-| `RS-TT-03` | `Ident` (plain & `r#` raw) and `Literal` token leaves | `proc_macro::Ident`, `proc_macro::Literal` | `Token.Leaf.{word, decimal}` | **Carrier fragment** | Only `word` and `decimal` leaves exist; general `Literal` leaf carrier (strings, chars, bytes, C-strings, floats, suffixes) is planned. |
-| `RS-TT-04` | Spans (byte intervals) vs `proc_macro::Span` hygiene | `proc_macro::Span` (stable 1.85.0: `call_site`, `mixed_site`, `resolved_at`, `located_at`, `source_text`) | `Source.Span` (half-open UTF-8 byte range) | **Carrier fragment** | `Source.Span` models source byte ranges only. **True non-support in pure syntax:** `rustc` compiler-internal hygiene (`SyntaxContext`, `call_site`/`mixed_site`/`resolved_at`/`located_at`), unstable 1.85.0 `Span` APIs (`def_site`, `source_file`, `byte_range`, `line`, `column`, `start`, `end`, `join`, `eq`, `parent`, `source`, `SourceFile`), `Diagnostic` emission API, `TokenStream::expand_expr`, and `quote!`. |
-| `RS-TT-05` | True non-support at token-tree boundary | `proc_macro` / Reference [Macros](https://github.com/rust-lang/reference/blob/b05d56e8dfab65ac842b898ccdac5cd61c163556/src/macros.md) | — | **Non-goal** | Unbalanced token streams cannot form a `TokenStream`. Ordinary comments/whitespace are not preserved in `TokenStream` (doc comments are currently rejected as `unsupported` in `rust2024V1`, later desugared to `#[doc = ...]`). `Delimiter::None` invisible groups, `macro_rules!` expansion, proc-macro execution, and `#[cfg]` stripping are outside pure source tokenization. |
+| `RS-TT-01` | Balanced `Group` (`Parenthesis`, `Brace`, `Bracket`) and delimiter diagnostics | `proc_macro::Group`, `proc_macro::Delimiter` | `Token.Delimiter`, `Token.TokenTree.group`, `Token.group`, `Source.ErrorCode.{unexpectedClose, mismatchedClose, unclosedGroup}` | **Implemented (fragment)** | `Token.group` balances `()`/`{}`/`[]`, tracks `openSpan`/`closeSpan`/`eofByte`, and emits `unexpectedClose`, `mismatchedClose`, and `unclosedGroup` (with opener `relatedSpan`), checked in `Token.Checks`. No kernel-checked delimiter-balance or span-nesting theorem yet. `Delimiter::None` (invisible macro-expansion groups) is not in `Token.Delimiter` (see `RS-TT-05`). |
+| `RS-TT-02` | `Punct` `Joint`/`Alone` spacing and lifetime projection (`&'a`) | `proc_macro::Punct`, `proc_macro::Spacing` | `Token.Spacing`, `Token.Leaf.punct`, `Token.group` | **Implemented (fragment)** | `Token.group` computes `Punct` spacing from raw byte adjacency *before* lifetime projection (`&'a` → `('&', .alone), ('\'', .joint), word "a"`; `&&'a` → `('&', .joint), ('&', .alone), ('\'', .joint), word "a"`), checked in `Token.Checks`. No kernel-checked spacing/projection theorem yet. |
+| `RS-TT-03` | `Ident` (plain & `r#` raw) and `Literal` token leaves | `proc_macro::Ident`, `proc_macro::Literal` | `Token.Leaf.{word, decimal}`, `Token.group` | **Implemented (fragment)** | `Token.group` projects `word` (retaining `r#`) and `decimal` leaves, checked in `Token.Checks`; general `Literal` leaf carrier (strings, chars, bytes, C-strings, floats, suffixes) is planned. |
+| `RS-TT-04` | Spans (byte intervals) vs `proc_macro::Span` hygiene | `proc_macro::Span` (stable 1.85.0: `call_site`, `mixed_site`, `resolved_at`, `located_at`, `source_text`) | `Source.Span` (half-open UTF-8 byte range), propagated by `Token.{lex,group}` and `Grammar.Parser` | **Implemented (fragment)** | `Source.Span` models source byte ranges only (no span-monotonicity/containment theorem yet). **True non-support in pure syntax:** `rustc` compiler-internal hygiene (`SyntaxContext`, `call_site`/`mixed_site`/`resolved_at`/`located_at`), unstable 1.85.0 `Span` APIs (`def_site`, `source_file`, `byte_range`, `line`, `column`, `start`, `end`, `join`, `eq`, `parent`, `source`, `SourceFile`), `Diagnostic` emission API, `TokenStream::expand_expr`, and `quote!`. |
+| `RS-TT-05` | True non-support at token-tree boundary | `proc_macro` / Reference [Macros](https://github.com/rust-lang/reference/blob/b05d56e8dfab65ac842b898ccdac5cd61c163556/src/macros.md) | — | **Non-goal** | Unbalanced token streams cannot form a `TokenStream`. Ordinary comments/whitespace are not preserved in `TokenStream` (`Token.group` actively rejects doc comments as `(.group, .unsupported)` in `rust2024V1`, later desugared to `#[doc = ...]`). `Delimiter::None` invisible groups, `macro_rules!` expansion, proc-macro execution, and `#[cfg]` stripping are outside pure source tokenization. |
 
 ### Layer 3: Surface grammar (Rust Reference)
 
@@ -152,15 +198,15 @@ through
 
 | ID | Feature area | Pinned reference | Planned / landed Lean surface | Status | Explicit gaps and non-goals |
 | --- | --- | --- | --- | --- | --- |
-| `RS-GRM-01` | Crate / source file, outer & inner attributes, visibility | [Crates](https://github.com/rust-lang/reference/blob/b05d56e8dfab65ac842b898ccdac5cd61c163556/src/crates-and-source-files.md), [Attributes](https://github.com/rust-lang/reference/blob/b05d56e8dfab65ac842b898ccdac5cd61c163556/src/attributes.md), [Visibility](https://github.com/rust-lang/reference/blob/b05d56e8dfab65ac842b898ccdac5cd61c163556/src/visibility-and-privacy.md) | `Syntax.File` (fragment: `List FnItem`) | **Carrier fragment** | No parser yet; inner/outer attributes (`#![...]`, `#[...]`), `pub`/`pub(crate)`/`pub(in ...)` visibility, and non-function items are planned. |
-| `RS-GRM-02` | Function items, parameters, return types, qualifiers | [Items](https://github.com/rust-lang/reference/blob/b05d56e8dfab65ac842b898ccdac5cd61c163556/src/items.md) | `Syntax.FnItem`, `Syntax.Param` | **Carrier fragment** | Free `fn` with named binders and type params has a carrier; `const`/`async`/`unsafe`/`extern "ABI"` qualifiers, `self` receivers, pattern params, variadics, and `where` clauses are planned. |
+| `RS-GRM-01` | Crate / source file, outer & inner attributes, visibility | [Crates](https://github.com/rust-lang/reference/blob/b05d56e8dfab65ac842b898ccdac5cd61c163556/src/crates-and-source-files.md), [Attributes](https://github.com/rust-lang/reference/blob/b05d56e8dfab65ac842b898ccdac5cd61c163556/src/attributes.md), [Visibility](https://github.com/rust-lang/reference/blob/b05d56e8dfab65ac842b898ccdac5cd61c163556/src/visibility-and-privacy.md) | `Grammar.{parseFile, parseFileTrees}`, `Syntax.File` (fragment: `List FnItem`) | **Implemented (fragment)** | Parses files of zero or more free `fn` items and diagnoses `trailingInput`, checked in `Grammar.Checks`. Inner/outer attributes (`#![...]`, `#[...]`), `pub`/`pub(crate)`/`pub(in ...)` visibility, and non-function items are planned. |
+| `RS-GRM-02` | Function items, parameters, return types, qualifiers | [Items](https://github.com/rust-lang/reference/blob/b05d56e8dfab65ac842b898ccdac5cd61c163556/src/items.md) | `Grammar.Parser.parseFunction`, `Syntax.FnItem`, `Syntax.Param` | **Implemented (fragment)** | Parses free `fn` with unique ordered type params, unique named binder params, optional joint `-> Ty`, and brace block body (duplicate names rejected after stripping `r#`), checked in `Grammar.Checks`. `const`/`async`/`unsafe`/`extern "ABI"` qualifiers, `self` receivers, pattern params, variadics, and `where` clauses are planned. |
 | `RS-GRM-03` | Other items (`mod`, `use`, `extern crate`, `struct`, `enum`, `union`, `type`, `const`, `static`, `trait`, `impl`, `unsafe extern` blocks) | [Items](https://github.com/rust-lang/reference/blob/b05d56e8dfab65ac842b898ccdac5cd61c163556/src/items.md), [External blocks](https://github.com/rust-lang/reference/blob/b05d56e8dfab65ac842b898ccdac5cd61c163556/src/items/external-blocks.md) | Planned `Syntax.Item` | **Planned** | None landed yet; includes Rust 2024 `unsafe extern` blocks and `safe`/`unsafe` extern items. |
-| `RS-GRM-04` | Generics, bounds, HRTB `for<...>`, `where` clauses, Rust 2024 `use<..>` | [Generics](https://github.com/rust-lang/reference/blob/b05d56e8dfab65ac842b898ccdac5cd61c163556/src/items/generics.md) | `FnItem.typeParams : List Ident` (fragment) | **Carrier fragment** | Only bare type-parameter identifier lists exist; lifetime/const params, bounds, default args, `where` clauses, `for<'a>`, and `use<..>` precise capturing are planned. |
-| `RS-GRM-05` | Statements (`let`, `let ... else`, item stmts, expr stmts with/without `;`, macro stmts) | [Statements](https://github.com/rust-lang/reference/blob/b05d56e8dfab65ac842b898ccdac5cd61c163556/src/statements.md) | `Syntax.Stmt.{letBind, exprSemi, empty}`, `Syntax.Block` | **Carrier fragment** | Carrier covers `let [mut] x [: T] = e;`, `e;`, `;`, and block tail; uninitialized `let`, pattern `let`, `let ... else`, item statements, and block-expr statement semicolon rules are planned. |
-| `RS-GRM-06` | Expressions (precedence, operators, control flow, closures, loops, match, ranges, raw borrows, async/const/try blocks) | [Expressions](https://github.com/rust-lang/reference/blob/b05d56e8dfab65ac842b898ccdac5cd61c163556/src/expressions.md) | `Syntax.Expr` (9 constructors) | **Carrier fragment** | Carrier covers paths with type args, unit, decimal literals, parens, `&`/`&mut`, `*`, `=`, blocks, calls. Full operator precedence table, binary/unary ops, `&raw const`/`&raw mut`, `if`/`match`/`loop`/`while`/`for`, closures, structs/arrays/tuples/indexing/field/method calls, `.await`, `?`, `return`/`break`/`continue`, ranges, casts, and `async`/`const` blocks are planned. |
-| `RS-GRM-07` | Patterns (bindings, wildcards, literals, ranges, tuples, slices, structs, paths, or-patterns, `@` subpatterns, `&`/`ref`) | [Patterns](https://github.com/rust-lang/reference/blob/b05d56e8dfab65ac842b898ccdac5cd61c163556/src/patterns.md) | `Syntax.Binder` (fragment) | **Carrier fragment** | Only `[mut] ident` binders exist; full pattern grammar is planned. |
-| `RS-GRM-08` | Types (paths, references, raw pointers, arrays, slices, tuples, fn pointers, `dyn Trait`, `impl Trait`, `!`, `_`) | [Types](https://github.com/rust-lang/reference/blob/b05d56e8dfab65ac842b898ccdac5cd61c163556/src/types.md) | `Syntax.Ty.{path, unit, ref}` | **Carrier fragment** | Carrier covers single-segment type paths with type args, `()`, and `&['a] [mut] T`; raw pointers, slices, arrays, tuples, `fn(...)`, `dyn`, `impl`, `!`, `_`, and lifetime/const args in type paths are planned. |
-| `RS-GRM-09` | Paths, turbofish `::<...>`, qualified paths `<T as Trait>::Item`, macro invocations | [Paths](https://github.com/rust-lang/reference/blob/b05d56e8dfab65ac842b898ccdac5cd61c163556/src/paths.md), [Macros](https://github.com/rust-lang/reference/blob/b05d56e8dfab65ac842b898ccdac5cd61c163556/src/macros.md) | Single-segment `Expr.path` / `Ty.path` (fragment) | **Carrier fragment** | Multi-segment paths (`a::b::c`), leading `::`, `crate`/`self`/`super`/`Self`, qualified paths, and unexpanded macro invocation nodes (`path!(...)`) are planned. Macro expansion itself is a **Non-goal** of the syntax layer. |
+| `RS-GRM-04` | Generics, bounds, HRTB `for<...>`, `where` clauses, Rust 2024 `use<..>` | [Generics](https://github.com/rust-lang/reference/blob/b05d56e8dfab65ac842b898ccdac5cd61c163556/src/items/generics.md) | `Grammar.Parser` (`angleList`/`typeArgs`), `FnItem.typeParams : List Ident` (fragment) | **Implemented (fragment)** | Parses bare `<T, U,>` type-parameter lists on `fn` (with duplicate rejection) and `<Ty, ...>`/`::<Ty, ...>` type arguments on paths, checked in `Grammar.Checks`. Lifetime/const params and args, bounds, default args, `where` clauses, `for<'a>`, and `use<..>` precise capturing are planned. |
+| `RS-GRM-05` | Statements (`let`, `let ... else`, item stmts, expr stmts with/without `;`, macro stmts) | [Statements](https://github.com/rust-lang/reference/blob/b05d56e8dfab65ac842b898ccdac5cd61c163556/src/statements.md) | `Grammar.Parser.parseBlockContents`, `Syntax.Stmt.{letBind, exprSemi, empty}`, `Syntax.Block` | **Implemented (fragment)** | Parses `let [mut] x [: T] = e;`, `e;`, `;`, and optional block tail (distinguishing absent tail vs explicit `()`), checked in `Grammar.Checks`. Semicolon-free block-expr statements before another statement or tail, uninitialized `let`, pattern `let`, `let ... else`, item statements, and macro statements are planned. |
+| `RS-GRM-06` | Expressions (precedence, operators, control flow, closures, loops, match, ranges, raw borrows, async/const/try blocks) | [Expressions](https://github.com/rust-lang/reference/blob/b05d56e8dfab65ac842b898ccdac5cd61c163556/src/expressions.md) | `Grammar.{parseExpr, parseExprTrees}`, `Grammar.Thms.{parseExpr_rightAssociated, parseExprTrees_rightAssociated}`, `Syntax.Expr` | **Checked (scoped)** | Parses single-segment paths (with optional `::<Ty, ...>`), unit, decimal literals, parens, `&`/`&mut`, `*`, right-associative `=` (rejecting joint `==`/`=>`), blocks, and postfix calls `callee(args...)`; `Grammar.Thms` proves `RightAssociated expr` for `parseExpr`/`parseExprTrees`. **No method calls (`x.m(...)`) or field access yet**; full operator precedence table, binary/unary ops, `&raw const`/`&raw mut`, `if`/`match`/`loop`/`while`/`for`, closures, structs/arrays/tuples/indexing, `.await`, `?`, `return`/`break`/`continue`, ranges, casts, `async`/`const` blocks, assignment-place validation, and full parser soundness/completeness theorems are not landed. |
+| `RS-GRM-07` | Patterns (bindings, wildcards, literals, ranges, tuples, slices, structs, paths, or-patterns, `@` subpatterns, `&`/`ref`) | [Patterns](https://github.com/rust-lang/reference/blob/b05d56e8dfab65ac842b898ccdac5cd61c163556/src/patterns.md) | `Grammar.Parser.binder`, `Syntax.Binder` (fragment) | **Implemented (fragment)** | Parses `[mut] ident` binders in `fn` parameters and `let` statements, checked in `Grammar.Checks`; full pattern grammar is planned. |
+| `RS-GRM-08` | Types (paths, references, raw pointers, arrays, slices, tuples, fn pointers, `dyn Trait`, `impl Trait`, `!`, `_`) | [Types](https://github.com/rust-lang/reference/blob/b05d56e8dfab65ac842b898ccdac5cd61c163556/src/types.md) | `Grammar.Parser.parseTy`, `Syntax.Ty.{path, unit, ref}` | **Implemented (fragment)** | Parses single-segment type paths with optional `<...>`/`::<...>` type args, `()`, and `&['a\|'static\|'_] [mut] T`, checked in `Grammar.Checks`. Raw pointers, slices, arrays, tuples, `fn(...)`, `dyn`, `impl`, `!`, `_`, multi-segment paths, and lifetime/const args in type paths are planned. |
+| `RS-GRM-09` | Paths, turbofish `::<...>`, qualified paths `<T as Trait>::Item`, macro invocations | [Paths](https://github.com/rust-lang/reference/blob/b05d56e8dfab65ac842b898ccdac5cd61c163556/src/paths.md), [Macros](https://github.com/rust-lang/reference/blob/b05d56e8dfab65ac842b898ccdac5cd61c163556/src/macros.md) | `Grammar.Parser` (`typeArgs`, joint `::`), single-segment `Expr.path` / `Ty.path` (fragment) | **Implemented (fragment)** | Parses single-segment identifier paths with joint `::<Ty, ...>` turbofish (rejecting spaced `: :`), checked in `Grammar.Checks`. Multi-segment paths (`a::b::c`), leading `::`, `crate`/`self`/`super`/`Self`, qualified paths, and unexpanded macro invocation nodes (`path!(...)`) are planned. Macro expansion itself is a **Non-goal** of the syntax layer. |
 
 ### Layer 4: `syn`-style AST (`syn 2.0.98` orientation)
 
@@ -171,20 +217,20 @@ claiming Rust trait/API parity (`Parse`, `ToTokens`, `Spanned`, `Visit`,
 
 | ID | Feature area | `syn 2.0.98` reference | Planned / landed Lean surface | Status | Explicit gaps and non-goals |
 | --- | --- | --- | --- | --- | --- |
-| `RS-AST-01` | File & Item hierarchy (`File`, `Item`, `ItemFn`, `ItemStruct`, `ItemEnum`, `ItemTrait`, `ItemImpl`, ...) | [`src/file.rs`](https://github.com/dtolnay/syn/blob/2.0.98/src/file.rs), [`src/item.rs`](https://github.com/dtolnay/syn/blob/2.0.98/src/item.rs) | `Syntax.File`, `Syntax.FnItem` | **Carrier fragment** | Only `File` of `FnItem` exists; general `Item` sum type is planned. |
-| `RS-AST-02` | Expression AST (`Expr` variants, explicit parens, blocks, calls) | [`src/expr.rs`](https://github.com/dtolnay/syn/blob/2.0.98/src/expr.rs) | `Syntax.Expr`, `Syntax.Block` | **Carrier fragment** | 9 `Expr` constructors landed; preserves explicit `paren` and distinguishes absent vs unit block tail. Remaining `syn::Expr` variants are planned. |
-| `RS-AST-03` | Statement & Pattern AST (`Stmt`, `Local`, `Pat`) | [`src/stmt.rs`](https://github.com/dtolnay/syn/blob/2.0.98/src/stmt.rs), [`src/pat.rs`](https://github.com/dtolnay/syn/blob/2.0.98/src/pat.rs) | `Syntax.Stmt`, `Syntax.Binder` | **Carrier fragment** | Covers `letBind`, `exprSemi`, `empty`, and `Binder`; full `Pat` and `LocalInit` (`else` diverge) are planned. |
-| `RS-AST-04` | Type & Path AST (`Type`, `Path`, `PathSegment`, `GenericArgument`, `QSelf`) | [`src/ty.rs`](https://github.com/dtolnay/syn/blob/2.0.98/src/ty.rs) | `Syntax.Ty`, `Syntax.Ident`, `Syntax.Lifetime` | **Carrier fragment** | Covers `Ty.{path, unit, ref}`, `Ident`, `Lifetime`; full `Type` and multi-segment/qualified `Path` are planned. |
+| `RS-AST-01` | File & Item hierarchy (`File`, `Item`, `ItemFn`, `ItemStruct`, `ItemEnum`, `ItemTrait`, `ItemImpl`, ...) | [`src/file.rs`](https://github.com/dtolnay/syn/blob/2.0.98/src/file.rs), [`src/item.rs`](https://github.com/dtolnay/syn/blob/2.0.98/src/item.rs) | `Syntax.File`, `Syntax.FnItem` | **Carrier fragment** | Only `File` of `FnItem` exists (now populated by `Grammar.parseFile`); general `Item` sum type is planned. |
+| `RS-AST-02` | Expression AST (`Expr` variants, explicit parens, blocks, calls) | [`src/expr.rs`](https://github.com/dtolnay/syn/blob/2.0.98/src/expr.rs) | `Syntax.Expr`, `Syntax.Block` | **Carrier fragment** | 9 `Expr` constructors landed (now populated by `Grammar.parseExpr`); preserves explicit `paren` and distinguishes absent vs unit block tail. Remaining `syn::Expr` variants (including method calls, field access, binary ops, control flow) are planned. |
+| `RS-AST-03` | Statement & Pattern AST (`Stmt`, `Local`, `Pat`) | [`src/stmt.rs`](https://github.com/dtolnay/syn/blob/2.0.98/src/stmt.rs), [`src/pat.rs`](https://github.com/dtolnay/syn/blob/2.0.98/src/pat.rs) | `Syntax.Stmt`, `Syntax.Binder` | **Carrier fragment** | Covers `letBind`, `exprSemi`, `empty`, and `Binder` (now populated by `Grammar.Parser`); full `Pat` and `LocalInit` (`else` diverge) are planned. |
+| `RS-AST-04` | Type & Path AST (`Type`, `Path`, `PathSegment`, `GenericArgument`, `QSelf`) | [`src/ty.rs`](https://github.com/dtolnay/syn/blob/2.0.98/src/ty.rs) | `Syntax.Ty`, `Syntax.Ident`, `Syntax.Lifetime` | **Carrier fragment** | Covers `Ty.{path, unit, ref}`, `Ident`, `Lifetime` (now populated by `Grammar.Parser`); full `Type` and multi-segment/qualified `Path` are planned. |
 | `RS-AST-05` | Generics, attributes, visibility, and unexpanded macro nodes | [`src/generics.rs`](https://github.com/dtolnay/syn/blob/2.0.98/src/generics.rs), [`src/attr.rs`](https://github.com/dtolnay/syn/blob/2.0.98/src/attr.rs) | `FnItem.typeParams` (fragment) | **Planned** | Dedicated `Generics`, `WhereClause`, `Attribute`, `Visibility`, and `Macro` (holding unexpanded `TokenStream`) types are planned. |
-| `RS-AST-06` | `Verbatim` fallback vs diagnostic carrier contract | [`src/lib.rs`](https://github.com/dtolnay/syn/blob/2.0.98/src/lib.rs) (`Expr::Verbatim`, `Item::Verbatim`, `Type::Verbatim`, `Pat::Verbatim`) | `Source.ErrorCode.unsupported` (diagnostic carrier contract; no `Verbatim` variant in `rust2024V1`) | **Carrier fragment** | `syn 2.0.98` uses `Verbatim(TokenStream)` variants for some uninterpreted syntax. `rust2024V1` defines `ErrorCode.unsupported` as a diagnostic carrier contract rather than a `Verbatim` AST node; actual unsupported-syntax reporting awaits executable lexer/grouper/parser passes. |
+| `RS-AST-06` | `Verbatim` fallback vs diagnostic carrier contract | [`src/lib.rs`](https://github.com/dtolnay/syn/blob/2.0.98/src/lib.rs) (`Expr::Verbatim`, `Item::Verbatim`, `Type::Verbatim`, `Pat::Verbatim`) | `Source.ErrorCode.unsupported`, emitted by `Token.{lex,group}` and `Grammar.Parser` (no `Verbatim` variant in `rust2024V1`) | **Implemented (fragment)** | `syn 2.0.98` uses `Verbatim(TokenStream)` variants for some uninterpreted syntax. `rust2024V1` actively reports out-of-profile syntax (doc comments in `group`, non-decimal/string/char/float literals, BOM/shebang, reserved guards/prefixes, parser recursion budget exhaustion) via `ErrorCode.unsupported` rather than a `Verbatim` AST node. |
 | `RS-AST-07` | `syn` Rust crate API & trait ecosystem | `syn::{parse, visit, fold, spanned, Token!}` | — | **Non-goal** | Lean does not replicate `syn`'s Rust traits, `proc_macro2` runtime bridge, or Rust 1.65 keyword table (e.g., `syn 2.0.98` accepting bare `gen`). |
 
 ### Fixtures, checks, and proof obligations
 
 | ID | Feature area | Planned / landed Lean surface | Status | Explicit gaps and non-goals |
 | --- | --- | --- | --- | --- |
-| `RS-FIX-01` | Hand-built AST & token-tree fixtures and `rfl` checks | `Silmaril.Languages.Rust.Syntax.Fixtures`, `Silmaril.Languages.Rust.Syntax.Checks` | **Carrier fragment** | 10 AST fixtures + 1 `(&'a T)` token-tree fixture checked by `rfl` on `main`. |
-| `RS-FIX-02` | Executable lexer/grouper/parser corpus, differential probes, and `Thms.lean` laws | Planned `Silmaril.Languages.Rust.{Token,Syntax}.Thms` & `Proofs/` | **Planned** | Source-bytes partition theorem for `RawStream`, delimiter-balance invariant for `TokenStream`, span-containment / deterministic-parse laws, and positive/negative Rust 2024 corpus tests are planned. |
+| `RS-FIX-01` | Hand-built AST & token-tree fixtures and `rfl` checks | `Silmaril.Languages.Rust.Syntax.{Fixtures,Checks}` | **Carrier fragment** | 10 hand-built AST fixtures + 1 `(&'a T)` token-tree fixture checked by `rfl` on `main` (reproduced from explicit token trees in `Grammar.Checks` and from raw source strings via `cbv` in `Frontend.Checks`). |
+| `RS-FIX-02` | Executable lexer/grouper/parser/frontend regressions and scoped `Thms.lean` laws | `Silmaril.Languages.Rust.Token.{Checks,Thms}`, `Silmaril.Languages.Rust.Grammar.{Checks,Thms}`, `Silmaril.Languages.Rust.Frontend.{Defs,Checks}`, `Silmaril.Proofs.Languages.Rust.{Token.Lex,Grammar.Assignment}` | **Checked (scoped)** | Landed: `lex_lossless`, `parseExpr_rightAssociated`, `parseExprTrees_rightAssociated`, `Token.Checks` (`#guard`/`#guard_msgs`), `Grammar.Checks` (explicit-tree `rfl`), and `Frontend.Checks` (raw-source-to-AST and diagnostic `cbv` regressions). Not yet landed on `main`: `Frontend/Thms.lean`, span-contiguity/monotonicity theorems, `group` balance/spacing theorems, full parser soundness/completeness/round-trip proofs, and automated differential corpus harness against `rustc 1.85.0`. |
 
 ---
 
@@ -215,14 +261,28 @@ All commands below were verified directly against `rustc 1.85.0`
    - `"&'a T".parse::<proc_macro2::TokenStream>()` (`proc-macro2 1.0.107`) prints `Punct('&', Joint), Punct('\'', Joint), Ident("a"), Ident("T")`.
    - `syn::parse_str::<syn::Ident>("gen")` returns `Ok("gen")`, and `syn::parse_str::<syn::ItemFn>("fn gen() {}")` returns `Ok(...)`.
 
-3. **Verify the landed Lean syntax fixtures and checks (in a Lean/Lake environment):**
+3. **Verify the landed Lean scanner, grouper, grammar, frontend, theorem, and syntax check modules (in a Lean/Lake environment):**
 
    ```sh
-   lake build --wfail +Silmaril.Languages.Rust.Syntax.Checks
+   lake build --wfail \
+     +Silmaril.Languages.Rust.Token.Thms \
+     +Silmaril.Languages.Rust.Token.Checks \
+     +Silmaril.Languages.Rust.Grammar.Thms \
+     +Silmaril.Languages.Rust.Grammar.Checks \
+     +Silmaril.Languages.Rust.Frontend.Checks \
+     +Silmaril.Languages.Rust.Syntax.Checks
    ```
 
-   *(Note: this command is documented in [`Silmaril/Languages/Rust/Syntax/Fixtures.lean`](../../Silmaril/Languages/Rust/Syntax/Fixtures.lean).
-   On `main`, the landed carrier fragment was verified by PR `#5715` exact-head
-   CI run [`46373270082`](https://github.com/hiloopai/silmaril-lean/actions/runs/46373270082)
-   (`lean / check on prove`) on head commit `344fb756704c6ce4049aae3e93cc3338cd14199b`,
-   merged to `main` at `61c2a39d66629e5b032520f56af29e9b6bfd85a2`.)*
+   *(On `main`, these modules were verified by exact-head `lean / check on prove`
+   CI runs [`46373270082`](https://github.com/hiloopai/silmaril-lean/actions/runs/46373270082)
+   (`#5715`, head `344fb756704c6ce4049aae3e93cc3338cd14199b`, merged at
+   `61c2a39d66629e5b032520f56af29e9b6bfd85a2`),
+   [`46374727210`](https://github.com/hiloopai/silmaril-lean/actions/runs/46374727210)
+   (`#5742`, head `f2fa659861f065620ffbe2438e504c378dd04d12`, merged at
+   `0ba39c87ea1d70195c256a8b633789fb1a2b576b`),
+   [`46374965803`](https://github.com/hiloopai/silmaril-lean/actions/runs/46374965803)
+   (`#5747`, head `667ddff80ef86b72555b5d3ef315f0b3d219c6f5`, merged at
+   `6a93129490da312ce44e046c017ec1728519edd3`), and
+   [`46375966675`](https://github.com/hiloopai/silmaril-lean/actions/runs/46375966675)
+   (`#5764`, head `16d38e37714296e9c9dbb466c054ef1327420d54`, merged at
+   `c99ed56dc245740a029d601bd251e4aa612a890e`).)*

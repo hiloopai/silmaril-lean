@@ -173,7 +173,6 @@ public def headerControls : List HeaderControl := [
     true, some "duplicate parameter: x"⟩,
   ⟨"duplicate-within-keyword-only", "def f(*, x, x=1):\n  pass", .duplicateParameter "x",
     true, some "duplicate parameter: x"⟩,
-  ⟨"keyword-collector-header", "def f(*, x=1, **kw):\n  pass", .unsupported .parameters, true, none⟩,
   ⟨"named-argument-in-call-default", "def f(*, x=g(a=1)):\n  pass", .unsupported .callArguments, true, none⟩]
 
 private def headerDiagnostic (source : String) : Option Diagnostic :=

@@ -110,22 +110,26 @@ inductive Value where
   | stockTypeClass
   | stockObject (identity : CellId)
   | assertEqualHelper
+  | assertTrueHelper
   deriving Repr
 
 inductive NativeCallable where
   | stockObject
   | stockType
   | assertEqual
+  | assertTrue
 
 def NativeCallable.value : NativeCallable → Value
   | .stockObject => .stockObjectClass
   | .stockType => .stockTypeClass
   | .assertEqual => .assertEqualHelper
+  | .assertTrue => .assertTrueHelper
 
 def Value.nativeCallable? : Value → Option NativeCallable
   | .stockObjectClass => some .stockObject
   | .stockTypeClass => some .stockType
   | .assertEqualHelper => some .assertEqual
+  | .assertTrueHelper => some .assertTrue
   | _ => Option.none
 
 @[match_pattern] abbrev Value.stockException : Value := .exceptionClass .exception
@@ -135,7 +139,7 @@ def Value.scalar? : Value → Option Core.Module.Value
   | .bool value => some (.bool value)
   | .none => some .none
   | .float64 _ | .text _ | .exceptionClass _ | .exceptionInstance _ | .function _ | .tuple _ | .tupleObject _
-  | .dictionary _ | .dictionaryData _ | .stockObjectClass | .stockTypeClass | .stockObject _ | .assertEqualHelper => Option.none
+  | .dictionary _ | .dictionaryData _ | .stockObjectClass | .stockTypeClass | .stockObject _ | .assertEqualHelper | .assertTrueHelper => Option.none
 
 def Value.ofScalar : Core.Module.Value → Value
   | .int value => .int value
@@ -206,6 +210,7 @@ inductive RuntimeError where
   | additionTypeError
   | multiplicationTypeError
   | assertionError
+  | assertionBoolean (value : Bool)
   | unequalIntegers (left right : Int)
   | raisedInstance (value : ExceptionInstance)
   | invalidRaiseOperand
@@ -219,7 +224,7 @@ inductive RuntimeError where
   .raisedInstance (.text message)
 
 @[simp] def RuntimeError.classify : RuntimeError → ExceptionClass
-  | .assertionError | .unequalIntegers .. => .assertionError
+  | .assertionError | .assertionBoolean _ | .unequalIntegers .. => .assertionError
   | .unboundLocal _ | .unboundOwned _ => .unboundLocalError
   | .unboundCapture _ | .nameError _ => .nameError
   | .positionalArity .. | .typeArity _ | .notCallable | .additionTypeError | .multiplicationTypeError
@@ -246,6 +251,7 @@ inductive Failure where
   | unsupportedDictionaryOperand
   | unsupportedStockClassReceiver
   | unsupportedEqualityOperands
+  | unsupportedStockComparisonOperands
   | unsupportedPreparedCall
   | unsupportedCallable
   deriving DecidableEq, Repr
@@ -256,7 +262,7 @@ def Value.asInt? : Value → Option Int
   | .bool false => some 0
   | .bool true => some 1
   | .none | .float64 _ | .text _ | .exceptionClass _ | .exceptionInstance _ | .function _ | .tuple _ | .tupleObject _
-  | .dictionary _ | .dictionaryData _ | .stockObjectClass | .stockTypeClass | .stockObject _ | .assertEqualHelper => Option.none
+  | .dictionary _ | .dictionaryData _ | .stockObjectClass | .stockTypeClass | .stockObject _ | .assertEqualHelper | .assertTrueHelper => Option.none
 
 /-- Integer equality is checked before a comparison can consume a float. -/
 def Value.equalInt : Value → Int → Except Failure Value
@@ -267,7 +273,7 @@ def Value.equalInt : Value → Int → Except Failure Value
   | .none, _ | .text _, _ | .exceptionClass _, _ | .exceptionInstance _, _ | .function _, _ | .tuple _, _ | .tupleObject _, _
   | .dictionary _, _ | .dictionaryData _, _ | .stockObjectClass, _ | .stockTypeClass, _
   | .stockObject _, _
-  | .assertEqualHelper, _ => .ok (.bool false)
+  | .assertEqualHelper, _ | .assertTrueHelper, _ => .ok (.bool false)
 
 inductive IntegerOp where
   | add
@@ -389,6 +395,14 @@ def Value.readStockClass (heap : Heap) : Value → Except Failure Value
     if heap.hasStockObject identity then .ok .stockObjectClass else .error .unsupportedStockClassReceiver
   | _ => .error .unsupportedStockClassReceiver
 
+/-- Default inequality for two live exact stock instances. Subclass and
+other rich comparisons are outside this operation's profile. -/
+def Value.stockObjectNe (heap : Heap) : Value → Value → Except Failure Value
+  | .stockObject left, .stockObject right =>
+    if heap.hasStockObject left && heap.hasStockObject right then .ok (.bool (decide (left ≠ right)))
+    else .error .unsupportedStockComparisonOperands
+  | _, _ => .error .unsupportedStockComparisonOperands
+
 /-- Only the nullary constructor allocates. The error retains the reached heap. -/
 def Heap.callStockObject (heap : Heap) (arity : Nat) : Except RuntimeError Value × Heap :=
   match arity with
@@ -413,6 +427,16 @@ def invokeAssertEqual (arguments : List Value) : Except Failure Value :=
   | [_, _] => .error .unsupportedEqualityOperands
   | _ => .error (.defined (.positionalArity 2 arguments.length))
 
+/-- The pinned truth helper uses the Boolean itself as its assertion payload. -/
+def assertTrueBoolean (value : Bool) : Except RuntimeError Unit :=
+  if value then .ok () else .error (.assertionBoolean value)
+
+def invokeAssertTrue (arguments : List Value) : Except Failure Value :=
+  match arguments with
+  | [.bool value] => (assertTrueBoolean value).map (fun _ => Value.none) |>.mapError .defined
+  | [_] => .error .unsupportedPreparedCall
+  | _ => .error (.defined (.positionalArity 1 arguments.length))
+
 /-- The unary stock type query recognizes a live exact object. The three
 argument constructor and other unary receivers are outside this profile. -/
 def invokeStockType {Input : Type} (heap : Heap) (objectIdentity : Input → Option CellId)
@@ -430,6 +454,7 @@ def NativeCallable.invokePure (heap : Heap) (arguments : List Value) : NativeCal
   | .stockType =>
     invokeStockType heap (fun | .stockObject identity => some identity | _ => none) arguments
   | .assertEqual => invokeAssertEqual arguments
+  | .assertTrue => invokeAssertTrue arguments
   | .stockObject => .error .unsupportedPreparedCall
 
 /-- The namespace carries an address. Only the allocated slot carries the
@@ -453,7 +478,7 @@ def Value.truth (value : Value) (heap : Heap) : Bool :=
   | .float64 value => !value.val.isZero
   | .text value => value.truth
   | .exceptionClass _ | .exceptionInstance _ | .function _ | .stockObjectClass | .stockTypeClass | .stockObject _
-  | .assertEqualHelper => true
+  | .assertEqualHelper | .assertTrueHelper => true
   | .tuple items => !items.isEmpty
   | .tupleObject object => !object.contents.isEmpty
   | .dictionary object => (heap.dictionaryEntries? object).any (!·.isEmpty)

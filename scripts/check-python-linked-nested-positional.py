@@ -62,7 +62,8 @@ def cases(upstream):
   (.error (.raised (.runtime (.nameError "object")))) 0 []
   [("test_object_class", .error (.raised (.runtime (.nameError "object"))))]"""
     yield "".join(lines[:7]), "#guard (compile pythonSource).isOk"
-    for fixture in ("".join(lines[:8]), source):
+    yield "".join(lines[:8]), "#guard (compile pythonSource).isOk"
+    for fixture in ("".join(lines[:9]), source):
         yield fixture, """#guard match compile pythonSource with
   | .error (.source (.functionBody .expressionShape)) => true
   | _ => false"""
@@ -126,5 +127,5 @@ if __name__ == "__main__":
         fixture = Path(temporary) / "Fixture.py"
         INTAKE["check_lean_batch"](fixture, fixture.with_suffix(".lean"), fixtures, LEAN,
                                    extra_imports=STOCK["IMPORTS"])
-    print(json.dumps({"cpython": "3.13.5", "controls": len(fixtures) - 4, "matched_pin_prefix": 5,
-                      "next_compile_rejection": 8}))
+    print(json.dumps({"cpython": "3.13.5", "controls": len(fixtures) - 5, "matched_pin_prefix": 5,
+                      "next_compile_rejection": 9}))

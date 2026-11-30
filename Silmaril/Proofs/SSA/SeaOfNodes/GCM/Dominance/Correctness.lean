@@ -66,7 +66,7 @@ theorem path_endpoint_mem (checked : checkClosed cfg blocks = true)
   | step _ _ edge ih =>
     exact List.mem_cons_of_mem _ (List.mem_map.mpr ⟨_, closed_step checked ih edge, rfl⟩)
 
-private theorem hasEdge_iff (src : BlockId Label) (dst : Target Label) :
+theorem hasEdge_iff (src : BlockId Label) (dst : Target Label) :
     hasEdge cfg src (some dst) = true ↔ ∃ slot, (shape cfg src).target slot = some dst := by
   simp only [hasEdge, List.any_eq_true, decide_eq_true_eq]
   constructor

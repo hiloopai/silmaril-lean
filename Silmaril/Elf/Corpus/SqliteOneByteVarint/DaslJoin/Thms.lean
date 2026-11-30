@@ -22,6 +22,10 @@ theorem theoremGraph_wf : theoremGraph.WF :=
 
 @[expose] def checkedGraph : CheckedGraph := ⟨theoremGraph, theoremGraph_wf⟩
 
+/-- Parse the pinned wire to the exact DASL tree of the checked call graph. -/
+theorem export_parses : Formats.Dasl.Wire.parse? exportWire = some (toDasl checkedGraph) :=
+  Proofs.Elf.Corpus.SqliteOneByteVarint.DaslJoin.export_parses
+
 /-- Exact equality with the theorem graph, including provenance and all rows. -/
 theorem export_decodes : wireDecode? exportWire = some checkedGraph :=
   Proofs.Elf.Corpus.SqliteOneByteVarint.DaslJoin.export_decodes

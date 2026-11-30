@@ -21,7 +21,7 @@ theorem theoremGraph_wf : theoremGraph.WF := by
   decide
 
 set_option maxRecDepth 4096 in
-theorem export_decodes : wireDecode? exportWire = some ⟨theoremGraph, theoremGraph_wf⟩ := by
+theorem export_parses : Wire.parse? exportWire = some (toDasl ⟨theoremGraph, theoremGraph_wf⟩) := by
   let tree : Shallow Wire.Cid := toDasl ⟨theoremGraph, theoremGraph_wf⟩
   have noLinks : Drisl.links (Wire.toOrdered tree) = [] := rfl
   have valid : ∀ link ∈ Drisl.links (Wire.toOrdered tree), Wire.ValidLink link := by simp [noLinks]
@@ -30,7 +30,10 @@ theorem export_decodes : wireDecode? exportWire = some ⟨theoremGraph, theoremG
   have exactBytes : (Wire.canonicalModel tree).encode.toByteArray = exportWire := rfl
   have parsed := (Wire.canonical_roundtrip tree valid bounded rfl).2
   rw [exactBytes] at parsed
-  rw [wireDecode?, parsed]
+  exact parsed
+
+theorem export_decodes : wireDecode? exportWire = some ⟨theoremGraph, theoremGraph_wf⟩ := by
+  rw [wireDecode?, export_parses]
   exact dasl_roundtrip _
 
 theorem admitted_coverage {calls : List CallEvent} {call : CallEvent}
