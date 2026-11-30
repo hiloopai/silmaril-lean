@@ -1,0 +1,309 @@
+{
+  "auditMain": "44cd86269f54efd2f34fc014b0ca02d03bee5c31",
+  "auditPR": 5510,
+  "crossBinaryReuseCredit": 0,
+  "distinctStreams": {
+    "sqlite3PagerBackupPtr": 1,
+    "sqlite3_db_handle": 1,
+    "sqlite3_libversion": 1,
+    "sqlite3_sourceid": 1,
+    "sqlite3_str_errcode": 1
+  },
+  "rows": [
+    {
+      "abi": "sysv64",
+      "bodyHex": "4885ff740b488b07c30f1f800000000031c0c3",
+      "bodySha256": "6c99db01145e5a7dad7f249761383938dbc886fc66cce7dfb972d02d2acdae03",
+      "contract": "dbHandle",
+      "entryOffset": 0,
+      "extent": {
+        "address": 160848,
+        "fileOffset": 160848,
+        "sectionIndex": 12,
+        "sha256": "31d32767089dadc634fc6b07f5975fe8371a2c2d5765e35cea6fe0a82166ac06",
+        "size": 19,
+        "symbolIndex": 1628,
+        "symbolTable": 33
+      },
+      "instructionStream": [
+        "test rdi,rdi",
+        "je instruction 4",
+        "mov rax,QWORD PTR [rdi]",
+        "ret",
+        "xor eax,eax",
+        "ret"
+      ],
+      "profile": "matrix-3.54.1-gcc",
+      "symbol": "sqlite3_db_handle",
+      "theorem": "matrix_3_54_1_gcc_sqlite3_db_handle"
+    },
+    {
+      "abi": "sysv64",
+      "bodyHex": "4885ff740b0fb6471cc3660f1f440000b807000000c3",
+      "bodySha256": "442a06915525009baddb97f9a69e266e7ec12ce592ef45350c66950124bd06c0",
+      "contract": "strErrcode",
+      "entryOffset": 0,
+      "extent": {
+        "address": 154576,
+        "fileOffset": 154576,
+        "sectionIndex": 12,
+        "sha256": "31d32767089dadc634fc6b07f5975fe8371a2c2d5765e35cea6fe0a82166ac06",
+        "size": 22,
+        "symbolIndex": 1576,
+        "symbolTable": 33
+      },
+      "instructionStream": [
+        "test rdi,rdi",
+        "je instruction 4",
+        "movzx eax,BYTE PTR [rdi+0x1c]",
+        "ret",
+        "mov eax,0x7",
+        "ret"
+      ],
+      "profile": "matrix-3.54.1-gcc",
+      "symbol": "sqlite3_str_errcode",
+      "theorem": "matrix_3_54_1_gcc_sqlite3_str_errcode"
+    },
+    {
+      "abi": "sysv64",
+      "bodyHex": "488d0549210c00c3",
+      "bodySha256": "25586f3b377bccc9ccfe1187c06dc27578408c5b9b64f9db23b52da757217bfe",
+      "contract": "sourceId",
+      "entryOffset": 0,
+      "extent": {
+        "address": 169040,
+        "fileOffset": 169040,
+        "sectionIndex": 12,
+        "sha256": "31d32767089dadc634fc6b07f5975fe8371a2c2d5765e35cea6fe0a82166ac06",
+        "size": 8,
+        "symbolIndex": 1672,
+        "symbolTable": 33
+      },
+      "image": {
+        "address": 964000,
+        "bytesHex": "323032362d31302d31362031343a34353a3230203535356530376566333366363961303935376432346438653535356237303234363461313331643666313630376634633363316534353531653865366361373600",
+        "fileOffset": 964000
+      },
+      "instructionStream": [
+        "lea rax,[rip+image-displacement]",
+        "ret"
+      ],
+      "profile": "matrix-3.54.1-gcc",
+      "symbol": "sqlite3_sourceid",
+      "theorem": "matrix_3_54_1_gcc_sqlite3_sourceid"
+    },
+    {
+      "abi": "sysv64",
+      "bodyHex": "488b05093f0e00c3",
+      "bodySha256": "f70462f77825fec794e3c7c17c1865d107f284d768cd8f437ff37d8cf7f321ba",
+      "contract": "libversion",
+      "entryOffset": 0,
+      "extent": {
+        "address": 164000,
+        "fileOffset": 164000,
+        "sectionIndex": 12,
+        "sha256": "31d32767089dadc634fc6b07f5975fe8371a2c2d5765e35cea6fe0a82166ac06",
+        "size": 8,
+        "symbolIndex": 1569,
+        "symbolTable": 33
+      },
+      "image": {
+        "relocation": {
+          "addend": 0,
+          "resolution": "this-image",
+          "sectionIndex": 14,
+          "symbol": "sqlite3_version",
+          "symbolIndex": 228,
+          "type": "R_X86_64_GLOB_DAT",
+          "typeNumber": 6
+        },
+        "slotAddress": 1097648,
+        "slotFileBytesHex": "0000000000000000",
+        "slotFileOffset": 1097648,
+        "string": {
+          "address": 963986,
+          "bytesHex": "332e35342e3100",
+          "fileOffset": 963986
+        }
+      },
+      "instructionStream": [
+        "mov rax,QWORD PTR [rip+image-displacement]",
+        "ret"
+      ],
+      "profile": "matrix-3.54.1-gcc",
+      "symbol": "sqlite3_libversion",
+      "theorem": "matrix_3_54_1_gcc_sqlite3_libversion"
+    },
+    {
+      "abi": "sysv64",
+      "bodyHex": "4885ff7404488b07c331c0c3",
+      "bodySha256": "ed271a94513f5862de832ee9f379f81bde2221365801f84cec18837ec34c88d8",
+      "contract": "dbHandle",
+      "entryOffset": 0,
+      "extent": {
+        "address": 109264,
+        "fileOffset": 109264,
+        "sectionIndex": 12,
+        "sha256": "9b61e3043068618f03016f856ac61f3ff2a5ecbf029864e6ab38934bf1804d37",
+        "size": 12,
+        "symbolIndex": 1608,
+        "symbolTable": 32
+      },
+      "instructionStream": [
+        "test rdi,rdi",
+        "je instruction 4",
+        "mov rax,QWORD PTR [rdi]",
+        "ret",
+        "xor eax,eax",
+        "ret"
+      ],
+      "profile": "matrix-3.54.1-clang",
+      "symbol": "sqlite3_db_handle",
+      "theorem": "matrix_3_54_1_clang_sqlite3_db_handle"
+    },
+    {
+      "abi": "sysv64",
+      "bodyHex": "4885ff74050fb6471cc3b807000000c3",
+      "bodySha256": "8b96bde0e1e4906627f4324dbc43b6e0b80d4040ec8d267cb1e9e44e9f921773",
+      "contract": "strErrcode",
+      "entryOffset": 0,
+      "extent": {
+        "address": 69776,
+        "fileOffset": 69776,
+        "sectionIndex": 12,
+        "sha256": "9b61e3043068618f03016f856ac61f3ff2a5ecbf029864e6ab38934bf1804d37",
+        "size": 16,
+        "symbolIndex": 1556,
+        "symbolTable": 32
+      },
+      "instructionStream": [
+        "test rdi,rdi",
+        "je instruction 4",
+        "movzx eax,BYTE PTR [rdi+0x1c]",
+        "ret",
+        "mov eax,0x7",
+        "ret"
+      ],
+      "profile": "matrix-3.54.1-clang",
+      "symbol": "sqlite3_str_errcode",
+      "theorem": "matrix_3_54_1_clang_sqlite3_str_errcode"
+    },
+    {
+      "abi": "sysv64",
+      "bodyHex": "488d05758c0d00c3",
+      "bodySha256": "25c00e517dacdc75076e84f83afc22ad0e01d44b21143d2f98eca95050e7eb98",
+      "contract": "sourceId",
+      "entryOffset": 0,
+      "extent": {
+        "address": 174080,
+        "fileOffset": 174080,
+        "sectionIndex": 12,
+        "sha256": "9b61e3043068618f03016f856ac61f3ff2a5ecbf029864e6ab38934bf1804d37",
+        "size": 8,
+        "symbolIndex": 1652,
+        "symbolTable": 32
+      },
+      "image": {
+        "address": 1062012,
+        "bytesHex": "323032362d31302d31362031343a34353a3230203535356530376566333366363961303935376432346438653535356237303234363461313331643666313630376634633363316534353531653865366361373600",
+        "fileOffset": 1062012
+      },
+      "instructionStream": [
+        "lea rax,[rip+image-displacement]",
+        "ret"
+      ],
+      "profile": "matrix-3.54.1-clang",
+      "symbol": "sqlite3_sourceid",
+      "theorem": "matrix_3_54_1_clang_sqlite3_sourceid"
+    },
+    {
+      "abi": "sysv64",
+      "bodyHex": "488b0579341000c3",
+      "bodySha256": "b1c25ff893f3ecb8e359fc0270107b8020d53544e84736816edab4d2bcb4bb34",
+      "contract": "libversion",
+      "entryOffset": 0,
+      "extent": {
+        "address": 138048,
+        "fileOffset": 138048,
+        "sectionIndex": 12,
+        "sha256": "9b61e3043068618f03016f856ac61f3ff2a5ecbf029864e6ab38934bf1804d37",
+        "size": 8,
+        "symbolIndex": 1549,
+        "symbolTable": 32
+      },
+      "image": {
+        "relocation": {
+          "addend": 0,
+          "resolution": "this-image",
+          "sectionIndex": 14,
+          "symbol": "sqlite3_version",
+          "symbolIndex": 228,
+          "type": "R_X86_64_GLOB_DAT",
+          "typeNumber": 6
+        },
+        "slotAddress": 1200064,
+        "slotFileBytesHex": "0000000000000000",
+        "slotFileOffset": 1195968,
+        "string": {
+          "address": 1037724,
+          "bytesHex": "332e35342e3100",
+          "fileOffset": 1037724
+        }
+      },
+      "instructionStream": [
+        "mov rax,QWORD PTR [rip+image-displacement]",
+        "ret"
+      ],
+      "profile": "matrix-3.54.1-clang",
+      "symbol": "sqlite3_libversion",
+      "theorem": "matrix_3_54_1_clang_sqlite3_libversion"
+    },
+    {
+      "abi": "sysv64",
+      "bodyHex": "488d4770c3",
+      "bodySha256": "7be618ab0366786af834af2179c9a6b8824fe48ae1e5348ab0b63f6b32d8c527",
+      "contract": "pagerBackupPtr",
+      "entryOffset": 0,
+      "extent": {
+        "address": 66992,
+        "fileOffset": 66992,
+        "sectionIndex": 12,
+        "sha256": "3466c1e95e824cda0ac51cd4a350936aae50bcd9d7362e200eb66e4ac35e1f2d",
+        "size": 5,
+        "symbolIndex": 209,
+        "symbolTable": 26
+      },
+      "instructionStream": [
+        "lea rax,[rdi+0x70]",
+        "ret"
+      ],
+      "profile": "diagnostic-gcc",
+      "symbol": "sqlite3PagerBackupPtr",
+      "theorem": "diagnostic_gcc_sqlite3PagerBackupPtr"
+    },
+    {
+      "abi": "sysv64",
+      "bodyHex": "488d4770c3",
+      "bodySha256": "7be618ab0366786af834af2179c9a6b8824fe48ae1e5348ab0b63f6b32d8c527",
+      "contract": "pagerBackupPtr",
+      "entryOffset": 0,
+      "extent": {
+        "address": 76576,
+        "fileOffset": 76576,
+        "sectionIndex": 12,
+        "sha256": "c4e727fbbcf703cf10bbcf9a0a1f4c65c749d4e234c8b6ec03f7edef69a96d5f",
+        "size": 5,
+        "symbolIndex": 210,
+        "symbolTable": 26
+      },
+      "instructionStream": [
+        "lea rax,[rdi+0x70]",
+        "ret"
+      ],
+      "profile": "diagnostic-clang",
+      "symbol": "sqlite3PagerBackupPtr",
+      "theorem": "diagnostic_clang_sqlite3PagerBackupPtr"
+    }
+  ],
+  "schema": "sqlite-getters-batch-c/v1"
+}
