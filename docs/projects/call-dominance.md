@@ -60,9 +60,15 @@ with the call edges fixed.
 ```sh
 lake build --wfail +Silmaril.Semantics.CallDominance.Examples
 make check CHECK_TARGETS='+Silmaril.Semantics.CallDominance.Examples'
-for module in Silmaril.Semantics.CallDominance.{Defs,Thms,Examples} \
-  Silmaril.Proofs.Semantics.CallDominance.Basic; do
-  SILMARIL_REPLAY_MODULE="$module" lake env lean -DwarningAsError=true \
-    tools/compiler-explorer/Replay.lean
-done
+(
+  set -e
+  for module in \
+    Silmaril.Semantics.CallDominance.Defs \
+    Silmaril.Semantics.CallDominance.Thms \
+    Silmaril.Semantics.CallDominance.Examples \
+    Silmaril.Proofs.Semantics.CallDominance.Basic; do
+    SILMARIL_REPLAY_MODULE="$module" lake env lean -DwarningAsError=true \
+      tools/compiler-explorer/Replay.lean
+  done
+)
 ```
