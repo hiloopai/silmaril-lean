@@ -35,9 +35,19 @@ def run_reconstruction(source, args, pins, directory):
     manifest = verified_bytes(pins["firstSwitchManifest"], args.manifest)
     records, table, blocked = reconstruction.stage_prefix(
         args.reconstructed.resolve(), manifest, directory, args.through)
+    mode = "--reconstructed"
+    if args.first_switch:
+        if blocked:
+            print(f"blocked {blocked}", file=sys.stderr, flush=True)
+            return 1
+        switch_spec = importlib.util.spec_from_file_location("first_switch", HERE / "first_switch.py")
+        first_switch = importlib.util.module_from_spec(switch_spec)
+        switch_spec.loader.exec_module(first_switch)
+        first_switch.stage_controls(directory, records)
+        mode = "--first-switch"
     result = subprocess.run(
         ["lake", "--no-cache", "exe", "milawa-admission", str(source),
-         "--reconstructed", str(directory)],
+         mode, str(directory)],
         cwd=ROOT, check=False, stderr=subprocess.PIPE,
     )
     sys.stderr.buffer.write(result.stderr)
@@ -62,12 +72,18 @@ def main():
     inputs.add_argument("--prefix", type=Path, help="use the exact first 2622 bytes of the pinned 100.events")
     inputs.add_argument("--reconstructed", type=Path,
                         help="local Milawa source tree containing the pinned #5772 Proofs indexes and files")
+    parser.add_argument("--first-switch", action="store_true",
+                        help="check the pinned first switch and its control cases")
     parser.add_argument("--through", type=int, help="last pre-switch event to attempt in the reconstruction")
     parser.add_argument("--manifest", type=Path, help="use a local copy of the pinned #5772 manifest")
     parser.add_argument("--admission", action="store_true",
                         help="check the consecutive Level 1 history in the full 100.events mirror")
     args = parser.parse_args()
-    if args.reconstructed is not None:
+    if args.first_switch:
+        if args.reconstructed is None or args.through is not None:
+            parser.error("--first-switch requires --reconstructed and selects event 4612")
+        args.through = 4612
+    elif args.reconstructed is not None:
         if args.through is None or not 1 <= args.through <= 4611:
             parser.error("--reconstructed needs --through in the range 1..4611")
     elif args.through is not None or args.manifest is not None:
