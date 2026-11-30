@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {spawn,execFileSync} from 'node:child_process';
 import path from 'node:path';
 import fs from 'node:fs';
+import {waitForPagesServer} from './pages-server-ready.mjs';
 const pw=await import(process.env.PLAYWRIGHT_CORE||'/usr/local/lib/node_modules/playwright-core/index.mjs');
 const site=path.resolve(process.argv[2]), screenshot=process.argv[3];
 const requestLog=path.join(site,'browser-requests.jsonl');
@@ -33,6 +34,7 @@ try{
     assert.ok(bytes>0&&bytes<2*1024*1024,`${label} reads ${bytes} bytes of SQLite pages (budget < 2 MiB)`);
     return bytes;
   }
+  await waitForPagesServer(profiledUrl);
   await page.goto(profiledUrl+'#/corpus');
   await page.waitForFunction(()=>window.explore?.ready&&!window.explore.busy,null,{timeout:60000});
   assert.match(await page.locator('#main').innerText(),/Software under test/);
