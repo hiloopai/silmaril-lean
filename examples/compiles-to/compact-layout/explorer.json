@@ -9,8 +9,8 @@
     "core": {
       "media": "text/x-lisp",
       "path": "examples/compiles-to/compact-layout/member.core.sexp",
-      "sha256": "ef15b06dbe07e16bbf167adcb77f33baa12ba70de75318289cf38a9d7d100798",
-      "size": 11525
+      "sha256": "da4ba517d58d5d094bfb14c1a65bb60c52fdaba99957243cdb27a0b20966b6f9",
+      "size": 14788
     },
     "layout_origins": {
       "media": "text/x-lisp",
