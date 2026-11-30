@@ -1101,12 +1101,76 @@ def typeerror_manifests() -> list[dict]:
     }]
 
 
+def compact_manifests() -> list[dict]:
+    cx = cexplorer()
+    layout_dir = COMPILES_TO / "compact-layout"
+    layout = json.loads((layout_dir / "explorer.json").read_bytes())
+    family = "compact-layout-member"
+    fixture = "CompilesToExamples.CompactLayout"
+    variables = {"fixture": fixture}
+    stages = cx.frontend_stages(family, variables)
+    layout.update(id="compact/layout/member",
+                  stages=stages,
+                  lean={"family": family, "vars": variables, "modules": [fixture + ".Checks"],
+                        "bindings": list(cx.model_bindings(family, variables).items()),
+                        "definitions": [decl for stage in stages
+                                        for decl in (stage["model"], stage["input_decl"], stage["output_decl"])]},
+                  obligations=[{"id": kind, "kind": kind, "decl": fixture + "." + theorem,
+                                "statement": cx.statement_for(family, variables, kind, None, None)}
+                               for kind, theorem in (("core_elaboration", "elaboratesMember"),
+                                                     ("layout_projection", "memberProjection"))])
+    for key, decl in (("source_model", fixture + ".ail"), ("target_model", fixture + ".memberArtifact"),
+                      ("abi", None)):
+        layout["context"][key]["decl"] = decl or ""
+    for side, role, label in (("source", "source", "C source"), ("target", "target", "Compact layout")):
+        layout["view"]["alternatives"][side].insert(0, {"role": role, "label": label})
+
+    scalar_dir = ROOT / "tests" / "cerberus" / "compact-c-scalars"
+    template_dir = COMPILES_TO / "compact-template"
+
+    def reference(role, path, media, label):
+        return role, file_ref(path, media), label
+
+    def inspection(pid, title, description, source, target):
+        alternatives = {}
+        artifacts = {}
+        view = {"alternatives": alternatives}
+        for side, items in (("source", source), ("target", target)):
+            view[side] = items[0][0]
+            alternatives[side] = []
+            for role, ref, label in items:
+                artifacts[role] = ref
+                alternatives[side].append({"role": role, "label": label})
+        return {"schema": SCHEMA, "id": pid, "title": title, "direction": "none",
+                "problem_form": "relation", "relation": {"semantics": "none", "description": description},
+                "artifacts": artifacts, "view": view, "context": {},
+                "fragments": [], "edges": [], "obligations": [], "lean": {"family": None, "modules": []}}
+
+    scalar = inspection(
+        "compact/scalars/narrowing", "Compact scalars: integer casts",
+        "The wire models and the C fixture are supplied examples, not evidence of an exact Ail projection. "
+        "Unsigned narrowing takes a residue; an out-of-range signed cast is refused by this model.",
+        [reference("source", scalar_dir / "cast.c", "text/x-c", "C fixture")],
+        [reference("target", scalar_dir / "cast-unsigned.sexp", "text/x-lisp", "Unsigned narrowing"),
+         reference("signed", scalar_dir / "cast-signed.sexp", "text/x-lisp", "In-range signed cast"),
+         reference("literal", scalar_dir / "literal.sexp", "text/x-lisp", "Typed literal")])
+    template_module = ROOT / "Silmaril" / "Compiler" / "C" / "Compact" / "Template"
+    template = inspection(
+        "compact/template/doubling", "Compact template: kinded expression and statement holes",
+        "The wire preserves each hole's kind and ID. The two filling definitions and their checked examples "
+        "are companion artifacts, not a proof of equivalence between these panes.",
+        [reference("source", template_module / "Examples.lean", "text/plain", "Lean filling definitions"),
+         reference("checks", ROOT / "tests" / "cerberus" / "CompactTemplate.lean", "text/plain", "Regression cases")],
+        [reference("target", template_dir / "doubling.sexp", "text/x-lisp", "Kinded template")])
+    return [layout, scalar, template]
+
+
 def manifests(out: pathlib.Path = MANIFESTS) -> None:
     out.mkdir(parents=True, exist_ok=True)
     for old in out.glob("*.json"):
         old.unlink()
     for m in (compiles_to_manifests() + program_manifests() + decompiled_manifests() + imported_manifests()
-              + c2c_manifests() + typeerror_manifests()):
+              + c2c_manifests() + typeerror_manifests() + compact_manifests()):
         lean = m["lean"]
         if lean["modules"]:
             names = [*lean.get("definitions", []), *lean.get("vars", {}).values()]

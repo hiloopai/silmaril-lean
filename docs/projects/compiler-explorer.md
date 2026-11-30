@@ -438,8 +438,9 @@ validate the extractor. Facts are shown as "extracted", never as checked.
 
 ### Compact signed-int view
 
-The [Compact C project](compact-c/README.md) documents the shared flow layer
-and the planned layout, scalar and template subsets.
+The [Compact C quickstart](compact-c/README.md) covers the multi-fragment
+selector, the shared checks and the scope of the layout, scalar and template
+examples. This section describes the original signed-int view.
 
 For `add3` and `max2`, choose **Compact C (signed int)** in the source selector. This is a
 separate projection of the exact typed Ail, not an intermediate input to Core elaboration.

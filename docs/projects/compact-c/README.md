@@ -1,33 +1,49 @@
 # Compact C
 
-The aim is to make useful fragments of typed C small enough to inspect without
-discarding their connection to exact Ail and Core artifacts. The
-[explorer guide](../compiler-explorer.md#compact-signed-int-view) documents the
-signed-int wire format, provenance, and measurements. This directory documents
-the [shared interface](architecture.md) and [next milestones](workstreams.md).
+Compact C models a few typed C fragments in small, independently versioned
+S-expression formats. It preserves links to exact typed Ail and Core where
+checked; it is not a replacement C parser or a complete interpretation of C.
 
-The first fragment covers nonnegative signed-int literals, initialized slot
-reads, checked addition, signed comparison, initialized locals, branches
-and returns. Its Ail recognizer refuses unsupported syntax. The new shared flow
-layer proves agreement with the existing compact evaluator without changing
-recognition, serialized bytes, origins, or evidence bindings. It does not add
-new accepted C constructs.
+## Quickstart
 
-## Verify
-
-From the repository root:
+From the repository root with the pinned Lean toolchain:
 
 ```sh
-lake build --wfail Silmaril.Compiler.C.Compact.Flow.Examples
-for module in Silmaril.Proofs.Compiler.C.Flow Silmaril.Compiler.C.Flow.Thms \
-    Silmaril.Proofs.Compiler.C.CompactFlow Silmaril.Compiler.C.Compact.Flow.Thms \
-    Silmaril.Compiler.C.Compact.Flow.Examples; do
-  lake env leanchecker "$module" || exit
-done
+make compact-c-check
 ```
 
-The executable codec regressions run both arms of a decoded signed-int body.
-Kernel-reduced tests check the exact signed-overflow stop, declaration order,
-fallthrough and early return. Replay rechecks the named modules over stored imports, not the entire
-transitive closure. Use `make compiler-explorer-check` for the existing full
-artifact/status/UI-unit regression; the flow layer does not change the wire.
+This builds the prototype with warnings as errors, decodes and runs the exact
+signed-int, scalar, padded struct and template fixtures, runs the scalar
+Ail/Core harness, audits axioms and replays the selected proof modules. The
+template shows two fillings, including an early return. The check needs no
+Docker and does not replay the whole import closure.
+
+To inspect the artifacts in a browser:
+
+```sh
+make compiler-explorer-check
+make compiler-explorer-serve
+```
+
+Open [the local compiler explorer](http://127.0.0.1:8765/) and use **Compact C
+examples**. Select **Exact text** to leave the formatted display, or
+**Exact bytes** to download the content-addressed artifact. For the padded
+struct, switch the source between C, typed Ail and Core and the target between
+the compact tree and its origin table. A verified stage means the exporter
+matched that stage's theorem and exact renderings; it does not validate C
+preprocessing, all inputs, or every Core schedule. Scalar and template panes
+are neutral comparisons: their model laws are not proof bindings between
+the displayed files. Serving without the preceding check also leaves the
+proof-bearing cases unchecked.
+
+## Entry points
+
+- Import [`Silmaril.Compiler.C.Compact.Toolkit.Defs`](../../../Silmaril/Compiler/C/Compact/Toolkit/Defs.lean)
+  for the public codecs and runtime interfaces. Each dialect keeps its own
+  syntax and wire tag; the original signed-int bytes and imports are unchanged.
+- Start with the [capability and proof matrix](capabilities.md), then read
+  [scalars](scalars.md), [layout and pointers](layout.md), or [kinded templates](templates.md).
+  The [signed-int explorer guide](../compiler-explorer.md#compact-signed-int-view)
+  documents the original wire, source origins and size study.
+- The [architecture](architecture.md) explains the Flow/C0/C2/Core boundary and
+  why recognition, elaboration and execution are different claims.

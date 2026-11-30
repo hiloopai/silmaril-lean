@@ -94,6 +94,7 @@
 | Calling conventions | Calling conventions as institution comorphisms (System V AMD64, Microsoft x64), cross-ABI thunks and link compatibility, and x86 function contracts as System V and FFI certificates | [ABI](abi.md) |
 | libm specifications | A specification lattice for C99/POSIX libm over the IEEE 754 model and Mathlib's reals: special cases, error bounds in ulps, correct rounding, glibc's documented bounds and fixed implementations (musl `sin`/`cos`); 43 `double` functions and the combined whole-libm problems | [libm](libm.md) |
 | C compiler | `ccomp`'s IRs (Mir, RTL, Lir), behaviours and refinement, passes and validators, x86-64 and RV64 back ends, stage contracts, verified Core fragments, the C semantics ladder and the native x86-64 compiler, arriving in waves | [C compiler](ccomp.md) |
+| Compact C | Inspect and check signed-int, scalar, layout/pointer and kinded-template fragments; exact S-expressions, shared flow laws and scoped Ail/Core evidence | [Compact C](compact-c/README.md) |
 
 All projects share the root `Silmaril` library. The `sil` command groups available
 tools by project; `sil --help` lists only implemented families. A project guide

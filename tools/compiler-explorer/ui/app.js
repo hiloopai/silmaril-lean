@@ -24,6 +24,27 @@ async function getJSON(url) {
 
 function groupOf(id) { return id.split("/").slice(0, 2).join("/"); }
 
+const signedExamples = new Map([
+  ["compiles-to/straight/O0/add3", "Signed int · add3"],
+  ["compiles-to/branch/O0/max2", "Signed int · max2"],
+]);
+
+function initCompactPicker(prog) {
+  const picker = $("compact-example");
+  for (const problem of state.list) {
+    const label = signedExamples.get(problem.id);
+    if (label || problem.id.startsWith("compact/")) picker.append(new Option(label || problem.title, problem.id));
+  }
+  $("compact-picker").hidden = picker.options.length < 2;
+  picker.onchange = () => {
+    const id = picker.value;
+    if (!id) return;
+    prog.value = groupOf(id);
+    fillBuilds(id);
+    load(id, signedExamples.has(id) ? "compact" : undefined);
+  };
+}
+
 async function init() {
   if (await initEquivalence()) return;
   if (await initCorpus()) return;
@@ -31,6 +52,7 @@ async function init() {
   const groups = [...new Set(state.list.map((p) => groupOf(p.id)))];
   const prog = $("program");
   for (const g of groups) prog.append(new Option(g, g));
+  initCompactPicker(prog);
   const params = new URLSearchParams(location.search);
   const want = params.get("problem");
   if (want && state.list.some((p) => p.id === want)) prog.value = groupOf(want);
@@ -64,6 +86,7 @@ async function load(id, source, target) {
   const problem = await getJSON(state.list.find(p => p.id === id)?.static_path || ("api/problems/" + encodeURIComponent(id)));
   if (generation !== loadGeneration) return;
   state.problem = problem;
+  $("compact-example").value = [...$("compact-example").options].some(option => option.value === id) ? id : "";
   state.locked = null;
   state.pretty = new Map();
   const mode = $("mode");
@@ -99,7 +122,8 @@ function render() {
     const role = state.show[side];
     const exact = text[side];
     if (!state.pretty.has(role)) {
-      state.pretty.set(role, langOf(p.artifacts[role]?.media) === "sexp" ? prettySexp(exact, role === "compact" ? 64 : 88) : null);
+      state.pretty.set(role, langOf(p.artifacts[role]?.media) === "sexp"
+        ? prettySexp(exact, /^\s*\(compact-/.test(exact) ? 64 : 88) : null);
     }
     const pretty = state.pretty.get(role);
     const showPretty = pretty !== null && !$(`${side}-exact`).checked;
@@ -276,6 +300,7 @@ const KINDS = {
   operand_types: ["What types does the text give?", "The kernel checks that the restricted recognizer reads these types from the displayed source."],
   elaboration: ["Core function extraction", "The modeled function is extracted from the elaboration of this typed Ail; this does not prove the frontend."],
   core_elaboration: ["Source Ail → Core", "The elaborator returns the exact bound source Core from the bound typed Ail."],
+  layout_projection: ["Typed Ail → compact layout", "The fixture projection returns the exact bound layout tree and origin table."],
   target_core_elaboration: ["Target Ail → Core", "The elaborator returns the exact bound target Core from the bound typed Ail."],
   decoding: ["Disassembly", "The Lean decoder's listing is the decoding of these bytes."],
   artifact: ["Bytes = object", "The function's bytes are its symbol's code in the registered object."],

@@ -1,0 +1,71 @@
+{
+  "artifacts": {
+    "literal": {
+      "media": "text/x-lisp",
+      "path": "tests/cerberus/compact-c-scalars/literal.sexp",
+      "sha256": "b9f87784fc0a67d8d7bdd7bac074c5b2cd7fa533361ebd6f215b31c994d4e945",
+      "size": 59
+    },
+    "signed": {
+      "media": "text/x-lisp",
+      "path": "tests/cerberus/compact-c-scalars/cast-signed.sexp",
+      "sha256": "f1670e80a67a26ff9ddf8e2000199bbe5796e3616a013544eb414c6b71197ec6",
+      "size": 77
+    },
+    "source": {
+      "media": "text/x-c",
+      "path": "tests/cerberus/compact-c-scalars/cast.c",
+      "sha256": "77eec4f0183a063e2b962584f1982a28c0a9853afb9c4b3f0b0dc9f438e4dc80",
+      "size": 186
+    },
+    "target": {
+      "media": "text/x-lisp",
+      "path": "tests/cerberus/compact-c-scalars/cast-unsigned.sexp",
+      "sha256": "32a155ccddec5f55cc2b7b6845002b6c0a448e16d126936c159577f7db4758c9",
+      "size": 77
+    }
+  },
+  "context": {},
+  "direction": "none",
+  "edges": [],
+  "fragments": [],
+  "id": "compact/scalars/narrowing",
+  "lean": {
+    "family": null,
+    "modules": []
+  },
+  "obligations": [],
+  "problem_form": "relation",
+  "relation": {
+    "description": "The wire models and the C fixture are supplied examples, not evidence of an exact Ail projection. Unsigned narrowing takes a residue; an out-of-range signed cast is refused by this model.",
+    "semantics": "none"
+  },
+  "schema": "silmaril.compiler-explorer.problem/1",
+  "title": "Compact scalars: integer casts",
+  "view": {
+    "alternatives": {
+      "source": [
+        {
+          "label": "C fixture",
+          "role": "source"
+        }
+      ],
+      "target": [
+        {
+          "label": "Unsigned narrowing",
+          "role": "target"
+        },
+        {
+          "label": "In-range signed cast",
+          "role": "signed"
+        },
+        {
+          "label": "Typed literal",
+          "role": "literal"
+        }
+      ]
+    },
+    "source": "source",
+    "target": "target"
+  }
+}

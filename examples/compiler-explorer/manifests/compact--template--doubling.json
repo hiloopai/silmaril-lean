@@ -1,0 +1,61 @@
+{
+  "artifacts": {
+    "checks": {
+      "media": "text/plain",
+      "path": "tests/cerberus/CompactTemplate.lean",
+      "sha256": "d3c46252c1e93a845c2ff192e057db22b2c9819157e3f035f0de694233f5df6b",
+      "size": 5510
+    },
+    "source": {
+      "media": "text/plain",
+      "path": "Silmaril/Compiler/C/Compact/Template/Examples.lean",
+      "sha256": "cb892c6cfbbfb9fd1ef898f0e84ddb2756a68f2b36ea675d723c0b0d7a786a89",
+      "size": 1110
+    },
+    "target": {
+      "media": "text/x-lisp",
+      "path": "examples/compiles-to/compact-template/doubling.sexp",
+      "sha256": "93a035d28bd15567154a2b0d3463af5d7dededda750c717c0134c8e5830ab40c",
+      "size": 157
+    }
+  },
+  "context": {},
+  "direction": "none",
+  "edges": [],
+  "fragments": [],
+  "id": "compact/template/doubling",
+  "lean": {
+    "family": null,
+    "modules": []
+  },
+  "obligations": [],
+  "problem_form": "relation",
+  "relation": {
+    "description": "The wire preserves each hole's kind and ID. The two filling definitions and their checked examples are companion artifacts, not a proof of equivalence between these panes.",
+    "semantics": "none"
+  },
+  "schema": "silmaril.compiler-explorer.problem/1",
+  "title": "Compact template: kinded expression and statement holes",
+  "view": {
+    "alternatives": {
+      "source": [
+        {
+          "label": "Lean filling definitions",
+          "role": "source"
+        },
+        {
+          "label": "Regression cases",
+          "role": "checks"
+        }
+      ],
+      "target": [
+        {
+          "label": "Kinded template",
+          "role": "target"
+        }
+      ]
+    },
+    "source": "source",
+    "target": "target"
+  }
+}

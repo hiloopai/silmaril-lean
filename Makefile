@@ -432,6 +432,10 @@ lean-ndjson-check:
 compiler-explorer-check:
 	$(MAKE) -j2 compiler-explorer-unit-check compiler-explorer-evidence-check
 
+.PHONY: compact-c-check
+compact-c-check:
+	LAKE="$(LAKE)" bash tools/compiler-explorer/compact-check.sh
+
 compiler-explorer-evidence-check:
 	LAKE="$(LAKE)" PYTHON="$(PYTHON)" tools/compiler-explorer/check.sh
 

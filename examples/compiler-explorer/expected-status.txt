@@ -19,6 +19,11 @@ c2c/add3_reassoc  [imported]  add3 => add3_reassoc (C => C): reassociation chang
   equivalence            open         
   core_elaboration       proved       CompilesToExamples.Straight.elab_eq
   target_core_elaboration proved       CompilesToExamples.Explorer.C2C.elab_eq
+compact/layout/member  [imported]  Compact layout: padded struct member
+  core_elaboration       proved       CompilesToExamples.CompactLayout.elaboratesMember
+  layout_projection      proved       CompilesToExamples.CompactLayout.memberProjection
+compact/scalars/narrowing  [none]  Compact scalars: integer casts
+compact/template/doubling  [none]  Compact template: kinded expression and statement holes
 compiles-to/branch/O0/max2  [compiled]  branch.c, gcc 13.3.0 -O0, max2 (object code)
   edge/0                 proved       CompilesToExamples.Explorer.BranchO0.edge_0
   point/0                proved       CompilesToExamples.Branch.O0.max2_point_0

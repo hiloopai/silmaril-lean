@@ -1,0 +1,180 @@
+{
+  "artifacts": {
+    "ail": {
+      "media": "text/x-lisp",
+      "path": "examples/compiles-to/compact-layout/member.ail.sexp",
+      "sha256": "1335dcd10ed1b293560b34b576ec7e379e17fafdeef98143af14f57e7321759b",
+      "size": 3588
+    },
+    "core": {
+      "media": "text/x-lisp",
+      "path": "examples/compiles-to/compact-layout/member.core.sexp",
+      "sha256": "ef15b06dbe07e16bbf167adcb77f33baa12ba70de75318289cf38a9d7d100798",
+      "size": 11525
+    },
+    "layout_origins": {
+      "media": "text/x-lisp",
+      "path": "examples/compiles-to/compact-layout/member.origins.sexp",
+      "sha256": "e31867767eaa5d191679dd05569d69e47e57868dfa88838eea912b2055a1733c",
+      "size": 85
+    },
+    "source": {
+      "media": "text/x-c",
+      "path": "examples/compiles-to/compact-layout/member.c",
+      "sha256": "087636ec544833aa59a779528b1ea335bc534240d7caf5e13c14a89d4fa31176",
+      "size": 127
+    },
+    "target": {
+      "media": "text/x-lisp",
+      "path": "examples/compiles-to/compact-layout/member.sexp",
+      "sha256": "5e0f0d36cb958805308e0323b2ff7f10b0e4cc9e69d0e90885716cd8e61b7831",
+      "size": 53
+    }
+  },
+  "context": {
+    "abi": {
+      "decl": "",
+      "id": "cerberus-lp64",
+      "version": "Cerberus b3e11ea3 DefaultImpl LP64"
+    },
+    "source_model": {
+      "decl": "CompilesToExamples.CompactLayout.ail",
+      "family": "cerberus-ail",
+      "version": "Project.Shapes.C.FrontendAil"
+    },
+    "target_model": {
+      "decl": "CompilesToExamples.CompactLayout.memberArtifact",
+      "family": "compact-layout-lp64-v1",
+      "version": "compact layout expression"
+    }
+  },
+  "direction": "imported",
+  "edges": [],
+  "fragments": [],
+  "id": "compact/layout/member",
+  "lean": {
+    "bindings": [
+      [
+        "source",
+        "CompilesToExamples.CompactLayout.cText"
+      ],
+      [
+        "ail",
+        "Silmaril.Project.CompilesTo.Probe.ailText CompilesToExamples.CompactLayout.ail ++ \"\\n\""
+      ],
+      [
+        "core",
+        "Silmaril.Project.CompilesTo.Probe.document CompilesToExamples.CompactLayout.core"
+      ],
+      [
+        "target",
+        "CompilesToExamples.CompactLayout.memberText"
+      ],
+      [
+        "layout_origins",
+        "CompilesToExamples.CompactLayout.originsText"
+      ]
+    ],
+    "definitions": [
+      "CompilesToExamples.CompactLayout",
+      "CompilesToExamples.CompactLayout.ail",
+      "CompilesToExamples.CompactLayout.cText",
+      "CompilesToExamples.CompactLayout.core",
+      "CompilesToExamples.CompactLayout.memberArtifact",
+      "CompilesToExamples.CompactLayout.memberText",
+      "Silmaril.Project.Shapes.C.ElabAil",
+      "Silmaril.Project.Shapes.C.FrontendAil"
+    ],
+    "family": "compact-layout-member",
+    "modules": [
+      "CompilesToExamples.CompactLayout.Checks"
+    ],
+    "vars": {
+      "fixture": "CompilesToExamples.CompactLayout"
+    }
+  },
+  "obligations": [
+    {
+      "decl": "CompilesToExamples.CompactLayout.elaboratesMember",
+      "id": "core_elaboration",
+      "kind": "core_elaboration",
+      "statement": "Silmaril.Project.Shapes.C.ElabAil CompilesToExamples.CompactLayout.ail = .ok CompilesToExamples.CompactLayout.core"
+    },
+    {
+      "decl": "CompilesToExamples.CompactLayout.memberProjection",
+      "id": "layout_projection",
+      "kind": "layout_projection",
+      "statement": "CompilesToExamples.CompactLayout.memberArtifact CompilesToExamples.CompactLayout.ail = .ok (CompilesToExamples.CompactLayout.memberText, CompilesToExamples.CompactLayout.originsText)"
+    }
+  ],
+  "schema": "silmaril.compiler-explorer.problem/1",
+  "stages": [
+    {
+      "evidence": "Compiled #guard compares FrontendAil's typed Ail with this value; not a parser theorem.",
+      "input": "source",
+      "input_decl": "CompilesToExamples.CompactLayout.cText",
+      "model": "Silmaril.Project.Shapes.C.FrontendAil",
+      "name": "C → typed Ail",
+      "output": "ail",
+      "output_decl": "CompilesToExamples.CompactLayout.ail",
+      "side": "source",
+      "trust": "evaluated"
+    },
+    {
+      "evidence": "Kernel equality for these exact Ail and Core values; not evidence for the preceding frontend.",
+      "input": "ail",
+      "input_decl": "CompilesToExamples.CompactLayout.ail",
+      "model": "Silmaril.Project.Shapes.C.ElabAil",
+      "name": "Typed Ail → Core",
+      "obligation": "core_elaboration",
+      "output": "core",
+      "output_decl": "CompilesToExamples.CompactLayout.core",
+      "side": "source",
+      "trust": "verified"
+    },
+    {
+      "evidence": "Kernel equality of the exact projected tree and origins. The seeded C2/Core runs are separate concrete checks.",
+      "input": "ail",
+      "input_decl": "CompilesToExamples.CompactLayout.ail",
+      "model": "CompilesToExamples.CompactLayout.memberArtifact",
+      "name": "Typed Ail → compact layout",
+      "obligation": "layout_projection",
+      "origin_table": "layout_origins",
+      "output": "target",
+      "output_decl": "CompilesToExamples.CompactLayout.memberText",
+      "side": "target",
+      "trust": "verified"
+    }
+  ],
+  "title": "Compact layout: padded struct member",
+  "view": {
+    "alternatives": {
+      "source": [
+        {
+          "label": "C source",
+          "role": "source"
+        },
+        {
+          "label": "Typed Ail",
+          "role": "ail"
+        },
+        {
+          "label": "Core",
+          "role": "core"
+        }
+      ],
+      "target": [
+        {
+          "label": "Compact layout",
+          "role": "target"
+        },
+        {
+          "label": "Compact origins",
+          "role": "layout_origins"
+        }
+      ]
+    },
+    "source": "source",
+    "target": "target"
+  }
+}
