@@ -4,6 +4,7 @@ import argparse
 import hashlib
 import importlib.util
 import json
+import os
 from pathlib import Path
 import re
 import subprocess
@@ -48,7 +49,9 @@ def run_reconstruction(source, args, pins, directory):
     tool.loader.exec_module(reconstruction)
     manifest = verified_bytes(pins["firstSwitchManifest"], args.manifest)
     stages = reconstruction.STAGES
-    level4 = args.third_switch or args.level4_through is not None
+    level5 = args.fourth_switch or args.level5_through is not None
+    third_switch = args.third_switch or level5
+    level4 = third_switch or args.level4_through is not None
     second_switch = args.second_switch or level4
     if args.level3_through is not None or second_switch:
         manifest += verified_bytes(pins["level3Manifest"], args.level3_manifest)
@@ -74,18 +77,32 @@ def run_reconstruction(source, args, pins, directory):
                     args.reconstructed.resolve(), args.level4_audit.resolve(), directory, min(args.through, 6822))
                 records.extend(suffix)
                 mode = "--level4-prefix"
-                if args.third_switch:
+                if third_switch:
                     records.append(stage_switch(args.level4_audit.resolve(), directory, records))
                     mode = "--third-switch"
+                    if level5:
+                        from level5_prefix import stage_fourth_switch, stage_level5
+                        suffix, level5_table = stage_level5(
+                            args.reconstructed.resolve(), args.level5_audit.resolve(), directory,
+                            [line for line, _ in records], min(args.through, 8098))
+                        records.extend(suffix)
+                        table.update(level5_table)
+                        mode = "--level5-prefix"
+                        if args.fourth_switch:
+                            records.append(stage_fourth_switch(args.level5_audit.resolve(), directory, records))
+                            mode = "--fourth-switch"
                 table.update(level4_table)
                 (directory / "history.events").write_bytes(b"".join(line for line, _ in records))
         else:
             mode = "--first-switch" if args.first_switch else "--level3-prefix"
     executable = "milawa-model-prefix" if args.model_reconstruction else "milawa-admission"
+    command = ["lake", "--no-cache", "exe", executable, str(source), mode, str(directory)]
+    env = None
+    if args.model_jobs is not None:
+        command.append("--ranges")
+        env = {**os.environ, "LEAN_NUM_THREADS": str(args.model_jobs)}
     result = subprocess.run(
-        ["lake", "--no-cache", "exe", executable, str(source),
-         mode, str(directory)],
-        cwd=ROOT, check=False, stderr=subprocess.PIPE,
+        command, cwd=ROOT, env=env, check=False, stderr=subprocess.PIPE,
     )
     sys.stderr.buffer.write(result.stderr)
     rejected = re.search(rb"^blocked (\d+):", result.stderr, re.M)
@@ -124,6 +141,11 @@ def main():
                        help="check the repaired Level 4 stream to an event in 5659..6822")
     modes.add_argument("--third-switch", action="store_true",
                        help="check the exact 6823 switch and the Level 4 control")
+    modes.add_argument("--level5-through", type=int,
+                       help="check the Level 5 source prefix under Level 4 in 6824..8098")
+    modes.add_argument("--fourth-switch", action="store_true",
+                       help="check the exact 8099 switch and identical Level 5 control")
+    parser.add_argument("--level5-audit", type=Path, help="local audit output from #6258")
     parser.add_argument("--level4-audit", type=Path, help="local audit output from #6137")
     parser.add_argument("--manifest", type=Path, help="use a local copy of the pinned #5772 manifest")
     parser.add_argument("--level3-manifest", type=Path, help="use a local copy of the pinned #5891 manifest")
@@ -132,15 +154,20 @@ def main():
                              help="replay 1..100 pinned mirror events with model preservation")
     inline_modes.add_argument("--model-reconstruction", action="store_true",
                              help="check the selected reconstruction with model preservation")
+    parser.add_argument("--model-jobs", type=int,
+                        help="check and structurally link ranges in one modeled switch run")
     inline_modes.add_argument("--admission", action="store_true",
                         help="check the consecutive Level 1 history in the full 100.events mirror")
     args = parser.parse_args()
     if args.level3_manifest is not None and not (
             args.level3_through is not None or args.second_switch or args.level4_through is not None
-            or args.third_switch):
-        parser.error("--level3-manifest requires a Level 3 or Level 4 replay mode")
-    if (args.level4_audit is not None) != (args.level4_through is not None or args.third_switch):
-        parser.error("--level4-audit requires --level4-through or --third-switch, and vice versa")
+            or args.third_switch or args.fourth_switch or args.level5_through is not None):
+        parser.error("--level3-manifest requires a replay mode that includes Level 3")
+    if (args.level4_audit is not None) != (
+            args.level4_through is not None or args.third_switch or args.fourth_switch or args.level5_through is not None):
+        parser.error("--level4-audit is required for Level 4 and later replay modes")
+    if (args.level5_audit is not None) != (args.fourth_switch or args.level5_through is not None):
+        parser.error("--level5-audit is required exactly with --level5-through or --fourth-switch")
     if args.first_switch:
         if args.reconstructed is None:
             parser.error("--first-switch requires --reconstructed")
@@ -153,6 +180,14 @@ def main():
         if args.reconstructed is None:
             parser.error("--third-switch requires --reconstructed")
         args.through = 6823
+    elif args.fourth_switch:
+        if args.reconstructed is None:
+            parser.error("--fourth-switch requires --reconstructed")
+        args.through = 8099
+    elif args.level5_through is not None:
+        if args.reconstructed is None or not 6824 <= args.level5_through <= 8098:
+            parser.error("--level5-through requires --reconstructed and an event in 6824..8098")
+        args.through = args.level5_through
     elif args.level4_through is not None:
         if args.reconstructed is None or not 5659 <= args.level4_through <= 6822:
             parser.error("--level4-through requires --reconstructed and an event in 5659..6822")
@@ -168,6 +203,14 @@ def main():
         parser.error("--through and --manifest require --reconstructed")
     if args.model_reconstruction and args.reconstructed is None:
         parser.error("--model-reconstruction requires --reconstructed")
+    if args.model_jobs is not None:
+        if args.model_jobs < 2:
+            parser.error("--model-jobs requires at least two workers")
+        if not args.model_reconstruction or not (
+                args.first_switch or args.second_switch or args.third_switch or args.fourth_switch
+                or args.level3_through is not None or args.level4_through is not None
+                or args.level5_through is not None):
+            parser.error("--model-jobs requires modeled switch or post-switch replay")
     if args.model_prefix is not None:
         if args.prefix is not None or args.initial_theory or args.reconstructed is not None:
             parser.error("--model-prefix uses the full pinned inline mirror")

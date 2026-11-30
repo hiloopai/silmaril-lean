@@ -18,7 +18,7 @@ private def decodeFormulaPrefix : Object → Except String (List Formula)
   | .cons head tail => return (← decodeFormula head) :: (← decodeFormulaPrefix tail)
   | _ => pure []
 
-private def level3Head (extension : String → Except String Method) (tag : String) (raw : Object) :
+def level3Head (extension : String → Except String Method) (tag : String) (raw : Object) :
     Except String (Method × Option Substitution × Level3.Extra) := do
   match Level3.variadic tag with
   | some .genericSubset =>

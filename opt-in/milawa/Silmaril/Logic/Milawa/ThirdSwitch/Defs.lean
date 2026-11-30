@@ -65,4 +65,25 @@ structure Restricted where
     let theorems := Admission.insertFormula statement ctx.theorems
     .ok { state.history with context := { ctx with theorems } }
 
+
+/-- Check the exact ordered termination roots under the temporarily extended
+arity table, using the active Level 4 graph. -/
+@[expose] def Restricted.define (state : Restricted) (definition : Admission.DefineEvent)
+    (proof : Level3.Proof) : Except String Restricted := do
+  let some claims := proof.dag.claims | throw "invalid termination proof graph root"
+  let history ← definition.admitWith state.history claims fun ctx =>
+    Level4.wrapperGate ctx && Level4.check ctx proof == some claims
+  return ⟨history⟩
+
+def level5Fidelity : Formula := Staged.fidelity "LEVEL5.PROOFP"
+def level5FidelityPath : String := "Proofs/level5/thm-install-new-proofp-level5.proofp.proof"
+def level5FidelityHeader : Object :=
+  .application "VERIFY" [.symbol "INSTALL-NEW-PROOFP-LEVEL5.PROOFP", level5Fidelity.toObject]
+
+@[expose] def Restricted.verifyLevel5Fidelity (state : Restricted) (raw : RawCommand)
+    (proof : Level3.Proof) : Except String Admission.State :=
+  if raw.header = level5FidelityHeader ∧ raw.path = some level5FidelityPath then
+    state.verify raw level5Fidelity proof
+  else .error "expected the exact Level 5 fidelity VERIFY"
+
 end Silmaril.Milawa.ThirdSwitch

@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Logic.Milawa.Level3.Schema.Defs
+public import Silmaril.Logic.Milawa.RewriteTrace.Defs
 
 public section
 
@@ -10,6 +11,8 @@ inductive Extra where
   | none
   | formulas (entries : List Formula)
   | subset (smaller larger : List Formula)
+  | rewrite (trace : RewriteTrace)
+  | lambdaArgs (formals : List String) (body : Term)
 
 inductive Variadic where
   | modusPonensList

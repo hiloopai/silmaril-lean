@@ -14,7 +14,51 @@ def level4Method (name : String) : Except String Method :=
   else if Level4.inDispatcher name then throw s!"unimplemented Level 4 method {name}"
   else level3Method name
 
-def readLevel4Dag := readLevel3DagWith level4Method
+private def decodeTermPrefix : Object → Except String (List Term)
+  | .cons head rest => return (← decodeTerm head) :: (← decodeTermPrefix rest)
+  | _ => pure []
+
+private def decodeRewriteHyp : Object → Except String Term
+  | .cons (.cons term (.symbol mode)) (.cons (.symbol flag) (.nat _)) =>
+    if ["NIL", "WEAK", "STRONG"].contains mode && ["NIL", "T"].contains flag then decodeTerm term
+    else throw "invalid rewrite hypothesis mode or limit flag"
+  | _ => throw "invalid rewrite hypothesis"
+
+private def decodeRewriteHyps : Object → Except String (List Term)
+  | .cons head rest => return (← decodeRewriteHyp head) :: (← decodeRewriteHyps rest)
+  | _ => pure []
+
+private def decodeRewriteRule : Object → Except String RewriteRule
+  | .cons (.cons (.cons (.symbol _) (.symbol _)) (.cons hyps (.symbol equiv)))
+      (.cons (.cons lhs rhs) (.cons restrictions critical)) => do
+    if !functionName equiv then throw "invalid rewrite equivalence"
+    return ⟨← decodeRewriteHyps hyps, equiv, ← decodeTerm lhs, ← decodeTerm rhs,
+      ← decodeTermPrefix restrictions, ← decodeTermPrefix critical⟩
+  | _ => throw "invalid rewrite rule aggregate"
+
+private def decodeRewriteSigma : Object → Except String Substitution
+  | .cons (.cons (.symbol name) value) rest => do
+    if !variableName name then throw "invalid rewrite substitution key"
+    return (name, ← decodeTerm value) :: (← decodeRewriteSigma rest)
+  | .cons _ _ => throw "invalid rewrite substitution pair"
+  | _ => pure []
+
+def level4Head (tag : String) (raw : Object) :
+    Except String (Method × Option Substitution × Level3.Extra) := do
+  match Level4.Rewrite.variant tag with
+  | some false =>
+    let some [rule, sigma] := raw.properList | throw "expected rewrite rule and substitution"
+    return (.unsupported tag, none, .rewrite ⟨none, ← decodeRewriteRule rule, ← decodeRewriteSigma sigma⟩)
+  | some true =>
+    let some [common, rule, sigma] := raw.properList | throw "expected disjunct, rewrite rule and substitution"
+    return (.unsupported tag, none, .rewrite ⟨some (← decodeFormula common),
+      ← decodeRewriteRule rule, ← decodeRewriteSigma sigma⟩)
+  | none => level3Head level4Method tag raw
+
+def readLevel4Dag (text : String) (proofList : Bool) : Except String (Object × Level3.Proof) := do
+  let (raw, dag, extras) ← readDagWithPayload level4Head text proofList
+  return (raw, ⟨dag, extras⟩)
+
 
 def readLevel4DefinitionPins (lines : Array String) :
     Except String (List (String × Admission.DefinitionKey)) := do
@@ -66,5 +110,19 @@ def thirdSwitchTail (prior : SecondSwitch.Restricted)
   let installed ← verified.install switch pins
   let _ ← installed.verify control statement controlProof
   return installed
+
+
+def decodeLevel4Command := decodeGraphCommand readLevel4Dag
+
+/-- Replay the original Level 5 source suffix while Level 4 remains active. -/
+def level4DagStep (state : ThirdSwitch.Restricted) (index : Nat)
+    (header : Object) (path proofText : String) : Except String ThirdSwitch.Restricted := do
+  if index < 6824 || index > 8098 then throw "expected a Level 5 predecessor record"
+  if index == 8098 then
+    let (raw, proof) ← readLevel4Dag proofText false
+    return ⟨← state.verifyLevel5Fidelity ⟨header, some path, some raw⟩ proof⟩
+  match ← decodeLevel4Command header path proofText with
+  | .verify raw statement proof => return ⟨← state.verify raw statement proof⟩
+  | .define event proof => state.define event proof
 
 end Silmaril.Milawa.Wire

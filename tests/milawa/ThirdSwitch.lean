@@ -48,7 +48,11 @@ private def compareCase (record proof : String) : Except String Nat := do
     let some payload := proof.extras[root]? | throw "missing fixture auxiliary data"
     let guard := match node.method with
       | .unsupported name =>
-        if Level4.inDispatcher name then
+        if let some disjoined := Level4.Rewrite.variant name then
+          match payload with
+          | .rewrite trace => Level4.Rewrite.guard ctx disjoined trace node.conclusion inputs
+          | _ => false
+        else if Level4.inDispatcher name then
           Level4.guard (Admission.arity ctx) name node.conclusion inputs node.extras
         else if Level3.hasMethod name then
           Level3.guard (Admission.arity ctx) name node.conclusion inputs node.extras payload
@@ -68,8 +72,7 @@ private def fixtures : List String → Except String (Nat × Nat)
   | _ => .error "incomplete source fixture"
 
 private def unsupported : List String :=
-  ["CLAUSE.LIMSPLIT-CUTOFF-BLDR-NICE", "RW.COMPILE-CREWRITE-RULE-TRACE-LEMMA1",
-    "RW.COMPILE-CREWRITE-RULE-TRACE-LEMMA2", "CLAUSE.PROVE-ARBITRARY-FORMULA-FROM-ITS-CLAUSE"]
+  ["CLAUSE.LIMSPLIT-CUTOFF-BLDR-NICE"]
 
 #guard (Level4.dispatcher.map Prod.fst |>.filter (fun name => !Level4.hasMethod name)) ==
   unsupported
@@ -104,6 +107,14 @@ private def checkPins (lines : Array String) : Except String Unit := do
     { state := ⟨{ history with context := { ctx with arities := (ThirdSwitch.candidate, 3) :: ctx.arities } }⟩ }
   if rejection (changed.install ThirdSwitch.switchCommand pins) != "Level 4 checker definitions differ" then
     throw "changed wrapper arity was not rejected"
+  let state : ThirdSwitch.Restricted := ⟨history⟩
+  let empty := Level3.Proof.ofDag ⟨#[], []⟩
+  for raw in ([⟨ThirdSwitch.level5FidelityHeader, some "Proofs/other.proof", none⟩,
+      ⟨ThirdSwitch.fidelityHeader, some ThirdSwitch.level5FidelityPath, none⟩] :
+      List FirstSwitch.RawCommand) do
+    match state.verifyLevel5Fidelity raw empty with
+    | .error "expected the exact Level 5 fidelity VERIFY" => pure ()
+    | _ => throw "altered Level 5 fidelity header or path was not rejected at the boundary"
 
 public def main (args : List String) : IO Unit := do
   let [fixturePath, indexPath] := args | throw (IO.userError "expected fixtures and Level 4 index")
@@ -130,7 +141,7 @@ public def main (args : List String) : IO Unit := do
   IO.ofExcept (checkPins (← IO.FS.lines indexPath))
   IO.println s!"{Level4.dispatcher.length} exact dispatcher entries, {ThirdSwitch.requiredArities.length} DEFINE pins, 35 wrapper formulas"
   IO.println s!"{verified.1 - verified.2} source differential cases, {verified.2} source-positive unsupported control"
-  IO.println "four unsupported codec and graph refusals"
+  IO.println "unsupported cutoff codec and graph refusal"
 
 #print axioms ThirdSwitch.graph_derivable
 #print axioms ThirdSwitch.install_authorized
@@ -138,3 +149,8 @@ public def main (args : List String) : IO Unit := do
 #print axioms ThirdSwitch.restricted_verify_derivable
 #print axioms ThirdSwitch.verifyFidelity_refines
 #print axioms ThirdSwitch.restricted_verify_refines
+
+#print axioms ThirdSwitch.restricted_define_derivable
+#print axioms ThirdSwitch.restricted_define_refines
+#print axioms ThirdSwitch.level5_fidelity_derivable
+#print axioms ThirdSwitch.level5_fidelity_refines
