@@ -120,6 +120,20 @@
         "--tlimit=5000",
         "tla-context.smt2"
       ]
+    },
+    {
+      "problem": "tla-transitivity.smt2",
+      "output": "tla-transitivity.alethe",
+      "args": [
+        "--dump-proofs",
+        "--proof-format-mode=alethe",
+        "--proof-granularity=dsl-rewrite",
+        "--proof-check=eager",
+        "--proof-alethe-res-pivots",
+        "--no-proof-allow-trust",
+        "--tlimit=5000",
+        "tla-transitivity.smt2"
+      ]
     }
   ],
   "files": {
@@ -137,6 +151,8 @@
     "tla-symmetry.alethe": "4687f56d8460cf77cdbf69109d54e711f95aa2e6480c3e69cd188a6f10300020",
     "tla-symmetry.smt2": "ea5ccdc75e8ef5c36c33dbc2067f69adbd4e7baf5d639aedcafa0fc36163d2ca",
     "tla-context.alethe": "989f18763bbe57d9fe958f945e8e1513cc33bfad271849fc1e3ef638d1235bdd",
-    "tla-context.smt2": "9af9e0f4748821681073a552272b27817489dc971a713786035324ae45cf5326"
+    "tla-context.smt2": "9af9e0f4748821681073a552272b27817489dc971a713786035324ae45cf5326",
+    "tla-transitivity.alethe": "fd861a25ce206cf342b282e2cd201544f2ee8a4a371caf087eaff29411e7d5b1",
+    "tla-transitivity.smt2": "08744afdc299d92596ca7794592d25d5ae9ec343ee7d47114e8601f93c3a30d2"
   }
 }

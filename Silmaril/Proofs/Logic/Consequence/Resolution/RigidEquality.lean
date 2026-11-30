@@ -49,12 +49,39 @@ private theorem notSymm_sound {decls : Declarations} (model : Model decls)
       exact fun h => diseq h.symm
   · contradiction
 
+theorem checkTrans_sound {decls : Declarations} (model : Model decls)
+    {ps : List Clause} {c : Clause} (checked : checkTrans decls ps c = true)
+    (premises : ∀ p ∈ ps, ClauseHolds (valuation model) p) :
+    ClauseHolds (valuation model) c := by
+  unfold checkTrans at checked
+  split at checked
+  · rename_i x y middle z
+    split at checked
+    · rename_i sort hy
+      obtain ⟨join, hx, hz, rfl⟩ := of_decide_eq_true checked
+      subst middle
+      obtain ⟨_, hxy, xy⟩ := premises [eq x y] (by simp [eq])
+      obtain ⟨_, hyz, yz⟩ := premises [eq y z] (by simp [eq])
+      obtain rfl := List.mem_singleton.mp hxy
+      obtain rfl := List.mem_singleton.mp hyz
+      change Holds model (eq x y) at xy
+      change Holds model (eq y z) at yz
+      rw [holds_eq model hx hy, Euf.Atom.holds_iff] at xy
+      rw [holds_eq model hy hz, Euf.Atom.holds_iff] at yz
+      refine ⟨_, List.mem_singleton_self _, ?_⟩
+      change Holds model (eq x z)
+      rw [holds_eq model hx hz, Euf.Atom.holds_iff]
+      exact xy.trans yz
+    · contradiction
+  · contradiction
+
 theorem locallySound (decls : Declarations) :
     (system decls).LocallySound (fun model : Model decls => ClauseHolds (valuation model)) := by
   intro model rule ps c checked premises
   cases rule with
   | propositional r => exact Resolution.locallySound (valuation model) r ps c checked premises
   | notSymm => exact notSymm_sound model checked premises
+  | trans => exact checkTrans_sound model checked premises
 
 theorem finish_unsat {decls : Declarations} {assertions : List SE}
     {lines : List (Line Rule Clause)} (checked : finish decls assertions lines = true) :

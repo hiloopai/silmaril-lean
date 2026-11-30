@@ -67,6 +67,7 @@ end
 inductive Rule where
   | propositional (rule : Resolution.Rule)
   | notSymm
+  | trans
 
 /-- One unit disequality premise, with precisely its reversal as the conclusion. -/
 def checkNotSymm (decls : Declarations) (premises : List Clause) (conclusion : Clause) : Bool :=
@@ -75,16 +76,30 @@ def checkNotSymm (decls : Declarations) (premises : List Clause) (conclusion : C
     compatible decls x y && decide (conclusion = [neg (eq y x)])
   | _ => false
 
+/-- Two directed unit equalities `x = y` and `y = z` give exactly the unit `x = z`.
+All three constants must be declared in the same uninterpreted sort. -/
+def checkTrans (decls : Declarations) (premises : List Clause) (conclusion : Clause) : Bool :=
+  match premises with
+  | [[.list [.atom "=", .atom x, .atom y]], [.list [.atom "=", .atom y', .atom z]]] =>
+    match decls.lookup y with
+    | some sort =>
+      decide (y' = y ∧ decls.lookup x = some sort ∧ decls.lookup z = some sort ∧
+        conclusion = [eq x z])
+    | none => false
+  | _ => false
+
 def system (decls : Declarations) : DerivationSystem Clause where
   Rule := Rule
   Instance r ps c := match r with
     | .propositional p => Resolution.system.Instance p ps c
     | .notSymm => checkNotSymm decls ps c = true
+    | .trans => checkTrans decls ps c = true
 
 instance (decls : Declarations) : ∀ r ps c, Decidable ((system decls).Instance r ps c)
   | .propositional r, ps, c =>
     (inferInstance : ∀ p ps c, Decidable (Resolution.system.Instance p ps c)) r ps c
   | .notSymm, ps, c => inferInstanceAs (Decidable (checkNotSymm decls ps c = true))
+  | .trans, ps, c => inferInstanceAs (Decidable (checkTrans decls ps c = true))
 
 /-- Check proof lines against these assertions and require a final empty clause. -/
 def finish (decls : Declarations) (assertions : List SE) (lines : List (Line Rule Clause)) : Bool :=

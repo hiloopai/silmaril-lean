@@ -17,6 +17,13 @@ theorem holds_eq {decls : Declarations} (model : Model decls) {x y sort : String
     Holds model (eq x y) ↔ model.Holds (atom hx hy).toSmt :=
   Proofs.Logic.Consequence.Resolution.RigidEquality.holds_eq model hx hy
 
+/-- An accepted directed transitivity step preserves typed clause truth. -/
+theorem checkTrans_sound {decls : Declarations} (model : Model decls)
+    {ps : List Clause} {c : Clause} (checked : checkTrans decls ps c = true)
+    (premises : ∀ p ∈ ps, ClauseHolds (valuation model) p) :
+    ClauseHolds (valuation model) c :=
+  Proofs.Logic.Consequence.Resolution.RigidEquality.checkTrans_sound model checked premises
+
 theorem locallySound (decls : Declarations) :
     (system decls).LocallySound (fun model : Model decls => ClauseHolds (valuation model)) :=
   Proofs.Logic.Consequence.Resolution.RigidEquality.locallySound decls
