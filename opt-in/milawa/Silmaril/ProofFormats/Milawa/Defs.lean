@@ -77,15 +77,19 @@ private def lexer : Lexer Atom Unit Input := ⟨fun input =>
 
 private abbrev Labels := Std.HashMap Nat Object
 
+private def resolveAtom (allowRuntimeName : Bool) : CommonLisp.Atom → Except String Object
+  | .symbol name => pure (.symbol name)
+  | .qualified "CL-USER" "FUNCALL" true =>
+    if allowRuntimeName then pure (.symbol "CL-USER::FUNCALL")
+    else throw "unsupported Milawa object or reader form"
+  | .rational q =>
+    if q.isInt && q.num >= 0 then pure (.nat q.num.toNat)
+    else throw "expected a natural number"
+  | _ => throw "unsupported Milawa object or reader form"
+
 private def resolve (allowRuntimeName : Bool) (labels : Labels) : SExp2 Atom → Except String (Object × Labels)
   | .nil => pure (.nil, labels)
-  | .atom (.ordinary (.symbol name)) => pure (.symbol name, labels)
-  | .atom (.ordinary (.qualified "CL-USER" "FUNCALL" true)) =>
-    if allowRuntimeName then pure (.symbol "CL-USER::FUNCALL", labels)
-    else throw "unsupported Milawa object or reader form"
-  | .atom (.ordinary (.rational q)) =>
-    if q.isInt && q.num >= 0 then pure (.nat q.num.toNat, labels)
-    else throw "expected a natural number"
+  | .atom (.ordinary atom) => return (← resolveAtom allowRuntimeName atom, labels)
   | .atom (.reference id) => do
     let some object := labels[id]? | throw s!"undefined numeric label {id}"
     pure (object, labels)
@@ -104,6 +108,48 @@ private def resolve (allowRuntimeName : Bool) (labels : Labels) : SExp2 Atom →
 def readObject (text : String) : Except String Object := do
   let some raw := SExpReader.read lexer (inputFromString text) | throw "invalid Milawa object syntax"
   return (← resolve false {} raw).1
+
+/-- A value and, for a cons, the exact indices of its two components. -/
+structure ProofObjectNode where
+  value : Object
+  children : Option (Nat × Nat) := none
+
+structure ProofObjectGraph where
+  nodes : Array ProofObjectNode
+  root : Nat
+
+private structure GraphReader where
+  nodes : Array ProofObjectNode := #[]
+  labels : Std.HashMap Nat Nat := {}
+
+private def GraphReader.push (reader : GraphReader) (node : ProofObjectNode) : Nat × GraphReader :=
+  (reader.nodes.size, { reader with nodes := reader.nodes.push node })
+
+private def resolveProofGraph (reader : GraphReader) :
+    SExp2 Atom → Except String (Nat × GraphReader)
+  | .nil => pure (reader.push ⟨.nil, none⟩)
+  | .atom (.ordinary atom) => return reader.push ⟨← resolveAtom false atom, none⟩
+  | .atom (.reference id) => do
+    let some index := reader.labels[id]? | throw s!"undefined numeric label {id}"
+    pure (index, reader)
+  | .cons (.atom (.label id)) (.cons body .nil) => do
+    if reader.labels.contains id then throw s!"duplicate numeric label {id}"
+    let (index, after) ← resolveProofGraph reader body
+    if after.labels.contains id then throw s!"duplicate numeric label {id}"
+    return (index, { after with labels := after.labels.insert id index })
+  | .cons left right => do
+    let (car, afterLeft) ← resolveProofGraph reader left
+    let (cdr, afterRight) ← resolveProofGraph afterLeft right
+    let some x := afterRight.nodes[car]? | throw "invalid car index"
+    let some y := afterRight.nodes[cdr]? | throw "invalid cdr index"
+    return afterRight.push ⟨.cons x.value y.value, some (car, cdr)⟩
+  | .atom _ => throw "unsupported Milawa object or reader form"
+
+/-- Read with a fresh label scope, retaining the explicit sharing in the file. -/
+def readProofObjectGraph (text : String) : Except String ProofObjectGraph := do
+  let some raw := SExpReader.read lexer (inputFromString text) | throw "invalid Milawa object syntax"
+  let (root, reader) ← resolveProofGraph {} raw
+  return ⟨reader.nodes, root⟩
 
 /-- Read the leading datum with a fresh label context. Subsequent source text is ignored. -/
 def readLeadingObject (text : String) (allowRuntimeName : Bool := false) : Except String Object := do
@@ -254,16 +300,22 @@ private def decodeExtras (method : Method) (raw : Object) : Except String (Optio
   | .instantiation, raw => some <$> decodeSigma raw
   | _, _ => throw "unexpected appeal extras"
 
+/-- Decode an appeal method and its exact extras for either representation. -/
+def decodeAppealHead (extension : String → Except String Method) (tag : String)
+    (rawExtras : Object) : Except String (Method × Option Substitution) := do
+  if tag == "INDUCTION" then
+    return (.induction (← decodeInduction rawExtras), none)
+  else
+    let method ← decodeMethod extension tag
+    return (method, ← decodeExtras method rawExtras)
+
 mutual
   def decodeAppealWith (extension : String → Except String Method) : Object → Except String Appeal
     | .cons (.symbol tag) (.cons result rest) => do
       let conclusion ← decodeFormula result
       let (subproofs, rawExtras) ← decodeAppealTail extension rest
-      if tag == "INDUCTION" then
-        return .node (.induction (← decodeInduction rawExtras)) conclusion subproofs none
-      else
-        let method ← decodeMethod extension tag
-        return .node method conclusion subproofs (← decodeExtras method rawExtras)
+      let (method, extras) ← decodeAppealHead extension tag rawExtras
+      return .node method conclusion subproofs extras
     | _ => throw "invalid appeal"
 
   private def decodeAppealTail (extension : String → Except String Method) : Object → Except String (List Appeal × Object)

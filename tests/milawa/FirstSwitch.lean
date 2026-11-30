@@ -71,6 +71,10 @@ private def localControls : Except String Bool := do
   let verified ← Wire.firstSwitchStep predecessor (verifyFidelity "ARBITRARY-LABEL")
   let successor ← Wire.firstSwitchStep verified switchCommand
   let final ← Wire.firstSwitchStep successor control
+  let graphControl ← Wire.level2DagStep successor control.header "Proofs/commute-or-control.proof"
+    "(BUILD.COMMUTE-OR (POR* (PEQUAL* X X) (PEQUAL* Y Y)) ((EXPANSION (POR* (PEQUAL* Y Y) (PEQUAL* X X)) ((AXIOM (PEQUAL* X X))))))"
+  let graphMismatch := Wire.level2DagStep successor control.header "Proofs/local.proof"
+    "(AXIOM (PEQUAL* X X))"
   return
     predecessor.candidateRecord.isSome && predecessor.fidelityRecord.isNone &&
     rejection (Wire.firstSwitchStep predecessor switchCommand) ==
@@ -82,6 +86,8 @@ private def localControls : Except String Bool := do
     successor.history.context.theorems == verified.history.context.theorems &&
     successor.history.definitions == verified.history.definitions &&
     final.history.context.theorems.length == successor.history.context.theorems.length + 1 &&
+    graphControl.history.context.theorems == final.history.context.theorems &&
+    rejection graphMismatch == some "VERIFY raw conclusion differs from the statement" &&
     refused (Wire.firstSwitchStep successor switchCommand)
 
 #guard localControls == .ok true
@@ -137,11 +143,22 @@ private def level2TerminationControls : Except String Bool := do
     [prove "AXIOM" (.por ruler progress)]
   let raw : RawCommand := ⟨header, some "Proofs/local.proofs", some (.list [ordinalProof, stepProof])⟩
   let admitted ← Wire.firstSwitchStep succ raw
+  let dag : Level2.Dag := ⟨#[
+    ⟨.axiom, ordinal, [], none⟩,
+    ⟨.axiom, .por ruler progress, [], none⟩,
+    ⟨.commuteOr, .por progress ruler, [1], none⟩], [0, 2]⟩
+  let graphAdmitted ← succ.admitDagDefine event dag
   let outOfOrder := { raw with proof := some (.list [stepProof, ordinalProof]) }
   let unproved := { raw with proof := some (.list [ordinalProof, prove "AXIOM" (.por progress ruler)]) }
   return admitted.history.context.arities.lookup event.name == some 1 &&
     admitted.history.context.axioms.head? == some event.equation &&
     admitted.history.context.theorems == pred.history.context.theorems &&
+    graphAdmitted.history.context.arities == admitted.history.context.arities &&
+    graphAdmitted.history.context.axioms == admitted.history.context.axioms &&
+    graphAdmitted.history.definitions == admitted.history.definitions &&
+    rejection (succ.admitDagDefine event { dag with roots := [2, 0] }) ==
+      some "wrong ordered termination conclusions" &&
+    refused (pred.admitDagDefine event dag) &&
     refused (Wire.firstSwitchStep pred raw) &&
     rejection (Wire.firstSwitchStep succ outOfOrder) == some "wrong ordered termination conclusions" &&
     rejection (Wire.firstSwitchStep succ unproved) == some "termination proof rejected"
@@ -150,3 +167,5 @@ private def level2TerminationControls : Except String Bool := do
 
 #print axioms FirstSwitch.level2_verify_derivable
 #print axioms FirstSwitch.level2_define_derivable
+#print axioms FirstSwitch.dag_verify_derivable
+#print axioms FirstSwitch.dag_define_derivable

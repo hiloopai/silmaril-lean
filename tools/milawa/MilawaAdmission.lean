@@ -119,16 +119,33 @@ private def replay (text : String) (initial : Admission.State) (count : Nat) : I
   summary state count
   return 0
 
-private def readProof (root : System.FilePath) (path : Option String) :
-    IO (Except String (Option Object)) := do
-  let some path := path | return .ok none
+private def readProofText (root : System.FilePath) (path : String) : IO (Except String String) := do
   if !path.startsWith "Proofs/" ||
       (path.splitOn "/").any (fun part => part.isEmpty || part == "." || part == "..") then
     return .error "invalid proof path"
   try
-    return (Wire.readObject (← IO.FS.readFile (root / path))).map some
+    return .ok (← IO.FS.readFile (root / path))
   catch error =>
     return .error s!"could not read staged proof: {error}"
+
+private def readProof (root : System.FilePath) (path : Option String) :
+    IO (Except String (Option Object)) := do
+  let some path := path | return .ok none
+  return (← readProofText root path) >>= fun text => (Wire.readObject text).map some
+
+private def level2Step (root : System.FilePath) (state : FirstSwitch.State) (line : String)
+    (fidelity : Bool) : IO (Except String (Object × FirstSwitch.State)) := do
+  match Wire.readStandaloneCommand line with
+  | .error reason => return .error reason
+  | .ok (header, path) =>
+    let command : FirstSwitch.RawCommand := ⟨header, path, none⟩
+    if fidelity && !command.isFidelity "LEVEL3.PROOFP" then
+      return .error "expected the exact Level 3 fidelity formula"
+    match path with
+    | none => return (Wire.firstSwitchStep state command).map (header, ·)
+    | some name =>
+      return (← readProofText root name) >>= fun proof =>
+        (Wire.level2DagStep state header name proof).map (header, ·)
 
 private def readStandalone (root : System.FilePath) (line : String) :
     IO (Except String FirstSwitch.RawCommand) := do
@@ -224,17 +241,12 @@ private def replayFirstSwitch (root : System.FilePath) (seed : Admission.State)
       stdout.flush
       let mut current := successor
       for i in [4612:lines.size] do
-        let raw ← readStandalone root lines[i]!
-        let result := raw >>= fun command => do
-          if i + 1 == 5657 && !command.isFidelity "LEVEL3.PROOFP" then
-            throw "expected the exact Level 3 fidelity formula"
-          return (command, ← Wire.firstSwitchStep current command)
-        match result with
+        match ← level2Step root current lines[i]! (i + 1 == 5657) with
         | .error reason =>
           IO.eprintln s!"blocked {i + 1}: {reason}"
           return 1
-        | .ok (command, after) =>
-          stdout.putStrLn s!"accepted {i + 1} {eventTag command.header}"
+        | .ok (header, after) =>
+          stdout.putStrLn s!"accepted {i + 1} {eventTag header}"
           stdout.flush
           current := after
       writeStateReceipt root current.history

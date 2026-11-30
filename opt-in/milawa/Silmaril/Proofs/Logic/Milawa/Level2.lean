@@ -29,8 +29,8 @@ private theorem noRule_for_baseline {ctx : Context} {method : Method} {result : 
     {premises : List Formula} {extras : Option Substitution}
     (accepted : checkStep ctx method result premises extras = true) : ruleFor method = none := by
   cases method <;> try rfl
-  case commuteOr => simp [checkStep] at accepted
-  case unsupported => simp [checkStep] at accepted
+  case commuteOr => simp [checkStep, checkStepWithArity] at accepted
+  case unsupported => simp [checkStep, checkStepWithArity] at accepted
 
 mutual
   theorem baseline_preserved {ctx : Context} (appeal : Appeal)

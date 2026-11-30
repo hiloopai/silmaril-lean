@@ -249,7 +249,7 @@ theorem checkStep_sound {interpret : Interpretation} {ctx : Context}
     {premises : List Formula} {extras : Option Substitution}
     (accepted : checkStep ctx method result premises extras = true)
     (proved : ∀ f ∈ premises, f.Valid interpret) : result.Valid interpret := by
-  simp only [checkStep, Bool.and_eq_true] at accepted
+  simp only [checkStep, checkStepWithArity, Bool.and_eq_true] at accepted
   obtain ⟨formed, ok⟩ := accepted
   split at ok
   · exact valid.1 _ (of_decide_eq_true ok)

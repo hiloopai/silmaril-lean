@@ -8,6 +8,14 @@ public section
 
 namespace Silmaril.Milawa.Admission
 
+/-- A successful admission has checked the ordered obligations in the prepared context. -/
+theorem DefineEvent.admitWith_obligations {state next : State} {event : DefineEvent}
+    {conclusions : List Formula} {checker : Context → Bool}
+    (accepted : event.admitWith state conclusions checker = .ok next) :
+    ∃ ready, state.prepare event.name event.formals (.function event.formals event.rawBody) = .ok ready ∧
+      conclusions = event.obligations ∧ checker ready.context = true :=
+  Proofs.define_admitWith_obligations accepted
+
 theorem DefineEvent.admit_obligations {state next : State} {event : DefineEvent}
     {checker : Context → List Appeal → Bool}
     (accepted : event.admit state checker = .ok next) :

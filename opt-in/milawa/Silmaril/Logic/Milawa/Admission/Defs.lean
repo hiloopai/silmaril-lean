@@ -130,8 +130,8 @@ def insertFormula (f : Formula) (fs : List Formula) : List Formula :=
   if f ∈ fs then fs else f :: fs
 
 /-- Definition checking can use the new arity and exactly the old logical context. -/
-def DefineEvent.check (event : DefineEvent) (state : State)
-    (checkProofs : Context → List Appeal → Bool := Appeal.checkList) : Except String State := do
+def DefineEvent.checkWith (event : DefineEvent) (state : State) (conclusions : List Formula)
+    (checkProofs : Context → Bool) : Except String State := do
   let body ← translateTerm event.rawBody
   if body ≠ event.body then throw "definition body does not match its source"
   let next ← state.prepare event.name event.formals (.function event.formals event.rawBody)
@@ -139,10 +139,20 @@ def DefineEvent.check (event : DefineEvent) (state : State)
     throw "definition term has a free variable outside the formals"
   if !(event.body.wellFormed (arity next.context) && event.measure.wellFormed (arity next.context)) then
     throw "definition term has invalid syntax or arity"
-  if event.appeals.map Appeal.conclusion ≠ event.obligations then
+  if conclusions ≠ event.obligations then
     throw "wrong ordered termination conclusions"
-  if !(checkProofs next.context event.appeals) then throw "termination proof rejected"
+  if !checkProofs next.context then throw "termination proof rejected"
   return next
+
+def DefineEvent.check (event : DefineEvent) (state : State)
+    (checkProofs : Context → List Appeal → Bool := Appeal.checkList) : Except String State :=
+  event.checkWith state (event.appeals.map Appeal.conclusion) (fun ctx => checkProofs ctx event.appeals)
+
+def DefineEvent.admitWith (event : DefineEvent) (state : State) (conclusions : List Formula)
+    (checkProofs : Context → Bool) : Except String State := do
+  let next ← event.checkWith state conclusions checkProofs
+  return { next with context := { next.context with
+    axioms := insertFormula event.equation state.context.axioms } }
 
 def DefineEvent.admit (event : DefineEvent) (state : State)
     (checkProofs : Context → List Appeal → Bool := Appeal.checkList) : Except String State := do

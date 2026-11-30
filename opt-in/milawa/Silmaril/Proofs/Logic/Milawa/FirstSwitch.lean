@@ -4,6 +4,7 @@ public import Silmaril.Logic.Milawa.FirstSwitch.Defs
 import all Silmaril.Logic.Milawa.Admission.Syntax
 public import Silmaril.Logic.Milawa.Admission.Thms
 public import Silmaril.Logic.Milawa.Level2.Thms
+import Silmaril.Logic.Milawa.Level2.Dag.Thms
 
 public section
 
@@ -50,6 +51,38 @@ theorem level2_define_derivable {state next : State} {raw : RawCommand}
     intro f mem
     obtain ⟨appeal, used, rfl⟩ := List.mem_map.mp mem
     exact Level2.checked_derivable (List.all_eq_true.mp proofs appeal used)
+
+theorem dag_verify_derivable {state next : State} {raw : RawCommand} {statement : Formula}
+    {dag : Level2.Dag} (accepted : state.admitDagVerify raw statement dag = .ok next) :
+    BaselineDerivable state.history.context statement := by
+  simp only [State.admitDagVerify] at accepted
+  split at accepted
+  · contradiction
+  · split at accepted
+    · contradiction
+    · split at accepted
+      · contradiction
+      · split at accepted
+        · contradiction
+        · rename_i checked
+          exact Level2.Dag.derivable (not_not.mp checked) statement (by simp)
+
+theorem dag_define_derivable {state next : State} {definition : Admission.DefineEvent}
+    {dag : Level2.Dag} (accepted : state.admitDagDefine definition dag = .ok next) :
+    ∃ ready, state.history.prepare definition.name definition.formals
+      (.function definition.formals definition.rawBody) = .ok ready ∧
+      ∀ f ∈ definition.obligations, BaselineDerivable ready.context f := by
+  by_cases active : state.active = .level2
+  · cases claims : dag.claims with
+    | none => simp [State.admitDagDefine, active, claims] at accepted
+    | some formulas =>
+      cases admitted : definition.admitWith state.history formulas
+          (fun ctx => decide (dag.check ctx = some formulas)) with
+      | error => simp [State.admitDagDefine, active, claims, admitted, Except.map] at accepted
+      | ok history =>
+        obtain ⟨ready, prep, ordered, checked⟩ := Admission.DefineEvent.admitWith_obligations admitted
+        exact ⟨ready, prep, ordered ▸ Level2.Dag.derivable (of_decide_eq_true checked)⟩
+  · simp [State.admitDagDefine, active] at accepted
 
 theorem switch_authorized {state next : State} {name : String}
     (accepted : state.switch name = .ok next) :
