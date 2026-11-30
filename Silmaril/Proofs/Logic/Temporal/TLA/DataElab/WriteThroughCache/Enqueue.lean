@@ -93,7 +93,7 @@ private theorem eval_list (args : List SourceTerm) :
   | cons hd tl ih =>
     simp only [Term.evalList, List.map_cons, ih, eval]
 
-private theorem eval_numeric (unit : Nat) (op : Tagged.NumericPrimitive) (found)
+public theorem eval_numeric (unit : Nat) (op : Tagged.NumericPrimitive) (found)
     (args : List SourceTerm) :
     E w (numeric unit op found args) =
       (policy.primitive op).apply (args.map (E w)) := by

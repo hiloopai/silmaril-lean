@@ -8,7 +8,7 @@ import Silmaril.Logic.Temporal.TLA.DataElab.NamedFunctions.Source.Thms
 import Silmaril.Logic.Temporal.TLA.DataElab.WriteThroughCache.Thms
 import Silmaril.Logic.Temporal.TLA.DataElab.Case.Thms
 import Silmaril.Logic.Temporal.TLA.Data.Thms
-import Silmaril.Logic.Temporal.TLA.DataElab.Sequences.Thms
+import Silmaril.Logic.Temporal.TLA.DataElab.Tagged.Thms
 import all Silmaril.Logic.Temporal.TLA.DataElab.WriteThroughCache.Defs
 import all Silmaril.Logic.Temporal.TLA.Resolution.Names
 import all Silmaril.Logic.Temporal.TLA.DataElab.Sequences.Defs
@@ -26,6 +26,7 @@ meta import Silmaril.Logic.Temporal.TLA.Surface.Parser.Defs
 open Silmaril.Logic.Temporal.TLA Resolution DataElab Temporal Data.Tagged
 
 attribute [-simp] Tagged.Policy.holds_eq
+
 
 private meta abbrev interfaceConstant (i : Nat) : BindingId :=
   .declared ⟨"MemoryInterface", [.unit 1, .member i]⟩
@@ -2433,7 +2434,6 @@ private theorem queue_entries_snoc {processes addresses values : SetData.{0}} {e
   · exact typed e inQueue
   · exact ⟨p, request, hp, hr, rfl⟩
 
-set_option maxHeartbeats 2000000 in
 private theorem cache_rdmiss_invariant (policy : Tagged.Policy) (seq : SequencePolicy)
     (ρ : RigidEnv V) {s t : S} {processes addresses values : SetData.{0}} {p : V}
     {entries : List V} {limit : Int} (hp : processes.mem p)
@@ -2455,8 +2455,10 @@ private theorem cache_rdmiss_invariant (policy : Tagged.Policy) (seq : SequenceP
   have hr : RequestSchema addresses values request := inv.pending p hp (Or.inl busy)
   change t (cacheCoordinate 4) = (s (cacheCoordinate 4)).append seq (.tuple [p, request]) at hQueue
   rw [queue, Value.append_tuple] at hQueue
-  refine ⟨?_, ?_, ?_, ?_, ?_,
-    entries ++ [.tuple [p, request]], hQueue.symm, queue_entries_snoc typed hp hr, ?_⟩
+  let appended : List V := entries ++ [Value.tuple [p, request]]
+  have appendedQueue : Value.tuple appended = t (cacheCoordinate 4) := hQueue.symm
+  have appendedTyped : QueueEntries processes addresses values appended := queue_entries_snoc typed hp hr
+  refine ⟨?_, ?_, ?_, ?_, ?_, ?_⟩
   · simpa only [hMem] using inv.memory
   · rw [hCtl]
     exact update_in_function_set _ _ _ _ _ _ inv.control (by simp [cacheControlStates, SetData.mem_enum])
@@ -2464,7 +2466,11 @@ private theorem cache_rdmiss_invariant (policy : Tagged.Policy) (seq : SequenceP
   · simpa only [hCache] using inv.cache
   · rw [hCtl, hBuf]
     exact pending_after_control_update _ inv.control hp inv.pending (fun _ => hr)
-  · rw [hMem, hCache, NamedFunctions.vmem_snoc, vmem_pair_step, ite_eq_left read]
+  · refine Exists.intro appended ⟨appendedQueue, appendedTyped, ?_⟩
+    change CacheAgrees policy.numeric processes addresses (cacheAbsent policy ρ) (t (cacheCoordinate 3))
+      (NamedFunctions.vmem policy.numeric (t (cacheCoordinate 0)) (entries ++ [Value.tuple [p, request]]))
+    change request.apply policy.numeric (.string "op") = .string "Rd" at read
+    rw [hMem, hCache, NamedFunctions.vmem_snoc, vmem_pair_step, ite_eq_left read]
     exact agrees
 
 open Classical in
@@ -2505,7 +2511,6 @@ private theorem cache_write_invariant (graph : Unspecified.{0})
       · simp only [ite_eq_right same]
         exact agrees q b hq hb
 
-set_option maxHeartbeats 2000000 in
 private theorem cache_dowr_invariant (policy : Tagged.Policy) (invalid : Tagged.CollectionPolicy)
     (seq : SequencePolicy) (ρ : RigidEnv V) {s t : S} {processes addresses values : SetData.{0}}
     {p : V} {entries : List V} {limit : Int} (hp : processes.mem p)
@@ -2547,29 +2552,38 @@ private theorem cache_dowr_invariant (policy : Tagged.Policy) (invalid : Tagged.
     (by simp [Value.string_injective.eq_iff]) hCtl hBuf
   change t (cacheCoordinate 4) = (s (cacheCoordinate 4)).append seq (.tuple [p, request]) at hQueue
   rw [queue, Value.append_tuple] at hQueue
-  refine ⟨?_, ctl, buffer, ?_, pending, entries ++ [.tuple [p, request]],
-    hQueue.symm, queue_entries_snoc typed hp hr, ?_⟩
+  let appended : List V := entries ++ [Value.tuple [p, request]]
+  have appendedQueue : Value.tuple appended = t (cacheCoordinate 4) := hQueue.symm
+  have appendedTyped : QueueEntries processes addresses values appended := queue_entries_snoc typed hp hr
+  refine ⟨?_, ctl, buffer, ?_, pending, ?_⟩
   · simpa only [hMem] using inv.memory
   · rw [hCache']
     exact nextCache
-  · rw [hCache', hMem, NamedFunctions.vmem_snoc, vmem_pair_step]
+  · refine Exists.intro appended ⟨appendedQueue, appendedTyped, ?_⟩
+    change CacheAgrees policy.numeric processes addresses (cacheAbsent policy ρ) (t (cacheCoordinate 3))
+      (NamedFunctions.vmem policy.numeric (t (cacheCoordinate 0)) (entries ++ [Value.tuple [p, request]]))
+    rw [hCache', hMem, NamedFunctions.vmem_snoc, vmem_pair_step]
     change request.apply policy.numeric (.string "op") = .string "Wr" at write
     rw [ite_eq_right (by simp [write, Value.string_injective.eq_iff])]
     exact nextAgrees
 
-private noncomputable def cacheTailTerm (slot : Nat) : CacheTerm :=
+private noncomputable def cacheTailBound (slot : Nat) : WriteThroughCache.SourceTerm :=
+  WriteThroughCache.interval (.numeral 1)
+    (WriteThroughCache.numeric 2 .sub NamedFunctions.Source.parsedSub
+      [WriteThroughCache.lengthTerm slot (.flexible WriteThroughCache.memQ), .numeral 1])
+
+private noncomputable def cacheTailIndex (slot : Nat) : WriteThroughCache.SourceTerm :=
+  WriteThroughCache.numeric 1 .add (by
+    simp [Sequences.parsedOperatorAt, Sequences.parsedLenId, Sequences.parsedNumericAt,
+      Sequences.naturalsId, Sequences.sequencesId, Sequences.revision, List.lookup])
+    [.witness (slot + 1), .numeral 1]
+
+private noncomputable def cacheTailTerm (slot : Nat) : WriteThroughCache.SourceTerm :=
   let source : Site := ⟨Sequences.sequencesId, [.unit 6, .body, .arm 0, .operand 1]⟩
-  let queue : CacheTerm := .flexible (cacheCoordinate 4)
+  let queue : WriteThroughCache.SourceTerm := .flexible WriteThroughCache.memQ
   .cases [(.eq true queue (.tuple rfl []),
     .function rfl source (.declared (source.child (.bound 0) |>.child (.binder 0))) (slot + 1)
-      (WriteThroughCache.interval (.numeral 1) (WriteThroughCache.numeric 2 .sub (by
-        simp [Sequences.parsedOperatorAt, Sequences.parsedLenId, Sequences.parsedNumericAt,
-          Sequences.naturalsId, Sequences.sequencesId, Sequences.revision, List.lookup])
-        [WriteThroughCache.lengthTerm slot queue, .numeral 1]))
-      (.index rfl queue (WriteThroughCache.numeric 1 .add (by
-        simp [Sequences.parsedOperatorAt, Sequences.parsedLenId, Sequences.parsedNumericAt,
-          Sequences.naturalsId, Sequences.sequencesId, Sequences.revision, List.lookup])
-        [.witness (slot + 1), .numeral 1])))] none
+      (cacheTailBound slot) (.index rfl queue (cacheTailIndex slot)))] none
 
 private theorem cache_tail_shapes : readTail = cacheTailTerm 0 ∧ writeTail = cacheTailTerm 1 :=
   ⟨rfl, rfl⟩
@@ -2592,37 +2606,42 @@ private theorem cache_tail_graph (graph : Unspecified.{0}) (head : V) (entries :
   exact Value.apply_function graph (Graph.lookup_eq_some.mp (Graph.lookup_tuple _ hNext))
 
 private theorem cache_tail_agrees (policy : Tagged.Policy) (invalid : Tagged.CollectionPolicy)
-    (seq : SequencePolicy) (external : ExternalInterpretation V signature)
+    (seq : SequencePolicy) (external : ExternalInterpretation V WriteThroughCache.interfaceSignature)
     (ρ : RigidEnv V) (s t : S) (slot : Nat) (head : V) (entries : List V)
     (queue : s (cacheCoordinate 4) = .tuple (head :: entries)) :
-    cacheEval (cacheInterpretation policy invalid seq external) ρ s t cacheWitnesses (cacheTailTerm slot) =
+    WriteThroughCache.eval policy invalid seq external ρ s t cacheWitnesses (cacheTailTerm slot) =
       .tuple entries := by
-  have length : cacheEval (cacheInterpretation policy invalid seq external) ρ s t cacheWitnesses
-      (WriteThroughCache.lengthTerm slot (.flexible (cacheCoordinate 4))) =
-      .integer (head :: entries).length := by
-    have agrees := WriteThroughCache.length_agrees policy invalid seq external ρ s t
-      cacheWitnesses slot (head :: entries) queue
-    rw [show s WriteThroughCache.memQ = .tuple (head :: entries) from queue, Value.len_tuple] at agrees
-    exact agrees
+  let eval := WriteThroughCache.eval policy invalid seq external ρ s t
+  have length := WriteThroughCache.length_agrees policy invalid seq external ρ s t
+    cacheWitnesses slot (head :: entries) queue
+  rw [show s WriteThroughCache.memQ = .tuple (head :: entries) from queue, Value.len_tuple] at length
   have nonempty : s (cacheCoordinate 4) ≠ .tuple [] := fun h =>
     List.cons_ne_nil head entries (Value.tuple_injective (queue.symm.trans h))
-  have numeric (unit : Nat) (op : Tagged.NumericPrimitive)
-      (found : Sequences.parsedOperatorAt (.declared ⟨Sequences.naturalsId, [.unit unit]⟩) =
-        some (.inl op)) (args : List V) :=
-    Sequences.parsedExternal_apply policy seq external found args
-  unfold cacheEval cacheInterpretation at length ⊢
-  simp only [cacheTailTerm, WriteThroughCache.interval, WriteThroughCache.numeric,
-    Term.eval, Term.evalCaseArms, Term.evalList, numeric, Sequences.numeric_apply,
-    Tagged.Policy.interval_apply, Tagged.Policy.sub_apply, Tagged.Policy.add_apply,
-    withWitness, ite_true, ite_false, Bool.false_eq_true, length, Booleans.ofProp_true,
-    nonempty, Booleans.evalCase_single_true]
-  change (policy.collectionOperations invalid).function
-    (Value.interval policy.numeric (.integer 1)
-      (Value.sub policy.numeric (.integer (head :: entries).length) (.integer 1)))
-    (fun key => (s (cacheCoordinate 4)).apply policy.numeric (Value.add policy.numeric key (.integer 1))) = _
-  have size : ((head :: entries).length : Int) - 1 = (entries.length : Int) := by simp
-  rw [Value.sub_integer, size, Value.interval_integer, queue]
-  simp only [Tagged.Policy.collectionOperations, Value.asSet_set]
+  have one (w : Nat → V) :
+      WriteThroughCache.eval policy invalid seq external ρ s t w (.numeral 1) = .integer 1 := rfl
+  have bound : eval cacheWitnesses (cacheTailBound slot) = .set (.intRange 1 entries.length) := by
+    unfold eval cacheTailBound WriteThroughCache.interval
+    rw [WriteThroughCache.eval_numeric]
+    simp only [List.map_cons, List.map_nil, Tagged.Policy.interval_apply, one]
+    rw [WriteThroughCache.eval_numeric]
+    simp only [List.map_cons, List.map_nil, Tagged.Policy.sub_apply, one]
+    have size : ((head :: entries).length : Int) - 1 = (entries.length : Int) := by simp
+    rw [length, Value.sub_integer, size, Value.interval_integer]
+  have index (key : V) : eval (withWitness cacheWitnesses (slot + 1) key) (cacheTailIndex slot) =
+      Value.add policy.numeric key (.integer 1) := by
+    unfold eval cacheTailIndex
+    rw [WriteThroughCache.eval_numeric]
+    simp only [List.map_cons, List.map_nil, Tagged.Policy.add_apply, one]
+    change Value.add policy.numeric (withWitness cacheWitnesses (slot + 1) key (slot + 1)) (.integer 1) = _
+    rw [withWitness, ite_eq_left rfl]
+  change policy.booleans.evalCase policy.choice
+    [(policy.booleans.ofProp (s (cacheCoordinate 4) ≠ .tuple []),
+      (policy.collectionOperations invalid).function (eval cacheWitnesses (cacheTailBound slot))
+        (fun key => (s (cacheCoordinate 4)).apply policy.numeric
+          (eval (withWitness cacheWitnesses (slot + 1) key) (cacheTailIndex slot))))] none = _
+  rw [show policy.booleans.ofProp (s (cacheCoordinate 4) ≠ .tuple []) = policy.booleans.trueValue by
+    rw [Booleans.ofProp, ite_eq_left nonempty], Booleans.evalCase_single_true, bound]
+  simp only [index, queue, Tagged.Policy.collectionOperations, Value.asSet_set]
   exact congrArg Value.function (cache_tail_graph policy.numeric head entries)
 
 private theorem cache_enqueue_shapes :
@@ -2728,17 +2747,21 @@ private theorem write_through_cache_safety (policy : Tagged.Policy) (invalid : T
     proc adr val capacity sendBoolean replyBoolean disjunction spec n
   change CachePredicates.HoldsTypeInvariant policy invalid seq ⟨ρ, σ n⟩ ∧
     CachePredicates.HoldsCoherence policy invalid seq ⟨ρ, σ n⟩
+  have absent : CachePredicates.absent policy values = cacheAbsent policy ρ := by
+    simp only [CachePredicates.absent, cacheAbsent, val, Value.mem_set]
   constructor
   · apply (CachePredicates.typeInvariant_denotation policy invalid seq ⟨ρ, σ n⟩ proc adr val).mpr
     obtain ⟨entries, queue, typed, _⟩ := inv.queue
-    refine ⟨inv.memory, inv.control, inv.buffer, inv.cache, entries, queue, ?_⟩
-    intro entry he
-    obtain ⟨p, request, hp, hr, eq⟩ := typed entry he
-    exact ⟨p, request, hp, SetData.mem_union.mpr hr, eq⟩
+    refine ⟨inv.memory, inv.control, ?_, ?_, entries, queue, ?_⟩
+    · rw [absent]
+      exact inv.buffer
+    · rw [CachePredicates.withAbsent, absent]
+      exact inv.cache
+    · intro entry he
+      obtain ⟨p, request, hp, hr, eq⟩ := typed entry he
+      exact ⟨p, request, hp, SetData.mem_union.mpr hr, eq⟩
   · apply (CachePredicates.coherence_denotation policy invalid seq ⟨ρ, σ n⟩ proc adr val).mpr
     intro p q a hp hq ha presentP presentQ
-    have absent : CachePredicates.absent policy values = cacheAbsent policy ρ := by
-      simp only [CachePredicates.absent, cacheAbsent, val, Value.mem_set]
     rw [absent] at presentP presentQ
     exact cache_invariant_coherence policy ρ inv hp hq ha (Ne.symm presentP) (Ne.symm presentQ)
 

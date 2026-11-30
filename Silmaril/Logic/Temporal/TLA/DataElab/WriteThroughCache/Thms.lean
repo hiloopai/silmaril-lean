@@ -15,6 +15,12 @@ variable (policy : Tagged.Policy.{u}) (invalid : Tagged.CollectionPolicy.{u})
 variable (seq : SequencePolicy.{u}) (external : ExternalInterpretation Value.{u} interfaceSignature)
 variable (ρ s t : BindingId → Value.{u}) (w : Nat → Value.{u})
 
+/-- A standard numeric call evaluates its arguments and uses the pinned primitive. -/
+theorem eval_numeric (unit : Nat) (op : Tagged.NumericPrimitive) (found) (args : List SourceTerm) :
+    eval policy invalid seq external ρ s t w (numeric unit op found args) =
+      (policy.primitive op).apply (args.map (eval policy invalid seq external ρ s t w)) :=
+  EnqueueProofs.eval_numeric policy invalid seq external ρ s t w unit op found args
+
 /-- The expanded Sequences Len agrees with tagged length on a tuple-valued memQ. -/
 theorem length_agrees (slot : Nat) (entries : List Value.{u}) (queue : s memQ = .tuple entries) :
     eval policy invalid seq external ρ s t w (lengthTerm slot (.flexible memQ)) = (s memQ).len seq :=
