@@ -15,6 +15,13 @@ on:
 permissions:
   contents: read
 
+env:
+  # These files run through the source gates and the dedicated SQLite replay.
+  # Lake does not consume them when selecting library targets.
+  SCOPE_WORKFLOW_EXCLUSIONS: >-
+    scope: SCOPE_EXCLUDE += ".github/workflows/ci-lean.yml"
+    ".github/workflows/sqlite-replay-ledger.yml" "tools/sqlite-replay-ledger/**"
+
 jobs:
   check:
     # Fork pull requests use free public runners without the pool: they get no OIDC token. Every
@@ -63,7 +70,8 @@ jobs:
         # A pull request checks what its diff can change (HEAD^1 is the base of the
         # merge commit).
         run: |
-          targets=$(make -s scope BASE=${{ github.event_name == 'pull_request' && 'HEAD^1' || '' }})
+          targets=$(make -s scope BASE=${{ github.event_name == 'pull_request' && 'HEAD^1' || '' }} \
+            --eval="$SCOPE_WORKFLOW_EXCLUSIONS")
           echo "CHECK_TARGETS=$targets" >> "$GITHUB_ENV"
           echo "Lake targets: ${targets:-none, so only the source gates run}"
       - name: Install independent Wasm execution oracle
@@ -119,10 +127,10 @@ jobs:
       - name: Choose the Lake targets
         id: targets
         # A pull request checks what its diff can change. HEAD^1 is the base
-        # of the merge commit. Lake does not read this workflow.
+        # of the merge commit.
         run: |
           targets=$(make -s scope BASE=${{ github.event_name == 'pull_request' && 'HEAD^1' || '' }} \
-            --eval='scope: SCOPE_EXCLUDE += ".github/workflows/ci-lean.yml"')
+            --eval="$SCOPE_WORKFLOW_EXCLUSIONS")
           full=$(make -s scope)
           echo "CHECK_TARGETS=$targets" >> "$GITHUB_ENV"
           full_suite=false
