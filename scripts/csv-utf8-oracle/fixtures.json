@@ -1,5 +1,5 @@
 {
-  "profile": "UTF-8 CSV and TSV with CRLF or exact LF record framing",
+  "profile": "UTF-8 CSV and TSV with CRLF or exact LF and selectable doubled quotes",
   "fixture_license": "MIT",
   "oracle": {
     "implementation": "CPython",
@@ -158,6 +158,47 @@
           ""
         ]
       ]
+    },
+    {
+      "name": "utf8_apostrophe_csv_crlf",
+      "source": "cpython-writer",
+      "separator": ",",
+      "record_ending": "crlf",
+      "quotechar": "'",
+      "wire_hex": "27636166c3a92ce69db1e4baac272c276974272773202266696e6522272c27610d620a630d0a64272c27272c276261636b5c736c617368270d0a",
+      "wire_sha256": "d0d629b70fdb16d2f635a7de5c436bcb3a287a905cbcd3b398790fb62dc49573",
+      "writer_sha256": "d0d629b70fdb16d2f635a7de5c436bcb3a287a905cbcd3b398790fb62dc49573",
+      "rows": [
+        [
+          "caf\u00e9,\u6771\u4eac",
+          "it's \"fine\"",
+          "a\rb\nc\r\nd",
+          "",
+          "back\\slash"
+        ]
+      ]
+    },
+    {
+      "name": "utf8_pipe_tsv_lf",
+      "source": "handwritten",
+      "separator": "\t",
+      "record_ending": "lf",
+      "quotechar": "|",
+      "wire_hex": "e69db1e4baac2278097c617c7c6209630d0a647c090a636166c3a90909",
+      "wire_sha256": "1271f1ee176861c5ad40f0ef464ef1208cfdb39234179318ba7da9162c69f3f2",
+      "writer_sha256": "d6bf11d04e7a6ee7d6fe5b7779a2af0f9170b5c06187df85daccc70689be2bf2",
+      "rows": [
+        [
+          "\u6771\u4eac\"x",
+          "a|b\tc\r\nd",
+          ""
+        ],
+        [
+          "caf\u00e9",
+          "",
+          ""
+        ]
+      ]
     }
   ],
   "malformed_utf8": [
@@ -234,6 +275,20 @@
         [
           "c",
           "d"
+        ]
+      ]
+    },
+    {
+      "name": "apostrophe_rejects_quote_in_bare_field",
+      "separator": ",",
+      "record_ending": "crlf",
+      "quotechar": "'",
+      "wire_hex": "6127622c630d0a",
+      "wire_sha256": "1dbdc52ebbeff06cf0c841a6d60945123a29fdd8a9a882bcedb308cb9f853bd5",
+      "rows": [
+        [
+          "a'b",
+          "c"
         ]
       ]
     }

@@ -99,3 +99,28 @@ private meta def lfTsv : Dialect := { Dialect.tsv with recordEnding := .lf }
 #guard decode (bytes "\"a\nb\"\r\n") = some [[bytes "a\nb"]]
 #guard decode (bytes "a\r\nb\r\n") = some [[bytes "a"], [bytes "b"]]
 #guard encode [[bytes "a"], [bytes "b"]] = some (bytes "\"a\"\r\n\"b\"\r\n")
+
+private meta def apostropheCsv : Dialect :=
+  { Dialect.csv with quotePolicy := ⟨0x27, by decide⟩ }
+
+#guard (Dialect.csv.withQuote 0x27).map (·.quotePolicy.byte) = some 0x27
+#guard ([0x00, 0x09, 0x0A, 0x0D, 0x1F, 0x2C, 0x7F, 0x80] : List UInt8).all
+  (fun quoteByte => (Dialect.csv.withQuote quoteByte).isNone)
+#guard ((Dialect.ofSeparator 0x27).bind (·.withQuote 0x27)).isNone
+
+-- Double the selected byte and preserve the ordinary double quote.
+#guard decode (bytes "a\"b,'c,d','it''s','a\rb\nc\r\nd',\r\n") apostropheCsv =
+  some [[bytes "a\"b", bytes "c,d", bytes "it's", bytes "a\rb\nc\r\nd", []]]
+#guard encode [[bytes "a\"b", bytes "c,d", bytes "it's", bytes "a\rb\nc\r\nd", []]] apostropheCsv =
+  some (bytes "'a\"b','c,d','it''s','a\rb\nc\r\nd',''\r\n")
+#guard decode (bytes "''''") apostropheCsv = some [[bytes "'"]]
+#guard decode (bytes "a'b,c") apostropheCsv = none
+#guard decode (bytes "'a' x") apostropheCsv = none
+#guard decode (bytes "'''") apostropheCsv = none
+#guard decode (bytes "'a\\'b'") apostropheCsv = none
+#guard decode (bytes "'a'\n") apostropheCsv = none
+#guard decode [0x27, 0xC3, 0x27] apostropheCsv = none
+
+#guard (lfTsv.withQuote 0x7C).bind (decode (bytes "|a||b\tc\r\nd|\t\n") ·) =
+  some [[bytes "a|b\tc\r\nd", []]]
+#guard (lfTsv.withQuote 0x7C).bind (decode (bytes "|a|\t\r\n") ·) = none

@@ -51,6 +51,7 @@ private theorem readQuoted_ascii (input : Bytes) (ascii : Ascii input) :
           have smaller : cs.length < n := by simp at len; omega
           have tail := ih cs.length smaller cs (ascii_tail (ascii_tail ascii)) rfl
           simp [start, tail]
+          rfl
       · have smaller : bs.length < n := by simp at len; omega
         have tail := ih bs.length smaller bs (ascii_tail ascii) rfl
         simp [start, quotedData_eq_ascii (ascii b List.mem_cons_self), tail]
@@ -75,7 +76,9 @@ private theorem readField_ascii (input : Bytes) (ascii : Ascii input) :
     by_cases start : b = quote
     · simp [start, readQuoted_ascii bs (ascii_tail ascii)]
     · obtain ⟨take, drop⟩ := takeDrop_ascii (b :: bs) ascii
-      simp only [ite_eq_right start, bareData_ascii]
+      have asciiQuote : b ≠ Alphabet.ascii.quoteByte := start
+      have utf8Quote : b ≠ Alphabet.utf8Bytes.quoteByte := start
+      simp only [ite_eq_right asciiQuote, ite_eq_right utf8Quote, bareData_ascii]
       congr
 
 private theorem cr_ne_comma : cr ≠ comma := by decide
@@ -180,10 +183,22 @@ theorem encode_eq_ascii (rows : Rows)
   rw [same]
   rfl
 
-private theorem separator_ne_quote (dialect : Dialect) : dialect.separator ≠ quote := by
-  have h := dialect.valid
-  simp only [Dialect.separatorOK, Bool.and_eq_true, bne_iff_ne] at h
-  exact h.1.1.1
+private theorem separator_ne_quote (dialect : Dialect) :
+    dialect.separator ≠ dialect.alphabet.quoteByte := by
+  rw [Dialect.alphabet_quoteByte]
+  have h := dialect.quotePolicy.valid
+  simp only [QuotePolicy.validByte, Bool.and_eq_true, bne_iff_ne] at h
+  exact Ne.symm h.1
+
+private theorem control_ne_quote (dialect : Dialect) {byte : UInt8} (low : byte < 0x20) :
+    byte ≠ dialect.alphabet.quoteByte := by
+  rw [Dialect.alphabet_quoteByte]
+  have h := dialect.quotePolicy.valid
+  simp only [QuotePolicy.validByte, Bool.and_eq_true] at h
+  intro same
+  rw [← same] at h
+  exact Nat.not_le_of_gt (UInt8.lt_iff_toNat_lt.mp low)
+    (UInt8.le_iff_toNat_le.mp (of_decide_eq_true h.2.1))
 
 private theorem cr_ne_separator (dialect : Dialect) : cr ≠ dialect.separator := by
   have h := dialect.valid
@@ -197,14 +212,16 @@ private theorem lf_ne_separator (dialect : Dialect) : lf ≠ dialect.separator :
 
 private theorem readPrintedField (dialect : Dialect) (field tail : Bytes)
     (ok : fieldOK field dialect = true)
-    (boundary : tail.head? ≠ some quote) :
-    ∃ p, readField (quoteField field ++ tail) dialect.alphabet = some p ∧ p.field = field ∧ p.rest = tail := by
+    (boundary : tail.head? ≠ some dialect.alphabet.quoteByte) :
+    ∃ p, readField (quoteField field dialect.alphabet.quoteByte ++ tail) dialect.alphabet = some p ∧
+      p.field = field ∧ p.rest = tail := by
   have alphabet : field.all (fieldDataFor dialect.alphabet) = true := by
     simp only [fieldOK, Bool.and_eq_true] at ok
     exact ok.1
   obtain ⟨p, hp, hf, ht⟩ := Silmaril.Proofs.Formats.Csv.readQuoted_complete dialect.alphabet field tail
     alphabet boundary
-  have shaped : quoteField field ++ tail = quote :: (escape field ++ quote :: tail) := by
+  have shaped : quoteField field dialect.alphabet.quoteByte ++ tail = dialect.alphabet.quoteByte ::
+      (escape field dialect.alphabet.quoteByte ++ dialect.alphabet.quoteByte :: tail) := by
     simp [quoteField, List.append_assoc]
   rw [shaped]
   refine ⟨⟨p.field, p.rest, by have := p.rest_le; simp at *; omega⟩, ?_, hf, ht⟩
@@ -213,7 +230,7 @@ private theorem readPrintedField (dialect : Dialect) (field tail : Bytes)
 private theorem readRecords_renderRow (dialect : Dialect) {row : Row} {tail : Bytes} {later : Rows}
     (ok : row ≠ [] ∧ ∀ field ∈ row, fieldOK field dialect = true)
     (next : scan tail dialect = some later) :
-    readRecords (renderRow row dialect.separator dialect.recordEnding ++ tail)
+    readRecords (renderRow row dialect.separator dialect.recordEnding dialect.alphabet.quoteByte ++ tail)
       dialect.alphabet dialect.recordEnding = some (row, later) := by
   induction row with
   | nil => exact (ok.1 rfl).elim
@@ -222,15 +239,17 @@ private theorem readRecords_renderRow (dialect : Dialect) {row : Row} {tail : By
     cases fields with
     | nil =>
       generalize mode : dialect.recordEnding = ending
-      have boundary : (ending.bytes ++ tail).head? ≠ some quote := by
-        cases ending <;> simp only [RecordEnding.bytes, List.cons_append, List.head?_cons] <;> decide
+      have boundary : (ending.bytes ++ tail).head? ≠ some dialect.alphabet.quoteByte := by
+        cases ending with
+        | crlf => simpa [RecordEnding.bytes] using control_ne_quote dialect (by decide : cr < 0x20)
+        | lf => simpa [RecordEnding.bytes] using control_ne_quote dialect (by decide : lf < 0x20)
       obtain ⟨⟨value, rest, _⟩, hp, hf, hr⟩ :=
         readPrintedField dialect field (ending.bytes ++ tail) good boundary
       change value = field at hf
       change rest = ending.bytes ++ tail at hr
       subst value rest
-      have shaped : renderRow [field] dialect.separator ending ++ tail =
-          quoteField field ++ (ending.bytes ++ tail) := by
+      have shaped : renderRow [field] dialect.separator ending dialect.alphabet.quoteByte ++ tail =
+          quoteField field dialect.alphabet.quoteByte ++ (ending.bytes ++ tail) := by
         simp [renderRow, List.append_assoc]
       rw [shaped, readRecords.eq_def, hp, Dialect.alphabet_separator]
       cases tail with
@@ -253,22 +272,23 @@ private theorem readRecords_renderRow (dialect : Dialect) {row : Row} {tail : By
     | cons f fs =>
       have all : f :: fs ≠ [] ∧ ∀ cell ∈ f :: fs, fieldOK cell dialect = true :=
         ⟨by simp, fun cell mem => ok.2 cell (List.mem_cons_of_mem _ mem)⟩
-      let suffix := renderRow (f :: fs) dialect.separator dialect.recordEnding ++ tail
-      have boundary : (dialect.separator :: suffix).head? ≠ some quote := by
+      let suffix := renderRow (f :: fs) dialect.separator dialect.recordEnding dialect.alphabet.quoteByte ++ tail
+      have boundary : (dialect.separator :: suffix).head? ≠ some dialect.alphabet.quoteByte := by
         simpa using separator_ne_quote dialect
       obtain ⟨⟨value, rest, _⟩, hp, hf, hr⟩ :=
         readPrintedField dialect field (dialect.separator :: suffix) good boundary
       change value = field at hf
       change rest = dialect.separator :: suffix at hr
       subst value rest
-      have shaped : renderRow (field :: f :: fs) dialect.separator dialect.recordEnding ++ tail =
-          quoteField field ++ dialect.separator :: suffix := by
+      have shaped :
+          renderRow (field :: f :: fs) dialect.separator dialect.recordEnding dialect.alphabet.quoteByte ++ tail =
+          quoteField field dialect.alphabet.quoteByte ++ dialect.separator :: suffix := by
         simp [suffix, renderRow, List.append_assoc]
       rw [shaped, readRecords.eq_def, hp, Dialect.alphabet_separator]
       simp [suffix, ih all]
 
 private theorem scan_render (dialect : Dialect) (rows : Rows) (ok : rowsOK rows dialect = true) :
-    scan (render rows dialect.separator dialect.recordEnding) dialect = some rows := by
+    scan (render rows dialect.separator dialect.recordEnding dialect.alphabet.quoteByte) dialect = some rows := by
   induction rows with
   | nil => simp only [render, List.flatMap_nil, scan]
   | cons row rows ih =>
@@ -276,14 +296,15 @@ private theorem scan_render (dialect : Dialect) (rows : Rows) (ok : rowsOK rows 
     have hrow := all row List.mem_cons_self
     have hrows := (rowsOK_iff _ dialect).mpr fun item mem => all item (List.mem_cons_of_mem _ mem)
     have scanned := readRecords_renderRow dialect hrow (ih hrows)
-    have nonempty : renderRow row dialect.separator dialect.recordEnding ++
-        render rows dialect.separator dialect.recordEnding ≠ [] := by
-      simp [Silmaril.Proofs.Formats.Csv.renderRow_ne_nil hrow.1 dialect.separator dialect.recordEnding]
+    have nonempty : renderRow row dialect.separator dialect.recordEnding dialect.alphabet.quoteByte ++
+        render rows dialect.separator dialect.recordEnding dialect.alphabet.quoteByte ≠ [] := by
+      simp [Silmaril.Proofs.Formats.Csv.renderRow_ne_nil hrow.1 dialect.separator dialect.recordEnding
+        dialect.alphabet.quoteByte]
     rw [render, List.flatMap_cons]
-    change scan (renderRow row dialect.separator dialect.recordEnding ++
-      render rows dialect.separator dialect.recordEnding) dialect = _
-    cases form : renderRow row dialect.separator dialect.recordEnding ++
-        render rows dialect.separator dialect.recordEnding with
+    change scan (renderRow row dialect.separator dialect.recordEnding dialect.alphabet.quoteByte ++
+      render rows dialect.separator dialect.recordEnding dialect.alphabet.quoteByte) dialect = _
+    cases form : renderRow row dialect.separator dialect.recordEnding dialect.alphabet.quoteByte ++
+        render rows dialect.separator dialect.recordEnding dialect.alphabet.quoteByte with
     | nil => exact (nonempty form).elim
     | cons b bs => simp [scan, form ▸ scanned]
 
@@ -292,7 +313,8 @@ theorem decode_encode {dialect : Dialect} {rows : Rows} {wire : Bytes}
   unfold encode at h
   split at h
   next ok =>
-    have eq : render rows dialect.separator dialect.recordEnding = wire := Option.some.inj h
+    have eq : render rows dialect.separator dialect.recordEnding dialect.alphabet.quoteByte = wire :=
+      Option.some.inj h
     subst wire
     simp [decode, scan_render dialect rows ok, ok]
   next => cases h

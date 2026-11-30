@@ -112,6 +112,23 @@ private def lfWire : Bytes := bytes <|
   .error .malformedWire
 #guard (decode schema codecs (bytes "i32\t名前\nN\tN") lfTsv).map observe = .error .headerMismatch
 
+private def apostropheTsv : Silmaril.Formats.Csv.Utf8.Dialect :=
+  { lfTsv with quotePolicy := ⟨0x27, by decide⟩ }
+
+private def apostropheData : Table schema Value :=
+  [row (some "a'b\t\"é\r\n") none, row (some "") (some 0), row none (some (-1))]
+
+private def apostropheWire : Bytes :=
+  bytes "'名前'\t'i32'\n'Ta''b\t\"é\r\n'\t'N'\n'T'\t'T0'\n'N'\t'T-1'\n"
+
+#guard encode schema codecs apostropheData apostropheTsv = .ok apostropheWire
+#guard (decode schema codecs apostropheWire apostropheTsv).map observe = .ok (observe apostropheData)
+#guard (decode schema codecs apostropheWire lfTsv).map observe = .error .malformedWire
+#guard (decode schema codecs (bytes "名前\ti32\nTbad'quote\tN") apostropheTsv).map observe =
+  .error .malformedWire
+#guard (decode schema codecs (bytes "名前\ti32\n'N'\t'T01'") apostropheTsv).map observe =
+  .error (.parseCell 1)
+
 example {table : Table schema Value} {output : Bytes} (h : encode schema codecs table = .ok output) :
     decode schema codecs output = .ok table :=
   Silmaril.Formats.Csv.Typed.Utf8.decode_encode

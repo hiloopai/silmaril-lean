@@ -103,8 +103,9 @@ private theorem Boundary.take_bare {tail : Bytes} (h : Boundary tail) :
 
 theorem readQuoted_complete (alphabet : Alphabet) (field tail : Bytes)
     (ok : field.all (fieldDataFor alphabet) = true)
-    (boundary : tail.head? ≠ some quote) :
-    ∃ p, readQuoted (escape field ++ quote :: tail) alphabet = some p ∧ p.field = field ∧ p.rest = tail := by
+    (boundary : tail.head? ≠ some alphabet.quoteByte) :
+    ∃ p, readQuoted (escape field alphabet.quoteByte ++ alphabet.quoteByte :: tail) alphabet = some p ∧
+      p.field = field ∧ p.rest = tail := by
   induction field with
   | nil =>
     cases tail with
@@ -112,22 +113,26 @@ theorem readQuoted_complete (alphabet : Alphabet) (field tail : Bytes)
       refine ⟨⟨[], [], by simp [escape]⟩, ?_, rfl, rfl⟩
       simp [escape, readQuoted]
     | cons b bs =>
-      have hb : b ≠ quote := by simpa using boundary
+      have hb : b ≠ alphabet.quoteByte := by simpa using boundary
       refine ⟨⟨[], b :: bs, by simp [escape]⟩, ?_, rfl, rfl⟩
       simp [escape, readQuoted, hb]
   | cons b bs ih =>
-    have parts : fieldDataFor alphabet b = true ∧ bs.all (fieldDataFor alphabet) = true := by simpa only [List.all_cons, Bool.and_eq_true] using ok
+    have parts : fieldDataFor alphabet b = true ∧ bs.all (fieldDataFor alphabet) = true := by
+      simpa only [List.all_cons, Bool.and_eq_true] using ok
     obtain ⟨p, hp, hpfield, hprest⟩ := ih parts.2
-    by_cases hb : b = quote
+    by_cases hb : b = alphabet.quoteByte
     · subst b
-      change ∃ q, readQuoted (quote :: quote :: (escape bs ++ quote :: tail)) alphabet = some q ∧
-        q.field = quote :: bs ∧ q.rest = tail
-      refine ⟨⟨quote :: p.field, p.rest, by have := p.rest_le; simp at *; omega⟩, ?_, ?_, hprest⟩
+      rw [escape, ite_eq_left rfl]
+      change ∃ q, readQuoted (alphabet.quoteByte :: alphabet.quoteByte ::
+          (escape bs alphabet.quoteByte ++ alphabet.quoteByte :: tail)) alphabet = some q ∧
+        q.field = alphabet.quoteByte :: bs ∧ q.rest = tail
+      refine ⟨⟨alphabet.quoteByte :: p.field, p.rest, by have := p.rest_le; simp at *; omega⟩, ?_, ?_, hprest⟩
       · rw [readQuoted.eq_def]
         simp [hp]
-      · exact congrArg (quote :: ·) hpfield
+      · exact congrArg (alphabet.quoteByte :: ·) hpfield
     · have hdata : quotedDataFor alphabet b = true := by simpa [fieldDataFor, hb] using parts.1
-      have shaped : escape (b :: bs) ++ quote :: tail = b :: (escape bs ++ quote :: tail) := by
+      have shaped : escape (b :: bs) alphabet.quoteByte ++ alphabet.quoteByte :: tail =
+          b :: (escape bs alphabet.quoteByte ++ alphabet.quoteByte :: tail) := by
         rw [escape, ite_eq_right hb]; rfl
       rw [shaped]
       refine ⟨⟨b :: p.field, p.rest, by have := p.rest_le; simp at *; omega⟩, ?_, ?_, hprest⟩
@@ -157,17 +162,19 @@ private theorem readField_complete {wire field : Bytes} (h : FieldWire wire fiel
     cases input with
     | nil => exact ⟨⟨[], [], Nat.le_refl _⟩, rfl, take, drop⟩
     | cons b bs =>
-      have hb : b ≠ quote := by simpa using head
+      have hb : b ≠ Alphabet.ascii.quoteByte := by simpa using head
       refine ⟨⟨(b :: bs).takeWhile textData, (b :: bs).dropWhile textData,
         (List.dropWhile_sublist textData).length_le⟩, ?_, take, drop⟩
       simp only [readField.eq_def, ite_eq_right hb, bareData_ascii]
   | quoted ok =>
     obtain ⟨p, hp, hpfield, hprest⟩ := readQuoted_complete .ascii field tail ok boundary.not_quote
+    change readQuoted (escape field ++ quote :: tail) = some p at hp
     have shaped : quoteField field ++ tail = quote :: (escape field ++ quote :: tail) := by
       simp [quoteField, List.append_assoc]
     rw [shaped]
     refine ⟨⟨p.field, p.rest, by have := p.rest_le; simp at *; omega⟩, ?_, hpfield, hprest⟩
     simp [readField, hp]
+    exact ⟨p, rfl, rfl, rfl⟩
 
 private theorem cr_ne_comma : cr ≠ comma := by decide
 
@@ -361,7 +368,8 @@ private theorem renderRow_records {row : Row} {tail : Bytes} {rows : Rows}
       simpa [renderRow] using Records.moreFields (.quoted fieldOk) (ih restOk)
 
 theorem renderRow_ne_nil {row : Row} (h : row ≠ []) (separator : UInt8 := comma)
-    (ending : RecordEnding := .crlf) : renderRow row separator ending ≠ [] := by
+    (ending : RecordEnding := .crlf) (quoteByte : UInt8 := quote) :
+    renderRow row separator ending quoteByte ≠ [] := by
   cases row with
   | nil => exact (h rfl).elim
   | cons field fields => cases fields <;> simp [renderRow, quoteField]

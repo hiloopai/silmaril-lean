@@ -40,7 +40,7 @@ theorem encode_of_decode {dialect : Dialect} {wire : Bytes} {rows : Rows}
     (h : decode wire dialect = some rows) :
     ∃ output, encode rows dialect = some output ∧ decode output dialect = some rows := by
   have emitted : encode rows dialect =
-      some (Internal.render rows dialect.separator dialect.recordEnding) := by
+      some (Internal.render rows dialect.separator dialect.recordEnding dialect.alphabet.quoteByte) := by
     simp [encode, decode_rowsOK h]
   exact ⟨_, emitted, decode_encode emitted⟩
 

@@ -66,6 +66,18 @@ private def checkLfRows (cap : Nat) (text : String) :=
 #guard (decode 2 zero codecs (bytes "\"\"\n\"\"\n\n") lfTsv).map List.length == .ok 2
 #guard (decode 1 zero codecs (bytes "\"\"\n\"\"\n\n") lfTsv).map List.length == .error .rowLimit
 
+private def apostropheTsv : Csv.Utf8.Dialect :=
+  { lfTsv with quotePolicy := ⟨0x27, by decide⟩ }
+
+private def checkQuotedRows (cap : Nat) (text : String) :=
+  (decode cap schema codecs (bytes text) apostropheTsv).map observed
+
+#guard checkQuotedRows 2 "'名前'\t'i32'\n'Ta''b\r\nc'\t'N'\n'T'\t'T-1'" ==
+  .ok [(some "a'b\r\nc", none), (some "", some (-1))]
+#guard checkQuotedRows 1 "'名前'\t'i32'\n'N'\t'N'\n'unterminated" == .error .rowLimit
+#guard checkQuotedRows 2 "'名前'\t'i32'\n'N'\t'N'\n'unterminated" == .error (.csv .malformedWire)
+#guard checkQuotedRows 2 "'名前'\t'i32'\n'N'\t'T+1'\n'unterminated" == .error (.csv (.parseCell 1))
+
 private def require (label : String) (condition : Bool) : IO Unit :=
   unless condition do throw (IO.userError label)
 

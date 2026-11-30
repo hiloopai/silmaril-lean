@@ -29,14 +29,17 @@ meta import Silmaril.Formats.Csv.Utf8.Defs
 open Silmaril.Formats.Csv (Rows RecordEnding)
 open Silmaril.Formats.Csv.Utf8 (Dialect decode encode)
 
-private meta def fixtureDialect (separator : UInt8) (ending : RecordEnding) : IO Dialect :=
-  match Dialect.ofSeparator separator with
-  | none => throw (IO.userError "invalid fixture separator")
-  | some dialect => pure { dialect with recordEnding := ending }
+private meta def fixtureDialect (separator : UInt8) (ending : RecordEnding)
+    (quoteByte : UInt8) : IO Dialect := do
+  let some dialect := Dialect.ofSeparator separator
+    | throw (IO.userError "invalid fixture separator")
+  let some dialect := dialect.withQuote quoteByte
+    | throw (IO.userError "invalid fixture quote")
+  pure { dialect with recordEnding := ending }
 
 private meta def check (source target : System.FilePath) (expected : Rows)
-    (separator : UInt8) (ending : RecordEnding) : IO Unit := do
-  let dialect ← fixtureDialect separator ending
+    (separator : UInt8) (ending : RecordEnding) (quoteByte : UInt8) : IO Unit := do
+  let dialect ← fixtureDialect separator ending quoteByte
   let input ← IO.FS.readBinFile source
   unless decode input.data.toList dialect == some expected do
     throw (IO.userError s!"UTF-8 CSV decode mismatch for {source}")
@@ -44,8 +47,9 @@ private meta def check (source target : System.FilePath) (expected : Rows)
     | throw (IO.userError s!"UTF-8 CSV encode rejected {source}")
   IO.FS.writeBinFile target ⟨output.toArray⟩
 
-private meta def reject (source : System.FilePath) (separator : UInt8) (ending : RecordEnding) : IO Unit := do
-  let dialect ← fixtureDialect separator ending
+private meta def reject (source : System.FilePath) (separator : UInt8) (ending : RecordEnding)
+    (quoteByte : UInt8) : IO Unit := do
+  let dialect ← fixtureDialect separator ending quoteByte
   let input ← IO.FS.readBinFile source
   unless decode input.data.toList dialect == none do
     throw (IO.userError s!"UTF-8 CSV accepted rejected fixture {source}")
@@ -57,11 +61,14 @@ def oracle_options(fixture):
         **DIALECT,
         "delimiter": fixture.get("separator", ","),
         "lineterminator": RECORD_ENDINGS[fixture.get("record_ending", "crlf")],
+        "quotechar": fixture.get("quotechar", DIALECT["quotechar"]),
     }
 
 
 def lean_dialect(fixture):
-    return f'{ord(fixture.get("separator", ","))} .{fixture.get("record_ending", "crlf")}'
+    options = oracle_options(fixture)
+    ending = fixture.get("record_ending", "crlf")
+    return f'{ord(options["delimiter"])} .{ending} {ord(options["quotechar"])}'
 
 
 def oracle_read(wire, fixture):

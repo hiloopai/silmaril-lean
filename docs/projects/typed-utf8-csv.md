@@ -64,7 +64,8 @@ python3 -I scripts/typed-utf8-csv-oracle/check.py
 [`Typed.Utf8.Bounded.decode`](../../Silmaril/Formats/Csv/Typed/Utf8/Bounded/Defs.lean)
 uses the same UTF-8 field parser, exact ordered header, cell codecs,
 nullable tags, zero-column marker, and dialect as the complete typed
-decoder. Pass an LF dialect as the final argument to opt in. It
+decoder. Pass the dialect as the final argument to select LF or an
+alternate quote byte. It
 parses the header once and checks the remaining data-row budget before
 reading each nonempty body suffix. Each accepted marker at width zero
 costs one row. A header-only wire can complete with budget zero.
