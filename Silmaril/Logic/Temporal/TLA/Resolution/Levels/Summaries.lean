@@ -100,6 +100,8 @@ structure OperatorSummary where
   parameters : List BindingId
   result : LevelTerm
   requirements : List Requirement
+  /-- The checker established that the body uses pointwise operations only. -/
+  pointwise : Bool := false
   deriving DecidableEq, Repr
 
 /-- Substitute positional actual levels. Captured formals remain symbolic, and
