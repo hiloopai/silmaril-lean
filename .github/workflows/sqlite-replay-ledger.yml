@@ -7,6 +7,7 @@ on:
       - '.github/workflows/sqlite-replay-ledger.yml'
       - 'tools/sqlite-*/**'
       - 'tools/compiler-explorer/Replay.lean'
+      - 'scripts/sqlite-pure-batch-a/**'
       - 'corpus/**/sqlite/**'
       - 'Silmaril/**/*Sqlite*/**'
       - 'Silmaril/**/LeafBundle/**'
@@ -68,4 +69,5 @@ jobs:
             ${{ runner.temp }}/sqlite-ledger/replay/julian-day/receipt.json
             ${{ runner.temp }}/sqlite-ledger/replay/*.axioms.txt
             ${{ runner.temp }}/sqlite-ledger/replay/batches/*.axioms.txt
+            ${{ runner.temp }}/sqlite-ledger/replay/batches/batch-b/*.lean
           retention-days: 14

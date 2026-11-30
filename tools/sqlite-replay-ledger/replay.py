@@ -431,6 +431,85 @@ def pair(ledger, symbol, profiles, module, theorem):
                     meaningful_stream_difference=len(set(streams)) > 1)
 
 
+def batch_row(ledger, scratch, profile, symbol, extent, hex_bytes):
+    found = ledger.images[profile].symbols([symbol])[symbol]
+    data = bytes(found["bytes"])
+    require(found["extent"] == extent and not found["hasRelocation"] and data.hex() == hex_bytes,
+            f"{profile}/{symbol}: batch receipt changed")
+    return {"profile": profile, "symbol": symbol, "extent": extent, "abi": "sysv64",
+            "body_sha256": digest(data), "body_hex": hex_bytes, "normalized": normalize(data, scratch, {})}
+
+
+def batch_totals(ledger, batch, rows, streams_per_pair):
+    by_symbol = defaultdict(list)
+    for row in rows:
+        profile, symbol = row["profile"], row["symbol"]
+        key = profile, symbol, row["extent"]["symbolIndex"]
+        require(ledger.rows[key]["status"] == "unsupported", f"{profile}/{symbol}: unexpected baseline coverage")
+        by_symbol[symbol].append(row)
+    require(set(by_symbol) == set(batch["domains"]), "unexpected batch symbol set")
+    for symbol, pair_rows in by_symbol.items():
+        require(len(pair_rows) == 2 and {r["profile"] for r in pair_rows} == {"diagnostic-gcc", "diagnostic-clang"}
+                and len({r["body_sha256"] for r in pair_rows}) == streams_per_pair
+                and len({tuple(r["normalized"]) for r in pair_rows}) == streams_per_pair,
+                f"{symbol}: unexpected compiler pair")
+    batch.update(rows=rows, distinct_names=len(by_symbol), new_exact_symbol_entries=len(rows),
+                 byte_distinct_bodies=len({r["body_sha256"] for r in rows}),
+                 meaningful_stream_differences=len(by_symbol) if streams_per_pair == 2 else 0)
+
+
+def replay_batch_a(ledger, work, out, batch):
+    driver = ROOT / "scripts/sqlite-pure-batch-a"
+    python(driver / "check.py", "--matrix-dir", work)
+    receipts = read(driver / "receipts.json")
+    require(receipts["schema"] == "sqlite-pure-batch-a/v1", "unexpected Batch A receipt schema")
+    scratch = out / "batch-a.bin"
+    rows = []
+    for receipt in receipts["rows"]:
+        profile, symbol = receipt["profile"], receipt["symbol"]
+        extent = {
+            "sha256": receipts["profiles"][profile]["elf_sha256"],
+            "symbolTable": receipt["symbol_table"], "symbolIndex": receipt["symbol_index"],
+            "sectionIndex": receipt["section_index"], "address": receipt["entry_va"],
+            "fileOffset": receipt["file_offset"], "size": receipt["size"],
+        }
+        row = batch_row(ledger, scratch, profile, symbol, extent, receipt["body_hex"])
+        require(row["body_sha256"] == receipt["body_sha256"] and row["abi"] == receipt["abi"],
+                f"{profile}/{symbol}: Batch A receipt changed")
+        row.update(status="accepted", theorem=receipt["lean_theorem"], domain=batch["domains"][symbol])
+        rows.append(row)
+    scratch.unlink()
+    batch_totals(ledger, batch, rows, streams_per_pair=1)
+
+
+def replay_batch_b(ledger, work, out, batch):
+    driver = TOOLS / "sqlite-pure-batch-b"
+    python(driver / "replay.py", work, out / "batch-b")
+    receipts = read(driver / "records.json")
+    require((receipts["schema"], receipts["audit"], receipts["abi"]) == (1, BASELINE, "SysV AMD64"),
+            "unexpected Batch B receipt profile")
+    scratch = out / "batch-b.bin"
+    rows, aliases = [], []
+    for profile, report in receipts["profiles"].items():
+        for symbol, receipt in report["rows"].items():
+            row = batch_row(ledger, scratch, profile, symbol, receipt["extent"], receipt["bodyHex"])
+            require(row["normalized"] == [op.replace(" -> instruction ", " instruction ") for op in receipt["stream"]],
+                    f"{profile}/{symbol}: Batch B stream changed")
+            row.update(status="accepted", theorem=f"{batch['namespace']}.{receipt['theorem']}",
+                       spec=receipt["spec"], max_retirements=receipt["maxRetirements"],
+                       domain=batch["domains"][symbol])
+            rows.append(row)
+        receipt = report["jsonHexToIntAlias"]
+        row = batch_row(ledger, scratch, profile, "jsonHexToInt", receipt["extent"], receipt["bodyHex"])
+        require(receipt["coverage"] == 0 and row["body_hex"] == report["rows"]["sqlite3HexToInt"]["bodyHex"],
+                f"{profile}: Batch B hex alias changed")
+        row.update(coverage=0, relationship=receipt["relationship"])
+        aliases.append(row)
+    scratch.unlink()
+    batch_totals(ledger, batch, rows, streams_per_pair=2)
+    batch["aliases"] = aliases
+
+
 def replay_batches(ledger, out, work):
     out.mkdir()
     specs = read(HERE / "batches.json")
@@ -440,6 +519,8 @@ def replay_batches(ledger, out, work):
                    canonical["module"], canonical["theorem"])
     require(timeout["meaningful_stream_difference"], "canonical timeout streams did not differ")
     canonical.update(reuse=timeout, new_exact_symbol_entries=0)
+    replay_batch_a(ledger, work, out, specs["batch_a"])
+    replay_batch_b(ledger, work, out, specs["batch_b"])
 
     related = specs["related"]
     imports = list(dict.fromkeys(item["module"] for item in related))
@@ -452,20 +533,6 @@ def replay_batches(ledger, out, work):
     source = "module\n\n" + "".join(f"import {module}\n" for module in imports)
     source += "\n" + "".join(f"#print axioms {item['theorem']}\n" for item in related)
     audit_module(out, "RelatedProofs", source)
-    for item in specs["pending_pairs"]:
-        symbol = item["symbol"]
-        rows = []
-        for profile, image in ledger.images.items():
-            if profile.startswith(("matrix-", "diagnostic-")) or profile == "corpus":
-                found = image.symbols([symbol]).get(symbol)
-                row = {"profile": profile, "status": "unsupported" if found else "missing"}
-                if found:
-                    body = bytes(found["bytes"])
-                    row.update(extent=found["extent"], body_sha256=digest(body), body_hex=body.hex(),
-                               normalized=normalize(body, out / "candidate.bin", {}))
-                rows.append(row)
-        item["rows"] = rows
-    (out / "candidate.bin").unlink()
     return specs
 
 

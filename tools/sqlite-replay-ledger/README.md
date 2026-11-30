@@ -76,10 +76,24 @@ differences in scratch state.
 The #5718 source-to-IR rung, #5824 symbolic path proof and #5815 abstract
 call-evidence proof have dedicated theorem references. #6335 contributes
 generated C contracts, including `sqlite3AbsInt32`. #6337 contributes
-abstract WAL recovery and native-data fixtures. Neither adds an exact
-receipt for the diagnostic HexToInt, AbsInt32 or walFramePage pairs.
-The ledger reports their observed/missing profile rows and machine bytes
-with unsupported proof status while the paired batches are pending.
+abstract WAL recovery and native-data fixtures.
+
+The merged diagnostic batches are explicit additions. The #5510 baseline
+rows retain their original checker outcome.
+
+| Addition | Names | Exact linked entries | Byte-distinct bodies | Pairs with different meaningful streams |
+| --- | ---: | ---: | ---: | ---: |
+| Batch A | 4 | 8 | 4 | 0 |
+| Batch B | 3 | 6 | 6 | 3 |
+
+Batch A uses byte-identical compiler variants for `walNextHash`, `walHash`,
+`pwr10to2` and `pwr2to10`. Its source domain retains the positive page
+assertion and the signed overflow bounds. Batch B covers signed saturating
+`sqlite3AbsInt32`, guarded ASCII `sqlite3HexToInt` and unsigned
+`walFramePage`. Its shared specifications retain each body's retirement
+bound and modeled frame. The `jsonHexToInt` alias shares the GCC extent
+and has the same bytes at a separate Clang extent, with zero coverage
+from either occurrence. [Batch A][batch-a] · [Batch B][batch-b]
 
 ## Replay
 
@@ -135,3 +149,5 @@ audit revision.
 [matrix-varint]: ../../docs/projects/sqlite-varint-matrix-reuse.md
 [native]: ../../corpus/sqlite/equivalence/native-compilers/manifest.json
 [ci]: ../../.github/workflows/sqlite-replay-ledger.yml
+[batch-a]: ../sqlite-pure-batch-a/README.md
+[batch-b]: ../sqlite-pure-batch-b/README.md

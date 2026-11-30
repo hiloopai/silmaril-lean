@@ -66,9 +66,38 @@
       "scope": "WAL-byte recovery model. Native WAL corpus tests exercise fixture data; no machine-code proof for walFramePage."
     }
   ],
-  "pending_pairs": [
-    {"symbol": "sqlite3HexToInt", "kind": "unproved-body", "status": "unsupported"},
-    {"symbol": "sqlite3AbsInt32", "kind": "source-only", "status": "unsupported"},
-    {"symbol": "walFramePage", "kind": "unproved-body", "status": "unsupported"}
-  ]
+  "batch_a": {
+    "pr": 6346,
+    "merge": "f2eb7900a00307fb21fbedb726262d41d0b65cfa",
+    "kind": "final-elf",
+    "frame_kind": "returnSlot",
+    "module": "Silmaril.X86.PureLeaf.SqliteBatchA.Receipts",
+    "frame": "Three Open9 steps to first near return, one backed SysV return-slot read, EAX zero-extends into RAX, RSP advances by eight, memory and FS base and other general-purpose registers are unchanged.",
+    "source_interface": "Low RDI interpreted as signed two’s complement int or u32. Arithmetic right shift of signed inputs. Hash constants 383 and 8192.",
+    "kernel_scope": "Per-symbol diagnostic first-return theorems over the complete linked bytes, conditional on Admissible and the defined C input domain.",
+    "provenance": "The strict batch adapter independently checks each full ELF digest, executable symbol coordinates, relocation exclusion, exact bytes and regenerated Lean receipts.",
+    "domains": {
+      "walNextHash": "Signed iPriorHash < INT_MAX. Result is (iPriorHash + 1) mod 8192.",
+      "walHash": "Positive u32 iPage. Result is (iPage × 383) mod 8192.",
+      "pwr10to2": "Signed p with p × 108853 fitting int32. Result is floor(p × 108853 / 32768).",
+      "pwr2to10": "Signed p with p × 78913 fitting int32. Result is floor(p × 78913 / 262144)."
+    }
+  },
+  "batch_b": {
+    "pr": 6366,
+    "merge": "61ca05980125da5dd1c67933e5a44c7e1d32042d",
+    "kind": "final-elf",
+    "frame_kind": "returnSlot",
+    "module": "Silmaril.Elf.Corpus.SqliteDiagnosticB.Thms",
+    "namespace": "Silmaril.Elf.Corpus.SqliteDiagnosticB",
+    "frame": "Open9 first near return within the binary-specific retirement bound, one backed return-slot read and otherwise no data access. Memory and FS base are unchanged. Callee state is preserved outside RAX, RCX, RDX and the required RSP increment.",
+    "source_interface": "Input is the low word of RDI. ASCII hex is guarded, abs saturates on INT_MIN, and frame-page arithmetic uses the C u32 and size_t widths fixed by the build.",
+    "kernel_scope": "Six first-return theorems over the full executable symbol bytes conditional on EntryMapped, CallReady and the per-function guard. Each pair uses a single result specification and allows binary-specific scratch and flag effects.",
+    "provenance": "The batch driver checks exact ELF and fixture metadata, mapped static symbol extent, relocation exclusion and bytes with GNU and LLVM boundary checks. Lean checks the regenerated slices and the bounded machine proofs.",
+    "domains": {
+      "sqlite3AbsInt32": "All signed i32 inputs. Saturating absolute value including INT_MIN.",
+      "sqlite3HexToInt": "ASCII 0 through 9, A through F or a through f in low RDI. AL is the digit value.",
+      "walFramePage": "All u32 frame inputs. The 32-bit addition of 4096 wraps before the 64-bit size_t subtraction and division, and the observed result is low EAX."
+    }
+  }
 }
