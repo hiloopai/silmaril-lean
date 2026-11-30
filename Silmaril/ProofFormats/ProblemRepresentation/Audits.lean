@@ -1,6 +1,7 @@
 module
 
 import Silmaril.ProofFormats.ProblemRepresentation.Examples
+import Silmaril.ProofFormats.ProblemRepresentation.Dasl.Sat.Examples
 import Lean
 
 open Lean Elab Command in

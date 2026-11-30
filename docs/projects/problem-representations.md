@@ -45,7 +45,7 @@ repository supplies a grammar. [DASL specifications](https://dasl.ing/)
 
 | Family | Standard representation and semantics | Checked scope in this slice |
 | --- | --- | --- |
-| SAT | DIMACS CNF uses `p cnf n m`, signed one-based variable indices and zero clause terminators. Clauses are disjunctions and the file is their conjunction. | The [headered reader](../../Silmaril/ProofFormats/ProblemRepresentation/Concrete/Defs.lean) checks the clause count, variable upper bound and terminal clause boundary, then uses the existing typed `SAT.CNF` and total Boolean assignments. Its profile admits blank lines and preamble comment lines, LF or CRLF, space/tab/CR field separators and canonical signed decimal body tokens. It distinguishes an empty formula from a formula with an empty clause. The stream writer round trip is proved for zero-free clauses. There is no DIMACS DASL application layout or headered text writer here. |
+| SAT | DIMACS CNF uses `p cnf n m`, signed one-based variable indices and zero clause terminators. Clauses are disjunctions and the file is their conjunction. | The [headered reader](../../Silmaril/ProofFormats/ProblemRepresentation/Concrete/Defs.lean) checks the clause count, variable upper bound and terminal clause boundary, then uses the existing typed `SAT.CNF` and total Boolean assignments. Its profile admits blank lines and preamble comment lines, LF or CRLF, space/tab/CR field separators and canonical signed decimal body tokens. It distinguishes an empty formula from a formula with an empty clause. The stream writer round trip is proved for zero-free clauses. The proposed Silmaril SAT profile below shares the same ordered core. |
 | SMT | SMT-LIB scripts declare sorted symbols, assert Boolean formulas in a selected logic, and issue satisfiability queries. | Reuses the [single-query Bool/Real decoder](../../Silmaril/Logic/Smt/Lra/Script/Defs.lean) with a `QF_LRA` tag, declaration prefix, assertions, terminal `check-sat` and optional `exit`. Its typed core admits piecewise-affine terms with rational literals and mathematical real semantics. Support is exactly the repository parser's dialect. Its [expanded DASL adapter](../../Silmaril/ProofFormats/ProblemRepresentation/Dasl/Thms.lean) applies the existing string/list convention to the sequence of command forms and proves exact agreement with the text frontend after S-expression reading. This establishes a structural presentation of that fragment. A dedicated SMT DASL schema, complete SMT-LIB grammar coverage, incremental commands, and a DRISL byte round trip are outside the result. |
 | LP | LP files and MPS encode linear rows, an objective, variable bounds and names. In a feasibility problem, variables range over reals and the rows are constraints. Asking if some feasible point reaches an objective threshold adds a linear row. | A linear feasibility query can be stated in QF_LRA with `Real` declarations and affine assertions. That is a standards mapping. There is no LP/MPS importer, optimizer equivalence, or LP DASL application layout here. |
 | ILP | Integer variable declarations add integrality to linear feasibility. MPS has integer marker records and integer bound types. An all-integer feasibility query with integer coefficients can be written in QF_LIA. Rational rows can first be cleared by positive common denominators. | The standards mapping retains integrality. The real relaxation gives the direction ILP SAT → LP SAT for compatible rows and bounds. This slice supplies no checked ILP normalization, LP/MPS importer for integrality, or ILP DASL application layout. |
@@ -62,6 +62,38 @@ The DASL checks above are on expanded values. A root can only be paired with
 its expansion using the repository's naming and resolution hypotheses.
 Placement conformance, link resolution, wire acceptance and CID authentication
 remain separate checks.
+
+## Proposed Silmaril SAT profile
+
+The profile applies the repository's DASL string/list convention to ordered
+CNF. The outer list starts with the inline string `"cnf"`. Each remaining
+element is a clause, represented by a list of canonical signed decimal strings.
+For example, `["cnf", ["1"], ["-1"], ["2", "-12", "2"]]` represents
+`[[1], [-1], [2, -12, 2]]`. Order and repetitions survive at both list
+levels. `["cnf"]` is the empty formula and `["cnf", []]` contains the
+empty clause. The list boundary delimits a clause. Literal strings exclude
+`"0"`, sign variants such as `"+1"` and `"-0"`, leading zeros, digit
+separators, and malformed decimals. Nonzero integers have no fixed-width
+bound. DIMACS header counts and variable bounds are checked by the text reader
+and discarded when it decodes to the ordered core.
+
+The [SAT codec and laws](../../Silmaril/ProofFormats/ProblemRepresentation/Dasl/Sat/Thms.lean)
+prove recovery after encoding for exactly the zero-free CNF fragment, under
+every placement. Successful reads recover the canonical S-expression after
+opening wrappers. This also explains the difference between the two
+[examples](../../Silmaril/ProofFormats/ProblemRepresentation/Dasl/Sat/Examples.lean):
+the inline value has only lists and strings, and the fully linked expanded
+value wraps each clause and literal child in a resolved object wrapper.
+
+The shared decoder PER accepts expanded values and DIMACS texts into the
+same ordered database. Its restriction to text is the existing DIMACS PER.
+Every accepted DIMACS text is related to each rendering of its decoded
+formula. Related inputs have the same models and the same acceptance result
+for a given LRAT trace. The example replays a trace using the first two unit
+clauses against the linked representation. The profile is a proposed
+Silmaril application convention. The codec operates on expanded values.
+Placement conformance, unresolved link handling, DRISL wire validity, and
+CID authentication have their own validation boundaries.
 
 ## Size observations
 
