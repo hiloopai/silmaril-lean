@@ -244,6 +244,7 @@ def baseValue (name : String) (args : Arguments) : Option Object := do
 inductive Method where
   | axiom | theorem | propositionalSchema | expansion | contraction
   | associativity | cut | instantiation | functionalEquality | baseEval | betaReduction
+  | commuteOr
   | unsupported (name : String)
   deriving DecidableEq, Repr
 
