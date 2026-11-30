@@ -11,6 +11,7 @@ model.
 - [Equations on checked explicit-token RVSDGs](semantics/rvsdg-explicit-token-institution.md)
 - [The RVSDG dialect institution](semantics/rvsdg-institution.md)
 - [Typed RVSDG import equations](semantics/rvsdg-import-institution.md)
+- [Rust model traces as typed RVSDG imports](semantics/rust-paper-imports.md)
 - [Renumbering nested RVSDG regions](semantics/rvsdg-nested-isomorphism.md)
 - [The ordered-state institution for nested RVSDG](semantics/rvsdg-nested-ordered-institution.md)
 - [Observing partial primitives in nested RVSDG](semantics/rvsdg-nested-partial-institution.md)
