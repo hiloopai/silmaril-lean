@@ -55,9 +55,9 @@ theorem c71_sharp_agrees_c72 (t : iersC71.domain) :
 /-- C 72's support is the original UnixClock historical domain. -/
 theorem c72_domain : iersC72.domain = iersDomain := rfl
 
-/-- The 2016 insertion is the most recent positive adjustment in the fixed table. -/
-theorem c72_lastInsertion : LastInsertion iersC72.schedule c72LastInsertionDay :=
-  Proofs.Numeric.LeapAdjustment.c72_lastInsertion
+/-- The 2016 insertion is the most recent positive adjustment in the C 71 table. -/
+theorem c71_lastInsertion : LastInsertion iersC71.schedule c71LastInsertionDay :=
+  Proofs.Numeric.LeapAdjustment.c71_lastInsertion
 
 /-- A candidate that agrees through an observed insertion preserves it as the
     last insertion if the candidate has no later positive adjustments. -/
@@ -66,19 +66,19 @@ theorem lastInsertion_of_agreesThrough {s r : Schedule} {day : Int}
     (hfuture : ∀ d > day, s.adjustment d ≠ 1) : LastInsertion s day :=
   Proofs.Numeric.LeapAdjustment.lastInsertion_of_agreesThrough hr hknown hfuture
 
-/-- A candidate has the same represented schedule as C 72 exactly when it
+/-- A candidate has the same represented schedule as C 71 exactly when it
     preserves the known prefix and has no adjustments after the last listed row. -/
-theorem sameAdjustments_c72_iff (s : Schedule) :
-    SameAdjustments s iersC72.schedule ↔
-      AgreesThrough s iersC72.schedule c72LastInsertionDay ∧
-      NoAdjustmentsFrom s (c72LastInsertionDay + 1) :=
-  Proofs.Numeric.LeapAdjustment.sameAdjustments_c72_iff s
+theorem sameAdjustments_c71_iff (s : Schedule) :
+    SameAdjustments s iersC71.schedule ↔
+      AgreesThrough s iersC71.schedule c71LastInsertionDay ∧
+      NoAdjustmentsFrom s (c71LastInsertionDay + 1) :=
+  Proofs.Numeric.LeapAdjustment.sameAdjustments_c71_iff s
 
-/-- The hourly tolerance alone is compatible with an adjustment of either
+/-- The later hourly tolerance alone is compatible with an adjustment of either
     sign, even with a continuous reference reading in this model. -/
 theorem unit_adjustment_within_hour (day : Int) (sign : Leap) :
     ∃ s : Schedule, s.adjustment day = sign.seconds ∧
-      WithinTolerance resolution5Tolerance univ (fun t => t - s.sharp t) :=
+      WithinTolerance LaterResolution5.tolerance univ (fun t => t - s.sharp t) :=
   Proofs.Numeric.LeapAdjustment.unit_adjustment_within_hour day sign
 
 /-- The selected smooth ramp is smooth across both endpoints. -/

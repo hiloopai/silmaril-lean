@@ -75,51 +75,51 @@ theorem c71_domain_subset_c72 : iersC71.domain ⊆ iersC72.domain := by
   intro t ht
   exact ⟨ht.1, ht.2.trans (Int.cast_lt.mpr h)⟩
 
-private theorem c72_adjustment_eq_zero_of_lt {d : Int} (hd : c72LastInsertionDay < d) :
-    iersC72.schedule.adjustment d = 0 := by
+private theorem c71_adjustment_eq_zero_of_lt {d : Int} (hd : c71LastInsertionDay < d) :
+    iersC71.schedule.adjustment d = 0 := by
   apply (adjustment_eq_zero_iff _ _).2
-  simp [iersC72, iersSchedule, c72LastInsertionDay] at *
+  simp [iersC71, iersSchedule, c71LastInsertionDay] at *
   omega
 
-theorem c72_lastInsertion : LastInsertion iersC72.schedule c72LastInsertionDay := by
+theorem c71_lastInsertion : LastInsertion iersC71.schedule c71LastInsertionDay := by
   refine ⟨by decide +kernel, ?_⟩
   intro d hd
-  simp [c72_adjustment_eq_zero_of_lt hd]
+  simp [c71_adjustment_eq_zero_of_lt hd]
 
 theorem lastInsertion_of_agreesThrough {s r : Schedule} {day : Int}
     (hr : LastInsertion r day) (hknown : AgreesThrough s r day)
     (hfuture : ∀ d > day, s.adjustment d ≠ 1) : LastInsertion s day :=
   ⟨(hknown.2 day le_rfl).trans hr.1, hfuture⟩
 
-theorem sameAdjustments_c72_iff (s : Schedule) :
-    SameAdjustments s iersC72.schedule ↔
-      AgreesThrough s iersC72.schedule c72LastInsertionDay ∧
-      NoAdjustmentsFrom s (c72LastInsertionDay + 1) := by
-  have hzero : NoAdjustmentsFrom iersC72.schedule (c72LastInsertionDay + 1) := by
+theorem sameAdjustments_c71_iff (s : Schedule) :
+    SameAdjustments s iersC71.schedule ↔
+      AgreesThrough s iersC71.schedule c71LastInsertionDay ∧
+      NoAdjustmentsFrom s (c71LastInsertionDay + 1) := by
+  have hzero : NoAdjustmentsFrom iersC71.schedule (c71LastInsertionDay + 1) := by
     intro d hd
-    exact c72_adjustment_eq_zero_of_lt (by omega)
+    exact c71_adjustment_eq_zero_of_lt (by omega)
   constructor
   · intro h
     exact ⟨⟨h.1, fun d _ => h.2 d⟩, fun d hd => (h.2 d).trans (hzero d hd)⟩
   · rintro ⟨hknown, hfuture⟩
     refine ⟨hknown.1, fun d => ?_⟩
-    by_cases hd : d ≤ c72LastInsertionDay
+    by_cases hd : d ≤ c71LastInsertionDay
     · exact hknown.2 d hd
-    · have h : c72LastInsertionDay + 1 ≤ d := by omega
+    · have h : c71LastInsertionDay + 1 ≤ d := by omega
       exact (hfuture d h).trans (hzero d h).symm
 
 /-- Use the continuous reference coordinate `t ↦ t` on the physical line. -/
 theorem unit_adjustment_within_hour (day : Int) (sign : Leap) :
     ∃ s : Schedule, s.adjustment day = sign.seconds ∧
-      WithinTolerance resolution5Tolerance univ (fun t => t - s.sharp t) := by
+      WithinTolerance LaterResolution5.tolerance univ (fun t => t - s.sharp t) := by
   let s : Schedule := ⟨0, {day}, fun _ => sign⟩
   refine ⟨s, by simp [s, Schedule.adjustment], ?_⟩
   intro t _
   have h : t - s.sharp t = (sign.seconds : ℝ) * Schedule.step (s.midnight day) t := by
     simp [s, Schedule.sharp]
-  change |t - s.sharp t| ≤ resolution5Tolerance
+  change |t - s.sharp t| ≤ LaterResolution5.tolerance
   rw [h]
   unfold Schedule.step
-  split <;> cases sign <;> norm_num [Leap.seconds, resolution5Tolerance]
+  split <;> cases sign <;> norm_num [Leap.seconds, LaterResolution5.tolerance]
 
 end Silmaril.Proofs.Numeric.LeapAdjustment

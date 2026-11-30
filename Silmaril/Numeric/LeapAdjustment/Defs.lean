@@ -76,8 +76,9 @@ def smear (h : History) (ramps : h.schedule.Ramps) : Convention :=
 end
 end History
 
-/-- IERS data through Bulletin C 71, as preserved by IANA tzdata 2026a.
-    The expiry is 2026-12-28. This revision has the same signed rows as C 72. -/
+/-- IERS data through Bulletin C 71 (2026-01-06), the latest bulletin as of
+    2026-03-25, as preserved by IANA tzdata 2026a. The expiry is 2026-12-28.
+    The signed rows agree with the existing UnixClock transcription. -/
 def iersC71 : History where
   source :=
     ⟨"IERS Bulletin C 71 / IANA tzdata2026a leap-seconds.list",
@@ -93,8 +94,8 @@ def iersC71 : History where
     unfold iersFirstDay
     omega
 
-/-- IERS `Leap_Second.dat` through Bulletin C 72, the latest fetched
-    bulletin on 2026-11-30. The table expires on 2027-06-28. -/
+/-- A later comparison snapshot, from IERS `Leap_Second.dat` through
+    Bulletin C 72 (2026-07-06). The table expires on 2027-06-28. -/
 def iersC72 : History where
   source :=
     ⟨"IERS Bulletin C 72 / Leap_Second.dat",
@@ -110,15 +111,15 @@ def iersC72 : History where
     unfold iersFirstDay iersEndDay
     omega
 
-/-- First midnight after the most recent insertion listed in C 72 (2017-01-01). -/
-def c72LastInsertionDay : Int := 17167
+/-- First midnight after the most recent insertion listed in C 71 (2017-01-01). -/
+def c71LastInsertionDay : Int := 17167
 
-/-- The CGPM's adopted effective date (2027-05-20), expressed as a Gregorian
-    day index. A TAI boundary would require an independently justified offset. -/
-def resolution5EffectiveDay : Int := 20958
+/-- The effective date (2027-05-20) in the later CGPM Resolution 5, expressed
+    as a Gregorian day index. A TAI boundary needs an independently justified offset. -/
+def LaterResolution5.effectiveDay : Int := 20958
 
-/-- The maximum absolute UT1 − UTC in seconds adopted in CGPM Resolution 5 (2026). -/
-def resolution5Tolerance : ℝ := 3600
+/-- The maximum absolute UT1 − UTC in seconds in the later CGPM Resolution 5 (2026). -/
+def LaterResolution5.tolerance : ℝ := 3600
 
 /-- A supplied UT1 − UTC difference stays within the maximum on the supplied
     period of physical instants. The difference and period are model inputs. -/

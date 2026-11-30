@@ -18,7 +18,7 @@ example : iersC72.startTAI = 63072010 ∧ iersC72.endTAI = 1814140837 := by deci
 example : (⟨2026, 12, 28⟩ : CivilDate).toEpochDay? = some iersC71.endDay := by decide +kernel
 example : (⟨2027, 6, 28⟩ : CivilDate).toEpochDay? = some iersC72.endDay := by decide +kernel
 example : (⟨2027, 5, 20⟩ : CivilDate).toEpochDay? =
-    some resolution5EffectiveDay := by decide +kernel
+    some LaterResolution5.effectiveDay := by decide +kernel
 
 -- Each numbered bulletin covers the specific no-adjustment decision on its own midnight.
 example : iersC71.adjustment? 20635 = some 0 := by decide +kernel
@@ -26,31 +26,31 @@ example : iersC72.adjustment? 20819 = some 0 := by decide +kernel
 example : iersC71.adjustment? 20819 = none := by decide +kernel
 example : iersC72.adjustment? iersC72.endDay = none := by decide +kernel
 
-example : iersC72.adjustment? c72LastInsertionDay = some 1 := by decide +kernel
+example : iersC71.adjustment? c71LastInsertionDay = some 1 := by decide +kernel
 
 -- A finite candidate with a later deletion preserves the last positive insertion.
 private def withDeletion : Schedule :=
-  { iersC72.schedule with
-    transitions := insert 22000 iersC72.schedule.transitions
-    leap := fun d => if d = 22000 then .negative else iersC72.schedule.leap d }
+  { iersC71.schedule with
+    transitions := insert 22000 iersC71.schedule.transitions
+    leap := fun d => if d = 22000 then .negative else iersC71.schedule.leap d }
 
 private theorem withDeletion_prefix :
-    AgreesThrough withDeletion iersC72.schedule c72LastInsertionDay := by
+    AgreesThrough withDeletion iersC71.schedule c71LastInsertionDay := by
   refine ⟨rfl, fun d hd => ?_⟩
-  have hn : d ≠ 22000 := by unfold c72LastInsertionDay at hd; omega
+  have hn : d ≠ 22000 := by unfold c71LastInsertionDay at hd; omega
   simp [withDeletion, Schedule.adjustment, hn]
 
-example : LastInsertion withDeletion c72LastInsertionDay := by
-  apply lastInsertion_of_agreesThrough c72_lastInsertion withDeletion_prefix
+example : LastInsertion withDeletion c71LastInsertionDay := by
+  apply lastInsertion_of_agreesThrough c71_lastInsertion withDeletion_prefix
   intro d hd
   by_cases he : d = 22000
   · subst d
     decide +kernel
-  · simpa [withDeletion, Schedule.adjustment, he] using c72_lastInsertion.2 d hd
+  · simpa [withDeletion, Schedule.adjustment, he] using c71_lastInsertion.2 d hd
 
-example : ¬ SameAdjustments withDeletion iersC72.schedule := by
+example : ¬ SameAdjustments withDeletion iersC71.schedule := by
   intro h
-  have hzero := (sameAdjustments_c72_iff withDeletion).mp h |>.2 22000 (by decide +kernel)
+  have hzero := (sameAdjustments_c71_iff withDeletion).mp h |>.2 22000 (by decide +kernel)
   have hn : withDeletion.adjustment 22000 = -1 := by decide +kernel
   omega
 
