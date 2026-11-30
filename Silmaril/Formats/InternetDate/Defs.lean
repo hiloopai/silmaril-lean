@@ -2,7 +2,7 @@ module
 
 public import Std.Time.Date.Unit.Weekday
 public import Silmaril.Numeric.DecimalText
-public import Silmaril.Numeric.Gregorian.Defs
+public import Silmaril.Numeric.Gregorian.ISODate.Defs
 
 /-! # Shared terminals and civil clock labels for HTTP and mail dates -/
 
@@ -10,13 +10,16 @@ public import Silmaril.Numeric.Gregorian.Defs
 
 namespace Silmaril.Formats.InternetDate
 
-open Numeric.Gregorian (CivilDate)
+open Numeric.Gregorian (CivilDate WeekDate)
 open Std.Time (Weekday)
 
-/-- Weekday of a valid Gregorian date. Epoch day zero was a Thursday. -/
+/-- Convert the ISO week-date's Monday-based ordinal to a weekday name. -/
 def weekdayOfEpochDay (day : Int) : Weekday :=
-  .ofOrdinal ⟨(day + 3) % 7 + 1, by omega⟩
+  .ofOrdinal ⟨(WeekDate.ofEpochDay day).weekday, by
+    simp only [WeekDate.ofEpochDay]
+    omega⟩
 
+/-- Weekday of a valid Gregorian date. -/
 def weekday? (date : CivilDate) : Option Weekday :=
   date.toEpochDay?.map weekdayOfEpochDay
 

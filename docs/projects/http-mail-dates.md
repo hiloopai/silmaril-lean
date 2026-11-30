@@ -88,7 +88,9 @@ obsolete grammar are outside their coverage. [RFC 5322 §2.2.3][mail-ws] ·
 
 ## Semantic hooks and checks
 
-Both codecs expose `Numeric.Gregorian.CivilDate` and the clock fields.
+Both codecs expose `Numeric.Gregorian.CivilDate` and the protocol clock
+fields. The weekday check uses `Numeric.Gregorian.WeekDate.ofEpochDay`
+from the public ISODate module.
 HTTP's `UtcDateTime.nominalSecond?` and mail's
 `DateTime.nominalUtcSecond?` give unbounded integer seconds on a nominal
 86,400-second day scale. Leap labels return `none`. Mail also returns `none`

@@ -23,6 +23,11 @@ private def ctime := "Sun Nov  6 08:49:37 1994"
 #guard ((parse? recipient old).bind render?) = some imf
 #guard exampleUtc.nominalSecond? = some 784111777
 
+-- The weekday follows the Gregorian date even across an ISO week-year boundary.
+#guard parse? .imfFixdate "Fri, 01 Jan 2021 00:00:00 GMT" =
+  some ⟨⟨2021, 1, 1⟩, ⟨0, 0, 0⟩⟩
+#guard render? ⟨⟨2021, 1, 1⟩, ⟨0, 0, 0⟩⟩ = some "Fri, 01 Jan 2021 00:00:00 GMT"
+
 -- Strict grammar and the §5.5 boundary adapter.
 #guard parse? .imfFixdate (" \t" ++ imf ++ "\t ") = none
 #guard parseFieldLineValue? .imfFixdate (" \t" ++ imf ++ "\t ") = some exampleUtc
