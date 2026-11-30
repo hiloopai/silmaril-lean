@@ -26,11 +26,23 @@ theorem largePages_full : check .full {} interp largePages = .pass := by decide 
 theorem full_satisfiable : ∃ db, FullSpec {} interp db :=
   ⟨valid, (check_pass_iff .full {} interp valid).mp valid_full⟩
 
-/-! ## Quick passes, full fails -/
+/-! ## Index entry counts fail both profiles -/
 
-theorem indexMissing_quick : check .quick {} interp indexMissing = .pass := by decide +kernel
-theorem indexMissing_full : check .full {} interp indexMissing = .invalid (.index "qp") := by
-  decide +kernel
+theorem indexMissing_quick :
+    check .quick {} interp indexMissing = .invalid (.indexCount "qp") := by decide +kernel
+theorem indexMissing_full :
+    check .full {} interp indexMissing = .invalid (.indexCount "qp") := by decide +kernel
+/-- Every row is found in the index, so only the count catches the extra entry. -/
+theorem indexExtra_membership :
+    ∀ index ∈ indexesOf (objects interp indexExtra),
+      IndexMembership indexExtra (objects interp indexExtra) index := by decide +kernel
+theorem indexExtra_quick :
+    check .quick {} interp indexExtra = .invalid (.indexCount "qp") := by decide +kernel
+theorem indexExtra_full :
+    check .full {} interp indexExtra = .invalid (.indexCount "qp") := by decide +kernel
+
+/-! ## Quick passes, full fails (equal cardinality) -/
+
 theorem indexWrongValue_quick : check .quick {} interp indexWrongValue = .pass := by decide +kernel
 theorem indexWrongValue_full :
     check .full {} interp indexWrongValue = .invalid (.index "qp") := by decide +kernel
@@ -40,10 +52,19 @@ theorem duplicateUnique_full :
 
 /-- The full profile is strictly stronger than the quick profile. -/
 theorem quick_strictly_weaker :
-    QuickSpec {} interp indexMissing ∧ ¬ FullSpec {} interp indexMissing :=
-  ⟨(check_pass_iff .quick {} interp indexMissing).mp indexMissing_quick, fun spec => by
-    have := (check_pass_iff .full {} interp indexMissing).mpr spec
-    rw [indexMissing_full] at this; cases this⟩
+    QuickSpec {} interp indexWrongValue ∧ ¬ FullSpec {} interp indexWrongValue :=
+  ⟨(check_pass_iff .quick {} interp indexWrongValue).mp indexWrongValue_quick, fun spec => by
+    have := (check_pass_iff .full {} interp indexWrongValue).mpr spec
+    rw [indexWrongValue_full] at this; cases this⟩
+
+/-! ## Index order is format correctness, outside both profiles -/
+
+theorem valid_indexesOrdered :
+    (indexesOf (objects interp valid)).all (indexOrderOk valid) = true := by decide +kernel
+theorem indexUnordered_full : check .full {} interp indexUnordered = .pass := by decide +kernel
+theorem indexUnordered_disordered :
+    (indexesOf (objects interp indexUnordered)).all (indexOrderOk indexUnordered) = false := by
+  decide +kernel
 
 /-! ## Invalid in both profiles -/
 

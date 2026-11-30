@@ -2,6 +2,7 @@ module
 public import Silmaril.Formats.Sqlite.Integrity.Check.Defs
 public import Silmaril.Formats.Sqlite.Integrity.Physical.Thms
 import Silmaril.Proofs.Formats.Sqlite.Integrity.Index
+import Silmaril.Proofs.Formats.Sqlite.Integrity.ForeignKey
 
 public section
 namespace Silmaril.Proofs.Formats.Sqlite.Integrity
@@ -57,19 +58,23 @@ theorem physicalFailure?_eq_none_iff (policy : Policy) (db : Database) :
 
 theorem quickFailure?_eq_none_iff (interp : Interpretation) (db : Database) :
     quickFailure? interp db = none ↔
-      CatalogValid db (objects interp db) ∧ NotNullHolds db (objects interp db) := by
+      CatalogValid db (objects interp db) ∧ NotNullHolds db (objects interp db) ∧
+        ∀ index ∈ indexesOf (objects interp db), IndexCountMatches db (objects interp db) index := by
   unfold quickFailure?
   by_cases catalog : CatalogValid db (objects interp db)
   · simp only [(catalogOk_iff _ _).mpr catalog, Bool.not_true, Bool.false_eq_true, ↓reduceIte,
       catalog, true_and]
-    by_cases notNull : NotNullHolds db (objects interp db) <;> simp [notNull]
+    by_cases notNull : NotNullHolds db (objects interp db)
+    · simp [notNull, List.find?_eq_none]
+    · simp [notNull]
   · simp only [bool_false (catalogOk_iff _ _) catalog, Bool.not_false, ↓reduceIte, reduceCtorEq,
       catalog, false_and]
 
 theorem fullFailure?_eq_none_iff (interp : Interpretation) (db : Database) :
     fullFailure? interp db = none ↔
-      (CatalogValid db (objects interp db) ∧ NotNullHolds db (objects interp db)) ∧
-        (∀ index ∈ indexesOf (objects interp db), IndexCorresponds db (objects interp db) index) ∧
+      (CatalogValid db (objects interp db) ∧ NotNullHolds db (objects interp db) ∧
+          ∀ index ∈ indexesOf (objects interp db), IndexCountMatches db (objects interp db) index) ∧
+        (∀ index ∈ indexesOf (objects interp db), IndexMembership db (objects interp db) index) ∧
         (∀ index ∈ indexesOf (objects interp db), UniqueHolds db (objects interp db) index) := by
   unfold fullFailure?
   rw [← quickFailure?_eq_none_iff]
@@ -77,13 +82,13 @@ theorem fullFailure?_eq_none_iff (interp : Interpretation) (db : Database) :
   | some failure => simp
   | none =>
     simp only [true_and]
-    have indexes := @List.find?_eq_none _ (fun index => !indexOk db (objects interp db) index)
+    have indexes := @List.find?_eq_none _ (fun index => !decide (IndexMembership db (objects interp db) index))
       (indexesOf (objects interp db))
     have unique := @List.find?_eq_none _ (fun index => !uniqueOk db (objects interp db) index)
       (indexesOf (objects interp db))
-    simp only [Bool.not_eq_true', Bool.not_eq_false, indexOk_iff, uniqueOk_iff] at indexes unique
+    simp only [Bool.not_eq_true', Bool.not_eq_false, decide_eq_true_eq, uniqueOk_iff] at indexes unique
     cases h₁ : (indexesOf (objects interp db)).find?
-        (fun index => !indexOk db (objects interp db) index) with
+        (fun index => !decide (IndexMembership db (objects interp db) index)) with
     | some index =>
       simp only [reduceCtorEq, false_iff, not_and]
       intro all _
@@ -105,12 +110,13 @@ theorem failure?_eq_none_iff (profile : Profile) (policy : Policy) (interp : Int
   cases profile with
   | quick =>
     rw [Profile.failure?, quickFailure?_eq_none_iff, Profile.Spec]
-    exact ⟨fun ⟨c, n⟩ => ⟨physicalSupported, physical, logicalSupported, c, n⟩,
-      fun spec => ⟨spec.catalog, spec.notNull⟩⟩
+    exact ⟨fun ⟨c, n, k⟩ => ⟨physicalSupported, physical, logicalSupported, c, n, k⟩,
+      fun spec => ⟨spec.catalog, spec.notNull, spec.counts⟩⟩
   | full =>
     rw [Profile.failure?, fullFailure?_eq_none_iff, Profile.Spec]
-    exact ⟨fun ⟨⟨c, n⟩, i, u⟩ => ⟨⟨physicalSupported, physical, logicalSupported, c, n⟩, i, u⟩,
-      fun spec => ⟨⟨spec.quick.catalog, spec.quick.notNull⟩, spec.indexes, spec.unique⟩⟩
+    exact ⟨fun ⟨⟨c, n, k⟩, i, u⟩ => ⟨⟨physicalSupported, physical, logicalSupported, c, n, k⟩, i, u⟩,
+      fun spec => ⟨⟨spec.quick.catalog, spec.quick.notNull, spec.quick.counts⟩, spec.membership,
+        spec.unique⟩⟩
 
 theorem spec_quick {profile : Profile} {policy : Policy} {interp : Interpretation}
     {db : Database} (spec : profile.Spec policy interp db) : QuickSpec policy interp db := by
@@ -177,5 +183,66 @@ theorem check_invalid_iff (profile : Profile) (policy : Policy) (interp : Interp
       cases logicalGap? interp db with
       | some g => simp
       | none => cases profile.failure? interp db <;> simp
+
+theorem leaf?_mem_zipIdx {db : Database} {number : Nat} {leaf : Leaf}
+    (h : db.leaf? number = some leaf) : (Page.leaf leaf, number) ∈ db.pages.zipIdx 1 := by
+  unfold Database.leaf? Database.page? at h
+  split at h
+  · cases h
+  · rw [List.mem_zipIdx_iff_le_and_getElem?_sub]
+    refine ⟨by omega, ?_⟩
+    cases page : db.pages[number - 1]? with
+    | none => rw [page] at h; cases h
+    | some p =>
+      rw [page] at h
+      cases p <;> simp_all [Page.leaf?]
+
+/-- The rows of a table in a database passing the quick profile have
+distinct rowids: its root is a valid table leaf, whose rowids ascend. -/
+theorem tableRows_rowids {policy : Policy} {interp : Interpretation} {db : Database}
+    (spec : QuickSpec policy interp db) {table : Object × TableDef}
+    (mem : table ∈ tablesOf (objects interp db)) :
+    (tableRows db table).Pairwise fun a b => a.rowid ≠ b.rowid := by
+  obtain ⟨objectMem, found⟩ := mem_tablesOf mem
+  obtain ⟨leaf, leafFound, kind⟩ := spec.catalog.roots table.1 objectMem
+  have isTable : table.1.definition.kind = .table := by
+    unfold Object.table? at found; split at found <;> simp_all [Definition.kind]
+  rw [isTable] at kind
+  simp only [Option.mem_def] at leafFound
+  have valid : PageValid policy db.header table.1.row.rootPage (.leaf leaf) :=
+    spec.physical.pages _ (leaf?_mem_zipIdx leafFound)
+  have layout := valid.layout
+  have cells : db.cellsAt .table table.1.row.rootPage = leaf.cells := by
+    simp [Database.cellsAt, leafFound, kind]
+  unfold tableRows
+  rw [cells, List.pairwise_map]
+  have ascending := layout.rowids
+  unfold Leaf.rowids at ascending
+  rw [List.pairwise_map, List.pairwise_filterMap] at ascending
+  refine ascending.imp_of_mem fun {a b} memA memB lt => ?_
+  obtain ⟨x, hx⟩ := Option.isSome_iff_exists.mp
+    ((layout.keyed a memA).trans (by simp [kind]))
+  obtain ⟨y, hy⟩ := Option.isSome_iff_exists.mp
+    ((layout.keyed b memB).trans (by simp [kind]))
+  have := lt x hx y hy
+  simp only [TableDef.row, hx, hy, Option.getD_some]
+  intro eq; subst eq; exact lt_irrefl _ this
+
+/-- Stock SQLite's full-profile index checks (shared counts and per-row
+membership) imply that each index holds exactly its expected entries. -/
+theorem fullSpec_indexCorresponds {policy : Policy} {interp : Interpretation} {db : Database}
+    (spec : FullSpec policy interp db) :
+    ∀ index ∈ indexesOf (objects interp db), IndexCorresponds db (objects interp db) index := by
+  intro index mem
+  obtain ⟨table, tableMem, same⟩ := spec.quick.catalog.indexTables index mem
+  have isSome : (indexTable? (objects interp db) index.1).isSome := by
+    unfold indexTable?
+    rw [List.find?_isSome]
+    exact ⟨table, tableMem, by simpa [SameName] using same⟩
+  obtain ⟨found, hfound⟩ := Option.isSome_iff_exists.mp isSome
+  have foundMem : found ∈ tablesOf (objects interp db) := List.mem_of_find?_eq_some hfound
+  exact indexCorresponds_of_count_membership hfound
+    (spec.quick.logicalSupported.keys index mem) (tableRows_rowids spec.quick foundMem)
+    (spec.quick.counts index mem) (spec.membership index mem)
 
 end Silmaril.Proofs.Formats.Sqlite.Integrity

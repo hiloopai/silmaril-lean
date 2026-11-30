@@ -102,13 +102,22 @@ def mapLeaf (db : Database) (number : Nat) (f : Leaf → Leaf) : Database :=
 def mapCells (db : Database) (number : Nat) (f : List Cell → List Cell) : Database :=
   mapLeaf db number fun leaf => { leaf with cells := f leaf.cells }
 
-/-! ## Quick-only semantic mismatches -/
+/-! ## Index entry counts: checked by both profiles -/
 
-/-- `qp` lacks the entry for row 3. -/
+/-- `qp` lacks the entry for row 3: two entries for three rows. -/
 def indexMissing : Database :=
   setPage valid 5 (indexLeaf 512 [[.null, .integer 2], [.integer 1, .integer 1]])
 
-/-- `qp` records the value 7 for row 1, which holds 1. -/
+/-- `qp` holds every expected entry plus one for a nonexistent row 9: every
+row is found, but there are four entries for three rows. -/
+def indexExtra : Database :=
+  setPage valid 5 (indexLeaf 512 [[.null, .integer 2], [.integer 1, .integer 1],
+    [.integer 2, .integer 3], [.integer 3, .integer 9]])
+
+/-! ## Quick-only semantic mismatches (equal cardinality) -/
+
+/-- `qp` records the value 7 for row 1, which holds 1: three entries for
+three rows, but row 1's entry is missing. -/
 def indexWrongValue : Database :=
   setPage valid 5 (indexLeaf 512 [[.null, .integer 2], [.integer 2, .integer 3],
     [.integer 7, .integer 1]])
@@ -117,6 +126,12 @@ def indexWrongValue : Database :=
 def duplicateUnique : Database :=
   setPage (setPage valid 2 (tableLeaf 512 [(1, [.null, .integer 10]), (2, [.null, .integer 10])]))
     3 (indexLeaf 512 [[.integer 10, .integer 1], [.integer 10, .integer 2]])
+
+/-- `qp`'s entries are the expected ones out of order: a format error that
+neither profile checks directly. -/
+def indexUnordered : Database :=
+  setPage valid 5 (indexLeaf 512 [[.integer 1, .integer 1], [.null, .integer 2],
+    [.integer 2, .integer 3]])
 
 /-! ## Row constraints -/
 

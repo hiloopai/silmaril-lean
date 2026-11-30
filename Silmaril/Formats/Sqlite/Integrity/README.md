@@ -13,11 +13,13 @@ database carries over to the file it realizes.
 
 ## Pinned semantics
 
-The reference is SQLite 3.54.1 as vendored in this repository:
+The reference is SQLite 3.54.1, Fossil check-in
+[`555e07ef33f69a09…`](https://sqlite.org/src/info/555e07ef33f69a0957d24d8e555b702464a131d6f1607f4c3c1e4551e8e6ca76).
+This repository vendors its amalgamation at
 `corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c`, SHA-256
-`0c657666d819f261cc4007526ad57e1669de9949df7a8ea847aa284a2bf0ee52`
-(as recorded in `corpus/sqlite/upstream.sha256`). The line numbers below
-refer to that file.
+`0c657666d819f261cc4007526ad57e1669de9949df7a8ea847aa284a2bf0ee52` (as
+recorded in `corpus/sqlite/upstream.sha256`); its `SQLITE_SOURCE_ID`
+(line 472) names that check-in. The line numbers below refer to that file.
 
 | SQLite (3.54.1)                                            | Line   | Here                                              | Profile    |
 |------------------------------------------------------------|--------|---------------------------------------------------|------------|
@@ -28,8 +30,9 @@ refer to that file.
 | "Fragmentation of %u bytes reported as"                    | 83892  | `Leaf.Layout.fragments`                           | both       |
 | `btreeComputeFreeSpace` bounds                             | 74923  | `Leaf.Layout.pointers`, `.content`                | both       |
 | "2nd reference", "never used" (`sqlite3BtreeIntegrityCheck`)  | 83454, 84050 | `Ownership` (in `CatalogValid`)            | both       |
+| "wrong # of entries in index": every non-partial index's cell count against its table's (counts from `OP_IntegrityCk`, `nRow += nCell` at 83713, stored at 84040) | 147113–147139 | `IndexCountMatches` | both |
 | NOT NULL                                                   | 147278 | `NotNullHolds`                                    | both       |
-| `if( !isQuick )`: "row … missing from index", "wrong # of entries" | 147379, 147407, 147115 | `IndexCorresponds`           | full       |
+| `if( !isQuick )` (147379): "row … missing from index"      | 147407 | `IndexMembership`                                 | full       |
 | "non-unique entry in index"                                | 147468 | `UniqueHolds`                                     | full       |
 | `PRAGMA foreign_key_check` (not an integrity check)        | n/a    | `ForeignKeysHold`                                 | separate   |
 
@@ -44,7 +47,7 @@ proofs under `Silmaril/Proofs/Formats/Sqlite/Integrity/`.
 | `Physical`        | `LegalPageSize`, `GeometryValid`, knobs, `Leaf.Layout`, `PageValid`, `Ownership`, and their algorithms |
 | `Catalog`         | Schema rows to `Object`s, `SchemaCellSupported`, `Object.Coherent`, `CatalogValid` |
 | `Rows`            | Table rows (INTEGER PRIMARY KEY as rowid), `RecordSupported`, `NotNullHolds`  |
-| `Index`           | Expected entries from metadata and rows, `IndexCorresponds`, `UniqueHolds`    |
+| `Index`           | Expected entries from metadata and rows, `IndexCountMatches`, `IndexMembership`, `UniqueHolds`; derived `IndexCorresponds`; format-level `IndexOrdered` |
 | `ForeignKey`      | `ForeignKeysHold`, the relational view and `Inclusion`                        |
 | `Check`           | Support gates, `PhysicalSpec`, `QuickSpec`, `FullSpec`, `check`, `Verdict`     |
 | `Layout`          | The decoder contract `Realizes` and `checkFile`                               |
@@ -70,8 +73,10 @@ proofs under `Silmaril/Proofs/Formats/Sqlite/Integrity/`.
    declared column, with NULL in the INTEGER PRIMARY KEY slot. Indexed values
    and index records must be integers or NULL. Otherwise the verdict is
    `unsupported`.
-4. **Logical checks.** Quick checks the catalog and ownership, and NOT NULL.
-   Full also checks index correspondence and UNIQUE. Failure gives `invalid`.
+4. **Logical checks.** Quick checks the catalog and ownership, NOT NULL, and
+   every index's entry count against its table's row count. Full also checks
+   that each row's entry is in each index, and UNIQUE. Failure gives
+   `invalid`.
 
 So a physically corrupt page is `invalid` even when its records could not be
 read. `unsupported` claims nothing. It is never a disguised `invalid`.
@@ -87,14 +92,19 @@ interpretation:
 - `check_ne_unsupported`: inside the supported domain the verdict is never
   `unsupported`;
 - `check_full_quick`: a full pass implies a quick pass;
-  `check_full_pass_iff`: full = quick + `IndexCorresponds` + `UniqueHolds`.
+  `check_full_pass_iff`: full = quick + `IndexMembership` + `UniqueHolds`;
+- `FullSpec.indexCorresponds`: in a full pass each index holds exactly its
+  expected entries as a multiset. It follows from the shared counts, per-row
+  membership and distinct rowids (`QuickSpec.tableRows_rowids`), via
+  `indexCorresponds_of_count_membership`. So stock SQLite's lack of a direct
+  extra-entry scan loses nothing under the restricted exact keys.
 
 Each component algorithm is also proved equivalent to its statement:
 `legalPageSizeField_iff`, `Header.geometryOk_iff`, `cellsDisjointOk_iff`
 (sort by offset, compare neighbours), `Leaf.layoutOk_iff`, `pageOk_iff`,
 `ownershipOk_iff` (sort, compare with `1..pageCount`), `catalogOk_iff`,
-`indexOk_iff` (sort expected entries, compare; check strict ascent) and
-`uniqueOk_iff` (sort NULL-free keys, compare neighbours). The specifications
+`uniqueOk_iff` (sort NULL-free keys, compare neighbours) and
+`indexOrderOk_iff`. Counts and membership are decided directly. The specifications
 use quantifiers, `List.Pairwise`, `List.Perm` and `List.Nodup`. The
 algorithms sort.
 
@@ -123,12 +133,15 @@ alone, and the others leaving it unchanged.
 
 **Leaf pages.** The table leaf (type 13) and the index leaf (type 10) share
 one layout statement. The physical index-leaf layout (extents, overlap,
-fragments, non-empty records) belongs to both profiles. The semantic order of
-index keys belongs to the full profile, inside `IndexCorresponds`
-(`Pairwise (· < ·)` under the restricted comparator). SQLite's
-`checkTreePage` checks key order only for table leaves (rowids). The pointer
-array must end before the content area starts. This is stricter than SQLite,
-which only requires `fragmented + contentStart` to reach past it.
+fragments, non-empty records) belongs to both profiles. SQLite's
+`checkTreePage` checks key order only for table leaves (rowids). Stock
+pragmas never check index key order directly: lookups rely on it, so a
+disordered index can be reported as a missing row. Here index order is a
+separate format-correctness predicate, `IndexOrdered` (strict ascent under the
+restricted comparator, decided by `indexOrderOk`), in neither profile. The
+fixture `indexUnordered` passes full while failing `IndexOrdered`. The
+pointer array must end before the content area starts. This is stricter than
+SQLite, which only requires `fragmented + contentStart` to reach past it.
 
 **Ownership.** Within scope, page 1 and the root pages of the schema objects
 are exactly the pages `1..pageCount`, each once
@@ -137,12 +150,15 @@ object's kind.
 
 **Index contents.** The expected contents come from the schema metadata and
 the table rows only (`expectedEntries`): for each row, the indexed values
-followed by the rowid. The comparator is SQLite's record order restricted to
-integers and NULL. `Scalar = WithBot Int` puts NULL first, and keys of one
-index (all the same length) compare lexicographically. Correspondence is a
-multiset equality (no missing or extra entry, the right count) together with
-strict ascent. UNIQUE ignores keys with a NULL column, since SQLite treats
-NULLs as distinct.
+followed by the rowid (SQLite's rowid suffix). Keys are integers and NULL, so
+matching is exact. SQLite's two-ULP tolerance for floating-point values and
+its byte-exact text check under non-BINARY collations do not arise. Every
+index in scope is ordinary and non-partial, so the shared count check applies
+to all of them. UNIQUE ignores keys with a NULL column, since SQLite treats
+NULLs as distinct. Stock SQLite compares each found entry with the next one;
+here UNIQUE is stated on rows, which agrees under membership and counts. The
+comparator, `Scalar = WithBot Int` (NULL first, lexicographic), is used for
+UNIQUE sorting and for `IndexOrdered`.
 
 **Names** compare with ASCII case folding, as `sqlite3StrICmp` does.
 
@@ -193,12 +209,20 @@ outside physical support.
   answered `unsupported`. The models leave room for each: a new `Page` shape,
   a `Gap` that moves into the specification.
 - Multi-page b-trees. Each object is a single leaf root.
-- Real, text and blob index keys; collations; DESC; expression and partial
-  indexes; WITHOUT ROWID tables; virtual tables (`OP_VCheck`); STRICT type
-  checks; CHECK constraints (they need expression evaluation); automatic
-  indexes (NULL `sql`); views and triggers; records shorter than the
-  declaration (`ALTER TABLE ADD COLUMN` defaults); "imprecise floating-point"
-  and "values differ from index" checks.
+- Shared by both stock profiles but excluded here: STRICT datatype and
+  affinity checks (line 147307), and CHECK constraints (line 147355, unless
+  `ignore_check_constraints`). They need affinity and expression evaluation.
+  The interpretation must reject such tables, which are then `unsupported`.
+- Full-only stock checks that cannot arise or are excluded:
+  - WITHOUT ROWID primary-key order;
+  - the two-ULP floating-point tolerance ("imprecise floating-point");
+  - byte-exact text under non-BINARY collations ("values differ from index").
+- Also excluded:
+  - real, text and blob index keys; collations; DESC; expression and partial
+    indexes (partial indexes also skip the count check);
+  - WITHOUT ROWID tables; virtual tables (`OP_VCheck`);
+  - automatic indexes (NULL `sql`); views and triggers;
+  - records shorter than the declaration (`ALTER TABLE ADD COLUMN` defaults).
 - The incremental-vacuum flag with a zero largest root. SQLite reports it;
   here it is `unsupported`.
 - Partial invocation (`PRAGMA integrity_check(T)`, the `aRoot[0]==0` path at
@@ -206,9 +230,20 @@ outside physical support.
   (`SQLITE_INTEGRITY_CHECK_ERROR_MAX`, 100) and message text. The verdict
   models the whole-database invocation with "ok" exactly when there are no
   errors. `Failure` and `Gap` are informative only.
-- Foreign keys are a separate check. Values compare by storage class and
-  value, without affinity. Whether the parent key is declared UNIQUE (SQLite's
-  "foreign key mismatch") is not checked.
+- Page count and extent. Stock SQLite uses the header page count when it is
+  valid, and otherwise the file size divided by the page size, rounded up. It
+  ignores bytes beyond the selected extent, reserved bytes, slack, freeblock
+  contents, free pages and the unused tail of a last overflow page. Here an
+  invalid header count is `unsupported`, and the defaults ignore trailing,
+  reserved and unallocated bytes, matching the stock behaviour in scope. The
+  repository's `File.parse?` rejects a partial last page. This slice does not
+  use it, and nothing here implies its behaviour.
+- Foreign keys are a separate check (`PRAGMA foreign_key_check`). Only
+  single-column keys are modelled. A NULL child value is satisfied, which is
+  MATCH SIMPLE for one column; multi-column MATCH SIMPLE (any NULL column
+  satisfies) is not modelled. Values compare by storage class and value,
+  without the parent column's affinity or collation. Whether the parent key is
+  declared UNIQUE (SQLite's "foreign key mismatch") is not checked.
 
 **Relational bridge.** `relational` maps each table to its rows' values as a
 `Silmaril.Relational.Database.Dynamic`. `foreignKeysHold_iff_inclusion`
@@ -233,7 +268,9 @@ The decoded fixtures (`Fixtures/Defs.lean`) mirror the schema and rows of
 | Outcome                                  | Fixtures                                                                |
 |------------------------------------------|-------------------------------------------------------------------------|
 | valid in both profiles                   | `valid` (also under every tightening), `largePages` (field 1 = 65536)  |
-| quick passes, full fails                 | `indexMissing`, `indexWrongValue` (index), `duplicateUnique` (UNIQUE)   |
+| quick passes, full fails (equal cardinality) | `indexWrongValue` (missing row entry), `duplicateUnique` (UNIQUE)    |
+| invalid in both by entry count           | `indexMissing` (2 entries, 3 rows), `indexExtra` (every row found, 4 entries) |
+| full passes, index out of order (format only) | `indexUnordered`                                                   |
 | invalid in both                          | `notNullViolation`, `badPageSize`, `overlappingCells`, `badFragments`, `rowidOrder`, `emptyRecord`, `orphanPage`, `badPageType` |
 | unsupported                              | `interiorRoot`, `overflowCell`, `walHeader`, `interpWithoutQs`          |
 | physical invalidity before logical support | `unknownSql_corrupt`                                                  |
@@ -255,7 +292,7 @@ auto-vacuum. Native results with Python's SQLite 3.46.1:
 `Fixtures/Examples.lean` runs `checkFile decode?` on these files and on
 in-memory edits of them. The edits cover:
 
-- an index value (quick passes, full fails);
+- an index value, keeping the count (quick passes, full fails);
 - a duplicated UNIQUE value (quick passes, full fails);
 - the fragment byte, page type 7 and page type 2;
 - WAL versions, the page size, and the magic string;

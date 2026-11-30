@@ -6,11 +6,12 @@ public import Mathlib.Data.List.Lex
 
 An index's expected contents are derived from the schema metadata and the
 table rows alone: for each row, the indexed column values followed by the
-rowid. The comparator is SQLite's record order restricted to integers and NULL
-(`Scalar`, NULL first) compared lexicographically; every index key of one
-index has the same length, so this is the order SQLite's `OP_Found` and
-`OP_IdxGT` use for these keys. Text, real and blob keys, collations, DESC and
-expression or partial indexes are outside the scope. -/
+rowid. Keys are integers and NULL (`Scalar`), so equality is exact: SQLite's
+two-ULP floating-point tolerance and byte-exact checks of non-BINARY text do
+not arise. The comparator, used only for UNIQUE and for format-level order,
+is SQLite's record order restricted to these keys (NULL first,
+lexicographic). Text, real and blob keys, collations, DESC and expression or
+partial indexes are outside the scope. -/
 @[expose] public section
 namespace Silmaril.Formats.Sqlite.Integrity
 
@@ -45,19 +46,46 @@ instance (db : Database) (objects : List Object) (index : Object × IndexDef) :
     Decidable (KeysSupported db objects index) := by
   unfold KeysSupported; infer_instance
 
-/-- Correspondence: the index holds exactly the expected entries (as a
-multiset: no row missing, no extra entry, the right count), in strictly
-ascending order. The order is the semantic part; the physical index-leaf
-layout is checked with the other pages. -/
-def IndexCorresponds (db : Database) (objects : List Object) (index : Object × IndexDef) : Prop :=
-  (indexEntries db index).Perm (expectedEntries db objects index) ∧
-    (indexEntries db index).Pairwise (· < ·)
+/-- The entry-count check, in both profiles: an ordinary (non-partial) index
+has exactly as many cells as its table. SQLite counts the cells of every
+b-tree during the page checks (`nRow += nCell`, line 83713) and compares the
+counts before the `if( !isQuick )` block ("wrong # of entries in index",
+lines 147113–147139). Every index in scope is non-partial. -/
+def IndexCountMatches (db : Database) (objects : List Object) (index : Object × IndexDef) : Prop :=
+  ∀ table ∈ indexTable? objects index.1,
+    (db.cellsAt .index index.1.row.rootPage).length = (tableRows db table).length
 
-/-- Correspondence by sorting the expected entries and comparing. -/
-def indexOk (db : Database) (objects : List Object) (index : Object × IndexDef) : Bool :=
-  let entries := indexEntries db index
-  entries == sortBy (fun a b => decide (a ≤ b)) (expectedEntries db objects index) &&
-    adjacentOk (fun a b => decide (a < b)) entries
+instance (db : Database) (objects : List Object) (index : Object × IndexDef) :
+    Decidable (IndexCountMatches db objects index) := by
+  unfold IndexCountMatches; infer_instance
+
+/-- Per-row membership, full profile only: every row's expected entry is in
+the index ("row … missing from index", line 147407). Stock SQLite does not
+scan the index for extra entries; with equal counts and distinct expected
+entries, membership already forces multiset equality
+(`indexCorresponds_of_count_membership`). -/
+def IndexMembership (db : Database) (objects : List Object) (index : Object × IndexDef) : Prop :=
+  ∀ entry ∈ expectedEntries db objects index, entry ∈ indexEntries db index
+
+instance (db : Database) (objects : List Object) (index : Object × IndexDef) :
+    Decidable (IndexMembership db objects index) := by
+  unfold IndexMembership; infer_instance
+
+/-- The index holds exactly the expected entries, as a multiset. A derived
+notion: neither profile states it directly. -/
+def IndexCorresponds (db : Database) (objects : List Object) (index : Object × IndexDef) : Prop :=
+  (indexEntries db index).Perm (expectedEntries db objects index)
+
+/-- Format correctness of index order: entries strictly ascend under the
+restricted comparator. The file format requires it, but neither stock
+pragma checks it directly (lookups merely rely on it), so it belongs to
+neither profile. -/
+def IndexOrdered (db : Database) (index : Object × IndexDef) : Prop :=
+  (indexEntries db index).Pairwise (· < ·)
+
+/-- Index order by comparing neighbours. -/
+def indexOrderOk (db : Database) (index : Object × IndexDef) : Bool :=
+  adjacentOk (fun a b => decide (a < b)) (indexEntries db index)
 
 /-- A row's UNIQUE key: absent when any indexed column is NULL, since SQLite
 treats NULLs as distinct. -/
@@ -69,7 +97,10 @@ def uniqueKeys (db : Database) (objects : List Object) (index : Object × IndexD
   | some table => (tableRows db table).filterMap (uniqueKey index.2.columns)
   | none => []
 
-/-- A UNIQUE index's table has no two rows with the same NULL-free key. -/
+/-- A UNIQUE index's table has no two rows with the same NULL-free key.
+SQLite checks this on the index, comparing each found entry with the next
+("non-unique entry in index", line 147468); with membership and counts the
+two agree. -/
 def UniqueHolds (db : Database) (objects : List Object) (index : Object × IndexDef) : Prop :=
   index.2.unique = true → (uniqueKeys db objects index).Nodup
 

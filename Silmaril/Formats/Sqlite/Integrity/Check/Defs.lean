@@ -15,9 +15,11 @@ public import Silmaril.Formats.Sqlite.Integrity.Index.Defs
 `Check/Thms.lean` proves these three cases exhaustive and exact for every
 decoded database, and that a full pass implies a quick pass. The profiles
 follow SQLite 3.54.1's `PRAGMA quick_check`/`integrity_check` (`sqlite3.c`
-line 147017): both run the b-tree page checks and NOT NULL; only the full
-profile checks that each index matches its table and that UNIQUE indexes hold
-no duplicate (the `if( !isQuick )` block at line 147379). Foreign keys belong
+line 147017): both run the b-tree page checks, compare each non-partial
+index's entry count with its table's row count (lines 147113–147139) and
+check NOT NULL; only the full profile checks that each row's entry is in each
+index and that UNIQUE indexes hold no duplicate (the `if( !isQuick )` block at
+line 147379). Foreign keys belong
 to neither profile (`ForeignKey/Defs.lean`). -/
 @[expose] public section
 namespace Silmaril.Formats.Sqlite.Integrity
@@ -89,18 +91,19 @@ structure PhysicalSpec (policy : Policy) (db : Database) : Prop where
   pages : ∀ entry ∈ db.pages.zipIdx 1, PageValid policy db.header entry.2 entry.1
 
 /-- The quick profile: the physical checks, the catalog with global page
-ownership, and NOT NULL, on a supported database. -/
+ownership, NOT NULL, and the index entry counts, on a supported database. -/
 structure QuickSpec (policy : Policy) (interp : Interpretation) (db : Database) : Prop where
   physicalSupported : PhysicalSupported db
   physical : PhysicalSpec policy db
   logicalSupported : LogicalSupported interp db
   catalog : CatalogValid db (objects interp db)
   notNull : NotNullHolds db (objects interp db)
+  counts : ∀ index ∈ indexesOf (objects interp db), IndexCountMatches db (objects interp db) index
 
-/-- The full profile adds table/index correspondence and UNIQUE. -/
+/-- The full profile adds per-row index membership and UNIQUE. -/
 structure FullSpec (policy : Policy) (interp : Interpretation) (db : Database) : Prop where
   quick : QuickSpec policy interp db
-  indexes : ∀ index ∈ indexesOf (objects interp db), IndexCorresponds db (objects interp db) index
+  membership : ∀ index ∈ indexesOf (objects interp db), IndexMembership db (objects interp db) index
   unique : ∀ index ∈ indexesOf (objects interp db), UniqueHolds db (objects interp db) index
 
 inductive Profile where
@@ -118,6 +121,7 @@ inductive Failure where
   | geometry | trailing | pageList
   | page (number : Nat)
   | catalog | notNull
+  | indexCount (name : String)
   | index (name : String)
   | unique (name : String)
   deriving DecidableEq, Repr
@@ -143,7 +147,8 @@ def quickFailure? (interp : Interpretation) (db : Database) : Option Failure :=
   let objs := objects interp db
   if !catalogOk db objs then some .catalog
   else if !decide (NotNullHolds db objs) then some .notNull
-  else none
+  else ((indexesOf objs).find? fun index => !decide (IndexCountMatches db objs index)).map
+    fun index => .indexCount index.1.row.name
 
 /-- The full profile's checks after the physical ones. -/
 def fullFailure? (interp : Interpretation) (db : Database) : Option Failure :=
@@ -151,7 +156,7 @@ def fullFailure? (interp : Interpretation) (db : Database) : Option Failure :=
   match quickFailure? interp db with
   | some failure => some failure
   | none =>
-    match (indexesOf objs).find? (fun index => !indexOk db objs index) with
+    match (indexesOf objs).find? (fun index => !decide (IndexMembership db objs index)) with
     | some index => some (.index index.1.row.name)
     | none =>
       match (indexesOf objs).find? (fun index => !uniqueOk db objs index) with
