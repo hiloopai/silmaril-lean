@@ -91,7 +91,7 @@ theorem bases_wire {limits : Stream.Limits} {input : KBytes} {fields : List Dict
         (bases_wire wf more base.entries base.next ((base.id, base.values) :: seen))
 termination_by fuel
 
-private theorem binding_match {bases : Bases} {fields : List Dictionary.Field} {bindings : Bindings}
+theorem binding_match {bases : Bases} {fields : List Dictionary.Field} {bindings : Bindings}
     (success : bindFields bases fields = .ok bindings) : BindingsMatch bases fields bindings := by
   induction fields generalizing bindings with
   | nil => cases success; trivial
@@ -152,6 +152,17 @@ private theorem columns_wire {limits : Stream.Limits} {input : KBytes} {start : 
   have bytes := body_exact wf (mapError_ok readBodyOk)
   exact ⟨body, bytes.1, bytes.2, fits, (Body.readColumns_iff ..).mp (mapError_ok decoded)⟩
 
+theorem decode_record_wire {limits : Stream.Limits} {input : KBytes} {start : Nat}
+    {fields : List Dictionary.Field} {bases : Bases} {bindings : Bindings}
+    {message : BatchMessage} {batch : Many.Batch}
+    (wf : input.wf = true) (matched : BindingsMatch bases fields bindings)
+    (success : decodeRecord limits input start fields bindings message = .ok batch) :
+    RecordWire input start fields bases message batch := by
+  unfold decodeRecord at success
+  obtain ⟨columns, decoded, expanded⟩ := bind_ok success
+  obtain ⟨body, length, bytes, fits, columnsWire⟩ := columns_wire wf decoded
+  exact ⟨body, columns, length, bytes, fits, columnsWire, expand_wire matched expanded⟩
+
 theorem record_body_wire {limits : Stream.Limits} {input : KBytes}
     {fields : List Dictionary.Field} {bases : Bases} {bindings : Bindings}
     {cursor : Cursor} {rows size : Nat} {message : BatchMessage} {result : Option RecordStep}
@@ -166,12 +177,9 @@ theorem record_body_wire {limits : Stream.Limits} {input : KBytes}
   split at success
   · contradiction
   rename_i workBound
-  obtain ⟨columns, decoded, success⟩ := bind_ok success
-  obtain ⟨batch, expanded, success⟩ := bind_ok success
+  obtain ⟨batch, decoded, success⟩ := bind_ok success
   cases success
-  obtain ⟨body, length, bytes, fits, columnsWire⟩ := columns_wire wf decoded
-  exact ⟨_, rfl, size, message, wire, kind,
-    ⟨body, columns, length, bytes, fits, columnsWire, expand_wire matched expanded⟩,
+  exact ⟨_, rfl, size, message, wire, kind, decode_record_wire wf matched decoded,
     Nat.le_of_not_gt rowsBound, rfl, Nat.le_of_not_gt workBound, rfl⟩
 
 theorem eos_wire {limits : Stream.Limits} {input : KBytes} {offset : Nat}

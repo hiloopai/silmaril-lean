@@ -51,11 +51,22 @@ theorem bases_wire {limits : Stream.Limits} {input : KBytes} {fields : List Fiel
       (readBases limits input fields fuel entries cursor seen) :=
   Proofs.Formats.Arrow.Dictionary.Stream.Many.bases_wire wf fuel entries cursor seen
 
+theorem binding_match {bases : Bases} {fields : List Field} {bindings : Bindings}
+    (success : bindFields bases fields = .ok bindings) : BindingsMatch bases fields bindings :=
+  Proofs.Formats.Arrow.Dictionary.Stream.Many.binding_match success
+
 theorem prepare_wire {fields : List Field} {bases : Bases} {cursor next : Cursor}
     {entriesUsed : Nat} {bindings : Bindings}
     (prepared : prepare fields bases cursor entriesUsed = .ok (bindings, next)) :
     BindingsMatch bases fields bindings :=
   Proofs.Formats.Arrow.Dictionary.Stream.Many.prepare_wire prepared
+
+theorem decode_record_wire {limits : Stream.Limits} {input : KBytes} {start : Nat}
+    {fields : List Field} {bases : Bases} {bindings : Bindings} {message : BatchMessage} {batch : Batch}
+    (wf : input.wf = true) (matched : BindingsMatch bases fields bindings)
+    (success : decodeRecord limits input start fields bindings message = .ok batch) :
+    RecordWire input start fields bases message batch :=
+  Proofs.Formats.Arrow.Dictionary.Stream.Many.decode_record_wire wf matched success
 
 theorem record_body_wire {limits : Stream.Limits} {input : KBytes} {fields : List Field}
     {bases : Bases} {bindings : Bindings} {cursor : Cursor} {rows size : Nat} {message : BatchMessage}

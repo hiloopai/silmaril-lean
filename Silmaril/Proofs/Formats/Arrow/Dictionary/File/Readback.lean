@@ -56,20 +56,20 @@ theorem readBatchAt_exact {limits : File.Limits} {input : KBytes}
       block_wire record.block index.source, record.block.bodyLength, ⟨column, wire, indicesEq⟩,
       by rw [indicesEq, List.length_map, wire.length], expansion⟩
 
-private theorem observeRecords_indexed {α : Type} (read : α → Except BatchError Stream.Batch)
+theorem observePrefix_indexed {α ε β : Type} (read : α → Except ε β)
     (records : List α) :
-    let observed := Internal.observeRecords read records
-    (∀ n : Nat, n < observed.batches.length → records[n]?.mapM read = .ok observed.batches[n]?) ∧
-    (observed.failure = none → ∀ n : Nat, records[n]?.mapM read = .ok observed.batches[n]?) ∧
-    ∀ error, observed.failure = some error → records[observed.batches.length]?.mapM read = .error error := by
+    let observed := Internal.observePrefix read records
+    (∀ n : Nat, n < observed.1.length → records[n]?.mapM read = .ok observed.1[n]?) ∧
+    (observed.2 = none → ∀ n : Nat, records[n]?.mapM read = .ok observed.1[n]?) ∧
+    ∀ error, observed.2 = some error → records[observed.1.length]?.mapM read = .error error := by
   induction records with
-  | nil => simp [Internal.observeRecords, Option.mapM, Pure.pure, Except.pure]
+  | nil => simp [Internal.observePrefix, Option.mapM, Pure.pure, Except.pure]
   | cons record rest ih =>
     cases decoded : read record with
     | error cause =>
-      simp [Internal.observeRecords, decoded, Option.mapM, Functor.map, Except.map]
+      simp [Internal.observePrefix, decoded, Option.mapM, Functor.map, Except.map]
     | ok batch =>
-      simp only [Internal.observeRecords, decoded, List.length_cons]
+      simp only [Internal.observePrefix, decoded, List.length_cons]
       refine ⟨?_, ?_, ?_⟩
       · intro n bound
         cases n with
@@ -87,7 +87,7 @@ theorem observe_indexed {limits : File.Limits} {input : KBytes}
     (∀ n, n < index.observe.batches.length →
       index.readBatchAt n = .ok index.observe.batches[n]?) ∧
     (index.observe.failure = none → ∀ n, index.readBatchAt n = .ok index.observe.batches[n]?) := by
-  have ordered := observeRecords_indexed index.readRecord index.records
+  have ordered := observePrefix_indexed index.readRecord index.records
   exact ⟨ordered.1, ordered.2.1⟩
 
 theorem observe_failure {limits : File.Limits} {input : KBytes}
@@ -96,7 +96,7 @@ theorem observe_failure {limits : File.Limits} {input : KBytes}
     let n := index.observe.batches.length
     index.readBatchAt n = .error error ∧
       ∃ descriptor, descriptors[n]? = some descriptor ∧ error.offset = descriptor.offset := by
-  have same := (observeRecords_indexed index.readRecord index.records).2.2 error failed
+  have same := (observePrefix_indexed index.readRecord index.records).2.2 error failed
   let n := index.observe.batches.length
   change index.records[n]?.mapM index.readRecord = .error error at same
   refine ⟨same, ?_⟩

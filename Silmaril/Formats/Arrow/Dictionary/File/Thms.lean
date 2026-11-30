@@ -40,6 +40,13 @@ theorem CheckedBlock.wire {limits : Limits} {input : KBytes} {descriptor : FileB
     Stream.MessageWire limits input descriptor.offset (descriptor.metadataLength - 8) block.message :=
   Proofs.Formats.Arrow.Dictionary.File.block_wire block wf
 
+theorem Internal.observePrefix_indexed {α ε β : Type} (read : α → Except ε β) (records : List α) :
+    let observed := Internal.observePrefix read records
+    (∀ n : Nat, n < observed.1.length → records[n]?.mapM read = .ok observed.1[n]?) ∧
+    (observed.2 = none → ∀ n : Nat, records[n]?.mapM read = .ok observed.1[n]?) ∧
+    ∀ error, observed.2 = some error → records[observed.1.length]?.mapM read = .error error :=
+  Proofs.Formats.Arrow.Dictionary.File.observePrefix_indexed read records
+
 /-- A successful lookup reads the selected footer record's original Int32
 column and expands its nullable indices against the one loaded dictionary. -/
 theorem RecordIndex.readBatchAt_exact {limits : Limits} {input : KBytes}

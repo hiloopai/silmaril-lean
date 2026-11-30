@@ -1,4 +1,4 @@
-"""Reproduce and independently read the pinned Arrow dictionary streams."""
+"""Reproduce and independently read the pinned Arrow dictionary streams and files."""
 
 from pathlib import Path
 import struct
@@ -156,7 +156,7 @@ def check_two_dictionaries(regenerate):
     print(f"{path.name}: reproduced and both base orders read by PyArrow {pa.__version__}")
 
 
-def check_many_dictionaries(regenerate):
+def many_dictionary_case():
     schema = pa.schema([
         pa.field("fruit", pa.dictionary(pa.int32(), pa.string(), ordered=True)),
         pa.field("place", pa.dictionary(pa.int32(), pa.string())),
@@ -174,8 +174,12 @@ def check_many_dictionaries(regenerate):
         [[], [], [], []],
         [["é", ""], [None, "Paris"], ["fixed", "fixed"], [None, None]],
     ]
+    return schema, values, indices, expected
+
+
+def write_many_dictionaries(open_writer, schema, values, indices):
     output = pa.BufferOutputStream()
-    with ipc.new_stream(output, schema, options=ipc.IpcWriteOptions(
+    with open_writer(output, schema, options=ipc.IpcWriteOptions(
         metadata_version=ipc.MetadataVersion.V5, use_legacy_format=False,
     )) as writer:
         for batch_indices in indices:
@@ -187,7 +191,12 @@ def check_many_dictionaries(regenerate):
                 for column, dictionary, field in zip(batch_indices, values, schema, strict=True)
             ]
             writer.write_batch(pa.record_batch(columns, schema=schema))
-    source = output.getvalue().to_pybytes()
+    return output.getvalue().to_pybytes()
+
+
+def check_many_dictionaries(regenerate):
+    schema, values, indices, expected = many_dictionary_case()
+    source = write_many_dictionaries(ipc.new_stream, schema, values, indices)
     carrier = pa.BufferReader(source)
     messages = ipc.MessageReader.open_stream(carrier)
     assert messages.read_next_message().type == "schema"
@@ -242,24 +251,88 @@ def check_many_dictionaries(regenerate):
         print(f"many-dictionaries: PyArrow rejected {name} base fixture")
 
 
+def target(data, offset):
+    return offset + struct.unpack_from("<I", data, offset)[0]
+
+
+def table_slot(data, table, index):
+    vtable = table - struct.unpack_from("<i", data, table)[0]
+    position = 4 + 2 * index
+    if position >= struct.unpack_from("<H", data, vtable)[0]:
+        return None
+    offset = struct.unpack_from("<H", data, vtable + position)[0]
+    return table + offset if offset else None
+
+
 def dictionary_header(metadata):
-    def target(offset):
-        return offset + struct.unpack_from("<I", metadata, offset)[0]
-
-    def slot(table, index):
-        vtable = table - struct.unpack_from("<i", metadata, table)[0]
-        position = 4 + 2 * index
-        if position >= struct.unpack_from("<H", metadata, vtable)[0]:
-            return None
-        offset = struct.unpack_from("<H", metadata, vtable + position)[0]
-        return table + offset if offset else None
-
-    payload = target(slot(target(0), 2))
-    identifier, delta = slot(payload, 0), slot(payload, 2)
+    payload = target(metadata, table_slot(metadata, target(metadata, 0), 2))
+    identifier, delta = table_slot(metadata, payload, 0), table_slot(metadata, payload, 2)
     return (
         0 if identifier is None else struct.unpack_from("<q", metadata, identifier)[0],
         False if delta is None else bool(metadata[delta]),
     )
+
+
+def file_block_vectors(source):
+    assert source[:8] == b"ARROW1\0\0" and source[-6:] == b"ARROW1"
+    footer = len(source) - 10 - struct.unpack_from("<i", source, len(source) - 10)[0]
+    table = target(source, footer)
+    vectors = [target(source, table_slot(source, table, ordinal)) for ordinal in (2, 3)]
+
+    def blocks(vector):
+        count, = struct.unpack_from("<I", source, vector)
+        return [struct.unpack_from("<qi4xq", source, vector + 4 + 24 * i) for i in range(count)]
+
+    return footer, vectors, [blocks(vector) for vector in vectors]
+
+
+def check_many_dictionary_file(regenerate):
+    schema, values, indices, expected = many_dictionary_case()
+    source = write_many_dictionaries(ipc.new_file, schema, values, indices)
+    footer, vectors, (bases, records) = file_block_vectors(source)
+    assert len(bases) == 4 and len(records) == 3
+    assert source[footer - 8:footer] == b"\xff" * 4 + b"\0" * 4
+    for id_, (offset, metadata, _) in enumerate(bases):
+        assert dictionary_header(source[offset + 8:offset + metadata]) == (id_, False)
+
+    # Move complete frames, then rewrite both footer vectors independently of
+    # physical order. The first physical record now precedes every dictionary.
+    physical_order = [records[0], bases[2], bases[0], records[1], bases[3], records[2], bases[1]]
+    base_order = [1, 3, 0, 2]
+    record_order = [2, 0, 1]
+    physical = bytearray(source[:bases[0][0]])
+    relocated = {}
+    for block in physical_order:
+        offset, metadata, body = block
+        relocated[block] = (len(physical), metadata, body)
+        physical.extend(source[offset:offset + metadata + body])
+    assert len(physical) == footer - 8
+    reordered = physical + source[footer - 8:]
+    for vector, blocks, order in zip(vectors, (bases, records), (base_order, record_order), strict=True):
+        for slot, i in enumerate(order):
+            struct.pack_into("<qi4xq", reordered, vector + 4 + 24 * slot, *relocated[blocks[i]])
+
+    for filename, produced, order in (
+        ("file-many-dictionaries.arrow", source, range(3)),
+        ("file-many-dictionaries-reordered.arrow", bytes(reordered), record_order),
+    ):
+        path = HERE / filename
+        if regenerate:
+            path.write_bytes(produced)
+        pinned = path.read_bytes()
+        assert pinned == produced, filename
+        with ipc.open_file(pinned) as reader:
+            assert reader.schema == schema and reader.num_record_batches == len(order)
+            for i in reversed(range(len(order))):
+                batch = reader.get_batch(i)
+                batch.validate(full=True)
+                assert [col.dictionary.to_pylist() for col in batch.columns] == values
+                assert [col.indices.to_pylist() for col in batch.columns] == indices[order[i]]
+                assert [col.to_pylist() for col in batch.columns] == expected[order[i]]
+            assert [column.to_pylist() for column in reader.read_all().columns] == [
+                [value for i in order for value in expected[i][column]] for column in range(len(schema))
+            ]
+        print(f"{filename}: reproduced and read in footer order by PyArrow {pa.__version__}")
 
 
 def check_many_dictionary_deltas(regenerate):
@@ -467,6 +540,7 @@ def main():
     print("PyArrow IPC file writer refused dictionary replacement")
     check_two_dictionaries(args.regenerate)
     check_many_dictionaries(args.regenerate)
+    check_many_dictionary_file(args.regenerate)
     check_many_dictionary_deltas(args.regenerate)
     check_many_dictionary_replacements(args.regenerate)
 

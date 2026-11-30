@@ -617,6 +617,13 @@ public structure DeltaFileFooter where
   records : List FileBlock
   deriving DecidableEq, Repr
 
+/-- A flat dictionary schema and its independent footer block vectors. -/
+public structure ManyFileFooter where
+  fields : List Field
+  dictionaries : List FileBlock
+  records : List FileBlock
+  deriving DecidableEq, Repr
+
 private def signedId (bytes : KBytes) (value : Table) : Except Error Int := do
   let word ← scalar bytes value 0 8
   return if word < 2^63 then Int.ofNat word else (Int.ofNat word) - 2^64
@@ -688,13 +695,8 @@ public def readTwoFieldSchema (limits : Limits) (bytes : KBytes) :
   return (← dictionaryField bytes (← target bytes first),
     ← dictionaryField bytes (← target bytes (first + 4)))
 
-/-- Parse ordered dictionary fields and report whether the supported
-replacement feature was advertised. -/
-public def readDictionaryFieldsFor (replacement : Bool) (limits : Limits) (bytes : KBytes) :
+private def dictionaryFields (replacement : Bool) (limits : Limits) (bytes : KBytes) (payload : Table) :
     Except Error (Bool × List Field) := do
-  let (tag, payload, bodyLength) ← messageParts limits bytes
-  if tag ≠ 1 then throw (.unsupported (.messageKind tag))
-  if bodyLength ≠ 0 then throw (.malformed .bodyLength)
   let (_, first, count) ← schemaFields limits bytes payload
     (fun endian => if endian = 0 then .ok () else .error (.unsupported (.endianness endian)))
     (fun () => .ok ())
@@ -703,6 +705,15 @@ public def readDictionaryFieldsFor (replacement : Bool) (limits : Limits) (bytes
   let fields ← (List.range count).mapM fun index => do
     dictionaryField bytes (← target bytes (first + 4 * index))
   return (advertised, fields)
+
+/-- Parse ordered dictionary fields and report whether the supported
+replacement feature was advertised. -/
+public def readDictionaryFieldsFor (replacement : Bool) (limits : Limits) (bytes : KBytes) :
+    Except Error (Bool × List Field) := do
+  let (tag, payload, bodyLength) ← messageParts limits bytes
+  if tag ≠ 1 then throw (.unsupported (.messageKind tag))
+  if bodyLength ≠ 0 then throw (.malformed .bodyLength)
+  dictionaryFields replacement limits bytes payload
 
 /-- A bodyless V5 Schema declaring a bounded, nonempty list of flat
 dictionary-encoded fields. ID distinctness is checked by the stream profile. -/
@@ -1287,6 +1298,19 @@ public def Dictionary.readFileFooter (limits : Limits) (bytes : KBytes) :
   let schemaTable ← table bytes (← require (← reference bytes value 1))
   let field ← Dictionary.dictionarySchema false limits bytes schemaTable
   return ⟨field, ← readFileBlock bytes first, ← fileRecordBlocks limits bytes value⟩
+
+/-- Decode bounded vectors of dictionary and record blocks in footer order.
+The indexed reader checks that each schema ID has exactly one full base. -/
+public def Dictionary.readManyFileFooter (limits : Limits) (bytes : KBytes) :
+    Except Error Dictionary.ManyFileFooter := do
+  let value ← fileFooterTable limits bytes
+  let (first, count) ← vector bytes value 2 24 8
+  if count > limits.fields then throw (.limit .fields)
+  emptyVector bytes value 4 4 4 .customMetadata
+  let schemaTable ← table bytes (← require (← reference bytes value 1))
+  let (_, fields) ← Dictionary.dictionaryFields false limits bytes schemaTable
+  let dictionaries ← (List.range count).mapM fun i => readFileBlock bytes (first + 24 * i)
+  return ⟨fields, dictionaries, ← fileRecordBlocks limits bytes value⟩
 
 /-- Read the dictionary vector in footer order, bounding the number of deltas
 before reading their descriptors. -/

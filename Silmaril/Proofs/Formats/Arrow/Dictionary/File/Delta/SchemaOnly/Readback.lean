@@ -16,7 +16,7 @@ private theorem schema_read {limits : File.Limits} {input : KBytes} {footerStart
     (success : File.Internal.checkSchema limits input footerStart field = .ok schemaEnd) :
     ∃ size, schemaEnd = 16 + size ∧ readEnvelope limits.ipc input 8 = .ok (.metadata size) ∧
       Dictionary.readSchema limits.ipc (input.slice 16 size) = .ok field := by
-  simp only [File.Internal.checkSchema] at success
+  simp only [File.Internal.checkSchema, File.Internal.checkSchemaWith] at success
   cases envelope : readEnvelope limits.ipc input 8 with
   | error cause => simp [envelope, Except.mapError, Bind.bind, Except.bind] at success
   | ok kind =>

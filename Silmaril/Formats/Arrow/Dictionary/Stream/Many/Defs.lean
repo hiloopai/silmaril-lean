@@ -148,6 +148,11 @@ def readColumns (limits : Stream.Limits) (input : KBytes) (start : Nat)
   let frame ← (validateBatch physical message.metadata body).mapError (.frame ∘ .body)
   (Body.readColumns body physical frame.metadata.nodes frame.metadata.buffers).mapError (.frame ∘ .column)
 
+def decodeRecord (limits : Stream.Limits) (input : KBytes) (start : Nat)
+    (fields : List Field) (bindings : Bindings) (message : BatchMessage) : Except Error Batch := do
+  let columns ← readColumns limits input start fields message
+  expandColumns bindings columns
+
 structure RecordStep where
   batch : Batch
   rows : Nat
@@ -162,8 +167,7 @@ def readRecordBody (limits : Stream.Limits) (input : KBytes) (fields : List Fiel
   if count > rows then .error (.frame .rowLimit)
   else if work > cursor.work then .error .workLimit
   else do
-    let columns ← readColumns limits input (cursor.offset + 8 + size) fields message
-    let batch ← expandColumns bindings columns
+    let batch ← decodeRecord limits input (cursor.offset + 8 + size) fields bindings message
     return some ⟨batch, rows - count, cursor.advance size message.bodyLength work⟩
 
 def nextRecord (limits : Stream.Limits) (input : KBytes) (fields : List Field)

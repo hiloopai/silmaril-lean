@@ -160,15 +160,17 @@ def openFooter (limits : Limits) (input : KBytes) :
   else
     throw .wireLimit
 
-def checkSchema (limits : Limits) (input : KBytes) (footerStart : Nat) (expected : Field) :
-    Except OpenError Nat := do
+def checkSchemaWith {α : Type} [DecidableEq α] (readSchema : Arrow.Limits → KBytes → Except Arrow.Error α)
+    (limits : Limits) (input : KBytes) (footerStart : Nat) (expected : α) : Except OpenError Nat := do
   let .metadata size ← (readEnvelope limits.ipc input 8).mapError .schema
     | throw (.schema (.malformed .schemaOrder))
   let schemaEnd := 16 + size
   if schemaEnd + 8 > footerStart then throw (.schema (.malformed .truncated))
-  let field ← (Dictionary.readSchema limits.ipc (input.slice 16 size)).mapError .schema
-  if field ≠ expected then throw (.schema (.malformed .schemaOrder))
+  let fields ← (readSchema limits.ipc (input.slice 16 size)).mapError .schema
+  if fields ≠ expected then throw (.schema (.malformed .schemaOrder))
   return schemaEnd
+
+def checkSchema := checkSchemaWith Dictionary.readSchema
 
 def checkEos (limits : Limits) (input : KBytes) (footerStart : Nat) : Except OpenError Unit := do
   let eos := footerStart - 8
@@ -227,15 +229,18 @@ def Index.readBatchAt {limits : Limits} {input : KBytes} (index : Index limits i
 
 namespace Internal
 
-def observeRecords {α : Type} (read : α → Except BatchError Stream.Batch) :
-    List α → Observation
-  | [] => ⟨[], none⟩
+def observePrefix {α ε β : Type} (read : α → Except ε β) : List α → List β × Option ε
+  | [] => ([], none)
   | record :: rest =>
     match read record with
-    | .error cause => ⟨[], some cause⟩
+    | .error cause => ([], some cause)
     | .ok batch =>
-      let suffix := observeRecords read rest
-      ⟨batch :: suffix.batches, suffix.failure⟩
+      let suffix := observePrefix read rest
+      (batch :: suffix.1, suffix.2)
+
+def observeRecords {α : Type} (read : α → Except BatchError Stream.Batch) (records : List α) : Observation :=
+  let result := observePrefix read records
+  ⟨result.1, result.2⟩
 
 end Internal
 
