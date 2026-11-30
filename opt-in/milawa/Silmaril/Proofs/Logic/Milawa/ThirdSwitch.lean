@@ -3,6 +3,7 @@ module
 public import Silmaril.Logic.Milawa.ThirdSwitch.Defs
 import Silmaril.Logic.Milawa.SecondSwitch.Thms
 import Silmaril.Logic.Milawa.Level3.Thms
+import Silmaril.Logic.Milawa.Admission.Thms
 
 public section
 
@@ -63,5 +64,28 @@ theorem restricted_verify_derivable {state : Restricted} {raw : FirstSwitch.RawC
       · simp [Restricted.verify, exact, wellFormed, gate] at accepted
     · simp [Restricted.verify, exact, wellFormed] at accepted
   · simp [Restricted.verify, exact] at accepted
+
+theorem verifyFidelity_refines {prior : SecondSwitch.Restricted} {raw : FirstSwitch.RawCommand}
+    {proof : Level3.Proof} {next : Predecessor} (accepted : verifyFidelity prior raw proof = .ok next) :
+    prior.verify raw (Staged.fidelity candidate) proof = .ok next.state.history := by
+  unfold verifyFidelity at accepted
+  split at accepted <;> try contradiction
+  split at accepted <;> try contradiction
+  rename_i checked
+  cases accepted
+  exact checked
+
+theorem restricted_verify_refines {state : Restricted} {raw : FirstSwitch.RawCommand}
+    {statement : Formula} {proof : Level3.Proof} {next : Admission.State}
+    (accepted : state.verify raw statement proof = .ok next) :
+    ∃ appeal, (Admission.Event.verify ⟨"", statement, appeal⟩).admit state.history = .ok next := by
+  have derived := restricted_verify_derivable accepted
+  simp only [Restricted.verify] at accepted
+  split at accepted <;> try contradiction
+  split at accepted <;> try contradiction
+  split at accepted <;> try contradiction
+  split at accepted <;> try contradiction
+  cases accepted
+  exact Admission.Event.verify_of_derivable state.history derived
 
 end Silmaril.Milawa.ThirdSwitch.Proofs

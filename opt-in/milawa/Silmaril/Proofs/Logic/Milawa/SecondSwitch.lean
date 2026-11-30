@@ -99,4 +99,22 @@ theorem restricted_define_derivable {state next : Restricted} {event : Admission
       simp only [Bool.and_eq_true, beq_iff_eq] at checked
       exact ⟨ready, prepared, ordered ▸ Level3.derivable checked.2⟩
 
+theorem restricted_define_refines {state next : Restricted} {event : Admission.DefineEvent}
+    {proof : Level3.Proof} (accepted : state.define event proof = .ok next) :
+    ∃ appeals, { event with appeals }.admit state.history = .ok next.history := by
+  cases declared : proof.dag.claims with
+  | none => simp [Restricted.define, declared] at accepted
+  | some claims =>
+    cases admitted : event.admitWith state.history claims
+        (fun ctx => wrapperGate ctx && Level3.check ctx proof == some claims) with
+    | error => simp [Restricted.define, declared, admitted, bind, Except.bind] at accepted
+    | ok history =>
+      have same : ({ history } : Restricted) = next := by
+        simpa [Restricted.define, declared, admitted, bind, Except.bind, pure, Except.pure] using accepted
+      subst next
+      apply Admission.DefineEvent.admitWith_derivable admitted
+      intro ctx checked
+      simp only [Bool.and_eq_true, beq_iff_eq] at checked
+      exact Level3.derivable checked.2
+
 end Silmaril.Milawa.SecondSwitch.Proofs

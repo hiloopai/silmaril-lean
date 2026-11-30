@@ -49,4 +49,10 @@ theorem restricted_define_derivable {state next : Restricted} {event : Admission
       ∀ f ∈ event.obligations, BaselineDerivable ready.context f :=
   Proofs.restricted_define_derivable accepted
 
+/-- Graph DEFINE and baseline DEFINE produce exactly the same admitted history. -/
+theorem restricted_define_refines {state next : Restricted} {event : Admission.DefineEvent}
+    {proof : Level3.Proof} (accepted : state.define event proof = .ok next) :
+    ∃ appeals, { event with appeals }.admit state.history = .ok next.history :=
+  Proofs.restricted_define_refines accepted
+
 end Silmaril.Milawa.SecondSwitch

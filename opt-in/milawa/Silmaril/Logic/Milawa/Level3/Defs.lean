@@ -246,9 +246,9 @@ private def lowerNode (ctx : Context) (arity : String → Nat → Bool)
 
 def lower (ctx : Context) (proof : Proof) : Option Dag := do
   if proof.dag.nodes.size != proof.extras.size then none else
-    let index := Level2.indexArities ctx.arities
+    let index := indexArities ctx.arities
     let entries := proof.dag.nodes.toList.zip proof.extras.toList
-    let (indices, nodes) ← entries.foldlM (lowerNode ctx (Level2.indexedArity index)) (#[], #[])
+    let (indices, nodes) ← entries.foldlM (lowerNode ctx (indexedArity index)) (#[], #[])
     return ⟨nodes, ← proof.dag.roots.mapM (fun i => indices[i]?)⟩
 
 /-- Check each emitted step and require the exact ordered source root conclusions. -/

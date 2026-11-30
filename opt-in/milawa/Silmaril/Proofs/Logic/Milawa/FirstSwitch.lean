@@ -97,17 +97,6 @@ theorem dag_verify_refines {state next : State} {raw : RawCommand} {statement : 
   cases accepted
   exact Admission.Event.verify_of_derivable state.history derived
 
-private theorem ordered_witnesses {ctx : Context} (claims : List Formula)
-    (proved : ∀ f ∈ claims, BaselineDerivable ctx f) :
-    ∃ proofs, proofs.map Appeal.conclusion = claims ∧ Appeal.checkList ctx proofs = true := by
-  induction claims with
-  | nil => exact ⟨[], rfl, rfl⟩
-  | cons head tail ih =>
-    obtain ⟨proof, checked, exactClaim⟩ := proved head (by simp)
-    obtain ⟨rest, order, checks⟩ := ih (fun f mem => proved f (List.mem_cons_of_mem _ mem))
-    exact ⟨proof :: rest, by simp [exactClaim, order],
-      by simp [Appeal.checkList_cons, checked, checks]⟩
-
 theorem dag_define_refines {state next : State} {definition : Admission.DefineEvent}
     {dag : Level2.Dag} (accepted : state.admitDagDefine definition dag = .ok next) :
     ∃ proofs, { definition with appeals := proofs }.admit state.history = .ok next.history := by
@@ -122,8 +111,8 @@ theorem dag_define_refines {state next : State} {definition : Admission.DefineEv
         simp only [State.admitDagDefine, active, ne_eq, not_true_eq_false, ite_false,
           claims, admitted, Except.map, Except.ok.injEq] at accepted
         subst next
-        exact Admission.DefineEvent.admitWith_witness admitted (fun _ checked =>
-          ordered_witnesses formulas (Level2.Dag.derivable (of_decide_eq_true checked)))
+        exact Admission.DefineEvent.admitWith_derivable admitted (fun _ checked =>
+          Level2.Dag.derivable (of_decide_eq_true checked))
   · simp [State.admitDagDefine, active] at accepted
 
 theorem switch_authorized {state next : State} {name : String}

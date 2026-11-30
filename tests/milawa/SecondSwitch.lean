@@ -138,6 +138,8 @@ public def main (args : List String) : IO Unit := do
 #print axioms SecondSwitch.fidelity_derivable
 #print axioms SecondSwitch.restricted_verify_derivable
 #print axioms Admission.Event.verify_of_derivable
+#print axioms Admission.DefineEvent.admitWith_derivable
 #print axioms SecondSwitch.verifyFidelity_refines
 #print axioms SecondSwitch.restricted_verify_refines
 #print axioms SecondSwitch.restricted_define_derivable
+#print axioms SecondSwitch.restricted_define_refines

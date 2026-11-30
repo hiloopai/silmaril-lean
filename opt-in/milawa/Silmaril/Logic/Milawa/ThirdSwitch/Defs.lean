@@ -31,7 +31,7 @@ structure Predecessor where
   state : SecondSwitch.Restricted
   fidelity : Option (Fidelity state) := none
 
-def verifyFidelity (prior : SecondSwitch.Restricted) (raw : RawCommand) (proof : Level3.Proof) :
+@[expose] def verifyFidelity (prior : SecondSwitch.Restricted) (raw : RawCommand) (proof : Level3.Proof) :
     Except String Predecessor :=
   if exact : exactFidelity raw then
     match checked : prior.verify raw (Staged.fidelity candidate) proof with

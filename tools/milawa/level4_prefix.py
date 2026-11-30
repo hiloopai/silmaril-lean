@@ -11,6 +11,7 @@ STREAMS = {
     "through-level4-restored.events": "32b28e2a129dccc56d27044e0eae7979203f5b6e8baeb5025c105e1f1de85b35",
 }
 LEVEL4_MANIFEST_SHA256 = "8eabd58ce841d34a47c004db63ac9153c6d6e6423339f45d3b41b58adf1f6796"
+CUMULATIVE_MANIFEST_SHA256 = "a9a9aed9dbdbd958a1a323f7f7364c1fd58e0f8109e0a179c401c7cddae8ebc2"
 SECOND_SWITCH_SHA256 = "1a57eeae63ddbd12de28cc951d8f39112717114a2812e171b405acdb02717f29"
 REPAIRS = (5722, 5723)
 READER = re.compile(rb' "(Proofs/(?:level4|level4-reconstructed)/[^"\\]+)"\)\n$')
@@ -21,6 +22,25 @@ def read_checked(path, expected):
     if sha256(data).hexdigest() != expected:
         raise ValueError(f"{path}: expected SHA-256 {expected}")
     return data
+
+
+def level4_manifest(audit):
+    try:
+        return read_checked(audit / "level4-present.tsv", LEVEL4_MANIFEST_SHA256)
+    except FileNotFoundError:
+        # The reference audit emits one cumulative manifest. Its rows use the
+        # same order and bytes as the separately published stage manifest.
+        cumulative = read_checked(audit / "manifest.tsv", CUMULATIVE_MANIFEST_SHA256)
+        stage = []
+        for row in cumulative.splitlines(keepends=True):
+            name = row.rstrip(b"\n").rsplit(b"\t", 1)[1]
+            if name == b"Proofs/level4.events" or name.startswith(
+                    (b"Proofs/level4/", b"Proofs/level4-reconstructed/")):
+                stage.append(row)
+        data = b"".join(stage)
+        if sha256(data).hexdigest() != LEVEL4_MANIFEST_SHA256:
+            raise ValueError("Level 4 rows differ from the pinned stage manifest")
+        return data
 
 
 def load(audit):
@@ -36,7 +56,7 @@ def load(audit):
         raise ValueError("unexpected differences between literal and repaired streams")
     if sha256(b"".join(repaired[:5658])).hexdigest() != SECOND_SWITCH_SHA256:
         raise ValueError("repaired stream has a different predecessor")
-    files = manifest_table(read_checked(audit / "level4-present.tsv", LEVEL4_MANIFEST_SHA256))
+    files = manifest_table(level4_manifest(audit))
     return literal, repaired, files
 
 
@@ -47,6 +67,8 @@ def stage_level4(milawa, audit, work, through):
         missing = milawa / name
         if missing.exists() or missing.is_symlink():
             raise ValueError(f"unexpected file at the known absent literal path {name}")
+    if through >= REPAIRS[0]:
+        (work / "level4-literal-failure.events").write_bytes(literal[REPAIRS[0] - 1])
     stage_file(milawa, files, "Proofs/level4.events")
     records = []
     for line in repaired[5658:through]:

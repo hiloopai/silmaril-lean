@@ -34,6 +34,21 @@ private def requireRejection {α : Type} (result : Except String α) (expected :
   | .error reason => if reason == expected then .ok () else .error reason
   | .ok _ => .error "third-switch negative control unexpectedly accepted"
 
+def standardizeNegativeStatement : Formula :=
+  let term := Level4.notTerm (.var "X")
+  .pequal term term
+
+/-- Decode the pinned Level 4 control once for both native checkers. -/
+def readStandardizeNegativeControl (control : RawCommand) (text : String) :
+    Except String (RawCommand × Level3.Proof) := do
+  let claim := standardizeNegativeStatement.toObject
+  let header := Object.application "VERIFY" [.symbol "STANDARDIZE-NEGATIVE-CONTROL", claim]
+  let appeal := Object.application "CLAUSE.STANDARDIZE-NEGATIVE-TERM-BLDR" [claim]
+  let (raw, proof) ← readLevel4Dag text false
+  if control.header != header || control.path != some "Proofs/standardize-negative-control.proof" || raw != appeal then
+    throw "expected the exact Level 4 successor control"
+  return ({ control with proof := some raw }, proof)
+
 /-- Consume the original fidelity and SWITCH from the checked 6,821 state.
 Both checkers receive the same typed control appeal in the same admitted theory. -/
 def thirdSwitchTail (prior : SecondSwitch.Restricted)
@@ -44,16 +59,8 @@ def thirdSwitchTail (prior : SecondSwitch.Restricted)
   let (rawFidelity, fidelityProof) ← readLevel3Dag fidelityText false
   let verified ← ThirdSwitch.verifyFidelity prior { fidelity with proof := some rawFidelity }
     fidelityProof
-  let arg := Level4.notTerm (.var "X")
-  let statement := Formula.pequal arg arg
-  let expectedHeader := Object.application "VERIFY"
-    [.symbol "STANDARDIZE-NEGATIVE-CONTROL", statement.toObject]
-  let expectedAppeal := Object.application "CLAUSE.STANDARDIZE-NEGATIVE-TERM-BLDR" [statement.toObject]
-  let (rawProof, controlProof) ← readLevel4Dag controlText false
-  if control.header != expectedHeader || control.path != some "Proofs/standardize-negative-control.proof" ||
-      rawProof != expectedAppeal then
-    throw "expected the exact Level 4 successor control"
-  let control := { control with proof := some rawProof }
+  let (control, controlProof) ← readStandardizeNegativeControl control controlText
+  let statement := standardizeNegativeStatement
   requireRejection (verified.state.verify control statement controlProof)
     "VERIFY has no checked Level 1 witness"
   let installed ← verified.install switch pins
