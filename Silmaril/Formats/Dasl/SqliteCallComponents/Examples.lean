@@ -40,7 +40,7 @@ private def inputs : List (System.FilePath × String) :=
   let _ ← IO.Process.run {
     cmd := "bash"
     args := #[(tools / "replay.sh").toString, output.toString]
-    env := #[("WIRE", some "0")]
+    env := #[("WIRE", some "0"), ("PYTHONPATH", some tools.toString)]
   }
   let files ← (output / "fixture").readDir
   let values := (files.filter (·.fileName.endsWith ".value.json")).map (·.path.toString)
