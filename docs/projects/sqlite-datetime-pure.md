@@ -33,7 +33,10 @@ that reply to `supplyCurrent`. Omission takes SQLite's early return and bypasses
 `finish`. An explicit time-value goes through each one-based modifier and then
 `finish`, which counts the time-value and its modifiers. For `.zone operation state`
 from `applyModifier`, check purity before examining provenance. Resume at the
-following modifier with the returned state. For `timediff`, finish the two input
+following modifier with the returned state. SQLite can update the civil caches or
+iJD after a calendar computation sets the error flag. The modifier step retains
+those updates for a subsequent zone operation, and `finish` returns NULL if the
+error flag is still set. For `timediff`, finish the two input
 values separately, target first, before calling `outputDifference`.
 
 `admit` distinguishes an excessive argument count from wrong registered arity.

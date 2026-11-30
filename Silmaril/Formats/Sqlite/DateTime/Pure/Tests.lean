@@ -36,6 +36,25 @@ private def localState : DateState :=
 #guard admit { functionArgs := 1 } .timediff 3 = .error (.tooManyArguments .timediff 3)
 #guard admit {} .timediff 3 = .error (.wrongArity .timediff 3)
 
+-- The modifier stage retains SQLite's error flag alongside later cache writes.
+private def belowGrid : DateState := { iJD := some (-msPerDay) }
+private def reset : DateState := { error := some .invalidDate }
+private def endAfterReset : DateState :=
+  { reset with hms := some ⟨23, 59, Float.Model.ofScientific 59999 (-3)⟩ }
+
+#guard applyModifier 2 (text "end of day") belowGrid = .ok (.state endAfterReset)
+#guard applyModifier 2 (text "end of year") belowGrid = .ok (.state endAfterReset)
+#guard applyModifier 2 (text "end of month") belowGrid =
+  .ok (.state { reset with iJD := some (unixEpoch + 946684799999) })
+#guard applyModifier 2 (text "weekday +1") belowGrid =
+  .ok (.state { reset with iJD := some (unixEpoch + 946857600000) })
+#guard (parseFixedText "2000-01-01").any (fun state =>
+  applyModifier 1 (text "+10000 years") state == .ok (.state reset))
+#guard applyModifier 2 (text "+1 day") reset =
+  .ok (.state { reset with iJD := some (unixEpoch + 946771200000) })
+#guard applyModifier 3 (text "localtime") endAfterReset = .ok (.zone .localtime endAfterReset)
+#guard finish 3 endAfterReset = .error .null
+
 -- The two raw fields coexist on the overlapping Unix/JD input range.
 private def numeric : DateState := setRawDateNumber (Float.Model.ofNat 1)
 #guard numeric.rawSeconds = some (Float.Model.ofNat 1)

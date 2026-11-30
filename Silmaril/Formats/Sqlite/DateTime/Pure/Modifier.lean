@@ -52,26 +52,46 @@ private def autoAdjust (state : DateState) : DateState :=
       installEpoch state (epochMillis r)
     else state
 
+-- In parseModifier, C cache computations consult validity bits and can
+-- continue with isError set. The flag still controls the final isDate check.
+private def computeJDForModifier (state : DateState) : DateState :=
+  let computed := { state with error := none }.computeJD
+  { computed with error := computed.error.or state.error }
+
+private def computeYMDForModifier (state : DateState) : DateState :=
+  let computed := { state with error := none }.computeYMD
+  { computed with error := computed.error.or state.error }
+
+private def computeYMD_HMSForModifier (state : DateState) : DateState :=
+  let state := computeYMDForModifier state
+  let computed := { state with error := none }.computeHMS
+  { computed with error := computed.error.or state.error }
+
 private def bound (state : DateState) (ending : Bool) (unit : String) : Stage DateState := do
   if unit != "day" && unit != "month" && unit != "year" then throw .null
   if state.iJD.isNone && state.ymd.isNone && state.hms.isNone then throw .null
-  let state := state.computeYMD
-  let some date := state.ymd | return state
+  let state := computeYMDForModifier state
+  -- C fills HMS even if computeYMD reset the object. The YMD edits below
+  -- leave validYMD false when that cache is absent.
   let time : HMS := if ending then ⟨23, 59, Float.Model.ofScientific 59999 (-3)⟩
     else ⟨0, 0, Float.Model.ofNat 0⟩
   let state := { state with hms := some time, iJD := none, rawSeconds := none, tzMinutes := 0 }
   match unit with
   | "day" => return state
   | "year" =>
-    let date := if ending then { date with month := 12, day := 31 }
-      else { date with month := 1, day := 1 }
-    return { state with ymd := some date }
+    return { state with ymd := state.ymd.map fun date =>
+      if ending then { date with month := 12, day := 31 }
+      else { date with month := 1, day := 1 } }
   | "month" =>
-    let date := { date with day := 1 }
-    if ending then
-      let state := (setShiftedDate state (shiftCivilMonth date 0 1)).computeJD
-      return shiftIJD state (-((state.nFloor : Int) + 1) * msPerDay)
-    else return { state with ymd := some date }
+    let state := { state with ymd := state.ymd.map ({ · with day := 1 }) }
+    if !ending then return state
+    let state := match state.ymd with
+      | some date => setShiftedDate state (shiftCivilMonth date 0 1)
+      | none => { state with nFloor := 0 }
+    -- SQLite computes the default date when validYMD is false, even with
+    -- isError set. Preserve that flag for finish or a later zone effect.
+    let computed := computeJDForModifier state
+    return shiftIJD computed (-((computed.nFloor : Int) + 1) * msPerDay)
   | _ => throw .null
 
 private def weekday (state : DateState) (input : List Char) : Stage DateState := do
@@ -79,8 +99,8 @@ private def weekday (state : DateState) (input : List Char) : Stage DateState :=
   if !(Float.Model.ofInt (-6) ≤ r && r ≤ Float.Model.ofNat 6) then throw .null
   let n := r.toInt64.toInt
   if !(r == Float.Model.ofInt n) then throw .null
-  let fields := state.computeYMD_HMS
-  let state := ({ fields with iJD := none, tzMinutes := 0 } : DateState).computeJD
+  let fields := computeYMD_HMSForModifier state
+  let state := computeJDForModifier { fields with iJD := none, tzMinutes := 0 }
   let some jd := state.iJD | return state
   let today := ((jd + 3 * noonOffset).tdiv msPerDay).tmod 7
   let target := (n.natAbs : Int)
@@ -105,7 +125,7 @@ private def unitScale : String → Option UnitScale
 private def addUnits (state : DateState) (r : Float.Model) (input : List Char) : Stage DateState := do
   let name := (input.dropWhile Internal.isSpace).map Char.toLower
   if name.length < 3 || name.length > 10 then throw .null
-  let state := { state.computeJD with nFloor := 0 }
+  let state := { computeJDForModifier state with nFloor := 0 }
   if state.error == some .nonfiniteSeconds then throw (.unsupported .nonfiniteFraction)
   let name := if name.getLast? == some 's' then name.dropLast else name
   let some unit := unitScale (String.ofList name) | throw .null
@@ -113,7 +133,7 @@ private def addUnits (state : DateState) (r : Float.Model) (input : List Char) :
   if !(-limit < r && r < limit) then throw .null
   let (state, fraction) :=
     if unit.calendar == 0 then (state, r) else
-      let fields := state.computeYMD_HMS
+      let fields := computeYMD_HMSForModifier state
       let whole := r.toInt64.toInt
       let state := match fields.ymd with
         | some date => setShiftedDate fields
@@ -125,7 +145,7 @@ private def addUnits (state : DateState) (r : Float.Model) (input : List Char) :
   let rounder := if r < Float.Model.ofNat 0 then -half else half
   let delta := (fraction * Float.Model.ofNat 1000 * Float.Model.ofNat unit.seconds + rounder)
     |>.toInt64.toInt
-  return shiftIJD state.computeJD delta
+  return shiftIJD (computeJDForModifier state) delta
 
 private def addClock (state : DateState) (direction : Int) (input : List Char) : Stage DateState := do
   let some clock := Internal.parseHMS input | throw .null
