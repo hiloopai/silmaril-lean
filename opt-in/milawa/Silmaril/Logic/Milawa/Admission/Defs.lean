@@ -153,6 +153,12 @@ def DefineEvent.check (event : DefineEvent) (state : State)
     (checkProofs : Context → List Appeal → Bool := Appeal.checkList) : Except String State :=
   event.checkWith state (event.appeals.map Appeal.conclusion) (fun ctx => checkProofs ctx event.appeals)
 
+def DefineEvent.admitWith (event : DefineEvent) (state : State) (conclusions : List Formula)
+    (checkProofs : Context → Bool) : Except String State := do
+  let next ← event.checkWith state conclusions checkProofs
+  return { next with context := { next.context with
+    axioms := insertFormula event.equation state.context.axioms } }
+
 def DefineEvent.admit (event : DefineEvent) (state : State)
     (checkProofs : Context → List Appeal → Bool := Appeal.checkList) : Except String State := do
   let next ← event.check state checkProofs

@@ -20,8 +20,13 @@
     "sha256": "93c94e4ace959f42827122b923d6c1baac81160b9164878cad2b3dc95071ce79"
   },
   "firstSwitchManifest": {
-    "url": "https://raw.githubusercontent.com/hiloopai/silmaril-lean/3c32f035337e055ba24a0327b8a4f9ee8a9e6644/tools/milawa-bootstrap/reference.tsv",
+    "url": "https://raw.githubusercontent.com/hiloopai/silmaril-lean/150ddd042934663a7f4b5ef5f190686e10545e13/tools/milawa-bootstrap/reference.tsv",
     "bytes": 606389,
     "sha256": "e319c8c7d3b694265af045a53677f179e843fd412f7c32f5d641d050ae9bc499"
+  },
+  "level3Manifest": {
+    "url": "https://raw.githubusercontent.com/hiloopai/silmaril-lean/15c400b3647399a62023bb346926e91c0b171811/tools/milawa-bootstrap/level3-reference.tsv",
+    "bytes": 143756,
+    "sha256": "d0d1cecf76aa33abcdb652abba54a6c5e92f1d581894e150430bd491a5249a33"
   }
 }

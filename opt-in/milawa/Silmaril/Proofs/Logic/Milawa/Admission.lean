@@ -73,12 +73,12 @@ private theorem prepare_preserves {state next : State} {name : String} {formals 
   exact ⟨rfl, rfl, rfl, rfl⟩
 
 private theorem define_checked {state next : State} {event : DefineEvent}
-    (checked : event.check state = .ok next) :
+    {conclusions : List Formula} {checker : Context → Bool}
+    (checked : event.checkWith state conclusions checker = .ok next) :
     state.prepare event.name event.formals (.function event.formals event.rawBody) = .ok next ∧
       closedOver event.formals event.body = true ∧ closedOver event.formals event.measure = true ∧
-      event.appeals.map Appeal.conclusion = event.obligations ∧
-      Appeal.checkList next.context event.appeals = true := by
-  unfold DefineEvent.check DefineEvent.checkWith at checked
+      conclusions = event.obligations ∧ checker next.context = true := by
+  unfold DefineEvent.checkWith at checked
   cases body : translateTerm event.rawBody with
   | error => simp [body, Bind.bind, Except.bind] at checked
   | ok translated =>
@@ -104,6 +104,57 @@ private theorem define_checked {state next : State} {event : DefineEvent}
               · rename_i proofs
                 cases checked
                 simp_all
+
+theorem define_admitWith_obligations {state next : State} {event : DefineEvent}
+    {conclusions : List Formula} {checker : Context → Bool}
+    (accepted : event.admitWith state conclusions checker = .ok next) :
+    ∃ ready, state.prepare event.name event.formals (.function event.formals event.rawBody) = .ok ready ∧
+      conclusions = event.obligations ∧ checker ready.context = true := by
+  unfold DefineEvent.admitWith at accepted
+  cases checked : event.checkWith state conclusions checker with
+  | error => simp [checked, Bind.bind, Except.bind] at accepted
+  | ok ready =>
+    obtain ⟨prepared, _, _, order, proofs⟩ := define_checked checked
+    exact ⟨ready, prepared, order, proofs⟩
+
+theorem define_admit_obligations {state next : State} {event : DefineEvent}
+    {checker : Context → List Appeal → Bool}
+    (accepted : event.admit state checker = .ok next) :
+    ∃ ready, state.prepare event.name event.formals (.function event.formals event.rawBody) = .ok ready ∧
+      event.appeals.map Appeal.conclusion = event.obligations ∧
+      checker ready.context event.appeals = true := by
+  unfold DefineEvent.admit at accepted
+  cases checked : event.check state checker with
+  | error => simp [checked, Bind.bind, Except.bind] at accepted
+  | ok ready =>
+    obtain ⟨prepared, _, _, order, proofs⟩ := define_checked checked
+    exact ⟨ready, prepared, order, proofs⟩
+
+theorem define_admitWith_witness {state next : State} {event : DefineEvent}
+    {conclusions : List Formula} {checker : Context → Bool}
+    (accepted : event.admitWith state conclusions checker = .ok next)
+    (witnesses : ∀ ctx, checker ctx = true →
+      ∃ proofs, proofs.map Appeal.conclusion = conclusions ∧ Appeal.checkList ctx proofs = true) :
+    ∃ proofs, { event with appeals := proofs }.admit state = .ok next := by
+  unfold DefineEvent.admitWith at accepted
+  cases checked : event.checkWith state conclusions checker with
+  | error => simp [checked, Bind.bind, Except.bind] at accepted
+  | ok ready =>
+    obtain ⟨prep, _, _, _, passed⟩ := define_checked checked
+    obtain ⟨proofs, order, verified⟩ := witnesses ready.context passed
+    let witnessed := { event with appeals := proofs }
+    have obligations : { event with appeals := proofs }.obligations = event.obligations := by
+      cases event
+      rfl
+    have equation : witnessed.equation = event.equation := by
+      cases event
+      rfl
+    have same : witnessed.check state = event.checkWith state conclusions checker := by
+      simp only [DefineEvent.check, DefineEvent.checkWith, witnessed, order, obligations, prep,
+        Bind.bind, Except.bind, passed, verified]
+    refine ⟨proofs, ?_⟩
+    change witnessed.admit state = .ok next
+    simpa only [DefineEvent.admit, same, checked, equation] using accepted
 
 private theorem skolem_checked {state next : State} {event : SkolemEvent}
     (checked : event.check state = .ok next) :

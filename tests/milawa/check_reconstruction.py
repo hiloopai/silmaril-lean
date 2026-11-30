@@ -14,9 +14,13 @@ def check():
     first = b'(VERIFY FIRST (PEQUAL* X X) "Proofs/p1.proof")\n'
     second = b'(DEFINE F (X) X 0 NIL "Proofs/p2.proof")\n'
     third = b'(SKOLEM G X () X)\n'
+    switch = b'(SWITCH LEVEL2.PROOFP)\n'
+    successor = b'(VERIFY NEXT (PEQUAL* X X) "Proofs/p1.proof")\n'
     source = {
         "Proofs/utilities.events": first + second + b'(FINISH "utilities")\n',
         "Proofs/logic.events": third + b'(FINISH "logic")\n',
+        "Proofs/level2.events": switch + b'(FINISH "level2")\n',
+        "Proofs/level3.events": successor + b'(FINISH "level3")\n',
         "Proofs/p1.proof": b'(AXIOM (PEQUAL* X X))\n',
         "Proofs/p2.proof": b'()\n',
     }
@@ -36,6 +40,13 @@ def check():
         assert [record for record, _ in records] == [first, second, third] and blocked is None
         assert (complete / "history.events").read_bytes() == first + second + third
         assert (complete / "Proofs/p1.proof").read_bytes() == source["Proofs/p1.proof"]
+        extended = Path(scratch) / "extended"
+        extended.mkdir()
+        records, _, blocked = stage_prefix(
+            root, manifest, extended, 5, ("utilities", "logic", "level2", "level3"))
+        expected = [first, second, third, switch, successor]
+        assert [record for record, _ in records] == expected and blocked is None
+        assert (extended / "history.events").read_bytes() == b"".join(expected)
         (root / "Proofs/p2.proof").write_bytes(b'T \n')
         records, _, blocked = stage_prefix(root, manifest, corrupt, 3)
         assert [record for record, _ in records] == [first]
