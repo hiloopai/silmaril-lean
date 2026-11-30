@@ -1,0 +1,97 @@
+{
+  "schema": 1,
+  "fixtureCommit": "44cd86269f54efd2f34fc014b0ca02d03bee5c31",
+  "symbol": "sqlite3VarintLen",
+  "abi": "SysV AMD64",
+  "profiles": {
+    "diagnostic-gcc": {
+      "profile": {
+        "version": "3.54.1",
+        "recipe": "GCC -O2 -fno-inline, diagnostic",
+        "path": "no-inline/gcc.so",
+        "vendored": false,
+        "sha256": "3466c1e95e824cda0ac51cd4a350936aae50bcd9d7362e200eb66e4ac35e1f2d",
+        "counts": [
+          2612,
+          2597,
+          75,
+          9,
+          2528,
+          0
+        ]
+      },
+      "extent": {
+        "sha256": "3466c1e95e824cda0ac51cd4a350936aae50bcd9d7362e200eb66e4ac35e1f2d",
+        "symbolTable": 26,
+        "symbolIndex": 101,
+        "sectionIndex": 12,
+        "fileOffset": 61744,
+        "address": 61744,
+        "size": 33
+      },
+      "bodyHex": "48c1ef07b80100000074150f1f44000083c00148c1ef0775f7c3660f1f440000c3",
+      "bodySha256": "dfc3f00883926a730c471575e548128850d6ca6c0d41d5c749a6f7296262ae1d",
+      "hasRelocation": false,
+      "stream": [
+        "shr rdi,0x7",
+        "mov eax,0x1",
+        "je -> instruction 7",
+        "add eax,0x1",
+        "shr rdi,0x7",
+        "jne -> instruction 3",
+        "ret",
+        "ret"
+      ],
+      "maxRetirements": 32,
+      "admission": "Silmaril.Elf.Corpus.SqliteVarintLen.gcc_admits",
+      "theorem": "SqliteVarintLenResults.gcc_source"
+    },
+    "diagnostic-clang": {
+      "profile": {
+        "version": "3.54.1",
+        "recipe": "Clang -O2 -fno-inline, diagnostic",
+        "path": "no-inline/clang-19.so",
+        "vendored": false,
+        "sha256": "c4e727fbbcf703cf10bbcf9a0a1f4c65c749d4e234c8b6ec03f7edef69a96d5f",
+        "counts": [
+          2603,
+          2597,
+          43,
+          8,
+          2552,
+          0
+        ]
+      },
+      "extent": {
+        "sha256": "c4e727fbbcf703cf10bbcf9a0a1f4c65c749d4e234c8b6ec03f7edef69a96d5f",
+        "symbolTable": 26,
+        "symbolIndex": 978,
+        "sectionIndex": 12,
+        "fileOffset": 235088,
+        "address": 235088,
+        "size": 51
+      },
+      "bodyHex": "b8010000004881ff8000000072244889f96666666666662e0f1f84000000000048c1e907ffc04881ffff3f00004889cf77eec3",
+      "bodySha256": "f19dcf1252bbfa507315f306131face9b7948ab6f30389ec7edb6d5eb7944dcb",
+      "hasRelocation": false,
+      "stream": [
+        "mov eax,0x1",
+        "cmp rdi,0x80",
+        "jb -> instruction 9",
+        "mov rcx,rdi",
+        "shr rcx,0x7",
+        "inc eax",
+        "cmp rdi,0x3fff",
+        "mov rdi,rcx",
+        "ja -> instruction 4",
+        "ret"
+      ],
+      "maxRetirements": 51,
+      "admission": "Silmaril.Elf.Corpus.SqliteVarintLen.clang_admits",
+      "theorem": "SqliteVarintLenResults.clang_source"
+    }
+  },
+  "streamRelation": "different-normalized-streams",
+  "typedContract": "Silmaril.Compiler.C.PureSpec.Sqlite.VarintLen.contract",
+  "sharedResultTheorem": "SqliteVarintLenResults.source_agrees"
+}
