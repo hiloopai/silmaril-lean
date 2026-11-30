@@ -2,7 +2,7 @@ module
 
 public import Silmaril.X86.PureLeaf.SqliteBatchA.Thms
 
-/-! Pinned symbol bodies from tools/sqlite-pure-batch-a/receipts.json.
+/-! Pinned symbol bodies from scripts/sqlite-pure-batch-a/receipts.json.
 The batch replay driver independently extracts the ELFs and checks this file. -/
 
 @[expose] public section

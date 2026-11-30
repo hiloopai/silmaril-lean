@@ -13,8 +13,9 @@ import tempfile
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
-FIXTURE = HERE.parent / "sqlite-pure-fixture"
-sys.path[:0] = [str(HERE.parent / "sqlite-leaf-bundle"), str(FIXTURE)]
+TOOLS = ROOT / "tools"
+FIXTURE = TOOLS / "sqlite-pure-fixture"
+sys.path[:0] = [str(TOOLS / "sqlite-leaf-bundle"), str(FIXTURE)]
 
 from elf import Elf
 from scan import elf_layout
@@ -124,7 +125,7 @@ def render_receipts(rows):
 
 public import {NAMESPACE}.Thms
 
-/-! Pinned symbol bodies from tools/sqlite-pure-batch-a/receipts.json.
+/-! Pinned symbol bodies from scripts/sqlite-pure-batch-a/receipts.json.
 The batch replay driver independently extracts the ELFs and checks this file. -/
 
 @[expose] public section

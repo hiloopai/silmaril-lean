@@ -27,7 +27,7 @@ The unsigned product wraps modulo `2^32`, which is a multiple of the final
 hash modulus. Signed overflow is outside the C domain. The exponent results
 are the integer expressions used by SQLite's approximation. Lean proves
 the signed and unsigned interpretations of the low-word arithmetic against
-these formulas. [Pinned source and coordinates](receipts.json) · [C model](../../Silmaril/X86/PureLeaf/SqliteBatchA/Defs.lean) · [Arithmetic and lowering proofs](../../Silmaril/Proofs/X86/PureLeaf/SqliteBatchA/Sound.lean)
+these formulas. [Pinned source and coordinates](../../scripts/sqlite-pure-batch-a/receipts.json) · [C model](../../Silmaril/X86/PureLeaf/SqliteBatchA/Defs.lean) · [Arithmetic and lowering proofs](../../Silmaril/Proofs/X86/PureLeaf/SqliteBatchA/Sound.lean)
 
 ## Modeled SysV AMD64 state
 
@@ -49,7 +49,7 @@ execution, OS loader behavior and inlined copies are outside this scope.
 
 ## Host provenance and ledger import
 
-[`receipts.json`](receipts.json) uses schema `sqlite-pure-batch-a/v1`.
+[`receipts.json`](../../scripts/sqlite-pure-batch-a/receipts.json) uses schema `sqlite-pure-batch-a/v1`.
 Join `rows[].profile` to `profiles` to get the SQLite 3.54.1 final ELF
 digest, compiler and path relative to the fixture build directory. The row
 key is `(profile, symbol)`. Each row gives the SysV ABI tag, section and
@@ -64,7 +64,7 @@ write overlapping the symbol. It checks the full extent and bytes against
 the receipt and compares the resulting Lean module with the committed one.
 ELF identity and file provenance are host checks. Lean checks exact decode,
 instruction effects, termination and the state frame from admissible
-modeled entry states. [Strict host driver](check.py) · [Shared ELF reader](../sqlite-leaf-bundle/elf.py)
+modeled entry states. [Strict host driver](../../scripts/sqlite-pure-batch-a/check.py) · [Shared ELF reader](../sqlite-leaf-bundle/elf.py)
 
 ## Replay
 
@@ -73,7 +73,7 @@ and GNU binutils. Given the two existing candidate-inventory builds at
 `<matrix>/no-inline/gcc.so` and `<matrix>/no-inline/clang-19.so`, run:
 
 ```sh
-python3 -IB tools/sqlite-pure-batch-a/check.py --matrix-dir <matrix>
+python3 -IB scripts/sqlite-pure-batch-a/check.py --matrix-dir <matrix>
 ```
 
 To rebuild them, follow the pinned Linux x86-64 tool and package recipe from
@@ -85,7 +85,7 @@ scratch=$(mktemp -d)
 git fetch origin a29561a4a16ee37a98e569412a4b8ede52e47793
 python3 -B tools/sqlite-pure-fixture/replay.py --llvm llvm-objdump-19 \
   "$scratch/build" "$scratch/inventory"
-python3 -IB tools/sqlite-pure-batch-a/check.py --matrix-dir "$scratch/build"
+python3 -IB scripts/sqlite-pure-batch-a/check.py --matrix-dir "$scratch/build"
 make check CHECK_TARGETS=+Silmaril.X86.PureLeaf.SqliteBatchA.Receipts
 ```
 
