@@ -73,6 +73,41 @@ if hour angle and transit are defined. At a geographic pole a meridian must be
 specified before applying the phase model. The Lean model leaves transit
 identification and visibility to its inputs.
 
+## Civil adapter
+
+Import `Silmaril.Science.Astronomy.Noon.Civil.Thms` to connect named-zone
+candidates and supported time-scale data. `resolveNoon?` delegates to the
+Gregorian wall reader and `NamedZone.resolveLocal`. It returns `none` for
+an invalid date. `candidateSet` converts the complete list of covered
+preimages to real seconds and accepts the caller's separate coverage
+proposition. A covered-list result of `noSolution` therefore establishes a
+civil gap only with a completeness argument for the wall reading.
+
+For each candidate, `referenceAt?` asks `UTCData.toTAIOfTicks?` for the
+physical TAI anchor and retains the UTC source. A deleted or unsupported UTC
+label leaves the anchor unavailable. Translate the observation or model root
+from TAI with `TAIReference.ofTAI` before comparing it with the civil
+candidate. The affine translation preserves elapsed differences. A leap
+second may change the difference between this coordinate and the ordinary
+UTC labels elsewhere on the interval. `TAIReference.ut1Correction_eq_dut1`
+identifies the returned correction with the sourced DUT1 when the TAI−UTC
+offset at the sample equals the anchor's translation.
+
+`TAIReference.solarSample?` evaluates Earth orientation and the caller's
+bounded `EOTProfile` at the same TAI instant. The result retains the UT1
+source and sample origin. The EOT profile defines an explicit support on TAI
+and an absolute bound valid over that support. The mean model uses
+`EOTProfile.mean`. `SolarSample.model` freezes the two values for use with
+`SolarModel.frozenNoon`. To compare with a supplied event and use the profile
+bound, evaluate at that event and apply `signedDifference_abs_le_of_sample`
+with an explicit phase residual bound. To solve a varying model throughout an
+interval, use the root theorem with a model covering that whole interval.
+
+The adapter fixture uses a synthetic transition that produces either a gap
+or a fold at local 12:00. At one fold candidate a supplied UT1 correction
+of +0.5 seconds and EOT of +60 seconds give a frozen apparent difference of
+−3539.5 seconds at 0° longitude.
+
 ## Extrema and examples
 
 Supply the supported cases and restrict them with `inZones` for comparisons
