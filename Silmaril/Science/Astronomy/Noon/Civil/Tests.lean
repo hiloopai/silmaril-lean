@@ -74,6 +74,15 @@ private theorem sample_at_t : reference.solarSample? eop profile t = some sample
   rw [ht]
   norm_num [EarthOrientation.ut1?, OffsetData.at?, eop, utc, Window.Contains, tai, sample, t, Sourced.map]
 
+private def absentProfile : EOTProfile := ⟨∅, fun _ => 0, 0, fun _ h => False.elim h⟩
+
+example : reference.solarSample? eop absentProfile t = none := by
+  simp [TAIReference.solarSample?, absentProfile]
+
+example : reference.solarSample? eop EOTProfile.mean (t + 1) = none := by
+  norm_num [TAIReference.solarSample?, TAIReference.ut1Correction?, TAIReference.toTAI,
+    EOTProfile.mean, EarthOrientation.ut1?, OffsetData.at?, eop, utc, Window.Contains, tai, reference, t]
+
 private def day : DayAssociation := ⟨nanosecondsToSeconds wall.ticks, 0, 0⟩
 
 example : (reference.solarSample? eop profile t).map

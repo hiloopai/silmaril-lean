@@ -108,6 +108,23 @@ or a fold at local 12:00. At one fold candidate a supplied UT1 correction
 of +0.5 seconds and EOT of +60 seconds give a frozen apparent difference of
 −3539.5 seconds at 0° longitude.
 
+### NOAA profile
+
+Import `Silmaril.Science.Astronomy.Noon.Civil.NOAA.Defs` for
+`EOTProfile.noaa`. Supply the TAI support and a function from each supported
+TAI instant to its same-instant ordinal day, clock hour and leap-year flag
+under your chosen calendar and clock convention. The support is further
+restricted to valid field ranges. The adapter multiplies
+`EquationOfTime.noaaPublishedMinutes` by 60 and uses the proved five-term
+coefficient envelope. The bound applies to the series. An observed-event
+comparison also needs a bound on the phase residual, as in the checked
+`Civil.NOAA.Tests` example. [Equation-of-time guide](equation-of-time.md)
+
+```sh
+lake build --wfail +Silmaril.Science.Astronomy.Noon.Civil.Thms +Silmaril.Science.Astronomy.Noon.Civil.Tests +Silmaril.Science.Astronomy.Noon.Civil.NOAA.Tests
+make check CHECK_TARGETS='+Silmaril.Science.Astronomy.Noon.Civil.Thms +Silmaril.Science.Astronomy.Noon.Civil.Tests +Silmaril.Science.Astronomy.Noon.Civil.NOAA.Tests'
+```
+
 ## Extrema and examples
 
 Supply the supported cases and restrict them with `inZones` for comparisons
