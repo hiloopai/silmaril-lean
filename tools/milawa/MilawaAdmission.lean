@@ -263,11 +263,32 @@ private def finishThirdSwitch (root : System.FilePath) (state : SecondSwitch.Res
     IO.println "Level 4 successor negative-term control: accepted with a checked Level 1 witness"
     return .ok next
 
+private def replayLevel5 (root : System.FilePath) (lines : Array String)
+    (initial : ThirdSwitch.Restricted) : IO (Except String Admission.State) := do
+  let stdout ← IO.getStdout
+  let mut state := initial
+  for i in [6823:lines.size] do
+    let checked ← match Wire.readStandaloneCommand lines[i]! with
+      | .error reason => pure (.error reason)
+      | .ok (_, none) => pure (.error "expected a Level 5 proof path")
+      | .ok (header, some path) => do
+        let text ← readProofText root path
+        pure do return (header, ← Wire.level4DagStep state (i + 1) header path (← text))
+    match checked with
+    | .error reason => return .error s!"blocked {i + 1}: {reason}"
+    | .ok (header, after) =>
+      stdout.putStrLn s!"accepted {i + 1} {eventTag header}"
+      stdout.flush
+      state := after
+  return .ok state.history
+
 private def replayFirstSwitch (root : System.FilePath) (seed : Admission.State)
-    (throughLevel3 := false) (secondSwitch := false) (throughLevel4 := false) (thirdSwitch := false) : IO UInt32 := do
+    (throughLevel3 := false) (secondSwitch := false) (throughLevel4 := false) (thirdSwitch := false) (throughLevel5 := false) : IO UInt32 := do
+  let thirdSwitch := thirdSwitch || throughLevel5
   let lines ← IO.FS.lines (root / "history.events")
   let validCount :=
-    if thirdSwitch then lines.size = 6823
+    if throughLevel5 then 6823 < lines.size && lines.size ≤ 8098
+    else if thirdSwitch then lines.size = 6823
     else if throughLevel4 then 5658 < lines.size && lines.size ≤ 6822
     else if secondSwitch then lines.size = 5658
     else if throughLevel3 then 4612 < lines.size && lines.size ≤ 5657
@@ -340,7 +361,14 @@ private def replayFirstSwitch (root : System.FilePath) (seed : Admission.State)
             return 1
           if thirdSwitch then
             match ← finishThirdSwitch root final lines with
-            | .ok successor => pure successor.history
+            | .ok successor =>
+              if throughLevel5 then
+                match ← replayLevel5 root lines successor with
+                | .ok result => pure result
+                | .error reason =>
+                  IO.eprintln reason
+                  return 1
+              else pure successor.history
             | .error reason =>
               IO.eprintln s!"blocked at third-switch tail (6822–6823): {reason}"
               return 1
@@ -366,5 +394,7 @@ public def main (args : List String) : IO UInt32 := do
   | [source, "--second-switch", root] => replayFirstSwitch root (← initialState source) (secondSwitch := true)
   | [source, "--level4-prefix", root] => replayFirstSwitch root (← initialState source) (throughLevel4 := true)
   | [source, "--third-switch", root] => replayFirstSwitch root (← initialState source) (thirdSwitch := true)
+  | [source, "--level5-prefix", root] =>
+    replayFirstSwitch root (← initialState source) (throughLevel5 := true)
   | _ => throw (IO.userError
-      "usage: milawa-admission <verified source> <events | --reconstructed dir | --first-switch dir | --level3-prefix dir | --second-switch dir | --level4-prefix dir | --third-switch dir>")
+      "usage: milawa-admission <verified source> <events | --reconstructed dir | --first-switch dir | --level3-prefix dir | --second-switch dir | --level4-prefix dir | --third-switch dir | --level5-prefix dir>")

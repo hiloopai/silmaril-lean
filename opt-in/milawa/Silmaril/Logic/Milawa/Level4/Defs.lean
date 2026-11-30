@@ -1,7 +1,8 @@
 module
 
 public import Silmaril.Logic.Milawa.Level4.Generated.Defs
-public import Silmaril.Logic.Milawa.Level4.Gates.Defs
+public import Silmaril.Logic.Milawa.Level4.ClauseCompiler.Defs
+public import Silmaril.Logic.Milawa.Level4.RewriteTrace.Defs
 
 public section
 
@@ -11,7 +12,7 @@ open Level2 (DagNode)
 open Level3 (Nodes appendNode)
 
 private inductive Native where
-  | standardize | doubleNegative | obvious | equalByArgs | disjoinedEqualByArgs
+  | standardize | doubleNegative | obvious | equalByArgs | disjoinedEqualByArgs | inverseClause
 
 private def native : String → Option Native
   | "CLAUSE.STANDARDIZE-NEGATIVE-TERM-BLDR" => some .standardize
@@ -19,6 +20,7 @@ private def native : String → Option Native
   | "CLAUSE.OBVIOUS-TERM-BLDR" => some .obvious
   | "BUILD.EQUAL-BY-ARGS" => some .equalByArgs
   | "BUILD.DISJOINED-EQUAL-BY-ARGS" => some .disjoinedEqualByArgs
+  | "CLAUSE.PROVE-ARBITRARY-FORMULA-FROM-ITS-CLAUSE" => some .inverseClause
   | _ => none
 
 private def schemas : Std.HashMap String Level3.Schema :=
@@ -28,7 +30,7 @@ def inDispatcher (name : String) : Bool :=
   (dispatcher.lookup name).isSome
 
 def hasMethod (name : String) : Bool :=
-  inDispatcher name && ((native name).isSome || schemas.contains name)
+  inDispatcher name && ((native name).isSome || schemas.contains name || (Rewrite.variant name).isSome)
 
 private inductive Negative where
   | not | conditional | binary (name : String) (nilOnLeft : Bool)
@@ -67,6 +69,7 @@ private def obviousTerm (arg : Term) : Bool :=
 
 private def Native.guard (arity : String → Nat → Bool) (claim : Formula)
     (premises : List Formula) : Native → Bool
+  | .inverseClause => ClauseCompiler.guard claim premises
   | .standardize =>
     match claim, premises with
     | .pequal lhs rhs, [] =>
@@ -153,6 +156,9 @@ private def equalByArgsRecipe (left : Option Formula) (lhs rhs : Term)
 private def Native.recipe (rule : Native) (claim : Formula)
     (inputs : List Nat) (nodes : Nodes) : Option (Nat × Nodes) := do
   match rule, claim with
+  | .inverseClause, _ => do
+    let [child] := inputs | none
+    pure (ClauseCompiler.lower claim child nodes)
   | .standardize, .pequal lhs _ => do
     let (shape, arg) ← negativeTerm lhs
     pure (standardizeRecipe lhs shape arg nodes)
@@ -199,29 +205,36 @@ private structure Lowered where
 private def lowerStep (arity : String → Nat → Bool) (built : Lowered)
     (entry : DagNode × Level3.Extra) : Option Lowered := do
   let (node, payload) := entry
-  let premises ← node.premises.mapM (fun index => built.indices[index]?)
+  let ⟨indices, prior, payloads⟩ := built
+  let premises ← node.premises.mapM (fun index => indices[index]?)
   let tag := match node.method with
     | .unsupported name => name
     | _ => ""
   if inDispatcher tag then
-    let .none := payload | none
     if node.extras.isSome then none else
-      let (index, nodes) ← match native tag with
-        | some rule => do
-          let claims ← premises.mapM (fun i => (built.nodes[i]?).map DagNode.conclusion)
-          if rule.guard arity node.conclusion claims then rule.recipe node.conclusion premises built.nodes
-          else none
-        | none => do
-          let schema ← schemas[tag]?
-          Level3.Schema.lower schemas arity (generatedSchemas.length + 1) schema node.conclusion
-            premises none built.nodes
+      -- Keep only the old size while the recipe takes ownership of the array.
+      let oldSize := prior.size
+      let (index, nodes) ← match Rewrite.variant tag, payload with
+        | some variant, .rewrite trace =>
+          Rewrite.lower arity variant trace node.conclusion premises prior
+        | none, .none =>
+          match native tag with
+          | some rule => do
+            let claims ← premises.mapM (fun i => (prior[i]?).map DagNode.conclusion)
+            if rule.guard arity node.conclusion claims then rule.recipe node.conclusion premises prior
+            else none
+          | none => do
+            let schema ← schemas[tag]?
+            Level3.Schema.lower schemas arity (generatedSchemas.length + 1) schema node.conclusion
+              premises none prior
+        | _, _ => none
       if (nodes[index]?).map DagNode.conclusion = some node.conclusion then
-        let extras := built.extras ++ Array.replicate (nodes.size - built.nodes.size) .none
-        some ⟨built.indices.push index, nodes, extras⟩
+        let extras := payloads ++ Array.replicate (nodes.size - oldSize) .none
+        some ⟨indices.push index, nodes, extras⟩
       else none
   else
-    let (index, nodes) := appendNode built.nodes node.method node.conclusion premises node.extras
-    some ⟨built.indices.push index, nodes, built.extras.push payload⟩
+    let (index, nodes) := appendNode prior node.method node.conclusion premises node.extras
+    some ⟨indices.push index, nodes, payloads.push payload⟩
 
 def lower (ctx : Context) (input : Level3.Proof) : Option Level3.Proof := do
   if input.dag.nodes.size != input.extras.size then none else

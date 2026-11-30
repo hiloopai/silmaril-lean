@@ -48,7 +48,8 @@ def run_reconstruction(source, args, pins, directory):
     tool.loader.exec_module(reconstruction)
     manifest = verified_bytes(pins["firstSwitchManifest"], args.manifest)
     stages = reconstruction.STAGES
-    level4 = args.third_switch or args.level4_through is not None
+    third_switch = args.third_switch or args.level5_through is not None
+    level4 = third_switch or args.level4_through is not None
     second_switch = args.second_switch or level4
     if args.level3_through is not None or second_switch:
         manifest += verified_bytes(pins["level3Manifest"], args.level3_manifest)
@@ -74,9 +75,17 @@ def run_reconstruction(source, args, pins, directory):
                     args.reconstructed.resolve(), args.level4_audit.resolve(), directory, min(args.through, 6822))
                 records.extend(suffix)
                 mode = "--level4-prefix"
-                if args.third_switch:
+                if third_switch:
                     records.append(stage_switch(args.level4_audit.resolve(), directory, records))
                     mode = "--third-switch"
+                    if args.level5_through is not None:
+                        from level5_prefix import stage_level5
+                        suffix, level5_table = stage_level5(
+                            args.reconstructed.resolve(), args.level5_audit.resolve(), directory,
+                            [line for line, _ in records], args.through)
+                        records.extend(suffix)
+                        table.update(level5_table)
+                        mode = "--level5-prefix"
                 table.update(level4_table)
                 (directory / "history.events").write_bytes(b"".join(line for line, _ in records))
         else:
@@ -121,6 +130,9 @@ def main():
                        help="check the repaired Level 4 stream to an event in 5659..6822")
     modes.add_argument("--third-switch", action="store_true",
                        help="check the exact 6823 switch and the Level 4 control")
+    modes.add_argument("--level5-through", type=int,
+                       help="check the Level 5 source prefix under Level 4 in 6824..8098")
+    parser.add_argument("--level5-audit", type=Path, help="local audit output from #6258")
     parser.add_argument("--level4-audit", type=Path, help="local audit output from #6137")
     parser.add_argument("--manifest", type=Path, help="use a local copy of the pinned #5772 manifest")
     parser.add_argument("--level3-manifest", type=Path, help="use a local copy of the pinned #5891 manifest")
@@ -129,10 +141,13 @@ def main():
     args = parser.parse_args()
     if args.level3_manifest is not None and not (
             args.level3_through is not None or args.second_switch or args.level4_through is not None
-            or args.third_switch):
-        parser.error("--level3-manifest requires a Level 3 or Level 4 replay mode")
-    if (args.level4_audit is not None) != (args.level4_through is not None or args.third_switch):
-        parser.error("--level4-audit requires --level4-through or --third-switch, and vice versa")
+            or args.third_switch or args.level5_through is not None):
+        parser.error("--level3-manifest requires a replay mode that includes Level 3")
+    if (args.level4_audit is not None) != (
+            args.level4_through is not None or args.third_switch or args.level5_through is not None):
+        parser.error("--level4-audit is required for Level 4 and later replay modes")
+    if (args.level5_audit is not None) != (args.level5_through is not None):
+        parser.error("--level5-audit is required exactly with --level5-through")
     if args.first_switch:
         if args.reconstructed is None:
             parser.error("--first-switch requires --reconstructed")
@@ -145,6 +160,10 @@ def main():
         if args.reconstructed is None:
             parser.error("--third-switch requires --reconstructed")
         args.through = 6823
+    elif args.level5_through is not None:
+        if args.reconstructed is None or not 6824 <= args.level5_through <= 8098:
+            parser.error("--level5-through requires --reconstructed and an event in 6824..8098")
+        args.through = args.level5_through
     elif args.level4_through is not None:
         if args.reconstructed is None or not 5659 <= args.level4_through <= 6822:
             parser.error("--level4-through requires --reconstructed and an event in 5659..6822")
