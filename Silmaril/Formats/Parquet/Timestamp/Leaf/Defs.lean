@@ -39,12 +39,14 @@ inductive ChunkEncoding where
   | deltaBinaryPacked
   | byteStreamSplit
   | scalarDispatch
+  | lz4RawPlain
 
 @[expose] def ChunkEncoding.admitsCodec (encoding : ChunkEncoding) (limits : Limits) (code : Int) : Bool :=
   match encoding with
   | .plain => limits.admitsCodec code
   | .deltaBinaryPacked | .byteStreamSplit => code == 0 || code == 1
   | .scalarDispatch => code == 0 || code == 1 || code == 2 || code == 6
+  | .lz4RawPlain => code == 7
   | .dictionary => code == 0
   | .snappyDictionary | .snappyLegacyDictionaryV1 | .snappyLegacyFallbackV1 => code == 1
   | .gzipPlainV2 | .gzipDictionaryV1 | .gzipDictionaryV2 => code == 2
@@ -58,7 +60,7 @@ def ChunkEncoding.admitsMetadata (encoding : ChunkEncoding) (metadata : Footer.C
     (rows : Int) : Bool :=
   !metadata.indexPageOffset.isSome &&
     match encoding with
-    | .plain | .gzipPlainV2 | .zstdPlainV2 => metadata.encodings.all (fun id => id == 0 || id == 3) &&
+    | .plain | .gzipPlainV2 | .zstdPlainV2 | .lz4RawPlain => metadata.encodings.all (fun id => id == 0 || id == 3) &&
         (rows == 0 || metadata.encodings.contains 0) && metadata.dictionaryPageOffset.isNone
     | .deltaBinaryPacked => metadata.encodings.all (fun id => id == 3 || id == 5) &&
         metadata.encodings.contains 5 && metadata.dictionaryPageOffset.isNone
@@ -84,6 +86,11 @@ theorem ChunkEncoding.plain_admitsMetadata (metadata : Footer.ColumnMetadata) (r
         (metadata.encodings.all (fun id => id == 0 || id == 3) &&
           (rows == 0 || metadata.encodings.contains 0) && metadata.dictionaryPageOffset.isNone)) := by
   rw [ChunkEncoding.admitsMetadata]
+
+theorem ChunkEncoding.lz4RawPlain_admitsMetadata (metadata : Footer.ColumnMetadata) (rows : Int) :
+    ChunkEncoding.lz4RawPlain.admitsMetadata metadata rows =
+      ChunkEncoding.plain.admitsMetadata metadata rows := by
+  simp only [ChunkEncoding.admitsMetadata]
 
 theorem ChunkEncoding.gzipDictionaryV1_admitsMetadata (metadata : Footer.ColumnMetadata) (rows : Int) :
     ChunkEncoding.gzipDictionaryV1.admitsMetadata metadata rows =

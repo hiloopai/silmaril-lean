@@ -46,14 +46,16 @@ structure CheckedGroup where
   chunk : Leaf.Chunk
   frames : List Parquet.Page.Frame
 
-def checkGroup (limits : Leaf.Limits) (bound : Bound) (index : Nat) :
-    Except Leaf.Error CheckedGroup := do
-  let chunk ← Leaf.selectChunkWith .scalarDispatch limits bound index
+def checkGroupWith (profile : Leaf.ChunkEncoding) (limits : Leaf.Limits) (bound : Bound)
+    (index : Nat) : Except Leaf.Error CheckedGroup := do
+  let chunk ← Leaf.selectChunkWith profile limits bound index
   let frames ← (Parquet.Page.readChunk limits.framing bound.snapshot.bytes chunk.span).mapError .framing
   let expected := chunk.group.numRows.toNat
   let actual := (frames.map Internal.pageSlots).sum
   if actual ≠ expected then throw (.rowCount expected actual)
   return ⟨chunk, frames⟩
+
+def checkGroup := checkGroupWith .scalarDispatch
 
 /-- Select a single decoder from the original data header and selected footer declaration. -/
 def route (declared : List Int) (frame : Parquet.Page.Frame) (ordinal : Nat) :
@@ -179,13 +181,15 @@ def PageWire (scalars : Limits) (limits : ScalarPage.Limits) (bound : Bound) (co
         | .delta => Delta.PageWire scalars.delta page bound codec frame slots
         | .split => ByteStreamSplit.PageWire scalars.split page bound codec frame slots
 
-def readGroup (scalars : Limits) (limits : Leaf.Limits) (bound : Bound) (index : Nat) :
-    Except Leaf.Error (Slots bound) := do
-  let group ← checkGroup limits bound index
+def readGroupWith (profile : Leaf.ChunkEncoding) (scalars : Limits) (limits : Leaf.Limits)
+    (bound : Bound) (index : Nat) : Except Leaf.Error (Slots bound) := do
+  let group ← checkGroupWith profile limits bound index
   let metadata := group.chunk.column.metadata
   let pages ← group.frames.zipIdx.mapM fun (frame, ordinal) =>
     decodePage scalars limits.page bound metadata.codec metadata.encodings frame ordinal
   return pages.flatten.map (Option.map bound.binding.descriptor.decode)
+
+def readGroup := readGroupWith .scalarDispatch
 
 def readBound (scalars : Limits) (limits : Leaf.Limits) (bound : Bound) : Events.ToIpc.Source :=
   Events.readBoundWith bound (readGroup scalars limits bound)
