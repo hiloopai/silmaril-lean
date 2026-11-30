@@ -201,7 +201,7 @@ private theorem step_wire {limits : Stream.Limits} {input : KBytes} {fields : Li
     {before : Cursor} (wf : input.wf = true)
     (matched : Many.BindingsMatch (snapshot before.bindings) fields before.bindings) :
     StepWire limits input fields before (step limits input fields before) := by
-  unfold step
+  unfold step stepWith
   split
   · trivial
   split
@@ -228,7 +228,7 @@ private theorem tail_wire_aux {limits : Stream.Limits} {input : KBytes}
     (before : Cursor) (shape : before.bindings.map Prod.fst = fields) (reversed : List Event) :
     ∃ events, (readTail limits input fields before reversed).1 = reversed.reverse ++ events ∧
       TailWire limits input fields before events (readTail limits input fields before reversed).2 := by
-  rw [readTail]
+  rw [readTail, readTailWith]
   have wire := step_wire (limits := limits) (before := before) wf (snapshot_matches shape distinct)
   cases stepped : step limits input fields before with
   | refused cause => exact ⟨[], by simp, .refused stepped⟩
@@ -239,7 +239,7 @@ private theorem tail_wire_aux {limits : Stream.Limits} {input : KBytes}
     rw [stepped] at wire
     obtain ⟨events, order, rest⟩ := tail_wire_aux wf distinct after
       ((event_shape wire).trans shape) (event :: reversed)
-    exact ⟨event :: events, by simpa [List.append_assoc] using order, .next wire rest⟩
+    exact ⟨event :: events, by simpa [readTail, List.append_assoc] using order, .next wire rest⟩
 termination_by before.fuel
 
 private theorem after_bases_wire {limits : Many.Delta.Limits} {input : KBytes}
@@ -312,7 +312,7 @@ private theorem tail_reference {limits : Stream.Limits} {input : KBytes} {fields
       rw [same, ← lookup_snapshot, found] at lookup
       refine ⟨by simp [lookup], ih afterShape ?_⟩
       intro other inSchema
-      simp only [Cursor.afterAppend, snapshot_append, appendAt]
+      simp only [Cursor.afterAppend, Cursor.consumeAppend, snapshot_append, appendAt]
       split
       · rename_i sameId
         rw [← sameId, agree other inSchema]

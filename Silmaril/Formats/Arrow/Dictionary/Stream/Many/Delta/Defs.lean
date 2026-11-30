@@ -78,45 +78,53 @@ def appendBinding (id : Int) (entries : DictionaryValues) : Bindings → Binding
     if id = field.id then (field, values ++ entries) :: rest
     else (field, values) :: appendBinding id entries rest
 
-structure Cursor where
-  bindings : Bindings
+structure Cursor (α : Type := Bindings) where
+  bindings : α
   wire : Many.Internal.Cursor
   entries : Nat
   records : Nat
   deltas : Nat
   rows : Nat
 
-def Cursor.fuel (cursor : Cursor) : Nat := cursor.records + cursor.deltas
+def Cursor.fuel {α : Type} (cursor : Cursor α) : Nat := cursor.records + cursor.deltas
 
 def Cursor.fail (cursor : Many.Internal.Cursor) (cause : Error) : Termination :=
   .failed cursor.ordinal cursor.offset cause
 
+def Cursor.consumeRecord {α : Type} (before : Cursor α) (next : Many.Internal.Cursor)
+    (rows more : Nat) : Cursor α :=
+  { before with wire := next, records := more, rows }
+
 def Cursor.afterRecord (before : Cursor) (accepted : Many.Internal.RecordStep) (more : Nat) : Cursor :=
-  { before with wire := accepted.next, records := more, rows := accepted.rows }
+  before.consumeRecord accepted.next accepted.rows more
 
 /-- Present the remaining global entry capacity as a limit on the size of
 this one dictionary. The single-ID decoder also checks copy work. -/
-def valueLimits (limits : Stream.Limits) (before : Cursor) (current : Nat) : Stream.Delta.Limits :=
+def valueLimits {α : Type} (limits : Stream.Limits) (before : Cursor α) (current : Nat) : Stream.Delta.Limits :=
   { stream := { limits with entries := current + before.entries } }
 
-def valueWork (limits : Stream.Limits) (before : Cursor) : Nat :=
+def valueWork {α : Type} (limits : Stream.Limits) (before : Cursor α) : Nat :=
   before.wire.work - baseFrameWork limits.ipc.fields
 
 def appendWork (width current added : Nat) : Nat := baseFrameWork width + current + added
 
-def Cursor.afterAppend (before : Cursor) (limits : Stream.Limits) (id : Int)
-    (values : DictionaryValues) (current more size : Nat) (message : BatchMessage) : Cursor :=
+def Cursor.consumeAppend {α : Type} (before : Cursor α) (bindings : α)
+    (work more size : Nat) (message : BatchMessage) : Cursor α :=
   { before with
-    bindings := appendBinding id values before.bindings
-    wire := before.wire.advance size message.bodyLength
-      (appendWork limits.ipc.fields current message.metadata.rowCount)
+    bindings
+    wire := before.wire.advance size message.bodyLength work
     entries := before.entries - message.metadata.rowCount
     deltas := more }
 
-inductive Step (before : Cursor) where
-  | refused (cause : Error)
+def Cursor.afterAppend (before : Cursor) (limits : Stream.Limits) (id : Int)
+    (values : DictionaryValues) (current more size : Nat) (message : BatchMessage) : Cursor :=
+  before.consumeAppend (appendBinding id values before.bindings)
+    (appendWork limits.ipc.fields current message.metadata.rowCount) more size message
+
+inductive Step {α : Type} (before : Cursor α) (γ : Type := Event) (ε : Type := Error) where
+  | refused (cause : ε)
   | marker
-  | next (event : Event) (after : Cursor) (decreases : after.fuel < before.fuel)
+  | next (event : γ) (after : Cursor α) (decreases : after.fuel < before.fuel)
 
 def appendStep (limits : Stream.Limits) (input : KBytes) (before : Cursor)
     (size : Nat) (message : BatchMessage) (id : Int) (delta : Bool) : Step before :=
@@ -134,7 +142,7 @@ def appendStep (limits : Stream.Limits) (input : KBytes) (before : Cursor)
         | .error cause => .refused (.values id cause)
         | .ok entries =>
           .next (.append id entries) (before.afterAppend limits id entries active.size more size message)
-            (by simp [Cursor.fuel, Cursor.afterAppend, count])
+            (by simp [Cursor.fuel, Cursor.afterAppend, Cursor.consumeAppend, count])
 
 def recordStep (limits : Stream.Limits) (input : KBytes) (fields : List Field) (before : Cursor)
     (size : Nat) (message : BatchMessage) : Step before :=
@@ -145,34 +153,54 @@ def recordStep (limits : Stream.Limits) (input : KBytes) (fields : List Field) (
     | .error cause => .refused (.stream cause)
     | .ok none => .refused (.stream (.frame (.body (.malformed .batchLayout))))
     | .ok (some accepted) => .next (.record accepted.batch) (before.afterRecord accepted more)
-        (by simp [Cursor.fuel, Cursor.afterRecord, count])
+        (by simp [Cursor.fuel, Cursor.afterRecord, Cursor.consumeRecord, count])
 
-def step (limits : Stream.Limits) (input : KBytes) (fields : List Field) (before : Cursor) : Step before :=
-  if recordFrameWork limits.ipc.fields > before.wire.work then .refused (.stream .workLimit)
+/-- Dispatch one original frame after debiting the metadata inspection bound.
+The profile supplies the body decoders and active dictionary transition. -/
+def stepWith {α γ ε : Type} (limits : Stream.Limits) (input : KBytes) (before : Cursor α)
+    (refuse : Many.Error → ε)
+    (append : Nat → BatchMessage → Int → Bool → Step before γ ε)
+    (record : Nat → BatchMessage → Step before γ ε) : Step before γ ε :=
+  if recordFrameWork limits.ipc.fields > before.wire.work then .refused (refuse .workLimit)
   else
     match Stream.Internal.readNext limits input before.wire.offset with
-    | .error cause => .refused (.stream (.frame cause))
+    | .error cause => .refused (refuse (.frame cause))
     | .ok none => .marker
     | .ok (some (size, message)) =>
       match message.kind with
-      | .dictionary id delta => appendStep limits input before size message id delta
-      | .record => recordStep limits input fields before size message
+      | .dictionary id delta => append size message id delta
+      | .record => record size message
+
+def step (limits : Stream.Limits) (input : KBytes) (fields : List Field) (before : Cursor) : Step before :=
+  stepWith limits input before .stream (appendStep limits input before) (recordStep limits input fields before)
+
+def finishWith {τ : Type} (input : KBytes) (wire : Many.Internal.Cursor)
+    (eos : Nat → τ) (trailing : τ) : τ :=
+  if wire.offset + 8 = input.len then eos wire.offset else trailing
 
 def finish (input : KBytes) (wire : Many.Internal.Cursor) : Termination :=
-  if wire.offset + 8 = input.len then .eos wire.offset
-  else Cursor.fail wire (.stream (.frame .trailingBytes))
+  finishWith input wire .eos (Cursor.fail wire (.stream (.frame .trailingBytes)))
+
+def readTailWith {α γ ε τ : Type} (fail : Many.Internal.Cursor → ε → τ)
+    (finish : Many.Internal.Cursor → τ) (step : (cursor : Cursor α) → Step cursor γ ε)
+    (cursor : Cursor α) (reversed : List γ) : List γ × τ :=
+  match step cursor with
+  | .refused cause => (reversed.reverse, fail cursor.wire cause)
+  | .marker => (reversed.reverse, finish cursor.wire)
+  | .next event after _ => readTailWith fail finish step after (event :: reversed)
+termination_by cursor.fuel
 
 def readTail (limits : Stream.Limits) (input : KBytes) (fields : List Field) (cursor : Cursor)
     (reversed : List Event) : List Event × Termination :=
-  match step limits input fields cursor with
-  | .refused cause => (reversed.reverse, Cursor.fail cursor.wire cause)
-  | .marker => (reversed.reverse, finish input cursor.wire)
-  | .next event after _ => readTail limits input fields after (event :: reversed)
-termination_by cursor.fuel
+  readTailWith Cursor.fail (finish input) (step limits input fields) cursor reversed
+
+def initialCursorWith {α β : Type} (limits : Limits) (pass : BasePass β) (bindings : α)
+    (wire : Many.Internal.Cursor) : Cursor α :=
+  ⟨bindings, wire, pass.entries, limits.many.stream.ipc.batches, limits.deltas, limits.many.stream.totalRows⟩
 
 def initialCursor (limits : Limits) (pass : BasePass) (bindings : Bindings)
     (wire : Many.Internal.Cursor) : Cursor :=
-  ⟨bindings, wire, pass.entries, limits.many.stream.ipc.batches, limits.deltas, limits.many.stream.totalRows⟩
+  initialCursorWith limits pass bindings wire
 
 def afterBases (limits : Limits) (input : KBytes) (fields : List Field) (pass : BasePass) :
     List Event × Termination :=

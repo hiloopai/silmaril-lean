@@ -100,7 +100,7 @@ private theorem next_base_wire {limits : Stream.Limits} {input : KBytes} {fields
           exact base_body_wire wf (Stream.Internal.next_wire wf (mapError_ok read)) tag
             (List.mem_of_find?_eq_some declared) (beq_iff_eq.mp (List.find?_some (p := fun field : Dictionary.Field × Arrow.FieldType => field.1.id == id) declared)) fresh success
 
-private theorem bases_wire {limits : Stream.Limits} {input : KBytes} {fields : List MixedValueField}
+theorem bases_wire {limits : Stream.Limits} {input : KBytes} {fields : List MixedValueField}
     (wf : input.wf = true) (fuel entries : Nat) (cursor : Cursor) (seen : Bases) :
     BasesWire limits input fields fuel entries cursor seen
       (readBasesWith (nextBase limits input fields) fuel entries cursor seen) := by

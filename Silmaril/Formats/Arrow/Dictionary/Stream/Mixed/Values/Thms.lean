@@ -56,6 +56,12 @@ theorem TraceWire.dictionary_cells_typed {limits : Limits} {input : KBytes} {tra
     CellHasType kind cell :=
   Proofs.Formats.Arrow.Dictionary.Stream.Mixed.Values.dictionary_cells_typed wire column member
 
+theorem Internal.bases_wire {limits : Stream.Limits} {input : KBytes} {fields : List MixedValueField}
+    (wf : input.wf = true) (fuel entries : Nat) (cursor : Many.Internal.Cursor) (seen : Bases) :
+    BasesWire limits input fields fuel entries cursor seen
+      (Many.Internal.readBasesWith (Internal.nextBase limits input fields) fuel entries cursor seen) :=
+  Proofs.Formats.Arrow.Dictionary.Stream.Mixed.Values.bases_wire wf fuel entries cursor seen
+
 theorem Internal.read_base_wire {limits : Stream.Limits} {input : KBytes} {start : Nat}
     {message : BatchMessage} {kind : Arrow.FieldType} {values : TypedColumn}
     (wf : input.wf = true) (success : Internal.readBase limits input start message kind = .ok values) :

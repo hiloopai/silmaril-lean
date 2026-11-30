@@ -682,12 +682,12 @@ def mixed_utf8_dictionary_case():
     return schema, dictionaries, supplied
 
 
-def write_mixed_dictionary(open_writer, schema, dictionaries, supplied):
+def write_mixed_dictionary_snapshots(open_writer, schema, batches, *, deltas=False):
     output = pa.BufferOutputStream()
     with open_writer(output, schema, options=ipc.IpcWriteOptions(
-        metadata_version=ipc.MetadataVersion.V5, use_legacy_format=False,
+        metadata_version=ipc.MetadataVersion.V5, use_legacy_format=False, emit_dictionary_deltas=deltas,
     )) as writer:
-        for values in supplied:
+        for dictionaries, values in batches:
             columns = []
             for position, (field, cells) in enumerate(zip(schema, values, strict=True)):
                 if position in dictionaries:
@@ -699,6 +699,10 @@ def write_mixed_dictionary(open_writer, schema, dictionaries, supplied):
                     columns.append(pa.array(cells, type=field.type))
             writer.write_batch(pa.record_batch(columns, schema=schema))
     return output.getvalue().to_pybytes()
+
+
+def write_mixed_dictionary(open_writer, schema, dictionaries, supplied):
+    return write_mixed_dictionary_snapshots(open_writer, schema, ((dictionaries, values) for values in supplied))
 
 
 def check_mixed_dictionary_batch(batch, values, dictionaries):
@@ -1195,6 +1199,70 @@ def check_mixed_dictionary_value_file(regenerate):
     print("file-mixed-dictionary-values: synthetic index refusal preserves independent indexed reads")
 
 
+def check_mixed_dictionary_value_deltas(regenerate):
+    schema, _, _ = mixed_dictionary_values_case()
+    base = {1: [-2147483648, None], 3: ["é", None]}
+    numeric = {1: base[1] + [2147483647, None, -7], 3: base[3]}
+    final = {1: numeric[1], 3: numeric[3] + ["", "雪"]}
+    snapshots = [base, numeric, final]
+    supplied = [
+        [["α", "", None], [0, 1, None], [-1, None, 1], [1, 0, 1]],
+        [[None, "β"], [2, 3], [-2, 7], [0, 1]],
+        [["δ", None, ""], [4, None, 2], [9, 0, -1], [3, 2, 1]],
+    ]
+    path = HERE / "mixed-dictionary-value-deltas.arrows"
+    produced = write_mixed_dictionary_snapshots(ipc.new_stream, schema, zip(snapshots, supplied, strict=True), deltas=True)
+    if regenerate:
+        path.write_bytes(produced)
+    source = path.read_bytes()
+    assert source == produced
+    with ipc.open_stream(source) as reader:
+        assert reader.schema == schema
+        batches = list(reader)
+    # Inspect each earlier batch after all appends have been consumed.
+    for batch, values, dictionaries in zip(batches, supplied, snapshots, strict=True):
+        check_mixed_dictionary_batch(batch, values, dictionaries)
+    assert batches[0][1].indices.to_pylist() == [0, 1, None]
+    assert batches[0][1].to_pylist() == [-2147483648, None, None]
+    assert batches[0][1].null_count == 1
+    assert batches[1][1].indices.to_pylist() == [2, 3] and batches[1][1].to_pylist() == [2147483647, None]
+    assert not schema[3].nullable and batches[0][3].null_count == 0 and batches[0][3][0].as_py() is None
+
+    carrier = pa.BufferReader(source)
+    events, frames = [], []
+    start = 0
+    for message in ipc.MessageReader.open_stream(carrier):
+        assert message.metadata_version == ipc.MetadataVersion.V5
+        events.append(dictionary_header(message.metadata.to_pybytes())
+                      if message.type == "dictionary" else message.type)
+        frames.append((start, 8 + message.metadata.size, carrier.tell()))
+        start = carrier.tell()
+    assert events == ["schema", (0, False), (1, False), "record batch",
+                      (0, True), "record batch", (1, True), "record batch"]
+    assert source[start:] == b"\xff" * 4 + b"\0" * 4
+
+    # Synthetic mutation: an index in the second record requires a UTF-8 cell
+    # that only the following delta supplies.
+    offset, metadata, _ = frames[5]
+    record = target(source, table_slot(source, target(source, offset + 8), 2))
+    buffers = target(source, table_slot(source, record, 2))
+    relative, length = struct.unpack_from("<qq", source, buffers + 4 + 8 * 16)
+    assert length == 4
+    slot = offset + metadata + relative
+    assert struct.unpack_from("<h", source, slot) == (0,)
+    bad = source[:slot] + struct.pack("<h", 2) + source[slot + 2:]
+    with ipc.open_stream(bad) as reader:
+        first = reader.read_next_batch()
+        try:
+            reader.read_next_batch().validate(full=True)
+        except pa.ArrowInvalid as error:
+            assert "out of bounds: 2" in str(error), error
+        else:
+            raise AssertionError("PyArrow accepted a future dictionary index")
+        check_mixed_dictionary_batch(first, supplied[0], snapshots[0])
+    print(f"{path.name}: genuine per-ID typed deltas, original batch snapshots and synthetic future-index refusal by PyArrow {pa.__version__}")
+
+
 def main():
     import argparse
 
@@ -1230,6 +1298,7 @@ def main():
     check_mixed_integer_dictionary_file(args.regenerate)
     check_mixed_dictionary_values(args.regenerate)
     check_mixed_dictionary_value_file(args.regenerate)
+    check_mixed_dictionary_value_deltas(args.regenerate)
 
 
 if __name__ == "__main__":

@@ -72,3 +72,35 @@ both Int32 endpoints, and the distinction between a null index and a selected
 null cell. The native suite covers a base of the wrong type, duplicate IDs,
 an invalid base order, a null index in a required field, an in-base index that
 does not fit its wire width, shared limits, and an empty Int32 base.
+
+## Append-only reads
+
+`Dictionary.Stream.Mixed.Values.Delta.read` uses the same schema and typed
+body decoders with the many-ID append-only stream lifecycle. The reader
+requires one full base per declared ID before updates or records. A delta
+uses the value layout of its active ID and appends only to that dictionary.
+A full update after initialization is refused as replacement.
+
+The complete wire-byte cap covers schema, bases, deltas, records, and EOS.
+Entry, row, frame, and work budgets are cumulative. Before decoding a delta,
+the reader reserves copy work for its named base and work to rebuild the
+typed bindings. Records between appends reuse the active bindings. Each
+record checks its original indices against the dictionaries at its frame.
+
+`Delta.read_wire` proves contiguous original frames through the first
+refusal. `TraceWire.record_at` identifies the record's original buffers and
+reference expansion after just its preceding events.
+`TraceWire.record_preserved` shows that the same original slots and
+observed values still agree after later appends. `append_slot` preserves
+every existing slot, `append_other` preserves every other ID, and
+`null_routes` relates the two different index observations to their
+common expanded null value.
+
+The genuine PyArrow 26.0.1 producer writes
+`mixed-dictionary-value-deltas.arrows` with separate Int32 and Utf8 appends
+at different record boundaries. It independently reads three record
+snapshots and verifies their retained dictionaries after EOS. Synthetic
+controls include a future UTF-8 index, a delta before its base, a malformed
+delta buffer vector, and metadata mutations for an undeclared ID and
+replacement. The [fixture hash](../../scripts/arrow-ipc-dictionary/SHA256SUMS)
+pins the producer output.
