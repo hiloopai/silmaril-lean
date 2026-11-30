@@ -67,13 +67,15 @@ git clone --depth 1 --branch 8.7 https://github.com/acl2/acl2.git "$work/acl2"
 test "$(git -C "$work/acl2" rev-parse HEAD)" = bc6f4f49e81a0711214a8d91f0d06e0e084d2204
 make -C "$work/acl2" LISP=sbcl
 tests/acl2/packages/check-native.sh "$work/acl2" "$work/results"
+tests/acl2/packages/check-native-missing-cert.sh "$work/acl2" "$work/missing-certs"
 ```
 
 The recorded host was SBCL 2.5.2 and ACL2 8.7 at the commit above, Git tree
 `66d80ea68f664b931f8982b607fe2305f3cec0e4`. The source-only run emits guard
 and compiled-file warnings. Certificate bytes and logs can depend on the
-host and paths. Native certification and the differential sample are
-observations of this fixture.
+host and paths. The missing-certificate check removes each certificate in a
+separate run and requires replay to stop before loading the consumer. Native
+certification and the differential sample are observations of this fixture.
 
 ## Open reader and package rules for x86isa
 

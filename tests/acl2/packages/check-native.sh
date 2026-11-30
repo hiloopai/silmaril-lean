@@ -29,6 +29,12 @@ acl2="$acl2_root/saved_acl2"
 (certify-book "package-use" 1 nil)
 (quit)
 LISP
+for certificate in package-home.cert package-use.cert; do
+  if [[ ! -s "$certificate" ]]; then
+    echo "Missing or empty ACL2 certificate: $certificate" >&2
+    exit 1
+  fi
+done
 "$acl2" <observe.lsp >observe.log 2>&1
 
 for log in certify.log observe.log; do
@@ -37,7 +43,6 @@ for log in certify.log observe.log; do
     exit 1
   fi
 done
-test -s package-home.cert && test -s package-use.cert
 grep -Fq 'ACL2 !> :PASSED' observe.log
 grep -Fq 'ACL2 !> :SILMARIL-PACKAGE-CHECK-PASSED' observe.log
 
