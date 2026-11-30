@@ -59,6 +59,7 @@ inductive Error where
   | booleanArity (path : List String) (count : Nat)
   | byteArrayArity (path : List String) (count : Nat)
   | nestedList (path : List String)
+  | listElementName (path : List String)
   | fileLimit
   | compact (cause : FlatInt32Writer.Compact.Error)
   | openReadback (cause : Repeated.Error)
@@ -73,6 +74,7 @@ inductive FieldType where
 
 class PlanKind (A : Type) where
   fieldType : A → FieldType
+  canonicalListNames : Bool := false
 
 instance {A : Type} [IpcKind A] : PlanKind A where
   fieldType := .ordinary ∘ IpcKind.logical
@@ -123,6 +125,9 @@ def planFieldForKind {A : Type} [PlanKind A] (nameBytes : Nat) (allowNested : Bo
         let depth + 1 := depth | throw (.depth path)
         let remaining + 1 := remaining | throw .fieldLimit
         let (entries, remaining) ← planFieldForKind nameBytes allowNested depth true (path ++ ["list"]) child remaining
+        if PlanKind.canonicalListNames (A := A) then
+          if let .node (some childName) _ _ _ := child then
+            if childName != "element" then throw (.listElementName (path ++ ["list", childName]))
         return (.list name nullable :: .wrapper :: entries, remaining)
 
 abbrev planFieldFor {A : Type} [IpcKind A] := planFieldForKind (A := A)

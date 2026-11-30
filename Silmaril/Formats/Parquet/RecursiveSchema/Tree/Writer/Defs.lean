@@ -278,15 +278,22 @@ private def writeGroup {K Payload E Value : Type} [Repeated.LeafKind K]
 
 public def packFor {K Payload E Value : Type} [Repeated.LeafKind K]
     (encoding : Encoding K Payload Value) {schemaLimits : Snapshot.Limits} {snapshot : Snapshot.Checked}
-    (limits : Limits) (checksum : Bool) (compiled : Compiled schemaLimits snapshot K) :
-    (inputs : List (Observation Value)) → (ordinal offset priorSlots : Nat) →
-      Except (Error E) {groups // GroupsWireFor encoding limits checksum compiled offset priorSlots inputs groups}
-  | [], _, offset, priorSlots => .ok ⟨[], .nil offset priorSlots⟩
-  | input :: inputs, ordinal, offset, priorSlots => do
-    let ⟨group, wire⟩ ← writeGroup encoding limits checksum compiled ordinal offset priorSlots input
-    let ⟨groups, tail⟩ ← packFor encoding limits checksum compiled inputs (ordinal + 1)
-      (offset + group.size) (priorSlots + group.slots)
-    return ⟨group :: groups, .cons wire tail⟩
+    (limits : Limits) (checksum : Bool) (compiled : Compiled schemaLimits snapshot K)
+    (inputs : List (Observation Value)) (ordinal offset priorSlots : Nat) :
+    Except (Error E) {groups // GroupsWireFor encoding limits checksum compiled offset priorSlots inputs groups} :=
+  go inputs ordinal offset priorSlots [] (fun wire => wire)
+where
+  go : (pending : List (Observation Value)) → (atGroup atByte usedSlots : Nat) →
+    (reversed : List (WrittenGroup K Payload)) →
+    (∀ {tail}, GroupsWireFor encoding limits checksum compiled atByte usedSlots pending tail →
+      GroupsWireFor encoding limits checksum compiled offset priorSlots inputs (reversed.reverse ++ tail)) →
+    Except (Error E) {groups // GroupsWireFor encoding limits checksum compiled offset priorSlots inputs groups}
+    | [], _, atByte, usedSlots, reversed, finish =>
+      .ok ⟨reversed.reverse, by simpa using finish (.nil atByte usedSlots)⟩
+    | input :: pending, atGroup, atByte, usedSlots, reversed, finish => do
+      let ⟨group, wire⟩ ← writeGroup encoding limits checksum compiled atGroup atByte usedSlots input
+      go pending (atGroup + 1) (atByte + group.size) (usedSlots + group.slots) (group :: reversed)
+        (fun tail => by simpa [List.reverse_cons, List.append_assoc] using finish (.cons wire tail))
 
 
 public def checkFile {E Value : Type} (limits : Limits) (groups : List (Observation Value)) :
@@ -326,17 +333,22 @@ public def readGroupsUsing {K Payload E Value : Type} {R : Nat → Type} [Decida
     (check : (actual expected : Observation Value) → Except (Error E) (PLift (actual = expected)))
     (read : (ordinal : Nat) → Except E (R ordinal))
     (observe : {ordinal : Nat} → R ordinal → Observation Value)
-    (traces : {ordinal : Nat} → R ordinal → Rows.Projection.Traces Payload) :
-    (ordinal : Nat) → (inputs : List (Observation Value)) → (groups : List (WrittenGroup K Payload)) →
-      Except (Error E) (PLift (GroupsReadbackFor read observe traces ordinal inputs groups))
-  | ordinal, [], [] => .ok ⟨.nil ordinal⟩
-  | ordinal, input :: inputs, group :: groups => do
-    let ⟨result, accepted⟩ ← checked (read ordinal) (.readback ordinal)
-    let ⟨same⟩ ← check (observe result) input
-    let ⟨slots⟩ ← require (traces result = group.traces) .readbackMismatch
-    let ⟨rest⟩ ← readGroupsUsing check read observe traces (ordinal + 1) inputs groups
-    return ⟨.cons ⟨result, accepted, same, slots⟩ rest⟩
-  | _, _, _ => .error .readbackMismatch
+    (traces : {ordinal : Nat} → R ordinal → Rows.Projection.Traces Payload)
+    (ordinal : Nat) (inputs : List (Observation Value)) (groups : List (WrittenGroup K Payload)) :
+    Except (Error E) (PLift (GroupsReadbackFor read observe traces ordinal inputs groups)) :=
+  go ordinal inputs groups id
+where
+  go : (atGroup : Nat) → (pending : List (Observation Value)) → (rest : List (WrittenGroup K Payload)) →
+    (GroupsReadbackFor read observe traces atGroup pending rest →
+      GroupsReadbackFor read observe traces ordinal inputs groups) →
+    Except (Error E) (PLift (GroupsReadbackFor read observe traces ordinal inputs groups))
+    | atGroup, [], [], finish => .ok ⟨finish (.nil atGroup)⟩
+    | atGroup, input :: pending, group :: rest, finish => do
+      let ⟨result, accepted⟩ ← checked (read atGroup) (.readback atGroup)
+      let ⟨same⟩ ← check (observe result) input
+      let ⟨slots⟩ ← require (traces result = group.traces) .readbackMismatch
+      go (atGroup + 1) pending rest (fun tail => finish (.cons ⟨result, accepted, same, slots⟩ tail))
+    | _, _, _, _ => .error .readbackMismatch
 
 public def readGroupsFor {K Payload E : Type} {R : Nat → Type} [DecidableEq Payload] (depth : Nat)
     (read : (ordinal : Nat) → Except E (R ordinal)) (observe : {ordinal : Nat} → R ordinal → Observation)

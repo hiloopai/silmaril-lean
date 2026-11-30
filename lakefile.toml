@@ -908,6 +908,10 @@ name = "parquetV2PageFixture"
 path = "tools/parquet-page/fixtures/datapage_v2.snappy.parquet"
 
 [[lean_exe]]
+name = "parquet-physical-writer-regression"
+root = "tests.formats.ParquetPhysicalWriter"
+
+[[lean_exe]]
 name = "parquet-flat-scan-regression"
 srcDir = "tools/parquet-flat-scan"
 root = "ParquetFlatScanRegression"

@@ -40,6 +40,7 @@ instance : Schema.PlanKind Binary.Kind where
     | .binary => .byteArray
     | .boolean => .ordinary .boolean
     | .wire kind => .ordinary (.wire kind)
+  canonicalListNames := true
 
 def byteArrays (values : List Payload) : List Bytes :=
   values.filterMap fun
@@ -117,8 +118,8 @@ mutual
 
 private def sameValue : (actual expected : Rows.Value) → Option (PLift (actual = expected))
   | .leaf a, .leaf b => if h : a = b then some ⟨congrArg Rows.Value.leaf h⟩ else none
-  | .struct a, .struct b => (sameRow a b).map fun h => ⟨congrArg Rows.Value.struct h.down⟩
-  | .list a, .list b => (sameRow a b).map fun h => ⟨congrArg Rows.Value.list h.down⟩
+  | .struct a, .struct b => sameRow a b (congrArg Rows.Value.struct)
+  | .list a, .list b => sameRow a b (congrArg Rows.Value.list)
   | _, _ => none
 termination_by structural actual => actual
 
@@ -128,24 +129,27 @@ private def sameCell : (actual expected : Option Rows.Value) → Option (PLift (
   | _, _ => none
 termination_by structural actual => actual
 
-private def sameRow : (actual expected : Rows.Row) → Option (PLift (actual = expected))
-  | [], [] => some ⟨rfl⟩
-  | a :: as, b :: bs => do
+-- The proof continuation is erased. Stack use follows value nesting depth.
+private def sameRow {p : Prop} : (actual expected : Rows.Row) →
+    (actual = expected → p) → Option (PLift p)
+  | [], [], finish => some ⟨finish rfl⟩
+  | a :: as, b :: bs, finish => do
     let ⟨head⟩ ← sameCell a b
-    let ⟨tail⟩ ← sameRow as bs
-    return ⟨congrArg₂ List.cons head tail⟩
-  | _, _ => none
+    sameRow as bs (fun tail => finish (congrArg₂ List.cons head tail))
+  | _, _, _ => none
 termination_by structural actual => actual
 
 end
 
-private def sameRows : (actual expected : List Rows.Row) → Option (PLift (actual = expected))
-  | [], [] => some ⟨rfl⟩
-  | a :: as, b :: bs => do
-    let ⟨head⟩ ← sameRow a b
-    let ⟨tail⟩ ← sameRows as bs
-    return ⟨congrArg₂ List.cons head tail⟩
-  | _, _ => none
+private def sameRows (actual expected : List Rows.Row) : Option (PLift (actual = expected)) :=
+  go actual expected id
+where
+  go : (as bs : List Rows.Row) → (as = bs → actual = expected) → Option (PLift (actual = expected))
+    | [], [], finish => some ⟨finish rfl⟩
+    | a :: as, b :: bs, finish => do
+      let ⟨head⟩ ← sameRow a b id
+      go as bs (fun tail => finish (congrArg₂ List.cons head tail))
+    | _, _, _ => none
 
 private def checkObservation :
     (actual expected : Observation) → Except Error (PLift (actual = expected))

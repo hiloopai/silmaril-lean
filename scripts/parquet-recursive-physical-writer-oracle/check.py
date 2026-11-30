@@ -78,6 +78,25 @@ def expected_slots(rows, column):
     return [(0, 0, row["tag"]) for row in rows]
 
 
+def schema_names(field, name):
+    yield name
+    if pa.types.is_list(field.type):
+        yield "list"
+        yield from schema_names(field.type.value_field, "element")
+    elif pa.types.is_struct(field.type):
+        for child in field.type:
+            yield from schema_names(child, child.name)
+
+
+def canonical_list_field(field):
+    if pa.types.is_list(field.type):
+        element = canonical_list_field(field.type.value_field).with_name("element")
+        return field.with_type(pa.list_(element))
+    if pa.types.is_struct(field.type):
+        return field.with_type(pa.struct([canonical_list_field(child) for child in field.type]))
+    return field
+
+
 def inspect(wire, schema, groups, checksum, slots=None):
     source = pq.ParquetFile(pa.BufferReader(wire), page_checksum_verification=True)
     assert source.schema_arrow.equals(schema, check_metadata=True)
@@ -87,6 +106,8 @@ def inspect(wire, schema, groups, checksum, slots=None):
 
     tags = {"BOOLEAN": 0, "INT32": 1, "INT64": 2, "BYTE_ARRAY": 6}
     schema_elements = THRIFT["list_field"](NATIVE["metadata"](wire), 2)
+    names = ["schema", *(name for field in schema for name in schema_names(field, field.name))]
+    assert [element[4][1].decode() for element in schema_elements] == names
     for column, ordinal in enumerate(MIXED["leaf_ordinals"](schema)):
         raw = schema_elements[ordinal]
         kind = source.schema.column(column).physical_type
@@ -172,6 +193,9 @@ def verify(folder):
         schema = reader.schema
         groups = [batch.to_pylist() for batch in reader]
     assert list(map(len, groups)) == [6, 0, 4]
+    code.append(f'  refuse {{}} {input_term(schema, [], False)} '
+                '(.schema (.listElementName ["packet", "entries", "list", "élément"]))')
+    schema = pa.schema([canonical_list_field(field) for field in schema], metadata=schema.metadata)
     code.append(f'  write folder "visible" {{}} {input_term(schema, groups, True)}')
     expected["visible"] = schema, groups, True, None
 
@@ -206,7 +230,7 @@ def verify(folder):
     assert all(value not in emitted["visible"] for value in hidden)
     assert emitted["from_v1"] == emitted["from_v2"]
     print(f"Checked {len(emitted)} native files, {pages} original V1 pages, {values} present BYTE_ARRAY values, "
-          "hidden octets, explicit zero-row groups and ten typed refusals")
+          "hidden octets, explicit zero-row groups and eleven typed refusals")
     return {
         "parquet_source_pins": "../parquet-recursive-physical-events-oracle/fixtures.json",
         "ipc_source_pins": "../arrow-recursive-binary-stream-oracle/fixtures.json",

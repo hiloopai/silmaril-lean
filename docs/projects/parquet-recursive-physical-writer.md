@@ -38,23 +38,34 @@ supplied limits.
 [Proof API](../../Silmaril/Formats/Parquet/RecursiveSchema/Tree/Physical/Writer/Thms.lean)
 
 The schema planner retains the canonical nonempty-root and named,
-unique-sibling requirements. Binary leaves have no children. This
-writer slice covers PLAIN V1 output and the native checked readback.
+unique-sibling requirements. Every LIST uses a repeated group named
+`list` and a child named `element`, including nested LISTs. A different
+child name gives `.schema (.listElementName path)` with its full Parquet
+path. Successful readback preserves the supplied names. Binary leaves
+have no children.
+[Pinned Parquet LIST layout](https://github.com/apache/parquet-format/blob/04d56f291ff963e98bc37ab8100e2fc133ff583c/LogicalTypes.md#L876-L896)
 
 ## Verification
 
 ~~~sh
-targets='+Silmaril.Formats.Parquet.RecursiveSchema.Tree.Physical.Writer.Thms +Silmaril.Formats.Parquet.RecursiveSchema.Tree.Mixed.RoundTrip.Thms +Silmaril.Formats.Parquet.PlainByteArrayV1Writer.File.Groups.Checks'
+targets='+Silmaril.Formats.Parquet.RecursiveSchema.Tree.Physical.Writer.Thms +Silmaril.Formats.Parquet.RecursiveSchema.Tree.Mixed.RoundTrip.Thms +Silmaril.Formats.Parquet.PlainByteArrayV1Writer.File.Groups.Checks +Silmaril.Formats.Parquet.RecursiveSchema.Tree.Physical.Rows.Events.ToIpc.Thms parquet-physical-writer-regression'
 make check CHECK_TARGETS="$targets"
 lake env lean -DautoImplicit=false -DwarningAsError=true scripts/parquet-recursive-physical-writer-oracle/Axioms.lean
 python3 scripts/parquet-recursive-physical-writer-oracle/check.py
 ~~~
 
+The compiled regression runs with an 8 MiB stack. It exercises the
+default limits with 1,048,576 null Binary rows, 1,048,576 elements in one
+LIST and 1,024 ordered groups. It also checks last-row and last-element
+mismatches, noncanonical LIST refusal and signed/mixed predecessor behavior.
+
 The oracle reuses the pinned genuine Parquet V1/V2, schema-only and
 labeled zero-row inputs. It compares native output with PyArrow and
-independently reads the Compact footer, level sections, length words,
-PLAIN payloads and CRC. A genuine pinned PyArrow Binary IPC fixture
-supplies visible input observations through PyArrow. Its hidden byte
-windows are absent from the emitted Parquet pages. Separate controls
-exercise exact byte caps, schema admission and typed resource errors.
+independently reads the Compact footer, LIST names, level sections,
+length words, PLAIN payloads and CRC. A genuine pinned PyArrow Binary
+IPC fixture supplies the visible rows. The oracle checks refusal of
+its original LIST child names and supplies a canonical declaration
+for the same rows. Its hidden byte windows are absent from the emitted
+Parquet pages. Separate controls exercise exact byte caps and typed
+resource errors.
 [Output pins](../../scripts/parquet-recursive-physical-writer-oracle/fixtures.json)
