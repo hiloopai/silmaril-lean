@@ -60,6 +60,9 @@ CHECK_TARGETS += PEGCanonicalWhileTests
 CHECK_TARGETS += +Silmaril.SSA.Isotope.LetParIter.Refinement.Thms
 CHECK_TARGETS += DatetimeFalsehoodClockTests
 
+SQLITE_LEMON_SOURCE_TARGET := +Silmaril.Formats.Sqlite.Grammar.Lemon.Pinned.Thms
+SQLITE_LEMON_TARGETS += $(SQLITE_LEMON_SOURCE_TARGET)
+
 # Files Lake never reads. Source gates and standalone tool checks are separate.
 SCOPE_EXCLUDE := 'docs/**' '**/*.md' 'scripts/**' 'apps/**' 'problems/**' 'specs/wasm/**' \
 	'tools/process-release/**' 'tools/verification-projects/**' 'tools/silmaril-project/**' \
@@ -449,7 +452,7 @@ check-integrations-python-functions:
 # Native SQLite, Wasm, release, ELF and compiler explorer suites.
 check-integrations-tools:
 	$(if $(filter Silmaril +Silmaril.X86.PureLeaf.Thms +Silmaril.X86.PureLeaf.CFG.Thms sqlite-pure-propose,$(CHECK_TARGETS)),LAKE="$(LAKE)" $(PYTHON) -I tools/sqlite-pure-leaf/check.py)
-	$(if $(filter sqlite-lemon-tables,$(CHECK_TARGETS)),bash tools/sqlite-lemon/check.sh --push)
+	$(if $(filter sqlite-lemon-tables,$(CHECK_TARGETS)),bash tools/sqlite-lemon/check.sh --push,$(if $(filter $(SQLITE_LEMON_SOURCE_TARGET),$(CHECK_TARGETS)),bash tools/sqlite-lemon/check.sh --source-only))
 	$(if $(filter Silmaril +Silmaril.Wasm.Execution.Core.Entry.Determinism.Thms,$(CHECK_TARGETS)),$(LAKE) env lean -DwarningAsError=true tests/wasm/operational-determinism/Regression.lean)
 	$(if $(filter Silmaril +Silmaril.Wasm.Execution.Core.GlobalProfile.Thms,$(CHECK_TARGETS)),$(LAKE) env lean -DwarningAsError=true tests/wasm/global-profile/Regression.lean)
 	$(if $(filter Silmaril +Silmaril.Wasm.Execution.Core.Entry.ClosedFunctional.Thms,$(CHECK_TARGETS)),$(LAKE) build --wfail +Silmaril.Wasm.Det.NaN.Litmus.Thms +Silmaril.Wasm.Execution.Core.Exec.InstantiateIff && $(LAKE) env lean -DwarningAsError=true tests/wasm/closed-functional/Regression.lean)

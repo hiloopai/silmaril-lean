@@ -1,17 +1,18 @@
 #!/usr/bin/env bash
-# Check independently constructed Lean rows before compression and after packing.
+# Check the pinned source certificate and compare logical and packed parser rows.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 root=$PWD
 push_checks=0
-if [[ ${1:-} == --push ]]; then
-  push_checks=1
-  shift
-fi
+source_only=0
+case ${1:-} in
+  --push) push_checks=1; shift ;;
+  --source-only) source_only=1; shift ;;
+esac
 checker=.lake/build/bin/sqlite-lemon-tables
-[[ $# == 0 ]] || { echo "usage: $0 [--push]" >&2; exit 2; }
+[[ $# == 0 ]] || { echo "usage: $0 [--push|--source-only]" >&2; exit 2; }
 source_checker=.lake/build/bin/sqlite-lemon-source
-if [[ ! -x "$source_checker" || ! -x "$checker" ]]; then
+if (( ! source_only )) && [[ ! -x "$source_checker" || ! -x "$checker" ]]; then
   echo "missing built checker executables; run 'lake build --wfail sqlite-lemon-tables' first" >&2
   exit 1
 fi
@@ -45,9 +46,35 @@ printf '%s  %s\n' "$lemon_sha" "$tmp/lemon.c" "$template_sha" "$tmp/lempar.c" \
 awk '
   /^PRIVATE void buildshifts\(struct lemon \*, struct state \*\);/ {
     print "#include \"logical-export.inc\""
+    print "#include \"source-export.inc\""
     helpers++
   }
+  /^  Parse\(&lem\);$/ {
+    print "  source_probe = rpflag;"
+    parse++
+  }
+  /^    Reprint\(&lem\);$/ {
+    print "    source_dump(&lem);"
+    print "    return 0;"
+    source++
+  }
   { print }
+  /^  preprocess_input\(filebuf\);$/ {
+    print "  if( source_probe ) source_input = filebuf;"
+    input++
+  }
+  /^          rp->index = psp->gp->nrule\+\+;$/ {
+    print "          if( source_probe ) printf(\"offset %d %td\\n\", rp->index, psp->tokenstart - source_input);"
+    offset++
+  }
+  /^          sp->assoc = psp->declassoc;$/ {
+    print "          if( source_probe ) source_priority(sp);"
+    priority++
+  }
+  /^          sp->fallback = psp->fallback;$/ {
+    print "          if( source_probe ) printf(\"fallback %s %s\\n\", sp->name, sp->fallback->name);"
+    fallback++
+  }
   /^    newstp = getstate\(lemp\);$/ {
     print "    logical_edge(stp, sp, newstp);"
     edges++
@@ -61,9 +88,32 @@ awk '
     print "    packed_identities(&lem);"
     packed++
   }
-  END { if (helpers != 1 || edges != 1 || logical != 1 || packed != 1) exit 1 }
+  END {
+    if (helpers != 1 || parse != 1 || source != 1 || input != 1 || offset != 1 ||
+        priority != 1 || fallback != 1 ||
+        edges != 1 || logical != 1 || packed != 1) exit 1
+  }
 ' "$tmp/lemon.c" > "$tmp/export.c"
 cc -O2 -I "$root/$tool" "$tmp/export.c" -o "$tmp/export"
+
+extended_macros=(SQLITE_ENABLE_UPDATE_DELETE_LIMIT SQLITE_ENABLE_ORDERED_SET_AGGREGATES)
+(
+  cd "$tmp"
+  cp "$grammar" parse.y
+  # Keep byte offsets while letting Lemon's reader see both arms of each guard.
+  LC_ALL=C sed -E '/^%(if|ifdef|ifndef|else|endif)([[:space:]]|$)/s/./ /g' parse.y > all.y
+  ./export -g all.y > all.source
+  ./export -g parse.y > default.source
+  ./export -g "${extended_macros[@]/#/-D}" parse.y > extended.source
+  python3 -I "$root/$tool/source-certificate.py" parse.y Input.lean \
+    all.source default.source extended.source > Native.lean
+)
+certificate=Silmaril/Formats/Sqlite/Grammar/Lemon/Pinned
+cmp "$tmp/Input.lean" "$certificate/Input.lean"
+cmp "$tmp/Native.lean" "$certificate/Native.lean"
+echo "SQLite source certificate inputs match pinned parse.y and both native grammars"
+if (( source_only )); then exit 0; fi
+
 cc -O2 "$tmp/lemon.c" -o "$tmp/lemon"
 
 if (( push_checks )); then
@@ -201,7 +251,7 @@ check_source() {
 "$checker"
 
 compare sqlite-default "$grammar" 0
-compare sqlite-extended "$grammar" 0 SQLITE_ENABLE_UPDATE_DELETE_LIMIT SQLITE_ENABLE_ORDERED_SET_AGGREGATES
+compare sqlite-extended "$grammar" 0 "${extended_macros[@]}"
 compare precedence "$fixtures"/fixtures/lemon-precedence.y 0
 compare lalr-merge "$fixtures"/fixtures/lemon-lalr-merge.y 3
 compare lookup "$fixtures"/fixtures/lemon-lookup.y 0

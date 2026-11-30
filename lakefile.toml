@@ -907,7 +907,7 @@ filter = { extension = ["c", "y"] }
 [[input_dir]]
 name = "sqliteLemonTools"
 path = "tools/sqlite-lemon"
-filter = { extension = ["awk", "h", "inc", "json", "sh"] }
+filter = { extension = ["awk", "h", "inc", "json", "py", "sh"] }
 
 [[lean_lib]]
 name = "SqliteLemonPushTests"

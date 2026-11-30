@@ -1,4 +1,5 @@
 module
+import Silmaril.Formats.Sqlite.Grammar.Lemon.Pinned.Input
 import Silmaril.Formats.Lemon.Reader.Defs
 import Silmaril.Formats.Sqlite.Grammar.Lemon.Defs
 
@@ -186,6 +187,10 @@ private def compareProfile (path preprocessed reprint identities : String) (defi
     (occurrences rows : Nat) : IO Unit := do
   let text ← IO.FS.readFile path
   let source ← IO.ofExcept (Source.read text)
+  let chunks := Silmaril.Formats.Sqlite.Grammar.Lemon.Pinned.sourceChunks
+  require (String.join chunks == text) "certificate chunks differ from pinned source bytes"
+  let chunked ← IO.ofExcept (Source.readChunks chunks)
+  require (chunked == source) "chunked and whole-file reads differ"
   let nativePreprocessed ← readSource preprocessed
   let active := configuredItems source defines
   require (active == configuredItems nativePreprocessed []) "AST differs after native preprocessing"

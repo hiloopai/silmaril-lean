@@ -132,6 +132,9 @@ Keep three categories of evidence distinct:
 
 ## Source and broad CFG
 
+The [pinned source certificate](sqlite-lemon-source.md) checks the full
+ordered active grammar and metadata for both configurations in Lean.
+
 The [Lemon source AST](../../Silmaril/Formats/Lemon/Defs.lean) and
 [Lean reader](../../Silmaril/Formats/Lemon/Reader/Defs.lean) represent a grammar
 before conditional preprocessing. The reader retains both guard arms, rule order

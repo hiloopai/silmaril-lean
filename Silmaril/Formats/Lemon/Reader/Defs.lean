@@ -30,6 +30,9 @@ private def lower (c : Char) : Bool := 'a' ≤ c && c ≤ 'z'
 private def startsWith (test : Char → Bool) (name : String) : Bool :=
   name.toList.head?.any test
 
+private def isPunctuation (c : Char) : Bool :=
+  ['%', '.', '[', ']', '(', ')'].contains c
+
 /-- Consume through a C block comment, including the closing delimiter. -/
 private def blockComment (seen : List Char) : Read (List Char) (List Char)
   | '*' :: '/' :: rest => .ok ('/' :: '*' :: seen, rest)
@@ -78,13 +81,11 @@ private def control (afterPercent : List Char) : Option (Lexeme × List Char) :=
     else none
   else none
 
-private def countControlLines (count : Nat) : List String → Nat
+private def countControlLines (count : Nat) (margin : Bool) : List Char → Nat
   | [] => count
-  | line :: lines =>
-    let found := match line.toList with
-      | '%' :: rest => (control (rest ++ if lines.isEmpty then [] else ['\n'])).isSome
-      | _ => false
-    countControlLines (if found then count + 1 else count) lines
+  | c :: rest =>
+    let found := margin && c == '%' && (control rest).isSome
+    countControlLines (if found then count + 1 else count) (c == '\n') rest
 
 private def isControl : Lexeme → Bool
   | .guardStart .. | .guardElse .. | .guardEnd .. => true
@@ -125,7 +126,7 @@ private def lex (codeFuel : Nat) (fuel : Nat) (margin : Bool) (seen : List Lexem
         else if c == '{' then
           let (body, tail) ← code codeFuel 0 [] rest
           lex codeFuel n false (.code body :: seen) tail
-        else if "%.[]()".contains c then
+        else if isPunctuation c then
           lex codeFuel n false (.punct c :: seen) rest
         else .error s!"unexpected Lemon character {repr c}"
 
@@ -331,11 +332,17 @@ public def Source.read (text : String) : Except String Source := do
   let chars := text.toList
   if chars.any (fun c => c.toNat == 0) then throw "NUL in Lemon source"
   let ts ← lex chars.length chars.length true [] chars
-  unless ts.countP isControl == countControlLines 0 (text.splitOn "\n") do
+  unless ts.countP isControl == countControlLines 0 true chars do
     throw "Lemon conditional line crosses a comment or payload"
   let fuel := ts.length
   let (items, tail) ← guarded (readItem fuel) fuel [] ts
   if tail.isEmpty then return ⟨items⟩
   else .error "unexpected conditional marker or period at top level"
+
+/-- Read ordered source chunks that start at a line boundary and contain
+complete top-level items, including any guarded arms and attached actions. -/
+public def Source.readChunks (chunks : List String) : Except String Source := do
+  let parsed ← chunks.mapM Source.read
+  return ⟨parsed.flatMap (·.items)⟩
 
 end Silmaril.Formats.Lemon
