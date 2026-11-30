@@ -18,7 +18,7 @@ private def decodeFormulaPrefix : Object → Except String (List Formula)
   | .cons head tail => return (← decodeFormula head) :: (← decodeFormulaPrefix tail)
   | _ => pure []
 
-private def level3Head (tag : String) (raw : Object) :
+private def level3Head (extension : String → Except String Method) (tag : String) (raw : Object) :
     Except String (Method × Option Substitution × Level3.Extra) := do
   match Level3.variadic tag with
   | some .genericSubset =>
@@ -27,11 +27,14 @@ private def level3Head (tag : String) (raw : Object) :
   | some .multiAssocExpansion =>
     return (.unsupported tag, none, .formulas (← decodeFormulaPrefix raw))
   | _ =>
-    let (method, sigma) ← decodeAppealHead level3Method tag raw
+    let (method, sigma) ← decodeAppealHead extension tag raw
     return (method, sigma, .none)
 
-def readLevel3Dag (text : String) (proofList : Bool) : Except String (Object × Level3.Proof) := do
-  let (raw, dag, extras) ← readDagWithPayload level3Head text proofList
+def readLevel3DagWith (extension : String → Except String Method)
+    (text : String) (proofList : Bool) : Except String (Object × Level3.Proof) := do
+  let (raw, dag, extras) ← readDagWithPayload (level3Head extension) text proofList
   return (raw, ⟨dag, extras⟩)
+
+def readLevel3Dag := readLevel3DagWith level3Method
 
 end Silmaril.Milawa.Wire

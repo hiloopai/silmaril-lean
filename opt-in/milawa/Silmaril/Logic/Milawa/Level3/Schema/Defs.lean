@@ -74,12 +74,17 @@ private def FormulaPattern.instantiate (bs : Bindings) : FormulaPattern → Opti
 
 inductive Guard where
   | constant (term : TermPattern)
+  | nonNilConstant (term : TermPattern)
   | distinct (lhs rhs : TermPattern)
 
 private def Guard.check (bs : Bindings) : Guard → Bool
   | .constant term =>
     match term.instantiate bs with
     | some (.quote _) => true
+    | _ => false
+  | .nonNilConstant term =>
+    match term.instantiate bs with
+    | some (.quote value) => value != .nil
     | _ => false
   | .distinct lhs rhs =>
     match lhs.instantiate bs, rhs.instantiate bs with

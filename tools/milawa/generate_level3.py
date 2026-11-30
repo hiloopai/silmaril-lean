@@ -105,6 +105,8 @@ def guard(expr):
     match expr:
         case ["LOGIC.CONSTANTP", ["@TERM", value]]:
             return f"(.constant {term(value)})"
+        case ["IFF", ["LOGIC.UNQUOTE", ["@TERM", value]], "T"]:
+            return f"(.nonNilConstant {term(value)})"
         case ["NOT", ["EQUAL", ["@TERM", left], ["@TERM", right]]]:
             return f"(.distinct {term(left)} {term(right)})"
         case _:
@@ -159,7 +161,7 @@ def compile_recipe(name, definition, initial, premise_patterns):
                         sigma = f"(some {lean_list(entries)})"
                     case [str(provider)] if method in {"BUILD.THEOREM", "BUILD.AXIOM"}:
                         # Checking the emitted leaf checks the exact formula's membership.
-                        if not provider.startswith(("THEOREM-", "AXIOM-")):
+                        if not re.fullmatch(r"[A-Z][A-Z0-9.-]*", provider):
                             raise ValueError(f"{name}: unknown premise provider {provider}")
                     case _:
                         raise ValueError(f"{name}: unsupported proof operand {arg!r}")
@@ -201,24 +203,24 @@ def compile_schema(name, definition):
     return result, deps
 
 
-def indexed_books(milawa):
-    for path, digest in BOOKS.items():
+def indexed_books(milawa, books=BOOKS):
+    for path, digest in books.items():
         data = (milawa / path).read_bytes()
         if sha256(data).hexdigest() != digest:
             raise ValueError(f"{path}: source SHA-256 differs")
         yield forms(data.decode("ascii"))
 
 
-def source(milawa):
+def source(milawa, books=BOOKS, level="LEVEL3"):
     definitions = {}
-    for book in indexed_books(milawa):
+    for book in indexed_books(milawa, books):
         for form in book:
             if isinstance(form, list) and form[:1] == ["DEFDERIV"]:
                 name = form[1]
                 if name in definitions:
                     raise ValueError(f"duplicate source rule {name}")
                 definitions[name] = dict(zip(form[2::2], form[3::2], strict=True))
-            if isinstance(form, list) and form[:2] == ["DEFUND", "LEVEL3.STEP-OKP"]:
+            if isinstance(form, list) and form[:2] == ["DEFUND", level + ".STEP-OKP"]:
                 clauses = form[-1][-1][1:]
                 dispatcher = [test[2][1] for test, _ in clauses[:-1]]
     return definitions, dispatcher
@@ -271,8 +273,12 @@ end Silmaril.Milawa.Level3
 
 
 def fixture_patterns(milawa):
-    """Invent one positive instance and a repeated-variable mutation per schema."""
     definitions, dispatcher = source(milawa)
+    return schema_fixtures(definitions, [name for name in dispatcher if name not in VARIADIC])
+
+
+def schema_fixtures(definitions, dispatcher):
+    """Invent one positive instance and a repeated-variable mutation per schema."""
 
     def render(value):
         if isinstance(value, list):
@@ -281,8 +287,6 @@ def fixture_patterns(milawa):
 
     groups = []
     for name in dispatcher:
-        if name in VARIADIC:
-            continue
         definition = definitions[name]
         inputs = definition.get(":FROM", [])
         claims = [definition[":DERIVE"], *(p for kind, _, p in inputs if kind == "PROOF")]
@@ -297,6 +301,8 @@ def fixture_patterns(milawa):
                     if mutation == [var]:
                         mutation.clear()
                         return "FIXTURE-WRONG"
+                    if name == "EVAL-LEMMA-1-BLDR" and var == "A2":
+                        return ["QUOTE", "T"]
                     if name == "BUILD.NOT-PEQUAL-CONSTANTS":
                         return ["QUOTE", f"TERM-{var}"]
                     if var in explicit:
