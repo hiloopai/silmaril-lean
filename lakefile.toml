@@ -960,6 +960,10 @@ name = "parquet-physical-writer-regression"
 root = "tests.formats.ParquetPhysicalWriter"
 
 [[lean_exe]]
+name = "hive-parquet-discovery-stress"
+root = "tests.formats.HiveParquetDiscoveryStress"
+
+[[lean_exe]]
 name = "parquet-flat-scan-regression"
 srcDir = "tools/parquet-flat-scan"
 root = "ParquetFlatScanRegression"

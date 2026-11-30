@@ -88,7 +88,7 @@ theorem scan_congr_bytes (limits : Parquet.FlatProjection.Events.Limits) {left r
   cases admitted : discover schema options admission listing with
   | error cause => simp [Discovery.scan, admitted, Except.map]
   | ok occurrences =>
-    simp only [Discovery.scan, admitted, Except.map]
+    simp only [Discovery.scan, admitted, Except.map, ParquetScan.assembleTR_eq]
     apply congrArg Except.ok
     apply ParquetScan.assemble_congr
     intro occurrence member
@@ -107,7 +107,8 @@ theorem scan_first_error {limits : Parquet.FlatProjection.Events.Limits} {bytes 
   intro run earlier failed
   have stop : (run current).termination ≠ .eos := by simp [failed]
   simp only [Discovery.scan, admitted, Except.map]
-  change Except.ok (ParquetScan.assemble run (before ++ current :: after)) = _
-  rw [ParquetScan.assemble_prefix run earlier, ParquetScan.assemble_stops run current after stop, failed]
+  change Except.ok (ParquetScan.assembleTR run (before ++ current :: after)) = _
+  rw [ParquetScan.assembleTR_eq, ParquetScan.assemble_prefix run earlier,
+    ParquetScan.assemble_stops run current after stop, failed]
 
 end Silmaril.Proofs.Formats.Hive.Manifest.Heterogeneous.Discovery

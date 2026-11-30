@@ -15,6 +15,22 @@ open Silmaril.Formats.Hive.TypedPartitions (PartitionSchema extendRow partitionC
 variable {Kind Error : Type*} {Value : Kind → Type*}
 variable {physical : Scan.Schema String Kind} {schema : PartitionSchema Kind}
 
+private theorem assembleTR_go {Item : Type*} {output : Scan.Schema String Kind}
+    (traceOf : Item → Events.Trace output Value Error) (items : List Item)
+    (batchesRev : List (Events.Batch output Value)) :
+    assembleTR.go traceOf items batchesRev =
+      ⟨batchesRev.reverse ++ (assemble traceOf items).batches, (assemble traceOf items).termination⟩ := by
+  induction items generalizing batchesRev with
+  | nil => simp [assembleTR.go, assemble]
+  | cons item rest ih =>
+    cases outcome : (traceOf item).termination <;>
+      simp [assembleTR.go, assemble, outcome, ih, List.append_assoc]
+
+theorem assembleTR_eq {Item : Type*} {output : Scan.Schema String Kind}
+    (traceOf : Item → Events.Trace output Value Error) (items : List Item) :
+    assembleTR traceOf items = assemble traceOf items := by
+  simpa [assembleTR] using assembleTR_go traceOf items []
+
 theorem rows_extendTrace (trace : Events.Trace physical Value Error)
     (cells : Scan.Row schema.toScan Value) :
     (extendTrace trace cells).rows = trace.rows.map (fun row => extendRow row cells) := by

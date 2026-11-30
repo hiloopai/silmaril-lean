@@ -90,6 +90,7 @@ example : (scanHoisted filteredFailure noColumns keep).rows.length = 3 := rfl
 example : (scanHoisted filteredFailure noColumns keep).termination = .readError "bad group" := rfl
 
 #print axioms readFile_eq_reader
+#print axioms assembleTR_eq
 #print axioms assemble_eof
 #print axioms assemble_stops
 #print axioms rows_extendTrace

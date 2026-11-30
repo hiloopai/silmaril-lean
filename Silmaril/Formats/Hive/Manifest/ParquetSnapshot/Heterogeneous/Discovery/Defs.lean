@@ -67,7 +67,7 @@ def scan (schema : Schema) (options : PartitionPath.Options) (admission : Invent
     (limits : Parquet.FlatProjection.Events.Limits) (bytes : String → Bytes)
     (listing : List String) : Except Error (Trace schema) :=
   (discover schema options admission listing).map fun occurrences =>
-    ParquetScan.assemble (fun occurrence => Heterogeneous.readFile schema options limits
+    ParquetScan.assembleTR (fun occurrence => Heterogeneous.readFile schema options limits
       (entry bytes occurrence)) occurrences
 
 end Silmaril.Formats.Hive.Manifest.Heterogeneous.Discovery

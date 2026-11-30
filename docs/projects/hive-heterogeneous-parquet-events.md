@@ -65,8 +65,11 @@ The first rejection reports its original spelling and ordinal.
 `Discovery.scan` uses the existing reached-file reader and carries those same
 listing ordinals through its errors. It accepts a pure function supplying bytes.
 Successful discovery retains exactly the filtered indexed listing.
-The scan preserves the full completed batch prefix, and varying bytes only at
-dropped paths leaves it exactly equal.
+The scan uses tail-recursive assembly over the admitted occurrences. It reads
+one occurrence at a time and retains the completed batches in reverse order
+until exhaustion or the first failure. `ParquetScan.assembleTR_eq` proves
+exact equality to the reference assembler, including explicit zero-row batches.
+Varying bytes only at dropped paths leaves the trace exactly equal.
 
 [Discovery API](../../Silmaril/Formats/Hive/Manifest/ParquetSnapshot/Heterogeneous/Discovery/Defs.lean) ·
 [Discovery laws](../../Silmaril/Formats/Hive/Manifest/ParquetSnapshot/Heterogeneous/Discovery/Thms.lean) ·
@@ -105,4 +108,29 @@ lake env lean -DautoImplicit=false -DwarningAsError=true scripts/hive-heterogene
 python3 -m venv /tmp/hive-heterogeneous-parquet-events
 /tmp/hive-heterogeneous-parquet-events/bin/pip install --no-deps --require-hashes -r tests/formats/columnar-timestamp-wire/requirements.txt
 /tmp/hive-heterogeneous-parquet-events/bin/python -I scripts/hive-heterogeneous-parquet-events-oracle/check.py
+```
+
+## Native discovery stress test
+
+The opt-in [native regression](../../tests/formats/HiveParquetDiscoveryStress.lean)
+builds one schema-only Parquet file with zero row groups. It checks admission
+and then scans 300,000 occurrences of the same literal path at the entry bound.
+The two mixed controls each supply 300,008 declarations, interleaving dropped
+paths and files with data around those same 300,000 occurrences. The success
+case checks the exact ordered batches, including duplicates and explicit
+zero-row batches. The failure case sets the per-group row limit to one, keeps
+the first two batches of the failing file and reports the third group's error
+at listing ordinal 300,006. The byte supplier aborts on dropped paths and, in
+the failure case, on the candidate after the failing file.
+`LEAN_MAIN_USE_THREAD=0` runs the native entry point on the stack set by `ulimit`.
+
+```sh
+lake build --wfail hive-parquet-discovery-stress
+(
+  ulimit -s 8192
+  export LEAN_MAIN_USE_THREAD=0 LEAN_STACK_SIZE_KB=8192 LEAN_ABORT_ON_PANIC=1
+  for mode in admit empty success late; do
+    /usr/bin/time -p .lake/build/bin/hive-parquet-discovery-stress "$mode" 300000 || exit "$?"
+  done
+)
 ```
