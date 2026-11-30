@@ -20,7 +20,7 @@ universe u
 public section
 
 inductive Unsupported where
-  | literal | cartesian | caseExpression | tupleBinder | setMapBounds
+  | literal | cartesian | tupleBinder | setMapBounds
   | function | functionBounds | functionSet | index | tuple | record | recordSet | field
   | except | actionOrTemporal | proofOrQualifiedReference | labeled | letDeclaration
   deriving DecidableEq, Repr
@@ -411,6 +411,12 @@ private def lower (registry : CheckedRegistry) (fragment : Fragment)
     | .ifThenElse condition yes no =>
       return .ite (← visit locals (site.child (.operand 0)) condition)
         (← visit locals (site.child (.operand 1)) yes) (← visit locals (site.child (.operand 2)) no)
+    | .cases arms other =>
+      let values ← arms.zipIdx.mapM fun (arm, i) => do
+        let armSite := site.child (.arm i)
+        return (← visit locals (armSite.child (.operand 0)) arm.condition,
+          ← visit locals (armSite.child (.operand 1)) arm.result)
+      return .cases values (← other.mapM (visit locals (site.child .other)))
     | .junction kind items => return .junction kind (← operands items)
     | .letIn declarations body =>
       visit (← lowerLetContext locals site declarations) (site.child .body) body
@@ -459,7 +465,6 @@ private def lower (registry : CheckedRegistry) (fragment : Fragment)
       else unsupported .literal
     | .literal _ => unsupported .literal
     | .cartesian _ => unsupported .cartesian
-    | .cases .. => unsupported .caseExpression
     | .function bounds body =>
       if enabled : fragment = .collections then
         lowerFunction registry visit locals site enabled bounds body

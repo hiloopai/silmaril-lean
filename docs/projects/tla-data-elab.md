@@ -89,6 +89,13 @@ INSTANCE, and proof interpretation.
   operand. The `invalid` policy supplies the result in the remaining cases.
   A predicate position in a binder uses the supplied `holds`.
   [Lamport, §§16.1.3–16.1.4](https://lamport.azurewebsites.net/tla/book-21-07-04.pdf#page=314)
+- With Boolean guards, CASE applies the model's choice to the predicate of
+  result values from all true arms. If all guards are false it returns OTHER
+  when present, or `choice.noWitness` otherwise. A non-Boolean guard invokes
+  `invalid .caseGuards` with the guard values in source order. Guards, results
+  and OTHER use the ordinary endpoint rules for prime.
+  [CASE equations](../../Silmaril/Logic/Temporal/TLA/DataElab/Case/Thms.lean) ·
+  [Native parsed regressions](../../tests/semantics/tla-sequence-source/Case.lean)
 - `ExternalSignature` lists admitted declaration IDs and expression arities.
   A used signature-only operator or positive-arity CONSTANT operator must
   match both the resolved signature and the admission table. A nullary
@@ -101,7 +108,7 @@ INSTANCE, and proof interpretation.
   by name.
 
 The core fragment excludes decimal and string literals, tuples and tuple
-binders, multi-binder images and CASE. The original entry point produces a
+binders, and multi-binder images. The original entry point produces a
 single-state data denotation. Endpoint selection adds prime in the checked
 fragment. Level checking can classify a proof-free theorem statement without
 treating it as a selectable definition or proof.

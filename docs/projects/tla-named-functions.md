@@ -165,13 +165,15 @@ interpretation. It gives the four replayed `IInit` constraints on `wmem`,
 remains in the checked graph. The equation for the `Req(p)` call under
 `Next`'s `Proc` binder uses set-valued `Adr` and `Val` and Boolean-valued
 `Send`. It combines the replayed request step with equality of the
-`<<cache, memQ>>` observation at both endpoints. Full `Next` and `Spec`
-lowering first reach the `CASE` in `Sequences.Tail` via `MemQWr`.
-`MemQRd` also needs `vmem` within an action. The parsed standard graph includes
+`<<cache, memQ>>` observation at both endpoints. The original `MemQWr` lowers
+through the `CASE` in `Sequences.Tail`. Full `Next` and `Spec` first stop at
+the named predecessor function in `vmem`, reached from `MemQRd`.
+The parsed standard graph includes
 `SelectSeq`, which the WriteThroughCache actions never call.
 [Pinned Init](https://github.com/tlaplus/tlaplus/blob/bc1b506bdcad80bb518bf3776a9161c34ff0fc4c/tlatools/org.lamport.tlatools/test-model/examples/SpecifyingSystems/CachingMemory/WriteThroughCache.tla#L5-L10) ·
 [Pinned Next and Spec](https://github.com/tlaplus/tlaplus/blob/bc1b506bdcad80bb518bf3776a9161c34ff0fc4c/tlatools/org.lamport.tlatools/test-model/examples/SpecifyingSystems/CachingMemory/WriteThroughCache.tla#L81-L87) ·
-[Lean equations](../../tests/semantics/tla-temporal-source/InstanceReplay.lean)
+[Lean equations](../../tests/semantics/tla-temporal-source/InstanceReplay.lean) ·
+[Tail lowering](tla-sequences.md#original-tail-body)
 
 The selected state certificate covers `vmem`. The SelectSeq source adapter
 covers direct state calls. Primed or action-level uses of the predecessor
