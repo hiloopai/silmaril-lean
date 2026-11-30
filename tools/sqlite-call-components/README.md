@@ -7,7 +7,19 @@ External behavior outside that scope, including callbacks, stays unassessed.
 
 ## Replay
 
-From the repository root, run the regression tests and the mixed-cut fixture.
+The scoped Lean example runs the Python regressions, generates the mixed-cut
+fixture through the standalone CLI and round-trips all 22 views with the
+repository wire driver. Run it from the repository root using the pinned Lean
+toolchain and Python 3.11 or newer.
+
+```sh
+make check CHECK_TARGETS='+Silmaril.Formats.Dasl.SqliteCallComponents.Examples'
+lake env lean -DautoImplicit=false -DwarningAsError=true \
+  Silmaril/Formats/Dasl/SqliteCallComponents/Examples.lean
+```
+
+The direct Lean command replays the fixture even when a previous Lake build is
+cached. For a Python-only run, use the generator tests and replay script.
 
 ```sh
 python3 -B -m unittest discover -s tools/sqlite-call-components -v
