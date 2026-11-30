@@ -67,6 +67,25 @@ references. Execution before the CALL (including the iJD record load) and
 execution after its continuation (including either branch of the EAX test)
 are outside the admitted cut.
 
+## Scoped call dominance
+
+The dominance theorems project internal calls from the same checked link
+witness. An edge requires a wire in the flattened shape and both endpoints in
+its member list. The synthetic root admits one entrance, at the
+`computeYMD+0x1d` CALL cut. The exact dominator tree has the synthetic root as
+the parent of `computeYMD`, and `computeYMD` as the parent of `validJulianDay`.
+[Lean theorems](../../Silmaril/Elf/Corpus/SqliteJulianDay/Bag/Call/Dominance/Thms.lean)
+
+The flat shape retains the `datetimeError` tail import and the ambient
+`validJulianDay` export. Admitting the retained export as an independent
+entrance gives the path from the synthetic root directly to `validJulianDay`,
+which bypasses `computeYMD` with the same internal wire.
+
+`Call.linkedCut` supplies the execution evidence for the same wire under
+`Call.Bound` and `Call.Ready`. The tree describes paths in this scoped witness.
+The rest of `computeYMD`, its unresolved relocations, and other SQLite call
+paths lie outside the tree's scope.
+
 ## Replay and premises
 
 Use the GCC and binutils profile in the [retention build instructions](sqlite-datetime-assembly.md#artifact-and-replay).
