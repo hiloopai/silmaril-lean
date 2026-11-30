@@ -68,6 +68,17 @@ The ordered suite also checks the later pure alignment of
 `timediff('2023-03-01','2023-01-31')` as `+0000-00-29 00:00:00.000`.
 [Pinned weekday and numeric modifiers](https://github.com/sqlite/sqlite/blob/57520227c95396ce39ba6ecaac8d475b78dd3964/src/date.c#L939-L1168)
 
+After the same invalid-year reset, a structured `+01:00` uses the
+default date and queries Unix second `946688400`. `+0001-00-00` queries
+`978307200`, while `+0001-00-00 01:02:03.004` queries `978310923` and
+carries 4 ms. `floor` and `ceiling` after the below-grid end of day
+preserve Unix second `946771199` and 999 ms. The corresponding calls
+without localtime return SQL NULL. For these five shifts, the ordered
+comparisons also check the matching valid-date text without a callback.
+A continuation through `'+1 second', 'utc'` queries the original localtime
+second and then the next second, preserving the fractional millisecond
+part of the recovered date.
+
 ## Omitted-time strftime and the clock range
 
 For every successful signed 64-bit VFS reading `jd` with

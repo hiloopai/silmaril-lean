@@ -230,6 +230,33 @@ private def unitsAfterReset : List SqlValue :=
 #guard [weekdayAfterReset, unitsAfterReset].all fun args =>
   observe .datetime args utcProvider == some ([], .value .null, .beginStep)
 
+private def ordinaryShift (mods : List String) : List SqlValue :=
+  text "2000-01-01" :: mods.map text
+
+private def recoveryCases : List (List SqlValue × List SqlValue × Int × String × String) :=
+  [ (ordinaryShift ["+10000 years", "+01:00"], ordinaryShift ["+01:00"], 946688400,
+      "2000-01-01 01:00:00.000", "2000-01-01 01:00:01.000"),
+    (ordinaryShift ["+10000 years", "+0001-00-00"], ordinaryShift ["+0001-00-00"], 978307200,
+      "2001-01-01 00:00:00.000", "2001-01-01 00:00:01.000"),
+    (ordinaryShift ["+10000 years", "+0001-00-00 01:02:03.004"],
+      ordinaryShift ["+0001-00-00 01:02:03.004"], 978310923,
+      "2001-01-01 01:02:03.004", "2001-01-01 01:02:04.004"),
+    (boundArgs "day" ++ [text "floor"], ordinaryShift ["end of day", "floor"], 946771199,
+      "2000-01-01 23:59:59.999", "2000-01-02 00:00:00.999"),
+    (boundArgs "day" ++ [text "ceiling"], ordinaryShift ["end of day", "ceiling"], 946771199,
+      "2000-01-01 23:59:59.999", "2000-01-02 00:00:00.999") ]
+
+#guard recoveryCases.all fun (reset, ordinary, second, recovered, shifted) =>
+  observe .datetime reset utcProvider == some ([], .value .null, .beginStep) &&
+  observe .datetime (ordinary ++ [text "subsec"]) utcProvider ==
+    some ([], result recovered, .beginStep) &&
+  observe .datetime (reset ++ [text "localtime", text "subsec"]) utcProvider ==
+    some ([.localtime .localtimeR second], result recovered, .beginStep) &&
+  observe .datetime (reset ++ [text "localtime", text "+1 second", text "utc", text "subsec"])
+      utcProvider ==
+    some ([.localtime .localtimeR second, .localtime .localtimeR (second + 1)],
+      result shifted, .beginStep)
+
 #guard observe .timediff [text "2023-03-01", text "2023-01-31"] =
   some ([], result "+0000-00-29 00:00:00.000", .beginStep)
 

@@ -140,6 +140,40 @@ static void start_reset_cases(sqlite3 *db) {
     }
 }
 
+static void modifier_recovery_cases(sqlite3 *db) {
+    const struct {
+        const char *reset;
+        const char *ordinary;
+        sqlite3_int64 second;
+        const char *recovered;
+        const char *shifted;
+    } cases[] = {
+        {"'2000-01-01','+10000 years','+01:00'", "'2000-01-01','+01:00'", 946688400,
+         "2000-01-01 01:00:00.000", "2000-01-01 01:00:01.000"},
+        {"'2000-01-01','+10000 years','+0001-00-00'", "'2000-01-01','+0001-00-00'", 978307200,
+         "2001-01-01 00:00:00.000", "2001-01-01 00:00:01.000"},
+        {"'2000-01-01','+10000 years','+0001-00-00 01:02:03.004'",
+         "'2000-01-01','+0001-00-00 01:02:03.004'", 978310923,
+         "2001-01-01 01:02:03.004", "2001-01-01 01:02:04.004"},
+        {"0,'-1 day','end of day','floor'", "'2000-01-01','end of day','floor'", 946771199,
+         "2000-01-01 23:59:59.999", "2000-01-02 00:00:00.999"},
+        {"0,'-1 day','end of day','ceiling'", "'2000-01-01','end of day','ceiling'", 946771199,
+         "2000-01-01 23:59:59.999", "2000-01-02 00:00:00.999"},
+    };
+    for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); ++i) {
+        char sql[512];
+        const int length = snprintf(sql, sizeof(sql),
+            "SELECT datetime(%s), datetime(%s,'subsec'), datetime(%s,'localtime','subsec'),"
+            "datetime(%s,'localtime','+1 second','utc','subsec')",
+            cases[i].reset, cases[i].ordinary, cases[i].reset, cases[i].reset);
+        running_case = "modifier recovery probe";
+        require(length >= 0 && (size_t)length < sizeof(sql), "format SQL");
+        query(db, sql, SQLITE_ROW, 4,
+              (const char *[]){NULL, cases[i].recovered, cases[i].recovered, cases[i].shifted},
+              "RRR", (sqlite3_int64[]){cases[i].second, cases[i].second, cases[i].second + 1});
+    }
+}
+
 static void strftime_clock_range(sqlite3 *db) {
     clock_reading = INT64_C(464269060799999);
     query(db, "SELECT strftime('%F %T %f')", SQLITE_ROW, 1,
@@ -208,6 +242,7 @@ int main(void) {
               SQLITE_ROW, 4,
               (const char *[]){"2000-01-03 00:00:00.000", NULL, "2000-01-02 00:00:00.000", NULL},
               "RR", (sqlite3_int64[]){946857600, 946771200});
+        modifier_recovery_cases(db);
         start_reset_cases(db);
         query(db, "SELECT timediff('2023-03-01','2023-01-31')",
               SQLITE_ROW, 1, (const char *[]){"+0000-00-29 00:00:00.000"}, "", NULL);
