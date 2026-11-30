@@ -82,6 +82,23 @@ inductive Runs {α σ : Type} (allows : Allows σ) :
       (rest : Runs allows (resume reply) after trace result final) :
       Runs allows (.ask request resume) before (⟨request, reply⟩ :: trace) result final
 
+def Allows.Total {σ : Type} (allows : Allows σ) : Prop :=
+  ∀ state request, ∃ reply next, allows state request reply next
+
+def Allows.Functional {σ : Type} (allows : Allows σ) : Prop :=
+  ∀ state request left right nextLeft nextRight,
+    allows state request left nextLeft → allows state request right nextRight →
+    left = right ∧ nextLeft = nextRight
+
+/-- Bound a request count along every reply path. The weight can project the
+trace to a selected part of the backend interface. -/
+def Bounded {α : Type} (weight : Request → Nat) (budget : Nat) :
+    Interaction α → Prop
+  | .done _ => True
+  | .ask request resume =>
+    weight request ≤ budget ∧
+      ∀ reply, Bounded weight (budget - weight request) (resume reply)
+
 abbrev Handler (σ : Type) := σ → (request : Request) → Option (request.Reply × σ)
 
 def Handler.graph {σ : Type} (handler : Handler σ) : Allows σ :=

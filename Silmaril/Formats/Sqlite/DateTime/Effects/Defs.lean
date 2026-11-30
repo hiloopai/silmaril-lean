@@ -154,6 +154,13 @@ def osLocaltime (profile : LocaltimeProfile) (second : Int) :
     | .fail => return none
     | .alternate => Interaction.call (.localtime (.alternate false) second)
 
+/-- Count logical conversions in a trace. In the static-buffer branch the
+native lookup and any alternate lookup belong to the same conversion. -/
+def localtimeProbeWeight (profile : LocaltimeProfile) : Request → Nat
+  | .localtime (.alternate _) _ => if profile.build == .staticBuffer then 0 else 1
+  | .localtime _ _ => 1
+  | _ => 0
+
 /-- The last direct input iJD is inclusive, with the check made on
 milliseconds before the whole-second cast. -/
 def lastDirectIJD : IJD := 213014145600000
@@ -181,13 +188,11 @@ def computeJD (state : DateState) : DateState :=
 
 def sourceIJD (state : DateState) : IJD := state.iJD.getD 0
 
-/-- The out-of-range YMD conversion resets the C object. The following HMS
-conversion still reads the reset iJD (JD zero, noon) into its cache. -/
+/-- Out-of-range YMD resets the C object. The following HMS computation
+still runs and computes the default date's midnight in the reset copy. -/
 def mappingFields (state : DateState) : DateState :=
   let result := { state with error := none }.computeYMD
-  if result.error.isSome then
-    { result with hms := ({ iJD := some 0 : DateState }).computeHMS.hms }
-  else { result.computeHMS with error := state.error }
+  { { result with error := none }.computeHMS with error := result.error.or state.error }
 
 end Internal
 
