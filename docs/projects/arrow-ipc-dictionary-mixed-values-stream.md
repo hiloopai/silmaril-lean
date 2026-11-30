@@ -44,3 +44,31 @@ record. The native suite also relocates the complete base frames and routes
 a complete Utf8 base to the Int32 ID to test schema-directed dispatch.
 The fixture and its generation command are recorded with the
 [other dictionary fixture hashes](../../scripts/arrow-ipc-dictionary/SHA256SUMS).
+
+## Writing
+
+`Dictionary.Stream.Mixed.Values.Writer.emit` takes schema-ordered flat fields
+and record columns, a typed base paired with each dictionary field, and a
+permutation of the declared IDs for base frame order. It checks the declared
+value type against the supplied base, then charges schema, entries, buffers,
+records, rows, wire bytes, and work before emitting. Index preflight checks
+wire representability and bounds against that field's base. Required fields
+require a live index. Their bases can contain null cells.
+
+The writer shares the integer-index packing and flat column serializers. The
+numeric base uses a validity bitmap and signed Int32 payload. The UTF-8 base
+uses validity, signed offsets, and string bytes. Column counts, row counts,
+nullability, UTF-8 offset range, and each frame's extents are checked before
+packing. `Writer.emit_roundtrip` proves exact public-reader recovery of the
+schema, ordered typed bases, every original optional index and its reference
+expansion, and EOS.
+
+PyArrow 26.0.1 independently reads the 1,776-byte
+`mixed-dictionary-values-writer.arrows` stream and compares it to the producer
+fixture above. The check pins SHA-256
+`c3d602a971b5a9d8920737f3a7ffae4d04897b1340de3ac5274ef885d18f7d9c`
+and verifies the reversed base order, base buffer counts and validity bitmaps,
+both Int32 endpoints, and the distinction between a null index and a selected
+null cell. The native suite covers a base of the wrong type, duplicate IDs,
+an invalid base order, a null index in a required field, an in-base index that
+does not fit its wire width, shared limits, and an empty Int32 base.

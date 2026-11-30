@@ -48,11 +48,11 @@ def reference (input : Input) : Option (List Batch) :=
 namespace Internal
 
 open File.Writer.Internal (assembleStream checkBody checkId checkMetadataSize dictionaryFrame
-  dictionaryInput dictionarySize fieldFragment fieldSize frame)
+  dictionarySize dictionarySizeFor fieldFragment fieldSize frame typedDictionaryInput)
 open MetadataWriter.Wire (batchSize halfwords messagePrefix words)
 open Many.Internal (baseFrameWork bindingWork forWidth recordFrameWork schemaWork)
 
-def takeBase (id : Int) : Bases → Option (DictionaryValues × Bases)
+def takeBase {α : Type} (id : Int) : List (Int × α) → Option (α × List (Int × α))
   | [] => none
   | (key, values) :: rest =>
     if id = key then some (values, rest)
@@ -60,7 +60,7 @@ def takeBase (id : Int) : Bases → Option (DictionaryValues × Bases)
 
 /-- Removing each selected base checks membership and that each is used
 exactly once. At most the schema width can be selected. -/
-def orderBases : List Int → Bases → Option Bases
+def orderBases {α : Type} : List Int → List (Int × α) → Option (List (Int × α))
   | [], [] => some []
   | id :: order, bases => do
     let (values, pending) ← takeBase id bases
@@ -125,17 +125,21 @@ structure Budget where
   rows : Nat
   records : Nat
 
-def checkSchema (limits : Limits) (width : Nat) (fields : List Field) (schemaBytes : Nat) :
-    Except Error Budget := do
+def checkSchemaWith (limits : Limits) (width : Nat) (fields : List Field)
+    (schemaBytes baseMetadataBytes : Nat) : Except Error Budget := do
   let ipc := limits.stream.ipc
   let work ← debit .workLimit limits.work (schemaWork width)
   if !(decide (fields.map (·.id)).Nodup) then throw .duplicateId
   for field in fields do
     (checkId field.id).mapError .encoding
   (checkMetadataSize ipc schemaBytes).mapError .encoding
-  (checkMetadataSize ipc dictionarySize).mapError .encoding
+  (checkMetadataSize ipc baseMetadataBytes).mapError .encoding
   let wire ← debit .wireLimit limits.stream.wireBytes (8 + schemaBytes + 8)
   return ⟨wire, work, limits.stream.entries, limits.stream.totalRows, ipc.batches⟩
+
+def checkSchema (limits : Limits) (width : Nat) (fields : List Field) (schemaBytes : Nat) :
+    Except Error Budget :=
+  checkSchemaWith limits width fields schemaBytes dictionarySize
 
 /-- Validate the supplied fields and reserve Schema and EOS bytes. -/
 def checkBaseSchema (limits : Limits) (columns : List (Field × DictionaryValues)) : Except Error Budget := do
@@ -146,24 +150,31 @@ def checkBaseSchema (limits : Limits) (columns : List (Field × DictionaryValues
 
 /-- Charge the full bases and binding after Schema and EOS bytes are reserved.
 The caller supplies the complete physical width and the remaining frame work. -/
-def checkBaseBodies (limits : Limits) (width : Nat) (columns : List (Field × DictionaryValues))
+def checkBaseValues (limits : Limits) (width : Nat) (columns : List Arrow.Writer.ColumnValues)
     (initial : Budget) (reserveWork : Nat) : Except Error (Budget × Nat) := do
   let mut work := initial.work
   let mut wire := initial.wire
   let mut entries := limits.stream.entries
   let mut dictionaryBytes := 0
-  for (_, values) in columns do
-    if !(values.drop entries).isEmpty then throw (.encoding .entryLimit)
-    let batch := dictionaryInput values
+  for values in columns do
+    let exceeds := match values with
+      | .int32 cells => !(cells.drop entries).isEmpty
+      | .utf8 cells => !(cells.drop entries).isEmpty
+    if exceeds then throw (.encoding .entryLimit)
+    let batch := typedDictionaryInput values
     work ← debit .workLimit work (baseFrameWork width + batch.rowCount)
     (checkBody (forWidth limits width) batch).mapError .encoding
     let bytes := batch.bodySize
-    wire ← debit .wireLimit wire (8 + dictionarySize + bytes)
+    wire ← debit .wireLimit wire (8 + dictionarySizeFor values.type + bytes)
     entries := entries - batch.rowCount
     dictionaryBytes := dictionaryBytes + bytes
   let remaining ← debit .workLimit work
     (bindingWork width (limits.stream.entries - entries) + reserveWork)
   return ({ initial with wire, work := remaining, entries }, dictionaryBytes)
+
+def checkBaseBodies (limits : Limits) (width : Nat) (columns : List (Field × DictionaryValues))
+    (initial : Budget) (reserveWork : Nat) : Except Error (Budget × Nat) :=
+  checkBaseValues limits width (columns.map (.utf8 ∘ Prod.snd)) initial reserveWork
 
 def checkBasesWith (limits : Limits) (columns : List (Field × DictionaryValues))
     (reserveWork : Nat → Nat) : Except Error (Budget × Nat) := do

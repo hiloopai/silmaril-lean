@@ -27,6 +27,18 @@ theorem Internal.column_reference_with {ε : Type} {field : FieldInput} {values 
     referenceColumn field values = some observed ∧ ObservedColumn.indices? observed = values.indices? :=
   Proofs.Formats.Arrow.Dictionary.Stream.Mixed.Signed.Writer.column_reference_with success
 
+theorem Internal.records_reference_by {α β γ ε : Type}
+    {reference : α → RecordColumn → Option γ} {binding : α → β} {slots : γ → Option Indices}
+    {expand : Nat → Nat → β → RecordColumn → Except ε γ} {refuseLayout : ε}
+    (columnReference : ∀ ordinal column field values observed,
+      expand ordinal column (binding field) values = .ok observed →
+      reference field values = some observed ∧ slots observed = values.indices?)
+    {fields : List α} {records : List (List RecordColumn)} {first : Nat} {batches : List (List γ)}
+    (success : Internal.expandRecordsWith expand refuseLayout (fields.map binding) records first = .ok batches) :
+    records.mapM (referenceBatchWith reference fields) = some batches ∧
+      batches.map (List.map slots) = records.map (List.map RecordColumn.indices?) :=
+  Proofs.Formats.Arrow.Dictionary.Stream.Mixed.Signed.Writer.records_reference_by columnReference success
+
 theorem Internal.records_reference_with {α β ε : Type}
     {physical : α → FieldInput} {binding : α → β}
     {expand : Nat → Nat → β → RecordColumn → Except ε Signed.ObservedColumn} {refuseLayout : ε}

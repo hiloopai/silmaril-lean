@@ -7,7 +7,7 @@ public section
 
 namespace Silmaril.Formats.Arrow.Dictionary.Stream.Many.Writer
 
-theorem Internal.checked_order {ids : List Int} {bases ordered : Bases}
+theorem Internal.checked_order {α : Type} {ids : List Int} {bases ordered : List (Int × α)}
     (checked : Internal.orderBases ids bases = some ordered) :
     ordered.Perm bases ∧ ordered.map Prod.fst = ids :=
   Proofs.Formats.Arrow.Dictionary.Stream.Many.Writer.checked_order checked

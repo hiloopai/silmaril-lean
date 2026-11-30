@@ -30,24 +30,37 @@ open MetadataWriter.Wire
 
 def idWord (id : Int) : Nat := (id % (2^64 : Int)).toNat
 
-def fieldSize (field : Field) : Nat :=
-  let size := 105 + field.name.utf8ByteSize
+def valueTableExtra : Arrow.FieldType → Nat
+  | .utf8 => 0
+  | .int32 => 16
+
+def fieldSizeFor (field : Field) (kind : Arrow.FieldType) : Nat :=
+  let size := 105 + valueTableExtra kind + field.name.utf8ByteSize
   size + Arrow.Writer.padding size
 
-/-- The field, Utf8, DictionaryEncoding and Int tables begin at offsets
-16, 40, 56 and 88 in the field fragment. The name starts at 100. -/
-def fieldFragmentFor (field : Field) (indexBits : Nat) (signed : Bool) : KBytes :=
+def fieldSize (field : Field) : Nat := fieldSizeFor field .utf8
+
+/-- The value table lies between the field and DictionaryEncoding tables.
+The Int32 fragment adds 16 bytes, preserving the aligned dictionary ID. -/
+def typedFieldFragment (field : Field) (kind : Arrow.FieldType) (indexBits : Nat) (signed : Bool) : KBytes :=
   let nullable := if field.nullable then 1 else 0
   let ordered := if field.ordered then 1 else 0
   let name := Arrow.Writer.emitWords 1 (field.name.toByteArray.data.toList.map UInt8.toNat)
+  let extra := valueTableExtra kind
+  let (tag, typeOffset, typeTable) := match kind with
+    | .utf8 => (5, 12, words [halfwords 4 4, 4])
+    | .int32 => (2, 16, words [halfwords 8 12, halfwords 4 8, 8, 32, 1, 0])
   let fragment :=
     words [halfwords 14 20, halfwords 4 8, halfwords 9 12, halfwords 16 0,
-      16, 80, nullable + 5 * 256, 12, 24, halfwords 4 4, 4,
-      halfwords 12 24, halfwords 8 16, halfwords 20 0, 12, 0] ++
-    (longs [idWord field.id] ++
-      (words [16, ordered, halfwords 8 12, halfwords 4 8, 8, indexBits, if signed then 1 else 0, name.len] ++
-        (name ++ KBytes.zeros 1)))
+      16, 80 + extra, nullable + tag * 256, typeOffset, 24 + extra] ++
+    (typeTable ++ (words [halfwords 12 24, halfwords 8 16, halfwords 20 0, 12, 0] ++
+      (longs [idWord field.id] ++
+        (words [16, ordered, halfwords 8 12, halfwords 4 8, 8, indexBits, if signed then 1 else 0, name.len] ++
+          (name ++ KBytes.zeros 1)))))
   pad fragment
+
+def fieldFragmentFor (field : Field) (indexBits : Nat) (signed : Bool) : KBytes :=
+  typedFieldFragment field .utf8 indexBits signed
 
 def fieldFragmentWith (field : Field) (indexBits : Nat) : KBytes :=
   fieldFragmentFor field indexBits true
@@ -59,7 +72,9 @@ def schemaPayload (field : Field) : KBytes :=
 
 def schemaSize (field : Field) : Nat := 48 + 24 + fieldSize field
 
-def dictionarySize : Nat := batchSize 1 3 + 40
+def dictionarySizeFor (kind : Arrow.FieldType) : Nat := batchSize 1 kind.bufferCount + 40
+
+def dictionarySize : Nat := dictionarySizeFor .utf8
 
 def recordSize : Nat := batchSize 1 2
 
@@ -87,8 +102,11 @@ def footerMetadataWith (schema : KBytes) (dictionaries records : List FileBlock)
 def footerMetadata (field : Field) (dictionaries records : List FileBlock) : KBytes :=
   footerMetadataWith (schemaPayload field) dictionaries records
 
+def typedDictionaryInput (values : Arrow.Writer.ColumnValues) : Arrow.Writer.BatchInput :=
+  ⟨values.length, [⟨"", true, values⟩]⟩
+
 def dictionaryInput (dictionary : Stream.DictionaryValues) : Arrow.Writer.BatchInput :=
-  ⟨dictionary.length, [⟨"", true, .utf8 dictionary⟩]⟩
+  typedDictionaryInput (.utf8 dictionary)
 
 def recordInput (field : Field) (indices : Stream.Indices) : Arrow.Writer.BatchInput :=
   ⟨indices.length, [⟨field.name, field.nullable, .int32 indices⟩]⟩
@@ -168,11 +186,15 @@ def frame (metadata body : KBytes) : KBytes :=
 def schemaFrame (field : Field) : KBytes :=
   frame (messagePrefix 1 56 0 ++ schemaPayload field) KBytes.empty
 
-def dictionaryFrame (limits : File.Limits) (id : Int) (delta : Bool) (values : Stream.DictionaryValues) :
+def typedDictionaryFrame (limits : File.Limits) (id : Int) (delta : Bool) (values : Arrow.Writer.ColumnValues) :
     Except Error FileWriter.RecordFrame := do
-  let batch ← (Arrow.Writer.emitBatch (physicalLimits limits) (dictionaryInput values)).mapError .wire
+  let batch ← (Arrow.Writer.emitBatch (physicalLimits limits) (typedDictionaryInput values)).mapError .wire
   let metadata := dictionaryMetadata id delta batch.metadata batch.body.len
   return ⟨frame metadata batch.body, 8 + metadata.len, batch.body.len⟩
+
+def dictionaryFrame (limits : File.Limits) (id : Int) (delta : Bool) (values : Stream.DictionaryValues) :
+    Except Error FileWriter.RecordFrame :=
+  typedDictionaryFrame limits id delta (.utf8 values)
 
 def recordFrame (limits : File.Limits) (field : Field) (indices : Stream.Indices) :
     Except Error FileWriter.RecordFrame :=

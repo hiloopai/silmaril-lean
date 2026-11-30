@@ -26,7 +26,7 @@ private def utf8 (values : List (Option String)) : TypedColumn :=
 private def int32 (values : List (Option Int32)) : TypedColumn :=
   ⟨.int32, values.map (Option.map Value.int32)⟩
 
-private def expected : Trace :=
+public def expected : Trace :=
   ⟨[.plain ⟨"label", true, .utf8⟩, .dictionary ⟨"amount", true, 0, false⟩ .int32 ⟨.i8, false⟩,
     .plain ⟨"count", true, .int32⟩, .dictionary ⟨"name", false, 1, false⟩ .utf8 ⟨.i16, true⟩],
    [(0, int32 [some (-2147483648), none, some 2147483647, some (-7)]),

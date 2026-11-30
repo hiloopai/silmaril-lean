@@ -567,6 +567,55 @@ def check_mixed_integer_dictionary_stream(directory):
     print(f"{name}: base IDs [4, 1, 0, 3, 2], {len(expected)} batches, {len(source)} stream bytes, SHA-256 {digest}")
 
 
+def check_mixed_dictionary_values_stream(directory):
+    name = "mixed-dictionary-values-writer"
+    source = (directory / f"{name}.arrows").read_bytes()
+    digest = hashlib.sha256(source).hexdigest()
+    assert digest == "c3d602a971b5a9d8920737f3a7ffae4d04897b1340de3ac5274ef885d18f7d9c", (name, digest)
+    producer = HERE / "dictionary" / "mixed-dictionary-values.arrows"
+    with pa.ipc.open_stream(producer.read_bytes()) as original, pa.ipc.open_stream(source) as reader:
+        assert reader.schema == original.schema
+        assert reader.schema[1].type == pa.dictionary(pa.uint8(), pa.int32())
+        assert reader.schema[3].type == pa.dictionary(pa.int16(), pa.string())
+        assert not reader.schema[3].nullable
+        batches = list(reader)
+        for actual, expected in zip(batches, original, strict=True):
+            check_mixed_index_batch(actual, expected, (1, 3))
+        numeric, text = batches[0][1], batches[0][3]
+        assert numeric.dictionary.to_pylist() == [-2147483648, None, 2147483647, -7]
+        assert numeric.indices.to_pylist() == [0, 1, None, 2, 3]
+        assert numeric.to_pylist() == [-2147483648, None, None, 2147483647, -7]
+        assert numeric.null_count == 1 and text.null_count == 0
+        assert text.indices[0].as_py() == 1 and text[0].as_py() is None
+
+    assert source[-8:] == b"\xff" * 4 + b"\0" * 4
+    messages = list(pa.ipc.MessageReader.open_stream(source))
+    assert [message.type for message in messages] == ["schema", "dictionary", "dictionary", "record batch", "record batch"]
+    assert all(message.metadata_version == pa.ipc.MetadataVersion.V5 for message in messages)
+    assert sum(8 + message.metadata.size + message.body.size for message in messages) + 8 == len(source)
+    schema = messages[0].metadata.to_pybytes()
+    assert schema_dictionary_ids(schema) == [None, 0, None, 1] and schema_features(schema) == []
+    assert schema_dictionary_index_types(schema) == [(8, 0), (16, 1)]
+    for message, identifier, rows, bitmap, sizes in zip(
+        messages[1:3], (1, 0), (3, 4), (0b101, 0b1101), ((1, 16, 2), (1, 16)), strict=True,
+    ):
+        metadata = message.metadata.to_pybytes()
+        dictionary = message_payload(metadata)
+        assert dictionary_id(metadata, dictionary) == identifier and dictionary_flag(metadata) == 0
+        record = reference(metadata, table_slot(metadata, dictionary, 1))
+        nodes = reference(metadata, table_slot(metadata, record, 1))
+        buffers = reference(metadata, table_slot(metadata, record, 2))
+        assert struct.unpack_from("<Iqq", metadata, nodes) == (1, rows, 1)
+        assert struct.unpack_from("<I", metadata, buffers) == (len(sizes),)
+        descriptors = [struct.unpack_from("<qq", metadata, buffers + 4 + 16 * i) for i in range(len(sizes))]
+        assert [size for _, size in descriptors] == list(sizes)
+        assert all(offset % 8 == 0 and offset + size <= message.body.size for offset, size in descriptors)
+        assert message.body.to_pybytes()[descriptors[0][0]] == bitmap
+    for message, batch in zip(messages[3:], batches, strict=True):
+        check_mixed_index_record_wire(message, batch.num_rows, [(3, 1), (7, 2)], 4, 9)
+    print(f"{name}: typed bases [1, 0], {len(batches)} batches, {len(source)} stream bytes, SHA-256 {digest}")
+
+
 def check_dictionary_list_file_wire(source, ids, expected_headers, count):
     footer = file_footer_start(source)
     messages = list(pa.ipc.MessageReader.open_stream(source[8:footer]))
@@ -920,6 +969,7 @@ def main():
             check_mixed_utf8_dictionary_stream(args.directory)
             check_mixed_signed_dictionary_stream(args.directory)
             check_mixed_integer_dictionary_stream(args.directory)
+            check_mixed_dictionary_values_stream(args.directory)
             source, messages = check_dictionary_stream(
                 args.directory, "dictionary-stream-replacement", *DICTIONARY_REPLACEMENT_STREAM,
                 flags=(0, 0, 1, 0), features=(1,),

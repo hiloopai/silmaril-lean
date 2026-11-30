@@ -58,16 +58,15 @@ theorem column_reference_with {ε : Type} {field : FieldInput} {values : RecordC
       rw [checked] at reference
       exact ⟨by simp [referenceColumn, reference, Except.toOption], rfl⟩
 
-private theorem batch_reference_with {α β ε : Type}
-    {physical : α → FieldInput} {binding : α → β}
-    {expand : Nat → β → RecordColumn → Except ε ObservedColumn} {refuseLayout : ε}
+private theorem batch_reference_with {α β γ ε : Type}
+    {reference : α → RecordColumn → Option γ} {binding : α → β} {slots : γ → Option Indices}
+    {expand : Nat → β → RecordColumn → Except ε γ} {refuseLayout : ε}
     (columnReference : ∀ column field values observed, expand column (binding field) values = .ok observed →
-      referenceColumn (physical field) values = some observed ∧
-        Stream.Mixed.Signed.Writer.ObservedColumn.indices? observed = values.indices?)
-    {fields : List α} {record : List RecordColumn} {column : Nat} {batch : Batch}
+      reference field values = some observed ∧ slots observed = values.indices?)
+    {fields : List α} {record : List RecordColumn} {column : Nat} {batch : List γ}
     (success : expandBatchWith expand refuseLayout column (fields.map binding) record = .ok batch) :
-    referenceBatch (fields.map physical) record = some batch ∧
-      batch.map Stream.Mixed.Signed.Writer.ObservedColumn.indices? = record.map RecordColumn.indices? := by
+    referenceBatchWith reference fields record = some batch ∧
+      batch.map slots = record.map RecordColumn.indices? := by
   induction fields generalizing record column batch with
   | nil =>
     cases record with
@@ -82,7 +81,42 @@ private theorem batch_reference_with {α β ε : Type}
       cases exactBatch
       obtain ⟨typed, original⟩ := columnReference _ field _ _ head
       obtain ⟨typedRest, originalRest⟩ := ih tail
-      simp [referenceBatch, typed, typedRest, original, originalRest, Bind.bind, Option.bind, Pure.pure]
+      simp [referenceBatchWith, typed, typedRest, original, originalRest, Bind.bind, Option.bind, Pure.pure]
+
+theorem records_reference_by {α β γ ε : Type}
+    {reference : α → RecordColumn → Option γ} {binding : α → β} {slots : γ → Option Indices}
+    {expand : Nat → Nat → β → RecordColumn → Except ε γ} {refuseLayout : ε}
+    (columnReference : ∀ ordinal column field values observed,
+      expand ordinal column (binding field) values = .ok observed →
+      reference field values = some observed ∧ slots observed = values.indices?)
+    {fields : List α} {records : List (List RecordColumn)} {first : Nat} {batches : List (List γ)}
+    (success : expandRecordsWith expand refuseLayout (fields.map binding) records first = .ok batches) :
+    records.mapM (referenceBatchWith reference fields) = some batches ∧
+      batches.map (List.map slots) = records.map (List.map RecordColumn.indices?) := by
+  unfold expandRecordsWith at success
+  induction records generalizing first batches with
+  | nil => cases success; exact ⟨rfl, rfl⟩
+  | cons record records ih =>
+    simp only [List.zipIdx_cons, List.mapM_cons] at success
+    obtain ⟨_, head, success⟩ := bind_ok success
+    obtain ⟨_, tail, exactBatches⟩ := bind_ok success
+    cases exactBatches
+    obtain ⟨typed, original⟩ := batch_reference_with (columnReference first) head
+    obtain ⟨typedRest, originalRest⟩ := ih tail
+    simp [List.mapM_cons, typed, typedRest, original, originalRest, Bind.bind, Option.bind, Pure.pure]
+
+private theorem reference_batch_map {α : Type} (physical : α → FieldInput)
+    (fields : List α) (record : List RecordColumn) :
+    referenceBatch (fields.map physical) record =
+      referenceBatchWith (referenceColumn ∘ physical) fields record := by
+  induction fields generalizing record with
+  | nil => cases record <;> rfl
+  | cons field fields ih =>
+    cases record with
+    | nil => rfl
+    | cons column rest =>
+      simp only [List.map_cons, referenceBatch, referenceBatchWith, Function.comp_apply]
+      rw [show referenceBatchWith referenceColumn (fields.map physical) rest = _ from ih rest]
 
 theorem records_reference_with {α β ε : Type}
     {physical : α → FieldInput} {binding : α → β}
@@ -96,17 +130,8 @@ theorem records_reference_with {α β ε : Type}
     records.mapM (referenceBatch (fields.map physical)) = some batches ∧
       batches.map (List.map Stream.Mixed.Signed.Writer.ObservedColumn.indices?) =
         records.map (List.map RecordColumn.indices?) := by
-  unfold expandRecordsWith at success
-  induction records generalizing first batches with
-  | nil => cases success; exact ⟨rfl, rfl⟩
-  | cons record records ih =>
-    simp only [List.zipIdx_cons, List.mapM_cons] at success
-    obtain ⟨_, head, success⟩ := bind_ok success
-    obtain ⟨_, tail, exactBatches⟩ := bind_ok success
-    cases exactBatches
-    obtain ⟨typed, original⟩ := batch_reference_with (columnReference first) head
-    obtain ⟨typedRest, originalRest⟩ := ih tail
-    simp [List.mapM_cons, typed, typedRest, original, originalRest, Bind.bind, Option.bind, Pure.pure]
+  rw [funext (reference_batch_map physical fields)]
+  exact records_reference_by (reference := referenceColumn ∘ physical) columnReference success
 
 theorem records_reference {fields : List FieldInput} {records : List (List RecordColumn)}
     {ordinal : Nat} {batches : List Batch}

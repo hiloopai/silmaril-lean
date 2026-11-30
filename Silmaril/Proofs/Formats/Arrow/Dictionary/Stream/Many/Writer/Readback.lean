@@ -36,8 +36,8 @@ theorem expand_indices {bindings : Stream.Many.Internal.Bindings} {ordinal : Nat
       cases exactBatch
       simp [ih tail]
 
-private theorem take_base_permutation {id : Int} {bases pending : Bases}
-    {values : DictionaryValues} (taken : takeBase id bases = some (values, pending)) :
+private theorem take_base_permutation {α : Type} {id : Int} {bases pending : List (Int × α)}
+    {values : α} (taken : takeBase id bases = some (values, pending)) :
     ((id, values) :: pending).Perm bases := by
   induction bases generalizing pending values with
   | nil => contradiction
@@ -56,7 +56,7 @@ private theorem take_base_permutation {id : Int} {bases pending : Bases}
         obtain ⟨rfl, rfl⟩ := taken
         exact (List.Perm.swap (key, cells) (id, found) later).trans ((ih lookup).cons (key, cells))
 
-theorem checked_order {ids : List Int} {bases ordered : Bases}
+theorem checked_order {α : Type} {ids : List Int} {bases ordered : List (Int × α)}
     (checked : orderBases ids bases = some ordered) :
     ordered.Perm bases ∧ ordered.map Prod.fst = ids := by
   induction ids generalizing bases ordered with

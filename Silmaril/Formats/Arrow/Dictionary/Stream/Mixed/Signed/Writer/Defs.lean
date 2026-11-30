@@ -85,11 +85,14 @@ def referenceColumn : FieldInput → RecordColumn → Option Signed.ObservedColu
     (Signed.referenceExpand base indices).map fun values => .dictionary ⟨indices, values⟩
   | _, _ => none
 
-def referenceBatch : List FieldInput → List RecordColumn → Option Batch
+def referenceBatchWith {α β : Type} (reference : α → RecordColumn → Option β) :
+    List α → List RecordColumn → Option (List β)
   | [], [] => some []
   | field :: fields, column :: columns => do
-    return (← referenceColumn field column) :: (← referenceBatch fields columns)
+    return (← reference field column) :: (← referenceBatchWith reference fields columns)
   | _, _ => none
+
+def referenceBatch := referenceBatchWith referenceColumn
 
 def reference (input : Input) : Option (List Batch) :=
   input.records.mapM (referenceBatch input.columns)
@@ -251,8 +254,8 @@ def expandColumnWith {ε : Type} (check : Int → IndexWidth → Indices → Exc
 def expandColumn (ordinal column : Nat) : Binding → RecordColumn → Except Error Signed.ObservedColumn :=
   expandColumnWith (checkRepresentable ordinal column) (.index ordinal column) (.columnKind ordinal column)
 
-def expandBatchWith {α ε : Type} (expand : Nat → α → RecordColumn → Except ε Signed.ObservedColumn)
-    (refuseLayout : ε) : Nat → List α → List RecordColumn → Except ε Batch
+def expandBatchWith {α β ε : Type} (expand : Nat → α → RecordColumn → Except ε β)
+    (refuseLayout : ε) : Nat → List α → List RecordColumn → Except ε (List β)
   | _, [], [] => .ok []
   | column, binding :: bindings, values :: columns => do
     return (← expand column binding values) ::
@@ -262,9 +265,9 @@ def expandBatchWith {α ε : Type} (expand : Nat → α → RecordColumn → Exc
 def expandBatch (ordinal : Nat) : Nat → List Binding → List RecordColumn → Except Error Batch :=
   expandBatchWith (expandColumn ordinal) layoutError
 
-def expandRecordsWith {α ε : Type}
-    (expand : Nat → Nat → α → RecordColumn → Except ε Signed.ObservedColumn) (refuseLayout : ε)
-    (bindings : List α) (records : List (List RecordColumn)) (first : Nat) : Except ε (List Batch) :=
+def expandRecordsWith {α β ε : Type}
+    (expand : Nat → Nat → α → RecordColumn → Except ε β) (refuseLayout : ε)
+    (bindings : List α) (records : List (List RecordColumn)) (first : Nat) : Except ε (List (List β)) :=
   (records.zipIdx first).mapM fun (record, ordinal) =>
     expandBatchWith (expand ordinal) refuseLayout 0 bindings record
 
@@ -282,11 +285,16 @@ def emitRecord (ipc : Arrow.Limits) (plan : RecordPlan) : Except Error FileWrite
   let bytes ← (StreamWriter.emitFrame ipc message body).mapError (.shape ∘ .encoding ∘ .wire)
   return ⟨bytes, 8 + MetadataWriter.wireSize message, body.len⟩
 
-def assembleWith {α : Type} (limits : Limits) (fields : List α) (schema : List α → KBytes) (ordered : Many.Bases)
-    (plans : List RecordPlan) : Except Error KBytes := do
-  let first :: later ← (baseFrames limits fields.length ordered).mapError .shape | throw .schemaKinds
+def assembleFrames {α : Type} (limits : Limits) (fields : List α) (schema : List α → KBytes)
+    (bases : Except Many.Writer.Error (List FileWriter.RecordFrame)) (plans : List RecordPlan) :
+    Except Error KBytes := do
+  let first :: later ← bases.mapError .shape | throw .schemaKinds
   let records ← plans.mapM (emitRecord (Many.Internal.forWidth limits fields.length).ipc)
   return assembleStream (schema fields) first (later ++ records)
+
+def assembleWith {α : Type} (limits : Limits) (fields : List α) (schema : List α → KBytes) (ordered : Many.Bases)
+    (plans : List RecordPlan) : Except Error KBytes :=
+  assembleFrames limits fields schema (baseFrames limits fields.length ordered) plans
 
 def assemble (limits : Limits) (fields : List SignedMixedField) (ordered : Many.Bases)
     (plans : List RecordPlan) : Except Error KBytes :=
