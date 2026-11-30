@@ -1,0 +1,17 @@
+{
+  "kernel": {
+    "url": "https://raw.githubusercontent.com/acl2/acl2/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/milawa2.lsp",
+    "bytes": 78012,
+    "sha256": "0a1b7b652d001c1ea165fd0654f56c1e32542c1e42631bff9ec9bfc40ac03431"
+  },
+  "events": {
+    "url": "https://raw.githubusercontent.com/melvinzhang/milawa-on-jitawa/2e0928f66a86e87acf352fe77dd608de89e19017/100.events",
+    "bytes": 1164705,
+    "sha256": "9276e4033a726e9f108d033e5e4ebae280967b035d3853f9d1b7c57c321f09f7"
+  },
+  "prefix": {
+    "source": "Byte range [0, 2622) of the pinned events entry",
+    "bytes": 2622,
+    "sha256": "93c94e4ace959f42827122b923d6c1baac81160b9164878cad2b3dc95071ce79"
+  }
+}

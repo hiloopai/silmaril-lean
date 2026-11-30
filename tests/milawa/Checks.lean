@@ -1,0 +1,84 @@
+module
+
+import Silmaril.Logic.Milawa.Thms
+import Silmaril.ProofFormats.Milawa.Defs
+meta import Silmaril.ProofFormats.Milawa.Defs
+
+open Silmaril.Milawa
+
+private def readEvent (text : String) : Except String VerifyEvent :=
+  Wire.readObject text >>= Wire.decodeEvent
+
+private def rejected {α : Type} : Except String α → Bool
+  | .error _ => true
+  | .ok _ => false
+
+private def eqRefl := Formula.pequal (.var "X") (.var "X")
+private def axiomAppeal := Appeal.node .axiom eqRefl [] none
+private def record : VerifyEvent := ⟨"REFL", eqRefl, axiomAppeal⟩
+
+example : axiomAppeal.check prefixContext = true := by decide
+
+example : (Appeal.node .theorem eqRefl [] none).check prefixContext = false := by decide
+
+example : ((record.apply prefixContext).map
+    (fun next => (Appeal.node .theorem eqRefl [] none).check next)) = some true := by decide
+
+example : ({ record with statement := .pnot eqRefl }.apply prefixContext).isNone := by decide
+
+example : (Appeal.node .axiom eqRefl [axiomAppeal] none).check prefixContext = false := by decide
+
+example : (Appeal.node .axiom eqRefl [] (some [])).check prefixContext = false := by decide
+
+example :
+    let bad := Appeal.node (.unsupported "BASE-EVAL") eqRefl [] none
+    (Appeal.node .expansion (.por eqRefl eqRefl) [bad] none).check prefixContext = false := by
+  decide
+
+example :
+    let call := Term.call "CAR" .nil
+    (Appeal.node .instantiation (.pequal call call) [axiomAppeal]
+      (some [("X", call)])).check prefixContext = false := by decide
+
+private def atom (name : String) := Formula.pequal (.var name) (.var name)
+
+example :
+    checkStep prefixContext .cut (.por (atom "Y") (atom "Z"))
+      [.por (.pnot (atom "X")) (atom "Z"), .por (atom "X") (atom "Y")] none = false := by decide
+
+#guard match Wire.readObject "(#0=(a . 3) . #0#)" with
+  | .ok (.cons a b) => decide (a = .cons (.symbol "A") (.nat 3) ∧ a = b)
+  | _ => false
+
+#guard match Wire.readLeadingObject "((if . 3)) #.OTHER-SOURCE" with
+  | .ok data => decide (data = .cons (.cons (.symbol "IF") (.nat 3)) .nil)
+  | _ => false
+
+#guard ["#2#", "#2=(#2#)", "(#2=(x) #2=(y))", "#2=(#2=(x))", "(a . b c)", "#.X",
+  "-1", "1/2", "#(1)", "\"A\"", "#\\Space", "ACL2::X"].all
+  (fun text => rejected (Wire.readObject text))
+
+#guard ["(verify x (por* (pnot* (pequal* y y)) (pequal* y y)) (axiom (pequal* y y) . bad))",
+  "(verify x (por* (pnot* (pequal* y y)) (pequal* y y)) (axiom (pequal* y y) () () extra))",
+  "(verify x (pequal* ((lambda (x) x) y) y) (axiom (pequal* y y)))",
+  "(verify x (pequal* x x) (instantiation (pequal* x x) ((axiom (pequal* x x))) ((t . x))))",
+  "(verify x (pequal* x x) (axiom (pequal* x x) () bad))",
+  "(verify x (pequal* x x) (axiom (pequal* x x) (foo . bar)))"].all
+  (fun text => rejected (readEvent text))
+
+#guard ["functional-equality", "beta-reduction", "induction", "base-eval", "skip", "unknown"].all
+  (fun method => rejected (readEvent s!"(verify x (pequal* y y) ({method} (pequal* y y)))"))
+
+#guard ["define", "skolem", "switch", "finish", "print", "eval", "unknown"].all
+  (fun tag => rejected (readEvent s!"({tag} x)"))
+
+#guard match Wire.readPrefix 2 "((verify first #1=(pequal* x x) (axiom #1#))
+  (verify second #1# (theorem #1#)) (define later)" with
+  | .ok [first, second] =>
+    ((first.apply prefixContext).bind second.apply).isSome &&
+      (second.apply prefixContext).isNone
+  | _ => false
+
+#print axioms Appeal.check_sound
+#print axioms VerifyEvent.apply_sound
+#print axioms prefixContext_valid
