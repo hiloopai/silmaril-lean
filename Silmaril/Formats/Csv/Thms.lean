@@ -9,6 +9,11 @@ public section
 
 namespace Silmaril.Formats.Csv
 
+/-- The shared scanner consumes exactly the configured terminator at a record boundary. -/
+theorem Internal.readRecordEnd_iff (ending : RecordEnding) (b : UInt8) (bs rest : Bytes) :
+    (readRecordEnd ending b bs).map Subtype.val = some rest ↔ b :: bs = ending.bytes ++ rest :=
+  Proofs.Formats.Csv.readRecordEnd_iff ending b bs rest
+
 /-- Decoding succeeds exactly for the rows related to the whole input by the byte grammar. -/
 theorem decode_eq_some_iff (input : Bytes) (rows : Rows) :
     decode input = some rows ↔ Parses input rows :=

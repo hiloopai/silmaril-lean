@@ -171,6 +171,18 @@ private theorem readField_complete {wire field : Bytes} (h : FieldWire wire fiel
 
 private theorem cr_ne_comma : cr ≠ comma := by decide
 
+theorem readRecordEnd_iff (ending : RecordEnding) (b : UInt8) (bs rest : Bytes) :
+    (readRecordEnd ending b bs).map Subtype.val = some rest ↔
+      b :: bs = ending.bytes ++ rest := by
+  cases ending with
+  | lf => by_cases h : b = lf <;> simp [readRecordEnd, RecordEnding.bytes, h]
+  | crlf =>
+    by_cases h : b = cr
+    · cases bs with
+      | nil => simp [readRecordEnd, RecordEnding.bytes, h]
+      | cons c cs => by_cases hc : c = lf <;> simp [readRecordEnd, RecordEnding.bytes, h, hc]
+    · simp [readRecordEnd, RecordEnding.bytes, h]
+
 private theorem readRecords_sound {input : Bytes} {row : Row} {rows : Rows}
     (h : readRecords input = some (row, rows)) : Records input row rows := by
   induction lengthEq : input.length using Nat.strongRecOn generalizing input row rows with
@@ -203,27 +215,28 @@ private theorem readRecords_sound {input : Bytes} {row : Row} {rows : Rows}
         · by_cases hcr : b = cr
           · subst b
             cases bs with
-            | nil => simp [cr_ne_comma] at h
+            | nil => simp [cr_ne_comma, readRecordEnd] at h
             | cons c rest =>
               by_cases hlf : c = lf
               · subst c
                 cases rest with
                 | nil =>
-                  obtain ⟨rfl, rfl⟩ : [value] = row ∧ rows = [] := by simpa [cr_ne_comma] using h
+                  obtain ⟨rfl, rfl⟩ : [value] = row ∧ rows = [] := by
+                    simpa [cr_ne_comma, readRecordEnd] using h
                   rw [shaped]
                   exact .terminated field
                 | cons d ds =>
                   cases hr : readRecords (d :: ds) with
-                  | none => simp [cr_ne_comma, hr] at h
+                  | none => simp [cr_ne_comma, readRecordEnd, hr] at h
                   | some r =>
                     obtain ⟨next, later⟩ := r
                     obtain ⟨rfl, rfl⟩ : [value] = row ∧ next :: later = rows := by
-                      simpa [cr_ne_comma, hr] using h
+                      simpa [cr_ne_comma, readRecordEnd, hr] using h
                     have smaller : (d :: ds).length < length := by simp at bound ⊢; omega
                     rw [shaped]
                     exact .moreRows field (by simp) (ih _ smaller hr rfl)
-              · simp [cr_ne_comma, hlf] at h
-          · simp [hc, hcr] at h
+              · simp [cr_ne_comma, readRecordEnd, hlf] at h
+          · simp [hc, readRecordEnd, hcr] at h
 
 private theorem readRecords_complete {input : Bytes} {row : Row} {rows : Rows}
     (h : Records input row rows) : readRecords input = some (row, rows) := by
@@ -240,7 +253,7 @@ private theorem readRecords_complete {input : Bytes} {row : Row} {rows : Rows}
     cases hf
     cases ht
     rw [readRecords.eq_def, hp]
-    simp [cr_ne_comma]
+    simp [cr_ne_comma, readRecordEnd]
   | @moreFields wire tail field row rows fieldWire _ ih =>
     obtain ⟨⟨value, rest, _⟩, hp, hf, hr⟩ := readField_complete fieldWire (comma :: tail) (.comma _)
     cases hf
@@ -255,7 +268,7 @@ private theorem readRecords_complete {input : Bytes} {row : Row} {rows : Rows}
       cases hf
       cases hr
       rw [readRecords.eq_def, hp]
-      simp [cr_ne_comma, ih]
+      simp [cr_ne_comma, readRecordEnd, ih]
 
 theorem decode_eq_some_iff (input : Bytes) (rows : Rows) :
     decode input = some rows ↔ Parses input rows := by
@@ -338,16 +351,17 @@ private theorem renderRow_records {row : Row} {tail : Bytes} {rows : Rows}
     cases fields with
     | nil =>
       cases next with
-      | empty => simpa [renderRow] using Records.terminated (.quoted fieldOk)
+      | empty => simpa [renderRow, RecordEnding.bytes] using Records.terminated (.quoted fieldOk)
       | records nonempty spec =>
-        simpa [renderRow, List.append_assoc] using Records.moreRows (.quoted fieldOk) nonempty spec
+        simpa [renderRow, RecordEnding.bytes, List.append_assoc] using
+          Records.moreRows (.quoted fieldOk) nonempty spec
     | cons f fs =>
       have restOk : RowWellFormed (f :: fs) :=
         ⟨by simp, fun field mem => ok.2 field (List.mem_cons_of_mem _ mem)⟩
       simpa [renderRow] using Records.moreFields (.quoted fieldOk) (ih restOk)
 
-theorem renderRow_ne_nil {row : Row} (h : row ≠ []) (separator : UInt8 := comma) :
-    renderRow row separator ≠ [] := by
+theorem renderRow_ne_nil {row : Row} (h : row ≠ []) (separator : UInt8 := comma)
+    (ending : RecordEnding := .crlf) : renderRow row separator ending ≠ [] := by
   cases row with
   | nil => exact (h rfl).elim
   | cons field fields => cases fields <;> simp [renderRow, quoteField]

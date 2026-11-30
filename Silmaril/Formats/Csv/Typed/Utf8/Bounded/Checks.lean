@@ -49,6 +49,23 @@ private def checkCount (cap : Nat) (wire : Bytes) :=
 #guard checkCount 2 (bytes "\"\"\r\n\"\"\r\n\r\n") == .ok 2
 #guard checkCount 1 (bytes "\"\"\r\n\"\"\r\n\r\n") == .error .rowLimit
 
+private def lfTsv : Csv.Utf8.Dialect := { Csv.Utf8.Dialect.tsv with recordEnding := .lf }
+
+private def checkLfRows (cap : Nat) (text : String) :=
+  (decode cap schema codecs (bytes text) lfTsv).map observed
+
+#guard checkLfRows 0 "名前\ti32\n" == .ok []
+#guard checkLfRows 2 "名前\ti32\n\"Ta\r\nb\tc\"\tN\nT\tT-1" ==
+  .ok [(some "a\r\nb\tc", none), (some "", some (-1))]
+#guard checkLfRows 0 "名前\ti32\r\n\"unterminated" == .error (.csv .malformedWire)
+#guard checkLfRows 0 "i32\t名前\n\"unterminated" == .error (.csv .headerMismatch)
+#guard checkLfRows 0 "名前\ti32\n\"unterminated" == .error .rowLimit
+#guard checkLfRows 1 "名前\ti32\nN\tN\nN\tN\r\n" == .error .rowLimit
+#guard checkLfRows 2 "名前\ti32\nN\tN\nN\tN\r\n" == .error (.csv .malformedWire)
+#guard checkLfRows 2 "名前\ti32\nN\tT+1\nN\tN\r\n" == .error (.csv (.parseCell 1))
+#guard (decode 2 zero codecs (bytes "\"\"\n\"\"\n\n") lfTsv).map List.length == .ok 2
+#guard (decode 1 zero codecs (bytes "\"\"\n\"\"\n\n") lfTsv).map List.length == .error .rowLimit
+
 private def require (label : String) (condition : Bool) : IO Unit :=
   unless condition do throw (IO.userError label)
 
