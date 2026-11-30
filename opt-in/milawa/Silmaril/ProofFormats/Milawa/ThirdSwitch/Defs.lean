@@ -43,7 +43,7 @@ private def decodeRewriteSigma : Object → Except String Substitution
   | .cons _ _ => throw "invalid rewrite substitution pair"
   | _ => pure []
 
-private def level4Head (tag : String) (raw : Object) :
+def level4Head (tag : String) (raw : Object) :
     Except String (Method × Option Substitution × Level3.Extra) := do
   match Level4.Rewrite.variant tag with
   | some false =>

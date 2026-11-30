@@ -1,8 +1,8 @@
 module
 
-import Silmaril.ProofFormats.Milawa.ThirdSwitch.Defs
+import Silmaril.ProofFormats.Milawa.FourthSwitch.Defs
 import Silmaril.ProofFormats.Milawa.Admission.Receipt.Defs
-meta import Silmaril.ProofFormats.Milawa.ThirdSwitch.Defs
+meta import Silmaril.ProofFormats.Milawa.FourthSwitch.Defs
 
 open Silmaril.Milawa
 
@@ -196,15 +196,15 @@ private def finishThirdSwitch (root : System.FilePath) (state : SecondSwitch.Res
     return .ok next
 
 private def replayLevel5 (root : System.FilePath) (lines : Array String)
-    (initial : ThirdSwitch.Restricted) : IO (Except String Admission.State) := do
+    (initial : ThirdSwitch.Restricted) (bound : Nat) : IO (Except String ThirdSwitch.Restricted) := do
   let stdout ← IO.getStdout
   let mut state := initial
-  for i in [6823:lines.size] do
+  for i in [6823:bound] do
     let checked ← match Wire.readStandaloneCommand lines[i]! with
       | .error reason => pure (.error reason)
       | .ok (_, none) => pure (.error "expected a Level 5 proof path")
       | .ok (header, some path) => do
-        let text ← readProofText root path
+        let text ← Wire.readStagedProofText root path
         pure do return (header, ← Wire.level4DagStep state (i + 1) header path (← text))
     match checked with
     | .error reason => return .error s!"blocked {i + 1}: {reason}"
@@ -212,14 +212,40 @@ private def replayLevel5 (root : System.FilePath) (lines : Array String)
       stdout.putStrLn s!"accepted {i + 1} {eventTag header}"
       stdout.flush
       state := after
-  return .ok state.history
+  return .ok state
+
+private def finishFourthSwitch (root : System.FilePath) (prior : ThirdSwitch.Restricted)
+    (lines : Array String) : IO (Except String FourthSwitch.Restricted) := do
+  let (fidelity, some fidelityPath) ← IO.ofExcept (Wire.readStandaloneCommand lines[8097]!) |
+    throw (IO.userError "missing Level 5 fidelity proof path")
+  let (switch, switchPath) ← IO.ofExcept (Wire.readStandaloneCommand lines[8098]!)
+  let #[controlLine] ← IO.FS.lines (root / "level5-control.events") |
+    throw (IO.userError "expected one nullary-lambda control")
+  let (control, some controlPath) ← IO.ofExcept (Wire.readStandaloneCommand controlLine) |
+    throw (IO.userError "missing nullary-lambda control proof path")
+  let pins ← IO.ofExcept (Wire.readLevel5DefinitionPins
+    (← IO.FS.lines (root / "level5-definitions.events")))
+  let fidelityText ← IO.ofExcept (← Wire.readStagedProofText root fidelityPath)
+  let controlText ← IO.ofExcept (← Wire.readStagedProofText root controlPath)
+  let result := Wire.fourthSwitchTail prior pins ⟨fidelity, some fidelityPath, none⟩
+    ⟨switch, switchPath, none⟩ ⟨control, some controlPath, none⟩ fidelityText controlText
+  if let .ok _ := result then
+    IO.println "omitted Level 5 fidelity VERIFY: rejected"
+    IO.println "accepted 8098 VERIFY INSTALL-NEW-PROOFP-LEVEL5.PROOFP"
+    IO.println "Level 4 predecessor nullary-lambda control: rejected"
+    IO.println "accepted 8099 SWITCH LEVEL5.PROOFP (restricted native successor)"
+    IO.println "Level 5 successor nullary-lambda control: accepted with a checked Level 1 witness"
+  return result
 
 private def replayFirstSwitch (root : System.FilePath) (seed : Admission.State)
-    (throughLevel3 := false) (secondSwitch := false) (throughLevel4 := false) (thirdSwitch := false) (throughLevel5 := false) : IO UInt32 := do
+    (throughLevel3 := false) (secondSwitch := false) (throughLevel4 := false)
+    (thirdSwitch := false) (throughLevel5 := false) (fourthSwitch := false) : IO UInt32 := do
+  let throughLevel5 := throughLevel5 || fourthSwitch
   let thirdSwitch := thirdSwitch || throughLevel5
   let lines ← IO.FS.lines (root / "history.events")
   let validCount :=
-    if throughLevel5 then 6823 < lines.size && lines.size ≤ 8098
+    if fourthSwitch then lines.size = 8099
+    else if throughLevel5 then 6823 < lines.size && lines.size ≤ 8098
     else if thirdSwitch then lines.size = 6823
     else if throughLevel4 then 5658 < lines.size && lines.size ≤ 6822
     else if secondSwitch then lines.size = 5658
@@ -295,8 +321,15 @@ private def replayFirstSwitch (root : System.FilePath) (seed : Admission.State)
             match ← finishThirdSwitch root final lines with
             | .ok successor =>
               if throughLevel5 then
-                match ← replayLevel5 root lines successor with
-                | .ok result => pure result
+                match ← replayLevel5 root lines successor (if fourthSwitch then 8097 else lines.size) with
+                | .ok prior =>
+                  if fourthSwitch then
+                    match ← finishFourthSwitch root prior lines with
+                    | .ok installed => pure installed.history
+                    | .error reason =>
+                      IO.eprintln s!"blocked at fourth-switch tail (8098–8099): {reason}"
+                      return 1
+                  else pure prior.history
                 | .error reason =>
                   IO.eprintln reason
                   return 1
@@ -328,5 +361,7 @@ public def main (args : List String) : IO UInt32 := do
   | [source, "--third-switch", root] => replayFirstSwitch root (← initialState source) (thirdSwitch := true)
   | [source, "--level5-prefix", root] =>
     replayFirstSwitch root (← initialState source) (throughLevel5 := true)
+  | [source, "--fourth-switch", root] =>
+    replayFirstSwitch root (← initialState source) (fourthSwitch := true)
   | _ => throw (IO.userError
-      "usage: milawa-admission <verified source> <events | --reconstructed dir | --first-switch dir | --level3-prefix dir | --second-switch dir | --level4-prefix dir | --third-switch dir | --level5-prefix dir>")
+      "usage: milawa-admission <verified source> <events | --reconstructed dir | --first-switch dir | --level3-prefix dir | --second-switch dir | --level4-prefix dir | --third-switch dir | --level5-prefix dir | --fourth-switch dir>")

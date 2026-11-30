@@ -1,4 +1,4 @@
-;; The Python runner verifies the standalone kernel and all four event indexes.
+;; The Python runner verifies the standalone kernel and the event indexes.
 ;; Compile their DEFINE bodies to query the actual guards. The fixtures only
 ;; use authored contexts; this program does not replay proof admissions.
 (defconstant image-extension "milawa-level3-fixture")
@@ -327,13 +327,94 @@
             (list 'clause.limsplit-cutoff-bldr-nice f (list (list 'theorem f)) (list (list term) nil))
             atbl axioms (cons f thms) t t t))))
 
+(cl:defun level5-cases (stream axioms thms)
+  (cl:let ((atbl '((not . 1) (equal . 2) (iff . 2) (if . 3) (f . 2) (z0 . 0)))
+           (p '(pequal* p q)))
+    (cl:dolist (joined '(nil t))
+      (cl:let ((name (if joined 'build.disjoined-lambda-pequal-by-args
+                         'build.lambda-pequal-by-args)))
+        (cl:labels ((under (formula) (disjoin (and joined p) formula))
+                   (goal (formals body lhs rhs)
+                     (under (logic.pequal (logic.lambda formals body lhs)
+                                          (logic.lambda formals body rhs))))
+                   (appeal (formals body lhs rhs children)
+                     (list name (goal formals body lhs rhs) children (list formals body))))
+          (emit stream 'lambda-nullary (appeal nil ''t nil nil nil) atbl axioms thms t t)
+          (cl:let* ((a (under '(pequal* a b))) (b (under '(pequal* c d)))
+                    (children (list (list 'theorem a) (list 'theorem b)))
+                    (known (cl:append (list a b) thms))
+                    (formals '(x y)) (lhs '(a c)) (rhs '(b d))
+                    (body '(f x y))
+                    (original (appeal formals body lhs rhs children)))
+            (cl:dolist (term '(x (quote t) (z0) (f x y)
+                                ((lambda (y) (f y y)) x)
+                                (f ((lambda (y) (f y y)) x) ((lambda (x) x) y))))
+              (emit stream 'lambda-substitution (appeal formals term lhs rhs children)
+                    atbl axioms known t t))
+            (emit stream 'lambda-reversed-children
+                  (list name (second original) (cl:reverse children) (fourth original))
+                  atbl axioms known nil nil)
+            (emit stream 'lambda-unproved-child original atbl axioms (cons a thms) t nil)
+            (emit stream 'lambda-body-arity original
+                  (cl:remove 'f atbl :key #'car) axioms known nil nil)
+            (emit stream 'lambda-missing-child
+                  (list name (second original) (cdr children) (fourth original))
+                  atbl axioms known nil nil)
+            (cl:dolist (extra '(((x x) (f x x)) ((x . y) (f x y)) ((x y) (f x z))
+                                ((nil y) (f x y)) ((x y) (f x y) junk)
+                                ((x y) . (f x y))))
+              (emit stream 'lambda-bad-extra (list name (second original) children extra)
+                    atbl axioms known nil nil))
+            (cl:let* ((bad (if joined '(por* (pequal* q p) (pequal* a b))
+                             '(pnot* (pequal* a b))))
+                      (bad-child (list 'theorem bad)))
+              (emit stream 'lambda-child-shape
+                    (list name (second original) (cons bad-child (cdr children)) (fourth original))
+                    atbl axioms (cons bad known) nil nil))
+            (cl:let ((e (under '(pequal* a a))))
+              (emit stream 'lambda-equal-actuals
+                    (appeal '(x) 'x '(a) '(a) (list (list 'theorem e)))
+                    atbl axioms (cons e thms) t t))))))
+    (emit stream 'mixed-fallback
+          '(expansion (por* (pequal* p q) (pequal* ((lambda nil (quote t))) ((lambda nil (quote t)))))
+             ((build.lambda-pequal-by-args
+                (pequal* ((lambda nil (quote t))) ((lambda nil (quote t))))
+                nil (nil (quote t)))))
+          atbl axioms thms t t)
+    (cl:dolist (name '(clause.update-clause-bldr clause.update-clause-iff-bldr
+                       clause.disjoined-update-clause-bldr))
+      (cl:let* ((joined (equal name 'clause.disjoined-update-clause-bldr))
+                (old (disjoin (and joined p) (clause.clause-formula '(b d))))
+                (new (disjoin (and joined p) (clause.clause-formula '(a c))))
+                (a (disjoin (and joined p) (if (equal name 'clause.update-clause-iff-bldr)
+                                                '(pequal* (iff a b) (quote t))
+                                              '(pequal* a b))))
+                (b (disjoin (and joined p) (if (equal name 'clause.update-clause-iff-bldr)
+                                                '(pequal* (iff c d) (quote t))
+                                              '(pequal* c d))))
+                (children (cl:mapcar (cl:lambda (f) (list 'theorem f)) (list old a b))))
+        (emit stream name (list name new children) atbl axioms
+              (cl:append (list old a b) thms) t t t)))
+    (cl:let ((fallback '(clause.standardize-negative-term-bldr (pequal* (not x) (not x)))))
+      (emit stream 'level4-fallback fallback atbl axioms thms t t)
+      (cl:dolist (gate thms)
+        (emit stream 'missing-level5-theorem fallback atbl axioms
+              (cl:remove gate thms :test #'equal) t nil))
+      (emit stream 'incorrect-primitive-arity fallback
+            (cons '(if . 2) (cl:remove 'if atbl :key #'car)) axioms thms t nil))))
+
 (cl:let ((args (cl:cddr sb-ext:*posix-argv*))
          (cl:*print-pretty* nil) (cl:*print-circle* nil))
-  (cl:let ((level4 (equal (cl:car (cl:last args)) "LEVEL4")))
-    (cl:when level4 (cl:setf args (cl:butlast args)))
+  (cl:let ((level (cl:car (cl:last args))))
+    (cl:when (cl:member level '("LEVEL4" "LEVEL5") :test #'equal)
+      (cl:setf args (cl:butlast args)))
     (install-definitions (cl:butlast args 2))
-    (cl:let ((*source-step* (if level4 'level4.step-okp 'level3.step-okp))
-             (*source-proof* (if level4 'level4.proofp 'level3.proofp)))
+    (cl:let ((*source-step* (cl:cond ((equal level "LEVEL5") 'level5.step-okp)
+                                    ((equal level "LEVEL4") 'level4.step-okp)
+                                    (t 'level3.step-okp)))
+             (*source-proof* (cl:cond ((equal level "LEVEL5") 'level5.proofp)
+                                     ((equal level "LEVEL4") 'level4.proofp)
+                                     (t 'level3.proofp))))
       (cl:with-open-file (stream (cl:car (cl:last args)) :direction :output :if-exists :supersede)
         (cl:let* ((step (raw-body *source-step*))
                   (branches (cl:cdaddr step))
@@ -350,7 +431,8 @@
           (print-line stream thms)
           (cl:let ((as (cl:mapcar #'cl:second axioms)) (ts (cl:mapcar #'cl:second thms)))
             (schema-cases stream (cl:car (cl:last args 2)) as ts)
-            (if level4
-                (level4-cases stream as ts)
-              (cl:progn (cases stream as ts)
-                        (variadic-cases stream as ts)))))))))
+            (cl:cond
+              ((equal level "LEVEL5") (level5-cases stream as ts))
+              ((equal level "LEVEL4") (level4-cases stream as ts))
+              (t (cases stream as ts)
+                 (variadic-cases stream as ts)))))))))
