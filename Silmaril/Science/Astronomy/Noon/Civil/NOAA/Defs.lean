@@ -28,6 +28,37 @@ def EOTProfile.noaa (support : Set TAI) (argumentAt : TAI → EquationOfTime.Cal
       abs_of_nonneg (by norm_num : (0 : ℝ) ≤ 60 * 229.18)]
     exact mul_le_mul_of_nonneg_left (EquationOfTime.noaaRadians_abs_le _) (by norm_num)
 
+/-- Caller evidence for comparing the NOAA series with the apparent-minus-mean
+    phase at one physical instant. The argument uses the caller's calendar convention. -/
+structure NOAAFit (sun : EquationOfTime.SolarPhases TAI) (epoch : TAI)
+    (argument : EquationOfTime.CalendarArgument) where
+  argumentValid : argument.Valid
+  reference : EquationOfTime.Coefficients
+  gammaRef : ℝ
+  lift : ℝ
+  residual : ℝ
+  argumentError : ℝ
+  coefficientError : ℝ
+  residualBound : ℝ
+  phase_eq : sun.apparentMinusMeanPhase epoch = (lift : Real.Angle)
+  argument_error : |gammaRef - argument.fractionalYear| ≤ argumentError
+  coefficient_error : reference.distance EquationOfTime.noaaCoefficients ≤ coefficientError
+  residual_le : |residual| ≤ residualBound
+  lift_eq : lift = EquationOfTime.harmonicRadians reference gammaRef + residual
+  branch : EquationOfTime.ScalarBranch (EquationOfTime.noaaRadians argument.fractionalYear)
+    (EquationOfTime.noaaErrorBudget argumentError coefficientError residualBound)
+
+def NOAAFit.exactErrorSeconds {sun : EquationOfTime.SolarPhases TAI} {epoch : TAI}
+    {argument : EquationOfTime.CalendarArgument} (fit : NOAAFit sun epoch argument) : ℝ :=
+  60 * (EquationOfTime.minutesPerRadian *
+    EquationOfTime.noaaErrorBudget fit.argumentError fit.coefficientError fit.residualBound)
+
+def NOAAFit.publishedErrorSeconds {sun : EquationOfTime.SolarPhases TAI} {epoch : TAI}
+    {argument : EquationOfTime.CalendarArgument} (fit : NOAAFit sun epoch argument) : ℝ :=
+  60 * (EquationOfTime.minutesPerRadian *
+    EquationOfTime.noaaErrorBudget fit.argumentError fit.coefficientError fit.residualBound +
+    |EquationOfTime.minutesPerRadian - 229.18| * 0.089484)
+
 end
 
 end Silmaril.Science.Astronomy.Noon.Civil

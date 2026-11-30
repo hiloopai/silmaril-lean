@@ -147,15 +147,30 @@ Import `Silmaril.Science.Astronomy.Noon.Civil.NOAA.Defs` for
 `EOTProfile.noaa`. Supply the TAI support and a function from each supported
 TAI instant to its same-instant ordinal day, clock hour and leap-year flag
 under your chosen calendar and clock convention. The support is further
-restricted to valid field ranges. The adapter multiplies
-`EquationOfTime.noaaPublishedMinutes` by 60 and uses the proved five-term
-coefficient envelope. The bound applies to the series. An observed-event
-comparison also needs a bound on the phase residual, as in the checked
-`Civil.NOAA.Tests` example. [Equation-of-time guide](equation-of-time.md)
+restricted to valid field ranges. The builder uses
+`EquationOfTime.noaaPublishedMinutes` times 60 and the proved five-term
+coefficient envelope for the magnitude of that series.
+
+`Civil.NOAA.Thms` also proves a separate error bound against a supplied
+apparent-minus-mean phase at the event instant. `NOAAFit` carries a valid
+same-instant calendar argument, a reference argument and coefficients, a
+phase lift, a harmonic residual and the scalar branch guard. The exact
+conversion uses `720 / π` minutes per radian. The printed formula's
+`229.18` multiplier adds the upstream rounding term. Both bounds are
+converted to seconds by multiplying by 60.
+
+`TAIReference.noaa_frozenDifference_error_le` compares an event with a
+frozen estimate from a supported `solarSample?` result. It adds the
+same-instant printed-series error and a caller bound on the change in the
+printed EOT estimate from the event to the sample. When the sample is taken
+at the event, that change is zero. The civil mismatch error and the UT1
+error at the event relative to the frozen value are separate caller bounds.
+The event's noon phase residual in seconds is also separate from the
+harmonic-fit residual in radians. [Equation-of-time guide](equation-of-time.md)
 
 ```sh
-lake build --wfail +Silmaril.Science.Astronomy.Noon.Civil.Thms +Silmaril.Science.Astronomy.Noon.Civil.Tests +Silmaril.Science.Astronomy.Noon.Civil.NOAA.Tests
-make check CHECK_TARGETS='+Silmaril.Science.Astronomy.Noon.Civil.Thms +Silmaril.Science.Astronomy.Noon.Civil.Tests +Silmaril.Science.Astronomy.Noon.Civil.NOAA.Tests'
+lake build --wfail +Silmaril.Science.Astronomy.Noon.Civil.Thms +Silmaril.Science.Astronomy.Noon.Civil.Tests +Silmaril.Science.Astronomy.Noon.Civil.NOAA.Thms +Silmaril.Science.Astronomy.Noon.Civil.NOAA.Tests
+make check CHECK_TARGETS='+Silmaril.Science.Astronomy.Noon.Civil.Thms +Silmaril.Science.Astronomy.Noon.Civil.Tests +Silmaril.Science.Astronomy.Noon.Civil.NOAA.Thms +Silmaril.Science.Astronomy.Noon.Civil.NOAA.Tests'
 ```
 
 ## Extrema and examples
