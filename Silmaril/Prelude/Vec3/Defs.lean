@@ -5,7 +5,8 @@ public import Mathlib.LinearAlgebra.CrossProduct
 /-! # Cartesian triples
 
 Coordinates are indexed in x, y, z order. Arithmetic on triples is pointwise.
-Import `Silmaril.Prelude.Geometry3.Defs` for the real Euclidean metric.
+For `Vec3 ℝ`, `‖v‖` and `dist u v` use the function space's supremum norm
+and metric. Import `Silmaril.Prelude.Geometry3.Defs` for Euclidean geometry.
 -/
 
 @[expose] public section

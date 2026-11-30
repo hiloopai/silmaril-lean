@@ -22,19 +22,19 @@ theorem ColumnWire.footer_exact {limits : Limits} {checksum : Bool} {leaf : Leaf
   rw [wire.index]
   simp [Schema.ColumnIndex.metadata, ListPath.Writer.frameSize_exact]
 
-theorem GroupsReadbackFor.group_at {K Payload E : Type} {R : Nat → Type} {read : (ordinal : Nat) → Except E (R ordinal)}
-    {observe : {ordinal : Nat} → R ordinal → Observation} {traces : {ordinal : Nat} → R ordinal → Rows.Projection.Traces Payload}
-    {ordinal : Nat} {inputs : List Observation} {groups : List (WrittenGroup K Payload)}
+theorem GroupsReadbackFor.group_at {K Payload E Value : Type} {R : Nat → Type} {read : (ordinal : Nat) → Except E (R ordinal)}
+    {observe : {ordinal : Nat} → R ordinal → Observation Value} {traces : {ordinal : Nat} → R ordinal → Rows.Projection.Traces Payload}
+    {ordinal : Nat} {inputs : List (Observation Value)} {groups : List (WrittenGroup K Payload)}
     (wire : GroupsReadbackFor read observe traces ordinal inputs groups)
-    {index : Nat} {input : Observation} (found : inputs[index]? = some input) :
+    {index : Nat} {input : Observation Value} (found : inputs[index]? = some input) :
     ∃ group, groups[index]? = some group ∧ GroupReadbackFor read observe traces (ordinal + index) input group :=
   Proofs.Formats.Parquet.RecursiveSchema.Tree.Writer.group_at wire found
 
-theorem GroupsReadbackFor.observations {K Payload E : Type} {R : Nat → Type}
+theorem GroupsReadbackFor.observations {K Payload E Value : Type} {R : Nat → Type}
     {read : (ordinal : Nat) → Except E (R ordinal)}
-    {observe : {ordinal : Nat} → R ordinal → Observation}
+    {observe : {ordinal : Nat} → R ordinal → Observation Value}
     {traces : {ordinal : Nat} → R ordinal → Rows.Projection.Traces Payload}
-    {start : Nat} {inputs : List Observation} {groups : List (WrittenGroup K Payload)}
+    {start : Nat} {inputs : List (Observation Value)} {groups : List (WrittenGroup K Payload)}
     (wire : GroupsReadbackFor read observe traces start inputs groups) :
     (List.range' start inputs.length).mapM (fun ordinal => (read ordinal).map observe) = .ok inputs :=
   Proofs.Formats.Parquet.RecursiveSchema.Tree.Writer.read_groups wire

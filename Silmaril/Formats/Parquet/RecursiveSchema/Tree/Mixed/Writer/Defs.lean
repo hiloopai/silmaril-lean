@@ -46,11 +46,11 @@ def acceptsSigned (kind : RecursiveSchema.Kind) : Payload → Bool
 
 def values : Kind → ValueEncoding Payload
   | .boolean =>
-    ⟨Plain.booleanByteCount, fun | .boolean _ => true | .signed _ => false,
+    ⟨fun values => .ok (Plain.booleanByteCount values.length), fun | .boolean _ => true | .signed _ => false,
       Plain.encodeBoolean ∘ booleanValues⟩
   | .signed kind =>
     let signed := signedValues kind
-    ⟨signed.size, acceptsSigned kind, signed.encode ∘ signedWords⟩
+    ⟨fun values => signed.measure (signedWords values), acceptsSigned kind, signed.encode ∘ signedWords⟩
 
 def repetitions (leaf : LeafPlan Kind) : Nat :=
   match leaf.path.kind with

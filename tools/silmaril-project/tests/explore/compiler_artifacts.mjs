@@ -5,6 +5,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { waitForPagesServer } from "./pages-server-ready.mjs";
 
 const pw = await import(process.env.PLAYWRIGHT_CORE || "/usr/local/lib/node_modules/playwright-core/index.mjs");
 const site = path.resolve(process.argv[2]);
@@ -16,6 +17,7 @@ const server = spawn("python3", ["-I", fileURLToPath(new URL("pages_server.py", 
   "--root", site, "--port", "8793", "--log", path.join(os.tmpdir(), "compiler_artifact_requests.jsonl")], { stdio: "ignore" });
 let browser;
 try {
+  await waitForPagesServer(base);
   browser = await pw.chromium.launch({ executablePath: process.env.CHROME || (fs.existsSync(localChrome) ? localChrome : undefined) });
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
   const errors = [];

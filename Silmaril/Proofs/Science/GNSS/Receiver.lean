@@ -50,9 +50,10 @@ theorem squared_difference {receiver satellite reference : Position frame}
       rangeMeters receiver s ^ 2 =
         Geometry3.norm receiver.meters ^ 2 - 2 * Vec3.dot s.meters receiver.meters +
           Geometry3.norm s.meters ^ 2 := by
-    rw [rangeMeters, Geometry3.distance, dist_eq_norm, norm_sub_sq_real,
-      Geometry3.dot_eq_inner, real_inner_comm (Geometry3.toEuclidean receiver.meters)]
-    simp only [Geometry3.norm]
+    simpa only [rangeMeters, Geometry3.distance_eq_dist, dist_eq_norm, Geometry3.norm_eq_norm,
+      Geometry3.dot_eq_inner, real_inner_comm (Geometry3.toEuclidean receiver.meters)
+        (Geometry3.toEuclidean s.meters)] using
+      norm_sub_sq_real (Geometry3.toEuclidean receiver.meters) (Geometry3.toEuclidean s.meters)
   have firstSq := (congrArg (fun x : ℝ => x ^ 2) firstRange).trans (sq satellite)
   have secondSq := (congrArg (fun x : ℝ => x ^ 2) secondRange).trans (sq reference)
   simp only [differenceRow, Vec3.dot, sub_dotProduct]
