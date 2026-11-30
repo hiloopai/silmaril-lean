@@ -30,6 +30,25 @@ are inverse whenever a conversion succeeds and preserve the day index.
 Consumers with a signed day count can call `Julian.CivilDate.ofEpochDay`
 directly. [Julian laws](../../Silmaril/Numeric/Julian/Thms.lean)
 
+## Shared ISO week and ordinal dates
+
+Wire profiles can import `Silmaril.Numeric.Gregorian.ISODate.Defs` from
+`main` today. Import `Silmaril.Numeric.Gregorian.ISODate.Thms` for the
+round-trip and week-count laws. Both types use the signed day index through
+`toEpochDay?` and `ofEpochDay`, and their year fields use astronomical
+numbering. [Definitions](../../Silmaril/Numeric/Gregorian/ISODate/Defs.lean)
+· [Theorems](../../Silmaril/Numeric/Gregorian/ISODate/Thms.lean)
+
+- `Gregorian.WeekDate` has fields `year : Int`, `week : Nat` and
+  `weekday : Nat`. An ISO week-year starts on the Monday of the week
+  containing Gregorian January 4 and ends just before the next week-year
+  starts. Weeks run from 1 through 52 or 53 and weekdays from Monday (1)
+  through Sunday (7). Gregorian 2021-01-01 belongs to week 53 of week-year
+  2020 and has weekday 5.
+- `Gregorian.OrdinalDate` has fields `year : Int` and `ordinal : Nat`.
+  Its year is the Gregorian civil year. January 1 is ordinal 1 and December
+  31 is ordinal 365 in a common year or 366 in a leap year.
+
 ## Sources
 
 - Nachum Dershowitz and Edward M. Reingold, *Calendrical Calculations*,
