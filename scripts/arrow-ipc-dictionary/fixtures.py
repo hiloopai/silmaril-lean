@@ -663,6 +663,67 @@ def check_mixed_dictionary_stream(regenerate):
         print(f"{path.name}: {label} agrees with PyArrow {pa.__version__}")
 
 
+def check_mixed_utf8_dictionary_stream(regenerate):
+    schema = pa.schema([
+        pa.field("label", pa.string()),
+        pa.field("fruit", pa.dictionary(pa.int32(), pa.string(), ordered=True)),
+        pa.field("count", pa.int32()),
+        pa.field("note", pa.string(), nullable=False),
+        pa.field("port", pa.dictionary(pa.int32(), pa.string()), nullable=False),
+        pa.field("required", pa.int32(), nullable=False),
+    ])
+    dictionaries = {1: ["été", None, "🍐"], 4: ["雪", "Paris"]}
+    supplied = [
+        [["", None, "α", "🍐"], [2, None, 1, 0], [-1, None, 17, -2147483648],
+         ["雪", "", "東京", "é"], [1, 0, 1, 0], [0, -8, 12, 2147483647]],
+        [[], [], [], [], [], []],
+        [[None, "été"], [0, 2], [7, -10], ["", "β"], [1, 0], [9, 0]],
+    ]
+    output = pa.BufferOutputStream()
+    with ipc.new_stream(output, schema, options=ipc.IpcWriteOptions(
+        metadata_version=ipc.MetadataVersion.V5, use_legacy_format=False,
+    )) as writer:
+        for values in supplied:
+            columns = []
+            for position, (field, cells) in enumerate(zip(schema, values, strict=True)):
+                if position in dictionaries:
+                    columns.append(pa.DictionaryArray.from_arrays(
+                        pa.array(cells, type=field.type.index_type),
+                        pa.array(dictionaries[position], type=pa.string()), ordered=field.type.ordered,
+                    ))
+                else:
+                    columns.append(pa.array(cells, type=field.type))
+            writer.write_batch(pa.record_batch(columns, schema=schema))
+    produced = output.getvalue().to_pybytes()
+    path = HERE / "mixed-dictionary-utf8-int32.arrows"
+    if regenerate:
+        path.write_bytes(produced)
+    source = path.read_bytes()
+    assert source == produced
+    carrier = pa.BufferReader(source)
+    events = []
+    end = 0
+    for message in ipc.MessageReader.open_stream(carrier):
+        assert message.metadata_version == ipc.MetadataVersion.V5
+        events.append(dictionary_header(message.metadata.to_pybytes())
+                      if message.type == "dictionary" else message.type)
+        end = carrier.tell()
+    assert events == ["schema", (0, False), (1, False), "record batch", "record batch", "record batch"]
+    assert source[end:] == b"\xff" * 4 + b"\0" * 4
+    with ipc.open_stream(source) as reader:
+        assert reader.schema == schema
+        for batch, values in zip(reader, supplied, strict=True):
+            batch.validate(full=True)
+            for position, (column, cells) in enumerate(zip(batch.columns, values, strict=True)):
+                if position in dictionaries:
+                    base = dictionaries[position]
+                    assert column.dictionary.to_pylist() == base
+                    assert column.indices.to_pylist() == cells
+                    cells = [None if index is None else base[index] for index in cells]
+                assert column.to_pylist() == cells
+    print(f"{path.name}: reproduced and read by PyArrow {pa.__version__}")
+
+
 def main():
     import argparse
 
@@ -690,6 +751,7 @@ def main():
     check_many_dictionary_deltas(args.regenerate)
     check_many_dictionary_replacements(args.regenerate)
     check_mixed_dictionary_stream(args.regenerate)
+    check_mixed_utf8_dictionary_stream(args.regenerate)
 
 
 if __name__ == "__main__":

@@ -62,14 +62,19 @@ def BindingsMatch (bases : Many.Bases) : List MixedField → List Binding → Pr
     id = field.id ∧ bases.lookup field.id = some values.toList ∧ BindingsMatch bases fields bindings
   | _, _ => False
 
-def openSchema (limits : Limits) (input : KBytes) : Except Many.OpenError (List MixedField × Cursor) :=
+def openSchemaWith {α : Type} (parse : Arrow.Limits → KBytes → Except Arrow.Error (List α))
+    (dictionaries : List α → List Field) (limits : Limits) (input : KBytes) :
+    Except Many.OpenError (List α × Cursor) :=
   if limits.work = 0 then .error .workLimit
   else do
-    let (size, fields) ← (Stream.Internal.openWith readMixedFields limits.stream input).mapError .frame
+    let (size, fields) ← (Stream.Internal.openWith parse limits.stream input).mapError .frame
     if schemaWork fields.length > limits.work then .error .workLimit
-    else if ((dictionaryFields fields).map (·.id)).Nodup then
+    else if ((dictionaries fields).map (·.id)).Nodup then
       .ok (fields, ⟨0, 8 + size, limits.work - schemaWork fields.length⟩)
     else .error .duplicateId
+
+def openSchema (limits : Limits) (input : KBytes) : Except Many.OpenError (List MixedField × Cursor) :=
+  openSchemaWith readMixedFields dictionaryFields limits input
 
 def bindFields (bases : Many.Bases) : List MixedField → Except Many.Error (List Binding)
   | [] => .ok []

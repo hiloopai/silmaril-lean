@@ -208,12 +208,16 @@ private theorem after_bases_wire {limits : Many.Limits} {input : KBytes} {fields
       have matched := binding_match bound
       exact ⟨matched, records_wire wf matched _ _ _⟩
 
-theorem read_wire {limits : Many.Limits} {input : KBytes} {trace : Mixed.Trace}
-    (success : Mixed.read limits input = .ok trace) : TraceWire limits input trace := by
-  unfold Mixed.read at success
-  obtain ⟨⟨fields, cursor⟩, opened, success⟩ := bind_ok success
-  cases success
-  unfold openSchema at opened
+theorem open_schema_with_wire {α : Type} {parse : Silmaril.Formats.Arrow.Limits → KBytes → Except Silmaril.Formats.Arrow.Error (List α)}
+    {dictionaries : List α → List Dictionary.Field} {limits : Many.Limits} {input : KBytes}
+    {fields : List α} {cursor : Cursor}
+    (opened : openSchemaWith parse dictionaries limits input = .ok (fields, cursor)) :
+    input.len ≤ limits.stream.wireBytes ∧ input.wf = true ∧ ((dictionaries fields).map (·.id)).Nodup ∧
+    ∃ size, EnvelopeWire limits.stream.ipc input.toList 0 (.metadata size) ∧
+      (input.slice 8 size).toList = (input.toList.drop 8).take size ∧
+      parse limits.stream.ipc (input.slice 8 size) = .ok fields ∧ schemaWork fields.length ≤ limits.work ∧
+      cursor = ⟨0, 8 + size, limits.work - schemaWork fields.length⟩ := by
+  unfold openSchemaWith at opened
   split at opened
   · contradiction
   obtain ⟨⟨size, parsed⟩, schemaRead, opened⟩ := bind_ok opened
@@ -225,9 +229,18 @@ theorem read_wire {limits : Many.Limits} {input : KBytes} {trace : Mixed.Trace}
   · rename_i distinct
     cases opened
     obtain ⟨budget, wf, envelope, bytes, schema⟩ := Stream.Internal.openWith_wire (mapError_ok schemaRead)
-    exact ⟨budget, wf, distinct, size, _, envelope, bytes, schema, Nat.le_of_not_gt work,
-      Many.Internal.bases_wire wf _ _ _ _, rfl, after_bases_wire wf⟩
+    exact ⟨budget, wf, distinct, size, envelope, bytes, schema, Nat.le_of_not_gt work, rfl⟩
   · contradiction
+
+theorem read_wire {limits : Many.Limits} {input : KBytes} {trace : Mixed.Trace}
+    (success : Mixed.read limits input = .ok trace) : TraceWire limits input trace := by
+  unfold Mixed.read at success
+  obtain ⟨⟨fields, cursor⟩, opened, success⟩ := bind_ok success
+  cases success
+  obtain ⟨budget, wf, distinct, size, envelope, bytes, schema, work, rfl⟩ :=
+    open_schema_with_wire opened
+  exact ⟨budget, wf, distinct, size, _, envelope, bytes, schema, work,
+    Many.Internal.bases_wire wf _ _ _ _, rfl, after_bases_wire wf⟩
 
 private theorem member_wire {limits : Stream.Limits} {input : KBytes} {fields : List MixedField}
     {bases : Many.Bases} {bindings : List Binding} {fuel rows : Nat} {cursor : Cursor}

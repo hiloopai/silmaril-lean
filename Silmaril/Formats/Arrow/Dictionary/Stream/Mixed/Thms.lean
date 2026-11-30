@@ -7,6 +7,18 @@ public section
 
 namespace Silmaril.Formats.Arrow.Dictionary.Stream.Mixed
 
+theorem Internal.open_schema_with_wire {α : Type}
+    {parse : Arrow.Limits → KBytes → Except Arrow.Error (List α)} {dictionaries : List α → List Field}
+    {limits : Limits} {input : KBytes} {fields : List α} {cursor : Many.Internal.Cursor}
+    (opened : Internal.openSchemaWith parse dictionaries limits input = .ok (fields, cursor)) :
+    input.len ≤ limits.stream.wireBytes ∧ input.wf = true ∧ ((dictionaries fields).map (·.id)).Nodup ∧
+    ∃ size, EnvelopeWire limits.stream.ipc input.toList 0 (.metadata size) ∧
+      (input.slice 8 size).toList = (input.toList.drop 8).take size ∧
+      parse limits.stream.ipc (input.slice 8 size) = .ok fields ∧
+      Many.Internal.schemaWork fields.length ≤ limits.work ∧
+      cursor = ⟨0, 8 + size, limits.work - Many.Internal.schemaWork fields.length⟩ :=
+  Proofs.Formats.Arrow.Dictionary.Stream.Mixed.open_schema_with_wire opened
+
 /-- The trace consumes original frames in order and ends at exact EOS or
 the first failed step. Every decoded column follows its schema route. -/
 theorem read_wire {limits : Limits} {input : KBytes} {trace : Trace}

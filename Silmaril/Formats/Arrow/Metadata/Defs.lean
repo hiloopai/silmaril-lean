@@ -736,26 +736,53 @@ public def readDictionaryFields (limits : Limits) (bytes : KBytes) :
     Except Error (List Field) :=
   (readDictionaryFieldsFor false limits bytes).map Prod.snd
 
-private def mixedField (bytes : KBytes) (pos : Nat) : Except Error MixedField := do
-  if (← reference bytes (← table bytes pos) 4).isSome then
-    return .dictionary (← dictionaryField bytes pos)
-  else
-    fieldWith bytes pos (fun tag payload =>
-      if tag = 2 then checkSignedInteger bytes payload 32 else .error (.unsupported (.fieldType tag)))
-      (fun name nullable _ => .int32 name nullable)
+/-- A flat primitive value field or a Utf8 dictionary with signed Int32 indices. -/
+public inductive MixedFlatField where
+  | plain (field : Arrow.Field)
+  | dictionary (field : Dictionary.Field)
+  deriving DecidableEq, Repr
 
-/-- Read a bodyless V5 Schema containing both flat dictionary Utf8 fields
-and ordinary signed Int32 fields, in their original order. -/
-public def readMixedFields (limits : Limits) (bytes : KBytes) : Except Error (List MixedField) := do
+public def MixedFlatField.dictionary? : MixedFlatField → Option Dictionary.Field
+  | .plain _ => none
+  | .dictionary field => some field
+
+@[expose] public def MixedFlatField.physical : MixedFlatField → Arrow.Field
+  | .plain field => field
+  | .dictionary field => ⟨field.name, field.nullable, .int32⟩
+
+private def mixedFieldWith {α β : Type} (bytes : KBytes) (pos : Nat)
+    (plainType : Nat → Table → Except Error α) (plain : String → Bool → α → β)
+    (dictionary : Field → β) : Except Error β := do
+  if (← reference bytes (← table bytes pos) 4).isSome then
+    return dictionary (← dictionaryField bytes pos)
+  else
+    fieldWith bytes pos plainType plain
+
+private def readMixedFieldsWith {β : Type} (limits : Limits) (bytes : KBytes)
+    (parseField : Nat → Except Error β) (dictionary? : β → Option Field) : Except Error (List β) := do
   let (tag, payload, bodyLength) ← messageParts limits bytes
   if tag ≠ 1 then throw (.unsupported (.messageKind tag))
   if bodyLength ≠ 0 then throw (.malformed .bodyLength)
   let (_, fields) ← schemaWith limits bytes payload
     (fun endian => if endian = 0 then .ok () else .error (.unsupported (.endianness endian)))
-    (mixedField bytes)
-  let dictionaries := fields.filterMap MixedField.dictionary?
+    parseField
+  let dictionaries := fields.filterMap dictionary?
   if dictionaries.isEmpty || dictionaries.length == fields.length then throw (.unsupported .dictionary)
   return fields
+
+/-- Read a bodyless V5 Schema containing both flat dictionary Utf8 fields
+and ordinary signed Int32 fields, in their original order. -/
+public def readMixedFields (limits : Limits) (bytes : KBytes) : Except Error (List MixedField) :=
+  readMixedFieldsWith limits bytes (fun pos =>
+    mixedFieldWith bytes pos (fun tag payload =>
+      if tag = 2 then checkSignedInteger bytes payload 32 else .error (.unsupported (.fieldType tag)))
+      (fun name nullable _ => .int32 name nullable) .dictionary) MixedField.dictionary?
+
+/-- Read both flat primitive value fields and dictionary fields in schema order. -/
+public def readMixedFlatFields (limits : Limits) (bytes : KBytes) : Except Error (List MixedFlatField) :=
+  readMixedFieldsWith limits bytes (fun pos =>
+    mixedFieldWith bytes pos (primitiveFieldType bytes) (fun name nullable kind => .plain ⟨name, nullable, kind⟩)
+      .dictionary) MixedFlatField.dictionary?
 
 /-- Decode the original RecordBatch table in either message kind, with the
 same no-compression and descriptor checks as the flat reader. -/

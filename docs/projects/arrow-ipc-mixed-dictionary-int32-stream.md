@@ -72,3 +72,34 @@ mkdir -p /tmp/arrow-writer-fixtures
 .lake/build/bin/arrow_ipc_metadata_tests --write-stream-fixtures /tmp/arrow-writer-fixtures
 python -I tests/formats/arrow-ipc/read_writer_fixtures.py /tmp/arrow-writer-fixtures --streams
 ```
+
+## Mixed Utf8, Int32 and dictionary reader
+
+`Dictionary.Stream.Mixed.Utf8.read` accepts flat uncompressed V5 schemas
+containing at least one plain value field and one dictionary field. Plain
+fields can be Utf8 or signed Int32 in any order. Each distinct dictionary
+ID has a single full Utf8 base and signed Int32 indices. Bases precede
+records and may arrive in any order.
+
+A record consumes one node per field. A plain Utf8 field uses validity,
+offsets and data. Plain Int32 and dictionary indices each use validity and
+values. The physical layout check requires the exact total descriptor
+count, aligned body extents, equal row counts and per-field nullability.
+The decoder then consumes each field's descriptor span in schema order,
+checks Utf8 offsets even for null slots, and expands dictionary indices
+against the base bound to the schema ID.
+
+The trace retains completed bases and batches. A failed record reports
+its post-Schema ordinal and absolute frame offset. A value or index error
+also reports the zero-based schema field position. The wire theorems
+identify the original body and prove that the buffer span for a selected
+field begins after the sum of the preceding field arities.
+[Reader and theorems](../../Silmaril/Formats/Arrow/Dictionary/Stream/Mixed/Utf8/Thms.lean)
+
+PyArrow 26.0.1 produces and rereads `mixed-dictionary-utf8-int32.arrows`.
+The 2,432-byte stream has two fields of each kind and three batches
+including an empty batch. Its UTF-8 values include multibyte text, empty
+strings and nulls. SHA-256 is
+`611fb37258558eb1fcf4dc360f521ef34ca00007ede4516ac3a2c6449de8a081`.
+Native mutations of the final batch exercise offset, layout and ID-specific
+index refusals while checking that both earlier batches are preserved.
