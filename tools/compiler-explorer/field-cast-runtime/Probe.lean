@@ -4,7 +4,7 @@ public meta import Silmaril.Compiler.C.Sem.C2Activation.Defs
 public meta import Silmaril.Project.CompilesTo.Probe.Defs
 public meta import Silmaril.Cerberus.Core.Outcome.Defs
 
-/-! Finite runs of the same typed Ail and its two separately elaborated Core procedures. -/
+/-! Finite runs of the same typed Ail with Explorer, historical and captured Core runtimes. -/
 
 public meta section
 
@@ -12,6 +12,8 @@ open Silmaril.Cerberus Silmaril.Cerberus.Core
 open Silmaril.Project.Shapes.C Silmaril.Project.CompilesTo
 open Silmaril.Compile.C.Sem
 open Silmaril.Cerberus.Core.Dynamics
+open Silmaril.Cerberus.Elaboration
+open Silmaril.Cerberus.Elaboration.Construction (specified unspecified)
 
 private def fuel := 4000
 private def sentinel : Int := 91
@@ -108,17 +110,74 @@ private def capturedRuntime (path : String) : IO Elaboration.Functions.RuntimeIn
     throw (IO.userError "unexpected captured runtime identity")
   return {stdlib := doc.bindings.stdlib, impl := doc.bindings.impl, aliases := []}
 
+/-- The known-bad Explorer runtime at 742c9ac6b75de50c0752cd9c07f71bdb79ea43b5.
+The original singleton-call example still defines the exact profile. -/
+private def historicalRuntime : Functions.RuntimeInputs :=
+  Silmaril.Compiler.Core.ParameterCallReturn.Example.runtime
+
+private def elaborate (profile : String) (runtime : Functions.RuntimeInputs)
+    (ail : Ail.TypedProgram) : IO Codec.FileBindings := do
+  match (Functions.elaborate Silmaril.Compiler.Native.TargetCoherence.linuxLP64
+      Target.emptyEnvironment runtime ail ⟨⟨[]⟩, 100, 100000⟩).1 with
+  | .ok bindings => return bindings
+  | .error e => throw (IO.userError s!"{profile}: Core elaboration failed: {repr e}")
+
+/-- Replace only the `conv_int` function in the already elaborated production document. -/
+private def replaceWithHistoricalConvInt (bindings : Codec.FileBindings) : IO Codec.FileBindings := do
+  let symbol := Silmaril.Compiler.Core.ParameterCallReturn.Example.convertInteger
+  let some (_, historical) := historicalRuntime.stdlib.find? (·.1.key == symbol.key)
+    | throw (IO.userError "historical conv_int not found")
+  let [_] := bindings.stdlib.filter (·.1.key == symbol.key)
+    | throw (IO.userError "expected a single production conv_int binding")
+  return {bindings with stdlib := bindings.stdlib.map fun (key, body) =>
+    (key, if key.key == symbol.key then historical else body)}
+
+private def observeConversion (bindings : Codec.FileBindings) (destination : Ctype)
+    (input : Elaboration.Construction.Pure) : IO (Option Outcome) := do
+  let .ok expression := Conversion.loadedArithmetic bindings.stdlib intType destination input
+    | throw (IO.userError "conv_loaded_int dispatch failed")
+  return (run bindings.toFile ∅ fuel {control := .pureExpr expression ∅}).ending
+
+private def checkConversions (bindings : Codec.FileBindings) : IO Unit := do
+  for (ty, input, expected) in [(.unsigned .short, -1, 65535),
+      (.unsigned .long, -1, 18446744073709551615), (.signed .ichar, 128, -128),
+      (.signed .int, 37, 37), (.bool, 0, 0), (.bool, -1, 1)] do
+    let destination : Ctype := .mk [.std "annotated cast destination"] (.basic (.integer ty))
+    let ending ← observeConversion bindings destination
+      (specified (Elaboration.Construction.integer input))
+    let some (.defined (.loaded (.specified (.integer value)))) := ending
+      | throw (IO.userError s!"unexpected conversion ending: {(observation ending).json.compress}")
+    let .ok (.object (.integer primitiveValue)) := primitive (.conv ty) [.object (.integer input)]
+      | throw (IO.userError s!"LP64 primitive conversion failed for {repr ty}")
+    unless value == expected && value == primitiveValue do
+      throw (IO.userError s!"{repr ty}({input}): expected {expected}; runtime {value}; primitive {primitiveValue}")
+  let destination : Ctype := .mk [.std "preserve destination"] (.basic (.integer (.unsigned .ichar)))
+  let ending ← observeConversion bindings destination (unspecified intType)
+  let some (.defined (.loaded (.unspecified actual))) := ending
+    | throw (IO.userError s!"unexpected unspecified ending: {(observation ending).json.compress}")
+  unless decide (actual = destination) do
+    throw (IO.userError "conversion changed the unspecified destination CType")
+  let unmodeled : Ctype := .mk [] (.basic (.integer (.unsigned (.intN 128))))
+  let ending ← observeConversion bindings unmodeled (specified (Elaboration.Construction.integer 1))
+  let some (.unsupported _) := ending
+    | throw (IO.userError "expected the concrete runner to refuse 128-bit integer conversion")
+  IO.eprintln "PASS LP64 conversion, unspecified input and unsupported-width cases"
+
 public def main (args : List String) : IO Unit := do
   let sourcePath :: capturePath :: inputs := args
     | throw (IO.userError "usage: Probe.lean SOURCE CAPTURE INPUT...")
   let source ← IO.FS.readFile sourcePath
   let .ok ail := FrontendAil source | throw (IO.userError "frontend rejected source")
   let .ok explorer := ElabAil ail | throw (IO.userError "explorer Core elaboration rejected source")
-  let runtime ← capturedRuntime capturePath
-  let (.ok captured, _) := Elaboration.Functions.elaborate
-      Silmaril.Compiler.Native.TargetCoherence.linuxLP64 Target.emptyEnvironment runtime ail
-      ⟨⟨[]⟩, 100, 100000⟩
-    | throw (IO.userError "captured-runtime Core elaboration rejected source")
+  unless Probe.docText source ++ "\n" == Probe.modelText ail explorer do
+    throw (IO.userError "Explorer source probe emitted different Ail or Core")
+  let historical ← elaborate "known-bad historical" historicalRuntime ail
+  let captured ← elaborate "captured" (← capturedRuntime capturePath) ail
+  let swap ← replaceWithHistoricalConvInt explorer
+  unless Probe.document {explorer with stdlib := historical.stdlib, impl := historical.impl} ==
+      Probe.document historical do
+    throw (IO.userError "historical and production documents differ outside runtime bindings")
+  checkConversions explorer
   let [(symbol, _)] := ail.2.functionDefinitions | throw (IO.userError "expected one Ail function")
   let program := C2.prepare ail
   let some fn := program.funcs[symbol.number]? | throw (IO.userError "C2 prepare lost function")
@@ -132,6 +191,8 @@ public def main (args : List String) : IO Unit := do
     | throw (IO.userError "expected signed 32-bit field")
   let .int 1 false := Silmaril.Compile.C.typeOf cast
     | throw (IO.userError "expected unsigned 8-bit cast")
+  let .int 4 true := Silmaril.Compile.C.typeOf result
+    | throw (IO.userError "expected signed 32-bit outer cast")
   unless member.name == "value" do throw (IO.userError "wrong Ail member")
   let [(sourceTag, _)] := ail.2.tagDefinitions | throw (IO.userError "expected one Ail tag")
   let sourceType : Ctype := .mk [] (.struct sourceTag)
@@ -145,6 +206,11 @@ public def main (args : List String) : IO Unit := do
     let (ailLoaded, c2Value) ← observeAil program symbol fn fieldRead field input
     let (explorerLoaded, explorerValue) ← observeCore "explorer" explorer sourceTag input
     let (capturedLoaded, capturedValue) ← observeCore "captured" captured sourceTag input
-    unless ailLoaded == input && explorerLoaded == input && capturedLoaded == input do
+    let (historicalLoaded, historicalValue) ← observeCore "known-bad historical" historical sourceTag input
+    let (swapLoaded, swapValue) ← observeCore "historical conv_int only" swap sourceTag input
+    unless [ailLoaded, explorerLoaded, capturedLoaded, historicalLoaded, swapLoaded].all (· == input) do
       throw (IO.userError s!"signed-int field load disagrees at input {input}")
-    IO.println s!"{input}\t{ailLoaded}\t{c2Value}\t{explorerValue}\t{capturedValue}"
+    unless swapValue == historicalValue do
+      throw (IO.userError s!"restoring only historical conv_int did not reproduce input {input}")
+    IO.println s!"{input}\t{ailLoaded}\t{c2Value}\t{explorerValue}\t{capturedValue}\t{historicalValue}"
+  IO.eprintln "PASS production document with only historical conv_int substituted"

@@ -500,14 +500,16 @@ make compiler-explorer-check
 
 `node tools/compiler-explorer/compact_sizes.mjs` counts expanded wire lists, semantic
 constructor occurrences, and exact and formatted UTF-8 bytes. For `add3`, exact Ail/Core
-files are 6,101/21,231 bytes and compact tree + origins are 99 + 735 bytes. For `max2` they
-are 4,024/17,927 and 85 + 573 bytes. This removes repeated metadata and narrows scope;
-it does not measure shared heap objects or compress the full Ail or Core AST. `sum_to`
-is 8,664/36,729 Ail/Core bytes; the `callee`/`caller` unit is 4,867/18,619. Both elaborate
-but have no compact projection. For these baselines, run `compact_baseline.lean` on
+files are 6,101/24,494 bytes and compact tree + origins are 99 + 735 bytes. For `max2` they
+are 4,024/21,190 and 85 + 573 bytes. The original Compact C baselines measured
+8,664/36,729 Ail/Core bytes for `sum_to` and
+4,867/18,619 for the `callee`/`caller` unit with the historical conversion runtime. Both
+elaborate and the compact recognizer refuses them. To measure these units with the production
+runtime, run `compact_baseline.lean` on
 `examples/compiles-to/loop/loop.c` or a caller/callee source and pass the output directory to
 `compact_sizes.mjs`. `compact_fixture.lean bench <typed-ail.sexp> <calls>` compares
 warm evaluator calls with checked equal returns, not parser, elaborator or native build times.
+[Conversion runtime regression](../../tools/compiler-explorer/field-cast-runtime/README.md)
 
 ## More general problems, and negative results
 

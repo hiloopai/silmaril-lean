@@ -27,8 +27,8 @@
     "core": {
       "media": "text/x-lisp",
       "path": "examples/compiles-to/straight/core.sexp",
-      "sha256": "48a8ad0e2c76b8d7ed6ee906c783214ec9af86a8b5539936a5eb5bd16b3fc4c6",
-      "size": 21231
+      "sha256": "d9fe14b1366b162cd90c0789df5e223b84bbc91dbe9a0b5e22726b8544a313bd",
+      "size": 24494
     },
     "decoded": {
       "media": "text/plain",
