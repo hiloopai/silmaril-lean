@@ -67,13 +67,15 @@ private theorem shift_report (h : Agreement table policy) {stack : Stack T} {tar
     push table capacity (fuel+1) (.token token) (stack.map Frame.entry) =
       (Outcome.shifted (⟨target, .terminal (.token name), .leaf token⟩ :: stack)).report
         [.shift (.terminal (.token token.name))] := by
-  have valid := h.shiftValid _ _ _ (congrArg Prod.snd chosen)
+  have valid : (table.machine (Tree.leaf (T := T))).validTarget target = true :=
+    h.shiftValid _ _ _ (congrArg Prod.snd chosen)
+  have minor : (table.machine Tree.leaf).shiftValue token = Tree.leaf token := rfl
   have space : stack.length + 1 ≠ capacity := by omega
   unfold push
   conv => lhs; unfold runFeed
   dsimp only
   rw [table_decide h, top_entry h]
-  simp [Policy.decision, chosen, Look.input, valid, PushTable.machine, space,
+  simp [Policy.decision, chosen, Look.input, valid, minor, space,
     Outcome.report, Frame.entry, Tree.major]
 
 private theorem reduce_report (h : Agreement table policy) {id : RuleId} {prod : Production}
@@ -89,7 +91,12 @@ private theorem reduce_report (h : Agreement table policy) {id : RuleId} {prod :
       { tail with events := .reduce id :: .effect (look, tree) :: tail.events } := by
   have jump := h.goto _ _ _ _ rule goto
   have enough : ¬ popped.length > popped.length + rest.length := by omega
-  have lhs := h.production _ _ rule
+  have target_eq : (table.machine (Tree.leaf (T := T))).goto id (policy.top rest) = target := jump.1
+  have valid : (table.machine (Tree.leaf (T := T))).validTarget target = true := jump.2
+  have lhs : (table.machine (Tree.leaf (T := T))).lhs id = .nonterminal prod.lhs := by
+    change Key.nonterminal ((table.productions[id]?.map Production.lhs).getD "") = _
+    rw [h.production _ _ rule]
+    rfl
   unfold push
   dsimp only
   conv => lhs; unfold runFeed
@@ -102,7 +109,7 @@ private theorem reduce_report (h : Agreement table policy) {id : RuleId} {prod :
   have take : ((popped ++ rest).map Frame.entry).take popped.length = popped.map Frame.entry := by
     rw [List.map_append, List.take_left' (List.length_map _)]
   rw [drop, take, top_entry h]
-  simp [space, PushTable.machine, jump.1, jump.2, reduce_hook h rule, lhs,
+  simp [space, target_eq, valid, reduce_hook h rule, lhs,
     Frame.entry, Tree.major]
 
 private theorem start_report (h : Agreement table policy) {root : Frame PushControl T}
@@ -165,12 +172,13 @@ theorem push_derives (h : Agreement table policy) (localCert : Local policy)
         obtain ⟨name, hit, _⟩ := localCert.shift _ _ _ chosen
         have choice : policy.select (policy.top stack) (Look.token item).key =
             (some (.token name), .shift target) := Prod.ext hit chosen
-        have valid := h.shiftValid _ _ _ chosen
+        have valid : (table.machine (Tree.leaf (T := T))).validTarget target = true :=
+          h.shiftValid _ _ _ chosen
         have room : stack.length + 1 < capacity := by
           by_cases fit : stack.length + 1 < capacity
           · exact fit
           · have full : stack.length + 1 = capacity := by omega
-            simp [Policy.decision, chosen, Look.input, PushTable.machine, valid, full,
+            simp [Policy.decision, chosen, Look.input, valid, full,
               Look.success, Silmaril.Formats.Lemon.Runtime.Hooks.onOverflow] at step
         exact ⟨_, _, 1, by omega, .terminal rfl choice room, shift_report h choice room⟩
     | reduce id =>
