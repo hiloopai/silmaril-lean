@@ -40,17 +40,14 @@ theorem readGroup_wire {limits : Leaf.Limits} {selection : Selection}
   obtain ⟨group, pages, checked, exactPages, mapped, ticks, count⟩ :=
     Leaf.ScalarDispatch.readGroupWith_wire read
   have selected := (Leaf.ScalarDispatch.checkGroupWith_exact checked).1
-  change Leaf.selectChunkWith .lz4RawPlain limits selection.val index = .ok group.chunk at selected
-  obtain ⟨_, _, _, _, _, codec, encodings, _, _, _⟩ := Leaf.selectChunkWith_sound selected
-  have lz4 : group.chunk.column.metadata.codec = 7 := by
-    simpa [Leaf.ChunkEncoding.admitsCodec] using codec
+  change Leaf.selectLz4RawChunk limits selection.val selection.property index = .ok group.chunk at selected
+  obtain ⟨_, _, _, _, _, lz4, encodings, _, _, _⟩ := Leaf.selectLz4RawChunk_sound selected
   have ⟨indexAbsent, permitted, _, dictAbsent⟩ :
       group.chunk.column.metadata.indexPageOffset = none ∧
       (∀ tag ∈ group.chunk.column.metadata.encodings, tag = 0 ∨ tag = 3) ∧
       (group.chunk.group.numRows = 0 ∨ 0 ∈ group.chunk.column.metadata.encodings) ∧
       group.chunk.column.metadata.dictionaryPageOffset = none := by
-    simpa [Leaf.ChunkEncoding.lz4RawPlain_admitsMetadata, Leaf.ChunkEncoding.plain_admitsMetadata,
-      List.all_eq_true, and_assoc] using encodings
+    simpa [Leaf.ChunkEncoding.plain_admitsMetadata, List.all_eq_true, and_assoc] using encodings
   refine ⟨group, pages, checked, lz4, dictAbsent, indexAbsent, exactPages.imp ?_, mapped, ticks, count⟩
   intro frame raw wire
   obtain ⟨_, encoding, _, advertised, body⟩ := wire

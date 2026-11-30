@@ -7,6 +7,10 @@ open Silmaril Silmaril.Formats Silmaril.Relational
 open Silmaril.Formats.Parquet.Timestamp
 open Silmaril.Numeric.Timestamp (TickUnit)
 
+example (encoding : Leaf.ChunkEncoding) (limits : Leaf.Limits) :
+    encoding.admitsCodec limits 7 = false := by
+  cases encoding <;> simp [Leaf.ChunkEncoding.admitsCodec, Leaf.Limits.admitsCodec]
+
 private def input (directory : System.FilePath) (name : String) : IO Bytes :=
   (IO.FS.readBinFile (directory / (name ++ ".parquet"))).map fun bytes => ⟨bytes⟩
 
@@ -69,21 +73,75 @@ private def checkLate (directory : System.FilePath) (version : String)
   check directory (version ++ "_negative")
     (.readError (.groupFailure group (.framing (.header (.negativeField 2)))))
 
+private def decodeChunkPages (bound : Leaf.Bound) (chunk : Leaf.Chunk) :
+    Except Leaf.Error (List (Option Int64)) := do
+  let limits : Leaf.Limits := {}
+  let frames ← (Parquet.Page.readChunk limits.framing bound.snapshot.bytes chunk.span).mapError .framing
+  let metadata := chunk.column.metadata
+  let pages ← frames.zipIdx.mapM fun (frame, ordinal) =>
+    Leaf.ScalarDispatch.decodePage {} limits.page bound metadata.codec metadata.encodings frame ordinal
+  return pages.flatten
+
+private def checkSelectedPages (selection : Leaf.Lz4Raw.Selection) : IO Unit := do
+  let bound := selection.val
+  let profile : Leaf.ScalarDispatch.Profile bound := .lz4RawPlain selection.property
+  for index in List.range bound.snapshot.groupCount do
+    let chunk ← require (Leaf.selectLz4RawChunk {} bound selection.property index)
+    let selected ← require (profile.selectChunk {} index)
+    let checked ← require (Leaf.ScalarDispatch.checkGroupWith {} bound profile index)
+    let raw ← require (decodeChunkPages bound chunk)
+    let slots ← require (Leaf.Lz4Raw.readGroup {} selection index)
+    unless chunk.column.metadata.codec == 7 &&
+        decide (selected.span = chunk.span ∧ checked.chunk.span = chunk.span) &&
+        raw.map (Option.map Int64.toInt) ==
+          slots.map (Option.map Silmaril.Numeric.Timestamp.Ticks.ticks) do
+      throw (IO.userError s!"modern group {index}: selection and supplied-frame route disagreed")
+
 private def checkConvertedOnly (directory : System.FilePath) : IO Unit := do
   let wire ← input directory "converted_only"
   reject "converted-only opener" (.annotation (.missingField 10)) (Leaf.Lz4Raw.openLeaf {} wire 2)
+  match Leaf.Lz4Raw.readAll {} {} wire 2 with
+  | .error (.openFailure (.annotation (.missingField 10))) => pure ()
+  | _ => throw (IO.userError "converted-only readAll: expected missing LogicalType")
   let bound ← require (Leaf.openLeafWith .allowConvertedOnly {} wire 2)
+  let modern ← require (Leaf.Lz4Raw.openLeaf {} (← input directory "v1_us_UTC") 2)
   unless bound.snapshot.groupCount == 4 do
     throw (IO.userError "converted-only carrier should retain all four groups")
   if optional : bound.binding.leaf.repetition = some .optional then
-    -- The old caller had this bound and its optionality proof.
     have : True := by
+      -- This was the reviewer's two-step caller, with framing inside decodeChunkPages.
+      fail_if_success have _ : Except Leaf.Error (List (Option Int64)) := do
+        let chunk ← Leaf.selectChunkWith .lz4RawPlain {} bound 0
+        decodeChunkPages bound chunk
+      fail_if_success have _ := Leaf.selectLz4RawChunk {} bound optional 0
+      fail_if_success have _ := Leaf.Internal.selectChunkFor {} bound (.lz4RawPlain optional) 0
+      fail_if_success have _ := (@Leaf.ScalarDispatch.Profile.lz4RawPlain bound optional).selectChunk {} 0
+      fail_if_success have _ := Leaf.ScalarDispatch.checkGroupWith {} bound (.lz4RawPlain optional) 0
+      fail_if_success have _ : Leaf.Lz4Raw.Selection := ⟨bound, optional⟩
       fail_if_success have _ := Leaf.Lz4Raw.readGroup {} ⟨bound, optional⟩ 0
       fail_if_success have _ := Leaf.Lz4Raw.readBound {} ⟨bound, optional⟩
       fail_if_success have _ := Leaf.ScalarDispatch.readGroupWith {} {} bound (.lz4RawPlain optional) 0
+      fail_if_success have _ := Leaf.selectLz4RawChunk {} bound modern.property 0
       trivial
     pure ()
   else throw (IO.userError "converted-only carrier should have an optional selected leaf")
+  for index in List.range bound.snapshot.groupCount do
+    let suppliedPages (encoding : Leaf.ChunkEncoding) := do
+      let chunk ← Leaf.selectChunkWith encoding {} bound index
+      decodeChunkPages bound chunk
+    reject s!"converted-only group {index} via PLAIN selection" (.chunkCodec 7) (suppliedPages .plain)
+    reject s!"converted-only group {index} via scalar selection" (.chunkCodec 7) (suppliedPages .scalarDispatch)
+    reject s!"converted-only scalar group {index}" (.chunkCodec 7)
+      (Leaf.ScalarDispatch.checkGroupWith {} bound .scalarDispatch index)
+    -- A caller can still supply the original physical frame extents directly.
+    let some group := bound.snapshot.groupAt index | throw (IO.userError "missing carrier group")
+    let some column := group.columns[bound.ordinal - 1]? | throw (IO.userError "missing carrier column")
+    let some span := Parquet.Page.columnSpan bound.snapshot.footer.start column.metadata |
+      throw (IO.userError "missing carrier column extent")
+    let raw ← require (decodeChunkPages bound ⟨group, column, span⟩)
+    let expected ← require (Leaf.Lz4Raw.readGroup {} modern index)
+    unless raw.map (Option.map Int64.toInt) == expected.map (Option.map Silmaril.Numeric.Timestamp.Ticks.ticks) do
+      throw (IO.userError s!"converted-only group {index}: supplied physical slots differed")
 
 public def main (args : List String) : IO Unit := do
   let folder :: evidence := args | throw (IO.userError "expected a fixture folder and page addresses")
@@ -93,7 +151,9 @@ public def main (args : List String) : IO Unit := do
   let directory : System.FilePath := folder
   for version in ["v1", "v2"] do
     for mode in ["ms_local", "us_UTC", "ns_local", "ns_UTC"] do
-      check directory (version ++ "_" ++ mode)
+      let name := version ++ "_" ++ mode
+      check directory name
+      checkSelectedPages (← require (Leaf.Lz4Raw.openLeaf {} (← input directory name) 2))
   check directory "schema_only"
   checkLate directory "v1" v1Crc v1Declared v1Computed v1Extent v1Tail
   checkLate directory "v2" v2Crc v2Declared v2Computed v2Extent v2Tail
@@ -106,4 +166,4 @@ public def main (args : List String) : IO Unit := do
   let otherTag ← require (Leaf.Lz4Raw.openLeaf {} (← input directory "other_encoding") 2)
   reject "other encoding" .chunkEncoding (Leaf.Lz4Raw.readGroup {} otherTag 0)
   checkConvertedOnly directory
-  IO.println "8 native V1/V2 files, schema-only, 8 exact late refusals, and strict admission passed"
+  IO.println "8 native V1/V2 files, schema-only, 8 exact late refusals, and all 4 converted-only selector controls passed"

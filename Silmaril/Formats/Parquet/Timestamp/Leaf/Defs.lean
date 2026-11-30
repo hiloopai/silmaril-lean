@@ -39,14 +39,12 @@ inductive ChunkEncoding where
   | deltaBinaryPacked
   | byteStreamSplit
   | scalarDispatch
-  | lz4RawPlain
 
 @[expose] def ChunkEncoding.admitsCodec (encoding : ChunkEncoding) (limits : Limits) (code : Int) : Bool :=
   match encoding with
   | .plain => limits.admitsCodec code
   | .deltaBinaryPacked | .byteStreamSplit => code == 0 || code == 1
   | .scalarDispatch => code == 0 || code == 1 || code == 2 || code == 6
-  | .lz4RawPlain => code == 7
   | .dictionary => code == 0
   | .snappyDictionary | .snappyLegacyDictionaryV1 | .snappyLegacyFallbackV1 => code == 1
   | .gzipPlainV2 | .gzipDictionaryV1 | .gzipDictionaryV2 => code == 2
@@ -60,7 +58,7 @@ def ChunkEncoding.admitsMetadata (encoding : ChunkEncoding) (metadata : Footer.C
     (rows : Int) : Bool :=
   !metadata.indexPageOffset.isSome &&
     match encoding with
-    | .plain | .gzipPlainV2 | .zstdPlainV2 | .lz4RawPlain => metadata.encodings.all (fun id => id == 0 || id == 3) &&
+    | .plain | .gzipPlainV2 | .zstdPlainV2 => metadata.encodings.all (fun id => id == 0 || id == 3) &&
         (rows == 0 || metadata.encodings.contains 0) && metadata.dictionaryPageOffset.isNone
     | .deltaBinaryPacked => metadata.encodings.all (fun id => id == 3 || id == 5) &&
         metadata.encodings.contains 5 && metadata.dictionaryPageOffset.isNone
@@ -86,11 +84,6 @@ theorem ChunkEncoding.plain_admitsMetadata (metadata : Footer.ColumnMetadata) (r
         (metadata.encodings.all (fun id => id == 0 || id == 3) &&
           (rows == 0 || metadata.encodings.contains 0) && metadata.dictionaryPageOffset.isNone)) := by
   rw [ChunkEncoding.admitsMetadata]
-
-theorem ChunkEncoding.lz4RawPlain_admitsMetadata (metadata : Footer.ColumnMetadata) (rows : Int) :
-    ChunkEncoding.lz4RawPlain.admitsMetadata metadata rows =
-      ChunkEncoding.plain.admitsMetadata metadata rows := by
-  simp only [ChunkEncoding.admitsMetadata]
 
 theorem ChunkEncoding.gzipDictionaryV1_admitsMetadata (metadata : Footer.ColumnMetadata) (rows : Int) :
     ChunkEncoding.gzipDictionaryV1.admitsMetadata metadata rows =
@@ -344,8 +337,26 @@ theorem bind_observation (limits : Footer.Limits) (snapshot : Snapshot.Checked) 
     ∃ (limits : Snapshot.Limits) (source : Bytes) (ordinal : Nat),
       openLeaf limits source ordinal = .ok bound
 
-/-- Associate the group's actual ordinal, path and checked span with the annotated leaf. -/
-@[expose] def selectChunkWith (encoding : ChunkEncoding) (limits : Limits) (bound : Bound)
+namespace Internal
+
+/-- The shared chunk checks accept codec 7 only with evidence about the same bound leaf. -/
+inductive ChunkPolicy (bound : Bound) where
+  | standard (encoding : ChunkEncoding)
+  | lz4RawPlain (admitted : bound.ModernOptional)
+
+@[expose] def ChunkPolicy.admitsCodec {bound : Bound} (policy : ChunkPolicy bound)
+    (limits : Limits) (code : Int) : Bool :=
+  match policy with
+  | .standard encoding => encoding.admitsCodec limits code
+  | .lz4RawPlain _ => code == 7
+
+@[expose] def ChunkPolicy.admitsMetadata {bound : Bound} (policy : ChunkPolicy bound)
+    (metadata : Footer.ColumnMetadata) (rows : Int) : Bool :=
+  match policy with
+  | .standard encoding => encoding.admitsMetadata metadata rows
+  | .lz4RawPlain _ => ChunkEncoding.plain.admitsMetadata metadata rows
+
+@[expose] def selectChunkFor (limits : Limits) (bound : Bound) (policy : ChunkPolicy bound)
     (index : Nat) : Except Error Chunk := do
   let some group := bound.snapshot.groupAt index | Except.error (.groupIndex index)
   let columnIndex := bound.ordinal - 1
@@ -356,11 +367,23 @@ theorem bind_observation (limits : Footer.Limits) (snapshot : Snapshot.Checked) 
   if metadata.physicalType ≠ .int64 then Except.error .chunkType
   if group.numRows.toNat > limits.maxRows then Except.error .rowLimit
   if metadata.numValues ≠ group.numRows then Except.error (.chunkCount group.numRows metadata.numValues)
-  if !encoding.admitsCodec limits metadata.codec then Except.error (.chunkCodec metadata.codec)
-  if !encoding.admitsMetadata metadata group.numRows then Except.error .chunkEncoding
+  if !policy.admitsCodec limits metadata.codec then Except.error (.chunkCodec metadata.codec)
+  if !policy.admitsMetadata metadata group.numRows then Except.error .chunkEncoding
   let some span := Parquet.Page.columnSpan bound.snapshot.footer.start metadata | Except.error .chunkBounds
   if !Internal.disjoint bound.snapshot index columnIndex span then Except.error .chunkOverlap
   return ⟨group, column, span⟩
+
+end Internal
+
+/-- Associate the group's actual ordinal, path and checked span with the annotated leaf. -/
+@[expose] def selectChunkWith (encoding : ChunkEncoding) (limits : Limits) (bound : Bound)
+    (index : Nat) : Except Error Chunk :=
+  Internal.selectChunkFor limits bound (.standard encoding) index
+
+/-- Admit a codec-7 PLAIN chunk for a checked modern nullable timestamp leaf. -/
+@[expose] def selectLz4RawChunk (limits : Limits) (bound : Bound) (admitted : bound.ModernOptional)
+    (index : Nat) : Except Error Chunk :=
+  Internal.selectChunkFor limits bound (.lz4RawPlain admitted) index
 
 /-- Admit PLAIN with optional RLE levels and the selected codec policy. -/
 @[expose] def selectChunk (limits : Limits) (bound : Bound) (index : Nat) : Except Error Chunk :=

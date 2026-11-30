@@ -23,7 +23,7 @@ open Silmaril.Numeric.Timestamp (Ticks)
 theorem checkGroupWith_exact {limits : Leaf.Limits} {bound : Bound}
     {profile : Profile bound} {index : Nat} {group : CheckedGroup}
     (checked : checkGroupWith limits bound profile index = .ok group) :
-    Leaf.selectChunkWith profile.chunkEncoding limits bound index = .ok group.chunk ∧
+    profile.selectChunk limits index = .ok group.chunk ∧
       Parquet.Page.readChunk limits.framing bound.snapshot.bytes group.chunk.span = .ok group.frames ∧
       Parquet.Page.Chain group.chunk.span group.chunk.span.start group.chunk.span.stop group.frames ∧
       (group.frames.map Leaf.Internal.pageSlots).sum = group.chunk.group.numRows.toNat :=

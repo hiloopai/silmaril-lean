@@ -51,13 +51,15 @@ inductive Profile (bound : Bound) where
   | scalarDispatch
   | lz4RawPlain (admitted : bound.ModernOptional)
 
-def Profile.chunkEncoding {bound : Bound} : Profile bound → Leaf.ChunkEncoding
-  | .scalarDispatch => .scalarDispatch
-  | .lz4RawPlain _ => .lz4RawPlain
+def Profile.selectChunk {bound : Bound} (profile : Profile bound) (limits : Leaf.Limits)
+    (index : Nat) : Except Leaf.Error Leaf.Chunk :=
+  match profile with
+  | .scalarDispatch => Leaf.selectChunkWith .scalarDispatch limits bound index
+  | .lz4RawPlain admitted => Leaf.selectLz4RawChunk limits bound admitted index
 
 def checkGroupWith (limits : Leaf.Limits) (bound : Bound) (profile : Profile bound)
     (index : Nat) : Except Leaf.Error CheckedGroup := do
-  let chunk ← Leaf.selectChunkWith profile.chunkEncoding limits bound index
+  let chunk ← profile.selectChunk limits index
   let frames ← (Parquet.Page.readChunk limits.framing bound.snapshot.bytes chunk.span).mapError .framing
   let expected := chunk.group.numRows.toNat
   let actual := (frames.map Internal.pageSlots).sum
@@ -79,7 +81,8 @@ def route (declared : List Int) (frame : Parquet.Page.Frame) (ordinal : Nat) :
     | some encoding =>
       if declared.contains tag then .ok encoding else .error (atPage (.undeclaredEncoding tag))
 
-/-- PLAIN uses the same exact preparation for V1 and V2 as the standalone readers. -/
+/-- Decode the physical PLAIN words of a supplied frame with the bound leaf's level layout.
+The caller supplies the codec and frame. Chunk and annotation admission are separate. -/
 def decodePlain (limits : ScalarPage.Limits) (bound : Bound) (codec : Int)
     (frame : Parquet.Page.Frame) (ordinal : Nat) : Except Leaf.Error (List (Option Int64)) := do
   let _ ← (Parquet.Page.Checksum.verify limits.compressedBytes bound.snapshot.bytes frame).mapError
@@ -115,6 +118,7 @@ def decodeZstd (scalars : Limits) (limits : ScalarPage.Limits) (bound : Bound)
   let values ← decodeZstdValues scalars encoding prepared frame ordinal
   (FlatPage.reconstruct prepared.mask values).mapError (atPage ∘ .zstd ∘ .scalar ∘ .levels)
 
+/-- Decode a supplied frame using the caller's codec and value encoding. -/
 def decodeSelected (scalars : Limits) (limits : ScalarPage.Limits) (bound : Bound) (codec : Int)
     (encoding : Encoding) (frame : Parquet.Page.Frame) (ordinal : Nat) : Except Leaf.Error (List (Option Int64)) :=
   if codec = 6 then decodeZstd scalars limits bound encoding frame ordinal
@@ -125,6 +129,8 @@ def decodeSelected (scalars : Limits) (limits : ScalarPage.Limits) (bound : Boun
     | .delta => Delta.decodePage scalars.delta page bound codec frame ordinal
     | .split => ByteStreamSplit.decodePage scalars.split page bound codec frame ordinal
 
+/-- Route and decode physical slots from a supplied frame and declarations. Checked chunk
+admission belongs to `Profile.selectChunk`, which supplies the original footer declarations. -/
 def decodePage (scalars : Limits) (limits : ScalarPage.Limits) (bound : Bound) (codec : Int)
     (declared : List Int) (frame : Parquet.Page.Frame) (ordinal : Nat) : Except Leaf.Error (List (Option Int64)) := do
   let encoding ← route declared frame ordinal

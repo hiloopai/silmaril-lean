@@ -88,7 +88,7 @@ private theorem scalarDispatch_widen {metadata : Footer.ColumnMetadata} {rows ta
 theorem checkGroupWith_exact {limits : Leaf.Limits} {bound : Bound}
     {profile : Profile bound} {index : Nat} {group : CheckedGroup}
     (checked : checkGroupWith limits bound profile index = .ok group) :
-    Leaf.selectChunkWith profile.chunkEncoding limits bound index = .ok group.chunk ∧
+    profile.selectChunk limits index = .ok group.chunk ∧
       Parquet.Page.readChunk limits.framing bound.snapshot.bytes group.chunk.span = .ok group.frames ∧
       Parquet.Page.Chain group.chunk.span group.chunk.span.start group.chunk.span.stop group.frames ∧
       (group.frames.map Leaf.Internal.pageSlots).sum = group.chunk.group.numRows.toNat := by
@@ -328,9 +328,10 @@ private theorem checkGroup_of_selection {limits : Leaf.Limits} {bound : Bound} {
   have selected : Leaf.selectChunkWith .scalarDispatch limits bound index = .ok chunk := by
     cases chunk
     simp only at path physical values
-    simp [Leaf.selectChunkWith, group, column, path, physical, values, allowed, admitted, span,
+    simp [Leaf.selectChunkWith, Leaf.Internal.selectChunkFor, Leaf.Internal.ChunkPolicy.admitsCodec,
+      Leaf.Internal.ChunkPolicy.admitsMetadata, group, column, path, physical, values, allowed, admitted, span,
       disjoint, Nat.not_lt.mpr rowCap, pure, Except.pure]
-  simp [checkGroup, checkGroupWith, Profile.chunkEncoding, selected, framed, counts,
+  simp [checkGroup, checkGroupWith, Profile.selectChunk, selected, framed, counts,
     Except.mapError, Bind.bind, Except.bind, pure, Except.pure]
 
 private theorem widenGroup {limits : Leaf.Limits} {bound : Bound} {index : Nat}
