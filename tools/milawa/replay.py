@@ -71,6 +71,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--kernel", type=Path, help="use a local copy of the pinned milawa2.lsp")
     inputs = parser.add_mutually_exclusive_group()
+    inputs.add_argument("--initial-theory", action="store_true",
+                        help="compare the modeled initial theory with the pinned source; check no events")
     inputs.add_argument("--events", type=Path, help="use a local copy of the pinned 100.events")
     inputs.add_argument("--prefix", type=Path, help="use the exact first 2622 bytes of the pinned 100.events")
     inputs.add_argument("--reconstructed", type=Path,
@@ -85,13 +87,13 @@ def main():
             parser.error("--reconstructed needs --through in the range 1..4611")
     elif args.through is not None or args.manifest is not None:
         parser.error("--through and --manifest require --reconstructed")
-    if args.admission and args.prefix is not None:
-        parser.error("--admission requires the full mirror")
+    if args.admission and (args.prefix is not None or args.initial_theory):
+        parser.error("--admission requires the full mirror or reconstruction")
 
     pins = json.loads((HERE / "sources.json").read_text(encoding="utf-8"))
     try:
         kernel = verified_bytes(pins["kernel"], args.kernel)
-        if args.reconstructed is None:
+        if not args.initial_theory and args.reconstructed is None:
             events = (verified_bytes(pins["prefix"], args.prefix) if args.prefix is not None
                       else verified_bytes(pins["events"], args.events))
     except (OSError, ValueError) as error:
@@ -100,6 +102,12 @@ def main():
     with tempfile.TemporaryDirectory(prefix="milawa-replay-") as directory:
         source = Path(directory) / "milawa2.lsp"
         source.write_bytes(kernel)
+        if args.initial_theory:
+            return subprocess.run(
+                ["lake", "--no-cache", "env", "lean", "-DautoImplicit=false",
+                 "-DwarningAsError=true", "--run", str(HERE / "InitialTheory.lean"), str(source)],
+                cwd=ROOT, check=False,
+            ).returncode
         if args.reconstructed is not None:
             try:
                 return run_reconstruction(source, args, pins, Path(directory))
