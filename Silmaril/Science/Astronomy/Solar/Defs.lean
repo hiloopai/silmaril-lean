@@ -38,7 +38,7 @@ def orbitalRadiusAU (e trueAnomalyRadians : ℝ) : ℝ :=
   1.000001018 * (1 - e ^ 2) / (1 + e * Real.cos trueAnomalyRadians)
 
 /-- NOAA GML `calcGeomMeanLongSun`, `calcGeomMeanAnomalySun`, `calcSunEqOfCenter`
-and `calcSunRadVec3`, using a TT argument and omitting longitude wrapping. -/
+and `calcSunRadVector`, using a TT argument and omitting longitude wrapping. -/
 def lowOrderOrbit (tt : Epoch .tt) : Orbit :=
   let t := ttCenturies tt
   let meanLongitude := 280.46646 + t * (36000.76983 + 0.0003032 * t)
