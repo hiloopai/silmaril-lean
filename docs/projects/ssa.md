@@ -396,6 +396,10 @@ tensor isomorphisms. The paper's Freyd interface instead takes the
 computation unit and tensor as Cartesian structure in the pure wide
 subcategory. [The Denotational Semantics of SSA, Definition 5.3](https://arxiv.org/abs/2411.09347)
 
+The [ordered parallel composition guide](letpariter-ordered-freyd.md) describes the extra
+Freyd model laws for independent branches sharing a LetIter context.
+It records the Lean interchange lemmas and the concrete Brookes boundary.
+
 λSSA categorical semantics (`Silmaril.Isotope.LambdaSSA.Semantics.Categorical`).
 `denote_spec` and `denoteRegion_spec` witness the expression and region graphs
 at every exactly typed input. Expression models are distributive Freyd
@@ -2393,22 +2397,37 @@ The continuation cannot jump back to its own label.
   exits, and with each exit packed it has the tree of the typed packed
   program. Composed with the source: under the hypotheses of the
   previous item, the φ run of the original graph with its exit numbered
-  in the ordered exits is the arrow of the checked table of the
-  elaborated graph, with no exit adapter. Both direct diamonds are
-  instantiated on the same declarations. The arrow is in the weak-tree
-  model only, and an arrow of another model is not a weak tree. The
-  ranked institution fixes sorts and signatures in the lowest universe
-  and categories with objects one universe up; the weak-tree category
-  is at least one universe above that in sorts, objects and morphisms,
-  because a tree over an event family is one universe above its
-  replies. So the weak-tree model is not a model of that institution,
-  and the arrow here is the region denotation that the institution's
-  denotation of the entry of a checked table unfolds to. Stating it
-  through the institution needs those universe ascriptions generalized
-  across the institution's syntax and rooms; that is not attempted.
+  in the ordered exits agrees with `denoteRanked` of the checked table
+  of the elaborated graph at its original entry zero. Both direct diamonds
+  use the same coherent weak-tree Kleisli interpretation. The public
+  `CoherentRegionInterpretation` and `RankedEntry` accept independent sort
+  and instruction universes. `denoteRanked` also accepts independent object
+  and morphism universes. `CoherentRegionModel` indexes that interpretation
+  by a primitive signature.
+
+  `rankedInst` and `rankedInstitution` use `TypeSignature.WithUniverses`
+  and `InstrSig.WithUniverses`, with independent sort, instruction, and
+  effect levels. The existing `TypeSignature` and `InstrSig` names denote
+  their small and same-level specializations, respectively. A signature
+  map preserving the type formers translates both checked entries and
+  pulls back every coherent target model. Region witness transport gives
+  the same native arrows under transport of the endpoints. The corridor
+  preserves and reflects equality of those arrows, and the sentence and
+  model actions preserve identities and composition. The weak-tree
+  regression uses actual visible events and a signature map changing
+  atomic sorts, instruction names, and effects. Its two checked entries
+  retain distinct positions in the same ordered exit list.
+
+  The comparison with the exact finite-exit and grammar institutions
+  remains at the small specialization. In particular, `FiniteExitEquation`,
+  `finiteExitRoom`, `finiteExitInst`, `rankedFiniteExitCorridor`, and
+  `rankedFiniteExitNatural` still specialize the signatures and rooms.
+  The semantic quotient wrapper `rankedSemanticInstitution` also uses
+  the small levels.
   [Weak-tree arrow of a table](../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Categorical/WeakTree/Thms.lean) ·
   [From the φ source to the arrow](../../Silmaril/SSA/Isotope/Bridge/NamedFlat/Phi/SourceCategorical/Thms.lean) ·
-  [Both diamonds](../../Silmaril/Proofs/SSA/Isotope/Bridge/NamedFlat/Phi/SourceSemanticsRegression.lean)
+  [Both diamonds](../../Silmaril/Proofs/SSA/Isotope/Bridge/NamedFlat/Phi/SourceSemanticsRegression.lean) ·
+  [Ranked weak-tree institution regression](../../Silmaril/Proofs/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Institution/WeakTreeRegression.lean)
 - At fixed source syntax, value context, and exits, lifting all target
   denotation witnesses up to equality of transported arrows is equivalent
   to reflection of region typing. Once the source judgement is typable,

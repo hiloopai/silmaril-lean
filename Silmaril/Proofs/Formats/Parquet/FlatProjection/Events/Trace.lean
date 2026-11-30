@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Formats.Parquet.FlatProjection.Events.Defs
+import Silmaril.Formats.Arrow.Events.Projection.Thms
 import Silmaril.Proofs.Formats.Parquet.FlatProjection.Events.Read
 import Silmaril.Semantics.Relational.Scan.Thms
 import Mathlib.Data.List.Forall2
@@ -55,6 +56,20 @@ theorem trace_project_prefix {checked : Checked} {limits : Limits} (p : Scan.Pro
   change (checked.project p).traceGroups limits checked.indices = _
   rw [split, traceGroups_append projected]
 
+theorem trace_scan_prefix {checked : Checked} {limits : Limits} (p : Scan.Projection checked.schema)
+    {before rest : List Nat} {batches : List (Scan.Columns checked.schema Cell)}
+    (split : checked.indices = before ++ rest)
+    (earlier : before.mapM (checked.readGroup limits) = .ok batches) :
+    List.IsPrefix (batches.map (checked.projectBatch p))
+        ((checked.trace limits).scan p (fun _ => some true)).batches ∧
+      List.IsPrefix (batches.map (checked.projectBatch p)) ((checked.project p).trace limits).batches := by
+  have completed : List.IsPrefix batches (checked.trace limits).batches := by
+    rw [Checked.trace, split, traceGroups_append earlier]
+    exact ⟨_, rfl⟩
+  refine ⟨(checked.trace limits).scan_true_prefix p completed, ?_⟩
+  rw [trace_project_prefix p split earlier]
+  exact ⟨_, rfl⟩
+
 private theorem traceGroups_eos {checked : Checked} {limits : Limits} (groups : List Nat)
     (eos : (checked.traceGroups limits groups).termination = .eos) :
     groups.mapM (checked.readGroup limits) = .ok (checked.traceGroups limits groups).batches := by
@@ -73,16 +88,8 @@ theorem trace_scan (checked : Checked) (limits : Limits) (p : Scan.Projection ch
     (checked.trace limits).scan p (fun _ => some true) = (checked.project p).trace limits := by
   have projected := trace_project_prefix (limits := limits) p (rest := [])
     (List.append_nil _).symm (traceGroups_eos checked.indices eos)
-  rw [projected]
-  simp only [Checked.traceGroups, List.append_nil, Arrow.Events.Trace.scan, eos]
-  apply congrArg (fun batches => (⟨batches, .eos⟩ : Arrow.Events.Trace p.schema Cell Error))
-  apply List.map_congr_left
-  intro batch _
-  have rows : (p.projectColumns batch).toRows = p.project batch.toRows := p.rowsEquiv_projectColumns batch
-  calc
-    _ = AlignedColumns.ofRows (p.projectColumns batch).toRows := by
-      rw [rows]
-      simp [Scan.Projection.scan, Scan.select]
-    _ = _ := AlignedColumns.ofRows_toRows _
+  rw [Arrow.Events.Trace.scan_true, projected]
+  simp only [Checked.traceGroups, List.append_nil, eos]
+  rfl
 
 end Silmaril.Proofs.Formats.Parquet.FlatProjection.Events

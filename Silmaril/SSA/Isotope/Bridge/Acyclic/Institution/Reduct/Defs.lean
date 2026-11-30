@@ -11,8 +11,12 @@ namespace Silmaril.Isotope.Institution.Acyclic
 open CategoryTheory CategoryTheory.Limits
 open LetIter.Semantics.Categorical (TypeModel InstructionModel)
 
-variable {τ ε : Type} [TypeFormers τ] {P Q : InstrSig τ ε}
-  {V C : Type 1} [Category.{0} V] [Category.{0} C]
+section
+
+universe u v w x y h k
+
+variable {τ : Type u} {ε : Type w} [TypeFormers τ] {P Q : InstrSig.WithUniverses.{u, v, w} τ ε}
+  {V : Type x} {C : Type y} [Category.{h} V] [Category.{k} C]
   [CartesianMonoidalCategory V] [HasFiniteCoproducts V] {J : V ⥤ C}
   {M : TypeModel τ V}
 
@@ -28,5 +32,7 @@ value model is shared, and the instruction's source and target are transported. 
 def restrictInstructions (g : P ⟶ Q) (I : InstructionModel J M Q.Instr) :
     InstructionModel J M P.Instr where
   denote f := transportArrow (J := J) (M := M) (g.source f) (g.target f) (I.denote (g.instr f))
+
+end
 
 end Silmaril.Isotope.Institution.Acyclic

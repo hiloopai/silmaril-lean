@@ -88,6 +88,9 @@ end SchemaReader
 
 namespace Binary
 
+/-- Schema.fbs tag for Binary with signed 32-bit offsets. -/
+def typeTag : Nat := 4
+
 /-- A flat plain Binary field (Schema.fbs union tag 4). -/
 structure Field where
   name : String
@@ -580,10 +583,10 @@ public def Kind.tag : Kind → Nat
 
 /-- The local Field table and the extent of its original child offset vector.
 An absent vector has extent `(0, 0)`. -/
-public structure FieldHeader where
+public structure FieldHeader (K : Type := Kind) where
   name : Option String
   nullable : Bool
-  kind : Kind
+  kind : K
   childrenFirst : Nat
   childrenCount : Nat
   deriving DecidableEq, Repr
@@ -605,34 +608,85 @@ the caller's checked vector. The target table is checked by `fieldHeader`. -/
 public def fieldOffset (bytes : KBytes) (word : Nat) : Except Error Nat :=
   target bytes word
 
-/-- Check one Field and its type table without opening any child Field. -/
-public def fieldHeader (bytes : KBytes) (position : Nat) : Except Error FieldHeader := do
+
+/-- The checked type alternatives. The Binary alternative is gated independently
+of Boolean and uses the same discriminator as the flat Binary schema reader. -/
+public inductive KindTag {K : Type} (signed : Kind → K) (boolean binary : Option K) : Nat → K → Prop where
+  | native (kind : Kind) : KindTag signed boolean binary kind.tag (signed kind)
+  | boolean {kind} : boolean = some kind → KindTag signed boolean binary 6 kind
+  | binary {kind} : binary = some kind → KindTag signed boolean binary Arrow.Binary.typeTag kind
+
+private def readKind {K : Type} (signed : Kind → K) (boolean binary : Option K)
+    (bytes : KBytes) (tag : Nat) (payload : Table) : Except Error {kind // KindTag signed boolean binary tag kind} := do
+  if tagged : tag = Arrow.Binary.typeTag then
+    match selected : binary with
+    | none => throw (.unsupported (.fieldType tag))
+    | some kind =>
+      tableShape payload 0
+      return ⟨kind, tagged.symm ▸ .binary selected⟩
+  else
+    match selectedTag : tag with
+    | 2 => do
+      let width ← scalar bytes payload 0 4
+      checkSignedInteger bytes payload width
+      match width with
+      | 32 => return ⟨signed .int32, selectedTag.symm ▸ .native .int32⟩
+      | 64 => return ⟨signed .int64, selectedTag.symm ▸ .native .int64⟩
+      | _ => throw (.unsupported .fieldInteger)
+    | 6 =>
+      match selected : boolean with
+      | none => throw (.unsupported (.fieldType 6))
+      | some kind =>
+        tableShape payload 0
+        return ⟨kind, selectedTag.symm ▸ .boolean selected⟩
+    | 12 => do
+      tableShape payload 0
+      return ⟨signed .list, selectedTag.symm ▸ .native .list⟩
+    | 13 => do
+      tableShape payload 0
+      return ⟨signed .struct, selectedTag.symm ▸ .native .struct⟩
+    | other => throw (.unsupported (.fieldType other))
+
+private def fieldPrefix (bytes : KBytes) (position : Nat) : Except Error (Table × Option String × Bool × Nat) := do
   let value ← table bytes position
   tableShape value 7
   let name ← optionalString bytes value 0
   let nullable ← bool bytes value 1
   let tag ← scalar bytes value 2 1
   check (tag != 0)
-  let payload ← table bytes (← require (← reference bytes value 3))
-  let kind ← match tag with
-    | 2 => do
-      let width ← scalar bytes payload 0 4
-      checkSignedInteger bytes payload width
-      match width with
-      | 32 => pure Kind.int32
-      | 64 => pure Kind.int64
-      | _ => throw (.unsupported .fieldInteger)
-    | 12 => do
-      tableShape payload 0
-      pure Kind.list
-    | 13 => do
-      tableShape payload 0
-      pure Kind.struct
-    | _ => throw (.unsupported (.fieldType tag))
-  noTable bytes value 4 .dictionary
-  let (first, count) ← vector bytes value 5 4 4
-  emptyVector bytes value 6 4 4 .customMetadata
-  return ⟨name, nullable, kind, first, count⟩
+  return (value, name, nullable, tag)
+
+/-- Read the discriminator at its original Field table. -/
+public def fieldTypeTag (bytes : KBytes) (position : Nat) : Except Error Nat :=
+  (fieldPrefix bytes position).map (fun (_, _, _, tag) => tag)
+
+public structure TaggedFieldHeader {K : Type} (signed : Kind → K) (boolean binary : Option K)
+    (bytes : KBytes) (position : Nat) where
+  header : FieldHeader K
+  tag : Nat
+  original : fieldTypeTag bytes position = .ok tag
+  kind : KindTag signed boolean binary tag header.kind
+
+/-- Check the original Field, its selected type table and checked child extent. -/
+public def taggedFieldHeader {K : Type} (signed : Kind → K) (boolean binary : Option K)
+    (bytes : KBytes) (position : Nat) : Except Error (TaggedFieldHeader signed boolean binary bytes position) := do
+  match started : fieldPrefix bytes position with
+  | .error cause => throw cause
+  | .ok (value, name, nullable, tag) =>
+    let payload ← table bytes (← require (← reference bytes value 3))
+    let ⟨kind, chosen⟩ ← readKind signed boolean binary bytes tag payload
+    noTable bytes value 4 .dictionary
+    let (first, count) ← vector bytes value 5 4 4
+    emptyVector bytes value 6 4 4 .customMetadata
+    return ⟨⟨name, nullable, kind, first, count⟩, tag, by simp [fieldTypeTag, started, Except.map], chosen⟩
+
+/-- Check one Field under the existing signed or Boolean/signed admission. -/
+public def fieldHeaderFor {K : Type} (signed : Kind → K) (boolean : Option K)
+    (bytes : KBytes) (position : Nat) : Except Error (FieldHeader K) :=
+  (taggedFieldHeader signed boolean none bytes position).map TaggedFieldHeader.header
+
+public def fieldHeader (bytes : KBytes) (position : Nat) : Except Error FieldHeader :=
+  fieldHeaderFor id none bytes position
 
 /-- Original fixed-stride vectors of an uncompressed V5 RecordBatch.
 Offsets are relative to the padded Message metadata. -/
@@ -646,18 +700,21 @@ public structure BatchHeader where
   deriving DecidableEq, Repr
 
 /-- Check the shared V5 metadata and vector bounds before opening any
-FieldNode or Buffer. Each field in the recursive profile uses at most two
-buffers. -/
-public def batchHeader (limits : Limits) (bytes : KBytes) : Except Error BatchHeader := do
+FieldNode or Buffer. The layout profile supplies the per-field buffer bound. -/
+public def batchHeaderFor (buffersPerField : Nat) (limits : Limits) (bytes : KBytes) : Except Error BatchHeader := do
   let (tag, payload, bodyLength) ← messageParts limits bytes
   if tag ≠ 3 then throw (.unsupported (.messageKind tag))
   let vectors ← batchVectors limits bytes payload
-  if vectors.nodeCount > limits.fields || vectors.bufferCount > 2 * limits.fields then
+  if vectors.nodeCount > limits.fields || vectors.bufferCount > buffersPerField * limits.fields then
     throw (.limit .fields)
   noTable bytes payload 3 .compression
   emptyVector bytes payload 4 8 8 .variadicBuffers
   return ⟨bodyLength, vectors.rowCount, vectors.nodeFirst, vectors.nodeCount,
     vectors.bufferFirst, vectors.bufferCount⟩
+
+/-- Preserve the signed and Boolean/signed recursive descriptor bound. -/
+public def batchHeader (limits : Limits) (bytes : KBytes) : Except Error BatchHeader :=
+  batchHeaderFor 2 limits bytes
 
 /-- Read the indexed original FieldNode in a checked RecordBatch vector. -/
 public def batchNode (bytes : KBytes) (header : BatchHeader) (index : Nat) :
@@ -707,7 +764,7 @@ private def singleBinarySchema {Field : Type} (limits : Limits) (bytes : KBytes)
 /-- Admit one plain Binary field from bodyless little-endian V5 Schema metadata. -/
 public def Binary.readSchema (limits : Limits) (bytes : KBytes) :
     Except Binary.SchemaError Binary.Field :=
-  singleBinarySchema limits bytes 4 Binary.Field.mk
+  singleBinarySchema limits bytes Binary.typeTag Binary.Field.mk
 
 /-- Admit one LargeBinary field from bodyless little-endian V5 Schema metadata. -/
 public def LargeBinary.readSchema (limits : Limits) (bytes : KBytes) :

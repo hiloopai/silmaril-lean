@@ -1,0 +1,35 @@
+{
+  "authored_ipc": {
+    "boolean_node_length": {
+      "bytes": 1776,
+      "sha256": "7a52e3ad047a93631add0b43afa9687022d870e13dc277433d3b50c69b5308d8"
+    },
+    "late_boolean_null_count": {
+      "bytes": 2088,
+      "sha256": "9c30bdcfa74f7f7dd4f293822ffc182a7e733c2f22cb338c4b9ad8cd176ca4a7"
+    },
+    "long_boolean": {
+      "bytes": 1776,
+      "sha256": "f2122d296527cf556ed065c6dcfa4ac9b1d9b2ef6c9f6523ed5ad282e92a7ab2"
+    },
+    "short_boolean": {
+      "bytes": 1776,
+      "sha256": "cff728a52a68593e818a67ffb78532757ece597543bbb75305abc30972d4de93"
+    }
+  },
+  "genuine_ipc": {
+    "late": {
+      "bytes": 2088,
+      "sha256": "fa7ff3ffadfff5ea350466aa17c5f9bfb06ed11e5485e7a773195201255ee992"
+    },
+    "mixed": {
+      "bytes": 1776,
+      "sha256": "5e72a835ac39d36bf7bbe2b3dda13754e9f8ab0b202610c9577f45cce6e2d5e4"
+    },
+    "schema_only": {
+      "bytes": 472,
+      "sha256": "bdda3aa468d2da79dc9557b09eda847b5ebdeffd32490d280a2424bf38ba0f14"
+    }
+  },
+  "pyarrow": "26.0.1"
+}

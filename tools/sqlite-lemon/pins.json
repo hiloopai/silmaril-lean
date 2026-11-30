@@ -1,0 +1,13 @@
+{
+  "revision": "1e4e45df2465b56feeccc75f413be502768f95a9",
+  "sourceBase": "https://raw.githubusercontent.com/sqlite/sqlite",
+  "archiveBase": "https://codeload.github.com/sqlite/sqlite/tar.gz",
+  "sha256": {
+    "tool/lemon.c": "b09630d14fcaf45034a689c89796b88868569640651d4559bb26425a52736a8a",
+    "tool/lempar.c": "72e998c9c61753acd8d3ee8f6b2057269669dae8aa1bb833c01d793f1a341498",
+    "src/parse.y": "d83c86da968330fa653aec1fae9f8bb991ed5e5083f0a4a4eff4f4a388e0efd0",
+    "sqlite.tar.gz": "8fcbcb1c0f9a2bfc3077388486c273c197b5ee32974c4f72076d1bd7eb5bcb5d",
+    "default.lemon": "4c590145f76909cdf8494629823241832b695ddad699572d8e5eb6b84c0d2f25",
+    "extended.lemon": "2c6f61f043419d3b4a8732f249cec9ab481e4d2b38bc33fd28b7552e8afef483"
+  }
+}

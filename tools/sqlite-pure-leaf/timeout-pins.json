@@ -1,0 +1,47 @@
+{
+  "fixture_revision": "eb2bdd32721c2aa9e96e0245ab3a934c438da2ed",
+  "fixture_sha256": "a9df95f55ba2c82be4d83e2c7c6c0844c1d8aa68099db328cde32acb7d41a782",
+  "symbol": "sqlite3_setlk_timeout",
+  "profiles": {
+    "matrix-3.50.4-clang": {
+      "path": "3.50.4/clang-O2/libsqlite3.so",
+      "elf_sha256": "94f30964973c0639b088dcf97dbcec61d5b2f1681a44efc573ef52c4f43da3dd",
+      "macros_sha256": "c8ce1656becbb82a9a5620083808205e69563930c19c83bcea17d5ef258d1533",
+      "index": 1744,
+      "address": 141152,
+      "file_offset": 141152,
+      "size": 14,
+      "body_sha256": "30409a5b0c5e27282024aed8064a8a1ef5972c9a648c7f4d2c45b471a5e74e4d"
+    },
+    "matrix-3.50.4-gcc": {
+      "path": "3.50.4/gcc-O2/libsqlite3.so",
+      "elf_sha256": "6a294f163aeec33ee22908b63ebb6711a6dc920e3812a58a78a4e0784a7c9196",
+      "macros_sha256": "455052ed79b13a284ea7eeaa9cc7fff8ecaf5308454f9fb03e98639ceb886231",
+      "index": 1749,
+      "address": 340048,
+      "file_offset": 340048,
+      "size": 17,
+      "body_sha256": "c9c020eb62da09d0fcac6a937761233e114db254749deb31b1cb82c3feb89964"
+    },
+    "matrix-3.54.1-clang": {
+      "path": "3.54.1/clang-O2/libsqlite3.so",
+      "elf_sha256": "9b61e3043068618f03016f856ac61f3ff2a5ecbf029864e6ab38934bf1804d37",
+      "macros_sha256": "9163bc6148a60b948c70ac918a3b8ff0ea6a9f9c4b4cef9b994fd4e65cf149eb",
+      "index": 1799,
+      "address": 148192,
+      "file_offset": 148192,
+      "size": 14,
+      "body_sha256": "30409a5b0c5e27282024aed8064a8a1ef5972c9a648c7f4d2c45b471a5e74e4d"
+    },
+    "matrix-3.54.1-gcc": {
+      "path": "3.54.1/gcc-O2/libsqlite3.so",
+      "elf_sha256": "31d32767089dadc634fc6b07f5975fe8371a2c2d5765e35cea6fe0a82166ac06",
+      "macros_sha256": "deca67950a2b9d1f3811da2018a5abd0eec07986b3b69c08dcd0f83ee6257ae4",
+      "index": 1819,
+      "address": 165536,
+      "file_offset": 165536,
+      "size": 17,
+      "body_sha256": "c9c020eb62da09d0fcac6a937761233e114db254749deb31b1cb82c3feb89964"
+    }
+  }
+}

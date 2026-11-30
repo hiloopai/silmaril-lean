@@ -26,7 +26,7 @@ def commit : String := "silmaril-lean Lean Cerberus port (Project.Shapes.C.ElabA
 
 /-- The implementation field of the probe's documents. -/
 def implementation : String :=
-  "TargetCoherence.linuxLP64; ParameterCallReturn.Example.runtime (constructed)"
+  "TargetCoherence.linuxLP64; Shapes.C.Runtime.linuxLP64 (constructed)"
 
 /-- The canonical document of the elaborated bindings. -/
 def document (b : Codec.FileBindings) : String :=

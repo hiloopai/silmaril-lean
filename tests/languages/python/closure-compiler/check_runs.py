@@ -68,6 +68,10 @@ FIXTURES = (
     seed()
     return seed
 """, "TypeError noncallable", ["complete"]),
+    ("body_discard_positional_noncallable", """def outer(seed):
+    seed(5)
+    return seed
+""", "TypeError noncallable", ["complete"]),
     ("body_assert_child_path", """def outer(seed):
     assert seed
     def child(value):
@@ -358,10 +362,9 @@ if __name__ == "__main__":
             ('def outer(seed): assert "x" in seed.__code__.co_names, "message"', ".frontend .bodyShape"),
             ('def outer(seed): assert "x" in seed().__code__.co_freevars', ".frontend .expressionShape"),
             ('def outer(seed): assert "x" in seed.__code__.co_freevars, "message"', ".frontend .bodyShape"),
-            ("def outer(seed): seed(5)", ".frontend .bodyShape"),
-            ("def outer(seed): seed(value=5)", ".frontend .bodyShape"),
-            ("def outer(seed): seed(*())", ".frontend .bodyShape"),
-            ('def outer(seed): seed(**{})', ".frontend .bodyShape"),
+            ("def outer(seed): seed(value=5)", ".frontend .argumentProfile"),
+            ("def outer(seed): seed(*())", ".frontend .argumentProfile"),
+            ('def outer(seed): seed(**{})', ".frontend .argumentProfile"),
             ("def outer(seed): seed.attribute()", ".frontend .bodyShape"),
             ("def outer(seed): seed()()", ".frontend .bodyShape"),
             ("def outer(seed): assert seed()", ".bodyProfile [0]"),

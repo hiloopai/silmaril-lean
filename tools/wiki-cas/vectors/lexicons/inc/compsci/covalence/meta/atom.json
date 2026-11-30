@@ -1,0 +1,316 @@
+{
+  "lexicon": 1,
+  "id": "inc.compsci.covalence.meta.atom",
+  "defs": {
+    "byteEq": {
+      "type": "object",
+      "required": [
+        "left",
+        "right"
+      ],
+      "properties": {
+        "left": {
+          "type": "union",
+          "closed": true,
+          "refs": [
+            "inc.compsci.covalence.meta.operand#inline",
+            "inc.compsci.covalence.meta.operand#ref"
+          ]
+        },
+        "right": {
+          "type": "union",
+          "closed": true,
+          "refs": [
+            "inc.compsci.covalence.meta.operand#inline",
+            "inc.compsci.covalence.meta.operand#ref"
+          ]
+        },
+        "meta": {
+          "type": "ref",
+          "ref": "inc.compsci.covalence.defs#metadata",
+          "description": "Semantically neutral metadata; never affects meaning."
+        }
+      }
+    },
+    "concat": {
+      "type": "object",
+      "required": [
+        "left",
+        "right",
+        "result"
+      ],
+      "properties": {
+        "left": {
+          "type": "union",
+          "closed": true,
+          "refs": [
+            "inc.compsci.covalence.meta.operand#inline",
+            "inc.compsci.covalence.meta.operand#ref"
+          ]
+        },
+        "right": {
+          "type": "union",
+          "closed": true,
+          "refs": [
+            "inc.compsci.covalence.meta.operand#inline",
+            "inc.compsci.covalence.meta.operand#ref"
+          ]
+        },
+        "result": {
+          "type": "union",
+          "closed": true,
+          "refs": [
+            "inc.compsci.covalence.meta.operand#inline",
+            "inc.compsci.covalence.meta.operand#ref"
+          ]
+        },
+        "meta": {
+          "type": "ref",
+          "ref": "inc.compsci.covalence.defs#metadata",
+          "description": "Semantically neutral metadata; never affects meaning."
+        }
+      }
+    },
+    "slice": {
+      "type": "object",
+      "required": [
+        "source",
+        "start",
+        "result"
+      ],
+      "properties": {
+        "source": {
+          "type": "union",
+          "closed": true,
+          "refs": [
+            "inc.compsci.covalence.meta.operand#inline",
+            "inc.compsci.covalence.meta.operand#ref"
+          ]
+        },
+        "start": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "stop": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "result": {
+          "type": "union",
+          "closed": true,
+          "refs": [
+            "inc.compsci.covalence.meta.operand#inline",
+            "inc.compsci.covalence.meta.operand#ref"
+          ]
+        },
+        "meta": {
+          "type": "ref",
+          "ref": "inc.compsci.covalence.defs#metadata",
+          "description": "Semantically neutral metadata; never affects meaning."
+        }
+      }
+    },
+    "addresses": {
+      "type": "object",
+      "required": [
+        "cid",
+        "source"
+      ],
+      "properties": {
+        "cid": {
+          "type": "cid-link"
+        },
+        "source": {
+          "type": "union",
+          "closed": true,
+          "refs": [
+            "inc.compsci.covalence.meta.operand#inline",
+            "inc.compsci.covalence.meta.operand#ref"
+          ]
+        },
+        "meta": {
+          "type": "ref",
+          "ref": "inc.compsci.covalence.defs#metadata",
+          "description": "Semantically neutral metadata; never affects meaning."
+        }
+      }
+    },
+    "canonical": {
+      "type": "object",
+      "required": [
+        "source"
+      ],
+      "properties": {
+        "source": {
+          "type": "union",
+          "closed": true,
+          "refs": [
+            "inc.compsci.covalence.meta.operand#inline",
+            "inc.compsci.covalence.meta.operand#ref"
+          ]
+        },
+        "meta": {
+          "type": "ref",
+          "ref": "inc.compsci.covalence.defs#metadata",
+          "description": "Semantically neutral metadata; never affects meaning."
+        }
+      }
+    },
+    "decodesTerm": {
+      "type": "object",
+      "required": [
+        "schema",
+        "source",
+        "term"
+      ],
+      "properties": {
+        "schema": {
+          "type": "ref",
+          "ref": "inc.compsci.covalence.meta.atom#termSchemaV1"
+        },
+        "source": {
+          "type": "union",
+          "closed": true,
+          "refs": [
+            "inc.compsci.covalence.meta.operand#inline",
+            "inc.compsci.covalence.meta.operand#ref"
+          ]
+        },
+        "term": {
+          "type": "union",
+          "closed": true,
+          "refs": [
+            "inc.compsci.covalence.term#bvar",
+            "inc.compsci.covalence.term#fvar",
+            "inc.compsci.covalence.term#const",
+            "inc.compsci.covalence.term#app",
+            "inc.compsci.covalence.term#lam",
+            "inc.compsci.covalence.term#ref",
+            "inc.compsci.covalence.term#true",
+            "inc.compsci.covalence.term#false",
+            "inc.compsci.covalence.term#not",
+            "inc.compsci.covalence.term#imp",
+            "inc.compsci.covalence.term#and",
+            "inc.compsci.covalence.term#or"
+          ]
+        },
+        "meta": {
+          "type": "ref",
+          "ref": "inc.compsci.covalence.defs#metadata",
+          "description": "Semantically neutral metadata; never affects meaning."
+        }
+      }
+    },
+    "hasType": {
+      "type": "object",
+      "required": [
+        "schema",
+        "signature",
+        "context",
+        "term",
+        "type"
+      ],
+      "properties": {
+        "schema": {
+          "type": "ref",
+          "ref": "inc.compsci.covalence.meta.atom#termSchemaV1"
+        },
+        "signature": {
+          "type": "ref",
+          "ref": "inc.compsci.covalence.signature"
+        },
+        "context": {
+          "type": "array",
+          "items": {
+            "type": "union",
+            "closed": true,
+            "refs": [
+              "inc.compsci.covalence.type#var",
+              "inc.compsci.covalence.type#bool",
+              "inc.compsci.covalence.type#ind",
+              "inc.compsci.covalence.type#arr",
+              "inc.compsci.covalence.type#app"
+            ]
+          }
+        },
+        "term": {
+          "type": "union",
+          "closed": true,
+          "refs": [
+            "inc.compsci.covalence.term#bvar",
+            "inc.compsci.covalence.term#fvar",
+            "inc.compsci.covalence.term#const",
+            "inc.compsci.covalence.term#app",
+            "inc.compsci.covalence.term#lam",
+            "inc.compsci.covalence.term#ref",
+            "inc.compsci.covalence.term#true",
+            "inc.compsci.covalence.term#false",
+            "inc.compsci.covalence.term#not",
+            "inc.compsci.covalence.term#imp",
+            "inc.compsci.covalence.term#and",
+            "inc.compsci.covalence.term#or"
+          ]
+        },
+        "type": {
+          "type": "union",
+          "closed": true,
+          "refs": [
+            "inc.compsci.covalence.type#var",
+            "inc.compsci.covalence.type#bool",
+            "inc.compsci.covalence.type#ind",
+            "inc.compsci.covalence.type#arr",
+            "inc.compsci.covalence.type#app"
+          ]
+        },
+        "meta": {
+          "type": "ref",
+          "ref": "inc.compsci.covalence.defs#metadata",
+          "description": "Semantically neutral metadata; never affects meaning."
+        }
+      }
+    },
+    "hol": {
+      "type": "object",
+      "required": [
+        "schema",
+        "signature",
+        "theory",
+        "judgment"
+      ],
+      "properties": {
+        "schema": {
+          "type": "ref",
+          "ref": "inc.compsci.covalence.meta.atom#termSchemaV1"
+        },
+        "signature": {
+          "type": "ref",
+          "ref": "inc.compsci.covalence.signature"
+        },
+        "theory": {
+          "type": "ref",
+          "ref": "inc.compsci.covalence.theory"
+        },
+        "judgment": {
+          "type": "ref",
+          "ref": "inc.compsci.covalence.judgment"
+        },
+        "meta": {
+          "type": "ref",
+          "ref": "inc.compsci.covalence.defs#metadata",
+          "description": "Semantically neutral metadata; never affects meaning."
+        }
+      }
+    },
+    "termSchemaV1": {
+      "type": "object",
+      "required": [],
+      "properties": {
+        "meta": {
+          "type": "ref",
+          "ref": "inc.compsci.covalence.defs#metadata",
+          "description": "Semantically neutral metadata; never affects meaning."
+        }
+      }
+    }
+  }
+}

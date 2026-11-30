@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Logic.Temporal.TLA.DataElab.Instances.Replay
+public import Silmaril.Logic.Temporal.TLA.DataElab.Semantics
 
 /-!
 # Checked lowering for TLA+ data expressions
@@ -82,6 +83,8 @@ private inductive Local (signature : ExternalSignature) (fragment : Fragment) wh
   | expression (term : Term signature fragment)
   | closure (home : Site) (body : Surface.Expr) (captured : List (BindingId × Local signature fragment))
   | named (binding : Binding)
+  | instanceOperator (site : Site) (binding : Binding)
+      (host : List (BindingId × Local signature fragment))
 
 private abbrev Context (signature : ExternalSignature) (fragment : Fragment) :=
   List (BindingId × Local signature fragment)
@@ -95,10 +98,6 @@ private abbrev GlobalApply (signature : ExternalSignature) (fragment : Fragment)
 private inductive Request (signature : ExternalSignature) (fragment : Fragment) where
   | expression (expr : Surface.Expr)
   | invoke (binding : Binding) (args : List (Local signature fragment))
-
-private def expressionBindings (frame : Replay.Frame signature fragment) :
-    Context signature fragment :=
-  frame.map fun (id, term) => (id, .expression term)
 
 private def declarationId (site : Site) (step : Step) : BindingId := .declared (site.child step)
 
@@ -142,6 +141,9 @@ private def lowerBuiltin (site : Site) (name : Name) (args : List (Term signatur
   | .symbol .infix "/=", [l, r] => pure (.eq true l r)
   | .symbol .infix "\\in", [l, r] => pure (.mem false l r)
   | .symbol .infix "\\notin", [l, r] => pure (.mem true l r)
+  | .symbol .infix "\\union", [l, r] =>
+    if enabled : fragment = .collections then pure (.setUnion enabled l r)
+    else fail site (.unsupportedBuiltin (.builtin name))
   | .symbol .infix "\\land", [l, r] => pure (.logic .and l r)
   | .symbol .infix "\\lor", [l, r] => pure (.logic .or l r)
   | .symbol .infix "=>", [l, r] => pure (.logic .implies l r)
@@ -200,17 +202,16 @@ private def applyGlobal (registry : CheckedRegistry) (visit : Visit signature fr
     | _ => fail site (.missingLexicalBinding binding.id)
 
 private def applyBinding (visit : Visit signature fragment) (global : GlobalApply signature fragment)
-    (frame : Replay.Frame signature fragment) (locals : Context signature fragment) (site : Site)
+    (invoke : Context signature fragment → GlobalApply signature fragment)
+    (frame locals : Context signature fragment) (site : Site)
     (binding : Binding) (args : List (Local signature fragment)) : LowerM (Term signature fragment) :=
-  match locals.lookup binding.id with
+  match (locals.lookup binding.id).orElse (fun _ => frame.lookup binding.id) with
   | some (.expression term) =>
     if args.isEmpty then pure term else fail site (.invalidApplication binding.id)
   | some (.closure home body captured) => applyClosure visit home body captured args
   | some (.named target) => global site target args
-  | none =>
-    match frame.lookup binding.id with
-    | some term => if args.isEmpty then pure term else fail site (.invalidApplication binding.id)
-    | none => global site binding args
+  | some (.instanceOperator origin target host) => invoke host origin target args
+  | none => global site binding args
 
 private def lowerActual (registry : CheckedRegistry) (visit : Visit signature fragment)
     (locals : Context signature fragment) (site : Site) (slot : Slot) (arg : Surface.OpArg) :
@@ -228,14 +229,23 @@ private def lowerActual (registry : CheckedRegistry) (visit : Visit signature fr
       return .named binding
 
 private def lowerApplication (registry : CheckedRegistry) (visit : Visit signature fragment)
-    (global : GlobalApply signature fragment) (frame : Replay.Frame signature fragment)
+    (apply : Binding → List (Local signature fragment) → LowerM (Term signature fragment))
     (locals : Context signature fragment) (site : Site) (args : List (Site × Surface.OpArg))
     (allowPrime : Bool) : LowerM (Term signature fragment) := do
   let binding ← useBinding registry site .application allowPrime
   unless args.length = binding.slots.length do fail site (.invalidApplication binding.id)
   let actuals ← (binding.slots.zip args).mapM fun (slot, argSite, arg) =>
     lowerActual registry visit locals argSite slot arg
-  applyBinding visit global frame locals site binding actuals
+  apply binding actuals
+
+private def lowerLetContext (locals : Context signature fragment) (site : Site)
+    (declarations : List Surface.LetDecl) : LowerM (Context signature fragment) :=
+  declarations.zipIdx.foldlM (init := locals) fun context (decl, i) => do
+    let home := site.child (.letDecl i)
+    match decl with
+    | .definition (.operator _ _ body) =>
+      return (.declared home, .closure home body context) :: context
+    | _ => fail home (.unsupported .letDeclaration)
 
 private def bindWitness (site : Site) (index : Nat) (locals : Context signature fragment) :
     LowerM (Nat × Context signature fragment) := do
@@ -347,8 +357,19 @@ private def lowerQuant (registry : CheckedRegistry) (visit : Visit signature fra
   let result ← visit inner (site.child .body) body
   return reversed.foldl (fun term (slot, domain) => .quant kind slot domain term) result
 
+private def prepareInstance (registry : CheckedRegistry) (site : Site) (plan : InstancePlan)
+    (member : InstanceMember) (args : List (Local signature fragment))
+    (frame : Context signature fragment) (visit : Visit signature fragment)
+    (invoke : Context signature fragment → GlobalApply signature fragment) :
+    LowerM (Replay.Invocation (Local signature fragment)) :=
+  Replay.prepare registry site plan member args
+    (fun problem => fail problem.site (.instanceReplay problem.kind))
+    (fun formals rhs expr => return .expression (← visit formals rhs expr))
+    (fun formals rhs target => return .expression (← invoke formals rhs target []))
+    (fun rhs target => .instanceOperator rhs target frame)
+
 private def lower (registry : CheckedRegistry) (fragment : Fragment)
-    (allowPrime allowInstances : Bool) (fuel : Nat) (frame : Replay.Frame signature fragment)
+    (allowPrime allowInstances : Bool) (fuel : Nat) (frame : Context signature fragment)
     (locals : Context signature fragment) (site : Site) (request : Request signature fragment) :
     LowerM (Term signature fragment) := do
   match fuel with
@@ -357,24 +378,22 @@ private def lower (registry : CheckedRegistry) (fragment : Fragment)
     let descend := lower registry fragment allowPrime allowInstances remaining
     let visit : Visit signature fragment := fun context origin expr =>
       descend frame context origin (.expression expr)
+    let invoke (host : Context signature fragment) : GlobalApply signature fragment :=
+      fun origin binding args => descend host [] origin (.invoke binding args)
     let global : GlobalApply signature fragment := fun origin binding args => do
       if allowInstances then
         if let some (plan, member) := registry.instanceMemberAt binding.id then
-          let actuals ← expressionArgs origin binding.id args
-          let step ← Replay.prepare registry origin plan member actuals
-            (fun problem => fail problem.site (.instanceReplay problem.kind))
-            (fun formals rhs expr => visit (expressionBindings formals) rhs expr)
-            (fun formals rhs target =>
-              descend frame (expressionBindings formals) rhs (.invoke target []))
-          return ← descend step.frame [] origin (.invoke step.home (step.arguments.map .expression))
+          let step ← prepareInstance registry origin plan member args frame visit
+            (fun formals rhs target args => descend frame formals rhs (.invoke target args))
+          return ← invoke step.frame origin step.home step.arguments
       applyGlobal registry visit origin binding args
+    let apply := applyBinding visit global invoke frame locals site
     if let .invoke binding args := request then
-      return ← applyBinding visit global frame locals site binding args
+      return ← apply binding args
     let .expression expr := request | fail site .invalidExpansion
     let operands := fun (items : List Surface.Expr) =>
       items.zipIdx.mapM fun (item, i) => visit locals (site.child (.operand i)) item
-    let apply :=
-      fun args => lowerApplication registry visit global frame locals site args allowPrime
+    let apply := fun args => lowerApplication registry visit apply locals site args allowPrime
     let arguments := fun (args : List Surface.OpArg) (child : Nat → Step) =>
       args.zipIdx.map fun (arg, i) => (site.child (child i), arg)
     let symbolic := fun args => apply (arguments (args.map Surface.OpArg.expr) .operand)
@@ -394,13 +413,7 @@ private def lower (registry : CheckedRegistry) (fragment : Fragment)
         (← visit locals (site.child (.operand 1)) yes) (← visit locals (site.child (.operand 2)) no)
     | .junction kind items => return .junction kind (← operands items)
     | .letIn declarations body =>
-      let inner ← declarations.zipIdx.foldlM (init := locals) fun context (decl, i) => do
-        let home := site.child (.letDecl i)
-        match decl with
-        | .definition (.operator _ _ body) =>
-          return (.declared home, .closure home body context) :: context
-        | _ => fail home (.unsupported .letDeclaration)
-      visit inner (site.child .body) body
+      visit (← lowerLetContext locals site declarations) (site.child .body) body
     | .rigidQuant kind binders body =>
       if enabled : fragment = .collections then
         if let .bounded bounds := binders then

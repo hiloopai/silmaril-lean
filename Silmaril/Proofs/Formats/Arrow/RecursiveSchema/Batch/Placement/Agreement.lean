@@ -43,6 +43,7 @@ private theorem batch_agrees {carrier : Carrier} {depth length fields start layo
     obtain ⟨planned, placed, bound⟩ := ih
     refine ⟨.field name nullable kind (indices start) planned, ?_,
       .field nodeWire.original validityWire.original original bound⟩
+    change validArity kind children.length = true at arity
     simp [placeField, arity, ← sameStart, placed, bind, Except.bind, pure, Except.pure]
   · exact ⟨[], rfl, .nil⟩
   · intro depth length field fields start layout layouts middle next _ _ head tail
@@ -82,7 +83,8 @@ private theorem schema_agrees {bytes : KBytes} {depth word count fields used}
       childPlan (start.afterOwn header.kind)
     refine ⟨.field header.name header.nullable header.kind start planned.fields, planned.next,
       ?_, ?_, ?_, ?_⟩
-    · simp [placeField, childCount, arity, placed, bind, Except.bind, pure, Except.pure]
+    · change validArity header.kind header.childrenCount = true at arity
+      simp [placeField, childCount, arity, placed, bind, Except.bind, pure, Except.pure]
     · simp only [Indices.afterOwn] at nodeEnd
       omega
     · simp only [Indices.afterOwn] at bufferEnd
@@ -134,7 +136,8 @@ public theorem emit_agrees {limits : Formats.Arrow.RecursiveSchema.Limits} {sche
     (Formats.Arrow.RecursiveSchema.Writer.emit_wire emitted).readback
   have checked := (Formats.Arrow.RecursiveSchema.Stream.read_iff.mp strict).1
   have original : Formats.Arrow.RecursiveSchema.readFrame limits bytes = .ok (schema, next) := by
-    unfold Formats.Arrow.RecursiveSchema.Stream.readTrace at checked
+    unfold Formats.Arrow.RecursiveSchema.Stream.readTrace Formats.Arrow.RecursiveSchema.Stream.readTraceFor
+      Formats.Arrow.RecursiveSchema.Stream.readTraceWith at checked
     split at checked
     · contradiction
     · rename_i actual offset opened

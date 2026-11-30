@@ -27,25 +27,37 @@ theorem readOffset_sound {width : Binary.Offsets.Width} {buffers : Buffers} {ind
       exact ⟨raw, Nat.lt_of_not_ge negative, Nat.le_of_not_gt outside⟩
   · cases read
 
-theorem readSlot_sound {width : Binary.Offsets.Width} {buffers : Buffers} {index : Nat} {value : Option KBytes}
-    (read : readSlot width buffers index = .ok value) : SlotWire width buffers index value := by
-  unfold Binary.Offsets.readSlot at read
+theorem readWindow_sound {width : Binary.Offsets.Width} {buffers : Buffers} {index lo hi : Nat}
+    (read : readWindow width buffers index = .ok (lo, hi)) :
+    OffsetWire width buffers index lo ∧ OffsetWire width buffers (index + 1) hi ∧ lo ≤ hi := by
+  unfold readWindow at read
   cases loEq : readOffset width buffers index with
   | error cause => simp [loEq, Bind.bind, Except.bind] at read
-  | ok lo =>
+  | ok lower =>
     cases hiEq : readOffset width buffers (index + 1) with
     | error cause => simp [loEq, hiEq, Bind.bind, Except.bind] at read
-    | ok hi =>
+    | ok upper =>
       simp only [loEq, hiEq, Bind.bind, Except.bind] at read
       split at read
       · cases read
       · rename_i ordered
-        split at read
-        · cases read
-        · rename_i valid bit
-          cases read
-          exact ⟨lo, hi, valid, readOffset_sound loEq, readOffset_sound hiEq,
-            Nat.le_of_not_gt ordered, bit, rfl⟩
+        cases read
+        exact ⟨readOffset_sound loEq, readOffset_sound hiEq, Nat.le_of_not_gt ordered⟩
+
+theorem readSlot_sound {width : Binary.Offsets.Width} {buffers : Buffers} {index : Nat} {value : Option KBytes}
+    (read : readSlot width buffers index = .ok value) : SlotWire width buffers index value := by
+  unfold Binary.Offsets.readSlot at read
+  cases window : readWindow width buffers index with
+  | error cause => simp [window, Bind.bind, Except.bind] at read
+  | ok bounds =>
+    obtain ⟨lo, hi⟩ := bounds
+    simp only [window, Bind.bind, Except.bind] at read
+    split at read
+    · cases read
+    · rename_i valid bit
+      cases read
+      obtain ⟨lower, upper, ordered⟩ := readWindow_sound window
+      exact ⟨lo, hi, valid, lower, upper, ordered, bit, rfl⟩
 
 private theorem readSlots_sound {width : Binary.Offsets.Width} {buffers : Buffers} {slots : List Nat} {values : Binary.Column}
     (read : slots.mapM (readSlot width buffers) = .ok values) :

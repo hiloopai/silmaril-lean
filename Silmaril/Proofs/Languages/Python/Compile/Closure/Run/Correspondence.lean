@@ -8,29 +8,55 @@ namespace Silmaril.Proofs.Languages.Python.Compile.Closure.Run
 
 open Silmaril.Languages.Python
 open Silmaril.Languages.Python.Compile.Closure
-open Compile.Closure.Run (ArgumentsTranslation Compiled ExecutorEntry NameReadTranslation OperandTranslation
-  TableTranslation Translation arguments? executorEntry lowerCode nameRead? operand?)
+open Compile.Closure.Run (ArgumentTranslation ArgumentsTranslation Compiled ExecutorEntry
+  NameReadTranslation PreparedArgumentTranslation PreparedArgumentsTranslation OperandTranslation
+  TableTranslation Translation argument? arguments? executorEntry lowerCode nameRead? preparedArgument? preparedArguments? operand?)
 open Core.Closure (Layout)
-open Core.Closure.Executor (NameRead Operand)
+open Core.Closure.Executor (NameRead Operand PreparedArgument)
 open Core.Closure.Dispatch (Definition resolve resolve_iff)
+
+private theorem name_read_complete {layout : Layout} {source : Body.Expr layout} {target : NameRead layout}
+    (translated : NameReadTranslation source target) : nameRead? source = some ⟨target, translated⟩ := by
+  cases translated <;> rfl
 
 private theorem operand_complete {layout : Layout} {source : Body.Expr layout} {target : Operand layout}
     (translated : OperandTranslation source target) : operand? source = some ⟨target, translated⟩ := by
   induction translated with
   | addInt _ _ first second => simp [operand?, first, second]
   | mulInt _ _ first second => simp [operand?, first, second]
+  | readStockClass read => simp [operand?, name_read_complete read]
+  | stockObjectNe first second => simp [operand?, name_read_complete first, name_read_complete second]
   | _ => rfl
 
-private theorem name_read_complete {layout : Layout} {source : Body.Expr layout} {target : NameRead layout}
-    (translated : NameReadTranslation source target) : nameRead? source = some ⟨target, translated⟩ := by
-  cases translated <;> rfl
+private theorem prepared_argument_complete {layout : Layout} {source : Body.Expr layout}
+    {target : PreparedArgument layout} (translated : PreparedArgumentTranslation source target) :
+    preparedArgument? source = some ⟨target, translated⟩ := by
+  cases translated with
+  | name read => cases read <;> rfl
+  | text _ => rfl
+
+private theorem prepared_arguments_complete {layout : Layout} {sources : List (Body.Expr layout)}
+    {targets : List (PreparedArgument layout)} (translated : PreparedArgumentsTranslation sources targets) :
+    preparedArguments? sources = some ⟨targets, translated⟩ := by
+  induction translated with
+  | nil => rfl
+  | cons first _ ih => simp [preparedArguments?, prepared_argument_complete first, ih]
+
+private theorem argument_complete {layout : Layout} {source : Body.Expr layout} {target : Operand layout}
+    (translated : ArgumentTranslation source target) : argument? source = some ⟨target, translated⟩ := by
+  cases translated with
+  | text _ => rfl
+  | preparedCall callee inputs => simp [argument?, name_read_complete callee, prepared_arguments_complete inputs]
+  | operand checked =>
+    have complete := operand_complete checked
+    cases checked <;> simp [argument?, complete]
 
 private theorem arguments_complete {layout : Layout} {sources : List (Body.Expr layout)}
     {targets : List (Operand layout)} (translated : ArgumentsTranslation sources targets) :
     arguments? sources = some ⟨targets, translated⟩ := by
   induction translated with
   | nil => rfl
-  | cons first _ ih => simp [arguments?, operand_complete first, ih]
+  | cons first _ ih => simp [arguments?, argument_complete first, ih]
 
 theorem lower_complete {layout : Layout} {source : Link.Code layout}
     {target : Core.Closure.Executor.Body layout} (translated : Translation source target) :
@@ -49,7 +75,8 @@ theorem lower_complete {layout : Layout} {source : Link.Code layout}
   | assertFreeVars read _ remaining => simp [lowerCode, name_read_complete read, remaining]
   | assertCellVars read _ remaining => simp [lowerCode, name_read_complete read, remaining]
   | assertCodeNames read _ remaining => simp [lowerCode, name_read_complete read, remaining]
-  | discardCall callee _ remaining => simp [lowerCode, operand_complete callee, remaining]
+  | discardCall callee arguments _ remaining =>
+    simp [lowerCode, operand_complete callee, arguments_complete arguments, remaining]
   | assign value _ remaining =>
     have complete := operand_complete value
     cases value <;> simp [lowerCode, complete, remaining]

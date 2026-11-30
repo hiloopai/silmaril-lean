@@ -1,0 +1,6 @@
+namespace Wiki.Relation
+axiom β : Type
+axiom R : β → β → Prop
+axiom R_symm : ∀ x y : β, R y x → R x y
+theorem R_swap : ∀ a b : β, R a b → R b a := fun a b h => R_symm b a h
+end Wiki.Relation

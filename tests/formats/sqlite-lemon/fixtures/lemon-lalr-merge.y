@@ -1,0 +1,11 @@
+input ::= X left D.
+input ::= X right E.
+input ::= Y left E.
+input ::= Y right D.
+input ::= Z left F.
+input ::= Z right G.
+input ::= EXPR expr.
+left ::= C.
+right ::= C.
+expr ::= expr PLUS expr.
+expr ::= NUM.

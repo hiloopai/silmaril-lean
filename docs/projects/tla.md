@@ -11,7 +11,10 @@ for the room functor and satisfaction condition.
 For named TLA+ source trees, import
 [`Silmaril.Logic.Temporal.TLA.Surface.Defs`](../../Silmaril/Logic/Temporal/TLA/Surface/Defs.lean)
 and use the namespace `Silmaril.Logic.Temporal.TLA.Surface`. See
-[TLA+ surface syntax](#tla-surface-syntax) for its grammar coverage.
+[TLA+ surface syntax](#tla-surface-syntax) for its grammar coverage. The
+[reference-to-Lean matrix](tla-semantic-coverage.md) tracks source passes,
+mathematical laws, checked properties and structured proofs against the
+pinned TLA+ references.
 
 The reference is Leslie Lamport's *The Temporal Logic of Actions*,
 §§5.3–5.6 and Fig. 4 for Simple TLA, §§2.6–2.7 for rigid variables and enabling,

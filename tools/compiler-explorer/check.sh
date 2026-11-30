@@ -3,11 +3,12 @@
 # whenever `cexplorer-export` or `CompilesToExamples` is in scope):
 #   tools/compiler-explorer/check.sh [OUT]          (OUT defaults to .lake/compiler-explorer)
 # 1. build the Lean modules and the exporter;
-# 2. regenerate the manifests and fail if they differ from the committed ones;
-# 3. `verify` every manifest: run the exporter and record its result (fails when a named proof
+# 2. check the field-cast conversion runtime against compiled x86-64 LP64 C;
+# 3. regenerate the manifests and fail if they differ from the committed ones;
+# 4. `verify` every manifest: run the exporter and record its result (fails when a named proof
 #    is not evidence: missing, another statement, other axioms);
-# 4. fail unless the statuses are examples/compiler-explorer/expected-status.txt;
-# 5. replay the kernel on the evidence modules (`replay.sh`, leanchecker);
+# 5. fail unless the statuses are examples/compiler-explorer/expected-status.txt;
+# 6. replay the kernel on the evidence modules (`replay.sh`, leanchecker);
 # The Make target also runs the database and view tests.
 # Docker is not needed: the builds and listings are committed (fixtures.py build|listings).
 set -euo pipefail
@@ -21,7 +22,9 @@ mkdir -p "$out"
   CompilesToExamples.Explorer.Code CompilesToExamples.Explorer.Rows CompilesToExamples.Explorer.Decompiled \
   CompilesToExamples.Explorer.C2C.Runs CompilesToExamples.Explorer.TypeError CompilesToExamples.Explorer.Blocks \
   CompilesToExamples.Explorer.C2C.Elaborates \
+  CompilesToExamples.Explorer.Compact.Core \
   Silmaril.Compiler.Explorer.Text.Thms
+LAKE="$LAKE" tools/compiler-explorer/field-cast-runtime/check.sh
 regen="$(mktemp -d)"
 replay_pid=
 cleanup() {

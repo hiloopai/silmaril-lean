@@ -76,4 +76,28 @@ theorem asSequence_eq_none {s : Value.{u}} :
     exact decode_eq_none (fun ⟨xs, eq⟩ =>
       h ⟨Graph.tuple xs, eq, xs.length, Graph.domain_tuple xs⟩)
 
+theorem selectSeqPrefix_eq_filter {α : Type u} (keep : α → Bool) (xs : List α) :
+    selectSeqPrefix keep xs = xs.filter keep := by
+  have fold_eq (ys acc : List α) :
+      ys.foldl (fun acc x => if keep x then acc ++ [x] else acc) acc =
+        acc ++ ys.filter keep := by
+    induction ys generalizing acc with
+    | nil => simp
+    | cons x ys ih => cases h : keep x <;> simp [h, ih, List.append_assoc]
+  simpa [selectSeqPrefix] using fold_eq xs []
+
+theorem selectSeq_tuple (test : Value.{u} → Value.{u}) (keep : Value.{u} → Bool)
+    (xs : List Value.{u}) (agrees : ∀ x ∈ xs, test x = Value.boolean (keep x)) :
+    (Value.tuple xs).selectSeq test = some (Value.tuple (xs.filter keep)) := by
+  classical
+  have decoded : (Value.tuple xs).asSequence = some xs :=
+    (decode_eq_some (Value.function_injective.comp Graph.tuple_injective)).mpr rfl
+  have defined : ∀ x ∈ xs, ∃ b : Bool, test x = Value.boolean b :=
+    fun x hx => ⟨keep x, agrees x hx⟩
+  have filtered : (xs.filter fun x => decide (test x).isTrue) = xs.filter keep := by
+    apply List.filter_congr
+    intro x hx
+    simp [agrees x hx]
+  simp only [Value.selectSeq, decoded, ite_eq_left defined, filtered]
+
 end Silmaril.Logic.Temporal.TLA.Data.Tagged.SequenceProofs

@@ -25,7 +25,7 @@ private theorem signed_size {α : Type} {width count : Nat} {interpret : List UI
   obtain ⟨_, _, extent, _, mapped⟩ := wire
   simpa [mapped] using extent
 
-private theorem singleton_size {carrier : Carrier} {depth length : Nat} {fields start layouts next visible}
+private theorem singleton_size {carrier : Carrier} {depth length : Nat} {fields : List Field} {start layouts next visible}
     {column : Column} (layout : FieldsWire carrier depth length fields start layouts next)
     (physical : ColumnsWire carrier.body visible fields layouts [column]) :
     (IndexedColumn.ofColumn column).length = length := by
@@ -37,7 +37,7 @@ private theorem singleton_size {carrier : Carrier} {depth length : Nat} {fields 
       | field _ node _ _ _ _ =>
         cases first with
         | node bitmap _ _ =>
-          simpa [IndexedColumn.ofColumn, IndexedColumn.length] using
+          simpa [IndexedColumn.ofColumn, IndexedColumn.ofColumnWith, IndexedColumn.length] using
             (bitmap_size bitmap).trans node.length_eq
 
 private theorem mapM_total {α β ε : Type} {f : α → Except ε β} {items : List α}
@@ -50,7 +50,7 @@ private theorem mapM_total {α β ε : Type} {f : α → Except ε β} {items : 
     obtain ⟨rest, readRest⟩ := ih (fun item member => total item (by simp [member]))
     exact ⟨first :: rest, by simp [List.mapM_cons, readFirst, readRest, bind, Except.bind, pure, Except.pure]⟩
 
-private theorem row_total {carrier : Carrier} {depth length : Nat} {fields start layouts next}
+private theorem row_total {carrier : Carrier} {depth length : Nat} {fields : List Field} {start layouts next}
     (layout : FieldsWire carrier depth length fields start layouts next) :
     ∀ {visible columns}, ColumnsWire carrier.body visible fields layouts columns →
       ∀ {slot}, visible[slot]? = some true →
@@ -78,7 +78,7 @@ private theorem row_total {carrier : Carrier} {depth length : Nat} {fields start
       cases bit : presence.valid[slot] with
       | false =>
         have absent := (Array.getElem?_eq_getElem inBitmap).trans (congrArg some bit)
-        exact ⟨none, by simp [IndexedColumn.ofColumn, readCell, seen, absent, pure, Except.pure]⟩
+        exact ⟨none, by simp [IndexedColumn.ofColumn, IndexedColumn.ofColumnWith, readCell, readCellWith, seen, absent, pure, Except.pure]⟩
       | true =>
         have valid := (Array.getElem?_eq_getElem inBitmap).trans (congrArg some bit)
         have present : presence.present[slot]? = some true := by
@@ -87,37 +87,38 @@ private theorem row_total {carrier : Carrier} {depth length : Nat} {fields start
         | @int32 _ values words =>
           have inWords : slot < values.length := by simpa [signed_size words] using bound
           exact ⟨some (.int32 values[slot]), by
-            simp [IndexedColumn.ofColumn, IndexedPayload.ofPayload, readCell, seen, valid,
+            simp [IndexedColumn.ofColumn, IndexedColumn.ofColumnWith, IndexedPayload.ofPayload, readCell, readCellWith, standardProjector, indexedBranch, primitiveCell, Except.map, seen, valid,
               List.getElem?_eq_getElem inWords, pure, Except.pure]⟩
         | @int64 _ values words =>
           have inWords : slot < values.length := by simpa [signed_size words] using bound
           exact ⟨some (.int64 values[slot]), by
-            simp [IndexedColumn.ofColumn, IndexedPayload.ofPayload, readCell, seen, valid,
+            simp [IndexedColumn.ofColumn, IndexedColumn.ofColumnWith, IndexedPayload.ofPayload, readCell, readCellWith, standardProjector, indexedBranch, primitiveCell, Except.map, seen, valid,
               List.getElem?_eq_getElem inWords, pure, Except.pure]⟩
         | struct =>
           obtain ⟨values, decoded⟩ := childTotal childrenWire present
-          exact ⟨some (.struct values), by simp [IndexedColumn.ofColumn, IndexedPayload.ofPayload,
-            readCell, seen, valid, List.mapM_map, Function.comp_def, decoded, bind, Except.bind, pure, Except.pure]⟩
+          simp only [readCell, IndexedColumn.ofColumn, standardProjector] at decoded
+          exact ⟨some (.struct values), by simp [IndexedColumn.ofColumn, IndexedColumn.ofColumnWith, IndexedPayload.ofPayload,
+            readCell, readCellWith, standardProjector, indexedBranch, seen, valid, List.mapM_map, Function.comp_def, decoded, bind, Except.bind, pure, Except.pure]⟩
         | @list _ offsets offsetsWire =>
           cases layoutPayload with
           | values integer _ _ => rcases integer with h | h <;> cases h
           | offsets _ _ checked =>
             have observation := Semantics.PayloadWire.list offsetsWire
-            obtain ⟨lo, hi, startWord, endWord, _, _, sorted, bounded⟩ := observation.list_window checked bound
+            obtain ⟨lo, hi, startWord, endWord, _, _, sorted, bounded⟩ := Semantics.PayloadWire.list_window observation checked bound
             have sized : presence.present.size = node.length := by
               rw [Presence.present, Array.size_zipWith, bits.fromAncestors, bits.visibilityLength, bitmap_size bits]
               exact Nat.min_self _
-            obtain ⟨initial, _⟩ := observation.list_endpoints checked
+            obtain ⟨initial, _⟩ := Semantics.PayloadWire.list_endpoints observation checked
             have ordered : ∀ i < presence.present.size, offsets[i]?.getD 0 ≤ offsets[i + 1]?.getD 0 := by
               intro i validIndex
               obtain ⟨_, _, loWord, hiWord, _, _, order, _⟩ :=
-                observation.list_window checked (sized ▸ validIndex)
+                Semantics.PayloadWire.list_window observation checked (sized ▸ validIndex)
               simpa [loWord, hiWord] using order
             cases childrenWire with
-            | nil => simp [validArity] at arity
+            | nil => change false = true at arity; contradiction
             | cons only tail =>
               cases tail with
-              | cons _ _ => simp [validArity] at arity
+              | cons _ _ => change false = true at arity; contradiction
               | nil =>
                 rename_i child
                 have childSized := singleton_size layoutChildren (.cons only .nil)
@@ -135,9 +136,11 @@ private theorem row_total {carrier : Carrier} {depth length : Nat} {fields start
                   | error cause => simp [slotRead] at decoded
                   | ok value => exact ⟨value, rfl⟩
                 obtain ⟨values, decoded⟩ := mapM_total total
-                have fits : hi ≤ (IndexedColumn.ofColumn child).length := childSized ▸ bounded
+                simp only [readCell, IndexedColumn.ofColumn, standardProjector] at decoded
+                have fits : hi ≤ (IndexedColumn.ofColumnWith IndexedPayload.ofPayload child).length :=
+                  childSized ▸ bounded
                 exact ⟨some (.list values), by
-                  simp [IndexedColumn.ofColumn, IndexedPayload.ofPayload, readCell, seen, valid,
+                  simp [IndexedColumn.ofColumn, IndexedColumn.ofColumnWith, IndexedPayload.ofPayload, readCell, readCellWith, standardProjector, indexedBranch, seen, valid,
                     startWord, endWord, Nat.not_lt_of_ge sorted, Nat.not_lt_of_ge fits,
                     decoded, bind, Except.bind, pure, Except.pure]⟩
   · intro depth length cursor visible columns physical slot reached
@@ -167,6 +170,7 @@ theorem project_total {limits : Limits} {schema : Schema} {input : KBytes} {offs
     obtain ⟨values, decoded⟩ := row_total frame.layout.fields.wire wire.columns reached
     exact ⟨values, by simp only [Function.comp_def, decoded, Except.mapError]⟩
   obtain ⟨rows, success⟩ := mapM_total row
-  exact ⟨⟨physical.rowCount, rows⟩, by simp only [project, success, bind, Except.bind, pure, Except.pure]⟩
+  simp only [readCell, IndexedColumn.ofColumn] at success
+  exact ⟨⟨physical.rowCount, rows⟩, by simp only [project, projectWith, success, bind, Except.bind, pure, Except.pure]⟩
 
 end Silmaril.Proofs.Formats.Arrow.RecursiveSchema.Batch.Rows

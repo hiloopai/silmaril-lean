@@ -86,6 +86,7 @@ private theorem leaf_sound {plan : Plan} (rep : Nat) (cell : Cell) (trace : List
         exact ⟨by rw [leafField, kind]; exact .int64, rfl⟩
       · contradiction
     | struct fields => contradiction
+    | boolean value => contradiction
     | list values => contradiction
 
 private theorem inner_sound {plan : Plan} (rep : Nat) (cell : Cell) (trace : List Atom)
@@ -112,6 +113,7 @@ private theorem inner_sound {plan : Plan} (rep : Nat) (cell : Cell) (trace : Lis
     | int32 word => contradiction
     | int64 word => contradiction
     | struct fields => contradiction
+    | boolean value => contradiction
 
 private theorem outer_sound {plan : Plan} {cell : Cell} {trace : List Atom}
     (accepted : Projection.outer plan cell = some trace) :
@@ -137,6 +139,7 @@ private theorem outer_sound {plan : Plan} {cell : Cell} {trace : List Atom}
     | int32 word => contradiction
     | int64 word => contradiction
     | struct fields => contradiction
+    | boolean value => contradiction
 
 public theorem row_sound {plan : Plan} (row : Row) (trace : List Atom)
     (accepted : Projection.row plan row = some trace) :

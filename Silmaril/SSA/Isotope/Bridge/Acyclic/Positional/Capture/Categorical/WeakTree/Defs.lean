@@ -1,7 +1,8 @@
 module
 
-public import Silmaril.SSA.Isotope.Bridge.Acyclic.Positional.Capture.Reverse.Defs
+public import Silmaril.SSA.Isotope.Bridge.Acyclic.Positional.Capture.Institution.Defs
 public import Silmaril.SSA.Isotope.LambdaSSA.Semantics.ITree.Ordered.Defs
+public import Silmaril.SSA.Isotope.LambdaSSA.Semantics.ITree.Typed.Thms
 
 /-! # Checked tables in the weak-tree Kleisli model
 
@@ -16,6 +17,7 @@ is observed as a weak tree of an exit position and its encoded payload. -/
 namespace Silmaril.Isotope.LambdaSSA.Acyclic.Positional.Capture.WeakTree
 
 open CategoryTheory
+open Silmaril.Isotope.Institution.Acyclic (CoherentRegionInterpretation)
 open LambdaSSA.Semantics.Categorical (ctxObj labelObj denoteRegion)
 open LambdaSSA.Semantics.Interaction (Transfer)
 open LambdaSSA.Semantics.Interaction.Typed
@@ -34,6 +36,13 @@ local notation "Atoms" => AtomValues.carrier (κ := κ)
 local notation "K" => typeJ (m := ModelTree Events)
 local notation "T" => LambdaSSA.Semantics.Categorical.ofMonadicTypeModel (τ := Ty κ)
 
+/-- The existing typed weak-tree interpretation, with coherence supplied by
+the agreement with erased primitives. -/
+noncomputable def rankedModel (M : Model (κ := κ) Events Φ) :
+    CoherentRegionInterpretation (σ := Ty κ) K Φ :=
+  letI := M.instructions
+  ⟨T, categoricalInstructions, regionTypingCoherent M.raw M.compatible⟩
+
 /-- The weak tree of an arrow into ordered exits at an input: each exit
 is its position and its encoded payload. -/
 noncomputable def exitTree (L : LCtx (Ty κ)) {X : Type (u + 1)}
@@ -44,8 +53,7 @@ noncomputable def exitTree (L : LCtx (Ty κ)) {X : Type (u + 1)}
 
 /-- The arrow of a checked table in the weak-tree model: the native
 denotation of its region, from the captured context to the ordered
-exits. The ranked institution's denotation of the entry of a checked
-table unfolds to this region denotation, in its own fixed universes. -/
+exits. -/
 noncomputable def arrow {d : Nat} {β : BoundCtx (Ty κ) d} {L : LCtx (Ty κ)}
     (M : Model (κ := κ) Events Φ) (c : CheckedTable Φ β L) :
     (K).obj (ctxObj T β.toList) ⟶ (K).obj (labelObj T L) :=

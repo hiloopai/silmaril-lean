@@ -1,0 +1,5 @@
+name = "wiki-fixture"
+defaultTargets = ["Wiki"]
+
+[[lean_lib]]
+name = "Wiki"

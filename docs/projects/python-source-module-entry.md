@@ -370,6 +370,12 @@ Exception identity and traceback observations are outside this profile.
 The runner saves the live callee before evaluating any argument. A module
 binding masks the builtin fallback, and a saved alias survives rebinding.
 A missing name or invalid named raise operand produces its defined error.
+A standalone module-level `raise name` uses the same live lookup and
+normalization and delivers its exact error with the reached namespace.
+In unchanged `support_exception.py`, each fixed profile retains `s = 1`
+and reports missing `TypeError`. Supplying the stock class separately
+delivers a `TypeError` with empty arguments. The raise emits no call
+receipt.
 An explicit call to a known noncallable value produces the call's own
 defined error. Immediate constructors emit no separate module receipt.
 General callable constructors, standalone instance construction, nontext
@@ -762,6 +768,66 @@ the selected binding only on successful completion. The runner gives the
 labelled invocation trace and a residual state that can be resumed with
 further fuel. Its prefix composition theorem agrees with
 a run using the combined fuel.
+
+Inside a checked ordinary function, a named call used as a statement may
+supply linked positional operands. The executor reads the live callee
+first, prepares arguments once from left to right, and discards the return
+value before continuing the body. Errors propagate with the reached heap.
+The seeded runner uses the same body executor for a published function
+invoked through its existing selector. The metadata collectors follow
+callee and argument emission order for their checked operand subset.
+
+A supplemental seed can supply the exact stock `object` class. The
+callee is resolved from the live namespace. A zero-argument call allocates
+a fresh witness in the closure heap, and copying the instance retains the
+same reference. For a name receiver in a linked ordinary function,
+`receiver.__class__` reads the current value and returns the stock class
+when the reached heap verifies that reference. This ordinary operand
+also runs through the Finite executor and through the seeded runner's
+existing published-call path. Other receivers are outside this attribute
+profile.
+
+The existing seeded equality helper can be resolved inside a linked
+function. Its projected callable reads from the live module-first
+namespace and uses the ordinary executor's argument preparation.
+The same checked equality rule covers exact integers and the exact stock
+`object` class pair. An integer mismatch retains the ordered pair in the
+assertion payload. The enclosing published call settles its own receipt.
+Fixed seed entries are unchanged.
+
+A linked positional argument can prepare one nested call through a name.
+The outer callee is read before its operands. The nested argument saves
+the inner callee, prepares its name and text literal operands left to
+right, and dispatches only a checked pure native operation. A supplemental `type` descriptor
+returns the stock `object` class for a live exact instance. The same
+descriptor works under an alias after rebinding. Operand calls needing an
+entered function frame or allocation remain outside this profile.
+Linked `left != right` for two names reads the operands left to right.
+After both reads succeed, the executor checks that the reached heap contains
+both exact stock-object witnesses and compares their references. The same
+witness yields false and distinct allocations yield true. Other operand
+pairs are outside this comparison profile.
+
+The linked pinned `___assertTrue` descriptor accepts an exact Boolean.
+False raises an assertion with the Boolean as its payload. The descriptor
+is resolved from the live namespace, so a saved helper remains usable
+after its original binding is shadowed. With supplemental stock `object`
+and `type` and either pinned equality and truth helper placement, the
+byte-exact `test_object_class.py` prefix through line 8 completes.
+The linked pinned `___assertFalse` descriptor uses the same checked Boolean
+rule with the opposite expected value. A true operand raises with the
+Boolean payload `True`. A supplemental stock `hasattr` descriptor validates
+the exact object's reference in the reached heap. It recognizes
+`__class__` and missing text names that lack the double-underscore prefix.
+Other double-underscore names and nonstock receivers with text names are
+outside the profile. An exact integer attribute name raises a type error
+after argument preparation and before any receiver query.
+
+With stock `hasattr` and the pinned false helper also supplied, the prefix
+through line 9 completes in both runners and CPython 3.13.5. The next
+complete statement is the rejected linked `try` block at lines 11–16,
+whose protected body attempts an attribute store and whose handler uses a
+tuple filter. The four fixed profiles are unchanged.
 
 The adjacent keyword discard profile checks a bare call immediately
 after its undecorated function definition. The definition has one required

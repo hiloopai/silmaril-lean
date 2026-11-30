@@ -1,0 +1,63 @@
+{
+  "lexicon": 1,
+  "id": "inc.compsci.covalence.prolly.node",
+  "defs": {
+    "main": {
+      "type": "object",
+      "description": "A userspace Prolly routing node. It has no logical authority.",
+      "required": [
+        "policy",
+        "level",
+        "logical",
+        "items"
+      ],
+      "properties": {
+        "policy": {
+          "type": "string"
+        },
+        "level": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "logical": {
+          "type": "cid-link"
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "ref",
+            "ref": "inc.compsci.covalence.prolly.node#item"
+          }
+        },
+        "meta": {
+          "type": "ref",
+          "ref": "inc.compsci.covalence.defs#metadata",
+          "description": "Semantically neutral metadata; never affects meaning."
+        }
+      }
+    },
+    "item": {
+      "type": "object",
+      "required": [
+        "key",
+        "logical"
+      ],
+      "properties": {
+        "key": {
+          "type": "cid-link"
+        },
+        "logical": {
+          "type": "cid-link"
+        },
+        "index": {
+          "type": "cid-link"
+        },
+        "meta": {
+          "type": "ref",
+          "ref": "inc.compsci.covalence.defs#metadata",
+          "description": "Semantically neutral metadata; never affects meaning."
+        }
+      }
+    }
+  }
+}

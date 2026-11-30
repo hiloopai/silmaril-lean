@@ -96,5 +96,36 @@ theorem head_nonfunction (h : s.asFunction = none) : head invalid s = invalid .h
 theorem tail_nonsequence (h : s.asSequence = none) : tail invalid s = invalid .tail [s] := by
   simp [tail, h]
 
+theorem selectSeq_nonsequence (test : Value.{u} → Value.{u}) (h : s.asSequence = none) :
+    s.selectSeq test = none := by simp [selectSeq, h]
+
+theorem selectSeq_nonboolean (test : Value.{u} → Value.{u}) (xs : List Value.{u})
+    (hx : x ∈ xs) (bad : ∀ b : Bool, test x ≠ boolean b) :
+    (tuple xs).selectSeq test = none := by
+  have h : ¬ ∀ y ∈ xs, ∃ b : Bool, test y = boolean b := fun all => (all x hx).elim bad
+  simp only [selectSeq, asSequence_tuple, ite_eq_right h]
+
+theorem selectSeq_tuple (test : Value.{u} → Value.{u}) (keep : Value.{u} → Bool)
+    (xs : List Value.{u}) (agrees : ∀ x ∈ xs, test x = boolean (keep x)) :
+    (tuple xs).selectSeq test = some (tuple (xs.filter keep)) :=
+  SequenceProofs.selectSeq_tuple test keep xs agrees
+
 end Value
+
+/-- The pinned `F` recurrence preserves the order and multiplicity of the
+entries that pass the test. -/
+theorem selectSeqPrefix_eq_filter {α : Type u} (keep : α → Bool) (xs : List α) :
+    selectSeqPrefix keep xs = xs.filter keep :=
+  SequenceProofs.selectSeqPrefix_eq_filter keep xs
+
+theorem selectSeqPrefix_snoc {α : Type u} (keep : α → Bool) (xs : List α) (x : α) :
+    selectSeqPrefix keep (xs ++ [x]) =
+      if keep x then selectSeqPrefix keep xs ++ [x] else selectSeqPrefix keep xs := by
+  simp [selectSeqPrefix, List.foldl_append]
+
+theorem Value.selectSeq_reference (test : Value.{u} → Value.{u}) (keep : Value.{u} → Bool)
+    (xs : List Value.{u}) (agrees : ∀ x ∈ xs, test x = boolean (keep x)) :
+    (tuple xs).selectSeq test = some (tuple (selectSeqPrefix keep xs)) := by
+  rw [selectSeqPrefix_eq_filter, selectSeq_tuple test keep xs agrees]
+
 end Silmaril.Logic.Temporal.TLA.Data.Tagged

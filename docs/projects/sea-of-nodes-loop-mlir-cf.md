@@ -64,6 +64,91 @@ The proof concerns the repository's typed pure CF fragment with fixed-width bit
 vectors, its executable CFG, and its partial semantics.
 [MLIR ControlFlow dialect](https://mlir.llvm.org/docs/Dialects/ControlFlowDialect/)
 
+## Header Φ readback
+
+Import `Silmaril.SSA.SeaOfNodes.Loop.MLIR.CF.Phi.Thms`
+and use `Bank.Phi.readRows g` to inspect the two header arrivals of
+`Bank.lower g`. The entry index selects the preheader's unconditional
+branch. The backedge index selects the header's true slot. They remain
+distinct occurrences even though both target the header. The false slot
+transfers the result to the separate exit block.
+[Readback API](../../Silmaril/SSA/SeaOfNodes/Loop/MLIR/CF/Phi/Thms.lean)
+
+`rows.view` transposes the typed operands into a `PhiView` table.
+`rows.edge_is_actual` proves that readback recovers the exact CF
+label and ordered operand list in each predecessor's post-body scope.
+`rows.entry_frame` and `rows.backedge_frame` identify the recovered
+packets with the native initial bank and taken feedback bank.
+The view covers the two incoming header edges of this emitter.
+
+The mixed-width fixture reads `(2 : i8, 11 : i16)` at the preheader
+and `(3 : i8, 19 : i16)` after one backedge. The next header test
+exits with `19`.
+[Checked fixture](../../Silmaril/Proofs/SSA/SeaOfNodes/Loop/MLIR/CF/Phi/Regression.lean)
+
+```sh
+lake build --wfail +Silmaril.Proofs.SSA.SeaOfNodes.Loop.MLIR.CF.Phi.Regression
+```
+
+### Executing the recovered columns
+
+Import `Silmaril.SSA.SeaOfNodes.Loop.MLIR.CF.Phi.Execution.Thms`.
+`rows.enter` executes the emitted preheader producers and reads the
+entry column. `rows.headerStep?` evaluates the emitted header producers
+and guard, then reads the feedback column on true or evaluates the
+original CF exit edge on false. Column reads use one predecessor
+environment for all operands.
+
+`rows.run_eq input fuel` proves that `rows.run input fuel` agrees with
+the original emitted CFG at every block budget, including exhaustion.
+The exit block uses its own unit of fuel. `rows.run_backedges` gives
+the native backedge-budget form. In the mixed-width fixture, two
+blocks remain after the taken latch. Passing the entry packet there
+exhausts the budget instead of returning `19`.
+[Execution laws](../../Silmaril/SSA/SeaOfNodes/Loop/MLIR/CF/Phi/Execution/Thms.lean) ·
+[Runnable regression](../../Silmaril/Proofs/SSA/SeaOfNodes/Loop/MLIR/CF/Phi/Regression.lean)
+
+### Comparing finite returns with numbered θ
+
+`rows.returns_iff_theta input value` compares the actual Φ-driven CF
+run with `g.lowerTheta.run` at a fixed returned word. Both emitters
+start from the same native `Bank.Program`. The CF input is `Env Γ`
+and θ receives `sourceInputs input` in the runtime induced by
+`Loop.MLIR.CF.model`. The shared profile has word-valued captures
+and carried arguments at arbitrary positive widths, a predicate
+guard, and a single word result. The native entry and feedback
+columns determine the carried bank.
+
+The theorem has a CF block-fuel witness on one side and a numbered
+θ bound on the other. In the mixed-width fixture, one feedback
+updates the byte counter and the halfword payload. CF returns
+`19` at fuel `4`, and θ returns `19` at bound `2`. Both
+executions exhaust their respective one-below budgets.
+[Finite-return bridge](../../Silmaril/SSA/SeaOfNodes/Loop/MLIR/CF/Phi/Theta/Thms.lean) ·
+[Runnable regression](../../Silmaril/Proofs/SSA/SeaOfNodes/Loop/MLIR/CF/Phi/Regression.lean)
+
+## Two-backedge quad loop
+
+`TwoBackedges.MLIR.CF.Phi.readRows` reads three terminators from the
+emitted five-block source table. The external preheader represents
+source block `0`. The two feedback blocks retain source labels
+`3` and `4`. All three predecessors use their sole unconditional slot
+to reach header `1`, and each has a separate `PhiView` column.
+`rows.edge_is_actual` recovers the entire typed edge, preserving the
+ordered register widths. `rows.feedback_bank` relates each decoded
+column to its side's native post-assignment bank.
+[Two-backedge API](../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/TwoBackedges/MLIR/CF/Phi/Thms.lean)
+
+The fixture carries two predicate bits, an `i8` byte, and an `i16`
+halfword. The two actual dispatch paths return `19` and `33`.
+Substituting the other feedback packet at the common header changes
+the return from `19` to `33` at the same continuation budget.
+[Runnable regression](../../Silmaril/Proofs/SSA/SeaOfNodes/Quads/Loop/Tail/TwoBackedges/MLIR/CF/Phi/Regression.lean)
+
+```sh
+lake build --wfail +Silmaril.Proofs.SSA.SeaOfNodes.Quads.Loop.Tail.TwoBackedges.MLIR.CF.Phi.Regression
+```
+
 ## Signed i64 operations shared with RTL
 
 The bank emitter maps subtraction to flag-free `arith.subi` and signed

@@ -90,6 +90,18 @@ adjoint signature functors induce a correspondence between the two kinds of
 translation. The theory includes consequence borrowing, theory colimits and
 Grothendieck constructions for combining a graph of institutions.
 
+`Spec.institution I` takes axiom presentations as signatures and uses signature
+maps whose translated axioms follow from the target axioms. Its sentences come
+from `I` and its models satisfy the presentation's axioms. `Spec.restrict`
+compares these rooms with their ambient rooms, and `Spec.entails_iff` and
+`Spec.unsatisfiable_iff` translate local premises into ambient obligations by
+adjoining the axioms. Import `Silmaril.Logic.Institution.Specification.Logic.Thms`
+to lift a chosen `LogicalSystem` along syntactic presentation morphisms, which
+send axioms to axioms. The lift preserves soundness and uses the same restricted
+model classes. The checked examples give a propositional refutation without a
+decision procedure and a HOL Light derivation using presentation axioms.
+Concrete undecidability would require a separate theorem.
+
 A comorphism's satisfaction law transports truth. Borrowing consequence in the
 opposite direction additionally needs model expansion: every source model must
 come from a target model, or the appropriate weaker condition in the theorem.

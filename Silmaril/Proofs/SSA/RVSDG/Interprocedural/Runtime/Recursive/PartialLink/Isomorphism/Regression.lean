@@ -13,11 +13,14 @@ import Silmaril.SSA.RVSDG.Interprocedural.Isomorphism.Thms
 import Silmaril.SSA.RVSDG.Thms
 import Silmaril.SSA.RVSDG.NestedTheta.Thms
 import Silmaril.SSA.RVSDG.NestedTheta.Isomorphism.Thms
+import Silmaril.SSA.RVSDG.NestedTheta.Isomorphism.Terms.Thms
 import Silmaril.SSA.RVSDG.Interprocedural.Runtime.Recursive.Continuation.Partial.Thms
 meta import Silmaril.SSA.RVSDG.Interprocedural.Runtime.Recursive.PartialLink.Isomorphism.RecursiveCall.Numbered.Admission.Prefix.Graph.Infer.Defs
 meta import Silmaril.SSA.RVSDG.Interprocedural.Runtime.Recursive.PartialLink.Isomorphism.RecursiveCall.Numbered.Admission.Prefix.Graph.Import.Allocation.Thms
 
 namespace Silmaril.SSA.RVSDG.Interprocedural.Runtime.Recursive.PartialLink.Isomorphism.Tests
+
+open NestedTheta.Term (isomorphic_toGraph_iff)
 
 open Continuation.Partial (Config Eval Primitives Site)
 open Continuation.Partial.Executable (Actions runFor)
@@ -349,11 +352,12 @@ private def recursiveR : OmegaTerm Op args [fn.port] [[], [global], [fn.port]] :
     .ret (.cons (.output (2 : Fin 3) .head) .nil)⟩
 
 private theorem groupsIso : groupL.Renumbered (renameVertex positions) groupR :=
-  ⟨⟨rfl, rfl⟩, Fin.cases ⟨⟨rfl, rfl⟩, memberBodyIso⟩ (fun i => i.elim0)⟩
+  ⟨⟨rfl, rfl⟩, Fin.cases ⟨⟨rfl, rfl⟩, (isomorphic_toGraph_iff _ _).mp memberBodyIso⟩ (fun i => i.elim0)⟩
 
 private theorem recursiveIso : recursiveL.toGraph.RenumberedBy recursiveR.toGraph positions :=
   (recursiveL.renumberedBy_toGraph_iff recursiveR positions).2
-    ⟨Fin.cases (.delta ⟨⟨rfl, rfl⟩, noChildren_refl _ (fun i => Fin.cases rfl (fun j => j.elim0) i)⟩)
+    ⟨Fin.cases (.delta ⟨⟨rfl, rfl⟩, (NestedTheta.Term.isomorphic_ofBase_toGraph_iff _ _).mp
+      (noChildren_refl _ (fun i => Fin.cases rfl (fun j => j.elim0) i))⟩)
       (Fin.cases (.phi groupsIso) (Fin.cases (.phi ⟨⟨rfl, rfl⟩, fun i => i.elim0⟩) (fun i => i.elim0))), rfl⟩
 
 private theorem recursiveOrder : Ordered Op (renameVertex positions) args [fn.port]
@@ -733,11 +737,13 @@ private def branchRefR : machine.Val branchFn.port :=
   .member (.cons (globalValue 1 8) .nil) branchGroupR.toGraph.definitions 0
 
 private theorem branchGroupsIso : branchGroupL.Renumbered (renameVertex positions) branchGroupR :=
-  ⟨⟨rfl, rfl⟩, Fin.cases ⟨⟨rfl, rfl⟩, branchBodyWithIso .seed⟩ (fun i => i.elim0)⟩
+  ⟨⟨rfl, rfl⟩, Fin.cases ⟨⟨rfl, rfl⟩, (isomorphic_toGraph_iff _ _).mp (branchBodyWithIso .seed)⟩
+    (fun i => i.elim0)⟩
 
 private theorem branchModulesIso : branchModuleL.toGraph.RenumberedBy branchModuleR.toGraph positions :=
   (branchModuleL.renumberedBy_toGraph_iff branchModuleR positions).2
-    ⟨Fin.cases (.delta ⟨⟨rfl, rfl⟩, noChildren_refl _ (fun i => Fin.cases rfl (fun j => j.elim0) i)⟩)
+    ⟨Fin.cases (.delta ⟨⟨rfl, rfl⟩, (NestedTheta.Term.isomorphic_ofBase_toGraph_iff _ _).mp
+      (noChildren_refl _ (fun i => Fin.cases rfl (fun j => j.elim0) i))⟩)
       (Fin.cases (.phi branchGroupsIso) (Fin.cases (.phi ⟨⟨rfl, rfl⟩, fun i => i.elim0⟩) (fun i => i.elim0))), rfl⟩
 
 private theorem branchOrder : Ordered Op (renameVertex positions) args [branchFn.port]
@@ -907,14 +913,16 @@ private def wrappedIds : GlobalRel := fun left right =>
   left.1 = right.1 ∧ renameVertex wrappedPositions left.2 = right.2
 
 private theorem wrappedGroupsIso : branchGroupL.Renumbered (renameVertex wrappedPositions) branchGroupR :=
-  ⟨⟨rfl, rfl⟩, Fin.cases ⟨⟨rfl, rfl⟩, branchBodyWithIso .seed⟩ (fun i => i.elim0)⟩
+  ⟨⟨rfl, rfl⟩, Fin.cases ⟨⟨rfl, rfl⟩, (isomorphic_toGraph_iff _ _).mp (branchBodyWithIso .seed)⟩
+    (fun i => i.elim0)⟩
 
 private theorem wrapperIso : wrapperL.Renumbered (renameVertex wrappedPositions) wrapperR :=
-  ⟨⟨rfl, rfl⟩, NestedTheta.Graph.Isomorphic.refl _⟩
+  ⟨⟨rfl, rfl⟩, (isomorphic_toGraph_iff _ _).mp (.refl _)⟩
 
 private theorem wrappedIso : wrappedL.toGraph.RenumberedBy wrappedR.toGraph wrappedPositions :=
   (wrappedL.renumberedBy_toGraph_iff wrappedR wrappedPositions).2
-    ⟨Fin.cases (.delta ⟨⟨rfl, rfl⟩, noChildren_refl _ (fun i => Fin.cases rfl (fun j => j.elim0) i)⟩)
+    ⟨Fin.cases (.delta ⟨⟨rfl, rfl⟩, (NestedTheta.Term.isomorphic_ofBase_toGraph_iff _ _).mp
+      (noChildren_refl _ (fun i => Fin.cases rfl (fun j => j.elim0) i))⟩)
       (Fin.cases (.phi wrappedGroupsIso) (Fin.cases (.phi ⟨⟨rfl, rfl⟩, fun i => i.elim0⟩)
         (Fin.cases (.lambda wrapperIso) (fun i => i.elim0)))), rfl⟩
 
@@ -1607,21 +1615,24 @@ private abbrev profilePositions := Equiv.refl (Fin 5)
 
 private theorem firstProfileIso :
     (firstProfileGroup false).Renumbered (renameVertex profilePositions) (firstProfileGroup true) :=
-  ⟨⟨rfl, rfl⟩, Fin.cases ⟨⟨rfl, rfl⟩, branchBodyWithIso .seed⟩ (fun i => i.elim0)⟩
+  ⟨⟨rfl, rfl⟩, Fin.cases ⟨⟨rfl, rfl⟩, (isomorphic_toGraph_iff _ _).mp (branchBodyWithIso .seed)⟩
+    (fun i => i.elim0)⟩
 
 private theorem secondProfileIso :
     (secondProfileGroup false true).Renumbered (renameVertex profilePositions) (secondProfileGroup true true) :=
-  ⟨⟨rfl, rfl⟩, Fin.cases ⟨⟨rfl, rfl⟩, branchBodyWithIso .gain⟩ (fun i => i.elim0)⟩
+  ⟨⟨rfl, rfl⟩, Fin.cases ⟨⟨rfl, rfl⟩, (isomorphic_toGraph_iff _ _).mp (branchBodyWithIso .gain)⟩
+    (fun i => i.elim0)⟩
 
 private theorem profileLambdaIso : profileLambda.Renumbered (renameVertex profilePositions) profileLambda :=
-  ⟨⟨rfl, rfl⟩, NestedTheta.Graph.Isomorphic.refl _⟩
+  ⟨⟨rfl, rfl⟩, (isomorphic_toGraph_iff _ _).mp (.refl _)⟩
 
 private theorem profileGraphIso : (profileGraph false true).RenumberedBy (profileGraph true true) profilePositions := by
   refine ⟨?_, rfl⟩
   exact Fin.cases (.delta ⟨⟨rfl, rfl⟩, noChildren_refl _ (fun i => Fin.cases rfl (fun j => j.elim0) i)⟩)
     (Fin.cases (.delta ⟨⟨rfl, rfl⟩, noChildren_refl _ (fun i => Fin.cases rfl (fun j => j.elim0) i)⟩)
-      (Fin.cases (.phi firstProfileIso) (Fin.cases (.phi secondProfileIso)
-        (Fin.cases (.lambda profileLambdaIso) (fun i => i.elim0)))))
+      (Fin.cases (.phi ((PhiTerm.renumbered_toGraph_iff _ _ _).mpr firstProfileIso))
+        (Fin.cases (.phi ((PhiTerm.renumbered_toGraph_iff _ _ _).mpr secondProfileIso))
+        (Fin.cases (.lambda ((LambdaTerm.renumbered_toGraph_iff _ _ _).mpr profileLambdaIso)) (fun i => i.elim0)))))
 
 private def profileTerm (right : Bool) :
     OmegaTerm Op args captureExports [[global], [global], [branchFn.port], [branchFn.port], [branchFn.port]] :=
@@ -1785,15 +1796,17 @@ example (right : Bool) : (match Executable.run actions 10 73 (crossModule right 
 private abbrev crossPositions := Equiv.refl (Fin crossSigs.length)
 
 private theorem crossEarlierIso : (crossEarlier false).Renumbered (renameVertex crossPositions) (crossEarlier true) :=
-  ⟨⟨rfl, rfl⟩, Fin.cases ⟨⟨rfl, rfl⟩, branchBodyWithIso .seed⟩ (fun i => i.elim0)⟩
+  ⟨⟨rfl, rfl⟩, Fin.cases ⟨⟨rfl, rfl⟩, (isomorphic_toGraph_iff _ _).mp (branchBodyWithIso .seed)⟩
+    (fun i => i.elim0)⟩
 
 private theorem crossLaterIso : (crossLater false).Renumbered (renameVertex crossPositions) (crossLater false) :=
-  ⟨⟨rfl, rfl⟩, Fin.cases ⟨⟨rfl, rfl⟩, NestedTheta.Graph.Isomorphic.refl _⟩ (fun i => i.elim0)⟩
+  ⟨⟨rfl, rfl⟩, Fin.cases ⟨⟨rfl, rfl⟩, (isomorphic_toGraph_iff _ _).mp (.refl _)⟩ (fun i => i.elim0)⟩
 
 private theorem crossIso : (crossModule false false).toGraph.RenumberedBy
     (crossModule true false).toGraph crossPositions :=
   ⟨Fin.cases (.delta ⟨⟨rfl, rfl⟩, noChildren_refl _ (fun i => Fin.cases rfl (fun j => j.elim0) i)⟩)
-    (Fin.cases (.phi crossEarlierIso) (Fin.cases (.phi crossLaterIso) (fun i => i.elim0))), rfl⟩
+    (Fin.cases (.phi ((PhiTerm.renumbered_toGraph_iff _ _ _).mpr crossEarlierIso))
+      (Fin.cases (.phi ((PhiTerm.renumbered_toGraph_iff _ _ _).mpr crossLaterIso)) (fun i => i.elim0))), rfl⟩
 
 private theorem crossOrder : Ordered Op (renameVertex crossPositions) crossImports crossExports
     (crossModule false false).toGraph.toTerm.region (crossModule true false).toGraph.toTerm.region := by
@@ -1939,8 +1952,8 @@ private theorem lambdaOnlyOrder : Ordered Op (renameVertex crossPositions) cross
     (lambdaOnlyModule false).toGraph.toTerm.region (lambdaOnlyModule false).toGraph.toTerm.region := by
   simp only [OmegaTerm.toTerm_toGraph]
   exact .bind rfl (.delta ⟨rfl, rfl⟩ seedTerm)
-    (.bind rfl (.lambda ⟨⟨rfl, rfl⟩, NestedTheta.Graph.Isomorphic.refl _⟩)
-      (.bind rfl (.lambda ⟨⟨rfl, rfl⟩, NestedTheta.Graph.Isomorphic.refl _⟩) (.ret _ _)))
+    (.bind rfl (.lambda ⟨⟨rfl, rfl⟩, (isomorphic_toGraph_iff _ _).mp (.refl _)⟩)
+      (.bind rfl (.lambda ⟨⟨rfl, rfl⟩, (isomorphic_toGraph_iff _ _).mp (.refl _)⟩) (.ret _ _)))
 
 private theorem lambdaOnlyPlanFound : (lambdaOnlyPlan false).isSome = true := by decide +kernel
 

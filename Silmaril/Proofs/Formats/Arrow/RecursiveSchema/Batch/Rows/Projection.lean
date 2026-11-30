@@ -34,10 +34,10 @@ theorem readCell_wire {depth slot : Nat} {column : Column} {cell : Cell}
     (read : readCell depth (IndexedColumn.ofColumn column) slot = .ok cell) :
     CellWire column slot cell := by
   induction depth generalizing column slot cell with
-  | zero => simp [readCell] at read
+  | zero => simp [readCell, readCellWith] at read
   | succ depth ih =>
     obtain ⟨presence, payload, children⟩ := column
-    simp only [IndexedColumn.ofColumn, readCell] at read
+    simp only [IndexedColumn.ofColumn, IndexedColumn.ofColumnWith, readCell, readCellWith] at read
     by_cases visible : presence.visible[slot]? = some true
     · have reached : Reached presence slot := visible
       cases valid : presence.valid[slot]? with
@@ -51,22 +51,32 @@ theorem readCell_wire {depth slot : Nat} {column : Column} {cell : Cell}
         | true =>
           have present : Present presence slot := ⟨reached, valid⟩
           cases payload with
+          | boolean bits =>
+            cases children with
+            | cons _ _ => simp [visible, valid, standardProjector, indexedBranch, primitiveCell, Except.map, IndexedPayload.ofPayload] at read
+            | nil =>
+              cases bit : bits[slot]? with
+              | none => simp [visible, valid, standardProjector, indexedBranch, primitiveCell, Except.map, IndexedPayload.ofPayload, bit, throw] at read
+              | some value =>
+                simp [visible, valid, standardProjector, indexedBranch, primitiveCell, Except.map, IndexedPayload.ofPayload, bit, pure, Except.pure] at read
+                subst cell
+                exact .boolean present bit
           | int32 words =>
             cases word : words[slot]? with
-            | none => simp [visible, valid, IndexedPayload.ofPayload, word, throw] at read
+            | none => simp [visible, valid, standardProjector, indexedBranch, primitiveCell, Except.map, IndexedPayload.ofPayload, word, throw] at read
             | some value =>
-              simp [visible, valid, IndexedPayload.ofPayload, word, pure, Except.pure] at read
+              simp [visible, valid, standardProjector, indexedBranch, primitiveCell, Except.map, IndexedPayload.ofPayload, word, pure, Except.pure] at read
               subst cell
               exact .int32 present word
           | int64 words =>
             cases word : words[slot]? with
-            | none => simp [visible, valid, IndexedPayload.ofPayload, word, throw] at read
+            | none => simp [visible, valid, standardProjector, indexedBranch, primitiveCell, Except.map, IndexedPayload.ofPayload, word, throw] at read
             | some value =>
-              simp [visible, valid, IndexedPayload.ofPayload, word, pure, Except.pure] at read
+              simp [visible, valid, standardProjector, indexedBranch, primitiveCell, Except.map, IndexedPayload.ofPayload, word, pure, Except.pure] at read
               subst cell
               exact .int64 present word
           | struct =>
-            simp only [visible, valid, IndexedPayload.ofPayload, bne_self_eq_false, Bool.false_eq_true,
+            simp only [visible, valid, standardProjector, indexedBranch, IndexedPayload.ofPayload, bne_self_eq_false, Bool.false_eq_true,
               ite_false, List.mapM_map] at read
             obtain ⟨fields, decoded, read⟩ := bind_ok read
             cases Except.ok.inj read
@@ -76,18 +86,18 @@ theorem readCell_wire {depth slot : Nat} {column : Column} {cell : Cell}
             exact (List.mapM_eq_ok_iff_forall₂.mp decoded).imp fun _ _ field => ih field
           | list offsets =>
             cases children with
-            | nil => simp [visible, valid, IndexedPayload.ofPayload, throw] at read
+            | nil => simp [visible, valid, standardProjector, indexedBranch, IndexedPayload.ofPayload, throw] at read
             | cons child rest =>
               cases rest with
-              | cons other rest => simp [visible, valid, IndexedPayload.ofPayload, throw] at read
+              | cons other rest => simp [visible, valid, standardProjector, indexedBranch, IndexedPayload.ofPayload, throw] at read
               | nil =>
                 cases lo : offsets[slot]? with
-                | none => simp [visible, valid, IndexedPayload.ofPayload, lo, throw] at read
+                | none => simp [visible, valid, standardProjector, indexedBranch, IndexedPayload.ofPayload, lo, throw] at read
                 | some start =>
                   cases hi : offsets[slot + 1]? with
-                  | none => simp [visible, valid, IndexedPayload.ofPayload, lo, hi, throw] at read
+                  | none => simp [visible, valid, standardProjector, indexedBranch, IndexedPayload.ofPayload, lo, hi, throw] at read
                   | some stop =>
-                    simp only [visible, valid, IndexedPayload.ofPayload, bne_self_eq_false,
+                    simp only [visible, valid, standardProjector, indexedBranch, IndexedPayload.ofPayload, bne_self_eq_false,
                       Bool.false_eq_true, ite_false, List.map_cons, List.map_nil, lo, hi] at read
                     split at read
                     · contradiction
@@ -109,7 +119,7 @@ theorem readCell_wire {depth slot : Nat} {column : Column} {cell : Cell}
 theorem project_wire {depth : Nat} {physical : Formats.Arrow.RecursiveSchema.Batch.Semantics.Observation}
     {logical : Observation} (read : project depth physical = .ok logical) :
     ProjectionWire physical logical := by
-  unfold project at read
+  unfold project projectWith at read
   obtain ⟨rows, decoded, read⟩ := bind_ok read
   cases Except.ok.inj read
   refine ⟨rfl, (List.mapM_eq_ok_iff_forall₂.mp decoded).imp ?_⟩

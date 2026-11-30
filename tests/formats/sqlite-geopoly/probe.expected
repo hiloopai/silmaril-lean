@@ -1,0 +1,21 @@
+3.54.1|2026-10-16 14:45:20 555e07ef33f69a0957d24d8e555b702464a131d6f1607f4c3c1e4551e8e6ca76|1
+identical|4|4|2|2|2
+rotated start|4|4|2|2|2
+reversed order|4|4|2|2|2
+edge contact|0|0|0|0|0
+vertex contact|0|0|0|0|0
+inside|3|2|0|1|2
+inside with shared edge|3|2|0|1|2
+proper overlap|1|1|0|0|1
+separate|0|0|0|0|0
+null polygon|NULL|NULL|NULL|NULL|NULL
+rejected text|NULL|NULL|NULL|NULL|NULL
+rejected blob|NULL|NULL|NULL|NULL|NULL
+rejected integer|NULL|NULL|NULL|NULL|NULL
+triangle contacts and boxes|0|0|0|3
+point interior/boundary/exterior|2|1|0|1|1
+point coordinate coercion|1|1
+coordinate quantization|4|2|1
+collinear edge subdivision|27.0|27.0|4|4|3|1|0|0
+scalar rejection|NULL|NULL
+rejected full scan|0

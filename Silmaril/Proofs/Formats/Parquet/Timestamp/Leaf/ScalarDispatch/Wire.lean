@@ -85,6 +85,23 @@ private theorem scalarDispatch_widen {metadata : Footer.ColumnMetadata} {rows ta
     exact ⟨⟨index, dict, fun id member => .inr ((permitted id member).imp_right Or.inr),
       .inr (.inr tag)⟩, tag⟩
 
+theorem checkGroupWith_exact {limits : Leaf.Limits} {bound : Bound}
+    {profile : Profile bound} {index : Nat} {group : CheckedGroup}
+    (checked : checkGroupWith limits bound profile index = .ok group) :
+    profile.selectChunk limits index = .ok group.chunk ∧
+      Parquet.Page.readChunk limits.framing bound.snapshot.bytes group.chunk.span = .ok group.frames ∧
+      Parquet.Page.Chain group.chunk.span group.chunk.span.start group.chunk.span.stop group.frames ∧
+      (group.frames.map Leaf.Internal.pageSlots).sum = group.chunk.group.numRows.toNat := by
+  unfold checkGroupWith at checked
+  obtain ⟨chunk, selected, checked⟩ := bind_ok checked
+  obtain ⟨frames, parsed, checked⟩ := bind_ok checked
+  have wire := mapError_ok parsed
+  by_cases rows : (frames.map Leaf.Internal.pageSlots).sum = chunk.group.numRows.toNat
+  · simp [rows, pure, Except.pure] at checked
+    subst group
+    exact ⟨selected, wire, (Parquet.Page.readChunk_chain wire).2.2, rows⟩
+  · simp [rows, Bind.bind, Except.bind] at checked
+
 theorem checkGroup_wire {limits : Leaf.Limits} {bound : Bound} {index : Nat}
     {group : CheckedGroup} (checked : checkGroup limits bound index = .ok group) :
     Leaf.selectChunkWith .scalarDispatch limits bound index = .ok group.chunk ∧
@@ -99,20 +116,14 @@ theorem checkGroup_wire {limits : Leaf.Limits} {bound : Bound} {index : Nat}
       Parquet.Page.readChunk limits.framing bound.snapshot.bytes group.chunk.span = .ok group.frames ∧
       Parquet.Page.Chain group.chunk.span group.chunk.span.start group.chunk.span.stop group.frames ∧
       (group.frames.map Leaf.Internal.pageSlots).sum = group.chunk.group.numRows.toNat := by
-  unfold checkGroup at checked
-  obtain ⟨chunk, selected, checked⟩ := bind_ok checked
-  obtain ⟨frames, parsed, checked⟩ := bind_ok checked
-  have wire := mapError_ok parsed
-  by_cases rows : (frames.map Leaf.Internal.pageSlots).sum = chunk.group.numRows.toNat
-  · simp [rows, pure, Except.pure] at checked
-    subst group
-    obtain ⟨original, column, _, _, _, codec, metadata, _, span, _⟩ := Leaf.selectChunkWith_sound selected
-    have noDict := (scalarDispatch_metadata.mp metadata).2.1
-    have offset := Footer.checkDataSpan_some_iff.mp (by
-      simpa [Parquet.Page.columnSpan, noDict] using span)
-    exact ⟨selected, original, column, by simpa [Leaf.ChunkEncoding.admitsCodec, or_assoc] using codec,
-      noDict, offset.1, offset.2.1, wire, (Parquet.Page.readChunk_chain wire).2.2, rows⟩
-  · simp [rows, Bind.bind, Except.bind] at checked
+  obtain ⟨selected, wire, chain, rows⟩ := checkGroupWith_exact checked
+  change Leaf.selectChunkWith .scalarDispatch limits bound index = .ok group.chunk at selected
+  obtain ⟨original, column, _, _, _, codec, metadata, _, span, _⟩ := Leaf.selectChunkWith_sound selected
+  have noDict := (scalarDispatch_metadata.mp metadata).2.1
+  have offset := Footer.checkDataSpan_some_iff.mp (by
+    simpa [Parquet.Page.columnSpan, noDict] using span)
+  exact ⟨selected, original, column, by simpa [Leaf.ChunkEncoding.admitsCodec, or_assoc] using codec,
+    noDict, offset.1, offset.2.1, wire, chain, rows⟩
 
 theorem checkGroup_encodings {limits : Leaf.Limits} {bound : Bound} {index : Nat}
     {group : CheckedGroup} (checked : checkGroup limits bound index = .ok group) :
@@ -245,15 +256,16 @@ theorem decodePage_wire {scalars : Limits} {limits : ScalarPage.Limits}
     have ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, count, _⟩ := wire
     exact ⟨count, .split, tag, advertised, by simpa only [ite_eq_right zstd] using wire⟩
 
-theorem readGroup_wire {scalars : Limits} {limits : Leaf.Limits} {bound : Bound} {index : Nat} {slots : Slots bound}
-    (read : readGroup scalars limits bound index = .ok slots) :
-    ∃ group pages, checkGroup limits bound index = .ok group ∧
+theorem readGroupWith_wire {scalars : Limits} {limits : Leaf.Limits} {bound : Bound}
+    {profile : Profile bound} {index : Nat} {slots : Slots bound}
+    (read : readGroupWith scalars limits bound profile index = .ok slots) :
+    ∃ group pages, checkGroupWith limits bound profile index = .ok group ∧
       List.Forall₂ (PageWire scalars limits.page bound group.chunk.column.metadata.codec
         group.chunk.column.metadata.encodings) group.frames pages ∧
       slots = pages.flatten.map (Option.map bound.binding.descriptor.decode) ∧
       slots.map (Option.map Ticks.ticks) = pages.flatten.map (Option.map Int64.toInt) ∧
       slots.length = group.chunk.group.numRows.toNat := by
-  unfold readGroup at read
+  unfold readGroupWith at read
   obtain ⟨group, checked, read⟩ := bind_ok read
   obtain ⟨pages, decoded, read⟩ := bind_ok read
   have raw : List.Forall₂ (PageWire scalars limits.page bound group.chunk.column.metadata.codec
@@ -273,18 +285,30 @@ theorem readGroup_wire {scalars : Limits} {limits : Leaf.Limits} {bound : Bound}
     apply List.map_congr_left
     intro slot _
     cases slot <;> rfl
-  · obtain ⟨_, _, _, _, _, _, _, _, _, rows⟩ := checkGroup_wire checked
+  · obtain ⟨_, _, _, rows⟩ := checkGroupWith_exact checked
     rw [mapped, List.length_map, List.length_flatten, counts, rows]
 
-theorem readGroup_first_page_error {scalars : Limits} {limits : Leaf.Limits} {bound : Bound} {index ordinal : Nat}
+theorem readGroupWith_first_page_error {scalars : Limits} {limits : Leaf.Limits} {bound : Bound}
+    {profile : Profile bound} {index ordinal : Nat}
     {group : CheckedGroup} {frame : Parquet.Page.Frame} {before after : List (Parquet.Page.Frame × Nat)}
     {outputs : List (List (Option Int64))} {cause : Leaf.Error}
-    (checked : checkGroup limits bound index = .ok group)
+    (checked : checkGroupWith limits bound profile index = .ok group)
     (split : group.frames.zipIdx = before ++ (frame, ordinal) :: after)
     (earlier : before.mapM (fun (item, i) => decodePage scalars limits.page bound group.chunk.column.metadata.codec group.chunk.column.metadata.encodings item i) = .ok outputs)
     (failed : decodePage scalars limits.page bound group.chunk.column.metadata.codec group.chunk.column.metadata.encodings frame ordinal = .error cause) :
-    readGroup scalars limits bound index = .error cause := by
-  simp [readGroup, checked, split, earlier, failed, Bind.bind, Except.bind]
+    readGroupWith scalars limits bound profile index = .error cause := by
+  simp [readGroupWith, checked, split, earlier, failed, Bind.bind, Except.bind]
+
+theorem readGroup_wire {scalars : Limits} {limits : Leaf.Limits} {bound : Bound}
+    {index : Nat} {slots : Slots bound}
+    (read : readGroup scalars limits bound index = .ok slots) :
+    ∃ group pages, checkGroup limits bound index = .ok group ∧
+      List.Forall₂ (PageWire scalars limits.page bound group.chunk.column.metadata.codec
+        group.chunk.column.metadata.encodings) group.frames pages ∧
+      slots = pages.flatten.map (Option.map bound.binding.descriptor.decode) ∧
+      slots.map (Option.map Ticks.ticks) = pages.flatten.map (Option.map Int64.toInt) ∧
+      slots.length = group.chunk.group.numRows.toNat :=
+  readGroupWith_wire read
 
 private theorem codec_iff {limits : Leaf.Limits} {codec : Int} :
     Leaf.ChunkEncoding.scalarDispatch.admitsCodec limits codec = true ↔
@@ -304,9 +328,11 @@ private theorem checkGroup_of_selection {limits : Leaf.Limits} {bound : Bound} {
   have selected : Leaf.selectChunkWith .scalarDispatch limits bound index = .ok chunk := by
     cases chunk
     simp only at path physical values
-    simp [Leaf.selectChunkWith, group, column, path, physical, values, allowed, admitted, span,
+    simp [Leaf.selectChunkWith, Leaf.Internal.selectChunkFor, Leaf.Internal.ChunkPolicy.admitsCodec,
+      Leaf.Internal.ChunkPolicy.admitsMetadata, group, column, path, physical, values, allowed, admitted, span,
       disjoint, Nat.not_lt.mpr rowCap, pure, Except.pure]
-  simp [checkGroup, selected, framed, counts, Except.mapError, Bind.bind, Except.bind, pure, Except.pure]
+  simp [checkGroup, checkGroupWith, Profile.selectChunk, selected, framed, counts,
+    Except.mapError, Bind.bind, Except.bind, pure, Except.pure]
 
 private theorem widenGroup {limits : Leaf.Limits} {bound : Bound} {index : Nat}
     {mode : Leaf.ChunkEncoding} {tag : Int} {chunk : Leaf.Chunk} {frames : List Parquet.Page.Frame}
@@ -337,7 +363,8 @@ private theorem finishGroup {scalars : Limits} {limits : Leaf.Limits} {bound : B
         group.chunk.column.metadata.encodings frame ordinal) = .ok pages) :
     readGroup scalars limits bound index =
       .ok (pages.flatten.map (Option.map bound.binding.descriptor.decode)) := by
-  simp [readGroup, checked, decoded, Bind.bind, Except.bind, pure, Except.pure]
+  change checkGroupWith limits bound .scalarDispatch index = .ok group at checked
+  simp [readGroup, readGroupWith, checked, decoded, Bind.bind, Except.bind, pure, Except.pure]
 
 theorem readGroup_agrees_delta {scalars : Limits} {limits : Leaf.Limits} {bound : Bound} {index : Nat}
     {slots : Slots bound} (accepted : Leaf.Delta.readGroup scalars.delta limits bound index = .ok slots) :

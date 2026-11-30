@@ -2,7 +2,6 @@ module
 
 public import Silmaril.SSA.Isotope.Bridge.Acyclic.Positional.Capture.Categorical.WeakTree.Defs
 public import Silmaril.SSA.Isotope.Bridge.Acyclic.Positional.Capture.Categorical.Thms
-public import Silmaril.SSA.Isotope.LambdaSSA.Semantics.ITree.Typed.Thms
 public import Silmaril.SSA.Isotope.LetIter.Categorical.Kleisli.Thms
 import Silmaril.Proofs.SSA.Isotope.Bridge.Acyclic.Positional.Capture.Categorical.WeakTree
 
@@ -53,15 +52,9 @@ label `0` is the identity. So the two sides are compared in two ways.
 * Ordered: packing is injective on exits, so when the readback returns
   the packing of an ordered tree, the tree of the arrow is that tree.
 
-## What is not claimed
-
-An arrow of another model is not a weak tree. The ranked institution
-fixes sorts and signatures in `Type` and categories with objects in
-`Type 1` and morphisms in `Type`. The weak-tree Kleisli category has
-objects in `Type (u + 2)` and morphisms in `Type (u + 1)`, and its
-sorts are in `Type (u + 1)`, at every `u`. So this model is not one of
-the models of that institution, and `arrow` is stated as the region
-denotation that the institution's denotation unfolds to.
+The ranked denotation takes this model's coherent interpretation and the
+checked table at entry zero. The room and institution declarations still
+use the small specialization of the same kernel.
 -/
 
 public section
@@ -69,6 +62,7 @@ public section
 namespace Silmaril.Isotope.LambdaSSA.Acyclic.Positional.Capture.WeakTree
 
 open CategoryTheory
+open Silmaril.Isotope.Institution.Acyclic.Captured (RankedEntry denoteRanked)
 open LambdaSSA.Semantics (Env)
 open LambdaSSA.Semantics.Categorical (ctxObj labelObj labelInject unpackLabelExit)
 open LambdaSSA.Semantics.Interaction (Transfer)
@@ -94,6 +88,11 @@ local notation "Atoms" => AtomValues.carrier (κ := κ)
 local notation "Γ₀" => (Ctx.nil : Ctx Empty (Ty κ))
 local notation "K" => typeJ (m := ModelTree Events)
 local notation "T" => LambdaSSA.Semantics.Categorical.ofMonadicTypeModel (τ := Ty κ)
+
+/-- At the original entry, ranked denotation gives the checked table arrow. -/
+theorem denoteRanked_eq_arrow (M : Model (κ := κ) Events Φ) {d : Nat}
+    {β : BoundCtx (Ty κ) d} {L : LCtx (Ty κ)} (c : CheckedTable Φ β L) :
+    denoteRanked K (rankedModel M) (RankedEntry.ofCheckedTable c) = arrow M c := rfl
 
 omit [HasTy Φ (Ty κ)] [HasEff Φ Bool] in
 /-- The type model of the weak-tree Kleisli model is the structural

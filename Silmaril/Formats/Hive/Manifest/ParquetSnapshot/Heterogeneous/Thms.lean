@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Formats.Hive.Manifest.ParquetSnapshot.Heterogeneous.Defs
+import Silmaril.Formats.Arrow.Events.Projection.Thms
 import Silmaril.Proofs.Formats.Hive.Manifest.ParquetSnapshot.Heterogeneous.Scan
 
 public section
@@ -82,9 +83,22 @@ theorem project_agrees (schema : Schema) (options : PartitionPath.Options)
       (Heterogeneous.read schema options limits manifest).map (fun trace => trace.scan p (fun _ => some true)) :=
   Proofs.Formats.Hive.Manifest.ParquetSnapshot.Heterogeneous.project_agrees schema options limits manifest p
 
+/-- The logical manifest projection retains any completed batch prefix
+and the original terminal outcome, including a reached file's error. -/
+theorem project_prefix {schema : Schema} {options : PartitionPath.Options}
+    {limits : Parquet.FlatProjection.Events.Limits} {manifest : List Entry}
+    {trace : Trace schema} {batches : List (Scan.Columns schema.output Cell)}
+    (p : Scan.Projection schema.output) (readOk : Heterogeneous.read schema options limits manifest = .ok trace)
+    (completed : List.IsPrefix batches trace.batches) :
+    ∃ projected, project schema options limits manifest p = .ok projected ∧
+      List.IsPrefix (batches.map p.projectColumns) projected.batches ∧
+      projected.termination = trace.termination :=
+  ⟨trace.scan p (fun _ => some true), by simp only [project_agrees, readOk, Except.map],
+    trace.scan_true_prefix p completed, rfl⟩
+
 /-- A projection keeps the original batch counts even at width zero. -/
 theorem project_counts {schema : Schema} (p : Scan.Projection schema.output) (trace : Trace schema) :
     (trace.scan p (fun _ => some true)).batches.map (·.rowCount) = trace.batches.map (·.rowCount) :=
-  Proofs.Formats.Hive.Manifest.ParquetSnapshot.Heterogeneous.project_counts p trace
+  trace.rowCounts_scan_true p
 
 end Silmaril.Formats.Hive.Manifest.Heterogeneous

@@ -185,19 +185,21 @@ structure State where
   names : List String
   clauses : List Clause
 
-/-- **Translate the proof's commands into indexed lines.** -/
-def translate (assertions : List SE) : State → Nat → List SE →
-    Except AletheError (List (Line Rule Clause))
+/-- Translate commands with the rule elaborator of the chosen checker. -/
+def translateWith {R : Type} (elaborate : String → String → List SE → List Clause →
+    Clause → Env → Except AletheError R) (assertions : List SE) :
+    State → Nat → List SE → Except AletheError (List (Line R Clause))
   | _, _, [] => .ok []
   | st, i, .list [.atom "assume", .atom n, φ] :: cs => do
     if n ∈ st.names then throw (.duplicateName n)
     let (φ', env) ← expand st.env φ
     unless φ' ∈ assertions do throw (.notAnAssertion n)
-    let rest ← translate assertions ⟨env, st.names ++ [n], st.clauses ++ [[φ']]⟩ (i + 1) cs
+    let rest ← translateWith elaborate assertions ⟨env, st.names ++ [n], st.clauses ++ [[φ']]⟩ (i + 1) cs
     return .assume [φ'] :: rest
   | st, i, .list (.atom "step" :: .atom n :: .list (.atom "cl" :: lits) :: kws) :: cs => do
     if n ∈ st.names then throw (.duplicateName n)
     let kv ← keywords kws
+    unless (kv.map Prod.fst).Nodup do throw (.command i s!"step {n} repeats a keyword")
     for (k, _) in kv do
       unless k ∈ [":rule", ":premises", ":args"] do
         throw (.command i s!"step {n} has {k} (subproofs and other keywords are not supported)")
@@ -216,11 +218,14 @@ def translate (assertions : List SE) : State → Nat → List SE →
       | some _ => throw (.syntax s!"step {n}: args")
     let (c, env) ← expandList st.env lits
     let prems := ixs.filterMap (st.clauses[·]?)
-    let r ← elabRule n rule args prems c env
-    let rest ← translate assertions ⟨env, st.names ++ [n], st.clauses ++ [c]⟩ (i + 1) cs
+    let r ← elaborate n rule args prems c env
+    let rest ← translateWith elaborate assertions ⟨env, st.names ++ [n], st.clauses ++ [c]⟩ (i + 1) cs
     return .infer r c ixs :: rest
   | _, i, .list (.atom h :: _) :: _ => throw (.command i s!"unsupported command {h}")
   | _, i, _ :: _ => throw (.command i "not a command")
+
+/-- Translate commands for the propositional checker. -/
+def translate (assertions : List SE) := translateWith elabRule assertions
 
 /-- Check translated lines against the assertions (as unit clauses): they must be valid and end
 with the empty clause. -/
@@ -229,13 +234,30 @@ def finish (assertions : List SE) (ls : List (Line Rule Clause)) : Except Alethe
     if (ls.getLast?.map Line.concl) = some [] then .ok assertions else .error .notRefutation
   else .error .rejected
 
+/-- Read a proof for a chosen checker against an already constructed list of assertions. -/
+def readProofWith {R : Type} (elaborate : String → String → List SE → List Clause →
+    Clause → Env → Except AletheError R) (assertions : List SE) (proof : List UInt8) :
+    Except AletheError (List (Line R Clause)) := do
+  let some forms := readForms proof | throw (.syntax "the proof is not S-expressions")
+  let cs ← proofCommands forms
+  translateWith elaborate assertions ⟨[], [], []⟩ 0 cs
+
+/-- Translate a propositional proof against an already constructed list of assertions. -/
+def readProof (assertions : List SE) (proof : List UInt8) :
+    Except AletheError (List (Line Rule Clause)) :=
+  readProofWith elabRule assertions proof
+
+/-- Check a proof against an already constructed list of assertions. -/
+def checkAssertions (assertions : List SE) (proof : List UInt8) : Except AletheError Unit := do
+  let lines ← readProof assertions proof
+  let _ ← finish assertions lines
+  pure ()
+
 /-- Read the problem's assertions and translate the proof into lines. -/
 def read (problem proof : List UInt8) : Except AletheError (List SE × List (Line Rule Clause)) := do
   let some pforms := readForms problem | throw (.syntax "the problem is not S-expressions")
   let assertions ← problemAssertions pforms
-  let some forms := readForms proof | throw (.syntax "the proof is not S-expressions")
-  let cs ← proofCommands forms
-  return (assertions, ← translate assertions ⟨[], [], []⟩ 0 cs)
+  return (assertions, ← readProof assertions proof)
 
 /-- **Check an Alethe refutation** of an SMT-LIB problem: the problem's assertions, when the
 proof checks and ends with the empty clause. -/

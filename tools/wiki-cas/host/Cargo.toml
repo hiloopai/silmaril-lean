@@ -1,0 +1,24 @@
+[package]
+name = "wiki-host"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[dependencies]
+covalence-lib-cid.workspace = true
+wasmi = { version = "=1.1.0", default-features = false, features = ["std"] }
+# wasmi's own core crate (same pinned version, no new crate): `ResourceLimiter` returns its
+# `LimiterError`, which wasmi does not re-export.
+wasmi_core = { version = "=1.1.0", default-features = false, features = ["std"] }
+# The parser wasmi itself uses (same pinned version, no new crate): the structural pre-scan.
+wasmparser = { version = "=0.239.0", default-features = false, features = ["std"] }
+wiki-arena.workspace = true
+
+[dev-dependencies]
+covalence-lib-data.workspace = true
+wiki-checker.workspace = true
+
+[lints]
+workspace = true

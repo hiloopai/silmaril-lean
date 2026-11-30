@@ -9,7 +9,7 @@ import Silmaril.Proofs.Formats.Arrow.RecursiveSchema.Batch.Rows.Typing
 
 namespace Silmaril.Proofs.Formats.Arrow.RecursiveSchema.Batch.Rows
 
-open Silmaril.Formats.Arrow.RecursiveSchema (Schema)
+open Silmaril.Formats.Arrow.RecursiveSchema (Schema IpcKind)
 open Silmaril.Formats.Arrow.RecursiveSchema.Batch (Limits Frame First)
 open Silmaril.Formats.Arrow.RecursiveSchema.Batch.Rows
 
@@ -67,7 +67,7 @@ theorem validity_at {body : KBytes} {node : Formats.Arrow.FieldNode} {buffer : F
   have source : slot < (List.range node.length).length := length ▸ bound
   simpa only [List.get_eq_getElem, List.getElem_range, value] using entry slot source bound
 
-private theorem wire_of_projection {limits : Limits} {schema : Schema} {input : KBytes}
+private theorem wire_of_projection {K : Type} [IpcKind K] {limits : Limits} {schema : Schema K} {input : KBytes}
     {offset : Nat} {frame : Frame limits schema input offset}
     {physical : Formats.Arrow.RecursiveSchema.Batch.Semantics.Observation} {logical : Observation}
     (physicalWire : Formats.Arrow.RecursiveSchema.Batch.Semantics.ObservationWire frame physical)
@@ -80,7 +80,7 @@ private theorem wire_of_projection {limits : Limits} {schema : Schema} {input : 
   obtain ⟨index, bound, rfl⟩ := List.mem_iff_getElem.mp member
   exact cells_typed physicalWire.columns (row_at projected (List.getElem?_eq_getElem bound))
 
-theorem decode_wire {limits : Limits} {schema : Schema} {input : KBytes} {offset : Nat}
+theorem decode_wire {K : Type} [IpcKind K] {limits : Limits} {schema : Schema K} {input : KBytes} {offset : Nat}
     {frame : Frame limits schema input offset} {logical : Observation}
     (read : decode frame = .ok logical) : ObservationWire frame logical := by
   simp only [decode, bind, Except.bind] at read
@@ -91,11 +91,11 @@ theorem decode_wire {limits : Limits} {schema : Schema} {input : KBytes} {offset
     exact wire_of_projection (Formats.Arrow.RecursiveSchema.Batch.Semantics.decode_wire physical)
       (project_wire read)
 
-theorem readFirst_wire {limits : Limits} {input : KBytes} {first : First limits input}
-    {logical : Observation} (read : readFirst limits input = .ok (first, logical)) :
+theorem readFirstFor_wire {K : Type} [IpcKind K] {limits : Limits} {input : KBytes} {first : First limits input K}
+    {logical : Observation} (read : readFirstFor K limits input = .ok (first, logical)) :
     ObservationWire first.batch logical := by
-  simp only [readFirst, bind, Except.bind] at read
-  cases source : Formats.Arrow.RecursiveSchema.Batch.Semantics.readFirst limits input with
+  simp only [readFirstFor, bind, Except.bind] at read
+  cases source : Formats.Arrow.RecursiveSchema.Batch.Semantics.readFirstFor K limits input with
   | error cause => simp [source, Except.mapError] at read
   | ok result =>
     obtain ⟨checked, physical⟩ := result
@@ -105,7 +105,7 @@ theorem readFirst_wire {limits : Limits} {input : KBytes} {first : First limits 
     | ok observed =>
       simp [projected, pure, Except.pure] at read
       obtain ⟨rfl, rfl⟩ := read
-      exact wire_of_projection (Formats.Arrow.RecursiveSchema.Batch.Semantics.readFirst_wire source)
+      exact wire_of_projection (Formats.Arrow.RecursiveSchema.Batch.Semantics.readFirstFor_wire source)
         (project_wire projected)
 
 end Silmaril.Proofs.Formats.Arrow.RecursiveSchema.Batch.Rows

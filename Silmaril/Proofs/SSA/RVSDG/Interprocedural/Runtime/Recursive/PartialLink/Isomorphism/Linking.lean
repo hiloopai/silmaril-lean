@@ -41,6 +41,7 @@ private theorem binding_related (respects : ActionsRespect primitives ids)
       OutcomesRelated m ids σ rename head outcomeL outcomeR := by
   cases binding with
   | @lambda fn left right paired =>
+    have paired := (left.renumbered_toGraph_iff rename right).mpr paired
     obtain ⟨contextL, capturesL, sigsL, bodyL⟩ := left
     obtain ⟨contextR, capturesR, sigsR, bodyR⟩ := right
     obtain ⟨⟨same, edges⟩, bodies⟩ := paired
@@ -49,6 +50,7 @@ private theorem binding_related (respects : ActionsRespect primitives ids)
     have captures := read_related inputs locals capturesL capturesR edges
     exact ⟨_, _, rfl, rfl, .linked (.cons (.closure captures bodies) .nil) store⟩
   | @phi members left right paired =>
+    have paired := (left.renumbered_toGraph_iff rename right).mpr paired
     obtain ⟨contextL, capturesL, definitionsL⟩ := left
     obtain ⟨contextR, capturesR, definitionsR⟩ := right
     obtain ⟨⟨same, edges⟩, definitions⟩ := paired

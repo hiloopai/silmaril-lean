@@ -31,7 +31,8 @@ private theorem gzip_framing (limits : Dictionary.Limits) (leafLimits : Leaf.Lim
       Dictionary.frameGroupUsing .gzipDictionaryV2 limits leafLimits bound index := by
   have same : selectChunkWith .gzipDictionaryV1 leafLimits bound index =
       selectChunkWith .gzipDictionaryV2 leafLimits bound index := by
-    simp only [selectChunkWith, ChunkEncoding.gzipDictionaryV1_admitsMetadata, ChunkEncoding.admitsCodec]
+    simp only [selectChunkWith, Internal.selectChunkFor, Internal.ChunkPolicy.admitsCodec,
+      Internal.ChunkPolicy.admitsMetadata, ChunkEncoding.gzipDictionaryV1_admitsMetadata, ChunkEncoding.admitsCodec]
   simp only [Dictionary.frameGroupUsing, same]
 
 theorem classifyFrames_ok {framed : Dictionary.FramedChunk} {profile : Profile}

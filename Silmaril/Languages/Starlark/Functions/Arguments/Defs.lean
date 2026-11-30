@@ -58,15 +58,36 @@ def firstDuplicate : List String → Option String
   | [] => none
   | name :: rest => if rest.contains name then some name else firstDuplicate rest
 
+/-- Normalized signature checks shared by the checked evaluator and loader.
+Accept a required-only keyword suffix as in pinned Starlark-Go. -/
 def Signature.validate (signature : Signature) : Except CallStaticError Unit := do
   if let some duplicate := firstDuplicate (signature.slots.map Binding.name) then
     throw (.duplicateParameter duplicate)
   let optionalSuffix := signature.positional.dropWhile fun p => p.defaultExpr.isNone
   if let some required := optionalSuffix.find? (fun p => p.defaultExpr.isNone) then
     throw (.requiredAfterDefault required.slot.name)
-  if signature.varargs.isNone && !signature.keywordOnly.isEmpty &&
-      signature.keywordOnly.all (fun p => p.defaultExpr.isNone) then
+
+/-- The pinned prose requires an optional formal after a bare star. The
+normalized signature denotes a bare star by a nonempty keyword-only suffix
+with no positional collector. -/
+def Signature.requiresKeywordDefault (signature : Signature) : Bool :=
+  signature.varargs.isNone && !signature.keywordOnly.isEmpty &&
+    signature.keywordOnly.all (fun p => p.defaultExpr.isNone)
+
+/-- Enforce the pinned prose rule for clients that require strict core signatures. -/
+def Signature.validateCore (signature : Signature) : Except CallStaticError Unit := do
+  signature.validate
+  if signature.requiresKeywordDefault then
     throw .bareStarWithoutOptional
+
+/-- The extra core check runs only after common validation succeeds. -/
+theorem Signature.validateCore_eq (signature : Signature) :
+    signature.validateCore =
+      match signature.validate with
+      | .error error => .error error
+      | .ok () => if signature.requiresKeywordDefault then .error .bareStarWithoutOptional else .ok () := by
+  unfold validateCore
+  cases signature.validate <;> rfl
 
 def Arguments.validate (args : Arguments) : Except CallStaticError Unit := do
   if let some duplicate := firstDuplicate (args.keywords.map Prod.fst) then

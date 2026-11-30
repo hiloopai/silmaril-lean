@@ -55,4 +55,21 @@ noncomputable def Value.tail (invalid : SequencePolicy.{u}) (s : Value.{u}) : Va
   | some (_ :: xs) => .tuple xs
   | _ => invalid .tail [s]
 
+/-- The prefix recurrence in `Sequences.SelectSeq`: start with the empty
+sequence and append the current element when the test holds. The fold visits
+the entries at keys `1` through `Len(s)` in order. -/
+def selectSeqPrefix {α : Type u} (keep : α → Bool) (xs : List α) : List α :=
+  xs.foldl (fun acc x => if keep x then acc ++ [x] else acc) []
+
+/-- The checked value interpretation is defined on sequence graphs whose
+test returns a tagged Boolean at every entry. -/
+noncomputable def Value.selectSeq (s : Value.{u}) (test : Value.{u} → Value.{u}) :
+    Option Value.{u} := open Classical in
+  match s.asSequence with
+  | none => none
+  | some xs =>
+    if ∀ x ∈ xs, ∃ b : Bool, test x = boolean b then
+      some (tuple (xs.filter fun x => decide (test x).isTrue))
+    else none
+
 end Silmaril.Logic.Temporal.TLA.Data.Tagged

@@ -1,0 +1,16 @@
+{
+  "authored_ipc": {
+    "eosWithoutSchema": {
+      "bytes": 8,
+      "sha256": "72a4fa3544e43a836ffcb268ce06ccdbc55d44d5e6b1b1c19216a53ea98301fd"
+    },
+    "missingEos": {
+      "bytes": 1768,
+      "sha256": "0a2a654fe9b832676d96abb9230f1f0afee0749a0e91751c8b9aff5028c5cb3a"
+    },
+    "trailingByte": {
+      "bytes": 1777,
+      "sha256": "21b3025e0104539b145d50d067b3702ed90bf466273fb792439d8fb486d75cfb"
+    }
+  }
+}

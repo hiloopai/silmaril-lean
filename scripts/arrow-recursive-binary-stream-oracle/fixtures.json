@@ -1,0 +1,42 @@
+{
+  "producer": {
+    "cpython": "3.13.5",
+    "pyarrow": "26.0.1"
+  },
+  "genuine_ipc": {
+    "nested": {
+      "bytes": 3336,
+      "sha256": "bfcb6332a1ab28982223af3e7b005382b513169dacf2f5d013ed9cf0c9a969aa"
+    },
+    "schema_only": {
+      "bytes": 616,
+      "sha256": "f07394b3bd38e74a63dfc208a20ef076219957819d7c81f3abd0b7e7863a3b02"
+    }
+  },
+  "authored_ipc": {
+    "late_binary_first": {
+      "bytes": 3337,
+      "sha256": "fb2a839dd86be6f06e8eadc087e79b23b615f85f1d96f2da94b207210a690494"
+    },
+    "late_truncated_body": {
+      "bytes": 3327,
+      "sha256": "056372da02f5141477174cc92f6bc50a316753ace5a155e0c74524f38246c2d9"
+    },
+    "missing_eos": {
+      "bytes": 3328,
+      "sha256": "a23ca8ae2aeb25606c9aa20c266070fc89e6c18cec861ee1cf9c52c0e934267a"
+    },
+    "short_eos": {
+      "bytes": 3332,
+      "sha256": "811ce17251a400a81035514d010805a01cd238d767b85db8582d0e09fb24a6c9"
+    },
+    "trailing_byte": {
+      "bytes": 3337,
+      "sha256": "083bdef2c28c93ceb16f5c42bb651da303b4c9321ec5e562e2c0795da4766705"
+    },
+    "eos_without_schema": {
+      "bytes": 8,
+      "sha256": "72a4fa3544e43a836ffcb268ce06ccdbc55d44d5e6b1b1c19216a53ea98301fd"
+    }
+  }
+}

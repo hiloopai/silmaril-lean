@@ -14,19 +14,16 @@ open Silmaril.Logic.Institution (Inst Room)
 open Morphism (SignatureMap)
 open LambdaSSA.Acyclic (Code Operand)
 
-variable {τ υ κ ε δ ξ : Type} [TypeFormers τ] [TypeFormers υ] [TypeFormers κ]
-  {P : InstrSig τ ε} {Q : InstrSig υ δ} {S : InstrSig κ ξ}
+section Operands
+
+universe u v w
+
+variable {τ υ κ : Type u} {ε δ ξ : Type w} [TypeFormers τ] [TypeFormers υ] [TypeFormers κ]
+  {P : InstrSig.WithUniverses.{u, v, w} τ ε} {Q : InstrSig.WithUniverses.{u, v, w} υ δ}
+  {S : InstrSig.WithUniverses.{u, v, w} κ ξ}
   (g : SignatureMap P.Instr Q.Instr τ υ ε δ)
   (h : SignatureMap Q.Instr S.Instr υ κ δ ξ)
   [g.PreservesProducts] [g.PreservesSums] [h.PreservesProducts] [h.PreservesSums]
-
-@[simp] theorem mapSSASignature_id (e : SSAEquation P) :
-    mapSSASignature (P := P) (Q := P) SignatureMap.id e = e :=
-  mapSSASignature_id_proof e
-
-theorem mapSSASignature_comp (e : SSAEquation P) :
-    mapSSASignature (h.comp g) e = mapSSASignature h (mapSSASignature g e) :=
-  mapSSASignature_comp_proof g h e
 
 /-- Identity relabelling agrees with the original operand at the transported context. -/
 theorem operandSignature_id_heq {n : Nat} {β : BoundCtx τ n} {A : τ} (a : Operand P.Instr β A) :
@@ -45,6 +42,22 @@ theorem operandSignature_comp_cast_heq {n : Nat} {β : BoundCtx τ n} {A : τ}
 theorem operandSignature_comp_heq {n : Nat} {β : BoundCtx τ n} {A : τ} (a : Operand P.Instr β A) :
     HEq (a.mapSignature (h.comp g)) ((a.mapSignature g).mapSignature h) :=
   mapOperand_comp g h a
+
+end Operands
+
+variable {τ υ κ ε δ ξ : Type} [TypeFormers τ] [TypeFormers υ] [TypeFormers κ]
+  {P : InstrSig τ ε} {Q : InstrSig υ δ} {S : InstrSig κ ξ}
+  (g : SignatureMap P.Instr Q.Instr τ υ ε δ)
+  (h : SignatureMap Q.Instr S.Instr υ κ δ ξ)
+  [g.PreservesProducts] [g.PreservesSums] [h.PreservesProducts] [h.PreservesSums]
+
+@[simp] theorem mapSSASignature_id (e : SSAEquation P) :
+    mapSSASignature (P := P) (Q := P) SignatureMap.id e = e :=
+  mapSSASignature_id_proof e
+
+theorem mapSSASignature_comp (e : SSAEquation P) :
+    mapSSASignature (h.comp g) e = mapSSASignature h (mapSSASignature g e) :=
+  mapSSASignature_comp_proof g h e
 
 /-- Identity relabelling preserves structured single-exit code. -/
 theorem singleCodeSignature_id_heq {n : Nat} {β : BoundCtx τ n} {A : τ} (c : Code P.Instr β A) :

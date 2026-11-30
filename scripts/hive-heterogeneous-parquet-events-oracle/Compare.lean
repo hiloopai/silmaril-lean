@@ -1,7 +1,7 @@
 module
 
-import Silmaril.Formats.Hive.Manifest.ParquetSnapshot.Heterogeneous.Defs
-meta import Silmaril.Formats.Hive.Manifest.ParquetSnapshot.Heterogeneous.Defs
+import Silmaril.Formats.Hive.Manifest.ParquetSnapshot.Heterogeneous.Discovery.Defs
+meta import Silmaril.Formats.Hive.Manifest.ParquetSnapshot.Heterogeneous.Discovery.Defs
 
 open Silmaril Silmaril.Formats Silmaril.Relational
 open Silmaril.Formats.Hive.Manifest.Heterogeneous
@@ -68,14 +68,30 @@ private def requireEos {schema : Scan.Schema String Kind} (trace : Arrow.Events.
   | .closed => throw (IO.userError "unexpected early close")
 
 private def expectLate {schema : Scan.Schema String Kind} (trace : Arrow.Events.Trace schema Cell Error)
-    (path : String) (offset : Nat) : IO Unit :=
+    (path : String) (offset : Nat) (ordinal : Nat := 1) : IO Unit :=
   match trace.termination with
-  | .readError (.file 1 found (.readParquet (.column 1 3 2 (.timestamp
+  | .readError (.file index found (.readParquet (.column 1 3 2 (.timestamp
       (.v1 .zstd (.decode 0 start (.frame (.frame .badMagic)))))))) =>
-    unless found == path && offset == start do
-      throw (IO.userError "late error path or dictionary offset differed")
+    unless index == ordinal && found == path && offset == start do
+      throw (IO.userError "late error ordinal, path or dictionary offset differed")
   | .readError cause | .closeError cause => throw (IO.userError s!"wrong late cause {repr cause}")
   | .closed | .eos => throw (IO.userError "selected late failure was lost")
+
+private def listingBytes (files : List Entry) (path : String) : Bytes :=
+  ((files.find? (fun file => file.path == path)).map (·.bytes)).getD ⟨ByteArray.empty⟩
+
+private def checkDiscovery (directory : System.FilePath) (good bad : List Entry) (offset : Nat) : IO Unit := do
+  let [first, second, third, fourth] := good.map (·.path) | throw (IO.userError "unexpected fixture count")
+  let listing := ["_SUCCESS", first, "ignored/%GG/notes.txt", second, "_common_metadata", third, fourth]
+  let discovered ← require (Discovery.discover declared {} ⟨7, 512⟩ listing)
+  unless discovered == [(first, 1), (second, 3), (third, 5), (fourth, 6)] do
+    throw (IO.userError "discovery changed the fixture's accepted literal paths or ordinals")
+  let wide ← require (Discovery.scan declared {} ⟨7, 512⟩ {} (listingBytes good) listing)
+  requireEos wide
+  compare directory "wide" wide
+  let late ← require (Discovery.scan declared {} ⟨7, 512⟩ {} (listingBytes bad) listing)
+  expectLate late second offset 3
+  compare directory "late" late
 
 private def select (schema : Scan.Schema String Kind) (positions : Array Nat) :
     IO (Scan.Projection schema) := do
@@ -160,4 +176,5 @@ public def main (args : List String) : IO Unit := do
   let [entry, _, _, _] := good | throw (IO.userError "unexpected fixture count")
   unless entry.path == first do throw (IO.userError "manifest order lost")
   controls entry
-  IO.println "Verified ordered Hive typed Events, projections and original late Parquet prefix"
+  checkDiscovery directory good bad offset
+  IO.println "Verified ordered Hive typed Events, projections, listing discovery and original late Parquet prefix"

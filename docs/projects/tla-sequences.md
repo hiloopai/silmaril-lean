@@ -26,12 +26,44 @@ includes `Head(<<>>)` and `Tail(<<>>)`. `Len`, `Append`, and `Tail` recognize
 exactly the sequence domains above. The interpretation is mathematical and
 noncomputable. [Tagged operator definitions](../../Silmaril/Logic/Temporal/TLA/Data/Tagged/Sequences/Defs.lean)
 
+## SelectSeq
+
+The pinned body defines `F[0]` as the empty sequence and extends `F[i-1]`
+with `s[i]` precisely when `Test(s[i])` is true. `selectSeqPrefix` models
+this recurrence over the ordered tuple payload. `selectSeqPrefix_snoc`
+gives the append-or-retain step, and `selectSeqPrefix_eq_filter` proves
+that the result keeps exactly the matching entries in input order, with
+multiplicity. `Value.selectSeq_reference` lifts the equation to tagged
+graphs when the input is a sequence and the test agrees with a Boolean
+predicate on its entries. The value interpretation returns `none` for a
+non-sequence operand or any non-Boolean test result on its entries.
+[Pinned SelectSeq](https://github.com/tlaplus/tlaplus/blob/bc1b506bdcad80bb518bf3776a9161c34ff0fc4c/tlatools/org.lamport.tlatools/src/tla2sany/StandardModules/Sequences.tla#L53-L65) ·
+[Tagged equations](../../Silmaril/Logic/Temporal/TLA/Data/Tagged/Sequences/Thms.lean)
+
+`DataElab.Sequences.SelectSeq.check` resolves and level-checks the caller
+and its imports against the original parsed Naturals and Sequences files.
+The caller verifies those files against the hashes below before supplying
+them at the reserved IDs. The adapter selects a nullary constant- or
+state-level definition whose result is a direct call to the resolved
+Sequences declaration at unit 8. Ordinary enclosing `LET` definitions
+are supported. The actual may be a unary `LAMBDA` or a bare unary named
+operator whose application expands in the collection fragment. The
+operator application uses a fresh element slot and retains the resolver's
+binding identities and lexical context. `CheckedCall.eval_eq_reference`
+connects this checked call to the tagged recurrence under the sequence
+and Boolean premises. This boundary covers unqualified calls and actuals.
+General nested `SelectSeq` expressions, qualified calls and actuals,
+signature-only operators, and arbitrary recursive expansion are outside
+this profile.
+[Checked adapter](../../Silmaril/Logic/Temporal/TLA/DataElab/Sequences/SelectSeq/Defs.lean) ·
+[Native parsed fixtures and axiom audit](../../tests/semantics/tla-sequence-source/SelectSeq.lean)
+
 ## Library identity and source check
 
 The adapter uses separate revision-qualified identities for `Sequences` and
 `Naturals` at TLA+ revision `bc1b506bdcad80bb518bf3776a9161c34ff0fc4c`.
 It gives the resolver signature-only modules, admits the five sequence
-operators plus `Nat`, `<` and `\leq` from Naturals, and maps the resolved
+operators plus `Nat`, `<`, `\leq`, `..`, `-` and `>` from Naturals, and maps the resolved
 declaration IDs to their tagged interpretations. Each expression argument
 contributes to its result level, up to action level. The client supplies the
 link from source import names to these identities. The fixture verifies the
@@ -69,8 +101,8 @@ source specification and the invariant proof needs only the initial and
 step conjuncts. Lean proves satisfaction of the denoted theorem under the
 premises above. The source proof steps, including `PROOF OMITTED`, are
 outside the check, as are queue liveness theorems. The sequence signature
-admits `Head`, which the queue does not call. Concatenation, `SubSeq`,
-`SelectSeq` and recursion remain outside the profile.
+admits `Head`, which the queue does not call. Concatenation, `SubSeq` and
+recursion remain outside the first-order profile.
 [BoundedQueue source](../../tests/semantics/tla-parser/BoundedQueue.tla) ·
 [Lean fixture](../../tests/semantics/tla-sequence-source/BoundedQueue.lean) ·
 [Temporal bridge](tla-data-temporal.md)
@@ -85,8 +117,9 @@ admits `Head`, which the queue does not call. Concatenation, `SubSeq`,
 python3 -I tests/semantics/tla-sequence-source/check.py
 ```
 
-The gate builds with warnings as errors and audits the sequence and queue
-theorems for dependencies on axioms beyond the three allowed by project policy.
+The gate builds with warnings as errors and audits the SelectSeq, sequence
+and queue theorems for dependencies on axioms beyond the three allowed by
+project policy.
 It runs in `make check` with the library, sequence profile or DataElab
 temporal targets.
 [Gate](../../tests/semantics/tla-sequence-source/check.py) · [Axiom policy](../../policy.toml)

@@ -148,7 +148,8 @@ private meta partial def quoteTerm (term : Term fixtureSignature) : Elab.Term.Te
     let expected ← Meta.mkEq (mkApp sig key) (toExpr (some arity))
     let admitted ← Elab.Term.elabTerm (← `(by simp [fixtureSignature])) (some expected)
     return node ``Term.external #[key, toExpr arity, admitted, ← list args]
-  | .function enabled .. | .functionSet enabled .. | .record enabled .. | .recordSet enabled .. =>
+  | .setUnion enabled .. | .function enabled .. | .functionSet enabled ..
+  | .record enabled .. | .recordSet enabled .. =>
     nomatch enabled
 
 private meta def emit (name : String) : Elab.Term.TermElabM Lean.Expr := do
@@ -301,8 +302,7 @@ private meta def atState (registry : CheckedRegistry) (idx : Nat) :=
 #guard match resolveBody "VARIABLE v\nH(F(_)) == F(v)\nOut == v'" with
   | .ok registry =>
     match act registry 2 with
-    | .error (.levels diagnostic) =>
-      diagnostic = ⟨⟨"action", [.unit 1, .parameter 0]⟩, .unsupported .operatorParameter⟩
+    | .ok checked => checked.term.firstPrime == some ⟨"action", [.unit 2, .body]⟩
     | _ => false
   | .error _ => false
 
