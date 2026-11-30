@@ -509,10 +509,33 @@ seven can change the shift by a week before later modifiers run.
 
 Pure [#5698][weekday-fix] at `941a65d8f9791c2b7c9fc500dfd280977f91281b`
 passed warning-strict Pure and fixed-core builds and all 4,984 pinned Pure
-observations. All 8,664 weekday cases matched after substituting that one
-modifier blob into a scratch checkout of `1992911a`. This is diagnostic
-coverage of the published pair. **The #5606 integration hold remains in
-place. Replay on a published ordered head containing the fix is pending.**
+observations. Its [hosted CI][weekday-ci] passed the Lean prove, aggregate
+and time-budget jobs. The prove job used merge ref
+`83ed7142604415f5dbc8c6ad80ba9a3d995eb4e2` with main parent
+`25aa74406a926b3b700b45660e086b07dff24fef`. The budget counted 492 of 600
+seconds.
+
+The replay reproduced the owner's 26 original differences, including 16
+callback trace differences. The baseline used pre-fix main
+`a11b68652a4cb839663e7eb75498bcd97d4e95e8` for the 10 Pure rows and exact
+post-retarget `1992911a` for the 16 callback-path rows. The fixed replay
+matched each of the 20,032 structured, 18,424 weekday and 26 named controls.
+It used exact #5698 for the 14,237 no-zone rows. The 24,245 callback-path rows
+used a local overlay replacing only the modifier in post-retarget `1992911a`
+with the exact #5698 blob. All 26 original differences corrected. The replay
+verified the input identities and the archive hash
+`48a14decf22fd34f76ba79e912339d507d6a587acfc72009e5c3db66b1e3b20e`.
+[Owner matrix handoff][weekday-owner-matrix] · [Independent exact-matrix receipt][weekday-widened-receipt]
+
+A separate independent matrix matched 14,160 no-zone calls on exact #5698
+and 28,320 callback-path calls on the local post-retarget overlay. The tests
+observed ordinary and lower-grid values, NULL, callback ordering and exact
+seconds, recovery and first- or second-callback failures.
+
+This evidence tests the pinned Linux binary64 profile with supplied UTC
+calendar replies. It gives finite conformance observations. General signed
+weekday equivalence, other host providers, and published ordered integration
+with the fix remain open. **The #5606 integration hold remains in place.**
 [Hold and handoff][weekday-hold] · [Independent weekday receipt][weekday-audit-receipt]
 
 ### Positive omitted-time `strftime`
@@ -678,3 +701,6 @@ From the repository root, build each shell against its own amalgamation.
 [weekday-fix]: https://github.com/hiloopai/silmaril-lean/pull/5698
 [weekday-hold]: https://github.com/hiloopai/silmaril-lean/pull/5606#issuecomment-7271586462
 [weekday-audit-receipt]: https://github.com/hiloopai/silmaril-lean/pull/5606#issuecomment-7271638688
+[weekday-ci]: https://github.com/hiloopai/silmaril-lean/actions/runs/46372800529
+[weekday-owner-matrix]: https://github.com/hiloopai/silmaril-lean/pull/5698#issuecomment-7271821017
+[weekday-widened-receipt]: https://github.com/hiloopai/silmaril-lean/pull/5698#issuecomment-7271887747
