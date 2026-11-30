@@ -48,21 +48,29 @@ def LengthLine (lower upper : Nat) (wire : Bytes) (length : Nat) : Prop :=
   ∃ digits, wire = digits ++ crlf ∧ Decimal digits length ∧ lower ≤ length ∧ length ≤ upper
 
 /-- The declared length counts payload octets, including any embedded CRLF. -/
-def Bulk (wire payload : Bytes) : Prop :=
-  ∃ line, LengthLine 0 maxBulkLength line payload.length ∧
+def BulkAt (maxBulkLen : Nat) (wire payload : Bytes) : Prop :=
+  ∃ line, LengthLine 0 maxBulkLen line payload.length ∧
     wire = [0x24] ++ line ++ payload ++ crlf
 
-inductive Bulks : Bytes → List Bytes → Prop where
-  | nil : Bulks [] []
+abbrev Bulk := BulkAt maxBulkLength
+
+inductive BulksAt (maxBulkLen : Nat) : Bytes → List Bytes → Prop where
+  | nil : BulksAt maxBulkLen [] []
   | cons {first rest : Bytes} {arg : Bytes} {args : List Bytes} :
-      Bulk first arg → Bulks rest args → Bulks (first ++ rest) (arg :: args)
+      BulkAt maxBulkLen first arg → BulksAt maxBulkLen rest args → BulksAt maxBulkLen (first ++ rest) (arg :: args)
+
+abbrev Bulks := BulksAt maxBulkLength
+abbrev Bulks.nil := @BulksAt.nil maxBulkLength
+abbrev Bulks.cons := @BulksAt.cons maxBulkLength
 
 end Grammar
 
 /-- Exactly one multibulk frame yielding the byte arguments. -/
-def Frame (wire : Bytes) (argv : List Bytes) : Prop :=
+def FrameAt (maxBulkLen : Nat) (wire : Bytes) (argv : List Bytes) : Prop :=
   ∃ line body, Grammar.LengthLine 1 maxArgumentCount line argv.length ∧
-    Grammar.Bulks body argv ∧ wire = [0x2a] ++ line ++ body
+    Grammar.BulksAt maxBulkLen body argv ∧ wire = [0x2a] ++ line ++ body
+
+abbrev Frame := FrameAt maxBulkLength
 
 /-- Frame the bytes first, then apply the typed command grammar to its arguments. -/
 def Request (wire : Bytes) (command : Command) : Prop :=
@@ -97,25 +105,31 @@ def readLength (lower upper : Nat) (bytes : Bytes) : Except FramingError (Nat ×
     else
       .error .invalid
 
-def readBulk (bytes : Bytes) : Except FramingError (Bytes × Bytes) := do
+def readBulkAt (maxBulkLen : Nat) (bytes : Bytes) : Except FramingError (Bytes × Bytes) := do
   let header ← readLiteral [0x24] bytes
-  let (length, payload) ← readLength 0 maxBulkLength header
+  let (length, payload) ← readLength 0 maxBulkLen header
   let rest ← readLiteral Grammar.crlf (payload.drop length)
   return (payload.take length, rest)
 
-def readBulks : Nat → Bytes → List Bytes → Except FramingError (List Bytes × Bytes)
+abbrev readBulk := readBulkAt maxBulkLength
+
+def readBulksAt (maxBulkLen : Nat) : Nat → Bytes → List Bytes → Except FramingError (List Bytes × Bytes)
   | 0, bytes, args => .ok (args.reverse, bytes)
   | count + 1, bytes, args => do
-    let (arg, rest) ← readBulk bytes
-    readBulks count rest (arg :: args)
+    let (arg, rest) ← readBulkAt maxBulkLen bytes
+    readBulksAt maxBulkLen count rest (arg :: args)
+
+abbrev readBulks := readBulksAt maxBulkLength
 
 end Internal
 
 /-- Read one frame and return the unconsumed suffix, which may contain further requests. -/
-def readFrame (bytes : Bytes) : Except FramingError (List Bytes × Bytes) := do
+def readFrameAt (maxBulkLen : Nat) (bytes : Bytes) : Except FramingError (List Bytes × Bytes) := do
   let header ← Internal.readLiteral [0x2a] bytes
   let (count, rest) ← Internal.readLength 1 maxArgumentCount header
-  Internal.readBulks count rest []
+  Internal.readBulksAt maxBulkLen count rest []
+
+abbrev readFrame := readFrameAt maxBulkLength
 
 /-- Option-valued entry point for callers that combine both kinds of framing failure. -/
 def parseFrame? (bytes : Bytes) : Option (List Bytes × Bytes) :=

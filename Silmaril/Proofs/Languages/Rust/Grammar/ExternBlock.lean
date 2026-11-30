@@ -3,6 +3,7 @@ module
 public import Silmaril.Languages.Rust.Grammar.ExternBlock.Defs
 import all Silmaril.Languages.Rust.Grammar.ExternBlock.Defs
 import all Silmaril.Languages.Rust.Grammar.ExternBlock
+import all Silmaril.Languages.Rust.Grammar.ExternBlock.Parser
 import Silmaril.Languages.Rust.Grammar.ExternBlock.Abi.Thms
 import Silmaril.Languages.Rust.Grammar.ItemSequence
 import Silmaril.Languages.Rust.Grammar.MacroInvocation.Thms
@@ -70,7 +71,7 @@ private theorem noSeparator_iff {trees : List TokenTree} :
     · rfl
 
 private theorem parseForeignParamPattern_sound {eofByte : Nat} {trees rest : List TokenTree}
-    {pattern : ForeignParamPattern} (h : parseForeignParamPattern eofByte trees = .ok (pattern, rest)) :
+    {pattern : ForeignParamPattern} (h : parseForeignParamPattern Parser.externMemberParsers eofByte trees = .ok (pattern, rest)) :
     ForeignParamPatternPrefix productionForeignMemberGrammar eofByte trees pattern rest := by
   unfold parseForeignParamPattern at h
   split at h
@@ -92,7 +93,7 @@ private theorem parseForeignParamPattern_sound {eofByte : Nat} {trees rest : Lis
 private theorem parseForeignParamPattern_complete {eofByte : Nat} {trees rest : List TokenTree}
     {pattern : ForeignParamPattern}
     (h : ForeignParamPatternPrefix productionForeignMemberGrammar eofByte trees pattern rest) :
-    parseForeignParamPattern eofByte trees = .ok (pattern, rest) := by
+    parseForeignParamPattern Parser.externMemberParsers eofByte trees = .ok (pattern, rest) := by
   cases h with
   | wildcard => rfl
   | named _ _ parsed =>
@@ -100,10 +101,10 @@ private theorem parseForeignParamPattern_complete {eofByte : Nat} {trees rest : 
     simp [parseForeignParamPattern, parsed, bind, Except.bind, pure, Except.pure]
 
 private theorem parseForeignParam_sound {eofByte : Nat} {trees rest : List TokenTree}
-    {param : ForeignParam} (h : parseForeignParam eofByte trees = .ok (param, rest)) :
+    {param : ForeignParam} (h : parseForeignParam Parser.externMemberParsers eofByte trees = .ok (param, rest)) :
     ForeignParamPrefix productionForeignMemberGrammar eofByte trees param rest := by
   unfold parseForeignParam at h
-  cases parsed : parseForeignParamPattern eofByte trees with
+  cases parsed : parseForeignParamPattern Parser.externMemberParsers eofByte trees with
   | error => simp [parsed, bind, Except.bind] at h
   | ok result =>
     obtain ⟨pattern, afterPattern⟩ := result
@@ -125,7 +126,7 @@ private theorem parseForeignParam_sound {eofByte : Nat} {trees rest : List Token
 
 private theorem parseForeignParam_complete {eofByte : Nat} {trees rest : List TokenTree}
     {param : ForeignParam} (h : ForeignParamPrefix productionForeignMemberGrammar eofByte trees param rest) :
-    parseForeignParam eofByte trees = .ok (param, rest) := by
+    parseForeignParam Parser.externMemberParsers eofByte trees = .ok (param, rest) := by
   cases h with
   | param pattern singleColon typed =>
     simp only [productionForeignMemberGrammar] at typed
@@ -164,7 +165,7 @@ private theorem foreignVariadicDots_complete {trees : List TokenTree} {marker : 
   cases h <;> rfl
 
 private theorem foreignVariadicSuffix_sound {eofByte : Nat} {trees : List TokenTree}
-    {marker : ForeignVariadic} (h : foreignVariadicSuffix eofByte trees = some marker) :
+    {marker : ForeignVariadic} (h : foreignVariadicSuffix Parser.externMemberParsers eofByte trees = some marker) :
     ForeignVariadicSuffix productionForeignMemberGrammar eofByte trees marker := by
   unfold foreignVariadicSuffix at h
   split at h
@@ -173,7 +174,7 @@ private theorem foreignVariadicSuffix_sound {eofByte : Nat} {trees : List TokenT
     | none => simp [recognized, bind, Option.bind] at h
     | some dots =>
       simp only [recognized, bind, Option.bind] at h
-      cases parsed : parseForeignParamPattern eofByte [first] with
+      cases parsed : parseForeignParamPattern Parser.externMemberParsers eofByte [first] with
       | error => simp [parsed] at h
       | ok result =>
         obtain ⟨pattern, remaining⟩ := result
@@ -188,7 +189,7 @@ private theorem foreignVariadicSuffix_sound {eofByte : Nat} {trees : List TokenT
 private theorem foreignVariadicSuffix_complete {eofByte : Nat} {trees : List TokenTree}
     {marker : ForeignVariadic}
     (h : ForeignVariadicSuffix productionForeignMemberGrammar eofByte trees marker) :
-    foreignVariadicSuffix eofByte trees = some marker := by
+    foreignVariadicSuffix Parser.externMemberParsers eofByte trees = some marker := by
   cases h with
   | unnamed dots => cases dots <;> rfl
   | named binder dots =>
@@ -196,7 +197,7 @@ private theorem foreignVariadicSuffix_complete {eofByte : Nat} {trees : List Tok
       parseForeignParamPattern_complete binder, bind, Option.bind, pure]
 
 private theorem foreignVariadicSuffix_none_iff {eofByte : Nat} {trees : List TokenTree} :
-    foreignVariadicSuffix eofByte trees = none ↔
+    foreignVariadicSuffix Parser.externMemberParsers eofByte trees = none ↔
       ∀ marker, ¬ ForeignVariadicSuffix productionForeignMemberGrammar eofByte trees marker := by
   constructor
   · intro absent marker written
@@ -204,13 +205,13 @@ private theorem foreignVariadicSuffix_none_iff {eofByte : Nat} {trees : List Tok
     rw [absent] at recognized
     contradiction
   · intro absent
-    cases recognized : foreignVariadicSuffix eofByte trees with
+    cases recognized : foreignVariadicSuffix Parser.externMemberParsers eofByte trees with
     | none => rfl
     | some marker => exact False.elim (absent marker (foreignVariadicSuffix_sound recognized))
 
 private theorem parseForeignParams_sound {eofByte fuel : Nat} {seen : List String}
     {trees : List TokenTree} {params : List ForeignParam} {marker : Option ForeignVariadic}
-    (h : parseForeignParams eofByte fuel seen trees = .ok (params, marker)) :
+    (h : parseForeignParams Parser.externMemberParsers eofByte fuel seen trees = .ok (params, marker)) :
     ForeignParams productionForeignMemberGrammar eofByte fuel seen trees params marker := by
   induction fuel generalizing seen trees params marker with
   | zero =>
@@ -222,54 +223,64 @@ private theorem parseForeignParams_sound {eofByte fuel : Nat} {seen : List Strin
     | nil => cases h; exact .nil
     | cons first trees =>
       simp only [parseForeignParams] at h
-      cases matched : foreignVariadicSuffix eofByte (first :: trees) with
-      | some marker =>
-        simp only [matched] at h
-        cases h
-        exact .variadic (foreignVariadicSuffix_sound matched)
-      | none =>
-        simp only [matched] at h
-        have absent := foreignVariadicSuffix_none_iff.mp matched
-        cases parsed : parseForeignParam eofByte (first :: trees) with
-        | error => simp [parsed, bind, Except.bind] at h
-        | ok result =>
-          obtain ⟨param, afterParam⟩ := result
-          simp only [parsed, bind, Except.bind] at h
-          cases fresh : addForeignParamName seen param.pattern with
-          | error => simp [fresh] at h
-          | ok next =>
-            simp only [fresh] at h
-            split at h
-            · cases h
-              exact .last absent (parseForeignParam_sound parsed) (addForeignParamName_sound fresh)
-            · rename_i span spacing suffix
-              cases tail : parseForeignParams eofByte fuel next suffix with
-              | error => simp [tail] at h
-              | ok result =>
-                obtain ⟨params, marker⟩ := result
-                simp only [tail] at h
-                cases h
-                exact .comma absent (parseForeignParam_sound parsed) (addForeignParamName_sound fresh) (ih tail)
-            · contradiction
+      cases decorated : ItemSequence.parseOuterAttrs eofByte (first :: trees) with
+      | error => simp [decorated, bind, Except.bind] at h
+      | ok result =>
+        obtain ⟨attrs, input⟩ := result
+        simp only [decorated, bind, Except.bind] at h
+        cases matched : foreignVariadicSuffix Parser.externMemberParsers eofByte input with
+        | some marker =>
+          simp only [matched] at h
+          cases h
+          exact .variadic decorated (foreignVariadicSuffix_sound matched)
+        | none =>
+          simp only [matched] at h
+          have absent := foreignVariadicSuffix_none_iff.mp matched
+          cases parsed : parseForeignParam Parser.externMemberParsers eofByte input with
+          | error => simp [parsed] at h
+          | ok result =>
+            obtain ⟨param, afterParam⟩ := result
+            simp only [parsed] at h
+            cases fresh : addForeignParamName seen param.pattern with
+            | error => simp [fresh] at h
+            | ok next =>
+              simp only [fresh] at h
+              split at h
+              · cases h
+                exact .last decorated absent (parseForeignParam_sound parsed) (addForeignParamName_sound fresh)
+              · rename_i span spacing suffix
+                cases tail : parseForeignParams Parser.externMemberParsers eofByte fuel next suffix with
+                | error => simp [tail] at h
+                | ok result =>
+                  obtain ⟨params, marker⟩ := result
+                  simp only [tail] at h
+                  cases h
+                  exact .comma decorated absent (parseForeignParam_sound parsed)
+                    (addForeignParamName_sound fresh) (ih tail)
+              · contradiction
 
 private theorem parseForeignParams_complete {eofByte fuel : Nat} {seen : List String}
     {trees : List TokenTree} {params : List ForeignParam} {marker : Option ForeignVariadic}
     (h : ForeignParams productionForeignMemberGrammar eofByte fuel seen trees params marker) :
-    parseForeignParams eofByte fuel seen trees = .ok (params, marker) := by
+    parseForeignParams Parser.externMemberParsers eofByte fuel seen trees = .ok (params, marker) := by
   induction h with
   | nil => simp [parseForeignParams]
-  | last absent head fresh =>
-    simp [parseForeignParams, foreignVariadicSuffix_none_iff.mpr absent, parseForeignParam_complete head,
+  | last decoration absent head fresh =>
+    simp only [productionForeignMemberGrammar] at decoration
+    simp [parseForeignParams, decoration, foreignVariadicSuffix_none_iff.mpr absent, parseForeignParam_complete head,
       addForeignParamName_complete fresh, bind, Except.bind, pure, Except.pure]
-  | comma absent head fresh _ ih =>
-    simp [parseForeignParams, foreignVariadicSuffix_none_iff.mpr absent, parseForeignParam_complete head,
+  | comma decoration absent head fresh _ ih =>
+    simp only [productionForeignMemberGrammar] at decoration
+    simp [parseForeignParams, decoration, foreignVariadicSuffix_none_iff.mpr absent, parseForeignParam_complete head,
       addForeignParamName_complete fresh, ih, bind, Except.bind, pure, Except.pure]
-  | variadic suffix =>
-    simp [parseForeignParams, foreignVariadicSuffix_complete suffix, pure, Except.pure]
+  | variadic decoration suffix =>
+    simp only [productionForeignMemberGrammar] at decoration
+    simp [parseForeignParams, decoration, foreignVariadicSuffix_complete suffix, bind, Except.bind,
+      pure, Except.pure]
 
 private theorem parseForeignReturnType_sound {eofByte : Nat} {trees rest : List TokenTree}
     {returnType : Option (Span × Ty)}
-    (h : parseForeignReturnType eofByte trees = .ok (returnType, rest)) :
+    (h : parseForeignReturnType Parser.externMemberParsers eofByte trees = .ok (returnType, rest)) :
     ForeignReturnTypePrefix productionForeignMemberGrammar eofByte trees returnType rest := by
   unfold parseForeignReturnType at h
   split at h
@@ -289,7 +300,7 @@ private theorem parseForeignReturnType_sound {eofByte : Nat} {trees rest : List 
 private theorem parseForeignReturnType_complete {eofByte : Nat} {trees rest : List TokenTree}
     {returnType : Option (Span × Ty)}
     (h : ForeignReturnTypePrefix productionForeignMemberGrammar eofByte trees returnType rest) :
-    parseForeignReturnType eofByte trees = .ok (returnType, rest) := by
+    parseForeignReturnType Parser.externMemberParsers eofByte trees = .ok (returnType, rest) := by
   cases h with
   | omitted noArrow =>
     unfold parseForeignReturnType
@@ -307,7 +318,7 @@ private theorem checkForeignVariadicAbi_iff {allowVariadic : Bool} {marker : Opt
 
 private theorem parseForeignFunction_sound {allowVariadic : Bool} {eofByte : Nat} {keywordSpan semi : Span}
     {trees rest : List TokenTree} {declaration : ForeignDeclaration}
-    (h : parseForeignFunction allowVariadic eofByte keywordSpan trees = .ok (declaration, semi, rest)) :
+    (h : parseForeignFunction Parser.externMemberParsers allowVariadic eofByte keywordSpan trees = .ok (declaration, semi, rest)) :
     ForeignDeclarationPrefix productionForeignMemberGrammar allowVariadic eofByte
       (.leaf keywordSpan (.word "fn") :: trees) declaration semi rest := by
   unfold parseForeignFunction at h
@@ -318,7 +329,7 @@ private theorem parseForeignFunction_sound {allowVariadic : Bool} {eofByte : Nat
     simp only [parsed, bind, Except.bind] at h
     split at h
     · rename_i openParen closeParen children afterGroup
-      cases parameters : parseForeignParams closeParen.startByte children.length [] children with
+      cases parameters : parseForeignParams Parser.externMemberParsers closeParen.startByte children.length [] children with
       | error => simp [parameters] at h
       | ok result =>
         obtain ⟨params, marker⟩ := result
@@ -328,7 +339,7 @@ private theorem parseForeignFunction_sound {allowVariadic : Bool} {eofByte : Nat
         | ok acceptedUnit =>
           cases acceptedUnit
           simp only [accepted] at h
-          cases returned : parseForeignReturnType eofByte afterGroup with
+          cases returned : parseForeignReturnType Parser.externMemberParsers eofByte afterGroup with
           | error => simp [returned] at h
           | ok result =>
             obtain ⟨returnType, afterReturn⟩ := result
@@ -362,7 +373,7 @@ private theorem splitForeignStaticMut_complete {trees rest : List TokenTree} {mu
 
 private theorem parseForeignStatic_sound {allowVariadic : Bool} {eofByte : Nat} {keywordSpan semi : Span}
     {trees rest : List TokenTree} {declaration : ForeignDeclaration}
-    (h : parseForeignStatic eofByte keywordSpan trees = .ok (declaration, semi, rest)) :
+    (h : parseForeignStatic Parser.externMemberParsers eofByte keywordSpan trees = .ok (declaration, semi, rest)) :
     ForeignDeclarationPrefix productionForeignMemberGrammar allowVariadic eofByte
       (.leaf keywordSpan (.word "static") :: trees) declaration semi rest := by
   unfold parseForeignStatic at h
@@ -402,7 +413,7 @@ private theorem parseForeignStatic_complete {eofByte : Nat} {keywordSpan colon s
       SimplePathSeparator (.leaf colon (.punct ':' colonSpacing) :: typeInput) span suffix)
     (type : productionForeignMemberGrammar.ty eofByte typeInput ty
       (.leaf semi (.punct ';' semiSpacing) :: rest)) :
-    parseForeignStatic eofByte keywordSpan trees = .ok (.static keywordSpan mutSpan name colon ty, semi, rest) := by
+    parseForeignStatic Parser.externMemberParsers eofByte keywordSpan trees = .ok (.static keywordSpan mutSpan name colon ty, semi, rest) := by
   simp only [productionForeignMemberGrammar] at identifier type
   have noJoint := noSeparator_iff.mpr singleColon
   simp [parseForeignStatic, splitForeignStaticMut_complete mutability, identifier, type, noJoint,
@@ -410,7 +421,7 @@ private theorem parseForeignStatic_complete {eofByte : Nat} {keywordSpan colon s
 
 private theorem parseForeignDeclaration_sound {allowVariadic : Bool} {eofByte : Nat} {trees rest : List TokenTree}
     {declaration : ForeignDeclaration} {semi : Span}
-    (h : parseForeignDeclaration allowVariadic eofByte trees = .ok (declaration, semi, rest)) :
+    (h : parseForeignDeclaration Parser.externMemberParsers allowVariadic eofByte trees = .ok (declaration, semi, rest)) :
     ForeignDeclarationPrefix productionForeignMemberGrammar allowVariadic eofByte trees declaration semi rest := by
   unfold parseForeignDeclaration at h
   split at h
@@ -421,7 +432,7 @@ private theorem parseForeignDeclaration_sound {allowVariadic : Bool} {eofByte : 
 private theorem parseForeignDeclaration_complete {allowVariadic : Bool} {eofByte : Nat} {trees rest : List TokenTree}
     {declaration : ForeignDeclaration} {semi : Span}
     (h : ForeignDeclarationPrefix productionForeignMemberGrammar allowVariadic eofByte trees declaration semi rest) :
-    parseForeignDeclaration allowVariadic eofByte trees = .ok (declaration, semi, rest) := by
+    parseForeignDeclaration Parser.externMemberParsers allowVariadic eofByte trees = .ok (declaration, semi, rest) := by
   cases h with
   | function identifier parameters abi result =>
     simp only [productionForeignMemberGrammar] at identifier
@@ -482,7 +493,7 @@ private theorem reservedNotSimplePath {spelling : String}
 private theorem bareMacroSkipsForeignDeclaration {allowVariadic : Bool} {eofByte : Nat}
     {trees rest : List TokenTree} {invocation : MacroInvocation}
     (h : BareMacroInvocationPrefix trees invocation rest) :
-    ∃ diagnostic, parseForeignDeclaration allowVariadic eofByte (splitForeignSafety trees).2 =
+    ∃ diagnostic, parseForeignDeclaration Parser.externMemberParsers allowVariadic eofByte (splitForeignSafety trees).2 =
       .error diagnostic := by
   cases h with
   | invocation writtenPath =>
@@ -512,7 +523,7 @@ private theorem bareMacroSkipsForeignDeclaration {allowVariadic : Bool} {eofByte
             rfl⟩
 
 private theorem parseForeignMember_sound {allowVariadic : Bool} {eofByte : Nat} {trees rest : List TokenTree}
-    {item : ForeignMember} (h : parseForeignMember allowVariadic eofByte trees = .ok (item, rest)) :
+    {item : ForeignMember} (h : parseForeignMember Parser.externMemberParsers allowVariadic eofByte trees = .ok (item, rest)) :
     ForeignMemberPrefix productionForeignMemberGrammar allowVariadic eofByte trees item rest := by
   unfold parseForeignMember at h
   cases attrsResult : ItemSequence.parseOuterAttrs eofByte trees with
@@ -530,7 +541,7 @@ private theorem parseForeignMember_sound {allowVariadic : Bool} {eofByte : Nat} 
       cases selected : splitForeignSafety input with
       | mk safety afterSafety =>
         simp only [selected] at h writtenSafety
-        cases declarationResult : parseForeignDeclaration allowVariadic eofByte afterSafety with
+        cases declarationResult : parseForeignDeclaration Parser.externMemberParsers allowVariadic eofByte afterSafety with
         | ok result =>
           obtain ⟨declaration, semi, suffix⟩ := result
           simp only [declarationResult] at h
@@ -562,7 +573,7 @@ private theorem parseForeignMember_sound {allowVariadic : Bool} {eofByte : Nat} 
 
 private theorem parseForeignMember_complete {allowVariadic : Bool} {eofByte : Nat} {trees rest : List TokenTree}
     {item : ForeignMember} (h : ForeignMemberPrefix productionForeignMemberGrammar allowVariadic eofByte trees item rest) :
-    parseForeignMember allowVariadic eofByte trees = .ok (item, rest) := by
+    parseForeignMember Parser.externMemberParsers allowVariadic eofByte trees = .ok (item, rest) := by
   cases h with
   | declaration written =>
     cases written with
@@ -580,7 +591,7 @@ private theorem parseForeignMember_complete {allowVariadic : Bool} {eofByte : Na
     simp [rejectForeignMacroVisibility, foreignMacroTerminator_complete terminator, pure, Except.pure]
 
 private theorem parseForeignMembers_sound {allowVariadic : Bool} {eofByte budget : Nat} {trees : List TokenTree}
-    {acc items : List ForeignMember} (h : parseForeignMembers allowVariadic eofByte budget trees acc = .ok items) :
+    {acc items : List ForeignMember} (h : parseForeignMembers Parser.externMemberParsers allowVariadic eofByte budget trees acc = .ok items) :
     ∃ members, ForeignMembers productionForeignMemberGrammar allowVariadic eofByte budget trees members ∧
       items = acc.reverse ++ members := by
   induction budget generalizing trees acc items with
@@ -593,7 +604,7 @@ private theorem parseForeignMembers_sound {allowVariadic : Bool} {eofByte budget
     | nil => cases h; exact ⟨[], .nil, by simp⟩
     | cons first trees =>
       simp only [parseForeignMembers] at h
-      cases parsed : parseForeignMember allowVariadic eofByte (first :: trees) with
+      cases parsed : parseForeignMember Parser.externMemberParsers allowVariadic eofByte (first :: trees) with
       | error => simp [parsed, bind, Except.bind] at h
       | ok result =>
         obtain ⟨item, rest⟩ := result
@@ -605,7 +616,7 @@ private theorem parseForeignMembers_complete {allowVariadic : Bool} {eofByte bud
     {items : List ForeignMember}
     (h : ForeignMembers productionForeignMemberGrammar allowVariadic eofByte budget trees items)
     (acc : List ForeignMember) :
-    parseForeignMembers allowVariadic eofByte budget trees acc = .ok (acc.reverse ++ items) := by
+    parseForeignMembers Parser.externMemberParsers allowVariadic eofByte budget trees acc = .ok (acc.reverse ++ items) := by
   induction h generalizing acc with
   | nil => simp [parseForeignMembers]
   | cons head _ ih =>
@@ -659,7 +670,7 @@ private theorem parseExternInnerAttrs_complete {eofByte : Nat} {trees rest : Lis
 theorem parseExternBlockPrefix_sound {eofByte : Nat} {trees rest : List TokenTree}
     {block : ExternBlock} (h : parseExternBlockPrefix eofByte trees = .ok (block, rest)) :
     ExternBlockPrefix productionForeignMemberGrammar trees block rest := by
-  unfold parseExternBlockPrefix at h
+  unfold parseExternBlockPrefix parseExternBlockPrefixWith at h
   split at h
   · split at h
     · rename_i externSpan afterExtern
@@ -675,7 +686,7 @@ theorem parseExternBlockPrefix_sound {eofByte : Nat} {trees rest : List TokenTre
           | ok result =>
             obtain ⟨attrs, members⟩ := result
             simp only [parsedAttrs] at h
-            cases parsedBody : parseForeignMembers (supportsForeignVariadicAbi abi)
+            cases parsedBody : parseForeignMembers Parser.externMemberParsers (supportsForeignVariadicAbi abi)
                 closeBrace.startByte members.length members [] with
             | error => simp [parsedBody] at h
             | ok items =>
@@ -695,7 +706,7 @@ theorem parseExternBlockPrefix_complete {eofByte : Nat} {trees rest : List Token
   cases h with
   | block writtenAbi eligibility innerAttrs body =>
     have allowed := Bool.eq_iff_iff.mpr (supportsForeignVariadicAbi_iff.trans eligibility.symm)
-    simp [parseExternBlockPrefix, parseAbi_complete writtenAbi, allowed,
+    simp [parseExternBlockPrefix, parseExternBlockPrefixWith, parseAbi_complete writtenAbi, allowed,
       parseExternInnerAttrs_complete innerAttrs, parseForeignMembers_complete body [],
       bind, Except.bind, pure, Except.pure]
 

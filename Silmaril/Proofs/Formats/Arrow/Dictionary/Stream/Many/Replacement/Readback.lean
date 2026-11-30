@@ -71,8 +71,8 @@ private theorem update_step_wire {limits : Stream.Limits} {input : KBytes}
             split
             · trivial
             · rename_i values accepted
-              exact .dictionary frame kind found (by intro noDelta; simpa [noDelta] using feature)
-                (by intro noDelta; exact Nat.lt_of_not_ge (by simpa [noDelta] using generation))
+              exact .dictionary frame kind found (by intro noDelta; simpa [featureRequired, noDelta] using feature)
+                (by intro noDelta; exact Nat.lt_of_not_ge (by simpa [generationExhausted, noDelta] using generation))
                 count (Nat.le_of_not_gt work) (Stream.Replacement.Internal.values_wire wf accepted)
 
 private theorem record_step_wire {limits : Stream.Limits} {input : KBytes}

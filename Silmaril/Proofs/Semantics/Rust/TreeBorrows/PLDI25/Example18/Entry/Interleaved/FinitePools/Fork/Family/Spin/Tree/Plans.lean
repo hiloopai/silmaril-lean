@@ -104,11 +104,16 @@ theorem certified_split {r : OpenCall.ScalarRel} {plan : Plan} (cert : plan.Cert
   | branch => exact ⟨⟨cert.1, rfl, rfl, rfl⟩, cert.2.1, cert.2.2, rfl, rfl, rfl⟩
   | prefixed _ _ ih => exact ih cert.2
 
+theorem view_frames_length {m : PhaseScheduler.Model} {site : Site} {fs : List Footprint} {plans : Plans} {t s : Pool}
+    (frames : Example18.Entry.Interleaved.FinitePools.Frames m.scalarRel fs (view site plans t) (view site plans s)) :
+    t.threads.length = fs.length + 1 ∧ s.threads.length = fs.length + 1 := by
+  exact ⟨by simpa only [view, Family.mask_length, List.length_set, park, Concurrent.Pool.replace] using frames.targetLength,
+    by simpa only [view, Family.mask_length, List.length_set, park, Concurrent.Pool.replace] using frames.sourceLength⟩
+
 theorem frames_length {m : PhaseScheduler.Model} {site : Site} {fs : List Footprint} {plans : Plans} {t s : Pool}
     (rel : Related m site fs plans t s) :
     t.threads.length = fs.length + 1 ∧ s.threads.length = fs.length + 1 := by
   obtain ⟨_, _, _, _, frames, _⟩ := rel.framed
-  exact ⟨by simpa only [view, Family.mask_length, List.length_set, park, Concurrent.Pool.replace] using frames.targetLength,
-    by simpa only [view, Family.mask_length, List.length_set, park, Concurrent.Pool.replace] using frames.sourceLength⟩
+  exact view_frames_length (m := m) frames
 
 end Silmaril.Proofs.Semantics.Rust.TreeBorrows.PLDI25.Example18.Entry.Interleaved.FinitePools.Fork.Family.Spin.Tree

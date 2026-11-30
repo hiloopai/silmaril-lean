@@ -56,6 +56,15 @@ theorem bindBranch {Γ : VCtx τ} {L : LCtx τ} {i : Nat} {a : Tm Φ} {A : τ}
   exact (zeroBlocks (.br hi ha) blocks).symm.trans
     (step.trans (.let₁ ha (zeroBlocks (.br hi (.var rfl)) _)))
 
+theorem bindBranchArguments_eqv {Γ : VCtx τ} {L : LCtx τ} {r : Region Φ}
+    (hr : HasType Γ r L) : Eqv Γ r r.bindBranchArguments L := by
+  induction hr with
+  | br hi ha => exact bindBranch hi ha
+  | let₁ ha _ ih => exact .let₁ ha ih
+  | let₂ ha _ ih => exact .let₂ ha ih
+  | case ha _ _ ihl ihr => exact .case ha ihl ihr
+  | cfg R _ _ ihe ihb => exact .cfg R ihe ihb
+
 /-- The only two shapes introduced by re-entry and lifting under local labels. -/
 private inductive ReentryContinuation : Region Φ → Prop where
   | identity (j : Nat) : ReentryContinuation (labelId j)

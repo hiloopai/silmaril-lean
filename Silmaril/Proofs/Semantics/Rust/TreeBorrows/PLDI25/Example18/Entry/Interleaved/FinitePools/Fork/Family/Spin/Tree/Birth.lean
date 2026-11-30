@@ -4,6 +4,7 @@ public import Silmaril.Semantics.Rust.TreeBorrows.PLDI25.Example18.Entry.Interle
 import Silmaril.Semantics.Rust.TreeBorrows.PLDI25.Example18.Entry.Interleaved.FinitePools.Fork.Thms
 import Silmaril.Semantics.Rust.TreeBorrows.PLDI25.Example18.Entry.Interleaved.FinitePools.Fork.Fair.Thms
 import Silmaril.Proofs.Semantics.Rust.TreeBorrows.PLDI25.Example18.Entry.Interleaved.FinitePools.Fork.Family.Spin.Tree.Append
+import Silmaril.Proofs.Semantics.Rust.TreeBorrows.PLDI25.Example18.Entry.Interleaved.FinitePools.Fork.Family.Spin.EntryPeers
 import Silmaril.Proofs.Semantics.Rust.TreeBorrows.PLDI25.Example18.Entry.Interleaved.FinitePools.Fork.Family.Spin.Tree.Prefix
 import Silmaril.Proofs.Semantics.Rust.TreeBorrows.PLDI25.Example18.Entry.Interleaved.FinitePools.Fork.Family.Spin.Tree.Plans
 
@@ -15,10 +16,11 @@ open Example18
 open Example18.Entry.Interleaved.FinitePools (Footprint Policy PeerRelated Script)
 open Example18.Entry.Interleaved.FinitePools.Fork
 open Example18.Entry.Interleaved.FinitePools.Fork.Family.Spin (Site)
-open Example18.Entry.Interleaved.FinitePools.Fork.Family.Spin.Entry (installed)
+open Example18.Entry.Interleaved.FinitePools.Fork.Family.Spin.Entry (installed FrameTransport Programs)
 open Example18.Entry.Interleaved.FinitePools.Fork.Family.Spin.Tree
 open PhaseScheduler (Model)
 open OpenCall (seq)
+open Silmaril.Proofs.Semantics.Rust.TreeBorrows.PLDI25.Example18.Entry.Interleaved.FinitePools.Fork.Family.Spin.Entry (alias_transport)
 
 private theorem parent_pair {m : Model} {plan : Plan} (cert : plan.Certified m.scalarRel) :
     PeerRelated m.scalarRel plan.shallow.parent
@@ -80,15 +82,20 @@ theorem child_certificate {r : OpenCall.ScalarRel} {program : OpenCall.Program} 
   · simpa only [(prefix_running (start_code childCode)).1] using foundT
   · simpa only [(prefix_running (start_code childCode)).2] using foundS
 
-theorem match_ready_birth {m : Model} {site : Site} {fs : List Footprint} {plans : Plans} {t s t' : Pool}
+theorem match_ready_birth_for {m : Model} {framedRel : List Footprint → Pool → Pool → Prop} {site : Site} {fs : List Footprint} {plans : Plans} {t s t' : Pool}
     {j : Nat} {plan : Plan} {spawned : List Source.Expr}
-    (policy : Policy m fs) (rel : Related m site fs plans t s) (atPlan : plans[j]? = some (some plan))
+    (frames : ∀ {fs t s}, framedRel fs t s → Example18.Entry.Interleaved.FinitePools.Frames m.scalarRel fs t s)
+    (append : ∀ {fs t s j parent child pt ps ct cs}, framedRel fs t s → Split fs j parent child →
+      PeerRelated m.scalarRel parent pt ps → PeerRelated m.scalarRel child (asThread ct) (asThread cs) →
+      framedRel (splitFootprints fs j parent child)
+        (replaceAndAppend t (j + 1) pt t.state [ct]) (replaceAndAppend s (j + 1) ps s.state [cs]))
+    (policy : Policy m fs) (rel : RelatedUsing m framedRel site fs plans t s) (atPlan : plans[j]? = some (some plan))
     (readyT : t.threads[j + 1]? = some (.inl plan.forkTarget))
     (readyS : s.threads[j + 1]? = some (.inl plan.forkSource))
     (actual : Step (installed m site).targetProgram t (j + 1) spawned t') :
     spawned = [plan.shallow.childT] ∧ Policy m (splitFootprints fs j plan.shallow.parent plan.shallow.child) ∧
       ∃ s', Family.Birth (installed m site).sourceProgram (j + 1) plan.shallow t s t' s' ∧
-        Related m site (splitFootprints fs j plan.shallow.parent plan.shallow.child) (consume plans j plan) t' s' ∧
+        RelatedUsing m framedRel site (splitFootprints fs j plan.shallow.parent plan.shallow.child) (consume plans j plan) t' s' ∧
         remaining (consume plans j plan) + 1 = remaining plans := by
   have cert := rel.atPending atPlan
   have notLoop : j ≠ site.peer := by
@@ -96,7 +103,7 @@ theorem match_ready_birth {m : Model} {site : Site} {fs : List Footprint} {plans
     rw [eq, rel.loopOrdinary] at atPlan
     cases atPlan
   have loopIndex : j + 1 ≠ site.peer + 1 := fun eq => notLoop (Nat.succ.inj eq)
-  have length := frames_length rel
+  have length := view_frames_length (m := m) (frames rel.framed)
   have loopBound := (List.getElem?_eq_some_iff.mp rel.loopPlace).1
   obtain ⟨rfl, rfl⟩ := fork_selected_inv readyT actual
   let nextT : Thread := .inl (seq (.val [.poison]) plan.shallow.parentT)
@@ -115,12 +122,12 @@ theorem match_ready_birth {m : Model} {site : Site} {fs : List Footprint} {plans
   have birth : Family.Birth (installed m site).sourceProgram (j + 1) plan.shallow t s t' s' :=
     ⟨source, ⟨rfl, rfl⟩, ⟨append_length .., append_length ..⟩,
       ⟨append_child .., lengthEq.symm ▸ append_child s (j + 1) nextS plan.shallow.childS⟩, oldLookups⟩
-  have frame := frame_append rel.framed split (parent_pair cert.certified) (child_pair cert.certified)
+  have frame := append rel.framed split (parent_pair cert.certified) (child_pair cert.certified)
   have viewT := view_append site plans plan t j nextT plan.shallow.childT
     (by rw [length.1, rel.length]) (by omega) loopIndex
   have viewS := view_append site plans plan s j nextS plan.shallow.childS
     (by rw [length.2, rel.length]) (by omega) loopIndex
-  change Example18.Entry.Interleaved.FinitePools.Aliases.Related m _
+  change framedRel _
     (replaceAndAppend (view site plans t) (j + 1)
       (if plan.parentNext.isSome then .inr (.val []) else nextT) t.state
       [if plan.next.isSome then .val [] else plan.shallow.childT])
@@ -179,6 +186,25 @@ theorem match_ready_birth {m : Model} {site : Site} {fs : List Footprint} {plans
         · rw [kept.1, kept.2]
           exact oldCert.code
 
+theorem match_birth_for {m : Model} {framedRel : List Footprint → Pool → Pool → Prop} {site : Site} {fs : List Footprint} {plans : Plans} {t s t' : Pool}
+    {j : Nat} {plan : Plan} {spawned : List Source.Expr}
+    (frames : ∀ {fs t s}, framedRel fs t s → Example18.Entry.Interleaved.FinitePools.Frames m.scalarRel fs t s)
+    (append : ∀ {fs t s j parent child pt ps ct cs}, framedRel fs t s → Split fs j parent child →
+      PeerRelated m.scalarRel parent pt ps → PeerRelated m.scalarRel child (asThread ct) (asThread cs) →
+      framedRel (splitFootprints fs j parent child)
+        (replaceAndAppend t (j + 1) pt t.state [ct]) (replaceAndAppend s (j + 1) ps s.state [cs]))
+    (policy : Policy m fs) (rel : RelatedUsing m framedRel site fs plans t s) (atPlan : plans[j]? = some (some plan))
+    (actual : Step (installed m site).targetProgram t (j + 1) spawned t')
+    (nonempty : spawned ≠ []) :
+    spawned = [plan.shallow.childT] ∧ Policy m (splitFootprints fs j plan.shallow.parent plan.shallow.child) ∧
+      ∃ s', Family.Birth (installed m site).sourceProgram (j + 1) plan.shallow t s t' s' ∧
+        RelatedUsing m framedRel site (splitFootprints fs j plan.shallow.parent plan.shallow.child) (consume plans j plan) t' s' ∧
+        remaining (consume plans j plan) + 1 = remaining plans := by
+  obtain ⟨eT, eS, lookupT, lookupS, code⟩ := (rel.atPending atPlan).code
+  rcases pending_edges (frames rel.framed) (rel.atPending atPlan) code with ⟨rfl, rfl⟩ | ⟨_, _, _, _, edgeT, _⟩
+  · exact match_ready_birth_for frames append policy rel atPlan lookupT lookupS actual
+  · exact (nonempty (selected_inv lookupT edgeT actual).1).elim
+
 theorem match_birth {m : Model} {site : Site} {fs : List Footprint} {plans : Plans} {t s t' : Pool}
     {j : Nat} {plan : Plan} {spawned : List Source.Expr}
     (policy : Policy m fs) (rel : Related m site fs plans t s) (atPlan : plans[j]? = some (some plan))
@@ -187,10 +213,7 @@ theorem match_birth {m : Model} {site : Site} {fs : List Footprint} {plans : Pla
     spawned = [plan.shallow.childT] ∧ Policy m (splitFootprints fs j plan.shallow.parent plan.shallow.child) ∧
       ∃ s', Family.Birth (installed m site).sourceProgram (j + 1) plan.shallow t s t' s' ∧
         Related m site (splitFootprints fs j plan.shallow.parent plan.shallow.child) (consume plans j plan) t' s' ∧
-        remaining (consume plans j plan) + 1 = remaining plans := by
-  obtain ⟨eT, eS, lookupT, lookupS, code⟩ := (rel.atPending atPlan).code
-  rcases pending_edges rel (rel.atPending atPlan) code with ⟨rfl, rfl⟩ | ⟨_, _, _, _, edgeT, _⟩
-  · exact match_ready_birth policy rel atPlan lookupT lookupS actual
-  · exact (nonempty (selected_inv lookupT edgeT actual).1).elim
+        remaining (consume plans j plan) + 1 = remaining plans :=
+  match_birth_for (fun ⟨_, _, _, _, frames, _⟩ => frames) frame_append policy rel atPlan actual nonempty
 
 end Silmaril.Proofs.Semantics.Rust.TreeBorrows.PLDI25.Example18.Entry.Interleaved.FinitePools.Fork.Family.Spin.Tree

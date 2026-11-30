@@ -9,6 +9,13 @@ namespace Silmaril.Formats.Arrow.Dictionary.Stream.Mixed.Values.Delta.Writer
 
 open Values.Writer (observeBase)
 
+theorem Internal.batch_slots {ordinal column : Nat} {bindings : List Values.Writer.Internal.Binding}
+    {columns : List Signed.Writer.RecordColumn} {batch : Values.Batch}
+    (success : Signed.Writer.Internal.expandBatchWith (Values.Writer.Internal.expandColumn ordinal)
+      (.shape Signed.Writer.Internal.layoutError) column bindings columns = .ok batch) :
+    batch.map original = columns.map supplied :=
+  Proofs.Formats.Arrow.Dictionary.Stream.Mixed.Values.Delta.Writer.batch_slots success
+
 /-- The public reader recovers the schema, ordered typed bases, exact updates
 and original record slots, with each typed batch witnessed at its frame. -/
 theorem emit_roundtrip {limits : Limits} {input : Input} {wire : KBytes}

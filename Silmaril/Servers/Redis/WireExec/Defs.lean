@@ -34,13 +34,15 @@ def Control.token : Control → Bytes
   | .multi => ListArgv.ascii "MULTI"
   | .exec => ListArgv.ascii "EXEC"
 
-def Control.read (control : Control) (bytes : Bytes) : Option Bytes :=
-  match Wire.readFrame bytes with
+def Control.readAt (control : Control) (maxBulkLen : Nat) (bytes : Bytes) : Option Bytes :=
+  match Wire.readFrameAt maxBulkLen bytes with
   | .ok ([word], rest) => if foldName word = control.token then some rest else none
   | _ => none
 
 /-- Slots bound frame reads. A client may have a single completed transaction, with
 admitted unbatched commands before and after it, or only unbatched commands. -/
+abbrev Control.read (control : Control) := control.readAt Resp.maxBulkLength
+
 inductive Layout where
   | commands (slots : List Slot)
   | transaction (before : List Slot) (multi : Slot) (queued : List Slot)
@@ -110,16 +112,18 @@ def Decoded.calls {Req : Type} (client : Nat) (log : Decoded Req) : History (Act
     (log.batch.map (Batch.call client)).toList ++ log.after.map (Invocation.map .command)
 
 /-- Read a bounded prefix using the supplied argv router. -/
-def decodePrefixWith {Req Err : Type} (decodeArgv : List Bytes → Except Err Req)
+def decodePrefixWithAt {Req Err : Type} (maxBulkLen : Nat) (decodeArgv : List Bytes → Except Err Req)
     (client : Nat) (bytes : Bytes) : List Slot → Option (History Req × Bytes)
   | [] => some ([], bytes)
   | slot :: slots =>
-    match Wire.readFrame bytes with
+    match Wire.readFrameAt maxBulkLen bytes with
     | .ok (argv, rest) => do
       let request ← (decodeArgv argv).toOption
-      let (calls, suffix) ← decodePrefixWith decodeArgv client rest slots
+      let (calls, suffix) ← decodePrefixWithAt maxBulkLen decodeArgv client rest slots
       return (invoke client slot request :: calls, suffix)
     | .error _ => none
+
+abbrev decodePrefixWith {Req Err : Type} := @decodePrefixWithAt Req Err Resp.maxBulkLength
 
 abbrev decodePrefix := decodePrefixWith WireHistory.decode
 
@@ -130,38 +134,46 @@ def CommandPrefixWith {Req : Type} (frames : Nat → Bytes → List Slot → His
 
 abbrev CommandPrefix := CommandPrefixWith WireHistory.Decodes
 
-def Control.Prefix (control : Control) (bytes rest : Bytes) : Prop :=
-  ∃ frame word, Wire.Frame frame [word] ∧ foldName word = control.token ∧ bytes = frame ++ rest
+def Control.PrefixAt (control : Control) (maxBulkLen : Nat) (bytes rest : Bytes) : Prop :=
+  ∃ frame word, Wire.FrameAt maxBulkLen frame [word] ∧ foldName word = control.token ∧ bytes = frame ++ rest
+
+abbrev Control.Prefix (control : Control) := control.PrefixAt Resp.maxBulkLength
 
 /-- Consume the specified bounded layout and require an empty final suffix. -/
-def decodeClientWith {Req Err : Type} (decodeArgv : List Bytes → Except Err Req)
+def decodeClientWithAt {Req Err : Type} (maxBulkLen : Nat) (decodeArgv : List Bytes → Except Err Req)
     (log : ClientLog) : Option (Decoded Req) := do
   match log.layout with
   | .commands slots =>
-    let calls ← WireHistory.decodeLogWith decodeArgv log.client log.bytes slots
+    let calls ← WireHistory.decodeLogWithAt maxBulkLen decodeArgv log.client log.bytes slots
     return ⟨calls, none, []⟩
   | .transaction before multi queued exec after =>
-    let (front, atMulti) ← decodePrefixWith decodeArgv log.client log.bytes before
-    let atQueue ← Control.multi.read atMulti
-    let (fifo, atExec) ← decodePrefixWith decodeArgv log.client atQueue queued
-    let atAfter ← Control.exec.read atExec
-    let back ← WireHistory.decodeLogWith decodeArgv log.client atAfter after
+    let (front, atMulti) ← decodePrefixWithAt maxBulkLen decodeArgv log.client log.bytes before
+    let atQueue ← Control.multi.readAt maxBulkLen atMulti
+    let (fifo, atExec) ← decodePrefixWithAt maxBulkLen decodeArgv log.client atQueue queued
+    let atAfter ← Control.exec.readAt maxBulkLen atExec
+    let back ← WireHistory.decodeLogWithAt maxBulkLen decodeArgv log.client atAfter after
     return ⟨front, some ⟨multi, fifo, exec⟩, back⟩
+
+abbrev decodeClientWith {Req Err : Type} := @decodeClientWithAt Req Err Resp.maxBulkLength
 
 abbrev decodeClient := decodeClientWith WireHistory.decode
 
-inductive DecodesWith {Req : Type} (frames : Nat → Bytes → List Slot → History Req → Prop)
+inductive DecodesWithAt {Req : Type} (maxBulkLen : Nat) (frames : Nat → Bytes → List Slot → History Req → Prop)
     (client : Nat) (bytes : Bytes) : Layout → Decoded Req → Prop where
   | commands {slots calls} : frames client bytes slots calls →
-      DecodesWith frames client bytes (.commands slots) ⟨calls, none, []⟩
+      DecodesWithAt maxBulkLen frames client bytes (.commands slots) ⟨calls, none, []⟩
   | transaction {before multi queued exec after front fifo back atMulti atQueue atExec atAfter} :
       CommandPrefixWith frames client bytes before front atMulti →
-      Control.multi.Prefix atMulti atQueue →
+      Control.multi.PrefixAt maxBulkLen atMulti atQueue →
       CommandPrefixWith frames client atQueue queued fifo atExec →
-      Control.exec.Prefix atExec atAfter →
+      Control.exec.PrefixAt maxBulkLen atExec atAfter →
       frames client atAfter after back →
-      DecodesWith frames client bytes (.transaction before multi queued exec after)
+      DecodesWithAt maxBulkLen frames client bytes (.transaction before multi queued exec after)
         ⟨front, some ⟨multi, fifo, exec⟩, back⟩
+
+abbrev DecodesWith {Req : Type} := @DecodesWithAt Req Resp.maxBulkLength
+abbrev DecodesWith.commands {Req : Type} := @DecodesWithAt.commands Req Resp.maxBulkLength
+abbrev DecodesWith.transaction {Req : Type} := @DecodesWithAt.transaction Req Resp.maxBulkLength
 
 abbrev Decodes := DecodesWith WireHistory.Decodes
 
@@ -189,19 +201,29 @@ instance {HandlerError : Type} (clients : List ClientLog) (reply : Nat → Frame
 
 /-- Replay only unbatched commands and EXEC. The queue acknowledgments have no
 handler execution, and every EXEC takes the store at its outer schedule position. -/
-def completeWith {Req Err HandlerError : Type} (decodeArgv : List Bytes → Except Err Req)
+def completeWithAt {Req Err HandlerError : Type} (maxBulkLen : Nat) (decodeArgv : List Bytes → Except Err Req)
     (clients : List ClientLog) (reply : Nat → FrameReply HandlerError) :
     Option (Completed (Action Req) (ActionReply (Except HandlerError Data.Reply))) := do
   if Clean clients reply then
-    let calls ← clients.mapM fun log => (decodeClientWith decodeArgv log).map (Decoded.calls log.client)
+    let calls ← clients.mapM fun log => (decodeClientWithAt maxBulkLen decodeArgv log).map (Decoded.calls log.client)
     return ⟨calls.flatten, FrameReply.actionReply ∘ reply⟩
   else none
+
+abbrev completeWith {Req Err HandlerError : Type} := @completeWithAt Req Err HandlerError Resp.maxBulkLength
 
 abbrev complete := completeWith (HandlerError := Data.Error) WireHistory.decode
 
 /-- Use the router's concrete handler observations at singleton and EXEC slots. -/
 def observedAtomic (limits : Limits) : State.Atomic Data.Store Action ActionReply :=
   Data.TypedExec.atomicWith (WireHistory.observedStep limits)
+
+def wireReplayWithAt {Req Err HandlerError : Type} (maxBulkLen : Nat) (decodeArgv : List Bytes → Except Err Req)
+    (step : State.Atomic Data.Store Req (Except HandlerError Data.Reply))
+    (initial : Data.Store) (clients : List ClientLog)
+    (reply : Nat → FrameReply HandlerError) (choices : List Nat)
+    (outcome : Outcome (Action Req) (ActionReply (Except HandlerError Data.Reply))) : Prop :=
+  ∃ history, completeWithAt maxBulkLen decodeArgv clients reply = some history ∧
+    Data.AdmissibleHistory.replay (Data.TypedExec.atomicWith step) initial (history, choices) outcome
 
 def wireReplayWith {Req Err HandlerError : Type} (decodeArgv : List Bytes → Except Err Req)
     (step : State.Atomic Data.Store Req (Except HandlerError Data.Reply))

@@ -105,18 +105,17 @@ theorem bind_pointer {program : OpenCall.Program} (s : Sparse.State) (child : Ca
   rw [eq] at bind
   exact Proofs.Semantics.Rust.TreeBorrows.PLDI25.Source.prim_step_fill (resultFrame child) bind
 
-theorem deref_pointer {program : OpenCall.Program} (s : Sparse.State) (child : CallId)
-    (loc : Location) (tag : Sparse.NumericTag) (rest : Source.Expr) :
-    let input := seq (inside child (readPointer (.val [.pointer loc tag]))) rest
-    let output : Thread := .inl (seq (inside child (.copy (.place (bytePlace loc tag)))) rest)
+theorem deref_checked {program : OpenCall.Program} (s : Sparse.State)
+    (loc : Location) (tag : Sparse.NumericTag) (frames : List Source.Frame) :
+    let input := Source.fill frames (.deref (.val [.pointer loc tag]) 1)
+    let output := asThread (Source.fill frames (.place (bytePlace loc tag)))
     Scheduled.Step program s input output s ∧
       ∀ {next state}, Scheduled.Step program s input next state → next = output ∧ state = s := by
-  let frames := [Source.Frame.copy, resultFrame child, .letRhs none rest]
   have head : Scheduled.Head program (.deref (.val [.pointer loc tag]) 1) s (.place (bytePlace loc tag)) s [] :=
     .inr (.inr .derefPS)
   refine ⟨⟨_, ⟨frames, _, _, rfl, rfl, head⟩, rfl⟩, ?_⟩
   rintro _ state ⟨_, ⟨other, redex, out, input, rfl, actual⟩, rfl⟩
-  obtain ⟨rfl, rfl⟩ := Scheduled.focus_unique (k := frames) head actual input
+  obtain ⟨rfl, rfl⟩ := Scheduled.focus_unique head actual input
   rcases actual with entry | (cleanup | exit) | load
   · cases entry with
     | entry rule =>
@@ -128,6 +127,14 @@ theorem deref_pointer {program : OpenCall.Program} (s : Sparse.State) (child : C
   · cases load with
     | copyBind rule => cases rule
     | derefPS => exact ⟨rfl, rfl⟩
+
+theorem deref_pointer {program : OpenCall.Program} (s : Sparse.State) (child : CallId)
+    (loc : Location) (tag : Sparse.NumericTag) (rest : Source.Expr) :
+    let input := seq (inside child (readPointer (.val [.pointer loc tag]))) rest
+    let output : Thread := .inl (seq (inside child (.copy (.place (bytePlace loc tag)))) rest)
+    Scheduled.Step program s input output s ∧
+      ∀ {next state}, Scheduled.Step program s input next state → next = output ∧ state = s :=
+  deref_checked s loc tag [.copy, resultFrame child, .letRhs none rest]
 
 private theorem live_advance {m : Model} {borrow : Reborrow} {reads : Sparse.Place → Prop}
     {child : CallId} {via : Sparse.NumericTag} {t s : Sparse.State} {eT eS : Source.Expr} (programs : Programs m borrow reads)

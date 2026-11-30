@@ -36,9 +36,13 @@ def RangeExpr.span (range : RangeExpr) : Span :=
 
 mutual
 
-/-- A tight parenthesis group with a complete selected expression inside. -/
+/-- A tight operand with selected expression children in a parenthesis group. -/
 inductive SelectedRangeGroup where
   | paren (openSpan closeSpan : Span) (inner : RangeEnabledExpr)
+  | call (callee : Ident) (openSpan closeSpan : Span) (args : List RangeEnabledExpr)
+      (commas : List Span)
+  | qualifiedCall (callee : QualifiedPath Ty) (openSpan closeSpan : Span)
+      (args : List RangeEnabledExpr) (commas : List Span)
 
 /-- Expression-context syntax with a caller-selected range layer.
 The original constructors also represent expressions that use no selected group. -/
@@ -56,6 +60,8 @@ abbrev SelectedRangeOperand := Expr ⊕ SelectedRangeGroup
 
 def SelectedRangeGroup.span : SelectedRangeGroup → Span
   | .paren opening closing _ => ⟨opening.startByte, closing.endByte⟩
+  | .call callee _ closing _ _ => ⟨callee.span.startByte, closing.endByte⟩
+  | .qualifiedCall callee _ closing _ _ => ⟨callee.span.startByte, closing.endByte⟩
 
 def SelectedRangeOperand.span : SelectedRangeOperand → Span
   | .inl expr => expr.span

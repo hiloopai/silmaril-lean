@@ -20,8 +20,8 @@ private abbrev unitField : Expr × Slot :=
 private abbrev taggedField : Expr × Slot :=
   (productOffsetPath (sumPayloadPath p) 0, .slice 2 (.initialized tagged))
 
-private theorem cleanup_derived :
-    Body "return" scope [taggedField, unitField, tagPart, padding, frame] (cleanup p) := by
+private theorem cleanup_derived {L : LocalCtx} :
+    Body "return" L scope [taggedField, unitField, tagPart, padding, frame] (cleanup p) := by
   apply Body.productContext (ProductContext.merge (p := sumPayloadPath p)
     (owner := productSlot) (fields := fields) (frame := [tagPart, padding, frame]) rfl
     (by simp [fields]) (.swap _ _ _))
@@ -32,8 +32,8 @@ private theorem cleanup_derived :
   apply Body.new (n := 0) (by decide)
   exact Body.jump (ty := .uninit 0) (by decide) (by decide) (.inr rfl) (.refl _)
 
-private theorem projection_derived :
-    Body "return" scope (caseParts p 2 variants (.product fields) ++ [frame])
+private theorem projection_derived {L : LocalCtx} :
+    Body "return" L scope (caseParts p 2 variants (.product fields) ++ [frame])
       (.case (.read .na1 (productOffsetPath (sumPayloadPath p) 0)) [cleanup p]) := by
   have take : Extract taggedField.1 taggedField.2
       (caseParts p 2 variants (.product fields) ++ [frame]) [unitField, tagPart, padding, frame] :=
@@ -48,8 +48,8 @@ private theorem projection_derived :
     exact cleanup_derived
   | succ i => simp at lookup
 
-private theorem inspect_derived :
-    Body "return" scope [(p, .whole (.initialized (.sum variants))), frame] (inspect p) := by
+private theorem inspect_derived {L : LocalCtx} :
+    Body "return" L scope [(p, .whole (.initialized (.sum variants))), frame] (inspect p) := by
   unfold inspect
   apply Body.caseOwn (variants := variants) [(_, .split)]
     (.var (by decide)) rfl (.perm (.refl _)) rfl
@@ -62,7 +62,7 @@ private theorem inspect_derived :
     exact projection_derived
   | succ i => simp [variants] at lookup
 
-theorem product_case_derived : Body "return" ["return"] [] productCaseBody := by
+theorem product_case_derived {L : LocalCtx} : Body "return" L ["return"] [] productCaseBody := by
   unfold productCaseBody
   apply Body.new (n := 1) (by decide)
   apply Body.new (n := 1) (by decide)

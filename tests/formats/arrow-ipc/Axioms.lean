@@ -3,6 +3,7 @@ module
 import Silmaril.Formats.Arrow.Framing.Thms
 import Silmaril.Formats.Arrow.Layout.Thms
 import Silmaril.Formats.Arrow.Body.Thms
+import Silmaril.Formats.Arrow.BodyCompression.Lz4Frame.Axioms
 import Silmaril.Formats.Arrow.Writer.Thms
 import Silmaril.Formats.Arrow.MetadataWriter.Thms
 import Silmaril.Formats.Arrow.StreamWriter.Thms

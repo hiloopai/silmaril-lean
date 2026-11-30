@@ -51,6 +51,21 @@ certified against the base model's straight-line tables. -/
     targetProgram := Readers.Loop.install m.targetProgram site.place site.targetValue
     sourceProgram := Readers.Loop.install m.sourceProgram site.place site.sourceValue }
 
+/-- The finite view supplies peer frames and preserves its caller component
+through a certified peer effect or the append at a physical fork. -/
+structure FrameTransport (m : Model) (framed : List Footprint → Pool → Pool → Prop) : Prop where
+  frames : ∀ {fs t s}, framed fs t s → Frames m.scalarRel fs t s
+  effect : ∀ {fs t s j f nextT nextS stateT stateS},
+    Policy m fs → framed fs t s → fs[j]? = some f →
+    PeerRelated m.scalarRel f nextT nextS → PeerEffect m.scalarRel f t.state s.state stateT stateS →
+    framed fs (t.replace (j + 1) nextT stateT) (s.replace (j + 1) nextS stateS) ∧
+      KeepsOthers fs (j + 1) t s (t.replace (j + 1) nextT stateT) (s.replace (j + 1) nextS stateS)
+  append : ∀ {fs t s j parent child pt ps ct cs},
+    framed fs t s → Split fs j parent child → PeerRelated m.scalarRel parent pt ps →
+    PeerRelated m.scalarRel child (asThread ct) (asThread cs) →
+    framed (splitFootprints fs j parent child)
+      (replaceAndAppend t (j + 1) pt t.state [ct]) (replaceAndAppend s (j + 1) ps s.state [cs])
+
 structure Programs (m : Model) (site : Site) : Prop where
   caller : PhaseScheduler.RelatedPrograms m
   targetFree : m.targetProgram "spin" = none

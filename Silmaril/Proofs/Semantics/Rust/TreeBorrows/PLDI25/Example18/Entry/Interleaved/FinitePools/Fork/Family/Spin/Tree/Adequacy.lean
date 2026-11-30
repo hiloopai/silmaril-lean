@@ -21,11 +21,11 @@ open Example18.Entry.Interleaved.FinitePools.Fork.Family.Spin.Entry (installed P
 open Example18.Entry.Interleaved.FinitePools.Fork.Family.Spin.Tree
 open PhaseScheduler (Model)
 
-private theorem endpoint {m : Model} {site : Site} {fs : List Footprint} {plans : Plans} {t s : Pool}
-    (programs : Programs m site) (policy : Policy m fs) (rel : Related m site fs plans t s)
-    (safe : Finite.Safe (installed m site).sourceProgram s) : MatchedEndpoint m site fs plans t s := by
+private theorem endpoint_for {m : Model} {framedRel : List Footprint → Pool → Pool → Prop} {site : Site} {fs : List Footprint} {plans : Plans} {t s : Pool}
+    (ops : Operations m site framedRel) (policy : Policy m fs) (rel : RelatedUsing m framedRel site fs plans t s)
+    (safe : Finite.Safe (installed m site).sourceProgram s) : MatchedEndpointUsing m site framedRel fs plans t s := by
   obtain ⟨e, f, atT, atS, _⟩ := cycle_at rel.loop
-  exact ⟨policy, rel, safe, progress programs rel safe, returns programs rel, ⟨e, atT⟩, ⟨f, atS⟩⟩
+  exact ⟨policy, rel, safe, progress_for ops rel safe, returns_for ops rel, ⟨e, atT⟩, ⟨f, atS⟩⟩
 
 private theorem returned_later {program : OpenCall.Program} {p q : Pool} {schedule : List Nat}
     {i : Nat} {v : Source.Result} (run : Finite.Steps program p schedule q)
@@ -42,7 +42,7 @@ private theorem returned_later {program : OpenCall.Program} {p q : Pool} {schedu
     have keeps := Fair.steps_other (.cons edge .refl) old (by simpa using apart)
     exact ih (keeps.trans returned)
 
-private theorem round_return {program : OpenCall.Program} {start : Pool} (run : Fair.Run program start)
+theorem round_return {program : OpenCall.Program} {start : Pool} (run : Fair.Run program start)
     {k n i : Nat} {v : Source.Result} (before : k ≤ n) (returned : (run.pool k).threads[i]? = some (.inr v)) :
     (run.pool n).threads[i]? = some (.inr v) := by
   induction before with
@@ -56,17 +56,17 @@ private theorem round_safe {program : OpenCall.Program} {start : Pool}
   | zero => rw [run.start]; exact safe
   | succ n ih => exact Finite.reachable_safe ih (run.steps n)
 
-theorem adequacy_of_related {m : Model} {site : Site} {fs : List Footprint} {plans : Plans} {t s : Pool}
-    (programs : Programs m site) (policy : Policy m fs) (rel : Related m site fs plans t s)
-    (safe : Finite.Safe (installed m site).sourceProgram s) : Adequacy m site plans t s := by
+theorem adequacy_using {m : Model} {framedRel : List Footprint → Pool → Pool → Prop} {site : Site} {fs : List Footprint} {plans : Plans} {t s : Pool}
+    (ops : Operations m site framedRel) (policy : Policy m fs) (rel : RelatedUsing m framedRel site fs plans t s)
+    (safe : Finite.Safe (installed m site).sourceProgram s) : AdequacyUsing m site framedRel plans t s := by
   constructor
   · intro _ _ run
     obtain ⟨matched, fs', plans', lastS, aligned, sourceRun, policy', after, budget⟩ :=
-      match_steps programs policy rel safe run
+      match_steps_for ops policy rel safe run
     exact ⟨matched, fs', plans', lastS, aligned, sourceRun, budget,
-      endpoint programs policy' after (Finite.reachable_safe safe sourceRun)⟩
+      endpoint_for ops policy' after (Finite.reachable_safe safe sourceRun)⟩
   · intro run fair
-    obtain ⟨sourceRun, sourceFair, index, start, boundaries, rounds⟩ := match_rounds programs policy rel safe run fair
+    obtain ⟨sourceRun, sourceFair, index, start, boundaries, rounds⟩ := match_rounds_for ops policy rel safe run fair
     have covers (n : Nat) : n ≤ index n := by
       induction n with
       | zero => exact Nat.zero_le _
@@ -76,16 +76,25 @@ theorem adequacy_of_related {m : Model} {site : Site} {fs : List Footprint} {pla
     refine ⟨sourceRun, sourceFair, index, start, ?_, rounds, ?_⟩
     · intro n
       obtain ⟨fs', plans', policy', after, budget⟩ := boundaries n
-      exact ⟨fs', plans', budget, endpoint programs policy' after (round_safe sourceRun safe n)⟩
+      exact ⟨fs', plans', budget, endpoint_for ops policy' after (round_safe sourceRun safe n)⟩
     · intro k i v returned
       obtain ⟨_, _, _, after, _⟩ := boundaries k
-      exact returns programs after (round_return run (covers k) returned)
+      exact returns_for ops after (round_return run (covers k) returned)
 
-theorem target_safe {m : Model} {site : Site} {plans : Plans} {t s : Pool}
-    (adequate : Adequacy m site plans t s) : Finite.Safe (installed m site).targetProgram t := by
+theorem target_safe_using {m : Model} {framedRel : List Footprint → Pool → Pool → Prop} {site : Site} {plans : Plans} {t s : Pool}
+    (adequate : AdequacyUsing m site framedRel plans t s) : Finite.Safe (installed m site).targetProgram t := by
   intro _ _ run _ _ running
   obtain ⟨_, _, _, _, _, _, _, atEnd⟩ := adequate.finite run
   exact atEnd.targetProgress running
+
+theorem adequacy_of_related {m : Model} {site : Site} {fs : List Footprint} {plans : Plans} {t s : Pool}
+    (programs : Programs m site) (policy : Policy m fs) (rel : Related m site fs plans t s)
+    (safe : Finite.Safe (installed m site).sourceProgram s) : Adequacy m site plans t s :=
+  adequacy_using (alias_operations programs) policy rel safe
+
+theorem target_safe {m : Model} {site : Site} {plans : Plans} {t s : Pool}
+    (adequate : Adequacy m site plans t s) : Finite.Safe (installed m site).targetProgram t :=
+  target_safe_using adequate
 
 theorem literal_adequacy {programT programS : OpenCall.Program} {allowed : Sparse.Place → Prop}
     {scalarRel : OpenCall.ScalarRel} {resultRel : OpenCall.ResultRel} {view : HeapletView}

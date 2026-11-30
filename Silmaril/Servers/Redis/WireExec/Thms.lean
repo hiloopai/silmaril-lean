@@ -16,9 +16,25 @@ open Data (Limits Response)
 open Data.AdmissibleHistory (Completed Outcome)
 open Data.TypedExec (Action ActionReply)
 
+theorem control_readAt_iff {maxBulkLen : Nat} (control : Control) (bytes rest : Bytes) :
+    control.readAt maxBulkLen bytes = some rest ↔ control.PrefixAt maxBulkLen bytes rest :=
+  Proofs.Servers.Redis.WireExec.control_readAt_iff control bytes rest
+
 theorem control_read_iff (control : Control) (bytes rest : Bytes) :
     control.read bytes = some rest ↔ control.Prefix bytes rest :=
-  Proofs.Servers.Redis.WireExec.control_read_iff control bytes rest
+  control_readAt_iff (maxBulkLen := Resp.maxBulkLength) control bytes rest
+
+theorem decodePrefixWithAt_iff {maxBulkLen : Nat} {Req Err : Type}
+    {decodeArgv : List Bytes → Except Err Req}
+    {frames : Nat → Bytes → List Slot → History Req → Prop}
+    (exactLog : ∀ client bytes slots calls,
+      WireHistory.decodeLogWithAt maxBulkLen decodeArgv client bytes slots = some calls ↔
+        frames client bytes slots calls)
+    (client : Nat) (bytes : Bytes) (slots : List Slot)
+    (calls : History Req) (rest : Bytes) :
+    decodePrefixWithAt maxBulkLen decodeArgv client bytes slots = some (calls, rest) ↔
+      CommandPrefixWith frames client bytes slots calls rest :=
+  Proofs.Servers.Redis.WireExec.decodePrefixWithAt_iff exactLog client bytes slots calls rest
 
 theorem decodePrefixWith_iff {Req Err : Type}
     {decodeArgv : List Bytes → Except Err Req}
@@ -30,7 +46,18 @@ theorem decodePrefixWith_iff {Req Err : Type}
     (calls : History Req) (rest : Bytes) :
     decodePrefixWith decodeArgv client bytes slots = some (calls, rest) ↔
       CommandPrefixWith frames client bytes slots calls rest :=
-  Proofs.Servers.Redis.WireExec.decodePrefixWith_iff exactLog client bytes slots calls rest
+  decodePrefixWithAt_iff (maxBulkLen := Resp.maxBulkLength) exactLog client bytes slots calls rest
+
+theorem decodeClientWithAt_iff {maxBulkLen : Nat} {Req Err : Type}
+    {decodeArgv : List Bytes → Except Err Req}
+    {frames : Nat → Bytes → List Slot → History Req → Prop}
+    (exactLog : ∀ client bytes slots calls,
+      WireHistory.decodeLogWithAt maxBulkLen decodeArgv client bytes slots = some calls ↔
+        frames client bytes slots calls)
+    (log : ClientLog) (decoded : Decoded Req) :
+    decodeClientWithAt maxBulkLen decodeArgv log = some decoded ↔
+      DecodesWithAt maxBulkLen frames log.client log.bytes log.layout decoded :=
+  Proofs.Servers.Redis.WireExec.decodeClientWithAt_iff exactLog log decoded
 
 theorem decodeClientWith_iff {Req Err : Type}
     {decodeArgv : List Bytes → Except Err Req}
@@ -41,7 +68,18 @@ theorem decodeClientWith_iff {Req Err : Type}
     (log : ClientLog) (decoded : Decoded Req) :
     decodeClientWith decodeArgv log = some decoded ↔
       DecodesWith frames log.client log.bytes log.layout decoded :=
-  Proofs.Servers.Redis.WireExec.decodeClientWith_iff exactLog log decoded
+  decodeClientWithAt_iff (maxBulkLen := Resp.maxBulkLength) exactLog log decoded
+
+theorem prefix_slotsWithAt {maxBulkLen : Nat} {Req Err : Type}
+    {decodeArgv : List Bytes → Except Err Req}
+    {frames : Nat → Bytes → List Slot → History Req → Prop}
+    (exactLog : ∀ client bytes slots calls,
+      WireHistory.decodeLogWithAt maxBulkLen decodeArgv client bytes slots = some calls ↔
+        frames client bytes slots calls)
+    {client : Nat} {bytes rest : Bytes} {slots : List Slot}
+    {calls : History Req} (h : CommandPrefixWith frames client bytes slots calls rest) :
+    calls.map (fun call => (⟨call.id, call.invoked, call.returned⟩ : Slot)) = slots :=
+  Proofs.Servers.Redis.WireExec.prefix_slotsWithAt exactLog h
 
 theorem prefix_slotsWith {Req Err : Type}
     {decodeArgv : List Bytes → Except Err Req}
@@ -52,7 +90,22 @@ theorem prefix_slotsWith {Req Err : Type}
     {client : Nat} {bytes rest : Bytes} {slots : List Slot}
     {calls : History Req} (h : CommandPrefixWith frames client bytes slots calls rest) :
     calls.map (fun call => (⟨call.id, call.invoked, call.returned⟩ : Slot)) = slots :=
-  Proofs.Servers.Redis.WireExec.prefix_slotsWith exactLog h
+  prefix_slotsWithAt (maxBulkLen := Resp.maxBulkLength) exactLog h
+
+theorem completeWithAt_iff {maxBulkLen : Nat} {Req Err HandlerError : Type}
+    {decodeArgv : List Bytes → Except Err Req}
+    {frames : Nat → Bytes → List Slot → History Req → Prop}
+    (exactLog : ∀ client bytes slots calls,
+      WireHistory.decodeLogWithAt maxBulkLen decodeArgv client bytes slots = some calls ↔
+        frames client bytes slots calls)
+    (clients : List ClientLog) (reply : Nat → FrameReply HandlerError)
+    (history : Completed (Action Req) (ActionReply (Except HandlerError Data.Reply))) :
+    completeWithAt maxBulkLen decodeArgv clients reply = some history ↔
+      Clean clients reply ∧ ∃ calls,
+        List.Forall₂ (fun log actions => ∃ decoded,
+          DecodesWithAt maxBulkLen frames log.client log.bytes log.layout decoded ∧ actions = decoded.calls log.client)
+          clients calls ∧ history = ⟨calls.flatten, FrameReply.actionReply ∘ reply⟩ :=
+  Proofs.Servers.Redis.WireExec.completeWithAt_iff exactLog clients reply history
 
 theorem completeWith_iff {Req Err HandlerError : Type}
     {decodeArgv : List Bytes → Except Err Req}
@@ -67,7 +120,7 @@ theorem completeWith_iff {Req Err HandlerError : Type}
         List.Forall₂ (fun log actions => ∃ decoded,
           DecodesWith frames log.client log.bytes log.layout decoded ∧ actions = decoded.calls log.client)
           clients calls ∧ history = ⟨calls.flatten, FrameReply.actionReply ∘ reply⟩ :=
-  Proofs.Servers.Redis.WireExec.completeWith_iff exactLog clients reply history
+  completeWithAt_iff (maxBulkLen := Resp.maxBulkLength) exactLog clients reply history
 
 theorem decodePrefix_iff (client : Nat) (bytes : Bytes) (slots : List Slot)
     (calls : History Request) (rest : Bytes) :
@@ -117,6 +170,17 @@ theorem wireReplay_iff (limits : Limits) (initial : Data.Store) (clients : List 
       Data.AdmissibleHistory.replay (Data.TypedExec.atomic limits) initial (history, choices) outcome := by
   simp [wireReplay, wireReplayWith, clean, Data.TypedExec.atomic, WireHistory.observedStep_eq]
 
+theorem wireOutcomesWithAt_iff {maxBulkLen : Nat} {Req Err HandlerError : Type}
+    {decodeArgv : List Bytes → Except Err Req}
+    (step typed : State.Atomic Data.Store Req (Except HandlerError Data.Reply)) (agrees : step = typed)
+    (initial : Data.Store) (clients : List ClientLog) (reply : Nat → FrameReply HandlerError)
+    (outcome : Outcome (Action Req) (ActionReply (Except HandlerError Data.Reply)))
+    {history : Completed (Action Req) (ActionReply (Except HandlerError Data.Reply))}
+    (clean : completeWithAt maxBulkLen decodeArgv clients reply = some history) :
+    (∃ choices, wireReplayWithAt maxBulkLen decodeArgv step initial clients reply choices outcome) ↔
+      Data.AdmissibleHistory.admissible (Data.TypedExec.atomicWith typed) initial history outcome :=
+  Proofs.Servers.Redis.WireExec.wireOutcomesWithAt_iff step typed agrees initial clients reply outcome clean
+
 theorem wireOutcomesWith_iff {Req Err HandlerError : Type}
     {decodeArgv : List Bytes → Except Err Req}
     (step typed : State.Atomic Data.Store Req (Except HandlerError Data.Reply)) (agrees : step = typed)
@@ -126,7 +190,7 @@ theorem wireOutcomesWith_iff {Req Err HandlerError : Type}
     (clean : completeWith decodeArgv clients reply = some history) :
     (∃ choices, wireReplayWith decodeArgv step initial clients reply choices outcome) ↔
       Data.AdmissibleHistory.admissible (Data.TypedExec.atomicWith typed) initial history outcome :=
-  Proofs.Servers.Redis.WireExec.wireOutcomesWith_iff step typed agrees initial clients reply outcome clean
+  wireOutcomesWithAt_iff (maxBulkLen := Resp.maxBulkLength) step typed agrees initial clients reply outcome clean
 
 theorem wireOutcomes_iff (limits : Limits) (initial : Data.Store) (clients : List ClientLog)
     (reply : Nat → FrameReply) (outcome : Outcome Action ActionReply)
@@ -141,6 +205,34 @@ theorem occurrences_exact {Req Resp : Type} (batch : Batch Req) (replies : List 
     (batch.occurrences replies).map Prod.fst = batch.queued.map Invocation.id ∧
       (batch.occurrences replies).map Prod.snd = Data.TypedExec.batchLog batch.fifo replies :=
   Proofs.Servers.Redis.WireExec.occurrences_exact batch replies lengths
+
+theorem replay_execWithAt {maxBulkLen : Nat} {Req Err HandlerError : Type} {decodeArgv : List Bytes → Except Err Req}
+    {frames : Nat → Bytes → List Slot → History Req → Prop}
+    (exactLog : ∀ client bytes slots calls,
+      WireHistory.decodeLogWithAt maxBulkLen decodeArgv client bytes slots = some calls ↔
+        frames client bytes slots calls)
+    {step typed : State.Atomic Data.Store Req (Except HandlerError Data.Reply)} (sameStep : step = typed)
+    {initial final : Data.Store} {clients : List ClientLog}
+    {reply : Nat → FrameReply HandlerError} {choices : List Nat}
+    {front back : List (State.Op (Action Req) (ActionReply (Except HandlerError Data.Reply)))}
+    {batch : Batch Req} {replies : List (Except HandlerError Data.Reply)} {log : ClientLog}
+    {beforeSlots queuedSlots afterSlots : List Slot} {unbatchedBefore unbatchedAfter : History Req}
+    (member : log ∈ clients)
+    (layout : log.layout = .transaction beforeSlots batch.multi queuedSlots batch.exec afterSlots)
+    (source : DecodesWithAt maxBulkLen frames log.client log.bytes
+      (.transaction beforeSlots batch.multi queuedSlots batch.exec afterSlots)
+      ⟨unbatchedBefore, some batch, unbatchedAfter⟩)
+    (h : wireReplayWithAt maxBulkLen decodeArgv step initial clients reply choices
+      (front ++ ⟨batch.exec.id, .exec batch.fifo, .exec replies⟩ :: back, final)) :
+    reply batch.multi.id = .multiOK ∧ (∀ slot ∈ queuedSlots, reply slot.id = .queued) ∧
+      reply batch.exec.id = .exec replies ∧
+      ∃ before after, State.Legal (Data.TypedExec.atomicWith typed) initial front before ∧
+        (batch.occurrences replies).map Prod.fst = queuedSlots.map Slot.id ∧
+        ((batch.occurrences replies).map Prod.snd).map State.Op.req = batch.fifo ∧
+        ((batch.occurrences replies).map Prod.snd).map State.Op.resp = replies ∧
+        State.Legal typed before ((batch.occurrences replies).map Prod.snd) after ∧
+        State.Legal (Data.TypedExec.atomicWith typed) after back final :=
+  Proofs.Servers.Redis.WireExec.replay_execWithAt exactLog sameStep member layout source h
 
 theorem replay_execWith {Req Err HandlerError : Type} {decodeArgv : List Bytes → Except Err Req}
     {frames : Nat → Bytes → List Slot → History Req → Prop}
@@ -168,7 +260,7 @@ theorem replay_execWith {Req Err HandlerError : Type} {decodeArgv : List Bytes �
         ((batch.occurrences replies).map Prod.snd).map State.Op.resp = replies ∧
         State.Legal typed before ((batch.occurrences replies).map Prod.snd) after ∧
         State.Legal (Data.TypedExec.atomicWith typed) after back final :=
-  Proofs.Servers.Redis.WireExec.replay_execWith exactLog sameStep member layout source h
+  replay_execWithAt (maxBulkLen := Resp.maxBulkLength) exactLog sameStep member layout source h
 
 /-- Expand a replayed EXEC from a decoded client log into its contiguous typed
 handler segment, with the framed occurrence IDs, concrete replies and final store. -/

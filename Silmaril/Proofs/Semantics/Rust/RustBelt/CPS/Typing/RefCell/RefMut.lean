@@ -76,10 +76,14 @@ private theorem token_fracture_inclusion (κ ν : Lft) :
     exact Rat.one_mul r.val
   simpa only [unscale] using (frac_bor_lft_incl (GF := GF) κ ν 1)
 
-theorem refmut_share (α : Lft) (ty : PackedType GF) (κ : Lft) (tid : NaInvPoolName)
+theorem refmut_borrow_parts (α : Lft) (ty : PackedType GF) (κ : Lft) (tid : NaInvPoolName)
     (l : Location) (q : Qp) (E : CoPset) (hE : ↑lftN ⊆ E) :
     ⊢ lftCtx -∗ bor G.atomicName G.intersectionName κ (ownedCells l (refmutOwnership α ty) tid) -∗
-      lft_tok G.atomicName q κ ={E}=∗ refmutShared α ty κ tid l ∗ lft_tok G.atomicName q κ := by
+      lft_tok G.atomicName q κ ={E}=∗ ∃ (value count : Location) (ν : Lft),
+        bor G.atomicName G.intersectionName κ (mapstoVec l 1 [.lit (.loc value), .lit (.loc count)]) ∗
+        bor G.atomicName G.intersectionName κ
+          (bor G.atomicName G.intersectionName (lft_intersect α ν) (ownedCells value ty.own tid)) ∗
+        lft_incl G.atomicName κ ν ∗ lft_tok G.atomicName q κ := by
   iintro #HLft Hborrow Htok
   ihave #Hctx := HLft
   iunfold lftCtx at Hctx
@@ -115,28 +119,39 @@ theorem refmut_share (α : Lft) (ty : PackedType GF) (κ : Lft) (tid : NaInvPool
       (guardAuthority α ν tid count) E hE $$ Hctx Hrest with ⟨Hν, _⟩
     imod bor_fracture κ (fun r => lft_tok G.atomicName r ν) E hE $$ HLft Hν with Hν
     ihave #Hincl := token_fracture_inclusion κ ν $$ HLft Hν
-    imod bor_fracture κ (fun r => mapstoVec l r [.lit (.loc value), .lit (.loc count)]) E hE $$
-      HLft Hcells with Hcells
-    iunfold payloadLoan at Hnested
-    have delay := delay_sharing_nested ty.toPointee (lft_intersect α ν) κ (lft_intersect α κ)
-      tid value E hE
-    simp only [show ty.toPointee.own = ty.own from rfl] at delay
-    imod delay $$ HLft [] Hnested with Hdelayed
-    · inext
-      ihave #Hα := lft_intersect_incl_l (GF := GF) G.atomicName α κ
-      ihave #Hκ := lft_intersect_incl_r (GF := GF) G.atomicName α κ
-      ihave #Hν := lft_incl_trans G.atomicName (lft_intersect α κ) κ ν $$ Hκ Hincl
-      ihave #Hloan := lft_incl_glb G.atomicName (lft_intersect α κ) α ν $$ Hα Hν
-      iapply lft_incl_glb G.atomicName (lft_intersect α κ) (lft_intersect α ν) κ $$ Hloan Hκ
     imodintro
-    iframe Htok
-    iunfold refmutShared
-    iexists value, count
-    iframe Hcells Hdelayed
+    iexists value, count, ν
+    iunfold payloadLoan at Hnested
+    iframe Hcells Hnested Hincl Htok
   · isimp only [invalid_refmut_vector α ty tid vs good] at Hguard
     imod bor_persistent_tok G.atomicName G.intersectionName κ iprop(False) q E hE $$
       Hctx Hguard Htok with ⟨Hbad, _⟩
     imod Hbad with ⟨⟩
+
+theorem refmut_share (α : Lft) (ty : PackedType GF) (κ : Lft) (tid : NaInvPoolName)
+    (l : Location) (q : Qp) (E : CoPset) (hE : ↑lftN ⊆ E) :
+    ⊢ lftCtx -∗ bor G.atomicName G.intersectionName κ (ownedCells l (refmutOwnership α ty) tid) -∗
+      lft_tok G.atomicName q κ ={E}=∗ refmutShared α ty κ tid l ∗ lft_tok G.atomicName q κ := by
+  iintro #HLft Hborrow Htok
+  imod refmut_borrow_parts α ty κ tid l q E hE $$ HLft Hborrow Htok with
+    ⟨%value, %count, %ν, Hcells, Hnested, #Hincl, Htok⟩
+  imod bor_fracture κ (fun r => mapstoVec l r [.lit (.loc value), .lit (.loc count)]) E hE $$
+    HLft Hcells with Hcells
+  have delay := delay_sharing_nested ty.toPointee (lft_intersect α ν) κ (lft_intersect α κ)
+    tid value E hE
+  simp only [show ty.toPointee.own = ty.own from rfl] at delay
+  imod delay $$ HLft [] Hnested with Hdelayed
+  · inext
+    ihave #Hα := lft_intersect_incl_l (GF := GF) G.atomicName α κ
+    ihave #Hκ := lft_intersect_incl_r (GF := GF) G.atomicName α κ
+    ihave #Hν := lft_incl_trans G.atomicName (lft_intersect α κ) κ ν $$ Hκ Hincl
+    ihave #Hloan := lft_incl_glb G.atomicName (lft_intersect α κ) α ν $$ Hα Hν
+    iapply lft_incl_glb G.atomicName (lft_intersect α κ) (lft_intersect α ν) κ $$ Hloan Hκ
+  imodintro
+  iframe Htok
+  iunfold refmutShared
+  iexists value, count
+  iframe Hcells Hdelayed
 
 omit [ElemG GF (constOF RefCellGhost)] in
 theorem refmut_shared_shorten (α : Lft) (ty : PackedType GF) (κ κ' : Lft)

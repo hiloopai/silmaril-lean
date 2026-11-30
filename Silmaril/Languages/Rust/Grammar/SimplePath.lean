@@ -1,7 +1,7 @@
 module
 
 public import Silmaril.Languages.Rust.Token.Defs
-import Silmaril.Languages.Rust.Grammar.Rules
+import Silmaril.Languages.Rust.Grammar.Words
 
 /-!
 # Rust 2024 simple paths

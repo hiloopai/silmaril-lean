@@ -769,16 +769,23 @@ private def mixedFieldWith {α β : Type} (bytes : KBytes) (pos : Nat)
   else
     fieldWith bytes pos plainType plain
 
-private def mixedSchemaWith {β : Type} (limits : Limits) (bytes : KBytes) (payload : Table)
-    (parseField : Nat → Except Error β) (dictionary? : β → Option Field)
-    (requirePlain : Bool := true) : Except Error (List β) := do
-  let (_, fields) ← schemaWith limits bytes payload
+private def mixedSchemaFor {β : Type} (replacement : Bool) (limits : Limits) (bytes : KBytes)
+    (payload : Table) (parseField : Nat → Except Error β) (dictionary? : β → Option Field)
+    (requirePlain : Bool) : Except Error (Bool × List β) := do
+  let (_, first, count) ← schemaFields limits bytes payload
     (fun endian => if endian = 0 then .ok () else .error (.unsupported (.endianness endian)))
-    parseField
+    (fun () => .ok ())
+  let advertised ← replacementFeature replacement bytes payload
+  let fields ← (List.range count).mapM fun index => do parseField (← target bytes (first + 4 * index))
   let dictionaries := fields.filterMap dictionary?
   if dictionaries.isEmpty || (requirePlain && dictionaries.length == fields.length) then
     throw (.unsupported .dictionary)
-  return fields
+  return (advertised, fields)
+
+private def mixedSchemaWith {β : Type} (limits : Limits) (bytes : KBytes) (payload : Table)
+    (parseField : Nat → Except Error β) (dictionary? : β → Option Field)
+    (requirePlain : Bool := true) : Except Error (List β) :=
+  (mixedSchemaFor false limits bytes payload parseField dictionary? requirePlain).map Prod.snd
 
 private def readMixedFieldsWith {β : Type} (limits : Limits) (bytes : KBytes)
     (parseField : Nat → Except Error β) (dictionary? : β → Option Field)
@@ -892,6 +899,15 @@ private def mixedValueField (bytes : KBytes) (pos : Nat) : Except Error MixedVal
     (fun pos => (dictionaryFieldOf bytes pos (fun tag bytes value => do
       primitiveFieldType bytes tag (← table bytes (← require (← reference bytes value 3))))
       (dictionaryIndexType bytes) ⟨.i32, true⟩).map fun (field, kind, index) => .dictionary field kind index)
+
+/-- The opted-in typed replacement stream also admits the singleton
+DICTIONARY_REPLACEMENT Schema feature. -/
+public def readMixedValueFieldsFor (replacement : Bool) (limits : Limits) (bytes : KBytes) :
+    Except Error (Bool × List MixedValueField) := do
+  let (tag, payload, bodyLength) ← messageParts limits bytes
+  if tag ≠ 1 then throw (.unsupported (.messageKind tag))
+  if bodyLength ≠ 0 then throw (.malformed .bodyLength)
+  mixedSchemaFor replacement limits bytes payload (mixedValueField bytes) MixedValueField.dictionary? false
 
 /-- Read the bodyless V5 schema for the flat Utf8/Int32 dictionary-value profile. -/
 public def readMixedValueFields (limits : Limits) (bytes : KBytes) :

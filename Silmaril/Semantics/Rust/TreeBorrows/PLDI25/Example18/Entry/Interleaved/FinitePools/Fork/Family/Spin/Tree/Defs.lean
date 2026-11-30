@@ -221,13 +221,15 @@ structure FramedPending (r : OpenCall.ScalarRel) (fs : List Footprint) (j : Nat)
 @[expose] def view (site : Site) (plans : Plans) (p : Pool) : Pool :=
   Family.mask (maskPlans plans) (park site p)
 
-structure Related (m : Model) (site : Site) (fs : List Footprint) (plans : Plans) (t s : Pool) : Prop where
+structure RelatedUsing (m : Model) (framedRel : List Footprint → Pool → Pool → Prop) (site : Site) (fs : List Footprint) (plans : Plans) (t s : Pool) : Prop where
   length : plans.length = fs.length
-  framed : Aliases.Related m fs (view site plans t) (view site plans s)
+  framed : framedRel fs (view site plans t) (view site plans s)
   loopPlace : fs[site.peer]? = some [site.place]
   loopOrdinary : plans[site.peer]? = some none
   loop : Cycling site t.threads[site.peer + 1]? s.threads[site.peer + 1]?
   atPending : ∀ {j plan}, plans[j]? = some (some plan) → FramedPending m.scalarRel fs j plan t s
+
+abbrev Related (m : Model) := RelatedUsing m (Aliases.Related m)
 
 structure InitialPeers (r : OpenCall.ScalarRel) (site : Site) (fs : List Footprint) (plans : Plans) (t s : Pool) : Prop where
   length : plans.length = fs.length
@@ -238,15 +240,41 @@ structure InitialPeers (r : OpenCall.ScalarRel) (site : Site) (fs : List Footpri
   atPending : ∀ {j plan}, plans[j]? = some (some plan) → Pending r fs j plan t s
 
 open Spin.Entry (installed)
+open Spin.Entry (FrameTransport)
+open PhaseScheduler.Peer.Adapter (physicalRank)
+
+/-- The caller clauses operate on the actual pools. The common tree
+proof supplies the finite view, peer selections, birth counting, and rounds. -/
+structure Operations (m : Model) (site : Site) (framedRel : List Footprint → Pool → Pool → Prop) : Prop where
+  transport : FrameTransport m framedRel
+  loopTables : Spin.Tables (installed m site) site
+  callerProgress : ∀ {fs plans t s e}, framedRel fs (view site plans t) (view site plans s) →
+    Finite.Safe (installed m site).sourceProgram s → t.threads[0]? = some (.inl e) →
+    ∃ t', Step (installed m site).targetProgram t 0 [] t'
+  callerStep : ∀ {fs plans t s t' spawned},
+    Policy m fs → framedRel fs (view site plans t) (view site plans s) →
+    Cycling site t.threads[site.peer + 1]? s.threads[site.peer + 1]? →
+    Finite.Safe (installed m site).sourceProgram s →
+    Step (installed m site).targetProgram t 0 spawned t' →
+    spawned = [] ∧ t'.threads.length = t.threads.length ∧
+      ∃ n s', Finite.Steps (installed m site).sourceProgram s (List.replicate n 0) s' ∧
+        framedRel fs (view site plans t') (view site plans s') ∧
+        Cycling site t'.threads[site.peer + 1]? s'.threads[site.peer + 1]? ∧
+        (n = 0 → physicalRank t' 0 < physicalRank t 0) ∧
+        ∀ {j : Nat} {f : Footprint}, fs[j]? = some f → ∀ {p : Sparse.Place}, p ∈ f →
+          PhaseScheduler.Peer.Keeps p t.state t'.state ∧ PhaseScheduler.Peer.Keeps p s.state s'.state
+  returned : ∀ {fs t s i v}, framedRel fs t s → t.threads[i]? = some (.inr v) →
+    ∃ w, s.threads[i]? = some (.inr w) ∧ PhaseScheduler.Peer.Adapter.Observes (installed m site) i t v s w
+
 open PhaseScheduler.Peer.Adapter (MatchesSchedule Observes roundSchedule)
 
 /-- The observations at a single pair of actual pools. Every returned
 target slot uses the same source pool, including newly appended slots.
 The live loop is still selectable while these returns are observed. -/
-structure MatchedEndpoint (m : Model) (site : Site) (fs : List Footprint) (plans : Plans)
+structure MatchedEndpointUsing (m : Model) (site : Site) (framedRel : List Footprint → Pool → Pool → Prop) (fs : List Footprint) (plans : Plans)
     (target source : Pool) : Prop where
   policy : Policy m fs
-  related : Related m site fs plans target source
+  related : RelatedUsing m framedRel site fs plans target source
   sourceSafe : Finite.Safe (installed m site).sourceProgram source
   targetProgress : ∀ {i e}, target.threads[i]? = some (.inl e) →
     ∃ spawned next, Step (installed m site).targetProgram target i spawned next
@@ -257,22 +285,25 @@ structure MatchedEndpoint (m : Model) (site : Site) (fs : List Footprint) (plans
 /-- Finite safety and per-slot observation, with fair-round transfer on
 the same growing runtime. A return at target round `k` is still observable
 at the corresponding target endpoint for source round `k`. -/
-structure Adequacy (m : Model) (site : Site) (plans : Plans) (target source : Pool) : Prop where
+structure AdequacyUsing (m : Model) (site : Site) (framedRel : List Footprint → Pool → Pool → Prop) (plans : Plans) (target source : Pool) : Prop where
   finite : ∀ {schedule lastT}, Finite.Steps (installed m site).targetProgram target schedule lastT →
     ∃ matched fs' plans' lastS, MatchesSchedule schedule matched ∧
       Finite.Steps (installed m site).sourceProgram source matched lastS ∧
       lastT.threads.length + remaining plans' = target.threads.length + remaining plans ∧
-      MatchedEndpoint m site fs' plans' lastT lastS
+      MatchedEndpointUsing m site framedRel fs' plans' lastT lastS
   fair : ∀ (run : Fair.Run (installed m site).targetProgram target), run.Fair →
     ∃ sourceRun : Fair.Run (installed m site).sourceProgram source, sourceRun.Fair ∧
       ∃ index : Nat → Nat, index 0 = 0 ∧
         (∀ n, ∃ fs' plans', (run.pool (index n)).threads.length + remaining plans' =
             target.threads.length + remaining plans ∧
-          MatchedEndpoint m site fs' plans' (run.pool (index n)) (sourceRun.pool n)) ∧
+          MatchedEndpointUsing m site framedRel fs' plans' (run.pool (index n)) (sourceRun.pool n)) ∧
         (∀ n, ∃ count, count ≠ 0 ∧ index (n + 1) = index n + count ∧
           MatchesSchedule (roundSchedule run.schedule (index n) count) (sourceRun.schedule n)) ∧
         ∀ {k i v}, (run.pool k).threads[i]? = some (.inr v) →
           ∃ w, (sourceRun.pool k).threads[i]? = some (.inr w) ∧
             Observes (installed m site) i (run.pool (index k)) v (sourceRun.pool k) w
+
+abbrev MatchedEndpoint (m : Model) (site : Site) := MatchedEndpointUsing m site (Aliases.Related m)
+abbrev Adequacy (m : Model) (site : Site) := AdequacyUsing m site (Aliases.Related m)
 
 end Silmaril.Semantics.Rust.TreeBorrows.PLDI25.Example18.Entry.Interleaved.FinitePools.Fork.Family.Spin.Tree

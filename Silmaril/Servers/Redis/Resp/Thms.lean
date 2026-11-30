@@ -7,10 +7,15 @@ public section
 
 namespace Silmaril.Servers.Redis.Resp
 
+theorem readFrameAt_iff (maxBulkLen : Nat) (bytes : Bytes) (argv : List Bytes) (rest : Bytes) :
+    readFrameAt maxBulkLen bytes = .ok (argv, rest) ↔
+      ∃ wire, FrameAt maxBulkLen wire argv ∧ bytes = wire ++ rest :=
+  Proofs.Servers.Redis.Resp.readFrameAt_iff maxBulkLen bytes argv rest
+
 /-- A successful read consumes precisely one grammatical frame and leaves the remaining bytes. -/
 theorem readFrame_iff (bytes : Bytes) (argv : List Bytes) (rest : Bytes) :
     readFrame bytes = .ok (argv, rest) ↔ ∃ wire, Frame wire argv ∧ bytes = wire ++ rest :=
-  Proofs.Servers.Redis.Resp.readFrame_iff bytes argv rest
+  readFrameAt_iff maxBulkLength bytes argv rest
 
 /-- Appending bytes after a completed frame extends only its unconsumed suffix. -/
 theorem readFrame_append {bytes : Bytes} {argv : List Bytes} {rest : Bytes}

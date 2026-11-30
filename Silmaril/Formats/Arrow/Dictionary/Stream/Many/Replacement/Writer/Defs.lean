@@ -43,7 +43,7 @@ inductive Follows : List Step → List Event → Prop
 namespace Internal
 
 open Many.Writer.Internal (Budget baseFrames checkBases checkRecord debit expandBatch
-  fieldOffsets orderBases recordInput recordLimits)
+  fieldOffsetsWith orderBases recordInput recordLimits)
 open Many.Replacement.Internal (Cursor baseCapacity bindings generations lookup initialSlots
   recordPreparation valueLimits valueWork)
 open File.Writer.Internal (assembleStream checkBody checkMetadataSize dictionaryFrame
@@ -54,15 +54,17 @@ def schemaExtra : Nat := 24
 
 /-- A Schema table with the singleton DICTIONARY_REPLACEMENT feature.
 The field vector starts at byte 40 of the payload. -/
-def schemaFrame (fields : List Field) : KBytes :=
-  let fragments := fields.map fieldFragment
-  let vectorEnd := 44 + 4 * fields.length
+def schemaFrameWith (fragments : List (Nat × KBytes)) : KBytes :=
+  let vectorEnd := 44 + 4 * fragments.length
   let gap := Arrow.Writer.padding vectorEnd
-  let offsets := fieldOffsets 44 (vectorEnd + gap) fragments
+  let offsets := fieldOffsetsWith 44 (vectorEnd + gap) fragments
   let schema := words [halfwords 12 12, halfwords 0 4, halfwords 0 8, 12, 24, 8, 0, 1] ++
-    (longs [1] ++ (words (fields.length :: offsets) ++
-      (KBytes.zeros gap ++ fragments.foldr (· ++ ·) KBytes.empty)))
+    (longs [1] ++ (words (fragments.length :: offsets) ++
+      (KBytes.zeros gap ++ fragments.foldr (fun (_, bytes) tail => bytes ++ tail) KBytes.empty)))
   frame (messagePrefix 1 60 0 ++ schema) KBytes.empty
+
+def schemaFrame (fields : List Field) : KBytes :=
+  schemaFrameWith (fields.map (fun field => (16, fieldFragment field)))
 
 def mapBaseError (limits : Limits) (cause : Many.Writer.Error) : Error :=
   if cause = .encoding .entryLimit && limits.decodedEntries < limits.many.stream.entries then
@@ -88,8 +90,11 @@ def remainingWire (limits : Limits) (cursor : Cursor) : Nat :=
 
 /-- Inspect at most the tightest available entry or work allowance before
 running the shared budget check and sizing the update payload. -/
-def boundedCount (entries : DictionaryValues) (cap : Nat) : Nat :=
+def boundedCountFor {α : Type} (entries : List α) (cap : Nat) : Nat :=
   if (entries.drop cap).isEmpty then entries.length else cap + 1
+
+def boundedCount (entries : DictionaryValues) (cap : Nat) : Nat :=
+  boundedCountFor entries cap
 
 def checkUpdate (limits : Limits) (width : Nat) (before : Cursor) (id : Int) (kind : Update)
     (entries : DictionaryValues) : Except Error Cursor := do

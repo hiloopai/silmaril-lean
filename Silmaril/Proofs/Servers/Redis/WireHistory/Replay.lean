@@ -80,12 +80,12 @@ theorem driveFrame_observed_iff (limits : Limits) (store next : Data.Store)
     exact ⟨choice, spec, (driveFrameWith_executed_iff ..).mpr
       ⟨wire, argv, framed, joined, parsed, stepped⟩, allowed⟩
 
-theorem decodeLogWith_iff {Req Err : Type} {decodeArgv : List Bytes → Except Err Req}
+theorem decodeLogWithAt_iff {maxBulkLen : Nat} {Req Err : Type} {decodeArgv : List Bytes → Except Err Req}
     {parses : List Bytes → Req → Prop}
     (agrees : ∀ argv request, decodeArgv argv = .ok request ↔ parses argv request)
     (client : Nat) (bytes : Bytes) (slots : List Slot) (calls : History Req) :
-    decodeLogWith decodeArgv client bytes slots = some calls ↔
-      DecodesWith parses client bytes slots calls := by
+    decodeLogWithAt maxBulkLen decodeArgv client bytes slots = some calls ↔
+      DecodesWithAt maxBulkLen parses client bytes slots calls := by
   constructor
   · induction slots generalizing bytes calls with
     | nil =>
@@ -93,33 +93,33 @@ theorem decodeLogWith_iff {Req Err : Type} {decodeArgv : List Bytes → Except E
       | nil =>
         rintro ⟨rfl⟩
         exact .nil
-      | cons byte bytes => simp [decodeLogWith, List.isEmpty]
+      | cons byte bytes => simp [decodeLogWithAt, List.isEmpty]
     | cons slot slots ih =>
-      unfold decodeLogWith
-      cases frame : Wire.readFrame bytes with
+      unfold decodeLogWithAt
+      cases frame : Wire.readFrameAt maxBulkLen bytes with
       | error reason => simp
       | ok result =>
         obtain ⟨argv, rest⟩ := result
         cases argvResult : decodeArgv argv with
         | error reason => simp [argvResult, Except.toOption]
         | ok request =>
-          cases tail : decodeLogWith decodeArgv client rest slots with
+          cases tail : decodeLogWithAt maxBulkLen decodeArgv client rest slots with
           | none => simp [argvResult, Except.toOption, bind, Option.bind, tail]
           | some decoded =>
             simp only [argvResult, Except.toOption, bind, Option.bind, tail, pure]
             rintro ⟨rfl⟩
-            obtain ⟨wire, framed, rfl⟩ := (Wire.readFrame_iff ..).mp frame
+            obtain ⟨wire, framed, rfl⟩ := (Wire.readFrameAt_iff ..).mp frame
             exact .cons framed ((agrees ..).mp argvResult) (ih _ _ tail)
   · intro clean
     induction clean with
     | nil => rfl
     | @cons wire argv _ rest _ _ _ framed parsed _ ih =>
-      have frame := (Wire.readFrame_iff (wire ++ rest) argv rest).mpr ⟨wire, framed, rfl⟩
-      simp [decodeLogWith, frame, (agrees ..).mpr parsed, Except.toOption, ih, bind, Option.bind, pure]
+      have frame := (Wire.readFrameAt_iff maxBulkLen (wire ++ rest) argv rest).mpr ⟨wire, framed, rfl⟩
+      simp [decodeLogWithAt, frame, (agrees ..).mpr parsed, Except.toOption, ih, bind, Option.bind, pure]
 
 theorem decodeLog_iff (client : Nat) (bytes : Bytes) (slots : List Slot) (calls : History Request) :
     decodeLog client bytes slots = some calls ↔ Decodes client bytes slots calls := by
-  rw [decodeLog, decodeLogWith_iff decode_iff]
+  rw [decodeLog, decodeLogWithAt_iff decode_iff]
   constructor
   · intro framed
     induction framed with
@@ -130,24 +130,24 @@ theorem decodeLog_iff (client : Nat) (bytes : Bytes) (slots : List Slot) (calls 
     | nil => exact .nil
     | cons framed parsed _ ih => exact .cons framed parsed ih
 
-private theorem decodeLogWith_slots {Req Err : Type} {decodeArgv : List Bytes → Except Err Req}
+private theorem decodeLogWith_slots {maxBulkLen : Nat} {Req Err : Type} {decodeArgv : List Bytes → Except Err Req}
     {client : Nat} {bytes : Bytes} {slots : List Slot} {calls : History Req}
-    (decoded : decodeLogWith decodeArgv client bytes slots = some calls) :
+    (decoded : decodeLogWithAt maxBulkLen decodeArgv client bytes slots = some calls) :
     calls.map Invocation.id = slots.map Slot.id := by
-  have exactLog := decodeLogWith_iff (decodeArgv := decodeArgv) (fun _ _ => Iff.rfl) client bytes slots calls
+  have exactLog := decodeLogWithAt_iff (maxBulkLen := maxBulkLen) (decodeArgv := decodeArgv) (fun _ _ => Iff.rfl) client bytes slots calls
   have source := exactLog.mp decoded
   clear decoded exactLog
   induction source with
   | nil => rfl
   | cons _ _ _ ih => simp [ih]
 
-private theorem completeWith_slots {Req Err Resp : Type} {decodeArgv : List Bytes → Except Err Req}
+private theorem completeWith_slots {maxBulkLen : Nat} {Req Err Resp : Type} {decodeArgv : List Bytes → Except Err Req}
     {clients : List ClientLog} {reply : Nat → Resp} {history : Completed Req Resp}
-    (completed : completeWith decodeArgv clients reply = some history) :
+    (completed : completeWithAt maxBulkLen decodeArgv clients reply = some history) :
     history.calls.map Invocation.id = clients.flatMap (fun log => log.slots.map Slot.id) := by
   have flatten {logs : List (History Req)} (h : clients.mapM (fun log =>
       if log.slots.Pairwise (fun first second => first.invoked < second.invoked) then
-        decodeLogWith decodeArgv log.client log.bytes log.slots else none) = some logs) :
+        decodeLogWithAt maxBulkLen decodeArgv log.client log.bytes log.slots else none) = some logs) :
       logs.flatten.map Invocation.id = clients.flatMap (fun log => log.slots.map Slot.id) := by
     clear completed
     induction clients generalizing logs with
@@ -162,17 +162,17 @@ private theorem completeWith_slots {Req Err Resp : Type} {decodeArgv : List Byte
         obtain ⟨head, parsed, rest, scanned, rfl⟩ := h
         simp [decodeLogWith_slots parsed, ih scanned]
       · simp [List.mapM_cons, order, bind, Option.bind] at h
-  unfold completeWith at completed
+  unfold completeWithAt at completed
   split at completed
   · simp only [bind, Option.bind_eq_some_iff, pure, Option.some.injEq] at completed
     obtain ⟨logs, framed, rfl⟩ := completed
     exact flatten framed
   · cases completed
 
-theorem replayWith_occurrences {Req Err Resp : Type} {decodeArgv : List Bytes → Except Err Req}
+theorem replayWith_occurrencesAt {maxBulkLen : Nat} {Req Err Resp : Type} {decodeArgv : List Bytes → Except Err Req}
     {step : State.Atomic Data.Store Req Resp} {initial final : Data.Store} {clients : List ClientLog}
     {reply : Nat → Resp} {choices : List Nat} {log : List (State.Op Req Resp)}
-    (ran : wireReplayWith decodeArgv step initial clients reply choices (log, final)) :
+    (ran : wireReplayWithAt maxBulkLen decodeArgv step initial clients reply choices (log, final)) :
     (log.map State.Op.id).Perm (clients.flatMap (fun client => client.slots.map Slot.id)) := by
   obtain ⟨history, completed, ran⟩ := ran
   obtain ⟨order, sc, scheduled, _, _⟩ := Data.AdmissibleHistory.replay_sound ran
@@ -181,15 +181,15 @@ theorem replayWith_occurrences {Req Err Resp : Type} {decodeArgv : List Bytes �
   rw [ids, ← completeWith_slots completed]
   exact sc.2.1.map Invocation.id
 
-theorem wireOutcomesWith_iff {Req Err Resp : Type} {decodeArgv : List Bytes → Except Err Req}
+theorem wireOutcomesWithAt_iff {maxBulkLen : Nat} {Req Err Resp : Type} {decodeArgv : List Bytes → Except Err Req}
     (step typed : State.Atomic Data.Store Req Resp) (agrees : step = typed)
     (initial : Data.Store) (clients : List ClientLog) (reply : Nat → Resp)
     (outcome : Outcome Req Resp) :
-    (∃ choices, wireReplayWith decodeArgv step initial clients reply choices outcome) ↔
-      ∃ history, completeWith decodeArgv clients reply = some history ∧
+    (∃ choices, wireReplayWithAt maxBulkLen decodeArgv step initial clients reply choices outcome) ↔
+      ∃ history, completeWithAt maxBulkLen decodeArgv clients reply = some history ∧
         Data.AdmissibleHistory.admissible typed initial history outcome := by
   obtain ⟨log, final⟩ := outcome
-  simp only [wireReplayWith, agrees]
+  simp only [wireReplayWithAt, agrees]
   constructor
   · rintro ⟨_, history, clean, replayed⟩
     exact ⟨history, clean, Data.AdmissibleHistory.replay_sound replayed⟩

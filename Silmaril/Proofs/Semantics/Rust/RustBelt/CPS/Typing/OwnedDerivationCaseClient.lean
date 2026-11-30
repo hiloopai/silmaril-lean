@@ -9,17 +9,17 @@ namespace Silmaril.Proofs.Semantics.Rust.RustBelt.CPS.Typing.OwnedDerivation.Cas
 open Silmaril.Semantics.Rust.RustBelt.CPS
 open Typing OwnedDerivation OwnedDerivation.CaseClient
 
-private theorem return_unit (scope : List String)
+private theorem return_unit {L : LocalCtx} (scope : List String)
     (ret : "return" ∈ scope) (fresh : "result" ∉ scope) :
-    Body "return" scope [] returnUnit := by
+    Body "return" L scope [] returnUnit := by
   unfold returnUnit
   apply Body.new (n := 0) fresh
   exact Body.jump (ty := .uninit 0) (List.mem_cons_of_mem _ ret)
     List.mem_cons_self (.inr rfl) (.refl _)
 
-private theorem split_derived (scope : List String)
+private theorem split_derived {L : LocalCtx} (scope : List String)
     (bound : "examined" ∈ scope) (ret : "return" ∈ scope) (fresh : "result" ∉ scope) :
-    Body "return" scope (caseParts (.var "examined") 3 variants shortLayout)
+    Body "return" L scope (caseParts (.var "examined") 3 variants shortLayout)
       (splitBranch (.var "examined")) := by
   let p := Expr.var "examined"
   let tag : Expr × Slot := (.binOp .offset p (.lit (.int 0)), .slice 3 (.uninit 1))
@@ -39,9 +39,9 @@ private theorem split_derived (scope : List String)
     exact return_unit scope ret fresh
   | succ i => simp at lookup
 
-private theorem inspect_derived (scope : List String)
+private theorem inspect_derived {L : LocalCtx} (scope : List String)
     (bound : "examined" ∈ scope) (ret : "return" ∈ scope) (fresh : "result" ∉ scope) :
-    Body "return" scope [(.var "examined", .whole (.initialized (.sum variants)))]
+    Body "return" L scope [(.var "examined", .whole (.initialized (.sum variants)))]
       (inspect (.var "examined")) := by
   let p := Expr.var "examined"
   unfold inspect
@@ -66,13 +66,13 @@ private theorem inspect_derived (scope : List String)
       exact return_unit scope ret fresh
     | succ i => simp [variants] at lookup
 
-theorem case_main_derived (wide : Bool) : Body "return" ["return"] [] (caseBody wide) := by
+theorem case_main_derived {L : LocalCtx} (wide : Bool) : Body "return" L ["return"] [] (caseBody wide) := by
   unfold caseBody
   apply Body.new (n := 1) (by decide)
   apply Body.sumUnit (variants := [.unit]) (tag := 0) (rest := []) (by decide) rfl (.refl _)
   cases wide with
   | false =>
-    change Body "return" ["payload", "return"] [(.var "payload", .whole (.initialized shortLayout))]
+    change Body "return" L ["payload", "return"] [(.var "payload", .whole (.initialized shortLayout))]
       (inject 0 1 (.var "payload"))
     unfold inject
     apply Body.new (n := 3) (by decide)
@@ -82,7 +82,7 @@ theorem case_main_derived (wide : Bool) : Body "return" ["return"] [] (caseBody 
       (by decide) (.perm (.swap _ _ _))
     exact inspect_derived _ (by decide) (by decide) (by decide)
   | true =>
-    change Body "return" ["payload", "return"] [(.var "payload", .whole (.initialized shortLayout))]
+    change Body "return" L ["payload", "return"] [(.var "payload", .whole (.initialized shortLayout))]
       (.letIn (.named "wide") (newExpr 2) <|
         .letIn .anon (sumMemcpyExpr 0 1 (.var "wide") (.var "payload")) <|
         .letIn .anon (deleteExpr 1 (.var "payload")) (inject 1 2 (.var "wide")))

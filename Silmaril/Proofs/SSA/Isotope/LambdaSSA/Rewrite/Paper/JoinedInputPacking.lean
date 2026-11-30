@@ -147,19 +147,22 @@ theorem unpack_valueBranches {Γ : VCtx τ} {L : LCtx τ} {r : Region Φ}
     (hr : ValueBranches [packedInputType Γ] r L) : ValueBranches Γ (r.unpackInputs Γ) L :=
   hr.substVars (unpack_valueSubst Γ)
 
+variable {Seed : VCtx τ → Region Φ → Region Φ → LCtx τ → Prop}
+local notation "Q" => Paper.Extension.Eqv Seed
+
 theorem unpack_congr {Γ : VCtx τ} {L : LCtx τ} {r s : Region Φ}
-    (h : E [packedInputType Γ] r s L) : E Γ (r.unpackInputs Γ) (s.unpackInputs Γ) L :=
+    (h : Q [packedInputType Γ] r s L) : Q Γ (r.unpackInputs Γ) (s.unpackInputs Γ) L :=
   h.substVars (unpack_valueSubst Γ)
 
 private theorem split_congr (Γ : VCtx τ) {Δ : VCtx τ} {i : Nat} {r s : Region Φ}
-    {L : LCtx τ} (hi : At Δ i (packedInputType Γ)) (h : E (expanded Γ Δ) r s L) :
-    E Δ (split Γ i r) (split Γ i s) L := by
+    {L : LCtx τ} (hi : At Δ i (packedInputType Γ)) (h : Q (expanded Γ Δ) r s L) :
+    Q Δ (split Γ i r) (split Γ i s) L := by
   induction Γ generalizing Δ i with
   | nil => exact h
   | cons A Γ ih => exact .let₂ (.var hi) (ih (i := 1) rfl h)
 
 theorem pack_congr {Γ : VCtx τ} {L : LCtx τ} {r s : Region Φ}
-    (h : E Γ r s L) : E [packedInputType Γ] (r.packInputsDestructure Γ) (s.packInputsDestructure Γ) L :=
+    (h : Q Γ r s L) : Q [packedInputType Γ] (r.packInputsDestructure Γ) (s.packInputsDestructure Γ) L :=
   split_congr Γ rfl (h.renameVars (fieldRen Γ [packedInputType Γ]))
 
 private theorem of_productBeta {Γ : VCtx τ} {L : LCtx τ} {r s : Region Φ}
@@ -175,7 +178,7 @@ private theorem of_productBeta {Γ : VCtx τ} {L : LCtx τ} {r s : Region Φ}
   | tail _ h ih => exact ih.trans (step h)
 
 theorem unpack_pack {Γ : VCtx τ} {L : LCtx τ} {r : Region Φ}
-    (hr : HasType Γ r L) : E Γ ((r.packInputsDestructure Γ).unpackInputs Γ) r L :=
+    (hr : HasType Γ r L) : Q Γ ((r.packInputsDestructure Γ).unpackInputs Γ) r L :=
   .paper (of_productBeta hr.unpack_packInputsDestructure)
 
 end Silmaril.Proofs.SSA.Isotope.LambdaSSA.Rewrite.Paper.JoinedInputPacking

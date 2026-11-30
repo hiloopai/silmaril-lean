@@ -11,10 +11,11 @@ namespace Silmaril.Languages.Rust.Grammar
 siblings. `ExternInnerAttrs` delimits the leading inner attributes using the
 shared attribute parser for each carrier. `ForeignMemberPrefix` handles both
 declarations and macro invocations using `VisibilityPrefix`. Invocations also
-use `BareMacroInvocationPrefix` and `ForeignMacroTerminator`. The relation
-accounts for declaration parameters and the enclosing ABI spelling and
-variadic eligibility. Member outer attributes, identifiers and types use
-their production parsers. -/
+use `BareMacroInvocationPrefix` and `ForeignMacroTerminator`. `ForeignParams`
+records the leading outer attributes of fixed parameters and the terminal
+marker, along with the written parameter cores and separators. Its enclosing
+declaration accounts for ABI spelling and variadic eligibility. Outer
+attributes, identifiers and types use their production parsers. -/
 theorem parseExternBlockPrefix_sound {eofByte : Nat} {trees rest : List TokenTree}
     {block : ExternBlock} (h : parseExternBlockPrefix eofByte trees = .ok (block, rest)) :
     ExternBlockPrefix productionForeignMemberGrammar trees block rest :=

@@ -17,7 +17,7 @@ namespace Silmaril.Semantics.Rust.TreeBorrows.PLDI25.Example18.Entry.Interleaved
 open PhaseScheduler (Model)
 open PhaseScheduler.Peer (StablePermit)
 open OpenCall (overwrite)
-open PhaseScheduler.Peer.Adapter (MatchesSchedule physicalRank roundSchedule)
+open PhaseScheduler.Peer.Adapter (MatchesSchedule Observes physicalRank roundSchedule)
 open Example18.Entry (RootWithAliases OwnersBelow)
 open Example18.Entry.Scheduled (initial model)
 open Example18.Entry.Interleaved.FinitePools.Fork.Family.Spin.Entry (installed Programs)
@@ -340,5 +340,69 @@ theorem literal_adequacy {programT programS : OpenCall.Program} {allowed : Spars
       Programs m site ∧ Adequacy m site plans target source :=
   Silmaril.Proofs.Semantics.Rust.TreeBorrows.PLDI25.Example18.Entry.Interleaved.FinitePools.Fork.Family.Spin.Tree.literal_adequacy related wfT wfS rootT rootS publicByte bound tables
     targetFree sourceFree values argsF argsG writes otherBlocks zeroRel peers publicPeers pairwise safe
+
+/-- Match any actual selection using the shared tree transitions and the supplied physical caller. -/
+theorem ranked_match_step_for_keeps {m : Model} {framedRel : List Footprint → Pool → Pool → Prop} {site : Site} {fs : List Footprint} {plans : Plans} {t s t' : Pool}
+    {i : Nat} {spawned : List Source.Expr} (ops : Operations m site framedRel) (policy : Policy m fs)
+    (rel : RelatedUsing m framedRel site fs plans t s) (safe : Finite.Safe (installed m site).sourceProgram s)
+    (actual : Step (installed m site).targetProgram t i spawned t') :
+    ∃ n fs' plans' s', Finite.Steps (installed m site).sourceProgram s (List.replicate n i) s' ∧
+      Policy m fs' ∧ RelatedUsing m framedRel site fs' plans' t' s' ∧
+      t'.threads.length + remaining plans' = t.threads.length + remaining plans ∧
+      (n = 0 → i = 0 ∧ spawned = [] ∧ physicalRank t' i < physicalRank t i) ∧
+      ∀ {k : Nat}, k + 1 ≠ i → k < fs.length → fs'[k]? = fs[k]? ∧ plans'[k]? = plans[k]? :=
+  Proofs.Semantics.Rust.TreeBorrows.PLDI25.Example18.Entry.Interleaved.FinitePools.Fork.Family.Spin.Tree.ranked_match_step_for_keeps ops policy rel safe actual
+
+theorem ranked_match_step_for {m : Model} {framedRel : List Footprint → Pool → Pool → Prop} {site : Site} {fs : List Footprint} {plans : Plans} {t s t' : Pool}
+    {i : Nat} {spawned : List Source.Expr} (ops : Operations m site framedRel) (policy : Policy m fs)
+    (rel : RelatedUsing m framedRel site fs plans t s) (safe : Finite.Safe (installed m site).sourceProgram s)
+    (actual : Step (installed m site).targetProgram t i spawned t') :
+    ∃ n fs' plans' s', Finite.Steps (installed m site).sourceProgram s (List.replicate n i) s' ∧
+      Policy m fs' ∧ RelatedUsing m framedRel site fs' plans' t' s' ∧
+      t'.threads.length + remaining plans' = t.threads.length + remaining plans ∧
+      (n = 0 → i = 0 ∧ spawned = [] ∧ physicalRank t' i < physicalRank t i) :=
+  Silmaril.Proofs.Semantics.Rust.TreeBorrows.PLDI25.Example18.Entry.Interleaved.FinitePools.Fork.Family.Spin.Tree.ranked_match_step_for ops policy rel safe actual
+
+/-- Match finite physical schedules with the cumulative outstanding-birth bound. -/
+theorem match_steps_for {m : Model} {framedRel : List Footprint → Pool → Pool → Prop} {site : Site} {fs : List Footprint} {plans : Plans} {t s t' : Pool}
+    {schedule : List Nat} (ops : Operations m site framedRel) (policy : Policy m fs) (rel : RelatedUsing m framedRel site fs plans t s)
+    (safe : Finite.Safe (installed m site).sourceProgram s)
+    (run : Finite.Steps (installed m site).targetProgram t schedule t') :
+    ∃ matched fs' plans' s', MatchesSchedule schedule matched ∧
+      Finite.Steps (installed m site).sourceProgram s matched s' ∧ Policy m fs' ∧ RelatedUsing m framedRel site fs' plans' t' s' ∧
+      t'.threads.length + remaining plans' = t.threads.length + remaining plans :=
+  Silmaril.Proofs.Semantics.Rust.TreeBorrows.PLDI25.Example18.Entry.Interleaved.FinitePools.Fork.Family.Spin.Tree.match_steps_for ops policy rel safe run
+
+/-- Every live physical slot in a related pair can take a target step. -/
+theorem progress_for {m : Model} {framedRel : List Footprint → Pool → Pool → Prop} {site : Site} {fs : List Footprint} {plans : Plans}
+    {t s : Pool} {i : Nat} {e : Source.Expr} (ops : Operations m site framedRel) (rel : RelatedUsing m framedRel site fs plans t s)
+    (safe : Finite.Safe (installed m site).sourceProgram s) (found : t.threads[i]? = some (.inl e)) :
+    ∃ spawned next, Step (installed m site).targetProgram t i spawned next :=
+  Silmaril.Proofs.Semantics.Rust.TreeBorrows.PLDI25.Example18.Entry.Interleaved.FinitePools.Fork.Family.Spin.Tree.progress_for ops rel safe found
+
+/-- Observe the returned physical slot using the paired endpoint. -/
+theorem returns_for {m : Model} {framedRel : List Footprint → Pool → Pool → Prop} {site : Site} {fs : List Footprint} {plans : Plans} {t s : Pool}
+    {i : Nat} {v : Source.Result} (ops : Operations m site framedRel) (rel : RelatedUsing m framedRel site fs plans t s)
+    (found : t.threads[i]? = some (.inr v)) :
+    ∃ w, s.threads[i]? = some (.inr w) ∧ Observes (installed m site) i t v s w :=
+  Silmaril.Proofs.Semantics.Rust.TreeBorrows.PLDI25.Example18.Entry.Interleaved.FinitePools.Fork.Family.Spin.Tree.returns_for ops rel found
+
+/-- A return stays observable at the same index in each later physical round. -/
+theorem round_return {program : OpenCall.Program} {start : Pool} (run : Fair.Run program start)
+    {k n i : Nat} {v : Source.Result} (before : k ≤ n) (returned : (run.pool k).threads[i]? = some (.inr v)) :
+    (run.pool n).threads[i]? = some (.inr v) :=
+  Silmaril.Proofs.Semantics.Rust.TreeBorrows.PLDI25.Example18.Entry.Interleaved.FinitePools.Fork.Family.Spin.Tree.round_return run before returned
+
+/-- Apply the existing growing-tree adequacy and fair-round proof to the supplied caller. -/
+theorem adequacy_using {m : Model} {framedRel : List Footprint → Pool → Pool → Prop} {site : Site} {fs : List Footprint} {plans : Plans} {t s : Pool}
+    (ops : Operations m site framedRel) (policy : Policy m fs) (rel : RelatedUsing m framedRel site fs plans t s)
+    (safe : Finite.Safe (installed m site).sourceProgram s) : AdequacyUsing m site framedRel plans t s :=
+  Silmaril.Proofs.Semantics.Rust.TreeBorrows.PLDI25.Example18.Entry.Interleaved.FinitePools.Fork.Family.Spin.Tree.adequacy_using ops policy rel safe
+
+/-- Obtain target safety on the original growing runtime. -/
+theorem target_safe_using {m : Model} {framedRel : List Footprint → Pool → Pool → Prop} {site : Site} {plans : Plans} {t s : Pool}
+    (adequate : AdequacyUsing m site framedRel plans t s) : Finite.Safe (installed m site).targetProgram t :=
+  Silmaril.Proofs.Semantics.Rust.TreeBorrows.PLDI25.Example18.Entry.Interleaved.FinitePools.Fork.Family.Spin.Tree.target_safe_using adequate
+
 
 end Silmaril.Semantics.Rust.TreeBorrows.PLDI25.Example18.Entry.Interleaved.FinitePools.Fork.Family.Spin.Tree

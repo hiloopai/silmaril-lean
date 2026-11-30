@@ -100,11 +100,28 @@ def payload (body : KBytes) (wire : Buffer) : KBytes :=
   let span := payloadSpan wire
   body.slice span.offset span.length
 
-def EncodingWire (body : KBytes) (wire : Buffer) : Encoding → Prop
+/-- The codec-independent interpretation of the signed Arrow length word. -/
+inductive LengthPrefix where
+  | empty
+  | literal
+  | compressed (declared : Nat)
+  deriving DecidableEq, Repr
+
+def LengthPrefix.Wire (body : KBytes) (wire : Buffer) : LengthPrefix → Prop
   | .empty => wire.length = 0
   | .literal => 8 ≤ wire.length ∧ body.readLE wire.offset 8 = some (2^64 - 1)
-  | .zstd declared => 8 ≤ wire.length ∧ declared < 2^63 ∧
+  | .compressed declared => 8 ≤ wire.length ∧ declared < 2^63 ∧
       body.readLE wire.offset 8 = some declared
+
+def LengthPrefix.zstdEncoding : LengthPrefix → Encoding
+  | .empty => .empty
+  | .literal => .literal
+  | .compressed declared => .zstd declared
+
+def EncodingWire (body : KBytes) (wire : Buffer) : Encoding → Prop
+  | .empty => LengthPrefix.Wire body wire .empty
+  | .literal => LengthPrefix.Wire body wire .literal
+  | .zstd declared => LengthPrefix.Wire body wire (.compressed declared)
 
 def BufferWire (limits : Limits) (body : KBytes) (buffer : ExpandedBuffer) : Prop :=
   let plan := buffer.plan
@@ -177,15 +194,18 @@ def checkSchemaNames (limits : Limits) (schema : KBytes) : Except Error Unit := 
 
 /-- Inspect only the descriptor and at most eight original bytes. In
 particular an empty descriptor claims no prefix or padding. -/
-def planBuffer (body : KBytes) (wire : Buffer) : Except BufferError BufferPlan :=
-  if wire.length = 0 then .ok ⟨wire, .empty⟩
+def readLengthPrefix (body : KBytes) (wire : Buffer) : Except BufferError LengthPrefix :=
+  if wire.length = 0 then .ok .empty
   else if wire.length < 8 then .error (.truncatedPrefix wire.length)
   else match body.readLE wire.offset 8 with
     | none => .error (.truncatedPrefix wire.length)
     | some word =>
-      if word = 2^64 - 1 then .ok ⟨wire, .literal⟩
+      if word = 2^64 - 1 then .ok .literal
       else if word ≥ 2^63 then .error (.invalidLengthWord word)
-      else .ok ⟨wire, .zstd word⟩
+      else .ok (.compressed word)
+
+def planBuffer (body : KBytes) (wire : Buffer) : Except BufferError BufferPlan :=
+  (readLengthPrefix body wire).map fun length => ⟨wire, length.zstdEncoding⟩
 
 def planBuffers (body : KBytes) : Nat → List Buffer → Except Error (List BufferPlan)
   | _, [] => .ok []

@@ -122,13 +122,21 @@ theorem driveFrame_observed_iff (limits : Limits) (store next : Data.Store)
     limits store next id bytes rest request reply
 
 /-- Exact framed-log decoding for any argv decoder that agrees with its grammar. -/
+theorem decodeLogWithAt_iff {maxBulkLen : Nat} {Req Err : Type} {decodeArgv : List Bytes → Except Err Req}
+    {parses : List Bytes → Req → Prop}
+    (agrees : ∀ argv request, decodeArgv argv = .ok request ↔ parses argv request)
+    (client : Nat) (bytes : Bytes) (slots : List Slot) (calls : History Req) :
+    decodeLogWithAt maxBulkLen decodeArgv client bytes slots = some calls ↔
+      DecodesWithAt maxBulkLen parses client bytes slots calls :=
+  Proofs.Servers.Redis.WireHistory.decodeLogWithAt_iff agrees client bytes slots calls
+
 theorem decodeLogWith_iff {Req Err : Type} {decodeArgv : List Bytes → Except Err Req}
     {parses : List Bytes → Req → Prop}
     (agrees : ∀ argv request, decodeArgv argv = .ok request ↔ parses argv request)
     (client : Nat) (bytes : Bytes) (slots : List Slot) (calls : History Req) :
     decodeLogWith decodeArgv client bytes slots = some calls ↔
       DecodesWith parses client bytes slots calls :=
-  Proofs.Servers.Redis.WireHistory.decodeLogWith_iff agrees client bytes slots calls
+  decodeLogWithAt_iff (maxBulkLen := Silmaril.Servers.Redis.Resp.maxBulkLength) agrees client bytes slots calls
 
 /-- A clean client log matches one admitted frame to each slot and preserves the metadata. -/
 theorem decodeLog_iff (client : Nat) (bytes : Bytes) (slots : List Slot) (calls : History Request) :
@@ -136,15 +144,31 @@ theorem decodeLog_iff (client : Nat) (bytes : Bytes) (slots : List Slot) (calls 
   Proofs.Servers.Redis.WireHistory.decodeLog_iff client bytes slots calls
 
 /-- Each replayed operation retains its original frame ID, with the order chosen by replay. -/
+theorem replayWith_occurrencesAt {maxBulkLen : Nat} {Req Err Resp : Type} {decodeArgv : List Bytes → Except Err Req}
+    {step : State.Atomic Data.Store Req Resp} {initial final : Data.Store} {clients : List ClientLog}
+    {reply : Nat → Resp} {choices : List Nat} {log : List (State.Op Req Resp)}
+    (ran : wireReplayWithAt maxBulkLen decodeArgv step initial clients reply choices (log, final)) :
+    (log.map State.Op.id).Perm (clients.flatMap (fun client => client.slots.map Slot.id)) :=
+  Proofs.Servers.Redis.WireHistory.replayWith_occurrencesAt ran
+
 theorem replayWith_occurrences {Req Err Resp : Type} {decodeArgv : List Bytes → Except Err Req}
     {step : State.Atomic Data.Store Req Resp} {initial final : Data.Store} {clients : List ClientLog}
     {reply : Nat → Resp} {choices : List Nat} {log : List (State.Op Req Resp)}
     (ran : wireReplayWith decodeArgv step initial clients reply choices (log, final)) :
     (log.map State.Op.id).Perm (clients.flatMap (fun client => client.slots.map Slot.id)) :=
-  Proofs.Servers.Redis.WireHistory.replayWith_occurrences ran
+  replayWith_occurrencesAt (maxBulkLen := Silmaril.Servers.Redis.Resp.maxBulkLength) ran
 
 /-- A composed unbatched router and its typed handler admit the same identified
 logs, concrete replies and entire final stores. -/
+theorem wireOutcomesWithAt_iff {maxBulkLen : Nat} {Req Err Resp : Type} {decodeArgv : List Bytes → Except Err Req}
+    (step typed : State.Atomic Data.Store Req Resp) (agrees : step = typed)
+    (initial : Data.Store) (clients : List ClientLog) (reply : Nat → Resp)
+    (outcome : Outcome Req Resp) :
+    (∃ choices, wireReplayWithAt maxBulkLen decodeArgv step initial clients reply choices outcome) ↔
+      ∃ history, completeWithAt maxBulkLen decodeArgv clients reply = some history ∧
+        Data.AdmissibleHistory.admissible typed initial history outcome :=
+  Proofs.Servers.Redis.WireHistory.wireOutcomesWithAt_iff step typed agrees initial clients reply outcome
+
 theorem wireOutcomesWith_iff {Req Err Resp : Type} {decodeArgv : List Bytes → Except Err Req}
     (step typed : State.Atomic Data.Store Req Resp) (agrees : step = typed)
     (initial : Data.Store) (clients : List ClientLog) (reply : Nat → Resp)
@@ -152,7 +176,7 @@ theorem wireOutcomesWith_iff {Req Err Resp : Type} {decodeArgv : List Bytes → 
     (∃ choices, wireReplayWith decodeArgv step initial clients reply choices outcome) ↔
       ∃ history, completeWith decodeArgv clients reply = some history ∧
         Data.AdmissibleHistory.admissible typed initial history outcome :=
-  Proofs.Servers.Redis.WireHistory.wireOutcomesWith_iff step typed agrees initial clients reply outcome
+  wireOutcomesWithAt_iff (maxBulkLen := Silmaril.Servers.Redis.Resp.maxBulkLength) step typed agrees initial clients reply outcome
 
 /-- For every scheduler choice list, replay keeps the same identified log, concrete replies
 and entire ending store as typed replay of the decoded completed history. -/

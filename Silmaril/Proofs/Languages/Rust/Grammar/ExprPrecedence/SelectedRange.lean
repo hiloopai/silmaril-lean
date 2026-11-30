@@ -3,6 +3,7 @@ module
 public import Silmaril.Languages.Rust.Grammar.ExprPrecedence.SelectedRange.Defs
 import all Silmaril.Proofs.Languages.Rust.Grammar.ExprPrecedence
 import all Silmaril.Languages.Rust.Grammar.Parser
+import all Silmaril.Languages.Rust.Grammar.SimplePath
 import Silmaril.Languages.Rust.Grammar.Range.Thms
 import Silmaril.Languages.Rust.Token.CompoundPunctuation.Thms
 
@@ -131,10 +132,134 @@ private theorem groupTokens_shape {trees : List TokenTree} {eof : Nat}
     · contradiction
   · contradiction
 
+private theorem markedCall_sound {trees : List TokenTree} {opening closing : Span}
+    {children rest : List TokenTree}
+    (found : markedCall trees = some (opening, closing, children, rest)) :
+    BeginsSelectedRangeCall trees := by
+  unfold markedCall at found
+  split at found
+  · split at found
+    · rename_i marked
+      cases found
+      exact ⟨_, _, _, _, _, _, rfl, (hasParenRangeDot_iff _).mp marked⟩
+    · contradiction
+  · contradiction
+
+private theorem markedCall_none {trees : List TokenTree} (unmarked : ¬ BeginsSelectedRangeCall trees) :
+    markedCall trees = none := by
+  cases found : markedCall trees with
+  | none => rfl
+  | some call =>
+    obtain ⟨_, _, _, _⟩ := call
+    exact (unmarked (markedCall_sound found)).elim
+
+private theorem markedQualifiedCall_none {trees : List TokenTree}
+    (unmarked : ¬ BeginsSelectedQualifiedRangeCall trees) : markedQualifiedCall trees = false := by
+  unfold markedQualifiedCall
+  split
+  · rename_i _ children _
+    cases marked : hasParenRangeDot children with
+    | false => rfl
+    | true => exact (unmarked (.asTrait ((hasParenRangeDot_iff _).mp marked))).elim
+  · rfl
+
+private theorem pathName_ident_written {span : Span} {spelling : String} {name : Ident}
+    {trees : List TokenTree} {eof : Nat} (written : FnTypeParamIdent span spelling name) :
+    pathName ⟨.leaf span (.word spelling) :: trees, eof⟩ = .ok (.ident name, ⟨trees, eof⟩) := by
+  have notKeyword : pathKeyword spelling = none := by
+    unfold pathKeyword
+    split <;> first | rfl | cases written <;> simp [isRust2024Reserved, rawIdentText] at *
+  simp [pathName, notKeyword, punct, ident_written written eof, Except.map]
+
+private theorem pathSegment_ident_written {span : Span} {spelling : String} {name : Ident}
+    {trees : List TokenTree} {eof fuel : Nat} {context : PathContext}
+    (written : FnTypeParamIdent span spelling name)
+    (noSeparator : colonColon ⟨trees, eof⟩ = none)
+    (noAngle : punct '<' ⟨trees, eof⟩ = none)
+    (noParen : context = .ty → group .paren ⟨trees, eof⟩ = none) :
+    Parser.pathSegment (parseTy fuel) fuel context ⟨.leaf span (.word spelling) :: trees, eof⟩ =
+      .ok (⟨.ident name, none⟩, ⟨trees, eof⟩) := by
+  cases context with
+  | expr =>
+    simp [Parser.pathSegment, pathName_ident_written written, noSeparator,
+      show (PathContext.expr == .ty) = false from rfl, bind, Except.bind, pure, Except.pure]
+  | ty =>
+    simp [Parser.pathSegment, pathName_ident_written written, noSeparator, noAngle, noParen rfl,
+      bind, Except.bind, pure, Except.pure]
+
+private theorem singleTypePath_written {span : Span} {spelling : String} {name : Ident}
+    {trees : List TokenTree} {eof fuel : Nat} (written : FnTypeParamIdent span spelling name)
+    (noSeparator : colonColon ⟨trees, eof⟩ = none) (noAngle : punct '<' ⟨trees, eof⟩ = none)
+    (noParen : group .paren ⟨trees, eof⟩ = none) :
+    parsePath .ty (parseTy fuel) fuel ⟨.leaf span (.word spelling) :: trees, eof⟩ =
+      .ok (⟨name.span, none, ⟨.ident name, none⟩, []⟩, ⟨trees, eof⟩) := by
+  have noRoot : colonColon ⟨.leaf span (.word spelling) :: trees, eof⟩ = none := by
+    cases trees <;> rfl
+  simp [parsePath, noRoot, show (PathContext.ty == .expr) = false from rfl,
+    pathSegment_ident_written written noSeparator noAngle (fun _ => noParen),
+    pathSteps, noSeparator, segmentEnd, PathName.span, bind, Except.bind, pure, Except.pure]
+
+private theorem qualifiedCallHead_written {fuel eof : Nat} {trees children rest : List TokenTree}
+    {callee : QualifiedPath Ty} {opening closing : Span}
+    (head : SelectedQualifiedCallHead fuel trees callee opening closing children rest) :
+    markedCall trees = none ∧ markedQualifiedCall trees = true ∧
+      parseQualifiedPath .expr (parseTy fuel) fuel ⟨trees, eof⟩ =
+        .ok (callee, ⟨.group .paren opening closing children :: rest, eof⟩) := by
+  cases head with
+  | @asTrait fuel lt ty asWord traitName gt colonL colonR member opening closing ls gs cs
+      selfSpelling traitSpelling memberSpelling selfIdent traitIdent memberIdent children rest
+      selfName traitHead memberHead marked =>
+    refine ⟨rfl, (hasParenRangeDot_iff _).mpr marked, ?_⟩
+    let arguments := TokenTree.group .paren opening closing children :: rest
+    let memberInput := TokenTree.leaf member (.word memberSpelling) :: arguments
+    let colons := TokenTree.leaf colonL (.punct ':' .joint) :: .leaf colonR (.punct ':' cs) :: memberInput
+    let greater := TokenTree.leaf gt (.punct '>' gs) :: colons
+    let asInput := TokenTree.leaf asWord (.word "as") :: .leaf traitName (.word traitSpelling) :: greater
+    have selfPath := singleTypePath_written (fuel := fuel) (eof := eof)
+      (trees := asInput) selfName rfl rfl rfl
+    have selfParsed :
+        parseTy (fuel + 1) ⟨.leaf ty (.word selfSpelling) :: asInput, eof⟩ =
+          .ok (.path selfIdent.span selfIdent [], ⟨asInput, eof⟩) := by
+      simp [parseTy, punct, groupTokens, selfPath, bind, Except.bind, pure, Except.pure] <;> rfl
+    have traitParsed := singleTypePath_written (fuel := fuel + 1) (eof := eof)
+      (trees := greater) traitHead (by cases gs <;> rfl) rfl rfl
+    have noStep : colonColon ⟨arguments, eof⟩ = none := by
+      cases rest <;> rfl
+    have memberParsed := pathSegment_ident_written (fuel := fuel + 1) (eof := eof)
+      (context := .expr) (trees := arguments) memberHead noStep rfl (by intro h; cases h)
+    have joined : colonColon ⟨colons, eof⟩ =
+        some (⟨colonL.startByte, colonR.endByte⟩, ⟨memberInput, eof⟩) := rfl
+    have noFurther : pathSteps (parseTy (fuel + 1)) .expr (fuel + 1) (fuel + 1) ⟨arguments, eof⟩ =
+        .ok ([], ⟨arguments, eof⟩) := by
+      rw [pathSteps]
+      simp [noStep, pure, Except.pure]
+    change parseQualifiedPath .expr (parseTy (fuel + 1)) (fuel + 1)
+        ⟨.leaf lt (.punct '<' ls) :: .leaf ty (.word selfSpelling) :: asInput, eof⟩ = _
+    unfold parseQualifiedPath
+    simp [requirePunct, require, punct, selfParsed, word, asInput, traitParsed, greater,
+      joined, memberInput, memberParsed, noFurther, segmentEnd, PathName.span,
+      bind, Except.bind, pure, Except.pure] <;> rfl
+
 private abbrev ChildStep (fuel : Nat) : Prop :=
-  ∀ {eof : Nat} {trees : List TokenTree} {expr : RangeEnabledExpr},
-    SelectedExprPrefix eof fuel trees expr [] →
-      parseRangeEnabled fuel ⟨trees, eof⟩ = .ok (expr, ⟨[], eof⟩)
+  ∀ {eof : Nat} {trees rest : List TokenTree} {expr : RangeEnabledExpr},
+    SelectedExprPrefix eof fuel trees expr rest →
+      parseRangeEnabled fuel ⟨trees, eof⟩ = .ok (expr, ⟨rest, eof⟩)
+
+private theorem callArguments_written {eof exprFuel listFuel : Nat} {trees : List TokenTree}
+    {args : List (RangeEnabledExpr × Option Span)} (child : ChildStep exprFuel)
+    (derives : SelectedCallArguments eof exprFuel listFuel trees args) :
+    commaList (·.trees.isEmpty) "," (withFollowingComma (parseRangeEnabled exprFuel))
+      listFuel ⟨trees, eof⟩ = .ok (args, ⟨[], eof⟩) := by
+  induction listFuel generalizing trees args with
+  | zero => cases derives
+  | succ fuel ih =>
+    cases derives with
+    | empty => rfl
+    | last inner =>
+      simp [commaList, withFollowingComma, child inner, punct, bind, Except.bind, pure, Except.pure]
+    | comma inner tail =>
+      simp [commaList, withFollowingComma, child inner, punct, require, ih tail,
+        bind, Except.bind, pure, Except.pure]
 
 private theorem selectedTight_written {fuel eof : Nat} {trees rest : List TokenTree}
     {result : SelectedRangeOperand} (child : ChildStep fuel)
@@ -144,19 +269,31 @@ private theorem selectedTight_written {fuel eof : Nat} {trees rest : List TokenT
   | legacy unmarked tight =>
     obtain ⟨_, found⟩ := tight_written tight
     unfold selectedTight
-    split
-    · rename_i op cl inside suffix splitGroup
+    rw [markedCall_none unmarked.2.1, markedQualifiedCall_none unmarked.2.2]
+    cases splitGroup : groupTokens .paren ⟨trees, eof⟩ with
+    | none => simp [found, bind, Except.bind, pure, Except.pure]
+    | some grouped =>
+      obtain ⟨op, cl, inside, suffix⟩ := grouped
       have skip : hasParenRangeDot inside.trees = false := by
         cases seen : hasParenRangeDot inside.trees with
         | false => rfl
         | true =>
-          exact (unmarked ⟨op, cl, _, _, groupTokens_shape splitGroup,
+          exact (unmarked.1 ⟨op, cl, _, _, groupTokens_shape splitGroup,
             (hasParenRangeDot_iff _).mp seen⟩).elim
       simp [skip, found, bind, Except.bind, pure, Except.pure]
-    · simp [found, bind, Except.bind, pure, Except.pure]
   | paren marked inner =>
-    simp [selectedTight, groupTokens, (hasParenRangeDot_iff _).mpr marked, child inner,
+    simp [selectedTight, markedCall, markedQualifiedCall, groupTokens,
+      (hasParenRangeDot_iff _).mpr marked, child inner,
       finish, bind, Except.bind, pure, Except.pure]
+  | call name marked arguments =>
+    simp [selectedTight, markedCall, (hasParenRangeDot_iff _).mpr marked, ident_written name eof, groupList,
+      callArguments_written child arguments, bind, Except.bind, Except.map, pure, Except.pure]
+
+  | @qualifiedCall _ _ _ _ _ _ _ qualified _ head arguments =>
+    obtain ⟨notBare, marked, callee⟩ := qualifiedCallHead_written (eof := eof) head
+    have named : hasNamedQualification qualified = true := by cases head <;> rfl
+    simp [selectedTight, notBare, marked, callee, named, groupTokens, require, groupList,
+      callArguments_written child arguments, bind, Except.bind, Except.map, pure, Except.pure]
 
 private theorem rangeSlot_written {fuel eof : Nat} {trees afterOperator rest : List TokenTree}
     {start stop : Option SelectedRangeOperand} {operator : RangeOperator}
@@ -217,6 +354,67 @@ public theorem expressionPrefix_ranges_paren_of_child {fuel eof : Nat} {opening 
     expressionPrefix .ranges (fuel + 1) eof (.group .paren opening closing children :: rest) =
       .ok (.group (.paren opening closing inner), rest) :=
   expressionPrefix_ranges_of_derivation (.group noDotAtGroup (.paren marked child) noDot noAssign)
+
+public theorem expressionPrefix_ranges_call_of_arguments {fuel eof : Nat}
+    {nameSpan opening closing : Span} {spelling : String} {callee : Ident}
+    {children rest : List TokenTree} {args : List (RangeEnabledExpr × Option Span)}
+    (name : FnTypeParamIdent nameSpan spelling callee) (marked : ParenRangeDot children)
+    (arguments : SelectedCallArguments closing.startByte fuel fuel children args)
+    (noDot : ¬ RangeDotPrefix rest) (noAssign : ¬ ∃ suffix, AssignmentToken rest suffix) :
+    expressionPrefix .ranges (fuel + 1) eof
+      (.leaf nameSpan (.word spelling) :: .group .paren opening closing children :: rest) =
+      .ok (.group (.call callee opening closing (args.map Prod.fst) (args.filterMap Prod.snd)), rest) := by
+  have noLeading : ¬ RangeDotPrefix
+      (.leaf nameSpan (.word spelling) :: .group .paren opening closing children :: rest) := by
+    rintro ⟨_, _, written, _⟩
+    cases written
+  exact expressionPrefix_ranges_of_derivation (.group noLeading (.call name marked arguments) noDot noAssign)
+
+public theorem expressionPrefix_ranges_qualified_call_of_arguments {fuel eof : Nat}
+    {trees children rest : List TokenTree} {callee : QualifiedPath Ty} {opening closing : Span}
+    {args : List (RangeEnabledExpr × Option Span)}
+    (head : SelectedQualifiedCallHead fuel trees callee opening closing children rest)
+    (arguments : SelectedCallArguments closing.startByte fuel fuel children args)
+    (noDot : ¬ RangeDotPrefix rest) (noAssign : ¬ ∃ suffix, AssignmentToken rest suffix) :
+    expressionPrefix .ranges (fuel + 1) eof trees =
+      .ok (.group (.qualifiedCall callee opening closing (args.map Prod.fst) (args.filterMap Prod.snd)), rest) := by
+  have noLeading : ¬ RangeDotPrefix trees := by
+    cases head
+    rintro ⟨_, _, written, _⟩
+    cases written
+  exact expressionPrefix_ranges_of_derivation (.group noLeading (.qualifiedCall head arguments) noDot noAssign)
+
+private theorem callArguments_enoughFuel {eof exprFuel listFuel : Nat} {trees : List TokenTree}
+    {args : List (RangeEnabledExpr × Option Span)}
+    (derives : SelectedCallArguments eof exprFuel listFuel trees args) :
+    (args.filterMap Prod.snd).length < listFuel := by
+  induction listFuel generalizing trees args with
+  | zero => cases derives
+  | succ fuel ih =>
+    cases derives with
+    | empty => simp
+    | last _ => simp
+    | comma _ tail => simpa using Nat.succ_lt_succ (ih tail)
+
+public theorem selectedCallArguments_listFuel_iff {eof exprFuel oldFuel newFuel : Nat}
+    {trees : List TokenTree} {args : List (RangeEnabledExpr × Option Span)}
+    (derives : SelectedCallArguments eof exprFuel oldFuel trees args) :
+    SelectedCallArguments eof exprFuel newFuel trees args ↔ (args.filterMap Prod.snd).length < newFuel := by
+  refine ⟨callArguments_enoughFuel, ?_⟩
+  induction oldFuel generalizing newFuel trees args with
+  | zero => cases derives
+  | succ oldFuel ih =>
+    intro enough
+    cases newFuel with
+    | zero => exact (Nat.not_lt_zero _ enough).elim
+    | succ fuel =>
+      cases derives with
+      | empty => exact .empty
+      | last inner => exact .last inner
+      | comma inner tail =>
+        apply SelectedCallArguments.comma inner
+        apply ih tail
+        exact Nat.lt_of_succ_lt_succ (by simpa using enough)
 
 public theorem expressionPrefix_ranges_iff {fuel eof : Nat} {trees rest : List TokenTree}
     {expr : RangeEnabledExpr} (scope : SelectedExprInput fuel eof trees) :

@@ -1,0 +1,246 @@
+{
+  "compressedSha256": "f65f8ee8ad4ed896f6e696f148ecfb74cf440a87bc3ac31bcc2e1beeda2b9b13",
+  "plainSha256": "7a4ebdda660a0a7c9fff8ba179ef88cabae27821948687f1cb3cb68be8458394",
+  "bodies": [
+    {
+      "wire": {
+        "start": 576,
+        "length": 240,
+        "wires": [
+          {
+            "offset": 0,
+            "length": 27
+          },
+          {
+            "offset": 32,
+            "length": 149
+          },
+          {
+            "offset": 184,
+            "length": 49
+          }
+        ]
+      },
+      "logical": {
+        "start": 560,
+        "length": 2096,
+        "wires": [
+          {
+            "offset": 0,
+            "length": 4
+          },
+          {
+            "offset": 8,
+            "length": 132
+          },
+          {
+            "offset": 144,
+            "length": 1952
+          }
+        ]
+      }
+    },
+    {
+      "wire": {
+        "start": 1000,
+        "length": 96,
+        "wires": [
+          {
+            "offset": 0,
+            "length": 34
+          },
+          {
+            "offset": 40,
+            "length": 51
+          }
+        ]
+      },
+      "logical": {
+        "start": 2824,
+        "length": 528,
+        "wires": [
+          {
+            "offset": 0,
+            "length": 16
+          },
+          {
+            "offset": 16,
+            "length": 512
+          }
+        ]
+      }
+    },
+    {
+      "wire": {
+        "start": 1416,
+        "length": 608,
+        "wires": [
+          {
+            "offset": 0,
+            "length": 33
+          },
+          {
+            "offset": 40,
+            "length": 307
+          },
+          {
+            "offset": 352,
+            "length": 88
+          },
+          {
+            "offset": 440,
+            "length": 33
+          },
+          {
+            "offset": 480,
+            "length": 37
+          },
+          {
+            "offset": 520,
+            "length": 0
+          },
+          {
+            "offset": 520,
+            "length": 38
+          },
+          {
+            "offset": 560,
+            "length": 0
+          },
+          {
+            "offset": 560,
+            "length": 41
+          }
+        ]
+      },
+      "logical": {
+        "start": 3656,
+        "length": 11688,
+        "wires": [
+          {
+            "offset": 0,
+            "length": 16
+          },
+          {
+            "offset": 16,
+            "length": 516
+          },
+          {
+            "offset": 536,
+            "length": 10240
+          },
+          {
+            "offset": 10776,
+            "length": 16
+          },
+          {
+            "offset": 10792,
+            "length": 128
+          },
+          {
+            "offset": 10920,
+            "length": 0
+          },
+          {
+            "offset": 10920,
+            "length": 512
+          },
+          {
+            "offset": 11432,
+            "length": 0
+          },
+          {
+            "offset": 11432,
+            "length": 256
+          }
+        ]
+      }
+    },
+    {
+      "wire": {
+        "start": 2328,
+        "length": 312,
+        "wires": [
+          {
+            "offset": 0,
+            "length": 0
+          },
+          {
+            "offset": 0,
+            "length": 307
+          },
+          {
+            "offset": 312,
+            "length": 0
+          },
+          {
+            "offset": 312,
+            "length": 0
+          },
+          {
+            "offset": 312,
+            "length": 0
+          },
+          {
+            "offset": 312,
+            "length": 0
+          },
+          {
+            "offset": 312,
+            "length": 0
+          },
+          {
+            "offset": 312,
+            "length": 0
+          },
+          {
+            "offset": 312,
+            "length": 0
+          }
+        ]
+      },
+      "logical": {
+        "start": 15640,
+        "length": 520,
+        "wires": [
+          {
+            "offset": 0,
+            "length": 0
+          },
+          {
+            "offset": 0,
+            "length": 516
+          },
+          {
+            "offset": 520,
+            "length": 0
+          },
+          {
+            "offset": 520,
+            "length": 0
+          },
+          {
+            "offset": 520,
+            "length": 0
+          },
+          {
+            "offset": 520,
+            "length": 0
+          },
+          {
+            "offset": 520,
+            "length": 0
+          },
+          {
+            "offset": 520,
+            "length": 0
+          },
+          {
+            "offset": 520,
+            "length": 0
+          }
+        ]
+      }
+    }
+  ]
+}

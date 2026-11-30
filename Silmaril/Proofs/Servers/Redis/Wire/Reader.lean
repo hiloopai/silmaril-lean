@@ -176,41 +176,41 @@ private theorem inline_nonempty {wire : Bytes} {argv : List Bytes}
   obtain ⟨line, _, _, rfl⟩ := h
   simp
 
-private theorem multibulk_head {wire : Bytes} {argv : List Bytes}
-    (h : Resp.Frame wire argv) : wire.head? = some 0x2a := by
+private theorem multibulk_head {maxBulkLen : Nat} {wire : Bytes} {argv : List Bytes}
+    (h : Resp.FrameAt maxBulkLen wire argv) : wire.head? = some 0x2a := by
   obtain ⟨line, body, _, _, rfl⟩ := h
   rfl
 
-theorem readFrame_iff (bytes : Bytes) (argv : List Bytes) (rest : Bytes) :
-    Wire.readFrame bytes = .ok (argv, rest) ↔
-      ∃ wire, Wire.Frame wire argv ∧ bytes = wire ++ rest := by
-  unfold Wire.readFrame
+theorem readFrameAt_iff (maxBulkLen : Nat) (bytes : Bytes) (argv : List Bytes) (rest : Bytes) :
+    Wire.readFrameAt maxBulkLen bytes = .ok (argv, rest) ↔
+      ∃ wire, Wire.FrameAt maxBulkLen wire argv ∧ bytes = wire ++ rest := by
+  unfold Wire.readFrameAt
   constructor
   · split
     · rename_i first
       intro read
-      obtain ⟨wire, frame, rfl⟩ := (Resp.readFrame_iff ..).mp read
-      exact ⟨wire, by simpa [Wire.Frame, multibulk_head frame] using frame, rfl⟩
+      obtain ⟨wire, frame, rfl⟩ := (Resp.readFrameAt_iff ..).mp read
+      exact ⟨wire, by simpa [Wire.FrameAt, multibulk_head frame] using frame, rfl⟩
     · rename_i first
       intro read
       obtain ⟨wire, frame, rfl⟩ := (Inline.readFrame_iff ..).mp read
       rw [head_append (inline_nonempty frame)] at first
-      exact ⟨wire, by simpa [Wire.Frame, first] using frame, rfl⟩
+      exact ⟨wire, by simpa [Wire.FrameAt, first] using frame, rfl⟩
   · rintro ⟨wire, frame, rfl⟩
-    unfold Wire.Frame at frame
+    unfold Wire.FrameAt at frame
     split at frame
     · rename_i first
       rw [head_append (by intro h; simp [h] at first) rest, ite_eq_left first]
-      exact (Resp.readFrame_iff ..).mpr ⟨wire, frame, rfl⟩
+      exact (Resp.readFrameAt_iff ..).mpr ⟨wire, frame, rfl⟩
     · rename_i first
       rw [head_append (inline_nonempty frame), ite_eq_right first]
       exact (Inline.readFrame_iff ..).mpr ⟨wire, frame, rfl⟩
 
 theorem readFrame_progress {bytes : Bytes} {argv : List Bytes} {rest : Bytes}
     (h : Wire.readFrame bytes = .ok (argv, rest)) : rest.length < bytes.length := by
-  obtain ⟨wire, frame, rfl⟩ := (readFrame_iff ..).mp h
+  obtain ⟨wire, frame, rfl⟩ := (readFrameAt_iff ..).mp h
   have nonempty : wire ≠ [] := by
-    unfold Wire.Frame at frame
+    unfold Wire.FrameAt at frame
     split at frame
     · rename_i head
       intro empty

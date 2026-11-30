@@ -138,6 +138,42 @@ theorem peer_grammar {m : Model} {f : Footprint} {t : Thread} {s : Source.Expr}
   | write _ _ script => exact ⟨rfl, ⟨trivial, trivial⟩, script_grammar script⟩
   | bind script => exact ⟨rfl, trivial, script_grammar script⟩
 
+theorem split_sites {fs : List Footprint} {j : Nat} {parent child : Footprint}
+    {admit : Sparse.Place → Prop}
+    (before : ∀ {k : Nat} {f : Footprint}, fs[k]? = some f → ∀ {p}, p ∈ f → admit p)
+    (split : Split fs j parent child) :
+    ∀ {k : Nat} {f : Footprint}, (splitFootprints fs j parent child)[k]? = some f → ∀ {p}, p ∈ f → admit p := by
+  intro k f found p member
+  obtain ⟨_, atOld, inside⟩ := split_origin split found member
+  exact before atOld inside
+
+theorem frames_append {m : Model} {fs : List Footprint} {t s : Pool} {j : Nat} {parent child : Footprint}
+    {pt ps : Thread} {ct cs : Source.Expr}
+    (before : Frames m.scalarRel fs t s) (split : Split fs j parent child)
+    (parentPair : PeerRelated m.scalarRel parent pt ps)
+    (childPair : PeerRelated m.scalarRel child (asThread ct) (asThread cs)) :
+    Frames m.scalarRel (splitFootprints fs j parent child)
+      (replaceAndAppend t (j + 1) pt t.state [ct])
+      (replaceAndAppend s (j + 1) ps s.state [cs]) := by
+  obtain ⟨_, _, _, _, _, permitT, permitS⟩ := before.atPeer split.original
+  refine ⟨?_, ?_, ?_⟩
+  · rw [append_length, before.targetLength, split_length]
+  · rw [append_length, before.sourceLength, split_length]
+  · intro k f atIndex
+    rcases split_index split atIndex with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨old, other, found⟩
+    · have bound := index_lt split.original
+      exact ⟨pt, ps, append_at_selected _ _ (by rw [before.targetLength]; omega),
+        append_at_selected _ _ (by rw [before.sourceLength]; omega), parentPair,
+        fun p mem => permitT p (List.mem_append_left _ mem),
+        fun p mem => permitS p (List.mem_append_left _ mem)⟩
+    · exact ⟨_, _, by rw [← before.targetLength]; exact append_at_child ..,
+        by rw [← before.sourceLength]; exact append_at_child .., childPair,
+        fun p mem => permitT p (List.mem_append_right _ mem),
+        fun p mem => permitS p (List.mem_append_right _ mem)⟩
+    · obtain ⟨a, b, atT, atS, pair, pT, pS⟩ := before.atPeer found
+      exact ⟨a, b, (append_at_other _ _ (by rw [before.targetLength]; omega) (by omega)).trans atT,
+        (append_at_other _ _ (by rw [before.sourceLength]; omega) (by omega)).trans atS, pair, pT, pS⟩
+
 theorem frame_append {m : Model} {fs : List Footprint} {t s : Pool} {j : Nat} {parent child : Footprint}
     {pt ps : Thread} {ct cs : Source.Expr}
     (related : Aliases.Related m fs t s) (split : Split fs j parent child)
@@ -147,27 +183,9 @@ theorem frame_append {m : Model} {fs : List Footprint} {t s : Pool} {j : Nat} {p
       (replaceAndAppend t (j + 1) pt t.state [ct])
       (replaceAndAppend s (j + 1) ps s.state [cs]) := by
   obtain ⟨mt, ms, mainT, mainS, before, main⟩ := related
-  obtain ⟨_, _, _, _, _, permitT, permitS⟩ := before.atPeer split.original
   let t' := replaceAndAppend t (j + 1) pt t.state [ct]
   let s' := replaceAndAppend s (j + 1) ps s.state [cs]
-  have framed : Frames m.scalarRel (splitFootprints fs j parent child) t' s' := by
-    refine ⟨?_, ?_, ?_⟩
-    · rw [append_length, before.targetLength, split_length]
-    · rw [append_length, before.sourceLength, split_length]
-    · intro k f atIndex
-      rcases split_index split atIndex with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨old, other, found⟩
-      · have bound := index_lt split.original
-        exact ⟨pt, ps, append_at_selected _ _ (by rw [before.targetLength]; omega),
-          append_at_selected _ _ (by rw [before.sourceLength]; omega), parentPair,
-          fun p mem => permitT p (List.mem_append_left _ mem),
-          fun p mem => permitS p (List.mem_append_left _ mem)⟩
-      · exact ⟨_, _, by rw [← before.targetLength]; exact append_at_child ..,
-          by rw [← before.sourceLength]; exact append_at_child .., childPair,
-          fun p mem => permitT p (List.mem_append_right _ mem),
-          fun p mem => permitS p (List.mem_append_right _ mem)⟩
-      · obtain ⟨a, b, atT, atS, pair, pT, pS⟩ := before.atPeer found
-        exact ⟨a, b, (append_at_other _ _ (by rw [before.targetLength]; omega) (by omega)).trans atT,
-          (append_at_other _ _ (by rw [before.sourceLength]; omega) (by omega)).trans atS, pair, pT, pS⟩
+  have framed := frames_append before split parentPair childPair
   have keepT : t'.threads[0]? = t.threads[0]? :=
     append_at_other _ _ (index_lt mainT) (Nat.zero_ne_add_one j)
   have keepS : s'.threads[0]? = s.threads[0]? :=

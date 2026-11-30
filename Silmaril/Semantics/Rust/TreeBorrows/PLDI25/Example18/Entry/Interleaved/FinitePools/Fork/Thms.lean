@@ -35,6 +35,25 @@ theorem split_policy {m : Model} {fs : List Footprint} {j : Nat} {parent child :
     Policy m (splitFootprints fs j parent child) :=
   Proofs.Semantics.Rust.TreeBorrows.PLDI25.Example18.Entry.Interleaved.FinitePools.Fork.split_policy policy split
 
+/-- The split inherits every per-place restriction from its unsplit footprint. -/
+theorem split_sites {fs : List Footprint} {j : Nat} {parent child : Footprint}
+    {admit : Sparse.Place → Prop}
+    (before : ∀ {k : Nat} {f : Footprint}, fs[k]? = some f → ∀ {p}, p ∈ f → admit p)
+    (split : Split fs j parent child) :
+    ∀ {k : Nat} {f : Footprint}, (splitFootprints fs j parent child)[k]? = some f → ∀ {p}, p ∈ f → admit p :=
+  Silmaril.Proofs.Semantics.Rust.TreeBorrows.PLDI25.Example18.Entry.Interleaved.FinitePools.Fork.split_sites before split
+
+/-- Append the certified peer pair while preserving the other peer frames. -/
+theorem frames_append {m : Model} {fs : List Footprint} {t s : Pool} {j : Nat} {parent child : Footprint}
+    {pt ps : Thread} {ct cs : Source.Expr}
+    (before : Frames m.scalarRel fs t s) (split : Split fs j parent child)
+    (parentPair : PeerRelated m.scalarRel parent pt ps)
+    (childPair : PeerRelated m.scalarRel child (asThread ct) (asThread cs)) :
+    Frames m.scalarRel (splitFootprints fs j parent child)
+      (replaceAndAppend t (j + 1) pt t.state [ct])
+      (replaceAndAppend s (j + 1) ps s.state [cs]) :=
+  Silmaril.Proofs.Semantics.Rust.TreeBorrows.PLDI25.Example18.Entry.Interleaved.FinitePools.Fork.frames_append before split parentPair childPair
+
 /-- The projected append takes its two write permits from the selected
 union footprint and retains the aliased caller at its current phase. -/
 theorem frame_append {m : Model} {fs : List Footprint} {t s : Pool} {j : Nat} {parent child : Footprint}

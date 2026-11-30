@@ -68,8 +68,8 @@ public inductive ForeignParamPatternPrefix (shared : ForeignMemberGrammar) (eofB
       (identifier : shared.ident eofByte (.leaf span (.word spelling) :: trees) name rest) :
       ForeignParamPatternPrefix shared eofByte (.leaf span (.word spelling) :: trees) (.named name) rest
 
-/-- A parameter prefix consumes its pattern, single colon and type. The
-surrounding list supplies any following comma. -/
+/-- The undecorated parameter core consumes its pattern, single colon and type.
+The surrounding list supplies outer attributes and any following comma. -/
 public inductive ForeignParamPrefix (shared : ForeignMemberGrammar) (eofByte : Nat) :
     List TokenTree → ForeignParam → List TokenTree → Prop where
   | param {trees typeInput rest : List TokenTree} {pattern : ForeignParamPattern}
@@ -80,7 +80,7 @@ public inductive ForeignParamPrefix (shared : ForeignMemberGrammar) (eofByte : N
         SimplePathSeparator (.leaf colon (.punct ':' spacing) :: typeInput) span suffix)
       (type : shared.ty eofByte typeInput ty rest) :
       ForeignParamPrefix shared eofByte trees
-        ⟨⟨pattern.span.startByte, ty.span.endByte⟩, pattern, colon, ty, none⟩ rest
+        ⟨⟨pattern.span.startByte, ty.span.endByte⟩, pattern, colon, ty, none, []⟩ rest
 
 /-- Track distinct identifier texts throughout a signature. An underscore
 does not introduce a name and can be repeated. -/
@@ -95,14 +95,14 @@ public inductive ForeignVariadicDots : List TokenTree → ForeignVariadic → Pr
   | marker {first second third : Span} {thirdSpacing : Spacing} :
       ForeignVariadicDots
         [.leaf first (.punct '.' .joint), .leaf second (.punct '.' .joint),
-          .leaf third (.punct '.' thirdSpacing)] ⟨first, second, third, none, none⟩
+          .leaf third (.punct '.' thirdSpacing)] ⟨first, second, third, none, none, []⟩
   | trailingComma {first second third comma : Span} {thirdSpacing commaSpacing : Spacing} :
       ForeignVariadicDots
         [.leaf first (.punct '.' .joint), .leaf second (.punct '.' .joint),
           .leaf third (.punct '.' thirdSpacing), .leaf comma (.punct ',' commaSpacing)]
-        ⟨first, second, third, some comma, none⟩
+        ⟨first, second, third, some comma, none, []⟩
 
-/-- The whole variadic suffix of a parameter group. A binder is a single
+/-- The variadic suffix after any outer attributes. A binder is a single
 identifier or wildcard token followed by its colon. -/
 public inductive ForeignVariadicSuffix (shared : ForeignMemberGrammar) (eofByte : Nat) :
     List TokenTree → ForeignVariadic → Prop where
@@ -116,32 +116,39 @@ public inductive ForeignVariadicSuffix (shared : ForeignMemberGrammar) (eofByte 
       ForeignVariadicSuffix shared eofByte (first :: .leaf colon (.punct ':' spacing) :: trees)
         {marker with binder := some ⟨pattern, colon⟩}
 
-/-- Consume all parameter-group children in order, including each written
-comma. A terminal variadic suffix appears first or after a fixed parameter's
-comma. A comma followed by the empty rule is nonvariadic. -/
+/-- Consume all parameter-group children in order. Each nonempty slot takes
+its outer attribute prefix before the fixed parameter or terminal marker.
+The caller supplies the closing parenthesis's start as EOF. A comma followed
+by the empty rule is nonvariadic. -/
 public inductive ForeignParams (shared : ForeignMemberGrammar) (eofByte : Nat) :
     Nat → List String → List TokenTree → List ForeignParam → Option ForeignVariadic → Prop where
   | nil {budget : Nat} {seen : List String} : ForeignParams shared eofByte budget seen [] [] none
-  | last {budget : Nat} {seen next : List String} {first : TokenTree} {trees : List TokenTree}
-      {param : ForeignParam}
-      (noMarker : ∀ marker, ¬ ForeignVariadicSuffix shared eofByte (first :: trees) marker)
-      (head : ForeignParamPrefix shared eofByte (first :: trees) param [])
+  | last {budget : Nat} {seen next : List String} {first : TokenTree} {trees input : List TokenTree}
+      {attrs : List Attribute} {param : ForeignParam}
+      (decoration : shared.outerAttrs eofByte (first :: trees) attrs input)
+      (noMarker : ∀ marker, ¬ ForeignVariadicSuffix shared eofByte input marker)
+      (head : ForeignParamPrefix shared eofByte input param [])
       (fresh : ForeignParamNames seen param.pattern next) :
-      ForeignParams shared eofByte (budget + 1) seen (first :: trees) [param] none
+      ForeignParams shared eofByte (budget + 1) seen (first :: trees)
+        [{param with outerAttrs := attrs}] none
   | comma {budget : Nat} {seen next : List String} {first : TokenTree}
-      {trees rest : List TokenTree} {param : ForeignParam} {params : List ForeignParam}
+      {trees input rest : List TokenTree} {attrs : List Attribute}
+      {param : ForeignParam} {params : List ForeignParam}
       {commaSpan : Span} {spacing : Spacing} {variadic : Option ForeignVariadic}
-      (noMarker : ∀ marker, ¬ ForeignVariadicSuffix shared eofByte (first :: trees) marker)
-      (head : ForeignParamPrefix shared eofByte (first :: trees) param
+      (decoration : shared.outerAttrs eofByte (first :: trees) attrs input)
+      (noMarker : ∀ marker, ¬ ForeignVariadicSuffix shared eofByte input marker)
+      (head : ForeignParamPrefix shared eofByte input param
         (.leaf commaSpan (.punct ',' spacing) :: rest))
       (fresh : ForeignParamNames seen param.pattern next)
       (tail : ForeignParams shared eofByte budget next rest params variadic) :
       ForeignParams shared eofByte (budget + 1) seen (first :: trees)
-        ({param with commaSpan := some commaSpan} :: params) variadic
+        ({param with outerAttrs := attrs, commaSpan := some commaSpan} :: params) variadic
   | variadic {budget : Nat} {seen : List String} {first : TokenTree}
-      {trees : List TokenTree} {marker : ForeignVariadic}
-      (suffix : ForeignVariadicSuffix shared eofByte (first :: trees) marker) :
-      ForeignParams shared eofByte (budget + 1) seen (first :: trees) [] (some marker)
+      {trees input : List TokenTree} {attrs : List Attribute} {marker : ForeignVariadic}
+      (decoration : shared.outerAttrs eofByte (first :: trees) attrs input)
+      (suffix : ForeignVariadicSuffix shared eofByte input marker) :
+      ForeignParams shared eofByte (budget + 1) seen (first :: trees)
+        [] (some {marker with outerAttrs := attrs})
 
 /-- Optional return type, with the full span of a joint arrow. A leading
 hyphen commits to a written return type. -/

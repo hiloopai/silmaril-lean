@@ -6,9 +6,10 @@ public section
 
 namespace Silmaril.Proofs.Semantics.Rust.RustBelt.CPS.Typing.OwnedDerivation
 
+open Silmaril.Semantics.Rust.RustBelt.CPS.Typing
 open Silmaril.Semantics.Rust.RustBelt.CPS.Typing.OwnedDerivation
 
-theorem move_sum_derived : Body "return" ["return"] [] moveSumBody := by
+theorem move_sum_derived {L : LocalCtx} : Body "return" L ["return"] [] moveSumBody := by
   let inner := Layout.sum [.unit]
   let outer := Layout.sum [inner, .unit]
   unfold moveSumBody

@@ -54,16 +54,17 @@ documentation, image and module identities are in [reference.json](reference.jso
 - The experimental typed choice-trace VM replays completed HGETALL and counted SPOP calls
   with explicit reply-order and sampling witnesses. [Profile](experimental/typed-choice-trace.md) ·
   [Evidence shard](experimental/typed-choice-trace.toml)
-- **[Post-#6503 / #6527 / #6541 coverage reconciliation](reconciliation.md)** reconciles
-  this pinned `8.12.0` baseline against `main` (`618a17eccf`; last Redis merge
-  `#6541` at `64a869059d`), separating formal models, argv grammars, wire
+- **[Post-#6564 / #6579 coverage reconciliation](reconciliation.md)** reconciles
+  this pinned `8.12.0` baseline against `main` (`20a301221b`; last Redis merge
+  `#6579` at `1bae0f41ae`), separating formal models, argv grammars, wire
   drivers, typed histories/EXEC (including A1 `#6305` and cumulative A2 Phases
-  1–9: `#6349` foundation, `#6379` keyspace, `#6404` dense bitmaps, `#6439`
+  1–11: `#6349` foundation, `#6379` keyspace, `#6404` dense bitmaps, `#6439`
   dense `BITPOS`/`BITOP`, `#6459` score-free sorted sets, `#6480` bounded
   explicit-ID streams, `#6503` sparse arrays + `ResponseAdapter`, `#6527`
-  remaining typed hash routes, and `#6541` adapter-backed packed bitfields vs.
+  remaining typed hash routes, `#6541` adapter-backed packed bitfields, `#6564`
+  bounded `PFADD`, and `#6579` bounded `LCS` across all 14 sequential shards vs.
   earlier profiles), runnable VMs, empirical probes, upstream refinement, and
-  grouped residual gaps.
+  the staged `ZADD`/`ZCOUNT`/`ZMSCORE`/`ZSCORE` wire admission plan.
 - [Experimental architecture, composition, and coverage guide](experimental/architecture-and-coverage.md)
   traces binary framing through typed handlers to client histories and compares
   consistency and composition boundaries (historical snapshot at `a5d72da9e`;
@@ -84,8 +85,9 @@ documentation, image and module identities are in [reference.json](reference.jso
   [bounded stream wire replay](experimental/wire-streams.md),
   [sparse-array wire replay](experimental/wire-arrays.md),
   [cumulative hash wire replay](experimental/wire-hashes.md),
-  [packed-bitfield wire replay](experimental/wire-packed-bitfields.md), and
-  [bounded PFADD wire replay](experimental/wire-hyperloglog.md).
+  [packed-bitfield wire replay](experimental/wire-packed-bitfields.md),
+  [bounded PFADD wire replay](experimental/wire-hyperloglog.md), and
+  [bounded LCS wire replay](experimental/wire-lcs.md).
 - Sequential `Data.Store` binding shards (14 reconciled by
   [reconcile_sequential.py](experimental/reconcile_sequential.py)):
   [foundation](data-bindings.toml), [strings](data-bindings-strings.toml),

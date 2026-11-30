@@ -35,6 +35,11 @@ theorem bindBranch {Γ : VCtx τ} {L : LCtx τ} {i : Nat} {a : Tm Φ} {A : τ}
     Eqv Γ (.br i a) (.let₁ a (.br i (.var 0))) L :=
   Proofs.SSA.Isotope.LambdaSSA.Rewrite.Paper.WithBoundEntryEta.bindBranch hi ha
 
+/-- Bind all branch arguments in an exactly typed region, including in nested CFGs. -/
+theorem bindBranchArguments_eqv {Γ : VCtx τ} {L : LCtx τ} {r : Region Φ}
+    (hr : HasType Γ r L) : Eqv Γ r r.bindBranchArguments L :=
+  Proofs.SSA.Isotope.LambdaSSA.Rewrite.Paper.WithBoundEntryEta.bindBranchArguments_eqv hr
+
 /-- Applying once-bound η in both directions moves an exact entry let
 outside the CFG and weakens the table across its binder. -/
 theorem entryLet {n : Nat} {Γ : VCtx τ} {L : LCtx τ} {S : τ} {a : Tm Φ} {d : Region Φ}

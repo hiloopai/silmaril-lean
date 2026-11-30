@@ -17,56 +17,56 @@ open Data.AdmissibleHistory (Completed Outcome)
 open Data.TypedExec (Action ActionReply)
 
 variable {Req Err : Type} {decodeArgv : List Bytes → Except Err Req}
-  {parses : List Bytes → Req → Prop} {frames : Nat → Bytes → List Slot → History Req → Prop}
+  {maxBulkLen : Nat} {parses : List Bytes → Req → Prop} {frames : Nat → Bytes → List Slot → History Req → Prop}
 
-theorem control_read_iff (control : Control) (bytes rest : Bytes) :
-    control.read bytes = some rest ↔ control.Prefix bytes rest := by
+theorem control_readAt_iff {maxBulkLen : Nat} (control : Control) (bytes rest : Bytes) :
+    control.readAt maxBulkLen bytes = some rest ↔ control.PrefixAt maxBulkLen bytes rest := by
   constructor
   · intro h
-    cases framed : Wire.readFrame bytes with
-    | error reason => simp [Control.read, framed] at h
+    cases framed : Wire.readFrameAt maxBulkLen bytes with
+    | error reason => simp [Control.readAt, framed] at h
     | ok result =>
       obtain ⟨argv, tail⟩ := result
       rcases argv with _ | ⟨word, _ | ⟨arg, args⟩⟩
-      · simp [Control.read, framed] at h
+      · simp [Control.readAt, framed] at h
       · by_cases token : foldName word = control.token
-        · have same : tail = rest := by simpa [Control.read, framed, token] using h
+        · have same : tail = rest := by simpa [Control.readAt, framed, token] using h
           subst tail
-          obtain ⟨wire, frame, joined⟩ := (Wire.readFrame_iff ..).mp framed
+          obtain ⟨wire, frame, joined⟩ := (Wire.readFrameAt_iff ..).mp framed
           exact ⟨wire, word, frame, token, joined⟩
-        · simp [Control.read, framed, token] at h
-      · simp [Control.read, framed] at h
+        · simp [Control.readAt, framed, token] at h
+      · simp [Control.readAt, framed] at h
   · rintro ⟨wire, word, frame, token, joined⟩
-    have framed := (Wire.readFrame_iff bytes [word] rest).mpr ⟨wire, frame, joined⟩
-    simp [Control.read, framed, token]
+    have framed := (Wire.readFrameAt_iff maxBulkLen bytes [word] rest).mpr ⟨wire, frame, joined⟩
+    simp [Control.readAt, framed, token]
 
-private theorem decodePrefixWith_parse_iff
+private theorem decodePrefixWithAt_parse_iff
     (agrees : ∀ argv request, decodeArgv argv = .ok request ↔ parses argv request)
     (client : Nat) (bytes : Bytes) (slots : List Slot)
     (calls : History Req) (rest : Bytes) :
-    decodePrefixWith decodeArgv client bytes slots = some (calls, rest) ↔
-      CommandPrefixWith (WireHistory.DecodesWith parses) client bytes slots calls rest := by
+    decodePrefixWithAt maxBulkLen decodeArgv client bytes slots = some (calls, rest) ↔
+      CommandPrefixWith (WireHistory.DecodesWithAt maxBulkLen parses) client bytes slots calls rest := by
   constructor
   · induction slots generalizing bytes calls rest with
     | nil =>
       rintro ⟨rfl⟩
       exact ⟨[], .nil, rfl⟩
     | cons slot slots ih =>
-      unfold decodePrefixWith
-      cases framing : Wire.readFrame bytes with
+      unfold decodePrefixWithAt
+      cases framing : Wire.readFrameAt maxBulkLen bytes with
       | error reason => simp
       | ok result =>
         obtain ⟨argv, tail⟩ := result
         cases parsed : decodeArgv argv with
         | error reason => simp [parsed, Except.toOption]
         | ok request =>
-          cases prefixResult : decodePrefixWith decodeArgv client tail slots with
+          cases prefixResult : decodePrefixWithAt maxBulkLen decodeArgv client tail slots with
           | none => simp [parsed, Except.toOption, prefixResult, bind, Option.bind]
           | some result =>
             obtain ⟨decoded, suffix⟩ := result
             simp only [parsed, Except.toOption, prefixResult, bind, Option.bind, pure]
             rintro ⟨rfl⟩
-            obtain ⟨wire, frame, rfl⟩ := (Wire.readFrame_iff ..).mp framing
+            obtain ⟨wire, frame, rfl⟩ := (Wire.readFrameAt_iff ..).mp framing
             obtain ⟨frames, decodes, rfl⟩ := ih _ _ _ prefixResult
             exact ⟨wire ++ frames, .cons frame ((agrees ..).mp parsed) decodes,
               (List.append_assoc ..).symm⟩
@@ -74,35 +74,35 @@ private theorem decodePrefixWith_parse_iff
     induction h with
     | nil => rfl
     | @cons wire argv request frames slot slots calls frame parsed _ ih =>
-      have framed := (Wire.readFrame_iff (wire ++ (frames ++ rest)) argv (frames ++ rest)).mpr
+      have framed := (Wire.readFrameAt_iff maxBulkLen (wire ++ (frames ++ rest)) argv (frames ++ rest)).mpr
         ⟨wire, frame, rfl⟩
-      simp [List.append_assoc, decodePrefixWith, framed,
+      simp [List.append_assoc, decodePrefixWithAt, framed,
         (agrees ..).mpr parsed, ih, invoke, Except.toOption, bind, Option.bind, pure]
 
-theorem decodePrefixWith_iff
+theorem decodePrefixWithAt_iff
     (exactLog : ∀ client bytes slots calls,
-      WireHistory.decodeLogWith decodeArgv client bytes slots = some calls ↔
+      WireHistory.decodeLogWithAt maxBulkLen decodeArgv client bytes slots = some calls ↔
         frames client bytes slots calls)
     (client : Nat) (bytes : Bytes) (slots : List Slot) (calls : History Req) (rest : Bytes) :
-    decodePrefixWith decodeArgv client bytes slots = some (calls, rest) ↔
+    decodePrefixWithAt maxBulkLen decodeArgv client bytes slots = some (calls, rest) ↔
       CommandPrefixWith frames client bytes slots calls rest := by
   have agrees (argv : List Bytes) (request : Req) :
       decodeArgv argv = .ok request ↔ decodeArgv argv = .ok request := Iff.rfl
-  rw [decodePrefixWith_parse_iff agrees]
-  simp only [CommandPrefixWith, ← WireHistory.decodeLogWith_iff agrees, exactLog]
+  rw [decodePrefixWithAt_parse_iff agrees]
+  simp only [CommandPrefixWith, ← WireHistory.decodeLogWithAt_iff agrees, exactLog]
 
-theorem decodeClientWith_iff
+theorem decodeClientWithAt_iff
     (exactLog : ∀ client bytes slots calls,
-      WireHistory.decodeLogWith decodeArgv client bytes slots = some calls ↔
+      WireHistory.decodeLogWithAt maxBulkLen decodeArgv client bytes slots = some calls ↔
         frames client bytes slots calls)
     (log : ClientLog) (decoded : Decoded Req) :
-    decodeClientWith decodeArgv log = some decoded ↔
-      DecodesWith frames log.client log.bytes log.layout decoded := by
+    decodeClientWithAt maxBulkLen decodeArgv log = some decoded ↔
+      DecodesWithAt maxBulkLen frames log.client log.bytes log.layout decoded := by
   obtain ⟨client, bytes, layout⟩ := log
   cases layout with
   | commands slots =>
-    change (WireHistory.decodeLogWith decodeArgv client bytes slots).bind (fun calls => some ⟨calls, none, []⟩)
-      = some decoded ↔ DecodesWith frames client bytes (.commands slots) decoded
+    change (WireHistory.decodeLogWithAt maxBulkLen decodeArgv client bytes slots).bind (fun calls => some ⟨calls, none, []⟩)
+      = some decoded ↔ DecodesWithAt maxBulkLen frames client bytes (.commands slots) decoded
     simp only [Option.bind_eq_some_iff, Option.some.injEq, exactLog]
     constructor
     · rintro ⟨calls, framed, rfl⟩
@@ -112,22 +112,22 @@ theorem decodeClientWith_iff
       | commands framed => exact ⟨_, framed, rfl⟩
   | transaction before multi queued exec after =>
     constructor
-    · simp only [decodeClientWith, bind, Option.bind_eq_some_iff, pure, Option.some.injEq]
+    · simp only [decodeClientWithAt, bind, Option.bind_eq_some_iff, pure, Option.some.injEq]
       rintro ⟨⟨front, atMulti⟩, hFront, atQueue, hMulti,
         ⟨fifo, atExec⟩, hFifo, atAfter, hExec, back, hBack, rfl⟩
-      exact .transaction ((decodePrefixWith_iff exactLog ..).mp hFront) ((control_read_iff ..).mp hMulti)
-        ((decodePrefixWith_iff exactLog ..).mp hFifo) ((control_read_iff ..).mp hExec)
+      exact .transaction ((decodePrefixWithAt_iff exactLog ..).mp hFront) ((control_readAt_iff ..).mp hMulti)
+        ((decodePrefixWithAt_iff exactLog ..).mp hFifo) ((control_readAt_iff ..).mp hExec)
         ((exactLog ..).mp hBack)
     · intro h
       cases h with
       | transaction front multi fifo exec back =>
-        simp [decodeClientWith, (decodePrefixWith_iff exactLog ..).mpr front, (control_read_iff ..).mpr multi,
-          (decodePrefixWith_iff exactLog ..).mpr fifo, (control_read_iff ..).mpr exec,
+        simp [decodeClientWithAt, (decodePrefixWithAt_iff exactLog ..).mpr front, (control_readAt_iff ..).mpr multi,
+          (decodePrefixWithAt_iff exactLog ..).mpr fifo, (control_readAt_iff ..).mpr exec,
           (exactLog ..).mpr back, bind, Option.bind, pure]
 
-theorem prefix_slotsWith
+theorem prefix_slotsWithAt
     (exactLog : ∀ client bytes slots calls,
-      WireHistory.decodeLogWith decodeArgv client bytes slots = some calls ↔
+      WireHistory.decodeLogWithAt maxBulkLen decodeArgv client bytes slots = some calls ↔
         frames client bytes slots calls)
     {client : Nat} {bytes rest : Bytes} {slots : List Slot} {calls : History Req}
     (h : CommandPrefixWith frames client bytes slots calls rest) :
@@ -136,19 +136,19 @@ theorem prefix_slotsWith
   have decoded := (exactLog ..).mpr framed
   have agrees (argv : List Bytes) (request : Req) :
       decodeArgv argv = .ok request ↔ decodeArgv argv = .ok request := Iff.rfl
-  have source := (WireHistory.decodeLogWith_iff agrees client wire slots calls).mp decoded
+  have source := (WireHistory.decodeLogWithAt_iff agrees client wire slots calls).mp decoded
   clear framed decoded
   induction source with
   | nil => rfl
   | cons _ _ _ ih => simp [ih]
 
-private theorem decodeCallsWith_iff
+private theorem decodeCallsWithAt_iff
     (exactLog : ∀ client bytes slots calls,
-      WireHistory.decodeLogWith decodeArgv client bytes slots = some calls ↔
+      WireHistory.decodeLogWithAt maxBulkLen decodeArgv client bytes slots = some calls ↔
         frames client bytes slots calls) (clients : List ClientLog) (calls : List (History (Action Req))) :
-    clients.mapM (fun log => (decodeClientWith decodeArgv log).map (Decoded.calls log.client)) = some calls ↔
+    clients.mapM (fun log => (decodeClientWithAt maxBulkLen decodeArgv log).map (Decoded.calls log.client)) = some calls ↔
       List.Forall₂ (fun log actions => ∃ decoded,
-        DecodesWith frames log.client log.bytes log.layout decoded ∧ actions = decoded.calls log.client)
+        DecodesWithAt maxBulkLen frames log.client log.bytes log.layout decoded ∧ actions = decoded.calls log.client)
         clients calls := by
   induction clients generalizing calls with
   | nil =>
@@ -162,43 +162,43 @@ private theorem decodeCallsWith_iff
       cases h
     | cons head tail =>
       simp only [List.mapM_cons, bind, Option.bind_eq_some_iff, Option.map_eq_some_iff,
-        pure, Option.some.injEq, List.cons.injEq, decodeClientWith_iff exactLog, ih, List.forall₂_cons]
+        pure, Option.some.injEq, List.cons.injEq, decodeClientWithAt_iff exactLog, ih, List.forall₂_cons]
       constructor
       · rintro ⟨_, ⟨decoded, framed, rfl⟩, _, rest, rfl, rfl⟩
         exact ⟨⟨decoded, framed, rfl⟩, rest⟩
       · rintro ⟨⟨decoded, framed, rfl⟩, rest⟩
         exact ⟨_, ⟨decoded, framed, rfl⟩, _, rest, rfl, rfl⟩
 
-theorem completeWith_iff {HandlerError : Type}
+theorem completeWithAt_iff {HandlerError : Type}
     (exactLog : ∀ client bytes slots calls,
-      WireHistory.decodeLogWith decodeArgv client bytes slots = some calls ↔
+      WireHistory.decodeLogWithAt maxBulkLen decodeArgv client bytes slots = some calls ↔
         frames client bytes slots calls)
     (clients : List ClientLog) (reply : Nat → FrameReply HandlerError)
     (history : Completed (Action Req) (ActionReply (Except HandlerError Data.Reply))) :
-    completeWith decodeArgv clients reply = some history ↔
+    completeWithAt maxBulkLen decodeArgv clients reply = some history ↔
       Clean clients reply ∧ ∃ calls,
         List.Forall₂ (fun log actions => ∃ decoded,
-          DecodesWith frames log.client log.bytes log.layout decoded ∧ actions = decoded.calls log.client)
+          DecodesWithAt maxBulkLen frames log.client log.bytes log.layout decoded ∧ actions = decoded.calls log.client)
           clients calls ∧ history = ⟨calls.flatten, FrameReply.actionReply ∘ reply⟩ := by
   by_cases clean : Clean clients reply
-  · simp only [completeWith, clean, ite_true, bind, Option.bind_eq_some_iff, pure,
-      Option.some.injEq, decodeCallsWith_iff exactLog, true_and]
+  · simp only [completeWithAt, clean, ite_true, bind, Option.bind_eq_some_iff, pure,
+      Option.some.injEq, decodeCallsWithAt_iff exactLog, true_and]
     exact exists_congr fun _ => and_congr_right fun _ => eq_comm
-  · simp [completeWith, clean]
+  · simp [completeWithAt, clean]
 
 theorem observedAtomic_eq (limits : Limits) : observedAtomic limits = Data.TypedExec.atomic limits := by
   simp [observedAtomic, Data.TypedExec.atomic, WireHistory.observedStep_eq]
 
-theorem wireOutcomesWith_iff {HandlerError : Type}
+theorem wireOutcomesWithAt_iff {HandlerError : Type}
     (step typed : State.Atomic Data.Store Req (Except HandlerError Data.Reply)) (agrees : step = typed)
     (initial : Data.Store) (clients : List ClientLog) (reply : Nat → FrameReply HandlerError)
     (outcome : Outcome (Action Req) (ActionReply (Except HandlerError Data.Reply)))
     {history : Completed (Action Req) (ActionReply (Except HandlerError Data.Reply))}
-    (clean : completeWith decodeArgv clients reply = some history) :
-    (∃ choices, wireReplayWith decodeArgv step initial clients reply choices outcome) ↔
+    (clean : completeWithAt maxBulkLen decodeArgv clients reply = some history) :
+    (∃ choices, wireReplayWithAt maxBulkLen decodeArgv step initial clients reply choices outcome) ↔
       Data.AdmissibleHistory.admissible (Data.TypedExec.atomicWith typed) initial history outcome := by
   obtain ⟨log, final⟩ := outcome
-  simpa [wireReplayWith, clean, agrees] using
+  simpa [wireReplayWithAt, clean, agrees] using
     show (∃ choices, Data.AdmissibleHistory.replay (Data.TypedExec.atomicWith typed)
         initial (history, choices) (log, final)) ↔
         Data.AdmissibleHistory.admissible (Data.TypedExec.atomicWith typed)
@@ -215,9 +215,9 @@ theorem occurrences_exact {Req Resp : Type} (batch : Batch Req) (replies : List 
     simp [Data.TypedExec.batchLog, ← lengths, Batch.fifo]
   exact ⟨List.map_fst_zip same.le, List.map_snd_zip same.ge⟩
 
-theorem replay_execWith {HandlerError : Type}
+theorem replay_execWithAt {HandlerError : Type}
     (exactLog : ∀ client bytes slots calls,
-      WireHistory.decodeLogWith decodeArgv client bytes slots = some calls ↔
+      WireHistory.decodeLogWithAt maxBulkLen decodeArgv client bytes slots = some calls ↔
         frames client bytes slots calls)
     {step typed : State.Atomic Data.Store Req (Except HandlerError Data.Reply)} (sameStep : step = typed)
     {initial final : Data.Store} {clients : List ClientLog}
@@ -227,10 +227,10 @@ theorem replay_execWith {HandlerError : Type}
     {beforeSlots queuedSlots afterSlots : List Slot} {unbatchedBefore unbatchedAfter : History Req}
     (member : log ∈ clients)
     (layout : log.layout = .transaction beforeSlots batch.multi queuedSlots batch.exec afterSlots)
-    (source : DecodesWith frames log.client log.bytes
+    (source : DecodesWithAt maxBulkLen frames log.client log.bytes
       (.transaction beforeSlots batch.multi queuedSlots batch.exec afterSlots)
       ⟨unbatchedBefore, some batch, unbatchedAfter⟩)
-    (h : wireReplayWith decodeArgv step initial clients reply choices
+    (h : wireReplayWithAt maxBulkLen decodeArgv step initial clients reply choices
       (front ++ ⟨batch.exec.id, .exec batch.fifo, .exec replies⟩ :: back, final)) :
     reply batch.multi.id = .multiOK ∧ (∀ slot ∈ queuedSlots, reply slot.id = .queued) ∧
       reply batch.exec.id = .exec replies ∧
@@ -244,9 +244,9 @@ theorem replay_execWith {HandlerError : Type}
     obtain ⟨multiSlot, queuedCalls, execSlot⟩ := batch
     cases source with
     | transaction _ _ fifo _ _ =>
-      simpa [List.map_map, Function.comp_def] using congrArg (List.map Slot.id) (prefix_slotsWith exactLog fifo)
+      simpa [List.map_map, Function.comp_def] using congrArg (List.map Slot.id) (prefix_slotsWithAt exactLog fifo)
   obtain ⟨history, clean, replay⟩ := h
-  obtain ⟨⟨_, _, cleanLogs⟩, _, _, rfl⟩ := (completeWith_iff exactLog ..).mp clean
+  obtain ⟨⟨_, _, cleanLogs⟩, _, _, rfl⟩ := (completeWithAt_iff exactLog ..).mp clean
   have tags := (cleanLogs log member).2
   rw [layout] at tags
   simp only [Layout.acceptsReplies, Bool.and_eq_true, List.all_eq_true] at tags

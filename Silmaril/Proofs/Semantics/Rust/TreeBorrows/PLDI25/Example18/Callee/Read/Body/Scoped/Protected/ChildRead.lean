@@ -159,6 +159,12 @@ theorem copy_byte {m : Model} {loc : Location} {tag : Sparse.NumericTag} {t s : 
   obtain ⟨target, unique⟩ := Scoped.checked framesT (copy_byte_head heapT borrowT)
   exact ⟨v, w, related, target, unique, (Scoped.checked framesS (copy_byte_head heapS borrowS)).1⟩
 
+theorem discard_close_poison {program : OpenCall.Program} (state : Sparse.State)
+    (loc : Location) (tag : Sparse.NumericTag) :
+    let body : Source.Expr := .copy (.place (bytePlace loc tag))
+    Source.PrimStep (Entry.Allocation.Head program) (OpenCall.seq (.val [.poison]) body) state body state [] :=
+  ⟨[], _, _, rfl, rfl, .entry (.copyBind (.bind (r := .val [.poison]) rfl))⟩
+
 theorem close_then_copy {m : Model} {loc : Location} {old via tag : Sparse.NumericTag} {child : CallId}
     {root : Sparse.Item} {t s : Sparse.State} (held : Live m loc old via child root t s)
     (path : tag = old ∨ tag = via) : ClosesAndCopies m loc old via tag child t s := by
@@ -166,10 +172,9 @@ theorem close_then_copy {m : Model} {loc : Location} {old via tag : Sparse.Numer
   let frames : List Source.Frame := [.letRhs none body]
   obtain ⟨closeT, _, closeS, world, _, restored, released⟩ := close held frames frames
   obtain ⟨v, w, rel, readT, _, readS⟩ := copy_byte (resumed_read held path) [] []
-  have discard {program : OpenCall.Program} {state : Sparse.State} :
-      Source.PrimStep (Entry.Allocation.Head program) (OpenCall.seq (.val [.poison]) body) state body state [] :=
-    ⟨[], _, _, rfl, rfl, .entry (.copyBind (.bind (r := .val [.poison]) rfl))⟩
-  exact ⟨v, w, rel, .cons closeT (.cons (Scoped.checked [] discard).1 (.cons readT .refl)),
-    .cons closeS (.cons (Scoped.checked [] discard).1 (.cons readS .refl)), world, restored, released⟩
+  have discardT := (Scoped.checked [] (discard_close_poison (program := m.targetProgram) (closed t child) loc tag)).1
+  have discardS := (Scoped.checked [] (discard_close_poison (program := m.sourceProgram) (closed s child) loc tag)).1
+  exact ⟨v, w, rel, .cons closeT (.cons discardT (.cons readT .refl)),
+    .cons closeS (.cons discardS (.cons readS .refl)), world, restored, released⟩
 
 end Silmaril.Proofs.Semantics.Rust.TreeBorrows.PLDI25.Example18.Callee.Read.Scoped.Protected

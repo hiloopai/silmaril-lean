@@ -414,6 +414,10 @@ for empty-CFG elimination and constructor-valued entry branches. Soundness
 for the full rewrite theory and its syntactic initial model remain open.
 [Ghalayini and Krishnaswami, *The Denotational Semantics of SSA*, §5](https://arxiv.org/abs/2411.09347)
 
+The [categorical reflection verdict](ssa-categorical-reflection.md) gives the
+typed witnesses for the default LambdaSSA and LetIter equations and the scope
+of the repaired LetIter completeness theorem.
+
 λSSA Kleisli agreement (`Silmaril.SSA.Isotope.LambdaSSA.Kleisli.Thms`).
 The direct monadic denotation threads a typed product of variable values
 and returns a typed destination from the label context. The graph comparison

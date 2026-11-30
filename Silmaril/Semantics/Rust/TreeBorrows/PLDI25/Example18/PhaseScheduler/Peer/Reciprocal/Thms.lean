@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Semantics.Rust.TreeBorrows.PLDI25.Example18.PhaseScheduler.Peer.Reciprocal.Defs
 import Silmaril.Proofs.Semantics.Rust.TreeBorrows.PLDI25.Example18.PhaseScheduler.Peer.Reciprocal
+import Silmaril.Proofs.Semantics.Rust.TreeBorrows.PLDI25.Example18.PhaseScheduler.Peer.Reciprocal.Access
 import Silmaril.Proofs.Semantics.Rust.TreeBorrows.PLDI25.Example18.PhaseScheduler.Peer.Reciprocal.Fair
 import Silmaril.Proofs.Semantics.Rust.TreeBorrows.PLDI25.Example18.PhaseScheduler.Peer.Reciprocal.Adequacy
 
@@ -9,6 +10,11 @@ public section
 namespace Silmaril.Semantics.Rust.TreeBorrows.PLDI25.Example18.PhaseScheduler.Peer.Reciprocal
 
 open Peer (Policy StablePermit Keeps StablePools peerRank pool Related)
+
+/-- Keeping the byte and unprotected tree preserves the stable write permit. -/
+theorem preserve_permit {p : Sparse.Place} {before after : Sparse.State}
+    (kept : Keeps p before after) (permit : StablePermit p before) : StablePermit p after :=
+  Silmaril.Proofs.Semantics.Rust.TreeBorrows.PLDI25.Example18.PhaseScheduler.Peer.Reciprocal.preserve kept permit
 
 /-- Every actual main target step has a ranked source match that preserves
 the peer byte and exact tree on both sides. The peer permits survive. -/

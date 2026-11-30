@@ -58,7 +58,7 @@
 | Silmaril projects | Records for artifacts, values, problems and the problem DAG; format adapters and shapes; the `sil project` CLI (check, SQLite, explorer) | [Silmaril projects](silmaril-projects.md) |
 | SQLite virtual tables | Read-only planning, cursor lifecycle, checked omit and ordering claims, and a proved integer query with a pinned native comparison | [SQLite virtual tables](sqlite-virtual-tables.md) |
 | SQLite architecture | Checked graph of the upstream figure and public contracts for the bounded compiler, VM, backend and accessories | [Architecture](sqlite-track-e/architecture.md) · [Coverage](sqlite-track-e/coverage-v1.md) |
-| SQLite Lemon parser | Typed grammar reader, logical and packed tables, fixed-depth runtime contracts and a bounded push checker with native SQLite differentials | [SQLite Lemon parser](sqlite-lemon.md) · [Runtime and ELF contract](lemon-runtime.md) |
+| SQLite Lemon parser | Typed grammar reader, logical and packed tables, fixed-depth runtime contracts and a bounded push checker with native SQLite differentials | [SQLite Lemon parser](sqlite-lemon.md) · [Runtime and ELF contract](lemon-runtime.md) · [Token source composition](lemon-token-source.md) |
 | SQLite tables over numbered pages | Typed table and database representations over fixed-size page arrays, ordered replay and trace projection laws | [SQLite page database](sqlite-page-database.md) |
 | Ordered SQLite result interchange | Checked INTEGER, BLOB and NULL conversion to mixed typed tables and Arrow events | [SQLite ordered results](sqlite-ordered-result-interop.md) |
 | SQLite VFS-file read | Typed `xRead` request and handler law; verified dispatch at one call site in the pinned x86-64 SQLite ELF | [SQLite VFS-file read](sqlite-vfs-read.md) |

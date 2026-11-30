@@ -63,6 +63,9 @@ private def rejected (source : String) (inputs : List Value) (imports : List Bin
   sourceDiagnostic ("fn f(){" ++ stmt ++ "}") [] [] ==
     some ⟨⟨7, 7 + stmt.utf8ByteSize⟩, .unsupportedStatement⟩
 
+#guard sourceDiagnostic "fn f(){unsafe extern {}}" [] [] ==
+  some ⟨⟨7, 23⟩, .unsupportedStatement⟩
+
 #guard sourceDiagnostic "fn f(x:&i32){&raw const x}" [.sharedRef 0] [] =
   some ⟨⟨13, 25⟩, .unsupportedRawBorrow⟩
 

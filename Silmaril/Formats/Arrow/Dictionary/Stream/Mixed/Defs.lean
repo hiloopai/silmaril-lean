@@ -62,16 +62,22 @@ def BindingsMatch (bases : Many.Bases) : List MixedField → List Binding → Pr
     id = field.id ∧ bases.lookup field.id = some values.toList ∧ BindingsMatch bases fields bindings
   | _, _ => False
 
+def openSchemaAs {α β : Type} (parse : Arrow.Limits → KBytes → Except Arrow.Error α)
+    (fieldsOf : α → List β) (dictionaries : List β → List Field) (limits : Limits) (input : KBytes) :
+    Except Many.OpenError (α × Cursor) :=
+  if limits.work = 0 then .error .workLimit
+  else do
+    let (size, schema) ← (Stream.Internal.openWith parse limits.stream input).mapError .frame
+    let fields := fieldsOf schema
+    if schemaWork fields.length > limits.work then .error .workLimit
+    else if ((dictionaries fields).map (·.id)).Nodup then
+      .ok (schema, ⟨0, 8 + size, limits.work - schemaWork fields.length⟩)
+    else .error .duplicateId
+
 def openSchemaWith {α : Type} (parse : Arrow.Limits → KBytes → Except Arrow.Error (List α))
     (dictionaries : List α → List Field) (limits : Limits) (input : KBytes) :
     Except Many.OpenError (List α × Cursor) :=
-  if limits.work = 0 then .error .workLimit
-  else do
-    let (size, fields) ← (Stream.Internal.openWith parse limits.stream input).mapError .frame
-    if schemaWork fields.length > limits.work then .error .workLimit
-    else if ((dictionaries fields).map (·.id)).Nodup then
-      .ok (fields, ⟨0, 8 + size, limits.work - schemaWork fields.length⟩)
-    else .error .duplicateId
+  openSchemaAs parse id dictionaries limits input
 
 def openSchema (limits : Limits) (input : KBytes) : Except Many.OpenError (List MixedField × Cursor) :=
   openSchemaWith readMixedFields dictionaryFields limits input

@@ -3,7 +3,7 @@ module
 public import Silmaril.Semantics.Rust.TreeBorrows.PLDI25.Example18.Entry.Interleaved.FinitePools.Fork.Family.Spin.Tree.Defs
 import Silmaril.Semantics.Rust.TreeBorrows.PLDI25.Example18.Callee.Read.Thms
 import Silmaril.Semantics.Rust.TreeBorrows.PLDI25.Example18.OpenCall.Overwrite.Thms
-import Silmaril.Semantics.Rust.TreeBorrows.PLDI25.Example18.Entry.Interleaved.FinitePools.Aliases.Thms
+import Silmaril.Proofs.Semantics.Rust.TreeBorrows.PLDI25.Example18.Entry.Interleaved.FinitePools.Fork.Family.Spin.EntryPeers
 import Silmaril.Semantics.Rust.TreeBorrows.PLDI25.Example18.Entry.Interleaved.FinitePools.Fork.Finite.Thms
 import Silmaril.Semantics.Rust.TreeBorrows.PLDI25.Example18.Entry.Interleaved.FinitePools.Fork.Thms
 import Silmaril.Semantics.Rust.TreeBorrows.PLDI25.Example18.Entry.Scheduled.Thms
@@ -20,9 +20,10 @@ open Example18.Entry
 open Example18.Entry.Interleaved.FinitePools
 open Example18.Entry.Interleaved.FinitePools.Fork
 open Example18.Entry.Interleaved.FinitePools.Fork.Family.Spin (Site)
-open Example18.Entry.Interleaved.FinitePools.Fork.Family.Spin.Entry (installed Programs)
+open Example18.Entry.Interleaved.FinitePools.Fork.Family.Spin.Entry (installed Programs FrameTransport)
 open Example18.Entry.Interleaved.FinitePools.Fork.Family.Spin.Tree
 open OpenCall (Program seq overwrite)
+open Silmaril.Proofs.Semantics.Rust.TreeBorrows.PLDI25.Example18.Entry.Interleaved.FinitePools.Fork.Family.Spin.Entry (alias_transport)
 open PhaseScheduler.Peer (StablePermit)
 
 private theorem bind_in {program : Program} {s : Sparse.State} (frames : List Source.Frame)
@@ -202,7 +203,7 @@ private theorem scoped_edges {programT programS : Program} {t s : Sparse.State}
 
 theorem pending_edges {m : PhaseScheduler.Model} {site : Site} {fs : List Footprint} {plans : Plans}
     {t s : Pool} {j : Nat} {plan : Plan} {eT eS : Source.Expr}
-    (rel : Related m site fs plans t s) (cert : FramedPending m.scalarRel fs j plan t s)
+    (frames : Frames m.scalarRel fs (view site plans t) (view site plans s)) (cert : FramedPending m.scalarRel fs j plan t s)
     (code : PrefixCode m.scalarRel plan.footprint plan.forkTarget plan.forkSource eT eS) :
     (eT = plan.forkTarget ∧ eS = plan.forkSource) ∨
     ∃ nextT nextS stateT stateS,
@@ -210,7 +211,6 @@ theorem pending_edges {m : PhaseScheduler.Model} {site : Site} {fs : List Footpr
       Source.PrimStep (Allocation.Head (installed m site).sourceProgram) eS s.state nextS stateS [] ∧
       PrefixCode m.scalarRel plan.footprint plan.forkTarget plan.forkSource nextT nextS ∧
       PeerEffect m.scalarRel plan.footprint t.state s.state stateT stateS := by
-  obtain ⟨_, _, _, _, frames, _⟩ := rel.framed
   obtain ⟨_, _, _, _, _, pt, ps⟩ := frames.atPeer cert.footprint
   cases code with
   | ready => exact .inl ⟨rfl, rfl⟩
@@ -235,11 +235,11 @@ theorem pending_edges {m : PhaseScheduler.Model} {site : Site} {fs : List Footpr
     exact .inr ⟨_, _, _, _, bind_store_primitive .., bind_store_primitive .., .write destination values tail, .idle⟩
   | nested body tail => exact .inr (scoped_edges pt ps cert.publicByte body tail)
 
-theorem pending_progress {m : PhaseScheduler.Model} {site : Site} {fs : List Footprint} {plans : Plans}
-    {t s : Pool} {j : Nat} {plan : Plan} (rel : Related m site fs plans t s)
+theorem pending_progress_for {m : PhaseScheduler.Model} {framedRel : List Footprint → Pool → Pool → Prop} {site : Site} {fs : List Footprint} {plans : Plans}
+    {t s : Pool} {j : Nat} {plan : Plan} (transport : FrameTransport m framedRel) (rel : RelatedUsing m framedRel site fs plans t s)
     (atPlan : plans[j]? = some (some plan)) : ∃ spawned t', Step (installed m site).targetProgram t (j + 1) spawned t' := by
   obtain ⟨eT, eS, foundT, _, code⟩ := (rel.atPending atPlan).code
-  rcases pending_edges rel (rel.atPending atPlan) code with ⟨rfl, rfl⟩ | ⟨_, _, _, _, target, _⟩
+  rcases pending_edges (transport.frames rel.framed) (rel.atPending atPlan) code with ⟨rfl, rfl⟩ | ⟨_, _, _, _, target, _⟩
   · exact ⟨_, _, fork_selected foundT⟩
   · exact ⟨[], _, selected_primitive foundT target⟩
 
@@ -255,16 +255,16 @@ private theorem byte_effect {r : OpenCall.ScalarRel} {fp : Footprint} {t s t' s'
       exact ⟨w, by simp [overwrite, eq], found ▸ values⟩
     · simpa [PublicAt, overwrite, eq] using before
 
-theorem match_prefix {m : PhaseScheduler.Model} {site : Site} {fs : List Footprint} {plans : Plans}
-    {t s t' : Pool} {j : Nat} {plan : Plan} (programs : Programs m site) (policy : Policy m fs)
-    (rel : Related m site fs plans t s) (atPlan : plans[j]? = some (some plan))
+theorem match_prefix_for {m : PhaseScheduler.Model} {framedRel : List Footprint → Pool → Pool → Prop} {site : Site} {fs : List Footprint} {plans : Plans}
+    {t s t' : Pool} {j : Nat} {plan : Plan} (transport : FrameTransport m framedRel) (policy : Policy m fs)
+    (rel : RelatedUsing m framedRel site fs plans t s) (atPlan : plans[j]? = some (some plan))
     (actual : Step (installed m site).targetProgram t (j + 1) [] t') :
     t'.threads.length = t.threads.length ∧
-      ∃ s', Step (installed m site).sourceProgram s (j + 1) [] s' ∧ Related m site fs plans t' s' ∧
+      ∃ s', Step (installed m site).sourceProgram s (j + 1) [] s' ∧ RelatedUsing m framedRel site fs plans t' s' ∧
         KeepsOthers fs (j + 1) t s t' s' ∧ PeerEffect m.scalarRel plan.footprint t.state s.state t'.state s'.state := by
   have cert := rel.atPending atPlan
   obtain ⟨eT, eS, foundT, foundS, code⟩ := cert.code
-  rcases pending_edges rel cert code with ⟨rfl, rfl⟩ |
+  rcases pending_edges (transport.frames rel.framed) cert code with ⟨rfl, rfl⟩ |
     ⟨nextT, nextS, stateT, stateS, edgeT, edgeS, next, effect⟩
   · cases (fork_selected_inv foundT actual).1
   · have apart : j + 1 ≠ site.peer + 1 := by
@@ -276,7 +276,7 @@ theorem match_prefix {m : PhaseScheduler.Model} {site : Site} {fs : List Footpri
     let afterS := s.replace (j + 1) (asThread nextS) stateS
     have boundT := (List.getElem?_eq_some_iff.mp foundT).1
     have boundS := (List.getElem?_eq_some_iff.mp foundS).1
-    obtain ⟨framed, kept⟩ := Aliases.frame_effect programs.caller policy rel.framed cert.footprint .done effect
+    obtain ⟨framed, kept⟩ := transport.effect policy rel.framed cert.footprint .done effect
     rw [← view_replace_pending site plans t atPlan apart boundT (asThread nextT) stateT,
       ← view_replace_pending site plans s atPlan apart boundS (asThread nextS) stateS] at framed
     have lookup {k : Nat} (other : k ≠ j + 1) :
@@ -301,6 +301,15 @@ theorem match_prefix {m : PhaseScheduler.Model} {site : Site} {fs : List Footpri
       · have keeps := lookup (k := k + 1) (by omega)
         rw [keeps.1, keeps.2]
         exact old.code
+
+theorem match_prefix {m : PhaseScheduler.Model} {site : Site} {fs : List Footprint} {plans : Plans}
+    {t s t' : Pool} {j : Nat} {plan : Plan} (programs : Programs m site) (policy : Policy m fs)
+    (rel : Related m site fs plans t s) (atPlan : plans[j]? = some (some plan))
+    (actual : Step (installed m site).targetProgram t (j + 1) [] t') :
+    t'.threads.length = t.threads.length ∧
+      ∃ s', Step (installed m site).sourceProgram s (j + 1) [] s' ∧ Related m site fs plans t' s' ∧
+        KeepsOthers fs (j + 1) t s t' s' ∧ PeerEffect m.scalarRel plan.footprint t.state s.state t'.state s'.state :=
+  match_prefix_for (alias_transport programs) policy rel atPlan actual
 
 theorem match_prefix_steps {m : PhaseScheduler.Model} {site : Site} {fs : List Footprint} {plans : Plans}
     {t s t' : Pool} {j : Nat} {plan : Plan} {schedule : List Nat}

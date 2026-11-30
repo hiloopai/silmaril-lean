@@ -32,4 +32,26 @@ theorem symm_proof (h : AbortEquiv pe Γ β a b A) : AbortEquiv pe Γ β b a A :
   | abort _ ih => exact .abort ih
   | iter _ _ ih₁ ih₂ => exact .iter ih₁ ih₂
 
+theorem toEquiv_of_sequence_proof
+    (sequence : ∀ {m : Nat} {δ : BoundCtx τ m} {t : Tm ν Φ m} {B : τ},
+      HasType Φ Γ δ t Silmaril.empty → Equiv pe Γ δ (.abort t) (.let₁ t (.abort (.bv 0))) B)
+    (h : AbortEquiv pe Γ β a b A) : Equiv pe Γ β a b A := by
+  refine Refinement.least ?_ h
+  exact {
+    equiv := id
+    primitive := fun law _ _ => by
+      cases law with
+      | sequence ht => exact sequence ht
+      | unsequence ht => exact (sequence ht).symm
+    trans := .trans
+    op := .op
+    let₁ := .let₁
+    pair := .pair
+    let₂ := .let₂
+    inl := .inl
+    inr := .inr
+    case := .case
+    abort := .abort
+    iter := .iter }
+
 end Silmaril.Isotope.LetIter.LocallyNameless.AbortEquiv

@@ -46,7 +46,7 @@ private theorem certified {program : OpenCall.Program} {s s' : Sparse.State}
     let ⟨expr, state⟩ := unique (activation_of_step ⟨_, _, planned⟩ actual)
     Prod.ext expr state) .done
 
-private theorem activation_handoff {m : Model} {programT programS : OpenCall.Program}
+theorem activation_handoff {m : Model} {programT programS : OpenCall.Program}
     {t s : Sparse.State} (held : PhaseScheduler.Aliases.Reserved m t s)
     (otherBlocks : ∀ p, m.allowed p → p.location.1 ≠ m.loc.1)
     (safe : PoolSafe (Step programS) (runtimePool (.inl m.restFS, s))) :

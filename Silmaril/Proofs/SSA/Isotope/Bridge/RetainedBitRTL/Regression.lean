@@ -1,6 +1,6 @@
 module
 
-import Silmaril.SSA.Isotope.Bridge.RetainedBitRTL.Thms
+import Silmaril.SSA.Isotope.Bridge.RetainedBitRTL.Flat.Institution.Thms
 
 /-! Literal two-opcode graphs with a nonzero start and three Bit exits. -/
 
@@ -12,6 +12,7 @@ open Silmaril.Isotope.LambdaSSA.Region.Paper.WithAdministrativeReturns.WithGuard
 open Silmaril.Isotope.LambdaSSA.Region.Paper.WithAdministrativeReturns.WithGuardedTablePacking.WithPhaseUniformity.BitTable.RetainedBit.FiniteTrees.Silent.Cycles (Table)
 open Silmaril.Isotope.LambdaSSA.Region.Paper.WithAdministrativeReturns.WithGuardedTablePacking.WithPhaseUniformity.BitTable.RetainedBit.FiniteTrees.Silent.Cycles.Pending.Check (Witness)
 open Silmaril.Elgot.ITree (HasTrace hasTrace_vis_request)
+open Silmaril.Logic.ITree
 open Silmaril.Isotope.Institution.Acyclic.Captured.Rewrite.Reply.Payload (bit)
 open Silmaril.Isotope.LambdaSSA.Region.Paper.WithAdministrativeReturns.WithGuardedTablePacking.TwoExitPoll (encodeBit)
 
@@ -160,5 +161,97 @@ example : HasTrace (run reraised.written false)
     (.exchange (.ask (false,false)) (false,true) (.request (.ask (true,true)))) := by
   rw [← raise_lowered_run admitted_one reraises false]
   exact pending_after_write
+
+private def flat (exit : Fin 3) : Flat.Code 1 3 :=
+  Flat.encode (admitted exit)
+
+example : (Flat.ofNamed? (cycle 1)).isSome := by decide
+
+example : (flat 1).entry = .br (1 : Fin 5) (.bv 0) := rfl
+
+example : (Flat.ofSource? (source (some 1))).map
+    (fun g => match g.entry with | .br j _ => some j.val | _ => none) = some (some 1) := by decide
+
+example : (Flat.ofSource? usesOlder).isNone := by decide
+
+private def flatForwarded : Flat.Code 2 3 :=
+  (Flat.ofNamed? forwarded).get (by decide)
+
+example : Flat.compare? (flat 1) flatForwarded = some true ∧
+    Flat.compare? (flat 1) (flat 2) = some false := by decide
+
+private theorem flat_one : Flat.admit? (flat 1) = some (admitted 1) :=
+  Flat.admit_iff.mpr rfl
+
+-- A jump taken on a true Bit must keep the true payload.
+private def wrongPayload : Flat.Code 1 3 :=
+  { flat 1 with
+    block := fun _ => .case (.bv 0) (.br 0 (.inl .unit)) (.br 0 (.inl .unit)) }
+
+example : (Flat.admit? wrongPayload).isNone := by decide
+
+example : HasTrace (Flat.run (flat 1) false)
+    (.exchange (.ask (false,false)) (false,true) (.request (.ask (true,true)))) := by
+  rw [Flat.run_eq_named flat_one, RetainedBitRTL.admit_sound admitted_one]
+  exact pending_after_write
+
+private def flatWitness := Flat.counterexample? (flat 1) (flat 2)
+
+example : (flatWitness.map fun w => (w.word.toList.length, w.observation)) =
+    some (4, .returned 1 false) := by decide
+
+example : ∃ w : Witness 3, flatWitness = some w ∧
+    HasTrace (Flat.run (flat 1) w.input) (trace w.word w.observation.outcome) ∧
+    ¬ HasTrace (Flat.run (flat 2) w.input) (trace w.word w.observation.outcome) := by
+  cases h : flatWitness with
+  | none => have present : flatWitness.isSome = true := by decide
+            simp [h] at present
+  | some w => exact ⟨w, rfl, Flat.counterexample_trace h⟩
+
+-- The last row's backward target is present in the full table and absent
+-- from its empty suffix, so the forward interpreter's hypothesis fails.
+example : ¬ Silmaril.SSA.LambdaRTL.CFG.Cyclic.IsForward (cycle 1) := by
+  intro forward
+  have hit := forward.2.1 (.inl 0) (by decide)
+  contradiction
+
+private def swapOpcodes : Equiv.Perm Bool :=
+  ⟨Bool.not, Bool.not, Bool.not_not, Bool.not_not⟩
+
+private def comparison : Flat.Sentence := ⟨3, 1, 1, flat 1, flat 2⟩
+
+private def renamed : Flat.Sentence := comparison.map swapOpcodes
+
+private theorem renamedAdmitted : renamed.Admitted := by
+  unfold Flat.Sentence.Admitted
+  decide
+
+example : (Flat.read renamed.left renamedAdmitted.1).start.val = 1 ∧
+    (Flat.read renamed.left renamedAdmitted.1).row (1 : Fin 2) =
+      .ask true (.inl (0 : Fin 2)) (.inr (0 : Fin 3)) := by decide
+
+example : renamed.check = some false := by decide
+
+private def renamedWitness := Flat.counterexample? renamed.left renamed.right
+
+example : (renamedWitness.map fun w =>
+    (w.input, w.word.toList.map (fun e => (e.label, e.query, e.right, e.payload)), w.observation)) =
+    some (false, [(true, false, false, false), (false, false, false, true),
+      (true, true, false, true), (false, true, true, false)], .returned (1 : Fin 3) false) := rfl
+
+private theorem renamedCounterexample : ∃ w : Witness 3, renamedWitness = some w ∧
+    HasTrace (Flat.run renamed.left w.input) (trace w.word w.observation.outcome) ∧
+    ¬ HasTrace (Flat.run renamed.right w.input) (trace w.word w.observation.outcome) := by
+  cases h : renamedWitness with
+  | none => have present : renamedWitness.isSome = true := by decide
+            simp [h] at present
+  | some w => exact ⟨w, rfl, Flat.counterexample_trace h⟩
+
+example : ¬ renamed.Satisfies (TraceInstitution.allRepliesModel Source.Handled.signature) := by
+  obtain ⟨w, _, returned, missing⟩ := renamedCounterexample
+  intro sat
+  have atInput := (renamed.satisfaction renamedAdmitted _).mp sat w.input
+  have included := (TraceInstitution.sat_allReplies_hasTrace_iff _ _).mp atInput
+  exact missing (included _ returned)
 
 end Silmaril.Isotope.Bridge.RetainedBitRTL.Regression

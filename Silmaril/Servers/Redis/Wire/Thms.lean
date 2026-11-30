@@ -25,11 +25,16 @@ theorem Inline.readFrame_invalid_iff (bytes : Bytes) :
         ¬ ∃ wire argv rest, Inline.Frame wire argv ∧ bytes = wire ++ rest :=
   Proofs.Servers.Redis.Wire.Inline.readFrame_invalid_iff bytes
 
+theorem readFrameAt_iff (maxBulkLen : Nat) (bytes : Bytes) (argv : List Bytes) (rest : Bytes) :
+    readFrameAt maxBulkLen bytes = .ok (argv, rest) ↔
+      ∃ wire, FrameAt maxBulkLen wire argv ∧ bytes = wire ++ rest :=
+  Proofs.Servers.Redis.Wire.readFrameAt_iff maxBulkLen bytes argv rest
+
 /-- The dispatcher recognizes exactly one selected frame and consumes precisely its bytes. -/
 theorem readFrame_iff (bytes : Bytes) (argv : List Bytes) (rest : Bytes) :
     readFrame bytes = .ok (argv, rest) ↔
       ∃ wire, Frame wire argv ∧ bytes = wire ++ rest :=
-  Proofs.Servers.Redis.Wire.readFrame_iff bytes argv rest
+  readFrameAt_iff Resp.maxBulkLength bytes argv rest
 
 /-- Every completed frame consumes at least one byte. -/
 theorem readFrame_progress {bytes : Bytes} {argv : List Bytes} {rest : Bytes}

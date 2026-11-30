@@ -77,6 +77,12 @@ def routeWith {Base Added Req BaseErr AddedErr : Type}
   | some result => (result.map ofAdded).mapError Sum.inr
 
 /-- Read exactly one frame. Even an argv rejection comes with the frame's suffix. -/
+def decodeFrameWithAt {Req Err : Type} (maxBulkLen : Nat) (decodeArgv : List Bytes → Except Err Req)
+    (bytes : Bytes) : Except Resp.FramingError (Except Err Req × Bytes) :=
+  match Wire.readFrameAt maxBulkLen bytes with
+  | .error reason => .error reason
+  | .ok (argv, rest) => .ok (decodeArgv argv, rest)
+
 def decodeFrameWith {Req Err : Type} (decodeArgv : List Bytes → Except Err Req)
     (bytes : Bytes) : Except Resp.FramingError (Except Err Req × Bytes) :=
   match Wire.readFrame bytes with
@@ -145,28 +151,34 @@ structure ClientLog where
 
 /-- Read one admitted frame per slot, following the byte order of the client log.
 The slots bound the number of reads, and a clean log ends at a frame boundary. -/
-def decodeLogWith {Req Err : Type} (decodeArgv : List Bytes → Except Err Req)
+def decodeLogWithAt {Req Err : Type} (maxBulkLen : Nat) (decodeArgv : List Bytes → Except Err Req)
     (client : Nat) (bytes : Bytes) : List Slot → Option (History Req)
   | [] => if bytes.isEmpty then some [] else none
   | slot :: slots =>
-    match Wire.readFrame bytes with
+    match Wire.readFrameAt maxBulkLen bytes with
     | .ok (argv, rest) => do
       let request ← (decodeArgv argv).toOption
-      let calls ← decodeLogWith decodeArgv client rest slots
+      let calls ← decodeLogWithAt maxBulkLen decodeArgv client rest slots
       return ⟨slot.id, client, request, slot.invoked, slot.returned⟩ :: calls
     | .error _ => none
+
+abbrev decodeLogWith {Req Err : Type} := @decodeLogWithAt Req Err Resp.maxBulkLength
 
 abbrev decodeLog := decodeLogWith decode
 
 /-- The byte log is exactly a concatenation of admitted frames, associated with its
 slots in frame order. Each decoded call retains the complete slot metadata. -/
-inductive DecodesWith {Req : Type} (parses : List Bytes → Req → Prop) (client : Nat) :
+inductive DecodesWithAt {Req : Type} (maxBulkLen : Nat) (parses : List Bytes → Req → Prop) (client : Nat) :
     Bytes → List Slot → History Req → Prop where
-  | nil : DecodesWith parses client [] [] []
+  | nil : DecodesWithAt maxBulkLen parses client [] [] []
   | cons {frame argv request rest slot slots calls} :
-      Wire.Frame frame argv → parses argv request → DecodesWith parses client rest slots calls →
-      DecodesWith parses client (frame ++ rest) (slot :: slots)
+      Wire.FrameAt maxBulkLen frame argv → parses argv request → DecodesWithAt maxBulkLen parses client rest slots calls →
+      DecodesWithAt maxBulkLen parses client (frame ++ rest) (slot :: slots)
         (⟨slot.id, client, request, slot.invoked, slot.returned⟩ :: calls)
+
+abbrev DecodesWith {Req : Type} := @DecodesWithAt Req Resp.maxBulkLength
+abbrev DecodesWith.nil {Req : Type} := @DecodesWithAt.nil Req Resp.maxBulkLength
+abbrev DecodesWith.cons {Req : Type} := @DecodesWithAt.cons Req Resp.maxBulkLength
 
 inductive Decodes (client : Nat) : Bytes → List Slot → History Request → Prop where
   | nil : Decodes client [] [] []
@@ -177,19 +189,27 @@ inductive Decodes (client : Nat) : Bytes → List Slot → History Request → P
 
 /-- Enumerate calls by input client log and slot. Each client has one log whose invocation
 positions increase in byte order. The SC scheduler checks global event validity. -/
-def completeWith {Req Err Resp : Type} (decodeArgv : List Bytes → Except Err Req)
+def completeWithAt {Req Err Resp : Type} (maxBulkLen : Nat) (decodeArgv : List Bytes → Except Err Req)
     (clients : List ClientLog) (reply : Nat → Resp) : Option (Completed Req Resp) := do
   if (clients.map ClientLog.client).Nodup then
     let logs ← clients.mapM fun log =>
       if log.slots.Pairwise (fun first second => first.invoked < second.invoked) then
-        decodeLogWith decodeArgv log.client log.bytes log.slots
+        decodeLogWithAt maxBulkLen decodeArgv log.client log.bytes log.slots
       else none
     return ⟨logs.flatten, reply⟩
   else none
 
+abbrev completeWith {Req Err Resp : Type} := @completeWithAt Req Err Resp Silmaril.Servers.Redis.Resp.maxBulkLength
+
 abbrev complete := completeWith (Resp := Response) decode
 
 /-- Replay a shared-store profile's decoded log with recorded replies at the original IDs. -/
+def wireReplayWithAt {Req Err Resp : Type} (maxBulkLen : Nat) (decodeArgv : List Bytes → Except Err Req)
+    (step : State.Atomic Data.Store Req Resp) (initial : Data.Store) (clients : List ClientLog)
+    (reply : Nat → Resp) (choices : List Nat) (outcome : Outcome Req Resp) : Prop :=
+  ∃ history, completeWithAt maxBulkLen decodeArgv clients reply = some history ∧
+    Data.AdmissibleHistory.replay step initial (history, choices) outcome
+
 def wireReplayWith {Req Err Resp : Type} (decodeArgv : List Bytes → Except Err Req)
     (step : State.Atomic Data.Store Req Resp) (initial : Data.Store) (clients : List ClientLog)
     (reply : Nat → Resp) (choices : List Nat) (outcome : Outcome Req Resp) : Prop :=

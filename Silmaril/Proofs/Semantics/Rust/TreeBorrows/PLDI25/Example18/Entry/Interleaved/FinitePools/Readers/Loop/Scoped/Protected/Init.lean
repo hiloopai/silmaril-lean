@@ -28,6 +28,54 @@ open PhaseScheduler (Model Slot runtimePool)
 open PhaseScheduler.Peer.Adapter (PoolSimulation Observes MatchesSchedule roundSchedule)
 open Concurrent (PoolSafe ScheduledRun)
 
+theorem literal_frames {programT programS : OpenCall.Program}
+    {rel : OpenCall.ScalarRel} {view : HeapletView} {owners : CallMap} {t s : Sparse.State}
+    {loc : Location} {old : Sparse.NumericTag} {reads allowed : Sparse.Place → Prop} {borrow : Reborrow}
+    {spin : Sparse.Place} {v w : Sparse.Scalar} {argFT argFS argGT argGS : Source.Result}
+    {footprints : List Footprint} {peersT peersS : List Thread}
+    (related : StateRel rel view owners t s) (wfT : Source.StateWF t) (wfS : Source.StateWF s)
+    (rootT : RootWithAliases t loc old) (rootS : RootWithAliases s loc old)
+    (publicByte : PublicAt rel t.heap s.heap loc) (bounds : OwnersBelow owners s.nextTag)
+    (site : IncomingSite borrow view owners loc allowed t s)
+    (sites : ReadSites reads view owners loc t s)
+    (stores : ∀ p, allowed p → Callee.PublicStore view owners loc t s p)
+    (otherBlocks : ∀ p, allowed p → p.location.1 ≠ loc.1)
+    (frames : FramesFor (Peers rel spin v w) footprints (pool (initial t loc old argFT argGT true) peersT)
+      (pool (initial s loc old argFS argGS false) peersS))
+    (publicPeers : ∀ {j : Nat} {footprint : Footprint}, footprints[j]? = some footprint →
+      ∀ {q : Sparse.Place}, q ∈ footprint → q.location.1 ≠ loc.1 ∧ ¬ view.privateAt owners q.location)
+    (storesApart : ∀ {j : Nat} {footprint : Footprint}, footprints[j]? = some footprint →
+      ∀ {p : Sparse.Place}, p ∈ footprint → ∀ q, allowed q → p.location.1 ≠ q.location.1)
+    (pairwise : ∀ {i j : Nat} {left right : Footprint}, footprints[i]? = some left →
+      footprints[j]? = some right → i ≠ j →
+      ∀ {q r : Sparse.Place}, q ∈ left → r ∈ right → q.location.1 ≠ r.location.1) :
+    ∃ block,
+      let m := model programT programS allowed rel Eq view owners s loc old block argFT argFS argGT argGS
+      Allocation.FreshBlock s.heap block ∧ Policy m footprints ∧ (∀ p, allowed p → PhaseScheduler.Peer.Separate m p) ∧
+      ∃ atFT atFS,
+        Interleaved.Prefix m.targetProgram m.loc.1 m.cell.location.1 12 (initial t loc old argFT argGT true)
+          (PhaseScheduler.entryT m atFT) ∧
+        Interleaved.Prefix m.sourceProgram m.loc.1 m.cell.location.1 12 (initial s loc old argFS argGS false)
+          (PhaseScheduler.entryS m atFS) ∧ Before m borrow reads atFT atFS := by
+  obtain ⟨block, fresh, policy, separate, atFT, atFS, preT, preS, held, bounded⟩ :=
+    Bodies.literal_frames (programT := programT) (programS := programS)
+      related wfT wfS rootT rootS publicByte bounds sites sites stores otherBlocks
+      frames publicPeers storesApart pairwise
+  let m := model programT programS allowed rel Eq view owners s loc old block argFT argFS argGT argGS
+  let place : Sparse.Place := ⟨borrow.location, borrow.old, 1⟩
+  have away := Nat.ne_of_lt (fresh.above borrow.location site.allocated)
+  have allocatedT := (related.heapDomain borrow.location).symm.trans site.allocated
+  obtain ⟨_, heapT⟩ := Option.isSome_iff_exists.mp allocatedT
+  obtain ⟨_, heapS⟩ := Option.isSome_iff_exists.mp site.allocated
+  have keptT := (Interleaved.Access.transport (p := place) (v := .poison) site.outside away heapT preT).2
+  have keptS := (Interleaved.Access.transport (p := place) (v := .poison) site.outside away heapS preS).2
+  have heapKept : atFS.heap borrow.location = s.heap borrow.location := keptS.heap
+  have entrySite : Site m borrow.location borrow.old borrow.root atFT atFS :=
+    ⟨site.outside, away, Interleaved.Client.entry_public away site.outside site.publicByte,
+      by rw [heapKept]; exact site.allocated,
+      keptT.tree.trans site.target, keptS.tree.trans site.source, site.tag, site.storesApart⟩
+  exact ⟨block, fresh, policy, separate, atFT, atFS, preT, preS, held, entrySite, bounded⟩
+
 theorem literal_related {programT programS : OpenCall.Program}
     {rel : OpenCall.ScalarRel} {view : HeapletView} {owners : CallMap} {t s : Sparse.State}
     {loc : Location} {old : Sparse.NumericTag} {reads allowed : Sparse.Place → Prop} {borrow : Reborrow}
@@ -60,25 +108,11 @@ theorem literal_related {programT programS : OpenCall.Program}
       let source := pool (initial s loc old argFS argGS false) peersS
       Policy m footprints ∧ Programs m borrow reads ∧
         Related m borrow reads spin v w footprints target source := by
-  obtain ⟨block, fresh, policy, separate, atFT, atFS, preT, preS, held, bounded⟩ :=
-    Bodies.literal_frames (programT := programT) (programS := programS)
-      related wfT wfS rootT rootS publicByte bounds sites sites stores otherBlocks
-      frames publicPeers storesApart pairwise
-  let m := model programT programS allowed rel Eq view owners s loc old block argFT argFS argGT argGS
-  let place : Sparse.Place := ⟨borrow.location, borrow.old, 1⟩
-  have away := Nat.ne_of_lt (fresh.above borrow.location site.allocated)
-  have allocatedT := (related.heapDomain borrow.location).symm.trans site.allocated
-  obtain ⟨_, heapT⟩ := Option.isSome_iff_exists.mp allocatedT
-  obtain ⟨_, heapS⟩ := Option.isSome_iff_exists.mp site.allocated
-  have keptT := (Interleaved.Access.transport (p := place) (v := .poison) site.outside away heapT preT).2
-  have keptS := (Interleaved.Access.transport (p := place) (v := .poison) site.outside away heapS preS).2
-  have heapKept : atFS.heap borrow.location = s.heap borrow.location := keptS.heap
-  have entrySite : Site m borrow.location borrow.old borrow.root atFT atFS :=
-    ⟨site.outside, away, Interleaved.Client.entry_public away site.outside site.publicByte,
-      by rw [heapKept]; exact site.allocated,
-      keptT.tree.trans site.target, keptS.tree.trans site.source, site.tag, site.storesApart⟩
+  obtain ⟨block, _, policy, separate, _, _, preT, preS, held⟩ :=
+    literal_frames (programT := programT) (programS := programS)
+      related wfT wfS rootT rootS publicByte bounds site sites stores otherBlocks frames publicPeers storesApart pairwise
   exact ⟨block, policy, ⟨bodyF, bodyH, bodyG, readApart, separate, zero⟩,
-    _, _, rfl, rfl, frames, .inl ⟨11, .pair preT preS (.inl (.dispatch ⟨held, entrySite, bounded⟩))⟩⟩
+    _, _, rfl, rfl, frames, .inl ⟨11, .pair preT preS (.inl (.dispatch held))⟩⟩
 
 @[expose] def simulation (m : Model) (borrow : Reborrow) (reads : Sparse.Place → Prop)
     (spin : Sparse.Place) (v w : Sparse.Scalar) (footprints : List Footprint)

@@ -179,12 +179,16 @@ def readFrame (bytes : Bytes) : Except Resp.FramingError (List Bytes × Bytes) :
 end Inline
 
 /-- A complete frame selected by the first byte at a fresh request boundary. -/
-def Frame (wire : Bytes) (argv : List Bytes) : Prop :=
-  if wire.head? = some 0x2a then Resp.Frame wire argv else Inline.Frame wire argv
+def FrameAt (maxBulkLen : Nat) (wire : Bytes) (argv : List Bytes) : Prop :=
+  if wire.head? = some 0x2a then Resp.FrameAt maxBulkLen wire argv else Inline.Frame wire argv
+
+abbrev Frame := FrameAt Resp.maxBulkLength
 
 /-- Read one frame and return its argv and the bytes at the next request boundary. -/
-def readFrame (bytes : Bytes) : Except Resp.FramingError (List Bytes × Bytes) :=
-  if bytes.head? = some 0x2a then Resp.readFrame bytes else Inline.readFrame bytes
+def readFrameAt (maxBulkLen : Nat) (bytes : Bytes) : Except Resp.FramingError (List Bytes × Bytes) :=
+  if bytes.head? = some 0x2a then Resp.readFrameAt maxBulkLen bytes else Inline.readFrame bytes
+
+abbrev readFrame := readFrameAt Resp.maxBulkLength
 
 end Silmaril.Servers.Redis.Wire
 

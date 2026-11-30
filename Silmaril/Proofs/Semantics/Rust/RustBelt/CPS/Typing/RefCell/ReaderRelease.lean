@@ -81,6 +81,26 @@ theorem refcell_reader_release_more_step (tid : NaInvPoolName) (l : Location) (�
     rw [← Rat.add_assoc, Rat.add_comm r.val q.val]
   exact eq.trans full
 
+theorem refcell_reader_release_last_idle (tid : NaInvPoolName) (l : Location) (γ : GName)
+    (β ν : Lft) (ty : PackedType GF) (q : Qp) :
+    ⊢ mapsto l 1 (.lit (.int 0)) -∗ countAuthority γ (readingState ν q oneReader) -∗
+      refcellBranch tid l β ty (readingState ν q oneReader) -∗
+      lft_tok G.atomicName q ν -∗ readerFragment γ ν q oneReader
+      ={↑lftN}[∅]▷=∗ refcellIdle tid l γ β ty := by
+  iintro Hcount Hauth Hstate Hν Hfrag
+  icases (reading_branch tid l β ν ty q oneReader).mp $$ Hstate with
+    ⟨Hrestore, _, %p, %full, Hrest⟩
+  imod count_reader_release_last γ ν q $$ Hauth Hfrag with Hauth
+  have split := (lft_tok_fractional (GF := GF) G.atomicName ν).fractional q p
+  rw [full] at split
+  ihave Hfull := split.mpr $$ [$Hν $Hrest]
+  iunfold refcellRestore at Hrestore
+  ihave Hstep := Hrestore $$ Hfull
+  iapply step_fupd_wand $$ Hstep [Hcount Hauth]
+  iintro Hpayload
+  iunfold refcellIdle
+  iframe Hcount Hauth Hpayload
+
 theorem refcell_reader_release_step (tid : NaInvPoolName) (l : Location) (γ : GName) (β ν : Lft)
     (ty : PackedType GF) (s : RefCellState) (q : Qp) :
     ⊢ mapsto l 1 (.lit (.int (stateCount s - 1))) -∗ countAuthority γ s -∗
@@ -96,21 +116,15 @@ theorem refcell_reader_release_step (tid : NaInvPoolName) (l : Location) (γ : G
   icases keep $$ [$Hauth $Hfrag] with ⟨%hmatch, Hauth, Hfrag⟩
   rcases hmatch with last | ⟨r, n, more⟩
   · subst s
-    icases (reading_branch tid l β ν ty q oneReader).mp $$ Hstate with
-      ⟨Hrestore, _, %p, %full, Hrest⟩
-    imod count_reader_release_last γ ν q $$ Hauth Hfrag with Hauth
-    have split := (lft_tok_fractional (GF := GF) G.atomicName ν).fractional q p
-    rw [full] at split
-    ihave Hfull := split.mpr $$ [$Hν $Hrest]
-    iunfold refcellRestore at Hrestore
-    ihave Hstep := Hrestore $$ Hfull
-    iapply step_fupd_wand $$ Hstep [Hcount Hauth]
-    iintro Hpayload
+    isimp only [show stateCount (readingState ν q oneReader) - 1 = 0 from rfl] at Hcount
+    ihave Hstep := refcell_reader_release_last_idle tid l γ β ν ty q $$ Hcount Hauth Hstate Hν Hfrag
+    iapply step_fupd_wand $$ Hstep []
+    iintro Hidle
     iunfold refcellInvariant
     iexists (none : RefCellState)
-    isimp only [show stateCount (readingState ν q oneReader) - 1 = 0 from rfl] at Hcount
     isimp only [stateCount, refcellBranch]
-    iframe Hcount Hauth Hpayload
+    iunfold refcellIdle at Hidle
+    iexact Hidle
   · subst s
     ihave Hstep := refcell_reader_release_more_step tid l γ β ν ty q r n $$ Hcount Hauth Hstate Hν Hfrag
     iapply step_fupd_wand $$ Hstep []

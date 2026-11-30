@@ -61,6 +61,9 @@ and flags ignored outside IDX mode are outside the slice. The same applies
 to admission, RESP encoding, lookup metadata, ACL, transactions, replication,
 and cluster routing. Upstream implementation refinement is unproved.
 
+The [bounded LCS wire profile](experimental/wire-lcs.md) adds byte argv,
+framing, shared histories and clean EXEC for these decoded forms.
+
 ## Sources and checks
 
 | Pinned artifact | SHA-256 |

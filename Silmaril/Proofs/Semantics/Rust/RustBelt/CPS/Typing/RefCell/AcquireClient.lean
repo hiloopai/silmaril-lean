@@ -36,22 +36,27 @@ private theorem fixed_value (v : Value) (name : String) (arg : Expr) :
 
 attribute [local simp] closed_value_at fixed_value
   optionDropNone optionDropGuard optionDropCopy optionDropSome optionDropCase
+  optionWithGuard optionCopyGuard optionSomeGuard optionCaseGuard
   sumPayloadPath memcpyExpr deleteExpr newExpr
   Expr.letIn Expr.Closed Expr.isClosed Expr.areClosed Expr.substBinder Expr.subst Expr.substEach
   Binder.names Binder.name? List.filterMap
 
-private theorem option_layout (α : Lft) (ty : PackedType GF) (tid : NaInvPoolName)
+omit [ElemG GF (constOF RefCellGhost)] in
+private theorem option_layout (guard : PackedType GF) (width : guard.size = 2) (tid : NaInvPoolName)
     (vs : List Value) :
-    (refmutOption α ty).own tid vs ⊢
+    (packedSum [packedUnit, guard]).own tid vs ⊢
       (∃ pad : List Value, ⌜vs = .lit (.int 0) :: pad ∧ pad.length = 2⌝) ∨
       (∃ fields : List Value, ⌜vs = .lit (.int 1) :: fields ∧ fields.length = 2⌝ ∗
-        refmutOwnership α ty tid fields) := by
-  change sumOwnership (refmutOptionVariants α ty) tid vs ⊢ _
+        guard.own tid fields) := by
+  let variants := [packedUnit, guard]
+  have lenSum : 1 + sumPayloadSize variants = 3 := by
+    simp [variants, sumPayloadSize, show (packedUnit (GF := GF)).size = 0 from rfl, width]
+  change sumOwnership variants tid vs ⊢ _
   iunfold sumOwnership
   iintro ⟨%i, Hown⟩
   cases i with
   | zero =>
-    have lookup : (refmutOptionVariants α ty)[0]? = some packedUnit := rfl
+    have lookup : variants[0]? = some packedUnit := rfl
     isimp only [lookup] at Hown
     icases Hown with ⟨%payload, %pad, %eq, %len, Hunit⟩
     isimp only [show (packedUnit (GF := GF)).own = unitOwnership from rfl, unitOwnership] at Hunit
@@ -61,18 +66,20 @@ private theorem option_layout (α : Lft) (ty : PackedType GF) (tid : NaInvPoolNa
     ileft
     iexists pad
     ipureintro
+    rw [lenSum] at len
     change (Value.lit (.int 0) :: [] ++ pad).length = 3 at len
     exact ⟨rfl, by simpa using len⟩
   | succ i =>
     cases i with
     | zero =>
-      have lookup : (refmutOptionVariants α ty)[1]? = some (refmutType α ty) := rfl
+      have lookup : variants[1]? = some guard := rfl
       isimp only [lookup] at Hown
       icases Hown with ⟨%payload, %pad, %eq, %len, Hguard⟩
-      isimp only [show (refmutType α ty).own = refmutOwnership α ty from rfl] at Hguard
-      have sized := refmut_own_size α ty tid payload
+      have sized := owned_size guard tid payload
       icases persistent_entails_right sized $$ Hguard with ⟨%payloadLen, Hguard⟩
       subst vs
+      rw [width] at payloadLen
+      rw [lenSum] at len
       change (Value.lit (.int 1) :: payload ++ pad).length = 3 at len
       simp only [List.length_cons, List.length_append] at len
       have empty : pad = [] := List.length_eq_zero_iff.mp (by omega)
@@ -83,7 +90,7 @@ private theorem option_layout (α : Lft) (ty : PackedType GF) (tid : NaInvPoolNa
       ipureintro
       exact ⟨by simp, payloadLen⟩
     | succ i =>
-      have lookup : (refmutOptionVariants α ty)[i.succ.succ]? = none := rfl
+      have lookup : variants[i.succ.succ]? = none := rfl
       isimp only [lookup] at Hown
       icases Hown with ⟨⟩
 
@@ -115,21 +122,25 @@ private theorem wp_read_option_tag (l : Location) (tag : Int) (tail : List Value
   isimp only [unfoldVec]
   iframe Htag Htail
 
-private theorem wp_option_some_drop (α : Lft) (ty : PackedType GF) (tid : NaInvPoolName)
-    (l : Location) (fields : List Value) (sized : fields.length = 2) :
+omit [ElemG GF (constOF RefCellGhost)] in
+private theorem wp_option_some_guard (α : Lft) (variant : PackedType GF) (width : variant.size = 2)
+    (tid : NaInvPoolName)
+    (l : Location) (fields : List Value) (sized : fields.length = 2)
+    (onGuard : Option Value) (post : Value → IProp GF) :
     ⊢ lftCtx -∗ NonAtomicInvariant.own tid ⊤ -∗ localCtx [(α, [])] -∗
       mapstoVec l 1 (.lit (.int 1) :: fields) -∗ freeable l 1 3 -∗
-      refmutOwnership α ty tid fields -∗
-      WP (optionDropSome (.lit (.loc l))) {{ _v, ⌜True⌝ }} := by
+      variant.own tid fields -∗
+      (∀ g : Value, NonAtomicInvariant.own tid ⊤ -∗ localCtx [(α, [])] -∗
+        packedBox variant tid [g] -∗ WP (optionGuardCall onGuard g.toExpr) {{ post }}) -∗
+      WP (optionSomeGuard onGuard (.lit (.loc l))) {{ post }} := by
   let L : LocalCtx := [(α, [])]
   let option : Value := .lit (.loc l)
   let src := Expr.lit (.loc (l.shift 1))
   let after := Expr.letIn (.named "payload") (sumPayloadPath option.toExpr)
-    (optionDropCopy option.toExpr (.var "r") (.var "payload"))
-  let post : Value → IProp GF := fun _ => iprop(⌜True⌝)
-  have afterClosed : after.Closed ["r"] := by simp [after]
+    (optionCopyGuard onGuard option.toExpr (.var "r") (.var "payload"))
+  have afterClosed : after.Closed ["r"] := by cases onGuard <;> simp [after, optionGuardCall]
   have addr : option.toExpr = .lit (.loc l) := rfl
-  iintro #HLft Hpool HL Hcells Hfree Hloan
+  iintro #HLft Hpool HL Hcells Hfree Hloan Hnext
   ihave #HE : externalCtx (GF := GF) [] $$ []
   · iunfold externalCtx
     itrivial
@@ -137,19 +148,19 @@ private theorem wp_option_some_drop (α : Lft) (ty : PackedType GF) (tid : NaInv
       iprop(mapsto l 1 (.lit (.int 1)) ∗ mapstoVec (l.shift 1) 1 fields) := rfl
   isimp only [cells] at Hcells
   icases Hcells with ⟨Htag, Hsrc⟩
-  isimp only [show optionDropSome (.lit (.loc l)) = .letIn (.named "r") (newExpr 2) after from rfl]
-  iapply wp_new_then [] L tid 2 after afterClosed post $$ HLft HE Hpool HL [Htag Hsrc Hfree Hloan]
+  isimp only [show optionSomeGuard onGuard (.lit (.loc l)) = .letIn (.named "r") (newExpr 2) after from rfl]
+  iapply wp_new_then [] L tid 2 after afterClosed post $$ HLft HE Hpool HL [Htag Hsrc Hfree Hloan Hnext]
   iintro %g Hpool HL Hbox
   cases g
   case' lit literal => cases literal
   case lit.loc guard =>
     let gv : Value := .lit (.loc guard)
-    let copy := optionDropCopy option.toExpr gv.toExpr (.var "payload")
-    let finish := optionDropGuard option.toExpr gv.toExpr
-    have copyClosed : copy.Closed ["payload"] := by simp [copy]
-    have finishClosed : finish.Closed [] := by simp [finish]
+    let copy := optionCopyGuard onGuard option.toExpr gv.toExpr (.var "payload")
+    let finish := optionWithGuard onGuard option.toExpr gv.toExpr
+    have copyClosed : copy.Closed ["payload"] := by cases onGuard <;> simp [copy, optionGuardCall]
+    have finishClosed : finish.Closed [] := by cases onGuard <;> simp [finish, optionGuardCall]
     have inst : after.subst "r" gv.toExpr =
-        .letIn (.named "payload") (sumPayloadPath option.toExpr) copy := by simp [after, copy]
+        .letIn (.named "payload") (sumPayloadPath option.toExpr) copy := by cases onGuard <;> simp [after, copy, optionGuardCall]
     isimp only [show (Value.lit (.loc guard)).toExpr = gv.toExpr from rfl, inst]
     iunfold boxOwnership at Hbox
     icases Hbox with ⟨⟨%old, Hdst, Hlen⟩, HdstFree⟩
@@ -169,16 +180,16 @@ private theorem wp_option_some_drop (α : Lft) (ty : PackedType GF) (tid : NaInv
         .letIn .anon (memcpyExpr (.lit (.loc guard)) (.lit (.int 2)) src) finish := by
       have a : (Value.lit (.loc (l.shift 1))).toExpr = src := rfl
       have b : gv.toExpr = .lit (.loc guard) := rfl
-      simp [copy, finish, a, b, src]
+      cases onGuard <;> simp [copy, finish, a, b, src, optionGuardCall]
     isimp only [reduced, src]
     iapply wp_copy_then 2 guard (l.shift 1) 1 old fields oldLen sized
-      finish finishClosed post $$ Hdst Hsrc [Htag Hloan HdstFree Hfree Hpool HL]
+      finish finishClosed post $$ Hdst Hsrc [Htag Hloan HdstFree Hfree Hpool HL Hnext]
     iintro Hdst Hsrc
-    let drop := Expr.app refmutDrop.toExpr [optionDropDone.toExpr, gv.toExpr]
-    have dropClosed : drop.Closed [] := by simp [drop]
+    let drop := optionGuardCall onGuard gv.toExpr
+    have dropClosed : drop.Closed [] := by cases onGuard <;> simp [drop, optionGuardCall]
     isimp only [show finish = .letIn .anon (deleteExpr 3 option.toExpr) drop from rfl]
     iapply wp_delete_then [] L tid 3 (uninitOwnership 3) (uninit_ownership_has_size 3)
-      option drop dropClosed post $$ HLft HE Hpool HL [Htag Hsrc Hfree] [Hdst HdstFree Hloan]
+      option drop dropClosed post $$ HLft HE Hpool HL [Htag Hsrc Hfree] [Hdst HdstFree Hloan Hnext]
     · isimp only [option, boxOwnership]
       isplitr [Hfree]
       · inext
@@ -191,46 +202,51 @@ private theorem wp_option_some_drop (α : Lft) (ty : PackedType GF) (tid : NaInv
       · iapply later_intro $$ Hfree
     iintro Hpool HL
     isimp only [drop]
-    iapply wp_refmut_drop_call α ty tid optionDropDone gv post $$ HLft Hpool HL [Hdst HdstFree Hloan] []
-    · isimp only [show packedBox (refmutType α ty) = boxOwnership 2 (refmutOwnership α ty) from rfl,
-        gv, boxOwnership]
-      isplitr [HdstFree]
-      · inext
-        iexists fields
-        iframe Hdst Hloan
-      · iapply later_intro $$ HdstFree
-    iintro %u _ _ _
-    have done : (▷ WP (Expr.lit (.int 1)) {{ post }}) ⊢
-        WP (Expr.app optionDropDone.toExpr [u.toExpr]) {{ post }} :=
-      wp_rec_values .anon [.anon] (.lit (.int 1)) rfl [u] rfl post
-    iapply done
-    inext
-    iapply wp_value (show Language.IntoVal (.lit (.int 1) : Expr) (.lit (.int 1)) from ⟨rfl⟩)
-    itrivial
+    iapply Hnext $$ %gv Hpool HL [Hdst HdstFree Hloan]
+    have guardBox : packedBox variant = boxOwnership 2 variant.own := by
+      unfold packedBox
+      rw [width]
+    isimp only [guardBox, gv, boxOwnership]
+    isplitr [HdstFree]
+    · inext
+      iexists fields
+      iframe Hdst Hloan
+    · iapply later_intro $$ HdstFree
   all_goals
     iunfold boxOwnership at Hbox
     icases Hbox with ⟨⟩
 
-private theorem wp_option_drop_case (α : Lft) (ty : PackedType GF) (tid : NaInvPoolName) (r : Value) :
+omit [ElemG GF (constOF RefCellGhost)] in
+theorem wp_option_case_sized_guard (α : Lft) (variant : PackedType GF) (width : variant.size = 2)
+    (tid : NaInvPoolName) (r : Value)
+    (onGuard : Option Value) (post : Value → IProp GF) :
     ⊢ lftCtx -∗ NonAtomicInvariant.own tid ⊤ -∗ localCtx [(α, [])] -∗
-      packedBox (refmutOption α ty) tid [r] -∗
-      WP (optionDropCase r.toExpr) {{ _v, ⌜True⌝ }} := by
-  let post : Value → IProp GF := fun _ => iprop(⌜True⌝)
+      packedBox (packedSum [packedUnit, variant]) tid [r] -∗
+      (NonAtomicInvariant.own tid ⊤ -∗ localCtx [(α, [])] -∗ post (.lit (.int 0))) -∗
+      (∀ g : Value, NonAtomicInvariant.own tid ⊤ -∗ localCtx [(α, [])] -∗
+        packedBox variant tid [g] -∗ WP (optionGuardCall onGuard g.toExpr) {{ post }}) -∗
+      WP (optionCaseGuard onGuard r.toExpr) {{ post }} := by
   let L : LocalCtx := [(α, [])]
-  iintro #HLft Hpool HL Hbox
-  have box : packedBox (refmutOption α ty) = boxOwnership 3 (refmutOption α ty).own := rfl
+  iintro #HLft Hpool HL Hbox HnonePost Hnext
+  let opt := packedSum [packedUnit, variant]
+  have optWidth : opt.size = 3 := by
+    change 1 + sumPayloadSize [packedUnit, variant] = 3
+    simp [sumPayloadSize, show (packedUnit (GF := GF)).size = 0 from rfl, width]
+  have box : packedBox (packedSum [packedUnit, variant]) = boxOwnership 3 opt.own := by
+    change boxOwnership opt.size opt.own = _
+    rw [optWidth]
   isimp only [box] at Hbox
   cases r
   case' lit literal => cases literal
   case lit.loc l =>
     let rv : Value := .lit (.loc l)
     let addr := Expr.lit (.loc l)
-    let branches := [optionDropNone addr, optionDropSome addr]
-    have code : optionDropCase (Value.lit (.loc l)).toExpr = .case (.read .na1 addr) branches := rfl
+    let branches := [optionDropNone addr, optionSomeGuard onGuard addr]
+    have code : optionCaseGuard onGuard (Value.lit (.loc l)).toExpr = .case (.read .na1 addr) branches := rfl
     isimp only [code]
     iunfold boxOwnership at Hbox
     icases Hbox with ⟨⟨%vs, Hcells, Hown⟩, Hfree⟩
-    ihave Hlayout := later_mono (option_layout α ty tid vs) $$ Hown
+    ihave Hlayout := later_mono (option_layout variant width tid vs) $$ Hown
     icases Hlayout with (Hnone | Hsome)
     · icases Hnone with ⟨%pad, Hfacts⟩
       iapply fupd_wp
@@ -239,7 +255,7 @@ private theorem wp_option_drop_case (α : Lft) (ty : PackedType GF) (tid : NaInv
       subst vs
       imodintro
       iapply wp_read_option_tag l 0 pad branches (optionDropNone addr) (by decide) rfl post $$
-        Hcells [Hfree Hpool HL]
+        Hcells [Hfree Hpool HL HnonePost]
       inext
       iintro Hcells
       ihave #HE : externalCtx (GF := GF) [] $$ []
@@ -248,7 +264,7 @@ private theorem wp_option_drop_case (α : Lft) (ty : PackedType GF) (tid : NaInv
       have branch : optionDropNone addr = .letIn .anon (deleteExpr 3 rv.toExpr) (.lit (.int 0)) := rfl
       isimp only [branch]
       iapply wp_delete_then [] L tid 3 (uninitOwnership 3) (uninit_ownership_has_size 3)
-        rv (.lit (.int 0)) rfl post $$ HLft HE Hpool HL [Hcells Hfree] []
+        rv (.lit (.int 0)) rfl post $$ HLft HE Hpool HL [Hcells Hfree] [HnonePost]
       · iunfold rv, boxOwnership
         isplitr [Hfree]
         · inext
@@ -258,23 +274,33 @@ private theorem wp_option_drop_case (α : Lft) (ty : PackedType GF) (tid : NaInv
           ipureintro
           simp [len]
         · iapply later_intro $$ Hfree
-      iintro _ _
+      iintro Hpool HL
       iapply wp_value (show Language.IntoVal (.lit (.int 0) : Expr) (.lit (.int 0)) from ⟨rfl⟩)
-      itrivial
+      iapply HnonePost $$ Hpool HL
     · icases Hsome with ⟨%fields, Hfacts, Hloan⟩
       iapply fupd_wp
       imod Hfacts with %facts
       obtain ⟨eq, len⟩ := facts
       subst vs
       imodintro
-      iapply wp_read_option_tag l 1 fields branches (optionDropSome addr) (by decide) rfl post $$
-        Hcells [Hfree Hloan Hpool HL]
+      iapply wp_read_option_tag l 1 fields branches (optionSomeGuard onGuard addr) (by decide) rfl post $$
+        Hcells [Hfree Hloan Hpool HL Hnext]
       inext
       iintro Hcells
-      iapply wp_option_some_drop α ty tid l fields len $$ HLft Hpool HL Hcells Hfree Hloan
+      iapply wp_option_some_guard α variant width tid l fields len onGuard post $$ HLft Hpool HL Hcells Hfree Hloan Hnext
   all_goals
     iunfold boxOwnership at Hbox
     icases Hbox with ⟨⟩
+
+theorem wp_option_case_guard (α : Lft) (ty : PackedType GF) (tid : NaInvPoolName) (r : Value)
+    (onGuard : Option Value) (post : Value → IProp GF) :
+    ⊢ lftCtx -∗ NonAtomicInvariant.own tid ⊤ -∗ localCtx [(α, [])] -∗
+      packedBox (refmutOption α ty) tid [r] -∗
+      (NonAtomicInvariant.own tid ⊤ -∗ localCtx [(α, [])] -∗ post (.lit (.int 0))) -∗
+      (∀ g : Value, NonAtomicInvariant.own tid ⊤ -∗ localCtx [(α, [])] -∗
+        packedBox (refmutType α ty) tid [g] -∗ WP (optionGuardCall onGuard g.toExpr) {{ post }}) -∗
+      WP (optionCaseGuard onGuard r.toExpr) {{ post }} :=
+  wp_option_case_sized_guard α (refmutType α ty) rfl tid r onGuard post
 
 theorem wp_refcell_acquire_case_drop (α : Lft) (ty : PackedType GF) (tid : NaInvPoolName) (x : Value) :
     ⊢ lftCtx -∗ NonAtomicInvariant.own tid ⊤ -∗ localCtx [(α, [])] -∗
@@ -288,12 +314,26 @@ theorem wp_refcell_acquire_case_drop (α : Lft) (ty : PackedType GF) (tid : NaIn
   let post : Value → IProp GF := fun _ => iprop(⌜True⌝)
   have closed : body.Closed (Binder.names [.anon, .named "option"]) := optionDropCont.closed
   have subst : body.substValues [.anon, .named "option"] [optionDropCont, r] =
-      some (optionDropCase r.toExpr) := by simp [body, Expr.substValues, Expr.substList]
+      some (optionDropCase r.toExpr) := by simp [body, optionGuardCall, Expr.substValues, Expr.substList]
   have inspect : (▷ WP (optionDropCase r.toExpr) {{ post }}) ⊢
       WP (Expr.app optionDropCont.toExpr [r.toExpr]) {{ post }} :=
     wp_rec_values .anon [.named "option"] body closed [r] subst post
   iapply inspect
   inext
-  iapply wp_option_drop_case α ty tid r $$ HLft Hpool HL Hbox
+  iunfold optionDropCase
+  iapply wp_option_case_guard α ty tid r none post $$ HLft Hpool HL Hbox [] []
+  · iintro _ _
+    itrivial
+  iintro %g Hpool HL Hguard
+  iunfold optionGuardCall
+  iapply wp_refmut_drop_call α ty tid optionDropDone g post $$ HLft Hpool HL Hguard []
+  iintro %u _ _ _
+  have done : (▷ WP (Expr.lit (.int 1)) {{ post }}) ⊢
+      WP (Expr.app optionDropDone.toExpr [u.toExpr]) {{ post }} :=
+    wp_rec_values .anon [.anon] (.lit (.int 1)) rfl [u] rfl post
+  iapply done
+  inext
+  iapply wp_value (show Language.IntoVal (.lit (.int 1) : Expr) (.lit (.int 1)) from ⟨rfl⟩)
+  itrivial
 
 end Silmaril.Proofs.Semantics.Rust.RustBelt.CPS.Typing.RefCell

@@ -63,12 +63,12 @@ private theorem readLength_iff (lower upper : Nat) (bytes : Bytes) (n : Nat) (re
       bind_ok_iff]
     exact ⟨rest, (readLiteral_iff ..).mpr rfl, rfl⟩
 
-private theorem readBulk_iff (bytes arg rest : Bytes) :
-    readBulk bytes = .ok (arg, rest) ↔
-      ∃ wire, Grammar.Bulk wire arg ∧ bytes = wire ++ rest := by
+private theorem readBulk_iff {maxBulkLen : Nat} (bytes arg rest : Bytes) :
+    readBulkAt maxBulkLen bytes = .ok (arg, rest) ↔
+      ∃ wire, Grammar.BulkAt maxBulkLen wire arg ∧ bytes = wire ++ rest := by
   constructor
   · intro read
-    simp only [readBulk, bind_ok_iff] at read
+    simp only [readBulkAt, bind_ok_iff] at read
     obtain ⟨header, hheader, ⟨n, payload⟩, hlength, read⟩ := read
     obtain ⟨tail, htail, equal⟩ := read
     change Except.ok _ = Except.ok _ at equal
@@ -87,7 +87,7 @@ private theorem readBulk_iff (bytes arg rest : Bytes) :
     simp only [List.append_assoc]
     rw [← hsplit, List.take_append_drop]
   · rintro ⟨_, ⟨line, hline, rfl⟩, rfl⟩
-    simp only [readBulk, bind_ok_iff, List.append_assoc]
+    simp only [readBulkAt, bind_ok_iff, List.append_assoc]
     refine ⟨_, (readLiteral_iff ..).mpr rfl, (arg.length, arg ++ Grammar.crlf ++ rest), ?_, ?_⟩
     · exact (readLength_iff ..).mpr ⟨line, hline, by simp [List.append_assoc]⟩
     · refine ⟨rest, ?_, ?_⟩
@@ -95,37 +95,37 @@ private theorem readBulk_iff (bytes arg rest : Bytes) :
         exact (readLiteral_iff ..).mpr rfl
       · simp [List.append_assoc, pure, Except.pure]
 
-private theorem readBulks_sound (count : Nat) (bytes : Bytes) (acc argv : List Bytes)
-    (rest : Bytes) (read : readBulks count bytes acc = .ok (argv, rest)) :
-    ∃ wire args, Grammar.Bulks wire args ∧ args.length = count ∧
+private theorem readBulks_sound {maxBulkLen : Nat} (count : Nat) (bytes : Bytes) (acc argv : List Bytes)
+    (rest : Bytes) (read : readBulksAt maxBulkLen count bytes acc = .ok (argv, rest)) :
+    ∃ wire args, Grammar.BulksAt maxBulkLen wire args ∧ args.length = count ∧
       bytes = wire ++ rest ∧ argv = acc.reverse ++ args := by
   induction count generalizing bytes acc with
   | zero =>
-    simp only [readBulks, Except.ok.injEq, Prod.mk.injEq] at read
+    simp only [readBulksAt, Except.ok.injEq, Prod.mk.injEq] at read
     exact ⟨[], [], .nil, rfl, read.2, by simpa using read.1.symm⟩
   | succ count ih =>
-    simp only [readBulks, bind_ok_iff] at read
+    simp only [readBulksAt, bind_ok_iff] at read
     obtain ⟨⟨arg, tail⟩, bulk, more⟩ := read
     obtain ⟨wire, hwire, rfl⟩ := (readBulk_iff ..).mp bulk
     obtain ⟨body, args, hbody, length, rfl, rfl⟩ := ih tail (arg :: acc) more
     exact ⟨wire ++ body, arg :: args, .cons hwire hbody, by simp [length],
       by rw [List.append_assoc], by simp [List.reverse_cons, List.append_assoc]⟩
 
-private theorem readBulks_complete {wire : Bytes} {args : List Bytes}
-    (h : Grammar.Bulks wire args) (rest : Bytes) (acc : List Bytes) :
-    readBulks args.length (wire ++ rest) acc = .ok (acc.reverse ++ args, rest) := by
+private theorem readBulks_complete {maxBulkLen : Nat} {wire : Bytes} {args : List Bytes}
+    (h : Grammar.BulksAt maxBulkLen wire args) (rest : Bytes) (acc : List Bytes) :
+    readBulksAt maxBulkLen args.length (wire ++ rest) acc = .ok (acc.reverse ++ args, rest) := by
   induction h generalizing acc with
-  | nil => simp [readBulks]
+  | nil => simp [readBulksAt]
   | @cons first body arg args hfirst _ ih =>
-    simp only [List.length_cons, readBulks, List.append_assoc, bind_ok_iff]
+    simp only [List.length_cons, readBulksAt, List.append_assoc, bind_ok_iff]
     refine ⟨(arg, body ++ rest), (readBulk_iff ..).mpr ⟨first, hfirst, rfl⟩, ?_⟩
     simpa only [List.reverse_cons, List.append_assoc, List.singleton_append] using ih (arg :: acc)
 
-theorem readFrame_iff (bytes : Bytes) (argv : List Bytes) (rest : Bytes) :
-    readFrame bytes = .ok (argv, rest) ↔ ∃ wire, Frame wire argv ∧ bytes = wire ++ rest := by
+theorem readFrameAt_iff (maxBulkLen : Nat) (bytes : Bytes) (argv : List Bytes) (rest : Bytes) :
+    readFrameAt maxBulkLen bytes = .ok (argv, rest) ↔ ∃ wire, FrameAt maxBulkLen wire argv ∧ bytes = wire ++ rest := by
   constructor
   · intro read
-    simp only [readFrame, bind_ok_iff] at read
+    simp only [readFrameAt, bind_ok_iff] at read
     obtain ⟨header, hheader, ⟨count, body⟩, hcount, hbody⟩ := read
     obtain ⟨line, hline, rfl⟩ := (readLength_iff ..).mp hcount
     obtain ⟨wire, args, hwire, rfl, rfl, argsEq⟩ := readBulks_sound _ _ _ _ _ hbody
@@ -135,16 +135,16 @@ theorem readFrame_iff (bytes : Bytes) (argv : List Bytes) (rest : Bytes) :
     exact ⟨[0x2a] ++ line ++ wire, ⟨line, wire, hline, hwire, rfl⟩, by
       simp only [List.append_assoc]⟩
   · rintro ⟨_, ⟨line, body, hline, hbody, rfl⟩, rfl⟩
-    simp only [readFrame, bind_ok_iff, List.append_assoc]
+    simp only [readFrameAt, bind_ok_iff, List.append_assoc]
     refine ⟨_, (readLiteral_iff ..).mpr rfl, (argv.length, body ++ rest),
       (readLength_iff ..).mpr ⟨line, hline, rfl⟩, ?_⟩
     simpa using readBulks_complete hbody rest []
 
 theorem parseFrame_iff (bytes : Bytes) (argv : List Bytes) (rest : Bytes) :
     parseFrame? bytes = some (argv, rest) ↔ ∃ wire, Frame wire argv ∧ bytes = wire ++ rest := by
-  rw [← readFrame_iff]
+  rw [← readFrameAt_iff]
   unfold parseFrame?
-  cases readFrame bytes <;> simp [Except.toOption]
+  cases h : readFrameAt maxBulkLength bytes <;> simp [Except.toOption, readFrame, h]
 
 theorem parseRequest_iff (bytes : Bytes) (command : Command) :
     parseRequest bytes = .ok command ↔ Request bytes command := by

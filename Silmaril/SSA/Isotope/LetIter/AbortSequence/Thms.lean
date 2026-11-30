@@ -34,6 +34,14 @@ theorem AbortEquiv.sequence (ha : HasType Φ Γ β a Silmaril.empty) :
 theorem AbortEquiv.symm (h : AbortEquiv pe Γ β a b A) : AbortEquiv pe Γ β b a A :=
   AbortEquiv.symm_proof h
 
+/-- The extension is conservative at a free context if exact equivalence
+already sequences every empty scrutinee at that context. -/
+theorem AbortEquiv.toEquiv_of_sequence
+    (sequence : ∀ {k : Nat} {δ : BoundCtx τ k} {t : Tm ν Φ k} {B : τ},
+      HasType Φ Γ δ t Silmaril.empty → Equiv pe Γ δ (.abort t) (.let₁ t (.abort (.bv 0))) B)
+    (h : AbortEquiv pe Γ β a b A) : Equiv pe Γ β a b A :=
+  AbortEquiv.toEquiv_of_sequence_proof sequence h
+
 /-- Pure typed substitutions preserve the full extension, including its exact equations. -/
 theorem AbortEquiv.bsubst (h : AbortEquiv pe Γ β a b A) (s : PureTypedSubst pe Γ β δ σ) :
     AbortEquiv pe Γ δ (Tm.bsubst σ a) (Tm.bsubst σ b) A :=

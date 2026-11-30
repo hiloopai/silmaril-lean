@@ -2,6 +2,7 @@ module
 
 import Silmaril.Data.IncludeBytes
 import Silmaril.Formats.Arrow.Body.Defs
+import Silmaril.Formats.Arrow.BodyCompression.Lz4Frame.Tests
 import Silmaril.Formats.Arrow.StreamWriter.Defs
 import Silmaril.Formats.Arrow.FileWriter.Defs
 import Lean.Data.Json.FromToJson.Basic
@@ -13,6 +14,8 @@ import Silmaril.Formats.Arrow.Dictionary.Stream.Mixed.Signed.Tests
 import Silmaril.Formats.Arrow.Dictionary.Stream.Mixed.Integer.Tests
 import Silmaril.Formats.Arrow.Dictionary.Stream.Mixed.Values.Tests
 import Silmaril.Formats.Arrow.Dictionary.Stream.Mixed.Values.Delta.Tests
+import Silmaril.Formats.Arrow.Dictionary.Stream.Mixed.Values.Replacement.Tests
+import Silmaril.Formats.Arrow.Dictionary.Stream.Mixed.Values.Replacement.Writer.Tests
 import Silmaril.Formats.Arrow.Dictionary.Stream.Mixed.Values.Delta.Writer.Tests
 import Silmaril.Formats.Arrow.Dictionary.Stream.Mixed.Values.Writer.Tests
 import Silmaril.Formats.Arrow.Dictionary.Stream.Mixed.Integer.Writer.Tests
@@ -463,6 +466,7 @@ public def main (args : List String) : IO Unit := do
   check "schema-only stream" (zeroBatches.fields == schema && zeroBatches.batches.isEmpty)
   IO.println "Arrow IPC V5 metadata: 1129 split points, 1128 truncations, and malformed, unsupported and limit cases passed"
   bodyRegressions bytes
+  BodyCompression.Lz4Frame.Tests.run
   IO.println "Arrow IPC V5 body: ordered PyArrow rows across 1129 split points and malformed-body and budget cases passed"
   PhysicalWriterTests.run bodyDirectory
   PhysicalWriterTests.runStreams streamDirectory
@@ -476,6 +480,8 @@ public def main (args : List String) : IO Unit := do
   Dictionary.Stream.Mixed.Integer.Tests.run
   Dictionary.Stream.Mixed.Values.Tests.run
   Dictionary.Stream.Mixed.Values.Delta.Tests.run
+  Dictionary.Stream.Mixed.Values.Replacement.Tests.run
+  Dictionary.Stream.Mixed.Values.Replacement.Writer.Tests.run streamDirectory
   Dictionary.Stream.Mixed.Values.Delta.Writer.Tests.run streamDirectory
   Dictionary.Stream.Mixed.Integer.Writer.Tests.run streamDirectory
   Dictionary.Stream.Mixed.Values.Writer.Tests.run streamDirectory

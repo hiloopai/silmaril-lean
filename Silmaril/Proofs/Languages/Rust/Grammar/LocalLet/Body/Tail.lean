@@ -167,6 +167,16 @@ private theorem tailExpr {trees : List TokenTree} {expr : Expr} {depth fuel eof 
     rw [Parser.parseExpr]
     simp [noBrace, parsed, tailNotLoop derives, noAssign, bind, Except.bind, pure, Except.pure]
 
+private theorem tailNotLocalExtern {trees : List TokenTree} {expr : Expr} {depth : Nat}
+    (derives : LetBodyTailExpr trees expr depth) (ending : Ending) (fuel eof : Nat) :
+    localExternStmtPrefix (fuel + 1) eof (trees ++ endingTokens ending) = .ok none := by
+  cases derives with
+  | named ident =>
+    have notUnsafe := identNeKeyword ident (keyword := "unsafe") rfl rfl
+    rcases ending with _ | ⟨semi, spacing⟩ <;>
+      simp [localExternStmtPrefix, localExternAttrs, endingTokens, semiToken, *]
+  | unit | shared | mutable => rfl
+
 private theorem endingExact {trees : List TokenTree} {ending : LetBodyEnding} {fuel eof : Nat}
     (derives : LetBodyEnd trees ending) (enough : ending.requiredFuel ≤ fuel) :
     parseBlockContents fuel ⟨trees, eof⟩ = .ok (ending.statements, ending.tailExpr) := by
@@ -178,10 +188,11 @@ private theorem endingExact {trees : List TokenTree} {ending : LetBodyEnding} {f
     | succ fuel =>
       have exprFuel := Nat.le_of_succ_le_succ enough
       have parsed := tailExpr (eof := eof) value none exprFuel
+      have noExtern := tailNotLocalExtern value none fuel eof
       obtain ⟨nonempty, noSemi, noLet, _⟩ := tailInputHead value none eof
-      simp only [endingTokens, List.append_nil] at parsed nonempty noSemi noLet
+      simp only [endingTokens, List.append_nil] at parsed nonempty noSemi noLet noExtern
       rw [parseBlockContents]
-      simp [nonempty, noSemi, noLet, parsed, LetBodyEnding.statements, LetBodyEnding.tailExpr,
+      simp [nonempty, noSemi, noLet, noExtern, parsed, LetBodyEnding.statements, LetBodyEnding.tailExpr,
         bind, Except.bind, pure, Except.pure]
   | @terminated trees expr depth span spacing value =>
     cases fuel with
@@ -189,13 +200,14 @@ private theorem endingExact {trees : List TokenTree} {ending : LetBodyEnding} {f
     | succ fuel =>
       have exprFuel := Nat.le_of_succ_le_succ enough
       have parsed := tailExpr (eof := eof) value (some (span, spacing)) exprFuel
+      have noExtern := tailNotLocalExtern value (some (span, spacing)) fuel eof
       obtain ⟨nonempty, noSemi, noLet, _⟩ := tailInputHead value (some (span, spacing)) eof
-      simp only [endingTokens] at parsed nonempty noSemi noLet
+      simp only [endingTokens] at parsed nonempty noSemi noLet noExtern
       have empty : parseBlockContents fuel ⟨[], eof⟩ = .ok ([], none) :=
         bodyContentsExact .empty (by show 1 ≤ fuel; omega)
       rw [parseBlockContents]
       simp only [noSemi]
-      simp [nonempty, noLet, parsed, empty, require, punct,
+      simp [nonempty, noLet, noExtern, parsed, empty, require, punct,
         LetBodyEnding.statements, LetBodyEnding.tailExpr, bind, Except.bind, pure, Except.pure]
 
 private theorem bodyWithTailExact {trees : List TokenTree} {entries : List LetBodyEntry}

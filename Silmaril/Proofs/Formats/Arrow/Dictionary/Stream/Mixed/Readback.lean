@@ -208,16 +208,18 @@ private theorem after_bases_wire {limits : Many.Limits} {input : KBytes} {fields
       have matched := binding_match bound
       exact ⟨matched, records_wire wf matched _ _ _⟩
 
-theorem open_schema_with_wire {α : Type} {parse : Silmaril.Formats.Arrow.Limits → KBytes → Except Silmaril.Formats.Arrow.Error (List α)}
-    {dictionaries : List α → List Dictionary.Field} {limits : Many.Limits} {input : KBytes}
-    {fields : List α} {cursor : Cursor}
-    (opened : openSchemaWith parse dictionaries limits input = .ok (fields, cursor)) :
-    input.len ≤ limits.stream.wireBytes ∧ input.wf = true ∧ ((dictionaries fields).map (·.id)).Nodup ∧
+theorem open_schema_as_wire {α β : Type}
+    {parse : Silmaril.Formats.Arrow.Limits → KBytes → Except Silmaril.Formats.Arrow.Error α}
+    {fieldsOf : α → List β} {dictionaries : List β → List Dictionary.Field}
+    {limits : Many.Limits} {input : KBytes} {schema : α} {cursor : Cursor}
+    (opened : openSchemaAs parse fieldsOf dictionaries limits input = .ok (schema, cursor)) :
+    input.len ≤ limits.stream.wireBytes ∧ input.wf = true ∧
+    ((dictionaries (fieldsOf schema)).map (·.id)).Nodup ∧
     ∃ size, EnvelopeWire limits.stream.ipc input.toList 0 (.metadata size) ∧
       (input.slice 8 size).toList = (input.toList.drop 8).take size ∧
-      parse limits.stream.ipc (input.slice 8 size) = .ok fields ∧ schemaWork fields.length ≤ limits.work ∧
-      cursor = ⟨0, 8 + size, limits.work - schemaWork fields.length⟩ := by
-  unfold openSchemaWith at opened
+      parse limits.stream.ipc (input.slice 8 size) = .ok schema ∧ schemaWork (fieldsOf schema).length ≤ limits.work ∧
+      cursor = ⟨0, 8 + size, limits.work - schemaWork (fieldsOf schema).length⟩ := by
+  unfold openSchemaAs at opened
   split at opened
   · contradiction
   obtain ⟨⟨size, parsed⟩, schemaRead, opened⟩ := bind_ok opened
@@ -231,6 +233,17 @@ theorem open_schema_with_wire {α : Type} {parse : Silmaril.Formats.Arrow.Limits
     obtain ⟨budget, wf, envelope, bytes, schema⟩ := Stream.Internal.openWith_wire (mapError_ok schemaRead)
     exact ⟨budget, wf, distinct, size, envelope, bytes, schema, Nat.le_of_not_gt work, rfl⟩
   · contradiction
+
+theorem open_schema_with_wire {α : Type} {parse : Silmaril.Formats.Arrow.Limits → KBytes → Except Silmaril.Formats.Arrow.Error (List α)}
+    {dictionaries : List α → List Dictionary.Field} {limits : Many.Limits} {input : KBytes}
+    {fields : List α} {cursor : Cursor}
+    (opened : openSchemaWith parse dictionaries limits input = .ok (fields, cursor)) :
+    input.len ≤ limits.stream.wireBytes ∧ input.wf = true ∧ ((dictionaries fields).map (·.id)).Nodup ∧
+    ∃ size, EnvelopeWire limits.stream.ipc input.toList 0 (.metadata size) ∧
+      (input.slice 8 size).toList = (input.toList.drop 8).take size ∧
+      parse limits.stream.ipc (input.slice 8 size) = .ok fields ∧ schemaWork fields.length ≤ limits.work ∧
+      cursor = ⟨0, 8 + size, limits.work - schemaWork fields.length⟩ :=
+  open_schema_as_wire (fieldsOf := id) opened
 
 theorem read_wire {limits : Many.Limits} {input : KBytes} {trace : Mixed.Trace}
     (success : Mixed.read limits input = .ok trace) : TraceWire limits input trace := by

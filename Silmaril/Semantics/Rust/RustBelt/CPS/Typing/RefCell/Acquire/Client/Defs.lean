@@ -12,19 +12,32 @@ def optionDropDone : Value := .recursive .anon [.anon] (.lit (.int 1)) rfl
 def optionDropNone (option : Expr) : Expr :=
   .letIn .anon (deleteExpr 3 option) (.lit (.int 0))
 
-def optionDropGuard (option guard : Expr) : Expr :=
-  .letIn .anon (deleteExpr 3 option) (.app refmutDrop.toExpr [optionDropDone.toExpr, guard])
+def optionGuardCall (onGuard : Option Value) (guard : Expr) : Expr :=
+  match onGuard with
+  | some k => .app k.toExpr [guard]
+  | none => .app refmutDrop.toExpr [optionDropDone.toExpr, guard]
 
-def optionDropCopy (option guard payload : Expr) : Expr :=
-  .letIn .anon (memcpyExpr guard (.lit (.int 2)) payload) (optionDropGuard option guard)
+def optionWithGuard (onGuard : Option Value) (option guard : Expr) : Expr :=
+  .letIn .anon (deleteExpr 3 option) (optionGuardCall onGuard guard)
 
-def optionDropSome (option : Expr) : Expr :=
+def optionCopyGuard (onGuard : Option Value) (option guard payload : Expr) : Expr :=
+  .letIn .anon (memcpyExpr guard (.lit (.int 2)) payload) (optionWithGuard onGuard option guard)
+
+def optionSomeGuard (onGuard : Option Value) (option : Expr) : Expr :=
   .letIn (.named "r") (newExpr 2)
     (.letIn (.named "payload") (sumPayloadPath option)
-      (optionDropCopy option (.var "r") (.var "payload")))
+      (optionCopyGuard onGuard option (.var "r") (.var "payload")))
 
-def optionDropCase (option : Expr) : Expr :=
-  .case (.read .na1 option) [optionDropNone option, optionDropSome option]
+def optionCaseGuard (onGuard : Option Value) (option : Expr) : Expr :=
+  .case (.read .na1 option) [optionDropNone option, optionSomeGuard onGuard option]
+
+def optionDropGuard := optionWithGuard none
+
+def optionDropCopy := optionCopyGuard none
+
+def optionDropSome := optionSomeGuard none
+
+def optionDropCase := optionCaseGuard none
 
 def optionDropCont : Value :=
   .recursive .anon [.named "option"] (optionDropCase (.var "option")) rfl

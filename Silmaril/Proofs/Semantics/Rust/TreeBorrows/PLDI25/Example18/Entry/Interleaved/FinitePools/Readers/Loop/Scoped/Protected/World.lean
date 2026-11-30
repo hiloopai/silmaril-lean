@@ -42,24 +42,40 @@ private theorem retag_parent {m : Model} {borrow : Reborrow} {child : CallId} {s
   ⟨by simp [closed, retagRoot, replaceBlock, outside.symm],
     by simp [closed, retagRoot, replaceBlock, cell.symm], fun _ => rfl⟩
 
-theorem acquired_frame {m : Model} {borrow : Reborrow} {reads : Sparse.Place → Prop}
-    {child : CallId} {t s : Sparse.State} (programs : Programs m borrow reads)
+theorem acquired_frame_for {m : Model} {borrow : Reborrow} {reads : Sparse.Place → Prop}
+    {child : CallId} {t s : Sparse.State}
+    (readApart : ∀ p, reads p → p.location.1 ≠ borrow.location.1)
     (before : EmptyFrame m borrow reads child t s)
     (live : Live m borrow.location borrow.old s.nextTag child borrow.root
       (retagRoot t borrow.location borrow.old child borrow.root) (retagRoot s borrow.location borrow.old child borrow.root)) :
     LiveFrame m borrow reads child s.nextTag
       (retagRoot t borrow.location borrow.old child borrow.root) (retagRoot s borrow.location borrow.old child borrow.root) := by
   obtain ⟨_, _, _, parent, wf, _, _⟩ := Callee.Read.Scoped.Protected.close live [] []
-  exact ⟨live, fun p hp => Callee.Read.Scoped.Protected.retag_read before.frame.world (programs.readSite p hp) (before.frame.reads p hp),
+  exact ⟨live, fun p hp => Callee.Read.Scoped.Protected.retag_read before.frame.world (readApart p hp) (before.frame.reads p hp),
     Callee.Read.Scoped.Protected.resume_reserved before.frame.parent.held parent wf
       (retag_parent before.site.referent before.site.cell) (retag_parent before.site.referent before.site.cell)⟩
+
+theorem acquired_frame {m : Model} {borrow : Reborrow} {reads : Sparse.Place → Prop}
+    {child : CallId} {t s : Sparse.State} (programs : Programs m borrow reads)
+    (before : EmptyFrame m borrow reads child t s)
+    (live : Live m borrow.location borrow.old s.nextTag child borrow.root
+      (retagRoot t borrow.location borrow.old child borrow.root) (retagRoot s borrow.location borrow.old child borrow.root)) :
+    LiveFrame m borrow reads child s.nextTag
+      (retagRoot t borrow.location borrow.old child borrow.root) (retagRoot s borrow.location borrow.old child borrow.root) :=
+  acquired_frame_for programs.readSite before live
+
+theorem closed_frame_for {m : Model} {borrow : Reborrow} {reads : Sparse.Place → Prop}
+    {child : CallId} {via : Sparse.NumericTag} {t s : Sparse.State}
+    (readApart : ∀ p, reads p → p.location.1 ≠ borrow.location.1) (live : LiveFrame m borrow reads child via t s) :
+    Ready m reads (closed t child) (closed s child) := by
+  have keeps p hp := Callee.Read.Scoped.Protected.close_read live.world (readApart p hp) (live.reads p hp)
+  exact ⟨live.parent, keeps, keeps⟩
 
 theorem closed_frame {m : Model} {borrow : Reborrow} {reads : Sparse.Place → Prop}
     {child : CallId} {via : Sparse.NumericTag} {t s : Sparse.State}
     (programs : Programs m borrow reads) (live : LiveFrame m borrow reads child via t s) :
-    Ready m reads (closed t child) (closed s child) := by
-  have keeps p hp := Callee.Read.Scoped.Protected.close_read live.world (programs.readSite p hp) (live.reads p hp)
-  exact ⟨live.parent, keeps, keeps⟩
+    Ready m reads (closed t child) (closed s child) :=
+  closed_frame_for programs.readSite live
 
 private theorem overwrite_site {m : Model} {loc : Location} {old : Sparse.NumericTag} {root : Sparse.Item}
     {t s : Sparse.State} {p : Sparse.Place} {v w oldS : Sparse.Scalar}

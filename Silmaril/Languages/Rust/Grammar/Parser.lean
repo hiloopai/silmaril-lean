@@ -4,6 +4,8 @@ public import Silmaril.Languages.Rust.Grammar.Rules
 public import Silmaril.Languages.Rust.Token.Defs
 public import Silmaril.Languages.Rust.Syntax.AssociatedFunction.Defs
 public import Silmaril.Languages.Rust.Grammar.Range
+public import Silmaril.Languages.Rust.Grammar.ExternBlock.Parser
+import Silmaril.Languages.Rust.Grammar.ItemSequence
 import Silmaril.Languages.Rust.Grammar.SimplePath
 
 /-!
@@ -386,6 +388,50 @@ private def parseTy : Nat → Cursor → Except Diagnostic (Parsed Ty)
     return (pathAs Ty.path Ty.multiPath Ty.sourcePath path, rest)
 termination_by structural fuel _ => fuel
 
+/-- Each descent through the grammar consumes input or enters a physical group
+within a bounded number of calls. For source-produced trees, the total number
+of trees is bounded by the original byte length. -/
+private def budget (eofByte : Nat) : Nat :=
+  8 * eofByte + 16
+
+/-- Use the existing identifier grammar at the front of a sibling list. -/
+public def identPrefix (eofByte : Nat) (trees : List TokenTree) :
+    Except Diagnostic (Ident × List TokenTree) := do
+  let (name, rest) ← identifier ⟨trees, eofByte⟩
+  return (name, rest.trees)
+
+/-- Use the existing type grammar with the source-sized budget. -/
+public def typePrefix (eofByte : Nat) (trees : List TokenTree) :
+    Except Diagnostic (Ty × List TokenTree) := do
+  let (ty, rest) ← parseTy (budget eofByte) ⟨trees, eofByte⟩
+  return (ty, rest.trees)
+
+/-- Shared delegates for file and local extern blocks. -/
+public abbrev externMemberParsers : ForeignMemberParsers := ⟨identPrefix, typePrefix⟩
+
+private def localExternAttrs (eofByte : Nat) (trees : List TokenTree) :
+    Except Diagnostic (List Attribute × List TokenTree) :=
+  match trees with
+  | .leaf _ (.punct '#' _) :: _ => ItemSequence.parseOuterAttrs eofByte trees
+  | _ => .ok ([], trees)
+
+/-- Try the extern item statement at the front of a block. The enclosing
+block spends one step and resumes at the exact returned suffix. -/
+public def localExternStmtPrefix (fuel eofByte : Nat) (trees : List TokenTree) :
+    Except Diagnostic (Option (Stmt × List TokenTree)) :=
+  match fuel with
+  | 0 => .error (exhausted ⟨trees, eofByte⟩)
+  | _ + 1 =>
+    match localExternAttrs eofByte trees with
+    -- Leave non-extern input and its diagnostics to the ordinary block grammar.
+    | .error _ => .ok none
+    | .ok (attrs, input) =>
+      match input with
+      | .leaf _ (.word "unsafe") :: .leaf _ (.word "extern") :: _ => do
+        let (block, rest) ← parseExternBlockPrefixWith externMemberParsers eofByte input
+        return some (.externBlock attrs block, rest)
+      | _ => .ok none
+
 private abbrev Operand := { expr : Expr // IsNonAssignment expr }
 private abbrev ParsedExpr := { expr : Expr // RightAssociated expr }
 
@@ -624,6 +670,9 @@ private def parseBlockContents : Nat → Cursor → Except Diagnostic (List Stmt
       let (stmt, rest) ← initializedLet (parseExpr fuel .expr) fuel start rest
       let (stmts, tail) ← parseBlockContents fuel rest
       return (stmt :: stmts, tail)
+    if let some (stmt, rest) ← localExternStmtPrefix (fuel + 1) c.eofByte c.trees then
+      let (stmts, tail) ← parseBlockContents fuel { c with trees := rest }
+      return (stmt :: stmts, tail)
     let (expr, rest) ← parseExpr fuel .statement c
     if rest.trees.isEmpty then return ([], some expr.val)
     let (semi, rest) ← require (punct ';' rest) rest "; or end of block"
@@ -632,6 +681,13 @@ private def parseBlockContents : Nat → Cursor → Except Diagnostic (List Stmt
 termination_by structural fuel _ => fuel
 
 end
+
+/-- Parse the ordinary brace-delimited block with a caller-supplied budget,
+leaving the block's siblings untouched. -/
+public def blockPrefixWithFuel (fuel eofByte : Nat) (trees : List TokenTree) :
+    Except Diagnostic (Block × List TokenTree) := do
+  let (block, rest) ← parseBlock fuel ⟨trees, eofByte⟩
+  return (block, rest.trees)
 
 private def parseParam (fuel : Nat) (c : Cursor) : Except Diagnostic (Parsed Param) := do
   let (binder, rest) ← binder c
@@ -692,12 +748,6 @@ private def parseItems : Nat → Cursor → Except Diagnostic (List FnItem)
     let items ← parseItems fuel rest
     return (item :: items)
 
-/-- Each descent through the grammar consumes input or enters a physical group
-within a bounded number of calls. For source-produced trees, the total number
-of trees is bounded by the original byte length. -/
-private def budget (eofByte : Nat) : Nat :=
-  8 * eofByte + 16
-
 /-- Parse one function from the front of a tree list with the source-sized budget. -/
 public def functionPrefix (eofByte : Nat) (trees : List TokenTree) :
     Except Diagnostic (FnItem × List TokenTree) := do
@@ -720,12 +770,6 @@ public def associatedFunctionPrefix (eofByte : Nat) (allowDeclaration : Bool)
       return (⟨⟨start, semiSpan.endByte⟩, header, .declaration semiSpan⟩, suffix)
     throw (expected rest "brace group")
   | _ => throw (expected rest (if allowDeclaration then "brace group or ;" else "brace group"))
-
-/-- Use the existing identifier grammar at the front of a sibling list. -/
-public def identPrefix (eofByte : Nat) (trees : List TokenTree) :
-    Except Diagnostic (Ident × List TokenTree) := do
-  let (name, rest) ← identifier ⟨trees, eofByte⟩
-  return (name, rest.trees)
 
 /-- Parse one pattern with the remaining fuel of the enclosing production. -/
 public def patternPrefixWithFuel (fuel eofByte : Nat) (trees : List TokenTree) :
@@ -796,12 +840,6 @@ public def qualifiedPathPrefix (context : PathContext) (eofByte : Nat) (trees : 
   let (path, rest) ← parseQualifiedPath context (parseTy fuel) fuel ⟨trees, eofByte⟩
   return (path, rest.trees)
 
-/-- Use the existing type grammar with the source-sized budget. -/
-public def typePrefix (eofByte : Nat) (trees : List TokenTree) :
-    Except Diagnostic (Ty × List TokenTree) := do
-  let (ty, rest) ← parseTy (budget eofByte) ⟨trees, eofByte⟩
-  return (ty, rest.trees)
-
 private def atRangeDot (trees : List TokenTree) : Bool :=
   (parseCompoundPunctuationPrefix trees).any fun (written, _) =>
     match written.kind with
@@ -817,8 +855,43 @@ private def hasParenRangeDot : List TokenTree → Bool
 termination_by trees => sizeOf trees
 decreasing_by all_goals simp_wf; omega
 
+private def markedCall : List TokenTree → Option (Span × Span × List TokenTree × List TokenTree)
+  | .leaf _ (.word _) :: .group .paren opening closing children :: rest =>
+    if hasParenRangeDot children then some (opening, closing, children, rest) else none
+  | _ => none
+
+-- Select only the bounded explicit-trait form. The existing qualified path
+-- parser below checks the words and constructs the written path.
+private def markedQualifiedCall : List TokenTree → Bool
+  | .leaf _ (.punct '<' _) :: .leaf _ (.word _) :: .leaf _ (.word "as") ::
+    .leaf _ (.word _) :: .leaf _ (.punct '>' _) :: .leaf _ (.punct ':' .joint) ::
+    .leaf _ (.punct ':' _) :: .leaf _ (.word _) :: .group .paren _ _ children :: _ =>
+      hasParenRangeDot children
+  | _ => false
+
+private def hasNamedQualification (callee : QualifiedPath Ty) : Bool :=
+  match callee.selfTy, callee.asTrait, callee.first.segment.name with
+  | .path .., some (_, traitPath), .ident _ =>
+    match traitPath.first.name with
+    | .ident _ => true
+    | _ => false
+  | _, _, _ => false
+
 private def selectedTight (parseChild : Cursor → Except Diagnostic (Parsed RangeEnabledExpr))
     (fuel : Nat) (c : Cursor) : Except Diagnostic (Parsed SelectedRangeOperand) := do
+  if let some (opening, closing, children, rest) := markedCall c.trees then
+    let (callee, _) ← identifier c
+    let args ← groupList (withFollowingComma parseChild) fuel ⟨children, closing.startByte⟩
+    return (.inr (.call callee opening closing (args.map Prod.fst) (args.filterMap Prod.snd)),
+      { c with trees := rest })
+  if markedQualifiedCall c.trees then
+    let (callee, afterCallee) ← parseQualifiedPath .expr (parseTy fuel) fuel c
+    unless hasNamedQualification callee do
+      throw (diagnostic .unsupported callee.span "selected trait-qualified calls require identifier names")
+    let (opening, closing, inside, rest) ←
+      require (groupTokens .paren afterCallee) afterCallee "qualified call argument group"
+    let args ← groupList (withFollowingComma parseChild) fuel inside
+    return (.inr (.qualifiedCall callee opening closing (args.map Prod.fst) (args.filterMap Prod.snd)), rest)
   if let some (opening, closing, inside, rest) := groupTokens .paren c then
     if hasParenRangeDot inside.trees then
       let (expr, childRest) ← parseChild inside
@@ -866,8 +939,8 @@ private def parseRangeEnabled : Nat → Cursor → Except Diagnostic (Parsed Ran
       return (.group grouped, rest)
 termination_by structural fuel _ => fuel
 
-/-- Choose the production expression prefix. The range selection also enters
-marked parenthesis groups in tight operand position. -/
+/-- Choose the production expression prefix. The range selection enters
+marked parentheses and marked argument lists of bare and scoped qualified calls. -/
 public def expressionPrefix (selection : ExprSelection) (fuel eofByte : Nat) (trees : List TokenTree) :
     Except Diagnostic (selection.Result × List TokenTree) :=
   match selection with

@@ -1,0 +1,207 @@
+module
+
+public import Silmaril.Semantics.Rust.TreeBorrows.PLDI25.Example18.Entry.Interleaved.FinitePools.Fork.Family.Spin.Tree.MultiLoop.Defs
+import Silmaril.Semantics.Rust.TreeBorrows.PLDI25.Example18.Entry.Interleaved.FinitePools.Fork.Family.Thms
+import Silmaril.Semantics.Rust.TreeBorrows.PLDI25.Example18.Entry.Interleaved.FinitePools.Fork.Finite.Thms
+import Silmaril.Semantics.Rust.TreeBorrows.PLDI25.Example18.Entry.Interleaved.FinitePools.Fork.Thms
+import Silmaril.Semantics.Rust.TreeBorrows.PLDI25.Example18.Entry.Scheduled.Thms
+import Silmaril.Semantics.Rust.TreeBorrows.PLDI25.Example18.PhaseScheduler.Peer.Thms
+import Silmaril.Proofs.Semantics.Rust.TreeBorrows.PLDI25.Example18.Entry.Interleaved.FinitePools.Frames
+import Silmaril.Proofs.Semantics.Rust.TreeBorrows.PLDI25.Example18.PhaseScheduler.Steps
+
+public section
+namespace Silmaril.Proofs.Semantics.Rust.TreeBorrows.PLDI25.Example18.Entry.Interleaved.FinitePools.Fork.Family.Spin.Tree.MultiLoop
+
+open Silmaril.Semantics.Rust.TreeBorrows.PLDI25
+open Example18
+open Example18.Entry
+open Example18.Entry.Interleaved.FinitePools
+open Example18.Entry.Interleaved.FinitePools.Fork
+open Example18.Entry.Interleaved.FinitePools.Fork.Family.Spin.Tree (Plans maskPlans)
+open Example18.Entry.Interleaved.FinitePools.Fork.Family.Spin.Tree.MultiLoop
+open Example18.Entry.Interleaved.FinitePools.Fork.Family.Spin.Entry (FrameTransport)
+open PhaseScheduler (Model)
+open PhaseScheduler.Peer (StablePermit)
+open OpenCall (Program overwrite)
+open Concurrent (Reducible)
+
+private theorem dispatch_primitive {program : Program} {loop : Site} {v : Sparse.Scalar}
+    (installed : program loop.name = some (loop.fn v)) (s : Sparse.State) :
+    Source.PrimStep (Allocation.Head program) loop.call s (loop.body v) s [] := by
+  have evaluated : (loop.fn v).apply (.val []) = loop.body v := by
+    simp [Site.fn, Site.body, Site.call, OpenCall.Function.apply, OpenCall.seq, Callee.store,
+      OpenCall.callExpr, Expr.subst, Result.toExpr]
+  exact ⟨[], _, _, rfl, evaluated.symm, .entry (.openCall (.pure (.callPS installed)))⟩
+
+theorem dispatch {program : Program} {loop : Site} {v : Sparse.Scalar}
+    (installed : program loop.name = some (loop.fn v)) (s : Sparse.State) :
+    Scheduled.Step program s loop.call (.inl (loop.body v)) s := by
+  obtain ⟨k, a, b, h, j, rule⟩ := dispatch_primitive installed s
+  exact ⟨_, ⟨k, a, b, h, j, Or.inl rule⟩, rfl⟩
+
+private theorem dispatch_inv {program : Program} {loop : Site} {v : Sparse.Scalar}
+    {s s' : Sparse.State} {next : Thread} (installed : program loop.name = some (loop.fn v))
+    (step : Scheduled.Step program s loop.call next s') :
+    next = .inl (loop.body v) ∧ s' = s := by
+  obtain ⟨out, actual, rfl⟩ := step
+  have same := Scheduled.primitive_unique (dispatch_primitive installed s) actual
+  cases same
+  exact ⟨rfl, rfl⟩
+
+theorem store {program : Program} {loop : Site} {v : Sparse.Scalar} {s : Sparse.State}
+    (permit : StablePermit loop.place s) :
+    Scheduled.Step program s (loop.body v) (.inl loop.discard) (overwrite s loop.place.location v) :=
+  lift_step (PhaseScheduler.Peer.store_step v loop.call permit.toPermit)
+
+private theorem store_inv {program : Program} {loop : Site} {v : Sparse.Scalar}
+    {s s' : Sparse.State} {next : Thread} (permit : StablePermit loop.place s)
+    (step : Scheduled.Step program s (loop.body v) next s') :
+    next = .inl loop.discard ∧ s' = overwrite s loop.place.location v :=
+  PhaseScheduler.Peer.store_inv permit.toPermit ((Scheduled.activation_step_iff
+    ⟨_, _, PhaseScheduler.Peer.store_step v loop.call permit.toPermit⟩).mp step)
+
+theorem bind {program : Program} (loop : Site) (s : Sparse.State) :
+    Scheduled.Step program s loop.discard (.inl loop.call) s :=
+  lift_step (PhaseScheduler.Steps.let_step s loop.call)
+
+private theorem bind_inv {program : Program} {loop : Site} {s s' : Sparse.State} {next : Thread}
+    (step : Scheduled.Step program s loop.discard next s') :
+    next = .inl loop.call ∧ s' = s :=
+  PhaseScheduler.Steps.let_step_inv ((Scheduled.activation_step_iff
+    ⟨_, _, PhaseScheduler.Steps.let_step s loop.call⟩).mp step)
+
+theorem cycle_at {loop : Site} {t s : Option Thread} (cycle : Cycling loop t s) :
+    ∃ e f, t = some (.inl e) ∧ s = some (.inl f) ∧ Cycling loop (some (.inl e)) (some (.inl f)) := by
+  cases cycle
+  · exact ⟨_, _, rfl, rfl, .call⟩
+  · exact ⟨_, _, rfl, rfl, .write⟩
+  · exact ⟨_, _, rfl, rfl, .discard⟩
+
+private theorem cycle_progress {m : Model} {loops : Layout} {j : Nat} {loop : Site}
+    {t : Sparse.State} {e : Source.Expr} {source : Thread}
+    (tables : Tables m loops) (found : loops.at j = some loop)
+    (permit : StablePermit loop.place t) (cycle : Cycling loop (some (.inl e)) (some source)) :
+    Reducible (Scheduled.Step m.targetProgram) t e := by
+  cases cycle with
+  | call => exact ⟨_, _, dispatch (tables.target found) t⟩
+  | write => exact ⟨_, _, store permit⟩
+  | discard => exact ⟨_, _, bind loop t⟩
+
+private theorem cycle_step {m : Model} {loops : Layout} {j : Nat} {loop : Site} {t s t' : Sparse.State}
+    {e : Source.Expr} {source next : Thread} (tables : Tables m loops) (found : loops.at j = some loop)
+    (pt : StablePermit loop.place t) (ps : StablePermit loop.place s)
+    (cycle : Cycling loop (some (.inl e)) (some source))
+    (actual : Scheduled.Step m.targetProgram t e next t') :
+    ∃ eS nextS s', source = .inl eS ∧ Scheduled.Step m.sourceProgram s eS nextS s' ∧
+      Cycling loop (some next) (some nextS) ∧ PeerEffect m.scalarRel [loop.place] t s t' s' := by
+  cases cycle with
+  | call =>
+    obtain ⟨rfl, rfl⟩ := dispatch_inv (tables.target found) actual
+    exact ⟨_, _, _, rfl, dispatch (tables.source found) s, .write, .idle⟩
+  | write =>
+    obtain ⟨rfl, rfl⟩ := store_inv pt actual
+    exact ⟨_, _, _, rfl, store ps, .discard, .store (by simp) (tables.values found)⟩
+  | discard =>
+    obtain ⟨rfl, rfl⟩ := bind_inv actual
+    exact ⟨_, _, _, rfl, bind loop s, .call, .idle⟩
+
+theorem view_length (loops : Layout) (plans : Plans) (p : Pool) :
+    (view loops plans p).threads.length = p.threads.length := by
+  simp [view, park, Family.mask_length]
+
+theorem view_lookup (loops : Layout) (plans : Plans) (p : Pool) (i : Nat) :
+    (view loops plans p).threads[i]? = p.threads[i]?.map (fun thread =>
+      if (Family.pendingAt (maskPlans plans) i).isSome then .inr (.val []) else hide loops i thread) := by
+  simp only [view, park, Family.mask_lookup, List.getElem?_mapIdx, Option.map_map, Function.comp_def]
+
+theorem view_main (loops : Layout) (plans : Plans) (p : Pool) :
+    (view loops plans p).threads[0]? = p.threads[0]? := by
+  rw [view_lookup]
+  cases p.threads[0]? <;> rfl
+
+theorem view_replace (loops : Layout) (plans : Plans) (p : Pool) (j : Nat)
+    (next : Thread) (state : Sparse.State) (bound : j + 1 < p.threads.length) :
+    view loops plans (p.replace (j + 1) next state) =
+      (view loops plans p).replace (j + 1)
+        (if (Family.pendingAt (maskPlans plans) (j + 1)).isSome then .inr (.val []) else hide loops (j + 1) next)
+        state := by
+  suffices same : (view loops plans (p.replace (j + 1) next state)).threads =
+      ((view loops plans p).replace (j + 1) _ state).threads by
+    exact congrArg (fun ts => (⟨ts, state⟩ : Pool)) same
+  apply List.ext_getElem?
+  intro i
+  rw [view_lookup]
+  simp only [Concurrent.Pool.replace]
+  by_cases same : i = j + 1
+  · subst i
+    have masked : j + 1 < (view loops plans p).threads.length := view_length loops plans p ▸ bound
+    rw [List.getElem?_set_self bound, List.getElem?_set_self masked]
+    rfl
+  · rw [List.getElem?_set_ne (Ne.symm same), List.getElem?_set_ne (Ne.symm same), view_lookup]
+
+theorem active {loops : Layout} {fs : List Footprint} {plans : Plans} {t s : Pool}
+    {j : Nat} {loop : Site} (cycles : Loops loops fs plans t s) (found : loops.at j = some loop) :
+    activeAt t (j + 1) ∧ activeAt s (j + 1) := by
+  obtain ⟨e, f, atT, atS, _⟩ := cycle_at (cycles.atSlot found).2.2
+  exact ⟨⟨e, atT⟩, ⟨f, atS⟩⟩
+
+theorem progress {m : Model} {loops : Layout} {fs : List Footprint} {plans : Plans} {t s : Pool}
+    {j : Nat} {loop : Site} (tables : Tables m loops) (found : loops.at j = some loop)
+    (cycles : Loops loops fs plans t s) (frames : Frames m.scalarRel fs (view loops plans t) (view loops plans s)) :
+    ∃ next, Step m.targetProgram t (j + 1) [] next := by
+  obtain ⟨place, _, cycle⟩ := cycles.atSlot found
+  obtain ⟨e, _, atT, _, paired⟩ := cycle_at cycle
+  obtain ⟨_, _, _, _, _, permit, _⟩ := frames.atPeer place
+  obtain ⟨_, _, edge⟩ := cycle_progress tables found (permit _ (by simp)) paired
+  exact ⟨_, empty_step_iff.mpr (.run atT edge)⟩
+
+theorem match_selected {m : Model} {framedRel : List Footprint → Pool → Pool → Prop}
+    {loops : Layout} {fs : List Footprint} {plans : Plans} {t s t' : Pool}
+    {j : Nat} {loop : Site} {spawned : List Source.Expr}
+    {programT programS : Program}
+    (tables : Tables {m with targetProgram := programT, sourceProgram := programS} loops)
+    (found : loops.at j = some loop)
+    (transport : FrameTransport m framedRel) (policy : Policy m fs)
+    (framed : framedRel fs (view loops plans t) (view loops plans s))
+    (cycles : Loops loops fs plans t s) (actual : Step programT t (j + 1) spawned t') :
+    spawned = [] ∧ t'.threads.length = t.threads.length ∧
+      ∃ s', Step programS s (j + 1) [] s' ∧
+        framedRel fs (view loops plans t') (view loops plans s') ∧
+        Loops loops fs plans t' s' ∧ KeepsOthers fs (j + 1) t s t' s' := by
+  obtain ⟨place, ordinary, cycle⟩ := cycles.atSlot found
+  obtain ⟨e, f, atT, atS, paired⟩ := cycle_at cycle
+  obtain ⟨_, _, _, _, _, permitT, permitS⟩ := (transport.frames framed).atPeer place
+  have pt := permitT loop.place (by simp)
+  have ps := permitS loop.place (by simp)
+  have empty := Finite.empty_of_ready atT (cycle_progress tables found pt paired) actual
+  subst spawned
+  cases empty_step_iff.mp actual with
+  | @run expr next state atActual edge =>
+    cases Option.some.inj (atT.symm.trans atActual)
+    obtain ⟨_, nextS, stateS, sourceEq, source, after, effect⟩ := cycle_step tables found pt ps paired edge
+    cases Sum.inl.inj sourceEq
+    have sourceEdge := empty_step_iff.mpr (.run atS source)
+    have tBound := (List.getElem?_eq_some_iff.mp atT).1
+    have sBound := (List.getElem?_eq_some_iff.mp atS).1
+    have masked (thread : Thread) :
+        (if (Family.pendingAt (maskPlans plans) (j + 1)).isSome then .inr (.val []) else hide loops (j + 1) thread) =
+          .inr (.val []) := by
+      simp [hide, found]
+    obtain ⟨nextFrame, keeps⟩ := transport.effect policy framed place (.done : PeerRelated m.scalarRel [loop.place] (.inr (.val [])) (.inr (.val []))) effect
+    have nextFramed : framedRel fs (view loops plans (t.replace (j + 1) next state))
+        (view loops plans (s.replace (j + 1) nextS stateS)) := by
+      rw [view_replace _ _ _ _ _ _ tBound, view_replace _ _ _ _ _ _ sBound, masked, masked]
+      exact nextFrame
+    refine ⟨rfl, List.length_set, _, sourceEdge, nextFramed, ⟨?_⟩,
+      ⟨fun _ ne => ⟨List.getElem?_set_ne ne.symm, List.getElem?_set_ne ne.symm⟩, keeps.2⟩⟩
+    intro k other atLoop
+    by_cases same : k = j
+    · subst k
+      cases Option.some.inj (found.symm.trans atLoop)
+      refine ⟨place, ordinary, ?_⟩
+      simpa only [Concurrent.Pool.replace, List.getElem?_set_self tBound, List.getElem?_set_self sBound] using after
+    · obtain ⟨fp, noPlan, old⟩ := cycles.atSlot atLoop
+      have apart : j + 1 ≠ k + 1 := fun eq => same (Nat.succ.inj eq.symm)
+      exact ⟨fp, noPlan, by simpa only [Concurrent.Pool.replace, List.getElem?_set_ne apart] using old⟩
+
+end Silmaril.Proofs.Semantics.Rust.TreeBorrows.PLDI25.Example18.Entry.Interleaved.FinitePools.Fork.Family.Spin.Tree.MultiLoop

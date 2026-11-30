@@ -31,28 +31,39 @@ private theorem mapError_ok {ε δ α : Type} {x : Except ε α} {f : ε → δ}
     (success : x.mapError f = .ok a) : x = .ok a := by
   cases x <;> simp_all [Except.mapError]
 
+theorem readLengthPrefix_sound {body : KBytes} {wire : Buffer} {length : LengthPrefix}
+    (success : readLengthPrefix body wire = .ok length) :
+    length.Wire body wire := by
+  by_cases zero : wire.length = 0
+  · simp [readLengthPrefix, zero] at success
+    subst length
+    exact zero
+  by_cases short : wire.length < 8
+  · simp [readLengthPrefix, zero, short] at success
+  have enough := Nat.le_of_not_gt short
+  cases read : body.readLE wire.offset 8 with
+  | none => simp [readLengthPrefix, zero, short, read] at success
+  | some word =>
+    by_cases literal : word = 2^64 - 1
+    · simp [readLengthPrefix, zero, short, read, literal] at success
+      subst length
+      exact ⟨enough, literal ▸ read⟩
+    by_cases negative : word ≥ 2^63
+    · simp [readLengthPrefix, zero, short, read, literal, negative] at success
+    simp [readLengthPrefix, zero, short, read, literal, negative] at success
+    subst length
+    exact ⟨enough, Nat.lt_of_not_ge negative, read⟩
+
 private theorem planBuffer_sound {body : KBytes} {wire : Buffer} {plan : BufferPlan}
     (success : planBuffer body wire = .ok plan) :
     plan.wire = wire ∧ EncodingWire body wire plan.encoding := by
-  by_cases zero : wire.length = 0
-  · simp [planBuffer, zero] at success
+  unfold planBuffer at success
+  cases read : readLengthPrefix body wire with
+  | error cause => simp [read, Except.map] at success
+  | ok length =>
+    simp [read, Except.map] at success
     subst plan
-    exact ⟨rfl, zero⟩
-  by_cases short : wire.length < 8
-  · simp [planBuffer, zero, short] at success
-  have enough := Nat.le_of_not_gt short
-  cases read : body.readLE wire.offset 8 with
-  | none => simp [planBuffer, zero, short, read] at success
-  | some word =>
-    by_cases literal : word = 2^64 - 1
-    · simp [planBuffer, zero, short, read, literal] at success
-      subst plan
-      exact ⟨rfl, enough, literal ▸ read⟩
-    by_cases negative : word ≥ 2^63
-    · simp [planBuffer, zero, short, read, literal, negative] at success
-    simp [planBuffer, zero, short, read, literal, negative] at success
-    subst plan
-    exact ⟨rfl, enough, Nat.lt_of_not_ge negative, read⟩
+    exact ⟨rfl, by cases length <;> exact readLengthPrefix_sound read⟩
 
 private theorem planBuffers_sound {body : KBytes} {wires : List Buffer}
     {plans : List BufferPlan} {index : Nat} (success : planBuffers body index wires = .ok plans) :
@@ -73,7 +84,7 @@ private theorem planBuffers_sound {body : KBytes} {wires : List Buffer}
     · exact wireEq ▸ encoding
     · exact encodings plan member
 
-private theorem pack_sound (bytes : List UInt8) :
+theorem pack_sound (bytes : List UInt8) :
     (pack bytes).wf = true ∧ (pack bytes).toList = bytes := by
   rw [pack]
   split

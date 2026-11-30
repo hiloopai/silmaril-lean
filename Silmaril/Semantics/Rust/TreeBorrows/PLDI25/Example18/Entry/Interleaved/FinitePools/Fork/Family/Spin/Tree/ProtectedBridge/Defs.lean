@@ -42,4 +42,19 @@ inductive Position (m : PhaseScheduler.Model) (borrow : Readers.Loop.Scoped.Prot
       Position m borrow reads t s
   | phase {t s} : Readers.Loop.Scoped.Protected.Phase m borrow reads t s → Position m borrow reads t s
 
+/-- The same finite tree view now carries the protected caller position. -/
+structure PositionedFrames (m : PhaseScheduler.Model) (borrow : Readers.Loop.Scoped.Protected.Reborrow)
+    (reads : Sparse.Place → Prop) (fs : List Footprint) (t s : Pool) : Prop where
+  peers : Frames m.scalarRel fs t s
+  caller : AtCaller (Position m borrow reads) t s
+  sites : Readers.Loop.Scoped.Protected.PeerSites borrow fs
+
+abbrev GrowingRelated (m : PhaseScheduler.Model) (site : Family.Spin.Site)
+    (borrow : Readers.Loop.Scoped.Protected.Reborrow) (reads : Sparse.Place → Prop) :=
+  RelatedUsing m (PositionedFrames (Family.Spin.Entry.installed m site) borrow reads) site
+
+abbrev GrowingAdequacy (m : PhaseScheduler.Model) (site : Family.Spin.Site)
+    (borrow : Readers.Loop.Scoped.Protected.Reborrow) (reads : Sparse.Place → Prop) :=
+  AdequacyUsing m site (PositionedFrames (Family.Spin.Entry.installed m site) borrow reads)
+
 end Silmaril.Semantics.Rust.TreeBorrows.PLDI25.Example18.Entry.Interleaved.FinitePools.Fork.Family.Spin.Tree.ProtectedBridge

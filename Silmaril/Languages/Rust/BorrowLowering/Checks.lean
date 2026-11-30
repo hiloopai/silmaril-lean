@@ -122,6 +122,10 @@ private def lowerErrorKind (items : List FnItem) (block : Block) : Option ErrorK
 #guard lowerError [] (afterPrefix (rebind "q" Fixtures.sharedBorrow)) ==
   some ⟨.unsupportedBorrow, Fixtures.sharedBorrow.span⟩
 
+#guard lowerError [] (afterPrefix (.externBlock []
+    ⟨⟨10, 26⟩, ⟨10, 16⟩, ⟨17, 23⟩, none, ⟨24, 25⟩, ⟨25, 26⟩, [], []⟩)) ==
+  some ⟨.unsupportedStatement, ⟨10, 26⟩⟩
+
 #guard lowerErrorKind [] (afterPrefix writeChild) == some .unknownLocal
 #guard lowerErrorKind [] (afterPrefix (rebind "p" Fixtures.mutableBorrow)) == some .duplicateLocal
 #guard lowerErrorKind [] (afterPrefix (write Fixtures.readDeref (byte "256"))) ==

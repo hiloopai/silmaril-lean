@@ -7,6 +7,14 @@ public section
 
 namespace Silmaril.Formats.Arrow.BodyCompression
 
+theorem Internal.readLengthPrefix_sound {body : KBytes} {wire : Buffer} {length : LengthPrefix}
+    (success : Internal.readLengthPrefix body wire = .ok length) : length.Wire body wire :=
+  Proofs.Formats.Arrow.BodyCompression.readLengthPrefix_sound success
+
+theorem Internal.pack_sound (bytes : List UInt8) :
+    (Internal.pack bytes).wf = true ∧ (Internal.pack bytes).toList = bytes :=
+  Proofs.Formats.Arrow.BodyCompression.pack_sound bytes
+
 /-- The preflight envelope reads exactly a bounded prefix of the decoded span. -/
 theorem framePrefix_exact (body : KBytes) (wire : Buffer) (source : body.wf = true)
     (extent : (payloadSpan wire).offset + (payloadSpan wire).length ≤ body.len) :
