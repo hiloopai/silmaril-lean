@@ -30,7 +30,7 @@ theorem convert_open_error {limits : Limits} {input : KBytes} {checksum : Bool}
     {selection : Selection} {cause : Arrow.RecursiveSchema.Error}
     (refused : Binary.Stream.readTrace limits.ipc input = .error cause) :
     convert limits input checksum selection = .error (.openError (.schema cause)) := by
-  simp [convert, Binary.Stream.Events.readProjected_open_error selection refused]
+  simp [convert, refused]
 
 /-- A reached source error takes precedence over every target budget and
 retains the original cause and exact selected prefix. -/
@@ -40,7 +40,7 @@ theorem convert_source_error {limits : Limits} {input : KBytes} {checksum : Bool
     (failed : events.2.termination = .readError cause) :
     convert limits input checksum selection =
       .error (.terminal cause (events.2.batches.map Binary.Stream.Events.eraseBatch)) := by
-  simp [convert, projected, failed]
+  simp [Proofs.Formats.Parquet.RecursiveSchema.Tree.Physical.Writer.FromIpc.convert_eq, projected, failed]
 
 /-- Successful emission reopens as the admitted ordered IPC declaration
 and one exact translated Parquet Events batch per projected IPC batch. -/

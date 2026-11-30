@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 import platform
 import runpy
+import subprocess
 import tempfile
 
 import pyarrow as pa
@@ -113,6 +114,24 @@ def ipc_stream(schema, batches, *, compression=None):
         for batch in batches:
             writer.write_batch(batch)
     return sink.getvalue().to_pybytes()
+
+
+def check_scaling(folder):
+    schema = pa.schema([pa.field("value", pa.binary())])
+
+    def batch(values):
+        return pa.record_batch([pa.array(values, pa.binary())], schema=schema)
+
+    for rows in (1024, 2048, 4096, 8192):
+        values = (None, b"", b"\x00\xff") * ((rows + 2) // 3)
+        large = ipc_stream(schema, [batch(values[:rows])])
+        (folder / f"rows-{rows}.arrows").write_bytes(large)
+    (folder / "large-missing-eos.arrows").write_bytes((folder / "rows-8192.arrows").read_bytes()[:-8])
+    groups = ipc_stream(schema, [batch([b"first"])] + [batch([])] * 510 + [batch([b"last"])])
+    (folder / "many-groups.arrows").write_bytes(groups)
+
+    subprocess.run(["lake", "env", "lean", "-DautoImplicit=false", "-DwarningAsError=true", "--run",
+                    str(HERE / "Scaling.lean"), str(folder)], cwd=HERE.parent.parent, check=True)
 
 
 def leaf_paths(field):
@@ -229,6 +248,9 @@ def verify(folder):
         '  writerRefusal canonical "repeat" {} (.schema (.duplicate ["active"]))',
         '  writerRefusal canonical "empty" {} (.schema .emptyRoot)',
         '  writerRefusal canonical "identity" { parquet.tree.maxGroups := 0 } (.groupLimit 3)',
+        '  writerRefusal canonical "empty" { parquet.tree.maxGroups := 0, parquet.tree.maxTotalRows := 0 } '
+        '(.groupLimit 3)',
+        '  writerRefusal original "identity" { parquet.tree.maxTotalRows := 0 } (.totalRowLimit 10)',
         '  writerRefusal original "identity" {} '
         '(.schema (.listElementName ["packet", "entries", "list", "élément"]))',
         '  writerRefusal original "reverse" {} (.schema (.listElementName ["tail", "list", "value"]))',
@@ -271,7 +293,7 @@ def verify(folder):
         emitted[label] = fingerprint(wire)
     assert emitted["subset"] == emitted["noncanonical_subset"]
     print(f"Checked {len(emitted)} Parquet files, {pages} V1 pages, {present} present BYTE_ARRAY values, "
-          f"{len(cases) * len(VIEWS)} typed terminal controls, seven writer refusals, one open refusal "
+          f"{len(cases) * len(VIEWS)} typed terminal controls, nine writer refusals, one open refusal "
           "and both predecessor refusals")
     return {
         "producer": PRODUCER,
@@ -284,18 +306,25 @@ def verify(folder):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--regenerate", action="store_true")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--regenerate", action="store_true")
+    mode.add_argument("--scaling-only", action="store_true")
     args = parser.parse_args()
     assert platform.python_implementation() == "CPython"
     assert platform.python_version() == PRODUCER["cpython"]
     assert pa.__version__ == PRODUCER["pyarrow"] and version("thrift") == PRODUCER["thrift"]
-    with tempfile.TemporaryDirectory() as path:
-        actual = verify(Path(path))
     pins = HERE / "fixtures.json"
-    if args.regenerate:
-        pins.write_text(json.dumps(actual, indent=2) + "\n", encoding="utf-8")
-    else:
-        assert actual == json.loads(pins.read_text(encoding="utf-8"))
+    with tempfile.TemporaryDirectory() as path:
+        folder = Path(path)
+        if args.scaling_only:
+            check_scaling(folder)
+            return
+        actual = verify(folder)
+        if args.regenerate:
+            pins.write_text(json.dumps(actual, indent=2) + "\n", encoding="utf-8")
+        else:
+            assert actual == json.loads(pins.read_text(encoding="utf-8"))
+            check_scaling(folder)
 
 
 if __name__ == "__main__":

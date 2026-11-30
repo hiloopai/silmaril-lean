@@ -56,19 +56,36 @@ def writerInput (events : SourceEvents) (checksum : Bool) : Writer.Input :=
   ⟨schemaOfFor events.1,
     events.2.batches.map (parquetObservation ∘ Binary.Stream.Events.eraseBatch), checksum⟩
 
+/-- Select positions from checked rows, indexing each row once. The batch
+count and each declared row count are retained even at width zero. -/
+def projectGroups {source : Signature} (projection : Scan.Projection source)
+    (groups : List Binary.Rows.Observation) : List Binary.Rows.Observation :=
+  let ordinals := List.ofFn fun i => (projection.index i).val
+  groups.map fun batch =>
+    ⟨batch.rowCount, batch.rows.map fun row =>
+      let cells := row.toArray
+      ordinals.map fun i => cells[i]?.getD none⟩
+
+def emitProjected (limits : Writer.Limits) {source : Signature} (projection : Scan.Projection source)
+    (groups : List Binary.Rows.Observation) (checksum : Bool) : Except Writer.Error Writer.Output := do
+  -- Both file limits depend only on counts, which projection and translation preserve.
+  let _ ← Tree.Writer.checkFile limits.tree groups
+  Writer.emit limits ⟨schemaOfFor projection.schema, (projectGroups projection groups).map parquetObservation,
+    checksum⟩
+
 /-- Validate the complete IPC source before writer admission under any
 positional selection. A source failure retains its exact selected prefix. -/
 def convert (limits : Limits) (input : KBytes) (checksum : Bool := false)
     (selection : Selection := Scan.Projection.id) : Except Error Writer.Output :=
-  match Binary.Stream.Events.readProjected limits.ipc input selection with
-  | .error cause => .error (.openError cause)
-  | .ok events =>
-    let completed := fun (_ : Unit) => events.2.batches.map Binary.Stream.Events.eraseBatch
-    match events.2.termination with
-    | .eos => (Writer.emit limits.parquet (writerInput events checksum)).mapError .writer
-    | .readError cause => .error (.terminal cause (completed ()))
-    | .closeError cause => .error (.closeError cause (completed ()))
-    | .closed => .error (.closed (completed ()))
+  match Binary.Stream.readTrace limits.ipc input with
+  | .error cause => .error (.openError (.schema cause))
+  | .ok source =>
+    let groups := source.batches.map (·.observed)
+    let projection := selection (Binary.Stream.Events.unprojected source)
+    match source.terminal with
+    | .eos .. => (emitProjected limits.parquet projection groups checksum).mapError .writer
+    | .failed ordinal offset cause =>
+      .error (.terminal (.failed ordinal offset cause) (projectGroups projection groups))
 
 end
 

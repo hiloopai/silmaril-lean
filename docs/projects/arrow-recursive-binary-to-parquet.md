@@ -29,6 +29,12 @@ Repeated names and noncanonical LIST child names retain the planner's typed
 path errors. A projection can omit a noncanonical field after it has passed
 source validation.
 
+The bridge selects positions directly from the checked IPC rows. It indexes
+each row once and preserves the original batch boundaries. After exact EOS,
+the writer's group and total row limits run on the original counts before
+projection and Parquet row construction. The remaining writer checks run in
+their usual order.
+
 `convert_events` reopens the emitted bytes with the checked Parquet Events
 reader and proves equality of the ordered declaration and the translated
 batch observations through EOS. Each observation includes the row count.
@@ -61,3 +67,16 @@ page CRCs. The typed controls cover late offset and body errors, strict EOS,
 unsupported compression, target schema and resource limits, and signed
 and mixed predecessor refusals.
 [Oracle](../../scripts/arrow-recursive-binary-to-parquet-oracle/check.py) · [Fixture hashes](../../scripts/arrow-recursive-binary-to-parquet-oracle/fixtures.json)
+
+The scaling regression runs one-column Binary inputs of 1,024 through 8,192
+rows and a 512-group input with empty groups between two populated groups.
+It compares admitted bytes with strict decode followed by the same writer,
+checks the exact zero-group refusal, and checks that missing EOS on the largest
+batch retains the exact prefix for identity and zero-width projections.
+On the eightfold increase in rows, both admitted and refused conversions
+must stay within a sixteenfold increase in Lean's small-allocation count.
+The driver also reports elapsed times.
+
+~~~sh
+(ulimit -s 8192 && python3.13 scripts/arrow-recursive-binary-to-parquet-oracle/check.py --scaling-only)
+~~~
