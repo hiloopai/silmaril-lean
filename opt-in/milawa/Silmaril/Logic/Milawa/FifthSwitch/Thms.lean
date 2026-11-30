@@ -33,4 +33,11 @@ theorem restricted_verify_derivable {state : Restricted} {raw : FirstSwitch.RawC
     BaselineDerivable state.history.context statement :=
   Proofs.restricted_verify_derivable accepted
 
+theorem restricted_define_derivable {state next : Restricted} {event : Admission.DefineEvent}
+    {proof : Level6.Proof} (accepted : state.define event proof = .ok next) :
+    ∃ ready, state.history.prepare event.name event.formals
+      (.function event.formals event.rawBody) = .ok ready ∧
+      ∀ f ∈ event.obligations, BaselineDerivable ready.context f :=
+  Proofs.restricted_define_derivable accepted
+
 end Silmaril.Milawa.FifthSwitch

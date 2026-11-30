@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Logic.Milawa.Level5.Defs
+public import Silmaril.Logic.Milawa.Level6.Native.Defs
 
 public section
 
@@ -13,7 +14,7 @@ open Level5.ClauseUpdate (disjoin literal)
 def simpleSplit : String := "CLAUSE.SIMPLE-SPLIT-BLDR"
 
 def dispatcher : List String :=
-  [simpleSplit, "CLAUSE.SIMPLE-LIMSPLIT-BLDR", "CLAUSE.FACTOR-BLDR"]
+  [simpleSplit, Native.limsplit, Native.factor]
 
 def fallback : String := "LEVEL5.STEP-OKP"
 
@@ -65,44 +66,65 @@ All other typed extras remain available to their predecessor recognizers. -/
 structure Extra where
   prior : Level3.Extra
   clause : Option (List Term) := none
+  native : Option Native.Payload := none
 
 structure Proof where
   dag : Level2.Dag
   extras : Array Extra
+  recipes : List Native.Recipes := []
 
 private structure Lowered where
   indices : Array Nat := #[]
   nodes : Nodes := #[]
   extras : Array Level3.Extra := #[]
+  recipes : List (Native.Recipes × List Nat) := []
 
-private def lowerStep (arity : String → Nat → Bool) (built : Lowered)
-    (entry : DagNode × Extra) : Option Lowered := do
+private def nextRecipe :
+    List (Native.Recipes × List Nat) → Option (Native.Recipes × Nat × List (Native.Recipes × List Nat))
+  | [] => none
+  | (_, []) :: rest => nextRecipe rest
+  | (chunk, root :: roots) :: rest => some (chunk, root, (chunk, roots) :: rest)
+
+private def lowerStep (arity : String → Nat → Bool) (built : Lowered) (entry : DagNode × Extra) : Option Lowered := do
   let (node, payload) := entry
-  let ⟨indices, prior, payloads⟩ := built
+  let ⟨indices, prior, payloads, remaining⟩ := built
   let premises ← node.premises.mapM fun index => indices[index]?
   let tag := match node.method with
     | .unsupported name => name
     | _ => ""
   if dispatcher.contains tag then
-    if tag != simpleSplit || node.extras.isSome then none else
+    if node.extras.isSome then none else
       let .none := payload.prior | none
-      let clause ← payload.clause
-      let oldSize := prior.size
-      let (index, nodes) ← lowerSplit arity clause node.conclusion premises prior
+      let (index, nodes, payloads, remaining) ← match payload.clause, payload.native with
+        | some clause, none =>
+          if tag != simpleSplit then none else do
+            let oldSize := prior.size
+            let (index, nodes) ← lowerSplit arity clause node.conclusion premises prior
+            pure (index, nodes, payloads ++ Array.replicate (nodes.size - oldSize) Level3.Extra.none, remaining)
+        | none, some native => do
+          let inputs ← premises.mapM fun i => (prior[i]?).map DagNode.conclusion
+          if !native.guard arity tag node.conclusion inputs then none else
+            let (chunk, root, rest) ← nextRecipe remaining
+            let (index, nodes, payloads) ← chunk.emit root premises prior payloads
+            pure (index, nodes, payloads, rest)
+        | _, _ => none
       if (nodes[index]?).map DagNode.conclusion != some node.conclusion then none else
-        some ⟨indices.push index, nodes, payloads ++ Array.replicate (nodes.size - oldSize) .none⟩
-  else if payload.clause.isSome then none
+        some ⟨indices.push index, nodes, payloads, remaining⟩
+  else if payload.clause.isSome || payload.native.isSome then none
   else
     let (index, nodes) := appendNode prior node.method node.conclusion premises node.extras
-    some ⟨indices.push index, nodes, payloads.push payload.prior⟩
+    some ⟨indices.push index, nodes, payloads.push payload.prior, remaining⟩
 
 def lower (ctx : Context) (proof : Proof) : Option Level3.Proof := do
-  if proof.dag.nodes.size != proof.extras.size then none else
+  if proof.dag.nodes.size != proof.extras.size ||
+      !(proof.recipes.all fun chunk => chunk.dag.nodes.size == chunk.extras.size) then none else
     let table := Level2.indexArities ctx.arities
+    let recipes := proof.recipes.map fun chunk => (chunk, chunk.dag.roots)
     let built ← (proof.dag.nodes.toList.zip proof.extras.toList).foldlM
-      (lowerStep (Level2.indexedArity table)) {}
-    let roots ← proof.dag.roots.mapM fun index => built.indices[index]?
-    return ⟨⟨built.nodes, roots⟩, built.extras⟩
+      (lowerStep (Level2.indexedArity table)) { recipes }
+    if !(built.recipes.all (fun chunk => chunk.2.isEmpty)) then none else
+      let roots ← proof.dag.roots.mapM fun index => built.indices[index]?
+      return ⟨⟨built.nodes, roots⟩, built.extras⟩
 
 /-- Replay each generated step through the predecessor graph checker and
 compare the exact ordered root claims. -/

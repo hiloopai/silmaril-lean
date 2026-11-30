@@ -27,7 +27,7 @@ def verifyFidelity (prior : FourthSwitch.Restricted) (raw : RawCommand) (proof :
   | .ok after => .ok ⟨⟨after⟩, some ⟨⟨prior, raw, proof, checked⟩⟩⟩
   | .error reason => .error reason
 
-/-- Restricted Level 6 simple-split and the checked Level 5 fallback. -/
+/-- The selected Level 6 profile, using checked recipes and the Level 5 fallback. -/
 structure Restricted where
   history : Admission.State
 
@@ -52,5 +52,13 @@ structure Restricted where
   else
     let theorems := Admission.insertFormula statement ctx.theorems
     .ok { state.history with context := { ctx with theorems } }
+
+/-- Check the ordered termination roots under the temporary arity extension. -/
+@[expose] def Restricted.define (state : Restricted) (definition : Admission.DefineEvent)
+    (proof : Level6.Proof) : Except String Restricted := do
+  let some claims := proof.dag.claims | throw "invalid termination proof graph root"
+  let history ← definition.admitWith state.history claims fun ctx =>
+    wrapperGate ctx && Level6.check ctx proof == some claims
+  return ⟨history⟩
 
 end Silmaril.Milawa.FifthSwitch

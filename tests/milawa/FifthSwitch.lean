@@ -103,7 +103,7 @@ private def checkPins (raw : Array String) : Except String Unit := do
 private def unsupportedGraphControls : Except String Unit := do
   for method in Level6.dispatcher.drop 1 do
     let node : Level2.DagNode := ⟨.unsupported method, Wire.simpleSplitControlFormula, [], none⟩
-    let proof : Level6.Proof := ⟨⟨#[node], [0]⟩, #[⟨.none, some [Level4.trueTerm]⟩]⟩
+    let proof : Level6.Proof := { dag := ⟨#[node], [0]⟩, extras := #[{ prior := .none, clause := some [Level4.trueTerm] }] }
     if (Level6.lower prefixContext proof).isSome then throw s!"unsupported method lowered: {method}"
 
 public def main (args : List String) : IO Unit := do

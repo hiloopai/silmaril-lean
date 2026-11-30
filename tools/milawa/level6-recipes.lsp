@@ -1,0 +1,66 @@
+(in-package "MILAWA")
+(include-book "../../levels/level6")
+(include-book "../../interface/compact-write-file")
+:q
+(in-package "CL-USER")
+(sb-ext:disable-debugger)
+(load "../../interface/read-file-raw.lsp")
+
+(defun write-native-recipes (roots directory)
+  (let ((seen (make-hash-table :test 'eq))
+        (batch nil)
+        (chunks 0)
+        (splits 0)
+        (factors 0))
+    (labels ((flush-batch ()
+               (when batch
+                 (milawa::compact-write-file (nreverse batch)
+                   (merge-pathnames (format nil "~D.proofs" chunks) directory))
+                 (incf chunks)
+                 (setf batch nil)))
+             (visit (appeal)
+               (unless (gethash appeal seen)
+                 (setf (gethash appeal seen) t)
+                 (mapc #'visit (milawa::logic.subproofs appeal))
+                 (let ((method (milawa::logic.method appeal)))
+                   (when (member method '(milawa::clause.simple-limsplit-bldr milawa::clause.factor-bldr))
+                     (destructuring-bind (arg extra) (milawa::logic.extras appeal)
+                       (let* ((children (milawa::logic.subproofs appeal))
+                              (proof
+                               (case method
+                                 (milawa::clause.simple-limsplit-bldr
+                                  (incf splits)
+                                  (milawa::clause.simple-limsplit-bldr arg
+                                    (loop for child in children for slot from 0
+                                      collect (milawa::logic.appeal 'milawa::silmaril.premise
+                                                (milawa::logic.conclusion child) nil slot))
+                                    extra))
+                                 (milawa::clause.factor-bldr
+                                  (incf factors)
+                                  (milawa::clause.factor-bldr arg extra)))))
+                         (unless (equal (milawa::logic.conclusion proof) (milawa::logic.conclusion appeal))
+                           (error "Source builder changed the conclusion for ~A" method))
+                         (push proof batch)
+                         (when (= (length batch) 8) (flush-batch)))))))))
+      (mapc #'visit roots)
+      (flush-batch))
+    (values splits factors chunks)))
+
+(let* ((*package* (find-package "MILAWA"))
+       (*read-eval* nil)
+       (work (or (sb-ext:posix-getenv "SILMARIL_LEVEL7_WORK") (error "Missing Level 7 workspace")))
+       (first (parse-integer (or (sb-ext:posix-getenv "SILMARIL_LEVEL7_FIRST") "8558"))))
+  (with-open-file (events (merge-pathnames "level7-range.events" work))
+    (loop for event = (read events nil nil) for number from first while event
+          for verify = (eq (first event) 'milawa::verify)
+          for path = (if verify (fourth event) (seventh event))
+          for forms = (milawa::milawa-read-file (merge-pathnames path work))
+          do (unless (= (length forms) 1) (error "Expected one compact proof object at ~D" number))
+             (let ((dir (merge-pathnames (format nil "Recipes/~D/" number) work)))
+               (ensure-directories-exist dir)
+               (multiple-value-bind (splits factors chunks)
+                   (write-native-recipes (if verify forms (car forms)) dir)
+                 (format t "~&RECIPES ~D ~D ~D ~D~%" number splits factors chunks)
+                 (finish-output)))))
+  (format t "~&SILMARIL-LEVEL6-RECIPES-COMPLETE~%")
+  (sb-ext:exit :code 44))

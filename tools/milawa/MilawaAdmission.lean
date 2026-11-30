@@ -302,6 +302,39 @@ private def replayLevel6 (root : System.FilePath) (lines : Array String)
       state := after
   return .ok state
 
+private def readRecipeChunks (directory : System.FilePath) :
+    IO (Except String (List Level6.Native.Recipes)) := do
+  try
+    let entries ← directory.readDir
+    let mut chunks := []
+    for j in [:entries.size] do
+      match Wire.readLevel6RecipeChunk (← IO.FS.readFile (directory / s!"{j}.proofs")) with
+      | .ok chunk => chunks := chunk :: chunks
+      | .error reason => return .error s!"recipe chunk {j}: {reason}"
+    return .ok chunks.reverse
+  catch error =>
+    return .error s!"could not read staged recipe chunks: {error}"
+
+private def replayLevel7 (root : System.FilePath) (lines : Array String)
+    (initial : FifthSwitch.Restricted) : IO (Except String FifthSwitch.Restricted) := do
+  let stdout ← IO.getStdout
+  let mut state := initial
+  for i in [8557:lines.size] do
+    let checked ← match Wire.readStandaloneCommand lines[i]! with
+      | .error reason => pure (.error reason)
+      | .ok (_, none) => pure (.error "expected a Level 7 proof path")
+      | .ok (header, some path) => do
+        let text ← readProofText root path
+        let recipes ← readRecipeChunks (root / "Recipes" / toString (i + 1))
+        pure do return (header, ← Wire.level6DagStep state (i + 1) header path (← text) (← recipes))
+    match checked with
+    | .error reason => return .error s!"blocked {i + 1}: {reason}"
+    | .ok (header, after) =>
+      stdout.putStrLn s!"accepted {i + 1} {eventTag header}"
+      stdout.flush
+      state := after
+  return .ok state
+
 private def finishFourthSwitch (root : System.FilePath) (prior : ThirdSwitch.Restricted)
     (lines : Array String) : IO (Except String FourthSwitch.Restricted) := do
   let (fidelity, some fidelityPath) ← IO.ofExcept (Wire.readStandaloneCommand lines[8097]!) |
@@ -351,14 +384,16 @@ private def finishFifthSwitch (root : System.FilePath) (prior : FourthSwitch.Res
 private def replayFirstSwitch (root : System.FilePath) (seed : Admission.State)
     (throughLevel3 := false) (secondSwitch := false) (throughLevel4 := false)
     (thirdSwitch := false) (throughLevel5 := false) (fourthSwitch := false)
-    (throughLevel6 := false) (fifthSwitch := false) : IO UInt32 := do
+    (throughLevel6 := false) (fifthSwitch := false) (throughLevel7 := false) : IO UInt32 := do
+  let fifthSwitch := fifthSwitch || throughLevel7
   let throughLevel6 := throughLevel6 || fifthSwitch
   let fourthSwitch := fourthSwitch || throughLevel6
   let throughLevel5 := throughLevel5 || fourthSwitch
   let thirdSwitch := thirdSwitch || throughLevel5
   let lines ← IO.FS.lines (root / "history.events")
   let validCount :=
-    if fifthSwitch then lines.size = 8557
+    if throughLevel7 then 8557 < lines.size && lines.size ≤ 9389
+    else if fifthSwitch then lines.size = 8557
     else if throughLevel6 then 8099 < lines.size && lines.size ≤ 8556
     else if fourthSwitch then lines.size = 8099
     else if throughLevel5 then 6823 < lines.size && lines.size ≤ 8098
@@ -447,7 +482,14 @@ private def replayFirstSwitch (root : System.FilePath) (seed : Admission.State)
                         | .ok final =>
                           if fifthSwitch then
                             match ← finishFifthSwitch root final lines with
-                            | .ok next => pure next.history
+                            | .ok next =>
+                              if throughLevel7 then
+                                match ← replayLevel7 root lines next with
+                                | .ok after => pure after.history
+                                | .error reason =>
+                                  IO.eprintln reason
+                                  return 1
+                              else pure next.history
                             | .error reason =>
                               IO.eprintln s!"blocked at fifth-switch tail (8556–8557): {reason}"
                               return 1
@@ -497,5 +539,7 @@ public def main (args : List String) : IO UInt32 := do
     replayFirstSwitch root (← initialState source) (throughLevel6 := true)
   | [source, "--fifth-switch", root] =>
     replayFirstSwitch root (← initialState source) (fifthSwitch := true)
+  | [source, "--level7-prefix", root] =>
+    replayFirstSwitch root (← initialState source) (throughLevel7 := true)
   | _ => throw (IO.userError
-      "usage: milawa-admission <verified source> <events | --reconstructed dir | --first-switch dir | --level3-prefix dir | --second-switch dir | --level4-prefix dir | --third-switch dir | --level5-prefix dir | --fourth-switch dir | --level6-prefix dir | --fifth-switch dir>")
+      "usage: milawa-admission <verified source> <events | --reconstructed dir | --first-switch dir | --level3-prefix dir | --second-switch dir | --level4-prefix dir | --third-switch dir | --level5-prefix dir | --fourth-switch dir | --level6-prefix dir | --fifth-switch dir | --level7-prefix dir>")
