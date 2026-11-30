@@ -61,6 +61,11 @@ ChooseUnbounded == CHOOSE <<i>> : i = TRUE
 BadProduct == [i, j \in BOOLEAN, a \in FALSE |-> i]
 EmptyProduct == [i, j \in BOOLEAN, a \in {} |-> <<i, j, a>>]
 PrimeBound == \E <<i>> \in k', a \in {FALSE} : i = a
+Union == ({TRUE} \cup {}) \union {FALSE}
+UnicodeUnion == {TRUE} ∪ {TRUE}
+BadUnionLeft == TRUE \cup p
+BadUnionRight == p \cup FALSE
+ActionUnion == {v} \cup {v'}
 ====
 "#
 
@@ -95,6 +100,30 @@ private meta def rejects (definition : String) (path : Path) (kind : DiagnosticK
 #guard rejects "[a |-> TRUE][1.0]" [.operand 1] (.unsupported .literal)
 #guard rejects "[[a |-> TRUE] EXCEPT ![TRUE, 1.0] = @]"
   [.update 0, .updateComponent 0, .argument 1] (.unsupported .literal)
+#guard rejects "UNION {{TRUE}}" [] (.unsupportedBuiltin (.builtin (.symbol .prefix "UNION")))
+
+#guard match lower "UnicodeUnion" with
+  | .ok ⟨.setUnion _ (.enum [.boolean true]) (.enum [.boolean true]), _⟩ => true
+  | _ => false
+
+#guard match lower "ActionUnion" true with
+  | .ok ⟨.setUnion _ (.enum [.flexible current]) (.enum [.prime site (.flexible next)]), _⟩ =>
+    current == next && site.path.getLast? == some (.operand 0)
+  | _ => false
+
+#guard
+  let result := do
+    let parsed ← (Surface.Parser.parseModule r"---- MODULE Rejected ----
+Out == {} \cup ([] TRUE)
+====").mapError reprStr
+    let registry ← (resolveWith .instanceSyntax [("client", .parsed parsed [])] "client").mapError reprStr
+    let id ← select registry "Out"
+    return Collections.lowerState registry [] noPrimitives 40 id
+  match result with
+  | .ok (.error (.levels ⟨site, .failedRequirement requirement⟩)) =>
+    site == ⟨"client", [.unit 0, .body, .operand 1]⟩ &&
+      requirement.condition == .atMost (.fixed .temporal) .action
+  | _ => false
 
 private meta def rejectsName (expression : String) (path : Path) (kind : Resolution.DiagnosticKind) : Bool :=
   match Surface.Parser.parseModule s!"---- MODULE Rejected ----\nOut == {expression}\n====" with
@@ -207,6 +236,7 @@ private partial def quoteTerm (term : Term noPrimitives .collections) :
   | .eq negated lhs rhs => return node ``Term.eq #[toExpr negated, ← quoteTerm lhs, ← quoteTerm rhs]
   | .prime site arg => return node ``Term.prime #[toExpr site, ← quoteTerm arg]
   | .enum values => return node ``Term.enum #[← terms values]
+  | .setUnion _ l r => return node ``Term.setUnion #[enabled, ← quoteTerm l, ← quoteTerm r]
   | .function _ site binder slot domain body =>
     return node ``Term.function #[enabled, toExpr site, toExpr binder, toExpr slot,
       ← quoteTerm domain, ← quoteTerm body]
@@ -253,6 +283,9 @@ private noncomputable def build : CheckedExpr noPrimitives .collections := by_el
 private noncomputable def recordTypes : CheckedExpr noPrimitives .collections := by_elab emit "RecordTypes"
 private noncomputable def functionTypes : CheckedExpr noPrimitives .collections := by_elab emit "FunctionTypes"
 private noncomputable def badBound : CheckedExpr noPrimitives .collections := by_elab emit "BadBound"
+private noncomputable def unionExpr : CheckedExpr noPrimitives .collections := by_elab emit "Union"
+private noncomputable def badUnionLeft : CheckedExpr noPrimitives .collections := by_elab emit "BadUnionLeft"
+private noncomputable def badUnionRight : CheckedExpr noPrimitives .collections := by_elab emit "BadUnionRight"
 private noncomputable def badRange : CheckedExpr noPrimitives .collections := by_elab emit "BadRange"
 private noncomputable def badFields : CheckedExpr noPrimitives .collections := by_elab emit "BadFields"
 private noncomputable def badDomain : CheckedExpr noPrimitives .collections := by_elab emit "BadDomain"
@@ -378,6 +411,18 @@ private theorem invalid_bound (domain : SetData.{u}) :
     evaluate policy invalid badBound domain = invalid (.function (.boolean true)) := by
   simp [evaluate, CheckedExpr.eval, badBound, Term.eval, Operations.collection,
     Tagged.Policy.collectionOperations, Tagged.Policy.booleans]
+
+private theorem union_members (domain : SetData.{u}) (value : Value.{u}) :
+    value.mem (evaluate policy invalid unionExpr domain) ↔ value = .boolean true ∨ value = .boolean false := by
+  simp [evaluate, CheckedExpr.eval, unionExpr, Term.eval, Term.evalList,
+    Operations.collection, Operations.base, Tagged.Policy.collectionOperations,
+    Tagged.Policy.operations, Tagged.Policy.booleans]
+
+private theorem invalid_union (domain : SetData.{u}) :
+    evaluate policy invalid badUnionLeft domain = invalid (.setUnion (.boolean true) (.set domain)) ∧
+    evaluate policy invalid badUnionRight domain = invalid (.setUnion (.set domain) (.boolean false)) := by
+  simp [evaluate, CheckedExpr.eval, badUnionLeft, badUnionRight, Term.eval, Operations.collection,
+    Tagged.Policy.collectionOperations, Tagged.Policy.booleans, valuation, participantsId]
 
 private theorem invalid_range (domain : SetData.{u}) :
     evaluate policy invalid badRange domain = invalid (.functionSet (.set domain) (.boolean true)) := by

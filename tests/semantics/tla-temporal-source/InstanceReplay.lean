@@ -5,6 +5,7 @@ import Silmaril.Logic.Temporal.TLA.DataElab.Collections.Tagged
 public import Lean
 public meta import Lean
 meta import all Silmaril.Logic.Temporal.TLA.DataElab.Temporal.Defs
+meta import Silmaril.Logic.Temporal.TLA.DataElab.Collections.Defs
 meta import Silmaril.Logic.Temporal.TLA.Surface.Parser.Defs
 
 open Silmaril.Logic.Temporal.TLA Resolution DataElab Temporal Data.Tagged
@@ -19,6 +20,7 @@ private meta abbrev signature : ExternalSignature := fun id =>
   if id = interfaceConstant 0 ∨ id = interfaceConstant 1 then some 4 else none
 
 private abbrev CheckedForm := Form signature .collections
+private abbrev CheckedTerm := Term signature .collections
 
 meta section
 
@@ -45,13 +47,36 @@ private def memoryGraph (dir : System.FilePath) : IO CheckedRegistry := do
     IO.ofExcept (parse name text imports)
   IO.ofExcept (resolveGraph inputs root)
 
+run_cmd do
+  let some dir ← IO.getEnv "SILMARIL_TLA_MEMORY_FIXTURES"
+    | throwError "the pinned Memory fixture directory is required"
+  let registry ← memoryGraph dir
+  let id : BindingId := .declared ⟨"MemoryHost", [.unit 1]⟩
+  let form ← ofExcept (selected registry id)
+  let .flexQuant .exists mem (.flexQuant .exists ctl (.flexQuant .exists buf
+      (.binary .and (.state _) (.alwaysBracket (.data next) observations)))) := form
+    | throwError "expected the original Memory.Spec hiding, initialization and bracketed next action"
+  let spec : Site := ⟨"Memory", [.unit 1, .body]⟩
+  unless [mem, ctl, buf] == ([0, 1, 2].map fun i => .declared (spec.child (.binder i))) do
+    throwError "unexpected hidden coordinates in original Memory.Spec"
+  let .bounded _ (.quant .exists) _ (.logic .or (.logic .or
+      (.junction .conjunction [_, request, _]) (.junction .conjunction [_, _, _, _, _]))
+      (.junction .conjunction [_, _, _, _])) := next.term
+    | throwError "expected the original INext disjunction of Req, Do and Rsp"
+  let .bounded _ (.quant .exists) [(_, .setUnion _ (.recordSet _ read _) (.recordSet _ write _))] _ := request
+    | throwError "expected Req to use MReq's union as its bound"
+  let mreq : Site := ⟨"MemoryInterface", [.unit 2, .body]⟩
+  unless [read, write] == [mreq.child (.operand 0), mreq.child (.operand 1)] do
+    throwError "unexpected record-set origins in Req's bound"
+  let observed ← observations.mapM fun e => match e.term with
+    | .flexible id => pure id
+    | _ => throwError "expected a flexible observation in original Memory.Spec"
+  unless observed == [memInt, mem, ctl, buf] do
+    throwError "unexpected observation tuple in original Memory.Spec"
+  logInfo "Full original Memory.Spec lowered with IInit, INext and all three hidden variables"
+
 private def memorySlice (registry : CheckedRegistry) : Except String CheckedForm := do
   let id : BindingId := .declared ⟨"MemoryHost", [.unit 1]⟩
-  let .error (.data blocker) := lowerFormula registry [] signature 96 id .collections
-    | throw "expected a data diagnostic for the full original Memory.Spec"
-  unless blocker.site == ⟨"MemoryInterface", [.unit 2, .body]⟩ &&
-      blocker.kind == .unsupportedBuiltin (.builtin (.symbol .infix "\\union")) do
-    throw s!"unexpected full Memory.Spec boundary: {reprStr blocker}"
   -- Follow the actual source calls and scope. Select only the first conjunct
   -- of ISpec, before lowering, under the three original Memory.Spec binders.
   let (ctx, root, expr) ← (Temporal.select registry [] signature id).mapError reprStr
@@ -79,6 +104,7 @@ VARIABLES cell, pivot
 Out == \EE h : /\ h = cell
                /\ [][h' = pivot]_<<h, cell, pivot>>
 RigidOut == \EE h : \E k : [] (cell = k)
+UnionOut == \EE h : [][h' = ({cell} \cup ({pivot})')]_<<h, cell, pivot>>
 ====
 "
   let scalar ← parse "Scalar" r"
@@ -97,6 +123,7 @@ B == INSTANCE Scalar WITH c <- TRUE
 ScalarControl == B!Read /\ [][A!Read]_v
 Bare == A!Read
 Rigid == I(\E a : a = v)!RigidOut
+UnionControl == \EE h : I(h)!UnionOut
 ====
 ") [("Hidden", "Hidden"), ("Scalar", "Scalar")]
   resolveGraph [hidden, scalar, host] "Host"
@@ -140,9 +167,10 @@ deriving instance ToExpr for Surface.Quantifier
 
 -- Quote the production lowering so the kernel checks its behavior equations.
 -- Only the constructors used by the admitted source and controls are needed.
-private partial def quoteData (term : Term signature .collections) : MetaM Lean.Expr := do
+private partial def quoteData (term : CheckedTerm) : MetaM Lean.Expr := do
   let node := fun ctor fields => mkAppN (mkConst ctor)
     (#[mkConst ``signature, mkConst ``Fragment.collections] ++ fields)
+  let type := node ``DataElab.Term #[]
   let proof ← Meta.mkEqRefl (mkConst ``Fragment.collections)
   match term with
   | .flexible id => return node ``Term.flexible #[toExpr id]
@@ -153,6 +181,13 @@ private partial def quoteData (term : Term signature .collections) : MetaM Lean.
   | .prime site t => return node ``Term.prime #[toExpr site, ← quoteData t]
   | .eq neg l r => return node ``Term.eq #[toExpr neg, ← quoteData l, ← quoteData r]
   | .mem neg l r => return node ``Term.mem #[toExpr neg, ← quoteData l, ← quoteData r]
+  | .enum items => return node ``Term.enum #[← Meta.mkListLit type (← items.mapM quoteData)]
+  | .setUnion _ l r => return node ``Term.setUnion #[proof, ← quoteData l, ← quoteData r]
+  | .recordSet _ site fields =>
+    let fieldType ← Meta.mkAppM ``Prod #[mkConst ``String, type]
+    let entries ← fields.mapM fun (name, value) => do
+      Meta.mkAppM ``Prod.mk #[toExpr name, ← quoteData value]
+    return node ``Term.recordSet #[proof, toExpr site, ← Meta.mkListLit fieldType entries]
   | .functionSet _ site l r => return node ``Term.functionSet #[proof, toExpr site, ← quoteData l, ← quoteData r]
   | .function _ site id slot bound body =>
     return node ``Term.function #[proof, toExpr site, toExpr id, toExpr slot, ← quoteData bound, ← quoteData body]
@@ -197,6 +232,17 @@ private noncomputable def scopeControl : CheckedForm := by_elab
 private noncomputable def scalarControl : CheckedForm := by_elab
   quoteForm (← Lean.ofExcept (genericGraph >>= (selected · (.declared ⟨"Host", [.unit 5]⟩))))
 
+private noncomputable def unionControl : CheckedForm := by_elab
+  quoteForm (← Lean.ofExcept (genericGraph >>= (selected · (.declared ⟨"Host", [.unit 8]⟩))))
+
+private noncomputable def memoryRequest : CheckedTerm := by_elab
+  let some dir ← IO.getEnv "SILMARIL_TLA_MEMORY_FIXTURES"
+    | throwError "the pinned Memory fixture directory is required"
+  let registry ← memoryGraph dir
+  let id : BindingId := .declared ⟨"MemoryInterface", [.unit 2]⟩
+  let expression ← Lean.ofExcept ((Collections.lowerState registry [] signature 96 id).mapError reprStr)
+  quoteData expression.term
+
 private abbrev V := Value.{0}
 private abbrev S := State V
 
@@ -240,6 +286,40 @@ private theorem scalar_denotation (policy : Tagged.Policy) (invalid : Tagged.Col
     Formula.Sat, Formula.Holds, Predicate.actionIn, Predicate.evalIn, ScopedExpr.eval,
     Observation.evalIn, Term.eval, Action.bracket, Action.unchanged, Action.current, Action.prime,
     interpretation, Tagged.Policy.booleans, visible]
+
+private theorem union_scope_denotation (policy : Tagged.Policy) (invalid : Tagged.CollectionPolicy)
+    (external : ExternalInterpretation V signature) (ρ : RigidEnv V) (σ : Behavior S) :
+    (unionControl.toFormula (interpretation policy invalid external) ρ).Sat σ ↔
+      hide (hide fun τ => ∀ n,
+        (τ (n + 1)).2 = .set ((SetData.enum [(τ n).1.2]).union
+          (SetData.enum [(τ (n + 1)).1.1 visible])) ∨
+        observeScope (τ (n + 1)) = observeScope (τ n)) σ := by
+  change (Formula.existsFlex _).Sat σ ↔ _
+  simp only [Form.toFormulaIn]
+  rw [Formula.sat_existsFlex]
+  apply hide_congr
+  intro middle
+  rw [Formula.sat_existsFlex]
+  apply hide_congr
+  intro τ
+  simp [Formula.Sat, Formula.Holds, Predicate.actionIn, Predicate.evalIn, ScopedExpr.eval,
+    Observation.evalIn, Term.eval, Term.evalList, Action.bracket, Action.unchanged, Action.current, Action.prime,
+    interpretation, Booleans.holds_ofProp, Operations.collection, Operations.base,
+    Tagged.Policy.collectionOperations, Tagged.Policy.operations, observeScope, extendState, visible]
+
+private theorem memory_request_mem (policy : Tagged.Policy) (invalid : Tagged.CollectionPolicy)
+    (external : ExternalInterpretation V signature) (v : Valuation V) (witnesses : Nat → V)
+    (target : State V) (request : V) (addresses values : SetData.{0})
+    (adr : v.rigid (interfaceConstant 4) = .set addresses)
+    (val : v.rigid (interfaceConstant 5) = .set values) :
+    request.mem (memoryRequest.eval (policy.collectionOperations invalid) policy.booleans
+      external v witnesses target) ↔
+    (SetData.recordSet [("op", SetData.enum [.string "Rd"]), ("adr", addresses)]).mem request ∨
+    (SetData.recordSet [("op", SetData.enum [.string "Wr"]),
+      ("adr", addresses), ("val", values)]).mem request := by
+  simp [memoryRequest, Term.eval, Term.evalFields, Term.evalList, Operations.collection,
+    Tagged.Policy.collectionOperations, Tagged.Policy.operations,
+    Value.recordSet, Value.checkRecordSetFields, Value.decodeRecordSetBounds, Except.map, adr, val]
 
 private noncomputable def memoryInitialized (policy : Tagged.Policy) (invalid : Tagged.CollectionPolicy)
     (ρ : RigidEnv V) (s : ((S × V) × V) × V) : Prop :=
@@ -287,7 +367,9 @@ private theorem memory_init_denotation (policy : Tagged.Policy) (invalid : Tagge
 
 open Lean in
 run_cmd do
-  let declarations := [``scope_denotation, ``scalar_denotation, ``memory_init_denotation, ``lowerFormula]
+  let declarations := [``scope_denotation, ``scalar_denotation, ``union_scope_denotation,
+    ``memory_init_denotation, ``memory_request_mem, ``lowerFormula, ``SetData.mem_union,
+    ``Tagged.Policy.setUnion_set, ``Tagged.Policy.setUnion_of_asSet_none]
   let allowed := [``propext, ``Classical.choice, ``Quot.sound]
   for name in declarations do
     let axioms ← collectAxioms name

@@ -137,13 +137,14 @@ interface. The proof front end uses its own premise model.
 | Original declaration or edge | Current limit |
 | --- | --- |
 | WriteThroughCache unit 3, `M == INSTANCE InternalMemory WITH mem <- wmem` | The intact graph resolves. `M` implicitly forwards the inherited four-argument `Send` and `Reply` by their `MemoryInterface` declaration IDs. Whole-graph level checking stops first at `Sequences.SelectSeq`, unit 8, operator parameter 1 (zero-based). The single-unit selection of `Init` still skips the `M` plan and fails to resolve `M!IInit`. |
-| Memory unit 0, `Inner(mem, ctl, buf) == INSTANCE InternalMemory` | The intact `Memory` checks through `Inner` with the same inherited IDs. Its original `Spec` at unit 1 checks at temporal level through a parsed host's `LM!Spec`. Full behavior lowering stops at the infix `\union` in `MemoryInterface.MReq`, unit 2, body (zero-based). |
+| Memory unit 0, `Inner(mem, ctl, buf) == INSTANCE InternalMemory` | The parsed host's `LM!Spec` lowers the original `Spec` at unit 1, including `IInit` and bracketed `INext`. The original `ISpec => []TypeInvariant` theorem and refinement remain open. |
 
-The Memory gate follows the parsed `LM!Spec` and `Inner(mem, ctl, buf)!ISpec`
-calls and selects the `IInit` conjunct at its original site. The kernel checks
-a behavior equation over arbitrary tagged behaviors with all three original
-`\EE` binders and the visible `memInt` read. The next-step conjunct stays
-outside the equation. The upstream source bytes and hashes are unchanged.
+The Memory gate checks full lowering through `LM!Spec` and
+`Inner(mem, ctl, buf)!ISpec`. The kernel checks the `IInit` equation over
+arbitrary tagged behaviors with all three original `\EE` binders and the
+visible `memInt` read. With set-valued `Adr` and `Val`, it also proves that
+membership in the original `MemoryInterface.MReq` at unit 2 is membership in
+either the read record set or the write record set.
 [Memory replay and equations](../../tests/semantics/tla-temporal-source/InstanceReplay.lean)
 
 The selected state certificate covers `vmem`. Primed or action-level uses,

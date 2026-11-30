@@ -69,12 +69,13 @@ operators also remain outside the temporal selector.
 [Temporal quantifiers](tla-data-temporal.md) ·
 [Level replay profile](tla-module-instantiation.md#scope-and-checks)
 
-The pinned source test follows `MemoryHost.LM!Spec` and selects the original
-`IInit` conjunct of `InternalMemory.ISpec` under the three original hidden
-coordinates. A behavior equation covers that slice, and independent parsed
-controls check same-spelled binders, a primed replacement and rejection of
-universal hiding and bare actions. Full `Memory.Spec` stops at
-`MemoryInterface.MReq`'s infix `\union`.
+The pinned `MemoryHost.LM!Spec` lowers the original `InternalMemory.ISpec`,
+including initialization and the bracketed next action under all three
+hidden coordinates. The kernel checks a behavior equation for the `IInit`
+slice and a membership equation for the original `MemoryInterface.MReq`.
+Parsed controls check same-spelled binders, a union that reads both the
+caller coordinate and a primed captured replacement, and rejection of
+universal hiding and bare actions.
 [Pinned boundary](tla-named-functions.md#whole-module-limits) ·
 [Behavior equations](../../tests/semantics/tla-temporal-source/InstanceReplay.lean)
 
