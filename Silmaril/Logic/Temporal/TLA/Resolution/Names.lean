@@ -154,6 +154,7 @@ references the exact host binding selected at the instance declaration. -/
 inductive Replacement where
   | expression (site : Site) (body : Surface.Expr)
   | binding (id : BindingId)
+  | operatorBinding (site : Site) (id : BindingId)
   deriving Repr
 
 structure InstanceMember where

@@ -136,16 +136,11 @@ interface. The proof front end uses its own premise model.
 
 | Original declaration or edge | Current limit |
 | --- | --- |
-| WriteThroughCache unit 3, `M == INSTANCE InternalMemory WITH mem <- wmem` | First failure in full registry resolution. The theorem-bearing `InternalMemory` reaches substitution checking and fails at the inherited operator-valued declarations. Selecting `Init` still requires the skipped `M!IInit` binding. |
-| WriteThroughCache unit 19, `LM == INSTANCE Memory` | The intact `Memory` registry entry fails at unit 0, `Inner(mem, ctl, buf) == INSTANCE InternalMemory`, with the same operator substitution diagnostic. |
+| WriteThroughCache unit 3, `M == INSTANCE InternalMemory WITH mem <- wmem` | The intact graph resolves. `M` implicitly forwards the inherited four-argument `Send` and `Reply` by their `MemoryInterface` declaration IDs. Whole-graph level checking stops first at `Sequences.SelectSeq`, unit 8, operator parameter 1 (zero-based). The single-unit selection of `Init` still skips the `M` plan and fails to resolve `M!IInit`. |
+| Memory unit 0, `Inner(mem, ctl, buf) == INSTANCE InternalMemory` | The intact `Memory` checks through `Inner` with the same inherited IDs. Its original `Spec` at unit 1 checks at temporal level. An isolated host of the intact `INSTANCE Memory` reaches the separate replay boundary at `Spec`'s flexible temporal existential, the form also used by `LM` at WriteThroughCache unit 19. |
 
-Both paths through `InternalMemory` also inherit the four-argument constants
-`Send` and `Reply` from `MemoryInterface`. The first-order instance
-substitution checker rejects operator-valued parameters, including implicit
-ones. The later `Memory.Spec` also uses temporal existential quantification,
-which the current INSTANCE syntax profiles do not admit. The selected
-state certificate covers `vmem`. Primed or action-level uses, other recursive
-bodies, top-level named functions, and refinement remain open.
+The selected state certificate covers `vmem`. Primed or action-level uses,
+other recursive bodies, top-level named functions and refinement remain open.
 [Pinned INSTANCE checks](../../tests/semantics/tla-named-functions/WriteThroughCache.lean) ·
 [Instance contract](tla-module-instantiation.md) ·
 [Pinned MemoryInterface](https://github.com/tlaplus/tlaplus/blob/bc1b506bdcad80bb518bf3776a9161c34ff0fc4c/tlatools/org.lamport.tlatools/test-model/examples/SpecifyingSystems/CachingMemory/MemoryInterface.tla) ·
@@ -156,6 +151,7 @@ bodies, top-level named functions, and refinement remain open.
 
 ```sh
 python3 -I tests/semantics/tla-named-functions/check.py
+python3 -I tests/semantics/tla-named-functions/check.py --sany
 ```
 
 The gate verifies SHA-256 pins for all six source files at one upstream
@@ -164,4 +160,7 @@ INSTANCE scope, assumption and primitive identities, alpha-renaming,
 non-decreasing indices and lexical scope. It audits the QLen, predecessor and
 CHOOSE declarations' axiom closures. The value examples cover the empty queue,
 reads interleaved with repeated writes, and a candidate with the wrong domain.
+The optional SANY comparison builds the SHA-256-checked reference archive
+with Java and Ant, then checks the same parsed operator substitution fixtures
+and the intact memory roots.
 [Checked examples](../../Silmaril/Logic/Temporal/TLA/DataElab/NamedFunctions/Examples.lean) · [Pinned-source check](../../tests/semantics/tla-named-functions/check.py)

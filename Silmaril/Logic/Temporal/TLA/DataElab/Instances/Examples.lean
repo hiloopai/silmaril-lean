@@ -85,6 +85,21 @@ private meta def theoremInstance : List Fixture := [
      LOCAL INSTANCE Leaf WITH cell <- host\nBefore == I(host)!Out\nAfter == Out'",
     [("Leaf", "leaf")]⟩]
 
+private meta def operatorInstance : List Fixture := [
+  ⟨"params", "OpParams", "CONSTANTS Apply(_), Tag", []⟩,
+  ⟨"leaf", "OpLeaf",
+    "EXTENDS OpParams\nLOCAL Use(arg) == Apply(arg)\n\
+     Next(arg) == IF Tag THEN FALSE ELSE (Use(arg)' = Use(arg))",
+    [("OpParams", "params")]⟩,
+  ⟨"middle", "OpMiddle",
+    "EXTENDS OpParams\nInner == INSTANCE OpLeaf\nFromInner(arg) == Inner!Next(arg)",
+    [("OpParams", "params"), ("OpLeaf", "leaf")]⟩,
+  ⟨"root", "OpHost",
+    "EXTENDS OpParams\nVARIABLE x\nLOCAL Pick(arg) == IF arg THEN Tag ELSE FALSE\n\
+     Outer == INSTANCE OpMiddle WITH Apply <- Pick, Tag <- FALSE\n\
+     Answer == Outer!FromInner(x)",
+    [("OpParams", "params"), ("OpMiddle", "middle")]⟩]
+
 #guard match verify theoremInstance with
   | .ok checked =>
     let homeTheorem : Site := ⟨"leaf", [.unit 3, .body]⟩
@@ -118,7 +133,7 @@ private meta def theoremInstance : List Fixture := [
     ⟨"root", "Root", "INSTANCE Leaf WITH F <- TRUE", [("Leaf", "leaf")]⟩] with
   | .ok registry => match Resolution.Instances.check registry "root" with
     | .error (.resolution diagnostic) => diagnostic =
-        ⟨⟨"root", [.unit 0, .substitution 0]⟩, .unsupported .operatorSubstitution⟩
+        ⟨⟨"root", [.unit 0, .substitution 0]⟩, .operatorArgumentMismatch 1 []⟩
     | _ => false
   | .error _ => false
 
@@ -157,7 +172,10 @@ private meta partial def quoteTerm (term : Term signature) : Elab.Term.TermElabM
   match term with
   | .flexible (.declared site) =>
     return node ``Term.flexible #[mkApp (mkConst ``BindingId.declared) (← quoteSite site)]
+  | .rigid (.declared site) =>
+    return node ``Term.rigid #[mkApp (mkConst ``BindingId.declared) (← quoteSite site)]
   | .boolean value => return node ``Term.boolean #[toExpr value]
+  | .ite cond yes no => return node ``Term.ite #[← quoteTerm cond, ← quoteTerm yes, ← quoteTerm no]
   | .eq negated left right => return node ``Term.eq #[toExpr negated, ← quoteTerm left, ← quoteTerm right]
   | .logic .and left right =>
     return node ``Term.logic #[mkConst ``Logic.and, ← quoteTerm left, ← quoteTerm right]
@@ -208,6 +226,8 @@ private noncomputable def implicitValue : CheckedExpr signature := by_elab emit 
 private noncomputable def theoremBefore : CheckedExpr signature := by_elab emit theoremInstance "Before" false
 private noncomputable def theoremAfter : Endpoints.CheckedAction signature :=
   by_elab emit theoremInstance "After" true
+private noncomputable def operatorAnswer : Endpoints.CheckedAction signature :=
+  by_elab emit operatorInstance "Answer" true
 
 private def boolModel : Booleans Bool where
   trueValue := true
@@ -298,5 +318,23 @@ private theorem theorem_instance_endpoints_eq {V : Type u} (ops : DataOperations
   ⟨rfl, rfl⟩
 
 #print axioms theorem_instance_endpoints_eq
+
+private theorem operator_instance_endpoints_eq (ops : DataOperations Bool)
+    (v : Endpoints.EndpointValuation Bool) :
+    let tag : BindingId := .declared ⟨"params", [.unit 0, .member 1]⟩
+    let x : BindingId := .declared ⟨"root", [.unit 0, .member 0]⟩
+    operatorAnswer.eval ops boolModel noExternal v =
+      (if v.rigid tag then (v.target x == v.source x) else true) := by
+  cases tag : v.rigid (.declared ⟨"params", [.unit 0, .member 1]⟩) <;>
+    cases src : v.source (.declared ⟨"root", [.unit 0, .member 0]⟩) <;>
+    cases dst : v.target (.declared ⟨"root", [.unit 0, .member 0]⟩) <;>
+    simp [operatorAnswer, Endpoints.CheckedAction.eval, Term.eval, boolModel, Booleans.ofProp,
+      Booleans.IsBoolean, tag, src, dst]
+
+open Lean in
+run_cmd do
+  let axioms ← collectAxioms ``operator_instance_endpoints_eq
+  unless axioms.all (· ∈ [``propext, ``Classical.choice, ``Quot.sound]) do
+    throwError "unexpected operator INSTANCE endpoint axioms: {axioms}"
 
 end Silmaril.Logic.Temporal.TLA.DataElab.Instances.Examples
