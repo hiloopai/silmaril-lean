@@ -1,0 +1,239 @@
+{
+  "baseline": "44cd86269f54efd2f34fc014b0ca02d03bee5c31",
+  "dependent_windows": 2,
+  "profiles": {
+    "corpus": {
+      "counts": {
+        "accepted": 33,
+        "missing": 2,
+        "unsupported": 1
+      },
+      "kind": "shared",
+      "receipt_sha256": "c09868c800b0b6d6ace293e9b3ad4f03d2a314aa3984ef7ca089fdd79faa287a",
+      "sha256": "fcdd0cd75ea98cee14f2743832c6ad2ed4dd4229e2b5093f8bce7dc33c9c17f8"
+    },
+    "diagnostic-clang": {
+      "counts": {
+        "accepted": 33,
+        "missing": 0,
+        "unsupported": 18
+      },
+      "kind": "shared",
+      "receipt_sha256": "d572639b99dae41a5694dab3361d9a9a564da93b1a193c976ead4f1910616272",
+      "sha256": "c4e727fbbcf703cf10bbcf9a0a1f4c65c749d4e234c8b6ec03f7edef69a96d5f"
+    },
+    "diagnostic-gcc": {
+      "counts": {
+        "accepted": 35,
+        "missing": 0,
+        "unsupported": 49
+      },
+      "kind": "shared",
+      "receipt_sha256": "fa15bdcb01510149233fbaa004a9311aca7430be6f93b4b00954607109c05224",
+      "sha256": "3466c1e95e824cda0ac51cd4a350936aae50bcd9d7362e200eb66e4ac35e1f2d"
+    },
+    "gcc-O0": {
+      "counts": {
+        "accepted": 0,
+        "missing": 0,
+        "unsupported": 4
+      },
+      "kind": "shared",
+      "receipt_sha256": "85c0de7a13efaad2af15c146e26ef8e7c82a7dad6ce5f60731b3652135a4f1e6",
+      "sha256": "0b067388f3f4f5c644dbebd9b832ec18b16fcfa0e857b0b7fa558fb3549bd4f4"
+    },
+    "gcc-Og": {
+      "counts": {
+        "accepted": 4,
+        "missing": 0,
+        "unsupported": 0
+      },
+      "kind": "shared",
+      "receipt_sha256": "a0425f3a5dd0c8a541c981a3e3b42a297b6360f15612afb62a18b91bf4ab69e0",
+      "sha256": "2b814a220b3efbee1e00954ff6dc8e932e49297aeca0b9edce95d7bc5d7517a6"
+    },
+    "gcc14-O2-no-inline-rel": {
+      "counts": {
+        "accepted": 4,
+        "missing": 0,
+        "unsupported": 0
+      },
+      "kind": "relocatable",
+      "receipt_sha256": "ad01cce8dc5396b587d4750db4273b94bbbe16476e8250624b1df4bd157ecf4d",
+      "sha256": "b90d619dcc90d30188ac419384e3e6476111aa271c2d69fbf30705492a3a5ae0"
+    },
+    "julian-day-retention": {
+      "counts": {
+        "accepted": 1,
+        "missing": 0,
+        "unsupported": 0
+      },
+      "kind": "relocatable",
+      "receipt_sha256": "ddebf9e4ec0f5efdedab07de6f582cae4d1f939990839de46acbfc89a6608988",
+      "sha256": "fbd4a51a969ab7b20867a8550782b6b23edfcfd3ab4417db426ef0ec03143fa5"
+    },
+    "legacy-clang": {
+      "counts": {
+        "accepted": 2,
+        "missing": 0,
+        "unsupported": 0
+      },
+      "kind": "shared",
+      "receipt_sha256": "a29907734a2f059d52de5de85f400852fa3b67f90301b00908e0eb0516156952",
+      "sha256": "449086f493bd3058fdcefbf4319f00e386b73b269e00e72c3ec4d8a1a3b82ff1"
+    },
+    "matrix-3.46.1-clang": {
+      "counts": {
+        "accepted": 31,
+        "missing": 0,
+        "unsupported": 0
+      },
+      "kind": "shared",
+      "receipt_sha256": "7a748d26eac4da178dca388cf0afa1204c4f4a75bad17450467d841bfe7a2816",
+      "sha256": "6fc2a23ccf6a0c21b9d5408d8739a8bb52dcf48692225cc863630e50d06178bc"
+    },
+    "matrix-3.46.1-gcc": {
+      "counts": {
+        "accepted": 31,
+        "missing": 0,
+        "unsupported": 1
+      },
+      "kind": "shared",
+      "receipt_sha256": "a6447c4eaf4f6a2524b46bb69e61c696e53563a450d99a613f822d970228b62e",
+      "sha256": "17ab14d39d0d596b578d5097096ebb887829991f1c0d041e7403de2f2b7c9491"
+    },
+    "matrix-3.50.4-clang": {
+      "counts": {
+        "accepted": 32,
+        "missing": 0,
+        "unsupported": 0
+      },
+      "kind": "shared",
+      "receipt_sha256": "111481408dd43795606b3d973f20b143c7b83984294c924697061e7461685dfe",
+      "sha256": "94f30964973c0639b088dcf97dbcec61d5b2f1681a44efc573ef52c4f43da3dd"
+    },
+    "matrix-3.50.4-gcc": {
+      "counts": {
+        "accepted": 32,
+        "missing": 0,
+        "unsupported": 1
+      },
+      "kind": "shared",
+      "receipt_sha256": "a0b3e547a632212d3425d116d30ea2023d777f0707e5dfdf3130625b1b032156",
+      "sha256": "6a294f163aeec33ee22908b63ebb6711a6dc920e3812a58a78a4e0784a7c9196"
+    },
+    "matrix-3.54.1-clang": {
+      "counts": {
+        "accepted": 33,
+        "missing": 0,
+        "unsupported": 0
+      },
+      "kind": "shared",
+      "receipt_sha256": "b411cd02e4fd9b4a96b07639d7b54dddbb85784564b8f33375d74aa9cb1c8d44",
+      "sha256": "9b61e3043068618f03016f856ac61f3ff2a5ecbf029864e6ab38934bf1804d37"
+    },
+    "matrix-3.54.1-gcc": {
+      "counts": {
+        "accepted": 33,
+        "missing": 0,
+        "unsupported": 1
+      },
+      "kind": "shared",
+      "receipt_sha256": "5ef74c5b047800cb1a324d4f5ca5b7a9d124cc527a410d10f6b7ceb2b9ccfb0a",
+      "sha256": "31d32767089dadc634fc6b07f5975fe8371a2c2d5765e35cea6fe0a82166ac06"
+    },
+    "small": {
+      "counts": {
+        "accepted": 24,
+        "missing": 0,
+        "unsupported": 1
+      },
+      "kind": "shared",
+      "receipt_sha256": "a323a460f1f77b54e8eb258a8aea97ee55f9f2577f95dd3c54c4fa66e5d7fa99",
+      "sha256": "b349982e0cf1c01d33a9297c102069281ddd1317c589883664ea9b851c6c3d58"
+    }
+  },
+  "totals": {
+    "et_rel": {
+      "byte_distinct_bodies": 5,
+      "exact_symbol_entries": 5,
+      "name_list": [
+        "sqlite3Get4byte",
+        "sqlite3Put4byte",
+        "sqlite3_setlk_timeout",
+        "sqlite3_threadsafe",
+        "validJulianDay"
+      ],
+      "names": 5,
+      "normalized_streams": 5,
+      "proof_families": [
+        "buffer-recipe/v1",
+        "julian-day",
+        "register-acyclic/v1"
+      ],
+      "symbol_spellings": 5
+    },
+    "final_elf": {
+      "byte_distinct_bodies": 21,
+      "exact_symbol_entries": 323,
+      "name_list": [
+        "btreeParseCellPtrNoPayload",
+        "memdbDeviceCharacteristics",
+        "memdbSync",
+        "memjrnlSync",
+        "nolockLock",
+        "nolockUnlock",
+        "noopMutexAlloc",
+        "noopMutexEnd",
+        "noopMutexEnter",
+        "noopMutexFree",
+        "noopMutexInit",
+        "noopMutexLeave",
+        "noopMutexTry",
+        "noopStepFunc",
+        "noopValueFunc",
+        "pthreadMutexEnd",
+        "pthreadMutexInit",
+        "sqlite3ExprWalkNoop",
+        "sqlite3Get4byte",
+        "sqlite3MemInit",
+        "sqlite3MemRoundup",
+        "sqlite3MemShutdown",
+        "sqlite3NoopDestructor",
+        "sqlite3Put4byte",
+        "sqlite3SelectWalkNoop",
+        "sqlite3WalkWinDefnDummyCallback",
+        "sqlite3_global_recover",
+        "sqlite3_keyword_count",
+        "sqlite3_libversion_number",
+        "sqlite3_memory_alarm",
+        "sqlite3_os_end",
+        "sqlite3_release_memory",
+        "sqlite3_setlk_timeout",
+        "sqlite3_str_length",
+        "sqlite3_thread_cleanup",
+        "sqlite3_threadsafe",
+        "sqliteErrorFromPosixError",
+        "unixShmBarrier",
+        "unixUnfetch",
+        "validJulianDay"
+      ],
+      "names": 40,
+      "normalized_streams": 20,
+      "proof_families": [
+        "buffer-recipe/v1",
+        "elf-leaf",
+        "errno",
+        "one-byte-varint",
+        "register",
+        "register-acyclic/v1",
+        "register-straight/v1",
+        "str-length",
+        "timeout",
+        "version-pair"
+      ],
+      "symbol_spellings": 42
+    }
+  },
+  "windows_sha256": "d496aa06ddb92ff8a6f7356171eb2aebce48cb31315f4f0a1a37199ba337ebad"
+}

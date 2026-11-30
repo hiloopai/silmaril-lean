@@ -1,0 +1,528 @@
+#!/usr/bin/env python3
+"""Rebuild the pinned SQLite replay ledger from ELF files and kernel checks."""
+
+import argparse
+from collections import Counter, defaultdict
+from hashlib import sha256
+import importlib.util
+import json
+import os
+from pathlib import Path
+import re
+import subprocess
+import sys
+
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parents[1]
+TOOLS = HERE.parent
+BASELINE = "44cd86269f54efd2f34fc014b0ca02d03bee5c31"
+LEGACY = ROOT / "corpus/sqlite/equivalence/native-compilers"
+LAKE = os.environ.get("LAKE", "lake")
+FIXTURE = TOOLS / "sqlite-pure-fixture"
+sys.path.insert(0, str(FIXTURE))
+from scan import CLONE, DECODE, JCC, PADDING, run as capture  # noqa: E402
+
+
+def load_module(name, path):
+    spec = importlib.util.spec_from_file_location(name, path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+bundle = load_module("ledger_bundle", TOOLS / "sqlite-leaf-bundle/check.py")
+pure = bundle.pure
+
+
+def read(path):
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def write(path, value):
+    path.write_text(json.dumps(value, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+
+
+def run(*args):
+    subprocess.run(args, cwd=ROOT, check=True)
+
+
+def python(script, *args):
+    run(sys.executable, "-B", script, *args)
+
+
+def require(condition, message):
+    if not condition:
+        raise ValueError(message)
+
+
+def digest(data):
+    return sha256(data).hexdigest()
+
+
+def baseline_inputs(paths):
+    # The fixtures and replay drivers must stay at the audit revision even
+    # when this ledger gains new adapters on a later main.
+    for relative in paths:
+        old = subprocess.check_output(["git", "show", f"{BASELINE}:{relative}"], cwd=ROOT)
+        require((ROOT / relative).read_bytes() == old, f"baseline input changed: {relative}")
+
+
+def normalize(body, scratch, calls):
+    scratch.write_bytes(body)
+    text = capture("objdump", "-Dzw", "-b", "binary", "-m", "i386:x86-64", "-M", "intel", scratch)
+    decoded = []
+    end = 0
+    for line in text.splitlines():
+        if match := DECODE.match(line):
+            offset, raw, asm = int(match[1], 16), bytes.fromhex(match[2]), match[3]
+            require(offset == end and body[offset:offset + len(raw)] == raw,
+                    "disassembly does not partition the exact extent")
+            end += len(raw)
+            asm = " ".join(asm.split("#", 1)[0].split())
+            require(asm and ".byte" not in asm and "(bad)" not in asm, "incomplete instruction decode")
+            decoded.append((offset, asm))
+    require(end == len(body), "short disassembly")
+    meaningful = [(offset, asm) for offset, asm in decoded if not PADDING.match(asm)]
+    # Resolve direct branches to instruction ordinals. Removing NOPs can
+    # move the ordinal, so also resolve a target that lands on a removed NOP.
+    labels = {offset: sum(pc < offset for pc, _ in meaningful) for offset, _ in decoded}
+    stream = []
+    for offset, asm in meaningful:
+        op, _, operands = asm.partition(" ")
+        if op in JCC | {"jmp", "call"}:
+            target = re.fullmatch(r"0x([0-9a-f]+)", operands)
+            if op == "call" and offset in calls:
+                require(target and int(target[1], 16) == calls[offset][0] % (1 << 64),
+                        "normalized CALL does not target the checked entry")
+                asm = f"call {calls[offset][1]}"
+            elif target and int(target[1], 16) in labels:
+                asm = f"{op} instruction {labels[int(target[1], 16)]}"
+        stream.append(asm)
+    return stream
+
+
+class Ledger:
+    def __init__(self, out, config):
+        self.out = out
+        self.config = config
+        self.profiles = {}
+        self.images = {}
+        self.rows = {}
+        self.bodies = {}
+        self.streams = {}
+        self.windows = []
+
+    def add_profile(self, name, path, sha, kind="shared"):
+        data = pure.pinned_file(path, sha)
+        self.profiles[name] = {"sha256": sha, "kind": kind}
+        self.images[name] = bundle.elf.Elf(data, {"id": name, "sha256": sha, "kind": kind})
+
+    def body(self, data, calls=None):
+        body_sha = digest(data)
+        if body_sha not in self.bodies or calls:
+            stream = normalize(data, self.out / "disassembly.bin", calls or {})
+            stream_sha = digest(json.dumps(stream, separators=(",", ":")).encode())
+            self.streams[stream_sha] = stream
+            if body_sha in self.bodies:
+                require(self.bodies[body_sha]["stream"] == stream_sha, "body has conflicting call identities")
+            self.bodies[body_sha] = {"hex": data.hex(), "stream": stream_sha}
+        return body_sha
+
+    def row(self, profile, symbol, scope, proof=None, *, expected=None, reason=None, calls=None):
+        image = self.images[profile]
+        found = image.symbols([symbol]).get(symbol)
+        if expected is not None:
+            require(found is not None, f"{profile}/{symbol}: missing expected symbol")
+            ext = found["extent"]
+            observed = (ext["symbolIndex"], ext["address"], ext["fileOffset"], ext["size"],
+                        digest(bytes(found["bytes"])))
+            require(observed == expected, f"{profile}/{symbol}: extent or body differs from replay receipt")
+        index = found["extent"]["symbolIndex"] if found else None
+        key = profile, symbol, index
+        if key not in self.rows:
+            role = self.config["names"].get(symbol)
+            if role is None:
+                clone = CLONE.search(symbol)
+                require(not (clone and proof), f"{symbol}: accepted specialization needs an explicit name mapping")
+                role = {"name": symbol, "kind": "compiler-clone" if clone else "exact"}
+            self.rows[key] = {"profile": profile, "symbol": symbol, "name": role["name"], "abi": "sysv64",
+                              "name_kind": role["kind"], "extent": found and found["extent"],
+                              "status": "missing" if found is None else "unsupported", "evidence": []}
+            if found:
+                self.rows[key]["body_sha256"] = digest(bytes(found["bytes"]))
+                self.rows[key]["has_relocation"] = found["hasRelocation"]
+        row = self.rows[key]
+        evidence = {"scope": scope, "status": "missing" if found is None else "unsupported"}
+        if proof is not None:
+            require(found and not found["hasRelocation"], f"{profile}/{symbol}: inadmissible proof extent")
+            data = bytes(found["bytes"])
+            require(self.body(data, calls) == row["body_sha256"], "inconsistent exact body")
+            row["status"] = "accepted"
+            evidence.update(status="accepted", **proof)
+        elif reason:
+            evidence["reason"] = reason
+        row["evidence"].append(evidence)
+        return row
+
+    def result(self):
+        rows = sorted(self.rows.values(), key=lambda r: (r["profile"], r["symbol"]))
+        counts = defaultdict(Counter)
+        aliases = defaultdict(list)
+        for row in rows:
+            counts[row["profile"]][row["status"]] += 1
+            if ext := row["extent"]:
+                aliases[ext["sha256"], ext["address"], ext["size"], ext["fileOffset"]].append(row)
+        for matches in aliases.values():
+            names = sorted({row["symbol"] for row in matches})
+            if len(names) > 1:
+                for row in matches:
+                    row["same_extent_symbols"] = [name for name in names if name != row["symbol"]]
+        final = [r for r in rows if r["status"] == "accepted"
+                 and self.profiles[r["profile"]]["kind"] != "relocatable"]
+        direct = [r for r in rows if r["status"] == "accepted"
+                  and self.profiles[r["profile"]]["kind"] == "relocatable"]
+        totals = {}
+        for kind, accepted in (("final_elf", final), ("et_rel", direct)):
+            names = sorted({r["name"] for r in accepted})
+            bodies = {r["body_sha256"] for r in accepted}
+            totals[kind] = {
+                "names": len(names), "name_list": names,
+                "symbol_spellings": len({r["symbol"] for r in accepted}),
+                "exact_symbol_entries": len(accepted), "byte_distinct_bodies": len(bodies),
+                "normalized_streams": len({self.bodies[b]["stream"] for b in bodies}),
+                "proof_families": sorted({e["family"] for r in accepted for e in r["evidence"]
+                                          if e["status"] == "accepted"}),
+            }
+        profiles = {name: {**pin, "counts": {k: counts[name][k] for k in ("accepted", "missing", "unsupported")}}
+                    for name, pin in self.profiles.items()}
+        wrappers = [r for r in final if r["name_kind"] == "guarded-one-byte-varint"]
+        return {
+            "schema": 1, "baseline": BASELINE, "profiles": profiles, "totals": totals,
+            "rows": rows, "bodies": self.bodies, "normalized_streams": self.streams,
+            "dependent_windows": self.windows, "families": self.config["families"],
+            "audit_reconciliation": {
+                "linked_entries_without_varint_wrappers": len(final) - len(wrappers),
+                "linked_names_without_varint_wrappers": len({r["name"] for r in final if r not in wrappers}),
+                "guarded_varint_wrapper_entries": len(wrappers),
+                "dependent_reader_windows": len(self.windows),
+                "mixed_inventory_entries": len(final) + len(direct) + len(self.windows),
+            },
+        }
+
+
+def lock_view(result):
+    """Pin every baseline row, including its status and exact accepted stream."""
+    def fingerprint(value):
+        return digest(json.dumps(value, sort_keys=True, separators=(",", ":")).encode())
+
+    profiles = {}
+    for name, profile in result["profiles"].items():
+        rows = [row for row in result["rows"] if row["profile"] == name]
+        bodies = sorted({row["body_sha256"] for row in rows if row["status"] == "accepted"})
+        profiles[name] = {
+            **profile,
+            "receipt_sha256": fingerprint([rows, {b: result["bodies"][b] for b in bodies}]),
+        }
+    return {"baseline": BASELINE, "profiles": profiles, "totals": result["totals"],
+            "dependent_windows": len(result["dependent_windows"]),
+            "windows_sha256": fingerprint(result["dependent_windows"])}
+
+
+def evidence(family, module, theorem, **extra):
+    return {"family": family, "module": module, "theorem": theorem, **extra}
+
+
+def pure_rows(ledger, work, census, out, fixture):
+    for profile, pin in fixture["profiles"].items():
+        ledger.add_profile(profile, (ROOT if pin["vendored"] else work) / pin["path"], pin["sha256"])
+    inventory = {profile: {(r["name"], r["address"]): r
+                           for r in read(census / f"{profile}.json")["symbols"]}
+                 for profile in fixture["profiles"]}
+    for profile, symbols in inventory.items():
+        for row in symbols.values():
+            if "loop_bound" in row:
+                ledger.row(profile, row["name"], "census-loop",
+                           reason=f"pinned bound {row['loop_bound']}; no loop certificate in this adapter")
+    for filename, module, family in (
+        ("census-summary.json", "CensusFixtures", "register"),
+        ("cfg-census-summary.json", "CfgCensusFixtures", "errno"),
+    ):
+        for receipt in read(out / filename)["rows"]:
+            profile, symbol = receipt["profile"], receipt["name"]
+            row = inventory[profile][symbol, receipt["address"]]
+            proof = None
+            if label := receipt.get("certificate"):
+                theorem = f"{label}_errno" if family == "errno" else label
+                proof = evidence(family, module, theorem)
+            ledger.row(profile, symbol, family, proof, reason=receipt.get("blocker"),
+                       expected=(row["index"], receipt["address"], receipt["file_offset"],
+                                 receipt["size"], receipt["body_sha256"]))
+    pins = read(pure.TIMEOUT_PINS)
+    symbol = pins["symbol"]
+    for profile, row in pins["profiles"].items():
+        label = profile.replace("-", "_").replace(".", "") + "_" + symbol
+        ledger.row(profile, symbol, "timeout", evidence("timeout", "TimeoutFixtures", label + "_timeout",
+                   macros_sha256=row["macros_sha256"]),
+                   expected=(row["index"], row["address"], row["file_offset"], row["size"], row["body_sha256"]))
+    for profile in ("corpus", "matrix-3.54.1-clang"):
+        for symbol, name in (("sqlite3_libversion_number", "versionNumber"),
+                             ("sqlite3_threadsafe", "threadsafe"), ("sqlite3MemRoundup", "memRoundup")):
+            ledger.row(profile, symbol, "elf-leaf",
+                       evidence("elf-leaf", "tools/sqlite-leaf-check/Replay.lean", f"SqliteLeafReplay.{name}Run"))
+
+
+def dasl_rows(ledger, out, et_rel):
+    dasl = load_module("ledger_dasl", TOOLS / "sqlite-leaf-bundle/dasl.py")
+    dasl.build_object(et_rel)
+    python(TOOLS / "sqlite-leaf-bundle/dasl.py", "--et-rel", et_rel, "--out", out)
+    pins = read(bundle.PROFILE)
+    for pin in pins["builds"] + [pins["relocatable"]]:
+        if pin["id"] != "gcc-O2":
+            ledger.add_profile(pin["id"], ROOT / pin["path"] if "path" in pin else et_rel,
+                               pin["sha256"], pin["kind"])
+    for build_index, build in enumerate(read(out / "coverage.json")["builds"]):
+        artifact = build["artifact"]
+        profile = "corpus" if artifact["id"] == "gcc-O2" else artifact["id"]
+        require(artifact["sha256"] == ledger.profiles[profile]["sha256"], "DASL artifact ID mapping changed")
+        for row in build["rows"]:
+            proof = None
+            if row["status"] == "accepted":
+                family = row["targetRepresentation"]
+                proof = evidence(family, "SqliteLeafBundleDaslReplay",
+                                 f"SqliteLeafBundleReplay.firstReturn{build_index}",
+                                 wire_sha256=build["wireSha256"], logical_id=row["id"], frame_kind=row["frame"])
+            actual = ledger.row(profile, row["symbol"], f"dasl/{artifact['id']}", proof,
+                                reason=row.get("reason"))
+            found = row["slice"]
+            require(actual["extent"] == (found and found["extent"]), "DASL receipt extent mismatch")
+            if found:
+                require(actual["body_sha256"] == digest(bytes(found["bytes"])), "DASL receipt byte mismatch")
+
+
+def audit_module(out, name, source):
+    log = out / f"{name}.axioms.txt"
+    # Run the independent replay driver as well as checking the transitive
+    # axiom footprints printed by the executable fixture.
+    (out / f"{name}.lean").write_text(source, encoding="utf-8")
+    with log.open("w", encoding="utf-8") as stream:
+        subprocess.run([LAKE, "env", "lean", "-DwarningAsError=true", "--root", out,
+                        "-o", out / f"{name}.olean", out / f"{name}.lean"],
+                       cwd=ROOT, stdout=stream, stderr=subprocess.STDOUT, check=True)
+    output = log.read_text()
+    footprints = re.findall(r"depends on axioms: \[([^\]]*)\]", output)
+    require(footprints or "does not depend on any axioms" in output, f"{name}: no axiom audit")
+    for footprint in footprints:
+        require({axiom.strip() for axiom in footprint.split(",")} <= {"propext", "Classical.choice", "Quot.sound"},
+                f"{name}: unexpected transitive axioms: {footprint}")
+    pure.replay(name, out)
+
+
+def legacy_rows(ledger, out, clang):
+    native = read(LEGACY / "manifest.json")
+    gcc, alternate = native["endpoints"]
+    ledger.add_profile("legacy-clang", clang, alternate["sha256"])
+    for pair in native["pairs"]:
+        symbol = pair["function_symbol"]
+        check = out / "NativePairInput.lean"
+        python(LEGACY / "verify.py", "--symbol", symbol, "--clang", clang, "--lean-check", check)
+        root = pair.get("root", native["root"])
+        run(LAKE, "build", "--wfail", f"+{root}")
+        pure.replay(root, out)
+        audit_module(out, "StrLengthPair" if symbol == "sqlite3_str_length" else "VersionPair",
+                     "module\n\n" + check.read_text(encoding="utf-8"))
+        for profile, endpoint in (("corpus", gcc), ("legacy-clang", alternate)):
+            pin = endpoint["functions"][symbol]
+            family = "str-length" if symbol == "sqlite3_str_length" else "version-pair"
+            proof = evidence(family, root, pair["declaration"],
+                             dynamic_symbol_index=pin["symbol_index"])
+            if family == "str-length" and profile == "corpus":
+                proof["additional_file_theorem"] = (
+                    "Silmaril.Elf.Corpus.SqliteNativeCompilers.GccStrLengthFile.CFG.symbol_code_at")
+            row = ledger.row(profile, symbol, family, proof)
+            ext = row["extent"]
+            require((ext["address"], ext["size"], ext["fileOffset"], row["body_sha256"])
+                    == (pin["address"], pin["size"], pin["file_offset"], pin["code_sha256"]),
+                    f"{profile}: native compiler .symtab/.dynsym disagreement")
+    check = "Silmaril.Elf.Corpus.SqliteNativeCompilers.GccStrLengthFile.CFG.Thms"
+    run(LAKE, "build", "--wfail", f"+{check}")
+    pure.replay(check, out)
+
+
+def varint_rows(ledger, work, out, fixture):
+    path = work / fixture["profiles"]["matrix-3.54.1-gcc"]["path"]
+    run("bash", TOOLS / "sqlite-matrix-varint/check.sh", path)
+    root = "Silmaril.Elf.Corpus.SqliteOneByteVarint"
+    for module in (root + ".Thms", "Silmaril.Proofs.Elf.Corpus.SqliteOneByteVarint.Run", root + ".Checks"):
+        pure.replay(module, out)
+    for profile, caller, reader, caller_index, reader_index, caller_sha, module, theorem in (
+        ("corpus", 0x117b0, 0x10a40, 74, 27,
+         "e51e80745b69d060c89aa80ab417ec3c4214e13adbdfd07eac96f6c677acdef0", root + ".Thms",
+         root + ".firstReturn"),
+        ("matrix-3.54.1-gcc", 0xf140, 0xe700, 64, 25,
+         "106601b04963e8b59af7107a434a8867359b2a640428778382117215a97a6a02", "MatrixReplay",
+         root + ".Matrix.matrixFirstReturn"),
+    ):
+        ledger.row(profile, "btreeParseCellPtrNoPayload", "varint",
+                   evidence("one-byte-varint", module, theorem),
+                   expected=(caller_index, caller, caller, 50, caller_sha),
+                   calls={10: (reader - caller, "sqlite3GetVarint")})
+        symbol = "sqlite3GetVarint"
+        found = ledger.images[profile].symbols([symbol])[symbol]
+        ext, data = found["extent"], bytes(found["bytes"])
+        require((ext["symbolIndex"], ext["address"], ext["size"], digest(data)) == (
+            reader_index, reader, 274, "b063938e7e336bcdd972316f308635ae19227b0f5b63a0472d21185892dd529b"
+        ), "varint reader symbol disagrees with checked dependency")
+        window = data[:56]
+        require(digest(window) == "98d4342657a0a7833bdc244b0593229a582dd13bd3a2938b1164e59500a35566",
+                "varint dependency window changed")
+        ledger.windows.append({
+            "profile": profile, "symbol": symbol, "extent": ext,
+            "full_symbol_sha256": digest(data), "window_sha256": digest(window),
+            "window_size": len(window), "window_hex": window.hex(),
+            "family": "one-byte-varint", "module": module,
+            "theorem": root + (".file_codeAt" if profile == "corpus" else ".Matrix.codeAt"),
+        })
+
+
+def julian_row(ledger, out):
+    module = "Silmaril.Elf.Corpus.SqliteJulianDay.Thms"
+    run(LAKE, "build", "--wfail", "+" + module)
+    python(TOOLS / "sqlite-pure-leaf/julian-day.py", out)
+    receipt = read(out / "receipt.json")
+    profile = "julian-day-retention"
+    ledger.add_profile(profile, out / "sqlite3.o", receipt["object_sha256"], "relocatable")
+    ledger.row(profile, "validJulianDay", "julian-day",
+               evidence("julian-day", module, "Silmaril.Elf.Corpus.SqliteJulianDay.first_return"),
+               expected=tuple(receipt[k] for k in ("symbol_index", "section_offset", "file_offset", "size",
+                                                    "body_sha256")))
+
+
+def changed_inputs(ledger, out, work, fixture):
+    profile = "matrix-3.54.1-gcc"
+    other = work / fixture["profiles"]["matrix-3.54.1-clang"]["path"]
+    sha = ledger.profiles[profile]["sha256"]
+    path = out / "changed-byte.so"
+    data = bytearray(ledger.images[profile].data)
+    data[0x286a0] ^= 1
+    path.write_bytes(data)
+    results = {}
+    try:
+        for label, substitute in (("changed-body-byte", path), ("changed-profile", other)):
+            try:
+                bundle.elf.Elf(substitute.read_bytes(), {"id": profile, "sha256": sha, "kind": "shared"})
+            except ValueError as error:
+                require("artifact digest mismatch" in str(error), f"{label}: unexpected rejection: {error}")
+                results[label] = str(error)
+            else:
+                raise ValueError(f"{label}: accepted an altered replay input")
+    finally:
+        path.unlink()
+    return results
+
+
+def pair(ledger, symbol, profiles, module, theorem):
+    entries = [next(r for r in ledger.rows.values() if r["profile"] == profile and r["symbol"] == symbol)
+               for profile in profiles]
+    require(all(r["status"] == "accepted" for r in entries), f"{symbol}: missing paired replay")
+    bodies = [r["body_sha256"] for r in entries]
+    streams = [ledger.bodies[b]["stream"] for b in bodies]
+    return evidence("cross-build", module, theorem, symbol=symbol, profiles=profiles,
+                    body_sha256=bodies, stream_sha256=streams, byte_distinct=len(set(bodies)) > 1,
+                    meaningful_stream_difference=len(set(streams)) > 1)
+
+
+def replay_batches(ledger, out, work):
+    out.mkdir()
+    specs = read(HERE / "batches.json")
+    python(TOOLS / "sqlite-canonical-pure/replay.py", "--matrix", work, "--out", out / "canonical")
+    canonical = specs["canonical"]
+    timeout = pair(ledger, "sqlite3_setlk_timeout", ("matrix-3.54.1-gcc", "matrix-3.54.1-clang"),
+                   canonical["module"], canonical["theorem"])
+    require(timeout["meaningful_stream_difference"], "canonical timeout streams did not differ")
+    canonical.update(reuse=timeout, new_exact_symbol_entries=0)
+
+    related = specs["related"]
+    imports = list(dict.fromkeys(item["module"] for item in related))
+    run(LAKE, "build", "--wfail", *["+" + module for module in imports],
+        "+Silmaril.Compiler.Clang.Json.Defs", "+Silmaril.Compiler.C.WordDiamond.Example")
+    run("bash", ROOT / "tests/cfront/word-diamond/check.sh")
+    python(ROOT / "examples/sqlite-source-spec/generate.py", "--clang", "clang-19")
+    for module in imports:
+        pure.replay(module, out)
+    source = "module\n\n" + "".join(f"import {module}\n" for module in imports)
+    source += "\n" + "".join(f"#print axioms {item['theorem']}\n" for item in related)
+    audit_module(out, "RelatedProofs", source)
+    for item in specs["pending_pairs"]:
+        symbol = item["symbol"]
+        rows = []
+        for profile, image in ledger.images.items():
+            if profile.startswith(("matrix-", "diagnostic-")) or profile == "corpus":
+                found = image.symbols([symbol]).get(symbol)
+                row = {"profile": profile, "status": "unsupported" if found else "missing"}
+                if found:
+                    body = bytes(found["bytes"])
+                    row.update(extent=found["extent"], body_sha256=digest(body), body_hex=body.hex(),
+                               normalized=normalize(body, out / "candidate.bin", {}))
+                rows.append(row)
+        item["rows"] = rows
+    (out / "candidate.bin").unlink()
+    return specs
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--matrix", type=Path, required=True, help="directory for new or existing pinned matrix builds")
+    parser.add_argument("--reuse-builds", action="store_true")
+    parser.add_argument("--legacy-clang", type=Path, required=True, help="the pinned pre-matrix Clang ELF")
+    parser.add_argument("--out", type=Path, required=True, help="new directory for ledger and replay evidence")
+    args = parser.parse_args()
+    config = read(HERE / "baseline.json")
+    require(config["revision"] == BASELINE, "incorrect baseline revision")
+    baseline_inputs(config["inputs"])
+    out = args.out.resolve()
+    out.mkdir(parents=True)
+    work = args.matrix.resolve()
+    census = out / "census"
+    fixture = read(FIXTURE / "fixture.json")
+    python(FIXTURE / "replay.py", "--llvm", "llvm-objdump-19", work, census,
+           *(["--reuse-builds"] if args.reuse_builds else []))
+    clang = work / fixture["profiles"]["matrix-3.54.1-clang"]["path"]
+    python(TOOLS / "sqlite-pure-leaf/check.py", "--clang", clang, "--matrix", work,
+           "--census", census, "--out", out / "pure")
+    run("bash", TOOLS / "sqlite-leaf-check/check.sh", clang)
+    ledger = Ledger(out, config)
+    pure_rows(ledger, work, census, out / "pure", fixture)
+    dasl_rows(ledger, out / "dasl", out / "sqlite3.o")
+    legacy_rows(ledger, out, args.legacy_clang.resolve())
+    varint_rows(ledger, work, out, fixture)
+    julian_row(ledger, out / "julian-day")
+    result = ledger.result()
+    old = "Silmaril.Elf.Corpus.SqliteNativeCompilers.StrLength"
+    pairs = [
+        pair(ledger, "sqlite3_str_length", ("corpus", "legacy-clang"), old + ".Thms", old + ".strLength_pair"),
+        pair(ledger, "btreeParseCellPtrNoPayload", ("corpus", "matrix-3.54.1-gcc"), "MatrixReplay",
+             "Silmaril.Elf.Corpus.SqliteOneByteVarint.Matrix.matrixFirstReturn"),
+        pair(ledger, "sqlite3_libversion_number", ("corpus", "legacy-clang"),
+             "Silmaril.Elf.Corpus.SqliteNativeCompilers.Thms",
+             "Silmaril.Elf.Corpus.SqliteNativeCompilers.libversionNumber_pair"),
+    ]
+    require([(p["byte_distinct"], p["meaningful_stream_difference"]) for p in pairs] ==
+            [(True, True), (True, False), (False, False)], "baseline pair comparison changed")
+    result["comparisons"] = pairs
+    result["baseline_lock"] = lock_view(result)
+    expected = read(HERE / "expected.json")
+    for profile, rows in result["baseline_lock"]["profiles"].items():
+        require(expected["profiles"].get(profile) == rows, f"{profile}: baseline replay differs from expected.json")
+    require(result["baseline_lock"] == expected, "baseline counts or dependent windows changed")
+    result["negative_checks"] = changed_inputs(ledger, out, work, fixture)
+    result["batches"] = replay_batches(ledger, out / "batches", work)
+    write(out / "ledger.json", result)
+    (out / "disassembly.bin").unlink()
+    print(json.dumps(result["totals"], indent=2))
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except (ValueError, OSError, subprocess.SubprocessError) as error:
+        sys.exit(str(error))

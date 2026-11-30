@@ -1,0 +1,74 @@
+{
+  "canonical": {
+    "pr": 6328,
+    "merge": "dd44b7b1e8bbe203f769f6b07f72bdf1ffd66922",
+    "kind": "final-elf",
+    "module": "Silmaril.Elf.LeafBundle.Canonical.Checks",
+    "theorem": "Silmaril.Elf.LeafBundle.Canonical.Checks.timeout_returns",
+    "common_spec_theorem": "Silmaril.Elf.LeafBundle.Canonical.Checks.timeout_agrees",
+    "domain": "All signed i32 values in low RSI, the second SysV AMD64 integer argument.",
+    "frame": "One backed return-slot read, unchanged memory and FS base, preserved registers outside RAX, RCX, RDX and RSP. Flags and allowed scratch registers may differ.",
+    "source_interface": "SETLK_TIMEOUT and API_ARMOR absent. Canonical IR returns 25 for ms < -1, otherwise 0. No named imports.",
+    "kernel_scope": "Both checked-in receipts validate to one i32 expression; first return is conditional on EntryMapped and CallReady.",
+    "provenance": "Host re-extraction checks full ELF and macro digests, symbol and executable extent, and relocation restriction. Lean checks equality to both compiled receipts."
+  },
+  "related": [
+    {
+      "pr": 5718,
+      "kind": "source-only",
+      "module": "Silmaril.Compiler.C.WordDiamond.Thms",
+      "theorem": "Silmaril.Compiler.C.WordDiamond.rtl_returns_iff",
+      "scope": "Compact C AST for unsigned SysV LP64 word diamond and its RTL oracle. The C parser and native compilation sit outside this proof."
+    },
+    {
+      "pr": 5824,
+      "kind": "abstract-body",
+      "module": "Silmaril.SSA.SeaOfNodes.Diamond.Symbolic.Thms",
+      "theorem": "Silmaril.SSA.SeaOfNodes.Diamond.Symbolic.sound",
+      "scope": "Witnessed symbolic path implies a finite return and unchanged ambient state in the graph model. No exact machine extent."
+    },
+    {
+      "pr": 5815,
+      "kind": "abstract-body",
+      "module": "Silmaril.Semantics.PureCallEvidence.Thms",
+      "theorem": "Silmaril.Semantics.PureCallEvidence.execute_soundOn",
+      "scope": "Fixed interpreter, matching pure facts and abstract open replies. No concrete call linkage or ELF extent."
+    },
+    {
+      "pr": 6335,
+      "kind": "source-only",
+      "module": "Silmaril.Compiler.C.PureSpec.Sqlite.Thms",
+      "theorem": "Silmaril.Compiler.C.PureSpec.Sqlite.threadsafe_checked",
+      "symbol": "sqlite3_threadsafe",
+      "scope": "Pinned preprocessed source profile and generated compact C bodies. The checked spec returns 1."
+    },
+    {
+      "pr": 6335,
+      "kind": "source-only",
+      "module": "Silmaril.Compiler.C.PureSpec.Sqlite.Thms",
+      "theorem": "Silmaril.Compiler.C.PureSpec.Sqlite.julian_checked",
+      "symbol": "validJulianDay",
+      "scope": "Signed i64 range check in generated compact C. The separate native composition assumes the retained ET_REL binding."
+    },
+    {
+      "pr": 6335,
+      "kind": "source-only",
+      "module": "Silmaril.Compiler.C.PureSpec.Sqlite.Thms",
+      "theorem": "Silmaril.Compiler.C.PureSpec.Sqlite.abs_checked",
+      "symbol": "sqlite3AbsInt32",
+      "scope": "Signed i32 saturating absolute value in generated compact C, including INT_MIN. No executable receipt."
+    },
+    {
+      "pr": 6337,
+      "kind": "abstract-body",
+      "module": "Silmaril.Formats.Sqlite.Wal.Thms",
+      "theorem": "Silmaril.Formats.Sqlite.Wal.recover_log_sound",
+      "scope": "WAL-byte recovery model. Native WAL corpus tests exercise fixture data; no machine-code proof for walFramePage."
+    }
+  ],
+  "pending_pairs": [
+    {"symbol": "sqlite3HexToInt", "kind": "unproved-body", "status": "unsupported"},
+    {"symbol": "sqlite3AbsInt32", "kind": "source-only", "status": "unsupported"},
+    {"symbol": "walFramePage", "kind": "unproved-body", "status": "unsupported"}
+  ]
+}

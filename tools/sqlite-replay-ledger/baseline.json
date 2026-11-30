@@ -1,0 +1,129 @@
+{
+  "inputs": [
+    "tools/sqlite-pure-fixture/fixture.json",
+    "tools/sqlite-pure-fixture/replay.py",
+    "tools/sqlite-pure-fixture/scan.py",
+    "tools/sqlite-pure-leaf/check.py",
+    "tools/sqlite-pure-leaf/timeout-pins.json",
+    "tools/sqlite-pure-leaf/Timeout.lean",
+    "tools/sqlite-pure-leaf/PosixError.lean",
+    "tools/sqlite-leaf-bundle/check.py",
+    "tools/sqlite-leaf-bundle/profile.json",
+    "tools/sqlite-leaf-bundle/dasl.py",
+    "tools/sqlite-leaf-bundle/elf.py",
+    "tools/sqlite-leaf-bundle/DaslChecks.lean.inc",
+    "tools/sqlite-leaf-check/check.sh",
+    "tools/sqlite-leaf-check/Replay.lean",
+    "tools/sqlite-matrix-varint/check.sh",
+    "tools/sqlite-matrix-varint/MatrixReplay.lean",
+    "corpus/sqlite/equivalence/native-compilers/manifest.json",
+    "corpus/sqlite/equivalence/native-compilers/verify.py",
+    "tools/sqlite-pure-leaf/Checks.lean",
+    "tools/sqlite-pure-leaf/julian-day.py",
+    "tools/sqlite-leaf-check/Checks.lean",
+    "corpus/sqlite/releases.toml",
+    "corpus/sqlite/upstream.sha256"
+  ],
+  "names": {
+    "nolockLock.constprop.0": {
+      "name": "nolockLock",
+      "kind": "compiler-specialization"
+    },
+    "sqlite3NoopDestructor.constprop.0": {
+      "name": "sqlite3NoopDestructor",
+      "kind": "compiler-specialization"
+    },
+    "sqliteErrorFromPosixError": {
+      "name": "sqliteErrorFromPosixError",
+      "kind": "specialization-SQLITE_IOERR_LOCK"
+    },
+    "sqliteErrorFromPosixError.constprop.0": {
+      "name": "sqliteErrorFromPosixError",
+      "kind": "compiler-specialization-SQLITE_IOERR_LOCK"
+    },
+    "btreeParseCellPtrNoPayload": {
+      "name": "btreeParseCellPtrNoPayload",
+      "kind": "guarded-one-byte-varint"
+    }
+  },
+  "revision": "44cd86269f54efd2f34fc014b0ca02d03bee5c31",
+  "families": {
+    "register": {
+      "domain": "All modeled incoming register and flag states under EntryMapped and CallReady.",
+      "frame": "Return-slot-only first return in X86.Ext.step. Memory and FS base are unchanged. Exact modeled register and flag effects are computed by RegisterOp.",
+      "kernel_scope": "RegisterCorrect on the complete symbol extent. A return-only body can preserve the incoming RAX without defining a source value.",
+      "source_interface": "SysV body IR. The certificate supplies machine effects without a recovered C signature or C refinement.",
+      "provenance": "Host #5510 exact ELF, executable static symbol and relocation clearance. Lean admits the exact extracted body."
+    },
+    "errno": {
+      "domain": "All EDI bit patterns with the error-class argument specialized to SQLITE_IOERR_LOCK (3850).",
+      "frame": "Acyclic Open9 first return. One return-slot read, no data writes, exact CFG scratch and flag effects in the strong certificate.",
+      "kernel_scope": "CFG.ResultCorrect under EntryMapped and CallReady. Result is 5 for errno 4, 11, 13, 16, 37 or 110, 3 for 1 and 3850 otherwise.",
+      "source_interface": "The pinned Clang DWARF and direct caller identify the constant second argument.",
+      "provenance": "Host #5510 ELF, static symbol, exact extent and relocation checks. Lean checks the CFG and the errno projection."
+    },
+    "timeout": {
+      "domain": "All signed i32 ms values in low RSI.",
+      "frame": "X86.Ext first return, one return-slot read and unchanged memory. The underlying RegisterCorrect accounts for body-specific scratch and flags.",
+      "kernel_scope": "ResultCorrect under EntryMapped and CallReady, returning 25 for ms < -1 and 0 otherwise.",
+      "source_interface": "SysV second integer argument with SQLITE_ENABLE_SETLK_TIMEOUT and SQLITE_ENABLE_API_ARMOR absent.",
+      "provenance": "Host full ELF, macro and exact symbol pins. Lean checks both byte templates and the registered signed result."
+    },
+    "elf-leaf": {
+      "domain": "MappedFromFile and CallReady at the pinned zero-bias entry.",
+      "frame": "X86.Ext exact final state including unchanged memory and FS base, one eight-byte return-slot read, and modeled arithmetic flags.",
+      "kernel_scope": "ELF layout, symbol, relocation and execution checks on the three pinned getter and roundup entries.",
+      "source_interface": "Pinned constants for getters. Roundup uses low RDI and has a separate non-wrapping allocation-size interpretation for 0 through INT_MAX - 7.",
+      "provenance": "Host whole-file SHA-256. ELF format checks and machine proof inside Lean."
+    },
+    "register-straight/v1": {
+      "domain": "EntryMapped and backed SysV CallReady slot.",
+      "frame": "X86.Ext first return, one slot read, unchanged memory and exact RegisterOp effects.",
+      "kernel_scope": "DASL Valid for the required rows includes BodyRuntime for each resolved body.",
+      "source_interface": "Closed typed manifest with an empty import list. ET_REL adds section placement and executable mapping obligations.",
+      "provenance": "Independent host ELF inventory. Lean checks exact receipt equality, typed bodies and canonical wire records."
+    },
+    "register-acyclic/v1": {
+      "domain": "EntryMapped and backed SysV CallReady slot.",
+      "frame": "Open9 acyclic first return, one slot read, unchanged memory and exact CFG effects.",
+      "kernel_scope": "DASL Valid for the required rows includes BodyRuntime for each resolved body.",
+      "source_interface": "Closed typed manifest with an empty import list. ET_REL adds section placement and executable mapping obligations.",
+      "provenance": "Independent host ELF inventory. Lean checks exact receipt equality, typed bodies and canonical wire records."
+    },
+    "buffer-recipe/v1": {
+      "domain": "Mapped code, backed SysV return slot, readable or writable four-byte buffer. Write footprint is disjoint from live code and return slot.",
+      "frame": "read4ThenReturn or write4ThenReturn, with exact ordered accesses for the big-endian recipe.",
+      "kernel_scope": "DASL Valid includes the corresponding BufferLeaf contract for each required buffer body.",
+      "source_interface": "Buffer pointer in RDI, store input in low RSI, closed typed manifest. ET_REL adds section placement and executable mapping obligations.",
+      "provenance": "Independent host ELF inventory. Lean checks exact receipt equality, typed bodies and canonical wire records."
+    },
+    "str-length": {
+      "domain": "Two loaded bodies and SysV callers with matching RDI nullness; each non-null entry has a readable dword at RDI + 24 with the same value.",
+      "frame": "Open.isa first return with equal RAX and both memories unchanged. Null path has no field read.",
+      "kernel_scope": "strLength_pair over two exact loaded bodies. GCC also has a kernel ELF layout and CFG receipt.",
+      "source_interface": "Pinned nChar field at offset 24, width 4. C pointer validity and C semantics are outside the pair proof.",
+      "provenance": "Host whole ELF, executable extent, dynamic-symbol and source-span checks. Lean equates exact extracted bytes to both proof inputs."
+    },
+    "version-pair": {
+      "domain": "Two loaded symbol bodies with backed SysV return slots.",
+      "frame": "Open.isa first return with equal RAX and both memories unchanged.",
+      "kernel_scope": "libversionNumber_pair and its shared return-constant proof.",
+      "source_interface": "SQLITE_VERSION_NUMBER is 3054001 in the pinned amalgamation.",
+      "provenance": "Host whole ELF, dynamic symbol, executable extent and source macro. Lean equates both extracted bodies to one proof input."
+    },
+    "one-byte-varint": {
+      "domain": "Canonical byte below 128 at RSI + 4, SysV entry, bounded input/stack/output, and the stated permission and separation premises.",
+      "frame": "Open9 first return, exact nine ordered accesses, private eight-byte call slot and writable 24-byte CellInfo. Other memory and mapping metadata are preserved.",
+      "kernel_scope": "Guarded execution on the complete 50-byte caller and the dependent 56-byte reader window. Placement and RoLoaded are premises.",
+      "source_interface": "Table-interior cell layout. Four child-pointer bytes and the MemPage argument are unused on this admitted path.",
+      "provenance": "Host whole ELF SHA-256. Kernel checks executable windows, symbols and direct CALL target. The full reader equality is byte evidence."
+    },
+    "julian-day": {
+      "domain": "All signed i64 inputs in RDI, section binding/mapping and the backed SysV return slot.",
+      "frame": "Register-only X86.Ext first return, RAX is 0 or 1, no data accesses before RET, unchanged memory.",
+      "kernel_scope": "first_return checks the exact ET_REL section selection and machine result under its binding and mapping premises.",
+      "source_interface": "C validJulianDay guard is the inclusive interval 0 through 464269060799999.",
+      "provenance": "Host pinned source, compiler and object digests. Lean checks the extracted section body and same body IR."
+    }
+  }
+}
