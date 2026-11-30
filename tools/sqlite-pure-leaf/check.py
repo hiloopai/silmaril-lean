@@ -153,6 +153,14 @@ def render_register_ops(ops):
                 return f".cmpImm8 {reg(src, GPRS)} {n}"
             case ["selectGe32", dst, src]:
                 return f".selectGe32 {reg(dst, WRITE_REGS)} {reg(src, GPRS)}"
+            case ["moveRax64", n] if uint(n, 64):
+                return f".moveRax64 {n}"
+            case ["cmpReg64", left, right]:
+                return f".cmpReg64 {reg(left, GPRS)} {reg(right, GPRS)}"
+            case ["setAeAl"]:
+                return ".setAeAl"
+            case ["zeroExtendAl"]:
+                return ".zeroExtendAl"
             case _:
                 raise ValueError("invalid register operation")
 
