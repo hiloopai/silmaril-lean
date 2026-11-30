@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.Elf.Corpus.SqliteOneByteVarint.Defs
+public import Silmaril.Elf.Corpus.SqliteOneByteVarint.CallGraph.Defs
 import Silmaril.Elf.BindEq.Thms
 import Silmaril.Elf.Staged.CorpusVariants.Sqlite.N3541.Default.X8664.O2.Unstripped.Libsqlite3So.Thms
 import Silmaril.X86.Ext.Store
@@ -87,7 +87,7 @@ private def path : List Site :=
 
 private def Site.valid : Site → Prop
   | (w, offset, i, len) => offset + len ≤ w.code.length ∧
-      Open9.decode ((w.code.drop offset).take len) = some (.ext8 (.base i), len)
+      Ext.decode ((w.code.drop offset).take len) = some (i, len)
 
 private instance (site : Site) : Decidable site.valid := by
   rcases site with ⟨w, offset, i, len⟩
@@ -100,14 +100,16 @@ private theorem pathValid : ∀ site ∈ path, Site.valid site := by
 
 /-- Execute the proposed path with the decoded instruction semantics. The
 checked listing and preservation of the executable bytes connect it to Open9. -/
-private def follow (bias stopSP : Word) : List Site → MState → Option (MState × List MemEvent.Event)
-  | [], s => some (s, [])
+private def follow (bias stopSP : Word) :
+    List Site → MState → Option (MState × List MemEvent.Event × List CallEvent)
+  | [], s => some (s, [], [])
   | (w, o, i, len) :: rest, s =>
     if s.core.rip = (bias + BitVec.ofNat 64 w.va) + BitVec.ofNat 64 o ∧
         s.core.read .rsp ≠ stopSP then
       match Ext.exec i s.core s.memory len with
-      | .ok c m => (follow bias stopSP rest ⟨c, m⟩).map fun (t, ev) =>
-          (t, MemEvent.extAccesses i s.core len ++ ev)
+      | .ok c m => (follow bias stopSP rest ⟨c, m⟩).map fun (t, ev, calls) =>
+          (t, MemEvent.extAccesses i s.core len ++ ev,
+            stepCalls bias (.ext8 (.base i)) s.core c ++ calls)
       | _ => none
     else none
 
@@ -125,20 +127,39 @@ private theorem setSub_append_right {front rest : List MemEvent.Event} {W : Nat 
   obtain ⟨ev, mem, writes, covers⟩ := h
   exact bound a ⟨ev, List.mem_append_right _ mem, writes, covers⟩
 
+private theorem fetch_of_listed_base {memory : Memory} {base pc : Word} {code : List Byte}
+    {off len : Nat} {i : Ext.Instr} (loaded : Ext.Loaded memory base code)
+    (atPC : pc = base + BitVec.ofNat 64 off) (fit : off + len ≤ code.length)
+    (decode : Ext.decode ((code.drop off).take len) = some (i, len)) :
+    MemEvent.open9Fetch memory pc.toNat = some (.ext8 (.base i), len) := by
+  obtain ⟨length, positive, _, _⟩ := Ext.decode_length decode
+  have address : pc.toNat = base.toNat + off := by
+    rw [atPC]
+    exact loaded.toNat_add (by omega)
+  have fetched : memory.fetchBytes pc.toNat len = some ((code.drop off).take len) := by
+    rw [address]
+    exact loaded.fetchBytes_sub (by omega) fit
+  have fetch : Ext.fetch memory pc.toNat = .decoded i len :=
+    Ext.fetch_eq_decoded_iff.mpr ⟨_, fetched, decode⟩
+  have fetch8 : Ext8.fetch memory pc.toNat = .inl (.decoded i len) := by
+    rw [Ext8.fetch_of_ne_undecodable (by rw [fetch]; simp), fetch]
+  simp only [MemEvent.open9Fetch, MemEvent.openFetch, fetch8, Option.map_some,
+    Ext.Instr.length, ← length]
+
 private theorem follow_sound {bias : Word} {entry : MState} {byte : Byte}
     (admit : Entry bias entry byte)
     (loaded : ∀ w : Window, Ext.Loaded entry.memory (bias + BitVec.ofNat 64 w.va) w.code)
     {sites : List Site} (valid : ∀ site ∈ sites, Site.valid site)
-    {s t : MState} {ev : List MemEvent.Event}
-    (running : follow bias (entry.core.read .rsp + 8) sites s = some (t, ev))
+    {s t : MState} {ev : List MemEvent.Event} {calls : List CallEvent}
+    (running : follow bias (entry.core.read .rsp + 8) sites s = some (t, ev, calls))
     (frame : entry.memory.WritesWithin s.memory (writable entry))
     (bound : ∀ a, MemEvent.writeSet ev a → writable entry a) :
-    Trace bias entry s ev t := by
-  induction sites generalizing s ev with
+    Trace bias entry s ev t ∧ CallTrace bias entry s calls t := by
+  induction sites generalizing s ev calls with
   | nil =>
     simp only [follow, Option.some.injEq, Prod.mk.injEq] at running
-    obtain ⟨rfl, rfl⟩ := running
-    exact .nil _
+    obtain ⟨rfl, rfl, rfl⟩ := running
+    exact ⟨.nil _, .nil _⟩
   | cons site rest ih =>
     obtain ⟨w, off, instr, len⟩ := site
     simp only [follow] at running
@@ -146,19 +167,25 @@ private theorem follow_sound {bias : Word} {entry : MState} {byte : Byte}
     next hp =>
       split at running
       next c m exec =>
-        obtain ⟨⟨u, tail⟩, run, hh⟩ := Option.map_eq_some_iff.mp running
+        obtain ⟨⟨u, tail, tailCalls⟩, run, hh⟩ := Option.map_eq_some_iff.mp running
         simp only [Prod.mk.injEq] at hh
-        obtain ⟨rfl, rfl⟩ := hh
+        obtain ⟨rfl, rfl, rfl⟩ := hh
         have localStep := (MemEvent.ext_local instr s.core len).frame
           (m := s.memory) (m₁ := m) (a := c) (by rw [exec]; rfl)
         have frameStep : s.memory.WritesWithin m (writable entry) :=
           ⟨localStep.regions, fun a hout => localStep.outside a
             (fun hin => hout (setSub_append_left bound a hin))⟩
         obtain ⟨fit, dec⟩ := valid (w, off, instr, len) (List.mem_cons_self)
-        refine .cons w off len (.ext8 (.base instr)) (imageStable admit loaded frame w)
-          hp.1 fit dec exec (fun h => hp.2 h.2) ?_
-        exact ih (fun site h => valid site (List.mem_cons_of_mem _ h)) run
+        have image := imageStable admit loaded frame w
+        have before : ¬ FnContract.Returned Open9.isa entry s := fun h => hp.2 h.2
+        have listed : Open9.decode ((w.code.drop off).take len) =
+            some (.ext8 (.base instr), len) := by
+          rw [Open9.decode, Open.decode, Ext8.decode_base_iff.mpr dec]
+        obtain ⟨trace, projected⟩ := ih (fun site h => valid site (List.mem_cons_of_mem _ h)) run
           (frame.trans frameStep) (setSub_append_right bound)
+        exact ⟨.cons w off len (.ext8 (.base instr)) image hp.1 fit listed exec before trace,
+          .cons before (fetch_of_listed_base image hp.1 fit dec)
+            (Open9.step_of_listed image hp.1 fit listed exec) projected⟩
       contradiction
     next => contradiction
 
@@ -240,7 +267,8 @@ private theorem readWritten (regs : RegisterFile Reg Word) (reg dest : Reg) (val
 
 set_option maxRecDepth 4096 in
 private theorem runPath {bias : Word} {s : MState} {byte : Byte} (admit : Entry bias s byte) :
-    ∃ final, follow bias (s.core.read .rsp + 8) path s = some (final, events s) ∧
+    ∃ final, follow bias (s.core.read .rsp + 8) path s =
+        some (final, events s, [expectedCall]) ∧
       FnContract.AbiReturn s.core s.memory final.core ∧
       s.memory.WritesWithin final.memory (writable s) ∧
       ∀ i : Fin 24, final.memory.bytes.get? (output s + i.val) =
@@ -330,7 +358,10 @@ private theorem runPath {bias : Word} {s : MState} {byte : Byte} (admit : Entry 
       BitVec.sub_add_cancel, BitVec.setWidth_setWidth_of_le _ pow,
       BitVec.setWidth_eq, events, MemEvent.extAccesses, MemEvent.memEv, MemEvent.rmEv,
       MemEvent.pushEv, MemEvent.popEv, privateSlot, cellByte, output, savedSlot,
-      addr8, addr16, addr20, addr22, List.nil_append, List.cons_append]
+      addr8, addr16, addr20, addr22, List.nil_append, List.cons_append, stepCalls, expectedCall,
+      show ∀ va : Word, bias + va - bias = va from fun va => by
+        rw [BitVec.add_comm, BitVec.add_sub_cancel]]
+    rfl
   · refine ⟨rfl, by simp [finalCore, sp], ?_⟩
     intro r h
     obtain ⟨a, b, c, d, e, f, g⟩ := outsideCalleeSaved r h
@@ -387,14 +418,27 @@ private theorem runPath {bias : Word} {s : MState} {byte : Byte} (admit : Entry 
             have : idx = 22 ∨ idx = 23 := by omega
             rcases this with h | h <;> simp [h, Silmaril.Machine.LittleEndian.wordByte]
 
+theorem firstReturnWithCalls_of_loaded {bias : Word} {entry : MState} {byte : Byte}
+    (loaded : ∀ w : Window, Ext.Loaded entry.memory (bias + BitVec.ofNat 64 w.va) w.code)
+    (admit : Entry bias entry byte) :
+    ∃ final, Result bias entry final byte ∧ CallTrace bias entry entry [expectedCall] final := by
+  obtain ⟨final, running, abi, frame, contents⟩ := runPath admit
+  obtain ⟨trace, calls⟩ := follow_sound admit loaded pathValid running
+    (Memory.WritesWithin.refl ..) (allowedEvents entry)
+  exact ⟨final, ⟨trace, ⟨Trace.runsIn trace, abi.pc, abi.stack⟩, abi, frame, contents⟩, calls⟩
+
+theorem firstReturnWithCalls {bias : Word} {entry : MState} {byte : Byte}
+    (placement : Silmaril.Elf.Placement F bias.toNat)
+    (image : Silmaril.Elf.Link.ElfBind.RoLoaded F bias entry.memory)
+    (admit : Entry bias entry byte) :
+    ∃ final, Result bias entry final byte ∧ CallTrace bias entry entry [expectedCall] final :=
+  firstReturnWithCalls_of_loaded (initialLoaded placement image) admit
+
 theorem firstReturn_of_loaded {bias : Word} {entry : MState} {byte : Byte}
     (loaded : ∀ w : Window, Ext.Loaded entry.memory (bias + BitVec.ofNat 64 w.va) w.code)
     (admit : Entry bias entry byte) :
-    ∃ final, Result bias entry final byte := by
-  obtain ⟨final, running, abi, frame, contents⟩ := runPath admit
-  have trace := follow_sound admit loaded pathValid running
-    (Memory.WritesWithin.refl ..) (allowedEvents entry)
-  exact ⟨final, trace, ⟨Trace.runsIn trace, abi.pc, abi.stack⟩, abi, frame, contents⟩
+    ∃ final, Result bias entry final byte :=
+  (firstReturnWithCalls_of_loaded loaded admit).imp fun _ h => h.1
 
 theorem firstReturn {bias : Word} {entry : MState} {byte : Byte}
     (placement : Silmaril.Elf.Placement F bias.toNat)

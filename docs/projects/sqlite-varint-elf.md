@@ -53,6 +53,48 @@ relocation application, live Linux loading and hardware adequacy are outside
 the theorem. The standalone example uses two modeled executable windows at a
 nonzero bias and an input mapping with exactly one readable byte.
 
+## Semantic call-graph refinement
+
+For every admitted execution of the pinned ELF, `firstReturnWithCalls` reaches the
+outer first return and emits exactly one call observation. Its site is ELF VA
+`0x117ba` in `btreeParseCellPtrNoPayload` and its target is ELF VA `0x10a40` at
+`sqlite3GetVarint`. `callTrace_prefix` proves that every finite execution prefix
+through that return has either the empty call list or that singleton list.
+`observedCall_iff` identifies the site-target relation of those prefixes with
+the singleton edge. [Call graph theorem statements](../../Silmaril/Elf/Corpus/SqliteOneByteVarint/CallGraph/Thms.lean)
+
+The observation model is sequential `Silmaril.X86.Open9` over a core and one
+modeled memory. `Open9.step` exposes the successor state. The memory events at
+the CALL expose its stack store. The adapter pairs each successful step with
+its instruction from `MemEvent.open9Fetch`. For either modeled CALL form, it
+records the pre-step and successor RIPs as site and target, subtracting the
+same 64-bit load bias to recover ELF VAs. Jumps and returns emit no call
+observation. `callTrace_iff_runsIn` establishes that each guarded Open9 run admits
+this projection. Because fetch and step are deterministic, an arbitrary prefix
+agrees with the projected run to the first return. The outer return guard uses
+both the saved entry return PC and the entry RSP plus eight.
+[Call observation definitions](../../Silmaril/Elf/Corpus/SqliteOneByteVarint/CallGraph/Defs.lean)
+
+The call theorem uses the ELF above, a common page-aligned `ET_DYN` bias with
+each load extent bounded by `2^47` and file size at most memory size
+(`Placement`), and file-backed reads and executable fetches at that bias for
+the applicable read-only load spans (`RoLoaded`). At entry the caller RIP is
+`bias + 0x117b0`, RSP is eight modulo sixteen, and the outer return word is
+readable. The buffer and separation obligations are the `Entry` fields above.
+In particular, `RSP ≥ 8`, `RSP + 8 < 2^64`, `RSI + 4 < 2^64`, and
+`RDX + 24 ≤ 2^64` as natural address bounds. The only input byte used is the
+readable byte below 128 at RSI+4. The private call slot and the write-only
+`CellInfo` permitted by the contract suffice for the run.
+[Entry contract](../../Silmaril/Elf/Corpus/SqliteOneByteVarint/Defs.lean)
+
+For the provisional `silmaril/call-graph/v1` contract, use the ELF SHA-256
+above as the artifact identity, sequential Open9 as the model, and `Entry`
+through the outer first return as the scope. The singleton characterization
+reduces refinement to presence of site `0x117ba`, with either a finite target
+set containing `0x10a40` or explicit open targets at that site. The result
+covers the admitted one-byte slice. Other inputs, other SQLite control flow,
+ELF loading and relocation behavior, and hardware adequacy are outside its scope.
+
 ## Replay
 
 ```sh
@@ -60,12 +102,16 @@ nonzero bias and an input mapping with exactly one readable byte.
 lake build --wfail +Silmaril.Elf.Corpus.SqliteOneByteVarint.Checks
 for mod in Silmaril.Elf.Corpus.SqliteOneByteVarint.Defs \
   Silmaril.Elf.Corpus.SqliteOneByteVarint.Thms \
+  Silmaril.Elf.Corpus.SqliteOneByteVarint.CallGraph.Defs \
+  Silmaril.Elf.Corpus.SqliteOneByteVarint.CallGraph.Thms \
   Silmaril.Proofs.Elf.Corpus.SqliteOneByteVarint.Run \
+  Silmaril.Proofs.Elf.Corpus.SqliteOneByteVarint.CallGraph \
   Silmaril.Elf.Corpus.SqliteOneByteVarint.Checks; do
   SILMARIL_REPLAY_MODULE="$mod" lake env lean -DwarningAsError=true tools/compiler-explorer/Replay.lean || exit 1
 done
 ```
 
-The build prints the transitive axioms of the public theorems. The [example
-and audit](../../Silmaril/Elf/Corpus/SqliteOneByteVarint/Checks.lean) use
-kernel decision for the bounded witness.
+The build prints the transitive axioms of the public theorems. The example checks
+the singleton call at nonzero bias with a single readable input byte, using kernel
+decision for the bounded memory witness.
+[Example and axiom audit](../../Silmaril/Elf/Corpus/SqliteOneByteVarint/Checks.lean)
