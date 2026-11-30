@@ -16,12 +16,30 @@ theorem compile_checked {event : DefineEvent} {body : Body} (compiled : compile 
 
 /-- The conditional evaluator only depends on callback values at the recorded demands,
 using exactly the old interpretation's evaluations of their ordered actual arguments. -/
-theorem eval_only_demands (body : Body) (prior : Interpretation) (env : Valuation)
+theorem eval_only_demands (body : Body) {name : String} (valid : body.valid name = true)
+    (prior : Interpretation) (env : Valuation)
     (f g : List Object → Object)
     (agree : ∀ c ∈ body.demanded prior env,
       f (c.actuals.map (Term.eval prior env)) = g (c.actuals.map (Term.eval prior env))) :
     body.eval prior env f = body.eval prior env g :=
-  Proofs.eval_congr body agree
+  Proofs.eval_congr body valid agree
+
+/-- Applying the source substitution to a lambda's call-map entry preserves the ordered
+actual and ruler values obtained in its bound local valuation. -/
+theorem eval_substituted_call (prior : Interpretation) (env : Valuation)
+    (formals : List String) (actuals : Arguments) (call : RecursiveCall)
+    (length : formals.length = actuals.length) (closed : callClosedOver formals call = true) :
+    let localEnv := bindValues formals (Term.evalArgs prior env actuals)
+    let substituted := call.substitute (formals.zip actuals.toList)
+    substituted.actuals.map (Term.eval prior env) = call.actuals.map (Term.eval prior localEnv) ∧
+      substituted.rulers.map (Term.eval prior env) = call.rulers.map (Term.eval prior localEnv) :=
+  Proofs.eval_substituted_call prior env formals actuals call length closed
+
+/-- The live entries retain their order, including those substituted through lambdas. -/
+theorem demands_in_source_order (prior : Interpretation) (env : Valuation)
+    {event : DefineEvent} {body : Body} (checked : profile event body = true) :
+    (body.demanded prior env).Sublist (callMap event.name event.body) :=
+  Proofs.demands_in_source_order prior env checked
 
 /-- The admitted recursion-free measure has the same value after assigning the new signature. -/
 theorem measure_unchanged {event : DefineEvent} {body : Body}
@@ -31,6 +49,18 @@ theorem measure_unchanged {event : DefineEvent} {body : Body}
   Admission.Proofs.eval_agrees
     (fun target different args => Admission.Proofs.assign_agrees event run prior target args
       (.inl different)) _ _ (Proofs.measure_absent checked)
+
+/-- A measure closed over an aligned prefix of formals ignores the remaining values.
+This allows a future nested-argument rule to separate measurement from an accumulator. -/
+theorem measure_ignores_suffix (event : DefineEvent) (prior : Interpretation)
+    (prefixFormals suffixFormals : List String) (values suffixValues : List Object)
+    (formals : event.formals = prefixFormals ++ suffixFormals)
+    (length : prefixFormals.length = values.length)
+    (closed : closedOver prefixFormals event.measure = true) :
+    measureAt event prior (values ++ suffixValues) =
+      event.measure.eval prior (bindValues prefixFormals values) :=
+  Proofs.measure_ignores_suffix event prior prefixFormals suffixFormals values suffixValues
+    formals length closed
 
 /-- Each dynamic demand is in the original source call map. All its branch rulers are
 non-NIL and its exact admitted progress formula forces the interpreted ordinal decrease. -/

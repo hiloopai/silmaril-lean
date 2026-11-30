@@ -31,6 +31,24 @@ theorem measure_absent (checked : profile event body = true) :
   simp only [profile, Bool.and_eq_true] at checked
   simpa using checked.1.1.1.1.1
 
+theorem measure_ignores_suffix (event : DefineEvent) (prior : Interpretation)
+    (prefixFormals suffixFormals : List String) (values suffixValues : List Object)
+    (formals : event.formals = prefixFormals ++ suffixFormals)
+    (length : prefixFormals.length = values.length)
+    (closed : closedOver prefixFormals event.measure = true) :
+    measureAt event prior (values ++ suffixValues) =
+      event.measure.eval prior (bindValues prefixFormals values) := by
+  rw [measureAt, formals]
+  apply Silmaril.Milawa.Proofs.eval_agree
+  intro name free
+  have member : name ∈ prefixFormals := by
+    simpa using List.all_eq_true.mp closed name free
+  have someValue := Silmaril.Milawa.Proofs.lookup_zip_isSome (args := values) (Nat.le_of_eq length) member
+  simp only [bindValues, List.zip_append length, List.lookup_append]
+  cases h : (prefixFormals.zip values).lookup name with
+  | none => simp [h] at someValue
+  | some _ => rfl
+
 private structure CheckedProfile (event : DefineEvent) (body : Body) : Prop where
   valid : body.valid event.name = true
   termEq : body.term event.name = event.body
@@ -43,6 +61,11 @@ private theorem check_profile (checked : profile event body = true) : CheckedPro
   obtain ⟨⟨⟨⟨⟨_, valid⟩, termEq⟩, mapEq⟩, nonempty⟩, arity⟩ := checked
   exact ⟨valid, termEq, mapEq, by simpa using nonempty, fun c mem => by
     simpa using List.all_eq_true.mp arity c mem⟩
+
+theorem demands_in_source_order (prior : Interpretation) (env : Valuation)
+    (checked : profile event body = true) :
+    (body.demanded prior env).Sublist (callMap event.name event.body) :=
+  (check_profile checked).mapEq ▸ demands_sublist body prior env
 
 private theorem obligation_member (checked : CheckedProfile event body) :
     event.ordinalObligation ∈ event.obligations ∧
@@ -98,7 +121,8 @@ theorem demand_progress (model : state.ValidModel prior) (checked : profile even
       decreases event prior (call.actuals.map (Term.eval prior (bindValues event.formals input))) input := by
   have profile' := check_profile checked
   have law := notExact model.2.1 (model.1.1 _ notPresent)
-  obtain ⟨member, live⟩ := demanded_sound law body call demanded
+  have member := (demands_sublist body prior _).mem demanded
+  have live := demanded_rulers law body profile'.valid call demanded
   exact ⟨profile'.mapEq ▸ member, live, progress model profile' accepted input call member live⟩
 
 theorem realizes (model : state.ValidModel prior) (checked : profile event body = true)
@@ -118,7 +142,7 @@ theorem realizes (model : state.ValidModel prior) (checked : profile event body 
     simp [after, DefineEvent.assign, len]
   rw [self input arity, ← profile'.termEq, ← eval_term model.2.1 keep body profile'.valid]
   rw [run.eq_def]
-  apply eval_congr body
+  apply eval_congr body profile'.valid
   intro call demanded
   obtain ⟨member, _, smaller⟩ := demand_progress model checked notPresent accepted input call demanded
   rw [← profile'.mapEq] at member

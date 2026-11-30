@@ -244,7 +244,7 @@ execution or error correspondence theorem. [Standalone object guard][object-guar
 [Standalone equations][standalone-ord]
 
 Later events also need interpretation extensions. The [DEFINE model extension](#conservative-define-extensions)
-covers fresh nonrecursive functions and the exact body of `LEN`. A fresh SKOLEM
+covers fresh nonrecursive functions and a guarded recursive fragment. A fresh SKOLEM
 still needs a choice function selecting a non-`NIL` result whenever the body has
 such a witness. Its body and prior premises must remain invariant under extension.
 The source runtime witness stub signals an error. [DEFINE][define-event] ·
@@ -398,11 +398,12 @@ The pinned call map includes calls in IF tests, in recursive actuals, and under
 applied lambdas. For a lambda it appends calls from the actuals, then substitutes
 the actuals into the body's call-map entries. The source checks the measure with
 the new arity in scope. These possibilities remain part of source admission.
-The supported semantic profile requires a measure, IF tests and self-call actuals
-free of the new function. Self-free applied lambdas are allowed. Self-calls
-anywhere under a lambda, including its actuals, are rejected. Ordinary applications
+The supported semantic profile requires a measure, IF tests on recursive paths,
+and direct self-call actuals free of the new function. Ordinary applications
 can contain multiple recursive subexpressions and conditionals can nest.
-Each self-call must have the declared arity. [Call-map and obligation source][termination] ·
+Each self-call must have the declared arity. A guarded applied lambda may
+have a recursive body with self-free actuals, or recursive actuals with a
+self-free body. A lambda with self-calls on both sides is outside the profile. [Call-map and obligation source][termination] ·
 [DEFINE source][define-event]
 
 The profile checks exact equality of the compiled body's re-encoded term and
@@ -417,6 +418,20 @@ source measure substitution to evaluation under the recursive actual values.
 The measure is invariant under changing the new function's assignment.
 [Recursive definitions][recursive-defs] · [Recursive theorems][recursive-thms]
 
+For a recursive lambda body, the evaluator binds the original formals to the
+values of the actuals in the caller. It keeps the original lambda term and
+evaluates branch tests in that local valuation. The checked binder enforces
+exact arity, distinct variable formals and closure. The profile also checks
+that every body call's actuals and rulers close over those formals.
+`eval_substituted_call` proves that both component lists have the same ordered
+values after the source's simultaneous substitution in the caller.
+`demands_in_source_order` proves that the demanded entries are a sublist of
+the original source map, including its source-substituted lambda entries.
+When recursion is confined to the actuals, they run in caller order before
+the self-free body, whose local branches supply no rulers for those calls.
+[Lambda guard][standalone-lambda] · [Call-map source][termination] ·
+[Recursive theorems][recursive-thms]
+
 `admitted_wellFounded` pulls the order back from the values recognized by the
 interpretation's `ORDP`, using the checked recognition appeal.
 `admit_valid` proves that well-founded recursion realizes the exact source body
@@ -429,33 +444,44 @@ callback's guard-failure result on every demanded call. As with nonrecursive
 definitions, the update preserves prior formulas and all other signatures.
 [Recursive theorems][recursive-thms] · [Assignment preservation][define-extension]
 
-The modeled reconstruction checked the original consecutive records through
-event 376, `VERIFY EQUAL-OF-LIST-FIX-AND-SELF`, with 32 arities, 72 axioms
-and 359 theorems. It checked event 316's
-original LEN termination appeals and built its model with the general evaluator.
-It also modeled `FAST-LEN` (342), `SAME-LENGTHP` (345), `TRUE-LISTP` (348) and
-`LIST-FIX` (364). In this prefix `NFIX` at 83 is the first preinstalled function
-to need a new logical interpretation. Its raw formals and body match the
-protected runtime entry. The interpreter uses the admitted logical body.
-[Reconstruction and byte inventory][construction] · [Protected runtime entries][runtime-table]
+The modeled reconstruction checks original LEN at event 316 with its
+termination appeals and actual prior context. It also checks the preinstalled
+`NFIX` at 83 by matching the protected formals and raw body and assigning the
+admitted logical operation. [Reconstruction and byte inventory][construction] ·
+[Protected runtime entries][runtime-table]
 
-The next record is DEFINE `MEMBERP` at 377. Its `OR` translates to an applied
-lambda whose body contains the recursive call. The modeled driver rejects this
-profile before logical admission of that record. The wrapper verifies the
-record and staged proof bytes and reports these hashes:
+Event 377 DEFINE `MEMBERP` exercises recursion in a lambda body. Its
+`OR` translates to a lambda, and the recursive branch is demanded only when the
+bound equality test is NIL. The separate cutoff at event 377 reports 33
+arities, 73 axioms and 359 theorems. [MEMBERP source][memberp-source] ·
+[OR translation][or-translation]
 
-| Artifact | SHA-256 |
+| Event 377 artifact | SHA-256 |
 | --- | --- |
-| Event 377 command, including newline | `79a9af6da193cd84fadd7d510eb9edae54a0350c9177897304176b39cd1cc590` |
+| Original command, including newline | `79a9af6da193cd84fadd7d510eb9edae54a0350c9177897304176b39cd1cc590` |
 | `Proofs/utilities/admit-memberp.proofs` | `001dc73f74220272133075f01bf1a53d859ad77ddfcdffae5112307edb2023bf` |
 
-A first lambda extension can use guarded beta evaluation for self-free actuals.
-It needs a proof comparing the ordered source entries after substitution with
-demands evaluated in the bound local valuation, including substituted rulers.
-Nested self-calls and self-dependent tests additionally need a dynamic
-evaluation proof that only uses smaller recursive results to compute actuals
-and rulers. The admitted formulas alone give no such correspondence.
-[MEMBERP source][memberp-source] · [OR translation][or-translation] · [Call-map source][termination]
+The longer hash-verified run checked events 1–1,914, ending at
+`VERIFY LOGIC.FUNCTION-SYMBOL-LISTP-OF-REPEAT`. It checked 1,771 VERIFYs and 143
+DEFINEs, including 113 recursive definitions. The model has 158 arities, 198
+axioms and 1,768 distinct theorems. The run includes `PREFIXP-BADGUY` at 629,
+which uses a recursive result as a lambda actual. [PREFIXP-BADGUY source][prefixp-badguy-source]
+
+The next event is 1915 DEFINE `LOGIC.FLAG-TERM-VARS`. On the cons branch the
+self-call on `(CDR X)` supplies the accumulator to the self-call on `(CAR X)`.
+The modeled driver rejects nested self-calls in recursive actuals before
+logical admission. It stops before the source SKOLEM at 3310.
+`measure_ignores_suffix` proves that the exact measure `(RANK X)` is independent
+of `ACC`. A nested-argument extension still needs to evaluate the inner call
+under its original live rulers, then connect the dynamically computed outer
+actuals to the outer source obligation. The measure theorem handles the
+accumulator projection in that correspondence. [Term variables source][term-vars-source] ·
+[Recursive theorems][recursive-thms]
+
+| Event 1915 artifact | SHA-256 |
+| --- | --- |
+| Original command, including newline | `9f915517e4aae9682263aa7485aaaa9445644d68f2311584e5ef81057249fc7e` |
+| `Proofs/logic/admit-logic.flag-term-vars.proofs` | `c08e0dc171c4e21a057a96c86b39140b53a686378831bf0f593e97cd9981fb73` |
 
 ## Bootstrap coverage
 
@@ -543,9 +569,9 @@ python3 -I tools/milawa/replay.py --model-prefix 78 --kernel /path/to/milawa2.ls
 printf '%s\n' '(DEFINE LEN (X) (IF (CONSP X) (+ 1 (LEN (CDR X))) 0) (RANK X) NIL "Proofs/utilities/admit-len.proofs")' | sha256sum
 ```
 
-Check the recursive profile with the pinned reconstruction. The first command
-through 316 succeeds. Requesting 400 reports event 377 and stops after 376.
-The wrapper verifies the source, manifest, stage index and each staged proof.
+Check the recursive profile with the pinned reconstruction. The wrapper
+verifies the source, manifest, stage indexes and each staged proof.
+Use `--through 1915` to reproduce the first unsupported record.
 The modeled driver starts from the proved seed and opens each proof in a fresh
 label scope.
 
@@ -554,7 +580,7 @@ lake --no-cache --no-ansi --fail-fast build --wfail SilmarilMilawa milawa-model-
 lake --no-cache env lean -DautoImplicit=false -DwarningAsError=true tests/milawa/RecursiveDefine.lean
 python3 -I tools/milawa/replay.py --model-reconstruction \
   --kernel /path/to/milawa2.lsp --manifest /path/to/reference.tsv \
-  --reconstructed /path/to/books/projects/milawa --through 316
+  --reconstructed /path/to/books/projects/milawa --through 377
 ```
 
 Check sequential admission with either of the two opt-in inputs. The second command
@@ -681,6 +707,8 @@ imports the core definitions and Common Lisp reader.
 [len-thms]: ../../opt-in/milawa/Silmaril/Logic/Milawa/Admission/Len/Thms.lean
 [recursive-defs]: ../../opt-in/milawa/Silmaril/Logic/Milawa/Admission/Recursive/Defs.lean
 [recursive-thms]: ../../opt-in/milawa/Silmaril/Logic/Milawa/Admission/Recursive/Thms.lean
+[prefixp-badguy-source]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/ACL2/utilities/utilities.lisp#L2055-L2066
+[term-vars-source]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/ACL2/logic/terms.lisp#L218-L238
 [memberp-source]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/ACL2/utilities/utilities.lisp#L414-L425
 [or-translation]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/milawa2.lsp#L1063-L1089
 [len-source]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/ACL2/utilities/utilities.lisp#L53-L63
