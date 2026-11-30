@@ -72,6 +72,19 @@ theorem dominates_iff_bypasses_reflect (bound : UpperBound narrow wide)
     · intro dom
       exact ⟨live, fun vertices path => dom.2 vertices (path_mono bound path)⟩
 
+theorem dominatorTree_iff (bound : UpperBound narrow wide)
+    (sameReachable : ∀ child, Reachable narrow root child ↔ Reachable wide root child)
+    (reflect : ∀ ancestor child, Reachable narrow root child →
+      Bypasses wide root ancestor child → Bypasses narrow root ancestor child) :
+    DominatorTree narrow root parent ↔ DominatorTree wide root parent := by
+  have agree (ancestor child : Node) :
+      Dominates narrow root ancestor child ↔ Dominates wide root ancestor child := by
+    have pointwise (live : Reachable narrow root child) :=
+      (dominates_iff_bypasses_reflect bound live).mpr (reflect ancestor child live)
+    exact ⟨fun dom => (pointwise dom.1).mp dom,
+      fun dom => (pointwise ((sameReachable child).mpr dom.1)).mpr dom⟩
+  simp only [DominatorTree, agree]
+
 theorem withRoot_mono {entries moreEntries : Node → Prop} (bound : UpperBound narrow wide)
     (cover : ∀ n, entries n → moreEntries n) :
     UpperBound (withRoot narrow entries) (withRoot wide moreEntries) := by

@@ -73,6 +73,15 @@ theorem UpperBound.dominates_iff_bypasses_reflect (bound : UpperBound narrow wid
       (Bypasses wide root through target → Bypasses narrow root through target) :=
   Proofs.dominates_iff_bypasses_reflect bound live
 
+/-- The same parent function is exact for both relations when reachability
+agrees and bypasses reflect at every reachable target. -/
+theorem UpperBound.dominatorTree_iff (bound : UpperBound narrow wide)
+    (sameReachable : ∀ child, Reachable narrow root child ↔ Reachable wide root child)
+    (reflect : ∀ ancestor child, Reachable narrow root child →
+      Bypasses wide root ancestor child → Bypasses narrow root ancestor child) :
+    DominatorTree narrow root parent ↔ DominatorTree wide root parent :=
+  Proofs.dominatorTree_iff bound sameReachable reflect
+
 theorem UpperBound.withRoot {entries moreEntries : Node → Prop} (bound : UpperBound narrow wide)
     (cover : ∀ n, entries n → moreEntries n) :
     UpperBound (withRoot narrow entries) (withRoot wide moreEntries) :=

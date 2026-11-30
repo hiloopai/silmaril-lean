@@ -27,6 +27,7 @@ destinations that lie in the component, including unlisted targets. The
 internal calls, named ambient entries for external arrivals, and a potential
 call or a covered ambient arrival for every crossing. An out-of-inventory
 callback can use the ambient premise when its target is covered there.
+Linking imports to exports across components is a separate structural check.
 [Call-component cut](call-component-views.md)
 
 For the SQLite join, `decoded_refines` supplies scoped call-event coverage
@@ -45,9 +46,13 @@ transfers dominance from `wide` to `narrow` given reachability in `narrow`.
 reachable target: every bypass admitted by the upper relation implies the
 existence of a bypass in the narrower relation. A bypass in the narrower
 relation disproves dominance in both. A bypass in the upper bound alone can
-come from a spurious edge or entrance. The checked cyclic example adds an
-open-site shortcut to a reachable target and loses dominance; another example
-adds an entrance with the call edges fixed.
+come from a spurious edge or entrance. `UpperBound.dominatorTree_iff` transfers
+the exact tree in either direction for the same parent function, given the same
+reachable vertices and bypass reflection at every reachable target.
+
+The checked cyclic example adds an open-site shortcut and loses dominance
+while preserving the entire reachable set. A second example adds an entrance
+with the call edges fixed.
 [Lean examples](../../Silmaril/Semantics/CallDominance/Examples.lean)
 
 ## Replay
