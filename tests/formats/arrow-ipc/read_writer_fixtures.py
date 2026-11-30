@@ -19,6 +19,25 @@ CASES = {
     "empty": ([("n", False, "int32"), ("téxt", True, "utf8")], []),
     "zero-columns": ([], [(), (), ()]),
 }
+DICTIONARY_FILES = {
+    "dictionary-mixed": (
+        "724b371dec519705a7412a3f985cc8f6148595742f6a60a8390282fa85c1c63e",
+        ("état", True, True), ["é", None, "", "雪", "🧪"],
+        [([4, 1, None, 2, 0], ["🧪", None, None, "", "é"]), ([], []), ([3, 0, 1], ["雪", "é", None])],
+    ),
+    "dictionary-required": (
+        "2d64346f6a10fc91dfd12588d0d767409c069f757bbd4be0a541bb6adae0e75c",
+        ("", False, False), ["x", "x"], [([1, 0], ["x", "x"])],
+    ),
+    "dictionary-empty": (
+        "54b2af3d1fbbccacc8de783b0aebc0561c3867826428d2cb561654775c0d0f6b",
+        ("label", True, False), [], [([None, None], [None, None]), ([], [])],
+    ),
+    "dictionary-no-records": (
+        "64c0efff2c3519225f7b3b9a72f932fbbe01f905c42a872121870b0535b931be",
+        ("label", True, False), ["unused"], [],
+    ),
+}
 
 
 def check(directory, name, schema, expected):
@@ -78,15 +97,20 @@ def check_batches(schema, batches, fields, expected_batches):
         assert rows == expected
 
 
+def file_footer_start(source):
+    assert source[:8] == b"ARROW1\0\0" and source[-6:] == b"ARROW1"
+    size = int.from_bytes(source[-10:-6], "little", signed=True)
+    start = len(source) - 10 - size
+    assert 0 < size and 8 < start and start % 8 == 0
+    assert source[start - 8:start] == b"\xff" * 4 + b"\0" * 4
+    return start
+
+
 def check_ipc(directory, name, fields, expected_batches, files):
     suffix = "arrow" if files else "arrows"
     source = (directory / f"{name}.{suffix}").read_bytes()
     if files:
-        assert source[:8] == b"ARROW1\0\0" and source[-6:] == b"ARROW1"
-        size = int.from_bytes(source[-10:-6], "little", signed=True)
-        start = len(source) - 10 - size
-        assert 0 < size and 8 < start and start % 8 == 0
-        assert source[start - 8:start] == b"\xff" * 4 + b"\0" * 4
+        file_footer_start(source)
         with pa.ipc.open_file(source) as reader:
             batches = (reader.get_batch(i) for i in range(reader.num_record_batches))
             check_batches(reader.schema, batches, fields, expected_batches)
@@ -98,6 +122,30 @@ def check_ipc(directory, name, fields, expected_batches, files):
     kind = "file" if files else "stream"
     print(f"{name}: batch row counts {[len(rows) for rows in expected_batches]}, "
           f"{len(source)} {kind} bytes, SHA-256 {hashlib.sha256(source).hexdigest()}")
+
+
+def check_dictionary_file(directory, name, sha256, field, dictionary, batches):
+    source = (directory / f"{name}.arrow").read_bytes()
+    digest = hashlib.sha256(source).hexdigest()
+    assert digest == sha256, (name, digest)
+    start = file_footer_start(source)
+    messages = list(pa.ipc.MessageReader.open_stream(source[8:start]))
+    assert [message.type for message in messages] == ["schema", "dictionary"] + ["record batch"] * len(batches)
+    assert all(message.metadata_version == pa.ipc.MetadataVersion.V5 for message in messages)
+    label, nullable, ordered = field
+    schema = pa.schema([pa.field(label, pa.dictionary(pa.int32(), pa.string(), ordered=ordered), nullable=nullable)])
+    with pa.ipc.open_file(source) as reader:
+        assert reader.schema == schema and reader.num_record_batches == len(batches)
+        for ordinal, (indices, values) in enumerate(batches):
+            batch = reader.get_batch(ordinal)
+            batch.validate(full=True)
+            column = batch.column(0)
+            assert column.dictionary.to_pylist() == dictionary
+            assert column.indices.to_pylist() == indices and column.to_pylist() == values
+        if not batches:
+            table = reader.read_all()
+            assert table.schema == schema and table.num_rows == 0 and table.column(0).num_chunks == 0
+    print(f"{name}: {len(batches)} indexed batches, {len(source)} file bytes, SHA-256 {digest}")
 
 
 def main():
@@ -117,6 +165,9 @@ def main():
         fields, zero_columns = CASES["zero-columns"]
         check_ipc(args.directory, "zero-columns", fields, [zero_columns, []], args.files)
         check_ipc(args.directory, "schema-only", [("", False, "utf8")], [], args.files)
+        if args.files:
+            for name, case in DICTIONARY_FILES.items():
+                check_dictionary_file(args.directory, name, *case)
     else:
         for name, (schema, expected) in CASES.items():
             check(args.directory, name, schema, expected)

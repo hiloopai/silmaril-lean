@@ -85,3 +85,40 @@ python3.14 -m venv /tmp/arrow-ipc-venv
 /tmp/arrow-ipc-venv/bin/pip install --require-hashes -r tests/formats/arrow-ipc/requirements.txt
 /tmp/arrow-ipc-venv/bin/python -I tests/formats/arrow-ipc/file_fixture.py --regenerate
 ```
+
+## Checked single-base writer
+
+`Silmaril.Formats.Arrow.Dictionary.File.Writer.emit` takes one declared
+dictionary field, the exact nullable Utf8 dictionary cells in index order,
+and the nullable signed Int32 indices for each record. It writes one full
+DictionaryBatch followed by the supplied records in order. Field nullability
+governs the index bitmap. A present index into a null dictionary entry
+expands to null and retains its original signed index in the typed batch.
+An empty input record list still writes the supplied dictionary base.
+[Writer](../../Silmaril/Formats/Arrow/Dictionary/File/Writer/Defs.lean)
+
+Before constructing the carrier, the writer checks the signed dictionary ID,
+each record's nullability and index bounds, dictionary entries, record count,
+per-message rows and aggregate record rows, Utf8 offsets, metadata and body
+sizes, and the total file extent. It writes a matching Schema in the Message
+and footer, then checks the assembled bytes with `File.readIndex`. It
+returns bytes only when the strict reader recovers the planned footer, the
+supplied dictionary and all ordered typed batches. The round-trip theorem
+also gives each independent indexed lookup and its reference expansion.
+[Round-trip law](../../Silmaril/Formats/Arrow/Dictionary/File/Writer/Thms.lean) ·
+[Axiom audit](../../Silmaril/Formats/Arrow/Dictionary/File/Writer/Axioms.lean)
+
+The pinned PyArrow reader opens the actual emitted files and checks their
+schemas, dictionary arrays, signed indices, batch order and expansion. The
+fixtures include duplicate dictionary cells, both signed ID endpoints,
+null indices and dictionary cells, empty records, an empty dictionary,
+and a file with one base and zero records.
+[Independent reader and hashes](../../tests/formats/arrow-ipc/read_writer_fixtures.py) ·
+[Native tests](../../Silmaril/Formats/Arrow/Dictionary/File/Writer/Tests.lean)
+
+```sh
+make check CHECK_TARGETS='+Silmaril.Formats.Arrow.Dictionary.File.Writer.Axioms +Silmaril.Formats.Arrow.MetadataWriter.Thms arrow_ipc_metadata_tests'
+lake env leanchecker --fresh Silmaril.Formats.Arrow.Dictionary.File.Writer.Thms
+.lake/build/bin/arrow_ipc_metadata_tests --write-file-fixtures /tmp/arrow-files
+/tmp/arrow-ipc-venv/bin/python -I tests/formats/arrow-ipc/read_writer_fixtures.py --files /tmp/arrow-files
+```

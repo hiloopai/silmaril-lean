@@ -9,6 +9,7 @@ import Silmaril.Formats.Arrow.Dictionary.Stream.Tests
 import Silmaril.Formats.Arrow.Dictionary.Stream.Delta.Tests
 import Silmaril.Formats.Arrow.Dictionary.Stream.Replacement.Tests
 import Silmaril.Formats.Arrow.Dictionary.File.Tests
+import Silmaril.Formats.Arrow.Dictionary.File.Writer.Tests
 
 open Silmaril Silmaril.Formats.Arrow
 
@@ -434,3 +435,4 @@ public def main (args : List String) : IO Unit := do
   Dictionary.Stream.Delta.Tests.run
   Dictionary.Stream.Replacement.Tests.run
   Dictionary.File.Tests.run
+  Dictionary.File.Writer.Tests.run fileDirectory

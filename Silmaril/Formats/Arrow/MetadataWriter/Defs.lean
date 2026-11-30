@@ -77,16 +77,18 @@ def schemaBytes (fields : List Field) (bodyLength : Nat) : KBytes :=
 def batchSize (nodes buffers : Nat) : Nat :=
   104 + 16 * nodes + 16 * buffers
 
-/-- The RecordBatch table starts at 64. The inline struct vectors have
-four-byte length words and eight-byte-aligned 16-byte elements. -/
+/-- The RecordBatch table starts at byte 16 of this aligned payload. The
+inline struct vectors have eight-byte-aligned 16-byte elements. -/
+def batchPayload (batch : RecordBatch) : KBytes :=
+  words [halfwords 10 24, halfwords 8 16, 20, 0, 16, 0] ++
+    (longs [batch.rowCount] ++
+      (words [12, 16 + 16 * batch.nodes.length, 0, batch.nodes.length] ++
+        (longs (batch.nodes.flatMap fun node => [node.length, node.nullCount]) ++
+          (words [0, batch.buffers.length] ++
+            longs (batch.buffers.flatMap fun buffer => [buffer.offset, buffer.length])))))
+
 def batchBytes (batch : RecordBatch) (bodyLength : Nat) : KBytes :=
-  messagePrefix 3 64 bodyLength ++
-    (words [halfwords 10 24, halfwords 8 16, 20, 0, 16, 0] ++
-      (longs [batch.rowCount] ++
-        (words [12, 16 + 16 * batch.nodes.length, 0, batch.nodes.length] ++
-          (longs (batch.nodes.flatMap fun node => [node.length, node.nullCount]) ++
-            (words [0, batch.buffers.length] ++
-              longs (batch.buffers.flatMap fun buffer => [buffer.offset, buffer.length]))))))
+  messagePrefix 3 64 bodyLength ++ batchPayload batch
 
 end Wire
 
