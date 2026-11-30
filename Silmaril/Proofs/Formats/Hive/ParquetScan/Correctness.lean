@@ -64,6 +64,31 @@ theorem assemble_scan {Item : Type*} {input : Scan.Schema String Kind}
     cases outcome : (traceOf item).termination <;>
       simp [assemble, Events.Trace.scan, outcome, List.map_append, ← ih]
 
+theorem assemble_prefix {Item : Type*} {output : Scan.Schema String Kind}
+    (traceOf : Item → Events.Trace output Value Error) {before rest : List Item}
+    (earlier : ∀ item ∈ before, (traceOf item).termination = .eos) :
+    assemble traceOf (before ++ rest) =
+      ⟨before.flatMap (fun item => (traceOf item).batches) ++ (assemble traceOf rest).batches,
+        (assemble traceOf rest).termination⟩ := by
+  induction before with
+  | nil => cases observed : assemble traceOf rest
+           simp [observed]
+  | cons first tail ih =>
+    have head := earlier first (by simp)
+    have following := ih (fun item member => earlier item (List.mem_cons_of_mem _ member))
+    simp [assemble, head, following, List.append_assoc]
+
+theorem assemble_congr {Item : Type*} {output : Scan.Schema String Kind}
+    (left right : Item → Events.Trace output Value Error) (items : List Item)
+    (equal : ∀ item ∈ items, left item = right item) :
+    assemble left items = assemble right items := by
+  induction items with
+  | nil => rfl
+  | cons item rest ih =>
+    have head := equal item (by simp)
+    have tail := ih (fun next member => equal next (List.mem_cons_of_mem _ member))
+    simp [assemble, head, tail]
+
 theorem assemble_observation {Item : Type*} {output : Scan.Schema String Kind}
     (left right : Item → Events.Trace output Value Error) (items : List Item)
     (equal : ∀ item, (left item).rows = (right item).rows ∧

@@ -44,6 +44,34 @@ an omitted physical fault and reach EOS.
 [Typed Hive binding](hive-typed-partitions.md) ·
 [Physical projection](parquet-timestamp-heterogeneous-events.md)
 
+## Discovery from a supplied listing
+
+`Discovery.discover` takes file declarations relative to the caller's dataset
+root. The listing order is the manifest order, and repeated paths keep distinct
+zero-based listing ordinals. After the schema check, every occurrence counts
+toward the inventory entry and UTF-8 path byte limits. Every in-budget path must
+pass the shared lexical file split, including paths later dropped. A missing
+filename, including a trailing slash, is an error.
+
+A safe path is a candidate exactly when its literal leaf ends in lowercase
+`.parquet`. This excludes the three ordinary control leaves and names such
+as `part.PARQUET` and `part%2Eparquet`. Dot and underscore prefixes have no
+special rule. Only candidates undergo the heterogeneous reader's Hive URI
+directory parsing, typed binding and required-null checks. Positional directory
+and filename partitioning belong to their existing separate admission profiles.
+The first rejection reports its original spelling and ordinal.
+
+`Discovery.entry` attaches bytes at the exact literal key.
+`Discovery.scan` uses the existing reached-file reader and carries those same
+listing ordinals through its errors. It accepts a pure function supplying bytes.
+Successful discovery retains exactly the filtered indexed listing.
+The scan preserves the full completed batch prefix, and varying bytes only at
+dropped paths leaves it exactly equal.
+
+[Discovery API](../../Silmaril/Formats/Hive/Manifest/ParquetSnapshot/Heterogeneous/Discovery/Defs.lean) ·
+[Discovery laws](../../Silmaril/Formats/Hive/Manifest/ParquetSnapshot/Heterogeneous/Discovery/Thms.lean) ·
+[Inventory admission](hive-manifest-inventory.md)
+
 ## Independent comparison
 
 Pinned PyArrow writes three genuine Parquet V1/V2 files in Hive-style
@@ -62,6 +90,9 @@ and typed cause. Logical projection omitting the damaged column retains
 that failure. A narrower physical declaration reads all files. Separate
 controls exercise missing and required-null partition keys, out-of-range
 INT32 text, an unselected collision and a mismatched physical timezone.
+The discovery regression inserts controls and an unrelated suffix into the
+supplied listing. Reaching the same late failure retains the identical batch
+prefix and reports its original listing ordinal.
 
 [Comparator](../../scripts/hive-heterogeneous-parquet-events-oracle/check.py) ·
 [Fixture hashes](../../scripts/hive-heterogeneous-parquet-events-oracle/fixtures.json) ·
@@ -69,6 +100,7 @@ INT32 text, an unselected collision and a mismatched physical timezone.
 
 ```sh
 lake build --wfail +Silmaril.Formats.Hive.Manifest.ParquetSnapshot.Heterogeneous.Thms
+lake build --wfail +Silmaril.Formats.Hive.Manifest.ParquetSnapshot.Heterogeneous.Discovery.Checks
 lake env lean -DautoImplicit=false -DwarningAsError=true scripts/hive-heterogeneous-parquet-events-oracle/Axioms.lean
 python3 -m venv /tmp/hive-heterogeneous-parquet-events
 /tmp/hive-heterogeneous-parquet-events/bin/pip install --no-deps --require-hashes -r tests/formats/columnar-timestamp-wire/requirements.txt
