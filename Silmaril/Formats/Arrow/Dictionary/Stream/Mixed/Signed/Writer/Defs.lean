@@ -112,8 +112,14 @@ def fragment : SignedMixedField → Nat × KBytes
   | .plain field => Mixed.Writer.Internal.flatFragment (.plain field)
   | .dictionary field width => (16, fieldFragmentWith field (8 * width.bytes))
 
+def schemaPayload (fields : List SignedMixedField) : KBytes :=
+  schemaPayloadWith (fields.map fragment)
+
+def schemaPayloadSize (fields : List SignedMixedField) : Nat :=
+  schemaPayloadSizeWith (fields.map fieldSize)
+
 def schemaFrame (fields : List SignedMixedField) : KBytes :=
-  frame (messagePrefix 1 56 0 ++ schemaPayloadWith (fields.map fragment)) KBytes.empty
+  frame (messagePrefix 1 56 0 ++ schemaPayload fields) KBytes.empty
 
 inductive PhysicalColumn where
   | plain (values : Arrow.Writer.ColumnValues)
@@ -174,28 +180,41 @@ def prepareRecord (limits : Limits) (fields : List SignedMixedField) (metadataBy
   let wire ← (debit .wireLimit budget.wire (8 + metadataBytes + bytes)).mapError .shape
   return (plan, { budget with wire, work, rows := budget.rows - rows, records := budget.records - 1 })
 
-def prepareRecords (limits : Limits) (input : Input) : Except Error (List RecordPlan) := do
-  if !(input.columns.drop limits.stream.ipc.fields).isEmpty then
+/-- Reserve the common schema, full bases and binding allowances. The
+framing profile supplies the remaining structural work for its container. -/
+def prepareBases (limits : Limits) (columns : List FieldInput) (reserveWork : Nat → Nat → Nat) :
+    Except Error (Budget × Nat) := do
+  if !(columns.drop limits.stream.ipc.fields).isEmpty then
     throw (.shape (.encoding (.wire (.limit .fields))))
-  let fields := input.fields
+  let fields := columns.map FieldInput.field
   let width := fields.length
-  let dictionaries := input.columns.filterMap FieldInput.base?
+  let dictionaries := columns.filterMap FieldInput.base?
   if dictionaries.isEmpty || dictionaries.length = width then throw .schemaKinds
-  let schemaBytes := 48 + schemaPayloadSizeWith (fields.map fieldSize)
+  let schemaBytes := 48 + schemaPayloadSize fields
   let initial ← (checkSchema limits width (dictionaries.map Prod.fst) schemaBytes).mapError .shape
-  let (initial, _) ← (checkBaseBodies limits width dictionaries initial (recordFrameWork width)).mapError .shape
-  if !(input.records.drop initial.records).isEmpty then throw (.shape (.encoding (.wire (.limit .batches))))
+  (checkBaseBodies limits width dictionaries initial (reserveWork width dictionaries.length)).mapError .shape
+
+def prepareRecordList (limits : Limits) (fields : List SignedMixedField)
+    (records : List (List RecordColumn)) (ordinal : Nat) (initial : Budget) :
+    Except Error (List RecordPlan × Budget) := do
+  if !(records.drop initial.records).isEmpty then throw (.shape (.encoding (.wire (.limit .batches))))
+  let width := fields.length
   let metadataBytes := batchSize width (fields.map arity).sum
-  if !input.records.isEmpty then
+  if !records.isEmpty then
     (checkMetadataSize limits.stream.ipc metadataBytes).mapError (.shape ∘ .encoding)
   let perRow := rowWork fields
   let mut budget := initial
   let mut plans := []
-  for (columns, ordinal) in input.records.zipIdx dictionaries.length do
+  for (columns, ordinal) in records.zipIdx ordinal do
     let (plan, next) ← prepareRecord limits fields metadataBytes perRow ordinal columns budget
     plans := plan :: plans
     budget := next
-  return plans.reverse
+  return (plans.reverse, budget)
+
+def prepareRecords (limits : Limits) (input : Input) : Except Error (List RecordPlan) := do
+  let (initial, _) ← prepareBases limits input.columns (fun width _ => recordFrameWork width)
+  let (plans, _) ← prepareRecordList limits input.fields input.records input.bases.length initial
+  return plans
 
 inductive Binding where
   | plain (kind : FieldType)
@@ -227,10 +246,14 @@ def expandBatch (ordinal : Nat) : Nat → List Binding → List RecordColumn →
       (← expandBatch ordinal (column + 1) bindings columns)
   | _, _, _ => .error layoutError
 
-def expectedRecords (input : Input) : Except Error (List Batch) :=
-  let bindings := input.columns.map FieldInput.binding
-  (input.records.zipIdx input.baseOrder.length).mapM fun (record, ordinal) =>
+def expandRecords (columns : List FieldInput) (records : List (List RecordColumn)) (first : Nat) :
+    Except Error (List Batch) :=
+  let bindings := columns.map FieldInput.binding
+  (records.zipIdx first).mapM fun (record, ordinal) =>
     expandBatch ordinal 0 bindings record
+
+def expectedRecords (input : Input) : Except Error (List Batch) :=
+  expandRecords input.columns input.records input.baseOrder.length
 
 def emitRecord (ipc : Arrow.Limits) (plan : RecordPlan) : Except Error FileWriter.RecordFrame := do
   let (descriptors, body) := Arrow.Writer.packBuffers 0 (plan.columns.flatMap PhysicalColumn.emit)

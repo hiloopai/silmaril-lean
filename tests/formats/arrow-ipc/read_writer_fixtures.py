@@ -465,6 +465,30 @@ def check_mixed_utf8_dictionary_stream(directory):
     print(f"{name}: base IDs [2, 17], {len(supplied)} batches, {len(source)} stream bytes, SHA-256 {digest}")
 
 
+def check_mixed_signed_batch(actual, expected, dictionary_positions):
+    actual.validate(full=True)
+    assert actual.equals(expected)
+    for position in dictionary_positions:
+        assert actual[position].dictionary.equals(expected[position].dictionary)
+        assert actual[position].indices.equals(expected[position].indices)
+
+
+def check_mixed_signed_record_wire(message, rows, bitmap_widths):
+    metadata = message.metadata.to_pybytes()
+    record = message_payload(metadata)
+    nodes = reference(metadata, table_slot(metadata, record, 1))
+    buffers = reference(metadata, table_slot(metadata, record, 2))
+    assert struct.unpack_from("<I", metadata, nodes) == (6,)
+    assert struct.unpack_from("<I", metadata, buffers) == (13,)
+    assert table_slot(metadata, record, 3) is None
+    for bitmap, width in bitmap_widths:
+        at = buffers + 4 + bitmap * 16
+        validity_offset, validity_len, data_offset, data_len = struct.unpack_from("<qqqq", metadata, at)
+        assert validity_offset % 8 == data_offset % 8 == 0
+        assert validity_len == (rows + 7) // 8
+        assert data_len == width * rows
+
+
 def check_mixed_signed_dictionary_stream(directory):
     name = "mixed-signed-dictionary-writer"
     source = (directory / f"{name}.arrows").read_bytes()
@@ -475,11 +499,7 @@ def check_mixed_signed_dictionary_stream(directory):
         assert reader.schema == original.schema
         expected = list(original)
         for actual, batch in zip(reader, expected, strict=True):
-            actual.validate(full=True)
-            assert actual.equals(batch)
-            for position in (1, 3, 4, 5):
-                assert actual[position].dictionary.equals(batch[position].dictionary)
-                assert actual[position].indices.equals(batch[position].indices)
+            check_mixed_signed_batch(actual, batch, (1, 3, 4, 5))
 
     assert source[-8:] == b"\xff" * 4 + b"\0" * 4
     messages = list(pa.ipc.MessageReader.open_stream(source))
@@ -492,20 +512,7 @@ def check_mixed_signed_dictionary_stream(directory):
     assert [dictionary_id(data, message_payload(data)) for data in bases] == [3, 1, 0, 2]
     assert [dictionary_flag(data) for data in bases] == [0] * 4
     for message, batch in zip(messages[5:], expected, strict=True):
-        metadata = message.metadata.to_pybytes()
-        record = message_payload(metadata)
-        nodes = reference(metadata, table_slot(metadata, record, 1))
-        buffers = reference(metadata, table_slot(metadata, record, 2))
-        assert struct.unpack_from("<I", metadata, nodes) == (6,)
-        assert struct.unpack_from("<I", metadata, buffers) == (13,)
-        assert table_slot(metadata, record, 3) is None
-        rows = batch.num_rows
-        for bitmap, width in [(3, 1), (7, 8), (9, 2), (11, 4)]:
-            at = buffers + 4 + bitmap * 16
-            validity_offset, validity_len, data_offset, data_len = struct.unpack_from("<qqqq", metadata, at)
-            assert validity_offset % 8 == data_offset % 8 == 0
-            assert validity_len == (rows + 7) // 8
-            assert data_len == width * rows
+        check_mixed_signed_record_wire(message, batch.num_rows, [(3, 1), (7, 8), (9, 2), (11, 4)])
     print(f"{name}: base IDs [3, 1, 0, 2], {len(expected)} batches, {len(source)} stream bytes, SHA-256 {digest}")
 
 
@@ -592,6 +599,35 @@ def check_mixed_utf8_dictionary_file(directory):
             expected[position] = [None if index is None else base[index] for index in expected[position]]
         assert [column.to_pylist() for column in reader.read_all().columns] == expected
     print(f"{name}: full bases [17, 2], {len(supplied)} indexed batches, {len(source)} file bytes, SHA-256 {digest}")
+
+
+def check_mixed_signed_dictionary_file(directory):
+    name = "mixed-signed-dictionary-writer"
+    source = (directory / f"{name}.arrow").read_bytes()
+    digest = hashlib.sha256(source).hexdigest()
+    assert digest == "0ca111cf6d43e889ede8b3c7bffe9bc485e12396da2211aa49e013eb76e878e8", (name, digest)
+    order = [4, 0, 1, 2, 5, 3]
+    producer = HERE / "dictionary" / "file-mixed-signed-dictionary-indices.arrow"
+    with pa.ipc.open_file(producer) as original:
+        schema = pa.schema([original.schema[position] for position in order])
+        expected = []
+        for ordinal in range(original.num_record_batches):
+            original_batch = original.get_batch(ordinal)
+            expected.append(pa.RecordBatch.from_arrays([original_batch[position] for position in order],
+                                                       schema=schema))
+
+    ids = [2, None, 0, None, 3, 1]
+    footer = check_dictionary_list_file_wire(source, ids, [(id_, 0) for id_ in (2, 0, 3, 1)], len(expected))
+    with pa.ipc.open_file(source) as reader:
+        assert reader.schema == schema and reader.num_record_batches == len(expected)
+        for ordinal in reversed(range(len(expected))):
+            check_mixed_signed_batch(reader.get_batch(ordinal), expected[ordinal], (0, 2, 4, 5))
+        assert reader.read_all().equals(pa.Table.from_batches(expected, schema=schema))
+    for (offset, metadata_bytes, body_bytes), batch in zip(footer_blocks(source, footer, 3), expected, strict=True):
+        message = pa.ipc.read_message(source[offset:offset + metadata_bytes + body_bytes])
+        check_mixed_signed_record_wire(message, batch.num_rows, [(0, 2), (5, 1), (9, 4), (11, 8)])
+    print(f"{name}: full bases [2, 0, 3, 1], {len(expected)} indexed batches, "
+          f"{len(source)} file bytes, SHA-256 {digest}")
 
 
 def check_many_dictionary_delta_file(directory):
@@ -785,6 +821,7 @@ def main():
                 check_dictionary_file(args.directory, name, *case, deltas=2)
             check_many_dictionary_file(args.directory)
             check_mixed_utf8_dictionary_file(args.directory)
+            check_mixed_signed_dictionary_file(args.directory)
             check_many_dictionary_delta_file(args.directory)
         if args.streams:
             for name, case in DICTIONARY_STREAMS.items():

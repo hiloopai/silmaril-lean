@@ -13,6 +13,12 @@ theorem index_word_exact {width : IndexWidth} {index : Int} (fits : Representabl
     indexWord width index < 2 * signBit width ∧ signedWord width (indexWord width index) = index :=
   Proofs.Formats.Arrow.Dictionary.Stream.Mixed.Signed.Writer.index_word_exact fits
 
+theorem Internal.records_reference {fields : List FieldInput} {records : List (List RecordColumn)}
+    {first : Nat} {batches : List Batch} (checked : Internal.expandRecords fields records first = .ok batches) :
+    records.mapM (referenceBatch fields) = some batches ∧
+      batches.map (List.map ObservedColumn.indices?) = records.map (List.map RecordColumn.indices?) :=
+  Proofs.Formats.Arrow.Dictionary.Stream.Mixed.Signed.Writer.records_reference checked
+
 /-- Checked output recovers the supplied schema widths, ordered full
 bases, original signed index slots and their exact typed batches through EOS. -/
 theorem emit_roundtrip {limits : Limits} {input : Input} {wire : KBytes}

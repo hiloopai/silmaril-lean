@@ -109,3 +109,31 @@ mutation of that record, both readers report the Int64 value `4294967296`
 as out of range and still read the earlier footer record. The native
 reader also preserves that batch in its sequential failure prefix.
 [Producer and oracle](../../scripts/arrow-ipc-dictionary/fixtures.py)
+
+### Checked signed-width writer
+
+`Dictionary.File.Mixed.Signed.Writer.emit` takes the signed stream
+writer's field and column types. The caller supplies a full Utf8 base
+per dictionary field, a signed index column for that field in each batch,
+and ordinary values for the plain columns. The file writes the schema,
+full bases in schema order, records in caller order, EOS and both footer
+vectors.
+
+Preflight checks each index's signed wire representability and the bounds
+of its own base before wire allocation. The file also checks nullability,
+equal row counts, signed Utf8 offsets and the reader's width-dependent
+work and byte budgets. A successful write recovers both footer vectors
+and exact extents, the supplied schema widths and bases, and the original
+signed slots and typed values at every record ordinal. Sequential
+observation agrees with all selected reads.
+[Writer theorems](../../Silmaril/Formats/Arrow/Dictionary/File/Mixed/Signed/Writer/Thms.lean)
+
+PyArrow 26.0.1 reads all four widths in the same file with three batches,
+including a zero-row batch. The oracle compares indexed and sequential
+results against the independent PyArrow file producer and checks every
+footer descriptor and width-specific extent. The 5,658-byte
+`mixed-signed-dictionary-writer.arrow` has SHA-256
+`0ca111cf6d43e889ede8b3c7bffe9bc485e12396da2211aa49e013eb76e878e8`.
+The native tests also refuse index `128` for a signed Int8 field with
+a 129-entry base.
+[Readback oracle](../../tests/formats/arrow-ipc/read_writer_fixtures.py)

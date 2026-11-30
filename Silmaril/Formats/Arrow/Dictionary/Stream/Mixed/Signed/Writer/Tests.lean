@@ -1,13 +1,14 @@
 module
 
-import Silmaril.Formats.Arrow.Dictionary.Stream.Mixed.Signed.Writer.Defs
+public import Silmaril.Formats.Arrow.Dictionary.Stream.Mixed.Signed.Writer.Defs
 
 namespace Silmaril.Formats.Arrow.Dictionary.Stream.Mixed.Signed.Writer.Tests
 
 private def smallBase : DictionaryValues :=
   [some "first"] ++ List.replicate 126 (some "") ++ [some "edge"]
 
-private def input : Input :=
+/-- Shared logical input for the independently checked stream and file fixtures. -/
+public def input : Input :=
   ⟨[.plain ⟨"label", true, .utf8⟩, .dictionary ⟨"small", true, 0, false⟩ .i8 smallBase,
     .plain ⟨"count", false, .int32⟩, .dictionary ⟨"wide", true, 1, false⟩ .i64 [some "東京", none, some "雪"],
     .dictionary ⟨"middle", true, 2, false⟩ .i16 (List.replicate 256 (some "") ++ [some "256", some "257"]),

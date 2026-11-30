@@ -78,7 +78,7 @@ private theorem batch_reference {fields : List FieldInput} {record : List Record
       obtain ⟨typedRest, originalRest⟩ := ih tail
       simp [referenceBatch, typed, typedRest, original, originalRest, Bind.bind, Option.bind, Pure.pure]
 
-private theorem records_reference {fields : List FieldInput} {records : List (List RecordColumn)}
+theorem records_reference {fields : List FieldInput} {records : List (List RecordColumn)}
     {ordinal : Nat} {batches : List Batch}
     (success : (records.zipIdx ordinal).mapM (fun (record, frame) =>
       expandBatch frame 0 (fields.map FieldInput.binding) record) = .ok batches) :
