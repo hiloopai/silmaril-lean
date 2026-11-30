@@ -5,6 +5,8 @@ public import Silmaril.SSA.Isotope.BrookesLetParIter.Divergence.Native.Renaming.
 public import Silmaril.SSA.Isotope.BrookesLetParIter.Divergence.StructuralLaws.Defs
 public import Silmaril.Semantics.Brookes.Divergence.Composition.StructuralLaws.Defs
 import Silmaril.Proofs.SSA.Isotope.BrookesLetParIter.Divergence.Native.NonFeedback
+import Silmaril.Proofs.SSA.Isotope.BrookesLetParIter.Divergence.Native.Congruence
+import Silmaril.Proofs.SSA.Isotope.BrookesLetParIter.Divergence.Native.SequencingMachines
 import Silmaril.Proofs.SSA.Isotope.BrookesLetParIter.Divergence.Native.Sequencing
 import Silmaril.Proofs.SSA.Isotope.BrookesLetParIter.Divergence.Native.Substitution
 
@@ -32,6 +34,22 @@ theorem mutual_observations {A : Type} {p q : Lowered A} (h : p.MutuallySimulate
       q.machine.ObservationsLE q.entry p.machine p.entry :=
   ⟨h.1.elim fun sim ranks => ranks.elim fun _ related => sim.observationsLE related,
     h.2.elim fun sim ranks => ranks.elim fun _ related => sim.observationsLE related⟩
+
+/-- Compare each indexed continuation at the value supplied by the two
+related first machines. -/
+theorem mutual_bind {A B : Type} {p q : Lowered A} {k l : A → Lowered B}
+    (h : p.MutuallySimulates q) (next : ∀ a, (k a).MutuallySimulates (l a)) :
+    (p.bind k).MutuallySimulates (q.bind l) :=
+  Proofs.SSA.Isotope.BrookesLetParIter.Divergence.Native.mutual_bind h next
+
+theorem mutual_bind_assoc {A B C : Type} (p : Lowered A) (next : A → Lowered B)
+    (last : B → Lowered C) :
+    ((p.bind next).bind last).MutuallySimulates (p.bind fun a => (next a).bind last) :=
+  Proofs.SSA.Isotope.BrookesLetParIter.Divergence.Native.mutual_bind_assoc p next last
+
+theorem mutual_bind_leftUnit {A B : Type} (a : A) (next : A → Lowered B) :
+    ((Lowered.returning a).bind next).MutuallySimulates (next a) :=
+  Proofs.SSA.Isotope.BrookesLetParIter.Divergence.Native.mutual_bind_leftUnit a next
 
 variable {ν : Type} [DecidableEq ν] {Γ : Ctx ν SCType} {n : Nat}
   {β : BoundCtx SCType n}
@@ -131,32 +149,6 @@ theorem equivalent_pairBeta {a b : LetIter.LocallyNameless.Tm ν Instr n}
       (lowerNative (.let₁ ha (.let₁ (hb.lift (B := A)) hc)) γ ρ) :=
   Proofs.SSA.Isotope.BrookesLetParIter.Divergence.Native.equivalent_pairBeta ha hb hc γ ρ
 
-theorem equivalent_bindOp {f : Instr} {a : LetIter.LocallyNameless.Tm ν Instr n}
-    {c : LetIter.LocallyNameless.Tm ν Instr (n + 1)}
-    (ha : HasType Instr Γ β a (instrSrc f)) (hc : HasType Instr Γ (.snoc β (instrTrg f)) c C)
-    (γ : CtxDen Γ) (ρ : BoundDen β) :
-    (lowerNative (.let₁ (.op ha) hc) γ ρ).MutuallySimulates
-      (lowerNative (.let₁ ha (.let₁ (.op HasType.newest) hc.underBinder)) γ ρ) :=
-  Proofs.SSA.Isotope.BrookesLetParIter.Divergence.Native.equivalent_bindOp ha hc γ ρ
-
-theorem equivalent_bindPair {a : LetIter.LocallyNameless.Tm ν Instr n}
-    {c : LetIter.LocallyNameless.Tm ν Instr (n + 2)}
-    (ha : HasType Instr Γ β a (product A B))
-    (hc : HasType Instr Γ (.snoc (.snoc β A) B) c C)
-    (γ : CtxDen Γ) (ρ : BoundDen β) :
-    (lowerNative (.let₂ ha hc) γ ρ).MutuallySimulates
-      (lowerNative (.let₁ ha (.let₂ HasType.newest hc.underTwoBinders)) γ ρ) :=
-  Proofs.SSA.Isotope.BrookesLetParIter.Divergence.Native.equivalent_bindPair ha hc γ ρ
-
-theorem equivalent_bindCase {e : LetIter.LocallyNameless.Tm ν Instr n}
-    {l r : LetIter.LocallyNameless.Tm ν Instr (n + 1)}
-    (he : HasType Instr Γ β e (coprod A B))
-    (hl : HasType Instr Γ (.snoc β A) l C) (hr : HasType Instr Γ (.snoc β B) r C)
-    (γ : CtxDen Γ) (ρ : BoundDen β) :
-    (lowerNative (.case he hl hr) γ ρ).MutuallySimulates
-      (lowerNative (.let₁ he (.case HasType.newest hl.underBinder hr.underBinder)) γ ρ) :=
-  Proofs.SSA.Isotope.BrookesLetParIter.Divergence.Native.equivalent_bindCase he hl hr γ ρ
-
 end Sequencing
 
 section Substitution
@@ -174,12 +166,19 @@ theorem lowerNative_bsubst {t : Tm ν Instr n} (d : HasType Instr Γ β t A)
 
 /-- Opening the newest binder with a computation that silently returns
 `result` compares to supplying that value in the bound environment. -/
-theorem lowerNative_instantiate {B : SCType} {a : Tm ν Instr n} {b : Tm ν Instr (n + 1)}
+theorem lowerNative_instantiate_silentReturn {B : SCType} {a : Tm ν Instr n} {b : Tm ν Instr (n + 1)}
     (ha : HasType Instr Γ β a A) (hb : HasType Instr Γ (.snoc β A) b B)
     (γ : CtxDen Γ) (ρ : BoundDen β) {len : Nat} {result : value A}
     (returned : (lowerNative ha γ ρ).machine.SilentReturn (lowerNative ha γ ρ).entry len result) :
     (lowerNative (hb.instantiate ha) γ ρ).MutuallySimulates (lowerNative hb γ (ρ, result)) :=
   Proofs.SSA.Isotope.BrookesLetParIter.Divergence.Native.lowerNative_instantiate ha hb γ ρ returned
+
+theorem lowerNative_instantiate {B : SCType} {a : Tm ν Instr n} {b : Tm ν Instr (n + 1)}
+    (ha : HasType Instr Γ β a A) (hb : HasType Instr Γ (.snoc β A) b B)
+    (γ : CtxDen Γ) (ρ : BoundDen β) {len : Nat} {result : value A}
+    (returned : (lowerNative ha γ ρ).machine.SilentReturn (lowerNative ha γ ρ).entry len result) :
+    (lowerNative (hb.instantiate ha) γ ρ).MutuallySimulates (lowerNative hb γ (ρ, result)) :=
+  lowerNative_instantiate_silentReturn ha hb γ ρ returned
 
 /-- A pure state image can open a weakened native body at its original
 typed entry with the mapped value. -/
@@ -191,7 +190,7 @@ theorem lowerNative_underBinder_instantiate {A' B : SCType} {h b : Tm ν Instr (
     (lowerNative ((hb.underBinder (X := A)).instantiate hh) γ (ρ, a)).MutuallySimulates
       (lowerNative hb γ (ρ, mapped)) :=
   (lowerNative_underBinder (X := A) hb γ ρ a mapped) ▸
-    lowerNative_instantiate hh (hb.underBinder (X := A)) γ (ρ, a) returned
+    lowerNative_instantiate_silentReturn hh (hb.underBinder (X := A)) γ (ρ, a) returned
 
 theorem equivalent_letBeta {B : SCType} {a : Tm ν Instr n} {b : Tm ν Instr (n + 1)}
     (hp : Pure (⊥ : Bool) a) (ha : HasType Instr Γ β a A)

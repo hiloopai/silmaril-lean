@@ -112,49 +112,4 @@ theorem equivalent_pairBeta {a b : LetIter.LocallyNameless.Tm ν Instr n}
   exact mutual_trans (mutual_bind_assoc p pairWith body)
     (mutual_bind (mutual_refl p) fun x => mutual_bind_map q (fun y => (x, y)) body)
 
-theorem equivalent_bindOp {f : Instr} {a : LetIter.LocallyNameless.Tm ν Instr n}
-    {c : LetIter.LocallyNameless.Tm ν Instr (n + 1)}
-    (ha : HasType Instr Γ β a (instrSrc f)) (hc : HasType Instr Γ (.snoc β (instrTrg f)) c C)
-    (γ : CtxDen Γ) (ρ : BoundDen β) :
-    (lowerNative (.let₁ (.op ha) hc) γ ρ).MutuallySimulates
-      (lowerNative (.let₁ ha (.let₁ (.op HasType.newest) hc.underBinder)) γ ρ) := by
-  let p : Lowered (value (instrSrc f)) := lowerNative ha γ ρ
-  let op (a : value (instrSrc f)) : Lowered (value (instrTrg f)) :=
-    ⟨_, none, Machine.once (instruction f a)⟩
-  let body (c : value (instrTrg f)) := lowerNative hc γ (ρ, c)
-  simp only [lowerNative, lowerNative_newest, lowerNative_underBinder]
-  refine mutual_trans (mutual_bind_assoc p op body) (mutual_bind (mutual_refl p) fun a => ?_)
-  have h := mutual_bind_leftUnit a op
-  exact mutual_bind ⟨h.2, h.1⟩ (fun c => mutual_refl (body c))
-
-theorem equivalent_bindPair {a : LetIter.LocallyNameless.Tm ν Instr n}
-    {c : LetIter.LocallyNameless.Tm ν Instr (n + 2)}
-    (ha : HasType Instr Γ β a (product A B))
-    (hc : HasType Instr Γ (.snoc (.snoc β A) B) c C)
-    (γ : CtxDen Γ) (ρ : BoundDen β) :
-    (lowerNative (.let₂ ha hc) γ ρ).MutuallySimulates
-      (lowerNative (.let₁ ha (.let₂ HasType.newest hc.underTwoBinders)) γ ρ) := by
-  let p : Lowered (value A × value B) := lowerNative ha γ ρ
-  let body (ab : value A × value B) := lowerNative hc γ ((ρ, ab.1), ab.2)
-  simp only [lowerNative, lowerNative_newest, lowerNative_underTwoBinders]
-  refine mutual_bind (mutual_refl p) (fun ab => ?_)
-  have h := mutual_bind_leftUnit ab body
-  exact ⟨h.2, h.1⟩
-
-theorem equivalent_bindCase {e : LetIter.LocallyNameless.Tm ν Instr n}
-    {l r : LetIter.LocallyNameless.Tm ν Instr (n + 1)}
-    (he : HasType Instr Γ β e (coprod A B))
-    (hl : HasType Instr Γ (.snoc β A) l C) (hr : HasType Instr Γ (.snoc β B) r C)
-    (γ : CtxDen Γ) (ρ : BoundDen β) :
-    (lowerNative (.case he hl hr) γ ρ).MutuallySimulates
-      (lowerNative (.let₁ he (.case HasType.newest hl.underBinder hr.underBinder)) γ ρ) := by
-  let p : Lowered (value A ⊕ value B) := lowerNative he γ ρ
-  let body : value A ⊕ value B → Lowered (value C) := fun
-    | .inl a => lowerNative hl γ (ρ, a)
-    | .inr b => lowerNative hr γ (ρ, b)
-  simp only [lowerNative, lowerNative_newest, lowerNative_underBinder]
-  refine mutual_bind (mutual_refl p) (fun e => ?_)
-  have h := mutual_bind_leftUnit e body
-  exact ⟨h.2, h.1⟩
-
 end Silmaril.Proofs.SSA.Isotope.BrookesLetParIter.Divergence.Native

@@ -30,6 +30,7 @@ def Premises : Deriv (⊥ : Bool) Γ da db → Prop
 
 /-- The local cases remaining after congruence closure and the proved native laws. -/
 def OpenRule : Deriv (⊥ : Bool) Γ da db → Prop
+  | .bindOp _ _ | .bindPair _ _ | .bindCase _ _ _ => True
   | .iterFixpoint _ _ | .iterNaturality _ _ _ | .iterCodiagonal _ _
   | .iterUniformity _ _ _ _ _ _ | .iterBind _ _ => True
   | _ => False
