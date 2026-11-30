@@ -118,11 +118,17 @@ need its own ordering, selection, substitution and sound inference rules.
   `holds_of_cnf` needs a UFLIA model realizing the CNF assignment's atom
   values. `Skeleton.projectTrail` selects just the theory literals, and
   `unsat_of_learned_unsat` lifts a Boolean refutation with theory-valid
-  learned clauses. A nonclausal runner that handles auxiliary Boolean
-  variables is follow-on work. The clausal runner expects all clause
-  variables in its UFLIA atom table.
+  learned clauses.
   [Clausification and LRAT examples](dpllt-clausification.md) ·
   [#5768](https://github.com/hiloopai/silmaril-lean/pull/5768)
+- **Nonclausal DPLL(T).** `Clausification.Adapter.solve` runs the existing
+  executable search on the clauses it receives from the AIG/Tseitin front end.
+  The checked oracle receives signed original atoms. A SAT answer gives a model
+  of the original room, and an UNSAT answer refutes the original assertions.
+  The empty option reports unknown. Definitive answers on total original
+  trails give completeness. `Adapter.proveEntailment` discharges a finite
+  ground theorem query by refuting the premises with the negated goal.
+  [Adapter contracts and regressions](dpllt-clausification.md#semantics-and-solver-boundary)
 - **Ground EUF evidence.** An `Euf.Problem` holds typed equalities and
   disequalities. `checkConflict` replays an e-graph equality receipt against
   the equalities and a selected disequality. Acceptance yields
