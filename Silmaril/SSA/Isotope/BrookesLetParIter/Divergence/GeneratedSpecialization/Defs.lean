@@ -34,39 +34,6 @@ structure Remainder (Γ : Ctx ν SCType) : Prop where
       (db : Derivation Instr Γ β b A) {η : BoundDen δ} :
       (∀ ξ : BoundDen β, Related Lowered.MutuallySimulates γ ξ da db) →
       Related Lowered.MutuallySimulates γ η (Typing.bsubst s da) (Typing.bsubst s db)
-  purePair {n : Nat} {β : BoundCtx SCType n} {A B : SCType}
-      {a b : LetParIter.Tm ν Instr n}
-      {γ : CtxDen Γ} {ρ : BoundDen β}
-      (ha : Pure (⊥ : Bool) a) (hb : Pure (⊥ : Bool) b)
-      (da : Derivation Instr Γ β a A) (db : Derivation Instr Γ β b B) :
-      Related Lowered.MutuallySimulates γ ρ (.par da db) (.pair da db)
-  map {n : Nat} {β : BoundCtx SCType n} {A B C D : SCType}
-      {a b : LetParIter.Tm ν Instr n}
-      {f g : LetParIter.Tm ν Instr (n + 1)}
-      {γ : CtxDen Γ} {ρ : BoundDen β}
-      (da : Derivation Instr Γ β a A) (db : Derivation Instr Γ β b B)
-      (df : Derivation Instr Γ (.snoc β A) f C) (dg : Derivation Instr Γ (.snoc β B) g D)
-      (hf : Pure (⊥ : Bool) f) (hg : Pure (⊥ : Bool) g) :
-      Related Lowered.MutuallySimulates γ ρ (.par (.let₁ da df) (.let₁ db dg))
-        (.let₂ (.par da db) (.pair (Typing.leftResult df) (Typing.underBinder dg)))
-  parCaseLeft {n : Nat} {β : BoundCtx SCType n} {A B C D : SCType}
-      {e p : LetParIter.Tm ν Instr n}
-      {l r : LetParIter.Tm ν Instr (n + 1)}
-      {γ : CtxDen Γ} {ρ : BoundDen β}
-      (de : Derivation Instr Γ β e (coprod A B)) (he : Pure (⊥ : Bool) e)
-      (dl : Derivation Instr Γ (.snoc β A) l C) (dr : Derivation Instr Γ (.snoc β B) r C)
-      (dp : Derivation Instr Γ β p D) :
-      Related Lowered.MutuallySimulates γ ρ (.par (.case (h := hasCase) de dl dr) dp)
-        (.case (h := hasCase) de (.par dl (Typing.lift dp)) (.par dr (Typing.lift dp)))
-  parCaseRight {n : Nat} {β : BoundCtx SCType n} {A B C D : SCType}
-      {e p : LetParIter.Tm ν Instr n}
-      {l r : LetParIter.Tm ν Instr (n + 1)}
-      {γ : CtxDen Γ} {ρ : BoundDen β}
-      (de : Derivation Instr Γ β e (coprod A B)) (he : Pure (⊥ : Bool) e)
-      (dl : Derivation Instr Γ (.snoc β A) l C) (dr : Derivation Instr Γ (.snoc β B) r C)
-      (dp : Derivation Instr Γ β p D) :
-      Related Lowered.MutuallySimulates γ ρ (.par dp (.case (h := hasCase) de dl dr))
-        (.case (h := hasCase) de (.par (Typing.lift dp) dl) (.par (Typing.lift dp) dr))
   iterUniformity {n : Nat} {β : BoundCtx SCType n} {A A' B : SCType}
       {a : LetParIter.Tm ν Instr n}
       {h f f' : LetParIter.Tm ν Instr (n + 1)}

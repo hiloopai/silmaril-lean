@@ -3,6 +3,7 @@ module
 public import Silmaril.SSA.Isotope.BrookesLetParIter.Divergence.GeneratedSpecialization.Defs
 import Silmaril.SSA.Isotope.BrookesLetParIter.Divergence.Contextual.Thms
 import Silmaril.SSA.Isotope.BrookesLetParIter.Divergence.IterationLaw.Simulation.Thms
+import Silmaril.SSA.Isotope.BrookesLetParIter.Divergence.StructuralLaws.Pure.Thms
 import Silmaril.SSA.Isotope.BrookesLetParIter.Divergence.StructuralLaws.Thms
 import Silmaril.SSA.Isotope.BrookesLetParIter.Divergence.Transport.Substitution.Simulation.Thms
 import Silmaril.SSA.Isotope.BrookesLetParIter.Divergence.Transport.Thms
@@ -53,12 +54,12 @@ theorem rules {ν : Type} [DecidableEq ν] {Γ : Ctx ν SCType} (remaining : Rem
   par := fun left right => Lowered.MutuallySimulates.parallel left right
   swap := fun da db => lower_swap da db _ _
   assoc := fun da db dc => lower_assoc da db dc _ _
-  purePair := remaining.purePair
+  purePair := fun ha hb da db => lower_purePair da db ha hb _ _
   unitLeft := fun da => lower_unitLeft da _ _
   unitRight := fun da => lower_unitRight da _ _
-  map := remaining.map
-  parCaseLeft := remaining.parCaseLeft
-  parCaseRight := remaining.parCaseRight
+  map := fun da db df dg hf hg => lower_map da db df dg hf hg _ _
+  parCaseLeft := fun de he dl dr dp => lower_parCaseLeft de he dl dr dp _ _
+  parCaseRight := fun de he dl dr dp => lower_parCaseRight de he dl dr dp _ _
   letBeta := fun da df ha => lower_letBeta_pure da df ha _ _
   letEta := fun da => lower_letEta da _ _
   iterFixpoint := fun seed body => (iterFixpoint_comparison seed body _ _).mutuallySimulates
