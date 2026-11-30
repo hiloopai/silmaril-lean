@@ -2,10 +2,12 @@
 """Reproduce the pinned SQLite function-only certificates."""
 
 import argparse
+from collections import Counter, defaultdict
 import hashlib
 import json
 import os
 from pathlib import Path
+import re
 import subprocess
 import tempfile
 
@@ -39,6 +41,9 @@ import Silmaril.X86.PureLeaf.Thms
 open Silmaril.X86.PureLeaf
 
 """
+TIMEOUT_PINS = TOOLS / "timeout-pins.json"
+GPRS = tuple("rax rcx rdx rbx rsp rbp rsi rdi r8 r9 r10 r11 r12 r13 r14 r15".split())
+WRITE_REGS = ("eax", "ecx", "edx")
 
 
 def run(*command, env=None, capture=False):
@@ -128,10 +133,175 @@ def replay(module, out):
     lean(ROOT / "tools/compiler-explorer/Replay.lean", env=env)
 
 
-def check(out, clang):
+def render_register_ops(ops):
+    def reg(n, names):
+        if type(n) is not int or not 0 <= n < len(names):
+            raise ValueError("invalid candidate register")
+        return f".{names[n]}"
+
+    def render(op):
+        match op:
+            case ["move32", dst, n] if uint(n, 32):
+                return f".move32 {reg(dst, WRITE_REGS)} {n}"
+            case ["zero32", dst]:
+                return f".zero32 {reg(dst, WRITE_REGS)}"
+            case ["leaArg", n] if uint(n, 32):
+                return f".leaArg {n}"
+            case ["andMask", n] if uint(n, 8):
+                return f".andMask {n}"
+            case ["cmpImm8", src, n] if uint(n, 8):
+                return f".cmpImm8 {reg(src, GPRS)} {n}"
+            case ["selectGe32", dst, src]:
+                return f".selectGe32 {reg(dst, WRITE_REGS)} {reg(src, GPRS)}"
+            case _:
+                raise ValueError("invalid register operation")
+
+    if not isinstance(ops, list):
+        raise ValueError("expected a list of register operations")
+    return "[" + ", ".join(map(render, ops)) + "]"
+
+
+def pinned_file(path, digest):
+    raw = path.read_bytes()
+    actual = hashlib.sha256(raw).hexdigest()
+    if actual != digest:
+        raise ValueError(f"{path}: expected SHA-256 {digest}, got {actual}")
+    return raw
+
+
+def slice_object(raw, row):
+    offset, size = row["file_offset"], row["size"]
+    if not 0 <= offset < offset + size <= len(raw) or not uint(row["address"], 47):
+        raise ValueError(f"invalid ELF extent: {row}")
+    body = raw[offset : offset + size]
+    if hashlib.sha256(body).hexdigest() != row["body_sha256"]:
+        raise ValueError(f"symbol body digest mismatch: {row}")
+    return {
+        "base": row["address"], "entryOffset": 0, "abi": "sysv64",
+        "relocationOffsets": [], "bytes": list(body),
+    }
+
+
+def propose_registers(path, obj):
+    path.write_text(json.dumps(obj) + "\n", encoding="utf-8")
+    return subprocess.run(
+        [ROOT / ".lake/build/bin/sqlite-pure-propose", "--registers", path],
+        text=True, capture_output=True, timeout=5, check=False,
+    )
+
+
+def register_certificate(label, obj, candidate):
+    return f"""private def {label}_object : FunctionObject := ⟨⟨{obj["base"]}, {obj["bytes"]}⟩, 0, .sysv64, []⟩
+private def {label}_ir : List RegisterOp := {candidate}
+theorem {label} : RegisterCorrect {label}_object {label}_ir :=
+  check_registers_sound (by decide +kernel)
+
+"""
+
+
+def check_module(out, module, source):
+    path = out / f"{module}.lean"
+    path.write_text(source, encoding="utf-8")
+    env = dict(os.environ, LEAN_PATH=os.pathsep.join(filter(None, [str(out), os.environ.get("LEAN_PATH")])))
+    lean("--root", out, "-o", out / f"{module}.olean", path, env=env)
+    replay(module, out)
+
+
+def check_timeout(out, matrix, pins):
+    lean("--root", TOOLS, "-o", out / "Timeout.olean", TOOLS / "Timeout.lean")
+    replay("Timeout", out)
+    source = HEADER.replace("import Silmaril.X86.PureLeaf.Thms", "import Timeout")
+    source += "open Silmaril.Tools.SqlitePure\n\n"
+    for profile, row in pins["profiles"].items():
+        artifact = matrix / row["path"]
+        macros = pinned_file(artifact.with_name("macros.txt"), row["macros_sha256"])
+        if re.search(rb"^#define SQLITE_ENABLE_(SETLK_TIMEOUT|API_ARMOR)(?:\s|$)", macros, re.M):
+            raise ValueError(f"{profile}: timeout or API armor is enabled")
+        obj = slice_object(pinned_file(artifact, row["elf_sha256"]), row)
+        label = profile.replace("-", "_").replace(".", "") + "_" + pins["symbol"]
+        proposal = propose_registers(out / f"{label}.json", obj)
+        if proposal.returncode:
+            raise ValueError(f"{profile}: {proposal.stderr.strip()}")
+        candidate = render_register_ops(json.loads(proposal.stdout))
+        (out / f"{label}.ir.json").write_text(proposal.stdout, encoding="utf-8")
+        source += register_certificate(label, obj, candidate)
+        source += f"""theorem {label}_timeout :
+    ResultCorrect {label}_object (fun s => timeoutResult ((s.read .rsi).setWidth 32)) :=
+  {label}.result (result := fun s => timeoutResult ((s.read .rsi).setWidth 32)) (by
+    intro s
+    by_cases h : ((s.read .rsi).setWidth 32).toInt < -1 <;>
+      simp [{label}_ir, evalRegisterOps, RegisterOp.eval, WriteReg32.reg,
+        timeout_cmp_ge, timeoutResult, h, -BitVec.toInt_setWidth])
+
+"""
+    for version in ("3504", "3541"):
+        symbol = pins["symbol"]
+        source += (f"example : matrix_{version}_gcc_{symbol}_ir ≠ "
+                   f"matrix_{version}_clang_{symbol}_ir := by decide +kernel\n")
+    check_module(out, "TimeoutFixtures", source)
+    print(f"{len(pins['profiles'])} matched timeout objects replayed against the same signed i32 contract")
+
+
+def check_census(out, matrix, census, pins):
+    # Use the exact external fixture revision for the census denominator and artifact pins.
+    fixture = run("git", "show", f"{pins['fixture_revision']}:tools/sqlite-pure-fixture/fixture.json",
+                  capture=True).stdout
+    if hashlib.sha256(fixture.encode()).hexdigest() != pins["fixture_sha256"]:
+        raise ValueError("unexpected #5510 fixture metadata")
+    entries, certificates, cached = [], [], {}
+    for profile, pin in json.loads(fixture)["profiles"].items():
+        raw = pinned_file((ROOT if pin["vendored"] else matrix) / pin["path"], pin["sha256"])
+        report = json.loads((census / f"{profile}.json").read_text())
+        rows = [row for row in report["symbols"] if row["category"] == "A"]
+        if report["elf_sha256"] != pin["sha256"] or len(rows) != pin["counts"][2]:
+            raise ValueError(f"{profile}: census differs from the pinned ELF digest or A row count")
+        for row in rows:
+            obj = slice_object(raw, row)
+            body = bytes(obj["bytes"])
+            name = f"census_{len(entries)}"
+            entry = {k: row[k] for k in ("name", "address", "size", "file_offset", "body_sha256")}
+            entry.update(profile=profile, elf_sha256=pin["sha256"])
+            entries.append(entry)
+            if body not in cached:
+                cached[body] = propose_registers(out / "CensusObject.json", obj)
+            proposal = cached[body]
+            if proposal.returncode:
+                offset = re.search(r"at \+(\d+)", proposal.stderr)
+                asm = next((i["asm"] for i in row["decode"]
+                            if offset and i["offset"] == int(offset[1])), None)
+                kind = "canonical decoder" if "noncanonical" in proposal.stderr else "unsupported form"
+                entry.update(blocker=f"{kind}: {asm}" if asm else proposal.stderr.strip())
+                continue
+            candidate = render_register_ops(json.loads(proposal.stdout))
+            certificates.append(register_certificate(name, obj, candidate))
+            entry["certificate"] = name
+
+    (out / "CensusObject.json").unlink(missing_ok=True)
+    # The report is written only after every named certificate has replayed.
+    check_module(out, "CensusFixtures", HEADER + "".join(certificates))
+    accepted = [row for row in entries if "certificate" in row]
+    bodies = {r["body_sha256"] for r in accepted}
+    by_name = defaultdict(set)
+    for row in accepted:
+        by_name[row["name"]].add(row["body_sha256"])
+    totals = {
+        "attempted": len(entries),
+        "accepted": len(accepted),
+        "distinct_elf_extents": len({(r["elf_sha256"], r["address"], r["size"]) for r in accepted}),
+        "distinct_bodies": len(bodies),
+        "byte_identical_reuses": len(accepted) - len(bodies),
+        "symbols_with_distinct_bodies": sorted(name for name, hashes in by_name.items() if len(hashes) > 1),
+        "blockers": dict(Counter(row["blocker"] for row in entries if "blocker" in row)),
+    }
+    result = {"totals": totals, "rows": entries}
+    (out / "census-summary.json").write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
+    print(json.dumps(totals, indent=2), flush=True)
+
+
+def check(out, clang, matrix, census):
     out.mkdir(parents=True, exist_ok=True)
     run(LAKE, "build", "--wfail", "+Silmaril.X86.PureLeaf.Thms", "sqlite-pure-propose")
-    lean(TOOLS / "Checks.lean")
+    lean("--root", TOOLS, "-o", out / "Checks.olean", TOOLS / "Checks.lean")
     profiles = [("gcc", GCC_ELF)]
     if clang:
         profiles.append(("clang", clang))
@@ -142,20 +312,30 @@ def check(out, clang):
     )
     lean("--root", out, "-o", out / "CampaignFixtures.olean", source)
     replay("Silmaril.Proofs.X86.PureLeaf.Sound", out)
+    replay("Checks", out)
     replay("CampaignFixtures", out)
     print(f"{len(profiles) * len(FIXTURES)} SQLite certificates checked and replayed")
+    if matrix:
+        pins = json.loads(TIMEOUT_PINS.read_text())
+        check_timeout(out, matrix, pins)
+        if census:
+            check_census(out, matrix, census, pins)
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--clang", type=Path, help="also replay the pinned matrix Clang -O2 ELF")
+    parser.add_argument("--matrix", type=Path, help="replay the four timeout objects from the #5510 build tree")
+    parser.add_argument("--census", type=Path, help="check Category A rows in this #5510 replay output directory")
     parser.add_argument("--out", type=Path, help="retain the extracted JSON and Lean fixtures")
     args = parser.parse_args()
+    if args.census and not args.matrix:
+        parser.error("--census requires --matrix")
     if args.out:
-        check(args.out.resolve(), args.clang)
+        check(args.out.resolve(), args.clang, args.matrix, args.census)
     else:
         with tempfile.TemporaryDirectory(prefix="sqlite-pure-leaf-") as scratch:
-            check(Path(scratch), args.clang)
+            check(Path(scratch), args.clang, args.matrix, args.census)
 
 
 if __name__ == "__main__":

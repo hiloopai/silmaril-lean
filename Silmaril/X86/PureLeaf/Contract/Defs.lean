@@ -43,12 +43,13 @@ inductive FirstReturn (exit : Word) (slot : Nat) : Nat → MState → MState →
       (retired : Ext.step exit m = .retired next)
       (tail : FirstReturn exit slot n next final) : FirstReturn exit slot (n + 1) m final
 
-/-- ABI state after the IR value is installed and the return word is popped.
-This accounts for every modeled register, all six status flags, FS base and
-the entire memory. -/
+/-- Complete modeled ABI state after a register-only body and its RET. -/
+def finishRegisters (m : MState) (exit : Word) (s : State) : MState :=
+  ⟨{ s.write .rsp (m.core.read .rsp + 8#64) with rip := exit }, m.memory⟩
+
+/-- ABI state after the accumulator value is installed and the return word is popped. -/
 def finish (m : MState) (exit : Word) (v : Accumulator) : MState :=
-  ⟨{ ((m.core.write .rax v.rax).write .rsp (m.core.read .rsp + 8#64)) with
-      rip := exit, flags := v.flags }, m.memory⟩
+  finishRegisters m exit { m.core.write .rax v.rax with flags := v.flags }
 
 def Program.final (p : Program) (m : MState) (exit : Word) : MState :=
   finish m exit (p.eval ((m.core.read .rdi).setWidth 32) m.core.flags)
@@ -58,12 +59,22 @@ def Correct (f : FunctionObject) (p : Program) : Prop :=
   ∀ {bias m exit}, EntryMapped f bias m → CallReady m exit →
     FirstReturn exit (m.core.read .rsp).toNat p.ops.length m (p.final m exit)
 
+/-- The body-specific register and flag effects, with the exact first-return
+trace, FS base and unchanged memory. -/
+def RegisterCorrect (f : FunctionObject) (ops : List RegisterOp) : Prop :=
+  ∀ {bias m exit}, EntryMapped f bias m → CallReady m exit →
+    FirstReturn exit (m.core.read .rsp).toNat ops.length m
+      (finishRegisters m exit (evalRegisterOps ops m.core))
+
+/-- Project a first-return execution to its i32 result and unchanged memory. -/
+def ResultCorrect (f : FunctionObject) (result : State → BitVec 32) : Prop :=
+  ∀ {bias m exit}, EntryMapped f bias m → CallReady m exit →
+    ∃ final, Ext.Returns exit m final ∧ final.memory = m.memory ∧
+      (final.core.read .rax).setWidth 32 = result m.core
+
 /-- A client may observe only the 32-bit result at return and unchanged memory.
 The result has no input dependency on flags or on incoming RAX. -/
 def Observational (f : FunctionObject) (p : Program) : Prop :=
-  ∀ {bias m exit}, EntryMapped f bias m → CallReady m exit →
-    ∃ final, Ext.Returns exit m final ∧ final.memory = m.memory ∧
-      (final.core.read .rax).setWidth 32 =
-        p.result ((m.core.read .rdi).setWidth 32)
+  ResultCorrect f (fun s => p.result ((s.read .rdi).setWidth 32))
 
 end Silmaril.X86.PureLeaf

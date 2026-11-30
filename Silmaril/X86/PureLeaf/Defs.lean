@@ -28,6 +28,11 @@ def FunctionObject.body (f : FunctionObject) : List Byte :=
 def FunctionObject.atBias (f : FunctionObject) (bias : Nat) : Region :=
   ⟨bias + f.region.base + f.entryOffset, f.body⟩
 
+def FunctionObject.decode (f : FunctionObject) : Option (List Ext.Instr) :=
+  if f.abi = .sysv64 ∧ f.relocationOffsets = [] ∧ f.entryOffset < f.region.bytes.length then
+    Ext.decodeAll f.body.length f.body
+  else none
+
 /-- An assignment that determines the accumulator without its incoming value. -/
 inductive Init where
   | constant (value : BitVec 32)
@@ -79,13 +84,62 @@ def Program.eval (p : Program) (arg : BitVec 32) (flags : Flags) : Accumulator :
 def Program.result (p : Program) (arg : BitVec 32) : BitVec 32 :=
   (p.eval arg (Ext.logicFlagsN 0#32)).rax.setWidth 32
 
-/-- The machine instruction forms implementing one IR operation. Both
-register directions implement XOR zeroing with the same flags. -/
-def Op.instructions : Op → List Ext.Instr
-  | .set (.constant value) => [.movI32 .rax value]
-  | .set (.addArg disp) => [.lea .d .rax (Ext.Mem.ofReg .rdi none disp)]
-  | .set .zeroWithFlags => [.alu .d .xor (.reg .rax) .rax, .aluR .d .xor .rax (.reg .rax)]
+/-- Writable 32-bit views of the SysV return register and the scratch
+registers used by this fragment. Each write clears the high half. -/
+inductive WriteReg32 where
+  | eax | ecx | edx
+  deriving DecidableEq, Repr
+
+def WriteReg32.reg : WriteReg32 → Reg
+  | .eax => .rax
+  | .ecx => .rcx
+  | .edx => .rdx
+
+inductive RegisterOp where
+  | move32 (dst : WriteReg32) (value : BitVec 32)
+  | zero32 (dst : WriteReg32)
+  | leaArg (displacement : BitVec 32)
+  | andMask (mask : BitVec 8)
+  | cmpImm8 (src : Reg) (imm : BitVec 8)
+  | selectGe32 (dst : WriteReg32) (src : Reg)
+  deriving DecidableEq, Repr
+
+def Op.toRegisterOp : Op → RegisterOp
+  | .set (.constant v) => .move32 .eax v
+  | .set .zeroWithFlags => .zero32 .eax
+  | .set (.addArg d) => .leaArg d
+  | .andMask m => .andMask m
+
+/-- Register and flag effects before RIP advancement. The checker requires a
+live CMP for selection, so the fallback for undefined flags is unreachable. -/
+def RegisterOp.eval (op : RegisterOp) (s : State) : State :=
+  match op with
+  | .move32 dst value => s.write dst.reg (value.setWidth 64)
+  | .zero32 dst => { s.write dst.reg 0 with flags := Ext.logicFlagsN 0#32 }
+  | .leaArg disp => s.write .rax (((s.read .rdi).setWidth 32 + disp).setWidth 64)
+  | .andMask mask =>
+    let value := (s.read .rax).setWidth 32 &&& mask.signExtend 32
+    { s.write .rax (value.setWidth 64) with flags := Ext.logicFlagsN value }
+  | .cmpImm8 src imm =>
+    { s with flags := Ext.subFlagsN ((s.read src).setWidth 32) (imm.signExtend 32) }
+  | .selectGe32 dst src =>
+    let value : BitVec 32 := if (Ext.Cond.ge.eval s.flags).getD false
+      then (s.read src).setWidth 32 else (s.read dst.reg).setWidth 32
+    s.write dst.reg (value.setWidth 64)
+
+def evalRegisterOps (ops : List RegisterOp) (s : State) : State :=
+  ops.foldl (fun current op => op.eval current) s
+
+def RegisterOp.instructions : RegisterOp → List Ext.Instr
+  | .move32 dst value => [.movI32 dst.reg value]
+  | .zero32 dst => [.alu .d .xor (.reg dst.reg) dst.reg, .aluR .d .xor dst.reg (.reg dst.reg)]
+  | .leaArg disp => [.lea .d .rax (Ext.Mem.ofReg .rdi none disp)]
   | .andMask mask => [.aluI8 .d .and (.reg .rax) mask]
+  | .cmpImm8 src imm => [.aluI8 .d .cmp (.reg src) imm]
+  | .selectGe32 dst src => [.cmov .d .ge dst.reg (.reg src)]
+
+def Op.instructions (op : Op) : List Ext.Instr :=
+  op.toRegisterOp.instructions
 
 /-- The validated instruction-to-IR relation consumes the entire decoded
 body, with a unique near RET at the end. -/
@@ -105,10 +159,40 @@ def checkOps (code : List Ext.Instr) : List Op → Bool
 /-- Reject unsupported metadata and validate the offered program against the
 canonical decoding of the exact function suffix. -/
 def check (f : FunctionObject) (p : Program) : Bool :=
-  if f.abi = .sysv64 ∧ f.relocationOffsets = [] ∧ f.entryOffset < f.region.bytes.length then
-    match Ext.decodeAll f.body.length f.body with
-    | some code => checkOps code p.ops
-    | none => false
-  else false
+  match f.decode with
+  | some code => checkOps code p.ops
+  | none => false
+
+def RegisterOp.allowed (cmpReady : Bool) : RegisterOp → Bool
+  | .selectGe32 .. => cmpReady
+  | _ => true
+
+def RegisterOp.cmpAfter (cmpReady : Bool) : RegisterOp → Bool
+  | .cmpImm8 .. => true
+  | .zero32 .. | .andMask .. => false
+  | _ => cmpReady
+
+/-- A live CMP establishes the signed condition even if entry flags were
+undefined. Every decoded instruction is consumed up to the unique near RET. -/
+inductive RegisterRelates : Bool → List Ext.Instr → List RegisterOp → Prop where
+  | ret {ready} : RegisterRelates ready [.ret] []
+  | next {ready i op code ops}
+      (head : i ∈ op.instructions) (allowed : op.allowed ready = true)
+      (tail : RegisterRelates (op.cmpAfter ready) code ops) :
+      RegisterRelates ready (i :: code) (op :: ops)
+
+def checkRegisterOps (ready : Bool) (code : List Ext.Instr) : List RegisterOp → Bool
+  | [] => decide (code = [.ret])
+  | op :: ops =>
+    match code with
+    | i :: tail =>
+      decide (i ∈ op.instructions) && op.allowed ready &&
+        checkRegisterOps (op.cmpAfter ready) tail ops
+    | [] => false
+
+def checkRegisters (f : FunctionObject) (ops : List RegisterOp) : Bool :=
+  match f.decode with
+  | some code => checkRegisterOps false code ops
+  | none => false
 
 end Silmaril.X86.PureLeaf

@@ -2,8 +2,9 @@
 
 The prototype turns an AMD64 function object into a candidate bitvector
 program. The Lean checker independently decodes the object and checks each
-instruction against the candidate. One soundness theorem connects acceptance
-to a first-return trace of `X86.Ext.step` and to the exact ABI state at return.
+instruction against the candidate. The accumulator and register checkers share
+an instruction simulation that proves a first-return trace of `X86.Ext.step`
+and the exact ABI state at return.
 [IR and checker](../../Silmaril/X86/PureLeaf/Defs.lean) ·
 [Runtime contract](../../Silmaril/X86/PureLeaf/Contract/Defs.lean) ·
 [Theorems](../../Silmaril/X86/PureLeaf/Thms.lean)
@@ -34,8 +35,8 @@ lake build --wfail +Silmaril.X86.PureLeaf.Thms
 lake exe sqlite-pure-propose object.json
 ```
 
-The getter above emits `{"first":["constant",1],"rest":[]}`. The initializer
-tags are `constant`, `addArg` and `zeroWithFlags`. The rest of the program
+The getter above emits `{"first":["constant",1],"rest":[]}` in accumulator mode.
+The initializer tags are `constant`, `addArg` and `zeroWithFlags`. The rest of the program
 contains `["set", initializer]` and `["andMask", byte]` operations. Fixture
 replay parses these constructors and width-checks the numeric fields
 before rendering the typed Lean `Program`. The checker then validates
@@ -56,17 +57,40 @@ the model's six arithmetic flags. CF and OF clear, AF is undefined, and SF,
 ZF and PF come from the 32-bit result. The pure result depends only on low
 RDI, and the strong contract preserves or computes the modeled flags.
 
-The checker requires a complete canonical decode and exactly one RET at the
-end. It rejects unsupported operand forms, including memory reads and
-writes, branches, calls, stack adjustments, other destination registers and
-noncanonical encodings. It also rejects missing or trailing instructions,
-an AND before the first assignment, out-of-range entry offsets, relocation
+Both checkers require a complete canonical decode and exactly one RET at the
+end. They reject unsupported operand forms, including memory reads and
+writes, branches, calls, stack adjustments and noncanonical encodings.
+Both checkers reject missing or trailing instructions, out-of-range entry offsets, relocation
 metadata and unsupported ABIs. The checker derives the permitted x86 forms
 from each IR operation. The producer walks decoded instructions in the
 opposite direction and supplies only a candidate. The checker theorem
-depends on acceptance and the runtime premises.
+depends on acceptance and the runtime premises. Accumulator mode also
+requires the first assignment before masking and restricts writes to EAX.
 [Producer](../../tools/sqlite-pure-leaf/SqlitePurePropose.lean) ·
 [Rejection tests](../../tools/sqlite-pure-leaf/Checks.lean)
+
+### Register mode
+
+`lake exe sqlite-pure-propose --registers object.json` emits a list of
+typed operations as JSON arrays. Register fields use hardware GPR numbers
+(EAX is 0, ECX is 1, EDX is 2, and ESI is 6). The replay driver checks
+constructor tags, operand widths and register bounds before rendering Lean.
+
+| Supported form | IR and modeled effect |
+| --- | --- |
+| `mov r32, imm32` | `move32` writes a 32-bit constant and preserves flags |
+| `xor r32, r32` with identical operands | `zero32` writes zero and sets logical flags |
+| `lea eax, [rdi+disp]` with no index | `leaArg` adds the displacement to low RDI and preserves flags |
+| `and eax, imm8` | `andMask` uses a signed byte mask and sets logical flags |
+| `cmp r32, imm8` | `cmpImm8` sets all modeled CMP flags using a sign-extended immediate |
+| `cmovge r32, r32` | `selectGe32` uses SF and OF and preserves flags |
+| `ret` | Ends the program, including a body consisting solely of RET |
+
+Destinations are typed EAX, ECX or EDX. A 32-bit write clears the upper
+half, including when CMOV keeps the old low 32 bits. The checker requires a
+live CMP for CMOVGE. Move, LEA and select preserve the comparison. XOR and
+AND invalidate it for the checker. The proof derives that SF and OF are
+defined at each selection from the checked instruction sequence.
 
 ## Runtime premises and observation
 
@@ -82,10 +106,13 @@ executes the decoded RET. Every preceding instruction falls through with an
 empty data access list, and the RET reads exactly the entry slot. The
 `FirstReturn` witness counts the retirements before RET, including when the
 popped address equals an address within the body. The final RIP is the
-popped target, RSP advances by eight, and only RAX, RSP, RIP and the six
-modeled flags can change. Memory, FS base and every other general-purpose
-register are preserved. `Correct.observational` projects this to a finite
-return yielding the pure 32-bit result with unchanged memory.
+popped target and RSP advances by eight. The strong contract accounts for
+each modeled register and flag. Register mode can write RAX, RCX and RDX.
+Accumulator mode can write RAX. Memory, FS base and the other registers
+are preserved except for the RET updates to RSP and RIP.
+`RegisterCorrect.result` projects the strong contract to a finite return
+with unchanged memory and an independently proved 32-bit result function.
+`Correct.observational` provides the accumulator projection.
 
 The judgment uses the repository's sequential Ext machine and its data
 access lists. It assumes no interleaving or code changes during execution.
@@ -130,7 +157,60 @@ the same conditional Lean execution certificate.
 
 The calls and buffer memory accesses from the preceding SQLite work have
 their own contracts. The call-graph exporter supplies artifact identity and
-call evidence for the checked varint path. Here the fixture scope is four fixed, relocation-free function objects.
+call evidence for the checked varint path.
 [#5504](https://github.com/hiloopai/silmaril-lean/pull/5504) ·
 [#5497](https://github.com/hiloopai/silmaril-lean/pull/5497) ·
 [#5507](https://github.com/hiloopai/silmaril-lean/pull/5507)
+
+### Signed timeout
+
+The matched `-O2` fixture covers SQLite 3.50.4 and 3.54.1 with
+`SQLITE_ENABLE_SETLK_TIMEOUT` and `SQLITE_ENABLE_API_ARMOR` absent. Its signed
+i32 contract returns `SQLITE_RANGE` (25) for `ms < -1` and `SQLITE_OK` (0)
+otherwise. The proof reads low RSI as the second SysV integer argument
+and quantifies over all incoming register values and flags.
+[Timeout contract](../../tools/sqlite-pure-leaf/Timeout.lean)
+
+| Compiler | Body | 3.50.4 entry VA | 3.54.1 entry VA |
+| --- | --- | ---: | ---: |
+| GCC 14.2.0 | `cmp esi,-1; mov edx,0; mov eax,25; cmovge eax,edx; ret` | `0x53050` | `0x286a0` |
+| Clang 19.1.7 | `xor ecx,ecx; cmp esi,-1; mov eax,25; cmovge eax,ecx; ret` | `0x22760` | `0x242e0` |
+
+The body bytes differ across compilers and repeat across the two releases
+within each compiler. The strong certificates retain the final CMP flags
+and the distinct scratch-register effects. The projected theorems give
+the same timeout result and unchanged memory for all four objects.
+The pins record each full ELF and body digest, symbol-table index, virtual
+address, file offset, size and macro dump digest from the matched builds.
+[Timeout pins](../../tools/sqlite-pure-leaf/timeout-pins.json) ·
+[#5510 build and symbol fixture](https://github.com/hiloopai/silmaril-lean/tree/eb2bdd32721c2aa9e96e0245ab3a934c438da2ed/tools/sqlite-pure-fixture)
+
+Run the #5510 fixture on its pinned Debian x86-64 toolchain, then pass
+the build directory and optionally the generated symbol census to the checker.
+
+```sh
+scratch=$(mktemp -d)
+git fetch origin eb2bdd32721c2aa9e96e0245ab3a934c438da2ed a29561a4a16ee37a98e569412a4b8ede52e47793
+git worktree add --detach "$scratch/fixture" eb2bdd32721c2aa9e96e0245ab3a934c438da2ed
+python3 -B "$scratch/fixture/tools/sqlite-pure-fixture/replay.py" --llvm llvm-objdump-19 \
+  "$scratch/build" "$scratch/census"
+python3 -I tools/sqlite-pure-leaf/check.py \
+  --clang "$scratch/build/3.54.1/clang-O2/libsqlite3.so" \
+  --matrix "$scratch/build" --census "$scratch/census" --out "$scratch/proofs"
+```
+
+The optional census covers the fixture's category A symbol rows. It
+rechecks exact artifact and body digests, caches candidate generation by
+body bytes and kernel-replays a strong theorem for each accepted row at
+its pinned virtual address. The four matched timeout objects also get the
+high-level value contract. ELF provenance and initial memory mapping retain
+the same boundary as the accumulator replay.
+
+The pinned census attempted 363 rows and replayed 311 distinct ELF symbol
+extents. Those extents contain 12 distinct bodies and 299 byte-identical
+reuses. All 245 stock rows passed. The diagnostic builds accounted for the
+52 rejections. The most common first blockers were `mov eax,edi`,
+`mov rax,rdi`, immediate IMUL and TEST. Other first blockers included
+BSR, SETA, MOVZX, 64-bit LEA and MOVABS. The row-level
+`census-summary.json` records the exact forms and whether the canonical
+decoder or the producer rejected them.

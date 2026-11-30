@@ -18,6 +18,22 @@ theorem check_sound {f : FunctionObject} {p : Program} (h : check f p = true) :
     Correct f p :=
   Proofs.X86.PureLeaf.check_sound h
 
+theorem check_registers_relates {f : FunctionObject} {ops : List RegisterOp}
+    (h : checkRegisters f ops = true) :
+    ∃ code, Ext.decodeAll f.body.length f.body = some code ∧ RegisterRelates false code ops :=
+  Proofs.X86.PureLeaf.check_registers_relates h
+
+/-- Execute every accepted register operation with its full modeled effect. -/
+theorem check_registers_sound {f : FunctionObject} {ops : List RegisterOp}
+    (h : checkRegisters f ops = true) : RegisterCorrect f ops :=
+  Proofs.X86.PureLeaf.check_registers_sound h
+
+theorem RegisterCorrect.result {f : FunctionObject} {ops : List RegisterOp}
+    {result : State → BitVec 32} (h : RegisterCorrect f ops)
+    (value : ∀ s, ((evalRegisterOps ops s).read .rax).setWidth 32 = result s) :
+    ResultCorrect f result :=
+  Proofs.X86.PureLeaf.register_result h value
+
 /-- The return value is independent of incoming flags, including undefined flags. -/
 theorem Program.eval_result (p : Program) (arg : BitVec 32) (flags : Flags) :
     (p.eval arg flags).rax.setWidth 32 = p.result arg :=
