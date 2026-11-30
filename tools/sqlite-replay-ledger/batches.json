@@ -99,5 +99,24 @@
       "sqlite3HexToInt": "ASCII 0 through 9, A through F or a through f in low RDI. AL is the digit value.",
       "walFramePage": "All u32 frame inputs. The 32-bit addition of 4096 wraps before the 64-bit size_t subtraction and division, and the observed result is low EAX."
     }
+  },
+  "batch_c": {
+    "pr": 6351,
+    "merge": "c75f8aa44a4b479521856d9905b55e91e1b12a41",
+    "kind": "final-elf",
+    "frame_kind": "readOnly",
+    "module": "SqliteGettersBatchC",
+    "frame": "Every run ends at its first RET, which loads eight bytes from the entry RSP. RAX, RIP, and RSP have specified values. All other modeled GPRs, FS base, and complete memory are preserved. TEST and XOR flags are specified on guarded paths. The LEA and GOT paths preserve flags.",
+    "source_interface": "The modeled read spans may alias the code, return slot, or other objects when the simultaneous bytes and permissions satisfy all premises. Source-language validity is a caller assumption.",
+    "kernel_scope": "The batch replay checks each pinned certificate and its axiom closure, then replays the three supporting modules and compiled certificate through LeanChecker.",
+    "provenance": "The batch replay independently checks profile and full ELF SHA-256, exact symbol identity and mapped extent, exact body bytes, dynamic relocation coverage, and exact file-backed string data. The GOT evidence includes the symbol identity, relocation type and addend, and post-relocation slot premise.",
+    "receipt_sha256": "e62f96c5f4dbc0d047681a7127394256700627fc5971cb6e7b3068e12acc18b3",
+    "domains": {
+      "sqlite3_db_handle": "On the non-null path, a lower-canonical, nonwrapping, backed and readable eight-byte field span. The result is an opaque pointer value. Null returns null. Otherwise return the little-endian 64-bit Vdbe.db word at RDI.",
+      "sqlite3_str_errcode": "On the non-null path, a lower-canonical, nonwrapping, backed and readable one-byte field span. Null returns SQLITE_NOMEM (7). Otherwise return unsigned sqlite3_str.accError at RDI + 28, zero-extended into RAX.",
+      "sqlite3_sourceid": "The exact pinned read-only NUL-terminated bytes are backed and readable at the bound image address. Return the address of the exact pinned source ID bytes at the same image load bias.",
+      "sqlite3_libversion": "The exact GLOB_DAT slot and pinned version string are backed and readable. The loader resolved the slot to the same image. Return this image\u2019s locally resolved sqlite3_version address from the pinned GOT slot.",
+      "sqlite3PagerBackupPtr": "Non-null Pager base and lower-canonical span for the pointer member. C use additionally assumes a live Pager and member provenance. Return the Pager.pBackup member address at RDI + 112."
+    }
   }
 }
