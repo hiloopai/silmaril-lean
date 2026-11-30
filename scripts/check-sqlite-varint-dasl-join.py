@@ -10,7 +10,7 @@ import sys
 from tempfile import TemporaryDirectory
 
 
-ROOT = Path(__file__).resolve().parents[3]
+ROOT = Path(__file__).resolve().parents[1]
 EXPORT_ELF = ROOT / "corpus/elf/sqlite/x86_64/libsqlite3.so"
 LEAN_ELF = ROOT / "corpus/variants/sqlite/3.54.1/default/x86_64/O2/unstripped/libsqlite3.so"
 FIXTURE = ROOT / "Silmaril/Elf/Corpus/SqliteOneByteVarint/DaslJoin/WireFixture.lean"

@@ -54,11 +54,11 @@ execution paths are outside this certificate.
 Run from the repository root with the pinned Lean and Rust toolchains.
 
 ```sh
-make check CHECK_TARGETS='+Silmaril.Elf.Corpus.SqliteOneByteVarint.DaslJoin.Thms dasl-call-graph'
+make check CHECK_TARGETS='+Silmaril.Elf.Corpus.SqliteOneByteVarint.DaslJoin.Thms'
 (cd tools/sqlite-call-graph && cargo build --locked --release)
-python3 -I tests/formats/sqlite-varint-dasl-join/check.py \
+python3 -I scripts/check-sqlite-varint-dasl-join.py \
   tools/sqlite-call-graph/target/release/sqlite-call-graph \
-  .lake/build/bin/dasl-call-graph
+  scripts/dasl-call-graph
 SILMARIL_REPLAY_MODULE=Silmaril.Proofs.Elf.Corpus.SqliteOneByteVarint.DaslJoin.Join \
   lake env lean -DwarningAsError=true tools/compiler-explorer/Replay.lean
 ```
