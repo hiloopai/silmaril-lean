@@ -1,6 +1,7 @@
 module
 
-public import Silmaril.Proofs.SSA.Isotope.BrookesLetParIter.Divergence.Transport.Substitution.Simulation.Composition
+public import Silmaril.SSA.Isotope.BrookesLetParIter.Divergence.Transport.Substitution.Simulation.Defs
+public import Silmaril.Semantics.Brookes.Divergence.Simulation.Thms
 
 public section
 

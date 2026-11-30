@@ -43,11 +43,20 @@ make check CHECK_TARGETS='+Silmaril.SSA.Isotope.BrookesLetParIter.Divergence.Tra
 
 ## Raw divergence
 
-Import [`Transport.Substitution.Simulation.Thms`][raw]. Use
-`lower_bsubst_mutuallySimulates` with total silent certificates for
-the values in the source bound environment, or `lower_bsubst_pure`
-to obtain the bound environment from syntactically pure images.
-The body may contain effects, parallel scheduling, and feedback.
+Import [`Transport.Substitution.Simulation.Thms`][raw] for substitution
+and the shared [contextual relation][contextual]. Given the
+value of each substitution image, use `lower_bsubst_pullValue` to
+compare the substituted body with the original body at `pullValue v`.
+The premise gives a bilateral ranked simulation between each image
+and the immediate return of its value at the supplied environments.
+An environment-uniform image proof can be applied at those arguments.
+`lower_bsubst_mutuallySimulates_of` accepts the same simulations when
+the source bound environment has already been constructed.
+
+`lower_bsubst_mutuallySimulates` derives the image simulations from
+total silent certificates. `lower_bsubst_pure` obtains both the values
+and certificates from syntactically pure images. In all cases the body
+may contain effects, parallel scheduling, and feedback.
 `lower_letBeta_mutuallySimulates` uses a certificate for the
 right-hand side. The theorem `lower_letBeta_pure` uses the syntactic
 purity guard on the exact generated equation.
@@ -67,8 +76,10 @@ The [raw regression][raw-regression] transports an actual infinite
 silent loop with a non-immediate substitution image at each feedback
 invocation. It also checks both productive-observation directions for
 let-beta with a load loop and a parallel writer. The [raw audit][raw-audit]
-checks the transitive axioms of the ranked statements. The ranked statements
-use the shared [contextual relation][contextual].
+checks the transitive axioms of the ranked statements and builds a
+[smoke module][import-smoke] that imports both public headers. The smoke module
+combines pure substitution with exact body equality through the shared
+iterator and composes let-beta with a parallel peer.
 
 ```sh
 make check CHECK_TARGETS='+Silmaril.SSA.Isotope.BrookesLetParIter.Divergence.Transport.Substitution.Simulation.Thms +Silmaril.Proofs.SSA.Isotope.BrookesLetParIter.Divergence.Transport.Substitution.Simulation.Axioms'
@@ -84,3 +95,4 @@ lake env lean -DautoImplicit=false -DwarningAsError=true tests/ssa/BrookesLetPar
 [raw-audit]: ../../Silmaril/Proofs/SSA/Isotope/BrookesLetParIter/Divergence/Transport/Substitution/Simulation/Axioms.lean
 [congruence]: https://github.com/hiloopai/silmaril-lean/pull/5885
 [contextual]: https://github.com/hiloopai/silmaril-lean/pull/5917
+[import-smoke]: ../../Silmaril/Proofs/SSA/Isotope/BrookesLetParIter/Divergence/Transport/Substitution/Simulation/ImportSmoke.lean
