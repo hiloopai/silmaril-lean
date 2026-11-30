@@ -45,7 +45,8 @@ def inspect(wire, field, expected_groups, profiles, lib):
     assert parquet.schema_arrow.field(1).equals(field) and parquet.num_row_groups == len(expected_groups)
     footer = SCALAR["MIXED"]["metadata"](wire)
     leaf = THRIFT["list_field"](footer, 2)[2]
-    assert leaf[1] == (TType.I32, 2) and leaf[3] == (TType.I32, 1)
+    assert leaf[1] == (TType.I32, 2) and leaf[3] == (TType.I32, int(field.nullable))
+    assert leaf[4][1] == field.name.encode()
     modern = leaf[10][1][8][1]
     assert modern[1] == (TType.BOOL, field.type.tz == "UTC")
     assert modern[2][1] == {V1["UNIT_TAG"][field.type.unit]: (TType.STRUCT, {})}
@@ -53,7 +54,8 @@ def inspect(wire, field, expected_groups, profiles, lib):
         native = parquet.metadata.row_group(group).column(1)
         meta = THRIFT["column_metadata"](footer, group, 1)
         assert meta[1] == (TType.I32, 2) and meta[4] == (TType.I32, 7)
-        assert meta[5][1] == len(expected) and THRIFT["list_field"](meta, 3) == [b"ticks"]
+        assert parquet.metadata.row_group(group).num_rows == meta[5][1] == len(expected)
+        assert THRIFT["list_field"](meta, 3) == [b"ticks"]
         assert THRIFT["list_field"](meta, 2) == [0, 3, 8] and 10 not in meta
         frames = list(SNAPPY["raw_frames"](wire, native))
         dictionary, *data = frames
@@ -78,7 +80,10 @@ def inspect(wire, field, expected_groups, profiles, lib):
             assert len(slots) == count and slots.count(None) == nulls
             valid = [int(tick is not None) for tick in slots]
             prefix, suffix = stored[:definition], stored[definition:]
-            assert SNAPPY["hybrid"](prefix, 1, count) == valid
+            if field.nullable:
+                assert SNAPPY["hybrid"](prefix, 1, count) == valid
+            else:
+                assert definition == 0 and nulls == 0 and prefix == b""
             flag = info.get(7, (TType.BOOL, True))[1]
             size = header[2][1] - definition
             if flag:
@@ -90,6 +95,7 @@ def inspect(wire, field, expected_groups, profiles, lib):
             assert len(values) == size and len(values) > 0
             if tag == 8:
                 indices = SNAPPY["hybrid"](values[1:], values[0], sum(valid))
+                assert len(indices) == sum(valid) and all(0 <= i < len(entries) for i in indices)
                 actual = [entries[i] for i in indices]
             else:
                 assert tag == 0

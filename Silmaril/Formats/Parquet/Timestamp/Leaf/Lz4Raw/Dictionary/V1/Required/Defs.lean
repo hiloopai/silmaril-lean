@@ -36,7 +36,7 @@ def planData (bound : Bound) (frame : Parquet.Page.Frame) : Except DictionaryPag
   | .v1 3 3 => return page
   | _ => throw (.parameters (.scalar .unsupportedLevelEncoding))
 
-/-- Required V1 reference pages charge the entire expanded body and every
+/-- Required reference pages charge the entire expanded body and every
 declared slot. PLAIN pages only use the expanded chunk budget. -/
 def indexCharge (page : DataPage) : Nat × Nat :=
   if page.params.encoding = 8 then (page.params.sizes.uncompressed, page.params.numValues) else (0, 0)
@@ -47,15 +47,19 @@ def validate (limits : Limits) (data : List DataPage) : Except Leaf.Error Unit :
 
 /-- Bound original stored and expanded bodies, declared rows, and expanded
 indices before expanding the leading dictionary. -/
-def checkGroup (limits : Limits) (leafLimits : Leaf.Limits) (selection : Selection) (index : Nat) :
-    Except Leaf.Error CheckedChunk := do
+def checkGroupUsing (limits : Limits) (leafLimits : Leaf.Limits) (selection : Selection) (index : Nat)
+    (plan : Parquet.Page.Frame → Except DictionaryPageError DataPage) : Except Leaf.Error CheckedChunk := do
   let framed ← frameGroup limits leafLimits selection index
   let expanded := (framed.frames.map (·.value.uncompressedSize)).sum
   if limits.maxExpandedChunkBytes < expanded then
     .error (.dictionaryExpandedChunkLimit limits.maxExpandedChunkBytes expanded)
   else
-    Leaf.Dictionary.checkFramedUsing framed (planData selection.val) (validate limits)
+    Leaf.Dictionary.checkFramedUsing framed plan (validate limits)
       (V1.readEntries limits.toLimits leafLimits selection.val)
+
+def checkGroup (limits : Limits) (leafLimits : Leaf.Limits) (selection : Selection) (index : Nat) :
+    Except Leaf.Error CheckedChunk :=
+  checkGroupUsing limits leafLimits selection index (planData selection.val)
 
 /-- Verify original stored page CRCs, then resolve references or signed PLAIN words. -/
 def readGroup (limits : Limits) (leafLimits : Leaf.Limits) (selection : Selection) (index : Nat) :

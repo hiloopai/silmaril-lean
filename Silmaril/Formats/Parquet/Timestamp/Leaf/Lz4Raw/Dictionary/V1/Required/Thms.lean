@@ -36,6 +36,33 @@ theorem planData_wire {bound : Bound} {frame : Parquet.Page.Frame} {page : DataP
       Fallback.admits page.params.encoding = true :=
   Proofs.Formats.Parquet.Timestamp.Leaf.Lz4Raw.Dictionary.V1.Required.planData_wire planned
 
+/-- Shared required dictionary admission with a page-version-specific planner. -/
+theorem checkGroupUsing_wire {limits : Limits} {leafLimits : Leaf.Limits} {selection : Selection}
+    {index : Nat} {checked : CheckedChunk}
+    {plan : Parquet.Page.Frame → Except Leaf.DictionaryPageError DataPage}
+    (keepsFrame : ∀ {frame page}, plan frame = .ok page → page.frame = frame)
+    (admits : ∀ {frame page}, plan frame = .ok page → Fallback.admits page.params.encoding = true)
+    (accepted : checkGroupUsing limits leafLimits selection index plan = .ok checked) :
+    let bound := selection.val
+    bound.snapshot.groupAt index = some checked.chunk.group ∧
+      checked.chunk.group.columns[bound.ordinal - 1]? = some checked.chunk.column ∧
+      checked.chunk.column.metadata.codec = 7 ∧
+      checked.chunk.column.metadata.numValues = checked.chunk.group.numRows ∧
+      checked.chunk.span.stop - checked.chunk.span.start ≤ limits.dictionary.maxChunkBytes ∧
+      (checked.frames.map (·.value.uncompressedSize)).sum ≤ limits.maxExpandedChunkBytes ∧
+      Parquet.Page.readChunk leafLimits.framing bound.snapshot.bytes checked.chunk.span = .ok checked.frames ∧
+      Parquet.Page.Chain checked.chunk.span checked.chunk.span.start checked.chunk.span.stop checked.frames ∧
+      checked.chunk.column.metadata.dictionaryPageOffset = some (checked.dictionary.header.start : Int) ∧
+      checked.data.head?.map (fun page => (page.frame.header.start : Int)) =
+        some checked.chunk.column.metadata.dataPageOffset ∧
+      V1.readEntries limits.toLimits leafLimits bound checked.dictionary = .ok checked.entries ∧
+      (∀ page ∈ checked.data, plan page.frame = .ok page) ∧
+      (Fallback.Ordered checked.data ∨ ∀ page ∈ checked.data, page.params.encoding = 8) ∧
+      ((checked.data.map (fun page => (indexCharge page).1)).sum ≤ limits.indexBudget.bytes ∧
+        (checked.data.map (fun page => (indexCharge page).2)).sum ≤ limits.indexBudget.values) ∧
+      (checked.data.map (·.params.numValues)).sum = checked.chunk.group.numRows.toNat :=
+  Proofs.Formats.Parquet.Timestamp.Leaf.Lz4Raw.Dictionary.V1.Required.checkGroupUsing_wire keepsFrame admits accepted
+
 /-- Admission ties the original selected column to its exact frame chain, row counts and budgets. -/
 theorem checkGroup_wire {limits : Limits} {leafLimits : Leaf.Limits} {selection : Selection}
     {index : Nat} {checked : CheckedChunk}
@@ -76,6 +103,24 @@ theorem page_wire {limits : Limits} {leafLimits : Leaf.Limits} {bound : Bound}
           indices.map (fun index => entries[index]?) = (slots.filterMap id).map some) ∨
        (page.params.encoding = 0 ∧ Plain.decodeInt64 slots.length prepared.scalars = .ok (slots.filterMap id))) :=
   Proofs.Formats.Parquet.Timestamp.Leaf.Lz4Raw.Dictionary.V1.Required.page_wire planned decoded
+
+/-- Shared required group readback from exact page tags, counts and present masks. -/
+theorem readGroupUsing_wire {limits : Limits} {leafLimits : Leaf.Limits} {bound : Bound}
+    {admission : Except Leaf.Error CheckedChunk} {slots : Slots bound}
+    (tags : ∀ {checked}, admission = .ok checked →
+      ∀ page ∈ checked.data, page.params.encoding = 8 ∨ page.params.encoding = 0)
+    (rows : ∀ {checked}, admission = .ok checked →
+      (checked.data.map (·.params.numValues)).sum = checked.chunk.group.numRows.toNat)
+    (masks : ∀ {checked}, admission = .ok checked → ∀ page ∈ checked.data, ∀ {words},
+      Fallback.Snappy.DataWire limits.dictionary leafLimits bound checked.entries.toArray page words →
+      words.map Option.isSome = List.replicate page.params.numValues true)
+    (read : Fallback.Snappy.readGroupUsing limits.dictionary leafLimits bound admission = .ok slots) :
+    ∃ checked pages, admission = .ok checked ∧
+      List.Forall₂ (Fallback.Snappy.DataWire limits.dictionary leafLimits bound checked.entries.toArray)
+        checked.data pages ∧
+      slots.map (Option.map Ticks.ticks) = pages.flatten.map (Option.map Int64.toInt) ∧
+      none ∉ slots ∧ slots.length = checked.chunk.group.numRows.toNat :=
+  Proofs.Formats.Parquet.Timestamp.Leaf.Lz4Raw.Dictionary.V1.Required.readGroupUsing_wire tags rows masks read
 
 /-- Group output preserves all signed ticks in original page order with no missing slots. -/
 theorem readGroup_wire {limits : Limits} {leafLimits : Leaf.Limits} {selection : Selection} {index : Nat}

@@ -1,5 +1,7 @@
 # Nullable Parquet TIMESTAMP V2 dictionaries with LZ4_RAW
 
+[Required V2 dictionary profile](parquet-timestamp-required-lz4-dictionary-v2.md)
+
 `Timestamp.Leaf.Lz4Raw.Dictionary.V2` selects one flat nullable modern INT64
 TIMESTAMP at its serialized schema-node ordinal. Each selected chunk uses
 codec 7 and one leading PLAIN dictionary, then RLE_DICTIONARY Data Pages V2.

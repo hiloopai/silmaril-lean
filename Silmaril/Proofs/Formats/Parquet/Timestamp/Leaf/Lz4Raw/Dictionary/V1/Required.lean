@@ -62,6 +62,60 @@ private theorem frameGroup_original {limits : Limits} {leafLimits : Leaf.Limits}
   | ok kept => exact ⟨chunk, selected, by simpa [original] using result⟩
   | error cause => cases cause <;> simp [original] at result
 
+theorem checkGroupUsing_wire {limits : Limits} {leafLimits : Leaf.Limits} {selection : Selection}
+    {index : Nat} {checked : CheckedChunk}
+    {plan : Parquet.Page.Frame → Except Leaf.DictionaryPageError DataPage}
+    (keepsFrame : ∀ {frame page}, plan frame = .ok page → page.frame = frame)
+    (admits : ∀ {frame page}, plan frame = .ok page → Leaf.Fallback.admits page.params.encoding = true)
+    (accepted : checkGroupUsing limits leafLimits selection index plan = .ok checked) :
+    let bound := selection.val
+    bound.snapshot.groupAt index = some checked.chunk.group ∧
+      checked.chunk.group.columns[bound.ordinal - 1]? = some checked.chunk.column ∧
+      checked.chunk.column.metadata.codec = 7 ∧
+      checked.chunk.column.metadata.numValues = checked.chunk.group.numRows ∧
+      checked.chunk.span.stop - checked.chunk.span.start ≤ limits.dictionary.maxChunkBytes ∧
+      (checked.frames.map (·.value.uncompressedSize)).sum ≤ limits.maxExpandedChunkBytes ∧
+      Parquet.Page.readChunk leafLimits.framing bound.snapshot.bytes checked.chunk.span = .ok checked.frames ∧
+      Parquet.Page.Chain checked.chunk.span checked.chunk.span.start checked.chunk.span.stop checked.frames ∧
+      checked.chunk.column.metadata.dictionaryPageOffset = some (checked.dictionary.header.start : Int) ∧
+      checked.data.head?.map (fun page => (page.frame.header.start : Int)) =
+        some checked.chunk.column.metadata.dataPageOffset ∧
+      Leaf.Lz4Raw.Dictionary.V1.readEntries limits.toLimits leafLimits bound checked.dictionary = .ok checked.entries ∧
+      (∀ page ∈ checked.data, plan page.frame = .ok page) ∧
+      (Leaf.Fallback.Ordered checked.data ∨ ∀ page ∈ checked.data, page.params.encoding = 8) ∧
+      ((checked.data.map (fun page => (indexCharge page).1)).sum ≤ limits.indexBudget.bytes ∧
+        (checked.data.map (fun page => (indexCharge page).2)).sum ≤ limits.indexBudget.values) ∧
+      (checked.data.map (·.params.numValues)).sum = checked.chunk.group.numRows.toNat := by
+  unfold checkGroupUsing at accepted
+  obtain ⟨framed, framedOk, accepted⟩ := bind_ok accepted
+  dsimp only at accepted
+  split at accepted
+  · contradiction
+  rename_i capped
+  obtain ⟨chunk, dictionary, order, entries, plans, valid, rows⟩ :=
+    Leaf.Dictionary.checkFramedUsing_wire keepsFrame accepted
+  obtain ⟨_, selected, original⟩ := frameGroup_original framedOk
+  obtain ⟨same, stored, frames, chain, dictionaryOffset, dataOffset⟩ :=
+    Leaf.Dictionary.frameGroupFrom_wire original
+  have selected := (Except.ok.inj same) ▸ selected
+  obtain ⟨group, column, _, _, count, codec, _, _, _, _⟩ :=
+    Leaf.selectChunkFor_sound (policy := .lz4RawRequiredDictionary selection.property) selected
+  have frameOrder : checked.frames = framed.frames := by
+    simp [CheckedChunk.frames, FramedChunk.frames, dictionary, order]
+  have dataHead := congrArg List.head? order
+  rw [List.head?_map] at dataHead
+  have offset := congrArg (Option.map (fun frame : Parquet.Page.Frame => (frame.header.start : Int))) dataHead
+  obtain ⟨⟨⟩, sequence, budgeted⟩ := bind_ok valid
+  refine ⟨chunk ▸ group, chunk ▸ column, chunk ▸ ?_, chunk ▸ count, chunk ▸ stored, ?_, ?_, ?_, ?_, ?_,
+    entries, plans, Leaf.Lz4Raw.Dictionary.V1.checkSequence_wire sequence (fun page member => by
+      exact admits (plans page member)), Leaf.Lz4Raw.Dictionary.V1.checkIndexBudgetWith_sound budgeted, rows⟩
+  · simpa [Leaf.Internal.ChunkPolicy.admitsCodec] using codec
+  · simpa [frameOrder] using Nat.le_of_not_gt capped
+  · simpa [chunk, frameOrder] using frames
+  · simpa [chunk, frameOrder] using chain
+  · simpa [chunk, dictionary] using dictionaryOffset
+  · simpa [Option.map_map, Function.comp_def, FramedChunk.data, ← dataOffset, chunk] using offset
+
 theorem checkGroup_wire {limits : Limits} {leafLimits : Leaf.Limits} {selection : Selection}
     {index : Nat} {checked : CheckedChunk}
     (accepted : checkGroup limits leafLimits selection index = .ok checked) :
@@ -82,36 +136,9 @@ theorem checkGroup_wire {limits : Limits} {leafLimits : Leaf.Limits} {selection 
       (Leaf.Fallback.Ordered checked.data ∨ ∀ page ∈ checked.data, page.params.encoding = 8) ∧
       ((checked.data.map (fun page => (indexCharge page).1)).sum ≤ limits.indexBudget.bytes ∧
         (checked.data.map (fun page => (indexCharge page).2)).sum ≤ limits.indexBudget.values) ∧
-      (checked.data.map (·.params.numValues)).sum = checked.chunk.group.numRows.toNat := by
-  unfold checkGroup at accepted
-  obtain ⟨framed, framedOk, accepted⟩ := bind_ok accepted
-  dsimp only at accepted
-  split at accepted
-  · contradiction
-  rename_i capped
-  obtain ⟨chunk, dictionary, order, entries, plans, valid, rows⟩ :=
-    Leaf.Dictionary.checkFramedUsing_wire (fun read => (planData_wire read).1) accepted
-  obtain ⟨_, selected, original⟩ := frameGroup_original framedOk
-  obtain ⟨same, stored, frames, chain, dictionaryOffset, dataOffset⟩ :=
-    Leaf.Dictionary.frameGroupFrom_wire original
-  have selected := (Except.ok.inj same) ▸ selected
-  obtain ⟨group, column, _, _, count, codec, _, _, _, _⟩ :=
-    Leaf.selectChunkFor_sound (policy := .lz4RawRequiredDictionary selection.property) selected
-  have frameOrder : checked.frames = framed.frames := by
-    simp [CheckedChunk.frames, FramedChunk.frames, dictionary, order]
-  have dataHead := congrArg List.head? order
-  rw [List.head?_map] at dataHead
-  have offset := congrArg (Option.map (fun frame : Parquet.Page.Frame => (frame.header.start : Int))) dataHead
-  obtain ⟨⟨⟩, sequence, budgeted⟩ := bind_ok valid
-  refine ⟨chunk ▸ group, chunk ▸ column, chunk ▸ ?_, chunk ▸ count, chunk ▸ stored, ?_, ?_, ?_, ?_, ?_,
-    entries, plans, Leaf.Lz4Raw.Dictionary.V1.checkSequence_wire sequence (fun page member => by
-      exact (planData_wire (plans page member)).2.2.2.2), Leaf.Lz4Raw.Dictionary.V1.checkIndexBudgetWith_sound budgeted, rows⟩
-  · simpa [Leaf.Internal.ChunkPolicy.admitsCodec] using codec
-  · simpa [frameOrder] using Nat.le_of_not_gt capped
-  · simpa [chunk, frameOrder] using frames
-  · simpa [chunk, frameOrder] using chain
-  · simpa [chunk, dictionary] using dictionaryOffset
-  · simpa [Option.map_map, Function.comp_def, FramedChunk.data, ← dataOffset, chunk] using offset
+      (checked.data.map (·.params.numValues)).sum = checked.chunk.group.numRows.toNat :=
+  checkGroupUsing_wire (fun read => (planData_wire read).1)
+    (fun read => (planData_wire read).2.2.2.2) accepted
 
 private theorem required_body {encoding : Int} {params : ScalarPage.Parameters}
     {limits : ScalarPage.Limits} {source : Bytes} {prepared : ScalarPage.Prepared}
@@ -175,19 +202,48 @@ theorem page_wire {limits : Limits} {leafLimits : Leaf.Limits} {bound : Bound}
 
 private theorem pages_noNull {limits : Limits} {leafLimits : Leaf.Limits} {bound : Bound}
     {entries : Array Int64} {data : List DataPage} {pages : List (List (Option Int64))}
-    (planned : ∀ page ∈ data, planData bound page.frame = .ok page)
+    (masks : ∀ page ∈ data, ∀ {slots},
+      Leaf.Fallback.Snappy.DataWire limits.dictionary leafLimits bound entries page slots →
+      slots.map Option.isSome = List.replicate page.params.numValues true)
     (decoded : List.Forall₂ (Leaf.Fallback.Snappy.DataWire limits.dictionary leafLimits bound entries) data pages) :
     none ∉ pages.flatten := by
   induction decoded with
   | nil => simp
   | @cons page slots rest pages decoded _ ih =>
-    obtain ⟨_, _, _, _, _, mask, _⟩ := page_wire (limits := limits) (planned page (by simp)) decoded
+    have mask := masks page (by simp) decoded
     have present : none ∉ slots := by
       intro missing
       have absent : false ∈ slots.map Option.isSome := List.mem_map_of_mem missing
       simp [mask] at absent
     simpa [List.mem_append] using
-      And.intro present (ih fun item member => planned item (List.mem_cons_of_mem _ member))
+      And.intro present (ih fun item member => masks item (List.mem_cons_of_mem _ member))
+
+theorem readGroupUsing_wire {limits : Limits} {leafLimits : Leaf.Limits} {bound : Bound}
+    {admission : Except Leaf.Error CheckedChunk} {slots : Slots bound}
+    (tags : ∀ {checked}, admission = .ok checked →
+      ∀ page ∈ checked.data, page.params.encoding = 8 ∨ page.params.encoding = 0)
+    (rows : ∀ {checked}, admission = .ok checked →
+      (checked.data.map (·.params.numValues)).sum = checked.chunk.group.numRows.toNat)
+    (masks : ∀ {checked}, admission = .ok checked → ∀ page ∈ checked.data, ∀ {words},
+      Leaf.Fallback.Snappy.DataWire limits.dictionary leafLimits bound checked.entries.toArray page words →
+      words.map Option.isSome = List.replicate page.params.numValues true)
+    (read : Leaf.Fallback.Snappy.readGroupUsing limits.dictionary leafLimits bound admission = .ok slots) :
+    ∃ checked pages, admission = .ok checked ∧
+      List.Forall₂ (Leaf.Fallback.Snappy.DataWire limits.dictionary leafLimits bound checked.entries.toArray)
+        checked.data pages ∧
+      slots.map (Option.map Ticks.ticks) = pages.flatten.map (Option.map Int64.toInt) ∧
+      none ∉ slots ∧ slots.length = checked.chunk.group.numRows.toNat := by
+  obtain ⟨checked, pages, accepted, data, mapped, count⟩ :=
+    Leaf.Fallback.Snappy.readGroupUsing_tags_wire tags read
+  refine ⟨checked, pages, accepted, data, ?_, ?_, count.trans (rows accepted)⟩
+  · rw [mapped, List.map_map]
+    exact List.map_congr_left fun value _ => by cases value <;> rfl
+  · rw [mapped]
+    intro missing
+    obtain ⟨word, member, maps⟩ := List.mem_map.mp missing
+    cases word with
+    | none => exact pages_noNull (limits := limits) (masks accepted) data member
+    | some word => cases maps
 
 theorem readGroup_wire {limits : Limits} {leafLimits : Leaf.Limits} {selection : Selection} {index : Nat}
     {slots : Slots selection.val} (read : readGroup limits leafLimits selection index = .ok slots) :
@@ -204,18 +260,13 @@ theorem readGroup_wire {limits : Limits} {leafLimits : Leaf.Limits} {selection :
       ∀ page ∈ checked.data, page.params.encoding = 8 ∨ page.params.encoding = 0 := by
     intro page member
     simpa [Leaf.Fallback.admits] using (planData_wire (plans accepted page member)).2.2.2.2
-  obtain ⟨checked, pages, accepted, data, mapped, count⟩ :=
-    Leaf.Fallback.Snappy.readGroupUsing_tags_wire tags read
-  obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, rows⟩ := checkGroup_wire accepted
-  refine ⟨checked, pages, accepted, data, ?_, ?_, count.trans rows⟩
-  · rw [mapped, List.map_map]
-    exact List.map_congr_left fun value _ => by cases value <;> rfl
-  · rw [mapped]
-    intro missing
-    obtain ⟨word, member, maps⟩ := List.mem_map.mp missing
-    cases word with
-    | none => exact pages_noNull (limits := limits) (plans accepted) data member
-    | some word => cases maps
+  apply readGroupUsing_wire (limits := limits) tags ?_ ?_ read
+  · intro checked accepted
+    obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, rows⟩ := checkGroup_wire accepted
+    exact rows
+  · intro checked accepted page member words decoded
+    obtain ⟨_, _, _, _, _, mask, _⟩ := page_wire (limits := limits) (plans accepted page member) decoded
+    exact mask
 
 theorem convert_readback {limits : Limits} {inputLimits : Leaf.Events.ToIpc.Limits}
     {outputLimits : Arrow.ObservationLimits} {input : Bytes} {ordinal : Nat} {wire : KBytes}
