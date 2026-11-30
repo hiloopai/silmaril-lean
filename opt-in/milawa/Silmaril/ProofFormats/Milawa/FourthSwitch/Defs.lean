@@ -33,7 +33,7 @@ private def decodeHypbox : Object → Except String Level5.Eqtrace.Hypbox
     return ⟨← left.mapM decodeTerm, ← right.mapM decodeTerm⟩
   | _ => throw "expected a hypbox pair"
 
-private def level5Head (tag : String) (raw : Object) :
+def level5Head (tag : String) (raw : Object) :
     Except String (Method × Option Substitution × Level3.Extra) := do
   if !Level5.inDispatcher tag then level4Head tag raw
   else if !Level5.hasMethod tag then throw s!"unimplemented Level 5 method {tag}"
