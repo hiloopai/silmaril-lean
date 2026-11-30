@@ -97,10 +97,29 @@ have ZFC proofs at that numeral. Existential introduction packages these local p
 closed halting derivation. The certificate assumptions concern syntactic proofs and are separate
 from `StandardInterpretation`, which concerns model truth. [Numerical certificates](../../Silmaril/Logic/Halting/ZFC/Thms.lean)
 
-A concrete instantiation still needs an executable decoder for scoped ZFC derivations and a
-Gödel coding for that decoder and the finite scan. It also needs the ZFC proofs of the open code
-rules, the standard-model interpretation of the formulas, and a diagonalization and derivability
-argument for applicability of Löb's rule. The existing native Metamath arithmetic interpretation
-supplies a separate soundness result for its own translated sentences and proof relation. The
-checked scan is parameterized by these obligations, so it supplies no link to a specific machine
-artifact or machine catalogue entry. [Native Metamath arithmetic interpretation](../../Silmaril/Logic/Metamath/Peano/ZFCSound.lean) · [Exact scoped hypotheses](../../Silmaril/Logic/Halting/ZFC/Defs.lean)
+### Native finite proof certificates
+
+The executable checker takes a finite tree, an undischarged context and a scoped goal.
+It checks all constructors of the native classical derivation type, all nine named ZF
+schemas and the scoped choice schema. The axiom leaves check the native distinctness
+and freshness side conditions and lower names through a finite partial assignment.
+Quantifier rules use native weakening and capture-avoiding instantiation.
+[Certificate format and checker](../../Silmaril/Logic/Halting/ZFC/Certificates/Defs.lean)
+
+`check_complete` recovers every native derivation object exactly from some certificate.
+`exists_checkRefutation_iff` says that an accepted closed certificate of bottom exists
+exactly when the scoped theory derives bottom. Given a decoder from naturals covering
+the closed certificate type, `proofCoding` supplies the existing scan with a decoder
+covering every closed native derivation. The next stage is a `Godel.Codec (Certificate 0) Nat`
+for finite trees, including scoped formulas, named predicates and assignments. Its
+decode-after-encode law supplies coverage, and `halts_iff_inconsistent` gives the resulting
+scan's external halting equivalence. The PCF codec is an example of bounding decoder
+recursion by the input code for indexed syntax.
+[Certificate theorems and scan adapter](../../Silmaril/Logic/Halting/ZFC/Certificates/Thms.lean) · [Generic Gödel codec](../../Silmaril/Prelude/Godel/Defs.lean) · [PCF codec](../../Silmaril/Calculi/PCF/Godel/Defs.lean)
+
+A blank-tape witness needs a compiler and a simulation theorem for the decoder,
+checker and unbounded scan. The theorem must carry an accepted code to a finite
+machine halt and recover an accepted code from every machine halt. Internal
+arithmetization additionally needs concrete open formulas with the local ZFC proofs,
+the standard-model interpretation, and the derivability conditions and diagonalization
+for the Löb argument. [Scoped interfaces](../../Silmaril/Logic/Halting/ZFC/Defs.lean) · [External scan theorem](../../Silmaril/Logic/Halting/ZFC/Thms.lean)
