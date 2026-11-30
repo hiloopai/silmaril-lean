@@ -128,7 +128,7 @@ def check_sany(staging, work):
         ("Sequences", []),
         ("Memory", ["Spec", "3"]),
         ("WriteThroughCache", ["Init", "1", "Coherence", "1", "vmem", "1",
-                               "Next", "2", "Spec", "3"]),
+                               "MemQRd", "2", "Next", "2", "Spec", "3"]),
     ])
     for name, checks in classifications:
         subprocess.run(["java", "-cp", os.pathsep.join([str(work), classes]), "SanyLevels",

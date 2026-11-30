@@ -171,27 +171,29 @@ public def checkSelected (inputs : Registry) (root : ModuleId) (unit maxDepth : 
   let levels ← (Levels.checkSelectedOperator registry (externalLevels registry)).mapError .levels
   checkBody registry levels maxDepth (.declared ⟨root, [.unit unit]⟩)
 
--- Only these resolved declarations of the pinned parsed modules are interpreted
--- by the predecessor certificate. The checked registry keeps their source IDs.
-private def parsedPrimitives : Context Sequences.signature .collections :=
-  [(.declared ⟨Sequences.naturalsId, [.unit 11]⟩, .primitive rangeId),
-    (.declared ⟨Sequences.naturalsId, [.unit 2]⟩, .primitive subId),
-    (.declared ⟨Sequences.sequencesId, [.unit 2]⟩, .primitive lenId)]
+-- Link the available numeric primitives by their resolved pinned source IDs.
+-- Other source operators, including Tail, expand through their parsed bodies.
+private def parsedNumerics : Context Sequences.signature .collections :=
+  [(0, 0), (5, 1), (7, 2), (11, 3), (2, 4), (6, 5), (1, 6)].map fun (unit, member) =>
+    (.declared ⟨Sequences.naturalsId, [.unit unit]⟩,
+      .primitive (.declared ⟨Sequences.naturalsId, [.member member]⟩))
 
 private def lowerCertifiedLet (registry : CheckedRegistry) :
     LowerNamedLet Sequences.signature .collections := fun visit locals site bounds rhs result => do
-  let term ← lowerLet registry visit (locals ++ parsedPrimitives) site bounds rhs result
+  let len : BindingId := .declared ⟨Sequences.sequencesId, [.unit 2]⟩
+  let term ← lowerLet registry visit (locals ++ [(len, .primitive lenId)]) site bounds rhs result
   unless (certify term).isSome do fail site (.unsupported .letDeclaration)
   return term
 
 private def lowerActionExpression (registry : CheckedRegistry) (maxDepth : Nat) :=
-  lowerWithNamedLet registry .collections (lowerCertifiedLet registry) true true maxDepth []
+  lowerWithNamedLet registry .collections (lowerCertifiedLet registry) true false maxDepth parsedNumerics
 
-/-- Expand a closed constant-, state- or action-level data operator in the full
-registry, admitting the same named LET as `checkSelected`. The reserved parsed
-standard module IDs must identify the pinned `Sequences.revision` sources.
-The LET allocates witnesses in the caller's scope, so ordinary prime shifts
-its state reads with the rest of the operand. -/
+/-- Expand a closed data action with the same named LET as `checkSelected`.
+The full registry is checked first, including module-level instances. This
+selector links the admitted numeric operators and expands unqualified data
+calls. The reserved parsed standard module IDs must identify the pinned
+`Sequences.revision` sources. The LET allocates witnesses in the caller's
+scope, so prime shifts its state reads with the rest of the operand. -/
 public def lowerActionData (registry : CheckedRegistry) (maxDepth : Nat) (id : BindingId) :
     Except Diagnostic CheckedAction := do
   let (home, body) ← (definitionBody registry id).mapError .lowering
