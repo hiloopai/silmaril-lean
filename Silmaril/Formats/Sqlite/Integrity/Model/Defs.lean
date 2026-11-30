@@ -86,15 +86,32 @@ end LeafKind
 /-- A decoded leaf cell, listed in cell-pointer order. `offset` is the value of
 its cell pointer and `size` its on-page byte count (at least 4: SQLite pads
 smaller cells). `rowid` is present exactly for table-leaf cells. A cell whose
-payload spills (`payloadLength > maxLocal`) has `size = 0` and `record = []`:
-the slice does not read overflow chains. -/
+payload spills (`payloadLength > maxLocal`) has `size = 0` and `fields = []`:
+the slice does not read overflow chains.
+
+The framing (`offset`, `size`, `payloadLength`, `rowid`, and the column count
+`fields.length` from the record header) is separate from value decoding.
+`fields` holds one entry per column of the record header: the decoded value,
+or `none` when the value reader cannot decode it. In a parsed record that
+happens exactly for TEXT bytes that are not valid UTF-8. SQLite stores TEXT
+bytes without checking them, so such a record is physically well-formed. It is
+only outside this slice's value decoding (`LogicalSupported.decoded`). -/
 structure Cell where
   offset : Nat
   size : Nat
   payloadLength : Nat
   rowid : Option Int64
-  record : List Value
+  fields : List (Option Value)
   deriving DecidableEq
+
+/-- Every column of the cell's record has a decoded value. -/
+def Cell.Decoded (cell : Cell) : Prop := ∀ field ∈ cell.fields, field.isSome
+
+instance (cell : Cell) : Decidable cell.Decoded := by unfold Cell.Decoded; infer_instance
+
+/-- The cell's decoded values. They are meaningful only for a `Decoded` cell;
+every logical check runs behind that support condition. -/
+def Cell.record (cell : Cell) : List Value := cell.fields.filterMap id
 
 /-- A decoded leaf page. `reservedTail` holds the page's bytes in
 `[usable, pageSize)` and `unallocated` the bytes of `[pointerEnd, usable)` that
@@ -176,21 +193,35 @@ structure ForeignKey where
   parentColumn : Nat
   deriving DecidableEq, Repr
 
-/-- The restricted meaning of a `CREATE TABLE` statement: an ordinary rowid
-table with `arity` columns, an optional INTEGER PRIMARY KEY column (whose
-record slot holds NULL and whose value is the rowid), NOT NULL columns and
-foreign keys. No CHECK, DEFAULT-dependent, generated, collated, STRICT or
-WITHOUT ROWID features. -/
+/-- The restricted meaning of a `CREATE TABLE` statement: an ordinary,
+non-STRICT rowid table `name` with `arity` columns, an optional INTEGER
+PRIMARY KEY column (whose record slot holds NULL and whose value is the
+rowid), NOT NULL columns and foreign keys. No CHECK, DEFAULT-dependent,
+generated, collated, STRICT or WITHOUT ROWID features.
+
+Column affinity is part of the meaning, because the stock checks test it in
+both profiles even without STRICT (`sqlite3.c` 147245, 147323–147350). Only
+two affinities are in the language. `integerAffinity` lists the columns
+declared with a type that gives INTEGER affinity (`INTEGER`, as in the
+fixtures). Every other column has BLOB affinity: it is declared with no type,
+and stock SQLite checks no type for it. A column with any other declared type
+(TEXT, REAL, NUMERIC affinity) is outside the language, so the interpretation
+must return `none`. The INTEGER PRIMARY KEY column is never type-checked. -/
 structure TableDef where
+  name : String
   arity : Nat
   rowidAlias : Option Nat
+  integerAffinity : List Nat
   notNull : List Nat
   foreignKeys : List ForeignKey
   deriving DecidableEq, Repr
 
-/-- The restricted meaning of a `CREATE [UNIQUE] INDEX` statement: ordinary
-ascending column references (no expressions, collations, DESC or WHERE). -/
+/-- The restricted meaning of a `CREATE [UNIQUE] INDEX name ON table(…)`
+statement: ordinary ascending column references (no expressions, collations,
+DESC or WHERE). -/
 structure IndexDef where
+  name : String
+  table : String
   columns : List Nat
   unique : Bool
   deriving DecidableEq, Repr
@@ -200,9 +231,24 @@ inductive Definition where
   | index (index : IndexDef)
   deriving DecidableEq, Repr
 
-/-- The trusted schema reader: what a schema row's SQL means, or none when it
-is outside the restricted language. Integrity verdicts are relative to it. -/
-abbrev Interpretation := SchemaRow → Option Definition
+namespace Definition
+/-- The object name the SQL declares. -/
+def name : Definition → String
+  | .table definition => definition.name
+  | .index definition => definition.name
+/-- The table the SQL attaches the object to: a table's own name, an index's
+`ON` table. -/
+def tableName : Definition → String
+  | .table definition => definition.name
+  | .index definition => definition.table
+end Definition
+
+/-- The trusted schema reader: what a schema row's `sql` text means, or none
+when it is outside the restricted language. It sees only the SQL, not the
+row's `type`, `name` or `tbl_name` columns. Those are checked against the
+names the SQL declares (`Object.Agrees`). Integrity verdicts are relative to
+it. -/
+abbrev Interpretation := String → Option Definition
 
 /-- A schema row together with its interpreted definition. -/
 structure Object where
@@ -244,5 +290,18 @@ def Value.scalar? : Value → Option Scalar
   | .null => some ⊥
   | .integer value => some (value.toInt : Scalar)
   | _ => none
+
+/-! ## Value classes the row checks distinguish -/
+
+def Value.isText : Value → Bool
+  | .text _ => true
+  | _ => false
+
+/-- A REAL whose bits are an IEEE-754 NaN. SQLite reads a stored NaN as NULL
+(`sqlite3VdbeSerialGet7`, `sqlite3.c` 91540), and the NOT NULL check loads
+REAL values to catch it (147285–147291). -/
+def Value.isNaN : Value → Bool
+  | .real bits => ((bits >>> 52) &&& 0x7ff) == 0x7ff && (bits &&& 0xfffffffffffff) != 0
+  | _ => false
 
 end Silmaril.Formats.Sqlite.Integrity

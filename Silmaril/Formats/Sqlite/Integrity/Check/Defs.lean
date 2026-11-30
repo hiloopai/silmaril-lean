@@ -17,7 +17,8 @@ decoded database, and that a full pass implies a quick pass. The profiles
 follow SQLite 3.54.1's `PRAGMA quick_check`/`integrity_check` (`sqlite3.c`
 line 147017): both run the b-tree page checks, compare each non-partial
 index's entry count with its table's row count (lines 147113–147139) and
-check NOT NULL; only the full profile checks that each row's entry is in each
+check NOT NULL and column types (which cannot fail in the supported domain,
+`Rows/Defs.lean`); only the full profile checks that each row's entry is in each
 index and that UNIQUE indexes hold no duplicate (the `if( !isQuick )` block at
 line 147379). Foreign keys belong
 to neither profile (`ForeignKey/Defs.lean`). -/
@@ -26,9 +27,13 @@ namespace Silmaril.Formats.Sqlite.Integrity
 
 /-- The physically supported domain: a rollback-journal, UTF-8 database
 whose header page count is authoritative, without freelist, pointer-map,
-interior, overflow or freeblock structure. -/
+interior, overflow or freeblock structure. Its pages end at or before the
+lock-byte page: stock SQLite marks the page holding byte offset 2^30
+(`PENDING_BYTE_PAGE`) as used without reading it (`sqlite3.c` 83990–83991),
+which the ownership statement does not model. -/
 structure PhysicalSupported (db : Database) : Prop where
   pageCount : db.header.pageCount ≠ 0 ∧ db.header.changeCounter = db.header.versionValidFor
+  lockByte : db.header.logicalLength ≤ 1073741824
   journal : db.header.readVersion = 1 ∧ db.header.writeVersion = 1
   freelist : db.header.freelistTrunk = 0 ∧ db.header.freelistCount = 0
   autoVacuum : db.header.largestRoot = 0 ∧ db.header.incrementalVacuum = 0
@@ -39,20 +44,24 @@ structure PhysicalSupported (db : Database) : Prop where
   onPage : ∀ leaf ∈ db.leaves, ∀ cell ∈ leaf.cells,
     cell.payloadLength ≤ leaf.kind.maxLocal db.header.usableSize
 
-/-- The logically supported domain: the interpretation reads every schema row
-coherently, and table rows and index records have the shapes and key domain
-the checks read. -/
+/-- The logically supported domain: every record's values decode, the
+interpretation reads every schema row coherently, and table rows and index
+records have the shapes, affinities and key domain the checks read. -/
 structure LogicalSupported (interp : Interpretation) (db : Database) : Prop where
+  decoded : ∀ leaf ∈ db.leaves, ∀ cell ∈ leaf.cells, cell.Decoded
   schema : ∀ cell ∈ db.schemaCells, SchemaCellSupported interp cell
   coherent : ∀ object ∈ objects interp db, object.Coherent (objects interp db)
   records : ∀ table ∈ tablesOf (objects interp db),
     ∀ cell ∈ db.cellsAt .table table.1.row.rootPage, table.2.RecordSupported cell
+  affinity : ∀ table ∈ tablesOf (objects interp db),
+    ∀ cell ∈ db.cellsAt .table table.1.row.rootPage, table.2.AffinitySupported cell
   keys : ∀ index ∈ indexesOf (objects interp db), KeysSupported db (objects interp db) index
 
 /-- Why a database is outside the supported domain. -/
 inductive Gap where
-  | headerPageCount | journalMode | freelist | autoVacuum | encoding | schemaFormat
-  | interiorPage | freeblock | overflow | schema | coherence | record | keyDomain
+  | headerPageCount | lockBytePage | journalMode | freelist | autoVacuum | encoding
+  | schemaFormat | interiorPage | freeblock | overflow
+  | text | schema | coherence | record | affinity | keyDomain
   deriving DecidableEq, Repr
 
 /-- The first unmet physical support condition, in field order. -/
@@ -60,6 +69,7 @@ def physicalGap? (db : Database) : Option Gap :=
   let conditions : List (Bool × Gap) := [
     (decide (db.header.pageCount ≠ 0 ∧ db.header.changeCounter = db.header.versionValidFor),
       .headerPageCount),
+    (decide (db.header.logicalLength ≤ 1073741824), .lockBytePage),
     (decide (db.header.readVersion = 1 ∧ db.header.writeVersion = 1), .journalMode),
     (decide (db.header.freelistTrunk = 0 ∧ db.header.freelistCount = 0), .freelist),
     (decide (db.header.largestRoot = 0 ∧ db.header.incrementalVacuum = 0), .autoVacuum),
@@ -75,10 +85,13 @@ def physicalGap? (db : Database) : Option Gap :=
 def logicalGap? (interp : Interpretation) (db : Database) : Option Gap :=
   let objs := objects interp db
   let conditions : List (Bool × Gap) := [
+    (decide (∀ leaf ∈ db.leaves, ∀ cell ∈ leaf.cells, cell.Decoded), .text),
     (decide (∀ cell ∈ db.schemaCells, SchemaCellSupported interp cell), .schema),
     (decide (∀ object ∈ objs, object.Coherent objs), .coherence),
     (decide (∀ table ∈ tablesOf objs, ∀ cell ∈ db.cellsAt .table table.1.row.rootPage,
       table.2.RecordSupported cell), .record),
+    (decide (∀ table ∈ tablesOf objs, ∀ cell ∈ db.cellsAt .table table.1.row.rootPage,
+      table.2.AffinitySupported cell), .affinity),
     (decide (∀ index ∈ indexesOf objs, KeysSupported db objs index), .keyDomain)]
   (conditions.find? fun condition => !condition.1).map Prod.snd
 

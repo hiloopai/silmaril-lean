@@ -75,8 +75,11 @@ def Cell.Disjoint (a b : Cell) : Prop := a.stop ≤ b.offset ∨ b.stop ≤ a.of
 /-- The declarative layout of leaf page `number` with `usable` usable bytes.
 Cells lie in the content area, use at least four bytes, and pairwise share no
 byte; with no freeblocks, the fragment count is every content-area byte in no
-cell; every record has at least one column (SQLite's "Bad cell header
-size"); table-leaf rowids strictly increase in cell-pointer order. The
+cell; every record header lists at least one column (SQLite's "Bad cell
+header size", line 83764, which allows an empty payload; here an empty
+payload has no record and is rejected); table-leaf rowids strictly increase
+in cell-pointer order. Records count by framing (`Cell.fields`), not by
+whether their values decode. The
 pointer array must end before the content area: stricter than SQLite, which
 only requires `fragmented + contentStart` to reach past it
 (`btreeComputeFreeSpace`, line 74923). -/
@@ -88,7 +91,7 @@ structure Leaf.Layout (usable number : Nat) (leaf : Leaf) : Prop where
   disjoint : leaf.cells.Pairwise Cell.Disjoint
   fragments : leaf.contentStart + (leaf.cells.map Cell.size).sum + leaf.fragmented = usable
   keyed : ∀ cell ∈ leaf.cells, cell.rowid.isSome = (leaf.kind == .table)
-  records : ∀ cell ∈ leaf.cells, cell.record ≠ []
+  records : ∀ cell ∈ leaf.cells, cell.fields ≠ []
   rowids : leaf.rowids.Pairwise (· < ·)
 
 /-- A leaf page that is laid out and satisfies the byte-region knobs. -/
@@ -137,7 +140,7 @@ def Leaf.layoutOk (usable number : Nat) (leaf : Leaf) : Bool :=
     cellsDisjointOk leaf.cells &&
     decide (leaf.contentStart + (leaf.cells.map Cell.size).sum + leaf.fragmented = usable) &&
     leaf.cells.all (fun cell => cell.rowid.isSome == (leaf.kind == .table)) &&
-    leaf.cells.all (fun cell => !cell.record.isEmpty) &&
+    leaf.cells.all (fun cell => !cell.fields.isEmpty) &&
     adjacentOk (fun a b => decide (a < b)) leaf.rowids
 
 def pageOk (policy : Policy) (header : Header) (number : Nat) : Page → Bool

@@ -60,7 +60,10 @@ instance (db : Database) (objects : List Object) (index : Object × IndexDef) :
   unfold IndexCountMatches; infer_instance
 
 /-- Per-row membership, full profile only: every row's expected entry is in
-the index ("row … missing from index", line 147407). Stock SQLite does not
+the index ("row … missing from index", line 147407). Stock SQLite finds the
+entry by seeking, which relies on index order. This statement is membership
+in the list of entries, so it agrees with stock on an ordered index
+(`IndexOrdered`). Stock SQLite does not
 scan the index for extra entries; with equal counts and distinct expected
 entries, membership already forces multiset equality
 (`indexCorresponds_of_count_membership`). -/
@@ -98,14 +101,19 @@ def uniqueKeys (db : Database) (objects : List Object) (index : Object × IndexD
   | none => []
 
 /-- A UNIQUE index's table has no two rows with the same NULL-free key.
-SQLite checks this on the index, comparing each found entry with the next
-("non-unique entry in index", line 147468); with membership and counts the
-two agree. -/
+Stock SQLite checks this on the index instead. For each row it seeks the
+row's entry and compares it with the next entry in b-tree order ("non-unique
+entry in index", line 147468). That finds every duplicate only when duplicate
+keys are adjacent, which holds when the index is ordered. So this statement
+corresponds to the stock check when the index holds exactly the expected
+entries (membership and counts, `IndexCorresponds`) and is in key order
+(`IndexOrdered`). On an index out of order, stock can miss a duplicate that
+this statement reports. -/
 def UniqueHolds (db : Database) (objects : List Object) (index : Object × IndexDef) : Prop :=
   index.2.unique = true → (uniqueKeys db objects index).Nodup
 
-/-- Uniqueness by sorting keys and comparing neighbours, as SQLite compares
-each entry with the next. -/
+/-- Uniqueness by sorting keys and comparing neighbours. The sort supplies
+the order that stock SQLite takes from the index. -/
 def uniqueOk (db : Database) (objects : List Object) (index : Object × IndexDef) : Bool :=
   !index.2.unique ||
     adjacentOk (fun a b => a != b)

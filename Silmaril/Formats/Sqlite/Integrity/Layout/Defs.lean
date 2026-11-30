@@ -13,8 +13,12 @@ verdict on a realized witness is a verdict on the file.
 Fixed-width header and page fields are stated directly as big-endian reads.
 Varints and record payloads reuse the existing readers
 (`Silmaril.Formats.Sqlite.Varint.readNat?`, `Record.parse?` and
-`Record.Parsed.values?` with UTF-8 text): they are the trusted record-decoder
-boundary. No overflow chain, freeblock list or interior page is read. Byte
+`Record.Column.value?` with UTF-8 text): they are the trusted record-decoder
+boundary. Framing and value decoding are separate. The cell's extent and the
+record header's column count come from `Record.parse?`. Each column's value
+comes from `Record.Column.value?`, which yields nothing for TEXT bytes that are
+not UTF-8. That column is recorded as `none`, which makes the database
+`unsupported` (`LogicalSupported.decoded`) and never physically invalid. No overflow chain, freeblock list or interior page is read. Byte
 offsets inside a page are relative to the page start; every cell read stays
 inside the page's usable prefix, so a cell running into the reserved tail is
 unreadable rather than read from it. -/
@@ -76,18 +80,29 @@ def cellHeader? (usable : File.View) (kind : LeafKind) (offset : Nat) :
     pure (length, none, payloadAt)
 
 /-- The decoded cell at `offset` of a page whose usable prefix is `usable`.
-A cell whose header or local record cannot be read is the empty cell (size
-0, which the layout rejects). A spilled cell keeps its header fields, with
-size 0 and no record (outside the supported domain). -/
+
+Framing: the cell header, the payload inside the usable prefix, and a record
+header and body that `Record.parse?` accepts. A cell without such framing is
+the empty cell, with size 0, which the layout rejects. That covers a header
+or payload running past the usable prefix, a malformed record header, and an
+empty payload, which has no record header. The last two are stricter than
+stock `checkTreePage`, which checks only that a non-empty payload's header
+size is at least 2 (`sqlite3.c` 83764) and leaves the rest of the record to
+the row checks.
+
+Values: each column is decoded on its own, so a column the value reader
+cannot decode (TEXT that is not UTF-8) is `none`, and the cell keeps its
+framing. A spilled cell keeps its header fields, with size 0 and no fields
+(outside the supported domain). -/
 def cellAt (usable : File.View) (kind : LeafKind) (usableSize offset : Nat) : Cell :=
   let unreadable : Cell := ⟨offset, 0, 0, none, []⟩
   match cellHeader? usable kind offset with
   | none => unreadable
   | some (length, rowid, payloadAt) =>
     if length ≤ kind.maxLocal usableSize then
-      match (usable.sub? payloadAt length).bind fun payload =>
-          (Record.parse? payload).bind (Record.Parsed.values? .utf8) with
-      | some record => ⟨offset, max 4 (payloadAt + length - offset), length, rowid, record.toList⟩
+      match (usable.sub? payloadAt length).bind Record.parse? with
+      | some parsed => ⟨offset, max 4 (payloadAt + length - offset), length, rowid,
+          parsed.columns.toList.map (Record.Column.value? .utf8)⟩
       | none => unreadable
     else ⟨offset, 0, length, rowid, []⟩
 

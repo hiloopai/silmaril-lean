@@ -19,15 +19,24 @@ def sqlQ : String := "CREATE TABLE q(id INTEGER PRIMARY KEY,p INTEGER REFERENCES
 def sqlQp : String := "CREATE INDEX qp ON q(p)"
 def sqlQs : String := "CREATE UNIQUE INDEX qs ON q(s)"
 
-/-- What a schema reader makes of the fixture schema: `p(id, c)` with `id`
-the rowid alias and `c` NOT NULL; `q(id, p, s)` with `p` referencing `p.id`;
-UNIQUE `pc` on `p.c`; `qp` on `q.p`; UNIQUE `qs` on `q.s`. -/
-def interp : Interpretation := fun row =>
-  if row.sql = sqlP then some (.table ⟨2, some 0, [1], []⟩)
-  else if row.sql = sqlPc then some (.index ⟨[1], true⟩)
-  else if row.sql = sqlQ then some (.table ⟨3, some 0, [], [⟨1, "p", 0⟩]⟩)
-  else if row.sql = sqlQp then some (.index ⟨[1], false⟩)
-  else if row.sql = sqlQs then some (.index ⟨[2], true⟩)
+/-- The one-table schema of the text fixtures (`data/text.db` and its
+siblings): `n` has INTEGER affinity and NOT NULL, and `x` has no declared
+type (BLOB affinity). -/
+def sqlT : String := "CREATE TABLE t(id INTEGER PRIMARY KEY,n INTEGER NOT NULL,x)"
+
+/-- What a schema reader makes of the complete fixture DDL. It is a whitelist
+of the exact statements above, and every other SQL text is outside the
+language. Each definition records the names its statement declares:
+`p(id, c)` with `id` the rowid alias and `c` INTEGER NOT NULL; `q(id, p, s)`
+with INTEGER `p` referencing `p.id` and INTEGER `s`; UNIQUE `pc` on `p(c)`;
+`qp` on `q(p)`; UNIQUE `qs` on `q(s)`; `t(id, n, x)` as in `sqlT`. -/
+def interp : Interpretation := fun sql =>
+  if sql = sqlP then some (.table ⟨"p", 2, some 0, [1], [1], []⟩)
+  else if sql = sqlPc then some (.index ⟨"pc", "p", [1], true⟩)
+  else if sql = sqlQ then some (.table ⟨"q", 3, some 0, [1, 2], [], [⟨1, "p", 0⟩]⟩)
+  else if sql = sqlQp then some (.index ⟨"qp", "q", [1], false⟩)
+  else if sql = sqlQs then some (.index ⟨"qs", "q", [2], true⟩)
+  else if sql = sqlT then some (.table ⟨"t", 3, some 0, [1], [1], []⟩)
   else none
 
 /-- A fixture cell's on-page size: a nominal two header bytes plus one per
@@ -39,7 +48,7 @@ def packCells (stop : Nat) : List (Option Int64 × List Value) → List Cell
   | [] => []
   | (rowid, record) :: rest =>
     let offset := stop - cellSize record
-    ⟨offset, cellSize record, cellSize record - 2, rowid, record⟩ :: packCells offset rest
+    ⟨offset, cellSize record, cellSize record - 2, rowid, record.map some⟩ :: packCells offset rest
 
 /-- A leaf page with no fragments: cells packed at the end of the usable area. -/
 def packedLeaf (usable : Nat) (kind : LeafKind) (entries : List (Option Int64 × List Value)) :
@@ -58,11 +67,12 @@ def indexLeaf (usable : Nat) (entries : List (List Value)) : Page :=
 def schemaEntry (type name table : String) (root : Int64) (sql : String) : List Value :=
   [.text type, .text name, .text table, .integer root, .text sql]
 
-def schemaPage (usable : Nat) : Page :=
-  tableLeaf usable [
-    (1, schemaEntry "table" "p" "p" 2 sqlP), (2, schemaEntry "index" "pc" "p" 3 sqlPc),
-    (3, schemaEntry "table" "q" "q" 4 sqlQ), (4, schemaEntry "index" "qp" "q" 5 sqlQp),
-    (5, schemaEntry "index" "qs" "q" 6 sqlQs)]
+def schemaRows : List (Int64 × List Value) := [
+  (1, schemaEntry "table" "p" "p" 2 sqlP), (2, schemaEntry "index" "pc" "p" 3 sqlPc),
+  (3, schemaEntry "table" "q" "q" 4 sqlQ), (4, schemaEntry "index" "qp" "q" 5 sqlQp),
+  (5, schemaEntry "index" "qs" "q" 6 sqlQs)]
+
+def schemaPage (usable : Nat) : Page := tableLeaf usable schemaRows
 
 def pRows : List (Int64 × List Value) := [(1, [.null, .integer 10]), (2, [.null, .integer 20])]
 def pcEntries : List (List Value) := [[.integer 10, .integer 1], [.integer 20, .integer 2]]
@@ -165,7 +175,7 @@ def rowidOrder : Database := mapCells valid 2 List.reverse
 /-- An index cell whose record has no column ("Bad cell header size"). -/
 def emptyRecord : Database :=
   mapCells valid 5 fun
-    | first :: rest => { first with record := [] } :: rest
+    | first :: rest => { first with fields := [] } :: rest
     | [] => []
 
 /-- A seventh page that no schema object owns ("never used"). -/
@@ -190,7 +200,63 @@ def walHeader : Database :=
   { valid with header := { valid.header with readVersion := 2, writeVersion := 2 } }
 
 /-- The interpretation without `qs`: its schema row is outside the language. -/
-def interpWithoutQs : Interpretation := fun row => if row.sql = sqlQs then none else interp row
+def interpWithoutQs : Interpretation := fun sql => if sql = sqlQs then none else interp sql
+
+/-- A header claiming 2^21 + 1 pages of 512 bytes, so the lock-byte page
+(page 2^21 + 1, holding byte offset 2^30) lies inside the database. -/
+def lockBytePage : Database :=
+  { valid with header := { valid.header with pageCount := 2097153 } }
+
+/-! ## Schema rows against their SQL -/
+
+/-- `valid` with schema row 4 (the row of `qp`) replaced. -/
+def withQpRow (type name table : String) : Database :=
+  setPage valid 1 (tableLeaf 512 (schemaRows.set 3 (4, schemaEntry type name table 5 sqlQp)))
+
+/-- The row says `qx`, but its SQL creates `qp`. -/
+def renamedIndex : Database := withQpRow "index" "qx" "q"
+/-- The row's `tbl_name` says `p`, but its SQL indexes `q`. -/
+def wrongIndexTable : Database := withQpRow "index" "qp" "p"
+/-- The row's `type` says `table`, but its SQL creates an index. -/
+def wrongType : Database := withQpRow "table" "qp" "q"
+/-- The row spells `QP` on `Q`, which differs from the SQL only in ASCII case. -/
+def caseOnly : Database := withQpRow "INDEX" "QP" "Q"
+
+/-! ## Column affinity and text values (table `t`, `sqlT`) -/
+
+/-- A two-page database: the schema row of `t` and `t`'s rows. -/
+def textDatabase (rows : List (Int64 × List Value)) : Database :=
+  database [tableLeaf 512 [(1, schemaEntry "table" "t" "t" 2 sqlT)], tableLeaf 512 rows]
+
+/-- Text in the untyped column `x`, and NULL there: the rows of `data/text.db`. -/
+def textValid : Database :=
+  textDatabase [(1, [.null, .integer 5, .text "abc"]), (2, [.null, .integer (-3), .null])]
+
+/-- A REAL (1.5) in the INTEGER-affinity column: stock SQLite's type check
+accepts it. -/
+def realInIntegerColumn : Database :=
+  textDatabase [(1, [.null, .real 0x3ff8000000000000, .null])]
+
+/-- TEXT `abc` in the INTEGER-affinity column `n`: the row of
+`data/integer-text.db`. Stock accepts it because `abc` is not numeric, but it
+would reject numeric text there. The slice decides neither case. -/
+def integerColumnText : Database := textDatabase [(1, [.null, .text "abc", .text "x"])]
+
+/-- A REAL NaN in `x`. SQLite reads it as NULL. -/
+def nanReal : Database := textDatabase [(1, [.null, .integer 5, .real 0x7ff8000000000000])]
+
+/-- NULL in the NOT NULL column `n`, beside text in `x`. -/
+def textNotNull : Database := textDatabase [(1, [.null, .null, .text "abc"])]
+
+/-- Column `x` holds TEXT bytes that are not UTF-8 (`data/raw-text.db`):
+framed like any other record, with its value undecoded. -/
+def rawText : Database :=
+  mapCells (textDatabase [(1, [.null, .integer 5, .text "?"])]) 2 fun
+    | [cell] => [{ cell with fields := [some .null, some (.integer 5), none] }]
+    | cells => cells
+
+/-- `rawText` with a wrong fragment count on the same page. -/
+def rawTextBadFragments : Database := mapLeaf rawText 2 fun leaf => { leaf with fragmented := 1 }
 
 /-! ## Byte-region knobs -/
 

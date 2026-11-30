@@ -14,15 +14,16 @@ theorem physicalGap?_eq_none_iff (db : Database) :
   simp only [physicalGap?, Option.map_eq_none_iff, List.find?_eq_none, List.mem_cons,
     List.not_mem_nil, or_false, forall_eq_or_imp, forall_eq, Bool.not_eq_true',
     decide_eq_false_iff_not, not_not]
-  exact ⟨fun ⟨a, b, c, d, e, f, g, h, i⟩ => ⟨a, b, c, d, e, f, g, h, i⟩,
-    fun ⟨a, b, c, d, e, f, g, h, i⟩ => ⟨a, b, c, d, e, f, g, h, i⟩⟩
+  exact ⟨fun ⟨a, b, c, d, e, f, g, h, i, j⟩ => ⟨a, b, c, d, e, f, g, h, i, j⟩,
+    fun ⟨a, b, c, d, e, f, g, h, i, j⟩ => ⟨a, b, c, d, e, f, g, h, i, j⟩⟩
 
 theorem logicalGap?_eq_none_iff (interp : Interpretation) (db : Database) :
     logicalGap? interp db = none ↔ LogicalSupported interp db := by
   simp only [logicalGap?, Option.map_eq_none_iff, List.find?_eq_none, List.mem_cons,
     List.not_mem_nil, or_false, forall_eq_or_imp, forall_eq, Bool.not_eq_true',
     decide_eq_false_iff_not, not_not]
-  exact ⟨fun ⟨a, b, c, d⟩ => ⟨a, b, c, d⟩, fun ⟨a, b, c, d⟩ => ⟨a, b, c, d⟩⟩
+  exact ⟨fun ⟨a, b, c, d, e, f⟩ => ⟨a, b, c, d, e, f⟩,
+    fun ⟨a, b, c, d, e, f⟩ => ⟨a, b, c, d, e, f⟩⟩
 
 theorem firstBadPage?_eq_none_iff (policy : Policy) (header : Header) (pages : List Page) :
     firstBadPage? policy header pages = none ↔

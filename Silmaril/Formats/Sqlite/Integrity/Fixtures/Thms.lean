@@ -100,6 +100,47 @@ theorem unknownSql_quick : check .quick {} interpWithoutQs valid = .unsupported 
 /-- A physically corrupt page is reported even when the schema is not understood. -/
 theorem unknownSql_corrupt :
     check .quick {} interpWithoutQs overlappingCells = .invalid (.page 2) := by decide +kernel
+/-- The lock-byte page would lie inside the database. -/
+theorem lockBytePage_quick :
+    check .quick {} interp lockBytePage = .unsupported .lockBytePage := by decide +kernel
+
+/-! ## Schema rows must agree with their SQL
+
+SQL outside the language is `unsupported` (`unknownSql_quick`). SQL the
+interpretation reads, but whose declared type, name or table disagrees with
+the row, is a malformed schema, so the database is `invalid`. -/
+
+theorem renamedIndex_quick : check .quick {} interp renamedIndex = .invalid .catalog := by
+  decide +kernel
+theorem wrongIndexTable_quick : check .quick {} interp wrongIndexTable = .invalid .catalog := by
+  decide +kernel
+theorem wrongType_quick : check .quick {} interp wrongType = .invalid .catalog := by
+  decide +kernel
+/-- Agreement ignores ASCII case, as `sqlite3_stricmp` does. -/
+theorem caseOnly_full : check .full {} interp caseOnly = .pass := by decide +kernel
+
+/-! ## Column affinity and text values -/
+
+theorem textValid_quick : check .quick {} interp textValid = .pass := by decide +kernel
+theorem textValid_full : check .full {} interp textValid = .pass := by decide +kernel
+theorem realInIntegerColumn_full : check .full {} interp realInIntegerColumn = .pass := by
+  decide +kernel
+theorem integerColumnText_quick :
+    check .quick {} interp integerColumnText = .unsupported .affinity := by decide +kernel
+theorem nanReal_quick : check .quick {} interp nanReal = .unsupported .record := by
+  decide +kernel
+theorem textNotNull_quick : check .quick {} interp textNotNull = .invalid .notNull := by
+  decide +kernel
+/-- TEXT bytes that are not UTF-8 leave the layout valid; only their value is
+outside the slice. -/
+theorem rawText_physical : physicalFailure? {} rawText = none := by decide +kernel
+theorem rawText_quick : check .quick {} interp rawText = .unsupported .text := by
+  decide +kernel
+theorem rawText_full : check .full {} interp rawText = .unsupported .text := by
+  decide +kernel
+/-- Physical corruption on the same page is still reported. -/
+theorem rawTextBadFragments_quick :
+    check .quick {} interp rawTextBadFragments = .invalid (.page 2) := by decide +kernel
 
 /-! ## Knobs: each tightening is independent, and none is implied -/
 

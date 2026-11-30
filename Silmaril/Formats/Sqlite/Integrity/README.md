@@ -24,16 +24,19 @@ recorded in `corpus/sqlite/upstream.sha256`); its `SQLITE_SOURCE_ID`
 | SQLite (3.54.1)                                            | Line   | Here                                              | Profile    |
 |------------------------------------------------------------|--------|---------------------------------------------------|------------|
 | `checkTreePage`: cell offset range, "Extends off end of page" | 83751  | `Leaf.Layout.inside`, `.minimal`                 | both       |
-| "Bad cell header size"                                     | 83764  | `Leaf.Layout.records`                             | both       |
+| "Bad cell header size" (stricter here: see "Deliberate differences") | 83764  | `Leaf.Layout.records`                  | both       |
 | "Rowid %lld out of order"                                  | 83772  | `Leaf.Layout.rowids`                              | both       |
 | "Multiple uses for byte" (cell overlap)                    | 83877  | `Leaf.Layout.disjoint`                            | both       |
 | "Fragmentation of %u bytes reported as"                    | 83892  | `Leaf.Layout.fragments`                           | both       |
 | `btreeComputeFreeSpace` bounds                             | 74923  | `Leaf.Layout.pointers`, `.content`                | both       |
 | "2nd reference", "never used" (`sqlite3BtreeIntegrityCheck`)  | 83454, 84050 | `Ownership` (in `CatalogValid`)            | both       |
+| Lock-byte page marked used without being read              | 83990–83991 | outside support (`PhysicalSupported.lockByte`) | both  |
+| Schema load: row `type`/`name`/`tbl_name` against the parsed SQL (`sqlite3CheckObjectName`, `sqlite3_stricmp`) | 127886–127893 | `Object.Agrees` (in `CatalogValid`) | both (the database does not open) |
 | "wrong # of entries in index": every non-partial index's cell count against its table's (counts from `OP_IntegrityCk`, `nRow += nCell` at 83713, stored at 84040) | 147113–147139 | `IndexCountMatches` | both |
-| NOT NULL                                                   | 147278 | `NotNullHolds`                                    | both       |
+| NOT NULL ("NULL value in", with a NaN REAL read as NULL)   | 147296 | `NotNullHolds`; NaN outside support (`RecordSupported`) | both |
+| Non-STRICT type check by affinity: none for BLOB affinity; INTEGER affinity rejects numeric TEXT ("TEXT value in") | 147245, 147323–147350 | TEXT in INTEGER-affinity columns outside support (`TableDef.AffinitySupported`); the check cannot fail on what remains | both |
 | `if( !isQuick )` (147379): "row … missing from index"      | 147407 | `IndexMembership`                                 | full       |
-| "non-unique entry in index"                                | 147468 | `UniqueHolds`                                     | full       |
+| "non-unique entry in index" (each found entry against the next in index order) | 147468 | `UniqueHolds` (agrees given `IndexCorresponds` and `IndexOrdered`) | full |
 | `PRAGMA foreign_key_check` (not an integrity check)        | n/a    | `ForeignKeysHold`                                 | separate   |
 
 ## Layout
@@ -43,10 +46,10 @@ proofs under `Silmaril/Proofs/Formats/Sqlite/Integrity/`.
 
 | Module            | Contents                                                                      |
 |-------------------|-------------------------------------------------------------------------------|
-| `Model`           | Decoded inputs: `Header`, `Cell`, `Leaf`, `Page`, `Database`; schema definitions and `Interpretation`; `Policy` knobs; `Scalar` |
+| `Model`           | Decoded inputs: `Header`, `Cell` (framing and per-column values), `Leaf`, `Page`, `Database`; schema definitions with declared names and affinities, and `Interpretation`; `Policy` knobs; `Scalar` |
 | `Physical`        | `LegalPageSize`, `GeometryValid`, knobs, `Leaf.Layout`, `PageValid`, `Ownership`, and their algorithms |
-| `Catalog`         | Schema rows to `Object`s, `SchemaCellSupported`, `Object.Coherent`, `CatalogValid` |
-| `Rows`            | Table rows (INTEGER PRIMARY KEY as rowid), `RecordSupported`, `NotNullHolds`  |
+| `Catalog`         | Schema rows to `Object`s, `SchemaCellSupported`, `Object.Coherent`, `Object.Agrees`, `CatalogValid` |
+| `Rows`            | Table rows (INTEGER PRIMARY KEY as rowid), `RecordSupported`, `AffinitySupported`, `NotNullHolds` |
 | `Index`           | Expected entries from metadata and rows, `IndexCountMatches`, `IndexMembership`, `UniqueHolds`; derived `IndexCorresponds`; format-level `IndexOrdered` |
 | `ForeignKey`      | `ForeignKeysHold`, the relational view and `Inclusion`                        |
 | `Check`           | Support gates, `PhysicalSpec`, `QuickSpec`, `FullSpec`, `check`, `Verdict`     |
@@ -60,26 +63,34 @@ proofs under `Silmaril/Proofs/Formats/Sqlite/Integrity/`.
 `unsupported gap`. It evaluates in this order:
 
 1. **Physical support** (`PhysicalSupported`). The header page count is
-   authoritative (nonzero, change counter equals version-valid-for). The
-   database uses a rollback journal (read and write versions 1), has no
+   authoritative (nonzero, change counter equals version-valid-for), and the
+   pages end at or before byte 2^30, so the lock-byte page is not among
+   them. The database uses a rollback journal (read and write versions 1), has no
    freelist, auto-vacuum or incremental vacuum, uses UTF-8 and schema format
    1–4. There are no interior pages, no freeblocks, and every cell payload is
    local (`payloadLength ≤ maxLocal`). Otherwise the verdict is `unsupported`.
 2. **Physical checks** (`PhysicalSpec`). These cover geometry, trailing data,
    one entry per header page, and every page a valid leaf. Failure gives
    `invalid`.
-3. **Logical support** (`LogicalSupported`). The interpretation must read
-   every schema row coherently. Table records must have exactly one value per
-   declared column, with NULL in the INTEGER PRIMARY KEY slot. Indexed values
+3. **Logical support** (`LogicalSupported`). Every record's values must
+   decode. TEXT bytes that are not UTF-8 are `unsupported` (gap `text`),
+   since SQLite stores TEXT unchecked. The interpretation must read every
+   schema row's SQL coherently. Table records must have exactly one value per
+   declared column, NULL in the INTEGER PRIMARY KEY slot, and no REAL NaN.
+   No INTEGER-affinity column may hold TEXT (gap `affinity`). Indexed values
    and index records must be integers or NULL. Otherwise the verdict is
    `unsupported`.
-4. **Logical checks.** Quick checks the catalog and ownership, NOT NULL, and
-   every index's entry count against its table's row count. Full also checks
-   that each row's entry is in each index, and UNIQUE. Failure gives
+4. **Logical checks.** Quick checks the catalog: each schema row's type, name
+   and `tbl_name` agree with its SQL, plus ownership. It also checks NOT NULL,
+   and every index's entry count against its table's row count. Full also
+   checks that each row's entry is in each index, and UNIQUE. Failure gives
    `invalid`.
 
 So a physically corrupt page is `invalid` even when its records could not be
-read. `unsupported` claims nothing. It is never a disguised `invalid`.
+read or their values not decoded. `unsupported` claims nothing. It is never a
+disguised `invalid`. In particular, SQL the interpretation does not read is
+`unsupported`. SQL it reads, but which disagrees with its schema row, is a
+malformed schema and `invalid`.
 
 Main theorems (`Check/Thms.lean`), for every decoded database, policy and
 interpretation:
@@ -155,24 +166,76 @@ matching is exact. SQLite's two-ULP tolerance for floating-point values and
 its byte-exact text check under non-BINARY collations do not arise. Every
 index in scope is ordinary and non-partial, so the shared count check applies
 to all of them. UNIQUE ignores keys with a NULL column, since SQLite treats
-NULLs as distinct. Stock SQLite compares each found entry with the next one;
-here UNIQUE is stated on rows, which agrees under membership and counts. The
-comparator, `Scalar = WithBot Int` (NULL first, lexicographic), is used for
-UNIQUE sorting and for `IndexOrdered`.
+NULLs as distinct. Here UNIQUE is stated on rows. Stock SQLite instead
+compares each found entry with the next one in the index's b-tree order, and
+it seeks each row's entry by key. Both stock checks therefore rely on the
+index being ordered. `UniqueHolds` and `IndexMembership` match them when the
+index holds exactly its expected entries (counts and membership,
+`IndexCorresponds`) and is in key order (`IndexOrdered`). On a disordered
+index, which neither profile rejects here, stock can miss a duplicate or
+report a row missing that these statements do not. The comparator,
+`Scalar = WithBot Int` (NULL first, lexicographic), is used for UNIQUE
+sorting and for `IndexOrdered`.
 
-**Names** compare with ASCII case folding, as `sqlite3StrICmp` does.
+**Names** compare with ASCII case folding, as `sqlite3_stricmp` and
+`sqlite3StrICmp` do: only `A`–`Z` fold, and other UTF-8 bytes compare
+exactly. This covers distinct object names, an index's `ON` table, and the
+agreement of each schema row's `type`, `name` and `tbl_name` with its SQL
+(`Object.Agrees`, from `sqlite3CheckObjectName`). A row spelled `QP` on `Q`
+agrees with `CREATE INDEX qp ON q(p)` (fixture `caseOnly`). The index-to-table
+link uses the names the SQL declares, not the row's `tbl_name`.
+
+**Column types.** A non-STRICT table's columns are checked by affinity in
+both stock profiles. A BLOB-affinity column (no declared type) has no check.
+An INTEGER-affinity column must not hold TEXT that NUMERIC affinity would turn
+into a number. The interpretation reports each table's INTEGER-affinity
+columns (`TableDef.integerAffinity`) and must reject every other declared
+type. TEXT in an INTEGER-affinity column is `unsupported`, numeric or not,
+because the slice does not model SQLite's numeric-text grammar. NULL, INTEGER,
+REAL and BLOB values pass the stock check, so it cannot fail in the supported
+domain. A REAL NaN, which SQLite reads as NULL, is `unsupported` too.
+
+## Deliberate differences
+
+Each of these is intentional, so the slice rejects more than stock SQLite:
+
+- **Pointer array.** It must end before the content area. Stock only requires
+  `fragmented + contentStart` to reach past it (`btreeComputeFreeSpace`,
+  line 74923).
+- **Empty payloads.** `checkTreePage` reports "Bad cell header size" only for
+  a non-empty payload whose header-size byte is below 2 (line 83764), so it
+  accepts a zero-length payload. Here a zero-length payload has no record
+  header, so the cell is unframed and the page is `invalid`.
+- **Record framing in both profiles.** Every leaf cell's record header and
+  body must parse (`Record.parse?`), on table and index pages alike, and in
+  the quick profile too. Stock parses each table row's record header in both
+  profiles (lines 147180–147200), but reads index records only in the full profile's
+  seeks. So a quick check here rejects malformed index records that stock
+  quick_check does not look at.
+- **Index keys in quick.** Index records outside the integer/NULL key domain
+  are `unsupported` in both profiles, although only the full profile compares
+  keys. This is a support restriction, not an `invalid` verdict.
+- **Incremental vacuum** with a zero largest root is `unsupported`, where
+  stock reports it.
+
+None of these makes a verdict claim pragma equivalence. They make `invalid`
+or `unsupported` more likely, never `pass`.
 
 ## Trust boundary
 
-- **Schema reader.** `Interpretation : SchemaRow → Option Definition` gives
-  each schema row's SQL its restricted meaning. The slice does not parse SQL,
-  and verdicts are relative to the interpretation. It must return `none` for
-  anything outside the restricted language: CHECK, collations, DESC,
-  expression or partial indexes, WITHOUT ROWID, STRICT, generated columns,
-  views and triggers.
-- **Record decoder.** `Realizes` reads varints with
-  `Varint.readNat?` and records with `Record.parse?` and
-  `Record.Parsed.values? .utf8`. These are the existing readers, reused and
+- **Schema reader.** `Interpretation : String → Option Definition` gives
+  each schema row's SQL text its restricted meaning. That meaning includes
+  the object's name, its `ON` table for an index, and its columns' affinities.
+  It sees only the SQL, never the row's other columns, which are checked
+  against it (`Object.Agrees`). The slice does not parse SQL, and verdicts
+  are relative to the interpretation. It must return `none` for anything
+  outside the restricted language: CHECK, collations, DESC, expression or
+  partial indexes, WITHOUT ROWID, STRICT, generated columns, declared column
+  types other than none and INTEGER affinity, views and triggers. The
+  fixture interpretation is a whitelist of the complete fixture DDL.
+- **Record decoder.** `Realizes` reads varints with `Varint.readNat?`,
+  record framing with `Record.parse?`, and each column's value with
+  `Record.Column.value? .utf8`. These are the existing readers, reused and
   trusted.
 - **Decoder.** `decode?` is untrusted. `checkFile` checks its output against
   `Realizes`, and `Realizes.unique` proves a file has at most one realizing
@@ -197,22 +260,33 @@ Each page is selected by its page-type byte (`PageAt`). For a leaf:
   usable prefix;
 - `reservedTail` and `unallocated` equal to the bytes of those regions.
 
-An unreadable cell is the empty cell (size 0), which the layout rejects. A
-spilled cell keeps its header fields and has size 0 and no record, which is
-outside physical support.
+`cellAt` separates framing from values. A cell without framing is the empty
+cell (size 0), which the layout rejects. That covers a header or payload
+outside the usable prefix, or a record header and body `Record.parse?`
+rejects. A framed cell records one entry per record column. A column whose
+value does not decode (TEXT that is not UTF-8) is `none`, and the cell keeps
+its offset, size and column count. Such a database is `unsupported` after the
+physical checks, never `invalid` because of it (`data/raw-text.db`). A spilled
+cell keeps its header fields and has size 0 and no fields, which is outside
+physical support. `Realizes.unique` and `checkFile_checked` are unchanged by
+this split: `cellAt` is still a function of the page bytes.
 
 ## Not covered
 
 - Interior pages, overflow chains, freeblocks, freelist trunk and leaf pages,
   pointer-map pages, auto-vacuum, WAL, UTF-16 text, and the lock-byte page.
   These are recognized (`Page.interior`, the `Gap` constructors) and
-  answered `unsupported`. The models leave room for each: a new `Page` shape,
+  answered `unsupported`. A database whose pages reach byte 2^30 gets
+  `lockBytePage`, whatever that page holds. The models leave room for each: a new `Page` shape,
   a `Gap` that moves into the specification.
 - Multi-page b-trees. Each object is a single leaf root.
-- Shared by both stock profiles but excluded here: STRICT datatype and
-  affinity checks (line 147307), and CHECK constraints (line 147355, unless
-  `ignore_check_constraints`). They need affinity and expression evaluation.
-  The interpretation must reject such tables, which are then `unsupported`.
+- Shared by both stock profiles but excluded here: STRICT datatype checks
+  (line 147307); the non-STRICT checks for TEXT, REAL and NUMERIC affinity
+  (lines 147323–147350); numeric-text detection for INTEGER affinity (TEXT
+  there is `unsupported`); and CHECK constraints (line 147355, unless
+  `ignore_check_constraints`). They need affinity conversion and expression
+  evaluation. The interpretation must reject such tables, which are then
+  `unsupported`.
 - Full-only stock checks that cannot arise or are excluded:
   - WITHOUT ROWID primary-key order;
   - the two-ULP floating-point tolerance ("imprecise floating-point");
@@ -262,7 +336,7 @@ one-leaf `BTreePages` tree.
 ## Fixtures
 
 The decoded fixtures (`Fixtures/Defs.lean`) mirror the schema and rows of
-`data/valid.db`. Their verdicts are kernel-checked with `decide +kernel` in
+`data/valid.db`, and the text fixtures mirror `data/text.db`'s table `t`. Their verdicts are kernel-checked with `decide +kernel` in
 `Fixtures/Thms.lean`:
 
 | Outcome                                  | Fixtures                                                                |
@@ -271,9 +345,11 @@ The decoded fixtures (`Fixtures/Defs.lean`) mirror the schema and rows of
 | quick passes, full fails (equal cardinality) | `indexWrongValue` (missing row entry), `duplicateUnique` (UNIQUE)    |
 | invalid in both by entry count           | `indexMissing` (2 entries, 3 rows), `indexExtra` (every row found, 4 entries) |
 | full passes, index out of order (format only) | `indexUnordered`                                                   |
-| invalid in both                          | `notNullViolation`, `badPageSize`, `overlappingCells`, `badFragments`, `rowidOrder`, `emptyRecord`, `orphanPage`, `badPageType` |
-| unsupported                              | `interiorRoot`, `overflowCell`, `walHeader`, `interpWithoutQs`          |
-| physical invalidity before logical support | `unknownSql_corrupt`                                                  |
+| invalid in both                          | `notNullViolation`, `badPageSize`, `overlappingCells`, `badFragments`, `rowidOrder`, `emptyRecord`, `orphanPage`, `badPageType`, `textNotNull` |
+| unsupported                              | `interiorRoot`, `overflowCell`, `walHeader`, `interpWithoutQs` (unknown SQL), `lockBytePage`, `integerColumnText` (TEXT in an INTEGER-affinity column), `nanReal`, `rawText` (TEXT not UTF-8; its layout passes, `rawText_physical`) |
+| schema row disagrees with its SQL (invalid) | `renamedIndex`, `wrongIndexTable`, `wrongType`; `caseOnly` (ASCII case only) passes |
+| column affinity, positive                | `textValid` (text in an untyped column), `realInIntegerColumn`          |
+| physical invalidity before logical support | `unknownSql_corrupt`, `rawTextBadFragments`                           |
 | knobs                                    | `reservedTail`, `dirtyUnallocated`, `trailing 7`, `trailing 512`        |
 | foreign keys independent of both         | `danglingReference` (full passes, keys fail), `notNullViolation` (keys hold, quick fails) |
 
@@ -288,6 +364,13 @@ auto-vacuum. Native results with Python's SQLite 3.46.1:
 |------------------|------|--------------------------------------------------------------------|-----------------|-------------|-------------------|
 | `valid.db`       | 3072 | `a6be3b5dc236f8716a3e4a368b55a18edd31420e04579ab5ecd4718d0e6c1f5f` | ok              | ok          | none              |
 | `foreign-key.db` | 3072 | `e29881f8905586a5fea4c7dea98255c7a12fb2b17ea273470c4bf8b481adbfcb` | ok              | ok          | `('q', 2, 'p', 0)` |
+| `text.db`        | 1024 | `895204b24eb135cc4bc1e732cb2a895d2aad140f73ce9283c115df001723eeeb` | ok              | ok          | none              |
+| `raw-text.db`    | 1024 | `2c25fae46817dd6530768df8c2fb15f9027060f88cc8ea31312cc0dbee0b4d6d` | ok              | ok          | none              |
+| `integer-text.db`| 1024 | `ce80f5f76e3231d5ff82dbce42f5d48e967cd3ab5ada2af0fcc3fc6542293ba8` | ok              | ok          | none              |
+
+Here the three text files get `pass`, `unsupported text` and
+`unsupported affinity`. The last two are conservative: stock reports `ok`, and
+this slice makes no claim.
 
 `Fixtures/Examples.lean` runs `checkFile decode?` on these files and on
 in-memory edits of them. The edits cover:
@@ -295,6 +378,12 @@ in-memory edits of them. The edits cover:
 - an index value, keeping the count (quick passes, full fails);
 - a duplicated UNIQUE value (quick passes, full fails);
 - the fragment byte, page type 7 and page type 2;
+- a schema row's name or `tbl_name` against its SQL (`invalid`), its
+  `tbl_name` in another ASCII case (`pass`), and SQL outside the whitelist
+  (`unsupported`);
+- `123` in place of `abc` in `integer-text.db`: numeric text that stock would
+  report, `unsupported` here;
+- the fragment byte of `raw-text.db`, which is still `invalid`;
 - WAL versions, the page size, and the magic string;
 - an unallocated byte, and appended bytes.
 
