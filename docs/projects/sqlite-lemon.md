@@ -12,6 +12,7 @@ against pinned upstream Lemon and SQLite.
 | Logical LALR automaton and lookup laws | [`Table/Defs.lean`](../../Silmaril/Formats/Lemon/Table/Defs.lean), [`Table/Source/Defs.lean`](../../Silmaril/Formats/Lemon/Table/Source/Defs.lean), [`Table/Construction/Defs.lean`](../../Silmaril/Formats/Lemon/Table/Construction/Defs.lean), [`Table/Thms.lean`](../../Silmaril/Formats/Lemon/Table/Thms.lean) | [Logical and packed tables](#logical-and-packed-tables) |
 | Normalized runtime tables and packed lookup | [`Table/Runtime/Defs.lean`](../../Silmaril/Formats/Lemon/Table/Runtime/Defs.lean), [`Table/Runtime/Normalize/Defs.lean`](../../Silmaril/Formats/Lemon/Table/Runtime/Normalize/Defs.lean), [`Table/Runtime/Thms.lean`](../../Silmaril/Formats/Lemon/Table/Runtime/Thms.lean) | [Logical and packed tables](#logical-and-packed-tables) |
 | Bounded push adapter, interpreter, and transaction algebra | [`Table/Runtime/Push/Defs.lean`](../../Silmaril/Formats/Lemon/Table/Runtime/Push/Defs.lean), [`Table/Runtime/Push/Thms.lean`](../../Silmaril/Formats/Lemon/Table/Runtime/Push/Thms.lean), [`Runtime/Execution/Defs.lean`](../../Silmaril/Formats/Lemon/Runtime/Execution/Defs.lean), [`Runtime/Execution/Thms.lean`](../../Silmaril/Formats/Lemon/Runtime/Execution/Thms.lean), [`Transactions/Lemon/Defs.lean`](../../Silmaril/Formats/Sqlite/Sql/Transactions/Lemon/Defs.lean) | [Bounded push and transaction syntax](#bounded-push-and-transaction-syntax) |
+| Grammar derivations and interpreter correspondence | [`Semantics/Defs.lean`](../../Silmaril/Formats/Lemon/Semantics/Defs.lean), [`Semantics/Execution/Thms.lean`](../../Silmaril/Formats/Lemon/Semantics/Execution/Thms.lean) | [Certified grammar derivations](#certified-grammar-derivations) |
 | Parser-object memory contract, native layout/ABI, and ELF transfer | [`Runtime/Defs.lean`](../../Silmaril/Formats/Lemon/Runtime/Defs.lean), [`Runtime/Memory/Defs.lean`](../../Silmaril/Formats/Lemon/Runtime/Memory/Defs.lean), [`Runtime/Memory/Thms.lean`](../../Silmaril/Formats/Lemon/Runtime/Memory/Thms.lean), [`Runtime/Tests.lean`](../../Silmaril/Formats/Lemon/Runtime/Tests.lean) | [Lemon parser objects and linked ELF](lemon-runtime.md) |
 
 ## Quick start and checks
@@ -301,3 +302,47 @@ TRANSACTION;` and `COMMIT;`) and on five synthetic Lean token streams
 error, consumers must check acceptance of the full trace. Named transaction
 suffixes (such as `END TRANSACTION txn;`) and savepoint statements are outside
 the algebra.
+
+## Certified grammar derivations
+
+`Derives` builds a forest of occurrence-labeled syntax trees. A terminal frame
+carries the terminal key that won lookup, while its leaf retains the original
+name and payload. A production consumes frames matching its ordered RHS,
+including compound slots, and attaches children in source order. Epsilon
+productions contribute empty yield. Every successful token push consumes one
+raw token, and the explicit EOF supplies its payload to reductions and consumes
+no token. The root yields exactly the original stream, so each subtree has a
+contiguous token interval within that ordered yield. Callers can carry source
+positions in token payloads. [Grammar definitions](../../Silmaril/Formats/Lemon/Semantics/Defs.lean)
+
+The policy supplies one committed decision per direct cell following precedence
+resolution and default selection. A direct error wins lookup just like any
+other direct cell. After a miss, a token can take one fallback hit, then a
+wildcard hit, and finally the row default. EOF can take its direct cell or the
+default. Precedence belongs to the committed cell for the selected key.
+Substitution leaves the callback's original lookahead and the stored token
+unchanged. [Pinned lookup and shift](https://github.com/sqlite/sqlite/blob/1e4e45df2465b56feeccc75f413be502768f95a9/tool/lempar.c#L549) · [Pinned conflict resolution](https://github.com/sqlite/sqlite/blob/1e4e45df2465b56feeccc75f413be502768f95a9/tool/lemon.c#L1318)
+
+`Policy.check` examines the finite rows, the terminal alphabet with EOF, and
+labeled predecessor edges. Each reduction checks the incoming edges backward
+only to its RHS length, verifies the ordered slots and checks for a goto after
+the pop. At positive depth it rules out the sentinel. `Agreement` supplies
+local equality with the abstract `PushTable` decisions, occurrence metadata
+and gotos, plus validity of successful targets. These premises suffice for
+`run_accepted_iff` on arbitrary token lists. The theorem preserves the full
+syntax trace, including each reduction occurrence, its abstract tree and raw
+lookahead. A derivation gives the maximum decision count per push. Its space
+checks cover shifts and reductions, including epsilon reductions, with the
+sentinel counted in capacity. Exhaustion and overflow are distinct interpreter
+outcomes. [Certificate theorem](../../Silmaril/Formats/Lemon/Semantics/Thms.lean) · [Correspondence](../../Silmaril/Formats/Lemon/Semantics/Execution/Thms.lean)
+
+A shift-reduce edge shifts the raw terminal into a pending control. A goto to
+a pending control reduces during the current push. The next grammar proof
+needs to certify each committed row against the LALR candidate items, the
+ordered precedence survivors and Lemon's default removal and substitutions.
+A code-free unary goto fold also needs a local witness for its chain of omitted
+occurrences. That witness must reconstruct the grammar nodes while preserving
+the stored major and erasing those occurrences from the runtime callback
+trace. Full SQLite instantiation needs those witnesses and the independent
+packed-table agreement certificate. SQLite's C actions, growable-stack
+allocation and tokenizer remain outside this theorem. [Pinned compression](https://github.com/sqlite/sqlite/blob/1e4e45df2465b56feeccc75f413be502768f95a9/tool/lemon.c#L5170)
