@@ -50,6 +50,13 @@ the recovered instant.
 [Pinned modifier](https://github.com/sqlite/sqlite/blob/57520227c95396ce39ba6ecaac8d475b78dd3964/src/date.c#L794-L835) ·
 [Native fixture](../../tests/formats/sqlite-datetime-effects/native.c)
 
+The `start of day`, `start of month` and `start of year` branches
+install midnight after a YMD reset. In the fixtures outside either
+end of the iJD interval, each callback receives Unix second
+`946684800` and the UTC provider yields `2000-01-01 00:00:00.000`.
+The corresponding calls without localtime return SQL NULL.
+[Pinned start branch](https://github.com/sqlite/sqlite/blob/57520227c95396ce39ba6ecaac8d475b78dd3964/src/date.c#L968-L1010)
+
 The weekday branch also recomputes the default iJD after a YMD range
 reset. `datetime(0,'-1 day','weekday +1',…)` then advances to Monday
 2000-01-03 and sends Unix second `946857600` to localtime. A year shift

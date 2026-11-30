@@ -123,6 +123,23 @@ static void query(sqlite3 *db, const char *sql, int code, size_t columns,
     sqlite3_finalize(stmt);
 }
 
+static void start_reset_cases(sqlite3 *db) {
+    const char *inputs[] = {"0,'-1 day'", "'9999-12-31 23:59:59.999','+0.001 seconds'"};
+    const char *units[] = {"day", "month", "year"};
+    for (size_t i = 0; i < sizeof(inputs) / sizeof(inputs[0]); ++i) {
+        for (size_t j = 0; j < sizeof(units) / sizeof(units[0]); ++j) {
+            char sql[256];
+            const int length = snprintf(sql, sizeof(sql),
+                "SELECT datetime(%s,'start of %s','localtime','subsec'),"
+                "datetime(%s,'start of %s')", inputs[i], units[j], inputs[i], units[j]);
+            running_case = "start-of reset probe";
+            require(length >= 0 && (size_t)length < sizeof(sql), "format SQL");
+            query(db, sql, SQLITE_ROW, 2, (const char *[]){"2000-01-01 00:00:00.000", NULL},
+                  "R", (sqlite3_int64[]){946684800});
+        }
+    }
+}
+
 static void strftime_clock_range(sqlite3 *db) {
     clock_reading = INT64_C(464269060799999);
     query(db, "SELECT strftime('%F %T %f')", SQLITE_ROW, 1,
@@ -191,6 +208,7 @@ int main(void) {
               SQLITE_ROW, 4,
               (const char *[]){"2000-01-03 00:00:00.000", NULL, "2000-01-02 00:00:00.000", NULL},
               "RR", (sqlite3_int64[]){946857600, 946771200});
+        start_reset_cases(db);
         query(db, "SELECT timediff('2023-03-01','2023-01-31')",
               SQLITE_ROW, 1, (const char *[]){"+0000-00-29 00:00:00.000"}, "", NULL);
     }

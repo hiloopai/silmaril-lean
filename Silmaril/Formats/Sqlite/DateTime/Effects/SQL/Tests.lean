@@ -204,6 +204,18 @@ private def recoveredCaches (state : DateState) : Bool :=
 #guard ["day", "year", "month"].all fun unit =>
   observe .datetime (boundArgs unit) utcProvider == some ([], .value .null, .beginStep)
 
+-- Both grid boundaries reset YMD. Start modifiers still fill HMS at
+-- midnight, so the next effect queries the same default-date second.
+private def rangeResetInputs : List (List SqlValue) :=
+  [[.integer 0, text "-1 day"], [text "9999-12-31 23:59:59.999", text "+0.001 seconds"]]
+
+#guard rangeResetInputs.all fun input =>
+  ["day", "month", "year"].all fun unit =>
+    let args := input ++ [text ("start of " ++ unit)]
+    observe .datetime args utcProvider == some ([], .value .null, .beginStep) &&
+    observe .datetime (args ++ [text "localtime", text "subsec"]) utcProvider ==
+      some ([.localtime .localtimeR 946684800], result "2000-01-01 00:00:00.000", .beginStep)
+
 -- Weekday and fixed-unit shifts update iJD even while a prior cache reset
 -- leaves the error flag set. Only a successful localtime clears that flag.
 private def weekdayAfterReset : List SqlValue :=
