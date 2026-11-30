@@ -643,7 +643,8 @@ private def signedId (bytes : KBytes) (value : Table) : Except Error Int := do
   let word ← scalar bytes value 0 8
   return if word < 2^63 then Int.ofNat word else (Int.ofNat word) - 2^64
 
-private def dictionaryField (bytes : KBytes) (pos : Nat) : Except Error Field := do
+private def dictionaryFieldWith {α : Type} (bytes : KBytes) (pos : Nat)
+    (indexType : Table → Except Error α) (defaultIndex : α) : Except Error (Field × α) := do
   let value ← table bytes pos
   tableShape value 7
   let name ← string bytes value 0
@@ -656,13 +657,17 @@ private def dictionaryField (bytes : KBytes) (pos : Nat) : Except Error Field :=
   let dict ← table bytes dictPos
   tableShape dict 4
   let id ← signedId bytes dict
-  if let some indexPos ← reference bytes dict 1 then
-    checkSignedInteger bytes (← table bytes indexPos) 32
+  let index ← match ← reference bytes dict 1 with
+    | none => pure defaultIndex
+    | some indexPos => indexType (← table bytes indexPos)
   let ordered ← bool bytes dict 2
   if (← scalar bytes dict 3 2) ≠ 0 then throw (.unsupported .dictionary)
   emptyVector bytes value 5 4 4 .nested
   emptyVector bytes value 6 4 4 .customMetadata
-  return ⟨name, nullable, id, ordered⟩
+  return (⟨name, nullable, id, ordered⟩, index)
+
+private def dictionaryField (bytes : KBytes) (pos : Nat) : Except Error Field :=
+  (dictionaryFieldWith bytes pos (fun index => checkSignedInteger bytes index 32) ()).map Prod.fst
 
 private def replacementFeature (replacement : Bool) (bytes : KBytes) (payload : Table) :
     Except Error Bool := do
@@ -752,9 +757,9 @@ public def MixedFlatField.dictionary? : MixedFlatField → Option Dictionary.Fie
 
 private def mixedFieldWith {α β : Type} (bytes : KBytes) (pos : Nat)
     (plainType : Nat → Table → Except Error α) (plain : String → Bool → α → β)
-    (dictionary : Field → β) : Except Error β := do
+    (dictionary : Nat → Except Error β) : Except Error β := do
   if (← reference bytes (← table bytes pos) 4).isSome then
-    return dictionary (← dictionaryField bytes pos)
+    dictionary pos
   else
     fieldWith bytes pos plainType plain
 
@@ -780,15 +785,58 @@ public def readMixedFields (limits : Limits) (bytes : KBytes) : Except Error (Li
   readMixedFieldsWith limits bytes (fun pos =>
     mixedFieldWith bytes pos (fun tag payload =>
       if tag = 2 then checkSignedInteger bytes payload 32 else .error (.unsupported (.fieldType tag)))
-      (fun name nullable _ => .int32 name nullable) .dictionary) MixedField.dictionary?
+      (fun name nullable _ => .int32 name nullable) (fun pos => (dictionaryField bytes pos).map .dictionary))
+    MixedField.dictionary?
 
 private def mixedFlatField (bytes : KBytes) (pos : Nat) : Except Error MixedFlatField :=
   mixedFieldWith bytes pos (primitiveFieldType bytes) (fun name nullable kind => .plain ⟨name, nullable, kind⟩)
-    .dictionary
+    (fun pos => (dictionaryField bytes pos).map .dictionary)
 
 /-- Read both flat primitive value fields and dictionary fields in schema order. -/
 public def readMixedFlatFields (limits : Limits) (bytes : KBytes) : Except Error (List MixedFlatField) :=
   readMixedFieldsWith limits bytes (mixedFlatField bytes) MixedFlatField.dictionary?
+
+public inductive IndexWidth where
+  | i8 | i16 | i32 | i64
+  deriving DecidableEq, Repr
+
+@[expose] public def IndexWidth.bytes : IndexWidth → Nat
+  | .i8 => 1
+  | .i16 => 2
+  | .i32 => 4
+  | .i64 => 8
+
+public inductive SignedMixedField where
+  | plain (field : Arrow.Field)
+  | dictionary (field : Dictionary.Field) (width : IndexWidth)
+  deriving DecidableEq, Repr
+
+public def SignedMixedField.dictionary? : SignedMixedField → Option Dictionary.Field
+  | .plain _ => none
+  | .dictionary field _ => some field
+
+private def signedIndexWidth (bytes : KBytes) (payload : Table) : Except Error IndexWidth := do
+  tableShape payload 2
+  let width ← scalar bytes payload 0 4
+  let signed ← bool bytes payload 1
+  let index ← match width with
+    | 8 => pure .i8
+    | 16 => pure .i16
+    | 32 => pure .i32
+    | 64 => pure .i64
+    | _ => throw (.malformed .flatbuffer)
+  if !signed then throw (.unsupported .fieldInteger)
+  return index
+
+/-- Read a mixed little-endian V5 Schema with per-field signed dictionary
+indices. An omitted Arrow index type defaults to signed Int32. -/
+public def readSignedMixedFields (limits : Limits) (bytes : KBytes) :
+    Except Error (List SignedMixedField) :=
+  readMixedFieldsWith limits bytes (fun pos =>
+    mixedFieldWith bytes pos (primitiveFieldType bytes) (fun name nullable kind => .plain ⟨name, nullable, kind⟩)
+      (fun pos => (dictionaryFieldWith bytes pos (signedIndexWidth bytes) .i32).map
+        fun (field, width) => .dictionary field width))
+    SignedMixedField.dictionary?
 
 public structure MixedFileFooter where
   fields : List MixedFlatField

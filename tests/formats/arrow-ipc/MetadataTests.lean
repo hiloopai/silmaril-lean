@@ -9,6 +9,7 @@ import Silmaril.Formats.Arrow.Dictionary.Stream.Tests
 import Silmaril.Formats.Arrow.Dictionary.Stream.Two.Tests
 import Silmaril.Formats.Arrow.Dictionary.Stream.Many.Tests
 import Silmaril.Formats.Arrow.Dictionary.Stream.Mixed.Tests
+import Silmaril.Formats.Arrow.Dictionary.Stream.Mixed.Signed.Tests
 import Silmaril.Formats.Arrow.Dictionary.Stream.Mixed.Utf8.Tests
 import Silmaril.Formats.Arrow.Dictionary.Stream.Mixed.Utf8.Writer.Tests
 import Silmaril.Formats.Arrow.Dictionary.Stream.Many.Delta.Tests
@@ -456,6 +457,7 @@ public def main (args : List String) : IO Unit := do
   Dictionary.Stream.Two.Tests.run
   Dictionary.Stream.Many.Tests.run
   Dictionary.Stream.Mixed.Tests.run
+  Dictionary.Stream.Mixed.Signed.Tests.run
   Dictionary.Stream.Mixed.Utf8.Tests.run
   Dictionary.Stream.Mixed.Utf8.Writer.Tests.run streamDirectory
   Dictionary.Stream.Many.Delta.Tests.run

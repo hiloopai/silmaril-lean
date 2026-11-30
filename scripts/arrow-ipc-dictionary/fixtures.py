@@ -786,6 +786,75 @@ def check_mixed_utf8_dictionary_file(regenerate):
     print("file-mixed-dictionary-utf8-int32: bad-offset mutation rejected by PyArrow")
 
 
+def check_mixed_signed_dictionary_stream(regenerate):
+    index_types = {1: pa.int8(), 3: pa.int64(), 4: pa.int16(), 5: pa.int32()}
+    schema = pa.schema([
+        pa.field("label", pa.string()),
+        pa.field("small", pa.dictionary(index_types[1], pa.string())),
+        pa.field("count", pa.int32(), nullable=False),
+        pa.field("wide", pa.dictionary(index_types[3], pa.string())),
+        pa.field("middle", pa.dictionary(index_types[4], pa.string())),
+        pa.field("regular", pa.dictionary(index_types[5], pa.string()), nullable=False),
+    ])
+    dictionaries = {
+        1: ["first"] + [""] * 126 + ["edge"],
+        3: ["東京", None, "雪"],
+        4: [""] * 256 + ["256", "257"],
+        5: ["normal", "é"],
+    }
+    supplied = [
+        [["", None, "α", "🍐"], [127, None, 0, 127], [-1, 4, -2147483648, 2147483647],
+         [2, 1, None, 0], [257, 256, None, 0], [1, 0, 0, 1]],
+        [[], [], [], [], [], []],
+        [["été", None], [0, 127], [7, -10], [0, None], [257, 256], [0, 1]],
+    ]
+    produced = write_mixed_utf8_dictionary(ipc.new_stream, schema, dictionaries, supplied)
+    path = HERE / "mixed-signed-dictionary-indices.arrows"
+    if regenerate:
+        path.write_bytes(produced)
+    source = path.read_bytes()
+    assert source == produced
+    carrier = pa.BufferReader(source)
+    messages = []
+    spans = []
+    start = 0
+    for message in ipc.MessageReader.open_stream(carrier):
+        assert message.metadata_version == ipc.MetadataVersion.V5
+        spans.append((start, 8 + message.metadata.size))
+        messages.append(dictionary_header(message.metadata.to_pybytes())
+                        if message.type == "dictionary" else message.type)
+        start = carrier.tell()
+    assert messages == [
+        "schema", (0, False), (1, False), (2, False), (3, False), "record batch", "record batch", "record batch",
+    ]
+    assert source[start:] == b"\xff" * 4 + b"\0" * 4
+    with ipc.open_stream(source) as reader:
+        assert reader.schema == schema
+        for batch, values in zip(reader, supplied, strict=True):
+            check_mixed_utf8_dictionary_batch(batch, values, dictionaries)
+
+    # Width-specific mutation of the last record's first Int64 index. The
+    # value 2**32 would look like zero after a narrowing conversion.
+    offset, metadata_length = spans[-1]
+    record = target(source, table_slot(source, target(source, offset + 8), 2))
+    buffers = target(source, table_slot(source, record, 2))
+    wide_offset, wide_size = struct.unpack_from("<qq", source, buffers + 4 + 8 * 16)
+    assert wide_size == 16
+    corrupt = bytearray(source)
+    assert struct.unpack_from("<q", corrupt, offset + metadata_length + wide_offset) == (0,)
+    struct.pack_into("<q", corrupt, offset + metadata_length + wide_offset, 2**32)
+    with ipc.open_stream(bytes(corrupt)) as reader:
+        for values in supplied[:-1]:
+            check_mixed_utf8_dictionary_batch(reader.read_next_batch(), values, dictionaries)
+        try:
+            reader.read_next_batch().validate(full=True)
+        except pa.ArrowInvalid as error:
+            assert "4294967296" in str(error), error
+        else:
+            raise AssertionError("PyArrow accepted the out-of-range Int64 index")
+    print(f"{path.name}: all widths and Int64 out-of-range mutation checked with PyArrow {pa.__version__}")
+
+
 def main():
     import argparse
 
@@ -815,6 +884,7 @@ def main():
     check_mixed_dictionary_stream(args.regenerate)
     check_mixed_utf8_dictionary_stream(args.regenerate)
     check_mixed_utf8_dictionary_file(args.regenerate)
+    check_mixed_signed_dictionary_stream(args.regenerate)
 
 
 if __name__ == "__main__":
