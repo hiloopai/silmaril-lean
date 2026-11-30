@@ -16,6 +16,7 @@ static size_t count;
 static int alternate_count;
 static int fail_on_alternate;
 static int fail_legacy;
+static sqlite3_int64 clock_reading = -1;
 static const char *running_case;
 
 static void require(int condition, const char *detail) {
@@ -55,7 +56,7 @@ static int alternate(const void *input, void *output) {
 static int clock64(sqlite3_vfs *vfs, sqlite3_int64 *out) {
     (void)vfs;
     record('I', 0);
-    *out = -1;
+    *out = clock_reading;
     return SQLITE_OK;
 }
 
@@ -162,6 +163,23 @@ int main(void) {
         query(db, sql, SQLITE_ERROR, 0, NULL, trace, args);
         fail_on_alternate = 0;
     }
+    clock_reading = INT64_C(210866760001123);
+    const char *pipeline = "SELECT datetime('subsec','localtime','localtime','+1 minute')";
+    if (TEST_PROFILE == OMITTED) {
+        query(db, pipeline, SQLITE_ROW, 1, (const char *[]){NULL}, "I", NULL);
+    } else {
+        query(db, pipeline, SQLITE_ROW, 1, (const char *[]){"1969-12-31 23:31:01.123"},
+              TEST_PROFILE == REENTRANT ? "IA" : "ISA", (sqlite3_int64[]){0, 1, 1});
+    }
+    query(db, "SELECT strftime(NULL,'now','localtime')",
+          SQLITE_ROW, 1, (const char *[]){NULL}, "", NULL);
+    query(db, "SELECT strftime('%Q','subsec')",
+          SQLITE_ROW, 1, (const char *[]){NULL}, "I", NULL);
+    query(db, "SELECT datetime('now','bad modifier','localtime')",
+          SQLITE_ROW, 1, (const char *[]){NULL}, "I", NULL);
+    clock_reading = INT64_C(464269060800000);
+    query(db, "SELECT datetime(),datetime('now')",
+          SQLITE_ROW, 2, (const char *[]){"0000-00-00 00:00:00", NULL}, "I", NULL);
     sqlite3_test_control(SQLITE_TESTCTRL_LOCALTIME_FAULT, 0);
     close_clock(db, &base);
 
