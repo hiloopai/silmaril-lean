@@ -1,6 +1,6 @@
 module
 
-import Silmaril.Elf.Corpus.SqliteLeaves.Thms
+import Silmaril.Elf.Corpus.SqliteLeaves.Artifact.Thms
 import Silmaril.Data.IncludeBytes.Kernel
 
 /- Copied beside the SHA-256-checked artifact by check.sh. The script appends

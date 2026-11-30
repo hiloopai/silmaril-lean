@@ -35,6 +35,18 @@ open Silmaril.X86.Ext (Returns)
 private def profile : Profile := .$profile
 example : profile.sha256 = "$digest" := by decide +kernel
 example : (placementReader profile .memRoundup 1).run (kread K) = none := by decide +kernel
+example : accepts profile .memRoundup
+    { approved profile .memRoundup with artifactDigest := "wrong" } Entry.memRoundup.code = false :=
+  by decide +kernel
+example : accepts profile .memRoundup
+    { approved profile .memRoundup with entryId := "sqlite3AbsInt32" }
+      Entry.memRoundup.code = false := by decide +kernel
+
+set_option maxRecDepth 100000 in
+set_option maxHeartbeats 0 in
+theorem relocations : FileRelocations file profile :=
+  fileRelocations_of_kbytes K.wf_true K.toByteArray_eq (by decide +kernel)
+#print axioms relocations
 LEAN
   local name off
   for name in versionNumber threadsafe memRoundup; do
@@ -48,6 +60,10 @@ LEAN
 theorem ${name}File : FileEntry file profile .$name 0 $off :=
   fileEntry_of_kbytes K.wf_true K.toByteArray_eq (by decide +kernel) (by decide +kernel)
 
+theorem ${name}Extracted :
+    extractFunction file profile .$name 0 = some ($off, elfFunction profile .$name Entry.$name.code) :=
+  extract_of_fileEntry ${name}File relocations
+
 theorem ${name}Run {m : MState} {exit : Word}
     (mapped : MappedFromFile file $off (Entry.$name.code.length) m
       (BitVec.ofNat 64 (Entry.$name.address profile)))
@@ -60,7 +76,7 @@ LEAN
   done
   echo 'end SqliteLeafReplay' >> "$scratch/Replay.lean"
   "$lake" env lean -DwarningAsError=true "$scratch/Replay.lean"
-  echo "$profile: $digest, three symbols and return proofs checked"
+  echo "$profile: $digest, dynamic relocations, three extracted symbols and return proofs checked"
 }
 
 "$lake" build --wfail +Silmaril.Elf.Corpus.SqliteLeaves.Corpus.Thms

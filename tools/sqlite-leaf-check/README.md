@@ -1,8 +1,9 @@
 # SQLite x86-64 leaf checker
 
 The checker proves the exact final machine state of three SQLite 3.54.1
-functions under `Silmaril.X86.Ext.step`. Each function is checked against its
-own symbol and file span in both profiles.
+functions under `Silmaril.X86.Ext.step`. The per-function checker takes a
+`FunctionObject` and a rule/contract request. The ELF fixtures separately check
+where each object came from in both profiles.
 
 | Profile | Full ELF SHA-256 | `sqlite3_libversion_number` | `sqlite3_threadsafe` | `sqlite3MemRoundup` |
 | --- | --- | ---: | ---: | ---: |
@@ -16,7 +17,25 @@ artifact reproduces the digest recorded in the compiler comparison.
 [Corpus ELF](../../corpus/elf/sqlite/x86_64/libsqlite3.so) ·
 [Matrix generation and results at the pinned revision](https://github.com/hiloopai/silmaril-lean/tree/a29561a4a16ee37a98e569412a4b8ede52e47793/reports/sqlite/elf-comparison)
 
-## Replay
+## Per-function API
+
+Import `Silmaril.Elf.Corpus.SqliteLeaves.Thms` for the checker. A
+`FunctionObject` carries the name, addressed region and bytes, entry offset
+relative to the region, ABI, and relocation offsets. The body occupies the
+remainder of the region from the entry. The supported leaves use SysV AMD64
+and have empty relocation lists. Their exact instruction templates have no
+external bindings. An explicit load bias resolves the region address when
+applying the execution theorem.
+
+`search` returns the approved rule/contract for a supported object. `check`
+validates a proposed pair and returns the selected internal contract.
+`function_returns` uses that result, executable body bytes at the resolved
+entry, and a valid SysV call state. The smoke tests exercise a standalone
+region with a nonzero entry offset and load bias.
+[Checker API](../../Silmaril/Elf/Corpus/SqliteLeaves/Thms.lean) ·
+[Function-only smoke checks](Checks.lean)
+
+## ELF replay
 
 Run from the root with the repository Lean toolchain, Bash and `sha256sum`.
 
@@ -31,11 +50,14 @@ shared-object header, page-aligned load bias, file and memory bounds of the
 load segments, and unique RX segment covering each entry. It checks the
 function name, type, binding, extent and address through the symbol and string
 tables, and checks the executable section's translation to the same file
-offset. Each theorem checks the exact bytes across the full symbol extent.
-The SHA-256 computation runs in the host tool. The section, segment, symbol,
-and instruction checks run in the kernel over the included file bytes.
-[File checker and contracts](../../Silmaril/Elf/Corpus/SqliteLeaves/Defs.lean) ·
-[Replay interface](../../Silmaril/Elf/Corpus/SqliteLeaves/Thms.lean) ·
+offset. The separate relocation check reads the linked objects' dynamic RELA
+and PLT RELA tables. Both fixtures use supported eight-byte relocations whose
+write spans are disjoint from every selected function. The extractor then
+returns the function object and file offset, with proofs of the exact body
+bytes across the full symbol extent. The SHA-256 computation runs in the
+host tool. The relocation, section, segment, symbol, and instruction checks
+run in the kernel over the included file bytes.
+[ELF extraction and replay](../../Silmaril/Elf/Corpus/SqliteLeaves/Artifact/Thms.lean) ·
 [Corpus theorems](../../Silmaril/Elf/Corpus/SqliteLeaves/Corpus/Thms.lean)
 
 To reproduce the alternate profile on Debian 13 with Clang 19, GNU binutils
@@ -99,14 +121,14 @@ instructions. [Machine semantics](../../Silmaril/X86/Ext/Machine.lean) ·
 
 ## Matching and bitvector normalization
 
-`accepts` uses a finite allowlist keyed by the four candidate strings
-`artifactDigest`, `entryId`, `ruleId`, and `contractId`. These are the fields
-of a provisional `silmaril/validation-map/v1` row. The replay interface takes
-them as data and compares them with the internal profile and entry. It then
-checks exact equality to the byte template. The smoke checks cover unknown
-entries, a digest from the other profile, an arbitrary Lean name as a rule,
-a flag-preservation claim on the rounding leaf, a changed immediate, a missing
-stack backing byte and an incorrect return address.
+The optional ELF adapter accepts the four strings `artifactDigest`, `entryId`,
+`ruleId`, and `contractId` from a provisional `silmaril/validation-map/v1` row.
+It validates the digest and entry against the pinned fixture and passes only
+the rule/contract request and function object to the checker. The fixtures
+reject mismatched digest and entry claims. The object checks reject unknown
+names, arbitrary rule names, incompatible flags contracts, altered bytes,
+and unsupported ABI, entry offset and relocation metadata. The call-state
+checks reject missing stack backing and incorrect return words.
 
 The direct instruction template proves the two constant returns. For the
 rounding leaf, the restricted decoder projects the LEA displacement and AND

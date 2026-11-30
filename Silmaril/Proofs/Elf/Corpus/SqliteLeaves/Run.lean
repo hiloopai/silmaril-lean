@@ -10,8 +10,6 @@ namespace Silmaril.Elf.Corpus.SqliteLeaves
 open Silmaril.X86 (Byte Word State MState popWord wordOfBytes?_encodeWords)
 open Silmaril.X86.Ext
 open Silmaril.Machine.LittleEndian (encodeWords)
-open Silmaril.X86.Link (Blob)
-open Silmaril.Elf.Link.DynElf (blobRead)
 
 private theorem return_step {exit base : Word} {bytes : List Byte} {m : MState}
     {off : Nat} (loaded : Loaded m.memory base bytes)
@@ -142,33 +140,18 @@ theorem signed_roundup (x : BitVec 32) (h : x.toNat ≤ 2147483640) :
   change 2 * (8 * ((x.toNat + 7) / 8)) < 4294967296
   omega
 
-private theorem valueLE_injective {a b : List Byte} (len : a.length = b.length)
-    (value : Blob.valueLE a = Blob.valueLE b) : a = b := by
-  induction a generalizing b with
-  | nil => cases b <;> simp_all
-  | cons x xs ih =>
-    cases b with
-    | nil => simp at len
-    | cons y ys =>
-      have hx := x.isLt
-      have hy := y.isLt
-      simp only [Blob.valueLE] at value
-      have head : x = y := BitVec.eq_of_toNat_eq (by omega)
-      have tail : Blob.valueLE xs = Blob.valueLE ys := by omega
-      exact congrArg₂ List.cons head (ih (by simpa using len) tail)
+theorem check_body {f : FunctionObject} {request : RuleRequest} {e : Entry}
+    (accepted : check f request = some e) : f.body = e.code := by
+  have found := (Option.filter_eq_some_iff.mp accepted).1
+  have matched := List.find?_some found
+  exact (of_decide_eq_true (show matchesEntry f e = true from matched)).2.2.2.2
 
-theorem replay_sound {file : Blob} {p : Profile} {e : Entry} {off : Nat} {base exit : Word}
-    {m : MState} (row : Candidate) (code : List Byte)
-    (accepted : accepts p e row code = true)
-    (fileEntry : FileEntry file p e base.toNat off)
-    (mapped : MappedFromFile file off code.length m (base + BitVec.ofNat 64 (e.address p)))
-    (rip : m.core.rip = base + BitVec.ofNat 64 (e.address p))
-    (call : CallReady m exit) : Returns exit m (e.final m exit) := by
-  have eq : code = e.code := (of_decide_eq_true accepted).2
-  subst code
-  obtain ⟨fetched, len, read, loaded⟩ := mapped
-  rw [fileEntry.2, Option.some.injEq] at read
-  have eq : fetched = e.code := valueLE_injective len read.symm
-  exact template_sound e (eq ▸ loaded) rip call
+theorem check_sound {f : FunctionObject} {request : RuleRequest} {e : Entry}
+    {bias exit : Word} {m : MState} (accepted : check f request = some e)
+    (loaded : Loaded m.memory (f.entry bias) f.body)
+    (rip : m.core.rip = f.entry bias) (call : CallReady m exit) :
+    Returns exit m (e.final m exit) := by
+  rw [check_body accepted] at loaded
+  exact template_sound e loaded rip call
 
 end Silmaril.Elf.Corpus.SqliteLeaves

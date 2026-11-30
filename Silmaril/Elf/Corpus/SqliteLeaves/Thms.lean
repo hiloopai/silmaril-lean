@@ -1,27 +1,14 @@
 module
 
 public import Silmaril.Elf.Corpus.SqliteLeaves.Defs
-public import Silmaril.Elf.Staged.Reader.Thms
 import Silmaril.Proofs.Elf.Corpus.SqliteLeaves.Run
-import Silmaril.Elf.Link.Dyn.Elf.Thms
 
 public section
 
 namespace Silmaril.Elf.Corpus.SqliteLeaves
 
-open Silmaril.X86 (Byte Word MState)
+open Silmaril.X86 (Word MState)
 open Silmaril.X86.Ext (Loaded Returns)
-open Silmaril.X86.Link (Blob)
-open Silmaril.Elf.Link.DynElf (Rd blobRead)
-open Silmaril.Elf.Staged.Reader (kread sub_kbytes)
-
-/-- Kernel reads of the included bytes establish the checked file entry. -/
-theorem fileEntry_of_kbytes {k : KBytes} (wf : k.wf = true) {raw : ByteArray}
-    (same : k.toByteArray = raw) {p : Profile} {e : Entry} {base off : Nat}
-    (placement : (placementReader p e base).run (kread k) = some off)
-    (bytes : kread k off e.code.length = some (Blob.valueLE e.code)) :
-    FileEntry (blobOf ⟨raw⟩) p e base off :=
-  ⟨Rd.run_mono (sub_kbytes wf same) _ _ placement, sub_kbytes wf same _ _ _ bytes⟩
 
 /-- Execution of the selected byte template from entry through its first return. -/
 theorem template_returns (e : Entry) {exit base : Word} {m : MState}
@@ -29,20 +16,21 @@ theorem template_returns (e : Entry) {exit base : Word} {m : MState}
     (call : CallReady m exit) : Returns exit m (e.final m exit) :=
   template_sound e loaded rip call
 
-/-- Successful replay yields the exact final state, with the runtime code
-related to bytes read from the checked on-disk ELF placement. -/
-theorem replay {file : Blob} {p : Profile} {e : Entry} {off : Nat} {base exit : Word}
-    {m : MState} (row : Candidate) (code : List Byte)
-    (accepted : accepts p e row code = true)
-    (fileEntry : FileEntry file p e base.toNat off)
-    (mapped : MappedFromFile file off code.length m (base + BitVec.ofNat 64 (e.address p)))
-    (rip : m.core.rip = base + BitVec.ofNat 64 (e.address p))
-    (call : CallReady m exit) : Returns exit m (e.final m exit) :=
-  replay_sound row code accepted fileEntry mapped rip call
+/-- A checked function object has the exact effects of its selected contract. -/
+theorem function_returns {f : FunctionObject} {request : RuleRequest} {e : Entry}
+    {bias exit : Word} {m : MState} (accepted : check f request = some e)
+    (loaded : Loaded m.memory (f.entry bias) f.body)
+    (rip : m.core.rip = f.entry bias) (call : CallReady m exit) :
+    Returns exit m (e.final m exit) :=
+  check_sound accepted loaded rip call
 
 /-- Decode the entire rounding span and validate its projected bitvector expression. -/
-theorem roundup_lift :
-    liftRoundup Entry.memRoundup.code = some ⟨7, 0xfffffff8⟩ := by decide +kernel
+theorem roundup_lift {f : FunctionObject}
+    (accepted : check f Entry.memRoundup.request = some .memRoundup) :
+    liftRoundup f = some ⟨7, 0xfffffff8⟩ := by
+  unfold liftRoundup
+  rw [check_body accepted]
+  decide +kernel
 
 /-- Symbolic bit normalization checks the projected expression for every input. -/
 theorem roundup_normalizes (x : BitVec 32) :

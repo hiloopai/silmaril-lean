@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.Elf.Corpus.SqliteLeaves.Thms
+public import Silmaril.Elf.Corpus.SqliteLeaves.Artifact.Thms
 public import Silmaril.Elf.Staged.Corpus.Sqlite.X8664.Libsqlite3So.Bytes
 
 public section
