@@ -68,6 +68,7 @@ other kinds of execution steps need their own preservation proofs.
   fully covered multi-entry view can add a fresh synthetic root with edges
   to every entry and use the existing rooted dominance API. The component
   checker gives parent IDs the role of presentation metadata.
+  [Rooted call-graph dominance guide](call-dominance.md) ·
   [Rooted graph API](../../Silmaril/Automata/Graph/Thms.lean)
 
 ## DASL value format
