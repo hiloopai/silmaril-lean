@@ -67,3 +67,33 @@ selecting a null cell. The emitted file is pinned at SHA-256
 Native controls exercise a wrong typed base, duplicate IDs, a null index in
 a required field, a live index beyond its base, an in-base index above its
 wire width, shared limits, and an empty Int32 base with zero records.
+
+## Append-only indexed reading
+
+`Dictionary.File.Mixed.Values.Delta.readIndex` opts into one full typed
+base per declared ID followed by zero or more appends to that ID. It
+rejects a delta before its base, an undeclared ID, and a second full
+update. The shared indexed-delta preflight checks extents, overlaps,
+entries, padded dictionary bytes, decoded entries, accumulated copy
+work, and width-based record work before decoding dictionary bodies.
+
+Dictionary updates use their schema-declared value layout and are folded
+in dictionary-footer order. All records use the resulting dictionaries,
+including records physically before a referenced base or delta. Record
+selection and sequential observation use record-footer order. The
+`Index.final_lookup` and `fold_appends` laws identify per-ID
+concatenation, and `Index.final_typed` identifies the declared type of
+each accumulated cell. `Index.update_exact` and the shared record index
+prove original dictionary buffers and original width-sized record slots.
+`Index.dictionary_slot` relates original validity to expanded nulls.
+A failed sequential read retains the successful footer prefix, and a
+later ordinal can still be read independently.
+
+PyArrow 26.0.1 produces and reads
+`file-mixed-dictionary-value-deltas.arrow` with three appends across two
+value kinds and four batches. The separately pinned relocation moves intact
+frames and reverses two Int32 delta descriptors in the dictionary footer.
+The first physical record then uses indices from physically later deltas.
+Both readers agree on the changed Int32 lookup and the unchanged UTF-8 lookup.
+Native controls include a UTF-8 delta relabeled as Int32 and an invalid
+live index in the second footer record. [Fixture hashes](../../scripts/arrow-ipc-dictionary/SHA256SUMS)

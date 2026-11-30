@@ -1263,6 +1263,65 @@ def check_mixed_dictionary_value_deltas(regenerate):
     print(f"{path.name}: genuine per-ID typed deltas, original batch snapshots and synthetic future-index refusal by PyArrow {pa.__version__}")
 
 
+def check_mixed_dictionary_value_delta_file(regenerate):
+    schema, _, _ = mixed_dictionary_values_case()
+    base = {1: [-2147483648, None], 3: ["é", None]}
+    numeric = {1: base[1] + [2147483647, None], 3: base[3]}
+    both = {1: numeric[1], 3: base[3] + ["", "雪"]}
+    final = {1: both[1] + [-7], 3: both[3]}
+    supplied = [
+        [["α", "", None], [0, 1, None], [-1, None, 1], [1, 0, 1]],
+        [[None, "β"], [2, 3], [-2, 7], [0, 1]],
+        [["δ", ""], [1, 2], [9, 0], [3, 2]],
+        [["雪", None], [4, 2], [-1, None], [1, 3]],
+    ]
+    produced = write_mixed_dictionary_snapshots(
+        ipc.new_file, schema, zip([base, numeric, both, final], supplied, strict=True), deltas=True,
+    )
+    _, _, (dictionaries, records) = file_block_vectors(produced)
+    assert len(dictionaries) == 5 and len(records) == 4
+    # Synthetic relocation of intact frames. The first physical record uses
+    # appended indices and precedes all dictionaries. Reverse the two Int32
+    # deltas in the footer so observing the result distinguishes footer order.
+    physical = [records[3], dictionaries[4], records[0], dictionaries[1],
+                dictionaries[2], records[2], dictionaries[0], dictionaries[3], records[1]]
+    dictionary_order = [1, 0, 4, 3, 2]
+    record_order = [0, 3, 1, 2]
+    relocated = relocate_file(produced, physical, [dictionaries[i] for i in dictionary_order],
+                              [records[i] for i in record_order])
+    alternate = {1: base[1] + [-7, 2147483647, None], 3: final[3]}
+    headers = [(0, False), (1, False), (0, True), (1, True), (0, True)]
+    for filename, source, order, cells, update_headers, label in (
+        ("file-mixed-dictionary-value-deltas.arrow", produced, range(4), final, headers, "producer"),
+        ("file-mixed-dictionary-value-deltas-reordered.arrow", relocated, record_order, alternate,
+         [headers[i] for i in dictionary_order], "relocated mutation"),
+    ):
+        path = HERE / filename
+        if regenerate:
+            path.write_bytes(source)
+        assert path.read_bytes() == source, filename
+        _, _, (updates, _) = file_block_vectors(source)
+        assert [dictionary_header(source[offset + 8:offset + metadata])
+                for offset, metadata, _ in updates] == update_headers
+        with ipc.open_file(source) as reader:
+            assert reader.schema == schema and reader.num_record_batches == len(order)
+            for ordinal in reversed(range(len(order))):
+                check_mixed_dictionary_batch(reader.get_batch(ordinal), supplied[order[ordinal]], cells)
+            first = reader.get_batch(0)
+            assert first[1].indices.to_pylist() == [0, 1, None]
+            assert first[1].to_pylist() == [-2147483648, None, None] and first[1].null_count == 1
+            assert not reader.schema[3].nullable and first[3].null_count == 0
+            assert first[3].indices[0].as_py() == 1 and first[3][0].as_py() is None
+            expected = []
+            for position in range(len(schema)):
+                column = [cell for ordinal in order for cell in supplied[ordinal][position]]
+                if position in cells:
+                    column = [None if index is None else cells[position][index] for index in column]
+                expected.append(column)
+            assert [column.to_pylist() for column in reader.read_all().columns] == expected
+        print(f"{filename}: {label} with typed final footer dictionaries read by PyArrow {pa.__version__}")
+
+
 def main():
     import argparse
 
@@ -1299,6 +1358,7 @@ def main():
     check_mixed_dictionary_values(args.regenerate)
     check_mixed_dictionary_value_file(args.regenerate)
     check_mixed_dictionary_value_deltas(args.regenerate)
+    check_mixed_dictionary_value_delta_file(args.regenerate)
 
 
 if __name__ == "__main__":

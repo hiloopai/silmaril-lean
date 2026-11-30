@@ -52,6 +52,36 @@ def loadBases {limits : File.Limits} {input : KBytes} (kinds : List (Int × Arro
 
 end Internal
 
+/-- Checked typed record descriptors and the dictionaries used for their
+expansion. The base and delta profiles choose the dictionaries at open time. -/
+structure RecordIndex (limits : File.Limits) (input : KBytes) (fields : List MixedValueField)
+    (bases : Bases) (descriptors : List FileBlock) where
+  source : input.wf = true
+  bindings : {bindings : List (Stream.Mixed.Values.Internal.Binding bases) //
+    bindings.map Stream.Mixed.Values.Internal.Binding.field = fields}
+  records : List (RecordBlock limits input)
+  recordOrder : records.map (·.descriptor) = descriptors
+  rowBudget : (records.map (·.block.message.metadata.rowCount)).sum ≤ limits.totalRows
+
+def RecordIndex.readRecord {limits : File.Limits} {input : KBytes} {fields : List MixedValueField}
+    {bases : Bases} {descriptors : List FileBlock} (index : RecordIndex limits input fields bases descriptors)
+    (record : RecordBlock limits input) : Except BatchError Batch :=
+  let descriptor := record.descriptor
+  (Stream.Mixed.Values.Internal.decodeRecord limits input
+    (descriptor.offset + descriptor.metadataLength) index.bindings.val record.block.message).mapError
+    (Signed.BatchError.mk descriptor.offset)
+
+def RecordIndex.readBatchAt {limits : File.Limits} {input : KBytes} {fields : List MixedValueField}
+    {bases : Bases} {descriptors : List FileBlock} (index : RecordIndex limits input fields bases descriptors)
+    (ordinal : Nat) : Except BatchError (Option Batch) :=
+  index.records[ordinal]?.mapM index.readRecord
+
+def RecordIndex.observe {limits : File.Limits} {input : KBytes} {fields : List MixedValueField}
+    {bases : Bases} {descriptors : List FileBlock} (index : RecordIndex limits input fields bases descriptors) :
+    Observation :=
+  let (batches, failure) := File.Internal.observePrefix index.readRecord index.records
+  ⟨batches, failure⟩
+
 structure Index (limits : Limits) (input : KBytes) where
   wireBound : input.len ≤ limits.file.wireBytes
   span : FileReader.FooterSpan input
@@ -68,6 +98,11 @@ structure Index (limits : Limits) (input : KBytes) where
 def Index.records {limits : Limits} {input : KBytes} (index : Index limits input) :
     List (RecordBlock (Many.narrow limits index.footer.fields.length) input) :=
   index.frames.recordBlocks
+
+def Index.recordIndex {limits : Limits} {input : KBytes} (index : Index limits input) :
+    RecordIndex (Many.narrow limits index.footer.fields.length) input index.footer.fields
+      index.bases index.footer.records :=
+  ⟨index.span.source, index.bindings, index.records, index.frames.recordOrder, index.frames.rowBudget⟩
 
 /-- Open a bounded, flat uncompressed V5 file with Utf8 and Int32 dictionary
 values. Each ID has one full base. The original record bodies are read on demand. -/
@@ -89,19 +124,15 @@ def readIndex (limits : Limits) (input : KBytes) : Except OpenError (Index limit
 
 def Index.readRecord {limits : Limits} {input : KBytes} (index : Index limits input)
     (record : RecordBlock (Many.narrow limits index.footer.fields.length) input) : Except BatchError Batch :=
-  let descriptor := record.descriptor
-  (Stream.Mixed.Values.Internal.decodeRecord (Many.narrow limits index.footer.fields.length) input
-    (descriptor.offset + descriptor.metadataLength) index.bindings.val record.block.message).mapError
-    (Signed.BatchError.mk descriptor.offset)
+  index.recordIndex.readRecord record
 
 /-- Select a record by footer ordinal, independently of any earlier body error. -/
 def Index.readBatchAt {limits : Limits} {input : KBytes} (index : Index limits input) (ordinal : Nat) :
     Except BatchError (Option Batch) :=
-  index.records[ordinal]?.mapM index.readRecord
+  index.recordIndex.readBatchAt ordinal
 
 /-- Observe footer order through the first failed body and retain the completed prefix. -/
 def Index.observe {limits : Limits} {input : KBytes} (index : Index limits input) : Observation :=
-  let (batches, failure) := File.Internal.observePrefix index.readRecord index.records
-  ⟨batches, failure⟩
+  index.recordIndex.observe
 
 end Silmaril.Formats.Arrow.Dictionary.File.Mixed.Values

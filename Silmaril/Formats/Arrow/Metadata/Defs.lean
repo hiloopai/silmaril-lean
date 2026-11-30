@@ -1547,13 +1547,18 @@ public def Dictionary.readIntegerMixedFileFooter (limits : Limits) (bytes : KByt
       (Dictionary.integerMixedField bytes) Dictionary.IntegerMixedField.dictionary?)
   return ⟨fields, dictionaries, records⟩
 
-/-- Decode the flat mixed-value schema and original block vectors in footer order. -/
-public def Dictionary.readMixedValueFileFooter (limits : Limits) (bytes : KBytes) :
+/-- Decode the flat mixed-value schema and both original block vectors.
+The extra allowance bounds additional dictionary descriptors before reading them. -/
+public def Dictionary.readMixedValueFileFooterWith (limits : Limits) (extra : Nat) (bytes : KBytes) :
     Except Error Dictionary.MixedValueFileFooter := do
-  let (fields, dictionaries, records) ← dictionaryFileFooterWith limits 0 bytes
+  let (fields, dictionaries, records) ← dictionaryFileFooterWith limits extra bytes
     (fun schemaTable => Dictionary.mixedSchemaWith limits bytes schemaTable
       (Dictionary.mixedValueField bytes) Dictionary.MixedValueField.dictionary? false)
   return ⟨fields, dictionaries, records⟩
+
+public def Dictionary.readMixedValueFileFooter (limits : Limits) (bytes : KBytes) :
+    Except Error Dictionary.MixedValueFileFooter :=
+  Dictionary.readMixedValueFileFooterWith limits 0 bytes
 
 /-- Read the dictionary vector in footer order, bounding the number of deltas
 before reading their descriptors. -/

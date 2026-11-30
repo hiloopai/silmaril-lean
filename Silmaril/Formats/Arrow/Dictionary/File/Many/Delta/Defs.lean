@@ -177,6 +177,29 @@ def checkUpdates (limits : File.Limits) (input : KBytes) (fields : List Field) :
       return ⟨⟨⟨descriptor, block, id, delta, kind⟩ :: suffix.val.blocks, suffix.val.budget⟩,
         congrArg (descriptor :: ·) suffix.property⟩
 
+structure FrameHeaders (limits : Limits) (input : KBytes) (width : Nat)
+    (dictionaries records : List FileBlock) where
+  updateBlocks : List (UpdateBlock (Many.narrow limits.many width) input)
+  updateOrder : updateBlocks.map (·.descriptor) = dictionaries
+  recordBlocks : List (RecordBlock (Many.narrow limits.many width) input)
+  recordOrder : recordBlocks.map (·.descriptor) = records
+  rowBudget : (recordBlocks.map (·.block.message.metadata.rowCount)).sum ≤ limits.many.file.totalRows
+
+/-- Check both footer vectors and reserve final binding and record work
+before either profile decodes any dictionary bodies. -/
+def checkFrameHeaders (limits : Limits) (input : KBytes) (width perRow : Nat) (fields : List Field)
+    (work : Nat) (dictionaries records : List FileBlock) :
+    Except OpenError (FrameHeaders limits input width dictionaries records) := do
+  let narrowLimits := Many.narrow limits.many width
+  let initial := initialBudget limits work
+  let pass ← checkUpdates narrowLimits input fields 0 fields [] initial dictionaries
+  let budget := pass.val.budget
+  let bindingsWork := bindingWork width (initial.entries - budget.entries)
+  if bindingsWork > budget.work then throw (.file .workLimit)
+  let checked ← (Many.Internal.checkRecordsWith narrowLimits input perRow 0 narrowLimits.totalRows
+    (budget.work - bindingsWork) records).mapError .file
+  return ⟨pass.val.blocks, pass.property, checked.val, checked.property.1, checked.property.2⟩
+
 def loadUpdates {limits : File.Limits} {input : KBytes} (ordinal : Nat) :
     (blocks : List (UpdateBlock limits input)) →
     Except OpenError {events : List Update // UpdatesDecoded blocks events}
@@ -202,23 +225,17 @@ def readIndex (limits : Limits) (input : KBytes) : Except OpenError (Index limit
   | .ok footer =>
     let layout ← (Many.Internal.checkLayout limits.many input span footer).mapError .file
     let width := footer.fields.length
-    let narrowLimits := Many.narrow limits.many width
-    let initial := Internal.initialBudget limits layout.work
-    let pass ← Internal.checkUpdates narrowLimits input footer.fields 0 footer.fields [] initial footer.dictionaries
-    let budget := pass.val.budget
-    let bindingsWork := Stream.Many.Internal.bindingWork width (initial.entries - budget.entries)
-    if bindingsWork > budget.work then throw (.file .workLimit)
-    let records ← (Many.Internal.checkRecords narrowLimits input 0 narrowLimits.totalRows
-      (budget.work - bindingsWork) footer.records).mapError .file
-    let events ← Internal.loadUpdates 0 pass.val.blocks
+    let frames ← Internal.checkFrameHeaders limits input width width footer.fields layout.work
+      footer.dictionaries footer.records
+    let events ← Internal.loadUpdates 0 frames.updateBlocks
     let dictionaries := replay events.val
     match bindingRead : Stream.Many.Internal.bindFields dictionaries footer.fields with
     | .error (.missingBase id) => throw (.file (.missingBase id))
     | .error _ => throw (.file (.file (.schema (.malformed .batchLayout))))
     | .ok bindings =>
-      return ⟨wireBound, span, footer, footerRead, layout, pass.val.blocks, pass.property,
+      return ⟨wireBound, span, footer, footerRead, layout, frames.updateBlocks, frames.updateOrder,
         events.val, events.property, dictionaries, rfl, ⟨span.source, bindings, bindingRead,
-          records.val, records.property.1, records.property.2⟩⟩
+          frames.recordBlocks, frames.recordOrder, frames.rowBudget⟩⟩
 
 def Index.readBatchAt {limits : Limits} {input : KBytes} (index : Index limits input) (n : Nat) :
     Except Many.BatchError (Option Batch) :=
