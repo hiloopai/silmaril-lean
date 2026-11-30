@@ -49,17 +49,19 @@ structure DefineEvent where
 def DefineEvent.equation (event : DefineEvent) : Formula :=
   .pequal (.call event.name (.ofList (event.formals.map Term.var))) event.body
 
+def DefineEvent.ordinalObligation (event : DefineEvent) : Formula :=
+  .pequal (.call "ORDP" (.cons event.measure .nil)) (.quote (.symbol "T"))
+
+def DefineEvent.progressObligation (event : DefineEvent) (call : RecursiveCall) : Formula :=
+  let smaller := event.measure.substitute (event.formals.zip call.actuals)
+  let less := Term.call "ORD<" (.cons smaller (.cons event.measure .nil))
+  (Formula.pequal less (.quote (.symbol "T"))).disjoin
+    (call.rulers.map fun test => .pequal test (.quote .nil))
+
 def DefineEvent.obligations (event : DefineEvent) : List Formula :=
   match callMap event.name event.body with
   | [] => []
-  | head :: tail =>
-    let truth := Term.quote (.symbol "T")
-    let ordinal := Formula.pequal (.call "ORDP" (.cons event.measure .nil)) truth
-    let progress := fun call : RecursiveCall =>
-      let smaller := event.measure.substitute (event.formals.zip call.actuals)
-      let less := Term.call "ORD<" (.cons smaller (.cons event.measure .nil))
-      (Formula.pequal less truth).disjoin (call.rulers.map fun test => .pequal test (.quote .nil))
-    ordinal :: (head :: tail).map progress
+  | head :: tail => event.ordinalObligation :: (head :: tail).map event.progressObligation
 
 structure SkolemEvent where
   name : String

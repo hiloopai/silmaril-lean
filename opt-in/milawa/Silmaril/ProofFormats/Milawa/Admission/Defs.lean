@@ -42,6 +42,28 @@ def decodeStandaloneHistoryEvent : Object → Option Object → Except String Ev
   | header, none => decodeHistoryEvent header
   | _, some _ => throw "unexpected external proof"
 
+private def readProof (root : System.FilePath) (path : Option String) :
+    IO (Except String (Option Object)) := do
+  let some path := path | return .ok none
+  if !path.startsWith "Proofs/" ||
+      (path.splitOn "/").any (fun part => part.isEmpty || part == "." || part == "..") then
+    return .error "invalid proof path"
+  try
+    return (readObject (← IO.FS.readFile (root / path))).map some
+  catch error =>
+    return .error s!"could not read staged proof: {error}"
+
+/-- Decode a separately staged command and its independently scoped proof file.
+The caller provides a rooted directory of inputs already verified by the staging wrapper. -/
+def readStagedEvent (root : System.FilePath) (line : String) :
+    IO (Except String (Object × Event)) := do
+  match readStandaloneCommand line with
+  | .error reason => return .error reason
+  | .ok (header, path) =>
+    let proof ← readProof root path
+    return do
+      return (header, ← decodeStandaloneHistoryEvent header (← proof))
+
 private def sourceDatum (source marker : String) (runtime := false) : Except String Object := do
   let [_, suffix] := source.splitOn marker | throw "missing or ambiguous initial-state source marker"
   (readLeadingObject suffix runtime).mapError (fun err => s!"{marker.trimAscii.toString}: {err}")

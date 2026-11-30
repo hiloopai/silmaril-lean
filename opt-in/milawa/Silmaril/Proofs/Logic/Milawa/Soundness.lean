@@ -124,7 +124,7 @@ theorem baseValue_sound {interpret : Interpretation} (compatible : interpret.Bas
       simp only [Term.eval, evalArgs_of_quotedValues interpret env args quoted]
       exact primitive_eval_agrees compatible found (by simpa [baseValue, found, quoted] using computed)
 
-private theorem evalArgs_map (interpret : Interpretation) (env : Valuation) (args : Arguments) :
+theorem evalArgs_map (interpret : Interpretation) (env : Valuation) (args : Arguments) :
     Term.evalArgs interpret env args = args.toList.map (Term.eval interpret env) := by
   cases args with
   | nil => rfl
@@ -155,21 +155,29 @@ private theorem lookup_zip_isSome {α : Type} {formals : List String} {args : Li
   obtain ⟨entry, inPairs, rfl⟩ := List.mem_map.mp mem
   exact List.lookup_isSome_iff.mpr ⟨entry, inPairs, by simp⟩
 
+theorem eval_substitute_zip (interpret : Interpretation) (env : Valuation)
+    (formals : List String) (actuals : List Term) (body : Term)
+    (closed : ∀ name ∈ body.freeVars, name ∈ formals) (length : formals.length = actuals.length) :
+    (body.substitute (formals.zip actuals)).eval interpret env =
+      body.eval interpret (bindValues formals (actuals.map (Term.eval interpret env))) := by
+  rw [eval_substitute]
+  apply eval_agree
+  intro name inBody
+  have bound := lookup_zip_isSome (args := actuals) (Nat.le_of_eq length) (closed name inBody)
+  rw [bindValues, lookup_zip_map]
+  cases entry : (formals.zip actuals).lookup name with
+  | none => simp [entry] at bound
+  | some term => rfl
+
 theorem eval_beta (interpret : Interpretation) (env : Valuation)
     {formals : List String} {body : Term} {actuals : Arguments}
     (binder : lambdaBinderValid formals body actuals = true) :
     (Term.lambdaApp formals body actuals).eval interpret env =
       (body.substitute (formals.zip actuals.toList)).eval interpret env := by
   obtain ⟨_, _, closed, length⟩ := (lambdaBinderValid_iff formals body actuals).mp binder
-  simp only [Term.eval, eval_substitute]
-  apply eval_agree
-  intro name inBody
-  have bound := lookup_zip_isSome (args := actuals.toList)
-    (by simpa only [length_toList] using Nat.le_of_eq length) (closed name inBody)
-  rw [bindValues, evalArgs_map, lookup_zip_map]
-  cases entry : (formals.zip actuals.toList).lookup name with
-  | none => simp [entry] at bound
-  | some term => rfl
+  rw [Term.eval, evalArgs_map]
+  exact (eval_substitute_zip interpret env formals actuals.toList body closed
+    (length.trans (length_toList actuals).symm)).symm
 
 private theorem functionalEquality_sound (interpret : Interpretation) (env : Valuation)
     (formula : Formula) (left right : List Term)
@@ -199,7 +207,7 @@ theorem functionalEquality_valid (interpret : Interpretation) {formula : Formula
     (checked : formula.functionalEquality [] [] = true) : formula.Valid interpret :=
   fun env => functionalEquality_sound interpret env formula [] [] rfl checked
 
-private theorem holds_disjoin (interpret : Interpretation) (env : Valuation)
+theorem holds_disjoin (interpret : Interpretation) (env : Valuation)
     (head : Formula) (tail : List Formula) :
     (head.disjoin tail).holds interpret env ↔
       head.holds interpret env ∨ ∃ f ∈ tail, f.holds interpret env := by

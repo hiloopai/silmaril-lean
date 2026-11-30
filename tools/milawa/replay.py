@@ -47,8 +47,9 @@ def run_reconstruction(source, args, pins, directory):
     manifest = verified_bytes(pins["firstSwitchManifest"], args.manifest)
     records, table, blocked = reconstruction.stage_prefix(
         args.reconstructed.resolve(), manifest, directory, args.through)
+    executable = "milawa-model-prefix" if args.model_reconstruction else "milawa-admission"
     result = subprocess.run(
-        ["lake", "--no-cache", "exe", "milawa-admission", str(source),
+        ["lake", "--no-cache", "exe", executable, str(source),
          "--reconstructed", str(directory)],
         cwd=ROOT, check=False, stderr=subprocess.PIPE,
     )
@@ -63,7 +64,8 @@ def run_reconstruction(source, args, pins, directory):
     if blocked:
         print(f"blocked {blocked}", file=sys.stderr)
         return 1
-    print_fingerprints(directory / "state-receipt.jsonl")
+    if not args.model_reconstruction:
+        print_fingerprints(directory / "state-receipt.jsonl")
     print(f"last verified input: {reconstruction.event_receipt(args.through, *records[-1], table)}")
     return 0
 
@@ -82,6 +84,8 @@ def main():
     modes = parser.add_mutually_exclusive_group()
     modes.add_argument("--model-prefix", type=int,
                        help="replay 1..100 pinned mirror events with the nonrecursive model extension")
+    modes.add_argument("--model-reconstruction", action="store_true",
+                       help="construct a model for each supported admitted reconstructed event")
     modes.add_argument("--admission", action="store_true",
                         help="check the consecutive Level 1 history in the full 100.events mirror")
     args = parser.parse_args()
@@ -90,6 +94,8 @@ def main():
             parser.error("--reconstructed needs --through in the range 1..4611")
     elif args.through is not None or args.manifest is not None:
         parser.error("--through and --manifest require --reconstructed")
+    if args.model_reconstruction and args.reconstructed is None:
+        parser.error("--model-reconstruction requires --reconstructed")
     if args.model_prefix is not None:
         if args.prefix is not None or args.initial_theory or args.reconstructed is not None:
             parser.error("--model-prefix uses the full pinned inline mirror")

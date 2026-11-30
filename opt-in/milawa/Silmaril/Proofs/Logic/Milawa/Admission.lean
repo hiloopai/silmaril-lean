@@ -75,7 +75,7 @@ private theorem prepare_preserves {state next : State} {name : String} {formals 
 private theorem define_checked {state next : State} {event : DefineEvent}
     (checked : event.check state = .ok next) :
     state.prepare event.name event.formals (.function event.formals event.rawBody) = .ok next ∧
-      closedOver event.formals event.body = true ∧
+      closedOver event.formals event.body = true ∧ closedOver event.formals event.measure = true ∧
       event.appeals.map Appeal.conclusion = event.obligations ∧
       Appeal.checkList next.context event.appeals = true := by
   unfold DefineEvent.check at checked
@@ -136,7 +136,7 @@ theorem define_obligations_valid {event : DefineEvent} {state next : State}
   cases checked : event.check state with
   | error => simp [checked, Bind.bind, Except.bind] at accepted
   | ok ready =>
-    obtain ⟨prep, _, conclusions, proofs⟩ := define_checked checked
+    obtain ⟨prep, _, _, conclusions, proofs⟩ := define_checked checked
     obtain ⟨axioms, thms, baseEval, induction⟩ := prepare_preserves prep
     rw [← conclusions]
     apply Silmaril.Milawa.Proofs.checkList_sound (ctx := ready.context)
@@ -151,10 +151,17 @@ theorem define_admit_valid {event : DefineEvent} {state next : State} {interpret
   | error => simp [checked, Bind.bind, Except.bind] at accepted
   | ok ready =>
     simp only [checked, Bind.bind, Except.bind, Pure.pure, Except.pure, Except.ok.injEq] at accepted
-    obtain ⟨prep, closed, _, _⟩ := define_checked checked
+    obtain ⟨prep, closed, _, _, _⟩ := define_checked checked
     have thms := (prepare_preserves prep).2.1
     subst next
     exact ⟨insert_valid (equation_valid closed realized) prior.1, thms ▸ prior.2⟩
+
+theorem define_admit_measure_closed {event : DefineEvent} {state next : State}
+    (accepted : event.admit state = .ok next) : closedOver event.formals event.measure = true := by
+  unfold DefineEvent.admit at accepted
+  cases checked : event.check state with
+  | error => simp [checked, Bind.bind, Except.bind] at accepted
+  | ok _ => exact (define_checked checked).2.2.1
 
 theorem define_admit_equation_valid {event : DefineEvent} {state next : State}
     {interpret : Interpretation} (realized : event.Realizes interpret)

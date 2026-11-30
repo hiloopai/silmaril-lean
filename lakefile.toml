@@ -1031,3 +1031,9 @@ name = "milawa-admission"
 srcDir = "tools/milawa"
 root = "MilawaAdmission"
 moreLeanArgs = ["-DwarningAsError=true"]
+
+[[lean_exe]]
+name = "milawa-model-prefix"
+srcDir = "tools/milawa"
+root = "ModelPrefix"
+moreLeanArgs = ["-DwarningAsError=true"]
