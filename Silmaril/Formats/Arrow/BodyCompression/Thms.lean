@@ -13,6 +13,20 @@ theorem framePrefix_exact (body : KBytes) (wire : Buffer) (source : body.wf = tr
     Internal.framePrefix body wire = (payload body wire).toList.take (Internal.frameHeaderLength body wire) :=
   Proofs.Formats.Arrow.BodyCompression.framePrefix_exact body wire source extent
 
+/-- The stream reader can share checked preflight and materialization with the
+standalone reader after framing the record and opening the same schema. -/
+theorem Internal.decodePrepared_sound {limits : Limits} {fields : List Field}
+    {metadata : Metadata} {schema record body : KBytes} {prepared : Internal.Prepared} {observed : Observed}
+    (schemaOk : readSchema limits.observation.ipc schema = .ok fields)
+    (metadataOk : readMetadata limits.observation.ipc fields record = .ok metadata)
+    (cap : body.len ≤ limits.observation.ipc.bodyBytes)
+    (preparedOk : Internal.prepare limits fields metadata body = .ok prepared)
+    (decoded : Internal.decodePrepared limits fields metadata body prepared = .ok observed) :
+    BatchWire limits schema record body observed ∧ observed.fields = fields ∧
+    observed.metadata = metadata ∧
+    (observed.buffers.map (·.bytes.len)).sum = (prepared.plans.map BufferPlan.expandedLength).sum :=
+  Proofs.Formats.Arrow.BodyCompression.decodePrepared_sound schemaOk metadataOk cap preparedOk decoded
+
 /-- Success retains the checked metadata and consumes its descriptors once in
 wire order. All returned lengths fit the aggregate cap and all columns have
 the existing Int32 or Utf8 interpretation of their assigned expanded bytes. -/
