@@ -138,11 +138,71 @@ From an empty proof stack this payload reaches the source's code-1 test
 using supplied operands. It shows why that test alone cannot certify that
 the source has reconstructed a refutation. The example is one candidate
 from the supplied stack. It makes no reachability assertion about the
-search from the blank tape.
+search from the blank tape. The outer-loop analysis below checks what
+stack can arrive at this candidate.
 [Final clause and exit test](https://github.com/andrew-j-wade/metamath-turing-machines/blob/5d676aec074a94f598959cb3b7733a8f7781762f/zf2.nql#L584-L606)
 
 ```sh
 lake build --wfail +Silmaril.Computability.BusyBeaver.ZFC549.Checker.Examples
+```
+
+### Outer-loop witness
+
+The original opcode-17 witness with an empty incoming stack cannot occur
+at the scheduled reload if the source follows the checked suffix effects.
+The two cursor registers start at zero. Before the four unpairs of an iteration,
+the outer loop loads `nextproof` and increments it when `prooflist` is zero,
+or decrements the positive `prooflist`. `reaches_candidate` proves that
+every candidate reload appears in this projected history. Its proof uses
+the bound of the remaining payload by the code just decoded. The lifted
+history theorem `live_or_return` ties that scheduling statement to any supplied
+body with an explicit return outcome. A source execution reaches the witness
+reload if it continues that far. Earlier returns are possible in the model.
+[Pinned outer loop](https://github.com/andrew-j-wade/metamath-turing-machines/blob/5d676aec074a94f598959cb3b7733a8f7781762f/zf2.nql#L400-L417)
+
+Let `W = 35201709282492`. The scheduler reaches the cursor
+`(prooflist = 1, nextproof = W - 3)` in the last command of candidate
+`W - 4` when the return test is erased. The next five commands and their
+effects on the proof stack are as follows.
+
+| Candidate | Opcode and parameters | Stack effect |
+| --- | --- | --- |
+| `W - 4` | `(0, 0, 0, 0)` | Push the all-zero B1 instance. |
+| `W - 3` | `(14, 4, 87, 1)` | Push the selected membership schema instance. |
+| `W - 2` | `(15, 3, 88, 0)` | Replace that instance with its universal closure over variable 3. |
+| `W - 2` | `(0, 0, 0, 0)` | Push a second all-zero B1 instance. |
+| `W - 1` | `(16, 2, 89, 0)` | Pop the latter B1 and the universal formula, then push 0 because the major operand has universal tag 4. |
+
+Lean checks the concrete cursor and command sequence. Under the listed
+stack effects, `live_suffix` checks that the first B1 remains immediately
+below the zero top at the witness reload. This holds for any prior stack
+and any formula code pushed by opcode 14. The opcode-17 acceptance still
+works there because `witness_hits_every_stack` shows that the numeric
+matcher uses the candidate's operands. `return_by_witness` proves a
+source-register body that returns on this command for every incoming
+stack must return at some finite point on or before the witness reload.
+It leaves open the first return point and the verification of the rest
+of the source clauses.
+[Source B1](https://github.com/andrew-j-wade/metamath-turing-machines/blob/5d676aec074a94f598959cb3b7733a8f7781762f/zf2.nql#L412-L417) ·
+[Source B6a, GEN, and DET](https://github.com/andrew-j-wade/metamath-turing-machines/blob/5d676aec074a94f598959cb3b7733a8f7781762f/zf2.nql#L576-L606)
+
+The successful source branch would replace the assembled code 12 with
+1. With the pinned emitter's additive register assignment, the same
+register values instead give 13. `additiveResult_ne_exit` proves the
+general local obstruction. A match leaves the assembled implication
+code plus the conclusion, which is at least 2. A mismatch leaves 0.
+The witness therefore cannot be transported by a simulation of this
+assignment as replacement. These statements are about the final arithmetic
+branch, with the selector retaining its result. Actual tape reachability
+still needs a verified register/tape simulation. The independent replay
+regenerated the pinned fixture byte for byte and checked that the blank
+run remained live through 100,000,000 physical transitions. That finite
+observation does not settle whether some later transition enters `HALT`.
+[Assignment dispatch](https://github.com/andrew-j-wade/metamath-turing-machines/blob/5d676aec074a94f598959cb3b7733a8f7781762f/nqlast.py#L440-L455) ·
+[Additive transfer](https://github.com/andrew-j-wade/metamath-turing-machines/blob/5d676aec074a94f598959cb3b7733a8f7781762f/framework.py#L515-L530)
+
+```sh
+lake build --wfail +Silmaril.Computability.BusyBeaver.ZFC549.Outer.Examples
 ```
 
 ### Boundaries for subsequent work
@@ -183,3 +243,12 @@ predicate/equality transport as separate work.
 The Lean results concern table identity, bounded execution, and the
 covered source checker. The full-table halting or nonhalting question
 and its connection to ZFC consistency remain outside these proofs.
+
+For an exact consistency witness, build a fresh searcher around a
+decidable certificate format for a named ZFC presentation. Prove
+acceptance gives a derivation of a fixed false sentence and that every
+refutation has a certificate. Then prove fair enumeration on blank
+input and preserve and reflect halt through a verified compiler or a
+checked simulation of the exact output table. Wade's fixture can remain
+a specimen for cross-checking historical constructions and those
+simulation interfaces.
