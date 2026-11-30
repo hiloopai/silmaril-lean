@@ -257,7 +257,7 @@ theorem checkStep_sound {interpret : Interpretation} {ctx : Context}
     {premises : List Formula} {extras : Option Substitution}
     (accepted : checkStep ctx method result premises extras = true)
     (proved : ∀ f ∈ premises, f.Valid interpret) : result.Valid interpret := by
-  simp only [checkStep, Bool.and_eq_true] at accepted
+  simp only [checkStep, checkStepWithArity, Bool.and_eq_true] at accepted
   obtain ⟨formed, ok⟩ := accepted
   split at ok
   · exact valid.1 _ (of_decide_eq_true ok)
@@ -308,7 +308,7 @@ mutual
       appeal.conclusion.Valid interpret := by
     cases appeal with
     | node method result subproofs extras =>
-      simp only [Appeal.check, Bool.and_eq_true] at accepted
+      simp only [Appeal.check, Appeal.checkWithArity, Bool.and_eq_true] at accepted
       exact checkStep_sound valid compatible ordinal accepted.1
         (checkList_sound valid compatible ordinal subproofs accepted.2)
 
@@ -320,7 +320,7 @@ mutual
     cases appeals with
     | nil => simp
     | cons appeal appeals =>
-      simp only [Appeal.checkList, Bool.and_eq_true] at accepted
+      simp only [Appeal.checkList, Appeal.checkListWithArity, Bool.and_eq_true] at accepted
       intro f mem
       simp only [List.map_cons, List.mem_cons] at mem
       rcases mem with rfl | mem
@@ -333,7 +333,7 @@ theorem verify_sound {interpret : Interpretation} {ctx next : Context}
     (ordinal : ctx.induction = true → WellFounded interpret.ordinalLt)
     {event : VerifyEvent} (accepted : event.apply ctx = some next) :
     event.statement.Valid interpret ∧ next.Valid interpret := by
-  unfold VerifyEvent.apply at accepted
+  unfold VerifyEvent.apply VerifyEvent.applyWith at accepted
   split at accepted
   next checked =>
     cases accepted

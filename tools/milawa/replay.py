@@ -64,8 +64,7 @@ def run_reconstruction(source, args, pins, directory):
     if blocked:
         print(f"blocked {blocked}", file=sys.stderr)
         return 1
-    if not args.model_reconstruction:
-        print_fingerprints(directory / "state-receipt.jsonl")
+    print_fingerprints(directory / "state-receipt.jsonl")
     print(f"last verified input: {reconstruction.event_receipt(args.through, *records[-1], table)}")
     return 0
 

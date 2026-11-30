@@ -78,7 +78,7 @@ private theorem define_checked {state next : State} {event : DefineEvent}
       closedOver event.formals event.body = true ∧ closedOver event.formals event.measure = true ∧
       event.appeals.map Appeal.conclusion = event.obligations ∧
       Appeal.checkList next.context event.appeals = true := by
-  unfold DefineEvent.check at checked
+  unfold DefineEvent.check DefineEvent.checkWith at checked
   cases body : translateTerm event.rawBody with
   | error => simp [body, Bind.bind, Except.bind] at checked
   | ok translated =>
@@ -252,13 +252,13 @@ theorem event_admit_valid {event : Event} {state next : State} {interpret : Inte
   | define event => exact define_admit_valid prior realized accepted
   | skolem event => exact skolem_admit_valid prior realized accepted
   | verify event =>
-    simp only [Event.admit] at accepted
+    simp only [Event.admit, Event.admitWith] at accepted
     split at accepted
     · contradiction
     · rename_i verified
       have validity := Silmaril.Milawa.Proofs.verify_sound prior base ordinal verified
       have same : _ := verified
-      unfold VerifyEvent.apply at same
+      unfold VerifyEvent.apply VerifyEvent.applyWith at same
       split at same
       · cases same; cases accepted
         exact ⟨prior.1, insert_valid validity.1 prior.2⟩
