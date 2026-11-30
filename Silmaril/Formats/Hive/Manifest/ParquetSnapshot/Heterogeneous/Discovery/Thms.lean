@@ -10,6 +10,14 @@ namespace Silmaril.Formats.Hive.Manifest.Heterogeneous.Discovery
 variable {schema : Schema} {options : PartitionPath.Options} {admission : Inventory.Limits}
 variable {listing : List String}
 
+/-- Changing the typed directory profile leaves the successful candidate order and tags intact. -/
+theorem discoverWith_occurrences
+    {prepare : String → Except Heterogeneous.FileError (File schema.partitions Parquet.FlatProjection.Events.Cell)}
+    {occurrences : List Occurrence}
+    (admitted : discoverWith schema prepare admission listing = .ok occurrences) :
+    occurrences = listing.zipIdx.filter (fun occurrence => isParquetCandidate occurrence.1) :=
+  Proofs.Formats.Hive.Manifest.Heterogeneous.Discovery.discoverWith_occurrences admitted
+
 /-- Successful admission retains exactly the candidate occurrences at their
 original listing positions, including repetitions. -/
 theorem discover_occurrences {occurrences : List Occurrence}

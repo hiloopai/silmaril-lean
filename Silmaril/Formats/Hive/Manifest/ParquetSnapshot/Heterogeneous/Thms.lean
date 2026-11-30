@@ -11,6 +11,24 @@ namespace Silmaril.Formats.Hive.Manifest.Heterogeneous
 open Silmaril.Relational
 open Parquet.FlatProjection.Events (Cell)
 
+/-- A successful profile binding uses the shared typed tuple for its chosen directory parser. -/
+theorem prepareFileWith_exact {schema : Schema} {parse : DirectoryParser}
+    {options : PartitionPath.Options} {path : String} {file : File schema.partitions Cell}
+    (accepted : prepareFileWith schema.partitions parse options path = .ok file) :
+    Manifest.prepareFileWith schema.partitions parse options convertCell path = .ok file :=
+  Proofs.Formats.Hive.Manifest.ParquetSnapshot.Heterogeneous.prepareFileWith_exact (schema := schema) accepted
+
+/-- The directory profile supplies the tuple. The original selected reader supplies the bound physical source. -/
+theorem bindFileWith_exact {schema : Schema} {prepare : String → Except FileError (File schema.partitions Cell)}
+    {limits : Parquet.FlatProjection.Events.Limits} {entry : Entry} {bound : BoundFile schema}
+    (accepted : bindFileWith schema prepare limits entry = .ok bound) :
+    prepare entry.path = .ok bound.partition ∧
+      Parquet.FlatProjection.Events.openFile limits entry.bytes schema.ordinals = .ok bound.physical ∧
+      ∃ root leaves, bound.physical.snapshot.metadata.schema = root :: leaves ∧
+        Parquet.Footer.ColumnOrder.isFlat root leaves = true ∧
+        leaves.find? (fun leaf => schema.partitions.keys.contains leaf.name) = none :=
+  Proofs.Formats.Hive.Manifest.ParquetSnapshot.Heterogeneous.bindFileWith_exact accepted
+
 /-- The checked file carries the shared Hive binding, direct Parquet open and full-leaf collision check. -/
 theorem bindFile_exact {schema : Schema} {options : PartitionPath.Options}
     {limits : Parquet.FlatProjection.Events.Limits} {entry : Entry} {bound : BoundFile schema}

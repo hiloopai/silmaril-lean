@@ -25,20 +25,22 @@ private theorem unmap_error_ok {ε δ α : Type} {result : Except ε α} {wrap :
   cases result <;> cases accepted
   rfl
 
-private theorem prepareFile_exact {schema : Schema} {options : PartitionPath.Options} {path : String}
+theorem prepareFileWith_exact {schema : Schema} {parse : DirectoryParser}
+    {options : PartitionPath.Options} {path : String}
     {file : File schema.partitions Cell}
-    (accepted : Heterogeneous.prepareFile schema.partitions options path = .ok file) :
-    Manifest.prepareFile schema.partitions options convertCell path = .ok file := by
+    (accepted : Heterogeneous.prepareFileWith schema.partitions parse options path = .ok file) :
+    Manifest.prepareFileWith schema.partitions parse options convertCell path = .ok file := by
   obtain ⟨prepared, bound, accepted⟩ := bind_ok accepted
   split at accepted
   · contradiction
   cases Except.ok.inj accepted
   exact unmap_error_ok bound
 
-theorem bindFile_exact {schema : Schema} {options : PartitionPath.Options}
+theorem bindFileWith_exact {schema : Schema}
+    {prepare : String → Except FileError (File schema.partitions Cell)}
     {limits : Parquet.FlatProjection.Events.Limits} {entry : Entry} {bound : BoundFile schema}
-    (accepted : bindFile schema options limits entry = .ok bound) :
-    Manifest.prepareFile schema.partitions options convertCell entry.path = .ok bound.partition ∧
+    (accepted : bindFileWith schema prepare limits entry = .ok bound) :
+    prepare entry.path = .ok bound.partition ∧
       Parquet.FlatProjection.Events.openFile limits entry.bytes schema.ordinals = .ok bound.physical ∧
       ∃ root leaves, bound.physical.snapshot.metadata.schema = root :: leaves ∧
         Parquet.Footer.ColumnOrder.isFlat root leaves = true ∧
@@ -61,8 +63,20 @@ theorem bindFile_exact {schema : Schema} {options : PartitionPath.Options}
         by_cases same : labels checked.schema = labels schema.physical
         · simp [same, pure, Except.pure] at accepted
           cases accepted
-          exact ⟨prepareFile_exact prepared, unmap_error_ok opened, root, leaves, shape, flat, collision⟩
+          exact ⟨prepared, unmap_error_ok opened, root, leaves, shape, flat, collision⟩
         · simp [same] at accepted
+
+theorem bindFile_exact {schema : Schema} {options : PartitionPath.Options}
+    {limits : Parquet.FlatProjection.Events.Limits} {entry : Entry} {bound : BoundFile schema}
+    (accepted : bindFile schema options limits entry = .ok bound) :
+    Manifest.prepareFile schema.partitions options convertCell entry.path = .ok bound.partition ∧
+      Parquet.FlatProjection.Events.openFile limits entry.bytes schema.ordinals = .ok bound.physical ∧
+      ∃ root leaves, bound.physical.snapshot.metadata.schema = root :: leaves ∧
+        Parquet.Footer.ColumnOrder.isFlat root leaves = true ∧
+        leaves.find? (fun leaf => schema.partitions.keys.contains leaf.name) = none := by
+  have exacts := bindFileWith_exact (show bindFileWith schema (prepareFile schema.partitions options)
+    limits entry = .ok bound from accepted)
+  exact ⟨prepareFileWith_exact (schema := schema) exacts.1, exacts.2⟩
 
 theorem extend_counts {schema : Schema} (entry : Entry × Nat) (cells : Scan.Row schema.partitions.toScan Cell)
     (physical : PhysicalTrace schema) :

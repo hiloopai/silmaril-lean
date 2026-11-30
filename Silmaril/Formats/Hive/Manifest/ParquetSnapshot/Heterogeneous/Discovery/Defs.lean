@@ -9,6 +9,9 @@ public import Silmaril.Formats.Hive.Manifest.ParquetSnapshot.Heterogeneous.Defs
 
 namespace Silmaril.Formats.Hive.Manifest.Heterogeneous.Discovery
 
+open Parquet.FlatProjection.Events (Kind Cell)
+open TypedPartitions (PartitionSchema)
+
 /-- The literal lookup path and its zero-based ordinal in the supplied listing. -/
 abbrev Occurrence := String × Nat
 
@@ -29,7 +32,8 @@ def isParquetCandidate (path : String) : Bool :=
 
 /-- Bound and lexically check every occurrence. Only a safe non-candidate
 bypasses typed Hive preparation. -/
-def checkOccurrence (schema : Schema) (options : PartitionPath.Options) (maxPathBytes : Nat)
+def checkOccurrenceWith {partitions : PartitionSchema Kind}
+    (prepare : String → Except FileError (File partitions Cell)) (maxPathBytes : Nat)
     (occurrence : Occurrence) : Except Error (Option Occurrence) :=
   let (path, ordinal) := occurrence
   if maxPathBytes < path.utf8ByteSize then .error (.pathByteLimit ordinal path path.utf8ByteSize)
@@ -38,23 +42,31 @@ def checkOccurrence (schema : Schema) (options : PartitionPath.Options) (maxPath
     | .error cause => .error (.entry ordinal path (.path (.relativePath path cause)))
     | .ok (_, leaf) =>
       if leaf.endsWith ".parquet" then
-        ((Heterogeneous.prepareFile schema.partitions options path).mapError
-          (.entry ordinal path)).map (fun _ => some occurrence)
+        ((prepare path).mapError (.entry ordinal path)).map (fun _ => some occurrence)
       else .ok none
+
+def checkOccurrence (schema : Schema) (options : PartitionPath.Options) (maxPathBytes : Nat)
+    (occurrence : Occurrence) : Except Error (Option Occurrence) :=
+  checkOccurrenceWith (Heterogeneous.prepareFile schema.partitions options) maxPathBytes occurrence
 
 /-- Validate the schema, then admit the bounded prefix in listing order.
 Every supplied occurrence counts toward the existing inventory limits.
 The first rejection aborts discovery, including at the entry boundary. -/
-def discover (schema : Schema) (options : PartitionPath.Options) (admission : Inventory.Limits)
+def discoverWith (schema : Schema) (prepare : String → Except FileError (File schema.partitions Cell))
+    (admission : Inventory.Limits)
     (listing : List String) : Except Error (List Occurrence) :=
   match Heterogeneous.checkSchema schema with
   | .error cause => .error (.schema cause)
   | .ok () => do
     let checked ← (listing.take admission.maxEntries).zipIdx.mapM
-      (checkOccurrence schema options admission.maxPathBytes)
+      (checkOccurrenceWith prepare admission.maxPathBytes)
     match listing.drop admission.maxEntries with
     | [] => return checked.filterMap id
     | path :: _ => throw (.entryLimit admission.maxEntries path)
+
+def discover (schema : Schema) (options : PartitionPath.Options) (admission : Inventory.Limits)
+    (listing : List String) : Except Error (List Occurrence) :=
+  discoverWith schema (Heterogeneous.prepareFile schema.partitions options) admission listing
 
 /-- Attach caller-supplied immutable bytes to an admitted occurrence using its
 literal path. The result is an existing heterogeneous manifest entry and tag. -/

@@ -75,13 +75,19 @@ def checkSchema (schema : Schema) : Except Error Unit := do
     match field.kind with | .timestamp _ => true | _ => false) then
     throw (.unsupportedPartition field.name)
 
-def prepareFile (partitions : PartitionSchema Kind) (options : PartitionPath.Options) (path : String) :
+/-- Bind a directory profile with the heterogeneous virtual field policies. -/
+def prepareFileWith (partitions : PartitionSchema Kind) (parse : DirectoryParser)
+    (options : PartitionPath.Options) (path : String) :
     Except FileError (File partitions Cell) := do
-  let file ← (Manifest.prepareFile partitions options convertCell path).mapError .path
+  let file ← (Manifest.prepareFileWith partitions parse options convertCell path).mapError .path
   if let some position := (List.finRange partitions.toScan.width).find? (fun i =>
       !nullable (partitions.toScan.kind i).2 && (file.cells i).isNone) then
     throw (.requiredNull (partitions.toScan.kind position).1)
   return file
+
+def prepareFile (partitions : PartitionSchema Kind) (options : PartitionPath.Options) (path : String) :
+    Except FileError (File partitions Cell) :=
+  prepareFileWith partitions PartitionPath.parse options path
 
 def labels (schema : Scan.Schema String Kind) : List (String × Kind) := List.ofFn schema.kind
 
@@ -97,9 +103,9 @@ structure BoundFile (schema : Schema) where
 
 /-- Bind the literal path first, then open the supplied bytes once. Check
 reserved names across every original leaf, including unselected leaves. -/
-def bindFile (schema : Schema) (options : PartitionPath.Options)
+def bindFileWith (schema : Schema) (prepare : String → Except FileError (File schema.partitions Cell))
     (limits : Parquet.FlatProjection.Events.Limits) (entry : Entry) : Except FileError (BoundFile schema) := do
-  let partition ← prepareFile schema.partitions options entry.path
+  let partition ← prepare entry.path
   let checked ← (Parquet.FlatProjection.Events.openFile limits entry.bytes schema.ordinals).mapError .openParquet
   let root :: leaves := checked.snapshot.metadata.schema | throw .nonFlatSchema
   if !Parquet.Footer.ColumnOrder.isFlat root leaves then throw .nonFlatSchema
@@ -108,6 +114,10 @@ def bindFile (schema : Schema) (options : PartitionPath.Options)
   if exact : labels checked.schema = labels schema.physical then
     return ⟨partition, checked, schema_eq_of_labels exact⟩
   else throw .physicalSchema
+
+def bindFile (schema : Schema) (options : PartitionPath.Options)
+    (limits : Parquet.FlatProjection.Events.Limits) (entry : Entry) : Except FileError (BoundFile schema) :=
+  bindFileWith schema (prepareFile schema.partitions options) limits entry
 
 abbrev PhysicalTrace (schema : Schema) := Arrow.Events.Trace schema.physical Cell Parquet.FlatProjection.Events.Error
 abbrev Trace (schema : Schema) := Arrow.Events.Trace schema.output Cell Error

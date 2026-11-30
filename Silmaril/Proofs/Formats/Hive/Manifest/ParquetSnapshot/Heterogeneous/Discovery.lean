@@ -13,32 +13,34 @@ open Silmaril.Formats.Hive.Manifest.Heterogeneous.Discovery
 
 variable {schema : Schema} {options : PartitionPath.Options} {admission : Inventory.Limits}
 variable {listing : List String}
+variable {prepare : String → Except Heterogeneous.FileError
+  (File schema.partitions Parquet.FlatProjection.Events.Cell)}
 
 private theorem checkedOccurrence_eq {limit : Nat} {occurrence : Occurrence}
     {result : Option Occurrence}
-    (accepted : checkOccurrence schema options limit occurrence = .ok result) :
+    (accepted : checkOccurrenceWith prepare limit occurrence = .ok result) :
     result = if isParquetCandidate occurrence.1 then some occurrence else none := by
   obtain ⟨path, ordinal⟩ := occurrence
   by_cases within : limit < path.utf8ByteSize
-  · simp [checkOccurrence, within] at accepted
+  · simp [checkOccurrenceWith, within] at accepted
   · cases lexical : splitFile path with
-    | error cause => simp [checkOccurrence, within, lexical] at accepted
+    | error cause => simp [checkOccurrenceWith, within, lexical] at accepted
     | ok parts =>
       obtain ⟨directory, leaf⟩ := parts
       cases suffix : leaf.endsWith ".parquet" with
       | false =>
-        simpa [checkOccurrence, isParquetCandidate, within, lexical, suffix] using accepted.symm
+        simpa [checkOccurrenceWith, isParquetCandidate, within, lexical, suffix] using accepted.symm
       | true =>
-        cases prepared : Heterogeneous.prepareFile schema.partitions options path with
+        cases prepared : prepare path with
         | error cause =>
-          simp [checkOccurrence, within, lexical, suffix, prepared, Except.mapError, Except.map] at accepted
+          simp [checkOccurrenceWith, within, lexical, suffix, prepared, Except.mapError, Except.map] at accepted
         | ok file =>
-          simpa [checkOccurrence, isParquetCandidate, within, lexical, suffix, prepared,
+          simpa [checkOccurrenceWith, isParquetCandidate, within, lexical, suffix, prepared,
             Except.mapError, Except.map] using accepted.symm
 
 private theorem filterMap_checked {limit : Nat} {occurrences : List Occurrence}
     {checked : List (Option Occurrence)}
-    (accepted : occurrences.mapM (checkOccurrence schema options limit) = .ok checked) :
+    (accepted : occurrences.mapM (checkOccurrenceWith prepare limit) = .ok checked) :
     checked.filterMap id = occurrences.filter (fun occurrence => isParquetCandidate occurrence.1) := by
   have pairs := List.mapM_eq_ok_iff_forall₂.mp accepted
   clear accepted
@@ -48,26 +50,31 @@ private theorem filterMap_checked {limit : Nat} {occurrences : List Occurrence}
     rw [List.filterMap_cons, checkedOccurrence_eq accepted]
     cases suffix : isParquetCandidate occurrence.1 <;> simp [suffix, ih]
 
-theorem discover_occurrences {occurrences : List Occurrence}
-    (admitted : discover schema options admission listing = .ok occurrences) :
+theorem discoverWith_occurrences {occurrences : List Occurrence}
+    (admitted : discoverWith schema prepare admission listing = .ok occurrences) :
     occurrences = listing.zipIdx.filter (fun occurrence => isParquetCandidate occurrence.1) := by
   cases schemaOk : Heterogeneous.checkSchema schema with
-  | error cause => simp [discover, schemaOk] at admitted
+  | error cause => simp [discoverWith, schemaOk] at admitted
   | ok acceptedSchema =>
     cases acceptedSchema
     cases checked : (listing.take admission.maxEntries).zipIdx.mapM
-        (checkOccurrence schema options admission.maxPathBytes) with
-    | error cause => simp [discover, schemaOk, checked, bind, Except.bind] at admitted
+        (checkOccurrenceWith prepare admission.maxPathBytes) with
+    | error cause => simp [discoverWith, schemaOk, checked, bind, Except.bind] at admitted
     | ok results =>
       cases excess : listing.drop admission.maxEntries with
       | nil =>
         have original : listing.take admission.maxEntries = listing := by
           simpa [excess] using List.take_append_drop admission.maxEntries listing
         have outputs : results.filterMap id = occurrences := by
-          simpa [discover, schemaOk, checked, excess, bind, Except.bind, pure, Except.pure] using admitted
+          simpa [discoverWith, schemaOk, checked, excess, bind, Except.bind, pure, Except.pure] using admitted
         rw [← outputs, filterMap_checked checked, original]
       | cons path rest =>
-        simp [discover, schemaOk, checked, excess, bind, Except.bind, throw] at admitted
+        simp [discoverWith, schemaOk, checked, excess, bind, Except.bind, throw] at admitted
+
+theorem discover_occurrences {occurrences : List Occurrence}
+    (admitted : discover schema options admission listing = .ok occurrences) :
+    occurrences = listing.zipIdx.filter (fun occurrence => isParquetCandidate occurrence.1) :=
+  discoverWith_occurrences admitted
 
 theorem discover_first_rejection {before after : List String} {path : String}
     {checked : List (Option Occurrence)} {cause : Discovery.Error}
@@ -78,7 +85,11 @@ theorem discover_first_rejection {before after : List String} {path : String}
   have positive : ∃ n, admission.maxEntries - before.length = n + 1 :=
     ⟨admission.maxEntries - before.length - 1, by omega⟩
   obtain ⟨remaining, count⟩ := positive
-  simp [discover, schemaOk, List.take_append, List.take_of_length_le (Nat.le_of_lt within),
+  change before.zipIdx.mapM (checkOccurrenceWith (Heterogeneous.prepareFile schema.partitions options)
+    admission.maxPathBytes) = .ok checked at earlier
+  change checkOccurrenceWith (Heterogeneous.prepareFile schema.partitions options) admission.maxPathBytes
+    (path, before.length) = .error cause at failed
+  simp [discover, discoverWith, schemaOk, List.take_append, List.take_of_length_le (Nat.le_of_lt within),
     count, List.zipIdx_append, List.zipIdx_cons, List.mapM_append, earlier, failed, bind, Except.bind]
 
 theorem scan_congr_bytes (limits : Parquet.FlatProjection.Events.Limits) {left right : String → Bytes}
