@@ -7,8 +7,8 @@ namespace Silmaril.Logic.Temporal.TLA.ProofFrontEnd
 
 universe u
 
-/-- Exact fact reuse and certified rule applications establish the denoted
-judgment in every interpretation. -/
+/-- Exact fact reuse, including certified steps of the same proof, and rule
+applications establish the denoted judgment in every interpretation. -/
 public theorem ExactCertificate.sound {V : Type u} {obligation : Obligation}
     (certificate : ExactCertificate obligation) (model : Interpretation V) :
     obligation.Valid model :=

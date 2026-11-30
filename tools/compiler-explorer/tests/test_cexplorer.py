@@ -979,7 +979,15 @@ sys.exit(1 if module == os.environ["REPLAY_FAIL"] else 0)
                 else:
                     stops.append(module)
                     active -= 1
-            self.assertEqual(len(set(starts)), 18)
+            # The compact-C promotion adds five roots to the original eighteen.
+            self.assertEqual(len(set(starts)), 23)
+            self.assertTrue({
+                "Silmaril.Proofs.Compiler.C.Compact",
+                "Silmaril.Proofs.Compiler.C.CompactBody",
+                "Silmaril.Compiler.C.Compact.Thms",
+                "CompilesToExamples.Explorer.Compact.Checks",
+                "CompilesToExamples.Explorer.Compact.Core",
+            }.issubset(starts))
             self.assertCountEqual(starts, stops)
             self.assertEqual(active, 0)
             self.assertLessEqual(peak, int(jobs))
@@ -991,7 +999,7 @@ sys.exit(1 if module == os.environ["REPLAY_FAIL"] else 0)
         result, lines = self.run_replay(fail=failed)
         self.assertNotEqual(result.returncode, 0)
         self.assertNotIn("leanchecker " + failed + ": ok", result.stdout)
-        self.assertEqual(sum(line.startswith("stop ") for line in lines), 18)
+        self.assertEqual(sum(line.startswith("stop ") for line in lines), 23)
 
     def test_replay_rejects_invalid_concurrency(self):
         for jobs in ("0", "-1", "oops"):

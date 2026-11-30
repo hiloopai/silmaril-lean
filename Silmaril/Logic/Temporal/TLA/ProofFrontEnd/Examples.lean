@@ -3,7 +3,7 @@ module
 import Silmaril.Logic.Temporal.TLA.ProofFrontEnd.Thms
 meta import Silmaril.Logic.Temporal.TLA.ProofFrontEnd.Defs
 
-/-! Parsed regressions for obligation scope, exact fact reuse and rule application. -/
+/-! Parsed regressions for obligation scope, exact fact reuse and sequential proofs. -/
 
 namespace Silmaril.Logic.Temporal.TLA.ProofFrontEnd.Examples
 
@@ -137,6 +137,79 @@ THEOREM TwoRules == E = 2 BY Rule, Local, KnownZero, One
        (15, false), (16, false), (17, false), (18, false)])
   | .error _ => false
 
+private def hierarchy := source r#"
+CONSTANT C, D, E
+ASSUME Zero == C = 0
+ASSUME Result == E = 2
+THEOREM First == C = 0 BY ONLY Zero
+THEOREM Rule == ASSUME C = 0, D = 1 PROVE E = 2 BY ONLY Result
+ASSUME One == D = 1
+THEOREM InStep == ASSUME K :: D = 1 PROVE E = 2
+<1>a. C = 0 BY First
+<1>b. D = 1 BY ONLY InStep!K
+<1>c. E = 2 BY ONLY Rule, <1>a, <1>b
+<1>done. QED BY <1>c
+THEOREM Reuse == E = 2 BY ONLY InStep, One
+THEOREM InQed == E = 2
+<2>a. C = 0 BY Zero
+<2>b. D = 1 BY One
+<*> QED BY ONLY Rule, <2>a, <2>b
+THEOREM Explicit == C = 0
+<1>a. C = 0 BY ONLY Zero
+<1>b. C = 0 BY <1>a
+<1> QED BY ONLY <1>b
+THEOREM KnownInQed == E = 2
+<1>a. C = 0 BY ONLY Zero
+<1> QED BY Result
+"#
+
+#guard match prepare hierarchy with
+  | .ok context =>
+    decide (context.checkExact.map (fun ⟨o, cert⟩ => (o.unit, cert.isSome)) =
+      [(3, true), (4, true), (6, true), (7, true), (8, true), (9, true), (10, true)]) &&
+    decide (context.theorems.map (·.checkExact.isSome) = [true, true, false, false, false, true, true]) &&
+    (context.theorems[2]?.any fun o =>
+      decide (o.proofSteps.map (fun s => (s.label, s.sourceProof)) =
+        [("a", .byFacts false [.theoremDecl 3]), ("b", .byFacts true [.hypothesis "K"]),
+         ("c", .byFacts true [.theoremDecl 4, .step "a", .step "b"])]) &&
+      decide (o.sourceProof = .byFacts false [.step "c"]))
+  | .error _ => false
+
+private def unresolvedHierarchy := source r#"
+CONSTANT C
+ASSUME Zero == C = 0
+ASSUME Given == TRUE
+THEOREM Rule == ASSUME C = 0 PROVE TRUE BY ONLY Given
+THEOREM Omitted == FALSE
+<1>a. FALSE OMITTED
+<1> QED BY ONLY <1>a
+THEOREM UsesOmitted == FALSE BY ONLY Omitted
+THEOREM Unused == TRUE
+<1>a. FALSE
+<1> QED BY ONLY Given
+THEOREM Implicit == TRUE
+<1>a. TRUE BY Given
+<1> QED OBVIOUS
+THEOREM WrongStep == FALSE
+<1>a. FALSE BY ONLY Given
+<1> QED BY ONLY <1>a
+THEOREM WrongQed == FALSE
+<1>a. TRUE BY ONLY Given
+<1> QED BY ONLY <1>a
+THEOREM Uncited == ASSUME H :: C = 0 PROVE TRUE
+<1>a. C = 0 BY ONLY Uncited!H
+<1>b. TRUE BY Given
+<1> QED BY ONLY Rule, <1>b
+"#
+
+#guard match prepare unresolvedHierarchy with
+  | .ok context =>
+    decide (context.checkExact.map (·.2.isSome) = [true, false, false, false, false, false, false, false]) &&
+    (context.theorems[1]?.any fun o =>
+      decide (o.proofSteps.map (·.sourceProof) = [.omitted]) &&
+      decide (o.sourceProof = .byFacts true [.step "a"]))
+  | .error _ => false
+
 private def rejected (body : String) (test : Diagnostic → Bool) : Bool :=
   match prepare (source body) with
   | .error diagnostic => test diagnostic
@@ -223,6 +296,72 @@ THEOREM T == ASSUME H :: TRUE PROVE TRUE BY ONLY Rule, Rule!H
 
 #guard rejected "THEOREM T == TRUE\n<1> QED OBVIOUS" fun
   | .unsupportedProof 0 => true
+  | _ => false
+
+private def stepOutOfScope (body : String) (unit level : Nat) (label : String) : Bool :=
+  rejected body fun
+    | .stepNotInScope index citedLevel cited => index == unit && citedLevel == level && cited == label
+    | _ => false
+
+#guard stepOutOfScope r#"
+ASSUME A == TRUE
+THEOREM T == TRUE
+<1>a. TRUE BY ONLY <1>b
+<1>b. TRUE BY A
+<1> QED BY <1>a
+"# 1 1 "b"
+
+#guard stepOutOfScope "THEOREM T == TRUE\n<1>a. TRUE BY <1>a\n<1> QED BY <1>a" 0 1 "a"
+
+#guard stepOutOfScope "ASSUME A == TRUE\nTHEOREM T == TRUE\n<1>a. TRUE BY A\n<1> QED BY <0>a" 1 0 "a"
+
+#guard stepOutOfScope r#"
+ASSUME A == TRUE
+THEOREM T == TRUE
+<1>a. TRUE BY A
+<1> QED BY <1>a
+THEOREM U == TRUE
+<1>b. TRUE BY <1>a
+<1> QED BY <1>b
+"# 2 1 "a"
+
+#guard outOfScope "THEOREM T == TRUE\n<1>a. TRUE BY Later\n<1> QED BY <1>a\nASSUME Later == TRUE" 0 "Later"
+
+#guard rejected "ASSUME A == TRUE\nTHEOREM T == TRUE\n<1>a. Later BY A\n<1> QED BY <1>a\nLater == TRUE" fun
+  | .resolution _ => true
+  | _ => false
+
+#guard rejected "ASSUME A == TRUE\nTHEOREM T == TRUE\n<1>a. TRUE BY A\n<1> QED BY ONLY <01>a" fun
+  | .noncanonicalProofLevel _ => true
+  | _ => false
+
+#guard rejected r#"
+ASSUME A == TRUE
+THEOREM T == TRUE
+<2147483648>a. TRUE BY A
+<2147483648> QED BY <2147483648>a
+"# fun
+  | .unsupportedProof 1 => true
+  | _ => false
+
+#guard rejected "ASSUME A == TRUE\nTHEOREM T == TRUE\n<1>a. TRUE BY A\n<1>a. QED BY <1>a" fun
+  | .duplicateStepLabel 1 1 "a" => true
+  | _ => false
+
+#guard rejected "ASSUME A == TRUE\nTHEOREM T == TRUE\n<1>a. TRUE BY A\n<1> QED BY ONLY" fun
+  | .unsupportedCitation 1 => true
+  | _ => false
+
+#guard rejected "ASSUME A == TRUE\nTHEOREM T == TRUE\n<1>a. TRUE\n<2> QED BY A\n<1> QED BY <1>a" fun
+  | .unsupportedProof 1 => true
+  | _ => false
+
+#guard rejected "THEOREM T == TRUE\n<1>a. ASSUME NEW x PROVE x = x\n<1> QED BY <1>a" fun
+  | .unsupportedProof 0 => true
+  | _ => false
+
+#guard rejected "VARIABLE x\nTHEOREM T == TRUE\n<1>a. x = x OMITTED\n<1> QED BY <1>a" fun
+  | .expectedConstant _ .state => true
   | _ => false
 
 #guard rejected "THEOREM T == ASSUME NEW x PROVE x = x" fun
