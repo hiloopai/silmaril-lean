@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Prelude.Defs
+public import Silmaril.Data.TimeSeries
 
 public import Silmaril.Wasm.Binary.Extensions.SharedMemory.CoreEmbedding
 public import Silmaril.Wasm.Binaryen.ArbitraryProfileCompiler
@@ -50,6 +51,14 @@ public import Silmaril.Logic
 public import Silmaril.ProofFormats
 
 public import Silmaril.Calculi
+public import Silmaril.Languages.Starlark.Thms
+public import Silmaril.Languages.Starlark.Lists.Thms
+public import Silmaril.Languages.Starlark.Lists.Iteration.Thms
+public import Silmaril.Languages.Starlark.Functions.Builtins.Thms
+public import Silmaril.Languages.Starlark.Functions.Thms
+public import Silmaril.Languages.Starlark.Functions.Lowering.Thms
+public import Silmaril.Languages.Starlark.Modules.Thms
+public import Silmaril.Languages.Starlark.Modules.Loader.Thms
 
 -- SSA calculi, λRTL and the SSA-form machine RTL (docs/projects/ssa.md).
 public import Silmaril.Calculi.Dataflow.Thms
@@ -57,6 +66,14 @@ public import Silmaril.Machine.LambdaRTLLir.Thms
 public import Silmaril.Machine.OfLambdaSSA.Thms
 public import Silmaril.Machine.RTL.Thms
 public import Silmaril.SSA.Isotope.Thms
+public import Silmaril.SSA.LambdaRTL.CFG.Cyclic.Comparison.Thms
+public import Silmaril.SSA.LambdaRTL.CFG.Cyclic.Institution.Refinement.Plugging.Thms
+public import Silmaril.SSA.LambdaRTL.CFG.Cyclic.Institution.Refinement.Thms
+public import Silmaril.SSA.LambdaRTL.CFG.Cyclic.Institution.Thms
+public import Silmaril.SSA.LambdaRTL.CFG.Cyclic.Link.Institution.Thms
+public import Silmaril.SSA.LambdaRTL.CFG.Cyclic.Link.Simulation.Thms
+public import Silmaril.SSA.LambdaRTL.CFG.Cyclic.Link.Thms
+public import Silmaril.SSA.LambdaRTL.CFG.Cyclic.RoundTrip.Thms
 public import Silmaril.SSA.LambdaRTL.CFG.Thms
 public import Silmaril.SSA.LambdaRTL.Institution.Defs
 public import Silmaril.SSA.LambdaRTL.LocallyNameless.Thms
@@ -65,6 +82,7 @@ public import Silmaril.SSA.LambdaRTL.Loop.Thms
 public import Silmaril.SSA.LambdaRTL.Nameless.Institution.Thms
 public import Silmaril.SSA.LambdaRTL.Nameless.Thms
 public import Silmaril.SSA.LambdaRTL.Quotient.Defs
+public import Silmaril.SSA.LambdaRTL.RoundTrip.Thms
 public import Silmaril.SSA.LambdaRTL.Thms
 public import Silmaril.SSA.LambdaRTL.Version.Institution.Defs
 public import Silmaril.SSA.LambdaRTL.Version.Thms
@@ -94,8 +112,10 @@ public import Silmaril.Semantics.Tokens.Thms
 public import Silmaril.Semantics.StreamBounds.Thms
 public import Silmaril.SSA.Isotope.Institution.Thms
 public import Silmaril.SSA.Isotope.Bridge.Thms
+public import Silmaril.SSA.Isotope.Bridge.Categorical.Thms
 public import Silmaril.SSA.Thesis.Thms
 public import Silmaril.SSA.Thesis.Categorical.Thms
 public import Silmaril.Machine.LambdaRTLLir.Sim.Thms
 public import Silmaril.SSA.Thesis.Kleisli.Thms
+public import Silmaril.SSA.Thesis.SyntacticCategory.Thms
 public import Silmaril.SSA.Isotope.Refinement.Thms

@@ -1,0 +1,74 @@
+{
+  "hidden_pyarrow_ipc": {
+    "bytes": 1296,
+    "sha256": "0cd1190a23ef0e93b2feb8266cad6e5c33db52070bce60c9e76e40a5a8734fe6"
+  },
+  "lean_ipc": {
+    "hidden": {
+      "bytes": 1656,
+      "eos": 1648,
+      "records": [
+        {
+          "body": 384,
+          "end": 1648,
+          "metadata": 456,
+          "rows": 12,
+          "start": 800
+        }
+      ],
+      "schema_end": 800,
+      "sha256": "2d71ee05a1a2b9df1b25ab2d4620b3be3b11fd935d056256df51a0881ad3560b"
+    },
+    "late": {
+      "bytes": 2504,
+      "eos": 2496,
+      "records": [
+        {
+          "body": 384,
+          "end": 1648,
+          "metadata": 456,
+          "rows": 12,
+          "start": 800
+        },
+        {
+          "body": 384,
+          "end": 2496,
+          "metadata": 456,
+          "rows": 12,
+          "start": 1648
+        }
+      ],
+      "schema_end": 800,
+      "sha256": "dcac1bc97067c12d68b49e862dcab90f1248303d3222419d8739f721db62a7e0"
+    },
+    "mixed": {
+      "bytes": 2128,
+      "eos": 2120,
+      "records": [
+        {
+          "body": 384,
+          "end": 1648,
+          "metadata": 456,
+          "rows": 12,
+          "start": 800
+        },
+        {
+          "body": 8,
+          "end": 2120,
+          "metadata": 456,
+          "rows": 0,
+          "start": 1648
+        }
+      ],
+      "schema_end": 800,
+      "sha256": "5c28afbf4c2fd240cb41cc32b2f77ddcf3bbee6e1e393b2c64202241a07454a2"
+    },
+    "schema_only": {
+      "bytes": 808,
+      "eos": 800,
+      "records": [],
+      "schema_end": 800,
+      "sha256": "f9f88b12f7b5322251b8284bd31cace30227d0cb8214c646696bca0d015ecd24"
+    }
+  }
+}
