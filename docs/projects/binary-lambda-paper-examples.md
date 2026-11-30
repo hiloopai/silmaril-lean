@@ -71,7 +71,9 @@ expressed by the variable case of §4, equation (2). It bounds permitted free
 indices, including gaps, regardless of how many distinct free indices occur.
 The `m = 0` case corresponds to `Closed`. The five closed witnesses in
 Dagstuhl §2.4 have sizes 4, 6, 7, 8, and 8, matching the reported `S₀,ₙ`
-multiplicities through size 8. [arXiv:1401.0379v1][counting-abs]
+multiplicities through size 8. Section 8, p. 11 mentions the 210-bit
+self-interpreter as a size comparison for generated terms. The expression
+and its behavioral specification come from Dagstuhl §2.4. [arXiv:1401.0379v1][counting-abs] · [Dagstuhl PDF][dagstuhl-pdf]
 
 ## Outstanding
 
