@@ -57,6 +57,7 @@
 | SQLite architecture | Checked graph of the upstream figure and public contracts for the bounded compiler, VM, backend and accessories | [Architecture](sqlite-track-e/architecture.md) · [Coverage](sqlite-track-e/coverage-v1.md) |
 | SQLite Lemon parser | Typed grammar reader, logical and packed tables, fixed-depth runtime contracts and a bounded push checker with native SQLite differentials | [SQLite Lemon parser](sqlite-lemon.md) · [Runtime and ELF contract](lemon-runtime.md) |
 | SQLite tables over numbered pages | Typed table and database representations over fixed-size page arrays, ordered replay and trace projection laws | [SQLite page database](sqlite-page-database.md) |
+| Ordered SQLite result interchange | Checked INTEGER, BLOB and NULL conversion to mixed typed tables and Arrow events | [SQLite ordered results](sqlite-ordered-result-interop.md) |
 | SQLite VFS-file read | Typed `xRead` request and handler law; verified dispatch at one call site in the pinned x86-64 SQLite ELF | [SQLite VFS-file read](sqlite-vfs-read.md) |
 | SQLite file control | Source-derived Lean port of one locked VFS forwarding branch, with trace refinement and a pinned C probe | [SQLite file control](sqlite-control.md) |
 | Abstract SQLite VFS | Dependent read-only and bounded read-write file contracts, with concrete byte backings and container machine traces | [Abstract SQLite VFS](sqlite-vfs.md) |
