@@ -1,9 +1,9 @@
 module
 
-import Silmaril.SSA.Isotope.Bridge.Acyclic.Positional.Capture.Categorical.WeakTree.Defs
+import Silmaril.SSA.Isotope.Bridge.Acyclic.Positional.Capture.Categorical.WeakTree.Thms
 import Silmaril.SSA.Isotope.Bridge.Acyclic.Positional.Capture.Institution.Thms
 
-/-! # Ranked satisfaction under a type- and effect-changing weak-tree reduct -/
+/-! # Ranked and finite-exit satisfaction under a type- and effect-changing weak-tree reduct -/
 
 namespace Silmaril.Isotope.Institution.Acyclic.Captured.WeakTreeRegression
 
@@ -111,5 +111,25 @@ example : (mapRanked rename.signatureMap sentence).2.1.entry.1 = .op Opcode.pong
 example : (institution.I.obj target).Sat targetModel ((institution.I.map rename).sen sentence) ↔
     (institution.I.obj source).Sat ((institution.I.map rename).mod.obj targetModel) sentence :=
   (institution.I.map rename).sat targetModel sentence
+
+private noncomputable abbrev finiteInstitution : Inst.{2, 1, 1, 0, 2} :=
+  finiteExitInstitution.{1, 0, 0} weakJ
+
+private noncomputable abbrev lowering : institution.I ⟶ finiteInstitution.I :=
+  rankedFiniteExitNatural.{1, 0, 0} weakJ
+
+-- The square compares whole corridors, including the model reduct.
+example : institution.I.map rename ≫ lowering.app target =
+    lowering.app source ≫ finiteInstitution.I.map rename :=
+  lowering.naturality rename
+
+-- The concrete visible model tests satisfaction of the mapped finite-exit
+-- lowering against the original ranked sentence in the model reduct.
+example : (finiteInstitution.I.obj target).Sat targetModel
+      (mapFiniteExit rename.signatureMap (rankedFiniteExit sentence)) ↔
+    (institution.I.obj source).Sat ((institution.I.map rename).mod.obj targetModel) sentence := by
+  rw [← rankedFiniteExit_map]
+  exact ((lowering.app target).sat targetModel (mapRanked rename.signatureMap sentence)).trans
+    ((institution.I.map rename).sat targetModel sentence)
 
 end Silmaril.Isotope.Institution.Acyclic.Captured.WeakTreeRegression

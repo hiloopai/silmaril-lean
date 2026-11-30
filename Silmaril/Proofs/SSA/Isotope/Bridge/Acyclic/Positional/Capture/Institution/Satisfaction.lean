@@ -58,27 +58,34 @@ theorem sat_ranked_pullback_proof (K : CoherentRegionModel J Q) (e : RankedEquat
   · exact eq_of_heq (hl.trans ((heq_of_eq hEq).trans hr.symm))
   · exact eq_of_heq (hl.symm.trans ((heq_of_eq hEq).trans hr))
 
-private theorem rankedReduct_ext {D : Type*} [Category* D]
-    {F G : D ⥤ (rankedRoom J P).Mod} (he : ∀ K, F.obj K = G.obj K) : F = G := by
-  refine CategoryTheory.Functor.ext he (fun _ _ _ => ?_)
-  exact (ShrinkHoms.inverse.{0} (Discrete (CoherentRegionModel J P))).map_injective
-    (Subsingleton.elim _ _)
+private theorem ranked_finite_map_entry {d : Nat} {β : BoundCtx τ d} {L : List τ}
+    (p : RankedEntry P.Instr β L) :
+    (p.mapSignature g).toFiniteExit = p.toFiniteExit.mapSignature g := by
+  let readback := tableProgram p.table p.checked p.index p.entry
+  exact (tableProgram_render _ _ _ _).symm.trans
+    ((congrArg Program.toFiniteExit (tableProgram_mapSignature g p.table p.checked p.index p.entry _)).trans
+      ((readback.toFiniteExit_mapSignature g).trans
+        (congrArg (FiniteExit.mapSignature g) (tableProgram_render p.table p.checked p.index p.entry))))
 
-theorem rankedReduct_id_proof :
-    rankedReduct (P := P) (Q := P) (J := J) SignatureMap.id = 𝟭 (rankedRoom J P).Mod := by
-  apply rankedReduct_ext
-  intro K
-  exact congrArg (ShrinkHoms.toShrinkHoms ∘ Discrete.mk) (K.fromShrinkHoms.as.pullback_id _)
+theorem map_rankedFiniteExit_proof (e : RankedEquation P) :
+    rankedFiniteExit (mapRanked g e) = mapFiniteExit g (rankedFiniteExit e) := by
+  simp only [rankedFiniteExit, mapRanked, mapFiniteExit, ranked_finite_map_entry]
 
-variable {κ : Type u} {ξ : Type w} [TypeFormers κ] {S : InstrSig.WithUniverses.{u, v, w} κ ξ}
-  (h : SignatureMap Q.Instr S.Instr υ κ δ ξ) [h.PreservesProducts] [h.PreservesSums]
+variable [FreydCategory.CentralUnit J]
 
-theorem rankedReduct_comp_proof :
-    rankedReduct (J := J) (h.comp g) = rankedReduct (J := J) h ⋙ rankedReduct (J := J) g := by
-  apply rankedReduct_ext
-  intro K
-  exact congrArg (ShrinkHoms.toShrinkHoms ∘ Discrete.mk)
-    (K.fromShrinkHoms.as.pullback_comp g h _ _ _)
+private theorem denote_ranked_finite (K : CoherentRegionModel J P)
+    {d : Nat} {β : BoundCtx τ d} {L : List τ} (p : RankedEntry P.Instr β L) :
+    K.denoteFiniteExit J p.toFiniteExit = denoteRanked J K p := by
+  let _ := K.instructions
+  let _ := K.coherent
+  exact p.table.toFiniteExit_denote J K.types p.checked p.index p.entry
+
+theorem sat_ranked_finite_proof (K : (rankedRoom J P).Mod) (e : RankedEquation P) :
+    (finiteExitRoom J P).Sat K (rankedFiniteExit e) ↔ (rankedRoom J P).Sat K e := by
+  change K.fromShrinkHoms.as.denoteFiniteExit J e.2.1.toFiniteExit =
+    K.fromShrinkHoms.as.denoteFiniteExit J e.2.2.toFiniteExit ↔ _
+  rw [denote_ranked_finite, denote_ranked_finite]
+  rfl
 
 end RankedPullback
 
@@ -167,17 +174,6 @@ theorem number_finite_proof (e : GrammarEquation P) :
   congrArg (fun sides => (⟨e.1, sides⟩ : FiniteExitEquation P))
     (Prod.ext e.2.1.toTable_render e.2.2.toTable_render)
 
-private theorem ranked_finite_map_entry (p : RankedEntry P.Instr β L) :
-    (p.mapSignature g).toFiniteExit = p.toFiniteExit.mapSignature g :=
-  (tableProgram_render _ _ _ _).symm.trans
-    ((congrArg Program.toFiniteExit (read_map_entry g p)).trans
-      ((p.toGrammar.toFiniteExit_mapSignature g).trans
-        (congrArg (FiniteExit.mapSignature g) (tableProgram_render p.table p.checked p.index p.entry))))
-
-theorem map_rankedFiniteExit_proof (e : RankedEquation P) :
-    rankedFiniteExit (mapRanked g e) = mapFiniteExit g (rankedFiniteExit e) := by
-  simp only [rankedFiniteExit, mapRanked, mapFiniteExit, ranked_finite_map_entry]
-
 theorem map_grammarFiniteExit_proof (e : GrammarEquation P) :
     grammarFiniteExit (mapGrammar g e) = mapFiniteExit g (grammarFiniteExit e) := by
   simp only [grammarFiniteExit, mapGrammar, mapFiniteExit, Program.toFiniteExit_mapSignature]
@@ -189,19 +185,6 @@ variable {V C : Type 1} [Category.{0} V] [Category.{0} C]
   [DistributiveTensor V] [DistributivePremonoidalCategory C]
   [Iteration C] [ElgotCategory C] {J : V ⥤ C} [StrongElgotFreydCategory J]
   [FreydCategory.CentralUnit J]
-
-private theorem denote_ranked_finite (K : CoherentRegionModel J P) (p : RankedEntry P.Instr β L) :
-    K.denoteFiniteExit J p.toFiniteExit = denoteRanked J K p := by
-  let _ := K.instructions
-  let _ := K.coherent
-  exact p.table.toFiniteExit_denote J K.types p.checked p.index p.entry
-
-theorem sat_ranked_finite_proof (K : (rankedRoom J P).Mod) (e : RankedEquation P) :
-    (finiteExitRoom J P).Sat K (rankedFiniteExit e) ↔ (rankedRoom J P).Sat K e := by
-  change K.fromShrinkHoms.as.denoteFiniteExit J e.2.1.toFiniteExit =
-    K.fromShrinkHoms.as.denoteFiniteExit J e.2.2.toFiniteExit ↔ _
-  rw [denote_ranked_finite, denote_ranked_finite]
-  rfl
 
 private theorem denote_number (K : CoherentRegionModel J P) (p : Program P.Instr β L) :
     denoteRanked J K (ofGrammar p) = K.denoteFiniteExit J p.toFiniteExit :=

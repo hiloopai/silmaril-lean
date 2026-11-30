@@ -71,6 +71,12 @@ def RankedEntry.mapSignature (g : SignatureMap P.Instr Q.Instr τ υ ε δ)
 abbrev RankedEquation (P : InstrSig.WithUniverses.{u, v, w} τ ε) :=
   Σ i : FiniteExitIndex τ, RankedEntry P.Instr i.bound i.exits × RankedEntry P.Instr i.bound i.exits
 
+def RankedEntry.toFiniteExit (p : RankedEntry P.Instr β L) :=
+  p.table.toFiniteExit p.checked p.index p.entry
+
+def rankedFiniteExit (e : RankedEquation P) : FiniteExitEquation P :=
+  ⟨e.1, e.2.1.toFiniteExit, e.2.2.toFiniteExit⟩
+
 variable (g : SignatureMap P.Instr Q.Instr τ υ ε δ) [g.PreservesProducts] [g.PreservesSums]
 
 def mapRanked (e : RankedEquation P) : RankedEquation Q :=
@@ -101,9 +107,6 @@ variable {τ υ ε δ : Type} [TypeFormers τ] [TypeFormers υ]
   {P : InstrSig τ ε} {Q : InstrSig υ δ}
   {d : Nat} {β : BoundCtx τ d} {L : List τ}
 
-def RankedEntry.toFiniteExit (p : RankedEntry P.Instr β L) :=
-  p.table.toFiniteExit p.checked p.index p.entry
-
 def RankedEntry.toGrammar (p : RankedEntry P.Instr β L) : Program P.Instr β L :=
   (tableGrammar p.table p.checked p.index p.entry).val
 
@@ -121,9 +124,6 @@ def readGrammar (e : RankedEquation P) : GrammarEquation P :=
 
 def numberGrammar (e : GrammarEquation P) : RankedEquation P :=
   ⟨e.1, ofGrammar e.2.1, ofGrammar e.2.2⟩
-
-def rankedFiniteExit (e : RankedEquation P) : FiniteExitEquation P :=
-  ⟨e.1, e.2.1.toFiniteExit, e.2.2.toFiniteExit⟩
 
 def grammarFiniteExit (e : GrammarEquation P) : FiniteExitEquation P :=
   ⟨e.1, e.2.1.toFiniteExit, e.2.2.toFiniteExit⟩

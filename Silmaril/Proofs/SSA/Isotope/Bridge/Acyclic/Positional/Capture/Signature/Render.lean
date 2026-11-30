@@ -11,8 +11,10 @@ open Reverse
 
 set_option backward.isDefEq.respectTransparency false
 
-variable {τ υ ε δ : Type} [TypeFormers τ] [TypeFormers υ]
-  {P : InstrSig τ ε} {Q : InstrSig υ δ}
+universe u v w
+
+variable {τ υ : Type u} {ε δ : Type w} [TypeFormers τ] [TypeFormers υ]
+  {P : InstrSig.WithUniverses.{u, v, w} τ ε} {Q : InstrSig.WithUniverses.{u, v, w} υ δ}
   (g : SignatureMap P.Instr Q.Instr τ υ ε δ) [g.PreservesProducts] [g.PreservesSums]
   {d m : Nat} {β : BoundCtx τ d} {γ : BoundCtx τ m} {L : LCtx τ}
 

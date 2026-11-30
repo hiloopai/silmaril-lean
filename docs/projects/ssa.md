@@ -2418,12 +2418,21 @@ The continuation cannot jump back to its own label.
   atomic sorts, instruction names, and effects. Its two checked entries
   retain distinct positions in the same ordered exit list.
 
-  The comparison with the exact finite-exit and grammar institutions
-  remains at the small specialization. In particular, `FiniteExitEquation`,
-  `finiteExitRoom`, `finiteExitInst`, `rankedFiniteExitCorridor`, and
-  `rankedFiniteExitNatural` still specialize the signatures and rooms.
-  The semantic quotient wrapper `rankedSemanticInstitution` also uses
-  the small levels.
+  The native `finiteExitInst` uses the same coherent model category and
+  signature reduct at these levels. `rankedFiniteExitCorridor` lowers both
+  checked entries at the original ordered interface. `sat_rankedFiniteExit`
+  gives the satisfaction biconditional for each such lowering in the same
+  model. `rankedFiniteExitNatural` commutes with the full type-former-preserving
+  signature action on sentences and models. The weak-tree regression checks
+  this square and satisfaction in its concrete target model and reduct.
+
+  The biconditional is for finite-exit sentences in the image of ranked
+  lowering. A natural reverse translation for arbitrary finite-exit
+  equations, reflection of arbitrary target typing along signature maps,
+  and completeness for general CFGs are separate questions. The packing
+  comparison to exact SSA (`encodeFiniteExitNatural`), the validated LetCase
+  and grammar comparisons, and `rankedSemanticInstitution` still use the
+  small specialization.
   [Weak-tree arrow of a table](../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Categorical/WeakTree/Thms.lean) ·
   [From the φ source to the arrow](../../Silmaril/SSA/Isotope/Bridge/NamedFlat/Phi/SourceCategorical/Thms.lean) ·
   [Both diamonds](../../Silmaril/Proofs/SSA/Isotope/Bridge/NamedFlat/Phi/SourceSemanticsRegression.lean) ·

@@ -14,7 +14,7 @@ open Morphism (SignatureMap)
 open Institution (InstrSig)
 open Reverse
 
-section Tables
+section TableRelabelling
 
 universe u v w
 
@@ -49,7 +49,19 @@ theorem Table.mapSignature_comp_heq (p : Table P.Instr β L n) :
     HEq (p.mapSignature (h.comp g)) ((p.mapSignature g).mapSignature h) :=
   table_mapSignature_comp g h p
 
-end Tables
+/-- Reading the grammar commutes exactly with relabelling, even when the
+rank proofs of the two tables are supplied independently. -/
+theorem Reverse.tableProgram_mapSignature (p : Table P.Instr β L n) (ok : p.check = true) (i : Fin (n + 1))
+    (a : Operand P.Instr β (p.types i)) (ok' : (p.mapSignature g).check = true) :
+    tableProgram (p.mapSignature g) ok' i (a.mapSignature g) = (tableProgram p ok i a).mapSignature g :=
+  tableProgram_map g p ok i a ok'
+
+/-- Rendering the mapped grammar commutes exactly with the typed finite-exit map. -/
+theorem Reverse.Program.toFiniteExit_mapSignature (p : Program P.Instr β L) :
+    (p.mapSignature g).toFiniteExit = p.toFiniteExit.mapSignature g :=
+  program_render_map g p
+
+end TableRelabelling
 
 variable {τ υ κ ε δ ξ : Type} [TypeFormers τ] [TypeFormers υ] [TypeFormers κ]
   {P : InstrSig τ ε} {Q : InstrSig υ δ} {S : InstrSig κ ξ}
@@ -64,17 +76,5 @@ theorem Reverse.Program.mapSignature_id_heq (p : Program P.Instr β L) :
 theorem Reverse.Program.mapSignature_comp_heq (p : Program P.Instr β L) :
     HEq (p.mapSignature (h.comp g)) ((p.mapSignature g).mapSignature h) :=
   program_mapSignature_comp g h p
-
-/-- Reading the grammar commutes exactly with relabelling, even when the
-rank proofs of the two tables are supplied independently. -/
-theorem Reverse.tableProgram_mapSignature (p : Table P.Instr β L n) (ok : p.check = true) (i : Fin (n + 1))
-    (a : Operand P.Instr β (p.types i)) (ok' : (p.mapSignature g).check = true) :
-    tableProgram (p.mapSignature g) ok' i (a.mapSignature g) = (tableProgram p ok i a).mapSignature g :=
-  tableProgram_map g p ok i a ok'
-
-/-- Rendering the mapped grammar commutes exactly with the typed finite-exit map. -/
-theorem Reverse.Program.toFiniteExit_mapSignature (p : Program P.Instr β L) :
-    (p.mapSignature g).toFiniteExit = p.toFiniteExit.mapSignature g :=
-  program_render_map g p
 
 end Silmaril.Isotope.LambdaSSA.Acyclic.Positional.Capture

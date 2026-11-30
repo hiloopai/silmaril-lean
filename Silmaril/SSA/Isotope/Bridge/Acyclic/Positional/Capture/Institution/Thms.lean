@@ -74,11 +74,11 @@ variable {V : Type x} {C : Type y} [Category.{h} V] [Category.{k} C]
 
 @[simp] theorem rankedReduct_id :
     rankedReduct (P := P) (Q := P) (J := J) SignatureMap.id = 𝟭 (rankedRoom J P).Mod :=
-  rankedReduct_id_proof
+  pullbackModels_id _
 
 theorem rankedReduct_comp :
     rankedReduct (J := J) (h.comp g) = rankedReduct (J := J) h ⋙ rankedReduct (J := J) g :=
-  rankedReduct_comp_proof g h
+  pullbackModels_comp g h _ _ _
 
 /-- Ranked captured equations form an institution over all type-former-preserving maps. -/
 noncomputable def rankedInst : TypeSignature.WithUniverses.{u, v, w} ⥤
@@ -94,6 +94,32 @@ set_option linter.checkUnivs false in
 noncomputable abbrev rankedInstitution :
     Inst.{max (u + 1) (v + 1) (w + 1), max u v w, max u v, 0, max u v x h k} :=
   ⟨TypeSignature.WithUniverses.{u, v, w}, rankedInst J⟩
+
+theorem rankedFiniteExit_map (e : RankedEquation P) :
+    rankedFiniteExit (mapRanked g e) = mapFiniteExit g (rankedFiniteExit e) :=
+  map_rankedFiniteExit_proof g e
+
+variable {J} [FreydCategory.CentralUnit J]
+
+theorem sat_rankedFiniteExit (K : (rankedRoom J P).Mod) (e : RankedEquation P) :
+    (finiteExitRoom J P).Sat K (rankedFiniteExit e) ↔ (rankedRoom J P).Sat K e :=
+  sat_ranked_finite_proof K e
+
+/-- Exact lowering compares the existing finite-exit equation with native
+satisfaction in the same coherent model. -/
+noncomputable def rankedFiniteExitCorridor (J : V ⥤ C) [StrongElgotFreydCategory J]
+    [FreydCategory.CentralUnit J] (P : InstrSig.WithUniverses.{u, v, w} τ ε) :
+    rankedRoom J P ⟶ finiteExitRoom J P :=
+  ⟨rankedFiniteExit, 𝟭 _, sat_rankedFiniteExit⟩
+
+/-- The existing finite-exit institution sees the same checked lowering over
+the full signature category. -/
+noncomputable def rankedFiniteExitNatural (J : V ⥤ C) [StrongElgotFreydCategory J]
+    [FreydCategory.CentralUnit J] :
+    rankedInst.{u, v, w} J ⟶ finiteExitInst.{u, v, w} J where
+  app P := rankedFiniteExitCorridor J P.prim
+  naturality {_ _} f := Room.hom_ext (funext (rankedFiniteExit_map f.signatureMap))
+    rfl
 
 end RankedMaps
 
@@ -117,10 +143,6 @@ theorem readGrammar_finiteExit (e : RankedEquation P) :
 
 theorem numberGrammar_finiteExit (e : GrammarEquation P) :
     rankedFiniteExit (numberGrammar e) = grammarFiniteExit e := number_finite_proof e
-
-theorem rankedFiniteExit_map (e : RankedEquation P) :
-    rankedFiniteExit (mapRanked g e) = mapFiniteExit g (rankedFiniteExit e) :=
-  map_rankedFiniteExit_proof g e
 
 theorem grammarFiniteExit_map (e : GrammarEquation P) :
     grammarFiniteExit (mapGrammar g e) = mapFiniteExit g (grammarFiniteExit e) :=
@@ -159,10 +181,6 @@ theorem denoteRanked_roundTrip (K : CoherentRegionModel J P) (p : RankedEntry P.
     denoteRanked J K (ofGrammar p.toGrammar) = denoteRanked J K p :=
   denote_read_number_proof K p
 
-theorem sat_rankedFiniteExit (K : (rankedRoom J P).Mod) (e : RankedEquation P) :
-    (finiteExitRoom J P).Sat K (rankedFiniteExit e) ↔ (rankedRoom J P).Sat K e :=
-  sat_ranked_finite_proof K e
-
 theorem sat_readGrammar (A : (grammarRoom J P).Mod) (e : RankedEquation P) :
     (grammarRoom J P).Sat A (readGrammar e) ↔
       (rankedRoom J P).Sat ((validatedCompileCorridor J P).mod.obj A) e :=
@@ -192,12 +210,6 @@ theorem sat_numberGrammar_map (K : (rankedRoom J Q).Mod) (e : GrammarEquation P)
   (sat_rankedFiniteExit K _).symm.trans
     ((Iff.of_eq (congrArg ((finiteExitRoom J Q).Sat K) (numberGrammar_map_finiteExit g e))).trans
       (sat_rankedFiniteExit K _))
-
-/-- Exact lowering compares the existing finite-exit equation with native
-satisfaction in the same coherent model. -/
-noncomputable def rankedFiniteExitCorridor (J : V ⥤ C) [StrongElgotFreydCategory J]
-    [FreydCategory.CentralUnit J] (P : InstrSig τ ε) : rankedRoom J P ⟶ finiteExitRoom J P :=
-  ⟨rankedFiniteExit, 𝟭 _, sat_rankedFiniteExit⟩
 
 /-- Forget the witness, retaining actual validated LetCase satisfaction. -/
 noncomputable def grammarCaseCorridor (J : V ⥤ C) [StrongElgotFreydCategory J]
@@ -248,14 +260,6 @@ noncomputable def grammarCaseNatural (J : V ⥤ C) [StrongElgotFreydCategory J]
   app P := grammarCaseCorridor J P.prim
   naturality {_ _} f := Room.hom_ext
     (funext fun e => (grammarCase_map f.signatureMap e).trans (typeCaseHom_translate f.signatureMap _).symm)
-    rfl
-
-/-- The existing finite-exit institution sees the same checked lowering over
-the full signature category. -/
-noncomputable def rankedFiniteExitNatural (J : V ⥤ C) [StrongElgotFreydCategory J]
-    [FreydCategory.CentralUnit J] : rankedInst J ⟶ finiteExitInst J where
-  app P := rankedFiniteExitCorridor J P.prim
-  naturality {_ _} f := Room.hom_ext (funext (rankedFiniteExit_map f.signatureMap))
     rfl
 
 /-- The witnessed comparison factors the existing finite-exit compilation,

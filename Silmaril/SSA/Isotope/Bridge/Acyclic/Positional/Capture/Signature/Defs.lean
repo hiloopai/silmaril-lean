@@ -13,8 +13,6 @@ open Morphism (SignatureMap)
 open Institution (InstrSig)
 open Institution.Acyclic (mapContextLookup)
 
-section Tables
-
 universe u v w
 
 variable {τ υ : Type u} {ε δ : Type w} [TypeFormers τ] [TypeFormers υ]
@@ -38,13 +36,6 @@ def Block.mapSignature (b : Block P.Instr β R L A) :
 def Table.mapSignature (p : Table P.Instr β L n) :
     Table Q.Instr (β.mapTypes g.ty) (L.map g.ty) n :=
   ⟨g.ty ∘ p.types, fun i => (p.block i).mapSignature g⟩
-
-end Tables
-
-variable {τ υ ε δ : Type} [TypeFormers τ] [TypeFormers υ]
-  {P : InstrSig τ ε} {Q : InstrSig υ δ}
-  (g : SignatureMap P.Instr Q.Instr τ υ ε δ) [g.PreservesProducts] [g.PreservesSums]
-  {L : LCtx τ} {d k n : Nat} {β : BoundCtx τ d} {R : Fin k → τ} {A : τ}
 
 def Scope.mapTypes (f : τ → υ) :
     {m : Nat} → {γ : BoundCtx τ m} → Scope β γ → Scope (β.mapTypes f) (γ.mapTypes f)

@@ -15,6 +15,8 @@ open Morphism.CaseSSA (erase_mapInstr)
 open Region (packedExitType)
 open LetCase.LocallyNameless (Derivation Tm)
 
+section Packing
+
 variable {τ υ ε δ : Type} [TypeFormers τ] [TypeFormers υ]
   {P : InstrSig τ ε} {Q : InstrSig υ δ}
   (g : SignatureMap P.Instr Q.Instr τ υ ε δ) [g.PreservesProducts] [g.PreservesSums]
@@ -26,16 +28,6 @@ theorem packedExitType_map_proof (L : LCtx τ) :
   induction L with
   | nil => exact SignatureMap.PreservesSums.empty (g := g)
   | cons A L ih => simp only [packedExitType, List.map_cons, SignatureMap.PreservesSums.coprod, ih]
-
-theorem toSSA_mapSignature_proof (c : FiniteExit P.Instr L β) :
-    (c.mapSignature g).toSSA = c.toSSA.mapInstr g.instr := by
-  induction c with
-  | br hi a => simp [mapSignature, toSSA, Operand.mapSignature, Region.mapInstr, erase_mapInstr]
-  | case e l r hl hr =>
-    simp [mapSignature, toSSA, Operand.mapSignature, Operand.castResult, Region.mapInstr, erase_mapInstr, hl, hr]
-  | join a b hb =>
-    simp [mapSignature, toSSA, Region.linkExits, Region.mapInstr, Region.mapInstr_renameLabels,
-      Code.toSSA_mapSignature, hb]
 
 private theorem castOperand_heq {X Y : υ} {γ : BoundCtx υ n} (e : X = Y)
     (a : Operand Q.Instr γ X) : HEq (a.castResult e) a := by
@@ -112,6 +104,25 @@ theorem encode_mapSignature_heq_proof (c : FiniteExit P.Instr L β) :
     congr! (config := .unfoldSameFun) 1
     exact packedExitType_map_proof g L
 
+end Packing
+
+universe u v w
+
+variable {τ υ : Type u} {ε δ : Type w} [TypeFormers τ] [TypeFormers υ]
+  {P : InstrSig.WithUniverses.{u, v, w} τ ε} {Q : InstrSig.WithUniverses.{u, v, w} υ δ}
+  (g : SignatureMap P.Instr Q.Instr τ υ ε δ) [g.PreservesProducts] [g.PreservesSums]
+  {L : LCtx τ} {n : Nat} {β : BoundCtx τ n}
+
+theorem toSSA_mapSignature_proof (c : FiniteExit P.Instr L β) :
+    (c.mapSignature g).toSSA = c.toSSA.mapInstr g.instr := by
+  induction c with
+  | br hi a => simp [mapSignature, toSSA, Operand.mapSignature, Region.mapInstr, erase_mapInstr]
+  | case e l r hl hr =>
+    simp [mapSignature, toSSA, Operand.mapSignature, Operand.castResult, Region.mapInstr, erase_mapInstr, hl, hr]
+  | join a b hb =>
+    simp [mapSignature, toSSA, Region.linkExits, Region.mapInstr, Region.mapInstr_renameLabels,
+      Code.toSSA_mapSignature, hb]
+
 theorem mapSignature_id_heq_proof (c : FiniteExit P.Instr L β) :
     HEq (c.mapSignature (SignatureMap.id (Φ := P.Instr) (τ := τ) (ε := ε))) c := by
   induction c with
@@ -128,7 +139,7 @@ theorem mapSignature_id_heq_proof (c : FiniteExit P.Instr L β) :
     simp only [mapSignature]
     congr! (config := .unfoldSameFun) 1 <;> simp [SignatureMap.id]
 
-variable {κ ξ : Type} [TypeFormers κ] {S : InstrSig κ ξ}
+variable {κ : Type u} {ξ : Type w} [TypeFormers κ] {S : InstrSig.WithUniverses.{u, v, w} κ ξ}
   (h : SignatureMap Q.Instr S.Instr υ κ δ ξ) [h.PreservesProducts] [h.PreservesSums]
 
 theorem mapSignature_comp_heq_proof (c : FiniteExit P.Instr L β) :

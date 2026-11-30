@@ -14,7 +14,7 @@ open Reverse
 
 set_option backward.isDefEq.respectTransparency false
 
-section Tables
+section TableRelabelling
 
 universe u v w
 
@@ -129,14 +129,6 @@ theorem table_mapSignature_comp (p : Table P.Instr β L n) :
     congr! (config := .unfoldSameFun) 1
     simp [SignatureMap.comp, List.map_map]
 
-end Tables
-
-variable {τ υ κ ε δ ξ : Type} [TypeFormers τ] [TypeFormers υ] [TypeFormers κ]
-  {P : InstrSig τ ε} {Q : InstrSig υ δ} {S : InstrSig κ ξ}
-  (g : SignatureMap P.Instr Q.Instr τ υ ε δ) [g.PreservesProducts] [g.PreservesSums]
-  (h : SignatureMap Q.Instr S.Instr υ κ δ ξ) [h.PreservesProducts] [h.PreservesSums]
-  {d k n : Nat} {β : BoundCtx τ d} {R : Fin k → τ} {A : τ} {L : LCtx τ}
-
 private theorem mappedCheck (p : Table P.Instr β L n) (ok : p.check = true) :
     (p.mapSignature g).check = true := by
   unfold Table.check at *
@@ -175,6 +167,14 @@ theorem tableProgram_map (p : Table P.Instr β L n) (ok : p.check = true) (i : F
     tableProgram (p.mapSignature g) ok' i (a.mapSignature g) = (tableProgram p ok i a).mapSignature g := by
   simp only [tableProgram, Program.mapSignature, Table.mapSignature]
   exact congrArg (fun t => Program.mk (g.ty (p.types i)) (a.mapSignature g) t) (tableTree_map g p ok i)
+
+end TableRelabelling
+
+variable {τ υ κ ε δ ξ : Type} [TypeFormers τ] [TypeFormers υ] [TypeFormers κ]
+  {P : InstrSig τ ε} {Q : InstrSig υ δ} {S : InstrSig κ ξ}
+  (g : SignatureMap P.Instr Q.Instr τ υ ε δ) [g.PreservesProducts] [g.PreservesSums]
+  (h : SignatureMap Q.Instr S.Instr υ κ δ ξ) [h.PreservesProducts] [h.PreservesSums]
+  {d k n : Nat} {β : BoundCtx τ d} {R : Fin k → τ} {A : τ} {L : LCtx τ}
 
 mutual
 

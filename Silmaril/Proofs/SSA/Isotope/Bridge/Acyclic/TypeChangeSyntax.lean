@@ -11,7 +11,7 @@ open Morphism (SignatureMap)
 open LambdaSSA.Acyclic (Code Operand)
 open LetCase.LocallyNameless (Tm Derivation)
 
-section Operands
+section SyntaxRelabelling
 
 universe u v w
 
@@ -99,15 +99,6 @@ theorem mapOperand_comp_cast (a : Operand P.Instr β A) {B : υ} {D : κ}
   (castOperand_heq ec _).trans ((mapOperand_comp g h a).trans
     ((castOperand_heq eh _).trans (mapOperand_cast_heq h eg _)).symm)
 
-end Operands
-
-variable {τ υ κ ε δ ξ : Type} [TypeFormers τ] [TypeFormers υ] [TypeFormers κ]
-  {P : InstrSig τ ε} {Q : InstrSig υ δ} {S : InstrSig κ ξ}
-  (g : SignatureMap P.Instr Q.Instr τ υ ε δ)
-  (h : SignatureMap Q.Instr S.Instr υ κ δ ξ)
-  [g.PreservesProducts] [g.PreservesSums] [h.PreservesProducts] [h.PreservesSums]
-  {n : Nat} {β : BoundCtx τ n} {A : τ}
-
 theorem codeSignature_id_heq (c : Code P.Instr β A) :
     HEq (c.mapSignature (SignatureMap.id (Φ := P.Instr) (τ := τ) (ε := ε))) c := by
   induction c with
@@ -169,6 +160,15 @@ theorem codeSignature_comp_heq (c : Code P.Instr β A) :
     simp only [Code.mapSignature]
     congr! (config := .unfoldSameFun) 1
     simp [SignatureMap.comp]
+
+end SyntaxRelabelling
+
+variable {τ υ κ ε δ ξ : Type} [TypeFormers τ] [TypeFormers υ] [TypeFormers κ]
+  {P : InstrSig τ ε} {Q : InstrSig υ δ} {S : InstrSig κ ξ}
+  (g : SignatureMap P.Instr Q.Instr τ υ ε δ)
+  (h : SignatureMap Q.Instr S.Instr υ κ δ ξ)
+  [g.PreservesProducts] [g.PreservesSums] [h.PreservesProducts] [h.PreservesSums]
+  {n : Nat} {β : BoundCtx τ n} {A : τ}
 
 theorem mapSSASignature_id_proof (e : SSAEquation P) :
     mapSSASignature (P := P) (Q := P) SignatureMap.id e = e := by
