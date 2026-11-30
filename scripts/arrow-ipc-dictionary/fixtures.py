@@ -65,8 +65,33 @@ def fixtures():
             stream(schema, [([0], ["x"]), ([0], ["y"])]),
             [["label"], [["x"], ["y"]]],
         ),
+        "replacement-and-delta.arrows": (
+            stream(schema, [
+                ([0, 2, None], ["old", "gone", "retired"]),
+                ([0, None], ["néw"]),
+                ([2, 1, 0], ["néw", None, "雪"]),
+                ([1, 0, None], ["last", "tail"]),
+            ], deltas=True),
+            [["label"], [
+                ["old", "retired", None], ["néw", None], ["雪", None, "néw"],
+                ["tail", "last", None],
+            ]],
+        ),
         "int16.arrows": (stream(narrow, [([0], ["x"])]), [["label"], [["x"]]]),
     }
+
+
+def check_file_replacement(source):
+    reader = ipc.open_stream(source)
+    output = pa.BufferOutputStream()
+    try:
+        with ipc.new_file(output, reader.schema) as writer:
+            for batch in reader:
+                writer.write_batch(batch)
+    except pa.ArrowInvalid as err:
+        assert "Dictionary replacement detected" in str(err), err
+    else:
+        raise AssertionError("PyArrow accepted replacement in an IPC file")
 
 
 def main():
@@ -83,9 +108,12 @@ def main():
         pinned = path.read_bytes()
         assert pinned == produced, f"PyArrow reproduction differs for {name}"
         reader = ipc.open_stream(pinned)
-        actual = [reader.schema.names, [batch.column(0).to_pylist() for batch in reader]]
+        batches = list(reader)
+        actual = [reader.schema.names, [batch.column(0).to_pylist() for batch in batches]]
         assert actual == expected, (name, actual, expected)
         print(f"{name}: reproduced and read by PyArrow {pa.__version__}")
+    check_file_replacement((HERE / "replacement.arrows").read_bytes())
+    print("PyArrow IPC file writer refused dictionary replacement")
 
 
 if __name__ == "__main__":

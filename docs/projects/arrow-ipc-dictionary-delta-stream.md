@@ -14,7 +14,8 @@ column, with checked field nodes, buffers, validity, offsets and string bytes.
 The append extends the array at its end. Indexed null entries and null indices
 continue to expand to null. A loaded empty base can receive an append, and
 an empty append consumes an ordinal. A later non-delta DictionaryBatch
-for the same ID is a typed replacement refusal.
+for the same ID is a typed replacement refusal. The [replacement-capable
+reader](arrow-ipc-dictionary-replacement-stream.md) has its own entry point.
 [Reader](../../Silmaril/Formats/Arrow/Dictionary/Stream/Delta/Defs.lean) ·
 [Arrow Message IDL](https://github.com/apache/arrow/blob/9e5d6978e9acf372cc989aaaf94e863fe8582c90/format/Message.fbs)
 

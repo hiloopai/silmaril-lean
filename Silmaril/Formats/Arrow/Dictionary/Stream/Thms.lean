@@ -33,6 +33,12 @@ theorem TraceWire.summary {limits : Limits} {input : KBytes} {trace : Trace}
 
 namespace Internal
 
+theorem openSchemaFor_wire {replacement : Bool} {limits : Limits} {input : KBytes}
+    {size : Nat} {field : Field}
+    (success : openSchemaFor replacement limits input = .ok (size, field)) :
+    SchemaWire limits input size field replacement :=
+  Proofs.Formats.Arrow.Dictionary.Stream.openSchemaFor_wire success
+
 theorem openSchema_wire {limits : Limits} {input : KBytes} {size : Nat} {field : Field}
     (success : openSchema limits input = .ok (size, field)) : SchemaWire limits input size field :=
   Proofs.Formats.Arrow.Dictionary.Stream.openSchema_wire success

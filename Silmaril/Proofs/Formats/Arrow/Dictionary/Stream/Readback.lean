@@ -226,10 +226,11 @@ private theorem suffix_wire {limits : Dictionary.Stream.Limits} {input : KBytes}
         simpa [loaded] using SuffixWire.loaded (next_wire wf next) kind bound values
           (records_wire wf limits.ipc.batches 1 (offset + 8 + size + message.bodyLength) limits.totalRows)
 
-theorem openSchema_wire {limits : Dictionary.Stream.Limits} {input : KBytes}
+theorem openSchemaFor_wire {replacement : Bool} {limits : Dictionary.Stream.Limits} {input : KBytes}
     {size : Nat} {field : Dictionary.Field}
-    (success : openSchema limits input = .ok (size, field)) : SchemaWire limits input size field := by
-  unfold openSchema at success
+    (success : openSchemaFor replacement limits input = .ok (size, field)) :
+    SchemaWire limits input size field replacement := by
+  unfold openSchemaFor at success
   by_cases bound : input.len ≤ limits.wireBytes
   · by_cases valid : boundedSource 32 input = true
     · simp only [Nat.not_lt.mpr bound, ↓reduceIte, valid, Bool.not_true, Bool.false_eq_true] at success
@@ -245,6 +246,11 @@ theorem openSchema_wire {limits : Dictionary.Stream.Limits} {input : KBytes}
           metadata_exact wf frame, mapError_ok schema⟩
     · simp [Nat.not_lt.mpr bound, valid] at success
   · simp [Nat.lt_of_not_ge bound] at success
+
+theorem openSchema_wire {limits : Dictionary.Stream.Limits} {input : KBytes}
+    {size : Nat} {field : Dictionary.Field}
+    (success : openSchema limits input = .ok (size, field)) : SchemaWire limits input size field :=
+  openSchemaFor_wire success
 
 theorem read_wire {limits : Dictionary.Stream.Limits} {input : KBytes} {trace : Trace}
     (success : Dictionary.Stream.read limits input = .ok trace) : TraceWire limits input trace := by

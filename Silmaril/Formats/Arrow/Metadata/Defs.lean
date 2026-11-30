@@ -627,16 +627,28 @@ private def dictionaryField (bytes : KBytes) (pos : Nat) : Except Error Field :=
   emptyVector bytes value 6 4 4 .customMetadata
   return ⟨name, nullable, id, ordered⟩
 
-/-- Read a bodyless V5 Schema declaring exactly one dictionary-encoded field. -/
-public def readSchema (limits : Limits) (bytes : KBytes) : Except Error Field := do
+private def dictionaryFeatures (replacement : Bool) (bytes : KBytes) (payload : Table) :
+    Except Error Unit := do
+  let (first, count) ← vector bytes payload 3 8 8
+  if count = 0 then return ()
+  if !replacement || count ≠ 1 || (← uint bytes first 8) ≠ 1 then
+    throw (.unsupported .schemaFeatures)
+
+/-- Read one bodyless V5 dictionary Schema. The replacement stream profile
+also admits the DICTIONARY_REPLACEMENT feature declaration. -/
+public def readSchemaFor (replacement : Bool) (limits : Limits) (bytes : KBytes) : Except Error Field := do
   let (tag, payload, bodyLength) ← messageParts limits bytes
   if tag ≠ 1 then throw (.unsupported (.messageKind tag))
   if bodyLength ≠ 0 then throw (.malformed .bodyLength)
   let (_, first, count) ← schemaFields limits bytes payload
     (fun endian => if endian = 0 then .ok () else .error (.unsupported (.endianness endian)))
-    (fun () => emptyVector bytes payload 3 8 8 .schemaFeatures)
+    (fun () => dictionaryFeatures replacement bytes payload)
   if count ≠ 1 then throw (.unsupported .dictionary)
   dictionaryField bytes (← target bytes first)
+
+/-- Read a bodyless V5 Schema declaring exactly one dictionary-encoded field. -/
+@[expose] public def readSchema (limits : Limits) (bytes : KBytes) : Except Error Field :=
+  readSchemaFor false limits bytes
 
 /-- Decode the original RecordBatch table in either message kind, with the
 same no-compression and descriptor checks as the flat reader. -/

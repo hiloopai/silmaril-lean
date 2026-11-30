@@ -194,14 +194,18 @@ def readAfterSchema (limits : Limits) (input : KBytes) (field : Field) (offset :
           1 (bodyStart + message.bodyLength) limits.totalRows)
   ⟨field, suffix.1, suffix.2.1, suffix.2.2⟩
 
-def openSchema (limits : Limits) (input : KBytes) : Except OpenError (Nat × Field) :=
+def openSchemaFor (replacement : Bool) (limits : Limits) (input : KBytes) :
+    Except OpenError (Nat × Field) :=
   if input.len > limits.wireBytes then .error .wireLimit
   else if !Internal.boundedSource 32 input then .error .sourceRepresentation
   else do
     let .metadata size ← (readEnvelope limits.ipc input 0).mapError .envelope
       | .error (.envelope (.malformed .schemaOrder))
-    let field ← (readSchema limits.ipc (input.slice 8 size)).mapError .schema
+    let field ← (readSchemaFor replacement limits.ipc (input.slice 8 size)).mapError .schema
     return (size, field)
+
+def openSchema (limits : Limits) (input : KBytes) : Except OpenError (Nat × Field) :=
+  openSchemaFor false limits input
 
 end Internal
 
@@ -212,12 +216,13 @@ def read (limits : Limits) (input : KBytes) : Except OpenError Trace := do
   let (size, field) ← Internal.openSchema limits input
   return Internal.readAfterSchema limits input field (8 + size)
 
-structure SchemaWire (limits : Limits) (input : KBytes) (size : Nat) (field : Field) : Prop where
+structure SchemaWire (limits : Limits) (input : KBytes) (size : Nat) (field : Field)
+    (replacement : Bool := false) : Prop where
   wireBound : input.len ≤ limits.wireBytes
   source : input.wf = true
   envelope : EnvelopeWire limits.ipc input.toList 0 (.metadata size)
   metadataBytes : (input.slice 8 size).toList = (input.toList.drop 8).take size
-  metadata : readSchema limits.ipc (input.slice 8 size) = .ok field
+  metadata : readSchemaFor replacement limits.ipc (input.slice 8 size) = .ok field
 
 /-- An original metadata envelope and its typed message. -/
 structure MessageWire (limits : Limits) (input : KBytes) (offset size : Nat)
