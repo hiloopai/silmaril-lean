@@ -1,3 +1,5 @@
+module
+
 import Silmaril.Formats.Parquet.Timestamp.Leaf.Lz4Raw.Thms
 import Silmaril.Formats.Parquet.ScalarPage.Thms
 import Silmaril.Formats.Parquet.Timestamp.Page.Thms

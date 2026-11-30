@@ -23,7 +23,7 @@ theorem readGroup_wire {limits : Leaf.Limits} {selection : Selection}
     {index : Nat} {slots : Leaf.Slots selection.val}
     (read : readGroup limits selection index = .ok slots) :
     ∃ group pages,
-      ScalarDispatch.checkGroupWith .lz4RawPlain limits selection.val index = .ok group ∧
+      ScalarDispatch.checkGroupWith limits selection.val (.lz4RawPlain selection.property) index = .ok group ∧
       group.chunk.column.metadata.codec = 7 ∧
       group.chunk.column.metadata.dictionaryPageOffset = none ∧
       group.chunk.column.metadata.indexPageOffset = none ∧
@@ -51,7 +51,8 @@ theorem readGroup_first_page_error {limits : Leaf.Limits} {selection : Selection
     {group : ScalarDispatch.CheckedGroup} {frame : Parquet.Page.Frame}
     {before after : List (Parquet.Page.Frame × Nat)}
     {outputs : List (List (Option Int64))} {cause : Leaf.Error}
-    (checked : ScalarDispatch.checkGroupWith .lz4RawPlain limits selection.val index = .ok group)
+    (checked : ScalarDispatch.checkGroupWith limits selection.val (.lz4RawPlain selection.property)
+      index = .ok group)
     (split : group.frames.zipIdx = before ++ (frame, ordinal) :: after)
     (earlier : before.mapM (fun (item, i) => ScalarDispatch.decodePage {} limits.page selection.val
       group.chunk.column.metadata.codec group.chunk.column.metadata.encodings item i) = .ok outputs)

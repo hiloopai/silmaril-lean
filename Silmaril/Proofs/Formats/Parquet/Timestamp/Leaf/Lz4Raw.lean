@@ -15,20 +15,21 @@ open Silmaril.Numeric.Timestamp (Ticks)
 theorem openLeaf_sound {limits : Snapshot.Limits} {input : Bytes} {ordinal : Nat}
     {selection : Selection} (read : openLeaf limits input ordinal = .ok selection) :
     Leaf.openLeaf limits input ordinal = .ok selection.val := by
-  cases opened : Leaf.openLeaf limits input ordinal with
-  | error cause => simp [openLeaf, opened] at read
-  | ok bound =>
-    by_cases optional : bound.binding.leaf.repetition = some .optional
-    · simp [openLeaf, opened, optional] at read
-      cases read
-      rfl
-    · simp [openLeaf, opened, optional] at read
+  unfold openLeaf at read
+  split at read
+  · contradiction
+  · rename_i bound opened
+    split at read
+    · cases read
+      exact opened
+    · contradiction
 
 theorem readGroup_wire {limits : Leaf.Limits} {selection : Selection}
     {index : Nat} {slots : Leaf.Slots selection.val}
     (read : readGroup limits selection index = .ok slots) :
     ∃ group pages,
-      Leaf.ScalarDispatch.checkGroupWith .lz4RawPlain limits selection.val index = .ok group ∧
+      Leaf.ScalarDispatch.checkGroupWith limits selection.val (.lz4RawPlain selection.property)
+        index = .ok group ∧
       group.chunk.column.metadata.codec = 7 ∧
       group.chunk.column.metadata.dictionaryPageOffset = none ∧
       group.chunk.column.metadata.indexPageOffset = none ∧
@@ -39,6 +40,7 @@ theorem readGroup_wire {limits : Leaf.Limits} {selection : Selection}
   obtain ⟨group, pages, checked, exactPages, mapped, ticks, count⟩ :=
     Leaf.ScalarDispatch.readGroupWith_wire read
   have selected := (Leaf.ScalarDispatch.checkGroupWith_exact checked).1
+  change Leaf.selectChunkWith .lz4RawPlain limits selection.val index = .ok group.chunk at selected
   obtain ⟨_, _, _, _, _, codec, encodings, _, _, _⟩ := Leaf.selectChunkWith_sound selected
   have lz4 : group.chunk.column.metadata.codec = 7 := by
     simpa [Leaf.ChunkEncoding.admitsCodec] using codec

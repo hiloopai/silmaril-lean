@@ -69,6 +69,22 @@ private def checkLate (directory : System.FilePath) (version : String)
   check directory (version ++ "_negative")
     (.readError (.groupFailure group (.framing (.header (.negativeField 2)))))
 
+private def checkConvertedOnly (directory : System.FilePath) : IO Unit := do
+  let wire ← input directory "converted_only"
+  reject "converted-only opener" (.annotation (.missingField 10)) (Leaf.Lz4Raw.openLeaf {} wire 2)
+  let bound ← require (Leaf.openLeafWith .allowConvertedOnly {} wire 2)
+  unless bound.snapshot.groupCount == 4 do
+    throw (IO.userError "converted-only carrier should retain all four groups")
+  if optional : bound.binding.leaf.repetition = some .optional then
+    -- The old caller had this bound and its optionality proof.
+    have : True := by
+      fail_if_success have _ := Leaf.Lz4Raw.readGroup {} ⟨bound, optional⟩ 0
+      fail_if_success have _ := Leaf.Lz4Raw.readBound {} ⟨bound, optional⟩
+      fail_if_success have _ := Leaf.ScalarDispatch.readGroupWith {} {} bound (.lz4RawPlain optional) 0
+      trivial
+    pure ()
+  else throw (IO.userError "converted-only carrier should have an optional selected leaf")
+
 public def main (args : List String) : IO Unit := do
   let folder :: evidence := args | throw (IO.userError "expected a fixture folder and page addresses")
   let [some v1Crc, some v1Declared, some v1Computed, some v1Extent, some v1Tail,
@@ -89,4 +105,5 @@ public def main (args : List String) : IO Unit := do
   reject "other codec" (.chunkCodec 1) (Leaf.Lz4Raw.readGroup {} otherCodec 0)
   let otherTag ← require (Leaf.Lz4Raw.openLeaf {} (← input directory "other_encoding") 2)
   reject "other encoding" .chunkEncoding (Leaf.Lz4Raw.readGroup {} otherTag 0)
+  checkConvertedOnly directory
   IO.println "8 native V1/V2 files, schema-only, 8 exact late refusals, and strict admission passed"

@@ -55,6 +55,26 @@ def observation(field, groups):
     ])
 
 
+def converted_micros(wire):
+    thrift = SCALAR["THRIFT"]
+
+    def remove_logical_type(footer):
+        leaf = thrift["list_field"](footer, 2)[2]
+        assert leaf[6] == (TType.I32, 10)
+        assert leaf[10][1][8][1][1] == (TType.BOOL, True)
+        del leaf[10]
+
+    converted = thrift["rewrite_footer"](wire, remove_logical_type)
+    parquet = SCALAR["OPEN"](converted)
+    assert parquet.num_row_groups == len(GROUPS)
+    for index, group in enumerate(GROUPS):
+        _, column = SCALAR["metadata"](converted, index)
+        assert column[4] == (TType.I32, 7)
+        assert frames(converted, index) == frames(wire, index)
+        assert SCALAR["READ"](parquet, index) == group
+    return converted
+
+
 def fixtures(lib):
     wires, observations = {}, {}
     produce = SCALAR["produce"]
@@ -71,6 +91,8 @@ def fixtures(lib):
                 assert any(not EDIT["resolved"](header) and len(body) > EDIT["level_size"](header)
                            for pages in captured for _, header, _, body in pages)
             wires[name], observations[name] = wire, observation(field, GROUPS)
+
+    wires["converted_only"] = converted_micros(wires["v1_us_UTC"])
 
     utc = pa.field("ticks", pa.timestamp("ns", "UTC"))
     wires["schema_only"] = produce(utc, [], "2.0", "LZ4", checksum=True, encoding="PLAIN")

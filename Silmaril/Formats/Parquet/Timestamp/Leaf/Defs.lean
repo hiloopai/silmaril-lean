@@ -338,6 +338,12 @@ theorem bind_observation (limits : Footer.Limits) (snapshot : Snapshot.Checked) 
 @[expose] def openLeaf (limits : Snapshot.Limits) (source : Bytes) (ordinal : Nat) : Except Error Bound :=
   openLeafWith .modernOnly limits source ordinal
 
+/-- Admission evidence for the nullable LZ4_RAW profile. -/
+@[expose] def Bound.ModernOptional (bound : Bound) : Prop :=
+  bound.binding.leaf.repetition = some .optional ∧
+    ∃ (limits : Snapshot.Limits) (source : Bytes) (ordinal : Nat),
+      openLeaf limits source ordinal = .ok bound
+
 /-- Associate the group's actual ordinal, path and checked span with the annotated leaf. -/
 @[expose] def selectChunkWith (encoding : ChunkEncoding) (limits : Limits) (bound : Bound)
     (index : Nat) : Except Error Chunk := do

@@ -20,10 +20,10 @@ open Silmaril.Numeric.Timestamp (Ticks)
 
 
 /-- The chunk policy is checked before the common original frame walk and row-count admission. -/
-theorem checkGroupWith_exact {profile : Leaf.ChunkEncoding} {limits : Leaf.Limits}
-    {bound : Bound} {index : Nat} {group : CheckedGroup}
-    (checked : checkGroupWith profile limits bound index = .ok group) :
-    Leaf.selectChunkWith profile limits bound index = .ok group.chunk ∧
+theorem checkGroupWith_exact {limits : Leaf.Limits} {bound : Bound}
+    {profile : Profile bound} {index : Nat} {group : CheckedGroup}
+    (checked : checkGroupWith limits bound profile index = .ok group) :
+    Leaf.selectChunkWith profile.chunkEncoding limits bound index = .ok group.chunk ∧
       Parquet.Page.readChunk limits.framing bound.snapshot.bytes group.chunk.span = .ok group.frames ∧
       Parquet.Page.Chain group.chunk.span group.chunk.span.start group.chunk.span.stop group.frames ∧
       (group.frames.map Leaf.Internal.pageSlots).sum = group.chunk.group.numRows.toNat :=
@@ -60,9 +60,10 @@ theorem decodePage_wire {scalars : Limits} {limits : ScalarPage.Limits}
   Proofs.Formats.Parquet.Timestamp.Leaf.ScalarDispatch.decodePage_wire read
 
 /-- Selection and decoding retain original frame order and the exact signed, nullable slots. -/
-theorem readGroupWith_wire {profile : Leaf.ChunkEncoding} {scalars : Limits} {limits : Leaf.Limits} {bound : Bound} {index : Nat} {slots : Slots bound}
-    (read : readGroupWith profile scalars limits bound index = .ok slots) :
-    ∃ group pages, checkGroupWith profile limits bound index = .ok group ∧
+theorem readGroupWith_wire {scalars : Limits} {limits : Leaf.Limits} {bound : Bound}
+    {profile : Profile bound} {index : Nat} {slots : Slots bound}
+    (read : readGroupWith scalars limits bound profile index = .ok slots) :
+    ∃ group pages, checkGroupWith limits bound profile index = .ok group ∧
       List.Forall₂ (PageWire scalars limits.page bound group.chunk.column.metadata.codec
         group.chunk.column.metadata.encodings) group.frames pages ∧
       slots = pages.flatten.map (Option.map bound.binding.descriptor.decode) ∧
@@ -71,14 +72,15 @@ theorem readGroupWith_wire {profile : Leaf.ChunkEncoding} {scalars : Limits} {li
   Proofs.Formats.Parquet.Timestamp.Leaf.ScalarDispatch.readGroupWith_wire read
 
 /-- After framing and row-count admission, the first failing original page supplies its exact cause. -/
-theorem readGroupWith_first_page_error {profile : Leaf.ChunkEncoding} {scalars : Limits} {limits : Leaf.Limits} {bound : Bound} {index ordinal : Nat}
+theorem readGroupWith_first_page_error {scalars : Limits} {limits : Leaf.Limits} {bound : Bound}
+    {profile : Profile bound} {index ordinal : Nat}
     {group : CheckedGroup} {frame : Parquet.Page.Frame} {before after : List (Parquet.Page.Frame × Nat)}
     {outputs : List (List (Option Int64))} {cause : Leaf.Error}
-    (checked : checkGroupWith profile limits bound index = .ok group)
+    (checked : checkGroupWith limits bound profile index = .ok group)
     (split : group.frames.zipIdx = before ++ (frame, ordinal) :: after)
     (earlier : before.mapM (fun (item, i) => decodePage scalars limits.page bound group.chunk.column.metadata.codec group.chunk.column.metadata.encodings item i) = .ok outputs)
     (failed : decodePage scalars limits.page bound group.chunk.column.metadata.codec group.chunk.column.metadata.encodings frame ordinal = .error cause) :
-    readGroupWith profile scalars limits bound index = .error cause :=
+    readGroupWith scalars limits bound profile index = .error cause :=
   Proofs.Formats.Parquet.Timestamp.Leaf.ScalarDispatch.readGroupWith_first_page_error checked split earlier failed
 
 /-- Selection and decoding retain original frame order and the exact signed, nullable slots. -/

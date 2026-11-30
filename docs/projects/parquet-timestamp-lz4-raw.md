@@ -8,6 +8,10 @@ and epoch interpretation. Adjusted timestamps have the UTC annotation in
 Arrow Events. Unadjusted timestamps retain local ticks without a timezone.
 Every present slot retains the original signed INT64 word at that unit.
 
+`readGroup` and `readBound` require a `Selection` that carries proof of
+optionality and a successful modern bind of the same leaf. The shared
+scalar group reader requires the same evidence for its LZ4_RAW profile.
+
 This opt-in entry point requires footer codec 7, LZ4_RAW. It uses the
 PLAIN footer policy with optional RLE level encoding and absent dictionary
 and legacy index-page offsets. Each admitted data page uses PLAIN with an
@@ -61,13 +65,26 @@ checks schema-only input and separate labeled CRC, expanded size, raw
 block tail and negative-size refusals at the second page of a late group,
 with the complete earlier Events prefix. Separate admission tests cover
 required leaves, other codecs, other encodings and legacy codec refusal.
+A Compact Thrift edit removes only `LogicalType` from the four-group V1
+UTC micros carrier. PyArrow still reads the original codec-7 pages and
+ticks, and Lean's legacy binder still opens the carrier. The Lean driver
+checks the modern opener's missing-field error and verifies at elaboration
+that the legacy bound leaf and its optionality proof cannot call either
+bound reader or the shared codec-7 group reader.
 
 [Fixture hashes](../../scripts/parquet-timestamp-lz4-raw-oracle/fixtures.json) ·
 [PyArrow/Thrift wheel pins](../../tests/formats/columnar-timestamp-wire/requirements.txt) ·
 [liblz4 pin](https://github.com/lz4/lz4/tree/ebb370ca83af193212df4dcbadcc5d87bc0de2f0)
 
 ```sh
-lake build --wfail +Silmaril.Formats.Parquet.Timestamp.Leaf.Lz4Raw.Thms
+roots='+Silmaril.Formats.Parquet.Timestamp.Leaf.Lz4Raw.Thms +Silmaril.Formats.Parquet.Timestamp.Leaf.ScalarAndDictionary.WithV1.AllCodecs.Thms'
+lake build --wfail $roots
+make check CHECK_TARGETS="$roots"
 lake env lean -DautoImplicit=false -DwarningAsError=true scripts/parquet-timestamp-lz4-raw-oracle/Axioms.lean
+lake env lean -DautoImplicit=false -DwarningAsError=true scripts/parquet-timestamp-scalar-dispatch-oracle/Axioms.lean
+lake env lean -DautoImplicit=false -DwarningAsError=true scripts/parquet-timestamp-all-dictionary-v1-oracle/Axioms.lean
 python3.13 -I scripts/parquet-timestamp-lz4-raw-oracle/check.py
+python3.13 -I scripts/parquet-timestamp-scalar-dispatch-oracle/check.py
+python3.13 -I scripts/parquet-timestamp-all-dictionary-v1-oracle/check.py
+python3.13 -I scripts/parquet-timestamp-snappy-oracle/check.py
 ```
