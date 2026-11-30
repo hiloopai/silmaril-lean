@@ -98,62 +98,103 @@ private theorem negOverflow (x : BitVec 32) :
       simp [negSmall]
     · simp [sign]
 
-private theorem absClangValue (x : BitVec 32) :
+private theorem absClangEval (x : BitVec 32) :
     (if (x &&& x).msb = false then x
-     else if Ext.subOverflowN 0#32 x = false then 0#32 - x else 0x7fffffff#32) = abs32 x := by
+     else if Ext.subOverflowN 0#32 x = false then 0#32 - x else 0x7fffffff#32) = absEval x := by
   have overflow : Ext.subOverflowN 0#32 x = (x == 0x80000000#32) := negOverflow x
   rw [overflow]
   have minSign : (0x80000000#32).msb = true := by decide
   cases sign : x.msb <;> by_cases min : x = 0x80000000#32 <;>
-    simp [abs32, sign, min, minSign, BitVec.zero_sub]
+    simp [absEval, sign, min, minSign, BitVec.zero_sub]
 
 private theorem cmpMin (x : BitVec 32) : (x - 0x80000000#32 == 0#32) = (x == 0x80000000#32) := by
   apply Bool.eq_iff_iff.mpr
   simp only [beq_iff_eq, BitVec.sub_eq_iff_eq_add, BitVec.zero_add]
 
-private def digitAlphabet : List (BitVec 32) :=
-  [0x30#32, 0x31#32, 0x32#32, 0x33#32, 0x34#32, 0x35#32, 0x36#32, 0x37#32, 0x38#32, 0x39#32,
-    0x41#32, 0x42#32, 0x43#32, 0x44#32, 0x45#32, 0x46#32,
-    0x61#32, 0x62#32, 0x63#32, 0x64#32, 0x65#32, 0x66#32]
+private theorem gccHexBit (x : BitVec 32) :
+    x.sshiftRight 6 &&& 1#32 = if x.getLsbD 6 then 1#32 else 0#32 := by
+  apply BitVec.eq_of_getLsbD_eq
+  intro i hi
+  by_cases low : i = 0
+  · subst i
+    rw [BitVec.getLsbD_and, BitVec.getLsbD_sshiftRight]
+    change (x.getLsbD 6 && true) = _
+    cases x.getLsbD 6 <;> rfl
+  · have notOne : (1#32).getLsbD i = false := by
+      simp [BitVec.getLsbD_ofNat, Nat.testBit_one_eq_true_iff_self_eq_zero, hi, low]
+    simp only [BitVec.getLsbD_and, notOne, Bool.and_false]
+    split
+    · exact notOne.symm
+    · simp
 
-private theorem memAlphabet {x : BitVec 32} (h : isHex x) : x ∈ digitAlphabet := by
-  simp only [isHex, BitVec.le_def, BitVec.toNat_ofNat] at h
-  simp only [digitAlphabet, List.mem_cons, List.not_mem_nil, or_false,
-    ← BitVec.toNat_inj, BitVec.toNat_ofNat]
-  omega
+private theorem clangHexMask (x : BitVec 32) :
+    (x <<< 25).sshiftRight 31 = if x.getLsbD 6 then BitVec.allOnes 32 else 0#32 := by
+  have sign : (x <<< 25).msb = x.getLsbD 6 := by
+    simp [BitVec.msb_eq_getLsbD_last]
+  apply BitVec.eq_of_getLsbD_eq
+  intro i hi
+  rw [BitVec.getLsbD_sshiftRight]
+  by_cases low : i = 0
+  · subst i
+    change (x <<< 25).getLsbD 31 = _
+    rw [BitVec.getLsbD_shiftLeft]
+    change x.getLsbD 6 = _
+    cases x.getLsbD 6 <;> rfl
+  · have upper : ¬ 31 + i < 32 := by omega
+    simp only [Nat.not_le.mpr hi, decide_false, Bool.not_false, ite_eq_right upper,
+      Bool.true_and, sign]
+    cases x.getLsbD 6
+    · simp only [Bool.false_eq_true, ite_false, BitVec.getLsbD_zero]
+    · simp only [ite_true, BitVec.getLsbD_allOnes, decide_eq_true hi]
 
-private theorem hexGccValue {x : BitVec 32} (h : isHex x) :
+private theorem hexGccEval (x : BitVec 32) :
     let bit := (x.sshiftRight 6 &&& 1#32).setWidth 64
-    (((bit + (bit <<< 3)).setWidth 32 + x) &&& 15#32).setWidth 8 = hexDigit x := by
-  let value := fun (a : BitVec 32) =>
-    let bit := (a.sshiftRight 6 &&& 1#32).setWidth 64
-    (((bit + (bit <<< 3)).setWidth 32 + a) &&& 15#32).setWidth 8
-  have checked : digitAlphabet.all (fun a => value a == hexDigit a) = true := by decide
-  exact beq_iff_eq.mp (List.all_eq_true.mp checked x (memAlphabet h))
+    (((bit + (bit <<< 3)).setWidth 32 + x) &&& 15#32).setWidth 8 = hexEval x := by
+  dsimp only
+  rw [gccHexBit, hexEval]
+  cases h : x.getLsbD 6
+  · simp only [h, Bool.false_eq_true, ite_false]
+    change ((0#32 + x) &&& 15#32).setWidth 8 = ((x + 0#32) &&& 15#32).setWidth 8
+    rw [BitVec.zero_add, BitVec.add_zero]
+  · simp only [h, ite_true]
+    change ((9#32 + x) &&& 15#32).setWidth 8 = ((x + 9#32) &&& 15#32).setWidth 8
+    rw [BitVec.add_comm 9#32]
 
-private theorem hexClangValue {x : BitVec 32} (h : isHex x) :
-    ((((x <<< 25).sshiftRight 31 &&& 9#32) + x).setWidth 8 &&& 15#8) = hexDigit x := by
-  let value := fun (a : BitVec 32) =>
-    (((a <<< 25).sshiftRight 31 &&& 9#32) + a).setWidth 8 &&& 15#8
-  have checked : digitAlphabet.all (fun a => value a == hexDigit a) = true := by decide
-  exact beq_iff_eq.mp (List.all_eq_true.mp checked x (memAlphabet h))
+private theorem hexClangEval (x : BitVec 32) :
+    ((((x <<< 25).sshiftRight 31 &&& 9#32) + x).setWidth 8 &&& 15#8) = hexEval x := by
+  rw [clangHexMask, hexEval, BitVec.setWidth_and]
+  cases h : x.getLsbD 6
+  · simp only [h, Bool.false_eq_true, ite_false]
+    change (0#32 + x).setWidth 8 &&& 15#8 = (x + 0#32).setWidth 8 &&& 15#8
+    rw [BitVec.zero_add, BitVec.add_zero]
+  · simp only [h, ite_true]
+    change (9#32 + x).setWidth 8 &&& 15#8 = (x + 9#32).setWidth 8 &&& 15#8
+    rw [BitVec.add_comm 9#32]
 
-private theorem pageWindow {a b : BitVec 64} (h : a.setWidth 44 = b.setWidth 44) :
-    ((a >>> 12).setWidth 32) = ((b >>> 12).setWidth 32) := by
-  have low := congrArg BitVec.toNat h
-  simp only [BitVec.toNat_setWidth, Nat.reducePow] at low
-  apply BitVec.toNat_inj.mp
+private theorem pageWindow (a : BitVec 64) :
+    ((a >>> 12).setWidth 32) = ((a.setWidth 44 >>> 12).setWidth 32) := by
+  apply BitVec.eq_of_toNat_eq
   simp only [BitVec.toNat_setWidth, BitVec.toNat_ushiftRight, Nat.shiftRight_eq_div_pow, Nat.reducePow]
   omega
 
-private theorem clangPage (z : BitVec 64) :
+private theorem gccPageEval (z : BitVec 64) :
+    (((z - 4063#64) >>> 12).setWidth 32) =
+      (((z.setWidth 44 - 4063#44) >>> 12).setWidth 32) := by
+  have low : (z - 4063#64).setWidth 44 = z.setWidth 44 - 4063#44 := by
+    rw [← BitVec.add_neg_eq_sub, BitVec.setWidth_add _ _ (by decide : 44 ≤ 64),
+      ← BitVec.add_neg_eq_sub]
+    rfl
+  exact (pageWindow (z - 4063#64)).trans (congrArg (fun a : BitVec 44 => (a >>> 12).setWidth 32) low)
+
+private theorem clangPageEval (z : BitVec 64) :
     (((0xffffffff021#64 + z) >>> 12).setWidth 32) =
-      (((z - 4063#64) >>> 12).setWidth 32) := by
-  apply pageWindow
-  rw [← BitVec.add_neg_eq_sub]
-  simp only [BitVec.setWidth_add _ _ (by decide : 44 ≤ 64)]
-  change 0xffffffff021#44 + z.setWidth 44 = z.setWidth 44 + 0xffffffff021#44
-  exact BitVec.add_comm _ _
+      (((z.setWidth 44 - 4063#44) >>> 12).setWidth 32) := by
+  have low : (0xffffffff021#64 + z).setWidth 44 = z.setWidth 44 - 4063#44 := by
+    rw [BitVec.setWidth_add _ _ (by decide : 44 ≤ 64), ← BitVec.add_neg_eq_sub]
+    change 0xffffffff021#44 + z.setWidth 44 = z.setWidth 44 + 0xffffffff021#44
+    exact BitVec.add_comm _ _
+  exact (pageWindow (0xffffffff021#64 + z)).trans
+    (congrArg (fun a : BitVec 44 => (a >>> 12).setWidth 32) low)
 
 local macro "instruction_pc" pc:ident : tactic =>
   `(tactic| (simp only [($pc:term), BitVec.add_zero, BitVec.add_assoc] <;> rfl))
@@ -193,7 +234,7 @@ local macro "prove_frame" : tactic =>
     simp [State.read, State.write, Silmaril.Machine.RegisterFile.write,
       Ext.Sz.write, Ext8.BReg.write, Ext.writeByte, hax, hcx, hdx]))
 
-theorem absGcc : Correct absGccObject (fun _ => True) abs32 9 := by
+theorem absGcc_validates : Correct absGccObject (fun _ => True) absEval 9 := by
   intro bias m exit mapped call _
   have pc := mapped.rip
   have image := loaded mapped
@@ -217,7 +258,7 @@ theorem absGcc : Correct absGccObject (fun _ => True) abs32 9 := by
     case frame => prove_frame
     case value =>
       simp [State.read, State.write, Silmaril.Machine.RegisterFile.write, Ext.Sz.write,
-        Ext.Sz.read, abs32, Ext.isZeroN, sign]
+        Ext.Sz.read, absEval, Ext.isZeroN, sign]
       erw [cmpMin ((m.core.regs .rdi).setWidth 32)]
       by_cases min : (m.core.regs .rdi).setWidth 32 = 0x80000000#32
       · simp [min]
@@ -237,9 +278,9 @@ theorem absGcc : Correct absGccObject (fun _ => True) abs32 9 := by
     case nonnegFrame => prove_frame
     case nonnegValue =>
       simp [State.read, State.write, Silmaril.Machine.RegisterFile.write, Ext.Sz.write,
-        Ext.Sz.read, abs32, sign]
+        Ext.Sz.read, absEval, sign]
 
-theorem absClang : Correct absClangObject (fun _ => True) abs32 7 := by
+theorem absClang_validates : Correct absClangObject (fun _ => True) absEval 7 := by
   intro bias m exit mapped call _
   have pc := mapped.rip
   have image := loaded mapped
@@ -256,10 +297,10 @@ theorem absClang : Correct absClangObject (fun _ => True) abs32 7 := by
   case value =>
     simp [State.read, State.write, Silmaril.Machine.RegisterFile.write, Ext.Sz.write,
       Ext.Sz.read]
-    exact absClangValue _
+    exact absClangEval _
 
-theorem hexGcc : Correct hexGccObject isHex hexDigit 7 := by
-  intro bias m exit mapped call domain
+theorem hexGcc_validates : Correct hexGccObject (fun _ => True) hexEval 7 := by
+  intro bias m exit mapped call _
   have pc := mapped.rip
   have image := loaded mapped
   refine ⟨6, ?result, by decide, ?frame, ?value, ?trace⟩
@@ -276,10 +317,10 @@ theorem hexGcc : Correct hexGccObject isHex hexDigit 7 := by
     simp [State.read, State.write, Silmaril.Machine.RegisterFile.write, Ext.Sz.write,
       Ext.Sz.read, Ext8.BReg.write, Ext8.BReg.read, Ext.writeByte, Ext.Mem.addr, Ext.Index.value,
       Ext.Count.raw, Ext.ShiftOp.result, Ext.AluOp.resultN]
-    exact hexGccValue domain
+    exact hexGccEval _
 
-theorem hexClang : Correct hexClangObject isHex hexDigit 7 := by
-  intro bias m exit mapped call domain
+theorem hexClang_validates : Correct hexClangObject (fun _ => True) hexEval 7 := by
+  intro bias m exit mapped call _
   have pc := mapped.rip
   have image := loaded mapped
   refine ⟨6, ?result, by decide, ?frame, ?value, ?trace⟩
@@ -296,9 +337,9 @@ theorem hexClang : Correct hexClangObject isHex hexDigit 7 := by
     simp [State.read, State.write, Silmaril.Machine.RegisterFile.write, Ext.Sz.write,
       Ext.Sz.read, Ext8.BReg.write, Ext8.BReg.read, Ext.writeByte, Ext.Mem.addr, Ext.Index.value,
       Ext.Count.raw, Ext.ShiftOp.result, Ext.AluOp.resultN]
-    exact hexClangValue domain
+    exact hexClangEval _
 
-theorem walGcc : Correct walGccObject (fun _ => True) framePage 4 := by
+theorem walGcc_validates : Correct walGccObject (fun _ => True) walEval 4 := by
   intro bias m exit mapped call _
   have pc := mapped.rip
   have image := loaded mapped
@@ -312,11 +353,13 @@ theorem walGcc : Correct walGccObject (fun _ => True) framePage 4 := by
   case value =>
     simp [State.read, State.write, Silmaril.Machine.RegisterFile.write, Ext.Sz.write,
       Ext.Sz.read, Ext8.BReg.write, Ext8.BReg.read, Ext.writeByte, Ext.Mem.addr, Ext.Index.value,
-      Ext.Count.raw, Ext.ShiftOp.result, Ext.AluOp.resultN, framePage,
-      BitVec.setWidth_add, BitVec.sub_sub]
-    rfl
+      Ext.Count.raw, Ext.ShiftOp.result, Ext.AluOp.resultN, BitVec.setWidth_add]
+    let x : BitVec 32 := (m.core.regs .rdi).setWidth 32
+    change ((((x + 4096#32).setWidth 64 - 4063#64) >>> 12).setWidth 32) = walEval x
+    simpa only [walEval, BitVec.setWidth_setWidth_of_le _ (by decide : 44 ≤ 64)] using
+      gccPageEval ((x + 4096#32).setWidth 64)
 
-theorem walClang : Correct walClangObject (fun _ => True) framePage 5 := by
+theorem walClang_validates : Correct walClangObject (fun _ => True) walEval 5 := by
   intro bias m exit mapped call _
   have pc := mapped.rip
   have image := loaded mapped
@@ -331,8 +374,10 @@ theorem walClang : Correct walClangObject (fun _ => True) framePage 5 := by
   case value =>
     simp [State.read, State.write, Silmaril.Machine.RegisterFile.write, Ext.Sz.write,
       Ext.Sz.read, Ext8.BReg.write, Ext8.BReg.read, Ext.writeByte, Ext.Mem.addr, Ext.Index.value,
-      Ext.Count.raw, Ext.ShiftOp.result, Ext.AluOp.resultN, framePage,
-      BitVec.setWidth_add, BitVec.sub_sub]
-    exact clangPage _
+      Ext.Count.raw, Ext.ShiftOp.result, Ext.AluOp.resultN, BitVec.setWidth_add]
+    let x : BitVec 32 := (m.core.regs .rdi).setWidth 32
+    change (((0xffffffff021#64 + (x + 4096#32).setWidth 64) >>> 12).setWidth 32) = walEval x
+    simpa only [walEval, BitVec.setWidth_setWidth_of_le _ (by decide : 44 ≤ 64)] using
+      clangPageEval ((x + 4096#32).setWidth 64)
 
 end Silmaril.Proofs.Elf.Corpus.SqliteDiagnosticB

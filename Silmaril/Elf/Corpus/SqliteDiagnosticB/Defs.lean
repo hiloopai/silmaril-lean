@@ -12,9 +12,15 @@ open Silmaril.X86
 open Silmaril.X86.PureLeaf (FunctionObject EntryMapped CallReady finishRegisters)
 open Silmaril.X86.PureLeaf.CFG (FirstReturn Preserved)
 
-/-- Model the saturating absolute value of a signed 32-bit input. -/
-def abs32 (x : BitVec 32) : BitVec 32 :=
+/-- Normalize the branch and conditional moves to the same low-register computation. -/
+def absEval (x : BitVec 32) : BitVec 32 :=
   if x.msb then if x = 0x80000000#32 then 0x7fffffff#32 else -x else x
+
+/-- Saturating absolute value in the signed C domain, encoded in EAX. -/
+def abs32 (x : BitVec 32) : BitVec 32 :=
+  let value := x.toInt
+  BitVec.ofInt 32 (if 0 ≤ value then value
+    else if value = -2147483648 then 2147483647 else -value)
 
 /-- The source precondition for the ASCII build. -/
 def isHex (x : BitVec 32) : Prop :=
@@ -27,10 +33,20 @@ def hexDigit (x : BitVec 32) : BitVec 8 :=
   else if x ≤ 0x46#32 then x.setWidth 8 - 0x37#8
   else x.setWidth 8 - 0x57#8
 
-/-- In the pinned LP64 C profile the addition to the u32 frame wraps
-before subtracting 4062 and 1 at size_t width. The returned int is EAX. -/
+/-- Both bodies select the same correction by bit 6 and observe only AL. -/
+def hexEval (x : BitVec 32) : BitVec 8 :=
+  ((x + (if x.getLsbD 6 then 9#32 else 0#32)) &&& 15#32).setWidth 8
+
+/-- The observed quotient uses bits 12 through 43 of the adjusted sum. -/
+def walEval (x : BitVec 32) : BitVec 32 :=
+  (((x + 4096#32).setWidth 44 - 4063#44) >>> 12).setWidth 32
+
+/-- The LP64 C calculation uses unsigned addition at u32 width, subtraction
+at size_t width, unsigned division, and the target conversion to int. -/
 def framePage (x : BitVec 32) : BitVec 32 :=
-  (((x + 4096#32).setWidth 64 - 4062#64 - 1#64) >>> 12).setWidth 32
+  let added := (x.toNat + 4096) % 2^32
+  let adjusted := (2^64 + added - 4062 - 1) % 2^64
+  BitVec.ofNat 32 (adjusted / 4096)
 
 /-- The trace ends with a read of the entry stack slot. The final state
 has the initial memory, return PC, and RSP advanced by eight. -/

@@ -41,6 +41,45 @@ streams use instruction ordinals for direct branch destinations and
 omit NOPs. `jsonHexToInt` contributes zero coverage. It shares the GCC
 extent and has the same body at a separate Clang extent.
 
+## Shared result proofs
+
+The image validations conclude a first return whose observed value is the
+normalized evaluator. They keep each body's retirement bound, fetch and
+return-slot requirements, memory frame, and register and flag transitions.
+All six validations admit every EDI bit pattern. Only the downstream hex
+theorem needs the ASCII guard.
+
+| Symbol | GCC validation | Clang validation | Shared downstream theorem |
+| --- | --- | --- | --- |
+| `sqlite3AbsInt32` | `absGcc_validates` | `absClang_validates` | `absEval_sound` |
+| `sqlite3HexToInt` | `hexGcc_validates` | `hexClang_validates` | `hexEval_sound` |
+| `walFramePage` | `walGcc_validates` | `walClang_validates` | `walEval_sound` |
+
+All names are in `Silmaril.Elf.Corpus.SqliteDiagnosticB`. `absEval` selects
+an EAX value using the sign bit and the minimum operand check.
+`absEval_sound` relates those tests and wrapping negation to the signed
+integer cases of the C contract. The `--check-c-abs` audit also composes it with the
+generated C-body theorem `Silmaril.Compiler.C.PureSpec.Sqlite.abs_checked`.
+[C source proof #6335](https://github.com/hiloopai/silmaril-lean/pull/6335)
+
+`hexEval` adds a correction selected by bit 6 and masks to four bits.
+The per-image proofs validate this for arbitrary EDI, including how
+Clang expands the bit through an arithmetic shift and writes AL.
+`hexEval_sound` proves that the correction implements the three ASCII
+digit ranges by a kernel computation over the complete 22-element
+domain.
+
+`walEval` keeps the low 44 bits of the adjusted sum before shifting,
+since the EAX result observes bits 12 through 43. The individual validations
+prove that GCC's subtraction and Clang's different addend produce
+this same observation. `walEval_sound` proves that the 44-bit computation
+agrees with independent natural-number addition, wrap, subtraction and
+division at the pinned C widths.
+
+The existing `absGcc`, `absClang`, `hexGcc`, `hexClang`, `walGcc` and
+`walClang` declarations compose the corresponding validation and shared
+theorem using `Correct.of_eval`. [Theorem headers][theorems]
+
 ## Replay
 
 From the repository root on Linux x86-64, with the pinned toolchain and
@@ -61,18 +100,21 @@ using the landed leaf-bundle reader and the pinned census scanner, checks
 relocation exclusion, and cross-checks the bytes and boundaries with LLVM.
 The records use schema 1. Each profile has the exact fixture recipe,
 digest and path, a map from symbol to binary-specific extent, body,
-instruction stream, bound and theorem, plus the alias receipt. The host
+instruction stream, bound, validation and composed theorem, plus the alias
+receipt. The pairs name the normalized evaluator and shared theorem. The host
 replay requires the records to match the extracted data and exercises
 rejection of changed machine bytes and changed profile metadata.
 
 Lean checks each listed decode and execution step against the extracted
-body through the landed `Open9.step_of_listed` law. Binary-specific
-theorems share one mathematical specification for each pair. Replay
-builds with warnings as errors, checks the allowed transitive axiom set
-and replays the Lean declarations through the kernel. ELF file decoding,
-SHA-256 and record comparison are host checks. The runtime theorem is
-conditional on the executable mapping and call premises above.
-[Theorem headers](../../Silmaril/Elf/Corpus/SqliteDiagnosticB/Thms.lean)
+body through `Open9.step_of_listed`. Replay builds with warnings as errors,
+checks the types and transitive axioms of the validations, shared proofs and
+compositions, and replays their Lean modules through the kernel. Add
+`--check-c-abs` to also check and replay the generated Abs bridge. That
+option builds the C proof closure. ELF file decoding, SHA-256 and record comparison are
+host checks. The runtime theorem is conditional on the executable mapping
+and call premises above. [Theorem headers][theorems]
 
 [audit]: https://github.com/hiloopai/silmaril-lean/tree/44cd86269f54efd2f34fc014b0ca02d03bee5c31/tools/sqlite-pure-fixture
 [fixture]: https://github.com/hiloopai/silmaril-lean/pull/5510
+
+[theorems]: ../../Silmaril/Elf/Corpus/SqliteDiagnosticB/Thms.lean

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Strict replay of the two diagnostic ELF receipts and six Batch B proofs."""
+"""Strict replay of Batch B image validations and shared downstream proofs."""
 
 import argparse
 from copy import deepcopy
@@ -29,6 +29,13 @@ FUNCTIONS = (
     ("sqlite3HexToInt", "hex", (0xf160, 0x48e10), (7, 7)),
     ("walFramePage", "wal", (0x10770, 0x25d60), (4, 5)),
 )
+PAIR_PROOFS = {
+    "sqlite3AbsInt32": {"evaluator": "absEval", "spec": "abs32", "downstreamTheorem": "absEval_sound"},
+    "sqlite3HexToInt": {"evaluator": "hexEval", "spec": "hexDigit", "downstreamTheorem": "hexEval_sound",
+                        "domain": "isHex"},
+    "walFramePage": {"evaluator": "walEval", "spec": "framePage", "downstreamTheorem": "walEval_sound"},
+}
+C_SOURCE = "Silmaril.Compiler.C.PureSpec.Sqlite"
 ALLOWED_AXIOMS = {"propext", "Classical.choice", "Quot.sound"}
 
 
@@ -115,9 +122,10 @@ def extract(build, llvm):
             row = rows[name]
             if row["extent"]["address"] != entries[index]:
                 raise ValueError(f"{profile}: unexpected entry for {name}")
-            row["spec"] = {"abs": "abs32", "hex": "hexDigit", "wal": "framePage"}[key]
+            row["spec"] = PAIR_PROOFS[name]["spec"]
             row["maxRetirements"] = bounds[index]
             row["theorem"] = f"{key}{'Gcc' if index == 0 else 'Clang'}"
+            row["validation"] = row["theorem"] + "_validates"
 
         profiles[profile] = {"profile": pin, "rows": rows, "jsonHexToIntAlias": alias}
         changed = bytearray(data)
@@ -129,7 +137,7 @@ def extract(build, llvm):
     for name, *_ in FUNCTIONS:
         if profiles[PROFILES[0]]["rows"][name]["stream"] == profiles[PROFILES[1]]["rows"][name]["stream"]:
             raise ValueError(f"no meaningful instruction difference for {name}")
-    return {"schema": 1, "audit": AUDIT, "abi": "SysV AMD64", "profiles": profiles}
+    return {"schema": 1, "audit": AUDIT, "abi": "SysV AMD64", "profiles": profiles, "pairs": PAIR_PROOFS}
 
 
 def reject_digest(data, artifact):
@@ -172,21 +180,66 @@ def inputs(records):
     return "\n".join(lines) + f"end {NAMESPACE}\n"
 
 
-def prove(records, out):
+def audit_source(records, check_c_abs):
+    lines = ["module", "", f"public import {NAMESPACE}.Thms"]
+    if check_c_abs:
+        lines.append(f"public import {C_SOURCE}.Thms")
+    lines += ["", "namespace SqliteBatchBAudit", f"open {NAMESPACE}", ""]
+    theorems = []
+    for pair in records["pairs"].values():
+        proof = pair["downstreamTheorem"]
+        domain = pair.get("domain")
+        binder = f" (h : {domain} x)" if domain else ""
+        arg = " h" if domain else ""
+        lines += [f"example (x : BitVec 32){binder} : {pair['evaluator']} x = {pair['spec']} x :=",
+                  f"  {proof} x{arg}", ""]
+        theorems.append(f"{NAMESPACE}.{proof}")
+    for artifact in records["profiles"].values():
+        for symbol, row in artifact["rows"].items():
+            pair = records["pairs"][symbol]
+            theorem, validation = row["theorem"], row["validation"]
+            source = f"{theorem}Object"
+            bound = row["maxRetirements"]
+            domain = pair.get("domain", "(fun _ => True)")
+            lines += [
+                f"example : Correct {source} (fun _ => True) {pair['evaluator']} {bound} := {validation}",
+                f"example : Correct {source} {domain} {pair['spec']} {bound} := {theorem}",
+                "",
+            ]
+            theorems.extend(f"{NAMESPACE}.{name}" for name in (validation, theorem))
+
+    if check_c_abs:
+        lines.append(f"""public theorem absGeneratedBody (x : BitVec 32) :
+    ({C_SOURCE}.sqlite3AbsInt32Body.run [x.toInt]).map (BitVec.ofInt 32) =
+      .ok (absEval x) := by
+  have domain : {C_SOURCE}.sqlite3AbsInt32Contract.domain [x.toInt] := by
+    change decide (-2147483648 ≤ x.toInt ∧ x.toInt < 2147483648) = true ∧ True
+    exact ⟨decide_eq_true ⟨BitVec.le_toInt x, BitVec.toInt_lt⟩, trivial⟩
+  rw [{C_SOURCE}.abs_checked.evaluates _ domain]
+  exact congrArg Except.ok (absEval_sound x).symm
+
+""")
+        theorems.append("SqliteBatchBAudit.absGeneratedBody")
+    lines += ["end SqliteBatchBAudit", ""]
+    lines.extend(f"#print axioms {theorem}" for theorem in theorems)
+    return "\n".join(lines) + "\n", theorems
+
+
+def prove(records, out, check_c_abs):
     generated = out / "Slices.lean"
     generated.write_text(inputs(records), encoding="utf-8")
     if SLICES.read_bytes() != generated.read_bytes():
         raise ValueError("Lean slices differ from the validated ELF records")
 
-    run("lake", "build", "--wfail", f"+{NAMESPACE}.Thms")
-    theorems = [f"{NAMESPACE}.{row['theorem']}"
-                for data in records["profiles"].values() for row in data["rows"].values()]
+    targets = [f"+{NAMESPACE}.Thms"]
+    if check_c_abs:
+        targets.append(f"+{C_SOURCE}.Thms")
+    run("lake", "build", "--wfail", *targets)
+    source, theorems = audit_source(records, check_c_abs)
     audit = out / "Audit.lean"
-    audit.write_text(f"module\n\nimport {NAMESPACE}.Thms\n\n" +
-                     "".join(f"#print axioms {theorem}\n" for theorem in theorems),
-                     encoding="utf-8")
+    audit.write_text(source, encoding="utf-8")
     lean = ("lake", "env", "lean", "-DwarningAsError=true")
-    compiled = run(*lean, "--root", out, audit, stdout=subprocess.PIPE)
+    compiled = run(*lean, "--root", out, "-o", out / "Audit.olean", audit, stdout=subprocess.PIPE)
     print(compiled.stdout, end="", flush=True)
     for theorem in theorems:
         match = re.search(rf"'{re.escape(theorem)}' (does not depend on any axioms|"
@@ -194,10 +247,13 @@ def prove(records, out):
         if not match or (match[2] and {axiom.strip() for axiom in match[2].split(",")} - ALLOWED_AXIOMS):
             raise ValueError(f"missing or disallowed axiom report for {theorem}")
 
-    for module in (f"{NAMESPACE}.Slices", "Silmaril.Proofs.Elf.Corpus.SqliteDiagnosticB",
-                   f"{NAMESPACE}.Thms"):
+    proof_module = "Silmaril.Proofs.Elf.Corpus.SqliteDiagnosticB"
+    env = {**os.environ,
+           "LEAN_PATH": os.pathsep.join(filter(None, [str(out), os.getenv("LEAN_PATH")]))}
+    for module in (f"{NAMESPACE}.Slices", proof_module, f"{proof_module}.Downstream",
+                   f"{NAMESPACE}.Thms", "Audit"):
         run(*lean, HERE.parent / "compiler-explorer" / "Replay.lean",
-            env={**os.environ, "SILMARIL_REPLAY_MODULE": module})
+            env={**env, "SILMARIL_REPLAY_MODULE": module})
 
 
 def main():
@@ -205,6 +261,8 @@ def main():
     parser.add_argument("build", type=Path, help="build directory from the pinned fixture")
     parser.add_argument("out", type=Path, help="scratch directory for generated Lean inputs")
     parser.add_argument("--llvm", default="llvm-objdump-19")
+    parser.add_argument("--check-c-abs", action="store_true",
+                        help="also replay the bridge to the generated C Abs body")
     args = parser.parse_args()
     expected = load(HERE / "records.json")
     found = extract(args.build.resolve(), args.llvm)
@@ -221,8 +279,8 @@ def main():
 
     out = args.out.resolve()
     out.mkdir(parents=True, exist_ok=True)
-    prove(found, out)
-    print("Batch B: 6 validated diagnostic rows, 3 distinct GCC/Clang pairs, 0 alias coverage")
+    prove(found, out, args.check_c_abs)
+    print("Batch B: 6 validated diagnostic rows, 3 shared downstream proofs, 0 alias coverage")
 
 
 if __name__ == "__main__":

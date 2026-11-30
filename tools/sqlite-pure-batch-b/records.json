@@ -1,6 +1,24 @@
 {
   "abi": "SysV AMD64",
   "audit": "44cd86269f54efd2f34fc014b0ca02d03bee5c31",
+  "pairs": {
+    "sqlite3AbsInt32": {
+      "downstreamTheorem": "absEval_sound",
+      "evaluator": "absEval",
+      "spec": "abs32"
+    },
+    "sqlite3HexToInt": {
+      "domain": "isHex",
+      "downstreamTheorem": "hexEval_sound",
+      "evaluator": "hexEval",
+      "spec": "hexDigit"
+    },
+    "walFramePage": {
+      "downstreamTheorem": "walEval_sound",
+      "evaluator": "walEval",
+      "spec": "framePage"
+    }
+  },
   "profiles": {
     "diagnostic-clang": {
       "jsonHexToIntAlias": {
@@ -66,7 +84,8 @@
             "cmovns eax,edi",
             "ret"
           ],
-          "theorem": "absClang"
+          "theorem": "absClang",
+          "validation": "absClang_validates"
         },
         "sqlite3HexToInt": {
           "bodyHex": "89f8c1e019c1f81f83e00901f8240fc3",
@@ -91,7 +110,8 @@
             "and al,0xf",
             "ret"
           ],
-          "theorem": "hexClang"
+          "theorem": "hexClang",
+          "validation": "hexClang_validates"
         },
         "walFramePage": {
           "bodyHex": "8d8f0010000048b821f0ffffff0f00004801c848c1e80cc3",
@@ -114,7 +134,8 @@
             "shr rax,0xc",
             "ret"
           ],
-          "theorem": "walClang"
+          "theorem": "walClang",
+          "validation": "walClang_validates"
         }
       }
     },
@@ -184,7 +205,8 @@
             "cmovne eax,edx",
             "ret"
           ],
-          "theorem": "absGcc"
+          "theorem": "absGcc",
+          "validation": "absGcc_validates"
         },
         "sqlite3HexToInt": {
           "bodyHex": "89f8c1f80683e0018d04c001f883e00fc3",
@@ -209,7 +231,8 @@
             "and eax,0xf",
             "ret"
           ],
-          "theorem": "hexGcc"
+          "theorem": "hexGcc",
+          "validation": "hexGcc_validates"
         },
         "walFramePage": {
           "bodyHex": "8d8700100000482ddf0f000048c1e80cc3",
@@ -231,7 +254,8 @@
             "shr rax,0xc",
             "ret"
           ],
-          "theorem": "walGcc"
+          "theorem": "walGcc",
+          "validation": "walGcc_validates"
         }
       }
     }
