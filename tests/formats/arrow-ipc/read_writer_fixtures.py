@@ -361,6 +361,54 @@ def check_dictionary_list_stream(directory, name, sha256, ids, base_order, field
     print(f"{name}: base IDs {base_order}, {len(batches)} batches, {len(source)} stream bytes, SHA-256 {digest}")
 
 
+def check_many_dictionary_delta_stream(directory):
+    name = "dictionary-stream-many-interleaved"
+    source = (directory / f"{name}.arrows").read_bytes()
+    digest = hashlib.sha256(source).hexdigest()
+    assert digest == "0536c20eab67caf7c69a8cde0c53a0e24e19d687246d112cff26b66bb08028b7", digest
+    assert source[-8:] == b"\xff" * 4 + b"\0" * 4
+    messages = list(pa.ipc.MessageReader.open_stream(source))
+    assert [m.type for m in messages] == [
+        "schema", "dictionary", "dictionary", "dictionary", "record batch",
+        "dictionary", "record batch", "dictionary", "record batch", "record batch",
+        "dictionary", "record batch",
+    ]
+    assert all(m.metadata_version == pa.ipc.MetadataVersion.V5 for m in messages)
+    metadata = messages[0].metadata.to_pybytes()
+    assert schema_dictionary_ids(metadata) == [7, 42, 9] and schema_features(metadata) == []
+    frames = [m.metadata.to_pybytes() for m in messages if m.type == "dictionary"]
+    assert [(dictionary_id(data, message_payload(data)), dictionary_flag(data)) for data in frames] == [
+        (9, 0), (7, 0), (42, 0), (7, 1), (42, 1), (7, 1),
+    ]
+    assert sum(8 + m.metadata.size + m.body.size for m in messages) + 8 == len(source)
+
+    schema = pa.schema([dictionary_field("fruit", True, True), dictionary_field("port", True, False),
+                        dictionary_field("required", False, False)])
+    fruit, port = ["été", ""], ["雪", None]
+    fruit_plus, port_plus = fruit + [None, "🍐"], port + ["Oslo"]
+    fruit_more = fruit_plus + ["later"]
+    expected = [
+        (fruit, port, [1, None, 0], [0, 1, None], ["", None, "été"], ["雪", None, None]),
+        (fruit_plus, port, [3, 2, 0, None], [1, 0, None, 0], ["🍐", None, "été", None], [None, "雪", None, "雪"]),
+        (fruit_plus, port_plus, [0, 3], [2, 1], ["été", "🍐"], ["Oslo", None]),
+        (fruit_plus, port_plus, [], [], [], []),
+        (fruit_more, port_plus, [4, None], [2, 0], ["later", None], ["Oslo", "雪"]),
+    ]
+    with pa.ipc.open_stream(source) as reader:
+        assert reader.schema == schema
+        batches = list(reader)
+    # Hold all earlier batches through EOS before checking their snapshots.
+    for batch, (left, right, left_indices, right_indices, left_values, right_values) in zip(
+        batches, expected, strict=True,
+    ):
+        batch.validate(full=True)
+        assert [col.dictionary.to_pylist() for col in batch.columns] == [left, right, ["fixed"]]
+        assert [col.indices.to_pylist() for col in batch.columns] == [left_indices, right_indices, [0] * len(left_indices)]
+        assert [col.to_pylist() for col in batch.columns] == [left_values, right_values, ["fixed"] * len(left_indices)]
+    print(f"{name}: append IDs [7, 42, 7], {len(batches)} retained snapshots, "
+          f"{len(source)} stream bytes, SHA-256 {digest}")
+
+
 def check_retired_index(source, messages, expected_early):
     offset = 0
     records = 0
@@ -426,6 +474,7 @@ def main():
                     args.directory, name, sha256, MANY_DICTIONARY_IDS, order,
                     MANY_DICTIONARY_FIELDS, MANY_DICTIONARY_BASES, MANY_DICTIONARY_BATCHES,
                 )
+            check_many_dictionary_delta_stream(args.directory)
             source, messages = check_dictionary_stream(
                 args.directory, "dictionary-stream-replacement", *DICTIONARY_REPLACEMENT_STREAM,
                 flags=(0, 0, 1, 0), features=(1,),

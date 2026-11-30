@@ -7,6 +7,11 @@ public section
 
 namespace Silmaril.Formats.Arrow.Dictionary.Stream.Many.Writer
 
+theorem Internal.checked_order {ids : List Int} {bases ordered : Bases}
+    (checked : Internal.orderBases ids bases = some ordered) :
+    ordered.Perm bases ∧ ordered.map Prod.fst = ids :=
+  Proofs.Formats.Arrow.Dictionary.Stream.Many.Writer.checked_order checked
+
 /-- The public reader recovers the caller's schema, every base in the
 requested frame order, each ordered typed batch, and exact EOS. -/
 theorem emit_roundtrip {limits : Limits} {input : Input} {wire : KBytes}

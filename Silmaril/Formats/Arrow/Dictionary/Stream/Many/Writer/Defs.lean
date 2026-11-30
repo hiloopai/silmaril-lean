@@ -98,9 +98,16 @@ def recordLimits (limits : Limits) (width : Nat) : ObservationLimits :=
 def debit (cause : Error) (remaining amount : Nat) : Except Error Nat :=
   if amount > remaining then .error cause else .ok (remaining - amount)
 
-/-- Charge the reader's work and cumulative limits before serializing
-frames. The last frame charge and eight wire bytes are reserved for EOS. -/
-def checkShapeAndLimits (limits : Limits) (input : Input) : Except Error Unit := do
+structure Budget where
+  wire : Nat
+  work : Nat
+  entries : Nat
+  rows : Nat
+  records : Nat
+
+/-- Charge Schema, the full bases, binding and EOS before any frames are
+serialized. Return the remaining shared budgets for records and updates. -/
+def checkBases (limits : Limits) (input : Input) : Except Error Budget := do
   let ipc := limits.stream.ipc
   if input.columns.isEmpty then throw .emptySchema
   if !(input.columns.drop ipc.fields).isEmpty then throw (.encoding (.wire (.limit .fields)))
@@ -122,24 +129,32 @@ def checkShapeAndLimits (limits : Limits) (input : Input) : Except Error Unit :=
     (checkBody (forWidth limits width) batch).mapError .encoding
     wire ← debit .wireLimit wire (8 + dictionarySize + batch.bodySize)
     entries := entries - batch.rowCount
-  work ← debit .workLimit work (bindingWork width (limits.stream.entries - entries) + recordFrameWork width)
-  let mut rows := limits.stream.totalRows
-  let mut fuel := ipc.batches
+  let remaining ← debit .workLimit work (bindingWork width (limits.stream.entries - entries) + recordFrameWork width)
+  return ⟨wire, remaining, entries, limits.stream.totalRows, ipc.batches⟩
+
+def checkRecord (limits : Limits) (fields : List Field) (indices : RecordIndices)
+    (budget : Budget) : Except Error Budget := do
+  let width := fields.length
+  if budget.records = 0 then throw (.encoding (.wire (.limit .batches)))
+  if !(indices.drop width).isEmpty || indices.length ≠ width then
+    throw (.encoding (.wire (.malformed .batchLayout)))
+  if !((indices.headD []).drop budget.rows).isEmpty then
+    throw (.encoding (.wire (.limit .totalRows)))
+  let batch := recordInput fields indices
+  let work ← debit .workLimit budget.work (recordFrameWork width + width * batch.rowCount)
+  if indices.any (fun column => !(column.drop batch.rowCount).isEmpty) then
+    throw (.encoding (.wire (.malformed .batchLayout)))
+  let metadataBytes := batchSize width (2 * width)
+  (checkMetadataSize limits.stream.ipc metadataBytes).mapError .encoding
+  (Arrow.Writer.checkInput (recordLimits limits width) batch).mapError (.encoding ∘ .wire)
+  let wire ← debit .wireLimit budget.wire (8 + metadataBytes + batch.bodySize)
+  return { budget with wire, work, rows := budget.rows - batch.rowCount, records := budget.records - 1 }
+
+def checkShapeAndLimits (limits : Limits) (input : Input) : Except Error Unit := do
+  let mut budget ← checkBases limits input
+  let fields := input.fields
   for indices in input.records do
-    if fuel = 0 then throw (.encoding (.wire (.limit .batches)))
-    if !(indices.drop width).isEmpty || indices.length ≠ width then
-      throw (.encoding (.wire (.malformed .batchLayout)))
-    if !((indices.headD []).drop rows).isEmpty then throw (.encoding (.wire (.limit .totalRows)))
-    let batch := recordInput fields indices
-    work ← debit .workLimit work (recordFrameWork width + width * batch.rowCount)
-    if indices.any (fun column => !(column.drop batch.rowCount).isEmpty) then
-      throw (.encoding (.wire (.malformed .batchLayout)))
-    let metadataBytes := batchSize width (2 * width)
-    (checkMetadataSize ipc metadataBytes).mapError .encoding
-    (Arrow.Writer.checkInput (recordLimits limits width) batch).mapError (.encoding ∘ .wire)
-    wire ← debit .wireLimit wire (8 + metadataBytes + batch.bodySize)
-    rows := rows - batch.rowCount
-    fuel := fuel - 1
+    budget ← checkRecord limits fields indices budget
 
 def expandBatch (ordinal : Nat) : Many.Internal.Bindings → RecordIndices → Except Error Batch
   | [], [] => .ok []
@@ -161,12 +176,14 @@ def expectedRecords (input : Input) : Except Error (List Batch) :=
   expandRecords (input.columns.map fun (field, base) => (field, base.toArray))
     input.columns.length input.records
 
+def baseFrames (limits : Limits) (width : Nat) (ordered : Bases) :
+    Except Error (List FileWriter.RecordFrame) :=
+  ordered.mapM fun (id, base) => (dictionaryFrame (forWidth limits width) id false base).mapError .encoding
+
 def assemble (limits : Limits) (input : Input) (ordered : Bases) : Except Error KBytes := do
   let fields := input.fields
   let width := fields.length
-  let baseFrames ← ordered.mapM fun (id, base) =>
-    (dictionaryFrame (forWidth limits width) id false base).mapError .encoding
-  let first :: later := baseFrames | throw .emptySchema
+  let first :: later ← baseFrames limits width ordered | throw .emptySchema
   let physical := fields.map Stream.Internal.indexField
   let records ← input.records.mapM fun indices =>
     (FileWriter.emitRecord (recordLimits limits width) physical (recordInput fields indices)).mapError

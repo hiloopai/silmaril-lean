@@ -102,12 +102,14 @@ def valueLimits (limits : Stream.Limits) (before : Cursor) (current : Nat) : Str
 def valueWork (limits : Stream.Limits) (before : Cursor) : Nat :=
   before.wire.work - baseFrameWork limits.ipc.fields
 
+def appendWork (width current added : Nat) : Nat := baseFrameWork width + current + added
+
 def Cursor.afterAppend (before : Cursor) (limits : Stream.Limits) (id : Int)
     (values : DictionaryValues) (current more size : Nat) (message : BatchMessage) : Cursor :=
   { before with
     bindings := appendBinding id values before.bindings
     wire := before.wire.advance size message.bodyLength
-      (baseFrameWork limits.ipc.fields + current + message.metadata.rowCount)
+      (appendWork limits.ipc.fields current message.metadata.rowCount)
     entries := before.entries - message.metadata.rowCount
     deltas := more }
 
