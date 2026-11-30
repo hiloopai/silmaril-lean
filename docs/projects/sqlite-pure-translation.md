@@ -214,3 +214,68 @@ reuses. All 245 stock rows passed. The diagnostic builds accounted for the
 BSR, SETA, MOVZX, 64-bit LEA and MOVABS. The row-level
 `census-summary.json` records the exact forms and whether the canonical
 decoder or the producer rejected them.
+
+### Acyclic CFG mode
+
+`sqlite-pure-propose --cfg object.json` proposes an instruction-sized CFG in
+physical byte order. The JSON nodes have the form
+`[offset, length, rank, flags, action]`. Offsets start at the symbol entry.
+The CFG input uses the exact symbol extent with entry offset zero, an empty
+relocation list, and the SysV64 tag. Register actions use the register-mode
+encoding above, plus `copy32`, `move64` and `cmp64Imm8`. The additional
+actions are `["bitTest64", bits, index]`, `["branch", condition, target]`,
+`["jump", target]`, and `["ret"]`. Branch condition numbers are the x86
+condition codes. Flags 0, 1 and 2 certify no defined flags, defined carry,
+or defined comparison conditions, respectively.
+
+Lean checks a positive-length partition of the whole body and decodes each
+instruction from its own slice. It checks both the fallthrough and the signed
+rel8 destination against the boundary table, decreasing rank on every edge,
+and sufficient defined flags on every incoming edge. Rank can decrease on
+an edge to an earlier byte offset. The supported control transfers are
+short direct jumps, conditional short jumps and plain near returns. Register
+BT supplies CF alone. The checker shares the register-operation simulation
+with the straight-line checker.
+
+The resulting `CFG.Correct` theorem runs the pure IR and simulates the same
+path on `Open9.step` through the first RET. It accounts for all flags and
+scratch writes, preserves FS base and every GPR outside RAX/RCX/RDX before
+RET, and reports no body data accesses. The sole data access is the entry
+stack-slot read by RET. As in straight-line mode, `EntryMapped` supplies
+executable placement and initial RIP, and `CallReady` supplies the readable
+SysV return slot. The projected i32 value theorem retains those trace and
+frame guarantees.
+[CFG definitions](../../Silmaril/X86/PureLeaf/CFG/Defs.lean) ·
+[Soundness theorem](../../Silmaril/X86/PureLeaf/CFG/Thms.lean)
+
+The actual target is SQLite 3.54.1's local Clang
+`sqliteErrorFromPosixError` specialization for `SQLITE_IOERR_LOCK`.
+The matched `-O2` symbol spans `[0x2d4f0, 0x2d524)` (static symbol 349).
+DWARF locates the first argument in RDI and records the second as the
+constant 3850. The direct call at `0x2b927` passes errno in EDI and maps
+to source line 42715, where the second C argument is `SQLITE_IOERR_LOCK`. The diagnostic Clang build has the same 52 bytes
+at `[0x20830, 0x20864)` (symbol 566). The JE at body offset 44 goes back to
+the RET at offset 28. Both entries project the same result over **all**
+EDI bit patterns, including negative i32 values. Errnos 4, 11, 13, 16, 37
+and 110 return 5, errno 1 returns 3, and all others return 3850.
+[Source specialization context](../../corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c#L42715) ·
+[Value proof](../../tools/sqlite-pure-leaf/PosixError.lean)
+
+The same `--matrix` and `--census` command above replays these objects as
+well as the straight-line objects. **Artifact binding** is the host-side
+#5510 ELF hash, static symbol, executable file slice and dynamic relocation
+evidence. The 52-byte body SHA-256 is
+`659528a6f76d458237deb96181173018c0fae948a10a38c4fe36d8f438d1ecd3`.
+**Body checking** is the independent Lean decoder and kernel replay on the
+extracted bytes and proposed CFG, conditional on runtime mapping and the
+return slot. The generated `CfgCensusFixtures.lean` contains the two
+exact-byte instances. The format and symbol checks establish link-time file provenance.
+
+The acyclic census attempts 19 #5510 category B rows across 13 distinct
+bodies, excluding four separately identified loop rows. Two extents replay
+with one distinct body. `cfg-census-summary.json` lists per-row certificates
+and first blockers. GCC's acyclic `sqlite3LogEstToInt` starts with a
+halfword sign extension and also needs partial-register SAR, immediate IMUL,
+ADC and variable shifts. The diagnostic GCC errno clone needs TEST and a
+different CMOV condition. The checker adds the MOV forms shared with the
+Clang specialization and leaves those additional forms outside this slice.

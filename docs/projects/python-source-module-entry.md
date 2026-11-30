@@ -769,6 +769,14 @@ labelled invocation trace and a residual state that can be resumed with
 further fuel. Its prefix composition theorem agrees with
 a run using the combined fuel.
 
+Inside a checked ordinary function, a named call used as a statement may
+supply linked positional operands. The executor reads the live callee
+first, prepares arguments once from left to right, and discards the return
+value before continuing the body. Errors propagate with the reached heap.
+The seeded runner uses the same body executor for a published function
+invoked through its existing selector. The metadata collectors follow
+callee and argument emission order for their checked operand subset.
+
 The adjacent keyword discard profile checks a bare call immediately
 after its undecorated function definition. The definition has one required
 positional-or-keyword parameter without an annotation. The call has one

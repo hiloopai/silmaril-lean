@@ -3,6 +3,8 @@
 The [coverage inventory](coverage-v1.md) identifies the public contracts and
 their upstream references. The [architecture guide](architecture.md) gives
 separate reproduction commands for the original graph increment.
+The [object graph and named-file read guide](object-read.md#checks-and-kernel-replay)
+replays the internal pointer-to-storage bridge and its cold/warm fixture.
 
 ## Local verification
 

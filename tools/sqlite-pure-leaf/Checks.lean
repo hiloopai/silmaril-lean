@@ -1,6 +1,7 @@
 module
 
 import Silmaril.X86.PureLeaf.Thms
+import Silmaril.X86.PureLeaf.CFG.Thms
 
 open Silmaril.X86 (Byte Word MState)
 open Silmaril.X86.PureLeaf
@@ -93,3 +94,46 @@ example (arg : BitVec 32) :
 /-- info: 'Silmaril.X86.PureLeaf.RegisterCorrect.result' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms RegisterCorrect.result
+
+namespace CFGChecks
+
+-- CMP EDI,0; JE +1; RET; RET.
+private def conditional := object [0x83, 0xff, 0, 0x74, 1, 0xc3, 0xc3]
+private def branchProgram (condition : Silmaril.X86.Ext.Cond) : CFG.Program := [
+  ⟨0, 3, 2, .unknown, .op (.registers (.cmpImm8 .rdi 0))⟩,
+  ⟨3, 2, 1, .comparison, .branch condition 6⟩,
+  ⟨5, 1, 0, .unknown, .ret⟩,
+  ⟨6, 1, 0, .unknown, .ret⟩]
+
+example : CFG.Correct conditional (branchProgram .e) := CFG.check_sound (by decide +kernel)
+example : CFG.check conditional (branchProgram .ne) = false := by decide +kernel
+
+-- The entry suffix decodes as RET, but starts inside the original MOV immediate.
+example : CFG.check { (object [0xb8, 0, 0, 0, 0xc3]) with entryOffset := 4 }
+    [⟨0, 1, 0, .unknown, .ret⟩] = false := by decide +kernel
+
+-- The displacement agrees with the IR, but +3 is a byte inside MOV's immediate.
+private def interior := object [0xeb, 1, 0xb8, 0xc3, 0, 0, 0, 0xc3]
+private def interiorJump : CFG.Node := ⟨0, 2, 2, .unknown, .jump 3⟩
+example : interiorJump.checkDecode interior = true := by decide +kernel
+example : CFG.check interior [interiorJump,
+    ⟨2, 5, 1, .unknown, .op (.registers (.move32 .eax 195))⟩,
+    ⟨7, 1, 0, .unknown, .ret⟩] = false := by decide +kernel
+example : CFG.check (object [0xeb, 1, 0xc3]) [
+    ⟨0, 2, 1, .unknown, .jump 3⟩, ⟨2, 1, 0, .unknown, .ret⟩] = false := by decide +kernel
+
+-- A backward JMP to itself decodes exactly, but the edge cannot decrease.
+example : CFG.check (object [0xeb, 0xfe]) [⟨0, 2, 1, .unknown, .jump 0⟩] = false := by
+  decide +kernel
+
+-- BT defines CF, so a subsequent JE cannot read ZF.
+example : CFG.check (object [0x48, 0x0f, 0xa3, 0xca, 0x74, 1, 0xc3, 0xc3]) [
+    ⟨0, 4, 2, .unknown, .op (.bitTest64 .rdx .rcx)⟩,
+    ⟨4, 2, 1, .carry, .branch .e 7⟩,
+    ⟨6, 1, 0, .unknown, .ret⟩, ⟨7, 1, 0, .unknown, .ret⟩] = false := by decide +kernel
+
+/-- info: 'Silmaril.X86.PureLeaf.CFG.check_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms CFG.check_sound
+
+end CFGChecks

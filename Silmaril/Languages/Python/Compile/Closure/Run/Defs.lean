@@ -105,9 +105,10 @@ inductive Translation {layout : Layout} :
   | assertCodeNames {source receiver needle rest next}
       (read : NameReadTranslation source receiver) (tail : Translation rest next) :
       Translation (.assertCodeNames source needle rest) (.assertCodeNames ⟨receiver, needle⟩ next)
-  | discardCall {callee function rest next}
-      (calleeTranslation : OperandTranslation callee function) (tail : Translation rest next) :
-      Translation (.discardCall callee rest) (.callTo .discard function [] next)
+  | discardCall {callee arguments function operands rest next}
+      (calleeTranslation : OperandTranslation callee function)
+      (argumentTranslation : ArgumentsTranslation arguments operands) (tail : Translation rest next) :
+      Translation (.discardCall callee arguments rest) (.callTo .discard function operands next)
   | assign {slot source target rest next}
       (value : OperandTranslation source target) (tail : Translation rest next) :
       Translation (.assign slot source rest) (.store slot target next)
@@ -156,10 +157,12 @@ def lowerCode {layout : Layout} : (code : Link.Code layout) →
     let receiver ← nameRead? source
     let tail ← lowerCode rest
     return ⟨.assertCodeNames ⟨receiver.val, needle⟩ tail.val, .assertCodeNames receiver.property tail.property⟩
-  | .discardCall callee rest => do
+  | .discardCall callee arguments rest => do
     let function ← operand? callee
+    let operands ← arguments? arguments
     let tail ← lowerCode rest
-    return ⟨.callTo .discard function.val [] tail.val, .discardCall function.property tail.property⟩
+    return ⟨.callTo .discard function.val operands.val tail.val,
+      .discardCall function.property operands.property tail.property⟩
   | .assign slot (.call callee arguments) rest => do
     let function ← operand? callee
     let operands ← arguments? arguments

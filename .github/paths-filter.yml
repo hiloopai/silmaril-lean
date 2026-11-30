@@ -8,6 +8,8 @@ lean:
   - 'tests/formats/arrow-ipc/**'
   - 'tests/numeric/datetime-falsehoods/Zone.lean'
   - 'tests/formats/sqlite-lemon/**'
+  - 'tests/formats/sqlite-split-leaf/**'
+  - 'corpus/elf/sqlite/x86_64/**'
   - 'scripts/**'
   - 'apps/**'
   - 'examples/**'

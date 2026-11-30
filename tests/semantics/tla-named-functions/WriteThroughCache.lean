@@ -142,10 +142,9 @@ private def checkQLen (graph : Registry) (rootInput interfaceInput : ModuleId ×
   unless (checked.bindingAt (.ident "QLen")).map (·.id) == some qLenId &&
       checked.bindings.all (fun binding => binding.id != .declared qLenUnit) do
     throw (IO.userError "ASSUME must leave the original QLen binding and introduce no unit name")
-  let .error ⟨site, .unsupported .operatorParameter⟩ := Levels.checkSelectedAssumption resolved
-    | throw (IO.userError "expected parsed Sequences to require a level policy for SelectSeq")
-  unless site == ⟨Sequences.sequencesId, [.unit 8, .parameter 1]⟩ do
-    throw (IO.userError s!"unexpected parsed-library level boundary: {reprStr site}")
+  let parsedLevels ← fromResult (Levels.checkSelectedAssumption resolved)
+  unless parsedLevels.expressionAt body == some (.fixed .constant) do
+    throw (IO.userError "expected a constant-level assumption with parsed standard modules")
 
   let interpreted ← fromResult
     (resolveAssumptionWith profile ([rootInput, interfaceInput] ++ Sequences.inputs) root 2)
@@ -247,10 +246,22 @@ private def checkIntact (dir : System.FilePath) (source : Surface.Module) (index
   let memorySpec := BindingId.declared ⟨sourceId "Memory", [.unit 1]⟩
   unless (memoryLevels.operatorAt memorySpec).any (·.result.floor == .temporal) do
     throw (IO.userError "expected temporal Memory.Spec from intact instance replay")
-  let .error ⟨blocker, .unsupported .operatorParameter⟩ := Levels.check intact
-    | throw (IO.userError "expected full levels to reach the parsed Sequences blocker")
-  unless blocker == ⟨Sequences.sequencesId, [.unit 8, .parameter 1]⟩ do
-    throw (IO.userError s!"unexpected full-root level boundary: {reprStr blocker}")
+  let intactLevels ← fromResult (Levels.check intact)
+  let selectSite : Site := ⟨Sequences.sequencesId, [.unit 8]⟩
+  let selectInput := BindingId.declared (selectSite.child (.parameter 0))
+  let test := BindingId.declared (selectSite.child (.parameter 1))
+  let some select := intactLevels.operatorAt (.declared selectSite)
+    | throw (IO.userError "missing original SelectSeq summary")
+  unless select.operatorParameters == [(test, 1)] &&
+      select.result == ⟨.constant, [test, selectInput]⟩ &&
+      select.maxArgumentLevels == [.action, .action] &&
+      select.requirements.any (fun requirement =>
+        requirement.condition == .operatorApplication test [.parameter selectInput]) do
+    throw (IO.userError s!"unexpected level summary for SelectSeq: {reprStr select}")
+  for (unit, level) in [(4, Levels.Level.state), (6, .state), (12, .state), (16, .action),
+      (17, .temporal), (18, .temporal), (20, .temporal)] do
+    unless intactLevels.expressionAt ⟨root, [.unit unit, .body]⟩ == some (.fixed level) do
+      throw (IO.userError s!"unexpected intact WriteThroughCache level at unit {unit}")
   let some (.definition (.namedInstance .ordinary "M" [] ⟨"InternalMemory",
       [⟨.ident "mem", .expr (.ref (.operator (.ident "wmem")) [] [])⟩]⟩)) := source.units[3]?
     | throw (IO.userError "unexpected M INSTANCE edge")
@@ -263,7 +274,7 @@ private def checkIntact (dir : System.FilePath) (source : Surface.Module) (index
     throw (IO.userError s!"wrong Init reference location: {reprStr site}")
   IO.println "WriteThroughCache: intact imports and vmem reference origins checked"
   IO.println "WriteThroughCache.M and Memory.Inner capture inherited Send and Reply by identity"
-  IO.println "Intact Memory.Spec checks at temporal level. Whole WriteThroughCache levels reach Sequences.SelectSeq."
+  IO.println "Intact Memory and WriteThroughCache level-check with the original sources."
 
   -- Use the interpreted signatures for lowering. The parsed standard modules above
   -- establish declaration origin and arity. Their bodies provide no interpretation.
@@ -366,10 +377,49 @@ private def checkOperatorCase (dir : System.FilePath) (name expected : String) :
     let verdict := match result with | .ok _ => "accepted" | .error error => reprStr error
     throw (IO.userError s!"{name}: expected {expected}, got {verdict}")
 
+private def checkCallCase (dir : System.FilePath) (name expected : String) : IO Unit := do
+  let names := ["Naturals", "Sequences", name]
+  let registry ← names.mapM fun id => do
+    let mod ← parse dir id
+    return (id, ModuleInput.parsed mod [("Naturals", "Naturals"), ("Sequences", "Sequences")])
+  let source ← parse dir name
+  let out : Site := ⟨name, [.unit (source.units.length - 1), .body]⟩
+  let result := (resolveWith .namedFunctionInstanceSyntax registry name).map Levels.check
+  let correct : Bool := match result, expected with
+    | .ok (.ok checked), "state" => checked.expressionAt out == some (.fixed .state)
+    | .ok (.ok checked), "action" => checked.expressionAt out == some (.fixed .action)
+    | .ok (.error ⟨site, .failedRequirement requirement⟩), "cap" =>
+      let arg := out.child (.argument (if name == "CallSelectCap" then 1 else 0))
+      let verdict : Site × Site × Levels.Condition := match name with
+        | "CallFixedCap" => (out, ⟨name, [.unit 1, .body, .operand 0]⟩,
+          Levels.Condition.atMost (.fixed .temporal) .action)
+        | "CallOperatorCap" => (out, ⟨name, [.unit 1, .body, .operand 0]⟩,
+          .atMost (.fixed .action) .state)
+        | "CallUnused" =>
+          let inner := (arg.child .body).child (.operand 0)
+          (inner, inner, .atMost (.fixed .action) .state)
+        | _ => (out, (arg.child .body).child (.operand 0), .atMost (.fixed .action) .state)
+      let (expectedSite, origin, condition) := verdict
+      site == expectedSite && requirement == ⟨origin, condition⟩
+    | .error ⟨site, .operatorArgumentMismatch 1 [.expression, .expression]⟩, "arity" =>
+      site == out.child (.argument 0)
+    | .error ⟨site, .operatorArgumentMismatch 1 [.operator 1]⟩, "slots" =>
+      site == out.child (.argument 0)
+    | _, _ => false
+  unless correct do
+    let actual := match result with
+      | .ok (.ok checked) => reprStr (checked.expressionAt out)
+      | .ok (.error error) => reprStr error
+      | .error error => reprStr error
+    throw (IO.userError s!"{name}: expected {expected}, got {actual}")
+
 private def checkOperatorCases (dir : System.FilePath) : List String → IO Unit
   | [] => pure ()
   | name :: expected :: rest => do
-    checkOperatorCase dir name expected
+    if expected.startsWith "call-" then
+      checkCallCase dir name (expected.drop 5).toString
+    else
+      checkOperatorCase dir name expected
     checkOperatorCases dir rest
   | _ => throw (IO.userError "expected operator case and verdict pairs")
 
@@ -379,13 +429,13 @@ run_cmd do
     ``CheckedVMem.eval_eq_vmem, ``NamedFunctions.Definition.existsUnique_fixedPoint,
     ``NamedFunctions.vmem_eq_choose_apply_len, ``qlen_holds_iff, ``Assumptions.lower,
     ``Assumptions.Obligation.holds, ``resolveWith, ``resolveAssumptionWith, ``Levels.check,
-    ``Levels.checkSelectedAssumption]
+    ``Levels.checkSelectedAssumption, ``Levels.Condition.holds, ``Levels.OperatorSummary.instantiate]
   let allowed := [``propext, ``Classical.choice, ``Quot.sound]
   for name in declarations do
     let axioms ← collectAxioms name
     unless axioms.all (· ∈ allowed) do
       throwError "unexpected axioms for {name}: {axioms}"
-  logInfo m!"Axiom audit passed for {declarations.length} vmem and QLen declarations"
+  logInfo m!"Axiom audit passed for {declarations.length} level, vmem and QLen declarations"
 
 public def main (args : List String) : IO Unit := do
   let dir :: revision :: cases := args
@@ -403,4 +453,4 @@ public def main (args : List String) : IO Unit := do
   controls
   selectionControls
   checkOperatorCases dir cases
-  IO.println s!"Parsed operator substitution regressions passed ({cases.length / 2} roots)"
+  IO.println s!"Parsed operator application and substitution regressions passed ({cases.length / 2} roots)"

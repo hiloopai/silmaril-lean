@@ -1,10 +1,9 @@
 # SQLite spatial interfaces
 
 This inventory pins the SQLite 3.54.1 spatial source and records the SQL and C
-interfaces available in different builds. The proposed Silmaril scope starts
-with R*Tree boxes and selected planar Geopoly operations. This contribution
-adds documentation only. The models, theorems and maintained conformance
-fixtures below are proposals.
+interfaces available in different builds. The proposed scope below covers
+R*Tree boxes and selected planar Geopoly operations. Standalone `zorder`
+has a bounded Morton model and pinned native replay.
 
 ## Release and build inputs
 
@@ -72,7 +71,7 @@ separately licensed BSD-style configuration tooling, including Autosetup.
 | Canonical Wasm and JNI recipes | The full Wasm and JNI recipes include R*Tree without enabling Geopoly. The bare-bones Wasm build undefines the R*Tree flag. [Wasm features][wasm-build] · [JNI defaults][jni-build] |
 | Official Linux x64 tools ZIP | The delivered `sqlite3` reports `ENABLE_RTREE` and `ENABLE_GEOPOLY`. A fresh connection exposes `rtree`, `rtree_i32` and `geopoly`. |
 | Silmaril corpus | The default pinned library recipe has neither feature flag. The separate `fts5-rtree` build profile enables R*Tree only. The corpus shell links to its chosen library. |
-| `SQLITE_RTREE_INT_ONLY` | Both R*Tree module names use signed i32 coordinate storage. Internal query math and the public `sqlite3_rtree_dbl` ABI use signed i64. Keep this build profile separate from ordinary `rtree_i32` on a floating-point-enabled build. Under this flag Geopoly's shared cell union no longer has a float coordinate member, so the profiles here keep Geopoly in a floating-point build. |
+| `SQLITE_RTREE_INT_ONLY` | Both R*Tree module names use signed i32 coordinate storage. Internal query math and the public `sqlite3_rtree_dbl` ABI use signed i64. SQLite documents this option as deprecated and untested. The standard Geopoly profile uses floating-point index bounds. With both `SQLITE_ENABLE_RTREE` and `SQLITE_ENABLE_GEOPOLY`, the mixed SQLite 3.54.1 build compiles and registers Geopoly. In that characterized profile, `RtreeCoord.f` has integer type and the tested fractional index bounds truncate. Polygon payloads still use binary32. [Upstream option](https://sqlite.org/compile.html#rtree_int_only) · [Native replay](sqlite-spatial-native.md#build-and-registration-profiles) · [Geopoly model scope (#5614)](https://github.com/hiloopai/silmaril-lean/pull/5614) |
 
 The built-in path runs `sqlite3RtreeInit` for each new connection. That
 initializer registers the R*Tree modules and diagnostics and, when compiled
@@ -105,19 +104,17 @@ provides `.load`. [Entry point][load-entry] · [Tokenizer call][token-call] ·
 
 ### Adjacent source
 
-- `ext/misc/zorder.c` is the spatially relevant miscellaneous extension in
-  the canonical archive. Build it separately as a loadable extension,
-  entry `sqlite3_zorder_init`. No shell or amalgamation registration was
-  found, and the official CLI exposed neither SQL name before loading.
-  `zorder(X0,X1,...)` interleaves 63 bits into a signed SQL integer for
-  2–24 dimensions, with input widths determined by dimension and index.
-  `unzorder(Z,N,K)` extracts zero-based dimension `K`. Both coerce
-  through SQLite's i64 reader. The source reports errors for invalid
-  dimensions or index and for a coordinate with bits left over in encoding.
-  Both are registered with `SQLITE_UTF8` alone. The released shell loaded
-  this separate source successfully and returned `9, 1, 2` for
-  `zorder(1,2)` and its two decoded coordinates. Morton coding is outside
-  the first proof scope. [Pinned zorder.c][zorder]
+- `ext/misc/zorder.c` ships in the canonical source ZIP. The amalgamation
+  and Autoconf bundles lack it, and there is no upstream enable flag. Build
+  it against the pinned headers as a separate loadable module with entry
+  `sqlite3_zorder_init`. The official Linux x64 shell exposes both SQL
+  functions after explicit loading. `zorder(X0,X1,...)` interleaves the low
+  63 bits for 2–24 dimensions, and `unzorder(Z,N,K)` extracts zero-based
+  axis `K`. Both are registered with `SQLITE_UTF8` alone. The Lean model
+  proves both roundtrips for bounded nonnegative integer inputs. The native
+  replay checks registration, bit patterns and the pinned SQL arity,
+  dimension, index and overflow errors. SQL coercion and negative
+  values are outside the model. [Pinned zorder.c][zorder] · [Model and replay][zorder-replay]
 - The extension tree also contains `ext/vec1`, a separate approximate
   nearest-neighbor vector search extension. The canonical ZIP includes
   its source. Its explicit `make vec1.so` build is independent of
@@ -402,6 +399,7 @@ the cited SQL probes, including the constraint and NULL errors.
 [token-call]: https://github.com/sqlite/sqlite/blob/57520227c95396ce39ba6ecaac8d475b78dd3964/ext/rtree/rtree.c#L3653-L3664
 [rowid-cmp]: https://github.com/sqlite/sqlite/blob/57520227c95396ce39ba6ecaac8d475b78dd3964/ext/rtree/rtree.c#L1905-L1956
 [zorder]: https://github.com/sqlite/sqlite/blob/57520227c95396ce39ba6ecaac8d475b78dd3964/ext/misc/zorder.c
+[zorder-replay]: sqlite-zorder.md
 [vec-build]: https://github.com/sqlite/sqlite/blob/57520227c95396ce39ba6ecaac8d475b78dd3964/main.mk#L1790-L1823
 [ext-tree]: https://github.com/sqlite/sqlite/tree/57520227c95396ce39ba6ecaac8d475b78dd3964/ext
 [rtree-ddl]: https://github.com/sqlite/sqlite/blob/57520227c95396ce39ba6ecaac8d475b78dd3964/ext/rtree/rtree.c#L3668-L3794

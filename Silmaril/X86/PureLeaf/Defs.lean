@@ -84,8 +84,8 @@ def Program.eval (p : Program) (arg : BitVec 32) (flags : Flags) : Accumulator :
 def Program.result (p : Program) (arg : BitVec 32) : BitVec 32 :=
   (p.eval arg (Ext.logicFlagsN 0#32)).rax.setWidth 32
 
-/-- Writable 32-bit views of the SysV return register and the scratch
-registers used by this fragment. Each write clears the high half. -/
+/-- Writable views of the return register and two SysV scratch registers.
+A 32-bit write clears the high half. -/
 inductive WriteReg32 where
   | eax | ecx | edx
   deriving DecidableEq, Repr
@@ -97,10 +97,13 @@ def WriteReg32.reg : WriteReg32 → Reg
 
 inductive RegisterOp where
   | move32 (dst : WriteReg32) (value : BitVec 32)
+  | copy32 (dst : WriteReg32) (src : Reg)
+  | move64 (dst : WriteReg32) (value : Word)
   | zero32 (dst : WriteReg32)
   | leaArg (displacement : BitVec 32)
   | andMask (mask : BitVec 8)
   | cmpImm8 (src : Reg) (imm : BitVec 8)
+  | cmp64Imm8 (src : Reg) (imm : BitVec 8)
   | selectGe32 (dst : WriteReg32) (src : Reg)
   deriving DecidableEq, Repr
 
@@ -115,6 +118,8 @@ live CMP for selection, so the fallback for undefined flags is unreachable. -/
 def RegisterOp.eval (op : RegisterOp) (s : State) : State :=
   match op with
   | .move32 dst value => s.write dst.reg (value.setWidth 64)
+  | .copy32 dst src => s.write dst.reg (((s.read src).setWidth 32).setWidth 64)
+  | .move64 dst value => s.write dst.reg value
   | .zero32 dst => { s.write dst.reg 0 with flags := Ext.logicFlagsN 0#32 }
   | .leaArg disp => s.write .rax (((s.read .rdi).setWidth 32 + disp).setWidth 64)
   | .andMask mask =>
@@ -122,6 +127,7 @@ def RegisterOp.eval (op : RegisterOp) (s : State) : State :=
     { s.write .rax (value.setWidth 64) with flags := Ext.logicFlagsN value }
   | .cmpImm8 src imm =>
     { s with flags := Ext.subFlagsN ((s.read src).setWidth 32) (imm.signExtend 32) }
+  | .cmp64Imm8 src imm => { s with flags := Ext.subFlagsN (s.read src) (imm.signExtend 64) }
   | .selectGe32 dst src =>
     let value : BitVec 32 := if (Ext.Cond.ge.eval s.flags).getD false
       then (s.read src).setWidth 32 else (s.read dst.reg).setWidth 32
@@ -132,10 +138,13 @@ def evalRegisterOps (ops : List RegisterOp) (s : State) : State :=
 
 def RegisterOp.instructions : RegisterOp → List Ext.Instr
   | .move32 dst value => [.movI32 dst.reg value]
+  | .copy32 dst src => [.mov .d (.reg dst.reg) src]
+  | .move64 dst value => [.movabs dst.reg value]
   | .zero32 dst => [.alu .d .xor (.reg dst.reg) dst.reg, .aluR .d .xor dst.reg (.reg dst.reg)]
   | .leaArg disp => [.lea .d .rax (Ext.Mem.ofReg .rdi none disp)]
   | .andMask mask => [.aluI8 .d .and (.reg .rax) mask]
   | .cmpImm8 src imm => [.aluI8 .d .cmp (.reg src) imm]
+  | .cmp64Imm8 src imm => [.aluI8 .q .cmp (.reg src) imm]
   | .selectGe32 dst src => [.cmov .d .ge dst.reg (.reg src)]
 
 def Op.instructions (op : Op) : List Ext.Instr :=
@@ -168,7 +177,7 @@ def RegisterOp.allowed (cmpReady : Bool) : RegisterOp → Bool
   | _ => true
 
 def RegisterOp.cmpAfter (cmpReady : Bool) : RegisterOp → Bool
-  | .cmpImm8 .. => true
+  | .cmpImm8 .. | .cmp64Imm8 .. => true
   | .zero32 .. | .andMask .. => false
   | _ => cmpReady
 

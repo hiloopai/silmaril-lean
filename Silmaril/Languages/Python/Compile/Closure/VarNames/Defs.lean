@@ -33,10 +33,13 @@ def emittedSlots? {layout : Layout} : Link.Code layout → Option (List (Fin lay
   | .ret value => valueSlots? value
   | .returnClosure .. => none
   | .assert (.eqInt receiver _) next
-  | .assertCodeNames receiver _ next
-  | .discardCall receiver next => do
+  | .assertCodeNames receiver _ next => do
     let reads ← readSlots? receiver
     return reads ++ (← emittedSlots? next)
+  | .discardCall callee arguments next => do
+    let function ← readSlots? callee
+    let operands ← arguments.mapM valueSlots?
+    return function ++ operands.flatten ++ (← emittedSlots? next)
   | .assign (.local slot) value next => do
     let reads ← valueSlots? value
     return reads ++ (slot :: (← emittedSlots? next))

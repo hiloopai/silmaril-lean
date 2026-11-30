@@ -49,7 +49,8 @@ theorem lower_complete {layout : Layout} {source : Link.Code layout}
   | assertFreeVars read _ remaining => simp [lowerCode, name_read_complete read, remaining]
   | assertCellVars read _ remaining => simp [lowerCode, name_read_complete read, remaining]
   | assertCodeNames read _ remaining => simp [lowerCode, name_read_complete read, remaining]
-  | discardCall callee _ remaining => simp [lowerCode, operand_complete callee, remaining]
+  | discardCall callee arguments _ remaining =>
+    simp [lowerCode, operand_complete callee, arguments_complete arguments, remaining]
   | assign value _ remaining =>
     have complete := operand_complete value
     cases value <;> simp [lowerCode, complete, remaining]

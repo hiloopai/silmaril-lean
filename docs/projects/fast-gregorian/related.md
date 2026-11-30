@@ -16,7 +16,7 @@ The article URLs and downloaded HTML hashes are in the [source manifest](sources
 | [Fast Day of Week](https://www.benjoffe.com/fast-day-of-week) | Article and generated 280-function C++ header retrieved | Refinements against existing `DayIndex.weekday` planned |
 | [Fast Time of Day](https://www.benjoffe.com/fast-time-of-day) | Article, Neri comparator and Consroe original retrieved | [Whole seconds, local extra second, milliseconds, nanoseconds and Consroe](time-of-day.md) |
 | [Faster Floor Division](https://www.benjoffe.com/fast-floordiv) | Article and reusable implementation retrieved | Fixed `/86400` planned. General builder is a follow-up |
-| [Fast Easter](https://www.benjoffe.com/fast-easter) | Article and computus variants retrieved | Gregorian computus follow-up |
+| [Fast Easter](https://www.benjoffe.com/fast-easter) | Article and computus variants retrieved | [Gregorian computus and source refinements](easter.md) |
 | [Smoital](https://www.benjoffe.com/smoitus), [Weekle](https://www.benjoffe.com/weekle) | Smoital article and public paper retrieved. Weekle returned a JavaScript app shell | Adjacent material, outside this proof plan |
 
 ## Ordinal dates

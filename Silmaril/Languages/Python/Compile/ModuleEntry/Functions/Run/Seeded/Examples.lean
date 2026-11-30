@@ -300,4 +300,20 @@ private def moduleRaiseEvidence : Bool := Id.run do
 
 #guard moduleRaiseEvidence
 
+private def discardedPositionalCallEvidence : Bool := Id.run do
+  let fn name parameters body := Source.Stmt.functionDef name
+    (parameters.map fun name => { name := name }) body [] none
+  let call name arguments := Source.Stmt.expression (.call (.name name) arguments)
+  let source : Source.Module := ⟨[
+    fn "check" ["arg"] [.assert_ (.comparison (.name "arg") [(.eq, .integer 4)]) none],
+    fn "outer" [] [call "check" [.integer 4]],
+    call "outer" []]⟩
+  let .ok compiled := Run.compile source | return false
+  let .finished _ .normal := (Run.runPrefix compiled.table 64 compiled.start).2 | return false
+  let seeded := run .empty compiled
+  return seeded.completion.isOk &&
+    seeded.calls.map (fun call => (call.callee, call.observation.result)) == [("outer", .ok .none)]
+
+#guard discardedPositionalCallEvidence
+
 end Silmaril.Languages.Python.Compile.ModuleEntry.Functions.Run.Seeded

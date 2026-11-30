@@ -113,9 +113,9 @@ signatures they use Naturals members 0 and 5. `>` applies the tagged strict
 comparison in reversed operand order. Naturals membership uses the tagged
 natural-number set. The source gate checks the expanded term's shape and Lean
 proves that its obligation holds exactly when the rigid value of `QLen` is a
-positive tagged integer. Fully parsed Sequences reaches the first-order level
-boundary at `SelectSeq`'s operator parameter. The interpreted profile supplies
-levels and denotations for the admitted operators. For non-integer comparison
+positive tagged integer. The parsed imports also check the original assumption
+at constant level. The interpreted profile supplies levels and denotations for
+the admitted operators when lowering. For non-integer comparison
 operands the adapter uses the existing tagged policy with reversed operands.
 [Pinned Naturals declarations](https://github.com/tlaplus/tlaplus/blob/bc1b506bdcad80bb518bf3776a9161c34ff0fc4c/tlatools/org.lamport.tlatools/src/tla2sany/StandardModules/Naturals.tla#L15-L22) ·
 [Pinned integer comparison](https://github.com/tlaplus/tlaplus/blob/bc1b506bdcad80bb518bf3776a9161c34ff0fc4c/tlatools/org.lamport.tlatools/src/tlc2/module/Integers.java#L107-L121) ·
@@ -136,7 +136,7 @@ interface. The proof front end uses its own premise model.
 
 | Original declaration or edge | Current limit |
 | --- | --- |
-| WriteThroughCache unit 3, `M == INSTANCE InternalMemory WITH mem <- wmem` | The intact graph resolves. `M` implicitly forwards the inherited four-argument `Send` and `Reply` by their `MemoryInterface` declaration IDs. Whole-graph level checking stops first at `Sequences.SelectSeq`, unit 8, operator parameter 1 (zero-based). The single-unit selection of `Init` still skips the `M` plan and fails to resolve `M!IInit`. |
+| WriteThroughCache unit 3, `M == INSTANCE InternalMemory WITH mem <- wmem` | The intact graph resolves and level-checks all units, including the original `Sequences.SelectSeq` and both root theorem statements. `M` implicitly forwards the inherited four-argument `Send` and `Reply` by their `MemoryInterface` declaration IDs. The single-unit selection of `Init` skips the `M` plan and fails to resolve `M!IInit`. |
 | Memory unit 0, `Inner(mem, ctl, buf) == INSTANCE InternalMemory` | The parsed host's `LM!Spec` lowers the original `Spec` at unit 1, including `IInit` and bracketed `INext`. The original `ISpec => []TypeInvariant` theorem and refinement remain open. |
 
 The Memory gate checks full lowering through `LM!Spec` and
@@ -152,8 +152,9 @@ memory in the other arm. `Rsp` passes the current buffer entry and both
 these branches under the original `Proc` bound.
 [Memory replay and equations](../../tests/semantics/tla-temporal-source/InstanceReplay.lean)
 
-The selected state certificate covers `vmem`. Primed or action-level uses,
-other recursive bodies, top-level named functions and refinement remain open.
+The selected state certificate covers `vmem`. A value interpretation for
+`SelectSeq`, primed or action-level uses of the predecessor fragment, other
+recursive bodies, top-level named functions and refinement remain open.
 [Pinned INSTANCE checks](../../tests/semantics/tla-named-functions/WriteThroughCache.lean) ·
 [Instance contract](tla-module-instantiation.md) ·
 [Pinned MemoryInterface](https://github.com/tlaplus/tlaplus/blob/bc1b506bdcad80bb518bf3776a9161c34ff0fc4c/tlatools/org.lamport.tlatools/test-model/examples/SpecifyingSystems/CachingMemory/MemoryInterface.tla) ·
@@ -176,6 +177,8 @@ CHOOSE declarations' axiom closures. The temporal source gate audits the
 Memory replay equations. The value examples cover the empty queue,
 reads interleaved with repeated writes, and a candidate with the wrong domain.
 The optional SANY comparison builds the SHA-256-checked reference archive
-with Java and Ant, then checks the same parsed operator substitution fixtures
-and the intact memory roots, including the parsed `MemoryHost`.
+with Java and Ant, then compares verdicts for the same parsed operator
+application and substitution cases and the intact roots. It also compares the
+`SelectSeq` summary and selected levels in the accepted call fixtures,
+`Memory`, and `WriteThroughCache`.
 [Checked examples](../../Silmaril/Logic/Temporal/TLA/DataElab/NamedFunctions/Examples.lean) · [Pinned-source check](../../tests/semantics/tla-named-functions/check.py)

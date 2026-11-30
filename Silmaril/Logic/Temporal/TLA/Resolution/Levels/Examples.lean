@@ -143,7 +143,16 @@ private def importedAssumption (instantiate : Bool) : Bool := Id.run do
 #guard failsAt "VARIABLE v\nIgnore(x) == TRUE\nA == Ignore((v')')"
   [.unit 2, .body, .argument 0, .operand 0] [.unit 2, .body, .argument 0, .operand 0]
   (.atMost (.fixed .action) .state)
-#guard reject "Apply(F(_), x) == F(x)" [.unit 0, .parameter 0] (.unsupported .operatorParameter)
+#guard match checkText "Apply(F(_), x) == F(x)" with
+  | some (.ok checked) =>
+    let op := declared [.unit 0, .parameter 0]
+    let x := declared [.unit 0, .parameter 1]
+    (checked.operatorAt (declared [.unit 0])).any fun summary =>
+      summary.operatorParameters == [(op, 1)] &&
+      summary.result == ⟨.constant, [op, x]⟩ &&
+      summary.requirements == [⟨site [.unit 0, .body], .operatorApplication op [.parameter x]⟩] &&
+      (summary.instantiate [.fixed .constant, .fixed .state]).isNone
+  | _ => false
 
 #guard failsAt "VARIABLE v\nP == [](v')" [.unit 1, .body, .operand 0] [.unit 1, .body, .operand 0]
   (.nonAction (.fixed .action))

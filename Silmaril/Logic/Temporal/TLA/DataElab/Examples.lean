@@ -302,8 +302,7 @@ private meta def atState (registry : CheckedRegistry) (idx : Nat) :=
 #guard match resolveBody "VARIABLE v\nH(F(_)) == F(v)\nOut == v'" with
   | .ok registry =>
     match act registry 2 with
-    | .error (.levels diagnostic) =>
-      diagnostic = ⟨⟨"action", [.unit 1, .parameter 0]⟩, .unsupported .operatorParameter⟩
+    | .ok checked => checked.term.firstPrime == some ⟨"action", [.unit 2, .body]⟩
     | _ => false
   | .error _ => false
 

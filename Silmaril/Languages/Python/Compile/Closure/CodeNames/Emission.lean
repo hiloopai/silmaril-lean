@@ -57,9 +57,10 @@ def operations? {layout : Layout} : Link.Code layout → Option (List Operation)
     let test ← readOperations? receiver
     return test ++ [.attributeRead "__code__", .attributeRead "co_names", .assertionFailure] ++
       (← operations? next)
-  | .discardCall callee next => do
-    let call ← readOperations? callee
-    return call ++ (← operations? next)
+  | .discardCall callee arguments next => do
+    let function ← readOperations? callee
+    let operands ← arguments.mapM valueOperations?
+    return function ++ operands.flatten ++ (← operations? next)
   | .assign _ value next => do
     let rhs ← valueOperations? value
     return rhs ++ (← operations? next)
