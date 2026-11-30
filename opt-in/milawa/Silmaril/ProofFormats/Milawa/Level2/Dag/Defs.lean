@@ -2,7 +2,6 @@ module
 
 public import Silmaril.Logic.Milawa.Level2.Dag.Defs
 public import Silmaril.ProofFormats.Milawa.Level2.Defs
-import all Silmaril.ProofFormats.Milawa.Level2.Defs
 
 public section
 
@@ -29,7 +28,7 @@ private structure LoweredDag where
   nodes : Array DagNode := #[]
   resolved : Std.HashMap Nat Nat := {}
 
-private def lower (graph : ProofObjectGraph) :
+private def lower (extension : String → Except String Method) (graph : ProofObjectGraph) :
     Nat → Nat → LoweredDag → Except String (Nat × LoweredDag)
   | 0, _, _ => throw "proof graph depth exceeded"
   | fuel + 1, index, built => do
@@ -45,9 +44,9 @@ private def lower (graph : ProofObjectGraph) :
       | [proofs, extras] =>
         pure (← graph.list (graph.nodes.size + 1) proofs, (← graph.node extras).value)
       | _ => throw "invalid appeal subproof and extras fields"
-    let (method, extras) ← decodeAppealHead level2Method tag rawExtras
+    let (method, extras) ← decodeAppealHead extension tag rawExtras
     let (inputs, after) ← children.foldlM (init := ([], built)) fun (inputs, current) child => do
-      let (resolved, next) ← lower graph fuel child current
+      let (resolved, next) ← lower extension graph fuel child current
       pure (resolved :: inputs, next)
     let id := after.nodes.size
     return (id, ⟨after.nodes.push ⟨method, conclusion, inputs.reverse, extras⟩,
@@ -55,13 +54,16 @@ private def lower (graph : ProofObjectGraph) :
 
 /-- The original object is retained for exact standalone VERIFY conclusion
 matching. Indices share only subobjects explicitly referenced by the reader. -/
-def readLevel2Dag (text : String) (proofList : Bool) : Except String (Object × Dag) := do
+def readDagWith (extension : String → Except String Method) (text : String) (proofList : Bool) : Except String (Object × Dag) := do
   let graph ← readProofObjectGraph text
   let fuel := graph.nodes.size + 1
   let roots ← if proofList then graph.list fuel graph.root else pure [graph.root]
   let (ids, built) ← roots.foldlM (init := ([], {})) fun (ids, current) root => do
-    let (id, next) ← lower graph fuel root current
+    let (id, next) ← lower extension graph fuel root current
     pure (id :: ids, next)
   return ((← graph.node graph.root).value, ⟨built.nodes, ids.reverse⟩)
+
+def readLevel2Dag : String → Bool → Except String (Object × Dag) :=
+  readDagWith level2Method
 
 end Silmaril.Milawa.Wire

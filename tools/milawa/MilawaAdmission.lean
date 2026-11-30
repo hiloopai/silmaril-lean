@@ -1,8 +1,8 @@
 module
 
-import Silmaril.ProofFormats.Milawa.FirstSwitch.Defs
+import Silmaril.ProofFormats.Milawa.SecondSwitch.Defs
 import Lean.Data.Json
-meta import Silmaril.ProofFormats.Milawa.FirstSwitch.Defs
+meta import Silmaril.ProofFormats.Milawa.SecondSwitch.Defs
 
 open Silmaril.Milawa
 open Lean (Json toJson)
@@ -134,13 +134,15 @@ private def readProof (root : System.FilePath) (path : Option String) :
   return (← readProofText root path) >>= fun text => (Wire.readObject text).map some
 
 private def level2Step (root : System.FilePath) (state : FirstSwitch.State) (line : String)
-    (fidelity : Bool) : IO (Except String (Object × FirstSwitch.State)) := do
+    (index : Nat) : IO (Except String (Object × FirstSwitch.State)) := do
   match Wire.readStandaloneCommand line with
   | .error reason => return .error reason
   | .ok (header, path) =>
     let command : FirstSwitch.RawCommand := ⟨header, path, none⟩
-    if fidelity && !command.isFidelity "LEVEL3.PROOFP" then
+    if index == 5657 && !command.isFidelity "LEVEL3.PROOFP" then
       return .error "expected the exact Level 3 fidelity formula"
+    if let .error reason := Wire.checkLevel3DefinitionRecord index header path then
+      return .error reason
     match path with
     | none => return (Wire.firstSwitchStep state command).map (header, ·)
     | some name =>
@@ -192,10 +194,40 @@ private def rejectControl (label : String) (result : Except String FirstSwitch.S
     else throw (IO.userError s!"{label}: unexpected rejection ({reason})")
   | .ok _ => throw (IO.userError s!"{label}: unexpectedly accepted")
 
+private def finishSecondSwitch (root : System.FilePath) (state : FirstSwitch.State)
+    (lines : Array String) : IO UInt32 := do
+  let (fidelity, path) ← IO.ofExcept (Wire.readStandaloneCommand lines[5656]!)
+  let (switch, switchPath) ← IO.ofExcept (Wire.readStandaloneCommand lines[5657]!)
+  let #[controlLine] ← IO.FS.lines (root / "reflexivity-control.events") |
+    throw (IO.userError "expected one reflexivity control")
+  let (control, controlPath) ← IO.ofExcept (Wire.readStandaloneCommand controlLine)
+  let some fidelityPath := path | throw (IO.userError "missing Level 3 fidelity proof path")
+  let some controlName := controlPath | throw (IO.userError "missing reflexivity control proof path")
+  let fidelityText ← IO.ofExcept (← readProofText root fidelityPath)
+  let controlText ← IO.ofExcept (← readProofText root controlName)
+  match Wire.secondSwitchTail state ⟨fidelity, path, none⟩ ⟨switch, switchPath, none⟩
+      ⟨control, controlPath, none⟩ fidelityText controlText with
+  | .error reason =>
+    IO.eprintln s!"blocked at second-switch tail (5657–5658): {reason}"
+    return 1
+  | .ok next =>
+    IO.println "omitted Level 3 fidelity VERIFY: rejected"
+    IO.println "Level 2 predecessor reflexivity control: rejected"
+    IO.println "accepted 5657 VERIFY INSTALL-NEW-PROOFP-LEVEL3.PROOFP"
+    IO.println "accepted 5658 SWITCH LEVEL3.PROOFP (restricted native successor)"
+    IO.println "restricted successor reflexivity control: accepted with a checked Level 1 witness"
+    writeStateReceipt root next.history
+    summary next.history lines.size
+    return 0
+
 private def replayFirstSwitch (root : System.FilePath) (seed : Admission.State)
-    (throughLevel3 := false) : IO UInt32 := do
+    (throughLevel3 := false) (secondSwitch := false) : IO UInt32 := do
   let lines ← IO.FS.lines (root / "history.events")
-  if !(if throughLevel3 then 4612 < lines.size && lines.size ≤ 5657 else lines.size = 4612) then
+  let validCount :=
+    if secondSwitch then lines.size = 5658
+    else if throughLevel3 then 4612 < lines.size && lines.size ≤ 5657
+    else lines.size = 4612
+  if !validCount then
     throw (IO.userError "expected the complete first switch and the requested source prefix")
   let mut state := FirstSwitch.State.initial seed
   for i in [:4610] do
@@ -240,8 +272,9 @@ private def replayFirstSwitch (root : System.FilePath) (seed : Admission.State)
       let stdout ← IO.getStdout
       stdout.flush
       let mut current := successor
-      for i in [4612:lines.size] do
-        match ← level2Step root current lines[i]! (i + 1 == 5657) with
+      let bound := if secondSwitch then 5656 else lines.size
+      for i in [4612:bound] do
+        match ← level2Step root current lines[i]! (i + 1) with
         | .error reason =>
           IO.eprintln s!"blocked {i + 1}: {reason}"
           return 1
@@ -249,6 +282,7 @@ private def replayFirstSwitch (root : System.FilePath) (seed : Admission.State)
           stdout.putStrLn s!"accepted {i + 1} {eventTag header}"
           stdout.flush
           current := after
+      if secondSwitch then return ← finishSecondSwitch root current lines
       writeStateReceipt root current.history
       summary current.history lines.size
       return 0
@@ -265,5 +299,6 @@ public def main (args : List String) : IO UInt32 := do
   | [source, "--reconstructed", root] => replayStandalone root (← initialState source)
   | [source, "--first-switch", root] => replayFirstSwitch root (← initialState source)
   | [source, "--level3-prefix", root] => replayFirstSwitch root (← initialState source) true
+  | [source, "--second-switch", root] => replayFirstSwitch root (← initialState source) (secondSwitch := true)
   | _ => throw (IO.userError
-      "usage: milawa-admission <verified source> <events | --reconstructed dir | --first-switch dir | --level3-prefix dir>")
+      "usage: milawa-admission <verified source> <events | --reconstructed dir | --first-switch dir | --level3-prefix dir | --second-switch dir>")
