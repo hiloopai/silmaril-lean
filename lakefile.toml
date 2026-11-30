@@ -478,6 +478,12 @@ globs = ["tests.ssa.LetIterPackingImports.+"]
 name = "LetIterWeakTreeSoundnessTests"
 globs = ["tests.ssa.LetIterWeakTreeSoundness"]
 
+# Check the bounded time-zone models for the Infinite Undo demo.
+[[lean_lib]]
+name = "DateTimeFalsehoodsZoneTests"
+srcDir = "tests/numeric/datetime-falsehoods"
+roots = ["Zone"]
+
 # Check the typed PEG core, the paper guard counterexample, and SIMPLE translation and reversion.
 [[lean_lib]]
 name = "PEGCoreTests"
