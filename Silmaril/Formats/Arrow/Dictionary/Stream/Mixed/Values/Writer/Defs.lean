@@ -33,7 +33,9 @@ structure Input where
 
 def Input.fields (input : Input) : List MixedValueField := input.columns.map FieldInput.field
 
-def Input.bases (input : Input) : List (Int × ColumnValues) := input.columns.filterMap FieldInput.base?
+def basesOf (columns : List FieldInput) : List (Int × ColumnValues) := columns.filterMap FieldInput.base?
+
+def Input.bases (input : Input) : List (Int × ColumnValues) := basesOf input.columns
 
 def observeBase (base : Int × ColumnValues) : Int × TypedColumn :=
   (base.1, ⟨base.2.type, base.2.observe⟩)
@@ -59,8 +61,10 @@ def referenceColumn : FieldInput → RecordColumn → Option Values.ObservedColu
 
 def referenceBatch := Signed.Writer.referenceBatchWith referenceColumn
 
-def reference (input : Input) : Option (List Batch) :=
-  input.records.mapM (referenceBatch input.columns)
+def referenceRecords (columns : List FieldInput) (records : List (List RecordColumn)) : Option (List Batch) :=
+  records.mapM (referenceBatch columns)
+
+def reference (input : Input) : Option (List Batch) := referenceRecords input.columns input.records
 
 namespace Internal
 
@@ -78,24 +82,40 @@ def fieldSize : MixedValueField → Nat
   | .plain field => Signed.Writer.Internal.fieldSize (.plain field)
   | .dictionary field kind _ => fieldSizeFor field kind
 
-def schemaFrame (fields : List MixedValueField) : KBytes :=
-  schemaFrameWith (schemaPayloadWith (fields.map fragment))
+def schemaPayload (fields : List MixedValueField) : KBytes :=
+  schemaPayloadWith (fields.map fragment)
 
-def prepareBases (limits : Limits) (input : Input) : Except Error (Budget × Nat) := do
-  if !(input.columns.drop limits.stream.ipc.fields).isEmpty then
+def schemaPayloadSize (fields : List MixedValueField) : Nat :=
+  schemaPayloadSizeWith (fields.map fieldSize)
+
+def schemaFrame (fields : List MixedValueField) : KBytes := schemaFrameWith (schemaPayload fields)
+
+/-- Charge the schema, full typed bases and binding. The caller supplies
+the additional work for stream EOS or the indexed file layout. -/
+def prepareBasesWith (limits : Limits) (columns : List FieldInput) (reserveWork : Nat → Nat → Nat) :
+    Except Error (Budget × Nat) := do
+  if !(columns.drop limits.stream.ipc.fields).isEmpty then
     throw (.shape (.shape (.encoding (.wire (.limit .fields)))))
-  let fields := input.fields
+  let fields := columns.map FieldInput.field
   let dictionaries := dictionaryFields fields
   if dictionaries.isEmpty then throw (.shape .schemaKinds)
-  let bases := input.bases
+  let bases := basesOf columns
   let baseMetadata := bases.foldl (fun size (_, base) => max size (dictionarySizeFor base.type)) 0
   let initial ← (checkSchemaWith limits fields.length dictionaries
-    (48 + schemaPayloadSizeWith (fields.map fieldSize)) baseMetadata).mapError (.shape ∘ .shape)
-  for column in input.columns do
+    (48 + schemaPayloadSize fields) baseMetadata).mapError (.shape ∘ .shape)
+  for column in columns do
     if let .dictionary field kind _ base := column then
       if kind != base.type then throw (.baseType field.id kind base.type)
   (checkBaseValues limits fields.length (bases.map Prod.snd) initial
-    (recordFrameWork fields.length)).mapError (.shape ∘ .shape)
+    (reserveWork fields.length dictionaries.length)).mapError (.shape ∘ .shape)
+
+def prepareBases (limits : Limits) (input : Input) : Except Error (Budget × Nat) :=
+  prepareBasesWith limits input.columns (fun width _ => recordFrameWork width)
+
+def baseFrames (limits : Limits) (width : Nat) (bases : List (Int × ColumnValues)) :
+    Except Many.Writer.Error (List FileWriter.RecordFrame) :=
+  bases.mapM fun (id, base) =>
+    (typedDictionaryFrame (forWidth limits width) id false base).mapError .encoding
 
 inductive Binding where
   | plain (kind : Arrow.FieldType)
@@ -117,9 +137,12 @@ def expandColumn (ordinal column : Nat) :
     return .dictionary indices ⟨kind, values⟩
   | _, _ => .error (.shape (.columnKind ordinal column))
 
+def expandRecords (columns : List FieldInput) (records : List (List RecordColumn)) (first : Nat) :
+    Except Error (List Batch) :=
+  expandRecordsWith expandColumn (.shape layoutError) (columns.map FieldInput.binding) records first
+
 def expectedRecords (input : Input) : Except Error (List Batch) :=
-  expandRecordsWith expandColumn (.shape layoutError) (input.columns.map FieldInput.binding)
-    input.records input.baseOrder.length
+  expandRecords input.columns input.records input.baseOrder.length
 
 def Readback (limits : Limits) (input : Input) (wire : KBytes) : Prop :=
   ∃ bases batches, orderBases input.baseOrder input.bases = some bases ∧
@@ -137,9 +160,8 @@ def emitChecked (limits : Limits) (input : Input) : Except Error {wire : KBytes 
     match expanded : expectedRecords input with
     | .error cause => throw cause
     | .ok batches =>
-      let baseFrames := bases.mapM fun (id, base) =>
-        (typedDictionaryFrame (forWidth limits fields.length) id false base).mapError Many.Writer.Error.encoding
-      let bytes ← (assembleFrames limits fields schemaFrame baseFrames plans).mapError .shape
+      let frames := baseFrames limits fields.length bases
+      let bytes ← (assembleFrames limits fields schemaFrame frames plans).mapError .shape
       match checked : Values.read limits bytes with
       | .error cause => throw (.readback cause)
       | .ok trace =>

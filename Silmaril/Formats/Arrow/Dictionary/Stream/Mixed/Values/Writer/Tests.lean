@@ -10,7 +10,7 @@ open Signed.Writer (RecordColumn)
 private def numericField : Field := ⟨"amount", true, 0, false⟩
 private def numericIndex : DictionaryIndexType := ⟨.i8, false⟩
 
-private def input : Input :=
+public def input : Input :=
   ⟨[.plain ⟨"label", true, .utf8⟩,
     .dictionary numericField .int32 numericIndex (.int32 [some (-2147483648), none, some 2147483647, some (-7)]),
     .plain ⟨"count", true, .int32⟩,

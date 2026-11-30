@@ -34,6 +34,7 @@ import Silmaril.Formats.Arrow.Dictionary.File.Mixed.Tests
 import Silmaril.Formats.Arrow.Dictionary.File.Mixed.Signed.Tests
 import Silmaril.Formats.Arrow.Dictionary.File.Mixed.Integer.Tests
 import Silmaril.Formats.Arrow.Dictionary.File.Mixed.Values.Tests
+import Silmaril.Formats.Arrow.Dictionary.File.Mixed.Values.Writer.Tests
 import Silmaril.Formats.Arrow.Dictionary.File.Mixed.Integer.Writer.Tests
 import Silmaril.Formats.Arrow.Dictionary.File.Mixed.Signed.Writer.Tests
 import Silmaril.Formats.Arrow.Dictionary.File.Mixed.Writer.Tests
@@ -492,6 +493,7 @@ public def main (args : List String) : IO Unit := do
   Dictionary.File.Mixed.Signed.Tests.run
   Dictionary.File.Mixed.Integer.Tests.run
   Dictionary.File.Mixed.Values.Tests.run
+  Dictionary.File.Mixed.Values.Writer.Tests.run fileDirectory
   Dictionary.File.Mixed.Integer.Writer.Tests.run fileDirectory
   Dictionary.File.Mixed.Signed.Writer.Tests.run fileDirectory
   Dictionary.File.Mixed.Writer.Tests.run fileDirectory

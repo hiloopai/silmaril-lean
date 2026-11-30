@@ -42,3 +42,28 @@ out-of-range index in the physically first record. The first footer batch
 remains visible and the later batch stays independently selectable.
 The [fixture hashes](../../scripts/arrow-ipc-dictionary/SHA256SUMS) pin both
 the producer output and the relocation.
+
+## Writing
+
+`Dictionary.File.Mixed.Values.Writer.emit` takes fields and record columns
+in schema order. It writes the full typed bases in schema order followed by
+the caller's ordered records. The writer reuses the mixed-value stream
+preflight and column serialization, and the indexed file assembly reserves
+the magic bytes, EOS, footer vectors and trailer. Before encoding, it
+checks distinct IDs, each supplied base's declared type, index nullability
+and wire representability, per-ID bounds, and the shared file budgets.
+
+`Writer.emit_readback` proves recovery of the planned footer descriptors
+and extents. `Writer.emit_roundtrip` proves recovery of the schema, typed
+bases in emitted order, original optional indices and their expansions by
+footer ordinal and in sequence.
+
+PyArrow 26.0.1 reads the 2,762-byte `mixed-dictionary-values-writer.arrow`
+and compares all three batches with the independent producer file. The
+readback checks each typed base and its bitmap, the exact footer vectors,
+both signed Int32 endpoints, a null index, and a live required index
+selecting a null cell. The emitted file is pinned at SHA-256
+`06c8c6a08bef7173a2584407dce86c0e526ca8b295e616254f829dbce554ff66`.
+Native controls exercise a wrong typed base, duplicate IDs, a null index in
+a required field, a live index beyond its base, an in-base index above its
+wire width, shared limits, and an empty Int32 base with zero records.

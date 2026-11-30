@@ -44,11 +44,11 @@ private theorem column_reference {ordinal column : Nat} {field : FieldInput} {va
       rw [map_error_ok expanded] at reference
       exact ⟨by simp [referenceColumn, reference, Except.toOption], rfl⟩
 
-private theorem records_reference {input : Input} {batches : List Values.Batch}
-    (expanded : expectedRecords input = .ok batches) :
-    reference input = some batches ∧
+theorem records_reference {columns : List FieldInput} {records : List (List RecordColumn)}
+    {first : Nat} {batches : List Values.Batch} (expanded : expandRecords columns records first = .ok batches) :
+    referenceRecords columns records = some batches ∧
       batches.map (List.map Stream.Mixed.Values.Writer.ObservedColumn.indices?) =
-        input.records.map (List.map RecordColumn.indices?) :=
+        records.map (List.map RecordColumn.indices?) :=
   Signed.Writer.Internal.records_reference_by
     (expand := expandColumn) (binding := FieldInput.binding) (refuseLayout := .shape Signed.Writer.Internal.layoutError)
     (fun _ _ _ _ _ decoded => column_reference decoded) expanded
