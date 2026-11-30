@@ -3,9 +3,8 @@
 The fixture starts from the 24 residual name/arity pairs after the three
 `PREFIXES` projection bindings. It selects the original 27 audited roots
 with those three pairs removed, checks all 24 root rows against the
-immediate audit. The Lean comparison drops the checked `APP-VIEW/1`,
-`ENABLE-PERIPHERALS/1`, and `HANDLE-EXCEPTIONS/1` pairs from that
-ordered list to match the current 21 entries in
+immediate audit. The Lean comparison drops the four checked scalar
+reader pairs from that ordered list to match the current 20 entries in
 `Frontier.remainingEntries`. The 24 snapshot roots comprise six ordinary-object
 definitions, seven stobj interface definitions and eleven other
 stobj-bearing definitions.

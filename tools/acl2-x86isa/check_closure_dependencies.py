@@ -232,7 +232,8 @@ def read_graph(data):
 
 def check_lean(roots):
     # Preserve the native snapshot and compare its ordered residual projection.
-    installed = {("X86ISA", name, 1) for name in ("APP-VIEW", "ENABLE-PERIPHERALS", "HANDLE-EXCEPTIONS")}
+    readers = ("APP-VIEW", "ENABLE-PERIPHERALS", "HANDLE-EXCEPTIONS", "INHIBIT-INTERRUPTS-ONE-INSTRUCTION")
+    installed = {("X86ISA", name, 1) for name in readers}
     require(installed <= {(*symbol(ident), arity) for ident, arity in roots},
             "a checked scalar reader is missing from the historical snapshot")
     current = [row for row in roots if (*symbol(row[0]), row[1]) not in installed]

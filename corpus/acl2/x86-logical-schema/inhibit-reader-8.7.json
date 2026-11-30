@@ -1,0 +1,31 @@
+{
+  "acl2_commit": "bc6f4f49e81a0711214a8d91f0d06e0e084d2204",
+  "acl2_tree": "66d80ea68f664b931f8982b607fe2305f3cec0e4",
+  "x86isa_exec": "nil",
+  "book": "projects/x86isa/machine/x86.lisp",
+  "book_sha256": "e73251b5ea07fdb524d3530006ed268be9ebe1756d9e85abb29d34d08c006f85",
+  "schema_sha256": "33a7676848586fdedbd2ad0891ca73f17ae566fafc4fa47be849e27d45d76258",
+  "app_view_sha256": "76f162514c33940a16ca5ae2247245b5ceb0732940dbb84e227816f9d9e2f1ca",
+  "inhibit": [
+    ["symbol","KEYWORD","INHIBIT-INTERRUPTS-ONE-INSTRUCTION"],
+    [["symbol","X86ISA","INHIBIT-INTERRUPTS-ONE-INSTRUCTION"],["symbol","X86ISA","INHIBIT-INTERRUPTS-ONE-INSTRUCTION$A"],["symbol","X86ISA","INHIBIT-INTERRUPTS-ONE-INSTRUCTION$C"]],
+    [["symbol","X86ISA","!INHIBIT-INTERRUPTS-ONE-INSTRUCTION"],["symbol","X86ISA","!INHIBIT-INTERRUPTS-ONE-INSTRUCTION$A"],["symbol","X86ISA","UPDATE-INHIBIT-INTERRUPTS-ONE-INSTRUCTION$C"]],
+    [[[["symbol","X86ISA","INHIBIT-INTERRUPTS-ONE-INSTRUCTION"],1,[["symbol","X86ISA","X86"]],[["symbol","X86ISA","X86"]],[["symbol","COMMON-LISP","NIL"]],["symbol","KEYWORD","COMMON-LISP-COMPLIANT"],["symbol","X86ISA","X86"]],[["symbol","X86ISA","INHIBIT-INTERRUPTS-ONE-INSTRUCTION$A"],["symbol","X86ISA","X86"]],[["symbol","COMMON-LISP","QUOTE"],["symbol","COMMON-LISP","T"]]],[[["symbol","X86ISA","INHIBIT-INTERRUPTS-ONE-INSTRUCTION$A"],1,[["symbol","X86ISA","X86$A"]],[["symbol","COMMON-LISP","NIL"]],[["symbol","COMMON-LISP","NIL"]],["symbol","KEYWORD","COMMON-LISP-COMPLIANT"],["symbol","COMMON-LISP","NIL"]],[["symbol","X86ISA","XR"],[["symbol","COMMON-LISP","QUOTE"],["symbol","KEYWORD","INHIBIT-INTERRUPTS-ONE-INSTRUCTION"]],[["symbol","COMMON-LISP","QUOTE"],["symbol","COMMON-LISP","NIL"]],["symbol","X86ISA","X86$A"]],[["symbol","COMMON-LISP","QUOTE"],["symbol","COMMON-LISP","T"]]],[[["symbol","X86ISA","!INHIBIT-INTERRUPTS-ONE-INSTRUCTION"],2,[["symbol","ACL2","V"],["symbol","X86ISA","X86"]],[["symbol","COMMON-LISP","NIL"],["symbol","X86ISA","X86"]],[["symbol","X86ISA","X86"]],["symbol","KEYWORD","COMMON-LISP-COMPLIANT"],["symbol","X86ISA","X86"]],[["symbol","X86ISA","!INHIBIT-INTERRUPTS-ONE-INSTRUCTION$A"],["symbol","ACL2","V"],["symbol","X86ISA","X86"]],[["symbol","ACL2","BOOLEANP"],["symbol","ACL2","V"]]],[[["symbol","X86ISA","!INHIBIT-INTERRUPTS-ONE-INSTRUCTION$A"],2,[["symbol","ACL2","V"],["symbol","X86ISA","X86$A"]],[["symbol","COMMON-LISP","NIL"],["symbol","COMMON-LISP","NIL"]],[["symbol","COMMON-LISP","NIL"]],["symbol","KEYWORD","COMMON-LISP-COMPLIANT"],["symbol","COMMON-LISP","NIL"]],[["symbol","X86ISA","XW"],[["symbol","COMMON-LISP","QUOTE"],["symbol","KEYWORD","INHIBIT-INTERRUPTS-ONE-INSTRUCTION"]],[["symbol","COMMON-LISP","QUOTE"],["symbol","COMMON-LISP","NIL"]],["symbol","ACL2","V"],["symbol","X86ISA","X86$A"]],[["symbol","ACL2","BOOLEANP"],["symbol","ACL2","V"]]]],
+    [[["symbol","X86ISA","X86-ELEM-FIX"],2,[["symbol","RSTOBJ2","KEY"],["symbol","ACL2","X"]],[["symbol","COMMON-LISP","NIL"],["symbol","COMMON-LISP","NIL"]],[["symbol","COMMON-LISP","NIL"]],["symbol","KEYWORD","COMMON-LISP-COMPLIANT"],["symbol","COMMON-LISP","NIL"]],[["symbol","COMMON-LISP","EQL"],["symbol","RSTOBJ2","KEY"],[["symbol","COMMON-LISP","QUOTE"],["symbol","KEYWORD","INHIBIT-INTERRUPTS-ONE-INSTRUCTION"]]],[["symbol","ACL2","BOOL-FIX$INLINE"],["symbol","ACL2","X"]]]
+  ],
+  "set_entries": [
+    [["symbol","X86ISA","X86REC-SET1"],3,[["symbol","ACL2","K"],["symbol","ACL2","V"],["symbol","ACL2","R"]],[["symbol","COMMON-LISP","NIL"],["symbol","COMMON-LISP","NIL"],["symbol","COMMON-LISP","NIL"]],[["symbol","COMMON-LISP","NIL"]],["symbol","KEYWORD","COMMON-LISP-COMPLIANT"],["symbol","COMMON-LISP","NIL"]],
+    [["symbol","COMMON-LISP","IF"],[["symbol","COMMON-LISP","IF"],[["symbol","COMMON-LISP","ENDP"],["symbol","ACL2","R"]],[["symbol","COMMON-LISP","ENDP"],["symbol","ACL2","R"]],[["symbol","ACL2","<<"],["symbol","ACL2","K"],[["symbol","COMMON-LISP","CAR"],[["symbol","COMMON-LISP","CAR"],["symbol","ACL2","R"]]]]],[["symbol","COMMON-LISP","IF"],[["symbol","COMMON-LISP","EQUAL"],["symbol","ACL2","V"],[["symbol","X86ISA","X86-ELEM-DEFAULT-TOP"],["symbol","ACL2","K"]]],["symbol","ACL2","R"],[["symbol","COMMON-LISP","CONS"],[["symbol","COMMON-LISP","CONS"],["symbol","ACL2","K"],["symbol","ACL2","V"]],["symbol","ACL2","R"]]],[["symbol","COMMON-LISP","IF"],[["symbol","COMMON-LISP","EQUAL"],["symbol","ACL2","K"],[["symbol","COMMON-LISP","CAR"],[["symbol","COMMON-LISP","CAR"],["symbol","ACL2","R"]]]],[["symbol","COMMON-LISP","IF"],[["symbol","COMMON-LISP","EQUAL"],["symbol","ACL2","V"],[["symbol","X86ISA","X86-ELEM-DEFAULT-TOP"],["symbol","ACL2","K"]]],[["symbol","COMMON-LISP","CDR"],["symbol","ACL2","R"]],[["symbol","COMMON-LISP","CONS"],[["symbol","COMMON-LISP","CONS"],["symbol","ACL2","K"],["symbol","ACL2","V"]],[["symbol","COMMON-LISP","CDR"],["symbol","ACL2","R"]]]],[["symbol","COMMON-LISP","CONS"],[["symbol","COMMON-LISP","CAR"],["symbol","ACL2","R"]],[["symbol","X86ISA","X86REC-SET1"],["symbol","ACL2","K"],["symbol","ACL2","V"],[["symbol","COMMON-LISP","CDR"],["symbol","ACL2","R"]]]]]],
+    [["symbol","X86ISA","X86REC-P1"],["symbol","ACL2","R"]]
+  ],
+  "inhibit_samples": [
+    [["symbol","KEYWORD","EMPTY"],["symbol","COMMON-LISP","NIL"],["symbol","COMMON-LISP","NIL"]],
+    [["symbol","KEYWORD","STORED-TRUE"],[[["pair",[["symbol","KEYWORD","INHIBIT-INTERRUPTS-ONE-INSTRUCTION"]],["symbol","COMMON-LISP","T"]]]],["symbol","COMMON-LISP","T"]],
+    [["symbol","KEYWORD","FIXED-ZERO"],[[["pair",[["symbol","KEYWORD","INHIBIT-INTERRUPTS-ONE-INSTRUCTION"]],["symbol","COMMON-LISP","T"]]]],["symbol","COMMON-LISP","T"]],
+    [["symbol","KEYWORD","REMOVED-DEFAULT"],["symbol","COMMON-LISP","NIL"],["symbol","COMMON-LISP","NIL"]],
+    [["symbol","KEYWORD","BAD-VALUE"],[[["pair",[["symbol","KEYWORD","INHIBIT-INTERRUPTS-ONE-INSTRUCTION"]],7]]],["symbol","COMMON-LISP","NIL"]],
+    [["symbol","KEYWORD","BAD-TAIL"],["pair",[["pair",[["symbol","KEYWORD","INHIBIT-INTERRUPTS-ONE-INSTRUCTION"]],["symbol","COMMON-LISP","T"]]],["symbol","KEYWORD","BAD"]],["symbol","COMMON-LISP","T"]],
+    [["symbol","KEYWORD","ATOM"],0,["symbol","COMMON-LISP","NIL"]],
+    [["symbol","KEYWORD","BAD-ORDER"],[[["pair",[["symbol","KEYWORD","INHIBIT-INTERRUPTS-ONE-INSTRUCTION"]],["symbol","COMMON-LISP","T"]],[[["symbol","KEYWORD","ENABLE-PERIPHERALS"]]]]],["symbol","COMMON-LISP","NIL"]]
+  ]
+}

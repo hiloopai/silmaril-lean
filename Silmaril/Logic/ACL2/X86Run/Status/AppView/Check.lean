@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Logic.ACL2.X86Run.Status.BooleanReaders.Defs
 public import Silmaril.Logic.ACL2.X86Run.Status.BooleanReaders.Source
+public import Silmaril.Logic.ACL2.X86Run.Status.RecordUpdate.Defs
 public import Silmaril.Logic.ACL2.X86Run.Status.AppView.Source
 public import Silmaril.Logic.ACL2.Standard.Pure.Defs
 
@@ -37,6 +38,10 @@ def operations : List (Name × Operation) :=
    unary BooleanReaders.Source.enablePeripheralsAName BooleanReaders.enablePeripherals,
    unary BooleanReaders.handleExceptionsName BooleanReaders.handleExceptions,
    unary BooleanReaders.Source.handleExceptionsAName BooleanReaders.handleExceptions,
+   unary BooleanReaders.inhibitInterruptsName BooleanReaders.inhibitInterrupts,
+   unary BooleanReaders.Source.inhibitInterruptsAName BooleanReaders.inhibitInterrupts,
+   (BooleanReaders.Source.setEntriesName, ⟨3, fun args =>
+     setEntries primitives (args 0) (elemDefault (args 0).car) (args 1) (args 2)⟩),
    (Source.xrName, ⟨3, fun args => persistentRead (args 0) (args 1) (args 2)⟩),
    binary Source.getName (fun key state => get1 key (toRecord primitives state).car),
    binary Source.get1Name get1,

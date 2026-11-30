@@ -35,4 +35,17 @@ theorem fixCase_equation (value : Object) :
     AppView.eval Source.fixFormals Source.fixCase (by decide) (fun _ => value) =
       Object.ofBool (decide (value ≠ .nil)) := rfl
 
+theorem inhibitInterrupts_equation (state : Object) :
+    inhibitInterrupts state = AppView.eval Source.inhibitInterruptsFormals Source.inhibitInterrupts
+      (by decide) (fun _ => state) := rfl
+
+theorem inhibitInterruptsA_equation (state : Object) :
+    inhibitInterrupts state = AppView.eval Source.inhibitInterruptsAFormals Source.inhibitInterruptsA
+      (by decide) (fun _ => state) := rfl
+
+/-- Rejected record encodings read NIL at the interrupt-inhibition field. -/
+theorem inhibitInterrupts_of_not_recordP (state : Object)
+    (h : recordP AppView.primitives state = false) : inhibitInterrupts state = .nil :=
+  AppView.persistentRead_of_not_recordP inhibitInterruptsKey .nil state h
+
 end Silmaril.Logic.ACL2.X86Run.Status.BooleanReaders

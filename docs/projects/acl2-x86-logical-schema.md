@@ -47,8 +47,8 @@ are immediate roots.
 | `APP-VIEW/1` | Boolean | Reader agreement proved for the field projection below |
 | `ENABLE-PERIPHERALS/1` | Boolean | Persistent reader checked and installed |
 | `HANDLE-EXCEPTIONS/1` | Boolean | Persistent reader checked and installed |
-| `INHIBIT-INTERRUPTS-ONE-INSTRUCTION/1` | Boolean | Persistent reader |
-| `!INHIBIT-INTERRUPTS-ONE-INSTRUCTION/2` | Boolean | Persistent writer and fix |
+| `INHIBIT-INTERRUPTS-ONE-INSTRUCTION/1` | Boolean | Persistent reader checked and installed |
+| `!INHIBIT-INTERRUPTS-ONE-INSTRUCTION/2` | Boolean | Sparse setter and fix checked. Outer writer composition remains |
 | `!MS/2` | Unrestricted object missing | Persistent writer |
 | `RIP/1` | Signed 48-bit scalar missing | Persistent reader |
 
@@ -177,6 +177,38 @@ bindings to 21. The step and run defining equations and
 `X86-RUN-HALTED` hold on the same all-object domain for every
 interpretation of the remaining 21 entries. [Frontier theorems][frontier]
 
+### Interrupt-inhibition reader and sparse setter
+
+In the post-#5810 list, the literal call closure of either the
+interrupt-inhibition reader or RIP adds just the public and `$A`
+wrappers beyond the checked scalar reader closure. The interrupt
+reader also reuses the pinned Boolean fix. RIP has a separate signed
+integer fix. Either public writer in the same list reaches 17 extra
+literal declarations, including the general element-fix dispatch and
+its other field cases.
+
+Lean checks `INHIBIT-INTERRUPTS-ONE-INSTRUCTION/1` and its `$A` body against
+the existing XR interpretation on every standard object. The scalar
+index is the quoted NIL and this field's default is also NIL. A
+rejected record repairs to an empty entry spine. A bad tail on an
+accepted entry spine still yields the stored T. Native samples also
+cover the real Boolean fix. An off-guard write of integer zero stores
+T and a write of NIL removes that entry.
+
+The separately exported `X86REC-SET1` receives a key, an already fixed
+value and an entry spine. Its Lean equation holds for arbitrary
+objects at all three parameters, including atomic tails. It uses the
+existing total order and field-default dispatch. The public updater
+still requires composition of XW's literal scalar call, the
+`X86-ELEM-FIX-TOP` specialization and `X86REC-SET`'s outer repair and
+bad-tail rebuild. The SET1 theorem alone gives no whole-record writer
+equation. [Setter equation][setter-thms] · [Pinned inhibit reader and setter][inhibit-fixture]
+
+Installing the unary reader removes exactly one binding from the
+21-root frontier. The public updater remains among the 20 bindings.
+The step and run equations and `X86-RUN-HALTED` keep their all-object
+domain. [Frontier theorems][frontier]
+
 ## Reproduce
 
 Use the pinned SBCL ACL2 build and `machine/x86` certificate from the
@@ -204,6 +236,10 @@ python3 -I tools/acl2-x86isa/check_boolean_readers.py --checkout "$acl2_source" 
 python3 -I tools/acl2-x86isa/check_boolean_readers.py --checkout "$acl2_source" --emit "$work/boolean-second.json"
 cmp "$work/boolean-first.json" "$work/boolean-second.json"
 cmp "$work/boolean-first.json" corpus/acl2/x86-logical-schema/boolean-readers-8.7.json
+python3 -I tools/acl2-x86isa/check_boolean_readers.py --inhibit --checkout "$acl2_source" --emit "$work/inhibit-first.json"
+python3 -I tools/acl2-x86isa/check_boolean_readers.py --inhibit --checkout "$acl2_source" --emit "$work/inhibit-second.json"
+cmp "$work/inhibit-first.json" "$work/inhibit-second.json"
+cmp "$work/inhibit-first.json" corpus/acl2/x86-logical-schema/inhibit-reader-8.7.json
 python3 -I tests/acl2/check_logical_schema.py
 lake build --wfail +Silmaril.Logic.ACL2.X86Schema.Tests +Silmaril.Logic.ACL2.Standard.FixedLayout.Tests +Silmaril.Logic.ACL2.X86Run.WithStep.Frontier.Tests
 ```
@@ -236,3 +272,5 @@ the repository's three-axiom ceiling.
 [reader-export]: ../../tools/acl2-x86isa/check_app_view_reader.py
 [boolean-reader-thms]: ../../Silmaril/Logic/ACL2/X86Run/Status/BooleanReaders/Thms.lean
 [boolean-reader-fixture]: ../../corpus/acl2/x86-logical-schema/boolean-readers-8.7.json
+[setter-thms]: ../../Silmaril/Logic/ACL2/X86Run/Status/RecordUpdate/Thms.lean
+[inhibit-fixture]: ../../corpus/acl2/x86-logical-schema/inhibit-reader-8.7.json
