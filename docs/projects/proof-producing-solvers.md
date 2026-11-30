@@ -128,7 +128,8 @@ need its own ordering, selection, substitution and sound inference rules.
   The empty option reports unknown. Definitive answers on total original
   trails give completeness. `Adapter.proveEntailment` discharges a finite
   ground theorem query by refuting the premises with the negated goal.
-  [Adapter contracts and regressions](dpllt-clausification.md#semantics-and-solver-boundary)
+  [Adapter contracts and regressions](dpllt-clausification.md#semantics-and-solver-boundary) ·
+  [Runner #5798](https://github.com/hiloopai/silmaril-lean/pull/5798)
 - **Ground EUF evidence.** An `Euf.Problem` holds typed equalities and
   disequalities. `checkConflict` replays an e-graph equality receipt against
   the equalities and a selected disequality. Acceptance yields
@@ -185,6 +186,10 @@ need its own ordering, selection, substitution and sound inference rules.
 
 ## Nelson–Oppen combination
 
+Import `Silmaril.Logic.Smt.NelsonOppen` for the checked combination API.
+[Canonical guide](../nelson-oppen.md) ·
+[Public umbrella #5796](https://github.com/hiloopai/silmaril-lean/pull/5796)
+
 For two tagged languages over the same sorts, `purify` separates a mixed
 conjunction of signed atoms into pure formula lists in an extended scope.
 `sideSat_literals_iff_combinedSat_purify` gives their semantic equivalence.
@@ -202,10 +207,8 @@ actual decisions for the augmented component queries.
 - **Classical single-sorted combination.** The stable-infiniteness path
   uses countable signatures and quantifier-free queries. It treats the
   selected sort as nonempty even for an empty shared context and normalizes
-  both components to `Nat`. The canonical header and theorem are tracked
-  in #5760 as `Classic.Thms` and
-  `Classic.classicalCombinedSat_iff_arrangements`. #5769 tracks retirement of
-  the duplicate `Search.Countable` interface.
+  both components to `Nat`. Use `Classic.Thms` and
+  `Classic.classicalCombinedSat_iff_arrangements`.
   [Stable infiniteness](../../Silmaril/Logic/Smt/NelsonOppen/StableInfinite/Thms.lean) ·
   [Landed classical corollary #5748](https://github.com/hiloopai/silmaril-lean/pull/5748) ·
   [Canonical #5760](https://github.com/hiloopai/silmaril-lean/pull/5760) ·
@@ -245,26 +248,50 @@ and a SAT direction.
 [Typed refutation checker](../../Silmaril/Logic/Smt/NelsonOppen/UfliaBridge/Refutation/Thms.lean) ·
 [#5781](https://github.com/hiloopai/silmaril-lean/pull/5781)
 
+## Checked refutation of an original ground goal
+
+Import `Silmaril.Logic.Smt.DPLLT.Clausification.Adapter.Thms` for `Adapter.solve`
+and `Adapter.proveEntailment`, and `Silmaril.Logic.Smt.DPLLT.Calculus.Uflia.Thms`
+for `TheoryOracle.ofUfliaRefutations`. Build the skeleton of `Adapter.negatedGoal Γ goal`
+with the same atom test passed to the runner. Instantiate the oracle on that skeleton's
+original atom table using `UfliaBridge.refutationChecker` and a provider of
+`Option (Evidence … σ.toUflia)` for each projected trail `σ`. `Trail.toUflia` preserves
+order and uses built-in negation for negative signs. An accepted check refutes the exact
+trail theory. `Adapter.proveEntailment` turns a refutation of the source assertions into
+entailment in the original UFLIA room.
+[Clausal oracle #5809](https://github.com/hiloopai/silmaril-lean/pull/5809) ·
+[Runner handoff](https://github.com/hiloopai/silmaril-lean/pull/5798#issuecomment-7272480965)
+
+The checked example proves `⊨ ¬ (f (0 + 0) < f 0 ∧ 0 = 0)`. The negated goal emits
+a Tseitin gate whose output and both comparison atoms can all be true in the Boolean CNF.
+Unit propagation reaches one live leaf. Its guarded projection sends `[0 = 0, f (0 + 0) < f 0]`
+to the theory checker. The proof restricts each arrangement to the earlier mixed fixture and
+weakens its local receipt to the full query. Withholding that receipt makes `Adapter.solve`
+return unknown for the same assertions.
+[Entailment and unknown](../../Silmaril/Logic/Smt/DPLLT/Clausification/Adapter/Uflia/Examples.lean) ·
+[Projection regression](../../Silmaril/Proofs/Logic/Smt/DPLLT/Clausification/Adapter/Uflia.lean) ·
+[Guarded audit](../../Silmaril/Logic/Smt/DPLLT/Clausification/Adapter/Uflia/Audits.lean) ·
+[Single-atom regression #5822](https://github.com/hiloopai/silmaril-lean/pull/5822)
+
+The reference Boolean search assigns at most the number of original and auxiliary variables
+on each branch and can explore exponentially many leaves. For each typed theory query,
+purification introduces fresh variables by application occurrence. The arrangement checker
+can enumerate `2^(Σₛ kₛ²)` matrices before filtering, where `kₛ` counts variables of sort `s`.
+The singleton mixed fixture has 40 matrix bits and the exact projected conjunction has 80.
+The examples prove acceptance per arrangement. The clausal regression also executes a reduced
+four-bit checker. This UNSAT-only oracle leaves missing or rejected evidence unresolved.
+A SAT receipt requires an original UFLIA model realizing every signed atom in the trail. A total
+solver must cover each live leaf with a checked model or refutation. For SAT reconstruction via
+Nelson–Oppen, the component procedures also need compatible carriers and a combined model with
+the standard Bool and Int interpretations.
+[Arrangement bounds and SAT obligations](../nelson-oppen.md#arrangements-and-engines)
+
 ## Run the checked examples
 
-From the repository root with the pinned Lean toolchain:
-
-```sh
-lake build --wfail +Silmaril.Logic.Institution.Specification.Examples \
-  +Silmaril.Logic.Institution.Solving.Examples \
-  +Silmaril.Logic.Institution.Solving.Nonhalting.Examples \
-  +Silmaril.Logic.ATP.LRAT.Examples +Silmaril.ProofFormats.Alethe.Convention.Examples
-
-lake build --wfail +Silmaril.Logic.Smt.DPLLT.Calculus.Tests \
-  +Silmaril.Logic.Smt.DPLLT.Calculus.Search.Tests \
-  +Silmaril.Logic.Smt.DPLLT.Clausification.Tests +Silmaril.Logic.Smt.Euf.Tests
-
-lake build --wfail +Silmaril.Logic.Tableau.Propositional.Search.Tests \
-  +Silmaril.Logic.Tableau.FirstOrder.Tests +Silmaril.Logic.LinArith.Integer.Examples
-
-lake build --wfail +Silmaril.Logic.Smt.NelsonOppen.Search.Mixed.Examples \
-  +Silmaril.Logic.Smt.NelsonOppen.Properties.Examples \
-  +Silmaril.Logic.Smt.NelsonOppen.UfliaBridge.Examples \
-  +Silmaril.Logic.Smt.NelsonOppen.UfliaBridge.Refutation.Audits \
-  +Silmaril.Proofs.Logic.Smt.NelsonOppen.UfliaBridge.Refutation.Example
-```
+From the repository root with the pinned Lean toolchain, run `make check-proof-solvers`.
+It runs the repository's `make check` with `PROOF_SOLVER_TARGETS` as the Lake target list.
+The strict build covers SAT/LRAT, ATP and Alethe, both tableaux, finite EUF, clausal and
+nonclausal DPLL(T), the Nelson–Oppen API, examples and audits including the typed UFLIA
+bridge, presentations and nonhalting, and integer linear certificates. The default
+`make check` includes these targets alongside the repository's other suites.
+[Exact target list](../../Makefile)

@@ -16,7 +16,7 @@ private abbrev right := builtinLanguage Unit
 
 private abbrev problem : Uflia.Problem signature := [assertion]
 
-private theorem valid : ValidBuiltinTheory theory := by
+public theorem valid : ValidBuiltinTheory theory := by
   intro C φ hφ
   change φ = addZeroSentence Unit ∨ φ = ltIrreflSentence at hφ
   rcases hφ with rfl | rfl
@@ -138,14 +138,21 @@ private theorem check_of_components (p : Uflia.Problem signature) (e : ProofEvid
   simp only [checker, UfliaBridge.refutationChecker, mixedRefutationChecker]
   exact h
 
-/-- Prove acceptance per arrangement without evaluating the exhaustive matrix enumeration. -/
-public theorem accepted : checker.check [assertion] evidence = true := by
-  refine check_of_components problem evidence ?_
-  intro a
+/-- Each arrangement has a local refutation. -/
+public theorem evidence_isSome (a : Arrangement (purify (mixedInput [assertion])).scope) :
+    (evidence a).isSome = true := by
   unfold evidence
   split
   · split <;> rfl
   · rfl
+
+/-- Prove acceptance per arrangement without evaluating the exhaustive matrix enumeration. -/
+public theorem accepted : checker.check [assertion] evidence = true := by
+  refine check_of_components problem evidence fun a => ?_
+  have supplied := evidence_isSome a
+  cases h : evidence a with
+  | none => simp [h] at supplied
+  | some e => cases e <;> rfl
 
 example : problem.Unsat := checker.sound accepted
 

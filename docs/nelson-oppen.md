@@ -156,6 +156,16 @@ irreflexivity. It proves acceptance separately for each arrangement. A separate 
 checks rejection of missing evidence.
 [Typed refutation API](../Silmaril/Logic/Smt/NelsonOppen/UfliaBridge/Refutation/Thms.lean) · [Checked example](../Silmaril/Proofs/Logic/Smt/NelsonOppen/UfliaBridge/Refutation/Example.lean)
 
+The nonclausal DPLL(T) runner uses this checker through `TheoryOracle.ofUfliaRefutations`
+from `Silmaril.Logic.Smt.DPLLT.Calculus.Uflia.Thms`. Supply a provider indexed by
+`σ.toUflia` for the signed original-atom trail projected by `Clausification.Adapter`.
+`Adapter.proveEntailment` uses the resulting refutation to prove the original ground goal.
+The integration example checks the projection of a Tseitin leaf and reuses the local mixed
+fixture on each arrangement of that exact query. Withholding the receipt leaves the original
+query unknown. The refutation checker supplies UNSAT receipts. A SAT path needs an original
+model of the trail and must preserve the standard built-ins when combining component models.
+[End-to-end guide](projects/proof-producing-solvers.md#checked-refutation-of-an-original-ground-goal) · [Checked integration](../Silmaril/Logic/Smt/DPLLT/Clausification/Adapter/Uflia/Examples.lean)
+
 ## Check the interfaces, examples, and axioms
 
 ```sh
