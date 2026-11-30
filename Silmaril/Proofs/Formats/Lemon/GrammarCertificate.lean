@@ -1,10 +1,11 @@
 module
 public import Silmaril.Formats.Lemon.Semantics.Defs
+import Silmaril.Formats.Lemon.Table.Fold.Thms
 
 namespace Silmaril.Proofs.Formats.Lemon.GrammarCertificate
 
 open Silmaril.Formats.Lemon.Semantics
-open Silmaril.Formats.Lemon.Table (Key Lookahead Slot)
+open Silmaril.Formats.Lemon.Table (Key Lookahead Slot FoldStep FoldChain effectiveLookup)
 
 variable {Q : Type} [DecidableEq Q] {policy : Policy Q}
 
@@ -35,8 +36,9 @@ private theorem window_of_check {lhs : String} {slots : List Slot} {q : Q}
     simp only [to, ↓reduceIte, Bool.and_eq_true, decide_eq_true_eq] at checked
     exact ⟨checked.1, ih checked.2⟩
 
-private theorem action_checked (h : policy.check = true) {q : Q} {look : Lookahead}
-    (known : (policy.select q look).2 ≠ .invalid) : policy.checkAction q look = true := by
+private theorem cell_checked (h : policy.check = true) {q : Q} {look : Lookahead}
+    (known : (policy.select q look).2 ≠ .invalid) :
+    policy.checkCell q (policy.select q look) = true := by
   cases admitted : knownInput policy.grammar look with
   | false => exact False.elim (known (by simp [Policy.select, admitted]))
   | true =>
@@ -44,52 +46,103 @@ private theorem action_checked (h : policy.check = true) {q : Q} {look : Lookahe
     | none => exact False.elim (known (by simp [Policy.select, admitted, hit]))
     | some row =>
       have rowCheck := (List.all_eq_true.mp (Bool.and_eq_true_iff.mp h).1) _ (lookup_mem hit)
-      have input : look ∈ policy.inputs := by
+      have defaultCheck := (Bool.and_eq_true_iff.mp (Bool.and_eq_true_iff.mp rowCheck).1).1
+      have directCheck (key : Lookahead) (value : Action Q)
+          (cell : row.direct.lookup key = some value) :
+          policy.checkCell q (some key, value) = true :=
+        (List.all_eq_true.mp (Bool.and_eq_true_iff.mp
+          (Bool.and_eq_true_iff.mp rowCheck).1).2) _ (lookup_mem cell)
+      simp only [Policy.select, admitted, hit, Bool.not_true, Bool.false_eq_true,
+        ↓reduceIte, effectiveLookup]
+      cases direct : row.direct.lookup look with
+      | some value => exact directCheck look value direct
+      | none =>
         cases look with
-        | eof => simp [Policy.inputs]
+        | eof => simpa [direct] using defaultCheck
         | token name =>
-          have mem : name ∈ policy.grammar.terminals := by simpa [knownInput] using admitted
-          exact List.mem_cons_of_mem _ (List.mem_map.mpr ⟨name, mem, rfl⟩)
-      exact (List.all_eq_true.mp (Bool.and_eq_true_iff.mp rowCheck).1) _ input
+          cases fb : policy.grammar.fallback.lookup name with
+          | none =>
+            cases wild : policy.grammar.wildcard with
+            | none => simpa [direct, fb, wild] using defaultCheck
+            | some key =>
+              cases wc : row.direct.lookup (.token key) with
+              | none => simpa [direct, fb, wild, Function.comp_def, wc] using defaultCheck
+              | some value =>
+                simpa [direct, fb, wild, Function.comp_def, wc] using directCheck _ _ wc
+          | some key =>
+            cases fc : row.direct.lookup (.token key) with
+            | some value => simpa [direct, fb, Function.comp_def, fc] using directCheck _ _ fc
+            | none =>
+              cases wild : policy.grammar.wildcard with
+              | none => simpa [direct, fb, wild, Function.comp_def, fc] using defaultCheck
+              | some other =>
+                cases wc : row.direct.lookup (.token other) with
+                | none => simpa [direct, fb, wild, Function.comp_def, fc, wc] using defaultCheck
+                | some value =>
+                  simpa [direct, fb, wild, Function.comp_def, fc, wc] using directCheck _ _ wc
 
 public theorem local_of_check (h : policy.check = true) : Local policy where
   shift q look target chosen := by
-    have check := action_checked h (by rw [chosen]; intro impossible; cases impossible)
+    have check := cell_checked h (by rw [chosen]; intro impossible; cases impossible)
     cases selected : policy.select q look with
     | mk cell action =>
       simp only [selected] at chosen
       subst action
+      rw [selected] at check
       cases cell with
-      | none => simp [Policy.checkAction, selected] at check
+      | none => simp [Policy.checkCell] at check
       | some key =>
         cases key with
-        | eof => simp [Policy.checkAction, selected] at check
-        | token name => exact ⟨name, rfl, edge_of_check (by simpa [Policy.checkAction, selected] using check)⟩
-  reduce q look id chosen := by
-    have check := action_checked h (by rw [chosen]; intro impossible; cases impossible)
+        | eof => simp [Policy.checkCell] at check
+        | token name => exact ⟨name, rfl, edge_of_check check⟩
+  reduce q look id live chosen := by
+    have liveCheck : policy.liveTop q = true := by
+      simpa [Policy.liveTop, Policy.LiveTop, List.any_eq_true] using live
+    have check := cell_checked h (by rw [chosen]; intro impossible; cases impossible)
     cases selected : policy.select q look with
     | mk cell action =>
       simp only [selected] at chosen
       subst action
+      rw [selected] at check
       cases rule : policy.production id with
-      | none => cases cell <;> simp [Policy.checkAction, selected, rule] at check
+      | none => cases cell <;> simp [Policy.checkCell, liveCheck, rule] at check
       | some prod =>
         refine ⟨prod, rfl, window_of_check ?_⟩
         cases cell with
-        | none => simpa [Policy.checkAction, selected, rule] using check
-        | some key => cases key <;> simpa [Policy.checkAction, selected, rule] using check
+        | none => simpa [Policy.checkCell, liveCheck, rule] using check
+        | some key => cases key <;> simpa [Policy.checkCell, liveCheck, rule] using check
   goto q lhs target jump := by
     cases hit : policy.rows.lookup q with
     | none => simp [Policy.goto, hit] at jump
     | some row =>
       have gotoHit : row.gotos.lookup lhs = some target := by simpa [Policy.goto, hit] using jump
       have rowCheck := (List.all_eq_true.mp (Bool.and_eq_true_iff.mp h).1) _ (lookup_mem hit)
-      exact edge_of_check ((List.all_eq_true.mp (Bool.and_eq_true_iff.mp rowCheck).2) _ (lookup_mem gotoHit))
+      have foldCheck := (List.all_eq_true.mp (Bool.and_eq_true_iff.mp rowCheck).2) _ (lookup_mem gotoHit)
+      exact ⟨FoldChain.of_check (Bool.and_eq_true_iff.mp foldCheck).1,
+        edge_of_check (Bool.and_eq_true_iff.mp foldCheck).2⟩
   root q label edge accept := by
     have checked := (List.all_eq_true.mp (Bool.and_eq_true_iff.mp h).2) _ edge
     simpa [Policy.checkRoot, accept] using checked
 
 variable {T : Type} {capacity : Nat}
+
+public theorem wrapFolds_yield (tree : Tree T) (steps : List FoldStep) :
+    (tree.wrapFolds steps).yield = tree.yield := by
+  induction steps generalizing tree with
+  | nil => rfl
+  | cons step steps ih => exact ih (.folded step tree)
+
+public theorem wrapFolds_erase (tree : Tree T) (steps : List FoldStep) :
+    (tree.wrapFolds steps).eraseFolds = tree.eraseFolds := by
+  induction steps generalizing tree with
+  | nil => rfl
+  | cons step steps ih => exact ih (.folded step tree)
+
+public theorem eraseFoldForest_eq_map (trees : List (Tree T)) :
+    Tree.eraseFoldForest trees = trees.map Tree.eraseFolds := by
+  induction trees with
+  | nil => rfl
+  | cons tree trees ih => simp [Tree.eraseFoldForest, ih]
 
 private theorem yield_append (left right : List (Tree T)) :
     Tree.yieldForest (left ++ right) = Tree.yieldForest left ++ Tree.yieldForest right := by
@@ -107,9 +160,9 @@ public theorem derives_yield {look : Look T} {stack : List (Frame Q T)} {out : O
   | start input _ _ =>
     subst look
     simp [Outcome.yield, stackYield, Tree.yieldForest, Look.consumed]
-  | production _ _ split _ _ _ _ ih =>
+  | production _ _ split _ _ _ _ _ ih =>
     rw [ih, split]
-    simp [stackYield, Tree.yieldForest, Tree.yield, List.reverse_append, yield_append]
+    simp [stackYield, Tree.yieldForest, Tree.yield, List.reverse_append, yield_append, wrapFolds_yield]
 
 public theorem stream_yield {eof : T} {tokens : List (Token T)} {stack : List (Frame Q T)}
     {root : Frame Q T} {trace : Trace T} {bound : Nat}

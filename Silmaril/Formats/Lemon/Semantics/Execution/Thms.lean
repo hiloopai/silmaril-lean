@@ -1,5 +1,5 @@
 module
-public import Silmaril.Formats.Lemon.Semantics.Execution.Defs
+public import Silmaril.Formats.Lemon.Semantics.Execution.Agreement.Thms
 public import Silmaril.Formats.Lemon.Semantics.Thms
 import Silmaril.Proofs.Formats.Lemon.GrammarDerivation
 
@@ -36,5 +36,14 @@ public theorem run_accepted_iff (agreement : Agreement table policy) (checked : 
         root.tree.yield = tokens :=
   Proofs.Formats.Lemon.GrammarDerivation.run_accepted_iff agreement
     (Policy.local_of_check checked) capacityPositive fuel tokens eof trace
+
+/-- The complete-stream theorem with finite checks for both premises. -/
+public theorem run_accepted_iff_of_checks (agreement : Agreement.check table policy = true)
+    (checked : policy.check = true) (capacityPositive : 0 < capacity)
+    (fuel : Nat) (tokens : List (Token T)) (eof : T) (trace : Trace T) :
+    run table capacity fuel eof tokens [] = ⟨.accepted, [], (), trace⟩ ↔
+      ∃ root bound, bound ≤ fuel ∧ Stream policy capacity eof tokens [] root trace bound ∧
+        root.tree.yield = tokens :=
+  run_accepted_iff (Agreement.of_check agreement) checked capacityPositive fuel tokens eof trace
 
 end Silmaril.Formats.Lemon.Semantics

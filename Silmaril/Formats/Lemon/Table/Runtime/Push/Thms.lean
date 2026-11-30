@@ -26,7 +26,7 @@ public theorem PushTable.goto_reduce (table : PushTable) (state : Nat) (rule nex
     (production : Production) (shape : table.productions[rule]? = some production)
     (hit : table.tables.goto state production.lhs = some (.reduce next)) :
     table.goto rule (.lookup (.state state)) = .lookup (.pending next) := by
-  simp [PushTable.goto, PushTable.queries, PushQueries.goto, shape, hit]
+  simp [PushTable.goto, PushTable.queries, PushQueries.goto, PushQueries.gotoLhs, shape, hit]
 
 /-- A terminal shift-reduce returns a shift trace, storing the original major and minor. -/
 public theorem PushTable.feed_shiftReduce (table : PushTable) (shiftValue : T → V)

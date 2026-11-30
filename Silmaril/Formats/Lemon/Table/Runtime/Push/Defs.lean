@@ -72,15 +72,20 @@ def PushQueries.decide {T : Type} (table : PushQueries) (control : PushControl)
       | some .error => .error
       | none => .invalid
 
-def PushQueries.goto (table : PushQueries) (rule : RuleId) (base : PushControl) : PushControl :=
-  match base, table.production rule with
-  | .lookup (.state state), some production =>
-    match table.gotoAction state production.lhs with
+def PushQueries.gotoLhs (table : PushQueries) (base : PushControl) (lhs : String) : PushControl :=
+  match base with
+  | .lookup (.state state) =>
+    match table.gotoAction state lhs with
     | some (.shift target) => .lookup (.state target)
     | some (.reduce next) => .lookup (.pending next)
     | some .accept => .accept
     | _ => .invalid
-  | _, _ => .invalid
+  | _ => .invalid
+
+def PushQueries.goto (table : PushQueries) (rule : RuleId) (base : PushControl) : PushControl :=
+  match table.production rule with
+  | none => .invalid
+  | some production => table.gotoLhs base production.lhs
 
 def PushQueries.validTarget (table : PushQueries) : PushControl → Bool
   | .lookup (.state id) => table.retained id
@@ -98,6 +103,8 @@ def PushQueries.machine {T V : Type} (table : PushQueries) (shiftValue : T → V
   validTarget := table.validTarget
 
 abbrev PushTable.decide {T : Type} (table : PushTable) := table.queries.decide (T := T)
+
+abbrev PushTable.gotoLhs (table : PushTable) := table.queries.gotoLhs
 
 abbrev PushTable.goto (table : PushTable) := table.queries.goto
 

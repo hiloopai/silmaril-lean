@@ -229,14 +229,18 @@ private def actions (grammar : Grammar) (idx : Index) (states : Array State) :
     out := out.push { state with actions := row }
   return ⟨grammar, out, conflicts⟩
 
-/-- Construct Lemon's uncompressed logical table. The LR(0) graph is keyed
+/-- Reconstruct Lemon's uncompressed logical table from activated source
+occurrences and metadata. The LR(0) graph is keyed
 by kernels. FIRST-of-suffix seeds and nullable closure and shift edges
 saturate the lookaheads of all items on that graph. -/
-public def construct (source : Lemon.Source) (defines : Configuration) : Except String Automaton := do
-  let grammar ← elaborate source defines
+public def constructFromGrammar (grammar : Grammar) : Except String Automaton := do
   let idx := index grammar
   let first ← firstSets grammar idx
   let states ← lr0 grammar idx
   actions grammar idx (lookaheads grammar idx first states)
+
+/-- Elaborate one source configuration and reconstruct its logical table. -/
+public def construct (source : Lemon.Source) (defines : Configuration) : Except String Automaton :=
+  elaborate source defines >>= constructFromGrammar
 
 end Silmaril.Formats.Lemon.Table

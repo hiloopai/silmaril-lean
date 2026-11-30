@@ -1,11 +1,11 @@
 # Rust syntax coverage and specification boundary (v1)
 
-The baseline is `main` at `ef65af3bb76bf7b3d4e78b4f6d3decbf7e525a1b`
+The baseline is `main` at `e87daaebcb127734c6d477a564cc51ea265d5170`
 (2026-11-30). This document tracks coverage for the Rust 2024 source-syntax
 lane in `hiloopai/silmaril-lean` across four distinct layers—raw lexing,
 balanced token trees, surface grammar, and `syn`-style AST carriers—grounded
 in pinned upstream artifacts and empirical probes.
-[Main snapshot](https://github.com/hiloopai/silmaril-lean/tree/ef65af3bb76bf7b3d4e78b4f6d3decbf7e525a1b)
+[Main snapshot](https://github.com/hiloopai/silmaril-lean/tree/e87daaebcb127734c6d477a564cc51ea265d5170)
 
 **Scope and architectural boundaries.** This lane owns pure Rust source
 syntax under `Silmaril.Languages.Rust.{Source,Token,Grammar,Frontend,Syntax}`
@@ -231,6 +231,80 @@ claiming Rust trait/API parity (`Parse`, `ToTokens`, `Spanned`, `Visit`,
 | --- | --- | --- | --- | --- |
 | `RS-FIX-01` | Hand-built AST & token-tree fixtures and `rfl` checks | `Silmaril.Languages.Rust.Syntax.{Fixtures,Checks}` | **Carrier fragment** | 10 hand-built AST fixtures + 1 `(&'a T)` token-tree fixture checked by `rfl` on `main` (reproduced from explicit token trees in `Grammar.Checks` and from raw source strings via `cbv` in `Frontend.Checks`). |
 | `RS-FIX-02` | Executable lexer/grouper/parser/frontend regressions and scoped `Thms.lean` laws | `Silmaril.Languages.Rust.Token.{Checks,Thms}`, `Silmaril.Languages.Rust.Grammar.{Checks,Thms}`, `Silmaril.Languages.Rust.Frontend.{Defs,Checks}`, `Silmaril.Proofs.Languages.Rust.{Token.Lex,Grammar.Assignment}` | **Checked (scoped)** | Landed: `lex_lossless`, `parseExpr_rightAssociated`, `parseExprTrees_rightAssociated`, `Token.Checks` (`#guard`/`#guard_msgs`), `Grammar.Checks` (explicit-tree `rfl`), and `Frontend.Checks` (raw-source-to-AST and diagnostic `cbv` regressions). Not yet landed on `main`: `Frontend/Thms.lean`, span-contiguity/monotonicity theorems, `group` balance/spacing theorems, full parser soundness/completeness/round-trip proofs, and automated differential corpus harness against `rustc 1.85.0`. |
+
+---
+
+## Coverage blockers and next increments
+
+Moving past `rust2024V1` separates two distinct capability boundaries—pure
+`proc_macro`-shaped token interchange and `syn`-scale AST coverage—while
+preserving full `rustc`/`proc_macro`/`syn` runtime and trait-API equivalence as
+explicit **Non-goals** (`RS-TT-04`, `RS-TT-05`, `RS-AST-07`).
+
+### Hard `proc_macro`-shaped interchange blockers (ranked)
+
+1. **Complete literal families (`RS-LEX-06`, `RS-TT-03`):** Adding hex/octal/binary
+   ints, floats, numeric suffixes, char/byte/string/raw-string/C-string literals,
+   and a general `Leaf.literal` carrier enables lossless token-tree interchange
+   for real Rust files and unblocks string-bearing constructs (`#[doc = "..."]`,
+   `extern "ABI"`).
+2. **Doc-comment normalization (`RS-LEX-02`, `RS-TT-05`):** Desugaring
+   `///`/`//!`/`/**`/`/*!` into `#[doc = "..."]`/`#![doc = "..."]` token trees
+   instead of rejecting `.docComment` in `Token.group` enables grouping
+   documented source files (depends on string literals above).
+3. **Partial raw, lifetime, and Unicode tokens (`RS-LEX-03`, `RS-LEX-05`, `RS-LEX-07`):**
+   Adding UAX #31 `XID_Start`/`XID_Continue` identifiers, raw lifetimes
+   (`'r#ident`), and complete Edition 2024 reserved prefix/guard diagnostics
+   enables scanning arbitrary valid Edition 2024 lexical inputs beyond ASCII.
+4. **Invisible / synthetic groups (`RS-TT-01`, `RS-TT-05`):** Pure source
+   grouping only forms physical `()`/`{}`/`[]` groups; `Delimiter::None` is a
+   separate synthetic-stream boundary needed only if a downstream macro-expansion
+   consumer ever feeds interpolated token streams.
+5. **Compiler hygiene as a separate boundary (`RS-TT-04`, `RS-TT-05`):**
+   `proc_macro::Span` carries compiler-private `SyntaxContext`
+   (`call_site`/`mixed_site`/`resolved_at`/`located_at`), which is a semantic
+   hygiene boundary rather than missing byte-offset metadata. Keeping
+   `Source.Span` pure source byte ranges intentionally excludes hygiene and
+   `proc_macro` crate API parity (**Non-goal**).
+
+### Hard `syn`-scope blockers (ranked)
+
+1. **Rich `Pat`, `Type`, `Path`, and `GenericArgument` (`RS-GRM-04`, `RS-GRM-07`, `RS-GRM-08`, `RS-GRM-09`, `RS-AST-03`, `RS-AST-04`):**
+   Multi-segment/keyword/qualified paths, lifetime/const generic arguments,
+   bounds/`where` clauses, compound types (`*const`/`*mut`, slices, arrays,
+   tuples, `fn(...)`, `dyn`, `impl`), and general patterns enable parsing
+   realistic Rust signatures, generics, and bindings.
+2. **Attributes and visibility (`RS-GRM-01`, `RS-AST-05`):** Outer/inner
+   attributes (`#[...]`, `#![...]`) and `pub`/`pub(...)` visibility enable
+   crate/module headers, normalized doc attributes, and item metadata.
+3. **Non-function `Item` families (`RS-GRM-03`, `RS-AST-01`):** Adding a general
+   `Item` sum type (`struct`, `enum`, `union`, `type`, `const`, `static`,
+   `trait`, `impl`, `mod`, `use`, `extern crate`, Rust 2024 `unsafe extern`)
+   enables whole-file AST coverage beyond free `fn` items.
+4. **Macro, `Verbatim`, printing, and traversal contracts (`RS-GRM-09`, `RS-AST-05`, `RS-AST-06`, `RS-AST-07`):**
+   Unexpanded `Macro` nodes (`path!(...)` carrying `TokenStream`), an explicit
+   policy for `ErrorCode.unsupported` vs `Verbatim` fallback, and Lean-native
+   pretty-printing/traversal helpers enable source-level rewrites and round-trip
+   theorems—without targeting `syn`'s Rust traits (`Parse`, `ToTokens`,
+   `Spanned`, `Visit`, `VisitMut`, `Fold`, `Token![]`) or `proc_macro2` runtime
+   parity (**Non-goal**).
+
+### Near-term prioritization
+
+1. **Method calls for the parent `Cell` surface (`RS-GRM-06`, `RS-AST-02`;
+   *in-flight, not landed on `main`*):** Extends postfix expressions from free
+   calls `callee(args...)` to `recv.method(args...)`, unblocking source-level
+   parsing of `Cell` operations for downstream semantics/borrow-lowering lanes.
+2. **Declarative grammar correspondence for function type-parameter clauses
+   (`RS-GRM-02`, `RS-GRM-04`, `RS-FIX-02`; *in-flight, not landed on `main`*):**
+   Proves correspondence between the recursive-descent parser and a declarative
+   specification on `fn` type-parameter clauses, advancing `RS-FIX-02` beyond
+   assignment-spine right-association while keeping theorem scope explicit.
+3. **Multi-segment paths + attributes (`RS-GRM-09`, `RS-GRM-01`, `RS-AST-04`,
+   `RS-AST-05`; *planned next*):** Land shared path (`a::b::C`) and attribute
+   (`#[...]`, `#![...]`) infrastructure before expanding to larger non-function
+   `Item` families (`RS-GRM-03`, `RS-AST-01`), which all depend on paths and
+   attributes.
 
 ---
 

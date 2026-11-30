@@ -4,6 +4,14 @@ import Silmaril.Proofs.Formats.Lemon.GrammarCertificate
 
 namespace Silmaril.Formats.Lemon.Semantics
 
+public theorem Tree.wrapFolds_erase {T : Type} (tree : Tree T) (steps : List Table.FoldStep) :
+    (tree.wrapFolds steps).eraseFolds = tree.eraseFolds :=
+  Proofs.Formats.Lemon.GrammarCertificate.wrapFolds_erase tree steps
+
+public theorem Tree.eraseFoldForest_eq_map {T : Type} (trees : List (Tree T)) :
+    Tree.eraseFoldForest trees = trees.map Tree.eraseFolds :=
+  Proofs.Formats.Lemon.GrammarCertificate.eraseFoldForest_eq_map trees
+
 /-- A successful finite check supplies every local premise of the grammar proof. -/
 public theorem Policy.local_of_check {Q : Type} [DecidableEq Q] {policy : Policy Q}
     (checked : policy.check = true) : Local policy :=

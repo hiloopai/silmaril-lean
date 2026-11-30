@@ -88,3 +88,36 @@ extension's `keep` opcode falsifies the equation on `true`.
 ```sh
 make check CHECK_TARGETS='+Silmaril.SSA.SeaOfNodes.Loop.Theta.Institution.Admissible.Thms +Silmaril.Proofs.SSA.SeaOfNodes.Loop.Theta.Institution.Admissible.Regression'
 ```
+
+## MLIR CF and numbered θ satisfaction under relabelling
+
+`CFTheta.satisfaction_map` compares the two target sentences along a typed
+map `f : S ⟶ T` of CF-realized signatures over `Width`. The CF side relabels
+the admitted source sentence and lowers it through `T`'s realization. The θ
+side translates the original sentence and relabels its numbered graph,
+including the producer table stored by readback. Both sides use their existing
+partial observation semantics.
+[Public comparison](../../../../Silmaril/SSA/SeaOfNodes/Loop/Institution/CFTheta/Thms.lean)
+
+The CF target uses the fixed evaluator of the embedded Basic CFG. Its
+native model at `T` is the reduct of the concrete word model along `T`'s
+realization. The θ target can be any runtime satisfying the local routing and
+readback laws whose extracted primitive model equals that native model at
+`T`. `CFTheta.extract_reduct` derives agreement at `S` by reducing both
+models along `f.left`. On the θ side it uses extraction from the actual RVSDG
+opcode reduct. On the CF side the two successive native reducts compose to
+the reduct along `S`'s realization.
+[CF institution](../../../../Silmaril/SSA/SeaOfNodes/Loop/MLIR/CF/Institution/Thms.lean) ·
+[RVSDG extraction](../../../../Silmaril/SSA/SeaOfNodes/Loop/Theta/Institution/Admissible/Thms.lean)
+
+The comparison covers partial equations and universal termination for pure
+single loops with ordered word captures, one word latch and one word result.
+It uses exact partial denotations with unbounded finite-return witnesses.
+The i8 regression swaps two distinct zero-producing opcodes. It transfers
+an equation between a one-backedge loop and an immediate exit, and reflects
+failure of universal termination for a loop that feeds its latch back unchanged.
+[Regression](../../../../Silmaril/Proofs/SSA/SeaOfNodes/Loop/Institution/CFTheta/Regression.lean)
+
+```sh
+make check CHECK_TARGETS='+Silmaril.SSA.SeaOfNodes.Loop.Institution.CFTheta.Thms +Silmaril.Proofs.SSA.SeaOfNodes.Loop.Institution.CFTheta.Regression'
+```

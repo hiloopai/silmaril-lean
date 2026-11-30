@@ -1,7 +1,15 @@
 module
 public import Silmaril.Formats.Lemon.Table.Runtime.Defs
+public import Silmaril.Formats.Lemon.Table.Fold.Defs
 
 namespace Silmaril.Formats.Lemon.Table.Runtime
+
+/-- A nonempty fold chain at a retained state's original goto symbol. -/
+public structure GotoFold where
+  state : Nat
+  rhs : String
+  steps : List FoldStep
+  deriving Repr
 
 private def isTerminal : Key → Bool
   | .terminal _ => true
@@ -54,18 +62,25 @@ private def substitute (rows : Array Compressed) (action : Action) : Except Stri
   | .error => return .error
 
 private def simplifyGoto (rules : Std.HashMap RuleId Production)
-    (cells : Array (Key × Decision)) (key : Key) (initial : Decision) : Except String Decision := do
-  if isTerminal key then return initial
+    (cells : Array (Key × Decision)) (key : Key) (initial : Decision) :
+    Except String (Decision × List FoldStep) := do
+  let .nonterminal rhs := key | return (initial, [])
   let mut action := initial
+  let mut rhs := rhs
+  let mut steps : List FoldStep := []
   for _ in [:cells.size + 1] do
-    let .shiftReduce id := action | return action
+    let .shiftReduce id := action | return (action, steps.reverse)
     let some rule := rules[id]? | throw s!"unknown shift-reduce rule {repr id}"
-    if rule.hasCode || rule.rhs.size != 1 then return .reduce id
-    -- Lemon copies the first action for the unit rule's LHS and tries again.
+    if rule.hasCode || rule.rhs.size != 1 then return (.reduce id, steps.reverse)
+    unless rule.id == id && rule.rhs == #[.nonterminal rhs] do
+      throw s!"unit-rule goto RHS mismatch at {rhs} for {repr id}"
+    -- Use the original row throughout, even if the LHS is itself folded.
     let lhs := Key.nonterminal rule.lhs
-    let some (_, next) := cells.find? (fun entry => entry.1 == lhs && entry.1 != key)
+    let some (_, next) := cells.find? (fun entry => entry.1 == lhs && entry.1 != .nonterminal rhs)
       | throw s!"missing unit-rule goto for {rule.lhs}"
     action := next
+    rhs := rule.lhs
+    steps := ⟨id, rule.lhs⟩ :: steps
   throw s!"cyclic unit-rule goto at {repr key}"
 
 private structure Ranked where
@@ -81,8 +96,10 @@ private def Ranked.before (left right : Ranked) : Bool :=
 
 /-- Normalize FindActions rows for the pinned generator's no-error-symbol
 profile. Kernel identities and symbol scan order are inputs. Defaults,
-substitutions, resorting and elision are computed from the logical rows. -/
-public def normalize (table : Automaton) (numbering : Numbering) : Except String Tables := do
+substitutions, resorting and elision are computed from the logical rows.
+The second result records the source rule occurrences folded out of live gotos. -/
+public def normalizeWithFolds (table : Automaton) (numbering : Numbering) :
+    Except String (Tables × Array GotoFold) := do
   let states := table.states.size
   let symbols := numbering.symbols
   unless states > 0 && numbering.states[0]? == some 0 &&
@@ -108,6 +125,7 @@ public def normalize (table : Automaton) (numbering : Numbering) : Except String
       (fun left right => codes.getD left.1 0 ≤ codes.getD right.1 0)
     compressed := compressed.push (← compress table.grammar rules ordered.toArray)
   let mut rows : Array Row := #[]
+  let mut folds : Array GotoFold := #[]
   let mut counts : Array (Nat × Nat) := #[]
   for state in compressed do
     let cells ← state.cells.mapM fun (key, action) => do
@@ -115,7 +133,10 @@ public def normalize (table : Automaton) (numbering : Numbering) : Except String
     let mut direct := Array.replicate symbols.size none
     let mut terminalCount := 0
     for (key, initial) in cells do
-      let action ← simplifyGoto rules cells key initial
+      let (action, steps) ← simplifyGoto rules cells key initial
+      if let .nonterminal rhs := key then
+        unless steps.isEmpty do
+          folds := folds.push ⟨rows.size, rhs, steps⟩
       let code := codes.getD key 0
       -- acttab_insert writes the entries sequentially, so a later surviving
       -- entry at the same key overwrites the earlier one.
@@ -139,7 +160,11 @@ public def normalize (table : Automaton) (numbering : Numbering) : Except String
         unless live.contains target do throw s!"shift to elided state {target}"
   let runtimeRules := (productions.filter (·.hasCode)) ++ (productions.filter (!·.hasCode))
   let retainedRows := rows.mapIdx (fun id row => if live.contains id then some row else none)
-  return ⟨retained, retainedRows, compressed.map (·.autoReduce), runtimeRules.map (·.id),
-    codes, table.grammar.fallback, table.grammar.wildcard⟩
+  return (⟨retained, retainedRows, compressed.map (·.autoReduce), runtimeRules.map (·.id),
+    codes, table.grammar.fallback, table.grammar.wildcard⟩, folds.filter (live.contains ·.state))
+
+/-- The ordinary runtime table, with folded occurrence metadata projected out. -/
+public def normalize (table : Automaton) (numbering : Numbering) : Except String Tables :=
+  (normalizeWithFolds table numbering).map Prod.fst
 
 end Silmaril.Formats.Lemon.Table.Runtime

@@ -1,5 +1,6 @@
 module
 import Silmaril.Formats.Lemon.Semantics.Execution.Thms
+public meta import Silmaril.Formats.Lemon.Semantics.Execution.Agreement.Defs
 public meta import Silmaril.Formats.Lemon.Semantics.Execution.Defs
 public meta import Silmaril.Formats.Lemon.Runtime.Execution.Defs
 
@@ -90,5 +91,64 @@ private def expected : Trace Nat :=
     throw (IO.userError "the EOF reduction chain requires four decisions")
   unless (run table 2 4 33 tokens []).halt == .overflow do
     throw (IO.userError "the two leaves require room above the sentinel")
+
+private def outer : Production := ⟨⟨3⟩, "outer", #[.nonterminal "item"], none, false⟩
+private def foldedStart : Production := { start with rhs := #[.nonterminal "outer"] }
+private def foldedItem : Production := { item with hasCode := false }
+private def foldedPolicy : Policy PushControl where
+  grammar := { grammar with rules := #[foldedStart, foldedItem, pair, outer] }
+  initial := initial
+  rows := [
+    (initial, ⟨[(.token "A", .shift afterFirst), (.token "ANY", .shift afterFirst),
+                (.token "ERR", .error)], .error,
+      [("start", .accept), ("outer", afterItem), ("item", afterItem), ("pair", afterItem)]⟩),
+    (afterFirst, ⟨[(.token "A", .shift pendingPair), (.token "ANY", .shift pendingPair)], .error, []⟩),
+    (pendingPair, ⟨[], .reduce pair.id, []⟩),
+    (pendingItem, ⟨[], .reduce item.id, []⟩),
+    (.lookup (.pending outer.id), ⟨[], .reduce outer.id, []⟩),
+    (.lookup (.pending foldedStart.id), ⟨[], .reduce foldedStart.id, []⟩),
+    (afterItem, ⟨[(.eof, .reduce start.id)], .error, []⟩),
+    (.accept, ⟨[], .accept, []⟩)]
+  edges := [(initial, .terminal (.token "A"), afterFirst),
+    (initial, .terminal (.token "ANY"), afterFirst),
+    (afterFirst, .terminal (.token "A"), pendingPair),
+    (afterFirst, .terminal (.token "ANY"), pendingPair),
+    (initial, .nonterminal "start", .accept), (initial, .nonterminal "outer", afterItem)]
+  folds := [((initial, "pair"), [⟨item.id, "item"⟩, ⟨outer.id, "outer"⟩]),
+    ((initial, "item"), [⟨outer.id, "outer"⟩])]
+
+example : foldedPolicy.check = true := by decide
+
+example : { foldedPolicy with folds := [] }.check = false := by decide
+
+example : { foldedPolicy with grammar := { foldedPolicy.grammar with
+    rules := #[foldedStart, item, pair, outer] } }.check = false := by decide
+
+example : { foldedPolicy with grammar := { foldedPolicy.grammar with
+    rules := #[foldedStart, { foldedItem with rhs := #[.nonterminal "different"] }, pair, outer] } }.check
+      = false := by decide
+
+private def foldedTable : PushTable :=
+  let tables := table.tables
+  let first := tables.rows[0]!.get!
+  let direct := (first.direct.set! 8 (some (.shift 2))).push (some (.shift 2))
+  { tables with
+    rows := tables.rows.set! 0 (some { first with direct })
+    codes := tables.codes.insert (.nonterminal "outer") 9 }.forPush foldedPolicy.grammar
+
+private def reconstructed : Tree Nat :=
+  .node start.id "start" [.folded ⟨outer.id, "outer"⟩ (.folded ⟨item.id, "item"⟩ pairTree)]
+
+private def foldedTrace : Trace Nat :=
+  [.shift (.terminal (.token "KW")), .shift (.terminal (.token "OTHER")),
+   .reduce pair.id, .effect (.eof 33, pairTree),
+   .reduce start.id, .effect (.eof 33, reconstructed.eraseFolds), .accept]
+
+#eval show IO Unit from do
+  unless Agreement.check foldedTable foldedPolicy && !Agreement.check foldedTable policy do
+    throw (IO.userError "runtime agreement did not distinguish the folded table")
+  let report := run foldedTable 3 3 33 [firstToken, secondToken] []
+  unless report.halt == .accepted && reprStr report.events == reprStr foldedTrace do
+    throw (IO.userError s!"unexpected folded grammar trace {repr report}")
 
 end Silmaril.Formats.Lemon.Semantics
