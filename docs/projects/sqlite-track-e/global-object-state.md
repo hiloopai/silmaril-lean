@@ -16,6 +16,7 @@ architecture aggregate follows the four groups of the diagram.
 | Classify identities and read the ordered VFS roots | `Silmaril.Machine.SQLite.GlobalState.Thms` | [Identities and views](#identities-and-views) |
 | Keep live and zombie objects, tombstones, and checked component views | `Silmaril.Machine.SQLite.GlobalState.Store.Thms` | [Presence and erasure](#presence-and-erasure) |
 | Observe raw allocation records alongside object histories | `Silmaril.Machine.SQLite.GlobalState.Store.Allocator.Thms` | [Visibility and storage](#visibility-and-storage) |
+| Relate selected concrete pointers and roots to typed resident objects | `Silmaril.Machine.SQLite.GlobalState.ObjectGraph` | [Object graph and layout boundary](object-graph.md) |
 | Read selected source fields through kind-indexed maps | `Silmaril.Machine.SQLite.GlobalState.StructThms` | [Source fields and indexed maps](object-structs.md) |
 | Convert between indexed and flat field-bearing snapshots | `Silmaril.Machine.SQLite.GlobalState.Flat.Thms` | [Dependent flat map](object-state-payloads.md) |
 | Use typed structs as state payloads | `Silmaril.Machine.SQLite.GlobalState.StatePayload` | [Struct-to-state bridge](object-state-payloads.md) |
@@ -117,9 +118,10 @@ allocation. An object can therefore have its own identity without having a
 separate allocation. A contract can relate objects to the backing block and
 state which references own, retain or borrow it. A retained history reserves
 abstract lifetime tokens. Native memory may reuse an address after release.
-A later address model can pair it with a generation and prove how tokens
-relate to addresses. A native null allocator result carries no token and
-differs from a failed lookup of an existing token.
+The [object graph](object-graph.md) uses the allocation lifetime token as
+provenance and checks it alongside the address and allocation-relative offset.
+A native null allocator result carries no token and differs from a failed
+lookup of an existing token.
 [Pager layout][pager-layout] · [Allocator API][allocation-api] · [Field ownership inventory](object-structs.md#source-fields-and-their-lean-projections)
 
 ## Resource contracts and refinement boundary
@@ -161,9 +163,9 @@ gives presence of a non-null result. [Handle and VFS model and replay](handle-re
 
 The verified algebra concerns finite lookup, erasure and modeled
 transitions. The source guides justify the choice of observations.
-Native refinement remains open. It needs a mapping from concrete
-addresses and fields to object and allocation identities, with generation
-invariants for later address reuse, and a simulation of the relevant C
+The [object graph](object-graph.md) defines a snapshot relation with
+allocation provenance and checks for address reuse. A native refinement
+still needs to establish and preserve that relation in the relevant C
 implementations. The allocator contract observes extents and ownership.
 A byte-memory refinement would also have to prove the preserved prefix
 on a successful resize. The selected
