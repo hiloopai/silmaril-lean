@@ -2,8 +2,8 @@ module
 
 public import Silmaril.Logic.Milawa.SecondSwitch.Defs
 import Silmaril.Logic.Milawa.FirstSwitch.Thms
+import Silmaril.Logic.Milawa.Admission.Thms
 import Silmaril.Logic.Milawa.Level3.Thms
-public import Silmaril.Logic.Milawa.Admission.Thms
 
 public section
 
@@ -46,7 +46,7 @@ theorem fidelity_derivable {after : FirstSwitch.State} (receipt : Fidelity after
   exact ⟨before, active, FirstSwitch.dag_verify_derivable checked⟩
 
 theorem restricted_verify_derivable {state : Restricted} {raw : FirstSwitch.RawCommand}
-    {statement : Formula} {dag : Level2.Dag} {next : Admission.State}
+    {statement : Formula} {dag : Level3.Proof} {next : Admission.State}
     (accepted : state.verify raw statement dag = .ok next) :
     BaselineDerivable state.history.context statement := by
   by_cases exact : raw.exactConclusion = true
@@ -71,7 +71,7 @@ theorem verifyFidelity_refines {prior : FirstSwitch.State} {raw : FirstSwitch.Ra
   exact checked
 
 theorem restricted_verify_refines {state : Restricted} {raw : FirstSwitch.RawCommand}
-    {statement : Formula} {dag : Level2.Dag} {next : Admission.State}
+    {statement : Formula} {dag : Level3.Proof} {next : Admission.State}
     (accepted : state.verify raw statement dag = .ok next) :
     ∃ proof, (Admission.Event.verify ⟨"", statement, proof⟩).admit state.history = .ok next := by
   have derived := restricted_verify_derivable accepted
@@ -82,5 +82,21 @@ theorem restricted_verify_refines {state : Restricted} {raw : FirstSwitch.RawCom
   split at accepted <;> try contradiction
   cases accepted
   exact Admission.Event.verify_of_derivable state.history derived
+
+theorem restricted_define_derivable {state next : Restricted} {event : Admission.DefineEvent}
+    {proof : Level3.Proof} (accepted : state.define event proof = .ok next) :
+    ∃ ready, state.history.prepare event.name event.formals
+      (.function event.formals event.rawBody) = .ok ready ∧
+      ∀ f ∈ event.obligations, BaselineDerivable ready.context f := by
+  cases declared : proof.dag.claims with
+  | none => simp [Restricted.define, declared] at accepted
+  | some claims =>
+    cases h : event.admitWith state.history claims
+        (fun ctx => wrapperGate ctx && Level3.check ctx proof == some claims) with
+    | error => simp [Restricted.define, declared, h, bind, Except.bind] at accepted
+    | ok after =>
+      obtain ⟨ready, prepared, ordered, checked⟩ := Admission.DefineEvent.admitWith_obligations h
+      simp only [Bool.and_eq_true, beq_iff_eq] at checked
+      exact ⟨ready, prepared, ordered ▸ Level3.derivable checked.2⟩
 
 end Silmaril.Milawa.SecondSwitch.Proofs

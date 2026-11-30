@@ -1,6 +1,7 @@
 module
 
-public import Silmaril.Logic.Milawa.Level2.Dag.Defs
+public import Silmaril.Logic.Milawa.Level3.Generated.Defs
+public import Silmaril.Logic.Milawa.Level3.Variadic.Defs
 
 public section
 
@@ -142,12 +143,6 @@ def Rule.guard (rule : Rule) (arity : String → Nat → Bool) (result : Formula
   | rule, result, [premise] => (rule.commuteGuard result premise).isSome
   | _, _, _ => false
 
-private abbrev Nodes := Array DagNode
-
-private def appendNode (nodes : Nodes) (method : Method) (result : Formula) (premises : List Nat)
-    (extras : Option Substitution := none) : Nat × Nodes :=
-  (nodes.size, nodes.push ⟨method, result, premises, extras⟩)
-
 private def reflexivityRecipe (a : Term) (nodes : Nodes) : Nat × Nodes :=
   let (leaf, nodes) := appendNode nodes .axiom reflexivityAxiom []
   appendNode nodes .instantiation (.pequal a a) [leaf] (some [("X", a)])
@@ -193,31 +188,73 @@ private def Rule.lower (rule : Rule) (ctx : Context) (node : DagNode)
       return commuteRecipe rule (← rule.commutation claim) child nodes
     | _, _, _, _ => none
 
-private def lowerNode (ctx : Context) (prior : Array Nat × Nodes) (node : DagNode) :
-    Option (Array Nat × Nodes) := do
+private def schemas : Std.HashMap String Schema :=
+  Std.HashMap.ofList (generatedSchemas.map fun schema => (schema.name, schema))
+
+def hasMethod (name : String) : Bool :=
+  dispatcher.contains name && (schemas.contains name || (variadic name).isSome)
+
+def guard (arity : String → Nat → Bool) (name : String) (result : Formula)
+    (claims : List Formula) (sigma : Option Substitution) (extras : Extra) : Bool :=
+  if !dispatcher.contains name then false else
+    match variadic name, extras with
+    | some rule, extras => sigma.isNone && rule.guard arity result claims extras
+    | none, .none =>
+      match findRule name with
+      | some rule => rule.guard arity result claims sigma
+      | none => ((schemas[name]?).bind fun schema =>
+          schema.matchStep arity result claims sigma).isSome
+    | _, _ => false
+
+/-- The extra payload is indexed by the exact source graph node. -/
+structure Proof where
+  dag : Dag
+  extras : Array Extra
+
+def Proof.ofDag (dag : Dag) : Proof :=
+  ⟨dag, Array.replicate dag.nodes.size .none⟩
+
+private def lowerNode (ctx : Context) (arity : String → Nat → Bool)
+    (prior : Array Nat × Nodes) (entry : DagNode × Extra) : Option (Array Nat × Nodes) := do
+  let (node, extras) := entry
   let (indices, nodes) := prior
   let premises ← node.premises.mapM fun index => indices[index]?
   let next ← match node.method with
     | .unsupported name =>
-      match findRule name with
-      | some rule => rule.lower ctx node premises nodes
-      | none =>
-        if dispatcher.contains name then none else
-          some (appendNode nodes node.method node.conclusion premises node.extras)
-    | _ => some (appendNode nodes node.method node.conclusion premises node.extras)
+      if dispatcher.contains name then
+        match variadic name, extras with
+        | some rule, extras =>
+          if node.extras.isSome then none else rule.lower arity node.conclusion premises extras nodes
+        | none, .none =>
+          match findRule name with
+          | some rule => rule.lower ctx node premises nodes
+          | none => do
+            let schema ← schemas[name]?
+            Schema.lower schemas arity (generatedSchemas.length + 1) schema
+              node.conclusion premises node.extras nodes
+        | _, _ => none
+      else
+        match extras with
+        | .none => some (appendNode nodes node.method node.conclusion premises node.extras)
+        | _ => none
+    | _ => match extras with
+      | .none => some (appendNode nodes node.method node.conclusion premises node.extras)
+      | _ => none
   let (result, after) := next
   if (after[result]?).map DagNode.conclusion != some node.conclusion then none else
     some (indices.push result, after)
 
-/-- Preserve sharing by assigning each input node an exact checked-graph output index. -/
-def lower (ctx : Context) (dag : Dag) : Option Dag := do
-  let (indices, nodes) ← dag.nodes.toList.foldlM (lowerNode ctx) (#[], #[])
-  return ⟨nodes, ← dag.roots.mapM (fun i => indices[i]?)⟩
+def lower (ctx : Context) (proof : Proof) : Option Dag := do
+  if proof.dag.nodes.size != proof.extras.size then none else
+    let index := Level2.indexArities ctx.arities
+    let entries := proof.dag.nodes.toList.zip proof.extras.toList
+    let (indices, nodes) ← entries.foldlM (lowerNode ctx (Level2.indexedArity index)) (#[], #[])
+    return ⟨nodes, ← proof.dag.roots.mapM (fun i => indices[i]?)⟩
 
 /-- Check each emitted step and require the exact ordered source root conclusions. -/
-@[expose] def check (ctx : Context) (dag : Dag) : Option (List Formula) := do
-  let claims ← dag.claims
-  let result ← (← lower ctx dag).check ctx
+@[expose] def check (ctx : Context) (proof : Proof) : Option (List Formula) := do
+  let claims ← proof.dag.claims
+  let result ← (← lower ctx proof).check ctx
   if result = claims then some result else none
 
 end Silmaril.Milawa.Level3

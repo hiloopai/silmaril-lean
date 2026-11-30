@@ -24,7 +24,7 @@ theorem fidelity_derivable {after : FirstSwitch.State} (receipt : Fidelity after
   Proofs.fidelity_derivable receipt
 
 theorem restricted_verify_derivable {state : Restricted} {raw : FirstSwitch.RawCommand}
-    {statement : Formula} {dag : Level2.Dag} {next : Admission.State}
+    {statement : Formula} {dag : Level3.Proof} {next : Admission.State}
     (accepted : state.verify raw statement dag = .ok next) :
     BaselineDerivable state.history.context statement :=
   Proofs.restricted_verify_derivable accepted
@@ -37,9 +37,16 @@ theorem verifyFidelity_refines {prior : FirstSwitch.State} {raw : FirstSwitch.Ra
 
 /-- A restricted native VERIFY gives the exact baseline successor history. -/
 theorem restricted_verify_refines {state : Restricted} {raw : FirstSwitch.RawCommand}
-    {statement : Formula} {dag : Level2.Dag} {next : Admission.State}
+    {statement : Formula} {dag : Level3.Proof} {next : Admission.State}
     (accepted : state.verify raw statement dag = .ok next) :
     ∃ proof, (Admission.Event.verify ⟨"", statement, proof⟩).admit state.history = .ok next :=
   Proofs.restricted_verify_refines accepted
+
+theorem restricted_define_derivable {state next : Restricted} {event : Admission.DefineEvent}
+    {proof : Level3.Proof} (accepted : state.define event proof = .ok next) :
+    ∃ ready, state.history.prepare event.name event.formals
+      (.function event.formals event.rawBody) = .ok ready ∧
+      ∀ f ∈ event.obligations, BaselineDerivable ready.context f :=
+  Proofs.restricted_define_derivable accepted
 
 end Silmaril.Milawa.SecondSwitch
