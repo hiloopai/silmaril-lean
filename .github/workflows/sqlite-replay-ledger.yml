@@ -45,6 +45,7 @@ jobs:
           docker build --network host -f tools/sqlite-replay-ledger/Dockerfile \
             -t sqlite-replay-ledger tools/sqlite-replay-ledger
       - name: Rebuild exact artifacts and replay
+        shell: bash
         run: |
           mkdir -p "$RUNNER_TEMP/sqlite-ledger"
           docker run --network host --rm \
@@ -56,6 +57,7 @@ jobs:
                 --matrix /evidence/matrix --legacy-clang /evidence/legacy/libsqlite3-clang-19.so \
                 --out /evidence/replay
             ' 2>&1 | tee "$RUNNER_TEMP/sqlite-ledger/replay.log"
+          test -s "$RUNNER_TEMP/sqlite-ledger/replay/ledger.json"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()
         with:
