@@ -21,11 +21,11 @@ are word addresses.
 The size scan and layout use the verifier's counted Horner scan and per-symbol multiplication
 and addition routines. One dispatch instruction passes control to rejection or the write loop.
 On a positive remaining count, the loop tests and decrements the count, chooses either bit,
-and writes it at the resulting address. These four operations are charged on every such
-transition. At zero the loop tests the count and transfers control to verification. The
-verifier starts with both bank cursors at zero. It rereads the size, checks the end marker
-at the expected table length, and executes the counted formula traversal. The certificate
-bank is read-only during this call. The verifier's local instruction mapping is described in
+and writes it at the resulting address. The write's fixed successor is the test. These four
+operations are charged on every such transition. At zero the loop tests the count and transfers
+control to verification. The verifier starts with both bank cursors at zero. It rereads the size,
+checks the end marker at the expected table length, and executes the counted formula traversal.
+The certificate bank is read-only during this call. The verifier's local instruction mapping is described in
 its contract. [Counted verifier](finite-spectrum-verifier.md#word-cost-convention)
 
 Lean represents a filled suffix by a list, with the next write prepending one cell. When
@@ -62,7 +62,7 @@ length `m` and each of `T` instructions writes at most one bit. A tape machine h
 branch per choice and uses deterministic work to simulate each other instruction. The resulting
 polynomial overhead on every branch preserves `2^{O(m)}` time for `w = O(m)` and singly
 exponential `T`. This gives the usual mathematical forward inclusion in `NE` for these
-spectra. [Durand, Jones, Makowsky and More, section 4](https://arxiv.org/abs/0907.5495v1)
+spectra. [Durand, Jones, Makowsky and More, §5.4](https://arxiv.org/abs/0907.5495v1)
 
 The kernel checks the composed word-cost execution and the CSLib write loop given the prepared
 clock. A checked end-to-end CSLib result still requires a binary decoder and layout routine on
