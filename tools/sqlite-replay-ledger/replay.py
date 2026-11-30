@@ -557,6 +557,62 @@ def replay_batch_c(ledger, work, out, batch):
                  byte_distinct_bodies=len({r["body_sha256"] for r in rows}), meaningful_stream_differences=0)
 
 
+def replay_batch_d(ledger, work, out, batch, prior_batches):
+    driver = TOOLS / "sqlite-getters-batch-d"
+    output = out / "batch-d"
+    python(driver / "replay.py", work, output)
+    receipts = read(output / "checked-records.json")
+    require((receipts["schema"], receipts["fixturePR"], receipts["crossBinaryReuseCredit"])
+            == ("sqlite-getters-batch-d/v1", 5510, 0), "unexpected Batch D receipt profile")
+    profiles = {"matrix-3.54.1-gcc", "matrix-3.54.1-clang"}
+    require(receipts["profiles"].keys() == profiles and all(
+        receipts["profiles"][profile]["elfSha256"] == ledger.profiles[profile]["sha256"]
+        for profile in profiles), "Batch D image pins differ from the ledger")
+
+    accepted = [row for row in ledger.rows.values() if row["status"] == "accepted"]
+    prior_rows = [row for prior in prior_batches for row in prior["rows"]]
+    prior_names = {row["name"] for row in accepted} | {row["symbol"] for row in prior_rows}
+    prior_bodies = {row["body_sha256"] for row in accepted + prior_rows}
+    prior_streams = {tuple(stream) for stream in ledger.streams.values()}
+    prior_streams.update(tuple(row["normalized"]) for row in prior_rows)
+    domains = batch["domains"]
+    require(not prior_names.intersection(domains), "Batch D overlaps previously accepted names")
+
+    scratch = out / "batch-d.bin"
+    rows = []
+    by_symbol = defaultdict(list)
+    for receipt in receipts["rows"]:
+        profile, symbol = receipt["profile"], receipt["symbol"]
+        require(profile in profiles and symbol in domains, f"{profile}/{symbol}: unexpected Batch D entry")
+        row = batch_row(ledger, scratch, profile, symbol, receipt["extent"], receipt["bodyHex"])
+        require(row["body_sha256"] == receipt["bodySha256"]
+                and (receipt["abi"], receipt["entryOffset"]) == ("sysv64", 0)
+                and row["normalized"] == receipt["instructionStream"],
+                f"{profile}/{symbol}: Batch D receipt changed")
+        row.update(status="accepted", theorem=receipt["theorem"], domain=domains[symbol],
+                   plan=receipt["plan"], spec=receipt["spec"], field_read_bound=receipt["fieldReadBound"],
+                   reads=receipt["reads"])
+        rows.append(row)
+        by_symbol[symbol].append(row)
+    scratch.unlink()
+
+    require(by_symbol.keys() == domains.keys() and receipts["distinctStreams"] == dict.fromkeys(domains, 1),
+            "unexpected Batch D symbol or stream set")
+    for symbol, pair_rows in by_symbol.items():
+        require(len(pair_rows) == 2 and {r["profile"] for r in pair_rows} == profiles
+                and pair_rows[0]["body_hex"] == pair_rows[1]["body_hex"],
+                f"{symbol}: expected byte-identical Batch D compiler pair")
+    bodies = {row["body_sha256"] for row in rows}
+    streams = {tuple(row["normalized"]) for row in rows}
+    require(len(bodies) == len(streams) == len(domains)
+            and not bodies.intersection(prior_bodies) and not streams.intersection(prior_streams),
+            "unexpected Batch D body or stream overlap")
+    batch.update(rows=rows, distinct_names=len(by_symbol), new_exact_symbol_entries=len(rows),
+                 byte_distinct_bodies=len(bodies), normalized_streams=len(streams), meaningful_stream_differences=0,
+                 profiles=receipts["profiles"], fixture_sha256=receipts["fixtureSha256"],
+                 source_sha256=receipts["sourceSha256"])
+
+
 def replay_batches(ledger, out, work):
     out.mkdir()
     specs = read(HERE / "batches.json")
@@ -570,6 +626,7 @@ def replay_batches(ledger, out, work):
     replay_batch_a(ledger, work, out, specs["batch_a"])
     replay_batch_b(ledger, work, out, specs["batch_b"])
     replay_batch_c(ledger, work, out, specs["batch_c"])
+    replay_batch_d(ledger, work, out, specs["batch_d"], [specs[key] for key in ("batch_a", "batch_b", "batch_c")])
 
     related = specs["related"]
     imports = list(dict.fromkeys(item["module"] for item in related))
