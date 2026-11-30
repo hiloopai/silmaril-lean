@@ -63,9 +63,13 @@ SCOPE_EXCLUDE := 'docs/**' '**/*.md' 'scripts/**' 'apps/**' 'problems/**' 'specs
 	'tools/sqlite-call-graph/**' \
 	policy.toml regions.toml
 
+# Inputs of standalone check recipes that no Lake target reads. A change to them selects
+# every target, so the recipe that consumes them runs.
+SCOPE_FULL := tests/formats/sqlite-split-leaf corpus/elf/sqlite/x86_64
+
 # Print CHECK_TARGETS, narrowed to what the change from BASE can affect when BASE is set.
 scope:
-	@if [ -n "$(BASE)" ]; then \
+	@if [ -n "$(BASE)" ] && git diff --quiet "$(BASE)" -- $(SCOPE_FULL); then \
 		cov-lake-cache scope --base "$(BASE)" $(addprefix --exclude ,$(SCOPE_EXCLUDE)) -- $(CHECK_TARGETS); \
 	else \
 		echo $(CHECK_TARGETS); \
