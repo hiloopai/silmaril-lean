@@ -12,6 +12,11 @@ open Silmaril.Isotope.LetIter.ProofRelevant.Semantics
 open Silmaril.Semantics.Brookes.Divergence
 
 example {A B : Type} (seed : Lowered A) (body : A → Lowered (B ⊕ A)) :
+    (loop seed body).MutuallySimulates
+      (seed.bind fun a => loop (Lowered.returning a) body) :=
+  loop_bindLoop_mutuallySimulates seed body
+
+example {A B : Type} (seed : Lowered A) (body : A → Lowered (B ⊕ A)) :
     (loop seed body).MutuallySimulates (unfoldLoop seed body) :=
   loop_unfoldLoop_mutuallySimulates seed body
 
