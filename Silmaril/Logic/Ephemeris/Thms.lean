@@ -25,16 +25,6 @@ theorem atomCorridor_comp (f : A → B) (g : B → C) :
     atomCorridor (TT := TT) (UT1 := UT1) (g ∘ f) = atomCorridor f ≫ atomCorridor g :=
   Proofs.atomCorridor_comp f g
 
-theorem observationAtomCorridor_id (A TT UT1 : Type) :
-    observationAtomCorridor (TT := TT) (UT1 := UT1) (id : A → A) =
-      𝟙 (observationAtomRoom A TT UT1) :=
-  Proofs.observationAtomCorridor_id A TT UT1
-
-theorem observationAtomCorridor_comp (f : A → B) (g : B → C) :
-    observationAtomCorridor (TT := TT) (UT1 := UT1) (g ∘ f) =
-      observationAtomCorridor f ≫ observationAtomCorridor g :=
-  Proofs.observationAtomCorridor_comp f g
-
 def atomInstitution (TT UT1 : Type) : Type ⥤ Room.{0, 0, 0} where
   obj Body := atomRoom Body TT UT1
   map f := atomCorridor f
@@ -45,16 +35,6 @@ def atomInstitution (TT UT1 : Type) : Type ⥤ Room.{0, 0, 0} where
 def bodyInstitution (TT UT1 : Type) : Type ⥤ Room.{0, 0, 0} :=
   conjunctionNegation.institution (atomInstitution TT UT1)
 
-def observationAtomInstitution (TT UT1 : Type) : Type ⥤ Room.{0, 0, 0} where
-  obj Body := observationAtomRoom Body TT UT1
-  map f := observationAtomCorridor f
-  map_id A := observationAtomCorridor_id A TT UT1
-  map_comp f g := observationAtomCorridor_comp f g
-
-/-- Ephemeris rooms with region observations, indexed by the same body signatures. -/
-def observationInstitution (TT UT1 : Type) : Type ⥤ Room.{0, 0, 0} :=
-  conjunctionNegation.institution (observationAtomInstitution TT UT1)
-
 /-- Earth and target names interpreted as ordinary bodies. -/
 def EarthSignature.bodies : EarthSignature ⥤ Type where
   obj S := S.Body
@@ -63,24 +43,10 @@ def EarthSignature.bodies : EarthSignature ⥤ Type where
   map_comp _ _ := by ext x; cases x <;> rfl
 
 def earthInstitution (TT UT1 : Type) : EarthSignature ⥤ Room.{0, 0, 0} :=
-  EarthSignature.bodies ⋙ observationInstitution TT UT1
-
-theorem observationEmbedding_naturality (f : A → B) :
-    corridor f ≫ observationEmbedding B TT UT1 =
-      observationEmbedding A TT UT1 ≫ observationCorridor f :=
-  Proofs.observationEmbedding_naturality f
-
-def observationInclusion (TT UT1 : Type) : bodyInstitution TT UT1 ⟶ observationInstitution TT UT1 where
-  app Body := observationEmbedding Body TT UT1
-  naturality _ _ f := observationEmbedding_naturality f
+  EarthSignature.bodies ⋙ bodyInstitution TT UT1
 
 @[simp] theorem EarthSignature.bodyMap_earth {S T : EarthSignature} (f : S ⟶ T) :
     EarthSignature.bodyMap f S.earth = T.earth := rfl
-
-@[simp] theorem Observation.map_geocentric {S T : EarthSignature} (f : S ⟶ T)
-    (target : S.Target) (tt : TT) (ut1 : UT1) :
-    (Observation.geocentric S target tt ut1).map (EarthSignature.bodyMap f) =
-      Observation.geocentric T (EarthSignature.targetMap f target) tt ut1 := rfl
 
 /-- Restricting an adapted provider keeps the Earth trajectory and the same orientation. -/
 theorem Model.reduct_ofEarthRelative {S T : EarthSignature} (f : S ⟶ T)
@@ -99,45 +65,6 @@ theorem Model.reduct_ofEarthRelative {S T : EarthSignature} (f : S ⟶ T)
       (some body) none tt ut1 = orient tt ut1 (relative body tt) :=
   Proofs.ofEarthRelative_earthFixed earthPosition relative orient body tt ut1
 
-/-- Satisfaction commutes with translation for region atoms and all Boolean combinations. -/
-theorem observation_sat_iff (f : A → B) (M : Model B TT UT1) (φ : ObservationSentence A TT UT1) :
-    (observationRoom B TT UT1).Sat (Discrete.mk M) ((observationCorridor f).sen φ) ↔
-      (observationRoom A TT UT1).Sat (Discrete.mk (M.reduct f)) φ :=
-  (observationCorridor f).sat (Discrete.mk M) φ
-
-theorem Observation.value_map {frame : ObservationFrame} (query : Observation A TT UT1 frame)
-    (f : A → B) (M : Model B TT UT1) : (query.map f).value M = query.value (M.reduct f) := by
-  cases query <;> rfl
-
-theorem position_singleton_iff (M : Model A TT UT1) (body : A) (tt : TT) (value : Vec3) :
-    (ObservationAtom.inRegion (.position body tt) ⟨{value}⟩).Holds M ↔
-      (Atom.positionEq body tt value).Holds M := Iff.rfl
-
-theorem earthFixed_axisUpper_iff (M : Model A TT UT1) (target origin : A) (tt : TT) (ut1 : UT1)
-    (axis : Fin 3) (bound : ℝ) :
-    (ObservationAtom.inRegion (.earthFixed target origin tt ut1)
-        (Region.axisUpper axis bound)).Holds M ↔
-      (Atom.earthFixedLe target origin tt ut1 axis bound).Holds M := Iff.rfl
-
-theorem inRegion_mono {frame : ObservationFrame} (M : Model A TT UT1)
-    (query : Observation A TT UT1 frame) {r s : Region frame} (h : r.points ⊆ s.points) :
-    (ObservationAtom.inRegion query r).Holds M → (ObservationAtom.inRegion query s).Holds M :=
-  fun hr => h hr
-
-theorem inClosedBall_iff {frame : ObservationFrame} (M : Model A TT UT1)
-    (query : Observation A TT UT1 frame) (center : Vec3) (radius : ℝ) :
-    (ObservationAtom.inRegion query (Region.closedBall frame center radius)).Holds M ↔
-      dist (WithLp.toLp 2 (query.value M)) (WithLp.toLp 2 center) ≤ radius := Iff.rfl
-
-/-- Combine an observation error with a bound on the distance between references. -/
-theorem inClosedBall_recenter {frame : ObservationFrame} (M : Model A TT UT1)
-    (query : Observation A TT UT1 frame) {x y : Vec3} {r δ : ℝ}
-    (hxy : dist (WithLp.toLp 2 x) (WithLp.toLp 2 y) ≤ δ) :
-    (ObservationAtom.inRegion query (Region.closedBall frame x r)).Holds M →
-      (ObservationAtom.inRegion query (Region.closedBall frame y (r + δ))).Holds M :=
-  inRegion_mono M query
-    (Set.preimage_mono (Metric.closedBall_subset_closedBall' (add_le_add_right hxy r)))
-
 /-- Every unrestricted source model extends along an injective body map.
 For restricted models, reduct admissibility and existence of admissible expansions
 are separate obligations. -/
@@ -151,37 +78,22 @@ theorem corridor_modelExpansive (f : A → B) (hf : Function.Injective f) :
   obtain ⟨N, hN⟩ := Model.reduct_surjective f hf M.as
   exact ⟨Discrete.mk N, congrArg Discrete.mk hN⟩
 
-theorem observationCorridor_modelExpansive (f : A → B) (hf : Function.Injective f) :
-    (observationCorridor (TT := TT) (UT1 := UT1) f).ModelExpansive :=
-  corridor_modelExpansive f hf
-
 theorem earthInstitution_modelExpansive {S T : EarthSignature} (f : S ⟶ T) :
     ((earthInstitution TT UT1).map f).ModelExpansive :=
-  observationCorridor_modelExpansive (EarthSignature.bodyMap f) (EarthSignature.bodyMap f).injective
-
-theorem observationEmbedding_modelExpansive (Body TT UT1 : Type) :
-    (observationEmbedding Body TT UT1).ModelExpansive := fun M => ⟨M, rfl⟩
-
-/-- Adding region syntax preserves and reflects existing consequences over the same models. -/
-theorem observationEmbedding_entails_iff (Γ : Set (room A TT UT1).Sen) (φ : (room A TT UT1).Sen) :
-    (room A TT UT1).Entails Γ φ ↔
-      (observationRoom A TT UT1).Entails ((observationEmbedding A TT UT1).sen '' Γ)
-        ((observationEmbedding A TT UT1).sen φ) :=
-  (observationEmbedding A TT UT1).entails_map_iff (observationEmbedding_modelExpansive A TT UT1) Γ φ
+  corridor_modelExpansive (EarthSignature.bodyMap f) (EarthSignature.bodyMap f).injective
 
 theorem includeSolarBodies_injective (Extra : Type) : Function.Injective (includeSolarBodies Extra) :=
   Proofs.includeSolarBodies_injective Extra
 
-/-- The original Earth/Sun/Moon room embeds in the solar observation room.
+/-- The original Earth/Sun/Moon room embeds in the solar catalogue room.
 Compose with `extendCorridor` for the original Earth/Sun room. -/
 def solarEmbedding (Extra TT UT1 : Type) :
-    esmRoom TT UT1 ⟶ observationRoom (solarSystem Extra).Body TT UT1 :=
-  corridor (includeSolarBodies Extra) ≫ observationEmbedding (solarSystem Extra).Body TT UT1
+    esmRoom TT UT1 ⟶ room (solarSystem Extra).Body TT UT1 :=
+  corridor (includeSolarBodies Extra)
 
 theorem solarEmbedding_modelExpansive (Extra TT UT1 : Type) :
     (solarEmbedding Extra TT UT1).ModelExpansive :=
-  (corridor_modelExpansive _ (includeSolarBodies_injective Extra)).comp
-    (observationEmbedding_modelExpansive _ TT UT1)
+  corridor_modelExpansive _ (includeSolarBodies_injective Extra)
 
 /-- Translation preserves the truth of a bound on an Earth-fixed component.
 For a geocentric solar bound use `target := .sun` and `origin := .earth`. -/

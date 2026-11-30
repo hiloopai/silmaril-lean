@@ -13,36 +13,28 @@ private inductive SatelliteId where
 
 variable {TT UT1 : Type}
 
-example {Body : Type} (position : Body → TT → EuclideanSpace ℝ (Fin 3))
-    (orient : TT → UT1 → EuclideanSpace ℝ (Fin 3) → EuclideanSpace ℝ (Fin 3)) :
-    Model Body TT UT1 :=
-  ⟨fun body tt => (position body tt).ofLp,
-    fun tt ut1 v => (orient tt ut1 (WithLp.toLp 2 v)).ofLp⟩
-
 example (M : Model (solarSystem SatelliteId).Body TT UT1) (tt : TT) (ut1 : UT1)
-    (center : Vec3) (radius : ℝ) :
-    (observationRoom (solarSystem SatelliteId).Body TT UT1).Sat (Discrete.mk M)
-      (.conj
-        (.atom (.inRegion (.position (some (.inl .jupiter)) tt) ⟨{center}⟩))
-        (.atom (.inRegion (Observation.geocentric (solarSystem SatelliteId)
-          (.inr .station) tt ut1) (Region.closedBall .earthFixed center radius)))) ↔
-      M.position (some (.inl .jupiter)) tt = center ∧
-        dist (WithLp.toLp 2 (M.earthFixedDisplacement (some (.inr .station)) none tt ut1))
-          (WithLp.toLp 2 center) ≤ radius :=
+    (position : Vec3) (bound : ℝ) :
+    (room (solarSystem SatelliteId).Body TT UT1).Sat (Discrete.mk M)
+      (.conj (.atom (.positionEq (some (.inl .jupiter)) tt position))
+        (.atom (.earthFixedLe (some (.inr .station)) (solarSystem SatelliteId).earth tt ut1 0 bound))) ↔
+      M.position (some (.inl .jupiter)) tt = position ∧
+        M.earthFixedDisplacement (some (.inr .station)) none tt ut1 0 ≤ bound :=
   Iff.rfl
 
-example (tt : TT) (ut1 : UT1) :
-    (Observation.geocentric earthMoon () tt ut1).map
-        (EarthSignature.bodyMap (includeEarthMoon SatelliteId ≫ includeMoonSatellites SatelliteId)) =
-      Observation.geocentric (solarSystem SatelliteId) (.inl .moon) tt ut1 :=
-  Observation.map_geocentric _ () tt ut1
+example (tt : TT) (ut1 : UT1) (bound : ℝ) :
+    (((earthInstitution TT UT1).map (includeEarthMoon SatelliteId ≫
+      includeMoonSatellites SatelliteId)).sen
+        (.atom (.earthFixedLe (some ()) earthMoon.earth tt ut1 0 bound))) =
+      .atom (.earthFixedLe (some (.inl .moon)) (solarSystem SatelliteId).earth tt ut1 0 bound) :=
+  rfl
 
 example {Id : Type} (earthPosition : TT → Vec3)
     (relative : (earthMoonSatellites Id).Target → TT → Vec3) (orient : TT → UT1 → Vec3 → Vec3)
     (id : Id) (tt : TT) (ut1 : UT1) :
-    (Observation.geocentric (earthSatellites Id) id tt ut1).value
-      ((Model.ofEarthRelative earthPosition relative orient).reduct
-        (EarthSignature.bodyMap (includeEarthSatellites Id))) =
+    ((Model.ofEarthRelative earthPosition relative orient).reduct
+      (EarthSignature.bodyMap (includeEarthSatellites Id))).earthFixedDisplacement
+        (some id) (earthSatellites Id).earth tt ut1 =
       orient tt ut1 (relative (.inr id) tt) := by
   rw [Model.reduct_ofEarthRelative]
   exact Model.ofEarthRelative_earthFixed earthPosition _ orient id tt ut1
@@ -56,7 +48,7 @@ example (Γ : Set ((earthInstitution TT UT1).obj earthMoon).Sen)
   Corridor.entails_map_iff _ (earthInstitution_modelExpansive _) Γ φ
 
 example (Γ : Set (esRoom TT UT1).Sen) (φ : (esRoom TT UT1).Sen) :
-    (esRoom TT UT1).Entails Γ φ ↔ (observationRoom (solarSystem SatelliteId).Body TT UT1).Entails
+    (esRoom TT UT1).Entails Γ φ ↔ (room (solarSystem SatelliteId).Body TT UT1).Entails
       ((extendCorridor TT UT1 ≫ solarEmbedding SatelliteId TT UT1).sen '' Γ)
       ((extendCorridor TT UT1 ≫ solarEmbedding SatelliteId TT UT1).sen φ) :=
   Corridor.entails_map_iff _ ((extension_modelExpansive TT UT1).comp
