@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Logic.ACL2.X86Run.WithStep.Defs
+public import Silmaril.Logic.ACL2.X86Run.Status.AppView.Defs
 public import Silmaril.Logic.ACL2.Standard.BitSelection.Defs
 public import Silmaril.Logic.ACL2.Standard.FixedWidth.Defs
 public import Silmaril.Logic.ACL2.Standard.Pure.Defs
@@ -23,6 +24,7 @@ def fixedBinding (name : Name) (arity : Nat) : Option ((Fin arity â†’ Object) â†
   | 1 =>
     let readers := Status.recordPrimitives Status.fieldRules Status.Tlb.recordFields
     if name = faultName then some (fun args => Status.fault.read readers (args 0))
+    else if name = Status.appViewName then some (fun args => Status.appView (args 0))
     else if name = msName then some (fun args => Status.ms.read readers (args 0))
     else if name = prefixesAdrName then some (fun args => (args 0).prefixesAdr)
     else if name = prefixesNumName then some (fun args => (args 0).prefixesNum)

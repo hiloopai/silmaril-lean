@@ -38,7 +38,7 @@ the persistent-to-foundation relation as separate concerns.
 [Compiled schema][slot] · [Field-rule checker][checker]
 
 The generated report assigns each role its shortest literal-logical-call
-distance from the existing 24-root step closure. A null distance means
+distance from the pinned 24-root step closure snapshot. A null distance means
 the operation is outside that pinned closure. Seven field operations
 are immediate roots.
 
@@ -116,20 +116,37 @@ bit. The native writer formulas and observations supply source evidence.
 Full writer correspondence, the other `X86-CORR` conjuncts, and raw
 stobj behavior are outside the Lean bridge. [Native writer evidence][app-fixture] · [Projected laws][app-thms]
 
-### Step integration boundary
+### Total persistent reader admission
 
-The existing step equation takes any `Object` and the residual
-`APP-VIEW/1` binding is quantified over all such inputs.
-In particular, the same NIL object reads as T in the persistent
-model and as NIL at the foundation slot. The checked body reads
-APP-VIEW at step entry. Using the foundation read at that site
-requires a paired state representation satisfying the projected
-relation at each step entry, including input to recursive X86-RUN
-calls. A domain closure proof must show that each reachable branch
-and supplied state-returning frontier operation, with its returned
-state projection, transports related states to the next entry.
-The two defining equations, `X86-RUN-HALTED`, and the 24-root
-frontier retain their current statements. [Pinned step][step] · [Frontier theorems][frontier]
+The step reader uses the persistent representation directly. Lean lowers
+the package-qualified bodies of `APP-VIEW`, `APP-VIEW$A`, `XR` and the
+selected lookup and recognizer helpers to arity-checked terms with the
+original lexical bindings. A concrete interpretation satisfies their
+equations on every standard `Object`. It reuses structural recursion
+for `X86REC-GET1`, `X86REC-P`, `X86REC-P1` and `TTY-BUFFERP`, including
+termination at atoms and the whole-record check before lookup. The
+existing generic recursive admission stays in use for `X86-RUN`; the
+reader equations follow directly from the structurally recursive
+definitions.
+
+For the two larger element dispatchers, the prior checked source
+projection compares each EQL test, field identity, branch and fallback.
+Lean proves that rule lookup implements the ordered EQL dispatch for
+any key, including unlisted keys. The recognizer uses the existing
+standard object order, environment and TLB predicates. The
+`X86REC-TO-MTR` equation accounts for malformed encodings and the
+distinct handling of an accepted entry spine with a bad tail. The
+reader path does not invoke the writer's element fix. Lean also
+checks the separately exported `BOOL-FIX$INLINE` equation.
+[Reader equations][reader-thms] · [Native replay][reader-export]
+
+The frontier removes exactly `X86ISA::APP-VIEW/1` from the 24-root
+snapshot. The persistent reader returns T on NIL, whereas the
+foundation projection returns NIL. Using the persistent reader
+preserves the all-object step and run defining equations and
+`X86-RUN-HALTED` for every interpretation of the other 23 entries.
+Foundation correspondence remains the separate field-local result
+above. [Frontier theorems][frontier]
 
 ## Reproduce
 
@@ -151,6 +168,9 @@ python3 -I tools/acl2-x86isa/check_app_view.py --checkout "$acl2_source" --emit 
 cmp "$work/app-first.json" "$work/app-second.json"
 cmp "$work/app-first.json" corpus/acl2/x86-logical-schema/app-view-8.7.json
 python3 -I tools/acl2-x86isa/check_app_view.py
+python3 -I tools/acl2-x86isa/check_app_view_reader.py --checkout "$acl2_source" --emit-native "$work/reader-first.json"
+python3 -I tools/acl2-x86isa/check_app_view_reader.py --checkout "$acl2_source" --emit-native "$work/reader-second.json"
+cmp "$work/reader-first.json" "$work/reader-second.json"
 python3 -I tests/acl2/check_logical_schema.py
 lake build --wfail +Silmaril.Logic.ACL2.X86Schema.Tests +Silmaril.Logic.ACL2.Standard.FixedLayout.Tests +Silmaril.Logic.ACL2.X86Run.WithStep.Frontier.Tests
 ```
@@ -179,3 +199,5 @@ the repository's three-axiom ceiling.
 [obligations]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/other-events.lisp#L22563
 [step]: ../../Silmaril/Logic/ACL2/X86Step/Source.lean
 [frontier]: ../../Silmaril/Logic/ACL2/X86Run/WithStep/Frontier/Thms.lean
+[reader-thms]: ../../Silmaril/Logic/ACL2/X86Run/Status/AppView/Thms.lean
+[reader-export]: ../../tools/acl2-x86isa/check_app_view_reader.py

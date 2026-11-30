@@ -1,12 +1,14 @@
 module
 
 import Silmaril.Logic.ACL2.X86Run.WithStep.Frontier.Thms
+import Silmaril.Logic.ACL2.X86Schema.AppView.Source
 import Lean
 
 namespace Silmaril.Logic.ACL2.X86Run.WithStep.Frontier.Tests
 
 open Standard
 
+private def appViewSymbol : X86Step.frontier.Symbol 1 := ⟨Status.appViewName, by decide⟩
 private def faultSymbol : X86Step.frontier.Symbol 1 := ⟨faultName, by decide⟩
 private def msSymbol : X86Step.frontier.Symbol 1 := ⟨msName, by decide⟩
 private def mvNthSymbol : X86Step.frontier.Symbol 2 := ⟨⟨"ACL2", "MV-NTH"⟩, by decide⟩
@@ -19,6 +21,25 @@ private def prefixesNxtSymbol : X86Step.frontier.Symbol 1 := ⟨prefixesNxtName,
 example (bindings : Bindings) : Status.observations.all (fun o =>
     decide (extend bindings faultSymbol (fun _ => o.state) = o.fault ∧
       extend bindings msSymbol (fun _ => o.state) = o.ms)) = true := rfl
+
+example : (fixedBinding ⟨"ACL2", "APP-VIEW"⟩ 1).isNone = true := rfl
+example : (fixedBinding Status.appViewName 2).isNone = true := rfl
+example : remaining.arity ⟨"X86ISA", "APP-VIEW"⟩ = none := by decide
+
+example (bindings : Bindings) :
+    extend bindings appViewSymbol (fun _ => .nil) = Object.truth := rfl
+
+example (bindings : Bindings) :
+    extend bindings appViewSymbol (fun _ => .nil) ≠ X86Schema.Source.appViewRead .nil := by
+  change Object.truth ≠ Object.nil
+  decide
+
+example (bindings : Bindings) :
+    X86Schema.AppView.Source.readSamples.all (fun (_, state, _, result) =>
+      decide (extend bindings appViewSymbol (fun _ => state) = result)) = true := by
+  change X86Schema.AppView.Source.readSamples.all (fun (_, state, _, result) =>
+    decide (Status.appView state = result)) = true
+  decide +kernel
 
 example (bindings : Bindings) (index values : Object) :
     extend bindings mvNthSymbol ![index, values] = index.mvNth values := rfl
@@ -67,13 +88,34 @@ run_elab do
   let allowed : Array Lean.Name := #[``propext, ``Classical.choice, ``Quot.sound]
   let declarations := #[``fixedBinding, ``extend, ``machineBindings, ``installed_exact, ``remaining_entries_exact,
     ``remaining_exact, ``remaining_iff, ``remaining_count,
-    ``extend_of_fixed, ``extend_of_remaining, ``fault_agrees, ``ms_agrees,
+    ``extend_of_fixed, ``extend_of_remaining, ``fault_agrees, ``ms_agrees, ``appView_agrees,
     ``partSelectLowHigh_agrees, ``prefixesAdr_agrees, ``prefixesNum_agrees, ``prefixesNxt_agrees,
     ``step_defining_equation, ``run_equation_holds, ``halted_holds]
-  for declaration in declarations do
+  let reader := #[
+    ``Status.appView,
+    ``Status.persistentRead,
+    ``Status.AppView.interpretation,
+    ``Status.AppView.appView_equation,
+    ``Status.AppView.appViewA_equation,
+    ``Status.AppView.xr_equation,
+    ``Status.AppView.get_equation,
+    ``Status.AppView.get1_equation,
+    ``Status.AppView.toMtr_equation,
+    ``Status.AppView.recP_equation,
+    ``Status.AppView.recP1_equation,
+    ``Status.AppView.appView_identity,
+    ``Status.AppView.elemDefault_equation,
+    ``Status.AppView.elemP_equation,
+    ``Status.AppView.elemDefaultTop_equation,
+    ``Status.AppView.elemPTop_equation,
+    ``Status.AppView.boolFix_equation,
+    ``Status.AppView.ttyBufferP_equation,
+    ``Status.AppView.endp_equation,
+    ``Status.AppView.before_equation]
+  for declaration in declarations ++ reader do
     for axiomName in ← Lean.collectAxioms declaration do
       unless allowed.contains axiomName do
         throwError "{declaration} depends on unapproved axiom {axiomName}"
-  Lean.logInfo m!"ACL2 X86-RUN reduced frontier: audited {declarations.size} declarations"
+  Lean.logInfo m!"ACL2 X86-RUN reduced frontier: audited {declarations.size + reader.size} declarations"
 
 end Silmaril.Logic.ACL2.X86Run.WithStep.Frontier.Tests

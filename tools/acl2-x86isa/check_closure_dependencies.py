@@ -231,6 +231,11 @@ def read_graph(data):
 
 
 def check_lean(roots):
+    # Keep the native closure snapshot intact. Compare the live frontier to
+    # the exact ordered snapshot with only the now-checked reader removed.
+    app_view = ["symbol", "X86ISA", "APP-VIEW"]
+    require([app_view, 1] in roots, "snapshot is missing APP-VIEW/1")
+    current = [row for row in roots if row != [app_view, 1]]
     source = f"""module
 
 public import Silmaril.Logic.ACL2.X86Run.WithStep.Frontier.Defs
@@ -238,7 +243,7 @@ import Lean
 
 namespace Silmaril.Logic.ACL2.X86Run.WithStep.Frontier
 
-public theorem closureRootsAgree : remainingEntries = {declarations(roots)} := by decide
+public theorem closureRootsAgree : remainingEntries = {declarations(current)} := by decide
 
 #print axioms closureRootsAgree
 

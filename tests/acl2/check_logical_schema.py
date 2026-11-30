@@ -8,6 +8,7 @@ import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools/acl2-x86isa"))
 import check_app_view as app_view
+import check_app_view_reader as reader
 from check_logical_schema import FIXTURE, NIL, SOURCE, TRUTH, check, read_pinned, render_source, sym
 
 
@@ -83,6 +84,37 @@ def test_app_view():
         print(f"Rejected APP-VIEW {label} mutation")
 
 
+def test_app_view_reader():
+    rows = reader.pinned_rows()
+    assert reader.SOURCE.read_text(encoding="utf-8") == reader.generate(rows)
+    by_name = {row[0][2]: i for i, row in enumerate(rows)}
+    mutations = [
+        ("record fix removal", "X86REC-GET", (2, 2, 1), rows[by_name["X86REC-GET"]][1][1]),
+        ("recursive lookup package", "X86REC-GET1", (2, 3, 3, 0, 1), "ACL2"),
+        ("default dispatch fallback", "X86-ELEM-DEFAULT-TOP", (2, 0, 2), "X86-ELEM-P"),
+        ("entry predicate", "X86REC-P1", (2, 1, 0, 2), "CONSP"),
+        ("Boolean fix false branch", "BOOL-FIX$INLINE", (2, 3, 1), TRUTH),
+    ]
+    for label, spelling, path, value in mutations:
+        changed = deepcopy(rows)
+        parent = changed[by_name[spelling]]
+        for index in path[:-1]:
+            parent = parent[index]
+        assert parent[path[-1]] != value, label
+        parent[path[-1]] = value
+        reject(lambda data: reader.check_rows(data, rows), changed, spelling)
+        print(f"Rejected pinned APP-VIEW reader {label} mutation")
+
+    wrong_scope = deepcopy(rows)
+    wrong_scope[by_name["APP-VIEW"]][2][1] = sym("ACL2", "UNBOUND")
+    reject(reader.generate, wrong_scope, "unbound variable")
+    wrong_arity = deepcopy(rows)
+    wrong_arity[by_name["APP-VIEW"]][2].append(wrong_arity[by_name["APP-VIEW"]][2][1])
+    reject(reader.generate, wrong_arity, "unexpected helper call")
+    print("Rejected APP-VIEW reader lexical scope and call arity mutations")
+
+
 if __name__ == "__main__":
     main()
     test_app_view()
+    test_app_view_reader()

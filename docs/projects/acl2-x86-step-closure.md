@@ -3,8 +3,9 @@
 The fixture starts from the 24 residual name/arity pairs after the three
 `PREFIXES` projection bindings. It selects the original 27 audited roots
 with those three pairs removed, checks all 24 root rows against the
-immediate audit, and compares the ordered list with Lean's
-`Frontier.remainingEntries`. The roots comprise six ordinary-object
+immediate audit. The Lean comparison drops the checked `APP-VIEW/1`
+pair from that ordered list to match the current 23 entries in
+`Frontier.remainingEntries`. The 24 snapshot roots comprise six ordinary-object
 definitions, seven stobj interface definitions and eleven other
 stobj-bearing definitions.
 [Closure fixture][graph] · [Immediate audit](acl2-x86-frontier-audit.md) ·
