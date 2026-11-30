@@ -243,26 +243,12 @@ execution or error correspondence theorem. [Standalone object guard][object-guar
 [Standalone primitives][primitive-objects] · [Overflow guard][simplified-overflow] ·
 [Standalone equations][standalone-ord]
 
-Later event preservation still needs an extension of the interpretation.
-A fresh nonrecursive DEFINE can interpret the new signature by
-evaluating its body under the old interpretation with the formals bound to the
-arguments. Proving conservativity requires showing the signature is absent from
-the body and all prior premises and is distinct from the fixed seed operations.
-Logical arity freshness alone is insufficient because the seed already refers to
-`NOT`. A recursive DEFINE additionally needs an evaluator that follows the
-selected `IF` branch and justifies each reached recursive call by the checked
-ordinal and guarded decreases, including calls through applied lambdas.
-The existing total `Term.eval` consumes already supplied function assignments.
-Deriving a recursive assignment needs the branch-sensitive evaluator and an
-equivalence proof for its resulting total operation. A first recursive profile
-can require a measure that does not call the function being defined. The source
-checks the measure with the new arity in scope, so the general case also needs
-to justify the measure's dependence on the new assignment. A fresh SKOLEM needs
-a choice function selecting a non-`NIL` result whenever the source body has such a
-witness. Its body and prior premises must remain invariant under extension.
-The runtime witness stub signals an error. These extension theorems are separate
-from seed validity. [DEFINE][define-event] · [Termination obligations][termination] ·
-[SKOLEM][skolem-event]
+Later events also need interpretation extensions. The [DEFINE model extension](#conservative-define-extensions)
+covers fresh nonrecursive functions and the exact body of `LEN`. A fresh SKOLEM
+still needs a choice function selecting a non-`NIL` result whenever the body has
+such a witness. Its body and prior premises must remain invariant under extension.
+The source runtime witness stub signals an error. [DEFINE][define-event] ·
+[Termination obligations][termination] · [SKOLEM][skolem-event]
 
 ## Sequential Level 1 admission
 
@@ -299,8 +285,8 @@ that realizes the assigned operation. For DEFINE, the interpretation’s functio
 must evaluate to the body in its formal-argument valuation. For SKOLEM, the chosen
 value must make the body non-NIL whenever a witness exists for those arguments.
 The linkage conditions refer to the interpreting functions and the source bodies.
-Constructing operations and conservative model extensions for later events remains
-a separate proof obligation.
+Constructing these operations is a separate proof obligation. The next section
+constructs two classes of DEFINE assignments.
 
 The `--admission` path checked all 100 available events in the pinned inline mirror.
 It admitted 10 definitions and checked 90 VERIFYs, reaching 25 arities, 65 axioms
@@ -345,6 +331,72 @@ The individual command digests include the original trailing newline.
 | --- | --- |
 | State | `8b6ccb602d26b59b250fa1397d91b4d2885d71d7c30133c8bcec34ca70ddab87` |
 | Theorems | `abfbceaed03877d51418d6359f6dacd9ce486e121a360bd278e4677b46ee8e66` |
+
+## Conservative DEFINE extensions
+
+`DefineEvent.admit_fresh_nonrecursive` takes a valid prior model and a successful
+`DefineEvent.admit`. The profile checks that the new name is absent from the prior
+arity table, protected definitions, base whitelist, ordinal names, both prior
+formula tables and the translated body. The formula scan also follows calls
+inside lambda bodies and actuals. It is necessary because stored formulas can
+refer to inactive names, as the seed's `NOT` equation does. The original checker
+still validates the raw translation, closure, syntax, arities and termination
+appeals. [Extension theorems][define-extension] · [DEFINE source][define-event]
+
+The constructed interpretation evaluates the body under the old interpretation
+with formals bound to its argument values. Lean proves that it realizes the
+body under the updated interpretation and validates the exact source equation.
+Admission prepends precisely the new signature. All other calls retain their
+values, including calls of other arities to the new name. Every formula in the
+old signature has identical truth at each valuation, as do all stored axioms
+and theorems under the profile. The 12 base primitives and both ordinal
+operations keep their assignments, so the corresponding compatibility and
+well-foundedness results still apply. [Definition and guard][define-extension-defs] ·
+[Extension theorems][define-extension]
+
+The opt-in modeled prefix checks the decoded seed against the proved seed and
+carries a Lean proof of the model invariant through each successful admission.
+An admitted DEFINE whose equation already belongs to the old axiom table can
+retain the old model. The first 78 records of the pinned inline mirror exercise
+that case for `NOT` at event 3 and construct new interpretations of `IFF` at event
+5 and `IMPLIES` at event 77, with their following VERIFYs. The final prefix
+has 18 arities, 58 axioms and 75 theorems. This driver ends at the requested
+record and rejects unsupported model extensions. [Mirror][mirror]
+
+### The original LEN equation
+
+The [Utilities definition][len-source] and [reconstruction manifest][construction]
+identify event 316. Its 103-byte command has SHA-256
+`c1a3976d9d854f6a96d1d258527738ed783b7e6fe72ee724862dbdb7c2a68bb3`, including
+the trailing newline. The shape fixture decodes its exact header. The two
+ordered obligations computed for the original body and `(RANK X)` measure are
+
+```lisp
+(pequal* (ordp (rank x)) 't)
+(por* (pequal* (ord< (rank (cdr x)) (rank x)) 't)
+      (pequal* (consp x) 'nil))
+```
+
+`Len.admit_valid` constructs the operation by structural recursion on the cons
+tail. The recursive call occurs exactly in the non-`NIL` `CONSP` branch. The
+body evaluation proof handles atoms and improper lists and realizes the exact
+source equation under base compatibility. In a model assigning `RANK` its
+seed behavior, separate lemmas validate ordinal recognition and the original
+`CDR` decrease on that live branch. They prove validity of the two exact
+formulas above in that model. Replaying event 316 still requires its prior
+history and the original ordered appeals in `Proofs/utilities/admit-len.proofs`
+(SHA-256 `f8b83af0292596f952ac1b93ed1fed4aedf5f3e97aba96336461faca66830382`).
+This check exercises the header and rejection with the proof list missing.
+The modeled mirror prefix ends before the reconstructed LEN event. [LEN theorems][len-thms] · [Termination source][termination]
+
+A general recursive extension still needs to connect source call-map obligations
+to each dynamically reached call. A first general profile can handle a
+recursion-free measure and nonrecursive arguments and tests, using a
+branch-sensitive evaluator to track the live `IF` tests. Nested recursive
+arguments, calls in tests, and applied lambda substitutions need separate
+correspondence lemmas for the actual arguments and rulers. The source admits
+measures checked with the new arity in scope. For those measures the proof
+also needs to justify dependence on the function being defined.
 
 ## Bootstrap coverage
 
@@ -422,6 +474,14 @@ and the source audit prints the number of exact structural matches.
 lake --no-cache --no-ansi --fail-fast build --wfail SilmarilMilawa
 lake --no-cache env lean -DautoImplicit=false -DwarningAsError=true tests/milawa/InitialTheoryChecks.lean
 python3 -I tools/milawa/replay.py --initial-theory --kernel /path/to/milawa2.lsp
+```
+
+Exercise the admitted DEFINE model prefix and the LEN shape and branch proofs.
+
+```sh
+lake --no-cache env lean -DautoImplicit=false -DwarningAsError=true tests/milawa/DefineExtension.lean
+python3 -I tools/milawa/replay.py --model-prefix 78 --kernel /path/to/milawa2.lsp --events /path/to/100.events
+printf '%s\n' '(DEFINE LEN (X) (IF (CONSP X) (+ 1 (LEN (CDR X))) 0) (RANK X) NIL "Proofs/utilities/admit-len.proofs")' | sha256sum
 ```
 
 Check sequential admission with either of the two opt-in inputs. The second command
@@ -543,6 +603,10 @@ imports the core definitions and Common Lisp reader.
 [acl2-base]: https://github.com/hiloopai/silmaril-lean/commit/ca95b3d58a39cdd8b0df9d74ccbdd1df9337080b
 [functional-equality]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/milawa.lsp#L694-L717
 [base-eval]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/milawa.lsp#L815-L882
+[define-extension-defs]: ../../opt-in/milawa/Silmaril/Logic/Milawa/Admission/Extension/Defs.lean
+[define-extension]: ../../opt-in/milawa/Silmaril/Logic/Milawa/Admission/Extension/Thms.lean
+[len-thms]: ../../opt-in/milawa/Silmaril/Logic/Milawa/Admission/Len/Thms.lean
+[len-source]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/ACL2/utilities/utilities.lisp#L53-L63
 [seed-defs]: ../../opt-in/milawa/Silmaril/Logic/Milawa/InitialTheory/Defs.lean
 [seed-thms]: ../../opt-in/milawa/Silmaril/Logic/Milawa/InitialTheory/Thms.lean
 [object-guard]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/milawa.lsp#L108-L127

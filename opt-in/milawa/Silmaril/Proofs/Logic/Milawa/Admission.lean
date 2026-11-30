@@ -156,6 +156,46 @@ theorem define_admit_valid {event : DefineEvent} {state next : State} {interpret
     subst next
     exact ⟨insert_valid (equation_valid closed realized) prior.1, thms ▸ prior.2⟩
 
+theorem define_admit_equation_valid {event : DefineEvent} {state next : State}
+    {interpret : Interpretation} (realized : event.Realizes interpret)
+    (accepted : event.admit state = .ok next) : event.equation.Valid interpret := by
+  unfold DefineEvent.admit at accepted
+  cases checked : event.check state with
+  | error => simp [checked, Bind.bind, Except.bind] at accepted
+  | ok _ => exact equation_valid (define_checked checked).2.1 realized
+
+theorem define_admit_fresh_arities {event : DefineEvent} {state next : State}
+    (fresh : state.context.arities.lookup event.name = none)
+    (accepted : event.admit state = .ok next) :
+    next.context.arities = (event.name, event.formals.length) :: state.context.arities := by
+  unfold DefineEvent.admit at accepted
+  cases checked : event.check state with
+  | error => simp [checked, Bind.bind, Except.bind] at accepted
+  | ok ready =>
+    simp only [checked, Bind.bind, Except.bind, Pure.pure, Except.pure, Except.ok.injEq] at accepted
+    have prep := (define_checked checked).1
+    subst next
+    simp only [State.prepare] at prep
+    split at prep <;> try contradiction
+    split at prep <;> try contradiction
+    split at prep <;> try contradiction
+    simp [fresh] at prep
+    subst ready
+    rfl
+
+theorem define_admit_duplicate {event : DefineEvent} {state next : State}
+    {interpret : Interpretation} (prior : state.context.Valid interpret)
+    (present : event.equation ∈ state.context.axioms) (accepted : event.admit state = .ok next) :
+    next.context.Valid interpret := by
+  unfold DefineEvent.admit at accepted
+  cases checked : event.check state with
+  | error => simp [checked, Bind.bind, Except.bind] at accepted
+  | ok ready =>
+    simp only [checked, Bind.bind, Except.bind, Pure.pure, Except.pure, Except.ok.injEq] at accepted
+    have thms := (prepare_preserves (define_checked checked).1).2.1
+    subst next
+    simpa [Context.Valid, insertFormula, present, thms] using prior
+
 theorem skolem_admit_valid {event : SkolemEvent} {state next : State} {interpret : Interpretation}
     (prior : state.context.Valid interpret) (realized : event.Realizes interpret)
     (accepted : event.admit state = .ok next) : next.context.Valid interpret := by
