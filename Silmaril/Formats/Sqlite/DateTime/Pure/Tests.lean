@@ -92,6 +92,29 @@ private def rawOutOfRange : DateState := setRawDateNumber (Float.Model.ofInt (-1
 #guard applyModifier 3 (text "localtime") endAfterReset = .ok (.zone .localtime endAfterReset)
 #guard finish 3 endAfterReset = .error .null
 
+-- The callback keeps the original signed iJD remainder in the HMS cache.
+-- The direct civil outputs and the SQLite printf directives observe it differently.
+private def signedZoneOutput (fn : Function) (ms : Int) (subsec : Bool := true)
+    (format : String := "") : EvalResult :=
+  let seconds := Float.Model.ofInt ms * Float.Model.ofScientific 1 (-3)
+  let state : DateState := {
+    ymd := some ⟨0, 1, 1⟩
+    hms := some ⟨0, 0, seconds⟩
+    isLocal := true
+    useSubsec := subsec }
+  match finish 5 state with
+  | .ok state => output {} fn format.toUTF8 state
+  | .error _ => .value .null
+
+#guard signedZoneOutput .datetime (-999) = .value (text "0000-01-01 00:00:00.''(")
+#guard signedZoneOutput .datetime (-996) = .value (text "0000-01-01 00:00:00.''+")
+#guard signedZoneOutput .time (-999) = .value (text "00:00:00.''(")
+#guard signedZoneOutput .time (-996) = .value (text "00:00:00.''+")
+#guard signedZoneOutput .datetime (-1) = .value (text "0000-01-01 00:00:00.000")
+#guard signedZoneOutput .datetime (-999) false = .value (text "0000-01-01 00:00:00")
+#guard signedZoneOutput .strftime (-999) true "%f|%S|%T|%s" =
+  .value (text "-0.999|00|00:00:00|-62167219200.998")
+
 -- The two raw fields coexist on the overlapping Unix/JD input range.
 private def numeric : DateState := setRawDateNumber (Float.Model.ofNat 1)
 #guard numeric.rawSeconds = some (Float.Model.ofNat 1)

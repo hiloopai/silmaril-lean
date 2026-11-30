@@ -162,13 +162,38 @@ def strftime (limits : Limits) (format : ByteArray) (state : DateState) : EvalRe
   if literalStart < endPos then acc := append acc limits.effectiveLength ⟨format.extract literalStart endPos⟩
   return if acc.tooBig then tooBig else textResult limits acc.bytes
 
+-- The direct civil renderers write '0' plus each signed C remainder.
+-- A localtime reply can leave cached seconds below zero after an off-grid
+-- iJD supplied a negative millisecond remainder.
+private def civilDigit (value divisor : Int) : Char :=
+  Char.ofNat ((48 + (value.tdiv divisor).tmod 10).toNat)
+
+private def civilPair (value : Int) : List Char := [civilDigit value 10, civilDigit value 1]
+
+private def civilTime (clock : HMS) (subsec : Bool) : String :=
+  let hhmm := civilPair clock.hour ++ [':'] ++ civilPair clock.minute ++ [':']
+  if subsec then
+    let ms := secondsToMilliseconds clock.seconds
+    String.ofList (hhmm ++ civilPair (ms.tdiv 1000) ++
+      ['.', civilDigit ms 100, civilDigit ms 10, civilDigit ms 1])
+  else String.ofList (hhmm ++ civilPair clock.seconds.toInt64.toInt)
+
+private def civilText (function : Function) (state : DateState) : Option String :=
+  match function with
+  | .date => state.computeYMD.ymd.map formatDate
+  | .time => state.computeHMS.hms.map (civilTime · state.useSubsec)
+  | .datetime => do
+    let state := state.computeYMD_HMS
+    return formatDate (← state.ymd) ++ " " ++ civilTime (← state.hms) state.useSubsec
+  | _ => none
+
 /-- Output for the six variadic functions after date evaluation. The
 format bytes are read only by strftime. Timediff uses `outputDifference`. -/
 def output (limits : Limits) (function : Function) (format : ByteArray) (state : DateState) :
     EvalResult :=
   match function with
   | .date | .time | .datetime =>
-    match renderCivil function state with
+    match civilText function state with
     | some text => textResult limits text.toUTF8
     | none => .value .null
   | .julianday => .value (state.iJD.elim .null fun jd => .ofRealBits (julianDay jd).toBits)

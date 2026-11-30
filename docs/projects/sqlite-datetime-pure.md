@@ -103,6 +103,14 @@ When `computeJD` resets the object during `computeHMS`, SQLite still fills
 HMS from the zeroed iJD slot, which represents noon. The final Pure check still returns SQL NULL when the error is set.
 [Pinned modifier branches](https://github.com/sqlite/sqlite/blob/57520227c95396ce39ba6ecaac8d475b78dd3964/src/date.c#L754-L1168)
 
+A zone reply can carry a negative fractional second from the signed remainder
+of an off-grid iJD. The direct `time` and `datetime` renderers use C truncation
+and write ASCII `'0'` plus each signed remainder. For example, a cached
+`-0.999` second gives the millisecond suffix `''(` in subsecond output.
+`strftime('%f')` uses SQLite printf and emits `-0.999` for the same cache.
+[Pinned localtime carry](https://github.com/sqlite/sqlite/blob/57520227c95396ce39ba6ecaac8d475b78dd3964/src/date.c#L646-L674) ·
+[Pinned direct renderer](https://github.com/sqlite/sqlite/blob/57520227c95396ce39ba6ecaac8d475b78dd3964/src/date.c#L1297-L1309)
+
 The [checked laws](../../Silmaril/Formats/Sqlite/DateTime/Pure/Thms.lean) establish
 the final iJD bounds, linear month coordinates with preserved day, composition of
 integer iJD shifts and their raw/floor flags, Unix epoch flooring, and exact replay
