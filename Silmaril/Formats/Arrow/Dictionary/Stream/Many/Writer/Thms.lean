@@ -18,6 +18,13 @@ theorem Internal.expand_indices {bindings : Many.Internal.Bindings} {ordinal : N
     batch.map (·.indices) = indices :=
   Proofs.Formats.Arrow.Dictionary.Stream.Many.Writer.expand_indices expanded
 
+theorem Internal.records_reference {columns : List (Field × DictionaryValues)}
+    {ordinal : Nat} {records : List RecordIndices} {batches : List Batch}
+    (expanded : Internal.expandRecords (columns.map fun (field, base) => (field, base.toArray))
+      ordinal records = .ok batches) :
+    records.mapM (referenceBatch (columns.map Prod.snd)) = some batches :=
+  Proofs.Formats.Arrow.Dictionary.Stream.Many.Writer.records_reference expanded
+
 /-- The public reader recovers the caller's schema, every base in the
 requested frame order, each ordered typed batch, and exact EOS. -/
 theorem emit_roundtrip {limits : Limits} {input : Input} {wire : KBytes}

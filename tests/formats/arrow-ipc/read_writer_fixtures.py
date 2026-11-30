@@ -361,6 +361,59 @@ def check_dictionary_list_stream(directory, name, sha256, ids, base_order, field
     print(f"{name}: base IDs {base_order}, {len(batches)} batches, {len(source)} stream bytes, SHA-256 {digest}")
 
 
+def check_many_dictionary_file(directory):
+    name = "dictionary-file-many"
+    source = (directory / f"{name}.arrow").read_bytes()
+    digest = hashlib.sha256(source).hexdigest()
+    assert digest == "d5700502560846a132d94b33a7468d780d38e2cc14f0e7d81c4f8f37a650bd3d", (name, digest)
+    footer = file_footer_start(source)
+    messages = list(pa.ipc.MessageReader.open_stream(source[8:footer]))
+    ids = [7, 42, 9, 5]
+    batches = MANY_DICTIONARY_BATCHES
+    assert [message.type for message in messages] == [
+        "schema", *["dictionary"] * len(ids), *["record batch"] * len(batches),
+    ]
+    assert all(message.metadata_version == pa.ipc.MetadataVersion.V5 for message in messages)
+    schema_metadata = messages[0].metadata.to_pybytes()
+    assert schema_dictionary_ids(schema_metadata) == ids and schema_features(schema_metadata) == []
+    footer_root = reference(source, footer)
+    footer_schema = reference(source, table_slot(source, footer_root, 1))
+    assert source[footer_schema - 8:-10] == schema_metadata[message_payload(schema_metadata) - 8:]
+
+    dictionaries, records, headers = [], [], []
+    offset = 8
+    for message in messages:
+        metadata = message.metadata.to_pybytes()
+        body = 0 if message.body is None else message.body.size
+        block = (offset, 8 + len(metadata), body)
+        assert struct.unpack_from("<II", source, offset) == (0xFFFFFFFF, len(metadata))
+        offset += block[1] + body
+        if message.type == "dictionary":
+            dictionaries.append(block)
+            headers.append((dictionary_id(metadata, message_payload(metadata)), dictionary_flag(metadata)))
+        elif message.type == "record batch":
+            records.append(block)
+    assert offset + 8 == footer
+    assert headers == [(id_, 0) for id_ in ids]
+    assert footer_blocks(source, footer, 2) == dictionaries
+    assert footer_blocks(source, footer, 3) == records
+
+    fields = [("fruit", True, True), *MANY_DICTIONARY_FIELDS[1:]]
+    with pa.ipc.open_file(source) as reader:
+        assert reader.schema == pa.schema([dictionary_field(*field) for field in fields])
+        assert reader.num_record_batches == len(batches)
+        for ordinal in reversed(range(len(batches))):
+            batch = reader.get_batch(ordinal)
+            batch.validate(full=True)
+            assert [column.dictionary.to_pylist() for column in batch.columns] == MANY_DICTIONARY_BASES
+            assert [column.indices.to_pylist() for column in batch.columns] == [indices for indices, _ in batches[ordinal]]
+            assert [column.to_pylist() for column in batch.columns] == [values for _, values in batches[ordinal]]
+        assert [column.to_pylist() for column in reader.read_all().columns] == [
+            [value for batch in batches for value in batch[column][1]] for column in range(len(fields))
+        ]
+    print(f"{name}: full bases {ids}, ordered and indexed batches, {len(source)} file bytes, SHA-256 {digest}")
+
+
 def check_many_dictionary_delta_stream(directory):
     name = "dictionary-stream-many-interleaved"
     source = (directory / f"{name}.arrows").read_bytes()
@@ -512,6 +565,7 @@ def main():
                 check_dictionary_file(args.directory, name, *case)
             for name, case in DICTIONARY_DELTA_FILES.items():
                 check_dictionary_file(args.directory, name, *case, deltas=2)
+            check_many_dictionary_file(args.directory)
         if args.streams:
             for name, case in DICTIONARY_STREAMS.items():
                 check_dictionary_stream(args.directory, name, *case)

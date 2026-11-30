@@ -46,3 +46,34 @@ pinned PyArrow version.
 python scripts/arrow-ipc-dictionary/fixtures.py
 (cd tests/formats/arrow-ipc/dictionary && sha256sum -c ../../../../scripts/arrow-ipc-dictionary/SHA256SUMS)
 ```
+
+## Writer
+
+`Dictionary.File.Many.Writer.emit` accepts one supplied full base per
+schema field and one index column per field in each record. It emits
+the bases in schema order, then the caller's record batches. The footer
+descriptors use these frame offsets and lengths, and the header and
+footer carry the same schema.
+
+The writer uses the indexed reader's limits, including shared layout
+work and padded dictionary body bytes, and checks shape and signed
+indices before serialization. Successful output opens through the
+public reader with the exact bases and typed records at every ordinal.
+The theorem also connects independent lookup to the complete sequential
+observation. [Writer theorems](../../Silmaril/Formats/Arrow/Dictionary/File/Many/Writer/Thms.lean)
+
+The pinned PyArrow oracle reads a 3,330-byte writer fixture with four
+nonnegative IDs, an empty dictionary, nullable indices, one required
+field and three record batches including an empty batch. It compares
+both footer vectors with the emitted frames and checks that the embedded
+and footer schemas match.
+
+Run the native suite and independent oracle from the repository root
+with the pinned PyArrow and NumPy versions.
+
+```sh
+lake build --wfail arrow_ipc_metadata_tests
+mkdir -p /tmp/arrow-files
+.lake/build/bin/arrow_ipc_metadata_tests --write-file-fixtures /tmp/arrow-files
+python tests/formats/arrow-ipc/read_writer_fixtures.py /tmp/arrow-files --files
+```

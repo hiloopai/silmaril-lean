@@ -106,7 +106,7 @@ private theorem batch_reference {columns : List (Dictionary.Field × DictionaryV
             rfl
           simp [referenceBatch, cell, ih tail, Bind.bind, Option.bind, Pure.pure]
 
-private theorem records_reference {columns : List (Dictionary.Field × DictionaryValues)}
+theorem records_reference {columns : List (Dictionary.Field × DictionaryValues)}
     {ordinal : Nat} {records : List RecordIndices} {batches : List Batch}
     (expanded : expandRecords (columns.map fun (field, base) => (field, base.toArray))
       ordinal records = .ok batches) :

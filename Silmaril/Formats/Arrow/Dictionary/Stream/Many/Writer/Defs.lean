@@ -75,18 +75,23 @@ def fieldOffsets : Nat → Nat → List KBytes → List Nat
 
 /-- Use the existing dictionary field fragments, with the table 16 bytes
 into each fragment. The vector and fragments follow the Schema table. -/
-def schemaFrame (fields : List Field) : KBytes :=
+def schemaPayload (fields : List Field) : KBytes :=
   let fragments := fields.map fieldFragment
   let vectorEnd := 20 + 4 * fields.length
   let gap := Arrow.Writer.padding vectorEnd
   let offsets := fieldOffsets 20 (vectorEnd + gap) fragments
-  let schema := words (halfwords 8 8 :: halfwords 0 4 :: 8 :: 4 :: fields.length :: offsets) ++
+  words (halfwords 8 8 :: halfwords 0 4 :: 8 :: 4 :: fields.length :: offsets) ++
     (KBytes.zeros gap ++ fragments.foldr (· ++ ·) KBytes.empty)
-  frame (messagePrefix 1 56 0 ++ schema) KBytes.empty
+
+def schemaFrame (fields : List Field) : KBytes :=
+  frame (messagePrefix 1 56 0 ++ schemaPayload fields) KBytes.empty
+
+def schemaPayloadSize (fields : List Field) : Nat :=
+  let vectorEnd := 20 + 4 * fields.length
+  vectorEnd + Arrow.Writer.padding vectorEnd + (fields.map fieldSize).sum
 
 def schemaSize (fields : List Field) : Nat :=
-  let vectorEnd := 20 + 4 * fields.length
-  48 + vectorEnd + Arrow.Writer.padding vectorEnd + (fields.map fieldSize).sum
+  48 + schemaPayloadSize fields
 
 def recordInput (fields : List Field) (indices : RecordIndices) : Arrow.Writer.BatchInput :=
   ⟨(indices.headD []).length,
@@ -105,13 +110,14 @@ structure Budget where
   rows : Nat
   records : Nat
 
-/-- Charge Schema, the full bases, binding and EOS before any frames are
-serialized. Return the remaining shared budgets for records and updates. -/
-def checkBases (limits : Limits) (input : Input) : Except Error Budget := do
+/-- Charge the Schema, the full bases, binding and EOS bytes before
+serializing. The caller supplies the structural work reserved for its profile. -/
+def checkBasesWith (limits : Limits) (columns : List (Field × DictionaryValues))
+    (reserveWork : Nat → Nat) : Except Error (Budget × Nat) := do
   let ipc := limits.stream.ipc
-  if input.columns.isEmpty then throw .emptySchema
-  if !(input.columns.drop ipc.fields).isEmpty then throw (.encoding (.wire (.limit .fields)))
-  let fields := input.fields
+  if columns.isEmpty then throw .emptySchema
+  if !(columns.drop ipc.fields).isEmpty then throw (.encoding (.wire (.limit .fields)))
+  let fields := columns.map Prod.fst
   let width := fields.length
   let mut work ← debit .workLimit limits.work (schemaWork width)
   if !(decide (fields.map (·.id)).Nodup) then throw .duplicateId
@@ -122,15 +128,22 @@ def checkBases (limits : Limits) (input : Input) : Except Error Budget := do
   (checkMetadataSize ipc dictionarySize).mapError .encoding
   let mut wire ← debit .wireLimit limits.stream.wireBytes (8 + schemaBytes + 8)
   let mut entries := limits.stream.entries
-  for (_, values) in input.columns do
+  let mut dictionaryBytes := 0
+  for (_, values) in columns do
     if !(values.drop entries).isEmpty then throw (.encoding .entryLimit)
     let batch := dictionaryInput values
     work ← debit .workLimit work (baseFrameWork width + batch.rowCount)
     (checkBody (forWidth limits width) batch).mapError .encoding
-    wire ← debit .wireLimit wire (8 + dictionarySize + batch.bodySize)
+    let bytes := batch.bodySize
+    wire ← debit .wireLimit wire (8 + dictionarySize + bytes)
     entries := entries - batch.rowCount
-  let remaining ← debit .workLimit work (bindingWork width (limits.stream.entries - entries) + recordFrameWork width)
-  return ⟨wire, remaining, entries, limits.stream.totalRows, ipc.batches⟩
+    dictionaryBytes := dictionaryBytes + bytes
+  let remaining ← debit .workLimit work
+    (bindingWork width (limits.stream.entries - entries) + reserveWork width)
+  return (⟨wire, remaining, entries, limits.stream.totalRows, ipc.batches⟩, dictionaryBytes)
+
+def checkBases (limits : Limits) (input : Input) : Except Error Budget :=
+  (checkBasesWith limits input.columns recordFrameWork).map Prod.fst
 
 def checkRecord (limits : Limits) (fields : List Field) (indices : RecordIndices)
     (budget : Budget) : Except Error Budget := do
@@ -180,14 +193,17 @@ def baseFrames (limits : Limits) (width : Nat) (ordered : Bases) :
     Except Error (List FileWriter.RecordFrame) :=
   ordered.mapM fun (id, base) => (dictionaryFrame (forWidth limits width) id false base).mapError .encoding
 
+def recordFrames (limits : Limits) (fields : List Field) (records : List RecordIndices) :
+    Except Error (List FileWriter.RecordFrame) :=
+  let physical := fields.map Stream.Internal.indexField
+  records.mapM fun indices =>
+    (FileWriter.emitRecord (recordLimits limits fields.length) physical (recordInput fields indices)).mapError
+      (.encoding ∘ .wire)
+
 def assemble (limits : Limits) (input : Input) (ordered : Bases) : Except Error KBytes := do
   let fields := input.fields
-  let width := fields.length
-  let first :: later ← baseFrames limits width ordered | throw .emptySchema
-  let physical := fields.map Stream.Internal.indexField
-  let records ← input.records.mapM fun indices =>
-    (FileWriter.emitRecord (recordLimits limits width) physical (recordInput fields indices)).mapError
-      (.encoding ∘ .wire)
+  let first :: later ← baseFrames limits fields.length ordered | throw .emptySchema
+  let records ← recordFrames limits fields input.records
   return assembleStream (schemaFrame fields) first (later ++ records)
 
 def Readback (limits : Limits) (input : Input) (wire : KBytes) : Prop :=
