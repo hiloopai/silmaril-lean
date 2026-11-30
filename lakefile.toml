@@ -885,6 +885,11 @@ name = "sqlite_file_format_compatibility"
 srcDir = "tests/formats/sqlite-tranche"
 root = "Compatibility"
 
+[[lean_exe]]
+name = "sqlite-result-csv-regression"
+srcDir = "tests/formats/sqlite-result-csv"
+root = "SqliteResultCsv"
+
 [[lean_lib]]
 name = "SqliteCreate"
 srcDir = "tools/sqlite-lean"
