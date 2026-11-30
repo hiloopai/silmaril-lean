@@ -1,0 +1,395 @@
+{
+  "profiles": {
+    "corpus": {
+      "version": "3.54.1",
+      "recipe": "GCC -O2, default corpus",
+      "path": "corpus/elf/sqlite/x86_64/libsqlite3.so",
+      "vendored": true,
+      "sha256": "fcdd0cd75ea98cee14f2743832c6ad2ed4dd4229e2b5093f8bce7dc33c9c17f8",
+      "counts": [
+        1626,
+        1617,
+        31,
+        1,
+        1594,
+        0
+      ]
+    },
+    "matrix-3.54.1-gcc": {
+      "version": "3.54.1",
+      "recipe": "GCC -O2, matched matrix",
+      "path": "3.54.1/gcc-O2/libsqlite3.so",
+      "vendored": false,
+      "sha256": "31d32767089dadc634fc6b07f5975fe8371a2c2d5765e35cea6fe0a82166ac06",
+      "counts": [
+        1618,
+        1609,
+        32,
+        1,
+        1585,
+        0
+      ]
+    },
+    "matrix-3.54.1-clang": {
+      "version": "3.54.1",
+      "recipe": "Clang -O2, matched matrix",
+      "path": "3.54.1/clang-O2/libsqlite3.so",
+      "vendored": false,
+      "sha256": "9b61e3043068618f03016f856ac61f3ff2a5ecbf029864e6ab38934bf1804d37",
+      "counts": [
+        1608,
+        1602,
+        32,
+        1,
+        1575,
+        0
+      ]
+    },
+    "small": {
+      "version": "3.54.1",
+      "recipe": "GCC -O2, small corpus",
+      "path": "corpus/variants/sqlite/3.54.1/small/x86_64/O2/unstripped/libsqlite3.so",
+      "vendored": true,
+      "sha256": "b349982e0cf1c01d33a9297c102069281ddd1317c589883664ea9b851c6c3d58",
+      "counts": [
+        1578,
+        1569,
+        24,
+        1,
+        1553,
+        0
+      ]
+    },
+    "matrix-3.50.4-gcc": {
+      "version": "3.50.4",
+      "recipe": "GCC -O2, matched matrix",
+      "path": "3.50.4/gcc-O2/libsqlite3.so",
+      "vendored": false,
+      "sha256": "6a294f163aeec33ee22908b63ebb6711a6dc920e3812a58a78a4e0784a7c9196",
+      "counts": [
+        1558,
+        1549,
+        32,
+        1,
+        1525,
+        0
+      ]
+    },
+    "matrix-3.50.4-clang": {
+      "version": "3.50.4",
+      "recipe": "Clang -O2, matched matrix",
+      "path": "3.50.4/clang-O2/libsqlite3.so",
+      "vendored": false,
+      "sha256": "94f30964973c0639b088dcf97dbcec61d5b2f1681a44efc573ef52c4f43da3dd",
+      "counts": [
+        1560,
+        1554,
+        32,
+        0,
+        1528,
+        0
+      ]
+    },
+    "matrix-3.46.1-gcc": {
+      "version": "3.46.1",
+      "recipe": "GCC -O2, matched matrix",
+      "path": "3.46.1/gcc-O2/libsqlite3.so",
+      "vendored": false,
+      "sha256": "17ab14d39d0d596b578d5097096ebb887829991f1c0d041e7403de2f2b7c9491",
+      "counts": [
+        1543,
+        1534,
+        31,
+        1,
+        1511,
+        0
+      ]
+    },
+    "matrix-3.46.1-clang": {
+      "version": "3.46.1",
+      "recipe": "Clang -O2, matched matrix",
+      "path": "3.46.1/clang-O2/libsqlite3.so",
+      "vendored": false,
+      "sha256": "6fc2a23ccf6a0c21b9d5408d8739a8bb52dcf48692225cc863630e50d06178bc",
+      "counts": [
+        1542,
+        1536,
+        31,
+        0,
+        1511,
+        0
+      ]
+    },
+    "diagnostic-gcc": {
+      "version": "3.54.1",
+      "recipe": "GCC -O2 -fno-inline, diagnostic",
+      "path": "no-inline/gcc.so",
+      "vendored": false,
+      "sha256": "3466c1e95e824cda0ac51cd4a350936aae50bcd9d7362e200eb66e4ac35e1f2d",
+      "counts": [
+        2612,
+        2597,
+        75,
+        9,
+        2528,
+        0
+      ]
+    },
+    "diagnostic-clang": {
+      "version": "3.54.1",
+      "recipe": "Clang -O2 -fno-inline, diagnostic",
+      "path": "no-inline/clang-19.so",
+      "vendored": false,
+      "sha256": "c4e727fbbcf703cf10bbcf9a0a1f4c65c749d4e234c8b6ec03f7edef69a96d5f",
+      "counts": [
+        2603,
+        2597,
+        43,
+        8,
+        2552,
+        0
+      ]
+    }
+  },
+  "diagnostic_loop_bounds": {
+    "sqlite3VarintLen": 10,
+    "vdbeSorterTreeDepth": 7
+  },
+  "targets": [
+    {
+      "rank": 1,
+      "name": "sqlite3_setlk_timeout",
+      "source_3_54_1": "main.c:190249",
+      "contract": "On builds with neither SQLITE_ENABLE_SETLK_TIMEOUT nor SQLITE_ENABLE_API_ARMOR, return SQLITE_RANGE (25) if signed i32 ms < -1, otherwise SQLITE_OK (0). RDI and entry EDX are ignored as arguments.",
+      "subset": "A. CMP i32, MOV/XOR, signed CMOVGE, RET. Final flags are from CMP. GCC clobbers RDX and Clang clobbers RCX.",
+      "evidence": "Syntactic. Different bodies in both the 3.54.1 and 3.50.4 matched pairs. Absent in 3.46.1.",
+      "symbols": {}
+    },
+    {
+      "rank": 2,
+      "name": "sqlite3MemRoundup",
+      "source_3_54_1": "mem1.c:28499",
+      "contract": "Round nonnegative signed i32 allocations up to a multiple of 8 for 0 <= n <= INT_MAX-7. The native i32 bit-vector expression is (n+7)&~7.",
+      "subset": "A. LEA32, AND32, RET. Logical flags with AF undefined architecturally. #5506 uses the modeled flag update.",
+      "evidence": "Proved for corpus and matrix-3.54.1-clang by #5506. All eight stock bodies have identical bytes.",
+      "proved_profiles": ["corpus", "matrix-3.54.1-clang"],
+      "proof_pr": 5506,
+      "symbols": {}
+    },
+    {
+      "rank": 3,
+      "name": "sqlite3_libversion_number",
+      "source_3_54_1": "main.c:188462",
+      "contract": "Return the compile-time numeric release constant.",
+      "subset": "A. MOV EAX, imm32; RET. Preserve flags.",
+      "evidence": "Proved for corpus and matrix-3.54.1-clang by #5506. Stable instruction family across the matrix, immediate varies by release.",
+      "proved_profiles": ["corpus", "matrix-3.54.1-clang"],
+      "proof_pr": 5506,
+      "symbols": {}
+    },
+    {
+      "rank": 4,
+      "name": "sqlite3_threadsafe",
+      "source_3_54_1": "main.c:188468",
+      "contract": "Return compile-time SQLITE_THREADSAFE. The measured corpus and matrix return 1. The small profile returns 0.",
+      "subset": "A. MOV EAX,1 or XOR EAX,EAX; RET. MOV preserves flags, XOR sets logical flags.",
+      "evidence": "Proved for corpus and matrix-3.54.1-clang by #5506. The small body has a different configuration contract.",
+      "proved_profiles": ["corpus", "matrix-3.54.1-clang"],
+      "proof_pr": 5506,
+      "symbols": {}
+    },
+    {
+      "rank": 5,
+      "name": "sqlite3_keyword_count",
+      "source_3_54_1": "keywordhash.h:187121",
+      "contract": "Return the compiled keyword count, 147 in all eight stock artifacts.",
+      "subset": "A. MOV EAX, imm32; RET. Preserve flags.",
+      "evidence": "Syntactic. Same exact bytes across all stock artifacts. Additional binding for the immediate family.",
+      "symbols": {}
+    },
+    {
+      "rank": 6,
+      "name": "sqlite3_global_recover",
+      "source_3_54_1": "main.c:192343",
+      "contract": "Legacy no-op returning SQLITE_OK (0).",
+      "subset": "A. XOR EAX,EAX; RET. Logical flags and zero extension.",
+      "evidence": "Syntactic. Same exact bytes across all stock artifacts. Representative of the zero-return family.",
+      "symbols": {}
+    },
+    {
+      "rank": 7,
+      "name": "sqlite3NoopDestructor",
+      "source_3_54_1": "vdbemem.c:86253",
+      "contract": "Void callback with no data accesses or register changes before RET. The input pointer is ignored.",
+      "subset": "A. RET. Preserve flags and GPRs apart from the ABI return effect.",
+      "evidence": "Syntactic. Same exact bytes across all stock artifacts. Representative of the empty-body family.",
+      "symbols": {}
+    },
+    {
+      "rank": 8,
+      "name": "sqliteErrorFromPosixError",
+      "source_3_54_1": "os_unix.c:41678",
+      "contract": "With fixed sqliteIOErr=SQLITE_IOERR_LOCK (3850), return 5 for errno in {4,11,13,16,37,110}, 3 for errno 1, and 3850 otherwise on this Linux x86-64 profile.",
+      "subset": "B acyclic. Unsigned or signed branches, register BT bitset, flag-consuming Jcc and join. Track locally clobbered registers and flag definedness.",
+      "evidence": "Syntactic. Specialized local exact spelling in matrix-3.54.1-clang, one-argument DWARF/caller evidence. GCC diagnostic constprop clone varies the instruction sequence.",
+      "symbols": {
+        "diagnostic-gcc": "sqliteErrorFromPosixError.constprop.0"
+      }
+    },
+    {
+      "rank": 9,
+      "name": "sqlite3LogEstToInt",
+      "source_3_54_1": "util.c:38954",
+      "contract": "For nonnegative signed i16 x, take quotient q and remainder r by 10. Set n=r-2 for r>=5, r-1 for 1<=r<=4, else 0. Saturate to INT64_MAX for q>60, else shift n+8 by q-3 in the appropriate direction.",
+      "subset": "B acyclic. Partial registers, MOVSX, signed IMUL division lowering, ADC/CF and CMOVB, signed branches and masked variable shifts. Project u64 RAX and model flags path-wise.",
+      "evidence": "Syntactic. Same GCC stock bytes across three versions and small. Matrix Clang is inline-only in 3.54.1. Diagnostic Clang differs and expects a sign-extended 32-bit argument.",
+      "symbols": {}
+    },
+    {
+      "rank": 10,
+      "name": "validJulianDay",
+      "source_3_54_1": "date.c:26239",
+      "contract": "Return 1 iff signed i64 ticks are in [0,464269060799999].",
+      "subset": "A diagnostic. Unsigned comparison and SETcc. GCC MOVZX versus Clang prezero with XOR. CMP sets flags.",
+      "evidence": "Syntactic. Different diagnostic bodies. No matching standalone symbol in any stock artifact.",
+      "symbols": {}
+    },
+    {
+      "rank": 11,
+      "name": "sqlite3HexToInt",
+      "source_3_54_1": "util.c:38689",
+      "contract": "For an ASCII hex digit in signed i32 h, return its nibble in AL.",
+      "subset": "A diagnostic. GCC SAR/AND/LEA/ADD versus Clang SHL/SAR/AND/ADD/AND AL. Partial low-byte write and logical flags.",
+      "evidence": "Syntactic. Different diagnostic bodies. No matching standalone symbol in any stock artifact.",
+      "symbols": {}
+    },
+    {
+      "rank": 12,
+      "name": "sqlite3AbsInt32",
+      "source_3_54_1": "util.c:38847",
+      "contract": "Return abs(signed i32 x) with INT_MIN mapped to INT_MAX.",
+      "subset": "A diagnostic Clang, B acyclic diagnostic GCC. NEG, OF-based CMOVNO, TEST/CMOVNS or signed branch and MIN guard.",
+      "evidence": "Syntactic. Both stock 3.54.1 matrix profiles have DWARF inline instances, and all eight stock ELFs lack a matching standalone symbol.",
+      "symbols": {}
+    },
+    {
+      "rank": 13,
+      "name": "sqlite3VarintLen",
+      "source_3_54_1": "util.c:38581",
+      "contract": "For any u64 v return max(1,ceil(bit_length(v)/7)), up to 10. This is the exact source loop count, including 10 for values >= 2^63.",
+      "subset": "B bounded diagnostic. Shift-by-7 and increment. GCC branches on shifted value. Clang compares the pre-shift value to 0x3fff in the loop.",
+      "evidence": "Syntactic with audited bounds. Inlined in both stock 3.54.1 matrix profiles. No matching standalone symbol in any stock artifact.",
+      "symbols": {}
+    },
+    {
+      "rank": 14,
+      "name": "vdbeSorterTreeDepth",
+      "source_3_54_1": "vdbesort.c:108918",
+      "contract": "For i32 nPMA, return the least d>=0 with 16^(d+1)>=nPMA. The loop body executes at most seven times.",
+      "subset": "B bounded diagnostic. Sign extension and signed comparison, shift-by-4 and counter loop.",
+      "evidence": "Syntactic with audited bounds. Different diagnostic bodies. No matching standalone symbol in any stock artifact.",
+      "symbols": {}
+    },
+    {
+      "rank": 15,
+      "name": "noopMutexAlloc",
+      "source_3_54_1": "mutex_noop.c:30796",
+      "contract": "Return sentinel pointer with bit pattern 8 for this non-debug mutex stub. The mutex id is ignored.",
+      "subset": "A. MOV EAX,8; RET, zero extends RAX. No dereference. Preserve flags.",
+      "evidence": "Syntactic. Same bytes in all seven threaded stock artifacts. Omitted by small.",
+      "symbols": {}
+    },
+    {
+      "rank": 16,
+      "name": "sqlite3_release_memory",
+      "source_3_54_1": "malloc.c:31849",
+      "contract": "Return 0 when SQLITE_ENABLE_MEMORY_MANAGEMENT is absent.",
+      "subset": "A. XOR EAX,EAX; RET. A feature-enabled build can call into the page cache.",
+      "evidence": "Syntactic. Same exact bytes across all stock artifacts. Keep the compile-time guard.",
+      "symbols": {}
+    },
+    {
+      "rank": 17,
+      "name": "sqlite3BtreeCursorHasHint",
+      "source_3_54_1": "btree.c:84334",
+      "contract": "The GCC diagnostic clone consumes a preloaded u8 hints field and returns bit 1. The source function takes a cursor pointer and a hint mask.",
+      "subset": "A diagnostic GCC for the lowered clone only. MOV/SHR AL/AND and RET. Exact Clang diagnostic function reads the cursor and is C.",
+      "evidence": "Syntactic. Call at 0x95e8d in the GCC diagnostic is preceded by a hints byte load into EDI from [RCX+3].",
+      "symbols": {
+        "diagnostic-gcc": "sqlite3BtreeCursorHasHint.constprop.0.isra.0"
+      }
+    },
+    {
+      "rank": null,
+      "name": "sqlite3_str_length",
+      "source_3_54_1": "printf.c:34112",
+      "contract": "Return 0 for NULL, else read the u32 length at offset 24 of sqlite3_str.",
+      "subset": "C. Conditional field read. Use explicit buffer/structure semantics with one exact read.",
+      "evidence": "Different stock bodies, but outside pure-register scope. Existing native slice theorem in corpus/sqlite/equivalence/native-compilers/str-length.md.",
+      "symbols": {}
+    },
+    {
+      "rank": null,
+      "name": "sqlite3_libversion",
+      "source_3_54_1": "main.c:188449",
+      "contract": "Return the address of the version string.",
+      "subset": "C. RIP-relative GOT read and symbol binding. Provision static dependency and loader contract.",
+      "evidence": "Syntactic exclusion. Contrast with sqlite3_libversion_number.",
+      "symbols": {}
+    },
+    {
+      "rank": null,
+      "name": "sqlite3_compileoption_get",
+      "source_3_54_1": "main.c:193615",
+      "contract": "Return the configured option string by index or NULL out of range.",
+      "subset": "C. Static data lookup or lookup through a helper. Provision table/relocation model.",
+      "evidence": "Syntactic exclusion.",
+      "symbols": {}
+    },
+    {
+      "rank": null,
+      "name": "sqlite3LogEst",
+      "source_3_54_1": "util.c:38917",
+      "contract": "Approximate 10*log2(x) with integer normalization and a lookup table.",
+      "subset": "C. GCC and Clang access static table data. Model the table before considering translation.",
+      "evidence": "Syntactic exclusion.",
+      "symbols": {}
+    },
+    {
+      "rank": null,
+      "name": "sqlite3LogEstAdd",
+      "source_3_54_1": "util.c:38890",
+      "contract": "Approximate addition in the LogEst representation.",
+      "subset": "C. Static correction table in the GCC body. Model the table before considering translation.",
+      "evidence": "Syntactic exclusion.",
+      "symbols": {}
+    },
+    {
+      "rank": null,
+      "name": "sqlite3GetVarint",
+      "source_3_54_1": "util.c:38462",
+      "contract": "Read the encoded byte sequence and store the decoded u64 through the second pointer. Return encoded length.",
+      "subset": "C. Explicit input reads and output write. The #5497 case bounds one call edge and #5507 joins the one-byte slice proof.",
+      "evidence": "Syntactic exclusion for the whole body.",
+      "symbols": {}
+    },
+    {
+      "rank": null,
+      "name": "unixShmBarrier",
+      "source_3_54_1": "os_unix.c:46138",
+      "contract": "Small-profile void stub. Default body performs a locked stack access and mutex operations.",
+      "subset": "A small, C default. Require a build guard and a scoped synchronization observation.",
+      "evidence": "Syntactic. Different configurations change the intended effects.",
+      "symbols": {}
+    },
+    {
+      "rank": null,
+      "name": "sqlite3_os_end",
+      "source_3_54_1": "os_unix.c:49235",
+      "contract": "Return SQLITE_OK. The default body also clears unixBigLock. The small branch is a zero-return stub.",
+      "subset": "A small, C default. The default body needs static store semantics.",
+      "evidence": "Syntactic. Different configurations change the intended effects.",
+      "symbols": {}
+    }
+  ]
+}
