@@ -7,6 +7,7 @@ from pathlib import Path
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools/acl2-x86isa"))
+import check_app_view as app_view
 from check_logical_schema import FIXTURE, NIL, SOURCE, TRUTH, check, read_pinned, render_source, sym
 
 
@@ -55,5 +56,33 @@ def main():
         print(f"Rejected logical X86 schema {label} mutation")
 
 
+def test_app_view():
+    data = app_view.FIXTURE.read_bytes()
+    document = json.loads(data)
+    assert app_view.SOURCE.read_text(encoding="utf-8") == app_view.render_source(*app_view.read_pinned(data))
+    mutations = [
+        ("public foundation substitution", ("interface", 3, 1), app_view.x86("APP-VIEW$C"), "interface tuple"),
+        ("persistent scalar index", ("definitions", 1, 1, 2, 1), 0, "logical body"),
+        ("foundation correspondence side", ("corr_clause", 2, 2, 1), app_view.x86("X86$A"), "CORR clause"),
+        ("writer guard", ("definitions", 3, 2, 0), sym("COMMON-LISP", "NOT"), "guard"),
+        ("writer preservation", ("obligations", 4, 1, 1, 1, 0), app_view.x86("X86$CP"),
+         "DEFABSSTOBJ obligations"),
+        ("fix dispatcher", ("fix_case", 2, 0), sym("ACL2", "NFIX"), "fix case body"),
+        ("zero truth convention", ("fix_samples", 2, 1), NIL, "fix observations"),
+        ("typed persistent entry", ("read_samples", 4, 3), NIL, "reader observations"),
+    ]
+    for label, path, value, expected in mutations:
+        changed = deepcopy(document)
+        parent = changed
+        for index in path[:-1]:
+            parent = parent[index]
+        assert parent[path[-1]] != value, label
+        parent[path[-1]] = value
+        reject(app_view.check, changed, expected)
+        reject(app_view.read_pinned, json.dumps(changed).encode(), "fixture digest")
+        print(f"Rejected APP-VIEW {label} mutation")
+
+
 if __name__ == "__main__":
     main()
+    test_app_view()

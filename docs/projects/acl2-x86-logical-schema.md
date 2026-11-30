@@ -44,7 +44,7 @@ are immediate roots.
 
 | Public operation | Positional field support | Remaining public operation proof |
 | --- | --- | --- |
-| `APP-VIEW/1` | Boolean | Persistent reader |
+| `APP-VIEW/1` | Boolean | Reader agreement proved for the field projection below |
 | `ENABLE-PERIPHERALS/1` | Boolean | Persistent reader |
 | `HANDLE-EXCEPTIONS/1` | Boolean | Persistent reader |
 | `INHIBIT-INTERRUPTS-ONE-INSTRUCTION/1` | Boolean | Persistent reader |
@@ -52,9 +52,10 @@ are immediate roots.
 | `!MS/2` | Unrestricted object missing | Persistent writer |
 | `RIP/1` | Signed 48-bit scalar missing | Persistent reader |
 
-The report records the earlier MS and FAULT reader agreement and this
-PR's APP-VIEW foundation checks by operation. Other entries are marked
-unproved. Literal reachability is the scope of the prioritization.
+The schema report records the earlier MS and FAULT reader agreement and
+the APP-VIEW foundation checks by operation. The persistent reader
+bridge has its own evidence below. Literal reachability is the scope
+of the prioritization.
 [Step closure](acl2-x86-step-closure.md) · [Checker and report command][checker]
 
 ## Checked projection
@@ -65,12 +66,70 @@ Lean checks the pinned `APP-VIEW$CP`, `APP-VIEW$C`, and
 checked field order and is also present in both exported bodies.
 Read-after-write holds for arbitrary logical objects. Recognition
 preservation assumes a recognized positional record and the selected
-Boolean slot in its schema, and writes an ACL2 Boolean. The next public
-reader obligation is agreement with persistent `XR :APP-VIEW NIL` on
-the encoded record. The proof covers the foundation projection only.
-Live or raw execution and the full `X86-CORR` relation are outside this
-correspondence.
+Boolean slot in its schema, and writes an ACL2 Boolean.
 [Selected proof][proofs] · [Logical EQ and BOOLEANP][booleanp]
+
+## Persistent APP-VIEW
+
+The public `X86ISA::APP-VIEW` has the unary logical body
+`(APP-VIEW$A X86)`. Its logical method has ordinary object input and
+output and calls `(XR ':APP-VIEW 'NIL X86$A)`. The tuple's foundation
+method is the checked `APP-VIEW$C` positional reader. The public
+recognizer calls `X86$AP`. Its logical constructor `CREATE-X86$A`
+returns NIL. [Selected certified bodies and signatures][app-fixture]
+
+The extractor rebuilds the pinned generator expansion from the live
+field declarations and matches its DEFSTOBJ and DEFABSSTOBJ-EVENTS
+against the certificate. The generator keeps `X86-CORR` local to an
+encapsulate. Its APP-VIEW clause equates `APP-VIEW$A` and
+`APP-VIEW$C` on the respective logical objects. The fixture keeps that
+one clause and the exact creator, reader and writer obligations computed
+by ACL2's DEFABSSTOBJ formula builders. The reader returns an ordinary
+value, so it generates a correspondence conclusion and no state
+preservation conclusion. ACL2 finds the selected reader and writer
+guard transfer formulas tautological. [Generator][generator] · [ACL2 formula builders][obligations]
+
+Lean defines the field relation using two independent projections.
+On the foundation side it reads the checked positional slot. On the
+persistent side it tests membership of the scalar key `(:APP-VIEW)` in
+the entry spine selected by `X86REC-TO-MTR`. A missing key means T.
+An accepted entry for this key can only store NIL, since the entry
+recognizer enforces the Boolean type and excludes the default T.
+The proof uses the strict order on accepted entries to show that XR
+cannot skip a later matching key when it returns the default early.
+It proves a Boolean result and equivalence of the representation
+relation with the selected native correspondence clause.
+`X86REC-TO-MTR` can preserve accepted entries with a non-NIL bad tail,
+and the checked reader agrees with ACL2's observations on those
+objects as well. [Representation relation][app-defs] · [Lean bridge][app-thms]
+
+The creator proof covers recognition of NIL and reduces initialization
+correspondence to the declared slot value T. The abstract writer
+`!APP-VIEW$A` calls XW, whose record setter applies `BOOL-FIX$INLINE`
+before insertion or removal. It stores NIL and omits T. The fix maps
+any non-NIL object, including integer zero, to T and preserves both
+Booleans. The fixture pins the generic native read-after-write formula
+`XR-OF-XW-INTRA-FIELD` and recognizer preservation `X86P-XW`.
+Lean proves that for a Boolean write, the projected correspondence
+obligation is exactly that the persistent result exposes the written
+bit. The native writer formulas and observations supply source evidence.
+Full writer correspondence, the other `X86-CORR` conjuncts, and raw
+stobj behavior are outside the Lean bridge. [Native writer evidence][app-fixture] · [Projected laws][app-thms]
+
+### Step integration boundary
+
+The existing step equation takes any `Object` and the residual
+`APP-VIEW/1` binding is quantified over all such inputs.
+In particular, the same NIL object reads as T in the persistent
+model and as NIL at the foundation slot. The checked body reads
+APP-VIEW at step entry. Using the foundation read at that site
+requires a paired state representation satisfying the projected
+relation at each step entry, including input to recursive X86-RUN
+calls. A domain closure proof must show that each reachable branch
+and supplied state-returning frontier operation, with its returned
+state projection, transports related states to the next entry.
+The two defining equations, `X86-RUN-HALTED`, and the 24-root
+frontier retain their current statements. [Pinned step][step] · [Frontier theorems][frontier]
 
 ## Reproduce
 
@@ -87,12 +146,19 @@ python3 -I tools/acl2-x86isa/check_logical_schema.py --checkout "$acl2_source" -
 cmp "$work/first.json" "$work/second.json"
 cmp "$work/first.json" corpus/acl2/x86-logical-schema/acl2-8.7.json
 python3 -I tools/acl2-x86isa/check_logical_schema.py --report "$work/prioritized-fields.json"
+python3 -I tools/acl2-x86isa/check_app_view.py --checkout "$acl2_source" --emit "$work/app-first.json"
+python3 -I tools/acl2-x86isa/check_app_view.py --checkout "$acl2_source" --emit "$work/app-second.json"
+cmp "$work/app-first.json" "$work/app-second.json"
+cmp "$work/app-first.json" corpus/acl2/x86-logical-schema/app-view-8.7.json
+python3 -I tools/acl2-x86isa/check_app_view.py
 python3 -I tests/acl2/check_logical_schema.py
-lake build --wfail +Silmaril.Logic.ACL2.X86Schema.Tests +Silmaril.Logic.ACL2.Standard.FixedLayout.Tests
+lake build --wfail +Silmaril.Logic.ACL2.X86Schema.Tests +Silmaril.Logic.ACL2.Standard.FixedLayout.Tests +Silmaril.Logic.ACL2.X86Run.WithStep.Frontier.Tests
 ```
 
 The schema SHA-256 is
 `33a7676848586fdedbd2ad0891ca73f17ae566fafc4fa47be849e27d45d76258`.
+The APP-VIEW fixture SHA-256 is
+`76f162514c33940a16ca5ae2247245b5ceb0732940dbb84e227816f9d9e2f1ca`.
 The selected-source and mutation checks include field order, type, method
 arity, stobj direction, child metadata, and the read/write projection.
 The Lean target audits its public declarations and dependencies against
@@ -107,3 +173,9 @@ the repository's three-axiom ceiling.
 [slot]: ../../Silmaril/Logic/ACL2/Standard/FixedLayout/Schema/Defs.lean
 [proofs]: ../../Silmaril/Logic/ACL2/X86Schema/Thms.lean
 [booleanp]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/axioms.lisp#L2073
+[app-fixture]: ../../corpus/acl2/x86-logical-schema/app-view-8.7.json
+[app-defs]: ../../Silmaril/Logic/ACL2/X86Schema/AppView/Defs.lean
+[app-thms]: ../../Silmaril/Logic/ACL2/X86Schema/AppView/Thms.lean
+[obligations]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/other-events.lisp#L22563
+[step]: ../../Silmaril/Logic/ACL2/X86Step/Source.lean
+[frontier]: ../../Silmaril/Logic/ACL2/X86Run/WithStep/Frontier/Thms.lean

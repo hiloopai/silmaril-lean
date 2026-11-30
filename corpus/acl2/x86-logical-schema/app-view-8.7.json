@@ -1,0 +1,69 @@
+{
+  "acl2_commit": "bc6f4f49e81a0711214a8d91f0d06e0e084d2204",
+  "acl2_tree": "66d80ea68f664b931f8982b607fe2305f3cec0e4",
+  "x86isa_exec": "nil",
+  "book": "projects/x86isa/machine/x86.lisp",
+  "book_sha256": "e73251b5ea07fdb524d3530006ed268be9ebe1756d9e85abb29d34d08c006f85",
+  "schema_sha256": "33a7676848586fdedbd2ad0891ca73f17ae566fafc4fa47be849e27d45d76258",
+  "interface": [
+    ["symbol","X86ISA","X86"],
+    ["symbol","X86ISA","X86$C"],
+    ["symbol","X86ISA","X86-CORR"],
+    [["symbol","X86ISA","APP-VIEW"],["symbol","X86ISA","APP-VIEW$A"],["symbol","X86ISA","APP-VIEW$C"]],
+    [["symbol","X86ISA","!APP-VIEW"],["symbol","X86ISA","!APP-VIEW$A"],["symbol","X86ISA","UPDATE-APP-VIEW$C"]],
+    [["symbol","X86ISA","X86P"],["symbol","X86ISA","X86$AP"],["symbol","X86ISA","X86$CP"]],
+    [["symbol","X86ISA","CREATE-X86"],["symbol","X86ISA","CREATE-X86$A"],["symbol","X86ISA","CREATE-X86$C"]]
+  ],
+  "corr_clause": [
+    ["symbol","X86ISA","X86-CORR"],
+    [["symbol","X86ISA","X86$C"],["symbol","X86ISA","X86$A"]],
+    [["symbol","COMMON-LISP","EQUAL"],[["symbol","X86ISA","APP-VIEW$A"],["symbol","X86ISA","X86$A"]],[["symbol","X86ISA","APP-VIEW$C"],["symbol","X86ISA","X86$C"]]]
+  ],
+  "definitions": [
+    [[["symbol","X86ISA","APP-VIEW"],1,[["symbol","X86ISA","X86"]],[["symbol","X86ISA","X86"]],[["symbol","COMMON-LISP","NIL"]],["symbol","KEYWORD","COMMON-LISP-COMPLIANT"],["symbol","X86ISA","X86"]],[["symbol","X86ISA","APP-VIEW$A"],["symbol","X86ISA","X86"]],[["symbol","COMMON-LISP","QUOTE"],["symbol","COMMON-LISP","T"]]],
+    [[["symbol","X86ISA","APP-VIEW$A"],1,[["symbol","X86ISA","X86$A"]],[["symbol","COMMON-LISP","NIL"]],[["symbol","COMMON-LISP","NIL"]],["symbol","KEYWORD","COMMON-LISP-COMPLIANT"],["symbol","COMMON-LISP","NIL"]],[["symbol","X86ISA","XR"],[["symbol","COMMON-LISP","QUOTE"],["symbol","KEYWORD","APP-VIEW"]],[["symbol","COMMON-LISP","QUOTE"],["symbol","COMMON-LISP","NIL"]],["symbol","X86ISA","X86$A"]],[["symbol","COMMON-LISP","QUOTE"],["symbol","COMMON-LISP","T"]]],
+    [[["symbol","X86ISA","!APP-VIEW"],2,[["symbol","ACL2","V"],["symbol","X86ISA","X86"]],[["symbol","COMMON-LISP","NIL"],["symbol","X86ISA","X86"]],[["symbol","X86ISA","X86"]],["symbol","KEYWORD","COMMON-LISP-COMPLIANT"],["symbol","X86ISA","X86"]],[["symbol","X86ISA","!APP-VIEW$A"],["symbol","ACL2","V"],["symbol","X86ISA","X86"]],[["symbol","ACL2","BOOLEANP"],["symbol","ACL2","V"]]],
+    [[["symbol","X86ISA","!APP-VIEW$A"],2,[["symbol","ACL2","V"],["symbol","X86ISA","X86$A"]],[["symbol","COMMON-LISP","NIL"],["symbol","COMMON-LISP","NIL"]],[["symbol","COMMON-LISP","NIL"]],["symbol","KEYWORD","COMMON-LISP-COMPLIANT"],["symbol","COMMON-LISP","NIL"]],[["symbol","X86ISA","XW"],[["symbol","COMMON-LISP","QUOTE"],["symbol","KEYWORD","APP-VIEW"]],[["symbol","COMMON-LISP","QUOTE"],["symbol","COMMON-LISP","NIL"]],["symbol","ACL2","V"],["symbol","X86ISA","X86$A"]],[["symbol","ACL2","BOOLEANP"],["symbol","ACL2","V"]]],
+    [[["symbol","X86ISA","X86P"],1,[["symbol","X86ISA","X86"]],[["symbol","X86ISA","X86"]],[["symbol","COMMON-LISP","NIL"]],["symbol","KEYWORD","COMMON-LISP-COMPLIANT"],["symbol","X86ISA","X86"]],[["symbol","X86ISA","X86$AP"],["symbol","X86ISA","X86"]],[["symbol","COMMON-LISP","QUOTE"],["symbol","COMMON-LISP","T"]]],
+    [[["symbol","X86ISA","CREATE-X86$A"],0,["symbol","COMMON-LISP","NIL"],["symbol","COMMON-LISP","NIL"],[["symbol","COMMON-LISP","NIL"]],["symbol","KEYWORD","COMMON-LISP-COMPLIANT"],["symbol","COMMON-LISP","NIL"]],[["symbol","COMMON-LISP","QUOTE"],["symbol","COMMON-LISP","NIL"]],[["symbol","COMMON-LISP","QUOTE"],["symbol","COMMON-LISP","T"]]],
+    [[["symbol","X86ISA","XW"],4,[["symbol","RSTOBJ2","FLD"],["symbol","RSTOBJ2","INDEX"],["symbol","RSTOBJ2","VAL"],["symbol","X86ISA","X86$A"]],[["symbol","COMMON-LISP","NIL"],["symbol","COMMON-LISP","NIL"],["symbol","COMMON-LISP","NIL"],["symbol","COMMON-LISP","NIL"]],[["symbol","COMMON-LISP","NIL"]],["symbol","KEYWORD","COMMON-LISP-COMPLIANT"],["symbol","COMMON-LISP","NIL"]],[["symbol","X86ISA","X86REC-SET"],[["symbol","COMMON-LISP","CONS"],["symbol","RSTOBJ2","FLD"],["symbol","RSTOBJ2","INDEX"]],["symbol","RSTOBJ2","VAL"],["symbol","X86ISA","X86$A"]],[["symbol","COMMON-LISP","QUOTE"],["symbol","COMMON-LISP","T"]]],
+    [[["symbol","X86ISA","X86REC-SET"],3,[["symbol","ACL2","K"],["symbol","ACL2","V"],["symbol","ACL2","R"]],[["symbol","COMMON-LISP","NIL"],["symbol","COMMON-LISP","NIL"],["symbol","COMMON-LISP","NIL"]],[["symbol","COMMON-LISP","NIL"]],["symbol","KEYWORD","COMMON-LISP-COMPLIANT"],["symbol","COMMON-LISP","NIL"]],[[["symbol","COMMON-LISP","LAMBDA"],[["symbol","RSTOBJ2","REC"],["symbol","ACL2","V"],["symbol","ACL2","K"]],[[["symbol","COMMON-LISP","LAMBDA"],[["symbol","RSTOBJ2","REC1"],["symbol","ACL2","K"],["symbol","ACL2","V"],["symbol","RSTOBJ2","REC"]],[[["symbol","COMMON-LISP","LAMBDA"],[["symbol","RSTOBJ2","BAD"],["symbol","RSTOBJ2","REC1"],["symbol","ACL2","V"],["symbol","ACL2","K"]],[[["symbol","COMMON-LISP","LAMBDA"],[["symbol","RSTOBJ2","NEW-REC1"],["symbol","RSTOBJ2","BAD"]],[["symbol","COMMON-LISP","IF"],["symbol","RSTOBJ2","NEW-REC1"],[["symbol","COMMON-LISP","CONS"],["symbol","RSTOBJ2","NEW-REC1"],["symbol","RSTOBJ2","BAD"]],["symbol","RSTOBJ2","BAD"]]],[["symbol","X86ISA","X86REC-SET1"],["symbol","ACL2","K"],[["symbol","X86ISA","X86-ELEM-FIX-TOP"],["symbol","ACL2","K"],["symbol","ACL2","V"]],["symbol","RSTOBJ2","REC1"]],["symbol","RSTOBJ2","BAD"]]],[["symbol","COMMON-LISP","CDR"],["symbol","RSTOBJ2","REC"]],["symbol","RSTOBJ2","REC1"],["symbol","ACL2","V"],["symbol","ACL2","K"]]],[["symbol","COMMON-LISP","CAR"],["symbol","RSTOBJ2","REC"]],["symbol","ACL2","K"],["symbol","ACL2","V"],["symbol","RSTOBJ2","REC"]]],[["symbol","X86ISA","X86REC-TO-MTR"],["symbol","ACL2","R"]],["symbol","ACL2","V"],["symbol","ACL2","K"]],[["symbol","COMMON-LISP","QUOTE"],["symbol","COMMON-LISP","T"]]],
+    [[["symbol","X86ISA","X86REC-SET1"],3,[["symbol","ACL2","K"],["symbol","ACL2","V"],["symbol","ACL2","R"]],[["symbol","COMMON-LISP","NIL"],["symbol","COMMON-LISP","NIL"],["symbol","COMMON-LISP","NIL"]],[["symbol","COMMON-LISP","NIL"]],["symbol","KEYWORD","COMMON-LISP-COMPLIANT"],["symbol","COMMON-LISP","NIL"]],[["symbol","COMMON-LISP","IF"],[["symbol","COMMON-LISP","IF"],[["symbol","COMMON-LISP","ENDP"],["symbol","ACL2","R"]],[["symbol","COMMON-LISP","ENDP"],["symbol","ACL2","R"]],[["symbol","ACL2","<<"],["symbol","ACL2","K"],[["symbol","COMMON-LISP","CAR"],[["symbol","COMMON-LISP","CAR"],["symbol","ACL2","R"]]]]],[["symbol","COMMON-LISP","IF"],[["symbol","COMMON-LISP","EQUAL"],["symbol","ACL2","V"],[["symbol","X86ISA","X86-ELEM-DEFAULT-TOP"],["symbol","ACL2","K"]]],["symbol","ACL2","R"],[["symbol","COMMON-LISP","CONS"],[["symbol","COMMON-LISP","CONS"],["symbol","ACL2","K"],["symbol","ACL2","V"]],["symbol","ACL2","R"]]],[["symbol","COMMON-LISP","IF"],[["symbol","COMMON-LISP","EQUAL"],["symbol","ACL2","K"],[["symbol","COMMON-LISP","CAR"],[["symbol","COMMON-LISP","CAR"],["symbol","ACL2","R"]]]],[["symbol","COMMON-LISP","IF"],[["symbol","COMMON-LISP","EQUAL"],["symbol","ACL2","V"],[["symbol","X86ISA","X86-ELEM-DEFAULT-TOP"],["symbol","ACL2","K"]]],[["symbol","COMMON-LISP","CDR"],["symbol","ACL2","R"]],[["symbol","COMMON-LISP","CONS"],[["symbol","COMMON-LISP","CONS"],["symbol","ACL2","K"],["symbol","ACL2","V"]],[["symbol","COMMON-LISP","CDR"],["symbol","ACL2","R"]]]],[["symbol","COMMON-LISP","CONS"],[["symbol","COMMON-LISP","CAR"],["symbol","ACL2","R"]],[["symbol","X86ISA","X86REC-SET1"],["symbol","ACL2","K"],["symbol","ACL2","V"],[["symbol","COMMON-LISP","CDR"],["symbol","ACL2","R"]]]]]],[["symbol","X86ISA","X86REC-P1"],["symbol","ACL2","R"]]],
+    [[["symbol","X86ISA","X86-ELEM-FIX-TOP"],2,[["symbol","RSTOBJ2","KEY"],["symbol","ACL2","X"]],[["symbol","COMMON-LISP","NIL"],["symbol","COMMON-LISP","NIL"]],[["symbol","COMMON-LISP","NIL"]],["symbol","KEYWORD","COMMON-LISP-COMPLIANT"],["symbol","COMMON-LISP","NIL"]],[["symbol","X86ISA","X86-ELEM-FIX"],[["symbol","COMMON-LISP","CAR"],["symbol","RSTOBJ2","KEY"]],["symbol","ACL2","X"]],[["symbol","COMMON-LISP","QUOTE"],["symbol","COMMON-LISP","T"]]],
+    [[["symbol","ACL2","BOOL-FIX$INLINE"],1,[["symbol","ACL2","X"]],[["symbol","COMMON-LISP","NIL"]],[["symbol","COMMON-LISP","NIL"]],["symbol","KEYWORD","COMMON-LISP-COMPLIANT"],["symbol","COMMON-LISP","NIL"]],[["symbol","COMMON-LISP","IF"],["symbol","ACL2","X"],[["symbol","COMMON-LISP","QUOTE"],["symbol","COMMON-LISP","T"]],[["symbol","COMMON-LISP","QUOTE"],["symbol","COMMON-LISP","NIL"]]],[["symbol","COMMON-LISP","QUOTE"],["symbol","COMMON-LISP","T"]]]
+  ],
+  "fix_case": [
+    [["symbol","X86ISA","X86-ELEM-FIX"],2,[["symbol","RSTOBJ2","KEY"],["symbol","ACL2","X"]],[["symbol","COMMON-LISP","NIL"],["symbol","COMMON-LISP","NIL"]],[["symbol","COMMON-LISP","NIL"]],["symbol","KEYWORD","COMMON-LISP-COMPLIANT"],["symbol","COMMON-LISP","NIL"]],
+    [["symbol","COMMON-LISP","EQL"],["symbol","RSTOBJ2","KEY"],[["symbol","COMMON-LISP","QUOTE"],["symbol","KEYWORD","APP-VIEW"]]],
+    [["symbol","ACL2","BOOL-FIX$INLINE"],["symbol","ACL2","X"]]
+  ],
+  "obligations": [
+    [["symbol","X86ISA","CREATE-X86{CORRESPONDENCE}"],[["symbol","X86ISA","X86-CORR"],[["symbol","X86ISA","CREATE-X86$C"]],[["symbol","X86ISA","CREATE-X86$A"]]]],
+    [["symbol","X86ISA","CREATE-X86{PRESERVED}"],[["symbol","X86ISA","X86$AP"],[["symbol","X86ISA","CREATE-X86$A"]]]],
+    [["symbol","X86ISA","APP-VIEW{CORRESPONDENCE}"],[["symbol","ACL2","IMPLIES"],[["symbol","X86ISA","X86-CORR"],["symbol","X86ISA","X86$C"],["symbol","X86ISA","X86"]],[["symbol","COMMON-LISP","EQUAL"],[["symbol","X86ISA","APP-VIEW$C"],["symbol","X86ISA","X86$C"]],[["symbol","X86ISA","APP-VIEW$A"],["symbol","X86ISA","X86"]]]]],
+    [["symbol","X86ISA","!APP-VIEW{CORRESPONDENCE}"],[["symbol","ACL2","IMPLIES"],[["symbol","COMMON-LISP","IF"],[["symbol","X86ISA","X86-CORR"],["symbol","X86ISA","X86$C"],["symbol","X86ISA","X86"]],[["symbol","ACL2","BOOLEANP"],["symbol","ACL2","V"]],[["symbol","COMMON-LISP","QUOTE"],["symbol","COMMON-LISP","NIL"]]],[["symbol","X86ISA","X86-CORR"],[["symbol","X86ISA","UPDATE-APP-VIEW$C"],["symbol","ACL2","V"],["symbol","X86ISA","X86$C"]],[["symbol","X86ISA","!APP-VIEW$A"],["symbol","ACL2","V"],["symbol","X86ISA","X86"]]]]],
+    [["symbol","X86ISA","!APP-VIEW{PRESERVED}"],[["symbol","ACL2","IMPLIES"],[["symbol","COMMON-LISP","IF"],[["symbol","X86ISA","X86$AP"],["symbol","X86ISA","X86"]],[["symbol","ACL2","BOOLEANP"],["symbol","ACL2","V"]],[["symbol","COMMON-LISP","QUOTE"],["symbol","COMMON-LISP","NIL"]]],[["symbol","X86ISA","X86$AP"],[["symbol","X86ISA","!APP-VIEW$A"],["symbol","ACL2","V"],["symbol","X86ISA","X86"]]]]],
+    ["symbol","COMMON-LISP","NIL"],
+    ["symbol","COMMON-LISP","NIL"]
+  ],
+  "theorems": [
+    [["symbol","X86ISA","ELEM-P-OF-XR-APP-VIEW"],[["symbol","ACL2","BOOLEANP"],[["symbol","X86ISA","XR"],[["symbol","COMMON-LISP","QUOTE"],["symbol","KEYWORD","APP-VIEW"]],["symbol","ACL2","I"],["symbol","X86ISA","X86$A"]]]],
+    [["symbol","X86ISA","XR-OF-NIL"],[["symbol","COMMON-LISP","EQUAL"],[["symbol","X86ISA","XR"],["symbol","RSTOBJ2","FLD"],["symbol","ACL2","I"],[["symbol","COMMON-LISP","QUOTE"],["symbol","COMMON-LISP","NIL"]]],[["symbol","X86ISA","X86-ELEM-DEFAULT"],["symbol","RSTOBJ2","FLD"]]]],
+    [["symbol","X86ISA","X86P-XW"],[["symbol","ACL2","IMPLIES"],[["symbol","X86ISA","X86P"],["symbol","X86ISA","X86"]],[["symbol","X86ISA","X86P"],[["symbol","X86ISA","XW"],["symbol","X86ISA","FLD"],["symbol","X86ISA","INDEX"],["symbol","X86ISA","VAL"],["symbol","X86ISA","X86"]]]]],
+    [["symbol","X86ISA","XR-OF-XW-INTRA-FIELD"],[["symbol","COMMON-LISP","EQUAL"],[["symbol","X86ISA","XR"],["symbol","RSTOBJ2","FLD"],["symbol","ACL2","I"],[["symbol","X86ISA","XW"],["symbol","RSTOBJ2","FLD"],["symbol","ACL2","J"],["symbol","ACL2","V"],["symbol","X86ISA","X86$A"]]],[["symbol","COMMON-LISP","IF"],[["symbol","COMMON-LISP","EQUAL"],["symbol","ACL2","I"],["symbol","ACL2","J"]],[["symbol","X86ISA","X86-ELEM-FIX"],["symbol","RSTOBJ2","FLD"],["symbol","ACL2","V"]],[["symbol","X86ISA","XR"],["symbol","RSTOBJ2","FLD"],["symbol","ACL2","I"],["symbol","X86ISA","X86$A"]]]]]
+  ],
+  "read_samples": [
+    [["symbol","KEYWORD","EMPTY"],["symbol","COMMON-LISP","NIL"],["symbol","COMMON-LISP","T"],["symbol","COMMON-LISP","T"]],
+    [["symbol","KEYWORD","STORED-FALSE"],[[[[["symbol","KEYWORD","APP-VIEW"]]]]],["symbol","COMMON-LISP","T"],["symbol","COMMON-LISP","NIL"]],
+    [["symbol","KEYWORD","OTHER-FIELD"],[[["pair",[["symbol","KEYWORD","FAULT"]],4]]],["symbol","COMMON-LISP","T"],["symbol","COMMON-LISP","T"]],
+    [["symbol","KEYWORD","LATER-KEY"],[[[[["symbol","KEYWORD","APP-VIEW"]]],["pair",[["symbol","KEYWORD","MS"]],3]]],["symbol","COMMON-LISP","T"],["symbol","COMMON-LISP","NIL"]],
+    [["symbol","KEYWORD","BAD-VALUE"],[[["pair",[["symbol","KEYWORD","APP-VIEW"]],2]]],["symbol","COMMON-LISP","NIL"],["symbol","COMMON-LISP","T"]],
+    [["symbol","KEYWORD","ATOM"],["symbol","KEYWORD","BAD"],["symbol","COMMON-LISP","NIL"],["symbol","COMMON-LISP","T"]],
+    [["symbol","KEYWORD","BAD-TAIL"],["pair",[[[["symbol","KEYWORD","APP-VIEW"]]]],["symbol","KEYWORD","BAD"]],["symbol","COMMON-LISP","NIL"],["symbol","COMMON-LISP","NIL"]]
+  ],
+  "fix_samples": [
+    [["symbol","COMMON-LISP","NIL"],["symbol","COMMON-LISP","NIL"],["symbol","COMMON-LISP","NIL"],[[[[["symbol","KEYWORD","APP-VIEW"]]]]]],
+    [["symbol","COMMON-LISP","T"],["symbol","COMMON-LISP","T"],["symbol","COMMON-LISP","T"],["symbol","COMMON-LISP","NIL"]],
+    [0,["symbol","COMMON-LISP","T"],["symbol","COMMON-LISP","T"],["symbol","COMMON-LISP","NIL"]]
+  ]
+}
