@@ -45,6 +45,24 @@ theorem ColumnsWire.field_at {bases : Bases} {body : KBytes} {fields : List Mixe
       ((descriptors.drop (Signed.bufferIndex (fields.map physical) position)).take (arity field)) column :=
   Proofs.Formats.Arrow.Dictionary.Stream.Mixed.Values.field_at wire fieldAt nodeAt columnAt
 
+theorem ColumnsWireUsing.field_at {bases : Bases} {α : Type} {bytes : α → KBytes}
+    {fields : List MixedValueField} {nodes : List FieldNode} {descriptors : List α} {batch : Batch}
+    (wire : ColumnsWireUsing bases bytes fields nodes descriptors batch) {position : Nat}
+    {field : MixedValueField} {node : FieldNode} {column : ObservedColumn}
+    (fieldAt : fields[position]? = some field) (nodeAt : nodes[position]? = some node)
+    (columnAt : batch[position]? = some column) :
+    ColumnWireUsing bases bytes field node
+      ((descriptors.drop (bufferIndex fields position)).take (arity field)) column :=
+  Proofs.Formats.Arrow.Dictionary.Stream.Mixed.Values.field_at_using wire fieldAt nodeAt columnAt
+
+theorem cells_typed_using {α : Type} (kind : Arrow.FieldType) (bytes : α → KBytes)
+    (descriptors : List α) {buffers : Body.ColumnBuffers}
+    (layout : Body.nextColumnUsing bytes kind descriptors = some (buffers, []))
+    {node : FieldNode} {cells : Column} (wire : Body.ColumnWire node buffers cells)
+    {cell : Option Value} (member : cell ∈ cells) : CellHasType kind cell :=
+  Proofs.Formats.Arrow.Dictionary.Stream.Mixed.Values.cells_typed_using kind bytes descriptors
+    layout wire.2.2.1 member
+
 /-- A live output from a dictionary expansion has the value type declared
 for that schema field, including when other IDs have different value types. -/
 theorem TraceWire.dictionary_cells_typed {limits : Limits} {input : KBytes} {trace : Trace}
@@ -79,6 +97,14 @@ theorem expanded_cell_typed {kind : Arrow.FieldType} {cells : Column}
     {values : Column} (expanded : Signed.referenceExpand cells indices = some values)
     {cell : Option Value} (member : cell ∈ values) : CellHasType kind cell :=
   Proofs.Formats.Arrow.Dictionary.Stream.Mixed.Values.expanded_cell_typed typed expanded member
+
+/-- Shared decoding for original or expanded descriptors in schema order. -/
+theorem Internal.columns_using_wire {bases : Bases} {α : Type} {bytes : α → KBytes}
+    {position : Nat} {bindings : List (Internal.Binding bases)} {nodes : List FieldNode}
+    {descriptors : List α} {batch : Batch}
+    (success : Internal.readColumnsUsing bytes position bindings nodes descriptors = .ok batch) :
+    ColumnsWireUsing bases bytes (bindings.map Internal.Binding.field) nodes descriptors batch :=
+  Proofs.Formats.Arrow.Dictionary.Stream.Mixed.Values.columns_using_wire success
 
 theorem Internal.decode_record_slice {limits : Stream.Limits} {input : KBytes} {start : Nat}
     {bases : Bases} {bindings : List (Internal.Binding bases)} {message : BatchMessage} {batch : Batch}

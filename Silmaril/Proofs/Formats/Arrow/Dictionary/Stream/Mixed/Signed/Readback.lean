@@ -312,7 +312,7 @@ private theorem records_wire {limits : Stream.Limits} {input : KBytes} {bases : 
     let result := readRecords limits input bindings perRow fuel rows cursor
     RecordsWire limits input bindings perRow fuel rows cursor result.1 result.2 := by
   dsimp only
-  rw [readRecords, readRecordsWith]
+  rw [readRecords, readRecordsWith, readRecordsUsing]
   cases next : nextRecord limits input bindings perRow fuel rows cursor with
   | error cause => exact .failed next
   | ok result =>

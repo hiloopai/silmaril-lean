@@ -115,14 +115,14 @@ theorem bases_wire {limits : Stream.Limits} {input : KBytes} {fields : List Mixe
         (bases_wire wf more base.entries base.next ((base.id, base.values) :: seen))
 termination_by fuel
 
-private theorem read_field_wire {bases : Bases} {body : KBytes} {position : Nat}
-    {binding : Binding bases} {node : FieldNode} {descriptors : List Buffer} {observed : ObservedColumn}
-    (success : readField body position node descriptors binding = .ok observed) :
-    ColumnWire bases body binding.field node descriptors observed := by
+private theorem read_field_using_wire {bases : Bases} {α : Type} {bytes : α → KBytes} {position : Nat}
+    {binding : Binding bases} {node : FieldNode} {descriptors : List α} {observed : ObservedColumn}
+    (success : readFieldUsing bytes position node descriptors binding = .ok observed) :
+    ColumnWireUsing bases bytes binding.field node descriptors observed := by
   cases binding with
   | plain field =>
-    unfold readField at success
-    cases layout : Body.nextColumn body field.type descriptors with
+    unfold readFieldUsing at success
+    cases layout : Body.nextColumnUsing bytes field.type descriptors with
     | none => simp [layout, throw] at success
     | some pair =>
       obtain ⟨buffers, remaining⟩ := pair
@@ -137,7 +137,7 @@ private theorem read_field_wire {bases : Bases} {body : KBytes} {position : Nat}
     rcases descriptors with _ | ⟨bitmap, _ | ⟨data, _ | ⟨extra, rest⟩⟩⟩
     · contradiction
     · contradiction
-    · unfold readField at success
+    · unfold readFieldUsing at success
       obtain ⟨indices, decoded, success⟩ := bind_ok success
       obtain ⟨values, expanded, accepted⟩ := bind_ok success
       cases accepted
@@ -147,11 +147,11 @@ private theorem read_field_wire {bases : Bases} {body : KBytes} {position : Nat}
         rfl, expanded⟩
     · contradiction
 
-private theorem columns_wire {bases : Bases} {body : KBytes} {position : Nat}
-    {bindings : List (Binding bases)} {nodes : List FieldNode} {descriptors : List Buffer}
+theorem columns_using_wire {bases : Bases} {α : Type} {bytes : α → KBytes} {position : Nat}
+    {bindings : List (Binding bases)} {nodes : List FieldNode} {descriptors : List α}
     {columns : Batch}
-    (success : readColumns body position bindings nodes descriptors = .ok columns) :
-    ColumnsWire bases body (bindings.map Binding.field) nodes descriptors columns := by
+    (success : readColumnsUsing bytes position bindings nodes descriptors = .ok columns) :
+    ColumnsWireUsing bases bytes (bindings.map Binding.field) nodes descriptors columns := by
   induction bindings generalizing position nodes descriptors columns with
   | nil => cases nodes <;> cases descriptors <;> cases success; exact .nil
   | cons binding bindings ih =>
@@ -161,7 +161,20 @@ private theorem columns_wire {bases : Bases} {body : KBytes} {position : Nat}
       obtain ⟨observed, decoded, success⟩ := bind_ok success
       obtain ⟨rest, accepted, exactColumns⟩ := bind_ok success
       cases exactColumns
-      exact .cons (read_field_wire decoded) (ih accepted)
+      exact .cons (read_field_using_wire decoded) (ih accepted)
+
+
+private theorem columns_wire {bases : Bases} {body : KBytes} {position : Nat}
+    {bindings : List (Binding bases)} {nodes : List FieldNode} {descriptors : List Buffer}
+    {columns : Batch}
+    (success : readColumns body position bindings nodes descriptors = .ok columns) :
+    ColumnsWire bases body (bindings.map Binding.field) nodes descriptors columns := by
+  have wire := columns_using_wire success
+  clear success
+  generalize bindings.map Binding.field = fields at wire ⊢
+  induction wire with
+  | nil => exact .nil
+  | cons column _ ih => exact .cons column ih
 
 theorem read_columns_first_failure {bases : Bases} {body : KBytes} {position : Nat}
     {bindings : List (Binding bases)} {nodes : List FieldNode} {descriptors : List Buffer}
@@ -179,27 +192,30 @@ theorem read_columns_first_failure {bases : Bases} {body : KBytes} {position : N
     cases nodes with
     | nil => cases failed; exact .missingNode
     | cons node nodes =>
-      cases head : readField body position node (descriptors.take (arity binding.field)) binding with
+      change readColumnsUsing (Body.sliceBuffer body) position (binding :: bindings) (node :: nodes)
+        descriptors = .error error at failed
+      cases head : readFieldUsing (Body.sliceBuffer body) position node
+          (descriptors.take (arity binding.field)) binding with
       | error cause =>
-        simp [readColumns, head, Bind.bind, Except.bind] at failed
+        simp [readColumnsUsing, head, Bind.bind, Except.bind] at failed
         cases failed
         exact .here head
       | ok observed =>
-        cases tail : readColumns body (position + 1) bindings nodes (descriptors.drop (arity binding.field)) with
+        cases tail : readColumnsUsing (Body.sliceBuffer body) (position + 1) bindings nodes (descriptors.drop (arity binding.field)) with
         | ok =>
-          simp [readColumns, head, tail, Bind.bind, Except.bind, Pure.pure, Except.pure] at failed
+          simp [readColumnsUsing, head, tail, Bind.bind, Except.bind, Pure.pure, Except.pure] at failed
         | error cause =>
-          simp [readColumns, head, tail, Bind.bind, Except.bind] at failed
+          simp [readColumnsUsing, head, tail, Bind.bind, Except.bind] at failed
           cases failed
-          exact .later (read_field_wire head) (ih tail)
+          exact .later (read_field_using_wire head) (ih tail)
 
-theorem field_at {bases : Bases} {body : KBytes} {fields : List MixedValueField}
-    {nodes : List FieldNode} {descriptors : List Buffer} {batch : Batch}
-    (wire : ColumnsWire bases body fields nodes descriptors batch) {position : Nat}
+theorem field_at_using {bases : Bases} {α : Type} {bytes : α → KBytes} {fields : List MixedValueField}
+    {nodes : List FieldNode} {descriptors : List α} {batch : Batch}
+    (wire : ColumnsWireUsing bases bytes fields nodes descriptors batch) {position : Nat}
     {field : MixedValueField} {node : FieldNode} {column : ObservedColumn}
     (fieldAt : fields[position]? = some field) (nodeAt : nodes[position]? = some node)
     (columnAt : batch[position]? = some column) :
-    ColumnWire bases body field node
+    ColumnWireUsing bases bytes field node
       ((descriptors.drop (Mixed.Signed.bufferIndex (fields.map physical) position)).take (arity field)) column := by
   induction wire generalizing position with
   | nil => simp at fieldAt
@@ -213,6 +229,22 @@ theorem field_at {bases : Bases} {body : KBytes} {fields : List MixedValueField}
       simp only [List.getElem?_cons_succ] at fieldAt nodeAt columnAt
       simpa only [List.map_cons, Mixed.Signed.bufferIndex, arity, List.drop_drop, Nat.add_comm] using
         ih fieldAt nodeAt columnAt
+
+theorem field_at {bases : Bases} {body : KBytes} {fields : List MixedValueField}
+    {nodes : List FieldNode} {descriptors : List Buffer} {batch : Batch}
+    (wire : ColumnsWire bases body fields nodes descriptors batch) {position : Nat}
+    {field : MixedValueField} {node : FieldNode} {column : ObservedColumn}
+    (fieldAt : fields[position]? = some field) (nodeAt : nodes[position]? = some node)
+    (columnAt : batch[position]? = some column) :
+    ColumnWire bases body field node
+      ((descriptors.drop (Mixed.Signed.bufferIndex (fields.map physical) position)).take (arity field)) column :=
+  by
+    have usingWire : ColumnsWireUsing bases (Body.sliceBuffer body) fields nodes descriptors batch := by
+      clear fieldAt nodeAt columnAt
+      induction wire with
+      | nil => exact .nil
+      | cons column _ ih => exact .cons column ih
+    exact field_at_using usingWire fieldAt nodeAt columnAt
 
 theorem decode_first_field_failure {limits : Stream.Limits} {input : KBytes} {start : Nat}
     {bases : Bases} {bindings : List (Binding bases)} {message : BatchMessage} {cause : Error}
@@ -300,7 +332,7 @@ private theorem records_wire {limits : Stream.Limits} {input : KBytes} {bases : 
     let result := readRecordsWith input (nextRecord limits input bindings perRow) fuel rows cursor
     RecordsWire limits input bindings perRow fuel rows cursor result.1 result.2 := by
   dsimp only
-  rw [readRecordsWith]
+  rw [readRecordsWith, Mixed.Signed.Internal.readRecordsUsing]
   cases next : nextRecord limits input bindings perRow fuel rows cursor with
   | error cause => exact .failed next
   | ok result =>
@@ -402,8 +434,8 @@ theorem base_uses_schema {limits : Limits} {input : KBytes} {trace : Trace}
   obtain ⟨_, pass, _, _, _, _, bases, exactBases, _⟩ := wire.schema
   exact base_member_wire bases (by simpa only [exactBases, List.mem_reverse] using member) (by simp)
 
-private theorem cells_typed (kind : Arrow.FieldType) (body : KBytes) (descriptors : List Buffer)
-    {buffers : Body.ColumnBuffers} (layout : Body.nextColumn body kind descriptors = some (buffers, []))
+theorem cells_typed_using {α : Type} (kind : Arrow.FieldType) (bytes : α → KBytes) (descriptors : List α)
+    {buffers : Body.ColumnBuffers} (layout : Body.nextColumnUsing bytes kind descriptors = some (buffers, []))
     {rows : List Nat} {cells : Column} (wire : Body.CellsWire buffers rows cells)
     {cell : Option Value} (member : cell ∈ cells) : CellHasType kind cell := by
   induction rows generalizing cells with
@@ -417,7 +449,7 @@ private theorem cells_typed (kind : Arrow.FieldType) (body : KBytes) (descriptor
       · subst cell
         obtain ⟨valid, _, atRow⟩ := atRow
         cases kind <;> rcases descriptors with _ | ⟨bitmap, _ | ⟨data, _ | ⟨payload, rest⟩⟩⟩ <;>
-          simp [Body.nextColumn] at layout
+          simp [Body.nextColumnUsing] at layout
         · obtain ⟨rfl, _⟩ := layout
           obtain ⟨word, _, rfl⟩ := atRow
           cases valid <;> trivial
@@ -437,7 +469,7 @@ theorem base_column_typed {input : KBytes} {start : Nat} {message : BatchMessage
     (original : Stream.ColumnWire input start message (baseField kind) cells)
     {cell : Option Value} (selected : cell ∈ cells) : CellHasType kind cell := by
   obtain ⟨_, _, _, _, _, _, _, layout, column⟩ := original
-  exact cells_typed kind _ _ layout column.2.2.1 selected
+  exact cells_typed_using kind _ _ layout column.2.2.1 selected
 
 theorem base_cells_typed {limits : Limits} {input : KBytes} {trace : Trace}
     (wire : TraceWire limits input trace) {id : Int} {values : TypedColumn}

@@ -35,7 +35,8 @@ external dictionaries remain outside this profile. [Frame decoder][frame] ·
 output by ordinal. A compressed output has an exact envelope and checked
 raw-block denotation over that original payload. The typed dictionary stream
 reader, feature validation at Schema opening, and stream-wide budgets are
-outside this prerequisite. [Proof interface][thms]
+provided by the separate typed stream profile. [Proof interface][thms] ·
+[Typed LZ4 streams](arrow-ipc-typed-lz4-stream.md)
 
 ## PyArrow interoperability
 

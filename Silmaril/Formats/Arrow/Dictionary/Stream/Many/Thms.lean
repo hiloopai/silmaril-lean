@@ -70,6 +70,18 @@ theorem physical_columns_wire {limits : Stream.Limits} {input : KBytes} {start :
         message.metadata.buffers columns :=
   Proofs.Formats.Arrow.Dictionary.Stream.Many.physical_columns_wire wf success
 
+theorem next_record_frame_using_wire {α : Type}
+    {parse : Arrow.Limits → KBytes → Except Arrow.Error BatchMessage}
+    {limits : Stream.Limits} {input : KBytes} {bases : List (Int × α)}
+    {fuel : Nat} {cursor : Cursor} {result : Option (Nat × BatchMessage)}
+    (wf : input.wf = true) (success : nextRecordFrame limits input bases fuel cursor
+      (Stream.Internal.readNextUsing parse limits input) = .ok result) :
+    match result with
+    | none => EnvelopeWire limits.ipc input.toList cursor.offset .eos
+    | some (size, message) =>
+      fuel ≠ 0 ∧ MessageWireUsing parse limits input cursor.offset size message ∧ message.kind = .record :=
+  by cases result <;> exact Proofs.Formats.Arrow.Dictionary.Stream.Many.next_record_frame_using_wire wf success
+
 theorem next_record_frame_wire {α : Type} {limits : Stream.Limits} {input : KBytes}
     {bases : List (Int × α)} {fuel : Nat} {cursor : Cursor} {result : Option (Nat × BatchMessage)}
     (wf : input.wf = true) (success : nextRecordFrame limits input bases fuel cursor = .ok result) :

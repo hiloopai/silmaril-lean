@@ -260,10 +260,10 @@ def decodeRecord (limits : Stream.Limits) (input : KBytes) (start : Nat) {bases 
   decodeRecordWith limits input start (bindings.map (layoutField ∘ Binding.field))
     (fun body => readColumns body 0 bindings) message
 
-structure RecordStep (α : Type := Batch) where
+structure RecordStep (α : Type := Batch) (σ : Type := Cursor) where
   batch : α
   rows : Nat
-  next : Cursor
+  next : σ
 
 def nextRecordWith {α β : Type} (limits : Stream.Limits) (input : KBytes) (bases : List (Int × β))
     (decode : Nat → BatchMessage → Except Error α) (perRow fuel rows : Nat) (cursor : Cursor) :
@@ -281,19 +281,23 @@ def nextRecord (limits : Stream.Limits) (input : KBytes) {bases : Many.Bases}
     (bindings : List (Binding bases)) :=
   nextRecordWith limits input bases (fun start => decodeRecord limits input start bindings)
 
-def readRecordsWith {α : Type} (input : KBytes)
-    (nextRecord : Nat → Nat → Cursor → Except Error (Option (RecordStep α))) :
-    Nat → Nat → Cursor → List α × Termination
+def readRecordsUsing {α σ ε τ : Type} (refuse : σ → ε → τ) (finish : σ → τ) (limit : ε)
+    (nextRecord : Nat → Nat → σ → Except ε (Option (RecordStep α σ))) :
+    Nat → Nat → σ → List α × τ
   | fuel, rows, cursor =>
     match nextRecord fuel rows cursor with
-    | .error cause => ([], fail cursor cause)
-    | .ok none => ([], finish input cursor)
+    | .error cause => ([], refuse cursor cause)
+    | .ok none => ([], finish cursor)
     | .ok (some accepted) =>
       match fuel with
-      | 0 => ([], fail cursor (.stream (.frame .batchLimit)))
+      | 0 => ([], refuse cursor limit)
       | more + 1 =>
-        let (batches, stop) := readRecordsWith input nextRecord more accepted.rows accepted.next
+        let (batches, stop) := readRecordsUsing refuse finish limit nextRecord more accepted.rows accepted.next
         (accepted.batch :: batches, stop)
+
+def readRecordsWith {α : Type} (input : KBytes)
+    (nextRecord : Nat → Nat → Cursor → Except Error (Option (RecordStep α))) :=
+  readRecordsUsing fail (finish input) (.stream (.frame .batchLimit)) nextRecord
 
 def readRecords (limits : Stream.Limits) (input : KBytes) {bases : Many.Bases}
     (bindings : List (Binding bases)) (perRow : Nat) :=

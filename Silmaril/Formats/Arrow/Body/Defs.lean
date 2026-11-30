@@ -103,12 +103,15 @@ def sliceBuffer (body : KBytes) (buffer : Buffer) : KBytes :=
 
 /-- Consume successive descriptors in schema order. The caller has a checked
 layout, so every slice is inside the batch body. -/
-def nextColumn (body : KBytes) : FieldType → List Buffer → Option (ColumnBuffers × List Buffer)
+def nextColumnUsing {α : Type} (bytes : α → KBytes) :
+    FieldType → List α → Option (ColumnBuffers × List α)
   | .int32, bitmap :: values :: rest =>
-    some (.int32 (sliceBuffer body bitmap) (sliceBuffer body values), rest)
+    some (.int32 (bytes bitmap) (bytes values), rest)
   | .utf8, bitmap :: offsets :: data :: rest =>
-    some (.utf8 (sliceBuffer body bitmap) (sliceBuffer body offsets) (sliceBuffer body data), rest)
+    some (.utf8 (bytes bitmap) (bytes offsets) (bytes data), rest)
   | _, _ => none
+
+def nextColumn (body : KBytes) := nextColumnUsing (sliceBuffer body)
 
 def readColumns (body : KBytes) :
     List Field → List FieldNode → List Buffer → Except Error (List Column)

@@ -196,13 +196,15 @@ theorem eos_wire {limits : Stream.Limits} {input : KBytes} {offset : Nat}
     obtain ⟨_, _, success⟩ := bind_ok success
     simp [Pure.pure, Except.pure] at success
 
-theorem next_record_frame_wire {α : Type} {limits : Stream.Limits} {input : KBytes}
+theorem next_record_frame_using_wire {α : Type}
+    {parse : Silmaril.Formats.Arrow.Limits → KBytes → Except Silmaril.Formats.Arrow.Error BatchMessage} {limits : Stream.Limits} {input : KBytes}
     {bases : List (Int × α)} {fuel : Nat} {cursor : Cursor} {result : Option (Nat × BatchMessage)}
-    (wf : input.wf = true) (success : nextRecordFrame limits input bases fuel cursor = .ok result) :
+    (wf : input.wf = true) (success : nextRecordFrame limits input bases fuel cursor
+      (Stream.Internal.readNextUsing parse limits input) = .ok result) :
     match result with
     | none => EnvelopeWire limits.ipc input.toList cursor.offset .eos
     | some (size, message) =>
-      fuel ≠ 0 ∧ MessageWire limits input cursor.offset size message ∧ message.kind = .record := by
+      fuel ≠ 0 ∧ MessageWireUsing parse limits input cursor.offset size message ∧ message.kind = .record := by
   unfold nextRecordFrame at success
   split at success
   · contradiction
@@ -210,7 +212,7 @@ theorem next_record_frame_wire {α : Type} {limits : Stream.Limits} {input : KBy
   cases frame with
   | none =>
     cases success
-    exact eos_wire wf (mapError_ok opened)
+    exact Stream.Internal.eos_using_wire wf (mapError_ok opened)
   | some frame =>
     obtain ⟨size, message⟩ := frame
     cases kind : message.kind with
@@ -225,7 +227,23 @@ theorem next_record_frame_wire {α : Type} {limits : Stream.Limits} {input : KBy
       · contradiction
       rename_i hasFuel
       cases success
-      exact ⟨hasFuel, Stream.Internal.next_wire wf (mapError_ok opened), kind⟩
+      exact ⟨hasFuel, Stream.Internal.next_using_wire wf (mapError_ok opened), kind⟩
+
+theorem next_record_frame_wire {α : Type} {limits : Stream.Limits} {input : KBytes}
+    {bases : List (Int × α)} {fuel : Nat} {cursor : Cursor} {result : Option (Nat × BatchMessage)}
+    (wf : input.wf = true) (success : nextRecordFrame limits input bases fuel cursor = .ok result) :
+    match result with
+    | none => EnvelopeWire limits.ipc input.toList cursor.offset .eos
+    | some (size, message) =>
+      fuel ≠ 0 ∧ MessageWire limits input cursor.offset size message ∧ message.kind = .record :=
+  by
+    have wire := next_record_frame_using_wire wf success
+    cases result with
+    | none => exact wire
+    | some frame =>
+      obtain ⟨size, message⟩ := frame
+      obtain ⟨fuel, original, kind⟩ := wire
+      exact ⟨fuel, ⟨original.envelope, original.metadataBytes, original.metadata⟩, kind⟩
 
 private theorem next_record_wire {limits : Stream.Limits} {input : KBytes}
     {fields : List Dictionary.Field} {bases : Bases} {bindings : Bindings} {fuel rows : Nat}

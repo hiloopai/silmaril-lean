@@ -60,6 +60,23 @@ theorem expand_reference (dictionary : DictionaryValues) (indices : Indices) (ro
       cases ((rest.zipIdx (row + 1)).mapM fun (value, pos) =>
         expandCell dictionary.toArray pos value) <;> rfl
 
+theorem column_using_wire {α : Type} {bytes : α → KBytes} {kind : Arrow.FieldType}
+    {nodes : List FieldNode} {descriptors : List α} {column : Column}
+    (success : readColumnUsing bytes kind nodes descriptors = .ok column) :
+    ∃ node buffers, nodes = [node] ∧ Body.nextColumnUsing bytes kind descriptors = some (buffers, []) ∧
+      Body.ColumnWire node buffers column := by
+  unfold readColumnUsing at success
+  rcases nodes with _ | ⟨node, _ | ⟨other, rest⟩⟩
+  · contradiction
+  · cases found : Body.nextColumnUsing bytes kind descriptors with
+    | none => simp [found, throw] at success
+    | some pair =>
+      rcases pair with ⟨buffers, _ | ⟨other, rest⟩⟩
+      · simp only [found] at success
+        exact ⟨node, buffers, rfl, rfl, (Body.readColumn_iff ..).mp (mapError_ok success)⟩
+      · simp [found, throw] at success
+  · contradiction
+
 theorem column_wire {limits : Dictionary.Stream.Limits} {input : KBytes} {offset : Nat}
     {message : BatchMessage} {field : Arrow.Field} {column : Column}
     (wf : input.wf = true)
@@ -73,29 +90,16 @@ theorem column_wire {limits : Dictionary.Stream.Limits} {input : KBytes} {offset
   unfold validateBatch at valid
   simp [fits] at valid
   subst frame
-  cases nodes : message.metadata.nodes with
-  | nil => simp [nodes, throw] at success
-  | cons node rest =>
-    cases rest with
-    | cons next rest => simp [nodes, throw] at success
-    | nil =>
-      cases columnBuffers : Body.nextColumn body field.type message.metadata.buffers with
-      | none => simp [nodes, columnBuffers, throw] at success
-      | some pair =>
-        obtain ⟨buffers, rest⟩ := pair
-        cases rest with
-        | cons next rest => simp [nodes, columnBuffers, throw] at success
-        | nil =>
-          simp only [nodes, columnBuffers] at success
-          have bytes := body_exact wf (mapError_ok bodyOk)
-          exact ⟨body, node, buffers, bytes.1, bytes.2, fits, nodes, columnBuffers,
-            (Body.readColumn_iff ..).mp (mapError_ok success)⟩
+  obtain ⟨node, buffers, nodes, used, typed⟩ := column_using_wire success
+  have bytes := body_exact wf (mapError_ok bodyOk)
+  exact ⟨body, node, buffers, bytes.1, bytes.2, fits, nodes, used, typed⟩
 
-theorem next_wire {limits : Dictionary.Stream.Limits} {input : KBytes} {offset size : Nat}
+theorem next_using_wire {parse : Arrow.Limits → KBytes → Except Arrow.Error BatchMessage}
+    {limits : Dictionary.Stream.Limits} {input : KBytes} {offset size : Nat}
     {message : BatchMessage} (wf : input.wf = true)
-    (success : readNext limits input offset = .ok (some (size, message))) :
-    MessageWire limits input offset size message := by
-  unfold readNext at success
+    (success : readNextUsing parse limits input offset = .ok (some (size, message))) :
+    MessageWireUsing parse limits input offset size message := by
+  unfold readNextUsing at success
   obtain ⟨envelope, opened, success⟩ := bind_ok success
   cases envelope with
   | eos => simp [Pure.pure, Except.pure] at success
@@ -106,6 +110,25 @@ theorem next_wire {limits : Dictionary.Stream.Limits} {input : KBytes} {offset s
     obtain ⟨rfl, rfl⟩ := success
     have frame := mapError_ok opened
     exact ⟨(readEnvelope_iff _ _ _ _ wf).mp frame, metadata_exact wf frame, mapError_ok metadata⟩
+
+theorem next_wire {limits : Dictionary.Stream.Limits} {input : KBytes} {offset size : Nat}
+    {message : BatchMessage} (wf : input.wf = true)
+    (success : readNext limits input offset = .ok (some (size, message))) :
+    MessageWire limits input offset size message :=
+  let wire := next_using_wire wf success
+  ⟨wire.envelope, wire.metadataBytes, wire.metadata⟩
+
+theorem eos_using_wire {parse : Arrow.Limits → KBytes → Except Arrow.Error BatchMessage}
+    {limits : Dictionary.Stream.Limits} {input : KBytes} {offset : Nat}
+    (wf : input.wf = true) (success : readNextUsing parse limits input offset = .ok none) :
+    EnvelopeWire limits.ipc input.toList offset .eos := by
+  unfold readNextUsing at success
+  obtain ⟨envelope, opened, success⟩ := bind_ok success
+  cases envelope with
+  | metadata size =>
+    obtain ⟨_, _, success⟩ := bind_ok success
+    simp [Pure.pure, Except.pure] at success
+  | eos => exact (readEnvelope_iff _ _ _ _ wf).mp (mapError_ok opened)
 
 theorem finish_wire {limits : Dictionary.Stream.Limits} {input : KBytes}
     {ordinal offset : Nat} (wf : input.wf = true) (success : readNext limits input offset = .ok none) :
