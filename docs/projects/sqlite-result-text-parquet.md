@@ -6,6 +6,9 @@
 descriptor for field names, required or optional layout, and physical order.
 The bridge starts after SQL evaluation and produces Parquet bytes.
 
+The [checked table projection](sqlite-projection-parquet.md) supplies this
+bridge with two selected columns from a logical SQLite snapshot.
+
 | SQLite storage | Parquet leaf |
 | --- | --- |
 | INTEGER in −2³¹ through 2³¹ − 1 | Physical INT32 using the signed Int32 decoder |
