@@ -79,7 +79,10 @@ def main():
                         help="local Milawa source tree containing the pinned #5772 Proofs indexes and files")
     parser.add_argument("--through", type=int, help="last pre-switch event to attempt in the reconstruction")
     parser.add_argument("--manifest", type=Path, help="use a local copy of the pinned #5772 manifest")
-    parser.add_argument("--admission", action="store_true",
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument("--model-prefix", type=int,
+                       help="replay 1..100 pinned mirror events with the nonrecursive model extension")
+    modes.add_argument("--admission", action="store_true",
                         help="check the consecutive Level 1 history in the full 100.events mirror")
     args = parser.parse_args()
     if args.reconstructed is not None:
@@ -87,6 +90,11 @@ def main():
             parser.error("--reconstructed needs --through in the range 1..4611")
     elif args.through is not None or args.manifest is not None:
         parser.error("--through and --manifest require --reconstructed")
+    if args.model_prefix is not None:
+        if args.prefix is not None or args.initial_theory or args.reconstructed is not None:
+            parser.error("--model-prefix uses the full pinned inline mirror")
+        if not 1 <= args.model_prefix <= 100:
+            parser.error("--model-prefix needs an event count in the range 1..100")
     if args.admission and (args.prefix is not None or args.initial_theory):
         parser.error("--admission requires the full mirror or reconstruction")
 
@@ -116,6 +124,13 @@ def main():
         fixture = Path(directory) / "inline.events"
         # Lean receives the verified bytes of both inputs directly.
         fixture.write_bytes(events)
+        if args.model_prefix is not None:
+            return subprocess.run(
+                ["lake", "--no-cache", "env", "lean", "-DautoImplicit=false",
+                 "-DwarningAsError=true", "--run", str(HERE / "ModelPrefix.lean"),
+                 str(source), str(fixture), str(args.model_prefix)],
+                cwd=ROOT, check=False,
+            ).returncode
         result = subprocess.run(
             ["lake", "env", "lean", "-DautoImplicit=false", "-DwarningAsError=true",
              "--run", str(HERE / ("MilawaAdmission.lean" if args.admission else "Replay.lean")),

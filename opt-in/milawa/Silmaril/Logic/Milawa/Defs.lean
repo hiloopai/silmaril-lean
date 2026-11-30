@@ -360,6 +360,7 @@ structure Context where
   baseEval : Bool := false
   /-- Enable induction. Soundness requires well-foundedness on the interpretation's ordinals. -/
   induction : Bool := false
+  deriving DecidableEq
 
 def Context.Valid (interpret : Interpretation) (ctx : Context) : Prop :=
   (∀ f ∈ ctx.axioms, f.Valid interpret) ∧ (∀ f ∈ ctx.theorems, f.Valid interpret)
