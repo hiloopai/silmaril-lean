@@ -285,25 +285,25 @@ theorem commitPaired {target index} (resolve : LinkedResolution start target ind
       room := by rw [sameHandle]; exact resolve.room
       callerRecord := by rw [← store]; exact resolve.callerRecord
       live := by rw [← store]; exact resolve.live
-      sized := by rw [← store]; exact resolve.sized }
+      sized := by rw [← paired.core_eq]; exact resolve.sized }
   have stillPaired : HostFrame.Related.Paired older resolve.committed replay.committed := by
-    have updated := framed.set_store resolve.committed.store
+    have updated := (framed.set_store resolve.committed.store).set_core resolve.committed.core
     simp only [LinkedResolution.committed, replay, reachedHost] at updated ⊢
-    simpa only [← store, sameHandle] using updated
+    simpa only [← store, ← paired.core_eq, sameHandle] using updated
   exact ⟨replay.committed, .commit replay, stillPaired,
     (replay.indexed_steps (profile := profile) (ready := ready) (impl := impl)).2, rfl⟩
 
 theorem pollPaired {target index result suffix} (poll : ParkedPoll start target profile)
     (pending : PendingAt start.store target index)
-    (branch : BufferBranch start.store poll.memory (flatNat poll.out) result suffix)
+    (branch : BufferBranch start.core poll.memory (flatNat poll.out) result suffix)
     {other : State grow sig} {older : ReturnFrame.Substitutions (core3 grow) (HostState sig)}
     (paired : HostFrame.Related.Paired older start other) :
     ∃ reached, Transition profile ready impl other (.poll target index result) (pollLabels poll ++ suffix) reached ∧
       HostFrame.Related.Paired older
         (result.finish (pollReply poll index) { start with store := StepDefs.lockdownSt poll.delivered, ctl := [] }) reached ∧
       reached.host = other.host := by
-  let written := (pollReply poll index).store
-  let resumed := (core3 grow).resume written.core poll.core (.values [i32Flat EventCode.subtask.toNat])
+  let written := (pollReply poll index).core
+  let resumed := (core3 grow).resume written poll.core (.values [i32Flat EventCode.subtask.toNat])
   obtain ⟨segments, rest, focused, framed⟩ :=
     paired.retarget poll.focused (.core resumed poll.next) start.host other.host
   have store := paired.data.1
@@ -312,7 +312,7 @@ theorem pollPaired {target index result suffix} (poll : ParkedPoll start target 
       toPollAdmission :=
         { poll.toPollAdmission with
           segments, rest, focused
-          callout := by rw [← store]; exact poll.callout
+          callout := by rw [← paired.core_eq]; exact poll.callout
           liveThread := by rw [← store]; exact poll.liveThread
           liveTask := by rw [← store]; exact poll.liveTask
           liveInst := by rw [← store]; exact poll.liveInst }
@@ -325,13 +325,14 @@ theorem pollPaired {target index result suffix} (poll : ParkedPoll start target 
         exact store ▸ poll.selects }
   have delivered : replay.delivered = poll.delivered := by
     simp only [ParkedPoll.delivered, replay, ← store]
-  have replayBranch : BufferBranch other.store replay.memory (flatNat replay.out) result suffix := by
-    rw [← store]
+  have replayBranch : BufferBranch other.core replay.memory (flatNat replay.out) result suffix := by
+    rw [← paired.core_eq]
     exact branch
   refine ⟨_, .poll replay (store ▸ pending) replayBranch, ?_, ?_⟩
   · cases result with
     | replied =>
-      simpa only [BufferResult.finish, pollReply, replay, delivered, resumed, written] using framed.set_store written
+      simpa only [BufferResult.finish, pollReply, replay, delivered, resumed, written, ← paired.core_eq] using
+        (framed.set_store poll.delivered).set_core written
     | trapped _ =>
       simpa only [BufferResult.finish, delivered] using paired.clear_control.set_store (StepDefs.lockdownSt poll.delivered)
   · cases result <;> rfl
@@ -342,11 +343,11 @@ private def waitAtFrames {initial : State grow sig} (wait : ParkedWait initial)
   { wait with segments, focused := rfl }
 
 private def replayWait (wait : ParkedWait start) {other : State grow sig}
-    (store : start.store = other.store) {segments rest}
+    (store : start.store = other.store) (core : start.core = other.core) {segments rest}
     (focused : other.ctl = ⟨some wait.thread, .core wait.core wait.next, segments⟩ :: rest) : ParkedWait other :=
   { wait with
     segments, rest, focused
-    callout := by rw [← store]; exact wait.callout
+    callout := by rw [← core]; exact wait.callout
     liveThread := by rw [← store]; exact wait.liveThread
     liveTask := by rw [← store]; exact wait.liveTask
     liveInst := by rw [← store]; exact wait.liveInst }
@@ -357,7 +358,7 @@ private theorem waitParkPaired (wait : ParkedWait start) {other : State grow sig
       HostFrame.Related.Paired older wait.blocked replay.blocked := by
   have aligned : ReturnFrame.Related.Paired older (HostFrame.replace start other.host) other := paired
   obtain ⟨_, _, focused, framed⟩ := aligned.park_core wait.focused wait.saved.focus
-  let replay := replayWait wait paired.data.1 focused
+  let replay := replayWait wait paired.data.1 paired.core_eq focused
   refine ⟨replay, rfl, rfl, ?_⟩
   have result := framed.set_store wait.blocked.store
   simpa only [ParkedWait.blocked, ParkedWait.saved, ParkedWait.takeEvent, HostFrame.Related.Paired, HostFrame.replace,
@@ -386,7 +387,7 @@ theorem waitReadyPaired (wait : ParkedWait start) (available : start.store.wsetH
   | true =>
     have aligned : ReturnFrame.Related.Paired older (HostFrame.replace start other.host) other := paired
     obtain ⟨_, _, focused, framed⟩ := aligned.push_shared wait.focused (.prog wait.takeEvent) (.core wait.core wait.next)
-    let replay := replayWait wait paired.data.1 focused
+    let replay := replayWait wait paired.data.1 paired.core_eq focused
     refine ⟨replay.early, .waitReady replay (paired.data.1 ▸ available) true allowed, ?_⟩
     change HostFrame.Related.Paired older wait.early replay.early
     have result := framed.set_store wait.early.store
@@ -414,15 +415,15 @@ theorem waitTakePaired {initial : State grow sig} {wait : ParkedWait initial} {t
     (delivery : WaitDelivery wait start profile target)
     (focused : start.ctl = ⟨some wait.thread, .prog wait.takeEvent, .core wait.core wait.next :: wait.segments⟩ :: start.ctl.drop 1)
     (pending : PendingAt start.store target index)
-    (branch : BufferBranch delivery.delivered wait.memory (flatNat wait.out) result suffix)
+    (branch : BufferBranch start.core wait.memory (flatNat wait.out) result suffix)
     {other : State grow sig} {older : ReturnFrame.Substitutions (core3 grow) (HostState sig)}
     (paired : HostFrame.Related.Paired older start other) :
     ∃ reached, Transition profile ready impl other (.wait target index result) (delivery.labels ++ suffix) reached ∧
       HostFrame.Related.Paired older
         (result.finish (delivery.resumed index) { start with store := StepDefs.lockdownSt delivery.delivered, ctl := [] }) reached ∧
       reached.host = other.host := by
-  let written := (delivery.resumed index).store
-  let resumed := (core3 grow).resume written.core wait.core (.values [i32Flat EventCode.subtask.toNat])
+  let written := (delivery.resumed index).core
+  let resumed := (core3 grow).resume written wait.core (.values [i32Flat EventCode.subtask.toNat])
   obtain ⟨frames, rest, atOther, framed⟩ :=
     paired.retarget_core_frame focused (.core resumed wait.next) start.host other.host
   have store := paired.data.1
@@ -436,8 +437,8 @@ theorem waitTakePaired {initial : State grow sig} {wait : ParkedWait initial} {t
     rfl
   have delivered : replay.delivered = delivery.delivered := by
     simp only [WaitDelivery.delivered, replay, waitAtFrames, ← store]
-  have replayBranch : BufferBranch replay.delivered wait.memory (flatNat wait.out) result suffix := by
-    rw [delivered]
+  have replayBranch : BufferBranch other.core wait.memory (flatNat wait.out) result suffix := by
+    rw [← paired.core_eq]
     exact branch
   refine ⟨_, .waitTake replay replayFocus (store ▸ pending) replayBranch, ?_, ?_⟩
   · cases result with
@@ -445,17 +446,18 @@ theorem waitTakePaired {initial : State grow sig} {wait : ParkedWait initial} {t
       have control : other.ctl.drop 1 = rest := by rw [atOther]; rfl
       simp only [BufferResult.finish, WaitDelivery.resumed, waitAtFrames, control]
       erw [delivered]
-      exact framed.set_store written
+      simpa only [← paired.core_eq, resumed, written, WaitDelivery.resumed] using
+        (framed.set_store delivery.delivered).set_core written
     | trapped _ =>
       simpa only [BufferResult.finish, delivered] using paired.clear_control.set_store (StepDefs.lockdownSt delivery.delivered)
   · cases result <;> rfl
 
 private def replayCancel {target} (cancel : ParkedCancel start target) {other : State grow sig}
-    (store : start.store = other.store) {segments rest}
+    (store : start.store = other.store) (core : start.core = other.core) {segments rest}
     (focused : other.ctl = ⟨some cancel.thread, .core cancel.core cancel.next, segments⟩ :: rest) : ParkedCancel other target :=
   { cancel with
     segments, rest, focused
-    callout := by rw [← store]; exact cancel.callout
+    callout := by rw [← core]; exact cancel.callout
     liveThread := by rw [← store]; exact cancel.liveThread
     liveTask := by rw [← store]; exact cancel.liveTask
     liveInst := by rw [← store]; exact cancel.liveInst }
@@ -474,13 +476,13 @@ theorem cancelReturnedPaired {target index} (cancel : ParkedCancel start target)
     ∃ reached, Transition profile ready impl other (.cancel target .returned) (List.replicate 15 .tau) reached ∧
       HostFrame.Related.Paired older cancel.resumed reached ∧ reached.host = other.host := by
   let delivered := cancelDelivered start.store target
-  let resumed := (core3 grow).resume delivered.core cancel.core (.values [i32Flat (subtaskCancelResult (some .returned))])
+  let resumed := (core3 grow).resume start.core cancel.core (.values [i32Flat (subtaskCancelResult (some .returned))])
   obtain ⟨segments, rest, focused, framed⟩ :=
     paired.retarget cancel.focused (.core resumed cancel.next) start.host other.host
   have store := paired.data.1
-  let replay := replayCancel cancel store focused
+  let replay := replayCancel cancel store paired.core_eq focused
   refine ⟨_, .cancelReturned replay (store ▸ pending) (store ▸ available), ?_, rfl⟩
-  simpa only [ParkedCancel.resumed, replay, replayCancel, resumed, delivered, ← store] using framed.set_store delivered
+  simpa only [ParkedCancel.resumed, replay, replayCancel, resumed, delivered, ← store, ← paired.core_eq] using framed.set_store delivered
 
 theorem cancelRequestPaired {target} (cancel : ParkedCancel start target) (record : Subtask)
     (live : start.store.subtask? target = some record) (unresolved : record.state.resolved = false)
@@ -496,7 +498,7 @@ theorem cancelRequestPaired {target} (cancel : ParkedCancel start target) (recor
   obtain ⟨_, _, focused, framed⟩ := aligned.push_shared_frames cancel.focused
     (.prog (specDispatch ready impl (.onCancel record.onCancel))) [.prog cancel.afterCallback, .core cancel.core cancel.next]
   have store := paired.data.1
-  let replay := replayCancel cancel store focused
+  let replay := replayCancel cancel store paired.core_eq focused
   refine ⟨_, .cancelRequest replay record (store ▸ live) unresolved notDelivered notRequested notJoined, ?_⟩
   have reached := framed.set_store (cancel.callbackEntry record ready source).store
   simp only [ParkedCancel.callbackEntry, HostFrame.Related.Paired, HostFrame.replace,
@@ -535,7 +537,7 @@ theorem cancelReentryPaired {target} {cancel : ParkedCancel start target} (reque
   obtain ⟨_, _, _, focused, otherSaved, framed⟩ := aligned.reenter_saved cancel.focused saved
     (.prog (pure .unit)) [.prog cancel.afterCallback, .core cancel.core cancel.next]
   have store := paired.data.1
-  let replay := replayCancel cancel store focused
+  let replay := replayCancel cancel store paired.core_eq focused
   let pending := replayTaskCancel request replay store
   have marked : pending.markedStore = request.markedStore := by
     simp only [TaskCancelAdmission.markedStore, pending, replayTaskCancel, replay, replayCancel, ← store]
@@ -564,7 +566,7 @@ theorem cancelCallbackDonePaired {target} {cancel : ParkedCancel start target} (
   obtain ⟨_, _, focused, framed⟩ := aligned.push_shared cancel.focused
     (.prog (cancel.afterCallback .unit)) (.core cancel.core cancel.next)
   have store := paired.data.1
-  let replay := replayCancel cancel store focused
+  let replay := replayCancel cancel store paired.core_eq focused
   let pending : StartedCancel replay := { request with toTaskCancelAdmission := replayTaskCancel request.toTaskCancelAdmission replay store }
   refine ⟨_, .cancelCallbackDone pending, ?_⟩
   have reached := framed.set_store request.callbackReturned.store
@@ -619,13 +621,13 @@ theorem cancelFinishPaired {initial : State grow sig} {target} (cancel : ParkedC
     ∃ reached, Steps profile ready (specDispatch ready impl) other (List.replicate 6 .tau) reached ∧
       HostFrame.Related.Paired older (cancel.finishReply start record.state rest) reached := by
   let written := (cancel.finishReply start record.state rest).store
-  let resumed := (core3 grow).resume written.core cancel.core (.values [i32Flat (subtaskCancelResult (some record.state))])
+  let resumed := (core3 grow).resume start.core cancel.core (.values [i32Flat (subtaskCancelResult (some record.state))])
   obtain ⟨segments, rest', focused', framed⟩ :=
     paired.retarget_core_frame focused (.core resumed cancel.next) start.host other.host
   let replay := cancelAtFrames cancel segments
   refine ⟨replay.finishReply other record.state rest',
     replay.finish_delivers record focused' (paired.data.1 ▸ live) resolved pending, ?_⟩
-  simpa only [ParkedCancel.finishReply, replay, cancelAtFrames, ← paired.data.1, written, resumed] using framed.set_store written
+  simpa only [ParkedCancel.finishReply, replay, cancelAtFrames, ← paired.data.1, ← paired.core_eq, written, resumed] using framed.set_store written
 
 private theorem tickCandidates (other : HostState sig) (agrees : TickReadsAgree ready start other) :
     (StepDefs.enterHostSt start.store).candidates (ready start.host) =
@@ -755,7 +757,7 @@ theorem interleavedStop {bindings : List (Binding sig)} {callees : List (Compone
     (entry : Transition profile ready (ComponentCall.hostWithComponent bindings callees) site.start (.give route .entered)
       entryLabels site.checked)
     {check : PayloadPrefix.Cursor (E := core3 grow) (HostState sig)}
-    (stop : GiveStop site check phase canonLabels reached reference) (sameStore : reached.store = reference.store)
+    (stop : GiveStop site check phase canonLabels reached reference) (sameStore : PayloadPrefix.storePair reached = PayloadPrefix.storePair reference)
     (seen : PayloadPrefix.visible checkLabels = PayloadPrefix.visible canonLabels)
     (checked : Steps profile ready (Dispatch.coreOnly ready bindings) site.checked checkLabels reached)
     (canonical : Steps profile ready (Dispatch.coreOnly ready bindings) (site.reference site.referenceReply) canonLabels reference)

@@ -80,9 +80,9 @@ theorem CalleeSpillReturn.spilled_string_pair {site : OnStartSite start} {handof
     (result : CalleeSpillReturn args state) {memory size value values types}
     (schema : args.types = .prim .string :: types) (input : returned.values = .string value :: values)
     (aligned : result.pointer = ABI.alignTo result.pointer args.layout.alignment)
-    (selected : args.context.opts.memory = some memory) (sized : (core3 grow).memSize? state.store.core memory = some size)
+    (selected : args.context.opts.memory = some memory) (sized : (core3 grow).memSize? state.core memory = some size)
     (fits : result.pointer + args.layout.size ≤ size) (choose : ArgumentAllocatorSelection grow sig profile ready bindings) :
-    let field := ABI.layout (ptrTypeIn state.store args.context) (.prim .string : Stored.TypeOf)
+    let field := ABI.layout (ptrTypeIn ((core3 grow).view state.core) args.context) (.prim .string : Stored.TypeOf)
     let address := ABI.alignTo result.pointer field.alignment
     StringPlanPair profile ready bindings callees state (fun _ : Unit =>
       storeTuple .spec .none args.context values types (address + field.size) >>= fun _ =>
@@ -114,7 +114,7 @@ theorem CalleeSpillReturn.spilled_arguments {site : OnStartSite start} {handoff 
     (schema : args.types = fields.map ArgumentField.type) (input : returned.values = fields.map ArgumentField.value)
     (typed : ∀ field ∈ fields, ArgumentField.Valid field)
     (aligned : result.pointer = ABI.alignTo result.pointer args.layout.alignment)
-    (selected : args.context.opts.memory = some memory) (sized : (core3 grow).memSize? state.store.core memory = some size)
+    (selected : args.context.opts.memory = some memory) (sized : (core3 grow).memSize? state.core memory = some size)
     (fits : result.pointer + args.layout.size ≤ size) (choose : ArgumentAllocatorSelection grow sig profile ready bindings) :
     StringPlanPair profile ready bindings callees state (fun _ : Unit => args.enter [ptrFlat args.width result.pointer]) :=
   Silmaril.Proofs.Wasm.Game.HandleAccept.Wit.OwnedMemory.Claims.Delivery.StringPlan.spilledArguments
@@ -142,7 +142,7 @@ theorem CalleeSpillReturn.spilled_string_arguments {site : OnStartSite start} {h
     (result : CalleeSpillReturn args state) (strings : List Value.StrVal) {memory size}
     (schema : args.types = stringArgumentTypes strings) (input : returned.values = stringArgumentValues strings)
     (aligned : result.pointer = ABI.alignTo result.pointer args.layout.alignment)
-    (selected : args.context.opts.memory = some memory) (sized : (core3 grow).memSize? state.store.core memory = some size)
+    (selected : args.context.opts.memory = some memory) (sized : (core3 grow).memSize? state.core memory = some size)
     (fits : result.pointer + args.layout.size ≤ size) (choose : ArgumentAllocatorSelection grow sig profile ready bindings) :
     StringPlanPair profile ready bindings callees state (fun _ : Unit => args.enter [ptrFlat args.width result.pointer]) := by
   apply result.spilled_arguments (strings.map ArgumentField.string) _ _ _ aligned selected sized fits choose

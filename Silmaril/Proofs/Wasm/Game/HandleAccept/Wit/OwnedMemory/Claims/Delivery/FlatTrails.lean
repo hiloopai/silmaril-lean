@@ -20,7 +20,7 @@ open LinkedCallback LiveDispatch ComponentCall.Delivery.FiniteSession
 
 variable {grow : SingleThreaded.GrowOracle} {sig : Signature} {profile : ProfileKind} {ready : HostReady (HostState sig)}
   {base : HostImpl (core3 grow) (HostState sig)} {bindings : List (Binding sig)}
-  {older : ReturnFrame.Substitutions (core3 grow) (HostState sig)} {origin : CStore (core3 grow)}
+  {older : ReturnFrame.Substitutions (core3 grow) (HostState sig)} {origin : (core3 grow).Store (CanonHost (core3 grow))}
   {start incoming : Config (core3 grow) (HostState sig)} {offset : Nat} {sink : RefusalSink grow sig}
 
 variable {history : Trace grow sig → Config (core3 grow) (HostState sig) → Config (core3 grow) (HostState sig) → Prop}
@@ -33,12 +33,12 @@ theorem sequenceWith (destination : RecordDestination) (inst : InstId) (items : 
     (rules : ∀ item ∈ items, DerivesFlatFieldTrailWith history older origin
       destination inst sink child item)
     (admitted : sink.admits (fun issue => checkNext (.error issue)))
-    (frame : ChildFrameOver older left right check canon) (growth : Core3.Grows origin.core left.store.core)
+    (frame : ChildFrameOver older left right check canon) (growth : Core3.Grows origin left.core)
     (trail : history before left right)
     (checkAt : left.ctl = check.control (flatSequenceChecked destination inst items index leading checkNext))
     (canonAt : right.ctl = canon.control (flatSequenceCanonical destination inst items leading canonNext))
     (ends : ∀ words seen lhs rhs cursor peer, ChildFrameOver older lhs rhs cursor peer →
-      Core3.Grows origin.core lhs.store.core → history seen lhs rhs →
+      Core3.Grows origin lhs.core → history seen lhs rhs →
       lhs.ctl = cursor.control (checkNext (.ok words)) → rhs.ctl = peer.control (canonNext words) → finish words seen lhs rhs cursor peer) :
     flatSequencePaths destination inst child checkNext canonNext finish items index leading before left right check canon := by
   induction items generalizing index leading before left right check canon with
@@ -63,7 +63,7 @@ theorem aggregateWith (destination : RecordDestination) (inst : InstId) (items :
     (rules : ∀ item ∈ items, DerivesFlatFieldTrailWith history older origin
       destination inst sink child item)
     (admitted : sink.admits (fun issue => checkNext (.error issue)))
-    (frame : ChildFrameOver older left right check canon) (growth : Core3.Grows origin.core left.store.core)
+    (frame : ChildFrameOver older left right check canon) (growth : Core3.Grows origin left.core)
     (trail : history before left right)
     (checkAt : left.ctl = check.control (do
       let verdict ← Stored.OwnedMemory.Claims.Record.Effects.flat recordClaims Limits.spec Quirks.none
@@ -72,7 +72,7 @@ theorem aggregateWith (destination : RecordDestination) (inst : InstId) (items :
     (canonAt : right.ctl = canon.control (CanonicalTree.flat Limits.spec Quirks.none (destination.context inst)
       destination.width items >>= canonNext))
     (ends : ∀ words seen lhs rhs cursor peer, ChildFrameOver older lhs rhs cursor peer →
-      Core3.Grows origin.core lhs.store.core → history seen lhs rhs →
+      Core3.Grows origin lhs.core → history seen lhs rhs →
       lhs.ctl = cursor.control (checkNext (.ok words)) → rhs.ctl = peer.control (canonNext words) → finish words seen lhs rhs cursor peer) :
     flatSequencePaths destination inst child (fun verdict => checkNext (verdict.mapError (.nested index)))
       canonNext finish items 0 [] before left right check canon := by
@@ -91,12 +91,12 @@ theorem sequence (destination : RecordDestination) (inst : InstId) (items : List
     (rules : ∀ item ∈ items, DerivesFlatFieldTrail profile ready base bindings older origin start incoming offset
       destination inst sink child item)
     (admitted : sink.admits (fun issue => checkNext (.error issue)))
-    (frame : ChildFrameOver older left right check canon) (growth : Core3.Grows origin.core left.store.core)
+    (frame : ChildFrameOver older left right check canon) (growth : Core3.Grows origin left.core)
     (trail : ComparedSlots profile ready base bindings start incoming before left right offset)
     (checkAt : left.ctl = check.control (flatSequenceChecked destination inst items index leading checkNext))
     (canonAt : right.ctl = canon.control (flatSequenceCanonical destination inst items leading canonNext))
     (ends : ∀ words seen lhs rhs cursor peer, ChildFrameOver older lhs rhs cursor peer →
-      Core3.Grows origin.core lhs.store.core → ComparedSlots profile ready base bindings start incoming seen lhs rhs offset →
+      Core3.Grows origin lhs.core → ComparedSlots profile ready base bindings start incoming seen lhs rhs offset →
       lhs.ctl = cursor.control (checkNext (.ok words)) → rhs.ctl = peer.control (canonNext words) → finish words seen lhs rhs cursor peer) :
     flatSequencePaths destination inst child checkNext canonNext finish items index leading before left right check canon :=
   sequenceWith destination inst items child checkNext canonNext finish index leading rules admitted frame growth trail checkAt canonAt ends
@@ -108,7 +108,7 @@ theorem aggregate (destination : RecordDestination) (inst : InstId) (items : Lis
     (rules : ∀ item ∈ items, DerivesFlatFieldTrail profile ready base bindings older origin start incoming offset
       destination inst sink child item)
     (admitted : sink.admits (fun issue => checkNext (.error issue)))
-    (frame : ChildFrameOver older left right check canon) (growth : Core3.Grows origin.core left.store.core)
+    (frame : ChildFrameOver older left right check canon) (growth : Core3.Grows origin left.core)
     (trail : ComparedSlots profile ready base bindings start incoming before left right offset)
     (checkAt : left.ctl = check.control (do
       let verdict ← Stored.OwnedMemory.Claims.Record.Effects.flat recordClaims Limits.spec Quirks.none
@@ -117,7 +117,7 @@ theorem aggregate (destination : RecordDestination) (inst : InstId) (items : Lis
     (canonAt : right.ctl = canon.control (CanonicalTree.flat Limits.spec Quirks.none (destination.context inst)
       destination.width items >>= canonNext))
     (ends : ∀ words seen lhs rhs cursor peer, ChildFrameOver older lhs rhs cursor peer →
-      Core3.Grows origin.core lhs.store.core → ComparedSlots profile ready base bindings start incoming seen lhs rhs offset →
+      Core3.Grows origin lhs.core → ComparedSlots profile ready base bindings start incoming seen lhs rhs offset →
       lhs.ctl = cursor.control (checkNext (.ok words)) → rhs.ctl = peer.control (canonNext words) → finish words seen lhs rhs cursor peer) :
     flatSequencePaths destination inst child (fun verdict => checkNext (verdict.mapError (.nested index)))
       canonNext finish items 0 [] before left right check canon :=
@@ -170,19 +170,19 @@ private theorem sumTail (width : AddrType) (type : Stored.TypeOf) (count tag : N
     (words : List FlatValue) (checkNext : FlatSequenceCheckNext grow sig) (canonNext : FlatSequenceCanonNext grow sig)
     (finish : FlatTrailFinish grow sig) {before : Trace grow sig} {left right : Config (core3 grow) (HostState sig)}
     {check canon : PayloadPrefix.Cursor (E := core3 grow) (HostState sig)}
-    (frame : ChildFrameOver older left right check canon) (growth : Core3.Grows origin.core left.store.core)
+    (frame : ChildFrameOver older left right check canon) (growth : Core3.Grows origin left.core)
     (trail : ComparedSlots profile ready base bindings start incoming before left right offset)
     (checkAt : left.ctl = check.control (flatSumTail width type count tag haves words >>= fun result => checkNext (.ok result)))
     (canonAt : right.ctl = canon.control (flatSumTail width type count tag haves words >>= canonNext))
     (ends : ∀ words seen lhs rhs cursor peer, ChildFrameOver older lhs rhs cursor peer →
-      Core3.Grows origin.core lhs.store.core → ComparedSlots profile ready base bindings start incoming seen lhs rhs offset →
+      Core3.Grows origin lhs.core → ComparedSlots profile ready base bindings start incoming seen lhs rhs offset →
       lhs.ctl = cursor.control (checkNext (.ok words)) → rhs.ctl = peer.control (canonNext words) → finish words seen lhs rhs cursor peer) :
     LocatedLocalPathsThen profile ready base bindings start incoming left right before offset (flatWordVisit finish) := by
   have cut :=
     PayloadPrefix.variant_tail_frame_between (profile := profile) (ready := ready) (dispatch := specDispatch ready base)
       (reference := specDispatch ready (LiveDispatch.host bindings base)) count ((flatten width type).drop 1) tag haves words
-      (keep := fun store => Core3.Grows origin.core store.core) left right (frame.store ▸ growth)
-      (trackOccurrences := true) frame.store check canon frame.thread checkNext canonNext
+      (keep := fun store => Core3.Grows origin store.2) left right (by change Core3.Grows origin right.core; rw [← frame.core]; exact growth)
+      (trackOccurrences := true) (Prod.ext frame.store frame.core) check canon frame.thread checkNext canonNext
       (by simpa only [flatSumTail, Prog.bind_eq, Prog.bind_assoc, Prog.pure_eq, Prog.pure_bind'] using! checkAt) canonAt
   exact CallbackPrefix.locatedLocalPaths frame trail cut fun words _ _ _ grew paired reached lhsAt rhsAt =>
     ⟨words, ends words _ _ _ _ _ paired grew reached lhsAt rhsAt⟩
@@ -191,19 +191,19 @@ private theorem sumTailOccurrences (width : AddrType) (type : Stored.TypeOf) (co
     (words : List FlatValue) (checkNext : FlatSequenceCheckNext grow sig) (canonNext : FlatSequenceCanonNext grow sig)
     (finish : FlatTrailFinish grow sig) {before : Trace grow sig} {left right : Config (core3 grow) (HostState sig)}
     {check canon : PayloadPrefix.Cursor (E := core3 grow) (HostState sig)}
-    (frame : ChildFrameOver older left right check canon) (growth : Core3.Grows origin.core left.store.core)
+    (frame : ChildFrameOver older left right check canon) (growth : Core3.Grows origin left.core)
     (trail : ComparedOccurrencePaths profile ready base bindings start incoming before left right)
     (checkAt : left.ctl = check.control (flatSumTail width type count tag haves words >>= fun result => checkNext (.ok result)))
     (canonAt : right.ctl = canon.control (flatSumTail width type count tag haves words >>= canonNext))
     (ends : ∀ words seen lhs rhs cursor peer, ChildFrameOver older lhs rhs cursor peer →
-      Core3.Grows origin.core lhs.store.core → ComparedOccurrencePaths profile ready base bindings start incoming seen lhs rhs →
+      Core3.Grows origin lhs.core → ComparedOccurrencePaths profile ready base bindings start incoming seen lhs rhs →
       lhs.ctl = cursor.control (checkNext (.ok words)) → rhs.ctl = peer.control (canonNext words) → finish words seen lhs rhs cursor peer) :
     LocalOccurrenceThen profile ready base bindings start incoming before (flatWordVisit finish) := by
   have cut :=
     PayloadPrefix.variant_tail_frame_between (profile := profile) (ready := ready) (dispatch := specDispatch ready base)
       (reference := specDispatch ready (LiveDispatch.host bindings base)) count ((flatten width type).drop 1) tag haves words
-      (keep := fun store => Core3.Grows origin.core store.core) left right (frame.store ▸ growth)
-      (trackOccurrences := true) frame.store check canon frame.thread checkNext canonNext
+      (keep := fun store => Core3.Grows origin store.2) left right (by change Core3.Grows origin right.core; rw [← frame.core]; exact growth)
+      (trackOccurrences := true) (Prod.ext frame.store frame.core) check canon frame.thread checkNext canonNext
       (by simpa only [flatSumTail, Prog.bind_eq, Prog.bind_assoc, Prog.pure_eq, Prog.pure_bind'] using! checkAt) canonAt
   exact CallbackPrefix.localCutOccurrences frame trail cut fun words _ _ _ grew paired reached lhsAt rhsAt =>
     ⟨words, ends words _ _ _ _ _ paired grew reached lhsAt rhsAt⟩
@@ -212,19 +212,19 @@ private theorem sumTailTransport (width : AddrType) (type : Stored.TypeOf) (coun
     (words : List FlatValue) (checkNext : FlatSequenceCheckNext grow sig) (canonNext : FlatSequenceCanonNext grow sig)
     (finish : FlatTrailFinish grow sig) {before : Trace grow sig} {left right : Config (core3 grow) (HostState sig)}
     {check canon : PayloadPrefix.Cursor (E := core3 grow) (HostState sig)}
-    (frame : ChildFrameOver older left right check canon) (growth : Core3.Grows origin.core left.store.core)
+    (frame : ChildFrameOver older left right check canon) (growth : Core3.Grows origin left.core)
     (trail : ComparedOccurrenceTransport profile ready base bindings start incoming before left right)
     (checkAt : left.ctl = check.control (flatSumTail width type count tag haves words >>= fun result => checkNext (.ok result)))
     (canonAt : right.ctl = canon.control (flatSumTail width type count tag haves words >>= canonNext))
     (ends : ∀ words seen lhs rhs cursor peer, ChildFrameOver older lhs rhs cursor peer →
-      Core3.Grows origin.core lhs.store.core → ComparedOccurrenceTransport profile ready base bindings start incoming seen lhs rhs →
+      Core3.Grows origin lhs.core → ComparedOccurrenceTransport profile ready base bindings start incoming seen lhs rhs →
       lhs.ctl = cursor.control (checkNext (.ok words)) → rhs.ctl = peer.control (canonNext words) → finish words seen lhs rhs cursor peer) :
     LocalTransportThen profile ready base bindings start incoming before (flatWordVisit finish) := by
   have cut :=
     PayloadPrefix.variant_tail_frame_between (profile := profile) (ready := ready) (dispatch := specDispatch ready base)
       (reference := specDispatch ready (LiveDispatch.host bindings base)) count ((flatten width type).drop 1) tag haves words
-      (keep := fun store => Core3.Grows origin.core store.core) left right (frame.store ▸ growth)
-      (trackOccurrences := true) frame.store check canon frame.thread checkNext canonNext
+      (keep := fun store => Core3.Grows origin store.2) left right (by change Core3.Grows origin right.core; rw [← frame.core]; exact growth)
+      (trackOccurrences := true) (Prod.ext frame.store frame.core) check canon frame.thread checkNext canonNext
       (by simpa only [flatSumTail, Prog.bind_eq, Prog.bind_assoc, Prog.pure_eq, Prog.pure_bind'] using! checkAt) canonAt
   exact CallbackPrefix.localCutTransport frame trail cut fun words _ _ _ grew paired reached lhsAt rhsAt =>
     ⟨words, ends words _ _ _ _ _ paired grew reached lhsAt rhsAt⟩
@@ -234,11 +234,11 @@ theorem sumWith {tail : TrailFinish grow sig → TrailFinish grow sig}
     (tag : Nat) (selected : Option Field) (valid : tag < arms.length) (pick : Nat → FlatFieldTrail grow sig)
     (finishTail : ∀ (haves : List CoreType) (words : List FlatValue) (checkNext : FlatSequenceCheckNext grow sig)
       (canonNext : FlatSequenceCanonNext grow sig) (finish : FlatTrailFinish grow sig) before left right check canon,
-      ChildFrameOver older left right check canon → Core3.Grows origin.core left.store.core → history before left right →
+      ChildFrameOver older left right check canon → Core3.Grows origin left.core → history before left right →
       left.ctl = check.control (flatSumTail destination.width type arms.length tag haves words >>= fun result => checkNext (.ok result)) →
       right.ctl = canon.control (flatSumTail destination.width type arms.length tag haves words >>= canonNext) →
       (∀ result seen lhs rhs cursor peer, ChildFrameOver older lhs rhs cursor peer →
-        Core3.Grows origin.core lhs.store.core → history seen lhs rhs →
+        Core3.Grows origin lhs.core → history seen lhs rhs →
         lhs.ctl = cursor.control (checkNext (.ok result)) → rhs.ctl = peer.control (canonNext result) →
         finish result seen lhs rhs cursor peer) → tail (flatWordVisit finish) before left right check canon)
     (derive : ∀ field, selected = some field → DerivesFlatFieldTrailWith history older origin

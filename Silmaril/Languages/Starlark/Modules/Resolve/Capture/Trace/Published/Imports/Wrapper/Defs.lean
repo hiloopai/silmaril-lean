@@ -51,6 +51,7 @@ structure Wrapper where
   parameters := ⟨[], []⟩
   keywordOnly := []
   varargs := none
+  kwargs := none
   arguments := wrapper.arguments
   codes := wrapper.codes
   reads := wrapper.reads

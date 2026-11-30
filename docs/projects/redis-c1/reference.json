@@ -1,0 +1,59 @@
+{
+  "release": "8.12.0",
+  "published_at": "2026-11-22T12:50:51Z",
+  "server": {
+    "repository": "https://github.com/redis/redis",
+    "commit": "215f2e33da9dfb2e0783cdd3a7acd29f8f6e9dd2",
+    "full_source_sha256": "e9d9fb3a6e62960f064f5281fcb42e99692d2c420701d151fbe4327ff57e30bd"
+  },
+  "documentation": {
+    "repository": "https://github.com/redis/docs",
+    "commit": "6a3fc1a8cfd79f58a63859f1823da66946b8b74f"
+  },
+  "runtime": {
+    "image": "docker.io/library/redis@sha256:29f0fcb48d8fe958e80767ca3f92d30aae798f940f257764620be3eec1b2fce5",
+    "platform": "linux/amd64",
+    "build_repository": "https://github.com/redis/docker-library-redis",
+    "build_commit": "e41cf8112292226a063b81737c5478952488da76"
+  },
+  "vector-sets": {
+    "runtime_name": "vectorset",
+    "runtime_version": 1,
+    "registration_source": "modules/vector-sets/vset.c",
+    "build_switch": "SKIP_VEC_SETS"
+  },
+  "bundled_modules": {
+    "redisbloom": {
+      "repository": "https://github.com/redisbloom/redisbloom",
+      "tag": "v8.12.0",
+      "commit": "2ef7405b1d68b176cf32acbfd9e254f3d82f0ed6",
+      "runtime_name": "bf",
+      "runtime_version": 81200,
+      "binary": "redisbloom.so"
+    },
+    "redisearch": {
+      "repository": "https://github.com/redisearch/redisearch",
+      "tag": "v8.12.1",
+      "commit": "2cb41792d2e075ea0950172659d47f7e074dedf2",
+      "runtime_name": "search",
+      "runtime_version": 81201,
+      "binary": "redisearch.so"
+    },
+    "redisjson": {
+      "repository": "https://github.com/redisjson/redisjson",
+      "tag": "v8.12.0",
+      "commit": "9b3b4f9ec975224f5478c38754ade7556712bf96",
+      "runtime_name": "ReJSON",
+      "runtime_version": 81200,
+      "binary": "rejson.so"
+    },
+    "redistimeseries": {
+      "repository": "https://github.com/redistimeseries/redistimeseries",
+      "tag": "v8.12.0",
+      "commit": "376ff7fd430d7ce141948c946348b2c6e89d567d",
+      "runtime_name": "timeseries",
+      "runtime_version": 81200,
+      "binary": "redistimeseries.so"
+    }
+  }
+}

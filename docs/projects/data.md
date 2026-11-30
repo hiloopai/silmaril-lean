@@ -18,6 +18,10 @@ and proves them in the `Thms` headers. The one goal left open is `Task.bitfieldL
 
 Bit-fields are rejected by `layoutTy` for now (`Task.bitfieldLayout`).
 
+The [C-like declaration relations](c-declaration-relations.md) reuse these
+placement rules for ordered structural correspondence and profile-indexed
+layout agreement at typed function-bag boundaries.
+
 ## Fragments (`Silmaril.Data.Cells`, `SepList`, `Bitmap`, `BoundaryTag`)
 
 `Cells` is a small separation-logic kernel over an abstract byte memory: cells,

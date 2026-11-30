@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Wasm.Game.HandleAccept.Wit.Stored.OwnedMemory.Claims.Core.Scheduled.Component.Defs
+public import Silmaril.Wasm.Game.HandleAccept.Wit.Stored.OwnedMemory.Claims.Core.Scheduled.Component.Delivery.Defs
 public import Silmaril.Wasm.Game.HandleAccept.Wit.Stored.OwnedMemory.Claims.Core.Scheduled.Thms
 public import Silmaril.Wasm.Component.Reference.Machine.ReturnFrame.Occurrence.Defs
 import Silmaril.Wasm.Component.Reference.HostWrite.Thms
@@ -65,19 +66,21 @@ theorem resolve_begin {prof : ProfileKind} {ready : HostReady (HostState sig)}
 /-- Child selection depends only on the handles visited by the reached local read
 and selector. No unvisited handle, writer or journal equality is needed. -/
 theorem plan_children_agrees (callee : Callee sig) (cx : LiftLowerContext (core3 grow)) (args : List FlatValue)
-    (store : CStore (core3 grow)) {left right : List (Tree sig)}
-    (agrees : ∀ handle ∈ callee.plannedChildLookups cx args store left,
+    (store : CStore (core3 grow))
+    (view : CoreEngine.CoreView (core3 grow) (CanonHost (core3 grow))) {left right : List (Tree sig)}
+    (agrees : ∀ handle ∈ callee.plannedChildLookups cx args store view left,
       Silmaril.Wasm.Game.HandleAccept.Wit.Stored.Endpoints.Core.childFromHistory left handle =
         Silmaril.Wasm.Game.HandleAccept.Wit.Stored.Endpoints.Core.childFromHistory right handle) :
-    planChildren callee cx args store left = planChildren callee cx args store right :=
-  Silmaril.Proofs.Wasm.Game.HandleAccept.Wit.OwnedMemory.Claims.ComponentResult.plan_children_agrees callee cx args store agrees
+    planChildren callee cx args store view left = planChildren callee cx args store view right :=
+  Silmaril.Proofs.Wasm.Game.HandleAccept.Wit.OwnedMemory.Claims.ComponentResult.plan_children_agrees callee cx args store view agrees
 
 /-- Shared preflight follows from the reached capacity and child observations, not from
 agreement on an entire history. Schema rejection demands neither observation. -/
 theorem child_preflight_agrees (callee : Callee sig) {left right : List (Tree sig)}
-    {store : CStore (core3 grow)} {cx : LiftLowerContext (core3 grow)} {args : List FlatValue}
-    (agrees : callee.ChildObservationsAgree left right store cx args) :
-    callee.childPreflight left store cx args = callee.childPreflight right store cx args :=
+    {store : CStore (core3 grow)} {view : CoreEngine.CoreView (core3 grow) (CanonHost (core3 grow))}
+    {cx : LiftLowerContext (core3 grow)} {args : List FlatValue}
+    (agrees : callee.ChildObservationsAgree left right store view cx args) :
+    callee.childPreflight left store view cx args = callee.childPreflight right store view cx args :=
   Silmaril.Proofs.Wasm.Game.HandleAccept.Wit.OwnedMemory.Claims.ComponentResult.child_preflight_agrees callee agrees
 
 /-- The actual `invokeLower` guard reads the live store, active thread and task. An
@@ -92,12 +95,12 @@ theorem invoke_lower_admitted {prof : ProfileKind} {ready : HostReady (HostState
     (liveThread : ArenaField.threads.get? config.store active = some entry)
     (liveTask : ArenaField.tasks.get? config.store entry.task = some task)
     (context : task.inst = callee.inst)
-    (admitted : callee.check config.store subtask cx args pos ft (limits, results) = .ok ())
+    (admitted : callee.check config.store ((core3 grow).view config.core) subtask cx args pos ft (limits, results) = .ok ())
     (pending : config.ctl = ⟨some active, .prog (invokeLower callee caller snapshot subtask cx args pos ft limits results),
       segments⟩ :: rest) :
-    ∀ place, Prefix prof ready dispatch config place [.tau, .tau, .tau, .tau]
+    ∀ place, Prefix prof ready dispatch config place [.tau, .tau, .tau, .tau, .tau]
       { config with ctl := ⟨some active, .prog (acceptCaller callee caller snapshot.nextTicket snapshot.writer.accepted
-        config.store cx args), segments⟩ :: rest } place :=
+        config.store ((core3 grow).view config.core) cx args), segments⟩ :: rest } place :=
   Silmaril.Proofs.Wasm.Game.HandleAccept.Wit.OwnedMemory.Claims.ComponentResult.invoke_lower_admitted
     callee caller snapshot liveThread liveTask context admitted pending
 
@@ -285,7 +288,7 @@ theorem resolve_indirect_write {prof : ProfileKind} {ready : HostReady (HostStat
     (atCursor : cursor.values[cursor.pos]? = some pointer)
     (aligned : flatNat pointer = ABI.alignTo (flatNat pointer) .four)
     (memory : cx.opts.memory = some address) (size : Nat)
-    (sized : (core3 grow).memSize? config.store.core address = some size)
+    (sized : (core3 grow).memSize? config.core address = some size)
     (inBounds : flatNat pointer + 8 ≤ size) (record : Subtask)
     (live : config.store.subtask? subtask = some record)
     (focused : config.ctl = ⟨thread, .prog (do
@@ -294,9 +297,9 @@ theorem resolve_indirect_write {prof : ProfileKind} {ready : HostReady (HostStat
         Subtask.resolve subtask .returned flat
         completeResolvedTree ticket tree handle), segments⟩ :: rest) :
     let out := flatNat pointer
-    let tagged := writeMemSt address out (intToLE 1 0) config.store
+    let tagged := Delivery.writeCoreBytes address out (intToLE 1 0) config.core
     let final : Config (core3 grow) (HostState sig) := { config with
-      store := writeMemSt address (out + 4) (intToLE 4 handle) tagged
+      core := Delivery.writeCoreBytes address (out + 4) (intToLE 4 handle) tagged
       ctl := ⟨thread, .prog (do
         Subtask.resolve subtask .returned []
         completeResolvedTree ticket tree handle), segments⟩ :: rest }
@@ -319,7 +322,7 @@ theorem resolve_indirect_range_trap {prof : ProfileKind} {ready : HostReady (Hos
     (atCursor : cursor.values[cursor.pos]? = some pointer)
     (aligned : flatNat pointer = ABI.alignTo (flatNat pointer) .four)
     (memory : cx.opts.memory = some address) (size : Nat)
-    (sized : (core3 grow).memSize? config.store.core address = some size)
+    (sized : (core3 grow).memSize? config.core address = some size)
     (outside : size < flatNat pointer + 8)
     (focused : config.ctl = ⟨thread, .prog (do
         let flat ← lowerFlatValues Limits.spec Quirks.none cx maxResults
@@ -407,7 +410,7 @@ theorem resolve_linked_commit {prof : ProfileKind} {ready : HostReady (HostState
     (live : config.store.subtask? subtask = some record) (context : cx.opts = callee.options)
     (pointer : FlatValue) (atCursor : args[pos]? = some pointer)
     (aligned : flatNat pointer = ABI.alignTo (flatNat pointer) .four)
-    (size : Nat) (sized : (core3 grow).memSize? config.store.core callee.memory = some size)
+    (size : Nat) (sized : (core3 grow).memSize? config.core callee.memory = some size)
     (inBounds : flatNat pointer + 8 ≤ size)
     (registered : config.host.writer.register tree = .ok writer) (room : writer.accepted.length < 2 ^ 32)
     (focused : config.ctl = ⟨thread, .prog (resolveTree ticket caller tree), segments⟩ :: rest) :
@@ -415,10 +418,11 @@ theorem resolve_linked_commit {prof : ProfileKind} {ready : HostReady (HostState
     let out := flatNat pointer
     let queued := if record.index.isSome then config.store.setPendingSt (.subtask subtask) (.subtask subtask)
       else config.store
-    let tagged := writeMemSt callee.memory out (intToLE 1 0) queued
-    let written := writeMemSt callee.memory (out + 4) (intToLE 4 handle) tagged
+    let tagged := Delivery.writeCoreBytes callee.memory out (intToLE 1 0) config.core
+    let written := Delivery.writeCoreBytes callee.memory (out + 4) (intToLE 4 handle) tagged
     let final : Config (core3 grow) (HostState sig) := { config with
-      store := written.subtaskResolveSt subtask .returned []
+      store := queued.subtaskResolveSt subtask .returned []
+      core := written
       host := (({ config.host with writer } : HostState sig).record (.published ticket handle)).record
         (.returned ticket handle)
       ctl := ⟨thread, .prog (.pure (.cancel .none)), segments⟩ :: rest }
@@ -526,13 +530,13 @@ theorem unpack_event_write {prof : ProfileKind} {ready : HostReady (HostState si
     {config : Config (core3 grow) (HostState sig)} {thread : Option ThreadId} {segments rest}
     (cx : LiftLowerContext (core3 grow)) (ptr address size : Nat) (event : EventTuple)
     (aligned : ptr % 4 = 0) (memory : cx.opts.memory = some address)
-    (sized : (core3 grow).memSize? config.store.core address = some size) (inBounds : ptr + 8 ≤ size)
+    (sized : (core3 grow).memSize? config.core address = some size) (inBounds : ptr + 8 ≤ size)
     (resume : Nat → Session grow sig (Ret (core3 grow)))
     (focused : config.ctl = ⟨thread, .prog (unpackEvent cx ptr event >>= resume), segments⟩ :: rest) :
-    let indexed := writeMemSt address ptr (u32Bytes event.index) config.store
+    let indexed := Delivery.writeCoreBytes address ptr (u32Bytes event.index) config.core
     Steps prof ready dispatch config [.tau, .tau, .tau, .tau, .tau]
       { config with
-        store := writeMemSt address (ptr + 4) (u32Bytes event.payload) indexed
+        core := Delivery.writeCoreBytes address (ptr + 4) (u32Bytes event.payload) indexed
         ctl := ⟨thread, .prog (resume event.code.toNat), segments⟩ :: rest } :=
   Silmaril.Proofs.Wasm.Game.HandleAccept.Wit.OwnedMemory.Claims.ComponentResult.unpack_event_write
     cx ptr address size event aligned memory sized inBounds resume focused
@@ -553,7 +557,7 @@ theorem unpack_event_bad_range {prof : ProfileKind} {ready : HostReady (HostStat
     {config : Config (core3 grow) (HostState sig)} {thread : Option ThreadId} {segments rest}
     (cx : LiftLowerContext (core3 grow)) (ptr address size : Nat) (event : EventTuple)
     (aligned : ptr % 4 = 0) (memory : cx.opts.memory = some address)
-    (sized : (core3 grow).memSize? config.store.core address = some size) (outside : size < ptr + 8)
+    (sized : (core3 grow).memSize? config.core address = some size) (outside : size < ptr + 8)
     (resume : Nat → Session grow sig (Ret (core3 grow)))
     (focused : config.ctl = ⟨thread, .prog (unpackEvent cx ptr event >>= resume), segments⟩ :: rest) :
     Steps prof ready dispatch config [.tau, .trap .outOfBounds] (StepDefs.trapCfg config) :=
@@ -575,7 +579,7 @@ theorem poll_returned_bad_range {prof : ProfileKind} {ready : HostReady (HostSta
     (eventPending : record.common.pending = some (.subtask subtask))
     (cx : LiftLowerContext (core3 grow)) (ptr address size : Nat)
     (aligned : ptr % 4 = 0) (memory : cx.opts.memory = some address)
-    (sized : (core3 grow).memSize? config.store.core address = some size) (outside : size < ptr + 8)
+    (sized : (core3 grow).memSize? config.core address = some size) (outside : size < ptr + 8)
     (resume : Nat → Session grow sig (Ret (core3 grow)))
     (focused : config.ctl = ⟨thread, .prog (wsetPoll ws >>= fun event => unpackEvent cx ptr event >>= resume),
       segments⟩ :: rest) :
@@ -600,7 +604,7 @@ theorem parked_poll_returned {prof : ProfileKind} {ready : HostReady (HostState 
     (instance_ : InstState) (core : (core3 grow).Thread (CanonHost (core3 grow)))
     (next : List FlatValue → Session grow sig (Ret (core3 grow)))
     (focused : config.ctl = ⟨some th, .core core next, segments⟩ :: rest)
-    (callout : (core3 grow).status config.store.core core =
+    (callout : (core3 grow).status config.core core =
       .callout (.builtin (.waitableSetPoll mem) task.inst) [slot, out])
     (liveThread : ArenaField.threads.get? config.store th = some active)
     (liveTask : ArenaField.tasks.get? config.store active.task = some task)
@@ -617,16 +621,16 @@ theorem parked_poll_returned {prof : ProfileKind} {ready : HostReady (HostState 
     let shuffled := config.store.wsetSetElemsSt ws (applyPerm perm set.elems)
     let delivered := (shuffled.modifyWaitableCommon (.subtask subtask) fun common => { common with pending := none })
       |>.deliverResolveSt subtask
-    let written := writeMemSt mem (flatNat out + 4) (u32Bytes SubtaskState.returned.toNat)
-      (writeMemSt mem (flatNat out) (u32Bytes index) delivered)
+    let written := Delivery.writeCoreBytes mem (flatNat out + 4) (u32Bytes SubtaskState.returned.toNat)
+      (Delivery.writeCoreBytes mem (flatNat out) (u32Bytes index) config.core)
     let deliveredLabels := List.replicate 10 (Label.tau (E := core3 grow) (σ := HostState sig)) ++
       [.choice (.shuffle set.elems.length) perm] ++ List.replicate 4 .tau
     (flatNat out % 4 ≠ 0 → Steps prof ready (specDispatch ready impl) config (deliveredLabels ++ [.trap .unalignedPointer])
       { config with store := StepDefs.lockdownSt delivered, ctl := [] }) ∧
-    (∀ size, flatNat out % 4 = 0 → (core3 grow).memSize? config.store.core mem = some size →
+    (∀ size, flatNat out % 4 = 0 → (core3 grow).memSize? config.core mem = some size →
       (flatNat out + 8 ≤ size → Steps prof ready (specDispatch ready impl) config (deliveredLabels ++ List.replicate 6 .tau)
-        { config with store := written, ctl := ⟨some th,
-            .core ((core3 grow).resume written.core core (.values [i32Flat EventCode.subtask.toNat])) next,
+        { config with store := delivered, core := written, ctl := ⟨some th,
+            .core ((core3 grow).resume written core (.values [i32Flat EventCode.subtask.toNat])) next,
             segments⟩ :: rest }) ∧
       (size < flatNat out + 8 → Steps prof ready (specDispatch ready impl) config
         (deliveredLabels ++ [.tau, .trap .outOfBounds]) { config with store := StepDefs.lockdownSt delivered, ctl := [] })) :=

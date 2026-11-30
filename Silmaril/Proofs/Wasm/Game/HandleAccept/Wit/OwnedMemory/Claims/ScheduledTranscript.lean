@@ -433,7 +433,7 @@ private theorem give_memory_safe (inst : InstId) (destination : RecordDestinatio
     split
     · split
       · exact .pure none _
-      · refine HostWrite.bind (readOnly P.Inv.getStore) fun _ => ?_
+      · refine HostWrite.bind (readOnly P.Inv.readCore) fun _ => ?_
         split
         · exact .pure none _
         · refine HostWrite.bind (.get none fun _ => .pure _ _) fun root => ?_
@@ -464,7 +464,7 @@ private theorem give_flat_safe (inst : InstId) (destination : RecordDestination)
   · refine HostWrite.bind ?_ (fun selected => ?_)
     · unfold selectFlatDestination
       split
-      · refine HostWrite.bind (readOnly P.Inv.getStore) fun store => ?_
+      · refine HostWrite.bind (readOnly P.Inv.readCore) fun _ => ?_
         split
         · exact .pure none _
         · refine HostWrite.bind (.get none fun _ => .pure _ _) fun selected => ?_
@@ -490,11 +490,11 @@ private theorem invoke_safe (ticket : Nat) (binding : Binding sig) (args : List 
     case accept =>
       split
       · exact .pure none _
-      · exact accept_with_safe _ _
+      · exact HostWrite.bind (readOnly P.Inv.readCore) fun _ => accept_with_safe _ _
     case acceptFlat =>
       split
       · exact .pure none _
-      · exact accept_with_safe _ _
+      · exact HostWrite.bind (readOnly P.Inv.readCore) fun _ => accept_with_safe _ _
     case giveOwner =>
       apply withTree_safe
       intro tree position
@@ -685,12 +685,6 @@ theorem skip_arguments_frame (caller : CallerId) (before : CStore (core3 grow))
         P.Inv.pure _
   all_goals exact P.Inv.internal _
 
-private theorem write_frame (before : CStore (core3 grow)) (memory ptr : Nat) (bytes : ByteArray)
-    (after : CStore (core3 grow)) (same : SameAuthority before after) :
-    SameAuthority before (writeMemSt memory ptr bytes after) := by
-  unfold writeMemSt
-  split <;> exact same
-
 private theorem error_result_store_frame (before : CStore (core3 grow))
     (cx : LiftLowerContext (core3 grow)) (ptr : Nat) {allow : HostState sig → Prop} :
     P.InvW (SameAuthority before) allow
@@ -698,7 +692,7 @@ private theorem error_result_store_frame (before : CStore (core3 grow))
   simp only [store, storeTuple, resultType, storeOpt]
   refine P.Inv.bind (P.Inv.ptrType _) fun _ => P.Inv.bind ?_ fun _ => P.Inv.pure _
   refine P.Inv.bind (P.Inv.ptrType _) fun _ => ?_
-  exact P.Inv.bind (P.Inv.storeVariantHead _ _ _ _ _ (write_frame before)) fun _ => P.Inv.pure _
+  exact P.Inv.bind (P.Inv.storeVariantHead _ _ _ _ _) fun _ => P.Inv.pure _
 
 theorem lower_refusal_frame (before : CStore (core3 grow)) (cx : LiftLowerContext (core3 grow))
     (cursor : FlatCursor) (maxResults : Nat) (indirect : maxResults ≤ 1) {allow : HostState sig → Prop} :
@@ -793,8 +787,9 @@ private theorem tree_safe (ticket : Nat) (caller : CallerId) (tree : Stored.Owne
 
 private theorem accept_caller_safe (callee : Callee sig) (caller : CallerId) (ticket : Nat)
     (history : List (Stored.OwnedMemory.Tree sig)) (store : CStore (core3 grow))
+    (view : CoreEngine.CoreView (core3 grow) (CanonHost (core3 grow)))
     (cx : LiftLowerContext (core3 grow)) (args : List FlatValue) :
-    Safe (acceptCaller callee caller ticket history store cx args) := by
+    Safe (acceptCaller callee caller ticket history store view cx args) := by
   unfold acceptCaller acceptPlanned
   split
   · exact before_lift_safe _ _ _
@@ -814,9 +809,10 @@ private theorem invoke_lower_safe (callee : Callee sig) (caller : CallerId) (sta
   refine HostWrite.bind (readOnly P.Inv.getStore) fun store => HostWrite.bind (readOnly P.Inv.currentInst?) fun _ => ?_
   split
   · exact reject_safe _ _
+  refine HostWrite.bind (readOnly P.Inv.readCore) fun _ => ?_
   split
   · exact reject_safe _ _
-  · exact accept_caller_safe _ _ _ _ _ _ _
+  · exact accept_caller_safe _ _ _ _ _ _ _ _
 
 private theorem enter_safe (state : HostState sig) (name : String) (type : V1.FuncType) (args : List FlatValue) :
     CheckedWrite state (state.enter name type args) :=
@@ -904,12 +900,13 @@ theorem stage_table_full_steps (config : Config (core3 grow) (HostState sig))
     (onTask : config.store.task? threadInfo.task = some task) (current : task.inst = callee.inst)
     (live : config.store.inst? callee.inst = some instance_)
     (async : callee.async_ = true)
-    (checked : callee.check config.store subtask cx args pos ft (limits, results) = .ok ())
+    (checked : callee.check config.store ((core3 grow).view config.core) subtask cx args pos ft
+      (limits, results) = .ok ())
     (schema : Stored.OwnedMemory.checkSchema (sig.payload callee.tag) = .ok ())
     (full : instance_.addHandle? (.waitable (.subtask subtask)) = none)
     (pending : config.ctl = ⟨some thread,
       .prog (stage callee caller ticket subtask cx args pos ft limits results), segments⟩ :: rest) :
-    Steps prof ready dispatch config [.tau, .tau, .tau, .tau, .tau, .tau]
+    Steps prof ready dispatch config [.tau, .tau, .tau, .tau, .tau, .tau, .tau]
       { config with
         host := config.host.record (.refused ticket .subtaskTableFull)
         ctl := ⟨some thread, .prog (.pure (.cancel .none)), segments⟩ :: rest } := by
@@ -920,7 +917,9 @@ theorem stage_table_full_steps (config : Config (core3 grow) (HostState sig))
   refine .cons (.get rfl) ?_
   have onTaskAt : ArenaField.tasks.get? config.store threadInfo.task = some task := onTask
   simp only [Prog.pure_eq, Prog.bind, onTaskAt, current, bne_self_eq_false, Bool.false_eq_true,
-    ite_false, checked, live, schema, full, Option.isNone_none, ite_true]
+    ite_false]
+  refine .cons (.readCore rfl) ?_
+  simp only [Prog.bind, checked, live, schema, full, Option.isNone_none, ite_true]
   exact table_full_steps _ _ segments rest ticket rfl
 
 private theorem stage_safe (callee : Callee sig) (caller : CallerId) (ticket : Nat) (subtask : SubtaskId)
@@ -933,6 +932,7 @@ private theorem stage_safe (callee : Callee sig) (caller : CallerId) (ticket : N
   refine HostWrite.bind (readOnly P.Inv.getStore) fun _ => HostWrite.bind (readOnly P.Inv.currentInst?) fun _ => ?_
   split
   · exact reject_safe _ _
+  refine HostWrite.bind (readOnly P.Inv.readCore) fun _ => ?_
   split
   · exact reject_safe _ _
   split
@@ -957,6 +957,7 @@ theorem stage_frame (callee : Callee sig) (caller : CallerId) (ticket : Nat) (su
   refine P.Inv.bind P.Inv.getStore fun _ => P.Inv.bind P.Inv.currentInst? fun _ => ?_
   split
   · exact reject_frame _ _ _
+  refine P.Inv.bind P.Inv.readCore fun _ => ?_
   split
   · exact reject_frame _ _ _
   split
@@ -983,7 +984,8 @@ private theorem start_safe (callees : List (Callee sig)) (ticket index : Nat) :
     Safe (start (grow := grow) callees ticket index) := by
   unfold start
   refine HostWrite.bind (readOnly P.Inv.getStore) fun _ =>
-    HostWrite.bind (readOnly P.Inv.currentInst?) fun _ => .get none fun state => ?_
+    HostWrite.bind (readOnly P.Inv.currentInst?) fun _ =>
+    HostWrite.bind (readOnly P.Inv.readCore) fun _ => .get none fun state => ?_
   dsimp only [Prog.bind]
   split
   · exact rebase (binding_trap_safe _ _)
@@ -991,7 +993,7 @@ private theorem start_safe (callees : List (Callee sig)) (ticket index : Nat) :
     · exact rebase (binding_trap_safe _ _)
     · exact .set (take_safe _ _)
         (HostWrite.bind (next := fun _ => writeCompletion (.returned ticket 0, [i32Flat 0]))
-          (accept_caller_safe _ _ _ _ _ _ _) (fun _ => write_completion_safe _ rfl))
+          (accept_caller_safe _ _ _ _ _ _ _ _) (fun _ => write_completion_safe _ rfl))
 
 private theorem cancel_safe (token : Nat) : Safe (ComponentCall.Deferred.cancel (grow := grow) (sig := sig) token) := by
   unfold ComponentCall.Deferred.cancel

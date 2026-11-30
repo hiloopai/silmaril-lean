@@ -30,18 +30,18 @@ private theorem data_inv (preserves : P.Inv.StorePres I) (limits : Component.Lim
     | memory => exact P.Inv.bind (P.Inv.checkAligned _ _) fun _ =>
         P.Inv.bind (P.Inv.checkInBounds _ _ _) fun _ => P.Inv.store preserves _ _ _ _ _ _
 
-private theorem slot_inv (preserves : P.Inv.StorePres I) (cx : LiftLowerContext E) (slot : Nat)
+private theorem slot_inv (cx : LiftLowerContext E) (slot : Nat)
     (output : Lower.Output) : P.Inv I (publishSlot cx slot output : P E World _) := by
   cases output with
   | flat => exact P.Inv.pure _
-  | memory ptr => exact P.Inv.storeInt cx slot ptr 4 false (preserves.write · _ _)
+  | memory ptr => exact P.Inv.storeInt cx slot ptr 4 false
 
-private theorem descriptor_inv (preserves : P.Inv.StorePres I) (cx : LiftLowerContext E)
+private theorem descriptor_inv (cx : LiftLowerContext E)
     (width : AddrType) (ptr count : Nat) (output : Lower.Output) :
     P.Inv I (ListLower.publish cx width ptr count output : P E World _) := by
   cases output with
   | flat => exact P.Inv.pure _
-  | memory dest => exact P.Inv.storeListDescriptor cx ptr count dest preserves.write
+  | memory dest => exact P.Inv.storeListDescriptor cx ptr count dest
 
 section
 
@@ -50,7 +50,7 @@ variable (limits : Component.Limits) (quirks : Quirks) (cx : LiftLowerContext E)
   (prepare : ∀ plan, P.Inv I (authority.prepare plan))
   (transfer : ∀ index object, P.Inv I (authority.transfer index object))
 
-include preserves transfer in
+include transfer in
 private theorem transfer_inv (index : Nat) (object : Object) (output : Lower.Output) :
     P.Inv I (show P E World (Except RecordLower.Issue output.Result) from do
       match ← authority.transfer index object with
@@ -59,7 +59,7 @@ private theorem transfer_inv (index : Nat) (object : Object) (output : Lower.Out
   refine P.Inv.bind (transfer _ _) fun result => ?_
   cases result with
   | error => exact P.Inv.pure _
-  | ok slot => exact P.Inv.bind (slot_inv preserves cx slot output) fun _ => P.Inv.pure _
+  | ok slot => exact P.Inv.bind (slot_inv cx slot output) fun _ => P.Inv.pure _
 
 private structure Rules (authority : Authority E World) (I : CStore E → Prop) : Prop where
   preserves : P.Inv.StorePres I
@@ -75,7 +75,7 @@ private theorem lower_field_inv (rules : Rules authority I) :
     exact P.Inv.bind (data_inv rules.preserves _ _ _ _ _ _) fun _ => P.Inv.pure _
   | .endpoint _ _ _, _, _ | .context _, _, _ | .owner _, _, _ => by
     rw [runField]
-    exact transfer_inv cx authority rules.preserves rules.transfer _ _ _
+    exact transfer_inv cx authority rules.transfer _ _ _
   | .aggregate _ fields, _, .flat => by
     rw [runField]
     exact P.Inv.bind (flat_inv rules fields 0) fun _ => P.Inv.pure _
@@ -103,7 +103,7 @@ private theorem lower_field_inv (rules : Rules authority I) :
       · refine P.Inv.bind (elements_inv rules entries (layout width element).size ptr 0) fun result => ?_
         cases result with
         | error => exact P.Inv.pure _
-        | ok => exact P.Inv.bind (descriptor_inv rules.preserves _ _ _ _ _) fun _ => P.Inv.pure _
+        | ok => exact P.Inv.bind (descriptor_inv _ _ _ _ _) fun _ => P.Inv.pure _
   | .sum _ _ _ none, _, .flat => by
     rw [runField]
     exact P.Inv.bind (P.Inv.lowerFlatVariantWith _ _ _ _ (P.Inv.pure _)) fun _ => P.Inv.pure _
@@ -115,10 +115,10 @@ private theorem lower_field_inv (rules : Rules authority I) :
     | ok => exact P.Inv.bind (P.Inv.lowerFlatVariantWith _ _ _ _ (P.Inv.pure _)) fun _ => P.Inv.pure _
   | .sum _ _ _ none, _, .memory _ => by
     rw [runField]
-    exact P.Inv.bind (P.Inv.storeVariantHead _ _ _ _ _ rules.preserves.write) fun _ => P.Inv.pure _
+    exact P.Inv.bind (P.Inv.storeVariantHead _ _ _ _ _) fun _ => P.Inv.pure _
   | .sum _ _ _ (some payload), _, .memory _ => by
     rw [runField]
-    exact P.Inv.bind (P.Inv.storeVariantHead _ _ _ _ _ rules.preserves.write) fun ptr =>
+    exact P.Inv.bind (P.Inv.storeVariantHead _ _ _ _ _) fun ptr =>
       P.Inv.bind (lower_field_inv rules payload 0 (.memory ptr)) fun _ => P.Inv.pure _
 termination_by structural field => field
 

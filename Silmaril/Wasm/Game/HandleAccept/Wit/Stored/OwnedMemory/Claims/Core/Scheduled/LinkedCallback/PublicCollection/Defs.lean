@@ -95,12 +95,12 @@ noncomputable def Site.referenceEntry (site : Site grow sig) (ready : HostReady 
 Live claim checks, ABI fit, and memory placement are not assumed here. -/
 structure Site.Linked (site : Site grow sig) (bindings : List (Binding sig)) : Prop where
   parked : site.start.ctl = ⟨site.thread, .core site.core site.resume, site.frames⟩ :: site.rest
-  calling : (core3 grow).status site.start.store.core site.core = .callout (.embedder site.name site.functionType)
+  calling : (core3 grow).status site.start.core site.core = .callout (.embedder site.name site.functionType)
     (site.route.args site.handle)
   linked : resolveBinding bindings site.name site.functionType = .ok ⟨site.name, site.inst, site.route.action site.destination⟩
   caller : Plain.callerInstance site.start.store site.thread = .ok (some site.inst)
   mayLeave : (site.start.store.inst? site.inst).any (·.mayLeave) = true
-  destination : site.destination.check site.start.store = .ok ()
+  destination : site.destination.check ((core3 grow).view site.start.core) = .ok ()
   selected : Endpoints.Core.childFromHistory site.start.host.writer.accepted site.handle = some site.tree
   admitted : site.route.admits site.destination site.tree
   compiled : ∃ plan, Record.preflightValue (site.destination.context (grow := grow) site.inst) (sig.payload site.tag)
@@ -120,7 +120,7 @@ inductive Outcome (site : Site grow sig) (profile : ProfileKind) (ready : HostRe
       Steps profile ready (specDispatch ready (host bindings)) site.start labels (site.withBody (site.reply (.error issue))) →
       Outcome site profile ready bindings next children
   | placementTrap (reason : TrapReason) (count : Nat)
-      (verdict : rootPlacement site.destination site.start.store (sig.payload site.tag) site.route.output = .error reason) :
+      (verdict : rootPlacement site.destination site.start.core (sig.payload site.tag) site.route.output = .error reason) :
       Steps profile ready (specDispatch ready (host bindings)) site.start (List.replicate count .tau ++ [.trap reason])
         (StepDefs.trapCfg (site.withBody site.checkedBody)) → Outcome site profile ready bindings next children
   | installed {leftLabels rightLabels} (leftSilent : visible leftLabels = []) (rightSilent : visible rightLabels = [])

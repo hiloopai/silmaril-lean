@@ -163,7 +163,7 @@ def transitionEdit (cfg : Config E Host) (label : Label E Host) : Edit E Host :=
     | act :: _ =>
       match act.focus with
       | .core core resume =>
-        match E.status cfg.store.core core with
+        match E.status cfg.core core with
         | .callout .. => .push (.core core resume)
         | _ => .same
       | .prog (.pure _) => if act.segs.isEmpty then .exit else .pop

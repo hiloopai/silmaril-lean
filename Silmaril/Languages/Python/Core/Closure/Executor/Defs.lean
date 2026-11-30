@@ -112,6 +112,8 @@ inductive Fault where
   | unsupportedStockComparisonOperands
   | unsupportedPreparedCall
   | unsupportedHandlerFilter
+  | unsupportedStockAttributeStore
+  | unsupportedAssertionMessage
   | unsupportedCallable
   | missingCode (key : Nat)
   | layoutMismatch (expected actual : Layout)
@@ -327,6 +329,8 @@ def fail (heap : Heap) (stack : Stack) : Failure → Transition
   | .unsupportedStockComparisonOperands => fault heap stack .unsupportedStockComparisonOperands
   | .unsupportedPreparedCall => fault heap stack .unsupportedPreparedCall
   | .unsupportedHandlerFilter => fault heap stack .unsupportedHandlerFilter
+  | .unsupportedStockAttributeStore => fault heap stack .unsupportedStockAttributeStore
+  | .unsupportedAssertionMessage => fault heap stack .unsupportedAssertionMessage
   | .unsupportedCallable => fault heap stack .unsupportedCallable
 
 def failDispatch (heap : Heap) (stack : Stack) : Dispatch.Failure → Transition
@@ -373,7 +377,7 @@ def tryOperations (globals : GlobalLookup) :
     Try.Operations layout (Call.Environment layout) (Operand layout) (NameRead layout) where
   eval environment operand := operand.evalIn globals environment.1 environment.2
   readName environment name := name.evalIn globals environment.1 environment.2
-  truth environment value := value.truth environment.1
+  heap environment := environment.1
   write environment slot value := environment.2.write environment.1 slot value
 
 def afterTry (outcome : Try.Outcome (Call.Environment layout)) (next : Body layout) (stack : Stack) :

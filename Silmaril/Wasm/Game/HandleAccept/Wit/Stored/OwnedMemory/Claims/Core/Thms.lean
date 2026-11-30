@@ -8,6 +8,7 @@ public section
 namespace Silmaril.Wasm.Game.HandleAccept.Wit.Stored.OwnedMemory.Claims.Core
 
 open Silmaril.Wasm Silmaril.Wasm.Game Silmaril.Wasm.Component.Engine Silmaril.Wasm.Component.Canon
+open Silmaril.Wasm.Execution.Core Silmaril.Wasm.Component.Runtime
 open Silmaril.Wasm.Game.HandleAccept.Wit.Stored.Endpoints.Core (Contract)
 
 variable {sig : Signature} {grow : SingleThreaded.GrowOracle} {contract : Contract sig}
@@ -18,8 +19,9 @@ theorem preflight_refusal {issue : Issue} (refused : preflight contract memory s
   simp [attempt, load, refused, Except.bind]
 
 theorem FlatSource.preflight_refusal (source : FlatSource sig) {args : List FlatValue} {issue : Issue}
-    (refused : source.preflight state args = .error issue) :
-    source.load state args = (state.reference, .error issue) := by
+    {core : Store (CanonHost (core3 grow))}
+    (refused : source.preflight state core args = .error issue) :
+    source.load state core args = (state.reference, .error issue) := by
   simp [FlatSource.load, refused]
 
 theorem refusal_traps {issue : Issue} {updated : World grow sig}

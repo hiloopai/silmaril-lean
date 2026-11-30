@@ -111,14 +111,18 @@ def knownInput (grammar : Grammar) : Lookahead → Bool
 
 /-- The optional key records the cell that won. A default does not select a
 terminal slot. Precedence applies to the committed cells before substitution. -/
-def Policy.select (policy : Policy Q) (source : Q) (look : Lookahead) :
+def selectRow (grammar : Grammar) (row : Option (Row Q)) (look : Lookahead) :
     Option Lookahead × Action Q :=
-  if !knownInput policy.grammar look then (none, .invalid)
-  else match policy.rows.lookup source with
+  if !knownInput grammar look then (none, .invalid)
+  else match row with
   | none => (none, .invalid)
   | some row => effectiveLookup
       (fun key => (row.direct.lookup key).map (some key, ·))
-      policy.grammar.fallback policy.grammar.wildcard (none, row.default) look
+      grammar.fallback grammar.wildcard (none, row.default) look
+
+def Policy.select (policy : Policy Q) (source : Q) (look : Lookahead) :
+    Option Lookahead × Action Q :=
+  selectRow policy.grammar (policy.rows.lookup source) look
 
 def matchesSlot : Table.Slot → Key → Prop
   | .terminal expected, .terminal (.token actual) => expected = actual
@@ -215,16 +219,18 @@ def Policy.checkRoot (policy : Policy Q) (edge : Q × Key × Q) : Bool :=
     | _ => true
   else true
 
+def Policy.checkRow (policy : Policy Q) (q : Q) (row : Row Q) : Bool :=
+  (policy.checkCell q (none, row.default) &&
+    row.direct.all (fun (look, act) => policy.checkCell q (some look, act))) &&
+  row.gotos.all (fun (lhs, target) =>
+    checkFoldChain policy.production lhs (policy.fold q lhs) &&
+    policy.hasEdge (q, policy.gotoLabel q lhs, target))
+
 /-- Check each stored cell and row default once. Fallback and wildcard reuse
 stored cells. A reduction on a possible stack top checks predecessor windows
 of its arity, including an explicit check for underflow. -/
 def Policy.check (policy : Policy Q) : Bool :=
-  policy.rows.all (fun (q, row) =>
-    (policy.checkCell q (none, row.default) &&
-      row.direct.all (fun (look, act) => policy.checkCell q (some look, act))) &&
-    row.gotos.all (fun (lhs, target) =>
-      checkFoldChain policy.production lhs (policy.fold q lhs) &&
-      policy.hasEdge (q, policy.gotoLabel q lhs, target))) &&
+  policy.rows.all (fun (q, row) => policy.checkRow q row) &&
   policy.edges.all policy.checkRoot
 
 /-- Observation of a grammar reduction includes its untouched lookahead and

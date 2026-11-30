@@ -34,6 +34,22 @@ example : parseAttributedFile "/*é*/ # ![a]\n#![b]\n#[c]\n#[d]\nfn f() {}\nfn g
 example : parseAttributedFile "#![a]" =
     .ok ⟨⟨0, 5⟩, [bareAttr 0 2 (.inner ⟨1, 2⟩) "a"], []⟩ := by cbv
 
+private def docAttr (span : Span) (style : AttributeStyle) (spelling : String) : Attribute :=
+  ⟨span, span, style, span, span, none, simplePath span.startByte span.endByte "doc",
+    .equals span [.leaf span (.literal .string spelling)]⟩
+
+-- Every generated token uses the full comment span in UTF-8 bytes.
+example : parseAttributedFile "//! é\r\n/*!i\nn*/\n/// λ\nfn f() {}\n/** 🦀 */\nfn g() {}" =
+    .ok ⟨⟨0, 55⟩,
+      [docAttr ⟨0, 6⟩ (.inner ⟨0, 6⟩) "\" é\"", docAttr ⟨8, 16⟩ (.inner ⟨8, 16⟩) "\"i\\nn\""],
+      [⟨[docAttr ⟨17, 23⟩ .outer "\" λ\""], emptyFn 24 "f"⟩,
+       ⟨[docAttr ⟨34, 45⟩ .outer "\" 🦀 \""], emptyFn 46 "g"⟩]⟩ := by cbv
+
+example : parseAttributedFile "#[doc = \"é\\u{41}\"] fn f() {}" = .ok
+    ⟨⟨0, 29⟩, [], [⟨[⟨⟨0, 19⟩, ⟨0, 1⟩, .outer, ⟨1, 2⟩, ⟨18, 19⟩, none,
+      simplePath 2 5 "doc", .equals ⟨6, 7⟩
+        [.leaf ⟨8, 18⟩ (.literal .string "\"é\\u{41}\"")]⟩], emptyFn 20 "f"⟩]⟩ := by cbv
+
 private def attributePrefix (source : String) : Except Diagnostic (Option (Attribute × List TokenTree)) := do
   let stream ← (lex source).bind group
   Grammar.parseAttributePrefix stream.eofByte stream.trees
@@ -76,8 +92,11 @@ private def issue {α : Type} (result : Except Diagnostic α) : Option (Phase ×
   | .error d => some (d.phase, d.code, d.span)
 
 example : issue (parseFile "#[a] fn f() {}") = some (.parse, .expected, ⟨0, 1⟩) := by cbv
+example : issue (parseFile "/// λ\nfn f() {}") = some (.parse, .expected, ⟨0, 6⟩) := by cbv
 example : issue (parseAttributedFile "fn f() {} #![a]") =
     some (.parse, .unsupported, ⟨10, 15⟩) := by cbv
+example : issue (parseAttributedFile "fn f() {}\n//! λ") =
+    some (.parse, .unsupported, ⟨10, 16⟩) := by cbv
 example : issue (parseAttributedFile "#[a] #![b] fn f() {}") =
     some (.parse, .unsupported, ⟨5, 10⟩) := by cbv
 example : issue (parseAttributedFile "#[a] /*é*/") = some (.parse, .expected, ⟨11, 11⟩) := by cbv

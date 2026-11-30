@@ -29,44 +29,49 @@ supplies its thread (which may be absent on a host frame). With no activation
 given, even a thread query is rejected; neither case handles suspension or calls.
 An unsupported request retains all preceding effects. -/
 def runBody {E : CoreEngine} {Host Result : Type} (body : P E Host Result)
+    (view : CoreEngine.CoreView E (CanonHost E))
     (reference : CStore E) (host : Host) (activation : Option (Option ThreadId) := none) :
     CStore E × Host × Except LocalIssue Result :=
   match body with
   | .pure result => (reference, host, .ok result)
   | .op op next =>
     match op with
-    | .get => runBody (next reference) reference host activation
-    | .modify update => runBody (next ()) (update reference) host activation
-    | .hostGet => runBody (next host) reference host activation
-    | .hostSet updated => runBody (next ()) reference updated activation
+    | .get => runBody (next reference) view reference host activation
+    | .modify update => runBody (next ()) view (update reference) host activation
+    | .hostGet => runBody (next host) view reference host activation
+    | .hostSet updated => runBody (next ()) view reference updated activation
+    | .readCore => runBody (next view) view reference host activation
     | .trap reason => (reference, host, .error (.trapped reason))
     | .choose _ => (reference, host, .error .choice)
     | .callCore _ _ => (reference, host, .error .coreCall)
     | .call _ => (reference, host, .error .canonicalCall)
     | .currentThread =>
       match activation with
-      | some thread => runBody (next thread) reference host activation
+      | some thread => runBody (next thread) view reference host activation
       | none => (reference, host, .error .scheduling)
     | .newThread _ | .block _ | .resumeThread _ =>
       (reference, host, .error .scheduling)
-    | .emit _ => (reference, host, .error .hostEffect)
+    | .emit _ | .memWrite _ _ _ | .allocHost _ _ | .prepare _ _ =>
+      (reference, host, .error .hostEffect)
 termination_by structural body
 
 /-- Count the local instructions up to the returned value or first effect
 that the plain interpreter cannot run. -/
 def bodyLength {E : CoreEngine} {Host Result : Type} (body : P E Host Result)
+    (view : CoreEngine.CoreView E (CanonHost E))
     (reference : CStore E) (host : Host) (activation : Option (Option ThreadId)) : Nat :=
   match body with
   | .pure _ => 0
   | .op op next =>
     match op with
-    | .get => bodyLength (next reference) reference host activation + 1
-    | .modify update => bodyLength (next ()) (update reference) host activation + 1
-    | .hostGet => bodyLength (next host) reference host activation + 1
-    | .hostSet updated => bodyLength (next ()) reference updated activation + 1
+    | .get => bodyLength (next reference) view reference host activation + 1
+    | .readCore => bodyLength (next view) view reference host activation + 1
+    | .modify update => bodyLength (next ()) view (update reference) host activation + 1
+    | .hostGet => bodyLength (next host) view reference host activation + 1
+    | .hostSet updated => bodyLength (next ()) view reference updated activation + 1
     | .currentThread =>
       match activation with
-      | some thread => bodyLength (next thread) reference host activation + 1
+      | some thread => bodyLength (next thread) view reference host activation + 1
       | none => 0
     | _ => 0
 termination_by structural body
@@ -74,17 +79,19 @@ termination_by structural body
 /-- Check a host-field frame along the reached local interpreter branch,
 including each assignment. The check does not run the consumer of the result. -/
 def FramesHost {E : CoreEngine} {Host Result Observed : Type} (project : Host → Observed)
-    (body : P E Host Result) (reference : CStore E) (host : Host) (activation : Option (Option ThreadId)) : Prop :=
+    (body : P E Host Result) (view : CoreEngine.CoreView E (CanonHost E))
+    (reference : CStore E) (host : Host) (activation : Option (Option ThreadId)) : Prop :=
   match body with
   | .pure _ => True
   | .op op next =>
     match op with
-    | .get => FramesHost project (next reference) reference host activation
-    | .modify update => FramesHost project (next ()) (update reference) host activation
-    | .hostGet => FramesHost project (next host) reference host activation
-    | .hostSet updated => project updated = project host ∧ FramesHost project (next ()) reference updated activation
+    | .get => FramesHost project (next reference) view reference host activation
+    | .readCore => FramesHost project (next view) view reference host activation
+    | .modify update => FramesHost project (next ()) view (update reference) host activation
+    | .hostGet => FramesHost project (next host) view reference host activation
+    | .hostSet updated => project updated = project host ∧ FramesHost project (next ()) view reference updated activation
     | .currentThread => match activation with
-      | some thread => FramesHost project (next thread) reference host activation
+      | some thread => FramesHost project (next thread) view reference host activation
       | none => True
     | _ => True
 termination_by structural body

@@ -63,7 +63,7 @@ this profile.
 The adapter uses separate revision-qualified identities for `Sequences` and
 `Naturals` at TLA+ revision `bc1b506bdcad80bb518bf3776a9161c34ff0fc4c`.
 It gives the resolver signature-only modules, admits the five sequence
-operators plus `Nat`, `<`, `\leq`, `..`, `-` and `>` from Naturals, and maps the resolved
+operators plus `Nat`, `<`, `\leq`, `..`, `-`, `>` and `+` from Naturals, and maps the resolved
 declaration IDs to their tagged interpretations. Each expression argument
 contributes to its result level, up to action level. The client supplies the
 link from source import names to these identities. The fixture verifies the
@@ -73,6 +73,29 @@ standard definitions supply reference equations for the interpretation.
 [Pinned Sequences](https://github.com/tlaplus/tlaplus/blob/bc1b506bdcad80bb518bf3776a9161c34ff0fc4c/tlatools/org.lamport.tlatools/src/tla2sany/StandardModules/Sequences.tla) ·
 [Pinned Naturals](https://github.com/tlaplus/tlaplus/blob/bc1b506bdcad80bb518bf3776a9161c34ff0fc4c/tlatools/org.lamport.tlatools/src/tla2sany/StandardModules/Naturals.tla) ·
 [Adapter](../../Silmaril/Logic/Temporal/TLA/DataElab/Sequences/Defs.lean)
+
+### Original Tail body
+
+The six-module WriteThroughCache gate lowers the original `MemQWr` and
+checks that `memQ' = Tail(memQ)` expands to a CASE in the original Sequences
+module. For the value equation, a separate action calls the unchanged Tail
+and Len definitions with the existing interpreted Naturals signature. This
+fixture projects the Sequences import from `LOCAL INSTANCE Naturals` to
+`EXTENDS Naturals` to link that signature. The pinned Naturals file supplies
+tool stubs.
+
+The value equation agrees with the checked Tail operator on all nonempty
+sequence graphs. The empty tuple makes the original guard false, so the
+source returns the model's empty-choice value. Any nonsequence passes the
+inequality guard and goes through the ordinary domain, Len, arithmetic,
+function and indexing operations with their respective policies. The
+checked Tail operator uses `SequencePolicy .tail` for both the empty tuple
+and nonsequences.
+[Pinned Tail](https://github.com/tlaplus/tlaplus/blob/bc1b506bdcad80bb518bf3776a9161c34ff0fc4c/tlatools/org.lamport.tlatools/src/tla2sany/StandardModules/Sequences.tla#L41-L46) ·
+[Pinned MemQWr](https://github.com/tlaplus/tlaplus/blob/bc1b506bdcad80bb518bf3776a9161c34ff0fc4c/tlatools/org.lamport.tlatools/test-model/examples/SpecifyingSystems/CachingMemory/WriteThroughCache.tla#L63-L67) ·
+[Lean gate and equations](../../tests/semantics/tla-sequence-source/Case.lean)
+
+### BoundedQueue
 
 The gate parses the complete pinned BoundedQueue fixture. For resolution and
 level checking it projects exactly two units, retaining their zero-based

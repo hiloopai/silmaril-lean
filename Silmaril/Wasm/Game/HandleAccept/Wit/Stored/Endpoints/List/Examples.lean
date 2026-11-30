@@ -60,10 +60,10 @@ noncomputable def dispatch (reenter : Bool) (ptr : Nat) :
   | _ => internal "unexpected allocator call"
 
 noncomputable def initial (reenter memory : Bool) : Machine.Config Mock.mock (State signature) where
+  core := { mems := [⟨.i32, ⟨#[8, 0, 0, 0, 2, 0, 0, 0, 1, 0, 0, 0, 3, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0]⟩⟩] }
   store := { CStore.empty with
     insts := [{}]
-    core := { mems := [⟨.i32, ⟨#[8, 0, 0, 0, 2, 0, 0, 0, 1, 0, 0, 0, 3, 0, 0, 0,
-      0, 0, 0, 0, 0, 0, 0, 0, 0]⟩⟩] }
     tasks := [{ ft := ⟨[], none, false⟩, opts := {}, inst := ⟨0⟩, caller := ⟨0⟩ }]
     threads := [{ status := .running, task := ⟨0⟩ }] }
   host := {}
@@ -82,7 +82,7 @@ theorem session_sound (exec : Mock.mock.Exec) (reenter : Bool) (ptr : Nat) (memo
 theorem realloc_and_transfer (exec : Mock.mock.Exec) :
     let result := run exec false
     (result.outcome, result.config.host.accepted.map rootIds, result.config.host.held,
-      Mock.mock.memRead? result.config.store.core 0 16 9,
+      Mock.mock.memRead? result.config.core 0 16 9,
       (result.config.store.insts.get? 0).map (fun inst => [inst.handles.get? 3, inst.handles.get? 1])) =
       (.resolved, [[⟨0⟩, ⟨2⟩]], [], some ⟨#[3, 0, 0, 0, 1, 0, 0, 0, 9]⟩,
         some [some (.waitable (.end_ ⟨0⟩)), some (.waitable (.end_ ⟨2⟩))]) := by
@@ -93,7 +93,7 @@ theorem alignment_trap_preserves_claims (exec : Mock.mock.Exec) :
     let result := run exec false 17
     (result.labels.any (fun label => match label with
       | .trap .unalignedPointer => true
-      | _ => false), result.config.host.held, Mock.mock.memRead? result.config.store.core 0 16 9) =
+      | _ => false), result.config.host.held, Mock.mock.memRead? result.config.core 0 16 9) =
       (true, [⟨0⟩, ⟨2⟩], some ⟨#[0, 0, 0, 0, 0, 0, 0, 0, 9]⟩) := by
   dsimp only
   kernel_rfl
@@ -101,8 +101,8 @@ theorem alignment_trap_preserves_claims (exec : Mock.mock.Exec) :
 theorem publish_memory_header (exec : Mock.mock.Exec) :
     let result := run exec false 16 true
     (result.outcome, result.config.host.held,
-      Mock.mock.memRead? result.config.store.core 0 0 8,
-      Mock.mock.memRead? result.config.store.core 0 16 8) =
+      Mock.mock.memRead? result.config.core 0 0 8,
+      Mock.mock.memRead? result.config.core 0 16 8) =
       (.resolved, [], some ⟨#[16, 0, 0, 0, 2, 0, 0, 0]⟩, some ⟨#[3, 0, 0, 0, 1, 0, 0, 0]⟩) := by
   dsimp only
   kernel_rfl
@@ -110,7 +110,7 @@ theorem publish_memory_header (exec : Mock.mock.Exec) :
 theorem allocator_effect_survives_refusal (exec : Mock.mock.Exec) :
     let result := run exec true
     (result.outcome, result.config.host.accepted.map rootIds, result.config.host.held,
-      Mock.mock.memRead? result.config.store.core 0 16 9) =
+      Mock.mock.memRead? result.config.core 0 16 9) =
       (.resolved, [[⟨0⟩, ⟨2⟩]], [⟨2⟩], some ⟨#[0, 0, 0, 0, 0, 0, 0, 0, 9]⟩) := by
   dsimp only
   kernel_rfl

@@ -21,7 +21,7 @@ variable {c : SimpleI} {o : GrowOracle} {σ : Type}
 
 /-- Rename the Core host code of the reference activation to import indices. -/
 def refCursor (M : Config (core3P (profile o)) σ) (t : Thread) : Cursor :=
-  (Store.mapH trampIdx M.store.core, t)
+  (Store.mapH trampIdx M.core, t)
 
 /-- A focused Core activation at a synchronous, optionless `SimpleI` lower in instance zero.
 The arguments are flat at the Core boundary and lift to the typed component question. -/
@@ -33,7 +33,7 @@ structure ReferenceCut (M : Config (core3P (profile o)) σ) (m : Question c.impo
   resumers : List (Activation (core3P (profile o)) σ)
   flatArgs : List Flat
   focused : M.ctl = ⟨owner, .core thread returnTo, frames⟩ :: resumers
-  status : (core3P (profile o)).status M.store.core thread =
+  status : (core3P (profile o)).status M.core thread =
     .callout (.lowered ⟨m.index.val⟩ (witFt c.imports[m.index].2) {} ⟨0⟩) flatArgs
   flatTypes : flatArgs.map (·.type) = ValTy.flatList c.imports[m.index].2.params
   lifted : liftArgs c.imports[m.index].2.params flatArgs = some m.args.val

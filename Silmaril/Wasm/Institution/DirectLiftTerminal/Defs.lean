@@ -45,7 +45,7 @@ def ComponentModel.reaches {P : Profile} {x : SimpleExport} (model : ComponentMo
     (out : CallOutcome) (store : Store Nat) : Prop :=
   ∃ final, Calls model.profile (refHost P).hr (D P)
     (model.wire.ready model.shared (model.entry.addr model.question.1)) ⟨model.call⟩ ⟨0⟩
-    (model.args.map toRefVal) final out ∧ store = Store.mapH (fun _ => 0) final.store.core
+    (model.args.map toRefVal) final out ∧ store = Store.mapH (fun _ => 0) final.core
 
 /-- Unfuelled Core termination observed using the fixed export's ABI, not by
 defining Core satisfaction as a pullback of component satisfaction. -/

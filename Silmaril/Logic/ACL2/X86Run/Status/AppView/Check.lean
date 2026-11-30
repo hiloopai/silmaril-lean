@@ -1,6 +1,7 @@
 module
 
-public import Silmaril.Logic.ACL2.X86Run.Status.AppView.Defs
+public import Silmaril.Logic.ACL2.X86Run.Status.BooleanReaders.Defs
+public import Silmaril.Logic.ACL2.X86Run.Status.BooleanReaders.Source
 public import Silmaril.Logic.ACL2.X86Run.Status.AppView.Source
 public import Silmaril.Logic.ACL2.Standard.Pure.Defs
 
@@ -32,6 +33,10 @@ The recursive calls reuse the structurally recursive record definitions. -/
 def operations : List (Name × Operation) :=
   [unary appViewName appView,
    unary Source.appViewAName appView,
+   unary BooleanReaders.enablePeripheralsName BooleanReaders.enablePeripherals,
+   unary BooleanReaders.Source.enablePeripheralsAName BooleanReaders.enablePeripherals,
+   unary BooleanReaders.handleExceptionsName BooleanReaders.handleExceptions,
+   unary BooleanReaders.Source.handleExceptionsAName BooleanReaders.handleExceptions,
    (Source.xrName, ⟨3, fun args => persistentRead (args 0) (args 1) (args 2)⟩),
    binary Source.getName (fun key state => get1 key (toRecord primitives state).car),
    binary Source.get1Name get1,

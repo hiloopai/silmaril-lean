@@ -29,7 +29,7 @@ private theorem forwardAt {prof : ProfileKind} {ι : InstState} {garbage : Garb 
       (invoke (Store.mapH (fun _ => 0) shared) (I.addr question.1) question.2.val) core result) :
     ∃ final out, Calls prof (refHost P).hr (D P) (readyCfg shared ι funcs garbage) ⟨call⟩ ⟨func⟩
       (args.map toRefVal) final out ∧ Reports x out result ∧
-      final.store.core = Store.mapH (someHost P) core.store := by
+      final.core = Store.mapH (someHost P) core.store := by
   have entrySteps : Execution.Core.Steps P Det.noHost
       ((Thread.invokeFlat (I.addr question.1) (lowerArgs x.ty.params args)).config
         (Store.mapH (fun _ => 0) shared)) core := by
@@ -92,7 +92,7 @@ private theorem forwardAt {prof : ProfileKind} {ι : InstState} {garbage : Garb 
   have trapCase (status : (E3 P).status finishStore terminal = .returned .trap)
       (reports : Reports x .trap result) :
       ∃ final out, Calls prof (refHost P).hr (D P) (readyCfg shared ι funcs garbage) ⟨call⟩ ⟨func⟩
-        (args.map toRefVal) final out ∧ Reports x out result ∧ final.store.core = finishStore := by
+        (args.map toRefVal) final out ∧ Reports x out result ∧ final.core = finishStore := by
     refine ⟨trapCfg reached, .trap, complete (.cons (Step.coreTrap rfl status) (.refl _))
       (by intro ev; simp) (by intro _ msg; simp) (trapCfg_lockdown _), reports, rfl⟩
   cases result with
@@ -141,7 +141,7 @@ private theorem forwardAt {prof : ProfileKind} {ι : InstState} {garbage : Garb 
         (.cons returned (steps_append tailRun.steps (.cons trapStep.1 (.refl _))))
         (by intro ev; simp) (by intro _ msg; simp [Ne.symm (specTrap msg)]) (trapCfg_lockdown _),
         ⟨flats, flat, lift⟩, ?_⟩
-      exact congrArg (fun st => st.core) sameStore
+      exact sameStore.2
 
 theorem terminalForwardOfInstantiation {w : DirectWire} {prof : ProfileKind}
     {cfg : Machine.Config (core3P P) Unit} {owner : InstId} {exports : List (String × FuncId)}
@@ -153,7 +153,7 @@ theorem terminalForwardOfInstantiation {w : DirectWire} {prof : ProfileKind}
     (run : Entry.Finishes P Det.noHost
       (invoke (Store.mapH (fun _ => 0) shared) (I.addr question.1) question.2.val) core result) :
     ∃ final out, Calls prof (refHost P).hr (D P) cfg ⟨call⟩ func (args.map toRefVal) final out ∧
-      Reports x out result ∧ core.store = Store.mapH (fun _ => 0) final.store.core := by
+      Reports x out result ∧ core.store = Store.mapH (fun _ => 0) final.core := by
   obtain ⟨rfl, rfl, rfl⟩ := (instantiates_iff data).mp init
   have funcEq : func = ⟨0⟩ := by
     simp only [DirectWire.exportMap, List.lookup_cons] at named
@@ -211,7 +211,7 @@ theorem terminalObservationIff {w : DirectWire} {prof : ProfileKind}
     (init : Instantiates prof (refHost P).hr (D P) (initConfig ()) w.component [] cfg owner exports)
     (named : exports.lookup x.name = some func) :
     (∃ final, Calls prof (refHost P).hr (D P) cfg ⟨call⟩ func (args.map toRefVal) final out ∧
-      store = Store.mapH (fun _ => 0) final.store.core) ↔
+      store = Store.mapH (fun _ => 0) final.core) ↔
     (∃ (core : Execution.Core.Config Nat) (result : Result),
       Entry.Finishes P Det.noHost
         (invoke (Store.mapH (fun _ => 0) shared) (I.addr question.1) question.2.val) core result ∧

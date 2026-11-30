@@ -21,6 +21,15 @@ variable {Data : Type u} {P Q R : Signature.{u, v} Data}
 variable {inputs carried : List (ValueSort Data)}
 variable {entrySigs headerSigs : List (List (Ty Data))} {out : ValueSort Data}
 
+theorem mapGraph_id (g : Graph P.op inputs carried entrySigs headerSigs out) :
+    mapGraph (𝟙 P) g = g :=
+  Proofs.mapGraph_id g
+
+theorem mapGraph_comp (h : P ⟶ Q) (k : Q ⟶ R)
+    (g : Graph P.op inputs carried entrySigs headerSigs out) :
+    mapGraph (h ≫ k) g = mapGraph k (mapGraph h g) :=
+  Proofs.mapGraph_comp h k g
+
 @[simp] theorem Sentence.map_id (s : Sentence P) : s.map (𝟙 P) = s :=
   Proofs.sentence_map_id s
 

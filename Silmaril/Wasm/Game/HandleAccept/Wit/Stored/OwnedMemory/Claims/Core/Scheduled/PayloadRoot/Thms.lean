@@ -49,7 +49,7 @@ theorem Site.refusal_resumes (site : Site grow sig route) (issue : Stored.Endpoi
     let reached := site.withBody (site.reply (.error issue))
     Steps profile ready (specDispatch ready impl) site.start (labels ++ [.tau, .tau, .tau])
       { reached with host := reached.host.record reply.1
-                     ctl := ⟨site.thread, .core ((core3 grow).resume reached.store.core site.core (.values reply.2))
+                     ctl := ⟨site.thread, .core ((core3 grow).resume reached.core site.core (.values reply.2))
                        site.resume, site.frames⟩ :: site.rest } :=
   Silmaril.Proofs.Wasm.Game.HandleAccept.Wit.OwnedMemory.Claims.PayloadRoot.refusalResumes site issue run
 
@@ -78,7 +78,7 @@ theorem Site.parked_after_fit (site : Site grow sig route) (linked : site.Linked
 theorem Site.parked_after_placement (site : Site grow sig route) (linked : site.Linked bindings) (body : Prop)
     (afterPlacement : Lower.fits Quirks.none site.destination.encoding site.destination.width (sig.payload site.tag)
       site.payload.val.value = true →
-      rootPlacement site.destination site.start.store (sig.payload site.tag) route.output = .ok () → body)
+      rootPlacement site.destination site.start.core (sig.payload site.tag) route.output = .ok () → body)
     (impl : HostImpl (core3 grow) (HostState sig) := host bindings)
     (embedder : impl.embedder = (host (grow := grow) bindings).embedder := by rfl) : Cut site profile ready bindings body impl :=
   Silmaril.Proofs.Wasm.Game.HandleAccept.Wit.OwnedMemory.Claims.PayloadRoot.parkedAfterAdmission site linked body
@@ -89,7 +89,7 @@ fit and placement checks. The fact authorizes no later transfer by itself. -/
 theorem Site.parked_after_admission (site : Site grow sig route) (linked : site.Linked bindings) (body : Prop)
     (afterAdmission : Lower.fits Quirks.none site.destination.encoding site.destination.width (sig.payload site.tag)
       site.payload.val.value = true →
-      rootPlacement site.destination site.start.store (sig.payload site.tag) route.output = .ok () →
+      rootPlacement site.destination site.start.core (sig.payload site.tag) route.output = .ok () →
       Record.prepare site.start.store site.start.host.writer site.field.objects = .ok () → body)
     (impl : HostImpl (core3 grow) (HostState sig) := host bindings)
     (embedder : impl.embedder = (host (grow := grow) bindings).embedder := by rfl) :

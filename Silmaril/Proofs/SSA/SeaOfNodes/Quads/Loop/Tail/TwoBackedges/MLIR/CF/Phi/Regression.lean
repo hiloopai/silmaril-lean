@@ -1,6 +1,6 @@
 module
 
-import Silmaril.SSA.SeaOfNodes.Quads.Loop.Tail.TwoBackedges.MLIR.CF.Phi.Execution.Thms
+import Silmaril.SSA.SeaOfNodes.Quads.Loop.Tail.TwoBackedges.MLIR.CF.Phi.Numbered.Thms
 
 namespace Silmaril.SSA.SeaOfNodes.Quads.Loop.Tail.TwoBackedges.MLIR.CF.Phi
 
@@ -61,8 +61,18 @@ example : runCF false 6 = some (.cons (33 : Word i16) .nil) := rfl
 private def runPhi (side : Bool) (fuel : Nat) : Option (Env [i16]) :=
   rows.run (encodeValues (input side)) fuel
 
-example : runPhi true 6 = some (.cons (19 : Word i16) .nil) := rfl
-example : runPhi false 6 = some (.cons (33 : Word i16) .nil) := rfl
+private theorem trueRoute :
+    runPhi true 6 = some (.cons (19 : Word i16) .nil) ∧
+      (Numbered.lower program).run (Join.model model) 1 (input true) =
+        some (.cons (19 : Word i16) .nil) := ⟨rfl, rfl⟩
+
+private theorem falseRoute :
+    runPhi false 6 = some (.cons (33 : Word i16) .nil) ∧
+      (Numbered.lower program).run (Join.model model) 1 (input false) =
+        some (.cons (33 : Word i16) .nil) := ⟨rfl, rfl⟩
+
+private theorem numberedZero (side : Bool) :
+    (Numbered.lower program).run (Join.model model) 0 (input side) = none := rfl
 
 example (side : Bool) : runPhi side 0 = none ∧ runCF side 0 = none := ⟨rfl, rfl⟩
 

@@ -33,7 +33,7 @@ theorem sees_of_reference_return {c : SimpleI} (r : Ready c) (wired : c.Inst)
     ∃ (a : Values (exportIface c)[q.index].2.results) (cs : List (Call (signature c.imports))),
       a.val.map toRefVal = rs ∧ HostReplies (c := c) g s₀ cs finished.host ∧
       Sees ((body o r q).run ⟨r.inst.store⟩).run cs
-        (.reply (some a) (Store.mapH trampIdx finished.store.core)) :=
+        (.reply (some a) (Store.mapH trampIdx finished.core)) :=
   Silmaril.Proofs.Wasm.Component.Reference.SyncImportRun.sees_of_reference_return
     r wired q typedHost init lookup run
 

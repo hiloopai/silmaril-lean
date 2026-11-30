@@ -5,6 +5,7 @@ import Silmaril.SSA.Isotope.Bridge.NamedFlat.ITree.Entry.LiveOut.PacketLocal.Gua
 import Silmaril.SSA.Isotope.Bridge.NamedFlat.ITree.Entry.LiveOut.PacketLocal.Guarded.FixedCarrier.Payload.Ordered.Silent.Dispatch.Thms
 import Silmaril.SSA.Isotope.Institution.UndefinedBehaviour.LambdaSSA.Overlay.Shape.Separation.DependentRequestTree.Native.OpenOperands.Step.Silent.Dispatch.Product.Thms
 import Silmaril.SSA.Isotope.Bridge.NamedFlat.ITree.Entry.LiveOut.PacketLocal.Guarded.FixedCarrier.Payload.Ordered.Silent.Dispatch.Product.Thms
+import Silmaril.SSA.Isotope.Bridge.NamedFlat.ITree.Entry.LiveOut.PacketLocal.Guarded.FixedCarrier.Payload.Ordered.Silent.Dispatch.LiveOutList.Thms
 import Mathlib.Tactic.FinCases
 import Silmaril.SSA.Isotope.Bridge.NamedFlat.ITree.Entry.LiveOut.PacketLocal.Guarded.FixedCarrier.LiveBit.Thms
 import Silmaril.SSA.Isotope.Bridge.NamedFlat.ITree.Entry.LiveOut.PacketLocal.Guarded.FixedCarrier.Payload.Recognize.Thms
@@ -1484,6 +1485,86 @@ example : (PacketLocal.admit (P := signature) (Recognize.numberedInterface Reg.s
 example : (inferred? false 2 true).isNone = true := by decide +kernel
 example : (inferred? false 4).isNone = true := by decide +kernel
 example : (inferred? false 3).isNone = true := by decide +kernel
+
+namespace Lists
+
+
+private def listSource (fixedSecond : Bool) : CFG Reg Labels signature.Instr :=
+  let graph := source false 2 false fixedSecond
+  { graph with blocks := graph.blocks.map fun (label, block) =>
+      if label = keys 2 ∨ label = keys 3 then
+        (label, { block with body := .let1 .again (.app (.literal false) .unit) block.body })
+      else (label, block) }
+
+private def admitList (registers : List Reg) (fixedSecond : Bool) :=
+  LiveOutList.admit? (P := signature) (slots := slots) (seed := Reg.seed) (names := keys)
+    registers (listSource fixedSecond) literalValues
+
+private abbrev three : List Reg := [.alt, .again, .left]
+private abbrev repeated : List Reg := [.alt, .alt, .left]
+
+private def projectedList (bits : List Bool) : Value Unit :=
+  .pair .unit (bits.foldr (fun b rest => .pair (Recognize.bitValue b) rest) .unit)
+
+private def compareList (rs : List Reg) (selected : Tag → Bool := noSelection) :=
+  LiveOutList.compare? (admitList rs false) (admitList rs true) configurations replies
+    leftBit seedStore seedStore noSelection selected
+
+private theorem third_differs : compareList three = some false := by decide +kernel
+
+example : compareList three firstSelected = some true := by decide +kernel
+
+example : compareList [] = some true := by decide +kernel
+
+example : compareList repeated = some false := by decide +kernel
+
+private def checkedThree (fixedSecond : Bool) :
+    LiveOutList.Checked (P := signature) (slots := slots) (seed := Reg.seed) (names := keys)
+      three (listSource fixedSecond) literalValues :=
+  (admitList three fixedSecond).get (by cases fixedSecond <;> decide +kernel)
+
+private theorem admitted_three (fixedSecond : Bool) :
+    admitList three fixedSecond = some (checkedThree fixedSecond) := by
+  cases fixedSecond <;> rfl
+
+example : ∃ (σ : Type) (prim : Syntax.StatePrimitives signature.Instr σ) (s : σ),
+    ¬ LiveOutList.observeNamed (listSource false) keys three seedStore literalValues prim s noSelection ≤
+      LiveOutList.observeNamed (listSource true) keys three seedStore literalValues prim s noSelection := by
+  have no := third_differs
+  unfold compareList at no
+  rw [admitted_three false, admitted_three true] at no
+  obtain ⟨prim, s, fails⟩ := LiveOutList.compare_rejection_witness (checkedThree false) (checkedThree true)
+    configurations replies leftBit seedStore seedStore noSelection noSelection no
+  exact ⟨_, prim, s, fails⟩
+
+-- Both executions use the actual changed-packet dispatch and final attachment.
+example (fixedSecond : Bool) :
+    LiveOutList.observeNamed (listSource fixedSecond) keys three seedStore literalValues handler 0 noSelection =
+      WithTop.some {Outcome.ret (0 : Tag) (projectedList [true, false, !fixedSecond]) 1} := by
+  rw [(checkedThree fixedSecond).observe_normalized configurations leftBit seedStore rfl]
+  rw [(checkedThree fixedSecond).profile.machine.observe_step leftBit configurations ⟨0, leftBit⟩]
+  cases fixedSecond
+  · change (checkedThree false).profile.machine.observeAt configurations leftBit ⟨1, leftBit⟩ handler 1 noSelection = _
+    rw [(checkedThree false).profile.machine.observe_step leftBit configurations ⟨1, leftBit⟩]
+    rfl
+  · change (checkedThree true).profile.machine.observeAt configurations leftBit ⟨1, leftBit⟩ handler 1 noSelection = _
+    rw [(checkedThree true).profile.machine.observe_step leftBit configurations ⟨1, leftBit⟩]
+    rfl
+
+private def checkedRepeated :
+    LiveOutList.Checked (P := signature) (slots := slots) (seed := Reg.seed) (names := keys)
+      repeated (listSource false) literalValues :=
+  (admitList repeated false).get (by decide +kernel)
+
+example : LiveOutList.observeNamed (listSource false) keys repeated seedStore literalValues handler 0 noSelection =
+    WithTop.some {Outcome.ret (0 : Tag) (projectedList [true, true, true]) 1} := by
+  rw [checkedRepeated.observe_normalized configurations leftBit seedStore rfl,
+    checkedRepeated.profile.machine.observe_step leftBit configurations ⟨0, leftBit⟩]
+  change checkedRepeated.profile.machine.observeAt configurations leftBit ⟨1, leftBit⟩ handler 1 noSelection = _
+  rw [checkedRepeated.profile.machine.observe_step leftBit configurations ⟨1, leftBit⟩]
+  rfl
+
+end Lists
 
 end PacketDispatch
 

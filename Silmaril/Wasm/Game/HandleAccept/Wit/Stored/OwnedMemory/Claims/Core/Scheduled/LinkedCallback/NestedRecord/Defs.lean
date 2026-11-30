@@ -58,10 +58,10 @@ def Site.canonResume (site : Site) (finish : CanonNext grow sig) : ReturnFrame.C
     (fun _ => site.canonicalTail >>= finish)
 
 /-- The region established by the compiled aggregate's enclosing guard. -/
-structure Site.Region (site : Site) (origin : CStore (core3 grow)) (bytes : Nat) : Prop where
+structure Site.Region (site : Site) (origin : (core3 grow).Store (CanonHost (core3 grow))) (bytes : Nat) : Prop where
   layoutMatch : Field.LayoutMatches (.aggregate site.schema site.fields) site.schema
-  width : (core3 grow).memAddrType? origin.core site.destination.memory = some site.destination.width
-  sized : (core3 grow).memSize? origin.core site.destination.memory = some bytes
+  width : (core3 grow).memAddrType? origin site.destination.memory = some site.destination.width
+  sized : (core3 grow).memSize? origin site.destination.memory = some bytes
   aligned : (layout site.destination.width site.schema).alignment.bytes ∣ site.base
   fits : site.base + (layout site.destination.width site.schema).size ≤ bytes
 
@@ -69,11 +69,11 @@ structure Site.Region (site : Site) (origin : CStore (core3 grow)) (bytes : Nat)
 compared only along a supplied, actually reached callback cut; it need not
 return. A common-frame pop does not advance the enclosing record cursor. -/
 def Site.Outcome (site : Site) (profile : ProfileKind) (ready : HostReady (HostState sig))
-    (bindings : List (Binding sig)) (origin : CStore (core3 grow))
+    (bindings : List (Binding sig)) (origin : (core3 grow).Store (CanonHost (core3 grow)))
     (left right : State grow sig) (cursor : Cursor (E := core3 grow) (HostState sig))
     (checkNext : CheckNext grow sig) (canonNext : CanonNext grow sig) : Prop :=
   let dispatch := specDispatch ready (host (grow := grow) bindings)
-  let keep := fun (store : CStore (core3 grow)) => Core3.Grows origin.core store.core
+  let keep := fun (store : StorePair (core3 grow)) => Core3.Grows origin store.2
   match Record.prepare left.store left.host.writer (Field.listObjects site.entries) with
   | .error _ => ReachesKeeping profile ready dispatch keep left right cursor cursor checkNext canonNext
   | .ok () =>
@@ -85,7 +85,7 @@ def Site.Outcome (site : Site) (profile : ProfileKind) (ready : HostReady (HostS
       ∃ checkLabels canonLabels other,
         Steps profile ready dispatch left checkLabels last ∧ Steps profile ready dispatch right canonLabels other ∧
         HostFrame.Paired checkResume canonResume last other ∧
-        visible checkLabels = seen ∧ visible canonLabels = seen ∧ keep last.store) ∧
+        visible checkLabels = seen ∧ visible canonLabels = seen ∧ keep (storePair last)) ∧
     (∀ (pointer : Nat) (last : State grow sig) (seen : List (Label (core3 grow) (HostState sig)))
         (reached : Cursor (E := core3 grow) (HostState sig)),
       Prefix profile ready bindings checkResume call seen last →
@@ -114,7 +114,7 @@ def PublicOutcome {pointer : FlatValue} (call : PayloadRoot.Site grow sig (.memo
   let entered := call.withBody (publicBody call site)
   PayloadRoot.Cut call profile ready bindings
     (Steps profile ready (specDispatch ready (host (grow := grow) bindings)) call.checked [.tau] entered ∧
-      site.Outcome profile ready bindings call.start.store entered (call.reference next) call.cursor (publicReply call) next)
+      site.Outcome profile ready bindings call.start.core entered (call.reference next) call.cursor (publicReply call) next)
 
 abbrev FlatCheckNext (grow : SingleThreaded.GrowOracle) (sig : Signature) :=
   Except RecordLower.Issue (List FlatValue) → Session grow sig (Ret (core3 grow))
@@ -155,7 +155,7 @@ def FlatSite.canonicalTail (site : FlatSite) (words : List FlatValue) : Session 
 /-- Prefix comparison for both actual continuations. Interior callbacks and
 unrelated frame pops do not claim a return or run the suffix. -/
 def FlatSite.Outcome (site : FlatSite) (profile : ProfileKind) (ready : HostReady (HostState sig))
-    (bindings : List (Binding sig)) (origin : CStore (core3 grow)) (left right : State grow sig)
+    (bindings : List (Binding sig)) (origin : (core3 grow).Store (CanonHost (core3 grow))) (left right : State grow sig)
     (cursor : Cursor (E := core3 grow) (HostState sig)) (checkNext : FlatCheckNext grow sig)
     (canonNext : FlatCanonNext grow sig) : Prop :=
   let dispatch := specDispatch ready (host (grow := grow) bindings)
@@ -172,7 +172,7 @@ def FlatSite.Outcome (site : FlatSite) (profile : ProfileKind) (ready : HostRead
       ∃ checkLabels canonLabels other,
         Steps profile ready dispatch left checkLabels last ∧ Steps profile ready dispatch right canonLabels other ∧
         HostFrame.Paired first second last other ∧ visible checkLabels = seen ∧ visible canonLabels = seen ∧
-        Core3.Grows origin.core last.store.core) ∧
+        Core3.Grows origin last.core) ∧
     ∀ pointer {last seen} (reached : Cursor (E := core3 grow) (HostState sig)),
       Prefix profile ready bindings first entry seen last →
       last.ctl = { reached with frames := .prog first :: reached.frames }.control (pure (.nat pointer)) →
@@ -193,7 +193,7 @@ def PublicFlatOutcome {schema : TypeOf} (call : PayloadRoot.Site grow sig (.flat
     (profile : ProfileKind) (ready : HostReady (HostState sig)) (bindings : List (Binding sig)) : Prop :=
   let site := publicFlatSite call element entries following
   PayloadRoot.Cut call profile ready bindings
-    (site.Outcome profile ready bindings call.start.store call.checked (call.reference next) call.cursor
+    (site.Outcome profile ready bindings call.start.core call.checked (call.reference next) call.cursor
       (publicFlatReply call) next)
 
 end Silmaril.Wasm.Game.HandleAccept.Wit.Stored.OwnedMemory.Claims.Core.Scheduled.LinkedCallback.NestedRecord

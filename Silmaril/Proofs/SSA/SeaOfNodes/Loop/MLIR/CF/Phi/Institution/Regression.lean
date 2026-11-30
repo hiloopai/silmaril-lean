@@ -1,5 +1,6 @@
 module
 
+import Silmaril.SSA.SeaOfNodes.Diamond.Institution.Thms
 import Silmaril.SSA.SeaOfNodes.Loop.MLIR.CF.Phi.Institution.Thms
 
 namespace Silmaril.SSA.SeaOfNodes.Loop.MLIR.CF.Phi.Institution
@@ -17,6 +18,7 @@ private def boundary : Profile := ⟨[], i1, i1⟩
 private inductive Op : Diamond.Signature.{0, 0} Width where
   | zero : Op [] bit
   | one : Op [] bit
+  | reset : Op [] bit
   | less : Op [bit, bit] .predicate
   | add : Op [bit, bit] bit
   | sub : Op [bit, bit] bit
@@ -25,7 +27,7 @@ private abbrev localSig : Diamond.Institution.Signature.{0, 0} Width := ⟨Op⟩
 
 private def realize : localSig ⟶ concrete :=
   ⟨fun
-    | .zero => .arithmetic (.constant (0 : Word i1))
+    | .zero | .reset => .arithmetic (.constant (0 : Word i1))
     | .one => .arithmetic (.constant (1 : Word i1))
     | .less => .ult i1
     | .add => .arithmetic (.binary .addi)
@@ -34,7 +36,7 @@ private def realize : localSig ⟶ concrete :=
 private def realized : CF.Institution.Signature := Over.mk realize
 
 private def swap : localSig ⟶ localSig :=
-  ⟨fun | .zero => .zero | .one => .one | .less => .less | .add => .sub | .sub => .add⟩
+  ⟨fun | .add => .sub | .sub => .add | op => op⟩
 
 private theorem swap_changes_lowered_opcode : CF.opcode (realize.opcode (swap.opcode Op.add)) ≠
     CF.opcode (realize.opcode Op.add) := by
@@ -53,7 +55,7 @@ private theorem compatible : reduct swap (sourceModel realized) = sourceModel re
     cases tail
     rcases BitVec.eq_zero_or_eq_one x with hx | hx <;>
       rcases BitVec.eq_zero_or_eq_one y with hy | hy <;> subst x <;> subst y <;> rfl
-  | zero | one | less => rfl
+  | zero | one | reset | less => rfl
 
 -- While the latch is 1, either update it by 1 or feed it back unchanged.
 private def loop (initial : Op [] bit) (update : Bool) : Loop.Institution.Program localSig [] bit where
@@ -121,5 +123,112 @@ private theorem cfDoesNotTerminate : ¬ (CF.Institution.translate realized termi
 private theorem phiDoesNotTerminate : ¬ (translate realized (termination.map swap)).Holds :=
   fun holds => cfDoesNotTerminate
     ((cf_satisfaction_map (S := realized) (T := realized) swap compatible termination).mp holds)
+
+private def swapZeros : localSig ⟶ localSig :=
+  ⟨fun | .zero => .reset | .reset => .zero | op => op⟩
+
+private def swapZeroOne : localSig ⟶ localSig :=
+  ⟨fun | .zero => .one | .one => .zero | op => op⟩
+
+private def middle : CF.Institution.Signature := Over.mk (swapZeroOne ≫ realize)
+private def start : CF.Institution.Signature := Over.mk (swapZeros ≫ middle.hom)
+private def first : start ⟶ middle := Over.homMk swapZeros rfl
+private def second : middle ⟶ realized := Over.homMk swapZeroOne rfl
+
+example : first.left ≠ 𝟙 localSig ∧ second.left ≠ 𝟙 localSig := by
+  constructor <;> intro same <;> cases congrArg (fun h : localSig ⟶ localSig => h.opcode Op.zero) same
+
+-- The chosen order initializes the latch to 1, then feeds back and returns 0.
+-- In reverse order the initial latch is 0, the threshold is 1, and it exits with 1.
+private def resetLoop : Loop.Institution.Program localSig [] bit where
+  carried := [bit]
+  entrySigs := [[.value bit]]
+  headerSigs := [[.value bit], [.value .predicate]]
+  graph :=
+    { preheader := .cons .reset .nil .nil
+      header := .cons .zero .nil
+        (.cons .less (.cons (.output (0 : Fin 1) .head) (.cons (.arg .head) .nil)) .nil)
+      phiInputs
+        | .entry => .cons (.output (0 : Fin 1) .head) .nil
+        | .backedge => .cons (.output (0 : Fin 2) .head) .nil
+      predicate := .output (1 : Fin 2) .head
+      result := .output (0 : Fin 2) .head }
+
+private def resetSentence : SourceSentence boundary start.left :=
+  ⟨.terminates resetLoop, ⟨rfl, rfl, rfl⟩⟩
+
+example : translate realized (resetSentence.map (first ≫ second).left) =
+    translate realized ((resetSentence.map first.left).map second.left) :=
+  translate_comp first.left second.left resetSentence
+
+example : translate realized ((resetSentence.map first.left).map second.left) =
+    translate start resetSentence :=
+  (translate_map second _).trans (translate_map first _)
+
+private def successive : TargetProgram boundary :=
+  translateProgram realized ((resetLoop.map first.left).map second.left) rfl
+
+private def composite : TargetProgram boundary :=
+  translateProgram realized (resetLoop.map (first ≫ second).left) rfl
+
+example : translateProgram (B := boundary) start (resetLoop.map (𝟙 start.left)) rfl =
+    translateProgram (B := boundary) start resetLoop rfl :=
+  translateProgram_id (B := boundary) start resetLoop rfl
+
+example : composite = successive :=
+  translateProgram_comp (B := boundary) (T := realized) first.left second.left resetLoop rfl
+
+example : successive.rows.run .nil 3 = none := rfl
+
+private theorem successiveReturns : successive.rows.run .nil 4 = some (.cons 0 .nil) := rfl
+
+example : composite.rows.run .nil 4 = some (.cons 0 .nil) :=
+  (translateProgram_run_comp (B := boundary) (T := realized) first.left second.left resetLoop rfl .nil 4).trans
+    successiveReturns
+
+example : (translateProgram (B := boundary) realized (resetLoop.map (second.left ≫ first.left))
+    rfl).rows.run .nil 3 = some (.cons 1 .nil) := rfl
+
+private def thetaModel : Loop.Theta.Institution.Admissible.Model.{0, 0, 0} realized.left where
+  value := Word
+  run := (Loop.thetaRuntime (sourceModel realized)).run
+  route _ _ _ _ := rfl
+  readExit _ _ _ := rfl
+
+example : thetaModel.reduct (𝟙 realized.left) = thetaModel := thetaModel.reduct_id
+
+example : (thetaModel.reduct (first ≫ second).left).runtime =
+    ((thetaModel.reduct second.left).reduct first.left).runtime :=
+  congrArg Loop.Theta.Institution.Admissible.Model.runtime
+    (thetaModel.reduct_comp first.left second.left)
+
+example : reduct (first ≫ second).left (sourceModel realized) =
+    reduct first.left (reduct second.left (sourceModel realized)) :=
+  Diamond.Institution.reduct_comp first.left second.left (sourceModel realized)
+
+example : ((thetaModel.reduct second.left).reduct first.left).extract.run Op.reset .nil = (1 : Word i1) := rfl
+
+example : resetLoop.graph.Returns (reduct first.left (reduct second.left (sourceModel realized)))
+    .nil (0 : Word i1) :=
+  (translateProgram_returns_comp (B := boundary) (T := realized) first.left second.left
+    resetLoop rfl .nil 0).mp ⟨4, successiveReturns⟩
+
+private theorem successiveTerminates : (translate realized ((resetSentence.map first.left).map second.left)).Holds := by
+  intro input
+  cases input
+  exact ⟨0, 4, successiveReturns⟩
+
+example : resetSentence.val.Holds ((thetaModel.reduct second.left).reduct first.left).extract :=
+  (theta_satisfaction_comp first.left second.left resetSentence thetaModel rfl).mp successiveTerminates
+
+example : (((Loop.Theta.Institution.translate resetSentence.val).map
+    (Loop.Theta.Institution.signatureMap first.left)).map
+    (Loop.Theta.Institution.signatureMap second.left)).Holds thetaModel.runtime := by
+  rw [← RVSDG.NestedTheta.Institution.RuntimeObservation.Sentence.map_comp,
+    ← Loop.Theta.Institution.signatureMap_comp]
+  apply (theta_satisfaction_map (first ≫ second) resetSentence thetaModel rfl).mp
+  change (translate realized (resetSentence.map (first.left ≫ second.left))).Holds
+  rw [translate_comp first.left second.left]
+  exact successiveTerminates
 
 end Silmaril.SSA.SeaOfNodes.Loop.MLIR.CF.Phi.Institution

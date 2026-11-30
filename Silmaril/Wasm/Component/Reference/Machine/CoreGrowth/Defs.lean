@@ -13,16 +13,22 @@ open Silmaril.Wasm.Execution.Core
 
 variable {grow : SingleThreaded.GrowOracle} {Host : Type}
 
-/-- The local obligation at a reached arbitrary `modify` operation. Engine steps,
-scheduler bookkeeping and traps do not need an update certificate. The dispatcher
-and raw host programs may install new programs; their updates are checked when run. -/
-def CoreUpdateGrows (config : Config (core3 grow) Host) : Prop :=
-  match config.ctl with
-  | ⟨_, .prog (.op (.modify update) _), _⟩ :: _ =>
-    Core3.Grows config.store.core (update config.store).core
+/-- Each explicit core-store effect preserves growth, including the unchanged store
+on failure. Component `modify` and host effects cannot change the core store. -/
+def CoreOpGrows : Op (core3 grow) Host → Prop
+  | .memWrite address ptr bytes => ∀ core : (core3 grow).Store (CanonHost (core3 grow)),
+    Core3.Grows core (((core3 grow).memWrite? core address ptr bytes).getD core)
+  | .allocHost type host => ∀ core, Core3.Grows core ((core3 grow).allocHost core type host).1
+  | .prepare md imports => ∀ core, Core3.Grows core (prepareCore core md imports)
   | _ => True
 
-/-- An actual scheduler prefix with evidence for just the reached `modify` operations.
+/-- The local growth certificate at the next program operation. -/
+def CoreUpdateGrows (config : Config (core3 grow) Host) : Prop :=
+  match config.ctl with
+  | ⟨_, .prog (.op operation _), _⟩ :: _ => CoreOpGrows operation
+  | _ => True
+
+/-- An actual scheduler prefix with evidence for the reached core-store operations.
 This is not a restriction on guest Core memory writes, and includes trapping prefixes. -/
 inductive CoreGrowthSteps (profile : ProfileKind) (ready : HostReady Host)
     (dispatch : Call (core3 grow) → P (core3 grow) Host (Ret (core3 grow))) :
@@ -33,10 +39,10 @@ inductive CoreGrowthSteps (profile : ProfileKind) (ready : HostReady Host)
     CoreGrowthSteps profile ready dispatch current trace after →
     CoreGrowthSteps profile ready dispatch before (label :: trace) after
 
-/-- Every store update in a program preserves Core growth. Quantifying over the
-base lets a saved continuation be resumed against a different reached store. -/
+/-- Every core-store operation in a program preserves Core growth for any
+reached store, including when resuming a saved continuation. -/
 def CoreGrowing {Result : Type} (program : P (core3 grow) Host Result) : Prop :=
-  ∀ base, P.Inv (fun store => Core3.Grows base store.core) program
+  Prog.Every CoreOpGrows program
 
 /-- Proofs for every possible result are kept on pending and saved continuations. -/
 def Focus.CoreGrowing : Focus (core3 grow) Host → Prop
@@ -67,7 +73,7 @@ def CoreGrowthInstall (dispatch : Call (core3 grow) → P (core3 grow) Host (Ret
     | ⟨_, .prog (.op (.call call) _), _⟩ :: _ => CoreGrowing (dispatch call)
     | ⟨_, .prog (.op (.newThread body) _), _⟩ :: _ => CoreGrowing (dispatch (.threadBody body))
     | ⟨_, .core core _, _⟩ :: _ =>
-      match (core3 grow).status config.store.core core with
+      match (core3 grow).status config.core core with
       | .callout host args => CoreGrowing (dispatch (.hostCallout host args))
       | _ => True
     | _ => True

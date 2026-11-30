@@ -86,7 +86,7 @@ theorem AllocatorCut.collection_install {bindings : List (Binding sig)} {callees
     {entries : List Field} {index : Nat} {output : Stored.Lower.Output}
     {left right : State grow sig} {check canon : Cursor (E := core3 grow) (HostState sig)}
     {checkNext canonNext}
-    (width : (core3 grow).memAddrType? right.store.core destination.memory = some destination.width)
+    (width : (core3 grow).memAddrType? right.core destination.memory = some destination.width)
     (prepared : Stored.OwnedMemory.Claims.Record.prepare left.store left.host.writer (Field.listObjects entries) = .ok ())
     (checkAt : left.ctl = check.control (Stored.OwnedMemory.Claims.Record.Effects.field recordClaims Limits.spec Quirks.none
       (destination.context inst) destination.width (.dynamic type element entries) index output >>= checkNext))
@@ -160,7 +160,7 @@ theorem GiveBodyCut.of_collection_return {bindings : List (Binding sig)} {callee
     (seenEntry : PayloadPrefix.visible checkLabels = PayloadPrefix.visible canonLabels)
     (cut : LinkedCallback.CollectionVisit.Outcome profile ready bindings older site.destination site.inst type area entries index pointer
       route.output left right last check site.reply site.referenceReply seen
-      (LinkedCallback.CollectionVisit.reachesNext profile ready bindings left.store site.reply site.referenceReply))
+      (LinkedCallback.CollectionVisit.reachesNext profile ready bindings left.core site.reply site.referenceReply))
     (dispatch : GiveCutDispatch profile ready bindings callees site) :
     ∃ canon, GiveBodyCut profile ready bindings callees site check canon :=
   Silmaril.Proofs.Wasm.Game.HandleAccept.Wit.OwnedMemory.Claims.Delivery.FiniteSession.giveCollectionCut
@@ -555,13 +555,13 @@ theorem CalleeSpillReturn.of_occurrence {site : OnStartSite start} {handoff : Lo
 the canonical suffix appends its actual words before entering the guest. -/
 theorem flat_argument_string (context : LiftLowerContext (core3 grow)) (width : AddrType) (value : Value.StrVal) :
     (lowerFlatAt .spec .none context width (.string value) (.prim .string) : Session grow sig (List FlatValue)) =
-      .op .get (argumentStringBody context width .flat value) :=
+      .op .readCore (argumentStringBody context width .flat value) :=
   Silmaril.Proofs.Wasm.Game.HandleAccept.Wit.OwnedMemory.Claims.Delivery.FiniteSession.flatArgumentString context width value
 
 theorem memory_argument_string (context : LiftLowerContext (core3 grow)) (width : AddrType)
     (value : Value.StrVal) (address : Nat) :
     (store .spec .none context (.string value) (.prim .string) address : Session grow sig Unit) =
-      .op .get (argumentStringBody context width (.memory address) value) :=
+      .op .readCore (argumentStringBody context width (.memory address) value) :=
   Silmaril.Proofs.Wasm.Game.HandleAccept.Wit.OwnedMemory.Claims.Delivery.FiniteSession.memoryArgumentString context width value address
 
 theorem direct_string_plan {dispatch : Call (core3 grow) → Session grow sig (Ret (core3 grow))}
@@ -571,7 +571,7 @@ theorem direct_string_plan {dispatch : Call (core3 grow) → Session grow sig (R
     (focused : start.ctl = cursor.control (lowerFlatTypes .spec .none context width
       (.string value :: values) (.prim .string :: types) >>= enter)) :
     Steps profile ready dispatch start [.tau]
-      { start with ctl := cursor.control (argumentStringBody context width .flat value start.store >>=
+      { start with ctl := cursor.control (argumentStringBody context width .flat value ((core3 grow).view start.core) >>=
           directStringTail context width values types enter) } :=
   Silmaril.Proofs.Wasm.Game.HandleAccept.Wit.OwnedMemory.Claims.Delivery.FiniteSession.directStringPlan
     context width value values types cursor enter focused
@@ -585,8 +585,8 @@ theorem spilled_string_plan {dispatch : Call (core3 grow) → Session grow sig (
     (focused : start.ctl = cursor.control (storeTuple .spec .none context
       (.string value :: values) (.prim .string :: types) pointer >>= fun _ => enter)) :
     Steps profile ready dispatch start [.tau, .tau]
-      { start with ctl := cursor.control (spilledStringBody context (ptrTypeIn start.store context)
-          value values types pointer enter start.store) } :=
+      { start with ctl := cursor.control (spilledStringBody context (ptrTypeIn ((core3 grow).view start.core) context)
+          value values types pointer enter ((core3 grow).view start.core)) } :=
   Silmaril.Proofs.Wasm.Game.HandleAccept.Wit.OwnedMemory.Claims.Delivery.FiniteSession.spilledStringPlan
     context value values types pointer cursor enter focused
 
@@ -642,7 +642,7 @@ theorem CalleeArguments.direct_string_plan {site : OnStartSite start} {handoff :
     {value values types} (schema : args.types = .prim .string :: types) (input : returned.values = .string value :: values)
     (fits : (ABI.flattenTypes args.width args.types).length ≤ ABI.maxFlatParams) :
     Steps profile ready (specDispatch ready impl) reached [.tau, .tau, .tau, .tau]
-      (args.atProgram returned.resumed (argumentStringBody args.context args.width .flat value returned.resumed.store >>=
+      (args.atProgram returned.resumed (argumentStringBody args.context args.width .flat value ((core3 grow).view returned.resumed.core) >>=
         directStringTail args.context args.width values types args.enter)) :=
   Silmaril.Proofs.Wasm.Game.HandleAccept.Wit.OwnedMemory.Claims.Delivery.FiniteSession.calleeDirectStringPlan args schema input fits
 
@@ -653,12 +653,12 @@ theorem CalleeSpillReturn.spilled_string_plan {site : OnStartSite start} {handof
     (result : CalleeSpillReturn args state) {memory size value values types}
     (schema : args.types = .prim .string :: types) (input : returned.values = .string value :: values)
     (aligned : result.pointer = ABI.alignTo result.pointer args.layout.alignment)
-    (selected : args.context.opts.memory = some memory) (sized : (core3 grow).memSize? state.store.core memory = some size)
+    (selected : args.context.opts.memory = some memory) (sized : (core3 grow).memSize? state.core memory = some size)
     (fits : result.pointer + args.layout.size ≤ size) :
     Steps profile ready (specDispatch ready impl) state [.tau, .tau, .tau, .tau]
       { state with ctl := ((⟨some site.thread, result.segments, result.rest⟩ : Cursor (HostState sig)).control
-          (spilledStringBody args.context (ptrTypeIn state.store args.context) value values types result.pointer
-            (args.enter [ptrFlat args.width result.pointer]) state.store)) } :=
+          (spilledStringBody args.context (ptrTypeIn ((core3 grow).view state.core) args.context) value values types result.pointer
+            (args.enter [ptrFlat args.width result.pointer]) ((core3 grow).view state.core))) } :=
   Silmaril.Proofs.Wasm.Game.HandleAccept.Wit.OwnedMemory.Claims.Delivery.FiniteSession.calleeSpillStringPlan
     result schema input aligned selected sized fits
 
@@ -669,9 +669,9 @@ theorem CalleeSpillReturn.placed_scalar_writes {site : OnStartSite start} {hando
     (result : CalleeSpillReturn args state) {memory size} (scalars : List DirectArgument)
     (schema : args.types = scalars.map DirectArgument.type) (values : returned.values = scalars.map DirectArgument.value)
     (aligned : result.pointer = ABI.alignTo result.pointer args.layout.alignment)
-    (selected : args.context.opts.memory = some memory) (sized : (core3 grow).memSize? state.store.core memory = some size)
+    (selected : args.context.opts.memory = some memory) (sized : (core3 grow).memSize? state.core memory = some size)
     (fits : result.pointer + args.layout.size ≤ size) :
-    let effect := scalarTupleEffect args.context memory scalars result.pointer state.store
+    let effect := scalarTupleEffect args.context memory scalars result.pointer state.core
     ∀ impl, Run profile ready impl state [.calleeSpillPlacement site.thread none, .calleeSpillScalars site.thread effect.trap]
       ([.tau, .tau] ++ effect.labels) (result.scalarFinished effect) := by
   intro effect impl
@@ -686,14 +686,14 @@ theorem CalleeSpillReturn.stackful_scalar_callee {site : OnStartSite start} {han
     (result : CalleeSpillReturn args state) {memory size} (scalars : List DirectArgument)
     (schema : args.types = scalars.map DirectArgument.type) (values : returned.values = scalars.map DirectArgument.value)
     (aligned : result.pointer = ABI.alignTo result.pointer args.layout.alignment)
-    (selected : args.context.opts.memory = some memory) (sized : (core3 grow).memSize? state.store.core memory = some size)
+    (selected : args.context.opts.memory = some memory) (sized : (core3 grow).memSize? state.core memory = some size)
     (fits : result.pointer + args.layout.size ≤ size)
     (asyncMode : args.record.opts.async_ = true) (callback : args.record.opts.callback = none)
-    (written : (scalarTupleEffect args.context memory scalars result.pointer state.store).trap = none) :
-    let effect := scalarTupleEffect args.context memory scalars result.pointer state.store
+    (written : (scalarTupleEffect args.context memory scalars result.pointer state.core).trap = none) :
+    let effect := scalarTupleEffect args.context memory scalars result.pointer state.core
     ∀ impl, Run profile ready impl state
       [.calleeSpillPlacement site.thread none, .calleeSpillScalars site.thread effect.trap, .coreEnter site.thread]
-      ([.tau, .tau] ++ (effect.labels ++ [.tau])) (result.enteredStackful effect.store) :=
+      ([.tau, .tau] ++ (effect.labels ++ [.tau])) (result.enteredStackful effect.core) :=
   Silmaril.Proofs.Wasm.Game.HandleAccept.Wit.OwnedMemory.Claims.Delivery.FiniteSession.spillScalarStackful
     result scalars schema values aligned selected sized fits asyncMode callback written
 
@@ -708,9 +708,9 @@ theorem LowerStartAt.spilled_scalar_callee {site : OnStartSite start} (handoff :
     (found : handoff.flat[handoff.pos]? = some pointer)
     (aligned : flatNat pointer = ABI.alignTo (flatNat pointer) (handoff.spillLayout handoff.readWidth).alignment)
     (selected : handoff.context.opts.memory = some memory)
-    (sized : (core3 grow).memSize? handoff.selectedRead.store.core memory = some size)
+    (sized : (core3 grow).memSize? handoff.selectedRead.core memory = some size)
     (fits : flatNat pointer + (handoff.spillLayout handoff.readWidth).size ≤ size)
-    (fields : ScalarSpill handoff.selectedRead.store memory handoff.readWidth args (flatNat pointer)) :
+    (fields : ScalarSpill handoff.selectedRead.core memory handoff.readWidth args (flatNat pointer)) :
     ∃ (returned : LowerArgumentReturn handoff (handoff.spillLoaded (args.map DirectArgument.value))), ∃ next,
       returned.cursor.pos = handoff.pos + 1 ∧
       (record.opts.async_ = true → record.opts.callback = none → next = stackfulTail task) ∧

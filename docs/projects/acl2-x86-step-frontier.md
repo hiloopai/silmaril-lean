@@ -1,7 +1,7 @@
 # Checked bindings for the logical x86 step frontier
 
 `Silmaril.Logic.ACL2.X86Run.WithStep.Frontier.machineBindings` takes a total
-interpretation of 23 remaining declarations. It completes the original
+interpretation of 21 remaining declarations. It completes the original
 33-entry interpretation before supplying it to the existing step/run
 composition. The checked step body and the run's recursive admission are
 reused in the same admitted model.
@@ -14,7 +14,9 @@ reused in the same admitted model.
 | `COMMON-LISP::EQL` | 2 | Logical object equality |
 | `COMMON-LISP::NOT` | 1 | T exactly on NIL |
 | `X86ISA::APP-VIEW` | 1 | Total logical persistent-record reader |
+| `X86ISA::ENABLE-PERIPHERALS` | 1 | Total persistent Boolean reader |
 | `X86ISA::FAULT` | 1 | Checked logical record read |
+| `X86ISA::HANDLE-EXCEPTIONS` | 1 | Total persistent Boolean reader |
 | `X86ISA::MS` | 1 | Checked logical record read |
 | `X86ISA::PREFIXES->ADR$INLINE` | 1 | Address-size field of the fixed-width object |
 | `X86ISA::PREFIXES->NUM$INLINE` | 1 | Count field of the fixed-width object |
@@ -47,9 +49,14 @@ lookup equations. NIL reads as T. The helper interpretations are
 total, and the input type remains `Object`.
 [Reader admission](acl2-x86-logical-schema.md#total-persistent-reader-admission) · [Agreement theorems][thms]
 
-`installed_exact` checks the ten pairs in the table against the pinned
-step frontier. `remaining_entries_exact` lists the precise 23 pairs left
-after removing only `APP-VIEW/1` from the historical 24-root snapshot.
+`enablePeripherals_agrees` and `handleExceptions_agrees` use the same
+total persistent XR path. Both return T for NIL and for encodings whose
+record repair discards the entry spine.
+[Boolean reader admission](acl2-x86-logical-schema.md#persistent-boolean-scalar-readers)
+
+`installed_exact` checks the twelve pairs in the table against the pinned
+step frontier. `remaining_entries_exact` lists the precise 21 pairs left
+after installing just these two readers on the 23-root APP-VIEW frontier.
 `remaining_iff` relates the remaining arity declarations to the original
 manifest with the installed pairs removed. `extend_of_remaining` preserves
 the supplied interpretation of each remaining entry.
@@ -58,7 +65,7 @@ the supplied interpretation of each remaining entry.
 [Frontier theorems][thms]
 
 The step defining equation, the original recursive run equation, and the
-exported `X86-RUN-HALTED` sentence hold for any interpretation of the 23
+exported `X86-RUN-HALTED` sentence hold for any interpretation of the 21
 remaining entries in the same specialized model. Those entries include
 `X86ISA::GET-PREFIXES`, `X86ISA::!MS`, and dispatcher calls. Their
 semantics, execution and raw stobj correspondence are outside this slice.

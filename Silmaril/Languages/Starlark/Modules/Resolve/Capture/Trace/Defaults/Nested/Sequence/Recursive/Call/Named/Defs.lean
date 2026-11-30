@@ -124,28 +124,32 @@ structure Operands (block : LexicalBlock) where
 
 @[expose] def Operands.empty {block : LexicalBlock} : Operands block := ⟨[], [], [], .nil, .nil⟩
 
-/-- Direct list and tuple displays supply elements whose checked operands
-may read live references. An integer is admitted as a noniterable control. -/
+/-- A positional spread evaluates a checked operand or sequence display.
+The carrier is inspected only after the call's operand phase. -/
 inductive Spread (block : LexicalBlock) where
   | list {source : List Expr} {codes : List Lowering.Expr} {reads : List Binding} :
       Call.Arguments block source codes reads → Spread block
   | tuple {source : List Expr} {codes : List Lowering.Expr} {reads : List Binding} :
       Call.Arguments block source codes reads → Spread block
   | integer (value : Int) : Spread block
+  | operand {source code reads} : Body.Operand block source code reads → Spread block
 
 @[expose] def Spread.source {block : LexicalBlock} : Spread block → Expr
   | .list (source := source) _ => .list source
   | .tuple (source := source) _ => .tuple source
   | .integer value => .scalar (.int value)
+  | .operand (source := source) _ => source
 
 @[expose] def Spread.code {block : LexicalBlock} : Spread block → Lowering.Expr
   | .list (codes := codes) _ => .list codes
   | .tuple (codes := codes) _ => .tuple codes
   | .integer value => .atom (.scalar (.int value))
+  | .operand (code := code) _ => code
 
 @[expose] def Spread.reads {block : LexicalBlock} : Spread block → List Binding
   | .list (reads := reads) _ | .tuple (reads := reads) _ => reads
   | .integer _ => []
+  | .operand (reads := reads) _ => reads
 
 @[expose] def spreadReads {block : LexicalBlock} : Option (Spread block) → List Binding
   | none => []
@@ -166,12 +170,22 @@ inductive EvaluatesSpread (block : LexicalBlock) : Option (Spread block) → Sta
           Lists.Outcome.resume (Lists.allocateTuple values reached) fun value allocated => .ok (some value) allocated)
   | integer (state : State) (value : Int) :
       EvaluatesSpread block (some (.integer value)) state (.ok (some (.scalar (.int value))) state)
+  | operand {source code reads state out} {related : Body.Operand block source code reads} :
+      Body.Evaluates block state source code out →
+      EvaluatesSpread block (some (.operand related)) state
+        (out.resume fun value reached => .ok (some value) reached)
 
 inductive ExpandsPositionals (state : State) : Option Value → Lists.Outcome (List Value) → Prop where
   | absent : ExpandsPositionals state none (.ok [] state)
   | list (address : Nat) : ExpandsPositionals state (some (.list address)) (Lists.listElements address state)
   | tuple (address : Nat) : ExpandsPositionals state (some (.tuple address)) (Lists.tupleElements address state)
-  | invalid (value : Int) : ExpandsPositionals state (some (.scalar (.int value))) (.error .invalidStar state)
+  | dict (address : Nat) : ExpandsPositionals state (some (.dict address))
+      (Lists.Outcome.resume (Lists.dictEntries address state) fun entries reached => .ok (entries.map Lists.Entry.key) reached)
+  | range {span : Lists.RangeValue} {values : List Value} :
+      Lists.Iteration.CursorCollects (Lists.Iteration.Cursor.ofRange span) values →
+      ExpandsPositionals state (some (.range span)) (.ok values state)
+  | invalid {value : Value} : ¬ Builtins.IsCollection value →
+      ExpandsPositionals state (some value) (.error .invalidStar state)
 
 /-- Dictionary keys and values use the checked body operands and string literals. -/
 inductive DisplayOperand (block : LexicalBlock) : Expr → Lowering.Expr → List Binding → Prop where

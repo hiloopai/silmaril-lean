@@ -129,12 +129,12 @@ theorem atomic_ctx_init (E : CoPset) :
   rw [to_atomic_map, map_empty]
   iexact HA
 
-private theorem end_singleton (γ : GName) (a : AtomicLft) :
-    ⊢ atomic_ctx γ -∗ atomic_frag γ a (alive 1) ={↑lftN}[∅]▷=∗ lft_dead γ {a} := by
+theorem atomic_end_singleton (γ : GName) (a : AtomicLft) (E : CoPset) (hE : ↑mgmtN ⊆ E) :
+    ⊢ atomic_ctx γ -∗ atomic_frag γ a (alive 1) ={E}[∅]▷=∗ lft_dead γ {a} := by
   iintro #Hctx Hlive
   iapply step_fupd_mask_mono empty_subset LawfulSet.subset_refl
   iunfold atomic_ctx at Hctx
-  imod inv_acc_timeless (N := mgmtN) (nclose_subseteq lftN "mgmt") $$ Hctx with ⟨⟨%A, HA⟩, Hclose⟩
+  imod inv_acc_timeless (N := mgmtN) hE $$ Hctx with ⟨⟨%A, HA⟩, Hclose⟩
   imod iOwn_update_op (atomic_end_update (to_atomic_map A) a) $$ [$HA $Hlive] with ⟨HA, Hd⟩
   imodintro
   inext
@@ -171,7 +171,7 @@ theorem atomic_lft_create (γ : GName) (E : CoPset) (hE : ↑lftN ⊆ E) :
   rw [BigSepMS.bigSepMS_singleton.to_eq]
   iframe Hlive
   imodintro
-  iapply end_singleton γ a $$ [Hctx]
+  iapply atomic_end_singleton γ a _ (nclose_subseteq lftN "mgmt") $$ [Hctx]
   unfold atomic_ctx
   iexact Hctx
 

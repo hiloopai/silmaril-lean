@@ -1617,6 +1617,26 @@ with equal first fields and different second fields. The unit-return
 product accepts the latter pair and the full-return product rejects it.
 [Named dispatcher product][ssa-ub-named-dispatch-product]
 
+`PacketDispatch.LiveOutList.admit?` checks the original named RTL at
+a shared finite ordered list of Bit selectors. The successor grammar
+and typed packet inventory are the same as for the two-Bit profile.
+A return may read the decoded Bit parameter or any current Bit local
+defined by its prefix of recognized pure literal assignments. The
+recognizer reconstructs the complete compiled row, including the
+ordered record read and its scope. Empty records and repeated
+register reads use the existing live-out attachment.
+
+The list comparison uses the same structural return comparison,
+reachable-pair cutoff and deterministic countermodel construction as
+the two-Bit checker. The public two-Bit observer specializes the list
+observer at two selectors. Both exact admissions and their seed checks
+are required for a verdict. A selected exit hides the entire record.
+The three-field regression returns at the same exit and state with
+`(true, false, true)` and `(true, false, false)`. It also checks empty
+and repeated selectors. Inputs, dispatch rows and ordinary ordered
+unit exits must fit the existing admitted named profile.
+[Named Bit selector lists][ssa-ub-named-dispatch-list]
+
 ## Coverage and gaps
 
 | Language | Refinement and institutions in the repository | UB construction and remaining hypotheses |
@@ -1794,6 +1814,7 @@ lake build --wfail +Silmaril.SSA.Isotope.Institution.UndefinedBehaviour.LambdaSS
 [ssa-ub-named-ordered-liveout-silent]: ../../Silmaril/SSA/Isotope/Bridge/NamedFlat/ITree/Entry/LiveOut/PacketLocal/Guarded/FixedCarrier/Payload/Ordered/Silent/Thms.lean
 [ssa-ub-named-ordered-identity]: ../../Silmaril/SSA/Isotope/Bridge/NamedFlat/ITree/Entry/LiveOut/PacketLocal/Guarded/FixedCarrier/Payload/Ordered/Silent/Identity/Thms.lean
 [ssa-ub-open-guarded-silent]: ../../Silmaril/SSA/Isotope/Institution/UndefinedBehaviour/LambdaSSA/Overlay/Shape/Separation/DependentRequestTree/Native/OpenOperands/Step/Silent/Thms.lean
+[ssa-ub-named-dispatch-list]: ../../Silmaril/SSA/Isotope/Bridge/NamedFlat/ITree/Entry/LiveOut/PacketLocal/Guarded/FixedCarrier/Payload/Ordered/Silent/Dispatch/LiveOutList/Thms.lean
 [ssa-ub-named-dispatch-product]: ../../Silmaril/SSA/Isotope/Bridge/NamedFlat/ITree/Entry/LiveOut/PacketLocal/Guarded/FixedCarrier/Payload/Ordered/Silent/Dispatch/Product/Thms.lean
 [ssa-ub-named-packet-dispatch]: ../../Silmaril/SSA/Isotope/Bridge/NamedFlat/ITree/Entry/LiveOut/PacketLocal/Guarded/FixedCarrier/Payload/Ordered/Silent/Dispatch/Thms.lean
 [ssa-ub-packet-dispatch]: ../../Silmaril/SSA/Isotope/Institution/UndefinedBehaviour/LambdaSSA/Overlay/Shape/Separation/DependentRequestTree/Native/OpenOperands/Step/Silent/Dispatch/Thms.lean

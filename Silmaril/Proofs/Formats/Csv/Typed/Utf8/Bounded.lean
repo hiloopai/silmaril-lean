@@ -63,7 +63,7 @@ private theorem scan_step (b : UInt8) (bs : Bytes) :
     Csv.Utf8.Internal.scan (b :: bs) =
       (readRawRow (b :: bs)).bind fun (row, rest) =>
         (Csv.Utf8.Internal.scan rest).map (row :: ·) := by
-  simp only [Csv.Utf8.Internal.scan, readRecords_step (b :: bs)]
+  simp only [Csv.Utf8.Internal.scan, Csv.Utf8.Dialect.alphabet_csv, readRecords_step (b :: bs)]
   cases readRawRow (b :: bs) with
   | none => rfl
   | some pair =>
@@ -71,7 +71,7 @@ private theorem scan_step (b : UInt8) (bs : Bytes) :
     cases rest with
     | nil => rfl
     | cons c cs =>
-      simp only [Option.bind, finishRecords]
+      simp only [Option.bind, finishRecords, Csv.Utf8.Dialect.alphabet_csv]
       cases readRecords (c :: cs) .utf8Bytes <;> rfl
 
 private theorem lexical_step (b : UInt8) (bs : Bytes) :

@@ -25,6 +25,13 @@ theorem xr_equation (field index x : Object) :
     persistentRead field index x = eval Source.xrFormals Source.xr (by decide) ![field, index, x] :=
   Proofs.Logic.ACL2.X86Run.Status.AppView.xr_equation field index x
 
+/-- Record repair gives an empty entry spine when X86REC-P rejects the object. -/
+theorem persistentRead_of_not_recordP (field index state : Object)
+    (h : recordP primitives state = false) :
+    persistentRead field index state = elemDefault field := by
+  change get1 (.cons field index) (toRecord primitives state).car = elemDefault field
+  simp [toRecord, h, get1, readEntries, Object.car, Object.nil]
+
 theorem get_equation (key x : Object) :
     get1 key (toRecord primitives x).car = eval Source.getFormals Source.get (by decide) ![key, x] :=
   Proofs.Logic.ACL2.X86Run.Status.AppView.get_equation key x

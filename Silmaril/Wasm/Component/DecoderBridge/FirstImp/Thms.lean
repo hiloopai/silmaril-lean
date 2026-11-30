@@ -171,7 +171,7 @@ theorem firstImp_ready_ref {b : ByteArray} {c : Comp Binary.CoreMod} {r : RefCom
         { hostConfigX with ctl := [.ofProg none (StepDefs.runProg (instantiateProg r (importArgs hostI)))] }
         tr M ∧
       M.ctl = ⟨thc, .core tR K, segs⟩ :: rest ∧
-      (core3 neverFail).status M.store.core tR = .returned (.values fvs) ∧
+      (core3 neverFail).status M.core tR = .returned (.values fvs) ∧
       M.host = ((), logOfCalls t) :=
   Silmaril.Proofs.Wasm.Component.DecoderBridge.FirstImp.firstImp_ready_steps hc hr hw hf himp hn h0
     hu hq

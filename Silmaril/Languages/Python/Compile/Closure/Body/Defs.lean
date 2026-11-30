@@ -356,6 +356,20 @@ private def terminalLambda? (scope : Scope) (allowGlobals : Bool) : (source : So
     return ⟨(declaration, body, some positional.val), .callWith positional.property⟩
   | _ => none
 
+inductive TryTest (scope : Scope) : Source.Expr → Expr (frameLayout scope) → Prop where
+  | operand {source test} (translated : ExprTranslation scope source test) : TryTest scope source test
+  | boolean (value : Bool) : TryTest scope (.boolean value) (.boolean value)
+  | eqInt {name left} (translated : ExprTranslation scope (.name name) left) (right : Int) :
+      TryTest scope (.comparison (.name name) [(.eq, .integer right)]) (.eqInt left right)
+
+def tryTest (scope : Scope) (allowGlobals : Bool) :
+    (source : Source.Expr) → Except Error {test // TryTest scope source test}
+  | .boolean value => .ok ⟨.boolean value, .boolean value⟩
+  | .comparison (.name name) [(.eq, .integer right)] =>
+    (lowerExprWith scope allowGlobals (.name name)).map fun left =>
+      ⟨.eqInt left.val right, .eqInt left.property right⟩
+  | source => (lowerExprWith scope allowGlobals source).map fun test => ⟨test.val, .operand test.property⟩
+
 /-- Bounded suites commit same-frame writes and assertions. A bare raise
 uses the active exception supplied by the selected handler. -/
 inductive TrySuite (scope : Scope) : List Source.Stmt → List (TryAction (frameLayout scope)) → Prop where
@@ -365,15 +379,17 @@ inductive TrySuite (scope : Scope) : List Source.Stmt → List (TryAction (frame
       (destination : SlotTranslation scope name slot) (translated : ExprTranslation scope source value)
       (tail : TrySuite scope rest actions) :
       TrySuite scope (statement :: rest) (.store slot value :: actions)
-  | assert {source test rest actions} (translated : ExprTranslation scope source test)
+  | storeAttribute {name field source receiver value rest actions}
+      (rhs : ExprTranslation scope source value) (target : ExprTranslation scope (.name name) receiver)
+      (tail : TrySuite scope rest actions) :
+      TrySuite scope (.assignTargets [.attribute (.name name) field] source :: rest)
+        (.storeAttribute receiver field value :: actions)
+  | assert {source test rest actions} (translated : TryTest scope source test)
       (tail : TrySuite scope rest actions) :
       TrySuite scope (.assert_ source none :: rest) (.assert test :: actions)
-  | assertBoolean {value rest actions} (tail : TrySuite scope rest actions) :
-      TrySuite scope (.assert_ (.boolean value) none :: rest) (.assert (.boolean value) :: actions)
-  | assertEqInt {name left right rest actions} (translated : ExprTranslation scope (.name name) left)
-      (tail : TrySuite scope rest actions) :
-      TrySuite scope (.assert_ (.comparison (.name name) [(.eq, .integer right)]) none :: rest)
-        (.assert (.eqInt left right) :: actions)
+  | assertMessage {source test message text rest actions} (translated : TryTest scope source test)
+      (payload : ExprTranslation scope message text) (tail : TrySuite scope rest actions) :
+      TrySuite scope (.assert_ source (some message) :: rest) (.assert test (some text) :: actions)
   | reraise {rest actions} (tail : TrySuite scope rest actions) :
       TrySuite scope (.raise_ none none :: rest) (.reraise :: actions)
 
@@ -383,17 +399,21 @@ def trySuite (scope : Scope) (allowGlobals : Bool) :
   | .pass :: rest => do
     let tail ← trySuite scope allowGlobals rest
     return ⟨tail.val, .pass tail.property⟩
-  | .assert_ (.boolean value) none :: rest => do
+  | .assignTargets [.attribute (.name name) field] source :: rest => do
+    let value ← lowerExprWith scope allowGlobals source
+    let receiver ← lowerExprWith scope allowGlobals (.name name)
     let tail ← trySuite scope allowGlobals rest
-    return ⟨.assert (.boolean value) :: tail.val, .assertBoolean tail.property⟩
-  | .assert_ (.comparison (.name name) [(.eq, .integer right)]) none :: rest => do
-    let left ← lowerExprWith scope allowGlobals (.name name)
-    let tail ← trySuite scope allowGlobals rest
-    return ⟨.assert (.eqInt left.val right) :: tail.val, .assertEqInt left.property tail.property⟩
+    return ⟨.storeAttribute receiver.val field value.val :: tail.val,
+      .storeAttribute value.property receiver.property tail.property⟩
   | .assert_ source none :: rest => do
-    let test ← lowerExprWith scope allowGlobals source
+    let test ← tryTest scope allowGlobals source
     let tail ← trySuite scope allowGlobals rest
     return ⟨.assert test.val :: tail.val, .assert test.property tail.property⟩
+  | .assert_ source (some message) :: rest => do
+    let test ← tryTest scope allowGlobals source
+    let payload ← lowerExprWith scope allowGlobals message
+    let tail ← trySuite scope allowGlobals rest
+    return ⟨.assert test.val (some payload.val) :: tail.val, .assertMessage test.property payload.property tail.property⟩
   | .raise_ none none :: rest => do
     let tail ← trySuite scope allowGlobals rest
     return ⟨.reraise :: tail.val, .reraise tail.property⟩

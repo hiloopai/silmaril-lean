@@ -157,7 +157,7 @@ globs = [
   # `Silmaril.Wasi.Versions.WitImport.*` are `SilmarilWasiWit` below.
   "Silmaril.ML.+", "Silmaril.Net.+", "Silmaril.Proofs.Net.+", "Silmaril.Proofs.Wasi.+",
   "Silmaril.Proofs.Wasm.Category.+", "Silmaril.Proofs.Wasm.Dataflow.+",
-  "Silmaril.Proofs.Wasm.Det.+", "Silmaril.Proofs.Wasm.Institution.+",
+  "Silmaril.Proofs.Wasm.Det.+", "Silmaril.Proofs.Wasm.Institution.+", "Silmaril.Proofs.Wasm.Link.+",
   "Silmaril.Proofs.Wasm.LambdaRTL.+", "Silmaril.Proofs.Wasm.OCaml.+",
   "Silmaril.Proofs.Wasm.Replace.+", "Silmaril.Proofs.Wasm.Wasmi.+",
   "Silmaril.Proofs.Wasm.WatSpec.+", "Silmaril.Raw.ML.+", "Silmaril.Raw.Wasm.LimeCompile.+",

@@ -148,9 +148,20 @@ for the two visits from dispatch to the next header and identifies the
 bank supplied by the selected column.
 [Execution laws](../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/TwoBackedges/MLIR/CF/Phi/Execution/Thms.lean)
 
+`rows.returns_iff_numbered input value` compares the Φ runner with the
+existing `TwoBackedges.Numbered.lower p` on the same original program.
+CF receives `encodeValues input`, and the numbered graph receives `input`
+in the RVSDG model induced by the same word operations. A finite CF block
+budget returns the singleton word `value` if and only if some finite θ
+bound returns that word. The proof uses both lowerings' finite-return laws
+for the same native run.
+[Finite-return bridge](../../Silmaril/SSA/SeaOfNodes/Quads/Loop/Tail/TwoBackedges/MLIR/CF/Phi/Numbered/Thms.lean)
+
 The fixture carries two predicate bits, an `i8` byte, and an `i16`
-halfword. Both runners return `19` and `33` along the two respective
-dispatch paths at six visits. Zero and five visits exhaust the budget.
+halfword. The Φ runner and emitted CF return `19` and `33` along the two
+dispatch paths at six visits. Zero and five visits exhaust their block
+budgets. The numbered graph returns the same words at θ bound one and
+exhausts bound zero on both inputs.
 Substituting the other feedback packet at the common header changes
 the return from `19` to `33` at the same continuation budget.
 [Runnable regression](../../Silmaril/Proofs/SSA/SeaOfNodes/Quads/Loop/Tail/TwoBackedges/MLIR/CF/Phi/Regression.lean)

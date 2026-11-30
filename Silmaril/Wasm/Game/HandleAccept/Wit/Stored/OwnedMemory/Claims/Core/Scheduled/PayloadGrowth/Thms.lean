@@ -41,7 +41,7 @@ theorem parked_give_coreGrowthInstall (bindings : List (Binding sig)) (ready : H
     (inst : InstId) (destination : RecordDestination) (schema : Option Stored.TypeOf)
     (start : Machine.Config (core3 grow) (HostState sig)) {thread core continuation segments rest}
     (parked : start.ctl = ⟨thread, .core core continuation, segments⟩ :: rest)
-    (calling : (core3 grow).status start.store.core core = .callout (.embedder name type) args)
+    (calling : (core3 grow).status start.core core = .callout (.embedder name type) args)
     (linked : resolveBinding bindings name type = .ok ⟨name, inst,
       schema.elim (.givePayload destination) (.giveFlat destination)⟩) :
     CoreGrowthInstall (specDispatch ready (host (grow := grow) bindings)) start .tau := by

@@ -34,7 +34,7 @@ def LinkedPayloadInstall (bindings : List (Binding sig)) (reached : Machine.Conf
     | ⟨_, .prog (.op (.call call) _), _⟩ :: _ => LinkedPayloadCall bindings call
     | ⟨_, .prog (.op (.newThread body) _), _⟩ :: _ => LinkedPayloadCall bindings (.threadBody body)
     | ⟨_, .core core _, _⟩ :: _ =>
-      match (core3 grow).status reached.store.core core with
+      match (core3 grow).status reached.core core with
       | .callout host args => LinkedPayloadCall bindings (.hostCallout host args)
       | _ => True
     | _ => True

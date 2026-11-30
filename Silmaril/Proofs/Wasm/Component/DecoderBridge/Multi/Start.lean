@@ -111,7 +111,7 @@ theorem runs_unregisterG {th : Option ThreadId} {m : Machine.Config E σ}
   apply RunsQ.bind (.pure _ _)
   apply RunsQ.bind (runs_getObjG ArenaField.insts _ _ hi)
   rw [hrem]
-  exact runs_modifyStoreG _ _ (CStore.unregisterThreadSt_frame (E := E) _ _ _ _).2.2.2.2.2.2.2.1
+  exact runs_modifyStoreG _ _ (CStore.unregisterThreadSt_frame (E := E) _ _ _ _).2.2.2.2.2.2.1
   rfl
 
 theorem runs_exitG {th : Option ThreadId} {m : Machine.Config E σ}
@@ -157,7 +157,7 @@ theorem runs_lift_nilG {th : Option ThreadId} (cx : LiftLowerContext E) (m : Mac
     show FlatCursor.ofList ([] : List FlatValue) = ⟨[], 0⟩ from rfl,
     liftFlatValues_toClosed (max := ABI.maxFlatResults) (ts := []) Limits.spec Quirks.none cx
       (Nat.zero_le _)]
-  exact ⟨_, .get (.pure _ _)⟩
+  exact ⟨_, .readCore (.pure _ _)⟩
 
 /-! ## The stores of the epilogue -/
 
@@ -169,26 +169,25 @@ def startTaskEnd (Gc : List (Caller E)) (t : ThreadId) : Runtime.Task E :=
   { ((startTask₁ Gc t).withState .started).withState .resolved with
     threads := (((startTask₁ Gc t).withState .started).withState .resolved).threads.erase t }
 
-/-- The store when the core activation of the start function returns: core store `cs'`, the
+/-- The store when the core activation of the start function returns: the
 host calls' subtasks `xs` and caller records `cs` appended. -/
-def gStore₃X (S : CStore E) (a : E.FuncAddr) (ι' : InstState) (cs' : E.Store (CanonHost E))
+def gStore₃X (S : CStore E) (a : E.FuncAddr) (ι' : InstState)
     (xs : List Subtask) (cs : List (Caller E)) : CStore E :=
   { gStore₃ S a ι' with
-    core := cs'
     subtasks := S.subtasks ++ xs
     callers := S.callers ++ [.sub .start] ++ cs }
 
 /-- The store when the start task resolved. -/
-def gStore₄X (S : CStore E) (a : E.FuncAddr) (ι' : InstState) (cs' : E.Store (CanonHost E))
+def gStore₄X (S : CStore E) (a : E.FuncAddr) (ι' : InstState)
     (xs : List Subtask) (cs : List (Caller E)) : CStore E :=
-  { gStore₃X S a ι' cs' xs cs with
+  { gStore₃X S a ι' xs cs with
     tasks := S.tasks ++ [((startTask₁ S.callers ⟨S.threads.length⟩).withState .started).withState
       .resolved] }
 
 /-- **The store after the start function.** -/
-def gStore₅X (S : CStore E) (a : E.FuncAddr) (ι' : InstState) (cs' : E.Store (CanonHost E))
+def gStore₅X (S : CStore E) (a : E.FuncAddr) (ι' : InstState)
     (xs : List Subtask) (cs : List (Caller E)) : CStore E :=
-  { gStore₄X S a ι' cs' xs cs with
+  { gStore₄X S a ι' xs cs with
     tasks := S.tasks ++ [startTaskEnd E S.callers ⟨S.threads.length⟩]
     insts := [InstState.removeThread 1 ι']
     threads := S.threads ++ [{ (startThread S.tasks).withIndex 1 with status := .exited }] }
@@ -200,7 +199,8 @@ def startedCfgG (M : Machine.Config E σ) (a : E.FuncAddr) (ι' : InstState)
     Machine.Config E σ :=
   { M with
     host := h
-    store := gStore₅X M.store a ι' cs' xs cs
+    core := cs'
+    store := gStore₅X M.store a ι' xs cs
     conts := Config.setSlot (Config.setSlot M.conts M.store.threads.length
       (some (threadAct (DG impl) ⟨M.store.threads.length⟩
         (.liftImplicit ⟨M.store.tasks.length⟩ a)))) M.store.threads.length none }
@@ -221,6 +221,7 @@ structure StartAtG (prof : ProfileKind) (M : Machine.Config E σ) (a : E.FuncAdd
     (restc : List (Activation E σ)) : Prop where
   ctl : M₀.ctl = ⟨thc, .core (E.invoke a []) Kc, segsc⟩ :: restc
   store : M₀.store = gStore₃ M.store a ι'
+  core : M₀.core = M.core
   thread : thc = some ⟨M.store.threads.length⟩
   host : M₀.host = M.host
   ret : ∀ (y : CoreSt E) (h : σ) (xs : List Subtask) (cs : List (Caller E)), ∃ tr,
@@ -241,7 +242,7 @@ theorem start_atG (prof : ProfileKind) (M : Machine.Config E σ) (a : E.FuncAddr
     (hrem : ι'.removeThread? 1 = some (⟨M.store.threads.length⟩, InstState.removeThread 1 ι')) :
     ∃ M₀ thc Kc segsc restc tr, LRun prof (fun _ _ => false) (DG impl) M tr M₀ ∧
       traceObs tr = [] ∧ StartAtG impl prof M a ι' th K segs rest M₀ thc Kc segsc restc := by
-  obtain ⟨S, h₀, ctl₀, conts, pending, results, cancels⟩ := M
+  obtain ⟨S, coreStore, h₀, conts, ctl₀, pending, results, cancels⟩ := M
   dsimp only at hc hl hi hadd hrem ⊢
   subst hc
   apply Exists.intro; apply Exists.intro; apply Exists.intro
@@ -288,14 +289,14 @@ theorem start_atG (prof : ProfileKind) (M : Machine.Config E σ) (a : E.FuncAddr
     exact .refl _
   apply And.intro
   · simp [traceObs, Label.obs?]
-  · refine ⟨rfl, rfl, rfl, rfl, ?_⟩
+  · refine ⟨rfl, rfl, rfl, rfl, rfl, ?_⟩
     intro y h xs cs
     apply Exists.intro
     refine ⟨?_, ?_⟩
-    · apply LRun.store_congrG (S' := gStore₃X S a ι' y.1 xs cs) rfl
-      have hS₃ : (gStore₃X S a ι' y.1 xs cs).tasks =
+    · apply LRun.store_congrG (S' := gStore₃X S a ι' xs cs) rfl
+      have hS₃ : (gStore₃X S a ι' xs cs).tasks =
           S.tasks ++ [(startTask₁ S.callers ⟨S.threads.length⟩).withState .started] := rfl
-      have hcl : ArenaField.callers.get? (gStore₃X S a ι' y.1 xs cs) (⟨S.callers.length⟩ : CallerId) =
+      have hcl : ArenaField.callers.get? (gStore₃X S a ι' xs cs) (⟨S.callers.length⟩ : CallerId) =
           some (.sub .start) := by
         show (S.callers ++ [.sub .start] ++ cs)[S.callers.length]? = _
         rw [List.append_assoc, List.getElem?_append_right (Nat.le_refl _), Nat.sub_self]
@@ -303,28 +304,28 @@ theorem start_atG (prof : ProfileKind) (M : Machine.Config E σ) (a : E.FuncAddr
       unfold retCfg
       apply RunsQ.chunk2 rfl (runs_lift_nilG (impl := impl) _ _).choose_spec hl
       apply RunsQ.chunk2 rfl (runs_returnSG (Gt := S.tasks) _ hS₃ rfl rfl hcl) hl
-      apply LRun.store_congrG (S' := gStore₄X S a ι' y.1 xs cs)
+      apply LRun.store_congrG (S' := gStore₄X S a ι' xs cs)
         (by refine setTaskState_lastG (Gt := S.tasks) ?_ _; rfl)
       apply RunsQ.chunk rfl
         (runs_exitG (impl := impl) (Gt := S.tasks) (Gth := S.threads)
           (y := ((startTask₁ S.callers ⟨S.threads.length⟩).withState .started).withState .resolved)
           (z := (startThread S.tasks).withIndex 1) (ι := ι') rfl rfl rfl rfl rfl rfl rfl rfl hrem) hl
       have e₄ : CStore.unregisterThreadSt ⟨S.tasks.length⟩ ⟨S.threads.length⟩ 1
-          (gStore₄X S a ι' y.1 xs cs) =
-            { gStore₄X S a ι' y.1 xs cs with
+          (gStore₄X S a ι' xs cs) =
+            { gStore₄X S a ι' xs cs with
               tasks := S.tasks ++ [startTaskEnd E S.callers ⟨S.threads.length⟩]
               insts := [InstState.removeThread 1 ι'] } :=
         unregisterThreadSt_eqG _ _ rfl rfl rfl
-      apply LRun.store_congrG (S' := { gStore₄X S a ι' y.1 xs cs with
+      apply LRun.store_congrG (S' := { gStore₄X S a ι' xs cs with
           tasks := S.tasks ++ [startTaskEnd E S.callers ⟨S.threads.length⟩]
           insts := [InstState.removeThread 1 ι'] }) e₄
       mstepG
       have e₅ : threadStatusSt ⟨S.threads.length⟩ .exited
-          { gStore₄X S a ι' y.1 xs cs with
+          { gStore₄X S a ι' xs cs with
             tasks := S.tasks ++ [startTaskEnd E S.callers ⟨S.threads.length⟩]
-            insts := [InstState.removeThread 1 ι'] } = gStore₅X S a ι' y.1 xs cs :=
+            insts := [InstState.removeThread 1 ι'] } = gStore₅X S a ι' xs cs :=
         threadStatus_lastG (z := (startThread S.tasks).withIndex 1) rfl _
-      apply LRun.store_congrG (S' := gStore₅X S a ι' y.1 xs cs) e₅
+      apply LRun.store_congrG (S' := gStore₅X S a ι' xs cs) e₅
       apply RunsQ.chunk rfl (runs_callUnit_loopG (impl := impl) (Gt := S.tasks) rfl rfl) hl
       repeat mstepG
       exact .refl _

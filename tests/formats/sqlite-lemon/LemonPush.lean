@@ -1,11 +1,12 @@
 module
 public import Silmaril.Formats.Lemon.Table.Runtime.Push.Defs
+import Silmaril.Formats.Lemon.Runtime.Execution.Sequence.Defs
 import Silmaril.Formats.Sqlite.Sql.Transactions.Lemon.Defs
 
 open Silmaril.Formats.Lemon.Table
 open Silmaril.Formats.Lemon.Table.Runtime
 open Silmaril.Formats.Sqlite.Sql.Transactions.Lemon (TransactionStatement TransactionValue transactionReduction)
-open Silmaril.Formats.Lemon.Runtime (Entry Event Halt Hooks Input Parser Report runPush)
+open Silmaril.Formats.Lemon.Runtime (Entry Event Halt Hooks Input Parser Report TokenCall runComplete runPush)
 
 private def require (condition : Bool) (message : String) : IO Unit :=
   unless condition do throw (IO.userError message)
@@ -95,6 +96,45 @@ private def reportLines (table : Tables) (input : Input Key String) (report : Te
     return s!" {table.codes.getD entry.major 0}:{← controlCode table entry.control}"
   return events ++ ["end" ++ String.join cells]
 
+private def checkOverflowOrder (table : Tables) (name : String) (lines : List String) : IO Unit := do
+  let first ← match name with
+    | "shift-overflow" => pure 30
+    | "epsilon-overflow" => pure 40
+    | _ => throw (IO.userError s!"unexpected fixture overflow in {name}")
+  let pop := fun (token : String) (minor : Nat) =>
+    let major := table.codes.getD (.terminal (.token token)) 0
+    [s!"discard {major}", s!"effect destroy {major}:{minor}"]
+  let expected := pop "OPEN" (first + 2) ++ pop "OPEN" (first + 1) ++ pop "NEST" first ++
+    ["overflow", s!"effect overflow 71:{first + 203}", "end"]
+  require (lines == expected) s!"{name}: expected top-first destruction before the overflow callback"
+
+private def checkFixtureStreams (table : PushTable) : IO Unit := do
+  let machine := table.machine fun (payload : String) => { text := payload : Value }
+  let run := fun (fuel : Nat) (tokens : List (String × Nat)) (eof : Nat) =>
+    let calls := tokens.map fun (name, minor) =>
+      (⟨.terminal (.token name), toString minor, 200 + minor⟩ : TokenCall Key String Nat)
+    runComplete machine (hooks table true) 4 fuel (toString eof) (200 + eof) calls (Parser.init 71) []
+  let pending := [("GOTO", 18), ("Q", 19), ("END", 20)]
+  let complete := run 100 pending 21
+  require (complete.calls.map (·.halt) == [.shifted, .shifted, .shifted, .accepted] &&
+    complete.summary.halt == .accepted && complete.summary.state.lastExtra == some 221)
+    "pending goto stream must accept on its explicit EOF call"
+  let short := run 1 (pending ++ [("BEGIN", 99)]) 21
+  require (short.calls.map (·.halt) == [.shifted, .shifted, .exhausted] &&
+    short.summary.halt == .exhausted && short.summary.state.lastExtra == some 220 &&
+    (short.summary.events.countP fun | .reduce _ => true | _ => false) == 1)
+    "exhaustion must retain the committed reduction and stop before the next token or EOF"
+  let bad := run 100 [("BEGIN", 10), ("BAD", 11), ("X", 12), ("END", 13)] 14
+  require (bad.calls.map (·.halt) == [.shifted, .rejected] && bad.summary.halt == .rejected &&
+    bad.summary.state.lastExtra == some 211)
+    "a rejected token must stop the stream"
+  for (first, lastToken) in [(30, "OPEN"), (40, "CLOSE")] do
+    let full := run 100
+      [("NEST", first), ("OPEN", first + 1), ("OPEN", first + 2), (lastToken, first + 3), ("BEGIN", 99)] 100
+    require (full.calls.map (·.halt) == [.shifted, .shifted, .shifted, .overflow] &&
+      full.summary.halt == .overflow && full.summary.state.lastExtra == some (first + 203))
+      "shift and empty-rule overflow must finish without a later call"
+
 private def checkSQLiteEnd (extended : Bool) (label : String) (halt : Halt) (complete : Nat → TestReport) : IO Unit := do
   match label with
   | "empty-accept" => require (halt == .accepted) "native empty statement must accept"
@@ -177,6 +217,8 @@ public def comparePush (label : String) (table : PushTable) (symbols : Array Key
         require (result.halt == .shifted && reduceCount == 1)
           "optimized unary goto should skip its redundant reduction"
       pending ← reportLines table.tables input result
+      if fixture && result.halt == .overflow then
+        checkOverflowOrder table.tables caseName pending
       parser := result.state
       world := result.world
       halt := result.halt
@@ -203,6 +245,7 @@ public def comparePush (label : String) (table : PushTable) (symbols : Array Key
   if fixture then
     require (cases == 6 && overflows == 2 && accepts == 4 && rejects == 2 && drivers == 0)
       "fixture must exercise acceptance/reuse, errors, and both overflow sites"
+    checkFixtureStreams table
   else
     for (tokens, expected) in [
         (["BEGIN", "SEMI"], TransactionStatement.begin .deferred),

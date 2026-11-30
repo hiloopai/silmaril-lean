@@ -176,7 +176,7 @@ theorem advanceIn_project (rows : CodeRows) (globals : GlobalLookup) (source : S
       simp only [advanceIn, coreAdvance, State.project, Option.map_some]
       rw [afterTry_project, Try.run_project (left := tryOperations globals)
         (right := coreTryOperations globals)
-        (fun _ _ => rfl) (fun _ => rfl) (fun _ _ => rfl) Snapshot.write_project]
+        (fun _ => rfl) (fun _ => rfl) (fun _ => rfl) Snapshot.write_project]
       rfl
     | invoke callee arguments continuation =>
       simp only [advanceIn, coreAdvance, State.project, Option.map_some]

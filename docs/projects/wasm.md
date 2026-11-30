@@ -99,6 +99,37 @@ functions, theorems, assumptions and restrictions.
 | [wasm-ctor-eval](../../Silmaril/Wasm/Binaryen/Toolkit/CtorEvalFallbackSound.lean) | Serialize one i32/i64 constant assignment in the recognized module shape. | Other decoded valid shapes retain the original bytes. |
 | [wasm-metadce](../../Silmaril/Wasm/Binaryen/Toolkit/MetaDCEFallbackSound.lean) | Keep graph-selected exports and remove unreachable functions. | Closed numeric function-only optimization fragment; other decoded valid shapes retain the original bytes. |
 
+### Relational linking
+
+[`Silmaril.Wasm.Link.Relational.Thms`](../../Silmaril/Wasm/Link/Relational/Thms.lean)
+exposes both declaration-level operations as `SetRel` input/output relations.
+Core uses `ModuleTranslation.LinkSpec` with the provider namespace as its
+scope. The component relation takes the package registry and the WAC document
+as its two inputs.
+`Core.link_iff` characterizes the existing validated binary GC linker by its
+assembly recipe. `Core.checkedMerge_pair_sound` projects accepted two-module
+`Binaryen.checkedMerge?` runs back to the original provider namespace while
+keeping the resolved function indices and relocation. `Core.footprint` pairs
+declarations with closed Core extern types before and after assembly. The
+checked-merge projection covers the two-module case in the start-free GC
+profile. Its converse would also need the named-program checks.
+
+`Component.link_iff` characterizes the existing `Wac.ElabDoc` derivations by
+`Wac.elabDoc` in a declared package registry. `Component.footprint` keeps the
+residual imports, exports, aliases and instantiation arguments at their original
+graph slots, with WAC kinds and interface identities. `Component.link_typed`
+uses the existing WIT-shaped registry premise. This boundary ends at the
+composition graph. Encoding a component, validating its binary and instantiating
+it in a store are separate operations.
+
+[`Checks.lean`](../../Silmaril/Wasm/Link/Relational/Checks.lean) reuses the Core
+`seven`/`eight` link and the WAC name-inference fixture, and checks rejection of
+a wrong namespace and a mismatched component argument.
+
+```sh
+make check CHECK_TARGETS='+Silmaril.Wasm.Link.Relational.Checks'
+```
+
 This release targets Core-module files. The table above describes input and
 optimization coverage for each tool.
 

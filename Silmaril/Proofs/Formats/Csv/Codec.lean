@@ -346,7 +346,8 @@ private theorem renderRow_records {row : Row} {tail : Bytes} {rows : Rows}
         ⟨by simp, fun field mem => ok.2 field (List.mem_cons_of_mem _ mem)⟩
       simpa [renderRow] using Records.moreFields (.quoted fieldOk) (ih restOk)
 
-theorem renderRow_ne_nil {row : Row} (h : row ≠ []) : renderRow row ≠ [] := by
+theorem renderRow_ne_nil {row : Row} (h : row ≠ []) (separator : UInt8 := comma) :
+    renderRow row separator ≠ [] := by
   cases row with
   | nil => exact (h rfl).elim
   | cons field fields => cases fields <;> simp [renderRow, quoteField]

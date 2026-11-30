@@ -30,7 +30,8 @@ def modules : List (ModuleId × String × List (Name × Operator)) :=
   [(naturalsId, "Naturals",
       [(.ident "Nat", .inl .naturals), (.symbol .infix "<", .inl .lt),
        (.symbol .infix "\\leq", .inl .le), (.symbol .infix "..", .inl .interval),
-       (.symbol .infix "-", .inl .sub), (.symbol .infix ">", .inl .gt)]),
+       (.symbol .infix "-", .inl .sub), (.symbol .infix ">", .inl .gt),
+       (.symbol .infix "+", .inl .add)]),
     (sequencesId, "Sequences",
       [(.ident "Seq", .inr .seq), (.ident "Len", .inr .len), (.ident "Append", .inr .append),
        (.ident "Head", .inr .head), (.ident "Tail", .inr .tail)])]

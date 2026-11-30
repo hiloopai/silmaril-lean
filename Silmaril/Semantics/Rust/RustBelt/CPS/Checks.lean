@@ -82,4 +82,49 @@ example (result : Expr) : ¬ ControlStep (.case (integer 1) [integer 4]) result 
 example : (ContextItem.appR (.lit (.int 0)) [.lit (.int 1)] [integer 3]).fill (integer 2) =
     .app (integer 0) [integer 1, integer 2, integer 3] := rfl
 
+private def address : Operational.Location := ⟨3, -2⟩
+
+private def pointer : Expr := .lit (.loc address)
+
+private def identity : Value := .recursive .anon [.named "x"] (.var "x") rfl
+
+-- A two-phase write retains the old payload while holding WSt. A two-phase read
+-- of the installed recursive value returns that value and decrements the count.
+example :
+    let start := Heap.empty.set address ⟨.rst 0, .lit .poison⟩
+    let locked := start.set address ⟨.wst, .lit .poison⟩
+    let written := locked.set address ⟨.rst 0, identity⟩
+    let reading := written.set address ⟨.rst 1, identity⟩
+    HeadStep (.write .na1 pointer identity.toExpr) start
+        (.write .na2 pointer identity.toExpr) locked [] ∧
+    HeadStep (.write .na2 pointer identity.toExpr) locked (.lit .poison) written [] ∧
+    HeadStep (.read .na1 pointer) written (.read .na2 pointer) reading [] ∧
+    HeadStep (.read .na2 pointer) reading identity.toExpr
+        (reading.set address ⟨.rst 0, identity⟩) [] := by
+  dsimp only
+  refine ⟨.writeNa1 (toValue_toExpr _) ?_, .writeNa2 (old := .lit .poison) (toValue_toExpr _) ?_,
+    .readNa1 (n := 0) ?_, .readNa2 ?_⟩ <;> simp [Heap.set]
+
+-- Even with a live reader, CAS on distinct pointers can fail or explicitly fault
+-- when one of the compared locations is dangling.
+example :
+    let other := address.shift 1
+    let heap : Heap := Heap.empty.set address ⟨.rst 1, .lit (.loc address)⟩
+    let cas := Expr.cas pointer (.lit (.loc other)) (integer 42)
+    HeadStep cas heap (integer 0) heap [] ∧ HeadStep cas heap Expr.stuck heap [] := by
+  dsimp only
+  constructor
+  · exact .casFail (n := 1) (old := .loc address) rfl rfl (by simp [Heap.set]) (.locNe (by decide))
+  · refine .casStuck (n := 1) (old := .loc address) rfl rfl (by simp [Heap.set]) (by decide) (.locUnallocL ?_)
+    change ((Heap.empty.set address ⟨.rst 1, .lit (.loc address)⟩).literalView
+      (address.shift 1)) = none
+    have different : address.shift 1 ≠ address := by decide
+    simp [Heap.literalView, Heap.set, Heap.empty, different]
+
+-- A fork in a let operand takes a contextual step and emits its child unwrapped.
+example :
+    ContextStep (Expr.letIn .anon (.fork (integer 4)) (integer 5)) Heap.empty
+      (Expr.letIn .anon (.lit .poison) (integer 5)) Heap.empty [integer 4] :=
+  ContextStep.fill [.appR (.recursive .anon [.anon] (integer 5) rfl) [] []] HeadStep.fork
+
 end Silmaril.Semantics.Rust.RustBelt.CPS

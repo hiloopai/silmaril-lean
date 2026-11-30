@@ -502,7 +502,8 @@ theorem discrepancyCut (path : VisitorWriterPath profile ready base bindings sta
         checkedRead rawRead (by simpa only [List.not_mem_nil, or_false] using related) (.inl exceptional) conflict empty)
   | @sharedRecordPrepare start incoming readLeft readRight check canon plan site lhs rhs =>
     have different : prepare start.store start.host.writer plan ≠ prepare start.store incoming.host.writer plan := by
-      simpa only [← site.store] using site.different
+      have same : start.store = incoming.store := congrArg Prod.fst site.store
+      simpa only [← same] using site.different
     obtain ⟨probe, live, conflict⟩ := prepare_conflict start.store plan initial different
     obtain ⟨checkedRead, rawRead⟩ := pairedWriterReadOccurrences (empty (start := start) (incoming := incoming))
       (by rw [transitionEdit, site.leftFocus]; rfl) (by rw [transitionEdit, site.rightFocus]; rfl) lhs rhs
@@ -523,7 +524,8 @@ theorem discrepancyCut (path : VisitorWriterPath profile ready base bindings sta
     have conflict : ¬ (Spend.endpoint site.identity).ObservationAgrees start.host.writer incoming.host.writer := by
       intro agrees
       apply mismatch.different
-      rw [← mismatch.store]
+      have same : start.store = incoming.store := congrArg Prod.fst mismatch.store
+      rw [← same]
       exact prepare_observations start.store [.shared (.endpoint site.channel site.element site.identity)]
         (fun probe member => by
           simp only [exclusiveSpends, List.mem_singleton] at member
@@ -666,13 +668,13 @@ theorem registration {change : WriterChange sig} {tree : Stored.OwnedMemory.Tree
   rw [startWriter, ← finalWriter] at registers
   exact registers
 
-theorem visitor {older : ReturnFrame.Substitutions (core3 grow) (HostState sig)} {origin : CStore (core3 grow)}
+theorem visitor {older : ReturnFrame.Substitutions (core3 grow) (HostState sig)} {origin : (core3 grow).Store (CanonHost (core3 grow))}
     {valueType : Type} {pending : Config (core3 grow) (HostState sig) → Prop}
     {checkNext : Except Stored.Endpoints.RecordLower.Issue valueType → Session grow sig (Ret (core3 grow))}
     {canonNext : valueType → Session grow sig (Ret (core3 grow))}
     (body : ValueVisitRun profile ready base bindings older origin valueType pending checkNext canonNext start incoming actual finish) :
     ∃ checked canonical trailing left right marks, actual = checked ++ trailing ∧
-      PayloadPrefix.visible checked = PayloadPrefix.visible canonical ∧ left.store = right.store ∧
+      PayloadPrefix.visible checked = PayloadPrefix.visible canonical ∧ PayloadPrefix.storePair left = PayloadPrefix.storePair right ∧
       OccurrenceTransport profile ready base bindings start incoming checked canonical left right marks ∧
       PairedWriterPaths profile ready base bindings start incoming checked canonical left right ∧
       Steps profile ready (specDispatch ready base) left trailing finish ∧
@@ -686,7 +688,7 @@ theorem stringSlice {older : ReturnFrame.Substitutions (core3 grow) (HostState s
       PayloadPrefix.visible canonical = PayloadPrefix.visible checked ∧
       OccurrenceTransport profile ready base bindings start incoming checked canonical left right marks ∧
       PairedWriterPaths profile ready base bindings start incoming checked canonical left right ∧
-      left.store = right.store ∧ Steps profile ready (specDispatch ready base) left trailing finish ∧
+      PayloadPrefix.storePair left = PayloadPrefix.storePair right ∧ Steps profile ready (specDispatch ready base) left trailing finish ∧
       StringSliceEnd profile ready base bindings older description left right trailing finish marks := by
   obtain ⟨checked, canonical, trailing, left, right, marks, split, visible, tracks, stores, tail, ending⟩ := body
   exact ⟨checked, canonical, trailing, left, right, marks, split, visible, tracks, ofTransport tracks, stores, tail, ending⟩

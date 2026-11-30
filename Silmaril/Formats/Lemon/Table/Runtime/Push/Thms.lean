@@ -11,7 +11,7 @@ public theorem PushTable.terminal_shiftReduce (table : PushTable) (state : Nat) 
     (payload : T) (rule : RuleId) (known : table.tables.codes.contains (.terminal (.token name)) = true)
     (hit : table.tables.terminal (.state state) (.token name) = some (.shiftReduce rule)) :
     table.decide (.lookup (.state state)) (terminalInput name payload) = .shift (.lookup (.pending rule)) := by
-  simp [PushTable.decide, PushTable.queries, PushQueries.decide, terminalInput, known, hit]
+  simp [PushTable.decide, PushTable.queries, PushQueries.decide, PushQueries.decideKey, terminalInput, known, hit]
 
 /-- The planned reduction can run on the next push, with that push's original input. -/
 public theorem PushTable.pending_reduce (table : PushTable) (key : Lookahead) (payload : T)
@@ -19,7 +19,7 @@ public theorem PushTable.pending_reduce (table : PushTable) (key : Lookahead) (p
     (shape : table.productions[rule]? = some production) :
     let input := match key with | .eof => .eof payload | .token name => terminalInput name payload
     table.decide (.lookup (.pending rule)) input = .reduce rule production.rhs.size := by
-  cases key <;> simp_all [PushTable.decide, PushTable.queries, PushQueries.decide, terminalInput, Tables.terminal, terminalLookup]
+  cases key <;> simp_all [PushTable.decide, PushTable.queries, PushQueries.decide, PushQueries.decideKey, terminalInput, Tables.terminal, terminalLookup]
 
 /-- A compressed nonterminal goto schedules its reduction inside the current push. -/
 public theorem PushTable.goto_reduce (table : PushTable) (state : Nat) (rule next : RuleId)

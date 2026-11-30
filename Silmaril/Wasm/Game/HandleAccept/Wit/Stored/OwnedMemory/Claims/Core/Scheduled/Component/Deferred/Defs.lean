@@ -38,7 +38,7 @@ def stage (callee : Callee sig) (caller : CallerId) (ticket : Nat) (subtask : Su
   if !callee.async_ then return ← reject ticket .wrongPassingMode
   let store ← getStore
   if (← currentInst?) != some callee.inst then return ← reject ticket .wrongContext
-  if let .error issue := callee.check store subtask cx args pos ft (limits, results) then
+  if let .error issue := callee.check store (← readCore) subtask cx args pos ft (limits, results) then
     return ← reject ticket issue
   let some instance_ := store.inst? callee.inst | reject ticket .wrongContext
   if let .error issue := OwnedMemory.checkSchema (sig.payload callee.tag) then
@@ -70,6 +70,7 @@ structure StartPlan (grow : SingleThreaded.GrowOracle) (sig : Signature) where
   args : List FlatValue
 
 def planStart (callees : List (Callee sig)) (state : HostState sig) (store : CStore (core3 grow))
+    (view : CoreEngine.CoreView (core3 grow) (CanonHost (core3 grow)))
     (inst : InstId) (index : Nat) : Except Issue (StartPlan grow sig) := do
   let some instance_ := store.inst? inst | throw .wrongContext
   if !instance_.mayLeave then throw .wrongContext
@@ -87,23 +88,24 @@ def planStart (callees : List (Callee sig)) (state : HostState sig) (store : CSt
   let some pending := store.subtask? subtask | throw .stalePendingAccept
   if actual != subtask || pending.onCancel != .host entry.caller.idx then
     throw .stalePendingAccept
-  callee.check store actual cx args pos ft (limits, results) (some index)
+  callee.check store view actual cx args pos ft (limits, results) (some index)
   return ⟨entry, callee, cx, args⟩
 
 def start (callees : List (Callee sig)) (ticket : Nat) (index : Nat) :
     Session grow sig (List FlatValue) := do
   let store ← getStore
   let inst ← currentInst?
+  let view ← readCore
   let state ← hostGet
   match inst with
   | none => rejectBinding ticket .wrongContext
   | some inst =>
-    match planStart callees state store inst index with
+    match planStart callees state store view inst index with
     | .error issue => rejectBinding ticket issue
     | .ok plan =>
       hostSet (HostState.take state plan.entry)
       let _ ← acceptCaller plan.callee plan.entry.caller plan.entry.ticket
-        state.writer.accepted store plan.context plan.args
+        state.writer.accepted store view plan.context plan.args
       writeCompletion (.returned ticket 0, [i32Flat 0])
 
 def rejectCancellation : Session grow sig Unit := do

@@ -6,9 +6,11 @@ import Lean
 
 namespace Silmaril.Logic.ACL2.X86Run.WithStep.Frontier.Tests
 
-open Standard
+open Standard Status.BooleanReaders
 
 private def appViewSymbol : X86Step.frontier.Symbol 1 := ⟨Status.appViewName, by decide⟩
+private def enableSymbol : X86Step.frontier.Symbol 1 := ⟨enablePeripheralsName, by decide⟩
+private def exceptionsSymbol : X86Step.frontier.Symbol 1 := ⟨handleExceptionsName, by decide⟩
 private def faultSymbol : X86Step.frontier.Symbol 1 := ⟨faultName, by decide⟩
 private def msSymbol : X86Step.frontier.Symbol 1 := ⟨msName, by decide⟩
 private def mvNthSymbol : X86Step.frontier.Symbol 2 := ⟨⟨"ACL2", "MV-NTH"⟩, by decide⟩
@@ -39,6 +41,18 @@ example (bindings : Bindings) :
       decide (extend bindings appViewSymbol (fun _ => state) = result)) = true := by
   change X86Schema.AppView.Source.readSamples.all (fun (_, state, _, result) =>
     decide (Status.appView state = result)) = true
+  decide +kernel
+
+example : [enablePeripheralsName, handleExceptionsName].all (fun name =>
+    (fixedBinding ⟨"ACL2", name.symbol⟩ 1).isNone &&
+    (fixedBinding name 2).isNone && (remaining.arity name).isNone) = true := by decide
+
+example (bindings : Bindings) :
+    Source.observations.all (fun (state, enable, handle) =>
+      decide (extend bindings enableSymbol (fun _ => state) = enable ∧
+        extend bindings exceptionsSymbol (fun _ => state) = handle)) = true := by
+  change Source.observations.all (fun (state, enable, handle) =>
+    decide (enablePeripherals state = enable ∧ handleExceptions state = handle)) = true
   decide +kernel
 
 example (bindings : Bindings) (index values : Object) :
@@ -88,7 +102,7 @@ run_elab do
   let allowed : Array Lean.Name := #[``propext, ``Classical.choice, ``Quot.sound]
   let declarations := #[``fixedBinding, ``extend, ``machineBindings, ``installed_exact, ``remaining_entries_exact,
     ``remaining_exact, ``remaining_iff, ``remaining_count,
-    ``extend_of_fixed, ``extend_of_remaining, ``fault_agrees, ``ms_agrees, ``appView_agrees,
+    ``extend_of_fixed, ``extend_of_remaining, ``fault_agrees, ``ms_agrees, ``appView_agrees, ``enablePeripherals_agrees, ``handleExceptions_agrees,
     ``partSelectLowHigh_agrees, ``prefixesAdr_agrees, ``prefixesNum_agrees, ``prefixesNxt_agrees,
     ``step_defining_equation, ``run_equation_holds, ``halted_holds]
   let reader := #[
@@ -112,10 +126,13 @@ run_elab do
     ``Status.AppView.ttyBufferP_equation,
     ``Status.AppView.endp_equation,
     ``Status.AppView.before_equation]
-  for declaration in declarations ++ reader do
+  let booleanReaders := #[``enablePeripherals, ``handleExceptions,
+    ``enablePeripherals_equation, ``enablePeripheralsA_equation,
+    ``handleExceptions_equation, ``handleExceptionsA_equation, ``defaults_of_not_recordP, ``fixCase_equation]
+  for declaration in declarations ++ reader ++ booleanReaders do
     for axiomName in ← Lean.collectAxioms declaration do
       unless allowed.contains axiomName do
         throwError "{declaration} depends on unapproved axiom {axiomName}"
-  Lean.logInfo m!"ACL2 X86-RUN reduced frontier: audited {declarations.size + reader.size} declarations"
+  Lean.logInfo m!"ACL2 X86-RUN reduced frontier: audited {declarations.size + reader.size + booleanReaders.size} declarations"
 
 end Silmaril.Logic.ACL2.X86Run.WithStep.Frontier.Tests

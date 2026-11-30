@@ -41,13 +41,20 @@ def fieldData (b : UInt8) : Bool := b == quote || quotedData b
 inductive Alphabet where
   | ascii
   | utf8Bytes
+  | delimited (separator : UInt8)
+
+@[simp] def Alphabet.separator : Alphabet → UInt8
+  | .ascii | .utf8Bytes => comma
+  | .delimited separator => separator
 
 def bareData : Alphabet → UInt8 → Bool
   | .ascii => textData
   | .utf8Bytes => fun b => textData b || decide (0x80 ≤ b)
+  | .delimited separator => fun b =>
+      b != separator && (textData b || decide (0x80 ≤ b) || b == comma)
 
 def quotedDataFor (alphabet : Alphabet) (b : UInt8) : Bool :=
-  bareData alphabet b || b == comma || b == cr || b == lf
+  bareData alphabet b || b == alphabet.separator || b == cr || b == lf
 
 def fieldDataFor (alphabet : Alphabet) (b : UInt8) : Bool := b == quote || quotedDataFor alphabet b
 
@@ -140,7 +147,7 @@ def readRecords (input : Bytes) (alphabet : Alphabet := .ascii) : Option (Row ×
   match _h : p.rest with
   | [] => pure ([p.field], [])
   | b :: bs =>
-    if b = comma then
+    if b = alphabet.separator then
       let (row, rows) ← readRecords bs alphabet
       pure (p.field :: row, rows)
     else if b = cr then
@@ -158,12 +165,14 @@ def readRecords (input : Bytes) (alphabet : Alphabet := .ascii) : Option (Row ×
 termination_by input.length
 decreasing_by all_goals simp_all only [List.length_cons]; omega
 
-def renderRow : Row → Bytes
-  | [] => []
-  | [field] => quoteField field ++ [cr, lf]
-  | field :: next :: rest => quoteField field ++ comma :: renderRow (next :: rest)
+def renderRow : Row → (separator : UInt8 := comma) → Bytes
+  | [], _ => []
+  | [field], _ => quoteField field ++ [cr, lf]
+  | field :: next :: rest, separator =>
+    quoteField field ++ separator :: renderRow (next :: rest) separator
 
-def render (rows : Rows) : Bytes := rows.flatMap renderRow
+def render (rows : Rows) (separator : UInt8 := comma) : Bytes :=
+  rows.flatMap (renderRow · separator)
 
 end Internal
 

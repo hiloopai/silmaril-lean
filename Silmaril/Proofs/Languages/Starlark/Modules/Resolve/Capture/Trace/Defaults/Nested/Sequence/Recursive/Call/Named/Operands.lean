@@ -97,6 +97,7 @@ private theorem spread_resolves {block : LexicalBlock} (spread : Spread block) (
     simp [attached, resolves_positional related, Spread.code, Spread.reads, bind, StateT.bind, Except.bind,
       pure, StateT.pure, Except.pure]
   | integer value => exact Body.resolves_at (.int value) initial
+  | operand related => exact Body.resolves_at related initial
 
 theorem spread_origins {block : LexicalBlock} (star : Option (Spread block)) :
     ∀ binding ∈ spreadReads star, ∃ origin, Silmaril.Languages.Starlark.Modules.Resolve.Capture.ReadOrigin block binding origin := by
@@ -113,6 +114,7 @@ theorem spread_origins {block : LexicalBlock} (star : Option (Spread block)) :
     cases star with
     | list related | tuple related => exact origins related
     | integer => simp [spreadReads, Spread.reads]
+    | operand related => exact Body.operand_origins related
 
 private theorem resolves_display_operand {block : LexicalBlock} {source code reads}
     (operand : DisplayOperand block source code reads) (initial : List Binding) :

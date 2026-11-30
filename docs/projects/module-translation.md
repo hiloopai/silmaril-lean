@@ -87,6 +87,157 @@ semantics.
 [RVSDG partial linking](../../Silmaril/SSA/RVSDG/Interprocedural/Runtime/Recursive/PartialLink/Thms.lean) ·
 [λRTL packet linking](../../Silmaril/SSA/LambdaRTL/CFG/Cyclic/Link/Thms.lean)
 
+### When translation commutes with linking
+
+Fix source and target links `L_A` and `L_B` and three translation relations
+`left`, `right`, and `output`. Each `LinkRel` has two ordered inputs and a
+result, which can be a different kind of artifact from either input. For
+homogeneous `BinaryLink`s on `A` and `B`, use the same relation
+`R : SetRel A B` in all three positions. The paired input relation is then
+`R × R`.
+
+- `Decomposes` requires `L_A.comp output ≤ (paired left right).comp L_B`.
+  Given a source link and a translation of its result, there must be some
+  pair of translated inputs linking to that exact translated result.
+- `Lifts` requires the reverse inclusion. Given translated inputs and a
+  target link, there must be a source link whose result translates to that
+  exact target outcome.
+- `Forth` fixes both a source link and a particular pair of translated
+  inputs. It requires a target link on that pair with a related result.
+  `WitnessForth` additionally fixes the source `LinkSpec` witness and asks
+  for a target witness related by the caller's witness correspondence.
+
+The two inclusions give exact equality of relations on source input pairs and
+target results. `AgreesUpTo` compares the routes after closing both under a
+chosen output equivalence, such as permutation of section records when their
+keys, addresses, and contents are what matters. A checked example gives exact
+equality of the projected routes even though a particular input translation
+has no target link. All three properties admit identity and composition.
+Composition uses the same intermediate link relation in both squares.
+`WitnessForth.comp` passes the exact intermediate witness along. The order
+laws track which premises may be restricted and which conclusions widened.
+Composition of up-to claims requires the next translation to respect any
+equivalence used at the intermediate output.
+[Definitions](../../Silmaril/Semantics/ModuleTranslation/Link/Defs.lean) ·
+[Laws](../../Silmaril/Semantics/ModuleTranslation/Link/Thms.lean) ·
+[Projection check](../../Silmaril/Proofs/Semantics/ModuleTranslation/Link/Checks.lean)
+
+`ofWitnesses_eq_linkSpec_rel` connects the two witness interfaces. For
+`LinkSpec`, select pairs of a witness and one of its admitted outputs, then
+project the output with `ofWitnesses`. Keep the original witness when applying
+`WitnessForth`. For links described on total object observations, `comap`
+pulls the link back along left, right, and result observations.
+[Relational linking laws](../../Silmaril/Semantics/Linking/Relational/Thms.lean)
+
+A link can be restricted by an input-pair guard. The guard lemmas require
+preservation for decomposition and forth, and reflection for lifting. For
+disjoint footprints a sufficient preservation condition is that each target
+footprint is the exact image of its source footprint under the same map,
+injective on the union of the two footprints. If each target footprint contains
+that image, a shared source key remains shared and reflection follows. Extra
+target keys require a separate preservation argument about freshness. For
+compatible overlap, check both the correspondence of shared keys and the
+policy at those keys. A name map alone gives no evidence for an imported
+port's ABI, declaration payload, selected provider, or effects. Use the
+appropriate key space for each boundary, such as a scoped member ID, a
+named port with its direction, or a global symbol with its namespace and
+version where applicable. Track object-local symbols by owner and slot.
+
+FunctionBag clients can use the existing `LinkWitness` and `flatten` with an
+explicit binary cut construction, and use `CrossVocabulary.Bag.rel` at each
+fixed typed cut. A bag's row checks leave separate obligations for the
+combined cut, placement, and link witness correspondence. Call graphs, call
+graph trees, and named-port CFGs can supply their own structural link relation
+and reuse the same square. For an execution claim, prove the observation
+statement for the selected link semantics. For example, `Forth.soundOn`
+requires evidence that the linked outputs meet the profile and a separate
+`TranslationCeiling.SoundOn` proof. ABI handoff, scope or placement
+agreement, and coverage of the composed behaviour belong in those premises.
+
+### ELF interpretations
+
+- `relocatableSyntax` relates bytes to the existing `ObjectFile` AST when
+  `readObject` succeeds. `staticSections` lifts the checked ET_REL section
+  linker into `LinkSpec`. The witness supplies a collective layout and
+  absolute definitions. The caller supplies header admission and the ISA
+  patch rule. This profile selects strong definitions, scopes locals to
+  their object, and returns placed section data. An output ELF writer and
+  machine execution interpretation require separate contracts.
+- `elfSyntax` uses the ELF metadata parse. `roleSyntax` retains the parsed
+  bytes, metadata, and independent admission evidence for a deployment
+  role. A PIE and a shared library can both have `e_type = ET_DYN`.
+  `loadedExecutable` instantiates the existing loader relation with the
+  executable and a distinguished library. The deployment supplies the
+  ordered search scope, load bases, IFUNC choices, and lazy binding and
+  resolver inputs. The caller justifies the scope and each file's role.
+  The result is the executable's memory image under that loader model.
+
+The ET_REL check reuses the x86-64 caller/callee AST fixtures and verifies
+the four relocation bytes for a displacement of 32. A second check changes a
+strong name from `g` to `f`, leaving the standalone linked section unchanged.
+The two original objects link at disjoint addresses. The renamed pair has
+duplicate strong definitions and fails both decomposition and forth.
+The pinned SQLite ET_REL bag offers an artifact-backed cut for an end-to-end
+adapter. The SQLite initialized-image witness records deployment and
+initialization evidence for a dynamic case.
+[ELF adapters](../../Silmaril/Elf/Link/Translation/Defs.lean) ·
+[Relocation checks](../../Silmaril/Proofs/Elf/Link/Translation/Checks.lean) ·
+[SQLite ET_REL bag](sqlite-datetime-bag.md) ·
+[SQLite initialized-image witness](../../tools/sqlite-initialized-image/README.md)
+
+### C translation units
+
+One upstream carrier is a preprocessed translation unit elaborated to Cerberus
+`Ail.TypedProgram`, with its unit identity and the relevant frontend and target
+inputs. Ail keeps declarations, object definitions, function definitions, and
+the external-identifier map. The map records declaration, tentative definition,
+or definition status. A source link witness can record which compatible
+external declarations are reconciled, which definitions provide them, and
+which references remain open at the chosen cut.
+
+- Key internal-linkage entities by the unit identity and `Sym.key`, whose
+  components are the source digest and symbol number. Distinct units can each
+  define `static int helper(void)` under the same spelling. Keep identifiers
+  without linkage in their lexical scopes. Use the linkage determined by the
+  frontend from the declaration and its scope. Storage duration is a
+  separate property.
+- Reconcile external-linkage entities by their external name under a common C
+  type and target ABI profile. A declaration-only row supplies type
+  information. A relevant unresolved use can require a provider, and only a
+  definition can supply one. Resolve tentative definitions under the admitted
+  C profile before applying the object's symbol-binding policy. Use actual
+  visibility and export rules when deciding which definitions can serve at a
+  particular static or dynamic boundary.
+
+For the input sides of the square, a C-to-ET_REL relation would bind the
+specific source unit and compilation configuration to checked object bytes,
+then use `relocatableSyntax` to reach `ObjectFile`. Its interface evidence
+would relate scoped entities to local symbols or retained code/data, and
+external definitions and unresolved uses to their ABI names, symbol bindings,
+visibility and relocations. It must account for generated imports and for
+definitions or references removed by optimization. A first instantiation can
+restrict this relation to the existing static profile with unique strong
+providers and supported relocation kinds. The output relation would connect
+the resolved C program or open cut to the placed section result under the
+chosen layout and runtime contracts. For final ELF, also supply evidence for
+image construction, entry and startup, and the deployment when using dynamic
+binding. The native compiler driver provides candidate assembly and object
+bytes. Their provenance, the compiler and assembler's semantic guarantees, and
+the linked execution claim are separate proof obligations.
+[Typed Ail syntax](../../Silmaril/Cerberus/Ail/Syntax/Defs.lean) ·
+[Native frontend](../../Silmaril/Compiler/Native/Frontend/Defs.lean) ·
+[Native driver and assembly](../../Silmaril/Compiler/Native/Driver/Defs.lean) ·
+[Native correctness obligations](../../Silmaril/Compiler/Native/Correctness/Defs.lean)
+
+### Wasm core modules and components
+
+For core modules, a witness can use a successful `wasm-merge` under its
+supported profile, with named inputs in scope order and an explicit export
+policy. A component adapter can use typed component composition as its link
+relation and use core-module merge evidence where it links core modules within
+that composition.
+[Wasm tool contracts](wasm.md) · [Component semantics](component-semantics.md)
+
 ## Cross-vocabulary translation on a fixed cut
 
 `CrossVocabulary.Syntax` specifies a sort vocabulary and two families indexed by
@@ -275,6 +426,75 @@ above and the institution comorphisms have their own composition laws.
 [Satisfaction ceilings](../../Silmaril/Logic/Inst/TranslationCeiling/Thms.lean) ·
 [Institution API](../../Silmaril/Logic/Inst/Core/Thms.lean)
 
+### Relation sandwiches
+
+A relation sandwich stores a required relation `L` and an allowed relation
+`U` over the same typed artifact pairs. A candidate `R` is compatible when
+`L ≤ R ≤ U`. Increasing precision enlarges `L` and shrinks `U`. The ambient
+complete lattice retains both endpoints, including when a pair in
+`L \ U` witnesses a conflict. Precision joins combine lower bounds by
+union and upper bounds by intersection. Consistent sandwiches have binary
+and nonempty meets. Two consistent sandwiches have a common refinement
+exactly when each lower bound lies below the other's upper bound, in which
+case the ambient join is their least common refinement. A separate map
+collapses every inconsistent sandwich to one greatest element.
+[Bounds and laws](../../Silmaril/Semantics/RelationSandwich/Thms.lean)
+
+| Representation | Endpoints | Compatibility with `V` on profile `P` |
+| --- | --- | --- |
+| `lowerEmbedding R` | `(R, ⊤)` | `SoundOn P V R` |
+| `upperEmbedding (OrderDual.toDual R)` | `(⊥, R)` | `CompleteOn P V R` |
+| `exactly R` | `(R, R)` | `P ⊓ R = P ⊓ V` |
+| `ConsistentBounds A B` | `(L, U)` with `L ≤ U` | `SoundOn P V L` and `CompleteOn P V U` |
+| `RelationSandwich A B` | Any `(L, U)` | The same two judgments, which rule out conflicts inside `P` |
+
+`LowerOnly`, `UpperOnly`, and `Exact` describe endpoint shape. The semantic
+judgments in the table depend on both `P` and `V`. On the full profile
+`⊤`, a compatible candidate contains each required pair and every one of
+its pairs lies in the allowed relation. Restriction to `P` intersects both
+endpoints with `P`, so the scoped lower-only form has upper endpoint `P`.
+`ExactOn` says the endpoints agree inside `P`, so any compatible `V`
+shares those memberships. Relative soundness and completeness under a side relation
+`H` use `P ⊓ H` in place of `P`. The positive and negative presentation uses
+`E = L` and `D = Uᶜ`, or the relative complement inside `P` on a profile.
+Consistency corresponds to disjointness, and refinement to inclusion in
+both evidence relations. [Evidence laws](../../Silmaril/Semantics/RelationSandwich/Evidence.lean)
+
+Precision compares sandwiches of the same type `A → B`. The lower
+projection is monotone and the upper projection is antitone in ordinary
+inclusion. The one-sided embeddings recover inclusion and reversed
+inclusion, respectively. Ordinary relations carry inclusion order.
+`exactEmbedding` preserves membership at both endpoints, and
+`exactly R ≤ exactly V` holds only when `R = V`.
+[Preorder category at fixed endpoints](../../Silmaril/Semantics/RelationSandwich/Category.lean)
+
+Composition takes an `A → B` sandwich and a `B → C` sandwich. At each
+endpoint a single `b : B` witnesses both legs. Composition is monotone in
+precision and preserves consistency and compatibility with the composed ordinary
+relations. For profiled compatibility, restrict each leg first so its
+profile and relation share the same witness. Composition is associative
+and has the exact relational identity `(id, id)`. The exact embedding
+preserves composition and identity. The lower embedding preserves
+composition through a nonempty intermediate carrier. Through an empty
+carrier the composite upper relation is empty, which loses the lower-only
+shape if the outer pair type is inhabited. The upper embedding preserves
+composition for all carriers. On `Bool` it sends `id` to `(⊥, id)`,
+which lacks the required diagonal pairs of the exact identity.
+[Composition laws](../../Silmaril/Semantics/RelationSandwich/Thms.lean) ·
+[Counterexamples](../../Silmaril/Semantics/RelationSandwich/Checks.lean)
+
+The Boolean example marks an equal pair and a distinct pair while leaving
+another equal pair unknown. The positive evidence is sound for equality
+even though it lacks reflexivity. The union of two equivalence predicates
+on three elements can fail transitivity. The SQLite example uses the pinned
+rounding function and checks its good and stale proposals against the pure
+bitvector denotation from #5719. The good pair is required and the stale
+pair is excluded. The resulting bounds strictly refine each one-sided
+bound. A third invalid proposal is still allowed, so the bounds are
+strictly below the exact denotation in precision.
+[Equivalence checks](../../Silmaril/Semantics/RelationSandwich/Checks.lean) ·
+[SQLite checks](../../Silmaril/Elf/Corpus/SqliteLeaves/TranslationCeiling/SandwichChecks.lean)
+
 ### Choosing an interpretation
 
 - An **operational** ceiling can use `ObservationRefines`. For every
@@ -363,5 +583,14 @@ for mod in Silmaril.Semantics.ModuleTranslation.CrossVocabulary.Defs \
   Silmaril.Semantics.ModuleTranslation.CrossVocabulary.Thms \
   Silmaril.SSA.MLIR.Arith.ModuleTranslation.Checks; do
   SILMARIL_REPLAY_MODULE="$mod" lake env lean tools/compiler-explorer/Replay.lean || exit
+done
+```
+
+```sh
+make check CHECK_TARGETS='+Silmaril.Proofs.Semantics.ModuleTranslation.Link.Checks +Silmaril.Proofs.Elf.Link.Translation.Checks'
+for mod in Silmaril.Semantics.ModuleTranslation.Link.{Defs,Thms} \
+  Silmaril.Proofs.Semantics.ModuleTranslation.Link.{Basic,Checks} \
+  Silmaril.Elf.Link.Translation.Defs Silmaril.Proofs.Elf.Link.Translation.Checks; do
+  SILMARIL_REPLAY_MODULE="$mod" lake env lean -DwarningAsError=true tools/compiler-explorer/Replay.lean || exit
 done
 ```

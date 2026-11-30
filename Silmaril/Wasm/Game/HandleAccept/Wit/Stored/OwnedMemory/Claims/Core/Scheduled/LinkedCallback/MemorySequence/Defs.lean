@@ -68,15 +68,15 @@ abbrev FieldComparison (grow : SingleThreaded.GrowOracle) (sig : Signature) :=
     Cursor (E := core3 grow) (HostState sig) → CheckNext grow sig → CanonNext grow sig → Finish grow sig → Prop
 
 def FieldRule (compare : FieldComparison grow sig) (older : ReturnFrame.Substitutions (core3 grow) (HostState sig))
-    (origin : CStore (core3 grow)) (destination : RecordDestination) (inst : InstId) (item : Field) (address : Nat) : Prop :=
+    (origin : (core3 grow).Store (CanonHost (core3 grow))) (destination : RecordDestination) (inst : InstId) (item : Field) (address : Nat) : Prop :=
   ∀ index (checkNext : CheckNext grow sig) (canonNext : CanonNext grow sig) left right check canon,
-    ChildFrameOver older left right check canon → Core3.Grows origin.core left.store.core →
+    ChildFrameOver older left right check canon → Core3.Grows origin left.core →
     left.ctl = check.control (Record.Effects.field recordClaims Limits.spec Quirks.none (destination.context inst)
       destination.width item index (.memory address) >>= checkNext) →
     right.ctl = canon.control (CanonicalTree.field Limits.spec Quirks.none (destination.context inst)
       destination.width item (.memory address) >>= canonNext) →
     ∀ finish : Finish grow sig, (∀ reached reference check canon, ChildFrameOver older reached reference check canon →
-      Core3.Grows origin.core reached.store.core → reached.ctl = check.control (checkNext (.ok ())) →
+      Core3.Grows origin reached.core → reached.ctl = check.control (checkNext (.ok ())) →
       reference.ctl = canon.control (canonNext ()) → finish reached reference check canon) →
     compare item index address left right check canon checkNext canonNext finish
 
@@ -217,7 +217,7 @@ def ValueListReturn (profile : ProfileKind) (ready : HostReady (HostState sig)) 
     initial reference last cursor checkNext canonNext seen
     (fun _ => ValueListReplay profile ready bindings older destination inst element entries depth index pointer output checkNext canonNext
       (fun value reached canonical check canon => ChildFrameOver older reached canonical check canon ∧
-        Core3.Grows initial.store.core reached.store.core ∧ reached.ctl = check.control (checkNext (.ok value)) ∧
+        Core3.Grows initial.core reached.core ∧ reached.ctl = check.control (checkNext (.ok value)) ∧
         canonical.ctl = canon.control (canonNext value)))
 
 def RecursiveValueReturn (profile : ProfileKind) (ready : HostReady (HostState sig)) (bindings : List (Binding sig))
@@ -314,11 +314,11 @@ def SumThen (profile : ProfileKind) (ready : HostReady (HostState sig)) (binding
     (arms : List (Option TypeOf)) (selected : Option Field) (index base : Nat) (checkNext : CheckNext grow sig)
     (canonNext : CanonNext grow sig) (finish : Finish grow sig) : Finish grow sig := fun left right check canon =>
   let address := sumPayloadAddress destination.width arms base
-  ∃ (store : CStore (core3 grow)) (result : Except TrapReason Unit)
+  ∃ (store : StorePair (core3 grow)) (result : Except TrapReason Unit)
       (checkLabels canonLabels : List (Label (core3 grow) (HostState sig))),
-    let lhs := localLeafEnd left left.host store check.thread check.frames check.rest
+    let lhs := localLeafEnd left left.host store.1 store.2 check.thread check.frames check.rest
       (sumCheckedNext destination inst selected index address checkNext) result
-    let rhs := localLeafEnd right right.host store canon.thread canon.frames canon.rest
+    let rhs := localLeafEnd right right.host store.1 store.2 canon.thread canon.frames canon.rest
       (sumCanonicalNext destination inst selected address canonNext) result
     Steps profile ready (specDispatch ready (host bindings)) left checkLabels lhs ∧
     LocalSteps profile ready (specDispatch ready (host bindings)) right canonLabels rhs ∧

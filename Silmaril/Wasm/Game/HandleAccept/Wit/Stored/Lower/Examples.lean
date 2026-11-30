@@ -42,8 +42,8 @@ def acceptedPayload {signature : Signature} : Tree signature → Val
 
 noncomputable def initial (width : AddrType) (output : Output) :
     Machine.Config Mock.mock (List (Tree sig)) where
+  core := { mems := [⟨width, ⟨#[0, 0, 0, 0, 0, 0, 0, 0]⟩⟩] }
   store := { CStore.empty with
-    core := { mems := [⟨width, ⟨#[0, 0, 0, 0, 0, 0, 0, 0]⟩⟩] }
     insts := [{}]
     tasks := [{ ft := ⟨[], none, false⟩, opts := {}, inst := ⟨0⟩, caller := ⟨0⟩ }]
     threads := [{ status := .running, task := ⟨0⟩ }] }
@@ -66,7 +66,7 @@ theorem roundtrip_sound (exec : Mock.mock.Exec) (width : AddrType) (output : Out
 theorem memory64_roundtrip (exec : Mock.mock.Exec) :
     let result := run exec .i64 (.memory 0)
     (result.outcome, result.config.host.map acceptedPayload,
-      Mock.mock.memRead? result.config.store.core 0 0 8) =
+      Mock.mock.memRead? result.config.core 0 0 8) =
       (.resolved, [value], some ⟨#[7, 0, 1, 0, 1, 2, 3, 4]⟩) := by
   dsimp only
   kernel_rfl
@@ -83,7 +83,7 @@ theorem out_of_bounds_preserves_memory (exec : Mock.mock.Exec) :
     (result.labels.any (fun label => match label with
       | .trap .outOfBounds => true
       | _ => false), result.config.host.isEmpty,
-      Mock.mock.memRead? result.config.store.core 0 0 8) =
+      Mock.mock.memRead? result.config.core 0 0 8) =
       (true, true, some ⟨#[0, 0, 0, 0, 0, 0, 0, 0]⟩) := by
   dsimp only
   kernel_rfl

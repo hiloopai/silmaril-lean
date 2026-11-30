@@ -105,24 +105,33 @@ theorem assemble_congr {Item : Type*} {output : Scan.Schema String Kind}
     have tail := ih (fun next member => equal next (List.mem_cons_of_mem _ member))
     simp [assemble, head, tail]
 
-theorem assemble_observation {Item : Type*} {output : Scan.Schema String Kind}
+theorem assemble_observation_of_mem {Item : Type*} {output : Scan.Schema String Kind}
     (left right : Item → Events.Trace output Value Error) (items : List Item)
-    (equal : ∀ item, (left item).rows = (right item).rows ∧
+    (equal : ∀ item ∈ items, (left item).rows = (right item).rows ∧
       (left item).termination = (right item).termination) :
     (assemble left items).rows = (assemble right items).rows ∧
       (assemble left items).termination = (assemble right items).termination := by
   induction items with
   | nil => exact ⟨rfl, rfl⟩
   | cons item rest ih =>
-    have h := equal item
+    have h := equal item (by simp)
+    have tail := ih (fun next member => equal next (List.mem_cons_of_mem _ member))
     cases outcome : (left item).termination with
     | eos =>
       have rightEof := h.2.symm.trans outcome
       simp only [assemble, outcome, rightEof]
       exact ⟨by simpa only [Events.Trace.rows, List.flatMap_append] using
-        congrArg₂ (· ++ ·) h.1 ih.1, ih.2⟩
+        congrArg₂ (· ++ ·) h.1 tail.1, tail.2⟩
     | closed | readError _ | closeError _ =>
       simpa only [assemble, ← h.2, outcome] using h
+
+theorem assemble_observation {Item : Type*} {output : Scan.Schema String Kind}
+    (left right : Item → Events.Trace output Value Error) (items : List Item)
+    (equal : ∀ item, (left item).rows = (right item).rows ∧
+      (left item).termination = (right item).termination) :
+    (assemble left items).rows = (assemble right items).rows ∧
+      (assemble left items).termination = (assemble right items).termination :=
+  assemble_observation_of_mem left right items (fun item _ => equal item)
 
 theorem scanHoisted_equivalent (manifest : List (Partition physical schema Value Error))
     (projection : Scan.Projection (schema.extend physical)) (predicate : Scan.Predicate schema.toScan Value) :

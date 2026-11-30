@@ -110,12 +110,12 @@ private def checkedCacheInit (registry : CheckedRegistry) : Except String Checke
 private def checkedCacheReq (registry : CheckedRegistry) : Except String (ScopedExpr signature .collections) := do
   let next := BindingId.declared ⟨cacheInitSite.moduleId, [.unit 16]⟩
   let spec := BindingId.declared ⟨cacheInitSite.moduleId, [.unit 17]⟩
-  let tail : Site := ⟨"Sequences", [.unit 6, .body]⟩
-  let blocker := Temporal.Diagnostic.data ⟨tail, .unsupported .caseExpression⟩
+  let predecessor : Site := ⟨cacheInitSite.moduleId, [.unit 12, .body, .letDecl 0]⟩
+  let blocker := Temporal.Diagnostic.data ⟨predecessor, .unsupported .letDeclaration⟩
   let .error nextError := Temporal.lowerAction registry [] signature 96 next .collections
-    | throw "expected the original Next to stop at Tail"
+    | throw "expected the original Next to stop at the named function in vmem"
   let .error specError := lowerFormula registry [] signature 96 spec .collections
-    | throw "expected the original Spec to stop at Tail"
+    | throw "expected the original Spec to stop at the named function in vmem"
   unless nextError == blocker && specError == blocker do
     throw s!"unexpected original Next/Spec blockers: {reprStr (nextError, specError)}"
   let (ctx, site, body) ← (Temporal.select registry [] signature next).mapError reprStr

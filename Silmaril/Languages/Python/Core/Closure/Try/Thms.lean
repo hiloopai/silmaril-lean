@@ -11,13 +11,36 @@ variable {layout : Layout} {first second operand read : Type}
   {project : first → second}
 
 theorem run_project
-    (eval : ∀ env input, left.eval env input = right.eval (project env) input)
+    (eval : ∀ env, left.eval env = right.eval (project env))
     (reads : ∀ env, left.readName env = right.readName (project env))
-    (truth : ∀ env value, left.truth env value = right.truth (project env) value)
+    (heaps : ∀ env, left.heap env = right.heap (project env))
     (write : ∀ env slot value, (left.write env slot value).map project = right.write (project env) slot value)
     (env : first) (plan : Plan layout operand read) :
     (run left env plan).map project = run right (project env) plan :=
-  Proofs.Languages.Python.Core.Closure.Try.run_project eval reads truth write env plan
+  Proofs.Languages.Python.Core.Closure.Try.run_project eval reads heaps write env plan
+
+theorem storeAttribute_rhs_failure
+    (ops : Operations layout first operand read) (active : Option RuntimeError)
+    (before : first) (receiver source : operand) (name : String) (failure : Failure)
+    (rhs : ops.eval before source = .error failure) :
+    step ops active before (.storeAttribute receiver name source) = .error failure := by
+  simp [step, rhs, Except.bind]
+
+theorem assert_message_skipped
+    (ops : Operations layout first operand read) (active : Option RuntimeError)
+    (before : first) (test : operand) (message : Option operand) (value : Value)
+    (evaluated : ops.eval before test = .ok value) (truth : value.truth (ops.heap before) = true) :
+    step ops active before (.assert test message) = .ok before := by
+  simp [step, evaluated, Except.bind, truth]
+
+theorem assert_message_raised
+    (ops : Operations layout first operand read) (active : Option RuntimeError) (before : first)
+    (test message : operand) (value : Value) (text : Core.Text)
+    (evaluated : ops.eval before test = .ok value) (truth : value.truth (ops.heap before) = false)
+    (payload : ops.eval before message = .ok (.text text)) :
+    step ops active before (.assert test (some message)) =
+      .error (.defined (.raisedInstance (.message .assertionError text))) := by
+  simp [step, evaluated, Except.bind, truth, assertionFailure, payload]
 
 theorem run_selected
     (ops : Operations layout first operand read) (before reached : first)

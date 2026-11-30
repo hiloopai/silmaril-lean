@@ -126,8 +126,8 @@ run_cmd Elab.Command.liftTermElabM do
   let .error (.notClosedState _) ←
       f (standard ++ "VARIABLE s\nOut == SelectSeq(s, LAMBDA item : item = s')") 1
     | throwError "expected a primed actual to fail state admission"
-  let .error (.lowering ⟨_, .unsupported .caseExpression⟩) ←
-      f (standard ++ "Out == SelectSeq(<<TRUE>>, LAMBDA item : CASE item -> TRUE)") 0
+  let .error (.lowering ⟨_, .unsupported .cartesian⟩) ←
+      f (standard ++ "Out == SelectSeq(<<TRUE>>, LAMBDA item : item \\X item)") 0
     | throwError "expected unsupported predicate syntax to fail lowering"
   logInfo "Native SelectSeq call origin, arity, scope and unsupported controls passed"
 

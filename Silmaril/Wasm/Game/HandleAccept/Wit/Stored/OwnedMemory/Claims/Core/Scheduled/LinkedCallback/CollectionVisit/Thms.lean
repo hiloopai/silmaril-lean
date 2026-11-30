@@ -68,7 +68,7 @@ theorem RangeCutOver.visit_memory_map {older : ReturnFrame.Substitutions (core3 
           (.memoryMap destination.width key element) >>= canonNext) seen False (some (.active 0 0))) :
     let area := layout destination.width (.record (mapEntryFields key element))
     CollectionVisit.Outcome profile ready bindings older destination inst (.map key element) area entries index pointer (.memory address)
-      left right last check checkNext canonNext seen (CollectionVisit.reachesNext profile ready bindings left.store checkNext canonNext) :=
+      left right last check checkNext canonNext seen (CollectionVisit.reachesNext profile ready bindings left.core checkNext canonNext) :=
   Silmaril.Proofs.Wasm.Game.HandleAccept.Wit.OwnedMemory.Claims.CollectionVisit.memoryMap
     destination inst key element entries index pointer address checkNext canonNext children cut
 
@@ -81,9 +81,9 @@ theorem CollectionVisit.Outcome.reaches {older : ReturnFrame.Substitutions (core
     {checkNext : Except RecordLower.Issue output.Result → Session grow sig (Ret (core3 grow))}
     {canonNext : output.Result → Session grow sig (Ret (core3 grow))}
     (cut : CollectionVisit.Outcome profile ready bindings older destination inst type area entries index pointer output
-      left right last check checkNext canonNext seen (CollectionVisit.reachesNext profile ready bindings left.store checkNext canonNext)) :
+      left right last check checkNext canonNext seen (CollectionVisit.reachesNext profile ready bindings left.core checkNext canonNext)) :
     ∃ canon, ReachesKeeping profile ready (specDispatch ready (host bindings))
-      (fun store => Core3.Grows left.store.core store.core) left right check canon checkNext canonNext :=
+      (fun store => Core3.Grows left.core store.2) left right check canon checkNext canonNext :=
   Silmaril.Proofs.Wasm.Game.HandleAccept.Wit.OwnedMemory.Claims.CollectionVisit.reaches cut
 
 /-- Replay every classified finite allocator prefix. On a natural return to
@@ -102,7 +102,7 @@ theorem CollectionReplay.local_memory_map {older : ReturnFrame.Substitutions (co
     CollectionReplayFor profile ready bindings older destination inst (.map key element)
       (.record (mapEntryFields key element)) entries index (.memory address) left right check canon checkNext canonNext
       (fun installed reference _ cursor _ _ => ∃ canonCursor, ReachesKeeping profile ready (specDispatch ready (host bindings))
-        (fun store => Core3.Grows installed.store.core store.core) installed reference cursor canonCursor checkNext canonNext) :=
+        (fun store => Core3.Grows installed.core store.2) installed reference cursor canonCursor checkNext canonNext) :=
   Silmaril.Proofs.Wasm.Game.HandleAccept.Wit.OwnedMemory.Claims.CollectionVisit.memoryMapReplay
     destination inst key element entries index address checkNext canonNext matched localEntries replay
 

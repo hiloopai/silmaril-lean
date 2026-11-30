@@ -28,8 +28,8 @@ private theorem unchanged {Result : Type} {program : P E World Result}
   HostWrite.hostSafe_of_invW safe _
 
 private theorem plainPres : P.Inv.StorePres (E := E) (fun _ => True) :=
-  ⟨fun _ _ _ _ _ => trivial, fun _ _ _ => trivial, fun _ _ _ _ => trivial,
-    fun _ _ _ => trivial, fun _ _ _ _ => trivial, fun _ _ _ _ => trivial⟩
+  ⟨fun _ _ _ => trivial, fun _ _ _ _ => trivial, fun _ _ _ => trivial,
+    fun _ _ _ _ => trivial, fun _ _ _ _ => trivial⟩
 
 private theorem data_safe (limits : Component.Limits) (quirks : Quirks) (cx : LiftLowerContext E)
     (type : TypeOf) (payload : Stored.Payload type) (output : Stored.Lower.Output) :
@@ -49,7 +49,7 @@ private theorem publish_slot_safe (cx : LiftLowerContext E) (slot : Nat) (output
     Safe (Write := Write) (publishSlot cx slot output : P E World _) := by
   cases output with
   | flat => exact .pure none _
-  | memory ptr => exact unchanged (P.Inv.storeInt cx slot ptr 4 false (fun _ _ _ => True.intro))
+  | memory ptr => exact unchanged (P.Inv.storeInt cx slot ptr 4 false)
 
 private theorem list_publish_safe (cx : LiftLowerContext E) (width : AddrType) (ptr count : Nat)
     (output : Stored.Lower.Output) :
@@ -57,14 +57,11 @@ private theorem list_publish_safe (cx : LiftLowerContext E) (width : AddrType) (
   cases output with
   | flat => exact .pure none _
   | memory dest =>
-    exact unchanged (P.Inv.bind (P.Inv.ptrSize _) fun size =>
-      P.Inv.bind (P.Inv.storeInt cx ptr dest size false (fun _ _ _ => True.intro)) fun _ =>
-        P.Inv.storeInt cx count (dest + size) size false (fun _ _ _ => True.intro))
+    exact unchanged (P.Inv.storeListDescriptor cx ptr count dest)
 
 private theorem allocation_safe (cx : LiftLowerContext E) (area : Layout) (count : Nat) :
     Safe (Write := Write) (ListLower.allocateRange cx area count : P E World Nat) :=
-  unchanged (P.Inv.bind (P.Inv.allocate _ _ _) fun _ =>
-    P.Inv.bind (P.Inv.trapIf _ _) fun _ => P.Inv.bind (P.Inv.checkInBounds _ _ _) fun _ => P.Inv.pure _)
+  unchanged (P.Inv.allocateListRange cx area count)
 
 private theorem transfer_safe (cx : LiftLowerContext E) (authority : Authority E World)
     (transfer : ∀ index object, Safe (Write := Write) (authority.transfer index object))
@@ -143,10 +140,10 @@ private theorem field_safe (rules : AuthoritySafe authority Write) :
     | error => exact .pure none _
   | .sum _ _ _ none, _, .memory _ => by
     rw [runField]
-    exact HostWrite.bind (unchanged (P.Inv.storeVariantHead _ _ _ _ _ plainPres.write)) fun _ => .pure none _
+    exact HostWrite.bind (unchanged (P.Inv.storeVariantHead _ _ _ _ _)) fun _ => .pure none _
   | .sum _ _ _ (some payload), _, .memory _ => by
     rw [runField]
-    exact HostWrite.bind (unchanged (P.Inv.storeVariantHead _ _ _ _ _ plainPres.write)) fun ptr =>
+    exact HostWrite.bind (unchanged (P.Inv.storeVariantHead _ _ _ _ _)) fun ptr =>
       HostWrite.bind (field_safe rules payload 0 (.memory ptr)) fun _ => .pure none _
 termination_by structural field => field
 

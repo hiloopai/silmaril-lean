@@ -137,24 +137,20 @@ def iStore₂ (S : CStore E) (c : CallId) (ty : Types.FuncType RtId) (ι' : Inst
     insts := [ι']
     threads := S.threads ++ [(startThread S.tasks).withIndex 1] }
 
-/-- The store when the core activation begins, with core store `cs'`. -/
-def iStore₃ (S : CStore E) (c : CallId) (ty : Types.FuncType RtId) (ι' : InstState)
-    (cs' : E.Store (CanonHost E)) : CStore E :=
+/-- The store when the core activation begins. -/
+def iStore₃ (S : CStore E) (c : CallId) (ty : Types.FuncType RtId) (ι' : InstState) : CStore E :=
   { iStore₂ S c ty ι' with
-    core := cs'
     tasks := S.tasks ++ [(callTask₁ S ty ⟨S.threads.length⟩).withState .started] }
 
 /-- The store when the task resolved. -/
-def iStore₄ (S : CStore E) (c : CallId) (ty : Types.FuncType RtId) (ι' : InstState)
-    (cs' : E.Store (CanonHost E)) : CStore E :=
-  { iStore₃ S c ty ι' cs' with
+def iStore₄ (S : CStore E) (c : CallId) (ty : Types.FuncType RtId) (ι' : InstState) : CStore E :=
+  { iStore₃ S c ty ι' with
     tasks := S.tasks ++ [((callTask₁ S ty ⟨S.threads.length⟩).withState .started).withState
       .resolved] }
 
 /-- The store when the thread of the call exited. -/
-def iStore₅ (S : CStore E) (c : CallId) (ty : Types.FuncType RtId) (ι' : InstState)
-    (cs' : E.Store (CanonHost E)) : CStore E :=
-  { iStore₄ S c ty ι' cs' with
+def iStore₅ (S : CStore E) (c : CallId) (ty : Types.FuncType RtId) (ι' : InstState) : CStore E :=
+  { iStore₄ S c ty ι' with
     tasks := S.tasks ++ [callTaskEnd S ty ⟨S.threads.length⟩]
     insts := [InstState.removeThread 1 ι']
     threads := S.threads ++ [{ (startThread S.tasks).withIndex 1 with status := .exited }] }
@@ -194,7 +190,7 @@ theorem runs_lower_nilU {th : Option ThreadId} (cx : LiftLowerContext E)
       ([] : List Silmaril.Wasm.Component.Val).map toRefVal from rfl,
     lowerFlatValues_toClosed Limits.spec Quirks.none cx (max := ABI.maxFlatParams) (ts := [])
       (vs := []) rfl rfl (Nat.zero_le _)]
-  exact .get (.pure _ _)
+  exact .readCore (.pure _ _)
 
 theorem runs_lift_u32G {th : Option ThreadId} (cx : LiftLowerContext E) (m : Machine.Config E σ)
     (v : BitVec 32) :
@@ -202,14 +198,14 @@ theorem runs_lift_u32G {th : Option ThreadId} (cx : LiftLowerContext E) (m : Mac
       (.ofList [⟨.int .i32, v⟩]) (resultTypes tyU32)) m [.tau]
       ([toRefVal (.u32 v)], c) m := by
   have h := liftFlatTypes_liftArgs (σ := σ) (E := E) Limits.spec Quirks.none cx
-    (ptrTypeIn m.store cx) (ts := [.u32]) (ys := [⟨.int .i32, v⟩]) rfl rfl
+    (ptrTypeIn (E.view m.core) cx) (ts := [.u32]) (ys := [⟨.int .i32, v⟩]) rfl rfl
   obtain ⟨c, hc⟩ := h
   refine ⟨c, ?_⟩
   rw [show resultTypes tyU32 = toClosedList [.u32] from rfl,
     show FlatCursor.ofList ([⟨.int .i32, v⟩] : List FlatValue) = ⟨[⟨.int .i32, v⟩], 0⟩ from rfl,
     liftFlatValues_toClosed (max := ABI.maxFlatResults) Limits.spec Quirks.none cx (by decide)]
-  refine .get ?_
-  show RunsQ _ _ (liftFlatTypes Limits.spec Quirks.none cx (ptrTypeIn m.store cx)
+  refine .readCore ?_
+  show RunsQ _ _ (liftFlatTypes Limits.spec Quirks.none cx (ptrTypeIn (E.view m.core) cx)
     (toClosedList [.u32]) ⟨[⟨.int .i32, v⟩], 0⟩) _ _ _ _
   rw [hc]
   exact .pure _ _
@@ -226,12 +222,12 @@ theorem invoke_atG (prof : ProfileKind) (M : Machine.Config E σ) (c : CallId) (
     (hrem : ι'.removeThread? 1 = some (⟨M.store.threads.length⟩, InstState.removeThread 1 ι')) :
     ∃ M₀ thc Kc segsc restc tr, LRun prof (fun _ _ => false) (DG impl) (invokedG M c f) tr M₀ ∧
       M₀.ctl = ⟨thc, .core (E.invoke a []) Kc, segsc⟩ :: restc ∧
-      M₀.store.core = M.store.core ∧ M₀.store.lockdown = false ∧
+      M₀.core = M.core ∧ M₀.store.lockdown = false ∧
       ∀ (y : CoreSt E) (v : BitVec 32), ∃ tr' M', LRun prof (fun _ _ => false) (DG impl)
         (retCfg M₀ thc Kc segsc restc y [⟨.int .i32, v⟩]) tr' M' ∧
         M'.ctl = [] ∧ M'.store.lockdown = false ∧ M'.host = M.host ∧
         M'.results = M.results ++ [(c, some [toRefVal (.u32 v)])] := by
-  obtain ⟨S, h₀, ctl₀, conts, pending, results, cancels⟩ := M
+  obtain ⟨S, coreStore, h₀, conts, ctl₀, pending, results, cancels⟩ := M
   dsimp only at hl hi hf hadd hrem ⊢
   apply Exists.intro; apply Exists.intro; apply Exists.intro
   apply Exists.intro; apply Exists.intro; apply Exists.intro
@@ -271,7 +267,7 @@ theorem invoke_atG (prof : ProfileKind) (M : Machine.Config E σ) (c : CallId) (
       hl
     apply RunsQ.chunk rfl (runs_startHG (Gt := S.tasks) hS₂ hcl) hl
     apply RunsQ.chunk rfl (runs_lower_nilU _ _) hl
-    apply LRun.store_congrG (S' := iStore₃ S c tyU32 ι' S.core) (by
+    apply LRun.store_congrG (S' := iStore₃ S c tyU32 ι') (by
       exact setTaskState_lastG (Gt := S.tasks) (y := callTask₁ S tyU32 ⟨S.threads.length⟩)
         rfl _)
     mstepG
@@ -280,10 +276,10 @@ theorem invoke_atG (prof : ProfileKind) (M : Machine.Config E σ) (c : CallId) (
   intro y v
   apply Exists.intro; apply Exists.intro
   refine ⟨?_, ?_⟩
-  · apply LRun.store_congrG (S' := iStore₃ S c tyU32 ι' y.1) rfl
-    have hS₃ : (iStore₃ S c tyU32 ι' y.1).tasks =
+  · apply LRun.store_congrG (S' := iStore₃ S c tyU32 ι') rfl
+    have hS₃ : (iStore₃ S c tyU32 ι').tasks =
         S.tasks ++ [(callTask₁ S tyU32 ⟨S.threads.length⟩).withState .started] := rfl
-    have hcl : ArenaField.callers.get? (iStore₃ S c tyU32 ι' y.1)
+    have hcl : ArenaField.callers.get? (iStore₃ S c tyU32 ι')
         ((callTask₁ S tyU32 ⟨S.threads.length⟩).withState .started).caller =
           some (.host c [] 0) := by
       show (S.callers ++ [_])[S.callers.length]? = _
@@ -291,28 +287,28 @@ theorem invoke_atG (prof : ProfileKind) (M : Machine.Config E σ) (c : CallId) (
     unfold retCfg
     apply RunsQ.chunk2 rfl (runs_lift_u32G (impl := impl) _ _ v).choose_spec hl
     apply RunsQ.chunk2 rfl (runs_returnHG (Gt := S.tasks) _ hS₃ rfl rfl hcl) hl
-    apply LRun.store_congrG (S' := iStore₄ S c tyU32 ι' y.1)
+    apply LRun.store_congrG (S' := iStore₄ S c tyU32 ι')
       (by refine setTaskState_lastG (Gt := S.tasks) ?_ _; rfl)
     apply RunsQ.chunk rfl
       (runs_exitG (impl := impl) (Gt := S.tasks) (Gth := S.threads)
         (y := ((callTask₁ S tyU32 ⟨S.threads.length⟩).withState .started).withState .resolved)
         (z := (startThread S.tasks).withIndex 1) (ι := ι') rfl rfl rfl rfl rfl rfl rfl rfl hrem) hl
     have e₄ : CStore.unregisterThreadSt ⟨S.tasks.length⟩ ⟨S.threads.length⟩ 1
-        (iStore₄ S c tyU32 ι' y.1) =
-          { iStore₄ S c tyU32 ι' y.1 with
+        (iStore₄ S c tyU32 ι') =
+          { iStore₄ S c tyU32 ι' with
             tasks := S.tasks ++ [callTaskEnd S tyU32 ⟨S.threads.length⟩]
             insts := [InstState.removeThread 1 ι'] } :=
       unregisterThreadSt_eqG _ _ rfl rfl rfl
-    apply LRun.store_congrG (S' := { iStore₄ S c tyU32 ι' y.1 with
+    apply LRun.store_congrG (S' := { iStore₄ S c tyU32 ι' with
         tasks := S.tasks ++ [callTaskEnd S tyU32 ⟨S.threads.length⟩]
         insts := [InstState.removeThread 1 ι'] }) e₄
     mstepG
     have e₅ : threadStatusSt ⟨S.threads.length⟩ .exited
-        { iStore₄ S c tyU32 ι' y.1 with
+        { iStore₄ S c tyU32 ι' with
           tasks := S.tasks ++ [callTaskEnd S tyU32 ⟨S.threads.length⟩]
-          insts := [InstState.removeThread 1 ι'] } = iStore₅ S c tyU32 ι' y.1 :=
+          insts := [InstState.removeThread 1 ι'] } = iStore₅ S c tyU32 ι' :=
       threadStatus_lastG (z := (startThread S.tasks).withIndex 1) rfl _
-    apply LRun.store_congrG (S' := iStore₅ S c tyU32 ι' y.1) e₅
+    apply LRun.store_congrG (S' := iStore₅ S c tyU32 ι') e₅
     apply RunsQ.chunk rfl (runs_callUnit_loopG (impl := impl) (Gt := S.tasks) rfl rfl) hl
     repeat mstepG
     exact .refl _
@@ -381,7 +377,7 @@ theorem callLift_core3
     (hc : M.ctl = []) (hl : M.store.lockdown = false) (hd : M.store.nestingDepth = 0)
     (hι : ∃ ι, M.store.insts = [ι] ∧ InstOk ι) (hp : M.pending = []) (hres : M.results = [])
     (hf : ArenaField.funcs.get? M.store f = some (.lifted a ty {} ⟨0⟩)) (hty : TyRel ty getTy)
-    (hrun : Engine.CoreEngine.Steps (core3 neverFail) (M.store.core, (core3 neverFail).invoke a []) y)
+    (hrun : Engine.CoreEngine.Steps (core3 neverFail) (M.core, (core3 neverFail).invoke a []) y)
     (hst : (core3 neverFail).status y.1 y.2 = .returned (.values [⟨.int .i32, v⟩])) :
     ∃ M', LinkedSession.SessRun first.prof (Host.ofEmbedder embL) M 0 [(f, [])]
       [some [toRefVal (.u32 v)]] M' ∧ M'.host = M.host := by
@@ -391,8 +387,8 @@ theorem callLift_core3
   obtain ⟨M₀, thc, Kc, segsc, restc, tr₁, h₁, hctl, hcore, hl₀, hret⟩ :=
     invoke_atG (impl := embL.host) first.prof M ⟨0⟩ f a ι ι' hl hi hf hadd hrem
   obtain ⟨tr₂, M', h₂, hc', hl', hh', hr'⟩ := hret y v
-  have hM₀ : M₀ = coreCfg M₀ thc Kc segsc restc (M.store.core, (core3 neverFail).invoke a []) := by
-    obtain ⟨S₀, h₀, ctl₀, conts, pending, results, cancels⟩ := M₀
+  have hM₀ : M₀ = coreCfg M₀ thc Kc segsc restc (M.core, (core3 neverFail).invoke a []) := by
+    obtain ⟨S₀, coreStore, h₀, conts, ctl₀, pending, results, cancels⟩ := M₀
     dsimp only at hctl hcore ⊢
     subst hctl
     unfold coreCfg

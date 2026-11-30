@@ -40,10 +40,10 @@ private theorem cell_checked (h : policy.check = true) {q : Q} {look : Lookahead
     (known : (policy.select q look).2 ≠ .invalid) :
     policy.checkCell q (policy.select q look) = true := by
   cases admitted : knownInput policy.grammar look with
-  | false => exact False.elim (known (by simp [Policy.select, admitted]))
+  | false => exact False.elim (known (by simp [Policy.select, selectRow, admitted]))
   | true =>
     cases hit : policy.rows.lookup q with
-    | none => exact False.elim (known (by simp [Policy.select, admitted, hit]))
+    | none => exact False.elim (known (by simp [Policy.select, selectRow, admitted, hit]))
     | some row =>
       have rowCheck := (List.all_eq_true.mp (Bool.and_eq_true_iff.mp h).1) _ (lookup_mem hit)
       have defaultCheck := (Bool.and_eq_true_iff.mp (Bool.and_eq_true_iff.mp rowCheck).1).1
@@ -52,7 +52,7 @@ private theorem cell_checked (h : policy.check = true) {q : Q} {look : Lookahead
           policy.checkCell q (some key, value) = true :=
         (List.all_eq_true.mp (Bool.and_eq_true_iff.mp
           (Bool.and_eq_true_iff.mp rowCheck).1).2) _ (lookup_mem cell)
-      simp only [Policy.select, admitted, hit, Bool.not_true, Bool.false_eq_true,
+      simp only [Policy.select, selectRow, admitted, hit, Bool.not_true, Bool.false_eq_true,
         ↓reduceIte, effectiveLookup]
       cases direct : row.direct.lookup look with
       | some value => exact directCheck look value direct

@@ -171,28 +171,31 @@ private theorem readColumns_sound {fields : List Field} {nodes : List FieldNode}
         cases success
         exact ⟨physical, rest, next, (Body.readColumn_iff ..).mp (mapError_ok columnOk), ih tailOk⟩
 
-theorem readBatch_sound {limits : BodyCompression.Limits} {schema record body : KBytes} {observed : Observed}
-    (success : BodyCompression.readBatch limits schema record body = .ok observed) :
-    BatchWire limits schema record body observed := by
-  unfold BodyCompression.readBatch at success
-  obtain ⟨_, sizesOk, success⟩ := bind_ok success
-  obtain ⟨_, _, success⟩ := bind_ok success
-  obtain ⟨_, _, success⟩ := bind_ok success
-  obtain ⟨fields, schemaOk, success⟩ := bind_ok success
-  obtain ⟨_, _, success⟩ := bind_ok success
-  obtain ⟨metadata, metadataOk, success⟩ := bind_ok success
-  obtain ⟨_, extentOk, success⟩ := bind_ok success
-  obtain ⟨_, _, success⟩ := bind_ok success
-  obtain ⟨bodyCheck, bodyOk, success⟩ := bind_ok success
-  obtain ⟨frame, layoutOk, success⟩ := bind_ok success
-  obtain ⟨budget, budgetOk, success⟩ := bind_ok success
-  obtain ⟨plans, plansOk, success⟩ := bind_ok success
-  obtain ⟨expansionCheck, expansionOk, success⟩ := bind_ok success
-  obtain ⟨_, _, success⟩ := bind_ok success
-  obtain ⟨_, _, success⟩ := bind_ok success
-  obtain ⟨buffers, buffersOk, success⟩ := bind_ok success
-  obtain ⟨columns, columnsOk, success⟩ := bind_ok success
-  cases success
+theorem decodePrepared_sound {limits : BodyCompression.Limits} {fields : List Field}
+    {metadata : Metadata} {schema record body : KBytes} {prepared : Prepared} {observed : Observed}
+    (schemaOk : readSchema limits.observation.ipc schema = .ok fields)
+    (metadataOk : readMetadata limits.observation.ipc fields record = .ok metadata)
+    (cap : body.len ≤ limits.observation.ipc.bodyBytes)
+    (preparedOk : prepare limits fields metadata body = .ok prepared)
+    (decoded : decodePrepared limits fields metadata body prepared = .ok observed) :
+    BatchWire limits schema record body observed ∧ observed.fields = fields ∧
+    observed.metadata = metadata ∧
+    (observed.buffers.map (·.bytes.len)).sum = (prepared.plans.map BufferPlan.expandedLength).sum := by
+  unfold prepare at preparedOk
+  obtain ⟨_, extentOk, preparedOk⟩ := bind_ok preparedOk
+  obtain ⟨_, _, preparedOk⟩ := bind_ok preparedOk
+  obtain ⟨bodyCheck, bodyOk, preparedOk⟩ := bind_ok preparedOk
+  obtain ⟨frame, layoutOk, preparedOk⟩ := bind_ok preparedOk
+  obtain ⟨budget, budgetOk, preparedOk⟩ := bind_ok preparedOk
+  obtain ⟨plans, plansOk, preparedOk⟩ := bind_ok preparedOk
+  obtain ⟨expansionCheck, expansionOk, preparedOk⟩ := bind_ok preparedOk
+  obtain ⟨work, _, preparedOk⟩ := bind_ok preparedOk
+  obtain ⟨compressed, _, preparedOk⟩ := bind_ok preparedOk
+  cases preparedOk
+  unfold decodePrepared at decoded
+  obtain ⟨buffers, buffersOk, decoded⟩ := bind_ok decoded
+  obtain ⟨columns, columnsOk, decoded⟩ := bind_ok decoded
+  cases decoded
   cases budget
   cases bodyCheck
   cases expansionCheck
@@ -208,15 +211,6 @@ theorem readBatch_sound {limits : BodyCompression.Limits} {schema record body : 
     split at extentValid
     · contradiction
     simp_all
-  have cap : body.len ≤ limits.observation.ipc.bodyBytes := by
-    unfold checkInputSizes at sizesOk
-    split at sizesOk
-    · contradiction
-    split at sizesOk
-    · contradiction
-    split at sizesOk
-    · contradiction
-    omega
   have layout := (validateBatch_iff fields metadata.batch body).mp ⟨frame, mapError_ok layoutOk⟩
   obtain ⟨wireOrder, encodings⟩ := planBuffers_sound plansOk
   have admissible (plan : BufferPlan) (member : plan ∈ plans) :
@@ -236,9 +230,33 @@ theorem readBatch_sound {limits : BodyCompression.Limits} {schema record body : 
     apply Nat.le_of_not_gt
     intro exceeded
     simp [checkExpansion, exceeded] at expansionOk
-  exact ⟨mapError_ok schemaOk, mapError_ok metadataOk, source, extent, align, cap,
+  exact ⟨⟨schemaOk, metadataOk, source, extent, align, cap,
     layout, mapError_ok budgetOk, order, exactBuffers,
-    by rwa [actual], readColumns_sound columnsOk⟩
+    by rwa [actual], readColumns_sound columnsOk⟩, rfl, rfl, congrArg List.sum actual⟩
+
+theorem readBatch_sound {limits : BodyCompression.Limits} {schema record body : KBytes} {observed : Observed}
+    (success : BodyCompression.readBatch limits schema record body = .ok observed) :
+    BatchWire limits schema record body observed := by
+  unfold BodyCompression.readBatch at success
+  obtain ⟨_, sizesOk, success⟩ := bind_ok success
+  obtain ⟨fields, schemaOk, success⟩ := bind_ok success
+  obtain ⟨metadata, metadataOk, success⟩ := bind_ok success
+  obtain ⟨prepared, preparedOk, decoded⟩ := bind_ok success
+  have cap : body.len ≤ limits.observation.ipc.bodyBytes := by
+    unfold checkInputSizes at sizesOk
+    split at sizesOk
+    · contradiction
+    split at sizesOk
+    · contradiction
+    split at sizesOk
+    · contradiction
+    omega
+  unfold openSchema at schemaOk
+  obtain ⟨_, _, schemaOk⟩ := bind_ok schemaOk
+  obtain ⟨_, _, schemaOk⟩ := bind_ok schemaOk
+  unfold openRecord at metadataOk
+  obtain ⟨_, _, metadataOk⟩ := bind_ok metadataOk
+  exact (decodePrepared_sound (mapError_ok schemaOk) (mapError_ok metadataOk) cap preparedOk decoded).1
 
 theorem buffer_at {limits : BodyCompression.Limits} {schema record body : KBytes}
     {observed : Observed} (batch : BatchWire limits schema record body observed)

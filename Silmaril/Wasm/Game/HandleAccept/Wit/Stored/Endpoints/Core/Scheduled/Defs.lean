@@ -64,15 +64,17 @@ def finish (result : Except Issue Nat) : Session grow sig (List FlatValue) := do
   hostSet updated
   return reply
 
-def nodeCall (contract : Contract sig) (reference : CStore (core3 grow))
+def nodeCall (contract : Contract sig) (memory : Option Nat)
+    (view : CoreEngine.CoreView (core3 grow) (CanonHost (core3 grow)))
     (args : List FlatValue) : UCall Nat :=
-  ⟨contract.code, { mems := reference.core.mems }, args.map coreValue⟩
+  ⟨contract.code, { mems := (memorySnapshot view memory).mems }, args.map coreValue⟩
 
 def acceptAttempt (contract : Contract sig) (memory : Option Nat) (state : HostState sig)
-    (reference : CStore (core3 grow)) (args : List FlatValue) :
+    (reference : CStore (core3 grow))
+    (view : CoreEngine.CoreView (core3 grow) (CanonHost (core3 grow))) (args : List FlatValue) :
     CStore (core3 grow) × HostState sig × List FlatValue :=
   let (updated, result) := contract.attempt memory (⟨reference, state.writer⟩ : World grow sig)
-    (nodeCall contract reference args)
+    (nodeCall contract memory view args)
   let (after, reply) := ({ state with writer := updated.writer } : HostState sig).finish
     (result.mapError .accept |>.map BitVec.toNat)
   (updated.reference, after, reply)
@@ -84,7 +86,8 @@ def accept (contract : Contract sig) (memory : Option Nat) (args : List FlatValu
   if !(← allowed contract.inst) then return ← finish (.error .wrongContext)
   let state ← hostGet
   let reference ← getStore
-  let (updated, after, reply) := acceptAttempt contract memory state reference args
+  let view ← readCore
+  let (updated, after, reply) := acceptAttempt contract memory state reference view args
   modifyStore fun _ => updated
   hostSet after
   return reply

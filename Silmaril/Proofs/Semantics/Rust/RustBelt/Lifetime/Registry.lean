@@ -85,8 +85,8 @@ theorem intersection_ctx_persistent (γ : GName) (entry : Lft → IntersectionNa
   unfold intersection_ctx
   infer_instance
 
-theorem intersection_ctx_init (E : CoPset) (entry : Lft → IntersectionNames → IProp GF) :
-    ⊢ |={E}=> ∃ γ, intersection_ctx γ entry := by
+theorem intersection_ctx_init_named (E : CoPset) (entry : GName → Lft → IntersectionNames → IProp GF) :
+    ⊢ |={E}=> ∃ γ, intersection_ctx γ (entry γ) := by
   imod iOwn_alloc (F := constOF (Auth IntersectionGhostMap)) (● (∅ : IntersectionGhostMap))
     (auth_valid.mpr unit_valid) with ⟨%γ, HI⟩
   iexists γ
@@ -97,6 +97,10 @@ theorem intersection_ctx_init (E : CoPset) (entry : Lft → IntersectionNames �
   unfold own_intersections to_intersection_map intersection_entries
   rw [map_empty, BigSepM.bigSepM_empty.to_eq]
   iframe HI
+
+theorem intersection_ctx_init (E : CoPset) (entry : Lft → IntersectionNames → IProp GF) :
+    ⊢ |={E}=> ∃ γ, intersection_ctx γ entry :=
+  intersection_ctx_init_named E (fun _ => entry)
 
 theorem intersection_register (γ : GName) (entry : Lft → IntersectionNames → IProp GF)
     (E : CoPset) (κ : Lft) (hE : ↑intersectionN ⊆ E) :

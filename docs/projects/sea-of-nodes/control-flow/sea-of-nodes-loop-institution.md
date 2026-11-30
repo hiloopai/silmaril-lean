@@ -152,6 +152,26 @@ four after one backedge, and the immediate-exit loop returns zero at fuel three.
 An unchanged nonzero latch excludes every finite return.
 [Regression](../../../../Silmaril/Proofs/SSA/SeaOfNodes/Loop/MLIR/CF/Phi/Institution/Regression.lean)
 
+`translateProgram_id` and `translateProgram_comp` identify the emitted graph
+and its checked Φ rows after identity and successive typed opcode maps.
+`translateProgram_run_comp` gives equality of the actual runner at every input
+and block fuel. `translateProgram_returns_comp` identifies its finite returns
+with native returns in the successive primitive reducts. The sentence
+translation is a comorphism from the existing admitted CF source institution
+to the fixed Φ room. Realization-preserving maps commute with the translation
+as an equality of explicit Φ sentences.
+[Φ coherence](../../../../Silmaril/SSA/SeaOfNodes/Loop/MLIR/CF/Phi/Institution/Thms.lean)
+
+The admissible θ reduct preserves identity and composition on the full runtime
+model, including interpretations of stored readback tables.
+`theta_satisfaction_comp` compares the twice-reindexed Φ sentence with the
+original native sentence in the model extracted from the two actual θ reducts.
+The composition regression swaps two pairs of nullary opcodes in three realized
+signatures. The forward order takes a backedge and returns zero at fuel four.
+Reversing the underlying opcode maps exits at fuel three with one.
+[θ reduct](../../../../Silmaril/SSA/SeaOfNodes/Loop/Theta/Institution/Admissible/Thms.lean) ·
+[Composition regression](../../../../Silmaril/Proofs/SSA/SeaOfNodes/Loop/MLIR/CF/Phi/Institution/Regression.lean)
+
 ```sh
 make check CHECK_TARGETS='+Silmaril.SSA.SeaOfNodes.Loop.MLIR.CF.Phi.Institution.Thms +Silmaril.Proofs.SSA.SeaOfNodes.Loop.MLIR.CF.Phi.Institution.Regression'
 ```

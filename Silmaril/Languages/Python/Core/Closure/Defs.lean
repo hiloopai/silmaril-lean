@@ -88,11 +88,13 @@ instance (expected actual : ExceptionClass) : Decidable (expected.catches actual
 inductive ExceptionInstance where
   | empty (kind : ExceptionClass)
   | text (message : Core.Text)
+  | message (kind : ExceptionClass) (value : Core.Text)
   deriving DecidableEq, Repr
 
 def ExceptionInstance.classify : ExceptionInstance → ExceptionClass
   | .empty kind => kind
   | .text _ => .exception
+  | .message kind _ => kind
 
 inductive Value where
   | none
@@ -264,6 +266,8 @@ inductive Failure where
   | unsupportedStockComparisonOperands
   | unsupportedPreparedCall
   | unsupportedHandlerFilter
+  | unsupportedStockAttributeStore
+  | unsupportedAssertionMessage
   | unsupportedCallable
   deriving DecidableEq, Repr
 
@@ -466,6 +470,18 @@ def stockHasattrName (name : Core.Text) : Option Bool :=
   if name = Core.Text.ofString "__class__" then some true
   else if [95, 95].isPrefixOf name.points then none
   else some false
+
+def stockMissingAttributeMessage (name : String) : Core.Text :=
+  Core.Text.ofString s!"'object' object has no attribute '{name}' and no __dict__ for setting new attributes"
+
+/-- Delay the profile check until both assignment operands have resolved.
+For a live exact stock object, a checked missing attribute cannot be added. -/
+def Value.rejectStockAttributeStore (heap : Heap) (name : String) : Value → Failure
+  | .stockObject identity =>
+    if heap.hasStockObject identity && stockHasattrName (Core.Text.ofString name) == some false then
+      .defined (.raisedInstance (.message .attributeError (stockMissingAttributeMessage name)))
+    else .unsupportedStockAttributeStore
+  | _ => .unsupportedStockAttributeStore
 
 /-- Argument evaluation has already completed. CPython validates the name
 before querying the receiver. Exact integer names have a defined TypeError. -/

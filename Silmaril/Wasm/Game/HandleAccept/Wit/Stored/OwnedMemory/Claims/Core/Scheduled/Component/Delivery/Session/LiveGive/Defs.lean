@@ -66,7 +66,7 @@ inductive LiveSession (profile : ProfileKind) (ready : HostReady (HostState sig)
         checkLabels reached)
       (canonical : Steps profile ready (Dispatch.linked ready bindings callees) (site.reference site.referenceReply)
         canonLabels reference)
-      (store : reached.store = reference.store)
+      (store : PayloadPrefix.storePair reached = PayloadPrefix.storePair reference)
       (visible : PayloadPrefix.visible checkLabels = PayloadPrefix.visible canonLabels)
       (observes : GivePrefixObservations profile ready bindings callees (site.reference site.referenceReply)
         outgoing canonLabels reference) :

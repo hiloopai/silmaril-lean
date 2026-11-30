@@ -70,14 +70,14 @@ structure PreInvX (g0 : FuncId) (fx : CFuncInst (core3 o)) (inst : InstId) (sc :
   fxGet : ArenaField.funcs.get? m.store g0 = some fx
   coreFuncs : sc.frame.coreFuncs = List.range ncf
   coreInsts : sc.frame.coreInstances = instsVal insts
-  core : m.store.core = lowStore ncf (CanonHost.lowered g0 fx.ft {} inst)
+  core : m.core = lowStore ncf (CanonHost.lowered g0 fx.ft {} inst)
 
 /-- What a run of the definitions before the first core instantiation leaves. -/
 def PreOutX (g0 : FuncId) (fx : CFuncInst (core3 o)) (inst : InstId)
     (m : Machine.Config (core3 o) σ) (mods : List (core3 o).Module) (ncf : Nat)
     (insts : List (List (String × Nat))) (sc' : Scope (core3 o))
     (m' : Machine.Config (core3 o) σ) : Prop :=
-  ∃ c' nf' ncf', m' = { m with store := { m.store with core := c' } } ∧
+  ∃ c' nf' ncf', m' = { m with core := c' } ∧
     PreInv sc' m' nf' ncf' mods ∧ PreInvX g0 fx inst sc' m' ncf insts
 
 /-- One definition. -/
@@ -85,7 +85,7 @@ def PreStepX (g0 : FuncId) (fx : CFuncInst (core3 o)) (inst : InstId)
     (m : Machine.Config (core3 o) σ) (nf ncf : Nat) (mods : List (core3 o).Module)
     (insts : List (List (String × Nat))) (sc' : Scope (core3 o))
     (m' : Machine.Config (core3 o) σ) : Prop :=
-  ∃ c', m' = { m with store := { m.store with core := c' } } ∧ PreInv sc' m' nf ncf mods ∧
+  ∃ c', m' = { m with core := c' } ∧ PreInv sc' m' nf ncf mods ∧
     PreInvX g0 fx inst sc' m' ncf insts
 
 /-! ## One definition -/
@@ -99,7 +99,7 @@ theorem preStepX_refl {sc : Scope (core3 o)} {m : Machine.Config (core3 o) σ} {
     {mods : List (core3 o).Module} {insts : List (List (String × Nat))}
     (h : PreInv sc m nf ncf mods) (hx : PreInvX g0 fx inst sc m ncf insts) :
     PreStepX g0 fx inst m nf ncf mods insts sc m :=
-  ⟨m.store.core, rfl, h, hx⟩
+  ⟨m.core, rfl, h, hx⟩
 
 theorem stepX_coreModule {sc : Scope (core3 o)} {m : Machine.Config (core3 o) σ} {nf ncf : Nat}
     {mods : List (core3 o).Module} {insts : List (List (String × Nat))}
@@ -186,7 +186,7 @@ theorem stepX_lower {sc : Scope (core3 o)} {m : Machine.Config (core3 o) σ} {nf
   have ha := TRuns.allocCoreHostG (σ := σ) (CanonHost.lowered g0 fx.ft {} inst) m
   refine TOrT.runs ((TRuns.getObjG ArenaField.funcs _ m hx.fxGet).bind (ha.bind (TRuns.pure _ _))) ?_
   rw [hty] at ha ⊢
-  have hal : (core3 o).allocHost m.store.core (Param.v1Type fFlat)
+  have hal : (core3 o).allocHost m.core (Param.v1Type fFlat)
       (CanonHost.lowered g0 fx.ft {} inst) =
       (lowStore (ncf + 1) (CanonHost.lowered g0 fx.ft {} inst), ncf) := by
     rw [hx.core]
@@ -194,11 +194,11 @@ theorem stepX_lower {sc : Scope (core3 o)} {m : Machine.Config (core3 o) σ} {nf
   refine ⟨_, rfl, ⟨h.funcs_len, h.funcs_ok, ?_, h.mods, h.lock⟩, ⟨hx.funcs, hx.fxGet, ?_,
     hx.coreInsts, ?_⟩⟩
   · simp [h.coreFuncs_len]
-  · show sc.frame.coreFuncs ++ [((core3 o).allocHost m.store.core (Param.v1Type fFlat)
+  · show sc.frame.coreFuncs ++ [((core3 o).allocHost m.core (Param.v1Type fFlat)
       (CanonHost.lowered g0 fx.ft {} inst)).2] = List.range (ncf + 1)
     rw [hal, hx.coreFuncs, List.range_succ]
     rfl
-  · show ((core3 o).allocHost m.store.core (Param.v1Type fFlat)
+  · show ((core3 o).allocHost m.core (Param.v1Type fFlat)
       (CanonHost.lowered g0 fx.ft {} inst)).1 = _
     rw [hal]
 
@@ -258,8 +258,8 @@ variable {R : Recurse (core3 o) σ} {inst : InstId} {outer : List (Frame (core3 
 
 theorem preInvX_core {sc : Scope (core3 o)} {m : Machine.Config (core3 o) σ} {ncf : Nat}
     {insts : List (List (String × Nat))} (hx : PreInvX g0 fx inst sc m ncf insts)
-    (c : Store (CanonHost (core3 o))) (hc : c = m.store.core) :
-    PreInvX g0 fx inst sc { m with store := { m.store with core := c } } ncf insts :=
+    (c : Store (CanonHost (core3 o))) (hc : c = m.core) :
+    PreInvX g0 fx inst sc { m with core := c } ncf insts :=
   ⟨hx.funcs, hx.fxGet, hx.coreFuncs, hx.coreInsts, by rw [hc]; exact hx.core⟩
 
 /-- **The definitions before the first core instantiation, with their trampolines.** -/
@@ -273,7 +273,7 @@ theorem prefix_runX (hty : ∀ at_, (CanonHost.lowered g0 fx.ft {} inst : CanonH
     TOrT dispatch (pre.foldlM (instantiateDef R inst outer args) sc) m
       (PreOutX g0 fx inst m (mods ++ coreMods pre) (ncf + preLowers pre) (insts ++ preInsts pre))
   | [], nf, ncf, sc, m, mods, insts, _, _, h, hx =>
-    TOrT.runs (TRuns.pure _ m) ⟨m.store.core, nf, ncf, rfl, by simpa [coreMods] using h,
+    TOrT.runs (TRuns.pure _ m) ⟨m.core, nf, ncf, rfl, by simpa [coreMods] using h,
       preInvX_core (by simpa [preLowers, preInsts] using hx) _ rfl⟩
   | d :: ds, nf, ncf, sc, m, mods, insts, ha, hp, h, hx => by
     rw [List.foldlM_cons]

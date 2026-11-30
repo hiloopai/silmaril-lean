@@ -1,6 +1,8 @@
 module
 
 public import Silmaril.Semantics.Rust.RustBelt.Lifetime.Defs
+import Silmaril.Proofs.Semantics.Rust.RustBelt.Lifetime.Entries
+import Silmaril.Proofs.Semantics.Rust.RustBelt.Lifetime.OrderedDeath
 import Silmaril.Proofs.Semantics.Rust.RustBelt.Lifetime.Registry
 import Silmaril.Proofs.Semantics.Rust.RustBelt.Lifetime.Tokens
 
@@ -105,6 +107,136 @@ theorem atomic_end_update (A : AtomicMap) (a : AtomicLft) :
     ((● A) • (◯ (PartialMap.singleton a (alive 1) : AtomicMap))) ~~>
       (● (insert A a dead)) • (◯ (PartialMap.singleton a dead : AtomicMap)) :=
   Proofs.Semantics.Rust.RustBelt.Lifetime.atomic_end_update A a
+
+section Entry
+
+open scoped Iris.Algebra.TimeReceipt
+
+/-- Every strict submultiset has smaller cardinality, counting repetitions.
+In the finite pass, strict supersets can be processed first by descending
+cardinality, leaving the still-live strict subsets for later steps
+(`model/creation.v:58–101`). -/
+theorem lft_strict_size {κ κ' : Lft} (h : lft_strict κ κ') :
+    FiniteMultiSet.size κ < FiniteMultiSet.size κ' :=
+  Proofs.Semantics.Rust.RustBelt.Lifetime.lft_strict_size h
+
+theorem lft_strict_wf : WellFounded lft_strict :=
+  Proofs.Semantics.Rust.RustBelt.Lifetime.lft_strict_wf
+
+/-- The affected domain contains every registered supermultiset of a selected
+key (`model/creation.v:155–156`). -/
+theorem intersection_kill_set_upward (I : IntersectionMap) (a : AtomicLft)
+    {κ κ' : Lft} {n n' : IntersectionNames}
+    (selected : get? (intersection_kill_set I a) κ = some n)
+    (larger : κ ⊆ κ') (found : get? I κ' = some n') :
+    get? (intersection_kill_set I a) κ' = some n' :=
+  Proofs.Semantics.Rust.RustBelt.Lifetime.intersection_kill_set_upward I a selected larger found
+
+variable {GF : BundledGFunctors}
+
+local bi (IProp GF)
+
+section Count
+
+variable [ElemG GF (constOF (Auth IntersectionGhostMap))] [ElemG GF (constOF (Auth Nat))]
+
+/-- Issue one reborrow ticket by incrementing its registered target's
+authoritative count (`model/reborrow.v:23–25`). -/
+theorem count_ticket_issue (γ : GName) (κ : Lft) (n : IntersectionNames) (count : Nat) :
+    ⊢ intersection_registered (GF := GF) γ κ n -∗ own_count n (● count) ==∗
+      own_count n (● (count + 1)) ∗ count_ticket γ κ 1 :=
+  Proofs.Semantics.Rust.RustBelt.Lifetime.count_ticket_issue γ κ n count
+
+/-- An owned count fragment is bounded by the authority at the registered name.
+In particular, a zero count excludes a unit ticket (`model/creation.v:31–36`). -/
+theorem count_ticket_bound (γ : GName) (κ : Lft) (n : IntersectionNames) (count tickets : Nat) :
+    ⊢ intersection_registered (GF := GF) γ κ n -∗ own_count n (● count) -∗
+      count_ticket γ κ tickets -∗ ⌜tickets ≤ count⌝ :=
+  Proofs.Semantics.Rust.RustBelt.Lifetime.count_ticket_bound γ κ n count tickets
+
+end Count
+
+section Inheritance
+
+variable [ElemG GF (constOF (Auth InheritanceGhost))] [BoxG GF]
+  {hlc : HasLC} [InvGS_gen hlc GF]
+
+/-- Fill the inheritance slots with the delayed payload under the inheritance
+mask, retaining the disjoint authority (`model/primitive.v:473–482`). -/
+theorem entry_inheritance_fill (n : IntersectionNames) (P : IProp GF) (E : CoPset)
+    (hE : ↑inhN ⊆ E) :
+    ⊢ entry_inheritance n false P -∗ ▷ P ={E}=∗ entry_inheritance n true P :=
+  Proofs.Semantics.Rust.RustBelt.Lifetime.entry_inheritance_fill n P E hE
+
+end Inheritance
+
+variable [ElemG GF (constOF (Auth IntersectionGhostMap))]
+  [ElemG GF (constOF (Auth AtomicMap))]
+  [ElemG GF (constOF (Auth BorrowGhostMap))]
+  [ElemG GF (constOF (Auth Nat))]
+  [ElemG GF (constOF (Auth InheritanceGhost))]
+  [BoxG GF] {hlc : HasLC} [InvGS_gen hlc GF]
+
+/-- Allocate a registry for the concrete entry family and the supplied atomic
+authority name (`model/primitive.v:21–32`). -/
+theorem lifetime_registry_init (γa : GName) (E : CoPset) :
+    ⊢ |={E}=> ∃ γ, intersection_ctx γ (lifetime_entry (GF := GF) γa γ) :=
+  Proofs.Semantics.Rust.RustBelt.Lifetime.lifetime_registry_init γa E
+
+/-- Allocate empty borrow and inheritance storage and a zero count. The initial
+death continuation returns the zero count fragment and threads the empty payload
+(`model/faking.v:20–25,46–52`). -/
+theorem lifetime_entry_init (γa γ : GName) (κ : Lft) (E : CoPset) :
+    ⊢ |={E}=> ∃ n, entry_alive (GF := GF) γa γ κ n ∅ :=
+  Proofs.Semantics.Rust.RustBelt.Lifetime.lifetime_entry_init γa γ κ E
+
+/-- Specialize registry registration to the concrete entry. A fresh slot gets
+the empty alive resource phase under the reduced mask. Reuse preserves the
+registered resource phase (`model/faking.v:18–31,46–52`). -/
+theorem lifetime_entry_register (γa γ : GName) (E : CoPset) (κ : Lft)
+    (hE : ↑intersectionN ⊆ E) :
+    ⊢ intersection_ctx γ (lifetime_entry (GF := GF) γa γ) ={E}=∗
+      ∃ n, intersection_registered γ κ n :=
+  Proofs.Semantics.Rust.RustBelt.Lifetime.lifetime_entry_register γa γ E κ hE
+
+/-- Kill one undelayed entry of the standalone model. A death witness rules
+out open slices, and the zero authorities in `K` rule out reborrowed slices.
+The entry's local death continuation returns the delayed inheritance payload
+and the full count. Both surrounding maps are returned and the entry is rebuilt
+with empty borrow slots, zero count, and filled inheritance slots
+(`model/creation.v:13–56`). -/
+theorem lifetime_entry_kill (γa γ : GName) (κ : Lft) (n : IntersectionNames) (B : BorrowMap)
+    (I K : IntersectionMap) (E : CoPset) (hbor : ↑borN ⊆ E) (hinh : ↑inhN ⊆ E)
+    (covered : ∀ κ' m, lft_strict κ κ' → get? I κ' = some m → get? K κ' = some m) :
+    ⊢ own_intersections γ I -∗ intersection_entries (fun _ m => own_count m (● 0)) K -∗
+      entry_alive (GF := GF) γa γ κ n B -∗ lft_dead γa κ ={E}=∗
+      own_intersections γ I ∗ intersection_entries (fun _ m => own_count m (● 0)) K ∗ entry_dead n :=
+  Proofs.Semantics.Rust.RustBelt.Lifetime.lifetime_entry_kill γa γ κ n B I K E hbor hinh covered
+
+/-- Process registered intersections containing `a` under the source's borrow
+and inheritance masks (`model/creation.v:58–107`). Strict supermultisets supply
+zero counts from entries that have already reached the dead phase. Each live
+entry supplies the local death continuation in `entry_alive`. The registry
+authority and the resources at keys outside the kill set are returned. -/
+theorem intersection_kill_ordered (γa γ : GName) (I : IntersectionMap) (a : AtomicLft) :
+    ⊢ lft_dead (GF := GF) γa ({a} : Lft) -∗ own_intersections γ I -∗
+      intersection_entries (lifetime_entry γa γ) I ={↑borN ∪ ↑inhN}=∗
+      own_intersections γ I ∗
+      intersection_entries (fun _ n => entry_dead n) (intersection_kill_set I a) ∗
+      intersection_entries (lifetime_entry γa γ)
+        (PartialMap.difference I (intersection_kill_set I a)) :=
+  Proofs.Semantics.Rust.RustBelt.Lifetime.intersection_kill_ordered γa γ I a
+
+/-- End a singleton and close both invariants of the standalone model.
+The step from `↑lftN` through the empty mask makes the delayed registry entries
+available to the ordered pass (`model/creation.v:128–178`). The registry uses
+the local continuation contract of `lifetime_entry` throughout. -/
+theorem lifetime_end_singleton (γa γ : GName) (a : AtomicLft) :
+    ⊢ atomic_ctx (GF := GF) γa -∗ intersection_ctx γ (lifetime_entry γa γ) -∗
+      lft_tok γa 1 ({a} : Lft) ={↑lftN}[∅]▷=∗ lft_dead γa ({a} : Lft) :=
+  Proofs.Semantics.Rust.RustBelt.Lifetime.lifetime_end_singleton γa γ a
+
+end Entry
 
 variable {GF : BundledGFunctors} [ElemG GF (constOF (Auth AtomicMap))]
 

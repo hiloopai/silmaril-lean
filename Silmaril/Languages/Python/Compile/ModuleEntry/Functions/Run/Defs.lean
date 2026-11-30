@@ -438,6 +438,8 @@ def operandFailure : Core.Closure.Failure → Completion
   | .unsupportedStockComparisonOperands => .executorFault .unsupportedStockComparisonOperands
   | .unsupportedPreparedCall => .executorFault .unsupportedPreparedCall
   | .unsupportedHandlerFilter => .executorFault .unsupportedHandlerFilter
+  | .unsupportedStockAttributeStore => .executorFault .unsupportedStockAttributeStore
+  | .unsupportedAssertionMessage => .executorFault .unsupportedAssertionMessage
   | .unsupportedCallable => .executorFault .unsupportedCallable
 
 def bindTuple (session : Session) (name : String) (items : List Core.Closure.GlobalTupleItem)

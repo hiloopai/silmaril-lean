@@ -1,5 +1,6 @@
 module
 public import Silmaril.Formats.Lemon.Table.Runtime.Push.Defs
+public import Silmaril.Formats.Lemon.Runtime.Execution.Sequence.Defs
 
 /-! Packed data and control for the pinned Lemon template with one fallback
 and without an error-recovery symbol. -/
@@ -182,17 +183,14 @@ def PackedSource.pushTable (source : PackedSource) (logicalStateCount : Nat)
     return (source.snapshot logicalStateCount rows).pushTable grammar
   else none
 
-open Silmaril.Formats.Lemon.Runtime (Hooks Input Machine Parser Report runPush)
+open Silmaril.Formats.Lemon.Runtime (Hooks Input Machine Parser Report)
 
 /-- An explicit sequence of push calls. Each call supplies its own decision
 budget and extra argument. The caller chooses which calls to make, including EOF. -/
-def runPushes {C A T V W O : Type} (machine : Machine PushControl Key RuleId T V)
+abbrev runPushes {C A T V W O : Type} (machine : Machine PushControl Key RuleId T V)
     (hooks : Hooks C A PushControl Key RuleId T V W O) (capacity : Nat) :
     List (Nat × Input Key T × A) → Parser C A PushControl Key V → W →
-      List (Report (Parser C A PushControl Key V) W Key RuleId O)
-  | [], _, _ => []
-  | (fuel, input, extra) :: requests, parser, world =>
-    let report := runPush machine hooks capacity fuel input extra parser world
-    report :: runPushes machine hooks capacity requests report.state report.world
+      List (Report (Parser C A PushControl Key V) W Key RuleId O) :=
+  Silmaril.Formats.Lemon.Runtime.runPushes machine hooks capacity
 
 end Silmaril.Formats.Lemon.Table.Runtime.Emitted

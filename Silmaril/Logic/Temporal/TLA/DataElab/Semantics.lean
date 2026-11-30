@@ -98,11 +98,12 @@ inductive BooleanContext where
   | binary (op : Logic)
   | junction (kind : Surface.Junction)
   | conditional
+  | caseGuards
   deriving Repr
 
 /-- Boolean values and the caller's policies for non-Boolean inputs. Binder
-predicates use `holds`. Logical operators and IF use `invalid` when
-the Boolean inputs do not determine the result. -/
+predicates use `holds`. Logical operators, IF and CASE use `invalid` for
+ill-typed Boolean inputs outside their contracts. -/
 structure Booleans (V : Type u) where
   trueValue : V
   falseValue : V
@@ -133,6 +134,18 @@ theorem holds_ofProp (B : Booleans V) (p : Prop) : B.holds (B.ofProp p) ↔ p :=
 theorem isBoolean_ofProp (B : Booleans V) (p : Prop) : B.IsBoolean (B.ofProp p) := by
   classical
   by_cases h : p <;> simp [IsBoolean, ofProp, h]
+
+/-- The CASE choice predicate ranges over result values of all true arms.
+OTHER supplies the value when every guard is false. Without OTHER the
+model supplies its empty-choice value. For an ill-typed guard list, pass
+the guards in source order to the fixed Boolean policy. -/
+noncomputable def evalCase (B : Booleans V) (choice : Data.ChoicePolicy V)
+    (arms : List (V × V)) (other : Option V) : V :=
+  open Classical in
+  if ∀ arm ∈ arms, B.IsBoolean arm.1 then
+    let eligible := fun value => (B.trueValue, value) ∈ arms
+    if ∃ value, eligible value then choice.choose eligible else other.getD choice.noWitness
+  else B.invalid .caseGuards (arms.map Prod.fst)
 
 end Booleans
 
@@ -173,6 +186,8 @@ inductive Term (signature : ExternalSignature) (fragment : Fragment := .core) wh
   | logic (op : Logic) (left right : Term signature fragment)
   | junction (kind : Surface.Junction) (args : List (Term signature fragment))
   | ite (condition yes no : Term signature fragment)
+  | cases (arms : List (Term signature fragment × Term signature fragment))
+      (other : Option (Term signature fragment))
   | enum (items : List (Term signature fragment))
   | setUnion (enabled : fragment = .collections) (left right : Term signature fragment)
   | filter (slot : Nat) (bound body : Term signature fragment)
@@ -231,6 +246,8 @@ def Term.checkScope (term : Term signature fragment) (scope : WitnessScope) : Bo
   | .not arg | .graphDomain _ arg => arg.checkScope scope
   | .prime _ arg => arg.checkScope { scope with oldValues := [] }
   | .ite c y n => c.checkScope scope && y.checkScope scope && n.checkScope scope
+  | .cases arms other =>
+    checkCaseArms arms scope && (match other with | none => true | some term => term.checkScope scope)
   | .junction _ args | .enum args | .tuple _ args => checkArgs args scope
   | .filter slot bound body | .image slot bound body | .function _ _ _ slot bound body =>
     scope.isFresh slot && bound.checkScope scope &&
@@ -257,6 +274,14 @@ def Term.checkScope (term : Term signature fragment) (scope : WitnessScope) : Bo
   | .record _ _ fields | .recordSet _ _ fields => checkFields fields scope
   | .except _ base clauses => !clauses.isEmpty && base.checkScope scope && checkClauses clauses scope
 termination_by structural term
+
+def Term.checkCaseArms (arms : List (Term signature fragment × Term signature fragment))
+    (scope : WitnessScope) : Bool :=
+  match arms with
+  | [] => true
+  | (guard, result) :: rest =>
+    guard.checkScope scope && result.checkScope scope && checkCaseArms rest scope
+termination_by structural arms
 
 def Term.checkBounds (groups : List (List BinderPattern × Term signature fragment))
     (scope : WitnessScope) : Bool :=
@@ -322,6 +347,8 @@ def Term.firstPrime (term : Term signature fragment) : Option Site :=
     l.firstPrime.or r.firstPrime
   | .not arg | .graphDomain _ arg => arg.firstPrime
   | .ite c y n => c.firstPrime.or (y.firstPrime.or n.firstPrime)
+  | .cases arms other =>
+    (firstPrimeInCaseArms arms).or (match other with | none => none | some term => term.firstPrime)
   | .junction _ args | .enum args | .tuple _ args | .external _ _ _ args => firstPrimeIn args
   | .filter _ bound body | .image _ bound body | .function _ _ _ _ bound body =>
     bound.firstPrime.or body.firstPrime
@@ -332,6 +359,13 @@ def Term.firstPrime (term : Term signature fragment) : Option Site :=
   | .record _ _ fields | .recordSet _ _ fields => firstPrimeInFields fields
   | .except _ base clauses => base.firstPrime.or (firstPrimeInClauses clauses)
 termination_by structural term
+
+def Term.firstPrimeInCaseArms
+    (arms : List (Term signature fragment × Term signature fragment)) : Option Site :=
+  match arms with
+  | [] => none
+  | (guard, result) :: rest => guard.firstPrime.or (result.firstPrime.or (firstPrimeInCaseArms rest))
+termination_by structural arms
 
 def Term.firstPrimeInBounds (groups : List (List BinderPattern × Term signature fragment)) : Option Site :=
   match groups with
@@ -483,6 +517,9 @@ noncomputable def Term.eval (ops : Operations V fragment) (B : Booleans V)
     if B.IsBoolean value then
       if B.holds value then consequent else alternative
     else B.invalid .conditional [value, consequent, alternative]
+  | .cases arms other =>
+    B.evalCase base.choice (evalCaseArms ops B external valuation arms witnesses target)
+      (match other with | none => none | some term => some (eval ops B external valuation term witnesses target))
   | .enum items => base.enum (evalList ops B external valuation items witnesses target)
   | .filter slot bound body =>
     base.sep (eval ops B external valuation bound witnesses target)
@@ -558,6 +595,18 @@ noncomputable def Term.eval (ops : Operations V fragment) (B : Booleans V)
   | .external id arity admitted args =>
     (external id arity admitted).apply (evalList ops B external valuation args witnesses target)
 termination_by structural term
+
+noncomputable def Term.evalCaseArms (ops : Operations V fragment) (B : Booleans V)
+    (external : ExternalInterpretation V signature) (valuation : Valuation V)
+    (arms : List (Term signature fragment × Term signature fragment)) (witnesses : Nat → V)
+    (target : BindingId → V) : List (V × V) :=
+  match arms with
+  | [] => []
+  | (guard, result) :: rest =>
+    (eval ops B external valuation guard witnesses target,
+      eval ops B external valuation result witnesses target) ::
+      evalCaseArms ops B external valuation rest witnesses target
+termination_by structural arms
 
 noncomputable def Term.evalBounds (ops : Operations V fragment) (B : Booleans V)
     (external : ExternalInterpretation V signature) (valuation : Valuation V)

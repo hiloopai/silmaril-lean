@@ -1,9 +1,9 @@
 module
 
 import Lean.Data.Json
-import Silmaril.Formats.Arrow.BodyCompression.Defs
+import Silmaril.Formats.Arrow.BodyCompression.Stream.Defs
 meta import Lean.Data.Json
-meta import Silmaril.Formats.Arrow.BodyCompression.Defs
+meta import Silmaril.Formats.Arrow.BodyCompression.Stream.Defs
 
 open Lean Silmaril Silmaril.Formats.Arrow
 
@@ -61,7 +61,50 @@ private def check (directory : System.FilePath) (name : String) (limits : BodyCo
     ("primitiveSchema", describe (readMessage {} schema)),
     ("primitiveRecord", describe (readMessage {} record)), ("mixed", describe mixed)]
 
+private def streamLimits (name : String) (cap : Nat) : Option BodyCompression.Stream.Limits := do
+  let defaults : BodyCompression.Stream.Limits := {}
+  let batch := defaults.batch
+  let observation := batch.observation
+  match name with
+  | "default" => return defaults
+  | "wire" => return { defaults with wireBytes := cap }
+  | "batches" => return { defaults with batch :=
+      { batch with observation := { observation with ipc := { observation.ipc with batches := cap } } } }
+  | "rows" => return { defaults with batch :=
+      { batch with observation := { observation with totalRows := cap } } }
+  | "cells" => return { defaults with batch :=
+      { batch with observation := { observation with totalCells := cap } } }
+  | "expanded" => return { defaults with batch := { batch with expandedBytes := cap } }
+  | "compressed" => return { defaults with batch := { batch with compressedBytes := cap } }
+  | "blocks" => return { defaults with batch := { batch with blocks := cap } }
+  | "history" => return { defaults with batch := { batch with historyWork := cap } }
+  | "entropy" => return { defaults with batch := { batch with entropyWork := cap } }
+  | _ => none
+
+private def streamBatchJson (record : BodyCompression.Stream.Record) : Json :=
+  let charge := record.charge
+  Json.mkObj [("offset", toJson record.offset), ("metadataBytes", toJson record.metadataBytes),
+    ("endOffset", toJson record.endOffset), ("rows", toJson record.batch.metadata.batch.rowCount),
+    ("columns", toJson (record.batch.columns.map (·.map cellJson))),
+    ("charge", toJson [charge.rows, charge.cells, charge.expanded, charge.compressed,
+      charge.blocks, charge.history, charge.entropy])]
+
+private def streamJson (trace : BodyCompression.Stream.Trace) : Json :=
+  let termination := match trace.termination with
+    | .eos offset => .arr #[toJson "eos", toJson offset]
+    | .failed ordinal offset cause => .arr #[toJson "failed", toJson ordinal, toJson offset, toJson (reprStr cause)]
+  Json.mkObj [("fields", toJson (trace.fields.map fieldJson)),
+    ("records", toJson (trace.records.map streamBatchJson)), ("termination", termination)]
+
 public def main (args : List String) : IO UInt32 := do
+  if let ["--stream", path, resource, capText] := args then
+    let some limits := capText.toNat?.bind (streamLimits resource) | return 2
+    let input ← load (System.FilePath.mk path)
+    let observation := match BodyCompression.Stream.read limits input with
+      | .ok trace => streamJson trace
+      | .error error => toJson (reprStr error)
+    IO.println (Json.mkObj [("stream", observation), ("ordinary", describe (readStream {} input))]).compress
+    return 0
   if let ["--resource", path, name, mode, historyCap] := args then
     let directory := System.FilePath.mk path
     let some historyWork := historyCap.toNat? | return 2

@@ -15,7 +15,24 @@ open Diamond.Institution (reduct)
 open SeaOfNodes.MLIR (Word sourceInputs)
 open Silmaril.MLIR.Arith (Env Width)
 
-variable {B : Profile} {S T : CF.Institution.Signature} {P : Diamond.Institution.Signature.{0, 0} Width}
+variable {B : Profile} {S T : CF.Institution.Signature}
+variable {P Q : Diamond.Institution.Signature.{0, 0} Width}
+
+theorem translateProgram_id (T : CF.Institution.Signature)
+    (p : Loop.Institution.Program T.left (inputSorts B.inputs) (.data B.result))
+    (oneLatch : p.carried = [.data B.carried]) :
+    translateProgram T (p.map (𝟙 T.left)) oneLatch = translateProgram T p oneLatch := by
+  obtain ⟨carried, entrySigs, headerSigs, graph⟩ := p
+  cases oneLatch
+  simp only [translateProgram, Loop.Institution.Program.map, Loop.Institution.mapGraph_id]
+
+theorem translateProgram_comp (h : P ⟶ Q) (k : Q ⟶ T.left)
+    (p : Loop.Institution.Program P (inputSorts B.inputs) (.data B.result))
+    (oneLatch : p.carried = [.data B.carried]) :
+    translateProgram T (p.map (h ≫ k)) oneLatch = translateProgram T ((p.map h).map k) oneLatch := by
+  obtain ⟨carried, entrySigs, headerSigs, graph⟩ := p
+  cases oneLatch
+  simp only [translateProgram, Loop.Institution.Program.map, Loop.Institution.mapGraph_comp]
 
 theorem translateProgram_returns (S : CF.Institution.Signature)
     (p : Loop.Institution.Program S.left (inputSorts B.inputs) (.data B.result))

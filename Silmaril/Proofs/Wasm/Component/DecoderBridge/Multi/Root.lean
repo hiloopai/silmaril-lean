@@ -88,7 +88,7 @@ theorem stepY_lower {sc : Scope (core3 o)} {m : Machine.Config (core3 o) σ} {nf
   have ha := TRuns.allocCoreHostG (σ := σ) (CanonHost.lowered g0 fx.ft {} inst) m
   refine ⟨_, _, (TRuns.getObjG ArenaField.funcs _ m hx.fxGet).bind (ha.bind (TRuns.pure _ _)), ?_⟩
   rw [hty] at ha ⊢
-  have hal : (core3 o).allocHost m.store.core (Param.v1Type fFlat)
+  have hal : (core3 o).allocHost m.core (Param.v1Type fFlat)
       (CanonHost.lowered g0 fx.ft {} inst) =
       (lowStore (ncf + 1) (CanonHost.lowered g0 fx.ft {} inst), ncf) := by
     rw [hx.core]
@@ -96,11 +96,11 @@ theorem stepY_lower {sc : Scope (core3 o)} {m : Machine.Config (core3 o) σ} {nf
   refine ⟨_, rfl, ⟨h.funcs_len, h.funcs_ok, ?_, h.mods, h.lock⟩, ⟨hx.funcs, hx.fxGet, ?_,
     hx.coreInsts, ?_⟩⟩
   · simp [h.coreFuncs_len]
-  · show sc.frame.coreFuncs ++ [((core3 o).allocHost m.store.core (Param.v1Type fFlat)
+  · show sc.frame.coreFuncs ++ [((core3 o).allocHost m.core (Param.v1Type fFlat)
       (CanonHost.lowered g0 fx.ft {} inst)).2] = List.range (ncf + 1)
     rw [hal, hx.coreFuncs, List.range_succ]
     rfl
-  · show ((core3 o).allocHost m.store.core (Param.v1Type fFlat)
+  · show ((core3 o).allocHost m.core (Param.v1Type fFlat)
       (CanonHost.lowered g0 fx.ft {} inst)).1 = _
     rw [hal]
 
@@ -141,7 +141,7 @@ theorem prefix_runY (hty : ∀ at_, (CanonHost.lowered g0 fx.ft {} inst : CanonH
       PreOutX g0 fx inst m (mods ++ coreMods pre) (ncf + preLowers pre) (insts ++ preInsts pre)
         sc' m'
   | [], nf, ncf, sc, m, mods, insts, _, _, h, hx =>
-    ⟨sc, m, TRuns.pure _ m, m.store.core, nf, ncf, rfl, by simpa [coreMods] using h,
+    ⟨sc, m, TRuns.pure _ m, m.core, nf, ncf, rfl, by simpa [coreMods] using h,
       preInvX_core (by simpa [preLowers, preInsts] using hx) _ rfl⟩
   | d :: ds, nf, ncf, sc, m, mods, insts, hp, hni, h, hx => by
     rw [List.foldlM_cons]

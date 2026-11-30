@@ -680,6 +680,141 @@ after = [198]
 		strings.Join(run.events, ",") == "() 0"+operandEvents, run.events)
 }
 
+func checkKeywordCollectorWrapper(warm bool, failure string) {
+	const forwarding = `load("positional.star", ignored="spare", loaded="pick")
+seed = 27
+before = [76]
+def relay(x, *rest, at, key=[0], **extras):
+    return loaded(extras, key[at])
+later = [199]
+`
+	call := "bound(91, 17, marker, 18, zeta=marker, key=mark([-1]), at=0, alpha=marker)"
+	message := ""
+	operandEvents := ""
+	switch failure {
+	case "missing":
+		call = "bound(91, mark([63]), extra=mark([64]))"
+		message = "missing 1 argument (at)"
+		operandEvents = ",63,64"
+	case "duplicate":
+		call = "bound(91, 17, at=mark([70])[0], x=mark([71]))"
+		message = "multiple values for parameter"
+		operandEvents = ",70,71"
+	case "operand":
+		call = "bound(91, 17, extra=mark([64]), at=mark([65])[1], key=mark([66]))"
+		message = "index 1 out of range"
+		operandEvents = ",64,65"
+	case "body":
+		call = "bound(91, 17, marker, 18, zeta=marker, key=mark([-1]), at=1, alpha=marker)"
+		message = "index 1 out of range"
+		operandEvents = ",-1"
+	}
+	source := fmt.Sprintf(`load("forwarder.star", bound="relay")
+def mark(xs):
+    print(xs[0])
+    return xs
+firstResult = bound(91, at=0)
+marker = [88]
+out = %s
+again = bound(91, at=0)
+after = [198]
+`, call)
+	preload := ""
+	if warm {
+		preload = "forwarder.star"
+	}
+	run := initPositionalWrapper(preload, forwarding, source)
+	relay := run.cache["forwarder.star"]["relay"].(*starlark.Function)
+	require(relay.HasVarargs() && relay.HasKwargs() && relay.NumKwonlyParams() == 2 && relay.ParamDefault(1) == nil, relay)
+	saved := relay.ParamDefault(2).(*starlark.List)
+	require(saved == run.savedDefaults[2] && saved.String() == "[0]" &&
+		saved.SetIndex(0, starlark.MakeInt(7)) != nil, saved)
+	partial := run.consumer
+	first, firstOK := partial["firstResult"].(*starlark.Dict)
+	marker := partial["marker"].(*starlark.List)
+	require(firstOK && first.Len() == 0 && marker.String() == "[88]" && partial["bound"] == nil, partial)
+	if failure != "" {
+		require(run.err != nil && strings.Contains(run.err.Error(), message), run.err)
+		require(partial["out"] == nil && partial["again"] == nil && partial["after"] == nil &&
+			strings.Join(run.events, ",") == "{} 0"+operandEvents, run.events)
+		require(marker.SetIndex(0, starlark.MakeInt(88)) == nil, marker)
+		return
+	}
+	require(run.err == nil, run.err)
+	ordered := partial["out"].(*starlark.Dict)
+	again := partial["again"].(*starlark.Dict)
+	items := ordered.Items()
+	require(len(items) == 2 && items[0][0] == starlark.String("zeta") && items[0][1] == marker &&
+		items[1][0] == starlark.String("alpha") && items[1][1] == marker &&
+		again != first && again.Len() == 0 && partial["after"].String() == "[198]", partial)
+	require(strings.Join(run.events, ",") == `{} 0,-1,{"zeta": [88], "alpha": [88]} -1,{} 0`, run.events)
+	partial.Freeze()
+	require(ordered.SetKey(starlark.String("new"), marker) != nil &&
+		marker.SetIndex(0, starlark.MakeInt(7)) != nil, partial)
+}
+
+func checkLivePositionalSpread(warm bool, mode string) {
+	input, expression := "17", "loaded(second=mark([0])[0], *star(carrier))"
+	message, events := "", "0,star,[88] 0"
+	switch mode {
+	case "tuple":
+		input = "91, marker, 0"
+		expression = "loaded(*star(rest))"
+		events = "star,[88] 0"
+	case "list":
+		input = "[marker]"
+	case "collision":
+		input = "91, marker, 9"
+		expression = "loaded(second=mark([0])[0], *star(rest))"
+		message, events = `multiple values for parameter "second"`, "0,star"
+	case "invalid":
+		message, events = "argument after * must be iterable", "0,star"
+	case "mapping-key":
+		expression = "loaded(second=mark([0])[0], *star(carrier), **{9: mark([66])})"
+		message, events = "keywords must be strings", "0,star,66"
+	case "mapping-operand":
+		expression = `loaded(second=mark([0])[0], *star(carrier), **{"second": mark([66])[1]})`
+		message, events = "index 1 out of range", "0,star,66"
+	}
+	forwarding := fmt.Sprintf(`load("positional.star", ignored="spare", loaded="pick")
+seed = 27
+before = [76]
+def mark(xs):
+    print(xs[0])
+    return xs
+def star(xs):
+    print("star")
+    return xs
+def relay(carrier, *rest):
+    return %s
+later = [199]
+`, expression)
+	source := fmt.Sprintf(`load("forwarder.star", bound="relay")
+marker = [88]
+out = bound(%s)
+after = [198]
+`, input)
+	preload := ""
+	if warm {
+		preload = "forwarder.star"
+	}
+	run := initPositionalWrapper(preload, forwarding, source)
+	require(strings.Join(run.events, ",") == events, run.events)
+	require(len(run.cache) == 2 && run.consumer["bound"] == nil, run.consumer)
+	marker := run.consumer["marker"].(*starlark.List)
+	require(marker.String() == "[88]", marker)
+	if message != "" {
+		require(run.err != nil && strings.Contains(run.err.Error(), message), run.err)
+		require(run.consumer["out"] == nil && run.consumer["after"] == nil, run.consumer)
+		require(marker.SetIndex(0, starlark.MakeInt(88)) == nil, marker)
+		return
+	}
+	require(run.err == nil, run.err)
+	require(run.consumer["out"] == marker && run.consumer["after"].String() == "[198]", run.consumer)
+	run.consumer.Freeze()
+	require(marker.SetIndex(0, starlark.MakeInt(7)) != nil, marker)
+}
+
 func main() {
 	checkRepeatedKeyword()
 	for _, warm := range []bool{false, true} {
@@ -703,6 +838,12 @@ func main() {
 		}
 		for _, failure := range []string{"", "missing", "unknown", "operand"} {
 			checkCollectorWrapper(warm, failure)
+		}
+		for _, failure := range []string{"", "missing", "duplicate", "operand", "body"} {
+			checkKeywordCollectorWrapper(warm, failure)
+		}
+		for _, mode := range []string{"tuple", "list", "collision", "invalid", "mapping-key", "mapping-operand"} {
+			checkLivePositionalSpread(warm, mode)
 		}
 		for _, failure := range []string{"", "first", "last", "both", "dependency"} {
 			checkDiamond(warm, failure)
@@ -728,4 +869,6 @@ func main() {
 	fmt.Println("PASS wrapper defaults are saved through cache hits and overrides, and a reached default error prevents publication")
 	fmt.Println("PASS keyword-only wrappers preserve saved defaults and operand order across binding errors and cache hits")
 	fmt.Println("PASS positional wrapper collectors preserve empty and ordered tuple payloads, defaults, and reached errors")
+	fmt.Println("PASS wrapper keyword collectors preserve ordered shared values, publication freezing, and first reached errors")
+	fmt.Println("PASS live wrapper positional spreads preserve aliases, operand order and expansion error precedence")
 }

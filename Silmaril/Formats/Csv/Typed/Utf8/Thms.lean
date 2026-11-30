@@ -20,17 +20,19 @@ theorem string_printParse : string.PrintParse :=
 
 variable {Kind : Type*} {Value : Kind → Type*} {schema : Schema Kind}
 variable {codecs : (kind : Kind) → CellCodec (Value kind)}
+variable {dialect : Csv.Utf8.Dialect}
 
 /-- A successful wire export round-trips the ordered nullable table. -/
 theorem decode_encode (law : ∀ k, (codecs k).ParsePrint)
-    {table : Table schema Value} {wire : Bytes} (h : encode schema codecs table = .ok wire) :
-    decode schema codecs wire = .ok table :=
+    {table : Table schema Value} {wire : Bytes} (h : encode schema codecs table dialect = .ok wire) :
+    decode schema codecs wire dialect = .ok table :=
   Proofs.Formats.Csv.TypedUtf8.decode_encode law h
 
 /-- Re-encoding a successful import preserves the exact lexical rows. -/
 theorem encode_of_decode (law : ∀ k, (codecs k).PrintParse)
-    {table : Table schema Value} {input : Bytes} (h : decode schema codecs input = .ok table) :
-    ∃ output, encode schema codecs table = .ok output ∧ Csv.Utf8.decode output = Csv.Utf8.decode input :=
+    {table : Table schema Value} {input : Bytes} (h : decode schema codecs input dialect = .ok table) :
+    ∃ output, encode schema codecs table dialect = .ok output ∧
+      Csv.Utf8.decode output dialect = Csv.Utf8.decode input dialect :=
   Proofs.Formats.Csv.TypedUtf8.encode_of_decode law h
 
 /-- With identical cell codecs, the two typed decoders agree on ASCII input. -/

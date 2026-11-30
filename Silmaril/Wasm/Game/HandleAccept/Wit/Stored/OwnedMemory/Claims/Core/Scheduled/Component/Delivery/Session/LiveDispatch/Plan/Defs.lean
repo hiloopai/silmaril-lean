@@ -89,12 +89,15 @@ def coreAcceptBeforeLoadWrite (ticket : Nat)
 structure CoreAcceptLoaderRead (profile : ProfileKind) (ready : HostReady (HostState sig))
     (dispatch : Call (core3 grow) → Session grow sig (Ret (core3 grow)))
     (cursor : PayloadPrefix.Cursor (E := core3 grow) (HostState sig)) (ticket : Nat)
-    (loader : World grow sig → CStore (core3 grow) × Except Core.Issue (Stored.OwnedMemory.Tree sig))
+    (loader : World grow sig → CoreEngine.CoreView (core3 grow) (CanonHost (core3 grow)) →
+      CStore (core3 grow) × Except Core.Issue (Stored.OwnedMemory.Tree sig))
     (before reached : Config (core3 grow) (HostState sig)) : Prop where
-  entered : before.ctl = cursor.control (.flat <$> (do Scheduled.finish ticket (← acceptWith ticket loader)))
+  entered : before.ctl = cursor.control (.flat <$> (do
+    let view ← readCore
+    Scheduled.finish ticket (← acceptWith ticket (fun state => loader state view))))
   pending : reached = { before with ctl := cursor.control (coreAcceptBeforeLoadWrite ticket
-    (loader ⟨before.store, before.host.writer⟩)) }
-  reads : Steps profile ready dispatch before [.tau, .tau] reached
+    (loader ⟨before.store, before.host.writer⟩ ((core3 grow).view before.core))) }
+  reads : Steps profile ready dispatch before [.tau, .tau, .tau] reached
 
 /-- The linked publication read and its following executed registration
 write. The trailing writer frames include any reached completion journal. -/
@@ -254,7 +257,7 @@ structure ExecutedPrepareRead (profile : ProfileKind) (ready : HostReady (HostSt
     reader.ctl = cursor.control (.op .hostGet (fun state => next (prepare reader.store state.writer plan)))
   read : Step profile ready (specDispatch ready base) reader .tau left
   writer : reader.host.writer = start.host.writer
-  store : reader.store = right.store
+  store : PayloadPrefix.storePair reader = PayloadPrefix.storePair right
 
 open Stored.OwnedMemory.Claims.Record in
 /-- Both dispatches execute the shared record's prepare. Each closure retains
@@ -265,7 +268,7 @@ structure SharedRecordPrepareMismatch
     (check canon : PayloadPrefix.Cursor (E := core3 grow) (HostState sig)) where
   checkedNext : Except Stored.Endpoints.RecordLower.Issue Unit → Session grow sig (Ret (core3 grow))
   canonicalNext : Except Stored.Endpoints.RecordLower.Issue Unit → Session grow sig (Ret (core3 grow))
-  store : left.store = right.store
+  store : PayloadPrefix.storePair left = PayloadPrefix.storePair right
   leftFocus : left.ctl = check.control (.op .hostGet (fun state => checkedNext (prepare left.store state.writer plan)))
   rightFocus : right.ctl = canon.control (.op .hostGet (fun state => canonicalNext (prepare right.store state.writer plan)))
   leftReached : reached.ctl = check.control (checkedNext (prepare left.store left.host.writer plan))
@@ -748,7 +751,7 @@ structure SharedRecordEndpointMismatch (profile : ProfileKind) (ready : HostRead
     site cx index ptr checkedNext left checkedRead reached check
   canonical : ExecutedSharedRecordEndpointGuard profile ready (specDispatch ready (LiveDispatch.host bindings base))
     site cx index ptr canonicalNext right canonicalRead peer canon
-  store : left.store = right.store
+  store : PayloadPrefix.storePair left = PayloadPrefix.storePair right
   different : sharedRecordEndpointPrepare site left.store left.host.writer ≠
     sharedRecordEndpointPrepare site right.store right.host.writer
 
@@ -1445,14 +1448,15 @@ def cancelFinish (subtask : SubtaskId) : Session grow sig (Ret (core3 grow)) := 
 its instance. Both loaders consult the accepted history for child indices. -/
 inductive LinkedCoreAcceptLoader (bindings : List (Binding sig)) (name : String)
     (kind : Silmaril.Wasm.V1.FuncType) (args : List FlatValue) :
-    InstId → (World grow sig → CStore (core3 grow) × Except Core.Issue (Stored.OwnedMemory.Tree sig)) → Prop where
+    InstId → (World grow sig → CoreEngine.CoreView (core3 grow) (CanonHost (core3 grow)) →
+      CStore (core3 grow) × Except Core.Issue (Stored.OwnedMemory.Tree sig)) → Prop where
   | memory (contract : Stored.Endpoints.Core.Contract sig) (memory : Option Nat)
       (linked : resolveBinding bindings name kind = .ok ⟨name, contract.inst, .accept contract memory⟩) :
       LinkedCoreAcceptLoader bindings name kind args contract.inst
-        (fun state => Core.load contract memory state (Stored.Endpoints.Core.Scheduled.nodeCall contract state.reference args))
+        (fun state view => Core.load contract memory state (Stored.Endpoints.Core.Scheduled.nodeCall contract memory view args))
   | flat (source : FlatSource sig)
       (linked : resolveBinding bindings name kind = .ok ⟨name, source.inst, .acceptFlat source⟩) :
-      LinkedCoreAcceptLoader bindings name kind args source.inst (fun state => source.load state args)
+      LinkedCoreAcceptLoader bindings name kind args source.inst (fun state view => source.load state (Stored.Endpoints.Core.memorySnapshot view (some source.memory)) args)
 
 section LegacyChildHistory
 
@@ -1497,11 +1501,11 @@ def LegacyMemoryChildDemand {Value : Type} (contract : Contract sig)
        payload % layout.alignment.bytes = 0 ∧ ∃ bytes, observed.segment payload layout.size = some bytes)
 
 /-- History demand after the shared executable flat preflight inputs check. -/
-def LegacyFlatChildDemand (source : FlatSource sig) (store : CStore (core3 grow))
+def LegacyFlatChildDemand (source : FlatSource sig) (view : CoreEngine.CoreView (core3 grow) (CanonHost (core3 grow)))
     (left right : Stored.OwnedMemory.Claims.State sig) (args : List FlatValue) : Prop :=
   ∃ observed pointer count payload,
     Core.checkFlatSchema (sig.payload source.tag) = .ok () ∧
-    checkedCallout source.name source.memory ⟨0, { mems := store.core.mems }, []⟩ source.width = .ok observed ∧
+    checkedCallout source.name source.memory ⟨0, { mems := (Stored.Endpoints.Core.memorySnapshot view (some source.memory)).mems }, []⟩ source.width = .ok observed ∧
     args = pointer :: count :: payload ∧
     (Stored.flatType pointer != ABI.pointerType source.width || Stored.flatType count != ABI.pointerType source.width) = false ∧
     (payload.map Stored.flatType != ABI.flatten source.width (sig.payload source.tag)) = false ∧
@@ -1510,20 +1514,22 @@ def LegacyFlatChildDemand (source : FlatSource sig) (store : CStore (core3 grow)
 /-- History evidence at a linked source loader whose two reads use the same
 reached canonical store. No lookup in this certificate confers nominal authority. -/
 inductive LinkedCoreAcceptHistoryDemand (bindings : List (Binding sig)) (name : String)
-    (kind : Silmaril.Wasm.V1.FuncType) (args : List FlatValue) (left right : World grow sig) :
-    InstId → (World grow sig → CStore (core3 grow) × Except Core.Issue (Stored.OwnedMemory.Tree sig)) → Prop where
+    (kind : Silmaril.Wasm.V1.FuncType) (args : List FlatValue) (left right : World grow sig)
+    (view : CoreEngine.CoreView (core3 grow) (CanonHost (core3 grow))) :
+    InstId → (World grow sig → CoreEngine.CoreView (core3 grow) (CanonHost (core3 grow)) →
+      CStore (core3 grow) × Except Core.Issue (Stored.OwnedMemory.Tree sig)) → Prop where
   | memory (contract : Contract sig) (memory : Option Nat)
       (linked : resolveBinding bindings name kind = .ok ⟨name, contract.inst, .accept contract memory⟩)
       (stores : left.reference = right.reference)
       (demand : LegacyMemoryChildDemand contract Stored.OwnedMemory.checkSchema memory left.writer.accepted
-        right.writer.accepted (Stored.Endpoints.Core.Scheduled.nodeCall contract left.reference args)) :
-      LinkedCoreAcceptHistoryDemand bindings name kind args left right contract.inst
-        (fun state => Core.load contract memory state (Stored.Endpoints.Core.Scheduled.nodeCall contract state.reference args))
+        right.writer.accepted (Stored.Endpoints.Core.Scheduled.nodeCall contract memory view args)) :
+      LinkedCoreAcceptHistoryDemand bindings name kind args left right view contract.inst
+        (fun state view => Core.load contract memory state (Stored.Endpoints.Core.Scheduled.nodeCall contract memory view args))
   | flat (source : FlatSource sig)
       (linked : resolveBinding bindings name kind = .ok ⟨name, source.inst, .acceptFlat source⟩)
       (stores : left.reference = right.reference)
-      (demand : LegacyFlatChildDemand source left.reference left.writer right.writer args) :
-      LinkedCoreAcceptHistoryDemand bindings name kind args left right source.inst (fun state => source.load state args)
+      (demand : LegacyFlatChildDemand source view left.writer right.writer args) :
+      LinkedCoreAcceptHistoryDemand bindings name kind args left right view source.inst (fun state view => source.load state (Stored.Endpoints.Core.memorySnapshot view (some source.memory)) args)
 
 end LegacyChildHistory
 
@@ -1547,7 +1553,7 @@ inductive LegacyAcceptCallAt (before : Config (core3 grow) (HostState sig))
     (name : String) (kind : Silmaril.Wasm.V1.FuncType) (args : List FlatValue) : Prop where
   | core {thread core resume frames rest}
       (focus : before.ctl = ⟨thread, .core core resume, frames⟩ :: rest)
-      (calling : (core3 grow).status before.store.core core = .callout (.embedder name kind) args)
+      (calling : (core3 grow).status before.core core = .callout (.embedder name kind) args)
   | program {thread resume frames rest}
       (focus : before.ctl = ⟨thread, .prog (.op (.call (.hostCallout (.embedder name kind) args)) resume), frames⟩ :: rest)
 
@@ -1589,7 +1595,7 @@ def sourceTickRead (ready : HostReady (HostState sig)) (store : CStore (core3 gr
 query. Both compute their ordered candidate lists from the shared store. -/
 structure TickReadinessMismatch (ready : HostReady (HostState sig))
     (checked canonical : Config (core3 grow) (HostState sig)) where
-  stores : checked.store = canonical.store
+  stores : PayloadPrefix.storePair checked = PayloadPrefix.storePair canonical
   thread : ThreadId
   entry : Thread
   query : Nat
@@ -1619,13 +1625,13 @@ inductive CallbackWorkerBoundary (bindings : List (Binding sig)) (ready : HostRe
       (focus : before.ctl = ⟨some active, .prog (.op (.call (.hostFunc hostId caller)) resume), frames⟩ :: rest)
   | pollInstall {thread core resume frames rest mem inst args}
       (focus : before.ctl = ⟨thread, .core core resume, frames⟩ :: rest)
-      (calling : (core3 grow).status before.store.core core = .callout (.builtin (.waitableSetPoll mem) inst) args)
+      (calling : (core3 grow).status before.core core = .callout (.builtin (.waitableSetPoll mem) inst) args)
   | waitInstall {thread core resume frames rest mem inst args}
       (focus : before.ctl = ⟨thread, .core core resume, frames⟩ :: rest)
-      (calling : (core3 grow).status before.store.core core = .callout (.builtin (.waitableSetWait mem) inst) args)
+      (calling : (core3 grow).status before.core core = .callout (.builtin (.waitableSetWait mem) inst) args)
   | cancelInstall {thread core resume frames rest async inst args}
       (focus : before.ctl = ⟨thread, .core core resume, frames⟩ :: rest)
-      (calling : (core3 grow).status before.store.core core = .callout (.builtin (.subtaskCancel async) inst) args)
+      (calling : (core3 grow).status before.core core = .callout (.builtin (.subtaskCancel async) inst) args)
   | waitResume {waiter resumer afterResume frames rest core resume savedFrames mem entry}
       (focus : before.ctl = ⟨resumer, .prog (.op (.resumeThread waiter) afterResume), frames⟩ :: rest)
       (found : before.cont? waiter = some ⟨some waiter, .prog (waitableWaitContinue mem entry), .core core resume :: savedFrames⟩)
@@ -1685,7 +1691,7 @@ def PairedComponentSite (changes : ReturnFrame.Substitutions (core3 grow) (HostS
 /-- The operations that can be compared using just the reached shared store
 and active thread, without consulting either embedder. -/
 def componentStoreOp : (Eff (core3 grow) (HostState sig)).Op → Bool
-  | .get | .modify _ | .currentThread | .choose _ | .trap _ => true
+  | .get | .modify _ | .readCore | .memWrite .. | .currentThread | .choose _ | .trap _ => true
   | _ => false
 
 def waitableCalloutHost (poll : Bool) (mem : (core3 grow).MemAddr) (inst : InstId) : CanonHost (core3 grow) :=
@@ -1857,22 +1863,22 @@ inductive FlatCalloutExit {Observation : Type} (code : Observation → Nat)
       (canonical : right.ctl = ⟨thread, .prog (.pure (.flat [i32Flat (code observation)])), .core core resume :: peerFrames⟩ :: peerRest)
       (split : suffix = .tau :: remaining)
       (residual : Steps profile ready (specDispatch ready base)
-        { left with ctl := ⟨thread, .core ((core3 grow).resume left.store.core core (.values [i32Flat (code observation)])) resume,
+        { left with ctl := ⟨thread, .core ((core3 grow).resume left.core core (.values [i32Flat (code observation)])) resume,
           frames⟩ :: rest } remaining finish)
       (paired : HostFrame.Related.Paired older
-        { left with ctl := ⟨thread, .core ((core3 grow).resume left.store.core core (.values [i32Flat (code observation)])) resume,
+        { left with ctl := ⟨thread, .core ((core3 grow).resume left.core core (.values [i32Flat (code observation)])) resume,
           frames⟩ :: rest }
-        { right with ctl := ⟨thread, .core ((core3 grow).resume right.store.core core (.values [i32Flat (code observation)])) resume,
+        { right with ctl := ⟨thread, .core ((core3 grow).resume right.core core (.values [i32Flat (code observation)])) resume,
           peerFrames⟩ :: peerRest })
       (writers : CheckedSpendFlow left.host.writer right.host.writer
-        ({ left with ctl := ⟨thread, .core ((core3 grow).resume left.store.core core (.values [i32Flat (code observation)])) resume,
+        ({ left with ctl := ⟨thread, .core ((core3 grow).resume left.core core (.values [i32Flat (code observation)])) resume,
           frames⟩ :: rest } : Config (core3 grow) (HostState sig)).host.writer
-        ({ right with ctl := ⟨thread, .core ((core3 grow).resume right.store.core core (.values [i32Flat (code observation)])) resume,
+        ({ right with ctl := ⟨thread, .core ((core3 grow).resume right.core core (.values [i32Flat (code observation)])) resume,
           peerFrames⟩ :: peerRest } : Config (core3 grow) (HostState sig)).host.writer [])
       (pop : OccurrenceTransport profile ready base bindings left right [.tau] [.tau]
-        { left with ctl := ⟨thread, .core ((core3 grow).resume left.store.core core (.values [i32Flat (code observation)])) resume,
+        { left with ctl := ⟨thread, .core ((core3 grow).resume left.core core (.values [i32Flat (code observation)])) resume,
           frames⟩ :: rest }
-        { right with ctl := ⟨thread, .core ((core3 grow).resume right.store.core core (.values [i32Flat (code observation)])) resume,
+        { right with ctl := ⟨thread, .core ((core3 grow).resume right.core core (.values [i32Flat (code observation)])) resume,
           peerFrames⟩ :: peerRest })
 
 abbrev WaitableCalloutExit := FlatCalloutExit (grow := grow) (sig := sig) (Prod.snd : AsyncRef.EventTuple × Nat → Nat)
@@ -1968,7 +1974,7 @@ def DirectGivePreludeCut (profile : ProfileKind) (ready : HostReady (HostState s
   ComponentEarlyPrefix profile ready base bindings older check canon start incoming labels finish 2 ∨
     ∃ trailing left right,
       labels = [.tau, .tau] ++ trailing ∧ left.host = start.host ∧ right.host = incoming.host ∧
-      left.store = start.store ∧ right.store = incoming.store ∧
+      PayloadPrefix.storePair left = PayloadPrefix.storePair start ∧ PayloadPrefix.storePair right = PayloadPrefix.storePair incoming ∧
       left.ctl = check.control (calloutBody Limits.spec Quirks.none ready base left.store check.thread (.embedder name kind) args) ∧
       right.ctl = canon.control (calloutBody Limits.spec Quirks.none ready (LiveDispatch.host bindings base)
         right.store canon.thread (.embedder name kind) args) ∧
@@ -2147,7 +2153,7 @@ def CheckedOnlyGiveReply (profile : ProfileKind) (ready : HostReady (HostState s
     Steps profile ready (specDispatch ready base) start checkLeading left ∧
     Steps profile ready (specDispatch ready base) left [.tau, .tau, .tau] checked ∧
     Steps profile ready (specDispatch ready base) checked suffix finish ∧
-    checked.store = left.store ∧
+    PayloadPrefix.storePair checked = PayloadPrefix.storePair left ∧
     checked.host = left.host.record (route.reply destination ticket (.error issue)).1 ∧
     Plain.HostFramedSteps HostState.writer profile ready (specDispatch ready base) left [.tau, .tau, .tau] checked ∧
     (∃ written,
@@ -2179,7 +2185,7 @@ structure CheckedCoreReplyPrefix (profile : ProfileKind) (ready : HostReady (Hos
     (finish : Config (core3 grow) (HostState sig)) : Prop where
   short : actual.length < 3
   quiet : PayloadPrefix.visible actual = []
-  store : finish.store = start.store
+  store : PayloadPrefix.storePair finish = PayloadPrefix.storePair start
   writers : WriterPath profile ready dispatch start actual finish []
   paths : ∀ place, ReturnFrame.Occurrence.Prefix profile ready dispatch start place actual finish place
 
@@ -2209,7 +2215,7 @@ structure GiveBodyCut (profile : ProfileKind) (ready : HostReady (HostState sig)
     (checked canonical trailing : Trace grow sig) (finish : Config (core3 grow) (HostState sig))
     (marks : List (Option ReturnFrame.Occurrence.Location)) : Prop where
   observed : PayloadPrefix.visible checked = PayloadPrefix.visible canonical
-  store : left.store = right.store
+  store : PayloadPrefix.storePair left = PayloadPrefix.storePair right
   paths : OccurrenceTransport profile ready base bindings start peer checked canonical left right marks
   residual : Steps profile ready (specDispatch ready base) left trailing finish
   writers : VisitorWriterPath profile ready base bindings start peer checked canonical left right
@@ -2224,7 +2230,7 @@ inductive CheckedProgramReplyCut (profile : ProfileKind) (ready : HostReady (Hos
     (resume : ReturnFrame.Continuation (core3 grow) (HostState sig)) (reply : Event × List FlatValue) :
     Trace grow sig → Config (core3 grow) (HostState sig) → Prop where
   | prefix {actual finish} (short : actual.length < 3)
-      (quiet : PayloadPrefix.visible actual = []) (store : finish.store = start.store)
+      (quiet : PayloadPrefix.visible actual = []) (store : PayloadPrefix.storePair finish = PayloadPrefix.storePair start)
       (writers : WriterPath profile ready dispatch start actual finish [])
       (paths : ∀ place, Prefix profile ready dispatch start place actual finish place) :
       CheckedProgramReplyCut profile ready dispatch start caller resume reply actual finish
@@ -2263,7 +2269,7 @@ inductive DirectGivePlacementCut (profile : ProfileKind) (ready : HostReady (Hos
       (pending : ∃ suffix, suffix ≠ [] ∧ ∃ target, Steps profile ready (specDispatch ready base) finish suffix target) :
       DirectGivePlacementCut profile ready base bindings start peer caller resume request ticket selected field actual finish
   | trapped {reason count beforeTrap trailing finish}
-      (placement : request.selectedPlacement selected start.store = .error reason)
+      (placement : request.selectedPlacement selected start.core = .error reason)
       (preTrap : PayloadPrefix.PlacementFault profile ready (specDispatch ready base) start beforeTrap count reason)
       (readWriters : WriterPath profile ready (specDispatch ready base) start (List.replicate count .tau) beforeTrap [])
       (paths : ∀ mark, Trail profile ready (specDispatch ready base) start mark (List.replicate count .tau ++ [.trap reason])
@@ -2277,7 +2283,7 @@ inductive DirectGivePlacementCut (profile : ProfileKind) (ready : HostReady (Hos
       (after : Config (core3 grow) (HostState sig))
       (focus : after = { start with
         ctl := { caller with frames := .prog resume :: caller.frames }.control (request.fieldContinuation ticket selected field) })
-      (placement : request.selectedPlacement selected start.store = .ok ())
+      (placement : request.selectedPlacement selected start.core = .ok ())
       (paths : ∀ place, Prefix profile ready (specDispatch ready base) start place used after place)
       (writers : WriterPath profile ready (specDispatch ready base) start used after [])
       (quiet : PayloadPrefix.visible used = [])
@@ -2300,11 +2306,11 @@ inductive DirectGiveWidthCut (profile : ProfileKind) (ready : HostReady (HostSta
       (after : Config (core3 grow) (HostState sig))
       (focus : after = { start with
         ctl := { caller with frames := .prog resume :: caller.frames }.control
-          (request.measuredContinuation ticket selected field (ptrTypeIn start.store (request.destination.context request.inst))) })
+          (request.measuredContinuation ticket selected field (ptrTypeIn ((core3 grow).view start.core) (request.destination.context request.inst))) })
       (paths : ∀ place, Prefix profile ready (specDispatch ready base) start place [.tau] after place)
       (writers : WriterPath profile ready (specDispatch ready base) start [.tau] after [])
       (residual : Steps profile ready (specDispatch ready base) after trailing finish)
-      (decision : let width := ptrTypeIn start.store (request.destination.context request.inst)
+      (decision : let width := ptrTypeIn ((core3 grow).view start.core) (request.destination.context request.inst)
         (request.selectedFits selected width = false ∧
           CheckedProgramReplyCut profile ready (specDispatch ready base) after caller resume
             (giveAdmissionReply ticket request.destination request.schema (.lowerPayload (.preflight (.abi .allocationPrecondition))))
@@ -2652,7 +2658,7 @@ structure ReachedSourcePublication (continuation : SourcePublicationContinuation
     (changes : ReturnFrame.Substitutions (core3 grow) (HostState sig))
     (left right : Config (core3 grow) (HostState sig)) where
   value : continuation.output.Result
-  stores : left.store = right.store
+  stores : PayloadPrefix.storePair left = PayloadPrefix.storePair right
   scheduler : DestructorSchedulerAlignment changes left right
   checked : left.ctl = continuation.check.control (continuation.checkNext (.ok value))
   canonical : right.ctl = continuation.canon.control (continuation.canonNext value)
@@ -2765,11 +2771,13 @@ inductive CallbackSliceEnd (profile : ProfileKind) (ready : HostReady (HostState
   | legacyLoadMismatch {changes reached peer finish trailing beforeLeft beforeRight check canon leftTicket rightTicket
       name kind args inst loader}
       (source : LinkedCoreAcceptHistoryDemand bindings name kind args
-        ⟨beforeLeft.store, beforeLeft.host.writer⟩ ⟨beforeRight.store, beforeRight.host.writer⟩ inst loader)
+        ⟨beforeLeft.store, beforeLeft.host.writer⟩ ⟨beforeRight.store, beforeRight.host.writer⟩ ((core3 grow).view beforeLeft.core) inst loader)
+      (core : beforeLeft.core = beforeRight.core)
       (checked : CoreAcceptLoaderRead profile ready (specDispatch ready base) check leftTicket loader beforeLeft reached)
       (canonical : CoreAcceptLoaderRead profile ready (specDispatch ready (LiveDispatch.host bindings base))
         canon rightTicket loader beforeRight peer)
-      (different : loader ⟨beforeLeft.store, beforeLeft.host.writer⟩ ≠ loader ⟨beforeRight.store, beforeRight.host.writer⟩)
+      (different : loader ⟨beforeLeft.store, beforeLeft.host.writer⟩ ((core3 grow).view beforeLeft.core) ≠
+        loader ⟨beforeRight.store, beforeRight.host.writer⟩ ((core3 grow).view beforeRight.core))
       (residual : Steps profile ready (specDispatch ready base) reached trailing finish) :
       CallbackSliceEnd profile ready base bindings changes reached peer trailing finish
   /-- The source worker continues after the original onStart pop while its
@@ -2802,7 +2810,7 @@ inductive CallbackSliceEnd (profile : ProfileKind) (ready : HostReady (HostState
       (parents : DestructorParentChain changes body rest peerRest)
       (segments : List.Forall₂ (ReturnFrame.Related.Segment changes) frames peerFrames)
       (admitted : calloutEntry reached.store thread host = none)
-      (stores : reached.store = peer.store)
+      (stores : PayloadPrefix.storePair reached = PayloadPrefix.storePair peer)
       (checked : reached.ctl = ⟨thread, .prog (calloutBody Limits.spec Quirks.none ready base reached.store thread host args),
         .core core (sharedDestructorCoreResult task tk) :: frames⟩ :: rest)
       (canonical : peer.ctl = ⟨thread, .prog (calloutBody Limits.spec Quirks.none ready (LiveDispatch.host bindings base)
@@ -2822,7 +2830,7 @@ inductive CallbackSliceEnd (profile : ProfileKind) (ready : HostReady (HostState
       (compiled : Stored.OwnedMemory.Claims.Record.preflight (destination.context (grow := grow) inst)
         (sig.payload tag) payload (.memory ptr) = .ok (fields, objects))
       (emitted : ∀ field ∈ fields, Stored.Endpoints.RecordLower.Field.Emitted field)
-      (stores : reached.store = peer.store)
+      (stores : PayloadPrefix.storePair reached = PayloadPrefix.storePair peer)
       (checkedPrepare : Stored.OwnedMemory.Claims.Record.prepare reached.store reached.host.writer
         (Stored.Endpoints.RecordLower.Field.listObjects fields) = .ok ())
       (canonicalPrepare : Stored.OwnedMemory.Claims.Record.prepare peer.store peer.host.writer
@@ -2841,7 +2849,7 @@ inductive CallbackSliceEnd (profile : ProfileKind) (ready : HostReady (HostState
       (thread : check.thread = canon.thread)
       (segments : List.Forall₂ (ReturnFrame.Related.Segment changes) check.frames canon.frames)
       (compiled : site.compiled cx)
-      (stores : reached.store = peer.store)
+      (stores : PayloadPrefix.storePair reached = PayloadPrefix.storePair peer)
       (scheduler : DestructorSchedulerAlignment changes reached peer)
       (checked : left.ctl = check.control (.op (.call (site.call cx)) (site.resume cx leftNext)))
       (canonical : right.ctl = canon.control (.op (.call (site.call cx)) (site.resume cx rightNext)))
@@ -2861,7 +2869,7 @@ inductive CallbackSliceEnd (profile : ProfileKind) (ready : HostReady (HostState
       {request : ABI.ReallocRequest} {width : AddrType}
       (parents : SourceParentStack changes check.rest canon.rest)
       (thread : check.thread = canon.thread)
-      (stores : reached.store = peer.store)
+      (stores : PayloadPrefix.storePair reached = PayloadPrefix.storePair peer)
       (scheduler : DestructorSchedulerAlignment changes reached peer)
       (allocatorSource : SharedRecordAllocatorSource cx request width task caller reached.store)
       (workerSource : left.cont? worker =
@@ -2885,7 +2893,7 @@ inductive CallbackSliceEnd (profile : ProfileKind) (ready : HostReady (HostState
       {request : ABI.ReallocRequest} {width : AddrType}
       (parents : SourceParentStack changes check.rest canon.rest)
       (thread : check.thread = canon.thread)
-      (stores : reached.store = peer.store)
+      (stores : PayloadPrefix.storePair reached = PayloadPrefix.storePair peer)
       (scheduler : DestructorSchedulerAlignment changes reached peer)
       (source : SharedRecordAllocatorSource cx request width task caller reached.store)
       (checked : reached.ctl = (PayloadPrefix.Cursor.mk (some worker) []
@@ -2901,7 +2909,7 @@ inductive CallbackSliceEnd (profile : ProfileKind) (ready : HostReady (HostState
       {request : ABI.ReallocRequest} {width : AddrType} {entry : Task (core3 grow)}
       (parents : SourceParentStack changes check.rest canon.rest)
       (thread : check.thread = canon.thread)
-      (stores : reached.store = peer.store)
+      (stores : PayloadPrefix.storePair reached = PayloadPrefix.storePair peer)
       (scheduler : DestructorSchedulerAlignment changes reached peer)
       (source : SharedRecordAllocatorSource cx request width task caller reached.store)
       (typeAt : entry.ft = reallocType width)
@@ -2929,7 +2937,7 @@ inductive CallbackSliceEnd (profile : ProfileKind) (ready : HostReady (HostState
       {request : ABI.ReallocRequest} {width : AddrType}
       (parents : SourceParentStack changes check.rest canon.rest)
       (thread : check.thread = canon.thread)
-      (stores : reached.store = peer.store)
+      (stores : PayloadPrefix.storePair reached = PayloadPrefix.storePair peer)
       (scheduler : DestructorSchedulerAlignment changes reached peer)
       (source : SharedRecordAllocatorSource cx request width task caller reached.store)
       (typeAt : entry.ft = reallocType width) (optionsAt : entry.opts = {}) (callerAt : entry.caller = caller)
@@ -2952,7 +2960,7 @@ inductive CallbackSliceEnd (profile : ProfileKind) (ready : HostReady (HostState
       {request : ABI.ReallocRequest} {width : AddrType}
       (parents : SourceParentStack changes check.rest canon.rest)
       (thread : check.thread = canon.thread)
-      (stores : reached.store = peer.store)
+      (stores : PayloadPrefix.storePair reached = PayloadPrefix.storePair peer)
       (scheduler : DestructorSchedulerAlignment changes reached peer)
       (source : SharedRecordAllocatorSource cx request width task caller reached.store)
       (typeAt : entry.ft = reallocType width) (optionsAt : entry.opts = {}) (callerAt : entry.caller = caller)
@@ -2970,7 +2978,7 @@ inductive CallbackSliceEnd (profile : ProfileKind) (ready : HostReady (HostState
       {request : ABI.ReallocRequest} {width : AddrType}
       (parents : SourceParentStack changes check.rest canon.rest)
       (thread : check.thread = canon.thread)
-      (stores : reached.store = peer.store)
+      (stores : PayloadPrefix.storePair reached = PayloadPrefix.storePair peer)
       (scheduler : DestructorSchedulerAlignment changes reached peer)
       (source : SharedRecordAllocatorSource cx request width task caller reached.store (some value))
       (checkedPop : SharedRecordAllocatorResolvePop profile ready (specDispatch ready base)
@@ -2990,7 +2998,7 @@ inductive CallbackSliceEnd (profile : ProfileKind) (ready : HostReady (HostState
       {request : ABI.ReallocRequest} {width : AddrType}
       (parents : SourceParentStack changes check.rest canon.rest)
       (thread : check.thread = canon.thread)
-      (stores : reached.store = peer.store)
+      (stores : PayloadPrefix.storePair reached = PayloadPrefix.storePair peer)
       (scheduler : DestructorSchedulerAlignment changes reached peer)
       (source : SharedRecordAllocatorSource cx request width task caller reached.store (some value))
       (resolved : ∃ tk, ArenaField.tasks.get? reached.store task = some tk ∧ tk.state = .resolved)
@@ -3005,7 +3013,7 @@ inductive CallbackSliceEnd (profile : ProfileKind) (ready : HostReady (HostState
       {request : ABI.ReallocRequest} {width : AddrType}
       (parents : SourceParentStack changes check.rest canon.rest)
       (thread : check.thread = canon.thread)
-      (stores : reached.store = peer.store)
+      (stores : PayloadPrefix.storePair reached = PayloadPrefix.storePair peer)
       (scheduler : DestructorSchedulerAlignment changes reached peer)
       (source : SharedRecordAllocatorSource cx request width task caller reached.store (some value))
       (checkedFocus : left.ctl = { check with frames := .prog (sharedRecordAllocatorLoopReply cx caller) :: check.frames }.control (.pure .unit))
@@ -3022,7 +3030,7 @@ inductive CallbackSliceEnd (profile : ProfileKind) (ready : HostReady (HostState
       {check canon : PayloadPrefix.Cursor (E := core3 grow) (HostState sig)}
       (parents : SourceParentStack changes check.rest canon.rest)
       (thread : check.thread = canon.thread)
-      (stores : reached.store = peer.store)
+      (stores : PayloadPrefix.storePair reached = PayloadPrefix.storePair peer)
       (scheduler : DestructorSchedulerAlignment changes reached peer)
       (lookup : ArenaField.callers.get? reached.store caller = some (.sub (.realloc args (some (.int kind n)))))
       (checked : reached.ctl = check.control (.pure (.nat n.toNat)))
@@ -3036,7 +3044,7 @@ inductive CallbackSliceEnd (profile : ProfileKind) (ready : HostReady (HostState
       {first second : ReturnFrame.Continuation (core3 grow) (HostState sig)}
       (source : SourceAllocatorReturn first second)
       (parents : SourceParentStack changes check.rest canon.rest)
-      (stores : reached.store = peer.store)
+      (stores : PayloadPrefix.storePair reached = PayloadPrefix.storePair peer)
       (scheduler : DestructorSchedulerAlignment changes reached peer)
       (checkedFocus : left.ctl = { check with frames := .prog first :: check.frames }.control (.pure (.nat pointer)))
       (canonicalFocus : right.ctl = { canon with frames := .prog second :: canon.frames }.control (.pure (.nat pointer)))
@@ -3058,7 +3066,7 @@ inductive CallbackSliceEnd (profile : ProfileKind) (ready : HostReady (HostState
       (thread : check.thread = canon.thread)
       (segments : List.Forall₂ (ReturnFrame.Related.Segment changes) check.frames canon.frames)
       (implementation : request.2.impl = some impl)
-      (stores : reached.store = peer.store)
+      (stores : PayloadPrefix.storePair reached = PayloadPrefix.storePair peer)
       (scheduler : DestructorSchedulerAlignment changes reached peer)
       (checked : SharedDestructorResumed profile ready (specDispatch ready base) (sharedDestructorThread task request.2.dtor)
         leftTicket worker beforeLeft reached check)
@@ -3084,7 +3092,7 @@ inductive CallbackSliceEnd (profile : ProfileKind) (ready : HostReady (HostState
   | sharedDropNestedCoreCallout {changes reached peer trailing finish task entry core host args worker}
       {leftRest rightRest}
       (parents : SourceParentStack changes leftRest rightRest)
-      (stores : reached.store = peer.store)
+      (stores : PayloadPrefix.storePair reached = PayloadPrefix.storePair peer)
       (scheduler : DestructorSchedulerAlignment changes reached peer)
       (source : SharedDestructorTaskSource task reached.store)
       (checked : reached.ctl = ⟨some worker, .prog
@@ -3101,7 +3109,7 @@ inductive CallbackSliceEnd (profile : ProfileKind) (ready : HostReady (HostState
   | sharedDropSwitch {changes reached peer trailing finish body worker target frames peerFrames rest peerRest reply}
       (parents : DestructorParentChain changes body rest peerRest)
       (segments : List.Forall₂ (ReturnFrame.Related.Segment changes) frames peerFrames)
-      (stores : reached.store = peer.store)
+      (stores : PayloadPrefix.storePair reached = PayloadPrefix.storePair peer)
       (checked : reached.ctl = (PayloadPrefix.Cursor.mk (some worker) frames rest).control
         (.op (.block (some target)) fun _ => reply))
       (canonical : peer.ctl = (PayloadPrefix.Cursor.mk (some worker) peerFrames peerRest).control
@@ -3114,7 +3122,7 @@ inductive CallbackSliceEnd (profile : ProfileKind) (ready : HostReady (HostState
       (parents : SourceParentStack changes rest peerRest)
       (target : ReturnFrame.Related.Active changes left right)
       (resumers : List.Forall₂ (ReturnFrame.Related.Active changes) active peerActive)
-      (stores : reached.store = peer.store)
+      (stores : PayloadPrefix.storePair reached = PayloadPrefix.storePair peer)
       (scheduler : DestructorSchedulerAlignment changes reached peer)
       (checked : reached.ctl = left :: (active ++ rest))
       (canonical : peer.ctl = right :: (peerActive ++ peerRest))
@@ -3306,7 +3314,7 @@ induction. Its trails still identify the removed original occurrences. -/
       (canonicalFocus : beforeRight.ctl = canon.control (select handle >>= canonNext))
       (checkedRead : Step profile ready (specDispatch ready base) beforeLeft .tau left)
       (canonicalRead : Step profile ready (specDispatch ready (LiveDispatch.host bindings base)) beforeRight .tau right)
-      (demand : request.lookupDemand beforeLeft.store check.thread = some handle)
+      (demand : request.lookupDemand beforeLeft.store ((core3 grow).view beforeLeft.core) check.thread = some handle)
       (different : Stored.Endpoints.Core.childFromHistory beforeLeft.host.writer.accepted handle ≠
         Stored.Endpoints.Core.childFromHistory beforeRight.host.writer.accepted handle) :
       CallbackSliceEnd profile ready base bindings changes reached peer (checked ++ trailing) finish
@@ -3337,9 +3345,9 @@ induction. Its trails still identify the removed original occurrences. -/
       (source : SourceOverlayFieldSource destination (.dynamic type element entries))
       (aligned : pointer = ABI.alignTo pointer (ABI.layout destination.width element).alignment)
       (bounds : pointer + entries.length * (ABI.layout destination.width element).size ≤ bytes)
-      (sized : (core3 grow).memSize? reached.store.core destination.memory = some bytes)
-      (widthChanged : (core3 grow).memAddrType? reached.store.core destination.memory ≠ some destination.width)
-      (stores : reached.store = peer.store)
+      (sized : (core3 grow).memSize? reached.core destination.memory = some bytes)
+      (widthChanged : (core3 grow).memAddrType? reached.core destination.memory ≠ some destination.width)
+      (stores : PayloadPrefix.storePair reached = PayloadPrefix.storePair peer)
       (scheduler : DestructorSchedulerAlignment changes reached peer)
       (checked : let area := ABI.layout destination.width element
         reached.ctl = check.control (PayloadPrefix.checkedCollectionTail destination inst entries area index output pointer (.ok ()) >>= checkNext))
@@ -3400,7 +3408,7 @@ induction. Its trails still identify the removed original occurrences. -/
   | placementTrap {changes peer label next count canonLabels entered reason trailing finish route}
       (site : PayloadRoot.Site grow sig route)
       (install : GiveInstall bindings (specDispatch ready base) site.start label next)
-      (failed : PayloadPrefix.rootPlacement site.destination site.start.store (sig.payload site.tag) route.output = .error reason)
+      (failed : PayloadPrefix.rootPlacement site.destination site.start.core (sig.payload site.tag) route.output = .error reason)
       (checked : site.EntryTrap profile ready base (List.replicate count .tau ++ [.trap reason]))
       (canonical : ∀ place : ReturnFrame.Occurrence.Location,
         ReturnFrame.Occurrence.Prefix profile ready (specDispatch ready (LiveDispatch.host bindings base)) peer place canonLabels entered
@@ -3593,10 +3601,10 @@ def LiveStringReplay (profile : ProfileKind) (ready : HostReady (HostState sig))
   open PayloadPrefix ReturnFrame.Occurrence in
   let checkDispatch := specDispatch ready base
   let canonDispatch := specDispatch ready (LiveDispatch.host bindings base)
-  ∃ (store : CStore (core3 grow)) (result : Except TrapReason (StringFront length)) (labels : Trace grow sig),
-    let lhs := localLeafEnd left left.host store check.thread check.frames check.rest
+  ∃ (store : PayloadPrefix.StorePair (core3 grow)) (result : Except TrapReason (StringFront length)) (labels : Trace grow sig),
+    let lhs := localLeafEnd left left.host store.1 store.2 check.thread check.frames check.rest
       (fun front : StringFront length => front.remaining cx >>= checkNext) result
-    let rhs := localLeafEnd right right.host store canon.thread canon.frames canon.rest
+    let rhs := localLeafEnd right right.host store.1 store.2 canon.thread canon.frames canon.rest
       (fun front : StringFront length => front.remaining cx >>= canonNext) result
     LocalLeafLabels result labels ∧ CoreGrowthSteps profile ready checkDispatch left labels lhs ∧
     CoreGrowthSteps profile ready canonDispatch right labels rhs ∧
@@ -3619,7 +3627,7 @@ def LiveStringReplay (profile : ProfileKind) (ready : HostReady (HostState sig))
             Steps profile ready canonDispatch rhs (.tau :: canonLabels) reference ∧
             visible checkLabels = seen ∧ visible canonLabels = seen ∧
             HostFrame.Related.Paired (ReturnFrame.Extend older first second) reached reference ∧
-            Core3.Grows lhs.store.core reached.store.core ∧
+            Core3.Grows lhs.core reached.core ∧
             AllocatorMark profile ready base bindings older firstEntry secondEntry checkLabels canonLabels reached reference mark ∧
             OccurrenceTransport profile ready base bindings lhs rhs (.tau :: checkLabels) (.tau :: canonLabels) reached reference [mark] ∧
             index.Matches checkLabels canonLabels reference ∧
@@ -3689,7 +3697,7 @@ def StringRunSlice (profile : ProfileKind) (ready : HostReady (HostState sig))
     actual = checkLabels ++ trailing ∧
     PayloadPrefix.visible canonLabels = PayloadPrefix.visible checkLabels ∧
     OccurrenceTransport profile ready base bindings checked canonical checkLabels canonLabels reached peer marks ∧
-    reached.store = peer.store ∧ Steps profile ready (specDispatch ready base) reached trailing finish ∧
+    PayloadPrefix.storePair reached = PayloadPrefix.storePair peer ∧ Steps profile ready (specDispatch ready base) reached trailing finish ∧
     StringSliceEnd profile ready base bindings older describe reached peer trailing finish marks
 
 /-- The same reached string-shaped cut, with writer evidence indexed by
@@ -3702,7 +3710,7 @@ def StringRunSliceWithWriters (profile : ProfileKind) (ready : HostReady (HostSt
     (start incoming : Config (core3 grow) (HostState sig)) (actual : Trace grow sig) (finish : Config (core3 grow) (HostState sig)) : Prop :=
   ∃ checked canonical trailing left right marks, actual = checked ++ trailing ∧
     PayloadPrefix.visible canonical = PayloadPrefix.visible checked ∧
-    OccurrenceTransport profile ready base bindings start incoming checked canonical left right marks ∧ left.store = right.store ∧
+    OccurrenceTransport profile ready base bindings start incoming checked canonical left right marks ∧ PayloadPrefix.storePair left = PayloadPrefix.storePair right ∧
     Steps profile ready (specDispatch ready base) left trailing finish ∧
     VisitorWriterPath profile ready base bindings start incoming checked canonical left right ∧
     StringSliceEnd profile ready base bindings older describe left right trailing finish marks
@@ -3715,7 +3723,7 @@ def ComparedPaths (profile : ProfileKind) (ready : HostReady (HostState sig))
   ∃ checkLabels canonLabels,
     Steps profile ready (specDispatch ready base) leftStart checkLabels left ∧
     Steps profile ready (specDispatch ready (LiveDispatch.host bindings base)) rightStart canonLabels right ∧
-    PayloadPrefix.visible checkLabels = seen ∧ PayloadPrefix.visible canonLabels = seen ∧ left.store = right.store
+    PayloadPrefix.visible checkLabels = seen ∧ PayloadPrefix.visible canonLabels = seen ∧ PayloadPrefix.storePair left = PayloadPrefix.storePair right
 
 /-- A compared prefix with a shared trajectory for every source coordinate.
 The reached coordinate may differ from the source, or be absent on both sides. -/
@@ -3725,7 +3733,7 @@ def ComparedOccurrencePaths (profile : ProfileKind) (ready : HostReady (HostStat
     (left right : Config (core3 grow) (HostState sig)) : Prop :=
   ∃ checkLabels canonLabels,
     CoupledOccurrencePaths profile ready base bindings leftStart rightStart checkLabels canonLabels left right ∧
-    PayloadPrefix.visible checkLabels = seen ∧ PayloadPrefix.visible canonLabels = seen ∧ left.store = right.store
+    PayloadPrefix.visible checkLabels = seen ∧ PayloadPrefix.visible canonLabels = seen ∧ PayloadPrefix.storePair left = PayloadPrefix.storePair right
 
 /-- One pair of reached traces witnesses both the visible prefix and the
 transport of all enclosing marks. No temporary allocator mark remains open
@@ -3736,7 +3744,7 @@ def ComparedOccurrenceTransport (profile : ProfileKind) (ready : HostReady (Host
     (left right : Config (core3 grow) (HostState sig)) : Prop :=
   ∃ checkLabels canonLabels,
     OccurrenceTransport profile ready base bindings leftStart rightStart checkLabels canonLabels left right ∧
-    PayloadPrefix.visible checkLabels = seen ∧ PayloadPrefix.visible canonLabels = seen ∧ left.store = right.store
+    PayloadPrefix.visible checkLabels = seen ∧ PayloadPrefix.visible canonLabels = seen ∧ PayloadPrefix.storePair left = PayloadPrefix.storePair right
 
 /-- Cumulative all-location trails through the actual string plan. A finite
 callback path need not reach a pop. Only the installed frame's actual return
@@ -3752,10 +3760,10 @@ def LiveStringOccurrences (profile : ProfileKind) (ready : HostReady (HostState 
     (check canon : PayloadPrefix.Cursor (E := core3 grow) (HostState sig)) (seen : Trace grow sig)
     (leftBody : Config (core3 grow) (HostState sig) := left) (rightBody : Config (core3 grow) (HostState sig) := right) : Prop :=
   open PayloadPrefix ReturnFrame.Occurrence in
-  ∃ (store : CStore (core3 grow)) (result : Except TrapReason (StringFront length)) (labels : Trace grow sig),
-    let lhs := localLeafEnd left left.host store check.thread check.frames check.rest
+  ∃ (store : PayloadPrefix.StorePair (core3 grow)) (result : Except TrapReason (StringFront length)) (labels : Trace grow sig),
+    let lhs := localLeafEnd left left.host store.1 store.2 check.thread check.frames check.rest
       (fun front : StringFront length => front.remaining cx >>= checkNext) result
-    let rhs := localLeafEnd right right.host store canon.thread canon.frames canon.rest
+    let rhs := localLeafEnd right right.host store.1 store.2 canon.thread canon.frames canon.rest
       (fun front : StringFront length => front.remaining cx >>= canonNext) result
     LocalLeafLabels result labels ∧
     ComparedOccurrencePaths profile ready base bindings leftStart rightStart (seen ++ visible labels) lhs rhs ∧
@@ -3814,7 +3822,7 @@ def ComparedAllocatorPaths (profile : ProfileKind) (ready : HostReady (HostState
       Trail profile ready (specDispatch ready base) leftStart (some (.active 0 (depth + offset))) checkLabels left reached ∧
       Trail profile ready (specDispatch ready (LiveDispatch.host bindings base))
         rightStart (some (.active 0 (depth + offset))) canonLabels right reached) ∧
-    PayloadPrefix.visible checkLabels = seen ∧ PayloadPrefix.visible canonLabels = seen ∧ left.store = right.store
+    PayloadPrefix.visible checkLabels = seen ∧ PayloadPrefix.visible canonLabels = seen ∧ PayloadPrefix.storePair left = PayloadPrefix.storePair right
 
 /-- A continuation receives the visible history at its actual reached pair. -/
 abbrev TrailFinish (grow : SingleThreaded.GrowOracle) (sig : Signature) :=
@@ -3842,7 +3850,7 @@ def RefusalSink.Covers (sink : RefusalSink grow sig) (profile : ProfileKind) (re
     (base : HostImpl (core3 grow) (HostState sig)) (bindings : List (Binding sig))
     (start incoming : Config (core3 grow) (HostState sig)) (offset : Nat) : Prop :=
   ∀ next, sink.admits next → ∀ issue seen left right check,
-    left.ctl = check.control (next issue) → left.store = right.store →
+    left.ctl = check.control (next issue) → PayloadPrefix.storePair left = PayloadPrefix.storePair right →
     ComparedSlots profile ready base bindings start incoming seen left right offset → sink.exit next issue seen left right check
 
 abbrev FlatTrailFinish (grow : SingleThreaded.GrowOracle) (sig : Signature) :=
@@ -3856,12 +3864,12 @@ abbrev FlatFieldTrail (grow : SingleThreaded.GrowOracle) (sig : Signature) :=
 advance the sequence. Refusals use the checked error continuation; other
 exits are represented by the field's own path relation. -/
 def DerivesFlatFieldTrailWith (history : Trace grow sig → Config (core3 grow) (HostState sig) → Config (core3 grow) (HostState sig) → Prop)
-    (older : ReturnFrame.Substitutions (core3 grow) (HostState sig)) (origin : CStore (core3 grow))
+    (older : ReturnFrame.Substitutions (core3 grow) (HostState sig)) (origin : (core3 grow).Store (CanonHost (core3 grow)))
     (destination : RecordDestination) (inst : InstId) (sink : RefusalSink grow sig)
     (path : FlatFieldTrail grow sig) (item : Stored.Endpoints.RecordLower.Field) : Prop :=
   open Stored.Endpoints.RecordLower in
   ∀ index checkNext canonNext finish before left right check canon,
-    LinkedCallback.ChildFrameOver older left right check canon → Core3.Grows origin.core left.store.core →
+    LinkedCallback.ChildFrameOver older left right check canon → Core3.Grows origin left.core →
     history before left right →
     sink.admits (fun issue => checkNext (.error issue)) →
     left.ctl = check.control (OwnedMemory.Claims.Record.Effects.field recordClaims Limits.spec Quirks.none
@@ -3869,7 +3877,7 @@ def DerivesFlatFieldTrailWith (history : Trace grow sig → Config (core3 grow) 
     right.ctl = canon.control (CanonicalTree.field Limits.spec Quirks.none
       (destination.context inst) destination.width item .flat >>= canonNext) →
     (∀ words seen lhs rhs cursor peer, LinkedCallback.ChildFrameOver older lhs rhs cursor peer →
-      Core3.Grows origin.core lhs.store.core → history seen lhs rhs →
+      Core3.Grows origin lhs.core → history seen lhs rhs →
       lhs.ctl = cursor.control (checkNext (.ok words)) → rhs.ctl = peer.control (canonNext words) →
       finish words seen lhs rhs cursor peer) →
     path item index checkNext canonNext finish before left right check canon
@@ -3877,7 +3885,7 @@ def DerivesFlatFieldTrailWith (history : Trace grow sig → Config (core3 grow) 
 
 abbrev DerivesFlatFieldTrail (profile : ProfileKind) (ready : HostReady (HostState sig))
     (base : HostImpl (core3 grow) (HostState sig)) (bindings : List (Binding sig))
-    (older : ReturnFrame.Substitutions (core3 grow) (HostState sig)) (origin : CStore (core3 grow))
+    (older : ReturnFrame.Substitutions (core3 grow) (HostState sig)) (origin : (core3 grow).Store (CanonHost (core3 grow)))
     (start incoming : Config (core3 grow) (HostState sig)) (offset : Nat)
     (destination : RecordDestination) (inst : InstId) (sink : RefusalSink grow sig)
     (path : FlatFieldTrail grow sig) (item : Stored.Endpoints.RecordLower.Field) : Prop :=
@@ -3907,10 +3915,10 @@ def LiftsFieldPathsWith (history : Trace grow sig → Config (core3 grow) (HostS
   ∀ item index address left right check canon checkNext canonNext finish visit before,
     field item index address left right check canon checkNext canonNext finish →
     history before left right →
-    left.store = right.store →
+    PayloadPrefix.storePair left = PayloadPrefix.storePair right →
     sink.admits (fun issue => checkNext (.error issue)) →
     (∀ seen lhs rhs cursor peer,
-      history seen lhs rhs → lhs.store = rhs.store →
+      history seen lhs rhs → PayloadPrefix.storePair lhs = PayloadPrefix.storePair rhs →
       finish lhs rhs cursor peer → visit seen lhs rhs cursor peer) →
     paths item index address checkNext canonNext visit before left right check canon
 
@@ -3972,10 +3980,10 @@ def LiveStringPaths (profile : ProfileKind) (ready : HostReady (HostState sig))
   open PayloadPrefix ReturnFrame.Occurrence in
   let checkDispatch := specDispatch ready base
   let canonDispatch := specDispatch ready (LiveDispatch.host bindings base)
-  ∃ (store : CStore (core3 grow)) (result : Except TrapReason (StringFront length)) (labels : Trace grow sig),
-    let lhs := localLeafEnd left left.host store check.thread check.frames check.rest
+  ∃ (store : PayloadPrefix.StorePair (core3 grow)) (result : Except TrapReason (StringFront length)) (labels : Trace grow sig),
+    let lhs := localLeafEnd left left.host store.1 store.2 check.thread check.frames check.rest
       (fun front : StringFront length => front.remaining cx >>= checkNext) result
-    let rhs := localLeafEnd right right.host store canon.thread canon.frames canon.rest
+    let rhs := localLeafEnd right right.host store.1 store.2 canon.thread canon.frames canon.rest
       (fun front : StringFront length => front.remaining cx >>= canonNext) result
     LocalLeafLabels result labels ∧ Steps profile ready checkDispatch left labels lhs ∧ Steps profile ready canonDispatch right labels rhs ∧
     match result with
@@ -4022,8 +4030,8 @@ def CollectionRangeCut (profile : ProfileKind) (ready : HostReady (HostState sig
     (∃ steps, Steps profile ready checkedDispatch checked (List.replicate steps .tau ++ [.trap reason]) (StepDefs.trapCfg checked)) ∧
     (∃ steps, Steps profile ready canonDispatch canonical (List.replicate steps .tau ++ [.trap reason]) (StepDefs.trapCfg canonical))
   ∃ canonCursor : PayloadPrefix.Cursor (E := core3 grow) (HostState sig), ∃ bytes,
-    (core3 grow).memAddrType? checked.store.core destination.memory = some destination.width ∧
-    (core3 grow).memSize? checked.store.core destination.memory = some bytes ∧
+    (core3 grow).memAddrType? checked.core destination.memory = some destination.width ∧
+    (core3 grow).memSize? checked.core destination.memory = some bytes ∧
     LinkedCallback.ChildFrameOver older checked canonical cursor canonCursor ∧
     if pointer ≠ ABI.alignTo pointer area.alignment then traps .unalignedPointer
     else if pointer + count * area.size ≤ bytes then
@@ -4044,7 +4052,7 @@ def CollectionRangeTransport (profile : ProfileKind) (ready : HostReady (HostSta
     OccurrenceTransport profile ready base bindings leftStart rightStart checkTrace canonTrace checked canonical [some (.active 0 0)] →
     ∃ leftTail rightTail, OccurrenceTransport profile ready base bindings leftStart rightStart
       (checkTrace ++ leftTail) (canonTrace ++ rightTail) lhs rhs ∧
-      PayloadPrefix.visible leftTail = observed ∧ PayloadPrefix.visible rightTail = observed ∧ lhs.store = rhs.store ∧
+      PayloadPrefix.visible leftTail = observed ∧ PayloadPrefix.visible rightTail = observed ∧ PayloadPrefix.storePair lhs = PayloadPrefix.storePair rhs ∧
       PayloadPrefix.PairedLocalPath profile ready (specDispatch ready base) (specDispatch ready (LiveDispatch.host bindings base))
         checked canonical leftTail rightTail lhs rhs ∧ traceShape leftTail rightTail
 
@@ -4063,7 +4071,7 @@ structure CollectionPrepareSite (profile : ProfileKind) (ready : HostReady (Host
   read : PayloadPrefix.SilentLocalStep profile ready (specDispatch ready base) reader left
   checkedHost : reader.host = checked.host
   rawHost : right.host = canonical.host
-  sameStore : reader.store = right.store
+  sameStore : PayloadPrefix.storePair reader = PayloadPrefix.storePair right
 
 /-- Cumulative paths through the real collection return. A fresh verdict
 selects the checked continuation only; the canonical child program is still
@@ -4080,8 +4088,8 @@ def CollectionRangeOccurrences (profile : ProfileKind) (ready : HostReady (HostS
   let traps := fun reason => ComparedOccurrencePaths profile ready base bindings leftStart rightStart
     (seen ++ [.trap reason]) (StepDefs.trapCfg checked) (StepDefs.trapCfg canonical) ∧
     CollectionRangeTransport profile ready base bindings checked canonical (StepDefs.trapCfg checked) (StepDefs.trapCfg canonical) [.trap reason]
-  ∃ bytes, (core3 grow).memAddrType? checked.store.core destination.memory = some destination.width ∧
-    (core3 grow).memSize? checked.store.core destination.memory = some bytes ∧
+  ∃ bytes, (core3 grow).memAddrType? checked.core destination.memory = some destination.width ∧
+    (core3 grow).memSize? checked.core destination.memory = some bytes ∧
     if pointer ≠ ABI.alignTo pointer area.alignment then traps .unalignedPointer
     else if pointer + count * area.size ≤ bytes then
       ∃ canon : PayloadPrefix.Cursor (E := core3 grow) (HostState sig),
@@ -4124,10 +4132,10 @@ def LiveCollectionChildren (profile : ProfileKind) (ready : HostReady (HostState
     ComparedOccurrencePaths profile ready base bindings start incoming localSeen left right ∧
     ComparedOccurrenceTransport profile ready base bindings start incoming localSeen left right ∧
     LinkedCallback.ChildFrameOver older left right check canon ∧
-    (core3 grow).memAddrType? left.store.core destination.memory = some destination.width ∧
-    (core3 grow).memSize? left.store.core destination.memory = some bytes ∧
+    (core3 grow).memAddrType? left.core destination.memory = some destination.width ∧
+    (core3 grow).memSize? left.core destination.memory = some bytes ∧
     pointer = alignTo pointer area.alignment ∧ pointer + entries.length * area.size ≤ bytes ∧
-    Core3.Grows start.store.core left.store.core ∧
+    Core3.Grows start.core left.core ∧
     left.ctl = check.control (checkedCollectionTail destination inst entries area index output pointer (.ok ()) >>= checkNext) ∧
     right.ctl = canon.control (canonicalCollectionTail destination inst entries area output pointer mode >>= canonNext) ∧
     CollectionRangeTransport profile ready base bindings checked canonical left right [] ∧
@@ -4154,14 +4162,14 @@ def CollectionRangePaths (profile : ProfileKind) (ready : HostReady (HostState s
       (StepDefs.trapCfg checked) (StepDefs.trapCfg canonical) ∧
     ComparedOccurrenceTransport profile ready base bindings leftEntry rightEntry (localSeen ++ [.trap reason])
       (StepDefs.trapCfg checked) (StepDefs.trapCfg canonical)
-  ∃ bytes, (core3 grow).memSize? checked.store.core destination.memory = some bytes ∧
+  ∃ bytes, (core3 grow).memSize? checked.core destination.memory = some bytes ∧
     if pointer ≠ ABI.alignTo pointer area.alignment then trap .unalignedPointer
     else if pointer + entries.length * area.size ≤ bytes then
       ∀ issue, OwnedMemory.Claims.Record.prepare checked.store checked.host.writer (Field.listObjects entries) = .error issue →
         ∃ canon : PayloadPrefix.Cursor (E := core3 grow) (HostState sig),
           let stopped := { checked with ctl := check.control (refuse (wrap issue)) }
           let reference := { canonical with ctl := canon.control children }
-          checked.store = canonical.store ∧ ComparedSlots profile ready base bindings leftStart rightStart observed
+          PayloadPrefix.storePair checked = PayloadPrefix.storePair canonical ∧ ComparedSlots profile ready base bindings leftStart rightStart observed
             stopped reference offset ∧
           ComparedOccurrencePaths profile ready base bindings leftEntry rightEntry localSeen stopped reference ∧
           ComparedOccurrenceTransport profile ready base bindings leftEntry rightEntry localSeen stopped reference ∧
@@ -4212,7 +4220,7 @@ def LiveCollectionPaths (profile : ProfileKind) (ready : HostReady (HostState si
         CollectionRangePaths profile ready base bindings leftStart rightStart (leading ++ seen) offset destination area entries
           pointer finish reached cursor (fun issue => checkNext (.error issue)) (LinkedCallback.CollectionVisit.afterAllocation index)
           (canonicalCollectionTail destination inst entries area output pointer mode >>= canonNext) start incoming seen sink ∧
-        ∀ bytes, (core3 grow).memSize? finish.store.core destination.memory = some bytes →
+        ∀ bytes, (core3 grow).memSize? finish.core destination.memory = some bytes →
           pointer = alignTo pointer area.alignment → pointer + entries.length * area.size ≤ bytes →
           OwnedMemory.Claims.Record.prepare finish.store finish.host.writer (Field.listObjects entries) = .ok () →
           LiveCollectionChildren profile ready base bindings older destination inst type element entries index output checkNext
@@ -4241,7 +4249,7 @@ def LiveCollectionEntry (profile : ProfileKind) (ready : HostReady (HostState si
     let refusal := match issue with
       | .preflight reason => Issue.field index (.beforeAllocation reason)
       | reason => Issue.nested index reason
-    start.store = incoming.store ∧
+    PayloadPrefix.storePair start = PayloadPrefix.storePair incoming ∧
     incoming.ctl = canon.control (CanonicalTree.field Limits.spec Quirks.none
       (destination.context inst) destination.width (.dynamic type element entries) output >>= canonNext) ∧
     let stopped := { start with ctl := check.control (checkNext (.error refusal)) }
@@ -4249,7 +4257,7 @@ def LiveCollectionEntry (profile : ProfileKind) (ready : HostReady (HostState si
     ComparedOccurrencePaths profile ready base bindings start incoming [] stopped incoming ∧
     OccurrenceTransport profile ready base bindings start incoming [.tau, .tau] [] stopped incoming ∧
     sink.exit (fun reason => checkNext (.error reason)) refusal leading stopped incoming check
-  | .ok () => (core3 grow).memAddrType? incoming.store.core destination.memory = some destination.width →
+  | .ok () => (core3 grow).memAddrType? incoming.core destination.memory = some destination.width →
     LiveCollectionPaths profile ready base bindings older destination inst type element entries index output checkNext canonNext
       start incoming check canon visit leftStart rightStart leading offset sink
 
@@ -4271,7 +4279,7 @@ def CollectionSegmentThen (profile : ProfileKind) (ready : HostReady (HostState 
   ∃ (canon : PayloadPrefix.Cursor (E := core3 grow) (HostState sig)) (outcome : PayloadPrefix.Outcome Result)
     (checkLabels canonLabels : Trace grow sig) (left right : Config (core3 grow) (HostState sig)),
     Steps profile ready checkedDispatch checked checkLabels left ∧ Steps profile ready canonDispatch canonical canonLabels right ∧
-    left.store = right.store ∧ PayloadPrefix.visible checkLabels = PayloadPrefix.visible canonLabels ∧
+    PayloadPrefix.storePair left = PayloadPrefix.storePair right ∧ PayloadPrefix.visible checkLabels = PayloadPrefix.visible canonLabels ∧
     match outcome with
     | .trapped reason => left.ctl = [] ∧ right.ctl = [] ∧ ∃ leading, PayloadPrefix.visible canonLabels = leading ++ [.trap reason]
     | .returned value => LinkedCallback.ChildFrameOver older left right check canon ∧
@@ -4294,9 +4302,9 @@ abbrev CollectionSegment (profile : ProfileKind) (ready : HostReady (HostState s
     (check : PayloadPrefix.Cursor (E := core3 grow) (HostState sig)) {Result : Type}
     (checkNext : Except Stored.Endpoints.RecordLower.Issue Result → Session grow sig (Ret (core3 grow)))
     (canonNext : Result → Session grow sig (Ret (core3 grow))) (offset : Nat)
-    (stopsAt : Session grow sig (Ret (core3 grow)) → Prop) (keep : CStore (core3 grow) → Prop := fun _ => True) : Prop :=
+    (stopsAt : Session grow sig (Ret (core3 grow)) → Prop) (keep : PayloadPrefix.StorePair (core3 grow) → Prop := fun _ => True) : Prop :=
   CollectionSegmentThen profile ready base bindings older checked canonical check checkNext canonNext offset stopsAt
-    (fun _ left _ _ => keep left.store)
+    (fun _ left _ _ => keep (PayloadPrefix.storePair left))
 
 /-- The specialization in which a failed fresh preparation stops before
 any child executes. -/
@@ -4370,9 +4378,9 @@ def LiveValueCommit (profile : ProfileKind) (ready : HostReady (HostState sig))
     (finish : output.Result → LinkedCallback.MemorySequence.Finish grow sig) : LinkedCallback.MemorySequence.Finish grow sig :=
   fun left right check canon =>
   open PayloadPrefix in
-  ∃ (store : CStore (core3 grow)) (result : Except TrapReason output.Result) (labels : Trace grow sig),
-    let lhs := localLeafEnd left left.host store check.thread check.frames check.rest (fun value => checkNext (.ok value)) result
-    let rhs := localLeafEnd right right.host store canon.thread canon.frames canon.rest canonNext result
+  ∃ (store : PayloadPrefix.StorePair (core3 grow)) (result : Except TrapReason output.Result) (labels : Trace grow sig),
+    let lhs := localLeafEnd left left.host store.1 store.2 check.thread check.frames check.rest (fun value => checkNext (.ok value)) result
+    let rhs := localLeafEnd right right.host store.1 store.2 canon.thread canon.frames canon.rest canonNext result
     LocalLeafLabels result labels ∧
     CoreGrowthSteps profile ready (specDispatch ready base) left labels lhs ∧
     CoreGrowthSteps profile ready (specDispatch ready (LiveDispatch.host bindings base)) right labels rhs ∧
@@ -4513,9 +4521,9 @@ def LiveMapEntryThen (profile : ProfileKind) (ready : HostReady (HostState sig))
     let valCanon := fun () => mapValueProgram destination inst mode value afterKey canonNext
     let atKey := { right with ctl := canon.control (mapKeyBody destination inst slot mode key value canonNext destination.width) }
     ∃ keyRead, visible keyRead = [] ∧ (∀ place, Prefix profile ready canonical right place keyRead atKey place) ∧
-    ∃ (store : CStore (core3 grow)) (result : Except TrapReason Unit) (checkLabels canonLabels : Trace grow sig),
-      let lhs := localLeafEnd left left.host store check.thread check.frames check.rest valCheck result
-      let rhs := localLeafEnd atKey right.host store canon.thread canon.frames canon.rest valCanon result
+    ∃ (store : PayloadPrefix.StorePair (core3 grow)) (result : Except TrapReason Unit) (checkLabels canonLabels : Trace grow sig),
+      let lhs := localLeafEnd left left.host store.1 store.2 check.thread check.frames check.rest valCheck result
+      let rhs := localLeafEnd atKey right.host store.1 store.2 canon.thread canon.frames canon.rest valCanon result
       Steps profile ready checked left checkLabels lhs ∧ LocalSteps profile ready canonical atKey canonLabels rhs ∧
       visible checkLabels = visible canonLabels ∧
       OccurrenceTransport profile ready base bindings left atKey checkLabels canonLabels lhs rhs ∧
@@ -4625,7 +4633,7 @@ def LocalPathsThen (profile : ProfileKind) (ready : HostReady (HostState sig))
     lhs.ctl = [] ∧ rhs.ctl = []) ∨
   (∃ more lhs rhs check canon,
     ComparedSlots profile ready base bindings start incoming (seen ++ more) lhs rhs offset ∧
-    lhs.store = rhs.store ∧ finish (seen ++ more) lhs rhs check canon)
+    PayloadPrefix.storePair lhs = PayloadPrefix.storePair rhs ∧ finish (seen ++ more) lhs rhs check canon)
 
 /-- A local field or flat coercion suffix with exact all-location paths from
 its reached entry. These can be rebased even when an older occurrence is
@@ -4877,7 +4885,7 @@ traps retain the reached prefix. A fresh reservation failure stops canonical
 before the child program, and only a successful reservation enters it. -/
 def CollectionOccurrenceRangeThen (profile : ProfileKind) (ready : HostReady (HostState sig))
     (base : HostImpl (core3 grow) (HostState sig)) (bindings : List (Binding sig))
-    (older : ReturnFrame.Substitutions (core3 grow) (HostState sig)) (origin : CStore (core3 grow))
+    (older : ReturnFrame.Substitutions (core3 grow) (HostState sig)) (origin : (core3 grow).Store (CanonHost (core3 grow)))
     (start incoming leftEntry rightEntry checked canonical : Config (core3 grow) (HostState sig)) (seen localSeen : Trace grow sig)
     (destination : RecordDestination) (area : ABI.Layout) (entries : List Stored.Endpoints.RecordLower.Field)
     (pointer : Nat) (check : PayloadPrefix.Cursor (E := core3 grow) (HostState sig))
@@ -4889,7 +4897,7 @@ def CollectionOccurrenceRangeThen (profile : ProfileKind) (ready : HostReady (Ho
     (StepDefs.trapCfg checked) (StepDefs.trapCfg canonical) ∧
     ComparedOccurrenceTransport profile ready base bindings leftEntry rightEntry (localSeen ++ [.trap reason])
       (StepDefs.trapCfg checked) (StepDefs.trapCfg canonical)
-  ∃ bytes, (core3 grow).memSize? checked.store.core destination.memory = some bytes ∧
+  ∃ bytes, (core3 grow).memSize? checked.core destination.memory = some bytes ∧
     if pointer ≠ ABI.alignTo pointer area.alignment then trap .unalignedPointer
     else if pointer + entries.length * area.size ≤ bytes then
       (∀ issue, OwnedMemory.Claims.Record.prepare checked.store checked.host.writer (Field.listObjects entries) = .error issue →
@@ -4903,9 +4911,9 @@ def CollectionOccurrenceRangeThen (profile : ProfileKind) (ready : HostReady (Ho
         ∃ left right canon, ComparedOccurrencePaths profile ready base bindings start incoming seen left right ∧
           ComparedOccurrenceTransport profile ready base bindings leftEntry rightEntry localSeen left right ∧
           LinkedCallback.ChildFrameOver older left right check canon ∧
-          (core3 grow).memAddrType? left.store.core destination.memory = some destination.width ∧
-          (core3 grow).memSize? left.store.core destination.memory = some bytes ∧
-          Core3.Grows origin.core left.store.core ∧
+          (core3 grow).memAddrType? left.core destination.memory = some destination.width ∧
+          (core3 grow).memSize? left.core destination.memory = some bytes ∧
+          Core3.Grows origin left.core ∧
           left.ctl = check.control checkedChildren ∧ right.ctl = canon.control canonicalChildren ∧
           CollectionRangeTransport profile ready base bindings checked canonical left right [] ∧
           visit bytes seen left right check canon)
@@ -4942,7 +4950,7 @@ def LiveCollectionOccurrenceEntry (profile : ProfileKind) (ready : HostReady (Ho
     let leftEntry := collectionEntry destination inst area entries.length (specDispatch ready base) left check first
     let rightEntry := collectionEntry destination inst area entries.length (specDispatch ready (LiveDispatch.host bindings base))
       right canon second
-    (core3 grow).memAddrType? right.store.core destination.memory = some destination.width →
+    (core3 grow).memAddrType? right.core destination.memory = some destination.width →
     PairedAllocatorInstall profile ready base bindings older first second left right leftEntry rightEntry 3 2 ∧
     ∀ {pathIndex seen finish}, AllocatorCallbackPrefix profile ready base bindings older first second leftEntry rightEntry pathIndex seen finish →
       ∃ checkLabels canonLabels reached mark,
@@ -4954,7 +4962,7 @@ def LiveCollectionOccurrenceEntry (profile : ProfileKind) (ready : HostReady (Ho
         pathIndex.Matches checkLabels canonLabels reached ∧
         ∀ pointer cursor, mark = some (.active 0 0) →
           finish.ctl = { cursor with frames := .prog first :: cursor.frames }.control (.pure (.nat pointer)) →
-          CollectionOccurrenceRangeThen profile ready base bindings older left.store start incoming left right finish reached (before ++ seen) seen
+          CollectionOccurrenceRangeThen profile ready base bindings older left.core start incoming left right finish reached (before ++ seen) seen
             destination area entries pointer cursor (fun issue => checkNext (.error issue))
             (LinkedCallback.CollectionVisit.afterAllocation index)
             (checkedCollectionTail destination inst entries area index output pointer (.ok ()) >>= checkNext)
@@ -4979,14 +4987,14 @@ def leafOccurrencePaths (profile : ProfileKind) (ready : HostReady (HostState si
 abbrev StringKeyReplay (profile : ProfileKind) (ready : HostReady (HostState sig))
     (base : HostImpl (core3 grow) (HostState sig)) (bindings : List (Binding sig))
     (older : ReturnFrame.Substitutions (core3 grow) (HostState sig))
-    (origin : CStore (core3 grow)) (destination : RecordDestination) (inst : InstId)
+    (origin : (core3 grow).Store (CanonHost (core3 grow))) (destination : RecordDestination) (inst : InstId)
     (key : LinkedCallback.StringField) (address : Nat)
     (left right : Config (core3 grow) (HostState sig)) (check canon : PayloadPrefix.Cursor (E := core3 grow) (HostState sig))
     (checkNext : Except Stored.Endpoints.RecordLower.Issue Unit → Session grow sig (Ret (core3 grow)))
     (canonNext : Unit → Session grow sig (Ret (core3 grow))) : Prop :=
   StringKeyThen profile ready base bindings older destination inst key address left right check canon checkNext canonNext
     (fun _ lhs rhs cursor peer =>
-      LinkedCallback.ChildFrameOver older lhs rhs cursor peer ∧ Core3.Grows origin.core lhs.store.core ∧
+      LinkedCallback.ChildFrameOver older lhs rhs cursor peer ∧ Core3.Grows origin lhs.core ∧
       PayloadPrefix.StringLocalCutBetween profile ready (specDispatch ready base)
         (specDispatch ready (LiveDispatch.host bindings base)) lhs rhs cursor peer
         (fun result => checkNext (.ok result)) canonNext true)
@@ -5016,9 +5024,9 @@ def LiveStringMapEntryThen (profile : ProfileKind) (ready : HostReady (HostState
         (fun _ lhs rhs cursor peer =>
           let checkDispatch := specDispatch ready base
           let canonDispatch := specDispatch ready (LiveDispatch.host bindings base)
-          ∃ (store : CStore (core3 grow)) (result : Except TrapReason Unit) (labels : Trace grow sig),
-            let checkEnd := localLeafEnd lhs lhs.host store cursor.thread cursor.frames cursor.rest (fun res => checked (.ok res)) result
-            let canonEnd := localLeafEnd rhs rhs.host store peer.thread peer.frames peer.rest canonical result
+          ∃ (store : PayloadPrefix.StorePair (core3 grow)) (result : Except TrapReason Unit) (labels : Trace grow sig),
+            let checkEnd := localLeafEnd lhs lhs.host store.1 store.2 cursor.thread cursor.frames cursor.rest (fun res => checked (.ok res)) result
+            let canonEnd := localLeafEnd rhs rhs.host store.1 store.2 peer.thread peer.frames peer.rest canonical result
             LocalLeafLabels result labels ∧ CoreGrowthSteps profile ready checkDispatch lhs labels checkEnd ∧
             CoreGrowthSteps profile ready canonDispatch rhs labels canonEnd ∧
             OccurrenceTransport profile ready base bindings lhs rhs labels labels checkEnd canonEnd ∧
@@ -5246,9 +5254,9 @@ def LiveLocalFieldThen (profile : ProfileKind) (ready : HostReady (HostState sig
     (check canon : PayloadPrefix.Cursor (E := core3 grow) (HostState sig)) : Prop :=
   let checked := specDispatch ready base
   let canonical := specDispatch ready (LiveDispatch.host bindings base)
-  ∃ (store : CStore (core3 grow)) (result : Except TrapReason Unit) (lhsLabels rhsLabels : Trace grow sig),
-    let lhs := localLeafEnd left left.host store check.thread check.frames check.rest (fun res => checkNext (.ok res)) result
-    let rhs := localLeafEnd right right.host store canon.thread canon.frames canon.rest canonNext result
+  ∃ (store : PayloadPrefix.StorePair (core3 grow)) (result : Except TrapReason Unit) (lhsLabels rhsLabels : Trace grow sig),
+    let lhs := localLeafEnd left left.host store.1 store.2 check.thread check.frames check.rest (fun res => checkNext (.ok res)) result
+    let rhs := localLeafEnd right right.host store.1 store.2 canon.thread canon.frames canon.rest canonNext result
     Steps profile ready checked left lhsLabels lhs ∧ Steps profile ready canonical right rhsLabels rhs ∧
     PayloadPrefix.visible lhsLabels = PayloadPrefix.visible rhsLabels ∧
     OccurrenceTransport profile ready base bindings left right lhsLabels rhsLabels lhs rhs ∧
@@ -5272,9 +5280,9 @@ def LiveSumThen (profile : ProfileKind) (ready : HostReady (HostState sig))
   let canonical := specDispatch ready (LiveDispatch.host bindings base)
   let lhsNext := sumCheckedNext destination inst selected index addr checkNext
   let rhsNext := sumCanonicalNext destination inst selected addr canonNext
-  ∃ (store : CStore (core3 grow)) (result : Except TrapReason Unit) (lhsLabels rhsLabels : Trace grow sig),
-    let lhs := localLeafEnd left left.host store check.thread check.frames check.rest lhsNext result
-    let rhs := localLeafEnd right right.host store canon.thread canon.frames canon.rest rhsNext result
+  ∃ (store : PayloadPrefix.StorePair (core3 grow)) (result : Except TrapReason Unit) (lhsLabels rhsLabels : Trace grow sig),
+    let lhs := localLeafEnd left left.host store.1 store.2 check.thread check.frames check.rest lhsNext result
+    let rhs := localLeafEnd right right.host store.1 store.2 canon.thread canon.frames canon.rest rhsNext result
     Steps profile ready checked left lhsLabels lhs ∧ Steps profile ready canonical right rhsLabels rhs ∧
     visible lhsLabels = visible rhsLabels ∧
     OccurrenceTransport profile ready base bindings left right lhsLabels rhsLabels lhs rhs ∧
@@ -6070,7 +6078,7 @@ when its first instruction is a flat-map width read. -/
 def StringKeyNominalValue (profile : ProfileKind) (ready : HostReady (HostState sig))
     (base : HostImpl (core3 grow) (HostState sig)) (bindings : List (Binding sig))
     (older : ReturnFrame.Substitutions (core3 grow) (HostState sig))
-    (origin : CStore (core3 grow)) (destination : RecordDestination) (inst : InstId) (element : Stored.TypeOf)
+    (origin : (core3 grow).Store (CanonHost (core3 grow))) (destination : RecordDestination) (inst : InstId) (element : Stored.TypeOf)
     (output : Stored.Lower.Output) (key : LinkedCallback.StringField) (value : Stored.Endpoints.RecordLower.Field)
     (address issueIndex : Nat) (left right : Config (core3 grow) (HostState sig))
     (check canon : PayloadPrefix.Cursor (E := core3 grow) (HostState sig))
@@ -6089,7 +6097,7 @@ def StringKeyNominalValue (profile : ProfileKind) (ready : HostReady (HostState 
   StringKeyReplay profile ready base bindings older origin destination inst key address left right check canon checked (fun _ => pending) →
   StringKeyThen profile ready base bindings older destination inst key address left right check canon checked (fun _ => pending)
     (fun _ lhs rhs cursor _ => CollectionSegment profile ready base bindings older lhs rhs cursor checkNext canonNext 0
-      (· = pending) (fun reached => Core3.Grows origin.core reached.core))
+      (· = pending) (fun reached => Core3.Grows origin reached.2))
 
 /-- Cut the actual map traversal at its selected entry and preserve its exact
 remainder. Both the successful continuation and the stopped suffix retain the
@@ -6098,13 +6106,13 @@ def LinkedStringMapEntry (profile : ProfileKind) (ready : HostReady (HostState s
     (base : HostImpl (core3 grow) (HostState sig)) (bindings : List (Binding sig))
     (older : ReturnFrame.Substitutions (core3 grow) (HostState sig)) {route : GiveEffectRoute}
     (site : PayloadRoot.Site grow sig route) (element : Stored.TypeOf) (entries : List Stored.Endpoints.RecordLower.Field)
-    (index : Fin entries.length) (origin : CStore (core3 grow)) (basePtr : Nat)
+    (index : Fin entries.length) (origin : (core3 grow).Store (CanonHost (core3 grow))) (basePtr : Nat)
     (left right : Config (core3 grow) (HostState sig)) (check canon : PayloadPrefix.Cursor (E := core3 grow) (HostState sig))
     (checkNext : Except Stored.Endpoints.RecordLower.Issue Unit → Session grow sig (Ret (core3 grow)))
     (canonNext : Unit → Session grow sig (Ret (core3 grow)))
     (next : Config (core3 grow) (HostState sig) → Config (core3 grow) (HostState sig) →
       PayloadPrefix.Cursor (E := core3 grow) (HostState sig) → PayloadPrefix.Cursor (E := core3 grow) (HostState sig) → Prop :=
-        fun lhs _ _ _ => Core3.Grows origin.core lhs.store.core) : Prop :=
+        fun lhs _ _ _ => Core3.Grows origin lhs.core) : Prop :=
   open Stored.Endpoints.RecordLower ABI in
   let destination := site.destination
   let cx := destination.context site.inst
@@ -6162,7 +6170,7 @@ def LinkedStringMapTraversal (profile : ProfileKind) (ready : HostReady (HostSta
     (base : HostImpl (core3 grow) (HostState sig)) (bindings : List (Binding sig))
     (older : ReturnFrame.Substitutions (core3 grow) (HostState sig)) {route : GiveEffectRoute}
     (site : PayloadRoot.Site grow sig route) (element : Stored.TypeOf) (entries : List Stored.Endpoints.RecordLower.Field)
-    (index : Nat) (origin : CStore (core3 grow)) (basePtr : Nat)
+    (index : Nat) (origin : (core3 grow).Store (CanonHost (core3 grow))) (basePtr : Nat)
     (left right : Config (core3 grow) (HostState sig)) (check canon : PayloadPrefix.Cursor (E := core3 grow) (HostState sig))
     (checkNext : Except Stored.Endpoints.RecordLower.Issue Unit → Session grow sig (Ret (core3 grow)))
     (canonNext : Unit → Session grow sig (Ret (core3 grow)))
@@ -6178,7 +6186,7 @@ def LinkedStringMapTraversal (profile : ProfileKind) (ready : HostReady (HostSta
     else
       LinkedCallback.ChildFrameOver older left right check canon ∧
         left.ctl = check.control (checkNext (.ok ())) ∧ right.ctl = canon.control (canonNext ()) ∧
-        Core3.Grows origin.core left.store.core ∧ finish left right check canon
+        Core3.Grows origin left.core ∧ finish left right check canon
 termination_by entries.length - index
 
 /-- The actual post-prepare map body for either public give. Only a complete
@@ -6189,7 +6197,7 @@ def LinkedStringMapBody (profile : ProfileKind) (ready : HostReady (HostState si
     (site : PayloadRoot.Site grow sig route) (element : Stored.TypeOf) (entries : List Stored.Endpoints.RecordLower.Field)
     (basePtr : Nat) (left right : Config (core3 grow) (HostState sig))
     (check canon : PayloadPrefix.Cursor (E := core3 grow) (HostState sig))
-    (index : Nat := 0) (origin : CStore (core3 grow) := left.store) : Prop :=
+    (index : Nat := 0) (origin : (core3 grow).Store (CanonHost (core3 grow)) := left.core) : Prop :=
   let publish : Session grow sig route.output.Result := Stored.Endpoints.ListLower.publish
     (site.destination.context site.inst) site.destination.width basePtr entries.length route.output
   let checkTail := PayloadPrefix.checkedSequenceNext (.nested 0) (fun (_ : Unit) => publish >>= fun value => pure (.ok value)) site.reply
@@ -6247,7 +6255,7 @@ def CollectionSegmentReplies (profile : ProfileKind) (ready : HostReady (HostSta
     (left right : Config (core3 grow) (HostState sig)),
     Steps profile ready (specDispatch ready base) checked checkLabels left ∧
     Steps profile ready (specDispatch ready (LiveDispatch.host bindings base)) canonical canonLabels right ∧
-    left.store = right.store ∧ PayloadPrefix.visible checkLabels = PayloadPrefix.visible canonLabels ∧
+    PayloadPrefix.storePair left = PayloadPrefix.storePair right ∧ PayloadPrefix.visible checkLabels = PayloadPrefix.visible canonLabels ∧
     match outcome with
     | .returned value => ∃ before canonBefore checkBody canonBody,
         checkLabels = checkBody ++ [.tau, .tau, .tau] ∧ canonLabels = canonBody ++ [.tau] ∧
@@ -6284,13 +6292,13 @@ def publicRefusalSink (profile : ProfileKind) (ready : HostReady (HostState sig)
   nested _ closed index issue := closed (.nested index issue)
   exit next issue observed lhs rhs cursor :=
     ∃ reported, next issue = site.reply (.error reported) ∧
-      ComparedSlots profile ready base bindings site.checked entered observed lhs rhs ∧ lhs.store = rhs.store ∧
+      ComparedSlots profile ready base bindings site.checked entered observed lhs rhs ∧ PayloadPrefix.storePair lhs = PayloadPrefix.storePair rhs ∧
       ∃ (segments : List (Seg (core3 grow) (HostState sig))) (checkBody canonBody : Trace grow sig),
         let reply := route.reply site.destination site.start.host.nextTicket (.error reported)
         let resumed :=
           { lhs with
             host := lhs.host.record reply.1
-            ctl := ⟨cursor.thread, .core ((core3 grow).resume lhs.store.core site.core (.values reply.2)) site.resume,
+            ctl := ⟨cursor.thread, .core ((core3 grow).resume lhs.core site.core (.values reply.2)) site.resume,
               segments⟩ :: cursor.rest }
         PayloadPrefix.visible checkBody = observed ∧ PayloadPrefix.visible canonBody = observed ∧
         (∀ dispatch place, ReturnFrame.Occurrence.Trail profile ready dispatch lhs (some place) [.tau, .tau, .tau] resumed
@@ -6397,7 +6405,7 @@ def PublicOccurrenceExit (profile : ProfileKind) (ready : HostReady (HostState s
   open ReturnFrame.Occurrence in
   ∃ checkBody canonBody mark,
     CoupledOccurrencePaths profile ready base bindings site.checked entered checkBody canonBody left right ∧
-    PayloadPrefix.visible checkBody = seen ∧ PayloadPrefix.visible canonBody = seen ∧ left.store = right.store ∧
+    PayloadPrefix.visible checkBody = seen ∧ PayloadPrefix.visible canonBody = seen ∧ PayloadPrefix.storePair left = PayloadPrefix.storePair right ∧
     Trail profile ready (specDispatch ready base) site.checked (some (.active 0 0)) checkBody left mark ∧
     Trail profile ready (specDispatch ready (LiveDispatch.host bindings base)) entered (some (.active 0 0)) canonBody right mark ∧
     (mark = some (.active 0 0) →
@@ -6583,8 +6591,8 @@ def CollectionReturnFailure (profile : ProfileKind) (ready : HostReady (HostStat
   let trap := fun reason => ∃ leftCount rightCount,
     Steps profile ready checkedDispatch checked (List.replicate leftCount .tau ++ [.trap reason]) (StepDefs.trapCfg checked) ∧
     Steps profile ready canonDispatch canonical (List.replicate rightCount .tau ++ [.trap reason]) (StepDefs.trapCfg canonical)
-  checked.store = canonical.store ∧ ∃ bytes,
-    (core3 grow).memSize? checked.store.core site.destination.memory = some bytes ∧
+  PayloadPrefix.storePair checked = PayloadPrefix.storePair canonical ∧ ∃ bytes,
+    (core3 grow).memSize? checked.core site.destination.memory = some bytes ∧
     if pointer ≠ alignTo pointer area.alignment then trap .unalignedPointer
     else if pointer + entries.length * area.size ≤ bytes then
       ∀ issue, OwnedMemory.Claims.Record.prepare checked.store checked.host.writer (Field.listObjects entries) = .error issue →
@@ -6596,7 +6604,7 @@ def CollectionReturnFailure (profile : ProfileKind) (ready : HostReady (HostStat
           Steps profile ready checkedDispatch checked (lhs ++ [.tau, .tau, .tau])
             { checked with
               host := checked.host.record reply.1
-              ctl := ⟨check.thread, .core ((core3 grow).resume checked.store.core site.core (.values reply.2)) site.resume,
+              ctl := ⟨check.thread, .core ((core3 grow).resume checked.core site.core (.values reply.2)) site.resume,
                 segments⟩ :: check.rest } ∧
           ReturnFrame.Occurrence.RetainsBelowTop profile ready canonDispatch canonical rhs
             { canonical with ctl := canon.control child }
@@ -6802,7 +6810,7 @@ inductive NestedPlan (bindings : List (Binding sig)) (profile : ProfileKind) (re
       NestedPlan bindings profile ready base start (List.replicate 17 .tau) resolve.committed
   | poll {start target index result suffix} (poll : ComponentCall.Delivery.ParkedPoll start target profile)
       (pending : ComponentCall.Delivery.PendingAt start.store target index)
-      (branch : BufferBranch start.store poll.memory (flatNat poll.out) result suffix) :
+      (branch : BufferBranch start.core poll.memory (flatNat poll.out) result suffix) :
       NestedPlan bindings profile ready base start (pollLabels poll ++ suffix)
         (result.finish (pollReply poll index) { start with store := StepDefs.lockdownSt poll.delivered, ctl := [] })
   | waitBlock {start} (wait : ComponentCall.Delivery.ParkedWait start) (empty : start.store.wsetHasEvent wait.ws = false) :
@@ -6818,7 +6826,7 @@ inductive NestedPlan (bindings : List (Binding sig)) (profile : ProfileKind) (re
       (delivery : ComponentCall.Delivery.WaitDelivery wait start profile target)
       (focused : start.ctl = ⟨some wait.thread, .prog wait.takeEvent, .core wait.core wait.next :: wait.segments⟩ :: start.ctl.drop 1)
       (pending : ComponentCall.Delivery.PendingAt start.store target index)
-      (branch : BufferBranch delivery.delivered wait.memory (flatNat wait.out) result suffix) :
+      (branch : BufferBranch start.core wait.memory (flatNat wait.out) result suffix) :
       NestedPlan bindings profile ready base start (delivery.labels ++ suffix)
         (result.finish (delivery.resumed index) { start with store := StepDefs.lockdownSt delivery.delivered, ctl := [] })
   | cancelReturned {start target index} (cancel : ComponentCall.Delivery.ParkedCancel start target)
@@ -6875,7 +6883,7 @@ inductive NestedPlan (bindings : List (Binding sig)) (profile : ProfileKind) (re
       (checkedBody : Steps profile ready (specDispatch ready base) site.checked checkLabels reached)
       (body : NestedPlan bindings profile ready base (site.reference site.referenceReply) referenceLabels reference)
       (stop : GiveStop site check phase referenceLabels reached reference)
-      (store : reached.store = reference.store)
+      (store : PayloadPrefix.storePair reached = PayloadPrefix.storePair reference)
       (seen : PayloadPrefix.visible checkLabels = PayloadPrefix.visible referenceLabels) :
       NestedPlan bindings profile ready base site.start (entryLabels ++ checkLabels) reached
 
@@ -6963,7 +6971,7 @@ inductive NestedCut (bindings : List (Binding sig)) (profile : ProfileKind) (rea
       (checkedBody : Steps profile ready (specDispatch ready base) site.checked checkLabels checked)
       (referenceBody : Steps profile ready (specDispatch ready (host bindings base)) liveStart liveLabels reached)
       (paired : HostFrame.Related.Paired older reference reached)
-      (store : checked.store = reached.store)
+      (store : PayloadPrefix.storePair checked = PayloadPrefix.storePair reached)
       (seen : PayloadPrefix.visible checkLabels = PayloadPrefix.visible liveLabels) :
       NestedCut bindings profile ready base older reached
 
@@ -7070,17 +7078,17 @@ def PublicCollectionRefusalOccurrences (profile : ProfileKind) (ready : HostRead
   open Stored.Endpoints.RecordLower ABI PayloadPrefix ReturnFrame.Occurrence in
   let area := layout site.destination.width element
   let mode := CanonicalTree.EntryMode.forOutput site.destination.width type route.output
-  ∀ bytes, (core3 grow).memSize? checked.store.core site.destination.memory = some bytes →
+  ∀ bytes, (core3 grow).memSize? checked.core site.destination.memory = some bytes →
     pointer = alignTo pointer area.alignment → pointer + entries.length * area.size ≤ bytes →
     ∀ issue, OwnedMemory.Claims.Record.prepare checked.store checked.host.writer (Field.listObjects entries) = .error issue →
       let reply := route.reply site.destination site.start.host.nextTicket (.error (LinkedCallback.CollectionVisit.afterAllocation 0 issue))
       let child := canonicalCollectionTail site.destination site.inst entries area route.output pointer mode >>= site.referenceReply
       ∃ (canon : Cursor (E := core3 grow) (HostState sig)) (segments : List (Seg (core3 grow) (HostState sig)))
           (checkLabels canonLabels : Trace grow sig),
-        let resumed := (core3 grow).resume checked.store.core site.core (.values reply.2)
+        let resumed := (core3 grow).resume checked.core site.core (.values reply.2)
         let left := { checked with host := checked.host.record reply.1, ctl := ⟨cursor.thread, .core resumed site.resume, segments⟩ :: cursor.rest }
         let right := { canonical with ctl := canon.control child }
-        visible checkLabels = seen ∧ visible canonLabels = seen ∧ left.store = right.store ∧
+        visible checkLabels = seen ∧ visible canonLabels = seen ∧ PayloadPrefix.storePair left = PayloadPrefix.storePair right ∧
         ∀ mark : Option Location, ∃ atReply,
           Trail profile ready (specDispatch ready base) site.start mark checkLabels left
             (atReply.bind (Edit.pop : Edit (core3 grow) (HostState sig)).follow) ∧
@@ -7132,12 +7140,12 @@ inductive ReachedRecursiveRoot (profile : ProfileKind) (ready : HostReady (HostS
         site.start (some place) (labels ++ [.tau, .tau, .tau]) (site.refusedReply issue) (some place))
       (pending : PendingRecursiveRoot profile ready bindings callees older site incoming)
   | placementTrap {reason count}
-      (verdict : PayloadPrefix.rootPlacement site.destination site.start.store (sig.payload site.tag) route.output = .error reason)
+      (verdict : PayloadPrefix.rootPlacement site.destination site.start.core (sig.payload site.tag) route.output = .error reason)
       (checked : site.EntryTrap profile ready (ComponentCall.hostWithComponent bindings callees)
         (List.replicate count .tau ++ [.trap reason]))
       (pending : PendingRecursiveRoot profile ready bindings callees older site incoming)
   | placed {labels} (silent : PayloadPrefix.visible labels = [])
-      (verdict : PayloadPrefix.rootPlacement site.destination site.start.store (sig.payload site.tag) route.output = .ok ())
+      (verdict : PayloadPrefix.rootPlacement site.destination site.start.core (sig.payload site.tag) route.output = .ok ())
       (prepared : OwnedMemory.Claims.Record.prepare site.start.store site.start.host.writer site.field.objects = .ok ())
       (checked : site.EntryPrefix profile ready (ComponentCall.hostWithComponent bindings callees) labels site.checked)
       (pending : PendingRecursiveRoot profile ready bindings callees older site incoming)
@@ -7196,7 +7204,7 @@ inductive RecursiveRequestCut (profile : ProfileKind) (ready : HostReady (HostSt
       (right : Steps profile ready (specDispatch ready (host bindings (ComponentCall.hostWithComponent bindings callees)))
         incoming (List.replicate rightCount .tau ++ [.trap reason]) (StepDefs.trapCfg incoming))
   | refused {issue leftCount rightCount checked canonical}
-      (verdict : Plain.runBody request.selectionProgram start.store start.host (some request.thread) =
+      (verdict : Plain.runBody request.selectionProgram ((core3 grow).view start.core) start.store start.host (some request.thread) =
         (start.store, start.host, .ok (.error issue)))
       (progress : 0 < leftCount)
       (left : ∀ place, ReturnFrame.Occurrence.Prefix profile ready (specDispatch ready (ComponentCall.hostWithComponent bindings callees))
@@ -7300,7 +7308,7 @@ inductive WorkerRefusalCut (profile : ProfileKind) (ready : HostReady (HostState
           (∃ reason, Plain.callerInstance left.store request.thread = .error (.trapped reason)) ∨
           (∃ route, Nonempty (request.Selected route)) ∨
           (∃ issue count replied, (label :: remaining).length < count ∧
-            Plain.runBody request.selectionProgram left.store left.host (some request.thread) =
+            Plain.runBody request.selectionProgram ((core3 grow).view left.core) left.store left.host (some request.thread) =
               (left.store, left.host, .ok (.error issue)) ∧
             Steps profile ready (specDispatch ready (ComponentCall.hostWithComponent bindings callees)) left
               (List.replicate count .tau) replied))) :
@@ -7403,7 +7411,7 @@ def ElementRunSlice (profile : ProfileKind) (ready : HostReady (HostState sig))
     (start incoming : Config (core3 grow) (HostState sig)) (actual : Trace grow sig) (finish : Config (core3 grow) (HostState sig))
     (writerFlow : Config (core3 grow) (HostState sig) → Config (core3 grow) (HostState sig) → Prop := fun _ _ => True) : Prop :=
   ∃ checked canonical trailing left right, actual = checked ++ trailing ∧
-    PayloadPrefix.visible checked = PayloadPrefix.visible canonical ∧ left.store = right.store ∧
+    PayloadPrefix.visible checked = PayloadPrefix.visible canonical ∧ PayloadPrefix.storePair left = PayloadPrefix.storePair right ∧
     OccurrenceTransport profile ready base bindings start incoming checked canonical left right ∧
     Steps profile ready (specDispatch ready base) left trailing finish ∧
     writerFlow left right ∧
@@ -7438,9 +7446,9 @@ def ValueCommitRun (profile : ProfileKind) (ready : HostReady (HostState sig))
     (check canon : PayloadPrefix.Cursor (E := core3 grow) (HostState sig))
     (actual : Trace grow sig) (finish : Config (core3 grow) (HostState sig)) : Prop :=
   open PayloadPrefix in
-  ∃ (store : CStore (core3 grow)) (result : Except TrapReason output.Result) (labels : Trace grow sig),
-    let lhs := localLeafEnd left left.host store check.thread check.frames check.rest (fun value => checkNext (.ok value)) result
-    let rhs := localLeafEnd right right.host store canon.thread canon.frames canon.rest canonNext result
+  ∃ (store : PayloadPrefix.StorePair (core3 grow)) (result : Except TrapReason output.Result) (labels : Trace grow sig),
+    let lhs := localLeafEnd left left.host store.1 store.2 check.thread check.frames check.rest (fun value => checkNext (.ok value)) result
+    let rhs := localLeafEnd right right.host store.1 store.2 canon.thread canon.frames canon.rest canonNext result
     OccurrenceTransport profile ready base bindings left right labels labels lhs rhs ∧
     PairedLeafSteps profile ready (specDispatch ready base) (specDispatch ready (LiveDispatch.host bindings base)) left right labels lhs rhs ∧
     LocalRunAlignment profile ready (specDispatch ready base) lhs labels actual finish ∧
@@ -7456,7 +7464,7 @@ def AlignedCollectionRange (profile : ProfileKind) (ready : HostReady (HostState
   ∃ leftTail rightTail,
     OccurrenceTransport profile ready base bindings leftEntry rightEntry
       (checkTrace ++ leftTail) (canonTrace ++ rightTail) lhs rhs ∧
-    PayloadPrefix.visible leftTail = observed ∧ PayloadPrefix.visible rightTail = observed ∧ lhs.store = rhs.store ∧
+    PayloadPrefix.visible leftTail = observed ∧ PayloadPrefix.visible rightTail = observed ∧ PayloadPrefix.storePair lhs = PayloadPrefix.storePair rhs ∧
     LocalRunAlignment profile ready (specDispatch ready base) lhs leftTail actual finish ∧
     PayloadPrefix.PairedLocalPath profile ready (specDispatch ready base) (specDispatch ready (LiveDispatch.host bindings base))
       checked canonical leftTail rightTail lhs rhs ∧
@@ -7497,8 +7505,8 @@ def CollectionRangeRun (profile : ProfileKind) (ready : HostReady (HostState sig
     (canonNext : Nat → Session grow sig (Ret (core3 grow))) : Prop :=
   let trap := fun reason => AlignedCollectionRange profile ready base bindings leftEntry rightEntry checked canonical
     (StepDefs.trapCfg checked) (StepDefs.trapCfg canonical) checkTrace canonTrace [.trap reason] actual finish
-  ∃ bytes, (core3 grow).memAddrType? checked.store.core destination.memory = some destination.width ∧
-    (core3 grow).memSize? checked.store.core destination.memory = some bytes ∧
+  ∃ bytes, (core3 grow).memAddrType? checked.core destination.memory = some destination.width ∧
+    (core3 grow).memSize? checked.core destination.memory = some bytes ∧
     if pointer ≠ ABI.alignTo pointer area.alignment then trap .unalignedPointer
     else if pointer + count * area.size ≤ bytes then
       ∃ canon : PayloadPrefix.Cursor (E := core3 grow) (HostState sig),
@@ -7550,7 +7558,7 @@ def CollectionRunSlice (profile : ProfileKind) (ready : HostReady (HostState sig
       HostFrame.Related.Paired (ReturnFrame.Extend older first second) reached peer ∧
       OccurrenceTransport profile ready base bindings start incoming checkTrace canonTrace reached peer [mark] ∧
       VisitorWriterPath profile ready base bindings start incoming checkTrace canonTrace reached peer ∧
-      Core3.Grows start.store.core reached.store.core ∧
+      Core3.Grows start.core reached.core ∧
       CallbackSliceEnd profile ready base bindings (ReturnFrame.Extend older first second) reached peer trailing finish ∧
       ((trailing = [] ∨ mark ≠ some (.active 0 0) ∨
         ¬ ∃ (pointer : Nat) (cursor : Cursor (E := core3 grow) (HostState sig)),
@@ -7563,13 +7571,13 @@ def CollectionRunSlice (profile : ProfileKind) (ready : HostReady (HostState sig
             cursor destination area entries.length pointer (Field.listObjects entries)
             (fun addr verdict => checkedCollectionTail destination inst entries area index output addr verdict >>= checkNext)
             (fun addr => canonicalCollectionTail destination inst entries area output addr mode >>= canonNext) ∧
-          (∀ bytes, (core3 grow).memSize? reached.store.core destination.memory = some bytes →
+          (∀ bytes, (core3 grow).memSize? reached.core destination.memory = some bytes →
             pointer = ABI.alignTo pointer area.alignment → pointer + entries.length * area.size ≤ bytes →
             OwnedMemory.Claims.Record.prepare reached.store reached.host.writer (Field.listObjects entries) = .ok () →
             ∃ lhs rhs peerCursor, LinkedCallback.ChildFrameOver older lhs rhs cursor peerCursor ∧
-              (core3 grow).memAddrType? lhs.store.core destination.memory = some destination.width ∧
-              (core3 grow).memSize? lhs.store.core destination.memory = some bytes ∧
-              Core3.Grows start.store.core lhs.store.core ∧
+              (core3 grow).memAddrType? lhs.core destination.memory = some destination.width ∧
+              (core3 grow).memSize? lhs.core destination.memory = some bytes ∧
+              Core3.Grows start.core lhs.core ∧
               lhs.ctl = cursor.control (checkedCollectionTail destination inst entries area index output pointer (.ok ()) >>= checkNext) ∧
               rhs.ctl = peerCursor.control (canonicalCollectionTail destination inst entries area output pointer mode >>= canonNext) ∧
               AlignedCollectionRange profile ready base bindings start incoming reached peer lhs rhs checkTrace canonTrace [] trailing finish ∧
@@ -7651,7 +7659,7 @@ def componentPreflightAt (callee : ComponentCall.Callee sig) (caller : CallerId)
     Config (core3 grow) (HostState sig) :=
   { state with
     host := state.host.enter callee.name callee.coreType args
-    ctl := cursor.control (ComponentCall.acceptCaller callee caller state.host.nextTicket state.host.writer.accepted state.store cx args) }
+    ctl := cursor.control (ComponentCall.acceptCaller callee caller state.host.nextTicket state.host.writer.accepted state.store ((core3 grow).view state.core) cx args) }
 
 /-- A mismatch is at the actual registration-read continuations, not at an
 unvalidated payload or an assumed disagreement of whole writer states. -/
@@ -7723,7 +7731,7 @@ def ComponentPreflightTail (profile : ProfileKind) (ready : HostReady (HostState
           planned check canon first second start incoming reached peer leading suffix finish
 
 /-- The finite body cut starts at the installed component invocation. The
-seven-step entry is consumed only if present in the actual checked run. -/
+eight-step entry is consumed only if present in the actual checked run. -/
 def ComponentAdmissionCut (profile : ProfileKind) (ready : HostReady (HostState sig))
     (base : HostImpl (core3 grow) (HostState sig)) (bindings : List (Binding sig))
     (older wider : ReturnFrame.Substitutions (core3 grow) (HostState sig))
@@ -7732,19 +7740,19 @@ def ComponentAdmissionCut (profile : ProfileKind) (ready : HostReady (HostState 
     (first second : ReturnFrame.Continuation (core3 grow) (HostState sig))
     (start incoming : Config (core3 grow) (HostState sig)) (labels : Trace grow sig)
     (finish : Config (core3 grow) (HostState sig)) : Prop :=
-  (∃ canon, FramedComponentEarlyPrefix profile ready base bindings wider check canon start incoming labels finish 7) ∨
+  (∃ canon, FramedComponentEarlyPrefix profile ready base bindings wider check canon start incoming labels finish 8) ∨
   ∃ peerFrames peerRest suffix,
     let canon := { check with frames := peerFrames, rest := peerRest }
     let reached := componentPreflightAt callee caller cx args start check
     let peer := componentPreflightAt callee caller cx args incoming canon
-    labels = List.replicate 7 .tau ++ suffix ∧
-    OccurrenceTransport profile ready base bindings start incoming (List.replicate 7 .tau) (List.replicate 7 .tau) reached peer ∧
-    VisitorWriterPath profile ready base bindings start incoming (List.replicate 7 .tau) (List.replicate 7 .tau) reached peer ∧
+    labels = List.replicate 8 .tau ++ suffix ∧
+    OccurrenceTransport profile ready base bindings start incoming (List.replicate 8 .tau) (List.replicate 8 .tau) reached peer ∧
+    VisitorWriterPath profile ready base bindings start incoming (List.replicate 8 .tau) (List.replicate 8 .tau) reached peer ∧
     Steps profile ready (specDispatch ready base) reached suffix finish ∧
     PairedComponentSite wider reached peer check canon ∧
     ComponentPreflightTail profile ready base bindings older wider callee caller start.host.nextTicket incoming.host.nextTicket
-      (callee.childPreflight start.host.writer.accepted start.store cx args)
-      (callee.childPreflight incoming.host.writer.accepted incoming.store cx args)
+      (callee.childPreflight start.host.writer.accepted start.store ((core3 grow).view start.core) cx args)
+      (callee.childPreflight incoming.host.writer.accepted incoming.store ((core3 grow).view incoming.core) cx args)
       check canon first second reached peer suffix finish
 
 /-- The positive dispatch and admission branch, inspected at the actual call
@@ -7756,7 +7764,7 @@ def ComponentHostAdmission (callees : List (ComponentCall.Callee sig)) (hostId :
     ArenaField.callers.get? state.store caller = some (.lower subtask cx args pos ft limits results) ∧
     ArenaField.threads.get? state.store active = some entry ∧
     ArenaField.tasks.get? state.store entry.task = some task ∧ task.inst = callee.inst ∧
-    callee.check state.store subtask cx args pos ft (limits, results) = .ok ()
+    callee.check state.store ((core3 grow).view state.core) subtask cx args pos ft (limits, results) = .ok ()
 
 /-- A failed link or admission follows the executed dispatcher through any
 entry and diagnostic writes. An exhausted prefix may precede lockdown;
@@ -7880,13 +7888,13 @@ inductive RecursiveRootEntryAlignment (profile : ProfileKind) (ready : HostReady
       (aligned : WorkerBodyAlignment profile ready (specDispatch ready (ComponentCall.hostWithComponent bindings callees))
         site.start (site.refusedReply issue) (leading ++ [.tau, .tau, .tau]) actual finish)
   | placementTrap {reason count}
-      (verdict : PayloadPrefix.rootPlacement site.destination site.start.store (sig.payload site.tag) route.output = .error reason)
+      (verdict : PayloadPrefix.rootPlacement site.destination site.start.core (sig.payload site.tag) route.output = .error reason)
       (checked : site.EntryTrap profile ready (ComponentCall.hostWithComponent bindings callees)
         (List.replicate count .tau ++ [.trap reason]))
       (aligned : WorkerBodyAlignment profile ready (specDispatch ready (ComponentCall.hostWithComponent bindings callees))
         site.start (StepDefs.trapCfg site.checked) (List.replicate count .tau ++ [.trap reason]) actual finish)
   | placed {leading} (silent : PayloadPrefix.visible leading = [])
-      (verdict : PayloadPrefix.rootPlacement site.destination site.start.store (sig.payload site.tag) route.output = .ok ())
+      (verdict : PayloadPrefix.rootPlacement site.destination site.start.core (sig.payload site.tag) route.output = .ok ())
       (prepared : OwnedMemory.Claims.Record.prepare site.start.store site.start.host.writer site.field.objects = .ok ())
       (checked : site.EntryPrefix profile ready (ComponentCall.hostWithComponent bindings callees) leading site.checked)
       (body : RecursiveGiveOccurrencePaths profile ready bindings callees older incoming route site)
@@ -8049,13 +8057,13 @@ def CoreAcceptLoadCut (profile : ProfileKind) (ready : HostReady (HostState sig)
     (actual : Trace grow sig) (finish : Config (core3 grow) (HostState sig)) : Prop :=
   let checked := { left with store := loaded.1, ctl := check.control (coreAcceptAfterLoad leftTicket loaded.2) }
   let raw := { right with store := loaded.1, ctl := canon.control (coreAcceptAfterLoad rightTicket loaded.2) }
-  FramedComponentEarlyPrefix profile ready base bindings older check canon left right actual finish 3 ∨
-    ∃ residual, actual = [.tau, .tau, .tau] ++ residual ∧
+  FramedComponentEarlyPrefix profile ready base bindings older check canon left right actual finish 4 ∨
+    ∃ residual, actual = [.tau, .tau, .tau, .tau] ++ residual ∧
       (∀ place, ReturnFrame.Occurrence.Prefix profile ready (specDispatch ready base)
-        left place [.tau, .tau, .tau] checked place ∧
+        left place [.tau, .tau, .tau, .tau] checked place ∧
         ReturnFrame.Occurrence.Prefix profile ready (specDispatch ready (LiveDispatch.host bindings base))
-          right place [.tau, .tau, .tau] raw place) ∧
-      VisitorWriterPath profile ready base bindings left right [.tau, .tau, .tau] [.tau, .tau, .tau] checked raw ∧
+          right place [.tau, .tau, .tau, .tau] raw place) ∧
+      VisitorWriterPath profile ready base bindings left right [.tau, .tau, .tau, .tau] [.tau, .tau, .tau, .tau] checked raw ∧
       PairedComponentSite older checked raw check canon ∧
       Steps profile ready (specDispatch ready base) checked residual finish
 
@@ -8164,30 +8172,30 @@ inductive FlatVisitShape : Stored.Endpoints.RecordLower.Field → Prop where
       (matched : Stored.Endpoints.RecordLower.Field.LayoutMatches (.sum type arms tag selected) type)
       (child : ∀ field, selected = some field → FlatVisitShape field) : FlatVisitShape (.sum type arms tag selected)
 
-inductive FlatVisitFocus (older : ReturnFrame.Substitutions (core3 grow) (HostState sig)) (origin : CStore (core3 grow))
+inductive FlatVisitFocus (older : ReturnFrame.Substitutions (core3 grow) (HostState sig)) (origin : (core3 grow).Store (CanonHost (core3 grow)))
     (checkNext : LinkedCallback.FlatSequenceCheckNext grow sig) (canonNext : LinkedCallback.FlatSequenceCanonNext grow sig)
     (left right : Config (core3 grow) (HostState sig))
     (check canon : PayloadPrefix.Cursor (E := core3 grow) (HostState sig)) : Prop where
   | returned (words : List FlatValue) (frame : LinkedCallback.ChildFrameOver older left right check canon)
-      (growth : Core3.Grows origin.core left.store.core) (checked : left.ctl = check.control (checkNext (.ok words)))
+      (growth : Core3.Grows origin left.core) (checked : left.ctl = check.control (checkNext (.ok words)))
       (canonical : right.ctl = canon.control (canonNext words)) : FlatVisitFocus older origin checkNext canonNext left right check canon
   | refused (issue : Stored.Endpoints.RecordLower.Issue) (checked : left.ctl = check.control (checkNext (.error issue))) :
       FlatVisitFocus older origin checkNext canonNext left right check canon
 
 abbrev FlatVisitRun (profile : ProfileKind) (ready : HostReady (HostState sig))
     (base : HostImpl (core3 grow) (HostState sig)) (bindings : List (Binding sig))
-    (older : ReturnFrame.Substitutions (core3 grow) (HostState sig)) (origin : CStore (core3 grow))
+    (older : ReturnFrame.Substitutions (core3 grow) (HostState sig)) (origin : (core3 grow).Store (CanonHost (core3 grow)))
     (checkNext : LinkedCallback.FlatSequenceCheckNext grow sig) (canonNext : LinkedCallback.FlatSequenceCanonNext grow sig) :=
   StringRunSliceWithWriters profile ready base bindings older (fun _ => FlatVisitFocus older origin checkNext canonNext)
 
 def FlatVisitField (profile : ProfileKind) (ready : HostReady (HostState sig))
     (base : HostImpl (core3 grow) (HostState sig)) (bindings : List (Binding sig))
-    (older : ReturnFrame.Substitutions (core3 grow) (HostState sig)) (origin : CStore (core3 grow))
+    (older : ReturnFrame.Substitutions (core3 grow) (HostState sig)) (origin : (core3 grow).Store (CanonHost (core3 grow)))
     (destination : RecordDestination) (inst : InstId) (budget : Nat) (item : Stored.Endpoints.RecordLower.Field) : Prop :=
   open PayloadPrefix Stored.Endpoints.RecordLower in
   ∀ index (checkNext : LinkedCallback.FlatSequenceCheckNext grow sig) (canonNext : LinkedCallback.FlatSequenceCanonNext grow sig)
       left right check canon,
-    LinkedCallback.ChildFrameOver older left right check canon → Core3.Grows origin.core left.store.core →
+    LinkedCallback.ChildFrameOver older left right check canon → Core3.Grows origin left.core →
     left.ctl = check.control (Stored.OwnedMemory.Claims.Record.Effects.field recordClaims Limits.spec Quirks.none
       (destination.context inst) destination.width item index .flat >>= checkNext) →
     right.ctl = canon.control (CanonicalTree.field Limits.spec Quirks.none (destination.context inst)
@@ -8212,14 +8220,14 @@ inductive PendingMemoryField (destination : RecordDestination) (inst : InstId)
 allocator keep its current occurrence, even when that occurrence is lost. -/
 inductive ValueVisitEnd (profile : ProfileKind) (ready : HostReady (HostState sig))
     (base : HostImpl (core3 grow) (HostState sig)) (bindings : List (Binding sig))
-    (older : ReturnFrame.Substitutions (core3 grow) (HostState sig)) (origin : CStore (core3 grow))
+    (older : ReturnFrame.Substitutions (core3 grow) (HostState sig)) (origin : (core3 grow).Store (CanonHost (core3 grow)))
     (valueType : Type) (pending : Config (core3 grow) (HostState sig) → Prop)
     (checkNext : Except Stored.Endpoints.RecordLower.Issue valueType → Session grow sig (Ret (core3 grow)))
     (canonNext : valueType → Session grow sig (Ret (core3 grow)))
     (left right : Config (core3 grow) (HostState sig)) (trailing : Trace grow sig) (finish : Config (core3 grow) (HostState sig)) :
     List (Option ReturnFrame.Occurrence.Location) → Prop where
   | returned (check canon : PayloadPrefix.Cursor (E := core3 grow) (HostState sig)) {value : valueType}
-      (frame : LinkedCallback.ChildFrameOver older left right check canon) (growth : Core3.Grows origin.core left.store.core)
+      (frame : LinkedCallback.ChildFrameOver older left right check canon) (growth : Core3.Grows origin left.core)
       (checked : left.ctl = check.control (checkNext (.ok value))) (canonical : right.ctl = canon.control (canonNext value)) :
       ValueVisitEnd profile ready base bindings older origin valueType pending checkNext canonNext left right trailing finish []
   | refused (issue : Stored.Endpoints.RecordLower.Issue) (check : PayloadPrefix.Cursor (E := core3 grow) (HostState sig))
@@ -8239,13 +8247,13 @@ inductive ValueVisitEnd (profile : ProfileKind) (ready : HostReady (HostState si
 canonical path to its reached peer and all-location occurrence transport. -/
 def ValueVisitRun (profile : ProfileKind) (ready : HostReady (HostState sig))
     (base : HostImpl (core3 grow) (HostState sig)) (bindings : List (Binding sig))
-    (older : ReturnFrame.Substitutions (core3 grow) (HostState sig)) (origin : CStore (core3 grow))
+    (older : ReturnFrame.Substitutions (core3 grow) (HostState sig)) (origin : (core3 grow).Store (CanonHost (core3 grow)))
     (valueType : Type) (pending : Config (core3 grow) (HostState sig) → Prop)
     (checkNext : Except Stored.Endpoints.RecordLower.Issue valueType → Session grow sig (Ret (core3 grow)))
     (canonNext : valueType → Session grow sig (Ret (core3 grow)))
     (start incoming : Config (core3 grow) (HostState sig)) (actual : Trace grow sig) (finish : Config (core3 grow) (HostState sig)) : Prop :=
   ∃ checked canonical trailing left right marks, actual = checked ++ trailing ∧
-    PayloadPrefix.visible checked = PayloadPrefix.visible canonical ∧ left.store = right.store ∧
+    PayloadPrefix.visible checked = PayloadPrefix.visible canonical ∧ PayloadPrefix.storePair left = PayloadPrefix.storePair right ∧
     OccurrenceTransport profile ready base bindings start incoming checked canonical left right marks ∧
     Steps profile ready (specDispatch ready base) left trailing finish ∧
     VisitorWriterPath profile ready base bindings start incoming checked canonical left right ∧
@@ -8253,14 +8261,14 @@ def ValueVisitRun (profile : ProfileKind) (ready : HostReady (HostState sig))
 
 abbrev MemoryVisitEnd (profile : ProfileKind) (ready : HostReady (HostState sig))
     (base : HostImpl (core3 grow) (HostState sig)) (bindings : List (Binding sig))
-    (older : ReturnFrame.Substitutions (core3 grow) (HostState sig)) (origin : CStore (core3 grow))
+    (older : ReturnFrame.Substitutions (core3 grow) (HostState sig)) (origin : (core3 grow).Store (CanonHost (core3 grow)))
     (destination : RecordDestination) (inst : InstId)
     (checkNext : LinkedCallback.MemorySequence.CheckNext grow sig) (canonNext : LinkedCallback.MemorySequence.CanonNext grow sig) :=
   ValueVisitEnd profile ready base bindings older origin Unit (PendingMemoryField destination inst) checkNext canonNext
 
 abbrev MemoryVisitRun (profile : ProfileKind) (ready : HostReady (HostState sig))
     (base : HostImpl (core3 grow) (HostState sig)) (bindings : List (Binding sig))
-    (older : ReturnFrame.Substitutions (core3 grow) (HostState sig)) (origin : CStore (core3 grow))
+    (older : ReturnFrame.Substitutions (core3 grow) (HostState sig)) (origin : (core3 grow).Store (CanonHost (core3 grow)))
     (destination : RecordDestination) (inst : InstId)
     (checkNext : LinkedCallback.MemorySequence.CheckNext grow sig) (canonNext : LinkedCallback.MemorySequence.CanonNext grow sig) :=
   ValueVisitRun profile ready base bindings older origin Unit (PendingMemoryField destination inst) checkNext canonNext
@@ -8269,12 +8277,12 @@ abbrev MemoryVisitRun (profile : ProfileKind) (ready : HostReady (HostState sig)
 field. The budget refers to checked steps, not allocator or scheduler fuel. -/
 def MemoryVisitField (profile : ProfileKind) (ready : HostReady (HostState sig))
     (base : HostImpl (core3 grow) (HostState sig)) (bindings : List (Binding sig))
-    (older : ReturnFrame.Substitutions (core3 grow) (HostState sig)) (origin : CStore (core3 grow))
+    (older : ReturnFrame.Substitutions (core3 grow) (HostState sig)) (origin : (core3 grow).Store (CanonHost (core3 grow)))
     (destination : RecordDestination) (inst : InstId) (budget : Nat)
     (item : Stored.Endpoints.RecordLower.Field) (address : Nat) : Prop :=
   open PayloadPrefix Stored.Endpoints.RecordLower LinkedCallback.MemorySequence in
   ∀ index (checkNext : CheckNext grow sig) (canonNext : CanonNext grow sig) left right check canon,
-    LinkedCallback.ChildFrameOver older left right check canon → Core3.Grows origin.core left.store.core →
+    LinkedCallback.ChildFrameOver older left right check canon → Core3.Grows origin left.core →
     left.ctl = check.control (Stored.OwnedMemory.Claims.Record.Effects.field recordClaims Limits.spec Quirks.none
       (destination.context inst) destination.width item index (.memory address) >>= checkNext) →
     right.ctl = canon.control (CanonicalTree.field Limits.spec Quirks.none
@@ -8292,10 +8300,10 @@ def DirectGiveVisitRun (profile : ProfileKind) (ready : HostReady (HostState sig
     (left right : Config (core3 grow) (HostState sig)) (actual : Trace grow sig)
     (finish : Config (core3 grow) (HostState sig)) : Prop :=
   match request.schema with
-  | none => MemoryVisitRun profile ready base bindings older left.store request.destination request.inst
+  | none => MemoryVisitRun profile ready base bindings older left.core request.destination request.inst
       (fun verdict => do return .flat (← writeCompletion (completion ticket (verdict.mapError Issue.lowerPayload |>.map (fun _ => 0)))))
       (fun _ => pure (.flat (completion 0 (.ok 0)).2)) left right actual finish
-  | some schema => FlatVisitRun profile ready base bindings older left.store
+  | some schema => FlatVisitRun profile ready base bindings older left.core
       (fun verdict => do return .flat (← writeCompletion (flatCompletion ticket (ABI.flatten request.destination.width schema)
         (verdict.mapError Issue.lowerPayload))))
       (fun words => pure (.flat (flatCompletion 0 (ABI.flatten request.destination.width schema) (.ok words)).2))
@@ -8351,13 +8359,13 @@ def MemoryVisitWithReply (profile : ProfileKind) (ready : HostReady (HostState s
     (checkEntry canonEntry actual : Trace grow sig) (finish : Config (core3 grow) (HostState sig)) : Prop :=
   open ReturnFrame.Occurrence in
   ∃ checked canonical trailing left right marks, ∃ (move : Option Location → Option Location),
-    actual = checked ++ trailing ∧ PayloadPrefix.visible checked = PayloadPrefix.visible canonical ∧ left.store = right.store ∧
+    actual = checked ++ trailing ∧ PayloadPrefix.visible checked = PayloadPrefix.visible canonical ∧ PayloadPrefix.storePair left = PayloadPrefix.storePair right ∧
     (∀ cursor, Trail profile ready (specDispatch ready base) site.checked cursor checked left (move cursor) ∧
       Trail profile ready (specDispatch ready (LiveDispatch.host bindings base)) entered cursor canonical right (move cursor)) ∧
     (∀ changes retained, OutsideMarks changes (segmentStorage site.checked) (segmentStorage entered) retained →
       OutsideMarks changes (segmentStorage left) (segmentStorage right) (marks ++ retained.map move)) ∧
     Steps profile ready (specDispatch ready base) left trailing finish ∧
-    MemoryVisitEnd profile ready base bindings older site.checked.store site.destination site.inst
+    MemoryVisitEnd profile ready base bindings older site.checked.core site.destination site.inst
       site.reply site.referenceReply left right trailing finish marks ∧
     (move (some (.active 0 0)) = some (.active 0 0) →
       (marks = [] → (∃ (check canon : PayloadPrefix.Cursor (E := core3 grow) (HostState sig)),

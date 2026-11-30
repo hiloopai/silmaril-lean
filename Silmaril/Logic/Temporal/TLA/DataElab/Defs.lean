@@ -20,7 +20,7 @@ universe u
 public section
 
 inductive Unsupported where
-  | literal | cartesian | caseExpression | tupleBinder | setMapBounds
+  | literal | cartesian | tupleBinder | setMapBounds
   | function | functionBounds | functionSet | index | tuple | record | recordSet | field
   | except | actionOrTemporal | proofOrQualifiedReference | labeled | letDeclaration
   deriving DecidableEq, Repr
@@ -83,6 +83,7 @@ private inductive Local (signature : ExternalSignature) (fragment : Fragment) wh
   | expression (term : Term signature fragment)
   | closure (home : Site) (body : Surface.Expr) (captured : List (BindingId × Local signature fragment))
   | named (binding : Binding)
+  | primitive (id : BindingId)
   | instanceOperator (site : Site) (binding : Binding)
       (host : List (BindingId × Local signature fragment))
 
@@ -91,6 +92,10 @@ private abbrev Context (signature : ExternalSignature) (fragment : Fragment) :=
 
 private abbrev Visit (signature : ExternalSignature) (fragment : Fragment) :=
   Context signature fragment → Site → Surface.Expr → LowerM (Term signature fragment)
+
+private abbrev LowerNamedLet (signature : ExternalSignature) (fragment : Fragment) :=
+  Visit signature fragment → Context signature fragment → Site → List Surface.Bound →
+    Surface.Expr → Surface.Expr → LowerM (Term signature fragment)
 
 private abbrev GlobalApply (signature : ExternalSignature) (fragment : Fragment) :=
   Site → Binding → List (Local signature fragment) → LowerM (Term signature fragment)
@@ -210,6 +215,7 @@ private def applyBinding (visit : Visit signature fragment) (global : GlobalAppl
     if args.isEmpty then pure term else fail site (.invalidApplication binding.id)
   | some (.closure home body captured) => applyClosure visit home body captured args
   | some (.named target) => global site target args
+  | some (.primitive id) => lowerPrimitive site { binding with id } args
   | some (.instanceOperator origin target host) => invoke host origin target args
   | none => global site binding args
 
@@ -368,14 +374,15 @@ private def prepareInstance (registry : CheckedRegistry) (site : Site) (plan : I
     (fun formals rhs target => return .expression (← invoke formals rhs target []))
     (fun rhs target => .instanceOperator rhs target frame)
 
-private def lower (registry : CheckedRegistry) (fragment : Fragment)
+private def lowerWithNamedLet (registry : CheckedRegistry) (fragment : Fragment)
+    (namedLet : LowerNamedLet signature fragment)
     (allowPrime allowInstances : Bool) (fuel : Nat) (frame : Context signature fragment)
     (locals : Context signature fragment) (site : Site) (request : Request signature fragment) :
     LowerM (Term signature fragment) := do
   match fuel with
   | 0 => fail site .expansionLimit
   | remaining + 1 =>
-    let descend := lower registry fragment allowPrime allowInstances remaining
+    let descend := lowerWithNamedLet registry fragment namedLet allowPrime allowInstances remaining
     let visit : Visit signature fragment := fun context origin expr =>
       descend frame context origin (.expression expr)
     let invoke (host : Context signature fragment) : GlobalApply signature fragment :=
@@ -411,7 +418,15 @@ private def lower (registry : CheckedRegistry) (fragment : Fragment)
     | .ifThenElse condition yes no =>
       return .ite (← visit locals (site.child (.operand 0)) condition)
         (← visit locals (site.child (.operand 1)) yes) (← visit locals (site.child (.operand 2)) no)
+    | .cases arms other =>
+      let values ← arms.zipIdx.mapM fun (arm, i) => do
+        let armSite := site.child (.arm i)
+        return (← visit locals (armSite.child (.operand 0)) arm.condition,
+          ← visit locals (armSite.child (.operand 1)) arm.result)
+      return .cases values (← other.mapM (visit locals (site.child .other)))
     | .junction kind items => return .junction kind (← operands items)
+    | .letIn [.definition (.function _ _ bounds rhs)] body =>
+      namedLet visit locals site bounds rhs body
     | .letIn declarations body =>
       visit (← lowerLetContext locals site declarations) (site.child .body) body
     | .rigidQuant kind binders body =>
@@ -459,7 +474,6 @@ private def lower (registry : CheckedRegistry) (fragment : Fragment)
       else unsupported .literal
     | .literal _ => unsupported .literal
     | .cartesian _ => unsupported .cartesian
-    | .cases .. => unsupported .caseExpression
     | .function bounds body =>
       if enabled : fragment = .collections then
         lowerFunction registry visit locals site enabled bounds body
@@ -498,6 +512,10 @@ private def lower (registry : CheckedRegistry) (fragment : Fragment)
     | .action .. | .fairness .. | .temporalQuant .. => unsupported .actionOrTemporal
     | .labeled .. => unsupported .labeled
 termination_by structural fuel
+
+private def lower (registry : CheckedRegistry) (fragment : Fragment) :=
+  lowerWithNamedLet (signature := signature) registry fragment fun _ _ site _ _ _ =>
+    fail (site.child (.letDecl 0)) (.unsupported .letDeclaration)
 
 private def definitionBody (registry : CheckedRegistry) (id : BindingId) :
     Except Diagnostic (Site × Surface.Expr) := do

@@ -81,7 +81,7 @@ theorem terminalReadback {prof : ProfileKind} {ι : InstState} {garbage : Garb P
       Entry.Finishes P Det.noHost
         (invoke (Store.mapH (fun _ => 0) shared) (I.addr question.1) question.2.val) core result ∧
       answer.toResult = result ∧ Reports x out result ∧
-      core.store = Store.mapH (fun _ => 0) final.store.core ∧
+      core.store = Store.mapH (fun _ => 0) final.core ∧
       I.Activation P (Store.mapH (fun _ => 0) shared)
         [.inr (.ask question), .inr (.ans question answer)] core.store := by
   obtain ⟨⟨func⟩, _, lifted, trace, steps, host, _, holds⟩ := named
@@ -103,12 +103,12 @@ theorem terminalReadback {prof : ProfileKind} {ι : InstState} {garbage : Garb P
     rw [splitPrefix, splitCore]
     exact List.mem_append_right _ (List.mem_append_right _ (List.mem_cons_of_mem _ mem))
   have finish (result : Result) (code : (y.2.config y.1).code = result.toAdmin)
-      (reported : Reports x out result) (store : final.store.core = y.1) :
+      (reported : Reports x out result) (store : final.core = y.1) :
       ∃ (core : Execution.Core.Config Nat) (result : Result) (answer : I.F.Ar question),
         Entry.Finishes P Det.noHost
           (invoke (Store.mapH (fun _ => 0) shared) (I.addr question.1) question.2.val) core result ∧
         answer.toResult = result ∧ Reports x out result ∧
-        core.store = Store.mapH (fun _ => 0) final.store.core ∧
+        core.store = Store.mapH (fun _ => 0) final.core ∧
         I.Activation P (Store.mapH (fun _ => 0) shared)
           [.inr (.ask question), .inr (.ans question answer)] core.store := by
     obtain ⟨answer, read, finished, activation⟩ := answerAt abi run code
@@ -136,7 +136,7 @@ theorem terminalReadback {prof : ProfileKind} {ι : InstState} {garbage : Garb P
       have trap := out_of_trapsNextK (atCore.trap y ys types lift) suffix holds
       subst out
       exact finish (.values values) code ⟨ys, flat, lift⟩
-        (finalEq ▸ congrArg (fun store => store.core) reached)
+        (finalEq ▸ reached.2)
   · have same := steps_of_locked rfl rfl suffix
     subst final
     have hout : out = .trap := by

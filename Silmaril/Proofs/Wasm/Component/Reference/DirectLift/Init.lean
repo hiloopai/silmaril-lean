@@ -21,22 +21,27 @@ private theorem coreInstance {P : Profile} (sc : Scope (core3P P))
     {mod : Silmaril.Wasm.Module} {actual : List (core3P P).ExternVal}
     {store : Store (CanonHost (core3P P))} {ci : (core3P P).Inst}
     (moduleAt : sc.frame.coreModule? slot = some mod)
-    (imports : coreImportsFor? cfg.store.core mod wire sc.frame = some actual)
-    (prepared : (core3P P).prepare? cfg.store.core mod actual = some (store, ci, none)) :
+    (imports : coreImportsFor? cfg.core mod wire sc.frame = some actual)
+    (prepared : (core3P P).prepare? cfg.core mod actual = some (store, ci, none)) :
     TRuns (instantiateDef callRecurse ⟨0⟩ [] [] sc (.coreInstance (.instantiate slot wire)))
       cfg { sc with frame := { sc.frame with
         coreInstances := sc.frame.coreInstances ++ [(core3P P).exports ci] } }
-      { cfg with store := setCoreSt store cfg.store } := by
+      { cfg with core := store } := by
   have run : TRuns (instantiateCore ⟨0⟩ sc.frame slot wire : Canon.P (core3P P) Unit _)
-      cfg ((core3P P).exports ci) { cfg with store := setCoreSt store cfg.store } := by
+      cfg ((core3P P).exports ci) { cfg with core := store } := by
     unfold instantiateCore
     rw [moduleAt]
-    refine (TRuns.pure _ cfg).bind ((TRuns.getStore cfg).bind ?_)
-    rw [imports]
+    refine (TRuns.pure _ cfg).bind ((TRuns.readCore cfg).bind ?_)
+    erw [show coreImportsWith? (CoreEngine.view _ cfg.core).externType? _ _ _ = some _ from imports]
     refine (TRuns.pure _ cfg).bind ?_
     dsimp only
-    rw [prepared]
-    exact (TRuns.modifyStore (f := setCoreSt store) (fun _ => rfl) cfg).bind
+    rw [show (CoreEngine.view _ cfg.core).prepare? mod actual = some (CoreEngine.exports _ ci, none) by
+      simp only [CoreEngine.view, prepared]
+      rfl]
+    dsimp only
+    have reached : prepareCore cfg.core mod actual = store := by unfold prepareCore; rw [prepared]
+    rw [← reached]
+    exact (TRuns.prepareOp mod actual cfg).bind
       (f := fun _ => pure ((core3P P).exports ci)) (TRuns.pure _ _)
   exact run.bind (TRuns.pure _ _)
 
@@ -83,7 +88,7 @@ private theorem definitionRun {w : DirectWire} {P : Profile} {shared : Store (Ca
       exports := [(w.exportName, .func ⟨0⟩)] }
   refine ⟨finished, ?_, rfl⟩
   · refine TRuns.foldlM_cons (TRuns.of_eq start (instDef_coreModule {} _)) ?_
-    have noImports : coreImportsFor? start.store.core w.provider []
+    have noImports : coreImportsFor? start.core w.provider []
         { (Frame.empty : Frame (core3P P)) with coreModules := [w.provider] } = some [] := by
       unfold coreImportsFor?
       rw [data.providerImports]
@@ -189,7 +194,7 @@ theorem terminalReadbackOfInstantiation {w : DirectWire} {P : Profile} {I : Scal
       Entry.Finishes P Det.noHost
         (invoke (Store.mapH (fun _ => 0) shared) (I.addr question.1) question.2.val) core result ∧
       answer.toResult = result ∧ Reports x out result ∧
-      core.store = Store.mapH (fun _ => 0) final.store.core ∧
+      core.store = Store.mapH (fun _ => 0) final.core ∧
       I.Activation P (Store.mapH (fun _ => 0) shared)
         [.inr (.ask question), .inr (.ans question answer)] core.store := by
   obtain ⟨rfl, rfl, rfl⟩ := (instantiates_iff data).1 init

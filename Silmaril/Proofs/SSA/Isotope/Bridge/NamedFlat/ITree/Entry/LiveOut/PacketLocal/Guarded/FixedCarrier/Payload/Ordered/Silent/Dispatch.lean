@@ -33,7 +33,8 @@ open LambdaSSA.UB.Overlay.Shape.DependentRequestTree.NativeExtraction.OpenOperan
 open LambdaSSA.UB.Overlay.Shape.TwoRequest (Tag)
 open Recognize (Bit Packets numberedInterface requestTypes encodeValue restoreAt bitValue)
 open PayloadRecognition (packetValue)
-open Identity (layout Phase)
+open Identity (layout)
+open LambdaSSA.UB.Overlay.Shape.DependentRequestTree.NativeExtraction.OpenOperands.Payload (Exits)
 open Syntax (Payload StatePrimitives)
 open Relation (ReflTransGen)
 
@@ -41,12 +42,12 @@ attribute [local instance] requestTypes
 
 universe v
 
-variable {Φ : Type} {slots : List Bool}
-  (p : PacketDispatch.Profile Φ slots) (caller : Payload Bit)
+variable {Φ : Type} {slots : List Bool} {A : Syntax.Ty}
+  (p : Machine Φ slots A) (caller : Payload Bit)
 
 local notation "g" => p.control (fun _ => false)
 
-private def phaseAt {R : List Syntax.Ty} (q : Packet R) : Phase R := ⟨.inr q⟩
+private def phaseAt {R : List Syntax.Ty} {A : Syntax.Ty} (q : Packet R) : Phase R A := ⟨.inr q⟩
 
 set_option backward.isDefEq.respectTransparency false in
 theorem scan_head (fuel : Nat) (q : Packet (layout slots)) :
@@ -54,7 +55,7 @@ theorem scan_head (fuel : Nat) (q : Packet (layout slots)) :
   induction fuel generalizing q with
   | zero => rfl
   | succ fuel ih =>
-    rw [Profile.scan]
+    rw [Machine.scan]
     erw [LambdaSSA.UB.Overlay.Shape.DependentRequestTree.NativeExtraction.OpenOperands.Silent.Dispatch.Table.scan.eq_def]
     cases step : (g).step caller q with
     | inl next =>
@@ -69,7 +70,7 @@ theorem scan_path {fuel : Nat} {q origin : Packet (layout slots)}
   induction fuel generalizing q with
   | zero => cases found
   | succ fuel ih =>
-    rw [Profile.scan] at found
+    rw [Machine.scan] at found
     cases step : (g).step caller q with
     | inl next =>
       rw [step] at found
@@ -80,7 +81,7 @@ theorem scan_path {fuel : Nat} {q origin : Packet (layout slots)}
       obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj found)
       exact ⟨.refl, step⟩
 
-private def silent (phase : Phase (layout slots)) : Bool :=
+private def silent (phase : Phase (layout slots) A) : Bool :=
   match phase.down with
   | .inl _ => false
   | .inr q => ((g).step caller q).isLeft
@@ -89,13 +90,13 @@ local notation "inner" => partitionStep (p.rawStep caller) (silent p caller)
 
 private theorem inner_silent {q next : Packet (layout slots)} (step : (g).step caller q = .inl next) :
     inner (phaseAt q) = pure (.inr (phaseAt next)) := by
-  simp [partitionStep, silent, phaseAt, Profile.rawStep, step]
+  simp [partitionStep, silent, phaseAt, Machine.rawStep, step]
 
 private theorem inner_ready {q : Packet (layout slots)} {head : Head (Recognize.signature Φ) (layout slots)}
     (step : (g).step caller q = .inr head) :
     iter inner (phaseAt q) = headBody (p.returnPacket caller q) head := by
   rw [iter_partition_outer _ _ _ (by simp [silent, phaseAt, step])]
-  simp [Profile.rawStep, phaseAt, step]
+  simp [Machine.rawStep, phaseAt, step]
 
 private theorem inner_path {q origin : Packet (layout slots)}
     (path : ReflTransGen (fun a b => (g).step caller a = .inl b) q origin) :
@@ -114,8 +115,8 @@ private theorem inner_exhausted (configs : ConfigurationEnumeration (layout slot
     rw [← scan_head p caller, notFound]
     rfl
   obtain ⟨path, start, hops, _⟩ := (g).exhausted_replay configs caller q exhausted
-  let encode (i : ULift.{1} Nat) : Phase (layout slots) := phaseAt (path i.down)
-  let loop (i : ULift.{1} Nat) : Tree (Request Φ) ((Transfer Runtime ⊕ Phase (layout slots)) ⊕ ULift.{1} Nat) :=
+  let encode (i : ULift.{1} Nat) : Phase (layout slots) A := phaseAt (path i.down)
+  let loop (i : ULift.{1} Nat) : Tree (Request Φ) ((Transfer Runtime ⊕ Phase (layout slots) A) ⊕ ULift.{1} Nat) :=
     pure (.inr ⟨i.down + 1⟩)
   have commute : (loop >=> liftPure (Sum.map id encode)) = (liftPure encode >=> inner) := by
     funext i
@@ -139,12 +140,14 @@ theorem normalize (configs : ConfigurationEnumeration (layout slots)) :
     cases found : p.scan caller configs.configs.length q with
     | none =>
       rw [inner_exhausted p caller configs q found]
-      simp only [Profile.normalStep, phaseAt, found]
+      simp only [Machine.normalStep, phaseAt, found]
     | some pair =>
       obtain ⟨origin, head⟩ := pair
       obtain ⟨path, ready⟩ := scan_path p caller found
       rw [inner_path p caller path, inner_ready p caller ready]
-      simp only [Profile.normalStep, phaseAt, found]
+      simp only [Machine.normalStep, phaseAt, found]
+
+variable {Φ : Type} {slots : List Bool} (p : PacketDispatch.Profile Φ slots) (caller : Payload Bit)
 
 private theorem cast_value {A B : Syntax.Ty} (same : A = B) (value : Payload A) :
     (cast (congrArg Payload same) value).val = value.val := by
@@ -165,13 +168,13 @@ private theorem arm_value {Γ : List Syntax.Ty} (arm : Arm (layout slots)) (lite
   cases (if arm.useLiteral then literal else incoming) <;> rfl
 
 open LiveBit (rawWithLiterals)
-open Identity (encodePhase)
+
 
 private theorem base_step (q : Packet (layout slots))
     (row : Identity.Row Φ (layout slots) ((layout slots).get q.1))
     (isRow : p q.1 = .base row) :
     p.rawStep caller (phaseAt q) = row.step caller q.2 := by
-  simp only [Profile.rawStep, phaseAt, LambdaSSA.UB.Overlay.Shape.DependentRequestTree.NativeExtraction.OpenOperands.Silent.Dispatch.Table.step, Profile.control]
+  simp only [Profile.rawStep, Machine.rawStep, phaseAt, LambdaSSA.UB.Overlay.Shape.DependentRequestTree.NativeExtraction.OpenOperands.Silent.Dispatch.Table.step, Machine.control, Profile.machine]
   erw [isRow]
   cases row with
   | jump target same =>
@@ -212,6 +215,126 @@ private theorem case_eval {A : Syntax.Ty} (literals : Φ → Option Bool)
     cases literal <;> cases h : right.useLiteral <;> simp [Row.code, Arm.code, Flat.erase, Morphism.CaseSSA.erase, region,
       LambdaSSA.Semantics.Interaction.term, pure_bind, liftPure, Identity.restore_block, splitPayload, encodeValue, h, rawWithLiterals, agrees, bitValue]
 
+theorem case_replay {K : Type 1} {A : Syntax.Ty} (m : Machine Φ slots A) (caller : Payload Bit)
+    (names : Fin ((layout slots).length + 2) ≃ K) (literals : Φ → Option Bool) (i : Fin (layout slots).length)
+    (typed : (layout slots).get i = Bit) (opcode : Φ) (literal : Bool) (left right : Arm (layout slots))
+    (agrees : literals opcode = some literal)
+    (rowEq : m.row i = (Row.bitCase typed opcode literal left right : Row Φ (layout slots) _).control) :
+    m.RowReplay caller names literals i (Row.bitCase typed opcode literal left right).code := by
+  intro packet env
+  have run := case_eval literals names env typed packet opcode literal agrees left right
+  change (m.rawStep caller ⟨.inr ⟨i, packet⟩⟩ >>= _) =
+    (region (rawWithLiterals literals) (extend env (.pair (encodeValue ULift.up packet.val) .unit))
+      (Row.bitCase typed opcode literal left right : Row Φ (layout slots) _).code.erase >>= _)
+  have steps : (m.control (fun _ => false)).step caller ⟨i, packet⟩ =
+      match splitPayload (cast (congrArg Payload typed) packet) with
+      | .inl a => .inl ⟨left.target, (left.operand literal false).eval (((Syntax.emptyBindings.push caller).push packet).push a)⟩
+      | .inr b => .inl ⟨right.target, (right.operand literal true).eval (((Syntax.emptyBindings.push caller).push packet).push b)⟩ := by
+    change (m.row i).step (fun _ => false) ((Syntax.emptyBindings.push caller).push packet) = _
+    rw [rowEq]
+    simp only [Row.control, LambdaSSA.UB.Overlay.Shape.DependentRequestTree.NativeExtraction.OpenOperands.Silent.Dispatch.Row.step]
+    erw [eval_cast typed]
+    simp only [Syntax.Expr.eval, Syntax.Bindings.push, Fin.cases_zero]
+    cases splitPayload (cast (congrArg Payload typed) packet) <;> rfl
+  have evaluated := congrArg (fun t : Tree (Request Φ) (K × Value Runtime) =>
+    t >>= fun x => pure (Sum.inr (α := Transfer Runtime) x)) run
+  rw [bind_assoc] at evaluated
+  simp only [liftPure, Function.comp_apply, pure_bind] at evaluated
+  rw [← evaluated]
+  simp only [Machine.rawStep]
+  erw [steps]
+  cases splitPayload (cast (congrArg Payload typed) packet) <;>
+    simp only [pure_bind, liftPure, Function.comp_apply, Sum.map_inr, encodePhase, arm_value]
+
+theorem transfer_replay {κ K : Type 1} {P : FlatInstitution.Signature.{0, 0} κ} {A : Syntax.Ty}
+    (m : Machine P.Instr slots A) (caller : Payload Bit)
+    (names : Fin ((layout slots).length + 2) ≃ K) (literals : P.Instr → Option Bool)
+    (i : Fin (layout slots).length) (row : Row P.Instr (layout slots) ((layout slots).get i))
+    (supported : row.IsTransfer) (agrees : row.Agrees literals) (rowEq : m.row i = row.control) :
+    m.RowReplay caller names literals i row.code := by
+  cases row with
+  | bitCase typed op bit l r => exact case_replay m caller names literals i typed op bit l r agrees rowEq
+  | base base =>
+    intro packet env
+    have actual := Identity.row_replay (P := P) names i base literals agrees caller packet env
+    cases base with
+    | ret => cases supported
+    | jump j typed =>
+      have step : (m.control (fun _ => false)).step caller ⟨i, packet⟩ =
+          .inl (Identity.jumpPacket j typed packet) := by
+        change (m.row i).step (fun _ => false) ((Syntax.emptyBindings.push caller).push packet) = _
+        rw [rowEq]
+        simp only [Row.control, LambdaSSA.UB.Overlay.Shape.DependentRequestTree.NativeExtraction.OpenOperands.Silent.Dispatch.Row.step]
+        erw [eval_cast typed.symm]
+        rfl
+      simp only [Machine.rawStep]
+      erw [step]
+      simpa only [Identity.Row.step, pure_bind, liftPure, Function.comp_apply, Sum.map_inr,
+        Identity.encodePhase, encodePhase, Row.code] using actual
+    | request op typed routes =>
+      have step : (m.control (fun _ => false)).step caller ⟨i, packet⟩ =
+          .inr (.request op (cast (congrArg Payload typed) packet)
+            (fun j reply => ⟨routes.dest j, cast (congrArg Payload (routes.typed j).symm) reply⟩)) := by
+        change (m.row i).step (fun _ => false) ((Syntax.emptyBindings.push caller).push packet) = _
+        rw [rowEq]
+        simp only [Row.control, Identity.Row.guarded,
+          LambdaSSA.UB.Overlay.Shape.DependentRequestTree.NativeExtraction.OpenOperands.Silent.Dispatch.Row.step,
+          LambdaSSA.UB.Overlay.Shape.DependentRequestTree.NativeExtraction.OpenOperands.Silent.evalHead]
+        erw [eval_cast typed]
+        rfl
+      simp only [Machine.rawStep]
+      erw [step]
+      simpa only [headBody, Identity.Row.step, Identity.activeStep, bind_assoc, pure_bind, liftPure,
+        Function.comp_apply, Sum.map_inr, Identity.encodePhase, encodePhase, Row.code] using actual
+
+section Readback
+
+variable {κ V K : Type 1} [DecidableEq V] [DecidableEq K]
+  {P : FlatInstitution.Signature.{0, 0} κ} {seed : V}
+  {names : Fin ((layout slots).length + 2) ≃ K} {source : CFG V K P.Instr}
+  {literals : P.Instr → Option Bool} {fields : K → List (V × Silmaril.Ty κ)}
+  {A : Syntax.Ty} (m : Machine P.Instr slots A)
+  (admitted : Admission P (numberedInterface seed names) fields source)
+  (codes : Fin (layout slots).length → Flat P.Instr ((layout slots).length + 2) 2)
+  (readback : Recognize.NumberedReadback admitted ⟨.br 0 (.pair (.bv 0) .unit), codes⟩)
+  (input : V → Value Runtime) (entry : Payload Bit)
+
+local notation "instr" => rawWithLiterals literals
+local notation "I" => numberedInterface (κ := κ) seed names
+local notation "store" => fun (r : V × Nat) => input (Prod.fst r)
+local notation "out" => fun q => FiniteCFG.packedTreeOutput (treeExitNumber (Interface.exits (I)) q)
+
+include readback in
+theorem named_tree_of_readback (configs : ConfigurationEnumeration (layout slots))
+    (seedValue : input seed = encodeValue ULift.up entry.val)
+    (rows : ∀ i, m.RowReplay entry names literals i (codes i)) :
+    LiveOut.observeRaw instr (I).exits (fun k => (fields k).map Prod.fst) source input =
+      m.tree configs entry ⟨0, entry⟩ := by
+  have start : admitted.versioned.source.entry.evalJump (treeModel instr) store =
+      pure (encodePhase names (phaseAt (A := A) (⟨0, entry⟩ : Packet (layout slots)))) := by
+    rw [readback.entry_eval instr store (fun _ => encodeValue ULift.up entry.val) (fun _ => seedValue.symm)]
+    simp only [Flat.erase, Morphism.CaseSSA.erase, region,
+      LambdaSSA.Semantics.Interaction.term, pure_bind, phaseAt, encodePhase]
+    exact congrArg pure (Identity.restore_block names 0 (.pair (encodeValue ULift.up entry.val) .unit))
+  have transfer (phase : Phase (layout slots) A) :
+      (m.rawStep entry phase >>= liftPure (Sum.map id (encodePhase names))) =
+        mapReturn (CFG.Cyclic.stepSSA (treeModel instr) admitted.versioned.source.blocks store)
+          (liftPure out) (encodePhase names phase) := by
+    rcases phase with ⟨result | ⟨i, packet⟩⟩
+    · simp only [Machine.rawStep, pure_bind, liftPure, Function.comp_apply, Sum.map_inl, id_eq]
+      exact (readback.exit_eval instr store (packetValue result) result.1).symm
+    · let env : Env Runtime := fun _ => .unit
+      change _ = mapReturn (CFG.Cyclic.stepSSA (treeModel instr) admitted.versioned.source.blocks store)
+        (liftPure out) (names (i.castAdd 2), Value.pair (encodeValue ULift.up packet.val) .unit)
+      unfold mapReturn
+      rw [readback.block_eval instr store env]
+      simp only [bind_assoc, pure_bind, Sum.elim_inr, Function.comp_apply]
+      exact rows i packet env
+  exact (Guarded.observe_eq_of_steps (a := admitted) (input := store) _ (m.rawStep entry)
+    (encodePhase names) start transfer).trans (congrFun (normalize m entry configs) _)
+
+end Readback
+
 section Named
 
 variable {κ V K : Type 1} [DecidableEq V] [DecidableEq K]
@@ -227,66 +350,27 @@ local notation "I" => numberedInterface (κ := κ) seed names
 local notation "store" => fun (r : V × Nat) => input (Prod.fst r)
 local notation "out" => fun q => FiniteCFG.packedTreeOutput (treeExitNumber (Interface.exits (I)) q)
 
-private theorem entry_eval (seedValue : input seed = encodeValue ULift.up entry.val) :
-    ck.admitted.versioned.source.entry.evalJump (treeModel instr) store =
-      pure (encodePhase names (phaseAt ⟨0, entry⟩)) := by
-  rw [ck.readback.entry_eval instr store (fun _ => encodeValue ULift.up entry.val) (fun _ => seedValue.symm)]
-  simp only [PacketDispatch.Profile.expected, Flat.erase, Morphism.CaseSSA.erase, region,
-    LambdaSSA.Semantics.Interaction.term, pure_bind, phaseAt, encodePhase]
-  exact congrArg pure (Identity.restore_block names 0 (.pair (encodeValue ULift.up entry.val) .unit))
-
-private theorem step_eval (phase : Phase (layout slots)) :
-    (ck.profile.rawStep entry phase >>= liftPure (Sum.map id (encodePhase names))) =
-      mapReturn (CFG.Cyclic.stepSSA (treeModel instr) ck.admitted.versioned.source.blocks store)
-        (liftPure out) (encodePhase names phase) := by
-  rcases phase with ⟨result | ⟨i, packet⟩⟩
-  · simp only [Profile.rawStep, pure_bind, liftPure, Function.comp_apply, Sum.map_inl, id_eq]
-    exact (ck.readback.exit_eval instr store (packetValue result) result.1).symm
-  · let env : Env Runtime := fun _ => .unit
-    change _ = mapReturn (CFG.Cyclic.stepSSA (treeModel instr) ck.admitted.versioned.source.blocks store)
-      (liftPure out) (names (i.castAdd 2), Value.pair (encodeValue ULift.up packet.val) .unit)
-    unfold mapReturn
-    rw [ck.readback.block_eval instr store env]
-    simp only [PacketDispatch.Profile.expected, bind_assoc, pure_bind, Sum.elim_inr, Function.comp_apply]
-    cases row : ck.profile i with
-    | base base =>
-      rw [show ck.profile.rawStep entry ⟨.inr ⟨i, packet⟩⟩ = _ from base_step ck.profile entry ⟨i, packet⟩ base row]
-      exact Identity.row_replay names i base literals (by simpa [row, Row.Agrees] using ck.literals_agree i)
-        entry packet env
-    | bitCase typed opcode literal left right =>
-      have agrees : literals opcode = some literal := by
-        simpa [row, Row.Agrees] using ck.literals_agree i
-      have run := case_eval literals names env typed packet opcode literal agrees left right
-      change (ck.profile.rawStep entry ⟨.inr ⟨i, packet⟩⟩ >>= _) =
-        (region instr (extend env (.pair (encodeValue ULift.up packet.val) .unit))
-          (Row.bitCase typed opcode literal left right : Row P.Instr (layout slots) _).code.erase >>= _)
-      have steps : (ck.profile.control (fun _ => false)).step entry ⟨i, packet⟩ =
-          match splitPayload (cast (congrArg Payload typed) packet) with
-          | .inl a => .inl ⟨left.target, (left.operand literal false).eval (((Syntax.emptyBindings.push entry).push packet).push a)⟩
-          | .inr b => .inl ⟨right.target, (right.operand literal true).eval (((Syntax.emptyBindings.push entry).push packet).push b)⟩ := by
-        change (ck.profile i).control.step (fun _ => false) ((Syntax.emptyBindings.push entry).push packet) = _
-        rw [row]
-        simp only [Row.control, LambdaSSA.UB.Overlay.Shape.DependentRequestTree.NativeExtraction.OpenOperands.Silent.Dispatch.Row.step]
-        erw [eval_cast typed]
-        simp only [Syntax.Expr.eval, Syntax.Bindings.push, Fin.cases_zero]
-        cases splitPayload (cast (congrArg Payload typed) packet) <;> rfl
-      have evaluated := congrArg (fun t : Tree (Request P.Instr) (K × Value Runtime) =>
-        t >>= fun x => pure (Sum.inr (α := Transfer Runtime) x)) run
-      rw [bind_assoc] at evaluated
-      simp only [liftPure, Function.comp_apply, pure_bind] at evaluated
-      rw [← evaluated]
-      simp only [Profile.rawStep]
-      erw [steps]
-      cases splitPayload (cast (congrArg Payload typed) packet) <;>
-        simp only [pure_bind, liftPure, Function.comp_apply, Sum.map_inr, encodePhase, arm_value]
-
 theorem named_tree (configs : ConfigurationEnumeration (layout slots))
     (seedValue : input seed = encodeValue ULift.up entry.val) :
     LiveOut.observeRaw instr (I).exits (fun _ => [first, second]) source input =
-      ck.profile.tree configs entry ⟨0, entry⟩ :=
-  (Guarded.observe_eq_of_steps (a := ck.admitted) (input := store) (phaseAt (⟨0, entry⟩ : Packet (layout slots)))
-    (ck.profile.rawStep entry) (encodePhase names) (entry_eval ck input entry seedValue)
-    (step_eval ck input entry)).trans (congrFun (normalize ck.profile entry configs) _)
+      ck.profile.tree configs entry ⟨0, entry⟩ := by
+  apply named_tree_of_readback ck.profile.machine ck.admitted _ ck.readback input entry configs seedValue
+  intro i
+  cases row : ck.profile i with
+  | base base =>
+    intro packet env
+    change (ck.profile.rawStep entry ⟨.inr ⟨i, packet⟩⟩ >>= _) = _
+    rw [show ck.profile.rawStep entry ⟨.inr ⟨i, packet⟩⟩ = _ from base_step ck.profile entry ⟨i, packet⟩ base row]
+    have encode_eq : (encodePhase names : Phase (layout slots) PayloadType → _) = Identity.encodePhase names := by
+      funext x
+      rcases x with ⟨exit | q⟩ <;> rfl
+    rw [encode_eq]
+    exact Identity.row_replay names i base literals (by simpa [row, Row.Agrees] using ck.literals_agree i)
+      entry packet env
+  | bitCase typed opcode literal left right =>
+    exact case_replay ck.profile.machine entry names literals i typed opcode literal left right
+      (by simpa [row, Row.Agrees] using ck.literals_agree i)
+      (by change (ck.profile i).control = _; rw [row])
 
 end Named
 
@@ -294,39 +378,43 @@ open Silmaril.Elgot.ITree (ret vis out_ret out_vis out_diverge diverge_bind)
 open LambdaSSA.UB.Overlay.Shape.Category.FiniteIteration (close_branch close_terminal)
 open LambdaSSA.UB.Overlay.Shape.Category.FiniteIteration.CFG.Dependent (pack unpack)
 open LambdaSSA.UB.Overlay.Shape.Category.FiniteIteration.CFG.Dependent.Native (denote_exitContinuation)
-open LambdaSSA.UB.Overlay.Shape.TwoRequest (Exits)
+
+
+section Machine
+
+variable {A : Syntax.Ty} (m : Machine Φ slots A)
 
 theorem tree_root (configs : ConfigurationEnumeration (layout slots)) (q : Packet (layout slots)) :
-    p.tree configs caller q =
-      match p.scan caller configs.configs.length q with
+    m.tree configs caller q =
+      match m.scan caller configs.configs.length q with
       | none => diverge
-      | some (origin, .exit tag _) => ret (packedReturn (p.returnPacket caller origin tag))
+      | some (origin, .exit tag _) => ret (packedReturn (m.returnPacket caller origin tag))
       | some (_, .diverge) => diverge
       | some (_, .request f arg next) =>
-        vis (.call f arg) (fun r => p.tree configs caller (next r.1 r.2)) := by
-  cases found : p.scan caller configs.configs.length q with
+        vis (.call f arg) (fun r => m.tree configs caller (next r.1 r.2)) := by
+  cases found : m.scan caller configs.configs.length q with
   | none =>
-    unfold Profile.tree
-    rw [congrFun (iterate_fixpoint (p.normalStep configs caller))]
-    simp only [Profile.normalStep, found, diverge_bind]
+    unfold Machine.tree
+    rw [congrFun (iterate_fixpoint (m.normalStep configs caller))]
+    simp only [Machine.normalStep, found, diverge_bind]
   | some pair =>
     obtain ⟨origin, head⟩ := pair
-    unfold Profile.tree
-    rw [congrFun (iterate_fixpoint (p.normalStep configs caller)) ⟨.inr q⟩]
-    simp only [Profile.normalStep, found]
+    unfold Machine.tree
+    rw [congrFun (iterate_fixpoint (m.normalStep configs caller)) ⟨.inr q⟩]
+    simp only [Machine.normalStep, found]
     cases head with
     | exit tag marked =>
       simp only [headBody, pure_bind, Sum.elim_inr]
-      rw [congrFun (iterate_fixpoint (p.normalStep configs caller))]
-      simp only [Profile.normalStep, pure_bind, Sum.elim_inl]
+      rw [congrFun (iterate_fixpoint (m.normalStep configs caller))]
+      simp only [Machine.normalStep, pure_bind, Sum.elim_inl]
       rfl
     | diverge => simp only [headBody, diverge_bind]
     | request f arg next =>
       simp only [headBody, query, vis_bind, pure_bind, Sum.elim_inr]
 
 private theorem decorate_return {σ : Type v} (prim : StatePrimitives Φ σ) (selected : Tag → Bool)
-    (a : Packet Outputs) (s : σ) :
-    decorateOn prim selected (WithTop.some {Outcome.ret a.1 a.2.val s}) PayloadType =
+    (a : Packet (Exits A)) (s : σ) :
+    decorateOn prim selected (WithTop.some {Outcome.ret a.1 a.2.val s}) A =
       if selected a.1 then ⊤ else WithTop.some {Outcome.ret a.1 a.2.val s} := by
   simp only [decorateOn, denote_exitContinuation]
   cases h : selected a.1 <;> simp [h, Behaviour.bind, Behaviour.possible]
@@ -335,43 +423,43 @@ private theorem decorate_return {σ : Type v} (prim : StatePrimitives Φ σ) (se
 
 theorem observe_step (configs : ConfigurationEnumeration (layout slots)) (q : Packet (layout slots))
     {σ : Type v} (prim : StatePrimitives Φ σ) (s : σ) (selected : Tag → Bool) :
-    p.observeAt configs caller q prim s selected =
-      match p.scan caller configs.configs.length q with
+    m.observeAt configs caller q prim s selected =
+      match m.scan caller configs.configs.length q with
       | none => WithTop.some {Outcome.diverge}
       | some (origin, .exit tag _) =>
-        if selected tag then ⊤ else WithTop.some {Outcome.ret tag (p.returnPacket caller origin tag).2.val s}
+        if selected tag then ⊤ else WithTop.some {Outcome.ret tag (m.returnPacket caller origin tag).2.val s}
       | some (_, .diverge) => WithTop.some {Outcome.diverge}
       | some (_, .request f arg next) =>
         match prim f arg s with
-        | .ret a t => let r := unpack a; p.observeAt configs caller (next r.1 r.2) prim t selected
+        | .ret a t => let r := unpack a; m.observeAt configs caller (next r.1 r.2) prim t selected
         | .fault t => WithTop.some {Outcome.fault t}
         | .diverge => WithTop.some {Outcome.diverge} := by
-  unfold Profile.observeAt
-  rw [tree_root p caller configs q]
-  have stop (tree : RunTree Φ) (o : Outcome Exits.length (RunTree Φ) σ)
-      (row : treeStepOn prim tree s (constructorDecoder PayloadType) = terminalOn o) :
-      observeOn prim tree s (constructorDecoder PayloadType) = WithTop.some {projectOn o} := by
+  unfold Machine.observeAt
+  rw [tree_root caller m configs q]
+  have stop (tree : RunTree Φ) (o : Outcome 2 (RunTree Φ) σ)
+      (row : treeStepOn prim tree s (constructorDecoder A) = terminalOn o) :
+      observeOn prim tree s (constructorDecoder A) = WithTop.some {projectOn o} := by
     rw [observeOn]
-    have terminal : feedbackOn prim (constructorDecoder PayloadType) (.block 0 (.atom tree) s) =
-        WithTop.some {Feedback.external Loop Exits o} := row
+    have terminal : feedbackOn prim (constructorDecoder A) (.block 0 (.atom tree) s) =
+        WithTop.some {Feedback.external Loop LambdaSSA.UB.Overlay.Shape.TwoRequest.Exits o} := row
     rw [close_terminal terminal]
     simp
   have div : decorateOn prim selected
-      (observeOn prim diverge s (constructorDecoder PayloadType)) PayloadType =
+      (observeOn prim diverge s (constructorDecoder A)) A =
         WithTop.some {Outcome.diverge} := by
     rw [stop _ .diverge (by simp [treeStepOn])]
     simp [decorateOn, projectOn, Behaviour.bind, Behaviour.possible]
     ext o
     cases o <;> simp [Outcome.bind]
-  cases found : p.scan caller configs.configs.length q with
+  cases found : m.scan caller configs.configs.length q with
   | none => exact div
   | some pair =>
     obtain ⟨origin, head⟩ := pair
     cases head with
     | diverge => exact div
     | exit tag marked =>
-      let a := p.returnPacket caller origin tag
-      have row : treeStepOn prim (ret (packedReturn a)) s (constructorDecoder PayloadType) =
+      let a := m.returnPacket caller origin tag
+      have row : treeStepOn prim (ret (packedReturn a)) s (constructorDecoder A) =
           terminalOn (.ret a.1 (encodeValue (fun _ => diverge) a.2.val) s) := by
         simp only [treeStepOn, out_ret, Part.some_dom, ↓reduceDIte, Part.get_some, constructorDecoder_return]
       rw [stop _ _ row]
@@ -379,14 +467,13 @@ theorem observe_step (configs : ConfigurationEnumeration (layout slots)) (q : Pa
           (WithTop.some {Outcome.ret a.1 (encodeValue (fun _ => ()) (encodeValue (fun _ => diverge) a.2.val)) s}) _ = _
       rw [lower_lift, decorate_return]
       have tag_eq : a.1 = tag := by
-        unfold a Profile.returnPacket
-        cases p origin.1 <;> rfl
+        exact m.return_tag caller origin tag
       exact congrArg (fun i => if selected i then ⊤ else WithTop.some {Outcome.ret i a.2.val s}) tag_eq
     | request f arg next =>
-      let k (r : Packet Packets) := p.tree configs caller (next r.1 r.2)
-      have row : treeStepOn prim (vis (.call f arg) k) s (constructorDecoder PayloadType) =
+      let k (r : Packet Packets) := m.tree configs caller (next r.1 r.2)
+      have row : treeStepOn prim (vis (.call f arg) k) s (constructorDecoder A) =
         match prim f arg s with
-        | .ret a t => WithTop.some {Outcome.ret (Feedback.internal Loop Exits 0) (.atom (k (unpack a))) t}
+        | .ret a t => WithTop.some {Outcome.ret (Feedback.internal Loop LambdaSSA.UB.Overlay.Shape.TwoRequest.Exits 0) (.atom (k (unpack a))) t}
         | .fault t => terminalOn (.fault t)
         | .diverge => terminalOn .diverge := by
         simp only [treeStepOn, out_vis, Part.some_dom, ↓reduceDIte, Part.get_some]
@@ -395,8 +482,8 @@ theorem observe_step (configs : ConfigurationEnumeration (layout slots)) (q : Pa
       | ret a t =>
         rw [h] at row
         unfold observeOn
-        have branch : feedbackOn prim (constructorDecoder PayloadType) (.block 0 (.atom (vis (.call f arg) k)) s) =
-            WithTop.some {Outcome.ret (Feedback.internal Loop Exits 0) (.atom (k (unpack a))) t} := row
+        have branch : feedbackOn prim (constructorDecoder A) (.block 0 (.atom (vis (.call f arg) k)) s) =
+            WithTop.some {Outcome.ret (Feedback.internal Loop LambdaSSA.UB.Overlay.Shape.TwoRequest.Exits 0) (.atom (k (unpack a))) t} := row
         rw [close_branch branch]
         simp only [h, k]
       | fault t =>
@@ -413,5 +500,7 @@ theorem observe_step (configs : ConfigurationEnumeration (layout slots)) (q : Pa
         simp [decorateOn, projectOn, Behaviour.bind, Behaviour.possible]
         ext o
         cases o <;> simp [Outcome.bind]
+
+end Machine
 
 end Silmaril.Proofs.Isotope.Bridge.NamedFlat.Entry.LiveOut.PacketLocal.Guarded.FixedCarrier.OrderedLiveOut.PacketDispatch

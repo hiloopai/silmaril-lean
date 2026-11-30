@@ -76,17 +76,23 @@ def Query.InputSound (query : Query) (limits : Limits) (schema : Scan.Schema Str
     bind (InputFailure := Unit) limits schema snapshot.metadata = .ok decode →
     query.Sound (query.bounds limits snapshot) (snapshot.source decode)
 
-/-- Execute against a source with sound skipped reads (see `Query.Sound`).
-Filter original footer ordinals before any page decoding. Every retained group
-uses the original decoder and row count check. -/
+/-- Filter original footer ordinals before page decoding. Every retained
+group uses the original decoder and row count check. Consume this source
+with the query predicate and the skipped-read contract in `Query.Sound`. -/
+def Query.pruneSource (query : Query) (limits : Limits) (snapshot : Snapshot.Checked)
+    (decode : Snapshot.DecodeGroup schema Cell Failure) :
+    Reader.Source Nat schema Cell (Snapshot.Error Failure) :=
+  let source := snapshot.source decode
+  let bounds := query.bounds limits snapshot
+  { source with groups := source.groups.filter (query.keep bounds) }
+
+/-- Execute against a source with sound skipped reads (see `Query.Sound`). -/
 def Query.scanPruned (query : Query) (limits : Limits) (snapshot : Snapshot.Checked)
     (decode : Snapshot.DecodeGroup schema Cell Failure)
     (projection : (s : Scan.Schema String Unit) → Scan.Projection s) :
     Events.EventStream String Cell (Snapshot.Error Failure) :=
-  let source := snapshot.source decode
-  let bounds := query.bounds limits snapshot
-  let pruned := { source with groups := source.groups.filter (query.keep bounds) }
-  (Reader.readAll (.ok ⟨schema, pruned⟩)).scan projection query.predicate
+  (Reader.readAll (.ok ⟨schema, query.pruneSource limits snapshot decode⟩)).scan
+    projection query.predicate
 
 /-- Open flat PLAIN INT32 bytes and run the opt-in query on input satisfying
 `Query.InputSound`. -/

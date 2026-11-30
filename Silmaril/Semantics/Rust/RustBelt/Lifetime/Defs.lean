@@ -3,9 +3,12 @@ module
 public import Iris.Algebra.Csum
 public import Iris.Algebra.Agree
 public import Iris.Algebra.Heap
+public import Iris.Algebra.LeibnizSet
+public import Iris.Algebra.Lib.TimeReceipts
 public import Iris.BI.BigOp.BigSepMap
 public import Iris.BI.Lib.Fractional
 public import Iris.Instances.Lib.Invariants
+public import Iris.Instances.Lib.Boxes
 public import Iris.Std.GenMultiSetsInstances
 public import Iris.Std.HeapInstances
 
@@ -161,5 +164,110 @@ variable {hlc : HasLC} [InvGS_gen hlc GF]
 /-- The atomic authority in the management invariant from `model/definitions.v`. -/
 def atomic_ctx (γ : GName) : IProp GF :=
   inv mgmtN iprop(∃ A : AtomicMapF Bool, own_atomic γ (● (to_atomic_map A)))
+
+section Entry
+
+open scoped Iris.Algebra.TimeReceipt
+
+/-- Proper submultiset inclusion, the dependency relation in
+`model/definitions.v:112–116,135–158`. -/
+def lft_strict (κ κ' : Lft) : Prop := κ ⊆ κ' ∧ κ ≠ κ'
+
+def borN : Namespace := lftN .@ "bor"
+
+def inhN : Namespace := lftN .@ "inh"
+
+/-- The three slice states of `model/definitions.v:25–29`. -/
+inductive BorrowState where
+  | stored
+  | opened (q : Qp)
+  | reborrowed (target : Lft)
+
+abbrev SliceMap (V : Type) := Std.ExtTreeMap SliceName V compare
+abbrev BorrowMap := SliceMap BorrowState
+abbrev BorrowGhostMap := SliceMap (Qp × Agree (DiscreteO BorrowState))
+abbrev InheritanceSet := Std.ExtTreeSet SliceName compare
+abbrev InheritanceGhost := DisjointLeibnizSet InheritanceSet
+
+def borrow_filled : BorrowState → Bool
+  | .stored => true
+  | _ => false
+
+/-- Borrow authority records the full fraction and agreed state at each slice
+(`to_borUR`, `model/definitions.v:80`). -/
+def to_borrow_map (B : BorrowMap) : BorrowGhostMap :=
+  Iris.Std.PartialMap.map (M := SliceMap) (fun s => (1, toAgree (DiscreteO.mk s))) B
+
+/-- Materialize the finite inheritance set as a box map with a uniform flag. -/
+def inheritance_flags (S : InheritanceSet) (filled : Bool) : SliceMap Bool :=
+  Iris.Std.PartialMap.map (M := SliceMap) (fun _ => filled) S.inner
+
+variable [ElemG GF (constOF (Auth IntersectionGhostMap))]
+  [ElemG GF (constOF (Auth BorrowGhostMap))]
+  [ElemG GF (constOF (Auth Nat))]
+  [ElemG GF (constOF (Auth InheritanceGhost))]
+  [BoxG GF]
+
+abbrev own_borrow (n : IntersectionNames) (x : Auth BorrowGhostMap) : IProp GF :=
+  iOwn (F := constOF (Auth BorrowGhostMap)) n.borrow x
+
+abbrev own_count (n : IntersectionNames) (x : Auth Nat) : IProp GF :=
+  iOwn (F := constOF (Auth Nat)) n.count x
+
+abbrev own_inheritance (n : IntersectionNames) (x : Auth InheritanceGhost) : IProp GF :=
+  iOwn (F := constOF (Auth InheritanceGhost)) n.inheritance x
+
+/-- A reborrow ticket uses the count name registered for its target
+(`own_cnt`, `model/definitions.v:102–105`). -/
+def count_ticket (γ : GName) (κ : Lft) (count : Nat) : IProp GF :=
+  iprop(∃ n, intersection_registered γ κ n ∗ own_count n (◯ count))
+
+/-- Opened slices hold their lifetime fraction. Reborrowed slices hold a unit
+ticket at the strictly larger intersection (`model/definitions.v:112–117`). -/
+noncomputable def borrow_accounting (γa γ : GName) (κ : Lft) : BorrowState → IProp GF
+  | .stored => iprop(True)
+  | .opened q => lft_tok γa q κ
+  | .reborrowed κ' => iprop(⌜lft_strict κ κ'⌝ ∗ count_ticket γ κ' 1)
+
+/-- Dead borrow storage keeps the same slice keys, all in the stored state
+with empty box slots (`model/definitions.v:125–128`). -/
+def entry_borrow_dead (n : IntersectionNames) : IProp GF :=
+  iprop(∃ (B : BorrowMap) (P : IProp GF),
+    ⌜∀ i s, get? B i = some s → s = .stored⌝ ∗
+    own_borrow n (● to_borrow_map B) ∗ box borN (Iris.Std.PartialMap.map (M := SliceMap) (fun _ => false) B) P)
+
+/-- The disjoint inheritance authority and its uniformly empty or filled box
+(`model/definitions.v:130–133`). -/
+def entry_inheritance (n : IntersectionNames) (filled : Bool) (P : IProp GF) : IProp GF :=
+  iprop(∃ S : InheritanceSet, own_inheritance n (● DisjointLeibnizSet.valid S) ∗
+    box inhN (inheritance_flags S filled) P)
+
+/-- Alive entry with a local death continuation. Its inputs are dead borrow
+storage, the delayed borrow payload, and a death witness. It must return the
+borrow storage, the delayed inheritance payload, and the complete count under
+the borrow mask. The artifact's `lft_vs_go` also threads registry authority and
+the alive strict subintersections (`model/definitions.v:135–158`). -/
+noncomputable def entry_alive (γa γ : GName) (κ : Lft) (n : IntersectionNames)
+    (B : BorrowMap) : IProp GF :=
+  iprop(∃ (Pb Pi : IProp GF) (count : Nat),
+    own_borrow n (● to_borrow_map B) ∗ box borN (Iris.Std.PartialMap.map (M := SliceMap) borrow_filled B) Pb ∗
+    ([∗map] _i ↦ s ∈ B, borrow_accounting γa γ κ s) ∗
+    own_count n (● count) ∗
+    (entry_borrow_dead n -∗ ▷ Pb -∗ lft_dead γa κ ={↑borN}=∗
+      entry_borrow_dead n ∗ ▷ Pi ∗ own_count n (◯ count)) ∗
+    entry_inheritance n false Pi)
+
+/-- The dead entry retains borrow and inheritance storage and holds a zero
+count authority (`model/definitions.v:164–168`). -/
+def entry_dead (n : IntersectionNames) : IProp GF :=
+  iprop(∃ Pi, entry_borrow_dead n ∗ own_count n (● 0) ∗ entry_inheritance n true Pi)
+
+/-- Resource family for the standalone registry. The alive case describes the
+entry's resource phase. A death witness may already exist while that entry is
+waiting to be processed. -/
+noncomputable def lifetime_entry (γa γ : GName) (κ : Lft) (n : IntersectionNames) : IProp GF :=
+  iprop((∃ B, entry_alive γa γ κ n B) ∨ (lft_dead γa κ ∗ entry_dead n))
+
+end Entry
 
 end Silmaril.Semantics.Rust.RustBelt.Lifetime
