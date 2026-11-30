@@ -1,0 +1,140 @@
+{
+  "schema": "sqlite-pure-batch-a/v1",
+  "source": {
+    "version": "3.54.1",
+    "path": "corpus/sqlite/upstream/sqlite-amalgamation-3540100/sqlite3.c",
+    "sha256": "0c657666d819f261cc4007526ad57e1669de9949df7a8ea847aa284a2bf0ee52",
+    "definition_lines": {
+      "walNextHash": 68047,
+      "walHash": 68042,
+      "pwr10to2": 37568,
+      "pwr2to10": 37569
+    }
+  },
+  "profiles": {
+    "diagnostic-gcc": {
+      "compiler": "GCC 14.2.0 (-O2 -fno-inline)",
+      "elf_path": "no-inline/gcc.so",
+      "elf_sha256": "3466c1e95e824cda0ac51cd4a350936aae50bcd9d7362e200eb66e4ac35e1f2d"
+    },
+    "diagnostic-clang": {
+      "compiler": "Clang 19.1.7 (-O2 -fno-inline)",
+      "elf_path": "no-inline/clang-19.so",
+      "elf_sha256": "c4e727fbbcf703cf10bbcf9a0a1f4c65c749d4e234c8b6ec03f7edef69a96d5f"
+    }
+  },
+  "rows": [
+    {
+      "profile": "diagnostic-gcc",
+      "symbol": "walNextHash",
+      "abi": "sysv64",
+      "symbol_table": 26,
+      "symbol_index": 213,
+      "section_index": 12,
+      "entry_va": 67424,
+      "file_offset": 67424,
+      "size": 9,
+      "body_hex": "8d470125ff1f0000c3",
+      "body_sha256": "793f2bd334f7a2c1025322dbbd63243e3ff21695623ee82ee5c7146246c27965",
+      "lean_theorem": "Silmaril.X86.PureLeaf.SqliteBatchA.diagnosticGcc_walNextHash"
+    },
+    {
+      "profile": "diagnostic-gcc",
+      "symbol": "walHash",
+      "abi": "sysv64",
+      "symbol_table": 26,
+      "symbol_index": 212,
+      "section_index": 12,
+      "entry_va": 67408,
+      "file_offset": 67408,
+      "size": 12,
+      "body_hex": "69c77f01000025ff1f0000c3",
+      "body_sha256": "2009e2bd43aad0e9b65a9ed0dd04a97d60d26dc4565d8c154dfa7f5fc454edac",
+      "lean_theorem": "Silmaril.X86.PureLeaf.SqliteBatchA.diagnosticGcc_walHash"
+    },
+    {
+      "profile": "diagnostic-gcc",
+      "symbol": "pwr10to2",
+      "abi": "sysv64",
+      "symbol_table": 26,
+      "symbol_index": 91,
+      "section_index": 12,
+      "entry_va": 59808,
+      "file_offset": 59808,
+      "size": 10,
+      "body_hex": "69c735a90100c1f80fc3",
+      "body_sha256": "5cc55cfbcd3b142f3bd4335bef60d0abdf90a39ee0af3fb01893da14b21eda42",
+      "lean_theorem": "Silmaril.X86.PureLeaf.SqliteBatchA.diagnosticGcc_pwr10to2"
+    },
+    {
+      "profile": "diagnostic-gcc",
+      "symbol": "pwr2to10",
+      "abi": "sysv64",
+      "symbol_table": 26,
+      "symbol_index": 92,
+      "section_index": 12,
+      "entry_va": 59824,
+      "file_offset": 59824,
+      "size": 10,
+      "body_hex": "69c741340100c1f812c3",
+      "body_sha256": "49d6e8d5c99acfa1a0a0586b95ae7ac317ada4ecd71dae73d6c2bf96eb989574",
+      "lean_theorem": "Silmaril.X86.PureLeaf.SqliteBatchA.diagnosticGcc_pwr2to10"
+    },
+    {
+      "profile": "diagnostic-clang",
+      "symbol": "walNextHash",
+      "abi": "sysv64",
+      "symbol_table": 26,
+      "symbol_index": 743,
+      "section_index": 12,
+      "entry_va": 155120,
+      "file_offset": 155120,
+      "size": 9,
+      "body_hex": "8d470125ff1f0000c3",
+      "body_sha256": "793f2bd334f7a2c1025322dbbd63243e3ff21695623ee82ee5c7146246c27965",
+      "lean_theorem": "Silmaril.X86.PureLeaf.SqliteBatchA.diagnosticClang_walNextHash"
+    },
+    {
+      "profile": "diagnostic-clang",
+      "symbol": "walHash",
+      "abi": "sysv64",
+      "symbol_table": 26,
+      "symbol_index": 742,
+      "section_index": 12,
+      "entry_va": 155104,
+      "file_offset": 155104,
+      "size": 12,
+      "body_hex": "69c77f01000025ff1f0000c3",
+      "body_sha256": "2009e2bd43aad0e9b65a9ed0dd04a97d60d26dc4565d8c154dfa7f5fc454edac",
+      "lean_theorem": "Silmaril.X86.PureLeaf.SqliteBatchA.diagnosticClang_walHash"
+    },
+    {
+      "profile": "diagnostic-clang",
+      "symbol": "pwr10to2",
+      "abi": "sysv64",
+      "symbol_table": 26,
+      "symbol_index": 540,
+      "section_index": 12,
+      "entry_va": 127488,
+      "file_offset": 127488,
+      "size": 10,
+      "body_hex": "69c735a90100c1f80fc3",
+      "body_sha256": "5cc55cfbcd3b142f3bd4335bef60d0abdf90a39ee0af3fb01893da14b21eda42",
+      "lean_theorem": "Silmaril.X86.PureLeaf.SqliteBatchA.diagnosticClang_pwr10to2"
+    },
+    {
+      "profile": "diagnostic-clang",
+      "symbol": "pwr2to10",
+      "abi": "sysv64",
+      "symbol_table": 26,
+      "symbol_index": 537,
+      "section_index": 12,
+      "entry_va": 127168,
+      "file_offset": 127168,
+      "size": 10,
+      "body_hex": "69c741340100c1f812c3",
+      "body_sha256": "49d6e8d5c99acfa1a0a0586b95ae7ac317ada4ecd71dae73d6c2bf96eb989574",
+      "lean_theorem": "Silmaril.X86.PureLeaf.SqliteBatchA.diagnosticClang_pwr2to10"
+    }
+  ]
+}
