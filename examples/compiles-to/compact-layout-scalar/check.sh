@@ -17,6 +17,8 @@ fi
 
 "$LAKE" build --wfail +CompilesToExamples.CompactLayoutScalar.Checks \
   +Silmaril.Compiler.C.Compact.Scalar.Codec
+echo "Lake dependency lock used for this run:"
+sha256sum lake-manifest.json
 sha256sum --check "$fixture/SHA256SUMS"
 
 out=$(mktemp -d)

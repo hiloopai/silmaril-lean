@@ -1,5 +1,4 @@
 c8dac2fde85cb3ae79513dc425bb759258a3d5278bbdc29ff68450b45e81bcb9  lean-toolchain
-7554e4c1231c29e7a8b3d49c039b4ff8e567a27930604092c5c9876f9d4ce530  lake-manifest.json
 683cc02f69f6a72874671907850448f558c57c3047a2b1d27301789a1fed6fa0  examples/compiles-to/compact-layout-scalar/field-cast.c
 aad3f13d03eccdbd1b1810a7b9a6a22bcbe5a938801c61774b7c3671d5ef13f1  examples/compiles-to/compact-layout-scalar/field-cast.ail.sexp
 e2807438f28cb3a2f7df8b3301d3ca6abd3381de03c02cd3f28f8d4dedff8ffa  examples/compiles-to/compact-layout-scalar/field-cast.core.sexp

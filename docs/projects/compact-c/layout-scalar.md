@@ -72,7 +72,9 @@ The generic theorem applies to the compact Flow handoff.
 
 Build the library on the pinned Lean toolchain. Run the complete fixture
 check in a checkout that includes the exact runtime above. The script
-checks the runtime and inputs, rebuilds with warnings as errors, regenerates
+checks the runtime, toolchain and fixture hashes, rebuilds with warnings as
+errors using the checkout's pinned Lake dependencies, and prints the
+lockfile hash for the run. It regenerates
 typed Ail, Core, the origin sidecar and the results byte-for-byte, ingests
 the preview, and replays the new modules through the kernel. The proof
 module checks that elaboration with the runtime carried by the quoted
