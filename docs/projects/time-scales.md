@@ -1,5 +1,7 @@
 # Civil and astronomical time scales
 
+The examples and source pins use evidence available as of **25 March 2026**.
+
 Import `Silmaril.Numeric.TimeScale.Thms` for the [definitions][defs] and
 [conversion laws][thms]. A reading is tagged by scale and uses exact real
 seconds. The interface is a noncomputable Lean model, like
@@ -26,7 +28,7 @@ The signed `taiGPS` equivalence expresses the conventional relation over
 the whole mathematical axis. The physical system path requires supplied
 correction data. Circular T §4 reports UTC relative to GNSS-broadcast
 **predictions of UTC**, a different quantity from the GPS system correction.
-[IS-GPS-200N §3.3.4][gps] · [IERS leap table][leap] · [Circular T 450][cirt]
+[IS-GPS-200N §3.3.4][gps] · [IANA tzdata 2026a leap table][leap] · [Circular T 450][cirt]
 
 TT is a geocentric time coordinate. TT(TAI) is its conventional atomic
 realization throughout this model. The 1977 continuity convention specifies
@@ -42,12 +44,18 @@ window and a `UnixClock.Schedule`. Within the window, the existing schedule
 validates `CivilLabel`, including an inserted second or a deleted second.
 `UTCData.roundtrip` proves the two partial UTC/TAI conversions are inverse
 where defined. The caller is responsible for the provenance and validity of
-the input policy. The examples use the 6 July 2026 IERS C 72 snapshot
-retrospectively for the 1980 GPS epoch and 2025 sample epochs. This snapshot
-was unavailable on 25 March 2026. Its support is `[63072010, 1814140837)` TAI
-seconds, from 1972-01-01 00:00:00 UTC to the exclusive 2027-06-28 00:00:00 UTC
-expiry. Pre-1972 fractional steps and rate changes are outside the step-UTC
-model. [Unix clock snapshot and provenance](unix-clock.md)
+the input policy. Pre-1972 fractional steps and rate changes are outside
+the step-UTC model. The examples instantiate two constant-offset schedules
+with one UTC day of support each:
+
+| UTC day | TAI − UTC | Half-open TAI window (seconds) | Evidence available by the cutoff |
+| --- | --- | --- | --- |
+| 1980-01-06 | 19 s | `[315964819, 316051219)` | [IANA tzdata 2026a, `leap-seconds.list`, 1980-01-01 row][leap] |
+| 2025-06-03 | 37 s | `[1748908837, 1748995237)` | [IERS Bulletin C 71, 6 January 2026][bulc] |
+
+Bulletin C 71 also announces that June 2026 ends without a leap second.
+Main's Bulletin C 72 snapshot is dated 6 July 2026, after the evidence cutoff.
+[IERS Bulletin C 71][bulc]
 
 `UTCData.toTAIOfTicks?` decodes the existing nominal Unix ticks as ordinary
 UTC fields before applying the step schedule. It accepts normalized
@@ -73,8 +81,10 @@ policy, when required, remains a separate argument.
   `EarthOrientation.dut1?` recovers UT1 − UTC at the query instant.
   `BroadcastDUT1` applies the separate Bulletin D announcement, represented
   in tenths of a second, within its supplied effective interval and UTC
-  support. The broadcast granularity is distinct from a UT1 error bound.
-  [Bulletin B 450][bulb] · [Bulletin D product][buld] · [ITU-R TF.460-6, Annex 1][tf460]
+  support. For example, Bulletin D 146 was issued on 25 March 2026 and
+  announced `DUT1 = 0.0 s` effective from 9 April 2026 at 00:00 UTC. The
+  broadcast granularity is distinct from a UT1 error bound.
+  [Bulletin B 450][bulb] · [Bulletin D 146][buld] · [ITU-R TF.460-6, Annex 1][tf460]
 - **Laboratory clocks.** In Circular T §1 each lab row reports UTC − UTC(k)
   in nanoseconds at the indicated MJD, 0 h UTC. Convert the sample to
   seconds and subtract it. The checked NIST example uses −0.9 ns at
@@ -108,21 +118,23 @@ and barycentric conversions open. [Clemence (1948), pp. 169–179][clemence] ·
 
 ## Source pins and check
 
-The leap table through C 72 and Bulletin C 72 are July 2026 sources. A
-leap-policy query as of 25 March 2026 requires a snapshot available by that
-date.
-
 | Snapshot | SHA-256 of published bytes |
 | --- | --- |
 | [IS-GPS-200N, 1 August 2022][gps] | `54ec544bfe7e6acd97daaa1de0ca248e5abec6b418f23c1a69991e5c7bcf749a` |
-| [IERS Leap_Second.dat, through Bulletin C 72][leap] | `6cb6f5d4b819f2e568e25db4b0b26d89dedf031fdffb18bc94d40f4e94e268d7` |
-| [IERS Bulletin C 72, 6 July 2026][bulc] | `310e172eadacacca3adf92cb9bd646fcc0d6320e35e996a106d2644ede3b52f0` |
+| [IANA tzdata 2026a source archive, 2 March 2026 UTC][leap] | `77b541725937bb53bd92bd484c0b43bec8545e2d3431ee01f04ef8f2203ba2b7` |
+| [IERS Bulletin C 71, 6 January 2026][bulc] | `270d0321a11e87e375edccbed9760eefe86a204c1e38ef2d0a50dfe1e7d20adc` |
 | [IERS Bulletin B 450, 1 August 2025][bulb] | `8efa8a7c2a7b12e275716c3ecd15116ad582686f34529143e41191951f7ec7c2` |
+| [IERS Bulletin D 146, 25 March 2026][buld] | `6c18cf14a92ed50faa017344d6543a72b245df49c72f253c30ac247853ed9c4f` |
 | [IERS Technical Note 36, 2010][tn36] | `fdb5b74c5a6135c9d20fd99191741e8b62ac8d712eb96f046e7eeb8fb4236f51` |
 | [ITU-R TF.460-6, February 2002][tf460] | `cfe0ea6c3052ce6311085161a550d289937c8bd4bb258c6f402c371c1252e679` |
 | [BIPM Circular T 450, 10 July 2025][cirt] | `84e490f90eb58cd49670336c69e869b11e2b1bf473f4800d924602fc323396ab` |
-| [BIPM TT(BIPM25), 2025 edition][ttbipm] | `57b97a91e36e952d30b6ad5a4abfa0d6faedc6afea45a3304b0e68e5d5ab978d` |
+| [BIPM TT(BIPM25), 13 February 2026 file][ttbipm] | `57b97a91e36e952d30b6ad5a4abfa0d6faedc6afea45a3304b0e68e5d5ab978d` |
 | [Clemence, Astronomical Journal 53, 1948][clemence] | `0e5283dea8d97381a2bf63ba353f64e8147f09863961a91474d96d2e4aaac8ac` |
+| [Allen, time scales chronology, rev. 1.428, 21 January 2023][allen] | `d29b2b02a3f7cb0b639098732602b298b4b914fe9d8190a03cad991e18294180` |
+| [NAIF SPICE Time Required Reading, 23 December 2021 revision][spice] | `025bd684a9997feca2f51a54550a52898e1d7686d500fee0e7b0ff3c9ebc54a1` |
+
+The `leap-seconds.list` member of tzdata 2026a has SHA-256
+`506e737d1a950148f0daed3c75a55ad497a0f2fa1a82661a361882dd8f4b2093`.
 
 ```sh
 lake build --wfail +Silmaril.Numeric.TimeScale.Thms +Silmaril.Numeric.TimeScale.Tests
@@ -132,10 +144,10 @@ lake build --wfail +Silmaril.Numeric.TimeScale.Thms +Silmaril.Numeric.TimeScale.
 [thms]: ../../Silmaril/Numeric/TimeScale/Thms.lean
 [tests]: ../../Silmaril/Numeric/TimeScale/Tests.lean
 [gps]: https://www.gps.gov/sites/default/files/2025-07/IS-GPS-200N.pdf
-[leap]: https://hpiers.obspm.fr/iers/bul/bulc/Leap_Second.dat
-[bulc]: https://hpiers.obspm.fr/iers/bul/bulc/bulletinc.72
+[leap]: https://data.iana.org/time-zones/releases/tzdata2026a.tar.gz
+[bulc]: https://hpiers.obspm.fr/iers/bul/bulc/bulletinc.71
 [bulb]: https://datacenter.iers.org/data/207/bulletinb.450
-[buld]: https://datacenter.iers.org/productMetadata.php?id=17
+[buld]: https://hpiers.obspm.fr/iers/bul/buld/bulletind.146
 [tn36]: https://iers-conventions.obspm.fr/content/tn36.pdf
 [tf460]: https://www.itu.int/dms_pubrec/itu-r/rec/tf/R-REC-TF.460-6-200202-I!!PDF-E.pdf
 [cirt]: https://webtai.bipm.org/ftp/pub/tai/Circular-T/cirt/cirt.450
