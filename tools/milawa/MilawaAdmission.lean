@@ -1,8 +1,8 @@
 module
 
-import Silmaril.ProofFormats.Milawa.FifthSwitch.Defs
+import Silmaril.ProofFormats.Milawa.SixthSwitch.Defs
 import Lean.Data.Json
-meta import Silmaril.ProofFormats.Milawa.FifthSwitch.Defs
+meta import Silmaril.ProofFormats.Milawa.SixthSwitch.Defs
 
 open Silmaril.Milawa
 open Lean (Json toJson)
@@ -156,6 +156,43 @@ private def readStandalone (root : System.FilePath) (line : String) :
   | .ok (header, path) =>
     let proof ← readProof root path
     return proof.map fun data => ⟨header, path, data⟩
+
+/-- Check the compact seed graph with the baseline decoder. The existing
+first-switch receipt path still checks the candidate DEFINE and fidelity. -/
+private def baselineDagStep (root : System.FilePath) (state : FirstSwitch.State)
+    (line : String) : IO (Except String (FirstSwitch.RawCommand × FirstSwitch.State)) := do
+  let parsed := Wire.readStandaloneCommand line
+  let .ok (header, some path) := parsed | do
+    return (← readStandalone root line) >>= fun raw =>
+      (Wire.firstSwitchStep state raw).map (raw, ·)
+  let raw : FirstSwitch.RawCommand := ⟨header, some path, none⟩
+  if eventTag header == s!"DEFINE {FirstSwitch.candidate}" || raw.isFidelity FirstSwitch.candidate then
+    return (← readStandalone root line) >>= fun full =>
+      (Wire.firstSwitchStep state full).map (full, ·)
+  let text ← readProofText root path
+  return do
+    if state.active != .predecessor then throw "expected active Level 1"
+    let read := Wire.readDagWith (fun name => throw s!"nonbaseline appeal method {name}")
+    match header with
+    | .cons (.symbol "VERIFY") _ =>
+      let some statement := raw.statement | throw "invalid VERIFY"
+      let expected ← Wire.decodeFormula statement
+      let (original, graph) ← read (← text) false
+      let command := { raw with proof := some original }
+      let ctx := state.history.context
+      if !command.exactConclusion || !expected.wellFormed (Admission.arity ctx) ||
+          graph.check ctx != some [expected] then
+        throw "VERIFY has no checked baseline graph"
+      let theorems := Admission.insertFormula expected ctx.theorems
+      return (command, { state with history := { state.history with context := { ctx with theorems } } })
+    | .cons (.symbol "DEFINE") _ =>
+      let .define definition ← Wire.decodeStandaloneHistoryEvent header (some .nil) |
+        throw "invalid source DEFINE"
+      let (_, graph) ← read (← text) true
+      let some claims := graph.claims | throw "invalid termination graph root"
+      let next ← definition.admitWith state.history claims fun ctx => graph.check ctx == some claims
+      return (raw, { state with history := next })
+    | _ => throw "unexpected source proof file"
 
 private def standaloneStep (root : System.FilePath) (line : String) (state : Admission.State) :
     IO (Except String (Object × Admission.Event × Admission.State)) := do
@@ -316,10 +353,11 @@ private def readRecipeChunks (directory : System.FilePath) :
     return .error s!"could not read staged recipe chunks: {error}"
 
 private def replayLevel7 (root : System.FilePath) (lines : Array String)
-    (initial : FifthSwitch.Restricted) : IO (Except String FifthSwitch.Restricted) := do
+    (initial : FifthSwitch.Restricted) (endExclusive : Nat) :
+    IO (Except String FifthSwitch.Restricted) := do
   let stdout ← IO.getStdout
   let mut state := initial
-  for i in [8557:lines.size] do
+  for i in [8557:endExclusive] do
     let checked ← match Wire.readStandaloneCommand lines[i]! with
       | .error reason => pure (.error reason)
       | .ok (_, none) => pure (.error "expected a Level 7 proof path")
@@ -381,10 +419,39 @@ private def finishFifthSwitch (root : System.FilePath) (prior : FourthSwitch.Res
     IO.println "Level 6 successor simple-split control: accepted with a checked Level 1 witness"
   return result
 
+private def finishSixthSwitch (root : System.FilePath) (prior : FifthSwitch.Restricted)
+    (lines : Array String) : IO (Except String SixthSwitch.Restricted) := do
+  let (fidelity, some fidelityPath) ← IO.ofExcept (Wire.readStandaloneCommand lines[9388]!) |
+    throw (IO.userError "expected Level 7 fidelity proof path")
+  let (switch, switchPath) ← IO.ofExcept (Wire.readStandaloneCommand lines[9389]!)
+  let #[controlLine] ← IO.FS.lines (root / "level7-control.events") |
+    throw (IO.userError "expected one Level 7 successor control")
+  let (control, some controlPath) ← IO.ofExcept (Wire.readStandaloneCommand controlLine) |
+    throw (IO.userError "expected one Level 7 control proof path")
+  let pins ← IO.ofExcept (Wire.readLevel7DefinitionPins (← IO.FS.lines (root / "level7-definitions.events")))
+  let fidelityText ← readProofText root fidelityPath
+  let controlText ← readProofText root controlPath
+  let recipes ← readRecipeChunks (root / "Recipes" / "9389")
+  let start ← IO.monoMsNow
+  let result := do
+    Wire.sixthSwitchTail prior pins ⟨fidelity, some fidelityPath, none⟩
+      ⟨switch, switchPath, none⟩ ⟨control, some controlPath, none⟩
+      (← fidelityText) (← controlText) (← recipes)
+  if result.isOk then
+    IO.println "omitted Level 7 fidelity VERIFY: rejected"
+    IO.println "accepted 9389 VERIFY INSTALL-NEW-PROOFP-LEVEL7.PROOFP"
+    IO.println "Level 6 predecessor split control: rejected"
+    IO.println "accepted 9390 SWITCH LEVEL7.PROOFP (restricted native successor)"
+    IO.println "accepted 9391 VERIFY SPLIT-CONTROL (isolated Level 1 witness)"
+    IO.println s!"Level 7 tail: {(← IO.monoMsNow) - start} ms"
+  return result
+
 private def replayFirstSwitch (root : System.FilePath) (seed : Admission.State)
     (throughLevel3 := false) (secondSwitch := false) (throughLevel4 := false)
     (thirdSwitch := false) (throughLevel5 := false) (fourthSwitch := false)
-    (throughLevel6 := false) (fifthSwitch := false) (throughLevel7 := false) : IO UInt32 := do
+    (throughLevel6 := false) (fifthSwitch := false) (throughLevel7 := false)
+    (sixthSwitch := false) : IO UInt32 := do
+  let throughLevel7 := throughLevel7 || sixthSwitch
   let fifthSwitch := fifthSwitch || throughLevel7
   let throughLevel6 := throughLevel6 || fifthSwitch
   let fourthSwitch := fourthSwitch || throughLevel6
@@ -392,7 +459,8 @@ private def replayFirstSwitch (root : System.FilePath) (seed : Admission.State)
   let thirdSwitch := thirdSwitch || throughLevel5
   let lines ← IO.FS.lines (root / "history.events")
   let validCount :=
-    if throughLevel7 then 8557 < lines.size && lines.size ≤ 9389
+    if sixthSwitch then lines.size = 9390
+    else if throughLevel7 then 8557 < lines.size && lines.size ≤ 9389
     else if fifthSwitch then lines.size = 8557
     else if throughLevel6 then 8099 < lines.size && lines.size ≤ 8556
     else if fourthSwitch then lines.size = 8099
@@ -406,8 +474,10 @@ private def replayFirstSwitch (root : System.FilePath) (seed : Admission.State)
     throw (IO.userError "expected the complete first switch and the requested source prefix")
   let mut state := FirstSwitch.State.initial seed
   for i in [:4610] do
-    let raw ← readStandalone root lines[i]!
-    match raw >>= fun command => (Wire.firstSwitchStep state command).map (command, ·) with
+    let checked ← if sixthSwitch then baselineDagStep root state lines[i]! else do
+      let raw ← readStandalone root lines[i]!
+      pure (raw >>= fun command => (Wire.firstSwitchStep state command).map (command, ·))
+    match checked with
     | .error reason =>
       IO.eprintln s!"blocked {i + 1}: {reason}"
       return 1
@@ -484,8 +554,15 @@ private def replayFirstSwitch (root : System.FilePath) (seed : Admission.State)
                             match ← finishFifthSwitch root final lines with
                             | .ok next =>
                               if throughLevel7 then
-                                match ← replayLevel7 root lines next with
-                                | .ok after => pure after.history
+                                match ← replayLevel7 root lines next (if sixthSwitch then 9388 else lines.size) with
+                                | .ok after =>
+                                  if sixthSwitch then
+                                    match ← finishSixthSwitch root after lines with
+                                    | .ok installed => pure installed.history
+                                    | .error reason =>
+                                      IO.eprintln s!"blocked at sixth-switch tail (9389–9391): {reason}"
+                                      return 1
+                                  else pure after.history
                                 | .error reason =>
                                   IO.eprintln reason
                                   return 1
@@ -541,5 +618,7 @@ public def main (args : List String) : IO UInt32 := do
     replayFirstSwitch root (← initialState source) (fifthSwitch := true)
   | [source, "--level7-prefix", root] =>
     replayFirstSwitch root (← initialState source) (throughLevel7 := true)
+  | [source, "--sixth-switch", root] =>
+    replayFirstSwitch root (← initialState source) (sixthSwitch := true)
   | _ => throw (IO.userError
-      "usage: milawa-admission <verified source> <events | --reconstructed dir | --first-switch dir | --level3-prefix dir | --second-switch dir | --level4-prefix dir | --third-switch dir | --level5-prefix dir | --fourth-switch dir | --level6-prefix dir | --fifth-switch dir | --level7-prefix dir>")
+      "usage: milawa-admission <verified source> <events | --reconstructed dir | --first-switch dir | --level3-prefix dir | --second-switch dir | --level4-prefix dir | --third-switch dir | --level5-prefix dir | --fourth-switch dir | --level6-prefix dir | --fifth-switch dir | --level7-prefix dir | --sixth-switch dir>")
