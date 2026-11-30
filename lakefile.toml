@@ -1074,6 +1074,20 @@ name = "parquetTimestampRequiredLz4DictionaryV2InvalidNulls"
 path = "tools/parquet-timestamp-required-lz4-dictionary-v2/header_nulls_present.parquet"
 
 [[lean_exe]]
+name = "parquet-timestamp-mixed-codec-v2-lz4-regression"
+srcDir = "tools/parquet-timestamp-mixed-codec-v2-lz4"
+root = "ParquetTimestampMixedCodecV2Lz4Regression"
+needs = ["parquetTimestampMixedCodecV2Lz4Assembly", "parquetTimestampMixedCodecV2Lz4WrongCodec"]
+
+[[input_file]]
+name = "parquetTimestampMixedCodecV2Lz4Assembly"
+path = "tools/parquet-timestamp-mixed-codec-v2-lz4/assembled_required.parquet"
+
+[[input_file]]
+name = "parquetTimestampMixedCodecV2Lz4WrongCodec"
+path = "tools/parquet-timestamp-mixed-codec-v2-lz4/mutated_wrong_codec.parquet"
+
+[[lean_exe]]
 name = "hive-parquet-discovery-stress"
 root = "tests.formats.HiveParquetDiscoveryStress"
 

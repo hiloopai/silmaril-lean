@@ -1,0 +1,17 @@
+{
+  "assemblies_and_controls": {
+    "assembled_late_v1": "f0f702273c13f5afcc94d45c668bfdd8c9c906db8c9491d3be9e186c77b1d3aa",
+    "assembled_nullable": "f185836139bc25e53190da65547d18d8d5019dea849d4b2b870f812dda03a6c6",
+    "assembled_required": "a8e5041e86e9f2807559a17bb879d7684a3dc77ed310c9a307fddb2382b7bce3",
+    "mutated_competing_lz4_crc": "9142fc48df8834fedb99ba2f07203d9094ae5bab5f9536b8f08792ed0d20ea96",
+    "mutated_lz4_crc": "846410d2974b538fe3a28e3c33c1e3b90132c2b651e66f7eea8bcee7d299305d",
+    "mutated_wrong_codec": "83a842ddcd8d929a467d2cf8bcd799a09838f72dfd2ba3250f2ba68a6bac3f9f"
+  },
+  "producers": {
+    "lz4_nullable": "252a7c11e10c2a58ba43ada75485572d3f793a55e6eab51ed3221b99f6147a4e",
+    "lz4_required": "9a5188b5b08e456f3aea74d5f8b815c3da336fb06335b084fa12dd63a9ad94d3",
+    "lz4_v1_control": "62a6866beb34e93691dcbcb5c0c6329df20ff2911cabb0ef459831fa0a506be0",
+    "zero_nullable": "360231c7e2f3346aae8a22583d795cc8e0627d65d606990ffa3f9a207b46c269",
+    "zero_required": "e82fc24727f6eae8a21957248d87abfc1fc6bde4fc8b856686250c0b07e5f8a3"
+  }
+}
