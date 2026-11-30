@@ -1,0 +1,37 @@
+# Standalone workspace with exact public Git dependency pins.
+[workspace]
+resolver = "3"
+members = ["arena", "checker", "host", "core", "store", "cli", "vectors", "web"]
+# Vendored dependency (see vendor/nanoda_lib/VENDORED.md); not a workspace member.
+exclude = ["vendor/nanoda_lib"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.98"
+publish = false
+license = "MIT"
+
+[workspace.dependencies]
+covalence-lib-cid = { git = "https://github.com/hiloopai/covalence.git", rev = "51e1d377074c5744d2b7f6778caa7bec48ac0f85", default-features = false }
+covalence-lib-dasl = { git = "https://github.com/hiloopai/covalence.git", rev = "51e1d377074c5744d2b7f6778caa7bec48ac0f85" }
+covalence-lib-data = { git = "https://github.com/hiloopai/covalence.git", rev = "51e1d377074c5744d2b7f6778caa7bec48ac0f85" }
+covalence-cas-trait = { git = "https://github.com/hiloopai/covalence.git", rev = "51e1d377074c5744d2b7f6778caa7bec48ac0f85" }
+covalence-cas-memory = { git = "https://github.com/hiloopai/covalence.git", rev = "51e1d377074c5744d2b7f6778caa7bec48ac0f85" }
+covalence-git-object = { git = "https://github.com/hiloopai/covalence.git", rev = "51e1d377074c5744d2b7f6778caa7bec48ac0f85" }
+covalence-git-import = { git = "https://github.com/hiloopai/covalence.git", rev = "51e1d377074c5744d2b7f6778caa7bec48ac0f85" }
+covalence-cas-vfs = { git = "https://github.com/hiloopai/covalence.git", rev = "51e1d377074c5744d2b7f6778caa7bec48ac0f85" }
+nanoda_lib = { path = "vendor/nanoda_lib" }
+wiki-arena = { path = "arena" }
+wiki-checker = { path = "checker" }
+wiki-host = { path = "host" }
+wiki-core = { path = "core" }
+wiki-store = { path = "store" }
+
+[workspace.lints.rust]
+unsafe_code = "deny"
+missing_debug_implementations = "warn"
+
+[profile.release]
+opt-level = 3
+overflow-checks = true

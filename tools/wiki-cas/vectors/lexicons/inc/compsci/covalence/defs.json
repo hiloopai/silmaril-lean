@@ -1,0 +1,41 @@
+{
+  "lexicon": 1,
+  "id": "inc.compsci.covalence.defs",
+  "description": "Shared definitions for Covalence blocks. Every Covalence object carries a required $type and has a closed key set; the optional `meta` field is the only open slot.",
+  "defs": {
+    "metadata": {
+      "type": "object",
+      "description": "Semantically neutral annotations, allowed as the optional `meta` field of any Covalence object. The standard keys below are type-checked when present. Any other keys are accepted and carry no meaning. No reader lets metadata influence a decoded value; the same value may therefore be stored under several CIDs with different metadata.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "An application identifier for the annotated object. Not a content address."
+        },
+        "name": {
+          "type": "string",
+          "description": "A human-readable name."
+        },
+        "description": {
+          "type": "string",
+          "description": "Free-form human-readable text."
+        },
+        "labels": {
+          "type": "array",
+          "description": "Free-form tags.",
+          "items": { "type": "string" }
+        }
+      }
+    },
+    "link": {
+      "type": "object",
+      "description": "A content-addressed reference to another block. Schemas that allow a link in place of an inline child use their own typed link definitions where the child needs more information than its CID.",
+      "required": ["cid"],
+      "properties": {
+        "cid": {
+          "type": "cid-link",
+          "description": "BDASL CID of the referenced block: CIDv1, codec raw or DRISL, SHA-256 or BLAKE3."
+        }
+      }
+    }
+  }
+}

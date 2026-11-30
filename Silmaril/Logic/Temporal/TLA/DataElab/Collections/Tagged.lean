@@ -18,6 +18,7 @@ universe u
 
 /-- Inputs to the fixed policy for malformed collection operands. -/
 inductive InvalidCollection where
+  | setUnion (left right : Value.{u})
   | function (bound : Value.{u})
   | binderBounds (kind : BinderMap) (bounds : List Value.{u})
   | functionSet (domain range : Value.{u})
@@ -26,14 +27,18 @@ inductive InvalidCollection where
 
 abbrev CollectionPolicy := InvalidCollection.{u} → Value.{u}
 
-/-- Fix `invalid` with `policy` across valuations. The domain, range and field
-bounds must decode as sets. A malformed collection invokes `invalid` with its
+/-- Fix `invalid` with `policy` across valuations. Union operands and domain,
+range and field bounds must decode as sets. A malformed collection invokes `invalid` with its
 original operands in source order. Graph operations use `unspecified`, with
 the same operand and path policies as the mathematical tagged operations. -/
 noncomputable def Policy.collectionOperations (policy : Policy.{u})
     (invalid : CollectionPolicy.{u}) (unspecified : Unspecified.{u} := policy.numeric) :
     CollectionOperations Value.{u} where
   toDataOperations := policy.operations
+  setUnion := fun left right =>
+    match left.asSet, right.asSet with
+    | some s, some t => Value.set (s.union t)
+    | _, _ => invalid (.setUnion left right)
   function := fun bound body =>
     match bound.asSet with
     | some domain => Value.function (Graph.ofFn domain body)
@@ -57,6 +62,16 @@ noncomputable def Policy.collectionOperations (policy : Policy.{u})
   string := Value.string
   except := fun root clauses =>
     Value.updateClauses unspecified root (clauses.map fun (keys, replacement) => ⟨keys, replacement⟩)
+
+@[simp] theorem Policy.setUnion_set (policy : Policy.{u}) (invalid : CollectionPolicy.{u})
+    (s t : SetData.{u}) :
+    (policy.collectionOperations invalid).setUnion (.set s) (.set t) = .set (s.union t) := by
+  simp [Policy.collectionOperations]
+
+theorem Policy.setUnion_of_asSet_none (policy : Policy.{u}) (invalid : CollectionPolicy.{u})
+    {left right : Value.{u}} (h : left.asSet = none ∨ right.asSet = none) :
+    (policy.collectionOperations invalid).setUnion left right = invalid (.setUnion left right) := by
+  rcases h with h | h <;> simp [Policy.collectionOperations, h]
 
 end
 end Silmaril.Logic.Temporal.TLA.DataElab.Tagged

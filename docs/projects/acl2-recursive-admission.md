@@ -207,9 +207,9 @@ body and checks the ordinary and presented model reducts. A subsequent theorem
 book derives `BINARY-APPEND NIL Y = Y` from the admitted equation using the
 syntactic calculus and exports it as a π-consequence with no added premises.
 The handwritten admission regression proves the conditional right identity
-`APPEND-TO-NIL` semantically by call induction. Its syntactic derivation remains
-open in this source profile. The regression also checks rejection of a changed
-helper body, recursive call arity and the nondecreasing `ACL2-COUNT Y` measure.
+`APPEND-TO-NIL` semantically by call induction. The BINARY-APPEND regression
+also rejects a changed helper body, recursive call arity and the nondecreasing
+`ACL2-COUNT Y` measure.
 [Lean regression](../../Silmaril/ProofFormats/ACL2/BinaryAppend/Tests.lean)
 
 Translation, package resolution and world provenance come from the pinned
@@ -225,6 +225,63 @@ python3 -B tools/acl2/export_recursive.py /path/to/acl2 binary-append
 lake build --wfail +Silmaril.ProofFormats.ACL2.BinaryAppend.Tests
 lake env lean -DautoImplicit=false -DwarningAsError=true \
   Silmaril/ProofFormats/ACL2/BinaryAppend/Tests.lean
+```
+
+## A structural theorem book for APPEND-TO-NIL
+
+The opt-in `Silmaril.Logic.ACL2.Structural` profile uses the ordinary
+signatures, terms, admitted definition bodies and named world snapshots. Its
+models are the ordinary models equipped with well-founded CDR descent on cons
+cases and conditional pair reconstruction, `ACL2::CAR-CDR-ELIM`. Standard
+`Object` satisfies these laws by the `ACL2-COUNT` CDR decrease and its
+cons reconstruction theorem. The restriction is stable under reduct along
+signature inclusions. The existing institution, calculus, books and graph
+entries retain their original semantics.
+[Structural profile](../../Silmaril/Logic/ACL2/Structural/Thms.lean)
+
+The typed proof certificate separates universally quantified global premises
+from terms assumed at one valuation. Specialization accepts a proof with no
+local assumptions. For an induction on slot `i`, the atom branch receives
+`CONSP = NIL` and the cons branch receives `CONSP = T` and the target with
+only slot `i` replaced by its CDR. Lean proves that this substitution updates
+exactly that slot during evaluation. The induction rule discharges both branch
+contexts. The profile lifts ordinary derivations and preserves cut and
+signature translation. Its π consequence is sound over the restricted models.
+
+The native export records the actual `ACL2::APPEND-TO-NIL` formula, the
+logical `IMPLIES` body, `CAR-CDR-ELIM`, and the induction machines for
+`TRUE-LISTP` and `BINARY-APPEND`. The Lean intake checks the resolved names,
+arities, lexical slot, formula and induction metadata. Both function bodies
+come from the checked source fixtures. The cons reconstruction law is supplied
+by the profile. The Lean certificate unfolds the admitted equations in each
+branch and applies the checked induction hypothesis to the CDR. The resulting
+theorem book exports the exact `APPEND-TO-NIL` as a structural π consequence
+with empty extra premises. The theorem proof is authored in Lean. The stock
+image supplies translation, symbol resolution and induction metadata.
+Replay of native theorem proofs and book certification is outside this case.
+[Projection](../../corpus/acl2/append-to-nil/acl2-8.7.sexp) ·
+[Theorem book](../../Silmaril/ProofFormats/ACL2/AppendToNil/Thms.lean)
+
+The weak-profile regression constructs a finite-rank model of both admitted
+equations with an additional value classified by `CONSP` whose CAR and CDR
+are NIL. Appending NIL replaces this value with `CONS NIL NIL`, while
+`TRUE-LISTP` accepts it. Lean proves that the pinned target has no weak π
+derivation with empty extra premises, and that no ordinary checked book over
+this input world can add it. The strong model restriction excludes this model
+through pair reconstruction. The proof and intake regressions exercise
+swapped branches, a wrong hypothesis, leaked local assumptions, a wrong CDR
+substitution and a changed target.
+[Countermodel](../../Silmaril/ProofFormats/ACL2/AppendToNil/Countermodel.lean) ·
+[Rejection tests](../../Silmaril/ProofFormats/ACL2/AppendToNil/Tests.lean)
+
+The new projection has SHA-256
+`de7ebe2d8bf3d310d880353bf3e1116632e01abdcb65558c6c597ee146ab2ae2`.
+Use the same pinned stock ACL2 checkout as for the recursive source fixtures.
+
+```sh
+python3 -B tools/acl2/export_append_to_nil.py /path/to/acl2
+lake build --wfail +Silmaril.ProofFormats.ACL2.AppendToNil.Tests \
+  +Silmaril.ProofFormats.ACL2.AppendToNil.Countermodel
 ```
 
 ## Next step for X86-RUN

@@ -13,5 +13,6 @@ open Silmaril.Formats.Parquet.FlatProjection.Events
 #print axioms trace_first_error
 #print axioms readGroup_project
 #print axioms trace_project_prefix
+#print axioms trace_scan_prefix
 #print axioms trace_scan
 #print axioms trace_scan_equivalent

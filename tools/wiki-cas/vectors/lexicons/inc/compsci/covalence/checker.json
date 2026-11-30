@@ -1,0 +1,57 @@
+{
+  "lexicon": 1,
+  "id": "inc.compsci.covalence.checker",
+  "defs": {
+    "main": {
+      "type": "object",
+      "description": "A checker descriptor: exact program and profile tags.",
+      "required": [
+        "target",
+        "abi",
+        "schema",
+        "semantics",
+        "dependencies",
+        "program"
+      ],
+      "properties": {
+        "target": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "abi": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "schema": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "semantics": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "dependencies": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "program": {
+          "type": "union",
+          "closed": true,
+          "refs": [
+            "inc.compsci.covalence.checker.program#replay",
+            "inc.compsci.covalence.checker.program#choice",
+            "inc.compsci.covalence.checker.program#output"
+          ]
+        },
+        "meta": {
+          "type": "ref",
+          "ref": "inc.compsci.covalence.defs#metadata",
+          "description": "Semantically neutral metadata; never affects meaning."
+        }
+      }
+    }
+  }
+}

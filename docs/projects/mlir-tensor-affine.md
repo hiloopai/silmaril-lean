@@ -34,9 +34,30 @@ indices. It supplies a logical building block for operations such as transpose
 once their specific shape and coordinate laws are supplied. The model assumes
 admitted static extents, correctly decoded dense attributes and in-bounds
 indices. Dynamic or unranked shapes, out-of-bounds execution, physical layouts,
-attribute encoding, overflow flags, floating-point elements and a general SSA
-rewrite pass are outside this checked slice. The polymorphic `Tensor`, `splat`,
+attribute encoding, overflow flags and a general SSA rewrite pass are outside
+the checked integer operation model. The polymorphic `Tensor`, `splat`,
 `extract` and `reindex` use abstract element types.
+
+### Guarded numeric addition
+
+Import `Silmaril.Languages.MLIR.TensorAdd.Thms` for pointwise addition on a
+shared static shape. `signedAdd_exact` identifies flag-free `arith.addi` with
+integer addition at a selected index under `¬ saddOverflow`. Outside that
+guard, the operation still wraps. `roundedAdd_within` bounds the absolute
+error at each index for nearest-even addition with gradual underflow. Its
+inputs have finite rational observations and the rounded sum must fit at
+every index. Its output can serve as input to another checked addition.
+`observedAdd_within` consumes a caller-supplied law equating the adapter's
+result at each index to `roundedAdd`. Floating-point execution, physical
+layouts and proofs of particular adapters' observation laws are outside
+this slice.
+[Definitions](../../Silmaril/Languages/MLIR/TensorAdd/Defs.lean) ·
+[Theorems](../../Silmaril/Languages/MLIR/TensorAdd/Thms.lean) ·
+[Checked examples](../../Silmaril/Languages/MLIR/TensorAdd/Examples.lean)
+
+```sh
+lake build --wfail +Silmaril.Languages.MLIR.TensorAdd.Examples
+```
 
 ## Affine maps and `affine.for`
 

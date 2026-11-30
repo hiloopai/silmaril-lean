@@ -124,11 +124,14 @@ scalar and `Endpoints` entry points use the core fragment.
   `[a : S, b : T]` contains the graphs with exactly the listed keys and
   each field value in its own bound. Field expressions use their original
   indexed sites. A repeated label is rejected at its second occurrence.
+- `S \cup T` lowers through the resolved binary union builtin. Both operands
+  contribute to its level and may reach action level. For two tagged sets,
+  membership in the result is membership in either operand.
 - The tagged adapter uses a fixed `CollectionPolicy` for an unrecognized
-  function bound, either unrecognized function-set operand, or a malformed
-  record schema. The policy receives the original operands and the record-set
-  error identifies the first non-set field in source order. No graph or set
-  is assembled from a partial schema.
+  union operand, function bound, function-set operand or malformed record
+  schema. Union passes both evaluated operands to `.setUnion` in source order
+  if either fails to decode as a set. The record-set error identifies the
+  first non-set field in source order.
 
 `Collections.lowerAction` also lowers `UNCHANGED e` to equality of the
 primed and current values of `e`. It uses the same expanded-operand

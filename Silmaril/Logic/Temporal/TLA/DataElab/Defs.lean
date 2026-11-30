@@ -141,6 +141,9 @@ private def lowerBuiltin (site : Site) (name : Name) (args : List (Term signatur
   | .symbol .infix "/=", [l, r] => pure (.eq true l r)
   | .symbol .infix "\\in", [l, r] => pure (.mem false l r)
   | .symbol .infix "\\notin", [l, r] => pure (.mem true l r)
+  | .symbol .infix "\\union", [l, r] =>
+    if enabled : fragment = .collections then pure (.setUnion enabled l r)
+    else fail site (.unsupportedBuiltin (.builtin name))
   | .symbol .infix "\\land", [l, r] => pure (.logic .and l r)
   | .symbol .infix "\\lor", [l, r] => pure (.logic .or l r)
   | .symbol .infix "=>", [l, r] => pure (.logic .implies l r)
