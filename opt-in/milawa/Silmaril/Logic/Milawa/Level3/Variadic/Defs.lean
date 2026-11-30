@@ -12,6 +12,7 @@ inductive Extra where
   | formulas (entries : List Formula)
   | subset (smaller larger : List Formula)
   | rewrite (trace : RewriteTrace)
+  | lambdaArgs (formals : List String) (body : Term)
 
 inductive Variadic where
   | modusPonensList
