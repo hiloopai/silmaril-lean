@@ -12,6 +12,15 @@ namespace Silmaril.Formats.Email.Eml
 
 open IMF IMF.FieldValues Mime
 
+/-- Selection of RFC 2045 body transfer rules at every MIME depth. -/
+inductive TransferMode where
+  | strict | receive
+  deriving DecidableEq, Repr
+
+def TransferMode.receiver : TransferMode → Transfer.Receiver
+  | .strict => .strictWire
+  | .receive => .standard
+
 /-- The alphabet, permission to receive obsolete syntax, and originator edition
 are independent. Each header value uses the selected concrete lexical leaves. -/
 structure Profile where
@@ -20,6 +29,7 @@ structure Profile where
   edition : Message.Edition := .rfc5322
   /-- Outer MIME carrier, independent of all entities' transfer labels. -/
   carrier : Option Transfer.Domain := none
+  transfer : TransferMode := .strict
   deriving DecidableEq, Repr
 
 def Profile.mimeDomain (q : Profile) : Transfer.Domain :=
@@ -80,7 +90,7 @@ def reader (q : Profile) : Entity.Reader Message.Reading where
   globalIMF := some (imf { q with alphabet := .utf8 })
   caps := { messageGlobal := true, knowsCharset := fun s => s == "us-ascii" || s == "utf-8" }
   policy := .conforming
-  transfer := .strictWire
+  transfer := q.transfer.receiver
 
 inductive Interpretation where
   | plain (message : Message.Reading)

@@ -16,6 +16,7 @@ open Silmaril.Formats.Email
 #check Eml.Reads           -- full scoped relation
 #check Eml.Plain.parse?    -- ByteArray → Option IMF.Message.Reading
 #check Eml.hook.mail?      -- ByteArray → Option Dasl.Mail
+#check Eml.strict_reads_receive
 #check Eml.parse_sound
 #check Eml.hook_sound
 ```
@@ -31,6 +32,13 @@ explicitly select a seven-bit, eight-bit or binary outer MIME carrier. These
 settings describe a stored representation. Transmission requires its own
 negotiation and authorization. [Profiles](Eml/Defs.lean)
 
+Choose `transfer := .receive` to use RFC 2045 transfer receipt throughout a
+MIME tree. For example, `Eml.Reads { transfer := .receive } bytes value`
+keeps modern ASCII IMF syntax and the seven-bit outer carrier. The default
+`.strict` checks the existing strict transfer spelling. Every strict reading
+is also a receive reading of the same bytes with the same typed result.
+[Laws](Eml/Thms.lean) · [RFC 2045 §§6.7–6.8](https://www.rfc-editor.org/rfc/rfc2045#section-6.7)
+
 | Standard sections | Whole-file contract and limits |
 | --- | --- |
 | RFC 5322 §§2.1–2.3, 3.5 | `Wire.frame?` checks the original physical lines. Modern IMF text forbids NUL and bare CR/LF. The hard limit is 998 octets before CRLF. A final partial body line is permitted. On the MIME path the selected carrier checks the complete file and each entity's transfer encoding checks its own body. Binary MIME data can exceed text line limits only when its enclosing domains permit it. |
@@ -39,10 +47,10 @@ negotiation and authorization. [Profiles](Eml/Defs.lean)
 | RFC 6532 §§3.1–3.3 | The concrete wire character relation implements the six UTF-8 lexical additions. Whole scalar witnesses extend unstructured VCHAR and obs-utext as well as the existing address and structured leaves. Field names remain ASCII. Unicode normalization and application address identity are caller policies. |
 | RFC 6532 §§3.4–3.6 | Physical UTF-8 header lines have a 998-**octet** ceiling. The 78-character recommendation uses Unicode scalars. Opaque body bytes have no Unicode character count. Direct UTF-8 and RFC 2047 display are independent. The API does not rewrite decoded text into a header. |
 | RFC 2045 §§3–5, 7–9 | The MIME adapter derives ordered name/value pairs from exactly the IMF fields, unfolds CRLF, parses the structured MIME fields, and checks Content-ID against the same msg-id production. Explicit MIME-Version or Content-* claims select the MIME path. Top-level MIME requires version 1.0. A versionless message with MIME fields can therefore be outside this profile. |
-| RFC 2045 §§6.1–6.8 | Each body consumes its own CTE. Identity encodings use seven-bit, eight-bit or binary domains. The strict transforming profile requires clean base64 physical lines of at most 76 symbols or QP text-generation spelling, including uppercase hex and the 76-column bound. The separate transfer receiver also supports tolerant base64 and QP. An unknown supported-as-opaque mechanism yields encoded octets only. |
+| RFC 2045 §§6.1–6.8 | Each entity consumes its own CTE. Strict transfer checks clean base64 lines of up to 76 symbols or QP text-generation spelling. Receive transfer ignores non-table base64 octets before checking quanta and padding, and removes QP transport padding at soft breaks, hard breaks and end of body. Both modes check the enclosing carrier, each identity CTE's domain and composite-type label restrictions. Unknown mechanisms with an opaque disposition yield encoded octets only. |
 | RFC 2046 §§4–5.1 | Leaves retain canonical payload octets and the selected media disposition. Multipart parsing retains order and checks the exact boundary partition, including the CRLF owned by the delimiter. Each part has independently validated IMF fields and transfer decoding. Digest parts default to message/rfc822. Preamble and epilogue are observable in the split witness and discarded by the content projection. |
 | RFC 2046 §5.2 and RFC 6532 §§3.5, 3.7 | message/rfc822 accepts identity CTEs and checks the embedded ASCII message. message/global accepts transforming CTEs, then checks the decoded message with the UTF-8 grammar. A global witness requires direct UTF-8 in a message field or a descendant multipart field. A high body octet, a display string, and a separately encapsulated global message do not supply this evidence. The embedded body has its own CTE. Parameterized global is outside the registered profile. Partial and external-body retain their component observations. |
-| RFC 2047 §§2–7 | Entire unstructured candidates come from Subject, Comments, Content-Description and X- fields. In a structured header the display adapter checks a concrete address or keyword phrase against the actual field witness, then visits atom words and flat ctext comments. Quoted strings, addr-spec bytes, IDs, Received and MIME parameters have no replacement path. Adjacent atom fragments cannot manufacture a word boundary. B/Q and individual charset checks come from EncodedWord, with its 75-octet word limit and adjacent-word gap rule. The 76-column encoded-word **sender** limit is separately observable with `fitsWordField`. |
+| RFC 2047 §§2–7 | Subject, Comments, Content-Description and X- fields use unstructured recognition. Address and keyword phrases and obsolete phrase runs between reply IDs use concrete word syntax. Section 6.2 elides the complete FWS between adjacent recognized words, including folds. Comments recurse through actual parentheses, retain quoted-pairs and recognize maximal ctext runs. Ordinary text and literal syntax retain their intervening whitespace after unfolding. The 75-octet word limit and context-specific B/Q rules come from EncodedWord. The 76-column sender check is available separately as `fitsWordField`. |
 | Schema, DASL and CAS | The plain parser and projection instantiate `Integration.ImfHook`. A structured pair is faithful when its raw CID resolves and projection of those bytes gives the stored view under its body policy. Parsed-only objects have no exact-source lookup. The reader verifies object and raw blocks independently. Header roles come from this copy. Envelope roles join its placement to a separately supplied submission. |
 
 [IMF message ledger](IMF/Message/README.md) · [Wire and verified errata](IMF/Wire/README.md) · [Field values](IMF/FieldValues/README.md) · [Internationalized headers](IMF/I18n/README.md) · [Encoded-words](Mime/EncodedWord/README.md) · [Mailbox integration](Integration/README.md)
@@ -78,6 +86,8 @@ under the stored DASL policy. [Projection](Eml/Projection.lean) · [Object gramm
 | Variable input, negative cases and display | `independent_plain` changes date, zone, From, Subject, Bcc and body. An encoded-word lookalike survives in the local-part. `failures` covers a bad date, duplicate From and unsupported MIME. `display_and_address` derives a decoded phrase and a comment from the same structured From. [Plain examples](Eml/Examples.lean) · [Structured display](Eml/DisplayExamples.lean) |
 | Modern, obsolete and UTF-8 grammar | `obsolete_only` reads an obsolete routed From with pre-colon WSP and proves modern rejection. `direct_utf8` reads a UTF-8 mailbox, Subject and body. `direct_rejects_ascii` ranges over both ASCII profiles. [Examples](Eml/Examples.lean) |
 | Nested transfers and content trees | `whole_mime` checks an entire ASCII .eml containing a multipart/digest with an embedded article, plus a base64 message/global with a literal snowman in its Subject. `international_part` checks a direct UTF-8 Content-Description in a part. `binary_mime` reads 00 FF in a typed binary entity, and `binary_rejects_seven_bit` excludes that wire on the seven-bit carrier. `boundaries` rejects base64 on rfc822 and dirty strict base64 and distinguishes the seven/eight-bit domains. [MIME example](Eml/MimeExamples.lean) · [Boundary cases](Eml/Examples.lean) |
+| Transfer profiles and recursive checks | `strict_reads_receive` preserves source and meaning. `padded_reads` reads a transport-padded QP message/global and `padded_rejects_strict` excludes every strict reading. `nested_padding` places that operation inside a seven-bit message/rfc822. `malformed_rejected` excludes every interpretation in either mode when the decoded inner field lacks a colon. `carrier_required` and `receive_boundaries` check carrier, identity, composite and base64 restrictions. [Laws](Eml/Thms.lean) · [Examples](Eml/TransferExamples.lean) |
+| Structured RFC 2047 display | `folded_display` reads a complete From whose two folded words display as “Keith Moore” and whose nested comment contains the RFC “ab” example. The quoted-string lookalike, escaped equals and addr-spec survive. `protected_fragments` checks adjacent atom/ctext fragments and escaped space. `protected_headers` rules out display placement in the supplied Received and MIME parameter fields for any proposed reading. [Examples](Eml/DisplayExamples.lean) · [RFC 2047 §§5–8](https://www.rfc-editor.org/rfc/rfc2047#section-5) |
 
 ## Remaining scope
 
@@ -91,12 +101,22 @@ its registered semantics. MIME frame headers must also satisfy a seven- or eight
 inside comments. Internationalized structured MIME comments, parameter
 extensions and RFC 6533 report formats need further work.
 
-RFC 2047 display covers selected eligible contexts. Nested or escaped comments,
-other structured comment sites and extension-field type discovery require a
-broader traversal or field registry. Address phrase observations expose words
-individually. The unstructured display run performs adjacent-word whitespace
-elision. Neither display nor the `.modern` IMF production selection certifies
-all sender requirements. Global Message-ID uniqueness, historical leap seconds,
+Transfer receipt describes how to interpret arrived bytes. Sender conformance
+requires additional generation checks. The default strict QP profile selects
+text generation, while binary QP generation and optional damaged-QP recovery
+are separate Transfer APIs. The deterministic whole-file parser continues to
+cover the plain subset above.
+
+`Display.At` ties display to an occurrence in the supplied message's header
+layout. `Display.nameDisplay` renders one complete typed display name.
+Its comment observations cover phrase and address trivia and explicit
+CFWS claims on typed dates, IDs, reply lists, paths, keywords and blind lists.
+Quoted strings, addr-specs, ID contents, Received and MIME parameter values
+have no encoded-word traversal. Comments hidden inside other lexical leaves
+or consumed by structured MIME field lexing need additional placement evidence.
+Discovery of unknown field syntax requires a field registry. Rendering a
+recognized word uses the separate charset handler, which supports US-ASCII,
+UTF-8 and ISO-8859-1 and preserves other labels in source form. Global Message-ID uniqueness, historical leap seconds,
 transport authorization, authentication, SMTP/IMAP/POP protocols and mailbox
 access control are outside the byte interpretation. [Display](Eml/Display.lean) · [Transfer](Mime/Transfer/Defs.lean) · [CAS roles](CAS/README.md)
 

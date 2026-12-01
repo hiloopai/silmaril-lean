@@ -8,6 +8,7 @@ import all Silmaril.Formats.Email.Eml.Projection
 import all Silmaril.Formats.Email.Eml.Thms
 import all Silmaril.Proofs.Formats.Email.Eml.Basic
 import all Silmaril.Formats.Email.Eml.MimeExamples
+import all Silmaril.Formats.Email.Eml.TransferExamples
 import all Silmaril.Formats.Email.Eml.DisplayExamples
 import all Silmaril.Formats.Email.Eml.Examples
 import Silmaril.Formats.Email.IMF.FieldValues.Audits
