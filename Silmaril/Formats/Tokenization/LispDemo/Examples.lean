@@ -35,25 +35,31 @@ example : consumeList consume [.rparen, .atom [97]] [40, 97] = none := by decide
 example : filterWs [.lparen, .atom [97], .ws [32], .atom [98], .rparen]
     = [.lparen, .atom [97], .atom [98], .rparen] := by decide
 
-/-! ## ASCII bridge to the char tokenizer -/
+/-! ## Bridge to the char tokenizer -/
 
-/-- The ASCII bytes of `(a b)`. -/
-example : asciiBytes "(a b)".toList = [40, 97, 32, 98, 41] := by decide
+/-- The low-byte cast of `(a b)`. -/
+example : lowBytes "(a b)".toList = [40, 97, 32, 98, 41] := by decide
 
-/-- Concrete encoding bridge: tokenize `(a b)`, map to byte tokens, encode — the ASCII bytes. -/
+/-- Concrete encoding bridge: tokenize `(a b)`, map to byte tokens, encode — the low-byte cast. -/
 example : encodeList encode ((tokenize "(a b)".toList).map ofCharTok) = [40, 97, 32, 98, 41] := by
   rw [encodeList_tokenize]; decide
 
 /-- Concrete consumption round-trip (an instance of `consumeList_tokenize`). -/
 example : consumeList consume ((tokenize "(a b)".toList).map ofCharTok)
-    (asciiBytes "(a b)".toList) = some [] :=
+    (lowBytes "(a b)".toList) = some [] :=
   consumeList_tokenize _
 
-/-! ## ASCII faithfulness -/
+/-! ## Faithfulness and its exact (Latin-1) domain -/
 
-example : byteOf '(' = 40 := by decide
+example : lowByte '(' = 40 := by decide
+/-- `lowByte` recovers the code point throughout `Latin1`, ASCII and beyond. -/
+example : (lowByte 'a').toNat = 'a'.toNat := lowByte_toNat (by decide)
+example : (lowByte (Char.ofNat 200)).toNat = 200 := lowByte_toNat (by decide)
+/-- Injectivity is maximal at `Latin1`: codepoints `65` and `321` collide beyond it. -/
+example : lowByte (Char.ofNat 65) = lowByte (Char.ofNat 321) ∧ Char.ofNat 65 ≠ Char.ofNat 321 :=
+  lowByte_not_injective_above
+/-- ASCII is a strict sub-fragment of the injectivity domain `Latin1`. -/
 example : Ascii '(' := by decide
-/-- `byteOf` recovers the code point on the ASCII fragment. -/
-example : (byteOf 'a').toNat = 'a'.toNat := byteOf_toNat (by decide)
+example : Latin1 (Char.ofNat 200) := by decide
 
 end Silmaril.Formats.Tokenization.LispDemo

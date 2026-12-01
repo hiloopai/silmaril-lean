@@ -29,13 +29,22 @@ cursor-lexer work). See `Thms` for the sharp statement of this limitation.
 * **Preserving vs filtered.** Whitespace is a real token (`LispTok.ws`, carrying
   its bytes); `filterWs` drops it. This mirrors the char layer's
   `SimpleLispToken.tokenize` (preserving) vs `significant`/`filterWhitespace`
-  (filtered), and `filterWs` commutes with `ofCharTok` (`Thms`).
-* **Shared domain.** The encoding bridge `encodeList_tokenize` holds for every
-  input. The bridge is **faithful** exactly on the ASCII fragment `Ascii`
-  (`c.toNat < 128`), where `byteOf` is injective and the char code is recovered
-  from the byte (`Thms.byteOf_toNat`, `Thms.ofCharTok_injOn_ascii`). Outside
-  ASCII a single char need not be a single byte and `byteOf` truncates, so the
-  byte tokens no longer determine the char tokens.
+  (filtered), and `filterWs` commutes with `ofCharTok` (`Thms.filterWs_ofCharTok`).
+* **Shared domain.** `lowByte` is a *total* low-byte cast (`UInt8.ofNat ∘
+  Char.toNat`, truncating mod 256), and `lowBytes` casts a whole char list; the
+  encoding bridge `encodeList_tokenize` holds for **every** input against this
+  byte model. The cast is **injective exactly on `Latin1`** (`c.toNat < 256`):
+  there it recovers the code point (`Thms.lowByte_toNat`) and distinguishes
+  characters (`Thms.lowByte_inj`), and `Latin1` is maximal — codepoints `0` and
+  `256` already collide (`Examples`). `Latin1`, not ASCII, is the faithful
+  (bijective) domain for this byte model.
+
+  The low-byte cast is **not** a general character encoding: on `Ascii`
+  (`c.toNat < 128`) it coincides with the standard one-byte ASCII/UTF-8 encoding,
+  but for `128 ≤ c.toNat < 256` it stays injective while diverging from UTF-8
+  (which would use two bytes). Chaining to the char *reader* `DottedSExp.parse?`
+  (from the sibling increment) is only meaningful on `Simple ∩ Ascii`, since the
+  reader's own claims are stated on `Simple`.
 
 New definitions (no source).
 -/
@@ -75,20 +84,25 @@ def filterWs (ts : List LispTok) : List LispTok :=
 
 /-! ## ASCII bridge to the char tokenizer -/
 
-/-- The low byte of a character's code point. Faithful on the ASCII fragment. -/
-def byteOf (c : Char) : UInt8 := UInt8.ofNat c.toNat
+/-- The total low-byte cast of a character's code point (`UInt8.ofNat`, truncating mod 256).
+This is *not* a general character encoding; it coincides with the one-byte ASCII/UTF-8 encoding
+only on `Ascii`. -/
+def lowByte (c : Char) : UInt8 := UInt8.ofNat c.toNat
 
 /-- Map a char token produced by `SimpleLispToken.tokenize` to its byte token. -/
 def ofCharTok : Tok → LispTok
   | .lparen => .lparen
   | .rparen => .rparen
-  | .ws run => .ws (run.map byteOf)
-  | .atom cs => .atom (cs.map byteOf)
+  | .ws run => .ws (run.map lowByte)
+  | .atom cs => .atom (cs.map lowByte)
 
-/-- The ASCII byte encoding of a character list. -/
-def asciiBytes (s : List Char) : Bytes := s.map byteOf
+/-- The total low-byte cast of a character list. -/
+def lowBytes (s : List Char) : Bytes := s.map lowByte
 
-/-- The ASCII fragment: a 7-bit code point. -/
+/-- The maximal fragment on which `lowByte` is injective: a single-byte (Latin-1) code point. -/
+abbrev Latin1 (c : Char) : Prop := c.toNat < 256
+
+/-- The ASCII fragment, where `lowByte` is additionally the genuine one-byte encoding. -/
 abbrev Ascii (c : Char) : Prop := c.toNat < 128
 
 end Silmaril.Formats.Tokenization.LispDemo

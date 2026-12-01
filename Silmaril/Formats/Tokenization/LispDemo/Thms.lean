@@ -11,17 +11,31 @@ import Silmaril.Proofs.Formats.Tokenization.LispDemo.Basic
   (`lift_family`), and its induced consumer is exactly sound and complete
   (`consume_exact`, `consumeList_exact`). It also lifts through the `KTokens`
   storage pivot (`denote_ofList`).
-* **ASCII bridge to the char tokenizer** (reusing `SimpleLispToken`, PR #6694,
-  without changing it):
+* **Bridge to the char tokenizer** (reusing `SimpleLispToken`, PR #6694, without
+  changing it) via the total low-byte cast `lowBytes`:
   - `encodeList_tokenize`: the byte spelling of the mapped char tokens is the
-    ASCII byte encoding of the input (holds for every input);
+    low-byte cast of the input (holds for every input);
   - `consumeList_tokenize`: feeding those byte tokens to the byte consumer
-    exactly consumes the ASCII bytes;
-  - `byteOf_toNat`/`byteOf_injOn_ascii`: on the ASCII fragment the correspondence
-    is faithful (the byte recovers the code point; `byteOf` is injective).
+    exactly consumes those bytes;
+  - `lowByte_toNat`/`lowByte_inj`: on `Latin1` (`c.toNat < 256`) the cast recovers
+    the code point and is injective, so the byte tokens determine the char
+    tokens. `Latin1` is the maximal injectivity domain
+    (`lowByte_not_injective_above`); it is not ASCII.
 * **preserving vs filtered**: `filterWs` is the byte-layer filtered policy, and it
   agrees with the char layer's `filterWhitespace` under the token map
   (`filterWs_ofCharTok`).
+
+## Byte model and domain (precise)
+
+`lowBytes` is a *total* low-byte cast of the character list; the encoding bridge
+holds for every input. It is **faithful (injective) exactly on `Latin1`**
+(`c.toNat < 256`), which is maximal (codepoints `65` and `321` already collide),
+so `Latin1` — not ASCII — is the shared bijective domain. The cast is not a
+general character encoding: on `Ascii` (`c.toNat < 128`) it equals the standard
+one-byte ASCII/UTF-8 encoding, but between `128` and `255` it stays injective
+while diverging from UTF-8. Chaining to the char *reader* (`DottedSExp.parse?`)
+is meaningful only on `Simple ∩ Ascii`, because the reader's claims live on
+`Simple`.
 
 ## Scope / limitation (sharp)
 
@@ -31,8 +45,8 @@ no merged operation that recovers token boundaries from an unknown `List UInt8`.
 Hence this demo bridges the *output* of the char tokenizer to the byte layer and
 proves the consumption round-trip, but it does **not** re-lex raw bytes. A
 byte-level lexer (a `KBytes`/cursor scanner producing `KTokens`) is the missing
-prerequisite for a bytes-to-tokens direction; that is separate, unmerged work.
-On that honest footing the bridge above is complete on the ASCII fragment.
+prerequisite for a bytes-to-tokens direction; that is separate, unmerged work,
+and this increment does not attempt it.
 -/
 
 @[expose] public section
@@ -76,7 +90,8 @@ theorem denote_ofList (toks : List LispTok) :
 /-! ## ASCII bridge to the char tokenizer -/
 
 theorem encodeList_ofCharTok (ts : List Silmaril.Formats.SimpleLispToken.Tok) :
-    encodeList encode (ts.map ofCharTok) = (Silmaril.Formats.SimpleLispToken.detokenize ts).map byteOf :=
+    encodeList encode (ts.map ofCharTok)
+      = (Silmaril.Formats.SimpleLispToken.detokenize ts).map lowByte :=
   Silmaril.Proofs.Formats.Tokenization.LispDemo.encodeList_ofCharTok ts
 
 theorem filterWs_ofCharTok (ts : List Silmaril.Formats.SimpleLispToken.Tok) :
@@ -84,23 +99,29 @@ theorem filterWs_ofCharTok (ts : List Silmaril.Formats.SimpleLispToken.Tok) :
       (Silmaril.Formats.SimpleLispToken.filterWhitespace ts).map ofCharTok :=
   Silmaril.Proofs.Formats.Tokenization.LispDemo.filterWs_ofCharTok ts
 
-theorem byteOf_toNat {c : Char} (h : Ascii c) : (byteOf c).toNat = c.toNat :=
-  Silmaril.Proofs.Formats.Tokenization.LispDemo.byteOf_toNat h
+/-- On `Latin1` the low byte recovers the character's code point. -/
+theorem lowByte_toNat {c : Char} (h : Latin1 c) : (lowByte c).toNat = c.toNat :=
+  Silmaril.Proofs.Formats.Tokenization.LispDemo.lowByte_toNat h
 
-theorem byteOf_injOn_ascii {c d : Char} (hc : Ascii c) (hd : Ascii d)
-    (h : byteOf c = byteOf d) : c = d :=
-  Silmaril.Proofs.Formats.Tokenization.LispDemo.byteOf_injOn_ascii hc hd h
+/-- On `Latin1` the low-byte cast is injective; the domain is maximal. -/
+theorem lowByte_inj {c d : Char} (hc : Latin1 c) (hd : Latin1 d)
+    (h : lowByte c = lowByte d) : c = d :=
+  Silmaril.Proofs.Formats.Tokenization.LispDemo.lowByte_inj hc hd h
 
-/-- **Encoding bridge.** The byte spelling of the mapped char-tokenization is the ASCII byte
-encoding of the input. (Holds for every input; it is faithful on the ASCII fragment.) -/
+theorem lowByte_not_injective_above :
+    lowByte (Char.ofNat 65) = lowByte (Char.ofNat 321) ∧ Char.ofNat 65 ≠ Char.ofNat 321 :=
+  Silmaril.Proofs.Formats.Tokenization.LispDemo.lowByte_not_injective_above
+
+/-- **Encoding bridge.** The byte spelling of the mapped char-tokenization is the low-byte cast
+of the input. (Holds for every input; it is faithful — injective — on `Latin1`.) -/
 theorem encodeList_tokenize (s : List Char) :
-    encodeList encode ((tokenize s).map ofCharTok) = asciiBytes s := by
+    encodeList encode ((tokenize s).map ofCharTok) = lowBytes s := by
   rw [encodeList_ofCharTok, detokenize_tokenize]; rfl
 
 /-- **Consumption round-trip.** The byte consumer, fed the mapped char tokens, exactly consumes
-the ASCII bytes of the input. -/
+the low-byte cast of the input. -/
 theorem consumeList_tokenize (s : List Char) :
-    consumeList consume ((tokenize s).map ofCharTok) (asciiBytes s) = some [] := by
+    consumeList consume ((tokenize s).map ofCharTok) (lowBytes s) = some [] := by
   unfold consume
   rw [consumeList_literals encode, encodeList_tokenize, consumeLiteral_eq_some]
   exact (List.append_nil _).symm
