@@ -72,7 +72,6 @@ The `x86block%` macro is sugar over `x86body%` + `ofLiteral`.
 namespace Silmaril.X86.Assembly.Block
 
 open Silmaril.X86 (Reg sysv64)
-open Silmaril.X86.Ext (Instr)
 open Silmaril.X86.Assembly.Body (Literal)
 
 /-! ### Register widths -/
@@ -179,7 +178,7 @@ inductive BlockKind where
 /-- Registers that an instruction in the **checked subset** syntactically writes.
 Outside the subset the list is empty; `checkProfile` has already rejected such
 instructions. -/
-def instrSyntacticWrites : Instr → List Reg
+def instrSyntacticWrites : Ext.Instr → List Reg
   | .movI32 dst _               => [dst]
   | .mov .d (.reg dst) _        => [dst]
   | .alu .d .xor (.reg dst) src => if dst == src then [dst] else []
@@ -187,18 +186,18 @@ def instrSyntacticWrites : Instr → List Reg
 
 /-- Whether an instruction performs only a 32-bit write (zero-extended to 64).
 A self-XOR zeroes *all* 64 bits; `movI32` and `mov .d` write only 32 bits. -/
-def instrIs32BitWrite : Instr → Bool
+def instrIs32BitWrite : Ext.Instr → Bool
   | .movI32 _ _        => true
   | .mov .d (.reg _) _ => true
   | _                  => false
 
 /-- A self-XOR (`xor r, r`) zeroes `r` completely (all 64 bits). -/
-def instrIsSelfXor : Instr → Bool
+def instrIsSelfXor : Ext.Instr → Bool
   | .alu .d .xor (.reg dst) src => dst == src
   | _                             => false
 
 /-- Union of syntactic writes over an instruction list. -/
-def bodyWrites (instrs : List Instr) : List Reg :=
+def bodyWrites (instrs : List Ext.Instr) : List Reg :=
   instrs.flatMap instrSyntacticWrites
 
 /-- Flag annotation required by a self-XOR: CF and OF cleared, ZF defined
@@ -211,7 +210,7 @@ def selfXorFlagsOk (effects : FlagEffects) : Bool :=
   (effects.sign     == .cleared)
 
 /-- Check self-XOR flag consistency.  Passes if no self-XOR is present. -/
-def checkSelfXorFlagsB (instrs : List Instr) (effects : FlagEffects) : Bool :=
+def checkSelfXorFlagsB (instrs : List Ext.Instr) (effects : FlagEffects) : Bool :=
   !instrs.any instrIsSelfXor || selfXorFlagsOk effects
 
 /-! ### Validation errors -/
@@ -234,7 +233,7 @@ inductive ValidationError where
 /-! ### Private per-check helpers (exposed for proofs in Thms.lean) -/
 
 /-- Elements that appear more than once (each returned once). -/
-private def duplicates {α : Type*} [BEq α] (xs : List α) : List α :=
+def duplicates {α : Type*} [BEq α] (xs : List α) : List α :=
   xs.eraseDups.filter (fun x => Nat.ble 2 (xs.count x))
 
 def checkDupNames (vars : VarMap) : List ValidationError :=
@@ -243,7 +242,7 @@ def checkDupNames (vars : VarMap) : List ValidationError :=
 def checkDupRegs (vars : VarMap) : List ValidationError :=
   (duplicates vars.allRegs).map .duplicateVarReg
 
-def checkOutputWidths (instrs : List Instr) (vars : VarMap) : List ValidationError :=
+def checkOutputWidths (instrs : List Ext.Instr) (vars : VarMap) : List ValidationError :=
   (vars.outputs.filter fun vb =>
     vb.width == .w64 &&
     instrs.any (fun i => instrSyntacticWrites i == [vb.reg] && instrIs32BitWrite i)).map
@@ -256,7 +255,7 @@ def checkPreservedConflict (cl : ClobberDecl) : List ValidationError :=
   (cl.preserved.filter (fun r => cl.actualClobbers.contains r)).map .preservedClobberConflict
 
 def checkUndeclaredClobbers
-    (instrs : List Instr) (vars : VarMap) (cl : ClobberDecl) : List ValidationError :=
+    (instrs : List Ext.Instr) (vars : VarMap) (cl : ClobberDecl) : List ValidationError :=
   let outputRegs := vars.outputs.map (·.reg)
   let actualWrites := bodyWrites instrs
   (actualWrites.filter (fun r =>
@@ -264,16 +263,16 @@ def checkUndeclaredClobbers
     .undeclaredClobber
 
 def checkFalseClobbers
-    (instrs : List Instr) (vars : VarMap) (cl : ClobberDecl) : List ValidationError :=
+    (instrs : List Ext.Instr) (vars : VarMap) (cl : ClobberDecl) : List ValidationError :=
   let outputRegs := vars.outputs.map (·.reg)
   let actualWrites := bodyWrites instrs
   (cl.actualClobbers.filter (fun r =>
     !actualWrites.contains r && !outputRegs.contains r)).map .falseClobber
 
-def checkSelfXorFlagsErrors (instrs : List Instr) (cl : ClobberDecl) : List ValidationError :=
+def checkSelfXorFlagsErrors (instrs : List Ext.Instr) (cl : ClobberDecl) : List ValidationError :=
   if !checkSelfXorFlagsB instrs cl.flags then [.selfXorFlagsMissing] else []
 
-def checkKindRet (kind : BlockKind) (instrs : List Instr) : List ValidationError :=
+def checkKindRet (kind : BlockKind) (instrs : List Ext.Instr) : List ValidationError :=
   match kind with
   | .fragment     => if  instrs.contains .ret then [.fragmentContainsRet]    else []
   | .sysvFunction => if !instrs.contains .ret then [.sysvFunctionMissingRet] else []
@@ -293,7 +292,7 @@ Returns `[]` if everything is consistent; a non-empty error list otherwise.
 The result is the concatenation of the ten per-check functions above.
 Structural proofs in `Thms.lean` exploit this factored form. -/
 def checkAnnotations
-    (instrs : List Instr) (kind : BlockKind)
+    (instrs : List Ext.Instr) (kind : BlockKind)
     (vars : VarMap) (cl : ClobberDecl) : List ValidationError :=
   checkDupNames vars ++
   checkDupRegs vars ++
@@ -308,11 +307,11 @@ def checkAnnotations
 
 /-- A validated annotation: `checkAnnotations` returned no errors. -/
 def AnnotationsValid
-    (instrs : List Instr) (kind : BlockKind)
+    (instrs : List Ext.Instr) (kind : BlockKind)
     (vars : VarMap) (cl : ClobberDecl) : Prop :=
   checkAnnotations instrs kind vars cl = []
 
-instance (instrs : List Instr) (kind : BlockKind) (vars : VarMap) (cl : ClobberDecl) :
+instance (instrs : List Ext.Instr) (kind : BlockKind) (vars : VarMap) (cl : ClobberDecl) :
     Decidable (AnnotationsValid instrs kind vars cl) :=
   inferInstanceAs (Decidable (_ = []))
 
@@ -332,7 +331,7 @@ structure AssemblyBlock (source : String) where
   clobbers : ClobberDecl
   valid    : AnnotationsValid literal.instructions kind vars clobbers
 
-def AssemblyBlock.instructions {source : String} (b : AssemblyBlock source) : List Instr :=
+def AssemblyBlock.instructions {source : String} (b : AssemblyBlock source) : List Ext.Instr :=
   b.literal.instructions
 
 def AssemblyBlock.bytes {source : String} (b : AssemblyBlock source) : List Byte :=

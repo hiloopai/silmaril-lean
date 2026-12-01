@@ -40,7 +40,6 @@ For end-to-end semantic proofs on concrete blocks, see `Examples.lean`.
 namespace Silmaril.X86.Assembly.Block
 
 open Silmaril.X86 (Reg sysv64)
-open Silmaril.X86.Ext (Instr)
 
 /-! ### Subset lemmas for the `++` chain in `checkAnnotations`
 
@@ -52,7 +51,7 @@ Each lemma proves that one component is a subset of the full result.
 Used to lift element-level membership to `checkAnnotations` membership. -/
 
 private lemma checkActualMay_subset
-    (instrs : List Instr) (kind : BlockKind) (vars : VarMap) (cl : ClobberDecl) :
+    (instrs : List Ext.Instr) (kind : BlockKind) (vars : VarMap) (cl : ClobberDecl) :
     checkActualMay cl ⊆ checkAnnotations instrs kind vars cl := by
   simp only [checkAnnotations]
   -- C4 ⊆ L4 by subset_append_right; L4 ⊆ L5 ⊆ ... ⊆ L10 by subset_append_left × 6
@@ -65,7 +64,7 @@ private lemma checkActualMay_subset
               (List.subset_append_left _ _))))))
 
 private lemma checkPreservedConflict_subset
-    (instrs : List Instr) (kind : BlockKind) (vars : VarMap) (cl : ClobberDecl) :
+    (instrs : List Ext.Instr) (kind : BlockKind) (vars : VarMap) (cl : ClobberDecl) :
     checkPreservedConflict cl ⊆ checkAnnotations instrs kind vars cl := by
   simp only [checkAnnotations]
   -- C5 ⊆ L5 by subset_append_right; L5 ⊆ L6 ⊆ ... ⊆ L10 by subset_append_left × 5
@@ -77,14 +76,14 @@ private lemma checkPreservedConflict_subset
             (List.subset_append_left _ _)))))
 
 private lemma checkKindRet_subset
-    (instrs : List Instr) (kind : BlockKind) (vars : VarMap) (cl : ClobberDecl) :
+    (instrs : List Ext.Instr) (kind : BlockKind) (vars : VarMap) (cl : ClobberDecl) :
     checkKindRet kind instrs ⊆ checkAnnotations instrs kind vars cl := by
   simp only [checkAnnotations]
   -- C9 ⊆ L9 by subset_append_right; L9 ⊆ L10 by subset_append_left × 1
   exact (List.subset_append_right _ _).trans (List.subset_append_left _ _)
 
 private lemma checkCalleeSaved_subset
-    (instrs : List Instr) (kind : BlockKind) (vars : VarMap) (cl : ClobberDecl) :
+    (instrs : List Ext.Instr) (kind : BlockKind) (vars : VarMap) (cl : ClobberDecl) :
     checkCalleeSaved kind cl ⊆ checkAnnotations instrs kind vars cl := by
   simp only [checkAnnotations]
   -- C10 ⊆ L10 by subset_append_right
@@ -129,8 +128,8 @@ theorem actual_subset_may {source : String} (b : AssemblyBlock source)
 
 /-- A validated `sysvFunction` block's instruction list contains `ret`. -/
 theorem sysvFunction_has_ret {source : String} (b : AssemblyBlock source)
-    (hk : b.kind = .sysvFunction) : b.instructions.contains Instr.ret = true := by
-  cases h : b.instructions.contains Instr.ret with
+    (hk : b.kind = .sysvFunction) : b.instructions.contains Ext.Instr.ret = true := by
+  cases h : b.instructions.contains Ext.Instr.ret with
   | true => exact h
   | false =>
     exfalso
@@ -141,8 +140,8 @@ theorem sysvFunction_has_ret {source : String} (b : AssemblyBlock source)
 
 /-- A validated `fragment` block's instruction list does not contain `ret`. -/
 theorem fragment_no_ret {source : String} (b : AssemblyBlock source)
-    (hk : b.kind = .fragment) : b.instructions.contains Instr.ret = false := by
-  cases h : b.instructions.contains Instr.ret with
+    (hk : b.kind = .fragment) : b.instructions.contains Ext.Instr.ret = false := by
+  cases h : b.instructions.contains Ext.Instr.ret with
   | false => exact h
   | true =>
     exfalso
