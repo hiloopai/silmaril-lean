@@ -1,6 +1,8 @@
 module
 
 public import Silmaril.Prelude.Words.Defs
+import Mathlib.Data.UInt
+import Mathlib.Tactic
 import Init.Data.List.Lemmas
 
 /-! Raw proofs backing `Silmaril.Prelude.Words.Thms`.
@@ -31,24 +33,24 @@ private theorem uint64_lt_256p8 (w : UInt64) : w.toNat < 256 ^ 8 := by
   have h := w.toBitVec.isLt; simpa [this] using h
 
 private theorem uint8_eq_of_toNat_eq {x y : UInt8} (h : x.toNat = y.toNat) : x = y := by
-  calc x = UInt8.ofNat x.toNat := (UInt8.ofNat_toNat x).symm
+  calc x = UInt8.ofNat x.toNat := by symm; exact UInt8.ofNat_toNat
        _ = UInt8.ofNat y.toNat := by rw [h]
-       _ = y := UInt8.ofNat_toNat y
+       _ = y := UInt8.ofNat_toNat
 
 private theorem uint16_eq_of_toNat_eq {x y : UInt16} (h : x.toNat = y.toNat) : x = y := by
-  calc x = UInt16.ofNat x.toNat := (UInt16.ofNat_toNat x).symm
+  calc x = UInt16.ofNat x.toNat := by symm; exact UInt16.ofNat_toNat
        _ = UInt16.ofNat y.toNat := by rw [h]
-       _ = y := UInt16.ofNat_toNat y
+       _ = y := UInt16.ofNat_toNat
 
 private theorem uint32_eq_of_toNat_eq {x y : UInt32} (h : x.toNat = y.toNat) : x = y := by
-  calc x = UInt32.ofNat x.toNat := (UInt32.ofNat_toNat x).symm
+  calc x = UInt32.ofNat x.toNat := by symm; exact UInt32.ofNat_toNat
        _ = UInt32.ofNat y.toNat := by rw [h]
-       _ = y := UInt32.ofNat_toNat y
+       _ = y := UInt32.ofNat_toNat
 
 private theorem uint64_eq_of_toNat_eq {x y : UInt64} (h : x.toNat = y.toNat) : x = y := by
-  calc x = UInt64.ofNat x.toNat := (UInt64.ofNat_toNat x).symm
+  calc x = UInt64.ofNat x.toNat := by symm; exact UInt64.ofNat_toNat
        _ = UInt64.ofNat y.toNat := by rw [h]
-       _ = y := UInt64.ofNat_toNat y
+       _ = y := UInt64.ofNat_toNat
 
 /-! ## 16-bit roundtrip proofs -/
 
@@ -57,7 +59,7 @@ theorem ofBytesLE16_toBytesLE16 (w : UInt16) :
     ofBytesLE16 (toBytesLE16 w).1 (toBytesLE16 w).2 = w := by
   apply uint16_eq_of_toNat_eq
   dsimp [toBytesLE16, ofBytesLE16]
-  simp only [UInt16.toNat_ofNat]
+  simp [UInt16.toNat_ofNat]
   have hx := uint16_lt_256p2 w; omega
 
 set_option maxHeartbeats 400000 in
@@ -65,16 +67,16 @@ theorem toBytesLE16_ofBytesLE16 (b0 b1 : UInt8) :
     toBytesLE16 (ofBytesLE16 b0 b1) = (b0, b1) := by
   have h0 := uint8_lt_256 b0; have h1 := uint8_lt_256 b1
   dsimp [toBytesLE16, ofBytesLE16]
-  simp only [UInt16.toNat_ofNat]
+  simp [UInt16.toNat_ofNat]
   refine ⟨?_, ?_⟩ <;>
-    (apply uint8_eq_of_toNat_eq; simp only [UInt8.toNat_ofNat]; omega)
+    (apply uint8_eq_of_toNat_eq; simp [UInt8.toNat_ofNat]; omega)
 
 set_option maxHeartbeats 400000 in
 theorem ofBytesBE16_toBytesBE16 (w : UInt16) :
     ofBytesBE16 (toBytesBE16 w).1 (toBytesBE16 w).2 = w := by
   apply uint16_eq_of_toNat_eq
   dsimp [toBytesBE16, ofBytesBE16]
-  simp only [UInt16.toNat_ofNat]
+  simp [UInt16.toNat_ofNat]
   have hx := uint16_lt_256p2 w; omega
 
 set_option maxHeartbeats 400000 in
@@ -82,9 +84,9 @@ theorem toBytesBE16_ofBytesBE16 (b0 b1 : UInt8) :
     toBytesBE16 (ofBytesBE16 b0 b1) = (b0, b1) := by
   have h0 := uint8_lt_256 b0; have h1 := uint8_lt_256 b1
   dsimp [toBytesBE16, ofBytesBE16]
-  simp only [UInt16.toNat_ofNat]
+  simp [UInt16.toNat_ofNat]
   refine ⟨?_, ?_⟩ <;>
-    (apply uint8_eq_of_toNat_eq; simp only [UInt8.toNat_ofNat]; omega)
+    (apply uint8_eq_of_toNat_eq; simp [UInt8.toNat_ofNat]; omega)
 
 /-! ## 32-bit roundtrip proofs -/
 
@@ -94,7 +96,7 @@ theorem ofBytesLE32_toBytesLE32 (w : UInt32) :
       (toBytesLE32 w).2.2.1 (toBytesLE32 w).2.2.2 = w := by
   apply uint32_eq_of_toNat_eq
   dsimp [toBytesLE32, ofBytesLE32]
-  simp only [UInt32.toNat_ofNat]
+  simp [UInt32.toNat_ofNat]
   have hx := uint32_lt_256p4 w; omega
 
 set_option maxHeartbeats 600000 in
@@ -103,9 +105,9 @@ theorem toBytesLE32_ofBytesLE32 (b0 b1 b2 b3 : UInt8) :
   have h0 := uint8_lt_256 b0; have h1 := uint8_lt_256 b1
   have h2 := uint8_lt_256 b2; have h3 := uint8_lt_256 b3
   dsimp [toBytesLE32, ofBytesLE32]
-  simp only [UInt32.toNat_ofNat]
+  simp [UInt32.toNat_ofNat]
   refine ⟨?_, ?_, ?_, ?_⟩ <;>
-    (apply uint8_eq_of_toNat_eq; simp only [UInt8.toNat_ofNat]; omega)
+    (apply uint8_eq_of_toNat_eq; simp [UInt8.toNat_ofNat]; omega)
 
 set_option maxHeartbeats 600000 in
 theorem ofBytesBE32_toBytesBE32 (w : UInt32) :
@@ -113,7 +115,7 @@ theorem ofBytesBE32_toBytesBE32 (w : UInt32) :
       (toBytesBE32 w).2.2.1 (toBytesBE32 w).2.2.2 = w := by
   apply uint32_eq_of_toNat_eq
   dsimp [toBytesBE32, ofBytesBE32]
-  simp only [UInt32.toNat_ofNat]
+  simp [UInt32.toNat_ofNat]
   have hx := uint32_lt_256p4 w; omega
 
 set_option maxHeartbeats 600000 in
@@ -122,9 +124,9 @@ theorem toBytesBE32_ofBytesBE32 (b0 b1 b2 b3 : UInt8) :
   have h0 := uint8_lt_256 b0; have h1 := uint8_lt_256 b1
   have h2 := uint8_lt_256 b2; have h3 := uint8_lt_256 b3
   dsimp [toBytesBE32, ofBytesBE32]
-  simp only [UInt32.toNat_ofNat]
+  simp [UInt32.toNat_ofNat]
   refine ⟨?_, ?_, ?_, ?_⟩ <;>
-    (apply uint8_eq_of_toNat_eq; simp only [UInt8.toNat_ofNat]; omega)
+    (apply uint8_eq_of_toNat_eq; simp [UInt8.toNat_ofNat]; omega)
 
 /-! ## 64-bit roundtrip proofs -/
 
@@ -135,7 +137,7 @@ theorem ofBytesLE64_toBytesLE64 (w : UInt64) :
       (toBytesLE64 w).2.2.2.2.2.2.1 (toBytesLE64 w).2.2.2.2.2.2.2 = w := by
   apply uint64_eq_of_toNat_eq
   dsimp [toBytesLE64, ofBytesLE64]
-  simp only [UInt64.toNat_ofNat]
+  simp [UInt64.toNat_ofNat]
   have hx := uint64_lt_256p8 w; omega
 
 set_option maxHeartbeats 1200000 in
@@ -146,9 +148,9 @@ theorem toBytesLE64_ofBytesLE64 (b0 b1 b2 b3 b4 b5 b6 b7 : UInt8) :
   have h4 := uint8_lt_256 b4; have h5 := uint8_lt_256 b5
   have h6 := uint8_lt_256 b6; have h7 := uint8_lt_256 b7
   dsimp [toBytesLE64, ofBytesLE64]
-  simp only [UInt64.toNat_ofNat]
+  simp [UInt64.toNat_ofNat]
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩ <;>
-    (apply uint8_eq_of_toNat_eq; simp only [UInt8.toNat_ofNat]; omega)
+    (apply uint8_eq_of_toNat_eq; simp [UInt8.toNat_ofNat]; omega)
 
 set_option maxHeartbeats 1200000 in
 theorem ofBytesBE64_toBytesBE64 (w : UInt64) :
@@ -157,7 +159,7 @@ theorem ofBytesBE64_toBytesBE64 (w : UInt64) :
       (toBytesBE64 w).2.2.2.2.2.2.1 (toBytesBE64 w).2.2.2.2.2.2.2 = w := by
   apply uint64_eq_of_toNat_eq
   dsimp [toBytesBE64, ofBytesBE64]
-  simp only [UInt64.toNat_ofNat]
+  simp [UInt64.toNat_ofNat]
   have hx := uint64_lt_256p8 w; omega
 
 set_option maxHeartbeats 1200000 in
@@ -168,9 +170,9 @@ theorem toBytesBE64_ofBytesBE64 (b0 b1 b2 b3 b4 b5 b6 b7 : UInt8) :
   have h4 := uint8_lt_256 b4; have h5 := uint8_lt_256 b5
   have h6 := uint8_lt_256 b6; have h7 := uint8_lt_256 b7
   dsimp [toBytesBE64, ofBytesBE64]
-  simp only [UInt64.toNat_ofNat]
+  simp [UInt64.toNat_ofNat]
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩ <;>
-    (apply uint8_eq_of_toNat_eq; simp only [UInt8.toNat_ofNat]; omega)
+    (apply uint8_eq_of_toNat_eq; simp [UInt8.toNat_ofNat]; omega)
 
 /-! ## `WordBytes` instance roundtrip laws
 
@@ -320,9 +322,16 @@ theorem toWordListLE_cons {W : Type} [inst : WordBytes W] {front rest : List UIn
   rcases front with _ | ⟨b, t⟩
   · simp only [List.length_nil] at hlen
     exact absurd inst.byteWidthPos (by omega)
-  · simp only [List.cons_append, toWordListLE]
-    have h1 := hlen ▸ take_prefix_exact (b :: t) rest
-    have h2 := hlen ▸ drop_prefix_exact (b :: t) rest
+  · have h1 : ((b :: t) ++ rest).take inst.byteWidth = (b :: t) := by
+      rw [← hlen]; exact take_prefix_exact (b :: t) rest
+    have h2 : ((b :: t) ++ rest).drop inst.byteWidth = rest := by
+      rw [← hlen]; exact drop_prefix_exact (b :: t) rest
+    -- toWordListLE unfolds (b :: (t ++ rest)) = (b :: t) ++ rest by def; show explicitly
+    show inst.ofBytesLE ((b :: (t ++ rest)).take inst.byteWidth) ::
+         toWordListLE ((b :: (t ++ rest)).drop inst.byteWidth) =
+         inst.ofBytesLE (b :: t) :: toWordListLE rest
+    -- b :: (t ++ rest) = (b :: t) ++ rest definitionally
+    rw [show b :: (t ++ rest) = (b :: t) ++ rest from rfl]
     rw [h1, h2]
 
 /-- `toWordListLE (words.flatMap toBytesLE) = words` given roundtrip and length hypotheses. -/
