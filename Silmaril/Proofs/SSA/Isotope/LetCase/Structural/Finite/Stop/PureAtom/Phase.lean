@@ -97,6 +97,7 @@ private theorem env_snoc_eta {n : Nat} {Γ : BoundCtx (Ty α) n} {X : Ty α}
   | _, _, .leaf => True
   | _, _, .node f _ _ l r => rk f ≤ d ∧ NodesLe d l ∧ NodesLe d r
   | _, _, .req _ _ t => NodesLe d t
+  | _, _, .pair _ _ _ t => NodesLe d t
 
 /-- Reflection of two `ok` residuals below any distinct path whose pins have
 rank at most `d`. -/
@@ -208,6 +209,13 @@ theorem g_reflect (hps : PureSum (α := α) (Φ := Φ) pe) {d : Nat} {K : LeafKi
       rw [env_snoc_eta ρ]
       exact ReplyQueryProofs.pending_cancel run (ρ 0))
     exact ReplyQueryProofs.request_congr a child
+  | _, _, P, .pair g a htrg t, F, F', hd, hI, hN, hk, hF, hF', h => by
+    obtain ⟨hg, hkt⟩ := hk
+    have child := g_reflect hps hR ((P.req _).req _) t F F' hd (pinsLe_req (pinsLe_req hI _) _) hN
+      hkt hF hF' (fun ch htot ρ sep hc =>
+        ControlTreeProofs.pair_child hg a htrg _ _ ρ
+          (h ch htot (tail (tail ρ)) (separated_tail (separated_tail sep)) hc))
+    exact ControlTreeProofs.pair_congr a htrg child
 
 /-- **Two segments below a ranked path.** The union basis, including tests
 that only one segment has, keeps the pins at rank at most `d`. -/

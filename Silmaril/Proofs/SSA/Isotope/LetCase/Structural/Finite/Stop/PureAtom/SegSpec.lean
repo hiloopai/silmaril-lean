@@ -228,12 +228,14 @@ segments grafted below the leaves. -/
   | _, _, .leaf, x => leafT K0 pe x
   | _, _, .node f arg htrg l r, G => .node f arg htrg (graftT pe l G.1) (graftT pe r G.2)
   | _, _, .req g a t, G => .req g a (graftT pe t G)
+  | _, _, .pair g a htrg t, G => .pair g a htrg (graftT pe t G)
 
 @[expose] noncomputable def graftF (pe : ε) : {n : Nat} → {Γ : BoundCtx (Ty α) n} →
     (T : ControlTree Φ Γ) → (G : GFill (oneKit K0 pe) T) → (graftT K0 pe T G).Fill C
   | _, _, .leaf, x => leafF K0 pe x
   | _, _, .node _ _ _ l r, G => (graftF pe l G.1, graftF pe r G.2)
   | _, _, .req _ _ t, G => graftF pe t G
+  | _, _, .pair _ _ _ t, G => graftF pe t G
 
 /-- `gspec` specializes every leaf of a basis tree at its path's pins. -/
 @[expose] noncomputable def gspec (pe : ε) {e : Nat} {Δ₀ : BoundCtx (Ty α) e} :
@@ -260,6 +262,7 @@ segments grafted below the leaves. -/
   | _, _, .leaf, P, x => AvoidP K0 pe P x
   | _, _, .node f arg htrg l r, P, G => GAv pe l (P.left f arg htrg) G.1 ∧ GAv pe r (P.right f arg htrg) G.2
   | _, _, .req _ _ t, P, G => GAv pe t (P.req _) G
+  | _, _, .pair _ _ (A := A) (B := B) _ t, P, G => GAv pe t ((P.req A).req B) G
 
 variable {K0}
 
@@ -327,12 +330,17 @@ theorem graft_term : {n : Nat} → {Γ : BoundCtx (Ty α) n} → (T : ControlTre
     change Tm.let₁ (.op g a.term) ((graftT K0 pe t G).term (graftF K0 pe t G)) =
       Tm.let₁ (.op g a.term) (gTerm _ t G)
     rw [graft_term t G]
+  | _, _, .pair g a _ t, G => by
+    change Tm.let₂ (.op g a.term) ((graftT K0 pe t G).term (graftF K0 pe t G)) =
+      Tm.let₂ (.op g a.term) (gTerm _ t G)
+    rw [graft_term t G]
 
 theorem graft_opsOK : {n : Nat} → {Γ : BoundCtx (Ty α) n} → (T : ControlTree Φ Γ) →
     (G : GFill (oneKit K0 pe) T) → T.OpsOK pe → GOK _ T G → (graftT K0 pe T G).OpsOK pe
   | _, _, .leaf, x, _, h => leaf_opsOK x h
   | _, _, .node _ _ _ l r, G, hT, h => ⟨hT.1, graft_opsOK l G.1 hT.2.1 h.1, graft_opsOK r G.2 hT.2.2 h.2⟩
   | _, _, .req _ _ t, G, hT, h => ⟨hT.1, graft_opsOK t G hT.2 h⟩
+  | _, _, .pair _ _ _ t, G, hT, h => ⟨hT.1, graft_opsOK t G hT.2 h⟩
 
 /-- **Pruning the grafted basis.** One whole-tree pruning round keeps the
 basis cases, keeps every request in place, and specializes every next
@@ -537,6 +545,12 @@ theorem g_reflect_av (hps : PureSum (α := α) (Φ := Φ) pe) (hK0 : Lawful K0)
       rw [env_snoc_eta ρ]
       exact ReplyQueryProofs.pending_cancel run (ρ 0))
     exact ReplyQueryProofs.request_congr a child
+  | _, _, P, .pair g a htrg t, F, F', hd, hk, hF, hF', aF, aF', h => by
+    obtain ⟨hg, hkt⟩ := hk
+    have child := g_reflect_av hps hK0 hR0 ((P.req _).req _) t F F' hd hkt hF hF' aF aF'
+      (fun ch htot ρ sep hc => ControlTreeProofs.pair_child hg a htrg _ _ ρ
+        (h ch htot (tail (tail ρ)) (separated_tail (separated_tail sep)) hc))
+    exact ControlTreeProofs.pair_congr a htrg child
 
 theorem basis_opsOK {e : Nat} {Δ₀ : BoundCtx (Ty α) e} : (ks : List (TKey Φ Δ₀)) →
     (∀ k ∈ ks, IsPure pe k.key.op) → {n : Nat} → {Γ : BoundCtx (Ty α) n} →

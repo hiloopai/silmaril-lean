@@ -16,6 +16,11 @@ path, at every separated environment".
   (`mrun_request`). `pending_cancel` cancels it at the child's own reply
   slot, so no reply needs to be inhabited. Native request congruence
   (`request_congr`) rebuilds the node.
+- A pair request node `let₂ (x, y) = g(a) in t` extends the path by two
+  request steps, one per component. Both runs send the same pending request
+  (`mrun_pair`); `pair_child` cancels it at the reply made of the child's
+  own two component slots. Native `let₂` congruence (`pair_congr`) rebuilds
+  the node.
 - A leaf folds the path pins into any admissible model (`build`) and uses
   `leaf_agree`, exactly as before. Request steps only weaken the keys.
 -/
@@ -37,6 +42,70 @@ omit [HasTy Φ (Ty α)] [HasEff Φ ε] in
 private theorem env_snoc_eta {n : Nat} {Γ : BoundCtx (Ty α) n} {X : Ty α}
     (ρ : BoundEnv (CVal α Φ) (Γ.snoc X)) : ρ = BoundEnv.snoc (tail ρ) (ρ 0) :=
   funext (Fin.cases rfl (fun _ => rfl))
+
+section Pair
+
+variable {n : Nat} {Δ : BoundCtx (Ty α) n}
+
+omit [HasEff Φ ε] in
+theorem mrun_opDerivation {M : Isotope.Semantics.InstructionModel (CVal α Φ) Φ (CObs α Φ)} {g : Φ}
+    {a : Tm Empty Φ n} {T : Ty α} (h : instrTrg (τ := Ty α) g = T)
+    (d : Derivation Φ Γ₀ Δ a (instrSrc (τ := Ty α) g)) (ρ : BoundEnv (CVal α Φ) Δ) :
+    mrun M (opDerivation h d) ρ =
+      ((mrun M d ρ >>= M.eval g) >>= fun y => pure (cast (congrArg (CVal α Φ) h) y)) := by
+  subst h
+  change (mrun M d ρ >>= M.eval g) = _
+  simp only [cast_eq, bind_pure]
+
+/-- In a choice model, an effectful pair request runs its pending request
+first and binds the two components of the reply. -/
+theorem mrun_pair {ch : Choice α Φ} {g : Φ} (hg : ¬ IsPure pe g)
+    (a : Symbol Δ (instrSrc (τ := Ty α) g)) {A B : Ty α}
+    (htrg : instrTrg (τ := Ty α) g = .product A B) {k : Tm Empty Φ (n + 2)} {D : Ty α}
+    (dk : Derivation Φ Γ₀ ((Δ.snoc A).snoc B) k D) (ρ : BoundEnv (CVal α Φ) Δ) :
+    mrun (choiceModel pe ch) (.let₂ (opDerivation htrg a.derivation) dk) ρ =
+      (pending g ((Free.ofSymbol (Φ := Φ) (pe := pe) a).eval ρ) >>= fun y =>
+        mrun (choiceModel pe ch) dk ((ρ.snoc (cast (congrArg (CVal α Φ) htrg) y).1).snoc
+          (cast (congrArg (CVal α Φ) htrg) y).2)) := by
+  change (mrun _ (opDerivation htrg a.derivation) ρ >>= fun ab =>
+    mrun (choiceModel pe ch) dk ((ρ.snoc ab.1).snoc ab.2)) = _
+  rw [mrun_opDerivation, SumPayloadProofs.mrun_symbol (pe := pe)]
+  erw [pure_bind]
+  rw [SumPayloadProofs.eval_choice_effectful hg, bind_assoc]
+  simp only [pure_bind]
+
+omit [HasTy Φ (Ty α)] [HasEff Φ ε] in
+private theorem env_snoc_eta₂ {A B : Ty α} (ρ : BoundEnv (CVal α Φ) ((Δ.snoc A).snoc B)) :
+    ρ = BoundEnv.snoc (BoundEnv.snoc (tail (tail ρ)) (tail ρ 0)) (ρ 0) :=
+  funext (Fin.cases rfl (fun i => Fin.cases rfl (fun _ => rfl) i))
+
+/-- **Pair cancellation.** Equal runs of two pair requests sharing their
+head, at the restriction of a component environment, give equal runs of the
+continuations at that environment: the shared pending request is cancelled
+at the reply made of the two component slots. -/
+theorem pair_child {ch : Choice α Φ} {g : Φ} (hg : ¬ IsPure pe g)
+    (a : Symbol Δ (instrSrc (τ := Ty α) g)) {A B : Ty α}
+    (htrg : instrTrg (τ := Ty α) g = .product A B) {k l : Tm Empty Φ (n + 2)} {D : Ty α}
+    (dk : Derivation Φ Γ₀ ((Δ.snoc A).snoc B) k D) (dl : Derivation Φ Γ₀ ((Δ.snoc A).snoc B) l D)
+    (ρ : BoundEnv (CVal α Φ) ((Δ.snoc A).snoc B))
+    (h : mrun (choiceModel pe ch) (.let₂ (opDerivation htrg a.derivation) dk) (tail (tail ρ)) =
+      mrun (choiceModel pe ch) (.let₂ (opDerivation htrg a.derivation) dl) (tail (tail ρ))) :
+    mrun (choiceModel pe ch) dk ρ = mrun (choiceModel pe ch) dl ρ := by
+  rw [mrun_pair hg, mrun_pair hg] at h
+  have hy := ReplyQueryProofs.pending_cancel h
+    (cast (congrArg (CVal α Φ) htrg).symm ((tail ρ 0, ρ 0) : CVal α Φ (.product A B)))
+  simp only [cast_cast, cast_eq] at hy
+  rw [env_snoc_eta₂ ρ]
+  exact hy
+
+/-- Native congruence under a pair request. -/
+theorem pair_congr {g : Φ} (a : Symbol Δ (instrSrc (τ := Ty α) g)) {A B : Ty α}
+    (htrg : instrTrg (τ := Ty α) g = .product A B) {k l : Tm Empty Φ (n + 2)} {D : Ty α}
+    (h : AbortEquiv pe Γ₀ ((Δ.snoc A).snoc B) k l D) :
+    AbortEquiv pe Γ₀ Δ (.let₂ (.op g a.term) k) (.let₂ (.op g a.term) l) D :=
+  .let₂ (Refinement.refl (opDerivation htrg a.derivation).toHasType) h
+
+end Pair
 
 /-- **Control-tree reflection.** Equal runs in every admissible choice model
 compatible with the path, at every separated environment, reflect the whole
@@ -95,6 +164,12 @@ theorem ctl_reflect (hps : PureSum (α := α) (Φ := Φ) pe) : {n : Nat} →
       rw [env_snoc_eta ρ]
       exact ReplyQueryProofs.pending_cancel run (ρ 0))
     exact ReplyQueryProofs.request_congr a child
+  | _, _, P, .pair g a htrg t, _, F, F', hd, hk, hF, hF', h => by
+    obtain ⟨hg, hkt⟩ := hk
+    have child := ctl_reflect hps ((P.req _).req _) t F F' hd hkt hF hF' (fun ch htot ρ sep hc =>
+      pair_child hg a htrg _ _ ρ
+        (h ch htot (tail (tail ρ)) (separated_tail (separated_tail sep)) hc))
+    exact pair_congr a htrg child
 
 /-- **Completeness for shared control trees.** -/
 theorem ctl_iff (hps : PureSum (α := α) (Φ := Φ) pe) {n : Nat} {Δ : BoundCtx (Ty α) n}

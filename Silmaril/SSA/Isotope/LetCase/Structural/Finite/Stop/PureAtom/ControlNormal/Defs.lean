@@ -23,6 +23,7 @@ def OpsOK (pe : ε) : {n : Nat} → {Δ : BoundCtx (Ty α) n} → ControlTree Φ
   | _, _, .leaf => True
   | _, _, .node f _ _ l r => IsPure pe f ∧ l.OpsOK pe ∧ r.OpsOK pe
   | _, _, .req g _ t => ¬ IsPure pe g ∧ t.OpsOK pe
+  | _, _, .pair g _ _ t => ¬ IsPure pe g ∧ t.OpsOK pe
 
 /-- Every leaf query is declared pure and non-product; every leaf body is
 product-calling. Leaf queries may repeat ancestor keys. -/
@@ -33,5 +34,6 @@ def LeafOK (pe : ε) : {n : Nat} → {Δ : BoundCtx (Ty α) n} → (T : ControlT
         ProdCalls (α := α) pe F.body
   | _, _, .node _ _ _ l r, _, F => l.LeafOK pe F.1 ∧ r.LeafOK pe F.2
   | _, _, .req _ _ t, _, F => t.LeafOK pe F
+  | _, _, .pair _ _ _ t, _, F => t.LeafOK pe F
 
 end Silmaril.Isotope.LetCase.Structural.Finite.Stop.PureAtom.ControlTree

@@ -9,12 +9,15 @@ import Silmaril.Proofs.SSA.Isotope.LetCase.Structural.Finite.Stop.PureAtom.Frag
 - `compile`: every well-typed term of `Frag` is natively equal to a typed
   control tree whose case operations are pure, requests effectful and
   leaves returns. Cases on `f(s)` become case nodes, `let r = g(s)` becomes
-  a request node, a pure `let` is removed by native `letBeta`, and a pure
-  product-calling term is a return leaf.
+  a request node, `let (x, y) = g(s)` a pair request node, a pure `let` is
+  removed by native `letBeta`, and a pure product-calling term is a return
+  leaf. `let r = g(s) in let (x, y) = r in k` becomes the same pair request
+  node by `bindPair`; `k` is typed without `r` by substituting the pair of
+  components for it (`typed_split`).
 - `let x = m in k` with a bound computation `m` (`Comp`) is normalized by
   `bind_tree`. The continuation, compiled first, is pushed through `m`'s
-  cases (`bindLetCase`), requests and nested lets (`bindLet`), and pure lets
-  (beta). At each return the returned symbol is substituted into it (a
+  cases (`bindLetCase`), requests and nested lets (`bindLet`), pair
+  requests (`bindLetPair`), and pure lets (beta). At each return the returned symbol is substituted into it (a
   symbolic substitution, `treeSubst`). A case on a built injection and a
   `let₂` of a pair literal reduce by `caseBetaL`/`caseBetaR` and `pairBeta`.
 
@@ -33,11 +36,15 @@ covered.
 
 On "adaptive" keys: a case key is a symbol over the current context. It may
 use any atom payload of an earlier case in the same segment
-(`Frag.Example`), so payload-dependent keys are covered.
+(`Frag.Example`), or any atom component of an earlier pair reply
+(`Frag.Pair`), so payload- and reply-dependent keys are covered.
 Not covered, blocking full loop-free LetCase:
-- branching or destructuring on a value that is not a pure call or a
-  literal, notably `case r` on a request reply of sum type and `let₂` on a
-  reply of product type: control-tree cases are on pure calls only;
+- branching or destructuring on a value that is not a pure call, a literal,
+  or a request reply destructured once at its request: notably `case r` on
+  a request reply of sum type, a nested destructuring of a component of
+  product type, and `let₂` of a reply that is also used whole afterwards.
+  Control-tree cases are on pure calls only, and a pair request binds the
+  two components only;
 - keys or request arguments that are not symbols, such as nested calls
   `f(g(x))`, or results of pure calls bound and then used as keys;
 - bound computations returning non-symbols that the continuation consumes

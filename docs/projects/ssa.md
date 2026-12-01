@@ -1915,8 +1915,8 @@ The continuation cannot jump back to its own label.
     the two programs are natively equal, and changing the later payload
     separates.
   - Case keys are symbols over the current context, so payload-dependent
-    keys within a segment are covered. Keys that are not symbols remain
-    open.
+    keys within a segment, and keys over atom components of an earlier pair
+    reply, are covered. Keys that are not symbols remain open.
   [Any depth](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/Closure/Thms.lean) ·
   [Two requests](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/Closure/Example/Thms.lean)
 - Compiling loop-free LetCase syntax. `Frag` is a syntax-directed fragment
@@ -1944,9 +1944,34 @@ The continuation cannot jump back to its own label.
   - Where the restriction comes from: keys and request arguments are
     symbols, so `Comp` returns must be symbols to keep them symbolic after
     substitution.
+  - Product replies: `ControlTree.pair g a htrg t` is a request whose reply
+    is a pair, bound as its two components, `let (x, y) = g(a) in t`. In
+    the source, `Frag.pairReq` (`let (x, y) = g(s) in k`), `Frag.reqSplit`
+    (`r ← g(s); let (x, y) = r in k`, by `bindPair`) and `Comp.pairReq`
+    (inside a bound computation, by `bindLetPair`) compile to it, so either
+    atom component can key a later pure case or argue a later request.
+    - In `ctl_iff`, two pair requests with the same head are cancelled at
+      the reply made of the two component slots of every separated
+      environment below (`pair_child`), and the closure re-prunes below
+      them. A request binding a product reply whole, against the same
+      request destructured, is rewritten natively by reply eta
+      (`reply_eta`: `pairEta`, `bindLetPair`, `letBeta`) before comparison.
+    - The older shared-tree reflections (`ctl_reflect`, `test_reflect`,
+      `spine_reflect`, `sched_reflect`, `req_reflect`, the kit
+      reflections) and the pruning machinery handle the new node by the
+      same cancellation and `let₂` congruence.
+    - In `Frag.Pair`, `fetch(x)` replies `(a, b)`; `a` keys `look(a)`, and
+      `b` or `a` is sent on the two branches. Three spellings are in the
+      fragment and natively equal; sending `a` instead of `b` separates at
+      the reply `(input 5, input 7)` with `look(input 5) = inl`. A reply
+      returned whole against the same reply destructured and rebuilt gets
+      completeness through reply eta.
   - Still blocking full loop-free LetCase:
-    - case or `let₂` on a request reply of sum or product type (control-tree
-      cases are on pure calls only);
+    - `case r` on a request reply of sum type (control-tree cases are on
+      pure calls only; a sum-reply request node is not yet represented);
+    - destructuring a component of a product reply again (nested product
+      replies stay bound whole below the first level), and `let₂` of a
+      reply that is also used whole afterwards;
     - non-symbol keys or arguments: nested calls, and pure call results
       bound and then used as keys;
     - bound computations returning non-symbols consumed by keys;
@@ -1954,7 +1979,8 @@ The continuation cannot jump back to its own label.
     - loops.
   [Fragment](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/Frag/Thms.lean) ·
   [Payload-dependent key](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/Frag/Example/Thms.lean) ·
-  [Let-bound case](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/Frag/Bind/Thms.lean)
+  [Let-bound case](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/Frag/Bind/Thms.lean) ·
+  [Product reply](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/Frag/Pair/Thms.lean)
 - Named free contexts, over any name type, are handled through closing; every
   primitive is still effectful. `Stop.Named.NamedValid` is the existing named
   LetIter validity `RepairedNamedLocallySmallValidity` of the embedded

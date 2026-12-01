@@ -13,9 +13,14 @@ from:
   sum result and a symbolic argument `s`. The symbol may mention any atom
   slot of `Γ`, including payloads of earlier cases in the same segment.
 - `req`: `let r = g(s) in k`, for an effectful `g` and a symbolic argument.
+- `pairReq`: `let (x, y) = g(s) in k`, for an effectful `g` whose result is
+  a product. The continuation is over the two components, so an atom
+  component can key a later case or argue a later request.
+- `reqSplit`: `let r = g(s) in let (x, y) = r in k`, the same request
+  bound whole and then destructured, where `k` does not mention `r`.
 - `beta`: `let x = a in b`, for a pure `a`, read as `b[a/x]`.
 - `bind`: `let x = m in k`, for a bound computation `m` (`Comp`): cases,
-  requests, pure lets and nested binds, returning a symbol. The
+  requests, pair requests, pure lets and nested binds, returning a symbol. The
   continuation `k` is any fragment term over `x`. Returns must be symbols:
   substituting a symbol for `x` keeps every key of `k` a symbol, which is
   why the bound result is restricted.
@@ -27,10 +32,13 @@ Symbols are constructor trees (`unit`, pairs, injections) over atom slots.
 Outside the fragment:
 - a case scrutinee or request argument that is not `op f (symbol)`: a
   nested call `f(g(x))`, or a variable of sum or product type (other than a
-  statically built injection);
+  statically built injection). In particular `case r` on a request reply of
+  sum type is outside;
 - a bound computation returning a non-symbol, e.g. a pure call result, when
   the continuation would use it as a key or request argument;
-- `let₂` of anything but a pair literal, and `abort`;
+- `let₂` of anything but a pair literal, a pair request, or a whole reply
+  destructured right after its request; `let₂` of a reply that the
+  continuation also uses whole; and `abort`;
 - loops: this is LetCase, not LetIter.
 
 `FragKit pe K` says every `ok` residual of the kit `K` is in the fragment.
@@ -61,6 +69,10 @@ inductive Comp (pe : ε) : {n : Nat} → BoundCtx (Ty α) n → Ty α → Tm Emp
       Pure pe a → Comp pe Γ A (Tm.instantiate b a) → Comp pe Γ A (.let₁ a b)
   | bind {n : Nat} {Γ : BoundCtx (Ty α) n} {A A₁ : Ty α} {m : Tm Empty Φ n} {k : Tm Empty Φ (n + 1)} :
       Comp pe Γ A₁ m → Comp pe (Γ.snoc A₁) A k → Comp pe Γ A (.let₁ m k)
+  | pairReq {n : Nat} {Γ : BoundCtx (Ty α) n} {A : Ty α} (g : Φ)
+      (s : Symbol Γ (instrSrc (τ := Ty α) g)) {A₁ B₁ : Ty α}
+      (htrg : instrTrg (τ := Ty α) g = .product A₁ B₁) {k : Tm Empty Φ (n + 2)} :
+      ¬ IsPure pe g → Comp pe ((Γ.snoc A₁).snoc B₁) A k → Comp pe Γ A (.let₂ (.op g s.term) k)
 
 /-- The syntax-directed fragment. -/
 inductive Frag (pe : ε) : {n : Nat} → BoundCtx (Ty α) n → Tm Empty Φ n → Prop where
@@ -83,6 +95,13 @@ inductive Frag (pe : ε) : {n : Nat} → BoundCtx (Ty α) n → Tm Empty Φ n �
       Frag pe Γ (.let₁ a r) → Frag pe Γ (.case (.inr a) l r)
   | pairLet {n : Nat} {Γ : BoundCtx (Ty α) n} {a b : Tm Empty Φ n} {k : Tm Empty Φ (n + 2)} :
       Frag pe Γ (.let₁ a (.let₁ (Tm.lift b) k)) → Frag pe Γ (.let₂ (.pair a b) k)
+  | pairReq {n : Nat} {Γ : BoundCtx (Ty α) n} (g : Φ) (s : Symbol Γ (instrSrc (τ := Ty α) g))
+      {A B : Ty α} (htrg : instrTrg (τ := Ty α) g = .product A B) {k : Tm Empty Φ (n + 2)} :
+      ¬ IsPure pe g → Frag pe ((Γ.snoc A).snoc B) k → Frag pe Γ (.let₂ (.op g s.term) k)
+  | reqSplit {n : Nat} {Γ : BoundCtx (Ty α) n} (g : Φ) (s : Symbol Γ (instrSrc (τ := Ty α) g))
+      {A B : Ty α} (htrg : instrTrg (τ := Ty α) g = .product A B) {k : Tm Empty Φ (n + 2)} :
+      ¬ IsPure pe g → Frag pe ((Γ.snoc A).snoc B) k →
+        Frag pe Γ (.let₁ (.op g s.term) (.let₂ (.bv 0) (Tm.underTwoBinders k)))
 
 /-- Every `ok` residual of the kit is in the fragment. -/
 def FragKit (pe : ε) {C : Ty α} (K : LeafKit Φ C) : Prop :=

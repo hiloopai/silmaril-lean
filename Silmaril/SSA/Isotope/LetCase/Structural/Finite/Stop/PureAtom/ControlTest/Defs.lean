@@ -55,12 +55,14 @@ def TestFill : {n : Nat} → {Δ : BoundCtx (Ty α) n} → ControlTree Φ Δ →
   | _, Δ, .leaf, C => TestLeaf Φ Δ C
   | _, _, .node _ _ _ l r, C => l.TestFill C × r.TestFill C
   | _, _, .req _ _ t, C => t.TestFill C
+  | _, _, .pair _ _ _ t, C => t.TestFill C
 
 def testTerm : {n : Nat} → {Δ : BoundCtx (Ty α) n} → (T : ControlTree Φ Δ) → {C : Ty α} →
     T.TestFill C → Tm Empty Φ n
   | _, _, .leaf, _, F => F.term
   | _, _, .node f arg _ l r, _, F => .case (.op f arg.term) (l.testTerm F.1) (r.testTerm F.2)
   | _, _, .req g a t, _, F => .let₁ (.op g a.term) (t.testTerm F)
+  | _, _, .pair g a _ t, _, F => .let₂ (.op g a.term) (t.testTerm F)
 
 def testDerivation : {n : Nat} → {Δ : BoundCtx (Ty α) n} → (T : ControlTree Φ Δ) →
     {C : Ty α} → (F : T.TestFill C) → Derivation Φ Γ₀ Δ (T.testTerm F) C
@@ -68,6 +70,7 @@ def testDerivation : {n : Nat} → {Δ : BoundCtx (Ty α) n} → (T : ControlTre
   | _, _, .node _ arg htrg l r, _, F =>
       .case (opDerivation htrg arg.derivation) (l.testDerivation F.1) (r.testDerivation F.2)
   | _, _, .req g a t, _, F => .let₁ (.op (f := g) a.derivation) (t.testDerivation F)
+  | _, _, .pair _ a htrg t, _, F => .let₂ (opDerivation htrg a.derivation) (t.testDerivation F)
 
 variable {ε : Type} [HasEff Φ ε]
 
@@ -78,6 +81,7 @@ def TestOK (pe : ε) : {n : Nat} → {Δ : BoundCtx (Ty α) n} → TreePath Φ �
   | _, _, P, .node f arg htrg l r, _, F =>
       l.TestOK pe (P.left f arg htrg) F.1 ∧ r.TestOK pe (P.right f arg htrg) F.2
   | _, _, P, .req _ _ t, _, F => t.TestOK pe (P.req _) F
+  | _, _, P, .pair _ _ (A := A) (B := B) _ t, _, F => t.TestOK pe ((P.req A).req B) F
 
 end ControlTree
 

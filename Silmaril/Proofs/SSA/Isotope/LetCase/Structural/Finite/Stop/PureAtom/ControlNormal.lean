@@ -26,7 +26,7 @@ open Stop.Pure (ValidAt validAt_of_abortEquiv)
 open TreeRepeatProofs
 open TreePruneProofs (upR leafRename bind_rename scrut lookupK_shadow scrut_typed
   leaf_typed ShapeK asInj contract shape_left shape_right asInj_known instantiate_contract)
-open ControlLeavesProofs (reqTyped)
+open ControlLeavesProofs (reqTyped pairTyped)
 
 variable {α Φ ε : Type} [HasTy Φ (Ty α)] [HasEff Φ ε] {pe : ε}
 set_option backward.isDefEq.respectTransparency false
@@ -40,6 +40,8 @@ section Rename
   | _, _, _, _, .node f arg (A := A) (B := B) htrg l r, W =>
       .node f (arg.rename W) htrg (treeRename l (W.up A)) (treeRename r (W.up B))
   | _, _, _, _, .req g a t, W => .req g (a.rename W) (treeRename t (W.up _))
+  | _, _, _, _, .pair g a (A := A) (B := B) htrg t, W =>
+      .pair g (a.rename W) htrg (treeRename t ((W.up A).up B))
 
 /-- A fill read over a renamed context. -/
 @[expose] noncomputable def fillRename : {n m : Nat} → {Γ : BoundCtx (Ty α) n} →
@@ -49,12 +51,14 @@ section Rename
   | _, _, _, _, .node _ _ (A := A) (B := B) _ l r, W, _, F =>
       (fillRename l (W.up A) F.1, fillRename r (W.up B) F.2)
   | _, _, _, _, .req _ _ t, W, _, F => fillRename t (W.up _) F
+  | _, _, _, _, .pair _ _ (A := A) (B := B) _ t, W, _, F => fillRename t ((W.up A).up B) F
 
 /-- The number of case nodes. -/
 @[expose] def size : {n : Nat} → {Γ : BoundCtx (Ty α) n} → ControlTree Φ Γ → Nat
   | _, _, .leaf => 0
   | _, _, .node _ _ _ l r => size l + size r + 1
   | _, _, .req _ _ t => size t
+  | _, _, .pair _ _ _ t => size t
 
 omit [HasEff Φ ε] in
 theorem term_rename : {n m : Nat} → {Γ : BoundCtx (Ty α) n} → {Γ' : BoundCtx (Ty α) m} →
@@ -72,12 +76,18 @@ theorem term_rename : {n m : Nat} → {Γ : BoundCtx (Ty α) n} → {Γ' : Bound
       Tm.let₁ (.op g (a.term.rename W.toFun))
         ((t.term F).rename (W.up (instrTrg (τ := Ty α) g)).toFun)
     rw [Symbol.rename_term, term_rename t]
+  | _, _, _, _, .pair g a (A := A) (B := B) _ t, W, _, F => by
+    change Tm.let₂ (.op g ((a.rename W).term))
+        ((treeRename t ((W.up A).up B)).term (fillRename t _ F)) =
+      Tm.let₂ (.op g (a.term.rename W.toFun)) ((t.term F).rename ((W.up A).up B).toFun)
+    rw [Symbol.rename_term, term_rename t]
 
 theorem opsOK_rename : {n m : Nat} → {Γ : BoundCtx (Ty α) n} → {Γ' : BoundCtx (Ty α) m} →
     (T : ControlTree Φ Γ) → (W : BoundCtx.Renaming Γ Γ') → T.OpsOK pe → (treeRename T W).OpsOK pe
   | _, _, _, _, .leaf, _, _ => trivial
   | _, _, _, _, .node _ _ _ l r, _, h => ⟨h.1, opsOK_rename l _ h.2.1, opsOK_rename r _ h.2.2⟩
   | _, _, _, _, .req _ _ t, _, h => ⟨h.1, opsOK_rename t _ h.2⟩
+  | _, _, _, _, .pair _ _ _ t, _, h => ⟨h.1, opsOK_rename t _ h.2⟩
 
 theorem leafOK_rename : {n m : Nat} → {Γ : BoundCtx (Ty α) n} → {Γ' : BoundCtx (Ty α) m} →
     (T : ControlTree Φ Γ) → (W : BoundCtx.Renaming Γ Γ') → {C : Ty α} → (F : T.Fill C) →
@@ -86,6 +96,7 @@ theorem leafOK_rename : {n m : Nat} → {Γ : BoundCtx (Ty α) n} → {Γ' : Bou
   | _, _, _, _, .node _ _ _ l r, _, _, F, h =>
     ⟨leafOK_rename l _ F.1 h.1, leafOK_rename r _ F.2 h.2⟩
   | _, _, _, _, .req _ _ t, _, _, F, h => leafOK_rename t _ F h
+  | _, _, _, _, .pair _ _ _ t, _, _, F, h => leafOK_rename t _ F h
 
 omit [HasEff Φ ε] in
 theorem size_rename : {n m : Nat} → {Γ : BoundCtx (Ty α) n} → {Γ' : BoundCtx (Ty α) m} →
@@ -94,6 +105,8 @@ theorem size_rename : {n m : Nat} → {Γ : BoundCtx (Ty α) n} → {Γ' : Bound
   | _, _, _, _, .node _ _ _ l r, _ => by
     simp only [treeRename, size, size_rename l, size_rename r]
   | _, _, _, _, .req _ _ t, _ => by
+    simp only [treeRename, size, size_rename t]
+  | _, _, _, _, .pair _ _ _ t, _ => by
     simp only [treeRename, size, size_rename t]
 
 end Rename
@@ -108,6 +121,8 @@ section Read
       .case (scrut Kn ⟨f, arg⟩) (termP l F.1 (liftK A Kn)) (termP r F.2 (liftK B Kn))
   | _, _, .req g a t, _, F, Kn =>
       .let₁ (.op g a.term) (termP t F (liftK (instrTrg (τ := Ty α) g) Kn))
+  | _, _, .pair g a (A := A) (B := B) _ t, _, F, Kn =>
+      .let₂ (.op g a.term) (termP t F (liftK B (liftK A Kn)))
 
 /-- The same with every ancestor case key known as its payload injection. -/
 @[expose] noncomputable def termQ : {n : Nat} → {Γ : BoundCtx (Ty α) n} → (T : ControlTree Φ Γ) →
@@ -119,6 +134,8 @@ section Read
         (termQ r F.2 (liftK B Kn ++ [(branchKey f arg B, .inr (.bv 0))]))
   | _, _, .req g a t, _, F, Kn =>
       .let₁ (.op g a.term) (termQ t F (liftK (instrTrg (τ := Ty α) g) Kn))
+  | _, _, .pair g a (A := A) (B := B) _ t, _, F, Kn =>
+      .let₂ (.op g a.term) (termQ t F (liftK B (liftK A Kn)))
 
 /-- The hole form: scrutinees equal to `kq` read the hole `h`. -/
 @[expose] noncomputable def termHP : {n : Nat} → {Γ : BoundCtx (Ty α) n} → (T : ControlTree Φ Γ) →
@@ -133,6 +150,10 @@ section Read
       .let₁ (.op g ((a.rename W).term))
         (termHP t F (W.up _) h.succ (liftK (instrTrg (τ := Ty α) g) Kn)
           (kq.rename (BoundCtx.Renaming.succ Γ _)))
+  | _, Γ, .pair g a (A := A) (B := B) _ t, _, F, _, _, W, h, Kn, kq =>
+      .let₂ (.op g ((a.rename W).term))
+        (termHP t F ((W.up A).up B) h.succ.succ (liftK B (liftK A Kn))
+          ((kq.rename (BoundCtx.Renaming.succ Γ A)).rename (BoundCtx.Renaming.succ (Γ.snoc A) B)))
 
 omit [HasEff Φ ε] in
 theorem termP_nil : {n : Nat} → {Γ : BoundCtx (Ty α) n} → (T : ControlTree Φ Γ) → {C : Ty α} →
@@ -144,6 +165,10 @@ theorem termP_nil : {n : Nat} → {Γ : BoundCtx (Ty α) n} → (T : ControlTree
     rfl
   | _, _, .req g a t, _, F => by
     change Tm.let₁ _ (termP t F []) = _
+    rw [termP_nil t]
+    rfl
+  | _, _, .pair g a _ t, _, F => by
+    change Tm.let₂ _ (termP t F []) = _
     rw [termP_nil t]
     rfl
 
@@ -191,6 +216,32 @@ theorem termHP_bsubst : {n : Nat} → {Γ : BoundCtx (Ty α) n} → (T : Control
     change _ = Tm.let₁ _ (termP t F (liftK _ (Kn ++ [(kq, τ h)])))
     simp only [liftK, List.map_append, List.map_cons, List.map_nil]
     rfl
+  | _, Γ, .pair g a (A := A) (B := B) _ t, _, F, _, _, W, h, Kn, kq, τ, hτ => by
+    have up1 : ∀ i, Tm.upSub τ ((W.up A).toFun i) = .bv i := fun i => by
+      cases i using Fin.cases with
+      | zero => rfl
+      | succ i =>
+        change Tm.lift (τ (W.toFun i)) = _
+        rw [hτ]
+        rfl
+    have up : ∀ i, Tm.upSub (Tm.upSub τ) (((W.up A).up B).toFun i) = .bv i := fun i => by
+      cases i using Fin.cases with
+      | zero => rfl
+      | succ i =>
+        change Tm.lift (Tm.upSub τ ((W.up A).toFun i)) = _
+        rw [up1]
+        rfl
+    have harg : ((a.rename W).term : Tm Empty Φ _).bsubst τ = a.term := by
+      rw [Symbol.rename_term, Tm.bsubst_rename]
+      exact (Tm.bsubst_congr (fun i => hτ i) _).trans (Tm.bsubst_id _)
+    change Tm.let₂ (.op g (((a.rename W).term : Tm Empty Φ _).bsubst τ))
+      ((termHP t F ((W.up A).up B) h.succ.succ (liftK B (liftK A Kn)) _).bsubst
+        (Tm.upSub (Tm.upSub τ))) = _
+    rw [harg, termHP_bsubst t F ((W.up A).up B) h.succ.succ (liftK B (liftK A Kn)) _
+      (Tm.upSub (Tm.upSub τ)) up]
+    change _ = Tm.let₂ _ (termP t F (liftK B (liftK A (Kn ++ [(kq, τ h)]))))
+    simp only [liftK, List.map_append, List.map_cons, List.map_nil]
+    rfl
 
 omit [HasEff Φ ε] in
 theorem termP_self : {n : Nat} → {Γ : BoundCtx (Ty α) n} → (T : ControlTree Φ Γ) → {C : Ty α} →
@@ -211,6 +262,13 @@ theorem termP_self : {n : Nat} → {Γ : BoundCtx (Ty α) n} → (T : ControlTre
     rw [show liftK (instrTrg (τ := Ty α) g) (Kn ++ Ex) =
         liftK (instrTrg (τ := Ty α) g) Kn ++ liftK _ Ex from List.map_append ..,
       termP_self t F _ _ (liftK_self _ Ex hEx)]
+    rfl
+  | _, _, .pair g a (A := A) (B := B) _ t, _, F, Kn, Ex, hEx => by
+    change Tm.let₂ _ (termP t F (liftK B (liftK A (Kn ++ Ex)))) = _
+    rw [show liftK A (Kn ++ Ex) = liftK A Kn ++ liftK A Ex from List.map_append ..,
+      show liftK B (liftK A Kn ++ liftK A Ex) = liftK B (liftK A Kn) ++ liftK B (liftK A Ex) from
+        List.map_append ..,
+      termP_self t F _ _ (liftK_self B _ (liftK_self A Ex hEx))]
     rfl
 
 omit [HasEff Φ ε] in
@@ -242,6 +300,18 @@ theorem termP_shadow : {n : Nat} → {Γ : BoundCtx (Ty α) n} → (T : ControlT
     change Tm.let₁ _ (termP t F (liftK _ (Kn ++ [(k, z)]))) = _
     rw [lift, termP_shadow t F _ _ _ mem]
     rfl
+  | _, Γ, .pair g a (A := A) (B := B) _ t, _, F, Kn, k, z, hk => by
+    have lift : liftK B (liftK A (Kn ++ [(k, z)])) = liftK B (liftK A Kn) ++
+        [((k.rename (BoundCtx.Renaming.succ Γ A)).rename (BoundCtx.Renaming.succ (Γ.snoc A) B),
+          (z.rename Fin.succ).rename Fin.succ)] := by
+      simp only [liftK, List.map_append, List.map_cons, List.map_nil]
+    have mem : (k.rename (BoundCtx.Renaming.succ Γ A)).rename (BoundCtx.Renaming.succ (Γ.snoc A) B) ∈
+        (liftK B (liftK A Kn)).map Prod.fst := by
+      rw [liftK_keys, liftK_keys]
+      exact List.mem_map_of_mem (List.mem_map_of_mem hk)
+    change Tm.let₂ _ (termP t F (liftK B (liftK A (Kn ++ [(k, z)])))) = _
+    rw [lift, termP_shadow t F _ _ _ mem]
+    rfl
 
 end Read
 
@@ -256,6 +326,8 @@ theorem termP_typed : {n : Nat} → {Γ : BoundCtx (Ty α) n} → (T : ControlTr
     .case (scrut_typed hK arg htrg) (termP_typed l F.1 (liftK_typed _ hK))
       (termP_typed r F.2 (liftK_typed _ hK))
   | _, _, .req g a t, _, F, _, hK => .let₁ (reqTyped g a) (termP_typed t F (liftK_typed _ hK))
+  | _, _, .pair g a htrg t, _, F, _, hK =>
+    .let₂ (pairTyped g a htrg) (termP_typed t F (liftK_typed _ (liftK_typed _ hK)))
 
 omit [HasEff Φ ε] in
 theorem termQ_typed : {n : Nat} → {Γ : BoundCtx (Ty α) n} → (T : ControlTree Φ Γ) → {C : Ty α} →
@@ -266,6 +338,8 @@ theorem termQ_typed : {n : Nat} → {Γ : BoundCtx (Ty α) n} → (T : ControlTr
     .case (scrut_typed hK arg htrg) (termQ_typed l F.1 (known_left_typed htrg arg hK))
       (termQ_typed r F.2 (known_right_typed htrg arg hK))
   | _, _, .req g a t, _, F, _, hK => .let₁ (reqTyped g a) (termQ_typed t F (liftK_typed _ hK))
+  | _, _, .pair g a htrg t, _, F, _, hK =>
+    .let₂ (pairTyped g a htrg) (termQ_typed t F (liftK_typed _ (liftK_typed _ hK)))
 
 open Classical in
 omit [HasEff Φ ε] in
@@ -283,6 +357,9 @@ theorem termHP_typed : {n : Nat} → {Γ : BoundCtx (Ty α) n} → (T : ControlT
       (termHP_typed r F.2 (W.up _) hh (liftK_typed _ hK))
   | _, _, .req g a t, _, F, _, _, W, _, _, _, hh, hK =>
     .let₁ (reqTyped g (a.rename W)) (termHP_typed t F (W.up _) hh (liftK_typed _ hK))
+  | _, _, .pair g a htrg t, _, F, _, _, W, _, _, _, hh, hK =>
+    .let₂ (pairTyped g (a.rename W) htrg)
+      (termHP_typed t F ((W.up _).up _) hh (liftK_typed _ (liftK_typed _ hK)))
 
 variable {n : Nat} {Γ : BoundCtx (Ty α) n} {f : Φ} {A B C : Ty α}
 
@@ -375,6 +452,8 @@ theorem termP_termQ : {n : Nat} → {Γ : BoundCtx (Ty α) n} → (T : ControlTr
       exact ih
   | _, _, .req g a t, _, F, _, hK, hP =>
     Equiv.let₁ (.refl (reqTyped g a)) (termP_termQ t F (liftK_typed _ hK) hP.2)
+  | _, _, .pair g a htrg t, _, F, _, hK, hP =>
+    Equiv.let₂ (.refl (pairTyped g a htrg)) (termP_termQ t F (liftK_typed _ (liftK_typed _ hK)) hP.2)
 
 end Collapse
 
@@ -410,6 +489,7 @@ tree only. -/
         (rnd l (liftK A Kn ++ [(branchKey f arg A, (.inl (.bv 0) : Tm Empty Φ _))]))
         (rnd r (liftK B Kn ++ [(branchKey f arg B, (.inr (.bv 0) : Tm Empty Φ _))]))
   | _, _, .req g a t, Kn => .req g a (rnd t (liftK (instrTrg (τ := Ty α) g) Kn))
+  | _, _, .pair g a (A := A) (B := B) htrg t, Kn => .pair g a htrg (rnd t (liftK B (liftK A Kn)))
 
 @[expose] noncomputable def rndF : {n : Nat} → {Γ : BoundCtx (Ty α) n} → (T : ControlTree Φ Γ) →
     (Kn : List (Query Φ Γ × Tm Empty Φ n)) → {C : Ty α} → T.Fill C → (rnd T Kn).Fill C
@@ -420,6 +500,7 @@ tree only. -/
         (rnd r (liftK B Kn ++ [(branchKey f arg B, (.inr (.bv 0) : Tm Empty Φ _))]))
         (rndF l _ F.1) (rndF r _ F.2)
   | _, _, .req g _ t, Kn, _, F => rndF t (liftK (instrTrg (τ := Ty α) g) Kn) F
+  | _, _, .pair _ _ (A := A) (B := B) _ t, Kn, _, F => rndF t (liftK B (liftK A Kn)) F
 
 omit [HasEff Φ ε] in
 theorem shape_lift {n : Nat} {Γ : BoundCtx (Ty α) n} (X : Ty α)
@@ -479,6 +560,9 @@ theorem termQ_rnd : {n : Nat} → {Γ : BoundCtx (Ty α) n} → (T : ControlTree
           (Equiv.caseBetaR tj tl tR)).trans (Equiv.letBeta .bv tj tR)
   | _, _, .req g a t, _, F, _, hK, hS =>
     Equiv.let₁ (.refl (reqTyped g a)) (termQ_rnd t F (liftK_typed _ hK) (shape_lift _ hS))
+  | _, _, .pair g a htrg t, _, F, _, hK, hS =>
+    Equiv.let₂ (.refl (pairTyped g a htrg))
+      (termQ_rnd t F (liftK_typed _ (liftK_typed _ hK)) (shape_lift _ (shape_lift _ hS)))
 
 theorem round_equiv {n : Nat} {Γ : BoundCtx (Ty α) n} (T : ControlTree Φ Γ) {C : Ty α}
     (F : T.Fill C) (hP : T.OpsOK pe) :
@@ -510,6 +594,7 @@ theorem size_rnd_le : {n : Nat} → {Γ : BoundCtx (Ty α) n} → (T : ControlTr
       rw [size_rename]
       omega
   | _, _, .req g _ t, Kn => size_rnd_le t (liftK (instrTrg (τ := Ty α) g) Kn)
+  | _, _, .pair _ _ (A := A) (B := B) _ t, Kn => size_rnd_le t (liftK B (liftK A Kn))
 
 theorem keysOK_of_size : {n : Nat} → {Γ : BoundCtx (Ty α) n} → (T : ControlTree Φ Γ) →
     (P : TreePath Φ Γ) → {Kn : List (Query Φ Γ × Tm Empty Φ n)} → Kn.map Prod.fst = P.keys →
@@ -554,6 +639,11 @@ theorem keysOK_of_size : {n : Nat} → {Γ : BoundCtx (Ty α) n} → (T : Contro
       rw [liftK_keys, hkeys]
       rfl
     exact ⟨hP.1, keysOK_of_size t (P.req _) kt (shape_lift _ hS) hP.2 hsz⟩
+  | _, _, .pair g a (A := A) (B := B) _ t, P, Kn, hkeys, hS, hP, hsz => by
+    have kt : (liftK B (liftK A Kn)).map Prod.fst = ((P.req A).req B).keys := by
+      rw [liftK_keys, liftK_keys, hkeys]
+      rfl
+    exact ⟨hP.1, keysOK_of_size t ((P.req A).req B) kt (shape_lift _ (shape_lift _ hS)) hP.2 hsz⟩
 
 theorem opsOK_rnd : {n : Nat} → {Γ : BoundCtx (Ty α) n} → (T : ControlTree Φ Γ) →
     (Kn : List (Query Φ Γ × Tm Empty Φ n)) → T.OpsOK pe → (rnd T Kn).OpsOK pe
@@ -569,6 +659,7 @@ theorem opsOK_rnd : {n : Nat} → {Γ : BoundCtx (Ty α) n} → (T : ControlTree
     · exact opsOK_rename _ _ ir
     · exact opsOK_rename _ _ il
   | _, _, .req g _ t, Kn, hP => ⟨hP.1, opsOK_rnd t _ hP.2⟩
+  | _, _, .pair _ _ _ t, Kn, hP => ⟨hP.1, opsOK_rnd t _ hP.2⟩
 
 theorem leafOK_rndF : {n : Nat} → {Γ : BoundCtx (Ty α) n} → (T : ControlTree Φ Γ) →
     (Kn : List (Query Φ Γ × Tm Empty Φ n)) → {C : Ty α} → (F : T.Fill C) → T.LeafOK pe F →
@@ -587,6 +678,7 @@ theorem leafOK_rndF : {n : Nat} → {Γ : BoundCtx (Ty α) n} → (T : ControlTr
     · exact leafOK_rename _ _ _ ir
     · exact leafOK_rename _ _ _ il
   | _, _, .req g _ t, Kn, _, F, hF => leafOK_rndF t _ F hF
+  | _, _, .pair _ _ _ t, Kn, _, F, hF => leafOK_rndF t _ F hF
 
 /-- **Pruning across requests.** One pruned tree, depending on the tree
 only, whose case keys avoid their ancestors' keys; every fill is natively a

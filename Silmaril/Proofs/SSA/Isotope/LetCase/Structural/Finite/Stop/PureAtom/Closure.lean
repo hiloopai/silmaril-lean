@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Proofs.SSA.Isotope.LetCase.Structural.Finite.Stop.PureAtom.DeepRecall
+public import Silmaril.Proofs.SSA.Isotope.LetCase.Structural.Finite.Stop.PureAtom.Closure.Subst
 public import Silmaril.SSA.Isotope.LetCase.Structural.Finite.Stop.PureAtom.Closure.Defs
 
 /-! # Reflection under a typed path closure
@@ -8,7 +9,8 @@ public import Silmaril.SSA.Isotope.LetCase.Structural.Finite.Stop.PureAtom.Closu
 A path closure `c : PCtx Φ Δ C Γ` is the enclosing program from the root
 context `Δ` down to a hole at `Γ`:
 - case steps, each keeping its other branch, typed;
-- request steps, each keeping the reply binder.
+- request steps, each keeping the reply binder;
+- pair request steps, each keeping the two component binders.
 Its path `c.path` records the pinned keys, and `c.kn` their known values
 (`inl`/`inr` of the payload slot), synchronized with the path.
 
@@ -53,6 +55,9 @@ inductive PCtx (Φ : Type) [HasTy Φ (Ty α)] (Δ : BoundCtx (Ty α) d) (C : Ty 
       (dL : Derivation Φ Γ₀ (Γ.snoc A) L C) : PCtx Φ Δ C (Γ.snoc B)
   | req {n : Nat} {Γ : BoundCtx (Ty α) n} (c : PCtx Φ Δ C Γ) (g : Φ)
       (a : Symbol Γ (instrSrc (τ := Ty α) g)) : PCtx Φ Δ C (Γ.snoc (instrTrg (τ := Ty α) g))
+  | pair {n : Nat} {Γ : BoundCtx (Ty α) n} (c : PCtx Φ Δ C Γ) (g : Φ)
+      (a : Symbol Γ (instrSrc (τ := Ty α) g)) {A B : Ty α}
+      (htrg : instrTrg (τ := Ty α) g = .product A B) : PCtx Φ Δ C ((Γ.snoc A).snoc B)
 
 namespace PCtx
 
@@ -62,6 +67,7 @@ namespace PCtx
   | _, _, .left c f arg _ R _, t => c.fill (.case (.op f arg.term) t R)
   | _, _, .right c f arg _ L _, t => c.fill (.case (.op f arg.term) L t)
   | _, _, .req c g a, t => c.fill (.let₁ (.op g a.term) t)
+  | _, _, .pair c g a _, t => c.fill (.let₂ (.op g a.term) t)
 
 @[expose] def fillD : {n : Nat} → {Γ : BoundCtx (Ty α) n} → (c : PCtx Φ Δ C Γ) → {t : Tm Empty Φ n} →
     Derivation Φ Γ₀ Γ t C → Derivation Φ Γ₀ Δ (c.fill t) C
@@ -69,6 +75,7 @@ namespace PCtx
   | _, _, .left c _ arg htrg _ dR, _, e => c.fillD (.case (opDerivation htrg arg.derivation) e dR)
   | _, _, .right c _ arg htrg _ dL, _, e => c.fillD (.case (opDerivation htrg arg.derivation) dL e)
   | _, _, .req c g a, _, e => c.fillD (.let₁ (.op (f := g) a.derivation) e)
+  | _, _, .pair c _ a htrg, _, e => c.fillD (.let₂ (opDerivation htrg a.derivation) e)
 
 /-- The pinned keys of the closure. -/
 @[expose] def path : {n : Nat} → {Γ : BoundCtx (Ty α) n} → PCtx Φ Δ C Γ → TreePath Φ Γ
@@ -76,6 +83,7 @@ namespace PCtx
   | _, _, .left c f arg htrg _ _ => c.path.left f arg htrg
   | _, _, .right c f arg htrg _ _ => c.path.right f arg htrg
   | _, _, .req c g _ => c.path.req (instrTrg (τ := Ty α) g)
+  | _, _, .pair c _ _ (A := A) (B := B) _ => (c.path.req A).req B
 
 /-- The known values of the pinned keys. -/
 @[expose] def kn : {n : Nat} → {Γ : BoundCtx (Ty α) n} → PCtx Φ Δ C Γ → List (Query Φ Γ × Tm Empty Φ n)
@@ -85,6 +93,7 @@ namespace PCtx
   | _, _, .right c f arg (B := B) _ _ _ =>
       liftK B c.kn ++ [(branchKey f arg B, (.inr (.bv 0) : Tm Empty Φ _))]
   | _, _, .req c g _ => liftK (instrTrg (τ := Ty α) g) c.kn
+  | _, _, .pair c _ _ (A := A) (B := B) _ => liftK B (liftK A c.kn)
 
 /-- Case keys are declared pure and requests are effectful. -/
 @[expose] def OK (pe : ε) : {n : Nat} → {Γ : BoundCtx (Ty α) n} → PCtx Φ Δ C Γ → Prop
@@ -92,6 +101,7 @@ namespace PCtx
   | _, _, .left c f _ _ _ _ => IsPure pe f ∧ c.OK pe
   | _, _, .right c f _ _ _ _ => IsPure pe f ∧ c.OK pe
   | _, _, .req c g _ => ¬ IsPure pe g ∧ c.OK pe
+  | _, _, .pair c g _ _ => ¬ IsPure pe g ∧ c.OK pe
 
 omit [HasEff Φ ε] in
 theorem kn_keys : {n : Nat} → {Γ : BoundCtx (Ty α) n} → (c : PCtx Φ Δ C Γ) →
@@ -108,6 +118,9 @@ theorem kn_keys : {n : Nat} → {Γ : BoundCtx (Ty α) n} → (c : PCtx Φ Δ C 
   | _, _, .req c _ _ => by
     change (liftK _ c.kn).map Prod.fst = c.path.keys.map _
     rw [liftK_keys, kn_keys c]
+  | _, _, .pair c _ _ _ => by
+    change (liftK _ (liftK _ c.kn)).map Prod.fst = (c.path.keys.map _).map _
+    rw [liftK_keys, liftK_keys, kn_keys c]
 
 omit [HasEff Φ ε] in
 theorem kn_typed : {n : Nat} → {Γ : BoundCtx (Ty α) n} → (c : PCtx Φ Δ C Γ) → TypedK c.kn
@@ -115,6 +128,7 @@ theorem kn_typed : {n : Nat} → {Γ : BoundCtx (Ty α) n} → (c : PCtx Φ Δ C
   | _, _, .left c _ arg htrg _ _ => known_left_typed htrg arg (kn_typed c)
   | _, _, .right c _ arg htrg _ _ => known_right_typed htrg arg (kn_typed c)
   | _, _, .req c _ _ => liftK_typed _ (kn_typed c)
+  | _, _, .pair c _ _ _ => liftK_typed _ (liftK_typed _ (kn_typed c))
 
 omit [HasEff Φ ε] in
 theorem kn_shape : {n : Nat} → {Γ : BoundCtx (Ty α) n} → (c : PCtx Φ Δ C Γ) → ShapeK c.kn
@@ -122,6 +136,7 @@ theorem kn_shape : {n : Nat} → {Γ : BoundCtx (Ty α) n} → (c : PCtx Φ Δ C
   | _, _, .left c _ arg htrg _ _ => shape_left htrg arg (kn_shape c)
   | _, _, .right c _ arg htrg _ _ => shape_right htrg arg (kn_shape c)
   | _, _, .req c _ _ => shape_lift _ (kn_shape c)
+  | _, _, .pair c _ _ _ => shape_lift _ (shape_lift _ (kn_shape c))
 
 /-- Filling is a native congruence. -/
 theorem fill_equiv : {n : Nat} → {Γ : BoundCtx (Ty α) n} → (c : PCtx Φ Δ C Γ) →
@@ -133,6 +148,8 @@ theorem fill_equiv : {n : Nat} → {Γ : BoundCtx (Ty α) n} → (c : PCtx Φ Δ
     fill_equiv c (Equiv.case (.refl (opDerivation htrg arg.derivation).toHasType) (.refl dL.toHasType) h)
   | _, _, .req c g a, _, _, h =>
     fill_equiv c (Equiv.let₁ (.refl (ControlLeavesProofs.reqTyped g a)) h)
+  | _, _, .pair c g a htrg, _, _, h =>
+    fill_equiv c (Equiv.let₂ (.refl (ControlLeavesProofs.pairTyped g a htrg)) h)
 
 theorem fill_abort : {n : Nat} → {Γ : BoundCtx (Ty α) n} → (c : PCtx Φ Δ C Γ) →
     {t u : Tm Empty Φ n} → AbortEquiv pe Γ₀ Γ t u C → AbortEquiv pe Γ₀ Δ (c.fill t) (c.fill u) C
@@ -144,6 +161,7 @@ theorem fill_abort : {n : Nat} → {Γ : BoundCtx (Ty α) n} → (c : PCtx Φ Δ
     fill_abort c (Refinement.case (Refinement.refl (opDerivation htrg arg.derivation).toHasType)
       (Refinement.refl dL.toHasType) h)
   | _, _, .req c _ a, _, _, h => fill_abort c (ReplyQueryProofs.request_congr a h)
+  | _, _, .pair c _ a htrg, _, _, h => fill_abort c (ControlTreeProofs.pair_congr a htrg h)
 
 omit [HasTy Φ (Ty α)] [HasEff Φ ε] in
 private theorem env_snoc_eta {n : Nat} {Γ : BoundCtx (Ty α) n} {X : Ty α}
@@ -186,6 +204,11 @@ theorem desc : {n : Nat} → {Γ : BoundCtx (Ty α) n} → (c : PCtx Φ Δ C Γ)
     rw [ReplyQueryProofs.mrun_request hc.1, ReplyQueryProofs.mrun_request hc.1] at run
     rw [env_snoc_eta ρ]
     exact ReplyQueryProofs.pending_cancel run (ρ 0)
+  | _, _, .pair c g a htrg, hc, _, _, e₁, e₂, H, ch, htot, ρ, sep, hcp =>
+    ControlTreeProofs.pair_child hc.1 a htrg e₁ e₂ ρ
+      (desc c hc.2 (.let₂ (opDerivation htrg a.derivation) e₁)
+        (.let₂ (opDerivation htrg a.derivation) e₂) H ch htot (tail (tail ρ))
+        (separated_tail (separated_tail sep)) hcp)
 
 /-- Native equality under the closure gives equal hole runs on the path. -/
 theorem desc_abort {n : Nat} {Γ : BoundCtx (Ty α) n} (c : PCtx Φ Δ C Γ) (hc : c.OK pe)
@@ -235,6 +258,7 @@ theorem read : {n : Nat} → {Γ : BoundCtx (Ty α) n} → (c : PCtx Φ Δ C Γ)
     exact ih.trans (fill_equiv c (ControlNormalProofs.nodeP_right hc.1 htrg arg T F (kn_typed c)
       dL.toHasType))
   | _, _, .req c g a, hc, hd, T, F => read c hc.2 hd (.req g a T) F
+  | _, _, .pair c g a htrg, hc, hd, T, F => read c hc.2 hd (.pair g a htrg T) F
 
 /-- **Pruning under the closure.** -/
 theorem prune {n : Nat} {Γ : BoundCtx (Ty α) n} (c : PCtx Φ Δ C Γ) (hc : c.OK pe)
@@ -259,6 +283,7 @@ open TreePruneProofs (upR leafRename asInj)
   | _, _, .leaf => 0
   | _, _, .node _ _ _ l r => reqs l + reqs r
   | _, _, .req _ _ t => reqs t + 1
+  | _, _, .pair _ _ _ t => reqs t + 1
 
 theorem retLeaf_rename {n m : Nat} {Γ : BoundCtx (Ty α) n} {Γ' : BoundCtx (Ty α) m}
     (W : BoundCtx.Renaming Γ Γ') (F : LeafFill Φ Γ C) (h : RetLeaf pe F) :
@@ -274,6 +299,7 @@ theorem retOK_rename : {n m : Nat} → {Γ : BoundCtx (Ty α) n} → {Γ' : Boun
   | _, _, _, _, .leaf, W, F, h => retLeaf_rename W F h
   | _, _, _, _, .node _ _ _ l r, _, F, h => ⟨retOK_rename l _ F.1 h.1, retOK_rename r _ F.2 h.2⟩
   | _, _, _, _, .req _ _ t, _, F, h => retOK_rename t _ F h
+  | _, _, _, _, .pair _ _ _ t, _, F, h => retOK_rename t _ F h
 
 theorem retOK_rnd : {n : Nat} → {Γ : BoundCtx (Ty α) n} → (T : ControlTree Φ Γ) →
     (Kn : List (Query Φ Γ × Tm Empty Φ n)) → (F : T.Fill C) → ControlTree.RetOK pe T F →
@@ -290,6 +316,86 @@ theorem retOK_rnd : {n : Nat} → {Γ : BoundCtx (Ty α) n} → (T : ControlTree
     · exact retOK_rename _ _ _ ir
     · exact retOK_rename _ _ _ il
   | _, _, .req g _ t, Kn, F, h => retOK_rnd t _ F h
+  | _, _, .pair _ _ _ t, Kn, F, h => retOK_rnd t _ F h
+
+section Eta
+
+open ControlSubstProofs (SymSub treeSubst fillSubst treeSubst_term)
+
+theorem size_subst : {n m : Nat} → {Γ : BoundCtx (Ty α) n} → {Γ' : BoundCtx (Ty α) m} →
+    (T : ControlTree Φ Γ) → (σ : Fin n → Tm Empty Φ m) → (h : SymSub pe Γ Γ' σ) →
+      size (treeSubst T σ h) = size T
+  | _, _, _, _, .leaf, _, _ => rfl
+  | _, _, _, _, .node _ _ _ l r, _, _ => by
+    simp only [treeSubst, size, size_subst l, size_subst r]
+  | _, _, _, _, .req _ _ t, _, _ => by simp only [treeSubst, size, size_subst t]
+  | _, _, _, _, .pair _ _ _ t, _, _ => by simp only [treeSubst, size, size_subst t]
+
+theorem reqs_subst : {n m : Nat} → {Γ : BoundCtx (Ty α) n} → {Γ' : BoundCtx (Ty α) m} →
+    (T : ControlTree Φ Γ) → (σ : Fin n → Tm Empty Φ m) → (h : SymSub pe Γ Γ' σ) →
+      reqs (treeSubst T σ h) = reqs T
+  | _, _, _, _, .leaf, _, _ => rfl
+  | _, _, _, _, .node _ _ _ l r, _, _ => by
+    simp only [treeSubst, reqs, reqs_subst l, reqs_subst r]
+  | _, _, _, _, .req _ _ t, _, _ => by simp only [treeSubst, reqs, reqs_subst t]
+  | _, _, _, _, .pair _ _ _ t, _, _ => by simp only [treeSubst, reqs, reqs_subst t]
+
+/-- Destructuring a whole reply: the reply slot becomes the pair of the two
+component slots. -/
+@[expose] def etaSub (n : Nat) : Fin (n + 1) → Tm Empty Φ (n + 2) :=
+  Fin.cases (.pair (.bv 1) (.bv 0)) (fun i => .bv i.succ.succ)
+
+theorem etaSub_ok {n : Nat} {Γ : BoundCtx (Ty α) n} {R A B : Ty α} (hR : R = .product A B) :
+    SymSub pe (Γ.snoc R) ((Γ.snoc A).snoc B) (etaSub (Φ := Φ) n) := by
+  subst hR
+  refine ⟨fun i a hi => ?_, fun i => ?_, fun i => ?_, fun i => ?_⟩
+  · cases i using Fin.cases with
+    | zero => cases hi
+    | succ i => exact ⟨i.succ.succ, rfl, hi⟩
+  · cases i using Fin.cases with
+    | zero => exact .pair .bv .bv
+    | succ i => exact .bv
+  · cases i using Fin.cases with
+    | zero => exact ⟨trivial, trivial⟩
+    | succ i => trivial
+  · cases i using Fin.cases with
+    | zero => exact .pair .bv .bv
+    | succ i => exact .bv
+
+/-- **Reply eta.** A request whose reply is a pair, bound whole, is natively
+the pair request whose continuation reads the reply as the pair of its
+components: `pairEta`, `bindLetPair` and `letBeta`. -/
+theorem req_eta {n : Nat} {Γ : BoundCtx (Ty α) n} (g : Φ) (a : Symbol Γ (instrSrc (τ := Ty α) g))
+    {A B : Ty α} (htrg : instrTrg (τ := Ty α) g = .product A B) {T : Tm Empty Φ (n + 1)} {D : Ty α}
+    (hT : HasType Φ Γ₀ (Γ.snoc (instrTrg (τ := Ty α) g)) T D) :
+    Equiv pe Γ₀ Γ (.let₁ (.op g a.term) T) (.let₂ (.op g a.term) (T.bsubst (etaSub n))) D := by
+  have ho := ControlLeavesProofs.pairTyped g a htrg
+  rw [htrg] at hT
+  have hp : HasType Φ Γ₀ ((Γ.snoc A).snoc B) (.pair (.bv 1) (.bv 0)) (.product A B) := .pair .bv .bv
+  have hbeta : Tm.instantiate (Tm.underBinder (Tm.underBinder T)) (.pair (.bv 1) (.bv 0)) =
+      T.bsubst (etaSub n) := by
+    unfold Tm.instantiate Tm.underBinder
+    rw [Tm.bsubst_rename, Tm.bsubst_rename]
+    exact Tm.bsubst_congr (fun i => Fin.cases rfl (fun _ => rfl) i) T
+  rw [← hbeta]
+  exact ((Equiv.let₁ (Equiv.pairEta ho).symm (.refl hT)).trans (Equiv.bindLetPair ho hp hT)).trans
+    (Equiv.let₂ (.refl ho) (Equiv.letBeta (.pair .bv .bv) hp hT.underBinder.underBinder))
+
+end Eta
+
+/-- Equal runs sending pending requests first send the same request. -/
+theorem heads {X : Type} {g g' : Φ} {x : CVal α Φ (instrSrc (τ := Ty α) g)}
+    {y : CVal α Φ (instrSrc (τ := Ty α) g')}
+    {k : CVal α Φ (instrTrg (τ := Ty α) g) → CObs α Φ X}
+    {l : CVal α Φ (instrTrg (τ := Ty α) g') → CObs α Φ X}
+    (h : (pending g x >>= k) = (pending g' y >>= l)) : g = g' ∧ HEq x y := by
+  have mine := (MixedProofs.request_log_one (k := k) (r := .error ⟨g, x⟩)).mpr rfl
+  rw [h, MixedProofs.request_log_one] at mine
+  exact CCall.mk.inj (Except.error.inj mine)
+
+theorem left_total (hps : PureSum (α := α) (Φ := Φ) pe) :
+    ChoiceTotal pe (SumPayloadProofs.leftChoice (α := α) (Φ := Φ)) :=
+  fun g hg _ => SumPayloadProofs.leftChoice_total hps g hg
 
 /-- The reflection goal under a closure. -/
 @[expose] def Goal (pe : ε) {n : Nat} {Γ : BoundCtx (Ty α) n} (c : PCtx Φ Δ C Γ)
@@ -343,6 +449,69 @@ theorem leaf_req (hps : PureSum (α := α) (Φ := Φ) pe) {n : Nat} {Γ : BoundC
       rw [hv] at run
       exact absurd run SpineAlignProofs.pure_ne_pending
     · exact DeadReplyProofs.dead_collapse hdead e₁ ((ControlTree.req g a t).derivation F₂)
+
+/-- **A return against a pair request.** -/
+theorem leaf_pair (hps : PureSum (α := α) (Φ := Φ) pe) {n : Nat} {Γ : BoundCtx (Ty α) n}
+    (c : PCtx Φ Δ C Γ) (F₁ : (ControlTree.leaf : ControlTree Φ Γ).Fill C) (g : Φ)
+    (a : Symbol Γ (instrSrc (τ := Ty α) g)) {A B : Ty α}
+    (htrg : instrTrg (τ := Ty α) g = .product A B) (t : ControlTree Φ ((Γ.snoc A).snoc B))
+    (F₂ : t.Fill C) : Goal pe c .leaf F₁ (.pair g a htrg t) F₂ := by
+  intro _ hd _ h₂ r₁ _ H
+  obtain ⟨k₁, q₁, b₁, e₁⟩ := F₁
+  cases k₁ with
+  | succ k => exact r₁.elim
+  | zero =>
+    refine fill_abort c ?_
+    rcases DeadReplyProofs.separated_or_dead (Φ := Φ) Γ with ⟨ρ, sep⟩ | hdead
+    · have htot0 : ChoiceTotal pe (SumPayloadProofs.leftChoice (α := α) (Φ := Φ)) :=
+        fun g hg _ => SumPayloadProofs.leftChoice_total hps g hg
+      obtain ⟨ch', htot', hc, -⟩ := build c.path hd _ htot0 ρ sep
+      have run := H ch' htot' ρ sep hc
+      change mrun _ e₁ ρ = mrun _ (.let₂ (opDerivation htrg a.derivation) (t.derivation F₂)) ρ at run
+      rw [ControlTreeProofs.mrun_pair h₂.1] at run
+      obtain ⟨v, hv⟩ := SpineAlignProofs.leaf_pure (ch := ch') e₁ r₁.1 r₁.2 ρ
+      rw [hv] at run
+      exact absurd run SpineAlignProofs.pure_ne_pending
+    · exact DeadReplyProofs.dead_collapse hdead e₁ ((ControlTree.pair g a htrg t).derivation F₂)
+
+/-- **Two pair requests with the same head.** The reply is cancelled at the
+two component slots of every separated environment below. -/
+theorem pair_pair {n : Nat} {Γ : BoundCtx (Ty α) n} (c : PCtx Φ Δ C Γ) (g : Φ)
+    (a : Symbol Γ (instrSrc (τ := Ty α) g)) {A B : Ty α}
+    (htrg : instrTrg (τ := Ty α) g = .product A B) (t₁ t₂ : ControlTree Φ ((Γ.snoc A).snoc B))
+    (F₁ : t₁.Fill C) (F₂ : t₂.Fill C) (IH : Goal pe (c.pair g a htrg) t₁ F₁ t₂ F₂) :
+    Goal pe c (.pair g a htrg t₁) F₁ (.pair g a htrg t₂) F₂ :=
+  fun hc hd h₁ h₂ r₁ r₂ H => IH ⟨h₁.1, hc⟩ hd h₁.2 h₂.2 r₁ r₂ (fun ch htot ρ sep hcp =>
+    ControlTreeProofs.pair_child h₁.1 a htrg _ _ ρ
+      (H ch htot _ (separated_tail (separated_tail sep)) hcp))
+
+/-- **A whole reply against its destructuring.** The whole-reply request is
+rewritten by `req_eta`, its continuation read through `etaSub`, and the two
+pair requests are compared. -/
+theorem req_pair {n : Nat} {Γ : BoundCtx (Ty α) n} (c : PCtx Φ Δ C Γ) (g : Φ)
+    (a : Symbol Γ (instrSrc (τ := Ty α) g)) {A B : Ty α}
+    (htrg : instrTrg (τ := Ty α) g = .product A B)
+    (t₁ : ControlTree Φ (Γ.snoc (instrTrg (τ := Ty α) g))) (t₂ : ControlTree Φ ((Γ.snoc A).snoc B))
+    (F₁ : t₁.Fill C) (F₂ : t₂.Fill C)
+    (IH : Goal pe (c.pair g a htrg)
+      (ControlSubstProofs.treeSubst t₁ (etaSub n) (etaSub_ok (pe := pe) htrg))
+      (ControlSubstProofs.fillSubst t₁ (etaSub n) (etaSub_ok (pe := pe) htrg) F₁) t₂ F₂) :
+    Goal pe c (.req g a t₁) F₁ (.pair g a htrg t₂) F₂ := by
+  intro hc hd h₁ h₂ r₁ r₂ H
+  let t₁' := ControlSubstProofs.treeSubst t₁ (etaSub n) (etaSub_ok (pe := pe) htrg)
+  let F₁' := ControlSubstProofs.fillSubst t₁ (etaSub n) (etaSub_ok (pe := pe) htrg) F₁
+  have E : Equiv pe Γ₀ Γ ((ControlTree.req g a t₁).term F₁) ((ControlTree.pair g a htrg t₁').term F₁')
+      C := by
+    change Equiv pe Γ₀ Γ (.let₁ (.op g a.term) (t₁.term F₁)) (.let₂ (.op g a.term) (t₁'.term F₁')) C
+    rw [ControlSubstProofs.treeSubst_term]
+    exact req_eta g a htrg (t₁.derivation F₁).toHasType
+  have E2 := fill_equiv c E
+  have core := pair_pair c g a htrg t₁' t₂ F₁' F₂ IH hc hd
+    ⟨h₁.1, ControlSubstProofs.treeSubst_opsOK t₁ _ _ h₁.2⟩ h₂
+    (ControlSubstProofs.treeSubst_retOK t₁ _ _ F₁ r₁) r₂ (fun ch htot ρ sep hcp =>
+      (desc_abort c hc _ _ (.equiv E2) ch htot ρ sep hcp).symm.trans (H ch htot ρ sep hcp))
+  have N : AbortEquiv pe Γ₀ Δ _ _ C := .equiv E2
+  exact N.trans core
 
 /-- **A case node against anything.** Its key is inserted around the other
 program by `case_insert`. Both children are compared under the extended
@@ -452,6 +621,7 @@ theorem main (hps : PureSum (α := α) (Φ := Φ) pe) : ∀ (N M : Nat) {n : Nat
     cases S₂ with
     | leaf => exact leaf_leaf hps c F₁ F₂
     | req g a t => exact leaf_req hps c F₁ g a t F₂
+    | pair g a htrg t => exact leaf_pair hps c F₁ g a htrg t F₂
     | node f arg htrg l r =>
       intro hc hd h₁ h₂ r₁ r₂ H
       have k2 := keysOK_of_size _ c.path (c.kn_keys) (c.kn_shape) h₂ s2
@@ -470,6 +640,28 @@ theorem main (hps : PureSum (α := α) (Φ := Φ) pe) : ∀ (N M : Nat) {n : Nat
         hc hd h₁ h₂ r₁ r₂ H
       · exact ihN _ (by rw [size_rename]; change size l + size t₁ < N; omega) _ _ _ _ _ _ rfl rfl
       · exact ihN _ (by rw [size_rename]; change size r + size t₁ < N; omega) _ _ _ _ _ _ rfl rfl
+    | pair g' a' htrg' t₂ =>
+      intro hc hd h₁ h₂ r₁ r₂ H
+      change size t₁ + size t₂ = N at hN
+      change reqs t₁ + 1 + (reqs t₂ + 1) = M at hM
+      rcases DeadReplyProofs.separated_or_dead (Φ := Φ) Γ with ⟨ρ, sep⟩ | hdead
+      · obtain ⟨ch', htot', hcp, -⟩ := build c.path hd _ (left_total hps) ρ sep
+        have run := H ch' htot' ρ sep hcp
+        change mrun _ (.let₁ (.op (f := g) a.derivation) (t₁.derivation F₁)) ρ =
+          mrun _ (.let₂ (opDerivation htrg' a'.derivation) (t₂.derivation F₂)) ρ at run
+        rw [ReplyQueryProofs.mrun_request h₁.1, ControlTreeProofs.mrun_pair h₂.1] at run
+        obtain ⟨hg, hx⟩ := heads run
+        subst hg
+        have ha := MultiQueryProofs.symbol_eval_injective (pe := pe) sep (eq_of_heq hx)
+        subst ha
+        exact req_pair c g a htrg' t₁ t₂ F₁ F₂
+          (ihM (reqs t₁ + reqs t₂) (by omega) (c.pair g a htrg')
+            (ControlSubstProofs.treeSubst t₁ (etaSub _) (etaSub_ok (pe := pe) htrg'))
+            (ControlSubstProofs.fillSubst t₁ (etaSub _) (etaSub_ok (pe := pe) htrg') F₁) t₂ F₂
+            (by rw [size_subst]; exact hN) (by rw [reqs_subst]))
+          hc hd h₁ h₂ r₁ r₂ H
+      · exact fill_abort c (DeadReplyProofs.dead_collapse hdead
+          ((ControlTree.req g a t₁).derivation F₁) ((ControlTree.pair g' a' htrg' t₂).derivation F₂))
     | req g' a' t₂ =>
       intro hc hd h₁ h₂ r₁ r₂ H
       change size t₁ + size t₂ = N at hN
@@ -502,6 +694,60 @@ theorem main (hps : PureSum (α := α) (Φ := Φ) pe) : ∀ (N M : Nat) {n : Nat
             exact ReplyQueryProofs.pending_cancel run' (ρ' 0))
       · exact fill_abort c (DeadReplyProofs.dead_collapse hdead
           ((ControlTree.req g a t₁).derivation F₁) ((ControlTree.req g' a' t₂).derivation F₂))
+  | pair g a htrg t₁ =>
+    cases S₂ with
+    | leaf => exact goal_symm (leaf_pair hps c F₂ g a htrg t₁ F₁)
+    | node f arg htrg₂ l r =>
+      intro hc hd h₁ h₂ r₁ r₂ H
+      have k2 := keysOK_of_size _ c.path (c.kn_keys) (c.kn_shape) h₂ s2
+      change size t₁ + (size l + size r + 1) = N at hN
+      refine goal_symm (node_case c f arg htrg₂ l r F₂ (.pair g a htrg t₁) F₁ k2.2.1 ?_ ?_)
+        hc hd h₁ h₂ r₁ r₂ H
+      · exact ihN _ (by rw [size_rename]; change size l + size t₁ < N; omega) _ _ _ _ _ _ rfl rfl
+      · exact ihN _ (by rw [size_rename]; change size r + size t₁ < N; omega) _ _ _ _ _ _ rfl rfl
+    | req g' a' t₂ =>
+      intro hc hd h₁ h₂ r₁ r₂ H
+      change size t₁ + size t₂ = N at hN
+      change reqs t₁ + 1 + (reqs t₂ + 1) = M at hM
+      rcases DeadReplyProofs.separated_or_dead (Φ := Φ) Γ with ⟨ρ, sep⟩ | hdead
+      · obtain ⟨ch', htot', hcp, -⟩ := build c.path hd _ (left_total hps) ρ sep
+        have run := H ch' htot' ρ sep hcp
+        change mrun _ (.let₂ (opDerivation htrg a.derivation) (t₁.derivation F₁)) ρ =
+          mrun _ (.let₁ (.op (f := g') a'.derivation) (t₂.derivation F₂)) ρ at run
+        rw [ControlTreeProofs.mrun_pair h₁.1, ReplyQueryProofs.mrun_request h₂.1] at run
+        obtain ⟨hg, hx⟩ := heads run
+        subst hg
+        have ha := MultiQueryProofs.symbol_eval_injective (pe := pe) sep (eq_of_heq hx)
+        subst ha
+        exact goal_symm (req_pair c g a htrg t₂ t₁ F₂ F₁
+          (ihM (reqs t₂ + reqs t₁) (by omega) (c.pair g a htrg)
+            (ControlSubstProofs.treeSubst t₂ (etaSub _) (etaSub_ok (pe := pe) htrg))
+            (ControlSubstProofs.fillSubst t₂ (etaSub _) (etaSub_ok (pe := pe) htrg) F₂) t₁ F₁
+            (by rw [size_subst]; omega) (by rw [reqs_subst])))
+          hc hd h₁ h₂ r₁ r₂ H
+      · exact fill_abort c (DeadReplyProofs.dead_collapse hdead
+          ((ControlTree.pair g a htrg t₁).derivation F₁) ((ControlTree.req g' a' t₂).derivation F₂))
+    | pair g' a' htrg' t₂ =>
+      intro hc hd h₁ h₂ r₁ r₂ H
+      change size t₁ + size t₂ = N at hN
+      change reqs t₁ + 1 + (reqs t₂ + 1) = M at hM
+      rcases DeadReplyProofs.separated_or_dead (Φ := Φ) Γ with ⟨ρ, sep⟩ | hdead
+      · obtain ⟨ch', htot', hcp, -⟩ := build c.path hd _ (left_total hps) ρ sep
+        have run := H ch' htot' ρ sep hcp
+        change mrun _ (.let₂ (opDerivation htrg a.derivation) (t₁.derivation F₁)) ρ =
+          mrun _ (.let₂ (opDerivation htrg' a'.derivation) (t₂.derivation F₂)) ρ at run
+        rw [ControlTreeProofs.mrun_pair h₁.1, ControlTreeProofs.mrun_pair h₂.1] at run
+        obtain ⟨hg, hx⟩ := heads run
+        subst hg
+        have ha := MultiQueryProofs.symbol_eval_injective (pe := pe) sep (eq_of_heq hx)
+        subst ha
+        have hAB := htrg.symm.trans htrg'
+        cases hAB
+        exact pair_pair c g a htrg t₁ t₂ F₁ F₂
+          (ihM (reqs t₁ + reqs t₂) (by omega) (c.pair g a htrg) t₁ F₁ t₂ F₂ hN rfl)
+          hc hd h₁ h₂ r₁ r₂ H
+      · exact fill_abort c (DeadReplyProofs.dead_collapse hdead
+          ((ControlTree.pair g a htrg t₁).derivation F₁) ((ControlTree.pair g' a' htrg' t₂).derivation F₂))
 
 /-- **Rank-free completeness for request/test/return trees of any depth.**
 Two independently given programs, with arbitrary finite interleavings of
