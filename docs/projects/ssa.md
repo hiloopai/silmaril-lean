@@ -2007,6 +2007,14 @@ The continuation cannot jump back to its own label.
     to `keep`; this equals passing the rebuilt reply, and keeping
     `inl (a, a)` instead separates at `inl (input 5, input 7)`. With an
     empty reply, continuations collapse but the request is observed.
+  - Typed shape dispatch (`ShapeClosure`): `Shape.disp R Γ k` rebuilds a
+    term over a slot of type `R` from per-shape continuations, by native
+    inspections only. `disp_eta` proves every typed term is natively the
+    dispatch of its own shape openings, so shape extensionality is
+    constructive (`disp_ext`). Not yet proved: reification
+    (`s.open (disp k) ≡ k s`) and substitution naturality, which a per-shape
+    closure step needs to carry pins and runs; until then shape requests
+    are complete only as the first effect (`ShapeReply`).
   - Still blocking full loop-free LetCase:
     - in the compiled control trees, observing a reply more than one level
       deep, or `let₂`/`case` of a reply that is also used whole afterwards:
@@ -2023,7 +2031,8 @@ The continuation cannot jump back to its own label.
   [Product reply](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/Frag/Pair/Thms.lean) ·
   [Sum reply](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/Frag/Sum/Thms.lean) ·
   [Any reply shape](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/ShapeReply/Thms.lean) ·
-  [Nested reply](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/ShapeReply/Example/Thms.lean)
+  [Nested reply](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/ShapeReply/Example/Thms.lean) ·
+  [Shape dispatch](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/ShapeClosure/Thms.lean)
 - Named free contexts, over any name type, are handled through closing; every
   primitive is still effectful. `Stop.Named.NamedValid` is the existing named
   LetIter validity `RepairedNamedLocallySmallValidity` of the embedded
