@@ -106,7 +106,7 @@ example : composedExample.bytes = (x86body% "mov eax, edi\nret").bytes := rfl
 /-- `returnOneProg`: the `PureLeaf.Program` model for "return 1 in EAX".
 `eval` computes: EAX = `(1 : BitVec 32).setWidth 64 = 1#64` (zero-extended).
 Flags are unchanged (no flag-setting instruction precedes RET in this program). -/
-private def returnOneProg : Program :=
+def returnOneProg : Program :=
   { first := .constant (1 : BitVec 32), rest := [] }
 
 /-- `PureLeaf.check` accepts `returnOneProg` for `returnOneBlock`.
@@ -142,7 +142,7 @@ theorem returnOneBlock_observational :
 
 The flag annotation in `copyAndClearBlock` matches: CF=cleared, OF=cleared,
 ZF=defined (it is 1), SF=cleared.  AF=undefined is explicitly declared. -/
-private def copyAndClearOps : List Silmaril.X86.PureLeaf.RegisterOp :=
+def copyAndClearOps : List Silmaril.X86.PureLeaf.RegisterOp :=
   [.copy32 .eax .rdi, .zero32 .ecx]
 
 /-- `PureLeaf.checkRegisters` accepts `copyAndClearOps` for `copyAndClearBlock`. -/
