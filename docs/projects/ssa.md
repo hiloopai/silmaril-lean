@@ -1850,10 +1850,31 @@ The continuation cannot jump back to its own label.
   - Open:
     - rank-free comparison of two arbitrary segment trees with repeats,
       which needs this step along every common-basis path, at any position
-      and request depth;
+      and request depth (one request level is done below);
     - adaptive keys.
   [Recall](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/Recall/Thms.lean) ·
   [Recalling after a request](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/Recall/Example/Thms.lean)
+- Rank-free completeness across one request. `seg2_iff_spine` and
+  `seg2_iff_ret` compare two programs whose first segments' leaves return,
+  or issue one request followed by a later segment of any pure tests,
+  ending in spines or returns (`oneKit`). Later keys may repeat earlier
+  keys, including keys only the other program tested, at any position.
+  - Both first segments are replayed into their union basis.
+  - The basis, request leaves and later segments are flattened into one
+    control tree and pruned once natively (`round_equiv`); requests stay
+    in place. `spec` reads the result back per later segment. Repeats of
+    pins, including repeats below fresh later cases, are specialized at
+    their tags by typed contraction, with residuals renamed lawfully.
+  - Every surviving later key avoids every pin of its path (`spec_avoid`),
+    so the second common-basis reflection applies at each reachable basis
+    leaf.
+  - In `SegSpec.Example`, a repeat of `find(x)` below the fresh case
+    `peek(r)`, and a repeat of a basis-added `look(x)`, get completeness;
+    their payloads are observed by a later `send`.
+  - Open: more than one request boundary (the pass is applied at one
+    level); adaptive keys.
+  [One request](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/SegSpec/Thms.lean) ·
+  [Repeated keys after a request](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/SegSpec/Example/Thms.lean)
 - Named free contexts, over any name type, are handled through closing; every
   primitive is still effectful. `Stop.Named.NamedValid` is the existing named
   LetIter validity `RepairedNamedLocallySmallValidity` of the embedded
