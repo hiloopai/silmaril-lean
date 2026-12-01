@@ -49,8 +49,8 @@ Prepare the pinned ACL2 8.7 checkout at
 `bc6f4f49e81a0711214a8d91f0d06e0e084d2204` and the external audit
 artifacts as in the parent guide. Use one recipe worker initially. The
 runner validates pinned inputs and replays from the seed, so the time
-includes the original predecessor history. The switch path has no
-Level 8 installation entry point. [Staging and source pins][parent]
+includes the original predecessor history. Use `--level8-through 10628`
+to check through fidelity. [Staging and source pins][parent]
 
 ```sh
 lake --no-cache build --wfail SilmarilMilawa milawa-admission
@@ -124,20 +124,21 @@ The final linked receipt matched all 1,238 ordered VERIFY or DEFINE
 records from 9,391 through the exact fidelity VERIFY at 10,628. Its
 trace SHA-256 is
 `e20e09a903cc938961e7aa75e24ba76665d38e7630976c04f242dd8b343f7974`.
-The initial 3,400 s watchdog exited 0 after 6,289.06 s at
-6,633,025,536 bytes sampled peak RSS. The same process continued under
-the 9,000 s total cap and exited 0 after 2,405 additional seconds.
-The combined sampled peak RSS was 15,343,022,080 bytes. Peak scratch
-disk was 12,629,313,536 bytes and the minimum free-space sample was
-438,718,271,488 bytes. The final transcript reports 1,352 arities,
-1,392 axioms and 9,276 theorems. The ordered receipt is kept outside
-the repository at `/work/out/milawa-lean-level8-blocks/ordered-terminal.json`.
+The checker exited 0 after 6,289.06 s. At 2,405 s, the watchdog
+extended the original 2,700 s wall cap to 9,000 s in the same process.
+The 24 GiB address-space cap and disk bounds applied throughout. The
+combined watchdog samples peaked at 15,343,022,080 bytes of process-group
+RSS and 12,629,313,536 bytes of source and scratch disk use. The minimum
+free-space sample was 438,718,271,488 bytes. The final transcript reports
+1,352 arities, 1,392 axioms and 9,276 theorems.
 
 Measured checkpoints were 9,391 in 77 ms, 9,751 in 136,443 ms, 9,766
 in 2,164,894 ms, 9,999 in 681,044 ms, 10,280 in 12,242 ms, 10,285 in
-405,781 ms, 10,617 in 417,923 ms and 10,628 in 31 ms. This terminal
-receipt does not install Level 8 or establish the omitted-fidelity and
-same-appeal controls for a future native switch.
+405,781 ms, 10,617 in 417,923 ms and 10,628 in 31 ms. At 10,628 the
+command and proof SHA-256 digests are respectively
+`31fb06cb1ccba3db00e48547be5a09d9267b220194346e224fb2c82fbc41f3ad`
+and `e3a3bfffe84c5ddb1ae0f4d814cb6069d4de6efbf524a478823342ba8a8a0904`.
+The next original record is `SWITCH LEVEL8.PROOFP` at 10,629.
 
 The independent standalone positive through SWITCH 10,629 is already
 verified. This follow-up covers Lean predecessor admission and leaves
