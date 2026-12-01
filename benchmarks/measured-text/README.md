@@ -171,10 +171,11 @@ a subset. A full `kernel` run at 32 and 128 lines starts 486 processes.
 
 ### Provenance
 
-* Library: `main` at `96863ec955` (after #6671), with Lean `nightly-2026-11-05` (Lake 5.0.0).
-  The kernel matrix ran on a checkout of `19638701d2` with the #6671 head `88afa1f458` merged
-  into it. Every module this benchmark imports is byte-identical in the two trees. The later
-  commits on `main` add files only.
+* Library: Lean `nightly-2026-11-05` (Lake 5.0.0). The primary kernel matrix ran on a
+  checkout of `19638701d2` with the #6671 head `88afa1f458` merged into it. The native and
+  512-line runs ran on `main` at `96863ec955`. Every module in this benchmark's import
+  closure is byte-identical in those trees and in `main` at `1bf472f1c0`, the base of this
+  change.
 * Machine: 18-vCPU x86-64 Linux sandbox under gVisor (CPU model not reported), 328 GiB of
   memory. Cases ran one at a time. A one-minute smoke test overlapped with part of the
   primary kernel matrix, and a few-second `lake build` and `Queries.lean` check overlapped
