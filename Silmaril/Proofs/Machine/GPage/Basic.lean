@@ -79,9 +79,11 @@ theorem read_mkBranch_left {α : Type u} [BEq α] {h : Nat}
     cases r with
     | uniform ar =>
       simp only [GPage.mkBranch]
-      split_ifs <;> simp [GPage.read, hi]
-    | branch _ _ => simp [GPage.read, hi]
-  | branch _ _ => simp [GPage.read, hi]
+      split_ifs with hb
+      · simp [GPage.read]
+      · simp [GPage.read, hi]
+    | branch _ _ => simp [GPage.mkBranch, GPage.read, hi]
+  | branch _ _ => simp [GPage.mkBranch, GPage.read, hi]
 
 /-- Reading `mkBranch l r` with index `2^h ≤ i` reads from the right half `r`.
 Requires `[LawfulBEq α]` via `mkBranch_read_eq`. -/
@@ -180,11 +182,11 @@ theorem read_update_ne {α : Type u} [BEq α] [LawfulBEq α] :
       by_cases hlt_j : j < 2 ^ h
       · cases p with
         | uniform a =>
-          simp only [GPage.update, if_neg hlt_i]
+          simp only [GPage.update, ite_eq_right hlt_i]
           rw [read_mkBranch_left _ _ _ hlt_j]
           simp [GPage.read]
         | branch l r =>
-          simp only [GPage.update, if_neg hlt_i]
+          simp only [GPage.update, ite_eq_right hlt_i]
           rw [read_mkBranch_left _ _ _ hlt_j]
           simp [GPage.read, hlt_j]
       · have hge_j : 2 ^ h ≤ j := Nat.le_of_not_lt hlt_j
@@ -193,12 +195,12 @@ theorem read_update_ne {α : Type u} [BEq α] [LawfulBEq α] :
         have hsub_ne : i - 2 ^ h ≠ j - 2 ^ h := by omega
         cases p with
         | uniform a =>
-          simp only [GPage.update, if_neg hlt_i]
+          simp only [GPage.update, ite_eq_right hlt_i]
           rw [read_mkBranch_right _ _ _ hge_j]
           rw [ih (.uniform a) (i - 2 ^ h) (j - 2 ^ h) hsub_i hsub_j hsub_ne v]
           simp [GPage.read]
         | branch l r =>
-          simp only [GPage.update, if_neg hlt_i]
+          simp only [GPage.update, ite_eq_right hlt_i]
           rw [read_mkBranch_right _ _ _ hge_j]
           rw [ih r (i - 2 ^ h) (j - 2 ^ h) hsub_i hsub_j hsub_ne v]
           simp [GPage.read, Nat.not_lt.mpr hge_j]
@@ -264,14 +266,18 @@ theorem nodeCount_map {α : Type u} {β : Type v} (f : α → β) :
 /-- `get?` returns `none` for negative indices. -/
 theorem get?_neg {α : Type u} {h : Nat} (p : GPage α h) (i : Int) (hi : i < 0) :
     p.get? i = none := by
-  simp [GPage.get?, show ¬(0 ≤ i ∧ i.toNat < 2 ^ h) from fun ⟨hnn, _⟩ =>
-    absurd hnn (Int.not_le.mpr hi)]
+  unfold GPage.get?
+  split_ifs with hcond
+  · exact absurd hcond.1 (Int.not_le.mpr hi)
+  · rfl
 
 /-- `get?` returns `none` for overflow indices. -/
 theorem get?_overflow {α : Type u} {h : Nat} (p : GPage α h) (i : Int)
     (hnn : 0 ≤ i) (hov : 2 ^ h ≤ i.toNat) : p.get? i = none := by
-  simp [GPage.get?, show ¬(0 ≤ i ∧ i.toNat < 2 ^ h) from
-    fun ⟨_, hlt⟩ => absurd hlt (Nat.not_lt.mpr hov)]
+  unfold GPage.get?
+  split_ifs with hcond
+  · exact absurd hcond.2 (Nat.not_lt.mpr hov)
+  · rfl
 
 /-- `get?` returns `some (read p i.toNat)` for in-range indices. -/
 theorem get?_in_range {α : Type u} {h : Nat} (p : GPage α h) (i : Int)
@@ -281,14 +287,18 @@ theorem get?_in_range {α : Type u} {h : Nat} (p : GPage α h) (i : Int)
 /-- `store?` returns `none` for negative indices. -/
 theorem store?_neg {α : Type u} [BEq α] {h : Nat} (p : GPage α h) (i : Int) (v : α)
     (hi : i < 0) : p.store? i v = none := by
-  simp [GPage.store?, show ¬(0 ≤ i ∧ i.toNat < 2 ^ h) from fun ⟨hnn, _⟩ =>
-    absurd hnn (Int.not_le.mpr hi)]
+  unfold GPage.store?
+  split_ifs with hcond
+  · exact absurd hcond.1 (Int.not_le.mpr hi)
+  · rfl
 
 /-- `store?` returns `none` for overflow indices. -/
 theorem store?_overflow {α : Type u} [BEq α] {h : Nat} (p : GPage α h) (i : Int) (v : α)
     (hnn : 0 ≤ i) (hov : 2 ^ h ≤ i.toNat) : p.store? i v = none := by
-  simp [GPage.store?, show ¬(0 ≤ i ∧ i.toNat < 2 ^ h) from
-    fun ⟨_, hlt⟩ => absurd hlt (Nat.not_lt.mpr hov)]
+  unfold GPage.store?
+  split_ifs with hcond
+  · exact absurd hcond.2 (Nat.not_lt.mpr hov)
+  · rfl
 
 /-- `store?` returns `some (update p i.toNat v)` for in-range indices. -/
 theorem store?_in_range {α : Type u} [BEq α] {h : Nat} (p : GPage α h) (i : Int) (v : α)

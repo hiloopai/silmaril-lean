@@ -138,7 +138,7 @@ abbrev PageOfPages (h : Nat) : Type := GPage Page4K h
 def zeroPageOfPages {h : Nat} : PageOfPages h := GPage.uniform Page.zero
 
 /-- Reading any slot of `zeroPageOfPages` returns the zero page. -/
-example : (zeroPageOfPages : PageOfPages 2).readFin ⟨0, by norm_num⟩ = Page.zero := rfl
+example : (zeroPageOfPages : PageOfPages 2).readFin ⟨0, by omega⟩ = Page.zero := rfl
 
 /-- `zeroPageOfPages` is a single `uniform` node. -/
 example : (zeroPageOfPages : PageOfPages 4).nodeCount = 1 := rfl
@@ -166,7 +166,7 @@ example : (allGranted : PermPage 8).nodeCount = 1 := rfl
 example : GPage.map (fun b => !b) (allGranted : PermPage 4) = allDenied := rfl
 
 /-- `allGranted` reads `true` at every slot. -/
-example : (allGranted : PermPage 4).readFin ⟨7, by norm_num⟩ = true := rfl
+example : (allGranted : PermPage 4).readFin ⟨7, by omega⟩ = true := rfl
 
 /-! ### 3. Metadata arena: sparse map to `Nat`
 
@@ -184,14 +184,14 @@ def emptyMeta {h : Nat} : MetaArena h := Arena.empty
 example : (emptyMeta : MetaArena 4).nodeCount = 1 := rfl
 
 /-- `emptyMeta` looks up `none` at every slot. -/
-example : (emptyMeta : MetaArena 4).lookup ⟨3, by norm_num⟩ = none := rfl
+example : (emptyMeta : MetaArena 4).lookup ⟨3, by omega⟩ = none := rfl
 
 /-- After `store`, the written slot is present. -/
-example : ((emptyMeta : MetaArena 4).store ⟨3, by norm_num⟩ 42).lookup ⟨3, by norm_num⟩
+example : ((emptyMeta : MetaArena 4).store ⟨3, by omega⟩ 42).lookup ⟨3, by omega⟩
     = some 42 := by decide +kernel
 
 /-- Other slots remain absent after `store`. -/
-example : ((emptyMeta : MetaArena 4).store ⟨3, by norm_num⟩ 42).lookup ⟨2, by norm_num⟩
+example : ((emptyMeta : MetaArena 4).store ⟨3, by omega⟩ 42).lookup ⟨2, by omega⟩
     = none := by decide +kernel
 
 /-- Negative Int index returns `none` (outer). -/
@@ -219,22 +219,22 @@ We use a height-8 page (256 `Bool` slots) to exercise the full path depth. The
 def sparsePermPage : PermPage 8 := (allGranted : PermPage 8).update 10 false
 
 /-- Index 10 reads `false` after the sparse write. -/
-example : (sparsePermPage).readFin ⟨10, by norm_num⟩ = false := by decide +kernel
+example : (sparsePermPage).readFin ⟨10, by omega⟩ = false := by decide +kernel
 
 /-- Index 11 is unaffected and still reads `true`. -/
-example : (sparsePermPage).readFin ⟨11, by norm_num⟩ = true := by decide +kernel
+example : (sparsePermPage).readFin ⟨11, by omega⟩ = true := by decide +kernel
 
 /-- Second sparse write: set index 200 to `false`. Both writes are now present. -/
 def sparsePermPage2 : PermPage 8 := sparsePermPage.update 200 false
 
 /-- Index 10 still reads `false` after the second write. -/
-example : (sparsePermPage2).readFin ⟨10, by norm_num⟩ = false := by decide +kernel
+example : (sparsePermPage2).readFin ⟨10, by omega⟩ = false := by decide +kernel
 
 /-- Index 200 reads `false` after the second write. -/
-example : (sparsePermPage2).readFin ⟨200, by norm_num⟩ = false := by decide +kernel
+example : (sparsePermPage2).readFin ⟨200, by omega⟩ = false := by decide +kernel
 
 /-- Index 100 (untouched) still reads `true`. -/
-example : (sparsePermPage2).readFin ⟨100, by norm_num⟩ = true := by decide +kernel
+example : (sparsePermPage2).readFin ⟨100, by omega⟩ = true := by decide +kernel
 
 end Examples
 
