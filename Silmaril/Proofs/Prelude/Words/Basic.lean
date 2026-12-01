@@ -67,9 +67,8 @@ theorem toBytesLE16_ofBytesLE16 (b0 b1 : UInt8) :
     toBytesLE16 (ofBytesLE16 b0 b1) = (b0, b1) := by
   have h0 := uint8_lt_256 b0; have h1 := uint8_lt_256 b1
   dsimp [toBytesLE16, ofBytesLE16]
-  simp [UInt16.toNat_ofNat, Prod.mk.injEq]
-  refine ⟨?_, ?_⟩ <;>
-    (apply uint8_eq_of_toNat_eq; simp [UInt8.toNat_ofNat]; omega)
+  simp only [UInt16.toNat_ofNat]
+  congr 1 <;> (apply uint8_eq_of_toNat_eq; simp; omega)
 
 set_option maxHeartbeats 400000 in
 theorem ofBytesBE16_toBytesBE16 (w : UInt16) :
@@ -84,9 +83,8 @@ theorem toBytesBE16_ofBytesBE16 (b0 b1 : UInt8) :
     toBytesBE16 (ofBytesBE16 b0 b1) = (b0, b1) := by
   have h0 := uint8_lt_256 b0; have h1 := uint8_lt_256 b1
   dsimp [toBytesBE16, ofBytesBE16]
-  simp [UInt16.toNat_ofNat, Prod.mk.injEq]
-  refine ⟨?_, ?_⟩ <;>
-    (apply uint8_eq_of_toNat_eq; simp [UInt8.toNat_ofNat]; omega)
+  simp only [UInt16.toNat_ofNat]
+  congr 1 <;> (apply uint8_eq_of_toNat_eq; simp; omega)
 
 /-! ## 32-bit roundtrip proofs -/
 
@@ -107,7 +105,7 @@ theorem toBytesLE32_ofBytesLE32 (b0 b1 b2 b3 : UInt8) :
   dsimp [toBytesLE32, ofBytesLE32]
   simp [UInt32.toNat_ofNat]
   refine ⟨?_, ?_, ?_, ?_⟩ <;>
-    (apply uint8_eq_of_toNat_eq; simp [UInt8.toNat_ofNat]; omega)
+    (apply uint8_eq_of_toNat_eq; simp; omega)
 
 set_option maxHeartbeats 600000 in
 theorem ofBytesBE32_toBytesBE32 (w : UInt32) :
@@ -126,7 +124,7 @@ theorem toBytesBE32_ofBytesBE32 (b0 b1 b2 b3 : UInt8) :
   dsimp [toBytesBE32, ofBytesBE32]
   simp [UInt32.toNat_ofNat]
   refine ⟨?_, ?_, ?_, ?_⟩ <;>
-    (apply uint8_eq_of_toNat_eq; simp [UInt8.toNat_ofNat]; omega)
+    (apply uint8_eq_of_toNat_eq; simp; omega)
 
 /-! ## 64-bit roundtrip proofs -/
 
@@ -150,7 +148,7 @@ theorem toBytesLE64_ofBytesLE64 (b0 b1 b2 b3 b4 b5 b6 b7 : UInt8) :
   dsimp [toBytesLE64, ofBytesLE64]
   simp [UInt64.toNat_ofNat]
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩ <;>
-    (apply uint8_eq_of_toNat_eq; simp [UInt8.toNat_ofNat]; omega)
+    (apply uint8_eq_of_toNat_eq; simp; omega)
 
 set_option maxHeartbeats 1200000 in
 theorem ofBytesBE64_toBytesBE64 (w : UInt64) :
@@ -172,7 +170,7 @@ theorem toBytesBE64_ofBytesBE64 (b0 b1 b2 b3 b4 b5 b6 b7 : UInt8) :
   dsimp [toBytesBE64, ofBytesBE64]
   simp [UInt64.toNat_ofNat]
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩ <;>
-    (apply uint8_eq_of_toNat_eq; simp [UInt8.toNat_ofNat]; omega)
+    (apply uint8_eq_of_toNat_eq; simp; omega)
 
 /-! ## `WordBytes` instance roundtrip laws
 
@@ -326,7 +324,8 @@ theorem toWordListLE_cons {W : Type} [inst : WordBytes W] {front rest : List UIn
       rw [← hlen]; exact take_prefix_exact (b :: t) rest
     have h2 : ((b :: t) ++ rest).drop inst.byteWidth = rest := by
       rw [← hlen]; exact drop_prefix_exact (b :: t) rest
-    -- toWordListLE uses well-founded recursion; unfold via equation lemma, then rewrite
+    -- toWordListLE uses well-founded recursion; normalize to cons form, then unfold
+    rw [show (b :: t) ++ rest = b :: (t ++ rest) from rfl]
     simp only [toWordListLE]
     rw [show b :: (t ++ rest) = (b :: t) ++ rest from rfl, h1, h2]
 
@@ -345,7 +344,7 @@ theorem toWordListLE_flatMap_toBytesLE {W : Type} [inst : WordBytes W]
 /-! ## Auxiliary induction for the reverse roundtrip
 We prove the reverse roundtrip by induction on the number of words in the byte list. -/
 private theorem flatMap_toWordListLE_aux {W : Type} [inst : WordBytes W]
-    (hlen_w : ∀ w : W, (inst.toBytesLE w).length = inst.byteWidth)
+    (_hlen_w : ∀ w : W, (inst.toBytesLE w).length = inst.byteWidth)
     (hrt2 : ∀ bs : List UInt8, bs.length = inst.byteWidth → inst.toBytesLE (inst.ofBytesLE bs) = bs) :
     ∀ n : Nat, ∀ bytes : List UInt8, bytes.length = n * inst.byteWidth →
       (toWordListLE bytes : List W).flatMap inst.toBytesLE = bytes := by
