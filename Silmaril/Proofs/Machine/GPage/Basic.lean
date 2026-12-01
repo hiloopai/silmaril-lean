@@ -32,6 +32,7 @@ universe u v
 
 namespace Silmaril.Proofs.Machine.GPage
 
+open Silmaril.Machine (GPage)
 open Silmaril.Machine.GPage
 open Silmaril.Machine.Page
 

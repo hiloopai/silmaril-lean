@@ -77,7 +77,7 @@ logical extent.
 
 universe u v
 
-namespace Silmaril.Machine.GPage
+namespace Silmaril.Machine
 
 open Silmaril.Machine.Page
 
@@ -203,4 +203,4 @@ def GPage.ofPage : {h : Nat} → Page h → GPage UInt8 h
   | _, .uniform b  => .uniform b
   | _, .branch l r => .branch (ofPage l) (ofPage r)
 
-end Silmaril.Machine.GPage
+end Silmaril.Machine

@@ -69,7 +69,7 @@ All examples use abstract indices only. No Linux mapping / address semantics.
 
 universe u
 
-namespace Silmaril.Machine.Arena
+namespace Silmaril.Machine
 
 open Silmaril.Machine.GPage
 open Silmaril.Machine.Page
@@ -238,4 +238,4 @@ example : (sparsePermPage2).readFin ⟨100, by norm_num⟩ = true := by decide +
 
 end Examples
 
-end Silmaril.Machine.Arena
+end Silmaril.Machine
