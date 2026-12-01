@@ -1420,6 +1420,22 @@ The continuation cannot jump back to its own label.
     or keys that use a pure answer.
   [Dead replies](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/DeadReply/Thms.lean) ·
   [Empty-reply example](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/DeadReply/Example/Thms.lean)
+- Queries keyed on a sum payload. `AdaptiveSum.sumCase_lists_iff` covers
+  `case f(arg) of inl a ⇒ bindQueries ql bl | inr b ⇒ bindQueries qr br`.
+  Branch keys may use the payload. Branch queries must not use `f`, must have
+  non-product results, and bodies must be product-calling. Such programs are
+  valid-equal exactly when natively equal.
+  - To test a branch at payload `v`, an admissible choice is overridden at the
+    evaluated key of `f(arg)` to answer `v`.
+  - The branches avoid `f`, so their runs are unchanged by an explicit choice
+    agreement (`mrun_congr_avoid`). `lists_reflect_runs` then applies.
+  - In `AdaptiveSum.Example`, `case find(x) of inl a ⇒ look(a)` sending
+    `look`'s payload is separated from sending `find`'s (`looked_ne_found`).
+  - Limits:
+    - branch queries reusing `f` could alias the prefix key and are excluded;
+    - only one adaptive layer is covered.
+  [Payload-keyed queries](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/AdaptiveSum/Thms.lean) ·
+  [Looking up a payload](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/AdaptiveSum/Example/Thms.lean)
 - Named free contexts, over any name type, are handled through closing; every
   primitive is still effectful. `Stop.Named.NamedValid` is the existing named
   LetIter validity `RepairedNamedLocallySmallValidity` of the embedded
