@@ -1436,6 +1436,27 @@ The continuation cannot jump back to its own label.
     - only one adaptive layer is covered.
   [Payload-keyed queries](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/AdaptiveSum/Thms.lean) ·
   [Looking up a payload](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/AdaptiveSum/Example/Thms.lean)
+- Payload-keyed queries reusing the prefix operator.
+  - `AdaptiveAlias.sumCase_keys_iff`: branch queries may reuse `f` at any
+    typed key other than the weakened prefix key `branchKey f arg`.
+    - At a separated branch environment distinct typed keys have distinct
+      codes. This includes `f(payload)` against `f(arg)`, which alias
+      elsewhere.
+    - So overriding one admissible choice at the evaluated prefix key leaves
+      every branch answer unchanged (`pin_agree_key`).
+  - `AdaptiveAlias.alias_collapse`: an exactly repeated prefix query at the
+    head of its left branch is natively the known injection `inl a`, by
+    `letBeta` and `case_known`.
+  - In `AdaptiveAlias.Example`:
+    - sending `find(a)`'s payload is separated from sending `a`
+      (`second_ne_first`);
+    - repeating `find(x)` and sending its payload is natively equal to
+      sending `a` (`again_equiv`).
+  - Scope:
+    - repeats are collapsed only at the head of the left branch;
+    - general mixed lists and further adaptive layers are not assembled.
+  [Reusing the prefix operator](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/AdaptiveAlias/Thms.lean) ·
+  [Looking up again](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/AdaptiveAlias/Example/Thms.lean)
 - Named free contexts, over any name type, are handled through closing; every
   primitive is still effectful. `Stop.Named.NamedValid` is the existing named
   LetIter validity `RepairedNamedLocallySmallValidity` of the embedded
