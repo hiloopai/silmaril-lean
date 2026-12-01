@@ -91,15 +91,54 @@ mod tests {
         let cas = Arc::new(MemoryCas::default());
         let root = Map::empty(cas.clone()).unwrap().root();
         let value = super::super::store::record(cas.as_ref(), root).unwrap();
-        let (cid, bytes) = encode(&value).unwrap();
-        let vector = &golden["vectors"][0];
-        assert_eq!(crate::project::hash::hex(&bytes), vector["cbor_hex"]);
-        assert_eq!(cid.to_string(), vector["drisl_cid"]);
-        assert_eq!(Blake3::of(&bytes).to_string(), vector["raw_cid"]);
-        assert_eq!(decode(cid, &bytes).unwrap(), value);
-        let mut tampered = bytes;
-        tampered[0] ^= 1;
-        assert!(decode(cid, &tampered).is_err());
+        let expected = [
+            "empty_lexicon_prolly_map",
+            "project_ok_snapshot",
+            "project_ok_projection",
+            "trust_core_v1",
+        ];
+        let vectors = golden["vectors"].as_array().unwrap();
+        assert_eq!(
+            vectors
+                .iter()
+                .map(|vector| vector["kind"].as_str().unwrap())
+                .collect::<Vec<_>>(),
+            expected
+        );
+        for vector in vectors {
+            let kind = vector["kind"].as_str().unwrap();
+            let bytes = data_encoding::HEXLOWER
+                .decode(vector["cbor_hex"].as_str().unwrap().as_bytes())
+                .unwrap();
+            let cid = vector["drisl_cid"].as_str().unwrap().parse().unwrap();
+            let record = decode(cid, &bytes).unwrap();
+            assert_eq!(encode(&record).unwrap(), (cid, bytes.clone()), "{kind}");
+            assert_eq!(Blake3::of(&bytes).to_string(), vector["raw_cid"], "{kind}");
+            match kind {
+                "empty_lexicon_prolly_map" => {
+                    assert_eq!(cid, root);
+                    assert_eq!(record, value);
+                }
+                _ => {
+                    let Value::Map(record) = record else {
+                        panic!("expected {kind} map")
+                    };
+                    let suffix = match kind {
+                        "project_ok_snapshot" => "snapshot",
+                        "project_ok_projection" => "projection",
+                        "trust_core_v1" => "trust",
+                        _ => unreachable!(),
+                    };
+                    assert_eq!(
+                        record["$type"],
+                        string(format!("vc.cov.silmaril.project.{suffix}.v1"))
+                    );
+                }
+            }
+            let mut tampered = bytes;
+            tampered[0] ^= 1;
+            assert!(decode(cid, &tampered).is_err(), "{kind}");
+        }
         for vector in golden["negative"].as_array().unwrap() {
             let bytes = data_encoding::HEXLOWER
                 .decode(vector["cbor_hex"].as_str().unwrap().as_bytes())
@@ -107,14 +146,6 @@ mod tests {
             let cid = Link::of(Codec::Drisl, HashFn::Blake3, &bytes);
             assert!(decode(cid, &bytes).is_err(), "{}", vector["kind"]);
         }
-        let snapshot = &golden["vectors"][1];
-        let bytes = data_encoding::HEXLOWER
-            .decode(snapshot["cbor_hex"].as_str().unwrap().as_bytes())
-            .unwrap();
-        let cid = snapshot["drisl_cid"].as_str().unwrap().parse().unwrap();
-        let record = decode(cid, &bytes).unwrap();
-        assert_eq!(encode(&record).unwrap(), (cid, bytes.clone()));
-        assert_eq!(Blake3::of(&bytes).to_string(), snapshot["raw_cid"]);
         let link = Value::Link(root);
         assert!(
             Value::decode_with_profile(&link.encode().unwrap(), DecodeProfile::Strict).is_err()

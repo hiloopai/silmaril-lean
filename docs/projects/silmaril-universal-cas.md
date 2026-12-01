@@ -107,8 +107,19 @@ numbers by opening the parent index.
 The trust record wraps the frozen JSON export from
 [Silmaril PR #124](https://github.com/hiloopai/silmaril-lean/pull/124).
 The export and optional exclusions sidecar keep their exact bytes. The
-sidecar binds its exclusions to the export's SHA-256 digest. The producer
-records the input digests, including `policy.toml`. A violations map,
+sidecar's `export_sha256` binds its exclusions to the export bytes.
+
+| Trust field | Keys |
+| --- | --- |
+| `producer` | `tool`, `profile`, `ceiling`, `main_module`, all required strings |
+| `inputs` | Optional SHA-256 strings `policy_toml_sha256`, `regions_toml_sha256`, `lean_toolchain_sha256`, `exclusions_sha256`, and optional short string `policy_pin` (for example `0294950de3d882b2`). Absent or null export values are omitted. |
+| `summary` | Exactly nine integers, `procedure_count`, `set_count`, `policy_count`, `module_count`, `use_count`, `decl_count`, `violation_count`, `unresolved_count`, `excluded_count`. |
+
+`exclusions_sha256` binds the export's `scripts/trust-profile-exclude.txt`
+input. Summary counts describe the frozen export. `violation_count` counts
+every violation entry across all declarations, including declarations
+covered by a sidecar. `excluded_count` counts entries in the export's
+`excluded` array. A violations map,
 when present, uses declaration names as printable Lexicon keys.
 Report-only mode records the export's findings. Strict mode requires
 matching inputs and complete evidence without remaining violations. The

@@ -22,6 +22,20 @@ fn fixture() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/project/ok")
 }
 
+fn golden_vector(kind: &str) -> serde_json::Value {
+    let golden: serde_json::Value = serde_json::from_str(include_str!(
+        "../../../docs/schemas/silmaril-cas-golden-vectors.v1.json"
+    ))
+    .unwrap();
+    golden["vectors"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|vector| vector["kind"] == kind)
+        .unwrap()
+        .clone()
+}
+
 #[test]
 fn dump_projection_car_and_materialization() {
     let fixture = fixture();
@@ -39,6 +53,23 @@ fn dump_projection_car_and_materialization() {
     let snapshot = snapshot.trim();
     assert!(snapshot.starts_with("bafyr4i"));
     assert!(tool(&["verify", snapshot, "--store", &store]).contains(" blocks "));
+    let mut car = covalence_cas_car::CarV2Reader::open(
+        fs::File::open(temp.path().join("snapshot.car")).unwrap(),
+        &Default::default(),
+    )
+    .unwrap();
+    use covalence_lib_dasl::Value;
+    let bytes = car.get_block(&snapshot.parse().unwrap()).unwrap().unwrap();
+    let Value::Map(root) = Value::decode(&bytes).unwrap() else {
+        panic!("expected snapshot map")
+    };
+    let Value::Link(projection) = root["projection"] else {
+        panic!("expected projection link")
+    };
+    let bytes = car.get_block(&projection.into()).unwrap().unwrap();
+    let golden = golden_vector("project_ok_projection");
+    assert_eq!(projection.to_string(), golden["drisl_cid"]);
+    assert_eq!(data_encoding::HEXLOWER.encode(&bytes), golden["cbor_hex"]);
     let inspect = tool(&["inspect", snapshot, "--store", &store]);
     assert!(inspect.contains("object_index"));
     for verified in [false, true] {
@@ -543,16 +574,9 @@ fn frozen_trust_status_and_exclusion_digest() {
     fs::write(path.join("policy.toml"), policy).unwrap();
     let export = path.join("trust.json");
     let side = path.join("trust.json.exclusions.json");
-    let mut record = serde_json::json!({
-        "schema": "silmaril.trust-core.v1",
-        "producer": { "tool": "Silmaril.Prelude.Trust.Export (#trust_export)", "profile": "default" },
-        "inputs": { "policy_toml_sha256": hex(policy) },
-        "toolchain": "leanprover/lean4:test",
-        "modules": [], "procedures": [], "sets": [], "policies": [], "uses": [], "excluded": [],
-        "unresolved": [],
-        "declarations": [{ "decl": "Demo.thm", "module": "Demo", "violations": [], "unverified_native": [] }]
-    });
-    fs::write(&export, serde_json::to_vec(&record).unwrap()).unwrap();
+    let fixture = include_bytes!("cas-fixtures/trust-core-v1.json");
+    let mut record: serde_json::Value = serde_json::from_slice(fixture).unwrap();
+    fs::write(&export, fixture).unwrap();
     let store = format!("dir:{}", path.join("blocks").display());
     let args = [
         "pack",
@@ -565,11 +589,116 @@ fn frozen_trust_status_and_exclusion_digest() {
     ];
     let mut strict = args.to_vec();
     strict.push("--strict-trust");
-    tool(&strict);
-    record["declarations"][0]["violations"] = serde_json::json!(["axiom OutsidePolicy"]);
+    let read = |cid: covalence_lib_cid::Cid<covalence_lib_cid::Bdasl>| {
+        let digest = data_encoding::BASE32_NOPAD
+            .encode(cid.digest())
+            .to_ascii_lowercase();
+        fs::read(path.join("blocks/blake3").join(digest).join("bytes")).unwrap()
+    };
+    let counters = [
+        "procedure_count",
+        "set_count",
+        "policy_count",
+        "module_count",
+        "use_count",
+        "decl_count",
+        "violation_count",
+        "unresolved_count",
+        "excluded_count",
+    ];
+    use covalence_lib_dasl::Value;
+    let check = |args: &[&str],
+                 enforcement: &str,
+                 status: &str,
+                 violations: i64,
+                 unresolved: i64,
+                 sidecar: bool| {
+        let snapshot = tool(args);
+        let Value::Map(snapshot) = Value::decode(&read(snapshot.trim().parse().unwrap())).unwrap()
+        else {
+            panic!("expected snapshot map")
+        };
+        let Value::Link(cid) = snapshot["trust"] else {
+            panic!("expected trust link")
+        };
+        let bytes = read(cid);
+        let Value::Map(trust) = Value::decode(&bytes).unwrap() else {
+            panic!("expected trust map")
+        };
+        assert_eq!(
+            trust["producer"],
+            Value::Map(
+                [
+                    ("tool", "Silmaril.Prelude.Trust.Export (#trust_export)"),
+                    ("profile", "default"),
+                    ("ceiling", "local"),
+                    ("main_module", "Demo"),
+                ]
+                .into_iter()
+                .map(|(key, value)| (key.into(), Value::String(value.into())))
+                .collect()
+            )
+        );
+        assert_eq!(trust["enforcement"], Value::String(enforcement.into()));
+        assert_eq!(trust["status"], Value::String(status.into()));
+        let export: serde_json::Value =
+            serde_json::from_slice(&fs::read(&export).unwrap()).unwrap();
+        let decl_count = i64::try_from(export["declarations"].as_array().unwrap().len()).unwrap();
+        assert_eq!(
+            trust["summary"],
+            Value::Map(
+                counters
+                    .into_iter()
+                    .zip([1, 1, 1, 2, 1, decl_count, violations, unresolved, 1])
+                    .map(|(key, count)| (key.into(), Value::Integer(count)))
+                    .collect()
+            )
+        );
+        assert_eq!(trust.contains_key("exclusions_blob"), sidecar);
+        assert_eq!(trust.contains_key("violations_map"), status == "violations");
+        let Value::Map(inputs) = &trust["inputs"] else {
+            panic!("expected trust inputs")
+        };
+        assert_eq!(
+            inputs["policy_pin"],
+            Value::String("0294950de3d882b2".into())
+        );
+        assert_eq!(inputs["policy_toml_sha256"], Value::String(hex(policy)));
+        assert_eq!(
+            inputs.get("exclusions_sha256"),
+            path.join("scripts/trust-profile-exclude.txt")
+                .is_file()
+                .then(|| Value::String(hex(b"Demo.ProfileTests\n")))
+                .as_ref()
+        );
+        if let Some(Value::Link(map)) = trust.get("violations_map") {
+            let node = Value::decode(&read(*map)).unwrap();
+            let Value::Map(node) = node else {
+                panic!("expected violations leaf")
+            };
+            assert_eq!(
+                node["entries"],
+                Value::List(vec![Value::List(vec![
+                    Value::Bytes(b"Demo.thm".to_vec().into()),
+                    Value::List(vec![
+                        Value::String("axiom OutsidePolicy".into()),
+                        Value::String("axiom AnotherOutsidePolicy".into())
+                    ]),
+                ])])
+            );
+        }
+        (cid, bytes)
+    };
+    let (cid, bytes) = check(&args, "report_only", "verified", 0, 0, false);
+    let golden = golden_vector("trust_core_v1");
+    assert_eq!(cid.to_string(), golden["drisl_cid"]);
+    assert_eq!(data_encoding::HEXLOWER.encode(&bytes), golden["cbor_hex"]);
+    check(&strict, "strict", "verified", 0, 0, false);
+    record["declarations"][0]["violations"] =
+        serde_json::json!(["axiom OutsidePolicy", "axiom AnotherOutsidePolicy"]);
     let bytes = serde_json::to_vec(&record).unwrap();
     fs::write(&export, &bytes).unwrap();
-    tool(&args);
+    check(&args, "report_only", "violations", 2, 0, false);
     let run_fail = |args: &[&str], expected: &str| {
         let output = Command::new(env!("CARGO_BIN_EXE_silmaril-project"))
             .arg("cas")
@@ -590,10 +719,48 @@ fn frozen_trust_status_and_exclusion_digest() {
         "exclusions": [{ "module": "Demo", "reason": "deliberate negative fixture" }]
     });
     fs::write(&side, serde_json::to_vec(&exclusions).unwrap()).unwrap();
-    tool(&strict);
+    check(&strict, "strict", "verified", 2, 0, true);
     exclusions["export_sha256"] = serde_json::json!("bad digest");
     fs::write(&side, serde_json::to_vec(&exclusions).unwrap()).unwrap();
     run_fail(&args, "sidecar does not match export digest");
+    fs::remove_file(&side).unwrap();
+    record["declarations"][0]["violations"] = serde_json::json!([]);
+    record["declarations"][0]["unverified_native"] =
+        serde_json::json!([{"procedure": "demo.bytes", "axiom": "Demo.native"}]);
+    record["unresolved"] = serde_json::json!([{"set": "default", "name": "demo.unimplemented"}]);
+    fs::write(&export, serde_json::to_vec(&record).unwrap()).unwrap();
+    check(&args, "report_only", "incomplete", 0, 1, false);
+    run_fail(&strict, "status incomplete");
+    record["declarations"][0]["unverified_native"] = serde_json::json!([]);
+    record["unresolved"] = serde_json::json!([]);
+    let profile_bytes = b"Demo.ProfileTests\n";
+    record["inputs"]["exclusions_sha256"] = serde_json::json!(hex(profile_bytes));
+    fs::write(&export, serde_json::to_vec(&record).unwrap()).unwrap();
+    run_fail(&strict, "status incomplete");
+    fs::create_dir(path.join("scripts")).unwrap();
+    fs::write(
+        path.join("scripts/trust-profile-exclude.txt"),
+        profile_bytes,
+    )
+    .unwrap();
+    check(&strict, "strict", "verified", 0, 0, false);
+    // Generated Lean declaration names can repeat across modules in the frozen export.
+    let mut repeated = record["declarations"][0].clone();
+    repeated["module"] = serde_json::json!("Demo.Support");
+    repeated["violations"] = serde_json::json!(["axiom AnotherOutsidePolicy"]);
+    record["declarations"][0]["violations"] = serde_json::json!(["axiom OutsidePolicy"]);
+    record["declarations"]
+        .as_array_mut()
+        .unwrap()
+        .push(repeated);
+    fs::write(&export, serde_json::to_vec(&record).unwrap()).unwrap();
+    check(&args, "report_only", "violations", 2, 0, false);
+    for field in ["tool", "profile", "ceiling", "main_module"] {
+        let mut invalid = record.clone();
+        invalid["producer"].as_object_mut().unwrap().remove(field);
+        fs::write(&export, serde_json::to_vec(&invalid).unwrap()).unwrap();
+        run_fail(&args, &format!("missing field `{field}`"));
+    }
 }
 
 #[test]
