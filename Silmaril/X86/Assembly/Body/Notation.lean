@@ -122,8 +122,10 @@ macro "x86body% " "[" lines:str,* "]" : term => do
 -- Hex literals (0x…) are a single Lean numeric token; `0xffffffff` works
 -- without special treatment.  Signed immediates outside the 32-bit range are
 -- caught by the validator.  Instructions whose operand shape lies outside
--- these four rules (memory operands, three-operand forms) must use a string
--- form.
+-- these four rules (memory operands, three-operand forms, label references,
+-- shifts, conditional jumps) must use a string form.  Using a string form does
+-- not bypass the decoder or profile: all three entry points apply the same
+-- `Assembly.parse` grammar and `checkProfile` restrictions.
 --
 -- Missing comma: Lean's parser raises a parse error (no matching x86BodyLine
 -- rule) before the macro runs.  Profile violations are reported at the
@@ -161,11 +163,10 @@ private def x86BodyLineStr (stx : TSyntax `x86BodyLine) : MacroM String := do
 Instructions are whitespace-separated; no explicit separator is required.
 Operand-shape errors are caught by Lean's parser; profile errors name the instruction index. -/
 macro "x86asm% " "{" lines:x86BodyLine* "}" : term => do
-  let elems := lines
   -- Reconstruct each line, then run an individual parse check for precise error
   -- attribution on lines that reconstruct a known-bad string.
   let mut lineStrs : Array String := #[]
-  for stx in elems do
+  for stx in lines do
     let s ← x86BodyLineStr stx
     -- The reconstructed string should always parse; this guard catches internal
     -- inconsistencies and surfaces them at the right source location.
