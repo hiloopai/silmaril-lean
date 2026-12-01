@@ -12,7 +12,7 @@ open Silmaril.Isotope.LetIter.Semantics.Categorical.Syntactic
   (RepairedLocallySmallValidity abortEquiv_iff_repairedLocallySmallValidity)
 
 variable {τ Φ ε : Type} [TypeFormers τ] [HasTy Φ τ] [HasEff Φ ε]
-  [SemilatticeSup ε] [OrderBot ε] [OrderTop ε] [EffectIteration ε]
+  [SemilatticeSup ε] [OrderBot ε] [EffectIteration ε]
 
 theorem defaultReflection_iff_abortSequence_proof (pe : ε) :
     (∀ {n : Nat} {β : BoundCtx τ n} {A : τ} {e : ε}
@@ -28,7 +28,9 @@ theorem defaultReflection_iff_abortSequence_proof (pe : ε) :
     obtain ⟨d⟩ := Derivation.ofHasType ht
     let da := Derivation.abort (C := A) d
     let db := Derivation.let₁ d (Derivation.abort (C := A) (.bv (ι := 0)))
-    exact reflection ⟨_, da.toHasType.hasTypeEffect_top⟩ ⟨_, db.toHasType.hasTypeEffect_top⟩ da db
+    -- Both witnesses fit under the scrutinee's own effect; no top effect is needed.
+    exact reflection (e := t.effect) ⟨_, da.toHasType, le_rfl⟩
+      ⟨_, db.toHasType, sup_le le_rfl bot_le⟩ da db
       ((abortEquiv_iff_repairedLocallySmallValidity pe da db).mp (.sequence ht))
   · intro sequence n β A e a b da db valid
     exact ((abortEquiv_iff_repairedLocallySmallValidity pe da db).mpr valid).toEquiv_of_sequence

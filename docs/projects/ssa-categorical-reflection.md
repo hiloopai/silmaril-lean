@@ -152,10 +152,17 @@ The facade states nothing for other type formers; use `Complete` for them.
 [Free-code relation][free-code] · [Legacy witness][free-code-example]
 
 The theorem covers the full term grammar at every common endpoint bound `e`.
-At `e = ⊤`, `HasType.hasTypeEffect_top` supplies the effect-typing witness.
-The primitive purity test `pe` is independent of `e`.
+The primitive purity test `pe` is independent of `e`. No top effect is
+assumed. The repaired characterization `abortEquiv_iff_repairedLocallySmallValidity`
+mentions no effect bound, and neither the closed characteristic model nor the
+`CategoricalEquations`, `Named` and `Ambient` APIs use `OrderTop`. An exactly
+typed term is an endpoint at any bound above its structural effect, for
+example its own effect (`HasEffect.inferred`). `HasType.hasTypeEffect_top` is
+only a convenience when the order has a top.
 `defaultReflection_iff_abortSequence` identifies the law needed for the
-historical exact relation to reflect validity across these fibers.
+historical exact relation to reflect validity across these fibers. It assumes
+no top either: each sequencing witness is typed at its scrutinee's own effect.
+For named free contexts with hidden slots, use the `Named.Ambient` API above.
 [Repaired completeness][iter-repaired] · [Exact relation criterion][iter-criterion]
 
 The remaining entry-let errata gap is the product-destructuring counterexample

@@ -12,12 +12,14 @@ namespace Silmaril.Isotope.LetIter.LocallyNameless.Intrinsic
 open Silmaril.Isotope.LetIter.Semantics.Categorical.Syntactic (RepairedLocallySmallValidity)
 
 variable {τ Φ ε : Type} [TypeFormers τ] [HasTy Φ τ] [HasEff Φ ε]
-  [SemilatticeSup ε] [OrderBot ε] [OrderTop ε] [EffectIteration ε]
+  [SemilatticeSup ε] [OrderBot ε] [EffectIteration ε]
 
 /-- At a fixed small signature, categorical validity reflects into exact
 native equivalence at every endpoint effect bound precisely when exact
 equivalence already sequences every empty scrutinee. The free context is
-empty, the bound context is arbitrary, and endpoints may contain iteration. -/
+empty, the bound context is arbitrary, and endpoints may contain iteration.
+The effect order needs no top: each sequencing witness is typed at the
+scrutinee's own structural effect. -/
 theorem defaultReflection_iff_abortSequence (pe : ε) :
     (∀ {n : Nat} {β : BoundCtx τ n} {A : τ} {e : ε}
       (a b : Term Φ (Ctx.nil : Ctx Empty τ) β A e)
