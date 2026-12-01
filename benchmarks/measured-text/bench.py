@@ -406,7 +406,8 @@ def summarize(options):
         if mode == "build" and any(k[2] == "decode" for k in cell):
             print("| *decode only* | " + show("build", "flat", "decode") + " |" * len(queries))
         for rep in REPS:
-            print(f"| `{rep}` | " + " | ".join(show(mode, rep, q) for q in queries) + " |")
+            if any(k[:2] == (mode, rep) for k in cell):
+                print(f"| `{rep}` | " + " | ".join(show(mode, rep, q) for q in queries) + " |")
 
 
 def summarize_native(options):

@@ -93,8 +93,8 @@ splits words throughout. Representations that scan bytes share one streaming cou
   In `prebuilt` mode the representation is a literal term in the file. That term contains
   the `KTokens` trees and the `KLBytes`/`KWBytes` caches as numerals. Its proofs are
   checked before the timer starts, by `#kernel_refl`, which is kernel `Eq.refl` (setup, not
-  timed). A prebuilt cache therefore makes `kwbytes` `counts` free *by design*; the
-  table labels it as a cache read.
+  timed). A prebuilt cache therefore makes `kwbytes` `counts` free *by design*. Read that cell as a
+  cache read, not as a faster scan.
 * **Laziness.** The kernel reduces to weak head normal form on demand. A `build` case pays
   only for the parts of the construction that its query forces. For example, `line` on
   `listKtok` builds only the tree of the line it returns. Compiled code is strict and builds
@@ -176,8 +176,9 @@ a subset. A full `kernel` run at 32 and 128 lines starts 486 processes.
   into it. Every module this benchmark imports is byte-identical in the two trees. The later
   commits on `main` add files only.
 * Machine: 18-vCPU x86-64 Linux sandbox under gVisor (CPU model not reported), 328 GiB of
-  memory. All runs were sequential. A one-minute smoke test overlapped with part of the
-  kernel matrix.
+  memory. Cases ran one at a time. A one-minute smoke test overlapped with part of the
+  primary kernel matrix, and a few-second `lake build` and `Queries.lean` check overlapped
+  with the 512-line run.
 * Raw output: [`results-2026-12-01-kernel.csv`](results-2026-12-01-kernel.csv) (486 runs,
   all `ok`) and [`results-2026-12-01-native.csv`](results-2026-12-01-native.csv) (240 runs,
   all `ok`). The tables below come from `bench.py summarize` and `bench.py
@@ -259,7 +260,46 @@ What these numbers show, for this corpus and toolchain:
 
 ### Kernel scaling sample (512 lines, optional)
 
-Not recorded yet. Run it with the optional command above; each case takes 15–75 s.
+One run per case, at 512 lines (33,365 bytes), with a 300 s limit. Raw output:
+[`results-2026-12-01-kernel-512.csv`](results-2026-12-01-kernel-512.csv). Processes took up
+to 83 s of wall time and 5.9 GiB peak RSS.
+
+build, kernel ms at 512 lines:
+
+| representation | counts | line | edit | join | joinCounts |
+|---|---:|---:|---:|---:|---:|
+| *decode only* | 5,922.1 | | | | |
+| `flat` | 13,923.7 | 7,465.2 | 22,126.3 | 13,291.8 | 12,607.4 |
+| `lines` | deep-recursion | deep-recursion | deep-recursion | 14,660.8 | 14,645.9 |
+| `chunks` | deep-recursion | deep-recursion | deep-recursion | 20,544.6 | 20,558.1 |
+| `ktokLines` | deep-recursion | deep-recursion | deep-recursion | 15,398.4 | 15,342.2 |
+| `listKtok` | deep-recursion | deep-recursion | deep-recursion | 33,759.0 | 33,459.3 |
+| `ktokKtok` | deep-recursion | deep-recursion | deep-recursion | 34,761.0 | 34,712.3 |
+| `klbytes` | 14,828.9 | 8,851.3 | 24,286.4 | 14,932.8 | 13,344.0 |
+| `kwbytes` | 14,971.2 | 8,780.2 | 26,824.7 | 15,806.0 | 13,619.1 |
+
+prebuilt, kernel ms at 512 lines:
+
+| representation | counts | line | edit | join | joinCounts |
+|---|---:|---:|---:|---:|---:|
+| `flat` | 3,330.8 | 1,234.7 | 10,287.5 | 4,453.4 | 3,673.7 |
+| `lines` | 3,190.9 | 24.7 | 3,146.6 | 3,237.4 | 3,293.9 |
+| `chunks` | 3,091.3 | 35.0 | 3,282.8 | 3,196.7 | 3,194.0 |
+| `ktokLines` | 3,109.1 | 5.8 | 3,687.0 | 3,716.9 | 3,765.9 |
+| `listKtok` | 5,077.9 | 18.9 | 5,133.3 | 5,193.1 | 5,158.5 |
+| `ktokKtok` | 5,126.0 | 7.2 | 5,650.6 | 5,719.1 | 5,720.2 |
+| `klbytes` | 10,690.1 | 8,433.4 | 24,089.6 | 11,529.7 | 9,814.0 |
+| `kwbytes` | 0.4 | 8,622.7 | 26,662.5 | 3,083.9 | 0.6 |
+
+* **Limit.** The 15 `deep-recursion` cells are the kernel's `deep recursion detected`
+  error, under `maxRecDepth 100000` and a 32 MiB stack. Each of them applies
+  `ByteText.lines` to the whole 33 KB source. The build-mode `join` cases apply it to the
+  11 KB and 22 KB halves, and they pass. Prebuilt inputs avoid the problem, so the nested
+  representations at this size were measured only in prebuilt mode and in `join`.
+* Across 33 / 129 / 513 logical lines, prebuilt line lookup takes 4.0 / 4.3 / 5.8 ms for
+  `ktokLines`, 4.1 / 10.3 / 24.7 ms for `lines` and 59 / 235 / 1,235 ms for `flat`.
+  Prebuilt `kwbytes` `counts` stays at 0.4 ms. The `KBytes`-backed line lookup grows to
+  8.4–8.6 s.
 
 ### Compiled comparator (separate program; not comparable with the kernel tables)
 
