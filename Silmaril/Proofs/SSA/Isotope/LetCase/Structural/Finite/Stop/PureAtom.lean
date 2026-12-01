@@ -64,11 +64,11 @@ abbrev FAssign (Φ : Type) [HasTy Φ (Ty α)] [HasEff Φ ε] (pe : ε) {m : Nat}
     (β : BoundCtx (Ty α) m) (Δ : BoundCtx (Ty α) n) :=
   (i : Fin m) → Free Φ pe Δ (β.get i)
 
-def FAssign.terms {m : Nat} {β : BoundCtx (Ty α) m} (σ : FAssign Φ pe β Δ) :
+@[expose] def FAssign.terms {m : Nat} {β : BoundCtx (Ty α) m} (σ : FAssign Φ pe β Δ) :
     Fin m → Tm Empty Φ n :=
   fun i => (σ i).term
 
-def FAssign.snoc {m : Nat} {β : BoundCtx (Ty α) m} {A : Ty α} (σ : FAssign Φ pe β Δ)
+@[expose] def FAssign.snoc {m : Nat} {β : BoundCtx (Ty α) m} {A : Ty α} (σ : FAssign Φ pe β Δ)
     (v : Free Φ pe Δ A) : FAssign Φ pe (β.snoc A) Δ :=
   Fin.cases v σ
 
@@ -152,7 +152,7 @@ section Replay
 
 variable {n : Nat} {Δ : BoundCtx (Ty α) n}
 
-private theorem replay_pair {m : Nat} {β : BoundCtx (Ty α) m} {A B D : Ty α}
+theorem replay_pair {m : Nat} {β : BoundCtx (Ty α) m} {A B D : Ty α}
     {k : Tm Empty Φ (m + 2)} (σ : FAssign Φ pe β Δ) (a : Free Φ pe Δ A) (b : Free Φ pe Δ B)
     (hk : HasType Φ Γ₀ ((β.snoc A).snoc B) k D) :
     Equiv pe Γ₀ Δ
@@ -369,7 +369,7 @@ theorem eval_effectful {f : Φ} (hf : ¬ IsPure pe f) (x : CVal α Φ (instrSrc 
   classical
   simp only [codeModel, hf, ite_false]
 
-private theorem crun_var (i : Fin n) {B : Ty α} (h : Δ.get i = B) (ρ : BoundEnv (CVal α Φ) Δ) :
+theorem crun_var (i : Fin n) {B : Ty α} (h : Δ.get i = B) (ρ : BoundEnv (CVal α Φ) Δ) :
     crun pe (varDerivation (Φ := Φ) i h) ρ = pure (cast (congrArg (CVal α Φ) h) (ρ i)) := by
   subst h
   rfl

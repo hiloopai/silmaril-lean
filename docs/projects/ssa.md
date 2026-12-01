@@ -890,6 +890,34 @@ The continuation cannot jump back to its own label.
     `join` observes the order of its arguments.
   [Pure atom reflection](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/Thms.lean) ·
   [Pure atom example](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/Example/Thms.lean)
+- Mixed continuations with declared-pure atom results, at the empty free
+  context and an atomic bound context. Terms are arbitrary: a request's reply
+  may feed declared-pure calls whose results later requests consume.
+  `PureAtom.Mixed.abortEquiv_iff_validAt` proves `AbortEquiv pe` equals the
+  unchanged `Stop.Pure.ValidAt pe` under `PureAtomic pe`.
+  - `Mixed.normalize` replays every term natively to a head `PHead`. A head is
+    a `Free` return, or an effectful request with a `Free` argument and one
+    head per reply shape. Declared-pure calls become application nodes and
+    are never requests.
+  - `abortEquiv_of_crun` separates heads in the code model of `PureAtom`.
+    - Inputs are `Code.input k` with distinct tags below a bound.
+    - Each reply shape receives fresh input tags at and above that bound.
+      These are distinct from the earlier inputs and, by constructor, from
+      every application code.
+    - Continuations are compared at those replies and reassembled by
+      `shape_ext_at`, shape extensionality at any purity test. Its
+      structural equations call no primitive and are transported from the
+      all-effectful signature.
+  - Not covered: non-atomic bound contexts, named free contexts, and
+    declared-pure results other than atoms.
+  - In `Mixed.Example`, `ask` replies with an atom, `succ` is declared pure
+    and `send` consumes an atom.
+    - Binding `succ` of the reply before sending it replays natively
+      (`askBindSend_abortEquiv`).
+    - Sending `succ` of the reply is separated from sending `succ` of the
+      original input (`reply_ne_input`).
+  [Mixed reflection](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/Mixed/Thms.lean) ·
+  [Reply versus input](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/Mixed/Example/Thms.lean)
 - Named free contexts, over any name type, are handled through closing; every
   primitive is still effectful. `Stop.Named.NamedValid` is the existing named
   LetIter validity `RepairedNamedLocallySmallValidity` of the embedded
