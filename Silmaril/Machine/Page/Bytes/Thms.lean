@@ -26,13 +26,15 @@ definitions.
 
 * `toByteArray_size` — `(p.toByteArray).size = 2^h`.
 * `toByteArray_readFin` — `(p.toByteArray)[i.val] = p.readFin i`.
+* `ofByteArray_readFin` — `(Page.ofByteArray a ha).readFin i = a[i.val]`.
 
 ## KBytesPage encoder/decoder laws
 
 * `toKBytesPage_toList` — `p.toKBytesPage.bytes.toList = p.toList`.
 * `toKBytesPage_readFin` — `UInt8.ofNat (p.toKBytesPage.bytes.byte i.val) = p.readFin i`.
-* `toPage_readFin` — `(k.toPage).readFin i = UInt8.ofNat (k.bytes.byte i.val)`.
-* `toPage_toKBytesPage_readFin` — `(p.toKBytesPage.toPage).readFin i = p.readFin i`.
+* `toPage_readFin` — `(KBytesPage.toPage k).readFin i = UInt8.ofNat (k.bytes.byte i.val)`.
+* `toPage_toKBytesPage_readFin` — enc→dec: `(KBytesPage.toPage p.toKBytesPage).readFin i = p.readFin i`.
+* `toKBytesPage_toPage_readFin` — dec→enc: `UInt8.ofNat ((KBytesPage.toPage k).toKBytesPage.bytes.byte i.val) = UInt8.ofNat (k.bytes.byte i.val)`.
 -/
 
 @[expose] public section
@@ -69,7 +71,12 @@ theorem Page.toList_ofList {h : Nat} (l : List UInt8) (hl : l.length = 2 ^ h) :
     (Page.ofList l hl).toList = l :=
   Silmaril.Proofs.Machine.Page.Bytes.toList_ofList l hl
 
-/-! ## ByteArray encoder -/
+/-! ## ByteArray encoder/decoder -/
+
+/-- `(Page.ofByteArray a ha).readFin i = a[i.val]`. Decoding reads the original byte. -/
+theorem Page.ofByteArray_readFin {h : Nat} (a : ByteArray) (ha : a.size = 2 ^ h) (i : Fin (2 ^ h)) :
+    (Page.ofByteArray a ha).readFin i = a[i.val]'(Nat.lt_of_lt_of_eq i.isLt ha.symm) :=
+  Silmaril.Proofs.Machine.Page.Bytes.ofByteArray_readFin a ha i
 
 /-- `(p.toByteArray).size = 2^h`. -/
 theorem Page.toByteArray_size {h : Nat} (p : Page h) : p.toByteArray.size = 2 ^ h :=
@@ -101,10 +108,17 @@ theorem KBytesPage.toPage_readFin {h : Nat} (k : KBytesPage (2 ^ h)) (i : Fin (2
     (KBytesPage.toPage k).readFin i = UInt8.ofNat (k.bytes.byte i.val) :=
   Silmaril.Proofs.Machine.Page.Bytes.toPage_readFin k i
 
-/-- `KBytesPage.toPage (p.toKBytesPage)` reads `p.readFin i` at every index. Encoding then
-decoding via KBytesPage preserves every byte exactly. -/
+/-- `KBytesPage.toPage (p.toKBytesPage)` reads `p.readFin i` at every index.
+enc→dec: Page → KBytesPage → Page preserves every byte exactly. -/
 theorem Page.toPage_toKBytesPage_readFin {h : Nat} (p : Page h) (i : Fin (2 ^ h)) :
     (KBytesPage.toPage p.toKBytesPage).readFin i = p.readFin i :=
   Silmaril.Proofs.Machine.Page.Bytes.toPage_toKBytesPage_readFin p i
+
+/-- dec→enc: `KBytesPage → Page → KBytesPage` preserves every byte denotationally.
+`UInt8.ofNat ((KBytesPage.toPage k).toKBytesPage.bytes.byte i.val) = UInt8.ofNat (k.bytes.byte i.val)`. -/
+theorem KBytesPage.toKBytesPage_toPage_readFin {h : Nat} (k : KBytesPage (2 ^ h)) (i : Fin (2 ^ h)) :
+    UInt8.ofNat ((KBytesPage.toPage k).toKBytesPage.bytes.byte i.val) =
+    UInt8.ofNat (k.bytes.byte i.val) :=
+  Silmaril.Proofs.Machine.Page.Bytes.toKBytesPage_toPage_readFin k i
 
 end Silmaril.Machine.Page

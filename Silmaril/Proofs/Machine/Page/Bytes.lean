@@ -100,6 +100,13 @@ theorem toByteArray_readFin {h : Nat} (p : Page h) (i : Fin (2 ^ h)) :
   simp only [Page.toByteArray, ByteArray.getElem_eq_getElem_data]
   exact toList_readFin p i
 
+/-! ## ByteArray decoder -/
+
+/-- `(Page.ofByteArray a ha).readFin i = a[i.val]`. Decoding reads the original byte. -/
+theorem ofByteArray_readFin {h : Nat} (a : ByteArray) (ha : a.size = 2 ^ h) (i : Fin (2 ^ h)) :
+    (Page.ofByteArray a ha).readFin i = a[i.val]'(Nat.lt_of_lt_of_eq i.isLt ha.symm) :=
+  ofFun_readFin _ i
+
 /-! ## KBytesPage encoder: toList correspondence -/
 
 /-- Internal: `(_uniformToKBytesNz h b).bytes.toList = List.replicate (2^h) b`. -/
@@ -157,11 +164,19 @@ theorem toPage_readFin {h : Nat} (k : KBytesPage (2 ^ h)) (i : Fin (2 ^ h)) :
     (Silmaril.Machine.Page.KBytesPage.toPage k).readFin i = UInt8.ofNat (k.bytes.byte i.val) :=
   ofFun_readFin _ i
 
-/-! ## Encoder/decoder roundtrip -/
+/-! ## Encoder/decoder roundtrips -/
 
-/-- `KBytesPage.toPage (p.toKBytesPage)` read at `i` equals `p.readFin i`. -/
+/-- `KBytesPage.toPage (p.toKBytesPage)` read at `i` equals `p.readFin i`.
+enc→dec: Page → KBytesPage → Page preserves every byte. -/
 theorem toPage_toKBytesPage_readFin {h : Nat} (p : Page h) (i : Fin (2 ^ h)) :
     (Silmaril.Machine.Page.KBytesPage.toPage p.toKBytesPage).readFin i = p.readFin i := by
   rw [toPage_readFin, toKBytesPage_readFin]
+
+/-- `UInt8.ofNat ((KBytesPage.toPage k).toKBytesPage.bytes.byte i.val) = UInt8.ofNat (k.bytes.byte i.val)`.
+dec→enc: KBytesPage → Page → KBytesPage preserves every byte denotationally. -/
+theorem toKBytesPage_toPage_readFin {h : Nat} (k : KBytesPage (2 ^ h)) (i : Fin (2 ^ h)) :
+    UInt8.ofNat ((Silmaril.Machine.Page.KBytesPage.toPage k).toKBytesPage.bytes.byte i.val) =
+    UInt8.ofNat (k.bytes.byte i.val) :=
+  (toKBytesPage_readFin _ i).trans (toPage_readFin k i)
 
 end Silmaril.Proofs.Machine.Page.Bytes
