@@ -30,6 +30,26 @@ characterizes equality by validity on intrinsic endpoints without supplying
 typing derivations. `related_of_equiv` and `ofTerm_eq_of_equiv` reuse proofs
 from the historical exact relation. [Categorical equation API][iter-api] · [Existing quotient][iter-quot]
 
+For exactly typed LambdaSSA regions over the free type codes `Ty κ`, import
+`Silmaril.SSA.Isotope.LambdaSSA.FreeCode.Thms`. This is the recommended entry
+point for free codes. It re-exports LambdaSSA syntax and typing.
+- `FreeCode.Eqv` is the opt-in `WithCaseBind.WithBinaryLetReturn` closure with
+  every instruction treated as effectful.
+- `FreeCode.Typed Φ Γ L`, `setoid`, `Class` and `ofRegion` give its quotient on
+  intrinsically typed regions at capture `Γ` and ordered exits `L`.
+- `eqv_iff_valid` (`κ : Type`) and `eqv_iff_valid₁` (`κ : Type 1`), with
+  instructions in `Type`, and `ofRegion_eq_iff_valid`, `ofRegion_eq_iff_valid₁`
+  are completeness for the unchanged `Valid`. `sound` holds at every universe.
+- `eqv_iff_closure` and `eqv_iff_closure₁` relate the facade to the closure at
+  any purity annotation.
+- `eqv_of_paper` and `ofRegion_eq_of_paper` migrate derivations of the legacy
+  default `Paper.Eqv`. The converse fails: `FreeCode.Example.paper_incomplete`
+  reuses the witness above, whose two regions have equal free-code classes.
+
+`Paper.Eqv`, its quotient and every generic `TypeFormers` statement keep their
+names and meanings. Nothing is claimed for type formers other than `Ty κ`.
+[Free-code relation][free-code] · [Legacy witness][free-code-example]
+
 The theorem covers the full term grammar at every common endpoint bound `e`.
 At `e = ⊤`, `HasType.hasTypeEffect_top` supplies the effect-typing witness.
 The primitive purity test `pe` is independent of `e`.
@@ -368,6 +388,7 @@ lake build --wfail \
   +Silmaril.SSA.Isotope.LambdaSSA.Rewrite.Theory.Closure.Paper.WithAdministrativeReturns.WithGuardedTablePacking.WithPhaseUniformity.WithBoundEntryEta.WithInstructionFreeUniformity.WithInstructionFreeDestructure.Model.ObjectLift.Denotation.Thms \
   +Silmaril.SSA.Isotope.LambdaSSA.Rewrite.Theory.Closure.Paper.WithAdministrativeReturns.WithGuardedTablePacking.WithPhaseUniformity.WithBoundEntryEta.WithInstructionFreeUniformity.WithInstructionFreeDestructure.WithPairReturns.WithBinaryLetBind.WithSumSequencing.WithCaseBind.WithBinaryLetReturn.Complete.Small.Thms \
   +Silmaril.SSA.Isotope.LetIter.Categorical.Equations.Thms \
+  +Silmaril.SSA.Isotope.LambdaSSA.FreeCode.Example.Thms \
   +Silmaril.SSA.Isotope.LetIter.Categorical.Empty.Validity.Thms \
   +Silmaril.SSA.Isotope.LetIter.AbortSequence.Intrinsic.Model.Default.Thms
 ```
@@ -379,6 +400,8 @@ lake build --wfail \
 [iter]: ../../Silmaril/SSA/Isotope/LetIter/Categorical/Empty/Validity/Thms.lean
 [iter-valid]: ../../Silmaril/SSA/Isotope/LetIter/Categorical/Syntactic/AbortSequence/Category/Model/LocallySmallValidity/Defs.lean
 [iter-api]: ../../Silmaril/SSA/Isotope/LetIter/Categorical/Equations/Thms.lean
+[free-code]: ../../Silmaril/SSA/Isotope/LambdaSSA/FreeCode/Thms.lean
+[free-code-example]: ../../Silmaril/SSA/Isotope/LambdaSSA/FreeCode/Example/Thms.lean
 [iter-quot]: ../../Silmaril/SSA/Isotope/LetIter/AbortSequence/Intrinsic/Defs.lean
 [iter-repaired]: ../../Silmaril/SSA/Isotope/LetIter/AbortSequence/Intrinsic/Model/Thms.lean
 [iter-criterion]: ../../Silmaril/SSA/Isotope/LetIter/AbortSequence/Intrinsic/Model/Default/Thms.lean
