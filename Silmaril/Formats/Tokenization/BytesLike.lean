@@ -22,9 +22,10 @@ The adapter is a **named function** `toBytesLike R : BytesLike Seq`, not a globa
 representation that happens to have a `TokenListLike` instance. Callers opt in
 explicitly:
 ```lean
-haveI : BytesLike Seq := toBytesLike R
--- or:
-@[local instance] let _ : BytesLike Seq := toBytesLike R
+-- at command level:
+local instance : BytesLike Seq := toBytesLike R
+-- or in a term / tactic block:
+letI : BytesLike Seq := toBytesLike R
 ```
 
 ## Alignment law
@@ -61,8 +62,9 @@ variable {Token : Type v} {Seq : Type u} [TokenListLike Seq Token]
 The denotation is `Tokenization.denote R`: `bs` spells `value` iff `bs` is the
 concatenation of `R`-spellings of `TokenListLike.toTokenList value`, in order.
 
-**Not** a global instance — see module docstring. Bring it into scope locally with
-`haveI : BytesLike Seq := toBytesLike R`. -/
+**Not** a global instance — see module docstring. Bring it into scope locally:
+`local instance : BytesLike Seq := toBytesLike R` (command level), or
+`letI : BytesLike Seq := toBytesLike R` (term / tactic). -/
 def toBytesLike (R : Family Token) : BytesLike Seq where
   denote := Tokenization.denote R
 
