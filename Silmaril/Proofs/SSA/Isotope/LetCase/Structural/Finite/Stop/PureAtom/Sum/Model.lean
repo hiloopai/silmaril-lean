@@ -141,6 +141,11 @@ theorem orun_op_effectful {f : Φ} (hf : ¬ IsPure pe f) {a : Tm Empty Φ n}
   change (orun pe o ha ρ >>= (oracleModel pe o).eval f) = _
   rw [hx, pure_bind, eval_oracle_effectful hf x]
 
+theorem orun_let₁ {a : Tm Empty Φ n} {b : Tm Empty Φ (n + 1)} {A B : Ty α}
+    (ha : Derivation Φ Γ₀ β a A) (hb : Derivation Φ Γ₀ (β.snoc A) b B) (ρ : BoundEnv (CVal α Φ) β) :
+    orun pe o (.let₁ ha hb) ρ = (orun pe o ha ρ >>= fun x => orun pe o hb (ρ.snoc x)) :=
+  rfl
+
 theorem orun_case_inl {e : Tm Empty Φ n} {l r : Tm Empty Φ (n + 1)} {A B C : Ty α}
     {he : Derivation Φ Γ₀ β e (.coprod A B)} (hl : Derivation Φ Γ₀ (β.snoc A) l C)
     (hr : Derivation Φ Γ₀ (β.snoc B) r C) {ρ : BoundEnv (CVal α Φ) β} {a : CVal α Φ A}

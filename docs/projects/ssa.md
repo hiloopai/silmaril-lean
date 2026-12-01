@@ -1033,6 +1033,34 @@ The continuation cannot jump back to its own label.
     - sum results other than `unit + unit`, and general sum reflection.
   [Boolean query trees](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/Bool/Thms.lean) ·
   [Two queries](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/Bool/Example/Thms.lean)
+- Boolean query trees with effectful leaves. A native leaf
+  (`Bool.NativeLeaf`) calls no declared-pure primitive. It may perform
+  requests and continue on their replies.
+  - `Bool.leaf_reflect`: native terms whose runs agree in one oracle model, at
+    the canonical inputs of an atomic context, are natively equal at `pe`.
+    - Such a term runs identically in every oracle model and in the code
+      model of the all-effectful signature (`orun_eq_crun_allTrue`).
+    - There every call is a pending request, and replies get fresh input
+      tags. The mixed reflection `PureAtom.Mixed.abortEquiv_of_crun` applies,
+      and the result transports to `pe` by `Stop.Pure.abortEquiv_of_allTrue`.
+    - No pure call is logged.
+  - `Bool.leafTree_iff`: with `PureSum pe`, an atomic bound context, queries
+    on symbolic constructor arguments with distinct keys, and native leaves,
+    validity of raw trees is native equality. Each assignment is realized by
+    one oracle, which is fixed for the whole run.
+  - In `Bool.Native.Example`, the leaves send an atom, or ask for an atom and
+    send the reply.
+    - A redundant outer query with identical effectful subtrees is removed
+      natively (`bothKeys_equiv`).
+    - Swapping which branch makes the reply-dependent request is separated
+      (`reply_ne_plain`).
+  - Residual:
+    - query keys whose arguments depend on earlier answers or replies;
+    - leaves that call declared-pure primitives, which would need the leaf
+      reflection at `pe` rather than at the all-effectful signature;
+    - sum results other than `unit + unit`, and general sum reflection.
+  [Effectful leaves](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/Bool/Native/Thms.lean) ·
+  [Request leaves](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/Bool/Native/Example/Thms.lean)
 - Named free contexts, over any name type, are handled through closing; every
   primitive is still effectful. `Stop.Named.NamedValid` is the existing named
   LetIter validity `RepairedNamedLocallySmallValidity` of the embedded
