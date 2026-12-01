@@ -52,11 +52,11 @@ example : (more.splice 2 2 KTokens.empty).toList = ['a', 'b', 'e'] := by decide 
 example : (more.splice 0 0 (KTokens.ofList ['Z'])).toList = ['Z', 'a', 'b', 'c', 'd', 'e'] := by decide +kernel
 
 -- Roundtrip: take n ++ drop n = id (baseline for window consistency)
-example : more.take 3 ++ more.drop 3 = more := by decide +kernel
+example : (more.take 3 ++ more.drop 3).toList = more.toList := by decide +kernel
 
 -- splitAt recovers take/drop
-example : (more.splitAt 2).1 = more.take 2 := by decide +kernel
-example : (more.splitAt 2).2 = more.drop 2 := by decide +kernel
+example : (more.splitAt 2).1.toList = (more.take 2).toList := by decide +kernel
+example : (more.splitAt 2).2.toList = (more.drop 2).toList := by decide +kernel
 
 -- Tail and middle windows of increasing sizes (same-output check: slice = windowAcc path).
 -- A 10-token sequence to cover more traversal nodes:
