@@ -46,7 +46,7 @@ open Silmaril.X86.Assembly.Block
 /-- The *n*-th integer argument register (0-indexed) for System V AMD64:
 `rdi, rsi, rdx, rcx, r8, r9`.  Returns `none` for `n ≥ 6`. -/
 def argReg? (n : Nat) : Option Reg :=
-  sysv64.intArgRegs.getElem? n
+  sysv64.intArgRegs[n]?
 
 /-- `VarBinding` for the *n*-th SysV integer argument register (64-bit).
 Returns `none` if `n ≥ 6`. -/

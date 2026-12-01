@@ -124,8 +124,7 @@ theorem actual_subset_may {source : String} (b : AssemblyBlock source)
     apply List.ne_nil_of_mem (a := ValidationError.actualNotSubsetOfMay r)
     apply checkActualMay_subset b.instructions b.kind b.vars b.clobbers
     simp only [checkActualMay, List.mem_map]
-    exact ⟨r, List.mem_filter.mpr ⟨List.contains_iff_mem.mp hac,
-      fun h => absurd (List.contains_iff_mem.mpr h) (by simp [hm])⟩, rfl⟩
+    exact ⟨r, List.mem_filter.mpr ⟨List.contains_iff_mem.mp hac, by rw [hm]⟩, rfl⟩
 
 /-- A validated `sysvFunction` block's instruction list contains `ret`. -/
 theorem sysvFunction_has_ret {source : String} (b : AssemblyBlock source)
@@ -137,7 +136,7 @@ theorem sysvFunction_has_ret {source : String} (b : AssemblyBlock source)
     apply absurd b.valid
     apply List.ne_nil_of_mem (a := ValidationError.sysvFunctionMissingRet)
     apply checkKindRet_subset b.instructions b.kind b.vars b.clobbers
-    simp [checkKindRet, hk, h]
+    simp [checkKindRet, hk]
 
 /-- A validated `fragment` block's instruction list does not contain `ret`. -/
 theorem fragment_no_ret {source : String} (b : AssemblyBlock source)
@@ -149,7 +148,7 @@ theorem fragment_no_ret {source : String} (b : AssemblyBlock source)
     apply absurd b.valid
     apply List.ne_nil_of_mem (a := ValidationError.fragmentContainsRet)
     apply checkKindRet_subset b.instructions b.kind b.vars b.clobbers
-    simp [checkKindRet, hk, h]
+    simp [checkKindRet, hk]
 
 /-- A validated SysV function block does not declare any callee-saved register
 as an actual clobber. -/
