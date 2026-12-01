@@ -970,6 +970,39 @@ The continuation cannot jump back to its own label.
       (`note_erased`).
   [Product reflection](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/Product/Thms.lean) ·
   [Product and unit example](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/Product/Example/Thms.lean)
+- Declared-pure sum results: separators and query reuse only, with no
+  reflection yet. `PureAtom.PureSum pe` allows declared-pure results generated
+  from atoms, unit, products and sums. A single interpretation of a pure call
+  fixes one branch for every query, and fresh nondeterministic replies are
+  not pure. The separators therefore form a family of branch oracles
+  `o : Φ → Code Φ → Bool`.
+  - In `oracleModel pe o`, a declared-pure call returns, deterministically
+    and never as a request, a value built from the operator and the tagged
+    argument code. Sum nodes follow `o`. Equal queries get equal answers.
+    `Sum.orun_of_validAt` proves every oracle model is in the unchanged class
+    at `pe`.
+  - Native query reuse: `Sum.case_known` proves that inside the left branch
+    of a case on a sum slot, the slot equals `inl` of the payload, and dually
+    on the right. It is proved by splitting the slot on both sides,
+    reducing, and using that the substitution is idempotent.
+  - In `Sum.Example`, `test : atom → unit + unit` is declared pure.
+    - Asking `test a` again in its own left branch is natively redundant
+      (`twice_equiv`), and the runs agree in every oracle model
+      (`twice_consistent`).
+    - The `left` oracle runs the single query like its left branch and the
+      `right` oracle like its right branch (`once_left`, `once_right`).
+    - So the family, and no single oracle, separates the query from each
+      branch (`once_ne_send`, `once_ne_halt`).
+  - Not proved: reflection for sum results. That needs request normal forms
+    in which pure sum queries become decision nodes, together with
+    separation of distinct decision trees by the oracle family. The generic
+    LetIter free model already gives validity as LetIter equality of the
+    embedded terms. Completeness is therefore exactly conservativity of the
+    LetCase-to-LetIter inclusion, which these separators would establish; no
+    syntactic retraction from LetIter back to LetCase is available.
+    Empty results are not covered.
+  [Oracle separators and reuse](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/Sum/Thms.lean) ·
+  [Repeated query](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/Sum/Example/Thms.lean)
 - Named free contexts, over any name type, are handled through closing; every
   primitive is still effectful. `Stop.Named.NamedValid` is the existing named
   LetIter validity `RepairedNamedLocallySmallValidity` of the embedded
