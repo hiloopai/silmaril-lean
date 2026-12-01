@@ -12,7 +12,9 @@ public import Silmaril.SSA.Isotope.LetCase.Structural.Finite.Stop.PureAtom.Inter
 - `T.Fill C` gives, at every leaf, a program's own list of fixed queries over
   the leaf context and its body. `T.term F` is the program.
 - A `TreePath Φ Γ` records the ancestor nodes and branch directions leading
-  to a context `Γ`. `P.keys` lists their keys, each weakened to `Γ`.
+  to a context `Γ`. `P.keys` lists their keys, each weakened to `Γ`. A
+  `req` step is a binder that installs no key, such as a request reply; it
+  only weakens the keys above it.
 - `T.KeysOK pe P` says every node query is declared pure and its key is not
   a weakened ancestor key. `T.FillOK pe P F` says every leaf query is
   declared pure, has a non-product result and avoids the weakened ancestor
@@ -75,6 +77,8 @@ inductive TreePath (Φ : Type) [HasTy Φ (Ty α)] : {n : Nat} → BoundCtx (Ty �
   | right {n : Nat} {Γ : BoundCtx (Ty α) n} (P : TreePath Φ Γ) (f : Φ)
       (arg : Symbol Γ (instrSrc (τ := Ty α) f)) {A B : Ty α}
       (htrg : instrTrg (τ := Ty α) f = .coprod A B) : TreePath Φ (Γ.snoc B)
+  /-- A binder that installs no pin, such as the reply of a request. -/
+  | req {n : Nat} {Γ : BoundCtx (Ty α) n} (P : TreePath Φ Γ) (R : Ty α) : TreePath Φ (Γ.snoc R)
 
 /-- The ancestor keys, weakened to the end of the path. -/
 def TreePath.keys : {n : Nat} → {Γ : BoundCtx (Ty α) n} → TreePath Φ Γ → List (Query Φ Γ)
@@ -83,6 +87,7 @@ def TreePath.keys : {n : Nat} → {Γ : BoundCtx (Ty α) n} → TreePath Φ Γ �
       (P.keys.map (Query.rename (BoundCtx.Renaming.succ Γ A))) ++ [branchKey f arg A]
   | _, _, .right (Γ := Γ) P f arg (B := B) _ =>
       (P.keys.map (Query.rename (BoundCtx.Renaming.succ Γ B))) ++ [branchKey f arg B]
+  | _, _, .req (Γ := Γ) P R => P.keys.map (Query.rename (BoundCtx.Renaming.succ Γ R))
 
 namespace SumTree
 

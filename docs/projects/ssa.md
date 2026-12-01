@@ -1542,6 +1542,32 @@ The continuation cannot jump back to its own label.
     - sending `a'` is natively sending `a` (`payload_reused`).
   [Node repeats](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/TreePrune/Thms.lean) ·
   [Internal repeat](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/TreePrune/Example/Thms.lean)
+- Shared control trees of pure cases and requests. `ControlTree.tree_iff`
+  joins the sum-tree and request fragments. A shared finite tree may
+  interleave, in any order:
+  - cases on fixed declared-pure sum queries;
+  - effectful requests whose replies stay bound.
+
+  Request arguments may use earlier payloads and replies, and later keys may
+  use replies. Each program has its own leaf query lists and product-calling
+  bodies.
+  - Case keys still avoid their ancestors' keys, and leaf queries avoid the
+    path's case keys.
+  - The induction extends `SumTree`'s. A request adds a `TreePath.req` step,
+    which installs no pin and only weakens keys. In the same compatible
+    model, the shared pending request is cancelled at the child's own reply
+    (`pending_cancel`), so no reply type has to be inhabited. Native request
+    congruence rebuilds the node. Leaves reuse the pin fold and leaf
+    agreement.
+  - In `ControlTree.Example`, in `case find(x) of inl a ⇒ r ← relay(a); case
+    find(r) of inl b ⇒ …`, sending `b` is separated from sending `r`
+    (`payload_ne_reply`).
+  - Open:
+    - two different control trees;
+    - exact-repeat normalization for mixed trees;
+    - requests inside leaf query lists.
+  [Control trees](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/ControlTree/Thms.lean) ·
+  [Request between lookups](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/ControlTree/Example/Thms.lean)
 - Named free contexts, over any name type, are handled through closing; every
   primitive is still effectful. `Stop.Named.NamedValid` is the existing named
   LetIter validity `RepairedNamedLocallySmallValidity` of the embedded

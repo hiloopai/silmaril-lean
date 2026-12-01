@@ -48,6 +48,7 @@ set_option backward.isDefEq.respectTransparency false
       (g = f ∧ c = encode ((Free.ofSymbol (Φ := Φ) (pe := pe) arg).eval (tail ρ)))
   | _, _, .right P f arg _, ρ => fun g c => codes pe P (tail ρ) g c ∨
       (g = f ∧ c = encode ((Free.ofSymbol (Φ := Φ) (pe := pe) arg).eval (tail ρ)))
+  | _, _, .req P _, ρ => codes pe P (tail ρ)
 
 /-- A choice answers every ancestor key with the injection of its payload. -/
 @[expose] def compat (pe : ε) : {n : Nat} → {Γ : BoundCtx (Ty α) n} → TreePath Φ Γ →
@@ -59,12 +60,14 @@ set_option backward.isDefEq.respectTransparency false
   | _, _, .right P f arg htrg, ch, ρ => compat pe P ch (tail ρ) ∧
       ch f (encode ((Free.ofSymbol (Φ := Φ) (pe := pe) arg).eval (tail ρ))) =
         some (cast (congrArg (CVal α Φ) htrg.symm) (Sum.inr (ρ 0)))
+  | _, _, .req P _, ch, ρ => compat pe P ch (tail ρ)
 
 /-- Every node key differs from the weakened keys of its ancestors. -/
 @[expose] def Distinct : {n : Nat} → {Γ : BoundCtx (Ty α) n} → TreePath Φ Γ → Prop
   | _, _, .root => True
   | _, _, .left P f arg _ => (⟨f, arg⟩ : Query Φ _) ∉ P.keys ∧ Distinct P
   | _, _, .right P f arg _ => (⟨f, arg⟩ : Query Φ _) ∉ P.keys ∧ Distinct P
+  | _, _, .req P _ => Distinct P
 
 section Codes
 
@@ -103,6 +106,12 @@ theorem codes_keys : {n : Nat} → {Γ : BoundCtx (Ty α) n} → (P : TreePath �
       change encode ((Free.ofSymbol (Φ := Φ) (pe := pe)
         (arg.rename (BoundCtx.Renaming.succ Γ B))).eval ρ) = _
       rw [MultiQueryProofs.eval_rename, pull_succ, hc]
+  | _, _, .req (Γ := Γ) P R, ρ, g, c, h => by
+    obtain ⟨k, hk, hop, hc⟩ := codes_keys P (tail ρ) g c h
+    refine ⟨k.rename (BoundCtx.Renaming.succ Γ R), List.mem_map_of_mem hk, hop, ?_⟩
+    change encode ((Free.ofSymbol (Φ := Φ) (pe := pe)
+      (k.arg.rename (BoundCtx.Renaming.succ Γ R))).eval ρ) = c
+    rw [MultiQueryProofs.eval_rename, pull_succ, hc]
 
 /-- At a separated environment, a query that is not an ancestor key evaluates
 to a code that is not pinned. -/
@@ -125,6 +134,7 @@ theorem compat_congr : {n : Nat} → {Γ : BoundCtx (Ty α) n} → (P : TreePath
     obtain ⟨hc, hpin⟩ := h
     exact ⟨compat_congr P (tail ρ) (fun g c h => hag g c (.inl h)) hc,
       (hag _ _ (.inr ⟨rfl, rfl⟩)).symm.trans hpin⟩
+  | _, _, .req P _, _, _, ρ, hag, h => compat_congr P (tail ρ) hag h
 
 omit [HasTy Φ (Ty α)] [HasEff Φ ε] in
 theorem separated_tail {n : Nat} {Γ : BoundCtx (Ty α) n} {X : Ty α}
@@ -168,6 +178,7 @@ theorem build : {n : Nat} → {Γ : BoundCtx (Ty α) n} → (P : TreePath Φ Γ)
     · intro g c h
       rw [SumPayloadProofs.pinChoice_other _ _ _ _ (fun e => h (.inr e))]
       exact hag₁ g c (fun e => h (.inl e))
+  | _, _, .req P _, hd, ch, htot, ρ, sep => build P hd ch htot (tail ρ) (separated_tail sep)
 
 end Codes
 
