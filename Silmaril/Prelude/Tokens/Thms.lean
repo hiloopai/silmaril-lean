@@ -48,7 +48,7 @@ theorem append_assoc (a b c : KTokens τ) : (a ++ b) ++ c = a ++ (b ++ c) := by
 
 @[simp] theorem toList_slice (tokens : KTokens τ) (offset count : Nat) :
     (tokens.slice offset count).toList = (tokens.toList.drop offset).take count := by
-  simp only [KTokens.slice, Seq.toList_ofList]
+  simp only [KTokens.slice, toList_ofList]
   exact Proofs.Prelude.Tokens.window_eq tokens offset count
 
 theorem size_slice (tokens : KTokens τ) (offset count : Nat) :
@@ -131,6 +131,6 @@ theorem splice_empty (tokens : KTokens τ) (offset count : Nat) :
 theorem splice_full (tokens replacement : KTokens τ) :
     tokens.splice 0 tokens.size replacement = replacement := by
   apply eq_of_toList_eq
-  simp [size_eq, List.take_of_length_le]
+  simp [size_eq]
 
 end Silmaril.KTokens
