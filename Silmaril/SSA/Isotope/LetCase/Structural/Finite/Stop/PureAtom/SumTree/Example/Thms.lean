@@ -7,6 +7,7 @@ import Silmaril.Proofs.SSA.Isotope.LetCase.Structural.Finite.Stop.PureAtom.SumTr
 /-! # Two nested lookups with the same operator
 
 The shared tree is `case find(x) of inl a ⇒ case find(a) of inl b ⇒ … `.
+- `pureSum`, `keysOK`: the operators and node keys satisfy the hypotheses.
 - `complete`: `tree_iff` for this tree, with any leaf fills satisfying
   `FillOK`. The inner key `find(a)` differs from the weakened outer key
   `find(x)`, although the two alias at inputs where `a = x`.
@@ -24,6 +25,11 @@ open LocallyNameless (AbortEquiv Derivation Tm)
 open Reply (Γ₀)
 open Stop.Pure (ValidAt)
 open AdaptiveAlias.Example
+
+theorem pureSum : PureSum (α := Unit) (Φ := FindOp) false := ExampleProofs.pureSum
+
+/-- The inner key differs from the weakened outer key. -/
+theorem keysOK : tree.KeysOK false .root := ExampleProofs.keysOK
 
 theorem complete (F F' : tree.Fill .unit) (hF : tree.FillOK false .root F)
     (hF' : tree.FillOK false .root F') :

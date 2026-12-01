@@ -35,7 +35,8 @@ answers every ancestor key with the injection of the corresponding payload.
 
 Not covered:
 - trees that differ between the two programs;
-- leaf or node keys that exactly repeat an ancestor key;
+- leaf or node keys that exactly repeat an ancestor key. Leaf repeats are
+  covered by `tree_repeats_iff` in `TreeRepeat`;
 - effectful requests inside the tree, in particular request arguments that
   depend on pure payloads.
 -/

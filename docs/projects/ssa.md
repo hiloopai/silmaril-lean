@@ -1493,11 +1493,33 @@ The continuation cannot jump back to its own label.
     sending `b` is separated from sending `a` (`inner_ne_outer`).
   - Excluded:
     - trees that differ between the programs;
-    - exact ancestor repeats;
+    - exact ancestor repeats (leaf repeats are covered by `tree_repeats_iff`
+      below);
     - effectful requests inside trees, including request arguments that depend
       on pure payloads.
   [Sum trees](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/SumTree/Thms.lean) ·
   [Nested lookups](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/SumTree/Example/Thms.lean)
+- Leaf repeats in shared sum trees. `SumTree.tree_repeats_iff` extends
+  `tree_iff`: leaf lists may exactly repeat any ancestor key, weakened to the
+  leaf, at any positions, mixed with new payload-keyed keys (`LeafOK`). Node
+  keys must still avoid their ancestors' keys (`KeysOK`).
+  - `SumTree.tree_normalize` is the native step. A typed known-key list maps
+    each weakened ancestor key to its payload injection. At each node the
+    whole subtree is the instantiation of a hole form, whose hole slot is
+    threaded through every descendant branch. `case_known` fills the hole
+    with the injection under the node's own case (`collapse_hole_left`,
+    `collapse_hole_right`).
+  - Each leaf then drops its known entries by a typed filter/slot
+    substitution. `tree_iff` applies to the normalized fills, and validity
+    transfers by soundness.
+  - In `TreeRepeat.Example`, `leaf₁` of the nested `find` tree runs
+    `find(x); find(b); find(a)`. Sending the left payload of the `find(x)`
+    answer is natively sending `a`, and the same for `find(a)` and `b`.
+    The two programs remain separated.
+  - Open: internal nodes that exactly repeat an ancestor key. Pruning them to
+    the known branch needs a typed renaming of the remaining subtree.
+  [Leaf repeats](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/TreeRepeat/Thms.lean) ·
+  [Repeated nested lookups](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/TreeRepeat/Example/Thms.lean)
 - Named free contexts, over any name type, are handled through closing; every
   primitive is still effectful. `Stop.Named.NamedValid` is the existing named
   LetIter validity `RepairedNamedLocallySmallValidity` of the embedded
