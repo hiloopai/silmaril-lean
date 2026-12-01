@@ -64,7 +64,7 @@ against those definitions.
 `.functionObject` supplies the bytes through the existing
 `PureLeaf.FunctionObject` with base and entry offset zero, a SysV profile
 tag, and an empty relocation list. The
-[worked checks](../../Silmaril/Elf/Corpus/Assembly/Checks.lean)
+[worked checks](../../Silmaril/Elf/Corpus/SqliteAssembly/Checks.lean)
 offer an independently written `LeafBundle.Body .registers` to
 `LeafBundle.checkRegisterBody`. They also compare the literal
 `mov eax, imm32 1\nret` byte for byte with
