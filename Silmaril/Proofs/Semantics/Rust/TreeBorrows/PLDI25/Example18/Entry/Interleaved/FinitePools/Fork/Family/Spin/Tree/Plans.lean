@@ -110,6 +110,16 @@ theorem view_frames_length {m : PhaseScheduler.Model} {site : Site} {fs : List F
   exact ⟨by simpa only [view, Family.mask_length, List.length_set, park, Concurrent.Pool.replace] using frames.targetLength,
     by simpa only [view, Family.mask_length, List.length_set, park, Concurrent.Pool.replace] using frames.sourceLength⟩
 
+theorem viewFor_frames_length {m : PhaseScheduler.Model} {site : Option Site}
+    {fs : List Footprint} {plans : Plans} {t s : Pool}
+    (frames : Example18.Entry.Interleaved.FinitePools.Frames m.scalarRel fs (viewFor site plans t) (viewFor site plans s)) :
+    t.threads.length = fs.length + 1 ∧ s.threads.length = fs.length + 1 := by
+  cases site with
+  | some site => exact view_frames_length (m := m) frames
+  | none =>
+    exact ⟨by simpa only [viewFor, parkFor, Option.elim_none, Family.mask_length] using frames.targetLength,
+      by simpa only [viewFor, parkFor, Option.elim_none, Family.mask_length] using frames.sourceLength⟩
+
 theorem frames_length {m : PhaseScheduler.Model} {site : Site} {fs : List Footprint} {plans : Plans} {t s : Pool}
     (rel : Related m site fs plans t s) :
     t.threads.length = fs.length + 1 ∧ s.threads.length = fs.length + 1 := by

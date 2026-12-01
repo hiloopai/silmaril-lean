@@ -1,5 +1,7 @@
 # Redis C1 coverage reconciliation (post-#6564 / #6579)
 
+[Stage 1 sorted-set score reads](experimental/wire-sorted-scores.md) extend the historical snapshot below. The cumulative profile reaches 123 raw argv names, 109 unbatched data names, and 111 clean EXEC names including both controls. Of the existing 111 typed data entries, `ZCOUNT` and `ZADD` remain typed-only.
+
 Reconciles the pinned Redis Open Source **8.12.0 GA** baseline ([reference.json](reference.json), [inventory.json](inventory.json), [coverage.toml](coverage.toml)) against `origin/main` (`20a301221b`; last Redis merge `#6579` at `1bae0f41ae`) after two cumulative A2 increments merged on top of the [#6553](https://github.com/hiloopai/silmaril-lean/pull/6553) reconciliation (`6e0701ea64`, auditing `618a17eccf`):
 
 - **A2 Phase 10 — [#6564](https://github.com/hiloopai/silmaril-lean/pull/6564)** (`Data.HyperLogLog` guards, `HllArgv`, `WireHistory.HyperLogLog`, `WireExec.HyperLogLog`): bounded HyperLogLog `PFADD key [element ...]` routed through serial replay and clean `EXEC` with fixed per-run `sparseMaxBytes` and explicit partiality preservation on corrupt sparse payloads (+1 first-byte route, +1 variadic argv shape, +1 typed entry).

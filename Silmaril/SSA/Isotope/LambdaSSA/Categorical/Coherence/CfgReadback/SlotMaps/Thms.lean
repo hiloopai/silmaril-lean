@@ -40,6 +40,8 @@ variable {V : Type u₁} [Category.{v₁} V] [CartesianMonoidalCategory V] [HasF
 
 end Labels
 
+section SameContext
+
 variable {V : Type u₁} {C : Type u₂}
   [Category.{v₁} V] [Category.{v₂} C]
   [CartesianMonoidalCategory V] [SymmetricCategory V]
@@ -81,5 +83,50 @@ theorem CfgDenotesAt.postmap_of_slot_squares {k : Nat} {P Q : Fin (k + 1) → Ty
     (wide : CfgDenotesAt J M Q entry' rows' g) : g = f ≫ J.map out :=
   Silmaril.Proofs.SSA.Isotope.LambdaSSA.Categorical.UnusedSummandProof.slot_postmap
     J M slot out entryRoute rowRoutes small wide
+
+end SameContext
+
+variable {V : Type u₁} {C : Type u₂}
+  [Category.{v₁} V] [Category.{v₂} C]
+  [CartesianMonoidalCategory V] [SymmetricCategory V]
+  [PremonoidalCategory C] [SymmetricPremonoidalCategory C]
+  [HasFiniteCoproducts V] [HasFiniteCoproducts C]
+  [DistributiveTensor V] [DistributivePremonoidalCategory C]
+  [Iteration C] [ElgotCategory C] (J : V ⥤ C) [StrongElgotFreydCategory J]
+  {τ : Type u} [TypeFormers τ] (M : TypeModel τ V) {Φ : Type v} [HasTy Φ τ] [InstructionModel J M Φ]
+
+/-- Assemble the actual CFG denotation square from its entry square and
+a square for each corresponding row. Captures, block parameters and
+outward labels may all change. A nested row receives the tensor of the
+capture map with the map of its own block parameter. -/
+theorem CfgDenotesAt.map_of_slot_squares {k : Nat} {P Q : Fin (k + 1) → τ}
+    {Γ Δ : VCtx τ} {K K' : LCtx τ} (env : ctxObj M Γ ⟶ ctxObj M Δ)
+    (slot : ∀ i, M.obj (P i) ⟶ M.obj (Q i))
+    (out : labelObj M K ⟶ labelObj M K')
+    {entry entry' : Region Φ} {rows rows' : Fin (k + 1) → Region Φ}
+    (entryRoute : ∀ ⦃ts : entry.HasType Γ (List.ofFn P ++ K)⦄
+      ⦃tw : entry'.HasType Δ (List.ofFn Q ++ K')⦄
+      ⦃a : J.obj (ctxObj M Γ) ⟶ J.obj (labelObj M (List.ofFn P ++ K))⦄
+      ⦃b : J.obj (ctxObj M Δ) ⟶ J.obj (labelObj M (List.ofFn Q ++ K'))⦄,
+      RegionDenotes J M ts a → RegionDenotes J M tw b →
+      J.map env ≫ b ≫ J.map (labelAppendSplit M (List.ofFn Q) K') =
+        a ≫ J.map (labelAppendSplit M (List.ofFn P) K) ≫
+          J.map (coprod.map out (mapSlotLabels M slot)))
+    (rowRoutes : ∀ i
+      ⦃ts : (rows i).HasType (P i :: Γ) (List.ofFn P ++ K)⦄
+      ⦃tw : (rows' i).HasType (Q i :: Δ) (List.ofFn Q ++ K')⦄
+      ⦃a : J.obj (ctxObj M (P i :: Γ)) ⟶ J.obj (labelObj M (List.ofFn P ++ K))⦄
+      ⦃b : J.obj (ctxObj M (Q i :: Δ)) ⟶ J.obj (labelObj M (List.ofFn Q ++ K'))⦄,
+      RegionDenotes J M ts a → RegionDenotes J M tw b →
+      J.map (env ⊗ₘ slot i) ≫
+        b ≫ J.map (labelAppendSplit M (List.ofFn Q) K') =
+          a ≫ J.map (labelAppendSplit M (List.ofFn P) K) ≫
+            J.map (coprod.map out (mapSlotLabels M slot)))
+    {f : J.obj (ctxObj M Γ) ⟶ J.obj (labelObj M K)}
+    {g : J.obj (ctxObj M Δ) ⟶ J.obj (labelObj M K')}
+    (small : CfgDenotesAt J M P entry rows f)
+    (wide : CfgDenotesAt J M Q entry' rows' g) : f ≫ J.map out = J.map env ≫ g :=
+  Silmaril.Proofs.SSA.Isotope.LambdaSSA.Categorical.UnusedSummandProof.slot_map
+    J M env slot out entryRoute rowRoutes small wide
 
 end Silmaril.Isotope.LambdaSSA.Semantics.Categorical

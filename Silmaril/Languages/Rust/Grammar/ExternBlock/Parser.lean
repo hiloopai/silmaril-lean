@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Languages.Rust.Grammar.ExternBlock.Abi
+import Silmaril.Languages.Rust.Grammar.ExternBlock.Lifetime.Parser
 import Silmaril.Languages.Rust.Grammar.Attribute
 import Silmaril.Languages.Rust.Grammar.ItemSequence
 import Silmaril.Languages.Rust.Grammar.SimplePath
@@ -125,14 +126,17 @@ private def parseForeignFunction (allowVariadic : Bool) (eofByte : Nat) (keyword
     (trees : List TokenTree) :
     Except Diagnostic (ForeignDeclaration × Span × List TokenTree) := do
   let (name, rest) ← parsers.ident eofByte trees
+  let (lifetimeParams, rest) ← parseForeignLifetimeParamsPrefix eofByte rest
   let .group .paren openParen closeParen children :: rest := rest
     | throw (expected eofByte rest "parameter group")
   let (params, marker) ← parseForeignParams parsers closeParen.startByte children.length [] children
   checkForeignVariadicAbi allowVariadic marker
   let (returnType, rest) ← parseForeignReturnType parsers eofByte rest
+  let (lifetimeWhere, rest) ← parseForeignLifetimeWherePrefix eofByte rest
   match rest with
   | .leaf semiSpan (.punct ';' _) :: suffix =>
-    return (.function ⟨keywordSpan, name, openParen, closeParen, params, returnType, marker⟩, semiSpan, suffix)
+    return (.function ⟨keywordSpan, name, openParen, closeParen, params, returnType, marker,
+      lifetimeParams, lifetimeWhere⟩, semiSpan, suffix)
   | tree@(.group .brace ..) :: _ =>
     throw (unsupported tree.span "a foreign function declaration must end with a semicolon")
   | _ => throw (expected eofByte rest ";")

@@ -38,6 +38,41 @@ open Silmaril.Isotope.LetIter.Semantics.Categorical
   (TypeModel InstructionModel bind_pre_map case_pre_map case_postcomp)
 open Silmaril.Isotope.LetIter.ProofRelevant.Semantics.Categorical (bind caseWithContext contextualLoop)
 
+section SlotMaps
+
+variable {V : Type u₁} [Category.{v₁} V] [CartesianMonoidalCategory V] [HasFiniteCoproducts V]
+  {τ : Type u} [TypeFormers τ] (M : TypeModel τ V) {n : Nat} (R : Fin n → τ)
+
+private noncomputable def mapSlotFinite {Q : Fin n → τ}
+    (slot : ∀ i, M.obj (R i) ⟶ M.obj (Q i)) : finiteLabelObj M R ⟶ finiteLabelObj M Q :=
+  Sigma.desc fun i => slot i ≫ finiteLabelInject M Q i
+
+@[reassoc] theorem mapSlot_inject {Q : Fin n → τ}
+    (slot : ∀ i, M.obj (R i) ⟶ M.obj (Q i)) (i : Fin n)
+    (hi : At (List.ofFn R) i (R i)) (hj : At (List.ofFn Q) i (Q i)) :
+    labelInject M i hi ≫ mapSlotLabels M slot = slot i ≫ labelInject M i hj := by
+  unfold mapSlotLabels
+  erw [← Category.assoc, labelObjToFinite_local M R i hi]
+  exact Sigma.ι_comp_desc _ _
+
+@[reassoc] private theorem mapSlot_finite_inject {Q : Fin n → τ}
+    (slot : ∀ i, M.obj (R i) ⟶ M.obj (Q i)) (i : Fin n) :
+    finiteLabelInject M R i ≫ mapSlotFinite M R slot = slot i ≫ finiteLabelInject M Q i :=
+  Sigma.ι_comp_desc _ _
+
+private theorem mapSlot_toFinite {Q : Fin n → τ} (slot : ∀ i, M.obj (R i) ⟶ M.obj (Q i)) :
+    mapSlotLabels M slot ≫ labelObjToFinite M Q =
+      labelObjToFinite M R ≫ mapSlotFinite M R slot := by
+  unfold mapSlotLabels
+  erw [Category.assoc]
+  congr 1
+  apply Sigma.hom_ext
+  intro i
+  change finiteLabelInject M R i ≫ _ = finiteLabelInject M R i ≫ _
+  erw [← Category.assoc, Sigma.ι_comp_desc, Category.assoc, labelObjToFinite_local, mapSlot_finite_inject]
+
+end SlotMaps
+
 variable {κ : Type u} {Φ : Type v} [HasTy Φ (Ty κ)]
 
 section Labels
@@ -54,34 +89,6 @@ private noncomputable abbrev tag (D : Fin n → Ty κ) (i : Fin n) :
   coprod.inl ≫ (M.coprodIso (R i) (D i)).inv
 
 local notation "embedding" => embedLabels
-
-private noncomputable def mapSlotFinite {Q : Fin n → Ty κ}
-    (slot : ∀ i, M.obj (R i) ⟶ M.obj (Q i)) : finiteLabelObj M R ⟶ finiteLabelObj M Q :=
-  Sigma.desc fun i => slot i ≫ finiteLabelInject M Q i
-
-@[reassoc] theorem mapSlot_inject {Q : Fin n → Ty κ}
-    (slot : ∀ i, M.obj (R i) ⟶ M.obj (Q i)) (i : Fin n)
-    (hi : At (List.ofFn R) i (R i)) (hj : At (List.ofFn Q) i (Q i)) :
-    labelInject M i hi ≫ mapSlotLabels M slot = slot i ≫ labelInject M i hj := by
-  unfold mapSlotLabels
-  erw [← Category.assoc, labelObjToFinite_local M R i hi]
-  exact Sigma.ι_comp_desc _ _
-
-@[reassoc] private theorem mapSlot_finite_inject {Q : Fin n → Ty κ}
-    (slot : ∀ i, M.obj (R i) ⟶ M.obj (Q i)) (i : Fin n) :
-    finiteLabelInject M R i ≫ mapSlotFinite M R slot = slot i ≫ finiteLabelInject M Q i :=
-  Sigma.ι_comp_desc _ _
-
-private theorem mapSlot_toFinite {Q : Fin n → Ty κ} (slot : ∀ i, M.obj (R i) ⟶ M.obj (Q i)) :
-    mapSlotLabels M slot ≫ labelObjToFinite M Q =
-      labelObjToFinite M R ≫ mapSlotFinite M R slot := by
-  unfold mapSlotLabels
-  erw [Category.assoc]
-  congr 1
-  apply Sigma.hom_ext
-  intro i
-  change finiteLabelInject M R i ≫ _ = finiteLabelInject M R i ≫ _
-  erw [← Category.assoc, Sigma.ι_comp_desc, Category.assoc, labelObjToFinite_local, mapSlot_finite_inject]
 
 private noncomputable abbrev finiteEmbedding (D : Fin n → Ty κ) :=
   mapSlotFinite M R (tag M R D)
@@ -170,6 +177,79 @@ private theorem change_toFinite (tails : Option (Fin n → Ty κ)) :
   | some D => exact embedding_toFinite M R D
 
 end Labels
+
+section SlotSquare
+
+variable {V : Type u₁} {C : Type u₂}
+  [Category.{v₁} V] [Category.{v₂} C]
+  [CartesianMonoidalCategory V] [SymmetricCategory V]
+  [PremonoidalCategory C] [SymmetricPremonoidalCategory C]
+  [HasFiniteCoproducts V] [HasFiniteCoproducts C]
+  [DistributiveTensor V] [DistributivePremonoidalCategory C]
+  [Iteration C] [ElgotCategory C] (J : V ⥤ C) [StrongElgotFreydCategory J]
+  {τ : Type u} [TypeFormers τ] (M : TypeModel τ V) {Ψ : Type v} [HasTy Ψ τ] [InstructionModel J M Ψ]
+  {k : Nat} {P : Fin (k + 1) → τ} {K : LCtx τ} {Γ : VCtx τ}
+
+local notation "Env" => ctxObj M Γ
+local notation "Result" => labelObj M K
+
+theorem slot_map {Q : Fin (k + 1) → τ} {Δ : VCtx τ}
+    (env : Env ⟶ ctxObj M Δ)
+    (slot : ∀ i, M.obj (P i) ⟶ M.obj (Q i)) {K' : LCtx τ}
+    (out : Result ⟶ labelObj M K')
+    {entry entry' : Region Ψ} {rows rows' : Fin (k + 1) → Region Ψ}
+    (entryRoute : ∀ ⦃ts : entry.HasType Γ (List.ofFn P ++ K)⦄
+      ⦃tw : entry'.HasType Δ (List.ofFn Q ++ K')⦄
+      ⦃a : J.obj Env ⟶ J.obj (labelObj M (List.ofFn P ++ K))⦄
+      ⦃b : J.obj (ctxObj M Δ) ⟶ J.obj (labelObj M (List.ofFn Q ++ K'))⦄,
+      RegionDenotes J M ts a → RegionDenotes J M tw b →
+      J.map env ≫ b ≫ J.map (labelAppendSplit M (List.ofFn Q) K') =
+        a ≫ J.map (labelAppendSplit M (List.ofFn P) K) ≫
+          J.map (coprod.map out (mapSlotLabels M slot)))
+    (rowRoutes : ∀ i
+      ⦃ts : (rows i).HasType (P i :: Γ) (List.ofFn P ++ K)⦄
+      ⦃tw : (rows' i).HasType (Q i :: Δ) (List.ofFn Q ++ K')⦄
+      ⦃a : J.obj (ctxObj M (P i :: Γ)) ⟶ J.obj (labelObj M (List.ofFn P ++ K))⦄
+      ⦃b : J.obj (ctxObj M (Q i :: Δ)) ⟶ J.obj (labelObj M (List.ofFn Q ++ K'))⦄,
+      RegionDenotes J M ts a → RegionDenotes J M tw b →
+      J.map (env ⊗ₘ slot i) ≫
+        b ≫ J.map (labelAppendSplit M (List.ofFn Q) K') =
+          a ≫ J.map (labelAppendSplit M (List.ofFn P) K) ≫
+            J.map (coprod.map out (mapSlotLabels M slot)))
+    {f : J.obj Env ⟶ J.obj Result}
+    {g : J.obj (ctxObj M Δ) ⟶ J.obj (labelObj M K')}
+    (small : CfgDenotesAt J M P entry rows f)
+    (wide : CfgDenotesAt J M Q entry' rows' g) : f ≫ J.map out = J.map env ≫ g := by
+  let h := mapSlotLabels M slot
+  let hf := mapSlotFinite M P slot
+  let cut := labelAppendSplit M (List.ofFn P) K
+  let cut' := labelAppendSplit M (List.ofFn Q) K'
+  obtain ⟨_, _, e, b, all, se, sb, sc, rfl⟩ := small
+  obtain ⟨_, _, e', b', all', we, wb, wc, rfl⟩ := wide
+  have row_eq : J.map (env ⊗ₘ hf) ≫ all' ≫ J.map cut' =
+      all ≫ J.map cut ≫ J.map (coprod.map out h) := by
+    apply collective_ext J M k Γ P
+    intro i
+    have slide :
+        ((𝟙 Env) ⊗ₘ finiteLabelInject M P i) ≫ (env ⊗ₘ hf) =
+          (env ⊗ₘ slot i) ≫ ((𝟙 (ctxObj M Δ)) ⊗ₘ finiteLabelInject M Q i) := by
+      simp only [MonoidalCategory.tensorHom_comp_tensorHom, Category.id_comp, Category.comp_id,
+        hf, mapSlot_finite_inject]
+    rw [← J.map_comp_assoc, slide, J.map_comp_assoc, ← Category.assoc _ all', wc.restrict i,
+      ← Category.assoc _ all, sc.restrict i]
+    exact rowRoutes i (sb i) (wb i)
+  have slide :
+      (env ⊗ₘ h) ≫ ((𝟙 (ctxObj M Δ)) ⊗ₘ labelObjToFinite M Q) =
+        ((𝟙 Env) ⊗ₘ labelObjToFinite M P) ≫ (env ⊗ₘ hf) := by
+    simp only [MonoidalCategory.tensorHom_comp_tensorHom, Category.id_comp, Category.comp_id,
+      h, hf, mapSlot_toFinite]
+  unfold cfgDispatchArrow
+  apply cfgDispatch_of_context_state_exit_square J env h out
+  · simpa only [Category.assoc] using (entryRoute se we).symm
+  · rw [← J.map_comp_assoc, slide, J.map_comp_assoc, row_eq]
+    simp only [Category.assoc, cut]
+
+end SlotSquare
 
 section Graph
 
@@ -353,40 +433,12 @@ theorem slot_postmap {Q : Fin (k + 1) → Ty κ}
     {g : J.obj Env ⟶ J.obj (labelObj M K')}
     (small : CfgDenotesAt J M P entry rows f)
     (wide : CfgDenotesAt J M Q entry' rows' g) : g = f ≫ J.map out := by
-  let h := mapSlotLabels M slot
-  let hf := mapSlotFinite M P slot
-  let cut := labelAppendSplit M (List.ofFn P) K
-  let cut' := labelAppendSplit M (List.ofFn Q) K'
-  obtain ⟨_, _, e, b, all, se, sb, sc, rfl⟩ := small
-  obtain ⟨_, _, e', b', all', we, wb, wc, rfl⟩ := wide
-  have entry_eq : e' ≫ J.map cut' = e ≫ J.map cut ≫ J.map (coprod.map out h) := entryRoute se we
-  have row_eq : J.map (Env ◁ hf) ≫ all' ≫ J.map cut' =
-      all ≫ J.map cut ≫ J.map (coprod.map out h) := by
-    apply collective_ext J M k Γ P
-    intro i
-    rw [MonoidalCategory.id_tensorHom]
-    have sh := sc.restrict i
-    have wh := wc.restrict i
-    rw [MonoidalCategory.id_tensorHom] at sh wh
-    have slide : J.map (Env ◁ finiteLabelInject M P i) ≫ J.map (Env ◁ hf) =
-        J.map (Env ◁ (slot i)) ≫ J.map (Env ◁ finiteLabelInject M Q i) := by
-      rw [← J.map_comp, ← J.map_comp, ← MonoidalCategory.whiskerLeft_comp,
-        ← MonoidalCategory.whiskerLeft_comp, mapSlot_finite_inject]
-    rw [← Category.assoc, slide, Category.assoc, ← Category.assoc _ all', wh,
-      ← Category.assoc _ all, sh]
-    exact rowRoutes i (sb i) (wb i)
-  have square :
-      (J.map (Env ◁ labelObjToFinite M P) ≫ all ≫ J.map cut) ≫
-          J.map (coprod.map out h) =
-        J.map (Env ◁ h) ≫ J.map (Env ◁ labelObjToFinite M Q) ≫ all' ≫ J.map cut' := by
-    rw [← Category.assoc (J.map (Env ◁ h)), ← J.map_comp,
-      ← MonoidalCategory.whiskerLeft_comp, mapSlot_toFinite, MonoidalCategory.whiskerLeft_comp,
-      J.map_comp]
-    simp only [Category.assoc]
-    rw [← row_eq]
-  unfold cfgDispatchArrow
-  rw [MonoidalCategory.id_tensorHom, MonoidalCategory.id_tensorHom, entry_eq]
-  simpa only [Category.assoc] using cfgDispatch_of_exit_state_square J out h (e ≫ J.map cut) _ _ square
+  symm
+  simpa only [J.map_id, Category.id_comp] using
+    slot_map J M (𝟙 Env) slot out
+      (fun {_ _ _ _} se we => by simpa only [J.map_id, Category.id_comp] using entryRoute se we)
+      (fun i {_ _ _ _} sb wb => by simpa only [MonoidalCategory.id_tensorHom] using rowRoutes i sb wb)
+      small wide
 
 theorem taken_tag_postmap (D : Fin (k + 1) → Ty κ) {K' : LCtx (Ty κ)}
     (out : Result ⟶ labelObj M K')

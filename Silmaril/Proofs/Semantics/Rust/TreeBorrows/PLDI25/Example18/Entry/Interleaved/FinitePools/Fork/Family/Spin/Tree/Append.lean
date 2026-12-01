@@ -29,20 +29,49 @@ theorem append_parent {p : Pool} {i : Nat} (next : Thread) (child : Source.Expr)
   rw [replaceAndAppend, Concurrent.Pool.replace, List.getElem?_append_left (by simpa using bound),
     List.getElem?_set_self bound]
 
-/-- The finite view keeps the masked code but reflects the actual new state. -/
-theorem view_replace_pending (site : Site) (plans : Plans) (p : Pool) {j : Nat} {plan : Plan}
-    (found : plans[j]? = some (some plan)) (apart : j + 1 ≠ site.peer + 1)
+theorem parkFor_length (site : Option Site) (p : Pool) :
+    (parkFor site p).threads.length = p.threads.length := by
+  cases site with
+  | none => rfl
+  | some loop => exact park_length loop p
+
+theorem parkFor_state (site : Option Site) (p : Pool) : (parkFor site p).state = p.state := by
+  cases site <;> rfl
+
+theorem viewFor_length (site : Option Site) (plans : Plans) (p : Pool) :
+    (viewFor site plans p).threads.length = p.threads.length :=
+  (Family.mask_length ..).trans (parkFor_length site p)
+
+theorem viewFor_state (site : Option Site) (plans : Plans) (p : Pool) :
+    (viewFor site plans p).state = p.state :=
+  parkFor_state site p
+
+theorem not_loop {site : Option Site} {plans : Plans} {j : Nat} {plan : Plan}
+    (ordinary : LoopOrdinary site plans) (found : plans[j]? = some (some plan)) :
+    ∀ loop, site = some loop → j ≠ loop.peer := by
+  intro loop marked eq
+  subst site
+  rw [eq, ordinary] at found
+  cases found
+
+/-- The finite view keeps masked code and reflects the actual new state. -/
+theorem view_replace_pending (site : Option Site) (plans : Plans) (p : Pool) {j : Nat} {plan : Plan}
+    (found : plans[j]? = some (some plan)) (ordinary : LoopOrdinary site plans)
     (bound : j + 1 < p.threads.length) (next : Thread) (state : Sparse.State) :
-    view site plans (p.replace (j + 1) next state) =
-      (view site plans p).replace (j + 1) (.inr (.val [])) state := by
-  rw [view, park_replace]
-  let q := park site p
-  have qBound : j + 1 < q.threads.length := by rw [park_length]; exact bound
+    viewFor site plans (p.replace (j + 1) next state) =
+      (viewFor site plans p).replace (j + 1) (.inr (.val [])) state := by
+  have commute : parkFor site (p.replace (j + 1) next state) =
+      (parkFor site p).replace (j + 1) next state := by
+    cases site with
+    | none => rfl
+    | some loop =>
+      change park loop (p.replace (j + 1) next state) = (park loop p).replace (j + 1) next state
+      rw [park_replace, ite_eq_right (fun eq => not_loop ordinary found loop rfl (Nat.succ.inj eq))]
+  rw [viewFor, commute]
+  let q := parkFor site p
+  have qBound : j + 1 < q.threads.length := parkFor_length site p ▸ bound
   have maskedBound : j + 1 < (Family.mask (maskPlans plans) q).threads.length := by
     rwa [Family.mask_length]
-  have replacement : (if j + 1 = site.peer + 1 then .inr (.val []) else next) = next :=
-    ite_eq_right (fun eq => False.elim (apart eq))
-  rw [replacement]
   suffices same : (Family.mask (maskPlans plans) (q.replace (j + 1) next state)).threads =
       ((Family.mask (maskPlans plans) q).replace (j + 1) (.inr (.val [])) state).threads by
     exact congrArg (fun ts => (⟨ts, state⟩ : Pool)) same
@@ -59,23 +88,31 @@ theorem view_replace_pending (site : Site) (plans : Plans) (p : Pool) {j : Nat} 
 
 /-- Appending a pending child uses its physical expression and hides it only
 in the finite matching view. The old positions and shared state coincide. -/
-theorem view_append (site : Site) (plans : Plans) (plan : Plan) (p : Pool) (j : Nat) (next : Thread)
+theorem view_append (site : Option Site) (plans : Plans) (plan : Plan) (p : Pool) (j : Nat) (next : Thread)
     (child : Source.Expr) (length : p.threads.length = plans.length + 1)
-    (loopBound : site.peer + 1 < p.threads.length) (apart : j + 1 ≠ site.peer + 1) :
-    view site (consume plans j plan) (replaceAndAppend p (j + 1) next p.state [child]) =
-      replaceAndAppend (view site plans p) (j + 1)
+    (loopBound : ∀ loop, site = some loop → loop.peer + 1 < p.threads.length)
+    (apart : ∀ loop, site = some loop → j ≠ loop.peer) :
+    viewFor site (consume plans j plan) (replaceAndAppend p (j + 1) next p.state [child]) =
+      replaceAndAppend (viewFor site plans p) (j + 1)
         (if plan.parentNext.isSome then .inr (.val []) else next) p.state
         [if plan.next.isSome then .val [] else child] := by
-  rw [view, park_append site p apart loopBound]
-  let q := park site p
+  have commute : parkFor site (replaceAndAppend p (j + 1) next p.state [child]) =
+      replaceAndAppend (parkFor site p) (j + 1) next (parkFor site p).state [child] := by
+    cases site with
+    | none => rfl
+    | some loop =>
+      exact park_append loop p (fun eq => apart loop rfl (Nat.succ.inj eq)) (loopBound loop rfl) next child
+  rw [viewFor, commute, viewFor, parkFor_state]
+  let q := parkFor site p
   let parentView : Thread := if plan.parentNext.isSome then .inr (.val []) else next
   let childView : Source.Expr := if plan.next.isSome then .val [] else child
-  have len : q.threads.length = plans.length + 1 := (park_length ..).trans length
+  have len : q.threads.length = plans.length + 1 := (parkFor_length ..).trans length
   have oldLen : (Family.mask (maskPlans plans) q).threads.length = q.threads.length := Family.mask_length ..
   suffices same :
       (Family.mask (maskPlans (consume plans j plan))
         (replaceAndAppend q (j + 1) next q.state [child])).threads =
       (replaceAndAppend (Family.mask (maskPlans plans) q) (j + 1) parentView q.state [childView]).threads by
+    rw [show q.state = p.state from parkFor_state site p] at same
     exact congrArg (fun ts => (⟨ts, p.state⟩ : Pool)) same
   apply List.ext_getElem?
   intro i

@@ -131,13 +131,77 @@ def probe_foreign_parameter_attrs(output):
 
 
 def probe_extern_remainders(output):
-    probe("foreign lifetime parameters and where clause",
-          "unsafe extern { fn f<'a, 'b>(p: &'a u8) where 'a: 'b; }", output)
     probe("unstable foreign type", "unsafe extern { type Opaque; }", output, metadata_error="E0658")
     probe("extern crate aliases and inline module", "extern crate core as other; mod m { extern crate core; }",
           output)
     probe("file extern function with body", 'pub unsafe extern "C" fn f() {}', output)
     probe("file type alias and tuple struct", "type Alias = u8; pub struct S(pub Alias);", output)
+
+
+def probe_lifetime_headers(output, cross_targets):
+    block = (
+        "unsafe extern \"C\" { #[allow(unused)] pub safe fn f<#[allow(unused)] 'λ, "
+        "'r#type: 'λ + 'static +,>(#[allow(unused)] _: &'r#type u8, "
+        "#[allow(unused)] args: ...,) -> &'λ u8 where 'r#type: 'λ +, 'λ: 'static,; fn g(); }"
+    )
+    for placement, source in [
+        ("file", block + " struct Tail;"),
+        ("inline module", "mod m { " + block.replace("pub safe", "pub(in crate::m) safe")
+         + " struct Tail; } struct End;"),
+        ("local inner block", "fn outer() { { " + block + " let x = (); x } }"),
+    ]:
+        probe("decorated lifetime header in " + placement, source, output)
+
+    for name, member in [
+        ("empty angles and where", "fn f<>() where;"),
+        ("empty bounds", "fn f<'a:>() where 'a:;"),
+        ("static where subject without angles", "fn f() where 'static: 'static;"),
+        ("raw static in bounds and predicates", "fn f<'a: 'r#static>() where 'r#static: 'static;"),
+        ("outer docs on a lifetime binder", "fn f</// é\n 'a>(_: &'a u8);"),
+        ("configuration removes binder", "fn f<#[cfg(any())] 'a>();"),
+        ("adjacent type predicate", "fn f<'a>(_: &'a u8) where &'a u8: Copy;"),
+        ("higher-ranked type predicate", "fn f() where for<'a> &'a u8: Copy;"),
+    ]:
+        probe(name, f"unsafe extern {{ {member} }}", output)
+    for name, member, error in [
+        ("inner attribute on lifetime binder", "fn f<#![allow(unused)] 'a>();", "inner attribute"),
+        ("attribute on lifetime bound", "fn f<'a: #[allow(unused)] 'static>();", "found `#`"),
+        ("attribute before lifetime predicate", "fn f<'a>() where #[allow(unused)] 'a: 'static;", "found `#`"),
+        ("attribute after lifetime binder", "fn f<'a #[allow(unused)]>();", "found `#`"),
+        ("dangling lifetime attribute", "fn f<#[allow(unused)]>();", "attribute without generic parameters"),
+        ("joint double colon in bounds", "fn f<'a::'static>();", "found `::`"),
+        ("missing lifetime comma", "fn f<'a 'b>();", "found `'b`"),
+        ("split lifetime token", "fn f<' a>();", "E0762"),
+        ("missing closing angle", "fn f<'a();", "found `(`"),
+        ("leading lifetime comma", "fn f<,'a>();", "found `,`"),
+        ("repeated plus", "fn f<'a: 'static ++>();", "found `+`"),
+        ("leading predicate comma", "fn f<'a>() where , 'a: 'static;", "found `,`"),
+        ("reserved lifetime keyword", "fn f<'type>();", "lifetimes cannot use keyword names"),
+        ("raw placeholder lifetime", "fn f<'r#_>();", "cannot be a raw lifetime"),
+    ]:
+        probe(name, f"unsafe extern {{ {member} }}", output, parse_error=error)
+    for name, member, error in [
+        ("static binder", "fn f<'static>();", "E0262"),
+        ("raw static binder", "fn f<'r#static>();", "E0262"),
+        ("placeholder binder", "fn f<'_>();", "E0637"),
+        ("placeholder where subject", "fn f<'a>() where '_: 'a;", "E0637"),
+        ("placeholder bound", "fn f<'a>() where 'a: '_;", "E0637"),
+        ("placeholder declaration bound", "fn f<'a: '_>();", "E0637"),
+        ("unresolved lifetime attribute", "fn f<#[nope] 'a>();", "cannot find attribute"),
+        ("duplicate raw and plain lifetime names", "fn f<'r#name, 'name>();", "E0403"),
+        ("undeclared lifetime bound", "fn f<'a: 'b>();", "E0261"),
+        ("body on lifetime-generic foreign function", "fn f<'a>() {}", "incorrect function inside `extern` block"),
+    ]:
+        probe(name, f"unsafe extern {{ {member} }}", output, later_error=error)
+    for member in ["fn f<T>();", "fn f<const N: usize>();", "fn f<'a, T>(_: &'a T);",
+                   "fn f<'a, const N: usize>();"]:
+        probe("non-lifetime generic parameter", f"unsafe extern {{ {member} }}", output, metadata_error="E0044")
+    probe("non-C variadic under a lifetime header",
+          'unsafe extern "Rust" { fn f<\'a>(_: &\'a u8, ...) where \'a: \'static; }',
+          output, metadata_error="E0045")
+    if cross_targets:
+        for target in ["i686-pc-windows-msvc", "wasm32-unknown-unknown"]:
+            probe("C lifetime header on " + target, block, output, target=target)
 
 
 def probe_variadics(output):
@@ -461,6 +525,7 @@ def main():
         probe_parameters(output)
         probe_foreign_parameter_attrs(output)
         probe_extern_remainders(output)
+        probe_lifetime_headers(output, args.cross_targets)
         probe_variadics(output)
         probe_abi_literals(output, args.cross_targets)
         probe_inner_attributes(output)

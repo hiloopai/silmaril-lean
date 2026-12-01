@@ -65,6 +65,15 @@ inductive SelectedQualifiedCallHead :
           some (asWord, ⟨traitIdent.span, none, ⟨.ident traitIdent, none⟩, []⟩), gt,
           ⟨⟨colonL.startByte, colonR.endByte⟩, ⟨.ident memberIdent, none⟩⟩, []⟩ opening closing children rest
 
+/-- A selected method suffix starts with a dot, a word and a physical
+argument group. Name validity is checked after choosing the suffix. -/
+inductive BeginsSelectedParenMethod : List TokenTree → Prop where
+  | method {dot nameSpan opening closing : Span} {spacing : Spacing}
+      {spelling : String} {children rest : List TokenTree} :
+      BeginsSelectedParenMethod
+        (.leaf dot (.punct '.' spacing) :: .leaf nameSpan (.word spelling) ::
+          .group .paren opening closing children :: rest)
+
 mutual
 
 /-- A legacy tight operand or a complete selected child at the closing
@@ -76,11 +85,14 @@ inductive SelectedTightPrefix :
         ¬ BeginsSelectedQualifiedRangeCall trees)
       (tight : ProductionTightExprPrefix eofByte fuel trees expr rest) :
       SelectedTightPrefix eofByte fuel trees (.inl expr) rest
-  | paren {eofByte fuel : Nat} {opening closing : Span} {children rest : List TokenTree}
-      {expr : RangeEnabledExpr} (marked : ParenRangeDot children)
-      (inner : SelectedExprPrefix closing.startByte fuel children expr []) :
-      SelectedTightPrefix eofByte fuel (.group .paren opening closing children :: rest)
-        (.inr (.paren opening closing expr)) rest
+  | paren {eofByte fuel : Nat} {opening closing : Span} {children afterParen rest : List TokenTree}
+      {expr : RangeEnabledExpr} {receiver : SelectedRangeGroup} {methodCount : Nat}
+      (marked : ParenRangeDot children)
+      (inner : SelectedExprPrefix closing.startByte fuel children expr [])
+      (suffixChain : SelectedParenMethodsPrefix fuel fuel (.paren opening closing expr)
+        afterParen receiver rest methodCount) :
+      SelectedTightPrefix eofByte fuel (.group .paren opening closing children :: afterParen)
+        (.inr receiver) rest
 
   | call {eofByte fuel : Nat} {nameSpan opening closing : Span} {spelling : String}
       {callee : Ident} {children rest : List TokenTree} {args : List (RangeEnabledExpr × Option Span)}
@@ -96,6 +108,44 @@ inductive SelectedTightPrefix :
       (arguments : SelectedCallArguments closing.startByte fuel fuel children args) :
       SelectedTightPrefix eofByte fuel trees
         (.inr (.qualifiedCall callee opening closing (args.map Prod.fst) (args.filterMap Prod.snd))) rest
+
+/-- At most one nongeneric method suffix on the selected parenthesis
+receiver. The argument group uses its own closing byte and list budget. -/
+inductive SelectedParenMethodPrefix :
+    Nat → SelectedRangeGroup → List TokenTree → SelectedRangeGroup → List TokenTree → Prop where
+  | omitted {fuel : Nat} {receiver : SelectedRangeGroup} {rest : List TokenTree}
+      (absent : ¬ BeginsSelectedParenMethod rest) :
+      SelectedParenMethodPrefix fuel receiver rest receiver rest
+  | method {fuel : Nat} {receiver : SelectedRangeGroup} {dot nameSpan opening closing : Span}
+      {spacing : Spacing} {spelling : String} {name : Ident} {children rest : List TokenTree}
+      {args : List (RangeEnabledExpr × Option Span)}
+      (written : FnTypeParamIdent nameSpan spelling name)
+      (arguments : SelectedCallArguments closing.startByte fuel fuel children args) :
+      SelectedParenMethodPrefix fuel receiver
+        (.leaf dot (.punct '.' spacing) :: .leaf nameSpan (.word spelling) ::
+          .group .paren opening closing children :: rest)
+        (.methodCall receiver dot spacing name opening closing (args.map Prod.fst) (args.filterMap Prod.snd)) rest
+
+/-- A left-to-right chain of supported methods on a selected receiver.
+The last index counts methods. Chain fuel decreases once per suffix.
+Each fresh argument group starts at its own closing byte and the fixed
+argument fuel. Stop leaves the exact siblings, even at zero chain fuel. -/
+inductive SelectedParenMethodsPrefix :
+    Nat → Nat → SelectedRangeGroup → List TokenTree → SelectedRangeGroup → List TokenTree → Nat → Prop where
+  | stop {argFuel chainFuel : Nat} {receiver : SelectedRangeGroup} {rest : List TokenTree}
+      (absent : ¬ BeginsSelectedParenMethod rest) :
+      SelectedParenMethodsPrefix argFuel chainFuel receiver rest receiver rest 0
+  | next {argFuel chainFuel count : Nat} {receiver result : SelectedRangeGroup}
+      {dot nameSpan opening closing : Span} {spacing : Spacing} {spelling : String} {name : Ident}
+      {children afterMethod rest : List TokenTree} {args : List (RangeEnabledExpr × Option Span)}
+      (written : FnTypeParamIdent nameSpan spelling name)
+      (arguments : SelectedCallArguments closing.startByte argFuel argFuel children args)
+      (tail : SelectedParenMethodsPrefix argFuel chainFuel
+        (.methodCall receiver dot spacing name opening closing (args.map Prod.fst) (args.filterMap Prod.snd))
+        afterMethod result rest count) :
+      SelectedParenMethodsPrefix argFuel (chainFuel + 1) receiver
+        (.leaf dot (.punct '.' spacing) :: .leaf nameSpan (.word spelling) ::
+          .group .paren opening closing children :: afterMethod) result rest (count + 1)
 
 /-- A complete ordered argument list at the child EOF. Expression fuel is
 shared across arguments. List fuel decreases after each written comma. -/

@@ -61,8 +61,54 @@ structure ForeignVariadic where
 def ForeignVariadic.span (marker : ForeignVariadic) : Span :=
   ⟨marker.binder.elim marker.firstDot.startByte (·.pattern.span.startByte), marker.thirdDot.endByte⟩
 
-/-- A nongeneric foreign function signature with written delimiters, optional
-return arrow and optional variadic marker. Its semicolon is on `ForeignItem`. -/
+/-- The two grouped leaves from a lifetime token. The name retains any raw prefix. -/
+structure ForeignLifetime where
+  apostropheSpan : Span
+  nameSpan : Span
+  spelling : String
+
+def ForeignLifetime.span (name : ForeignLifetime) : Span :=
+  ⟨name.apostropheSpan.startByte, name.nameSpan.endByte⟩
+
+/-- A lifetime clause entry and its following comma or plus, if written. -/
+structure ForeignLifetimeEntry (α : Type) where
+  value : α
+  separator : Option Span
+
+/-- The written colon and the bounds following it in source order. -/
+structure ForeignLifetimeBounds where
+  colon : Span
+  bounds : List (ForeignLifetimeEntry ForeignLifetime)
+
+def ForeignLifetimeBounds.span (clause : ForeignLifetimeBounds) : Span :=
+  let stop := clause.bounds.getLast?.elim clause.colon.endByte
+    (fun entry => (entry.separator.getD entry.value.span).endByte)
+  ⟨clause.colon.startByte, stop⟩
+
+/-- Outer decoration, the declared lifetime, and its optional outlives bounds. -/
+structure ForeignLifetimeParam where
+  outerAttrs : List Attribute
+  name : ForeignLifetime
+  bounds : Option (ForeignLifetimeBounds)
+
+/-- Written angles around lifetime parameters. Entry separators are commas. -/
+structure ForeignLifetimeParams where
+  openAngle : Span
+  params : List (ForeignLifetimeEntry ForeignLifetimeParam)
+  closeAngle : Span
+
+/-- A lifetime predicate always has a written colon. Its bound list may be empty. -/
+structure ForeignLifetimePredicate where
+  name : ForeignLifetime
+  bounds : ForeignLifetimeBounds
+
+/-- A written `where` with lifetime predicates. Entry separators are commas. -/
+structure ForeignLifetimeWhere where
+  whereSpan : Span
+  predicates : List (ForeignLifetimeEntry ForeignLifetimePredicate)
+
+/-- A foreign function signature with optional lifetime-only clauses. Its
+semicolon is on `ForeignItem`. -/
 structure ForeignFnHeader where
   keywordSpan : Span
   name : Ident
@@ -71,6 +117,8 @@ structure ForeignFnHeader where
   params : List ForeignParam
   returnType : Option (Span × Ty)
   variadic : Option ForeignVariadic := none
+  lifetimeParams : Option ForeignLifetimeParams := none
+  lifetimeWhere : Option ForeignLifetimeWhere := none
 
 /-- The supported declaration heads, with the semicolon stored on `ForeignItem`. -/
 inductive ForeignDeclaration where

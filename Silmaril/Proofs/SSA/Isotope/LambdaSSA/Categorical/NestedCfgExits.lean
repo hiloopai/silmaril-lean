@@ -5,6 +5,7 @@ public import Silmaril.SSA.Isotope.LambdaSSA.Categorical.Coherence.CfgReadback.D
 import Silmaril.SSA.Isotope.LambdaSSA.Categorical.Coherence.Thms
 import Silmaril.SSA.Isotope.LambdaSSA.Categorical.Coherence.Live.Square.Thms
 import Silmaril.SSA.Isotope.LetIter.Categorical.Case.Thms
+import Silmaril.SSA.Isotope.LetIter.Categorical.Context.Naturality.Thms
 import Silmaril.SSA.Isotope.LambdaSSA.Rewrite.LabelRenaming.Restriction.Thms
 
 /-! # Exact graph comparison under an outward payload map -/
@@ -20,7 +21,7 @@ open CategoryTheory CategoryTheory.Limits
 open scoped MonoidalCategory
 open Silmaril.Isotope.LetIter.ProofRelevant.Semantics.Categorical (caseWithContext contextualLoop)
 open CartesianMonoidalCategory (snd)
-open Silmaril.Isotope.LetIter.Semantics.Categorical (TypeModel InstructionModel case_postcomp)
+open Silmaril.Isotope.LetIter.Semantics.Categorical (TypeModel InstructionModel case_postcomp case_pre_map contextualLoop_pre_map)
 
 variable {V : Type u₁} {C : Type u₂} [Category.{v₁} V] [Category.{v₂} C]
   [CartesianMonoidalCategory V] [SymmetricCategory V] [PremonoidalCategory C] [SymmetricPremonoidalCategory C]
@@ -132,5 +133,23 @@ theorem dispatch_exit_state_square {E A B D X : V} (out : B ⟶ D) (h : A ⟶ X)
   have replay := cfgDispatch_of_state_square J h (entry ≫ J.map (coprod.map out (𝟙 A))) _ wide step
   rw [Category.assoc, routing] at replay
   exact replay.symm.trans (cfgDispatch_postmap J out entry small)
+
+set_option backward.isDefEq.respectTransparency false in
+theorem dispatch_context_state_exit_square
+    {E E' A A' B B' : V} (env : E ⟶ E') (state : A ⟶ A') (out : B ⟶ B')
+    (ent : J.obj E ⟶ J.obj (B ⨿ A)) (ent' : J.obj E' ⟶ J.obj (B' ⨿ A'))
+    (step : J.obj (E ⊗ A) ⟶ J.obj (B ⨿ A))
+    (step' : J.obj (E' ⊗ A') ⟶ J.obj (B' ⨿ A'))
+    (entrySquare : ent ≫ J.map (coprod.map out state) = J.map env ≫ ent')
+    (stepSquare : step ≫ J.map (coprod.map out state) = J.map (env ⊗ₘ state) ≫ step') :
+    caseWithContext J ent (J.map (snd E B)) (contextualLoop J step) ≫ J.map out =
+      J.map env ≫ caseWithContext J ent' (J.map (snd E' B')) (contextualLoop J step') := by
+  have projection : J.map (env ▷ B') ≫ J.map (snd E' B') = J.map (snd E B') := by
+    rw [← J.map_comp, CartesianMonoidalCategory.whiskerRight_snd]
+  rw [← case_pre_map, ← contextualLoop_pre_map, projection, ← entrySquare]
+  symm
+  apply dispatch_exit_state_square
+  rw [← J.map_comp_assoc, ← MonoidalCategory.tensorHom_def', ← stepSquare]
+
 
 end Silmaril.Proofs.SSA.Isotope.LambdaSSA.Categorical.NestedCfgExits

@@ -239,6 +239,63 @@ theorem growing_operations {m : Model} {site : Family.Spin.Site} {borrow : Rebor
     Operations m site (PositionedFrames (Family.Spin.Entry.installed m site) borrow reads) :=
   Silmaril.Proofs.Semantics.Rust.TreeBorrows.PLDI25.Example18.Entry.Interleaved.FinitePools.Fork.Family.Spin.Tree.ProtectedBridge.growing_operations programs values
 
+/-- Lift the fixed-pool caller under a no-fork proof for each reachable source
+singleton replay. Readiness comes from safety of the original pool. -/
+theorem caller_of_replay {m : Model} {phase : Slot → Slot → Prop} {admit : Sparse.Place → Prop}
+    (machine : PhysicalCallerFor m phase
+      (fun s => Concurrent.PoolSafe (Scheduled.Step m.sourceProgram) (PhaseScheduler.runtimePool s)) admit)
+    (replay : ∀ {t s}, phase t s → ReplayNoFork m.sourceProgram s) :
+    Caller m phase admit :=
+  Silmaril.Proofs.Semantics.Rust.TreeBorrows.PLDI25.Example18.Entry.Interleaved.FinitePools.Fork.Family.Spin.Tree.ProtectedBridge.caller_of_replay machine replay
+
+/-- Instantiate the slot-zero contract with the single-protector caller. -/
+theorem protected_caller {m : Model} {borrow : Reborrow} {reads : Sparse.Place → Prop}
+    (programs : Programs m borrow reads) :
+    Caller m (Position m borrow reads) (fun p => p.location.1 ≠ borrow.location.1) :=
+  Silmaril.Proofs.Semantics.Rust.TreeBorrows.PLDI25.Example18.Entry.Interleaved.FinitePools.Fork.Family.Spin.Tree.ProtectedBridge.protected_caller programs
+
+/-- Supply the protected caller operations in the finite view, with optional legacy spin. -/
+theorem growing_operations_in {m : Model} {site : Option Family.Spin.Site} {borrow : Reborrow} {reads : Sparse.Place → Prop}
+    (programs : Programs (runtime m site) borrow reads)
+    (tables : site.elim True (fun loop => Family.Spin.Tables (Family.Spin.Entry.installed m loop) loop)) :
+    OperationsFor m site (PositionedFrames (runtime m site) borrow reads) :=
+  Silmaril.Proofs.Semantics.Rust.TreeBorrows.PLDI25.Example18.Entry.Interleaved.FinitePools.Fork.Family.Spin.Tree.ProtectedBridge.growing_operations_in programs tables
+
+/-- Derive the protected position and pending plan frames from literal incoming state. -/
+theorem growing_literal_related_in {programT programS : OpenCall.Program}
+    {rel : OpenCall.ScalarRel} {heapView : HeapletView} {owners : CallMap} {t s : Sparse.State}
+    {loc : Location} {old : Sparse.NumericTag} {reads allowed : Sparse.Place → Prop} {borrow : Reborrow}
+    {site : Option Family.Spin.Site} {argFT argFS argGT argGS : Source.Result}
+    {fs : List Footprint} {plans : Plans} {peersT peersS : List Thread}
+    (related : StateRel rel heapView owners t s) (wfT : Source.StateWF t) (wfS : Source.StateWF s)
+    (rootT : RootWithAliases t loc old) (rootS : RootWithAliases s loc old)
+    (publicByte : PublicAt rel t.heap s.heap loc) (bounds : OwnersBelow owners s.nextTag)
+    (childSite : IncomingSite borrow heapView owners loc allowed t s)
+    (bodyF : EntryBodies programT programS argFT argFS)
+    (bodyH : ChildBodies programT programS borrow)
+    (bodyG : GCertificate programT programS argGT argGS reads allowed rel)
+    (sites : ReadSites reads heapView owners loc t s)
+    (readApart : ∀ p, reads p → p.location.1 ≠ borrow.location.1)
+    (stores : ∀ p, allowed p → Callee.PublicStore heapView owners loc t s p)
+    (otherBlocks : ∀ p, allowed p → p.location.1 ≠ loc.1)
+    (zero : rel (.integer 0) (.integer 0))
+    (peers : InitialPeersFor rel site fs plans
+      (pool (initial t loc old argFT argGT true) peersT)
+      (pool (initial s loc old argFS argGS false) peersS))
+    (publicPeers : ∀ {j : Nat} {footprint : Footprint}, fs[j]? = some footprint →
+      ∀ {p : Sparse.Place}, p ∈ footprint →
+        p.location.1 ≠ loc.1 ∧ ¬ heapView.privateAt owners p.location ∧ p.location.1 ≠ borrow.location.1 ∧
+          ∀ q, allowed q → p.location.1 ≠ q.location.1)
+    (pairwise : ∀ {i j : Nat} {left right : Footprint}, fs[i]? = some left → fs[j]? = some right →
+      i ≠ j → ∀ {p q : Sparse.Place}, p ∈ left → q ∈ right → p.location.1 ≠ q.location.1) :
+    ∃ block,
+      let m := model programT programS allowed rel Eq heapView owners s loc old block argFT argFS argGT argGS
+      let target := pool (initial t loc old argFT argGT true) peersT
+      let source := pool (initial s loc old argFS argGS false) peersS
+      Policy m fs ∧ Programs m borrow reads ∧ RelatedFor m (PositionedFrames (runtime m site) borrow reads) site fs plans target source :=
+  Silmaril.Proofs.Semantics.Rust.TreeBorrows.PLDI25.Example18.Entry.Interleaved.FinitePools.Fork.Family.Spin.Tree.ProtectedBridge.growing_literal_related_in related wfT wfS rootT rootS publicByte bounds childSite bodyF bodyH bodyG
+    sites readApart stores otherBlocks zero peers publicPeers pairwise
+
 /-- Safety, observations, and fair transfer on the actual growing pools
 under reachable physical source safety. -/
 theorem growing_adequacy {m : Model} {site : Family.Spin.Site} {borrow : Reborrow} {reads : Sparse.Place → Prop}

@@ -41,7 +41,10 @@ jobs:
           git fetch --no-tags --depth=1 origin \
             44cd86269f54efd2f34fc014b0ca02d03bee5c31 \
             a29561a4a16ee37a98e569412a4b8ede52e47793 \
-            eb2bdd32721c2aa9e96e0245ab3a934c438da2ed
+            eb2bdd32721c2aa9e96e0245ab3a934c438da2ed \
+            3917ee665dbfa70d65cfc199dca9b23354f1b16e
+      - name: Check diagnostic receipt compatibility
+        run: python3 -B tools/sqlite-replay-ledger/test_diagnostic_history.py
       - name: Build the pinned compiler environment
         run: |
           docker build --network host -f tools/sqlite-replay-ledger/Dockerfile \
@@ -81,6 +84,8 @@ jobs:
             ${{ runner.temp }}/sqlite-ledger/replay/batches/batch-b/*.lean
             ${{ runner.temp }}/sqlite-ledger/replay/batches/batch-c/*.json
             ${{ runner.temp }}/sqlite-ledger/replay/batches/sqlite-*/checked-records.json
+            ${{ runner.temp }}/sqlite-ledger/replay/batches/sqlite-diagnostic-predicates/historical-source.json
+            ${{ runner.temp }}/sqlite-ledger/replay/batches/sqlite-diagnostic-predicates/live-records.json
             ${{ runner.temp }}/sqlite-ledger/replay/batches/sqlite-getters-*/*.txt
             ${{ runner.temp }}/sqlite-ledger/replay/batches/sqlite-getters-*/*.lean
           retention-days: 14

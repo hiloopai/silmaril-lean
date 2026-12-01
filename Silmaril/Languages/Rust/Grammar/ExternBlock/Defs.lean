@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Languages.Rust.Grammar.Attribute
 public import Silmaril.Languages.Rust.Grammar.ExternBlock
+public import Silmaril.Languages.Rust.Grammar.ExternBlock.Lifetime.Defs
 public import Silmaril.Languages.Rust.Grammar.MacroInvocation.Defs
 public import Silmaril.Languages.Rust.Grammar.SimplePath.Defs
 public import Silmaril.Languages.Rust.Grammar.Visibility.Defs
@@ -164,23 +165,27 @@ public inductive ForeignReturnTypePrefix (shared : ForeignMemberGrammar) (eofByt
         (some (⟨left.startByte, right.endByte⟩, ty)) rest
 
 /-- An unraw declaration keyword, followed by the function or static syntax.
-Functions have a parameter group and optional return type. Both declarations
-terminate at a semicolon. -/
+Functions place lifetime parameters before the parameter group and lifetime
+predicates after the optional return type. Both declarations end in a semicolon. -/
 public inductive ForeignDeclarationPrefix (shared : ForeignMemberGrammar)
     (allowVariadic : Bool) (eofByte : Nat) :
     List TokenTree → ForeignDeclaration → Span → List TokenTree → Prop where
   | function {keywordSpan openParen closeParen semi : Span} {spacing : Spacing}
-      {trees children afterGroup rest : List TokenTree} {name : Ident}
+      {trees afterName children afterGroup afterResult rest : List TokenTree} {name : Ident}
       {params : List ForeignParam} {returnType : Option (Span × Ty)}
       {variadic : Option ForeignVariadic}
-      (identifier : shared.ident eofByte trees name
+      {lifetimeParams : Option ForeignLifetimeParams} {lifetimeWhere : Option ForeignLifetimeWhere}
+      (identifier : shared.ident eofByte trees name afterName)
+      (generics : ForeignLifetimeParamsPrefix shared.outerAttrs eofByte afterName lifetimeParams
         (.group .paren openParen closeParen children :: afterGroup))
       (parameters : ForeignParams shared closeParen.startByte children.length [] children params variadic)
       (abi : variadic = none ∨ allowVariadic = true)
-      (result : ForeignReturnTypePrefix shared eofByte afterGroup returnType
+      (result : ForeignReturnTypePrefix shared eofByte afterGroup returnType afterResult)
+      (predicates : ForeignLifetimeWherePrefix afterResult lifetimeWhere
         (.leaf semi (.punct ';' spacing) :: rest)) :
       ForeignDeclarationPrefix shared allowVariadic eofByte (.leaf keywordSpan (.word "fn") :: trees)
-        (.function ⟨keywordSpan, name, openParen, closeParen, params, returnType, variadic⟩) semi rest
+        (.function ⟨keywordSpan, name, openParen, closeParen, params, returnType, variadic,
+          lifetimeParams, lifetimeWhere⟩) semi rest
   | static {keywordSpan colon semi : Span} {mutSpan : Option Span}
       {trees nameInput typeInput rest : List TokenTree} {name : Ident} {ty : Ty}
       {colonSpacing semiSpacing : Spacing}

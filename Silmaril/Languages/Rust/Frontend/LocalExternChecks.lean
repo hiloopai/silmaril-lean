@@ -9,6 +9,25 @@ meta import Silmaril.Languages.Rust.Frontend.Items
 
 namespace Silmaril.Languages.Rust.Frontend
 
+#guard match parseFile "fn outer() { unsafe extern { fn f<'a>(_: &'a u8) where 'a: 'static; } let x = (); x } fn next() {}" with
+  | .ok ⟨_, [outer, following]⟩ =>
+    match outer.body.stmts, outer.body.tail with
+    | [.externBlock [] block, .letBind letSpan _ none _], some (.path tail _ []) =>
+      match block.items with
+      | [⟨_, [], none, .function header, semi, none⟩] =>
+        semi == ⟨66, 67⟩ && block.span == ⟨13, 69⟩ && letSpan == ⟨70, 81⟩ &&
+        tail == ⟨82, 83⟩ && following.span == ⟨86, 98⟩ &&
+        match header.lifetimeParams, header.lifetimeWhere with
+        | some ⟨opening, [⟨⟨[], binder, none⟩, none⟩], closing⟩,
+          some ⟨whereSpan, [⟨⟨subject, ⟨colon, [⟨bound, none⟩]⟩⟩, none⟩]⟩ =>
+          opening == ⟨33, 34⟩ && binder.span == ⟨34, 36⟩ && closing == ⟨36, 37⟩ &&
+          whereSpan == ⟨49, 54⟩ && subject.span == ⟨55, 57⟩ &&
+          colon == ⟨57, 58⟩ && bound.span == ⟨59, 66⟩ && bound.spelling == "static"
+        | _, _ => false
+      | _ => false
+    | _, _ => false
+  | _ => false
+
 #guard match parseFile "fn f() { unsafe extern {} let x = (); (); x } fn g() {}" with
   | .ok ⟨_, [first, following]⟩ =>
     match first.body.stmts, first.body.tail with

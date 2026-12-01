@@ -19,57 +19,6 @@ open Example18.Entry.Interleaved.FinitePools.Fork.Family
 open Example18.Entry.Interleaved.FinitePools.Fork.Family.Spin.Tree.MultiLoop
 open PhaseScheduler (Model)
 open PhaseScheduler.Peer.Adapter (MatchesSchedule Observes physicalRank)
-open Spin.Entry (installed)
-
-private theorem from_primary {site : Spin.Site} {t s : Option Thread} (cycle : Spin.Cycling site t s) :
-    Cycling (primarySite site) t s := by
-  cases cycle
-  · exact .call
-  · exact .write
-  · exact .discard
-
-private theorem to_primary {site : Spin.Site} {t s : Option Thread} (cycle : Cycling (primarySite site) t s) :
-    Spin.Cycling site t s := by
-  cases cycle
-  · exact .call
-  · exact .write
-  · exact .discard
-
-private theorem combined_tables {m : Model} {loops : Layout} {primary : Spin.Site}
-    (first : Spin.Tables (installed m primary) primary) (others : Tables (installed m primary) loops) :
-    Tables (installed m primary) (loops.withPrimary primary) := by
-  have decideSlot {j loop} (found : (loops.withPrimary primary).at j = some loop) :
-      loop = primarySite primary ∨ loops.at j = some loop := by
-    rw [withPrimary_at] at found
-    split at found
-    · exact .inl (Option.some.inj found).symm
-    · exact .inr found
-  exact ⟨fun found => (decideSlot found).elim (fun eq => eq ▸ first.target) others.target,
-    fun found => (decideSlot found).elim (fun eq => eq ▸ first.source) others.source,
-    fun found => (decideSlot found).elim (fun eq => eq ▸ first.values) others.values⟩
-
-private theorem combined_cycles {m : Model} {primary : Spin.Site} {loops : Layout}
-    {framedRel : List Footprint → Pool → Pool → Prop} {fs : List Footprint} {plans : Spin.Tree.Plans} {t s : Pool}
-    (separate : loops.at primary.peer = none) (rel : Related m primary loops framedRel fs plans t s) :
-    Loops (loops.withPrimary primary) fs plans t s := by
-  constructor
-  intro j loop found
-  rw [withPrimary_at] at found
-  by_cases selected : j = primary.peer
-  · subst j
-    rw [ite_eq_left rfl] at found
-    cases Option.some.inj found
-    have visible : Visible loops (primary.peer + 1) := separate
-    have cycle := rel.tree.loop
-    rw [visible_at visible, visible_at visible] at cycle
-    exact ⟨rel.tree.loopPlace, rel.tree.loopOrdinary, from_primary cycle⟩
-  · exact rel.loopsAt.atSlot (by simpa [selected] using found)
-
-theorem primary_active {m : Model} {primary : Spin.Site} {loops : Layout}
-    {framedRel : List Footprint → Pool → Pool → Prop} {fs : List Footprint} {plans : Spin.Tree.Plans} {t s : Pool}
-    (separate : loops.at primary.peer = none) (rel : Related m primary loops framedRel fs plans t s) :
-    activeAt t (primary.peer + 1) ∧ activeAt s (primary.peer + 1) :=
-  active (combined_cycles separate rel) (by rw [withPrimary_at, ite_eq_left rfl])
 
 private theorem park_hidden_replace {loops : Layout} {p : Pool} {j : Nat} {loop : Site}
     (found : loops.at j = some loop) (bound : j + 1 < p.threads.length) (next : Thread) (state : Sparse.State) :
@@ -93,40 +42,22 @@ private theorem hidden_step {loops : Layout} {program : OpenCall.Program} {p q :
   | run atSlot _ =>
     rw [park_hidden_replace found (List.getElem?_eq_some_iff.mp atSlot).1]
 
-private theorem primary_visible {primary : Spin.Site} {loops : Layout} {j : Nat} {loop : Site}
-    (separate : loops.at primary.peer = none) (found : loops.at j = some loop) : j ≠ primary.peer := by
-  rintro rfl
-  rw [separate] at found
-  cases found
-
-private theorem loop_match {m : Model} {primary : Spin.Site} {loops : Layout}
+private theorem loop_match {m : Model} {loops : Layout}
     {framedRel : List Footprint → Pool → Pool → Prop} {fs : List Footprint} {plans : Spin.Tree.Plans}
     {t s t' : Pool} {j : Nat} {loop : Site} {spawned : List Source.Expr}
-    (ops : Spin.Tree.Operations m primary framedRel) (tables : Tables (installed m primary) loops)
-    (separate : loops.at primary.peer = none) (policy : Policy m fs)
-    (rel : Related m primary loops framedRel fs plans t s) (found : loops.at j = some loop)
-    (actual : Step (installed m primary).targetProgram t (j + 1) spawned t') :
+    (ops : Spin.Tree.OperationsFor m none framedRel) (tables : Tables m loops)
+    (policy : Policy m fs)
+    (rel : Related m loops framedRel fs plans t s) (found : loops.at j = some loop)
+    (actual : Step m.targetProgram t (j + 1) spawned t') :
     spawned = [] ∧ t'.threads.length = t.threads.length ∧
-      ∃ s', Step (installed m primary).sourceProgram s (j + 1) [] s' ∧
-        Related m primary loops framedRel fs plans t' s' := by
-  have atCombined : (loops.withPrimary primary).at j = some loop := by
-    rw [withPrimary_at, ite_eq_right (primary_visible separate found)]
-    exact found
-  have framed := rel.tree.framed
-  rw [view_primary, view_primary] at framed
+      ∃ s', Step m.sourceProgram s (j + 1) [] s' ∧
+        Related m loops framedRel fs plans t' s' := by
   obtain ⟨rfl, length, s', stepS, after, cycles, keeps⟩ :=
-    match_selected (combined_tables ops.loopTables tables) atCombined ops.transport policy framed
-      (combined_cycles separate rel) actual
-  rw [← view_primary, ← view_primary] at after
+    match_selected tables found ops.transport policy rel.tree.framed rel.loopsAt actual
   have unchangedT := hidden_step found actual
   have unchangedS := hidden_step found stepS
-  have mainLoop : (loops.withPrimary primary).at primary.peer = some (primarySite primary) := by
-    rw [withPrimary_at, ite_eq_left rfl]
-  have primaryCycle := to_primary (cycles.atSlot mainLoop).2.2
-  have visible : Visible loops (primary.peer + 1) := separate
   refine ⟨rfl, length, s', stepS, bound_step rel.targetBound actual, bound_step rel.sourceBound stepS,
-    ⟨rel.tree.length, after, rel.tree.loopPlace, rel.tree.loopOrdinary, ?_, ?_⟩, ⟨?_⟩⟩
-  · rwa [visible_at visible, visible_at visible]
+    ⟨rel.tree.length, after, True.intro, True.intro, True.intro, ?_⟩, cycles⟩
   · intro k plan pending
     have apart : k + 1 ≠ j + 1 := by
       intro eq
@@ -139,25 +70,20 @@ private theorem loop_match {m : Model} {primary : Spin.Site} {loops : Layout}
     · intro p member
       obtain ⟨keepsT, keepsS⟩ := keeps.2 cert.footprint apart member
       simpa only [PublicAt, park, keepsT.heap, keepsS.heap] using cert.publicByte p member
-  · intro k other atExtra
-    have same : (loops.withPrimary primary).at k = some other := by
-      rw [withPrimary_at, ite_eq_right (primary_visible separate atExtra)]
-      exact atExtra
-    exact cycles.atSlot same
 
-private theorem tree_match {m : Model} {primary : Spin.Site} {loops : Layout}
+private theorem tree_match {m : Model} {loops : Layout}
     {framedRel : List Footprint → Pool → Pool → Prop} {fs : List Footprint} {plans : Spin.Tree.Plans}
     {t s t' : Pool} {i : Nat} {spawned : List Source.Expr}
-    (ops : Spin.Tree.Operations m primary framedRel) (policy : Policy m fs)
-    (rel : Related m primary loops framedRel fs plans t s)
-    (safe : Finite.Safe (installed m primary).sourceProgram s) (visible : Visible loops i)
-    (actual : Step (installed m primary).targetProgram t i spawned t') :
-    ∃ n fs' plans' s', Finite.Steps (installed m primary).sourceProgram s (List.replicate n i) s' ∧
-      Policy m fs' ∧ Related m primary loops framedRel fs' plans' t' s' ∧
+    (ops : Spin.Tree.OperationsFor m none framedRel) (policy : Policy m fs)
+    (rel : Related m loops framedRel fs plans t s)
+    (safe : Finite.Safe m.sourceProgram s) (visible : Visible loops i)
+    (actual : Step m.targetProgram t i spawned t') :
+    ∃ n fs' plans' s', Finite.Steps m.sourceProgram s (List.replicate n i) s' ∧
+      Policy m fs' ∧ Related m loops framedRel fs' plans' t' s' ∧
       t'.threads.length + Spin.Tree.remaining plans' = t.threads.length + Spin.Tree.remaining plans ∧
       (n = 0 → i = 0 ∧ spawned = [] ∧ physicalRank t' i < physicalRank t i) := by
   obtain ⟨n, fs', plans', projected, run, policy', after, budget, rank, metadata⟩ :=
-    Spin.Tree.ranked_match_step_for_keeps ops policy rel.tree (safe_project rel.sourceBound safe)
+    Spin.Tree.ranked_match_step_in ops policy rel.tree (safe_project rel.sourceBound safe)
       (step_project rel.targetBound visible actual)
   obtain ⟨s', trace, rfl⟩ := steps_lift rel.sourceBound run
   refine ⟨n, fs', plans', s', trace, policy',
@@ -190,66 +116,62 @@ private theorem visible_or_loop (loops : Layout) (i : Nat) :
     | none => exact .inl h
     | some loop => exact .inr ⟨j, loop, rfl, h⟩
 
-theorem ranked_match_step {m : Model} {primary : Spin.Site} {loops : Layout}
+theorem ranked_match_step {m : Model} {loops : Layout}
     {framedRel : List Footprint → Pool → Pool → Prop} {fs : List Footprint} {plans : Spin.Tree.Plans}
     {t s t' : Pool} {i : Nat} {spawned : List Source.Expr}
-    (ops : Spin.Tree.Operations m primary framedRel) (tables : Tables (installed m primary) loops)
-    (separate : loops.at primary.peer = none) (policy : Policy m fs)
-    (rel : Related m primary loops framedRel fs plans t s)
-    (safe : Finite.Safe (installed m primary).sourceProgram s)
-    (actual : Step (installed m primary).targetProgram t i spawned t') :
-    ∃ n fs' plans' s', Finite.Steps (installed m primary).sourceProgram s (List.replicate n i) s' ∧
-      Policy m fs' ∧ Related m primary loops framedRel fs' plans' t' s' ∧
+    (ops : Spin.Tree.OperationsFor m none framedRel) (tables : Tables m loops)
+    (policy : Policy m fs)
+    (rel : Related m loops framedRel fs plans t s)
+    (safe : Finite.Safe m.sourceProgram s)
+    (actual : Step m.targetProgram t i spawned t') :
+    ∃ n fs' plans' s', Finite.Steps m.sourceProgram s (List.replicate n i) s' ∧
+      Policy m fs' ∧ Related m loops framedRel fs' plans' t' s' ∧
       t'.threads.length + Spin.Tree.remaining plans' = t.threads.length + Spin.Tree.remaining plans ∧
       (n = 0 → i = 0 ∧ spawned = [] ∧ physicalRank t' i < physicalRank t i) := by
   rcases visible_or_loop loops i with visible | ⟨j, loop, rfl, found⟩
   · exact tree_match ops policy rel safe visible actual
-  · obtain ⟨_, length, s', stepS, related⟩ := loop_match ops tables separate policy rel found actual
+  · obtain ⟨_, length, s', stepS, related⟩ := loop_match ops tables policy rel found actual
     exact ⟨1, fs, plans, s', .cons stepS .refl, policy, related,
       congrArg (· + Spin.Tree.remaining plans) length, nofun⟩
 
-theorem progress_for {m : Model} {primary : Spin.Site} {loops : Layout}
+theorem progress_for {m : Model} {loops : Layout}
     {framedRel : List Footprint → Pool → Pool → Prop} {fs : List Footprint} {plans : Spin.Tree.Plans}
-    {t s : Pool} {i : Nat} {e : Source.Expr} (ops : Spin.Tree.Operations m primary framedRel)
-    (tables : Tables (installed m primary) loops) (separate : loops.at primary.peer = none)
-    (rel : Related m primary loops framedRel fs plans t s) (safe : Finite.Safe (installed m primary).sourceProgram s)
+    {t s : Pool} {i : Nat} {e : Source.Expr} (ops : Spin.Tree.OperationsFor m none framedRel)
+    (tables : Tables m loops)
+    (rel : Related m loops framedRel fs plans t s) (safe : Finite.Safe m.sourceProgram s)
     (found : t.threads[i]? = some (.inl e)) :
-    ∃ spawned next, Step (installed m primary).targetProgram t i spawned next := by
+    ∃ spawned next, Step m.targetProgram t i spawned next := by
   rcases visible_or_loop loops i with visible | ⟨j, loop, rfl, atLoop⟩
-  · obtain ⟨spawned, _, projected⟩ := Spin.Tree.progress_for ops rel.tree (safe_project rel.sourceBound safe)
+  · obtain ⟨spawned, _, projected⟩ := Spin.Tree.progress_in ops rel.tree (safe_project rel.sourceBound safe)
       ((visible_at visible).trans found)
     obtain ⟨next, edge, _⟩ := step_lift rel.targetBound projected
     exact ⟨spawned, next, edge⟩
-  · have atCombined : (loops.withPrimary primary).at j = some loop := by
-      rw [withPrimary_at, ite_eq_right (primary_visible separate atLoop)]
-      exact atLoop
-    have frames := ops.transport.frames rel.tree.framed
-    rw [view_primary, view_primary] at frames
-    obtain ⟨next, edge⟩ := progress (combined_tables ops.loopTables tables) atCombined
-      (combined_cycles separate rel) frames
+  · obtain ⟨next, edge⟩ := progress tables atLoop rel.loopsAt (ops.transport.frames rel.tree.framed)
     exact ⟨[], next, edge⟩
 
-theorem returns_for {m : Model} {primary : Spin.Site} {loops : Layout}
+theorem returns_for {m : Model} {loops : Layout}
     {framedRel : List Footprint → Pool → Pool → Prop} {fs : List Footprint} {plans : Spin.Tree.Plans}
-    {t s : Pool} {i : Nat} {v : Source.Result} (ops : Spin.Tree.Operations m primary framedRel)
-    (rel : Related m primary loops framedRel fs plans t s) (found : t.threads[i]? = some (.inr v)) :
-    ∃ w, s.threads[i]? = some (.inr w) ∧ Observes (installed m primary) i t v s w := by
+    {t s : Pool} {i : Nat} {v : Source.Result} (ops : Spin.Tree.OperationsFor m none framedRel)
+    (rel : Related m loops framedRel fs plans t s) (found : t.threads[i]? = some (.inr v)) :
+    ∃ w, s.threads[i]? = some (.inr w) ∧ Observes m i t v s w := by
   rcases visible_or_loop loops i with visible | ⟨j, loop, rfl, atLoop⟩
-  · obtain ⟨w, atSource, observation⟩ := Spin.Tree.returns_for ops rel.tree ((visible_at visible).trans found)
+  · obtain ⟨w, atSource, observation⟩ := Spin.Tree.returns_in ops rel.tree ((visible_at visible).trans found)
     exact ⟨w, (visible_at visible).symm.trans atSource, observation⟩
   · obtain ⟨_, live⟩ := (active rel.loopsAt atLoop).1
     rw [found] at live
     cases live
 
-private theorem source_active {m : Model} {primary : Spin.Site} {loops : Layout}
+private theorem source_active {m : Model} {loops : Layout}
     {framedRel : List Footprint → Pool → Pool → Prop} {fs : List Footprint} {plans : Spin.Tree.Plans}
-    {t s : Pool} {i : Nat} (ops : Spin.Tree.Operations m primary framedRel)
-    (rel : Related m primary loops framedRel fs plans t s) (live : activeAt s i) : activeAt t i := by
+    {t s : Pool} {i : Nat} (ops : Spin.Tree.OperationsFor m none framedRel)
+    (rel : Related m loops framedRel fs plans t s) (live : activeAt s i) : activeAt t i := by
   obtain ⟨e, atSource⟩ := live
   have frames := ops.transport.frames rel.tree.framed
   have lenT := frames.targetLength
   have lenS := frames.sourceLength
-  rw [view_primary, view_length] at lenT lenS
+  change (view loops plans t).threads.length = _ at lenT
+  change (view loops plans s).threads.length = _ at lenS
+  rw [view_length] at lenT lenS
   have inTarget : i < t.threads.length := by
     have bound := (List.getElem?_eq_some_iff.mp atSource).1
     omega
@@ -262,43 +184,43 @@ private theorem source_active {m : Model} {primary : Spin.Site} {loops : Layout}
     rw [atSource] at done
     cases done
 
-private theorem match_steps {m : Model} {primary : Spin.Site} {loops : Layout}
+private theorem match_steps {m : Model} {loops : Layout}
     {framedRel : List Footprint → Pool → Pool → Prop} {fs : List Footprint} {plans : Spin.Tree.Plans}
-    {t s t' : Pool} {schedule : List Nat} (ops : Spin.Tree.Operations m primary framedRel)
-    (tables : Tables (installed m primary) loops) (separate : loops.at primary.peer = none)
-    (policy : Policy m fs) (rel : Related m primary loops framedRel fs plans t s)
-    (safe : Finite.Safe (installed m primary).sourceProgram s)
-    (run : Finite.Steps (installed m primary).targetProgram t schedule t') :
+    {t s t' : Pool} {schedule : List Nat} (ops : Spin.Tree.OperationsFor m none framedRel)
+    (tables : Tables m loops)
+    (policy : Policy m fs) (rel : Related m loops framedRel fs plans t s)
+    (safe : Finite.Safe m.sourceProgram s)
+    (run : Finite.Steps m.targetProgram t schedule t') :
     ∃ matched fs' plans' s', MatchesSchedule schedule matched ∧
-      Finite.Steps (installed m primary).sourceProgram s matched s' ∧
-      Policy m fs' ∧ Related m primary loops framedRel fs' plans' t' s' ∧
+      Finite.Steps m.sourceProgram s matched s' ∧
+      Policy m fs' ∧ Related m loops framedRel fs' plans' t' s' ∧
       t'.threads.length + Spin.Tree.remaining plans' = t.threads.length + Spin.Tree.remaining plans := by
   induction run generalizing fs plans s with
   | refl => exact ⟨[], fs, plans, s, .nil, .refl, policy, rel, rfl⟩
   | cons head _ ih =>
     obtain ⟨n, _, _, _, first, policy', rel', budget, _⟩ :=
-      ranked_match_step ops tables separate policy rel safe head
+      ranked_match_step ops tables policy rel safe head
     obtain ⟨_, fs', plans', s', aligned, rest, finalPolicy, after, bound⟩ :=
       ih policy' rel' (Finite.reachable_safe safe first)
     exact ⟨_, fs', plans', s', .cons n aligned, Finite.append first rest, finalPolicy, after, bound.trans budget⟩
 
-theorem adequacy_for {m : Model} {primary : Spin.Site} {loops : Layout}
+theorem adequacy_for {m : Model} {loops : Layout}
     {framedRel : List Footprint → Pool → Pool → Prop} {fs : List Footprint} {plans : Spin.Tree.Plans}
-    {t s : Pool} (ops : Spin.Tree.Operations m primary framedRel) (tables : Tables (installed m primary) loops)
-    (separate : loops.at primary.peer = none) (policy : Policy m fs)
-    (rel : Related m primary loops framedRel fs plans t s) (safe : Finite.Safe (installed m primary).sourceProgram s) :
-    Adequacy m primary loops framedRel plans t s := by
+    {t s : Pool} (ops : Spin.Tree.OperationsFor m none framedRel) (tables : Tables m loops)
+    (policy : Policy m fs)
+    (rel : Related m loops framedRel fs plans t s) (safe : Finite.Safe m.sourceProgram s) :
+    Adequacy m loops framedRel plans t s := by
   refine ⟨?_, ?_, ?_⟩
   · intro _ _ trace _ _ found
-    obtain ⟨_, _, _, _, _, matched, _, after, _⟩ := match_steps ops tables separate policy rel safe trace
-    exact progress_for ops tables separate after (Finite.reachable_safe safe matched) found
+    obtain ⟨_, _, _, _, _, matched, _, after, _⟩ := match_steps ops tables policy rel safe trace
+    exact progress_for ops tables after (Finite.reachable_safe safe matched) found
   · intro _ _ trace
     obtain ⟨_, _, _, _, aligned, matched, policy', after, budget⟩ :=
-      match_steps ops tables separate policy rel safe trace
+      match_steps ops tables policy rel safe trace
     exact ⟨_, _, _, _, aligned, matched, policy', after, budget, returns_for ops after⟩
   · intro target fair
-    let sim : Fair.RankedSimulation (installed m primary).targetProgram (installed m primary).sourceProgram :=
-      { related := fun t' s' => ∃ fs' plans', Policy m fs' ∧ Related m primary loops framedRel fs' plans' t' s' ∧
+    let sim : Fair.RankedSimulation m.targetProgram m.sourceProgram :=
+      { related := fun t' s' => ∃ fs' plans', Policy m fs' ∧ Related m loops framedRel fs' plans' t' s' ∧
           t'.threads.length + Spin.Tree.remaining plans' = t.threads.length + Spin.Tree.remaining plans
         active := by
           rintro _ _ _ ⟨_, _, _, after, _⟩ live
@@ -306,7 +228,7 @@ theorem adequacy_for {m : Model} {primary : Spin.Site} {loops : Layout}
         step := by
           rintro _ _ _ _ _ ⟨_, _, policy', after, budget⟩ actualSafe actual
           obtain ⟨n, fs', plans', s', edge, nextPolicy, next, kept, rank⟩ :=
-            ranked_match_step ops tables separate policy' after actualSafe actual
+            ranked_match_step ops tables policy' after actualSafe actual
           exact ⟨n, s', edge, ⟨fs', plans', nextPolicy, next, kept.trans budget⟩, fun omitted => (rank omitted).2⟩ }
     obtain ⟨source, sourceFair, index, start, boundaries, rounds⟩ :=
       Fair.match_rounds_for sim ⟨fs, plans, policy, rel, rfl⟩ safe target fair
@@ -321,5 +243,35 @@ theorem adequacy_for {m : Model} {primary : Spin.Site} {loops : Layout}
     obtain ⟨_, _, _, after, _⟩ := boundaries k
     exact returns_for ops after
       (Spin.Tree.round_return target (covers k) returned)
+
+theorem initial_related {m : Model} {loops : Layout} {phase : PhaseScheduler.Slot → PhaseScheduler.Slot → Prop}
+    {admit : Sparse.Place → Prop} {heapView : HeapletView} {owners : CallMap}
+    {fs : List Footprint} {plans : Spin.Tree.Plans} {t s : Pool}
+    (peers : Spin.Tree.InitialPeersFor m.scalarRel none fs plans (park loops t) (park loops s))
+    (cycles : Loops loops fs plans t s) (boundT : loops.length + 1 ≤ t.threads.length)
+    (boundS : loops.length + 1 ≤ s.threads.length)
+    (caller : Spin.Tree.Caller.At phase t s) (sites : Spin.Tree.AdmittedSites admit fs)
+    (heaps : StateRel m.scalarRel heapView owners t.state s.state)
+    (publicPeers : ∀ {j : Nat} {fp : Footprint} {p : Sparse.Place}, fs[j]? = some fp → p ∈ fp →
+      ¬ heapView.privateAt owners p.location) :
+    Related m loops (Spin.Tree.CallerFrames m phase admit) fs plans t s := by
+  have atPark : Spin.Tree.Caller.At phase (park loops t) (park loops s) := by
+    unfold Spin.Tree.Caller.At
+    rw [visible_at (loops := loops) (p := t) (i := 0) True.intro,
+      visible_at (loops := loops) (p := s) (i := 0) True.intro]
+    exact caller
+  refine ⟨boundT, boundS, Spin.Tree.assemble_initial peers atPark sites ?_, cycles⟩
+  intro j fp p found member value byte
+  change t.state.heap p.location = some value at byte
+  have initialByte := heaps.heap p.location (by rw [byte]; rfl)
+  exact (initialByte.resolve_right (publicPeers found member)) value byte
+
+theorem caller_adequacy {m : Model} {loops : Layout} {phase : PhaseScheduler.Slot → PhaseScheduler.Slot → Prop}
+    {admit : Sparse.Place → Prop} {fs : List Footprint} {plans : Spin.Tree.Plans} {t s : Pool}
+    (caller : Spin.Tree.Caller m phase admit) (tables : Tables m loops) (policy : Policy m fs)
+    (related : Related m loops (Spin.Tree.CallerFrames m phase admit) fs plans t s)
+    (safe : Finite.Safe m.sourceProgram s) :
+    Adequacy m loops (Spin.Tree.CallerFrames m phase admit) plans t s :=
+  adequacy_for (Spin.Tree.caller_operations (site := none) caller True.intro) tables policy related safe
 
 end Silmaril.Proofs.Semantics.Rust.TreeBorrows.PLDI25.Example18.Entry.Interleaved.FinitePools.Fork.Family.Spin.Tree.MultiLoop

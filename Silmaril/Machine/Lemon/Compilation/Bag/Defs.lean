@@ -16,10 +16,7 @@ open Native
 
 namespace IR
 
-def argMatches (arg : Arg) (value : Word) : Prop :=
-  match arg with
-  | .word w => value = w
-  | .int i => value.setWidth 32 = i
+def argMatches (arg : Arg) (value : Word) : Prop := arg.matchesWord value
 
 def resultMatches (values : List Word) (result : Option Arg) : Prop :=
   ∀ arg ∈ result, ∃ value, values.head? = some value ∧ argMatches arg value

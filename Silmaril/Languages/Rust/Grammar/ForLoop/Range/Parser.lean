@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Languages.Rust.Grammar.ForLoop.Range.Defs
+import all Silmaril.Languages.Rust.Grammar.Parser
 
 namespace Silmaril.Languages.Rust.Grammar
 
@@ -41,13 +42,14 @@ private def rangeForIterator (fuel eofByte : Nat) (trees : List TokenTree) :
 
 private def rangeForHeader (fuel eofByte : Nat) (trees : List TokenTree) :
     Except Diagnostic (RangeForHeader × RangeForBody) := do
-  let .leaf keyword (.word "for") :: rest := trees
-    | throw (expectedRangeFor eofByte trees "unlabeled for")
-  let ((pattern, inSpan), rest) ← Parser.forPatternHeadPrefix fuel eofByte rest
-  let (iterator, body) ← rangeForIterator fuel eofByte rest
-  return (⟨keyword, pattern, inSpan, iterator⟩, body)
+  let (label, cursor) ← Parser.loopLabel ⟨trees, eofByte⟩
+  let .leaf keyword (.word "for") :: rest := cursor.trees
+    | throw (expectedRangeFor cursor.eofByte cursor.trees "for")
+  let ((pattern, inSpan), rest) ← Parser.forPatternHeadPrefix fuel cursor.eofByte rest
+  let (iterator, body) ← rangeForIterator fuel cursor.eofByte rest
+  return (⟨keyword, pattern, inSpan, iterator, label⟩, body)
 
-/-- Opt in to a decimal range iterator in an unlabeled `for` header.
+/-- Opt in to a decimal range iterator in an optionally labeled `for` header.
 The isolated header uses the body opening byte as its EOF. This leaves
 the brace group and subsequent siblings available to the caller. -/
 public def parseRangeForHeaderPrefix (fuel eofByte : Nat) (trees : List TokenTree) :

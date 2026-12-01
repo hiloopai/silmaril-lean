@@ -877,6 +877,26 @@ private def hasNamedQualification (callee : QualifiedPath Ty) : Bool :=
     | _ => false
   | _, _, _ => false
 
+-- A marked parenthesis receiver can enter the plain method chain. Each
+-- complete envelope consumes one chain step. Argument parsing keeps its
+-- original budget, and an unsupported suffix stops even at zero chain fuel.
+private def selectedParenMethods (parseChild : Cursor → Except Diagnostic (Parsed RangeEnabledExpr))
+    (argFuel : Nat) : Nat → SelectedRangeGroup → Cursor → Except Diagnostic (Parsed SelectedRangeGroup)
+  | chainFuel, receiver, c => do
+    match c.trees with
+    | .leaf dot (.punct '.' spacing) :: name@(.leaf _ (.word _)) ::
+        arguments@(.group .paren opening closing children) :: rest =>
+      match chainFuel with
+      | 0 => throw (exhausted c)
+      | fuel + 1 =>
+        let (method, _) ← identifier { c with trees := name :: arguments :: rest }
+        let args ← groupList (withFollowingComma parseChild) argFuel ⟨children, closing.startByte⟩
+        let call := SelectedRangeGroup.methodCall receiver dot spacing method opening closing
+          (args.map Prod.fst) (args.filterMap Prod.snd)
+        selectedParenMethods parseChild argFuel fuel call { c with trees := rest }
+    | _ => return (receiver, c)
+termination_by structural chainFuel _ _ => chainFuel
+
 private def selectedTight (parseChild : Cursor → Except Diagnostic (Parsed RangeEnabledExpr))
     (fuel : Nat) (c : Cursor) : Except Diagnostic (Parsed SelectedRangeOperand) := do
   if let some (opening, closing, children, rest) := markedCall c.trees then
@@ -896,7 +916,8 @@ private def selectedTight (parseChild : Cursor → Except Diagnostic (Parsed Ran
     if hasParenRangeDot inside.trees then
       let (expr, childRest) ← parseChild inside
       finish childRest
-      return (.inr (.paren opening closing expr), rest)
+      let (receiver, rest) ← selectedParenMethods parseChild fuel fuel (.paren opening closing expr) rest
+      return (.inr receiver, rest)
   let (operand, rest) ← parsePrefix fuel .expr c
   return (.inl operand.val, rest)
 

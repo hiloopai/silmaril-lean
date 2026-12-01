@@ -112,8 +112,8 @@ locally resolved GOT slot and readable pinned string. [Batch C][batch-c]
 ## Second milestone
 
 The frozen [#6473 checkpoint][first-milestone] has 52 linked names and 347
-exact entries, with five distinct-stream reuse cases. The current ledger
-derives 68 linked names and 379 exact entries by joining the following
+exact entries, with five distinct-stream reuse cases. The frozen
+[#6505 ledger][second-milestone] derives 68 linked names and 379 exact entries by joining the following
 standalone manifests to the existing ledger. Each accepted linked identity
 is unique by whole ELF SHA-256, static symbol table and symbol index. The
 five ET_REL entries and two dependent reader windows retain their own
@@ -174,10 +174,10 @@ and the diagnostic predicates. The frozen tally retains its legacy
 The ledger therefore records seven credited pairs in total.
 [Guarded execution and agreement proof][guarded-proof]
 
-The diagnostic manifest retains `operatorMask` and `countLeadingZeros`
-as candidate extents with zero coverage in this milestone. The source
-and proof obligations for those candidates are in the diagnostic guide.
-[Candidate conditions][predicate-candidates]
+The second milestone retains `operatorMask` and `countLeadingZeros` as
+candidate extents with zero coverage. The live replay checks the C contracts
+and machine proofs for both on GCC and Clang, landed in [#6499][mask] and
+[#6545][clz].
 
 ## Replay
 
@@ -187,7 +187,9 @@ from [Dockerfile](Dockerfile). For a fresh local run:
 ```sh
 git fetch origin 44cd86269f54efd2f34fc014b0ca02d03bee5c31 \
   a29561a4a16ee37a98e569412a4b8ede52e47793 \
-  eb2bdd32721c2aa9e96e0245ab3a934c438da2ed
+  eb2bdd32721c2aa9e96e0245ab3a934c438da2ed \
+  3917ee665dbfa70d65cfc199dca9b23354f1b16e
+python3 -B tools/sqlite-replay-ledger/test_diagnostic_history.py
 scratch=$(mktemp -d)
 bash tools/sqlite-replay-ledger/legacy-clang.sh "$scratch/legacy"
 python3 -B tools/sqlite-replay-ledger/replay.py \
@@ -210,8 +212,31 @@ byte and is checked against the hosted SHA-256 in the
 run that replay on its own. The prior census outcomes and adapter rows
 are available in that report.
 
-`ledger.json` schema 2 contains the unified accepted rows and is
-written after all checks pass. The output also
+`ledger.json` schema 2 reproduces the [#6505 hosted ledger][second-hosted]
+byte for byte under the [second checkpoint lock](second-milestone.json).
+Its `revision` identifies the original #6505 head. The hosted workflow
+checks out the exact PR head to run the replay.
+
+The diagnostic adapter reads `records.json` and `source.json` from the
+locked #6505 head. It accepts two layouts of diagnostic receipt schema 1.
+
+- The historical layout contains `isFatalError` and `allowedOp` rows and
+  both `deferred` candidates in each compiler profile. It must match the
+  pinned receipt and source profile in full.
+- The promoted layout contains all four proven rows in each profile.
+  The adapter compares both core rows and their proof references with
+  the historical rows. It checks the promoted bodies, ELF extents and
+  streams against the historical candidates and checks the original C
+  profiles and typed source evidence against the pinned source manifest.
+  Unknown schemas, mixed layouts, and wrong, missing or different rows
+  fail replay.
+
+Both layouts yield the same frozen `checked-records.json`. Next to it,
+`historical-source.json` supplies the exact bytes for the source digest
+in the ledger and `live-records.json` carries the independently re-extracted
+receipt emitted after the live ELF, C source, axiom and kernel checks.
+
+The output also
 contains `census/targets.json`, the full census, `pure/census-summary.json`,
 `pure/cfg-census-summary.json`, `dasl/coverage.json`, the four `dasl/*.dasl`
 records, `julian-day/receipt.json`, and the generated certificate sources.
@@ -254,8 +279,11 @@ audit revision.
 [batch-d]: ../sqlite-getters-batch-d/README.md
 [batch-e]: ../sqlite-getters-batch-e/README.md
 [predicates]: ../sqlite-diagnostic-predicates/README.md
-[predicate-candidates]: ../sqlite-diagnostic-predicates/README.md#remaining-census-rows
+[mask]: https://github.com/hiloopai/silmaril-lean/pull/6499
+[clz]: https://github.com/hiloopai/silmaril-lean/pull/6545
 [guarded-proof]: ../../Silmaril/Proofs/X86/SqliteGetters/Guarded/Stock35401.lean
 [first-milestone]: https://github.com/hiloopai/silmaril-lean/pull/6473
+[second-milestone]: https://github.com/hiloopai/silmaril-lean/pull/6505
+[second-hosted]: https://github.com/hiloopai/silmaril-lean/actions/runs/46514452614
 [timeout-source]: ../../docs/projects/sqlite-source-specs.md#canonical-timeout-across-gcc-and-clang
 [timeout-ci]: https://github.com/hiloopai/silmaril-lean/actions/runs/46458623186/attempts/2

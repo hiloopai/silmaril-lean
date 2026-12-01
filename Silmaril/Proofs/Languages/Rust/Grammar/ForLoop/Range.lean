@@ -5,6 +5,7 @@ import Silmaril.Languages.Rust.Grammar.ExprPrecedence.SelectedRange.Thms
 import Silmaril.Languages.Rust.Grammar.Pattern.Thms
 import all Silmaril.Languages.Rust.Grammar.ForLoop.Range.Parser
 import all Silmaril.Languages.Rust.Grammar.Parser
+import all Silmaril.Proofs.Languages.Rust.Grammar.ForLoop
 import all Silmaril.Proofs.Languages.Rust.Grammar.LocalLet.Body.Tail
 
 namespace Silmaril.Proofs.Languages.Rust.Grammar
@@ -116,10 +117,11 @@ private theorem rangeForHeaderExact {trees children suffix : List TokenTree}
     (patternFuel : patternWeight header.pattern ≤ fuel) (iteratorFuel : 3 ≤ fuel) :
     rangeForHeader fuel eof trees = .ok (header, ⟨openBrace, closeBrace, children, suffix⟩) := by
   cases derives with
-  | header pattern iterator =>
+  | header start pattern iterator =>
+    have label := (forStartExact start eof).1
     have head := Silmaril.Languages.Rust.Grammar.forPatternHeadPrefix_complete (eofByte := eof) pattern patternFuel
     have range := rangeForIteratorExact (eof := eof) iterator iteratorFuel
-    simp [rangeForHeader, head, range, bind, Except.bind, pure, Except.pure]
+    simp [rangeForHeader, label, head, range, bind, Except.bind, pure, Except.pure]
 
 public theorem parseRangeForHeaderPrefix_iff {trees children suffix rest : List TokenTree}
     {openBrace closeBrace : Span} {expected result : RangeForHeader} {fuel eof : Nat}

@@ -41,6 +41,11 @@ erases pending prefixes and divergence. [Weak trees and monad laws](../../Silmar
 · [Handler fold and its hypotheses](../../Silmaril/Semantics/ITreeInterpret/Defs.lean)
 · [Initiality](../../Silmaril/Semantics/ITreeInterpret/Thms.lean)
 
+The generic fold's monadic handler type moved from `Silmaril.Elgot.ITree.Handler`
+to `Silmaril.Elgot.ITree.Interpret.Handler`. The relational replay API uses
+`Silmaril.Elgot.ITree.Handler` for its state transition relation.
+[Relational replay](../../Silmaril/Semantics/ITree/Reindex/Defs.lean)
+
 For execution, fix a store `W`, an environment context type `E`, and a
 public output alphabet `V`. A kernel relates `(e : E, w : W, q : Req)` to
 either `reply(r : Resp(q), w', batch : List V)` or a non-resuming

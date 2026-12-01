@@ -1,6 +1,8 @@
 module
 
-import Silmaril.SSA.Isotope.Bridge.RetainedBitRTL.Flat.Institution.Thms
+import Silmaril.Semantics.ITreeInterpret.Thms
+import Silmaril.Logic.ITree.Institution.Trace.Thms
+import Silmaril.SSA.Isotope.Bridge.RetainedBitRTL.Flat.Monadic.Fold.Thms
 
 /-! Literal two-opcode graphs with a nonzero start and three Bit exits. -/
 
@@ -9,12 +11,17 @@ namespace Silmaril.Isotope.Bridge.RetainedBitRTL.Regression
 open Silmaril.Isotope.LambdaSSA.Region.Paper.WithAdministrativeReturns.WithGuardedTablePacking.WithPhaseUniformity.BitTable.RetainedBit.FiniteTrees.Silent.Cycles.Pending.WeakTree
 open Silmaril.Isotope.LambdaSSA.Region.Paper.WithAdministrativeReturns.WithGuardedTablePacking.WithPhaseUniformity.BitTable.RetainedBit.FiniteTrees.Silent.Cycles.Pending
 open Silmaril.Isotope.LambdaSSA.Region.Paper.WithAdministrativeReturns.WithGuardedTablePacking.WithPhaseUniformity.BitTable.RetainedBit.FiniteTrees.Silent.Cycles.Pending.Check.Refinement (sourceIncluded)
+open Silmaril.Isotope.LambdaSSA.Region.Paper.WithAdministrativeReturns.WithGuardedTablePacking.WithPhaseUniformity.BitTable.RetainedBit.FiniteTrees.Silent.Cycles.Pending.Check.Refinement.Ordered.Source (tagged)
 open Silmaril.Isotope.LambdaSSA.Region.Paper.WithAdministrativeReturns.WithGuardedTablePacking.WithPhaseUniformity.BitTable.RetainedBit.FiniteTrees.Silent.Cycles (Table)
 open Silmaril.Isotope.LambdaSSA.Region.Paper.WithAdministrativeReturns.WithGuardedTablePacking.WithPhaseUniformity.BitTable.RetainedBit.FiniteTrees.Silent.Cycles.Pending.Check (Witness)
 open Silmaril.Elgot.ITree (HasTrace hasTrace_vis_request)
+open Silmaril.Elgot.ITree.Interpret (fold)
 open Silmaril.Logic.ITree
 open Silmaril.Isotope.Institution.Acyclic.Captured.Rewrite.Reply.Payload (bit)
-open Silmaril.Isotope.LambdaSSA.Region.Paper.WithAdministrativeReturns.WithGuardedTablePacking.TwoExitPoll (encodeBit)
+open Silmaril.Isotope.LambdaSSA.Region.Paper.WithAdministrativeReturns.WithGuardedTablePacking.TwoExitPoll (Result encodeBit)
+open Silmaril.Isotope.LambdaSSA.Region.Paper.WithAdministrativeReturns.WithGuardedTablePacking.WithPhaseUniformity.BitTable.RetainedBit.FiniteTrees.Silent.Cycles.Pending.WeakTree.Source (small_tree)
+
+attribute [local instance] small_tree
 
 /-- Left replies cycle through both rows and write the payload into the
 only register. Right replies take one of the ordered exits. -/
@@ -253,5 +260,54 @@ example : ¬ renamed.Satisfies (TraceInstitution.allRepliesModel Source.Handled.
   have atInput := (renamed.satisfaction renamedAdmitted _).mp sat w.input
   have included := (TraceInstitution.sat_allReplies_hasTrace_iff _ _).mp atInput
   exact missing (included _ returned)
+
+example : ∃ w : Witness 3, renamedWitness = some w ∧
+    (w.observation.outcome, w.word) ∈ (tagged.evaluate renamed.left.erase w.input).outcomes ∧
+      (w.observation.outcome, w.word) ∉ (tagged.evaluate renamed.right.erase w.input).outcomes := by
+  obtain ⟨w, found, _, _⟩ := renamedCounterexample
+  exact ⟨w, found, Flat.Monadic.counterexample_tagged renamed renamedAdmitted found⟩
+
+private def spin : TableRTL 1 3 := ⟨1, fun _ => .jump (.inl 0)⟩
+
+-- All four replies lead to the silent loop. The left graph can still
+-- expose its pending request at the actual start.
+private def askThenSpin : TableRTL 1 3 :=
+  { spin with
+    row := fun i => if i = 1 then Row.ask true (.inl 0) (.inl 0) else spin.row i }
+
+private def pendingOnly : Flat.Sentence :=
+  ⟨3, 1, 1, Flat.encode askThenSpin, Flat.encode spin⟩
+
+private theorem pendingAdmitted : pendingOnly.Admitted := by
+  unfold Flat.Sentence.Admitted
+  decide
+
+private def pendingWitness : Witness 3 := ⟨false, 1, .pending true false, true⟩
+
+example : pendingOnly.check = some false := by decide
+
+private theorem pendingFound :
+    Flat.counterexample? pendingOnly.left pendingOnly.right = some pendingWitness := rfl
+
+private theorem pendingTagged :
+    (.error (true, false), 1) ∈ (tagged.evaluate pendingOnly.left.erase false).outcomes ∧
+      (.error (true, false), 1) ∉ (tagged.evaluate pendingOnly.right.erase false).outcomes :=
+  Flat.Monadic.counterexample_tagged pendingOnly pendingAdmitted (w := pendingWitness) pendingFound
+
+example : Silmaril.Elgot.ITree.Handler Unit Events :=
+  (TraceInstitution.allRepliesModel Source.Handled.signature).step
+
+example : Silmaril.Elgot.ITree.Interpret.Handler Events Trace :=
+  Flat.Monadic.taggedHandler
+
+example :
+    let interpret := fold (E := Events) (m := Trace) (A := Result) Flat.Monadic.taggedHandler
+    (.error (true, false), 1) ∈ (interpret (Flat.run pendingOnly.left false)).outcomes ∧
+      (.error (true, false), 1) ∉ (interpret (Flat.run pendingOnly.right false)).outcomes := by
+  dsimp only
+  have left : Flat.admit? pendingOnly.left = some askThenSpin := Flat.admit_iff.mpr rfl
+  have right : Flat.admit? pendingOnly.right = some spin := Flat.admit_iff.mpr rfl
+  rw [Flat.Monadic.fold_eq_tagged left, Flat.Monadic.fold_eq_tagged right]
+  exact pendingTagged
 
 end Silmaril.Isotope.Bridge.RetainedBitRTL.Regression

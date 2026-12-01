@@ -14,12 +14,19 @@ namespace Silmaril.Semantics.Rust.RustBelt.CPS.Typing.OwnedDerivation
 open Iris Iris.BI Iris.ProgramLogic Lifetime
 
 /-- Every derived body is closed under its declared CPS variable scope. -/
-theorem body_closed {ret returnL scope T e localCont L} (derivation : Body ret returnL scope T e localCont L) : e.Closed scope :=
+theorem body_closed {ret returnL scope T e localCont L returnTy required} (derivation : Body ret returnL scope T e localCont L returnTy required) : e.Closed scope :=
   Proofs.Semantics.Rust.RustBelt.CPS.Typing.OwnedDerivation.body_closed derivation
 
 section
 variable {GF : BundledGFunctors} [TypeG GF]
 local bi (IProp GF)
+
+/-- A boxed unique return selects an exact slot already present at the
+same path, lifetime, and pointee type. -/
+theorem extract_boxed_unique_mem {p : Expr} {κ : Lft} {ty : Layout} {T rest : Context}
+    (take : Extract p (.whole (.unique κ ty)) T rest) :
+    (p, .whole (.unique κ ty)) ∈ T :=
+  Proofs.Semantics.Rust.RustBelt.CPS.Typing.OwnedDerivation.extract_boxed_unique_mem take
 
 /-- Lower the syntactic case parts to the existing semantic tag, payload,
 and padding context at the corresponding closed CPS paths. -/
@@ -42,6 +49,13 @@ theorem extract_interp (E : ExternalCtx) (L : LocalCtx) (env : Environment)
     {p : Expr} {owner : Slot} {T rest : Context} (extract : Extract p owner T rest) :
     TypeCtxExtractHasty E L (env.close p) (owner.own (GF := GF)) (Context.interp env T) (Context.interp env rest) :=
   Proofs.Semantics.Rust.RustBelt.CPS.Typing.OwnedDerivation.extract_interp E L env extract
+
+/-- Extract in declared argument order and retain the linear result frame. -/
+theorem extract_inputs_frame_interp (E : ExternalCtx) (L : LocalCtx) (env : Environment)
+    {T inputs frame : Context} (take : ExtractInputs T inputs frame) :
+    TypeCtxExtractCtx E L (Context.interp (GF := GF) env inputs)
+      (Context.interp env T) (Context.interp env frame) :=
+  Proofs.Semantics.Rust.RustBelt.CPS.Typing.OwnedDerivation.extract_inputs_frame_interp E L env take
 
 /-- Transfer the exact declared inputs, preserving blocked entries at their original paths. -/
 theorem extract_inputs_interp (E : ExternalCtx) (L : LocalCtx) (env : Environment)
@@ -82,17 +96,17 @@ theorem unblock_context_interp (κ : Lft) (env : Environment) (T : Context) :
   Proofs.Semantics.Rust.RustBelt.CPS.Typing.OwnedDerivation.unblock_context_interp κ env T
 
 /-- The syntactic lookup supplies the exact closed value, lifetime context and input contract. -/
-theorem continuation_lookup_interp {returnL : LocalCtx} {ret name : String} {env : Environment}
+theorem continuation_lookup_interp {returnTy : FunctionArgument} {returnL : LocalCtx} {ret name : String} {env : Environment}
     {K : LocalTargets} {C : ContCtx GF} {entryL : LocalCtx} {n : Nat} {slots : Vector Slot n}
-    (matching : ContinuationsInterp returnL ret env K C) (lookup : K.Lookup name entryL slots) :
+    (matching : ContinuationsInterp returnL ret env K C returnTy) (lookup : K.Lookup name entryL slots) :
     ∃ k : Value, env.close (.var name) = k.toExpr ∧ ownedEntry entryL slots k ∈ C :=
   Proofs.Semantics.Rust.RustBelt.CPS.Typing.OwnedDerivation.continuation_lookup_interp matching lookup
 
 /-- Interpret the required contracts in their declared order using the available entries. -/
-theorem continuation_context_interp {returnL : LocalCtx} {ret : String} {env : Environment}
+theorem continuation_context_interp {returnTy : FunctionArgument} {returnL : LocalCtx} {ret : String} {env : Environment}
     {available required : LocalTargets} {C : ContCtx GF}
-    (matching : ContinuationsInterp returnL ret env available C) (incl : available.Incl required) :
-    ∃ D : ContCtx GF, ContinuationsInterp returnL ret env required D ∧ D ⊆ C :=
+    (matching : ContinuationsInterp returnL ret env available C returnTy) (incl : available.Incl required) :
+    ∃ D : ContCtx GF, ContinuationsInterp returnL ret env required D returnTy ∧ D ⊆ C :=
   Proofs.Semantics.Rust.RustBelt.CPS.Typing.OwnedDerivation.continuation_context_interp matching incl
 
 /-- The semantic weakening in frozen
@@ -112,22 +126,72 @@ theorem typed_body_lifetime_incl (E : ExternalCtx) {L U : LocalCtx} (incl : Loca
     typedBody E U C T e ⊢ typedBody E L C T e :=
   Proofs.Semantics.Rust.RustBelt.CPS.Typing.OwnedDerivation.typed_body_lifetime_incl E incl C T e
 
+/-- A finite lifetime witness lends a semantic token and returns the local fraction. -/
+theorem call_lifetime_interp (E : ExternalCtx) {required : ExternalCtx} {L : LocalCtx} {κ : Lft}
+    (available : required ⊆ E) (proof : CallLifetime L κ required) :
+    LocalLifetimeAlive (GF := GF) E L κ :=
+  Proofs.Semantics.Rust.RustBelt.CPS.Typing.OwnedDerivation.call_lifetime_interp E available proof
+
+/-- Substitution resolves the ordered argument and result lifetimes used by
+`FP_wf`, including repeated indices and fixed lifetimes. -/
+theorem instantiated_borrow_lifetimes {n m : Nat}
+    (signature : FunctionSignature n (LifetimeRef m)) (selected : Vector Lft m) :
+    ((FunctionScheme.forLifetimes signature).instantiate selected).borrowLifetimes =
+      signature.borrowLifetimes.map (LifetimeRef.resolve selected) :=
+  Proofs.Semantics.Rust.RustBelt.CPS.Typing.OwnedDerivation.instantiated_borrow_lifetimes signature selected
+
+/-- Frozen `FP_wf` contributes one edge from the fresh call lifetime for
+every unique position, preserving the signature's order and multiplicity. -/
+theorem instantiated_external {n m : Nat} (signature : FunctionSignature n (LifetimeRef m))
+    (selected : Vector Lft m) (call : Lft) :
+    ((FunctionScheme.forLifetimes signature).instantiate selected).external call =
+      signature.borrowLifetimes.map (fun ref => (call, LifetimeRef.resolve selected ref)) := by
+  simp only [FunctionSignature.external, instantiated_borrow_lifetimes, List.map_map]
+  rfl
+
+/-- A unique result at an absent lifetime fails the instantiated call-site witness. -/
+theorem instantiated_result_rejects_fresh {n m : Nat} {signature : FunctionSignature n (LifetimeRef m)}
+    (selected : Vector Lft m) {L : LocalCtx} {ref : LifetimeRef m} {ty : Layout}
+    (fresh : LifetimeRef.resolve selected ref ∉ L.map Prod.fst) (result : signature.result = .unique ref ty) :
+    ¬ ((FunctionScheme.forLifetimes signature).instantiate selected).borrowLifetimes ⊆ L.map Prod.fst :=
+  FunctionSignature.call_local_result_rejected (ty := ty) fresh
+    (by simp [FunctionScheme.instantiate, FunctionArgument.mapLifetime, result])
+
+/-- A singleton box at a different resolved lifetime cannot supply the declared
+return slot. The comparison uses the selected vector, regardless of caller order. -/
+theorem instantiated_result_rejects_mismatch {n m : Nat} {signature : FunctionSignature n (LifetimeRef m)}
+    (selected : Vector Lft m) {p : Expr} {i j : Fin m} {ty : Layout}
+    (result : signature.result = .unique (.bound i) ty) (different : selected[i] ≠ selected[j]) :
+    ¬ Extract p (.whole ((FunctionScheme.forLifetimes signature).instantiate selected).result.contents)
+      [(p, .whole (.unique selected[j] ty))] [] :=
+  Proofs.Semantics.Rust.RustBelt.CPS.Typing.OwnedDerivation.instantiated_result_rejects_mismatch
+    selected result different
+
+/-- The frozen caller's fresh-to-local edges satisfy the signature's fresh-to-signature edges. -/
+theorem call_external_sat {n : Nat} (signature : FunctionSignature n) (E : ExternalCtx) (L : LocalCtx)
+    (borrowsLive : signature.borrowLifetimes ⊆ L.map Prod.fst) (fresh : Lft) :
+    Packed.ExternalCtxSat (GF := GF) (callExternal E (L.map Prod.fst) fresh) L (signature.external fresh) :=
+  Proofs.Semantics.Rust.RustBelt.CPS.Typing.OwnedDerivation.call_external_sat signature E L borrowsLive fresh
+
 /-- Interpret a body under its ordered lexical continuation context. -/
-theorem body_typed_with_locals {ret returnL scope T e localCont L} (derivation : Body ret returnL scope T e localCont L)
+theorem body_typed_with_locals {ret returnL scope T e localCont L returnTy required} (derivation : Body ret returnL scope T e localCont L returnTy required)
     (E : ExternalCtx) (C : ContCtx GF) (env : Environment) (names : env.names.Perm scope)
-    (matching : ContinuationsInterp returnL ret env localCont C) (pathsBound : ∀ a ∈ T, PathBound scope a.1) :
+    (matching : ContinuationsInterp returnL ret env localCont C returnTy) (pathsBound : ∀ a ∈ T, PathBound scope a.1)
+    (available : required ⊆ E := by simp) :
     ⊢ typedBody E L C (Context.interp env T) (env.close e) :=
-  Proofs.Semantics.Rust.RustBelt.CPS.Typing.OwnedDerivation.body_typed_with_locals derivation E C env
+  Proofs.Semantics.Rust.RustBelt.CPS.Typing.OwnedDerivation.body_typed_with_locals derivation E available C env
     names matching pathsBound
 
 /-- Theorem 7.1 for the owned derivation fragment. Interpret the exact variable
 scope and linear context with the outer return as the only initial target. -/
-theorem body_typed {ret scope T e L} (derivation : Body ret L scope T e) (E : ExternalCtx)
+theorem body_typed {ret scope T e L returnTy required}
+    (derivation : Body ret L scope T e [] L returnTy required) (E : ExternalCtx)
     (k : Value) (env : Environment) (names : env.names.Perm scope)
-    (retValue : env.close (.var ret) = k.toExpr) (pathsBound : ∀ a ∈ T, PathBound scope a.1) :
-    ⊢ typedBody E L [returnEntry L k] (Context.interp (GF := GF) env T) (env.close e) :=
+    (retValue : env.close (.var ret) = k.toExpr) (pathsBound : ∀ a ∈ T, PathBound scope a.1)
+    (available : required ⊆ E := by simp) :
+    ⊢ typedBody E L [returnEntry L k returnTy] (Context.interp (GF := GF) env T) (env.close e) :=
   Proofs.Semantics.Rust.RustBelt.CPS.Typing.OwnedDerivation.body_typed derivation E k env
-    names retValue pathsBound
+    names retValue pathsBound available
 
 end
 

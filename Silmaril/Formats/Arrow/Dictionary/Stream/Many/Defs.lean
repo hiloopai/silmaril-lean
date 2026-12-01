@@ -78,11 +78,11 @@ def openSchema (limits : Limits) (input : KBytes) :
       .ok (fields, ⟨0, 8 + size, limits.work - schemaWork fields.length⟩)
     else .error .duplicateId
 
-structure BaseStep (α : Type := DictionaryValues) where
+structure BaseStep (α : Type := DictionaryValues) (σ : Type := Cursor) where
   id : Int
   values : α
   entries : Nat
-  next : Cursor
+  next : σ
 
 def readBaseBodyWith {α : Type} (limits : Stream.Limits) (cursor : Cursor)
     (entries size : Nat) (message : BatchMessage) (id : Int) (delta : Bool)
@@ -101,13 +101,14 @@ def readBaseBody (limits : Stream.Limits) (input : KBytes) (cursor : Cursor)
   readBaseBodyWith limits cursor entries size message id delta fun offset =>
     (readColumn limits input offset message valueField).map (·.map utf8?)
 
-def nextBaseWith {α β : Type} (limits : Stream.Limits) (input : KBytes) (fields : List α)
+def nextBaseWith {α β γ : Type} (limits : Stream.Limits) (input : KBytes) (fields : List α)
     (fieldId : α → Int) (seen : List (Int × β)) (missing : Nat) (cursor : Cursor)
-    (readBase : α → Nat → BatchMessage → Int → Bool → Except Error (BaseStep β)) :
-    Except Error (BaseStep β) :=
+    (readBase : α → Nat → BatchMessage → Int → Bool → Except Error γ)
+    (readFrame : Nat → Except Stream.Error (Option (Nat × BatchMessage)) := readNext limits input) :
+    Except Error γ :=
   if baseFrameWork limits.ipc.fields > cursor.work then .error .workLimit
   else do
-    let some (size, message) ← (readNext limits input cursor.offset).mapError .frame
+    let some (size, message) ← (readFrame cursor.offset).mapError .frame
       | throw (.missingBases missing)
     let .dictionary id delta := message.kind | throw (.missingBases missing)
     let some field := fields.find? (fun field => fieldId field == id) | throw (.unknownId id)
@@ -119,15 +120,15 @@ def nextBase (limits : Stream.Limits) (input : KBytes) (fields : List Field) (se
   nextBaseWith limits input fields (·.id) seen missing cursor fun _ =>
     readBaseBody limits input cursor entries
 
-structure BasePass (α : Type := DictionaryValues) where
+structure BasePass (α : Type := DictionaryValues) (σ : Type := Cursor) (ε : Type := Error) where
   seen : List (Int × α)
-  cursor : Cursor
+  cursor : σ
   entries : Nat
-  failure : Option Error
+  failure : Option ε
 
-def readBasesWith {α : Type}
-    (next : List (Int × α) → Nat → Nat → Cursor → Except Error (BaseStep α)) :
-    Nat → Nat → Cursor → List (Int × α) → BasePass α
+def readBasesWith {α σ ε : Type}
+    (next : List (Int × α) → Nat → Nat → σ → Except ε (BaseStep α σ)) :
+    Nat → Nat → σ → List (Int × α) → BasePass α σ ε
   | 0, entries, cursor, seen => ⟨seen, cursor, entries, none⟩
   | more + 1, entries, cursor, seen =>
     match next seen (more + 1) entries cursor with
@@ -189,10 +190,12 @@ def readRecordBody (limits : Stream.Limits) (input : KBytes) (fields : List Fiel
     return some ⟨batch, rows - count, cursor.advance size message.bodyLength work⟩
 
 def nextRecordFrame {α : Type} (limits : Stream.Limits) (input : KBytes) (bases : List (Int × α))
-    (fuel : Nat) (cursor : Cursor) : Except Error (Option (Nat × BatchMessage)) :=
+    (fuel : Nat) (cursor : Cursor)
+    (readFrame : Nat → Except Stream.Error (Option (Nat × BatchMessage)) := readNext limits input) :
+    Except Error (Option (Nat × BatchMessage)) :=
   if recordFrameWork limits.ipc.fields > cursor.work then .error .workLimit
   else do
-    match ← (readNext limits input cursor.offset).mapError .frame with
+    match ← (readFrame cursor.offset).mapError .frame with
     | none => return none
     | some (size, message) =>
       match message.kind with

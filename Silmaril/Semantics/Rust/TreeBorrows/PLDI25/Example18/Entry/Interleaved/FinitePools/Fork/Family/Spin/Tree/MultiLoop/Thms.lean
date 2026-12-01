@@ -13,7 +13,7 @@ open Silmaril.Semantics.Rust.TreeBorrows.PLDI25
 open Silmaril.Semantics.Rust.TreeBorrows.PLDI25.Example18.Entry (RootWithAliases OwnersBelow)
 open Silmaril.Semantics.Rust.TreeBorrows.PLDI25.Example18.Entry.Scheduled (initial model)
 open Silmaril.Semantics.Rust.TreeBorrows.PLDI25.Example18.Entry.Interleaved.FinitePools.Fork.Family
-open Silmaril.Semantics.Rust.TreeBorrows.PLDI25.Example18.Entry.Interleaved.FinitePools.Fork.Family.Spin.Entry (installed FrameTransport)
+open Silmaril.Semantics.Rust.TreeBorrows.PLDI25.Example18.Entry.Interleaved.FinitePools.Fork.Family.Spin.Entry (FrameTransport)
 open Silmaril.Semantics.Rust.TreeBorrows.PLDI25.Example18.Entry.Interleaved.FinitePools.Fork.Family.Spin.Tree.ProtectedBridge (PositionedFrames)
 open Silmaril.Semantics.Rust.TreeBorrows.PLDI25.Example18.Entry.Interleaved.FinitePools.Readers (ReadSites)
 open Silmaril.Semantics.Rust.TreeBorrows.PLDI25.Example18.Entry.Interleaved.FinitePools.Readers.Loop.Scoped (GCertificate)
@@ -23,17 +23,23 @@ open Silmaril.Semantics.Rust.TreeBorrows.PLDI25.Example18.PhaseScheduler.Peer (S
 open Silmaril.Semantics.Rust.TreeBorrows.PLDI25.Example18.PhaseScheduler.Peer.Adapter (physicalRank)
 open Silmaril.Semantics.Rust.TreeBorrows.PLDI25.Example18.OpenCall (Program overwrite)
 
-/-- Dispatch the certified loop body on the physical runtime. -/
-theorem dispatch {program : Program} {loop : Site} {v : Sparse.Scalar}
-    (installed : program loop.name = some (loop.fn v)) (s : Sparse.State) :
-    Scheduled.Step program s loop.call (.inl (loop.body v)) s :=
+/-- Dispatch the certified script on the physical runtime. -/
+theorem dispatch {program : Program} {loop : Site} {target : Bool}
+    (installed : program loop.name = some (loop.fn target)) (s : Sparse.State) :
+    Scheduled.Step program s loop.call (.inl (loop.body target)) s :=
   Silmaril.Proofs.Semantics.Rust.TreeBorrows.PLDI25.Example18.Entry.Interleaved.FinitePools.Fork.Family.Spin.Tree.MultiLoop.dispatch installed s
 
-/-- Take the actual public loop store under its stable permit. -/
-theorem store {program : Program} {loop : Site} {v : Sparse.Scalar} {s : Sparse.State}
-    (permit : StablePermit loop.place s) :
-    Scheduled.Step program s (loop.body v) (.inl loop.discard) (overwrite s loop.place.location v) :=
+/-- Take the next concrete store in the residual script. -/
+theorem store {program : Program} {loop : Site} {target : Bool}
+    {op : Store} {rest : List Store} {s : Sparse.State} (permit : StablePermit op.place s) :
+    Scheduled.Step program s (loop.code target (op :: rest)) (.inl (loop.discard target rest))
+      (overwrite s op.place.location (op.value target)) :=
   Silmaril.Proofs.Semantics.Rust.TreeBorrows.PLDI25.Example18.Entry.Interleaved.FinitePools.Fork.Family.Spin.Tree.MultiLoop.store permit
+
+/-- Discard the store result and continue with the same residual script. -/
+theorem bind {program : Program} (loop : Site) (target : Bool) (rest : List Store) (s : Sparse.State) :
+    Scheduled.Step program s (loop.discard target rest) (.inl (loop.code target rest)) s :=
+  Silmaril.Proofs.Semantics.Rust.TreeBorrows.PLDI25.Example18.Entry.Interleaved.FinitePools.Fork.Family.Spin.Tree.MultiLoop.bind loop target rest s
 
 /-- Every certified loop slot is live on both physical pools. -/
 theorem active {loops : Layout} {fs : List Footprint} {plans : Plans} {t s : Pool}
@@ -41,7 +47,15 @@ theorem active {loops : Layout} {fs : List Footprint} {plans : Plans} {t s : Poo
     activeAt t (j + 1) ∧ activeAt s (j + 1) :=
   Silmaril.Proofs.Semantics.Rust.TreeBorrows.PLDI25.Example18.Entry.Interleaved.FinitePools.Fork.Family.Spin.Tree.MultiLoop.active cycles found
 
-/-- Invert a selected loop edge, match the same source slot, and transport all
+/-- A certified cyclic slot is selectable on the physical target pool. -/
+theorem progress {m : Model} {loops : Layout} {fs : List Footprint} {plans : Plans} {t s : Pool}
+    {j : Nat} {loop : Site} (tables : Tables m loops) (found : loops.at j = some loop)
+    (cycles : Loops loops fs plans t s) (frames : Frames m.scalarRel fs (view loops plans t) (view loops plans s)) :
+    ∃ next, Step m.targetProgram t (j + 1) [] next :=
+  Silmaril.Proofs.Semantics.Rust.TreeBorrows.PLDI25.Example18.Entry.Interleaved.FinitePools.Fork.Family.Spin.Tree.MultiLoop.progress
+    tables found cycles frames
+
+/-- Invert a selected script edge, match the same source slot, and transport all
 other stable footprints and their cycling phases. -/
 theorem match_selected {m : Model} {framedRel : List Footprint → Pool → Pool → Prop}
     {loops : Layout} {fs : List Footprint} {plans : Plans} {t s t' : Pool}
@@ -60,43 +74,61 @@ theorem match_selected {m : Model} {framedRel : List Footprint → Pool → Pool
 
 /-- Match a physical selection while preserving loop slots, the tree
 certificates, and the total remaining birth budget. -/
-theorem ranked_match_step {m : Model} {primary : Spin.Site} {loops : Layout}
+theorem ranked_match_step {m : Model} {loops : Layout}
     {framedRel : List Footprint → Pool → Pool → Prop} {fs : List Footprint} {plans : Spin.Tree.Plans}
     {t s t' : Pool} {i : Nat} {spawned : List Source.Expr}
-    (ops : Spin.Tree.Operations m primary framedRel) (tables : Tables (installed m primary) loops)
-    (separate : loops.at primary.peer = none) (policy : Policy m fs)
-    (rel : Spin.Tree.MultiLoop.Related m primary loops framedRel fs plans t s)
-    (safe : Finite.Safe (installed m primary).sourceProgram s)
-    (actual : Step (installed m primary).targetProgram t i spawned t') :
-    ∃ n fs' plans' s', Finite.Steps (installed m primary).sourceProgram s (List.replicate n i) s' ∧
-      Policy m fs' ∧ Spin.Tree.MultiLoop.Related m primary loops framedRel fs' plans' t' s' ∧
+    (ops : Spin.Tree.OperationsFor m none framedRel) (tables : Tables m loops)
+    (policy : Policy m fs)
+    (rel : Related m loops framedRel fs plans t s)
+    (safe : Finite.Safe m.sourceProgram s)
+    (actual : Step m.targetProgram t i spawned t') :
+    ∃ n fs' plans' s', Finite.Steps m.sourceProgram s (List.replicate n i) s' ∧
+      Policy m fs' ∧ Related m loops framedRel fs' plans' t' s' ∧
       t'.threads.length + Spin.Tree.remaining plans' = t.threads.length + Spin.Tree.remaining plans ∧
       (n = 0 → i = 0 ∧ spawned = [] ∧ physicalRank t' i < physicalRank t i) :=
-  Silmaril.Proofs.Semantics.Rust.TreeBorrows.PLDI25.Example18.Entry.Interleaved.FinitePools.Fork.Family.Spin.Tree.MultiLoop.ranked_match_step ops tables separate policy rel safe actual
-
-/-- The original loop stays live in both actual pools. -/
-theorem primary_active {m : Model} {primary : Spin.Site} {loops : Layout}
-    {framedRel : List Footprint → Pool → Pool → Prop} {fs : List Footprint} {plans : Spin.Tree.Plans} {t s : Pool}
-    (separate : loops.at primary.peer = none) (rel : Spin.Tree.MultiLoop.Related m primary loops framedRel fs plans t s) :
-    activeAt t (primary.peer + 1) ∧ activeAt s (primary.peer + 1) :=
-  Silmaril.Proofs.Semantics.Rust.TreeBorrows.PLDI25.Example18.Entry.Interleaved.FinitePools.Fork.Family.Spin.Tree.MultiLoop.primary_active separate rel
+  Silmaril.Proofs.Semantics.Rust.TreeBorrows.PLDI25.Example18.Entry.Interleaved.FinitePools.Fork.Family.Spin.Tree.MultiLoop.ranked_match_step ops tables policy rel safe actual
 
 /-- Use the existing growing-pool fair reblocking theorem with all
 source activity, including the loops, on the original pools. -/
-theorem adequacy_for {m : Model} {primary : Spin.Site} {loops : Layout}
+theorem adequacy_for {m : Model} {loops : Layout}
     {framedRel : List Footprint → Pool → Pool → Prop} {fs : List Footprint} {plans : Spin.Tree.Plans}
-    {t s : Pool} (ops : Spin.Tree.Operations m primary framedRel) (tables : Tables (installed m primary) loops)
-    (separate : loops.at primary.peer = none) (policy : Policy m fs)
-    (rel : Spin.Tree.MultiLoop.Related m primary loops framedRel fs plans t s) (safe : Finite.Safe (installed m primary).sourceProgram s) :
-    Adequacy m primary loops framedRel plans t s :=
-  Silmaril.Proofs.Semantics.Rust.TreeBorrows.PLDI25.Example18.Entry.Interleaved.FinitePools.Fork.Family.Spin.Tree.MultiLoop.adequacy_for ops tables separate policy rel safe
+    {t s : Pool} (ops : Spin.Tree.OperationsFor m none framedRel) (tables : Tables m loops)
+    (policy : Policy m fs)
+    (rel : Related m loops framedRel fs plans t s) (safe : Finite.Safe m.sourceProgram s) :
+    Adequacy m loops framedRel plans t s :=
+  Silmaril.Proofs.Semantics.Rust.TreeBorrows.PLDI25.Example18.Entry.Interleaved.FinitePools.Fork.Family.Spin.Tree.MultiLoop.adequacy_for ops tables policy rel safe
+
+/-- Assemble the incoming tree and cyclic slots around a caller-local initialization proof. -/
+theorem initial_related {m : Model} {loops : Layout} {phase : PhaseScheduler.Slot → PhaseScheduler.Slot → Prop}
+    {admit : Sparse.Place → Prop} {heapView : HeapletView} {owners : CallMap}
+    {fs : List Footprint} {plans : Spin.Tree.Plans} {t s : Pool}
+    (peers : Spin.Tree.InitialPeersFor m.scalarRel none fs plans (park loops t) (park loops s))
+    (cycles : Loops loops fs plans t s) (boundT : loops.length + 1 ≤ t.threads.length)
+    (boundS : loops.length + 1 ≤ s.threads.length)
+    (caller : Spin.Tree.Caller.At phase t s) (sites : Spin.Tree.AdmittedSites admit fs)
+    (heaps : StateRel m.scalarRel heapView owners t.state s.state)
+    (publicPeers : ∀ {j : Nat} {fp : Footprint} {p : Sparse.Place}, fs[j]? = some fp → p ∈ fp →
+      ¬ heapView.privateAt owners p.location) :
+    Related m loops (Spin.Tree.CallerFrames m phase admit) fs plans t s :=
+  Silmaril.Proofs.Semantics.Rust.TreeBorrows.PLDI25.Example18.Entry.Interleaved.FinitePools.Fork.Family.Spin.Tree.MultiLoop.initial_related
+    peers cycles boundT boundS caller sites heaps publicPeers
+
+/-- Run the physical growing scheduler with only the slot-zero caller obligations. -/
+theorem caller_adequacy {m : Model} {loops : Layout} {phase : PhaseScheduler.Slot → PhaseScheduler.Slot → Prop}
+    {admit : Sparse.Place → Prop} {fs : List Footprint} {plans : Spin.Tree.Plans} {t s : Pool}
+    (caller : Spin.Tree.Caller m phase admit) (tables : Tables m loops) (policy : Policy m fs)
+    (related : Related m loops (Spin.Tree.CallerFrames m phase admit) fs plans t s)
+    (safe : Finite.Safe m.sourceProgram s) :
+    Adequacy m loops (Spin.Tree.CallerFrames m phase admit) plans t s :=
+  Silmaril.Proofs.Semantics.Rust.TreeBorrows.PLDI25.Example18.Entry.Interleaved.FinitePools.Fork.Family.Spin.Tree.MultiLoop.caller_adequacy
+    caller tables policy related safe
 
 /-- Construct literal protected entry with the existing checked initializer.
-The extra parked slots do not change the incoming states or slot zero. -/
+The parked loop slots do not change the incoming states or slot zero. -/
 theorem protected_literal_related {programT programS : OpenCall.Program}
     {rel : OpenCall.ScalarRel} {heapView : HeapletView} {owners : CallMap} {t s : Sparse.State}
     {loc : Location} {old : Sparse.NumericTag} {reads allowed : Sparse.Place → Prop} {borrow : Reborrow}
-    {primary : Spin.Site} {loops : Layout} {argFT argFS argGT argGS : Source.Result}
+    {loops : Layout} {argFT argFS argGT argGS : Source.Result}
     {fs : List Footprint} {plans : Spin.Tree.Plans} {peersT peersS : List Thread}
     (related : StateRel rel heapView owners t s) (wfT : Source.StateWF t) (wfS : Source.StateWF s)
     (rootT : RootWithAliases t loc old) (rootS : RootWithAliases s loc old)
@@ -110,7 +142,7 @@ theorem protected_literal_related {programT programS : OpenCall.Program}
     (stores : ∀ p, allowed p → Callee.PublicStore heapView owners loc t s p)
     (otherBlocks : ∀ p, allowed p → p.location.1 ≠ loc.1)
     (zero : rel (.integer 0) (.integer 0))
-    (peers : Spin.Tree.InitialPeers rel primary fs plans
+    (peers : Spin.Tree.InitialPeersFor rel none fs plans
       (park loops (pool (initial t loc old argFT argGT true) peersT))
       (park loops (pool (initial s loc old argFS argGS false) peersS)))
     (cycles : Loops loops fs plans
@@ -128,7 +160,7 @@ theorem protected_literal_related {programT programS : OpenCall.Program}
       let target := pool (initial t loc old argFT argGT true) peersT
       let source := pool (initial s loc old argFS argGS false) peersS
       Policy m fs ∧ Programs m borrow reads ∧
-        Spin.Tree.MultiLoop.Related m primary loops (PositionedFrames (installed m primary) borrow reads) fs plans target source :=
+        Spin.Tree.MultiLoop.Related m loops (PositionedFrames m borrow reads) fs plans target source :=
   Silmaril.Proofs.Semantics.Rust.TreeBorrows.PLDI25.Example18.Entry.Interleaved.FinitePools.Fork.Family.Spin.Tree.MultiLoop.protected_literal_related related wfT wfS rootT rootS publicByte bounds childSite bodyF bodyH bodyG
     sites readApart stores otherBlocks zero peers cycles targetBound sourceBound publicPeers pairwise
 
@@ -137,7 +169,7 @@ from the literal InitCall pools under actual reachable source safety. -/
 theorem protected_literal_adequacy {programT programS : OpenCall.Program}
     {rel : OpenCall.ScalarRel} {heapView : HeapletView} {owners : CallMap} {t s : Sparse.State}
     {loc : Location} {old : Sparse.NumericTag} {reads allowed : Sparse.Place → Prop} {borrow : Reborrow}
-    {primary : Spin.Site} {loops : Layout} {argFT argFS argGT argGS : Source.Result}
+    {loops : Layout} {argFT argFS argGT argGS : Source.Result}
     {fs : List Footprint} {plans : Spin.Tree.Plans} {peersT peersS : List Thread}
     (related : StateRel rel heapView owners t s) (wfT : Source.StateWF t) (wfS : Source.StateWF s)
     (rootT : RootWithAliases t loc old) (rootS : RootWithAliases s loc old)
@@ -151,7 +183,7 @@ theorem protected_literal_adequacy {programT programS : OpenCall.Program}
     (stores : ∀ p, allowed p → Callee.PublicStore heapView owners loc t s p)
     (otherBlocks : ∀ p, allowed p → p.location.1 ≠ loc.1)
     (zero : rel (.integer 0) (.integer 0))
-    (peers : Spin.Tree.InitialPeers rel primary fs plans
+    (peers : Spin.Tree.InitialPeersFor rel none fs plans
       (park loops (pool (initial t loc old argFT argGT true) peersT))
       (park loops (pool (initial s loc old argFS argGS false) peersS)))
     (cycles : Loops loops fs plans
@@ -164,20 +196,18 @@ theorem protected_literal_adequacy {programT programS : OpenCall.Program}
           ∀ q, allowed q → p.location.1 ≠ q.location.1)
     (pairwise : ∀ {i j : Nat} {left right : Footprint}, fs[i]? = some left → fs[j]? = some right →
       i ≠ j → ∀ {p q : Sparse.Place}, p ∈ left → q ∈ right → p.location.1 ≠ q.location.1)
-    (separate : loops.at primary.peer = none)
     (tables : ∀ {j loop}, loops.at j = some loop →
-      Readers.Loop.install programT primary.place primary.targetValue loop.name = some (loop.fn loop.targetValue) ∧
-      Readers.Loop.install programS primary.place primary.sourceValue loop.name = some (loop.fn loop.sourceValue) ∧
-      rel loop.targetValue loop.sourceValue)
-    (values : rel primary.targetValue primary.sourceValue)
-    (safe : Finite.Safe (Readers.Loop.install programS primary.place primary.sourceValue)
+      programT loop.name = some (loop.fn true) ∧
+      programS loop.name = some (loop.fn false) ∧
+      loop.Certified rel)
+    (safe : Finite.Safe programS
       (pool (initial s loc old argFS argGS false) peersS)) :
     ∃ block,
       let m := model programT programS allowed rel Eq heapView owners s loc old block argFT argFS argGT argGS
       let target := pool (initial t loc old argFT argGT true) peersT
       let source := pool (initial s loc old argFS argGS false) peersS
-      Adequacy m primary loops (PositionedFrames (installed m primary) borrow reads) plans target source :=
+      Adequacy m loops (PositionedFrames m borrow reads) plans target source :=
   Silmaril.Proofs.Semantics.Rust.TreeBorrows.PLDI25.Example18.Entry.Interleaved.FinitePools.Fork.Family.Spin.Tree.MultiLoop.protected_literal_adequacy related wfT wfS rootT rootS publicByte bounds childSite bodyF bodyH bodyG
-    sites readApart stores otherBlocks zero peers cycles targetBound sourceBound publicPeers pairwise separate tables values safe
+    sites readApart stores otherBlocks zero peers cycles targetBound sourceBound publicPeers pairwise tables safe
 
 end Silmaril.Semantics.Rust.TreeBorrows.PLDI25.Example18.Entry.Interleaved.FinitePools.Fork.Family.Spin.Tree.MultiLoop

@@ -28,68 +28,77 @@ open Proofs.Semantics.Rust.TreeBorrows.PLDI25.Example18.Callee.Read.Scoped (chec
 open Proofs.Semantics.Rust.TreeBorrows.PLDI25.Example18.Callee.Read.Body (dispatch)
 open Concurrent (PoolSafe)
 
-private theorem g_dispatch {m : Model} {placesG : Sparse.Place → Prop}
-    (g : GCertificate m.targetProgram m.sourceProgram m.argGT m.argGS placesG m.allowed m.scalarRel) :
-    AtG m placesG (callExpr "g" m.argGT) (callExpr "g" m.argGS) := by
+private theorem g_dispatch {m : Model} {depth : Bool} {placesG : Sparse.Place → Prop}
+    (g : GCertificateAt m.targetProgram m.sourceProgram m.argGT m.argGS placesG m.allowed m.scalarRel depth) :
+    AtGAt m placesG depth (callExpr "g" m.argGT) (callExpr "g" m.argGS) := by
   rcases g with body | ⟨_, _, target, source, atT, atS⟩
-  · exact .flat body .dispatch
+  · exact .certified body .dispatch
   · exact .emptyCall target source atT atS
 
-private theorem g_pure {m : Model} {placesG : Sparse.Place → Prop} {t s : Sparse.State}
+private theorem g_pure {m : Model} {depth : Bool} {placesG : Sparse.Place → Prop} {t s : Sparse.State}
     {eT eS a b : Source.Expr} (held : ActiveReaderUsing m placesG t s)
     (target : Source.PrimStep (Allocation.Head m.targetProgram) (seq eT m.restGT) t a t [])
     (source : Source.PrimStep (Allocation.Head m.sourceProgram) (seq eS m.restGS) s b s [])
-    (ct : Scheduled.Read.FiniteCode eT) (cs : Scheduled.Read.FiniteCode eS)
-    (after : ReaderNext (AtG m placesG) m.restGT m.restGS (asThread a) (asThread b)) :
-    CallAdvance m (AtG m placesG) (ActiveReaderUsing m placesG) m.restGT m.restGS eT eS t s := by
-  have codeT : Scheduled.Read.FiniteCode (seq eT m.restGT) :=
-    ⟨ct, Scheduled.Read.after_g_code m.cell m.call true⟩
-  have codeS : Scheduled.Read.FiniteCode (seq eS m.restGS) :=
-    ⟨cs, Scheduled.Read.after_g_code m.cell m.call false⟩
+    (ct : Scheduled.Read.FiniteCodeAt depth eT) (cs : Scheduled.Read.FiniteCodeAt depth eS)
+    (after : ReaderNext (AtGAt m placesG depth) m.restGT m.restGS (asThread a) (asThread b)) :
+    CallAdvance m (AtGAt m placesG depth) (ActiveReaderUsing m placesG) m.restGT m.restGS eT eS t s := by
+  have codeT : Scheduled.Read.FiniteCodeAt depth (seq eT m.restGT) :=
+    ⟨ct, Scheduled.Read.after_g_codeAt depth m.cell m.call true⟩
+  have codeS : Scheduled.Read.FiniteCodeAt depth (seq eS m.restGS) :=
+    ⟨cs, Scheduled.Read.after_g_codeAt depth m.cell m.call false⟩
   obtain ⟨stepT, unique⟩ := checked [] target
   have stepS := (checked [] source).1
-  exact Readers.pure_advance held ⟨_, _, Scheduled.Read.finite_covered codeT stepT,
-    fun actual => unique ((Scheduled.activation_step_iff ⟨_, _, Scheduled.Read.finite_covered codeT stepT⟩).mpr actual),
-    Scheduled.Read.finite_covered codeS stepS, after⟩
+  exact Readers.pure_advance held ⟨_, _, Scheduled.Read.finite_coveredAt codeT stepT,
+    fun actual => unique ((Scheduled.activation_step_iff ⟨_, _, Scheduled.Read.finite_coveredAt codeT stepT⟩).mpr actual),
+    Scheduled.Read.finite_coveredAt codeS stepS, after⟩
 
-private theorem g_next {m : Model} {placesG : Sparse.Place → Prop} {eT eS : Source.Expr}
+private theorem g_next {m : Model} {depth : Bool} {placesG : Sparse.Place → Prop} {eT eS : Source.Expr}
     {t s : Sparse.State} (storeSite : ∀ p, m.allowed p → PhaseScheduler.Peer.Separate m p) (held : ActiveReaderUsing m placesG t s)
-    (pending : AtG m placesG eT eS) :
-    CallAdvance m (AtG m placesG) (ActiveReaderUsing m placesG) m.restGT m.restGS eT eS t s := by
+    (child : depth = true → Callee.Read.ChildCertificate m.targetProgram m.sourceProgram placesG m.allowed m.scalarRel)
+    (pending : AtGAt m placesG depth eT eS) :
+    CallAdvance m (AtGAt m placesG depth) (ActiveReaderUsing m placesG) m.restGT m.restGS eT eS t s := by
   cases pending with
-  | flat certificate body =>
+  | certified certificate body =>
     obtain ⟨_, _, _, _, target, unique, source, after, newFrame, keep⟩ :=
-      Bodies.advance (Or.inr rfl) certificate (fun no => Bool.noConfusion no)
-        (Scheduled.Read.after_g_codeAt false _ _ true) (Scheduled.Read.after_g_codeAt false _ _ false)
+      Bodies.advance (Or.inr rfl) certificate child
+        (Scheduled.Read.after_g_codeAt depth _ _ true) (Scheduled.Read.after_g_codeAt depth _ _ false)
         rfl rfl held.held.world.framed.related held.g held.held.world.writes held
         (fun {q} _ _ _ _ allowed values atT atS =>
           Readers.overwrite_active_sites (storeSite q allowed) values atT atS held) body
     refine ⟨_, _, _, _, target, unique, source, ?_, newFrame, keep⟩
     cases after with
-    | same next => exact .same (.flat certificate next)
+    | same next => exact .same (.certified certificate next)
     | done => exact .done
   | emptyCall atT atS applyT applyS =>
     have target := dispatch (rest := m.restGT) (s := t) (arg := m.argGT) atT
     have source := dispatch (rest := m.restGS) (s := s) (arg := m.argGS) atS
     rw [applyT] at target
     rw [applyS] at source
-    exact g_pure held target source (Scheduled.Read.outer_call_code false (Or.inr rfl) m.argGT)
-      (Scheduled.Read.outer_call_code false (Or.inr rfl) m.argGS) (.same .emptyResult)
+    exact g_pure held target source (Scheduled.Read.outer_call_code depth (Or.inr rfl) m.argGT)
+      (Scheduled.Read.outer_call_code depth (Or.inr rfl) m.argGS) (.same .emptyResult)
   | emptyResult =>
     have bindEmpty {program : OpenCall.Program} (state : Sparse.State) (rest : Source.Expr) :
         Source.PrimStep (Allocation.Head program) (seq (.val []) rest) state rest state [] :=
       ⟨[], _, _, rfl, rfl, .entry (.copyBind (.bind (r := .val []) rfl))⟩
     exact g_pure held (bindEmpty t m.restGT) (bindEmpty s m.restGS) trivial trivial .done
 
+theorem tail_callerAt {m : Model} {depth : Bool} {placesF placesG : Sparse.Place → Prop}
+    (g : GCertificateAt m.targetProgram m.sourceProgram m.argGT m.argGS placesG m.allowed m.scalarRel depth)
+    (child : depth = true → Callee.Read.ChildCertificate m.targetProgram m.sourceProgram placesG m.allowed m.scalarRel)
+    (storeSite : ∀ p, m.allowed p → PhaseScheduler.Peer.Separate m p)
+    (zero : m.scalarRel (.integer 0) (.integer 0)) :
+    PhysicalCaller m (TailAt m placesF placesG depth) (fun s => PoolSafe (Scheduled.Step m.sourceProgram) (runtimePool s)) := by
+  apply Readers.physical_caller
+  refine ⟨fun q h => (storeSite q h).protectedBlock, zero, g_dispatch g, ?_, g_next storeSite (child := child)⟩
+  intro _ _ _ _ _ impossible
+  exact impossible.elim
+
 theorem tail_caller {m : Model} {placesF placesG : Sparse.Place → Prop}
     (g : GCertificate m.targetProgram m.sourceProgram m.argGT m.argGS placesG m.allowed m.scalarRel)
     (storeSite : ∀ p, m.allowed p → PhaseScheduler.Peer.Separate m p)
     (zero : m.scalarRel (.integer 0) (.integer 0)) :
-    PhysicalCaller m (Tail m placesF placesG) (fun s => PoolSafe (Scheduled.Step m.sourceProgram) (runtimePool s)) := by
-  apply Readers.physical_caller
-  refine ⟨fun q h => (storeSite q h).protectedBlock, zero, g_dispatch g, ?_, g_next storeSite⟩
-  intro _ _ _ _ _ impossible
-  exact impossible.elim
+    PhysicalCaller m (Tail m placesF placesG) (fun s => PoolSafe (Scheduled.Step m.sourceProgram) (runtimePool s)) :=
+  tail_callerAt g (fun impossible => Bool.noConfusion impossible) storeSite zero
 
 private theorem overwrite_local {m : Model} {placesF placesG : Sparse.Place → Prop} {t s : Slot}
     {p : Sparse.Place} {v w oldT oldS : Sparse.Scalar}

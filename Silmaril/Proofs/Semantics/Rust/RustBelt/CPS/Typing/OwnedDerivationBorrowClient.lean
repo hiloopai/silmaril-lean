@@ -19,7 +19,7 @@ theorem borrowed_box_derived : MainDerivation "return" borrowedBoxBody := by
   intro child
   apply Body.borrowBox (κ := child) (.var (by decide)) (.perm (List.Perm.swap _ _ _))
   apply Body.caseUnique (κ := child) (variants := [.unit]) [borrowedBoxCleanup]
-    (.var (by decide)) List.mem_cons_self (.perm (.refl _)) rfl
+    (.var (by decide)) (.fromParents List.mem_cons_self (by simp)) (.perm (.refl _)) rfl
   intro i payload e lookup arm
   cases i with
   | zero =>
@@ -52,7 +52,8 @@ theorem blocked_jump_derived : MainDerivation "return" blockedJumpBody := by
     (by decide) (by decide) (by simp)
   · simp [argumentContext, original, view, frame]
     apply Body.caseUnique (κ := child) (variants := [.unit]) [borrowedBoxCleanupAt (.var "original") (.var "keep")]
-      (.var (by decide)) (List.mem_cons_of_mem _ List.mem_cons_self) (.perm (.swap _ _ _)) rfl
+      (.var (by decide)) (.fromParents (List.mem_cons_of_mem _ List.mem_cons_self) (by simp))
+      (.perm (.swap _ _ _)) rfl
     intro i payload e lookup arm
     cases i with
     | zero =>

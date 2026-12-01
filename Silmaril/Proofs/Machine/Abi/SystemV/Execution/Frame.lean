@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.Machine.Lemon.Native.Defs
+public import Silmaril.Machine.Abi.SystemV.Execution.Defs
 
 @[expose] public section
 namespace Silmaril.Machine.Lemon.Native.Proofs

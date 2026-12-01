@@ -31,7 +31,7 @@ def copyChunk (source destination : FilePosition) (count : Nat) : Prog (IOResult
   | .ok [] => pure (.ok 0)
   | .ok bytes => call (.pwrite destination.fd destination.offset bytes)
 
-def fileHandler : Handler (Event fileSignature) Prog := fun {_} event =>
+def fileHandler : Interpret.Handler (Event fileSignature) Prog := fun {_} event =>
   match event with
   | .call (FileRequest.copyChunk source destination count) => copyChunk source destination count
 
@@ -61,7 +61,7 @@ def sendChunk (fd : Nat) (bytes : Bytes) : Prog (IOResult SendProgress) := do
   | .ok .wouldBlock => pure (.ok .wouldBlock)
   | .ok (.count n) => pure (.ok (.remainder (bytes.drop n)))
 
-def networkHandler : Handler (Event networkSignature) Prog := fun {_} event =>
+def networkHandler : Interpret.Handler (Event networkSignature) Prog := fun {_} event =>
   match event with
   | .call (NetworkRequest.sendChunk fd bytes) => sendChunk fd bytes
   | .call (NetworkRequest.receiveChunk fd count) => call (.recv fd count)

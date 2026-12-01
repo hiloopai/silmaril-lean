@@ -172,13 +172,15 @@ def decode (bounds : Bounds) (input : List UInt8) : Except Error (List UInt8) :=
   let out ← Internal.expand none #[] block
   return out.toList
 
+/-- An extended literal or match length after its saturated nibble. -/
+def encodeExtension (extra : Nat) : List UInt8 :=
+  List.replicate (extra / 255) 255 ++ [UInt8.ofNat (extra % 255)]
+
 /-- Emit a single literal-only sequence. The caller supplies outer metadata
     and limits when using these bytes as a Parquet payload. -/
 def encodeLiteral (input : List UInt8) : List UInt8 :=
   let size := input.length
   if size < 15 then UInt8.ofNat (size * 16) :: input
-  else
-    let extra := size - 15
-    0xf0 :: (List.replicate (extra / 255) 255 ++ UInt8.ofNat (extra % 255) :: input)
+  else 0xf0 :: (encodeExtension (size - 15) ++ input)
 
 end Silmaril.Formats.Compression.Lz4Raw

@@ -26,15 +26,28 @@ variable {τ : Type u} [TypeFormers τ] {Φ : Type v} [HasTy Φ τ]
   {ε : Type w} [HasEff Φ ε] (pe : ε)
   {Γ : VCtx τ} {L : LCtx τ} {r s : Region Φ}
 
-/-- Every joined equation is a derivation in the opt-in closure. -/
-theorem of_joined (h : WithBoundEntryEta.Eqv pe Γ r s L) : Eqv pe Γ r s L :=
-  closed.contextual (h.mapSeed Or.inl)
+namespace Presentation
 
-theorem includesUnitEta : IncludesUnitEta (Eqv (τ := τ) (Φ := Φ) pe) :=
+variable {pe} (p : Presentation (τ := τ) (Φ := Φ) pe)
+
+/-- Include all equations of the joined contextual presentation. -/
+theorem of_joined (h : WithBoundEntryEta.Eqv pe Γ r s L) : p.Eqv Γ r s L :=
+  closed.contextual (h.mapSeed fun h => Or.inl (p.includesJoined h))
+
+theorem includesUnitEta : IncludesUnitEta p.Eqv :=
   fun h => by
     cases h
-    exact closed.contextual (.extra (.br rfl .unit) (.br rfl (.var rfl))
-      (.inl (WithBoundEntryEta.includesUnitEta pe .unit)))
+    exact p.of_joined (.extra (.br rfl .unit) (.br rfl (.var rfl))
+      (WithBoundEntryEta.includesUnitEta pe .unit))
+
+end Presentation
+
+/-- Every joined equation is a derivation in the opt-in closure. -/
+theorem of_joined (h : WithBoundEntryEta.Eqv pe Γ r s L) : Eqv pe Γ r s L :=
+  (Presentation.joined pe).of_joined h
+
+theorem includesUnitEta : IncludesUnitEta (Eqv (τ := τ) (Φ := Φ) pe) :=
+  (Presentation.joined pe).includesUnitEta
 
 /-- Equality of packed arrows is exactly the new native equation. -/
 theorem pack_eq_iff (hr : HasType Γ r L) (hs : HasType Γ s L) :

@@ -23,6 +23,10 @@ open TwoExitPoll (Result)
 
 variable {K L m : Nat}
 
+/-- Finite retained-Bit observations encode the weak trees in the value universe. -/
+theorem small_tree (A : Type) : Small.{0} (Silmaril.Elgot.ITree.Tree Events A) :=
+  small_weak_proof A
+
 /-- The exact Unit region produced by the executable compiler has the same
 weak tree as the written source at the chosen header. -/
 theorem runAt_eq_compiled (t : Table K m) (i : Fin (K+1)) (q : Bool) :

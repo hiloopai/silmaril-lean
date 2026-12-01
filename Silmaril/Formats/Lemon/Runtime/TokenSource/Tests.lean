@@ -2,6 +2,7 @@ module
 
 import Silmaril.Formats.Lemon.Runtime.TokenSource.Thms
 import Silmaril.Semantics.Tokens.Driver.Thms
+import Silmaril.Semantics.Tokens.Driver.Operations.Thms
 
 namespace Silmaril.Formats.Lemon.Runtime.TokenSource.Tests
 
@@ -183,6 +184,11 @@ private def final : State := ⟨⟨false, 1, 1⟩, none, (⟨(), some (), []⟩,
 private theorem success : Runs (next [65]) parser initial acceptedRun .accepted final :=
   .pending ⟨rfl, rfl, rfl⟩
     (.shift ⟨rfl, rfl, rfl⟩ ⟨rfl, rfl, rfl⟩ (.eof ⟨rfl, rfl, rfl⟩ ⟨rfl, rfl, rfl⟩ rfl))
+
+example :
+    let bag := BagRunner.ofReturns (next [65]) parser
+    Runs bag.next bag.push initial acceptedRun .accepted final := by
+  simpa using success
 
 -- Source-observation batches include the buffered second byte. The unused suffix
 -- begins at offset one and includes that byte. There is no read or EOF after rejection.

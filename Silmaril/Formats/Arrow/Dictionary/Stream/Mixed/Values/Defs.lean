@@ -111,28 +111,32 @@ def prepare (fields : List MixedValueField) (bases : Bases) (cursor : Cursor) (e
   if work > cursor.work then throw (.stream .workLimit)
   return (← bindFields bases fields, { cursor with work := cursor.work - work })
 
-def readField {bases : Bases} (body : KBytes) (position : Nat) (node : FieldNode)
-    (descriptors : List Buffer) : Binding bases → Except Error ObservedColumn
+def readFieldUsing {bases : Bases} {α : Type} (bytes : α → KBytes) (position : Nat)
+    (node : FieldNode) (descriptors : List α) : Binding bases → Except Error ObservedColumn
   | .plain field => do
-    let some (buffers, []) := Body.nextColumn body field.type descriptors
+    let some (buffers, []) := Body.nextColumnUsing bytes field.type descriptors
       | throw (.column position (.malformed .batchLayout))
     return .plain (← (Body.readColumn node buffers).mapError (.column position))
   | .dictionary field kind index cells _ => do
     let [bitmap, data] := descriptors | throw (.column position (.malformed .batchLayout))
     let indices ← (Signed.readIndicesWith index.signed index.width node
-      (Body.sliceBuffer body bitmap) (Body.sliceBuffer body data)).mapError (.column position)
+      (bytes bitmap) (bytes data)).mapError (.column position)
     let values ← (Signed.expandFrom cells 0 indices).mapError (.index position field.id)
     return .dictionary indices ⟨kind, values⟩
 
-def readColumns {bases : Bases} (body : KBytes) :
-    Nat → List (Binding bases) → List FieldNode → List Buffer → Except Error Batch
+def readField {bases : Bases} (body : KBytes) := readFieldUsing (bases := bases) (Body.sliceBuffer body)
+
+def readColumnsUsing {bases : Bases} {α : Type} (bytes : α → KBytes) :
+    Nat → List (Binding bases) → List FieldNode → List α → Except Error Batch
   | _, [], [], [] => .ok []
   | position, binding :: bindings, node :: nodes, descriptors => do
     let count := arity binding.field
-    let column ← readField body position node (descriptors.take count) binding
-    let rest ← readColumns body (position + 1) bindings nodes (descriptors.drop count)
+    let column ← readFieldUsing bytes position node (descriptors.take count) binding
+    let rest ← readColumnsUsing bytes (position + 1) bindings nodes (descriptors.drop count)
     return column :: rest
   | position, _, _, _ => .error (.column position (.malformed .batchLayout))
+
+def readColumns {bases : Bases} (body : KBytes) := readColumnsUsing (bases := bases) (Body.sliceBuffer body)
 
 def decodeRecord (limits : Stream.Limits) (input : KBytes) (start : Nat) {bases : Bases}
     (bindings : List (Binding bases)) (message : BatchMessage) : Except Error Batch :=
@@ -167,18 +171,27 @@ def read (limits : Limits) (input : KBytes) : Except Many.OpenError Trace := do
   let (batches, stop) := Internal.afterBases limits input fields pass
   return ⟨fields, pass.seen.reverse, batches, stop⟩
 
-def ColumnWire (bases : Bases) (body : KBytes) (field : MixedValueField)
-    (node : FieldNode) (descriptors : List Buffer) (observed : ObservedColumn) : Prop :=
+def ColumnWireUsing {α : Type} (bases : Bases) (bytes : α → KBytes)
+    (field : MixedValueField) (node : FieldNode) (descriptors : List α) (observed : ObservedColumn) : Prop :=
   match field, observed with
   | .plain field, .plain values =>
-    ∃ buffers, Body.nextColumn body field.type descriptors = some (buffers, []) ∧
+    ∃ buffers, Body.nextColumnUsing bytes field.type descriptors = some (buffers, []) ∧
       Body.ColumnWire node buffers values
   | .dictionary field kind index, .dictionary indices values =>
     ∃ bitmap data cells, descriptors = [bitmap, data] ∧ bases.lookup field.id = some ⟨kind, cells⟩ ∧
-      Signed.IndexColumnWireWith index.signed index.width node
-        (Body.sliceBuffer body bitmap) (Body.sliceBuffer body data) indices ∧
+      Signed.IndexColumnWireWith index.signed index.width node (bytes bitmap) (bytes data) indices ∧
       values.kind = kind ∧ Signed.referenceExpand cells indices = some values.cells
   | _, _ => False
+
+def ColumnWire (bases : Bases) (body : KBytes) := ColumnWireUsing bases (Body.sliceBuffer body)
+
+inductive ColumnsWireUsing {α : Type} (bases : Bases) (bytes : α → KBytes) :
+    List MixedValueField → List FieldNode → List α → Batch → Prop
+  | nil : ColumnsWireUsing bases bytes [] [] [] []
+  | cons {field fields node nodes descriptors observed columns}
+      (column : ColumnWireUsing bases bytes field node (descriptors.take (arity field)) observed)
+      (rest : ColumnsWireUsing bases bytes fields nodes (descriptors.drop (arity field)) columns) :
+      ColumnsWireUsing bases bytes (field :: fields) (node :: nodes) descriptors (observed :: columns)
 
 inductive ColumnsWire (bases : Bases) (body : KBytes) :
     List MixedValueField → List FieldNode → List Buffer → Batch → Prop

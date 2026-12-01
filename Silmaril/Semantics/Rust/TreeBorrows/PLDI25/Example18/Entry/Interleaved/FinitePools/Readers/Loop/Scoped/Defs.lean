@@ -20,11 +20,15 @@ abbrev EntryBodies (programT programS : Program) (argsT argsS : Source.Result) (
     fnS.apply argsS = Callee.Read.Scoped.entry (.val [w]) ∧ rel v w
 
 /-- A flat certified g or the exact pair of empty-result g bodies. -/
-abbrev GCertificate (programT programS : Program) (argT argS : Source.Result)
-    (reads writes : Sparse.Place → Prop) (rel : ScalarRel) :=
-  CallCertificateUsing programT programS "g" reads writes rel ∨
+abbrev GCertificateAt (programT programS : Program) (argT argS : Source.Result)
+    (reads writes : Sparse.Place → Prop) (rel : ScalarRel) (depth : Bool) :=
+  Callee.Read.CallCertificateAt programT programS "g" reads writes rel depth ∨
     ∃ fnT fnS, programT "g" = some fnT ∧ programS "g" = some fnS ∧
       fnT.apply argT = .val [] ∧ fnS.apply argS = .val []
+
+abbrev GCertificate (programT programS : Program) (argT argS : Source.Result)
+    (reads writes : Sparse.Place → Prop) (rel : ScalarRel) :=
+  GCertificateAt programT programS argT argS reads writes rel false
 
 structure Programs (m : Model) (placesF placesG : Sparse.Place → Prop) : Prop where
   f : EntryBodies m.targetProgram m.sourceProgram m.argFT m.argFS m.scalarRel
@@ -35,16 +39,20 @@ structure Programs (m : Model) (placesF placesG : Sparse.Place → Prop) : Prop 
 
 abbrev Reserved (m : Model) := ReservedReadersUsing m
 
-inductive AtG (m : Model) (reads : Sparse.Place → Prop) : Source.Expr → Source.Expr → Prop where
-  | flat {t s} : CallCertificateUsing m.targetProgram m.sourceProgram "g" reads m.allowed m.scalarRel →
-      PendingUsing reads m.allowed m.scalarRel "g" m.argGT m.argGS t s → AtG m reads t s
+inductive AtGAt (m : Model) (reads : Sparse.Place → Prop) (depth : Bool) : Source.Expr → Source.Expr → Prop where
+  | certified {t s} : Callee.Read.CallCertificateAt m.targetProgram m.sourceProgram "g" reads m.allowed m.scalarRel depth →
+      Callee.Read.PendingAt reads m.allowed m.scalarRel depth "g" m.argGT m.argGS t s → AtGAt m reads depth t s
   | emptyCall {fnT fnS : OpenCall.Function} : m.targetProgram "g" = some fnT → m.sourceProgram "g" = some fnS →
       fnT.apply m.argGT = .val [] → fnS.apply m.argGS = .val [] →
-      AtG m reads (callExpr "g" m.argGT) (callExpr "g" m.argGS)
-  | emptyResult : AtG m reads (.val []) (.val [])
+      AtGAt m reads depth (callExpr "g" m.argGT) (callExpr "g" m.argGS)
+  | emptyResult : AtGAt m reads depth (.val []) (.val [])
 
-abbrev Tail (m : Model) (placesF placesG : Sparse.Place → Prop) :=
-  PhaseUsing m (fun _ _ => False) (AtG m placesG) placesF placesG
+abbrev AtG (m : Model) (reads : Sparse.Place → Prop) := AtGAt m reads false
+
+abbrev TailAt (m : Model) (placesF placesG : Sparse.Place → Prop) (depth : Bool) :=
+  PhaseUsing m (fun _ _ => False) (AtGAt m placesG depth) placesF placesG
+
+abbrev Tail (m : Model) (placesF placesG : Sparse.Place → Prop) := TailAt m placesF placesG false
 
 /-- Pair the physical open world with the parent frame at its exact
 projection under empty child closure. This frame retains the new call counter. -/

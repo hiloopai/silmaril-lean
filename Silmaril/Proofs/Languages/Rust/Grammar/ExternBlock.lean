@@ -5,6 +5,7 @@ import all Silmaril.Languages.Rust.Grammar.ExternBlock.Defs
 import all Silmaril.Languages.Rust.Grammar.ExternBlock
 import all Silmaril.Languages.Rust.Grammar.ExternBlock.Parser
 import Silmaril.Languages.Rust.Grammar.ExternBlock.Abi.Thms
+import Silmaril.Languages.Rust.Grammar.ExternBlock.Lifetime.Thms
 import Silmaril.Languages.Rust.Grammar.ItemSequence
 import Silmaril.Languages.Rust.Grammar.MacroInvocation.Thms
 import Silmaril.Languages.Rust.Grammar.Parser
@@ -327,30 +328,41 @@ private theorem parseForeignFunction_sound {allowVariadic : Bool} {eofByte : Nat
   | ok result =>
     obtain ⟨name, afterName⟩ := result
     simp only [parsed, bind, Except.bind] at h
-    split at h
-    · rename_i openParen closeParen children afterGroup
-      cases parameters : parseForeignParams Parser.externMemberParsers closeParen.startByte children.length [] children with
-      | error => simp [parameters] at h
-      | ok result =>
-        obtain ⟨params, marker⟩ := result
-        simp only [parameters] at h
-        cases accepted : checkForeignVariadicAbi allowVariadic marker with
-        | error => simp [accepted] at h
-        | ok acceptedUnit =>
-          cases acceptedUnit
-          simp only [accepted] at h
-          cases returned : parseForeignReturnType Parser.externMemberParsers eofByte afterGroup with
-          | error => simp [returned] at h
-          | ok result =>
-            obtain ⟨returnType, afterReturn⟩ := result
-            simp only [returned] at h
-            split at h
-            · cases h
-              exact .function parsed (parseForeignParams_sound parameters)
-                (checkForeignVariadicAbi_iff.mp accepted) (parseForeignReturnType_sound returned)
-            · contradiction
-            · contradiction
-    · contradiction
+    cases generics : parseForeignLifetimeParamsPrefix eofByte afterName with
+    | error => simp [generics] at h
+    | ok result =>
+      obtain ⟨lifetimeParams, afterGenerics⟩ := result
+      simp only [generics] at h
+      split at h
+      · rename_i openParen closeParen children afterGroup
+        cases parameters : parseForeignParams Parser.externMemberParsers closeParen.startByte children.length [] children with
+        | error => simp [parameters] at h
+        | ok result =>
+          obtain ⟨params, marker⟩ := result
+          simp only [parameters] at h
+          cases accepted : checkForeignVariadicAbi allowVariadic marker with
+          | error => simp [accepted] at h
+          | ok acceptedUnit =>
+            cases acceptedUnit
+            simp only [accepted] at h
+            cases returned : parseForeignReturnType Parser.externMemberParsers eofByte afterGroup with
+            | error => simp [returned] at h
+            | ok result =>
+              obtain ⟨returnType, afterReturn⟩ := result
+              simp only [returned] at h
+              cases predicates : parseForeignLifetimeWherePrefix eofByte afterReturn with
+              | error => simp [predicates] at h
+              | ok result =>
+                obtain ⟨lifetimeWhere, afterWhere⟩ := result
+                simp only [predicates] at h
+                split at h
+                · cases h
+                  exact .function parsed (parseForeignLifetimeParamsPrefix_iff.mp generics)
+                    (parseForeignParams_sound parameters) (checkForeignVariadicAbi_iff.mp accepted)
+                    (parseForeignReturnType_sound returned) (parseForeignLifetimeWherePrefix_iff.mp predicates)
+                · contradiction
+                · contradiction
+      · contradiction
 
 private theorem splitForeignStaticMut_sound {trees : List TokenTree} :
     ForeignStaticMutPrefix trees (splitForeignStaticMut trees).1 (splitForeignStaticMut trees).2 := by
@@ -434,10 +446,12 @@ private theorem parseForeignDeclaration_complete {allowVariadic : Bool} {eofByte
     (h : ForeignDeclarationPrefix productionForeignMemberGrammar allowVariadic eofByte trees declaration semi rest) :
     parseForeignDeclaration Parser.externMemberParsers allowVariadic eofByte trees = .ok (declaration, semi, rest) := by
   cases h with
-  | function identifier parameters abi result =>
+  | function identifier generics parameters abi result predicates =>
     simp only [productionForeignMemberGrammar] at identifier
-    simp [parseForeignDeclaration, parseForeignFunction, identifier, parseForeignParams_complete parameters,
+    simp [parseForeignDeclaration, parseForeignFunction, identifier,
+      parseForeignLifetimeParamsPrefix_iff.mpr generics, parseForeignParams_complete parameters,
       checkForeignVariadicAbi_iff.mpr abi, parseForeignReturnType_complete result,
+      parseForeignLifetimeWherePrefix_iff.mpr predicates,
       bind, Except.bind, pure, Except.pure]
   | static mutability identifier singleColon type =>
     exact parseForeignStatic_complete mutability identifier singleColon type

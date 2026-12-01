@@ -592,7 +592,57 @@ def replay_batches(ledger, out, work):
     return specs
 
 
-def replay_increment(ledger, work, out):
+def historical_file(revision, path):
+    relative = path.relative_to(ROOT)
+    return subprocess.check_output(["git", "show", f"{revision}:{relative}"], cwd=ROOT)
+
+
+def verify_diagnostic_history(historical, historical_source, live, live_source):
+    profiles = historical["profiles"]
+    core = set(historical["pairs"])
+    candidates = {"operatorMask", "countLeadingZeros"}
+    require(type(live.get("schema")) is int and live["schema"] == 1,
+            "unsupported diagnostic receipt schema")
+    if report_bytes(live) == report_bytes(historical):
+        require(report_bytes(live_source) == report_bytes(historical_source),
+                "historical diagnostic source profile differs")
+        return
+
+    require(set(live["profiles"]) == set(profiles) and set(live["pairs"]) == core | candidates,
+            "unexpected diagnostic profiles or pairs")
+    projected = deepcopy(live)
+    proof_fields = {"maxRetirements", "theorem", "syntax", "validation"}
+    for tag, record in projected["profiles"].items():
+        old = profiles[tag]
+        require(set(record) == {"profile", "rows"}, f"{tag}: unexpected promoted diagnostic layout")
+        rows = record["rows"]
+        require(set(rows) == core | candidates, f"{tag}: unexpected diagnostic row names")
+        for symbol in sorted(core):
+            require(report_bytes(rows[symbol]) == report_bytes(old["rows"][symbol]),
+                    f"{tag}/{symbol}: historical diagnostic core row differs")
+        record["deferred"] = {}
+        for symbol in sorted(candidates):
+            row = rows.pop(symbol)
+            candidate = old["deferred"][symbol]
+            require(set(row) == set(candidate) | proof_fields,
+                    f"{tag}/{symbol}: unexpected promoted diagnostic row fields")
+            extent = {key: row[key] for key in candidate}
+            require(report_bytes(extent) == report_bytes(candidate),
+                    f"{tag}/{symbol}: historical diagnostic candidate differs")
+            record["deferred"][symbol] = extent
+    for symbol in candidates:
+        del projected["pairs"][symbol]
+    require(report_bytes(projected) == report_bytes(historical), "historical diagnostic manifest differs")
+
+    source = deepcopy(live_source)
+    functions = source["evidence"]["functions"]
+    require(set(functions) == core | candidates, "unexpected diagnostic source functions")
+    for symbol in candidates:
+        del functions[symbol]
+    require(report_bytes(source) == report_bytes(historical_source), "historical diagnostic source profile differs")
+
+
+def replay_increment(ledger, work, out, revision):
     batches = {}
     for name, tool, pr, merge, module, profile, schema in (
         ("batch_d", "sqlite-getters-batch-d", 6444, "98094786a498ebed98cc122db4684b214167dd64",
@@ -606,9 +656,13 @@ def replay_increment(ledger, work, out):
         python(TOOLS / tool / "replay.py", work, output)
         checked = output / "checked-records.json"
         if name == "diagnostic_predicates":
-            # Its standalone driver checks the entire re-extracted manifest
-            # against records.json and replays the proofs before returning.
-            write(checked, read(TOOLS / tool / "records.json"))
+            historical = json.loads(historical_file(revision, TOOLS / tool / "records.json"))
+            source = TOOLS / tool / "source.json"
+            historical_source = historical_file(revision, source)
+            verify_diagnostic_history(historical, json.loads(historical_source), read(checked), read(source))
+            checked.rename(output / "live-records.json")
+            write(checked, historical)
+            (output / "historical-source.json").write_bytes(historical_source)
         report = read(checked)
         require(report["schema"] == schema and set(report["profiles"]) == {profile + "-gcc", profile + "-clang"},
                 f"{tool}: unexpected checked manifest")
@@ -623,9 +677,8 @@ def replay_increment(ledger, work, out):
             rows = [dict(row, symbol=symbol, profile=tag, **report["pairs"][symbol])
                     for tag, record in report["profiles"].items() for symbol, row in record["rows"].items()]
             batch["open_candidates"] = {tag: record["deferred"] for tag, record in report["profiles"].items()}
-            source = TOOLS / tool / "source.json"
             batch["checked_source_profile"] = {"path": str(source.relative_to(ROOT)),
-                                               "sha256": digest(source.read_bytes())}
+                                               "sha256": digest(historical_source)}
         converted = []
         for receipt in rows:
             tag, symbol, extent = (receipt[key] for key in ("profile", "symbol", "extent"))
@@ -790,7 +843,8 @@ def main():
     old_entries = linked_entries(first)
     old_names = set(first["totals"]["final_elf"]["name_list"])
     require((len(old_names), len(old_entries)) == (52, 347), "first milestone coverage changed")
-    additions = replay_increment(ledger, work, out / "batches")
+    second = read(HERE / "second-milestone.json")
+    additions = replay_increment(ledger, work, out / "batches", second["revision"])
     promote(ledger, additions, additions)
     combined = ledger.result()
     new_entries = linked_entries(combined)
@@ -800,7 +854,7 @@ def main():
             "increment overlaps first milestone or has unexpected coverage")
     combined.update(
         schema=2,
-        revision=capture("git", "rev-parse", "HEAD").strip(),
+        revision=second["revision"],
         first_milestone={**milestone, "totals": first["totals"]},
         baseline_lock=result["baseline_lock"],
         negative_checks=result["negative_checks"],
@@ -809,7 +863,10 @@ def main():
         distinct_stream_reuse=reuse_pairs(result, additions),
     )
     (out / "disassembly.bin").unlink()
-    write(out / "ledger.json", combined)
+    checkpoint = report_bytes(combined)
+    require(digest(checkpoint) == second["ledger_sha256"],
+            "replayed second milestone differs from the #6505 hosted ledger")
+    (out / "ledger.json").write_bytes(checkpoint)
     print(json.dumps(combined["totals"], indent=2))
 
 

@@ -7,8 +7,9 @@ public section
 
 namespace Silmaril.Languages.Rust.Grammar
 
-/-- On a checked header, the selected production recognizes the exact
-range and leaves the entire brace group and outer siblings untouched. -/
+/-- On a checked header, the selected production preserves the optional
+label and exact range, leaving the entire brace group and outer siblings
+untouched. The iterator uses the opening byte as its temporary EOF. -/
 theorem parseRangeForHeaderPrefix_iff {trees children suffix rest : List TokenTree}
     {openBrace closeBrace : Span} {expected result : RangeForHeader} {fuel eofByte : Nat}
     (derives : RangeForHeaderPrefix trees expected (.group .brace openBrace closeBrace children :: suffix))

@@ -63,37 +63,116 @@ closure is `simulation/closed_sim.v:679–693`.
 
 [Theorem header](../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/Entry/Interleaved/FinitePools/Fork/Family/Spin/Tree/ProtectedBridge/Thms.lean) · [Caller replay and handoff](pldi25-example18-protected-replay.md) · [Finite tree adequacy](pldi25-example18-fork-tree.md)
 
-## Several persistent store loops
+## Cyclic store scripts
 
-The multi-loop interface retains the existing `spin` slot and certifies a
-finite layout of additional indices in the incoming peer suffix. Each
-additional slot has a named dispatch, a public singleton footprint, paired
-store values, and one of the three physical cycling phases. Disjointness
-comes from the existing footprint policy, including separation from the
-protected child block and caller writes.
+Every loop in the finite layout has a named runtime dispatch and a
+nonempty list of paired concrete stores. Each command names a place in
+the slot's stable footprint and gives related target and source values.
+`MultiLoop.Cycling` relates a call, the same remaining store suffix on
+both sides, or a poison bind after a store in that suffix. The terminal
+bind returns to the same call. Store steps preserve the borrow trees and
+the permits for the rest of the footprint, including repeated stores to
+the same byte.
 
-`MultiLoop.ranked_match_step` inverts an actual physical selection. A
-selected additional loop matches one source edge at the same index and
-transports the protected position, the other peer permits, and the pending
-plans' public bytes. For any other selection, the existing tree matcher
-parks just the additional loop code. Projection and replay keep the same
-program, shared state, selected indices and spawn events. Every reachable
-projected source edge can be replayed on the original source pool, which
-derives the projected safety used by the tree matcher. The old plan and
-footprint lookups survive a birth at every unselected index. A newborn
-index is beyond the incoming loop layout. Only caller selections can
-stutter, and their rank decreases in the actual target pool.
+`MultiLoop.progress` and `MultiLoop.match_selected` derive the actual
+selected dispatch, store, and bind on the original pools. The matched
+step uses the same physical index and transports the protected position,
+other peer frames, and pending plan bytes. For other selections,
+`MultiLoop.ranked_match_step` uses the existing tree matcher with all
+cyclic slots parked in its view. Projection and replay preserve the
+program, shared state, selected indices and spawn events. Replay derives
+safety of the projection from reachable safety on the actual source pool.
+The footprint and plan lookups of unselected loop slots survive a birth,
+and each newborn index is beyond the incoming loop layout. Caller stutters
+decrease the selected physical rank.
 
-`MultiLoop.protected_literal_adequacy` initializes the caller with the
-checked literal-entry proof. Under reachable physical source
-`Finite.Safe`, it gives target safety, per-slot return observations, exact
-birth accounting, and the existing `Fair.RankedSimulation` reblocking on
-the original pools. Every live loop counts toward fair coverage. The
-checked pointer-mode, empty-`g` example forks while the child protector is
-live and writes 20 and 41 on two separate blocks. Under the same physical
-source safety premise, both actual infinite runs select both persistent
-loops in every fair round.
+`MultiLoop.protected_literal_adequacy` constructs the protected position
+from incoming state and runs the existing `Fair.RankedSimulation`
+reblocking on the original pools. The interface uses the certified
+physical tables directly, so every loop slot may use a script. The older
+singleton APIs use the same tree matcher with their installed `spin`
+slot. The result gives target safety, per-slot return observations, and
+exact birth accounting under reachable physical source `Finite.Safe`.
 
-The scope is a finite nonempty family of initially present store loops,
-the supported single-protector caller, and the existing certified finite
-fork trees. See the [multi-loop theorem header](../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/Entry/Interleaved/FinitePools/Fork/Family/Spin/Tree/MultiLoop/Thms.lean).
+The checked pointer-mode, empty-`g` fixture forks while the child
+protector is live. Its two-command script writes 20 and 41 on two
+different blocks and executes the terminal bind, redispatch, and first
+store again. The script is selected in every round of both checked
+infinite fair runs under physical source safety.
+
+The scope is a finite layout of initially present scripts, the supported
+single-protector caller, and certified finite fork trees. See the
+[multi-loop theorem header](../../Silmaril/Semantics/Rust/TreeBorrows/PLDI25/Example18/Entry/Interleaved/FinitePools/Fork/Family/Spin/Tree/MultiLoop/Thms.lean).
+
+## Caller interface and finite CPS plans
+
+`Tree.Caller` relates the current slot-zero computations and shared
+states. Its progress and step clauses use reachable source
+`Finite.Safe`. A step matches the selected index, preserves source
+length and the admitted peer bytes and trees, and decreases the physical
+target slot-zero rank if it omits the source selection. The remaining
+clauses transport the position across a certified paired overwrite and
+observe a physical slot-zero return.
+
+`Tree.caller_operations` supplies the other-slot and length facts from
+the actual schedules. It preserves frames through ordinary peer
+replacements. A peer append keeps slot zero and the shared states, and
+the certified footprint split inherits the caller's site restriction.
+`Tree.caller_with_entry` adds a positive `PrefixPairFor` countdown for
+any supplied continuation phase. Each literal entry edge matches a real
+source edge, and disjoint writes transport the checked prefix and its
+endpoint. The checked single-protector literal interface is a
+specialization of `MultiLoop.caller_adequacy`.
+
+`MultiLoop.CPS.literal_related` derives the original mixed-pool entry
+relation from the finite CPS initializer and its incoming-scope
+certificates. It keeps the caller's `CPS.Away plan` condition on peer
+footprints, including later splits. `MultiLoop.CPS.adequacy` uses the CPS
+replay-closure theorem for every reachable caller phase with the actual
+shared state. This lets the generic caller project singleton safety
+from the original physical source `Finite.Safe`.
+
+`MultiLoop.CPS.literal_adequacy` composes these results from literal
+aliased `InitCall`. It proves physical target safety, matching finite
+return observations, and fair-round transfer for certified finite fork
+trees and cyclic store scripts. The checked fixture opens three
+disjoint scopes before selecting the peer fork. It observes writes of
+20 and 41 on a disjoint block in the birth round, then checks physical
+fair target and source runs under source safety. The theorem uses the
+certified CPS helpers, caller bodies and disjoint footprints described
+by its entry hypotheses.
+[CPS caller adapter](pldi25-example18-cps-growing-caller.md)
+
+## One ordinary invocation inside the active callee
+
+`MultiLoop.CPS.callerAt` uses the shared physical caller interface for
+the finite protected CPS plan at `f` and the fixed-pool
+`Callee.Read.BodyAt` certificate at `g`. With depth `true`, an active
+callee may invoke the certified ordinary helper `h` with a related
+scalar argument and bind its returned scalar. The helper's substituted
+body uses the depth-`false` public read and store grammar. The selected
+step proof inverts actual scheduled dispatch, store, copy, and binding
+steps. Public stores transport the Active and read frames. The pool
+policy separates each store block from all peer footprints. A read may
+use a peer's public byte because the permit and its tree survive a
+paired overwrite.
+
+The source replay proof checks the nested dispatch alongside the named
+protector helpers. A certified flat substituted `h` body implies that
+its template is call-free under substitution with any concrete result.
+The replay argument follows every actual singleton source selection,
+including after a peer overwrite, and rules out a fork at the evaluation
+focus. The caller then obtains singleton safety from reachable physical
+`Finite.Safe` and uses the existing rank through activation and cleanup.
+
+`MultiLoop.CPS.literal_adequacyAt` derives the prefix from literal
+aliased `InitCall` and applies the existing growing scheduler to target
+safety, per-slot matching returns, and fair rounds. Its concrete
+regression opens and closes two protected scopes and activates the
+caller. While `g` is waiting to call `h`, another slot forks and the
+cyclic peer writes 20 and 41. The helper stores 61 on a disjoint block
+and loads 41 from the loop's byte. The theorem matches that finite
+schedule from the original physical source pool under `Finite.Safe`.
+The entry interface keeps the existing aliased root, finite scope plan,
+disjoint certified fork trees, and cyclic store scripts.
+[Fixed-pool callee proof](pldi25-example18-callee-read.md)

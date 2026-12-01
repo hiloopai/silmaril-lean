@@ -43,6 +43,8 @@ inductive SelectedRangeGroup where
       (commas : List Span)
   | qualifiedCall (callee : QualifiedPath Ty) (openSpan closeSpan : Span)
       (args : List RangeEnabledExpr) (commas : List Span)
+  | methodCall (receiver : SelectedRangeGroup) (dotSpan : Span) (dotSpacing : Spacing)
+      (method : Ident) (openSpan closeSpan : Span) (args : List RangeEnabledExpr) (commas : List Span)
 
 /-- Expression-context syntax with a caller-selected range layer.
 The original constructors also represent expressions that use no selected group. -/
@@ -62,6 +64,7 @@ def SelectedRangeGroup.span : SelectedRangeGroup → Span
   | .paren opening closing _ => ⟨opening.startByte, closing.endByte⟩
   | .call callee _ closing _ _ => ⟨callee.span.startByte, closing.endByte⟩
   | .qualifiedCall callee _ closing _ _ => ⟨callee.span.startByte, closing.endByte⟩
+  | .methodCall receiver _ _ _ _ closing _ _ => ⟨receiver.span.startByte, closing.endByte⟩
 
 def SelectedRangeOperand.span : SelectedRangeOperand → Span
   | .inl expr => expr.span

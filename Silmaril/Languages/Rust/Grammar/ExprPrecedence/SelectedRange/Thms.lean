@@ -13,17 +13,56 @@ theorem expressionPrefix_ranges_of_derivation {fuel eofByte : Nat} {trees rest :
     Parser.expressionPrefix .ranges fuel eofByte trees = .ok (expr, rest) :=
   Proofs.Languages.Rust.Grammar.ExprPrecedence.SelectedRange.expressionPrefix_ranges_of_derivation derives
 
-/-- Enter a marked tight parenthesis group with one less expression step.
-The child must finish at the closing byte and the outer suffix is preserved. -/
+/-- Compose the complete marked receiver, a chain of plain methods, and
+the exact outer siblings. The receiver and each argument group use their
+own closing byte and the shared decremented expression fuel. -/
+theorem expressionPrefix_ranges_paren_method_chain_of_child {fuel eofByte count : Nat}
+    {opening closing : Span} {children afterParen rest : List TokenTree}
+    {inner : RangeEnabledExpr} {receiver : SelectedRangeGroup}
+    (marked : ParenRangeDot children)
+    (child : SelectedExprPrefix closing.startByte fuel children inner [])
+    (suffixChain : SelectedParenMethodsPrefix fuel fuel
+      (.paren opening closing inner) afterParen receiver rest count)
+    (noDot : ¬ RangeDotPrefix rest) (noAssign : ¬ ∃ suffix, AssignmentToken rest suffix) :
+    Parser.expressionPrefix .ranges (fuel + 1) eofByte (.group .paren opening closing children :: afterParen) =
+      .ok (.group receiver, rest) :=
+  Proofs.Languages.Rust.Grammar.ExprPrecedence.SelectedRange.expressionPrefix_ranges_paren_method_chain_of_child
+    marked child suffixChain noDot noAssign
+
+/-- The original optional single-suffix rule when there is no further
+plain method envelope at its returned suffix. -/
+theorem expressionPrefix_ranges_paren_postfix_of_child {fuel eofByte : Nat}
+    {opening closing : Span} {children afterParen rest : List TokenTree}
+    {inner : RangeEnabledExpr} {receiver : SelectedRangeGroup}
+    (marked : ParenRangeDot children)
+    (child : SelectedExprPrefix closing.startByte fuel children inner [])
+    (suffixStep : SelectedParenMethodPrefix fuel (.paren opening closing inner) afterParen receiver rest)
+    (noMore : ¬ BeginsSelectedParenMethod rest)
+    (noDot : ¬ RangeDotPrefix rest) (noAssign : ¬ ∃ suffix, AssignmentToken rest suffix) :
+    Parser.expressionPrefix .ranges (fuel + 1) eofByte (.group .paren opening closing children :: afterParen) =
+      .ok (.group receiver, rest) :=
+  Proofs.Languages.Rust.Grammar.ExprPrecedence.SelectedRange.expressionPrefix_ranges_paren_postfix_of_child
+    marked child suffixStep noMore noDot noAssign
+
+/-- At fixed argument fuel, a derivable chain needs exactly its number
+of method suffixes in chain fuel. Its stopping test uses no chain step. -/
+theorem selectedParenMethods_chainFuel_iff {argFuel oldFuel newFuel count : Nat}
+    {receiver result : SelectedRangeGroup} {trees rest : List TokenTree}
+    (derives : SelectedParenMethodsPrefix argFuel oldFuel receiver trees result rest count) :
+    SelectedParenMethodsPrefix argFuel newFuel receiver trees result rest count ↔ count ≤ newFuel :=
+  Proofs.Languages.Rust.Grammar.ExprPrecedence.SelectedRange.selectedParenMethods_chainFuel_iff derives
+
+/-- A marked parenthesis alone leaves its original siblings when the
+suffix has no selected method, range or assignment. -/
 theorem expressionPrefix_ranges_paren_of_child {fuel eofByte : Nat} {opening closing : Span}
     {children rest : List TokenTree} {inner : RangeEnabledExpr}
     (marked : ParenRangeDot children)
     (child : SelectedExprPrefix closing.startByte fuel children inner [])
+    (noMethod : ¬ BeginsSelectedParenMethod rest)
     (noDot : ¬ RangeDotPrefix rest) (noAssign : ¬ ∃ suffix, AssignmentToken rest suffix) :
     Parser.expressionPrefix .ranges (fuel + 1) eofByte (.group .paren opening closing children :: rest) =
       .ok (.group (.paren opening closing inner), rest) :=
-  Proofs.Languages.Rust.Grammar.ExprPrecedence.SelectedRange.expressionPrefix_ranges_paren_of_child
-    marked child noDot noAssign
+  expressionPrefix_ranges_paren_method_chain_of_child marked child (.stop noMethod) noDot noAssign
 
 /-- A selected call consumes the bare callee and its argument group. The
 arguments run at the closing delimiter byte, and the caller retains all

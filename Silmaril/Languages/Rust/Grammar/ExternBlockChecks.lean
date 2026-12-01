@@ -6,6 +6,8 @@ import all Silmaril.Languages.Rust.Grammar.ExternBlock
 import all Silmaril.Languages.Rust.Grammar.ExternBlock.Abi
 import Silmaril.Languages.Rust.Grammar.ExternBlock.Abi.Thms
 import all Silmaril.Languages.Rust.Grammar.ExternBlock.Defs
+import all Silmaril.Languages.Rust.Grammar.ExternBlock.Lifetime.Parser
+import Silmaril.Languages.Rust.Grammar.ExternBlock.Lifetime.Thms
 import all Silmaril.Languages.Rust.Grammar.ExternBlock.Parser
 import Silmaril.Languages.Rust.Grammar.ExternBlock.Thms
 import all Silmaril.Languages.Rust.Grammar.ItemSequence
@@ -16,6 +18,7 @@ import all Silmaril.Languages.Rust.Grammar.Visibility.Defs
 import all Silmaril.Languages.Rust.Token.Group
 import all Silmaril.Languages.Rust.Token.Lex
 meta import Silmaril.Languages.Rust.Grammar.ExternBlock
+meta import Silmaril.Languages.Rust.Token.UnicodeXid
 
 /-! # Standalone Rust extern-block parser regressions -/
 
@@ -36,7 +39,7 @@ example : blockPrefix ("/*é*/ unsafe extern \"C\" { safe fn r#safe(x: u8) -> u8
     [.declaration ⟨⟨27, 55⟩, [], some (.safe ⟨27, 31⟩),
         .function ⟨⟨32, 34⟩, ⟨⟨35, 41⟩, "safe", true⟩, ⟨41, 42⟩, ⟨47, 48⟩,
           [⟨⟨42, 47⟩, .named ⟨⟨42, 43⟩, "x", false⟩, ⟨43, 44⟩, typeAt ⟨45, 47⟩ "u8", none, []⟩],
-          some (⟨49, 51⟩, .path ⟨52, 54⟩ ⟨⟨52, 54⟩, "u8", false⟩ []), none⟩, ⟨54, 55⟩, none⟩,
+          some (⟨49, 51⟩, .path ⟨52, 54⟩ ⟨⟨52, 54⟩, "u8", false⟩ []), none, none, none⟩, ⟨54, 55⟩, none⟩,
      .declaration ⟨⟨56, 91⟩, [], some (.«unsafe» ⟨56, 62⟩),
         .static ⟨63, 69⟩ (some ⟨70, 73⟩) ⟨⟨74, 81⟩, "COUNTER", false⟩ ⟨81, 82⟩
           (.rawPtr ⟨83, 90⟩ ⟨83, 84⟩ ⟨84, 87⟩ .mutable (.path ⟨88, 90⟩ ⟨⟨88, 90⟩, "u8", false⟩ [])),
@@ -46,7 +49,7 @@ example : blockPrefix ("/*é*/ unsafe extern \"C\" { safe fn r#safe(x: u8) -> u8
           (.array ⟨105, 112⟩ ⟨105, 106⟩ (.path ⟨106, 108⟩ ⟨⟨106, 108⟩, "u8", false⟩ [])
             ⟨108, 109⟩ ⟨110, 111⟩ "1" ⟨111, 112⟩), ⟨112, 113⟩, none⟩,
      .declaration ⟨⟨114, 121⟩, [], none,
-        .function ⟨⟨114, 116⟩, ⟨⟨117, 118⟩, "f", false⟩, ⟨118, 119⟩, ⟨119, 120⟩, [], none, none⟩,
+        .function ⟨⟨114, 116⟩, ⟨⟨117, 118⟩, "f", false⟩, ⟨118, 119⟩, ⟨119, 120⟩, [], none, none, none, none⟩,
         ⟨120, 121⟩, none⟩], []⟩,
     [.leaf ⟨124, 128⟩ (.word "next"), .leaf ⟨128, 129⟩ (.punct '!' .alone),
       .group .brace ⟨129, 130⟩ ⟨130, 131⟩ []]) := by cbv
@@ -71,8 +74,8 @@ example : blockPrefix
            ⟨⟨48, 58⟩, .named ⟨⟨48, 53⟩, "mut", true⟩, ⟨53, 54⟩, typeAt ⟨55, 58⟩ "u16", some ⟨58, 59⟩, []⟩,
            ⟨⟨60, 72⟩, .wildcard ⟨60, 61⟩, ⟨61, 62⟩,
              .rawPtr ⟨63, 72⟩ ⟨63, 64⟩ ⟨64, 69⟩ .immutable (typeAt ⟨70, 72⟩ "u8"), some ⟨72, 73⟩, []⟩],
-          some (⟨75, 77⟩, .unit ⟨78, 80⟩), none⟩, ⟨80, 81⟩, some (.pub ⟨27, 30⟩)⟩,
-       .declaration ⟨⟨82, 89⟩, [], none, .function ⟨⟨82, 84⟩, ⟨⟨85, 86⟩, "g", false⟩, ⟨86, 87⟩, ⟨87, 88⟩, [], none, none⟩,
+          some (⟨75, 77⟩, .unit ⟨78, 80⟩), none, none, none⟩, ⟨80, 81⟩, some (.pub ⟨27, 30⟩)⟩,
+       .declaration ⟨⟨82, 89⟩, [], none, .function ⟨⟨82, 84⟩, ⟨⟨85, 86⟩, "g", false⟩, ⟨86, 87⟩, ⟨87, 88⟩, [], none, none, none, none⟩,
          ⟨88, 89⟩, none⟩], []⟩,
       [.leaf ⟨92, 96⟩ (.word "next"), .leaf ⟨96, 97⟩ (.punct '!' .alone),
         .group .brace ⟨97, 98⟩ ⟨98, 99⟩ []]) := by cbv
@@ -84,9 +87,9 @@ example : blockPrefix
       .function ⟨⟨48, 50⟩, ⟨⟨51, 52⟩, "f", false⟩, ⟨52, 53⟩, ⟨73, 74⟩,
         [⟨⟨53, 59⟩, .named ⟨⟨53, 54⟩, "x", false⟩, ⟨54, 55⟩, typeAt ⟨56, 59⟩ "i32", some ⟨59, 60⟩, []⟩,
          ⟨⟨61, 67⟩, .wildcard ⟨61, 62⟩, ⟨62, 63⟩, typeAt ⟨64, 67⟩ "i32", some ⟨67, 68⟩, []⟩],
-        none, some ⟨⟨69, 70⟩, ⟨70, 71⟩, ⟨71, 72⟩, some ⟨72, 73⟩, none, []⟩⟩,
+        none, some ⟨⟨69, 70⟩, ⟨70, 71⟩, ⟨71, 72⟩, some ⟨72, 73⟩, none, []⟩, none, none⟩,
       ⟨74, 75⟩, some (.pub ⟨39, 42⟩)⟩,
-     .declaration ⟨⟨76, 83⟩, [], none, .function ⟨⟨76, 78⟩, ⟨⟨79, 80⟩, "g", false⟩, ⟨80, 81⟩, ⟨81, 82⟩, [], none, none⟩,
+     .declaration ⟨⟨76, 83⟩, [], none, .function ⟨⟨76, 78⟩, ⟨⟨79, 80⟩, "g", false⟩, ⟨80, 81⟩, ⟨81, 82⟩, [], none, none, none, none⟩,
       ⟨82, 83⟩, none⟩], []⟩,
     [.leaf ⟨86, 90⟩ (.word "next"), .leaf ⟨90, 91⟩ (.punct '!' .alone),
       .group .brace ⟨91, 92⟩ ⟨92, 93⟩ []]) := by cbv
@@ -94,10 +97,10 @@ example : blockPrefix
 example : blockPrefix "/*é*/ unsafe extern r#\"C\"# { fn f(...,); fn g(x: i32, r#mut: ...); } next!{}" =
   .ok (⟨⟨7, 69⟩, ⟨7, 13⟩, ⟨14, 20⟩, some ⟨⟨21, 27⟩, "r#\"C\"#"⟩, ⟨28, 29⟩, ⟨68, 69⟩,
     [.declaration ⟨⟨30, 41⟩, [], none, .function ⟨⟨30, 32⟩, ⟨⟨33, 34⟩, "f", false⟩, ⟨34, 35⟩, ⟨39, 40⟩,
-      [], none, some ⟨⟨35, 36⟩, ⟨36, 37⟩, ⟨37, 38⟩, some ⟨38, 39⟩, none, []⟩⟩, ⟨40, 41⟩, none⟩,
+      [], none, some ⟨⟨35, 36⟩, ⟨36, 37⟩, ⟨37, 38⟩, some ⟨38, 39⟩, none, []⟩, none, none⟩, ⟨40, 41⟩, none⟩,
      .declaration ⟨⟨42, 67⟩, [], none, .function ⟨⟨42, 44⟩, ⟨⟨45, 46⟩, "g", false⟩, ⟨46, 47⟩, ⟨65, 66⟩,
       [⟨⟨47, 53⟩, .named ⟨⟨47, 48⟩, "x", false⟩, ⟨48, 49⟩, typeAt ⟨50, 53⟩ "i32", some ⟨53, 54⟩, []⟩],
-      none, some ⟨⟨62, 63⟩, ⟨63, 64⟩, ⟨64, 65⟩, none, some ⟨.named ⟨⟨55, 60⟩, "mut", true⟩, ⟨60, 61⟩⟩, []⟩⟩,
+      none, some ⟨⟨62, 63⟩, ⟨63, 64⟩, ⟨64, 65⟩, none, some ⟨.named ⟨⟨55, 60⟩, "mut", true⟩, ⟨60, 61⟩⟩, []⟩, none, none⟩,
       ⟨66, 67⟩, none⟩], []⟩,
     [.leaf ⟨70, 74⟩ (.word "next"), .leaf ⟨74, 75⟩ (.punct '!' .alone),
       .group .brace ⟨75, 76⟩ ⟨76, 77⟩ []]) := by cbv
@@ -118,9 +121,9 @@ example : blockPrefix ("/*é*/ unsafe extern \"C\" { fn f(#[a] #[b] r#type: u8, 
         [⟨⟨42, 52⟩, .named ⟨⟨42, 48⟩, "type", true⟩, ⟨48, 49⟩, typeAt ⟨50, 52⟩ "u8",
           some ⟨52, 53⟩, [parameterAttr 32 "a", parameterAttr 37 "b"]⟩],
         none, some ⟨⟨62, 63⟩, ⟨63, 64⟩, ⟨64, 65⟩, some ⟨65, 66⟩,
-          some ⟨.wildcard ⟨59, 60⟩, ⟨60, 61⟩⟩, [parameterAttr 54 "c"]⟩⟩, ⟨67, 68⟩, none⟩,
+          some ⟨.wildcard ⟨59, 60⟩, ⟨60, 61⟩⟩, [parameterAttr 54 "c"]⟩, none, none⟩, ⟨67, 68⟩, none⟩,
      .declaration ⟨⟨69, 76⟩, [], none,
-       .function ⟨⟨69, 71⟩, ⟨⟨72, 73⟩, "g", false⟩, ⟨73, 74⟩, ⟨74, 75⟩, [], none, none⟩,
+       .function ⟨⟨69, 71⟩, ⟨⟨72, 73⟩, "g", false⟩, ⟨73, 74⟩, ⟨74, 75⟩, [], none, none, none, none⟩,
        ⟨75, 76⟩, none⟩], []⟩, [.leaf ⟨79, 83⟩ (.word "next")]) := by cbv
 
 #guard ["", " \"C\"", " r#\"C\"#", " \"C-unwind\"", " r##\"C-unwind\"##"].all fun abi =>
@@ -275,7 +278,7 @@ private def correspondenceBlock : ExternBlock :=
   ⟨⟨0, 54⟩, ⟨0, 6⟩, ⟨7, 13⟩, some ⟨⟨14, 20⟩, "r#\"C\"#"⟩, ⟨21, 22⟩, ⟨53, 54⟩,
     [.declaration ⟨⟨34, 52⟩, [], some (.safe ⟨34, 38⟩),
       .function ⟨⟨39, 41⟩, ⟨⟨42, 43⟩, "f", false⟩, ⟨43, 44⟩, ⟨50, 51⟩,
-        [⟨⟨44, 49⟩, .wildcard ⟨44, 45⟩, ⟨45, 46⟩, typeAt ⟨47, 49⟩ "u8", some ⟨49, 50⟩, []⟩], none, none⟩, ⟨51, 52⟩,
+        [⟨⟨44, 49⟩, .wildcard ⟨44, 45⟩, ⟨45, 46⟩, typeAt ⟨47, 49⟩ "u8", some ⟨49, 50⟩, []⟩], none, none, none, none⟩, ⟨51, 52⟩,
       some (.restricted ⟨23, 26⟩ ⟨26, 27⟩ .crate ⟨27, 32⟩ ⟨32, 33⟩)⟩], []⟩
 
 private def correspondenceRest : List TokenTree := [.leaf ⟨55, 56⟩ (.word "z")]
@@ -329,7 +332,7 @@ example : blockPrefix "unsafe extern { #![a] #[b] ::m::r#type![r#\"β\"#, {x}]; 
      .macroInvocation ⟨[], ⟨⟨55, 62⟩, ⟨⟨55, 59⟩, none, ⟨⟨55, 59⟩, "safe"⟩, []⟩,
        ⟨59, 60⟩, ⟨.brace, ⟨60, 61⟩, ⟨61, 62⟩, []⟩⟩, none⟩,
      .declaration ⟨⟨63, 70⟩, [], none,
-       .function ⟨⟨63, 65⟩, ⟨⟨66, 67⟩, "f", false⟩, ⟨67, 68⟩, ⟨68, 69⟩, [], none, none⟩,
+       .function ⟨⟨63, 65⟩, ⟨⟨66, 67⟩, "f", false⟩, ⟨67, 68⟩, ⟨68, 69⟩, [], none, none, none, none⟩,
        ⟨69, 70⟩, none⟩], [innerAttr]⟩, [.leaf ⟨73, 77⟩ (.word "next")]) := by cbv
 
 private def macroBody : List TokenTree :=
@@ -378,7 +381,7 @@ private def publicFnTokens : List TokenTree :=
 
 private def publicFn : ForeignFnHeader :=
   ⟨⟨20, 22⟩, ⟨⟨23, 24⟩, "f", false⟩, ⟨24, 25⟩, ⟨32, 33⟩, [], none,
-    some ⟨⟨28, 29⟩, ⟨29, 30⟩, ⟨30, 31⟩, some ⟨31, 32⟩, some ⟨.wildcard ⟨25, 26⟩, ⟨26, 27⟩⟩, []⟩⟩
+    some ⟨⟨28, 29⟩, ⟨29, 30⟩, ⟨30, 31⟩, some ⟨31, 32⟩, some ⟨.wildcard ⟨25, 26⟩, ⟨26, 27⟩⟩, []⟩, none, none⟩
 
 example (eofByte : Nat) (rest : List TokenTree) :
     parseExternBlockPrefix eofByte
@@ -393,7 +396,8 @@ example (eofByte : Nat) (rest : List TokenTree) :
     .variadic (by cbv) (.named .wildcard .trailingComma)
   have declaration : ForeignDeclarationPrefix productionForeignMemberGrammar true 35 publicFnTokens
       (.function publicFn) ⟨33, 34⟩ [] :=
-    .function (by cbv) parameters (Or.inr rfl) (.omitted (by intro _ _ _ h; cases h))
+    .function (by cbv) (.omitted rfl) parameters (Or.inr rfl)
+      (.omitted (by intro _ _ _ h; cases h)) (.omitted (by intro _ _ h; cases h))
   apply parseExternBlockPrefix_complete
   exact .block .omitted supportsForeignVariadicAbi_iff
     (.stop (by rintro ⟨_, _, _, _, _, h⟩; cases h))
@@ -409,7 +413,7 @@ private def attributedMarkerChildren : List TokenTree :=
 private def attributedMarkerHeader : ForeignFnHeader :=
   ⟨⟨16, 18⟩, ⟨⟨19, 20⟩, "f", false⟩, ⟨20, 21⟩, ⟨33, 34⟩, [], none,
     some ⟨⟨29, 30⟩, ⟨30, 31⟩, ⟨31, 32⟩, some ⟨32, 33⟩, some ⟨.wildcard ⟨26, 27⟩, ⟨27, 28⟩⟩,
-      [parameterAttr 21 "a"]⟩⟩
+      [parameterAttr 21 "a"]⟩, none, none⟩
 
 private def attributedMarkerMember : List TokenTree :=
   [.leaf ⟨16, 18⟩ (.word "fn"), .leaf ⟨19, 20⟩ (.word "f"),
@@ -426,12 +430,127 @@ example (eof : Nat) (siblings : List TokenTree) :
     .variadic (by cbv) (.named .wildcard .trailingComma)
   have declaration : ForeignDeclarationPrefix productionForeignMemberGrammar true 36 attributedMarkerMember
       (.function attributedMarkerHeader) ⟨34, 35⟩ [] :=
-    .function (by cbv) params (Or.inr rfl) (.omitted (by intro _ _ _ h; cases h))
+    .function (by cbv) (.omitted rfl) params (Or.inr rfl)
+      (.omitted (by intro _ _ _ h; cases h)) (.omitted (by intro _ _ h; cases h))
   apply parseExternBlockPrefix_complete
   exact .block .omitted supportsForeignVariadicAbi_iff
     (.stop (by rintro ⟨_, _, _, _, _, h⟩; cases h))
     (.cons (.declaration (.item (qualifier := []) (by cbv) (.omitted (by simp [attributedMarkerMember]))
       .omitted declaration)) .nil)
+
+private def lifetimeBinder : ForeignLifetime := ⟨⟨26, 27⟩, ⟨27, 29⟩, "λ"⟩
+private def lifetimeBound : ForeignLifetime := ⟨⟨31, 32⟩, ⟨32, 38⟩, "static"⟩
+private def lifetimeSubject : ForeignLifetime := ⟨⟨51, 52⟩, ⟨52, 54⟩, "λ"⟩
+private def lifetimePredicateBound : ForeignLifetime := ⟨⟨56, 57⟩, ⟨57, 63⟩, "static"⟩
+
+private def lifetimeHeader : ForeignFnHeader where
+  keywordSpan := ⟨16, 18⟩
+  name := ⟨⟨19, 20⟩, "f", false⟩
+  openParen := ⟨42, 43⟩
+  closeParen := ⟨43, 44⟩
+  params := []
+  returnType := none
+  lifetimeParams := some ⟨⟨20, 21⟩,
+    [⟨⟨[parameterAttr 21 "a"], lifetimeBinder, some ⟨⟨29, 30⟩, [⟨lifetimeBound, some ⟨39, 40⟩⟩]⟩⟩,
+      some ⟨40, 41⟩⟩], ⟨41, 42⟩⟩
+  lifetimeWhere := some ⟨⟨45, 50⟩,
+    [⟨⟨lifetimeSubject, ⟨⟨54, 55⟩, [⟨lifetimePredicateBound, none⟩]⟩⟩, some ⟨63, 64⟩⟩]⟩
+
+private def lifetimeLeaves (name : ForeignLifetime) : List TokenTree :=
+  [.leaf name.apostropheSpan (.punct '\'' .joint), .leaf name.nameSpan (.word name.spelling)]
+
+private def lifetimeMember : List TokenTree :=
+  [.leaf ⟨16, 18⟩ (.word "fn"), .leaf ⟨19, 20⟩ (.word "f"),
+    .leaf ⟨20, 21⟩ (.punct '<' .joint), .leaf ⟨21, 22⟩ (.punct '#' .alone),
+    .group .bracket ⟨22, 23⟩ ⟨24, 25⟩ [.leaf ⟨23, 24⟩ (.word "a")]] ++
+  lifetimeLeaves lifetimeBinder ++ [.leaf ⟨29, 30⟩ (.punct ':' .alone)] ++
+  lifetimeLeaves lifetimeBound ++
+  [.leaf ⟨39, 40⟩ (.punct '+' .joint), .leaf ⟨40, 41⟩ (.punct ',' .joint),
+    .leaf ⟨41, 42⟩ (.punct '>' .alone), .group .paren ⟨42, 43⟩ ⟨43, 44⟩ [],
+    .leaf ⟨45, 50⟩ (.word "where")] ++
+  lifetimeLeaves lifetimeSubject ++ [.leaf ⟨54, 55⟩ (.punct ':' .alone)] ++
+  lifetimeLeaves lifetimePredicateBound ++
+  [.leaf ⟨63, 64⟩ (.punct ',' .joint), .leaf ⟨64, 65⟩ (.punct ';' .alone)]
+
+example (eof : Nat) (siblings : List TokenTree) :
+    parseExternBlockPrefix eof
+      (.leaf ⟨0, 6⟩ (.word "unsafe") :: .leaf ⟨7, 13⟩ (.word "extern") ::
+        .group .brace ⟨14, 15⟩ ⟨66, 67⟩ lifetimeMember :: siblings) =
+      .ok (⟨⟨0, 67⟩, ⟨0, 6⟩, ⟨7, 13⟩, none, ⟨14, 15⟩, ⟨66, 67⟩,
+        [.declaration ⟨⟨16, 65⟩, [], none, .function lifetimeHeader, ⟨64, 65⟩, none⟩], []⟩, siblings) := by
+  have declaration : ForeignDeclarationPrefix productionForeignMemberGrammar true 66 lifetimeMember
+      (.function lifetimeHeader) ⟨64, 65⟩ [] := by
+    refine .function (spacing := .alone) (afterName := lifetimeMember.drop 2)
+      (afterGroup := lifetimeMember.drop 14)
+      (by cbv) ?_ .nil (Or.inl rfl) (.omitted (by intro _ _ _ h; cases h)) ?_
+    · exact .written (.separated rfl (.bounded (by cbv) (.lifetime (by decide))
+        (.bounds (.separated rfl (.lifetime (by decide)) (.stop rfl)))) (.stop rfl))
+    · exact .written (.separated rfl
+        (.predicate (.lifetime (by decide)) (.bounds (.last rfl (.lifetime (by decide)) rfl rfl)))
+        (.stop rfl))
+  apply parseExternBlockPrefix_complete
+  exact .block .omitted supportsForeignVariadicAbi_iff
+    (.stop (by rintro ⟨_, _, _, _, _, h⟩; cases h))
+    (.cons (.declaration (.item (qualifier := []) (by cbv)
+      (.omitted (by simp [lifetimeMember])) .omitted declaration)) .nil)
+
+#guard match blockPrefix "unsafe extern { fn f<#[a] 'λ: 'static +,>() where 'λ: 'static,; } tail" with
+  | .ok (block, [.leaf span (.word "tail")]) =>
+    span == ⟨68, 72⟩ && block.closeBrace == ⟨66, 67⟩ &&
+    match block.items with
+    | [⟨_, [], none, .function header, semi, none⟩] =>
+      semi == ⟨64, 65⟩ && header.lifetimeParams.isSome && header.lifetimeWhere.isSome
+    | _ => false
+  | _ => false
+
+#guard match blockPrefix "unsafe extern { fn f</// é\n 'a:>() where 'a:; fn g() where 'static: 'static; }" with
+  | .ok (block, []) =>
+    match block.items with
+    | [⟨_, _, _, .function f, _, _⟩, ⟨_, _, _, .function g, _, _⟩] =>
+      g.lifetimeParams.isNone && g.lifetimeWhere.isSome &&
+      match f.lifetimeParams, f.lifetimeWhere with
+      | some ⟨_, [⟨⟨[doc], name, some bounds⟩, none⟩], _⟩,
+        some ⟨_, [⟨⟨_, predicateBounds⟩, none⟩]⟩ =>
+        doc.path.head.spelling == "doc" && doc.span == ⟨21, 27⟩ && name.spelling == "a" &&
+        bounds.bounds.isEmpty && predicateBounds.bounds.isEmpty
+      | _, _ => false
+    | _ => false
+  | _ => false
+
+#guard ["fn f<'static>();", "fn f<'r#static>();", "fn f<'_>();", "fn f<'a>() where '_: 'a;",
+  "fn f<'a: '_>();", "fn f<'a 'b>();", "fn f<,'a>();", "fn f<'a();", "fn f<'a::'static>();",
+  "fn f<'a: 'static ++>();", "fn f<'a>() where , 'a: 'static;", "fn f<'a>() where 'a: +;",
+  "fn f<'a>() where 'a;", "fn f<'a>() where 'a: 'static, 'a: 'static", "fn f<'a>() {}",
+  "fn f<'a #[a]>();", "fn f<#[a]>();", "fn f<#![a] 'a>();", "fn f<'a: #[a] 'static>();",
+  "fn f<'a>() where #[a] 'a: 'static;", "fn f<'a, T>();", "fn f<'a, const N: usize>();",
+  "fn f<'a>() where &'a u8: Copy;", "fn f<'a>() where for<'b> &'b u8: Copy;",
+  "fn f()<'a>;", "fn f<'a> where 'a: 'static ();", "static X<'a>: u8;"].all fun member =>
+    isParseError ("unsafe extern { " ++ member ++ " } tail")
+
+#guard failsAt "unsafe extern { fn f<'a>() where 'a: } tail" .expected ⟨37, 37⟩
+
+#guard match blockPrefix "unsafe extern { fn f<#[cfg(any())] 'a, 'r#a: 'r#static>() where 'unknown: 'a; }" with
+  | .ok (block, []) =>
+    match block.items with
+    | [⟨_, _, _, .function header, _, _⟩] =>
+      match header.lifetimeParams, header.lifetimeWhere with
+      | some ⟨_, [⟨⟨[cfg], first, none⟩, _⟩, ⟨⟨[], second, some bounds⟩, _⟩], _⟩,
+        some ⟨_, [⟨predicate, _⟩]⟩ =>
+        cfg.path.head.spelling == "cfg" && first.spelling == "a" && second.spelling == "r#a" &&
+        bounds.bounds.map (·.value.spelling) == ["r#static"] && predicate.name.spelling == "unknown"
+      | _, _ => false
+    | _ => false
+  | _ => false
+
+/-- info: 'Silmaril.Languages.Rust.Grammar.parseForeignLifetimeParamsPrefix_iff' depends on axioms:
+    [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms parseForeignLifetimeParamsPrefix_iff
+
+/-- info: 'Silmaril.Languages.Rust.Grammar.parseForeignLifetimeWherePrefix_iff' depends on axioms:
+    [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms parseForeignLifetimeWherePrefix_iff
 
 /-- info: 'Silmaril.Languages.Rust.Grammar.parseExternBlockPrefix_sound' depends on axioms:
     [propext, Classical.choice, Quot.sound] -/

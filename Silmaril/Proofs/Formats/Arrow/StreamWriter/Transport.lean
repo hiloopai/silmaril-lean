@@ -109,14 +109,14 @@ private theorem readColumns_fullSlice (body : KBytes) (wf : body.wf = true)
           | mk name nullable type =>
             cases type with
             | int32 =>
-              simp only [Body.readColumns, Body.nextColumn,
+              simp only [Body.readColumns, Body.nextColumn, Body.nextColumnUsing,
                 sliceOne validity (within _ (by simp)), sliceOne first (within _ (by simp))]
               rw [ih nodes rest (fun b member => within b (by simp [member]))]
             | utf8 =>
               cases rest with
               | nil => rfl
               | cons second rest =>
-                simp only [Body.readColumns, Body.nextColumn, sliceOne validity (within _ (by simp)),
+                simp only [Body.readColumns, Body.nextColumn, Body.nextColumnUsing, sliceOne validity (within _ (by simp)),
                   sliceOne first (within _ (by simp)), sliceOne second (within _ (by simp))]
                 rw [ih nodes rest (fun b member => within b (by simp [member]))]
 

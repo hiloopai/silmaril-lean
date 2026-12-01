@@ -8,10 +8,7 @@ namespace Silmaril.Semantics.Rust.TreeBorrows.PLDI25.Example18.Entry.Interleaved
 
 open PhaseScheduler (Slot runtimePool)
 
-/-- The physical slot-zero pair, retaining the exact shared states. -/
-@[expose] def AtCaller (phase : Slot → Slot → Prop) (t s : Pool) : Prop :=
-  ∃ target source, t.threads[0]? = some target ∧ s.threads[0]? = some source ∧
-    phase (target, t.state) (source, s.state)
+abbrev AtCaller := Caller.At
 
 /-- At every endpoint of a singleton caller replay, selection in the
 growing runtime can only make an ordinary step. -/
@@ -34,20 +31,13 @@ checked separately on all arguments by reflection from its retag body. -/
        (fn = .val [.function "h"] ∧ CallerCode m calls arg))
   | _ => False
 
-/-- The positive literal-entry countdown and the actual protected phase
-share slot-zero state. The last prefix step constructs the phase. -/
-inductive Position (m : PhaseScheduler.Model) (borrow : Readers.Loop.Scoped.Protected.Reborrow)
-    (reads : Sparse.Place → Prop) : Slot → Slot → Prop where
-  | entry {n t s} : PrefixPairFor m (Readers.Loop.Scoped.Protected.Phase m borrow reads) (n + 1) t s →
-      Position m borrow reads t s
-  | phase {t s} : Readers.Loop.Scoped.Protected.Phase m borrow reads t s → Position m borrow reads t s
+abbrev Position (m : PhaseScheduler.Model) (borrow : Readers.Loop.Scoped.Protected.Reborrow)
+    (reads : Sparse.Place → Prop) :=
+  EntryPosition m (Readers.Loop.Scoped.Protected.Phase m borrow reads)
 
-/-- The same finite tree view now carries the protected caller position. -/
-structure PositionedFrames (m : PhaseScheduler.Model) (borrow : Readers.Loop.Scoped.Protected.Reborrow)
-    (reads : Sparse.Place → Prop) (fs : List Footprint) (t s : Pool) : Prop where
-  peers : Frames m.scalarRel fs t s
-  caller : AtCaller (Position m borrow reads) t s
-  sites : Readers.Loop.Scoped.Protected.PeerSites borrow fs
+abbrev PositionedFrames (m : PhaseScheduler.Model) (borrow : Readers.Loop.Scoped.Protected.Reborrow)
+    (reads : Sparse.Place → Prop) :=
+  CallerFrames m (Position m borrow reads) (fun p => p.location.1 ≠ borrow.location.1)
 
 abbrev GrowingRelated (m : PhaseScheduler.Model) (site : Family.Spin.Site)
     (borrow : Readers.Loop.Scoped.Protected.Reborrow) (reads : Sparse.Place → Prop) :=

@@ -3,6 +3,7 @@ module
 import Silmaril.Data.IncludeBytes
 import Silmaril.Formats.Arrow.Body.Defs
 import Silmaril.Formats.Arrow.BodyCompression.Lz4Frame.Tests
+import Silmaril.Formats.Arrow.BodyCompression.Lz4Frame.Writer.Tests
 import Silmaril.Formats.Arrow.StreamWriter.Defs
 import Silmaril.Formats.Arrow.FileWriter.Defs
 import Lean.Data.Json.FromToJson.Basic
@@ -13,6 +14,7 @@ import Silmaril.Formats.Arrow.Dictionary.Stream.Mixed.Tests
 import Silmaril.Formats.Arrow.Dictionary.Stream.Mixed.Signed.Tests
 import Silmaril.Formats.Arrow.Dictionary.Stream.Mixed.Integer.Tests
 import Silmaril.Formats.Arrow.Dictionary.Stream.Mixed.Values.Tests
+import Silmaril.Formats.Arrow.Dictionary.Stream.Mixed.Values.Lz4.Tests
 import Silmaril.Formats.Arrow.Dictionary.Stream.Mixed.Values.Delta.Tests
 import Silmaril.Formats.Arrow.Dictionary.Stream.Mixed.Values.Replacement.Tests
 import Silmaril.Formats.Arrow.Dictionary.Stream.Mixed.Values.Replacement.Writer.Tests
@@ -39,6 +41,7 @@ import Silmaril.Formats.Arrow.Dictionary.File.Mixed.Tests
 import Silmaril.Formats.Arrow.Dictionary.File.Mixed.Signed.Tests
 import Silmaril.Formats.Arrow.Dictionary.File.Mixed.Integer.Tests
 import Silmaril.Formats.Arrow.Dictionary.File.Mixed.Values.Tests
+import Silmaril.Formats.Arrow.Dictionary.File.Mixed.Values.Lz4.Tests
 import Silmaril.Formats.Arrow.Dictionary.File.Mixed.Values.Delta.Tests
 import Silmaril.Formats.Arrow.Dictionary.File.Mixed.Values.Delta.Writer.Tests
 import Silmaril.Formats.Arrow.Dictionary.File.Mixed.Values.Writer.Tests
@@ -467,6 +470,7 @@ public def main (args : List String) : IO Unit := do
   IO.println "Arrow IPC V5 metadata: 1129 split points, 1128 truncations, and malformed, unsupported and limit cases passed"
   bodyRegressions bytes
   BodyCompression.Lz4Frame.Tests.run
+  BodyCompression.Lz4Frame.Writer.Tests.run streamDirectory
   IO.println "Arrow IPC V5 body: ordered PyArrow rows across 1129 split points and malformed-body and budget cases passed"
   PhysicalWriterTests.run bodyDirectory
   PhysicalWriterTests.runStreams streamDirectory
@@ -479,6 +483,7 @@ public def main (args : List String) : IO Unit := do
   Dictionary.Stream.Mixed.Signed.Tests.run
   Dictionary.Stream.Mixed.Integer.Tests.run
   Dictionary.Stream.Mixed.Values.Tests.run
+  Dictionary.Stream.Mixed.Values.Lz4.Tests.run
   Dictionary.Stream.Mixed.Values.Delta.Tests.run
   Dictionary.Stream.Mixed.Values.Replacement.Tests.run
   Dictionary.Stream.Mixed.Values.Replacement.Writer.Tests.run streamDirectory
@@ -505,6 +510,7 @@ public def main (args : List String) : IO Unit := do
   Dictionary.File.Mixed.Signed.Tests.run
   Dictionary.File.Mixed.Integer.Tests.run
   Dictionary.File.Mixed.Values.Tests.run
+  Dictionary.File.Mixed.Values.Lz4.Tests.run
   Dictionary.File.Mixed.Values.Delta.Tests.run
   Dictionary.File.Mixed.Values.Delta.Writer.Tests.run fileDirectory
   Dictionary.File.Mixed.Values.Writer.Tests.run fileDirectory

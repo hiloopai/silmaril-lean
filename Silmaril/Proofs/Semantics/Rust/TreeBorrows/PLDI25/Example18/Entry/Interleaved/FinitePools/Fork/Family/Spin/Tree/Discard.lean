@@ -34,10 +34,11 @@ theorem discard_selected {program : OpenCall.Program} {p : Pool} {i : Nat} {e : 
   bind_selected found
 
 private theorem view_discard (site : Site) (plans : Plans) (p : Pool) {j : Nat} {plan : Plan}
-    (found : plans[j]? = some (some plan)) (apart : j + 1 ≠ site.peer + 1)
+    (found : plans[j]? = some (some plan)) (ordinary : LoopOrdinary (some site) plans)
     (bound : j + 1 < p.threads.length) (next : Thread) :
     view site plans (p.replace (j + 1) next p.state) = view site plans p := by
-  rw [view_replace_pending site plans p found apart bound]
+  change viewFor (some site) plans (p.replace (j + 1) next p.state) = view site plans p
+  rw [view_replace_pending _ plans p found ordinary bound]
   have parkedBound : j + 1 < (park site p).threads.length :=
     by simpa [park, Concurrent.Pool.replace] using bound
   have lookup : (view site plans p).threads[j + 1]? = some (.inr (.val [])) := by
@@ -65,8 +66,8 @@ theorem match_discard {m : PhaseScheduler.Model} {site : Site} {fs : List Footpr
   have boundT := (List.getElem?_eq_some_iff.mp target).1
   have boundS := (List.getElem?_eq_some_iff.mp source).1
   obtain ⟨rfl, rfl⟩ := selected_inv target (bind_primitive _ _ .poison _) actual
-  have keepT := view_discard site plans t atPlan notLoop boundT (asThread plan.target)
-  have keepS := view_discard site plans s atPlan notLoop boundS (asThread plan.source)
+  have keepT := view_discard site plans t atPlan rel.loopOrdinary boundT (asThread plan.target)
+  have keepS := view_discard site plans s atPlan rel.loopOrdinary boundS (asThread plan.source)
   let nextT := t.replace (j + 1) (asThread plan.target) t.state
   let nextS := s.replace (j + 1) (asThread plan.source) s.state
   have code := start_code (rel.atPending atPlan).certified
@@ -77,9 +78,12 @@ theorem match_discard {m : PhaseScheduler.Model} {site : Site} {fs : List Footpr
     (List.getElem?_set_self boundS).trans (congrArg some running.2)
   refine ⟨rfl, List.length_set, nextS, discard_selected source,
     ⟨rel.length, ?_, rel.loopPlace, rel.loopOrdinary, ?_, ?_⟩, ⟨readyT, readyS⟩, ⟨rfl, rfl⟩⟩
-  · rw [keepT, keepS]
+  · change Example18.Entry.Interleaved.FinitePools.Aliases.Related m fs (view site plans nextT) (view site plans nextS)
+    rw [keepT, keepS]
     exact rel.framed
-  · simp only [nextS, Concurrent.Pool.replace, List.getElem?_set_ne notLoop]
+  · change Example18.Entry.Interleaved.FinitePools.Fork.Family.Spin.Cycling site nextT.threads[site.peer + 1]?
+      nextS.threads[site.peer + 1]?
+    simp only [nextT, nextS, Concurrent.Pool.replace, List.getElem?_set_ne notLoop]
     exact rel.loop
   · intro k other found
     have cert := rel.atPending found

@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.Servers.Redis.Data.Defs
+public import Silmaril.Servers.Redis.Data.SortedSets.ScoreObservation.Defs
 
 public section
 
@@ -84,8 +84,13 @@ private def rankRange (entries : List Entry) (start stop : Int) : List Entry :=
   let last := min (resolve stop) (length - 1)
   (entries.drop first).take (last - (first : Int) + 1).toNat
 
-private def scoreReply (entry : Option Entry) : Reply :=
-  entry.elim .null (fun e => .score e.score)
+def readScore (store : Store) (key : Key) (member : Bytes) : Except Error (Option Score) := do
+  let members ← read store key
+  return (find members.val member).map Entry.score
+
+def readScores (store : Store) (key : Key) (members : List Bytes) : Except Error (List (Option Score)) := do
+  let entries ← read store key
+  return members.map fun member => (find entries.val member).map Entry.score
 
 /-- WITHSCORES observes ordered member/score pairs. RESP2 flattening and
 RESP3's nested array framing belong to the wire observation. -/
@@ -153,11 +158,11 @@ def execute (store : Store) : Command → Except Error (Reply × Store)
     let members ← read store key
     return (.integer members.val.length, store)
   | .zscore key member => do
-    let members ← read store key
-    return (scoreReply (find members.val member), store)
+    let score ← readScore store key member
+    return ((ScoreObservation.single score).reply, store)
   | .zmscore key member more => do
-    let members ← read store key
-    return (.array ((member :: more).map fun m => scoreReply (find members.val m)), store)
+    let scores ← readScores store key (member :: more)
+    return ((ScoreObservation.multiple scores).reply, store)
   | .zrank key member withScore => do
     return (← rank store key member false withScore, store)
   | .zrevrank key member withScore => do

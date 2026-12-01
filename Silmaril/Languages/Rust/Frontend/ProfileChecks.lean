@@ -7,6 +7,7 @@ import all Silmaril.Languages.Rust.Frontend.Defs
 import all Silmaril.Languages.Rust.Grammar.Attribute
 import all Silmaril.Languages.Rust.Grammar.Defs
 import all Silmaril.Languages.Rust.Grammar.ExternBlock
+import all Silmaril.Languages.Rust.Grammar.ExternBlock.Lifetime.Parser
 import all Silmaril.Languages.Rust.Grammar.ExternBlock.Parser
 import all Silmaril.Languages.Rust.Grammar.Items
 import all Silmaril.Languages.Rust.Grammar.ItemSequence

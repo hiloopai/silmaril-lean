@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Machine.Lemon.Compilation.Validation.Defs
 public import Silmaril.Machine.Lemon.Grammar.Thms
+import Silmaril.Machine.CBackend.Lir.Bag.Translation.Thms
 
 @[expose] public section
 namespace Silmaril.Machine.Lemon.Compilation.Proofs
@@ -70,20 +71,40 @@ theorem validated [DecidableEq L] {bag inst rep}
   cases hentry : bag.entry req.method with
   | none => simp [hentry] at exported
   | some f =>
-    obtain ⟨start, starts, ⟨calls, values, out, runs⟩, all⟩ :=
-      correct.2.2 req state frame.resources mem f hentry
-        (witness.obs.inputRep state s mem entry admitted.represented)
-        (witness.obs.inputReady req state s mem entry admitted.ready)
-    refine ⟨witness.progress req state frame s exit address f mem start calls values out admitted hentry
-      entry starts runs, ?_⟩
-    intro actual final runsNative
-    obtain ⟨abi, calls', values', out', runsIR, related, output, effects⟩ :=
-      witness.returns req state frame s exit address f mem start actual final admitted hentry entry starts runsNative
-    obtain ⟨result, events, after, outcome, value, represented, observed, _⟩ :=
-      all calls' values' out' runsIR
-    exact ⟨abi, result, events, after, Grammar.Outcome.transport (fun h => h.2) outcome related,
-      witness.obs.result final values' out' result output value,
-      witness.obs.outputRep after final values' out' output represented,
-      witness.obs.events req s final mem out' events effects observed⟩
+    have canonical := correct.2.2 req state frame.resources mem f hentry
+      (witness.obs.inputRep state s mem entry admitted.represented)
+      (witness.obs.inputReady req state s mem entry admitted.ready)
+    let b := spec.bounds req state frame s
+    let resultRel := fun calls values out (ret : Calls × Silmaril.X86.Sse9.XState) =>
+      returned s exit ret.2 ∧
+        List.Forall₂ (fun a b => witness.provider req a.target = some (pc b.entry) ∧
+          Grammar.CallModel.Refines (IR.callModel rep.storage) callModel a b) calls ret.1 ∧
+        witness.obs.output ret.2 values out ∧ witness.obs.effects s ret.2 mem out
+    have transfer := canonical.transfer
+      (scopedRun := fun ret : Calls × Silmaril.X86.Sse9.XState =>
+        native.Run (spec.watch req) b exit s ret.1 ret.2)
+      (ambient := fun ret => Native.Run (spec.watch req) b exit s ret.1 ret.2)
+      (resultRel := resultRel)
+      (targetPost := fun ret => returned s exit ret.2 ∧ spec.outcomeAt frame req state s ret.1 ret.2)
+      (fun start starts => by
+        constructor
+        · intro calls values out runs
+          obtain ⟨actual, final, run⟩ :=
+            witness.progress req state frame s exit address f mem start calls values out
+              admitted hentry entry starts runs
+          exact ⟨(actual, final), run⟩
+        · rintro ⟨actual, final⟩ run
+          obtain ⟨abi, calls, values, out, runs, related, output, effects⟩ :=
+            witness.returns req state frame s exit address f mem start actual final
+              admitted hentry entry starts run
+          exact ⟨calls, values, out, runs, abi, related, output, effects⟩)
+      (fun calls values out ret ⟨abi, related, output, effects⟩
+          ⟨result, events, after, outcome, value, represented, observed, _⟩ =>
+        ⟨abi, result, events, after, Grammar.Outcome.transport (fun h => h.2) outcome related,
+          witness.obs.result ret.2 values out result output value,
+          witness.obs.outputRep after ret.2 values out output represented,
+          witness.obs.events req s ret.2 mem out events effects observed⟩)
+    obtain ⟨⟨⟨calls, final⟩, runs⟩, all⟩ := transfer
+    exact ⟨⟨calls, final, runs⟩, fun calls final run => all (calls, final) run⟩
 
 end Silmaril.Machine.Lemon.Compilation.Proofs

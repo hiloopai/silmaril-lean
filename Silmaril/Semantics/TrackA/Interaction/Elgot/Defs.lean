@@ -26,7 +26,7 @@ variable {S : Signature.{u,u}} {m : Type u → Type v}
 abbrev Handler (S : Signature.{u,u}) (m : Type u → Type v) :=
   (q : S.Request) → m (S.Response q)
 
-def indexedHandler (handler : Handler S m) : ITree.Handler (IndexedEvent S) m :=
+def indexedHandler (handler : Handler S m) : ITree.Interpret.Handler (IndexedEvent S) m :=
   fun {_} event => match event with | .request q => handler q
 
 /-- The existing fold gives all monad and iteration preservation fields for

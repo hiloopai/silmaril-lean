@@ -23,13 +23,14 @@ visibility parser records `pub`, `pub(crate)`, `pub(self)`, `pub(super)` and
 `pub(in path)` with their exact token spans. In Edition 2024 the explicit path
 starts with `crate`, `self` or `super`. The shared
 identifier parser still accepts `safe` as a name and records raw names
-such as `r#safe`. Nongeneric foreign functions accept named parameters and
+such as `r#safe`. Foreign functions accept named parameters and
 typed wildcards, with an optional return type. Repeated wildcards introduce
 no names. The existing duplicate-name restriction compares identifier texts,
 so `x` and `r#x` count as the same name. Mutable bindings produce an
-`.unsupported` diagnostic over the binding. Receivers, other patterns,
-generics and `where` clauses are outside
-the fragment. Foreign function bodies are rejected at the brace group.
+`.unsupported` diagnostic over the binding. The fragment supports explicit
+lifetime parameters and lifetime-only `where` predicates. Receivers, other
+patterns, type and const parameters, and type predicates are deferred.
+A foreign function declaration must end with a semicolon.
 Statics accept `static [mut] name: Ty;`, using the same type grammar as
 function parameters and returns. Foreign types are deferred.
 
@@ -101,6 +102,30 @@ pattern-to-type span and the marker's binder-or-first-dot-to-final-dot span
 exclude attributes. Written separators still have their own fields.
 Free and associated functions still use the existing `Param` carrier.
 
+### Foreign lifetime headers
+
+A foreign function may write an angle clause after its name and a `where`
+clause after its parameters and optional return type. Both clauses preserve
+the distinction between omission and an empty written list. Angle entries
+take an optional outer attribute prefix and a lifetime binder, with optional
+`:` and lifetime bounds. Predicate entries take a lifetime, a required `:`,
+and lifetime bounds. Each bounds list may be empty, or end in a written
+`+`. Both clause lists accept a trailing comma.
+
+`ForeignLifetime` retains the apostrophe and name byte spans and the written
+name, including any raw prefix. `'static` and `'r#static` can appear in
+predicates and bounds. The profile excludes them as binders and excludes
+`'_` throughout these clauses. The identifier, attribute and type grammars
+continue to apply at the existing delegated positions. The lifetime-clause
+grammar does not check duplicate or undeclared lifetimes, resolve attributes,
+or evaluate configuration.
+
+`ForeignFnHeader.lifetimeParams` and `ForeignFnHeader.lifetimeWhere` are
+final fields defaulting to `none`. Existing named construction can omit both.
+Append two fields to anonymous construction and positional patterns.
+The old header fields, `ForeignParam`, `ForeignVariadic`, and the free and
+associated header carriers keep their existing contracts.
+
 ### C-variadic declarations
 
 A function may end its parameter group with `...`, `name: ...` or
@@ -169,8 +194,10 @@ declaration keyword and member span. `ForeignItemPrefix` requires a shared `Visi
 derivation between the outer attributes and safety qualifier. That relation
 describes the exact visibility AST and suffix, including the full path for
 `pub(in …)`. Soundness and completeness use the shared visibility theorems.
-The function rule describes the parameter group, joint return arrow and
-terminating semicolon directly. `ForeignParamPatternPrefix` consumes one
+The function rule places `ForeignLifetimeParamsPrefix` between the name
+and the parameter group, and `ForeignLifetimeWherePrefix` between the
+optional return type and the semicolon. Existing grouped parameter and
+joint-arrow rules still apply. `ForeignParamPatternPrefix` consumes one
 unraw underscore or delegates a named parameter to the identifier parser.
 `ForeignParamPrefix` requires a colon distinct from joint `::` and a type.
 `ForeignParams` places an exact outer attribute prefix before each fixed
@@ -188,6 +215,19 @@ keep their optional unraw `mut`, colon, type and semicolon rules.
 
 Derivations using `ForeignParams.last`, `.comma` or `.variadic` now provide
 an outer-attribute prefix witness, even for an undecorated entry.
+
+`parseForeignLifetimeParamsPrefix_iff` and
+`parseForeignLifetimeWherePrefix_iff` specify both successful clause
+parsers over exact grouped siblings. The former delegates each binder's
+decorations to `ItemSequence.parseOuterAttrs` at the closing brace's start
+byte. A lifetime consumes one joint apostrophe leaf and its following word
+leaf. Independent separated-list rules record every comma and plus before
+their terminal, with budget equal to the input sibling count plus one.
+The angle parser consumes its closing angle. The where parser leaves the
+terminating semicolon for the declaration rule. Those witnesses are new
+premises of `ForeignDeclarationPrefix.function`. The enclosing extern
+theorems preserve the resulting header and following siblings, including
+when used by the local-extern correspondence.
 
 `ForeignMemberPrefix` admits a declaration via `ForeignItemPrefix` or
 an invocation via the shared `BareMacroInvocationPrefix` and independent
@@ -316,15 +356,11 @@ distinct-name restriction. The [pinned reproducer](rust-extern-blocks-probe.py)
 also covers receiver, pattern, and generic boundaries.
 [rustc foreign pattern validation](https://github.com/rust-lang/rust/blob/4d91de4e48198da2e33413efdcd9cd2cc0c46688/compiler/rustc_ast_passes/src/ast_validation.rs#L239-L252)
 
-Parameter attributes are the leading tractable omission in the landed
-extern/file remainder. They fit the existing parameter, marker and outer
-attribute grammars. Lifetime-only foreign generics and lifetime bounds
-also reach metadata and need a wider signature carrier. Continued ABI
-strings reach metadata for C spellings. Additional target ABIs have separate
-compiler restrictions. `extern crate`, extern functions with bodies, file
-type aliases and tuple structs reach metadata and require separate item
-productions. Foreign types pass root parsing and early checks, then report
-E0658. [Landed matrix #6603](https://github.com/hiloopai/silmaril-lean/blob/c1e7386cb92c94d2c9b70fab20bf3e880c7f2bea/docs/projects/rust-syntax-coverage.md#ranked-remaining-cross-layer-gaps)
+After #6612's parameter attributes, lifetime-only headers and bounds
+were the next signature grammar omission selected from the matrix. The
+bounded grammar fits the foreign declaration parser and reuses the existing
+grouped lifetime tokens and outer-attribute parser.
+[Landed matrix #6631](https://github.com/hiloopai/silmaril-lean/blob/9ae0fb68db9636a602a5040537808ccb0857240c/docs/projects/rust-syntax-coverage.md#ranked-remaining-cross-layer-gaps)
 
 | Parameter attribute probe | Root parse only | Early checks | Metadata |
 | --- | --- | --- | --- |
@@ -341,6 +377,25 @@ from grouping are represented in syntax. The written ABI eligibility check
 still rejects the `"Rust"` variadic case when Rust would remove the marker.
 The durable probes also exercise missing types suppressed by `cfg`, inline
 modules, local extern statements, and the target-specific `stdcall` boundary.
+[Pinned reproducer](rust-extern-blocks-probe.py)
+
+| Foreign lifetime header probe | Root parse only | `-Zno-analysis` | Metadata |
+| --- | --- | --- | --- |
+| Decorated Unicode/raw binders, reference types, lifetime bounds and predicates, with an attributed C-variadic marker | Accepts | Accepts | Accepts |
+| Empty written clauses or bounds, trailing separators, and static bounds or predicates | Accepts | Accepts | Accepts |
+| Misplaced or dangling attributes, malformed punctuation, split lifetime token | Rejects | Rejects | Rejects |
+| Static binder or placeholder in either lifetime clause | Accepts | E0262 or E0637 | Rejects |
+| Duplicate or undeclared lifetime, unresolved binder attribute, or foreign body | Accepts | Rejects | Rejects |
+| Type or const parameter, including after a lifetime | Accepts | Accepts | E0044 |
+| Type predicate or higher-ranked type predicate | Accepts | Accepts | Accepts |
+| Variadic marker under `"Rust"` with a lifetime header | Accepts | Accepts | E0045 |
+
+The early command can report resolution and attribute errors as well as
+AST validation errors. The probe logs distinguish these cases. Type
+predicates are outside the lifetime-only profile even where rustc accepts
+them. The cross-target run checks the same C header on Linux x86-64,
+i686 Windows and Wasm. The compiler's target-dependent ABI behavior is
+evidence only. The lifetime parser adds no ABI spellings or target checks.
 [Pinned reproducer](rust-extern-blocks-probe.py)
 
 The variadic probes use the same three compiler modes. Rust permits the
@@ -482,8 +537,8 @@ statement ordering.
 Other local item statements, including local `extern fn` and `extern crate`,
 remain outside this slice even though rustc admits them. Function-body inner
 attributes and attributes on other local statements are deferred. Foreign
-types, named macro definitions in extern blocks, generic signatures and
-`where` clauses remain outside the extern fragment. The integration covers
+types, named macro definitions in extern blocks, and non-lifetime generic
+parameters or predicates remain outside the extern fragment. The integration covers
 written syntax. Attribute and name resolution, configuration, expansion,
 target ABI validation, type and safety checks, linkage and semantic lowering
 remain outside the contract.

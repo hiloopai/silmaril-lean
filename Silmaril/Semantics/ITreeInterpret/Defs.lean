@@ -29,13 +29,14 @@ namespace Silmaril.Elgot.ITree
 
 universe u v
 
-abbrev Handler (E : Type u → Type u) (m : Type u → Type v) :=
-  {R : Type u} → E R → m R
-
 /-- Expose one event and return its response. -/
 def trigger {E : Type u → Type u} {R : Type u} (e : E R) : Tree E R := vis e ret
 
 namespace Interpret
+
+/-- Supply the monadic response to one typed event. -/
+abbrev Handler (E : Type u → Type u) (m : Type u → Type v) :=
+  {R : Type u} → E R → m R
 
 variable {E : Type u → Type u} {m : Type u → Type v} [Monad m]
 

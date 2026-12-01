@@ -15,13 +15,15 @@ open CategoryTheory CategoryTheory.Limits
 open Silmaril.Isotope.LetIter.Semantics.Categorical (TypeModel)
 
 variable {V : Type u₁} [Category.{v₁} V] [CartesianMonoidalCategory V] [HasFiniteCoproducts V]
-  {κ : Type u} (M : TypeModel (Ty κ) V) {n : Nat} {P Q : Fin n → Ty κ}
+  {τ : Type u} [TypeFormers τ] (M : TypeModel τ V) {n : Nat} {P Q : Fin n → τ}
 
 /-- Act on each state payload without changing its finite label index. -/
 noncomputable def mapSlotLabels (slot : ∀ i, M.obj (P i) ⟶ M.obj (Q i)) :
     labelObj M (List.ofFn P) ⟶ labelObj M (List.ofFn Q) :=
   labelObjToFinite M P ≫ Sigma.desc fun i =>
     slot i ≫ labelInject M i (L := List.ofFn Q) (by simp [At])
+
+variable {κ : Type u} (M : TypeModel (Ty κ) V)
 
 /-- The component of a head map at an ordinal of the full interface. -/
 noncomputable def mapLabelHeadComponent {A B : Ty κ} (L : LCtx (Ty κ)) (h : M.obj A ⟶ M.obj B)

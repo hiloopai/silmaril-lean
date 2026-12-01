@@ -15,9 +15,9 @@ open Iris Iris.BI Iris.Std Iris.ProgramLogic Lifetime
 variable {GF : BundledGFunctors} [G : TypeG GF]
 local bi (IProp GF)
 
-theorem type_newlft (E : ExternalCtx) (L : LocalCtx) (C : ContCtx GF) (T : TypeCtx GF)
+theorem type_newlft_with_atom (E : ExternalCtx) (L : LocalCtx) (C : ContCtx GF) (T : TypeCtx GF)
     (parents : List Lft) (e : Expr) (closed : e.Closed []) :
-    (∀ κ : Lft, typedBody E ((κ, parents) :: L) C T e) ⊢
+    (∀ a : AtomicLft, typedBody E ((lifetimeWithParents parents a, parents) :: L) C T e) ⊢
       typedBody E L C T (.letIn .anon newLifetimeExpr e) := by
   iunfold typedBody
   iintro Hbody %tid #HLft HE Hpool HL HC HT
@@ -36,8 +36,7 @@ theorem type_newlft (E : ExternalCtx) (L : LocalCtx) (C : ContCtx GF) (T : TypeC
   have reduce : unaryBody .anon .anon e (.lit .poison) = e := rfl
   isimp only [reduce]
   let fresh : Lft := {a}
-  let child := lft_intersect (parents.foldr lft_intersect static) fresh
-  iapply Hbody $$ %child %tid HLft HE Hpool [Htok HL] HC HT
+  iapply Hbody $$ %a %tid HLft HE Hpool [Htok HL] HC HT
   iunfold localCtx
   iframe HL
   iunfold localLifetime
@@ -45,5 +44,14 @@ theorem type_newlft (E : ExternalCtx) (L : LocalCtx) (C : ContCtx GF) (T : TypeC
   iframe Htok Hend
   ipureintro
   rfl
+
+theorem type_newlft (E : ExternalCtx) (L : LocalCtx) (C : ContCtx GF) (T : TypeCtx GF)
+    (parents : List Lft) (e : Expr) (closed : e.Closed []) :
+    (∀ κ : Lft, typedBody E ((κ, parents) :: L) C T e) ⊢
+      typedBody E L C T (.letIn .anon newLifetimeExpr e) := by
+  iintro Hbody
+  iapply type_newlft_with_atom E L C T parents e closed
+  iintro %a
+  iapply Hbody $$ %(lifetimeWithParents parents a)
 
 end Silmaril.Proofs.Semantics.Rust.RustBelt.CPS.Typing

@@ -22,4 +22,12 @@ public theorem MethodContract.onlyReturns {f args mem post}
   exact ⟨start, values, final, entry, fun _ => ⟨fun other => Behaves.unique other run.behaves,
     fun eq => eq ▸ run.behaves⟩⟩
 
+/-- Weaken the return predicate at the same installed entry. -/
+public theorem MethodContract.mono {f args mem post post'}
+    (h : bag.MethodContract link watch f args mem post)
+    (implies : ∀ calls values out, post calls values out → post' calls values out) :
+    bag.MethodContract link watch f args mem post' := by
+  obtain ⟨start, entry, progress, returns⟩ := h
+  exact ⟨start, entry, progress, fun calls values out run => implies _ _ _ (returns _ _ _ run)⟩
+
 end Silmaril.Machine.Lir.Bag

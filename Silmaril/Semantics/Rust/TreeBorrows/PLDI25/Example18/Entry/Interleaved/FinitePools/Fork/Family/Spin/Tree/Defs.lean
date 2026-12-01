@@ -221,50 +221,127 @@ structure FramedPending (r : OpenCall.ScalarRel) (fs : List Footprint) (j : Nat)
 @[expose] def view (site : Site) (plans : Plans) (p : Pool) : Pool :=
   Family.mask (maskPlans plans) (park site p)
 
-structure RelatedUsing (m : Model) (framedRel : List Footprint → Pool → Pool → Prop) (site : Site) (fs : List Footprint) (plans : Plans) (t s : Pool) : Prop where
+/-- The finite tree matcher may run with the legacy installed spin slot
+or directly on a pool where the cyclic peers have all been parked. -/
+@[expose] def parkFor (site : Option Site) (p : Pool) : Pool :=
+  site.elim p (fun loop => park loop p)
+
+@[expose] def viewFor (site : Option Site) (plans : Plans) (p : Pool) : Pool :=
+  Family.mask (maskPlans plans) (parkFor site p)
+
+@[expose] def installFor (site : Option Site) (program : OpenCall.Program) (target : Bool) : OpenCall.Program :=
+  site.elim program (fun loop => Readers.Loop.install program loop.place (if target then loop.targetValue else loop.sourceValue))
+
+@[expose] def runtime (m : Model) (site : Option Site) : Model :=
+  { m with
+    targetProgram := installFor site m.targetProgram true
+    sourceProgram := installFor site m.sourceProgram false }
+
+abbrev LoopPlace (site : Option Site) (fs : List Footprint) : Prop :=
+  site.elim True (fun loop => fs[loop.peer]? = some [loop.place])
+
+abbrev LoopOrdinary (site : Option Site) (plans : Plans) : Prop :=
+  site.elim True (fun loop => plans[loop.peer]? = some none)
+
+abbrev LoopCycle (site : Option Site) (t s : Pool) : Prop :=
+  site.elim True (fun loop => Cycling loop t.threads[loop.peer + 1]? s.threads[loop.peer + 1]?)
+
+structure RelatedFor (m : Model) (framedRel : List Footprint → Pool → Pool → Prop) (site : Option Site)
+    (fs : List Footprint) (plans : Plans) (t s : Pool) : Prop where
   length : plans.length = fs.length
-  framed : framedRel fs (view site plans t) (view site plans s)
-  loopPlace : fs[site.peer]? = some [site.place]
-  loopOrdinary : plans[site.peer]? = some none
-  loop : Cycling site t.threads[site.peer + 1]? s.threads[site.peer + 1]?
+  framed : framedRel fs (viewFor site plans t) (viewFor site plans s)
+  loopPlace : LoopPlace site fs
+  loopOrdinary : LoopOrdinary site plans
+  loop : LoopCycle site t s
   atPending : ∀ {j plan}, plans[j]? = some (some plan) → FramedPending m.scalarRel fs j plan t s
+
+abbrev RelatedUsing (m : Model) (framedRel : List Footprint → Pool → Pool → Prop) (site : Site) :=
+  RelatedFor m framedRel (some site)
 
 abbrev Related (m : Model) := RelatedUsing m (Aliases.Related m)
 
-structure InitialPeers (r : OpenCall.ScalarRel) (site : Site) (fs : List Footprint) (plans : Plans) (t s : Pool) : Prop where
+structure InitialPeersFor (r : OpenCall.ScalarRel) (site : Option Site) (fs : List Footprint)
+    (plans : Plans) (t s : Pool) : Prop where
   length : plans.length = fs.length
-  frames : Frames r fs (view site plans t) (view site plans s)
-  loopPlace : fs[site.peer]? = some [site.place]
-  loopOrdinary : plans[site.peer]? = some none
-  loop : Cycling site t.threads[site.peer + 1]? s.threads[site.peer + 1]?
+  frames : Frames r fs (viewFor site plans t) (viewFor site plans s)
+  loopPlace : LoopPlace site fs
+  loopOrdinary : LoopOrdinary site plans
+  loop : LoopCycle site t s
   atPending : ∀ {j plan}, plans[j]? = some (some plan) → Pending r fs j plan t s
 
-open Spin.Entry (installed)
-open Spin.Entry (FrameTransport)
+abbrev InitialPeers (r : OpenCall.ScalarRel) (site : Site) := InitialPeersFor r (some site)
+
+open Spin.Entry (installed FrameTransport)
 open PhaseScheduler.Peer.Adapter (physicalRank)
 
-/-- The caller clauses operate on the actual pools. The common tree
-proof supplies the finite view, peer selections, birth counting, and rounds. -/
-structure Operations (m : Model) (site : Site) (framedRel : List Footprint → Pool → Pool → Prop) : Prop where
+open PhaseScheduler (Slot)
+open PhaseScheduler.Peer (Keeps StablePermit)
+open PhaseScheduler.Peer.Adapter (Observes)
+
+/-- Read the caller from the real slot zero and shared state. -/
+@[expose] def Caller.At (phase : Slot → Slot → Prop) (t s : Pool) : Prop :=
+  ∃ target source, t.threads[0]? = some target ∧ s.threads[0]? = some source ∧
+    phase (target, t.state) (source, s.state)
+
+abbrev AdmittedSites (admit : Sparse.Place → Prop) (fs : List Footprint) : Prop :=
+  ∀ {j : Nat} {fp : Footprint} {p : Sparse.Place}, fs[j]? = some fp → p ∈ fp → admit p
+
+/-- The caller owns slot zero. It can take and match only slot-zero
+selections. All peer sites admitted here retain their stable permits. -/
+structure Caller (m : Model) (phase : Slot → Slot → Prop) (admit : Sparse.Place → Prop) : Prop where
+  progress : ∀ {t s : Pool} {e : Source.Expr},
+    Caller.At phase t s → Finite.Safe m.sourceProgram s → t.threads[0]? = some (.inl e) →
+    ∃ next, Step m.targetProgram t 0 [] next
+  step : ∀ {t s t' : Pool} {spawned : List Source.Expr},
+    Caller.At phase t s → Finite.Safe m.sourceProgram s → Step m.targetProgram t 0 spawned t' →
+    spawned = [] ∧ ∃ n s', Finite.Steps m.sourceProgram s (List.replicate n 0) s' ∧
+      Caller.At phase t' s' ∧ s'.threads.length = s.threads.length ∧
+      (n = 0 → physicalRank t' 0 < physicalRank t 0) ∧
+      ∀ p, admit p → PhaseScheduler.Peer.Policy m p → StablePermit p t.state → StablePermit p s.state →
+        Keeps p t.state t'.state ∧ Keeps p s.state s'.state
+  overwrite : ∀ {t s : Slot} {p : Sparse.Place} {v w : Sparse.Scalar},
+    phase t s → admit p → PhaseScheduler.Peer.Policy m p →
+    StablePermit p t.2 → StablePermit p s.2 → m.scalarRel v w →
+    phase (t.1, OpenCall.overwrite t.2 p.location v) (s.1, OpenCall.overwrite s.2 p.location w)
+  returned : ∀ {t s : Pool} {v : Source.Result},
+    Caller.At phase t s → t.threads[0]? = some (.inr v) →
+    ∃ w, s.threads[0]? = some (.inr w) ∧ Observes m 0 t v s w
+
+/-- Positive entry countdowns end at the parameterized caller phase. -/
+inductive EntryPosition (m : Model) (phase : Slot → Slot → Prop) : Slot → Slot → Prop where
+  | entry {n t s} : PrefixPairFor m phase (n + 1) t s → EntryPosition m phase t s
+  | phase {t s} : phase t s → EntryPosition m phase t s
+
+/-- The growing machinery supplies these peer frames and carries the
+caller across replacements and appends. -/
+structure CallerFrames (m : Model) (phase : Slot → Slot → Prop) (admit : Sparse.Place → Prop)
+    (fs : List Footprint) (t s : Pool) : Prop where
+  peers : Frames m.scalarRel fs t s
+  caller : Caller.At phase t s
+  sites : AdmittedSites admit fs
+
+/-- The caller clauses operate on the input pools of the finite tree proof. -/
+structure OperationsFor (m : Model) (site : Option Site) (framedRel : List Footprint → Pool → Pool → Prop) : Prop where
   transport : FrameTransport m framedRel
-  loopTables : Spin.Tables (installed m site) site
-  callerProgress : ∀ {fs plans t s e}, framedRel fs (view site plans t) (view site plans s) →
-    Finite.Safe (installed m site).sourceProgram s → t.threads[0]? = some (.inl e) →
-    ∃ t', Step (installed m site).targetProgram t 0 [] t'
+  loopTables : site.elim True (fun loop => Spin.Tables (installed m loop) loop)
+  callerProgress : ∀ {fs plans t s e}, framedRel fs (viewFor site plans t) (viewFor site plans s) →
+    Finite.Safe (runtime m site).sourceProgram s → t.threads[0]? = some (.inl e) →
+    ∃ t', Step (runtime m site).targetProgram t 0 [] t'
   callerStep : ∀ {fs plans t s t' spawned},
-    Policy m fs → framedRel fs (view site plans t) (view site plans s) →
-    Cycling site t.threads[site.peer + 1]? s.threads[site.peer + 1]? →
-    Finite.Safe (installed m site).sourceProgram s →
-    Step (installed m site).targetProgram t 0 spawned t' →
+    Policy m fs → framedRel fs (viewFor site plans t) (viewFor site plans s) →
+    LoopCycle site t s → Finite.Safe (runtime m site).sourceProgram s →
+    Step (runtime m site).targetProgram t 0 spawned t' →
     spawned = [] ∧ t'.threads.length = t.threads.length ∧
-      ∃ n s', Finite.Steps (installed m site).sourceProgram s (List.replicate n 0) s' ∧
-        framedRel fs (view site plans t') (view site plans s') ∧
-        Cycling site t'.threads[site.peer + 1]? s'.threads[site.peer + 1]? ∧
+      ∃ n s', Finite.Steps (runtime m site).sourceProgram s (List.replicate n 0) s' ∧
+        framedRel fs (viewFor site plans t') (viewFor site plans s') ∧ LoopCycle site t' s' ∧
         (n = 0 → physicalRank t' 0 < physicalRank t 0) ∧
         ∀ {j : Nat} {f : Footprint}, fs[j]? = some f → ∀ {p : Sparse.Place}, p ∈ f →
           PhaseScheduler.Peer.Keeps p t.state t'.state ∧ PhaseScheduler.Peer.Keeps p s.state s'.state
   returned : ∀ {fs t s i v}, framedRel fs t s → t.threads[i]? = some (.inr v) →
-    ∃ w, s.threads[i]? = some (.inr w) ∧ PhaseScheduler.Peer.Adapter.Observes (installed m site) i t v s w
+    ∃ w, s.threads[i]? = some (.inr w) ∧ PhaseScheduler.Peer.Adapter.Observes (runtime m site) i t v s w
+
+abbrev Operations (m : Model) (site : Site) := OperationsFor m (some site)
+
 
 open PhaseScheduler.Peer.Adapter (MatchesSchedule Observes roundSchedule)
 

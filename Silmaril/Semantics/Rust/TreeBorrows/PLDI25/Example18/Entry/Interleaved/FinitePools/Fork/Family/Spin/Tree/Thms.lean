@@ -9,6 +9,8 @@ import Silmaril.Proofs.Semantics.Rust.TreeBorrows.PLDI25.Example18.Entry.Interle
 import Silmaril.Proofs.Semantics.Rust.TreeBorrows.PLDI25.Example18.Entry.Interleaved.FinitePools.Fork.Family.Spin.Tree.Scoped
 import Silmaril.Proofs.Semantics.Rust.TreeBorrows.PLDI25.Example18.Entry.Interleaved.FinitePools.Fork.Family.Spin.Tree.Init
 import Silmaril.Proofs.Semantics.Rust.TreeBorrows.PLDI25.Example18.Entry.Interleaved.FinitePools.Fork.Family.Spin.Tree.Simulation
+import Silmaril.Proofs.Semantics.Rust.TreeBorrows.PLDI25.Example18.Entry.Interleaved.FinitePools.Fork.Family.Spin.Tree.Caller
+import Silmaril.Proofs.Semantics.Rust.TreeBorrows.PLDI25.Example18.Entry.Interleaved.FinitePools.Fork.Family.Spin.Tree.CallerEntry
 import Silmaril.Proofs.Semantics.Rust.TreeBorrows.PLDI25.Example18.Entry.Interleaved.FinitePools.Fork.Family.Spin.Tree.Adequacy
 
 public section
@@ -387,6 +389,32 @@ theorem returns_for {m : Model} {framedRel : List Footprint → Pool → Pool �
     ∃ w, s.threads[i]? = some (.inr w) ∧ Observes (installed m site) i t v s w :=
   Silmaril.Proofs.Semantics.Rust.TreeBorrows.PLDI25.Example18.Entry.Interleaved.FinitePools.Fork.Family.Spin.Tree.returns_for ops rel found
 
+/-- Match a tree selection with or without the designated legacy spin slot. -/
+theorem ranked_match_step_in {m : Model} {framedRel : List Footprint → Pool → Pool → Prop} {site : Option Site} {fs : List Footprint} {plans : Plans} {t s t' : Pool}
+    {i : Nat} {spawned : List Source.Expr} (ops : OperationsFor m site framedRel) (policy : Policy m fs)
+    (rel : RelatedFor m framedRel site fs plans t s) (safe : Finite.Safe (runtime m site).sourceProgram s)
+    (actual : Step (runtime m site).targetProgram t i spawned t') :
+    ∃ n fs' plans' s', Finite.Steps (runtime m site).sourceProgram s (List.replicate n i) s' ∧
+      Policy m fs' ∧ RelatedFor m framedRel site fs' plans' t' s' ∧
+      t'.threads.length + remaining plans' = t.threads.length + remaining plans ∧
+      (n = 0 → i = 0 ∧ spawned = [] ∧ physicalRank t' i < physicalRank t i) ∧
+      ∀ {k : Nat}, k + 1 ≠ i → k < fs.length → fs'[k]? = fs[k]? ∧ plans'[k]? = plans[k]? :=
+  Silmaril.Proofs.Semantics.Rust.TreeBorrows.PLDI25.Example18.Entry.Interleaved.FinitePools.Fork.Family.Spin.Tree.ranked_match_step_in ops policy rel safe actual
+
+/-- Derive physical progress at a visible caller or peer selection. -/
+theorem progress_in {m : Model} {framedRel : List Footprint → Pool → Pool → Prop} {site : Option Site} {fs : List Footprint} {plans : Plans}
+    {t s : Pool} {i : Nat} {e : Source.Expr} (ops : OperationsFor m site framedRel) (rel : RelatedFor m framedRel site fs plans t s)
+    (safe : Finite.Safe (runtime m site).sourceProgram s) (found : t.threads[i]? = some (.inl e)) :
+    ∃ spawned next, Step (runtime m site).targetProgram t i spawned next :=
+  Silmaril.Proofs.Semantics.Rust.TreeBorrows.PLDI25.Example18.Entry.Interleaved.FinitePools.Fork.Family.Spin.Tree.progress_in ops rel safe found
+
+/-- Observe a return at its original index and shared state. -/
+theorem returns_in {m : Model} {framedRel : List Footprint → Pool → Pool → Prop} {site : Option Site} {fs : List Footprint} {plans : Plans} {t s : Pool}
+    {i : Nat} {v : Source.Result} (ops : OperationsFor m site framedRel) (rel : RelatedFor m framedRel site fs plans t s)
+    (found : t.threads[i]? = some (.inr v)) :
+    ∃ w, s.threads[i]? = some (.inr w) ∧ Observes (runtime m site) i t v s w :=
+  Silmaril.Proofs.Semantics.Rust.TreeBorrows.PLDI25.Example18.Entry.Interleaved.FinitePools.Fork.Family.Spin.Tree.returns_in ops rel found
+
 /-- A return stays observable at the same index in each later physical round. -/
 theorem round_return {program : OpenCall.Program} {start : Pool} (run : Fair.Run program start)
     {k n i : Nat} {v : Source.Result} (before : k ≤ n) (returned : (run.pool k).threads[i]? = some (.inr v)) :
@@ -404,5 +432,45 @@ theorem target_safe_using {m : Model} {framedRel : List Footprint → Pool → P
     (adequate : AdequacyUsing m site framedRel plans t s) : Finite.Safe (installed m site).targetProgram t :=
   Silmaril.Proofs.Semantics.Rust.TreeBorrows.PLDI25.Example18.Entry.Interleaved.FinitePools.Fork.Family.Spin.Tree.target_safe_using adequate
 
+
+open Silmaril.Semantics.Rust.TreeBorrows.PLDI25.Example18.PhaseScheduler (Slot)
+
+/-- A positive peer append preserves the existing caller and shared states. -/
+theorem caller_at_append {phase : Slot → Slot → Prop} {t s : Pool} {j : Nat} {pt ps : Thread}
+    {ct cs : List Source.Expr} (caller : Caller.At phase t s) :
+    Caller.At phase (replaceAndAppend t (j + 1) pt t.state ct) (replaceAndAppend s (j + 1) ps s.state cs) :=
+  Silmaril.Proofs.Semantics.Rust.TreeBorrows.PLDI25.Example18.Entry.Interleaved.FinitePools.Fork.Family.Spin.Tree.caller_at_append caller
+
+/-- The finite tree view retains the caller lookup and shared states. -/
+theorem caller_at_view {phase : Slot → Slot → Prop} (site : Option Site) (plans : Plans) (t s : Pool) :
+    Caller.At phase (viewFor site plans t) (viewFor site plans s) ↔ Caller.At phase t s :=
+  Silmaril.Proofs.Semantics.Rust.TreeBorrows.PLDI25.Example18.Entry.Interleaved.FinitePools.Fork.Family.Spin.Tree.caller_at_view site plans t s
+
+/-- Derive tree operations from the caller and the existing peer frame proofs. -/
+theorem caller_operations {m : Model} {site : Option Site} {phase : Slot → Slot → Prop} {admit : Sparse.Place → Prop}
+    (caller : Caller (runtime m site) phase admit)
+    (tables : site.elim True (fun loop => Family.Spin.Tables (installed m loop) loop)) :
+    OperationsFor m site (CallerFrames (runtime m site) phase admit) :=
+  Silmaril.Proofs.Semantics.Rust.TreeBorrows.PLDI25.Example18.Entry.Interleaved.FinitePools.Fork.Family.Spin.Tree.caller_operations caller tables
+
+/-- Attach the initial caller, peer frames and pending certificates at their physical indices. -/
+theorem assemble_initial {m : Model} {site : Option Site} {phase : Slot → Slot → Prop} {admit : Sparse.Place → Prop}
+    {fs : List Footprint} {plans : Plans} {t s : Pool}
+    (peers : InitialPeersFor m.scalarRel site fs plans t s) (caller : Caller.At phase t s) (sites : AdmittedSites admit fs)
+    (bytes : ∀ {j : Nat} {fp : Footprint} {p : Sparse.Place}, fs[j]? = some fp → p ∈ fp →
+      PublicAt m.scalarRel t.state.heap s.state.heap p.location) :
+    RelatedFor m (CallerFrames (runtime m site) phase admit) site fs plans t s :=
+  Silmaril.Proofs.Semantics.Rust.TreeBorrows.PLDI25.Example18.Entry.Interleaved.FinitePools.Fork.Family.Spin.Tree.assemble_initial peers caller sites bytes
+
+/-- Keep a positive entry prefix or expose the continuation at zero. -/
+theorem entry_position_of_prefix {m : Model} {phase : Slot → Slot → Prop}
+    {t s : Slot} {n : Nat} (pre : PrefixPairFor m phase n t s) :
+    EntryPosition m phase t s :=
+  Silmaril.Proofs.Semantics.Rust.TreeBorrows.PLDI25.Example18.Entry.Interleaved.FinitePools.Fork.Family.Spin.Tree.entry_position_of_prefix pre
+
+/-- Extend any phase caller with selected literal-prefix matching and peer transport. -/
+theorem caller_with_entry {m : Model} {phase : Slot → Slot → Prop} {admit : Sparse.Place → Prop}
+    (caller : Caller m phase admit) : Caller m (EntryPosition m phase) admit :=
+  Silmaril.Proofs.Semantics.Rust.TreeBorrows.PLDI25.Example18.Entry.Interleaved.FinitePools.Fork.Family.Spin.Tree.caller_with_entry caller
 
 end Silmaril.Semantics.Rust.TreeBorrows.PLDI25.Example18.Entry.Interleaved.FinitePools.Fork.Family.Spin.Tree

@@ -176,6 +176,29 @@ theorem canon_spec (c : Nat) (t : KBytes) (ht : t.wf = true) :
   refine ⟨h1, ?_⟩
   rw [canon, h2, List.drop_zero, List.take_of_length_le (by rw [length_toList t ht]; omega)]
 
+theorem canon_eq_of_toList_eq (c : Nat) {a b : KBytes} (ha : a.wf = true) (hb : b.wf = true)
+    (h : a.toList = b.toList) : a.canon c = b.canon c := by
+  have hlen : a.len = b.len := by rw [← length_toList a ha, ← length_toList b hb, h]
+  have read_same (off n : Nat) (inRange : off + n ≤ a.len) : a.read off n = b.read off n := by
+    rw [read_eq a off n ha inRange, read_eq b off n hb (hlen ▸ inRange), h]
+  have aux : ∀ fuel off n, off + n ≤ a.len → a.canonAux c fuel off n = b.canonAux c fuel off n := by
+    intro fuel
+    induction fuel with
+    | zero =>
+      intro off n inRange
+      simp only [canonAux, read_same off n inRange]
+    | succ fuel ih =>
+      intro off n inRange
+      simp only [canonAux]
+      split
+      · rw [read_same off n inRange]
+      · rename_i large
+        have hp := leftLeaves_mul_le large
+        rw [ih _ _ (by omega), ih _ _ (by omega)]
+  simp only [canon]
+  rw [← hlen]
+  exact aux 64 0 a.len (by simp)
+
 /-! ## Equality -/
 
 theorem toList_eq_of_beq : ∀ a b : KBytes, a.beq b = true → a.toList = b.toList

@@ -15,7 +15,7 @@ open Silmaril.Semantics.Rust.TreeBorrows.PLDI25
 open Example18
 open Example18.Entry.Interleaved.FinitePools (Footprint Policy PeerRelated Script)
 open Example18.Entry.Interleaved.FinitePools.Fork
-open Example18.Entry.Interleaved.FinitePools.Fork.Family.Spin (Site)
+open Example18.Entry.Interleaved.FinitePools.Fork.Family.Spin (Site Cycling)
 open Example18.Entry.Interleaved.FinitePools.Fork.Family.Spin.Entry (installed FrameTransport Programs)
 open Example18.Entry.Interleaved.FinitePools.Fork.Family.Spin.Tree
 open PhaseScheduler (Model)
@@ -82,35 +82,34 @@ theorem child_certificate {r : OpenCall.ScalarRel} {program : OpenCall.Program} 
   · simpa only [(prefix_running (start_code childCode)).1] using foundT
   · simpa only [(prefix_running (start_code childCode)).2] using foundS
 
-theorem match_ready_birth_for {m : Model} {framedRel : List Footprint → Pool → Pool → Prop} {site : Site} {fs : List Footprint} {plans : Plans} {t s t' : Pool}
+theorem match_ready_birth_for {m : Model} {framedRel : List Footprint → Pool → Pool → Prop} {site : Option Site} {fs : List Footprint} {plans : Plans} {t s t' : Pool}
     {j : Nat} {plan : Plan} {spawned : List Source.Expr}
     (frames : ∀ {fs t s}, framedRel fs t s → Example18.Entry.Interleaved.FinitePools.Frames m.scalarRel fs t s)
     (append : ∀ {fs t s j parent child pt ps ct cs}, framedRel fs t s → Split fs j parent child →
       PeerRelated m.scalarRel parent pt ps → PeerRelated m.scalarRel child (asThread ct) (asThread cs) →
       framedRel (splitFootprints fs j parent child)
         (replaceAndAppend t (j + 1) pt t.state [ct]) (replaceAndAppend s (j + 1) ps s.state [cs]))
-    (policy : Policy m fs) (rel : RelatedUsing m framedRel site fs plans t s) (atPlan : plans[j]? = some (some plan))
+    (policy : Policy m fs) (rel : RelatedFor m framedRel site fs plans t s) (atPlan : plans[j]? = some (some plan))
     (readyT : t.threads[j + 1]? = some (.inl plan.forkTarget))
     (readyS : s.threads[j + 1]? = some (.inl plan.forkSource))
-    (actual : Step (installed m site).targetProgram t (j + 1) spawned t') :
+    (actual : Step (runtime m site).targetProgram t (j + 1) spawned t') :
     spawned = [plan.shallow.childT] ∧ Policy m (splitFootprints fs j plan.shallow.parent plan.shallow.child) ∧
-      ∃ s', Family.Birth (installed m site).sourceProgram (j + 1) plan.shallow t s t' s' ∧
-        RelatedUsing m framedRel site (splitFootprints fs j plan.shallow.parent plan.shallow.child) (consume plans j plan) t' s' ∧
+      ∃ s', Family.Birth (runtime m site).sourceProgram (j + 1) plan.shallow t s t' s' ∧
+        RelatedFor m framedRel site (splitFootprints fs j plan.shallow.parent plan.shallow.child) (consume plans j plan) t' s' ∧
         remaining (consume plans j plan) + 1 = remaining plans := by
   have cert := rel.atPending atPlan
-  have notLoop : j ≠ site.peer := by
-    intro eq
-    rw [eq, rel.loopOrdinary] at atPlan
-    cases atPlan
-  have loopIndex : j + 1 ≠ site.peer + 1 := fun eq => notLoop (Nat.succ.inj eq)
-  have length := view_frames_length (m := m) (frames rel.framed)
-  have loopBound := (List.getElem?_eq_some_iff.mp rel.loopPlace).1
+  have notLoop := not_loop rel.loopOrdinary atPlan
+  have length := viewFor_frames_length (m := m) (frames rel.framed)
+  have loopBound : ∀ loop, site = some loop → loop.peer < fs.length := by
+    intro loop marked
+    subst site
+    exact (List.getElem?_eq_some_iff.mp rel.loopPlace).1
   obtain ⟨rfl, rfl⟩ := fork_selected_inv readyT actual
   let nextT : Thread := .inl (seq (.val [.poison]) plan.shallow.parentT)
   let nextS : Thread := .inl (seq (.val [.poison]) plan.shallow.parentS)
   let t' := replaceAndAppend t (j + 1) nextT t.state [plan.shallow.childT]
   let s' := replaceAndAppend s (j + 1) nextS s.state [plan.shallow.childS]
-  have source : Step (installed m site).sourceProgram s (j + 1) [plan.shallow.childS] s' :=
+  have source : Step (runtime m site).sourceProgram s (j + 1) [plan.shallow.childS] s' :=
     fork_selected readyS
   have split : Split fs j plan.shallow.parent plan.shallow.child :=
     ⟨cert.footprint, (certified_split cert.certified).2.1⟩
@@ -119,31 +118,46 @@ theorem match_ready_birth_for {m : Model} {framedRel : List Footprint → Pool �
     ⟨Fair.steps_other (.cons actual .refl) old (by simpa using other),
       Fair.steps_other (.cons source .refl) (by omega) (by simpa using other)⟩
   have lengthEq := length.1.trans length.2.symm
-  have birth : Family.Birth (installed m site).sourceProgram (j + 1) plan.shallow t s t' s' :=
+  have birth : Family.Birth (runtime m site).sourceProgram (j + 1) plan.shallow t s t' s' :=
     ⟨source, ⟨rfl, rfl⟩, ⟨append_length .., append_length ..⟩,
       ⟨append_child .., lengthEq.symm ▸ append_child s (j + 1) nextS plan.shallow.childS⟩, oldLookups⟩
   have frame := append rel.framed split (parent_pair cert.certified) (child_pair cert.certified)
+  simp only [viewFor_state] at frame
   have viewT := view_append site plans plan t j nextT plan.shallow.childT
-    (by rw [length.1, rel.length]) (by omega) loopIndex
+    (by rw [length.1, rel.length]) (fun loop mark => by have := loopBound loop mark; omega) notLoop
   have viewS := view_append site plans plan s j nextS plan.shallow.childS
-    (by rw [length.2, rel.length]) (by omega) loopIndex
+    (by rw [length.2, rel.length]) (fun loop mark => by have := loopBound loop mark; omega) notLoop
   change framedRel _
-    (replaceAndAppend (view site plans t) (j + 1)
+    (replaceAndAppend (viewFor site plans t) (j + 1)
       (if plan.parentNext.isSome then .inr (.val []) else nextT) t.state
       [if plan.next.isSome then .val [] else plan.shallow.childT])
-    (replaceAndAppend (view site plans s) (j + 1)
+    (replaceAndAppend (viewFor site plans s) (j + 1)
       (if plan.parentNext.isSome then .inr (.val []) else nextS) s.state
       [if plan.next.isSome then .val [] else plan.shallow.childS]) at frame
   rw [← viewT, ← viewS] at frame
   refine ⟨rfl, split_policy policy split, s', birth, ⟨?_, frame, ?_, ?_, ?_, ?_⟩, consume_births atPlan⟩
   · simp [consume_length, splitFootprints, rel.length]
-  · rw [splitFootprints, List.getElem?_append_left (by simpa using loopBound), List.getElem?_set_ne notLoop]
-    exact rel.loopPlace
-  · rw [consume_other _ (by rw [rel.length]; exact loopBound) notLoop.symm]
-    exact rel.loopOrdinary
-  · have kept := oldLookups (site.peer + 1) (by omega) loopIndex.symm
-    rw [kept.1, kept.2]
-    exact rel.loop
+  · cases site with
+    | none => trivial
+    | some loop =>
+      change (splitFootprints fs j plan.shallow.parent plan.shallow.child)[loop.peer]? = some [loop.place]
+      rw [splitFootprints, List.getElem?_append_left (by simpa using loopBound loop rfl),
+        List.getElem?_set_ne (notLoop loop rfl)]
+      exact rel.loopPlace
+  · cases site with
+    | none => trivial
+    | some loop =>
+      change (consume plans j plan)[loop.peer]? = some none
+      rw [consume_other _ (by rw [rel.length]; exact loopBound loop rfl) (notLoop loop rfl).symm]
+      exact rel.loopOrdinary
+  · cases site with
+    | none => trivial
+    | some loop =>
+      have bound := loopBound loop rfl
+      have kept := oldLookups (loop.peer + 1) (by omega) (fun eq => notLoop loop rfl (Nat.succ.inj eq.symm))
+      change Cycling loop _ _
+      rw [kept.1, kept.2]
+      exact rel.loop
   · intro k other found
     have bound := (List.getElem?_eq_some_iff.mp found).1
     rw [consume_length] at bound
@@ -186,19 +200,19 @@ theorem match_ready_birth_for {m : Model} {framedRel : List Footprint → Pool �
         · rw [kept.1, kept.2]
           exact oldCert.code
 
-theorem match_birth_for {m : Model} {framedRel : List Footprint → Pool → Pool → Prop} {site : Site} {fs : List Footprint} {plans : Plans} {t s t' : Pool}
+theorem match_birth_for {m : Model} {framedRel : List Footprint → Pool → Pool → Prop} {site : Option Site} {fs : List Footprint} {plans : Plans} {t s t' : Pool}
     {j : Nat} {plan : Plan} {spawned : List Source.Expr}
     (frames : ∀ {fs t s}, framedRel fs t s → Example18.Entry.Interleaved.FinitePools.Frames m.scalarRel fs t s)
     (append : ∀ {fs t s j parent child pt ps ct cs}, framedRel fs t s → Split fs j parent child →
       PeerRelated m.scalarRel parent pt ps → PeerRelated m.scalarRel child (asThread ct) (asThread cs) →
       framedRel (splitFootprints fs j parent child)
         (replaceAndAppend t (j + 1) pt t.state [ct]) (replaceAndAppend s (j + 1) ps s.state [cs]))
-    (policy : Policy m fs) (rel : RelatedUsing m framedRel site fs plans t s) (atPlan : plans[j]? = some (some plan))
-    (actual : Step (installed m site).targetProgram t (j + 1) spawned t')
+    (policy : Policy m fs) (rel : RelatedFor m framedRel site fs plans t s) (atPlan : plans[j]? = some (some plan))
+    (actual : Step (runtime m site).targetProgram t (j + 1) spawned t')
     (nonempty : spawned ≠ []) :
     spawned = [plan.shallow.childT] ∧ Policy m (splitFootprints fs j plan.shallow.parent plan.shallow.child) ∧
-      ∃ s', Family.Birth (installed m site).sourceProgram (j + 1) plan.shallow t s t' s' ∧
-        RelatedUsing m framedRel site (splitFootprints fs j plan.shallow.parent plan.shallow.child) (consume plans j plan) t' s' ∧
+      ∃ s', Family.Birth (runtime m site).sourceProgram (j + 1) plan.shallow t s t' s' ∧
+        RelatedFor m framedRel site (splitFootprints fs j plan.shallow.parent plan.shallow.child) (consume plans j plan) t' s' ∧
         remaining (consume plans j plan) + 1 = remaining plans := by
   obtain ⟨eT, eS, lookupT, lookupS, code⟩ := (rel.atPending atPlan).code
   rcases pending_edges (frames rel.framed) (rel.atPending atPlan) code with ⟨rfl, rfl⟩ | ⟨_, _, _, _, edgeT, _⟩

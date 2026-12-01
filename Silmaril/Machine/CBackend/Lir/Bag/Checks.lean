@@ -1,6 +1,7 @@
 module
 
 import Silmaril.Machine.CBackend.Lir.Bag.Thms
+import Silmaril.Machine.CBackend.Lir.Bag.Translation.Thms
 
 namespace Silmaril.Machine.Lir.Bag.Checks
 
@@ -28,7 +29,7 @@ private theorem owned : bag.Owns 0 := ⟨caller, by simp [bag, Bag.ofInventory, 
 
 /-- The concrete call executes a provider body, returns to its caller, and
 records the provider receipt before the public return. -/
-example : bag.Run link watch start [⟨(), 1, [], [42], memory, memory⟩] [42] memory := by
+private theorem watchedRun : bag.Run link watch start [⟨(), 1, [], [42], memory, memory⟩] [42] memory := by
   refine .invoke (entry := entered) (last := last) (resume := resumed)
     owned rfl rfl rfl rfl rfl ?_ rfl rfl rfl ⟨rfl, rfl, rfl⟩ (.ret owned rfl)
   refine .single ⟨by decide, by decide, ?_, rfl⟩
@@ -36,6 +37,33 @@ example : bag.Run link watch start [⟨(), 1, [], [42], memory, memory⟩] [42] 
   have bad : some (Code.instr (.op (.const () 42))) = some (Code.instr (.call g args results)) :=
     fetched
   cases bad
+
+private def combined : Bag Unit Unit := ⟨[(0, caller), (1, provider)], bag.entry⟩
+
+private theorem watchTarget {f : FuncId} {hook : Unit} (watched : watch f = some hook) : f = 1 := by
+  by_contra different
+  simp [watch, different] at watched
+
+/-- Internalizing the provider retains the real call and result, and hides its receipt. -/
+example : combined.Run link (fun _ => (none : Option Unit)) start [] [42] memory := by
+  have imports : bag.Imports link watch := by
+    intro f hook watched
+    have target := watchTarget watched
+    subst f
+    refine ⟨List.mem_cons_self, ?_⟩
+    intro g member
+    have eq : g = 1 := List.mem_singleton.mp member
+    subst g
+    exact ⟨by simp [bag, Bag.Owns, Bag.ofInventory, inventory], rfl, fun _ => rfl⟩
+  exact watchedRun.internalize imports
+    (fun {f} ⟨body, listed⟩ => ⟨body, by
+      change (f, body) ∈ [(0, caller)] ++ [(1, provider)]
+      exact List.mem_append.mpr (.inl listed)⟩)
+    (fun _ => false)
+    (fun f _ watched _ g member => by
+      have target := watchTarget watched
+      have eq : g = f := List.mem_singleton.mp member
+      exact ⟨provider, by simp [combined, eq, target]⟩)
 
 private def trap : Func Unit := ⟨[], 0, [⟨[], .trap⟩]⟩
 private def trapBag : Bag Unit Unit := ⟨[(0, trap)], fun _ => some 0⟩

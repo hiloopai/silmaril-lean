@@ -188,6 +188,24 @@ private theorem external_incl (E : ExternalCtx) (α β : Lft) (mem : (α, β) �
 
 variable [ElemG GF (constOF RefCellGhost)]
 
+theorem wp_ref_deref_call (E : ExternalCtx) (L : LocalCtx) (α β : Lft)
+    (ty : PackedType GF) (alive : LocalLifetimeAlive (GF := GF) E L α) (tid : NaInvPoolName)
+    (k x : Value) (post : Value → IProp GF) :
+    ⊢ lftCtx -∗ externalCtx E -∗ lft_incl G.atomicName α β -∗
+      NonAtomicInvariant.own tid ⊤ -∗ localCtx L -∗ packedBox (sharedRef α (refType β ty)) tid [x] -∗
+      (∀ r : Value, NonAtomicInvariant.own tid ⊤ -∗ localCtx L -∗
+        packedBox (sharedRef α ty) tid [r] -∗ WP (Expr.app k.toExpr [r.toExpr]) {{ post }}) -∗
+      WP (Expr.app refDeref.toExpr [k.toExpr, x.toExpr]) {{ post }} := by
+  have beta : (▷ WP (refDerefBody k.toExpr x.toExpr) {{ post }}) ⊢
+      WP (Expr.app refDeref.toExpr [k.toExpr, x.toExpr]) {{ post }} :=
+    wp_rec_values .anon [.named "return", .named "x"] _ refDeref.closed [k, x] (deref_body_subst k x) post
+  iintro #HLft #HE #Hincl Hpool HL Hbox Hret
+  iapply beta
+  inext
+  iapply wp_deref_body E L α β (sharedRef α (refType β ty)) (sharedRef α ty)
+    rfl rfl (shr_shape α (refType β ty)) (fun tid l q => wp_ref_deref_read α β ty tid l q ⊤)
+    alive tid k x post $$ HLft HE Hincl Hpool HL Hbox Hret
+
 theorem wp_refmut_derefmut_call (E : ExternalCtx) (L : LocalCtx) (α β : Lft)
     (ty : PackedType GF) (alive : LocalLifetimeAlive (GF := GF) E L α) (tid : NaInvPoolName)
     (k x : Value) (post : Value → IProp GF) :

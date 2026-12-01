@@ -200,6 +200,7 @@ def main():
     BATCH_B["run"]("python3", "-B", HERE / "source.py", build)
     out.mkdir(parents=True, exist_ok=True)
     prove(out)
+    (out / "checked-records.json").write_text(json.dumps(actual, indent=2, sort_keys=True) + "\n")
     print("Four C-generated contracts, eight checked machine bodies")
 
 

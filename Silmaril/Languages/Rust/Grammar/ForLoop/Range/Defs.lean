@@ -4,7 +4,7 @@ public import Silmaril.Languages.Rust.Grammar.ForLoop.Defs
 public import Silmaril.Languages.Rust.Grammar.Range.Defs
 
 /-!
-# Opt-in range iterators in unlabeled for loops
+# Opt-in range iterators in for loops
 
 The selected entry is separate from the ordinary expression grammar.
 The iterator is a range of optional bare decimal bounds, with the
@@ -22,9 +22,10 @@ structure RangeForHeader where
   pattern : Pattern
   inSpan : Span
   iterator : RangeExpr
+  label : Option LoopLabel := none
 
 def RangeForHeader.span (header : RangeForHeader) : Span :=
-  ⟨header.keywordSpan.startByte, header.iterator.span.endByte⟩
+  ⟨forLoopStartByte header.label header.keywordSpan, header.iterator.span.endByte⟩
 
 /-- The separate result of the range-for entry. The body keeps the
 existing legacy block carrier. -/
@@ -35,7 +36,7 @@ structure RangeForLoop where
   body : Block
 
 def RangeForLoop.span (loop : RangeForLoop) : Span :=
-  ⟨loop.header.keywordSpan.startByte, loop.closeBrace.endByte⟩
+  ⟨forLoopStartByte loop.header.label loop.header.keywordSpan, loop.closeBrace.endByte⟩
 
 /-- A decimal range occupies the entire iterator slice. Its exact
 remainder begins at the body group. -/
@@ -46,15 +47,15 @@ inductive RangeForIteratorPrefix : List TokenTree → RangeExpr → List TokenTr
       RangeForIteratorPrefix (trees ++ .group .brace openBrace closeBrace children :: suffix)
         iterator (.group .brace openBrace closeBrace children :: suffix)
 
-/-- The selected header consumes the keyword, shared pattern and `in`,
-and the range, leaving the body group in the suffix. -/
+/-- The selected header consumes the optional loop label, `for`, shared
+pattern, `in`, and the range, leaving the entire body group in the suffix. -/
 inductive RangeForHeaderPrefix : List TokenTree → RangeForHeader → List TokenTree → Prop where
-  | header {keyword inSpan : Span} {trees iteratorInput rest : List TokenTree}
-      {pattern : Pattern} {iterator : RangeExpr} :
-      ForPatternHead trees pattern inSpan iteratorInput →
+  | header {keyword inSpan : Span} {trees patternInput iteratorInput rest : List TokenTree}
+      {label : Option LoopLabel} {pattern : Pattern} {iterator : RangeExpr} :
+      ForStart trees label keyword patternInput →
+      ForPatternHead patternInput pattern inSpan iteratorInput →
       RangeForIteratorPrefix iteratorInput iterator rest →
-      RangeForHeaderPrefix (.leaf keyword (.word "for") :: trees)
-        ⟨keyword, pattern, inSpan, iterator⟩ rest
+      RangeForHeaderPrefix trees ⟨keyword, pattern, inSpan, iterator, label⟩ rest
 
 /-- A selected header with its scoped legacy body and exact outer suffix. -/
 inductive RangeForPrefix : List TokenTree → RangeForLoop → List TokenTree → Nat → Prop where

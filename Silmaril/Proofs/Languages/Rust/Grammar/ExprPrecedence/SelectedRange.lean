@@ -261,6 +261,38 @@ private theorem callArguments_written {eof exprFuel listFuel : Nat} {trees : Lis
       simp [commaList, withFollowingComma, child inner, punct, require, ih tail,
         bind, Except.bind, pure, Except.pure]
 
+private theorem selectedParenMethods_stop {argFuel chainFuel eof : Nat}
+    {receiver : SelectedRangeGroup} {trees : List TokenTree}
+    (absent : ¬ BeginsSelectedParenMethod trees) :
+    selectedParenMethods (parseRangeEnabled argFuel) argFuel chainFuel receiver ⟨trees, eof⟩ =
+      .ok (receiver, ⟨trees, eof⟩) := by
+  rw [selectedParenMethods]
+  split
+  · rename_i shape
+    exact (absent (by
+      change BeginsSelectedParenMethod (Cursor.trees ⟨trees, eof⟩)
+      rw [shape]
+      exact .method)).elim
+  · rfl
+
+private theorem selectedParenMethods_written {argFuel chainFuel eof count : Nat}
+    {receiver result : SelectedRangeGroup} {trees rest : List TokenTree}
+    (child : ChildStep argFuel)
+    (derives : SelectedParenMethodsPrefix argFuel chainFuel receiver trees result rest count) :
+    selectedParenMethods (parseRangeEnabled argFuel) argFuel chainFuel receiver ⟨trees, eof⟩ =
+      .ok (result, ⟨rest, eof⟩) := by
+  induction chainFuel generalizing receiver trees result rest count with
+  | zero =>
+    cases derives with
+    | stop absent => exact selectedParenMethods_stop absent
+  | succ fuel ih =>
+    cases derives with
+    | stop absent => exact selectedParenMethods_stop absent
+    | next written arguments more =>
+      rw [selectedParenMethods]
+      simp [ident_written written eof, groupList, callArguments_written child arguments,
+        ih more, bind, Except.bind, Except.map]
+
 private theorem selectedTight_written {fuel eof : Nat} {trees rest : List TokenTree}
     {result : SelectedRangeOperand} (child : ChildStep fuel)
     (derives : SelectedTightPrefix eof fuel trees result rest) :
@@ -281,9 +313,10 @@ private theorem selectedTight_written {fuel eof : Nat} {trees rest : List TokenT
           exact (unmarked.1 ⟨op, cl, _, _, groupTokens_shape splitGroup,
             (hasParenRangeDot_iff _).mp seen⟩).elim
       simp [skip, found, bind, Except.bind, pure, Except.pure]
-  | paren marked inner =>
+  | paren marked inner suffixChain =>
     simp [selectedTight, markedCall, markedQualifiedCall, groupTokens,
       (hasParenRangeDot_iff _).mpr marked, child inner,
+      selectedParenMethods_written (eof := eof) child suffixChain,
       finish, bind, Except.bind, pure, Except.pure]
   | call name marked arguments =>
     simp [selectedTight, markedCall, (hasParenRangeDot_iff _).mpr marked, ident_written name eof, groupList,
@@ -346,14 +379,67 @@ public theorem expressionPrefix_ranges_of_derivation {fuel eof : Nat} {trees res
     expressionPrefix .ranges fuel eof trees = .ok (expr, rest) := by
   simp [expressionPrefix, rangeEnabled_written derives, bind, Except.bind, pure, Except.pure]
 
-public theorem expressionPrefix_ranges_paren_of_child {fuel eof : Nat} {opening closing : Span}
-    {children rest : List TokenTree} {inner : RangeEnabledExpr}
+public theorem expressionPrefix_ranges_paren_method_chain_of_child {fuel eof count : Nat}
+    {opening closing : Span} {children afterParen rest : List TokenTree}
+    {inner : RangeEnabledExpr} {receiver : SelectedRangeGroup}
     (marked : ParenRangeDot children)
     (child : SelectedExprPrefix closing.startByte fuel children inner [])
+    (suffixChain : SelectedParenMethodsPrefix fuel fuel
+      (.paren opening closing inner) afterParen receiver rest count)
     (noDot : ¬ RangeDotPrefix rest) (noAssign : ¬ ∃ suffix, AssignmentToken rest suffix) :
-    expressionPrefix .ranges (fuel + 1) eof (.group .paren opening closing children :: rest) =
-      .ok (.group (.paren opening closing inner), rest) :=
-  expressionPrefix_ranges_of_derivation (.group noDotAtGroup (.paren marked child) noDot noAssign)
+    expressionPrefix .ranges (fuel + 1) eof (.group .paren opening closing children :: afterParen) =
+      .ok (.group receiver, rest) :=
+  expressionPrefix_ranges_of_derivation (.group noDotAtGroup (.paren marked child suffixChain) noDot noAssign)
+
+public theorem expressionPrefix_ranges_paren_postfix_of_child {fuel eof : Nat}
+    {opening closing : Span} {children afterParen rest : List TokenTree}
+    {inner : RangeEnabledExpr} {receiver : SelectedRangeGroup}
+    (marked : ParenRangeDot children)
+    (child : SelectedExprPrefix closing.startByte fuel children inner [])
+    (suffixStep : SelectedParenMethodPrefix fuel (.paren opening closing inner) afterParen receiver rest)
+    (noMore : ¬ BeginsSelectedParenMethod rest)
+    (noDot : ¬ RangeDotPrefix rest) (noAssign : ¬ ∃ suffix, AssignmentToken rest suffix) :
+    expressionPrefix .ranges (fuel + 1) eof (.group .paren opening closing children :: afterParen) =
+      .ok (.group receiver, rest) := by
+  have chain : ∃ count, SelectedParenMethodsPrefix fuel fuel
+      (.paren opening closing inner) afterParen receiver rest count := by
+    cases suffixStep with
+    | omitted absent => exact ⟨0, .stop absent⟩
+    | method written arguments =>
+      cases fuel with
+      | zero => cases arguments
+      | succ fuel => exact ⟨1, .next written arguments (.stop noMore)⟩
+  obtain ⟨_, derives⟩ := chain
+  exact expressionPrefix_ranges_paren_method_chain_of_child marked child derives noDot noAssign
+
+private theorem selectedParenMethods_count_le {argFuel chainFuel count : Nat}
+    {receiver result : SelectedRangeGroup} {trees rest : List TokenTree}
+    (derives : SelectedParenMethodsPrefix argFuel chainFuel receiver trees result rest count) :
+    count ≤ chainFuel := by
+  induction chainFuel generalizing receiver trees result rest count with
+  | zero => cases derives; exact Nat.le_refl 0
+  | succ fuel ih =>
+    cases derives with
+    | stop => exact Nat.zero_le _
+    | next _ _ tail => exact Nat.succ_le_succ (ih tail)
+
+public theorem selectedParenMethods_chainFuel_iff {argFuel oldFuel newFuel count : Nat}
+    {receiver result : SelectedRangeGroup} {trees rest : List TokenTree}
+    (derives : SelectedParenMethodsPrefix argFuel oldFuel receiver trees result rest count) :
+    SelectedParenMethodsPrefix argFuel newFuel receiver trees result rest count ↔ count ≤ newFuel := by
+  refine ⟨selectedParenMethods_count_le, ?_⟩
+  induction oldFuel generalizing receiver trees result rest count newFuel with
+  | zero =>
+    cases derives with
+    | stop absent => intro _; exact .stop absent
+  | succ fuel ih =>
+    intro enough
+    cases derives with
+    | stop absent => exact .stop absent
+    | next written arguments tail =>
+      cases newFuel with
+      | zero => exact (Nat.not_succ_le_zero _ enough).elim
+      | succ fuel => exact .next written arguments (ih tail (Nat.le_of_succ_le_succ enough))
 
 public theorem expressionPrefix_ranges_call_of_arguments {fuel eof : Nat}
     {nameSpan opening closing : Span} {spelling : String} {callee : Ident}

@@ -64,4 +64,19 @@ theorem cfgDispatch_of_exit_state_square {E A B D X : V} (out : B ⟶ D) (h : A 
   Silmaril.Proofs.SSA.Isotope.LambdaSSA.Categorical.NestedCfgExits.dispatch_exit_state_square J
     out h entry small wide comm
 
+/-- Transport a CFG dispatcher along pure maps on its captured context,
+recursive state and ordered result. The entry and loop step each supply
+their own commuting square. -/
+theorem cfgDispatch_of_context_state_exit_square
+    {E E' A A' B B' : V} (env : E ⟶ E') (state : A ⟶ A') (out : B ⟶ B')
+    (ent : J.obj E ⟶ J.obj (B ⨿ A)) (ent' : J.obj E' ⟶ J.obj (B' ⨿ A'))
+    (step : J.obj (E ⊗ A) ⟶ J.obj (B ⨿ A))
+    (step' : J.obj (E' ⊗ A') ⟶ J.obj (B' ⨿ A'))
+    (entrySquare : ent ≫ J.map (coprod.map out state) = J.map env ≫ ent')
+    (stepSquare : step ≫ J.map (coprod.map out state) = J.map (env ⊗ₘ state) ≫ step') :
+    caseWithContext J ent (J.map (snd E B)) (contextualLoop J step) ≫ J.map out =
+      J.map env ≫ caseWithContext J ent' (J.map (snd E' B')) (contextualLoop J step') :=
+  Silmaril.Proofs.SSA.Isotope.LambdaSSA.Categorical.NestedCfgExits.dispatch_context_state_exit_square
+    J env state out ent ent' step step' entrySquare stepSquare
+
 end Silmaril.Isotope.LambdaSSA.Semantics.Categorical

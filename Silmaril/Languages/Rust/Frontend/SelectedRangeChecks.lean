@@ -197,7 +197,7 @@ private theorem openRangeInterior : SelectedExprPrefix 3 1 openRangeChild openRa
 example : Parser.expressionPrefix .ranges 2 10
       (.group .paren ⟨0, 1⟩ ⟨3, 4⟩ openRangeChild :: outerSuffix) =
     .ok (.group (.paren ⟨0, 1⟩ ⟨3, 4⟩ openRangeExpr), outerSuffix) :=
-  expressionPrefix_ranges_paren_of_child openRangeMarked openRangeInterior (noDots rfl)
+  expressionPrefix_ranges_paren_of_child openRangeMarked openRangeInterior (by intro h; cases h) (noDots rfl)
     (by rintro ⟨_, written⟩; cases written)
 
 example : fromSource .ranges 2 "(..); next" =
@@ -219,8 +219,8 @@ example : failure "(1..2..3)" =
 example : failure "(1..2)..(3..4)..5" =
     some (.unsupported, ⟨14, 16⟩, "chained range expressions are outside this expression profile") := by cbv
 example : failure "&(1..2)" = some (.trailingInput, ⟨3, 4⟩, "trailing input") := by cbv
-example : failure "(1..2).count()" = some (.trailingInput, ⟨6, 7⟩, "trailing input") := by cbv
-example : failure "(1..2)..(3..4).count()" =
+example : failure "(1..2).start" = some (.trailingInput, ⟨6, 7⟩, "trailing input") := by cbv
+example : failure "(1..2)..(3..4).start" =
     some (.expected, ⟨14, 15⟩, "expected end of range expression") := by cbv
 example : failure "(1..2)=x" =
     some (.unsupported, ⟨6, 7⟩, "selected range group cannot be an assignment target") := by cbv

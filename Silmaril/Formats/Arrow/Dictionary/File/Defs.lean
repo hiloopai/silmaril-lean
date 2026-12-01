@@ -37,17 +37,20 @@ structure Observation where
 
 /-- A footer descriptor paired with its original modern envelope and typed
 message. Body decoding uses only these checked extents. -/
-structure CheckedBlock (limits : Limits) (input : KBytes) (descriptor : FileBlock) where
+abbrev BatchParser := Arrow.Limits → KBytes → Except Arrow.Error BatchMessage
+
+structure CheckedBlock (limits : Limits) (input : KBytes) (descriptor : FileBlock)
+    (parse : BatchParser := readBatchMessage) where
   message : BatchMessage
   envelope : readEnvelope limits.ipc input descriptor.offset =
     .ok (.metadata (descriptor.metadataLength - 8))
-  metadata : readBatchMessage limits.ipc
+  metadata : parse limits.ipc
     (input.slice (descriptor.offset + 8) (descriptor.metadataLength - 8)) = .ok message
   bodyLength : message.bodyLength = descriptor.bodyLength
 
-structure RecordBlock (limits : Limits) (input : KBytes) where
+structure RecordBlock (limits : Limits) (input : KBytes) (parse : BatchParser := readBatchMessage) where
   descriptor : FileBlock
-  block : CheckedBlock limits input descriptor
+  block : CheckedBlock limits input descriptor parse
   kind : block.message.kind = .record
 
 /-- The checked record vector and the dictionary shared by all its records. -/
@@ -105,15 +108,15 @@ def checkLayoutWith {Role Failure : Type} (onEos : Nat → Arrow.Error → Failu
 
 def checkLayout := checkLayoutWith OpenError.eos OpenError.descriptor
 
-def checkBlockWith {Failure : Type} (onDescriptor : Arrow.Error → Failure)
+def checkBlockUsing {Failure : Type} (parse : BatchParser) (onDescriptor : Arrow.Error → Failure)
     (onMessage : Stream.Error → Failure) (limits : Limits) (input : KBytes) (descriptor : FileBlock) :
-    Except Failure (CheckedBlock limits input descriptor) := do
+    Except Failure (CheckedBlock limits input descriptor parse) := do
   match envelope : readEnvelope limits.ipc input descriptor.offset with
   | .error cause => throw (onMessage (.envelope cause))
   | .ok .eos => throw (onDescriptor (.malformed .schemaOrder))
   | .ok (.metadata size) =>
     if extent : 8 + size = descriptor.metadataLength then
-      match metadata : readBatchMessage limits.ipc (input.slice (descriptor.offset + 8) size) with
+      match metadata : parse limits.ipc (input.slice (descriptor.offset + 8) size) with
       | .error cause => throw (onMessage (.metadata cause))
       | .ok message =>
         if bodyLength : message.bodyLength = descriptor.bodyLength then
@@ -124,6 +127,8 @@ def checkBlockWith {Failure : Type} (onDescriptor : Arrow.Error → Failure)
           throw (onDescriptor (.malformed .bodyLength))
     else
       throw (onDescriptor (.malformed .metadataLength))
+
+def checkBlockWith {Failure : Type} := checkBlockUsing (Failure := Failure) readBatchMessage
 
 def checkBlock (limits : Limits) (input : KBytes) (role : BlockRole) (descriptor : FileBlock) :
     Except OpenError (CheckedBlock limits input descriptor) :=

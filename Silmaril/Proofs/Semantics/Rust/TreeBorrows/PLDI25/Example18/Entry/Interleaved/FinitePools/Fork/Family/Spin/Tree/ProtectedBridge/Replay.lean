@@ -334,7 +334,7 @@ private theorem tail_code {m : Model} {reads : Sparse.Place → Prop} {t s : Slo
     cases running
     refine ⟨?_, rest_g_code m⟩
     cases pending with
-    | flat _ body =>
+    | certified _ body =>
       cases body with
       | dispatch => exact call_g_code m
       | body h => exact body_code h

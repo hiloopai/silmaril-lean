@@ -45,8 +45,9 @@ the close reports an empty expected-end span at the closing byte, and a
 comma left by a range is trailing input inside the group. The parser then
 consumes the single parenthesis tree and resumes at its original outer
 siblings. An outer range still needs EOF, comma, or semicolon after its
-endpoint. A standalone group leaves any following nonassignment,
-nonrange siblings for the caller. The complete entry reports those siblings
+endpoint. A standalone group leaves following siblings for the caller
+after any admitted method suffix and in the absence of assignment or range
+punctuation. The complete entry reports those siblings
 as trailing input. A plain assignment sign after a selected group is rejected
 as an unsupported target at the sign.
 
@@ -117,6 +118,52 @@ the already checked `SelectedCallArguments` relation and unchanged outer
 siblings when no range or assignment follows. `expressionPrefix_ranges_iff`
 covers the composed range endpoint. [Qualified call checks](../../Silmaril/Languages/Rust/Frontend/SelectedQualifiedCallChecks.lean)
 
+## Plain method chains on a selected parenthesis
+
+[#6652](https://github.com/hiloopai/silmaril-lean/pull/6652) lists further
+same-level suffixes in its expression gap. Within selected composition,
+the first tractable extension is to repeat #6637's existing plain method
+envelope. Extending receivers to bare or qualified calls would add other
+continuation entry points. Fields, turbofish, computed calls and other
+postfix families require additional grammar. The separately ranked Cell
+work requires resolution and lowering beyond this syntax slice.
+
+A marked parenthesis receiver admits a chain of dot, method identifier,
+and parenthesis argument-group suffixes. Each next method wraps the
+previous result, so AST nesting follows the written order. The parser
+keeps the receiver, every dot span and spacing, each identifier, both
+argument delimiters, argument ASTs and written commas. The receiver and
+each argument group finish at their own closing byte. The chain can itself
+serve as a tight range endpoint, with the outer range operator handled
+after the last supported suffix.
+
+The expression driver's decremented fuel seeds both the argument and
+chain budgets. One chain step is spent per method. The method arguments
+retain the same expression fuel and fresh argument-list budget at each
+step. A derivable argument list still needs one list step beyond its
+comma count. A derived chain needs exactly its number of methods at fixed
+argument fuel, with no extra step to stop. A complete next method
+envelope at zero chain fuel reports exhaustion at its dot.
+
+An incomplete or excluded envelope, including field access, split dots,
+wrong argument groups, turbofish and bare invocation, stops the chain and
+leaves the whole suffix. A complete envelope with an invalid method name
+fails at that name. Malformed arguments keep their child diagnostics and
+close-byte EOF. Bare-name and trait-qualified selected calls retain their
+existing untouched postfix siblings. Legacy operands use the legacy
+postfix parser.
+
+`SelectedParenMethodsPrefix` independently specifies the left-to-right
+chain, method count and exact remainder.
+`expressionPrefix_ranges_paren_method_chain_of_child` composes it with
+the receiver derivation, and `selectedParenMethods_chainFuel_iff` proves
+the budget threshold for a derivable chain at fixed argument fuel.
+`expressionPrefix_ranges_paren_postfix_of_child` still covers zero or
+one method with the explicit premise that the remaining siblings do
+not start a further plain method. The parenthesis-only theorem retains
+its existing premise and `expressionPrefix_ranges_iff` composes chains
+used as tight range endpoints. [Selected chain checks](../../Silmaril/Languages/Rust/Frontend/SelectedParenMethodChainChecks.lean)
+
 ## Compatibility and proof scope
 
 The `.legacy` selections are equal to the original source, grouped and
@@ -169,7 +216,8 @@ the legacy atom and argument delegates.
 
 Unselected calls, unary operands, and block bodies retain their legacy child
 grammar. Other qualified forms such as `<T>::f` or `<Self as Tr>::f`,
-module paths, computed or generic callees, method argument lists, postfix application to a selected operand, tuples,
+module paths, computed or generic callees, method postfix on selected bare
+or qualified calls, field access, and tuples,
 range assignment targets, unparenthesized nested or chained ranges, and
 richer operators are outside this slice. Type, place and other semantic
 validation and lowering are also outside it.
@@ -188,9 +236,8 @@ to a range fail at root parsing in the reproduced cases. Rust parses
 selected layer excludes that unparenthesized prefix endpoint. Parenthesized
 ranges at either endpoint and on the assignment right side pass all three
 phases. Inner or outer chaining, inner ellipsis and a missing inclusive end
-before the close fail during root parsing. Rust also admits borrowing or
-calling a method on a grouped range and tuple endpoints, which remain outside
-this selected composition.
+before the close fail during root parsing. Rust also admits borrowing a
+grouped range and tuple endpoints, which remain outside the selection.
 
 Mixed call lists, trailing commas, bare nested calls, call endpoints, and
 empty calls pass all three phases. A missing comma, doubled comma, missing
@@ -207,3 +254,14 @@ child chains and ellipsis fail at root parsing. The unresolved trait
 probe parses and fails name resolution during `-Z no-analysis`. Rust also
 admits the inherent and `Self` forms tested. The selected qualified branch
 is scoped to the named explicit-trait form. Resolution stays downstream.
+
+The method probes admit mixed arguments, tight range endpoints and spaced
+method tokens through metadata. Missing or malformed child syntax fails at
+root parsing. An unknown method reaches metadata before failing resolution.
+Multiple same-receiver methods, selected arguments in later groups,
+chains as tight range endpoints and a chain before a `for` range
+boundary pass all three phases. Malformed later arguments fail at root
+parsing. An unknown later method and a later argument type mismatch
+fail at metadata. Field access, turbofish and methods on bare-call
+receivers pass all three phases in their probes and stay outside this
+profile.

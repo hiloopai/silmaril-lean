@@ -20,7 +20,7 @@ local notation "Weak" => Silmaril.Elgot.ITree.Tree Events
 
 -- A finite encoded trace has no existential reply-type field. The existing
 -- trace extensionality theorem makes the resulting set of traces faithful.
-private theorem small_weak (A : Type) : Small.{0} (Weak A) := by
+theorem small_weak_proof (A : Type) : Small.{0} (Weak A) := by
   let code (t : Weak A) : Set (Except RequestTag A × Word) :=
     {p | HasTrace t (trace p.2 p.1)}
   have respects {t u : Weak A} (h : code t ⊆ code u) : TraceLE t u := by
@@ -36,7 +36,7 @@ private theorem small_weak (A : Type) : Small.{0} (Weak A) := by
   intro t u same
   exact eq_iff_traceLE.2 ⟨respects (le_of_eq same), respects (le_of_eq same.symm)⟩
 
-attribute [local instance] small_weak
+attribute [local instance] small_weak_proof
 
 private abbrev SmallWeak (A : Type) := Shrink.{0} (Weak A)
 

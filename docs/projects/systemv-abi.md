@@ -62,3 +62,6 @@ lake build --wfail Silmaril.Machine.SystemV.Thms Silmaril.Machine.SystemV.Abi.Th
 Original Silmaril work over the psABI specification cited in `Silmaril.Machine.SystemV.Abi`
 (x86-psABIs/x86-64-ABI, commit e1ce098331da5dbd66e1ffc74162380bcc213236; specification text is
 cited, not bundled). The Cerberus types are the [Cerberus port](cerberus.md)'s.
+
+The [Lir bag linking contract](lir-sysv-bag-link.md) applies the INTEGER-register
+execution profile to validated artifacts with independently placed providers.

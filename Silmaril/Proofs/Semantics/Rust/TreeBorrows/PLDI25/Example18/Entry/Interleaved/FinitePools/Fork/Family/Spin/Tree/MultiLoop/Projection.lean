@@ -11,8 +11,6 @@ open Silmaril.Semantics.Rust.TreeBorrows.PLDI25
 open Example18
 open Example18.Entry.Interleaved.FinitePools
 open Example18.Entry.Interleaved.FinitePools.Fork
-open Example18.Entry.Interleaved.FinitePools.Fork.Family
-open Example18.Entry.Interleaved.FinitePools.Fork.Family.Spin.Tree (maskPlans)
 open Example18.Entry.Interleaved.FinitePools.Fork.Family.Spin.Tree.MultiLoop
 open OpenCall (Program)
 
@@ -147,48 +145,5 @@ theorem safe_project {loops : Layout} {program : Program} {p : Pool}
   have atIndex := visible_of_live live
   obtain ⟨spawned, next, edge⟩ := safe trace' ((visible_at atIndex).symm.trans live)
   exact ⟨spawned, _, step_project (steps_bound bound trace') atIndex edge⟩
-
-theorem withPrimary_at (loops : Layout) (site : Spin.Site) (j : Nat) :
-    (loops.withPrimary site).at j = if j = site.peer then some (primarySite site) else loops.at j := by
-  simp only [Layout.at, Layout.withPrimary, List.getElem?_ofFn]
-  split
-  · rename_i within
-    simp
-  · rename_i outside
-    have apart : j ≠ site.peer := by omega
-    have length : loops.length ≤ j := by omega
-    simp [apart, List.getElem?_eq_none length]
-
-theorem view_primary (loops : Layout) (site : Spin.Site) (plans : Spin.Tree.Plans) (p : Pool) :
-    Spin.Tree.view site plans (park loops p) = view (loops.withPrimary site) plans p := by
-  apply congrArg (Family.mask (maskPlans plans))
-  suffices same : (Spin.park site (park loops p)).threads = (park (loops.withPrimary site) p).threads by
-    exact congrArg (fun ts => (⟨ts, p.state⟩ : Pool)) same
-  apply List.ext_getElem?
-  intro i
-  cases i with
-  | zero =>
-    simp only [Spin.park, Concurrent.Pool.replace, List.getElem?_set_ne (Nat.succ_ne_zero _), park_lookup]
-    rfl
-  | succ j =>
-    by_cases selected : j = site.peer
-    · subst j
-      rw [park_lookup]
-      change ((park loops p).threads.set (site.peer + 1) _)[site.peer + 1]? =
-        p.threads[site.peer + 1]?.map (fun thread =>
-          if ((loops.withPrimary site).at site.peer).isSome then .inr (.val []) else thread)
-      simp only [withPrimary_at, Option.isSome_some, ↓reduceIte]
-      by_cases bound : site.peer + 1 < p.threads.length
-      · rw [List.getElem?_set_self (park_length loops p ▸ bound)]
-        simp [List.getElem?_eq_some_iff.mpr ⟨bound, rfl⟩]
-      · have outside := Nat.le_of_not_gt bound
-        rw [List.getElem?_eq_none (by simpa [park_length] using outside), List.getElem?_eq_none outside]
-        rfl
-    · have apart : site.peer + 1 ≠ j + 1 := fun eq => selected (Nat.succ.inj eq.symm)
-      simp only [Spin.park, Concurrent.Pool.replace, List.getElem?_set_ne apart, park_lookup]
-      have same : hide loops (j + 1) = hide (loops.withPrimary site) (j + 1) := by
-        funext thread
-        simp [hide, withPrimary_at, selected]
-      rw [same]
 
 end Silmaril.Proofs.Semantics.Rust.TreeBorrows.PLDI25.Example18.Entry.Interleaved.FinitePools.Fork.Family.Spin.Tree.MultiLoop

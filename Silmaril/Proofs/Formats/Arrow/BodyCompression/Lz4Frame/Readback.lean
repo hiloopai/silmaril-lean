@@ -133,40 +133,44 @@ theorem readBody_sound {limits : Limits} {declared : Nat} {body : KBytes} {wires
     {buffers : List Expanded} (success : Silmaril.Formats.Arrow.BodyCompression.Lz4Frame.readBody limits declared body wires = .ok buffers) :
     BodyWire limits declared body wires buffers := by
   unfold Silmaril.Formats.Arrow.BodyCompression.Lz4Frame.readBody at success
-  split at success
+  obtain ⟨planned, prepared, decoded⟩ := bind_ok success
+  unfold Internal.prepare at prepared
+  split at prepared
   · contradiction
   rename_i bodyBound
-  split at success
+  split at prepared
   · contradiction
   rename_i count
   have countBound : wires.length ≤ limits.buffers := by
     rw [List.length_take] at count
     omega
-  obtain ⟨_, extentOk, success⟩ := bind_ok success
+  obtain ⟨_, extentOk, prepared⟩ := bind_ok prepared
   obtain ⟨extent, aligned⟩ := bodyExtent_sound (mapError_ok extentOk)
-  split at success
+  split at prepared
   · contradiction
-  split at success
+  split at prepared
   · contradiction
   rename_i sourceOk
   have source : body.wf = true := by simpa using sourceOk
-  obtain ⟨plans, scanned, success⟩ := bind_ok success
-  obtain ⟨_, bytesOk, success⟩ := bind_ok success
+  obtain ⟨plans, scanned, prepared⟩ := bind_ok prepared
+  obtain ⟨_, bytesOk, prepared⟩ := bind_ok prepared
   have within := bufferBytes_sound bytesOk
   obtain ⟨layout, descriptors, encodings⟩ := scan_sound scanned
-  dsimp at success
-  split at success
+  dsimp at prepared
+  split at prepared
   · contradiction
   rename_i compressed
-  split at success
+  split at prepared
   · contradiction
   rename_i expanded
+  have same := Except.ok.inj prepared
+  subst planned
   have valid : ∀ plan ∈ plans, plan.wire.offset + plan.wire.length ≤ body.len ∧
       plan.lengthPrefix.Wire body plan.wire := by
     intro plan member
     have inWires : plan.wire ∈ wires := descriptors ▸ List.mem_map_of_mem member
     exact ⟨(BuffersFit.mem_fits layout inWires).2.2, encodings plan member⟩
-  obtain ⟨planEq, exact⟩ := expand_sound source valid success
+  obtain ⟨planEq, exact⟩ := expand_sound source valid decoded
   have lengthEq : buffers.map (·.bytes.len) = plans.map Plan.expandedLength := by
     rw [← planEq, List.map_map, Function.comp_def]
     apply List.map_congr_left

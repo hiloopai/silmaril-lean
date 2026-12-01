@@ -108,7 +108,7 @@ private theorem root_valid (tag : Sparse.NumericTag) : (root tag).Valid := by
     · simp [root, h] at entry
   · simp [root]
 
-private theorem state_with_cell_wf {s : Sparse.State} {b : Block} (wf : Source.StateWF s)
+theorem state_with_cell_wf {s : Sparse.State} {b : Block} (wf : Source.StateWF s)
     (fresh : FreshBlock s.heap b) (value : Sparse.Scalar) : Source.StateWF (withCell s b value) := by
   let next := withCell s b value
   have here : next.blocks b = some [root s.nextTag] := cell_at s b value
