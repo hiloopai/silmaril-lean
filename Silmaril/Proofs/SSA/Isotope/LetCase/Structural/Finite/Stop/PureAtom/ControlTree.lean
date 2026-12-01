@@ -21,6 +21,11 @@ path, at every separated environment".
   (`mrun_pair`); `pair_child` cancels it at the reply made of the child's
   own two component slots. Native `let₂` congruence (`pair_congr`) rebuilds
   the node.
+- A sum request node `case g(a) of inl x ⇒ l | inr y ⇒ r` extends the path
+  by one request step into each branch; no key is pinned. Both runs send
+  the same pending request (`mrun_sum`); `sum_left`/`sum_right` cancel it at
+  the tagged reply `inl x`/`inr y` made of the child's own payload slot, in
+  the same admissible choice. Native case congruence rebuilds the node.
 - A leaf folds the path pins into any admissible model (`build`) and uses
   `leaf_agree`, exactly as before. Request steps only weaken the keys.
 -/
@@ -105,6 +110,82 @@ theorem pair_congr {g : Φ} (a : Symbol Δ (instrSrc (τ := Ty α) g)) {A B : Ty
     AbortEquiv pe Γ₀ Δ (.let₂ (.op g a.term) k) (.let₂ (.op g a.term) l) D :=
   .let₂ (Refinement.refl (opDerivation htrg a.derivation).toHasType) h
 
+omit [HasEff Φ ε] in
+theorem mrun_case {M : Isotope.Semantics.InstructionModel (CVal α Φ) Φ (CObs α Φ)}
+    {e : Tm Empty Φ n} {l r : Tm Empty Φ (n + 1)} {A B D : Ty α}
+    (he : Derivation Φ Γ₀ Δ e (.coprod A B)) (hl : Derivation Φ Γ₀ (Δ.snoc A) l D)
+    (hr : Derivation Φ Γ₀ (Δ.snoc B) r D) (ρ : BoundEnv (CVal α Φ) Δ) :
+    mrun M (.case he hl hr) ρ =
+      (mrun M he ρ >>= Sum.elim (fun u => mrun M hl (ρ.snoc u)) (fun v => mrun M hr (ρ.snoc v))) := by
+  simp only [mrun, LocallyNameless.Derivation.denote]
+  congr 1
+  funext x
+  cases x <;> rfl
+
+/-- In a choice model, an effectful sum request runs its pending request
+first and then the branch of the reply's tag, at its payload. -/
+theorem mrun_sum {ch : Choice α Φ} {g : Φ} (hg : ¬ IsPure pe g)
+    (a : Symbol Δ (instrSrc (τ := Ty α) g)) {A B : Ty α}
+    (htrg : instrTrg (τ := Ty α) g = .coprod A B) {l r : Tm Empty Φ (n + 1)} {D : Ty α}
+    (dl : Derivation Φ Γ₀ (Δ.snoc A) l D) (dr : Derivation Φ Γ₀ (Δ.snoc B) r D)
+    (ρ : BoundEnv (CVal α Φ) Δ) :
+    mrun (choiceModel pe ch) (.case (opDerivation htrg a.derivation) dl dr) ρ =
+      (pending g ((Free.ofSymbol (Φ := Φ) (pe := pe) a).eval ρ) >>= fun y =>
+        Sum.elim (fun u => mrun (choiceModel pe ch) dl (ρ.snoc u))
+          (fun v => mrun (choiceModel pe ch) dr (ρ.snoc v)) (cast (congrArg (CVal α Φ) htrg) y)) := by
+  rw [mrun_case, mrun_opDerivation, SumPayloadProofs.mrun_symbol (pe := pe)]
+  erw [pure_bind]
+  rw [SumPayloadProofs.eval_choice_effectful hg, bind_assoc]
+  simp only [pure_bind]
+
+omit [HasTy Φ (Ty α)] [HasEff Φ ε] in
+private theorem env_snoc_eta₁ {X : Ty α} (ρ : BoundEnv (CVal α Φ) (Δ.snoc X)) :
+    ρ = BoundEnv.snoc (tail ρ) (ρ 0) :=
+  funext (Fin.cases rfl (fun _ => rfl))
+
+/-- **Left cancellation.** Equal runs of two sum requests sharing their head
+give equal left-branch runs at every environment: the pending request is
+cancelled at the reply `inl x`, `x` the child's own payload slot. -/
+theorem sum_left {ch : Choice α Φ} {g : Φ} (hg : ¬ IsPure pe g)
+    (a : Symbol Δ (instrSrc (τ := Ty α) g)) {A B : Ty α}
+    (htrg : instrTrg (τ := Ty α) g = .coprod A B) {l l' r r' : Tm Empty Φ (n + 1)} {D : Ty α}
+    (dl : Derivation Φ Γ₀ (Δ.snoc A) l D) (dl' : Derivation Φ Γ₀ (Δ.snoc A) l' D)
+    (dr : Derivation Φ Γ₀ (Δ.snoc B) r D) (dr' : Derivation Φ Γ₀ (Δ.snoc B) r' D)
+    (ρ : BoundEnv (CVal α Φ) (Δ.snoc A))
+    (h : mrun (choiceModel pe ch) (.case (opDerivation htrg a.derivation) dl dr) (tail ρ) =
+      mrun (choiceModel pe ch) (.case (opDerivation htrg a.derivation) dl' dr') (tail ρ)) :
+    mrun (choiceModel pe ch) dl ρ = mrun (choiceModel pe ch) dl' ρ := by
+  rw [mrun_sum hg, mrun_sum hg] at h
+  have hy := ReplyQueryProofs.pending_cancel h
+    (cast (congrArg (CVal α Φ) htrg).symm (Sum.inl (ρ 0) : CVal α Φ (.coprod A B)))
+  simp only [cast_cast, cast_eq, Sum.elim_inl] at hy
+  rw [env_snoc_eta₁ ρ]
+  exact hy
+
+/-- **Right cancellation**, at the reply `inr y`. -/
+theorem sum_right {ch : Choice α Φ} {g : Φ} (hg : ¬ IsPure pe g)
+    (a : Symbol Δ (instrSrc (τ := Ty α) g)) {A B : Ty α}
+    (htrg : instrTrg (τ := Ty α) g = .coprod A B) {l l' r r' : Tm Empty Φ (n + 1)} {D : Ty α}
+    (dl : Derivation Φ Γ₀ (Δ.snoc A) l D) (dl' : Derivation Φ Γ₀ (Δ.snoc A) l' D)
+    (dr : Derivation Φ Γ₀ (Δ.snoc B) r D) (dr' : Derivation Φ Γ₀ (Δ.snoc B) r' D)
+    (ρ : BoundEnv (CVal α Φ) (Δ.snoc B))
+    (h : mrun (choiceModel pe ch) (.case (opDerivation htrg a.derivation) dl dr) (tail ρ) =
+      mrun (choiceModel pe ch) (.case (opDerivation htrg a.derivation) dl' dr') (tail ρ)) :
+    mrun (choiceModel pe ch) dr ρ = mrun (choiceModel pe ch) dr' ρ := by
+  rw [mrun_sum hg, mrun_sum hg] at h
+  have hy := ReplyQueryProofs.pending_cancel h
+    (cast (congrArg (CVal α Φ) htrg).symm (Sum.inr (ρ 0) : CVal α Φ (.coprod A B)))
+  simp only [cast_cast, cast_eq, Sum.elim_inr] at hy
+  rw [env_snoc_eta₁ ρ]
+  exact hy
+
+/-- Native congruence under a sum request. -/
+theorem sum_congr {g : Φ} (a : Symbol Δ (instrSrc (τ := Ty α) g)) {A B : Ty α}
+    (htrg : instrTrg (τ := Ty α) g = .coprod A B) {l l' r r' : Tm Empty Φ (n + 1)} {D : Ty α}
+    (hl : AbortEquiv pe Γ₀ (Δ.snoc A) l l' D) (hr : AbortEquiv pe Γ₀ (Δ.snoc B) r r' D) :
+    AbortEquiv pe Γ₀ Δ (.case (.op g a.term) l r) (.case (.op g a.term) l' r') D :=
+  Refinement.case (Refinement.refl (opDerivation htrg a.derivation).toHasType) hl hr
+
 end Pair
 
 /-- **Control-tree reflection.** Equal runs in every admissible choice model
@@ -170,6 +251,13 @@ theorem ctl_reflect (hps : PureSum (α := α) (Φ := Φ) pe) : {n : Nat} →
       pair_child hg a htrg _ _ ρ
         (h ch htot (tail (tail ρ)) (separated_tail (separated_tail sep)) hc))
     exact pair_congr a htrg child
+  | _, _, P, .sum g a htrg l r, _, F, F', hd, hk, hF, hF', h => by
+    obtain ⟨hg, hkl, hkr⟩ := hk
+    have left := ctl_reflect hps (P.req _) l F.1 F'.1 hd hkl hF.1 hF'.1 (fun ch htot ρ sep hc =>
+      sum_left hg a htrg _ _ _ _ ρ (h ch htot (tail ρ) (separated_tail sep) hc))
+    have right := ctl_reflect hps (P.req _) r F.2 F'.2 hd hkr hF.2 hF'.2 (fun ch htot ρ sep hc =>
+      sum_right hg a htrg _ _ _ _ ρ (h ch htot (tail ρ) (separated_tail sep) hc))
+    exact sum_congr a htrg left right
 
 /-- **Completeness for shared control trees.** -/
 theorem ctl_iff (hps : PureSum (α := α) (Φ := Φ) pe) {n : Nat} {Δ : BoundCtx (Ty α) n}

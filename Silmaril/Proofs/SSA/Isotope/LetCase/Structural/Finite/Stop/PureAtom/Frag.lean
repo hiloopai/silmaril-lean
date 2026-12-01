@@ -37,6 +37,22 @@ private theorem op_inv {n : Nat} {Γ : BoundCtx (Ty α) n} {t : Tm Empty Φ n} {
   exact ⟨rfl, ‹_›⟩
 
 omit [HasEff Φ ε] in
+/-- A branch weakened past a whole reply is typed without it, given a term
+of the reply's type over the branch context. -/
+theorem typed_under {n : Nat} {Γ : BoundCtx (Ty α) n} {X Y D : Ty α} {l : Tm Empty Φ (n + 1)}
+    {v : Tm Empty Φ (n + 1)} (hv : HasType Φ Γ₀ (Γ.snoc Y) v X)
+    (h : HasType Φ Γ₀ ((Γ.snoc X).snoc Y) (Tm.underBinder l) D) : HasType Φ Γ₀ (Γ.snoc Y) l D := by
+  let σ : Fin (n + 2) → Tm Empty Φ (n + 1) := Fin.cases (.bv 0) (Fin.cases v (fun i => .bv i.succ))
+  have hσ : LocallyNameless.TypedSubst (Φ := Φ) (Γ := Γ₀) ((Γ.snoc X).snoc Y) (Γ.snoc Y) σ :=
+    fun i => Fin.cases .bv (Fin.cases hv (fun _ => .bv)) i
+  have hk := h.bsubst hσ
+  have he : (Tm.underBinder l).bsubst σ = l := by
+    unfold Tm.underBinder
+    rw [Tm.bsubst_rename]
+    exact (Tm.bsubst_congr (fun i => Fin.cases rfl (fun _ => rfl) i) l).trans (Tm.bsubst_id l)
+  rwa [he] at hk
+
+omit [HasEff Φ ε] in
 /-- A continuation weakened past a whole reply is typed without it. -/
 theorem typed_split {n : Nat} {Γ : BoundCtx (Ty α) n} {A B D : Ty α} {k : Tm Empty Φ (n + 2)}
     (h : HasType Φ Γ₀ (((Γ.snoc (.product A B)).snoc A).snoc B) (Tm.underTwoBinders k) D) :
@@ -106,6 +122,14 @@ theorem comp_base : {n : Nat} → {Γ : BoundCtx (Ty α) n} → {A : Ty α} → 
       have hAB := hX.trans htrg
       cases hAB
       exact ih (agree_snoc (agree_snoc hag (fun _ => Iff.rfl)) (fun _ => Iff.rfl)) hk a
+  | sumReq f s htrg _ _ _ ihl _ =>
+    intro Γ' hag X hm a
+    cases hm with
+    | case he hl hr =>
+      obtain ⟨hX, _⟩ := op_inv he rfl
+      have hAB := hX.trans htrg
+      cases hAB
+      exact ihl (agree_snoc hag (fun _ => Iff.rfl)) hl a
 
 /-- **Normalizing a bound computation.** A continuation, already a control
 tree, is pushed through the bound computation by `bindLetCase` and
@@ -224,6 +248,30 @@ theorem bind_tree {C : Ty α} : {n : Nat} → {Γ : BoundCtx (Ty α) n} → {A :
       change Equiv pe Γ₀ Γ' _ (.let₂ (.op g (symT hag s).term) (Tk.term Fk)) C
       rw [symT_term]
       exact (Equiv.bindLetPair he hk hT).trans (Equiv.let₂ (.refl he) Ek)
+  | @sumReq n Γ A g s A₁ B₁ htrg l r hg _ _ ihl ihr =>
+    intro Γ' hag X hm T F hO hR
+    have hT := (T.derivation F).toHasType
+    cases hm with
+    | case he hl hr =>
+      obtain ⟨hX, _⟩ := op_inv he rfl
+      have hAB := hX.trans htrg
+      cases hAB
+      let ρA := BoundCtx.Renaming.underBinder Γ' A₁ X
+      let ρB := BoundCtx.Renaming.underBinder Γ' B₁ X
+      have tA : (T.term F).underBinder = (treeRename T ρA).term (fillRename T ρA F) := by
+        rw [term_rename]; rfl
+      have tB : (T.term F).underBinder = (treeRename T ρB).term (fillRename T ρB F) := by
+        rw [term_rename]; rfl
+      obtain ⟨Tl, Fl, El, ol, rl⟩ := ihl (agree_snoc hag (fun _ => Iff.rfl)) hl (treeRename T ρA)
+        (fillRename T ρA F) (opsOK_rename T ρA hO) (ClosureProofs.retOK_rename T ρA F hR)
+      obtain ⟨Tr, Fr, Er, or_, rr⟩ := ihr (agree_snoc hag (fun _ => Iff.rfl)) hr (treeRename T ρB)
+        (fillRename T ρB F) (opsOK_rename T ρB hO) (ClosureProofs.retOK_rename T ρB F hR)
+      rw [← tA] at El
+      rw [← tB] at Er
+      refine ⟨.sum g (symT hag s) htrg Tl Tr, (Fl, Fr), ?_, ⟨hg, ol, or_⟩, rl, rr⟩
+      change Equiv pe Γ₀ Γ' _ (.case (.op g (symT hag s).term) (Tl.term Fl) (Tr.term Fr)) C
+      rw [symT_term]
+      exact (Equiv.bindLetCase he hl hr hT).trans (Equiv.case (.refl he) El Er)
 
 end Subst
 
@@ -329,6 +377,37 @@ theorem compile' : {n : Nat} → {Γ : BoundCtx (Ty α) n} → {t : Tm Empty Φ 
         change Equiv pe Γ₀ Γ' _ (.let₂ (.op g (symT hag s).term) (Tk.term Fk)) C
         rw [symT_term]
         exact (Equiv.bindPair ha hk).symm.trans (Equiv.let₂ (.refl ha) Ek)
+  | @sumReq n Γ g s A B htrg l r hg _ _ ihl ihr =>
+    intro Γ' hag C ht
+    cases ht with
+    | case he hl hr =>
+      obtain ⟨hX, _⟩ := op_inv he rfl
+      have hAB := hX.trans htrg
+      cases hAB
+      obtain ⟨Tl, Fl, El, ol, rl⟩ := ihl (agree_snoc hag (fun _ => Iff.rfl)) hl
+      obtain ⟨Tr, Fr, Er, or_, rr⟩ := ihr (agree_snoc hag (fun _ => Iff.rfl)) hr
+      refine ⟨.sum g (symT hag s) htrg Tl Tr, (Fl, Fr), ?_, ⟨hg, ol, or_⟩, rl, rr⟩
+      change Equiv pe Γ₀ Γ' _ (.case (.op g (symT hag s).term) (Tl.term Fl) (Tr.term Fr)) C
+      rw [symT_term]
+      exact Equiv.case (.refl he) El Er
+  | @reqCase n Γ g s A B htrg l r hg _ _ ihl ihr =>
+    intro Γ' hag C ht
+    cases ht with
+    | let₁ ha hk' =>
+      cases hk' with
+      | case hb hl' hr' =>
+        cases hb
+        obtain ⟨hX, _⟩ := op_inv ha rfl
+        have hAB := hX.trans htrg
+        cases hAB
+        have hl := typed_under (Y := A) (v := .inl (.bv 0)) (.inl .bv) hl'
+        have hr := typed_under (Y := B) (v := .inr (.bv 0)) (.inr .bv) hr'
+        obtain ⟨Tl, Fl, El, ol, rl⟩ := ihl (agree_snoc hag (fun _ => Iff.rfl)) hl
+        obtain ⟨Tr, Fr, Er, or_, rr⟩ := ihr (agree_snoc hag (fun _ => Iff.rfl)) hr
+        refine ⟨.sum g (symT hag s) htrg Tl Tr, (Fl, Fr), ?_, ⟨hg, ol, or_⟩, rl, rr⟩
+        change Equiv pe Γ₀ Γ' _ (.case (.op g (symT hag s).term) (Tl.term Fl) (Tr.term Fr)) C
+        rw [symT_term]
+        exact (Equiv.bindCase ha hl hr).symm.trans (Equiv.case (.refl ha) El Er)
 
 /-- **Compilation.** A typed term of the fragment is natively a typed
 control tree with pure cases, effectful requests and returns. -/

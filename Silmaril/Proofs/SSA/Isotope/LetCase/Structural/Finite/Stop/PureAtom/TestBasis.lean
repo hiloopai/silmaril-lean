@@ -296,6 +296,7 @@ section Spines
   | _, _, .node _ _ _ l r, _, F => SpineLike pe l F.1 ∧ SpineLike pe r F.2
   | _, _, .req _ _ t, _, F => SpineLike pe t F
   | _, _, .pair _ _ _ t, _, F => SpineLike pe t F
+  | _, _, .sum _ _ _ l r, _, F => SpineLike pe l F.1 ∧ SpineLike pe r F.2
 
 theorem spineLike_rename : {n m : Nat} → {Γ : BoundCtx (Ty α) n} → {Γ' : BoundCtx (Ty α) m} →
     (T : ControlTree Φ Γ) → (W : BoundCtx.Renaming Γ Γ') → {C : Ty α} → (F : T.Fill C) →
@@ -310,6 +311,8 @@ theorem spineLike_rename : {n m : Nat} → {Γ : BoundCtx (Ty α) n} → {Γ' : 
     ⟨spineLike_rename l _ F.1 h.1, spineLike_rename r _ F.2 h.2⟩
   | _, _, _, _, .req _ _ t, _, _, F, h => spineLike_rename t _ F h
   | _, _, _, _, .pair _ _ _ t, _, _, F, h => spineLike_rename t _ F h
+  | _, _, _, _, .sum _ _ _ l r, _, _, F, h =>
+    ⟨spineLike_rename l _ F.1 h.1, spineLike_rename r _ F.2 h.2⟩
 
 theorem spineLike_rnd : {n : Nat} → {Γ : BoundCtx (Ty α) n} → (T : ControlTree Φ Γ) →
     (Kn : List (Query Φ Γ × Tm Empty Φ n)) → {C : Ty α} → (F : T.Fill C) →
@@ -329,6 +332,8 @@ theorem spineLike_rnd : {n : Nat} → {Γ : BoundCtx (Ty α) n} → (T : Control
     · exact spineLike_rename _ _ _ il
   | _, _, .req g _ t, Kn, _, F, h => spineLike_rnd t (liftK (instrTrg (τ := Ty α) g) Kn) F h
   | _, _, .pair _ _ (A := A) (B := B) _ t, Kn, _, F, h => spineLike_rnd t (liftK B (liftK A Kn)) F h
+  | _, _, .sum _ _ (A := A) (B := B) _ l r, Kn, _, F, h =>
+    ⟨spineLike_rnd l (liftK A Kn) F.1 h.1, spineLike_rnd r (liftK B Kn) F.2 h.2⟩
 
 variable {d : Nat} {Δ : BoundCtx (Ty α) d}
 
@@ -355,6 +360,7 @@ theorem spineLike_expand (T : TestTree Φ Δ Δ) {C : Ty α} (F : T.SFill C) (hF
   | _, _, .node _ _ _ l r, _, F, h => (ofSpineLike l F.1 h.1, ofSpineLike r F.2 h.2)
   | _, _, .req _ _ t, _, F, h => ofSpineLike t F h
   | _, _, .pair _ _ _ t, _, F, h => ofSpineLike t F h
+  | _, _, .sum _ _ _ l r, _, F, h => (ofSpineLike l F.1 h.1, ofSpineLike r F.2 h.2)
 
 theorem ofSpineLike_term : {n : Nat} → {Γ : BoundCtx (Ty α) n} → (T : ControlTree Φ Γ) →
     {C : Ty α} → (F : T.Fill C) → (h : SpineLike pe T F) → T.spineTerm (ofSpineLike T F h) = T.term F
@@ -371,6 +377,10 @@ theorem ofSpineLike_term : {n : Nat} → {Γ : BoundCtx (Ty α) n} → (T : Cont
     change Tm.let₂ _ (t.spineTerm (ofSpineLike t F h)) = _
     rw [ofSpineLike_term t F h]
     rfl
+  | _, _, .sum g a _ l r, _, F, h => by
+    change Tm.case _ (l.spineTerm (ofSpineLike l F.1 h.1)) (r.spineTerm (ofSpineLike r F.2 h.2)) = _
+    rw [ofSpineLike_term l F.1 h.1, ofSpineLike_term r F.2 h.2]
+    rfl
 
 theorem ofSpineLike_ok : {n : Nat} → {Γ : BoundCtx (Ty α) n} → (T : ControlTree Φ Γ) →
     {C : Ty α} → (F : T.Fill C) → (h : SpineLike pe T F) → T.SpineOK pe (ofSpineLike T F h)
@@ -378,6 +388,7 @@ theorem ofSpineLike_ok : {n : Nat} → {Γ : BoundCtx (Ty α) n} → (T : Contro
   | _, _, .node _ _ _ l r, _, F, h => ⟨ofSpineLike_ok l F.1 h.1, ofSpineLike_ok r F.2 h.2⟩
   | _, _, .req _ _ t, _, F, h => ofSpineLike_ok t F h
   | _, _, .pair _ _ _ t, _, F, h => ofSpineLike_ok t F h
+  | _, _, .sum _ _ _ l r, _, F, h => ⟨ofSpineLike_ok l F.1 h.1, ofSpineLike_ok r F.2 h.2⟩
 
 end Spines
 

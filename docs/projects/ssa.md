@@ -1916,7 +1916,8 @@ The continuation cannot jump back to its own label.
     separates.
   - Case keys are symbols over the current context, so payload-dependent
     keys within a segment, and keys over atom components of an earlier pair
-    reply, are covered. Keys that are not symbols remain open.
+    reply or the atom payload of an earlier sum reply, are covered. Keys
+    that are not symbols remain open.
   [Any depth](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/Closure/Thms.lean) ·
   [Two requests](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/Closure/Example/Thms.lean)
 - Compiling loop-free LetCase syntax. `Frag` is a syntax-directed fragment
@@ -1966,12 +1967,35 @@ The continuation cannot jump back to its own label.
       the reply `(input 5, input 7)` with `look(input 5) = inl`. A reply
       returned whole against the same reply destructured and rebuilt gets
       completeness through reply eta.
+  - Sum replies: `ControlTree.sum g a htrg l r` is a request whose reply is
+    a sum, inspected once, `case g(a) of inl x ⇒ l | inr y ⇒ r`, with both
+    branches kept. It is a deterministic observation of the fresh reply,
+    not a pure query: no key is pinned, and the request stays before all
+    reply-dependent work. In the source, `Frag.sumReq` (`case g(s) of …`),
+    `Frag.reqCase` (`r ← g(s); case r of …`, by `bindCase`) and
+    `Comp.sumReq` (by `bindLetCase`) compile to it.
+    - In `ctl_iff`, two sum requests with the same head are compared in one
+      admissible choice; each branch is compared under its own closure step
+      (which keeps the other branch), with the pending request cancelled at
+      that branch's tagged reply `inl x` or `inr y` (`sum_left`,
+      `sum_right`). A reply bound whole against the same reply inspected is
+      rewritten by `sum_reply_eta` (`caseEta`, `bindLetCase`, `letBeta`),
+      the continuation read with the reply as `inl x` and `inr y`. An empty
+      summand makes only its branch context dead, so only that continuation
+      collapses; the request is still observed.
+    - The older shared-tree reflections and the pruning machinery handle
+      the sum node by the same per-branch cancellation and case congruence.
+    - In `Frag.Sum`, `poll(x)` replies `inl a` or `inr b`; `a` keys
+      `look(a)` and is sent, `b` is sent. The `case` and `r ← …; case r`
+      spellings, and a bound-computation spelling, are natively equal.
+      Sending `x` instead of the payload separates on each tag, at the
+      replies `inl (input 5)` and `inr (input 7)`. With
+      `stop : atom → atom + empty`, programs differing only on the empty
+      branch are equal, while dropping `stop(x)` separates.
   - Still blocking full loop-free LetCase:
-    - `case r` on a request reply of sum type (control-tree cases are on
-      pure calls only; a sum-reply request node is not yet represented);
-    - destructuring a component of a product reply again (nested product
-      replies stay bound whole below the first level), and `let₂` of a
-      reply that is also used whole afterwards;
+    - observing a reply more than one level deep: a pair component or sum
+      payload that is itself a pair or sum stays bound whole; and
+      `let₂`/`case` of a reply that is also used whole afterwards;
     - non-symbol keys or arguments: nested calls, and pure call results
       bound and then used as keys;
     - bound computations returning non-symbols consumed by keys;
@@ -1980,7 +2004,8 @@ The continuation cannot jump back to its own label.
   [Fragment](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/Frag/Thms.lean) ·
   [Payload-dependent key](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/Frag/Example/Thms.lean) ·
   [Let-bound case](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/Frag/Bind/Thms.lean) ·
-  [Product reply](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/Frag/Pair/Thms.lean)
+  [Product reply](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/Frag/Pair/Thms.lean) ·
+  [Sum reply](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/Frag/Sum/Thms.lean)
 - Named free contexts, over any name type, are handled through closing; every
   primitive is still effectful. `Stop.Named.NamedValid` is the existing named
   LetIter validity `RepairedNamedLocallySmallValidity` of the embedded

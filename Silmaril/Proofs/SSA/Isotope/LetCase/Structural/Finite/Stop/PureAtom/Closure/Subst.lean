@@ -138,6 +138,9 @@ theorem sub_up {n m : Nat} {Γ : BoundCtx (Ty α) n} {Δ : BoundCtx (Ty α) m}
   | _, _, _, _, .req g a t, σ, h => .req g (symS h a) (treeSubst t (Tm.upSub σ) (sub_up h _))
   | _, _, _, _, .pair g a (A := A) (B := B) htrg t, σ, h =>
       .pair g (symS h a) htrg (treeSubst t (Tm.upSub (Tm.upSub σ)) (sub_up (sub_up h A) B))
+  | _, _, _, _, .sum g a (A := A) (B := B) htrg l r, σ, h =>
+      .sum g (symS h a) htrg (treeSubst l (Tm.upSub σ) (sub_up h A))
+        (treeSubst r (Tm.upSub σ) (sub_up h B))
 
 @[expose] noncomputable def fillSubst {C : Ty α} : {n m : Nat} → {Γ : BoundCtx (Ty α) n} →
     {Δ : BoundCtx (Ty α) m} → (T : ControlTree Φ Γ) → (σ : Fin n → Tm Empty Φ m) →
@@ -149,6 +152,7 @@ theorem sub_up {n m : Nat} {Γ : BoundCtx (Ty α) n} {Δ : BoundCtx (Ty α) m}
   | _, _, _, _, .node _ _ _ l r, _, _, F => (fillSubst l _ _ F.1, fillSubst r _ _ F.2)
   | _, _, _, _, .req _ _ t, _, _, F => fillSubst t _ _ F
   | _, _, _, _, .pair _ _ _ t, _, _, F => fillSubst t _ _ F
+  | _, _, _, _, .sum _ _ _ l r, _, _, F => (fillSubst l _ _ F.1, fillSubst r _ _ F.2)
 
 theorem treeSubst_term {C : Ty α} : {n m : Nat} → {Γ : BoundCtx (Ty α) n} →
     {Δ : BoundCtx (Ty α) m} → (T : ControlTree Φ Γ) → (σ : Fin n → Tm Empty Φ m) →
@@ -169,6 +173,12 @@ theorem treeSubst_term {C : Ty α} : {n m : Nat} → {Γ : BoundCtx (Ty α) n} �
     change Tm.let₂ (.op g (symS h a).term) ((treeSubst t _ _).term (fillSubst t _ _ F)) =
       Tm.let₂ (.op g (a.term.bsubst σ)) ((t.term F).bsubst (Tm.upSub (Tm.upSub σ)))
     rw [symS_term, treeSubst_term t]
+  | _, _, _, _, .sum g a _ l r, σ, h, F => by
+    change Tm.case (.op g (symS h a).term) ((treeSubst l _ _).term (fillSubst l _ _ F.1))
+        ((treeSubst r _ _).term (fillSubst r _ _ F.2)) =
+      Tm.case (.op g (a.term.bsubst σ)) ((l.term F.1).bsubst (Tm.upSub σ))
+        ((r.term F.2).bsubst (Tm.upSub σ))
+    rw [symS_term, treeSubst_term l, treeSubst_term r]
 
 theorem treeSubst_opsOK : {n m : Nat} → {Γ : BoundCtx (Ty α) n} → {Δ : BoundCtx (Ty α) m} →
     (T : ControlTree Φ Γ) → (σ : Fin n → Tm Empty Φ m) → (h : SymSub pe Γ Δ σ) →
@@ -178,6 +188,8 @@ theorem treeSubst_opsOK : {n m : Nat} → {Γ : BoundCtx (Ty α) n} → {Δ : Bo
     ⟨hT.1, treeSubst_opsOK l _ _ hT.2.1, treeSubst_opsOK r _ _ hT.2.2⟩
   | _, _, _, _, .req _ _ t, _, _, hT => ⟨hT.1, treeSubst_opsOK t _ _ hT.2⟩
   | _, _, _, _, .pair _ _ _ t, _, _, hT => ⟨hT.1, treeSubst_opsOK t _ _ hT.2⟩
+  | _, _, _, _, .sum _ _ _ l r, _, _, hT =>
+    ⟨hT.1, treeSubst_opsOK l _ _ hT.2.1, treeSubst_opsOK r _ _ hT.2.2⟩
 
 theorem treeSubst_retOK {C : Ty α} : {n m : Nat} → {Γ : BoundCtx (Ty α) n} →
     {Δ : BoundCtx (Ty α) m} → (T : ControlTree Φ Γ) → (σ : Fin n → Tm Empty Φ m) →
@@ -192,5 +204,7 @@ theorem treeSubst_retOK {C : Ty α} : {n m : Nat} → {Γ : BoundCtx (Ty α) n} 
     ⟨treeSubst_retOK l _ _ F.1 hF.1, treeSubst_retOK r _ _ F.2 hF.2⟩
   | _, _, _, _, .req _ _ t, _, _, F, hF => treeSubst_retOK t _ _ F hF
   | _, _, _, _, .pair _ _ _ t, _, _, F, hF => treeSubst_retOK t _ _ F hF
+  | _, _, _, _, .sum _ _ _ l r, _, _, F, hF =>
+    ⟨treeSubst_retOK l _ _ F.1 hF.1, treeSubst_retOK r _ _ F.2 hF.2⟩
 
 end Silmaril.Isotope.LetCase.Structural.Finite.Stop.PureAtom.ControlSubstProofs

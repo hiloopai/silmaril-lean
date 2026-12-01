@@ -29,5 +29,6 @@ def ControlTree.RetOK (pe : ε) : {n : Nat} → {Γ : BoundCtx (Ty α) n} → (T
   | _, _, .node _ _ _ l r, F => ControlTree.RetOK pe l F.1 ∧ ControlTree.RetOK pe r F.2
   | _, _, .req _ _ t, F => ControlTree.RetOK pe t F
   | _, _, .pair _ _ _ t, F => ControlTree.RetOK pe t F
+  | _, _, .sum _ _ _ l r, F => ControlTree.RetOK pe l F.1 ∧ ControlTree.RetOK pe r F.2
 
 end Silmaril.Isotope.LetCase.Structural.Finite.Stop.PureAtom

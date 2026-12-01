@@ -73,6 +73,7 @@ def SchedFill : {n : Nat} → {Δ : BoundCtx (Ty α) n} → ControlTree Φ Δ �
   | _, _, .node _ _ _ l r, C => l.SchedFill C × r.SchedFill C
   | _, _, .req _ _ t, C => t.SchedFill C
   | _, _, .pair _ _ _ t, C => t.SchedFill C
+  | _, _, .sum _ _ _ l r, C => l.SchedFill C × r.SchedFill C
 
 def schedTerm : {n : Nat} → {Δ : BoundCtx (Ty α) n} → (T : ControlTree Φ Δ) → {C : Ty α} →
     T.SchedFill C → Tm Empty Φ n
@@ -80,6 +81,7 @@ def schedTerm : {n : Nat} → {Δ : BoundCtx (Ty α) n} → (T : ControlTree Φ 
   | _, _, .node f arg _ l r, _, F => .case (.op f arg.term) (l.schedTerm F.1) (r.schedTerm F.2)
   | _, _, .req g a t, _, F => .let₁ (.op g a.term) (t.schedTerm F)
   | _, _, .pair g a _ t, _, F => .let₂ (.op g a.term) (t.schedTerm F)
+  | _, _, .sum g a _ l r, _, F => .case (.op g a.term) (l.schedTerm F.1) (r.schedTerm F.2)
 
 def schedDerivation : {n : Nat} → {Δ : BoundCtx (Ty α) n} → (T : ControlTree Φ Δ) →
     {C : Ty α} → (F : T.SchedFill C) → Derivation Φ Γ₀ Δ (T.schedTerm F) C
@@ -88,6 +90,8 @@ def schedDerivation : {n : Nat} → {Δ : BoundCtx (Ty α) n} → (T : ControlTr
       .case (opDerivation htrg arg.derivation) (l.schedDerivation F.1) (r.schedDerivation F.2)
   | _, _, .req g a t, _, F => .let₁ (.op (f := g) a.derivation) (t.schedDerivation F)
   | _, _, .pair _ a htrg t, _, F => .let₂ (opDerivation htrg a.derivation) (t.schedDerivation F)
+  | _, _, .sum _ a htrg l r, _, F =>
+      .case (opDerivation htrg a.derivation) (l.schedDerivation F.1) (r.schedDerivation F.2)
 
 variable {ε : Type} [HasEff Φ ε]
 
@@ -99,6 +103,8 @@ def SchedOK (pe : ε) : {n : Nat} → {Δ : BoundCtx (Ty α) n} → TreePath Φ 
       l.SchedOK pe (P.left f arg htrg) F.1 ∧ r.SchedOK pe (P.right f arg htrg) F.2
   | _, _, P, .req _ _ t, _, F => t.SchedOK pe (P.req _) F
   | _, _, P, .pair _ _ (A := A) (B := B) _ t, _, F => t.SchedOK pe ((P.req A).req B) F
+  | _, _, P, .sum _ _ (A := A) (B := B) _ l r, _, F =>
+      l.SchedOK pe (P.req A) F.1 ∧ r.SchedOK pe (P.req B) F.2
 
 end ControlTree
 

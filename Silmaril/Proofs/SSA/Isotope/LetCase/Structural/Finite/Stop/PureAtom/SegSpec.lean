@@ -229,6 +229,7 @@ segments grafted below the leaves. -/
   | _, _, .node f arg htrg l r, G => .node f arg htrg (graftT pe l G.1) (graftT pe r G.2)
   | _, _, .req g a t, G => .req g a (graftT pe t G)
   | _, _, .pair g a htrg t, G => .pair g a htrg (graftT pe t G)
+  | _, _, .sum g a htrg l r, G => .sum g a htrg (graftT pe l G.1) (graftT pe r G.2)
 
 @[expose] noncomputable def graftF (pe : ε) : {n : Nat} → {Γ : BoundCtx (Ty α) n} →
     (T : ControlTree Φ Γ) → (G : GFill (oneKit K0 pe) T) → (graftT K0 pe T G).Fill C
@@ -236,6 +237,7 @@ segments grafted below the leaves. -/
   | _, _, .node _ _ _ l r, G => (graftF pe l G.1, graftF pe r G.2)
   | _, _, .req _ _ t, G => graftF pe t G
   | _, _, .pair _ _ _ t, G => graftF pe t G
+  | _, _, .sum _ _ _ l r, G => (graftF pe l G.1, graftF pe r G.2)
 
 /-- `gspec` specializes every leaf of a basis tree at its path's pins. -/
 @[expose] noncomputable def gspec (pe : ε) {e : Nat} {Δ₀ : BoundCtx (Ty α) e} :
@@ -263,6 +265,7 @@ segments grafted below the leaves. -/
   | _, _, .node f arg htrg l r, P, G => GAv pe l (P.left f arg htrg) G.1 ∧ GAv pe r (P.right f arg htrg) G.2
   | _, _, .req _ _ t, P, G => GAv pe t (P.req _) G
   | _, _, .pair _ _ (A := A) (B := B) _ t, P, G => GAv pe t ((P.req A).req B) G
+  | _, _, .sum _ _ (A := A) (B := B) _ l r, P, G => GAv pe l (P.req A) G.1 ∧ GAv pe r (P.req B) G.2
 
 variable {K0}
 
@@ -334,6 +337,11 @@ theorem graft_term : {n : Nat} → {Γ : BoundCtx (Ty α) n} → (T : ControlTre
     change Tm.let₂ (.op g a.term) ((graftT K0 pe t G).term (graftF K0 pe t G)) =
       Tm.let₂ (.op g a.term) (gTerm _ t G)
     rw [graft_term t G]
+  | _, _, .sum g a _ l r, G => by
+    change Tm.case (.op g a.term) ((graftT K0 pe l G.1).term (graftF K0 pe l G.1))
+        ((graftT K0 pe r G.2).term (graftF K0 pe r G.2)) =
+      Tm.case (.op g a.term) (gTerm _ l G.1) (gTerm _ r G.2)
+    rw [graft_term l G.1, graft_term r G.2]
 
 theorem graft_opsOK : {n : Nat} → {Γ : BoundCtx (Ty α) n} → (T : ControlTree Φ Γ) →
     (G : GFill (oneKit K0 pe) T) → T.OpsOK pe → GOK _ T G → (graftT K0 pe T G).OpsOK pe
@@ -341,6 +349,7 @@ theorem graft_opsOK : {n : Nat} → {Γ : BoundCtx (Ty α) n} → (T : ControlTr
   | _, _, .node _ _ _ l r, G, hT, h => ⟨hT.1, graft_opsOK l G.1 hT.2.1 h.1, graft_opsOK r G.2 hT.2.2 h.2⟩
   | _, _, .req _ _ t, G, hT, h => ⟨hT.1, graft_opsOK t G hT.2 h⟩
   | _, _, .pair _ _ _ t, G, hT, h => ⟨hT.1, graft_opsOK t G hT.2 h⟩
+  | _, _, .sum _ _ _ l r, G, hT, h => ⟨hT.1, graft_opsOK l G.1 hT.2.1 h.1, graft_opsOK r G.2 hT.2.2 h.2⟩
 
 /-- **Pruning the grafted basis.** One whole-tree pruning round keeps the
 basis cases, keeps every request in place, and specializes every next
@@ -551,6 +560,15 @@ theorem g_reflect_av (hps : PureSum (α := α) (Φ := Φ) pe) (hK0 : Lawful K0)
       (fun ch htot ρ sep hc => ControlTreeProofs.pair_child hg a htrg _ _ ρ
         (h ch htot (tail (tail ρ)) (separated_tail (separated_tail sep)) hc))
     exact ControlTreeProofs.pair_congr a htrg child
+  | _, _, P, .sum g a htrg l r, F, F', hd, hk, hF, hF', aF, aF', h => by
+    obtain ⟨hg, hkl, hkr⟩ := hk
+    have left := g_reflect_av hps hK0 hR0 (P.req _) l F.1 F'.1 hd hkl hF.1 hF'.1 aF.1 aF'.1
+      (fun ch htot ρ sep hc => ControlTreeProofs.sum_left hg a htrg _ _ _ _ ρ
+        (h ch htot (tail ρ) (separated_tail sep) hc))
+    have right := g_reflect_av hps hK0 hR0 (P.req _) r F.2 F'.2 hd hkr hF.2 hF'.2 aF.2 aF'.2
+      (fun ch htot ρ sep hc => ControlTreeProofs.sum_right hg a htrg _ _ _ _ ρ
+        (h ch htot (tail ρ) (separated_tail sep) hc))
+    exact ControlTreeProofs.sum_congr a htrg left right
 
 theorem basis_opsOK {e : Nat} {Δ₀ : BoundCtx (Ty α) e} : (ks : List (TKey Φ Δ₀)) →
     (∀ k ∈ ks, IsPure pe k.key.op) → {n : Nat} → {Γ : BoundCtx (Ty α) n} →

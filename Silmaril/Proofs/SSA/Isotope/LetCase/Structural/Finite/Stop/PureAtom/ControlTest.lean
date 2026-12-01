@@ -157,6 +157,15 @@ theorem test_reflect (hps : PureSum (α := α) (Φ := Φ) pe) : {n : Nat} →
       ControlTreeProofs.pair_child hg a htrg _ _ ρ
         (h ch htot (tail (tail ρ)) (separated_tail (separated_tail sep)) hc))
     exact ControlTreeProofs.pair_congr a htrg child
+  | _, _, P, .sum g a htrg l r, _, F, F', hd, hk, hF, hF', h => by
+    obtain ⟨hg, hkl, hkr⟩ := hk
+    have left := test_reflect hps (P.req _) l F.1 F'.1 hd hkl hF.1 hF'.1
+      (fun ch htot ρ sep hc => ControlTreeProofs.sum_left hg a htrg _ _ _ _ ρ
+        (h ch htot (tail ρ) (separated_tail sep) hc))
+    have right := test_reflect hps (P.req _) r F.2 F'.2 hd hkr hF.2 hF'.2
+      (fun ch htot ρ sep hc => ControlTreeProofs.sum_right hg a htrg _ _ _ _ ρ
+        (h ch htot (tail ρ) (separated_tail sep) hc))
+    exact ControlTreeProofs.sum_congr a htrg left right
 
 /-- **Completeness with different test trees below a shared control tree.** -/
 theorem test_iff (hps : PureSum (α := α) (Φ := Φ) pe) {n : Nat} {Δ : BoundCtx (Ty α) n}

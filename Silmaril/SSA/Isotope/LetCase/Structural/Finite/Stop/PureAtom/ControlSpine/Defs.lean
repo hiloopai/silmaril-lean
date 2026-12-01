@@ -56,6 +56,7 @@ def SpineFill : {n : Nat} → {Δ : BoundCtx (Ty α) n} → ControlTree Φ Δ �
   | _, _, .node _ _ _ l r, C => l.SpineFill C × r.SpineFill C
   | _, _, .req _ _ t, C => t.SpineFill C
   | _, _, .pair _ _ _ t, C => t.SpineFill C
+  | _, _, .sum _ _ _ l r, C => l.SpineFill C × r.SpineFill C
 
 /-- The program of a tree with spine leaves. -/
 def spineTerm : {n : Nat} → {Δ : BoundCtx (Ty α) n} → (T : ControlTree Φ Δ) → {C : Ty α} →
@@ -64,6 +65,7 @@ def spineTerm : {n : Nat} → {Δ : BoundCtx (Ty α) n} → (T : ControlTree Φ 
   | _, _, .node f arg _ l r, _, F => .case (.op f arg.term) (l.spineTerm F.1) (r.spineTerm F.2)
   | _, _, .req g a t, _, F => .let₁ (.op g a.term) (t.spineTerm F)
   | _, _, .pair g a _ t, _, F => .let₂ (.op g a.term) (t.spineTerm F)
+  | _, _, .sum g a _ l r, _, F => .case (.op g a.term) (l.spineTerm F.1) (r.spineTerm F.2)
 
 def spineDerivation : {n : Nat} → {Δ : BoundCtx (Ty α) n} → (T : ControlTree Φ Δ) →
     {C : Ty α} → (F : T.SpineFill C) → Derivation Φ Γ₀ Δ (T.spineTerm F) C
@@ -72,6 +74,8 @@ def spineDerivation : {n : Nat} → {Δ : BoundCtx (Ty α) n} → (T : ControlTr
       .case (opDerivation htrg arg.derivation) (l.spineDerivation F.1) (r.spineDerivation F.2)
   | _, _, .req g a t, _, F => .let₁ (.op (f := g) a.derivation) (t.spineDerivation F)
   | _, _, .pair _ a htrg t, _, F => .let₂ (opDerivation htrg a.derivation) (t.spineDerivation F)
+  | _, _, .sum _ a htrg l r, _, F =>
+      .case (opDerivation htrg a.derivation) (l.spineDerivation F.1) (r.spineDerivation F.2)
 
 variable {ε : Type} [HasEff Φ ε]
 
@@ -82,6 +86,7 @@ def SpineOK (pe : ε) : {n : Nat} → {Δ : BoundCtx (Ty α) n} → (T : Control
   | _, _, .node _ _ _ l r, _, F => l.SpineOK pe F.1 ∧ r.SpineOK pe F.2
   | _, _, .req _ _ t, _, F => t.SpineOK pe F
   | _, _, .pair _ _ _ t, _, F => t.SpineOK pe F
+  | _, _, .sum _ _ _ l r, _, F => l.SpineOK pe F.1 ∧ r.SpineOK pe F.2
 
 end ControlTree
 
