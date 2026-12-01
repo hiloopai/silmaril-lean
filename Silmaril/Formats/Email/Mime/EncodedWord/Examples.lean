@@ -99,6 +99,23 @@ example : displayRun .unstructured .fieldEdge .fieldEdge (bytes "=?UTF-8?Q?a?=")
     [.source (bytes "=?UTF-8?Q?a?="), .source (bytes ","), .source (bytes "=?UTF-8?Q?b?=")] :=
   by decide +kernel
 
+-- The two complete §8 Subject words use different charsets and a folded gap.
+example : displayRun .unstructured .fieldEdge .fieldEdge
+    (bytes "=?ISO-8859-1?B?SWYgeW91IGNhbiByZWFkIHRoaXMgeW8=?=")
+    [(bytes "\r\n ", bytes "=?ISO-8859-2?B?dSB1bmRlcnN0YW5kIHRoZSBleGFtcGxlLg==?=")] =
+    [.text "If you can read this yo", .text "u understand the example."] := by decide +kernel
+
+-- A high octet in a partially supported charset neither hides its ASCII
+-- neighbours nor acquires a Latin-1 interpretation. Retain the actual payload.
+private def mixedWord := bytes "=?iSo-8859-2?q?A=A1_B?="
+example : receive subject mixedWord = .unsupportedCharset (bytes "iSo-8859-2") [65, 161, 32, 66] ∧
+    (receive subject mixedWord).display mixedWord = .text "A� B" := by decide +kernel
+example : (["ISO-8859-2", "latin2", "iso-8859-6-I", "iso-8859-11", "csISO885916"] : List String).all (fun cs =>
+    let w := bytes ("=?" ++ cs ++ "?B?QQ==?=")
+    (receive subject w).display w == .text "A") := by decide +kernel
+example : (["=?ISO-8859-12?Q?A?=", "=?ISO-8859-2x?Q?A?=", "=?ISO-8859-2?Q?=Z0?="] : List String).all
+    (fun s => let w := bytes s; (receive subject w).display w == .source w) := by decide +kernel
+
 -- A presentation fallback never inserts decoded syntax into the parsed field.
 example : (receive phrase (bytes "=?UTF-8?Q?=3C?=")).display (bytes "=?UTF-8?Q?=3C?=") =
     .text "<" := by decide +kernel

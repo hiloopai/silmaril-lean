@@ -44,11 +44,11 @@ no production inside a word. [B/Q grammar](Content.lean) · [MIME body transfer]
 
 Interpretation starts afresh for every word. The profile implements US-ASCII
 (octets below 128), ISO-8859-1 (one scalar per octet) and UTF-8 (well-formed,
-complete scalar sequences). Label matching is ASCII case-insensitive. Unknown
-labels retain their spelling and payload. Stateful encodings would additionally
-require a charset-specific check that each word starts and finishes in ASCII
-mode. RFC 2231 language suffix interpretation and charset registry lookup are
-outside this profile. [RFC 2047 §§3–5](https://www.rfc-editor.org/rfc/rfc2047#section-3)
+complete scalar sequences). Latin-1 also accepts its registered token aliases.
+Label matching is ASCII case-insensitive. Unknown labels retain their spelling
+and payload. Stateful encodings would additionally require a charset-specific
+check that each word starts and finishes in ASCII mode. RFC 2231 language suffix
+interpretation and charset registry lookup are outside this profile. [RFC 2047 §§3–5](https://www.rfc-editor.org/rfc/rfc2047#section-3)
 
 ## Display and generation
 
@@ -59,10 +59,15 @@ between B-encoded `☃` and Q-encoded `_Andr=E9` disappears, while the encoded
 leading space survives. A gap adjoining ordinary text remains in source form.
 For independently parsed spans use `Result.display` and `displayGap` with the
 complete intervening gap. The receiver uses the §2 recognition result for
-whitespace elision and displays an undecodable word in source form. The caller
-unfolds retained whitespace and renders text appropriately for the output
-device. A decoded comma, angle bracket or control character is display data.
-[Display witnesses](Examples.lean) · [RFC 2047 §§6.2–6.3](https://www.rfc-editor.org/rfc/rfc2047#section-6.2)
+whitespace elision. For the other registered ISO-8859 charsets it displays each
+ASCII octet directly and uses U+FFFD for each unmapped high octet. Other failures
+display the source. The caller unfolds retained whitespace and renders text
+appropriately for the output device. A decoded comma, angle bracket or
+control character is display data.
+The finite name table uses the RFC 2047 token aliases in IANA MIBenum 4–13,
+81–82, 84–85, 109–112 and 2259. Registry CSV SHA-256
+`1de1a2784005b4a44707191422aa2a9903b5953bb20814a17bbe4f3d58f83fa8`.
+[IANA character sets](https://www.iana.org/assignments/character-sets/character-sets-1.csv) · [RFC 2047 §§7–8](https://www.rfc-editor.org/rfc/rfc2047#section-7) · [Display witnesses](Examples.lean) · [RFC 2047 §§6.2–6.3](https://www.rfc-editor.org/rfc/rfc2047#section-6.2)
 
 `generate? site charset method payload` checks sender placement, complete
 characters, a nonempty encoded-text and the whole-word bound. This sender

@@ -42,8 +42,11 @@ def marker (dash line : Octets) : Marker := Id.run do
 
 def joinLines (lines : List Octets) : Octets := List.intercalate [13, 10] lines
 
+/-- §5.1.1 `discard-text` uses RFC 822 §3.3 `text`. Within a physical line
+this includes bare CR and LF. `Body.multipart` separately checks the transfer
+domain of the entire enclosing body. -/
 def discard? (lines : List Octets) : Option (Option Octets) := do
-  guard (lines.all fun line => line.all fun b => b < 128 && b != 13 && b != 10)
+  guard (lines.all fun line => line.all (· < 128))
   return if lines.isEmpty then none else some (joinLines lines)
 
 /-- Every line inside a part or preamble excludes the enclosing marker prefix. -/

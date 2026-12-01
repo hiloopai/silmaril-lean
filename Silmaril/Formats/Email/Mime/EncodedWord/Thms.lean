@@ -35,6 +35,11 @@ theorem receive_generate_utf8 {s : Site} {m : Method} {text : String} {w : Octet
   have eq : text = t := by simpa [Charset.interpret] using ht
   simpa only [← eq] using result
 
+/-- Every octet of an ASCII-only fallback word displays as its ASCII character. -/
+theorem asciiSubsetDisplay_of_ascii {p : Octets} (h : ∀ b ∈ p, b < 128) :
+    asciiSubsetDisplay p = Unicode.latin1 p :=
+  congrArg String.ofList (List.map_congr_left fun b hb => ite_eq_left (h b hb))
+
 /-- Compose with a caller's grammar over charset-labelled values. -/
 theorem receive_comp {α : Type} {s : Site} {wire : Octets} {v : Value} {a : α}
     {inner : EncRel Value α} (h : receive s wire = .decoded v) (hi : inner v a) :

@@ -18,13 +18,17 @@ def Charset.label : Charset → Octets
   | .utf8 => Unicode.utf8 "UTF-8"
   | .latin1 => Unicode.utf8 "ISO-8859-1"
 
+def charsetName (label : Octets) : String :=
+  String.ofList ((widen label).map Char.toLower)
+
 /-- Called after the §2 token check. A lexical token alone establishes neither
 registration nor a character mapping. -/
 def charset? (label : Octets) : Option Charset :=
-  match String.ofList ((widen label).map Char.toLower) with
+  match charsetName label with
   | "us-ascii" => some .usAscii
   | "utf-8" => some .utf8
-  | "iso-8859-1" => some .latin1
+  | "iso-8859-1" | "iso-ir-100" | "iso_8859-1" | "latin1" | "l1"
+  | "ibm819" | "cp819" | "csisolatin1" => some .latin1
   | _ => none
 
 /-- Each call starts and finishes within one word. No cross-word decoder state. -/
@@ -86,8 +90,36 @@ inductive Display where
   | text (value : String)
   deriving DecidableEq, Repr
 
+/-- Registered names and token aliases for the other numbered ISO-8859 sets.
+The IANA rows and snapshot hash are cited in the module README. -/
+def needsAsciiSubsetDisplay (label : Octets) : Bool :=
+  ["iso-8859-2", "iso-ir-101", "iso_8859-2", "latin2", "l2", "csisolatin2",
+   "iso-8859-3", "iso-ir-109", "iso_8859-3", "latin3", "l3", "csisolatin3",
+   "iso-8859-4", "iso-ir-110", "iso_8859-4", "latin4", "l4", "csisolatin4",
+   "iso-8859-5", "iso-ir-144", "iso_8859-5", "cyrillic", "csisolatincyrillic",
+   "iso-8859-6", "iso-ir-127", "iso_8859-6", "ecma-114", "asmo-708", "arabic", "csisolatinarabic",
+   "iso-8859-7", "iso-ir-126", "iso_8859-7", "elot_928", "ecma-118", "greek", "greek8", "csisolatingreek",
+   "iso-8859-8", "iso-ir-138", "iso_8859-8", "hebrew", "csisolatinhebrew",
+   "iso-8859-9", "iso-ir-148", "iso_8859-9", "latin5", "l5", "csisolatin5",
+   "iso-8859-10", "iso-ir-157", "l6", "csisolatin6", "latin6",
+   "tis-620", "cstis620", "iso-8859-11",
+   "iso-8859-13", "csiso885913",
+   "iso-8859-14", "iso-ir-199", "iso_8859-14", "latin8", "iso-celtic", "l8", "csiso885914",
+   "iso-8859-15", "iso_8859-15", "latin-9", "csiso885915",
+   "iso-8859-16", "iso-ir-226", "iso_8859-16", "latin10", "l10", "csiso885916",
+   "iso-8859-6-e", "iso_8859-6-e", "csiso88596e",
+   "iso-8859-6-i", "iso_8859-6-i", "csiso88596i",
+   "iso-8859-8-e", "iso_8859-8-e", "csiso88598e",
+   "iso-8859-8-i", "iso_8859-8-i", "csiso88598i"].contains (charsetName label)
+
+/-- §7 display fallback. Each unknown high octet occupies one replacement
+position. The original charset and octets remain available in `Result`. -/
+def asciiSubsetDisplay (payload : Octets) : String :=
+  String.ofList (payload.map fun b => if b < 128 then Char.ofNat b.toNat else '�')
+
 def Result.display (wire : Octets) : Result → Display
   | .decoded v => .text v.text
+  | .unsupportedCharset cs p => if needsAsciiSubsetDisplay cs then .text (asciiSubsetDisplay p) else .source wire
   | _ => .source wire
 
 /-- A maximal, nonempty sequence of SP/HTAB and folds of CRLF followed by WSP. -/
@@ -98,8 +130,8 @@ def linearWhitespace (w : Octets) : Bool := !w.isEmpty && go w where
     | b :: rest => Transfer.QP.wsp b && go rest
 
 /-- §6.2 display of the complete gap between neighbouring supplied tokens.
-Recognition uses §2 syntax. The selected fallback displays a recognized but
-undecodable word verbatim. The IMF caller owns unfolding of retained gaps. -/
+Recognition uses §2 syntax independently of charset display.
+The IMF caller owns unfolding of retained gaps. -/
 def displayGap (left : Result) (gap : Octets) (right : Result) : Octets :=
   if left != .ordinary && right != .ordinary && linearWhitespace gap then [] else gap
 

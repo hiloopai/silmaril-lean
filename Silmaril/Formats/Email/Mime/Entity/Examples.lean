@@ -1,6 +1,7 @@
 module
 
 import Silmaril.Formats.Email.Mime.Entity
+meta import Silmaril.Formats.Email.Mime.Entity.CanonicalText.Defs
 
 /-! # Exact wire examples for Internet MIME
 
@@ -130,6 +131,80 @@ private def topHeaders : Headers := { mixed with version := some version10 }
 
 private theorem letter_ok : Body reader .ordinary encoded leafFrame.payload letter :=
   .leaf (k := .base64) (by decide +kernel) (decode?_iff.mp (by decide +kernel))
+
+-- RFC 2046 §§4.1.1–4.1.2 constrain decoded text. Both base64 bodies
+-- decode successfully, but only DQo= supplies a canonical US-ASCII leaf.
+example : Body reader .ordinary encoded (ascii "Cv8=") (.leaf plain [10, 255]) ∧
+    CanonicalText.decodeLeaf? {} reader .ordinary encoded (ascii "Cv8=") = none :=
+  ⟨.leaf (k := .base64) (by decide +kernel) (decode?_iff.mp (by decide +kernel)), by decide +kernel⟩
+example : Body reader .ordinary encoded (ascii "DQo=") (.leaf plain [13, 10]) ∧
+    CanonicalText.Represents {} (effectiveType .ordinary encoded) [13, 10] :=
+  CanonicalText.decodeLeaf?_iff.mp (by decide +kernel)
+
+private def textCharset (cs : String) : MediaType := ⟨"text", "plain", [("charset", cs)]⟩
+example : ([[], [13, 10], [13, 10, 13, 10, 65], [9, 12, 32, 126]] : List Octets).all
+    (CanonicalText.check {} (textCharset "Us-AsCiI")) ∧
+    ([[13], [10], [13, 13, 10], [255], [0], [127]] : List Octets).all
+    (fun p => !CanonicalText.check {} ⟨"text", "plain", []⟩ p) := by decide +kernel
+#guard CanonicalText.check {} ⟨"text", "plain", []⟩ (List.replicate 999 65)
+
+-- No charset inference from bytes, no ambiguous parameter, and no promotion
+-- of a digest's message/rfc822 default or a binary media type to text.
+example : ([textCharset "UTF-8", textCharset "ASCII",
+    ⟨"text", "plain", [("charset", "us-ascii"), ("charset", "us-ascii")]⟩,
+    effectiveType .digestPart {}, ⟨"application", "octet-stream", []⟩] : List MediaType).all
+    (fun m => !CanonicalText.check {} m [65]) := by decide +kernel
+
+-- Supply an actual whole-payload UTF-8 check. Even a decodable scalar
+-- sequence has to pass the MIME line-break rule.
+private def utf8 : CanonicalText.Profile where
+  otherCharset cs p := cs == "utf-8" && (String.fromUTF8? p.toByteArray).isSome
+example : CanonicalText.check utf8 (textCharset "UTF-8") [195, 169, 13, 10] ∧
+    !CanonicalText.check utf8 (textCharset "UTF-8") [195] ∧
+    !CanonicalText.check utf8 (textCharset "UTF-8") [195, 169, 10] ∧
+    !CanonicalText.check utf8 (textCharset "x-unknown") [65] := by decide +kernel
+
+-- A private subtype assigning ESC can use the shared charset and line rules.
+private def commands : MediaType := ⟨"text", "x-commands", []⟩
+private def agreed : CanonicalText.Profile where
+  subtypeCharset? m := if m == commands then some "us-ascii" else none
+  extraControl m b := m == commands && b == 27
+example : !CanonicalText.check {} commands [27] ∧ CanonicalText.check agreed commands [27] ∧
+    !CanonicalText.check agreed (textCharset "us-ascii") [27] ∧
+    !CanonicalText.check agreed commands [27, 10] := by decide +kernel
+
+-- RFC 2046 §5.1.1 and RFC 822 §3.3. Bare LF and CR are discarded text
+-- under binary transfer. Only CRLF introduces a delimiter line.
+private def discardWire := ascii "a\n--B\r\n--B\r\nContent-Transfer-Encoding: base64\r\n\r\nQQ==\r\n--B--\r\nb\rc"
+private def discarded : Split := ⟨some (ascii "a\n--B"), [leafFrame.octets], some (ascii "b\rc")⟩
+
+private theorem discard_split : splitMultipart? "B" discardWire = some discarded := by decide +kernel
+example : splitMultipart? "B" (ascii "\n\r\n--B\r\n\r\n--B--") = some ⟨some [10], [[]], none⟩ ∧
+    splitMultipart? "B" ([128] ++ ascii "\r\n--B\r\nx\r\n--B--") = none ∧
+    splitMultipart? "B" (ascii "--B\r\nx\r\n--B--\r\n" ++ [255]) = none := by decide +kernel
+
+example : Body reader .ordinary { mixed with mechanism := some "binary" } discardWire
+    (.multipart .mixed [(encoded, letter)]) :=
+  .multipart (k := .binary) (boundary := "B") (p := discardWire) (by decide +kernel)
+    (decode?_iff.mp (by decide +kernel)) (splitMultipart?_iff.mp discard_split)
+    (.cons (f := leafFrame) ⟨⟨rfl, by decide +kernel, by decide⟩, by change part? _ = _; decide +kernel,
+      by decide +kernel, by simp [encoded]⟩ letter_ok .nil)
+
+private theorem rejects_outer_transfer {h : Headers} {k : Encoding}
+    (hp : plan? reader.policy reader.caps .ordinary h = some (.multipart k .mixed "B"))
+    (bad : decode? reader.transfer k discardWire = none) (children : List (Headers × Content String)) :
+    ¬ Body reader .ordinary h discardWire (.multipart .mixed children) := by
+  intro body
+  obtain ⟨_, _, _, _, plan, dec, _⟩ := multipart_iff.mp body
+  cases hp.symm.trans plan
+  rw [decode?_iff.mpr dec] at bad
+  contradiction
+
+example (children : List (Headers × Content String)) :
+    ¬ Body reader .ordinary mixed discardWire (.multipart .mixed children) ∧
+    ¬ Body reader .ordinary { mixed with mechanism := some "8bit" } discardWire (.multipart .mixed children) :=
+  ⟨rejects_outer_transfer (k := .sevenBit) (by decide +kernel) (by decide +kernel) _,
+   rejects_outer_transfer (k := .eightBit) (by decide +kernel) (by decide +kernel) _⟩
 
 private theorem news_ok : MessageFrame reader.imf .embedded innerMessage.octets innerMessage "news" {} :=
   ⟨⟨rfl, by decide +kernel, by decide⟩, by change message? _ _ = _; decide +kernel,
