@@ -41,6 +41,24 @@ files and includes `Silmaril.Servers.Redis.Data.Arrays.Grep.Checks` when present
 A full Lake build covers that module through the `Silmaril` library. The
 separate probe job still runs when another file triggers the full Lake fallback.
 
+Run the ARGREP fixtures with `python3 -m unittest discover -s scripts -p
+'test_ci_redis_argrep.py'`. The CI helpers run the same tests and exercise the
+Make runner, the aggregate gate, and Make's interface to the scope planner.
+To also exercise the real path filter and scope planner, put `cov-lake-cache`
+from the [pinned Lake cache action](../.github/actions/lake-cache-tool/action.yml)
+on `PATH` and run the following from the repository root with Node installed.
+This uses a small Git and Lake fixture and runs without Docker or Lean builds.
+
+```bash
+scratch=$(mktemp -d)
+pin=$(sed -n 's/.*uses: dorny\/paths-filter@\([0-9a-f]*\).*/\1/p' .github/workflows/ci.yml)
+git -C "$scratch" init -q
+git -C "$scratch" fetch -q --depth=1 https://github.com/dorny/paths-filter.git "$pin"
+git -C "$scratch" checkout -q --detach FETCH_HEAD
+ARGREP_PATHS_FILTER="$scratch/dist/index.js" \
+  python3 -m unittest discover -s scripts -p 'test_ci_redis_argrep.py' -v
+```
+
 ## CI time budget
 
 The timing check runs after the correctness result. It fails above 300 seconds
