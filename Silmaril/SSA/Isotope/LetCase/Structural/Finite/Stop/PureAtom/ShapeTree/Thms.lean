@@ -1,0 +1,70 @@
+module
+
+public import Silmaril.SSA.Isotope.LetCase.Structural.Finite.Stop.PureAtom.ShapeTree.Defs
+import Silmaril.Proofs.SSA.Isotope.LetCase.Structural.Finite.Stop.PureAtom.ShapeTree
+
+/-! # Rank-free completeness with shape requests at any depth
+
+`tree_iff` compares two independently given shape trees (`ShapeTree`): fixed
+pure case tests on symbolic keys and effectful requests whose replies, of
+any finite type, are dispatched by outer shape, in any finite interleaving
+and nesting, ending in returns. The trees may differ arbitrarily: test
+order, omitted and repeated tests, test depths, request operators and
+arguments, and where requests occur. No shared prefix, branch alignment,
+rank or supplied native equivalence is assumed.
+
+`src_iff` does the same for source terms with a `ShapeSrc` witness: returns,
+pure tests, and requests `r ← g(s); k` whose continuation is again a witness
+at every reply shape `s.open Γ k`, with the beta steps that reduce the
+inspections of a shape's value. A witness compiles to a shape tree up to
+repaired equality (`ShapeTreeProofs.compile`, by `disp_eta` at each request).
+
+The proof (`ShapeTreeProofs.main`) runs top-down under a typed path closure,
+by induction on the number of tests and requests, where a request counts
+one more than the sum over its finitely many shapes:
+- a test whose key is pinned by the closure is replaced by its known branch
+  (`prune_node`: `known_subst`, `caseBeta`, `letBeta`), read over the
+  closure through the pinned payload slot;
+- a fresh test is inserted around the other program (`case_insert`), and
+  both branches are compared under the extended closure, where it is pinned;
+- a return against a request differs: the request is observed;
+- two requests are aligned from the runs (same operator and argument), then
+  their dispatches are exchanged one shape at a time under the closure step
+  `PCtx.shapeS` (`shape_step_t`), whose descent cancels the request at the
+  shape's value and reifies the dispatch (`disp_reify`), and whose reading
+  carries every pin into the branch (`disp_bsubst`); each shape recurses;
+- two returns are compared as pure product-calling bodies; an empty context
+  collapses below the closure. A request whose reply type has no shape is
+  still observed.
+
+Restrictions: keys and request arguments are symbols (no nested calls such
+as `f(g(x))`); leaves are returns (pure, product-calling bodies); no
+`abort`; loops are outside LetCase.
+-/
+
+public section
+
+namespace Silmaril.Isotope.LetCase.Structural.Finite.Stop.PureAtom
+
+open LocallyNameless (AbortEquiv Derivation Tm)
+open Reply (Γ₀)
+open Stop.Pure (ValidAt)
+
+variable {α Φ ε : Type} [HasTy Φ (Ty α)] [HasEff Φ ε] {pe : ε} {d : Nat}
+  {Δ : BoundCtx (Ty α) d} {C : Ty α}
+
+/-- **Rank-free completeness for two independent shape trees.** -/
+theorem tree_iff (hps : PureSum (α := α) (Φ := Φ) pe) (X Y : ShapeTree Φ Δ) (F : X.Fill C)
+    (G : Y.Fill C) (hX : X.OpsOK pe) (hY : Y.OpsOK pe) (rX : X.RetOK pe F) (rY : Y.RetOK pe G)
+    (d₁ : Derivation Φ Γ₀ Δ (X.term F) C) (d₂ : Derivation Φ Γ₀ Δ (Y.term G) C) :
+    AbortEquiv pe Γ₀ Δ (X.term F) (Y.term G) C ↔ ValidAt pe d₁ d₂ :=
+  ShapeTreeProofs.tree_iff hps X Y F G hX hY rX rY d₁ d₂
+
+/-- **Completeness for source terms with shape requests.** -/
+theorem src_iff (hps : PureSum (α := α) (Φ := Φ) pe) {t u : Tm Empty Φ d}
+    (e₁ : Derivation Φ Γ₀ Δ t C) (e₂ : Derivation Φ Γ₀ Δ u C)
+    (ht : ShapeSrc pe Δ t) (hu : ShapeSrc pe Δ u) :
+    AbortEquiv pe Γ₀ Δ t u C ↔ ValidAt pe e₁ e₂ :=
+  ShapeTreeProofs.src_iff hps e₁ e₂ ht hu
+
+end Silmaril.Isotope.LetCase.Structural.Finite.Stop.PureAtom

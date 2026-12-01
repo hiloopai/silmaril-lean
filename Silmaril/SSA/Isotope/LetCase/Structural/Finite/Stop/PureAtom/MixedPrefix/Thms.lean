@@ -39,7 +39,8 @@ public prefix has no shape step of its own, so an earlier shape request with
 retained branches is not part of `MixedPrefix`, although the proof closure
 `PCtx.shapeS` supports it); below it, each shape's continuation is a control
 tree (symbolic keys and arguments, return leaves, no `abort`); both programs
-share the prefix syntactically.
+share the prefix syntactically. Independently given programs with shape
+requests anywhere are compared by `tree_iff` (`ShapeTree.Thms`).
 -/
 
 public section

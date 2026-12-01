@@ -2035,13 +2035,33 @@ The continuation cannot jump back to its own label.
     re-testing `look(x)` in the `inl (a, b)` branch is natively pruned
     under the prefix (not in the open branch), and keeping `a` instead of
     `b` separates by descent to the branch.
+  - Shape trees (`ShapeTree`): a uniform tree of returns, pure tests on
+    symbolic keys, and one effectful request node `r ← g(a); disp r` whose
+    reply, of any finite type, is dispatched by outer shape, with a subtree
+    per shape (whole, pair, sum and nested replies alike; none for an empty
+    reply). `tree_iff` is rank-free completeness for two independently given
+    shape trees with requests at any depth, any test order and depth, and
+    different request heads: the heads are aligned from the runs. The proof
+    (`ShapeTreeProofs.main`) runs top-down under the path closure, by
+    induction on the number of tests and requests (a request counts one more
+    than the sum over its shapes): a test on a pinned key is replaced by its
+    known branch (`prune_node`, via `known_subst`), a fresh test is inserted
+    around the other program, a return against a request is observed, and
+    two aligned requests are compared shape by shape under `PCtx.shapeS`
+    (`shape_step_t`). `src_iff` lifts this to source terms with a `ShapeSrc`
+    witness (requests whose continuation is a witness at every shape
+    opening, plus the beta steps for built injections and pairs), compiled by
+    `disp_eta`. In `ShapeTree.Example`, `fetch(x)` replies
+    `(atom × atom) + atom`; `look(a)` on a nested component is pinned, a
+    second request `fetch(b)` follows, and re-testing `look(a)` in its branch
+    is natively pruned; keeping `b'` instead of `a'` separates, and
+    `halt(x)` with an empty reply is observed.
   - Still blocking full loop-free LetCase:
     - in the compiled control trees, observing a reply more than one level
       deep, or `let₂`/`case` of a reply that is also used whole afterwards:
-      `ShapeReply` covers these as the first effect, and `MixedPrefix` as
-      the last step of a shared prefix with control-tree branches; two
-      independently given trees with shape requests at different positions
-      are not compared, since the shape request is not a tree node;
+      covered by `ShapeTree`/`ShapeSrc`; the older `ControlTree`/`Frag`
+      fragment with its let-bound computations (`Comp`) does not yet compile
+      into shape trees;
     - non-symbol keys or arguments: nested calls, and pure call results
       bound and then used as keys;
     - bound computations returning non-symbols consumed by keys;
@@ -2056,7 +2076,9 @@ The continuation cannot jump back to its own label.
   [Nested reply](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/ShapeReply/Example/Thms.lean) ·
   [Shape dispatch](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/ShapeClosure/Thms.lean) ·
   [Shape under a prefix](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/MixedPrefix/Thms.lean) ·
-  [Pinned re-test after a shape request](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/MixedPrefix/Example/Thms.lean)
+  [Pinned re-test after a shape request](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/MixedPrefix/Example/Thms.lean) ·
+  [Shape trees](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/ShapeTree/Thms.lean) ·
+  [Nested shape requests](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/ShapeTree/Example/Thms.lean)
 - Named free contexts, over any name type, are handled through closing; every
   primitive is still effectful. `Stop.Named.NamedValid` is the existing named
   LetIter validity `RepairedNamedLocallySmallValidity` of the embedded

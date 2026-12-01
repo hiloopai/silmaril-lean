@@ -1596,36 +1596,34 @@ theorem shPath_distinct : {R : Ty α} → (s : Shape R) → {n : Nat} → {Γ : 
   | _, .inl s, _, _, P, h => shPath_distinct s P h
   | _, .inr s, _, _, P, h => shPath_distinct s P h
 
-/-- **A shape request, compared shape by shape.** Two dispatches after the
-same request are natively equal under the closure once, at every reply
-shape `s`, the two branches are: the branches are exchanged one shape at a
-time, each under the closure step `c.shapeS g a s K` that records `s` and
-keeps every other branch `K` as it currently stands. The branch runs at
+/-- **A shape request, compared shape by shape** (on terms). Two dispatches
+after the same request are natively equal under the closure once, at every
+reply shape `s`, the two branches are: the branches are exchanged one shape
+at a time, each under the closure step `c.shapeS g a s K` that records `s`
+and keeps every other branch `K` as it currently stands. The branch runs at
 `s` come from the dispatch runs by `shape_runs`. -/
-theorem shape_step {n : Nat} {Γ : BoundCtx (Ty α) n} (c : PCtx Φ Δ C Γ) (g : Φ)
+theorem shape_step_t {n : Nat} {Γ : BoundCtx (Ty α) n} (c : PCtx Φ Δ C Γ) (g : Φ)
     (a : Symbol Γ (instrSrc (τ := Ty α) g))
-    (T₁ T₂ : (s : Shape (instrTrg (τ := Ty α) g)) → ControlTree Φ (s.extend Γ).2)
-    (F₁ : ∀ s, (T₁ s).Fill C) (F₂ : ∀ s, (T₂ s).Fill C)
-    (IH : ∀ s K dK, Goal pe (c.shapeS g a s K dK) (T₁ s) (F₁ s) (T₂ s) (F₂ s))
-    (hc : c.OK pe) (hd : Distinct c.path) (hg : ¬ IsPure pe g)
-    (o₁ : ∀ s, (T₁ s).OpsOK pe) (o₂ : ∀ s, (T₂ s).OpsOK pe)
-    (r₁ : ∀ s, ControlTree.RetOK pe (T₁ s) (F₁ s)) (r₂ : ∀ s, ControlTree.RetOK pe (T₂ s) (F₂ s))
-    (d₁ : Derivation Φ Γ₀ (Γ.snoc (instrTrg (τ := Ty α) g)) (Shape.disp _ Γ (fun s => (T₁ s).term (F₁ s))) C)
-    (d₂ : Derivation Φ Γ₀ (Γ.snoc (instrTrg (τ := Ty α) g)) (Shape.disp _ Γ (fun s => (T₂ s).term (F₂ s))) C)
+    (k₁ k₂ : (s : Shape (instrTrg (τ := Ty α) g)) → Tm Empty Φ (s.extend Γ).1)
+    (e₁ : ∀ s, Derivation Φ Γ₀ (s.extend Γ).2 (k₁ s) C) (e₂ : ∀ s, Derivation Φ Γ₀ (s.extend Γ).2 (k₂ s) C)
+    (IH : ∀ s K dK, (∀ ch : Choice α Φ, ChoiceTotal pe ch → ∀ ρ : BoundEnv (CVal α Φ) (s.extend Γ).2,
+        Separated ρ → compat pe (shPath s c.path) ch ρ →
+          mrun (choiceModel pe ch) (e₁ s) ρ = mrun (choiceModel pe ch) (e₂ s) ρ) →
+      AbortEquiv pe Γ₀ Δ ((c.shapeS g a s K dK).fill (k₁ s)) ((c.shapeS g a s K dK).fill (k₂ s)) C)
+    (hg : ¬ IsPure pe g)
+    (d₁ : Derivation Φ Γ₀ (Γ.snoc (instrTrg (τ := Ty α) g)) (Shape.disp _ Γ k₁) C)
+    (d₂ : Derivation Φ Γ₀ (Γ.snoc (instrTrg (τ := Ty α) g)) (Shape.disp _ Γ k₂) C)
     (H : ∀ ch : Choice α Φ, ChoiceTotal pe ch → ∀ ρ : BoundEnv (CVal α Φ) Γ, Separated ρ →
       compat pe c.path ch ρ →
         mrun (choiceModel pe ch) (.let₁ (.op (f := g) a.derivation) d₁) ρ =
           mrun (choiceModel pe ch) (.let₁ (.op (f := g) a.derivation) d₂) ρ) :
-    AbortEquiv pe Γ₀ Δ (c.fill (.let₁ (.op g a.term) (Shape.disp _ Γ (fun s => (T₁ s).term (F₁ s)))))
-      (c.fill (.let₁ (.op g a.term) (Shape.disp _ Γ (fun s => (T₂ s).term (F₂ s))))) C := by
-  let k₁ : (s : Shape (instrTrg (τ := Ty α) g)) → Tm Empty Φ (s.extend Γ).1 := fun s => (T₁ s).term (F₁ s)
-  let k₂ : (s : Shape (instrTrg (τ := Ty α) g)) → Tm Empty Φ (s.extend Γ).1 := fun s => (T₂ s).term (F₂ s)
-  have hk₁ : ∀ s, HasType Φ Γ₀ (s.extend Γ).2 (k₁ s) C := fun s => ((T₁ s).derivation (F₁ s)).toHasType
-  have hk₂ : ∀ s, HasType Φ Γ₀ (s.extend Γ).2 (k₂ s) C := fun s => ((T₂ s).derivation (F₂ s)).toHasType
+    AbortEquiv pe Γ₀ Δ (c.fill (.let₁ (.op g a.term) (Shape.disp _ Γ k₁)))
+      (c.fill (.let₁ (.op g a.term) (Shape.disp _ Γ k₂))) C := by
+  have hk₁ : ∀ s, HasType Φ Γ₀ (s.extend Γ).2 (k₁ s) C := fun s => (e₁ s).toHasType
+  have hk₂ : ∀ s, HasType Φ Γ₀ (s.extend Γ).2 (k₂ s) C := fun s => (e₂ s).toHasType
   have child : ∀ s (ch : Choice α Φ), ChoiceTotal pe ch → ∀ ρ : BoundEnv (CVal α Φ) (s.extend Γ).2,
       Separated ρ → compat pe (shPath s c.path) ch ρ →
-        mrun (choiceModel pe ch) ((T₁ s).derivation (F₁ s)) ρ =
-          mrun (choiceModel pe ch) ((T₂ s).derivation (F₂ s)) ρ := fun s ch htot ρ sep hcp =>
+        mrun (choiceModel pe ch) (e₁ s) ρ = mrun (choiceModel pe ch) (e₂ s) ρ := fun s ch htot ρ sep hcp =>
     shape_runs htot hg a hk₁ hk₂ d₁ d₂ s _ _ rfl rfl ρ sep
       (H ch htot _ (MixedProofs.separated_pull _ (Shape.weaken_injective s Γ) sep)
         (compat_shPath s c.path ρ hcp))
@@ -1671,12 +1669,32 @@ theorem shape_step {n : Nat} {Γ : BoundCtx (Ty α) n} (c : PCtx Φ Δ C Γ) (g 
           · rw [upd_ne K _ h]
             exact mix_cons_ne (Ne.symm h)
         rw [e₁, e₂]
-        exact IH s K (mixT L) ⟨hg, hc⟩ (shPath_distinct s c.path hd) (o₁ s) (o₂ s) (r₁ s) (r₂ s)
-          (child s)
+        exact IH s K (mixT L) (child s)
   have e : mix (shapes _) k₁ k₂ = k₂ := funext fun s => by simp [mix, mem_shapes s]
   have := chain (shapes _)
   rw [e] at this
   exact this
+
+/-- **A shape request, compared shape by shape** (on control trees). -/
+theorem shape_step {n : Nat} {Γ : BoundCtx (Ty α) n} (c : PCtx Φ Δ C Γ) (g : Φ)
+    (a : Symbol Γ (instrSrc (τ := Ty α) g))
+    (T₁ T₂ : (s : Shape (instrTrg (τ := Ty α) g)) → ControlTree Φ (s.extend Γ).2)
+    (F₁ : ∀ s, (T₁ s).Fill C) (F₂ : ∀ s, (T₂ s).Fill C)
+    (IH : ∀ s K dK, Goal pe (c.shapeS g a s K dK) (T₁ s) (F₁ s) (T₂ s) (F₂ s))
+    (hc : c.OK pe) (hd : Distinct c.path) (hg : ¬ IsPure pe g)
+    (o₁ : ∀ s, (T₁ s).OpsOK pe) (o₂ : ∀ s, (T₂ s).OpsOK pe)
+    (r₁ : ∀ s, ControlTree.RetOK pe (T₁ s) (F₁ s)) (r₂ : ∀ s, ControlTree.RetOK pe (T₂ s) (F₂ s))
+    (d₁ : Derivation Φ Γ₀ (Γ.snoc (instrTrg (τ := Ty α) g)) (Shape.disp _ Γ (fun s => (T₁ s).term (F₁ s))) C)
+    (d₂ : Derivation Φ Γ₀ (Γ.snoc (instrTrg (τ := Ty α) g)) (Shape.disp _ Γ (fun s => (T₂ s).term (F₂ s))) C)
+    (H : ∀ ch : Choice α Φ, ChoiceTotal pe ch → ∀ ρ : BoundEnv (CVal α Φ) Γ, Separated ρ →
+      compat pe c.path ch ρ →
+        mrun (choiceModel pe ch) (.let₁ (.op (f := g) a.derivation) d₁) ρ =
+          mrun (choiceModel pe ch) (.let₁ (.op (f := g) a.derivation) d₂) ρ) :
+    AbortEquiv pe Γ₀ Δ (c.fill (.let₁ (.op g a.term) (Shape.disp _ Γ (fun s => (T₁ s).term (F₁ s)))))
+      (c.fill (.let₁ (.op g a.term) (Shape.disp _ Γ (fun s => (T₂ s).term (F₂ s))))) C :=
+  shape_step_t c g a _ _ (fun s => (T₁ s).derivation (F₁ s)) (fun s => (T₂ s).derivation (F₂ s))
+    (fun s K dK runs => IH s K dK ⟨hg, hc⟩ (shPath_distinct s c.path hd) (o₁ s) (o₂ s) (r₁ s) (r₂ s) runs)
+    hg d₁ d₂ H
 
 /-- **A shape request under a closure.** Two programs that, under the
 closure, each send an effectful request and dispatch on its reply with a
