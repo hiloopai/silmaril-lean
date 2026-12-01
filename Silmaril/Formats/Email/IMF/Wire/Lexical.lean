@@ -134,6 +134,7 @@ def anglePiece (e : Encoding) : AngleAddr → Piece :=
   Padded.piece e fun a => enclosed 60 62 (optional (Route.piece e) a.route ++ a.address.piece e)
 
 def Leaf : Terminal → Type
+  | .vchar => Octets
   | .fws => Folding
   | .cfws => CFWS
   | .word => Word
@@ -145,6 +146,7 @@ def Leaf : Terminal → Type
   | .angleAddr => AngleAddr
 
 def leafPiece (e : Encoding) : (k : Terminal) → Leaf k → Piece
+  | .vchar, s => ⟨s, s, character e .vchar s, false⟩
   | .fws, w => w.piece.hide
   | .cfws, w => w.piece e
   | .word, w => wordPiece e w

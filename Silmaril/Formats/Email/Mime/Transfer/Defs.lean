@@ -24,11 +24,12 @@ def MediaForm.qpMode : MediaForm → QP.Mode
   | .binary => .generateBinary
 
 inductive Receiver where
-  | standard | recoverQP
+  | standard | recoverQP | strictWire
   deriving DecidableEq, Repr
 
 def Receiver.qpMode : Receiver → QP.Mode
   | .standard => .receive
+  | .strictWire => .generateText
   | .recoverQP => .recover
 
 def identityRel (d : Domain) : EncRel Octets Octets :=
@@ -42,11 +43,18 @@ def Generated (form : MediaForm) : Encoding → EncRel Octets Octets
   | .quotedPrintable => QP.Rel form.qpMode
   | .extension _ => fun _ _ => False
 
+/-- Strict transformed wire has at most 76 base64 symbols per physical
+line. This check runs before the receiver discards nonalphabet octets. -/
+def B64.cleanLines (wire : Octets) : Bool :=
+  (physicalLines wire).all fun line =>
+    line.length ≤ 76 && line.all fun b => B64.tableChar (Char.ofNat b.toNat)
+
 def Decodes (receiver : Receiver) : Encoding → EncRel Octets Octets
   | .sevenBit => identityRel .sevenBit
   | .eightBit => identityRel .eightBit
   | .binary => identityRel .binary
-  | .base64 => B64.Accepts
+  | .base64 => fun w p =>
+    if receiver == .strictWire then B64.cleanLines w ∧ B64.Accepts w p else B64.Accepts w p
   | .quotedPrintable => QP.Rel receiver.qpMode
   | .extension _ => fun _ _ => False
 
@@ -58,7 +66,7 @@ def decode? (receiver : Receiver) (k : Encoding) (wire : Octets) : Option Octets
   | .sevenBit => identityDecode? .sevenBit wire
   | .eightBit => identityDecode? .eightBit wire
   | .binary => some wire
-  | .base64 => B64.decode? wire
+  | .base64 => if receiver == .strictWire && !B64.cleanLines wire then none else B64.decode? wire
   | .quotedPrintable => QP.decode? receiver.qpMode wire
   | .extension _ => none
 

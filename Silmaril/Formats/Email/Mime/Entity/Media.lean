@@ -66,6 +66,8 @@ def MultipartKind.present {α : Type} (kind : MultipartKind) (supports : α → 
   | .mixed | .digest => .ordered children
 
 structure Capabilities where
+  /-- Select the RFC 6532 registration for message/global. -/
+  messageGlobal : Bool := false
   knowsCharset : String → Bool := (· == "us-ascii")
   knowsDiscrete : String → String → Bool := fun t s =>
     [("text", "plain"), ("image", "jpeg"), ("audio", "basic"), ("video", "mpeg"),
@@ -124,6 +126,7 @@ inductive Plan where
   | leaf (k : Encoding) (use : LeafUse)
   | multipart (k : Encoding) (kind : MultipartKind) (boundary : String)
   | encapsulated (k : Encoding)
+  | globalMessage (k : Encoding)
   | partialMessage (fragment : Fragment)
   | externalBody (access : String)
   deriving DecidableEq, Repr
@@ -131,6 +134,10 @@ inductive Plan where
 def plan? (policy : LabelPolicy) (caps : Capabilities) (ctx : Context) (h : Headers) : Option Plan := do
   let k ← Encoding.ofField? h.mechanism
   let m := effectiveType ctx h
+  if caps.messageGlobal && m.major == "message" && m.minor == "global" then
+    guard m.params.isEmpty
+    if k.disposition == .applicationOctetStream then return .opaque
+    return .globalMessage k
   if policy == .conforming then guard (labelAllowed m k)
   if k.disposition == .applicationOctetStream then return .opaque
   guard (labelAllowed m k)

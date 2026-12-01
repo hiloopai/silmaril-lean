@@ -22,6 +22,7 @@ def lexeme (s value : String) : Lexeme := ⟨bytes s, bytes value⟩
 
 def lexicon : Lexicon where
   modern k s v := match k with
+    | .vchar => False
     | .fws => s ∈ [bytes " ", bytes "\r\n "] ∧ v = []
     | .cfws => s ∈ [bytes " ", bytes "(c)"] ∧ v = []
     | .dotAtomText => s ∈ [bytes "a", bytes "d"] ∧ v = s

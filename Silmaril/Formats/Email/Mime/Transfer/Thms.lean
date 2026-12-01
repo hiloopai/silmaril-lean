@@ -62,11 +62,14 @@ theorem Generated.wireDomain {form : MediaForm} {k : Encoding} {w p : Octets} {d
     (h : Generated form k w p) (hd : k.wireDomain = some d) : d.Accepts w := by
   cases k <;> cases hd <;> first | exact h.1 | exact base64_sevenBit h | exact qp_sevenBit h
 
-/-- Exact for the two implemented receiver profiles. -/
+/-- Exact for each receiver profile. -/
 theorem decode?_iff {r : Receiver} {k : Encoding} {w p : Octets} :
     decode? r k w = some p ↔ Decodes r k w p := by
-  cases k <;> first | exact identity_iff | exact B64.decode?_iff | exact QP.decode?_iff |
-    simp [decode?, Decodes, identityRel, Domain.binary_accepts]
+  cases k with
+  | sevenBit | eightBit => exact identity_iff
+  | binary | extension => simp [decode?, Decodes, identityRel, Domain.binary_accepts]
+  | quotedPrintable => exact QP.decode?_iff
+  | base64 => cases r <;> cases h : B64.cleanLines w <;> simp [decode?, Decodes, h, B64.decode?_iff]
 
 theorem decode_sound (r : Receiver) (k : Encoding) :
     (Decodes r k).DecoderSound (decode? r k) := fun _ _ h => decode?_iff.mp h

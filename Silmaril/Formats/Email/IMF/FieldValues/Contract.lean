@@ -20,7 +20,7 @@ inductive Profile where
 /-- RFC 5322 §§3.2–3.4. `word` includes both atom and quoted-string.
 Whitespace leaves return empty content. See the adapter contract in README.md. -/
 inductive Terminal where
-  | fws | cfws | word | dotAtomText | dtext | localPart | domain | addrSpec | angleAddr
+  | vchar | fws | cfws | word | dotAtomText | dtext | localPart | domain | addrSpec | angleAddr
   deriving DecidableEq, Repr
 
 /-- A relation on an entire source slice and its interpreted content.

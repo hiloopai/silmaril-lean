@@ -92,7 +92,7 @@ theorem generate_address {a : SimpleAddress} {s} (h : a.generate? = some s) :
   subst s
   simpa [simple_exact] using simple_address ‹a.checked›
 
-private theorem claim_ok {c : Claim} (h : simpleClaim c) :
+theorem claim_ok {c : Claim} (h : simpleClaim c) :
     grammar.lexicon.reads .modern c.kind c.token.source c.token.content := by
   obtain ⟨k, ⟨s, v⟩⟩ := c
   simp [simpleClaim] at h

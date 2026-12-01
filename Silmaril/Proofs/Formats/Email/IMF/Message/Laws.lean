@@ -116,7 +116,7 @@ theorem modern_required (h : Reads G .modern e wire r) :
     obtain ⟨blocks, _, card⟩ := h.2.2.1
     dsimp only
     rw [count_suffix blocks (t := .date) rfl rfl, count_suffix blocks (t := .from_) rfl rfl]
-    simp only [cardinality, Bool.and_eq_true, beq_iff_eq] at card
+    simp only [cardinality, Bool.not_true, Bool.false_or, Bool.and_eq_true, beq_iff_eq] at card
     exact card.1.1
 
 theorem modern_regular_count (h : Reads G .modern e wire r) {t : Tag}

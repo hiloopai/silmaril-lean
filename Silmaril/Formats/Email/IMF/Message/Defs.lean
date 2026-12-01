@@ -28,9 +28,9 @@ def Tag.repeatable : Tag → Bool
 /-- The required Date and From occur once in the regular suffix and once
 per resending event under their Resent- names. The caller supplies the
 allowed tag class. Section 3.6.6 also requires Resent-From in the prose. -/
-def cardinality (fields : List Header) (dateTag fromTag senderTag : Tag) : Bool :=
+def cardinality (fields : List Header) (dateTag fromTag senderTag : Tag) (required : Bool := true) : Bool :=
   let tags := fields.map Header.tag
-  tags.count dateTag == 1 && tags.count fromTag == 1 &&
+  (!required || (tags.count dateTag == 1 && tags.count fromTag == 1)) &&
   tags.all (fun t => t.repeatable || tags.count t ≤ 1) &&
   fields.all fun h =>
     (h.tag != fromTag || h.mailboxCount ≤ 1 || tags.contains senderTag) &&

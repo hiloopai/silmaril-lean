@@ -41,7 +41,7 @@ theorem multipart_inv {kind : MultipartKind} {vs : List (Headers × Content M)} 
 theorem encapsulated_inv {m : M} {inner : Headers} {v : Content M} :
     Body r ctx h w (.encapsulated m inner v) ↔
     ∃ k p f, plan? r.policy r.caps ctx h = some (.encapsulated k) ∧ Decodes r.transfer k w p ∧
-      MessageFrame r.imf .embedded p f m inner ∧ Body r .ordinary inner f.payload v := by
+      MessageFrame (r.embedded false).imf .embedded p f m inner ∧ Body (r.embedded false) .ordinary inner f.payload v := by
   constructor
   · intro d
     cases d with | encapsulated hp hd hm hc => exact ⟨_, _, _, hp, hd, hm, hc⟩

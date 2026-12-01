@@ -57,7 +57,7 @@ decoded body, as well as the recursively interpreted child. -/
 theorem encapsulated_iff {m : M} {inner : Headers} {v : Content M} :
     Body r ctx h w (.encapsulated m inner v) ↔
     ∃ k p f, plan? r.policy r.caps ctx h = some (.encapsulated k) ∧ Decodes r.transfer k w p ∧
-      MessageFrame r.imf .embedded p f m inner ∧ Body r .ordinary inner f.payload v := encapsulated_inv
+      MessageFrame (r.embedded false).imf .embedded p f m inner ∧ Body (r.embedded false) .ordinary inner f.payload v := encapsulated_inv
 
 theorem flat_parts_iff (ws : List Octets) (as : List LeafPart) :
     Parts r ctx ws (as.map LeafPart.embed) ↔ List.Forall₂ (LeafPart.Matches r ctx) ws as :=

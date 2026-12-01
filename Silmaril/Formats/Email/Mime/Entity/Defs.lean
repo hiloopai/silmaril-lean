@@ -34,8 +34,8 @@ def Frame.octets (f : Frame) : Octets :=
 
 def Frame.payload (f : Frame) : Octets := f.body.getD []
 
-def Frame.Exact (f : Frame) (wire : Octets) : Prop :=
-  f.octets = wire ∧ Domain.sevenBit.Accepts f.header ∧
+def Frame.Exact (f : Frame) (wire : Octets) (international : Bool := false) : Prop :=
+  f.octets = wire ∧ (if international then Domain.eightBit else .sevenBit).Accepts f.header ∧
     (f.header.isEmpty || ([13, 10] : Octets).isSuffixOf f.header)
 
 inductive MessageRole where
@@ -52,6 +52,7 @@ structure IMF (Message : Type) where
   partFields : EncRel Octets (List Field)
   message : MessageRole → Octets → Frame → Message → Prop
   msgId : String → Prop
+  international : Bool := false
 
 /-- Graph adapter for parsers that consume their entire input. -/
 def IMF.ofParsers {M : Type} (part : Octets → Option (List Field))
@@ -65,16 +66,22 @@ structure Reader (M : Type) where
   caps : Capabilities := {}
   policy : LabelPolicy := .receiver
   transfer : Receiver := .standard
+  asciiIMF : Option (IMF M) := none
+  globalIMF : Option (IMF M) := none
+
+/-- Select the nested message alphabet independently of the enclosing message. -/
+def Reader.embedded {M} (r : Reader M) (global : Bool) : Reader M :=
+  { r with imf := ((if global then r.globalIMF else r.asciiIMF).getD r.imf) }
 
 def PartFrame {M : Type} (imf : IMF M) (wire : Octets) (f : Frame) (h : Headers) : Prop :=
-  f.Exact wire ∧ imf.partFields f.header f.fields ∧ HeaderSyntax imf.msgId .part f.fields h
+  f.Exact wire imf.international ∧ imf.partFields f.header f.fields ∧ HeaderSyntax imf.msgId .part f.fields h imf.international
 
 /-- A top-level MIME 1.0 claim requires the version field. For an embedded
 message it is optional; when absent this receiver applies MIME defaults.
 A syntactically valid future version has no 1.0 interpretation here. -/
 def MessageFrame {M : Type} (imf : IMF M) (role : MessageRole)
     (wire : Octets) (f : Frame) (m : M) (h : Headers) : Prop :=
-  f.Exact wire ∧ imf.message role wire f m ∧ HeaderSyntax imf.msgId .message f.fields h ∧
+  f.Exact wire imf.international ∧ imf.message role wire f m ∧ HeaderSyntax imf.msgId .message f.fields h imf.international ∧
   match role with
   | .top => h.version = some version10
   | .embedded =>
@@ -87,39 +94,57 @@ inductive Content (M : Type) where
   | opaque (wire : Octets)
   | multipart (kind : MultipartKind) (parts : List (Headers × Content M))
   | encapsulated (message : M) (headers : Headers) (body : Content M)
+  | globalMessage (message : M) (headers : Headers) (body : Content M)
   | fragment (info : Fragment) (bytes : Octets)
   | externalBody (access : String) (referenced : Headers) (phantom : Option Octets)
 
+/-- Direct UTF-8 in a body-part header. Encapsulated messages have their own
+alphabet and transfer boundary. Their decoded text cannot classify the parent. -/
+def Content.internationalPart {M : Type} : Nat → Content M → Bool
+  | n+1, .multipart _ parts =>
+    parts.any fun (h, child) => h.internationalValues || child.internationalPart n
+  | _, _ => false
+
+def Content.InternationalPart {M : Type} (v : Content M) : Prop :=
+  ∃ depth, v.internationalPart depth
+
 mutual
 
-inductive Body {M : Type} (r : Reader M) : Context → Headers → Octets → Content M → Prop where
-  | leaf {ctx : Context} {h : Headers} {k : Encoding} {use : LeafUse} {w p : Octets} :
+inductive Body {M : Type} : (r : Reader M) → Context → Headers → Octets → Content M → Prop where
+  | leaf {r : Reader M} {ctx : Context} {h : Headers} {k : Encoding} {use : LeafUse} {w p : Octets} :
       plan? r.policy r.caps ctx h = some (.leaf k use) →
       Decodes r.transfer k w p → Body r ctx h w (.leaf use p)
-  | opaque {ctx : Context} {h : Headers} {w : Octets} :
+  | opaque {r : Reader M} {ctx : Context} {h : Headers} {w : Octets} :
       plan? r.policy r.caps ctx h = some .opaque → Body r ctx h w (.opaque w)
-  | multipart {ctx : Context} {h : Headers} {k : Encoding} {kind : MultipartKind}
+  | multipart {r : Reader M} {ctx : Context} {h : Headers} {k : Encoding} {kind : MultipartKind}
       {boundary : String} {w p : Octets} {split : Split} {children : List (Headers × Content M)} :
       plan? r.policy r.caps ctx h = some (.multipart k kind boundary) →
       Decodes r.transfer k w p → MultipartSyntax boundary p split →
       Parts r kind.context split.parts children → Body r ctx h w (.multipart kind children)
-  | encapsulated {ctx : Context} {h inner : Headers} {k : Encoding} {w p : Octets}
+  | encapsulated {r : Reader M} {ctx : Context} {h inner : Headers} {k : Encoding} {w p : Octets}
       {f : Frame} {m : M} {value : Content M} :
       plan? r.policy r.caps ctx h = some (.encapsulated k) →
-      Decodes r.transfer k w p → MessageFrame r.imf .embedded p f m inner →
-      Body r .ordinary inner f.payload value → Body r ctx h w (.encapsulated m inner value)
-  | fragment {ctx : Context} {h : Headers} {info : Fragment} {w p : Octets} :
+      Decodes r.transfer k w p → MessageFrame (r.embedded false).imf .embedded p f m inner →
+      Body (r.embedded false) .ordinary inner f.payload value → Body r ctx h w (.encapsulated m inner value)
+  | globalMessage {r : Reader M} {ctx : Context} {h inner : Headers} {k : Encoding} {w p : Octets}
+      {f : Frame} {m : M} {value : Content M} :
+      plan? r.policy r.caps ctx h = some (.globalMessage k) →
+      Decodes r.transfer k w p → MessageFrame (r.embedded true).imf .embedded p f m inner →
+      Body (r.embedded true) .ordinary inner f.payload value →
+      (inner.internationalValues ∨ value.InternationalPart) →
+      Body r ctx h w (.globalMessage m inner value)
+  | fragment {r : Reader M} {ctx : Context} {h : Headers} {info : Fragment} {w p : Octets} :
       plan? r.policy r.caps ctx h = some (.partialMessage info) →
       Decodes r.transfer .sevenBit w p → Body r ctx h w (.fragment info p)
-  | externalBody {ctx : Context} {h refHeaders : Headers} {access : String} {w p : Octets} {f : Frame} :
+  | externalBody {r : Reader M} {ctx : Context} {h refHeaders : Headers} {access : String} {w p : Octets} {f : Frame} :
       plan? r.policy r.caps ctx h = some (.externalBody access) →
       Decodes r.transfer .sevenBit w p → PartFrame r.imf p f refHeaders → refHeaders.id.isSome →
       Body r ctx h w (.externalBody access refHeaders f.body)
 
-inductive Parts {M : Type} (r : Reader M) :
+inductive Parts {M : Type} : (r : Reader M) →
     Context → List Octets → List (Headers × Content M) → Prop where
-  | nil {ctx : Context} : Parts r ctx [] []
-  | cons {ctx : Context} {w : Octets} {ws : List Octets} {f : Frame} {h : Headers}
+  | nil {r : Reader M} {ctx : Context} : Parts r ctx [] []
+  | cons {r : Reader M} {ctx : Context} {w : Octets} {ws : List Octets} {f : Frame} {h : Headers}
       {v : Content M} {vs : List (Headers × Content M)} :
       PartFrame r.imf w f h → Body r ctx h f.payload v → Parts r ctx ws vs →
       Parts r ctx (w :: ws) ((h, v) :: vs)
