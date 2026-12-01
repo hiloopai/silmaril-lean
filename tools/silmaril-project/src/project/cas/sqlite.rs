@@ -74,7 +74,13 @@ pub fn project(
     Ok(())
 }
 
-pub fn query(cas: Arc<dyn Cas>, snapshot: Link, verified: bool, sql: &str) -> Result<()> {
+pub fn query(
+    cas: Arc<dyn Cas>,
+    snapshot: Link,
+    verified: bool,
+    sql: &str,
+    xorb_endpoint: Option<&str>,
+) -> Result<()> {
     let root = super::verify::snapshot(cas.as_ref(), snapshot)?;
     let projection = store::record(cas.as_ref(), schema::link(field(&root, "projection")?)?)?;
     let sqlite = field(&projection, "sqlite")?;
@@ -86,8 +92,13 @@ pub fn query(cas: Arc<dyn Cas>, snapshot: Link, verified: bool, sql: &str) -> Re
             bail!("Xorb SQLite CID mismatch");
         }
         let options = options(cas.as_ref(), &projection, verified)?;
+        let source = if let Some(endpoint) = xorb_endpoint {
+            super::http::xorb_reader(endpoint, cid, manifest)?
+        } else {
+            Arc::new(store) as Arc<dyn Cas>
+        };
         return execute(
-            Database::open(Arc::new(store), &cid.into(), options).into_diagnostic()?,
+            Database::open(source, &cid.into(), options).into_diagnostic()?,
             sql,
         );
     } else {

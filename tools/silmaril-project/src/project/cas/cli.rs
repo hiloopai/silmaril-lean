@@ -51,6 +51,9 @@ pub enum Command {
         /// Upload the closure as a single CARv2 to the Hosted CAS root endpoint
         #[arg(long)]
         car_transport: bool,
+        /// Also send logical Xorb blobs to the given Hosted CAS root URL
+        #[arg(long)]
+        xorb_endpoint: Option<String>,
         /// Complete control URL ending in /<collection>/refs/<ref>
         #[arg(long)]
         ref_url: Option<String>,
@@ -115,6 +118,9 @@ pub enum Command {
         /// Verify SQLite reads against the linked range manifest
         #[arg(long)]
         verified_ranges: bool,
+        /// Read Xorb-backed SQLite through this Hosted CAS root URL
+        #[arg(long)]
+        xorb_endpoint: Option<String>,
         /// SQL statement to run in the read-only database
         #[arg(long, conflicts_with = "view")]
         sql: Option<String>,
@@ -195,23 +201,30 @@ pub fn run(command: Command) -> Result<()> {
             store: spec,
             endpoint,
             car_transport,
+            xorb_endpoint,
             ref_url,
             revision,
         } => {
             let source = store::open(&spec, true)?;
             let destination = super::http::open(&endpoint, true)?;
-            let (blocks, bytes) = if car_transport {
+            let report = if car_transport {
                 let stats = verify::closure(source.clone(), snapshot, None)?;
                 super::http::upload_car(&endpoint, source.as_ref(), snapshot)?;
                 stats
             } else {
-                verify::closure(source, snapshot, Some(destination.as_ref()))?
+                verify::closure(source.clone(), snapshot, Some(destination.as_ref()))?
             };
+            if let Some(endpoint) = xorb_endpoint {
+                for manifest in report.xorbs {
+                    super::http::upload_xorb(&endpoint, source.as_ref(), manifest)?;
+                }
+            }
             if let Some(url) = ref_url {
-                verify::closure(destination, snapshot, None)?;
+                let collection = super::http::collection_blocks(&url)?;
+                verify::closure(collection, snapshot, None)?;
                 super::http::write_ref(&url, snapshot, revision.as_deref())?;
             }
-            println!("{snapshot} {blocks} blocks {bytes} bytes");
+            println!("{snapshot} {} blocks {} bytes", report.blocks, report.bytes);
         }
         Command::Fetch {
             snapshot,
@@ -237,9 +250,9 @@ pub fn run(command: Command) -> Result<()> {
                 store::open(&source, true)?
             };
             let destination = store::open(&to, false)?;
-            let (blocks, bytes) = verify::closure(source, snapshot, Some(destination.as_ref()))?;
+            let report = verify::closure(source, snapshot, Some(destination.as_ref()))?;
             store::finish(&to, destination.as_ref(), snapshot)?;
-            println!("{snapshot} {blocks} blocks {bytes} bytes");
+            println!("{snapshot} {} blocks {} bytes", report.blocks, report.bytes);
         }
         Command::Materialize {
             snapshot,
@@ -253,8 +266,8 @@ pub fn run(command: Command) -> Result<()> {
             store: spec,
         } => {
             let cas = store::open(&spec, true)?;
-            let (blocks, bytes) = verify::closure(cas, snapshot, None)?;
-            println!("{snapshot} {blocks} blocks {bytes} bytes");
+            let report = verify::closure(cas, snapshot, None)?;
+            println!("{snapshot} {} blocks {} bytes", report.blocks, report.bytes);
         }
         Command::Diff {
             before,
@@ -283,6 +296,7 @@ pub fn run(command: Command) -> Result<()> {
             snapshot,
             store: spec,
             verified_ranges,
+            xorb_endpoint,
             sql,
             view,
         } => {
@@ -298,7 +312,13 @@ pub fn run(command: Command) -> Result<()> {
                 Some("deprecated") => "SELECT * FROM deprecated_problems ORDER BY problem",
                 _ => "SELECT * FROM summary ORDER BY problem",
             });
-            super::sqlite::query(cas, snapshot, verified_ranges, sql)?;
+            super::sqlite::query(
+                cas,
+                snapshot,
+                verified_ranges,
+                sql,
+                xorb_endpoint.as_deref(),
+            )?;
         }
         Command::Inspect {
             snapshot,

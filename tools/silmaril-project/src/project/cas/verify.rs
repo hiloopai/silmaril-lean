@@ -42,26 +42,56 @@ pub fn snapshot(cas: &dyn Cas, cid: Link) -> Result<Value> {
     Ok(value)
 }
 
-pub fn closure(
-    cas: Arc<dyn Cas>,
-    root: Link,
-    destination: Option<&dyn Cas>,
-) -> Result<(usize, usize)> {
+#[derive(Default)]
+pub struct Closure {
+    pub blocks: usize,
+    pub bytes: usize,
+    pub xorbs: BTreeSet<Link>,
+}
+
+fn xorb_refs(value: &Value, found: &mut BTreeSet<Link>) -> Result<()> {
+    match value {
+        Value::Map(map) => {
+            if map.get("kind") == Some(&schema::string("xorb"))
+                && let Some(manifest) = map.get("manifest")
+                && map.contains_key("raw_cid")
+                && map.contains_key("sha256")
+                && map.contains_key("size")
+            {
+                found.insert(schema::link(manifest)?);
+            }
+            for value in map.values() {
+                xorb_refs(value, found)?;
+            }
+        }
+        Value::List(values) => {
+            for value in values {
+                xorb_refs(value, found)?;
+            }
+        }
+        _ => {}
+    }
+    Ok(())
+}
+
+pub fn closure(cas: Arc<dyn Cas>, root: Link, destination: Option<&dyn Cas>) -> Result<Closure> {
     snapshot(cas.as_ref(), root)?;
     let mut pending = vec![root];
     let mut seen = BTreeSet::new();
-    let mut bytes = 0usize;
+    let mut report = Closure::default();
     while let Some(cid) = pending.pop() {
         if !seen.insert(cid) {
             continue;
         }
         let block = store::get(cas.as_ref(), cid)?;
-        bytes = bytes
+        report.bytes = report
+            .bytes
             .checked_add(block.len())
             .ok_or_else(|| miette!("closure size overflow"))?;
         match cid.format() {
             Format::DRISL_BLAKE3 => {
                 let value = schema::decode(cid, &block)?;
+                xorb_refs(&value, &mut report.xorbs)?;
                 if fields(&value).ok().and_then(|v| v.get("$type"))
                     == Some(&schema::string(SNAPSHOT))
                 {
@@ -79,7 +109,8 @@ pub fn closure(
             covalence_cas_trait::Put::put(destination, block).into_diagnostic()?;
         }
     }
-    Ok((seen.len(), bytes))
+    report.blocks = seen.len();
+    Ok(report)
 }
 
 fn validate_snapshot(cas: &Arc<dyn Cas>, snapshot: &Value) -> Result<()> {

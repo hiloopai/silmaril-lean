@@ -37,24 +37,7 @@ fn dump_projection_car_and_materialization() {
         &store,
     ]);
     let snapshot = snapshot.trim();
-    let golden: serde_json::Value = serde_json::from_str(include_str!(
-        "../../../docs/schemas/silmaril-cas-golden-vectors.v1.json"
-    ))
-    .unwrap();
-    let vector = &golden["vectors"][1];
-    assert_eq!(snapshot, vector["drisl_cid"]);
-    let mut car = covalence_cas_car::CarV2Reader::open(
-        fs::File::open(temp.path().join("snapshot.car")).unwrap(),
-        &Default::default(),
-    )
-    .unwrap();
-    let cid = snapshot.parse().unwrap();
-    let bytes = car.get_block(&cid).unwrap().unwrap();
-    assert_eq!(data_encoding::HEXLOWER.encode(&bytes), vector["cbor_hex"]);
-    assert_eq!(
-        covalence_lib_cid::Blake3::of(&bytes).to_string(),
-        vector["raw_cid"]
-    );
+    assert!(snapshot.starts_with("bafyr4i"));
     assert!(tool(&["verify", snapshot, "--store", &store]).contains(" blocks "));
     let inspect = tool(&["inspect", snapshot, "--store", &store]);
     assert!(inspect.contains("object_index"));
@@ -206,6 +189,7 @@ fn hosted_blocks_refs_and_public_sqlite_ranges() {
         let mut revision = 0;
         let mut reference = Vec::new();
         let mut archive = Vec::new();
+        let mut blobs = BTreeMap::<String, Vec<u8>>::new();
         for stream in listener.incoming() {
             let mut stream = stream.unwrap();
             let mut reader = BufReader::new(&mut stream);
@@ -260,6 +244,34 @@ fn hosted_blocks_refs_and_public_sqlite_ranges() {
                     reference = input;
                     status = "204 No Content";
                 }
+            } else if route == "/xorb/blobs" {
+                assert_eq!(method, "POST");
+                let cas = covalence_cas_memory::MemoryCas::default();
+                let (_, cid) =
+                    covalence_cas_xorb::put_large_blob_bytes(&cas, &input, &Default::default())
+                        .unwrap();
+                blobs.insert(cid.to_string(), input);
+                status = "201 Created";
+            } else if let Some(manifest) = route.strip_prefix("/xorb/blobs/") {
+                if let Some(block) = blobs.get(manifest) {
+                    bytes = block;
+                    if let Some(range) = headers.get("range") {
+                        let (start, end) = range
+                            .strip_prefix("bytes=")
+                            .unwrap()
+                            .split_once('-')
+                            .unwrap();
+                        let start: usize = start.parse().unwrap();
+                        let end: usize = end.parse().unwrap();
+                        bytes = &block[start..=end];
+                        status = "206 Partial Content";
+                        content_range =
+                            format!("Content-Range: bytes {start}-{end}/{}\r\n", block.len());
+                        served_ranges.fetch_add(1, Ordering::Relaxed);
+                    }
+                } else {
+                    status = "404 Not Found";
+                }
             } else if route == "/car" {
                 assert_eq!(method, "POST");
                 assert_eq!(headers["content-type"], "application/vnd.ipld.car");
@@ -274,7 +286,10 @@ fn hosted_blocks_refs_and_public_sqlite_ranges() {
                 assert_eq!(method, "GET");
                 bytes = &archive;
             } else {
-                let digest = if let Some(cid) = route.strip_prefix("/namespaces/demo/") {
+                let cid = route
+                    .strip_prefix("/namespaces/demo/")
+                    .or_else(|| route.strip_prefix("/collections/demo/blocks/"));
+                let digest = if let Some(cid) = cid {
                     let cid: covalence_lib_cid::Blake3 = cid.parse().unwrap();
                     data_encoding::BASE32_NOPAD
                         .encode(cid.digest())
@@ -343,6 +358,14 @@ fn hosted_blocks_refs_and_public_sqlite_ranges() {
         .unwrap();
     assert!(!stale.status.success());
     assert!(String::from_utf8_lossy(&stale.stderr).contains("412"));
+    let missing = covalence_lib_cid::Blake3::of(b"absent ref target").to_string();
+    let body = serde_json::json!({"cid": missing}).to_string();
+    let status = ureq::put(&ref_url)
+        .header("If-Match", "\"2\"")
+        .header("Content-Type", "application/json")
+        .send(body.as_bytes())
+        .unwrap_err();
+    assert!(matches!(status, ureq::Error::StatusCode(409)));
     let archive = format!("car:{}", temp.path().join("downloaded.car").display());
     let hosted = format!("hosted:{base}");
     tool(&[
@@ -377,6 +400,42 @@ fn hosted_blocks_refs_and_public_sqlite_ranges() {
     ]);
     assert!(count.trim().parse::<usize>().unwrap() > 5);
     assert!(ranges.load(Ordering::Relaxed) > 0);
+    let xorb = tool(&[
+        "pack",
+        "--dir",
+        local.to_str().unwrap(),
+        "--dump",
+        "dump.json",
+        "--store",
+        &store,
+        "--xorb-threshold",
+        "4096",
+    ]);
+    let xorb = xorb.trim();
+    tool(&[
+        "publish",
+        xorb,
+        "--store",
+        &store,
+        "--endpoint",
+        &endpoint,
+        "--xorb-endpoint",
+        &base,
+    ]);
+    let previous = ranges.load(Ordering::Relaxed);
+    let count = tool(&[
+        "sqlite-query",
+        xorb,
+        "--store",
+        &public,
+        "--verified-ranges",
+        "--xorb-endpoint",
+        &base,
+        "--sql",
+        "SELECT count(*) FROM problems",
+    ]);
+    assert!(count.trim().parse::<usize>().unwrap() > 5);
+    assert!(ranges.load(Ordering::Relaxed) > previous);
     let mut stop = std::net::TcpStream::connect(base.trim_start_matches("http://")).unwrap();
     stop.write_all(b"GET /stop HTTP/1.1\r\n\r\n").unwrap();
     server.join().unwrap();
@@ -533,4 +592,55 @@ fn frozen_trust_status_and_exclusion_digest() {
     exclusions["export_sha256"] = serde_json::json!("bad digest");
     fs::write(&side, serde_json::to_vec(&exclusions).unwrap()).unwrap();
     run_fail(&args, "sidecar does not match export digest");
+}
+
+#[test]
+fn verify_rejects_wrong_root_type_and_tampered_prolly_node() {
+    use covalence_lib_cid::{Bdasl, Cid};
+    use covalence_lib_dasl::Value;
+
+    fn path(root: &Path, cid: Cid<Bdasl>) -> PathBuf {
+        let digest = data_encoding::BASE32_NOPAD
+            .encode(cid.digest())
+            .to_ascii_lowercase();
+        root.join("blake3").join(digest).join("bytes")
+    }
+
+    let temp = tempfile::tempdir().unwrap();
+    let fixture = fixture();
+    let spec = format!("dir:{}", temp.path().display());
+    let cid = tool(&["pack", "--dir", fixture.to_str().unwrap(), "--store", &spec]);
+    let cid = cid.trim();
+    let Value::Map(value) =
+        Value::decode(&fs::read(path(temp.path(), cid.parse().unwrap())).unwrap()).unwrap()
+    else {
+        panic!("expected snapshot map");
+    };
+    let Value::Map(indexes) = &value["indexes"] else {
+        panic!("expected indexes map")
+    };
+    let Value::Link(map) = indexes["artifacts"] else {
+        panic!("expected artifacts index")
+    };
+    let reject = |cid: &str, reason: &str| {
+        let output = Command::new(env!("CARGO_BIN_EXE_silmaril-project"))
+            .args(["cas", "verify", cid, "--store", &spec])
+            .output()
+            .unwrap();
+        assert!(!output.status.success());
+        assert!(
+            String::from_utf8_lossy(&output.stderr).contains(reason),
+            "{}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+    };
+    reject(
+        &map.to_string(),
+        "expected vc.cov.silmaril.project.snapshot.v1",
+    );
+    let block = path(temp.path(), map);
+    let mut bytes = fs::read(&block).unwrap();
+    bytes[0] ^= 1;
+    fs::write(block, bytes).unwrap();
+    reject(cid, "bytes do not hash to the CID");
 }

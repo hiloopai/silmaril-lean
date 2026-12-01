@@ -107,6 +107,14 @@ mod tests {
             let cid = Link::of(Codec::Drisl, HashFn::Blake3, &bytes);
             assert!(decode(cid, &bytes).is_err(), "{}", vector["kind"]);
         }
+        let snapshot = &golden["vectors"][1];
+        let bytes = data_encoding::HEXLOWER
+            .decode(snapshot["cbor_hex"].as_str().unwrap().as_bytes())
+            .unwrap();
+        let cid = snapshot["drisl_cid"].as_str().unwrap().parse().unwrap();
+        let record = decode(cid, &bytes).unwrap();
+        assert_eq!(encode(&record).unwrap(), (cid, bytes.clone()));
+        assert_eq!(Blake3::of(&bytes).to_string(), snapshot["raw_cid"]);
         let link = Value::Link(root);
         assert!(
             Value::decode_with_profile(&link.encode().unwrap(), DecodeProfile::Strict).is_err()

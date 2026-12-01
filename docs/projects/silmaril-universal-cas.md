@@ -165,9 +165,10 @@ ref untouched.
    `cas materialize --out <fresh-directory>` to restore captured inputs.
 
 The CLI transports Hosted CAS closures as individual block requests or as
-CARv2 with `--car-transport`. The logical Xorb routes are part of the
-transport contract. The CLI currently reconstructs Xorb blobs from
-their portable closure blocks. The source-only packer
+CARv2 with `--car-transport`. Consumers can resolve a Hosted ref with
+`cas fetch --ref-url`. Xorb blobs can be reconstructed from their
+portable closure blocks. For logical Hosted Xorb upload and SQLite reads,
+set `--xorb-endpoint` to the Hosted CAS root URL. The source-only packer
 includes local registry artifacts. Dump-backed packing also checks the
 existing Lake inputs and derives the SQL projection from the existing
 checker. Git repo, Lean export, and Explorer tree links are reserved

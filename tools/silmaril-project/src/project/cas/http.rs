@@ -1,7 +1,7 @@
 use std::{io, sync::Arc};
 
 use covalence_cas_trait::{AsyncGet, AsyncPut, Cas, CasFuture, Error, Get, Put, ready};
-use covalence_lib_cid::Cid;
+use covalence_lib_cid::{Blake3, Cid};
 use covalence_lib_data::Bytes;
 use miette::{Result, bail};
 
@@ -12,6 +12,7 @@ struct HttpCas {
     agent: ureq::Agent,
     hosted: bool,
     token: Option<String>,
+    xorb: Option<(Blake3, super::schema::Link)>,
 }
 
 pub fn open(base: &str, hosted: bool) -> Result<Arc<dyn Cas>> {
@@ -41,6 +42,7 @@ impl HttpCas {
             agent,
             hosted,
             token,
+            xorb: None,
         })
     }
 }
@@ -54,7 +56,12 @@ fn error(message: impl Into<String>) -> Error {
 impl HttpCas {
     fn url(&self, key: &Cid) -> std::result::Result<String, Error> {
         let key = key.raw_blake3().ok_or(Error::Mismatch)?;
-        let suffix = if self.hosted {
+        let suffix = if let Some((cid, manifest)) = self.xorb {
+            if key != cid {
+                return Err(Error::Mismatch);
+            }
+            format!("xorb/blobs/{manifest}")
+        } else if self.hosted {
             key.to_string()
         } else {
             digest_path(&key)
@@ -156,7 +163,7 @@ impl Get for HttpCas {
 
 impl Put for HttpCas {
     fn put(&self, bytes: Bytes) -> std::result::Result<Cid, Error> {
-        if !self.hosted {
+        if !self.hosted || self.xorb.is_some() {
             return Err(error("public edge is read-only"));
         }
         let cid = covalence_lib_cid::Blake3::of(&bytes).into();
@@ -207,6 +214,16 @@ impl AsyncPut for HttpCas {
 }
 
 impl Cas for HttpCas {}
+
+pub fn collection_blocks(ref_url: &str) -> Result<Arc<dyn Cas>> {
+    let Some((collection, name)) = ref_url.rsplit_once("/refs/") else {
+        bail!("expected a collection ref URL ending in /refs/<ref>");
+    };
+    if name.is_empty() || name.contains(['/', '?', '#']) {
+        bail!("invalid collection ref name in URL");
+    }
+    open(&format!("{collection}/blocks"), true)
+}
 
 pub fn write_ref(url: &str, snapshot: super::schema::Link, revision: Option<&str>) -> Result<()> {
     use miette::IntoDiagnostic;
@@ -311,4 +328,45 @@ pub fn read_ref(url: &str) -> Result<super::schema::Link> {
     let reference: Ref = serde_json::from_slice(&body).into_diagnostic()?;
     let cid: Blake3 = reference.cid.parse().into_diagnostic()?;
     super::schema::Link::new(Format::DRISL_BLAKE3, cid.digest()).into_diagnostic()
+}
+
+pub fn xorb_reader(
+    endpoint: &str,
+    cid: Blake3,
+    manifest: super::schema::Link,
+) -> Result<Arc<dyn Cas>> {
+    let mut http = HttpCas::open(endpoint, true)?;
+    http.xorb = Some((cid, manifest));
+    Ok(Arc::new(http))
+}
+
+pub fn upload_xorb(endpoint: &str, cas: &dyn Cas, manifest: super::schema::Link) -> Result<()> {
+    use miette::IntoDiagnostic;
+    let mut http = HttpCas::open(endpoint, true)?;
+    let blob = covalence_cas_xorb::XorbStore::open(cas, &manifest.into()).into_diagnostic()?;
+    let mut file = tempfile::tempfile().into_diagnostic()?;
+    let size = blob.write_to(&mut file).into_diagnostic()?;
+    std::io::Seek::rewind(&mut file).into_diagnostic()?;
+    let url = format!("{}/xorb/blobs", http.base);
+    let request = http
+        .agent
+        .post(url)
+        .header("Content-Type", "application/octet-stream")
+        .header("Content-Length", size.to_string());
+    let request = match &http.token {
+        Some(token) => request.header("Authorization", format!("Bearer {token}")),
+        None => request,
+    };
+    let response = request
+        .send(ureq::SendBody::from_reader(&mut file))
+        .into_diagnostic()?;
+    if !response.status().is_success() {
+        bail!("unexpected Xorb upload status {}", response.status());
+    }
+    let cid = blob.manifest().blob_cid();
+    http.xorb = Some((cid, manifest));
+    if http.size_unchecked(&cid.into()).into_diagnostic()? != Some(size) {
+        bail!("Hosted Xorb upload did not expose the original manifest {manifest}");
+    }
+    Ok(())
 }
