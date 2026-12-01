@@ -15,37 +15,37 @@ open Silmaril.Words
 
 /-! ## Helper lemmas for UInt types (follow the Crypto.Word pattern) -/
 
-private lemma uint8_lt_256 (b : UInt8) : b.toNat < 256 := by
+private theorem uint8_lt_256 (b : UInt8) : b.toNat < 256 := by
   have h := b.toBitVec.isLt; simpa using h
 
-private lemma uint16_lt_256p2 (w : UInt16) : w.toNat < 256 ^ 2 := by
+private theorem uint16_lt_256p2 (w : UInt16) : w.toNat < 256 ^ 2 := by
   have : 256 ^ 2 = 2 ^ 16 := by norm_num
   have h := w.toBitVec.isLt; simpa [this] using h
 
-private lemma uint32_lt_256p4 (w : UInt32) : w.toNat < 256 ^ 4 := by
+private theorem uint32_lt_256p4 (w : UInt32) : w.toNat < 256 ^ 4 := by
   have : 256 ^ 4 = 2 ^ 32 := by norm_num
   have h := w.toBitVec.isLt; simpa [this] using h
 
-private lemma uint64_lt_256p8 (w : UInt64) : w.toNat < 256 ^ 8 := by
+private theorem uint64_lt_256p8 (w : UInt64) : w.toNat < 256 ^ 8 := by
   have : 256 ^ 8 = 2 ^ 64 := by norm_num
   have h := w.toBitVec.isLt; simpa [this] using h
 
-private lemma uint8_eq_of_toNat_eq {x y : UInt8} (h : x.toNat = y.toNat) : x = y := by
+private theorem uint8_eq_of_toNat_eq {x y : UInt8} (h : x.toNat = y.toNat) : x = y := by
   calc x = UInt8.ofNat x.toNat := (UInt8.ofNat_toNat x).symm
        _ = UInt8.ofNat y.toNat := by rw [h]
        _ = y := UInt8.ofNat_toNat y
 
-private lemma uint16_eq_of_toNat_eq {x y : UInt16} (h : x.toNat = y.toNat) : x = y := by
+private theorem uint16_eq_of_toNat_eq {x y : UInt16} (h : x.toNat = y.toNat) : x = y := by
   calc x = UInt16.ofNat x.toNat := (UInt16.ofNat_toNat x).symm
        _ = UInt16.ofNat y.toNat := by rw [h]
        _ = y := UInt16.ofNat_toNat y
 
-private lemma uint32_eq_of_toNat_eq {x y : UInt32} (h : x.toNat = y.toNat) : x = y := by
+private theorem uint32_eq_of_toNat_eq {x y : UInt32} (h : x.toNat = y.toNat) : x = y := by
   calc x = UInt32.ofNat x.toNat := (UInt32.ofNat_toNat x).symm
        _ = UInt32.ofNat y.toNat := by rw [h]
        _ = y := UInt32.ofNat_toNat y
 
-private lemma uint64_eq_of_toNat_eq {x y : UInt64} (h : x.toNat = y.toNat) : x = y := by
+private theorem uint64_eq_of_toNat_eq {x y : UInt64} (h : x.toNat = y.toNat) : x = y := by
   calc x = UInt64.ofNat x.toNat := (UInt64.ofNat_toNat x).symm
        _ = UInt64.ofNat y.toNat := by rw [h]
        _ = y := UInt64.ofNat_toNat y
@@ -301,13 +301,13 @@ theorem toBytesBE_ofBytesBE_UInt64 (bs : List UInt8) (h : bs.length = 8) :
 /-! ## Structural list lemmas for `toWordListLE` -/
 
 /-- `(front ++ rest).take front.length = front` by structural induction. -/
-private theorem take_prefix_exact {α : Type*} :
+private theorem take_prefix_exact {α : Type} :
     ∀ (front rest : List α), (front ++ rest).take front.length = front
   | [], _ => rfl
   | h :: t, rest => congrArg (h :: ·) (take_prefix_exact t rest)
 
 /-- `(front ++ rest).drop front.length = rest` by structural induction. -/
-private theorem drop_prefix_exact {α : Type*} :
+private theorem drop_prefix_exact {α : Type} :
     ∀ (front rest : List α), (front ++ rest).drop front.length = rest
   | [], _ => rfl
   | _ :: t, rest => drop_prefix_exact t rest
@@ -349,18 +349,26 @@ private theorem flatMap_toWordListLE_aux {W : Type} [inst : WordBytes W]
   | zero =>
     intro bytes h
     simp only [Nat.zero_mul] at h
-    simp [List.length_eq_zero.mp h, toWordListLE]
+    have hbytes : bytes = [] := by cases bytes with
+      | nil => rfl
+      | cons _ _ => exact absurd h (by simp)
+    simp [hbytes, toWordListLE]
   | succ k ih =>
     intro bytes h
     rcases bytes with _ | ⟨b, bs⟩
     · simp only [List.length_nil, Nat.succ_mul] at h
-      exact absurd h (by omega)
+      exact absurd h (by have := inst.byteWidthPos; omega)
     · simp only [toWordListLE, List.flatMap_cons]
       have htake_len : ((b :: bs).take inst.byteWidth).length = inst.byteWidth := by
-        rw [List.length_take]; simp only [List.length_cons] at h; omega
+        rw [List.length_take]
+        simp only [List.length_cons] at h
+        have hpos := inst.byteWidthPos
+        omega
       rw [hrt2 _ htake_len]
       have hdrop_len : ((b :: bs).drop inst.byteWidth).length = k * inst.byteWidth := by
-        simp only [List.length_drop, List.length_cons] at *; omega
+        simp only [List.length_drop, List.length_cons] at *
+        have hpos := inst.byteWidthPos
+        omega
       rw [ih _ hdrop_len]
       exact List.take_append_drop inst.byteWidth (b :: bs)
 
