@@ -19,19 +19,28 @@ pair or sum reply is a reply whose shapes are pairs or injections. A reply
 type without shapes (it contains an unavoidable `empty`) has a request with
 no continuation.
 
-`ShapeSrc pe Γ t` is a syntax-directed witness that a source term `t`
-compiles to a shape tree: returns, pure tests on symbolic keys, effectful
-requests `r ← g(s); k` whose continuation is again a witness at every reply
-shape (`s.open Γ k`), and the beta steps that reduce the inspections of a
-shape's value (`let` of a pure term, `case` of a built injection, `let₂` of a
-built pair).
+`ShapeSrc pe Γ C t` is a typed syntax-directed witness that a source term
+`t : C` compiles to a shape tree: returns, pure tests on symbolic keys,
+effectful requests `r ← g(s); k` whose continuation is again a witness at
+every reply shape (`s.open Γ k`), the beta steps that reduce the inspections
+of a shape's value (`let` of a pure term, `case` of a built injection, `let₂`
+of a built pair), and sequencing `let x = m in k`, where `m` is a returning
+computation (`ShapeComp`) and `k` is a witness at every shape of the bound
+value.
+
+`ShapeComp pe Γ A m` is the same for computations returning a symbol of type
+`A` (constructor trees over atom slots, e.g. a pair or injection built from
+nested reply payloads), with nested sequencing. Typing premises are part of
+the witnesses: a returned injection fixes only one summand, so the bound
+type `A` is recorded where it is chosen.
 -/
 
 @[expose] public section
 
 namespace Silmaril.Isotope.LetCase.Structural.Finite.Stop.PureAtom
 
-open LocallyNameless (Pure Tm)
+open LocallyNameless (HasType Pure Tm)
+open Reply (Γ₀)
 
 variable {α Φ ε : Type} [HasTy Φ (Ty α)] [HasEff Φ ε] {C : Ty α}
 
@@ -73,25 +82,63 @@ def RetOK (pe : ε) : {n : Nat} → {Δ : BoundCtx (Ty α) n} → (T : ShapeTree
 
 end ShapeTree
 
-/-- Source terms that compile to shape trees. -/
-inductive ShapeSrc (pe : ε) : {n : Nat} → BoundCtx (Ty α) n → Tm Empty Φ n → Prop where
-  | ret {n : Nat} {Γ : BoundCtx (Ty α) n} {t : Tm Empty Φ n} :
-      Pure pe t → ProdCalls (α := α) pe t → ShapeSrc pe Γ t
-  | case {n : Nat} {Γ : BoundCtx (Ty α) n} (f : Φ) (s : Symbol Γ (instrSrc (τ := Ty α) f))
-      {A B : Ty α} (htrg : instrTrg (τ := Ty α) f = .coprod A B) {l r : Tm Empty Φ (n + 1)} :
-      IsPure pe f → ShapeSrc pe (Γ.snoc A) l → ShapeSrc pe (Γ.snoc B) r →
-        ShapeSrc pe Γ (.case (.op f s.term) l r)
-  | req {n : Nat} {Γ : BoundCtx (Ty α) n} (g : Φ) (s : Symbol Γ (instrSrc (τ := Ty α) g))
+/-- Returning computations with shape requests. -/
+inductive ShapeComp (pe : ε) : {n : Nat} → BoundCtx (Ty α) n → Ty α → Tm Empty Φ n → Prop where
+  | ret {n : Nat} {Γ : BoundCtx (Ty α) n} {A : Ty α} (v : Symbol Γ A) : ShapeComp pe Γ A v.term
+  | case {n : Nat} {Γ : BoundCtx (Ty α) n} {A : Ty α} (f : Φ) (s : Symbol Γ (instrSrc (τ := Ty α) f))
+      {A₁ B₁ : Ty α} (htrg : instrTrg (τ := Ty α) f = .coprod A₁ B₁) {l r : Tm Empty Φ (n + 1)} :
+      IsPure pe f → ShapeComp pe (Γ.snoc A₁) A l → ShapeComp pe (Γ.snoc B₁) A r →
+        ShapeComp pe Γ A (.case (.op f s.term) l r)
+  | req {n : Nat} {Γ : BoundCtx (Ty α) n} {A : Ty α} (g : Φ) (s : Symbol Γ (instrSrc (τ := Ty α) g))
       {k : Tm Empty Φ (n + 1)} : ¬ IsPure pe g →
-      (∀ sh : Shape (instrTrg (τ := Ty α) g), ShapeSrc pe (sh.extend Γ).2 (sh.open Γ k)) →
-        ShapeSrc pe Γ (.let₁ (.op g s.term) k)
-  | beta {n : Nat} {Γ : BoundCtx (Ty α) n} {a : Tm Empty Φ n} {b : Tm Empty Φ (n + 1)} :
-      Pure pe a → ShapeSrc pe Γ (Tm.instantiate b a) → ShapeSrc pe Γ (.let₁ a b)
-  | caseInl {n : Nat} {Γ : BoundCtx (Ty α) n} {a : Tm Empty Φ n} {l r : Tm Empty Φ (n + 1)} :
-      ShapeSrc pe Γ (.let₁ a l) → ShapeSrc pe Γ (.case (.inl a) l r)
-  | caseInr {n : Nat} {Γ : BoundCtx (Ty α) n} {a : Tm Empty Φ n} {l r : Tm Empty Φ (n + 1)} :
-      ShapeSrc pe Γ (.let₁ a r) → ShapeSrc pe Γ (.case (.inr a) l r)
-  | pairLet {n : Nat} {Γ : BoundCtx (Ty α) n} {a b : Tm Empty Φ n} {k : Tm Empty Φ (n + 2)} :
-      ShapeSrc pe Γ (.let₁ a (.let₁ (Tm.lift b) k)) → ShapeSrc pe Γ (.let₂ (.pair a b) k)
+      HasType Φ Γ₀ (Γ.snoc (instrTrg (τ := Ty α) g)) k A →
+      (∀ sh : Shape (instrTrg (τ := Ty α) g), ShapeComp pe (sh.extend Γ).2 A (sh.open Γ k)) →
+        ShapeComp pe Γ A (.let₁ (.op g s.term) k)
+  | beta {n : Nat} {Γ : BoundCtx (Ty α) n} {A A₁ : Ty α} {a : Tm Empty Φ n} {b : Tm Empty Φ (n + 1)} :
+      Pure pe a → HasType Φ Γ₀ Γ a A₁ → HasType Φ Γ₀ (Γ.snoc A₁) b A →
+        ShapeComp pe Γ A (Tm.instantiate b a) → ShapeComp pe Γ A (.let₁ a b)
+  | caseInl {n : Nat} {Γ : BoundCtx (Ty α) n} {A A₁ B₁ : Ty α} {a : Tm Empty Φ n}
+      {l r : Tm Empty Φ (n + 1)} : HasType Φ Γ₀ Γ a A₁ → HasType Φ Γ₀ (Γ.snoc A₁) l A →
+      HasType Φ Γ₀ (Γ.snoc B₁) r A → ShapeComp pe Γ A (.let₁ a l) → ShapeComp pe Γ A (.case (.inl a) l r)
+  | caseInr {n : Nat} {Γ : BoundCtx (Ty α) n} {A A₁ B₁ : Ty α} {a : Tm Empty Φ n}
+      {l r : Tm Empty Φ (n + 1)} : HasType Φ Γ₀ Γ a B₁ → HasType Φ Γ₀ (Γ.snoc A₁) l A →
+      HasType Φ Γ₀ (Γ.snoc B₁) r A → ShapeComp pe Γ A (.let₁ a r) → ShapeComp pe Γ A (.case (.inr a) l r)
+  | pairLet {n : Nat} {Γ : BoundCtx (Ty α) n} {A A₁ B₁ : Ty α} {a b : Tm Empty Φ n}
+      {k : Tm Empty Φ (n + 2)} : HasType Φ Γ₀ Γ a A₁ → HasType Φ Γ₀ Γ b B₁ →
+      HasType Φ Γ₀ ((Γ.snoc A₁).snoc B₁) k A → ShapeComp pe Γ A (.let₁ a (.let₁ (Tm.lift b) k)) →
+        ShapeComp pe Γ A (.let₂ (.pair a b) k)
+  | bind {n : Nat} {Γ : BoundCtx (Ty α) n} {A A₁ : Ty α} {m : Tm Empty Φ n} {k : Tm Empty Φ (n + 1)} :
+      ShapeComp pe Γ A₁ m → HasType Φ Γ₀ (Γ.snoc A₁) k A →
+      (∀ sh : Shape A₁, ShapeComp pe (sh.extend Γ).2 A (sh.open Γ k)) → ShapeComp pe Γ A (.let₁ m k)
+
+/-- Source terms that compile to shape trees. -/
+inductive ShapeSrc (pe : ε) : {n : Nat} → BoundCtx (Ty α) n → Ty α → Tm Empty Φ n → Prop where
+  | ret {n : Nat} {Γ : BoundCtx (Ty α) n} {C : Ty α} {t : Tm Empty Φ n} : HasType Φ Γ₀ Γ t C →
+      Pure pe t → ProdCalls (α := α) pe t → ShapeSrc pe Γ C t
+  | case {n : Nat} {Γ : BoundCtx (Ty α) n} {C : Ty α} (f : Φ) (s : Symbol Γ (instrSrc (τ := Ty α) f))
+      {A B : Ty α} (htrg : instrTrg (τ := Ty α) f = .coprod A B) {l r : Tm Empty Φ (n + 1)} :
+      IsPure pe f → ShapeSrc pe (Γ.snoc A) C l → ShapeSrc pe (Γ.snoc B) C r →
+        ShapeSrc pe Γ C (.case (.op f s.term) l r)
+  | req {n : Nat} {Γ : BoundCtx (Ty α) n} {C : Ty α} (g : Φ) (s : Symbol Γ (instrSrc (τ := Ty α) g))
+      {k : Tm Empty Φ (n + 1)} : ¬ IsPure pe g →
+      HasType Φ Γ₀ (Γ.snoc (instrTrg (τ := Ty α) g)) k C →
+      (∀ sh : Shape (instrTrg (τ := Ty α) g), ShapeSrc pe (sh.extend Γ).2 C (sh.open Γ k)) →
+        ShapeSrc pe Γ C (.let₁ (.op g s.term) k)
+  | beta {n : Nat} {Γ : BoundCtx (Ty α) n} {C A : Ty α} {a : Tm Empty Φ n} {b : Tm Empty Φ (n + 1)} :
+      Pure pe a → HasType Φ Γ₀ Γ a A → HasType Φ Γ₀ (Γ.snoc A) b C →
+        ShapeSrc pe Γ C (Tm.instantiate b a) → ShapeSrc pe Γ C (.let₁ a b)
+  | caseInl {n : Nat} {Γ : BoundCtx (Ty α) n} {C A B : Ty α} {a : Tm Empty Φ n}
+      {l r : Tm Empty Φ (n + 1)} : HasType Φ Γ₀ Γ a A → HasType Φ Γ₀ (Γ.snoc A) l C →
+      HasType Φ Γ₀ (Γ.snoc B) r C → ShapeSrc pe Γ C (.let₁ a l) → ShapeSrc pe Γ C (.case (.inl a) l r)
+  | caseInr {n : Nat} {Γ : BoundCtx (Ty α) n} {C A B : Ty α} {a : Tm Empty Φ n}
+      {l r : Tm Empty Φ (n + 1)} : HasType Φ Γ₀ Γ a B → HasType Φ Γ₀ (Γ.snoc A) l C →
+      HasType Φ Γ₀ (Γ.snoc B) r C → ShapeSrc pe Γ C (.let₁ a r) → ShapeSrc pe Γ C (.case (.inr a) l r)
+  | pairLet {n : Nat} {Γ : BoundCtx (Ty α) n} {C A B : Ty α} {a b : Tm Empty Φ n}
+      {k : Tm Empty Φ (n + 2)} : HasType Φ Γ₀ Γ a A → HasType Φ Γ₀ Γ b B →
+      HasType Φ Γ₀ ((Γ.snoc A).snoc B) k C → ShapeSrc pe Γ C (.let₁ a (.let₁ (Tm.lift b) k)) →
+        ShapeSrc pe Γ C (.let₂ (.pair a b) k)
+  | bind {n : Nat} {Γ : BoundCtx (Ty α) n} {C A : Ty α} {m : Tm Empty Φ n} {k : Tm Empty Φ (n + 1)} :
+      ShapeComp pe Γ A m → HasType Φ Γ₀ (Γ.snoc A) k C →
+      (∀ sh : Shape A, ShapeSrc pe (sh.extend Γ).2 C (sh.open Γ k)) → ShapeSrc pe Γ C (.let₁ m k)
 
 end Silmaril.Isotope.LetCase.Structural.Finite.Stop.PureAtom

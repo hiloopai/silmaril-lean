@@ -1,0 +1,304 @@
+module
+
+public import Silmaril.Proofs.SSA.Isotope.LetCase.Structural.Finite.Stop.PureAtom.ShapeTree
+
+/-! # Sequencing shape computations, and source completeness
+
+`graft` is a typed monadic bind on shape trees. For a returning computation
+`m` (`ShapeComp`) and a continuation `k` whose opening at every shape of the
+bound value is natively a shape tree, `let x = m in k` is natively a shape
+tree: the continuation is placed only at the returning leaves of `m`. A
+returned symbol `v` has an outer shape (`symShape v`) and reads that shape's
+fresh atoms off its own atom slots (`symRen v W`), so at a leaf
+`let x = v in k` is the shape's opening of `k`, renamed into the leaf's
+context. On the way down:
+- a test commutes with the `let` (`bindLetCase`) into both branches;
+- a request commutes with the `let` (`bindLet`), and below it the `let` is
+  carried into each reply shape by `disp_eta` and the opening of `let`
+  (`open_let`); a reply type without shapes gets no continuation;
+- nested sequencing re-associates (`bindLet`), the inner continuation's
+  openings being grafted first;
+- beta steps reduce under the `let`.
+Evaluation order is kept: the computation's tests and requests come first.
+
+`compile` turns a `ShapeSrc` witness into a shape tree, using `graft` for
+`let x = m in k`, and `src_iff` is completeness for such source terms.
+-/
+
+public section
+
+namespace Silmaril.Isotope.LetCase.Structural.Finite.Stop.PureAtom.ShapeTreeProofs
+
+open LocallyNameless (AbortEquiv Derivation Equiv HasType Pure Refinement Tm)
+open Reply (Γ₀)
+open Stop.Pure (ValidAt validAt_of_abortEquiv)
+
+variable {α Φ ε : Type} [HasTy Φ (Ty α)] [HasEff Φ ε] {pe : ε}
+set_option backward.isDefEq.respectTransparency false
+
+variable {d : Nat} {Δ : BoundCtx (Ty α) d} {C : Ty α}
+
+section Symbols
+
+/-- The outer shape of a symbol. -/
+@[expose] def symShape {n : Nat} {Γ : BoundCtx (Ty α) n} : {A : Ty α} → Symbol Γ A → Shape A
+  | _, .var _ a _ => .atom a
+  | _, .unit => .unit
+  | _, .pair a b => .pair (symShape a) (symShape b)
+  | _, .inl a => .inl (symShape a)
+  | _, .inr b => .inr (symShape b)
+
+/-- A symbol's shape context read into the symbol's context: older slots
+through `W`, fresh atoms to the symbol's atom slots. -/
+@[expose] def symRen {n : Nat} {Γ' : BoundCtx (Ty α) n} : {A : Ty α} → (v : Symbol Γ' A) →
+    {m : Nat} → {Γ : BoundCtx (Ty α) m} → BoundCtx.Renaming Γ Γ' →
+      BoundCtx.Renaming ((symShape v).extend Γ).2 Γ'
+  | _, .var i _ h, _, _, W => ⟨Fin.cases i W.toFun, fun x => by
+      cases x using Fin.cases with
+      | zero => exact h
+      | succ x => exact W.typed x⟩
+  | _, .unit, _, _, W => W
+  | _, .pair a b, _, _, W => symRen a (symRen b W)
+  | _, .inl a, _, _, W => symRen a W
+  | _, .inr b, _, _, W => symRen b W
+
+omit [HasTy Φ (Ty α)] [HasEff Φ ε] in
+theorem symRen_weaken {n : Nat} {Γ' : BoundCtx (Ty α) n} : {A : Ty α} → (v : Symbol Γ' A) →
+    {m : Nat} → {Γ : BoundCtx (Ty α) m} → (W : BoundCtx.Renaming Γ Γ') → ∀ i,
+      (symRen v W).toFun (((symShape v).weaken Γ).toFun i) = W.toFun i
+  | _, .var _ _ _, _, _, _, _ => rfl
+  | _, .unit, _, _, _, _ => rfl
+  | _, .pair a b, _, Γ, W, i => by
+    change (symRen a (symRen b W)).toFun
+      (((symShape a).weaken _).toFun (((symShape b).weaken Γ).toFun i)) = _
+    rw [symRen_weaken a, symRen_weaken b]
+  | _, .inl a, _, _, W, i => symRen_weaken a W i
+  | _, .inr b, _, _, W, i => symRen_weaken b W i
+
+omit [HasTy Φ (Ty α)] [HasEff Φ ε] in
+theorem symRen_symbol {n : Nat} {Γ' : BoundCtx (Ty α) n} : {A : Ty α} → (v : Symbol Γ' A) →
+    {m : Nat} → {Γ : BoundCtx (Ty α) m} → (W : BoundCtx.Renaming Γ Γ') →
+      ((symShape v).symbol Γ).rename (symRen v W) = v
+  | _, .var _ _ _, _, _, _ => rfl
+  | _, .unit, _, _, _ => rfl
+  | _, .pair a b, _, Γ, W => by
+    change Symbol.pair (((symShape a).symbol _).rename (symRen a (symRen b W)))
+      ((((symShape b).symbol Γ).rename ((symShape a).weaken _)).rename (symRen a (symRen b W))) = _
+    rw [symRen_symbol a, TestBasisProofs.symbol_rename_comp,
+      Symbol.rename_congr (σ := symRen b W) (fun i => symRen_weaken a (symRen b W) i), symRen_symbol b]
+  | _, .inl a, _, _, W => congrArg Symbol.inl (symRen_symbol a W)
+  | _, .inr b, _, _, W => congrArg Symbol.inr (symRen_symbol b W)
+
+omit [HasTy Φ (Ty α)] [HasEff Φ ε] in
+/-- Binding a returned symbol is the opening at its shape, renamed. -/
+theorem inst_symbol {n m : Nat} {Γ : BoundCtx (Ty α) m} {Γ' : BoundCtx (Ty α) n} {A : Ty α}
+    (v : Symbol Γ' A) (W : BoundCtx.Renaming Γ Γ') (k : Tm Empty Φ (m + 1)) :
+    (k.rename (W.up A).toFun).instantiate v.term = ((symShape v).open Γ k).rename (symRen v W).toFun := by
+  unfold Tm.instantiate Shape.open
+  rw [Tm.bsubst_rename, Tm.rename_bsubst]
+  refine Tm.bsubst_congr (fun i => ?_) k
+  cases i using Fin.cases with
+  | zero =>
+    change v.term = (((symShape v).symbol Γ).term : Tm Empty Φ _).rename (symRen v W).toFun
+    rw [← Symbol.rename_term, symRen_symbol]
+  | succ i =>
+    change Tm.bv (W.toFun i) = Tm.bv ((symRen v W).toFun (((symShape v).weaken Γ).toFun i))
+    rw [symRen_weaken]
+
+end Symbols
+
+section Graft
+
+theorem comp_typed : {n : Nat} → {Γ : BoundCtx (Ty α) n} → {A : Ty α} → {m : Tm Empty Φ n} →
+    ShapeComp pe Γ A m → HasType Φ Γ₀ Γ m A := by
+  intro n Γ A m h
+  induction h with
+  | ret v => exact v.derivation.toHasType
+  | case f s htrg _ _ _ ihl ihr => exact .case (opDerivation htrg s.derivation).toHasType ihl ihr
+  | req g s _ hk _ _ => exact .let₁ (ControlLeavesProofs.reqTyped g s) hk
+  | beta _ ha hb _ _ => exact .let₁ ha hb
+  | caseInl ha hl hr _ _ => exact .case (.inl ha) hl hr
+  | caseInr hb hl hr _ _ => exact .case (.inr hb) hl hr
+  | pairLet ha hb hk _ _ => exact .let₂ (.pair ha hb) hk
+  | bind _ hk _ ih _ => exact .let₁ ih hk
+
+omit [HasTy Φ (Ty α)] [HasEff Φ ε] in
+/-- Opening a request's continuation through a `let`: the bound value's
+continuation is carried into the shape's context. -/
+theorem open_let {R A : Ty α} (sh : Shape R) {n m : Nat} {Γ : BoundCtx (Ty α) m}
+    {Γ' : BoundCtx (Ty α) n} (W : BoundCtx.Renaming Γ Γ') (km : Tm Empty Φ (n + 1))
+    (k : Tm Empty Φ (m + 1)) :
+    sh.open Γ' (.let₁ km (Tm.underBinder (k.rename (W.up A).toFun))) =
+      .let₁ (sh.open Γ' km) (k.rename ((W.comp (sh.weaken Γ')).up A).toFun) := by
+  unfold Shape.open
+  change Tm.let₁ _ (Tm.bsubst _ (Tm.underBinder (k.rename (W.up A).toFun))) = _
+  congr 1
+  unfold Tm.underBinder
+  rw [Tm.rename_comp, Tm.bsubst_rename, ← Tm.bsubst_bv_eq_rename]
+  exact Tm.bsubst_congr (fun i => Fin.cases rfl (fun _ => rfl) i) k
+
+omit [HasTy Φ (Ty α)] [HasEff Φ ε] in
+theorem rename_up_id {m : Nat} {Γ : BoundCtx (Ty α) m} (A : Ty α) (k : Tm Empty Φ (m + 1)) :
+    k.rename ((BoundCtx.Renaming.id Γ).up A).toFun = k :=
+  (Tm.rename_congr (fun i => Fin.cases rfl (fun _ => rfl) i) k).trans (Tm.rename_id k)
+
+omit [HasTy Φ (Ty α)] [HasEff Φ ε] in
+theorem rename_up_succ {m n : Nat} {Γ : BoundCtx (Ty α) m} {Γ' : BoundCtx (Ty α) n} {A X : Ty α}
+    (W : BoundCtx.Renaming Γ Γ') (k : Tm Empty Φ (m + 1)) :
+    Tm.underBinder (k.rename (W.up A).toFun) =
+      k.rename ((W.comp (BoundCtx.Renaming.succ Γ' X)).up A).toFun := by
+  unfold Tm.underBinder
+  rw [Tm.rename_comp]
+  exact Tm.rename_congr (fun i => Fin.cases rfl (fun _ => rfl) i) k
+
+/-- Trees for every shape opening of a continuation. -/
+@[expose] def Opens (pe : ε) {m : Nat} (Γ : BoundCtx (Ty α) m) (A C : Ty α) (k : Tm Empty Φ (m + 1)) : Prop :=
+  ∀ sh : Shape A, ∃ T : ShapeTree Φ (sh.extend Γ).2, ∃ F : T.Fill C,
+    AbortEquiv pe Γ₀ (sh.extend Γ).2 (sh.open Γ k) (T.term F) C ∧ T.OpsOK pe ∧ T.RetOK pe F
+
+/-- **Grafting a continuation onto a returning computation.** -/
+theorem graft : {n : Nat} → {Γ' : BoundCtx (Ty α) n} → {A : Ty α} → {mt : Tm Empty Φ n} →
+    ShapeComp pe Γ' A mt → ∀ {m : Nat} {Γ : BoundCtx (Ty α) m} (W : BoundCtx.Renaming Γ Γ')
+      (k : Tm Empty Φ (m + 1)), HasType Φ Γ₀ (Γ.snoc A) k C → Opens pe Γ A C k →
+        ∃ T : ShapeTree Φ Γ', ∃ F : T.Fill C,
+          AbortEquiv pe Γ₀ Γ' (.let₁ mt (k.rename (W.up A).toFun)) (T.term F) C ∧ T.OpsOK pe ∧
+            T.RetOK pe F := by
+  intro n Γ' A mt h
+  induction h with
+  | @ret n Γ' A v =>
+    intro m Γ W k hk KT
+    have hK : HasType Φ Γ₀ (Γ'.snoc A) (k.rename (W.up A).toFun) C := hk.rename (W.up A)
+    obtain ⟨T, F, E, o, r⟩ := KT (symShape v)
+    have E' := MixedProofs.abortEquiv_rename_at E (symRen v W)
+    rw [← inst_symbol, ← term_rename] at E'
+    have N : AbortEquiv pe Γ₀ Γ' _ _ C :=
+      .equiv (Equiv.letBeta (Bool.BoolProofs.symbol_pure v) v.derivation.toHasType hK)
+    exact ⟨rename T (symRen v W), fillRename T _ F, N.trans E', opsOK_rename T _ o, retOK_rename T _ F r⟩
+  | @case n Γ' A f s A₁ B₁ htrg l r hf hl hr ihl ihr =>
+    intro m Γ W k hk KT
+    have hK : HasType Φ Γ₀ (Γ'.snoc A) (k.rename (W.up A).toFun) C := hk.rename (W.up A)
+    obtain ⟨Tl, Fl, El, ol, rl⟩ := ihl (W.comp (BoundCtx.Renaming.succ Γ' A₁)) k hk KT
+    obtain ⟨Tr, Fr, Er, or_, rr⟩ := ihr (W.comp (BoundCtx.Renaming.succ Γ' B₁)) k hk KT
+    rw [← rename_up_succ] at El Er
+    have ho : HasType Φ Γ₀ Γ' (.op f s.term) (.coprod A₁ B₁) := (opDerivation htrg s.derivation).toHasType
+    have N : AbortEquiv pe Γ₀ Γ' (.let₁ (.case (.op f s.term) l r) (k.rename (W.up A).toFun))
+        (.case (.op f s.term) (.let₁ l (Tm.underBinder (k.rename (W.up A).toFun)))
+          (.let₁ r (Tm.underBinder (k.rename (W.up A).toFun)))) C :=
+      .equiv (Equiv.bindLetCase ho (comp_typed hl) (comp_typed hr) hK)
+    exact ⟨.node f s htrg Tl Tr, (Fl, Fr), N.trans (Refinement.case (Refinement.refl ho) El Er),
+      ⟨hf, ol, or_⟩, rl, rr⟩
+  | @req n Γ' A g s km hg hkm hsh ih =>
+    intro m Γ W k hk KT
+    have hK : HasType Φ Γ₀ (Γ'.snoc A) (k.rename (W.up A).toFun) C := hk.rename (W.up A)
+    have each := fun sh => ih sh (W.comp (sh.weaken Γ')) k hk KT
+    choose T F E o r using each
+    have hX : HasType Φ Γ₀ (Γ'.snoc (instrTrg (τ := Ty α) g))
+        (.let₁ km (Tm.underBinder (k.rename (W.up A).toFun))) C := .let₁ hkm hK.underBinder
+    have E' : ∀ sh, AbortEquiv pe Γ₀ (sh.extend Γ').2
+        (sh.open Γ' (.let₁ km (Tm.underBinder (k.rename (W.up A).toFun)))) ((T sh).term (F sh)) C :=
+      fun sh => by rw [open_let]; exact E sh
+    have N : AbortEquiv pe Γ₀ Γ' _ _ C :=
+      .equiv (Equiv.bindLet (ControlLeavesProofs.reqTyped g s) hkm hK)
+    exact ⟨.req g s T, F, N.trans (ReplyQueryProofs.request_congr s
+      ((ShapeDispProofs.disp_eta _ hX).trans (ShapeDispProofs.disp_congr _ E'))), ⟨hg, o⟩, r⟩
+  | beta hp ha hb _ ih =>
+    intro m Γ W k hk KT
+    obtain ⟨T, F, E, o, r⟩ := ih W k hk KT
+    have N : AbortEquiv pe Γ₀ _ _ _ C :=
+      .equiv (Equiv.let₁ (Equiv.letBeta hp ha hb) (.refl (hk.rename (W.up _))))
+    exact ⟨T, F, N.trans E, o, r⟩
+  | caseInl ha hl hr _ ih =>
+    intro m Γ W k hk KT
+    obtain ⟨T, F, E, o, r⟩ := ih W k hk KT
+    have N : AbortEquiv pe Γ₀ _ _ _ C :=
+      .equiv (Equiv.let₁ (Equiv.caseBetaL ha hl hr) (.refl (hk.rename (W.up _))))
+    exact ⟨T, F, N.trans E, o, r⟩
+  | caseInr hb hl hr _ ih =>
+    intro m Γ W k hk KT
+    obtain ⟨T, F, E, o, r⟩ := ih W k hk KT
+    have N : AbortEquiv pe Γ₀ _ _ _ C :=
+      .equiv (Equiv.let₁ (Equiv.caseBetaR hb hl hr) (.refl (hk.rename (W.up _))))
+    exact ⟨T, F, N.trans E, o, r⟩
+  | pairLet ha hb hk' _ ih =>
+    intro m Γ W k hk KT
+    obtain ⟨T, F, E, o, r⟩ := ih W k hk KT
+    have N : AbortEquiv pe Γ₀ _ _ _ C :=
+      .equiv (Equiv.let₁ (Equiv.pairBeta ha hb hk') (.refl (hk.rename (W.up _))))
+    exact ⟨T, F, N.trans E, o, r⟩
+  | @bind n Γ' A A₁ m₁ k₁ h₁ hk₁ hsh ih₁ ihsh =>
+    intro m Γ W k hk KT
+    have hK : HasType Φ Γ₀ (Γ'.snoc A) (k.rename (W.up A).toFun) C := hk.rename (W.up A)
+    let k' : Tm Empty Φ (n + 1) := .let₁ k₁ (Tm.underBinder (k.rename (W.up A).toFun))
+    have hk' : HasType Φ Γ₀ (Γ'.snoc A₁) k' C := .let₁ hk₁ hK.underBinder
+    have KT' : Opens pe Γ' A₁ C k' := fun sh => by
+      obtain ⟨T, F, E, o, r⟩ := ihsh sh (W.comp (sh.weaken Γ')) k hk KT
+      exact ⟨T, F, by rw [open_let]; exact E, o, r⟩
+    obtain ⟨T, F, E, o, r⟩ := ih₁ (BoundCtx.Renaming.id Γ') k' hk' KT'
+    rw [rename_up_id] at E
+    have N : AbortEquiv pe Γ₀ Γ' _ _ C := .equiv (Equiv.bindLet (comp_typed h₁) hk₁ hK)
+    exact ⟨T, F, N.trans E, o, r⟩
+
+end Graft
+
+section Source
+
+/-- **Compilation.** A `ShapeSrc` witness is natively, up to repair, a shape
+tree with pure tests, effectful requests and returns. -/
+theorem compile : {n : Nat} → {Γ : BoundCtx (Ty α) n} → {C : Ty α} → {t : Tm Empty Φ n} →
+    ShapeSrc pe Γ C t →
+      ∃ T : ShapeTree Φ Γ, ∃ F : T.Fill C,
+        AbortEquiv pe Γ₀ Γ t (T.term F) C ∧ T.OpsOK pe ∧ T.RetOK pe F := by
+  intro n Γ C t h
+  induction h with
+  | ret ht hp hc =>
+    exact ⟨.leaf, ⟨0, Fin.elim0, _, Classical.choice (Derivation.ofHasType ht)⟩, Refinement.refl ht,
+      trivial, hp, hc⟩
+  | case f s htrg hf _ _ ihl ihr =>
+    obtain ⟨Tl, Fl, El, ol, rl⟩ := ihl
+    obtain ⟨Tr, Fr, Er, or_, rr⟩ := ihr
+    exact ⟨.node f s htrg Tl Tr, (Fl, Fr),
+      Refinement.case (Refinement.refl (opDerivation htrg s.derivation).toHasType) El Er, ⟨hf, ol, or_⟩,
+        rl, rr⟩
+  | req g s hg hk _ ih =>
+    choose T F E o r using ih
+    exact ⟨.req g s T, F, ReplyQueryProofs.request_congr s
+      ((ShapeDispProofs.disp_eta _ hk).trans (ShapeDispProofs.disp_congr _ E)), ⟨hg, o⟩, r⟩
+  | beta hp ha hb _ ih =>
+    obtain ⟨T, F, E, o, r⟩ := ih
+    have N : AbortEquiv pe Γ₀ _ _ _ _ := .equiv (Equiv.letBeta hp ha hb)
+    exact ⟨T, F, N.trans E, o, r⟩
+  | caseInl ha hl hr _ ih =>
+    obtain ⟨T, F, E, o, r⟩ := ih
+    have N : AbortEquiv pe Γ₀ _ _ _ _ := .equiv (Equiv.caseBetaL ha hl hr)
+    exact ⟨T, F, N.trans E, o, r⟩
+  | caseInr hb hl hr _ ih =>
+    obtain ⟨T, F, E, o, r⟩ := ih
+    have N : AbortEquiv pe Γ₀ _ _ _ _ := .equiv (Equiv.caseBetaR hb hl hr)
+    exact ⟨T, F, N.trans E, o, r⟩
+  | pairLet ha hb hk _ ih =>
+    obtain ⟨T, F, E, o, r⟩ := ih
+    have N : AbortEquiv pe Γ₀ _ _ _ _ := .equiv (Equiv.pairBeta ha hb hk)
+    exact ⟨T, F, N.trans E, o, r⟩
+  | @bind n Γ C A m k hm hk _ ih =>
+    obtain ⟨T, F, E, o, r⟩ := graft hm (BoundCtx.Renaming.id Γ) k hk ih
+    rw [rename_up_id] at E
+    exact ⟨T, F, E, o, r⟩
+
+/-- **Completeness for source terms with shape requests and sequencing.** -/
+theorem src_iff (hps : PureSum (α := α) (Φ := Φ) pe) {t u : Tm Empty Φ d}
+    (e₁ : Derivation Φ Γ₀ Δ t C) (e₂ : Derivation Φ Γ₀ Δ u C)
+    (ht : ShapeSrc pe Δ C t) (hu : ShapeSrc pe Δ C u) :
+    AbortEquiv pe Γ₀ Δ t u C ↔ ValidAt pe e₁ e₂ := by
+  refine ⟨fun h => validAt_of_abortEquiv _ _ h, fun h => ?_⟩
+  obtain ⟨T, F, Et, oT, rT⟩ := compile ht
+  obtain ⟨U, G, Eu, oU, rU⟩ := compile hu
+  have valid : ValidAt pe (der T F) (der U G) :=
+    Bool.BoolProofs.validAt_trans
+      (Bool.BoolProofs.validAt_trans (validAt_of_abortEquiv (der T F) e₁ Et.symm) h)
+      (validAt_of_abortEquiv e₂ (der U G) Eu)
+  have core := (tree_iff hps T U F G oT oU rT rU (der T F) (der U G)).mpr valid
+  exact Et.trans (core.trans Eu.symm)
+
+end Source
+
+end Silmaril.Isotope.LetCase.Structural.Finite.Stop.PureAtom.ShapeTreeProofs

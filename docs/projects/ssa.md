@@ -2056,12 +2056,24 @@ The continuation cannot jump back to its own label.
     second request `fetch(b)` follows, and re-testing `look(a)` in its branch
     is natively pruned; keeping `b'` instead of `a'` separates, and
     `halt(x)` with an empty reply is observed.
+  - Sequencing with shape requests (`ShapeTree.Bind`): `ShapeSrc` is now
+    typed (`ShapeSrc pe Γ C t`) and has `let x = m in k`, where `m` is a
+    returning computation (`ShapeComp`: tests, requests with replies of any
+    shape, nested sequencing and beta steps, ending in symbols such as pairs
+    and injections built from nested payloads) and `k` is a witness at every
+    shape of the bound value. `ShapeTreeProofs.graft` is a typed monadic
+    bind: `let x = m in k` is natively a shape tree with `k` placed at the
+    returning leaves of `m`, each returned symbol read through its shape
+    (`symShape`, `symRen`), after `bindLetCase`/`bindLet` move the `let` past
+    the tests and requests and `disp_eta` carries it into each reply shape.
+    `src_iff` covers these terms with no supplied tree or equality. In
+    `ShapeTree.Bind.Example`, `m` sends `fetch(y)` with a pinned payload,
+    inspects the reply two levels deep and returns `inl b`; `k` sends the
+    returned atom or keys `look` with it. The program is natively its
+    inlined spelling, and keeping `a` instead of `b` separates.
   - Still blocking full loop-free LetCase:
-    - in the compiled control trees, observing a reply more than one level
-      deep, or `let₂`/`case` of a reply that is also used whole afterwards:
-      covered by `ShapeTree`/`ShapeSrc`; the older `ControlTree`/`Frag`
-      fragment with its let-bound computations (`Comp`) does not yet compile
-      into shape trees;
+    - the older `ControlTree`/`Frag`/`Comp` fragment is not yet ported to
+      shape trees (`ShapeComp` covers computations with symbolic returns);
     - non-symbol keys or arguments: nested calls, and pure call results
       bound and then used as keys;
     - bound computations returning non-symbols consumed by keys;
@@ -2078,7 +2090,8 @@ The continuation cannot jump back to its own label.
   [Shape under a prefix](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/MixedPrefix/Thms.lean) ·
   [Pinned re-test after a shape request](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/MixedPrefix/Example/Thms.lean) ·
   [Shape trees](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/ShapeTree/Thms.lean) ·
-  [Nested shape requests](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/ShapeTree/Example/Thms.lean)
+  [Nested shape requests](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/ShapeTree/Example/Thms.lean) ·
+  [Let-bound shape computation](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/ShapeTree/Bind/Thms.lean)
 - Named free contexts, over any name type, are handled through closing; every
   primitive is still effectful. `Stop.Named.NamedValid` is the existing named
   LetIter validity `RepairedNamedLocallySmallValidity` of the embedded

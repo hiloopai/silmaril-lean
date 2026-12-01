@@ -1,7 +1,7 @@
 module
 
 public import Silmaril.SSA.Isotope.LetCase.Structural.Finite.Stop.PureAtom.ShapeTree.Defs
-import Silmaril.Proofs.SSA.Isotope.LetCase.Structural.Finite.Stop.PureAtom.ShapeTree
+import Silmaril.Proofs.SSA.Isotope.LetCase.Structural.Finite.Stop.PureAtom.ShapeTree.Bind
 
 /-! # Rank-free completeness with shape requests at any depth
 
@@ -13,11 +13,23 @@ order, omitted and repeated tests, test depths, request operators and
 arguments, and where requests occur. No shared prefix, branch alignment,
 rank or supplied native equivalence is assumed.
 
-`src_iff` does the same for source terms with a `ShapeSrc` witness: returns,
-pure tests, and requests `r ← g(s); k` whose continuation is again a witness
-at every reply shape `s.open Γ k`, with the beta steps that reduce the
-inspections of a shape's value. A witness compiles to a shape tree up to
-repaired equality (`ShapeTreeProofs.compile`, by `disp_eta` at each request).
+`src_iff` does the same for typed source terms with a `ShapeSrc` witness:
+returns, pure tests, requests `r ← g(s); k` whose continuation is again a
+witness at every reply shape `s.open Γ k`, the beta steps that reduce the
+inspections of a shape's value, and sequencing `let x = m in k`. There `m` is
+a returning computation (`ShapeComp`: tests, requests with replies of any
+shape, nested sequencing, beta steps) ending in symbols, possibly pairs and
+injections built from nested reply payloads; `k` is a witness at every shape
+of the bound value, so it may inspect the value, key tests and argue
+requests with its atoms, and issue requests of any shape. No normalized
+tree, equality or per-path replay is supplied: a witness compiles to a
+shape tree up to repaired equality (`ShapeTreeProofs.compile`), by
+`disp_eta` at each request and by grafting (`ShapeTreeProofs.graft`) at
+each `let`: the continuation is placed at the returning leaves of `m`,
+read through each returned symbol's shape (`symShape`, `symRen`), after
+`bindLetCase`/`bindLet` commute the `let` past the computation's tests and
+requests. The computation's effects stay first, and a request with no reply
+shape gets no continuation.
 
 The proof (`ShapeTreeProofs.main`) runs top-down under a typed path closure,
 by induction on the number of tests and requests, where a request counts
@@ -38,8 +50,11 @@ one more than the sum over its finitely many shapes:
   still observed.
 
 Restrictions: keys and request arguments are symbols (no nested calls such
-as `f(g(x))`); leaves are returns (pure, product-calling bodies); no
-`abort`; loops are outside LetCase.
+as `f(g(x))`); leaves are returns (pure, product-calling bodies); bound
+computations return symbols, so a pure call result cannot be bound and then
+used as a key; no `abort`; loops are outside LetCase. The witnesses carry
+their typing premises where a type is chosen (a returned injection fixes
+only one summand).
 -/
 
 public section
@@ -63,7 +78,7 @@ theorem tree_iff (hps : PureSum (α := α) (Φ := Φ) pe) (X Y : ShapeTree Φ Δ
 /-- **Completeness for source terms with shape requests.** -/
 theorem src_iff (hps : PureSum (α := α) (Φ := Φ) pe) {t u : Tm Empty Φ d}
     (e₁ : Derivation Φ Γ₀ Δ t C) (e₂ : Derivation Φ Γ₀ Δ u C)
-    (ht : ShapeSrc pe Δ t) (hu : ShapeSrc pe Δ u) :
+    (ht : ShapeSrc pe Δ C t) (hu : ShapeSrc pe Δ C u) :
     AbortEquiv pe Γ₀ Δ t u C ↔ ValidAt pe e₁ e₂ :=
   ShapeTreeProofs.src_iff hps e₁ e₂ ht hu
 
