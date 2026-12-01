@@ -73,12 +73,12 @@ theorem toPackedTokens_go_toList : ∀ pls : List PackedLeaf, 0 < pls.length →
       show (KBytes.leaf pl.len pl.val).toPackedTokens.toList = [pl]
       simp only [toPackedTokens, KTokens.toList_ofList]
   | pl :: pl2 :: rest, _ => by
+      obtain ⟨plen, pval⟩ := pl
       have ih := toPackedTokens_go_toList (pl2 :: rest) (by simp)
-      have hpl : (⟨pl.len, pl.val⟩ : PackedLeaf) = pl := by cases pl; rfl
-      show (KBytes.node (pl.len + (ofPackedTokens.go (pl2 :: rest)).len)
-              (KBytes.leaf pl.len pl.val) (ofPackedTokens.go (pl2 :: rest))).toPackedTokens.toList =
-            pl :: pl2 :: rest
-      simp only [toPackedTokens, KTokens.toList_append, KTokens.toList_ofList, ih, hpl]
+      show (KBytes.node (plen + (ofPackedTokens.go (pl2 :: rest)).len)
+              (KBytes.leaf plen pval) (ofPackedTokens.go (pl2 :: rest))).toPackedTokens.toList =
+            ⟨plen, pval⟩ :: pl2 :: rest
+      simp only [toPackedTokens, KTokens.toList_append, KTokens.toList_ofList, ih]
 
 /-! ## Shape-preserving inverse on right-chains -/
 
