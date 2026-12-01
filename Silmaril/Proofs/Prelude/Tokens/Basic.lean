@@ -59,9 +59,9 @@ theorem toList_drop (tokens : KTokens τ) (n : Nat) :
   simp only [KTokens.drop, KTokens.slice, ktokens_toList_ofList, window_eq]
   have hlen : tokens.toList.length = tokens.size := (Seq.size_eq tokens).symm
   by_cases h : n ≤ tokens.size
-  · rw [min_eq_left h, take_drop_full _ _ (by omega)]
+  · rw [Nat.min_eq_left h, take_drop_full _ _ (by omega)]
   · have h' : tokens.size ≤ n := Nat.le_of_lt (Nat.lt_of_not_le h)
-    rw [min_eq_right h', Nat.sub_self, List.take_zero]
+    rw [Nat.min_eq_right h', Nat.sub_self, List.take_zero]
     exact (List.drop_eq_nil_of_le (by omega)).symm
 
 theorem toList_splitAt_fst (tokens : KTokens τ) (n : Nat) :
@@ -80,9 +80,9 @@ private theorem splice_pre_eq (tokens : KTokens τ) (offset : Nat) :
   simp only [List.drop_zero]
   have hlen : tokens.toList.length = tokens.size := (Seq.size_eq tokens).symm
   by_cases h : offset ≤ tokens.size
-  · rw [min_eq_left h]
+  · rw [Nat.min_eq_left h]
   · have h' : tokens.size ≤ offset := Nat.le_of_lt (Nat.lt_of_not_le h)
-    rw [min_eq_right h',
+    rw [Nat.min_eq_right h',
         List.take_of_length_le (by omega),
         List.take_of_length_le (by omega)]
 
@@ -99,16 +99,16 @@ private theorem splice_suf_eq (tokens : KTokens τ) (offset count : Nat) :
   -- Step 2: now goal is drop lim = drop (offset + count); case-split on offset + count vs sz.
   by_cases h : offset + count ≤ tokens.size
   · -- offset + count ≤ sz: min disappears, lim = offset + count.
-    have hoff : min offset tokens.size = offset := min_eq_left (by omega)
-    rw [hoff, min_eq_left h]
+    have hoff : min offset tokens.size = offset := Nat.min_eq_left (by omega)
+    rw [hoff, Nat.min_eq_left h]
   · -- offset + count > sz: both sides are [].
     have hge : tokens.size ≤ offset + count := Nat.le_of_lt (Nat.lt_of_not_le h)
     -- lim = tokens.size (the min caps at sz).
     have hlim_eq : min (min offset tokens.size + count) tokens.size = tokens.size := by
-      apply min_eq_right
+      apply Nat.min_eq_right
       by_cases ho : offset ≤ tokens.size
-      · rw [min_eq_left ho]; omega
-      · rw [min_eq_right (Nat.le_of_lt (Nat.lt_of_not_le ho))]; omega
+      · rw [Nat.min_eq_left ho]; omega
+      · rw [Nat.min_eq_right (Nat.le_of_lt (Nat.lt_of_not_le ho))]; omega
     rw [hlim_eq, List.drop_eq_nil_of_le (by omega)]
     exact (List.drop_eq_nil_of_le (by omega)).symm
 
