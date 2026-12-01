@@ -65,8 +65,9 @@ theorem ofBytesLE16_toBytesLE16 (w : UInt16) :
 set_option maxHeartbeats 400000 in
 theorem toBytesLE16_ofBytesLE16 (b0 b1 : UInt8) :
     toBytesLE16 (ofBytesLE16 b0 b1) = (b0, b1) := by
+  have h0 := uint8_lt_256 b0; have h1 := uint8_lt_256 b1
   dsimp [toBytesLE16, ofBytesLE16]
-  congr 1 <;> (apply uint8_eq_of_toNat_eq; simp)
+  congr 1 <;> (apply uint8_eq_of_toNat_eq; simp only [UInt8.toNat_ofNat]; omega)
 
 set_option maxHeartbeats 400000 in
 theorem ofBytesBE16_toBytesBE16 (w : UInt16) :
@@ -79,8 +80,9 @@ theorem ofBytesBE16_toBytesBE16 (w : UInt16) :
 set_option maxHeartbeats 400000 in
 theorem toBytesBE16_ofBytesBE16 (b0 b1 : UInt8) :
     toBytesBE16 (ofBytesBE16 b0 b1) = (b0, b1) := by
+  have h0 := uint8_lt_256 b0; have h1 := uint8_lt_256 b1
   dsimp [toBytesBE16, ofBytesBE16]
-  congr 1 <;> (apply uint8_eq_of_toNat_eq; simp)
+  congr 1 <;> (apply uint8_eq_of_toNat_eq; simp only [UInt8.toNat_ofNat]; omega)
 
 /-! ## 32-bit roundtrip proofs -/
 
