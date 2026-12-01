@@ -4,6 +4,7 @@ public import Silmaril.X86.Assembly.Block.Notation
 public import Silmaril.X86.Assembly.Block.SysV
 public import Silmaril.X86.Assembly.Block.Thms
 import Silmaril.X86.PureLeaf.Thms
+import Silmaril.X86.PureLeaf.Contract.Defs
 
 /-!
 # End-to-end examples and negative checks for `AssemblyBlock`
@@ -180,62 +181,64 @@ example : returnOneBlock.clobbers.actualClobbers.contains .rbx = false :=
 /-- RCX is not in `preserved` for `copyAndClearBlock` (it is a scratch clobber). -/
 example : copyAndClearBlock.clobbers.preserved.contains .rcx = false := by decide +kernel
 
-/-! ## Negative checks -/
+/-! ## Negative checks (direct `checkAnnotations` assertions)
 
-/-- `w64` for a 32-bit-write (EAX via `mov .d`) output is rejected.
-`instrIs32BitWrite (.mov .d (.reg .rax) .rdi) = true`, so declaring the output
-at `w64` triggers `outputWidthMismatch`. -/
-#guard_msgs (error) in
-def _badWidth : AssemblyBlock "mov eax, edi\nret" :=
-  x86block% .sysvFunction
-    "mov eax, edi\nret"
+Each test proves that `checkAnnotations` returns the specific expected error,
+using `decide +kernel` for kernel-verified evaluation.  Direct tests are
+preferred over `#guard_msgs` because the `decide +kernel` failure message
+format varies across nightlies and may include internal elaboration details.
+-/
+
+-- `w64` for a 32-bit-write (EAX via `mov .d`) output is rejected.
+-- `instrIs32BitWrite (.mov .d (.reg .rax) .rdi) = true`, so declaring the
+-- output at `w64` triggers `outputWidthMismatch`.
+example : checkAnnotations
+    (x86body% "mov eax, edi\nret").instructions
+    .sysvFunction
     { outputs := [⟨"ret", .rax, .w64⟩] }
     { preserved := sysv64.calleeSaved }
+    = [.outputWidthMismatch "ret"] := by decide +kernel
 
-/-- A false clobber (register not written) is rejected.
-`rcx` is not written by `mov eax, edi; ret`, so declaring it as `actualClobbers`
-triggers `falseClobber`. -/
-#guard_msgs (error) in
-def _falseClobber : AssemblyBlock "mov eax, edi\nret" :=
-  x86block% .sysvFunction
-    "mov eax, edi\nret"
+-- A false clobber (register not written) is rejected.
+-- `rcx` is not written by `mov eax, edi; ret`, so declaring it as
+-- `actualClobbers` triggers `falseClobber`.
+example : checkAnnotations
+    (x86body% "mov eax, edi\nret").instructions
+    .sysvFunction
     { outputs := [⟨"ret", .rax, .w32⟩] }
-    { actualClobbers := [.rcx]
-      mayClobber     := [.rcx]
-      preserved      := sysv64.calleeSaved }
+    { actualClobbers := [.rcx], mayClobber := [.rcx],
+      preserved := sysv64.calleeSaved }
+    = [.falseClobber .rcx] := by decide +kernel
 
-/-- `preserved` and `actualClobbers` overlap is rejected.
-`rcx` in both triggers `preservedClobberConflict`. -/
-#guard_msgs (error) in
-def _preservedClobberConflict : AssemblyBlock "xor ecx, ecx\nret" :=
-  x86block% .sysvFunction
-    "xor ecx, ecx\nret"
+-- `preserved` and `actualClobbers` overlap is rejected.
+-- `rcx` in both triggers `preservedClobberConflict`.  The self-XOR with
+-- default `flags = {}` also triggers `selfXorFlagsMissing` (check C8).
+example : checkAnnotations
+    (x86body% "xor ecx, ecx\nret").instructions
+    .sysvFunction
     { }
-    { actualClobbers := [.rcx]
-      mayClobber     := [.rcx]
-      preserved      := [.rcx] }
+    { actualClobbers := [.rcx], mayClobber := [.rcx], preserved := [.rcx] }
+    = [.preservedClobberConflict .rcx, .selfXorFlagsMissing] := by decide +kernel
 
-/-- Self-XOR without declaring CF and OF cleared is rejected.
-Default `FlagEffects {}` has `.preserved` for all flags; `selfXorFlagsOk` requires
-CF = cleared and OF = cleared, so `selfXorFlagsMissing` is emitted. -/
-#guard_msgs (error) in
-def _selfXorBadFlags : AssemblyBlock "xor ecx, ecx\nret" :=
-  x86block% .sysvFunction
-    "xor ecx, ecx\nret"
+-- Self-XOR without declaring CF and OF cleared is rejected.
+-- Default `FlagEffects {}` has `.preserved` for all flags; `selfXorFlagsOk`
+-- requires CF = cleared and OF = cleared, so `selfXorFlagsMissing` is emitted.
+example : checkAnnotations
+    (x86body% "xor ecx, ecx\nret").instructions
+    .sysvFunction
     { }
-    { actualClobbers := [.rcx]
-      mayClobber     := [.rcx]
-      preserved      := sysv64.calleeSaved
-      flags          := { } }
+    { actualClobbers := [.rcx], mayClobber := [.rcx],
+      preserved := sysv64.calleeSaved, flags := { } }
+    = [.selfXorFlagsMissing] := by decide +kernel
 
-/-- A `fragment` block containing `ret` is rejected.
-Every `x86body%` literal ends with `ret`, so this combination is unreachable;
-the `fragmentContainsRet` check confirms the boundary is enforced. -/
-#guard_msgs (error) in
-def _fragmentWithRet : AssemblyBlock "mov eax, edi\nret" :=
-  x86block% .fragment
-    "mov eax, edi\nret"
+-- A `fragment` block containing `ret` is rejected.
+-- Every `x86body%` literal ends with `ret`, so this combination is
+-- unreachable; `fragmentContainsRet` confirms the boundary is enforced.
+example : checkAnnotations
+    (x86body% "mov eax, edi\nret").instructions
+    .fragment
     { outputs := [⟨"ret", .rax, .w32⟩] }
     { preserved := sysv64.calleeSaved }
+    = [.fragmentContainsRet] := by decide +kernel
 
 end Silmaril.X86.Assembly.Block.Examples
