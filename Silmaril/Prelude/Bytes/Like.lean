@@ -356,9 +356,9 @@ and `none` for malformed (nonrepresentable) trees. -/
 instance : PartialEncoder KBytes where
   encode t := if t.wf then some t.toList else none
   sound t bs h := by
-    split_ifs at h with hw
-    · exact ⟨hw, Option.some.inj h⟩
-    · exact absurd h (by simp)
+    cases t.wf with
+    | false => exact absurd h (by simp)
+    | true  => exact ⟨rfl, Option.some.inj h⟩
   complete t h := by
     obtain ⟨_, hwf, _⟩ := h
     exact ⟨t.toList, by simp [hwf]⟩
@@ -373,17 +373,17 @@ abbreviation when needed. -/
 /-- Well-formed `KBytes` subtype: trees with correct cached lengths spell their
 `toList` bytes, uniquely. -/
 instance : BytesLike {t : KBytes // t.wf = true} where
-  denote ⟨t, _⟩ bs := t.toList = bs
+  denote a bs := a.1.toList = bs
 
 instance : Functional {t : KBytes // t.wf = true} where
   functional _ _ _ h₁ h₂ := h₁.symm.trans h₂
 
 instance : Total {t : KBytes // t.wf = true} where
-  total ⟨t, _⟩ := ⟨t.toList, rfl⟩
+  total a := ⟨a.1.toList, rfl⟩
 
 /-- Total byte projection on well-formed `KBytes`. -/
 instance : BytesToList {t : KBytes // t.wf = true} where
-  toByteList ⟨t, _⟩ := t.toList
+  toByteList a := a.1.toList
   sound _ := rfl
 
 end BytesLike
