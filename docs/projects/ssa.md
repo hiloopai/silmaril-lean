@@ -827,9 +827,35 @@ The continuation cannot jump back to its own label.
     a pair slot, in a context that is not layered.
 
   Native `Equiv false` stays incomplete here (`Reply.EmptyBoundary`). Not
-  covered: named free contexts and declared-pure primitives.
+  covered: declared-pure primitives.
   [Repaired reflection](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/Thms.lean) ·
   [Examples](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/Example/Thms.lean)
+- Named free contexts, over any name type, are handled through closing; every
+  primitive is still effectful. `Stop.Named.NamedValid` is the existing named
+  LetIter validity `RepairedNamedLocallySmallValidity` of the embedded
+  derivations. Its models are typing coherent for the name type and see every
+  slot of the free context, including anonymous and shadowed slots.
+  - `Stop.Named.closeTm` moves the free slots behind the bound context, as the
+    LetIter closing does. It commutes with the inclusion into LetIter
+    (`embed_closeTm`) and preserves exact typing.
+  - `Stop.Named.Ambient` compares closings by the existing repaired LetCase
+    relation at the full closed context. `namedValid_iff_ambient` proves
+    named validity equals this ambient relation, at every name type, free
+    context, bound context and signature over `Ty α`. The proof uses that the
+    named and closed model classes coincide, then repaired LetIter
+    completeness and `Stop.abortEquiv_iff_valid_general`. `ambientSetoid` is
+    the corresponding quotient on exactly typed terms.
+  - Native repaired equations at the named context are sound
+    (`namedValid_of_abortEquiv`) and migrate into the ambient relation. They
+    are strictly finer when a slot is hidden. In
+    `Named.Example.hiddenCtx` the name `()` reaches an atom and the newest slot
+    is anonymous and empty. `inl ()` and `inr ()` are valid there
+    (`hidden_empty_valid`) but not natively related
+    (`hidden_empty_not_abortEquiv`). Native completeness at contexts where
+    every slot is visible would need a LetCase reopening of closed equations,
+    which is not proved here.
+  [Named reflection](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/Named/Thms.lean) ·
+  [Hidden empty slot](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/Named/Example/Thms.lean)
 - At a fixed finite structural primitive signature and structural older
   context, the native LetCase equation classes at literal packed inputs
   form a category. The typed input variable is the identity and the typed
