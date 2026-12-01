@@ -1931,12 +1931,30 @@ The continuation cannot jump back to its own label.
     two of them compare, across kits and depths.
   - "Adaptive" keys: a key `look(a)` over the payload `a` of an earlier
     case in the same segment is a symbolic key, and is covered
-    (`Frag.Example`). Outside the fragment: keys or request arguments that
-    are not symbols (nested calls, variables of sum or product type, results
-    of pure `let`s used as keys), `let₂`, `abort`, `let`-bound computations
-    other than request calls, and loops.
+    (`Frag.Example`).
+  - Sequencing: `let x = m in k` with a bound computation `m` (`Comp`:
+    cases, requests, pure and nested lets, symbolic returns) and any
+    fragment continuation. `bind_tree` pushes the compiled continuation
+    through `m` by `bindLetCase` and `bindLet`, and substitutes the returned
+    symbol at each return. A case on a built injection and a `let₂` of a
+    pair literal reduce by beta. In `Frag.Bind`, a let-bound case whose
+    branch issues `relay(a)` feeds `send`. It gets completeness directly,
+    equals its normal form natively, and a wrong argument or order
+    separates.
+  - Where the restriction comes from: keys and request arguments are
+    symbols, so `Comp` returns must be symbols to keep them symbolic after
+    substitution.
+  - Still blocking full loop-free LetCase:
+    - case or `let₂` on a request reply of sum or product type (control-tree
+      cases are on pure calls only);
+    - non-symbol keys or arguments: nested calls, and pure call results
+      bound and then used as keys;
+    - bound computations returning non-symbols consumed by keys;
+    - `abort`;
+    - loops.
   [Fragment](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/Frag/Thms.lean) ·
-  [Payload-dependent key](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/Frag/Example/Thms.lean)
+  [Payload-dependent key](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/Frag/Example/Thms.lean) ·
+  [Let-bound case](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/Frag/Bind/Thms.lean)
 - Named free contexts, over any name type, are handled through closing; every
   primitive is still effectful. `Stop.Named.NamedValid` is the existing named
   LetIter validity `RepairedNamedLocallySmallValidity` of the embedded

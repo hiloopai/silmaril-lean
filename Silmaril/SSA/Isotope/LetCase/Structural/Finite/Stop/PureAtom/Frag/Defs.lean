@@ -14,14 +14,23 @@ from:
   slot of `Γ`, including payloads of earlier cases in the same segment.
 - `req`: `let r = g(s) in k`, for an effectful `g` and a symbolic argument.
 - `beta`: `let x = a in b`, for a pure `a`, read as `b[a/x]`.
+- `bind`: `let x = m in k`, for a bound computation `m` (`Comp`): cases,
+  requests, pure lets and nested binds, returning a symbol. The
+  continuation `k` is any fragment term over `x`. Returns must be symbols:
+  substituting a symbol for `x` keeps every key of `k` a symbol, which is
+  why the bound result is restricted.
+- `caseInl`, `caseInr`: a case on a statically built injection, read as a
+  `let`.
+- `pairLet`: `let (x, y) = (a, b) in k`, read as two `let`s.
 
 Symbols are constructor trees (`unit`, pairs, injections) over atom slots.
 Outside the fragment:
-- a case scrutinee or request argument that is not `op f (symbol)`, e.g. a
-  nested call `f(g(x))`, a variable of sum or product type, or a
-  computation;
-- `let₂`, `abort`, and a `let` binding a computation other than a request
-  call or a pure term;
+- a case scrutinee or request argument that is not `op f (symbol)`: a
+  nested call `f(g(x))`, or a variable of sum or product type (other than a
+  statically built injection);
+- a bound computation returning a non-symbol, e.g. a pure call result, when
+  the continuation would use it as a key or request argument;
+- `let₂` of anything but a pair literal, and `abort`;
 - loops: this is LetCase, not LetIter.
 
 `FragKit pe K` says every `ok` residual of the kit `K` is in the fragment.
@@ -34,6 +43,24 @@ namespace Silmaril.Isotope.LetCase.Structural.Finite.Stop.PureAtom
 open LocallyNameless (Pure Tm)
 
 variable {α Φ ε : Type} [HasTy Φ (Ty α)] [HasEff Φ ε]
+
+/-- Bound computations with symbolic returns. A computation tests pure
+keys, issues requests, binds pure terms and other computations, and returns
+a symbol of type `A`. -/
+inductive Comp (pe : ε) : {n : Nat} → BoundCtx (Ty α) n → Ty α → Tm Empty Φ n → Prop where
+  | ret {n : Nat} {Γ : BoundCtx (Ty α) n} {A : Ty α} (s : Symbol Γ A) : Comp pe Γ A s.term
+  | case {n : Nat} {Γ : BoundCtx (Ty α) n} {A : Ty α} (f : Φ) (s : Symbol Γ (instrSrc (τ := Ty α) f))
+      {A₁ B₁ : Ty α} (htrg : instrTrg (τ := Ty α) f = .coprod A₁ B₁) {l r : Tm Empty Φ (n + 1)} :
+      IsPure pe f → Comp pe (Γ.snoc A₁) A l → Comp pe (Γ.snoc B₁) A r →
+        Comp pe Γ A (.case (.op f s.term) l r)
+  | req {n : Nat} {Γ : BoundCtx (Ty α) n} {A : Ty α} (g : Φ) (s : Symbol Γ (instrSrc (τ := Ty α) g))
+      {k : Tm Empty Φ (n + 1)} :
+      ¬ IsPure pe g → Comp pe (Γ.snoc (instrTrg (τ := Ty α) g)) A k →
+        Comp pe Γ A (.let₁ (.op g s.term) k)
+  | beta {n : Nat} {Γ : BoundCtx (Ty α) n} {A : Ty α} {a : Tm Empty Φ n} {b : Tm Empty Φ (n + 1)} :
+      Pure pe a → Comp pe Γ A (Tm.instantiate b a) → Comp pe Γ A (.let₁ a b)
+  | bind {n : Nat} {Γ : BoundCtx (Ty α) n} {A A₁ : Ty α} {m : Tm Empty Φ n} {k : Tm Empty Φ (n + 1)} :
+      Comp pe Γ A₁ m → Comp pe (Γ.snoc A₁) A k → Comp pe Γ A (.let₁ m k)
 
 /-- The syntax-directed fragment. -/
 inductive Frag (pe : ε) : {n : Nat} → BoundCtx (Ty α) n → Tm Empty Φ n → Prop where
@@ -48,6 +75,14 @@ inductive Frag (pe : ε) : {n : Nat} → BoundCtx (Ty α) n → Tm Empty Φ n �
       ¬ IsPure pe g → Frag pe (Γ.snoc (instrTrg (τ := Ty α) g)) k → Frag pe Γ (.let₁ (.op g s.term) k)
   | beta {n : Nat} {Γ : BoundCtx (Ty α) n} {a : Tm Empty Φ n} {b : Tm Empty Φ (n + 1)} :
       Pure pe a → Frag pe Γ (Tm.instantiate b a) → Frag pe Γ (.let₁ a b)
+  | bind {n : Nat} {Γ : BoundCtx (Ty α) n} {A : Ty α} {m : Tm Empty Φ n} {k : Tm Empty Φ (n + 1)} :
+      Comp pe Γ A m → Frag pe (Γ.snoc A) k → Frag pe Γ (.let₁ m k)
+  | caseInl {n : Nat} {Γ : BoundCtx (Ty α) n} {a : Tm Empty Φ n} {l r : Tm Empty Φ (n + 1)} :
+      Frag pe Γ (.let₁ a l) → Frag pe Γ (.case (.inl a) l r)
+  | caseInr {n : Nat} {Γ : BoundCtx (Ty α) n} {a : Tm Empty Φ n} {l r : Tm Empty Φ (n + 1)} :
+      Frag pe Γ (.let₁ a r) → Frag pe Γ (.case (.inr a) l r)
+  | pairLet {n : Nat} {Γ : BoundCtx (Ty α) n} {a b : Tm Empty Φ n} {k : Tm Empty Φ (n + 2)} :
+      Frag pe Γ (.let₁ a (.let₁ (Tm.lift b) k)) → Frag pe Γ (.let₂ (.pair a b) k)
 
 /-- Every `ok` residual of the kit is in the fragment. -/
 def FragKit (pe : ε) {C : Ty α} (K : LeafKit Φ C) : Prop :=

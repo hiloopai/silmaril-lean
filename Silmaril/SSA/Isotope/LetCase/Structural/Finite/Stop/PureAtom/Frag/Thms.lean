@@ -11,6 +11,18 @@ import Silmaril.Proofs.SSA.Isotope.LetCase.Structural.Finite.Stop.PureAtom.Frag
   leaves returns. Cases on `f(s)` become case nodes, `let r = g(s)` becomes
   a request node, a pure `let` is removed by native `letBeta`, and a pure
   product-calling term is a return leaf.
+- `let x = m in k` with a bound computation `m` (`Comp`) is normalized by
+  `bind_tree`. The continuation, compiled first, is pushed through `m`'s
+  cases (`bindLetCase`), requests and nested lets (`bindLet`), and pure lets
+  (beta). At each return the returned symbol is substituted into it (a
+  symbolic substitution, `treeSubst`). A case on a built injection and a
+  `let₂` of a pair literal reduce by `caseBetaL`/`caseBetaR` and `pairBeta`.
+
+The continuation restriction comes from the keys. Case keys and request
+arguments are symbols, so the value substituted for `x` must keep them
+symbols: `Comp` returns must be symbols. A bound computation returning a
+pure call result, used by the continuation as a key or argument, is not
+covered.
 - `frag_iff`: `AbortEquiv ↔ ValidAt` for any two typed terms of the
   fragment, through `ctl_iff`. No rank, freshness or avoidance condition.
 - `frag_tree`, `tree_iff`: a fixed test tree with residuals of a fragment
@@ -22,11 +34,15 @@ import Silmaril.Proofs.SSA.Isotope.LetCase.Structural.Finite.Stop.PureAtom.Frag
 On "adaptive" keys: a case key is a symbol over the current context. It may
 use any atom payload of an earlier case in the same segment
 (`Frag.Example`), so payload-dependent keys are covered.
-Not covered:
+Not covered, blocking full loop-free LetCase:
+- branching or destructuring on a value that is not a pure call or a
+  literal, notably `case r` on a request reply of sum type and `let₂` on a
+  reply of product type: control-tree cases are on pure calls only;
 - keys or request arguments that are not symbols, such as nested calls
-  `f(g(x))`, variables of sum or product type, or results of pure `let`s
-  consumed by a later key;
-- `let₂`, `abort`, and `let`-bound computations other than request calls;
+  `f(g(x))`, or results of pure calls bound and then used as keys;
+- bound computations returning non-symbols that the continuation consumes
+  in keys or arguments;
+- `abort`;
 - loops (LetIter).
 -/
 
