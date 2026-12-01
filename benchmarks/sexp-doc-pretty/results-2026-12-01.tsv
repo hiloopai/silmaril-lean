@@ -1,0 +1,18 @@
+# width=40 iters=300 samples=1
+# runtime_ns: compiled ns per render (lean --run). reduce_s = kernel_s - null_s: wall of the decide file minus an identical trivial file, i.e. kernel reduction only.
+
+shape	size	policy	bytes	runtime_ns	kernel_s	null_s	reduce_s	reduce_us_per_byte	ok
+flat	100	compact	291	2304	3.55	3.24	0.31	1074.25	ok
+flat	100	grouped	489	2696	3.39	3.32	0.07	142.32	ok
+flat	400	compact	1491	6573	4.40	3.36	1.04	696.63	ok
+flat	400	grouped	2289	7785	4.60	3.40	1.19	520.90	ok
+flat	1000	compact	3891	15734	6.25	3.23	3.03	778.15	ok
+flat	1000	grouped	5889	18508	6.81	3.22	3.60	611.04	ok
+nest	40	compact	161	2185	3.57	3.22	0.36	2220.60	ok
+nest	40	grouped	1801	6205	7.54	3.31	4.22	2345.31	ok
+nest	80	compact	321	3792	4.33	3.36	0.97	3020.25	ok
+nest	80	grouped	6801	19746	43.34	3.18	40.16	5905.64	ok
+nest	150	compact	601	5752	7.37	3.34	4.03	6708.37	ok
+nest	150	grouped	23251	62585	234.82	3.28	231.54	9958.31	<tmpfile>:18:63: error: (kernel) deterministic timeout
+
+# exact-string kernel check, flat 100, grouped, width 40: kernel 3.47s, reduce 0.21s, ok
