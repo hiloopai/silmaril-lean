@@ -4,6 +4,7 @@ public import Silmaril.Prelude.Bytes.Tokens.Defs
 import Silmaril.Proofs.Prelude.Bytes.Digits
 import Silmaril.Proofs.Prelude.Bytes.Basic
 import Silmaril.Prelude.Bytes.Thms
+import Silmaril.Prelude.Tokens.Thms
 import Init.Data.List.Basic
 import Init.Omega
 
@@ -89,12 +90,12 @@ theorem toPackedTokens_toList_ne_nil : ∀ kb : KBytes, kb.toPackedTokens.toList
       simp only [toPackedTokens, KTokens.toList_append]
       intro h
       apply toPackedTokens_toList_ne_nil l
-      exact (List.append_eq_nil.mp h).1
+      exact (List.append_eq_nil_iff.mp h).1
 
 /-- The right-chained tree produced by `ofPackedTokens.go` is always right-chained. -/
 theorem isRightChain_go : ∀ pls : List PackedLeaf, IsRightChain (ofPackedTokens.go pls)
   | [] => trivial
-  | [pl] => trivial
+  | [_] => trivial
   | pl :: pl2 :: rest => ⟨⟨pl.len, pl.val, rfl⟩, isRightChain_go (pl2 :: rest)⟩
 
 /-- For a well-formed right-chained `KBytes`, `ofPackedTokens (toPackedTokens kb) = kb`.

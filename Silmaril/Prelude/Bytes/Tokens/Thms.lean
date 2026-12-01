@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Prelude.Bytes.Tokens.Defs
 public import Silmaril.Prelude.Bytes.Equiv.Defs
+import Silmaril.Prelude.Tokens.Thms
 import Silmaril.Proofs.Prelude.Bytes.Tokens
 
 /-! # KBytes ↔ KTokens theorems
