@@ -1120,6 +1120,32 @@ The continuation cannot jump back to its own label.
       and general sum reflection are not covered.
   [Cofactor compiler](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/Bool/Surface/Thms.lean) ·
   [Compiled programs](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/Bool/Surface/Example/Thms.lean)
+- Table-free completeness for the adaptive Boolean grammar.
+  `Bool.surface_iff_auto` proves that, for `PureSum pe` and an atomic context,
+  any two `AProg` programs are valid-equal exactly when natively equal. No
+  key table or coverage hypothesis is supplied.
+  - `keyTable P Q` is the list of reachable grounded keys of both programs
+    (`AProg.keyList`) with duplicates removed. Repeated keys on one path,
+    across paths or across programs share one entry. Coverage is proved from
+    list membership (`covered_of_subset`).
+  - `Bool.key_identity`: equal keys, meaning the same operator and argument
+    code at the canonical inputs, are the same typed query. The proof
+    substitutes the operator equality and uses injectivity of encoding, of
+    symbolic evaluation and of `Free.ofSymbol`.
+  - A top-level program with no reachable query is a leaf, and leaf
+    reflection handles it.
+  - Deduplication uses classical decidable equality on keys, so the table
+    exists but is not an evaluator.
+  - In `Bool.Auto.Example`:
+    - the adaptive and staged programs are compared without a table
+      (`switching_iff_staged`);
+    - `twice` asks `test x` twice on one path and is natively and validly
+      equal to `once` (`twice_valid_once`);
+    - a query-free program is covered by `plain_iff`.
+  - Grammar limits are unchanged: `sym`/`sel` arguments, leaves dependent on
+    the history only through `branch`, and no dependence on effectful replies.
+  [Table-free completeness](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/Bool/Auto/Thms.lean) ·
+  [Duplicate and zero queries](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/Bool/Auto/Example/Thms.lean)
 - Named free contexts, over any name type, are handled through closing; every
   primitive is still effectful. `Stop.Named.NamedValid` is the existing named
   LetIter validity `RepairedNamedLocallySmallValidity` of the embedded
