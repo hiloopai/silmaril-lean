@@ -71,7 +71,7 @@ theorem selectSlots_typed {m : Nat} (K : Fin m → Query Φ Δ) : {k : Nat} →
         (fun i => hσ i.castSucc) j
 
 /-- The typed selection renaming. -/
-def selectRen {m k : Nat} (K : Fin m → Query Φ Δ) (q : Fin k → Query Φ Δ) (σ : Fin k → Fin m)
+@[expose] def selectRen {m k : Nat} (K : Fin m → Query Φ Δ) (q : Fin k → Query Φ Δ) (σ : Fin k → Fin m)
     (hσ : ∀ i, K (σ i) = q i) : BoundCtx.Renaming (answerCtx Δ q) (answerCtx Δ K) :=
   ⟨selectSlots K σ, selectSlots_typed K q σ hσ⟩
 

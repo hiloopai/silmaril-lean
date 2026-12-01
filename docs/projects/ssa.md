@@ -1275,6 +1275,35 @@ The continuation cannot jump back to its own label.
     replies.
   [Query replay](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/QueryReplay/Thms.lean) ·
   [Reordered lookups](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/QueryReplay/Example/Thms.lean)
+- Fixed queries keyed on the reply of a shared request.
+  `ReplyQuery.request_lists_iff` covers two programs that share one
+  effectful request head `let r = g(a)`, with symbolic argument `a` and an
+  arbitrary reply. Each then binds its own list of fixed declared-pure
+  queries with non-product results, whose arguments may use `r`, and runs a
+  `ProdCalls` body. They are valid-equal exactly when natively equal.
+  - `ChoiceRuns pe d e` says `d` and `e` have equal runs in every admissible
+    choice model at every separated environment. Validity implies it
+    (`ReplyQuery.choiceRuns_of_validAt`). `ReplyQuery.lists_reflect_runs`
+    reflects fixed lists from `ChoiceRuns` alone.
+  - `ReplyQuery.head_cancel`: from `ChoiceRuns` of the two request-headed
+    programs, each model gives equal continuation runs in that same model at
+    every reply. The choice is fixed for the whole run; no continuation
+    validity is inferred from a single model. Separation is read back to the
+    context before the request. The lemma iterates over several shared
+    heads.
+  - In `ReplyQuery.Example`, `ask : unit → atom` and `send` are requests and
+    `find : atom → atom + unit` is pure.
+    - `reply_ne_input` separates `ask(); find(r)` from `ask(); find(x)`, each
+      followed by sending the found payload.
+    - `complete` instantiates the theorem for `find` lists.
+    - `complete_two_asks` cancels two shared `ask` heads.
+  - Still missing:
+    - requests after the first query;
+    - different request heads on the two sides;
+    - query arguments that mention earlier query answers;
+    - queries inside bodies or under case branches.
+  [Reply-keyed queries](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/ReplyQuery/Thms.lean) ·
+  [Looking up a reply](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/ReplyQuery/Example/Thms.lean)
 - Named free contexts, over any name type, are handled through closing; every
   primitive is still effectful. `Stop.Named.NamedValid` is the existing named
   LetIter validity `RepairedNamedLocallySmallValidity` of the embedded
