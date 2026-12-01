@@ -31,9 +31,8 @@ Then `tree_iff` applies to the normalized fills, and validity transfers by
 soundness.
 
 Not covered:
-- internal nodes whose key exactly repeats an ancestor key. Pruning such a
-  node to its known branch needs a typed renaming of the remaining subtree by
-  the payload, and is left open;
+- internal nodes whose key exactly repeats an ancestor key. These are
+  covered by `tree_prune_iff` in `TreePrune`, which prunes them first;
 - trees that differ between the two programs;
 - effectful requests inside the tree.
 -/

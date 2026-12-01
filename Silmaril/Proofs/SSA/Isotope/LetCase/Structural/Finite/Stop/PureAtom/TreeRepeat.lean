@@ -329,11 +329,6 @@ theorem holeSubst_typed {m : Nat} {Γ' : BoundCtx (Ty α) m} (W : BoundCtx.Renam
       · exact (lookupK_typed hK hl).rename W
     | succ j => exact holeSubst_typed W hh hK (fun i : Fin k => q i.castSucc) j
 
-/-- Node operators of a tree are declared pure. -/
-@[expose] def NodesPure (pe : ε) : {n : Nat} → {Γ : BoundCtx (Ty α) n} → SumTree Φ Γ → Prop
-  | _, _, .leaf => True
-  | _, _, .node f _ _ l r => IsPure pe f ∧ NodesPure pe l ∧ NodesPure pe r
-
 omit [HasEff Φ ε] in
 theorem termR_typed : {n : Nat} → {Γ : BoundCtx (Ty α) n} → (T : SumTree Φ Γ) → {C : Ty α} →
     (F : T.Fill C) → {Kn : List (Query Φ Γ × Tm Empty Φ n)} → TypedK Kn →
@@ -481,7 +476,7 @@ theorem node_right (hf : IsPure pe f) (htrg : instrTrg (τ := Ty α) f = .coprod
 /-- **Whole-tree normalization.** With every node operator declared pure,
 every leaf repeat of every ancestor key is natively its payload injection. -/
 theorem termR_termN : {n : Nat} → {Γ : BoundCtx (Ty α) n} → (T : SumTree Φ Γ) → {C : Ty α} →
-    (F : T.Fill C) → {Kn : List (Query Φ Γ × Tm Empty Φ n)} → TypedK Kn → NodesPure pe T →
+    (F : T.Fill C) → {Kn : List (Query Φ Γ × Tm Empty Φ n)} → TypedK Kn → T.NodesPure pe →
       Equiv pe Γ₀ Γ (termR T F Kn) (termN T F Kn) C
   | _, _, .leaf, _, F, _, hK, _ => .refl (termR_typed .leaf F hK)
   | _, _, .node f arg htrg l r, _, F, Kn, hK, hP => by
@@ -762,7 +757,7 @@ theorem term_termR : {n : Nat} → {Γ : BoundCtx (Ty α) n} → (T : SumTree Φ
       (term_termR r F.2 hF.2)
 
 theorem nodesPure_of_keysOK : {n : Nat} → {Γ : BoundCtx (Ty α) n} → (P : TreePath Φ Γ) →
-    (T : SumTree Φ Γ) → T.KeysOK pe P → NodesPure pe T
+    (T : SumTree Φ Γ) → T.KeysOK pe P → T.NodesPure pe
   | _, _, _, .leaf, _ => trivial
   | _, _, P, .node f arg htrg l r, hk => by
     obtain ⟨hf, _, hl, hr⟩ := hk

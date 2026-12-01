@@ -39,7 +39,7 @@ theorem not_fillOK (j : Fin 6) (hj : (answerCtx leafCtx mixed).get j = ansTy) :
     ¬ tree.FillOK false .root (mixedAt j hj) := fun h =>
   (h.1.1.1 (0 : Fin 3)).1 outer_repeat
 
-theorem nodesPure : NodesPure false tree := ⟨rfl, ⟨rfl, trivial, trivial⟩, trivial⟩
+theorem nodesPure : tree.NodesPure false := ⟨rfl, ⟨rfl, trivial, trivial⟩, trivial⟩
 
 /-- The known keys at `leaf₁`: `find(x)` is `inl a` and `find(a)` is `inl b`. -/
 abbrev known : List (Query FindOp leafCtx × Tm Empty FindOp 3) :=

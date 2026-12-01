@@ -1516,10 +1516,32 @@ The continuation cannot jump back to its own label.
     `find(x); find(b); find(a)`. Sending the left payload of the `find(x)`
     answer is natively sending `a`, and the same for `find(a)` and `b`.
     The two programs remain separated.
-  - Open: internal nodes that exactly repeat an ancestor key. Pruning them to
-    the known branch needs a typed renaming of the remaining subtree.
+  - Internal nodes that exactly repeat an ancestor key are handled by
+    `tree_prune_iff` below.
   [Leaf repeats](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/TreeRepeat/Thms.lean) ·
   [Repeated nested lookups](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/TreeRepeat/Example/Thms.lean)
+- Node repeats in shared sum trees. `SumTree.tree_prune_iff` drops the
+  last key condition: node and leaf keys may exactly repeat ancestor keys.
+  It needs only declared-pure node operators (`NodesPure`) and `LeafOK`
+  leaves.
+  - `SumTree.tree_prune` picks one pruned tree, before any fill, whose node
+    keys avoid their ancestors' keys. Every fill is natively a fill of it.
+  - Each round reads every node scrutinee that repeats an ancestor key as
+    the payload injection. A hole form threads a slot through every
+    descendant branch, and `case_known` fills it only under the ancestor's
+    own case.
+  - A node now casing on `inl a` or `inr a` is replaced by its known branch
+    (case and let beta). That branch is renamed by the typed contraction
+    sending its payload slot to `a` (`term_rename`).
+  - Rounds repeat while the tree shrinks, since contraction can create new
+    repeats. Then `tree_repeats_iff` applies.
+  - In `TreePrune.Example`, `case find(x) of inl a ⇒ case find(x) of inl a'
+    ⇒ case find(a') of …`:
+    - the unreachable `inr` branch of the repeat is irrelevant
+      (`dead_irrelevant`, `dead_valid`);
+    - sending `a'` is natively sending `a` (`payload_reused`).
+  [Node repeats](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/TreePrune/Thms.lean) ·
+  [Internal repeat](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/TreePrune/Example/Thms.lean)
 - Named free contexts, over any name type, are handled through closing; every
   primitive is still effectful. `Stop.Named.NamedValid` is the existing named
   LetIter validity `RepairedNamedLocallySmallValidity` of the embedded
