@@ -138,7 +138,7 @@ private theorem core_of_allTrue {n : Nat} {a b : Tm Empty Φ n}
     | bindPair => exact .bindPair _ _
     | bindCase => exact .bindCase _ _ _
 
-private theorem equiv_of_allTrue {n : Nat} {β : BoundCtx (Ty α) n} {a b : Tm Empty Φ n} {A : Ty α}
+theorem equiv_of_allTrue {n : Nat} {β : BoundCtx (Ty α) n} {a b : Tm Empty Φ n} {A : Ty α}
     (h : Equiv (ε := Bool) false Γ₀ β a b A) : Equiv pe Γ₀ β a b A := by
   induction h with
   | refl h => exact .refl h

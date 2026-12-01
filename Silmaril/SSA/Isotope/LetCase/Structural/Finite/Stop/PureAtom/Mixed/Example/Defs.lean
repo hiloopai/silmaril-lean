@@ -44,10 +44,10 @@ abbrev replyCtx : BoundCtx (Ty Unit) 2 := oneAtom.snoc (.base ())
 abbrev Value := Free ReplyOp false replyCtx (.base ())
 
 /-- `succ` of the reply. -/
-def succReply : Value := .app ReplyOp.succ rfl () rfl (.var 0 () rfl)
+def succReply : Value := .app ReplyOp.succ rfl (prodTy_base ()) () (.here ()) (.var 0 () rfl)
 
 /-- `succ` of the original input. -/
-def succInput : Value := .app ReplyOp.succ rfl () rfl (.var 1 () rfl)
+def succInput : Value := .app ReplyOp.succ rfl (prodTy_base ()) () (.here ()) (.var 1 () rfl)
 
 /-- Ask, then send a pure value over the reply context. -/
 def askThen (v : Value) : Tm Empty ReplyOp 1 := .let₁ (.op .ask .unit) (.op .send v.term)

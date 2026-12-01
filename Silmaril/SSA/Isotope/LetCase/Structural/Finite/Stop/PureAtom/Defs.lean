@@ -2,20 +2,25 @@ module
 
 public import Silmaril.SSA.Isotope.LetCase.Structural.Finite.Stop.Pure.Defs
 
-/-! # Declared-pure primitives with atom results
+/-! # Declared-pure primitives with atom and product results
 
-The purity test `pe` declares some primitives pure. Here every declared-pure
-primitive returns an atom (`PureAtomic pe`); arguments may have any type.
+The purity test `pe` declares some primitives pure. `PureAtomic pe` asks every
+declared-pure primitive to return an atom. `PureProduct pe` allows any result
+type generated from atoms, unit and products (`ProdTy`). Arguments may have
+any type.
 
 Atoms of the separating model are codes in a free algebra. An input atom is
-`Code.input i`. A declared-pure call is answered at once with the code
-`Code.app f x`, built from the operator and the encoded argument. It is not a
-request: it is neither pending nor logged. Every other call is a pending
-request that may complete with any reply, as in `pendingModel`.
+`Code.input i`. A declared-pure call with a product-generated result is
+answered at once, deterministically, with the value whose atom at the typed
+path `p` is `Code.app f (pathTag p x)`, where `x` encodes the argument. An
+atom result is `Code.app f x`. Such a call is not a request: it is neither
+pending nor logged. Every other call is a pending request that may complete
+with any reply, as in `pendingModel`.
 
 Symbolic values `Free` mirror the codes. They are constructor trees whose atom
-leaves are input variables or application nodes `app f x` of declared-pure
-primitives over normalized arguments.
+leaves are input variables or application nodes `app f hf prod a p x` of
+declared-pure primitives over normalized arguments. The path `p` selects an
+atom of the result; for an atom result it is `here`.
 -/
 
 @[expose] public section
@@ -31,6 +36,29 @@ variable {α Φ ε : Type} [HasTy Φ (Ty α)] [HasEff Φ ε]
 /-- Every declared-pure primitive returns an atom. -/
 def PureAtomic (pe : ε) : Prop :=
   ∀ f : Φ, IsPure pe f → ∃ a : α, instrTrg (τ := Ty α) f = .base a
+
+/-- Types generated from atoms, unit and products. -/
+def ProdTy : Ty α → Prop
+  | .base _ => True
+  | .unit => True
+  | .product A B => ProdTy A ∧ ProdTy B
+  | .coprod _ _ => False
+  | .empty => False
+
+theorem prodTy_base (a : α) : ProdTy (.base a) := True.intro
+
+theorem prodTy_unit : ProdTy (.unit : Ty α) := True.intro
+
+/-- Every declared-pure primitive returns a type generated from atoms, unit and
+products. -/
+def PureProduct (pe : ε) : Prop :=
+  ∀ f : Φ, IsPure pe f → ProdTy (instrTrg (τ := Ty α) f)
+
+/-- A typed projection path from a type to one of its atoms. -/
+inductive LeafPath : Ty α → α → Type where
+  | here (a : α) : LeafPath (.base a) a
+  | fst {A B : Ty α} {a : α} : LeafPath A a → LeafPath (.product A B) a
+  | snd {A B : Ty α} {a : α} : LeafPath B a → LeafPath (.product A B) a
 
 /-- Atom codes: input atoms and declared-pure applications to encoded values. -/
 inductive Code (Φ : Type) where
@@ -68,10 +96,22 @@ structure CEvent (α Φ : Type) [HasTy Φ (Ty α)] where
 /-- Ordered completed exchanges, each run possibly ending at a pending request. -/
 abbrev CObs (α Φ : Type) [HasTy Φ (Ty α)] := Tagged (FreeMonoid (CEvent α Φ)) (CCall α Φ)
 
-/-- Read a code as a value of an atom type. -/
-def atomValue : (A : Ty α) → Code Φ → Option (CVal α Φ A)
-  | .base _, c => some c
-  | _, _ => none
+/-- Tag a code with a projection path. -/
+def pathTag {T : Ty α} {a : α} : LeafPath T a → Code Φ → Code Φ
+  | .here _, c => c
+  | .fst p, c => .inl (pathTag p c)
+  | .snd p, c => .inr (pathTag p c)
+
+/-- Build a value of a type generated from atoms, unit and products from its
+atom leaves; other types have no such value. -/
+def pureValue : (T : Ty α) → ((a : α) → LeafPath T a → Code Φ) → Option (CVal α Φ T)
+  | .base a, leaf => some (leaf a (.here a))
+  | .unit, _ => some PUnit.unit
+  | .product A B, leaf =>
+    (pureValue A (fun a p => leaf a (.fst p))).bind fun x =>
+      (pureValue B (fun a p => leaf a (.snd p))).map fun y => (x, y)
+  | .coprod _ _, _ => none
+  | .empty, _ => none
 
 /-- A pending request that may complete with any reply. -/
 def pending (f : Φ) (x : CVal α Φ (instrSrc (τ := Ty α) f)) :
@@ -80,13 +120,15 @@ def pending (f : Φ) (x : CVal α Φ (instrSrc (τ := Ty α) f)) :
     (insert (.error ⟨f, x⟩, 1) (Set.range fun y => (.ok y, FreeMonoid.of ⟨f, x, y⟩)))
 
 open Classical in
-/-- Declared-pure calls with atom results return their application code;
-every other call is a pending request. -/
+/-- A declared-pure call whose result type is generated from atoms, unit and
+products returns, deterministically, the value whose atom at path `p` is the
+code `Code.app f (pathTag p x)`. An atom result is `Code.app f x`. Every other
+call is a pending request. -/
 noncomputable def codeModel (pe : ε) :
     Isotope.Semantics.InstructionModel (CVal α Φ) Φ (CObs α Φ) where
   eval f x :=
     if IsPure pe f then
-      match atomValue (instrTrg (τ := Ty α) f) (Code.app f (encode x)) with
+      match pureValue (instrTrg (τ := Ty α) f) (fun _ p => Code.app f (pathTag p (encode x))) with
       | some v => pure v
       | none => pending f x
     else pending f x
@@ -105,10 +147,26 @@ inductive Free (Φ : Type) [HasTy Φ (Ty α)] [HasEff Φ ε] (pe : ε) {n : Nat}
   | pair {A B : Ty α} : Free Φ pe Δ A → Free Φ pe Δ B → Free Φ pe Δ (.product A B)
   | inl {A B : Ty α} : Free Φ pe Δ A → Free Φ pe Δ (.coprod A B)
   | inr {A B : Ty α} : Free Φ pe Δ B → Free Φ pe Δ (.coprod A B)
-  | app (f : Φ) (hf : IsPure pe f) (a : α) (h : instrTrg (τ := Ty α) f = .base a)
+  | app (f : Φ) (hf : IsPure pe f) (prod : ProdTy (instrTrg (τ := Ty α) f)) (a : α)
+      (p : LeafPath (instrTrg (τ := Ty α) f) a)
       (x : Free Φ pe Δ (instrSrc (τ := Ty α) f)) : Free Φ pe Δ (.base a)
 
 variable {pe : ε}
+
+/-- Project a term along a path, one `let₂` per product. -/
+def projTerm {n : Nat} {T : Ty α} {a : α} : LeafPath T a → Tm Empty Φ n → Tm Empty Φ n
+  | .here _, t => t
+  | .fst p, t => projTerm p (.let₂ t (.bv 1))
+  | .snd p, t => projTerm p (.let₂ t (.bv 0))
+
+def projDerivation {n : Nat} {Δ : BoundCtx (Ty α) n} {t : Tm Empty Φ n} :
+    {T : Ty α} → {a : α} → (p : LeafPath T a) → Derivation Φ Γ₀ Δ t T →
+      Derivation Φ Γ₀ Δ (projTerm p t) (.base a)
+  | _, _, .here _, d => d
+  | .product A B, _, .fst p, d =>
+    projDerivation p (.let₂ d (varDerivation (Δ := (Δ.snoc A).snoc B) 1 rfl))
+  | .product A B, _, .snd p, d =>
+    projDerivation p (.let₂ d (varDerivation (Δ := (Δ.snoc A).snoc B) 0 rfl))
 
 def Free.term {n : Nat} {Δ : BoundCtx (Ty α) n} {A : Ty α} : Free Φ pe Δ A → Tm Empty Φ n
   | .var i _ _ => .bv i
@@ -116,7 +174,7 @@ def Free.term {n : Nat} {Δ : BoundCtx (Ty α) n} {A : Ty α} : Free Φ pe Δ A 
   | .pair a b => .pair a.term b.term
   | .inl a => .inl a.term
   | .inr b => .inr b.term
-  | .app f _ _ _ x => .op f x.term
+  | .app f _ _ _ p x => projTerm p (.op f x.term)
 
 /-- A call at a type equal to its result type. -/
 def opDerivation {n : Nat} {Δ : BoundCtx (Ty α) n} {f : Φ} {a : Tm Empty Φ n} {B : Ty α}
@@ -131,7 +189,7 @@ def Free.derivation {n : Nat} {Δ : BoundCtx (Ty α) n} {A : Ty α} :
   | .pair a b => .pair a.derivation b.derivation
   | .inl a => .inl a.derivation
   | .inr b => .inr b.derivation
-  | .app _ _ _ h x => opDerivation h x.derivation
+  | .app _ _ _ _ p x => projDerivation p (.op x.derivation)
 
 /-- Evaluate a symbolic value in an environment of the code model. -/
 def Free.eval {n : Nat} {Δ : BoundCtx (Ty α) n} {A : Ty α}
@@ -141,17 +199,29 @@ def Free.eval {n : Nat} {Δ : BoundCtx (Ty α) n} {A : Ty α}
   | .pair a b => (a.eval ρ, b.eval ρ)
   | .inl a => Sum.inl (a.eval ρ)
   | .inr b => Sum.inr (b.eval ρ)
-  | .app f _ _ _ x => Code.app f (encode (x.eval ρ))
+  | .app f _ _ _ p x => Code.app f (pathTag p (encode (x.eval ρ)))
 
 section Eliminators
 
 variable {n : Nat} {Δ : BoundCtx (Ty α) n}
 
-/-- A declared-pure call as a symbolic value at its result type. -/
-noncomputable def Free.call (f : Φ) (hf : IsPure pe f)
-    (atom : ∃ a : α, instrTrg (τ := Ty α) f = .base a)
+/-- Assemble a symbolic value of a type generated from atoms, unit and
+products from symbolic values at its atom leaves. -/
+def Free.build : (T : Ty α) → ProdTy T → ((a : α) → LeafPath T a → Free Φ pe Δ (.base a)) →
+    Free Φ pe Δ T
+  | .base a, _, leaf => leaf a (.here a)
+  | .unit, _, _ => .unit
+  | .product A B, h, leaf =>
+    .pair (Free.build A h.1 (fun a p => leaf a (.fst p)))
+      (Free.build B h.2 (fun a p => leaf a (.snd p)))
+  | .coprod _ _, h, _ => h.elim
+  | .empty, h, _ => h.elim
+
+/-- A declared-pure call as a symbolic value at its result type: one
+application node per atom leaf, unit components carry no node. -/
+def Free.call (f : Φ) (hf : IsPure pe f) (prod : ProdTy (instrTrg (τ := Ty α) f))
     (x : Free Φ pe Δ (instrSrc (τ := Ty α) f)) : Free Φ pe Δ (instrTrg (τ := Ty α) f) :=
-  atom.choose_spec.symm ▸ Free.app f hf atom.choose atom.choose_spec x
+  Free.build _ prod (fun a p => .app f hf prod a p x)
 
 def Free.unpair {A B : Ty α} : Free Φ pe Δ (.product A B) → Free Φ pe Δ A × Free Φ pe Δ B
   | .pair a b => (a, b)

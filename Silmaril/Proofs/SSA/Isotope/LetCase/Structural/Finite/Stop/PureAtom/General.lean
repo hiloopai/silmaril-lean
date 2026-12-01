@@ -40,7 +40,7 @@ theorem crun_rename_pull {n m : Nat} {β : BoundCtx (Ty α) n} {δ : BoundCtx (T
 
 /-- Running a shape's opening at any environment runs the body at the
 environment read back through the shape, extended by the shape's value. -/
-theorem crun_open_pull (hpa : PureAtomic (α := α) (Φ := Φ) pe) {n : Nat}
+theorem crun_open_pull (hpa : PureProduct (α := α) (Φ := Φ) pe) {n : Nat}
     {Δ : BoundCtx (Ty α) n} {R D : Ty α} (s : Shape R)
     {body : Tm Empty Φ (n + 1)} (dk : Derivation Φ Γ₀ (Δ.snoc R) body D)
     (dopen : Derivation Φ Γ₀ (s.extend Δ).2 (s.open Δ body) D)
@@ -80,7 +80,7 @@ private theorem unexchange {n : Nat} {Γ : BoundCtx (Ty α) (n + 1)} (k : Fin (n
     exact (Tm.rename_congr (fun i => exchange_back_to Γ k i) u).trans (Tm.rename_id u)
   rwa [id_t, id_u] at back
 
-private theorem reflect_count (hpa : PureAtomic (α := α) (Φ := Φ) pe) :
+private theorem reflect_count (hpa : PureProduct (α := α) (Φ := Φ) pe) :
     ∀ (c : Nat) {n : Nat} {Γ : BoundCtx (Ty α) n}, nonAtoms Γ = c →
     ∀ {t u : Tm Empty Φ n} {A : Ty α} (d : Derivation Φ Γ₀ Γ t A) (e : Derivation Φ Γ₀ Γ u A),
       (∀ ρ : BoundEnv (CVal α Φ) Γ, crun pe d ρ = crun pe e ρ) → AbortEquiv pe Γ₀ Γ t u A := by
@@ -108,14 +108,14 @@ private theorem reflect_count (hpa : PureAtomic (α := α) (Φ := Φ) pe) :
             crun_rename_pull, eq]
 
 /-- Equal code-model runs at every input reflect at every bound context. -/
-theorem abortEquiv_of_crun_general (hpa : PureAtomic (α := α) (Φ := Φ) pe) {n : Nat}
+theorem abortEquiv_of_crun_general (hpa : PureProduct (α := α) (Φ := Φ) pe) {n : Nat}
     {Γ : BoundCtx (Ty α) n} {t u : Tm Empty Φ n} {A : Ty α}
     (d : Derivation Φ Γ₀ Γ t A) (e : Derivation Φ Γ₀ Γ u A)
     (eq : ∀ ρ : BoundEnv (CVal α Φ) Γ, crun pe d ρ = crun pe e ρ) : AbortEquiv pe Γ₀ Γ t u A :=
   reflect_count hpa _ rfl d e eq
 
 /-- Completeness with declared-pure atom results, at every bound context. -/
-theorem abortEquiv_iff_validAt_general (hpa : PureAtomic (α := α) (Φ := Φ) pe) {n : Nat}
+theorem abortEquiv_iff_validAt_general (hpa : PureProduct (α := α) (Φ := Φ) pe) {n : Nat}
     {Γ : BoundCtx (Ty α) n} {t u : Tm Empty Φ n} {A : Ty α}
     (d : Derivation Φ Γ₀ Γ t A) (e : Derivation Φ Γ₀ Γ u A) :
     AbortEquiv pe Γ₀ Γ t u A ↔ ValidAt pe d e :=
@@ -163,7 +163,7 @@ theorem namedValidAt_of_abortEquiv {n : Nat} {β : BoundCtx (Ty α) n} {t u : Tm
 
 /-- With declared-pure atom results, named validity at `pe` is the ambient
 relation at `pe`. -/
-theorem namedValidAt_iff_ambientAt (hpa : PureAtomic (α := α) (Φ := Φ) pe) {n : Nat}
+theorem namedValidAt_iff_ambientAt (hpa : PureProduct (α := α) (Φ := Φ) pe) {n : Nat}
     {β : BoundCtx (Ty α) n} {t u : Tm ν Φ n} {A : Ty α}
     (d : Derivation Φ Γ β t A) (e : Derivation Φ Γ β u A) :
     NamedValidAt pe d e ↔ AmbientAt pe Γ β t u A := by

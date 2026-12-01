@@ -6,6 +6,7 @@ public import Silmaril.SSA.Isotope.LetIter.Categorical.AbortSequence.Thms
 public import Silmaril.SSA.Isotope.LetIter.Categorical.Kleisli.Thms
 public import Silmaril.Semantics.NondeterministicTrace.Thms
 import Silmaril.Proofs.SSA.Isotope.LetCase.Structural.Finite.Substitution
+public import Silmaril.Proofs.SSA.Isotope.LetCase.Structural.Finite.Stop.PureAtom.Split
 
 public section
 
@@ -35,18 +36,13 @@ theorem free_pure {A : Ty α} (v : Free Φ pe Δ A) : Pure pe v.term := by
   | pair _ _ iha ihb => exact .pair iha ihb
   | inl _ ih => exact .inl ih
   | inr _ ih => exact .inr ih
-  | app _ hf _ _ _ ih => exact .op hf ih
+  | app _ hf _ _ p _ ih => exact SplitProofs.projTerm_pure p (.op hf ih)
 
 omit [HasTy Φ (Ty α)] [HasEff Φ ε] in
 theorem term_cast {A B : Ty α} [HasTy Φ (Ty α)] [HasEff Φ ε] (h : A = B) (v : Free Φ pe Δ A) :
     (h ▸ v).term = v.term := by
   subst h
   rfl
-
-theorem call_term (f : Φ) (hf : IsPure pe f) (atom : ∃ a : α, instrTrg (τ := Ty α) f = .base a)
-    (x : Free Φ pe Δ (instrSrc (τ := Ty α) f)) :
-    (Free.call f hf atom x).term = .op f x.term :=
-  term_cast _ _
 
 theorem Free.eq_pair {A B : Ty α} (v : Free Φ pe Δ (.product A B)) :
     v = .pair v.unpair.1 v.unpair.2 := by
@@ -123,7 +119,7 @@ end Syntax
 
 /-- Normalize a pure term under a symbolic assignment. Pure calls become
 application nodes, and every structural redex is reduced. -/
-noncomputable def nf (hpa : PureAtomic (α := α) (Φ := Φ) pe) :
+noncomputable def nf (hpa : PureProduct (α := α) (Φ := Φ) pe) :
     {m : Nat} → {β : BoundCtx (Ty α) m} → {t : Tm Empty Φ m} → {A : Ty α} →
     Derivation Φ Γ₀ β t A → Pure pe t → {n : Nat} → {Δ : BoundCtx (Ty α) n} →
     FAssign Φ pe β Δ → Free Φ pe Δ A
@@ -179,7 +175,7 @@ theorem replay_pair {m : Nat} {β : BoundCtx (Ty α) m} {A B D : Ty α}
   exact (Equiv.pairBeta left right typed).trans ((Equiv.let₁ (.refl left) inner).trans outer)
 
 /-- Native replay: a pure term under a symbolic assignment equals its normal form. -/
-theorem nf_equiv (hpa : PureAtomic (α := α) (Φ := Φ) pe) {m : Nat} {β : BoundCtx (Ty α) m}
+theorem nf_equiv (hpa : PureProduct (α := α) (Φ := Φ) pe) {m : Nat} {β : BoundCtx (Ty α) m}
     {t : Tm Empty Φ m} {A : Ty α} (d : Derivation Φ Γ₀ β t A) :
     ∀ (hp : Pure pe t) {n : Nat} {Δ : BoundCtx (Ty α) n} (σ : FAssign Φ pe β Δ),
       Equiv pe Γ₀ Δ (t.bsubst σ.terms) (nf hpa d hp σ).term A := by
@@ -188,9 +184,8 @@ theorem nf_equiv (hpa : PureAtomic (α := α) (Φ := Φ) pe) {m : Nat} {β : Bou
   | bv => intro _ _ _ σ; exact .refl (free_typed (σ _))
   | @op _ _ f a ha ih =>
     intro hp _ _ σ
-    rw [show nf hpa (.op ha) hp σ = Free.call f (pure_op_inv hp).1 (hpa f (pure_op_inv hp).1)
-      (nf hpa ha (pure_op_inv hp).2 σ) from rfl, call_term]
-    exact .op (ih _ σ)
+    exact (Equiv.op (ih _ σ)).trans (SplitProofs.call_equiv f (pure_op_inv hp).1
+      (hpa f (pure_op_inv hp).1) (nf hpa ha (pure_op_inv hp).2 σ) (free_pure _) (free_typed _))
   | @let₁ _ _ a b A B ha hb iha ihb =>
     intro hp _ Δ σ
     have typed : HasType Φ Γ₀ (Δ.snoc A) (b.bsubst (Tm.upSub σ.terms)) B :=
@@ -260,7 +255,7 @@ theorem idAssign_terms (hΔ : Atomic Δ) : (idAssign (Φ := Φ) (pe := pe) hΔ).
   funext fun _ => term_cast _ _
 
 /-- Every pure term at an atomic context natively equals a symbolic value. -/
-theorem normal_form (hpa : PureAtomic (α := α) (Φ := Φ) pe) (hΔ : Atomic Δ) {t : Tm Empty Φ n}
+theorem normal_form (hpa : PureProduct (α := α) (Φ := Φ) pe) (hΔ : Atomic Δ) {t : Tm Empty Φ n}
     {A : Ty α} (d : Derivation Φ Γ₀ Δ t A) (hp : Pure pe t) :
     ∃ v : Free Φ pe Δ A, Equiv pe Γ₀ Δ t v.term A := by
   have h := nf_equiv hpa d hp (idAssign hΔ)
@@ -298,6 +293,21 @@ theorem codeEnv_var (hΔ : Atomic Δ) (i : Fin n) {a : α} (h : Δ.get i = .base
   rw [cast_cast]
   exact cast_eq _ _
 
+omit [HasTy Φ (Ty α)] in
+/-- Path tags are injective in the path and the tagged code. -/
+theorem pathTag_inj {T : Ty α} {a : α} (p q : LeafPath T a) {c c' : Code Φ}
+    (h : pathTag p c = pathTag q c') : p = q ∧ c = c' := by
+  induction p with
+  | here => cases q; exact ⟨rfl, h⟩
+  | fst p ih =>
+    cases q with
+    | fst q => obtain ⟨rfl, e⟩ := ih q (Code.inl.inj h); exact ⟨rfl, e⟩
+    | snd q => cases h
+  | snd p ih =>
+    cases q with
+    | fst q => cases h
+    | snd q => obtain ⟨rfl, e⟩ := ih q (Code.inr.inj h); exact ⟨rfl, e⟩
+
 /-- At the canonical input environment, symbolic values are determined by
 their codes. -/
 theorem eval_injective (hΔ : Atomic Δ) {A : Ty α} :
@@ -314,8 +324,9 @@ theorem eval_injective (hΔ : Atomic Δ) {A : Ty α} :
         exact hw
       cases Fin.ext (Code.input.inj hc)
       rfl
-    | app f hf _ _ x =>
-      have hc : (Code.input i.val : Code Φ) = Code.app f (encode (x.eval (codeEnv hΔ))) := by
+    | app f hf _ _ q x =>
+      have hc : (Code.input i.val : Code Φ) =
+          Code.app f (pathTag q (encode (x.eval (codeEnv hΔ)))) := by
         rw [← codeEnv_var hΔ i h]
         exact hw
       cases hc
@@ -336,33 +347,66 @@ theorem eval_injective (hΔ : Atomic Δ) {A : Ty α} :
     cases w with
     | inl _ => cases hw
     | inr d => rw [ih (Sum.inr.inj hw)]
-  | app f hf a h x ih =>
+  | app f hf _ a p x ih =>
     intro w hw
     cases w with
     | var j _ h' =>
-      have hc : Code.app f (encode (x.eval (codeEnv hΔ))) = (Code.input j.val : Code Φ) := by
+      have hc : Code.app f (pathTag p (encode (x.eval (codeEnv hΔ)))) =
+          (Code.input j.val : Code Φ) := by
         rw [← codeEnv_var hΔ j h']
         exact hw
       cases hc
-    | app g hg _ h' y =>
-      have hc : Code.app f (encode (x.eval (codeEnv hΔ))) =
-          Code.app g (encode (y.eval (codeEnv hΔ))) := hw
+    | app g hg _ _ q y =>
+      have hc : Code.app f (pathTag p (encode (x.eval (codeEnv hΔ)))) =
+          Code.app g (pathTag q (encode (y.eval (codeEnv hΔ)))) := hw
       obtain ⟨rfl, hxy⟩ := Code.app.inj hc
-      cases ih (encode_injective _ _ hxy)
+      obtain ⟨rfl, hcode⟩ := pathTag_inj p q hxy
+      cases ih (encode_injective _ _ hcode)
       rfl
 
+/-- The atom of a value along a path. -/
+@[expose] def projVal {T : Ty α} {a : α} : LeafPath T a → CVal α Φ T → Code Φ
+  | .here _, v => v
+  | .fst p, v => projVal p v.1
+  | .snd p, v => projVal p v.2
+
 omit [HasTy Φ (Ty α)] in
-private theorem atomValue_of_eq {T : Ty α} {a : α} (h : T = .base a) (c : Code Φ) :
-    atomValue T c = some (cast (congrArg (CVal α Φ) h.symm) c) := by
+/-- A product-generated type has a value with any prescribed atom leaves. -/
+theorem pureValue_some : (T : Ty α) → ProdTy T → (leaf : (a : α) → LeafPath T a → Code Φ) →
+    ∃ V, pureValue T leaf = some V ∧ ∀ a (p : LeafPath T a), projVal p V = leaf a p
+  | .base a, _, leaf => ⟨leaf a (.here a), rfl, fun _ p => by cases p; rfl⟩
+  | .unit, _, _ => ⟨PUnit.unit, rfl, fun _ p => nomatch p⟩
+  | .product A B, h, leaf => by
+    obtain ⟨VA, hA, pA⟩ := pureValue_some A h.1 (fun a p => leaf a (.fst p))
+    obtain ⟨VB, hB, pB⟩ := pureValue_some B h.2 (fun a p => leaf a (.snd p))
+    refine ⟨(VA, VB), by simp [pureValue, hA, hB], fun a p => ?_⟩
+    cases p with
+    | fst p => exact pA a p
+    | snd p => exact pB a p
+  | .coprod _ _, h, _ => h.elim
+  | .empty, h, _ => h.elim
+
+/-- A declared-pure call answers with the value of its leaf codes. -/
+theorem eval_pure_of {f : Φ} (hf : IsPure pe f) (x : CVal α Φ (instrSrc (τ := Ty α) f))
+    {V : CVal α Φ (instrTrg (τ := Ty α) f)}
+    (h : pureValue (instrTrg (τ := Ty α) f)
+      (fun _ p => Code.app f (pathTag p (encode x))) = some V) :
+    (codeModel pe).eval f x = pure V := by
+  classical
+  simp only [codeModel, hf, ite_true, h]
+
+omit [HasTy Φ (Ty α)] in
+private theorem pureValue_app_of_eq {T : Ty α} {a : α} (h : T = .base a) (f : Φ) (c : Code Φ) :
+    pureValue T (fun _ p => Code.app f (pathTag p c)) =
+      some (cast (congrArg (CVal α Φ) h.symm) (Code.app f c)) := by
   subst h
   rfl
 
 /-- A declared-pure call with an atom result answers with its code at once. -/
 theorem eval_pure {f : Φ} (hf : IsPure pe f) {a : α} (h : instrTrg (τ := Ty α) f = .base a)
     (x : CVal α Φ (instrSrc (τ := Ty α) f)) :
-    (codeModel pe).eval f x = pure (cast (congrArg (CVal α Φ) h.symm) (Code.app f (encode x))) := by
-  classical
-  simp only [codeModel, hf, ite_true, atomValue_of_eq h]
+    (codeModel pe).eval f x = pure (cast (congrArg (CVal α Φ) h.symm) (Code.app f (encode x))) :=
+  eval_pure_of hf x (pureValue_app_of_eq h f (encode x))
 
 theorem eval_effectful {f : Φ} (hf : ¬ IsPure pe f) (x : CVal α Φ (instrSrc (τ := Ty α) f)) :
     (codeModel pe).eval f x = pending f x := by
@@ -374,19 +418,26 @@ theorem crun_var (i : Fin n) {B : Ty α} (h : Δ.get i = B) (ρ : BoundEnv (CVal
   subst h
   rfl
 
-private theorem crun_opDerivation {f : Φ} {a : Tm Empty Φ n} {B : Ty α}
-    (h : instrTrg (τ := Ty α) f = B) (d : Derivation Φ Γ₀ Δ a (instrSrc (τ := Ty α) f))
-    (ρ : BoundEnv (CVal α Φ) Δ) :
-    crun pe (opDerivation h d) ρ =
-      cast (congrArg (fun T => CObs α Φ (CVal α Φ T)) h) (crun pe (.op d) ρ) := by
-  subst h
-  rfl
-
-private theorem cast_pure_cancel {T : Ty α} {a : α} (h : T = .base a) (c : Code Φ) :
-    cast (congrArg (fun T => CObs α Φ (CVal α Φ T)) h)
-      (pure (cast (congrArg (CVal α Φ) h.symm) c)) = (pure c : CObs α Φ (CVal α Φ (.base a))) := by
-  subst h
-  rfl
+/-- Projecting a pure run along a path runs to the projected atom. -/
+theorem crun_proj {T : Ty α} {a : α} (p : LeafPath T a) {t : Tm Empty Φ n}
+    (d : Derivation Φ Γ₀ Δ t T) (ρ : BoundEnv (CVal α Φ) Δ) {V : CVal α Φ T}
+    (h : crun pe d ρ = pure V) : crun pe (projDerivation p d) ρ = pure (projVal p V) := by
+  induction p generalizing t with
+  | here => exact h
+  | @fst A B b p ih =>
+    apply ih
+    change (crun pe d ρ >>= fun ab =>
+      crun pe (varDerivation (Φ := Φ) (Δ := (Δ.snoc A).snoc B) 1 rfl)
+        ((ρ.snoc ab.1).snoc ab.2)) = _
+    rw [h, pure_bind]
+    rfl
+  | @snd A B b p ih =>
+    apply ih
+    change (crun pe d ρ >>= fun ab =>
+      crun pe (varDerivation (Φ := Φ) (Δ := (Δ.snoc A).snoc B) 0 rfl)
+        ((ρ.snoc ab.1).snoc ab.2)) = _
+    rw [h, pure_bind]
+    rfl
 
 /-- Symbolic values run purely: declared-pure calls are neither pending nor logged. -/
 theorem crun_free {A : Ty α} (v : Free Φ pe Δ A) (ρ : BoundEnv (CVal α Φ) Δ) :
@@ -406,12 +457,13 @@ theorem crun_free {A : Ty α} (v : Free Φ pe Δ A) (ρ : BoundEnv (CVal α Φ) 
     change (crun pe a.derivation ρ >>= fun x => pure (Sum.inr x)) = _
     rw [ih, pure_bind]
     rfl
-  | app f hf a h x ih =>
-    change crun pe (opDerivation h x.derivation) ρ = _
-    rw [crun_opDerivation]
-    change cast _ (crun pe x.derivation ρ >>= (codeModel pe).eval f) = _
-    rw [ih, pure_bind, eval_pure hf h]
-    exact cast_pure_cancel h _
+  | app f hf prod a p x ih =>
+    obtain ⟨V, hV, hproj⟩ := pureValue_some (instrTrg (τ := Ty α) f) prod
+      (fun _ q => Code.app f (pathTag q (encode (x.eval ρ))))
+    have hop : crun pe (.op (f := f) x.derivation) ρ = pure V := by
+      change (crun pe x.derivation ρ >>= (codeModel pe).eval f) = _
+      rw [ih, pure_bind, eval_pure_of hf _ hV]
+    exact (crun_proj p _ ρ hop).trans (congrArg pure (hproj a p))
 
 end Semantics
 
@@ -444,7 +496,7 @@ private theorem codeArrow_apply {n : Nat} {β : BoundCtx (Ty α) n} {t : Tm Empt
 
 /-- With declared-pure primitives returning atoms, the code model belongs to
 the repaired class at purity test `pe`. -/
-theorem crun_of_validAt (hpa : PureAtomic (α := α) (Φ := Φ) pe) {n : Nat}
+theorem crun_of_validAt (hpa : PureProduct (α := α) (Φ := Φ) pe) {n : Nat}
     {β : BoundCtx (Ty α) n} {t u : Tm Empty Φ n} {A : Ty α}
     {d : Derivation Φ Γ₀ β t A} {e : Derivation Φ Γ₀ β u A}
     (h : ValidAt pe d e) (ρ : BoundEnv (CVal α Φ) β) : crun pe d ρ = crun pe e ρ := by
@@ -456,18 +508,18 @@ theorem crun_of_validAt (hpa : PureAtomic (α := α) (Φ := Φ) pe) {n : Nat}
       (typingCoherent_ofType (ν := Empty) (fun _ : α => Code Φ) (codeModel (Φ := Φ) pe))
       (fun _ _ => ⟨rfl, rfl⟩)
       (fun f hf => by
-        refine ⟨TypeCat.ofHom (fun x => cast (congrArg (CVal α Φ) (hpa f hf).choose_spec.symm)
-          (Code.app f (encode x))), ?_⟩
+        refine ⟨TypeCat.ofHom (fun x => (pureValue_some _ (hpa f hf)
+          (fun _ p => Code.app f (pathTag p (encode x)))).choose), ?_⟩
         apply Kleisli.hom_ext
         apply ConcreteCategory.coe_ext
         funext x
         change (codeModel (Φ := Φ) pe).eval f x = pure _
-        rw [eval_pure hf (hpa f hf).choose_spec]
-        rfl)
+        exact eval_pure_of hf x (pureValue_some _ (hpa f hf)
+          (fun _ p => Code.app f (pathTag p (encode x)))).choose_spec.1)
   obtain ⟨packed, rfl⟩ := boundEnv_surjective β ρ
   rw [← codeArrow_apply, ← codeArrow_apply, arrows]
 
-theorem crun_of_equiv (hpa : PureAtomic (α := α) (Φ := Φ) pe) {n : Nat}
+theorem crun_of_equiv (hpa : PureProduct (α := α) (Φ := Φ) pe) {n : Nat}
     {β : BoundCtx (Ty α) n} {t u : Tm Empty Φ n} {A : Ty α}
     (d : Derivation Φ Γ₀ β t A) (e : Derivation Φ Γ₀ β u A)
     (h : Equiv pe Γ₀ β t u A) (ρ : BoundEnv (CVal α Φ) β) : crun pe d ρ = crun pe e ρ :=
@@ -498,7 +550,7 @@ private theorem pending_inj {f : Φ} {x y : CVal α Φ (instrSrc (τ := Ty α) f
   · cases (Prod.mk.inj hz).1
 
 /-- Distinct symbolic values are separated by the repaired class. -/
-theorem validAt_free_iff (hpa : PureAtomic (α := α) (Φ := Φ) pe) (hΔ : Atomic Δ) {A : Ty α}
+theorem validAt_free_iff (hpa : PureProduct (α := α) (Φ := Φ) pe) (hΔ : Atomic Δ) {A : Ty α}
     (v w : Free Φ pe Δ A) : ValidAt pe v.derivation w.derivation ↔ v = w := by
   constructor
   · intro h
@@ -510,7 +562,7 @@ theorem validAt_free_iff (hpa : PureAtomic (α := α) (Φ := Φ) pe) (hΔ : Atom
 
 /-- Completeness for pure terms at an atomic context, by the historic native
 equations. -/
-theorem equiv_of_validAt (hpa : PureAtomic (α := α) (Φ := Φ) pe) (hΔ : Atomic Δ)
+theorem equiv_of_validAt (hpa : PureProduct (α := α) (Φ := Φ) pe) (hΔ : Atomic Δ)
     {t u : Tm Empty Φ n} {A : Ty α} (d : Derivation Φ Γ₀ Δ t A) (e : Derivation Φ Γ₀ Δ u A)
     (ht : Pure pe t) (hu : Pure pe u) (h : ValidAt pe d e) : Equiv pe Γ₀ Δ t u A := by
   obtain ⟨v, hv⟩ := normal_form hpa hΔ d ht
@@ -523,7 +575,7 @@ theorem equiv_of_validAt (hpa : PureAtomic (α := α) (Φ := Φ) pe) (hΔ : Atom
 
 /-- An effectful request observes its pure argument: requests with valid-equal
 calls have natively equal pure arguments. -/
-theorem equiv_of_validAt_request (hpa : PureAtomic (α := α) (Φ := Φ) pe) (hΔ : Atomic Δ)
+theorem equiv_of_validAt_request (hpa : PureProduct (α := α) (Φ := Φ) pe) (hΔ : Atomic Δ)
     {g : Φ} (hg : ¬ IsPure pe g) {t u : Tm Empty Φ n}
     (dt : Derivation Φ Γ₀ Δ t (instrSrc (τ := Ty α) g))
     (du : Derivation Φ Γ₀ Δ u (instrSrc (τ := Ty α) g))

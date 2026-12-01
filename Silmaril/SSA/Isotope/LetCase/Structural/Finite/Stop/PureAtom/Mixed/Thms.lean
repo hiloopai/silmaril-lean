@@ -48,19 +48,19 @@ theorem shape_ext_at (X : Ty α) {Γ : BoundCtx (Ty α) n} {D : Ty α}
 /-- Every term at an atomic context replays to a head. -/
 theorem normalize (hpa : PureAtomic (α := α) (Φ := Φ) pe) (hΔ : Atomic Δ) {t : Tm Empty Φ n}
     (d : Derivation Φ Γ₀ Δ t A) : PNormalizes Φ pe Δ A t :=
-  MixedProofs.pnormalize_atomic hpa hΔ d
+  MixedProofs.pnormalize_atomic (SplitProofs.pureProduct_of_atomic hpa) hΔ d
 
 /-- Equal code-model runs at the canonical input codes reflect. -/
 theorem abortEquiv_of_crun (hpa : PureAtomic (α := α) (Φ := Φ) pe) (hΔ : Atomic Δ)
     {t u : Tm Empty Φ n} (d : Derivation Φ Γ₀ Δ t A) (e : Derivation Φ Γ₀ Δ u A)
     (eq : crun pe d (codeEnv hΔ) = crun pe e (codeEnv hΔ)) : AbortEquiv pe Γ₀ Δ t u A :=
-  MixedProofs.abortEquiv_of_crun hpa hΔ d e eq
+  MixedProofs.abortEquiv_of_crun (SplitProofs.pureProduct_of_atomic hpa) hΔ d e eq
 
 /-- Repaired LetCase with declared-pure atom results is sound and complete at
 atomic contexts. -/
 theorem abortEquiv_iff_validAt (hpa : PureAtomic (α := α) (Φ := Φ) pe) (hΔ : Atomic Δ)
     {t u : Tm Empty Φ n} (d : Derivation Φ Γ₀ Δ t A) (e : Derivation Φ Γ₀ Δ u A) :
     AbortEquiv pe Γ₀ Δ t u A ↔ ValidAt pe d e :=
-  MixedProofs.abortEquiv_iff_validAt hpa hΔ d e
+  MixedProofs.abortEquiv_iff_validAt (SplitProofs.pureProduct_of_atomic hpa) hΔ d e
 
 end Silmaril.Isotope.LetCase.Structural.Finite.Stop.PureAtom.Mixed

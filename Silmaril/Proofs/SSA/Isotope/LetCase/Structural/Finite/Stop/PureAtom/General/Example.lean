@@ -35,7 +35,8 @@ private theorem send_run (σ : BoundEnv (CVal Unit ReplyOp) askCtx) (v : Value) 
 public theorem reply_ne_second :
     ¬ ValidAt false (splitAskDerivation succReply) (splitAskDerivation succSecond) := by
   intro h
-  have runs := PureAtomProofs.crun_of_validAt Mixed.Example.pureAtomic h ρ
+  have runs := PureAtomProofs.crun_of_validAt
+    (SplitProofs.pureProduct_of_atomic Mixed.Example.pureAtomic) h ρ
   rw [split_run, split_run] at runs
   have conts := request_cancel (pe := false) (f := ReplyOp.ask)
     (show ¬ IsPure (false : Bool) ReplyOp.ask from fun h => by cases h)

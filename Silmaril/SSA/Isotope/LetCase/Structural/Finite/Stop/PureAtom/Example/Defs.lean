@@ -43,9 +43,9 @@ abbrev Value := Free AtomOp false oneAtom (.base ())
 /-- The input atom. -/
 def input : Value := .var 0 () rfl
 
-def succ (x : Value) : Value := .app AtomOp.succ rfl () rfl x
+def succ (x : Value) : Value := .app AtomOp.succ rfl (prodTy_base ()) () (.here ()) x
 
-def join (x y : Value) : Value := .app AtomOp.join rfl () rfl (.pair x y)
+def join (x y : Value) : Value := .app AtomOp.join rfl (prodTy_base ()) () (.here ()) (.pair x y)
 
 /-- Bind `succ a` once and use it twice. -/
 def shared : Tm Empty AtomOp 1 := .let₁ (.op .succ (.bv 0)) (.op .join (.pair (.bv 0) (.bv 0)))

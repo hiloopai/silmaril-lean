@@ -51,7 +51,7 @@ theorem free_pure (v : Free Φ pe Δ A) : Pure pe v.term :=
 theorem normal_form (hpa : PureAtomic (α := α) (Φ := Φ) pe) (hΔ : Atomic Δ) {t : Tm Empty Φ n}
     (d : Derivation Φ Γ₀ Δ t A) (hp : Pure pe t) :
     ∃ v : Free Φ pe Δ A, Equiv pe Γ₀ Δ t v.term A :=
-  PureAtomProofs.normal_form hpa hΔ d hp
+  PureAtomProofs.normal_form (SplitProofs.pureProduct_of_atomic hpa) hΔ d hp
 
 /-- A declared-pure call with an atom result answers with its code. -/
 theorem eval_pure {f : Φ} (hf : IsPure pe f) {a : α} (h : instrTrg (τ := Ty α) f = .base a)
@@ -79,25 +79,26 @@ theorem crun_of_validAt (hpa : PureAtomic (α := α) (Φ := Φ) pe) {m : Nat}
     {β : BoundCtx (Ty α) m} {t u : Tm Empty Φ m}
     {d : Derivation Φ Γ₀ β t A} {e : Derivation Φ Γ₀ β u A}
     (h : ValidAt pe d e) (ρ : BoundEnv (CVal α Φ) β) : crun pe d ρ = crun pe e ρ :=
-  PureAtomProofs.crun_of_validAt hpa h ρ
+  PureAtomProofs.crun_of_validAt (SplitProofs.pureProduct_of_atomic hpa) h ρ
 
 /-- Distinct symbolic values are separated. -/
 theorem validAt_free_iff (hpa : PureAtomic (α := α) (Φ := Φ) pe) (hΔ : Atomic Δ)
     (v w : Free Φ pe Δ A) : ValidAt pe v.derivation w.derivation ↔ v = w :=
-  PureAtomProofs.validAt_free_iff hpa hΔ v w
+  PureAtomProofs.validAt_free_iff (SplitProofs.pureProduct_of_atomic hpa) hΔ v w
 
 /-- On pure terms at an atomic context, validity is the historic native equality. -/
 theorem equiv_iff_validAt (hpa : PureAtomic (α := α) (Φ := Φ) pe) (hΔ : Atomic Δ)
     {t u : Tm Empty Φ n} (d : Derivation Φ Γ₀ Δ t A) (e : Derivation Φ Γ₀ Δ u A)
     (ht : Pure pe t) (hu : Pure pe u) : Equiv pe Γ₀ Δ t u A ↔ ValidAt pe d e :=
   ⟨fun h => validAt_of_abortEquiv d e (.equiv h),
-    PureAtomProofs.equiv_of_validAt hpa hΔ d e ht hu⟩
+    PureAtomProofs.equiv_of_validAt (SplitProofs.pureProduct_of_atomic hpa) hΔ d e ht hu⟩
 
 theorem abortEquiv_iff_validAt (hpa : PureAtomic (α := α) (Φ := Φ) pe) (hΔ : Atomic Δ)
     {t u : Tm Empty Φ n} (d : Derivation Φ Γ₀ Δ t A) (e : Derivation Φ Γ₀ Δ u A)
     (ht : Pure pe t) (hu : Pure pe u) : AbortEquiv pe Γ₀ Δ t u A ↔ ValidAt pe d e :=
   ⟨validAt_of_abortEquiv d e,
-    fun h => .equiv (PureAtomProofs.equiv_of_validAt hpa hΔ d e ht hu h)⟩
+    fun h => .equiv (PureAtomProofs.equiv_of_validAt (SplitProofs.pureProduct_of_atomic hpa)
+      hΔ d e ht hu h)⟩
 
 /-- An effectful request observes its pure argument. -/
 theorem validAt_request_iff (hpa : PureAtomic (α := α) (Φ := Φ) pe) (hΔ : Atomic Δ)
@@ -106,7 +107,8 @@ theorem validAt_request_iff (hpa : PureAtomic (α := α) (Φ := Φ) pe) (hΔ : A
     (du : Derivation Φ Γ₀ Δ u (instrSrc (τ := Ty α) g))
     (ht : Pure pe t) (hu : Pure pe u) :
     ValidAt pe (.op dt) (.op du) ↔ Equiv pe Γ₀ Δ t u (instrSrc (τ := Ty α) g) :=
-  ⟨PureAtomProofs.equiv_of_validAt_request hpa hΔ hg dt du ht hu,
+  ⟨PureAtomProofs.equiv_of_validAt_request (SplitProofs.pureProduct_of_atomic hpa)
+    hΔ hg dt du ht hu,
     fun h => validAt_of_abortEquiv _ _ (.equiv (.op h))⟩
 
 end Silmaril.Isotope.LetCase.Structural.Finite.Stop.PureAtom

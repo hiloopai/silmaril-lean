@@ -38,7 +38,7 @@ public theorem reply_ne_input :
   intro h
   let ρ := codeEnv (Φ := ReplyOp) oneAtom_atomic
   let ρ' := Shape.cfreshEnv (Shape.atom ()) ρ 1
-  have runs := PureAtomProofs.crun_of_validAt pureAtomic h ρ
+  have runs := PureAtomProofs.crun_of_validAt (SplitProofs.pureProduct_of_atomic pureAtomic) h ρ
   have conts := request_cancel (pe := false) (f := ReplyOp.ask)
     (show ¬ IsPure (false : Bool) ReplyOp.ask from fun h => by cases h)
     (a := (Free.unit : Free ReplyOp false oneAtom .unit)) runs
@@ -54,7 +54,7 @@ public theorem reply_ne_input :
   · obtain ⟨_, args⟩ := CCall.mk.inj (Except.error.inj hc)
     have same := congrArg (fun v : Value => v.term (Φ := ReplyOp))
       (eval_injective_of sep bnd (eq_of_heq args))
-    simp [succReply, succInput, Free.term] at same
+    simp [succReply, succInput, Free.term, projTerm] at same
   · cases hc
 
 end Silmaril.Isotope.LetCase.Structural.Finite.Stop.PureAtom.Mixed.Example.ExampleProofs

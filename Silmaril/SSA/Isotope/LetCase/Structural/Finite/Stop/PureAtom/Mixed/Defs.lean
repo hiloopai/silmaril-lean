@@ -28,7 +28,7 @@ def Free.rename {n m : Nat} {Δ : BoundCtx (Ty α) n} {Δ' : BoundCtx (Ty α) m}
   | .pair a b => .pair (a.rename ρ) (b.rename ρ)
   | .inl a => .inl (a.rename ρ)
   | .inr b => .inr (b.rename ρ)
-  | .app f hf a h x => .app f hf a h (x.rename ρ)
+  | .app f hf prod a p x => .app f hf prod a p (x.rename ρ)
 
 /-- A constructor tree over variables, as a symbolic value. -/
 def Free.ofSymbol {n : Nat} {Δ : BoundCtx (Ty α) n} {A : Ty α} :

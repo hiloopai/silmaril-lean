@@ -61,9 +61,10 @@ theorem eval_injective_of {ρ : BoundEnv (CVal α Φ) Δ} (sep : CSeparated ρ) 
     | var j _ h' =>
       obtain rfl := sep i j a h h' hw
       rfl
-    | app f hf _ _ x =>
+    | app f hf _ _ q x =>
       obtain ⟨k, _, hk⟩ := bnd i a h
-      have hc : (Code.input k : Code Φ) = Code.app f (encode (x.eval ρ)) := hk.symm.trans hw
+      have hc : (Code.input k : Code Φ) = Code.app f (pathTag q (encode (x.eval ρ))) :=
+        hk.symm.trans hw
       cases hc
   | unit => intro w _; cases w; rfl
   | pair a b iha ihb =>
@@ -82,17 +83,20 @@ theorem eval_injective_of {ρ : BoundEnv (CVal α Φ) Δ} (sep : CSeparated ρ) 
     cases w with
     | inl _ => cases hw
     | inr d => rw [ih (Sum.inr.inj hw)]
-  | app f hf a h x ih =>
+  | app f hf _ a p x ih =>
     intro w hw
     cases w with
     | var j _ h' =>
       obtain ⟨k, _, hk⟩ := bnd j a h'
-      have hc : Code.app f (encode (x.eval ρ)) = (Code.input k : Code Φ) := hw.trans hk
+      have hc : Code.app f (pathTag p (encode (x.eval ρ))) = (Code.input k : Code Φ) :=
+        hw.trans hk
       cases hc
-    | app g hg _ h' y =>
-      have hc : Code.app f (encode (x.eval ρ)) = Code.app g (encode (y.eval ρ)) := hw
+    | app g hg _ _ q y =>
+      have hc : Code.app f (pathTag p (encode (x.eval ρ))) =
+          Code.app g (pathTag q (encode (y.eval ρ))) := hw
       obtain ⟨rfl, hxy⟩ := Code.app.inj hc
-      cases ih (encode_injective _ _ hxy)
+      obtain ⟨rfl, hcode⟩ := PureAtomProofs.pathTag_inj p q hxy
+      cases ih (encode_injective _ _ hcode)
       rfl
 
 omit [HasTy Φ (Ty α)] [HasEff Φ ε] in
@@ -254,7 +258,7 @@ theorem crun_symbol {n : Nat} {Δ : BoundCtx (Ty α) n} {A : Ty α}
     rw [ih, pure_bind]
     rfl
 
-theorem crun_of_abortEquiv (hpa : PureAtomic (α := α) (Φ := Φ) pe) {n : Nat}
+theorem crun_of_abortEquiv (hpa : PureProduct (α := α) (Φ := Φ) pe) {n : Nat}
     {β : BoundCtx (Ty α) n} {t u : Tm Empty Φ n} {A : Ty α}
     (d : Derivation Φ Γ₀ β t A) (e : Derivation Φ Γ₀ β u A)
     (h : AbortEquiv pe Γ₀ β t u A) (ρ : BoundEnv (CVal α Φ) β) : crun pe d ρ = crun pe e ρ :=
@@ -262,7 +266,7 @@ theorem crun_of_abortEquiv (hpa : PureAtomic (α := α) (Φ := Φ) pe) {n : Nat}
 
 /-- Running a shape's opening at its fresh environment runs the body at the
 shape's value. -/
-theorem crun_open (hpa : PureAtomic (α := α) (Φ := Φ) pe) {n : Nat} {Δ : BoundCtx (Ty α) n}
+theorem crun_open (hpa : PureProduct (α := α) (Φ := Φ) pe) {n : Nat} {Δ : BoundCtx (Ty α) n}
     {R D : Ty α} (s : Shape R)
     {body : Tm Empty Φ (n + 1)} (dk : Derivation Φ Γ₀ (Δ.snoc R) body D)
     (dopen : Derivation Φ Γ₀ (s.extend Δ).2 (s.open Δ body) D)
@@ -413,7 +417,7 @@ theorem request_cancel {ρ : BoundEnv (CVal α Φ) Δ} {A : Ty α} {f : Φ} (hf 
 
 /-- Reflect equal code-model runs of heads in a separated input environment.
 Each reply shape is tested with fresh input tags for its atoms. -/
-theorem PHead.reflect (hpa : PureAtomic (α := α) (Φ := Φ) pe) {A : Ty α} {t u : Tm Empty Φ n}
+theorem PHead.reflect (hpa : PureProduct (α := α) (Φ := Φ) pe) {A : Ty α} {t u : Tm Empty Φ n}
     (p : PHead Φ pe Δ A t) (q : PHead Φ pe Δ A u)
     (ρ : BoundEnv (CVal α Φ) Δ) (sep : CSeparated ρ) (N : Nat) (bnd : CBounded ρ N)
     (eq : crun pe p.typing ρ = crun pe q.typing ρ) :

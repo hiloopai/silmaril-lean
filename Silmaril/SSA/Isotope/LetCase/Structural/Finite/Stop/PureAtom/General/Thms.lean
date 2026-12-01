@@ -41,7 +41,7 @@ variable {α Φ ε : Type} [HasTy Φ (Ty α)] [HasEff Φ ε] {pe : ε}
 theorem abortEquiv_of_crun (hpa : PureAtomic (α := α) (Φ := Φ) pe) {Γ : BoundCtx (Ty α) n}
     {t u : Tm Empty Φ n} (d : Derivation Φ Γ₀ Γ t A) (e : Derivation Φ Γ₀ Γ u A)
     (eq : ∀ ρ : BoundEnv (CVal α Φ) Γ, crun pe d ρ = crun pe e ρ) : AbortEquiv pe Γ₀ Γ t u A :=
-  MixedProofs.abortEquiv_of_crun_general hpa d e eq
+  MixedProofs.abortEquiv_of_crun_general (SplitProofs.pureProduct_of_atomic hpa) d e eq
 
 /-- Repaired LetCase with declared-pure atom results is sound and complete at
 every bound context. -/
@@ -49,7 +49,7 @@ theorem abortEquiv_iff_validAt (hpa : PureAtomic (α := α) (Φ := Φ) pe)
     {Γ : BoundCtx (Ty α) n} {t u : Tm Empty Φ n}
     (d : Derivation Φ Γ₀ Γ t A) (e : Derivation Φ Γ₀ Γ u A) :
     AbortEquiv pe Γ₀ Γ t u A ↔ ValidAt pe d e :=
-  MixedProofs.abortEquiv_iff_validAt_general hpa d e
+  MixedProofs.abortEquiv_iff_validAt_general (SplitProofs.pureProduct_of_atomic hpa) d e
 
 universe w
 
@@ -65,7 +65,7 @@ theorem namedValidAt_of_abortEquiv {t u : Tm ν Φ n}
 theorem namedValidAt_iff_ambientAt (hpa : PureAtomic (α := α) (Φ := Φ) pe) {t u : Tm ν Φ n}
     (d : Derivation Φ Γ β t A) (e : Derivation Φ Γ β u A) :
     NamedValidAt pe d e ↔ AmbientAt pe Γ β t u A :=
-  MixedProofs.namedValidAt_iff_ambientAt hpa d e
+  MixedProofs.namedValidAt_iff_ambientAt (SplitProofs.pureProduct_of_atomic hpa) d e
 
 section AllEffectful
 

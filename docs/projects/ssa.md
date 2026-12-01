@@ -941,6 +941,35 @@ The continuation cannot jump back to its own label.
     with unit results.
   [General reflection](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/General/Thms.lean) ·
   [Pair context](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/General/Example/Thms.lean)
+- Declared-pure results generated from atoms, unit and products, with the
+  empty free context. `PureAtom.PureProduct pe` covers the unit fragment
+  (`pureProduct_of_unit`) and the atom fragment (`pureProduct_of_atomic`),
+  and allows them to be mixed with product results.
+  `Product.abortEquiv_iff_validAt` proves `AbortEquiv pe` equals the
+  unchanged `Stop.Pure.ValidAt pe` at every bound context;
+  `Product.namedValidAt_iff_ambientAt` is the named form.
+  - An atom leaf of a declared-pure call is `Free.app f hf prod a p x`. It is
+    tagged by the operator, the typed projection path `p : LeafPath` and the
+    symbolic argument. Its term projects the call along `p` with nested
+    `let₂`. Unit components carry no leaf. Atom results use the path `here`.
+    The existing `PureAtom`, `Mixed` and `General` statements are unchanged;
+    only their example values now pass the path.
+  - Native replay: `pair_split` proves a pure product is the pair of its
+    projections. `call_equiv` assembles a declared-pure call from its
+    projected leaves, using letBeta on pure terms, unit eta, product eta and
+    product beta.
+  - The code model returns, deterministically and never as a request, the
+    product whose atom at path `p` is `Code.app f (pathTag p x)`. Atom results
+    keep the code `Code.app f x`.
+  - Sum and empty pure results are not covered.
+  - In `Product.Example`, `split : atom → atom × (unit × atom)` and
+    `note : atom → unit` are declared pure in one signature.
+    - Sending the first atom of `split a` is separated from sending its last
+      atom (`leaf_ne`).
+    - Noting an atom and discarding the unit result is erased natively
+      (`note_erased`).
+  [Product reflection](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/Product/Thms.lean) ·
+  [Product and unit example](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/Product/Example/Thms.lean)
 - Named free contexts, over any name type, are handled through closing; every
   primitive is still effectful. `Stop.Named.NamedValid` is the existing named
   LetIter validity `RepairedNamedLocallySmallValidity` of the embedded

@@ -28,9 +28,9 @@ abbrev askCtx : BoundCtx (Ty Unit) 4 := splitCtx.snoc (.base ())
 
 abbrev Value := Free ReplyOp false askCtx (.base ())
 
-def succReply : Value := .app ReplyOp.succ rfl () rfl (.var 0 () rfl)
+def succReply : Value := .app ReplyOp.succ rfl (prodTy_base ()) () (.here ()) (.var 0 () rfl)
 
-def succSecond : Value := .app ReplyOp.succ rfl () rfl (.var 1 () rfl)
+def succSecond : Value := .app ReplyOp.succ rfl (prodTy_base ()) () (.here ()) (.var 1 () rfl)
 
 /-- Ask, then send a pure value over the reply context. -/
 def askBody (v : Value) : Tm Empty ReplyOp 3 := .let₁ (.op .ask .unit) (.op .send v.term)

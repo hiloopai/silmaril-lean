@@ -14,7 +14,7 @@ namespace Silmaril.Isotope.LetCase.Structural.Finite.Stop.PureAtom.MixedProofs
 
 open LocallyNameless (AbortEquiv Derivation Equiv HasType Refinement Tm TypedSubst)
 open Reply (Γ₀)
-open PureAtomProofs (FAssign fassign_typed free_typed free_pure call_term replay_pair)
+open PureAtomProofs (FAssign fassign_typed free_typed free_pure replay_pair)
 
 variable {α Φ ε : Type} [HasTy Φ (Ty α)] [HasEff Φ ε] {pe : ε} {n : Nat} {Δ : BoundCtx (Ty α) n}
 set_option backward.isDefEq.respectTransparency false
@@ -31,6 +31,14 @@ theorem ofSymbol_term [HasTy Φ (Ty α)] [HasEff Φ ε] {A : Ty α} (v : Symbol 
   | inl _ ih => exact congrArg Tm.inl ih
   | inr _ ih => exact congrArg Tm.inr ih
 
+omit [HasTy Φ (Ty α)] [HasEff Φ ε] in
+theorem projTerm_rename {m : Nat} {T : Ty α} {a : α} (p : LeafPath T a) (w : Fin n → Fin m)
+    (t : Tm Empty Φ n) : (projTerm p t).rename w = projTerm p (t.rename w) := by
+  induction p generalizing n m with
+  | here => rfl
+  | fst p ih => exact ih w _
+  | snd p ih => exact ih w _
+
 theorem Free.rename_term {m : Nat} {Δ' : BoundCtx (Ty α) m} (w : BoundCtx.Renaming Δ Δ')
     {A : Ty α} (v : Free Φ pe Δ A) : (v.rename w).term = v.term.rename w.toFun := by
   induction v with
@@ -39,7 +47,10 @@ theorem Free.rename_term {m : Nat} {Δ' : BoundCtx (Ty α) m} (w : BoundCtx.Rena
   | pair _ _ iha ihb => exact congrArg₂ Tm.pair iha ihb
   | inl _ ih => exact congrArg Tm.inl ih
   | inr _ ih => exact congrArg Tm.inr ih
-  | app f _ _ _ _ ih => exact congrArg (Tm.op f) ih
+  | app f _ _ _ p x ih =>
+    change projTerm p (.op f (x.rename w).term) = (projTerm p (.op f x.term)).rename w.toFun
+    rw [projTerm_rename, ih]
+    rfl
 
 /-- Read an assignment through a renaming of its target context. -/
 @[expose] def renameAssign {m n' : Nat} {β : BoundCtx (Ty α) m} {Δ' : BoundCtx (Ty α) n'}
@@ -161,12 +172,11 @@ private theorem request_head (f : Φ) (hf : ¬ IsPure pe f)
     .equiv (Equiv.letEta (.op (free_typed a))).symm⟩
 
 /-- A declared-pure call on a symbolic argument is an application node. -/
-private theorem pure_head (hpa : PureAtomic (α := α) (Φ := Φ) pe) (f : Φ) (hf : IsPure pe f)
+private theorem pure_head (hpa : PureProduct (α := α) (Φ := Φ) pe) (f : Φ) (hf : IsPure pe f)
     (a : Free Φ pe Δ (instrSrc (τ := Ty α) f)) :
     PNormalizes Φ pe Δ (instrTrg (τ := Ty α) f) (.op f a.term) :=
-  ⟨_, .ret (Free.call f hf (hpa f hf) a), by
-    rw [call_term]
-    exact Refinement.refl (.op (free_typed a))⟩
+  ⟨_, .ret (Free.call f hf (hpa f hf) a),
+    .equiv (SplitProofs.call_equiv f hf (hpa f hf) a (free_pure a) (free_typed a))⟩
 
 private theorem normalize_pair {A B : Ty α} {l r : Tm Empty Φ n}
     (left : PHead Φ pe Δ A l) (hr : HasType Φ Γ₀ Δ r B)
@@ -218,7 +228,7 @@ private theorem normalize_inr {A B : Ty α} {t : Tm Empty Φ n}
 
 /-- Every term under a symbolic assignment replays to a head. Declared-pure
 calls become application nodes and effectful calls become requests. -/
-theorem pnormalize (hpa : PureAtomic (α := α) (Φ := Φ) pe) {m : Nat} {β : BoundCtx (Ty α) m}
+theorem pnormalize (hpa : PureProduct (α := α) (Φ := Φ) pe) {m : Nat} {β : BoundCtx (Ty α) m}
     {t : Tm Empty Φ m} {A : Ty α} (d : Derivation Φ Γ₀ β t A) (ρ : FAssign Φ pe β Δ) :
     PNormalizes Φ pe Δ A (t.bsubst ρ.terms) := by
   induction d generalizing n with
