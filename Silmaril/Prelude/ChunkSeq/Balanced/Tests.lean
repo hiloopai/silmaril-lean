@@ -7,6 +7,11 @@ namespace Silmaril.ChunkSeq.Balanced.Tests
 def left : Seq .left Nat := Seq.ofList .left [0, 1, 2, 3, 4, 5, 6]
 def right : Seq .right Nat := Seq.ofList .right [0, 1, 2, 3, 4, 5, 6]
 
+example : left.val.Canonical := left.property
+example : right.val.Canonical .right := right.property
+example : (Tree.ofList [0, 1, 2]).toListOn .left = [0, 1, 2] := by decide +kernel
+example : (Tree.ofListOn .right [0, 1, 2]).toList = [2, 1, 0] := by decide +kernel
+
 example : left.val.size = 7 := by decide +kernel
 example : (left.insert 7).get? 7 = some 7 := by decide +kernel
 example : (left.insert 7).get? 0 = some 0 := by decide +kernel
@@ -16,6 +21,9 @@ example : (right.insert 9).get? 8 = none := by decide +kernel
 
 def leftChunks : Chunked .left 2 Nat := Chunked.ofList .left 2 [0, 1, 2, 3, 4, 5, 6, 7]
 def rightChunks : Chunked .right 2 Nat := Chunked.ofList .right 2 [0, 1, 2, 3, 4, 5, 6, 7]
+
+example : leftChunks.val.Canonical 2 := leftChunks.property
+example : rightChunks.val.Canonical 2 .right := rightChunks.property
 
 example : leftChunks.val.tail = #[6, 7] := by decide +kernel
 example : rightChunks.val.tail = #[1, 0] := by decide +kernel

@@ -12,6 +12,12 @@ open Silmaril.ChunkSeq.Balanced
 universe u
 variable {α : Type u}
 
+theorem orient_orient (side : Side) (items : List α) : side.orient (side.orient items) = items := by
+  cases side <;> simp [Side.orient]
+
+theorem orient_length (side : Side) (items : List α) : (side.orient items).length = items.length := by
+  cases side <;> simp [Side.orient]
+
 private theorem acc_append (tree : Tree α) (suffix : List α) :
     tree.toListAcc suffix = tree.toListAcc [] ++ suffix := by
   induction tree generalizing suffix with
@@ -72,8 +78,12 @@ private theorem foldl_invariant {β : Type u} {step : β → α → β} {invaria
   | nil => exact ok
   | cons item items ih => exact ih (preserve ok item)
 
-theorem tree_sized {tree : Tree α} (canonical : tree.Canonical) : tree.WellSized := by
-  rw [canonical]
+theorem tree_canonical_iff {side : Side} {tree : Tree α} :
+    tree.Canonical side ↔ tree = tree.canon := by
+  simp [Tree.Canonical, Tree.ofListOn, Tree.toListOn, Tree.canon, orient_orient]
+
+theorem tree_sized {side : Side} {tree : Tree α} (canonical : tree.Canonical side) : tree.WellSized := by
+  rw [tree_canonical_iff.mp canonical]
   exact foldl_invariant sized_push _ (state := Tree.empty) trivial
 
 theorem tree_size_eq {tree : Tree α} (ok : tree.WellSized) : tree.size = tree.toList.length := by
@@ -127,9 +137,13 @@ private theorem formed_push (width : Nat) {chunks : Chunks α} (ok : chunks.Well
     simp only [Array.size_push] at different ⊢
     omega
 
-theorem chunks_formed {width : Nat} {chunks : Chunks α} (canonical : chunks.Canonical width) :
-    chunks.WellFormed width := by
-  rw [canonical]
+theorem chunks_canonical_iff {side : Side} {width : Nat} {chunks : Chunks α} :
+    chunks.Canonical width side ↔ chunks = chunks.canon width := by
+  simp [Chunks.Canonical, Chunks.ofListOn, Chunks.toListOn, Chunks.canon, orient_orient]
+
+theorem chunks_formed {side : Side} {width : Nat} {chunks : Chunks α}
+    (canonical : chunks.Canonical width side) : chunks.WellFormed width := by
+  rw [chunks_canonical_iff.mp canonical]
   exact foldl_invariant (formed_push width) _ (state := Chunks.empty) (by simp [Chunks.WellFormed,
     Chunks.empty, Tree.WellSized, Tree.toList, Tree.toListAcc])
 
@@ -182,7 +196,7 @@ theorem orient_get (side : Side) (items : List α) (index : Nat) :
   by_cases inside : index < items.length <;> cases side <;> simp [Side.index?, Side.orient, inside]
 
 theorem seq_get {side : Side} (seq : Seq side α) (index : Nat) : seq.get? index = seq.toList[index]? := by
-  unfold Seq.get? Seq.size Seq.toList
+  unfold Seq.get? Seq.size Seq.toList Tree.toListOn
   rw [tree_size_eq (tree_sized seq.property)]
   have oriented := orient_get side seq.val.toList index
   generalize side.index? seq.val.toList.length index = routed at oriented ⊢
@@ -192,7 +206,7 @@ theorem seq_get {side : Side} (seq : Seq side α) (index : Nat) : seq.get? index
 
 theorem chunked_get {side : Side} {width : Nat} (seq : Chunked side width α) (index : Nat) :
     seq.get? index = seq.toList[index]? := by
-  unfold Chunked.get? Chunked.size Chunked.toList
+  unfold Chunked.get? Chunked.size Chunked.toList Chunks.toListOn
   rw [chunks_size_eq (chunks_formed seq.property)]
   have oriented := orient_get side seq.val.toList index
   generalize side.index? seq.val.toList.length index = routed at oriented ⊢

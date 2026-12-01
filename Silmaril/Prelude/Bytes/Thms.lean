@@ -81,6 +81,16 @@ theorem toList_eq_of_canon_eq (c : Nat) (a b : KBytes) (ha : a.wf = true) (hb : 
     (h : a.canon c = b.canon c) : a.toList = b.toList := by
   rw [← toList_canon c a ha, ← toList_canon c b hb, h]
 
+/-- The bounded canonicalizer produces the same tree exactly when the well-formed inputs
+denote the same bytes. -/
+theorem canon_eq_iff_toList_eq (c : Nat) {a b : KBytes} (ha : a.wf = true) (hb : b.wf = true) :
+    a.canon c = b.canon c ↔ a.toList = b.toList :=
+  ⟨toList_eq_of_canon_eq c a b ha hb, canon_eq_of_toList_eq c ha hb⟩
+
+theorem canon_idem (c : Nat) (t : KBytes) (ht : t.wf = true) :
+    (t.canon c).canon c = t.canon c :=
+  (canon_eq_iff_toList_eq c (wf_canon c t ht) ht).2 (toList_canon c t ht)
+
 /-! ## Chunk literals -/
 
 theorem wf_ofChunks (c n : Nat) (cs : List Nat) : (ofChunks c n cs).wf = true :=

@@ -11,6 +11,20 @@ namespace Silmaril.ChunkSeq.Balanced
 universe u
 variable {α : Type u}
 
+inductive Side where
+  | left
+  | right
+
+def Side.orient (side : Side) (items : List α) : List α :=
+  match side with
+  | .left => items
+  | .right => items.reverse
+
+def Side.index? (side : Side) (size index : Nat) : Option Nat :=
+  if index < size then
+    some (match side with | .left => index | .right => size - 1 - index)
+  else none
+
 inductive Tree (α : Type u) where
   | empty
   | node (size : Nat) (left : Tree α) (value : α) (right : Tree α)
@@ -37,6 +51,12 @@ def push : Tree α → α → Tree α
 
 def ofList (items : List α) : Tree α := items.foldl push .empty
 
+/-- Read the tree in logical order for the chosen packing side. -/
+def toListOn (tree : Tree α) (side : Side) : List α := side.orient tree.toList
+
+/-- Build from logical order for the chosen packing side. -/
+def ofListOn (side : Side) (items : List α) : Tree α := ofList (side.orient items)
+
 def get? : Tree α → Nat → Option α
   | .empty, _ => none
   | .node _ left value right, index =>
@@ -44,8 +64,12 @@ def get? : Tree α → Nat → Option α
     else if index == left.size then some value
     else right.get? (index - left.size - 1)
 
-/-- Exact normal form, not merely local balance or validity of the cached size. -/
-def Canonical (tree : Tree α) : Prop := tree = ofList tree.toList
+/-- Rebuild the normal form in storage order, which is shared by both sides. -/
+def canon (tree : Tree α) : Tree α := ofList tree.toList
+
+/-- The tree is the normal form of its logical list for this side. -/
+def Canonical (tree : Tree α) (side : Side := .left) : Prop :=
+  tree = ofListOn side (tree.toListOn side)
 
 def WellSized : Tree α → Prop
   | .empty => True
@@ -54,30 +78,16 @@ def WellSized : Tree α → Prop
 
 end Tree
 
-inductive Side where
-  | left
-  | right
-
-def Side.orient (side : Side) (items : List α) : List α :=
-  match side with
-  | .left => items
-  | .right => items.reverse
-
-def Side.index? (side : Side) (size index : Nat) : Option Nat :=
-  if index < size then
-    some (match side with | .left => index | .right => size - 1 - index)
-  else none
-
 /-- Element-per-node sequence, packed on the chosen side and extended at the other end. -/
-structure Seq (_side : Side) (α : Type u) where
+structure Seq (side : Side) (α : Type u) where
   val : Tree α
-  property : val.Canonical
+  property : val.Canonical side
 
 namespace Seq
 
 variable {side : Side}
 
-def toList (seq : Seq side α) : List α := side.orient seq.val.toList
+def toList (seq : Seq side α) : List α := seq.val.toListOn side
 
 def size (seq : Seq side α) : Nat := seq.val.size
 
@@ -107,6 +117,11 @@ def push (width : Nat) (chunks : Chunks α) (item : α) : Chunks α :=
 
 def ofList (width : Nat) (items : List α) : Chunks α := items.foldl (push width) empty
 
+def toListOn (chunks : Chunks α) (side : Side) : List α := side.orient chunks.toList
+
+def ofListOn (side : Side) (width : Nat) (items : List α) : Chunks α :=
+  ofList width (side.orient items)
+
 def size (width : Nat) (chunks : Chunks α) : Nat :=
   chunks.full.size * (width + 1) + chunks.tail.size
 
@@ -116,7 +131,11 @@ def get? (width : Nat) (chunks : Chunks α) (index : Nat) : Option α := do
   if chunkIndex == chunks.full.size then chunks.tail[localIndex]?
   else (← chunks.full.get? chunkIndex)[localIndex]?
 
-def Canonical (width : Nat) (chunks : Chunks α) : Prop := chunks = ofList width chunks.toList
+def canon (width : Nat) (chunks : Chunks α) : Chunks α := ofList width chunks.toList
+
+/-- The chunks are the normal form of their logical list for this side and width. -/
+def Canonical (width : Nat) (chunks : Chunks α) (side : Side := .left) : Prop :=
+  chunks = ofListOn side width (chunks.toListOn side)
 
 def WellFormed (width : Nat) (chunks : Chunks α) : Prop :=
   chunks.full.WellSized ∧ (∀ items ∈ chunks.full.toList, items.size = width + 1) ∧
@@ -126,15 +145,15 @@ end Chunks
 
 /-- Fixed-size-chunk sequence. On the right-packed variant the partial tail in storage is
 the first chunk in logical order. -/
-structure Chunked (_side : Side) (width : Nat) (α : Type u) where
+structure Chunked (side : Side) (width : Nat) (α : Type u) where
   val : Chunks α
-  property : val.Canonical width
+  property : val.Canonical width side
 
 namespace Chunked
 
 variable {side : Side} {width : Nat}
 
-def toList (seq : Chunked side width α) : List α := side.orient seq.val.toList
+def toList (seq : Chunked side width α) : List α := seq.val.toListOn side
 
 def size (seq : Chunked side width α) : Nat := seq.val.size width
 
