@@ -203,6 +203,39 @@ example : (emptyMeta : MetaArena 4).lookupInt 16 = none := by decide +kernel
 /-- In-range Int index returns the slot value wrapped in `some`. -/
 example : (emptyMeta : MetaArena 4).lookupInt 5 = some none := by decide +kernel
 
+/-! ### 4. Sparse write on a tall generic page (height 8, 256 slots)
+
+This example starts from a non-empty page — a `PermPage 8` already updated at
+one slot — then performs a second sparse write and checks both reads. It shows
+that path-copy update on a taller page correctly threads existing branches:
+the first write creates `2*8 + 1 = 17` nodes (path depth 8 from root), and the
+second adds another path without touching the first.
+
+We use a height-8 page (256 `Bool` slots) to exercise the full path depth. The
+`decide +kernel` tactic has the kernel evaluate the closed term.
+-/
+
+/-- A `PermPage 8` with index 10 set to `false` in an otherwise all-`true` page. -/
+def sparsePermPage : PermPage 8 := (allGranted : PermPage 8).update 10 false
+
+/-- Index 10 reads `false` after the sparse write. -/
+example : (sparsePermPage).readFin ⟨10, by norm_num⟩ = false := by decide +kernel
+
+/-- Index 11 is unaffected and still reads `true`. -/
+example : (sparsePermPage).readFin ⟨11, by norm_num⟩ = true := by decide +kernel
+
+/-- Second sparse write: set index 200 to `false`. Both writes are now present. -/
+def sparsePermPage2 : PermPage 8 := sparsePermPage.update 200 false
+
+/-- Index 10 still reads `false` after the second write. -/
+example : (sparsePermPage2).readFin ⟨10, by norm_num⟩ = false := by decide +kernel
+
+/-- Index 200 reads `false` after the second write. -/
+example : (sparsePermPage2).readFin ⟨200, by norm_num⟩ = false := by decide +kernel
+
+/-- Index 100 (untouched) still reads `true`. -/
+example : (sparsePermPage2).readFin ⟨100, by norm_num⟩ = true := by decide +kernel
+
 end Examples
 
 end Silmaril.Machine.Arena

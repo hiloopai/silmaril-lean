@@ -230,6 +230,20 @@ theorem map_comp {α : Type u} {β : Type v} {γ : Type*} (g : β → γ) (f : �
     | uniform a => rfl
     | branch l r => simp [GPage.map, ih l, ih r]
 
+/-- Map is structure-preserving: `nodeCount (map f p) = nodeCount p`.
+Map cannot create or destroy branch nodes; equal-child branches introduced
+by `f` remain unnormalized until an explicit `normalize` call. -/
+theorem nodeCount_map {α : Type u} {β : Type v} (f : α → β) :
+    ∀ {h : Nat} (p : GPage α h), (GPage.map f p).nodeCount = p.nodeCount := by
+  intro h
+  induction h with
+  | zero =>
+    intro p; cases p with | uniform a => rfl
+  | succ h ih =>
+    intro p; cases p with
+    | uniform a => rfl
+    | branch l r => simp [GPage.map, GPage.nodeCount, ih l, ih r]
+
 /-! ### Int-wrapper laws -/
 
 /-- `get?` returns `none` for negative indices. -/

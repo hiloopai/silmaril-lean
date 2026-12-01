@@ -30,6 +30,7 @@ the type, constructors, and operations.
 * `read_map` — map is pointwise: `(map f p).read i = f (p.read i)`.
 * `map_id` — `map id p = p`.
 * `map_comp` — `map (g ∘ f) p = map g (map f p)`.
+* `nodeCount_map` — map preserves the node count: `(map f p).nodeCount = p.nodeCount`.
 
 ## Safe Int-wrapper laws
 
@@ -115,6 +116,14 @@ theorem map_comp {α : Type u} {β : Type v} {γ : Type*} (g : β → γ) (f : �
     {h : Nat} (p : GPage α h) :
     GPage.map (g ∘ f) p = GPage.map g (GPage.map f p) :=
   Silmaril.Proofs.Machine.GPage.map_comp g f p
+
+/-- Map preserves the structural node count.
+Map cannot create or destroy branch nodes; `uniform` stays `uniform` and
+`branch` stays `branch`. Equal-child branches introduced by `f` remain
+unnormalized until an explicit `normalize` call. -/
+theorem nodeCount_map {α : Type u} {β : Type v} (f : α → β) {h : Nat} (p : GPage α h) :
+    (GPage.map f p).nodeCount = p.nodeCount :=
+  Silmaril.Proofs.Machine.GPage.nodeCount_map f p
 
 /-! ### Safe Int-wrapper laws -/
 
