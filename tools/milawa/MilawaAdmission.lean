@@ -448,16 +448,13 @@ private def finishSixthSwitch (root : System.FilePath) (prior : FifthSwitch.Rest
     IO.println s!"Level 7 tail: {(← IO.monoMsNow) - start} ms"
   return result
 
-private def readSplitRecipes (directory : System.FilePath) : IO (Except String (List Level7.SplitRecipe)) := do
+private def readSplitRecipeTexts (directory : System.FilePath) : IO (Except String (Array String)) := do
   try
     let entries ← directory.readDir
-    let mut recipes := []
+    let mut recipes := #[]
     for i in [:entries.size] do
-      let text ← IO.FS.readFile (directory / s!"{i}.proof")
-      match Wire.readSplitRecipe text with
-      | .error reason => return .error s!"split recipe {i}: {reason}"
-      | .ok recipe => recipes := recipe :: recipes
-    return .ok recipes.reverse
+      recipes := recipes.push (← IO.FS.readFile (directory / s!"{i}.proof"))
+    return .ok recipes
   catch error =>
     return .error s!"could not read staged split recipes: {error}"
 
@@ -476,7 +473,7 @@ private def replayLevel8 (root : System.FilePath) (initial : SixthSwitch.Restric
       | .ok (_, none) => pure (.error "expected an original Level 8 proof path")
       | .ok (header, some path) => do
         let proof ← readProofText root path
-        let recipes ← readSplitRecipes (root / "SplitRecipes" / toString event)
+        let recipes ← readSplitRecipeTexts (root / "SplitRecipes" / toString event)
         pure (do
           let next ← Wire.level7DagStep state event header path (← proof) (← recipes)
           pure (header, next))
