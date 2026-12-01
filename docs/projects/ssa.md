@@ -1247,6 +1247,34 @@ The continuation cannot jump back to its own label.
     - queries depending on effectful replies.
   [Query lists](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/MultiQuery/Thms.lean) ·
   [Two lookups](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/MultiQuery/Example/Thms.lean)
+- Two programs binding different lists of fixed declared-pure queries.
+  `QueryReplay.lists_iff` covers programs binding lists `q` and `q'`, which
+  may differ in order, repeat queries, or contain queries the other lacks,
+  each followed by a `ProdCalls` body. Under `PureSum pe` with non-product
+  results, they are valid-equal exactly when natively equal.
+  - `QueryReplay.bind_beta`: binding pure queries is natively the
+    substitution `querySubst` of each answer by its query term, one
+    `letBeta` per binding.
+  - `QueryReplay.replay`: if `K (σ i) = q i`, binding `q` replays to binding
+    `K` with the body renamed by the typed selection `selectSlots K σ`. Both
+    sides reduce to the same substitution. This covers unused-binding
+    removal, duplication and reordering without explicit swaps.
+  - `QueryReplay.common_keys` deduplicates the two lists classically into a
+    list of distinct queries. Both programs replay to it, validity transfers
+    along the replays, and `MultiQuery.queries_iff` applies. No global
+    non-aliasing of inputs is assumed.
+  - In `QueryReplay.Example`, `find x, find y` is compared with
+    `find y, find x, find x`:
+    - `complete` instantiates `lists_iff` for these two lists;
+    - `replay_AB` is a native replay that reads the second copy of `find x`;
+    - `hetero_order_ne` separates the in-order and reversed sends across the
+      two lists;
+    - `unused_equiv` removes an unused binding of `find y`.
+  - Still missing: adaptive keys that mention earlier answers, queries inside
+    bodies or under case branches, and queries depending on effectful
+    replies.
+  [Query replay](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/QueryReplay/Thms.lean) ·
+  [Reordered lookups](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/QueryReplay/Example/Thms.lean)
 - Named free contexts, over any name type, are handled through closing; every
   primitive is still effectful. `Stop.Named.NamedValid` is the existing named
   LetIter validity `RepairedNamedLocallySmallValidity` of the embedded
