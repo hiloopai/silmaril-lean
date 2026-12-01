@@ -27,11 +27,17 @@ reader `Silmaril.Formats.DottedSExp`: on `Simple` input, `significant (tokenize 
 this makes the parse a function of the significant tokens alone, which is the
 honest statement of whitespace insensitivity for this fragment.
 
-The scope is narrow on purpose: the common domain with the real reader is the
-dot-free, string-free, comment-free fragment. Outside `Simple`, `tokenize` is
-still total and lossless, but it no longer agrees with the reader's lexing (for
-example it never produces the dot token, and it treats `"`, `;`, `|` as ordinary
-atom characters rather than delimiters).
+`Simple` is a deliberately conservative *sufficient* domain for the bridge, not
+the maximal set on which the tokenizer and reader agree. It is dot-free as a
+whole, which is stronger than needed: the reader only treats a *lone* `.` as the
+consing dot, so an embedded dot (`a.b`) is an ordinary bare symbol that both the
+reader and this tokenizer would handle identically, yet `Simple` still excludes
+it. The point of `Simple` is a clean, checkable fragment where agreement is
+guaranteed; characterizing the exact (maximal) agreement set is left open.
+Outside `Simple`, `tokenize` is still total and lossless, but agreement with the
+reader's lexing is no longer guaranteed (for example a lone `.` becomes an atom
+here but the consing dot there, and `"`, `;`, `|` are ordinary atom characters
+here rather than delimiters).
 
 New definitions (no source).
 -/

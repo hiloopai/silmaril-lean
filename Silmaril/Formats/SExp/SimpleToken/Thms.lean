@@ -19,9 +19,11 @@ import Silmaril.Proofs.Formats.SExp.SimpleToken.Basic
   token stream parse to the same result (`parse?_congr`) — the honest statement
   of the preserving/filtered whitespace policy and of leading/trailing behavior.
 
-The common domain is the `Simple` fragment (no strings `"…"`, line comments `;…`,
-quoted symbols `|…|`, or the consing dot `.`); see `Defs` for why that is exactly
-where this tokenizer and the dotted reader agree.
+The bridge domain is the `Simple` fragment (no strings `"…"`, line comments `;…`,
+quoted symbols `|…|`, or the dot `.`). This is a *sufficient* fragment on which
+the tokenizer and dotted reader agree, not the maximal one: it excludes embedded
+dots (`a.b`) wholesale, even though the reader treats only a lone `.` specially.
+See `Defs`.
 -/
 
 @[expose] public section
