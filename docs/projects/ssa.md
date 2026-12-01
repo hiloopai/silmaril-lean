@@ -1061,6 +1061,34 @@ The continuation cannot jump back to its own label.
     - sum results other than `unit + unit`, and general sum reflection.
   [Effectful leaves](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/Bool/Native/Thms.lean) ·
   [Request leaves](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/Bool/Native/Example/Thms.lean)
+- Adaptive Boolean queries. An adaptive program binds a pure Boolean answer
+  and computes a later query's argument from it, as in
+  `let b = test a in test (case b x y)`. A fixed-key tree, by contrast,
+  already writes each node as a query on a fixed key.
+  - `Bool.let_expand` (Shannon expansion): a let-bound pure Boolean query
+    equals a case on the query, with the bound answer replaced by a literal in
+    each branch. It follows from Boolean slot extensionality, case on a
+    literal, and letBeta.
+  - Under a literal, a dependent argument evaluates natively to a fixed
+    symbolic key. Repeated expansion therefore replays an adaptive program to
+    a fixed-key tree. Paths that reach the same key share one answer, merged
+    by `tree_reflect`.
+  - `Bool.replay_iff`: terms that natively replay to fixed-key trees with
+    native leaves and distinct keys are valid-equal exactly when natively
+    equal.
+  - In `Bool.Adaptive.Example`, `adaptive` asks `b = test a`, then
+    `test (if b then x else y)`, and on a negative answer `test x`.
+    - It replays to a fixed-key tree on `test a`, `test x`, `test y`
+      (`adaptive_replay`).
+    - The key `test x`, reached twice on one path, keeps one answer
+      (`shared_key`).
+    - `adaptive_iff` and `adaptive_valid` follow.
+  - The expansion of a concrete adaptive program is a checked proof per
+    program; no generic adaptive-program syntax or compiler is given.
+  - Residual: arguments depending on effectful replies; sum results other
+    than `unit + unit`; and general sum reflection.
+  [Adaptive queries](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/Bool/Adaptive/Thms.lean) ·
+  [Switching argument](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/Bool/Adaptive/Example/Thms.lean)
 - Named free contexts, over any name type, are handled through closing; every
   primitive is still effectful. `Stop.Named.NamedValid` is the existing named
   LetIter validity `RepairedNamedLocallySmallValidity` of the embedded
