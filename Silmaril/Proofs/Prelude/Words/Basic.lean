@@ -68,10 +68,10 @@ theorem toBytesLE16_ofBytesLE16 (b0 b1 : UInt8) :
   have h0 := uint8_lt_256 b0; have h1 := uint8_lt_256 b1
   dsimp [toBytesLE16, ofBytesLE16]
   congr 1
-  -- e_fst (LSB, b0): (b0 + b1*256) % 65536 % 256 ... = b0.toNat
-  · apply uint8_eq_of_toNat_eq; omega
-  -- e_snd (MSB, b1): (b0 + b1*256) % 65536 / 256 ... = b1.toNat
-  · apply uint8_eq_of_toNat_eq; omega
+  -- e_fst (LSB, b0): UInt8/16 constructors still present; simp reduces them
+  · apply uint8_eq_of_toNat_eq; simp
+  -- e_snd (MSB, b1): simp reduces constructors, omega handles the / 256 arithmetic
+  · apply uint8_eq_of_toNat_eq; simp; omega
 
 set_option maxHeartbeats 400000 in
 theorem ofBytesBE16_toBytesBE16 (w : UInt16) :
@@ -87,10 +87,10 @@ theorem toBytesBE16_ofBytesBE16 (b0 b1 : UInt8) :
   have h0 := uint8_lt_256 b0; have h1 := uint8_lt_256 b1
   dsimp [toBytesBE16, ofBytesBE16]
   congr 1
-  -- e_fst (MSB, b0): (b0*256 + b1) % 65536 / 256 ... = b0.toNat
-  · apply uint8_eq_of_toNat_eq; omega
-  -- e_snd (LSB, b1): (b0*256 + b1) % 65536 % 256 ... = b1.toNat
-  · apply uint8_eq_of_toNat_eq; omega
+  -- e_fst (MSB, b0): simp reduces constructors, omega handles the / 256 arithmetic
+  · apply uint8_eq_of_toNat_eq; simp; omega
+  -- e_snd (LSB, b1): UInt8/16 constructors still present; simp reduces and closes
+  · apply uint8_eq_of_toNat_eq; simp
 
 /-! ## 32-bit roundtrip proofs -/
 
