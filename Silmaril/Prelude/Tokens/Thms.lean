@@ -68,4 +68,67 @@ theorem slice_append_slice (tokens : KTokens τ) (index : Nat) :
   have h : (tokens.toList.drop index).length ≤ tokens.toList.length := by simp [Nat.sub_le]
   simp [size_eq, List.take_of_length_le h]
 
+-- Tree-guided window traversal: take, drop, splitAt, splice
+
+@[simp] theorem toList_take (tokens : KTokens τ) (n : Nat) :
+    (tokens.take n).toList = tokens.toList.take n :=
+  Proofs.Prelude.Tokens.toList_take tokens n
+
+@[simp] theorem toList_drop (tokens : KTokens τ) (n : Nat) :
+    (tokens.drop n).toList = tokens.toList.drop n :=
+  Proofs.Prelude.Tokens.toList_drop tokens n
+
+@[simp] theorem toList_splitAt_fst (tokens : KTokens τ) (n : Nat) :
+    (tokens.splitAt n).1.toList = tokens.toList.take n :=
+  Proofs.Prelude.Tokens.toList_splitAt_fst tokens n
+
+@[simp] theorem toList_splitAt_snd (tokens : KTokens τ) (n : Nat) :
+    (tokens.splitAt n).2.toList = tokens.toList.drop n :=
+  Proofs.Prelude.Tokens.toList_splitAt_snd tokens n
+
+@[simp] theorem toList_splice (tokens : KTokens τ) (offset count : Nat) (replacement : KTokens τ) :
+    (tokens.splice offset count replacement).toList =
+      tokens.toList.take offset ++ replacement.toList ++ tokens.toList.drop (offset + count) :=
+  Proofs.Prelude.Tokens.toList_splice tokens offset count replacement
+
+/-- `take n` agrees with `slice 0 n`. -/
+theorem take_eq_slice (tokens : KTokens τ) (n : Nat) :
+    tokens.take n = tokens.slice 0 n := by
+  apply eq_of_toList_eq; simp
+
+/-- `drop n` agrees with `slice n tokens.size`. -/
+theorem drop_eq_slice (tokens : KTokens τ) (n : Nat) :
+    tokens.drop n = tokens.slice n tokens.size := by
+  apply eq_of_toList_eq
+  simp only [toList_drop, toList_slice, size_eq]
+  exact (List.take_of_length_le (by simp [List.length_drop])).symm
+
+/-- First projection of `splitAt` equals `take`. -/
+theorem splitAt_fst (tokens : KTokens τ) (n : Nat) :
+    (tokens.splitAt n).1 = tokens.take n := by
+  apply eq_of_toList_eq; simp
+
+/-- Second projection of `splitAt` equals `drop`. -/
+theorem splitAt_snd (tokens : KTokens τ) (n : Nat) :
+    (tokens.splitAt n).2 = tokens.drop n := by
+  apply eq_of_toList_eq; simp
+
+/-- `splitAt` then `++` is the identity. -/
+theorem splitAt_append (tokens : KTokens τ) (n : Nat) :
+    (tokens.splitAt n).1 ++ (tokens.splitAt n).2 = tokens := by
+  apply eq_of_toList_eq
+  simp [toList_append, List.take_append_drop]
+
+/-- `splice` with `empty` replacement deletes the window. -/
+theorem splice_empty (tokens : KTokens τ) (offset count : Nat) :
+    tokens.splice offset count empty =
+      ofList (tokens.toList.take offset ++ tokens.toList.drop (offset + count)) := by
+  apply eq_of_toList_eq; simp
+
+/-- `splice` covering the whole sequence replaces it. -/
+theorem splice_full (tokens replacement : KTokens τ) :
+    tokens.splice 0 tokens.size replacement = replacement := by
+  apply eq_of_toList_eq
+  simp [size_eq, List.take_of_length_le]
+
 end Silmaril.KTokens

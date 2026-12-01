@@ -69,6 +69,12 @@ theorem size_eq {tree : Tree α} (canonical : tree.Canonical side) : tree.size =
 theorem get?_eq {tree : Tree α} (canonical : tree.Canonical side) (index : Nat) :
     tree.get? index = tree.toList[index]? := tree_get (wellSized canonical) index
 
+theorem windowAcc_spec {tree : Tree α} (canonical : tree.Canonical side)
+    (offset count : Nat) (suffix : List α) :
+    tree.windowAcc offset count suffix =
+      (tree.toList.drop offset).take count ++ suffix :=
+  Silmaril.Proofs.ChunkSeq.Balanced.tree_window_acc (wellSized canonical) offset count suffix
+
 end Tree
 
 namespace Chunks
