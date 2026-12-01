@@ -8,7 +8,7 @@ public import Silmaril.Elf.LeafBundle.Defs
 
 @[expose] public section
 
-namespace Silmaril.Elf.Corpus.SqliteAssembly
+namespace Silmaril.Elf.Corpus.Assembly
 
 open Silmaril.X86.Assembly.Body
 
@@ -73,4 +73,4 @@ example : ¬RoundTrips returnOne.instructions [0xb8, 2, 0, 0, 0, 0xc3] := by dec
 -- A valid canonical prefix with an extra instruction also fails the whole-body check.
 example : ¬RoundTrips returnOne.instructions (returnOne.bytes ++ [0xc3]) := by decide +kernel
 
-end Silmaril.Elf.Corpus.SqliteAssembly
+end Silmaril.Elf.Corpus.Assembly
