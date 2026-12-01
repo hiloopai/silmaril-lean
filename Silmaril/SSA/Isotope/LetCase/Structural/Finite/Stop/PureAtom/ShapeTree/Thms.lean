@@ -29,7 +29,13 @@ each `let`: the continuation is placed at the returning leaves of `m`,
 read through each returned symbol's shape (`symShape`, `symRen`), after
 `bindLetCase`/`bindLet` commute the `let` past the computation's tests and
 requests. The computation's effects stay first, and a request with no reply
-shape gets no continuation.
+shape gets no continuation. `abort m`, for a computation `m : empty` (e.g. a
+bare request with an empty reply), is read as `let x = m in abort x` by the
+repaired empty-sequencing rule (`abort_seq`) and grafted with the vacuous
+family of openings of `empty`, so `m`'s effects are kept and nothing
+follows. Over a context with a slot of type `empty`, any typed term is a
+witness (`ShapeSrc.dead`) and compiles to the return `abort x`
+(`dead_collapse`).
 
 The proof (`ShapeTreeProofs.main`) runs top-down under a typed path closure,
 by induction on the number of tests and requests, where a request counts
@@ -51,8 +57,11 @@ one more than the sum over its finitely many shapes:
 
 Restrictions: keys and request arguments are symbols (no nested calls such
 as `f(g(x))`); leaves are returns (pure, product-calling bodies); bound
-computations return symbols, so a pure call result cannot be bound and then
-used as a key; no `abort`; loops are outside LetCase. The witnesses carry
+computations return symbols or the whole reply of a bare request, so a pure
+call result cannot be bound and then used as a key; `abort` only on a
+computation of type `empty` or in a dead context; a bound input slot of
+compound type can only be passed on whole, not inspected; loops are outside
+LetCase. The witnesses carry
 their typing premises where a type is chosen (a returned injection fixes
 only one summand).
 -/

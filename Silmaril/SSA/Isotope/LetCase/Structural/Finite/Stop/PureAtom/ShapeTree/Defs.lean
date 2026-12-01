@@ -28,9 +28,16 @@ of a built pair), and sequencing `let x = m in k`, where `m` is a returning
 computation (`ShapeComp`) and `k` is a witness at every shape of the bound
 value.
 
+Two rules cover `abort`. `abort m` aborts on a computation `m` of type
+`empty` (a `ShapeComp`): its tests and requests are kept, it is read as
+`let x = m in abort x`, and no continuation follows, since `empty` has no
+shape. `dead` covers any typed term, including `abort x`, over a context
+with a slot of type `empty`: no environment reaches it.
+
 `ShapeComp pe Γ A m` is the same for computations returning a symbol of type
 `A` (constructor trees over atom slots, e.g. a pair or injection built from
-nested reply payloads), with nested sequencing. Typing premises are part of
+nested reply payloads), or a bare effectful call `g(s)` returning its whole
+reply, with nested sequencing. Typing premises are part of
 the witnesses: a returned injection fixes only one summand, so the bound
 type `A` is recorded where it is chosen.
 -/
@@ -110,6 +117,12 @@ inductive ShapeComp (pe : ε) : {n : Nat} → BoundCtx (Ty α) n → Ty α → T
   | bind {n : Nat} {Γ : BoundCtx (Ty α) n} {A A₁ : Ty α} {m : Tm Empty Φ n} {k : Tm Empty Φ (n + 1)} :
       ShapeComp pe Γ A₁ m → HasType Φ Γ₀ (Γ.snoc A₁) k A →
       (∀ sh : Shape A₁, ShapeComp pe (sh.extend Γ).2 A (sh.open Γ k)) → ShapeComp pe Γ A (.let₁ m k)
+  | op {n : Nat} {Γ : BoundCtx (Ty α) n} (g : Φ) (s : Symbol Γ (instrSrc (τ := Ty α) g)) :
+      ¬ IsPure pe g → ShapeComp pe Γ (instrTrg (τ := Ty α) g) (.op g s.term)
+  | abort {n : Nat} {Γ : BoundCtx (Ty α) n} {A : Ty α} {m : Tm Empty Φ n} :
+      ShapeComp pe Γ .empty m → ShapeComp pe Γ A (.abort m)
+  | dead {n : Nat} {Γ : BoundCtx (Ty α) n} {A : Ty α} {t : Tm Empty Φ n} (i : Fin n) :
+      Γ.get i = .empty → HasType Φ Γ₀ Γ t A → ShapeComp pe Γ A t
 
 /-- Source terms that compile to shape trees. -/
 inductive ShapeSrc (pe : ε) : {n : Nat} → BoundCtx (Ty α) n → Ty α → Tm Empty Φ n → Prop where
@@ -140,5 +153,9 @@ inductive ShapeSrc (pe : ε) : {n : Nat} → BoundCtx (Ty α) n → Ty α → Tm
   | bind {n : Nat} {Γ : BoundCtx (Ty α) n} {C A : Ty α} {m : Tm Empty Φ n} {k : Tm Empty Φ (n + 1)} :
       ShapeComp pe Γ A m → HasType Φ Γ₀ (Γ.snoc A) k C →
       (∀ sh : Shape A, ShapeSrc pe (sh.extend Γ).2 C (sh.open Γ k)) → ShapeSrc pe Γ C (.let₁ m k)
+  | abort {n : Nat} {Γ : BoundCtx (Ty α) n} {C : Ty α} {m : Tm Empty Φ n} :
+      ShapeComp pe Γ .empty m → ShapeSrc pe Γ C (.abort m)
+  | dead {n : Nat} {Γ : BoundCtx (Ty α) n} {C : Ty α} {t : Tm Empty Φ n} (i : Fin n) :
+      Γ.get i = .empty → HasType Φ Γ₀ Γ t C → ShapeSrc pe Γ C t
 
 end Silmaril.Isotope.LetCase.Structural.Finite.Stop.PureAtom

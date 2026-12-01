@@ -2071,13 +2071,26 @@ The continuation cannot jump back to its own label.
     inspects the reply two levels deep and returns `inl b`; `k` sends the
     returned atom or keys `look` with it. The program is natively its
     inlined spelling, and keeping `a` instead of `b` separates.
+  - Aborts with shape requests (`ShapeTree.Abort`): `ShapeSrc.abort` and
+    `ShapeComp.abort` take a computation of type `empty` (now including a
+    bare effectful request `g(a)`, `ShapeComp.op`); `abort m` is read as
+    `let x = m in abort x` by the repaired empty-sequencing rule and grafted
+    with the vacuous openings of `empty`, keeping `m`'s effects.
+    `ShapeSrc.dead` and `ShapeComp.dead` admit any typed term over a context
+    with an `empty` slot, compiled to `abort x` by `dead_collapse`. In the
+    example, `abort halt(x)` is natively `let r = halt(x) in abort r` and
+    `let r = halt(x) in keep(x)`, differs from `()`, and differs from
+    `abort stop(x)`; a dead `inr e ⇒ abort e` branch after a request with
+    reply `atom + empty` needs no witness.
   - Still blocking full loop-free LetCase:
     - the older `ControlTree`/`Frag`/`Comp` fragment is not yet ported to
       shape trees (`ShapeComp` covers computations with symbolic returns);
     - non-symbol keys or arguments: nested calls, and pure call results
       bound and then used as keys;
     - bound computations returning non-symbols consumed by keys;
-    - `abort`;
+    - `abort` on terms of type `empty` other than computations (`ShapeComp`)
+      or in live contexts;
+    - bound input slots of compound type that are inspected;
     - loops.
   [Fragment](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/Frag/Thms.lean) ·
   [Payload-dependent key](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/Frag/Example/Thms.lean) ·
@@ -2091,7 +2104,8 @@ The continuation cannot jump back to its own label.
   [Pinned re-test after a shape request](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/MixedPrefix/Example/Thms.lean) ·
   [Shape trees](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/ShapeTree/Thms.lean) ·
   [Nested shape requests](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/ShapeTree/Example/Thms.lean) ·
-  [Let-bound shape computation](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/ShapeTree/Bind/Thms.lean)
+  [Let-bound shape computation](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/ShapeTree/Bind/Thms.lean) ·
+  [Aborts on empty replies](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/ShapeTree/Abort/Thms.lean)
 - Named free contexts, over any name type, are handled through closing; every
   primitive is still effectful. `Stop.Named.NamedValid` is the existing named
   LetIter validity `RepairedNamedLocallySmallValidity` of the embedded

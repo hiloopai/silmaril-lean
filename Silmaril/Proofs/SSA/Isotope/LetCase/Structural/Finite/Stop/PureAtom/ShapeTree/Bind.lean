@@ -121,6 +121,9 @@ theorem comp_typed : {n : Nat} → {Γ : BoundCtx (Ty α) n} → {A : Ty α} →
   | caseInr hb hl hr _ _ => exact .case (.inr hb) hl hr
   | pairLet ha hb hk _ _ => exact .let₂ (.pair ha hb) hk
   | bind _ hk _ ih _ => exact .let₁ ih hk
+  | op g s _ => exact ControlLeavesProofs.reqTyped g s
+  | abort _ ih => exact .abort ih
+  | dead _ _ ht => exact ht
 
 omit [HasTy Φ (Ty α)] [HasEff Φ ε] in
 /-- Opening a request's continuation through a `let`: the bound value's
@@ -155,6 +158,44 @@ theorem rename_up_succ {m n : Nat} {Γ : BoundCtx (Ty α) m} {Γ' : BoundCtx (Ty
 @[expose] def Opens (pe : ε) {m : Nat} (Γ : BoundCtx (Ty α) m) (A C : Ty α) (k : Tm Empty Φ (m + 1)) : Prop :=
   ∀ sh : Shape A, ∃ T : ShapeTree Φ (sh.extend Γ).2, ∃ F : T.Fill C,
     AbortEquiv pe Γ₀ (sh.extend Γ).2 (sh.open Γ k) (T.term F) C ∧ T.OpsOK pe ∧ T.RetOK pe F
+
+omit [HasTy Φ (Ty α)] [HasEff Φ ε] in
+/-- Opening a renamed continuation is renaming the opening. -/
+theorem open_rename {R : Ty α} (sh : Shape R) {n m : Nat} {Γ : BoundCtx (Ty α) m}
+    {Γ' : BoundCtx (Ty α) n} (W : BoundCtx.Renaming Γ Γ') (k : Tm Empty Φ (m + 1)) :
+    sh.open Γ' (k.rename (W.up R).toFun) = (sh.open Γ k).rename (sh.extendRen W).toFun := by
+  unfold Shape.open
+  rw [Tm.bsubst_rename, Tm.rename_bsubst]
+  refine Tm.bsubst_congr (fun i => ?_) k
+  cases i using Fin.cases with
+  | zero =>
+    change ((sh.symbol Γ').term : Tm Empty Φ _) = ((sh.symbol Γ).term : Tm Empty Φ _).rename _
+    rw [← Symbol.rename_term, Shape.symbol_natural]
+  | succ i =>
+    change Tm.bv ((sh.weaken Γ').toFun (W.toFun i)) = Tm.bv ((sh.extendRen W).toFun ((sh.weaken Γ).toFun i))
+    rw [Shape.weaken_natural]
+
+/-- Repaired empty sequencing: `abort m` is `let x = m in abort x`. -/
+theorem abort_seq {n : Nat} {Γ : BoundCtx (Ty α) n} {m : Tm Empty Φ n}
+    (hm : HasType Φ Γ₀ Γ m .empty) :
+    AbortEquiv pe Γ₀ Γ (.abort m) (.let₁ m (.abort (.bv 0))) C :=
+  .primitive (.sequence hm) (.abort hm) (.let₁ hm (.abort .bv))
+
+omit [HasTy Φ (Ty α)] [HasEff Φ ε] in
+theorem dead_ctx {n : Nat} {Γ : BoundCtx (Ty α) n} (i : Fin n) (hi : Γ.get i = .empty) :
+    ∀ _ : Isotope.Semantics.BoundEnv (CVal α Φ) Γ, False :=
+  fun ρ => nomatch (cast (congrArg (CVal α Φ) hi) (ρ i))
+
+/-- **A dead context.** With a slot of type `empty`, a typed term is natively
+the return `abort x` of that slot. -/
+theorem dead_tree {n : Nat} {Γ : BoundCtx (Ty α) n} (i : Fin n) (hi : Γ.get i = .empty)
+    {t : Tm Empty Φ n} (ht : HasType Φ Γ₀ Γ t C) :
+    ∃ T : ShapeTree Φ Γ, ∃ F : T.Fill C,
+      AbortEquiv pe Γ₀ Γ t (T.term F) C ∧ T.OpsOK pe ∧ T.RetOK pe F := by
+  have hx : HasType Φ Γ₀ Γ (.bv i) .empty := hi ▸ .bv
+  let D : Derivation Φ Γ₀ Γ (.abort (.bv i)) C := Classical.choice (Derivation.ofHasType (.abort hx))
+  refine ⟨.leaf, ⟨0, Fin.elim0, .abort (.bv i), D⟩, ?_, trivial, .abort .bv, trivial⟩
+  exact DeadReplyProofs.dead_collapse (dead_ctx i hi) (Classical.choice (Derivation.ofHasType ht)) D
 
 /-- **Grafting a continuation onto a returning computation.** -/
 theorem graft : {n : Nat} → {Γ' : BoundCtx (Ty α) n} → {A : Ty α} → {mt : Tm Empty Φ n} →
@@ -237,6 +278,37 @@ theorem graft : {n : Nat} → {Γ' : BoundCtx (Ty α) n} → {A : Ty α} → {mt
     rw [rename_up_id] at E
     have N : AbortEquiv pe Γ₀ Γ' _ _ C := .equiv (Equiv.bindLet (comp_typed h₁) hk₁ hK)
     exact ⟨T, F, N.trans E, o, r⟩
+  | @op n Γ' g s hg =>
+    intro m Γ W k hk KT
+    have hK : HasType Φ Γ₀ (Γ'.snoc (instrTrg (τ := Ty α) g)) (k.rename (W.up _).toFun) C := hk.rename (W.up _)
+    have each : ∀ sh : Shape (instrTrg (τ := Ty α) g), ∃ T : ShapeTree Φ (sh.extend Γ').2, ∃ F : T.Fill C,
+        AbortEquiv pe Γ₀ (sh.extend Γ').2 (sh.open Γ' (k.rename (W.up _).toFun)) (T.term F) C ∧
+          T.OpsOK pe ∧ T.RetOK pe F := fun sh => by
+      obtain ⟨T, F, E, o, r⟩ := KT sh
+      have E' := MixedProofs.abortEquiv_rename_at E (sh.extendRen W)
+      rw [← open_rename, ← term_rename] at E'
+      exact ⟨rename T (sh.extendRen W), fillRename T _ F, E', opsOK_rename T _ o, retOK_rename T _ F r⟩
+    choose T F E o r using each
+    exact ⟨.req g s T, F, ReplyQueryProofs.request_congr s
+      ((ShapeDispProofs.disp_eta _ hK).trans (ShapeDispProofs.disp_congr _ E)), ⟨hg, o⟩, r⟩
+  | @abort n Γ' A m₁ h₁ ih₁ =>
+    intro m Γ W k hk KT
+    have hK : HasType Φ Γ₀ (Γ'.snoc A) (k.rename (W.up A).toFun) C := hk.rename (W.up A)
+    have hm₁ := comp_typed h₁
+    let k' : Tm Empty Φ (n + 1) := .let₁ (.abort (.bv 0)) (Tm.underBinder (k.rename (W.up A).toFun))
+    have hk' : HasType Φ Γ₀ (Γ'.snoc .empty) k' C := .let₁ (.abort .bv) hK.underBinder
+    obtain ⟨T, F, E, o, r⟩ := ih₁ (BoundCtx.Renaming.id Γ') k' hk' (fun sh => nomatch sh)
+    rw [rename_up_id] at E
+    have N₁ : AbortEquiv pe Γ₀ Γ' (.let₁ (.abort m₁) (k.rename (W.up A).toFun))
+        (.let₁ (.let₁ m₁ (.abort (.bv 0))) (k.rename (W.up A).toFun)) C :=
+      Refinement.let₁ (abort_seq hm₁) (Refinement.refl hK)
+    have hab : HasType Φ Γ₀ (Γ'.snoc .empty) (.abort (.bv 0)) A :=
+      .abort (.bv : HasType Φ Γ₀ (Γ'.snoc .empty) (.bv 0) _)
+    have N₂ : AbortEquiv pe Γ₀ Γ' _ _ C := .equiv (Equiv.bindLet hm₁ hab hK)
+    exact ⟨T, F, N₁.trans (N₂.trans E), o, r⟩
+  | dead i hi ht =>
+    intro m Γ W k hk KT
+    exact dead_tree i hi (.let₁ ht (hk.rename (W.up _)))
 
 end Graft
 
@@ -283,6 +355,12 @@ theorem compile : {n : Nat} → {Γ : BoundCtx (Ty α) n} → {C : Ty α} → {t
     obtain ⟨T, F, E, o, r⟩ := graft hm (BoundCtx.Renaming.id Γ) k hk ih
     rw [rename_up_id] at E
     exact ⟨T, F, E, o, r⟩
+  | @abort n Γ C m hm =>
+    obtain ⟨T, F, E, o, r⟩ := graft hm (BoundCtx.Renaming.id Γ) (.abort (.bv 0)) (.abort .bv)
+      (fun sh => nomatch sh)
+    rw [rename_up_id] at E
+    exact ⟨T, F, (abort_seq (comp_typed hm)).trans E, o, r⟩
+  | dead i hi ht => exact dead_tree i hi ht
 
 /-- **Completeness for source terms with shape requests and sequencing.** -/
 theorem src_iff (hps : PureSum (α := α) (Φ := Φ) pe) {t u : Tm Empty Φ d}
