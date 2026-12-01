@@ -1178,6 +1178,37 @@ The continuation cannot jump back to its own label.
     payloads, and queries depending on effectful replies.
   [Product-calling leaves](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/ProdCalls/Thms.lean) ·
   [Split leaves](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/ProdCalls/Example/Thms.lean)
+- One declared-pure sum query with arbitrary payloads. Under `PureSum pe`,
+  `SumPayload.sumCase_iff` covers a case on a declared-pure call returning
+  `A + B` at a fixed symbolic argument. `SumPayload.letQuery_iff` covers a
+  let-binding of any such call whose result is not product-generated. The
+  continuations must satisfy `ProdCalls`, but `A` and `B` and the bound context
+  are arbitrary. These are complete for repaired validity.
+  - A choice model (`choiceModel pe ch`) answers such a call with
+    `ch f (encode x)`, a function of the query, so it is admissible
+    (`SumPayload.choice_pure`, `SumPayload.mrun_of_validAt`). Product-result
+    pure calls keep their code-model answers, and pure calls are never
+    logged.
+  - Pinning the one query to any value of its result type is admissible.
+    Validity therefore fixes each continuation at every payload and every
+    environment, with no freshness or distinctness assumption on payloads.
+  - On product-calling terms a choice model is the restricted code model.
+    `SumPayload.branch_reflect` therefore reuses the mixed reflection at
+    arbitrary bound contexts and `abortEquiv_mono`.
+  - In `SumPayload.Example`, `find : atom → atom + unit` is pure and `send` is
+    a request. Sending the found payload is separated from sending the input
+    (`payload_ne_input`): a choice answers `find (input 0)` with
+    `inl (input 1)`.
+  - Still missing:
+    - reflection when a continuation calls another declared-pure primitive
+      with a non-product result (sequenced or nested sum queries, and Boolean
+      query trees whose leaves consume payloads). This needs the pinned
+      choices of several queries to be synchronised with a normal form for
+      their native interchange.
+    - query arguments that are not fixed symbolic values;
+    - queries depending on effectful replies.
+  [One sum query](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/SumPayload/Thms.lean) ·
+  [Atom payload lookup](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/SumPayload/Example/Thms.lean)
 - Named free contexts, over any name type, are handled through closing; every
   primitive is still effectful. `Stop.Named.NamedValid` is the existing named
   LetIter validity `RepairedNamedLocallySmallValidity` of the embedded
