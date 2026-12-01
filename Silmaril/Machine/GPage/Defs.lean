@@ -79,8 +79,7 @@ namespace Silmaril.Machine
 
 universe u v
 
-/-- Type variable for GPage element type; auto-added where `α` appears free.
-Declared explicitly because `autoImplicit = false` in this project. -/
+-- autoImplicit = false in this project; declare α so instances and defs that use it free compile.
 variable {α : Type u}
 
 open Silmaril.Machine.Page
