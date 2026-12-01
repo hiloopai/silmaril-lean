@@ -67,7 +67,7 @@ theorem toBytesLE16_ofBytesLE16 (b0 b1 : UInt8) :
     toBytesLE16 (ofBytesLE16 b0 b1) = (b0, b1) := by
   have h0 := uint8_lt_256 b0; have h1 := uint8_lt_256 b1
   dsimp [toBytesLE16, ofBytesLE16]
-  simp [UInt16.toNat_ofNat]
+  simp [UInt16.toNat_ofNat, Prod.mk.injEq]
   refine ⟨?_, ?_⟩ <;>
     (apply uint8_eq_of_toNat_eq; simp [UInt8.toNat_ofNat]; omega)
 
@@ -84,7 +84,7 @@ theorem toBytesBE16_ofBytesBE16 (b0 b1 : UInt8) :
     toBytesBE16 (ofBytesBE16 b0 b1) = (b0, b1) := by
   have h0 := uint8_lt_256 b0; have h1 := uint8_lt_256 b1
   dsimp [toBytesBE16, ofBytesBE16]
-  simp [UInt16.toNat_ofNat]
+  simp [UInt16.toNat_ofNat, Prod.mk.injEq]
   refine ⟨?_, ?_⟩ <;>
     (apply uint8_eq_of_toNat_eq; simp [UInt8.toNat_ofNat]; omega)
 
@@ -326,13 +326,9 @@ theorem toWordListLE_cons {W : Type} [inst : WordBytes W] {front rest : List UIn
       rw [← hlen]; exact take_prefix_exact (b :: t) rest
     have h2 : ((b :: t) ++ rest).drop inst.byteWidth = rest := by
       rw [← hlen]; exact drop_prefix_exact (b :: t) rest
-    -- toWordListLE unfolds (b :: (t ++ rest)) = (b :: t) ++ rest by def; show explicitly
-    show inst.ofBytesLE ((b :: (t ++ rest)).take inst.byteWidth) ::
-         toWordListLE ((b :: (t ++ rest)).drop inst.byteWidth) =
-         inst.ofBytesLE (b :: t) :: toWordListLE rest
-    -- b :: (t ++ rest) = (b :: t) ++ rest definitionally
-    rw [show b :: (t ++ rest) = (b :: t) ++ rest from rfl]
-    rw [h1, h2]
+    -- toWordListLE uses well-founded recursion; unfold via equation lemma, then rewrite
+    simp only [toWordListLE]
+    rw [show b :: (t ++ rest) = (b :: t) ++ rest from rfl, h1, h2]
 
 /-- `toWordListLE (words.flatMap toBytesLE) = words` given roundtrip and length hypotheses. -/
 theorem toWordListLE_flatMap_toBytesLE {W : Type} [inst : WordBytes W]
@@ -370,13 +366,15 @@ private theorem flatMap_toWordListLE_aux {W : Type} [inst : WordBytes W]
     · simp only [toWordListLE, List.flatMap_cons]
       have htake_len : ((b :: bs).take inst.byteWidth).length = inst.byteWidth := by
         rw [List.length_take]
-        simp only [List.length_cons] at h
+        simp only [List.length_cons, Nat.succ_mul] at h ⊢
         have hpos := inst.byteWidthPos
+        have hkbw := Nat.zero_le (k * inst.byteWidth)
         omega
       rw [hrt2 _ htake_len]
       have hdrop_len : ((b :: bs).drop inst.byteWidth).length = k * inst.byteWidth := by
-        simp only [List.length_drop, List.length_cons] at *
+        simp only [List.length_drop, List.length_cons, Nat.succ_mul] at *
         have hpos := inst.byteWidthPos
+        have hkbw := Nat.zero_le (k * inst.byteWidth)
         omega
       rw [ih _ hdrop_len]
       exact List.take_append_drop inst.byteWidth (b :: bs)
