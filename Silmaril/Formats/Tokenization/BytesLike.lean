@@ -33,8 +33,9 @@ letI : BytesLike Seq := toBytesLike R
 `toBytesLike_encodeList_sound`: when `encode : Token → List UInt8` is a sound
 encoder for each token of `R` (i.e. `Refines (graph encode) R`), the concatenation
 `encodeList encode (toTokenList value)` is a valid byte spelling of `value` under
-`toBytesLike R`. This aligns the executable `encodeList` path with the relational
-denotation.
+`toBytesLike R`. Stated directly on `denote R` (which equals `(toBytesLike R).denote`
+after unfolding the `@[reducible]` def) to avoid elaboration ambiguity when two
+`toBytesLike` instances appear in the same type.
 
 `toBytesToList` turns the same evidence into a `BytesToList` instance, giving a
 total byte projection compatible with `toBytesLike`.
@@ -69,10 +70,13 @@ concatenation of `R`-spellings of `TokenListLike.toTokenList value`, in order.
   denote := Tokenization.denote R
 
 /-- Refining the token family `R` to `S` refines the adapted sequence denotation
-pointwise: any spelling under `toBytesLike R` is also a spelling under `toBytesLike S`. -/
-theorem toBytesLike_refines {R S : Family Token} (h : Refines R S)
-    (value : Seq) (bytes : List UInt8) :
-    (toBytesLike R).denote value bytes → (toBytesLike S).denote value bytes :=
+pointwise: any spelling under `toBytesLike R` is also a spelling under `toBytesLike S`.
+
+Stated as `Refines (denote R) (denote S)` (which equals `Refines (toBytesLike R).denote
+(toBytesLike S).denote` via `@[reducible]`) to avoid elaboration merging the two
+`@[reducible]` instances when both appear in the same type. -/
+theorem toBytesLike_refines {R S : Family Token} (h : Refines R S) :
+    Refines (denote (Seq := Seq) R) (denote S) :=
   denote_mono h
 
 /-- **Alignment / soundness law.**
@@ -82,11 +86,12 @@ If `encode : Token → List UInt8` is a sound token encoder for `R`
 then the concatenation of encoded tokens is a valid byte spelling of `value`
 under the adapted `BytesLike`:
 ```
-(toBytesLike R).denote value (encodeList encode (toTokenList value))
-``` -/
+denote R value (encodeList encode (toTokenList value))
+```
+(Equivalently: `(toBytesLike R).denote value (encodeList encode (toTokenList value))`.) -/
 theorem toBytesLike_encodeList_sound {R : Family Token} {encode : Token → List UInt8}
     (h : Refines (graph encode) R) (value : Seq) :
-    (toBytesLike R).denote value (encodeList encode (TokenListLike.toTokenList value)) :=
+    denote R value (encodeList encode (TokenListLike.toTokenList value)) :=
   denote_encodeList_sound h rfl
 
 /-- Construct a total `BytesToList` from a sound token encoder for `R`.
@@ -94,10 +99,12 @@ theorem toBytesLike_encodeList_sound {R : Family Token} {encode : Token → List
 The projection is `toByteList value := encodeList encode (toTokenList value)`; soundness
 follows from `toBytesLike_encodeList_sound`. -/
 @[reducible] def toBytesToList {R : Family Token} {encode : Token → List UInt8}
-    (h : Refines (graph encode) R) :
-    @BytesLike.BytesToList Seq (toBytesLike R) where
-  toByteList value := encodeList encode (TokenListLike.toTokenList value)
-  sound value := toBytesLike_encodeList_sound h value
+    (h : Refines (graph encode) R) : @BytesLike.BytesToList Seq (toBytesLike R) := by
+  haveI : BytesLike Seq := toBytesLike R
+  exact {
+    toByteList := fun value => encodeList encode (TokenListLike.toTokenList value)
+    sound := fun value => denote_encodeList_sound h rfl
+  }
 
 end Silmaril.Formats.Tokenization
 
@@ -116,8 +123,14 @@ private def byteSingleton : Family UInt8 := graph (fun t : UInt8 => [t])
 
 /-- Total byte projection for `KTokens UInt8`: flatten the token list.
 `toByteList (KTokens.ofList ts) = ts.flatMap (fun t => [t]) = ts`. -/
-private def kTokensBytesToList : @BytesLike.BytesToList (KTokens UInt8) kTokensBytesLike :=
-  toBytesToList (encode := fun t : UInt8 => [t]) (fun h => h)
+@[reducible] private def kTokensBytesToList :
+    @BytesLike.BytesToList (KTokens UInt8) kTokensBytesLike := by
+  haveI : BytesLike (KTokens UInt8) := kTokensBytesLike
+  exact {
+    toByteList := fun value =>
+      encodeList (fun t : UInt8 => [t]) (TokenListLike.toTokenList value)
+    sound := fun value => denote_encodeList_sound (fun ⦃_⦄ ⦃_⦄ h => h) rfl
+  }
 
 /-- Denotation soundness: `[0x41, 0x42, 0x43]` is a valid byte spelling of
 `KTokens.ofList [0x41, 0x42, 0x43]` under the byte-singleton family. -/
