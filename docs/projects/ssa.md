@@ -1753,10 +1753,34 @@ The continuation cannot jump back to its own label.
       the reply-keyed `find(r)` afterwards, are natively equal;
     - relaying `a` versus `x` separates.
   - Open:
-    - finite segment depth beyond two;
     - tests across branch-dependent requests.
+    Finite depth beyond two is below.
   [Two segments](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/TwoSeg/Thms.lean) ·
   [Tests around a request](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/TwoSeg/Example/Thms.lean)
+- Test segments around requests, to any finite depth. `deep_iff` compares
+  two independently given programs of the same depth `k`: test trees whose
+  leaves (kit `segKit pe k`) are, at depth `k + 1`, a request followed by
+  its own next segment of fixed pure tests over the reply, and at depth `0`,
+  terminal request spines.
+  - The proof is by induction on `k`, over a residual kit that is lawful
+    (renaming commutes with terms and `ok`) and reflects below any path.
+  - Common-basis replay carries a segment's residuals through insertion,
+    contraction and pruning as residuals of the same kit.
+  - At each reachable basis leaf, request heads are compared and cancelled
+    in one compatible admissible choice, then the next segment is compared
+    at the child context. Empty leaves collapse natively.
+  - Keys after a request must mention its reply (`UsesTop`), preserved by
+    renaming.
+  - Restrictions: equal depth (a synchronized cut: every path issues
+    exactly `k` segment requests, so requests are only compared with
+    requests and terminal spines may issue requests), and fixed tests per
+    segment (no adaptive payload-keyed tests within a segment).
+  - In `DeepSeg.Example`, three segments around two reachable requests
+    `relay(a)` and `relay(b)`:
+    - different test orders in segments 1 and 2 are natively equal;
+    - relaying `b` versus `r₁` at the second request separates.
+  [Any depth](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/DeepSeg/Thms.lean) ·
+  [Three segments](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/DeepSeg/Example/Thms.lean)
 - Named free contexts, over any name type, are handled through closing; every
   primitive is still effectful. `Stop.Named.NamedValid` is the existing named
   LetIter validity `RepairedNamedLocallySmallValidity` of the embedded
