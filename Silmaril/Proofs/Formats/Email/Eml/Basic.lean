@@ -16,6 +16,6 @@ theorem parse_sound {src r} (h : Plain.parse? src = some r) :
 theorem exact_octets {q src v} (h : Reads q src v) : v.message.frame.wire = src := by
   cases h with
   | plain hm _ _ => exact hm.1
-  | mime hm => obtain ⟨_, hf, _⟩ := hm; exact hf.2.1.1.1
+  | mime _ hm => obtain ⟨_, hf, _⟩ := hm; exact hf.2.1.1.1
 
 end Silmaril.Proofs.Formats.Email.Eml

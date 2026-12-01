@@ -58,16 +58,12 @@ def date? (s : Octets) : Option FieldValues.DateTime := do
       (← numeral? 2 (some 2) (digits.drop 2))
     trailing := none }
 
-def dotted? (s : Octets) : Option (Wire.Dotted Octets) := do
-  let x :: xs := s.splitOn 46 | none
-  return ⟨x, xs⟩
-
 def mailbox? (s : Octets) : Option Wire.Mailbox := do
   let pad := s.takeWhile wsp
-  let [localBytes, domain] := (s.drop pad.length).splitOn 64 | none
-  let localDot := Wire.simpleDotAtom (← dotted? localBytes)
+  let a ← Wire.SimpleAddress.split? (s.drop pad.length)
+  let localDot := Wire.simpleDotAtom a.localPart
   let before := if pad.isEmpty then none else some (Wire.CFWS.fws ⟨pad, []⟩)
-  return .bare ⟨.dotAtom { localDot with before }, .dotAtom (Wire.simpleDotAtom (← dotted? domain))⟩
+  return .bare ⟨.dotAtom { localDot with before }, .dotAtom (Wire.simpleDotAtom a.domain)⟩
 
 def unstructured? (s : Octets) : Option Unstructured := do
   let mut text : List (Option Octets × Visible) := []

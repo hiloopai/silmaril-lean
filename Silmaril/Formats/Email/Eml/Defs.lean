@@ -18,7 +18,12 @@ structure Profile where
   alphabet : Wire.Encoding := .ascii
   production : FieldValues.Profile := .modern
   edition : Message.Edition := .rfc5322
+  /-- Outer MIME carrier, independent of all entities' transfer labels. -/
+  carrier : Option Transfer.Domain := none
   deriving DecidableEq, Repr
+
+def Profile.mimeDomain (q : Profile) : Transfer.Domain :=
+  q.carrier.getD (if q.alphabet == .ascii then .sevenBit else .eightBit)
 
 def grammar (e : Wire.Encoding) : Message.Grammar :=
   ⟨Wire.framed e, Wire.lexicon e, Wire.address e⟩
@@ -99,6 +104,6 @@ plain text. Both paths check date interpretation on the very same witnesses. -/
 inductive Reads (q : Profile) (src : Octets) : Interpretation → Prop where
   | plain {r} : Message.Reads (grammar q.alphabet) q.production q.edition src r →
       r.Interpretable → r.frame.fields.any isMimeField = false → Reads q src (.plain r)
-  | mime {r h v} : Entity.MessageEntity (reader q) src r h v → Reads q src (.mime r h v)
+  | mime {r h v} : q.mimeDomain.Accepts src → Entity.MessageEntity (reader q) src r h v → Reads q src (.mime r h v)
 
 end Silmaril.Formats.Email.Eml

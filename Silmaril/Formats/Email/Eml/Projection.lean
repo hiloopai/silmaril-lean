@@ -22,7 +22,7 @@ def utcSecond? (h : Message.Header) : Option Int64 := do
     | .date, d => d.interpret?
     | _, _ => none)
   let z ← d.nominalUtcSecond?
-  if bound : -(2^63 : Int) ≤ z ∧ z < 2^63 then
+  if bound : Int64.minValue.toInt ≤ z ∧ z ≤ Int64.maxValue.toInt then
     return Int64.ofIntLE z bound.1 bound.2
   else none
 
