@@ -40,6 +40,8 @@ namespace Silmaril.Machine.GPage
 
 universe u
 
+variable {α : Type u}
+
 open Silmaril.Proofs.Machine.GPage.Normalize
 
 /-! ### Read coherence -/

@@ -52,6 +52,8 @@ namespace Silmaril.Machine
 
 universe u
 
+variable {α : Type u}
+
 /-! ## Normalisation -/
 
 /-- Compress a `GPage` to its canonical form.

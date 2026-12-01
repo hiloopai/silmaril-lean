@@ -24,6 +24,8 @@ namespace Silmaril.Proofs.Machine.GPage.Normalize
 
 universe u
 
+variable {α : Type u}
+
 open Silmaril.Machine (GPage)
 open Silmaril.Machine.GPage
 
