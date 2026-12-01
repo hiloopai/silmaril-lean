@@ -85,6 +85,30 @@ namespace ATree
     t.toTokenless.sumYield = t.tokens :=
   Proofs.Formats.AnnotatedTree.Indexed.sumYieldAppend_toTokenless t []
 
+/-- `fromTokenless` is a left inverse of `toTokenless`: the tokenless embedding
+loses no structure. -/
+@[simp] theorem fromTokenless_toTokenless (t : ATree arity Tok) :
+    t.toTokenless.fromTokenless = t :=
+  Proofs.Formats.AnnotatedTree.Indexed.fromTokenless_toTokenless t
+
+/-- `fromTokenless` is also a right inverse, so the tokenless embedding is a
+bijection onto the tokenless (`Empty`-leaf) trees over the sum annotation. -/
+@[simp] theorem toTokenless_fromTokenless
+    (s : ATree (withTokenArity (Tok := Tok) arity) Empty) :
+    s.fromTokenless.toTokenless = s :=
+  Proofs.Formats.AnnotatedTree.Indexed.toTokenless_fromTokenless s
+
+/-- The tokenless embedding is injective. -/
+theorem toTokenless_injective :
+    Function.Injective (toTokenless (arity := arity) (Tok := Tok)) := fun t₁ t₂ h => by
+  rw [← fromTokenless_toTokenless t₁, ← fromTokenless_toTokenless t₂, h]
+
+/-- Sum-yield length coherence: the recovered token sequence has exactly the
+original token count. -/
+theorem sumYield_toTokenless_length (t : ATree arity Tok) :
+    t.toTokenless.sumYield.length = t.tokenCount := by
+  rw [sumYield_toTokenless]; exact (tokenCount_eq_tokens_length t).symm
+
 end ATree
 
 namespace SplitTree

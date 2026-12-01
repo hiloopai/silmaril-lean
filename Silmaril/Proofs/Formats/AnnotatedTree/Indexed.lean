@@ -190,4 +190,31 @@ theorem sumYieldAppend_toTokenless (t : ATree arity Tok) :
         funext i acc; exact ih i acc
       rw [this]
 
+theorem fromTokenless_toTokenless (t : ATree arity Tok) :
+    t.toTokenless.fromTokenless = t := by
+  induction t with
+  | token value => rfl
+  | node a ch ih =>
+      rw [ATree.toTokenless, ATree.fromTokenless]
+      congr 1
+      funext i
+      exact ih i
+
+theorem toTokenless_fromTokenless (s : ATree (withTokenArity (Tok := Tok) arity) Empty) :
+    s.fromTokenless.toTokenless = s := by
+  induction s with
+  | token value => exact value.elim
+  | node annotation ch ih =>
+      cases annotation with
+      | inl a =>
+          rw [ATree.fromTokenless, ATree.toTokenless]
+          congr 1
+          funext i
+          exact ih i
+      | inr value =>
+          rw [ATree.fromTokenless, ATree.toTokenless]
+          congr 1
+          funext i
+          exact i.elim0
+
 end Silmaril.Proofs.Formats.AnnotatedTree.Indexed

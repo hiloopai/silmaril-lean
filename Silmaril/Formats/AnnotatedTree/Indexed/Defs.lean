@@ -138,6 +138,15 @@ def sumYieldAppend :
 def sumYield (t : ATree (withTokenArity (Tok := Tok) arity) Empty) : List Tok :=
   sumYieldAppend t []
 
+/-- Inverse of `toTokenless`: recover the token-carrying tree from a tokenless
+sum-annotated one. An `Sum.inr` annotation (necessarily zero-arity, hence a leaf)
+becomes a token leaf; an `Sum.inl a` annotation keeps `a` and its child indices.
+`Empty` rules out the `token` constructor in the source. -/
+def fromTokenless : ATree (withTokenArity (Tok := Tok) arity) Empty → ATree arity Tok
+  | .token value => value.elim
+  | .node (Sum.inl a) ch => .node a (fun i => fromTokenless (ch i))
+  | .node (Sum.inr value) _ => .token value
+
 end ATree
 
 mutual
