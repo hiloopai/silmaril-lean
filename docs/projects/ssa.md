@@ -1373,6 +1373,29 @@ The continuation cannot jump back to its own label.
     - requests or pure queries inside the body.
   [Request spines](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/Spine/Thms.lean) ·
   [Two requests](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/Spine/Example/Thms.lean)
+- Spine alignment without a given shared spine. `SpineAlign.spine_align`
+  covers two schedules over possibly different effectful spines with pure
+  product-calling leaves. If they are valid-equal, their spines are equal.
+  It assumes a separated input environment and that every reply type of the
+  first spine is inhabited.
+  - The proof fixes one admissible choice model and one separated input.
+  - A return against a pending request is impossible: only the request has an
+    error outcome with an empty log.
+  - Equal pending requests have the same operator and argument value. Separated
+    symbolic-key injectivity then gives the same symbolic argument.
+  - Only then is the head cancelled, at a reply chosen so that the reply
+    context stays separated.
+  - Without inhabited replies the result fails: after an empty reply, later
+    requests are unobservable.
+  - `SpineAlign.spines_iff` combines alignment with `Spine.spine_iff`.
+  - In `SpineAlign.Example`, `ask()` is separated from `ask(); relay(r₀)`
+    (`length_ne`), and `ask(); relay(r₀)` from `ask(); relay(x)` (`arg_ne`).
+  - Excluded:
+    - bodies that make requests or bind queries;
+    - request arguments or keys that use a pure answer;
+    - spines whose replies are not all inhabited.
+  [Spine alignment](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/SpineAlign/Thms.lean) ·
+  [Different spines](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/SpineAlign/Example/Thms.lean)
 - Named free contexts, over any name type, are handled through closing; every
   primitive is still effectful. `Stop.Named.NamedValid` is the existing named
   LetIter validity `RepairedNamedLocallySmallValidity` of the embedded
