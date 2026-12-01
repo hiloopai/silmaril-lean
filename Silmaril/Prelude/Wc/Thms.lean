@@ -40,11 +40,8 @@ theorem ofText_eq_spec (t : KWBytes) : ofText t = spec t.toBytes.toList := by
 /-- Counting a concatenation: newlines and bytes add, and words add except that a word ending
 `xs` and a word starting `ys` count once. -/
 theorem spec_append (xs ys : List UInt8) :
-    spec (xs ++ ys) = join (spec xs) (spec ys) (ByteText.endsWord xs && ByteText.startsWord ys) := by
-  have := ByteText.wordCount_append xs ys
-  simp only [spec_eq, join, List.count_append, List.length_append, Counts.mk.injEq, true_and,
-    and_true]
-  omega
+    spec (xs ++ ys) = join (spec xs) (spec ys) (ByteText.endsWord xs && ByteText.startsWord ys) :=
+  Proofs.Prelude.Wc.spec_append xs ys
 
 /-- Concatenating measured text combines the cached counts with the cached boundary bits. -/
 theorem ofText_append (a b : KWBytes) :

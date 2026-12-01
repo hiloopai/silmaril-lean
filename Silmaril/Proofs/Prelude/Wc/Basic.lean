@@ -33,6 +33,16 @@ private theorem countP_withPrev (prev : Option UInt8) (bs : List UInt8) :
 theorem spec_words (bs : List UInt8) : (spec bs).words = ByteText.wordCount bs :=
   countP_withPrev none bs
 
+theorem spec_append (xs ys : List UInt8) :
+    spec (xs ++ ys) = join (spec xs) (spec ys) (ByteText.endsWord xs && ByteText.startsWord ys) := by
+  have := ByteText.wordCount_append xs ys
+  have hx := spec_words xs
+  have hy := spec_words ys
+  have hxy := spec_words (xs ++ ys)
+  simp only [spec, join, List.count_append, List.length_append, Counts.mk.injEq, true_and,
+    and_true] at *
+  omega
+
 theorem toList_foldl (chunks : List KWBytes) (acc : KWBytes) :
     (chunks.foldl (· ++ ·) acc).toBytes.toList =
       acc.toBytes.toList ++ (chunks.map fun c => c.toBytes.toList).flatten := by
