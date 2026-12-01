@@ -1326,6 +1326,30 @@ The continuation cannot jump back to its own label.
     still missing.
   [Interleaved queries](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/Interleave/Thms.lean) ·
   [Lookups around a request](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/Interleave/Example/Thms.lean)
+- Query blocks of any length around a shared request.
+  - `Blocks.blocks_normal` covers an early block `q` over `Δ`, a request
+    `g(a)` with `a` over `Δ`, and a late block `s` over `Δ.snoc R`. Either
+    block may be empty. The program is natively equal to
+    `r ← g(a); bindQueries K (body.rename (blockSlots K σq σs))` for any `K`
+    containing the weakened early queries and the late queries.
+  - The proof is uniform by substitution: `bind_beta` per block, the early
+    substitution pushed through the request and the late block
+    (`bind_bsubst`), and `bind_beta` for `K`.
+  - `Blocks.blocks_iff`: two programs with the same request and their own
+    blocks are valid-equal exactly when natively equal. The blocks may have
+    different lengths, be empty, or repeat keys within or across the request.
+    Both replay to one duplicate-free `K`, and `request_lists_iff` applies.
+  - In `Blocks.Example`, `find(x); ask(); find(r)` is compared with
+    `ask(); find(r); find(x)`:
+    - the reply-keyed payload is natively equal across the schedules
+      (`reply_equiv`), and so is the moved input-keyed payload
+      (`input_equiv`);
+    - the reply-keyed payload is separated from the input-keyed one
+      (`reply_ne_input`).
+  - Excluded: request arguments or keys that use an earlier pure answer, and
+    several requests.
+  [Query blocks](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/Blocks/Thms.lean) ·
+  [Blocks of different lengths](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/Blocks/Example/Thms.lean)
 - Named free contexts, over any name type, are handled through closing; every
   primitive is still effectful. `Stop.Named.NamedValid` is the existing named
   LetIter validity `RepairedNamedLocallySmallValidity` of the embedded
