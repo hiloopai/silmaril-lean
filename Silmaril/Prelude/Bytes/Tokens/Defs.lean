@@ -2,26 +2,29 @@ module
 
 public import Silmaril.Prelude.Bytes.Defs
 public import Silmaril.Prelude.Tokens.Defs
+public import Silmaril.Prelude.Bytes.Digits.Thms
 
 /-! # KBytes ↔ KTokens connections
 
-Two token views of kernel bytes, with clearly separated inverses:
+Two token views of kernel bytes, with clearly separated inverses.
 
 **UInt8 view** (`toUInt8Tokens` / `ofUInt8Tokens`): one `UInt8` token per byte, exposing the
-flat byte denotation. The token list equals `KBytes.toList`. The round trip is identity on the
-token side (`toUInt8Tokens (ofUInt8Tokens toks) = toks`). Going the other way yields an
-equivalent (`≈`, same bytes) right-chained tree with one 1-byte leaf per byte — not the
-original shape. This is a denotational equivalence, not a structural identity.
+flat byte denotation. `toUInt8Tokens kb = KTokens.ofList kb.toList`. The token round trip
+`toUInt8Tokens (ofUInt8Tokens toks) = toks` holds for all tokens. The KBytes round trip
+`ofUInt8Tokens (toUInt8Tokens kb) ≈ kb` holds by denotational equivalence only — the
+result is a compact flat leaf, not the original shape. **Do not claim that byte tokens
+reconstruct arbitrary `KBytes` shapes.**
 
 **Packed-leaf view** (`toPackedTokens` / `ofPackedTokens`): one `PackedLeaf` token per tree
-leaf, exposing the rope's binary leaf sequence. `ofPackedTokens` is a **genuine structural
-inverse** of `toPackedTokens` on its range: `(ofPackedTokens toks).toPackedTokens = toks`
-for every nonempty `KTokens PackedLeaf` (see `Silmaril.Prelude.Bytes.Tokens.Thms`). The
-reverse direction gives a right-chained tree equivalent (`≈`) to the original — not
-structurally equal. The two views are distinct: per-byte tokens expose the node payload,
-while per-leaf tokens expose the binary rope structure.
+leaf, exposing the rope's leaf sequence. `ofPackedTokens` is a right-inverse of `toPackedTokens`
+on nonempty sequences: `(ofPackedTokens toks).toPackedTokens = toks` for `0 < toks.size`.
+On the KBytes side, `ofPackedTokens` reconstructs a **right-chained tree** (one leaf per node).
+The shape-preserving **structural inverse** holds in one direction: for a wf right-chained
+`KBytes`, `ofPackedTokens (kb.toPackedTokens) = kb` (structural equality). Arbitrary KBytes
+shapes are not recovered from a flat token sequence alone.
 
-Do not claim that arbitrary per-byte tokens reconstruct arbitrary `KBytes` shapes.
+`IsRightChain` characterises exactly the trees produced by `ofPackedTokens`: every internal
+node has a single leaf as its left child and a right-chained subtree as its right child.
 -/
 
 @[expose] public section
@@ -35,6 +38,15 @@ structure PackedLeaf where
   val : Nat
   deriving Repr, DecidableEq
 
+/-! ## IsRightChain: the structural domain of `ofPackedTokens` -/
+
+/-- A `KBytes` is right-chained if every internal node has a single leaf as its left child
+and the right child is itself right-chained. This characterises exactly the trees produced
+by `ofPackedTokens`. -/
+def IsRightChain : KBytes → Prop
+  | leaf _ _ => True
+  | node _ l r => (∃ n v, l = KBytes.leaf n v) ∧ IsRightChain r
+
 /-! ## UInt8 token view: one token per byte (the flat denotational projection) -/
 
 /-- View a `KBytes` as a sequence of `UInt8` tokens, one per byte.
@@ -43,19 +55,14 @@ See `Silmaril.Prelude.Bytes.Tokens.Thms` for the commuting diagram and round-tri
 def toUInt8Tokens (t : KBytes) : KTokens UInt8 :=
   KTokens.ofList t.toList
 
-/-- Build a right-chained `KBytes` from a `UInt8` token sequence, one 1-byte leaf per token.
+/-- Build a compact flat-leaf `KBytes` from a `UInt8` token sequence: all bytes are packed
+into a single leaf `leaf toks.toList.length (leVal toks.toList)`.
+
 This is the inverse of `toUInt8Tokens` on the token side. On the `KBytes` side the round trip
-yields an equivalent but not necessarily equal tree (see `Silmaril.Prelude.Bytes.Tokens.Thms`).
--/
-def ofUInt8Tokens (toks : KTokens UInt8) : KBytes := go toks.toList
-where
-  /-- Build the right-chained tree from a byte list. -/
-  go : List UInt8 → KBytes
-    | [] => KBytes.empty
-    | [b] => KBytes.leaf 1 b.toNat
-    | b :: b2 :: rest =>
-      let r := go (b2 :: rest)
-      KBytes.node (1 + r.len) (KBytes.leaf 1 b.toNat) r
+yields a denotationally equivalent (`≈`) flat leaf — not the original shape. This is a
+reference converter; apply `KBytes.canon c` afterward for a balanced multi-leaf canonical form. -/
+def ofUInt8Tokens (toks : KTokens UInt8) : KBytes :=
+  KBytes.leaf toks.toList.length (leVal toks.toList)
 
 /-! ## Packed-leaf token view: one token per rope leaf -/
 
@@ -67,8 +74,10 @@ def toPackedTokens : KBytes → KTokens PackedLeaf
   | node _ l r => l.toPackedTokens ++ r.toPackedTokens
 
 /-- Build a right-chained `KBytes` from a `PackedLeaf` token sequence, one leaf per token.
-This is the structural inverse of `toPackedTokens` on its range: for nonempty token sequences,
-`(ofPackedTokens toks).toPackedTokens = toks` (see `Silmaril.Prelude.Bytes.Tokens.Thms`). -/
+
+**Right-inverse**: `(ofPackedTokens toks).toPackedTokens = toks` for nonempty `toks`.
+**Shape-preserving inverse**: `ofPackedTokens (kb.toPackedTokens) = kb` for wf right-chained `kb`.
+See `Silmaril.Prelude.Bytes.Tokens.Thms` for both directions. -/
 def ofPackedTokens (toks : KTokens PackedLeaf) : KBytes := go toks.toList
 where
   /-- Build the right-chained tree from a packed-leaf list. -/
