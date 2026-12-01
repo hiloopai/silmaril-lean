@@ -68,7 +68,7 @@ call result can be bound only when its type is a sum of atoms or unit
 (`Simple`), so compound pure results (products, nested sums) and nested or
 non-symbol call arguments are not covered; `abort` only on a
 computation of type `empty` or in a dead context; a bound input slot of
-compound type can only be passed on whole, not inspected; loops are outside
+compound type is inspected only through `OpenPair` (`ShapeTree.Open`); loops are outside
 LetCase. The witnesses carry
 their typing premises where a type is chosen (a returned injection fixes
 only one summand).
