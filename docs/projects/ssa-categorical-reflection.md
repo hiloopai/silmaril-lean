@@ -392,6 +392,36 @@ coherence, free codes or generation. Readback for terms, `br`, `case` and
 nested CFGs is still open, so chosen-model coherence at arbitrary type formers
 is not claimed. [Witness steps][witness-steps]
 
+Readback now holds for every exact term witness and every CFG-free region,
+at arbitrary type formers. It holds in the chosen model of every presentation
+with the distributor fact and the five opt-in rules of the final
+`WithBinaryLetReturn` closure. `regionReadback_term` inducts on the exact
+term witness. Each former is rewritten by its existing presented equation to
+unary or binary let over a region that reads only the newest capture, or to
+region case:
+
+- variables: weakening and the record projections;
+- calls: the administrative call rule;
+- term let and binary let: the administrative and return-fusion rules;
+- computed pairs: the pair-return rule and the newest-pair return;
+- injections and empty elimination: sum sequencing;
+- `unit`: the unpacked tagged unit;
+- `case`: the administrative case rule and `pack_case`.
+
+The chosen comparisons are identities or the literal injections. The chosen
+pairing, associator and right whiskering are literal regions. The chosen case
+dispatch on a record agrees with the literal distributor followed by the exact
+copair on both whiskered injections (`caseHead`). A branch to any exit of any
+ordered exit list reads back from its argument (`regionReadback_br`).
+`regionReadback_cfgFree` covers every CFG-free region witness, and
+`cfgFree_witnesses_eq` makes the exact denotation graph functional there.
+`binaryLetReturn_cfgFree_witnesses_eq` states this for the final closure. No
+coherence, free-code, generation or abstract readback premise is used. The
+remaining step is readback of nested CFG witnesses. It must match the chosen
+contextual loop and the ordered local label coproduct against `pack_cfg`.
+Chosen-model coherence and completeness at arbitrary type formers remain
+unclaimed until that step is proved. [Term and CFG-free readback][witness-term]
+
 ```sh
 lake build --wfail \
   +Silmaril.SSA.Isotope.LambdaSSA.Typing.Common.Thms \
@@ -400,6 +430,7 @@ lake build --wfail \
   +Silmaril.SSA.Isotope.LambdaSSA.Categorical.Coherence.Cardinal.Thms \
   +Silmaril.SSA.Isotope.LambdaSSA.Rewrite.Theory.Closure.Paper.WithAdministrativeReturns.WithGuardedTablePacking.WithPhaseUniformity.WithBoundEntryEta.WithInstructionFreeUniformity.WithInstructionFreeDestructure.Model.Readback.Witness.Thms \
   +Silmaril.SSA.Isotope.LambdaSSA.Rewrite.Theory.Closure.Paper.WithAdministrativeReturns.WithGuardedTablePacking.WithPhaseUniformity.WithBoundEntryEta.WithInstructionFreeUniformity.WithInstructionFreeDestructure.Model.Readback.Witness.Cardinal.Thms \
+  +Silmaril.SSA.Isotope.LambdaSSA.Rewrite.Theory.Closure.Paper.WithAdministrativeReturns.WithGuardedTablePacking.WithPhaseUniformity.WithBoundEntryEta.WithInstructionFreeUniformity.WithInstructionFreeDestructure.Model.Readback.Witness.Term.Thms \
   +Silmaril.SSA.Isotope.LambdaSSA.Rewrite.Theory.Closure.Paper.EntryLet.Obstruction.Categorical.Validity.Thms \
   +Silmaril.SSA.Isotope.LambdaSSA.Rewrite.Theory.Closure.Paper.WithAdministrativeReturns.WithGuardedTablePacking.WithPhaseUniformity.WithBoundEntryEta.WithInstructionFreeUniformity.Values.Thms \
   +Silmaril.SSA.Isotope.LambdaSSA.Rewrite.Theory.Closure.Paper.WithAdministrativeReturns.WithGuardedTablePacking.WithPhaseUniformity.WithBoundEntryEta.WithInstructionFreeUniformity.WithInstructionFreeDestructure.Model.Thms \
@@ -486,3 +517,4 @@ lake build --wfail \
 [witness-readback]: ../../Silmaril/SSA/Isotope/LambdaSSA/Rewrite/Theory/Closure/Paper/WithAdministrativeReturns/WithGuardedTablePacking/WithPhaseUniformity/WithBoundEntryEta/WithInstructionFreeUniformity/WithInstructionFreeDestructure/Model/WitnessReadback/Thms.lean
 [witness-steps]: ../../Silmaril/SSA/Isotope/LambdaSSA/Rewrite/Theory/Closure/Paper/WithAdministrativeReturns/WithGuardedTablePacking/WithPhaseUniformity/WithBoundEntryEta/WithInstructionFreeUniformity/WithInstructionFreeDestructure/Model/Readback/Witness/Thms.lean
 [witness-cardinal]: ../../Silmaril/SSA/Isotope/LambdaSSA/Rewrite/Theory/Closure/Paper/WithAdministrativeReturns/WithGuardedTablePacking/WithPhaseUniformity/WithBoundEntryEta/WithInstructionFreeUniformity/WithInstructionFreeDestructure/Model/Readback/Witness/Cardinal/Thms.lean
+[witness-term]: ../../Silmaril/SSA/Isotope/LambdaSSA/Rewrite/Theory/Closure/Paper/WithAdministrativeReturns/WithGuardedTablePacking/WithPhaseUniformity/WithBoundEntryEta/WithInstructionFreeUniformity/WithInstructionFreeDestructure/Model/Readback/Witness/Term/Thms.lean
