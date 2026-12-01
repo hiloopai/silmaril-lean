@@ -83,7 +83,7 @@ abbrev Match (r : Rule) (s : Octets) :=
 def address? (s : Octets) (form : Wire.AddressForm) :
     Option {a : AddressReading // Wire.address .ascii .modern s a} :=
   let piece := form.piece .ascii
-  if h : (Wire.splitLines s).all (List.all · Wire.headerChar) ∧ piece.valid .modern ∧ piece.source = s then
+  if h : Wire.modernHeaderLines (Wire.splitLines s) ∧ piece.valid .modern ∧ piece.source = s then
     some ⟨form.meaning .ascii, Or.inr h.1, form, h.2.1, h.2.2, rfl⟩
   else none
 

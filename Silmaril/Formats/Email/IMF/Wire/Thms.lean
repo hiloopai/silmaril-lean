@@ -82,12 +82,12 @@ theorem readSimple_sound {s a} (h : readSimpleAddress? s = some a) :
   apply generate_address
   simpa using (Option.filter_eq_some_iff.mp h).2
 
-theorem simple_claim {c : Claim} (h : simpleClaim c) :
-    grammar.lexicon.reads .modern c.kind c.token.source c.token.content :=
-  Proofs.Formats.Email.IMF.Wire.claim_ok h
+theorem simple_claim {c : Claim} (h : simpleClaim c) (e : Encoding := .ascii) :
+    (lexicon e).reads .modern c.kind c.token.source c.token.content :=
+  Proofs.Formats.Email.IMF.Wire.claim_ok h e
 
-theorem simple_date {d : DateTime} (h : simpleDate d) (p : Profile) :
-    d.surface.Valid grammar.lexicon p := Proofs.Formats.Email.IMF.Wire.simple_date h p
+theorem simple_date {d : DateTime} (h : simpleDate d) (p : Profile) (e : Encoding := .ascii) :
+    d.surface.Valid (lexicon e) p := Proofs.Formats.Email.IMF.Wire.simple_date h p e
 
 theorem generate_sound {d a body r} (e : Message.Edition) (h : generateMessage? d a body = some r) :
     Message.Reads grammar .modern e r.frame.wire r ∧ r.Interpretable :=

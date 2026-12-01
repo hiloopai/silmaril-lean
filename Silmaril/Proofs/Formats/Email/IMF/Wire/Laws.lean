@@ -92,8 +92,8 @@ theorem generate_address {a : SimpleAddress} {s} (h : a.generate? = some s) :
   subst s
   simpa [simple_exact] using simple_address ‹a.checked›
 
-theorem claim_ok {c : Claim} (h : simpleClaim c) :
-    grammar.lexicon.reads .modern c.kind c.token.source c.token.content := by
+theorem claim_ok {c : Claim} (h : simpleClaim c) (e : Encoding := .ascii) :
+    (lexicon e).reads .modern c.kind c.token.source c.token.content := by
   obtain ⟨k, ⟨s, v⟩⟩ := c
   simp [simpleClaim] at h
   obtain ⟨⟨⟨hk, rfl⟩, hn⟩, hw⟩ := h
@@ -103,11 +103,11 @@ theorem claim_ok {c : Claim} (h : simpleClaim c) :
   · refine Or.inl ⟨CFWS.fws ⟨s, []⟩, ?_⟩
     simpa [leafPiece, CFWS.piece, Folding.piece, Piece.hide, Piece.Reads, Piece.valid, hn] using hw
 
-theorem simple_date {d : DateTime} (h : simpleDate d) (p : Profile) :
-    d.surface.Valid grammar.lexicon p := by
+theorem simple_date {d : DateTime} (h : simpleDate d) (p : Profile) (e : Encoding := .ascii) :
+    d.surface.Valid (lexicon e) p := by
   simp only [simpleDate, Bool.and_eq_true, Bool.not_eq_true', List.all_eq_true] at h
   refine ⟨Or.inl h.1.1, fun c hc => ?_⟩
-  exact Or.inl ((claim_ok (h.1.2 c hc)).resolve_right (fun h => nomatch h.1))
+  exact Or.inl ((claim_ok (h.1.2 c hc) e).resolve_right (fun h => nomatch h.1))
 
 theorem generate_sound {d a body r} (e : Message.Edition) (h : generateMessage? d a body = some r) :
     Message.Reads grammar .modern e r.frame.wire r ∧ r.Interpretable := by
