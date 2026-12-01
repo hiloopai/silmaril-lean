@@ -247,7 +247,7 @@ private theorem list_take_all {items extra : List α} {count : Nat}
     cases count with
     | zero => exact absurd h (by simp)
     | succ n =>
-      simp only [List.cons_append, List.length_cons]
+      simp only [List.cons_append, List.length_cons] at h ⊢
       rw [show n + 1 - (xs.length + 1) = n - xs.length from by omega, take_succ_cons_eq]
       exact congrArg (x :: ·) (ih (by omega))
 
@@ -272,7 +272,8 @@ private theorem tree_window_acc_pure : ∀ (tree : Tree α), tree.WellSized →
     tree.windowAcc offset count [] = (tree.toList.drop offset).take count := by
   intro tree
   induction tree with
-  | empty => intros; simp [Tree.windowAcc, Tree.toList]
+  | empty => intro _ offset count
+               simp only [Tree.windowAcc, Tree.toList, Tree.toListAcc, List.drop_nil, List.take_nil]
   | node c left value right leftIH rightIH =>
     intro ok offset count
     obtain ⟨_, hleft, hright⟩ := ok
@@ -311,8 +312,7 @@ private theorem tree_window_acc_pure : ∀ (tree : Tree α), tree.WellSized →
           have hk2 : count - (left.toList.length - offset) =
               (count - (left.toList.length - offset) - 1) + 1 := by omega
           rw [hk2, take_succ_cons_eq]
-          congr 2
-          rw [← hls]; omega
+          congr 2; congr 1; rw [← hls]; omega
 
 /-- `Tree.windowAcc` collects exactly the in-order items at [offset, offset+count),
     prepended to suffix.  Requires the tree to be well-sized (holds for canonical trees). -/
