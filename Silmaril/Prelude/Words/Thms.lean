@@ -278,7 +278,7 @@ theorem Words.toBytesLE_ofBytesLE?_some_UInt64 (bytes : List UInt8)
   rw [flatMap_toBytesLE_toWordListLE toBytesLE_length_UInt64 toBytesLE_ofBytesLE_UInt64 bytes h]
 
 /-- `ofBytesLE?` returns `none` for non-aligned byte lists. -/
-theorem Words.ofBytesLE?_none {W : Type*} [WordBytes W] (bytes : List UInt8)
+theorem Words.ofBytesLE?_none {W : Type} [WordBytes W] (bytes : List UInt8)
     (h : bytes.length % WordBytes.byteWidth W ≠ 0) :
     ofBytesLE? (W := W) bytes = none := by
   simp [ofBytesLE?, h]
@@ -292,7 +292,7 @@ element `i` equals `ofBytesLE (bytes.drop (i * byteWidth) |>.take byteWidth)`.
 -/
 
 /-- `get?` on a checked byte-parsed sequence is the `i`-th element of the word list. -/
-theorem Words.get?_ofBytesLE?_eq {W : Type*} [WordBytes W] (bytes : List UInt8)
+theorem Words.get?_ofBytesLE?_eq {W : Type} [WordBytes W] (bytes : List UInt8)
     (h : bytes.length % WordBytes.byteWidth W = 0) (i : Nat) :
     ((ofBytesLE? bytes : Option (KTokens W)).bind (·.get? i)) =
       (toWordListLE bytes : List W)[i]? := by

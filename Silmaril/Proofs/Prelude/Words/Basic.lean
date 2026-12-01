@@ -314,7 +314,7 @@ private theorem drop_prefix_exact {α : Type*} :
 
 /-- `toWordListLE (front ++ rest) = ofBytesLE front :: toWordListLE rest`
 when `front.length = byteWidth`. Key inductive step for roundtrip proofs. -/
-theorem toWordListLE_cons {W : Type*} [inst : WordBytes W] {front rest : List UInt8}
+theorem toWordListLE_cons {W : Type} [inst : WordBytes W] {front rest : List UInt8}
     (hlen : front.length = inst.byteWidth) :
     toWordListLE (front ++ rest) = inst.ofBytesLE front :: toWordListLE rest := by
   rcases front with _ | ⟨b, t⟩
@@ -326,7 +326,7 @@ theorem toWordListLE_cons {W : Type*} [inst : WordBytes W] {front rest : List UI
     rw [h1, h2]
 
 /-- `toWordListLE (words.flatMap toBytesLE) = words` given roundtrip and length hypotheses. -/
-theorem toWordListLE_flatMap_toBytesLE {W : Type*} [inst : WordBytes W]
+theorem toWordListLE_flatMap_toBytesLE {W : Type} [inst : WordBytes W]
     (hrt : ∀ w : W, inst.ofBytesLE (inst.toBytesLE w) = w)
     (hlen : ∀ w : W, (inst.toBytesLE w).length = inst.byteWidth)
     (words : List W) :
@@ -339,7 +339,7 @@ theorem toWordListLE_flatMap_toBytesLE {W : Type*} [inst : WordBytes W]
 
 /-! ## Auxiliary induction for the reverse roundtrip
 We prove the reverse roundtrip by induction on the number of words in the byte list. -/
-private theorem flatMap_toWordListLE_aux {W : Type*} [inst : WordBytes W]
+private theorem flatMap_toWordListLE_aux {W : Type} [inst : WordBytes W]
     (hlen_w : ∀ w : W, (inst.toBytesLE w).length = inst.byteWidth)
     (hrt2 : ∀ bs : List UInt8, bs.length = inst.byteWidth → inst.toBytesLE (inst.ofBytesLE bs) = bs) :
     ∀ n : Nat, ∀ bytes : List UInt8, bytes.length = n * inst.byteWidth →
@@ -365,7 +365,7 @@ private theorem flatMap_toWordListLE_aux {W : Type*} [inst : WordBytes W]
       exact List.take_append_drop inst.byteWidth (b :: bs)
 
 /-- `(toWordListLE bytes).flatMap toBytesLE = bytes` when `bytes.length % byteWidth = 0`. -/
-theorem flatMap_toBytesLE_toWordListLE {W : Type*} [inst : WordBytes W]
+theorem flatMap_toBytesLE_toWordListLE {W : Type} [inst : WordBytes W]
     (hlen_w : ∀ w : W, (inst.toBytesLE w).length = inst.byteWidth)
     (hrt2 : ∀ bs : List UInt8, bs.length = inst.byteWidth → inst.toBytesLE (inst.ofBytesLE bs) = bs)
     (bytes : List UInt8) (h : bytes.length % inst.byteWidth = 0) :

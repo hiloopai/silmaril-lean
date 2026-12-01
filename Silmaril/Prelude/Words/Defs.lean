@@ -229,7 +229,7 @@ chunk (using `ofBytesLE`'s zero-padding semantics). The checked conversion
 
 /-- Convert a byte list to a word list by consuming `byteWidth` bytes at a time
 (little-endian). The last chunk is zero-padded if shorter than `byteWidth`. -/
-def toWordListLE {W : Type*} [WordBytes W] (bytes : List UInt8) : List W :=
+def toWordListLE {W : Type} [WordBytes W] (bytes : List UInt8) : List W :=
   match bytes with
   | [] => []
   | b :: bs =>
@@ -243,7 +243,7 @@ decreasing_by
 
 /-- Convert a byte list to a word list by consuming `byteWidth` bytes at a time
 (big-endian). -/
-def toWordListBE {W : Type*} [WordBytes W] (bytes : List UInt8) : List W :=
+def toWordListBE {W : Type} [WordBytes W] (bytes : List UInt8) : List W :=
   match bytes with
   | [] => []
   | b :: bs =>
@@ -260,13 +260,13 @@ decreasing_by
 /-- Convert a byte list to a word sequence (little-endian, **checked**).
 Returns `none` when `bytes.length % byteWidth ≠ 0`. This ensures the entire
 input is consumed: no tail is ever silently dropped. -/
-def ofBytesLE? {W : Type*} [WordBytes W] (bytes : List UInt8) : Option (KTokens W) :=
+def ofBytesLE? {W : Type} [WordBytes W] (bytes : List UInt8) : Option (KTokens W) :=
   if bytes.length % WordBytes.byteWidth W = 0
   then some (KTokens.ofList (toWordListLE bytes))
   else none
 
 /-- Convert a byte list to a word sequence (big-endian, **checked**). -/
-def ofBytesBE? {W : Type*} [WordBytes W] (bytes : List UInt8) : Option (KTokens W) :=
+def ofBytesBE? {W : Type} [WordBytes W] (bytes : List UInt8) : Option (KTokens W) :=
   if bytes.length % WordBytes.byteWidth W = 0
   then some (KTokens.ofList (toWordListBE bytes))
   else none
@@ -274,32 +274,32 @@ def ofBytesBE? {W : Type*} [WordBytes W] (bytes : List UInt8) : Option (KTokens 
 /-- Convert a byte list to a word sequence (little-endian, **padded**).
 If `bytes.length % byteWidth ≠ 0`, zero-pads with `(byteWidth - bytes.length % byteWidth) % byteWidth`
 bytes before conversion. -/
-def ofBytesLEPad {W : Type*} [WordBytes W] (bytes : List UInt8) : KTokens W :=
+def ofBytesLEPad {W : Type} [WordBytes W] (bytes : List UInt8) : KTokens W :=
   let bw := WordBytes.byteWidth W
   let pad := (bw - bytes.length % bw) % bw
   KTokens.ofList (toWordListLE (bytes ++ List.replicate pad 0))
 
 /-- Convert a byte list to a word sequence (big-endian, **padded**). -/
-def ofBytesBEPad {W : Type*} [WordBytes W] (bytes : List UInt8) : KTokens W :=
+def ofBytesBEPad {W : Type} [WordBytes W] (bytes : List UInt8) : KTokens W :=
   let bw := WordBytes.byteWidth W
   let pad := (bw - bytes.length % bw) % bw
   KTokens.ofList (toWordListBE (bytes ++ List.replicate pad 0))
 
 /-- Convert a word sequence to a flat byte list (little-endian).
 The result always has length `words.size * byteWidth` (see `length_toBytesLE`). -/
-def toBytesLE {W : Type*} [WordBytes W] (words : KTokens W) : List UInt8 :=
+def toBytesLE {W : Type} [WordBytes W] (words : KTokens W) : List UInt8 :=
   words.toList.flatMap WordBytes.toBytesLE
 
 /-- Convert a word sequence to a flat byte list (big-endian). -/
-def toBytesBE {W : Type*} [WordBytes W] (words : KTokens W) : List UInt8 :=
+def toBytesBE {W : Type} [WordBytes W] (words : KTokens W) : List UInt8 :=
   words.toList.flatMap WordBytes.toBytesBE
 
 /-- The byte length of a word sequence. Always a multiple of `byteWidth`. -/
-def byteLength {W : Type*} [WordBytes W] (words : KTokens W) : Nat :=
+def byteLength {W : Type} [WordBytes W] (words : KTokens W) : Nat :=
   words.size * WordBytes.byteWidth W
 
 /-- The bit length of a word sequence. Always a multiple of `byteWidth * 8`. -/
-def bitLength {W : Type*} [WordBytes W] (words : KTokens W) : Nat :=
+def bitLength {W : Type} [WordBytes W] (words : KTokens W) : Nat :=
   byteLength words * 8
 
 end Words
