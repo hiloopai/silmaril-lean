@@ -1637,6 +1637,38 @@ The continuation cannot jump back to its own label.
     - different prefix trees.
   [Terminal spines](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/ControlSpine/Thms.lean) ·
   [Spines after a lookup](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/ControlSpine/Example/Thms.lean)
+- Scheduled terminal spines below a shared control tree.
+  `ControlTree.sched_iff` lets each terminal spine carry its own schedule of
+  pure query blocks. Block keys may use matched payloads and available
+  replies, never earlier block answers.
+  - Each schedule is replayed natively to request-first form
+    (`spine_normal`), and the path premise moves with it.
+  - Path-compatible alignment and request cancellation then reach the common
+    live end. Pin agreement plus `lists_reflect_runs` reflects the two
+    different lists. An empty reply collapses the suffixes natively, with no
+    condition on unreachable parts.
+  - Leaf block queries must avoid the weakened path keys
+    (`SchedLeaf.Avoids`), so one admissible model serves both the prefix and
+    the terminal queries.
+  - In `ControlSched.Example`, after `case find(x) of inl a`:
+    - moving `look(a)` across `r ← relay(a)` (before the reply-keyed
+      `find(r)`) gives native equality;
+    - sending `r` vs `a` after the same lookups separates.
+  - Next for different pure-test orders inside effectful segments:
+    - hoist each segment's tests (`TestTree.shared_basis`) into a `Sched`
+      block right after the segment's request, over the replies available
+      there;
+    - prove a typed replay for bodies that are case trees on answer
+      variables segmented by requests;
+    - then apply `sched_iff`.
+
+    The missing piece is that native replay, not a new reflection.
+  - Open:
+    - block queries repeating a prefix key (documented avoidance);
+    - bodies that make requests;
+    - different prefix trees.
+  [Scheduled spines](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/ControlSched/Thms.lean) ·
+  [Scheduled spines after a lookup](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/ControlSched/Example/Thms.lean)
 - Named free contexts, over any name type, are handled through closing; every
   primitive is still effectful. `Stop.Named.NamedValid` is the existing named
   LetIter validity `RepairedNamedLocallySmallValidity` of the embedded
