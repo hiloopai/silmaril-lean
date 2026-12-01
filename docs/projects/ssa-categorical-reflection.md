@@ -150,6 +150,24 @@ opt-in seeds, so the constructor induction behind `Task.packedGeneration`
 remains open. [Unpacked generation][destructure-unpacked] ·
 [Fixture][destructure-unpacked-example]
 
+The opt-in `WithInstructionFreeDestructure.WithPairReturns` adds only
+`Paper.WithPairReturns.Step` to the destructure seeds. That rule says
+`returnOnce (pair a b) ≈ pairSequence a b`: evaluate `a`, then `b` in the
+original context. The checked obstructions show that unary fusion and the
+case/unary join do not derive it. This note does not claim the destructure
+closure fails to derive it. The rule holds in every model of the class, so
+the extension is sound for the unchanged `Valid`, and `pack_eq_iff`, the
+chosen model and generated readback carry over. `pack_singleton` holds in
+every presentation of the least closure. At one capture and one exit, the
+packed arrow is the record's second projection, the region, and the exit
+tag. The pair trees `PairCallTerm` have constructor values or primitive calls
+on them as leaves, and their returns are generated. Hence
+`eqv_iff_valid_of_pairCall` gives the iff for every pair of such returns. In
+the interaction-tree model, the generated `(poll x, query x)` runs `poll`
+first and agrees with no query-first run. Multi-variable captures and the
+remaining term formers are still open. [Pair returns][pair-returns] ·
+[Term generation][pair-generation] · [Effect order][pair-order]
+
 ```sh
 lake build --wfail \
   +Silmaril.SSA.Isotope.LambdaSSA.Typing.Common.Thms \
@@ -161,6 +179,7 @@ lake build --wfail \
   +Silmaril.SSA.Isotope.LambdaSSA.Rewrite.Theory.Closure.Paper.WithAdministrativeReturns.WithGuardedTablePacking.WithPhaseUniformity.WithBoundEntryEta.WithInstructionFreeUniformity.WithInstructionFreeDestructure.Model.ObjectLift.Thms \
   +Silmaril.SSA.Isotope.LambdaSSA.Rewrite.Theory.Closure.Paper.WithAdministrativeReturns.WithGuardedTablePacking.WithPhaseUniformity.WithBoundEntryEta.WithInstructionFreeUniformity.WithInstructionFreeDestructure.Model.Readback.Thms \
   +Silmaril.SSA.Isotope.LambdaSSA.Rewrite.Theory.Closure.Paper.WithAdministrativeReturns.WithGuardedTablePacking.WithPhaseUniformity.WithBoundEntryEta.WithInstructionFreeUniformity.WithInstructionFreeDestructure.Model.Readback.Unpacked.Example.Thms \
+  +Silmaril.SSA.Isotope.LambdaSSA.Rewrite.Theory.Closure.Paper.WithAdministrativeReturns.WithGuardedTablePacking.WithPhaseUniformity.WithBoundEntryEta.WithInstructionFreeUniformity.WithInstructionFreeDestructure.WithPairReturns.Generation.ITree.Thms \
   +Silmaril.SSA.Isotope.LetIter.Categorical.Equations.Thms \
   +Silmaril.SSA.Isotope.LetIter.Categorical.Empty.Validity.Thms \
   +Silmaril.SSA.Isotope.LetIter.AbortSequence.Intrinsic.Model.Default.Thms
@@ -193,6 +212,9 @@ lake build --wfail \
 [destructure-readback]: ../../Silmaril/SSA/Isotope/LambdaSSA/Rewrite/Theory/Closure/Paper/WithAdministrativeReturns/WithGuardedTablePacking/WithPhaseUniformity/WithBoundEntryEta/WithInstructionFreeUniformity/WithInstructionFreeDestructure/Model/Readback/Thms.lean
 [destructure-unpacked]: ../../Silmaril/SSA/Isotope/LambdaSSA/Rewrite/Theory/Closure/Paper/WithAdministrativeReturns/WithGuardedTablePacking/WithPhaseUniformity/WithBoundEntryEta/WithInstructionFreeUniformity/WithInstructionFreeDestructure/Model/Readback/Unpacked/Thms.lean
 [destructure-unpacked-example]: ../../Silmaril/SSA/Isotope/LambdaSSA/Rewrite/Theory/Closure/Paper/WithAdministrativeReturns/WithGuardedTablePacking/WithPhaseUniformity/WithBoundEntryEta/WithInstructionFreeUniformity/WithInstructionFreeDestructure/Model/Readback/Unpacked/Example/Thms.lean
+[pair-returns]: ../../Silmaril/SSA/Isotope/LambdaSSA/Rewrite/Theory/Closure/Paper/WithAdministrativeReturns/WithGuardedTablePacking/WithPhaseUniformity/WithBoundEntryEta/WithInstructionFreeUniformity/WithInstructionFreeDestructure/WithPairReturns/Thms.lean
+[pair-generation]: ../../Silmaril/SSA/Isotope/LambdaSSA/Rewrite/Theory/Closure/Paper/WithAdministrativeReturns/WithGuardedTablePacking/WithPhaseUniformity/WithBoundEntryEta/WithInstructionFreeUniformity/WithInstructionFreeDestructure/WithPairReturns/Generation/Thms.lean
+[pair-order]: ../../Silmaril/SSA/Isotope/LambdaSSA/Rewrite/Theory/Closure/Paper/WithAdministrativeReturns/WithGuardedTablePacking/WithPhaseUniformity/WithBoundEntryEta/WithInstructionFreeUniformity/WithInstructionFreeDestructure/WithPairReturns/Generation/ITree/Thms.lean
 [common-typing]: ../../Silmaril/SSA/Isotope/LambdaSSA/Typing/Common/Thms.lean
 [cfg-slot-squares]: ../../Silmaril/SSA/Isotope/LambdaSSA/Categorical/Coherence/CfgReadback/SlotMaps/Thms.lean
 [free-codes-coherence]: ../../Silmaril/SSA/Isotope/LambdaSSA/Categorical/Coherence/FreeCodes/Thms.lean
