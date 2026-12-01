@@ -66,4 +66,15 @@ theorem consume_ne :
 theorem consume_not_valid : ¬ Reply.Valid consumeReplyDerivation consumeInputDerivation :=
   fun h => consume_ne ((abortEquiv_iff_valid_of_layered (.atomic oneAtom_atomic) _ _).mpr h)
 
+/-- Consuming the first and the second atom of a pair slot differ. The
+context is not layered. -/
+theorem consume_components_ne :
+    ¬ AbortEquiv false (Ctx.nil : Ctx Empty (Ty Unit)) pairAtoms (consumeComponent 1)
+      (consumeComponent 0) (.unit : Ty Unit) :=
+  ExampleProofs.consume_components_ne
+
+theorem consume_components_not_valid :
+    ¬ Reply.Valid (consumeComponentDerivation 1) (consumeComponentDerivation 0) :=
+  fun h => consume_components_ne ((abortEquiv_iff_valid_general _ _).mpr h)
+
 end Silmaril.Isotope.LetCase.Structural.Finite.Stop.Example

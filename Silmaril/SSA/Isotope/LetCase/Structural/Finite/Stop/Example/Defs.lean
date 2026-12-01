@@ -107,3 +107,22 @@ def consumeInputDerivation :
     (.op (f := ReplyOp.consume) (varDerivation (Φ := ReplyOp) 1 rfl))
 
 end Silmaril.Isotope.LetCase.Structural.Finite.Stop.Example
+
+namespace Silmaril.Isotope.LetCase.Structural.Finite.Stop.Example
+
+open LocallyNameless (Derivation Tm)
+
+/-- One slot holding a pair of atoms: not layered. -/
+abbrev pairAtoms : BoundCtx (Ty Unit) 1 := BoundCtx.nil.snoc (.product (.base ()) (.base ()))
+
+/-- Destructure the pair and consume its first or its second atom. -/
+def consumeComponent (i : Fin 2) : Tm Empty ReplyOp 1 :=
+  .let₂ (.bv 0) (.op .consume (.bv (Fin.castSucc i : Fin (1 + 2))))
+
+def consumeComponentDerivation (i : Fin 2) :
+    Derivation ReplyOp (Ctx.nil : Ctx Empty (Ty Unit)) pairAtoms (consumeComponent i)
+      (.unit : Ty Unit) :=
+  .let₂ .bv (.op (f := ReplyOp.consume) (varDerivation (Φ := ReplyOp) (Fin.castSucc i : Fin (1 + 2))
+    (by fin_cases i <;> rfl)))
+
+end Silmaril.Isotope.LetCase.Structural.Finite.Stop.Example

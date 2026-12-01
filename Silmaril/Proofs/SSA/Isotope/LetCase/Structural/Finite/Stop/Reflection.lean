@@ -4,6 +4,8 @@ public import Silmaril.SSA.Isotope.LetCase.Structural.Finite.Stop.Defs
 import Silmaril.Proofs.SSA.Isotope.LetCase.Structural.Finite.Stop.Extensional
 import Silmaril.Proofs.SSA.Isotope.LetCase.Structural.Finite.Stop.Normalize
 import Silmaril.Proofs.SSA.Isotope.LetCase.Structural.Finite.Stop.Model
+import Silmaril.Proofs.SSA.Isotope.LetCase.Structural.Finite.Stop.Shape
+import Silmaril.Proofs.SSA.Isotope.LetCase.Structural.Finite.Stop.Exchange
 
 /-! # Reflection at layered contexts -/
 
@@ -76,5 +78,54 @@ theorem reflect_proof {n : Nat} {β : BoundCtx (Ty α) n}
   induction layered generalizing A with
   | atomic h => exact reflect_atomic_proof h d e (eq _)
   | snoc _ hX ih => exact reflect_slot hX (fun d₀ e₀ eq₀ => ih d₀ e₀ eq₀) d e eq
+
+/-- Repaired equality is reflected along the exchange of a slot to the newest
+position. -/
+private theorem unexchange {n : Nat} {Γ : BoundCtx (Ty α) (n + 1)} (k : Fin (n + 1))
+    {t u : Tm Empty Φ (n + 1)} {A : Ty α}
+    (h : AbortEquiv false Γ₀ ((removeSlot Γ k).snoc (Γ.get k))
+      (t.rename (exchange Γ k).toFun) (u.rename (exchange Γ k).toFun) A) :
+    AbortEquiv false Γ₀ Γ t u A := by
+  have back := abortEquiv_rename h (exchangeInv Γ k)
+  have id_t : (t.rename (exchange Γ k).toFun).rename (exchangeInv Γ k).toFun = t := by
+    rw [Tm.rename_comp]
+    exact (Tm.rename_congr (fun i => exchange_back_to Γ k i) t).trans (Tm.rename_id t)
+  have id_u : (u.rename (exchange Γ k).toFun).rename (exchangeInv Γ k).toFun = u := by
+    rw [Tm.rename_comp]
+    exact (Tm.rename_congr (fun i => exchange_back_to Γ k i) u).trans (Tm.rename_id u)
+  rwa [id_t, id_u] at back
+
+private theorem reflect_count : ∀ (c : Nat) {n : Nat} {Γ : BoundCtx (Ty α) n}, nonAtoms Γ = c →
+    ∀ {t u : Tm Empty Φ n} {A : Ty α} (d : Derivation Φ Γ₀ Γ t A) (e : Derivation Φ Γ₀ Γ u A),
+      (∀ ρ : BoundEnv (Val α) Γ, prun d ρ = prun e ρ) → AbortEquiv false Γ₀ Γ t u A := by
+  intro c
+  induction c using Nat.strong_induction_on with
+  | _ c ih =>
+    intro n Γ hc t u A d e eq
+    by_cases zero : c = 0
+    · exact reflect_atomic_proof (atomic_of_nonAtoms (hc.trans zero)) d e (eq _)
+    · cases Γ with
+      | nil => simp [nonAtoms] at hc; omega
+      | @snoc m β B =>
+        obtain ⟨k, hk⟩ := exists_nonAtom (β.snoc B) (by omega)
+        have fewer := nonAtoms_removeSlot (β.snoc B) k hk
+        apply unexchange k
+        apply shape_ext _ (d.rename (exchange _ k)).toHasType (e.rename (exchange _ k)).toHasType
+        intro s
+        obtain ⟨dopen⟩ := Derivation.ofHasType (s.open_typed (d.rename (exchange _ k)).toHasType)
+        obtain ⟨eopen⟩ := Derivation.ofHasType (s.open_typed (e.rename (exchange _ k)).toHasType)
+        refine ih (nonAtoms (s.extend (removeSlot (β.snoc B) k)).2) ?_ rfl dopen eopen ?_
+        · rw [nonAtoms_extend]
+          omega
+        · intro ρ
+          rw [prun_open_pull s _ dopen, prun_open_pull s _ eopen, prun_rename_pull,
+            prun_rename_pull, eq]
+
+/-- Equal pending-request runs at every input reflect into the repaired
+equations, at every bound context. -/
+theorem reflect_general_proof {n : Nat} {Γ : BoundCtx (Ty α) n} {t u : Tm Empty Φ n} {A : Ty α}
+    (d : Derivation Φ Γ₀ Γ t A) (e : Derivation Φ Γ₀ Γ u A)
+    (eq : ∀ ρ : BoundEnv (Val α) Γ, prun d ρ = prun e ρ) : AbortEquiv false Γ₀ Γ t u A :=
+  reflect_count _ rfl d e eq
 
 end Silmaril.Isotope.LetCase.Structural.Finite.Stop

@@ -366,6 +366,38 @@ theorem prun_open {n : Nat} {Δ : BoundCtx (Ty α) n} {R D : Ty α} (s : Shape R
   rw [symbol_prun, pure_bind]
   exact prun_rename dk _ _ _ (extend_agreement _ (s.freshEnv_agree ρ N) _)
 
+/-- Read a target environment back along a renaming. -/
+def pullEnv {n m : Nat} {β : BoundCtx (Ty α) n} {δ : BoundCtx (Ty α) m}
+    (ren : BoundCtx.Renaming β δ) (tgt : BoundEnv (Val α) δ) : BoundEnv (Val α) β :=
+  fun i => cast (congrArg (Val α) (ren.typed i)) (tgt (ren.toFun i))
+
+theorem prun_rename_pull {n m : Nat} {β : BoundCtx (Ty α) n} {δ : BoundCtx (Ty α) m}
+    {t : Tm Empty Φ n} {A : Ty α} (d : Derivation Φ Γ₀ β t A)
+    (ren : BoundCtx.Renaming β δ) (tgt : BoundEnv (Val α) δ) :
+    prun (d.rename ren) tgt = prun d (pullEnv ren tgt) :=
+  prun_rename d ren _ tgt (fun _ => (cast_heq _ _).symm)
+
+/-- Running a shape's opening at any environment runs the body at the
+environment read back through the shape, extended by the shape's value. -/
+theorem prun_open_pull {n : Nat} {Δ : BoundCtx (Ty α) n} {R D : Ty α} (s : Shape R)
+    {body : Tm Empty Φ (n + 1)} (dk : Derivation Φ Γ₀ (Δ.snoc R) body D)
+    (dopen : Derivation Φ Γ₀ (s.extend Δ).2 (s.open Δ body) D)
+    (ρ : BoundEnv (Val α) (s.extend Δ).2) :
+    prun dopen ρ = prun dk (pullEnv ((s.weaken Δ).up R) (ρ.snoc ((s.symbol Δ).eval ρ))) := by
+  have inst : Tm.instantiate (body.rename ((s.weaken Δ).up R).toFun) (s.symbol Δ).term =
+      s.open Δ body := by
+    rw [Tm.instantiate, Tm.bsubst_rename]
+    exact Tm.bsubst_congr (Fin.cases rfl (fun _ => rfl)) body
+  have beta := Equiv.letBeta (pureEff := false) (s.symbol Δ).pure (symbol_typed (s.symbol Δ))
+    (dk.toHasType.rename ((s.weaken Δ).up R))
+  rw [inst] at beta
+  rw [prun_of_abortEquiv dopen (.let₁ (s.symbol Δ).derivation (dk.rename ((s.weaken Δ).up R)))
+    (Refinement.equiv beta.symm)]
+  change (prun (s.symbol Δ).derivation ρ >>= fun y =>
+    prun (dk.rename ((s.weaken Δ).up R)) (ρ.snoc y)) = _
+  rw [symbol_prun, pure_bind]
+  exact prun_rename_pull dk _ _
+
 end Rename
 
 section Head

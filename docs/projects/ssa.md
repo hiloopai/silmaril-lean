@@ -780,15 +780,13 @@ The continuation cannot jump back to its own label.
   [Witness and model obstruction](../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Institution/Rewrite/Thms.lean) ·
   [Existing independence proof](../../Silmaril/SSA/Isotope/LetIter/Categorical/Empty/Thms.lean)
 - The opt-in empty-sequencing repair `AbortEquiv false` is complete for
-  exact LetCase with atoms, at any primitive signature: argument and reply
-  types are arbitrary, so replies may contain atoms or be empty. The bound
-  context must be layered: atom slots first, then atom-free slots
-  (`Layered`). The free context is empty and every primitive is effectful.
-  The model class is the compatible distributive Freyd class `Reply.Valid` of
-  the native finite-interface reflection (`Structural.Finite.equiv_iff_valid`),
-  which covers only inhabited interfaces and native `Equiv false`. Over types
-  without atoms every context is layered, so the repair is complete at every
-  signature and bound context there (`Stop.abortEquiv_iff_valid`).
+  exact LetCase over `Ty α` at every primitive signature and every bound
+  context (`Stop.abortEquiv_iff_valid_general`). Argument and reply types are
+  arbitrary, so replies may contain atoms or be empty. The free context is
+  empty and every primitive is effectful. The model class is the compatible
+  distributive Freyd class `Reply.Valid` of the native finite-interface
+  reflection (`Structural.Finite.equiv_iff_valid`), which covers only inhabited
+  interfaces and native `Equiv false`.
   - Atoms are kept as typed bound variables. A request's continuation is
     split by the outer shape of the reply: a sum chooses a branch, a product
     combines, unit has no atoms, empty has no shape, and an atom is one fresh
@@ -808,22 +806,28 @@ The continuation cannot jump back to its own label.
     environment where distinct atom slots carry distinct numbers, evaluation of
     symbolic values is injective. Each reply shape is tested with numbers
     above all earlier ones. At an atomic context the canonical environment
-    therefore separates (`Stop.abortEquiv_iff_prun_of_atomic`). Atom-free
-    slots are added by repaired extensionality
-    (`Stop.abortEquiv_iff_valid_of_layered`).
+    therefore separates (`Stop.abortEquiv_iff_prun_of_atomic`).
+  - Every other context is reduced to atomic ones, by induction on the number
+    of slots that are not atoms. Such a slot is moved to the newest position by
+    an exact typed exchange with a checked inverse. Shape extensionality then
+    replaces it by the atoms of each shape. Runs of the separator follow the
+    exchange and the shape opening by reading environments back
+    (`Stop.abortEquiv_iff_prun_general`). The layered statements of the
+    previous slices remain as corollaries.
   - `Stop.valid_iff_letIter` identifies `Reply.Valid` with repaired LetIter
     equality of the embedded terms, at every signature. Completeness is
     therefore exactly conservativity of repaired LetIter over repaired LetCase,
-    and `Stop.abortEquiv_of_letIter_of_layered` proves it at layered contexts.
+    and `Stop.abortEquiv_of_letIter_general` proves it with the empty free
+    context.
   - Examples: `Example.halt_ne` separates two halting requests, and
     `halt_sequenced` and `halt_continuation` are the repaired equations at such
     a request. `Example.use_ne` separates two atom variables of the same sort.
     `Example.consume_ne` separates consuming a fresh reply atom from consuming
-    the input atom.
+    the input atom. `Example.consume_components_ne` separates the two atoms of
+    a pair slot, in a context that is not layered.
 
   Native `Equiv false` stays incomplete here (`Reply.EmptyBoundary`). Not
-  covered: bound slots that mix atoms with structure, and atom slots after
-  atom-free ones; named free contexts; declared-pure primitives.
+  covered: named free contexts and declared-pure primitives.
   [Repaired reflection](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/Thms.lean) ·
   [Examples](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/Example/Thms.lean)
 - At a fixed finite structural primitive signature and structural older

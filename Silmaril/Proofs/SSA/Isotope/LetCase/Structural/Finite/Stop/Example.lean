@@ -144,4 +144,37 @@ public theorem consume_ne :
     rw [value] at args
     cases args
 
+private def pairEnv : BoundEnv (Val Unit) pairAtoms :=
+  BoundEnv.snoc (fun i => i.elim0)
+    (show Val Unit (.product (.base ()) (.base ())) from ((0 : Nat), (1 : Nat)))
+
+private theorem run_first :
+    prun (consumeComponentDerivation 1) pairEnv =
+      (pendingModel (α := Unit) (Φ := ReplyOp)).eval ReplyOp.consume (0 : Nat) := by
+  change (pure (pairEnv 0) >>= fun ab => _) = _
+  rw [pure_bind]
+  exact prun_op_of (α := Unit) (Φ := ReplyOp) (f := ReplyOp.consume) (x := (0 : Nat)) rfl
+
+private theorem run_second :
+    prun (consumeComponentDerivation 0) pairEnv =
+      (pendingModel (α := Unit) (Φ := ReplyOp)).eval ReplyOp.consume (1 : Nat) := by
+  change (pure (pairEnv 0) >>= fun ab => _) = _
+  rw [pure_bind]
+  exact prun_op_of (α := Unit) (Φ := ReplyOp) (f := ReplyOp.consume) (x := (1 : Nat)) rfl
+
+/-- In a context holding a pair of atoms, consuming the first and the second
+component differ. The context is not layered. -/
+public theorem consume_components_ne :
+    ¬ AbortEquiv false (Ctx.nil : Ctx Empty (Ty Unit)) pairAtoms (consumeComponent 1)
+      (consumeComponent 0) (.unit : Ty Unit) := by
+  intro h
+  have runs := (abortEquiv_iff_prun_general (consumeComponentDerivation 1)
+    (consumeComponentDerivation 0)).mp h pairEnv
+  rw [run_first, run_second] at runs
+  have mine := (mem_consume_error (x := (0 : Nat)) (c := ⟨ReplyOp.consume, (0 : Nat)⟩)
+    (w := 1)).mpr ⟨rfl, rfl⟩
+  rw [runs] at mine
+  have args := eq_of_heq (Call.mk.inj (mem_consume_error.mp mine).1).2
+  cases args
+
 end Silmaril.Isotope.LetCase.Structural.Finite.Stop.Example.ExampleProofs

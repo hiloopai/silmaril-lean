@@ -23,15 +23,15 @@ as pending, so a request with an empty reply stays observable.
 Argument and reply types are arbitrary. After a request, each outer shape of
 the reply extends the context by its fresh atom slots, and the separator tests
 that shape with fresh numbers. Shape extensionality (`abortEquiv_shape_ext`)
-recovers the body from all shapes. Completeness holds at layered bound
-contexts: atom slots first, then atom-free slots. At an atomic context one
-canonical environment already separates. Without atoms every context is
-layered, which recovers the atom-free theorem.
+recovers the body from all shapes. At an atomic context one canonical
+environment already separates. At any other context, a slot that is not an atom
+is exchanged to the newest position and replaced by the atoms of its shapes,
+so completeness holds at every bound context (`abortEquiv_iff_valid_general`).
 
 By repaired LetIter completeness, `Reply.Valid` is LetIter's repaired relation
 on the embedded terms (`valid_iff_letIter`). Completeness is therefore exactly
-the conservativity of that relation over LetCase, which holds at layered
-contexts (`abortEquiv_of_letIter_of_layered`).
+the conservativity of that relation over LetCase, which holds here
+(`abortEquiv_of_letIter_general`).
 -/
 
 public section
@@ -147,6 +147,28 @@ theorem abortEquiv_of_letIter_of_layered {n : Nat} {β : BoundCtx (Ty α) n} (la
       (Morphism.CaseIter.embed t) (Morphism.CaseIter.embed u) A) :
     AbortEquiv false Γ₀ β t u A :=
   (abortEquiv_iff_valid_of_layered layered d e).mpr ((valid_iff_letIter d e).mpr h)
+
+/-- The pending-request model separates at every bound context. -/
+theorem abortEquiv_iff_prun_general {n : Nat} {Γ : BoundCtx (Ty α) n}
+    {t u : Tm Empty Φ n} {A : Ty α} (d : Derivation Φ Γ₀ Γ t A) (e : Derivation Φ Γ₀ Γ u A) :
+    AbortEquiv false Γ₀ Γ t u A ↔ ∀ ρ, prun d ρ = prun e ρ :=
+  ⟨fun h ρ => prun_of_abortEquiv d e h ρ, reflect_general_proof d e⟩
+
+/-- Soundness and completeness of the repaired equations for the compatible
+Freyd class, at every signature over `Ty α` and every bound context, with the
+empty free context. Argument and reply types are arbitrary. -/
+theorem abortEquiv_iff_valid_general {n : Nat} {Γ : BoundCtx (Ty α) n}
+    {t u : Tm Empty Φ n} {A : Ty α} (d : Derivation Φ Γ₀ Γ t A) (e : Derivation Φ Γ₀ Γ u A) :
+    AbortEquiv false Γ₀ Γ t u A ↔ Reply.Valid d e :=
+  ⟨valid_of_abortEquiv d e, fun h => reflect_general_proof d e (prun_of_valid h)⟩
+
+/-- Repaired LetIter is conservative over repaired LetCase at every bound context. -/
+theorem abortEquiv_of_letIter_general {n : Nat} {Γ : BoundCtx (Ty α) n}
+    {t u : Tm Empty Φ n} {A : Ty α} (d : Derivation Φ Γ₀ Γ t A) (e : Derivation Φ Γ₀ Γ u A)
+    (h : LetIter.LocallyNameless.AbortEquiv false (Ctx.nil : Ctx Empty (Ty α)) Γ
+      (Morphism.CaseIter.embed t) (Morphism.CaseIter.embed u) A) :
+    AbortEquiv false Γ₀ Γ t u A :=
+  (abortEquiv_iff_valid_general d e).mpr ((valid_iff_letIter d e).mpr h)
 
 /-! The statements below keep the signatures of the atom-free-reply slice; the
 reply hypothesis is no longer needed. -/
