@@ -121,6 +121,16 @@ theorem driveFrame_observed_iff (limits : Limits) (store next : Data.Store)
   Proofs.Servers.Redis.WireHistory.driveFrame_observed_iff
     limits store next id bytes rest request reply
 
+/-- A provenance-aware decoder receives the original input and the untouched
+suffix. The grammar receives exactly the consumed frame. -/
+theorem decodeLogUsingAt_iff {maxBulkLen : Nat} {Req Err : Type}
+    {decode : List Bytes → Bytes → Bytes → Except Err Req} {parses : Bytes → List Bytes → Req → Prop}
+    (agrees : ∀ argv frame rest request, decode argv (frame ++ rest) rest = .ok request ↔ parses frame argv request)
+    (client : Nat) (bytes : Bytes) (slots : List Slot) (calls : History Req) :
+    decodeLogUsingAt maxBulkLen decode client bytes slots = some calls ↔
+      DecodesUsingAt maxBulkLen parses client bytes slots calls :=
+  Proofs.Servers.Redis.WireHistory.decodeLogUsingAt_iff agrees client bytes slots calls
+
 /-- Exact framed-log decoding for any argv decoder that agrees with its grammar. -/
 theorem decodeLogWithAt_iff {maxBulkLen : Nat} {Req Err : Type} {decodeArgv : List Bytes → Except Err Req}
     {parses : List Bytes → Req → Prop}

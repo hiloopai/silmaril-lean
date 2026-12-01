@@ -127,25 +127,40 @@ abbrev ClientLog := WireHistory.ClientLog
 abbrev Decodes (limits : Limits) :=
   WireHistory.DecodesWithAt limits.maxBulkLen (Parses limits)
 
-def decodeClient (limits : Limits) (log : ClientLog) : Option (History Action) :=
+def decodeClientWith {Req : Type} (decode : Nat → Bytes → List WireHistory.Slot → Option (History Req))
+    (log : ClientLog) : Option (History Req) :=
   if log.slots.Pairwise (fun a b => a.invoked < b.invoked ∧ a.returned < b.returned) then
-    WireHistory.decodeLogWithAt limits.maxBulkLen (decode limits) log.client log.bytes log.slots
+    decode log.client log.bytes log.slots
   else none
 
-def decodeHistory (limits : Limits) (clients : List ClientLog) : Option (History Action) :=
+def decodeHistoryWith {Req : Type}
+    (decode : Nat → Bytes → List WireHistory.Slot → Option (History Req))
+    (clients : List ClientLog) : Option (History Req) :=
   if (clients.map WireHistory.ClientLog.client).Nodup then
-    (clients.mapM (decodeClient limits)).map List.flatten
+    (clients.mapM (decodeClientWith decode)).map List.flatten
   else none
+
+abbrev decodeClient (limits : Limits) :=
+  decodeClientWith (WireHistory.decodeLogWithAt limits.maxBulkLen (decode limits))
+
+abbrev decodeHistory (limits : Limits) :=
+  decodeHistoryWith (WireHistory.decodeLogWithAt limits.maxBulkLen (decode limits))
 
 /-- Frame bytes and occurrence metadata must be exhausted per client. The
 supplied execution order separately validates global IDs and event positions. -/
-def Framed (limits : Limits) (clients : List ClientLog) (history : History Action) : Prop :=
+def FramedWith {Req : Type}
+    (decodes : Nat → Bytes → List WireHistory.Slot → History Req → Prop)
+    (clients : List ClientLog) (history : History Req) : Prop :=
   (clients.map WireHistory.ClientLog.client).Nodup ∧ ∃ logs,
     List.Forall₂ (fun log calls =>
       log.slots.Pairwise (fun a b => a.invoked < b.invoked ∧ a.returned < b.returned) ∧
-      Decodes limits log.client log.bytes log.slots calls) clients logs ∧ history = logs.flatten
+      decodes log.client log.bytes log.slots calls) clients logs ∧ history = logs.flatten
 
-def tape : Schedule → History Action → Option (List Input)
+abbrev Framed (limits : Limits) := FramedWith (Decodes limits)
+
+/-- Fill the call positions of a supplied tape, preserving all advances and
+samples at their original positions. -/
+def tape {Req : Type} : Schedule → History Req → Option (List (ClockedSession.Event (Invocation Req)))
   | [], [] => some []
   | .call _ :: events, call :: calls => (tape events calls).map (ClockedSession.Event.call call :: ·)
   | .advance now :: events, calls => (tape events calls).map (ClockedSession.Event.advance now :: ·)
