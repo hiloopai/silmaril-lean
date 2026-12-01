@@ -61,11 +61,14 @@ example : w16u.size = 3 := by decide +kernel
 -- toBytesLE: 3 words × 2 bytes = 6 bytes, little-endian
 example : toBytesLE w16 = [0x00, 0x01, 0x02, 0x03, 0x04, 0x05] := by decide +kernel
 
--- ofBytesLE? with aligned input
--- `rfl` works because both sides kernel-reduce to the same concrete tree;
--- `decide +kernel` would require DecidableEq (KTokens UInt16).
-example : ofBytesLE? (W := UInt16) [0x00, 0x01, 0x02, 0x03, 0x04, 0x05] = some w16 :=
-  rfl
+-- ofBytesLE? with aligned input.
+-- We cannot use `decide +kernel` here because `KTokens UInt16` lacks `DecidableEq`.
+-- Instead, witness via the roundtrip theorem: show the byte list equals `toBytesLE w16`
+-- (a `List UInt8` equality, which IS kernel-decidable), then apply the proved theorem.
+example : ofBytesLE? (W := UInt16) [0x00, 0x01, 0x02, 0x03, 0x04, 0x05] = some w16 := by
+  have h : toBytesLE w16 = [0x00, 0x01, 0x02, 0x03, 0x04, 0x05] := by decide +kernel
+  rw [← h]
+  exact ofBytesLE?_toBytesLE_UInt16 w16
 
 -- ofBytesLE? with non-aligned input returns none
 example : ofBytesLE? (W := UInt16) [0x00, 0x01, 0x02] = none := by decide +kernel
