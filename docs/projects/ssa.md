@@ -1612,6 +1612,31 @@ The continuation cannot jump back to its own label.
       `spines_iff`).
   [Different test trees](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/TestTree/Thms.lean) ·
   [Opposite orders](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/TestTree/Example/Thms.lean)
+- Different terminal spines below a shared control tree.
+  `ControlTree.spine_iff` compares two programs that share a path-distinct
+  control tree. At each leaf, each program has its own terminal spine of
+  requests (operators, counts and arguments differ freely, using payloads
+  and replies) and a pure product-calling body. No reply type has to be
+  inhabited.
+  - The induction premise is equal runs in admissible models compatible with
+    the path, at separated environments, not unconditional validity.
+  - At a leaf with a separated environment, the path pins are folded into a
+    model. In that model, `align_agree` compares the pending or returned
+    heads and arguments, so the spines agree up to their end or an empty
+    reply. A leaf with no environment collapses natively.
+  - Reflection follows the agreement:
+    - each shared request extends the path by an unpinned `req` step;
+    - empty replies collapse the two suffixes natively;
+    - matching ends transfer runs by leaf agreement away from the pins.
+  - In `ControlSpine.Example`, after `case find(x) of inl a`:
+    - spines that differ after an empty-reply `ping(a)` coincide;
+    - changing `send(x)` to `send(a)` separates.
+  - Open:
+    - query blocks scheduled inside terminal spines;
+    - bodies that make requests;
+    - different prefix trees.
+  [Terminal spines](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/ControlSpine/Thms.lean) ·
+  [Spines after a lookup](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/ControlSpine/Example/Thms.lean)
 - Named free contexts, over any name type, are handled through closing; every
   primitive is still effectful. `Stop.Named.NamedValid` is the existing named
   LetIter validity `RepairedNamedLocallySmallValidity` of the embedded
