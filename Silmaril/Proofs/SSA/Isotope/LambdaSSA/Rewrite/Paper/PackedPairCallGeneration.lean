@@ -20,12 +20,13 @@ open CategoryTheory
 
 universe u v w
 
-variable {τ : Type u} [TypeFormers τ] {Φ : Type v} [HasTy Φ τ] {ε : Type w} [HasEff Φ ε] (pe : ε)
+variable {τ : Type u} [TypeFormers τ] {Φ : Type v} [HasTy Φ τ] {ε : Type w} [HasEff Φ ε] {pe : ε}
+  (p : Silmaril.Isotope.LambdaSSA.Region.Paper.WithAdministrativeReturns.WithGuardedTablePacking.WithPhaseUniformity.WithBoundEntryEta.WithInstructionFreeUniformity.Presentation (τ := τ) (Φ := Φ) pe)
 
 set_option hygiene false in
-local notation "S" => Silmaril.Isotope.LambdaSSA.Region.Paper.WithAdministrativeReturns.WithGuardedTablePacking.WithPhaseUniformity.WithBoundEntryEta.WithInstructionFreeUniformity.WithInstructionFreeDestructure.WithPairReturns.Eqv (τ := τ) (Φ := Φ) pe
+local notation "S" => p.Eqv
 set_option hygiene false in
-local notation "P" => presentation (τ := τ) (Φ := Φ) pe
+local notation "P" => p
 
 set_option backward.isDefEq.respectTransparency false in
 theorem generated_var : ∀ {Γ : VCtx τ} {i : Nat} {A : τ} (h : At Γ i A),
@@ -39,16 +40,16 @@ theorem generated_var : ∀ {Γ : VCtx τ} {i : Nat} {A : τ} (h : At Γ i A),
     generated_pack_weaken P Y _ (generated_var (Γ := Γ) (i := i) h)
 
 set_option backward.isDefEq.respectTransparency false in
-theorem generated_call (p : Φ) : ∀ {Γ : VCtx τ} {i : Nat} (h : At Γ i (instrSrc p)),
+theorem generated_call (r : Φ) : ∀ {Γ : VCtx τ} {i : Nat} (h : At Γ i (instrSrc r)),
     Generated S (packedBoundArrow S (Paper.UnaryReturn.returnOnce_valueBranches
-      (.op (f := p) (.var h) : Tm.HasType Γ (.op p (.var i)) (instrTrg p))).hasType)
+      (.op (f := r) (.var h) : Tm.HasType Γ (.op r (.var i)) (instrTrg r))).hasType)
   | [], _, h => by simp [At] at h
   | Y :: Γ, 0, h => by
     cases Option.some.inj h
-    exact generated_pack_head P (Paper.UnaryReturn.returnOnce_valueBranches (.op (f := p) (.var (i := 0) rfl)))
-      (generated_primitive_branchValue S p (.var (i := 0) rfl))
+    exact generated_pack_head P (Paper.UnaryReturn.returnOnce_valueBranches (.op (f := r) (.var (i := 0) rfl)))
+      (generated_primitive_branchValue S r (.var (i := 0) rfl))
   | Y :: Γ, i + 1, h =>
-    generated_pack_weaken P Y _ (generated_call p (Γ := Γ) (i := i) h)
+    generated_pack_weaken P Y _ (generated_call r (Γ := Γ) (i := i) h)
 
 set_option backward.isDefEq.respectTransparency false in
 theorem generated_newestPair (Γ : VCtx τ) (A B : τ) :
@@ -65,15 +66,20 @@ theorem generated_newestPair (Γ : VCtx τ) (A B : τ) :
   rw [e] at g
   exact g
 
+variable (includePair : ∀ {Δ : VCtx τ} {r s : Region Φ} {K : LCtx τ},
+  Paper.WithPairReturns.Step Δ r s K → p.Eqv Δ r s K)
+
 set_option backward.isDefEq.respectTransparency false in
+include includePair in
 /-- Every returned pair tree of calls on captured variables has a generated
-packed arrow, at an arbitrary capture. -/
-theorem generated_pack {Γ : VCtx τ} {t : Tm Φ} {A : τ} (h : CaptureCallTerm Γ t A) :
+packed arrow, at an arbitrary capture, in every presentation containing the
+pair-return rule. -/
+theorem generated_pack_of {Γ : VCtx τ} {t : Tm Φ} {A : τ} (h : CaptureCallTerm Γ t A) :
     Generated S (packedBoundArrow S (HasType.br (L := [A]) (ℓ := 0) rfl h.typed)) := by
   induction h with
-  | var h => exact generated_var pe h
-  | call p h =>
-    exact (generated_pack_return_iff P (.op (.var h)) _).2 (generated_call pe p h)
+  | var h => exact generated_var p h
+  | call q h =>
+    exact (generated_pack_return_iff P (.op (.var h)) _).2 (generated_call p q h)
   | @pair a b A B ha hb iha ihb =>
     have ta := ha.typed
     have tb := hb.typed
@@ -89,12 +95,19 @@ theorem generated_pack {Γ : VCtx τ} {t : Tm Φ} {A : τ} (h : CaptureCallTerm 
       apply toLeast P
       refine (bound P (HasType.br (L := [Silmaril.product A B]) (ℓ := 0) rfl (Tm.HasType.pair ta tb))).trans ?_
       exact .extra (Paper.UnaryReturn.returnOnce_valueBranches (.pair ta tb)).hasType hseq
-        (Or.inr (PairDestructureClosure.of_pairReturn pe (.seq ta tb)))
+        (Or.inr (includePair (.seq ta tb)))
     rw [eq]
     refine generated_pack_let P ta inner iha ?_
     refine generated_pack_let P tbw (.br rfl (.pair (.var (i := 1) rfl) (.var (i := 0) rfl))) ?_
-      (generated_newestPair pe _ A B)
+      (generated_newestPair p _ A B)
     exact generated_pack_weaken P A _ ihb
+
+/-- The specialization to the pair-return presentation. -/
+theorem generated_pack {ε : Type w} [HasEff Φ ε] (pe : ε) {Γ : VCtx τ} {t : Tm Φ} {A : τ}
+    (h : CaptureCallTerm Γ t A) :
+    Generated (Silmaril.Isotope.LambdaSSA.Region.Paper.WithAdministrativeReturns.WithGuardedTablePacking.WithPhaseUniformity.WithBoundEntryEta.WithInstructionFreeUniformity.WithInstructionFreeDestructure.WithPairReturns.Eqv (τ := τ) (Φ := Φ) pe)
+      (packedBoundArrow (Silmaril.Isotope.LambdaSSA.Region.Paper.WithAdministrativeReturns.WithGuardedTablePacking.WithPhaseUniformity.WithBoundEntryEta.WithInstructionFreeUniformity.WithInstructionFreeDestructure.WithPairReturns.Eqv (τ := τ) (Φ := Φ) pe) (HasType.br (L := [A]) (ℓ := 0) rfl h.typed)) :=
+  generated_pack_of (presentation pe) (fun h => PairDestructureClosure.of_pairReturn pe h) h
 
 section ExactValidity
 

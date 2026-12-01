@@ -30,6 +30,13 @@ theorem generated_pack_capture {Γ : VCtx τ} {t : Tm Φ} {A : τ} (h : CaptureC
     Generated (Eqv (τ := τ) (Φ := Φ) pe) (pack pe (HasType.br (L := [A]) (ℓ := 0) rfl h.typed)) :=
   Proofs.SSA.Isotope.LambdaSSA.Rewrite.Paper.PackedPairCallGeneration.generated_pack pe h
 
+/-- The same generation in every presentation that contains the pair-return rule. -/
+theorem generated_pack_capture_of {pe : ε} (p : WithInstructionFreeUniformity.Presentation (τ := τ) (Φ := Φ) pe)
+    (includePair : ∀ {Δ : VCtx τ} {r s : Region Φ} {K : LCtx τ}, Paper.WithPairReturns.Step Δ r s K → p.Eqv Δ r s K)
+    {Γ : VCtx τ} {t : Tm Φ} {A : τ} (h : CaptureCallTerm Γ t A) :
+    Generated p.Eqv (packedBoundArrow p.Eqv (HasType.br (L := [A]) (ℓ := 0) rfl h.typed)) :=
+  Proofs.SSA.Isotope.LambdaSSA.Rewrite.Paper.PackedPairCallGeneration.generated_pack_of p includePair h
+
 /-- Completeness for returned pair trees of calls at an arbitrary capture. -/
 theorem eqv_iff_valid_of_captureCall {κ : Type 1} {Ψ : Type} [HasTy Ψ (Ty κ)] [HasEff Ψ ε]
     {Γ : VCtx (Ty κ)} {t t' : Tm Ψ} {A : Ty κ} (h : CaptureCallTerm Γ t A) (h' : CaptureCallTerm Γ t' A) :
