@@ -120,16 +120,24 @@ comparison passes. Receipt and stream digests record input identity.
 The public reproduction above runs from the seed.
 [Checked predecessor boundary][predecessor]
 
-The checkpoint matched 383 ordered VERIFY or DEFINE records from
-9,391 through 9,773. The first pending record at that checkpoint was
-VERIFY 9,774, `LEMMA-FOR-FORCING-LOGIC.PROOFP-OF-GENERIC-EVALUATOR-BLDR`,
-with command SHA-256
-`ca9b526bab25627daabf71438bc93b1682093676a0b0ee6802fdf4919b5b63aa`
-and proof SHA-256
-`9e5ee7ac1a5369789212a4fd2fa5e4dd80520dc284e20f0f1af11576af56cac8`.
-The original 45-minute wall cap was extended to 9,000 s after 9,766
-accepted, in the same process with the original memory and disk bounds.
-Fidelity at 10,628 remains pending at this checkpoint.
+The final linked receipt matched all 1,238 ordered VERIFY or DEFINE
+records from 9,391 through the exact fidelity VERIFY at 10,628. Its
+trace SHA-256 is
+`e20e09a903cc938961e7aa75e24ba76665d38e7630976c04f242dd8b343f7974`.
+The initial 3,400 s watchdog exited 0 after 6,289.06 s at
+6,633,025,536 bytes sampled peak RSS. The same process continued under
+the 9,000 s total cap and exited 0 after 2,405 additional seconds.
+The combined sampled peak RSS was 15,343,022,080 bytes. Peak scratch
+disk was 12,629,313,536 bytes and the minimum free-space sample was
+438,718,271,488 bytes. The final transcript reports 1,352 arities,
+1,392 axioms and 9,276 theorems. The ordered receipt is kept outside
+the repository at `/work/out/milawa-lean-level8-blocks/ordered-terminal.json`.
+
+Measured checkpoints were 9,391 in 77 ms, 9,751 in 136,443 ms, 9,766
+in 2,164,894 ms, 9,999 in 681,044 ms, 10,280 in 12,242 ms, 10,285 in
+405,781 ms, 10,617 in 417,923 ms and 10,628 in 31 ms. This terminal
+receipt does not install Level 8 or establish the omitted-fidelity and
+same-appeal controls for a future native switch.
 
 The independent standalone positive through SWITCH 10,629 is already
 verified. This follow-up covers Lean predecessor admission and leaves
