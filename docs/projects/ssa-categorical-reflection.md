@@ -70,17 +70,38 @@ Hidden (anonymous or shadowed) slots are settled by
   terms fill the absorbed slots in place of names (`NamedContext.fill_abortEquiv`).
 - The condition cannot be dropped. `Named.Hidden` takes one anonymous slot of
   type `empty` and purity test `false`. `inl ()` and `inr ()` are valid there
-  (`valid`). The slot, absorbed as a bound variable, lets empty initiality
-  equate them, and with no names every admitted model is admitted for that
-  closed judgment (`valid_iff_closeTerm_eq`). Their classes differ
-  (`ofTerm_ne`), because the equations at that context are those of the empty
-  context, where interaction-tree evaluation separates the injections. Validity
-  therefore does not reflect along the projection that drops an
-  empty-denotation slot (`not_valid_toVisible`).
+  (`valid`): absorbed as a bound variable, the slot lets empty initiality
+  equate them. Their classes differ (`ofTerm_ne`), because the equations at
+  that context are those of the empty context, where interaction-tree
+  evaluation separates the injections. Validity therefore does not reflect
+  along the projection that drops an empty-denotation slot
+  (`not_valid_toVisible`).
 
-Whether completeness holds for hidden slots whose types have no pure
+Whether `Named.setoid` is complete for hidden slots whose types have no pure
 inhabitant but are not empty, for example base types, is not settled.
 [Factored context][iter-named-visible] · [Hidden empty slot][iter-named-hidden]
+
+For a quotient that is complete for the unchanged `Named.Valid` at every free
+context and name type, import
+`Silmaril.SSA.Isotope.LetIter.Categorical.Equations.Named.Ambient.Thms`.
+- `ambientSetoid` relates two terms when their closings have equal classes in
+  the empty-free-context quotient at the full `closedCtx Γ β`. Hidden slots
+  stay there as bound variables. The relation is the existing abort-sequencing
+  relation on the closings (`ambient_iff_abortEquiv`). It is a separate setoid:
+  `Named.setoid` and `Named.Valid` are unchanged.
+- `ofTermAmbient_eq_iff_valid` is soundness and completeness at every `Γ`.
+- The model classes coincide. A model is typing coherent for a name type
+  exactly when it is for anonymous contexts (`NamedContext.typingCoherent_iff_empty`):
+  a judgment in the empty context over `Empty` is one over `ν`, with the same
+  environment object and denotation. So every model admitted at `Γ` is
+  admitted for the closed judgment, and `Named.valid_iff_closeTerm_eq` holds at
+  every `Γ`.
+- `toAmbient` migrates named classes, and `ofTermAmbient_eq_of_equiv` migrates
+  historical derivations. With every hidden slot inhabited, in particular with
+  every slot visible, the two quotients agree (`toAmbient_injective`). At the
+  hidden empty slot the migration is strict (`Hidden.not_toAmbient_injective`).
+  `ambientClose_injective` embeds ambient classes in the closed classes.
+[Ambient quotient][iter-named-ambient]
 
 For exactly typed LambdaSSA regions over any `TypeFormers`, import
 `Silmaril.SSA.Isotope.LambdaSSA.Complete.Thms`. This is the recommended default
@@ -582,6 +603,7 @@ lake build --wfail \
 [iter-named-closing]: ../../Silmaril/SSA/Isotope/LetIter/Categorical/Syntactic/AbortSequence/Category/Model/NamedValidity/Thms.lean
 [iter-named-visible]: ../../Silmaril/SSA/Isotope/LetIter/Categorical/Equations/Named/Visible/Thms.lean
 [iter-named-hidden]: ../../Silmaril/SSA/Isotope/LetIter/Categorical/Equations/Named/Hidden/Thms.lean
+[iter-named-ambient]: ../../Silmaril/SSA/Isotope/LetIter/Categorical/Equations/Named/Ambient/Thms.lean
 [complete]: ../../Silmaril/SSA/Isotope/LambdaSSA/Complete/Thms.lean
 [complete-example]: ../../Silmaril/SSA/Isotope/LambdaSSA/Complete/Example/Thms.lean
 [free-code]: ../../Silmaril/SSA/Isotope/LambdaSSA/FreeCode/Thms.lean

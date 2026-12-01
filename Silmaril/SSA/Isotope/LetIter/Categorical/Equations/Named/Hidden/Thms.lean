@@ -2,6 +2,7 @@ module
 
 public import Silmaril.SSA.Isotope.LetIter.Categorical.Equations.Named.Hidden.Defs
 public import Silmaril.SSA.Isotope.LetIter.Categorical.Equations.Named.Visible.Thms
+public import Silmaril.SSA.Isotope.LetIter.Categorical.Equations.Named.Ambient.Thms
 import Silmaril.Proofs.SSA.Isotope.LetIter.Categorical.Equations.Named.Hidden
 
 /-! # Named validity is incomplete at a hidden empty slot
@@ -16,7 +17,8 @@ those at the empty context, and a direct interaction-tree evaluation separates
 So projecting the environment onto the selected slots does not reflect
 validity when a dropped slot has empty denotation, and `Named.complete` cannot
 drop its visibility premise. The sufficient condition
-`HiddenSlotsInhabited` fails here.
+`HiddenSlotsInhabited` fails here. The endpoints have equal ambient classes, so
+the migration `toAmbient` from the named quotient is strict.
 -/
 
 public section
@@ -57,5 +59,15 @@ theorem not_valid_toVisible : ¬ Valid false (toVisible left) (toVisible right) 
 /-- The hidden empty slot has no pure inhabitant. -/
 theorem not_hiddenSlotsInhabited : ¬ HiddenSlotsInhabited Bool false hiddenCtx :=
   fun inhabited => ofTerm_ne (complete_of_hiddenSlotsInhabited false inhabited valid)
+
+/-- The endpoints have equal ambient classes. -/
+theorem ofTermAmbient_eq : ofTermAmbient false left = ofTermAmbient false right :=
+  (ofTermAmbient_eq_iff_valid false).mpr valid
+
+/-- The named quotient is strictly finer than the ambient one here. -/
+theorem not_toAmbient_injective :
+    ¬ Function.Injective
+      (toAmbient (Φ := Bool) false (Γ := hiddenCtx) (β := .nil) (A := bool) (e := false)) :=
+  fun injective => ofTerm_ne (injective ofTermAmbient_eq)
 
 end Silmaril.Isotope.LetIter.LocallyNameless.Intrinsic.CategoricalEquations.Named.Hidden

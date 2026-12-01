@@ -5,6 +5,7 @@ import Silmaril.Proofs.SSA.Isotope.LetIter.Categorical.Syntactic.AbortSequence.C
 import Silmaril.SSA.Isotope.LetIter.Categorical.Context.Naturality.Thms
 import Silmaril.SSA.Isotope.LetIter.Categorical.AbortSequence.Thms
 import Silmaril.SSA.Isotope.LetIter.Categorical.Syntactic.AbortSequence.Category.Model.LocallySmallValidity.Thms
+import Silmaril.SSA.Isotope.LetIter.Categorical.Coherence.FreeContext.Thms
 
 open Silmaril.Isotope.LetIter.LocallyNameless (Tm Derivation HasType AbortEquiv)
 open CategoryTheory CategoryTheory.Limits
@@ -256,6 +257,53 @@ public theorem typingCoherent_named_of_closing
     TypingCoherent (ν := ν) J M Φ := by
   intro Δ n β t A d e
   exact (denote_eq_iff_closed J M d e).mpr (closed (closeDerivation d) (closeDerivation e))
+
+/-- View a judgment in the empty free context over `Empty` as one in the empty
+free context over `ν`. The environment object is the same. -/
+private def weakenDerivation :
+    {n : Nat} → {β : BoundCtx τ n} → {t : Tm Empty Φ n} → {A : τ} →
+      Derivation Φ (Ctx.nil : Ctx Empty τ) β t A →
+      Derivation Φ (Ctx.nil : Ctx ν τ) β (weakenNames t) A
+  | _, _, _, _, .fv (x := x) _ => x.elim
+  | _, _, _, _, .bv => .bv
+  | _, _, _, _, .op d => .op (weakenDerivation d)
+  | _, _, _, _, .let₁ d e => .let₁ (weakenDerivation d) (weakenDerivation e)
+  | _, _, _, _, .unit => .unit
+  | _, _, _, _, .pair d e => .pair (weakenDerivation d) (weakenDerivation e)
+  | _, _, _, _, .let₂ d e => .let₂ (weakenDerivation d) (weakenDerivation e)
+  | _, _, _, _, .inl d => .inl (weakenDerivation d)
+  | _, _, _, _, .inr d => .inr (weakenDerivation d)
+  | _, _, _, _, .case d e f =>
+    .case (weakenDerivation d) (weakenDerivation e) (weakenDerivation f)
+  | _, _, _, _, .abort d => .abort (weakenDerivation d)
+  | _, _, _, _, .iter d e => .iter (weakenDerivation d) (weakenDerivation e)
+
+omit [DecidableEq ν] in
+private theorem denote_weakenDerivation [DecidableEq ν]
+    {n : Nat} {β : BoundCtx τ n} {t : Tm Empty Φ n} {A : τ}
+    (d : Derivation Φ (Ctx.nil : Ctx Empty τ) β t A) :
+    denote J M (weakenDerivation (ν := ν) d) = denote J M d := by
+  induction d with
+  | @fv _ _ x _ _ => exact x.elim
+  | bv => rfl
+  | unit => rfl
+  | op _ ih | inl _ ih | inr _ ih | abort _ ih =>
+    simp only [weakenDerivation, denote, ih]
+  | pair _ _ iha ihb => simp only [weakenDerivation, denote, iha, ihb]
+  | let₁ _ _ iha ihb | let₂ _ _ iha ihb | iter _ _ iha ihb =>
+    simp only [weakenDerivation, denote, iha, ihb]
+    rfl
+  | case _ _ _ ihe ihl ihr =>
+    simp only [weakenDerivation, denote, ihe, ihl, ihr]
+    rfl
+
+/-- Coherence for one name type gives coherence for anonymous contexts. -/
+public theorem typingCoherent_empty_of_named
+    (named : TypingCoherent (ν := ν) J M Φ) :
+    TypingCoherent (ν := Empty) J M Φ :=
+  typingCoherent_empty_of_nil J M fun d e => by
+    rw [← denote_weakenDerivation (ν := ν) J M d, ← denote_weakenDerivation (ν := ν) J M e]
+    exact named _ _
 
 end Denotation
 

@@ -80,6 +80,20 @@ theorem typingCoherent_named_of_closing
     TypingCoherent (ν := ν) J M Φ :=
   DenotationProofs.typingCoherent_named_of_closing J M closed
 
+/-- Coherence for a name type gives coherence for anonymous contexts: a judgment
+in the empty free context over `Empty` is one over `ν` with the same
+environment object and denotation. -/
+theorem typingCoherent_empty_of_named
+    (named : TypingCoherent (ν := ν) J M Φ) :
+    TypingCoherent (ν := Empty) J M Φ :=
+  DenotationProofs.typingCoherent_empty_of_named J M named
+
+/-- A model is typing coherent for one name type exactly when it is for
+anonymous contexts, so the closed and named model classes coincide. -/
+theorem typingCoherent_iff_empty :
+    TypingCoherent (ν := ν) J M Φ ↔ TypingCoherent (ν := Empty) J M Φ :=
+  ⟨typingCoherent_empty_of_named J M, typingCoherent_named_of_closing J M⟩
+
 end Denotation
 
 section Reopening

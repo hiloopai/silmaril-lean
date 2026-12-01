@@ -22,9 +22,7 @@ public section
 
 namespace Silmaril.Isotope.LetIter.LocallyNameless.Intrinsic.CategoricalEquations.Named
 
-open CategoryTheory
-open Silmaril.Isotope.LetIter.Semantics.Categorical.Syntactic.NamedContext
-  (AllSlotsVisible prepend freeSlots closeTm closeDerivation denote_eq_iff_closed)
+open Silmaril.Isotope.LetIter.Semantics.Categorical.Syntactic.NamedContext (AllSlotsVisible)
 
 universe w u v r
 
@@ -144,26 +142,5 @@ theorem hiddenSlotsInhabited_of_visible (visible : AllSlotsVisible Γ) :
   fun i hidden => ((visible i).elim fun x hx => hidden x hx).elim
 
 end Validity
-
-section Anonymous
-
-variable {Γ : Ctx Empty τ} {a b : Term Φ Γ β A e}
-
-/-- With no names, every model admitted at `Γ` is admitted for the closed
-judgment, so equal closed classes give validity at `Γ`, hidden slots included. -/
-theorem valid_of_closeTerm_eq
-    (h : CategoricalEquations.ofTerm pe (closeTerm a) = CategoricalEquations.ofTerm pe (closeTerm b)) :
-    Valid pe a b := by
-  intro da db V C _ _ _ _ _ _ _ _ _ _ _ _ J _ _ M _ coherent shared pureInstr
-  exact (denote_eq_iff_closed J M da db).mpr (CategoricalEquations.sound pe h
-    (closeDerivation da) (closeDerivation db) J M coherent shared pureInstr)
-
-/-- With no names, named validity is exactly the closed class equality. -/
-theorem valid_iff_closeTerm_eq :
-    Valid pe a b ↔
-      CategoricalEquations.ofTerm pe (closeTerm a) = CategoricalEquations.ofTerm pe (closeTerm b) :=
-  ⟨fun h => CategoricalEquations.complete pe (valid_closeTerm pe h), valid_of_closeTerm_eq pe⟩
-
-end Anonymous
 
 end Silmaril.Isotope.LetIter.LocallyNameless.Intrinsic.CategoricalEquations.Named

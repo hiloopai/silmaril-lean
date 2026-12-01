@@ -24,7 +24,7 @@ open Silmaril.Isotope.LetIter.Semantics.Categorical
 open Silmaril.Isotope.LetIter.Semantics.Categorical.Syntactic (RepairedNamedLocallySmallValidity)
 open Silmaril.Isotope.LetIter.Semantics.Categorical.Syntactic.NamedContext
   (AllSlotsVisible SlotNames closeTm closeDerivation closeEnvIso visible_slotNames denote_close
-    nameIndexedSlots nameIndexedSlots_visible)
+    nameIndexedSlots nameIndexedSlots_visible denote_eq_iff_closed typingCoherent_empty_of_named)
 
 universe w u₁ u₂ v₁ v₂
 
@@ -135,6 +135,24 @@ theorem ofTerm_eq_iff_valid_nameIndexedSlots {types : List τ}
 theorem valid_closeTerm (h : Valid pe a b) :
     CategoricalEquations.Valid pe (closeTerm a) (closeTerm b) :=
   Proofs.valid_closeTerm pe h
+
+/-- Equal closed classes give validity at every free context, hidden slots
+included. A model admitted at `Γ` is coherent for every name type
+(`typingCoherent_empty_of_named`), so it is admitted for the closed judgment. -/
+theorem valid_of_closeTerm_eq
+    (h : CategoricalEquations.ofTerm pe (closeTerm a) = CategoricalEquations.ofTerm pe (closeTerm b)) :
+    Valid pe a b := by
+  intro da db V C _ _ _ _ _ _ _ _ _ _ _ _ J _ _ M _ coherent shared pureInstr
+  exact (denote_eq_iff_closed J M da db).mpr (CategoricalEquations.sound pe h
+    (closeDerivation da) (closeDerivation db) J M (typingCoherent_empty_of_named J M coherent)
+    shared pureInstr)
+
+/-- At every free context, named validity is exactly equality of the closed
+classes at the full closed context. -/
+theorem valid_iff_closeTerm_eq :
+    Valid pe a b ↔
+      CategoricalEquations.ofTerm pe (closeTerm a) = CategoricalEquations.ofTerm pe (closeTerm b) :=
+  ⟨fun h => CategoricalEquations.complete pe (valid_closeTerm pe h), valid_of_closeTerm_eq pe⟩
 
 /-- With every slot visible, closing also reflects validity. -/
 theorem valid_iff_valid_closeTerm (visible : AllSlotsVisible Γ) :
