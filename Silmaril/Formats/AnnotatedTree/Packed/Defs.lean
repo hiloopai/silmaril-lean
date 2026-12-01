@@ -10,9 +10,13 @@ A concrete, flat representation of the annotated trees of
 *"S-expressions, the nimrod way"* (<https://nim-lang.org/araq/sexpressions.html>):
 rather than a heap of pointer nodes, store the whole tree as one linear sequence
 of `Cell`s in pre-order, and give every interior node a **span** field — the
-number of cells its subtree occupies, this cell included — so a reader can skip a
-whole subtree in O(1). This file keeps that storage idea; it makes no claim that
-any concrete Lisp/Nim dialect is reproduced.
+number of cells its subtree occupies, this cell included. The span is the offset
+from a node cell to its next sibling, so with array-backed storage a reader skips
+a subtree by advancing the index (a single addition, O(1)). This file keeps that
+storage idea; it makes no claim that any concrete Lisp/Nim dialect is reproduced.
+The sequences here are Lean `List`s, so the offset split `flatten_drop_size` is
+`List.drop`, which is itself linear in the offset — the span is the random-access
+*index*, not an O(1) list operation.
 
 Reading it as S-expressions: take `Tok` to be the atoms and `Ann` to be the node
 tag (or source span), so a packed sequence is a tagged S-expression serialized
@@ -21,7 +25,8 @@ pre-order with subtree lengths.
 ## What is here
 
 * `Cell`, `flatten`/`flattenForest`: the pre-order encoding. The root cell's span
-  is exactly the subtree's cell count (`size`), so skipping is `List.drop span`.
+  is exactly the subtree's cell count (`size`), i.e. the offset to the next
+  sibling (`flatten_drop_size`; `List.drop` is linear, the offset is the index).
 * `decodeForest`/`decode`: the partial inverse, parsing a sequence back into a
   forest or a single tree by following spans.
 * `mapCellAnn`/`eraseCell` and `NaryTree.mapAnn`/`eraseAnn`: the tagged/untagged

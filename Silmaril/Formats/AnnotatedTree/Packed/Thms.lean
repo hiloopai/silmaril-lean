@@ -11,8 +11,9 @@ public section
 The checked facts about the pre-order packed encoding of `Packed.Defs`:
 
 * **length / span** — `flatten_length_eq_size` shows a node cell's span is exactly
-  its subtree's cell count, and `flatten_take_size`/`flatten_drop_size` are the
-  O(1) subtree skip the span field is for.
+  its subtree's cell count, so the span is the offset from a node cell to its next
+  sibling; `flatten_take_size`/`flatten_drop_size` are that offset split (an O(1)
+  index jump with array-backed storage; on the `List` here `List.drop` is linear).
 * **round trip** — `decode_flatten` (encode then decode), `flatten_injective`,
   `flattenForest_decodeForest` (decode then encode), and the two-sided
   `decode_eq_some_iff` characterizing the well-formed sequences as the `flatten`

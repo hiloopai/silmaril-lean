@@ -5,9 +5,13 @@ A concrete, flat representation of the annotated trees of
 following the storage idea of Araq's *"S-expressions, the nimrod way"*
 (<https://nim-lang.org/araq/sexpressions.html>): store a whole tree as one
 linear sequence of cells in pre-order, and give every interior node a **span**
-field — the number of cells its subtree occupies, this cell included — so a
-reader can skip a subtree in O(1). This reuses the Araq storage idea; it does not
-claim to reproduce any concrete Lisp or Nim dialect.
+field — the number of cells its subtree occupies, this cell included. The span is
+the offset from a node cell to its next sibling, so with array-backed storage a
+reader skips a subtree by advancing the index (a single addition, O(1)). This
+reuses the Araq storage idea; it does not claim to reproduce any concrete Lisp or
+Nim dialect. The sequences here are Lean `List`s, so the offset split is
+`List.drop`, which is linear in the offset — the span is the random-access index,
+not an O(1) list operation.
 
 Read as S-expressions, the token leaves are atoms and each node annotation is the
 node tag (or a source span), so a packed sequence is a tagged S-expression
@@ -43,8 +47,9 @@ span is **rejected**, not silently clamped.
 in [`Proofs`](../../Silmaril/Proofs/Formats/AnnotatedTree/Packed/Basic.lean):
 
 * `flatten_length_eq_size`: a node's span is its subtree's cell count.
-* `flatten_take_size` / `flatten_drop_size`: reading the span and advancing it
-  skips exactly one subtree (the O(1) skip the span field is for).
+* `flatten_take_size` / `flatten_drop_size`: the span is the offset to the next
+  sibling, and advancing it splits off exactly one subtree (an O(1) index jump
+  with array-backed storage; `List.drop` here is linear in the offset).
 * `decode_flatten`, `flatten_injective`, `flattenForest_decodeForest`, and the
   two-sided `decode_eq_some_iff`: decoding is a two-sided inverse of encoding, and
   the well-formed sequences are exactly the `flatten` images.
