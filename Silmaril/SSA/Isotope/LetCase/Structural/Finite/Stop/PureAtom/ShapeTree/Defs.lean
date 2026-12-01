@@ -42,6 +42,11 @@ ordinary test node on the key `f(s)`, so later calls of `f(s)` are the same
 pinned key and stay correlated with `b`. No new pure choice is made and no
 effect is moved.
 
+`pureReuse` lets the continuation of a bound pure call `let b = f(s) in k`
+call `f(s)` again anywhere, e.g. as a request argument after effects: `k` is
+`K` with a hole filled by `f(s)`, read as the same `K` with the hole filled
+by `b`. The repeated call is the bound value, not a new pure choice.
+
 `ShapeComp pe Γ A m` is the same for computations returning a symbol of type
 `A` (constructor trees over atom slots, e.g. a pair or injection built from
 nested reply payloads), or a bare effectful call `g(s)` returning its whole
@@ -138,6 +143,11 @@ inductive ShapeComp (pe : ε) : {n : Nat} → BoundCtx (Ty α) n → Ty α → T
       IsPure pe f → Simple A₁ → Simple B₁ → HasType Φ Γ₀ (Γ.snoc (.coprod A₁ B₁)) k A →
       (∀ sh : Shape (.coprod A₁ B₁), ShapeComp pe (sh.extend Γ).2 A (sh.open Γ k)) →
         ShapeComp pe Γ A (.let₁ (.op f s.term) k)
+  | pureReuse {n : Nat} {Γ : BoundCtx (Ty α) n} {A : Ty α} (f : Φ) (s : Symbol Γ (instrSrc (τ := Ty α) f))
+      {K : Tm Empty Φ (n + 2)} : IsPure pe f →
+      HasType Φ Γ₀ ((Γ.snoc (instrTrg (τ := Ty α) f)).snoc (instrTrg (τ := Ty α) f)) K A →
+      ShapeComp pe Γ A (.let₁ (.op f s.term) (K.instantiate (.bv 0))) →
+        ShapeComp pe Γ A (.let₁ (.op f s.term) (K.instantiate (Tm.op f s.term).lift))
   | abort {n : Nat} {Γ : BoundCtx (Ty α) n} {A : Ty α} {m : Tm Empty Φ n} :
       ShapeComp pe Γ .empty m → ShapeComp pe Γ A (.abort m)
   | dead {n : Nat} {Γ : BoundCtx (Ty α) n} {A : Ty α} {t : Tm Empty Φ n} (i : Fin n) :
@@ -177,6 +187,11 @@ inductive ShapeSrc (pe : ε) : {n : Nat} → BoundCtx (Ty α) n → Ty α → Tm
       IsPure pe f → Simple A → Simple B → HasType Φ Γ₀ (Γ.snoc (.coprod A B)) k C →
       (∀ sh : Shape (.coprod A B), ShapeSrc pe (sh.extend Γ).2 C (sh.open Γ k)) →
         ShapeSrc pe Γ C (.let₁ (.op f s.term) k)
+  | pureReuse {n : Nat} {Γ : BoundCtx (Ty α) n} {C : Ty α} (f : Φ) (s : Symbol Γ (instrSrc (τ := Ty α) f))
+      {K : Tm Empty Φ (n + 2)} : IsPure pe f →
+      HasType Φ Γ₀ ((Γ.snoc (instrTrg (τ := Ty α) f)).snoc (instrTrg (τ := Ty α) f)) K C →
+      ShapeSrc pe Γ C (.let₁ (.op f s.term) (K.instantiate (.bv 0))) →
+        ShapeSrc pe Γ C (.let₁ (.op f s.term) (K.instantiate (Tm.op f s.term).lift))
   | abort {n : Nat} {Γ : BoundCtx (Ty α) n} {C : Ty α} {m : Tm Empty Φ n} :
       ShapeComp pe Γ .empty m → ShapeSrc pe Γ C (.abort m)
   | dead {n : Nat} {Γ : BoundCtx (Ty α) n} {C : Ty α} {t : Tm Empty Φ n} (i : Fin n) :

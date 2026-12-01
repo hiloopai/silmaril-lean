@@ -12,7 +12,9 @@ input atom `x`:
   `case isOn(x) of inl _ ⇒ keep(r) | inr _ ⇒ ()`: the bound Boolean is a
   request argument, and the same key is called again after two effects;
 - `progB`: the same, testing `b` instead of calling `isOn(x)` again;
-- `progC`: the same as `prog`, sending `inl ()` instead of `b`.
+- `progC`: the same as `prog`, sending `inl ()` instead of `b`;
+- `progR`: the same as `prog`, sending `isOn(x)` instead of `b`: the bound
+  call is repeated as a request argument after `ping(x)`.
 -/
 
 @[expose] public section
@@ -61,5 +63,10 @@ abbrev body (v : Tm Empty PbOp 3) (t : Tm Empty PbOp 4) : Tm Empty PbOp 2 :=
 def prog : Tm Empty PbOp 1 := .let₁ (.op .isOn (.bv 0)) (body (.bv 1) (.op .isOn (.bv 3)))
 def progB : Tm Empty PbOp 1 := .let₁ (.op .isOn (.bv 0)) (body (.bv 1) (.bv 2))
 def progC : Tm Empty PbOp 1 := .let₁ (.op .isOn (.bv 0)) (body (.inl .unit) (.op .isOn (.bv 3)))
+def progR : Tm Empty PbOp 1 := .let₁ (.op .isOn (.bv 0)) (body (.op .isOn (.bv 2)) (.op .isOn (.bv 3)))
+
+/-- `body` with a hole for the sent value, over `x, b, h`. -/
+abbrev reuseHole : Tm Empty PbOp 3 :=
+  .let₁ (.op .ping (.bv 2)) (.let₁ (.op .send (.bv 1)) (.case (.op .isOn (.bv 4)) (keepT 2) .unit))
 
 end Silmaril.Isotope.LetCase.Structural.Finite.Stop.PureAtom.PureBindExample

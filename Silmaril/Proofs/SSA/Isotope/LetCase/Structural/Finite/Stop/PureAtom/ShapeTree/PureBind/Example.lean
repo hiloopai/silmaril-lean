@@ -265,4 +265,38 @@ theorem complete {u : Tm Empty PbOp 1} (hu : ShapeSrc (false : Bool) oneAtom .un
     AbortEquiv false Γ₀ oneAtom prog u .unit ↔ ValidAt false d₁ d₂ :=
   ShapeTreeProofs.src_iff pureSum d₁ d₂ prog_src hu
 
+section Reuse
+
+theorem reuseHole_typed : HasType PbOp Γ₀ (cB.snoc boolTy) reuseHole .unit :=
+  .let₁ (ControlLeavesProofs.reqTyped PbOp.ping (Symbol.var 2 () rfl : Symbol (cB.snoc boolTy) (.base ())))
+    (.let₁ (.op .bv) (.case (isOn_typed 4 rfl)
+      (keepTyped (Γ := ((((cB.snoc boolTy).snoc (.base ())).snoc .unit).snoc .unit)) 2 rfl) .unit))
+
+/-- **A repeated call is in the fragment.** `progR` sends `isOn(x)` again
+after `ping(x)`; `ShapeSrc.pureReuse` reads it as `b`. -/
+theorem progR_src : ShapeSrc (false : Bool) oneAtom .unit progR :=
+  .pureReuse PbOp.isOn (Symbol.var 0 () rfl : Symbol oneAtom (.base ())) isOn_pure reuseHole_typed prog_src
+
+/-- **The repeated call is the bound value.** -/
+theorem progR_prog : Equiv false Γ₀ oneAtom progR prog .unit :=
+  ShapeTreeProofs.pure_reuse PbOp.isOn (Symbol.var 0 () rfl : Symbol oneAtom (.base ())) isOn_pure reuseHole_typed
+
+theorem progR_typed : HasType PbOp Γ₀ oneAtom progR .unit :=
+  .let₁ (isOn_typed 0 rfl) (body_typed rfl (isOn_typed 2 rfl) (isOn_typed 3 rfl))
+
+/-- **Sending the repeated call differs from sending `inl ()`.** -/
+theorem progR_progC (d₁ : Derivation PbOp Γ₀ oneAtom progR .unit)
+    (d₂ : Derivation PbOp Γ₀ oneAtom progC .unit) : ¬ ValidAt false d₁ d₂ := fun h =>
+  let dP : Derivation PbOp Γ₀ oneAtom prog .unit :=
+    Classical.choice (Derivation.ofHasType (.let₁ (isOn_typed 0 rfl) kp_typed))
+  prog_progC dP d₂ (Bool.BoolProofs.validAt_trans
+    (validAt_of_abortEquiv dP d₁ (.equiv progR_prog.symm)) h)
+
+theorem completeR {u : Tm Empty PbOp 1} (hu : ShapeSrc (false : Bool) oneAtom .unit u)
+    (d₁ : Derivation PbOp Γ₀ oneAtom progR .unit) (d₂ : Derivation PbOp Γ₀ oneAtom u .unit) :
+    AbortEquiv false Γ₀ oneAtom progR u .unit ↔ ValidAt false d₁ d₂ :=
+  ShapeTreeProofs.src_iff pureSum d₁ d₂ progR_src hu
+
+end Reuse
+
 end Silmaril.Isotope.LetCase.Structural.Finite.Stop.PureAtom.PureBindExample.ExampleProofs

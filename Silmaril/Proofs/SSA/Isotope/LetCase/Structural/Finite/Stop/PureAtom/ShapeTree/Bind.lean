@@ -123,6 +123,8 @@ theorem comp_typed : {n : Nat} → {Γ : BoundCtx (Ty α) n} → {A : Ty α} →
   | bind _ hk _ ih _ => exact .let₁ ih hk
   | op g s _ => exact ControlLeavesProofs.reqTyped g s
   | pureBind f s htrg _ _ _ hk _ _ => exact .let₁ (opDerivation htrg s.derivation).toHasType hk
+  | pureReuse f s _ hK _ _ =>
+    exact .let₁ (ControlLeavesProofs.reqTyped f s) (hK.instantiate (ControlLeavesProofs.reqTyped f s).lift)
   | abort _ ih => exact .abort ih
   | dead _ _ ht => exact ht
 
@@ -197,6 +199,40 @@ theorem dead_tree {n : Nat} {Γ : BoundCtx (Ty α) n} (i : Fin n) (hi : Γ.get i
   let D : Derivation Φ Γ₀ Γ (.abort (.bv i)) C := Classical.choice (Derivation.ofHasType (.abort hx))
   refine ⟨.leaf, ⟨0, Fin.elim0, .abort (.bv i), D⟩, ?_, trivial, .abort .bv, trivial⟩
   exact DeadReplyProofs.dead_collapse (dead_ctx i hi) (Classical.choice (Derivation.ofHasType ht)) D
+
+section PureReuse
+
+omit [HasTy Φ (Ty α)] [HasEff Φ ε] in
+theorem reuse_subst {n : Nat} (e : Tm Empty Φ n) (K : Tm Empty Φ (n + 2)) :
+    (K.instantiate e.lift).instantiate e = (K.instantiate (.bv 0)).instantiate e := by
+  unfold Tm.instantiate
+  rw [Tm.bsubst_comp, Tm.bsubst_comp]
+  refine Tm.bsubst_congr (fun i => ?_) K
+  cases i using Fin.cases with
+  | zero =>
+    change (Tm.lift e).bsubst _ = e
+    unfold Tm.lift
+    rw [Tm.bsubst_rename]
+    exact Tm.bsubst_id e
+  | succ i => rfl
+
+/-- **A repeated pure call is the bound value.** For a declared-pure call
+with a symbolic argument, `let b = f(s) in K[f(s)]` is natively
+`let b = f(s) in K[b]`: both are `K` with `f(s)` for both holes
+(`letBeta`). -/
+theorem pure_reuse {n : Nat} {Γ : BoundCtx (Ty α) n} (f : Φ) (s : Symbol Γ (instrSrc (τ := Ty α) f))
+    (hf : IsPure pe f) {K : Tm Empty Φ (n + 2)}
+    (hK : HasType Φ Γ₀ ((Γ.snoc (instrTrg (τ := Ty α) f)).snoc (instrTrg (τ := Ty α) f)) K C) :
+    Equiv pe Γ₀ Γ (.let₁ (.op f s.term) (K.instantiate (Tm.op f s.term).lift))
+      (.let₁ (.op f s.term) (K.instantiate (.bv 0))) C := by
+  have he := ControlLeavesProofs.reqTyped f s
+  have hp : Pure pe (Tm.op f s.term : Tm Empty Φ n) := .op hf (Bool.BoolProofs.symbol_pure s)
+  have E₁ := Equiv.letBeta hp he (hK.instantiate he.lift)
+  have E₂ := Equiv.letBeta hp he (hK.instantiate (.bv : HasType Φ Γ₀ (Γ.snoc _) (.bv 0) _))
+  rw [reuse_subst] at E₁
+  exact E₁.trans E₂.symm
+
+end PureReuse
 
 section PureBind
 
@@ -410,6 +446,12 @@ theorem graft : {n : Nat} → {Γ' : BoundCtx (Ty α) n} → {A : Ty α} → {mt
     have ho : HasType Φ Γ₀ Γ' (.op f s.term) (.coprod A₁ B₁) := (opDerivation htrg s.derivation).toHasType
     have N : AbortEquiv pe Γ₀ Γ' _ _ C := .equiv (Equiv.bindLet ho hkm hK)
     exact ⟨T, F, N.trans E, o, r⟩
+  | @pureReuse n Γ' A f s K hf hK _ ih =>
+    intro m Γ W k hk KT
+    obtain ⟨T, F, E, o, r⟩ := ih W k hk KT
+    have N : AbortEquiv pe Γ₀ Γ' _ _ C :=
+      .equiv (Equiv.let₁ (pure_reuse f s hf hK) (.refl (hk.rename (W.up A))))
+    exact ⟨T, F, N.trans E, o, r⟩
   | @abort n Γ' A m₁ h₁ ih₁ =>
     intro m Γ W k hk KT
     have hK : HasType Φ Γ₀ (Γ'.snoc A) (k.rename (W.up A).toFun) C := hk.rename (W.up A)
@@ -475,6 +517,10 @@ theorem compile : {n : Nat} → {Γ : BoundCtx (Ty α) n} → {C : Ty α} → {t
     rw [rename_up_id] at E
     exact ⟨T, F, E, o, r⟩
   | pureBind f s htrg hf hA hB hk _ ih => exact pure_node f s htrg hf hA hB hk ih
+  | pureReuse f s hf hK _ ih =>
+    obtain ⟨T, F, E, o, r⟩ := ih
+    have N : AbortEquiv pe Γ₀ _ _ _ _ := .equiv (pure_reuse f s hf hK)
+    exact ⟨T, F, N.trans E, o, r⟩
   | @abort n Γ C m hm =>
     obtain ⟨T, F, E, o, r⟩ := graft hm (BoundCtx.Renaming.id Γ) (.abort (.bv 0)) (.abort .bv)
       (fun sh => nomatch sh)

@@ -41,7 +41,9 @@ the test node on the key `f(s)` (`pure_node`): `k` is its dispatch, sum
 eta moves the call into a `case` on the key, and the inner `case` reduces on
 the known injection; later calls of `f(s)` are the same pinned key. This
 also holds inside a returning computation (`ShapeComp.pureBind`, by
-`bindLet` and `open_let` into `graft`).
+`bindLet` and `open_let` into `graft`). A bound pure call repeated in its
+continuation, in any position, is read as the bound value (`pureReuse`,
+`pure_reuse`).
 
 The proof (`ShapeTreeProofs.main`) runs top-down under a typed path closure,
 by induction on the number of tests and requests, where a request counts
@@ -65,8 +67,9 @@ Restrictions: keys and request arguments are symbols (no nested calls such
 as `f(g(x))`); leaves are returns (pure, product-calling bodies); bound
 computations return symbols or the whole reply of a bare request; a pure
 call result can be bound only when its type is a sum of atoms or unit
-(`Simple`), so compound pure results (products, nested sums) and nested or
-non-symbol call arguments are not covered; `abort` only on a
+(`Simple`), so compound pure payloads (products, nested sums) are not
+inspected, and nested or non-symbol call arguments are covered only as a
+repeat of a bound pure call; `abort` only on a
 computation of type `empty` or in a dead context; a bound input slot of
 compound type is inspected only through `OpenPair` (`ShapeTree.Open`); loops are outside
 LetCase. The witnesses carry

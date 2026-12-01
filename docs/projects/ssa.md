@@ -2092,6 +2092,15 @@ The continuation cannot jump back to its own label.
     `let b = isOn(x) in r ← ping(x); s ← send(b); case isOn(x) of …` is
     natively the same with `case b`, and sending `b` differs from sending
     `inl ()`.
+  - Repeated pure calls (`ShapeSrc.pureReuse`, `ShapeComp.pureReuse`): in
+    `let b = f(s) in K[f(s)]` with `f` declared pure, the repeated call is
+    natively `b` (`pure_reuse`, by `letBeta` on both sides), anywhere in the
+    continuation, e.g. as a request argument after effects. Compound pure
+    payloads are not covered yet: inspecting the payload of `f(s) : A + B`
+    with compound `A` needs a closure step pinning `f(s)` to a symbolic
+    injection `inl (shape symbol)`, while every closure pin today is an
+    injection of a variable (`ShapeK`), on which the control-tree pruning
+    (`rnd`, `termQ_rnd`, `keysOK_of_size`) relies.
   - Compound input slots (`ShapeTree.Open`): `OpenPair` is a witness for
     comparing two source terms whose context has compound slots: at chosen
     non-atom slots, both terms are exchanged (`exchangeFun`, now in the
