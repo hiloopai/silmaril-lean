@@ -90,6 +90,10 @@ structure MediaType where
   params : List (String × String) := []
   deriving DecidableEq, Repr
 
+/-- RFC 6532 §3.7 registers this type/subtype with no parameters. -/
+def MediaType.isMessageGlobal (m : MediaType) : Bool :=
+  m.major == "message" && m.minor == "global"
+
 def parameters? : List Lexeme → Option (List (String × String))
   | [] => some []
   | .punct ';' :: .atom a :: .punct '=' :: v :: rest => do

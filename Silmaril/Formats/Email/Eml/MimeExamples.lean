@@ -148,4 +148,46 @@ theorem whole_mime : Reads {} eml (.mime outer mixed result) := by
   exact .cons (f := digestPart) (by checked_part) digest_body
     (.cons (f := globalPart) (by checked_part) global_body .nil)
 
+/-- The bytes 00 FF are a binary MIME body, including a non-UTF-8 byte.
+They require a compatible outer carrier even with entirely ASCII headers. -/
+def binaryFields := [checked "From" " a@b", checked "Date" " 1 Jan 1970 00:00:00 +0000",
+  checked "MIME-Version" " 1.0", checked "Content-Type" " application/octet-stream",
+  checked "Content-Transfer-Encoding" " binary"]
+def binaryReading := reading binaryFields (some [0, 255])
+def binaryWire := bytes ("From: a@b\r\nDate: 1 Jan 1970 00:00:00 +0000\r\nMIME-Version: 1.0\r\n" ++
+  "Content-Type: application/octet-stream\r\nContent-Transfer-Encoding: binary\r\n\r\n") ++ [0, 255]
+def binaryHeaders : Entity.Headers where
+  version := some Entity.version10
+  media := some ⟨"application", "octet-stream", []⟩
+  mechanism := some "binary"
+
+theorem binary_mime : Reads { carrier := some .binary } binaryWire
+    (.mime binaryReading binaryHeaders (.leaf .declared [0, 255])) := by
+  refine .mime (Or.inl rfl) ⟨frame binaryReading,
+    ⟨⟨by decide +kernel, by decide +kernel, by decide +kernel⟩,
+      ⟨⟨by decide +kernel, ⟨by decide +kernel, by decide +kernel⟩,
+        ⟨rfl, by decide +kernel, by decide +kernel⟩, fun h hm => (fields_ok hm).1⟩,
+        fun h hm => (fields_ok hm).2, by decide +kernel⟩, ⟨by decide +kernel, nofun⟩, rfl⟩,
+    .leaf (k := .binary) (by decide +kernel) (Transfer.decode?_iff.mp (by decide +kernel))⟩
+
+theorem binary_rejects_seven_bit {r h v} : ¬ Reads {} binaryWire (.mime r h v) := by
+  intro d
+  cases d with | mime outer _ => exact (by decide +kernel : ¬ Transfer.Domain.sevenBit.Accepts binaryWire) outer
+
+/-- A body part may itself supply the only direct international header.
+Its typed Content-Description comes from the part bytes after splitting. -/
+def desc : Message.Header := ⟨field "Content-Description" "☃", Unstructured.scalars [(none, bytes "☃")] []⟩
+def descFrame : Entity.Frame := ⟨bytes "Content-Description:☃\r\n", [⟨"Content-Description", "☃"⟩], some [65]⟩
+def descHeaders : Entity.Headers := { description := some "☃", internationalValues := true }
+def descValue : Entity.Content Message.Reading := .leaf textUse [65]
+
+theorem international_part : Entity.PartEntity utf .ordinary descFrame.octets descHeaders descValue ∧
+    (Entity.Content.multipart .mixed [(descHeaders, descValue)]).InternationalPart := by
+  refine ⟨⟨descFrame, ⟨⟨rfl, by decide +kernel, by decide⟩, ⟨[desc], .current, by decide +kernel,
+    by decide +kernel, ?_⟩, ⟨by decide +kernel, nofun⟩⟩, .leaf (k := .sevenBit) (by decide)
+    (Transfer.decode?_iff.mp (by decide))⟩, 1, rfl⟩
+  intro h hm
+  obtain rfl := List.mem_singleton.mp hm
+  exact ⟨⟨by decide, ⟨rfl, by decide⟩, rfl, snow_valid.2.2.2⟩, rfl⟩
+
 end Silmaril.Formats.Email.Eml.MimeExamples

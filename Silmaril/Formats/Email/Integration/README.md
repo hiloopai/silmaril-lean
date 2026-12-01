@@ -21,7 +21,7 @@ equality between different blocks is never used to infer byte equality.
 
 ## IMF hook
 
-Supply `ImfHook Tree` with `parse : ByteArray → Option Tree` and
+The [whole-file adapter](../README.md) supplies `Eml.hook` for the supported plain-text profile. For a different profile, supply `ImfHook Tree` with `parse : ByteArray → Option Tree` and
 `project : Tree → Option Dasl.Mail`. Here `Mail` is
 `Schema.Message String Int64 String Unit`. The accepted relation is exactly
 `∃ t, parse bytes = some t ∧ project t = some m`. Either stage may reject.

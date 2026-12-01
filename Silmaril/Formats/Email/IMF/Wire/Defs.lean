@@ -10,9 +10,7 @@ namespace Silmaril.Formats.Email.IMF.Wire
 
 open FieldValues
 
-/-- RFC 5322 whole messages. The UTF-8 alphabet is independently available
-for framing and lexical/address leaves. FieldValues.unstructured has ASCII
-VCHAR witnesses, so the whole-message instance deliberately selects ASCII. -/
+/-- RFC 5322 whole messages on the ASCII alphabet. -/
 def grammar : Message.Grammar := ⟨framed .ascii, lexicon .ascii, address .ascii⟩
 
 /-- Input labels are ordinary bytes. An empty or non-atext label fails the

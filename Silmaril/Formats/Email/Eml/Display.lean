@@ -100,6 +100,10 @@ def sameAddress (e : Wire.Encoding) (f : Wire.AddressForm) :
   | .blind, .addresses a more => f.meaning e = .addressList a more
   | _, _ => False
 
+def keywordSpan : (r : Message.Rule) → r.Witness → Octets → Prop
+  | .keywords, k, span => span ∈ k.phraseBytes
+  | _, _, _ => False
+
 /-- Display in a particular header occurrence of the whole reading. The
 unstructured branch uses a field allowlist. The structured branch can only
 visit a display phrase or its outer comments in a checked address tree. -/
@@ -111,5 +115,9 @@ inductive At (q : Eml.Profile) (wire : Octets) (v : Interpretation) :
       (form.piece q.alphabet).valid q.production → (form.piece q.alphabet).source = h.raw.body →
       sameAddress q.alphabet form h.raw.tag.rule h.witness →
       ds ∈ formRuns q.alphabet form → At q wire v h ds
+  | keyword {h ds} (name : Wire.DisplayName) : Reads q wire v → h ∈ v.message.layout.headers →
+      (name.piece q.alphabet).valid q.production →
+      keywordSpan h.raw.tag.rule h.witness (name.piece q.alphabet).source →
+      ds ∈ nameRuns q.alphabet name → At q wire v h ds
 
 end Silmaril.Formats.Email.Eml.Display

@@ -68,6 +68,9 @@ them, writes a canonical SQLite database and a static page that explores it. The
 silmaril's own project is published from `main` at
 <https://hiloopai.github.io/silmaril-lean/> (`.github/workflows/pages.yml`).
 
+The [email guide](Silmaril/Formats/Email/README.md) covers whole .eml readings,
+MIME content trees and verified mailbox queries.
+
 ## Check and explore
 
 `make check` compiles every included Lean library module, builds the tools and

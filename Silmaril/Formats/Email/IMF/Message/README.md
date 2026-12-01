@@ -71,7 +71,7 @@ shared inputs are complete lists of original octets. [Interface](Framing.lean)
    body it must recognize §3.5 text lines (including the optional final
    partial line) or the added §4.1 obs-body language on receipt. The
    distinction between an absent separator and a present empty body is exact.
-2. `lexicon` implements the nine whole-span leaves of the public field-value
+2. `lexicon` implements the whole-span leaves of the public field-value
    contract. FWS and CFWS consume their entire production and return empty
    content. This also governs the CFWS-only and null-slot Bcc forms.
    [Lexical contract](../FieldValues/README.md#adapter-for-a-complete-grammar)

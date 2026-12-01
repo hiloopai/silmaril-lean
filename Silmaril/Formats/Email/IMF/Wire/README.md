@@ -13,7 +13,7 @@ including the calendar and zone checks for Date. [API](Thms.lean) · [Message co
 | Call | Contract |
 | --- | --- |
 | `frame? encoding profile bytes` | Executable physical and section checks returning a `Message.Frame`. `frame_iff` characterizes success in both directions. `scan_wire` proves byte-for-byte reassembly from the scanner itself. All message readings of the same bytes share one frame, even across profiles and editions (`frame_unique`). |
-| `(lexicon enc).reads p term source value` | One entire lexical production with significant octets. `lexicon_reads_iff` gives a finite concrete witness in either direction for all nine FieldValues terminals. |
+| `(lexicon enc).reads p term source value` | One entire lexical production with significant octets. `lexicon_reads_iff` gives a finite concrete witness in either direction for all FieldValues terminals. |
 | `address enc p source result` | One entire mailbox, mailbox-list, address or address-list, as selected by the result constructor. `address_receive` preserves that result. `reads_receive` preserves the entire message reading on the same bytes. `address_language_strict` and `message_language_strict` prove proper inclusion after existentially quantifying all readings. |
 | `readSimpleAddress? bytes` and `SimpleAddress.generate?` | Executable ASCII dot-atom addr-spec subset. Supply dotted local and domain labels to generate, or supply original octets to recognize. Success embeds the exact input as the significant mailbox in a singleton list. |
 | `generateMessage? date author body` | Returns a reading with canonical Date and From field names, the rendered modern date, the checked address and the optional exact body. Uses nonempty WSP for date whitespace leaves. `generate_sound` proves both `Reads` and `Interpretable` for the output on `reading.frame.wire`. |
@@ -67,11 +67,7 @@ comments, folded quoted strings, received paths, body presence and the simple
 generators. [Examples](Examples.lean) · [Strictness proofs](../../../../Proofs/Formats/Email/IMF/Wire/Strict.lean)
 
 The full address and message languages are declarative. Framing and the
-simple subset are executable. The whole-message instance uses ASCII because
-the existing unstructured-field witness stores an ASCII VCHAR. End-to-end
-RFC 6532 unstructured fields require extending that witness. MIME and
-encoded-word interpretation, SMTP/IDNA validation, and CAS or application
-integration have separate contracts. [Definitions](Defs.lean)
+simple subset are executable. The ASCII grammar and UTF-8 leaves also power the [whole .eml entry point](../../README.md), including direct internationalized unstructured fields.
 
 ```sh
 lake build --wfail +Silmaril.Formats.Email.IMF.Wire.Audits

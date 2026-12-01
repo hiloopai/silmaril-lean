@@ -64,8 +64,11 @@ def Layout.form : Layout → Form
   | .current .. => .current
   | .obsolete .. => .obsolete
 
-def Layout.Valid (p : Profile) : Layout → Prop
-  | .current bs xs => bs.all Block.valid ∧ xs.all (·.tag.regular) ∧ cardinality xs .date .from_ .sender
+/-- RFC 2046 §5.2.1 relaxes the minimum field set of an encapsulated
+message. All block and upper-bound checks still apply. -/
+def Layout.Valid (p : Profile) (layout : Layout) (required : Bool := true) : Prop :=
+  match layout with
+  | .current bs xs => bs.all Block.valid ∧ xs.all (·.tag.regular) ∧ cardinality xs .date .from_ .sender required
   | .obsolete _ => p = .receive
 
 structure Reading where
@@ -76,9 +79,12 @@ def Reading.frame (r : Reading) : Frame := ⟨r.layout.headers.map Header.raw, r
 
 /-- A whole-source reading. The framing adapter sees the *same* ordered raw
 fields, separator and body as the dispatch and layout checks. -/
-def Reads (G : Grammar) (p : Profile) (e : Edition) (wire : Octets) (r : Reading) : Prop :=
-  r.frame.wire = wire ∧ G.framed p r.frame ∧ r.layout.Valid p ∧
+def ReadsWith (required : Bool) (G : Grammar) (p : Profile) (e : Edition) (wire : Octets)
+    (r : Reading) : Prop :=
+  r.frame.wire = wire ∧ G.framed p r.frame ∧ r.layout.Valid p required ∧
   ∀ h ∈ r.layout.headers, h.Valid G p e r.layout.form
+
+abbrev Reads := ReadsWith true
 
 def Accepts (G : Grammar) (p : Profile) (e : Edition) (wire : Octets) : Prop :=
   ∃ r, Reads G p e wire r

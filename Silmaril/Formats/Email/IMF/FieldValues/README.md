@@ -29,7 +29,7 @@ the latter is held for document update. [RFC 5322 §3.6](https://www.rfc-editor.
 
 ## Adapter for a complete grammar
 
-`Wire.lexicon .ascii` implements all nine terminals below on RFC 5322
+`Wire.lexicon .ascii` implements the terminals below on RFC 5322
 octets. `Wire.lexicon_reads_iff` exposes a concrete witness for each such
 reading. [Wire adapter](../Wire/README.md)
 
@@ -45,6 +45,7 @@ relations recognize exactly the specified leaves with the meanings below. [Contr
 
 | Terminal | Adapter obligation |
 | --- | --- |
+| `vchar` | One entire visible character with identical source and value, including one UTF-8 scalar in the internationalized profile |
 | `fws`, `cfws` | Recognize one entire nonempty production, returning `[]`. Optionality belongs to the enclosing field. Use corrected obs-FWS for receipt |
 | `word`, `dotAtomText`, `dtext` | One complete word (atom or quoted-string), one unpadded dot-atom-text with identical content, or one dtext production. Receive dtext includes obs-dtext, which can consume a whole quoted-pair. Supply the interpreted word or dtext content |
 | `localPart`, `domain` | Supply the profile's full address subproduction and its significant octets. Remove syntactically invisible CFWS, interpret quoted content and retain domain-literal brackets to agree with the no-fold-literal observation |

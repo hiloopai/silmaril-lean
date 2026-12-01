@@ -1,6 +1,7 @@
 module
 
 import all Init.Data.List.SplitOn.Basic
+import all Init.Data.String.Defs
 import all Std.Time.Date.Unit.Weekday
 import all Std.Time.Date.Unit.Month
 import all Std.Time.Date.Unit.Year
@@ -70,6 +71,12 @@ def secondMail : Dasl.Mail where
 
 theorem independent_plain : hook.mail? secondWire = some secondMail := by decide +kernel
 
+def otherSpelling := ("from: a@b\r\nSender: s@b\r\nTo: list@b\r\n" ++
+  "Date: Thu, 1 Jan 1970 00:00:00 +0000\r\n\r\nA\r\nB").toUTF8
+
+theorem parsed_collision : original ≠ otherSpelling ∧ hook.mail? original = hook.mail? otherSpelling :=
+  ⟨by decide +kernel, original_parses.trans (by decide +kernel)⟩
+
 theorem failures :
     (Plain.parse? ("From:a@b\r\nDate: 31 Feb 2000 01:02:03 +0000\r\n").toUTF8).isNone ∧
     (Plain.parse? ("From:a@b\r\nFrom:c@d\r\nDate: 1 Jan 1970 00:00:00 +0000\r\n").toUTF8).isNone ∧
@@ -82,8 +89,9 @@ theorem obsolete_only :
   · intro h mem
     simp [legacy, Message.Layout.headers] at mem
     rcases mem with rfl | rfl <;> decide +kernel
-  · rintro ⟨r, .plain hr _ _⟩
-    exact Wire.Examples.legacy_modern_rejected _ ⟨r, hr⟩
+  · rintro ⟨r, h⟩
+    cases h with
+    | plain hr _ _ => exact Wire.Examples.legacy_modern_rejected _ ⟨r, hr⟩
 
 def utfFrom : Message.Header := ⟨field "From" "é@例.test", Message.AddressReading.mailboxList (bytes "é@例.test") []⟩
 def direct : Message.Reading := ⟨.current [] [oldDateField, utfFrom, snow], some (bytes "本文")⟩
@@ -106,7 +114,16 @@ theorem direct_utf8 : Reads { alphabet := .utf8 } directWire (.plain direct) := 
 theorem direct_rejects_ascii (p : FieldValues.Profile) :
     Wire.frame? .ascii p directWire = none := by cases p <;> decide +kernel
 
+theorem body_only_is_not_global {ctx h w m use payload} :
+    ¬ Mime.Entity.Body MimeExamples.ascii ctx h w
+      (.globalMessage m {} (.leaf use payload)) := by
+  intro body
+  obtain high | ⟨depth, high⟩ := global_headers body
+  · contradiction
+  · cases depth <;> contradiction
+
 theorem boundaries :
+    (project? MimeExamples.outer).isNone ∧
     Entity.plan? .conforming (reader {}).caps .ordinary
       { media := some ⟨"message", "rfc822", []⟩, mechanism := some "base64" } = none ∧
     Transfer.decode? .strictWire .base64 (bytes "!YQ==") = none ∧

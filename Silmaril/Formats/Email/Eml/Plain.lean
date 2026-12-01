@@ -117,8 +117,11 @@ def checkedHeader? (raw : RawField) : Option CheckedHeader := do
     return ⟨h, ⟨ok.1, ⟨ok.2.1, ok.2.2.1⟩, ok.2.2.2.1, matched⟩, ok.2.2.2.2⟩
   else none
 
+def supportedTag (t : Tag) : Bool :=
+  [Tag.date, .from_, .sender, .to, .cc, .replyTo, .bcc, .subject].contains t
+
 def header? (raw : RawField) : Option CheckedHeader := do
-  guard ([Tag.date, .from_, .sender, .to, .cc, .replyTo, .bcc, .subject].contains raw.tag)
+  guard (supportedTag raw.tag)
   checkedHeader? raw
 
 /-- Sound by construction. A successful frame supplies the exact byte equality.

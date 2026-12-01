@@ -134,7 +134,7 @@ inductive Plan where
 def plan? (policy : LabelPolicy) (caps : Capabilities) (ctx : Context) (h : Headers) : Option Plan := do
   let k ← Encoding.ofField? h.mechanism
   let m := effectiveType ctx h
-  if caps.messageGlobal && m.major == "message" && m.minor == "global" then
+  if caps.messageGlobal && m.isMessageGlobal then
     guard m.params.isEmpty
     if k.disposition == .applicationOctetStream then return .opaque
     return .globalMessage k

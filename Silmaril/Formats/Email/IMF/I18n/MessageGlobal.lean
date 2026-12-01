@@ -31,7 +31,7 @@ def GlobalPayload (message : EncRel Octets HeaderValues) (payload : Octets) : Pr
 /-- RFC 6532 registers message/global with no parameters. MIME supplies
 case-normalized major/minor names. Parameter handling belongs to MIME. -/
 def isMessageGlobal (m : Entity.MediaType) : Bool :=
-  m.major == "message" && m.minor == "global"
+  m.isMessageGlobal
 
 /-- §3.5 lifts the composite restriction for this subtype. Permission for a
 CTE label is independent of decoder support and of the label's wire domain. -/

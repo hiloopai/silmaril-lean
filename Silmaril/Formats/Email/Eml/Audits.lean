@@ -8,6 +8,7 @@ import all Silmaril.Formats.Email.Eml.Projection
 import all Silmaril.Formats.Email.Eml.Thms
 import all Silmaril.Proofs.Formats.Email.Eml.Basic
 import all Silmaril.Formats.Email.Eml.MimeExamples
+import all Silmaril.Formats.Email.Eml.DisplayExamples
 import all Silmaril.Formats.Email.Eml.Examples
 import Silmaril.Formats.Email.IMF.FieldValues.Audits
 import Silmaril.Formats.Email.IMF.I18n.Audits
@@ -28,7 +29,7 @@ open Lean Elab Command in
 run_cmd do
   let env := (← getEnv).setExporting false
   let permitted := [`propext, `Classical.choice, `Quot.sound]
-  let mut count := 0
+  let mut count : Nat := 0
   let mut used : NameSet := {}
   for (n, _) in env.constants do
     let some idx := env.getModuleIdxFor? n | continue

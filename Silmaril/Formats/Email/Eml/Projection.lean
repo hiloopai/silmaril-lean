@@ -35,7 +35,9 @@ def displayString? (xs : List EncodedWord.Display) : Option String := do
 /-- From an accepted plain tree. Preserve body CRLF and header address
 order. The DASL object chooses its own body policy after this projection. -/
 def project? (r : Message.Reading) : Option Dasl.Mail := do
-  let findField := fun t => r.layout.headers.find? (·.tag == t)
+  let .current [] hs := r.layout | none
+  guard (hs.all (Plain.supportedTag ·.tag) && Message.cardinality hs .date .from_ .sender)
+  let findField := fun t => hs.find? (·.tag == t)
   let stamp ← utcSecond? (← findField .date)
   let authors ← addresses r .from_
   let subject ← (findField .subject).mapM fun h => do displayString? (← Display.headerText? h)

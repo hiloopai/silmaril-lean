@@ -25,8 +25,9 @@ structure Profile where
 def Profile.mimeDomain (q : Profile) : Transfer.Domain :=
   q.carrier.getD (if q.alphabet == .ascii then .sevenBit else .eightBit)
 
-def grammar (e : Wire.Encoding) : Message.Grammar :=
-  ⟨Wire.framed e, Wire.lexicon e, Wire.address e⟩
+def grammar : Wire.Encoding → Message.Grammar
+  | .ascii => Wire.grammar
+  | .utf8 => ⟨Wire.framed .utf8, Wire.lexicon .utf8, Wire.address .utf8⟩
 
 /-- At a MIME boundary the CTE controls the body domain. Scan the complete
 bytes, then apply IMF line and character restrictions to the header section. -/
@@ -52,20 +53,10 @@ def isMimeField (f : Message.RawField) : Bool :=
   let name := f.name.map lowerAscii
   name == "mime-version".toUTF8.data.toList || "content-".toUTF8.data.toList.isPrefixOf name
 
-/-- The §5.2.1 embedded grammar relaxes the required regular fields.
-MessageFrame checks for at least one of From, Subject and Date. -/
-def EmbeddedLayout (p : FieldValues.Profile) : Message.Layout → Prop
-  | .current bs hs => bs.all Message.Block.valid ∧ hs.all (·.tag.regular) ∧
-      Message.cardinality hs .date .from_ .sender false
-  | .obsolete _ => p = .receive
-
+/-- RFC 2046 §5.2.1 relaxes the required regular fields. MessageFrame
+checks for at least one of From, Subject and Date in an embedded message. -/
 def MessageSyntax (q : Profile) (role : Entity.MessageRole) (src : Octets) (r : Message.Reading) : Prop :=
-  let g := mimeGrammar q.alphabet
-  match role with
-  | .top => Message.Reads g q.production q.edition src r
-  | .embedded =>
-    r.frame.wire = src ∧ g.framed q.production r.frame ∧ EmbeddedLayout q.production r.layout ∧
-      ∀ h ∈ r.layout.headers, h.Valid g q.production q.edition r.layout.form
+  Message.ReadsWith (role == .top) (mimeGrammar q.alphabet) q.production q.edition src r
 
 /-- Part headers have no required Date/From pair. The same typed header
 dispatcher validates every field on its folded bytes before MIME sees it. -/
