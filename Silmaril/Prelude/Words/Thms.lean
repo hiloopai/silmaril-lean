@@ -51,24 +51,24 @@ open Words Silmaril.Proofs.Prelude.Words
 `KTokens.update` is intentionally **not** added to the shared `KTokens` namespace while
 PR #6697 (window/splice) is in flight. These theorems are over `Words.update` only. -/
 
-@[simp] theorem Words.toList_update {τ : Type*}
+@[simp] theorem Words.toList_update {τ : Type}
     (tokens : KTokens τ) (i : Nat) (v : τ) :
     (Words.update tokens i v).toList = tokens.toList.set i v :=
   KTokens.toList_ofList _
 
-theorem Words.get?_update_eq {τ : Type*}
+theorem Words.get?_update_eq {τ : Type}
     (tokens : KTokens τ) (i : Nat) (v : τ) (h : i < tokens.size) :
     (Words.update tokens i v).get? i = some v := by
   rw [KTokens.get?_eq, Words.toList_update]
   rw [List.getElem?_set_eq (by rwa [← KTokens.size_eq])]
 
-theorem Words.get?_update_ne {τ : Type*}
+theorem Words.get?_update_ne {τ : Type}
     (tokens : KTokens τ) (i j : Nat) (v : τ) (h : i ≠ j) :
     (Words.update tokens i v).get? j = tokens.get? j := by
   rw [KTokens.get?_eq, Words.toList_update, KTokens.get?_eq]
   rw [List.getElem?_set_ne h]
 
-theorem Words.size_update {τ : Type*}
+theorem Words.size_update {τ : Type}
     (tokens : KTokens τ) (i : Nat) (v : τ) :
     (Words.update tokens i v).size = tokens.size := by
   simp [KTokens.size_eq, List.length_set]
@@ -212,27 +212,48 @@ theorem Words.toBytesBE_ofBytesBE_UInt64 (bs : List UInt8) (h : bs.length = 8) :
 /-- The byte length of `Words.toBytesLE ws` is exactly `ws.size * 2`. -/
 theorem Words.length_toBytesLE_UInt16 (words : KWord16) :
     (toBytesLE words).length = words.size * 2 := by
-  simp [toBytesLE, List.length_flatMap, KTokens.size_eq,
-        Function.comp, toBytesLE_length_UInt16]
+  rw [toBytesLE, KTokens.size_eq]
+  generalize words.toList = l
+  induction l with
+  | nil => rfl
+  | cons w ws ih =>
+    simp only [List.flatMap_cons, List.length_cons, List.length_append,
+               toBytesLE_length_UInt16, ih]
+    ring
 
 /-- The byte length of `Words.toBytesLE ws` is exactly `ws.size * 4`. -/
 theorem Words.length_toBytesLE_UInt32 (words : KWord32) :
     (toBytesLE words).length = words.size * 4 := by
-  simp [toBytesLE, List.length_flatMap, KTokens.size_eq,
-        Function.comp, toBytesLE_length_UInt32]
+  rw [toBytesLE, KTokens.size_eq]
+  generalize words.toList = l
+  induction l with
+  | nil => rfl
+  | cons w ws ih =>
+    simp only [List.flatMap_cons, List.length_cons, List.length_append,
+               toBytesLE_length_UInt32, ih]
+    ring
 
 /-- The byte length of `Words.toBytesLE ws` is exactly `ws.size * 8`. -/
 theorem Words.length_toBytesLE_UInt64 (words : KWord64) :
     (toBytesLE words).length = words.size * 8 := by
-  simp [toBytesLE, List.length_flatMap, KTokens.size_eq,
-        Function.comp, toBytesLE_length_UInt64]
+  rw [toBytesLE, KTokens.size_eq]
+  generalize words.toList = l
+  induction l with
+  | nil => rfl
+  | cons w ws ih =>
+    simp only [List.flatMap_cons, List.length_cons, List.length_append,
+               toBytesLE_length_UInt64, ih]
+    ring
 
 /-! ## Word-sequence roundtrip laws -/
 
 /-- Converting words → bytes → words roundtrips for `UInt16`. -/
 theorem Words.ofBytesLE?_toBytesLE_UInt16 (words : KWord16) :
     ofBytesLE? (toBytesLE words) = some words := by
-  rw [ofBytesLE?, if_pos (by rw [length_toBytesLE_UInt16]; omega)]
+  rw [ofBytesLE?, if_pos (by
+      rw [length_toBytesLE_UInt16]
+      have : WordBytes.byteWidth UInt16 = 2 := rfl
+      omega)]
   congr 1
   rw [toBytesLE, toWordListLE_flatMap_toBytesLE
       ofBytesLE_toBytesLE_UInt16 toBytesLE_length_UInt16 words.toList,
@@ -241,7 +262,10 @@ theorem Words.ofBytesLE?_toBytesLE_UInt16 (words : KWord16) :
 /-- Converting words → bytes → words roundtrips for `UInt32`. -/
 theorem Words.ofBytesLE?_toBytesLE_UInt32 (words : KWord32) :
     ofBytesLE? (toBytesLE words) = some words := by
-  rw [ofBytesLE?, if_pos (by rw [length_toBytesLE_UInt32]; omega)]
+  rw [ofBytesLE?, if_pos (by
+      rw [length_toBytesLE_UInt32]
+      have : WordBytes.byteWidth UInt32 = 4 := rfl
+      omega)]
   congr 1
   rw [toBytesLE, toWordListLE_flatMap_toBytesLE
       ofBytesLE_toBytesLE_UInt32 toBytesLE_length_UInt32 words.toList,
@@ -250,7 +274,10 @@ theorem Words.ofBytesLE?_toBytesLE_UInt32 (words : KWord32) :
 /-- Converting words → bytes → words roundtrips for `UInt64`. -/
 theorem Words.ofBytesLE?_toBytesLE_UInt64 (words : KWord64) :
     ofBytesLE? (toBytesLE words) = some words := by
-  rw [ofBytesLE?, if_pos (by rw [length_toBytesLE_UInt64]; omega)]
+  rw [ofBytesLE?, if_pos (by
+      rw [length_toBytesLE_UInt64]
+      have : WordBytes.byteWidth UInt64 = 8 := rfl
+      omega)]
   congr 1
   rw [toBytesLE, toWordListLE_flatMap_toBytesLE
       ofBytesLE_toBytesLE_UInt64 toBytesLE_length_UInt64 words.toList,
@@ -260,21 +287,27 @@ theorem Words.ofBytesLE?_toBytesLE_UInt64 (words : KWord64) :
 theorem Words.toBytesLE_ofBytesLE?_some_UInt16 (bytes : List UInt8)
     (h : bytes.length % 2 = 0) :
     (ofBytesLE? (W := UInt16) bytes).map toBytesLE = some bytes := by
-  rw [ofBytesLE?, if_pos h, Option.map_some, toBytesLE, KTokens.toList_ofList]
+  have h' : bytes.length % WordBytes.byteWidth UInt16 = 0 := by
+    have : WordBytes.byteWidth UInt16 = 2 := rfl; omega
+  rw [ofBytesLE?, if_pos h', Option.map_some, toBytesLE, KTokens.toList_ofList]
   rw [flatMap_toBytesLE_toWordListLE toBytesLE_length_UInt16 toBytesLE_ofBytesLE_UInt16 bytes h]
 
 /-- Aligned bytes survive bytes → words → bytes roundtrip for `UInt32`. -/
 theorem Words.toBytesLE_ofBytesLE?_some_UInt32 (bytes : List UInt8)
     (h : bytes.length % 4 = 0) :
     (ofBytesLE? (W := UInt32) bytes).map toBytesLE = some bytes := by
-  rw [ofBytesLE?, if_pos h, Option.map_some, toBytesLE, KTokens.toList_ofList]
+  have h' : bytes.length % WordBytes.byteWidth UInt32 = 0 := by
+    have : WordBytes.byteWidth UInt32 = 4 := rfl; omega
+  rw [ofBytesLE?, if_pos h', Option.map_some, toBytesLE, KTokens.toList_ofList]
   rw [flatMap_toBytesLE_toWordListLE toBytesLE_length_UInt32 toBytesLE_ofBytesLE_UInt32 bytes h]
 
 /-- Aligned bytes survive bytes → words → bytes roundtrip for `UInt64`. -/
 theorem Words.toBytesLE_ofBytesLE?_some_UInt64 (bytes : List UInt8)
     (h : bytes.length % 8 = 0) :
     (ofBytesLE? (W := UInt64) bytes).map toBytesLE = some bytes := by
-  rw [ofBytesLE?, if_pos h, Option.map_some, toBytesLE, KTokens.toList_ofList]
+  have h' : bytes.length % WordBytes.byteWidth UInt64 = 0 := by
+    have : WordBytes.byteWidth UInt64 = 8 := rfl; omega
+  rw [ofBytesLE?, if_pos h', Option.map_some, toBytesLE, KTokens.toList_ofList]
   rw [flatMap_toBytesLE_toWordListLE toBytesLE_length_UInt64 toBytesLE_ofBytesLE_UInt64 bytes h]
 
 /-- `ofBytesLE?` returns `none` for non-aligned byte lists. -/
