@@ -1774,13 +1774,38 @@ The continuation cannot jump back to its own label.
   - Restrictions: equal depth (a synchronized cut: every path issues
     exactly `k` segment requests, so requests are only compared with
     requests and terminal spines may issue requests), and fixed tests per
-    segment (no adaptive payload-keyed tests within a segment).
+    segment (no adaptive payload-keyed tests within a segment). Equal depth
+    is lifted below.
   - In `DeepSeg.Example`, three segments around two reachable requests
     `relay(a)` and `relay(b)`:
     - different test orders in segments 1 and 2 are natively equal;
     - relaying `b` versus `r₁` at the second request separates.
   [Any depth](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/DeepSeg/Thms.lean) ·
   [Three segments](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/DeepSeg/Example/Thms.lean)
+- Segments that may return or request, at different depths. `ragged_iff`
+  compares two independently given programs with their own bounds. After
+  each fixed-test segment, each branch either returns (a pure
+  product-calling body, whose run returns without any request) or issues
+  one request and runs its next segment (`raggedKit pe k`).
+  - There is no synchronized cut. Terminal request spines are unrolled into
+    request steps with empty segments (`unroll`), so no effectful terminal
+    grammar remains.
+  - The proof is by induction on the bound, reusing the lawful residual
+    replay at each segment. At a reachable basis leaf, in one compatible
+    admissible choice, a return is a value and a request is pending
+    (`cross_ret_req`). Matching requests are cancelled across the reply.
+    Lifting to a larger bound keeps bodies and derivations.
+  - A context without environment collapses natively. An empty reply
+    collapses only the continuation; the request stays observable.
+  - Remaining restrictions: fixed tests per segment (no adaptive
+    payload-keyed tests within a segment), and phase freshness (keys after a
+    request mention its reply, `UsesTop`).
+  - In `Ragged.Example`, with tests in different orders:
+    - after a shared `halt(a)` with an empty reply, a bound-2 program
+      issuing `relay(x)` and a bound-1 program returning are natively equal;
+    - returning where the other requests `halt(a)` separates.
+  [Ragged depth](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/Ragged/Thms.lean) ·
+  [Depths after an empty reply](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/Ragged/Example/Thms.lean)
 - Named free contexts, over any name type, are handled through closing; every
   primitive is still effectful. `Stop.Named.NamedValid` is the existing named
   LetIter validity `RepairedNamedLocallySmallValidity` of the embedded
