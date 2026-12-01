@@ -57,6 +57,24 @@ yields are nonempty. -/
 def nodeBoundary (left right : BinaryTree Ann Tok) : Tok × Tok :=
   (left.lastToken, right.firstToken)
 
+/-- Recursively re-annotate every internal node from the full left and right
+token yields it spans. A direct way to annotate nodes: each node receives
+`f left.tokens right.tokens`, computed from the whole yielded sequences, not just
+an endpoint pair. Token leaves are left unchanged. -/
+def reannotate (f : List Tok → List Tok → Ann') : BinaryTree Ann Tok → BinaryTree Ann' Tok
+  | .token value => .token value
+  | .node _ left right =>
+      .node (f left.tokens right.tokens) (left.reannotate f) (right.reannotate f)
+
+/-- Endpoint specialization of `reannotate`: annotate each internal node with the
+boundary pair of the sequences it spans — the last token on the left and the
+first on the right. Total because binary yields are nonempty, so no fallback is
+needed (contrast `TokenTree.boundary?`, which is partial on empty yields). -/
+def annotateByBoundary : BinaryTree Ann Tok → BinaryTree (Tok × Tok) Tok
+  | .token value => .token value
+  | .node _ left right =>
+      .node (nodeBoundary left right) left.annotateByBoundary right.annotateByBoundary
+
 end BinaryTree
 
 namespace NaryTree

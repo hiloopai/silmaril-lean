@@ -30,6 +30,19 @@ example :
 /-- Trivial annotation keeps the yield. -/
 example : tree.trivialAnnotation.tokens = tree.tokens := rfl
 
+/-- `annotateByBoundary` labels every node with its spanned endpoint pair. -/
+example :
+    tree.annotateByBoundary =
+      .node ('b', 'c') (.node ('a', 'b') (.token 'a') (.token 'b')) (.token 'c') := rfl
+
+/-- The re-annotation preserves the yield. -/
+example : tree.annotateByBoundary.tokens = ['a', 'b', 'c'] := rfl
+
+/-- `reannotate` derives each node's label from its full left/right yields. -/
+example :
+    tree.reannotate (fun l r => (l.length, r.length)) =
+      .node (2, 1) (.node (1, 1) (.token 'a') (.token 'b')) (.token 'c') := rfl
+
 /-- A zero-arity n-ary node yields nothing: the partial, empty case. -/
 example : (NaryTree.node (0 : Nat) [] : NaryTree Nat Char).tokens = [] := rfl
 

@@ -55,6 +55,29 @@ theorem mapAnnotation_toNary (f : Ann → Ann') (tree : BinaryTree Ann Tok) :
     tree.trivialAnnotation.tokens = tree.tokens :=
   Proofs.Formats.TokenTree.binaryMapAnnotation_tokens _ tree
 
+/-- Each internal node is re-annotated from the full left and right token yields it spans. -/
+theorem reannotate_node (f : List Tok → List Tok → Ann') (annotation : Ann)
+    (left right : BinaryTree Ann Tok) :
+    (BinaryTree.node annotation left right).reannotate f =
+      BinaryTree.node (f left.tokens right.tokens) (left.reannotate f) (right.reannotate f) :=
+  rfl
+
+/-- Re-annotating from yields preserves the token yield. -/
+@[simp] theorem reannotate_tokens (f : List Tok → List Tok → Ann') (tree : BinaryTree Ann Tok) :
+    (tree.reannotate f).tokens = tree.tokens :=
+  Proofs.Formats.TokenTree.binaryReannotate_tokens f tree
+
+/-- The boundary endpoint re-annotation preserves the token yield. -/
+@[simp] theorem annotateByBoundary_tokens (tree : BinaryTree Ann Tok) :
+    tree.annotateByBoundary.tokens = tree.tokens :=
+  Proofs.Formats.TokenTree.binaryAnnotateByBoundary_tokens tree
+
+/-- Endpoint specialization: the total per-node boundary annotation, wrapped in `some`,
+is exactly the re-annotation that takes the partial `boundary?` of each node's yields. -/
+theorem annotateByBoundary_eq_reannotate (tree : BinaryTree Ann Tok) :
+    tree.annotateByBoundary.mapAnnotation some = tree.reannotate TokenTree.boundary? :=
+  Proofs.Formats.TokenTree.binaryAnnotateByBoundary_eq_reannotate tree
+
 /-- Byte denotation splits at a binary internal node into left then right. -/
 theorem denote_node (R : Family Tok) (annotation : Ann) (left right : BinaryTree Ann Tok)
     {bytes : Bytes} :

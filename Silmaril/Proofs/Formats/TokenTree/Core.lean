@@ -125,6 +125,33 @@ theorem naryMapAnnotation_tokenCount (f : Ann → Ann') (tree : NaryTree Ann Tok
   rw [NaryTree.tokenCount_eq_tokens_length, NaryTree.tokenCount_eq_tokens_length,
     naryMapAnnotation_tokens]
 
+/-! ## Recursive re-annotation from yielded sequences -/
+
+theorem binaryReannotate_tokens (f : List Tok → List Tok → Ann') (tree : BinaryTree Ann Tok) :
+    (tree.reannotate f).tokens = tree.tokens := by
+  induction tree with
+  | token value => rfl
+  | node annotation left right ihLeft ihRight =>
+      rw [BinaryTree.reannotate, binaryTokens_node, binaryTokens_node, ihLeft, ihRight]
+
+theorem binaryAnnotateByBoundary_tokens (tree : BinaryTree Ann Tok) :
+    tree.annotateByBoundary.tokens = tree.tokens := by
+  induction tree with
+  | token value => rfl
+  | node annotation left right ihLeft ihRight =>
+      rw [BinaryTree.annotateByBoundary, binaryTokens_node, binaryTokens_node, ihLeft, ihRight]
+
+/-- Endpoint specialization: annotating by the total per-node boundary and wrapping
+each annotation in `some` recovers the re-annotation that computes the partial
+`boundary?` of each node's full left/right yields. -/
+theorem binaryAnnotateByBoundary_eq_reannotate (tree : BinaryTree Ann Tok) :
+    tree.annotateByBoundary.mapAnnotation some = tree.reannotate TokenTree.boundary? := by
+  induction tree with
+  | token value => rfl
+  | node annotation left right ihLeft ihRight =>
+      rw [BinaryTree.annotateByBoundary, BinaryTree.mapAnnotation, BinaryTree.reannotate,
+        subtrees_boundary?_eq, ihLeft, ihRight]
+
 /-! ## Byte denotation splits at binary internal nodes -/
 
 theorem binaryDenote_node (R : Family Tok) (annotation : Ann) (left right : BinaryTree Ann Tok)
