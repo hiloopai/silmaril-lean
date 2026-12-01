@@ -1690,6 +1690,28 @@ The continuation cannot jump back to its own label.
     - different prefix trees.
   [Terminal test trees](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/ControlTest/Thms.lean) ·
   [Opposite orders after a request](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/ControlTest/Example/Thms.lean)
+- Reordering pure tests with arbitrary continuations. `case_commute` is the
+  native commutation of two independent declared-pure sum tests. The
+  residual continuations are arbitrary well-typed terms, with any requests,
+  and only their two payload slots are swapped.
+  - The proof uses a hole form for the inner scrutinee. `letBeta`,
+    `caseEta` and `bindLetCase` split on the known payload, then case and
+    let beta select the residual. No residual agreement is assumed.
+  - `twoTests_commute` moves spine leaves across the two orders
+    (`swapFill`, `SpineLeaf.rename`). `commute_iff` gives completeness for
+    two keys in either order, each program with its own payload-dependent
+    terminal request spines, through `ControlTree.spine_iff`.
+  - In `TestCommute.Example`, `find(x)` and `look(x)` are tested in either
+    order before `send`:
+    - the same payload-dependent program in both orders is natively equal;
+    - changing the reachable argument from `a` to `b` separates.
+  - Next:
+    - iterate `case_commute` and `TestTree.case_insert` along a
+      duplicate-free key list into an explicit full case basis with
+      specialized leaves;
+    - tests between different requests are not hoisted.
+  [Commuting tests](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/TestCommute/Thms.lean) ·
+  [Either order before a request](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/TestCommute/Example/Thms.lean)
 - Named free contexts, over any name type, are handled through closing; every
   primitive is still effectful. `Stop.Named.NamedValid` is the existing named
   LetIter validity `RepairedNamedLocallySmallValidity` of the embedded
