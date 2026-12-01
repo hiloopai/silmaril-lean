@@ -1799,13 +1799,35 @@ The continuation cannot jump back to its own label.
     collapses only the continuation; the request stays observable.
   - Remaining restrictions: fixed tests per segment (no adaptive
     payload-keyed tests within a segment), and phase freshness (keys after a
-    request mention its reply, `UsesTop`).
+    request mention its reply, `UsesTop`; relaxed below).
   - In `Ragged.Example`, with tests in different orders:
     - after a shared `halt(a)` with an empty reply, a bound-2 program
       issuing `relay(x)` and a bound-1 program returning are natively equal;
     - returning where the other requests `halt(a)` separates.
   [Ragged depth](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/Ragged/Thms.lean) ·
   [Depths after an empty reply](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/Ragged/Example/Thms.lean)
+- Ranked test phases: later keys over earlier slots. `phase_iff` extends
+  `ragged_iff`: a segment after a request may test keys over earlier slots
+  only, without mentioning the latest reply, under a rank `rk` on
+  operations shared by both programs. Keys at depth `d` have
+  `RankOK rk d`: rank at most `d`, and rank exactly `d` or mentioning the
+  latest reply.
+  - The reflection checks a path invariant: every pin on the reflected path
+    has rank at most the depth. Common-basis extension keeps it, including
+    tests that only one program has. So each continuation avoids every
+    resulting basis pin.
+  - `RankOK` survives renaming and contraction (`rankOK_up`). With `rk = 0`
+    it is `UsesTop` (`rankOK_zero`).
+  - Not covered: adaptive within-segment keys; later keys equal to earlier
+    pins of the same rank (no whole-program repeat pruning through
+    requests); avoidance beyond the rank discipline.
+  - In `Phase.Example`, after `relay(a)` the next segment tests `look(x)`,
+    which does not mention the reply. It passes the rank condition but not
+    `UsesTop`:
+    - adding `peek(x)` before the request is natively equal;
+    - sending the later payload `b` versus `a` separates.
+  [Ranked phases](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/Phase/Thms.lean) ·
+  [A later test over an earlier slot](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/Phase/Example/Thms.lean)
 - Named free contexts, over any name type, are handled through closing; every
   primitive is still effectful. `Stop.Named.NamedValid` is the existing named
   LetIter validity `RepairedNamedLocallySmallValidity` of the embedded
