@@ -47,7 +47,9 @@ theorem append_assoc (a b c : KTokens τ) : (a ++ b) ++ c = a ++ (b ++ c) := by
   simp
 
 @[simp] theorem toList_slice (tokens : KTokens τ) (offset count : Nat) :
-    (tokens.slice offset count).toList = (tokens.toList.drop offset).take count := toList_ofList _
+    (tokens.slice offset count).toList = (tokens.toList.drop offset).take count := by
+  simp only [KTokens.slice, Seq.toList_ofList]
+  exact Proofs.Prelude.Tokens.window_eq tokens offset count
 
 theorem size_slice (tokens : KTokens τ) (offset count : Nat) :
     (tokens.slice offset count).size = min count (tokens.size - offset) := by

@@ -41,25 +41,26 @@ def append (left right : KTokens τ) : KTokens τ := right.toList.foldl push lef
 
 instance : Append (KTokens τ) := ⟨append⟩
 
-/-- Read up to `count` tokens starting at `offset`, then pack the result. -/
+/-- Read up to `count` tokens starting at `offset`.  Uses tree-guided traversal:
+    cached `size` fields allow skipping disjoint subtrees entirely, so the actual
+    work is O(k + h) in the tree height h (O(k + log N) for canonical left-packed
+    storage).  The old list-based path `(toList.drop offset).take count` is the
+    denotation law proved in `Thms`; this implementation satisfies it.
+    Repacks the result via `ofList`. -/
 def slice (tokens : KTokens τ) (offset count : Nat) : KTokens τ :=
-  ofList ((tokens.toList.drop offset).take count)
+  ofList (tokens.val.windowAcc offset count [])
 
-/-- Take the first `n` tokens using tree-guided traversal (avoids walking disjoint subtrees). -/
-def take (tokens : KTokens τ) (n : Nat) : KTokens τ :=
-  ofList (tokens.val.windowAcc 0 n [])
+/-- Take the first `n` tokens (= `slice 0 n`). -/
+def take (tokens : KTokens τ) (n : Nat) : KTokens τ := tokens.slice 0 n
 
-/-- Drop the first `n` tokens using tree-guided traversal.  Offset is clamped to `size`. -/
+/-- Drop the first `n` tokens, clamped to `size` (= `slice (min n size) (size - min n size)`). -/
 def drop (tokens : KTokens τ) (n : Nat) : KTokens τ :=
   let clamped := min n tokens.size
-  ofList (tokens.val.windowAcc clamped (tokens.size - clamped) [])
+  tokens.slice clamped (tokens.size - clamped)
 
-/-- Split at token offset `n`: `(take n, drop n)`.
-    Both halves are built in a single pair of traversals. -/
+/-- Split at token offset `n`: `(take n, drop n)` — two independent traversals. -/
 def splitAt (tokens : KTokens τ) (n : Nat) : KTokens τ × KTokens τ :=
-  let clamped := min n tokens.size
-  (ofList (tokens.val.windowAcc 0 clamped []),
-   ofList (tokens.val.windowAcc clamped (tokens.size - clamped) []))
+  (tokens.take n, tokens.drop n)
 
 /-- Replace tokens at [offset, offset+count) with `replacement`.
     Repacks: collects prefix, replacement list, and suffix via tree traversal,
