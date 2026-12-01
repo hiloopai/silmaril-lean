@@ -73,6 +73,8 @@ fn dump_projection_car_and_materialization() {
         ("silmaril/artifacts.toml", "silmaril/artifacts.toml"),
         ("dump.json", ".lake/silmaril/dump.json"),
         ("project.sql", ".lake/silmaril/project.sql"),
+        ("dep/silmaril.toml", "dep/silmaril.toml"),
+        ("dep/data/hello.json", "dep/data/hello.json"),
     ] {
         assert_eq!(
             fs::read(fixture.join(original)).unwrap(),
@@ -513,7 +515,7 @@ fn child_keeps_numbering_and_reports_changed_problems_and_answers() {
     let child = child.trim();
     let after = object_index(&archive, child);
     let diff = tool(&["diff", parent, child, "--store", &store]);
-    assert!(diff.contains("problems changed ok.a"));
+    assert!(diff.contains("problems changed ok.a verdict holds -> unknown"));
     assert!(diff.contains("answers removed "));
     let domain = DomainId(O256::from_array([0x11; 32]));
     let number = std::num::NonZeroU64::new(1).unwrap();

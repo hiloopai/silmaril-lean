@@ -3,11 +3,7 @@ use std::path::PathBuf;
 use clap::Subcommand;
 use miette::{IntoDiagnostic, Result};
 
-use super::{
-    pack,
-    schema::{INDEXES, Link},
-    store, verify,
-};
+use super::{pack, schema::Link, store, verify};
 
 #[derive(Subcommand)]
 pub enum Command {
@@ -274,23 +270,7 @@ pub fn run(command: Command) -> Result<()> {
             after,
             store: spec,
         } => {
-            let cas = store::open(&spec, true)?;
-            let before = verify::snapshot(cas.as_ref(), before)?;
-            let after = verify::snapshot(cas.as_ref(), after)?;
-            for name in INDEXES {
-                let before = verify::index(&before, name, cas.clone())?;
-                let after = verify::index(&after, name, cas.clone())?;
-                for change in before.diff_iter(&after).into_diagnostic()? {
-                    let change = change.into_diagnostic()?;
-                    let key = std::str::from_utf8(&change.key).into_diagnostic()?;
-                    let action = match (change.old, change.new) {
-                        (None, _) => "added",
-                        (_, None) => "removed",
-                        _ => "changed",
-                    };
-                    println!("{name} {action} {key}");
-                }
-            }
+            super::diff::run(store::open(&spec, true)?, before, after)?;
         }
         Command::SqliteQuery {
             snapshot,

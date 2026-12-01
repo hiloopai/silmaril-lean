@@ -313,9 +313,26 @@ pub fn run(
                     }
                 }
             }
-            Value::Map(fields)
+            if let Some(package) = lake_imports.get(&entry.package)
+                && package["type"].as_str() == Some("path")
+                && let Some(path) = package["dir"].as_str()
+                && root.join(path).join("silmaril.toml").is_file()
+            {
+                let path = local_path(&root, path)?;
+                if path == root {
+                    bail!("local project import points to itself");
+                }
+                let import = run(cas.clone(), &path, threshold, None, None, None, Vec::new())?;
+                let root = super::verify::snapshot(cas.as_ref(), import)?;
+                fields.insert(
+                    "project_sid".into(),
+                    super::verify::field(&root, "project_sid")?.clone(),
+                );
+                fields.insert("snapshot".into(), Value::Link(import));
+            }
+            Ok(Value::Map(fields))
         })
-        .collect();
+        .collect::<Result<_>>()?;
     let Value::Map(mut snapshot) = map([
         ("$type", string(SNAPSHOT)),
         ("schema_version", Value::Integer(1)),

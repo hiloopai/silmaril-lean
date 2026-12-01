@@ -66,22 +66,40 @@ pub fn run(cas: Arc<dyn Cas>, cid: Link, destination: &Path) -> Result<()> {
         bail!("materialization destination already exists");
     }
     verify::closure(cas.clone(), cid, None)?;
-    let snapshot = verify::snapshot(cas.as_ref(), cid)?;
     let parent = destination
         .parent()
         .filter(|p| !p.as_os_str().is_empty())
         .unwrap_or(Path::new("."));
     let staging = tempfile::tempdir_in(parent).into_diagnostic()?;
     let root = staging.path().join("project");
-    fs::create_dir(&root).into_diagnostic()?;
+    restore(cas, cid, &root, 0)?;
+    fs::rename(root, destination).into_diagnostic()
+}
+
+fn restore(cas: Arc<dyn Cas>, cid: Link, root: &Path, depth: usize) -> Result<()> {
+    if depth > 64 {
+        bail!("project imports too deeply nested");
+    }
+    let snapshot = verify::snapshot(cas.as_ref(), cid)?;
+    fs::create_dir(root).into_diagnostic()?;
     let trees = Trees::new(cas.clone());
     tree(
         cas.as_ref(),
         &trees,
         schema::link(field(&snapshot, "source_tree")?)?,
-        &root,
+        root,
         0,
     )?;
+    let manifest = crate::project::read_manifest(root).map_err(|e| miette!("{e}"))?;
+    if let Some(registry) = manifest.and_then(|manifest| manifest.artifacts)
+        && let Some(cid) = verify::fields(&snapshot)?.get("registry_blob")
+    {
+        let registry = relative(&registry)?;
+        let bytes = store::get(cas.as_ref(), schema::link(cid)?)?;
+        if !root.join(registry).exists() {
+            write(root, registry, &bytes)?;
+        }
+    }
     let artifacts = verify::index(&snapshot, "artifacts", cas.clone())?;
     for entry in artifacts.range(..).into_diagnostic()? {
         let (_, record) = entry.into_diagnostic()?;
@@ -102,12 +120,12 @@ pub fn run(cas: Arc<dyn Cas>, cid: Link, destination: &Path) -> Result<()> {
             {
                 continue;
             }
-            write(&root, path, &bytes)?;
+            write(root, path, &bytes)?;
         }
     }
     if let Some(dump) = verify::fields(&snapshot)?.get("dump") {
         let bytes = verify::storage_bytes(cas.as_ref(), field(dump, "storage")?)?;
-        write(&root, Path::new(".lake/silmaril/dump.json"), &bytes)?;
+        write(root, Path::new(".lake/silmaril/dump.json"), &bytes)?;
     }
     if let Some(projection) = verify::fields(&snapshot)?.get("projection") {
         let projection = store::record(cas.as_ref(), schema::link(projection)?)?;
@@ -117,9 +135,41 @@ pub fn run(cas: Arc<dyn Cas>, cid: Link, destination: &Path) -> Result<()> {
         ] {
             if let Some(storage) = verify::fields(&projection)?.get(field) {
                 let bytes = verify::storage_bytes(cas.as_ref(), storage)?;
-                write(&root, Path::new(path), &bytes)?;
+                write(root, Path::new(path), &bytes)?;
             }
         }
     }
-    fs::rename(root, destination).into_diagnostic()
+    if let Value::List(imports) = field(&snapshot, "imports")? {
+        let imports: Vec<_> = imports
+            .iter()
+            .filter_map(|entry| {
+                let import = verify::fields(entry).ok()?;
+                Some((import.get("package")?, import.get("snapshot")?))
+            })
+            .collect();
+        if !imports.is_empty() {
+            let bytes = fs::read(root.join("lake-manifest.json")).into_diagnostic()?;
+            let lake: serde_json::Value = serde_json::from_slice(&bytes).into_diagnostic()?;
+            for (package, cid) in imports {
+                let Value::String(package) = package else {
+                    bail!("invalid import package");
+                };
+                let entry = lake["packages"]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .find(|entry| entry["type"] == "path" && entry["name"] == package.as_str())
+                    .ok_or_else(|| miette!("no Lake path location for import {package}"))?;
+                let path = relative(
+                    entry["dir"]
+                        .as_str()
+                        .ok_or_else(|| miette!("invalid Lake import directory"))?,
+                )?;
+                let dir = root.join(path);
+                fs::create_dir_all(dir.parent().expect("path under root")).into_diagnostic()?;
+                restore(cas.clone(), schema::link(cid)?, &dir, depth + 1)?;
+            }
+        }
+    }
+    Ok(())
 }

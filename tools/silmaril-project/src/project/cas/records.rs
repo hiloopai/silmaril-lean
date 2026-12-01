@@ -139,15 +139,25 @@ pub fn write(cas: Arc<dyn Cas>, snapshot: &mut Fields, db: &Database) -> Result<
         )?;
     }
 
-    let projects: BTreeMap<_, _> = rows(db, "projects")
-        .into_iter()
-        .filter_map(|row| {
-            Some((
-                text(&row, "sid").ok()?.to_owned(),
-                text(&row, "name").ok()?.to_owned(),
-            ))
-        })
-        .collect();
+    let mut semantic = BTreeMap::<String, Fields>::new();
+    for (table, _) in &db.tables {
+        if matches!(
+            table.name,
+            "objects" | "projects" | "problems" | "artifacts"
+        ) {
+            continue;
+        }
+        if !table.columns.iter().any(|(name, _)| *name == "sid") {
+            continue;
+        }
+        for row in rows(db, table.name) {
+            let sid = text(&row, "sid")?.to_owned();
+            semantic
+                .entry(sid)
+                .or_default()
+                .insert(table.name.into(), Value::Map(row));
+        }
+    }
     let locations = by(db, "decl_locations", "decl")?;
     let local_roots: Vec<_> = rows(db, "projects")
         .into_iter()
@@ -162,10 +172,18 @@ pub fn write(cas: Arc<dyn Cas>, snapshot: &mut Fields, db: &Database) -> Result<
         }
         let key = format!("{kind}/{}", text(&row, "name")?);
         let mut record = select(&row, &["sid", "kind", "name", "module"]);
-        if let Some(package) = projects.get(text(&row, "project")?) {
-            record.insert("package".into(), string(package));
+        record.insert("package".into(), string(text(&row, "project")?));
+        let mut payload = semantic.remove(text(&row, "sid")?).unwrap_or_default();
+        if let Some(decl) = payload
+            .values()
+            .find_map(|row| verify::field(row, "decl").ok())
+            && let Value::String(decl) = decl
+            && let Some(location) = locations.get(decl).and_then(|rows| rows.first())
+        {
+            record.insert("location".into(), Value::Map(location.clone()));
         }
-        record.insert("payload".into(), Value::Map(row));
+        payload.insert("object".into(), Value::Map(row));
+        record.insert("payload".into(), Value::Map(payload));
         let record = typed("object", record);
         add_binding("objects", &key, &record, "sid")?;
         objects.insert(key, record);
