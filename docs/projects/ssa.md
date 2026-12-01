@@ -1089,6 +1089,37 @@ The continuation cannot jump back to its own label.
     than `unit + unit`; and general sum reflection.
   [Adaptive queries](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/Bool/Adaptive/Thms.lean) ·
   [Switching argument](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/Bool/Adaptive/Example/Thms.lean)
+- A cofactor compiler for an adaptive Boolean surface grammar. `Bool.AProg`
+  programs have `h` typed Boolean history slots and the constructors:
+  - `leaf`: a query-free native leaf;
+  - `query f arg k`: a declared-pure Boolean primitive on an `AExpr` argument,
+    i.e. a symbolic constructor or `sel j l r` selecting by a prior bit;
+  - `branch j l r`: a case on a prior bit.
+
+  `AProg.term` reads a program back as native `let₁` and `case` syntax.
+  `AProg.compile` grounds each argument under the literal history and looks
+  the key up in an explicit table. `AProg.Covered` states the lookup is exact
+  on every path.
+  - `Bool.decode`: under any covered literal history, the readback with the
+    history substituted natively equals the compiled fixed-key tree. The proof
+    is by induction on the program with `let_expand`, `case_lit` and pure
+    typed substitution. It is uniform, and no per-program replay is supplied.
+  - `Bool.replay` is the empty-history case, and `Bool.surface_iff` follows
+    from `replay_iff` for distinct keys.
+  - In `Bool.Surface.Example`, the adaptive program of the previous entry is
+    written in the grammar as `switching`.
+    - It compiles to the cofactored tree, with the repeated `test x` interned
+      to one index (`switching_compile`, by `rfl`).
+    - `staged` compiles to the merged tree.
+    - Their native equality and validity follow from the generic replay
+      (`switching_equiv_staged`, `switching_valid_staged`).
+  - Limits:
+    - the key table and coverage are explicit inputs rather than computed;
+    - leaves depend on the history only through `branch`;
+    - arguments depending on effectful replies, sums other than `unit + unit`,
+      and general sum reflection are not covered.
+  [Cofactor compiler](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/Bool/Surface/Thms.lean) ·
+  [Compiled programs](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/Bool/Surface/Example/Thms.lean)
 - Named free contexts, over any name type, are handled through closing; every
   primitive is still effectful. `Stop.Named.NamedValid` is the existing named
   LetIter validity `RepairedNamedLocallySmallValidity` of the embedded
