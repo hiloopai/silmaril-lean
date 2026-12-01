@@ -858,6 +858,38 @@ The continuation cannot jump back to its own label.
     separates the two halting requests.
   [Pure-unit reflection](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/Pure/Thms.lean) ·
   [Pure note example](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/Pure/Example/Thms.lean)
+- Declared-pure primitives that return atoms, at the empty free context and an
+  atomic bound context. `Stop.PureAtom.PureAtomic pe` requires every
+  declared-pure result to be an atom; arguments may have any type. Validity
+  is still the unchanged `Stop.Pure.ValidAt pe`.
+  - `Free` is the free value algebra: constructor trees whose atom leaves are
+    input variables or nodes `app f x`, one for each declared-pure call, with
+    a symbolic argument. `normal_form` proves natively, by `Equiv pe`, that
+    every pure term equals such a value. Duplicated and discarded pure calls
+    replay by `letBeta`.
+  - In the code model, atoms are codes. Input slots are `Code.input i`, and a
+    declared-pure call answers at once with `Code.app f (encode x)`. It is
+    neither pending nor logged (`crun_free`). Every other call is a pending
+    request. The model lies in the class (`crun_of_validAt`), and at the
+    canonical inputs codes determine symbolic values (`eval_injective`).
+  - Separation: `validAt_free_iff` shows two symbolic values are valid-equal
+    exactly when they are equal. Hence `equiv_iff_validAt`: on pure terms,
+    validity is the historic native equality.
+    - Pure results are observed by effectful consumers:
+      `validAt_request_iff` shows an effectful request with two pure
+      arguments is valid-equal exactly when the arguments are natively
+      equal.
+  - Not covered: effectful requests followed by further pure computation in
+    general, non-atomic bound contexts, and declared-pure results that are
+    neither atoms nor unit. Request replies range over all codes, so a reply
+    may equal an application code; this slice does not need them to be
+    distinct.
+  - In `PureAtom.Example`, `succ` and `join` are declared pure and `send` is a
+    request. Binding `succ a` once and joining it with itself replays to
+    `join (succ a) (succ a)`. Sending `succ a` differs from sending `a`, and
+    `join` observes the order of its arguments.
+  [Pure atom reflection](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/Thms.lean) ·
+  [Pure atom example](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/Example/Thms.lean)
 - Named free contexts, over any name type, are handled through closing; every
   primitive is still effectful. `Stop.Named.NamedValid` is the existing named
   LetIter validity `RepairedNamedLocallySmallValidity` of the embedded
