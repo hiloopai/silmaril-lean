@@ -59,6 +59,7 @@ CHECK_TARGETS += $(SQLITE_DIAGNOSTIC_PREDICATE_TARGETS)
 CHECK_TARGETS += +Silmaril.Elf.Corpus.SqliteTranslationRecord.Checks
 CHECK_TARGETS += +Silmaril.Elf.LeafBundle.Thms +Silmaril.Elf.LeafBundle.Dasl.Thms
 CHECK_TARGETS += +Silmaril.Elf.LeafBundle.Canonical.Checks
+CHECK_TARGETS += +Silmaril.Elf.Corpus.SqliteAssembly.Checks +Silmaril.Elf.Corpus.SqliteAssembly.MultiLineChecks
 SQLITE_LEMON_ACTIONS_TARGET := +Silmaril.Formats.Sqlite.Grammar.Lemon.Pinned.Actions.Thms
 SQLITE_LEMON_LOGICAL_TARGET := +Silmaril.Formats.Sqlite.Grammar.Lemon.Normalized.Logical.Thms
 SQLITE_LEMON_LOOKAHEAD_TARGET := +Silmaril.Formats.Sqlite.Grammar.Lemon.Pinned.Lookahead.Thms
