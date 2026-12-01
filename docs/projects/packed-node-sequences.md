@@ -74,6 +74,26 @@ random-access heap of pointer cells with sharing, cycles and reference counts.
 The packed form has no indices or sharing: it is a single pre-order byte-string-like
 sequence, the serialized shape, and is acyclic by construction.
 
+## Later integration (deferred)
+
+This increment is intentionally self-contained: it imports only the annotated-tree
+core, not the generic syntax-relation lane. The generic lane is pending in
+`#6673` (`Silmaril.Formats.SyntaxRel.{Thms,Abstract,Yield,Spell,Render,Recognize}`,
+built over `Silmaril.Formats.Tokenization.Family`/`lift` and
+`Tokenization.Bytes = List UInt8`). Do **not** import `SyntaxRel` here or make
+this slice depend on it to land.
+
+Once `#6673` has merged, a *thin* relation witness connecting the packed form to
+that lane should live in a new leaf module — e.g.
+`Silmaril/Formats/AnnotatedTree/Packed/SyntaxRel/{Defs,Thms}` — importing both
+`Packed.Thms` and `Formats.SyntaxRel.Thms`, and **not** imported by anything in
+this directory. The natural witness reuses the token projection already proved
+here: `flatten_filterMap_token?` gives the ordered `List Tok` of a packed
+sequence, so for a token family `R : Tokenization.Family Tok` the byte relation is
+`Tokenization.lift R` on that projection, and `SyntaxRel`'s `Yield`/`Recognize`
+(and `Spell`/`Render`/`Abstract`) relate `flatten`/`decode` to it. No generic
+AST/CST relation API is introduced here; that remains #6673's.
+
 Build the definitions, theorem headers and examples on the pinned toolchain with:
 
 ```sh
