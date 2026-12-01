@@ -110,6 +110,11 @@ theorem visible_slotNames (visible : AllSlotsVisible Γ) :
     ∃ names : Fin Γ.length → ν, SlotNames Γ names :=
   ReopeningProofs.visible_slotNames visible
 
+/-- Two names that select the same slot are equal. -/
+theorem lookupSlot_inj {x y : ν} {i : Fin Γ.length}
+    (hx : lookupSlot x Γ = some i) (hy : lookupSlot y Γ = some i) : x = y :=
+  ReopeningProofs.lookupSlot_inj hx hy
+
 /-- Closing undoes reopening on every all-bound term. -/
 theorem closeTm_reopenTm {names : Fin Γ.length → ν} (slots : SlotNames Γ names)
     {n : Nat} (t : Tm Empty Φ (Γ.length + n)) :
@@ -164,6 +169,20 @@ theorem reopen_abortEquiv (pe : ε) (visible : AllSlotsVisible Γ)
       (closeTm Γ a) (closeTm Γ b) A) :
     AbortEquiv pe Γ β a b A :=
   ReopeningProofs.reopen_abortEquiv pe visible da db h
+
+/-- Reopen an all-bound repaired equation by substituting, for each absorbed
+slot, a pure term of its type in the named context. A slot selected by a name
+must receive that name; a hidden slot may receive any such term. -/
+theorem fill_abortEquiv (pe : ε) (fill : Fin Γ.length → Tm ν Φ 0)
+    (typed : ∀ i, HasType Φ Γ .nil (fill i) ((freeSlots Γ).get i))
+    (pure : ∀ i, LocallyNameless.Pure pe (fill i))
+    (correct : ∀ x i, lookupSlot x Γ = some i → fill i = .fv x)
+    {n : Nat} {β : BoundCtx τ n} {a b : Tm ν Φ n} {A : τ}
+    (da : HasType Φ Γ β a A) (db : HasType Φ Γ β b A)
+    (h : AbortEquiv pe (Ctx.nil : Ctx Empty τ) (prepend (freeSlots Γ) β)
+      (closeTm Γ a) (closeTm Γ b) A) :
+    AbortEquiv pe Γ β a b A :=
+  ReopeningProofs.fill_abortEquiv pe fill typed pure correct da db h
 
 end Reopening
 

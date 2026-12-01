@@ -22,7 +22,7 @@ set_option backward.dsimp.instances true
 
 section Reopening
 
-open Silmaril.Isotope.LetIter.LocallyNameless (PureTypedSubst TypedSubst HasEffect)
+open Silmaril.Isotope.LetIter.LocallyNameless (PureTypedSubst TypedSubst HasEffect Pure)
 variable [DecidableEq ν] {Γ : Ctx ν τ}
 
 public theorem visible_nil : AllSlotsVisible (Ctx.nil : Ctx ν τ) := fun i => i.elim0
@@ -414,6 +414,39 @@ public theorem reopenTm_effect_le (names : Fin Γ.length → ν) {n : Nat}
 
 end Effects
 
+/-- Two names that select the same slot are equal. -/
+public theorem lookupSlot_inj {x y : ν} {i : Fin Γ.length}
+    (hx : lookupSlot x Γ = some i) (hy : lookupSlot y Γ = some i) : x = y :=
+  Option.some.inj ((slotName_of_lookupSlot hx).symm.trans (slotName_of_lookupSlot hy))
+
+omit [DecidableEq ν] in
+/-- Substitute a chosen term for each absorbed slot, behind `n` bound indices. -/
+private def fillSubst (fill : Fin Γ.length → Tm ν Φ 0) :
+    (n : Nat) → Fin (Γ.length + n) → Tm ν Φ n
+  | 0, i => fill i
+  | n + 1, i => Tm.upSub (fillSubst fill n) i
+
+omit [DecidableEq ν] in
+private theorem fillSubst_succ (fill : Fin Γ.length → Tm ν Φ 0) (n : Nat) :
+    Tm.upSub (fillSubst fill n) = fillSubst fill (n + 1) :=
+  funext fun _ => rfl
+
+omit [DecidableEq ν] in
+private theorem fillSubst_free (fill : Fin Γ.length → Tm ν Φ 0) {i : Fin Γ.length} {x : ν}
+    (hx : fill i = .fv x) (n : Nat) : fillSubst fill n (freeIndex i n) = .fv x := by
+  induction n with
+  | zero => exact hx
+  | succ n ih => simp only [fillSubst, freeIndex, Tm.upSub, Fin.cases_succ, ih, Tm.lift, Tm.rename]
+
+omit [DecidableEq ν] in
+private theorem fillSubst_bound (fill : Fin Γ.length → Tm ν Φ 0) (n : Nat) (i : Fin n) :
+    fillSubst fill n (boundIndex Γ.length i) = .bv i := by
+  induction n with
+  | zero => exact i.elim0
+  | succ n ih =>
+    refine Fin.cases rfl (fun j => ?_) i
+    simp only [fillSubst, boundIndex, Fin.cases_succ, Tm.upSub, ih, Tm.lift, Tm.rename]
+
 variable [TypeFormers τ] [HasTy Φ τ]
 
 /-- Slot-wise reopening recovers the original typed term when the selected
@@ -463,6 +496,28 @@ public theorem reopenTm_hasType {names : Fin Γ.length → ν} (slots : SlotName
     HasType Φ Γ β (reopenTm Γ names t) A :=
   HasType.bsubst (reopenSubst_typed slots β) (weakenNames_hasType h)
 
+private theorem fill_close (fill : Fin Γ.length → Tm ν Φ 0)
+    (correct : ∀ x i, lookupSlot x Γ = some i → fill i = .fv x)
+    {n : Nat} {β : BoundCtx τ n} {t : Tm ν Φ n} {A : τ}
+    (h : HasType Φ Γ β t A) :
+    Tm.bsubst (fillSubst fill n) (weakenNames (closeTm Γ t)) = t := by
+  induction h with
+  | @fv n β x A h =>
+    have h' := (lookupSlot_eq_lookup x Γ).trans h
+    cases hs : lookupSlot x Γ with
+    | none => simp [hs] at h'
+    | some i =>
+      simp [closeTm, hs, weakenNames, Tm.bsubst, fillSubst_free fill (correct x i hs)]
+  | bv => simp [closeTm, weakenNames, Tm.bsubst, fillSubst_bound]
+  | op _ ih | inl _ ih | inr _ ih | abort _ ih =>
+    simp only [closeTm, weakenNames, Tm.bsubst, ih]
+  | unit => rfl
+  | let₁ _ _ ih₁ ih₂ | let₂ _ _ ih₁ ih₂ | iter _ _ ih₁ ih₂ =>
+    simp only [closeTm, weakenNames, Tm.bsubst, fillSubst_succ, ih₁, ih₂]
+  | pair _ _ ih₁ ih₂ => simp only [closeTm, weakenNames, Tm.bsubst, ih₁, ih₂]
+  | case _ _ _ ih₁ ih₂ ih₃ =>
+    simp only [closeTm, weakenNames, Tm.bsubst, fillSubst_succ, ih₁, ih₂, ih₃]
+
 variable {ε : Type r} [HasEff Φ ε]
 
 theorem reopenSubst_pureTyped (pe : ε) (names : Fin Γ.length → ν)
@@ -494,6 +549,30 @@ public theorem reopenTm_abortEquiv (pe : ε) {names : Fin Γ.length → ν} (slo
     (h : AbortEquiv pe (Ctx.nil : Ctx Empty τ) (prepend (freeSlots Γ) β) a b A) :
     AbortEquiv pe Γ β (reopenTm Γ names a) (reopenTm Γ names b) A :=
   (weakenNames_abortEquiv h).bsubst (reopenSubst_pureTyped pe names slots β)
+
+private theorem fillSubst_pureTyped (pe : ε) (fill : Fin Γ.length → Tm ν Φ 0)
+    (typed : ∀ i, HasType Φ Γ .nil (fill i) ((freeSlots Γ).get i))
+    (pure : ∀ i, Pure pe (fill i)) {n : Nat} (β : BoundCtx τ n) :
+    PureTypedSubst pe Γ (prepend (freeSlots Γ) β) β (fillSubst fill n) := by
+  induction β with
+  | nil => exact ⟨typed, pure⟩
+  | snoc β A ih => exact ih.up A
+
+/-- Reopen an all-bound repaired equation by substituting, for each absorbed
+slot, a pure term of its type in the named context. A slot selected by a name
+must receive that name; a hidden slot may receive any such term. -/
+public theorem fill_abortEquiv (pe : ε) (fill : Fin Γ.length → Tm ν Φ 0)
+    (typed : ∀ i, HasType Φ Γ .nil (fill i) ((freeSlots Γ).get i))
+    (pure : ∀ i, Pure pe (fill i))
+    (correct : ∀ x i, lookupSlot x Γ = some i → fill i = .fv x)
+    {n : Nat} {β : BoundCtx τ n} {a b : Tm ν Φ n} {A : τ}
+    (da : HasType Φ Γ β a A) (db : HasType Φ Γ β b A)
+    (h : AbortEquiv pe (Ctx.nil : Ctx Empty τ) (prepend (freeSlots Γ) β)
+      (closeTm Γ a) (closeTm Γ b) A) :
+    AbortEquiv pe Γ β a b A := by
+  have opened := (weakenNames_abortEquiv h).bsubst (fillSubst_pureTyped pe fill typed pure β)
+  rw [fill_close fill correct da, fill_close fill correct db] at opened
+  exact opened
 
 end Reopening
 

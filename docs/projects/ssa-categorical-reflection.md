@@ -52,10 +52,35 @@ stay independent and arbitrary.
   with the closed ones. `ofTerm_eq_iff_closeTerm` and `valid_iff_valid_closeTerm`
   give the comparison in both directions under `AllSlotsVisible Γ`.
 
-For contexts with hidden slots, the closing comparison and soundness are
-proved, but completeness is not. Reopening cannot address a hidden slot, so
-`closeTerm` is not surjective onto closed terms there.
 [Named equation API][iter-named-api] · [Closing and reopening][iter-named-closing]
+
+Hidden (anonymous or shadowed) slots are settled by
+`Silmaril.SSA.Isotope.LetIter.Categorical.Equations.Named.Visible.Thms` and
+`….Named.Hidden.Thms`, for the unchanged `Named.Valid`.
+- `visibleCtx Γ` keeps each slot that lookup selects, once, oldest first, with
+  its type. Lookup, exact typing and the repaired equations transfer between
+  `Γ` and `visibleCtx Γ` on the same raw terms (`hasType_of_lookup`,
+  `abortEquiv_of_lookup`, `visibleTermEquiv`, `visibleClassEquiv`).
+- At every `Γ`, named class equality is validity at the factored context
+  (`ofTerm_eq_iff_valid_toVisible`). Validity there implies validity at `Γ`
+  (`valid_of_valid_toVisible`).
+- The converse, and completeness at `Γ`, hold when every hidden slot's type
+  has a pure inhabitant in `Γ` (`HiddenSlotsInhabited`,
+  `complete_of_hiddenSlotsInhabited`, `valid_iff_valid_toVisible`). Such
+  terms fill the absorbed slots in place of names (`NamedContext.fill_abortEquiv`).
+- The condition cannot be dropped. `Named.Hidden` takes one anonymous slot of
+  type `empty` and purity test `false`. `inl ()` and `inr ()` are valid there
+  (`valid`). The slot, absorbed as a bound variable, lets empty initiality
+  equate them, and with no names every admitted model is admitted for that
+  closed judgment (`valid_iff_closeTerm_eq`). Their classes differ
+  (`ofTerm_ne`), because the equations at that context are those of the empty
+  context, where interaction-tree evaluation separates the injections. Validity
+  therefore does not reflect along the projection that drops an
+  empty-denotation slot (`not_valid_toVisible`).
+
+Whether completeness holds for hidden slots whose types have no pure
+inhabitant but are not empty, for example base types, is not settled.
+[Factored context][iter-named-visible] · [Hidden empty slot][iter-named-hidden]
 
 For exactly typed LambdaSSA regions over any `TypeFormers`, import
 `Silmaril.SSA.Isotope.LambdaSSA.Complete.Thms`. This is the recommended default
@@ -555,6 +580,8 @@ lake build --wfail \
 [iter-api]: ../../Silmaril/SSA/Isotope/LetIter/Categorical/Equations/Thms.lean
 [iter-named-api]: ../../Silmaril/SSA/Isotope/LetIter/Categorical/Equations/Named/Thms.lean
 [iter-named-closing]: ../../Silmaril/SSA/Isotope/LetIter/Categorical/Syntactic/AbortSequence/Category/Model/NamedValidity/Thms.lean
+[iter-named-visible]: ../../Silmaril/SSA/Isotope/LetIter/Categorical/Equations/Named/Visible/Thms.lean
+[iter-named-hidden]: ../../Silmaril/SSA/Isotope/LetIter/Categorical/Equations/Named/Hidden/Thms.lean
 [complete]: ../../Silmaril/SSA/Isotope/LambdaSSA/Complete/Thms.lean
 [complete-example]: ../../Silmaril/SSA/Isotope/LambdaSSA/Complete/Example/Thms.lean
 [free-code]: ../../Silmaril/SSA/Isotope/LambdaSSA/FreeCode/Thms.lean
