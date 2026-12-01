@@ -59,7 +59,8 @@ theorem toList_drop (tokens : KTokens τ) (n : Nat) :
   simp only [KTokens.drop, KTokens.slice, ktokens_toList_ofList, window_eq]
   have hlen : tokens.toList.length = tokens.size := (Seq.size_eq tokens).symm
   by_cases h : n ≤ tokens.size
-  · rw [Nat.min_eq_left h, take_drop_full _ _ (by omega)]
+  · rw [Nat.min_eq_left h, ← hlen]
+    exact take_drop_full _ _ (by omega)
   · have h' : tokens.size ≤ n := Nat.le_of_lt (Nat.lt_of_not_le h)
     rw [Nat.min_eq_right h', Nat.sub_self, List.take_zero]
     exact (List.drop_eq_nil_of_le (by omega)).symm
