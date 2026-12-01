@@ -1828,6 +1828,32 @@ The continuation cannot jump back to its own label.
     - sending the later payload `b` versus `a` separates.
   [Ranked phases](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/Phase/Thms.lean) ·
   [A later test over an earlier slot](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/Phase/Example/Thms.lean)
+- Recalling a pure key after a request: a native replay step across one
+  typed intervening request. Under `case e of inl x ⇒ …`, a later test of
+  the same pure key, weakened across the reply binder of `r ← g(a)`, is
+  natively its `inl` branch, renamed by a typed contraction onto `x`. The
+  request and the outer `inr` branch stay in place. The `inr` side is
+  symmetric (`recall_left`, `recall_right`).
+  - For request steps of any lawful kit (`step_recall_left`/`right`), the
+    next segment becomes its kept subtree. Residuals, including their
+    request arguments, are renamed through the contraction and stay `ok`
+    (`step_recall_ok_left`/`right`).
+  - The equality holds for the enclosing case that binds the key, not for
+    the open leaf.
+  - In `Recall.Example`:
+    - re-testing `find(x)` after `relay(a)` is natively sending `a`;
+    - a `peek(x)` tested only after the request is natively the program
+      testing it before, as a common basis would insert;
+    - both programs get completeness against any `raggedKit` program,
+      through these native equalities;
+    - sending the recalled payload versus `a` separates.
+  - Open:
+    - rank-free comparison of two arbitrary segment trees with repeats,
+      which needs this step along every common-basis path, at any position
+      and request depth;
+    - adaptive keys.
+  [Recall](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/Recall/Thms.lean) ·
+  [Recalling after a request](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/Recall/Example/Thms.lean)
 - Named free contexts, over any name type, are handled through closing; every
   primitive is still effectful. `Stop.Named.NamedValid` is the existing named
   LetIter validity `RepairedNamedLocallySmallValidity` of the embedded
