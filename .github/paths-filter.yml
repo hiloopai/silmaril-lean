@@ -58,6 +58,7 @@ rust:
   # read by the crate's tests (include_str!): the Lean load order and the records JSON Schema
   - 'Silmaril/Project/Registry/Load/Defs.lean'
   - 'docs/schemas/**'
+  - 'docs/projects/silmaril-universal-cas.md'
   - '.github/**'
 
 # What `make project-registry` reads: the project manifest, registry and records, the Lake
@@ -80,6 +81,8 @@ project:
   - 'examples/compiles-to/**'
   - 'examples/sysv-tv/**'
   - 'tools/silmaril-project/**'
+  - 'docs/schemas/silmaril-cas-golden-vectors.v1.json'
+  - 'docs/projects/silmaril-universal-cas.md'
   - 'Makefile'
   - '.github/**'
 

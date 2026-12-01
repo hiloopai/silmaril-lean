@@ -12,6 +12,7 @@
 //!
 //! Formats are defined once, in [`schema`].
 
+mod cas;
 mod check;
 mod edges;
 mod explore;
@@ -37,6 +38,9 @@ use std::{
 
 #[derive(Subcommand)]
 pub enum Command {
+    /// Pack and verify immutable project snapshots
+    #[command(subcommand)]
+    Cas(cas::cli::Command),
     /// Start a project: write `silmaril.toml` (a fresh project sid), an empty artifact registry
     /// and a commented records file
     Init {
@@ -1379,6 +1383,7 @@ fn lake_messages(text: &str) -> String {
 
 pub fn run(command: Command) -> Result<()> {
     match command {
+        Command::Cas(command) => cas::cli::run(command),
         Command::Init {
             dir: DirArg { dir },
         } => init(&dir),
