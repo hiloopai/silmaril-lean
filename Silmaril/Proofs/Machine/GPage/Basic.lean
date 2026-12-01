@@ -273,7 +273,7 @@ theorem get?_neg {α : Type u} {h : Nat} (p : GPage α h) (i : Int) (hi : i < 0)
 
 /-- `get?` returns `none` for overflow indices. -/
 theorem get?_overflow {α : Type u} {h : Nat} (p : GPage α h) (i : Int)
-    (hnn : 0 ≤ i) (hov : 2 ^ h ≤ i.toNat) : p.get? i = none := by
+    (_ : 0 ≤ i) (hov : 2 ^ h ≤ i.toNat) : p.get? i = none := by
   unfold GPage.get?
   split_ifs with hcond
   · exact absurd hcond.2 (Nat.not_lt.mpr hov)
@@ -294,7 +294,7 @@ theorem store?_neg {α : Type u} [BEq α] {h : Nat} (p : GPage α h) (i : Int) (
 
 /-- `store?` returns `none` for overflow indices. -/
 theorem store?_overflow {α : Type u} [BEq α] {h : Nat} (p : GPage α h) (i : Int) (v : α)
-    (hnn : 0 ≤ i) (hov : 2 ^ h ≤ i.toNat) : p.store? i v = none := by
+    (_ : 0 ≤ i) (hov : 2 ^ h ≤ i.toNat) : p.store? i v = none := by
   unfold GPage.store?
   split_ifs with hcond
   · exact absurd hcond.2 (Nat.not_lt.mpr hov)
