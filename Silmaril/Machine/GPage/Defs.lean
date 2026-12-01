@@ -60,6 +60,17 @@ Update coherence: `toPage (p.update i v) = (toPage p).update i v`.
 
 `GPage (Option α) h` models a finite arena of `2^h` optional entries.
 See `Silmaril.Machine.Arena.Defs` for the arena API.
+
+## Relation to `SparseTree`
+
+`Silmaril.Prelude.SparseTree` (#6716) is a distinct data structure for
+**sparse occupancy** with three-state semantics (`Cell.pastEnd`, `Cell.vacant`,
+`Cell.occupied v`) and an explicit `extent` invariant. `GPage` generalises the
+byte-page compressor to any value type; its `uniform` constructor collapses
+**any** uniform value (not just `none`), and there is no past-end concept.
+The two structures are complementary: `GPage` / `Arena` for uniformly
+addressed finite pages, `SparseTree` / `Layout` for sparse occupancy with a
+logical extent.
 -/
 
 @[expose] public section

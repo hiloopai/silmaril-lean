@@ -21,6 +21,33 @@ empty arena in O(1) space.
 | `delete`  | `Arena α h → Fin (2^h) → Arena α h` | Remove a slot. |
 | `lookupInt` | `Arena α h → Int → Option (Option α)` | Safe Int-indexed lookup. |
 
+## Two-state semantics: distinction from `SparseTree`
+
+`Arena α h` has **two** logical states per slot: present (`some v`) or absent
+(`none`). This is different from `Silmaril.Prelude.SparseTree` (#6716) which
+provides a **three**-state occupancy model:
+
+| `SparseTree` | `Arena` | Meaning |
+|-------------|---------|---------|
+| `Cell.pastEnd` | (not present) | `SparseTree.Layout` has an explicit `extent` invariant; positions ≥ extent are "past the logical end" of the allocation. `Arena` has no extent: all `2^h` positions are always valid. |
+| `Cell.vacant` | `none` | Within-extent but unoccupied (`SparseTree`); slot is absent (`Arena`). |
+| `Cell.occupied v` | `some v` | Present with value `v`. |
+
+`Arena.lookupInt` returns `Option (Option α)` where the **outer** `none` is
+a pure integer-argument guard (`i < 0` or `i ≥ 2^h`) — it is NOT `pastEnd`
+semantics. All `2^h` integer addresses are equally valid; there is no
+"logical extent" narrower than the tree.
+
+**Use `Silmaril.Prelude.SparseTree`** when you need:
+- Explicit past-end / vacant / occupied three-state lookup (`Cell α`).
+- A `Layout` with a named extent strictly smaller than `2^h`.
+- Dynamic resizing of the occupied prefix.
+
+**Use `Arena α h`** when you need:
+- Uniformly addressed finite slots with uniform-value compression.
+- Simple present/absent (two-state) semantics at every slot.
+- Safe `Int`-indexed access as a bounds-checked view over a fixed-size page.
+
 ## Structural note
 
 `Arena α h` normalises: `store a i v` followed by `delete a i` may differ
