@@ -78,7 +78,8 @@ theorem toPackedTokens_go_toList : ∀ pls : List PackedLeaf, 0 < pls.length →
       show (KBytes.node (plen + (ofPackedTokens.go (pl2 :: rest)).len)
               (KBytes.leaf plen pval) (ofPackedTokens.go (pl2 :: rest))).toPackedTokens.toList =
             ⟨plen, pval⟩ :: pl2 :: rest
-      simp only [toPackedTokens, KTokens.toList_append, KTokens.toList_ofList, ih]
+      simp only [toPackedTokens, KTokens.toList_append, KTokens.toList_ofList, ih,
+                 List.cons_append, List.nil_append]
 
 /-! ## Shape-preserving inverse on right-chains -/
 
