@@ -272,8 +272,7 @@ private theorem tree_window_acc_pure : ∀ (tree : Tree α), tree.WellSized →
     tree.windowAcc offset count [] = (tree.toList.drop offset).take count := by
   intro tree
   induction tree with
-  | empty => intro _ offset count
-               simp only [Tree.windowAcc, Tree.toList, Tree.toListAcc, List.drop_nil, List.take_nil]
+  | empty => intros; simp only [Tree.windowAcc, Tree.toList, Tree.toListAcc, List.drop_nil, List.take_nil]
   | node c left value right leftIH rightIH =>
     intro ok offset count
     obtain ⟨_, hleft, hright⟩ := ok
