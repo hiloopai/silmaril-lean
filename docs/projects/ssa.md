@@ -826,10 +826,38 @@ The continuation cannot jump back to its own label.
     the input atom. `Example.consume_components_ne` separates the two atoms of
     a pair slot, in a context that is not layered.
 
-  Native `Equiv false` stays incomplete here (`Reply.EmptyBoundary`). Not
-  covered: declared-pure primitives.
+  Native `Equiv false` stays incomplete here (`Reply.EmptyBoundary`).
+  Declared-pure primitives are covered below only when they return unit.
   [Repaired reflection](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/Thms.lean) ·
   [Examples](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/Example/Thms.lean)
+- Declared-pure primitives that return unit, at the empty free context. The
+  setting is any effect type `ε` with `HasEff Φ ε` and any purity test `pe`.
+  `Stop.Pure.PureUnit pe` requires every `f` with `IsPure pe f` to have result
+  type unit. Arguments, effectful primitives and bound contexts are
+  unrestricted. `Stop.Pure.ValidAt pe` is the unchanged repaired LetIter class
+  `RepairedLocallySmallValidity pe` of the embedded derivations.
+  `abortEquiv_iff_validAt` proves `AbortEquiv pe` equals it.
+  - Natively, each declared-pure call `op f a` equals `let₁ a ()`
+    (`erase_equiv`). The only purity premise used is `letBeta` on the call.
+  - `pureModel pe` answers declared-pure unit calls with `pure ()`, with no
+    request and no log entry. Every other call is a pending request, as in
+    `pendingModel`. The model lies in the class (`prunP_of_validAt`) and
+    agrees with `pendingModel` on terms without declared-pure calls
+    (`prunP_eq_prun`).
+  - Completeness erases both sides and applies the all-effectful reflection.
+    It then transports the result with `abortEquiv_of_allTrue`: equations of
+    the all-effectful signature hold at every purity test.
+  - Declared-pure results other than unit are not covered. The class
+    interprets them as pure arrows, which are functions in `Type`, and no
+    separating interpretation is constructed. A declared-pure call from unit
+    to empty has no `Type` interpretation, but needs none:
+    `equiv_of_pure_unit_empty` makes every pair of typed terms natively equal.
+  - In `Pure.Example`, `note` takes an atom and is declared pure, and `stop b`
+    halts. Noting the atom is natively `()` (`note_abortEquiv`), and the model
+    answers it with `pure ()` (`prunP_note`). `halt_not_validAt` still
+    separates the two halting requests.
+  [Pure-unit reflection](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/Pure/Thms.lean) ·
+  [Pure note example](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/Pure/Example/Thms.lean)
 - Named free contexts, over any name type, are handled through closing; every
   primitive is still effectful. `Stop.Named.NamedValid` is the existing named
   LetIter validity `RepairedNamedLocallySmallValidity` of the embedded
