@@ -1705,13 +1705,34 @@ The continuation cannot jump back to its own label.
     order before `send`:
     - the same payload-dependent program in both orders is natively equal;
     - changing the reachable argument from `a` to `b` separates.
-  - Next:
-    - iterate `case_commute` and `TestTree.case_insert` along a
-      duplicate-free key list into an explicit full case basis with
-      specialized leaves;
-    - tests between different requests are not hoisted.
+  - Next: tests between different requests are not hoisted. The explicit
+    full case basis is below (`basis_replay`).
   [Commuting tests](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/TestCommute/Thms.lean) ·
   [Either order before a request](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/TestCommute/Example/Thms.lean)
+- An explicit basis for different test trees. `basis_replay` replays a test
+  tree with arbitrary well-typed residuals into the full case basis
+  `basisTree B` of a duplicate-free key list `B` covering it. This tree tests
+  every key in order on every path and depends on `B` only.
+  - The basis cases are inserted around the whole program by repeated
+    `case_insert`.
+  - One control-tree pruning round then specializes each copy. Every
+    original test repeats a basis ancestor, and is read via `case_known`
+    under that ancestor's case. Case beta and a typed contraction select the
+    residual. The pruned tree is exactly `basisTree B`.
+  - Spine residuals stay spine leaves (`basis_replay_spine`).
+    `basis_keysOK` proves the basis path-distinct.
+  - `basis_iff` gives completeness for two test trees with different
+    orders, omitted tests and stopping points, each with its own
+    payload-dependent terminal spines.
+  - In `TestBasis.Example`, three keys are tested in different orders, and
+    one tree omits tests:
+    - sending different selected payloads separates;
+    - an omitted test is natively equal.
+  - Open:
+    - keys on earlier payloads;
+    - tests between different requests.
+  [Explicit basis](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/TestBasis/Thms.lean) ·
+  [Three lookups](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/TestBasis/Example/Thms.lean)
 - Named free contexts, over any name type, are handled through closing; every
   primitive is still effectful. `Stop.Named.NamedValid` is the existing named
   LetIter validity `RepairedNamedLocallySmallValidity` of the embedded
