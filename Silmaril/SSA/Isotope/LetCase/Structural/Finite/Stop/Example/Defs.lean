@@ -38,3 +38,33 @@ def haltSequencedDerivation (bit : Bool) :
   .let₁ (.op (f := Op.stop bit) .unit) (.abort .bv)
 
 end Silmaril.Isotope.LetCase.Structural.Finite.Stop.Example
+
+namespace Silmaril.Isotope.LetCase.Structural.Finite.Stop.Example
+
+open LocallyNameless (Derivation Tm)
+
+/-- One atom sort. `use` consumes an atom and `halt` never answers. -/
+inductive AtomOp where
+  | use
+  | halt
+  deriving DecidableEq
+
+instance : HasTy AtomOp (Ty Unit) where
+  src
+    | .use => .base ()
+    | .halt => .unit
+  trg
+    | .use => .unit
+    | .halt => .empty
+
+/-- Two atom slots. -/
+abbrev twoAtoms : BoundCtx (Ty Unit) 2 := (BoundCtx.nil.snoc (.base ())).snoc (.base ())
+
+/-- Use the older or the newer atom. -/
+def useSlot (i : Fin 2) : Tm Empty AtomOp 2 := .op .use (.bv i)
+
+def useDerivation (i : Fin 2) :
+    Derivation AtomOp (Ctx.nil : Ctx Empty (Ty Unit)) twoAtoms (useSlot i) (.unit : Ty Unit) :=
+  .op (f := AtomOp.use) (varDerivation (Φ := AtomOp) i (by fin_cases i <;> rfl))
+
+end Silmaril.Isotope.LetCase.Structural.Finite.Stop.Example

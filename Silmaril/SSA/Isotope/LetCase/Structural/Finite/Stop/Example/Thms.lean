@@ -36,4 +36,21 @@ theorem halt_ne : ¬ AbortEquiv false (Γ₀ (α := Empty)) .nil (halt true) (ha
 theorem halt_not_valid : ¬ Reply.Valid (haltDerivation true) (haltDerivation false) :=
   fun h => halt_ne ((abortEquiv_iff_valid _ _).mpr h)
 
+/-- Replies of the atom signature are atom-free; its argument is an atom. -/
+theorem atomReplies : RepliesAtomFree Unit AtomOp :=
+  ExampleProofs.atomReplies
+
+theorem twoAtoms_atomic : Atomic twoAtoms :=
+  ExampleProofs.twoAtoms_atomic
+
+/-- Using two different atom variables is not equal, though both atoms have the
+same sort: the variables are not identified. -/
+theorem use_ne :
+    ¬ AbortEquiv false (Ctx.nil : Ctx Empty (Ty Unit)) twoAtoms (useSlot 1) (useSlot 0)
+      (.unit : Ty Unit) :=
+  ExampleProofs.use_ne
+
+theorem use_not_valid : ¬ Reply.Valid (useDerivation 1) (useDerivation 0) :=
+  fun h => use_ne ((abortEquiv_iff_valid_layered atomReplies (.atomic twoAtoms_atomic) _ _).mpr h)
+
 end Silmaril.Isotope.LetCase.Structural.Finite.Stop.Example
