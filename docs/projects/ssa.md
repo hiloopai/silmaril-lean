@@ -1992,10 +1992,26 @@ The continuation cannot jump back to its own label.
       replies `inl (input 5)` and `inr (input 7)`. With
       `stop : atom → atom + empty`, programs differing only on the empty
       branch are equal, while dropping `stop(x)` separates.
+  - Replies of any finite shape (`ShapeReply`): `shape_iff` compares two
+    programs `r ← g(a); t` and `r ← g'(a'); u` whose continuations are in
+    the fragment at every outer shape of the reply type (`ShapeFrag`, a
+    syntactic condition; finitely many shapes, none for an empty reply).
+    The continuation may inspect the reply at any depth, key tests with its
+    nested atoms, and use or rebuild the whole reply. The heads are aligned
+    by their pending request; `shape_cancel` cancels it at each shape's
+    value at every separated environment of the shape's context, pinning no
+    pure operator; each shape is compared by `ClosureProofs.main`; the
+    continuations are reassembled by `shape_ext_at`. In
+    `ShapeReply.Example`, a `(atom × atom) + atom` reply is inspected two
+    levels deep, its nested atom keys `look`, and the whole reply is passed
+    to `keep`; this equals passing the rebuilt reply, and keeping
+    `inl (a, a)` instead separates at `inl (input 5, input 7)`. With an
+    empty reply, continuations collapse but the request is observed.
   - Still blocking full loop-free LetCase:
-    - observing a reply more than one level deep: a pair component or sum
-      payload that is itself a pair or sum stays bound whole; and
-      `let₂`/`case` of a reply that is also used whole afterwards;
+    - in the compiled control trees, observing a reply more than one level
+      deep, or `let₂`/`case` of a reply that is also used whole afterwards:
+      `ShapeReply` covers these only when the shape request is the first
+      effect of both programs, since it is not yet a tree node;
     - non-symbol keys or arguments: nested calls, and pure call results
       bound and then used as keys;
     - bound computations returning non-symbols consumed by keys;
@@ -2005,7 +2021,9 @@ The continuation cannot jump back to its own label.
   [Payload-dependent key](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/Frag/Example/Thms.lean) ·
   [Let-bound case](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/Frag/Bind/Thms.lean) ·
   [Product reply](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/Frag/Pair/Thms.lean) ·
-  [Sum reply](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/Frag/Sum/Thms.lean)
+  [Sum reply](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/Frag/Sum/Thms.lean) ·
+  [Any reply shape](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/ShapeReply/Thms.lean) ·
+  [Nested reply](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/ShapeReply/Example/Thms.lean)
 - Named free contexts, over any name type, are handled through closing; every
   primitive is still effectful. `Stop.Named.NamedValid` is the existing named
   LetIter validity `RepairedNamedLocallySmallValidity` of the embedded
