@@ -1304,6 +1304,28 @@ The continuation cannot jump back to its own label.
     - queries inside bodies or under case branches.
   [Reply-keyed queries](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/ReplyQuery/Thms.lean) ·
   [Looking up a reply](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/ReplyQuery/Example/Thms.lean)
+- One pure query on each side of a shared request. `Interleave.let_comm`
+  commutes a pure binding natively past any term that does not use its
+  answer, with the continuation's two newest slots exchanged. The term may be
+  an effectful request.
+  - `Interleave.interleave_normal` replays an interleaved program
+    `x ← p; r ← g(a); y ← s; body` to its request-first form
+    `r ← g(a); [p⁺, s]; body'`. The request argument is over `Δ`, and the
+    late key may use `r` but not `x`.
+  - `Interleave.interleave_iff`: two such programs with the same request and
+    product-calling bodies are valid-equal exactly when natively equal. Both
+    replay to request-first form, and `ReplyQuery.request_lists_iff` applies
+    with one choice model for the whole run. A late key duplicating the early
+    one is a duplicate in the request-first list.
+  - In `Interleave.Example`, `find(x); ask(); find(r)` sending the late
+    payload is separated from sending the early payload (`late_ne_early`).
+    With the late key `find(x)` the two sends are natively equal
+    (`dup_equiv`).
+  - Scope: exactly one early and one late query. Longer lists around the
+    request, several requests, and keys mentioning earlier query answers are
+    still missing.
+  [Interleaved queries](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/Interleave/Thms.lean) ·
+  [Lookups around a request](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/Interleave/Example/Thms.lean)
 - Named free contexts, over any name type, are handled through closing; every
   primitive is still effectful. `Stop.Named.NamedValid` is the existing named
   LetIter validity `RepairedNamedLocallySmallValidity` of the embedded
