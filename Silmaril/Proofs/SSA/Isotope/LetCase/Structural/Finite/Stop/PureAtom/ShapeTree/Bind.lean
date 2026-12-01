@@ -122,6 +122,7 @@ theorem comp_typed : {n : Nat} → {Γ : BoundCtx (Ty α) n} → {A : Ty α} →
   | pairLet ha hb hk _ _ => exact .let₂ (.pair ha hb) hk
   | bind _ hk _ ih _ => exact .let₁ ih hk
   | op g s _ => exact ControlLeavesProofs.reqTyped g s
+  | pureBind f s htrg _ _ _ hk _ _ => exact .let₁ (opDerivation htrg s.derivation).toHasType hk
   | abort _ ih => exact .abort ih
   | dead _ _ ht => exact ht
 
@@ -196,6 +197,112 @@ theorem dead_tree {n : Nat} {Γ : BoundCtx (Ty α) n} (i : Fin n) (hi : Γ.get i
   let D : Derivation Φ Γ₀ Γ (.abort (.bv i)) C := Classical.choice (Derivation.ofHasType (.abort hx))
   refine ⟨.leaf, ⟨0, Fin.elim0, .abort (.bv i), D⟩, ?_, trivial, .abort .bv, trivial⟩
   exact DeadReplyProofs.dead_collapse (dead_ctx i hi) (Classical.choice (Derivation.ofHasType ht)) D
+
+section PureBind
+
+/-- A shape tree over a simple slot, from the trees at its shapes: the atom
+shape is the slot itself, and the unit shape is read past the slot. -/
+theorem slot_tree {n : Nat} {Γ : BoundCtx (Ty α) n} : {A : Ty α} → Simple A →
+    (T : (s : Shape A) → ShapeTree Φ (s.extend Γ).2) → (F : ∀ s, (T s).Fill C) →
+    (∀ s, (T s).OpsOK pe) → (∀ s, (T s).RetOK pe (F s)) →
+      ∃ T' : ShapeTree Φ (Γ.snoc A), ∃ F' : T'.Fill C,
+        T'.term F' = Shape.disp A Γ (fun s => (T s).term (F s)) ∧ T'.OpsOK pe ∧ T'.RetOK pe F'
+  | .base a, _, T, F, o, r => ⟨T (.atom a), F (.atom a), rfl, o _, r _⟩
+  | .unit, _, T, F, o, r => ⟨rename (T .unit) (BoundCtx.Renaming.succ Γ .unit),
+      fillRename (T .unit) _ (F .unit), term_rename _ _ _, opsOK_rename _ _ (o _), retOK_rename _ _ _ (r _)⟩
+  | .product _ _, h, _, _, _, _ => h.elim
+  | .coprod _ _, h, _, _, _, _ => h.elim
+  | .empty, h, _, _, _, _ => h.elim
+
+omit [HasTy Φ (Ty α)] [HasEff Φ ε] in
+theorem underBinder_upSub {n : Nat} (σ : Fin (n + 1) → Tm Empty Φ (n + 1))
+    (hσ : ∀ i : Fin n, σ i.succ = .bv i.succ)
+    (L : Tm Empty Φ (n + 1)) : (Tm.underBinder L).bsubst (Tm.upSub σ) = Tm.underBinder L := by
+  unfold Tm.underBinder
+  rw [Tm.bsubst_rename, ← Tm.bsubst_bv_eq_rename]
+  refine Tm.bsubst_congr (fun i => ?_) L
+  cases i using Fin.cases with
+  | zero => rfl
+  | succ i =>
+    change Tm.lift (σ i.succ) = _
+    rw [hσ]
+    rfl
+
+omit [HasTy Φ (Ty α)] [HasEff Φ ε] in
+theorem underBinder_inst_bv {n : Nat} (L : Tm Empty Φ (n + 1)) :
+    (Tm.underBinder L).instantiate (.bv 0) = L := by
+  unfold Tm.instantiate Tm.underBinder
+  rw [Tm.bsubst_rename]
+  exact (Tm.bsubst_congr (fun i => Fin.cases rfl (fun _ => rfl) i) L).trans (Tm.bsubst_id L)
+
+/-- Reading a dispatch on a sum slot in its `inl` branch. -/
+theorem case_slot_inl {n : Nat} {Γ : BoundCtx (Ty α) n} {A B : Ty α} {L R : Tm Empty Φ (n + 1)}
+    (hL : HasType Φ Γ₀ (Γ.snoc A) L C) (hR : HasType Φ Γ₀ (Γ.snoc B) R C) :
+    Equiv pe Γ₀ (Γ.snoc A)
+      ((Tm.case (.bv 0) (Tm.underBinder L) (Tm.underBinder R)).bsubst (ClosureProofs.inlSub n)) L C := by
+  change Equiv pe Γ₀ (Γ.snoc A) (Tm.case (.inl (.bv 0))
+    ((Tm.underBinder L).bsubst (Tm.upSub (ClosureProofs.inlSub n)))
+    ((Tm.underBinder R).bsubst (Tm.upSub (ClosureProofs.inlSub n)))) L C
+  rw [underBinder_upSub (ClosureProofs.inlSub n) (fun _ => rfl),
+    underBinder_upSub (ClosureProofs.inlSub n) (fun _ => rfl)]
+  have hb : HasType Φ Γ₀ (Γ.snoc A) (.bv 0) A := .bv
+  have E := Equiv.letBeta (pureEff := pe) .bv hb (hL.underBinder (X := A))
+  rw [underBinder_inst_bv] at E
+  exact (Equiv.caseBetaL hb (hL.underBinder (X := A)) (hR.underBinder (X := A))).trans E
+
+/-- Reading a dispatch on a sum slot in its `inr` branch. -/
+theorem case_slot_inr {n : Nat} {Γ : BoundCtx (Ty α) n} {A B : Ty α} {L R : Tm Empty Φ (n + 1)}
+    (hL : HasType Φ Γ₀ (Γ.snoc A) L C) (hR : HasType Φ Γ₀ (Γ.snoc B) R C) :
+    Equiv pe Γ₀ (Γ.snoc B)
+      ((Tm.case (.bv 0) (Tm.underBinder L) (Tm.underBinder R)).bsubst (ClosureProofs.inrSub n)) R C := by
+  change Equiv pe Γ₀ (Γ.snoc B) (Tm.case (.inr (.bv 0))
+    ((Tm.underBinder L).bsubst (Tm.upSub (ClosureProofs.inrSub n)))
+    ((Tm.underBinder R).bsubst (Tm.upSub (ClosureProofs.inrSub n)))) R C
+  rw [underBinder_upSub (ClosureProofs.inrSub n) (fun _ => rfl),
+    underBinder_upSub (ClosureProofs.inrSub n) (fun _ => rfl)]
+  have hb : HasType Φ Γ₀ (Γ.snoc B) (.bv 0) B := .bv
+  have E := Equiv.letBeta (pureEff := pe) .bv hb (hR.underBinder (X := B))
+  rw [underBinder_inst_bv] at E
+  exact (Equiv.caseBetaR hb (hL.underBinder (X := B)) (hR.underBinder (X := B))).trans E
+
+/-- **A bound pure sum result is a test.** `let b = f(s) in k`, for a
+declared-pure `f` with a sum of simple summands, is natively the test node
+on the key `f(s)` whose branches are `k` read at each shape of the result:
+`k` is its dispatch (`disp_eta`), the dispatch on the bound slot is a `case`
+on it, sum eta (`sum_eta`) moves the call into a `case` on the key, and the
+inner `case` reduces on the known injection (`caseBeta`, `letBeta`). -/
+theorem pure_node {n : Nat} {Γ : BoundCtx (Ty α) n} (f : Φ) (s : Symbol Γ (instrSrc (τ := Ty α) f))
+    {A B : Ty α} (htrg : instrTrg (τ := Ty α) f = .coprod A B) (hf : IsPure pe f) (hA : Simple A)
+    (hB : Simple B) {k : Tm Empty Φ (n + 1)} (hk : HasType Φ Γ₀ (Γ.snoc (.coprod A B)) k C)
+    (KT : Opens pe Γ (.coprod A B) C k) :
+    ∃ T : ShapeTree Φ Γ, ∃ F : T.Fill C,
+      AbortEquiv pe Γ₀ Γ (.let₁ (.op f s.term) k) (T.term F) C ∧ T.OpsOK pe ∧ T.RetOK pe F := by
+  choose T F E o r using KT
+  obtain ⟨TA, FA, eA, oA, rA⟩ := slot_tree hA (fun s => T (.inl s)) (fun s => F (.inl s))
+    (fun _ => o _) (fun _ => r _)
+  obtain ⟨TB, FB, eB, oB, rB⟩ := slot_tree hB (fun s => T (.inr s)) (fun s => F (.inr s))
+    (fun _ => o _) (fun _ => r _)
+  have ho : HasType Φ Γ₀ Γ (.op f s.term) (.coprod A B) := (opDerivation htrg s.derivation).toHasType
+  have hTA := typed TA FA
+  have hTB := typed TB FB
+  have hD : Shape.disp (.coprod A B) Γ (fun sh => (T sh).term (F sh)) =
+      .case (.bv 0) (Tm.underBinder (TA.term FA)) (Tm.underBinder (TB.term FB)) := by
+    rw [eA, eB]
+    rfl
+  have hX : HasType Φ Γ₀ (Γ.snoc (.coprod A B))
+      (.case (.bv 0) (Tm.underBinder (TA.term FA)) (Tm.underBinder (TB.term FB))) C :=
+    .case .bv hTA.underBinder hTB.underBinder
+  have N₁ : AbortEquiv pe Γ₀ Γ (.let₁ (.op f s.term) k)
+      (.let₁ (.op f s.term) (Shape.disp (.coprod A B) Γ (fun sh => (T sh).term (F sh)))) C :=
+    Refinement.let₁ (Refinement.refl ho) ((ShapeDispProofs.disp_eta _ hk).trans (ShapeDispProofs.disp_congr _ E))
+  rw [hD] at N₁
+  have N₂ := ClosureProofs.sum_eta (pe := pe) f s htrg (by rw [htrg]; exact hX)
+  have N₃ : Equiv pe Γ₀ Γ _ (.case (.op f s.term) (TA.term FA) (TB.term FB)) C :=
+    Equiv.case (.refl ho) (case_slot_inl hTA hTB) (case_slot_inr hTA hTB)
+  have N : AbortEquiv pe Γ₀ Γ _ _ C := .equiv (N₂.trans N₃)
+  exact ⟨.node f s htrg TA TB, (FA, FB), N₁.trans N, ⟨hf, oA, oB⟩, rA, rB⟩
+
+end PureBind
 
 /-- **Grafting a continuation onto a returning computation.** -/
 theorem graft : {n : Nat} → {Γ' : BoundCtx (Ty α) n} → {A : Ty α} → {mt : Tm Empty Φ n} →
@@ -291,6 +398,18 @@ theorem graft : {n : Nat} → {Γ' : BoundCtx (Ty α) n} → {A : Ty α} → {mt
     choose T F E o r using each
     exact ⟨.req g s T, F, ReplyQueryProofs.request_congr s
       ((ShapeDispProofs.disp_eta _ hK).trans (ShapeDispProofs.disp_congr _ E)), ⟨hg, o⟩, r⟩
+  | @pureBind n Γ' A f s A₁ B₁ htrg km hf hA hB hkm hsh ihsh =>
+    intro m Γ W k hk KT
+    have hK : HasType Φ Γ₀ (Γ'.snoc A) (k.rename (W.up A).toFun) C := hk.rename (W.up A)
+    let k' : Tm Empty Φ (n + 1) := .let₁ km (Tm.underBinder (k.rename (W.up A).toFun))
+    have hk' : HasType Φ Γ₀ (Γ'.snoc (.coprod A₁ B₁)) k' C := .let₁ hkm hK.underBinder
+    have KT' : Opens pe Γ' (.coprod A₁ B₁) C k' := fun sh => by
+      obtain ⟨T, F, E, o, r⟩ := ihsh sh (W.comp (sh.weaken Γ')) k hk KT
+      exact ⟨T, F, by rw [open_let]; exact E, o, r⟩
+    obtain ⟨T, F, E, o, r⟩ := pure_node f s htrg hf hA hB hk' KT'
+    have ho : HasType Φ Γ₀ Γ' (.op f s.term) (.coprod A₁ B₁) := (opDerivation htrg s.derivation).toHasType
+    have N : AbortEquiv pe Γ₀ Γ' _ _ C := .equiv (Equiv.bindLet ho hkm hK)
+    exact ⟨T, F, N.trans E, o, r⟩
   | @abort n Γ' A m₁ h₁ ih₁ =>
     intro m Γ W k hk KT
     have hK : HasType Φ Γ₀ (Γ'.snoc A) (k.rename (W.up A).toFun) C := hk.rename (W.up A)
@@ -355,6 +474,7 @@ theorem compile : {n : Nat} → {Γ : BoundCtx (Ty α) n} → {C : Ty α} → {t
     obtain ⟨T, F, E, o, r⟩ := graft hm (BoundCtx.Renaming.id Γ) k hk ih
     rw [rename_up_id] at E
     exact ⟨T, F, E, o, r⟩
+  | pureBind f s htrg hf hA hB hk _ ih => exact pure_node f s htrg hf hA hB hk ih
   | @abort n Γ C m hm =>
     obtain ⟨T, F, E, o, r⟩ := graft hm (BoundCtx.Renaming.id Γ) (.abort (.bv 0)) (.abort .bv)
       (fun sh => nomatch sh)

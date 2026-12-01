@@ -35,7 +35,13 @@ repaired empty-sequencing rule (`abort_seq`) and grafted with the vacuous
 family of openings of `empty`, so `m`'s effects are kept and nothing
 follows. Over a context with a slot of type `empty`, any typed term is a
 witness (`ShapeSrc.dead`) and compiles to the return `abort x`
-(`dead_collapse`).
+(`dead_collapse`). `let b = f(s) in k`, for a declared-pure `f` whose
+result is a sum of two simple summands (atoms or unit, e.g. a Boolean), is
+the test node on the key `f(s)` (`pure_node`): `k` is its dispatch, sum
+eta moves the call into a `case` on the key, and the inner `case` reduces on
+the known injection; later calls of `f(s)` are the same pinned key. This
+also holds inside a returning computation (`ShapeComp.pureBind`, by
+`bindLet` and `open_let` into `graft`).
 
 The proof (`ShapeTreeProofs.main`) runs top-down under a typed path closure,
 by induction on the number of tests and requests, where a request counts
@@ -57,8 +63,10 @@ one more than the sum over its finitely many shapes:
 
 Restrictions: keys and request arguments are symbols (no nested calls such
 as `f(g(x))`); leaves are returns (pure, product-calling bodies); bound
-computations return symbols or the whole reply of a bare request, so a pure
-call result cannot be bound and then used as a key; `abort` only on a
+computations return symbols or the whole reply of a bare request; a pure
+call result can be bound only when its type is a sum of atoms or unit
+(`Simple`), so compound pure results (products, nested sums) and nested or
+non-symbol call arguments are not covered; `abort` only on a
 computation of type `empty` or in a dead context; a bound input slot of
 compound type can only be passed on whole, not inspected; loops are outside
 LetCase. The witnesses carry

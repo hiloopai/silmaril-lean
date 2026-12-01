@@ -34,6 +34,14 @@ Two rules cover `abort`. `abort m` aborts on a computation `m` of type
 shape. `dead` covers any typed term, including `abort x`, over a context
 with a slot of type `empty`: no environment reaches it.
 
+`pureBind` binds the result of a declared-pure call `f(s)` whose type is a
+sum of two simple summands (atoms or unit, e.g. a Boolean `unit + unit`):
+`let b = f(s) in k`, with `k` a witness at every shape of the result. The
+bound value may be passed to later requests or inspected; it compiles to the
+ordinary test node on the key `f(s)`, so later calls of `f(s)` are the same
+pinned key and stay correlated with `b`. No new pure choice is made and no
+effect is moved.
+
 `ShapeComp pe Γ A m` is the same for computations returning a symbol of type
 `A` (constructor trees over atom slots, e.g. a pair or injection built from
 nested reply payloads), or a bare effectful call `g(s)` returning its whole
@@ -89,6 +97,12 @@ def RetOK (pe : ε) : {n : Nat} → {Δ : BoundCtx (Ty α) n} → (T : ShapeTree
 
 end ShapeTree
 
+/-- An atom or unit: a summand whose only shape needs at most one slot. -/
+def Simple : Ty α → Prop
+  | .base _ => True
+  | .unit => True
+  | _ => False
+
 /-- Returning computations with shape requests. -/
 inductive ShapeComp (pe : ε) : {n : Nat} → BoundCtx (Ty α) n → Ty α → Tm Empty Φ n → Prop where
   | ret {n : Nat} {Γ : BoundCtx (Ty α) n} {A : Ty α} (v : Symbol Γ A) : ShapeComp pe Γ A v.term
@@ -119,6 +133,11 @@ inductive ShapeComp (pe : ε) : {n : Nat} → BoundCtx (Ty α) n → Ty α → T
       (∀ sh : Shape A₁, ShapeComp pe (sh.extend Γ).2 A (sh.open Γ k)) → ShapeComp pe Γ A (.let₁ m k)
   | op {n : Nat} {Γ : BoundCtx (Ty α) n} (g : Φ) (s : Symbol Γ (instrSrc (τ := Ty α) g)) :
       ¬ IsPure pe g → ShapeComp pe Γ (instrTrg (τ := Ty α) g) (.op g s.term)
+  | pureBind {n : Nat} {Γ : BoundCtx (Ty α) n} {A : Ty α} (f : Φ) (s : Symbol Γ (instrSrc (τ := Ty α) f))
+      {A₁ B₁ : Ty α} (htrg : instrTrg (τ := Ty α) f = .coprod A₁ B₁) {k : Tm Empty Φ (n + 1)} :
+      IsPure pe f → Simple A₁ → Simple B₁ → HasType Φ Γ₀ (Γ.snoc (.coprod A₁ B₁)) k A →
+      (∀ sh : Shape (.coprod A₁ B₁), ShapeComp pe (sh.extend Γ).2 A (sh.open Γ k)) →
+        ShapeComp pe Γ A (.let₁ (.op f s.term) k)
   | abort {n : Nat} {Γ : BoundCtx (Ty α) n} {A : Ty α} {m : Tm Empty Φ n} :
       ShapeComp pe Γ .empty m → ShapeComp pe Γ A (.abort m)
   | dead {n : Nat} {Γ : BoundCtx (Ty α) n} {A : Ty α} {t : Tm Empty Φ n} (i : Fin n) :
@@ -153,6 +172,11 @@ inductive ShapeSrc (pe : ε) : {n : Nat} → BoundCtx (Ty α) n → Ty α → Tm
   | bind {n : Nat} {Γ : BoundCtx (Ty α) n} {C A : Ty α} {m : Tm Empty Φ n} {k : Tm Empty Φ (n + 1)} :
       ShapeComp pe Γ A m → HasType Φ Γ₀ (Γ.snoc A) k C →
       (∀ sh : Shape A, ShapeSrc pe (sh.extend Γ).2 C (sh.open Γ k)) → ShapeSrc pe Γ C (.let₁ m k)
+  | pureBind {n : Nat} {Γ : BoundCtx (Ty α) n} {C : Ty α} (f : Φ) (s : Symbol Γ (instrSrc (τ := Ty α) f))
+      {A B : Ty α} (htrg : instrTrg (τ := Ty α) f = .coprod A B) {k : Tm Empty Φ (n + 1)} :
+      IsPure pe f → Simple A → Simple B → HasType Φ Γ₀ (Γ.snoc (.coprod A B)) k C →
+      (∀ sh : Shape (.coprod A B), ShapeSrc pe (sh.extend Γ).2 C (sh.open Γ k)) →
+        ShapeSrc pe Γ C (.let₁ (.op f s.term) k)
   | abort {n : Nat} {Γ : BoundCtx (Ty α) n} {C : Ty α} {m : Tm Empty Φ n} :
       ShapeComp pe Γ .empty m → ShapeSrc pe Γ C (.abort m)
   | dead {n : Nat} {Γ : BoundCtx (Ty α) n} {C : Ty α} {t : Tm Empty Φ n} (i : Fin n) :
