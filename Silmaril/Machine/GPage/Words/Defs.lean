@@ -16,14 +16,19 @@ Heights index **elements** (each slot holds one word), not bytes.
 All theorems from `Silmaril.Machine.GPage.Thms` apply without modification:
 just unfold the abbreviation. No new axioms or theorems are needed.
 
-## ASCII staging note
+## ASCII follow-up
 
-The ASCII character specialisation `GPage Char h` (or a future
-`GPage Ascii h`) is staged pending `Silmaril.Formats.Ascii` (#6726).
-Once that lands, a thin alias in `Silmaril.Machine.GPage.Ascii` can
-provide `GPageAscii h` and `decide +kernel` examples without introducing
-a new `Machine → Formats` import edge, since `Machine` already lists
-`Formats` in its `deps` in `regions.toml`.
+`Silmaril.Formats.Ascii.Checked` landed at e9874c965d (#6726). The
+ASCII specialisation uses `Silmaril.Formats.Ascii.Checked.Char` — a
+`structure` wrapping a `_root_.Char` with a code-point-below-0x80 proof,
+carrying `DecidableEq` and `Inhabited`.
+
+A thin adapter `Silmaril.Machine.GPage.Ascii.Defs` (a follow-up to this
+PR) will provide `abbrev GPageAscii (h : Nat) := GPage Checked.Char h`
+and checked examples. That module imports `Silmaril.Formats.Ascii.Checked.Defs`
+directly; the `Machine → Formats` edge is already declared in `regions.toml`.
+The generic foundations (`GPage`, normalize, word aliases) carry no Formats
+import — only the thin optional adapter does.
 -/
 
 @[expose] public section
