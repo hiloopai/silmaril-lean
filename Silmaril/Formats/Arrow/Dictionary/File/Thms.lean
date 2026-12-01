@@ -4,6 +4,7 @@ public import Silmaril.Formats.Arrow.Dictionary.File.Defs
 import Silmaril.Proofs.Formats.Arrow.Dictionary.File.Readback
 import Silmaril.Formats.Arrow.Dictionary.Stream.Thms
 import Silmaril.Formats.Arrow.FileReader.Thms
+import Silmaril.Formats.Arrow.Framing.Thms
 
 public section
 
@@ -39,6 +40,18 @@ theorem CheckedBlock.wire {limits : Limits} {input : KBytes} {descriptor : FileB
     (block : CheckedBlock limits input descriptor) (wf : input.wf = true) :
     Stream.MessageWire limits input descriptor.offset (descriptor.metadataLength - 8) block.message :=
   Proofs.Formats.Arrow.Dictionary.File.block_wire block wf
+
+/-- Metadata provenance for a checked block using an opt-in parser. -/
+theorem CheckedBlock.wireUsing {limits : Limits} {input : KBytes} {descriptor : FileBlock}
+    {parse : BatchParser} (block : CheckedBlock limits input descriptor parse) (wf : input.wf = true) :
+    Stream.MessageWireUsing parse limits input descriptor.offset (descriptor.metadataLength - 8) block.message :=
+  ⟨(readEnvelope_iff _ _ _ _ wf).mp block.envelope, metadata_exact wf block.envelope, block.metadata⟩
+
+theorem CheckedBlock.metadataLength_atLeast {limits : Limits} {input : KBytes} {descriptor : FileBlock}
+    {parse : BatchParser} (block : CheckedBlock limits input descriptor parse) (wf : input.wf = true) :
+    8 ≤ descriptor.metadataLength := by
+  have size := (block.wireUsing wf).envelope.2.2.2.2.1
+  omega
 
 theorem Internal.buffer_bytes {input body : KBytes} {start : Nat} {buffer : Buffer}
     (wf : body.wf = true) (bytes : body.toList = (input.toList.drop start).take body.len)

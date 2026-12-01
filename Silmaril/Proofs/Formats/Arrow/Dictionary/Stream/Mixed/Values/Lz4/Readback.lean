@@ -36,7 +36,20 @@ private theorem mapError_ok {ε δ α : Type} {x : Except ε α} {f : ε → δ}
     (success : x.mapError f = .ok a) : x = .ok a := by
   cases x <;> simp_all [Except.mapError]
 
-private theorem expand_body_wire {limits : Limits} {ipc : Arrow.Limits} {input : KBytes}
+private theorem open_body_wire {ipc : Arrow.Limits} {input : KBytes} {fields : List Field}
+    {start : Nat} {message : BatchMessage} {body : KBytes} (wf : input.wf = true)
+    (success : openBody ipc input fields start message = .ok body) :
+    body.len = message.bodyLength ∧
+      body.toList = (input.toList.drop start).take message.bodyLength ∧
+      message.metadata.Fits fields body.len := by
+  unfold openBody at success
+  obtain ⟨raw, bodyOk, success⟩ := bind_ok success
+  obtain ⟨frame, checked, success⟩ := bind_ok success
+  cases success
+  exact ⟨(body_exact wf (mapError_ok bodyOk)).1, (body_exact wf (mapError_ok bodyOk)).2,
+    (validateBatch_iff ..).mp ⟨frame, mapError_ok checked⟩⟩
+
+theorem expand_body_wire {limits : Limits} {ipc : Arrow.Limits} {input : KBytes}
     {fields : List Field} {state : State} {structural size : Nat} {message : BatchMessage}
     {logical : List Expanded} (wf : input.wf = true)
     (success : expandBody limits ipc input fields state structural size message = .ok logical) :
@@ -50,16 +63,14 @@ private theorem expand_body_wire {limits : Limits} {ipc : Arrow.Limits} {input :
   · contradiction
   rename_i preflight
   obtain ⟨body, bodyOk, success⟩ := bind_ok success
-  obtain ⟨frame, checked, success⟩ := bind_ok success
-  obtain ⟨length, original⟩ := body_exact wf (mapError_ok bodyOk)
-  have layout := (validateBatch_iff ..).mp ⟨frame, mapError_ok checked⟩
+  obtain ⟨length, original, layout⟩ := open_body_wire wf bodyOk
   have wire := Arrow.BodyCompression.Lz4Frame.readBody_sound (mapError_ok success)
   have bytes : expandedBytes logical ≤
       min state.expanded (state.cursor.work - workBeforeExpansion structural size message) :=
     wire.expandedBound
   exact ⟨⟨body, length, original, layout, wire⟩, by omega, by omega, by omega⟩
 
-private theorem decode_base_wire {kind : Arrow.FieldType} {nodes : List FieldNode}
+theorem decode_base_wire {kind : Arrow.FieldType} {nodes : List FieldNode}
     {logical : List Expanded} {column : TypedColumn}
     (success : decodeBase kind nodes logical = .ok column) :
     column.kind = kind ∧ BaseColumnWire kind nodes logical column.cells := by

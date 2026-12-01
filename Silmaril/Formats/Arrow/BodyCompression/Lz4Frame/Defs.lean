@@ -123,13 +123,9 @@ def expand (limits : Limits) (body : KBytes) (index : Nat) :
     let buffers ← expand limits body (index + 1) tail
     return buffer :: buffers
 
-end Internal
-
-/-- Check body and descriptor extents, then preflight all byte budgets before
-materializing any LZ4 payload. Descriptor and frame errors carry the ordinal
-in the original physical descriptor list. -/
-def readBody (limits : Limits) (declared : Nat) (body : KBytes) (wires : List Buffer) :
-    Except Error (List Expanded) :=
+/-- Inspect descriptors and length words without materializing LZ4 payloads. -/
+def prepare (limits : Limits) (declared : Nat) (body : KBytes) (wires : List Buffer) :
+    Except Error (List Plan) :=
   if limits.bodyBytes < body.len then .error (.body (.limit .bodyBytes))
   else if (wires.take (limits.buffers + 1)).length > limits.buffers then
     .error (.descriptorLimit limits.buffers)
@@ -145,6 +141,16 @@ def readBody (limits : Limits) (declared : Nat) (body : KBytes) (wires : List Bu
       if limits.compressedBytes < compressed then
         .error (.compressedBytesLimit compressed limits.compressedBytes)
       else if limits.expandedBytes < expanded then .error (.expansionLimit expanded limits.expandedBytes)
-      else Internal.expand limits body 0 plans
+      else .ok plans
+
+end Internal
+
+/-- Check body and descriptor extents, then preflight all byte budgets before
+materializing any LZ4 payload. Descriptor and frame errors carry the ordinal
+in the original physical descriptor list. -/
+def readBody (limits : Limits) (declared : Nat) (body : KBytes) (wires : List Buffer) :
+    Except Error (List Expanded) := do
+  let plans ← Internal.prepare limits declared body wires
+  Internal.expand limits body 0 plans
 
 end Silmaril.Formats.Arrow.BodyCompression.Lz4Frame

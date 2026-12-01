@@ -71,9 +71,9 @@ def physicalLayoutOf (dictionaries records : List FileBlock) : List (BlockRole �
 def physicalLayout (footer : ManyFileFooter) : List (BlockRole × FileBlock) :=
   physicalLayoutOf footer.dictionaries footer.records
 
-structure BaseBlock (limits : File.Limits) (input : KBytes) where
+structure BaseBlock (limits : File.Limits) (input : KBytes) (parse : BatchParser := readBatchMessage) where
   descriptor : FileBlock
-  block : CheckedBlock limits input descriptor
+  block : CheckedBlock limits input descriptor parse
   id : Int
   kind : block.message.kind = .dictionary id false
 
@@ -169,29 +169,31 @@ def checkLayout (limits : Limits) (input : KBytes) (span : FileReader.FooterSpan
     footer.dictionaries footer.records
   return ⟨layout.schemaEnd, layout.schemaRead, layout.fits, layout.work⟩
 
-def checkBlock (limits : File.Limits) (input : KBytes) (role : BlockRole)
-    (descriptor : FileBlock) : Except OpenError (CheckedBlock limits input descriptor) := do
+def checkBlockUsing (parse : BatchParser) (limits : File.Limits) (input : KBytes) (role : BlockRole)
+    (descriptor : FileBlock) : Except OpenError (CheckedBlock limits input descriptor parse) := do
   let refuse := OpenError.block role descriptor.offset
-  let block ← File.Internal.checkBlockWith (refuse ∘ .descriptor) (refuse ∘ .message)
+  let block ← File.Internal.checkBlockUsing parse (refuse ∘ .descriptor) (refuse ∘ .message)
     limits input descriptor
   if block.message.bodyLength > limits.ipc.bodyBytes then
     throw (refuse (.message (.body (.limit .bodyBytes))))
   return block
+
+def checkBlock := checkBlockUsing readBatchMessage
 
 structure BaseBudget where
   bytes : Nat
   entries : Nat
   work : Nat
 
-structure BasePass (limits : File.Limits) (input : KBytes) where
-  blocks : List (BaseBlock limits input)
+structure BasePass (limits : File.Limits) (input : KBytes) (parse : BatchParser := readBatchMessage) where
+  blocks : List (BaseBlock limits input parse)
   budget : BaseBudget
 
 /-- Check all dictionary headers, coverage by schema ID and aggregate
 budgets before decoding any dictionary body. -/
-def checkBases (limits : File.Limits) (input : KBytes) (fields : List Field) :
+def checkBasesUsing (parse : BatchParser) (limits : File.Limits) (input : KBytes) (fields : List Field) :
     Nat → List Field → BaseBudget → (descriptors : List FileBlock) →
-      Except OpenError {pass : BasePass limits input // pass.blocks.map (·.descriptor) = descriptors}
+      Except OpenError {pass : BasePass limits input parse // pass.blocks.map (·.descriptor) = descriptors}
   | _, pending, budget, [] =>
     match pending with
     | field :: _ => .error (.missingBase field.id)
@@ -201,7 +203,7 @@ def checkBases (limits : File.Limits) (input : KBytes) (fields : List Field) :
     let refuse := OpenError.block role descriptor.offset
     let frameWork := baseFrameWork limits.ipc.fields
     if frameWork > budget.work then throw (refuse .workLimit)
-    let block ← checkBlock limits input role descriptor
+    let block ← checkBlockUsing parse limits input role descriptor
     match kind : block.message.kind with
     | .record => throw (refuse (.message .missingDictionary))
     | .dictionary _ true => throw (refuse (.message .delta))
@@ -214,22 +216,24 @@ def checkBases (limits : File.Limits) (input : KBytes) (fields : List Field) :
       if count > budget.entries then throw (refuse (.message .entryLimit))
       if frameWork + count > budget.work then throw (refuse .workLimit)
       let next := ⟨budget.bytes - bytes, budget.entries - count, budget.work - (frameWork + count)⟩
-      let suffix ← checkBases limits input fields (ordinal + 1) (pending.filter (·.id != id)) next rest
+      let suffix ← checkBasesUsing parse limits input fields (ordinal + 1) (pending.filter (·.id != id)) next rest
       return ⟨⟨⟨descriptor, block, id, kind⟩ :: suffix.val.blocks, suffix.val.budget⟩,
         congrArg (descriptor :: ·) suffix.property⟩
 
-def checkRecordsWith (limits : File.Limits) (input : KBytes) (perRow : Nat) (ordinal rows work : Nat) :
+def checkBases := checkBasesUsing readBatchMessage
+
+def checkRecordsUsing (parse : BatchParser) (limits : File.Limits) (input : KBytes) (perRow : Nat) (ordinal rows work : Nat) :
     (descriptors : List FileBlock) →
-      Except OpenError {records : List (RecordBlock limits input) //
-        records.map (·.descriptor) = descriptors ∧
-          (records.map (·.block.message.metadata.rowCount)).sum ≤ rows}
-  | [] => .ok ⟨[], rfl, Nat.zero_le rows⟩
+      Except OpenError {checked : List (RecordBlock limits input parse) × Nat //
+        checked.1.map (·.descriptor) = descriptors ∧
+          (checked.1.map (·.block.message.metadata.rowCount)).sum ≤ rows}
+  | [] => .ok ⟨([], work), rfl, Nat.zero_le rows⟩
   | descriptor :: rest => do
     let role := BlockRole.record ordinal
     let refuse := OpenError.block role descriptor.offset
     let frameWork := recordFrameWork limits.ipc.fields
     if frameWork > work then throw (refuse .workLimit)
-    let block ← checkBlock limits input role descriptor
+    let block ← checkBlockUsing parse limits input role descriptor
     match kind : block.message.kind with
     | .dictionary _ _ => throw (refuse .recordExpected)
     | .record =>
@@ -237,13 +241,21 @@ def checkRecordsWith (limits : File.Limits) (input : KBytes) (perRow : Nat) (ord
       let cost := frameWork + perRow * count
       if bound : count ≤ rows then
         if cost > work then throw (refuse .workLimit)
-        let suffix ← checkRecordsWith limits input perRow (ordinal + 1) (rows - count) (work - cost) rest
+        let suffix ← checkRecordsUsing parse limits input perRow (ordinal + 1) (rows - count) (work - cost) rest
         have suffixBound := suffix.property.2
-        return ⟨⟨descriptor, block, kind⟩ :: suffix.val, congrArg (descriptor :: ·) suffix.property.1, by
+        return ⟨(⟨descriptor, block, kind⟩ :: suffix.val.1, suffix.val.2), congrArg (descriptor :: ·) suffix.property.1, by
           simp only [List.map_cons, List.sum_cons]
           omega⟩
       else
         throw (refuse (.message .rowLimit))
+
+def checkRecordsWith (limits : File.Limits) (input : KBytes) (perRow ordinal rows work : Nat)
+    (descriptors : List FileBlock) :
+    Except OpenError {records : List (RecordBlock limits input) //
+      records.map (·.descriptor) = descriptors ∧
+        (records.map (·.block.message.metadata.rowCount)).sum ≤ rows} :=
+  (checkRecordsUsing readBatchMessage limits input perRow ordinal rows work descriptors).map fun checked =>
+    ⟨checked.val.1, checked.property⟩
 
 def checkRecords (limits : File.Limits) (input : KBytes) (ordinal rows work : Nat)
     (descriptors : List FileBlock) :=
@@ -271,27 +283,32 @@ structure Frames (limits : Limits) (input : KBytes) (width : Nat) (dictionaries 
   rowBudget : (recordBlocks.map (·.block.message.metadata.rowCount)).sum ≤ limits.file.totalRows
 
 structure FrameHeaders (limits : Limits) (input : KBytes) (width : Nat)
-    (dictionaries records : List FileBlock) where
-  baseBlocks : List (BaseBlock (narrow limits width) input)
+    (dictionaries records : List FileBlock) (parse : BatchParser := readBatchMessage) where
+  baseBlocks : List (BaseBlock (narrow limits width) input parse)
   baseOrder : baseBlocks.map (·.descriptor) = dictionaries
-  recordBlocks : List (RecordBlock (narrow limits width) input)
+  recordBlocks : List (RecordBlock (narrow limits width) input parse)
   recordOrder : recordBlocks.map (·.descriptor) = records
   rowBudget : (recordBlocks.map (·.block.message.metadata.rowCount)).sum ≤ limits.file.totalRows
 
 /-- Validate both footer vectors and debit all structural, dictionary and
 record budgets before loading any base bodies. -/
-def checkFrameHeaders (limits : Limits) (input : KBytes) (width perRow : Nat) (fields : List Field)
+def checkFrameHeadersUsing (parse : BatchParser) (limits : Limits) (input : KBytes) (width perRow : Nat) (fields : List Field)
     (work : Nat) (dictionaries records : List FileBlock) :
-    Except OpenError (FrameHeaders limits input width dictionaries records) := do
+    Except OpenError (FrameHeaders limits input width dictionaries records parse × Nat) := do
   let narrowLimits := narrow limits width
-  let pass ← checkBases narrowLimits input fields 0 fields
+  let pass ← checkBasesUsing parse narrowLimits input fields 0 fields
     ⟨limits.dictionaryBytes, limits.file.entries, work⟩ dictionaries
   let budget := pass.val.budget
   let bindingsWork := bindingWork width (limits.file.entries - budget.entries)
   if bindingsWork > budget.work then throw .workLimit
-  let checked ← checkRecordsWith narrowLimits input perRow 0 limits.file.totalRows
+  let checked ← checkRecordsUsing parse narrowLimits input perRow 0 limits.file.totalRows
     (budget.work - bindingsWork) records
-  return ⟨pass.val.blocks, pass.property, checked.val, checked.property.1, checked.property.2⟩
+  return (⟨pass.val.blocks, pass.property, checked.val.1, checked.property.1, checked.property.2⟩, checked.val.2)
+
+def checkFrameHeaders (limits : Limits) (input : KBytes) (width perRow : Nat) (fields : List Field)
+    (work : Nat) (dictionaries records : List FileBlock) :
+    Except OpenError (FrameHeaders limits input width dictionaries records) :=
+  (checkFrameHeadersUsing readBatchMessage limits input width perRow fields work dictionaries records).map Prod.fst
 
 def checkFramesWith (limits : Limits) (input : KBytes) (width perRow : Nat) (fields : List Field)
     (work : Nat) (dictionaries records : List FileBlock) :

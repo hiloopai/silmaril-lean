@@ -593,10 +593,15 @@ private def messageParts (limits : Limits) (bytes : KBytes) :
   emptyVector bytes value 4 4 4 .customMetadata
   return (tag, payload, bodyLength)
 
-private def compressionFeatures (bytes : KBytes) (value : Table) : Except Arrow.Error Unit := do
+private def compressionFeature (bytes : KBytes) (value : Table) : Except Arrow.Error Bool := do
   let (first, count) ← vector bytes value 3 8 8
-  if count = 0 then return ()
+  if count = 0 then return false
   if count ≠ 1 || (← uint bytes first 8) ≠ 2 then throw (.unsupported .schemaFeatures)
+  return true
+
+private def compressionFeatures (bytes : KBytes) (value : Table) : Except Arrow.Error Unit :=
+  (compressionFeature bytes value).map fun _ => ()
+
 
 namespace Dictionary
 
@@ -792,7 +797,7 @@ private def mixedSchemaFor {β : Type} (replacement : Bool) (limits : Limits) (b
   let (_, first, count) ← schemaFields limits bytes payload
     (fun endian => if endian = 0 then .ok () else .error (.unsupported (.endianness endian)))
     (fun () => .ok ())
-  let advertised ← if compressed then (compressionFeatures bytes payload).map (fun () => false)
+  let advertised ← if compressed then compressionFeature bytes payload
     else replacementFeature replacement bytes payload
   let fields ← (List.range count).mapM fun index => do parseField (← target bytes (first + 4 * index))
   let dictionaries := fields.filterMap dictionary?
@@ -936,10 +941,13 @@ public def readMixedValueFields (limits : Limits) (bytes : KBytes) :
     Except Error (List MixedValueField) :=
   readMixedFieldsWith limits bytes (mixedValueField bytes) MixedValueField.dictionary? false
 
+/-- The normalized compression feature and fields shared by LZ4 stream and file schemas. -/
+public def readMixedValueLz4Schema := readMixedValueFieldsWith false true
+
 /-- The opt-in LZ4 stream accepts absent features or COMPRESSED_BODY. -/
 public def readMixedValueLz4Fields (limits : Limits) (bytes : KBytes) :
     Except Error (List MixedValueField) :=
-  (readMixedValueFieldsWith false true limits bytes).map Prod.snd
+  (readMixedValueLz4Schema limits bytes).map Prod.snd
 
 public structure MixedFileFooter where
   fields : List MixedFlatField
@@ -960,6 +968,13 @@ public structure IntegerMixedFileFooter where
   deriving DecidableEq, Repr
 
 public structure MixedValueFileFooter where
+  fields : List MixedValueField
+  dictionaries : List FileBlock
+  records : List FileBlock
+  deriving DecidableEq, Repr
+
+public structure Lz4MixedValueFileFooter where
+  compressedBody : Bool
   fields : List MixedValueField
   dictionaries : List FileBlock
   records : List FileBlock
@@ -1600,6 +1615,14 @@ public def Dictionary.readMixedValueFileFooterWith (limits : Limits) (extra : Na
 public def Dictionary.readMixedValueFileFooter (limits : Limits) (bytes : KBytes) :
     Except Error Dictionary.MixedValueFileFooter :=
   Dictionary.readMixedValueFileFooterWith limits 0 bytes
+
+/-- Read a typed LZ4 file footer with the same feature policy as its opening Schema. -/
+public def Dictionary.readLz4MixedValueFileFooter (limits : Limits) (bytes : KBytes) :
+    Except Error Dictionary.Lz4MixedValueFileFooter := do
+  let ((compressed, fields), dictionaries, records) ← dictionaryFileFooterWith limits 0 bytes
+    (fun schemaTable => Dictionary.mixedSchemaFor false limits bytes schemaTable
+      (Dictionary.mixedValueField bytes) Dictionary.MixedValueField.dictionary? false true)
+  return ⟨compressed, fields, dictionaries, records⟩
 
 /-- Read the dictionary vector in footer order, bounding the number of deltas
 before reading their descriptors. -/

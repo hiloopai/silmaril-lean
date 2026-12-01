@@ -17,6 +17,19 @@ theorem read_wire {limits : Limits} {input : KBytes} {trace : Trace}
     (success : read limits input = .ok trace) : TraceWire limits input trace :=
   Proofs.Formats.Arrow.Dictionary.Stream.Mixed.Values.Lz4.read_wire success
 
+theorem Internal.expand_body_wire {limits : Limits} {ipc : Arrow.Limits} {input : KBytes}
+    {fields : List Arrow.Field} {state : State} {structural size : Nat} {message : BatchMessage}
+    {logical : List Expanded} (wf : input.wf = true)
+    (success : Internal.expandBody limits ipc input fields state structural size message = .ok logical) :
+    BodyWire limits input fields state structural size message logical :=
+  Proofs.Formats.Arrow.Dictionary.Stream.Mixed.Values.Lz4.expand_body_wire wf success
+
+theorem Internal.decode_base_wire {kind : Arrow.FieldType} {nodes : List FieldNode}
+    {logical : List Expanded} {column : TypedColumn}
+    (success : Internal.decodeBase kind nodes logical = .ok column) :
+    column.kind = kind ∧ BaseColumnWire kind nodes logical column.cells :=
+  Proofs.Formats.Arrow.Dictionary.Stream.Mixed.Values.Lz4.decode_base_wire success
+
 /-- Select a logical buffer and its exact original physical span by the
 same descriptor ordinal. The codec witness interprets the original slice. -/
 theorem BodyWire.buffer_at {limits : Limits} {input : KBytes} {fields : List Arrow.Field}

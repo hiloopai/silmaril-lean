@@ -77,6 +77,12 @@ def advance (state : State) (size body work expanded : Nat) : State :=
 
 def bodyError (cause : Arrow.Error) : Error := .typed (.stream (.frame (.body cause)))
 
+def openBody (ipc : Arrow.Limits) (input : KBytes) (fields : List Arrow.Field)
+    (start : Nat) (message : BatchMessage) : Except Error KBytes := do
+  let body ← (readBody ipc input start message.bodyLength).mapError bodyError
+  let _ ← (validateBatch fields message.metadata body).mapError bodyError
+  return body
+
 def expandBody (limits : Limits) (ipc : Arrow.Limits) (input : KBytes) (fields : List Arrow.Field)
     (state : State) (structural size : Nat) (message : BatchMessage) : Except Error (List Expanded) :=
   let work := workBeforeExpansion structural size message
@@ -84,8 +90,7 @@ def expandBody (limits : Limits) (ipc : Arrow.Limits) (input : KBytes) (fields :
   else if state.cursor.work < work then .error (.typed (.stream .workLimit))
   else do
     let start := state.cursor.offset + 8 + size
-    let body ← (readBody ipc input start message.bodyLength).mapError bodyError
-    let _ ← (validateBatch fields message.metadata body).mapError bodyError
+    let body ← openBody ipc input fields start message
     (BodyCompression.Lz4Frame.readBody (bodyLimits limits state work) message.bodyLength body
       message.metadata.buffers).mapError .buffer
 
