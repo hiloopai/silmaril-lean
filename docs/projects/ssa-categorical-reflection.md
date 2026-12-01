@@ -284,9 +284,23 @@ hypotheses alone; the zero-block case is native `cfgZero`. In the fixture, at
 capture `[A]` with exits `[A]`, the entry jumps to row 0, row 0 forwards its
 parameter to row 1, and row 1 leaves with the capture. The fixture is generated,
 derived equal to `br 0 (var 0)` by native rewriting, and satisfies the iff with
-`Valid` against every endpoint with a generated packed arrow. No all-region
-claim is made: the CFG step is not yet combined with the term generation above.
+`Valid` against every endpoint with a generated packed arrow.
 [CFG composition][cfg-composition] · [Fixture][cfg-example]
+
+Combining the two, every exactly typed region is generated in the opt-in
+`WithCaseBind.WithBinaryLetReturn` closure. `generated_pack_region` is proved
+by induction on `Region.HasType`. It uses term generation for every term, packed
+composition for branches, unary and binary let, and case, and the CFG step for
+local CFGs of any arity with arbitrarily nested CFGs in the entry and rows.
+Hence `eqv_iff_valid` holds for every exactly typed pair, with no generation or
+`Task` premise: `Eqv pe Γ r s L ↔ Valid hr hs`. Its scope is exactly
+that closure, at free codes `Ty κ` with `κ : Type 1` and instructions in
+`Type`. Arbitrary `TypeFormers` are not claimed. Small codes are not claimed
+either, because the `ObjectLift` transport is built only for the destructure
+presentation. The defaults are unchanged. The corollaries relate a nested CFG,
+whose single outer block is a two-row CFG that exits from its second row, and
+the two-row fixture above to any exactly typed endpoint, with no premise.
+[Completeness][complete] · [Nested CFG][complete-example]
 
 ```sh
 lake build --wfail \
@@ -307,6 +321,7 @@ lake build --wfail \
   +Silmaril.SSA.Isotope.LambdaSSA.Rewrite.Theory.Closure.Paper.WithAdministrativeReturns.WithGuardedTablePacking.WithPhaseUniformity.WithBoundEntryEta.WithInstructionFreeUniformity.WithInstructionFreeDestructure.WithPairReturns.WithBinaryLetBind.WithSumSequencing.WithCaseBind.Example.Thms \
   +Silmaril.SSA.Isotope.LambdaSSA.Rewrite.Theory.Closure.Paper.WithAdministrativeReturns.WithGuardedTablePacking.WithPhaseUniformity.WithBoundEntryEta.WithInstructionFreeUniformity.WithInstructionFreeDestructure.WithPairReturns.WithBinaryLetBind.WithSumSequencing.WithCaseBind.WithBinaryLetReturn.Example.Thms \
   +Silmaril.SSA.Isotope.LambdaSSA.Rewrite.Theory.Closure.Paper.WithAdministrativeReturns.WithGuardedTablePacking.WithPhaseUniformity.WithBoundEntryEta.WithInstructionFreeUniformity.WithInstructionFreeDestructure.Model.Readback.LetComposition.Cfg.Example.Thms \
+  +Silmaril.SSA.Isotope.LambdaSSA.Rewrite.Theory.Closure.Paper.WithAdministrativeReturns.WithGuardedTablePacking.WithPhaseUniformity.WithBoundEntryEta.WithInstructionFreeUniformity.WithInstructionFreeDestructure.WithPairReturns.WithBinaryLetBind.WithSumSequencing.WithCaseBind.WithBinaryLetReturn.Complete.Example.Thms \
   +Silmaril.SSA.Isotope.LetIter.Categorical.Equations.Thms \
   +Silmaril.SSA.Isotope.LetIter.Categorical.Empty.Validity.Thms \
   +Silmaril.SSA.Isotope.LetIter.AbortSequence.Intrinsic.Model.Default.Thms
@@ -361,6 +376,8 @@ lake build --wfail \
 [term-example]: ../../Silmaril/SSA/Isotope/LambdaSSA/Rewrite/Theory/Closure/Paper/WithAdministrativeReturns/WithGuardedTablePacking/WithPhaseUniformity/WithBoundEntryEta/WithInstructionFreeUniformity/WithInstructionFreeDestructure/WithPairReturns/WithBinaryLetBind/WithSumSequencing/WithCaseBind/WithBinaryLetReturn/Example/Thms.lean
 [cfg-composition]: ../../Silmaril/SSA/Isotope/LambdaSSA/Rewrite/Theory/Closure/Paper/WithAdministrativeReturns/WithGuardedTablePacking/WithPhaseUniformity/WithBoundEntryEta/WithInstructionFreeUniformity/WithInstructionFreeDestructure/Model/Readback/LetComposition/Cfg/Thms.lean
 [cfg-example]: ../../Silmaril/SSA/Isotope/LambdaSSA/Rewrite/Theory/Closure/Paper/WithAdministrativeReturns/WithGuardedTablePacking/WithPhaseUniformity/WithBoundEntryEta/WithInstructionFreeUniformity/WithInstructionFreeDestructure/Model/Readback/LetComposition/Cfg/Example/Thms.lean
+[complete]: ../../Silmaril/SSA/Isotope/LambdaSSA/Rewrite/Theory/Closure/Paper/WithAdministrativeReturns/WithGuardedTablePacking/WithPhaseUniformity/WithBoundEntryEta/WithInstructionFreeUniformity/WithInstructionFreeDestructure/WithPairReturns/WithBinaryLetBind/WithSumSequencing/WithCaseBind/WithBinaryLetReturn/Complete/Thms.lean
+[complete-example]: ../../Silmaril/SSA/Isotope/LambdaSSA/Rewrite/Theory/Closure/Paper/WithAdministrativeReturns/WithGuardedTablePacking/WithPhaseUniformity/WithBoundEntryEta/WithInstructionFreeUniformity/WithInstructionFreeDestructure/WithPairReturns/WithBinaryLetBind/WithSumSequencing/WithCaseBind/WithBinaryLetReturn/Complete/Example/Thms.lean
 [common-typing]: ../../Silmaril/SSA/Isotope/LambdaSSA/Typing/Common/Thms.lean
 [cfg-slot-squares]: ../../Silmaril/SSA/Isotope/LambdaSSA/Categorical/Coherence/CfgReadback/SlotMaps/Thms.lean
 [free-codes-coherence]: ../../Silmaril/SSA/Isotope/LambdaSSA/Categorical/Coherence/FreeCodes/Thms.lean
