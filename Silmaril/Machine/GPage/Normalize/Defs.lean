@@ -50,7 +50,7 @@ worst case — but `normalize` itself takes O(nodeCount p) time.
 
 universe u
 
-namespace Silmaril.Machine.GPage
+namespace Silmaril.Machine
 
 /-! ## Normalisation -/
 
@@ -106,4 +106,4 @@ example :
 
 end NormalizeExamples
 
-end Silmaril.Machine.GPage
+end Silmaril.Machine

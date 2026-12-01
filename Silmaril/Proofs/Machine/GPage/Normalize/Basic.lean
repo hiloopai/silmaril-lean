@@ -24,6 +24,7 @@ universe u
 
 namespace Silmaril.Proofs.Machine.GPage.Normalize
 
+open Silmaril.Machine (GPage)
 open Silmaril.Machine.GPage
 
 /-! ### Arithmetic helpers -/
