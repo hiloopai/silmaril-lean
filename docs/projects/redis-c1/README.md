@@ -88,6 +88,17 @@ documentation, image and module identities are in [reference.json](reference.jso
   handler errors, with exact B3 clean (`5 ≤ limits.maxBulkLen`) and fixed-clock
   persistent legacy `SessionTransaction` overlaps (`ClockedTransaction`,
   `ClockedTransaction.Wire`, `ClockedTransaction.Overlap`).
+- **[Experimental clocked multi-database WATCH, effects, and framed replay](experimental/clocked-watch.md)**
+  ([tranche 1 #6843](https://github.com/hiloopai/silmaril-lean/pull/6843) and
+  [tranche 2 #6848](https://github.com/hiloopai/silmaril-lean/pull/6848) merged
+  on `main`; [tranche 3 #6851](https://github.com/hiloopai/silmaril-lean/pull/6851)
+  pending merge)
+  adds ordered `(db, key)` handler/sample touch effects
+  (`ClockedTransaction.Effects`), the typed multi-DB `WATCH`/`UNWATCH`
+  lifecycle with exact B4 and persistent legacy overlaps
+  (`ClockedTransaction.Watch`, `Watch.Overlap`), and bounded framed replay with
+  slot-origin proofs and complete RESP2 byte checking
+  (`ClockedTransaction.Watch.Wire`, `Wire.Overlap`, `Wire.Resp2`).
 - **[Final coverage reconciliation (post-#6615 / #6647 / #6792)](reconciliation.md)**
   reconciles this pinned `8.12.0` baseline against `main` (`13a1241e2a`; last
   Redis merge `#6792` at `a463eb1677`), separating formal models (**150 / 468**,
