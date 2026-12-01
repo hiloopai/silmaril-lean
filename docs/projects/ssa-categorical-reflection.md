@@ -121,6 +121,21 @@ preserves and reflects the native arrows of interest. Packed readback is
 also required for reflection. [Exact model class][ssa-valid] ·
 [Chosen model][destructure-model]
 
+Packed readback in this chosen model now reduces to a syntactic statement.
+The chosen model interprets its own quotient by `denoteFunctor`. Both that
+functor and the identity preserve the chosen terminal maps, projections,
+diagonal, injections, whiskering and feedback, and they agree on primitives.
+By the generation universal property they agree on every generated arrow.
+`readback_of_generated` therefore equates a generated packed arrow with
+native denotation through the chosen input product and ordered exit
+coproduct isomorphisms, at any universes over free codes `Ty`.
+`eqv_iff_valid_of_generated` gives the checked iff between the opt-in `Eqv`
+and the unchanged `Valid` for such endpoints at the advertised universes.
+`eqv_iff_valid` gives it for every exactly typed pair from the open premise
+`Task.packedGeneration`. That premise says every packed arrow is generated,
+and it mentions no model. Small codes still use the separate `ObjectLift`
+transport. [Generated readback][destructure-readback]
+
 ```sh
 lake build --wfail \
   +Silmaril.SSA.Isotope.LambdaSSA.Typing.Common.Thms \
@@ -130,6 +145,7 @@ lake build --wfail \
   +Silmaril.SSA.Isotope.LambdaSSA.Rewrite.Theory.Closure.Paper.WithAdministrativeReturns.WithGuardedTablePacking.WithPhaseUniformity.WithBoundEntryEta.WithInstructionFreeUniformity.Values.Thms \
   +Silmaril.SSA.Isotope.LambdaSSA.Rewrite.Theory.Closure.Paper.WithAdministrativeReturns.WithGuardedTablePacking.WithPhaseUniformity.WithBoundEntryEta.WithInstructionFreeUniformity.WithInstructionFreeDestructure.Model.Thms \
   +Silmaril.SSA.Isotope.LambdaSSA.Rewrite.Theory.Closure.Paper.WithAdministrativeReturns.WithGuardedTablePacking.WithPhaseUniformity.WithBoundEntryEta.WithInstructionFreeUniformity.WithInstructionFreeDestructure.Model.ObjectLift.Thms \
+  +Silmaril.SSA.Isotope.LambdaSSA.Rewrite.Theory.Closure.Paper.WithAdministrativeReturns.WithGuardedTablePacking.WithPhaseUniformity.WithBoundEntryEta.WithInstructionFreeUniformity.WithInstructionFreeDestructure.Model.Readback.Thms \
   +Silmaril.SSA.Isotope.LetIter.Categorical.Equations.Thms \
   +Silmaril.SSA.Isotope.LetIter.Categorical.Empty.Validity.Thms \
   +Silmaril.SSA.Isotope.LetIter.AbortSequence.Intrinsic.Model.Default.Thms
@@ -159,6 +175,7 @@ lake build --wfail \
 [destructure-return]: ../../Silmaril/SSA/Isotope/LambdaSSA/Rewrite/Theory/Closure/Paper/WithAdministrativeReturns/WithGuardedTablePacking/WithPhaseUniformity/WithBoundEntryEta/WithInstructionFreeUniformity/WithInstructionFreeDestructure/Thms.lean
 [destructure-model]: ../../Silmaril/SSA/Isotope/LambdaSSA/Rewrite/Theory/Closure/Paper/WithAdministrativeReturns/WithGuardedTablePacking/WithPhaseUniformity/WithBoundEntryEta/WithInstructionFreeUniformity/WithInstructionFreeDestructure/Model/Thms.lean
 [destructure-object-lift]: ../../Silmaril/SSA/Isotope/LambdaSSA/Rewrite/Theory/Closure/Paper/WithAdministrativeReturns/WithGuardedTablePacking/WithPhaseUniformity/WithBoundEntryEta/WithInstructionFreeUniformity/WithInstructionFreeDestructure/Model/ObjectLift/Thms.lean
+[destructure-readback]: ../../Silmaril/SSA/Isotope/LambdaSSA/Rewrite/Theory/Closure/Paper/WithAdministrativeReturns/WithGuardedTablePacking/WithPhaseUniformity/WithBoundEntryEta/WithInstructionFreeUniformity/WithInstructionFreeDestructure/Model/Readback/Thms.lean
 [common-typing]: ../../Silmaril/SSA/Isotope/LambdaSSA/Typing/Common/Thms.lean
 [cfg-slot-squares]: ../../Silmaril/SSA/Isotope/LambdaSSA/Categorical/Coherence/CfgReadback/SlotMaps/Thms.lean
 [free-codes-coherence]: ../../Silmaril/SSA/Isotope/LambdaSSA/Categorical/Coherence/FreeCodes/Thms.lean
