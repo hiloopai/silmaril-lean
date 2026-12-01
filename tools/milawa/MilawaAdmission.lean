@@ -420,7 +420,7 @@ private def finishFifthSwitch (root : System.FilePath) (prior : FourthSwitch.Res
   return result
 
 private def finishSixthSwitch (root : System.FilePath) (prior : FifthSwitch.Restricted)
-    (lines : Array String) : IO (Except String SixthSwitch.Restricted) := do
+    (lines : Array String) (orderedSuffix : Bool) : IO (Except String SixthSwitch.Restricted) := do
   let (fidelity, some fidelityPath) ← IO.ofExcept (Wire.readStandaloneCommand lines[9388]!) |
     throw (IO.userError "expected Level 7 fidelity proof path")
   let (switch, switchPath) ← IO.ofExcept (Wire.readStandaloneCommand lines[9389]!)
@@ -442,15 +442,58 @@ private def finishSixthSwitch (root : System.FilePath) (prior : FifthSwitch.Rest
     IO.println "accepted 9389 VERIFY INSTALL-NEW-PROOFP-LEVEL7.PROOFP"
     IO.println "Level 6 predecessor split control: rejected"
     IO.println "accepted 9390 SWITCH LEVEL7.PROOFP (restricted native successor)"
-    IO.println "accepted 9391 VERIFY SPLIT-CONTROL (isolated Level 1 witness)"
+    if orderedSuffix then
+      IO.println "isolated SPLIT-CONTROL: accepted with a checked Level 1 witness"
+    else IO.println "accepted 9391 VERIFY SPLIT-CONTROL (isolated Level 1 witness)"
     IO.println s!"Level 7 tail: {(← IO.monoMsNow) - start} ms"
   return result
+
+private def readSplitRecipes (directory : System.FilePath) : IO (Except String (List Level7.SplitRecipe)) := do
+  try
+    let entries ← directory.readDir
+    let mut recipes := []
+    for i in [:entries.size] do
+      let text ← IO.FS.readFile (directory / s!"{i}.proof")
+      match Wire.readSplitRecipe text with
+      | .error reason => return .error s!"split recipe {i}: {reason}"
+      | .ok recipe => recipes := recipe :: recipes
+    return .ok recipes.reverse
+  catch error =>
+    return .error s!"could not read staged split recipes: {error}"
+
+private def replayLevel8 (root : System.FilePath) (initial : SixthSwitch.Restricted) :
+    IO (Except String SixthSwitch.Restricted) := do
+  let lines ← IO.FS.lines (root / "level8-range.events")
+  if lines.isEmpty || lines.size > 1238 then return .error "expected a range from original event 9391"
+  let stdout ← IO.getStdout
+  let mut state := initial
+  for i in [:lines.size] do
+    let event := i + 9391
+    stdout.putStrLn s!"begin {event}"
+    stdout.flush
+    let checked ← match Wire.readStandaloneCommand lines[i]! with
+      | .error reason => pure (.error reason)
+      | .ok (_, none) => pure (.error "expected an original Level 8 proof path")
+      | .ok (header, some path) => do
+        let proof ← readProofText root path
+        let recipes ← readSplitRecipes (root / "SplitRecipes" / toString event)
+        pure (do
+          let next ← Wire.level7DagStep state event header path (← proof) (← recipes)
+          pure (header, next))
+    match checked with
+    | .error reason => return .error s!"blocked {event}: {reason}"
+    | .ok (header, next) =>
+      state := next
+      stdout.putStrLn s!"accepted {event} {eventTag header}"
+      stdout.flush
+  return .ok state
 
 private def replayFirstSwitch (root : System.FilePath) (seed : Admission.State)
     (throughLevel3 := false) (secondSwitch := false) (throughLevel4 := false)
     (thirdSwitch := false) (throughLevel5 := false) (fourthSwitch := false)
     (throughLevel6 := false) (fifthSwitch := false) (throughLevel7 := false)
-    (sixthSwitch := false) : IO UInt32 := do
+    (sixthSwitch := false) (throughLevel8 := false) : IO UInt32 := do
+  let sixthSwitch := sixthSwitch || throughLevel8
   let throughLevel7 := throughLevel7 || sixthSwitch
   let fifthSwitch := fifthSwitch || throughLevel7
   let throughLevel6 := throughLevel6 || fifthSwitch
@@ -557,8 +600,15 @@ private def replayFirstSwitch (root : System.FilePath) (seed : Admission.State)
                                 match ← replayLevel7 root lines next (if sixthSwitch then 9388 else lines.size) with
                                 | .ok after =>
                                   if sixthSwitch then
-                                    match ← finishSixthSwitch root after lines with
-                                    | .ok installed => pure installed.history
+                                    match ← finishSixthSwitch root after lines throughLevel8 with
+                                    | .ok installed =>
+                                      if throughLevel8 then
+                                        match ← replayLevel8 root installed with
+                                        | .ok final => pure final.history
+                                        | .error reason =>
+                                          IO.eprintln reason
+                                          return 1
+                                      else pure installed.history
                                     | .error reason =>
                                       IO.eprintln s!"blocked at sixth-switch tail (9389–9391): {reason}"
                                       return 1
@@ -590,7 +640,9 @@ private def replayFirstSwitch (root : System.FilePath) (seed : Admission.State)
         else pure installed.history
       else pure current.history
       writeStateReceipt root history
-      summary history lines.size
+      let total ← if throughLevel8 then pure (lines.size + (← IO.FS.lines (root / "level8-range.events")).size)
+        else pure lines.size
+      summary history total
       return 0
 
 private def initialState (path : System.FilePath) : IO Admission.State := do
@@ -620,5 +672,7 @@ public def main (args : List String) : IO UInt32 := do
     replayFirstSwitch root (← initialState source) (throughLevel7 := true)
   | [source, "--sixth-switch", root] =>
     replayFirstSwitch root (← initialState source) (sixthSwitch := true)
+  | [source, "--level8-prefix", root] =>
+    replayFirstSwitch root (← initialState source) (throughLevel8 := true)
   | _ => throw (IO.userError
-      "usage: milawa-admission <verified source> <events | --reconstructed dir | --first-switch dir | --level3-prefix dir | --second-switch dir | --level4-prefix dir | --third-switch dir | --level5-prefix dir | --fourth-switch dir | --level6-prefix dir | --fifth-switch dir | --level7-prefix dir | --sixth-switch dir>")
+      "usage: milawa-admission <verified source> <events | --reconstructed dir | --first-switch dir | --level3-prefix dir | --second-switch dir | --level4-prefix dir | --third-switch dir | --level5-prefix dir | --fourth-switch dir | --level6-prefix dir | --fifth-switch dir | --level7-prefix dir | --sixth-switch dir | --level8-prefix dir>")

@@ -62,7 +62,7 @@ private def split : Nat → Nat → List Term → List Term → Option (List (Li
       | _ => split fuel (limit + 1) rest ((negative.elim head notTerm) :: done)
 
 mutual
-  private def termWeight : Term → Nat
+  def termWeight : Term → Nat
     | .call _ args => 1 + argumentWeight args
     | _ => 1
 
@@ -75,6 +75,12 @@ end
 on that branch. The IF node and dropped arm pay for introduced NOT nodes. -/
 def splitFrontier (clause : List Term) (limit : Nat) : Option (List (List Term)) :=
   split (clause.foldl (fun n term => n + termWeight term) 0) limit clause []
+
+/-- Any successful traversal has exhausted its syntax before it can reach
+the artificial limit. Only the source branching order is used. -/
+def unlimitedFrontier (clause : List Term) : Option (List (List Term)) :=
+  let fuel := clause.foldl (fun n term => n + termWeight term) 0
+  split fuel (fuel + 1) clause []
 
 mutual
   def factorTerm (assignment : List (Term × Bool)) : Term → Term

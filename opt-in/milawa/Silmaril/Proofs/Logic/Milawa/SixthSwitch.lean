@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Logic.Milawa.SixthSwitch.Defs
 import Silmaril.Logic.Milawa.FifthSwitch.Thms
+import Silmaril.Logic.Milawa.Admission.Thms
 
 public section
 
@@ -70,5 +71,26 @@ theorem restricted_verify_derivable {state : Restricted} {raw : FirstSwitch.RawC
       · simp [Restricted.verify, exact, wellFormed, gate] at accepted
     · simp [Restricted.verify, exact, wellFormed] at accepted
   · simp [Restricted.verify, exact] at accepted
+
+theorem restricted_define_derivable {state next : Restricted} {event : Admission.DefineEvent}
+    {proof : Level7.Proof} (accepted : state.define event proof = .ok next) :
+    ∃ ready, state.history.prepare event.name event.formals (.function event.formals event.rawBody) = .ok ready ∧
+      ∀ f ∈ event.obligations, BaselineDerivable ready.context f := by
+  cases claimsEq : proof.inherited.dag.claims with
+  | none => simp [Restricted.define, claimsEq] at accepted
+  | some claims =>
+    let checked := fun ctx => wrapperGate ctx && Level7.check ctx proof == some claims
+    cases admitted : event.admitWith state.history claims checked with
+    | error reason =>
+      have failed : event.admitWith state.history claims (fun ctx =>
+          wrapperGate ctx && Level7.check ctx proof == some claims) = .error reason := admitted
+      simp [Restricted.define, claimsEq, failed] at accepted
+    | ok history =>
+      obtain ⟨ready, prepared, ordered, guards⟩ := Admission.DefineEvent.admitWith_obligations admitted
+      change (wrapperGate ready.context && Level7.check ready.context proof == some claims) = true at guards
+      simp only [Bool.and_eq_true, beq_iff_eq] at guards
+      have result := guards.2
+      rw [ordered] at result
+      exact ⟨ready, prepared, graph_derivable result⟩
 
 end Silmaril.Milawa.SixthSwitch.Proofs

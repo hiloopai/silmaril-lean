@@ -22,10 +22,17 @@ private def level7Head (tag : String) (raw : Object) :
     let (method, sigma, extra) ← level6Head true tag raw
     return (method, sigma, extra, none)
 
-def readLevel7Dag (text : String) (recipes : List Level6.Native.Recipes := []) :
+def readLevel7WithRecipes (text : String) (proofList : Bool) (recipes : List Level6.Native.Recipes)
+    (splits : Option (List Level7.SplitRecipe)) :
     Except String (Object × Level7.Proof) := do
-  let (raw, dag, extras) ← readDagWithPayload level7Head text false
-  return (raw, ⟨{ dag, extras := extras.map Prod.fst, recipes }, extras.map Prod.snd⟩)
+  let (raw, dag, extras) ← readDagWithPayload level7Head text proofList
+  return (raw, ⟨{ dag, extras := extras.map Prod.fst, recipes }, extras.map Prod.snd, splits⟩)
+
+def readLevel7Dag (text : String) (recipes : List Level6.Native.Recipes := []) :
+    Except String (Object × Level7.Proof) :=
+  readLevel7WithRecipes text false recipes none
+
+def readSplitRecipe : String → Except String Level7.SplitRecipe := readLevel6RecipeChunk
 
 def readLevel7DefinitionPins (lines : Array String) :
     Except String (List (String × Admission.DefinitionKey)) := do
@@ -74,5 +81,27 @@ def sixthSwitchTail (prior : FifthSwitch.Restricted)
   let installed ← verified.install switch pins
   let _ ← installed.verify control splitControlFormula proof
   return installed
+
+/-- Check an original VERIFY or DEFINE under active Level 7. An external
+recipe supplies proposed graph nodes only. -/
+def level7DagStep (state : SixthSwitch.Restricted) (index : Nat)
+    (header : Object) (path proofText : String) (splitRecipes : List Level7.SplitRecipe) :
+    Except String SixthSwitch.Restricted := do
+  if index < 9391 || index > 10628 then throw "expected a Level 8 predecessor record"
+  match header with
+  | .cons (.symbol "VERIFY") (.cons (.symbol _) (.cons statement (.symbol "NIL"))) =>
+    if index == 10628 && (header != .application "VERIFY" [.symbol "INSTALL-NEW-PROOFP-LEVEL8.PROOFP",
+        (Staged.fidelity "LEVEL8.PROOFP").toObject] ||
+        path != "Proofs/level8/thm-install-new-proofp-level8.proofp.proof") then
+      throw "expected the exact Level 8 fidelity VERIFY"
+    let (raw, proof) ← readLevel7WithRecipes proofText false [] (some splitRecipes)
+    return ⟨← state.verify ⟨header, some path, some raw⟩ (← decodeFormula statement) proof⟩
+  | .cons (.symbol "DEFINE") _ =>
+    if index == 10628 then throw "expected the exact Level 8 fidelity VERIFY"
+    let .define definition ← decodeStandaloneHistoryEvent header (some .nil)
+      | throw "invalid standalone DEFINE"
+    let (_, proof) ← readLevel7WithRecipes proofText true [] (some splitRecipes)
+    state.define definition proof
+  | _ => throw "unsupported command for the active Level 7 replay"
 
 end Silmaril.Milawa.Wire
