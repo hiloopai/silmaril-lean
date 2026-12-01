@@ -117,11 +117,13 @@ def generate_recipes(milawa, work, through, jobs=1, *, first=FIRST):
     if not FIRST <= first <= through <= FIDELITY or len(commands) != through - FIRST + 1 or jobs < 1:
         raise ValueError("unexpected staged recipe generation range or job count")
     commands = commands[first - FIRST:]
+    ranges = recipe_ranges(work, first, commands)
     if jobs == 1:
-        generate_range(milawa, work, first, commands)
+        for start, batch in ranges:
+            generate_range(milawa, work, start, batch)
         return
     with ThreadPoolExecutor(max_workers=jobs) as pool:
         runs = [pool.submit(generate_range, milawa, work, start, batch)
-                for start, batch in recipe_ranges(work, first, commands)]
+                for start, batch in ranges]
         for run in runs:
             run.result()

@@ -77,7 +77,9 @@ state to the suffix. It accepts an endpoint in 9,391–10,628 and has
 no Level 8 installation command. Write scratch outside the repo and
 allow space for about 3 GiB of predecessor inputs plus the selected
 candidate graphs. Use the small endpoint above before staging a large
-range. The source recipe subprocess has a 300 s cap.
+range. Each source recipe worker has a 300 s cap per batch. The default
+uses one worker. `--level8-jobs` permits concurrent batches when the
+machine has memory for them.
 
 ## Differential and ordered evidence
 
@@ -86,7 +88,8 @@ passed. The new 16 source fixtures cover positive and negative IF,
 double negation, trivial branches, cleanup, bounded split and lift,
 repeated tests and residual order. Destructive cases change the proof
 context, marker slot and formula, remove or add a recipe, and attach an
-invalid node outside the recipe root. The theorem audits use only
+invalid node outside the recipe root. A forward recipe edge also fails.
+The theorem audits use only
 `propext`, `Classical.choice` and `Quot.sound`.
 [Lean fixtures](../../tests/milawa/Level7Frontier.lean) · [Source fixtures](../../tests/milawa/level7-frontier-reference.lsp)
 
@@ -103,7 +106,14 @@ export SILMARIL_LEVEL8_FIXTURES="$scratch/level7-frontier.cases"
   --run tests/milawa/Level7Frontier.lean "$SILMARIL_LEVEL8_FIXTURES"
 ```
 
-The local linked run used the observed complete #6604 seed run as
+A separate native run from the seed checked all ordered events through
+9,440, including the first 50 original events under Level 7. It used an
+earlier candidate recipe producer and exited 0
+after 3,170.17 s and peaked at 15,372,922,880 bytes sampled process-group
+RSS. The trace SHA-256 is
+`2a7375f7ced482966ea13bef010203319c5cee0ab196cfb3dec80c70c1d77862`.
+
+The longer local linked run used the observed complete #6604 seed run as
 its starting provenance. It reconstructed a candidate from the pinned
 commands, reran the fidelity and switch tail including both negative
 controls, and compared all 11,810 typed receipt rows structurally
@@ -114,6 +124,8 @@ live state. The public driver starts from seed separately.
 [Earlier checked replay][parent]
 
 The first 300 compact-recipe records checked in order through 9,690.
+A clean staging smoke reproduced all six compact 9,391 recipe files
+byte for byte from the longer linked run.
 Original 9,391 took 54 ms. The first positive split limit in original
 9,682 took 10.44 s for the whole event. The linked run exited 0 in
 31.22 s with 1,144,582,144 bytes peak sampled process-group RSS.
@@ -125,6 +137,16 @@ The next original command is 9,766, with command SHA-256
 `4cf4c7a743af3164a7f8916a80ee47bf4486037524dd129c0e0c1cd8a5a6cc7a`
 and proof SHA-256
 `976a3c29592b7ed5578a40bd4be0f93f99706798d630a2d9ac0df8151e7ecb88`.
+This graph has 227,006 original nodes and 483,002 premise edges. Its
+9,497 recipe candidates occupy 575,217,027 bytes on disk. The
+whole-graph attempt exited 1 with `INTERNAL PANIC: out of memory` after
+254.29 s at 21,963,116,544 bytes peak sampled group RSS under a 24 GiB
+address-space limit. The run reached the start of VERIFY
+`LEMMA-FOR-FORCING-LOGIC.APPEALP-OF-GENERIC-EVALUATOR-BLDR`. That is
+the first unresolved ordered Lean record. The next scaling step is to
+check and release bounded recipe blocks, with a Lean proof that each
+cross-block premise names a conclusion already derived in the same
+context. The current checker retains the whole graph.
 
 The isolated 10,280 profile used an explicitly projected context
 through 10,279. Its 174 guards computed the exact ordered residuals,
@@ -136,8 +158,15 @@ measurement pending the ordered run. A full baseline source expansion
 of the fan-out node hit a 120 s cap. The Level 5 recipe route generated
 all 174 recipes in 4.93 s at 530,012 KiB peak RSS.
 
+Source staging produced all 75,746 candidate split recipes for the
+1,238 records through 10,628. Ordered Lean admission of fidelity at
+10,628 remains open. The independent SBCL positive accepted the
+repaired continuous stream through 10,629 in 9,252.14 s at
+1,068,933,120 bytes peak sampled group RSS. [Standalone terminal receipt][standalone]
+
 [parent]: https://github.com/hiloopai/silmaril-lean/blob/52e47d13149bf7edcbff14b2827ea97a750e4173/docs/projects/milawa-lean-level7-switch.md
 [reference]: https://github.com/hiloopai/silmaril-lean/blob/ad3d4dfe62d0d751f1c3b52a948d1a2a577df0e1/docs/projects/milawa-level8-switch.md
+[standalone]: https://github.com/hiloopai/silmaril-lean/pull/6639#issuecomment-7299041459
 [repairs]: https://github.com/hiloopai/silmaril-lean/blob/f883fd8e16b011524e6e91ab3aee3a1c7a7d15f6/docs/projects/milawa-level4-switch.md
 [split]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/ACL2/clauses/split.lisp#L166
 [clean]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/ACL2/clauses/clean-clauses.lisp#L1453

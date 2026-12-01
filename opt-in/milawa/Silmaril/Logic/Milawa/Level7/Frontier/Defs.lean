@@ -120,7 +120,7 @@ private def clean (clauses : List (List Term)) : Option (List (List Term)) := do
 
 /-- Ordered source residuals in the no-lift and small positive lift-limit
 arms. A zero limit with lift enabled requests unbounded lifting and is
-outside this slice. Every original nonzero limit is at most ten. -/
+outside this slice. Every original nonzero lift limit is at most ten. -/
 def residuals (lift : Bool) (liftLimit splitLimit : Nat) (clause : List Term) :
     Option (List Formula) := do
   let liftedClause ← if lift then do

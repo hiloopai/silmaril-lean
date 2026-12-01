@@ -41,9 +41,11 @@ private def recipeMutations : Except String Unit := do
     throw "recipe marker escaped the original context"
   let badSlot := { recipe with extras := #[{ input := some 1 }] }
   let badFormula := { recipe with dag := ⟨#[{ marker with conclusion := .pnot claim }], [0]⟩ }
+  let forwardEdge : Level7.SplitRecipe :=
+    ⟨⟨#[⟨.contraction, claim, [1], none⟩, marker], [0]⟩, #[{}, { input := some 0 }]⟩
   let invalid := { premise with conclusion := .pnot claim }
   let skippedLeaf : Level7.SplitRecipe := ⟨⟨#[marker, invalid], [0]⟩, recipe.extras.push {}⟩
-  for candidates in [[], [recipe, recipe], [badSlot], [badFormula], [skippedLeaf]] do
+  for candidates in [[], [recipe, recipe], [badSlot], [badFormula], [forwardEdge], [skippedLeaf]] do
     if (Level7.check ctx { proof with splitRecipes := some candidates }).isSome then
       throw "malformed or unchecked split recipe accepted"
 
