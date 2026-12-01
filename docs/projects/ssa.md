@@ -1477,6 +1477,27 @@ The continuation cannot jump back to its own label.
     environment and nested-injection collapse.
   [Mixed branch lists](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/AdaptiveMixed/Thms.lean) ·
   [Repeated lookup](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/AdaptiveMixed/Example/Thms.lean)
+- Shared trees of pure sum queries. `SumTree.tree_iff` covers a shared finite
+  tree of cases on fixed declared-pure sum queries. Internal keys may use
+  ancestor payloads and reuse operators. Each program has its own leaf query
+  lists and product-calling bodies. Valid equality then equals native
+  equality, provided node and leaf keys avoid their ancestors' weakened keys.
+  - The proof is a finite-depth induction. Its premise is equal runs in every
+    admissible choice compatible with the path.
+  - At each separated leaf environment, the path pins (ancestor keys at
+    restricted environments, extracted payloads) are folded into any
+    admissible choice. Distinct codes keep earlier pins (`build`).
+  - Key agreement returns to the original model (`leaf_agree`), and
+    `lists_reflect_runs` reflects each leaf.
+  - In `SumTree.Example`, `case find(x) of inl a ⇒ case find(a) of inl b ⇒ …`
+    sending `b` is separated from sending `a` (`inner_ne_outer`).
+  - Excluded:
+    - trees that differ between the programs;
+    - exact ancestor repeats;
+    - effectful requests inside trees, including request arguments that depend
+      on pure payloads.
+  [Sum trees](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/SumTree/Thms.lean) ·
+  [Nested lookups](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/SumTree/Example/Thms.lean)
 - Named free contexts, over any name type, are handled through closing; every
   primitive is still effectful. `Stop.Named.NamedValid` is the existing named
   LetIter validity `RepairedNamedLocallySmallValidity` of the embedded
