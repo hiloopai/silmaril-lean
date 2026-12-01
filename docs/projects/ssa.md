@@ -1350,6 +1350,29 @@ The continuation cannot jump back to its own label.
     several requests.
   [Query blocks](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/Blocks/Thms.lean) ·
   [Blocks of different lengths](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/Blocks/Example/Thms.lean)
+- Query blocks along a shared spine of requests. A `Spine Φ Δ` is a finite
+  sequence of requests whose arguments may use earlier replies. A
+  `Sched Φ sp` places one fixed query block before each request and one after
+  the last. Each block's keys are over the replies available at its position.
+  - `Spine.spine_normal`: a schedule is natively its spine followed by any
+    list `K` locating every block query, with the body read along
+    `sch.slots`. The proof is one induction on the schedule that pushes a
+    reply-preserving typed substitution through every block and request.
+  - `Spine.spine_cancel`: the spine heads cancel one by one in a single
+    admissible choice model.
+  - `Spine.spine_iff`: two schedules over the same effectful spine, with
+    product-calling bodies, are valid-equal exactly when natively equal.
+  - In `Spine.Example`, the spine is `ask(); relay(r₀)`:
+    - `find(x)` scheduled before `ask` or between the requests gives natively
+      equal programs (`x_equiv`);
+    - the payload of `find(r₁)`, keyed on the relayed reply, is separated
+      from that of `find(x)` (`r_ne_x`).
+  - Excluded:
+    - request arguments or keys that use a pure answer;
+    - different spines on the two sides;
+    - requests or pure queries inside the body.
+  [Request spines](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/Spine/Thms.lean) ·
+  [Two requests](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/Spine/Example/Thms.lean)
 - Named free contexts, over any name type, are handled through closing; every
   primitive is still effectful. `Stop.Named.NamedValid` is the existing named
   LetIter validity `RepairedNamedLocallySmallValidity` of the embedded
