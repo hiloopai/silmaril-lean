@@ -1,9 +1,12 @@
 module
 
 public import Silmaril.SSA.Isotope.LambdaSSA.Rewrite.Theory.Closure.Paper.WithAdministrativeReturns.WithGuardedTablePacking.WithPhaseUniformity.WithBoundEntryEta.WithInstructionFreeUniformity.WithInstructionFreeDestructure.Model.ObjectLift.Thms
-import Silmaril.Proofs.SSA.Isotope.LambdaSSA.Rewrite.Paper.ObjectLift.Derivations
+public import Silmaril.SSA.Isotope.LambdaSSA.Rewrite.Theory.Closure.Paper.WithAdministrativeReturns.WithGuardedTablePacking.WithPhaseUniformity.WithBoundEntryEta.WithInstructionFreeUniformity.Values.Presentation.ObjectLift.Denotation.Thms
 
-/-! # Structural denotation across the chosen LambdaSSA object lift -/
+/-! # Structural denotation across the chosen LambdaSSA object lift
+
+The destructure instance of the presentation-generic transport.
+-/
 
 @[expose] public section
 
@@ -54,12 +57,12 @@ both chosen models. The comparison preserves the ordered exit coproduct. -/
 theorem regionDenotes_iff {Γ : VCtx τ} {L : LCtx τ} {r : Region Φ}
     {h : Region.HasType Γ r L} {f : (inc₁).obj (ctxObj M₁ Γ) ⟶ (inc₁).obj (labelObj M₁ L)} :
     RegionDenotes inc₁ M₁ h f ↔ RegionDenotes inc₀ M₀ h (regionHomEquiv pe Γ L f) :=
-  ⟨Derivations.region_down pe, fun d => (Equiv.symm_apply_apply _ f) ▸ Derivations.region_up pe d⟩
+  Values.Presented.ObjectLift.regionDenotes_iff P
 
 /-- Typing coherence is equivalent in the original model and its object lift. -/
 theorem regionTypingCoherent_iff :
     RegionTypingCoherent (Φ := Φ) inc₁ M₁ ↔ RegionTypingCoherent (Φ := Φ) inc₀ M₀ :=
-  Derivations.coherence_iff pe
+  Values.Presented.ObjectLift.regionTypingCoherent_iff P
 
 /-- Instantiate the unchanged validity quantifier using coherence of the
 original chosen model, and compare the original denotations. -/
@@ -68,6 +71,6 @@ theorem denote_eq_of_valid_original
     {Γ : VCtx τ} {L : LCtx τ} {r s : Region Φ}
     (hr : Region.HasType Γ r L) (hs : Region.HasType Γ s L) (h : Valid hr hs) :
     denoteRegion inc₀ M₀ hr = denoteRegion inc₀ M₀ hs :=
-  Derivations.original_valid pe coherent hr hs h
+  Values.Presented.ObjectLift.denote_eq_of_valid_original P coherent hr hs h
 
 end Silmaril.Isotope.LambdaSSA.Region.Paper.WithAdministrativeReturns.WithGuardedTablePacking.WithPhaseUniformity.WithBoundEntryEta.WithInstructionFreeUniformity.WithInstructionFreeDestructure.ObjectLift

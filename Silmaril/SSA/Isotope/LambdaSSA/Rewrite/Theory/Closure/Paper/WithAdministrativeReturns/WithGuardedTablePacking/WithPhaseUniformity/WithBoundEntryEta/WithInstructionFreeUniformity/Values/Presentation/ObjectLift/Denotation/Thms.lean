@@ -1,0 +1,72 @@
+module
+
+public import Silmaril.SSA.Isotope.LambdaSSA.Rewrite.Theory.Closure.Paper.WithAdministrativeReturns.WithGuardedTablePacking.WithPhaseUniformity.WithBoundEntryEta.WithInstructionFreeUniformity.Values.Presentation.ObjectLift.Thms
+import Silmaril.Proofs.SSA.Isotope.LambdaSSA.Rewrite.Paper.ObjectLift.Derivations
+
+/-! # Structural denotation across the chosen LambdaSSA object lift -/
+
+@[expose] public section
+
+namespace Silmaril.Isotope.LambdaSSA.Region.Paper.WithAdministrativeReturns.WithGuardedTablePacking.WithPhaseUniformity.WithBoundEntryEta.WithInstructionFreeUniformity.Values.Presented.ObjectLift
+
+open CategoryTheory CategoryTheory.Limits
+open scoped MonoidalCategory
+open Paper.Extension.Singleton
+open Semantics.Categorical
+open Values.Presented (valueCartesian valueHasFiniteCoproducts valueBraided)
+
+universe w
+
+variable {τ Φ : Type} [TypeFormers τ] [HasTy Φ τ]
+  {ε : Type w} [HasEff Φ ε] {pe : ε} (p : Presentation (τ := τ) (Φ := Φ) pe)
+  [Fact (DistributorReturns p)]
+
+set_option hygiene false in
+local notation "S" => p.Eqv
+set_option hygiene false in
+local notation "inc₁" => inclusion p
+set_option hygiene false in
+local notation "inc₀" => Values.Presented.inclusion p
+set_option hygiene false in
+local notation "M₁" => typeModel p
+set_option hygiene false in
+local notation "M₀" => Values.Presented.typeModel p
+
+attribute [local instance] uliftCategory valueCartesian valueHasFiniteCoproducts valueBraided
+  ObjectLift.originalDistributive ObjectLift.originalStrongElgot
+
+local instance : Fact (StructuralValues.IncludesUnitEta S) := ⟨p.includesUnitEta⟩
+
+attribute [local instance] StructuralValues.computationPremonoidal StructuralValues.computationSymmetric
+  StructuralValues.computationDistributive guardedIteration guardedElgot
+
+open CategoryTheory.FreydCategory.ObjectLift (cartesian symmetric premonoidal symmetricPremonoidal
+  finiteCoproducts monoidalDistributive premonoidalDistributive iteration elgot)
+
+attribute [local instance] cartesian symmetric premonoidal symmetricPremonoidal finiteCoproducts
+  monoidalDistributive premonoidalDistributive iteration elgot
+
+attribute [local instance] ObjectLift.strongElgot ObjectLift.instructions Values.Presented.instructions
+
+/-- The same typed region has corresponding structural denotation witnesses in
+both chosen models. The comparison preserves the ordered exit coproduct. -/
+theorem regionDenotes_iff {Γ : VCtx τ} {L : LCtx τ} {r : Region Φ}
+    {h : Region.HasType Γ r L} {f : (inc₁).obj (ctxObj M₁ Γ) ⟶ (inc₁).obj (labelObj M₁ L)} :
+    RegionDenotes inc₁ M₁ h f ↔ RegionDenotes inc₀ M₀ h (regionHomEquiv p Γ L f) :=
+  ⟨Derivations.region_down p, fun d => (Equiv.symm_apply_apply _ f) ▸ Derivations.region_up p d⟩
+
+/-- Typing coherence is equivalent in the original model and its object lift. -/
+theorem regionTypingCoherent_iff :
+    RegionTypingCoherent (Φ := Φ) inc₁ M₁ ↔ RegionTypingCoherent (Φ := Φ) inc₀ M₀ :=
+  Derivations.coherence_iff p
+
+/-- Instantiate the unchanged validity quantifier using coherence of the
+original chosen model, and compare the original denotations. -/
+theorem denote_eq_of_valid_original
+    (coherent : RegionTypingCoherent (Φ := Φ) inc₀ M₀)
+    {Γ : VCtx τ} {L : LCtx τ} {r s : Region Φ}
+    (hr : Region.HasType Γ r L) (hs : Region.HasType Γ s L) (h : Valid hr hs) :
+    denoteRegion inc₀ M₀ hr = denoteRegion inc₀ M₀ hs :=
+  Derivations.original_valid p coherent hr hs h
+
+end Silmaril.Isotope.LambdaSSA.Region.Paper.WithAdministrativeReturns.WithGuardedTablePacking.WithPhaseUniformity.WithBoundEntryEta.WithInstructionFreeUniformity.Values.Presented.ObjectLift

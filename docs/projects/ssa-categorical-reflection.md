@@ -324,12 +324,24 @@ local CFGs of any arity with arbitrarily nested CFGs in the entry and rows.
 Hence `eqv_iff_valid` holds for every exactly typed pair, with no generation or
 `Task` premise: `Eqv pe Γ r s L ↔ Valid hr hs`. Its scope is exactly
 that closure, at free codes `Ty κ` with `κ : Type 1` and instructions in
-`Type`. Arbitrary `TypeFormers` are not claimed. Small codes are not claimed
-either, because the `ObjectLift` transport is built only for the destructure
-presentation. The defaults are unchanged. The corollaries relate a nested CFG,
-whose single outer block is a two-row CFG that exits from its second row, and
-the two-row fixture above to any exactly typed endpoint, with no premise.
+`Type`. Arbitrary `TypeFormers` are not claimed. The defaults are unchanged.
+The corollaries relate a nested CFG, whose single outer block is a two-row CFG
+that exits from its second row, and the two-row fixture above to any exactly
+typed endpoint, with no premise.
 [Completeness][complete] · [Nested CFG][complete-example]
+
+The object lift is now generic over presentations. `Values.Presented.ObjectLift`
+lifts the chosen model of any presentation with an instruction-free distributor
+return. Only the objects move to `Type 1`; the homs stay the same. The lift
+preserves the value inclusion, tensor, coproducts, iteration and the ordered
+exit coproduct. `regionDenotes_iff` transports every structural region
+derivation, including nested CFGs, and `denote_eq_of_valid_original` instantiates
+the unchanged `Valid` there and returns to the original denotations. The
+destructure `ObjectLift` modules are now its instance. For the binary-let-return
+closure, `eqv_iff_valid_small` gives `Eqv pe Γ r s L ↔ Valid hr hs` at small
+free codes `Ty κ` with `κ : Type` and instructions in `Type`, with no premise.
+It also covers the nested and two-row corollaries. Arbitrary `TypeFormers` remain
+outside. [Generic lift][generic-object-lift] · [Small codes][complete-small]
 
 ```sh
 lake build --wfail \
@@ -353,6 +365,8 @@ lake build --wfail \
   +Silmaril.SSA.Isotope.LambdaSSA.Rewrite.Theory.Closure.Paper.WithAdministrativeReturns.WithGuardedTablePacking.WithPhaseUniformity.WithBoundEntryEta.WithInstructionFreeUniformity.WithInstructionFreeDestructure.WithPairReturns.WithBinaryLetBind.WithSumSequencing.WithCaseBind.WithBinaryLetReturn.Example.Thms \
   +Silmaril.SSA.Isotope.LambdaSSA.Rewrite.Theory.Closure.Paper.WithAdministrativeReturns.WithGuardedTablePacking.WithPhaseUniformity.WithBoundEntryEta.WithInstructionFreeUniformity.WithInstructionFreeDestructure.Model.Readback.LetComposition.Cfg.Example.Thms \
   +Silmaril.SSA.Isotope.LambdaSSA.Rewrite.Theory.Closure.Paper.WithAdministrativeReturns.WithGuardedTablePacking.WithPhaseUniformity.WithBoundEntryEta.WithInstructionFreeUniformity.WithInstructionFreeDestructure.WithPairReturns.WithBinaryLetBind.WithSumSequencing.WithCaseBind.WithBinaryLetReturn.Complete.Example.Thms \
+  +Silmaril.SSA.Isotope.LambdaSSA.Rewrite.Theory.Closure.Paper.WithAdministrativeReturns.WithGuardedTablePacking.WithPhaseUniformity.WithBoundEntryEta.WithInstructionFreeUniformity.WithInstructionFreeDestructure.Model.ObjectLift.Denotation.Thms \
+  +Silmaril.SSA.Isotope.LambdaSSA.Rewrite.Theory.Closure.Paper.WithAdministrativeReturns.WithGuardedTablePacking.WithPhaseUniformity.WithBoundEntryEta.WithInstructionFreeUniformity.WithInstructionFreeDestructure.WithPairReturns.WithBinaryLetBind.WithSumSequencing.WithCaseBind.WithBinaryLetReturn.Complete.Small.Thms \
   +Silmaril.SSA.Isotope.LetIter.Categorical.Equations.Thms \
   +Silmaril.SSA.Isotope.LetIter.Categorical.Empty.Validity.Thms \
   +Silmaril.SSA.Isotope.LetIter.AbortSequence.Intrinsic.Model.Default.Thms
@@ -409,6 +423,8 @@ lake build --wfail \
 [cfg-example]: ../../Silmaril/SSA/Isotope/LambdaSSA/Rewrite/Theory/Closure/Paper/WithAdministrativeReturns/WithGuardedTablePacking/WithPhaseUniformity/WithBoundEntryEta/WithInstructionFreeUniformity/WithInstructionFreeDestructure/Model/Readback/LetComposition/Cfg/Example/Thms.lean
 [complete]: ../../Silmaril/SSA/Isotope/LambdaSSA/Rewrite/Theory/Closure/Paper/WithAdministrativeReturns/WithGuardedTablePacking/WithPhaseUniformity/WithBoundEntryEta/WithInstructionFreeUniformity/WithInstructionFreeDestructure/WithPairReturns/WithBinaryLetBind/WithSumSequencing/WithCaseBind/WithBinaryLetReturn/Complete/Thms.lean
 [complete-example]: ../../Silmaril/SSA/Isotope/LambdaSSA/Rewrite/Theory/Closure/Paper/WithAdministrativeReturns/WithGuardedTablePacking/WithPhaseUniformity/WithBoundEntryEta/WithInstructionFreeUniformity/WithInstructionFreeDestructure/WithPairReturns/WithBinaryLetBind/WithSumSequencing/WithCaseBind/WithBinaryLetReturn/Complete/Example/Thms.lean
+[generic-object-lift]: ../../Silmaril/SSA/Isotope/LambdaSSA/Rewrite/Theory/Closure/Paper/WithAdministrativeReturns/WithGuardedTablePacking/WithPhaseUniformity/WithBoundEntryEta/WithInstructionFreeUniformity/Values/Presentation/ObjectLift/Denotation/Thms.lean
+[complete-small]: ../../Silmaril/SSA/Isotope/LambdaSSA/Rewrite/Theory/Closure/Paper/WithAdministrativeReturns/WithGuardedTablePacking/WithPhaseUniformity/WithBoundEntryEta/WithInstructionFreeUniformity/WithInstructionFreeDestructure/WithPairReturns/WithBinaryLetBind/WithSumSequencing/WithCaseBind/WithBinaryLetReturn/Complete/Small/Thms.lean
 [common-typing]: ../../Silmaril/SSA/Isotope/LambdaSSA/Typing/Common/Thms.lean
 [cfg-slot-squares]: ../../Silmaril/SSA/Isotope/LambdaSSA/Categorical/Coherence/CfgReadback/SlotMaps/Thms.lean
 [free-codes-coherence]: ../../Silmaril/SSA/Isotope/LambdaSSA/Categorical/Coherence/FreeCodes/Thms.lean
