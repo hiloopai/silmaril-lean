@@ -1146,6 +1146,38 @@ The continuation cannot jump back to its own label.
     the history only through `branch`, and no dependence on effectful replies.
   [Table-free completeness](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/Bool/Auto/Thms.lean) ·
   [Duplicate and zero queries](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/Bool/Auto/Example/Thms.lean)
+- Product-calling leaves in signatures with pure sums. `PureAtom.ProdCalls pe t`
+  states that every declared-pure call in `t` has a product-generated result.
+  It is a condition on the term; the signature may still declare pure sums
+  (`PureSum pe`).
+  - `oracleValue_prod`: at product-generated types, the branch-oracle answer
+    equals the code-model answer at every depth. The oracle now threads its
+    position tag outermost step first (`oracleTagged`), as `pathTag` does;
+    before, the two agreed only at depth one. Boolean decisions are unchanged.
+  - `abortEquiv_mono`: repaired equations transport along any inclusion of
+    declared-pure primitives between two purity instances.
+  - `prod_leaf_reflect`: product-calling terms whose runs agree in one oracle
+    model, at the canonical inputs of an atomic context, are natively equal at
+    `pe`.
+    - Such a term runs exactly as in the code model of the restricted instance
+      `restrictEff pe`, whose pure primitives are the product-result ones.
+    - That instance satisfies the product condition for the whole signature,
+      so the existing mixed reflection applies, and `abortEquiv_mono` brings
+      its equations back.
+    - No signature-wide product condition is assumed and no pure call is
+      logged.
+  - `Bool.prodTree_iff` lifts this to Boolean query trees with
+    product-calling leaves.
+  - In `ProdCalls.Example`, `test` (a pure Boolean query) and
+    `split : atom → atom × atom` (pure) appear in one signature. It satisfies
+    `PureSum` but not the product condition.
+    - Leaves split an atom and send a component.
+    - Exchanging them is separated (`swap_ne`).
+    - A constant query is removed natively (`constant_equiv`).
+  - Still not covered: leaves calling pure primitives with sum results, sum
+    payloads, and queries depending on effectful replies.
+  [Product-calling leaves](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/ProdCalls/Thms.lean) ·
+  [Split leaves](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/ProdCalls/Example/Thms.lean)
 - Named free contexts, over any name type, are handled through closing; every
   primitive is still effectful. `Stop.Named.NamedValid` is the existing named
   LetIter validity `RepairedNamedLocallySmallValidity` of the embedded

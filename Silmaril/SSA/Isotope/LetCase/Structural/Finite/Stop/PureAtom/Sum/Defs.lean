@@ -45,16 +45,23 @@ sum node takes its left summand. -/
 abbrev Oracle (Φ : Type) := Φ → Code Φ → Bool
 
 /-- The answer of a declared-pure call at a sum-generated type, decided by an
-oracle at each sum node. Positions tag the argument code by the path. -/
-def oracleValue (o : Oracle Φ) (f : Φ) : (T : Ty α) → Code Φ → Option (CVal α Φ T)
-  | .base _, pos => some (Code.app f pos)
-  | .unit, _ => some PUnit.unit
-  | .product A B, pos =>
-    (oracleValue o f A (.inl pos)).bind fun x => (oracleValue o f B (.inr pos)).map fun y => (x, y)
-  | .coprod A B, pos =>
-    if o f pos then (oracleValue o f A (.pair (.inl .unit) pos)).map Sum.inl
-    else (oracleValue o f B (.pair (.inr .unit) pos)).map Sum.inr
-  | .empty, _ => none
+oracle at each sum node. `tag` wraps the argument code with the path to the
+current node, outermost step first, as `pathTag` does for product leaves. -/
+def oracleTagged (o : Oracle Φ) (f : Φ) :
+    (T : Ty α) → (Code Φ → Code Φ) → Code Φ → Option (CVal α Φ T)
+  | .base _, tag, c => some (Code.app f (tag c))
+  | .unit, _, _ => some PUnit.unit
+  | .product A B, tag, c =>
+    (oracleTagged o f A (fun z => tag (.inl z)) c).bind fun x =>
+      (oracleTagged o f B (fun z => tag (.inr z)) c).map fun y => (x, y)
+  | .coprod A B, tag, c =>
+    if o f (tag c) then (oracleTagged o f A (fun z => tag (.pair (.inl .unit) z)) c).map Sum.inl
+    else (oracleTagged o f B (fun z => tag (.pair (.inr .unit) z)) c).map Sum.inr
+  | .empty, _, _ => none
+
+/-- The answer of a declared-pure call on an argument code. -/
+def oracleValue (o : Oracle Φ) (f : Φ) (T : Ty α) (c : Code Φ) : Option (CVal α Φ T) :=
+  oracleTagged o f T id c
 
 /-- In a branch body over `payload, y, Δ`, replace `y` by `inl payload`. -/
 def knownInl {n : Nat} : Fin (n + 2) → Tm Empty Φ (n + 2) :=

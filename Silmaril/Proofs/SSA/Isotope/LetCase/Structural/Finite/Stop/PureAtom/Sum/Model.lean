@@ -36,22 +36,28 @@ theorem pureSum_of_product (hpp : PureProduct (α := α) (Φ := Φ) pe) :
   fun f hf => sumTy_of_prodTy _ (hpp f hf)
 
 omit [HasTy Φ (Ty α)] in
+theorem oracleTagged_some (o : Oracle Φ) (f : Φ) :
+    (T : Ty α) → SumTy T → (tag : Code Φ → Code Φ) → (c : Code Φ) →
+      ∃ V, oracleTagged o f T tag c = some V
+  | .base _, _, tag, c => ⟨Code.app f (tag c), rfl⟩
+  | .unit, _, _, _ => ⟨PUnit.unit, rfl⟩
+  | .product A B, h, tag, c => by
+    obtain ⟨VA, hA⟩ := oracleTagged_some o f A h.1 (fun z => tag (.inl z)) c
+    obtain ⟨VB, hB⟩ := oracleTagged_some o f B h.2 (fun z => tag (.inr z)) c
+    exact ⟨(VA, VB), by simp [oracleTagged, hA, hB]⟩
+  | .coprod A B, h, tag, c => by
+    by_cases hb : o f (tag c) = true
+    · obtain ⟨VA, hA⟩ := oracleTagged_some o f A h.1 (fun z => tag (.pair (.inl .unit) z)) c
+      exact ⟨Sum.inl VA, by simp [oracleTagged, hb, hA]⟩
+    · obtain ⟨VB, hB⟩ := oracleTagged_some o f B h.2 (fun z => tag (.pair (.inr .unit) z)) c
+      exact ⟨Sum.inr VB, by simp [oracleTagged, hb, hB]⟩
+  | .empty, h, _, _ => h.elim
+
+omit [HasTy Φ (Ty α)] in
 /-- A sum-generated type always has an oracle answer. -/
-theorem oracleValue_some (o : Oracle Φ) (f : Φ) :
-    (T : Ty α) → SumTy T → (pos : Code Φ) → ∃ V, oracleValue o f T pos = some V
-  | .base _, _, pos => ⟨Code.app f pos, rfl⟩
-  | .unit, _, _ => ⟨PUnit.unit, rfl⟩
-  | .product A B, h, pos => by
-    obtain ⟨VA, hA⟩ := oracleValue_some o f A h.1 (.inl pos)
-    obtain ⟨VB, hB⟩ := oracleValue_some o f B h.2 (.inr pos)
-    exact ⟨(VA, VB), by simp [oracleValue, hA, hB]⟩
-  | .coprod A B, h, pos => by
-    by_cases hb : o f pos = true
-    · obtain ⟨VA, hA⟩ := oracleValue_some o f A h.1 (.pair (.inl .unit) pos)
-      exact ⟨Sum.inl VA, by simp [oracleValue, hb, hA]⟩
-    · obtain ⟨VB, hB⟩ := oracleValue_some o f B h.2 (.pair (.inr .unit) pos)
-      exact ⟨Sum.inr VB, by simp [oracleValue, hb, hB]⟩
-  | .empty, h, _ => h.elim
+theorem oracleValue_some (o : Oracle Φ) (f : Φ) (T : Ty α) (h : SumTy T) (pos : Code Φ) :
+    ∃ V, oracleValue o f T pos = some V :=
+  oracleTagged_some o f T h id pos
 
 /-- A declared-pure call answers by the oracle. -/
 theorem eval_oracle {o : Oracle Φ} {f : Φ} (hf : IsPure pe f)

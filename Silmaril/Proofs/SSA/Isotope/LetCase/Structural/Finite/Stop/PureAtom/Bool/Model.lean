@@ -130,11 +130,11 @@ omit [HasTy Φ (Ty α)] in
 private theorem oracle_bool {T : Ty α} (h : T = boolTy) (f : Φ) (pos : Code Φ) :
     oracleValue o f T pos = some (h ▸ bval (o f pos)) := by
   subst h
-  unfold oracleValue
+  unfold oracleValue oracleTagged
   by_cases hb : o f pos = true
-  · simp only [hb, ite_true]
+  · simp only [id, hb, ite_true]
     rfl
-  · simp only [hb]
+  · simp only [id, hb]
     rfl
 
 private theorem orun_opDerivation {n : Nat} {Δ : BoundCtx (Ty α) n} {f : Φ}

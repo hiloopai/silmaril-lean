@@ -65,9 +65,9 @@ private theorem query_run (o : Oracle QueryOp) (ρ : BoundEnv (CVal Unit QueryOp
   refine orun_op_pure (pe := false) (f := QueryOp.test) rfl (orun_var 0 rfl ρ) ?_
   change oracleValue o QueryOp.test (Ty.coprod .unit .unit) (ρ 0) = _
   by_cases hb : o QueryOp.test (ρ 0) = true
-  · simp only [oracleValue, hb, ite_true]
+  · simp only [oracleValue, oracleTagged, id, hb, ite_true]
     rfl
-  · simp only [oracleValue, hb]
+  · simp only [oracleValue, oracleTagged, id, hb]
     rfl
 
 private theorem halt_run (o : Oracle QueryOp) {m : Nat} {β : BoundCtx (Ty Unit) m}
