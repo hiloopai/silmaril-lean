@@ -30,9 +30,9 @@ the layout convention.
 
 @[expose] public section
 
-universe u
-
 namespace Silmaril.Machine.Arena
+
+universe u
 
 open Silmaril.Machine.GPage
 

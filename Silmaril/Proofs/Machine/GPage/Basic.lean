@@ -28,9 +28,9 @@ Proofs for `Silmaril.Machine.GPage.Thms`.
 
 @[expose] public section
 
-universe u v
-
 namespace Silmaril.Proofs.Machine.GPage
+
+universe u v
 
 open Silmaril.Machine (GPage)
 open Silmaril.Machine.GPage

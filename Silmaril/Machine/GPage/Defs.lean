@@ -75,9 +75,9 @@ logical extent.
 
 @[expose] public section
 
-universe u v
-
 namespace Silmaril.Machine
+
+universe u v
 
 open Silmaril.Machine.Page
 

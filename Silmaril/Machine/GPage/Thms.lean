@@ -49,9 +49,9 @@ the type, constructors, and operations.
 
 @[expose] public section
 
-universe u v
-
 namespace Silmaril.Machine.GPage
+
+universe u v
 
 open Silmaril.Proofs.Machine.GPage
 open Silmaril.Machine.Page

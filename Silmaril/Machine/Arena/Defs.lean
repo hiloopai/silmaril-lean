@@ -67,9 +67,9 @@ All examples use abstract indices only. No Linux mapping / address semantics.
 
 @[expose] public section
 
-universe u
-
 namespace Silmaril.Machine
+
+universe u
 
 open Silmaril.Machine.GPage
 open Silmaril.Machine.Page
