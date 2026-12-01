@@ -60,40 +60,50 @@ equality does not transfer between these two objects. -/
 theorem timeout_listing_mismatch :
     checkView relativeListing gcc.entryRegion clang.entryRegion = false := by decide +kernel
 
-/-! ## Second pair: CLZ — identical bytes, syntactic comparison only
+/-! ## Second pair: CLZ — identical bytes, `Ext.decode` does not reach BSR
 
 Both GCC (at `0x19350`) and Clang (at `0x1ee70`) emit
 `BSR RAX, RDI; XOR EAX, 0x3f; RET` — 8 identical bytes at different ELF addresses.
-The canonical validator rejects BSR as an unsupported instruction
-(`Ext.Instr.ext (.new (.bsr .q .rax (.reg .rdi)))` has no matching `RegisterOp`),
-so `canonicalView` returns `none` for both.
 
-The comparison is kept at the normalized-listing level: `checkView relativeListing`
-succeeds because origin-zero decode is determined by bytes alone.
+BSR (`REX.W + 0F BD /r`) belongs to `Ext9.New`; it is absent from `Ext.Instr`.
+`Ext.decode` returns `none` for the byte sequence, so `Body.relativeListing`
+(which calls `Ext.decode`) returns `none` for the CLZ body.  Canonical
+validation also fails: `validate` hits `.error .decode` before
+`lowerInstruction` runs.
 
-The per-body correctness proofs (`SqliteDiagnosticPredicates.Thms`:
-`clzGcc_validates`, `clzClang_validates`) establish independent machine-level
-semantics using the `ClzCorrect` contract.  Semantic equivalence for the identical
-bytes follows from `bytes_eq_of_relativeListing`. -/
+The strongest syntactic check available here is byte equality.  `bytesView`
+always returns `some`, so `checkView bytesView` succeeds and `body_eq_check`
+closes the `SharesView` goal.  `canonical_sound` and
+`bytes_eq_of_relativeListing` are unavailable; use independent per-body
+correctness certificates (`SqliteDiagnosticPredicates.Thms`: `ClzCorrect`) for
+semantic claims. -/
+
+private def bytesView (f : FunctionObject) : Option (List Byte) := some f.entryRegion.bytes
 
 def clzGcc : FunctionObject := clzGccObject
 def clzClang : FunctionObject := clzClangObject
 
-/-- Kernel-checked: origin-zero listings agree (identical bytes at different addresses). -/
-theorem clz_listing_checked :
-    checkView relativeListing clzGcc.entryRegion clzClang.entryRegion = true := by decide +kernel
+/-- Kernel-checked: the two CLZ objects carry identical bytes. -/
+theorem clz_bytes_checked :
+    checkView bytesView clzGcc clzClang = true := by decide +kernel
 
-/-- Use `body_eq_check` to obtain the shared-listing witness directly. -/
-theorem clz_listing_shares :
-    SharesView relativeListing clzGcc.entryRegion clzClang.entryRegion := by body_eq_check
+/-- `body_eq_check` closes the byte-equality witness for the CLZ pair. -/
+theorem clz_bytes_shares : SharesView bytesView clzGcc clzClang := by body_eq_check
 
-/-- Byte equality follows from the listing witness; `bytes_eq_of_relativeListing`
-recovers exact equality because `relativeListing` encodes all bytes. -/
-theorem clz_bytes_eq : clzGcc.entryRegion.bytes = clzClang.entryRegion.bytes :=
-  bytes_eq_of_relativeListing clz_listing_shares
+/-- Direct byte equality of the two CLZ objects. -/
+theorem clz_bytes_eq : clzGcc.entryRegion.bytes = clzClang.entryRegion.bytes := rfl
 
-/-- BSR has no `RegisterOp` in the canonical i32 profile; `canonicalView` returns
-`none` with an `unsupportedInstruction` rejection for the GCC object. -/
+/-- BSR (`REX.W + 0F BD /r`) is not in `Ext.Instr`; `Ext.decode` returns `none`,
+so `relativeListing` cannot decode the CLZ body. -/
+theorem clz_listing_undecoded : relativeListing clzGcc.entryRegion = none := by decide +kernel
+
+/-- `checkView relativeListing` returns `false` when neither decode succeeds.
+No shared-listing witness can be drawn from two failed checks. -/
+theorem clz_listing_check_false :
+    checkView relativeListing clzGcc.entryRegion clzClang.entryRegion = false := by decide +kernel
+
+/-- `canonicalView` returns `none`: `validate` hits `.error .decode` before
+`lowerInstruction` runs, so there is no `RegisterOp` rejection to report. -/
 theorem clz_canonical_none_gcc : canonicalView [.first] clzGcc = none := by decide +kernel
 
 /-- Same for the Clang object: `canonicalView` returns `none`. -/

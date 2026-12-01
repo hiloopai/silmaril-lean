@@ -82,10 +82,12 @@ an upper bound.
    its domain proof.
 3. Use contract inclusion to consume the resulting observations, and
    compose or reindex with the laws above.
-4. When the canonical validator does not support the instruction set
-   (e.g. BSR), keep the comparison at the `relativeListing` level and use
-   `bytes_eq_of_relativeListing` for byte equality.  An identical listing
-   does not give a direct sound transfer theorem through `canonical_sound`;
+4. When the instruction set is not in `Ext.Instr` (e.g. BSR belongs to
+   `Ext9.New`), `Ext.decode` returns `none`, so both `relativeListing` and
+   `canonicalView` fail.  Use a direct byte view
+   (`checkView (fun f => some f.entryRegion.bytes)`) for the strongest
+   available syntactic check; `body_eq_check` closes the `SharesView` goal.
+   `bytes_eq_of_relativeListing` and `canonical_sound` are unavailable;
    use independent per-body correctness certificates instead.
 
 The semantic profile is the sequential `Ext` machine, with a designated
@@ -114,12 +116,14 @@ for the checked-in timeout slices.
 
 A second pinned pair from the diagnostic-predicates corpus (GCC `0x19350`,
 Clang `0x1ee70`) both emit `BSR RAX, RDI; XOR EAX, 0x3f; RET` — 8 identical
-bytes. BSR has no `RegisterOp` in the canonical i32 profile, so
-`canonicalView` returns `none` for both. The comparison is kept at the
-normalized-listing level: `checkView relativeListing` succeeds because the
-origin-zero decode is determined by bytes alone. `bytes_eq_of_relativeListing`
-recovers exact byte equality from the listing witness. The per-body
-`ClzCorrect` proofs in `SqliteDiagnosticPredicates.Thms` establish independent
+bytes. BSR (`REX.W + 0F BD /r`) belongs to `Ext9.New` and is absent from
+`Ext.Instr`, so `Ext.decode` returns `none` for the CLZ body:
+`relativeListing` returns `none` for both, and `canonicalView` hits
+`.error .decode` before `lowerInstruction` runs. The comparison is kept at
+the byte level: `checkView (fun f => some f.entryRegion.bytes)` succeeds
+(the view always returns `some`) and `body_eq_check` closes the `SharesView`
+goal. `bytes_eq_of_relativeListing` is unavailable. The per-body `ClzCorrect`
+proofs in `SqliteDiagnosticPredicates.Thms` establish independent
 machine-level semantics for each compiler.
 
 ## `body_eq_check` tactic
