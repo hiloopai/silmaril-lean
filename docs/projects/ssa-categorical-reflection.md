@@ -121,6 +121,35 @@ preserves and reflects the native arrows of interest. Packed readback is
 also required for reflection. [Exact model class][ssa-valid] ·
 [Chosen model][destructure-model]
 
+Over arbitrary type formers, typing coherence is a real restriction on
+models, beyond the failure of the common-typing proof. `Card` reads codes as
+finite cardinalities, so the code `4` is both `2 × 2` and `1 × 4`. Its
+standard model sends `n` to `Fin n` and uses Mathlib's product and sum
+equivalences, with computations in the Kleisli category of `Part`. The model
+has `Valid`'s exact universes, every instance it requires and the shared
+tensor comparison. The signature has no instructions. `swapTerm` destructures
+the newest variable and returns its components swapped. At input `[4]` and
+result `4`, its two typings denote different arrows. On input `1`, the
+`2 × 2` reading returns `2` and the `1 × 4` reading returns `1`.
+`not_forall_regionTypingCoherent` shows that the statement of
+`RegionTypingCoherent.freeCodes` fails for these codes, at `Valid`'s binder
+list. `Valid` therefore excludes this model, and a completeness proof over
+arbitrary type formers must establish coherence of the chosen model itself.
+[Cardinal counterexample][cardinal-coherence]
+
+`Task.witnessReadback` states a sufficient premise about the chosen model
+alone. At every type algebra, input context and ordered exit list, every
+exact region witness must equal the packed arrow under the input record and
+exit comparisons. The packed arrow depends only on the region and its
+interface. `regionTypingCoherent_of_witnessReadback` therefore derives
+coherence of the chosen model at arbitrary type formers.
+`eqv_iff_valid_of_witnessReadback` gives the iff between `Eqv` and the
+unchanged `Valid` at the advertised universes, with no free-code or
+generation hypothesis. Over free codes, `witnessReadback_of_packedGeneration`
+derives the premise from `Task.packedGeneration`. The premise is open: its
+proof needs the chosen-model counterpart of every packing equation, nested
+CFGs included. [Witness readback][witness-readback]
+
 Packed readback in this chosen model now reduces to a syntactic statement.
 The chosen model interprets its own quotient by `denoteFunctor`. Both that
 functor and the identity preserve the chosen terminal maps, projections,
@@ -267,11 +296,13 @@ lake build --wfail \
   +Silmaril.SSA.Isotope.LambdaSSA.Typing.Common.Thms \
   +Silmaril.SSA.Isotope.LambdaSSA.Categorical.Coherence.CfgReadback.SlotMaps.Thms \
   +Silmaril.SSA.Isotope.LambdaSSA.Categorical.Coherence.FreeCodes.Thms \
+  +Silmaril.SSA.Isotope.LambdaSSA.Categorical.Coherence.Cardinal.Thms \
   +Silmaril.SSA.Isotope.LambdaSSA.Rewrite.Theory.Closure.Paper.EntryLet.Obstruction.Categorical.Validity.Thms \
   +Silmaril.SSA.Isotope.LambdaSSA.Rewrite.Theory.Closure.Paper.WithAdministrativeReturns.WithGuardedTablePacking.WithPhaseUniformity.WithBoundEntryEta.WithInstructionFreeUniformity.Values.Thms \
   +Silmaril.SSA.Isotope.LambdaSSA.Rewrite.Theory.Closure.Paper.WithAdministrativeReturns.WithGuardedTablePacking.WithPhaseUniformity.WithBoundEntryEta.WithInstructionFreeUniformity.WithInstructionFreeDestructure.Model.Thms \
   +Silmaril.SSA.Isotope.LambdaSSA.Rewrite.Theory.Closure.Paper.WithAdministrativeReturns.WithGuardedTablePacking.WithPhaseUniformity.WithBoundEntryEta.WithInstructionFreeUniformity.WithInstructionFreeDestructure.Model.ObjectLift.Thms \
   +Silmaril.SSA.Isotope.LambdaSSA.Rewrite.Theory.Closure.Paper.WithAdministrativeReturns.WithGuardedTablePacking.WithPhaseUniformity.WithBoundEntryEta.WithInstructionFreeUniformity.WithInstructionFreeDestructure.Model.Readback.Thms \
+  +Silmaril.SSA.Isotope.LambdaSSA.Rewrite.Theory.Closure.Paper.WithAdministrativeReturns.WithGuardedTablePacking.WithPhaseUniformity.WithBoundEntryEta.WithInstructionFreeUniformity.WithInstructionFreeDestructure.Model.WitnessReadback.Thms \
   +Silmaril.SSA.Isotope.LambdaSSA.Rewrite.Theory.Closure.Paper.WithAdministrativeReturns.WithGuardedTablePacking.WithPhaseUniformity.WithBoundEntryEta.WithInstructionFreeUniformity.WithInstructionFreeDestructure.Model.Readback.Unpacked.Example.Thms \
   +Silmaril.SSA.Isotope.LambdaSSA.Rewrite.Theory.Closure.Paper.WithAdministrativeReturns.WithGuardedTablePacking.WithPhaseUniformity.WithBoundEntryEta.WithInstructionFreeUniformity.WithInstructionFreeDestructure.WithPairReturns.Generation.ITree.Thms \
   +Silmaril.SSA.Isotope.LambdaSSA.Rewrite.Theory.Closure.Paper.WithAdministrativeReturns.WithGuardedTablePacking.WithPhaseUniformity.WithBoundEntryEta.WithInstructionFreeUniformity.WithInstructionFreeDestructure.Model.Readback.LetComposition.Example.Thms \
@@ -335,3 +366,5 @@ lake build --wfail \
 [common-typing]: ../../Silmaril/SSA/Isotope/LambdaSSA/Typing/Common/Thms.lean
 [cfg-slot-squares]: ../../Silmaril/SSA/Isotope/LambdaSSA/Categorical/Coherence/CfgReadback/SlotMaps/Thms.lean
 [free-codes-coherence]: ../../Silmaril/SSA/Isotope/LambdaSSA/Categorical/Coherence/FreeCodes/Thms.lean
+[cardinal-coherence]: ../../Silmaril/SSA/Isotope/LambdaSSA/Categorical/Coherence/Cardinal/Thms.lean
+[witness-readback]: ../../Silmaril/SSA/Isotope/LambdaSSA/Rewrite/Theory/Closure/Paper/WithAdministrativeReturns/WithGuardedTablePacking/WithPhaseUniformity/WithBoundEntryEta/WithInstructionFreeUniformity/WithInstructionFreeDestructure/Model/WitnessReadback/Thms.lean
