@@ -70,18 +70,19 @@ def get? : Tree α → Nat → Option α
     outside [offset, offset+count). -/
 def windowAcc : Tree α → Nat → Nat → List α → List α
   | .empty, _, _, suffix => suffix
-  | _, _, 0, suffix => suffix
   | .node _ left value right, offset, count, suffix =>
-    let ls := left.size
-    if offset > ls then
-      -- Window starts after the split value: skip left and value, recurse right.
-      windowAcc right (offset - ls - 1) count suffix
-    else if offset + count ≤ ls then
-      -- Window ends before the split value: skip value and right, recurse left.
-      windowAcc left offset count suffix
+    if count = 0 then suffix
     else
-      -- Window spans the split: collect right tail, prepend value, collect left prefix.
-      windowAcc left offset (ls - offset) (value :: windowAcc right 0 (offset + count - ls - 1) suffix)
+      let ls := left.size
+      if offset > ls then
+        -- Window starts after the split value: skip left and value, recurse right.
+        windowAcc right (offset - ls - 1) count suffix
+      else if offset + count ≤ ls then
+        -- Window ends before the split value: skip value and right, recurse left.
+        windowAcc left offset count suffix
+      else
+        -- Window spans the split: collect right tail, prepend value, collect left prefix.
+        windowAcc left offset (ls - offset) (value :: windowAcc right 0 (offset + count - ls - 1) suffix)
 
 /-- Rebuild the normal form in storage order, which is shared by both sides. -/
 def canon (tree : Tree α) : Tree α := ofList tree.toList
