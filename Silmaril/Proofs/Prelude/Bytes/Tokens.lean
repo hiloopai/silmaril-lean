@@ -72,14 +72,13 @@ theorem toPackedTokens_go_toList : ∀ pls : List PackedLeaf, 0 < pls.length →
   | [pl], _ => by
       show (KBytes.leaf pl.len pl.val).toPackedTokens.toList = [pl]
       simp only [toPackedTokens, KTokens.toList_ofList]
-      exact congrArg (· :: []) (by cases pl; rfl)
   | pl :: pl2 :: rest, _ => by
       have ih := toPackedTokens_go_toList (pl2 :: rest) (by simp)
+      have hpl : (⟨pl.len, pl.val⟩ : PackedLeaf) = pl := by cases pl; rfl
       show (KBytes.node (pl.len + (ofPackedTokens.go (pl2 :: rest)).len)
               (KBytes.leaf pl.len pl.val) (ofPackedTokens.go (pl2 :: rest))).toPackedTokens.toList =
             pl :: pl2 :: rest
-      simp only [toPackedTokens, KTokens.toList_append, KTokens.toList_ofList, ih]
-      exact congrArg (· :: pl2 :: rest) (by cases pl; rfl)
+      simp only [toPackedTokens, KTokens.toList_append, KTokens.toList_ofList, ih, hpl]
 
 /-! ## Shape-preserving inverse on right-chains -/
 
@@ -112,10 +111,7 @@ theorem go_toPackedTokens_eq : ∀ kb : KBytes, kb.wf = true → IsRightChain kb
       have hlen : m = n + r.len := (Silmaril.Proofs.Prelude.Bytes.wf_node.mp hwf).1
       have ih := go_toPackedTokens_eq r hwf_r hrc_r
       have hne : r.toPackedTokens.toList ≠ [] := toPackedTokens_toList_ne_nil r
-      obtain ⟨pl2, more, hmore⟩ : ∃ pl2 more, r.toPackedTokens.toList = pl2 :: more := by
-        cases h : r.toPackedTokens.toList with
-        | nil => exact absurd h hne
-        | cons pl2 more => exact ⟨pl2, more, h⟩
+      obtain ⟨pl2, more, hmore⟩ := List.exists_cons_of_ne_nil hne
       rw [hmore] at ih
       simp only [toPackedTokens, KTokens.toList_append, KTokens.toList_ofList]
       rw [hmore]
