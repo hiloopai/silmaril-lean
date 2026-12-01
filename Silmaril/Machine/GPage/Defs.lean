@@ -79,6 +79,10 @@ namespace Silmaril.Machine
 
 universe u v
 
+/-- Type variable for GPage element type; auto-added where `α` appears free.
+Declared explicitly because `autoImplicit = false` in this project. -/
+variable {α : Type u}
+
 open Silmaril.Machine.Page
 
 /-! ## Core type -/
