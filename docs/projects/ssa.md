@@ -1875,6 +1875,26 @@ The continuation cannot jump back to its own label.
     level); adaptive keys.
   [One request](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/SegSpec/Thms.lean) ·
   [Repeated keys after a request](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/SegSpec/Example/Thms.lean)
+- Recall at any depth below a case. `DeepRecallProofs.tree_recall_left`
+  and `tree_recall_right`: under a case on a pure key, the whole
+  continuation control tree, through any number of intervening cases and
+  request binders, is natively its pruning with the key known, by
+  `nodeP_left`, `termP_termQ` and `termQ_rnd`. Requests stay in place.
+  `seg_recall_left` and `seg_recall_right` read a request followed by a
+  later test tree back through `spec`, so a repeat anywhere in that tree is
+  specialized.
+  - In `DeepRecall.Example`, with three segments around two requests, a
+    `look(x)` tested only in the third segment repeats a key that the
+    second-segment common basis pins only after the first request. The
+    program is natively equal to the program testing it in the second
+    segment, gets completeness against ranked-phase programs, and its
+    later payload is observed.
+  - Open: rank-free completeness at any depth. It needs the pins of every
+    later common basis, including keys only the other program tested, to
+    be propagated into all descendant segments: a joint expansion and
+    pruning invariant under the enclosing path closure, applied as the
+    reflection descends. Adaptive keys remain separate.
+  [Deeper repeat](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/DeepRecall/Example/Thms.lean)
 - Named free contexts, over any name type, are handled through closing; every
   primitive is still effectful. `Stop.Named.NamedValid` is the existing named
   LetIter validity `RepairedNamedLocallySmallValidity` of the embedded
