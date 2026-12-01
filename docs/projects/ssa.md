@@ -779,6 +779,35 @@ The continuation cannot jump back to its own label.
   ordered exit interface.
   [Witness and model obstruction](../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Institution/Rewrite/Thms.lean) ·
   [Existing independence proof](../../Silmaril/SSA/Isotope/LetIter/Categorical/Empty/Thms.lean)
+- The opt-in empty-sequencing repair `AbortEquiv false` is complete for
+  exact LetCase over atom-free types. The primitive signature is arbitrary:
+  argument and reply types may be any types without atoms, including empty
+  ones, and every primitive is effectful. The bound context is arbitrary and
+  the free context is empty. The model class is the compatible distributive
+  Freyd class `Reply.Valid` of the native finite-interface reflection
+  (`Structural.Finite.equiv_iff_valid`), which covers only inhabited
+  interfaces and native `Equiv false`.
+  - `Stop.normalize` replays every term at a constructor input to a
+    constructor return or a request. Empty elimination is first sequenced
+    after its scrutinee. A request with an empty reply keeps its operation and
+    typed body; no reply is assumed, and its continuation has a single class
+    (`Stop.empty_continuation`).
+  - The separating model records completed exchanges in order and also reports
+    each request as pending. It lives in `Type`, so it belongs to the
+    locally small class (`Stop.prun_of_valid`). Pending observations separate
+    first requests, including those with empty replies. Completed exchanges
+    cancel per reply, and repaired constructor extensionality at any
+    atom-free slot rebuilds open terms.
+  - `Stop.abortEquiv_iff_valid` and `Stop.abortEquiv_iff_prun` are the
+    result. `Stop.Example.halt_ne` separates two halting requests, and
+    `halt_sequenced` and `halt_continuation` are the repaired equations at
+    such a request.
+
+  Native `Equiv false` stays incomplete here (`Reply.EmptyBoundary`). Types
+  with atoms, nonempty free contexts and declared-pure primitives are outside
+  this theorem.
+  [Repaired reflection](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/Thms.lean) ·
+  [Halting requests](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/Example/Thms.lean)
 - At a fixed finite structural primitive signature and structural older
   context, the native LetCase equation classes at literal packed inputs
   form a category. The typed input variable is the identity and the typed
