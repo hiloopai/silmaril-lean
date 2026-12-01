@@ -100,7 +100,7 @@ The projection is `toByteList value := encodeList encode (toTokenList value)`; s
 follows from `toBytesLike_encodeList_sound`. -/
 @[reducible] def toBytesToList {R : Family Token} {encode : Token → List UInt8}
     (h : Refines (graph encode) R) : @BytesLike.BytesToList Seq (toBytesLike R) := by
-  haveI : BytesLike Seq := toBytesLike R
+  letI : BytesLike Seq := toBytesLike R
   exact {
     toByteList := fun value => encodeList encode (TokenListLike.toTokenList value)
     sound := fun value => denote_encodeList_sound h rfl
@@ -125,7 +125,7 @@ private def byteSingleton : Family UInt8 := graph (fun t : UInt8 => [t])
 `toByteList (KTokens.ofList ts) = ts.flatMap (fun t => [t]) = ts`. -/
 @[reducible] private def kTokensBytesToList :
     @BytesLike.BytesToList (KTokens UInt8) kTokensBytesLike := by
-  haveI : BytesLike (KTokens UInt8) := kTokensBytesLike
+  letI : BytesLike (KTokens UInt8) := kTokensBytesLike
   exact {
     toByteList := fun value =>
       encodeList (fun t : UInt8 => [t]) (TokenListLike.toTokenList value)
