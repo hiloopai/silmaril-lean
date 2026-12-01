@@ -1562,12 +1562,56 @@ The continuation cannot jump back to its own label.
   - In `ControlTree.Example`, in `case find(x) of inl a ⇒ r ← relay(a); case
     find(r) of inl b ⇒ …`, sending `b` is separated from sending `r`
     (`payload_ne_reply`).
-  - Open:
-    - two different control trees;
-    - exact-repeat normalization for mixed trees;
-    - requests inside leaf query lists.
+  - Open: requests inside leaf query lists. Exact repeats and different
+    test trees are handled below.
   [Control trees](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/ControlTree/Thms.lean) ·
   [Request between lookups](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/ControlTree/Example/Thms.lean)
+- Exact repeats in control trees. `ControlTree.tree_repeats_iff` and
+  `ControlTree.tree_prune_iff` port the pure-tree normalizations across
+  requests. Case keys and leaf queries may repeat ancestor case keys across
+  any number of requests, given `OpsOK` (pure cases, effectful requests) and
+  `LeafOK`.
+  - Known keys and case holes are weakened through each reply binder.
+    Requests are never pinned, erased, commuted or duplicated.
+  - Contracting a repeated case renames every request argument below it by
+    the same typed contraction. `ControlTree.tree_prune` picks one pruned
+    tree before any fill.
+  - In `ControlNormal.Example`, `case find(x) of inl a ⇒ r ← relay(a); case
+    find(x) of inl a' ⇒ case find(r) of …`:
+    - the dead repeat branch is irrelevant;
+    - sending `a'` is natively sending `a`;
+    - sending `b` stays separated from sending `r`.
+  - The pure-tree theorems are kept as they are. Deriving them from these
+    would need a back-embedding of request-free control trees.
+  [Control-tree repeats](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/ControlNormal/Thms.lean) ·
+  [Repeat after a request](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/ControlNormal/Example/Thms.lean)
+- Two different trees of fixed pure tests. `TestTree.tests_iff` compares
+  programs whose test trees differ in:
+  - order;
+  - the subset of tests along each path;
+  - stopping points.
+
+  Tests are fixed declared-pure sum queries over the segment input. Leaves
+  are product-calling bodies that may use their payloads and make requests.
+  - `TestTree.shared_basis` replays both trees natively into one basis, the
+    union of their keys. Each test becomes a case on its key's answer
+    variable. Substituting the answers gives back the program exactly, so
+    `bind_beta` applies. Leaves are only renamed, so effects stay in place.
+    `lists_iff` then compares the hoisted programs.
+  - `TestTree.case_insert` is native case insertion for a pure test whose
+    branches ignore the payload.
+  - In `TestTree.Example`, `find(x)` and `look(x)` are tested in opposite
+    orders, each order omitting a test on one path. Sending the `find`
+    payload is separated from sending the `look` payload.
+  - Open:
+    - keys on earlier payloads;
+    - requests between tests;
+    - a native commutation lemma for independent pure tests, which would
+      give positive opposite-order equalities directly;
+    - different request spines below a shared pure branching (via
+      `spines_iff`).
+  [Different test trees](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/TestTree/Thms.lean) ·
+  [Opposite orders](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/TestTree/Example/Thms.lean)
 - Named free contexts, over any name type, are handled through closing; every
   primitive is still effectful. `Stop.Named.NamedValid` is the existing named
   LetIter validity `RepairedNamedLocallySmallValidity` of the embedded
