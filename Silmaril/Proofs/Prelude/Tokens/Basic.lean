@@ -23,36 +23,46 @@ private theorem toList_foldl_push (tokens : KTokens τ) (items : List τ) :
 theorem toList_append (left right : KTokens τ) : (left ++ right).toList = left.toList ++ right.toList :=
   toList_foldl_push left right.toList
 
+-- Bridge: tokens.toList = tokens.val.toList for KTokens (left-packed Seq).
+-- KTokens.toList = Seq.toList = toListOn .left = Side.orient .left tree.toList = tree.toList.
+private theorem toList_eq_val_toList (tokens : KTokens τ) :
+    tokens.toList = tokens.val.toList := by
+  simp only [KTokens.toList, Seq.toList, Tree.toListOn, Side.orient]
+
+-- Local helper: (KTokens.ofList items).toList = items.
+-- Avoids the KTokens.toList/Seq.toList mismatch when using Seq.toList_ofList directly.
+private theorem ktokens_toList_ofList (items : List τ) :
+    (KTokens.ofList items).toList = items := by
+  simp only [KTokens.ofList, KTokens.toList]
+  exact Seq.toList_ofList items
+
 -- Bridge: tree windowAcc [] equals list drop+take.
--- tokens.toList = tokens.val.toListOn .left = tokens.val.toList (orient .left = id).
 theorem window_eq (tokens : KTokens τ) (offset count : Nat) :
     tokens.val.windowAcc offset count [] =
       (tokens.toList.drop offset).take count := by
+  rw [toList_eq_val_toList]
   have spec := Tree.windowAcc_spec tokens.property offset count []
-  simpa using spec
+  simp only [List.append_nil] at spec
+  exact spec
 
 -- Helper: take of exactly the remaining length is identity.
-private theorem take_drop_full (l : List τ) (n : Nat) (h : n ≤ l.length) :
+private theorem take_drop_full (l : List τ) (n : Nat) (_ : n ≤ l.length) :
     (l.drop n).take (l.length - n) = l.drop n :=
   List.take_of_length_le (by simp [List.length_drop])
 
 theorem toList_take (tokens : KTokens τ) (n : Nat) :
     (KTokens.take tokens n).toList = tokens.toList.take n := by
-  simp only [KTokens.take, KTokens.slice, KTokens.ofList]
-  rw [Seq.toList_ofList, window_eq]
-  simp
+  simp only [KTokens.take, KTokens.slice, ktokens_toList_ofList, window_eq, List.drop_zero]
 
 theorem toList_drop (tokens : KTokens τ) (n : Nat) :
     (KTokens.drop tokens n).toList = tokens.toList.drop n := by
-  simp only [KTokens.drop, KTokens.slice, KTokens.ofList]
-  rw [Seq.toList_ofList, window_eq]
+  simp only [KTokens.drop, KTokens.slice, ktokens_toList_ofList, window_eq]
   have hlen : tokens.toList.length = tokens.size := (Seq.size_eq tokens).symm
-  cases Nat.le_or_lt n tokens.size with
-  | inl h =>
-    rw [min_eq_left h, take_drop_full _ _ (by omega)]
-  | inr h =>
-    rw [min_eq_right (Nat.le_of_lt h), Nat.sub_self, List.take_zero]
-    exact (List.drop_of_length_le (by omega)).symm
+  by_cases h : n ≤ tokens.size
+  · rw [min_eq_left h, take_drop_full _ _ (by omega)]
+  · have h' : tokens.size ≤ n := Nat.le_of_lt (Nat.lt_of_not_le h)
+    rw [min_eq_right h', Nat.sub_self, List.take_zero]
+    exact (List.drop_eq_nil_of_le (by omega)).symm
 
 theorem toList_splitAt_fst (tokens : KTokens τ) (n : Nat) :
     (KTokens.splitAt tokens n).1.toList = tokens.toList.take n := by
@@ -69,11 +79,12 @@ private theorem splice_pre_eq (tokens : KTokens τ) (offset : Nat) :
     (tokens.toList.drop 0).take (min offset tokens.size) = tokens.toList.take offset := by
   simp only [List.drop_zero]
   have hlen : tokens.toList.length = tokens.size := (Seq.size_eq tokens).symm
-  cases Nat.le_or_lt offset tokens.size with
-  | inl h => rw [min_eq_left h]
-  | inr h =>
-    rw [min_eq_right (Nat.le_of_lt h)]
-    rw [List.take_of_length_le (by omega), List.take_of_length_le (by omega)]
+  by_cases h : offset ≤ tokens.size
+  · rw [min_eq_left h]
+  · have h' : tokens.size ≤ offset := Nat.le_of_lt (Nat.lt_of_not_le h)
+    rw [min_eq_right h',
+        List.take_of_length_le (by omega),
+        List.take_of_length_le (by omega)]
 
 -- Helper: suf = tokens.toList.drop (offset + count) (clamped)
 private theorem splice_suf_eq (tokens : KTokens τ) (offset count : Nat) :
@@ -83,35 +94,28 @@ private theorem splice_suf_eq (tokens : KTokens τ) (offset count : Nat) :
     (tokens.toList.drop lim).take (sz - lim) = tokens.toList.drop (offset + count) := by
   simp only
   have hlen : tokens.toList.length = tokens.size := (Seq.size_eq tokens).symm
-  set sz  := tokens.size with hszDef
-  set off := min offset sz
-  set lim := min (off + count) sz
-  -- (drop lim).take (sz - lim) = drop lim (take of exactly remaining = identity)
-  have step1 : (tokens.toList.drop lim).take (sz - lim) = tokens.toList.drop lim :=
-    List.take_of_length_le (by simp [List.length_drop, hlen])
-  rw [step1]
-  cases Nat.le_or_lt (offset + count) sz with
-  | inl hle =>
-    -- offset ≤ offset+count ≤ sz, so off = offset, lim = offset+count
-    have hoff_eq : off = offset := min_eq_left (by omega)
-    have hlim_eq : lim = offset + count := by
-      simp only [lim, hoff_eq]; exact min_eq_left hle
-    rw [hlim_eq]
-  | inr hgt =>
-    -- offset+count > sz; both drop to []
-    rw [List.drop_of_length_le (by omega)]
-    -- lim = sz: show sz ≤ off+count by cases on offset vs sz
-    have hlim_sz : lim = sz := min_eq_right (by
-      cases Nat.le_or_lt offset sz with
-      | inl h => rw [min_eq_left h]; omega
-      | inr h => rw [min_eq_right (Nat.le_of_lt h)]; omega)
-    rw [hlim_sz, List.drop_of_length_le (by exact hlen.le)]
+  -- Step 1: (drop lim).take (sz - lim) = drop lim (remaining length is exactly sz - lim).
+  rw [List.take_of_length_le (by simp [List.length_drop, hlen])]
+  -- Step 2: now goal is drop lim = drop (offset + count); case-split on offset + count vs sz.
+  by_cases h : offset + count ≤ tokens.size
+  · -- offset + count ≤ sz: min disappears, lim = offset + count.
+    have hoff : min offset tokens.size = offset := min_eq_left (by omega)
+    rw [hoff, min_eq_left h]
+  · -- offset + count > sz: both sides are [].
+    have hge : tokens.size ≤ offset + count := Nat.le_of_lt (Nat.lt_of_not_le h)
+    -- lim = tokens.size (the min caps at sz).
+    have hlim_eq : min (min offset tokens.size + count) tokens.size = tokens.size := by
+      apply min_eq_right
+      by_cases ho : offset ≤ tokens.size
+      · rw [min_eq_left ho]; omega
+      · rw [min_eq_right (Nat.le_of_lt (Nat.lt_of_not_le ho))]; omega
+    rw [hlim_eq, List.drop_eq_nil_of_le (by omega)]
+    exact (List.drop_eq_nil_of_le (by omega)).symm
 
 theorem toList_splice (tokens : KTokens τ) (offset count : Nat) (replacement : KTokens τ) :
     (KTokens.splice tokens offset count replacement).toList =
       tokens.toList.take offset ++ replacement.toList ++ tokens.toList.drop (offset + count) := by
-  simp only [KTokens.splice, KTokens.ofList]
-  rw [Seq.toList_ofList]
+  simp only [KTokens.splice, ktokens_toList_ofList]
   simp only [List.append_assoc]
   rw [window_eq, window_eq]
   rw [splice_pre_eq, splice_suf_eq]
