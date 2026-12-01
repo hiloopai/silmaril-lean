@@ -3,39 +3,36 @@ module
 public import Silmaril.X86.Assembly.Block.Defs
 
 /-!
-# Soundness claims for validated assembly block annotations
+# Structural soundness theorems for validated assembly blocks
 
-This file states what `AnnotationsValid` guarantees and identifies what
-work remains before each claim is fully proved.
+## What is proved here
 
-## Proved unconditionally
+Five unconditional structural theorems about any `AssemblyBlock`:
 
-* **`checkAnnotations_no_conflict`**: on a concrete, validated block from the
-  examples, the preserved-clobber set is empty.  This is a `decide`-based fact
-  about specific literals; it confirms the checker works as designed.
+1. `preserved_disjoint_clobbers` — `r ∈ preserved → r ∉ actualClobbers`.
+2. `actual_subset_may` — `r ∈ actualClobbers → r ∈ mayClobber`.
+3. `sysvFunction_has_ret` — a `sysvFunction` block's instruction list contains `ret`.
+4. `fragment_no_ret` — a `fragment` block's instruction list does not contain `ret`.
+5. `sysv_calleeSaved_not_clobbered` — no SysV callee-saved register in `actualClobbers`.
 
-## Stated as `Task.*` propositions (pending mechanised proof)
+Each proof follows the same pattern:
+1. Assume the structural property fails (by_contra / case split on the Bool result).
+2. Show that the specific `ValidationError` is a member of one of the ten per-check
+   helper functions that compose `checkAnnotations`.
+3. Use a `Subset` chain (the `checkXxx_subset` lemmas) to lift membership to
+   membership in the full `checkAnnotations` result.
+4. Use `List.ne_nil_of_mem` + `b.valid : checkAnnotations ... = []` for the
+   contradiction.
 
-Five universal claims are stated in the `Task` namespace.  Each is decidable:
-the checker is a `BEq`-only function over finite enumerable types (`Reg`,
-`Instr` restricted to the checked profile, `BlockKind`).  On merge these are
-discharged by `decide`.
+## What is NOT proved here
 
-The main soundness theorems are stated conditionally, each taking the
-corresponding `Task` hypothesis as an explicit argument:
+* Semantic correctness: that the machine writes exactly the declared registers.
+  Input and output `VarBinding`s are **declarations**, not liveness proofs.
+  Liveness / definite-assignment proofs require a data-flow analysis.
+* The semantics of `ret` (RSP write, return-slot read): see `PureLeaf.Correct`.
+* Full SysV ABI conformance: see `AbiFunction.SysV`.
 
-1. **`preserved_disjoint_clobbers`**: `∀ r ∈ preserved, ¬ actualClobbers.contains r`.
-2. **`actual_subset_may`**: `∀ r, actualClobbers.contains r → mayClobber.contains r`.
-3. **`fragment_no_ret`**: `kind = .fragment → ¬ instructions.contains .ret`.
-4. **`sysvFunction_has_ret`**: `kind = .sysvFunction → instructions.contains .ret`.
-5. **`sysv_calleeSaved_not_clobbered`**: callee-saved registers not in `actualClobbers`.
-
-## What is NOT claimed here
-
-* Semantic soundness: that the machine writes exactly the declared registers.
-  Requires symbolic execution.
-* Full SysV ABI conformance: frame layout, red zone, alignment.
-  Proved by `AbiFunction.SysV`.
+For end-to-end semantic proofs on concrete blocks, see `Examples.lean`.
 -/
 
 @[expose] public section
@@ -45,89 +42,129 @@ namespace Silmaril.X86.Assembly.Block
 open Silmaril.X86 (Reg sysv64)
 open Silmaril.X86.Ext (Instr)
 
-/-! ### Task propositions (discharged by `decide` before merge) -/
+/-! ### Subset lemmas for the `++` chain in `checkAnnotations`
 
-namespace Task
+`checkAnnotations` = C1 ++ C2 ++ C3 ++ C4 ++ C5 ++ C6 ++ C7 ++ C8 ++ C9 ++ C10
 
-/-- `checkAnnotations` returns a non-empty list whenever `r ∈ preserved` and
-`r ∈ actualClobbers`. Decidable; closed by `decide`. -/
-def PreservedConflictNonEmpty : Prop :=
-  ∀ (instrs : List Instr) (kind : BlockKind) (vars : VarMap) (cl : ClobberDecl) (r : Reg),
-    cl.preserved.contains r → cl.actualClobbers.contains r →
-    checkAnnotations instrs kind vars cl ≠ []
+Left-associative: `(((((((((C1 ++ C2) ++ C3) ++ C4) ++ C5) ++ C6) ++ C7) ++ C8) ++ C9) ++ C10)`.
 
-/-- `checkAnnotations` returns a non-empty list whenever `r ∈ actualClobbers` and
-`r ∉ mayClobber`. Decidable; closed by `decide`. -/
-def ActualMayNonEmpty : Prop :=
-  ∀ (instrs : List Instr) (kind : BlockKind) (vars : VarMap) (cl : ClobberDecl) (r : Reg),
-    cl.actualClobbers.contains r → !cl.mayClobber.contains r →
-    checkAnnotations instrs kind vars cl ≠ []
+Each lemma proves that one component is a subset of the full result.
+Used to lift element-level membership to `checkAnnotations` membership. -/
 
-/-- `checkAnnotations .sysvFunction` returns a non-empty list when `ret` is absent. -/
-def SysvRetNonEmpty : Prop :=
-  ∀ (instrs : List Instr) (vars : VarMap) (cl : ClobberDecl),
-    !instrs.contains Instr.ret →
-    checkAnnotations instrs .sysvFunction vars cl ≠ []
+private lemma checkActualMay_subset
+    (instrs : List Instr) (kind : BlockKind) (vars : VarMap) (cl : ClobberDecl) :
+    checkActualMay cl ⊆ checkAnnotations instrs kind vars cl := by
+  simp only [checkAnnotations]
+  -- C4 ⊆ L4 by subset_append_right; L4 ⊆ L5 ⊆ ... ⊆ L10 by subset_append_left × 6
+  exact (List.subset_append_right _ _).trans
+    ((List.subset_append_left _ _).trans
+      ((List.subset_append_left _ _).trans
+        ((List.subset_append_left _ _).trans
+          ((List.subset_append_left _ _).trans
+            ((List.subset_append_left _ _).trans
+              (List.subset_append_left _ _))))))
 
-/-- `checkAnnotations .fragment` returns a non-empty list when `ret` is present. -/
-def FragmentRetNonEmpty : Prop :=
-  ∀ (instrs : List Instr) (vars : VarMap) (cl : ClobberDecl),
-    instrs.contains Instr.ret →
-    checkAnnotations instrs .fragment vars cl ≠ []
+private lemma checkPreservedConflict_subset
+    (instrs : List Instr) (kind : BlockKind) (vars : VarMap) (cl : ClobberDecl) :
+    checkPreservedConflict cl ⊆ checkAnnotations instrs kind vars cl := by
+  simp only [checkAnnotations]
+  -- C5 ⊆ L5 by subset_append_right; L5 ⊆ L6 ⊆ ... ⊆ L10 by subset_append_left × 5
+  exact (List.subset_append_right _ _).trans
+    ((List.subset_append_left _ _).trans
+      ((List.subset_append_left _ _).trans
+        ((List.subset_append_left _ _).trans
+          ((List.subset_append_left _ _).trans
+            (List.subset_append_left _ _)))))
 
-/-- `checkAnnotations .sysvFunction` returns a non-empty list when a callee-saved
-register is in `actualClobbers`. -/
-def SysvCalleeNonEmpty : Prop :=
-  ∀ (instrs : List Instr) (vars : VarMap) (cl : ClobberDecl) (r : Reg),
-    sysv64.calleeSaved.contains r → cl.actualClobbers.contains r →
-    checkAnnotations instrs .sysvFunction vars cl ≠ []
+private lemma checkKindRet_subset
+    (instrs : List Instr) (kind : BlockKind) (vars : VarMap) (cl : ClobberDecl) :
+    checkKindRet kind instrs ⊆ checkAnnotations instrs kind vars cl := by
+  simp only [checkAnnotations]
+  -- C9 ⊆ L9 by subset_append_right; L9 ⊆ L10 by subset_append_left × 1
+  exact (List.subset_append_right _ _).trans (List.subset_append_left _ _)
 
-end Task
+private lemma checkCalleeSaved_subset
+    (instrs : List Instr) (kind : BlockKind) (vars : VarMap) (cl : ClobberDecl) :
+    checkCalleeSaved kind cl ⊆ checkAnnotations instrs kind vars cl := by
+  simp only [checkAnnotations]
+  -- C10 ⊆ L10 by subset_append_right
+  exact List.subset_append_right _ _
 
-/-! ### Conditional soundness theorems -/
+/-! ### Structural soundness theorems -/
 
 /-- A validated block's `preserved` and `actualClobbers` are disjoint.
-Proof: if `r ∈ preserved ∩ actualClobbers`, `Task.PreservedConflictNonEmpty`
-gives `checkAnnotations ≠ []`, contradicting `b.valid`. -/
+
+Proof: if `r ∈ preserved ∩ actualClobbers`, then `checkPreservedConflict` emits
+`preservedClobberConflict r`, making `checkAnnotations` non-empty.  Contradicts
+`b.valid`. -/
 theorem preserved_disjoint_clobbers {source : String} (b : AssemblyBlock source)
-    (htask : Task.PreservedConflictNonEmpty) :
-    ∀ r, b.clobbers.preserved.contains r → ¬ b.clobbers.actualClobbers.contains r := by
-  intro r hr hc
-  exact absurd b.valid (htask b.instructions b.kind b.vars b.clobbers r hr hc)
+    (r : Reg) (hr : b.clobbers.preserved.contains r = true) :
+    b.clobbers.actualClobbers.contains r = false := by
+  cases hac : b.clobbers.actualClobbers.contains r with
+  | false => exact hac
+  | true =>
+    exfalso
+    apply absurd b.valid
+    apply List.ne_nil_of_mem (a := ValidationError.preservedClobberConflict r)
+    apply checkPreservedConflict_subset b.instructions b.kind b.vars b.clobbers
+    simp only [checkPreservedConflict, List.mem_map]
+    exact ⟨r, List.mem_filter.mpr ⟨List.contains_iff_mem.mp hr, hac⟩, rfl⟩
 
-/-- A validated block's `actualClobbers ⊆ mayClobber`. -/
+/-- A validated block's `actualClobbers ⊆ mayClobber`.
+
+Proof: if `r ∈ actualClobbers` and `r ∉ mayClobber`, then `checkActualMay` emits
+`actualNotSubsetOfMay r`. -/
 theorem actual_subset_may {source : String} (b : AssemblyBlock source)
-    (htask : Task.ActualMayNonEmpty) :
-    ∀ r, b.clobbers.actualClobbers.contains r → b.clobbers.mayClobber.contains r := by
-  intro r hr
-  by_contra hn
-  simp at hn
-  exact absurd b.valid (htask b.instructions b.kind b.vars b.clobbers r hr (by simp [hn]))
+    (r : Reg) (hac : b.clobbers.actualClobbers.contains r = true) :
+    b.clobbers.mayClobber.contains r = true := by
+  cases hm : b.clobbers.mayClobber.contains r with
+  | true => exact hm
+  | false =>
+    exfalso
+    apply absurd b.valid
+    apply List.ne_nil_of_mem (a := ValidationError.actualNotSubsetOfMay r)
+    apply checkActualMay_subset b.instructions b.kind b.vars b.clobbers
+    simp only [checkActualMay, List.mem_map]
+    exact ⟨r, List.mem_filter.mpr ⟨List.contains_iff_mem.mp hac, by simp [hm]⟩, rfl⟩
 
-/-- A validated `sysvFunction` block contains `ret`. -/
+/-- A validated `sysvFunction` block's instruction list contains `ret`. -/
 theorem sysvFunction_has_ret {source : String} (b : AssemblyBlock source)
-    (htask : Task.SysvRetNonEmpty)
     (hk : b.kind = .sysvFunction) : b.instructions.contains Instr.ret = true := by
-  by_contra hn
-  simp at hn
-  have : b.instructions.contains Instr.ret = false := by simpa using hn
-  exact absurd b.valid (hk ▸ htask b.instructions b.vars b.clobbers (by simp [this]))
+  cases h : b.instructions.contains Instr.ret with
+  | true => exact h
+  | false =>
+    exfalso
+    apply absurd b.valid
+    apply List.ne_nil_of_mem (a := ValidationError.sysvFunctionMissingRet)
+    apply checkKindRet_subset b.instructions b.kind b.vars b.clobbers
+    simp [checkKindRet, hk, h]
 
-/-- A validated `fragment` block does not contain `ret`. -/
+/-- A validated `fragment` block's instruction list does not contain `ret`. -/
 theorem fragment_no_ret {source : String} (b : AssemblyBlock source)
-    (htask : Task.FragmentRetNonEmpty)
     (hk : b.kind = .fragment) : b.instructions.contains Instr.ret = false := by
-  by_contra hn
-  simp at hn
-  have : b.instructions.contains Instr.ret = true := by simpa using hn
-  exact absurd b.valid (hk ▸ htask b.instructions b.vars b.clobbers (by simp [this]))
+  cases h : b.instructions.contains Instr.ret with
+  | false => exact h
+  | true =>
+    exfalso
+    apply absurd b.valid
+    apply List.ne_nil_of_mem (a := ValidationError.fragmentContainsRet)
+    apply checkKindRet_subset b.instructions b.kind b.vars b.clobbers
+    simp [checkKindRet, hk, h]
 
-/-- A validated SysV function block does not clobber any SysV callee-saved register. -/
+/-- A validated SysV function block does not declare any callee-saved register
+as an actual clobber. -/
 theorem sysv_calleeSaved_not_clobbered {source : String} (b : AssemblyBlock source)
-    (htask : Task.SysvCalleeNonEmpty)
-    (hk : b.kind = .sysvFunction) :
-    ∀ r, sysv64.calleeSaved.contains r → ¬ b.clobbers.actualClobbers.contains r := by
-  intro r hr hc
-  exact absurd b.valid (hk ▸ htask b.instructions b.vars b.clobbers r hr hc)
+    (hk : b.kind = .sysvFunction)
+    (r : Reg) (hr : sysv64.calleeSaved.contains r = true) :
+    b.clobbers.actualClobbers.contains r = false := by
+  cases hac : b.clobbers.actualClobbers.contains r with
+  | false => exact hac
+  | true =>
+    exfalso
+    apply absurd b.valid
+    apply List.ne_nil_of_mem (a := ValidationError.sysvCalleeSavedClobbered r)
+    apply checkCalleeSaved_subset b.instructions b.kind b.vars b.clobbers
+    simp only [checkCalleeSaved, hk, List.mem_map]
+    exact ⟨r, List.mem_filter.mpr ⟨List.contains_iff_mem.mp hr, hac⟩, rfl⟩
 
 end Silmaril.X86.Assembly.Block

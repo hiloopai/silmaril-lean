@@ -7,51 +7,64 @@ public import Silmaril.X86.CallingConvention
 # Annotated inline-assembly blocks with mechanical clobber checking
 
 `AssemblyBlock source` wraps a `Body.Literal source` (the checked literal from
-the `x86body%` notation) with an *annotation layer* that declares how the block
-interacts with the register state: which registers are inputs and outputs, which
-are clobbered or preserved, and what happens to the arithmetic flags.
+`x86body%`) with an **annotation layer** that declares how the block interacts
+with the register state.
 
-## Mechanical checking, not trusted facts
+## Scope: syntactic write-set annotation, not semantic model
 
-Annotations are validated by `checkAnnotations`, which analyses the
-*instruction list* syntactically.  The validator runs at elaboration time (via
-`decide +kernel`) and raises a compile-time error if any annotation is
-inconsistent.
+`checkAnnotations` is a **syntactic** check.  It analyses the instruction list
+to determine which registers are written (the syntactic write set), and validates
+the declared clobbers/preserves against that write set.
 
-For the **register-only subset** admitted by `Body.checkProfile`—`movI32`,
-`mov .d`, `xor r,r`, and `ret`—the following are mechanically enforced:
+What `checkAnnotations` does **not** check:
+- Whether a register is *read* before it is written (input use / liveness).
+- Whether the declared outputs are defined after the block (output liveness).
+  Input and output `VarBinding`s are **declarations** that name register roles;
+  they do not prove liveness.
+- The semantics of `ret`: RET pops the return address from RSP (writes RSP,
+  reads an 8-byte slot from the stack).  This is modelled by
+  `PureLeaf.Correct` / `PureLeaf.CallReady`, not by `checkAnnotations`.
+- Full SysV ABI conformance (frame layout, red zone, alignment).
+  Proved by `AbiFunction.SysV`.
 
-* No duplicate variable names or register bindings.
-* No `preserved` register that the instructions actually write.
-* No `actualClobbers` register missing from the instructions' syntactic write set
-  (undeclared clobber) and no `actualClobbers` entry that is not actually written
-  (false clobber).
-* `actualClobbers ⊆ mayClobber`.
-* Declaring an output at `w64` for an instruction that writes only 32 bits
-  (EAX vs RAX width confusion: `movI32`/`mov .d` write 32 bits zero-extended).
-* A self-XOR (`xor r, r`) requires CF = cleared, OF = cleared, ZF = defined,
-  SF = cleared in the flag annotation.
-* A `fragment` block must not contain `ret`.
-* A `sysvFunction` block must end with `ret`.
-* A `sysvFunction` must not declare any SysV callee-saved register as an actual
-  clobber.
+## Actual vs may clobbers — precise definitions
 
-Overdeclaring `mayClobber` (listing a register that is not written) is *permitted*;
-it is a conservative approximation.  Overdeclaring `actualClobbers` is *rejected*.
+- **`actualClobbers`**: registers that the instructions **syntactically write**,
+  i.e. registers that appear as write destinations in the parsed instruction list.
+  For the checked subset, this is determined by `instrSyntacticWrites`.
+  *Not the same as "necessarily changes value"*: writing the same value is still
+  a write.
+- **`mayClobber`**: a declared conservative upper bound.  Overdeclaring is
+  permitted (it tightens to `actualClobbers`); underdeclaring is not checked.
+- **`preserved`**: registers that the annotation claims are unchanged.  The
+  checker enforces `preserved ∩ actualClobbers = ∅`.
 
-## Scope
+## 32-bit write / EAX zero extension
 
-The checked subset is intentionally narrow.  Blocks with memory accesses, stack
-operations, calls, jumps, or SSE/AVX instructions are outside the subset and
-cause `Body.checkProfile` to fail before the annotation check is reached.  The
-`SideEffect` type documents these cases; the validator marks them as
-declarative-only and does not enforce them mechanically.
+`movI32 rax` and `mov .d (.reg rax) src` write only 32 bits into EAX, with the
+upper 32 bits of RAX **zero-extended** (cleared).  Declaring such an output at
+`w64` is rejected: the full 64-bit value is deterministic (high bits = 0), but
+the annotation should accurately describe the view width the caller uses.  Callers
+expecting a full 64-bit quantity from a 32-bit write receive the zero-extended
+value and must declare `w32` if they consume the EAX view.
+
+A self-XOR (`xor r, r`) zeroes all 64 bits; its output is correctly declared at
+`w64`.
+
+## BlockKind and `ret`
+
+`Body.checkProfile` (the gatekeeper for `x86body%`) requires a terminal `ret`.
+Therefore:
+
+* Only `BlockKind.sysvFunction` is reachable via `x86body%`.
+* `BlockKind.fragment` is included in the type for future use with a "body-without-ret"
+  literal.  Annotating an `x86body%` literal as `fragment` is immediately rejected
+  by `checkAnnotations` (check 9: `fragmentContainsRet`).
 
 ## Composing with existing literals
 
-Any `Body.Literal` produced by `x86body%` can be wrapped in an `AssemblyBlock`
-using `AssemblyBlock.ofLiteral`.  The bracket notation `x86block%` is sugar
-over `x86body%` + `AssemblyBlock.ofLiteral`.
+Any `Body.Literal` from `x86body%` can be annotated using `AssemblyBlock.ofLiteral`.
+The `x86block%` macro is sugar over `x86body%` + `ofLiteral`.
 -/
 
 @[expose] public section
@@ -64,7 +77,9 @@ open Silmaril.X86.Assembly.Body (Literal)
 
 /-! ### Register widths -/
 
-/-- Declared view width of a register operand, in bits. -/
+/-- Declared view width of a register operand, in bits.
+Use `w32` for 32-bit writes (EAX via `movI32`/`mov .d`; zero-extended to 64).
+Use `w64` for 64-bit writes (self-XOR zeroes all 64 bits). -/
 inductive RegWidth where
   | w8  | w16 | w32 | w64
   deriving DecidableEq, Repr, BEq
@@ -81,7 +96,8 @@ inductive FlagOutcome where
   deriving DecidableEq, Repr, BEq
 
 /-- Flag effects for all six arithmetic status flags (CF, PF, AF, ZF, SF, OF).
-Default value is `.preserved` for every flag: the block leaves them unchanged. -/
+Default: `.preserved` for every flag (the block leaves them unchanged).
+AF is typically `undefined` after ALU instructions; declare it explicitly. -/
 structure FlagEffects where
   carry    : FlagOutcome := .preserved
   parity   : FlagOutcome := .preserved
@@ -91,13 +107,16 @@ structure FlagEffects where
   overflow : FlagOutcome := .preserved
   deriving DecidableEq, Repr
 
-/-! ### Variable bindings -/
+/-! ### Variable bindings (declarations only) -/
 
 /-- A named variable bound to a register at a declared width.
 
-For **output** variables the `width` must be consistent with the instruction's
-write width: `movI32 rax` writes 32 bits (zero-extends to 64), so the output
-must declare `w32`.  Declaring `w64` for such an instruction is rejected. -/
+**Input bindings** declare which register holds an argument on entry.
+**Output bindings** declare which register holds the return value on exit.
+
+These are **declarations**, not proofs of liveness.  The checker does not verify
+that an input is actually read by any instruction, nor that an output register is
+defined (written to) before the block exits. -/
 structure VarBinding where
   name  : String
   reg   : Reg
@@ -116,7 +135,8 @@ def VarMap.allRegs     (v : VarMap) : List Reg        := v.allBindings.map (·.r
 
 /-! ### Clobber declarations -/
 
-/-- Memory, stack and control side effects.  Declarative only in this version. -/
+/-- Memory, stack and control side effects.  Declarative only in this version:
+`checkAnnotations` does not enforce them. -/
 inductive SideEffect where
   | memRead | memWrite | stackRead | stackWrite | call
   deriving DecidableEq, Repr
@@ -124,12 +144,14 @@ inductive SideEffect where
 /-- Clobber and preservation declarations for a block.
 
 Policy choices:
-* Overdeclaring `mayClobber` is *permitted* (a conservative upper bound).
+* Overdeclaring `mayClobber` is *permitted* (conservative upper bound).
 * Overdeclaring `actualClobbers` (claiming a write that did not happen) is *rejected*.
 * Underdeclaring `actualClobbers` (omitting a write that happened) is *rejected*,
-  *except* for output variable registers, which are implicitly clobbered. -/
+  *except* for output variable registers, which are implicitly clobbered.
+* `preserved ∩ actualClobbers = ∅` is *enforced*.
+* For SysV functions, callee-saved registers must not appear in `actualClobbers`. -/
 structure ClobberDecl where
-  /-- Registers the block syntactically writes (minus output variable registers). -/
+  /-- Registers the instructions syntactically write (minus output variable registers). -/
   actualClobbers : List Reg := []
   /-- Conservative superset; `actualClobbers ⊆ mayClobber` enforced. -/
   mayClobber     : List Reg := []
@@ -144,7 +166,10 @@ structure ClobberDecl where
 /-! ### Block kind -/
 
 /-- A `fragment` falls through (no `ret`); a `sysvFunction` ends with `ret`
-and observes the System V AMD64 ABI obligations for callee-saved registers. -/
+and observes the System V AMD64 ABI obligations for callee-saved registers.
+
+**Currently**, only `sysvFunction` is reachable via `x86body%`, which requires
+a terminal `ret`.  `fragment` is reserved for a future "body-without-ret" literal. -/
 inductive BlockKind where
   | fragment | sysvFunction
   deriving DecidableEq, Repr
@@ -153,7 +178,7 @@ inductive BlockKind where
 
 /-- Registers that an instruction in the **checked subset** syntactically writes.
 Outside the subset the list is empty; `checkProfile` has already rejected such
-instructions before the annotation check is reached. -/
+instructions. -/
 def instrSyntacticWrites : Instr → List Reg
   | .movI32 dst _               => [dst]
   | .mov .d (.reg dst) _        => [dst]
@@ -161,34 +186,31 @@ def instrSyntacticWrites : Instr → List Reg
   | _                            => []
 
 /-- Whether an instruction performs only a 32-bit write (zero-extended to 64).
-A self-XOR zeroes all 64 bits and is NOT a narrow write; `movI32` and `mov .d`
-write only 32 bits (zero-extending). -/
+A self-XOR zeroes *all* 64 bits; `movI32` and `mov .d` write only 32 bits. -/
 def instrIs32BitWrite : Instr → Bool
   | .movI32 _ _        => true
   | .mov .d (.reg _) _ => true
   | _                  => false
 
-/-- A self-XOR (`xor r, r`) zeroes `r` and sets CF=0, OF=0, ZF=1, SF=0,
-PF=defined, AF=undefined. -/
+/-- A self-XOR (`xor r, r`) zeroes `r` completely (all 64 bits). -/
 def instrIsSelfXor : Instr → Bool
   | .alu .d .xor (.reg dst) src => dst == src
   | _                             => false
 
-/-- The union of syntactic writes over an instruction list. -/
+/-- Union of syntactic writes over an instruction list. -/
 def bodyWrites (instrs : List Instr) : List Reg :=
   instrs.flatMap instrSyntacticWrites
 
 /-- Flag annotation required by a self-XOR: CF and OF cleared, ZF defined
 (it is set to 1, so `defined` or `set` are both acceptable), SF cleared.
-AF and PF are architecturally defined but not further specified here. -/
+AF is architecturally undefined after `xor r,r`; declare it `.undefined`. -/
 def selfXorFlagsOk (effects : FlagEffects) : Bool :=
   (effects.carry    == .cleared) &&
   (effects.overflow == .cleared) &&
   (effects.zero     == .defined || effects.zero == .set) &&
   (effects.sign     == .cleared)
 
-/-- Check that any self-XOR in the body has consistent flag annotations.
-If no self-XOR is present, any flag annotation is acceptable. -/
+/-- Check self-XOR flag consistency.  Passes if no self-XOR is present. -/
 def checkSelfXorFlagsB (instrs : List Instr) (effects : FlagEffects) : Bool :=
   !instrs.any instrIsSelfXor || selfXorFlagsOk effects
 
@@ -209,63 +231,82 @@ inductive ValidationError where
   | sysvCalleeSavedClobbered  (r : Reg)    : ValidationError
   deriving DecidableEq, Repr
 
-/-! ### Annotation validator -/
+/-! ### Private per-check helpers (exposed for proofs in Thms.lean) -/
 
-/-- Elements that appear more than once in `xs` (each returned once).
-Uses `Nat.ble 2 (xs.count x)` for a `Bool`-valued ≥ 2 check. -/
+/-- Elements that appear more than once (each returned once). -/
 private def duplicates {α : Type*} [BEq α] (xs : List α) : List α :=
   xs.eraseDups.filter (fun x => Nat.ble 2 (xs.count x))
 
+def checkDupNames (vars : VarMap) : List ValidationError :=
+  (duplicates vars.allNames).map .duplicateVarName
+
+def checkDupRegs (vars : VarMap) : List ValidationError :=
+  (duplicates vars.allRegs).map .duplicateVarReg
+
+def checkOutputWidths (instrs : List Instr) (vars : VarMap) : List ValidationError :=
+  (vars.outputs.filter fun vb =>
+    vb.width == .w64 &&
+    instrs.any (fun i => instrSyntacticWrites i == [vb.reg] && instrIs32BitWrite i)).map
+    (fun vb => .outputWidthMismatch vb.name)
+
+def checkActualMay (cl : ClobberDecl) : List ValidationError :=
+  (cl.actualClobbers.filter (fun r => !cl.mayClobber.contains r)).map .actualNotSubsetOfMay
+
+def checkPreservedConflict (cl : ClobberDecl) : List ValidationError :=
+  (cl.preserved.filter (fun r => cl.actualClobbers.contains r)).map .preservedClobberConflict
+
+def checkUndeclaredClobbers
+    (instrs : List Instr) (vars : VarMap) (cl : ClobberDecl) : List ValidationError :=
+  let outputRegs := vars.outputs.map (·.reg)
+  let actualWrites := bodyWrites instrs
+  (actualWrites.filter (fun r =>
+    !cl.actualClobbers.contains r && !outputRegs.contains r) |>.eraseDups).map
+    .undeclaredClobber
+
+def checkFalseClobbers
+    (instrs : List Instr) (vars : VarMap) (cl : ClobberDecl) : List ValidationError :=
+  let outputRegs := vars.outputs.map (·.reg)
+  let actualWrites := bodyWrites instrs
+  (cl.actualClobbers.filter (fun r =>
+    !actualWrites.contains r && !outputRegs.contains r)).map .falseClobber
+
+def checkSelfXorFlagsErrors (instrs : List Instr) (cl : ClobberDecl) : List ValidationError :=
+  if !checkSelfXorFlagsB instrs cl.flags then [.selfXorFlagsMissing] else []
+
+def checkKindRet (kind : BlockKind) (instrs : List Instr) : List ValidationError :=
+  match kind with
+  | .fragment     => if  instrs.contains .ret then [.fragmentContainsRet]    else []
+  | .sysvFunction => if !instrs.contains .ret then [.sysvFunctionMissingRet] else []
+
+def checkCalleeSaved (kind : BlockKind) (cl : ClobberDecl) : List ValidationError :=
+  match kind with
+  | .fragment     => []
+  | .sysvFunction =>
+    (sysv64.calleeSaved.filter (fun r => cl.actualClobbers.contains r)).map
+      .sysvCalleeSavedClobbered
+
+/-! ### Annotation validator -/
+
 /-- Validate annotations against the instruction list.
-Returns `[]` if everything is consistent; a non-empty list of errors otherwise. -/
+Returns `[]` if everything is consistent; a non-empty error list otherwise.
+
+The result is the concatenation of the ten per-check functions above.
+Structural proofs in `Thms.lean` exploit this factored form. -/
 def checkAnnotations
     (instrs : List Instr) (kind : BlockKind)
     (vars : VarMap) (cl : ClobberDecl) : List ValidationError :=
-  let errors : List ValidationError := []
-  -- 1. Duplicate variable names
-  let errors := errors ++ (duplicates vars.allNames).map ValidationError.duplicateVarName
-  -- 2. Duplicate register bindings
-  let errors := errors ++ (duplicates vars.allRegs).map ValidationError.duplicateVarReg
-  -- 3. Output width mismatch: declaring w64 for a 32-bit-write instruction
-  let outputRegs := vars.outputs.map (·.reg)
-  let badWidths := vars.outputs.filter fun vb =>
-    vb.width == .w64 &&
-    instrs.any (fun i => instrSyntacticWrites i == [vb.reg] && instrIs32BitWrite i)
-  let errors := errors ++ badWidths.map (fun vb => ValidationError.outputWidthMismatch vb.name)
-  -- 4. actualClobbers ⊆ mayClobber
-  let notInMay := cl.actualClobbers.filter (fun r => !cl.mayClobber.contains r)
-  let errors := errors ++ notInMay.map ValidationError.actualNotSubsetOfMay
-  -- 5. preserved ∩ actualClobbers = ∅
-  let conflict := cl.preserved.filter (fun r => cl.actualClobbers.contains r)
-  let errors := errors ++ conflict.map ValidationError.preservedClobberConflict
-  -- 6. Undeclared clobbers: body writes a reg not in actualClobbers or output registers
-  let actualWrites := bodyWrites instrs
-  let undeclared := actualWrites.filter (fun r =>
-    !cl.actualClobbers.contains r && !outputRegs.contains r) |>.eraseDups
-  let errors := errors ++ undeclared.map ValidationError.undeclaredClobber
-  -- 7. False clobbers: actualClobbers claims a reg not written (and not an output register)
-  let false_ := cl.actualClobbers.filter (fun r =>
-    !actualWrites.contains r && !outputRegs.contains r)
-  let errors := errors ++ false_.map ValidationError.falseClobber
-  -- 8. Self-XOR flag consistency
-  let errors := if !checkSelfXorFlagsB instrs cl.flags
-    then errors ++ [ValidationError.selfXorFlagsMissing] else errors
-  -- 9. Fragment must not contain ret; sysvFunction must contain ret
-  let hasRet := instrs.contains .ret
-  let errors := match kind with
-    | .fragment     => if hasRet  then errors ++ [.fragmentContainsRet]       else errors
-    | .sysvFunction => if !hasRet then errors ++ [.sysvFunctionMissingRet]    else errors
-  -- 10. SysV callee-saved registers must not be in actualClobbers
-  let calleeSaved := sysv64.calleeSaved
-  let errors := match kind with
-    | .fragment     => errors
-    | .sysvFunction =>
-      let clobCallee := calleeSaved.filter (fun r => cl.actualClobbers.contains r)
-      errors ++ clobCallee.map ValidationError.sysvCalleeSavedClobbered
-  errors
+  checkDupNames vars ++
+  checkDupRegs vars ++
+  checkOutputWidths instrs vars ++
+  checkActualMay cl ++
+  checkPreservedConflict cl ++
+  checkUndeclaredClobbers instrs vars cl ++
+  checkFalseClobbers instrs vars cl ++
+  checkSelfXorFlagsErrors instrs cl ++
+  checkKindRet kind instrs ++
+  checkCalleeSaved kind cl
 
-/-- A validated annotation: `checkAnnotations` returned no errors.
-Proved by `decide +kernel` at elaboration time. -/
+/-- A validated annotation: `checkAnnotations` returned no errors. -/
 def AnnotationsValid
     (instrs : List Instr) (kind : BlockKind)
     (vars : VarMap) (cl : ClobberDecl) : Prop :=
@@ -281,11 +322,9 @@ instance (instrs : List Instr) (kind : BlockKind) (vars : VarMap) (cl : ClobberD
 validated annotations.
 
 `valid` is a syntactic proposition (decidable, proved at elaboration time by
-`decide +kernel`).  It is not a semantic claim about machine execution.  See
-`Thms.lean` for the corollaries.
-
-An `AssemblyBlock` composes transparently with existing `x86body%` literals: it
-wraps, not replaces, the underlying literal. -/
+`decide +kernel`).  It is a **structural** claim, not a semantic one.
+See `Thms.lean` for the structural corollaries; see `PureLeaf.check_sound` for
+the semantic model connecting a checked literal to actual execution. -/
 structure AssemblyBlock (source : String) where
   literal  : Literal source
   kind     : BlockKind
@@ -303,8 +342,7 @@ def AssemblyBlock.bytes {source : String} (b : AssemblyBlock source) : List Byte
 def AssemblyBlock.syntacticWrites {source : String} (b : AssemblyBlock source) : List Reg :=
   bodyWrites b.instructions
 
-/-- Lift an existing `Body.Literal` to an annotated block when the annotations
-are verified by the caller. -/
+/-- Lift an existing `Body.Literal` to an annotated block. -/
 def AssemblyBlock.ofLiteral {source : String}
     (lit      : Literal source)
     (kind     : BlockKind)
