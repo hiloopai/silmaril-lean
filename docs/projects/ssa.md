@@ -1457,6 +1457,26 @@ The continuation cannot jump back to its own label.
     - general mixed lists and further adaptive layers are not assembled.
   [Reusing the prefix operator](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/AdaptiveAlias/Thms.lean) ·
   [Looking up again](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/AdaptiveAlias/Example/Thms.lean)
+- One adaptive layer with arbitrary mixed branch lists.
+  `AdaptiveMixed.sumCase_mixed_iff` covers both branches of both programs.
+  Their lists may contain payload-keyed queries, reuse `f`, and repeat the
+  prefix key exactly at any positions. Each branch is normalized natively:
+  - `bind_beta` turns the list into one substitution;
+  - every exact repeat becomes the payload injection (`alias_collapse`,
+    `AdaptiveMixed.alias_collapse_inr`, both by `case_known`);
+  - the rest is read along the typed slot map `subSlots` into a filtered
+    duplicate-free list.
+  `sumCase_keys_iff` then applies.
+  - In `AdaptiveMixed.Example`, a repeat of `find(x)` after `find(a)`:
+    - returning both answers equals returning `(find(a), inl a)`
+      (`repeat_equiv`);
+    - a right-branch repeat equals `inr u` (`repeat_right_equiv`);
+    - returning both answers is separated from returning `find(a)` twice
+      (`both_ne_twice`).
+  - Multiple adaptive layers still need a path-indexed compatible pin
+    environment and nested-injection collapse.
+  [Mixed branch lists](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/AdaptiveMixed/Thms.lean) ·
+  [Repeated lookup](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/AdaptiveMixed/Example/Thms.lean)
 - Named free contexts, over any name type, are handled through closing; every
   primitive is still effectful. `Stop.Named.NamedValid` is the existing named
   LetIter validity `RepairedNamedLocallySmallValidity` of the embedded
