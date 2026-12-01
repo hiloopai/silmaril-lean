@@ -55,12 +55,12 @@ private lemma checkActualMay_subset
     checkActualMay cl ⊆ checkAnnotations instrs kind vars cl := by
   simp only [checkAnnotations]
   -- C4 ⊆ L4 by subset_append_right; L4 ⊆ L5 ⊆ ... ⊆ L10 by subset_append_left × 6
-  exact (List.subset_append_right _ _).trans
-    ((List.subset_append_left _ _).trans
-      ((List.subset_append_left _ _).trans
-        ((List.subset_append_left _ _).trans
-          ((List.subset_append_left _ _).trans
-            ((List.subset_append_left _ _).trans
+  exact List.Subset.trans (List.subset_append_right _ _)
+    (List.Subset.trans (List.subset_append_left _ _)
+      (List.Subset.trans (List.subset_append_left _ _)
+        (List.Subset.trans (List.subset_append_left _ _)
+          (List.Subset.trans (List.subset_append_left _ _)
+            (List.Subset.trans (List.subset_append_left _ _)
               (List.subset_append_left _ _))))))
 
 private lemma checkPreservedConflict_subset
@@ -68,11 +68,11 @@ private lemma checkPreservedConflict_subset
     checkPreservedConflict cl ⊆ checkAnnotations instrs kind vars cl := by
   simp only [checkAnnotations]
   -- C5 ⊆ L5 by subset_append_right; L5 ⊆ L6 ⊆ ... ⊆ L10 by subset_append_left × 5
-  exact (List.subset_append_right _ _).trans
-    ((List.subset_append_left _ _).trans
-      ((List.subset_append_left _ _).trans
-        ((List.subset_append_left _ _).trans
-          ((List.subset_append_left _ _).trans
+  exact List.Subset.trans (List.subset_append_right _ _)
+    (List.Subset.trans (List.subset_append_left _ _)
+      (List.Subset.trans (List.subset_append_left _ _)
+        (List.Subset.trans (List.subset_append_left _ _)
+          (List.Subset.trans (List.subset_append_left _ _)
             (List.subset_append_left _ _)))))
 
 private lemma checkKindRet_subset
@@ -80,7 +80,7 @@ private lemma checkKindRet_subset
     checkKindRet kind instrs ⊆ checkAnnotations instrs kind vars cl := by
   simp only [checkAnnotations]
   -- C9 ⊆ L9 by subset_append_right; L9 ⊆ L10 by subset_append_left × 1
-  exact (List.subset_append_right _ _).trans (List.subset_append_left _ _)
+  exact List.Subset.trans (List.subset_append_right _ _) (List.subset_append_left _ _)
 
 private lemma checkCalleeSaved_subset
     (instrs : List Ext.Instr) (kind : BlockKind) (vars : VarMap) (cl : ClobberDecl) :
@@ -100,7 +100,7 @@ theorem preserved_disjoint_clobbers {source : String} (b : AssemblyBlock source)
     (r : Reg) (hr : b.clobbers.preserved.contains r = true) :
     b.clobbers.actualClobbers.contains r = false := by
   cases hac : b.clobbers.actualClobbers.contains r with
-  | false => exact hac
+  | false => rfl
   | true =>
     exfalso
     apply absurd b.valid
@@ -117,20 +117,21 @@ theorem actual_subset_may {source : String} (b : AssemblyBlock source)
     (r : Reg) (hac : b.clobbers.actualClobbers.contains r = true) :
     b.clobbers.mayClobber.contains r = true := by
   cases hm : b.clobbers.mayClobber.contains r with
-  | true => exact hm
+  | true => rfl
   | false =>
     exfalso
     apply absurd b.valid
     apply List.ne_nil_of_mem (a := ValidationError.actualNotSubsetOfMay r)
     apply checkActualMay_subset b.instructions b.kind b.vars b.clobbers
     simp only [checkActualMay, List.mem_map]
-    exact ⟨r, List.mem_filter.mpr ⟨List.contains_iff_mem.mp hac, by simp [hm]⟩, rfl⟩
+    exact ⟨r, List.mem_filter.mpr ⟨List.contains_iff_mem.mp hac,
+      fun h => absurd (List.contains_iff_mem.mpr h) (by simp [hm])⟩, rfl⟩
 
 /-- A validated `sysvFunction` block's instruction list contains `ret`. -/
 theorem sysvFunction_has_ret {source : String} (b : AssemblyBlock source)
     (hk : b.kind = .sysvFunction) : b.instructions.contains Ext.Instr.ret = true := by
   cases h : b.instructions.contains Ext.Instr.ret with
-  | true => exact h
+  | true => rfl
   | false =>
     exfalso
     apply absurd b.valid
@@ -142,7 +143,7 @@ theorem sysvFunction_has_ret {source : String} (b : AssemblyBlock source)
 theorem fragment_no_ret {source : String} (b : AssemblyBlock source)
     (hk : b.kind = .fragment) : b.instructions.contains Ext.Instr.ret = false := by
   cases h : b.instructions.contains Ext.Instr.ret with
-  | false => exact h
+  | false => rfl
   | true =>
     exfalso
     apply absurd b.valid
@@ -157,7 +158,7 @@ theorem sysv_calleeSaved_not_clobbered {source : String} (b : AssemblyBlock sour
     (r : Reg) (hr : sysv64.calleeSaved.contains r = true) :
     b.clobbers.actualClobbers.contains r = false := by
   cases hac : b.clobbers.actualClobbers.contains r with
-  | false => exact hac
+  | false => rfl
   | true =>
     exfalso
     apply absurd b.valid

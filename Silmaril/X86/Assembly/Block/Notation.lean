@@ -56,7 +56,7 @@ open Silmaril.X86.Assembly.Body (validate)
 /-- Elaborate an `AssemblyBlock` from explicit kind, vars and clobbers terms.
 The body text is first validated by `validate` (the same check `x86body%` uses),
 and the annotation is checked by `decide +kernel`. -/
-macro "x86block% " kind:term " " source:str " " vars:term " " clobbers:term : term => do
+macro "x86block% " kind:term:max source:str vars:term:max clobbers:term : term => do
   match validate source.getString with
   | .error message => Macro.throwErrorAt source s!"x86 block: body error: {message}"
   | .ok () =>
