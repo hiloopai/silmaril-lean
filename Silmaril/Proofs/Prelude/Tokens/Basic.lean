@@ -54,7 +54,7 @@ theorem toList_drop (tokens : KTokens τ) (n : Nat) :
     rw [min_eq_left h, take_drop_full _ _ (by omega)]
   | inr h =>
     rw [min_eq_right (Nat.le_of_lt h), Nat.sub_self, List.take_zero]
-    exact (List.drop_of_length_le (by rw [← hlen]; exact Nat.le_of_lt h)).symm
+    exact (List.drop_of_length_le (by omega)).symm
 
 theorem toList_splitAt_fst (tokens : KTokens τ) (n : Nat) :
     (KTokens.splitAt tokens n).1.toList = tokens.toList.take n := by
@@ -72,7 +72,7 @@ theorem toList_splitAt_snd (tokens : KTokens τ) (n : Nat) :
     rw [min_eq_left h, take_drop_full _ _ (by omega)]
   | inr h =>
     rw [min_eq_right (Nat.le_of_lt h), Nat.sub_self, List.take_zero]
-    exact (List.drop_of_length_le (by rw [← hlen]; exact Nat.le_of_lt h)).symm
+    exact (List.drop_of_length_le (by omega)).symm
 
 -- Helper: pre = tokens.toList.take offset (clamped)
 private theorem splice_pre_eq (tokens : KTokens τ) (offset : Nat) :
@@ -83,7 +83,7 @@ private theorem splice_pre_eq (tokens : KTokens τ) (offset : Nat) :
   | inl h => rw [min_eq_left h]
   | inr h =>
     rw [min_eq_right (Nat.le_of_lt h)]
-    rw [List.take_of_length_le (by omega), List.take_of_length_le (by rw [← hlen]; omega)]
+    rw [List.take_of_length_le (by omega), List.take_of_length_le (by omega)]
 
 -- Helper: suf = tokens.toList.drop (offset + count) (clamped)
 private theorem splice_suf_eq (tokens : KTokens τ) (offset count : Nat) :
@@ -109,13 +109,13 @@ private theorem splice_suf_eq (tokens : KTokens τ) (offset count : Nat) :
     rw [hlim_eq]
   | inr hgt =>
     -- offset+count > sz; both drop to []
-    rw [List.drop_of_length_le (by rw [← hlen]; omega)]
+    rw [List.drop_of_length_le (by omega)]
     -- lim = sz: show sz ≤ off+count by cases on offset vs sz
     have hlim_sz : lim = sz := min_eq_right (by
       cases Nat.le_or_lt offset sz with
       | inl h => rw [min_eq_left h]; omega
       | inr h => rw [min_eq_right (Nat.le_of_lt h)]; omega)
-    rw [hlim_sz, List.drop_of_length_le (by rw [← hlen])]
+    rw [hlim_sz, List.drop_of_length_le (by exact hlen.le)]
 
 theorem toList_splice (tokens : KTokens τ) (offset count : Nat) (replacement : KTokens τ) :
     (KTokens.splice tokens offset count replacement).toList =
