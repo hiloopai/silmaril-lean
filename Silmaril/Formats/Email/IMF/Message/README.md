@@ -82,10 +82,10 @@ shared inputs are complete lists of original octets. [Interface](Framing.lean)
    spellings remain available in the original source. List results always
    contain at least one actual mailbox or address.
 
-The exact-byte framing, shared lexical and address implementation still needs a
-public adapter with these signatures. The RFC 6532 lexical extension and the
-field-body library expose the lexical-extension and field-body
-boundaries respectively. [RFC 6532 interface](../I18n/README.md) · [Field-value interface](../FieldValues/Contract.lean)
+The concrete RFC 5322 instance is `Wire.grammar`. Its executable framing
+function recovers the fields and body of every whole-message reading.
+The lexical and address relations carry their significant octets into the
+field-value productions. [Concrete adapter](../Wire/README.md)
 
 `reads_mono` transports the same reading from one grammar/profile to another
 given pointwise inclusion of framing, lexical readings **with their content**,

@@ -20,6 +20,7 @@ same lexical checks as the full relation. Dots are inserted between labels. -/
 structure SimpleAddress where
   localPart : Dotted Octets
   domain : Dotted Octets
+  deriving DecidableEq, Repr
 
 def simpleDotAtom (xs : Dotted Octets) : Padded (Dotted AtomText) :=
   let label := fun s : Octets => AtomText.mk (s.take 1) ((s.drop 1).map fun b => [b])
@@ -36,6 +37,18 @@ def SimpleAddress.checked (a : SimpleAddress) : Bool :=
 
 def SimpleAddress.generate? (a : SimpleAddress) : Option Octets :=
   if a.checked then some (a.fromList.piece .ascii).source else none
+
+/-- Candidate labels from one at-sign and dots. Validation belongs to the generator. -/
+def SimpleAddress.split? (src : Octets) : Option SimpleAddress := do
+  let [l, d] := src.splitOn 64 | none
+  let x :: xs := l.splitOn 46 | none
+  let y :: ys := d.splitOn 46 | none
+  return ⟨⟨x, xs⟩, ⟨y, ys⟩⟩
+
+/-- Recognize precisely a candidate for the simple generator and check it
+against the complete input. Empty labels fail atext validation. -/
+def readSimpleAddress? (src : Octets) : Option SimpleAddress :=
+  (SimpleAddress.split? src).filter fun a => a.generate? == some src
 
 /-- The generator's Date subset admits modern dates with ordinary nonempty
 WSP for each FWS/CFWS claim. It also checks calendar and zone interpretation. -/

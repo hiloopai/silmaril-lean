@@ -59,6 +59,7 @@ def AtomText.piece (e : Encoding) (a : AtomText) : Piece :=
 structure Dotted (α : Type) where
   first : α
   rest : List α
+  deriving DecidableEq, Repr
 
 def Dotted.piece (f : α → Piece) (xs : Dotted α) : Piece :=
   f xs.first ++ concat (xs.rest.map fun a => literal [46] ++ f a)
@@ -68,7 +69,7 @@ structure Interior where
   chars : List (Option Folding × Content)
   trailing : Option Folding
 
-def Interior.piece (e : Encoding) (k : I18n.Rule) (i : Interior) : Piece :=
+def Interior.piece (e : Encoding) (k : ContentClass) (i : Interior) : Piece :=
   concat (i.chars.map fun (ws, c) => optional Folding.piece ws ++ c.piece e k) ++
     optional Folding.piece i.trailing
 

@@ -13,10 +13,84 @@ theorem address_receive {e s a} (h : address e .modern s a) : address e .receive
   obtain ⟨_, w, ok, src, val⟩ := h
   exact ⟨Or.inl rfl, w, by simpa [Piece.valid] using (Bool.and_eq_true_iff.mp ok).1, src, val⟩
 
+theorem lexicon_reads_iff {e p k s v} :
+    (lexicon e).reads p k s v ↔ ∃ w, (leafPiece e k w).Reads p s v := by
+  constructor
+  · rintro (⟨w, valid, hs, hv⟩ | ⟨rfl, h⟩)
+    · refine ⟨w, ?_, hs, hv⟩
+      cases p with
+      | modern => exact valid
+      | receive => simpa [Piece.valid] using (Bool.and_eq_true_iff.mp valid).1
+    · exact h
+  · intro h
+    cases p with
+    | modern => exact Or.inl h
+    | receive => exact Or.inr ⟨rfl, h⟩
+
+private theorem source_append (x y : Piece) : (x ++ y).source = x.source ++ y.source := rfl
+
+private theorem mailbox_at (e : Encoding) (m : Mailbox) : 64 ∈ (m.piece e).source := by
+  cases m with
+  | bare a => simp [Mailbox.piece, AddrSpec.piece, source_append, Piece.literal]
+  | named d a =>
+    simp [Mailbox.piece, anglePiece, Padded.piece, enclosed, AddrSpec.piece, source_append,
+      Piece.literal]
+
+private theorem first_mem_series {α : Type} {b : UInt8} (e : Encoding) (g : α → Piece)
+    (xs : AddressSeries α) (h : b ∈ (g xs.first).source) : b ∈ (xs.piece e g).source := by
+  simp [AddressSeries.piece, source_append, h]
+
+private theorem address_delim (e : Encoding) (a : Address) :
+    64 ∈ (a.piece e).source ∨ 58 ∈ (a.piece e).source := by
+  cases a with
+  | mailbox m => exact Or.inl (mailbox_at e m)
+  | group n ms ws => exact Or.inr (by simp [Address.piece, source_append, Piece.literal])
+
+theorem address_delimiter {e p s a} (h : address e p s a) : 64 ∈ s ∨ 58 ∈ s := by
+  obtain ⟨_, w, _, rfl, _⟩ := h
+  cases w with
+  | mailbox m => exact Or.inl (mailbox_at e m)
+  | mailboxList xs => exact Or.inl (first_mem_series e _ xs (mailbox_at e _))
+  | address a => exact address_delim e a
+  | addressList xs =>
+    exact (address_delim e xs.first).imp (first_mem_series e _ xs) (first_mem_series e _ xs)
+
 theorem simple_address {a : SimpleAddress} (h : a.checked) :
     address .ascii .modern (a.fromList.piece .ascii).source
       (.mailboxList (a.mailbox.piece .ascii).value []) :=
   ⟨Or.inr (Bool.and_eq_true_iff.mp h).2, a.fromList, (Bool.and_eq_true_iff.mp h).1, rfl, rfl⟩
+
+private theorem concat_exact (ps : List Piece) (h : ∀ p ∈ ps, p.value = p.source) :
+    (Piece.concat ps).value = (Piece.concat ps).source := by
+  induction ps with
+  | nil => rfl
+  | cons p ps ih =>
+    change p.value ++ (Piece.concat ps).value = p.source ++ (Piece.concat ps).source
+    rw [h p (by simp), ih (fun q hq => h q (by simp [hq]))]
+
+private theorem dot_exact (xs : Dotted AtomText) :
+    (xs.piece (AtomText.piece .ascii)).value = (xs.piece (AtomText.piece .ascii)).source := by
+  apply congrArg ((xs.first.piece .ascii).source ++ ·)
+  apply concat_exact
+  intro p hp
+  obtain ⟨x, _, rfl⟩ := List.mem_map.mp hp
+  rfl
+
+private theorem value_append (x y : Piece) : (x ++ y).value = x.value ++ y.value := rfl
+
+theorem simple_exact (a : SimpleAddress) :
+    (a.mailbox.piece .ascii).value = (a.fromList.piece .ascii).source := by
+  simp [SimpleAddress.mailbox, SimpleAddress.fromList, simpleDotAtom, AddressForm.piece,
+    AddressSeries.piece, nullPrefix, Mailbox.piece, AddrSpec.piece, LocalPart.piece,
+    Domain.piece, Padded.piece, Piece.optional, Piece.concat, Piece.literal,
+    source_append, value_append, dot_exact]
+
+theorem generate_address {a : SimpleAddress} {s} (h : a.generate? = some s) :
+    address .ascii .modern s (.mailboxList s []) := by
+  unfold SimpleAddress.generate? at h
+  split at h <;> simp_all
+  subst s
+  simpa [simple_exact] using simple_address ‹a.checked›
 
 private theorem claim_ok {c : Claim} (h : simpleClaim c) :
     grammar.lexicon.reads .modern c.kind c.token.source c.token.content := by

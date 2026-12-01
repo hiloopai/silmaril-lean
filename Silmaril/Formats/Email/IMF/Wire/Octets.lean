@@ -27,12 +27,17 @@ def asciiChar : I18n.Rule → UInt8 → Bool
   | .text, b => 0 < b && b ≤ 127 && b != 10 && b != 13
   | .ftext, b => vchar b && b != 58
 
+def asciiCharacter (k : I18n.Rule) : Octets → Bool
+  | [b] => asciiChar k b
+  | _ => false
+
+def asciiAlphabet : I18n.Lexicon := fun k => {s | asciiCharacter k s}
+
 /-- One entire character of the chosen lexical class. RFC 6532 adds exactly
 one RFC 3629 multibyte scalar and keeps field names ASCII. -/
 def character (e : Encoding) (k : I18n.Rule) (s : Octets) : Bool :=
-  match s with
-  | [b] => asciiChar k b
-  | _ => e == .utf8 && k != .ftext && I18n.takeNonAscii? s == some (s, [])
+  asciiCharacter k s ||
+    (e == .utf8 && k != .ftext && I18n.takeNonAscii? s == some (s, []))
 
 def obsCtl (b : UInt8) : Bool :=
   (1 ≤ b && b ≤ 8) || b == 11 || b == 12 || (14 ≤ b && b ≤ 31) || b == 127
@@ -64,6 +69,8 @@ def valid (a : Piece) (p : Profile) := a.ok && (!a.obsolete || p == .receive)
 def Reads (a : Piece) (p : Profile) (s v : Octets) : Prop :=
   a.valid p ∧ a.source = s ∧ a.value = v
 
+instance (a p s v) : Decidable (Reads a p s v) := by unfold Reads; infer_instance
+
 end Piece
 
 /-- Prefix WSP and the nonempty WSP after each CRLF. One fold may have an
@@ -84,15 +91,27 @@ inductive Content where
   | escaped (s : Octets)
   deriving DecidableEq, Repr
 
-def Content.piece (e : Encoding) (k : I18n.Rule) : Content → Piece
+inductive ContentClass where
+  | ctext | qtext | dtext
+  deriving DecidableEq
+
+def ContentClass.rule : ContentClass → I18n.Rule
+  | .ctext => .ctext
+  | .qtext => .qtext
+  | .dtext => .dtext
+
+def quotedPair (e : Encoding) (s : Octets) : Piece :=
+  let old := match s with
+    | [b] => b == 0 || obsCtl b || b == 10 || b == 13
+    | _ => false
+  ⟨92 :: s, s, character e .vchar s || (s.length == 1 && s.any wsp) || old, old⟩
+
+def Content.piece (e : Encoding) (k : ContentClass) : Content → Piece
   | .plain s =>
-    let old := s.any obsCtl && s.length == 1
-    ⟨s, s, character e k s || old, old⟩
+    let old := s.length == 1 && s.any obsCtl
+    ⟨s, s, character e k.rule s || old, old⟩
   | .escaped s =>
-    let old := match s with
-      | [b] => b == 0 || obsCtl b || b == 10 || b == 13
-      | _ => false
-    ⟨92 :: s, s, character e .vchar s || (s.length == 1 && s.any wsp) || old,
-      k == .dtext || old⟩
+    let pair := quotedPair e s
+    if k == .dtext then pair.obs else pair
 
 end Silmaril.Formats.Email.IMF.Wire

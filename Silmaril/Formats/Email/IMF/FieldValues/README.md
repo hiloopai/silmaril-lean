@@ -29,6 +29,10 @@ the latter is held for document update. [RFC 5322 §3.6](https://www.rfc-editor.
 
 ## Adapter for a complete grammar
 
+`Wire.lexicon .ascii` implements all nine terminals below on RFC 5322
+octets. `Wire.lexicon_reads_iff` exposes a concrete witness for each such
+reading. [Wire adapter](../Wire/README.md)
+
 Supply two whole-span relations of type
 `Terminal → List UInt8 → List UInt8 → Prop` in `Lexicon`. Their arguments
 are the terminal, its exact source and its interpreted content. Set `modern`
