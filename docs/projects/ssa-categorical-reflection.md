@@ -362,7 +362,7 @@ destructure `ObjectLift` modules are now its instance. For the binary-let-return
 closure, `eqv_iff_valid_small` gives `Eqv pe Γ r s L ↔ Valid hr hs` at small
 free codes `Ty κ` with `κ : Type` and instructions in `Type`, with no premise.
 It also covers the nested and two-row corollaries. Arbitrary `TypeFormers` at
-small universes are not covered. [Generic lift][generic-object-lift] · [Small codes][complete-small]
+small universes are covered by the witness-readback theorem below. [Generic lift][generic-object-lift] · [Small codes][complete-small]
 
 The cardinal swap is coherent in the chosen model, unlike the finite-set
 model. In any model, a witness of `swapTerm` through `4 = A × B` is the
@@ -441,8 +441,19 @@ with the distributor fact and the five opt-in rules region-typing coherent at
 arbitrary type formers. For the final closure, `binaryLetReturn_eqv_iff_valid`
 gives `Eqv pe Γ r s L ↔ Valid hr hs` at `T : Type 1` and `Ψ : Type`, for
 arbitrary `TypeFormers`, exact inputs and ordered exits, with the unchanged
-`Valid` and no premise. Small universes still need the separate object-lift
-transport. Defaults are unchanged. [Region readback and reflection][witness-region]
+`Valid` and no premise. Defaults are unchanged.
+[Region readback and reflection][witness-region]
+
+Small universes are covered too. `binaryLetReturn_eqv_iff_valid_small` gives
+the same iff with type codes and instructions in `Type`, for arbitrary
+`TypeFormers`. The generic `Values.Presented.ObjectLift` instantiates the
+unchanged `Valid` in the object lift of the chosen model, using its
+arbitrary-type-former coherence, and transports the exact `RegionDenotes`
+witnesses back. Per-witness readback of the original denotations then
+concludes; no free-code or generation premise is used. The regression
+`cardSwap_eqv_iff_valid` instantiates it at the nonfree small codes `Card`. It
+relates the returned swap, typed through `4 = 2 × 2`, to the swapping
+destructure region, typed through `4 = 1 × 4`. [Small universes][witness-small]
 
 ```sh
 lake build --wfail \
@@ -454,6 +465,7 @@ lake build --wfail \
   +Silmaril.SSA.Isotope.LambdaSSA.Rewrite.Theory.Closure.Paper.WithAdministrativeReturns.WithGuardedTablePacking.WithPhaseUniformity.WithBoundEntryEta.WithInstructionFreeUniformity.WithInstructionFreeDestructure.Model.Readback.Witness.Cardinal.Thms \
   +Silmaril.SSA.Isotope.LambdaSSA.Rewrite.Theory.Closure.Paper.WithAdministrativeReturns.WithGuardedTablePacking.WithPhaseUniformity.WithBoundEntryEta.WithInstructionFreeUniformity.WithInstructionFreeDestructure.Model.Readback.Witness.Term.Thms \
   +Silmaril.SSA.Isotope.LambdaSSA.Rewrite.Theory.Closure.Paper.WithAdministrativeReturns.WithGuardedTablePacking.WithPhaseUniformity.WithBoundEntryEta.WithInstructionFreeUniformity.WithInstructionFreeDestructure.Model.Readback.Witness.Region.Thms \
+  +Silmaril.SSA.Isotope.LambdaSSA.Rewrite.Theory.Closure.Paper.WithAdministrativeReturns.WithGuardedTablePacking.WithPhaseUniformity.WithBoundEntryEta.WithInstructionFreeUniformity.WithInstructionFreeDestructure.Model.Readback.Witness.Region.Small.Thms \
   +Silmaril.SSA.Isotope.LambdaSSA.Rewrite.Theory.Closure.Paper.EntryLet.Obstruction.Categorical.Validity.Thms \
   +Silmaril.SSA.Isotope.LambdaSSA.Rewrite.Theory.Closure.Paper.WithAdministrativeReturns.WithGuardedTablePacking.WithPhaseUniformity.WithBoundEntryEta.WithInstructionFreeUniformity.Values.Thms \
   +Silmaril.SSA.Isotope.LambdaSSA.Rewrite.Theory.Closure.Paper.WithAdministrativeReturns.WithGuardedTablePacking.WithPhaseUniformity.WithBoundEntryEta.WithInstructionFreeUniformity.WithInstructionFreeDestructure.Model.Thms \
@@ -542,3 +554,4 @@ lake build --wfail \
 [witness-cardinal]: ../../Silmaril/SSA/Isotope/LambdaSSA/Rewrite/Theory/Closure/Paper/WithAdministrativeReturns/WithGuardedTablePacking/WithPhaseUniformity/WithBoundEntryEta/WithInstructionFreeUniformity/WithInstructionFreeDestructure/Model/Readback/Witness/Cardinal/Thms.lean
 [witness-term]: ../../Silmaril/SSA/Isotope/LambdaSSA/Rewrite/Theory/Closure/Paper/WithAdministrativeReturns/WithGuardedTablePacking/WithPhaseUniformity/WithBoundEntryEta/WithInstructionFreeUniformity/WithInstructionFreeDestructure/Model/Readback/Witness/Term/Thms.lean
 [witness-region]: ../../Silmaril/SSA/Isotope/LambdaSSA/Rewrite/Theory/Closure/Paper/WithAdministrativeReturns/WithGuardedTablePacking/WithPhaseUniformity/WithBoundEntryEta/WithInstructionFreeUniformity/WithInstructionFreeDestructure/Model/Readback/Witness/Region/Thms.lean
+[witness-small]: ../../Silmaril/SSA/Isotope/LambdaSSA/Rewrite/Theory/Closure/Paper/WithAdministrativeReturns/WithGuardedTablePacking/WithPhaseUniformity/WithBoundEntryEta/WithInstructionFreeUniformity/WithInstructionFreeDestructure/Model/Readback/Witness/Region/Small/Thms.lean
