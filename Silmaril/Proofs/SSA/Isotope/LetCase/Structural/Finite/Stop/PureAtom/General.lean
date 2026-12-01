@@ -80,16 +80,84 @@ private theorem unexchange {n : Nat} {Γ : BoundCtx (Ty α) (n + 1)} (k : Fin (n
     exact (Tm.rename_congr (fun i => exchange_back_to Γ k i) u).trans (Tm.rename_id u)
   rwa [id_t, id_u] at back
 
+section Separated
+
+omit [HasTy Φ (Ty α)] [HasEff Φ ε] in
+/-- Reading back along an injective renaming keeps atom codes distinct. -/
+theorem separated_pull {n m : Nat} {β : BoundCtx (Ty α) n} {δ : BoundCtx (Ty α) m}
+    (ren : BoundCtx.Renaming β δ) (hinj : Function.Injective ren.toFun)
+    {tgt : BoundEnv (CVal α Φ) δ} (hsep : Separated tgt) : Separated (cpullEnv ren tgt) := by
+  intro i j a b hi hj heq
+  simp only [cpullEnv, cast_cast] at heq
+  exact hinj (hsep _ _ a b ((ren.typed i).trans hi) ((ren.typed j).trans hj) heq)
+
+omit [HasTy Φ (Ty α)] [HasEff Φ ε] in
+theorem up_injective {n m : Nat} {β : BoundCtx (Ty α) n} {δ : BoundCtx (Ty α) m}
+    (ren : BoundCtx.Renaming β δ) (hinj : Function.Injective ren.toFun) (R : Ty α) :
+    Function.Injective (ren.up R).toFun := by
+  intro x y h
+  cases x using Fin.cases <;> cases y using Fin.cases
+  · rfl
+  · exact absurd h.symm (Fin.succ_ne_zero _)
+  · exact absurd h (Fin.succ_ne_zero _)
+  · exact congrArg Fin.succ (hinj (Fin.succ_injective _ h))
+
+omit [HasTy Φ (Ty α)] [HasEff Φ ε] in
+theorem weaken_injective {R : Ty α} (s : Shape R) {n : Nat} (Δ : BoundCtx (Ty α) n) :
+    Function.Injective (s.weaken Δ).toFun := by
+  induction s generalizing n with
+  | atom => exact Fin.succ_injective _
+  | unit => exact fun _ _ h => h
+  | pair s₁ s₂ ih₁ ih₂ => exact (ih₁ _).comp (ih₂ Δ)
+  | inl s ih => exact ih Δ
+  | inr s ih => exact ih Δ
+
+omit [HasTy Φ (Ty α)] [HasEff Φ ε] in
+theorem exchange_injective {n : Nat} (Γ : BoundCtx (Ty α) (n + 1)) (k : Fin (n + 1)) :
+    Function.Injective (exchange Γ k).toFun :=
+  Function.LeftInverse.injective (exchange_back_to Γ k)
+
+omit [HasTy Φ (Ty α)] [HasEff Φ ε] in
+/-- A newest slot that is not an atom does not affect separation. -/
+theorem separated_snoc {n : Nat} {Γ : BoundCtx (Ty α) n} {R : Ty α} (hR : isAtom R = false)
+    {ρ : BoundEnv (CVal α Φ) Γ} (hsep : Separated ρ) (v : CVal α Φ R) :
+    Separated (ρ.snoc v) := by
+  intro i j a b hi hj heq
+  cases i using Fin.cases with
+  | zero =>
+    have hR' : R = .base a := hi
+    subst hR'
+    simp [isAtom] at hR
+  | succ i =>
+    cases j using Fin.cases with
+    | zero =>
+      have hR' : R = .base b := hj
+      subst hR'
+      simp [isAtom] at hR
+    | succ j => exact congrArg Fin.succ (hsep i j a b hi hj heq)
+
+omit [HasTy Φ (Ty α)] [HasEff Φ ε] in
+/-- Canonical inputs are separated. -/
+theorem codeEnv_separatedAll {n : Nat} {Δ : BoundCtx (Ty α) n} (hΔ : Atomic Δ) :
+    Separated (codeEnv (Φ := Φ) hΔ) := by
+  intro i j a b hi hj heq
+  simp only [codeEnv, cast_cast] at heq
+  exact Fin.ext (Code.input.inj ((cast_eq _ _).symm.trans (heq.trans (cast_eq _ _))))
+
+end Separated
+
 private theorem reflect_count (hpa : PureProduct (α := α) (Φ := Φ) pe) :
     ∀ (c : Nat) {n : Nat} {Γ : BoundCtx (Ty α) n}, nonAtoms Γ = c →
     ∀ {t u : Tm Empty Φ n} {A : Ty α} (d : Derivation Φ Γ₀ Γ t A) (e : Derivation Φ Γ₀ Γ u A),
-      (∀ ρ : BoundEnv (CVal α Φ) Γ, crun pe d ρ = crun pe e ρ) → AbortEquiv pe Γ₀ Γ t u A := by
+      (∀ ρ : BoundEnv (CVal α Φ) Γ, Separated ρ → crun pe d ρ = crun pe e ρ) →
+        AbortEquiv pe Γ₀ Γ t u A := by
   intro c
   induction c using Nat.strong_induction_on with
   | _ c ih =>
     intro n Γ hc t u A d e eq
     by_cases zero : c = 0
-    · exact abortEquiv_of_crun hpa (atomic_of_nonAtoms (hc.trans zero)) d e (eq _)
+    · have hΔ := atomic_of_nonAtoms (hc.trans zero)
+      exact abortEquiv_of_crun hpa hΔ d e (eq _ (codeEnv_separatedAll hΔ))
     · cases Γ with
       | nil => simp [nonAtoms] at hc; omega
       | @snoc m β B =>
@@ -103,16 +171,29 @@ private theorem reflect_count (hpa : PureProduct (α := α) (Φ := Φ) pe) :
         refine ih (nonAtoms (s.extend (removeSlot (β.snoc B) k)).2) ?_ rfl dopen eopen ?_
         · rw [nonAtoms_extend]
           omega
-        · intro ρ
+        · intro ρ hρ
           rw [crun_open_pull hpa s _ dopen, crun_open_pull hpa s _ eopen, crun_rename_pull,
-            crun_rename_pull, eq]
+            crun_rename_pull]
+          exact eq _ (separated_pull _ (exchange_injective _ k)
+            (separated_pull _ (up_injective _ (weaken_injective s _) _)
+              (separated_snoc hk hρ _)))
+
+/-- Equal code-model runs at every separated input reflect at every bound
+context: only environments whose atom slots carry pairwise distinct codes are
+needed. -/
+theorem abortEquiv_of_crun_separated (hpa : PureProduct (α := α) (Φ := Φ) pe) {n : Nat}
+    {Γ : BoundCtx (Ty α) n} {t u : Tm Empty Φ n} {A : Ty α}
+    (d : Derivation Φ Γ₀ Γ t A) (e : Derivation Φ Γ₀ Γ u A)
+    (eq : ∀ ρ : BoundEnv (CVal α Φ) Γ, Separated ρ → crun pe d ρ = crun pe e ρ) :
+    AbortEquiv pe Γ₀ Γ t u A :=
+  reflect_count hpa _ rfl d e eq
 
 /-- Equal code-model runs at every input reflect at every bound context. -/
 theorem abortEquiv_of_crun_general (hpa : PureProduct (α := α) (Φ := Φ) pe) {n : Nat}
     {Γ : BoundCtx (Ty α) n} {t u : Tm Empty Φ n} {A : Ty α}
     (d : Derivation Φ Γ₀ Γ t A) (e : Derivation Φ Γ₀ Γ u A)
     (eq : ∀ ρ : BoundEnv (CVal α Φ) Γ, crun pe d ρ = crun pe e ρ) : AbortEquiv pe Γ₀ Γ t u A :=
-  reflect_count hpa _ rfl d e eq
+  reflect_count hpa _ rfl d e (fun ρ _ => eq ρ)
 
 /-- Completeness with declared-pure atom results, at every bound context. -/
 theorem abortEquiv_iff_validAt_general (hpa : PureProduct (α := α) (Φ := Φ) pe) {n : Nat}

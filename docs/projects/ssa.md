@@ -1209,6 +1209,44 @@ The continuation cannot jump back to its own label.
     - queries depending on effectful replies.
   [One sum query](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/SumPayload/Thms.lean) ·
   [Atom payload lookup](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/SumPayload/Example/Thms.lean)
+- A finite list of fixed declared-pure queries with arbitrary payloads.
+  `MultiQuery.queries_iff` covers `bindQueries q body`: bind each fixed query
+  of the list `q` (operator and symbolic argument over `Δ`) by `let`, then run
+  a `ProdCalls` body. Under `PureSum pe`, for pairwise distinct queries with
+  non-product results bound in the same order on both sides, it is complete for
+  repaired validity.
+  - Separated reflection (`MultiQuery.reflect_separated`, from
+    `MixedProofs.abortEquiv_of_crun_separated`): product-calling terms equal in
+    some choice model at every environment whose atom slots carry pairwise
+    distinct codes (`Separated`) are natively equal. The arbitrary-context
+    mixed reflection needs only such environments: its canonical inputs are
+    separated, and shape read-back along injective renamings preserves
+    separation.
+  - Simultaneous pinning (`MultiQuery.pinned_runs`): one admissible choice
+    answers queries with pairwise distinct keys (operator and argument code)
+    with arbitrary values. Equal keys get one answer.
+  - Distinct symbolic queries may alias at some inputs, for example `find x`
+    and `find y` when `x = y`. The proof only uses separated inputs, where
+    distinct symbolic arguments have distinct codes.
+  - Native equations for adjacent pure bindings: `MultiQuery.let_swap`
+    exchanges independent bindings and `MultiQuery.let_dup` merges a
+    repeated one. A list with repeated or reordered queries is rewritten
+    with them by hand.
+  - In `MultiQuery.Example`, `find : atom → atom + unit` is pure and `send` is
+    a request, over atoms `x` and `y`. With `find x` then `find y`:
+    - sending the two found payloads in either order is separated
+      (`order_ne`);
+    - sending one payload or the other is separated (`distinct_ne`);
+    - the lookups commute natively (`swap_equiv`).
+    With `find x` bound twice, either answer gives natively equal programs
+    (`shared_equiv`).
+  - Still missing:
+    - an automatic normal form for lists with repeated or reordered queries;
+    - query arguments that mention earlier answers (adaptive keys);
+    - queries inside bodies or under case branches;
+    - queries depending on effectful replies.
+  [Query lists](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/MultiQuery/Thms.lean) ·
+  [Two lookups](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/MultiQuery/Example/Thms.lean)
 - Named free contexts, over any name type, are handled through closing; every
   primitive is still effectful. `Stop.Named.NamedValid` is the existing named
   LetIter validity `RepairedNamedLocallySmallValidity` of the embedded

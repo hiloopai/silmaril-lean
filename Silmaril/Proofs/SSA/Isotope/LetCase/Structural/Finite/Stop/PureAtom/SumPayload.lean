@@ -272,6 +272,19 @@ theorem pinChoice_self (dflt : Choice α Φ) (f : Φ) (c₀ : Code Φ)
     (val : CVal α Φ (instrTrg (τ := Ty α) f)) : pinChoice dflt f c₀ val f c₀ = some val := by
   simp only [pinChoice, ite_true, dite_true, cast_eq]
 
+omit [HasEff Φ ε] in
+theorem pinChoice_other (dflt : Choice α Φ) (f : Φ) (c₀ : Code Φ)
+    (val : CVal α Φ (instrTrg (τ := Ty α) f)) {g : Φ} {c : Code Φ} (h : ¬ (g = f ∧ c = c₀)) :
+    pinChoice dflt f c₀ val g c = dflt g c := by
+  classical
+  unfold pinChoice
+  split
+  · next hc =>
+    split
+    · next hg => exact absurd ⟨hg, hc⟩ h
+    · rfl
+  · rfl
+
 theorem leftChoice_total (hps : PureSum (α := α) (Φ := Φ) pe) (f : Φ) (hf : IsPure pe f)
     (c : Code Φ) : ∃ V, (leftChoice (α := α)) f c = some V :=
   SumProofs.oracleValue_some _ f _ (hps f hf) c
