@@ -69,8 +69,9 @@ theorem read_mkBranch_left {α : Type u} [BEq α] {h : Nat}
     (GPage.mkBranch l r).read i = l.read i :=
   Silmaril.Proofs.Machine.GPage.read_mkBranch_left l r i hi
 
-/-- Reading `mkBranch l r` with index `2^h ≤ i` reads from the right half `r`. -/
-theorem read_mkBranch_right {α : Type u} [BEq α] {h : Nat}
+/-- Reading `mkBranch l r` with index `2^h ≤ i` reads from the right half `r`.
+Requires `[LawfulBEq α]` (the uniform-collapse case needs `al = ar`). -/
+theorem read_mkBranch_right {α : Type u} [BEq α] [LawfulBEq α] {h : Nat}
     (l r : GPage α h) (i : Nat) (hge : 2 ^ h ≤ i) :
     (GPage.mkBranch l r).read i = r.read (i - 2 ^ h) :=
   Silmaril.Proofs.Machine.GPage.read_mkBranch_right l r i hge
@@ -85,14 +86,16 @@ theorem mkBranch_norm {α : Type u} [BEq α] [LawfulBEq α] {h : Nat} (a : α) :
 
 /-! ### Update laws -/
 
-/-- After updating entry `i` to `v`, reading entry `i` returns `v`. -/
-theorem read_update_eq {α : Type u} [BEq α] {h : Nat}
+/-- After updating entry `i` to `v`, reading entry `i` returns `v`.
+Requires `[LawfulBEq α]` (via `read_mkBranch_right`). -/
+theorem read_update_eq {α : Type u} [BEq α] [LawfulBEq α] {h : Nat}
     (p : GPage α h) (i : Nat) (hi : i < 2 ^ h) (v : α) :
     (p.update i v).read i = v :=
   Silmaril.Proofs.Machine.GPage.read_update_eq p i hi v
 
-/-- After updating entry `i`, reading a different in-bounds entry `j` is unchanged. -/
-theorem read_update_ne {α : Type u} [BEq α] {h : Nat}
+/-- After updating entry `i`, reading a different in-bounds entry `j` is unchanged.
+Requires `[LawfulBEq α]` (via `read_mkBranch_right`). -/
+theorem read_update_ne {α : Type u} [BEq α] [LawfulBEq α] {h : Nat}
     (p : GPage α h) (i j : Nat)
     (hi : i < 2 ^ h) (hj : j < 2 ^ h) (hij : i ≠ j) (v : α) :
     (p.update i v).read j = p.read j :=

@@ -115,7 +115,7 @@ def Arena.lookupInt {α : Type u} {h : Nat} (a : Arena α h) (i : Int) :
 /-- Node count of the underlying tree. `empty` has count 1; each `store` or
 `delete` increases the count by at most `2*h` nodes (path copy). -/
 def Arena.nodeCount {α : Type u} {h : Nat} (a : Arena α h) : Nat :=
-  a.nodeCount
+  GPage.nodeCount a
 
 /-! ## Concrete examples
 

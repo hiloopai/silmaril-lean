@@ -51,8 +51,10 @@ private lemma sub_lt_two_pow {h i : Nat}
 @[simp] theorem read_uniform {α : Type u} {h : Nat} (a : α) (i : Nat) :
     (GPage.uniform a : GPage α h).read i = a := rfl
 
-/-- `mkBranch l r` reads value-for-value identically to `branch l r`. -/
-private lemma mkBranch_read_eq {α : Type u} [BEq α] {h : Nat}
+/-- `mkBranch l r` reads value-for-value identically to `branch l r`.
+Requires `[LawfulBEq α]` because the uniform-collapse case (`al == ar = true`)
+uses `eq_of_beq` to derive `al = ar`. -/
+private lemma mkBranch_read_eq {α : Type u} [BEq α] [LawfulBEq α] {h : Nat}
     (l r : GPage α h) (i : Nat) :
     (GPage.mkBranch l r).read i = (GPage.branch l r).read i := by
   cases l with
@@ -66,14 +68,24 @@ private lemma mkBranch_read_eq {α : Type u} [BEq α] {h : Nat}
     | branch _ _ => rfl
   | branch _ _ => rfl
 
-/-- Reading `mkBranch l r` with index `i < 2^h` reads from the left half `l`. -/
+/-- Reading `mkBranch l r` with index `i < 2^h` reads from the left half `l`.
+Proved directly (no `LawfulBEq` needed: the `i < 2^h` case never inspects the
+uniform-collapse value). -/
 theorem read_mkBranch_left {α : Type u} [BEq α] {h : Nat}
     (l r : GPage α h) (i : Nat) (hi : i < 2 ^ h) :
     (GPage.mkBranch l r).read i = l.read i := by
-  rw [mkBranch_read_eq]; simp [GPage.read, hi]
+  cases l with
+  | uniform al =>
+    cases r with
+    | uniform ar =>
+      simp only [GPage.mkBranch]
+      split_ifs <;> simp [GPage.read, hi]
+    | branch _ _ => simp [GPage.read, hi]
+  | branch _ _ => simp [GPage.read, hi]
 
-/-- Reading `mkBranch l r` with index `2^h ≤ i` reads from the right half `r`. -/
-theorem read_mkBranch_right {α : Type u} [BEq α] {h : Nat}
+/-- Reading `mkBranch l r` with index `2^h ≤ i` reads from the right half `r`.
+Requires `[LawfulBEq α]` via `mkBranch_read_eq`. -/
+theorem read_mkBranch_right {α : Type u} [BEq α] [LawfulBEq α] {h : Nat}
     (l r : GPage α h) (i : Nat) (hge : 2 ^ h ≤ i) :
     (GPage.mkBranch l r).read i = r.read (i - 2 ^ h) := by
   rw [mkBranch_read_eq]
@@ -88,12 +100,13 @@ theorem read_mkBranch_right {α : Type u} [BEq α] {h : Nat}
 `[LawfulBEq α]` holds. -/
 theorem mkBranch_norm {α : Type u} [BEq α] [LawfulBEq α] {h : Nat} (a : α) :
     GPage.mkBranch (.uniform a) (.uniform a) = (.uniform a : GPage α (h + 1)) := by
-  simp [GPage.mkBranch, beq_self_eq_true]
+  simp [GPage.mkBranch]
 
 /-! ### Read-after-update -/
 
-/-- The updated entry reads back correctly. -/
-theorem read_update_eq {α : Type u} [BEq α] :
+/-- The updated entry reads back correctly.
+Requires `[LawfulBEq α]` because the proof uses `read_mkBranch_right`. -/
+theorem read_update_eq {α : Type u} [BEq α] [LawfulBEq α] :
     ∀ {h : Nat} (p : GPage α h) (i : Nat), i < 2 ^ h →
     ∀ (v : α), (p.update i v).read i = v := by
   intro h
@@ -127,8 +140,9 @@ theorem read_update_eq {α : Type u} [BEq α] :
         have hsub : i - 2 ^ h < 2 ^ h := sub_lt_two_pow hge hi
         exact ih r (i - 2 ^ h) hsub v
 
-/-- A different in-bounds entry is unchanged by an update. -/
-theorem read_update_ne {α : Type u} [BEq α] :
+/-- A different in-bounds entry is unchanged by an update.
+Requires `[LawfulBEq α]` because the proof uses `read_mkBranch_right`. -/
+theorem read_update_ne {α : Type u} [BEq α] [LawfulBEq α] :
     ∀ {h : Nat} (p : GPage α h) (i j : Nat),
     i < 2 ^ h → j < 2 ^ h → i ≠ j → ∀ (v : α),
     (p.update i v).read j = p.read j := by
@@ -144,22 +158,22 @@ theorem read_update_ne {α : Type u} [BEq α] :
     · by_cases hlt_j : j < 2 ^ h
       · cases p with
         | uniform a =>
-          simp only [GPage.update, if_pos hlt_i]
+          simp only [GPage.update, ite_eq_left hlt_i]
           rw [read_mkBranch_left _ _ _ hlt_j]
           exact ih (.uniform a) i j hlt_i hlt_j hij v
         | branch l r =>
-          simp only [GPage.update, if_pos hlt_i]
+          simp only [GPage.update, ite_eq_left hlt_i]
           rw [read_mkBranch_left _ _ _ hlt_j]
           rw [ih l i j hlt_i hlt_j hij v]
           simp [GPage.read, hlt_j]
       · have hge_j : 2 ^ h ≤ j := Nat.le_of_not_lt hlt_j
         cases p with
         | uniform a =>
-          simp only [GPage.update, if_pos hlt_i]
+          simp only [GPage.update, ite_eq_left hlt_i]
           rw [read_mkBranch_right _ _ _ hge_j]
           simp [GPage.read]
         | branch l r =>
-          simp only [GPage.update, if_pos hlt_i]
+          simp only [GPage.update, ite_eq_left hlt_i]
           rw [read_mkBranch_right _ _ _ hge_j]
           simp [GPage.read, Nat.not_lt.mpr hge_j]
     · have hge_i : 2 ^ h ≤ i := Nat.le_of_not_lt hlt_i

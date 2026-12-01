@@ -42,29 +42,33 @@ open Silmaril.Machine.GPage
 theorem lookup_empty {α : Type u} {h : Nat} (i : Fin (2 ^ h)) :
     (Arena.empty (α := α) (h := h)).lookup i = none := rfl
 
-/-- After `store a i v`, looking up slot `i` returns `some v`. -/
-theorem lookup_store_eq {α : Type u} [BEq α] {h : Nat}
+/-- After `store a i v`, looking up slot `i` returns `some v`.
+Requires `[LawfulBEq α]` (via `read_update_eq` / `read_mkBranch_right`). -/
+theorem lookup_store_eq {α : Type u} [BEq α] [LawfulBEq α] {h : Nat}
     (a : Arena α h) (i : Fin (2 ^ h)) (v : α) :
     (a.store i v).lookup i = some v := by
   unfold Arena.store Arena.lookup GPage.updateFin GPage.readFin
   exact read_update_eq a i.val i.isLt (some v)
 
-/-- After `store a i v`, looking up a different slot `j` is unchanged. -/
-theorem lookup_store_ne {α : Type u} [BEq α] {h : Nat}
+/-- After `store a i v`, looking up a different slot `j` is unchanged.
+Requires `[LawfulBEq α]` (via `read_update_ne` / `read_mkBranch_right`). -/
+theorem lookup_store_ne {α : Type u} [BEq α] [LawfulBEq α] {h : Nat}
     (a : Arena α h) (i j : Fin (2 ^ h)) (hij : i ≠ j) (v : α) :
     (a.store i v).lookup j = a.lookup j := by
   unfold Arena.store Arena.lookup GPage.updateFin GPage.readFin
   exact read_update_ne a i.val j.val i.isLt j.isLt (mt Fin.ext hij) (some v)
 
-/-- After `delete a i`, looking up slot `i` returns `none`. -/
-theorem lookup_delete_eq {α : Type u} [BEq α] {h : Nat}
+/-- After `delete a i`, looking up slot `i` returns `none`.
+Requires `[LawfulBEq α]` (via `read_update_eq` / `read_mkBranch_right`). -/
+theorem lookup_delete_eq {α : Type u} [BEq α] [LawfulBEq α] {h : Nat}
     (a : Arena α h) (i : Fin (2 ^ h)) :
     (a.delete i).lookup i = none := by
   unfold Arena.delete Arena.lookup GPage.updateFin GPage.readFin
   exact read_update_eq a i.val i.isLt none
 
-/-- After `delete a i`, looking up a different slot `j` is unchanged. -/
-theorem lookup_delete_ne {α : Type u} [BEq α] {h : Nat}
+/-- After `delete a i`, looking up a different slot `j` is unchanged.
+Requires `[LawfulBEq α]` (via `read_update_ne` / `read_mkBranch_right`). -/
+theorem lookup_delete_ne {α : Type u} [BEq α] [LawfulBEq α] {h : Nat}
     (a : Arena α h) (i j : Fin (2 ^ h)) (hij : i ≠ j) :
     (a.delete i).lookup j = a.lookup j := by
   unfold Arena.delete Arena.lookup GPage.updateFin GPage.readFin
