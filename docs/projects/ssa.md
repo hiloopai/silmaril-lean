@@ -2011,15 +2011,37 @@ The continuation cannot jump back to its own label.
     term over a slot of type `R` from per-shape continuations, by native
     inspections only. `disp_eta` proves every typed term is natively the
     dispatch of its own shape openings, so shape extensionality is
-    constructive (`disp_ext`). Not yet proved: reification
-    (`s.open (disp k) ≡ k s`) and substitution naturality, which a per-shape
-    closure step needs to carry pins and runs; until then shape requests
-    are complete only as the first effect (`ShapeReply`).
+    constructive (`disp_ext`). Reification (`disp_reify`:
+    `s.open (disp k) ≡ k s`, natively, for any typed family, including the
+    rebinding layout of pair shapes) and substitution naturality
+    (`ShapeDispProofs.disp_bsubst`: substitution into the old context
+    commutes with dispatch, extended under the reply slot and each shape's
+    fresh atoms) are proved.
+  - Shape requests under a shared mixed prefix (`MixedPrefix`):
+    `prefix_shape_iff` compares two programs sharing a prefix of pinned pure
+    case tests and requests (whole, pair and sum replies), each continuing
+    with a request and a dispatch to control trees at every reply shape. The
+    requests' operator and argument are recovered from validity. The proof
+    adds a closure step `PCtx.shapeS` recording one chosen shape and keeping
+    every other branch; it is a fill congruence (dispatch congruence),
+    descends by cancelling the request at the shape's value and reifying the
+    dispatch (`disp_reify`), and reads the prefix's pins into the chosen
+    branch through the request and the dispatch (`disp_bsubst`, one pin at a
+    time). The dispatches are exchanged one shape at a time
+    (`ClosureProofs.shape_step`), each shape compared by
+    `ClosureProofs.main`; a reply type without shapes leaves the request
+    observable. In `MixedPrefix.Example`, after the pin `look(x) = inl y`
+    and the request `z ← ping(y)`, `fetch(z)` replies `(atom × atom) + atom`;
+    re-testing `look(x)` in the `inl (a, b)` branch is natively pruned
+    under the prefix (not in the open branch), and keeping `a` instead of
+    `b` separates by descent to the branch.
   - Still blocking full loop-free LetCase:
     - in the compiled control trees, observing a reply more than one level
       deep, or `let₂`/`case` of a reply that is also used whole afterwards:
-      `ShapeReply` covers these only when the shape request is the first
-      effect of both programs, since it is not yet a tree node;
+      `ShapeReply` covers these as the first effect, and `MixedPrefix` as
+      the last step of a shared prefix with control-tree branches; two
+      independently given trees with shape requests at different positions
+      are not compared, since the shape request is not a tree node;
     - non-symbol keys or arguments: nested calls, and pure call results
       bound and then used as keys;
     - bound computations returning non-symbols consumed by keys;
@@ -2032,7 +2054,9 @@ The continuation cannot jump back to its own label.
   [Sum reply](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/Frag/Sum/Thms.lean) ·
   [Any reply shape](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/ShapeReply/Thms.lean) ·
   [Nested reply](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/ShapeReply/Example/Thms.lean) ·
-  [Shape dispatch](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/ShapeClosure/Thms.lean)
+  [Shape dispatch](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/ShapeClosure/Thms.lean) ·
+  [Shape under a prefix](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/MixedPrefix/Thms.lean) ·
+  [Pinned re-test after a shape request](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/MixedPrefix/Example/Thms.lean)
 - Named free contexts, over any name type, are handled through closing; every
   primitive is still effectful. `Stop.Named.NamedValid` is the existing named
   LetIter validity `RepairedNamedLocallySmallValidity` of the embedded

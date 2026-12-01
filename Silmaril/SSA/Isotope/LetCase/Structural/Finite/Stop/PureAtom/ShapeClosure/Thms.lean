@@ -19,11 +19,16 @@ import Silmaril.Proofs.SSA.Isotope.LetCase.Structural.Finite.Stop.PureAtom.Shape
   `(atom × atom) + atom` reply two levels deep and keeps it whole, is natively
   the dispatch of its two shape openings.
 
-Scope: this is the term former for putting per-shape continuations back
-into a program. A compositional completeness theorem with shape requests
-under enclosing cases also needs the dispatch's reification
-(`s.open (disp k) ≡ k s`) and its substitution naturality, to carry pins and
-runs through a per-shape closure step; those are not proved here.
+- `disp_reify`: opening a dispatch at a shape gives that shape's
+  continuation natively, `s.open (disp k) ≡ k s`, for any typed family
+  (including the rebinding layout of pair shapes).
+
+Substitution naturality (`ShapeDispProofs.disp_bsubst`: substituting into
+the old context commutes with dispatch, the substitution extended under the
+reply slot and each shape's fresh atoms) is stated with a proof-level
+substitution extension, so it is not restated here. Both laws are consumed
+by the closure step `PCtx.shapeS` behind `prefix_shape_iff` (see
+`MixedPrefix.Thms`).
 -/
 
 public section
@@ -51,6 +56,13 @@ theorem disp_eta (R : Ty α) {n : Nat} {Γ : BoundCtx (Ty α) n} {D : Ty α} {t 
     (dt : HasType Φ Γ₀ (Γ.snoc R) t D) :
     AbortEquiv pe Γ₀ (Γ.snoc R) t (Shape.disp R Γ (fun s => s.open Γ t)) D :=
   ShapeDispProofs.disp_eta R dt
+
+/-- **Reification.** -/
+theorem disp_reify (R : Ty α) {n : Nat} {Γ : BoundCtx (Ty α) n}
+    {k : (s : Shape R) → Tm Empty Φ (s.extend Γ).1} {D : Ty α}
+    (hk : ∀ s, HasType Φ Γ₀ (s.extend Γ).2 (k s) D) (s : Shape R) :
+    LocallyNameless.Equiv pe Γ₀ (s.extend Γ).2 (s.open Γ (Shape.disp R Γ k)) (k s) D :=
+  ShapeDispProofs.disp_reify R hk s
 
 /-- **Constructive shape extensionality.** -/
 theorem disp_ext (R : Ty α) {n : Nat} {Γ : BoundCtx (Ty α) n} {D : Ty α}

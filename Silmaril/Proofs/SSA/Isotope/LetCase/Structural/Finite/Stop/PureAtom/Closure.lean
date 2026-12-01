@@ -2,6 +2,8 @@ module
 
 public import Silmaril.Proofs.SSA.Isotope.LetCase.Structural.Finite.Stop.PureAtom.DeepRecall
 public import Silmaril.Proofs.SSA.Isotope.LetCase.Structural.Finite.Stop.PureAtom.Closure.Subst
+public import Silmaril.Proofs.SSA.Isotope.LetCase.Structural.Finite.Stop.PureAtom.ShapeClosure.Disp
+public import Silmaril.Proofs.SSA.Isotope.LetCase.Structural.Finite.Stop.PureAtom.ShapeClosure.Runs
 public import Silmaril.SSA.Isotope.LetCase.Structural.Finite.Stop.PureAtom.Closure.Defs
 
 /-! # Reflection under a typed path closure
@@ -13,7 +15,11 @@ context `Δ` down to a hole at `Γ`:
 - pair request steps, each keeping the two component binders;
 - sum request steps into one branch, each keeping the reply payload binder
   and the other branch, typed. No key is pinned: the reply is an effectful
-  observation, so `c.kn` is only weakened.
+  observation, so `c.kn` is only weakened;
+- shape steps (`shapeS`): a request followed by a dispatch on the reply's
+  outer shape (`Shape.disp`), into the branch at one chosen shape `s`,
+  keeping every other branch. The path gets one binder per fresh atom of
+  `s`, and `c.kn` is weakened past them.
 Its path `c.path` records the pinned keys, and `c.kn` their known values
 (`inl`/`inr` of the payload slot), synchronized with the path.
 
@@ -23,6 +29,15 @@ Its path `c.path` records the pinned keys, and `c.kn` their known values
   subtree at the pins of its path is native.
 - `desc`: whole-program run equality descends to the hole, under every
   admissible choice compatible with the path.
+
+At a shape step, congruence is dispatch congruence; descent cancels the
+request at the shape's value (`shape_runs`: `shape_cancel` and
+`disp_reify`); reading carries each pin through the request and dispatch
+(`shape_read`: `termHP_bsubst` and `disp_bsubst`, then `known_subst`, which
+replaces a known key by its value under any context term via a one-node
+tree read through the closure). `shape_step` exchanges two dispatches one
+shape at a time under shape steps, and `shape_goal` aligns the two requests
+from runs and applies it.
 -/
 
 public section
@@ -37,12 +52,280 @@ open SumTreeProofs (tail compat Distinct build separated_tail)
 open TreeRepeatProofs (liftK lookupK lookupK_mem liftK_keys known_left_typed known_right_typed
   liftK_typed TypedK keyTerm)
 open TreePruneProofs (shape_left shape_right ShapeK scrut)
-open ControlNormalProofs (rnd rndF termP termQ termP_nil termP_termQ termQ_rnd shape_lift)
+open ControlNormalProofs (rnd rndF termP termQ termP_nil termP_termQ termQ_rnd shape_lift termHP
+  termHP_bsubst termHP_typed termP_self termP_shadow)
 
 variable {α Φ ε : Type} [HasTy Φ (Ty α)] [HasEff Φ ε] {pe : ε}
 set_option backward.isDefEq.respectTransparency false
 
 variable {d : Nat} {Δ : BoundCtx (Ty α) d} {C : Ty α}
+
+section ShapeStep
+
+/-! ### Shape steps
+
+A shape step records one chosen outer shape `s` of a request's reply. The
+request continues with a dispatch (`Shape.disp`) on the reply; the hole is
+the chosen shape's branch, and every other branch is kept unchanged. -/
+
+open Classical in
+/-- Replace one shape's continuation. -/
+@[expose] noncomputable def upd {R : Ty α} {F : Shape R → Type} (K : (s : Shape R) → F s)
+    (s : Shape R) (t : F s) : (s' : Shape R) → F s' :=
+  fun s' => if h : s = s' then h ▸ t else K s'
+
+omit [HasTy Φ (Ty α)] [HasEff Φ ε] in
+theorem upd_self {R : Ty α} {F : Shape R → Type} (K : (s : Shape R) → F s) (s : Shape R) (t : F s) :
+    upd K s t s = t := by
+  simp [upd]
+
+omit [HasTy Φ (Ty α)] [HasEff Φ ε] in
+theorem upd_ne {R : Ty α} {F : Shape R → Type} (K : (s : Shape R) → F s) {s s' : Shape R}
+    (t : F s) (h : s ≠ s') : upd K s t s' = K s' := by
+  simp [upd, h]
+
+omit [HasTy Φ (Ty α)] [HasEff Φ ε] in
+theorem upd_cases {R : Ty α} {F : Shape R → Type} {M : (s : Shape R) → F s → Prop}
+    {K : (s : Shape R) → F s} {s : Shape R} {t : F s} (h₀ : M s t) (h₁ : ∀ s', s ≠ s' → M s' (K s')) :
+    ∀ s', M s' (upd K s t s') := by
+  intro s'
+  by_cases h : s = s'
+  · subst h
+    rw [upd_self]
+    exact h₀
+  · rw [upd_ne K t h]
+    exact h₁ s' h
+
+omit [HasTy Φ (Ty α)] [HasEff Φ ε] in
+theorem upd_cases₂ {R : Ty α} {F : Shape R → Type} {M : (s : Shape R) → F s → F s → Prop}
+    {K : (s : Shape R) → F s} {s : Shape R} {t u : F s} (h₀ : M s t u)
+    (h₁ : ∀ s', s ≠ s' → M s' (K s') (K s')) : ∀ s', M s' (upd K s t s') (upd K s u s') := by
+  intro s'
+  by_cases h : s = s'
+  · subst h
+    rw [upd_self, upd_self]
+    exact h₀
+  · rw [upd_ne K t h, upd_ne K u h]
+    exact h₁ s' h
+
+/-- A dispatch with one branch updated is typed. -/
+theorem upd_typed {n : Nat} {Γ : BoundCtx (Ty α) n} {R : Ty α}
+    {K : (s : Shape R) → Tm Empty Φ (s.extend Γ).1} (dK : ∀ s', HasType Φ Γ₀ (s'.extend Γ).2 (K s') C)
+    (s : Shape R) {t : Tm Empty Φ (s.extend Γ).1} (ht : HasType Φ Γ₀ (s.extend Γ).2 t C) :
+    HasType Φ Γ₀ (Γ.snoc R) (Shape.disp R Γ (upd K s t)) C :=
+  ShapeDispProofs.disp_typed R
+    (upd_cases (M := fun s' x => HasType Φ Γ₀ (s'.extend Γ).2 x C) ht (fun s' _ => dK s'))
+
+/-- A derivation of the updated dispatch. -/
+@[expose] noncomputable def dispD {n : Nat} {Γ : BoundCtx (Ty α) n} {R : Ty α}
+    (K : (s : Shape R) → Tm Empty Φ (s.extend Γ).1) (dK : ∀ s', HasType Φ Γ₀ (s'.extend Γ).2 (K s') C)
+    (s : Shape R) {t : Tm Empty Φ (s.extend Γ).1} (e : Derivation Φ Γ₀ (s.extend Γ).2 t C) :
+    Derivation Φ Γ₀ (Γ.snoc R) (Shape.disp R Γ (upd K s t)) C :=
+  Classical.choice (Derivation.ofHasType (upd_typed dK s e.toHasType))
+
+/-- The path through a shape's fresh atom slots: one binder per atom, no pin. -/
+@[expose] def shPath : {R : Ty α} → (s : Shape R) → {n : Nat} → {Γ : BoundCtx (Ty α) n} →
+    TreePath Φ Γ → TreePath Φ (s.extend Γ).2
+  | _, .atom a, _, _, P => P.req (.base a)
+  | _, .unit, _, _, P => P
+  | _, .pair s₁ s₂, _, _, P => shPath s₁ (shPath s₂ P)
+  | _, .inl s, _, _, P => shPath s P
+  | _, .inr s, _, _, P => shPath s P
+
+/-- Known keys carried along a renaming. -/
+@[expose] def liftW {n m : Nat} {Γ : BoundCtx (Ty α) n} {Γ' : BoundCtx (Ty α) m}
+    (W : BoundCtx.Renaming Γ Γ') (Kn : List (Query Φ Γ × Tm Empty Φ n)) :
+    List (Query Φ Γ' × Tm Empty Φ m) :=
+  Kn.map fun p => (p.1.rename W, p.2.rename W.toFun)
+
+omit [HasEff Φ ε] in
+theorem symbol_rename_id {n : Nat} {Γ : BoundCtx (Ty α) n} {A : Ty α} (v : Symbol Γ A) :
+    v.rename (BoundCtx.Renaming.id Γ) = v := by
+  induction v with
+  | var => rfl
+  | unit => rfl
+  | pair a b iha ihb => simp only [Symbol.rename, iha, ihb]
+  | inl a ih => simp only [Symbol.rename, ih]
+  | inr a ih => simp only [Symbol.rename, ih]
+
+omit [HasEff Φ ε] in
+theorem shPath_keys : {R : Ty α} → (s : Shape R) → {n : Nat} → {Γ : BoundCtx (Ty α) n} →
+    (P : TreePath Φ Γ) → (shPath s P).keys = P.keys.map (Query.rename (s.weaken Γ))
+  | _, .atom _, _, _, _ => rfl
+  | _, .unit, _, _, P => by
+    change P.keys = P.keys.map (Query.rename (BoundCtx.Renaming.id _))
+    conv => lhs; rw [← List.map_id P.keys]
+    refine List.map_congr_left (fun q _ => ?_)
+    change q = ⟨q.op, q.arg.rename _⟩
+    rw [symbol_rename_id]
+  | _, .pair s₁ s₂, _, _, P => by
+    change (shPath s₁ (shPath s₂ P)).keys = _
+    rw [shPath_keys s₁, shPath_keys s₂, List.map_map]
+    refine List.map_congr_left (fun q _ => ?_)
+    exact TestBasisProofs.query_rename_comp _ _ q
+  | _, .inl s, _, _, P => shPath_keys s P
+  | _, .inr s, _, _, P => shPath_keys s P
+
+omit [HasTy Φ (Ty α)] [HasEff Φ ε] in
+theorem cpull_id {n : Nat} {Γ : BoundCtx (Ty α) n} (ρ : BoundEnv (CVal α Φ) Γ) :
+    MixedProofs.cpullEnv (BoundCtx.Renaming.id Γ) ρ = ρ :=
+  funext fun _ => cast_eq _ _
+
+omit [HasTy Φ (Ty α)] [HasEff Φ ε] in
+theorem cpull_succ {n : Nat} {Γ : BoundCtx (Ty α) n} {X : Ty α} (ρ : BoundEnv (CVal α Φ) (Γ.snoc X)) :
+    MixedProofs.cpullEnv (BoundCtx.Renaming.succ Γ X) ρ = tail ρ :=
+  funext fun _ => cast_eq _ _
+
+/-- A shape path is compatible exactly where the path below it is, at the
+environment read back through the shape. -/
+theorem compat_shPath {ch : Choice α Φ} : {R : Ty α} → (s : Shape R) → {n : Nat} →
+    {Γ : BoundCtx (Ty α) n} → (P : TreePath Φ Γ) → (ρ : BoundEnv (CVal α Φ) (s.extend Γ).2) →
+      compat pe (shPath s P) ch ρ → compat pe P ch (MixedProofs.cpullEnv (s.weaken Γ) ρ)
+  | _, .atom _, _, _, P, ρ, h => by
+    change compat pe P ch (MixedProofs.cpullEnv (BoundCtx.Renaming.succ _ _) ρ)
+    rw [cpull_succ]
+    exact h
+  | _, .unit, _, _, P, ρ, h => by
+    change compat pe P ch (MixedProofs.cpullEnv (BoundCtx.Renaming.id _) ρ)
+    rw [cpull_id]
+    exact h
+  | _, .pair s₁ s₂, _, Γ, P, ρ, h => by
+    have := compat_shPath s₂ P _ (compat_shPath s₁ (shPath s₂ P) ρ h)
+    change compat pe P ch (MixedProofs.cpullEnv ((s₂.weaken Γ).comp (s₁.weaken _)) ρ)
+    rw [SpineAlignProofs.cpull_comp]
+    exact this
+  | _, .inl s, _, _, P, ρ, h => compat_shPath s P ρ h
+  | _, .inr s, _, _, P, ρ, h => compat_shPath s P ρ h
+
+omit [HasEff Φ ε] in
+theorem distinct_shPath : {R : Ty α} → (s : Shape R) → {n : Nat} → {Γ : BoundCtx (Ty α) n} →
+    (P : TreePath Φ Γ) → Distinct (shPath s P) → Distinct P
+  | _, .atom _, _, _, _, h => h
+  | _, .unit, _, _, _, h => h
+  | _, .pair s₁ s₂, _, _, P, h => distinct_shPath s₂ P (distinct_shPath s₁ _ h)
+  | _, .inl s, _, _, P, h => distinct_shPath s P h
+  | _, .inr s, _, _, P, h => distinct_shPath s P h
+
+omit [HasEff Φ ε] in
+theorem liftW_keys {n m : Nat} {Γ : BoundCtx (Ty α) n} {Γ' : BoundCtx (Ty α) m}
+    (W : BoundCtx.Renaming Γ Γ') (Kn : List (Query Φ Γ × Tm Empty Φ n)) :
+    (liftW W Kn).map Prod.fst = (Kn.map Prod.fst).map (Query.rename W) := by
+  simp only [liftW, List.map_map]
+  rfl
+
+omit [HasEff Φ ε] in
+theorem liftW_typed {n m : Nat} {Γ : BoundCtx (Ty α) n} {Γ' : BoundCtx (Ty α) m}
+    (W : BoundCtx.Renaming Γ Γ') {Kn : List (Query Φ Γ × Tm Empty Φ n)} (hK : TypedK Kn) :
+    TypedK (liftW W Kn) := by
+  intro p hp
+  simp only [liftW, List.mem_map] at hp
+  obtain ⟨p₀, hp₀, rfl⟩ := hp
+  exact (hK p₀ hp₀).rename W
+
+omit [HasEff Φ ε] in
+theorem liftW_shape {n m : Nat} {Γ : BoundCtx (Ty α) n} {Γ' : BoundCtx (Ty α) m}
+    (W : BoundCtx.Renaming Γ Γ') {Kn : List (Query Φ Γ × Tm Empty Φ n)} (hK : ShapeK Kn) :
+    ShapeK (liftW W Kn) := by
+  intro p hp
+  simp only [liftW, List.mem_map] at hp
+  obtain ⟨p₀, hp₀, rfl⟩ := hp
+  obtain ⟨A', B', j, ht, hv⟩ := hK p₀ hp₀
+  refine ⟨A', B', W.toFun j, ht, ?_⟩
+  rcases hv with ⟨hv, hj⟩ | ⟨hv, hj⟩
+  · exact .inl ⟨by rw [hv]; rfl, (W.typed j).trans hj⟩
+  · exact .inr ⟨by rw [hv]; rfl, (W.typed j).trans hj⟩
+
+theorem liftW_pure {n m : Nat} {Γ : BoundCtx (Ty α) n} {Γ' : BoundCtx (Ty α) m}
+    (W : BoundCtx.Renaming Γ Γ') {Kn : List (Query Φ Γ × Tm Empty Φ n)}
+    (hK : ∀ p ∈ Kn, IsPure pe p.1.op) : ∀ p ∈ liftW W Kn, IsPure pe p.1.op := by
+  intro p hp
+  simp only [liftW, List.mem_map] at hp
+  obtain ⟨p₀, hp₀, rfl⟩ := hp
+  exact hK p₀ hp₀
+
+theorem liftK_pure {n : Nat} {Γ : BoundCtx (Ty α) n} (X : Ty α) {Kn : List (Query Φ Γ × Tm Empty Φ n)}
+    (hK : ∀ p ∈ Kn, IsPure pe p.1.op) : ∀ p ∈ liftK X Kn, IsPure pe p.1.op := by
+  intro p hp
+  simp only [liftK, List.mem_map] at hp
+  obtain ⟨p₀, hp₀, rfl⟩ := hp
+  exact hK p₀ hp₀
+
+omit [HasEff Φ ε] in
+theorem lookupK_skip {n : Nat} {Γ : BoundCtx (Ty α) n} :
+    (L M : List (Query Φ Γ × Tm Empty Φ n)) → {k : Query Φ Γ} → k ∉ L.map Prod.fst →
+      lookupK (L ++ M) k = lookupK M k
+  | [], _, _, _ => rfl
+  | p :: L, M, k, h => by
+    have hp : p.1 ≠ k := fun e => h (by rw [← e]; exact List.mem_cons_self ..)
+    simp only [List.cons_append, lookupK, hp, ↓reduceIte]
+    exact lookupK_skip L M (fun hm => h (List.mem_cons_of_mem _ hm))
+
+/-- **Shape cancellation for a dispatch.** Equal runs of a request followed by
+two dispatches, read back through a shape, give equal runs of the two
+dispatches' branches at that shape: the pending request is cancelled at the
+shape's value (`shape_cancel`) and each opening is reified (`disp_reify`). -/
+theorem shape_runs {ch : Choice α Φ} (htot : ChoiceTotal pe ch) {n : Nat} {Γ : BoundCtx (Ty α) n}
+    {g : Φ} (hg : ¬ IsPure pe g) (a : Symbol Γ (instrSrc (τ := Ty α) g)) {D : Ty α}
+    {k₁ k₂ : (s : Shape (instrTrg (τ := Ty α) g)) → Tm Empty Φ (s.extend Γ).1}
+    (hk₁ : ∀ s, HasType Φ Γ₀ (s.extend Γ).2 (k₁ s) D) (hk₂ : ∀ s, HasType Φ Γ₀ (s.extend Γ).2 (k₂ s) D)
+    (d₁ : Derivation Φ Γ₀ (Γ.snoc (instrTrg (τ := Ty α) g)) (Shape.disp _ Γ k₁) D)
+    (d₂ : Derivation Φ Γ₀ (Γ.snoc (instrTrg (τ := Ty α) g)) (Shape.disp _ Γ k₂) D)
+    (s : Shape (instrTrg (τ := Ty α) g)) {x₁ x₂ : Tm Empty Φ (s.extend Γ).1}
+    (e₁ : Derivation Φ Γ₀ (s.extend Γ).2 x₁ D) (e₂ : Derivation Φ Γ₀ (s.extend Γ).2 x₂ D)
+    (hx₁ : k₁ s = x₁) (hx₂ : k₂ s = x₂) (ρ : BoundEnv (CVal α Φ) (s.extend Γ).2) (sep : Separated ρ)
+    (h : mrun (choiceModel pe ch) (.let₁ (.op (f := g) a.derivation) d₁) (MixedProofs.cpullEnv (s.weaken Γ) ρ) =
+      mrun (choiceModel pe ch) (.let₁ (.op (f := g) a.derivation) d₂) (MixedProofs.cpullEnv (s.weaken Γ) ρ)) :
+    mrun (choiceModel pe ch) e₁ ρ = mrun (choiceModel pe ch) e₂ ρ := by
+  subst hx₁ hx₂
+  let o₁ : Derivation Φ Γ₀ _ (s.open Γ (Shape.disp _ Γ k₁)) D :=
+    Classical.choice (Derivation.ofHasType (s.open_typed d₁.toHasType))
+  let o₂ : Derivation Φ Γ₀ _ (s.open Γ (Shape.disp _ Γ k₂)) D :=
+    Classical.choice (Derivation.ofHasType (s.open_typed d₂.toHasType))
+  have mid := ShapeReplyProofs.shape_cancel htot hg a d₁ d₂ s o₁ o₂ ρ sep h
+  exact (ReplyQueryProofs.choiceRuns_of_abortEquiv e₁ o₁
+      (.equiv (ShapeDispProofs.disp_reify _ hk₁ s).symm) ch htot ρ sep).trans
+    (mid.trans (ReplyQueryProofs.choiceRuns_of_abortEquiv o₂ e₂
+      (.equiv (ShapeDispProofs.disp_reify _ hk₂ s)) ch htot ρ sep))
+
+end ShapeStep
+
+section SumEta
+
+/-- Inspecting a whole sum reply on its `inl` branch: the reply slot becomes
+`inl x`. -/
+@[expose] def inlSub (n : Nat) : Fin (n + 1) → Tm Empty Φ (n + 1) :=
+  Fin.cases (.inl (.bv 0)) (fun i => .bv i.succ)
+
+/-- The `inr` branch: the reply slot becomes `inr y`. -/
+@[expose] def inrSub (n : Nat) : Fin (n + 1) → Tm Empty Φ (n + 1) :=
+  Fin.cases (.inr (.bv 0)) (fun i => .bv i.succ)
+
+/-- **Sum-reply eta.** A request whose sum reply is bound whole is natively
+the sum request whose branches read the reply slot as `inl x` and `inr y`:
+`caseEta`, `bindLetCase` and `letBeta`. The request stays first. -/
+theorem sum_eta {n : Nat} {Γ : BoundCtx (Ty α) n} (g : Φ) (a : Symbol Γ (instrSrc (τ := Ty α) g))
+    {A B : Ty α} (htrg : instrTrg (τ := Ty α) g = .coprod A B) {T : Tm Empty Φ (n + 1)} {D : Ty α}
+    (hT : HasType Φ Γ₀ (Γ.snoc (instrTrg (τ := Ty α) g)) T D) :
+    Equiv pe Γ₀ Γ (.let₁ (.op g a.term) T)
+      (.case (.op g a.term) (T.bsubst (inlSub n)) (T.bsubst (inrSub n))) D := by
+  have ho : HasType Φ Γ₀ Γ (.op g a.term) (.coprod A B) := (opDerivation htrg a.derivation).toHasType
+  rw [htrg] at hT
+  have hl : HasType Φ Γ₀ (Γ.snoc A) (.inl (.bv 0)) (.coprod A B) := .inl .bv
+  have hr : HasType Φ Γ₀ (Γ.snoc B) (.inr (.bv 0)) (.coprod A B) := .inr .bv
+  have bl : Tm.instantiate (Tm.underBinder T) (.inl (.bv 0)) = T.bsubst (inlSub n) := by
+    unfold Tm.instantiate Tm.underBinder
+    rw [Tm.bsubst_rename]
+    exact Tm.bsubst_congr (fun i => Fin.cases rfl (fun _ => rfl) i) T
+  have br : Tm.instantiate (Tm.underBinder T) (.inr (.bv 0)) = T.bsubst (inrSub n) := by
+    unfold Tm.instantiate Tm.underBinder
+    rw [Tm.bsubst_rename]
+    exact Tm.bsubst_congr (fun i => Fin.cases rfl (fun _ => rfl) i) T
+  rw [← bl, ← br]
+  exact ((Equiv.let₁ (Equiv.caseEta ho).symm (.refl hT)).trans (Equiv.bindLetCase ho hl hr hT)).trans
+    (Equiv.case (.refl ho) (Equiv.letBeta (.inl .bv) hl hT.underBinder)
+      (Equiv.letBeta (.inr .bv) hr hT.underBinder))
+
+end SumEta
 
 /-- A typed path closure from the root `Δ` to a hole at `Γ`. -/
 inductive PCtx (Φ : Type) [HasTy Φ (Ty α)] (Δ : BoundCtx (Ty α) d) (C : Ty α) :
@@ -69,11 +352,18 @@ inductive PCtx (Φ : Type) [HasTy Φ (Ty α)] (Δ : BoundCtx (Ty α) d) (C : Ty 
       (a : Symbol Γ (instrSrc (τ := Ty α) g)) {A B : Ty α}
       (htrg : instrTrg (τ := Ty α) g = .coprod A B) (L : Tm Empty Φ (n + 1))
       (dL : Derivation Φ Γ₀ (Γ.snoc A) L C) : PCtx Φ Δ C (Γ.snoc B)
+  /-- One chosen outer shape `s` of a request's reply. The request is followed
+  by a dispatch on the reply; the hole is the branch at `s`, and `K` gives the
+  other branches, kept unchanged. -/
+  | shapeS {n : Nat} {Γ : BoundCtx (Ty α) n} (c : PCtx Φ Δ C Γ) (g : Φ)
+      (a : Symbol Γ (instrSrc (τ := Ty α) g)) (s : Shape (instrTrg (τ := Ty α) g))
+      (K : (s' : Shape (instrTrg (τ := Ty α) g)) → Tm Empty Φ (s'.extend Γ).1)
+      (dK : ∀ s', HasType Φ Γ₀ (s'.extend Γ).2 (K s') C) : PCtx Φ Δ C (s.extend Γ).2
 
 namespace PCtx
 
 /-- The whole program with `t` in the hole. -/
-@[expose] def fill : {n : Nat} → {Γ : BoundCtx (Ty α) n} → PCtx Φ Δ C Γ → Tm Empty Φ n → Tm Empty Φ d
+@[expose] noncomputable def fill : {n : Nat} → {Γ : BoundCtx (Ty α) n} → PCtx Φ Δ C Γ → Tm Empty Φ n → Tm Empty Φ d
   | _, _, .root, t => t
   | _, _, .left c f arg _ R _, t => c.fill (.case (.op f arg.term) t R)
   | _, _, .right c f arg _ L _, t => c.fill (.case (.op f arg.term) L t)
@@ -81,8 +371,10 @@ namespace PCtx
   | _, _, .pair c g a _, t => c.fill (.let₂ (.op g a.term) t)
   | _, _, .sumL c g a _ R _, t => c.fill (.case (.op g a.term) t R)
   | _, _, .sumR c g a _ L _, t => c.fill (.case (.op g a.term) L t)
+  | _, _, .shapeS (Γ := Γ) c g a s K _, t =>
+      c.fill (.let₁ (.op g a.term) (Shape.disp _ Γ (upd K s t)))
 
-@[expose] def fillD : {n : Nat} → {Γ : BoundCtx (Ty α) n} → (c : PCtx Φ Δ C Γ) → {t : Tm Empty Φ n} →
+@[expose] noncomputable def fillD : {n : Nat} → {Γ : BoundCtx (Ty α) n} → (c : PCtx Φ Δ C Γ) → {t : Tm Empty Φ n} →
     Derivation Φ Γ₀ Γ t C → Derivation Φ Γ₀ Δ (c.fill t) C
   | _, _, .root, _, e => e
   | _, _, .left c _ arg htrg _ dR, _, e => c.fillD (.case (opDerivation htrg arg.derivation) e dR)
@@ -91,6 +383,7 @@ namespace PCtx
   | _, _, .pair c _ a htrg, _, e => c.fillD (.let₂ (opDerivation htrg a.derivation) e)
   | _, _, .sumL c _ a htrg _ dR, _, e => c.fillD (.case (opDerivation htrg a.derivation) e dR)
   | _, _, .sumR c _ a htrg _ dL, _, e => c.fillD (.case (opDerivation htrg a.derivation) dL e)
+  | _, _, .shapeS c g a s K dK, _, e => c.fillD (.let₁ (.op (f := g) a.derivation) (dispD K dK s e))
 
 /-- The pinned keys of the closure. -/
 @[expose] def path : {n : Nat} → {Γ : BoundCtx (Ty α) n} → PCtx Φ Δ C Γ → TreePath Φ Γ
@@ -101,6 +394,7 @@ namespace PCtx
   | _, _, .pair c _ _ (A := A) (B := B) _ => (c.path.req A).req B
   | _, _, .sumL c _ _ (A := A) _ _ _ => c.path.req A
   | _, _, .sumR c _ _ (B := B) _ _ _ => c.path.req B
+  | _, _, .shapeS c _ _ s _ _ => shPath s c.path
 
 /-- The known values of the pinned keys. -/
 @[expose] def kn : {n : Nat} → {Γ : BoundCtx (Ty α) n} → PCtx Φ Δ C Γ → List (Query Φ Γ × Tm Empty Φ n)
@@ -113,6 +407,7 @@ namespace PCtx
   | _, _, .pair c _ _ (A := A) (B := B) _ => liftK B (liftK A c.kn)
   | _, _, .sumL c _ _ (A := A) _ _ _ => liftK A c.kn
   | _, _, .sumR c _ _ (B := B) _ _ _ => liftK B c.kn
+  | _, _, .shapeS (Γ := Γ) c _ _ s _ _ => liftW (s.weaken Γ) c.kn
 
 /-- Case keys are declared pure and requests are effectful. -/
 @[expose] def OK (pe : ε) : {n : Nat} → {Γ : BoundCtx (Ty α) n} → PCtx Φ Δ C Γ → Prop
@@ -123,6 +418,7 @@ namespace PCtx
   | _, _, .pair c g _ _ => ¬ IsPure pe g ∧ c.OK pe
   | _, _, .sumL c g _ _ _ _ => ¬ IsPure pe g ∧ c.OK pe
   | _, _, .sumR c g _ _ _ _ => ¬ IsPure pe g ∧ c.OK pe
+  | _, _, .shapeS c g _ _ _ _ => ¬ IsPure pe g ∧ c.OK pe
 
 omit [HasEff Φ ε] in
 theorem kn_keys : {n : Nat} → {Γ : BoundCtx (Ty α) n} → (c : PCtx Φ Δ C Γ) →
@@ -148,6 +444,9 @@ theorem kn_keys : {n : Nat} → {Γ : BoundCtx (Ty α) n} → (c : PCtx Φ Δ C 
   | _, _, .sumR c _ _ _ _ _ => by
     change (liftK _ c.kn).map Prod.fst = c.path.keys.map _
     rw [liftK_keys, kn_keys c]
+  | _, _, .shapeS c _ _ s _ _ => by
+    change (liftW _ c.kn).map Prod.fst = (shPath s c.path).keys
+    rw [liftW_keys, kn_keys c, shPath_keys]
 
 omit [HasEff Φ ε] in
 theorem kn_typed : {n : Nat} → {Γ : BoundCtx (Ty α) n} → (c : PCtx Φ Δ C Γ) → TypedK c.kn
@@ -158,6 +457,7 @@ theorem kn_typed : {n : Nat} → {Γ : BoundCtx (Ty α) n} → (c : PCtx Φ Δ C
   | _, _, .pair c _ _ _ => liftK_typed _ (liftK_typed _ (kn_typed c))
   | _, _, .sumL c _ _ _ _ _ => liftK_typed _ (kn_typed c)
   | _, _, .sumR c _ _ _ _ _ => liftK_typed _ (kn_typed c)
+  | _, _, .shapeS c _ _ _ _ _ => liftW_typed _ (kn_typed c)
 
 omit [HasEff Φ ε] in
 theorem kn_shape : {n : Nat} → {Γ : BoundCtx (Ty α) n} → (c : PCtx Φ Δ C Γ) → ShapeK c.kn
@@ -168,6 +468,29 @@ theorem kn_shape : {n : Nat} → {Γ : BoundCtx (Ty α) n} → (c : PCtx Φ Δ C
   | _, _, .pair c _ _ _ => shape_lift _ (shape_lift _ (kn_shape c))
   | _, _, .sumL c _ _ _ _ _ => shape_lift _ (kn_shape c)
   | _, _, .sumR c _ _ _ _ _ => shape_lift _ (kn_shape c)
+  | _, _, .shapeS c _ _ _ _ _ => liftW_shape _ (kn_shape c)
+
+/-- Pinned keys are declared pure. -/
+theorem kn_pure : {n : Nat} → {Γ : BoundCtx (Ty α) n} → (c : PCtx Φ Δ C Γ) → c.OK pe →
+    ∀ p ∈ c.kn, IsPure pe p.1.op
+  | _, _, .root, _ => fun _ h => by cases h
+  | _, _, .left c _ _ _ _ _, hc => fun p hp => by
+    rcases List.mem_append.mp hp with hp | hp
+    · exact liftK_pure _ (kn_pure c hc.2) p hp
+    · rw [List.mem_singleton] at hp
+      subst hp
+      exact hc.1
+  | _, _, .right c _ _ _ _ _, hc => fun p hp => by
+    rcases List.mem_append.mp hp with hp | hp
+    · exact liftK_pure _ (kn_pure c hc.2) p hp
+    · rw [List.mem_singleton] at hp
+      subst hp
+      exact hc.1
+  | _, _, .req c _ _, hc => liftK_pure _ (kn_pure c hc.2)
+  | _, _, .pair c _ _ _, hc => liftK_pure _ (liftK_pure _ (kn_pure c hc.2))
+  | _, _, .sumL c _ _ _ _ _, hc => liftK_pure _ (kn_pure c hc.2)
+  | _, _, .sumR c _ _ _ _ _, hc => liftK_pure _ (kn_pure c hc.2)
+  | _, _, .shapeS c _ _ _ _ _, hc => liftW_pure _ (kn_pure c hc.2)
 
 /-- Filling is a native congruence. -/
 theorem fill_equiv : {n : Nat} → {Γ : BoundCtx (Ty α) n} → (c : PCtx Φ Δ C Γ) →
@@ -185,6 +508,11 @@ theorem fill_equiv : {n : Nat} → {Γ : BoundCtx (Ty α) n} → (c : PCtx Φ Δ
     fill_equiv c (Equiv.case (.refl (opDerivation htrg a.derivation).toHasType) h (.refl dR.toHasType))
   | _, _, .sumR c _ a htrg _ dL, _, _, h =>
     fill_equiv c (Equiv.case (.refl (opDerivation htrg a.derivation).toHasType) (.refl dL.toHasType) h)
+  | _, _, .shapeS (Γ := Γ) c g a _ _ dK, _, _, h =>
+    fill_equiv c (Equiv.let₁ (.refl (ControlLeavesProofs.reqTyped g a))
+      (ShapeDispProofs.disp_congr_equiv _
+        (upd_cases₂ (M := fun s' x y => Equiv pe Γ₀ (s'.extend Γ).2 x y C) h
+          (fun s' _ => .refl (dK s')))))
 
 theorem fill_abort : {n : Nat} → {Γ : BoundCtx (Ty α) n} → (c : PCtx Φ Δ C Γ) →
     {t u : Tm Empty Φ n} → AbortEquiv pe Γ₀ Γ t u C → AbortEquiv pe Γ₀ Δ (c.fill t) (c.fill u) C
@@ -201,6 +529,10 @@ theorem fill_abort : {n : Nat} → {Γ : BoundCtx (Ty α) n} → (c : PCtx Φ Δ
     fill_abort c (ControlTreeProofs.sum_congr a htrg h (Refinement.refl dR.toHasType))
   | _, _, .sumR c _ a htrg _ dL, _, _, h =>
     fill_abort c (ControlTreeProofs.sum_congr a htrg (Refinement.refl dL.toHasType) h)
+  | _, _, .shapeS (Γ := Γ) c _ a _ _ dK, _, _, h =>
+    fill_abort c (ReplyQueryProofs.request_congr a (ShapeDispProofs.disp_congr _
+      (upd_cases₂ (M := fun s' x y => AbortEquiv pe Γ₀ (s'.extend Γ).2 x y C) h
+        (fun s' _ => Refinement.refl (dK s')))))
 
 omit [HasTy Φ (Ty α)] [HasEff Φ ε] in
 private theorem env_snoc_eta {n : Nat} {Γ : BoundCtx (Ty α) n} {X : Ty α}
@@ -256,6 +588,14 @@ theorem desc : {n : Nat} → {Γ : BoundCtx (Ty α) n} → (c : PCtx Φ Δ C Γ)
     ControlTreeProofs.sum_right hc.1 a htrg dL dL e₁ e₂ ρ
       (desc c hc.2 (.case (opDerivation htrg a.derivation) dL e₁)
         (.case (opDerivation htrg a.derivation) dL e₂) H ch htot (tail ρ) (separated_tail sep) hcp)
+  | _, _, .shapeS (Γ := Γ) c g a s K dK, hc, _, _, e₁, e₂, H, ch, htot, ρ, sep, hcp =>
+    shape_runs htot hc.1 a
+      (upd_cases (M := fun s' x => HasType Φ Γ₀ (s'.extend Γ).2 x C) e₁.toHasType (fun s' _ => dK s'))
+      (upd_cases (M := fun s' x => HasType Φ Γ₀ (s'.extend Γ).2 x C) e₂.toHasType (fun s' _ => dK s'))
+      (dispD K dK s e₁) (dispD K dK s e₂) s e₁ e₂ (upd_self K s _) (upd_self K s _) ρ sep
+      (desc c hc.2 (.let₁ (.op (f := g) a.derivation) (dispD K dK s e₁))
+        (.let₁ (.op (f := g) a.derivation) (dispD K dK s e₂)) H ch htot _
+        (MixedProofs.separated_pull _ (Shape.weaken_injective s Γ) sep) (compat_shPath s c.path ρ hcp))
 
 /-- Native equality under the closure gives equal hole runs on the path. -/
 theorem desc_abort {n : Nat} {Γ : BoundCtx (Ty α) n} (c : PCtx Φ Δ C Γ) (hc : c.OK pe)
@@ -272,6 +612,191 @@ private theorem scrut_fresh {n : Nat} {Γ : BoundCtx (Ty α) n} {Kn : List (Quer
   rcases hlk : lookupK Kn x with _ | v
   · rfl
   · exact absurd (List.mem_map_of_mem (f := Prod.fst) (lookupK_mem hlk)) hx
+
+/-- **One known key, under any context term.** If the closure's reading is
+native, a known key may be replaced by its known value anywhere: the key
+`k` is bound by `letBeta`, inspected by sum-reply eta, read through the
+closure as a one-node tree, and the known injection reduces by `caseBeta`.
+-/
+theorem known_subst {n : Nat} {Γ : BoundCtx (Ty α) n} (c : PCtx Φ Δ C Γ)
+    (hr : ∀ (T : ControlTree Φ Γ) (F : T.Fill C),
+      Equiv pe Γ₀ Δ (c.fill (T.term F)) (c.fill (termP T F c.kn)) C)
+    {k : Query Φ Γ} {v : Tm Empty Φ n} (hk : lookupK c.kn k = some v) (hpure : IsPure pe k.op)
+    {Z : Tm Empty Φ (n + 1)} (hZ : HasType Φ Γ₀ (Γ.snoc (instrTrg (τ := Ty α) k.op)) Z C) :
+    Equiv pe Γ₀ Δ (c.fill (Z.instantiate (keyTerm k))) (c.fill (Z.instantiate v)) C := by
+  obtain ⟨A, B, j, htrg, hv⟩ := c.kn_shape _ (lookupK_mem hk)
+  have ho : HasType Φ Γ₀ Γ (keyTerm k) (instrTrg (τ := Ty α) k.op) :=
+    (Derivation.op (f := k.op) k.arg.derivation : Derivation Φ Γ₀ Γ _ _).toHasType
+  have E1 : Equiv pe Γ₀ Γ (Z.instantiate (keyTerm k)) (.let₁ (keyTerm k) Z) C :=
+    (Equiv.letBeta (.op hpure (Bool.BoolProofs.symbol_pure k.arg)) ho hZ).symm
+  have E2 := sum_eta (pe := pe) k.op k.arg htrg hZ
+  have hZ' := hZ
+  rw [htrg] at hZ'
+  have tl : HasType Φ Γ₀ (Γ.snoc A) (Z.bsubst (inlSub n)) C :=
+    hZ'.bsubst (fun i => by
+      cases i using Fin.cases with
+      | zero => exact .inl .bv
+      | succ i => exact .bv)
+  have tr : HasType Φ Γ₀ (Γ.snoc B) (Z.bsubst (inrSub n)) C :=
+    hZ'.bsubst (fun i => by
+      cases i using Fin.cases with
+      | zero => exact .inr .bv
+      | succ i => exact .bv)
+  let S : ControlTree Φ Γ := .node k.op k.arg htrg .leaf .leaf
+  let G : S.Fill C :=
+    ((⟨0, Fin.elim0, _, Classical.choice (Derivation.ofHasType tl)⟩ : LeafFill Φ _ C),
+      (⟨0, Fin.elim0, _, Classical.choice (Derivation.ofHasType tr)⟩ : LeafFill Φ _ C))
+  have R := hr S G
+  change Equiv pe Γ₀ Δ (c.fill (.case (.op k.op k.arg.term) (Z.bsubst (inlSub n)) (Z.bsubst (inrSub n))))
+    (c.fill (.case (scrut c.kn ⟨k.op, k.arg⟩) (Z.bsubst (inlSub n)) (Z.bsubst (inrSub n)))) C at R
+  have hs : scrut c.kn ⟨k.op, k.arg⟩ = v := by
+    change (lookupK c.kn k).getD _ = v
+    rw [hk]
+    rfl
+  rw [hs] at R
+  refine (fill_equiv c (E1.trans E2)).trans (R.trans (fill_equiv c ?_))
+  rcases hv with ⟨hv, hj⟩ | ⟨hv, hj⟩
+  · subst hv
+    have hb : HasType Φ Γ₀ Γ (.bv j : Tm Empty Φ n) A := hj ▸ .bv
+    have heq : (Z.bsubst (inlSub n)).instantiate (.bv j) = Z.instantiate (.inl (.bv j)) := by
+      unfold Tm.instantiate
+      rw [Tm.bsubst_comp]
+      exact Tm.bsubst_congr (fun i => Fin.cases rfl (fun _ => rfl) i) Z
+    rw [← heq]
+    exact (Equiv.caseBetaL hb tl tr).trans (Equiv.letBeta .bv hb tl)
+  · subst hv
+    have hb : HasType Φ Γ₀ Γ (.bv j : Tm Empty Φ n) B := hj ▸ .bv
+    have heq : (Z.bsubst (inrSub n)).instantiate (.bv j) = Z.instantiate (.inr (.bv j)) := by
+      unfold Tm.instantiate
+      rw [Tm.bsubst_comp]
+      exact Tm.bsubst_congr (fun i => Fin.cases rfl (fun _ => rfl) i) Z
+    rw [← heq]
+    exact (Equiv.caseBetaR hb tl tr).trans (Equiv.letBeta .bv hb tr)
+
+omit [HasTy Φ (Ty α)] [HasEff Φ ε] in
+theorem extendRen_fix : {R : Ty α} → (s : Shape R) → {n : Nat} → {Γ : BoundCtx (Ty α) n} →
+    (ρ : BoundCtx.Renaming Γ Γ) → (∀ i, ρ.toFun i = i) → ∀ x, (s.extendRen ρ).toFun x = x
+  | _, .atom _, _, _, ρ, h, x => by
+    refine Fin.cases rfl (fun j => ?_) x
+    change Fin.succ (ρ.toFun j) = j.succ
+    rw [h]
+  | _, .unit, _, _, _, h, x => h x
+  | _, .pair s₁ s₂, _, _, ρ, h, x => extendRen_fix s₁ (s₂.extendRen ρ) (extendRen_fix s₂ ρ h) x
+  | _, .inl s, _, _, ρ, h, x => extendRen_fix s ρ h x
+  | _, .inr s, _, _, ρ, h, x => extendRen_fix s ρ h x
+
+omit [HasTy Φ (Ty α)] [HasEff Φ ε] in
+theorem extSub_bv : {R : Ty α} → (s : Shape R) → {n : Nat} → (Γ : BoundCtx (Ty α) n) →
+    ∀ x, ShapeDispProofs.extSub (Φ := Φ) s Γ Γ Tm.bv x = .bv x
+  | _, .atom _, _, _, x => Fin.cases rfl (fun _ => rfl) x
+  | _, .unit, _, _, _ => rfl
+  | _, .pair s₁ s₂, _, Γ, x => by
+    change ShapeDispProofs.extSub s₁ _ _ (ShapeDispProofs.extSub s₂ Γ Γ Tm.bv) x = _
+    rw [show ShapeDispProofs.extSub (Φ := Φ) s₂ Γ Γ Tm.bv = Tm.bv from funext (extSub_bv s₂ Γ)]
+    exact extSub_bv s₁ _ x
+  | _, .inl s, _, Γ, x => extSub_bv s Γ x
+  | _, .inr s, _, Γ, x => extSub_bv s Γ x
+
+omit [HasTy Φ (Ty α)] [HasEff Φ ε] in
+/-- Substituting for a fresh older slot cancels its weakening under a shape. -/
+theorem extSub_succ {R : Ty α} (s : Shape R) {n : Nat} (Γ : BoundCtx (Ty α) n) (X : Ty α)
+    (z : Tm Empty Φ n) (x : Fin (s.extend Γ).1) :
+    ShapeDispProofs.extSub s (Γ.snoc X) Γ (Fin.cases z Tm.bv)
+      ((s.extendRen (BoundCtx.Renaming.succ Γ X)).toFun x) = .bv x := by
+  rw [ShapeDispProofs.extSub_extendRen s (BoundCtx.Renaming.succ Γ X) (BoundCtx.Renaming.id Γ)
+    Tm.bv (Fin.cases z Tm.bv) (fun _ => rfl) x, extSub_bv]
+  change Tm.bv ((s.extendRen (BoundCtx.Renaming.id Γ)).toFun x) = _
+  rw [extendRen_fix s _ (fun _ => rfl)]
+
+/-- **Pins through a shape step.** The closure's known keys, weakened past the
+shape's fresh atoms, read the chosen branch natively, with every other branch
+unchanged. One pin at a time: the branch is abstracted over the pinned key's
+value (`termHP`), the request and dispatch are substituted through by
+`disp_bsubst`, and `known_subst` replaces the key by its known value. -/
+theorem shape_read {n : Nat} {Γ : BoundCtx (Ty α) n} (c : PCtx Φ Δ C Γ) (hc : c.OK pe)
+    (hr : ∀ (T : ControlTree Φ Γ) (F : T.Fill C),
+      Equiv pe Γ₀ Δ (c.fill (T.term F)) (c.fill (termP T F c.kn)) C)
+    (g : Φ) (a : Symbol Γ (instrSrc (τ := Ty α) g)) (s : Shape (instrTrg (τ := Ty α) g))
+    (K : (s' : Shape (instrTrg (τ := Ty α) g)) → Tm Empty Φ (s'.extend Γ).1)
+    (dK : ∀ s', HasType Φ Γ₀ (s'.extend Γ).2 (K s') C) (T : ControlTree Φ (s.extend Γ).2)
+    (F : T.Fill C) : ∀ L rest : List (Query Φ Γ × Tm Empty Φ n), L ++ rest = c.kn →
+      Equiv pe Γ₀ Δ (c.fill (.let₁ (.op g a.term) (Shape.disp _ Γ (upd K s (T.term F)))))
+        (c.fill (.let₁ (.op g a.term) (Shape.disp _ Γ (upd K s (termP T F (liftW (s.weaken Γ) L)))))) C := by
+  intro L
+  induction L using List.reverseRecOn with
+  | nil =>
+    intro _ _
+    change Equiv pe Γ₀ Δ _ (c.fill (.let₁ (.op g a.term) (Shape.disp _ Γ (upd K s (termP T F []))))) C
+    rw [termP_nil]
+    exact .refl (c.fillD (.let₁ (.op (f := g) a.derivation) (dispD K dK s (T.derivation F)))).toHasType
+  | append_singleton L₀ p ih =>
+    intro rest hL
+    obtain ⟨k, v⟩ := p
+    have ih' := ih ([(k, v)] ++ rest) (by rw [← hL, List.append_assoc])
+    let w := s.weaken Γ
+    have hlift : liftW w (L₀ ++ [(k, v)]) = liftW w L₀ ++ [(k.rename w, v.rename w.toFun)] := by
+      simp only [liftW, List.map_append, List.map_cons, List.map_nil]
+    rw [hlift]
+    by_cases hmem : k ∈ L₀.map Prod.fst
+    · rw [termP_shadow T F _ _ _ (by rw [liftW_keys]; exact List.mem_map_of_mem hmem)]
+      exact ih'
+    · have hk : lookupK c.kn k = some v := by
+        rw [← hL, List.append_assoc, lookupK_skip _ _ hmem]
+        simp [lookupK]
+      refine ih'.trans ?_
+      let Kt := instrTrg (τ := Ty α) k.op
+      let W : BoundCtx.Renaming (s.extend Γ).2 (s.extend (Γ.snoc Kt)).2 :=
+        s.extendRen (BoundCtx.Renaming.succ Γ Kt)
+      let h0 : Fin (s.extend (Γ.snoc Kt)).1 := (s.weaken (Γ.snoc Kt)).toFun 0
+      let k' := k.rename w
+      let L' := liftW w L₀
+      let H := termHP T F W h0 L' k'
+      let K₁ : (s' : Shape (instrTrg (τ := Ty α) g)) → Tm Empty Φ (s'.extend (Γ.snoc Kt)).1 :=
+        fun s' => (K s').rename (s'.extendRen (BoundCtx.Renaming.succ Γ Kt)).toFun
+      let Z : Tm Empty Φ (n + 1) :=
+        .let₁ (.op g (a.rename (BoundCtx.Renaming.succ Γ Kt)).term)
+          (Shape.disp _ (Γ.snoc Kt) (upd K₁ s H))
+      have hZinst : ∀ z : Tm Empty Φ n, Z.instantiate z =
+          .let₁ (.op g a.term) (Shape.disp _ Γ (upd K s (termP T F (L' ++ [(k', z.rename w.toFun)])))) := by
+        intro z
+        unfold Tm.instantiate
+        change Tm.let₁ (Tm.op g (((a.rename (BoundCtx.Renaming.succ Γ Kt)).term : Tm Empty Φ _).bsubst
+            (Fin.cases z Tm.bv))) ((Shape.disp _ (Γ.snoc Kt) (upd K₁ s H)).bsubst
+              (Tm.upSub (Fin.cases z Tm.bv))) = _
+        rw [ShapeDispProofs.disp_bsubst, Symbol.rename_term, Tm.bsubst_rename]
+        congr 2
+        · exact Tm.bsubst_id _
+        · funext s'
+          by_cases hs : s = s'
+          · subst hs
+            rw [upd_self, upd_self]
+            rw [termHP_bsubst T F W h0 L' k' _ (fun i => extSub_succ s Γ Kt z i)]
+            exact congrArg (fun x => termP T F (L' ++ [(k', x)]))
+              (ShapeDispProofs.extSub_weaken s (Γ.snoc Kt) Γ (Fin.cases z Tm.bv) 0)
+          · rw [upd_ne K₁ H hs, upd_ne K _ hs]
+            change ((K s').rename _).bsubst _ = _
+            rw [Tm.bsubst_rename]
+            rw [show (fun i => ShapeDispProofs.extSub s' (Γ.snoc Kt) Γ (Fin.cases z Tm.bv)
+              ((s'.extendRen (BoundCtx.Renaming.succ Γ Kt)).toFun i)) = Tm.bv from
+                funext (extSub_succ s' Γ Kt z)]
+            exact Tm.bsubst_id _
+      have hZ : HasType Φ Γ₀ (Γ.snoc Kt) Z C := by
+        refine .let₁ (ControlLeavesProofs.reqTyped g (a.rename (BoundCtx.Renaming.succ Γ Kt)))
+          (ShapeDispProofs.disp_typed _ (upd_cases (M := fun s' x => HasType Φ Γ₀ (s'.extend _).2 x C)
+            ?_ (fun s' _ => (dK s').rename (s'.extendRen (BoundCtx.Renaming.succ Γ Kt)))))
+        have hL₀ : TypedK L₀ := fun p hp => c.kn_typed p (by
+          rw [← hL]; exact List.mem_append_left _ (List.mem_append_left _ hp))
+        exact termHP_typed T F W ((s.weaken (Γ.snoc Kt)).typed 0) (liftW_typed w hL₀)
+      have E := known_subst c hr hk (c.kn_pure hc _ (lookupK_mem hk)) hZ
+      rw [hZinst, hZinst] at E
+      rw [termP_self T F L' [(k', (keyTerm k).rename w.toFun)] (by
+        intro p hp
+        rw [List.mem_singleton] at hp
+        subst hp
+        change Tm.rename _ (Tm.op k.op k.arg.term) = Tm.op k.op (k.arg.rename w).term
+        rw [Symbol.rename_term]
+        rfl)] at E
+      exact E
 
 /-- **Reading under the closure.** With distinct pins, a subtree is natively
 its reading through the closure's known keys. -/
@@ -310,6 +835,8 @@ theorem read : {n : Nat} → {Γ : BoundCtx (Ty α) n} → (c : PCtx Φ Δ C Γ)
     read c hc.2 hd (.sum g a htrg T .leaf) (F, (⟨0, Fin.elim0, R, dR⟩ : LeafFill Φ _ C))
   | _, _, .sumR c g a htrg L dL, hc, hd, T, F =>
     read c hc.2 hd (.sum g a htrg .leaf T) ((⟨0, Fin.elim0, L, dL⟩ : LeafFill Φ _ C), F)
+  | _, _, .shapeS c g a s K dK, hc, hd, T, F =>
+    shape_read c hc.2 (read c hc.2 (distinct_shPath s c.path hd)) g a s K dK T F c.kn [] (List.append_nil _)
 
 /-- **Pruning under the closure.** -/
 theorem prune {n : Nat} {Γ : BoundCtx (Ty α) n} (c : PCtx Φ Δ C Γ) (hc : c.OK pe)
@@ -440,15 +967,6 @@ theorem req_eta {n : Nat} {Γ : BoundCtx (Ty α) n} (g : Φ) (a : Symbol Γ (ins
   exact ((Equiv.let₁ (Equiv.pairEta ho).symm (.refl hT)).trans (Equiv.bindLetPair ho hp hT)).trans
     (Equiv.let₂ (.refl ho) (Equiv.letBeta (.pair .bv .bv) hp hT.underBinder.underBinder))
 
-/-- Inspecting a whole sum reply on its `inl` branch: the reply slot becomes
-`inl x`. -/
-@[expose] def inlSub (n : Nat) : Fin (n + 1) → Tm Empty Φ (n + 1) :=
-  Fin.cases (.inl (.bv 0)) (fun i => .bv i.succ)
-
-/-- The `inr` branch: the reply slot becomes `inr y`. -/
-@[expose] def inrSub (n : Nat) : Fin (n + 1) → Tm Empty Φ (n + 1) :=
-  Fin.cases (.inr (.bv 0)) (fun i => .bv i.succ)
-
 theorem inlSub_ok {n : Nat} {Γ : BoundCtx (Ty α) n} {R A B : Ty α} (hR : R = .coprod A B) :
     SymSub pe (Γ.snoc R) (Γ.snoc A) (inlSub (Φ := Φ) n) := by
   subst hR
@@ -482,31 +1000,6 @@ theorem inrSub_ok {n : Nat} {Γ : BoundCtx (Ty α) n} {R A B : Ty α} (hR : R = 
   · cases i using Fin.cases with
     | zero => exact .inr .bv
     | succ i => exact .bv
-
-/-- **Sum-reply eta.** A request whose sum reply is bound whole is natively
-the sum request whose branches read the reply slot as `inl x` and `inr y`:
-`caseEta`, `bindLetCase` and `letBeta`. The request stays first. -/
-theorem sum_eta {n : Nat} {Γ : BoundCtx (Ty α) n} (g : Φ) (a : Symbol Γ (instrSrc (τ := Ty α) g))
-    {A B : Ty α} (htrg : instrTrg (τ := Ty α) g = .coprod A B) {T : Tm Empty Φ (n + 1)} {D : Ty α}
-    (hT : HasType Φ Γ₀ (Γ.snoc (instrTrg (τ := Ty α) g)) T D) :
-    Equiv pe Γ₀ Γ (.let₁ (.op g a.term) T)
-      (.case (.op g a.term) (T.bsubst (inlSub n)) (T.bsubst (inrSub n))) D := by
-  have ho : HasType Φ Γ₀ Γ (.op g a.term) (.coprod A B) := (opDerivation htrg a.derivation).toHasType
-  rw [htrg] at hT
-  have hl : HasType Φ Γ₀ (Γ.snoc A) (.inl (.bv 0)) (.coprod A B) := .inl .bv
-  have hr : HasType Φ Γ₀ (Γ.snoc B) (.inr (.bv 0)) (.coprod A B) := .inr .bv
-  have bl : Tm.instantiate (Tm.underBinder T) (.inl (.bv 0)) = T.bsubst (inlSub n) := by
-    unfold Tm.instantiate Tm.underBinder
-    rw [Tm.bsubst_rename]
-    exact Tm.bsubst_congr (fun i => Fin.cases rfl (fun _ => rfl) i) T
-  have br : Tm.instantiate (Tm.underBinder T) (.inr (.bv 0)) = T.bsubst (inrSub n) := by
-    unfold Tm.instantiate Tm.underBinder
-    rw [Tm.bsubst_rename]
-    exact Tm.bsubst_congr (fun i => Fin.cases rfl (fun _ => rfl) i) T
-  rw [← bl, ← br]
-  exact ((Equiv.let₁ (Equiv.caseEta ho).symm (.refl hT)).trans (Equiv.bindLetCase ho hl hr hT)).trans
-    (Equiv.case (.refl ho) (Equiv.letBeta (.inl .bv) hl hT.underBinder)
-      (Equiv.letBeta (.inr .bv) hr hT.underBinder))
 
 end Eta
 
@@ -1058,6 +1551,183 @@ theorem main (hps : PureSum (α := α) (Φ := Φ) pe) : ∀ (N M : Nat) {n : Nat
           hc hd h₁ h₂ o₁ o₂ H
       · exact fill_abort c (DeadReplyProofs.dead_collapse hdead
           ((ControlTree.sum g a htrg l₁ r₁).derivation F₁) ((ControlTree.sum g' a' htrg' l₂ r₂).derivation F₂))
+
+section Shapes
+
+omit [HasTy Φ (Ty α)] [HasEff Φ ε] in
+/-- Every outer shape of a finite type, listed. -/
+@[expose] def shapes : (R : Ty α) → List (Shape R)
+  | .base a => [.atom a]
+  | .unit => [.unit]
+  | .empty => []
+  | .coprod A B => (shapes A).map .inl ++ (shapes B).map .inr
+  | .product A B => (shapes A).flatMap fun s₁ => (shapes B).map fun s₂ => .pair s₁ s₂
+
+omit [HasTy Φ (Ty α)] [HasEff Φ ε] in
+theorem mem_shapes : {R : Ty α} → (s : Shape R) → s ∈ shapes R
+  | _, .atom _ => List.mem_singleton_self _
+  | _, .unit => List.mem_singleton_self _
+  | _, .pair s₁ s₂ => List.mem_flatMap.mpr ⟨s₁, mem_shapes s₁, List.mem_map_of_mem (mem_shapes s₂)⟩
+  | _, .inl s => List.mem_append_left _ (List.mem_map_of_mem (mem_shapes s))
+  | _, .inr s => List.mem_append_right _ (List.mem_map_of_mem (mem_shapes s))
+
+open Classical in
+/-- The second family on the listed shapes, the first elsewhere. -/
+@[expose] noncomputable def mix {R : Ty α} {F : Shape R → Type} (L : List (Shape R))
+    (K₁ K₂ : (s : Shape R) → F s) : (s : Shape R) → F s :=
+  fun s => if s ∈ L then K₂ s else K₁ s
+
+omit [HasTy Φ (Ty α)] [HasEff Φ ε] in
+theorem mix_cons_ne {R : Ty α} {F : Shape R → Type} {L : List (Shape R)} {K₁ K₂ : (s : Shape R) → F s}
+    {s s' : Shape R} (h : s' ≠ s) : mix (s :: L) K₁ K₂ s' = mix L K₁ K₂ s' := by
+  unfold mix
+  by_cases hm : s' ∈ L
+  · have hm' : s' ∈ s :: L := List.mem_cons_of_mem _ hm
+    simp only [hm, hm', ↓reduceIte]
+  · have hm' : s' ∉ s :: L := by simp [h, hm]
+    simp only [hm, hm', ↓reduceIte]
+
+omit [HasEff Φ ε] in
+theorem shPath_distinct : {R : Ty α} → (s : Shape R) → {n : Nat} → {Γ : BoundCtx (Ty α) n} →
+    (P : TreePath Φ Γ) → Distinct P → Distinct (shPath s P)
+  | _, .atom _, _, _, _, h => h
+  | _, .unit, _, _, _, h => h
+  | _, .pair s₁ s₂, _, _, P, h => shPath_distinct s₁ _ (shPath_distinct s₂ P h)
+  | _, .inl s, _, _, P, h => shPath_distinct s P h
+  | _, .inr s, _, _, P, h => shPath_distinct s P h
+
+/-- **A shape request, compared shape by shape.** Two dispatches after the
+same request are natively equal under the closure once, at every reply
+shape `s`, the two branches are: the branches are exchanged one shape at a
+time, each under the closure step `c.shapeS g a s K` that records `s` and
+keeps every other branch `K` as it currently stands. The branch runs at
+`s` come from the dispatch runs by `shape_runs`. -/
+theorem shape_step {n : Nat} {Γ : BoundCtx (Ty α) n} (c : PCtx Φ Δ C Γ) (g : Φ)
+    (a : Symbol Γ (instrSrc (τ := Ty α) g))
+    (T₁ T₂ : (s : Shape (instrTrg (τ := Ty α) g)) → ControlTree Φ (s.extend Γ).2)
+    (F₁ : ∀ s, (T₁ s).Fill C) (F₂ : ∀ s, (T₂ s).Fill C)
+    (IH : ∀ s K dK, Goal pe (c.shapeS g a s K dK) (T₁ s) (F₁ s) (T₂ s) (F₂ s))
+    (hc : c.OK pe) (hd : Distinct c.path) (hg : ¬ IsPure pe g)
+    (o₁ : ∀ s, (T₁ s).OpsOK pe) (o₂ : ∀ s, (T₂ s).OpsOK pe)
+    (r₁ : ∀ s, ControlTree.RetOK pe (T₁ s) (F₁ s)) (r₂ : ∀ s, ControlTree.RetOK pe (T₂ s) (F₂ s))
+    (d₁ : Derivation Φ Γ₀ (Γ.snoc (instrTrg (τ := Ty α) g)) (Shape.disp _ Γ (fun s => (T₁ s).term (F₁ s))) C)
+    (d₂ : Derivation Φ Γ₀ (Γ.snoc (instrTrg (τ := Ty α) g)) (Shape.disp _ Γ (fun s => (T₂ s).term (F₂ s))) C)
+    (H : ∀ ch : Choice α Φ, ChoiceTotal pe ch → ∀ ρ : BoundEnv (CVal α Φ) Γ, Separated ρ →
+      compat pe c.path ch ρ →
+        mrun (choiceModel pe ch) (.let₁ (.op (f := g) a.derivation) d₁) ρ =
+          mrun (choiceModel pe ch) (.let₁ (.op (f := g) a.derivation) d₂) ρ) :
+    AbortEquiv pe Γ₀ Δ (c.fill (.let₁ (.op g a.term) (Shape.disp _ Γ (fun s => (T₁ s).term (F₁ s)))))
+      (c.fill (.let₁ (.op g a.term) (Shape.disp _ Γ (fun s => (T₂ s).term (F₂ s))))) C := by
+  let k₁ : (s : Shape (instrTrg (τ := Ty α) g)) → Tm Empty Φ (s.extend Γ).1 := fun s => (T₁ s).term (F₁ s)
+  let k₂ : (s : Shape (instrTrg (τ := Ty α) g)) → Tm Empty Φ (s.extend Γ).1 := fun s => (T₂ s).term (F₂ s)
+  have hk₁ : ∀ s, HasType Φ Γ₀ (s.extend Γ).2 (k₁ s) C := fun s => ((T₁ s).derivation (F₁ s)).toHasType
+  have hk₂ : ∀ s, HasType Φ Γ₀ (s.extend Γ).2 (k₂ s) C := fun s => ((T₂ s).derivation (F₂ s)).toHasType
+  have child : ∀ s (ch : Choice α Φ), ChoiceTotal pe ch → ∀ ρ : BoundEnv (CVal α Φ) (s.extend Γ).2,
+      Separated ρ → compat pe (shPath s c.path) ch ρ →
+        mrun (choiceModel pe ch) ((T₁ s).derivation (F₁ s)) ρ =
+          mrun (choiceModel pe ch) ((T₂ s).derivation (F₂ s)) ρ := fun s ch htot ρ sep hcp =>
+    shape_runs htot hg a hk₁ hk₂ d₁ d₂ s _ _ rfl rfl ρ sep
+      (H ch htot _ (MixedProofs.separated_pull _ (Shape.weaken_injective s Γ) sep)
+        (compat_shPath s c.path ρ hcp))
+  have mixT : ∀ L, ∀ s, HasType Φ Γ₀ (s.extend Γ).2 (mix L k₁ k₂ s) C := fun L s => by
+    unfold mix
+    split
+    · exact hk₂ s
+    · exact hk₁ s
+  have whole : ∀ L, HasType Φ Γ₀ Δ (c.fill (.let₁ (.op g a.term) (Shape.disp _ Γ (mix L k₁ k₂)))) C :=
+    fun L => (c.fillD (.let₁ (.op (f := g) a.derivation)
+      (Classical.choice (Derivation.ofHasType (ShapeDispProofs.disp_typed _ (mixT L)))))).toHasType
+  have chain : ∀ L : List (Shape (instrTrg (τ := Ty α) g)),
+      AbortEquiv pe Γ₀ Δ (c.fill (.let₁ (.op g a.term) (Shape.disp _ Γ k₁)))
+        (c.fill (.let₁ (.op g a.term) (Shape.disp _ Γ (mix L k₁ k₂)))) C := by
+    intro L
+    induction L with
+    | nil =>
+      have e : mix [] k₁ k₂ = k₁ := funext fun s => by simp [mix]
+      rw [e]
+      exact Refinement.refl (c.fillD (.let₁ (.op (f := g) a.derivation) d₁)).toHasType
+    | cons s L ih =>
+      refine ih.trans ?_
+      by_cases hs : s ∈ L
+      · have e : mix (s :: L) k₁ k₂ = mix L k₁ k₂ := funext fun s' => by
+          by_cases h : s' = s
+          · subst h
+            simp [mix, hs]
+          · exact mix_cons_ne h
+        rw [e]
+        exact Refinement.refl (whole L)
+      · let K := mix L k₁ k₂
+        have e₁ : mix L k₁ k₂ = upd K s (k₁ s) := funext fun s' => by
+          by_cases h : s = s'
+          · subst h
+            rw [upd_self]
+            simp [mix, hs]
+          · rw [upd_ne K _ h]
+        have e₂ : mix (s :: L) k₁ k₂ = upd K s (k₂ s) := funext fun s' => by
+          by_cases h : s = s'
+          · subst h
+            rw [upd_self]
+            simp [mix]
+          · rw [upd_ne K _ h]
+            exact mix_cons_ne (Ne.symm h)
+        rw [e₁, e₂]
+        exact IH s K (mixT L) ⟨hg, hc⟩ (shPath_distinct s c.path hd) (o₁ s) (o₂ s) (r₁ s) (r₂ s)
+          (child s)
+  have e : mix (shapes _) k₁ k₂ = k₂ := funext fun s => by simp [mix, mem_shapes s]
+  have := chain (shapes _)
+  rw [e] at this
+  exact this
+
+/-- **A shape request under a closure.** Two programs that, under the
+closure, each send an effectful request and dispatch on its reply with a
+control tree at every reply shape. If their runs agree at every separated
+environment and admissible choice compatible with the closure's path, the
+closed programs are natively equal. The two requests are aligned from the
+runs (same operator, same argument); an empty context collapses natively
+below the closure. -/
+theorem shape_goal (hps : PureSum (α := α) (Φ := Φ) pe) {n : Nat} {Γ : BoundCtx (Ty α) n}
+    (c : PCtx Φ Δ C Γ) (hc : c.OK pe) (hd : Distinct c.path) (g g' : Φ)
+    (a : Symbol Γ (instrSrc (τ := Ty α) g)) (a' : Symbol Γ (instrSrc (τ := Ty α) g'))
+    (hg : ¬ IsPure pe g) (hg' : ¬ IsPure pe g')
+    (T₁ : (s : Shape (instrTrg (τ := Ty α) g)) → ControlTree Φ (s.extend Γ).2)
+    (T₂ : (s : Shape (instrTrg (τ := Ty α) g')) → ControlTree Φ (s.extend Γ).2)
+    (F₁ : ∀ s, (T₁ s).Fill C) (F₂ : ∀ s, (T₂ s).Fill C)
+    (o₁ : ∀ s, (T₁ s).OpsOK pe) (o₂ : ∀ s, (T₂ s).OpsOK pe)
+    (r₁ : ∀ s, ControlTree.RetOK pe (T₁ s) (F₁ s)) (r₂ : ∀ s, ControlTree.RetOK pe (T₂ s) (F₂ s))
+    (d₁ : Derivation Φ Γ₀ Γ (.let₁ (.op g a.term) (Shape.disp _ Γ (fun s => (T₁ s).term (F₁ s)))) C)
+    (d₂ : Derivation Φ Γ₀ Γ (.let₁ (.op g' a'.term) (Shape.disp _ Γ (fun s => (T₂ s).term (F₂ s)))) C)
+    (H : ∀ ch : Choice α Φ, ChoiceTotal pe ch → ∀ ρ : BoundEnv (CVal α Φ) Γ, Separated ρ →
+      compat pe c.path ch ρ → mrun (choiceModel pe ch) d₁ ρ = mrun (choiceModel pe ch) d₂ ρ) :
+    AbortEquiv pe Γ₀ Δ (c.fill (.let₁ (.op g a.term) (Shape.disp _ Γ (fun s => (T₁ s).term (F₁ s)))))
+      (c.fill (.let₁ (.op g' a'.term) (Shape.disp _ Γ (fun s => (T₂ s).term (F₂ s))))) C := by
+  let D₁ : Derivation Φ Γ₀ _ (Shape.disp _ Γ (fun s => (T₁ s).term (F₁ s))) C :=
+    Classical.choice (Derivation.ofHasType
+      (ShapeDispProofs.disp_typed _ (fun s => ((T₁ s).derivation (F₁ s)).toHasType)))
+  let D₂ : Derivation Φ Γ₀ _ (Shape.disp _ Γ (fun s => (T₂ s).term (F₂ s))) C :=
+    Classical.choice (Derivation.ofHasType
+      (ShapeDispProofs.disp_typed _ (fun s => ((T₂ s).derivation (F₂ s)).toHasType)))
+  have H' : ∀ ch : Choice α Φ, ChoiceTotal pe ch → ∀ ρ : BoundEnv (CVal α Φ) Γ, Separated ρ →
+      compat pe c.path ch ρ →
+        mrun (choiceModel pe ch) (.let₁ (.op (f := g) a.derivation) D₁) ρ =
+          mrun (choiceModel pe ch) (.let₁ (.op (f := g') a'.derivation) D₂) ρ :=
+    fun ch htot ρ sep hcp =>
+      (ReplyQueryProofs.choiceRuns_of_abortEquiv _ d₁ (Refinement.refl d₁.toHasType) ch htot ρ sep).trans
+        ((H ch htot ρ sep hcp).trans
+          (ReplyQueryProofs.choiceRuns_of_abortEquiv d₂ _ (Refinement.refl d₂.toHasType) ch htot ρ sep))
+  rcases DeadReplyProofs.separated_or_dead (Φ := Φ) Γ with ⟨ρ, sep⟩ | hdead
+  · obtain ⟨ch', htot', hcp, -⟩ := build c.path hd _ (left_total hps) ρ sep
+    have run := H' ch' htot' ρ sep hcp
+    rw [ReplyQueryProofs.mrun_request hg, ReplyQueryProofs.mrun_request hg'] at run
+    obtain ⟨hgg, hx⟩ := heads run
+    subst hgg
+    have ha := MultiQueryProofs.symbol_eval_injective (pe := pe) sep (eq_of_heq hx)
+    subst ha
+    exact shape_step c g a T₁ T₂ F₁ F₂
+      (fun s K dK => main hps _ _ (c.shapeS g a s K dK) (T₁ s) (F₁ s) (T₂ s) (F₂ s) rfl rfl)
+      hc hd hg o₁ o₂ r₁ r₂ D₁ D₂ H'
+  · exact fill_abort c (DeadReplyProofs.dead_collapse hdead d₁ d₂)
+
+end Shapes
 
 /-- **Rank-free completeness for request/test/return trees of any depth.**
 Two independently given programs, with arbitrary finite interleavings of
