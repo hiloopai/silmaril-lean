@@ -65,7 +65,7 @@ concatenation of `R`-spellings of `TokenListLike.toTokenList value`, in order.
 **Not** a global instance — see module docstring. Bring it into scope locally:
 `local instance : BytesLike Seq := toBytesLike R` (command level), or
 `letI : BytesLike Seq := toBytesLike R` (term / tactic). -/
-def toBytesLike (R : Family Token) : BytesLike Seq where
+@[reducible] def toBytesLike (R : Family Token) : BytesLike Seq where
   denote := Tokenization.denote R
 
 /-- Refining the token family `R` to `S` refines the adapted sequence denotation
@@ -93,7 +93,7 @@ theorem toBytesLike_encodeList_sound {R : Family Token} {encode : Token → List
 
 The projection is `toByteList value := encodeList encode (toTokenList value)`; soundness
 follows from `toBytesLike_encodeList_sound`. -/
-def toBytesToList {R : Family Token} {encode : Token → List UInt8}
+@[reducible] def toBytesToList {R : Family Token} {encode : Token → List UInt8}
     (h : Refines (graph encode) R) :
     @BytesLike.BytesToList Seq (toBytesLike R) where
   toByteList value := encodeList encode (TokenListLike.toTokenList value)
@@ -111,7 +111,8 @@ open Silmaril Silmaril.Formats.Tokenization
 private def byteSingleton : Family UInt8 := graph (fun t : UInt8 => [t])
 
 /-- `BytesLike (KTokens UInt8)` via the byte-singleton family. -/
-private def kTokensBytesLike : BytesLike (KTokens UInt8) := toBytesLike byteSingleton
+@[reducible] private def kTokensBytesLike : BytesLike (KTokens UInt8) :=
+  toBytesLike byteSingleton
 
 /-- Total byte projection for `KTokens UInt8`: flatten the token list.
 `toByteList (KTokens.ofList ts) = ts.flatMap (fun t => [t]) = ts`. -/
