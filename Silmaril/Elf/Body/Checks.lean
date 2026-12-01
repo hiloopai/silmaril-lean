@@ -71,27 +71,29 @@ BSR (`REX.W + 0F BD /r`) belongs to `Ext9.New`; it is absent from `Ext.Instr`.
 validation also fails: `validate` hits `.error .decode` before
 `lowerInstruction` runs.
 
-The strongest syntactic check available here is byte equality.  `bytesView`
-always returns `some`, so `checkView bytesView` succeeds and `body_eq_check`
+The strongest syntactic check available here is byte equality.
+`(fun f => some f.entryRegion.bytes)` always returns `some`, so
+`checkView (fun f => some f.entryRegion.bytes)` succeeds and `body_eq_check`
 closes the `SharesView` goal.  `canonical_sound` and
 `bytes_eq_of_relativeListing` are unavailable; use independent per-body
 correctness certificates (`SqliteDiagnosticPredicates.Thms`: `ClzCorrect`) for
 semantic claims. -/
 
-private def bytesView (f : FunctionObject) : Option (List Byte) := some f.entryRegion.bytes
-
 def clzGcc : FunctionObject := clzGccObject
 def clzClang : FunctionObject := clzClangObject
 
-/-- Kernel-checked: the two CLZ objects carry identical bytes. -/
+/-- Kernel-checked: the two CLZ objects carry identical bytes.
+`(fun f => some f.entryRegion.bytes)` always returns `some`, so both sides
+succeed and `checkView` compares the two lists. -/
 theorem clz_bytes_checked :
-    checkView bytesView clzGcc clzClang = true := by decide +kernel
+    checkView (fun f => some f.entryRegion.bytes) clzGcc clzClang = true := by decide +kernel
 
 /-- `body_eq_check` closes the byte-equality witness for the CLZ pair. -/
-theorem clz_bytes_shares : SharesView bytesView clzGcc clzClang := by body_eq_check
+theorem clz_bytes_shares :
+    SharesView (fun f => some f.entryRegion.bytes) clzGcc clzClang := by body_eq_check
 
 /-- Direct byte equality of the two CLZ objects. -/
-theorem clz_bytes_eq : clzGcc.entryRegion.bytes = clzClang.entryRegion.bytes := rfl
+theorem clz_bytes_eq : clzGcc.entryRegion.bytes = clzClang.entryRegion.bytes := by decide +kernel
 
 /-- BSR (`REX.W + 0F BD /r`) is not in `Ext.Instr`; `Ext.decode` returns `none`,
 so `relativeListing` cannot decode the CLZ body. -/
@@ -120,7 +122,7 @@ Demonstrates unsupported decode, corrupted bytes and rebasing.
 All reductions are kernel-checked. -/
 
 /-- A single-byte `0x0f` prefix (incomplete two-byte opcode) cannot be decoded. -/
-private def incomplete : FunctionObject := ⟨⟨0x1000, [0x0f]⟩, 0, .sysv64, []⟩
+def incomplete : FunctionObject := ⟨⟨0x1000, [0x0f]⟩, 0, .sysv64, []⟩
 
 /-- An incomplete body cannot be canonically validated. -/
 theorem incomplete_decode_none : canonicalView [.second] incomplete = none := rfl
@@ -137,7 +139,7 @@ theorem incomplete_listing_false :
 /-- A rebased copy has a different placed extent but an equal normalized listing.
 The original type carries the ABI, entry-offset and relocation checks for
 execution claims; the region suffices for static listing comparison. -/
-private def rebased : FunctionObject :=
+def rebased : FunctionObject :=
   { gcc with region := { gcc.region with base := gcc.region.base + 16 } }
 
 theorem rebased_listing_eq_placed_differ :
@@ -146,7 +148,7 @@ theorem rebased_listing_eq_placed_differ :
 
 /-- Changing one immediate preserves decoding and even canonical validation,
 but breaks canonical equality: the resulting IR differs from `timeoutIR`. -/
-private def changed : FunctionObject :=
+def changed : FunctionObject :=
   { clang with region := { clang.region with bytes := clang.body.set 6 24 } }
 
 theorem changed_decodes_but_differs :
