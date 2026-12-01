@@ -363,12 +363,43 @@ free codes `Ty κ` with `κ : Type` and instructions in `Type`, with no premise.
 It also covers the nested and two-row corollaries. Arbitrary `TypeFormers` remain
 outside. [Generic lift][generic-object-lift] · [Small codes][complete-small]
 
+The cardinal swap is coherent in the chosen model, unlike the finite-set
+model. In any model, a witness of `swapTerm` through `4 = A × B` is the
+second projection of the input record, then the product comparison at `A × B`,
+the swap of the factors and the inverse comparison at `B × A`. The finite-set
+model has different comparisons at `2 × 2` and `1 × 4`. In the chosen model of
+every presentation with the distributor fact, the comparisons are identities.
+The chosen swap is also the class of the literal braid region at every
+decomposition. Hence every witness equals the same arrow, and
+`swap_witnesses_eq` holds for any two witnesses. This covers the final
+`WithBinaryLetReturn` closure, whose distributor fact is
+`binaryLetReturn_distributorReturns`. The obstruction is therefore a property
+of the finite-set model, not of the syntax quotient.
+[Chosen swap][witness-cardinal]
+
+The same mechanism gives a reusable per-witness step at arbitrary type
+formers. `RegionReadback p hr f` says that the chosen-model witness `f` is the
+packed arrow of the region, through the input record and ordered exit
+comparisons. Two witnesses with readback at one typed region are equal
+(`eq_of_regionReadback`). For a `let₂` witness at any decomposition `A × B` of
+the scrutinee code, readback of the scrutinee and body witnesses gives
+readback of the `let₂` witness (`regionReadback_let₂`). It uses `pack_let₂`,
+the chosen diagonal, the chosen inverse associator, which is the class of the
+literal unassociate region, and the exit tag. `let₂_witnesses_eq` equates two
+`let₂` witnesses through different decompositions once their subwitnesses read
+back. `regionReadback_let₁` is the unary case. These steps assume no typing
+coherence, free codes or generation. Readback for terms, `br`, `case` and
+nested CFGs is still open, so chosen-model coherence at arbitrary type formers
+is not claimed. [Witness steps][witness-steps]
+
 ```sh
 lake build --wfail \
   +Silmaril.SSA.Isotope.LambdaSSA.Typing.Common.Thms \
   +Silmaril.SSA.Isotope.LambdaSSA.Categorical.Coherence.CfgReadback.SlotMaps.Thms \
   +Silmaril.SSA.Isotope.LambdaSSA.Categorical.Coherence.FreeCodes.Thms \
   +Silmaril.SSA.Isotope.LambdaSSA.Categorical.Coherence.Cardinal.Thms \
+  +Silmaril.SSA.Isotope.LambdaSSA.Rewrite.Theory.Closure.Paper.WithAdministrativeReturns.WithGuardedTablePacking.WithPhaseUniformity.WithBoundEntryEta.WithInstructionFreeUniformity.WithInstructionFreeDestructure.Model.Readback.Witness.Thms \
+  +Silmaril.SSA.Isotope.LambdaSSA.Rewrite.Theory.Closure.Paper.WithAdministrativeReturns.WithGuardedTablePacking.WithPhaseUniformity.WithBoundEntryEta.WithInstructionFreeUniformity.WithInstructionFreeDestructure.Model.Readback.Witness.Cardinal.Thms \
   +Silmaril.SSA.Isotope.LambdaSSA.Rewrite.Theory.Closure.Paper.EntryLet.Obstruction.Categorical.Validity.Thms \
   +Silmaril.SSA.Isotope.LambdaSSA.Rewrite.Theory.Closure.Paper.WithAdministrativeReturns.WithGuardedTablePacking.WithPhaseUniformity.WithBoundEntryEta.WithInstructionFreeUniformity.Values.Thms \
   +Silmaril.SSA.Isotope.LambdaSSA.Rewrite.Theory.Closure.Paper.WithAdministrativeReturns.WithGuardedTablePacking.WithPhaseUniformity.WithBoundEntryEta.WithInstructionFreeUniformity.WithInstructionFreeDestructure.Model.Thms \
@@ -453,3 +484,5 @@ lake build --wfail \
 [free-codes-coherence]: ../../Silmaril/SSA/Isotope/LambdaSSA/Categorical/Coherence/FreeCodes/Thms.lean
 [cardinal-coherence]: ../../Silmaril/SSA/Isotope/LambdaSSA/Categorical/Coherence/Cardinal/Thms.lean
 [witness-readback]: ../../Silmaril/SSA/Isotope/LambdaSSA/Rewrite/Theory/Closure/Paper/WithAdministrativeReturns/WithGuardedTablePacking/WithPhaseUniformity/WithBoundEntryEta/WithInstructionFreeUniformity/WithInstructionFreeDestructure/Model/WitnessReadback/Thms.lean
+[witness-steps]: ../../Silmaril/SSA/Isotope/LambdaSSA/Rewrite/Theory/Closure/Paper/WithAdministrativeReturns/WithGuardedTablePacking/WithPhaseUniformity/WithBoundEntryEta/WithInstructionFreeUniformity/WithInstructionFreeDestructure/Model/Readback/Witness/Thms.lean
+[witness-cardinal]: ../../Silmaril/SSA/Isotope/LambdaSSA/Rewrite/Theory/Closure/Paper/WithAdministrativeReturns/WithGuardedTablePacking/WithPhaseUniformity/WithBoundEntryEta/WithInstructionFreeUniformity/WithInstructionFreeDestructure/Model/Readback/Witness/Cardinal/Thms.lean
