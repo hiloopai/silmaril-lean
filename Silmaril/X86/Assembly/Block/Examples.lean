@@ -4,7 +4,7 @@ public import Silmaril.X86.Assembly.Block.Notation
 public import Silmaril.X86.Assembly.Block.SysV
 public import Silmaril.X86.Assembly.Block.Thms
 import Silmaril.X86.PureLeaf.Thms
-import Silmaril.X86.PureLeaf.Contract.Defs
+public import Silmaril.X86.PureLeaf.Contract.Defs
 
 /-!
 # End-to-end examples and negative checks for `AssemblyBlock`
