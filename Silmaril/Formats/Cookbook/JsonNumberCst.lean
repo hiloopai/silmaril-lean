@@ -11,8 +11,11 @@ Demonstrates:
 2. Source spelling preservation (`render_parse`, `parse_render`, `render_injective`) vs.
    exact rational denotation (`denote_parse`), where distinct CSTs share the same `ℚ` value.
 3. Unexpanded `Token.toDecimal` lowering for huge exponents before evaluating `denote : ℚ`.
-4. Bridge to `JsonWire.Internal.decimal?` and lexical vs. value-based JSON numeric subsets.
-5. Negative regressions rejecting whitespace, delimiters, leading zeros, `+1`, and `NaN`/`Infinity`.
+4. Compatibility theorem (`Token.parse_isSome_iff_decimal`) with `JsonWire`'s internal
+   decimal lexer (`JsonWire.Internal.decimal?` is theorem context, not a consumer API),
+   plus lexical vs. value-based JSON numeric subsets.
+5. Negative regressions rejecting whitespace, delimiters, leading integer zeros (`01`, `-00.5`),
+   `+1`, and `NaN`/`Infinity`.
 
 Run:
 ```sh
@@ -29,7 +32,8 @@ private def parseStr (s : String) : Option Token := Token.parse? (utf8Bytes s)
 
 /-! ## 1. Lossless CST parsing and byte-for-byte rendering -/
 
--- Positive: every syntactic component survives (sign, integer, fraction, exponent case/sign/zeros).
+-- Positive: every syntactic component survives (sign, integer, fraction trailing zeros,
+-- and exponent marker case, sign, and leading zeros).
 example :
     (parseStr "-0.50E+002").map Token.negative = some true ∧
     (parseStr "-0.50E+002").map (fun t => t.integer.val) = some (utf8Bytes "0") ∧
@@ -69,9 +73,11 @@ example :
 example : (parseStr "1e99999999999999999999").map Token.toDecimal =
     some ⟨false, 1, 99999999999999999999⟩ := by decide +kernel
 
-/-! ## 3. Bridge to RFC lexer hook and lexical vs. semantic integer subsets -/
+/-! ## 3. Lexer compatibility theorem context and lexical vs. semantic integer subsets -/
 
--- On UTF-8 encodings, `Token.parse?` accepts iff the RFC 8259 decimal lexer hook succeeds.
+-- Theorem context: on UTF-8 encodings, `Token.parse?` agrees with `JsonWire`'s internal
+-- decimal lexer (`JsonWire.Internal.decimal?` is an internal reference, not a consumer API;
+-- consumers call `Token.parse?` for number tokens or `JsonWire.parse?` for JSON texts).
 example (cs : List Char) :
     (Token.parse? (Silmaril.Formats.Utf8.encode cs)).isSome ↔
       (Silmaril.Formats.JsonWire.Internal.decimal? .rfc8259 cs).isSome :=
@@ -87,8 +93,8 @@ example :
 
 /-! ## 4. Negative regressions (whole-token RFC 8259 contract) -/
 
--- Rejects surrounding whitespace, trailing delimiters, leading zeros, leading `+`,
--- incomplete fractions/exponents, non-ASCII digits, and non-finite literals.
+-- Rejects surrounding whitespace, trailing delimiters, leading integer zeros (`01`, `-00.5`),
+-- leading `+`, incomplete fractions/exponents, non-ASCII digits, and non-finite literals.
 example :
     ["", " 1", "1 ", "1,", "[1]", "01", "-00.5", "+1", ".5", "1.",
      "1e", "1e+", "1e-", "1e2x", "１", "NaN", "Infinity", "-Infinity"].all

@@ -8,8 +8,8 @@ public import Silmaril.Formats.Grammar.Alphabet.Prefix.Thms
 /-!
 # Cookbook Recipe 1: Bytes, Checked Slicing, UTF-8 vs. Scalar Units, and Checked ASCII
 
-Standalone consumer examples using only public `Thms` / `Formats.Bytes` headers,
-with no hidden pre-opened namespaces.
+Standalone consumer examples using only public headers (`Silmaril.Formats.Bytes` and
+`*.Thms`), with no hidden pre-opened namespaces.
 
 Run:
 ```sh
