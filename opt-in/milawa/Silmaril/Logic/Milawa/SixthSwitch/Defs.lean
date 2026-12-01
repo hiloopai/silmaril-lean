@@ -61,4 +61,12 @@ structure Restricted where
     let theorems := Admission.insertFormula statement ctx.theorems
     .ok { state.history with context := { ctx with theorems } }
 
+/-- Termination roots are checked in the exact temporary arity extension. -/
+@[expose] def Restricted.define (state : Restricted) (definition : Admission.DefineEvent)
+    (proof : Level7.Proof) : Except String Restricted := do
+  let some claims := proof.inherited.dag.claims | throw "invalid termination proof graph root"
+  let history ← definition.admitWith state.history claims fun ctx =>
+    wrapperGate ctx && Level7.check ctx proof == some claims
+  return ⟨history⟩
+
 end Silmaril.Milawa.SixthSwitch
