@@ -53,4 +53,17 @@ theorem use_ne :
 theorem use_not_valid : ¬ Reply.Valid (useDerivation 1) (useDerivation 0) :=
   fun h => use_ne ((abortEquiv_iff_valid_layered atomReplies (.atomic twoAtoms_atomic) _ _).mpr h)
 
+theorem oneAtom_atomic : Atomic oneAtom :=
+  ExampleProofs.oneAtom_atomic
+
+/-- Consuming the atom replied by `fresh` differs from consuming the input
+atom. The reply type is an atom, so the fresh atom is observed. -/
+theorem consume_ne :
+    ¬ AbortEquiv false (Ctx.nil : Ctx Empty (Ty Unit)) oneAtom consumeReply consumeInput
+      (.unit : Ty Unit) :=
+  ExampleProofs.consume_ne
+
+theorem consume_not_valid : ¬ Reply.Valid consumeReplyDerivation consumeInputDerivation :=
+  fun h => consume_ne ((abortEquiv_iff_valid_of_layered (.atomic oneAtom_atomic) _ _).mpr h)
+
 end Silmaril.Isotope.LetCase.Structural.Finite.Stop.Example

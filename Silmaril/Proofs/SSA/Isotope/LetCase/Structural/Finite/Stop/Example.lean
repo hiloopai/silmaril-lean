@@ -69,4 +69,79 @@ public theorem use_ne :
   have same := symbol_eval_injective twoAtoms_atomic values
   cases same
 
+public theorem oneAtom_atomic : Atomic oneAtom := fun i => ⟨(), by fin_cases i; rfl⟩
+
+private abbrev FreshIn := Val Unit (instrSrc (τ := Ty Unit) ReplyOp.fresh)
+private abbrev FreshOut := Val Unit (instrTrg (τ := Ty Unit) ReplyOp.fresh)
+private abbrev ConsumeIn := Val Unit (instrSrc (τ := Ty Unit) ReplyOp.consume)
+
+private theorem mem_fresh {r : Except (Call Unit ReplyOp) FreshOut} {w : Log Unit ReplyOp} :
+    (r, w) ∈ Tagged.outcomes ((pendingModel (α := Unit) (Φ := ReplyOp)).eval ReplyOp.fresh
+      (PUnit.unit : FreshIn)) ↔
+      (r = .error ⟨.fresh, (PUnit.unit : FreshIn)⟩ ∧ w = 1) ∨
+        ∃ y : FreshOut, r = .ok y ∧ w = FreeMonoid.of ⟨.fresh, (PUnit.unit : FreshIn), y⟩ := by
+  change (r, w) ∈ insert _ _ ↔ _
+  rw [Set.mem_insert_iff, Set.mem_range, Prod.mk.injEq]
+  constructor
+  · rintro (h | ⟨y, hy⟩)
+    · exact .inl h
+    · obtain ⟨rfl, rfl⟩ := Prod.mk.inj hy
+      exact .inr ⟨y, rfl, rfl⟩
+  · rintro (h | ⟨y, rfl, rfl⟩)
+    · exact .inl h
+    · exact .inr ⟨y, rfl⟩
+
+private theorem mem_consume_error {x : ConsumeIn} {c : Call Unit ReplyOp} {w : Log Unit ReplyOp} :
+    (.error c, w) ∈ Tagged.outcomes ((pendingModel (α := Unit) (Φ := ReplyOp)).eval
+      ReplyOp.consume x) ↔ c = ⟨.consume, x⟩ ∧ w = 1 := by
+  change (_, w) ∈ insert _ _ ↔ _
+  rw [Set.mem_insert_iff, Set.mem_range, Prod.mk.injEq]
+  constructor
+  · rintro (⟨h, rfl⟩ | ⟨_, hy⟩)
+    · exact ⟨Except.error.inj h, rfl⟩
+    · cases (Prod.mk.inj hy).1
+  · rintro ⟨rfl, rfl⟩
+    exact .inl ⟨rfl, rfl⟩
+
+private noncomputable abbrev ρ₀ := atomEnv oneAtom_atomic
+
+/-- Consuming the reply of `fresh` differs from consuming the input atom: the
+reply is a fresh atom, observed through the later request. -/
+public theorem consume_ne :
+    ¬ AbortEquiv false (Ctx.nil : Ctx Empty (Ty Unit)) oneAtom consumeReply consumeInput
+      (.unit : Ty Unit) := by
+  intro h
+  have runs := (abortEquiv_iff_prun_of_atomic oneAtom_atomic
+    consumeReplyDerivation consumeInputDerivation).mp h
+  have reply : prun consumeReplyDerivation ρ₀ =
+      ((pendingModel (α := Unit) (Φ := ReplyOp)).eval ReplyOp.fresh (PUnit.unit : FreshIn) >>=
+        fun y => (pendingModel (α := Unit) (Φ := ReplyOp)).eval ReplyOp.consume y) := by
+    refine (prun_let_op (α := Unit) (f := ReplyOp.fresh) (x := PUnit.unit) rfl _).trans ?_
+    congr 1
+    funext y
+    exact prun_op_of rfl
+  have input : prun consumeInputDerivation ρ₀ =
+      ((pendingModel (α := Unit) (Φ := ReplyOp)).eval ReplyOp.fresh (PUnit.unit : FreshIn) >>=
+        fun _ => (pendingModel (α := Unit) (Φ := ReplyOp)).eval ReplyOp.consume (ρ₀ 0)) := by
+    refine (prun_let_op (α := Unit) (f := ReplyOp.fresh) (x := PUnit.unit) rfl _).trans ?_
+    congr 1
+    funext y
+    exact prun_op_of rfl
+  have value : @Eq Nat (ρ₀ 0) 0 := atomEnv_var oneAtom_atomic 0 rfl
+  have mine : (Except.error (⟨ReplyOp.consume, (1 : Nat)⟩ : Call Unit ReplyOp),
+      (FreeMonoid.of ⟨ReplyOp.fresh, (PUnit.unit : FreshIn), (1 : Nat)⟩ : Log Unit ReplyOp)) ∈
+      Tagged.outcomes (prun consumeReplyDerivation ρ₀) := by
+    rw [reply]
+    exact Tagged.mem_bind.mpr (.inr ⟨(1 : Nat), _, 1, mem_fresh.mpr (.inr ⟨_, rfl, rfl⟩),
+      mem_consume_error.mpr ⟨rfl, rfl⟩, mul_one _⟩)
+  rw [runs, input] at mine
+  rcases Tagged.mem_bind.mp mine with ⟨c, hc, hmem⟩ | ⟨y, u, v, _, hv, _⟩
+  · rcases mem_fresh.mp hmem with ⟨hc', _⟩ | ⟨_, hc', _⟩
+    · cases (Call.mk.inj ((Except.error.inj hc).trans (Except.error.inj hc'))).1
+    · cases hc'
+  · have calls := (mem_consume_error.mp hv).1
+    have args : ((1 : Nat) : Nat) = ρ₀ 0 := eq_of_heq (Call.mk.inj calls).2
+    rw [value] at args
+    cases args
+
 end Silmaril.Isotope.LetCase.Structural.Finite.Stop.Example.ExampleProofs

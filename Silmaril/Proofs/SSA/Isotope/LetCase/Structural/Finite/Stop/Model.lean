@@ -8,6 +8,8 @@ public import Silmaril.Semantics.NondeterministicTrace.Thms
 import Silmaril.Proofs.SSA.Isotope.LetCase.Structural.Finite.Substitution
 import Silmaril.Proofs.SSA.Isotope.LetCase.Structural.Finite.Trace
 import Silmaril.Proofs.SSA.Isotope.LetCase.Structural.Finite.Stop.Extensional
+import Silmaril.Proofs.SSA.Isotope.LetCase.Structural.Finite.Stop.Shape
+public import Silmaril.SSA.Isotope.LetCase.Categorical.Defs
 
 /-! # The pending-request model and head separation -/
 
@@ -145,29 +147,45 @@ theorem Literal.value_injective {A : Ty α} : Function.Injective (Literal.value 
     | inl b => cases h
     | inr b => rw [ih (Sum.inr.inj h)]
 
-omit [HasTy Φ (Ty α)] in
-private theorem atomEnv_var {n : Nat} {Δ : BoundCtx (Ty α) n} (h : Atomic Δ) (i : Fin n) {a : α}
+section Atoms
+
+omit [HasTy Φ (Ty α)]
+
+/-- Distinct atom slots of the same sort carry distinct numbers. -/
+def Separated {n : Nat} {Δ : BoundCtx (Ty α) n} (ρ : BoundEnv (Val α) Δ) : Prop :=
+  ∀ (i j : Fin n) (a : α) (hi : Δ.get i = .base a) (hj : Δ.get j = .base a),
+    cast (congrArg (Val α) hi) (ρ i) = cast (congrArg (Val α) hj) (ρ j) → i = j
+
+/-- Every atom slot carries a number below `N`. -/
+def Bounded {n : Nat} {Δ : BoundCtx (Ty α) n} (ρ : BoundEnv (Val α) Δ) (N : Nat) : Prop :=
+  ∀ (i : Fin n) (a : α) (hi : Δ.get i = .base a), (cast (congrArg (Val α) hi) (ρ i) : Nat) < N
+
+theorem atomEnv_var {n : Nat} {Δ : BoundCtx (Ty α) n} (h : Atomic Δ) (i : Fin n) {a : α}
     (hi : Δ.get i = .base a) : cast (congrArg (Val α) hi) (atomEnv h i) = (i.val : Nat) := by
   unfold atomEnv
   rw [cast_cast]
   exact cast_eq _ _
 
-omit [HasTy Φ (Ty α)] in
-/-- At the canonical environment of an atomic context, evaluation of symbolic
-values is injective: distinct variables have distinct values. -/
-theorem Symbol.eval_injective {n : Nat} {Δ : BoundCtx (Ty α) n} (h : Atomic Δ) {A : Ty α} :
-    Function.Injective (Symbol.eval (atomEnv h) : Symbol Δ A → Val α A) := by
+theorem atomEnv_separated {n : Nat} {Δ : BoundCtx (Ty α) n} (h : Atomic Δ) :
+    Separated (atomEnv h) := fun i j _ hi hj e =>
+  Fin.ext (by rwa [atomEnv_var h i hi, atomEnv_var h j hj] at e)
+
+theorem atomEnv_bounded {n : Nat} {Δ : BoundCtx (Ty α) n} (h : Atomic Δ) :
+    Bounded (atomEnv h) n := fun i _ hi => by
+  rw [atomEnv_var h i hi]
+  exact i.isLt
+
+/-- In a separated environment, evaluation of symbolic values is injective. -/
+theorem Symbol.eval_injective_of {n : Nat} {Δ : BoundCtx (Ty α) n} {ρ : BoundEnv (Val α) Δ}
+    (sep : Separated ρ) {A : Ty α} :
+    Function.Injective (Symbol.eval ρ : Symbol Δ A → Val α A) := by
   intro v
   induction v with
   | var i a hi =>
     intro w hw
     cases w with
     | var j _ hj =>
-      have values : (i.val : Nat) = j.val := by
-        have := hw
-        simp only [Symbol.eval] at this
-        rwa [atomEnv_var h i hi, atomEnv_var h j hj] at this
-      obtain rfl := Fin.ext values
+      obtain rfl := sep i j a hi hj hw
       rfl
   | unit => intro w _; cases w; rfl
   | pair a b ha hb =>
@@ -186,6 +204,169 @@ theorem Symbol.eval_injective {n : Nat} {Δ : BoundCtx (Ty α) n} (h : Atomic Δ
     cases w with
     | inl b => cases hw
     | inr b => rw [ih (Sum.inr.inj hw)]
+
+/-- At the canonical environment of an atomic context, distinct variables
+have distinct values. -/
+theorem Symbol.eval_injective {n : Nat} {Δ : BoundCtx (Ty α) n} (h : Atomic Δ) {A : Ty α} :
+    Function.Injective (Symbol.eval (atomEnv h) : Symbol Δ A → Val α A) :=
+  Symbol.eval_injective_of (atomEnv_separated h)
+
+/-- The number of fresh atom slots of a shape. -/
+def Shape.size {R : Ty α} : Shape R → Nat
+  | .atom _ => 1
+  | .unit => 0
+  | .pair s₁ s₂ => s₂.size + s₁.size
+  | .inl s => s.size
+  | .inr s => s.size
+
+/-- Give the fresh atom slots of a shape the numbers `N`, `N + 1`, and so on. -/
+def Shape.freshEnv {R : Ty α} : (s : Shape R) → {n : Nat} → {Δ : BoundCtx (Ty α) n} →
+    BoundEnv (Val α) Δ → Nat → BoundEnv (Val α) (s.extend Δ).2
+  | .atom a, _, _, ρ, N => ρ.snoc (show Val α (.base a) from N)
+  | .unit, _, _, ρ, _ => ρ
+  | .pair s₁ s₂, _, _, ρ, N => s₁.freshEnv (s₂.freshEnv ρ N) (N + s₂.size)
+  | .inl s, _, _, ρ, N => s.freshEnv ρ N
+  | .inr s, _, _, ρ, N => s.freshEnv ρ N
+
+theorem Shape.freshEnv_agree {R : Ty α} (s : Shape R) :
+    ∀ {n : Nat} {Δ : BoundCtx (Ty α) n} (ρ : BoundEnv (Val α) Δ) (N : Nat) (i : Fin n),
+      HEq (s.freshEnv ρ N ((s.weaken Δ).toFun i)) (ρ i) := by
+  induction s with
+  | atom => exact fun _ _ _ => HEq.rfl
+  | unit => exact fun _ _ _ => HEq.rfl
+  | pair s₁ s₂ ih₁ ih₂ => exact fun ρ N i => (ih₁ _ _ _).trans (ih₂ ρ N i)
+  | inl _ ih => exact ih
+  | inr _ ih => exact ih
+
+private theorem cast_base {a b : α} (h : Ty.base a = Ty.base b) (x : Nat) :
+    (cast (congrArg (Val α) h) (show Val α (.base a) from x) : Nat) = x := by
+  cases h
+  rfl
+
+theorem Shape.freshEnv_separated {R : Ty α} (s : Shape R) {n : Nat} {Δ : BoundCtx (Ty α) n}
+    {ρ : BoundEnv (Val α) Δ} {N : Nat} (sep : Separated ρ) (bnd : Bounded ρ N) :
+    Separated (s.freshEnv ρ N) ∧ Bounded (s.freshEnv ρ N) (N + s.size) := by
+  induction s generalizing n N with
+  | atom a =>
+    refine ⟨fun i j b hi hj e => ?_, fun i b hi => ?_⟩
+    · cases i using Fin.cases with
+      | zero =>
+        cases j using Fin.cases with
+        | zero => rfl
+        | succ j =>
+          have small := bnd j b hj
+          change (cast (congrArg (Val α) hi) (show Val α (.base a) from N) : Nat) =
+            cast (congrArg (Val α) hj) (ρ j) at e
+          rw [cast_base (a := a) hi N] at e
+          omega
+      | succ i =>
+        cases j using Fin.cases with
+        | zero =>
+          have small := bnd i b hi
+          change (cast (congrArg (Val α) hi) (ρ i) : Nat) =
+            cast (congrArg (Val α) hj) (show Val α (.base a) from N) at e
+          rw [cast_base (a := a) hj N] at e
+          omega
+        | succ j => exact congrArg Fin.succ (sep i j b hi hj e)
+    · cases i using Fin.cases with
+      | zero =>
+        change (cast (congrArg (Val α) hi) (show Val α (.base a) from N) : Nat) < N + 1
+        rw [cast_base (a := a) hi N]
+        omega
+      | succ i =>
+        have := bnd i b hi
+        change (cast (congrArg (Val α) hi) (ρ i) : Nat) < N + 1
+        omega
+  | unit => exact ⟨sep, bnd⟩
+  | pair s₁ s₂ ih₁ ih₂ =>
+    obtain ⟨sep₂, bnd₂⟩ := ih₂ sep bnd
+    obtain ⟨sep₁, bnd₁⟩ := ih₁ sep₂ bnd₂
+    refine ⟨sep₁, ?_⟩
+    change Bounded _ (N + (s₂.size + s₁.size))
+    rw [← Nat.add_assoc]
+    exact bnd₁
+  | inl _ ih => exact ih sep bnd
+  | inr _ ih => exact ih sep bnd
+
+end Atoms
+
+section Rename
+
+private theorem extend_agreement {n m : Nat} {β : BoundCtx (Ty α) n} {δ : BoundCtx (Ty α) m}
+    (ren : BoundCtx.Renaming β δ) {src : BoundEnv (Val α) β} {tgt : BoundEnv (Val α) δ}
+    (agree : ∀ i, HEq (tgt (ren.toFun i)) (src i)) {A : Ty α} (a : Val α A) :
+    ∀ i, HEq ((tgt.snoc a) ((ren.up A).toFun i)) ((src.snoc a) i) :=
+  Fin.cases HEq.rfl (fun i => agree i)
+
+/-- Renaming reads the environment through the index map. -/
+theorem prun_rename {n m : Nat} {β : BoundCtx (Ty α) n} {δ : BoundCtx (Ty α) m}
+    {t : Tm Empty Φ n} {A : Ty α} (d : Derivation Φ Γ₀ β t A)
+    (ren : BoundCtx.Renaming β δ) (src : BoundEnv (Val α) β) (tgt : BoundEnv (Val α) δ)
+    (agree : ∀ i, HEq (tgt (ren.toFun i)) (src i)) :
+    prun (d.rename ren) tgt = prun d src := by
+  induction d generalizing m with
+  | fv | unit => rfl
+  | @bv n β i =>
+    rw [Derivation.rename]
+    have typed : δ.get (ren.toFun i) = β.get i := ren.typed i
+    have interpret : ∀ {B} (h : δ.get (ren.toFun i) = B),
+        prun (h ▸ (.bv : Derivation Φ Γ₀ δ (.bv (ren.toFun i)) _) :
+          Derivation Φ Γ₀ δ (.bv (ren.toFun i)) B) tgt =
+        pure (cast (congrArg (Val α) h) (tgt (ren.toFun i))) := by
+      intro B h
+      cases h
+      rfl
+    exact (interpret typed).trans (congrArg pure (eq_of_heq ((cast_heq _ _).trans (agree i))))
+  | op _ ih | inl _ ih | inr _ ih | abort _ ih =>
+    simp only [prun] at ih ⊢
+    simp only [Derivation.rename, LocallyNameless.Derivation.denote, ih ren src tgt agree]
+  | pair _ _ left right =>
+    simp only [prun] at left right ⊢
+    simp only [Derivation.rename, LocallyNameless.Derivation.denote, left ren src tgt agree,
+      right ren src tgt agree]
+  | let₁ _ _ producer body =>
+    simp only [prun] at producer body ⊢
+    simp only [Derivation.rename, LocallyNameless.Derivation.denote, producer ren src tgt agree]
+    apply bind_congr
+    intro value
+    exact body _ _ _ (extend_agreement ren agree value)
+  | let₂ _ _ producer body =>
+    simp only [prun] at producer body ⊢
+    simp only [Derivation.rename, LocallyNameless.Derivation.denote, producer ren src tgt agree]
+    apply bind_congr
+    intro value
+    exact body _ _ _ (extend_agreement _ (extend_agreement ren agree _) _)
+  | case _ _ _ scrutinee left right =>
+    simp only [prun] at scrutinee left right ⊢
+    simp only [Derivation.rename, LocallyNameless.Derivation.denote, scrutinee ren src tgt agree]
+    apply bind_congr
+    intro value
+    cases Isotope.Semantics.CoproductModel.coprodEquiv (D := Val α) _ _ value with
+    | inl a => exact left _ _ _ (extend_agreement ren agree a)
+    | inr b => exact right _ _ _ (extend_agreement ren agree b)
+
+/-- Running a shape's opening at its fresh environment runs the body at the
+shape's value. -/
+theorem prun_open {n : Nat} {Δ : BoundCtx (Ty α) n} {R D : Ty α} (s : Shape R)
+    {body : Tm Empty Φ (n + 1)} (dk : Derivation Φ Γ₀ (Δ.snoc R) body D)
+    (dopen : Derivation Φ Γ₀ (s.extend Δ).2 (s.open Δ body) D)
+    (ρ : BoundEnv (Val α) Δ) (N : Nat) :
+    prun dopen (s.freshEnv ρ N) = prun dk (ρ.snoc ((s.symbol Δ).eval (s.freshEnv ρ N))) := by
+  have inst : Tm.instantiate (body.rename ((s.weaken Δ).up R).toFun) (s.symbol Δ).term =
+      s.open Δ body := by
+    rw [Tm.instantiate, Tm.bsubst_rename]
+    exact Tm.bsubst_congr (Fin.cases rfl (fun _ => rfl)) body
+  have beta := Equiv.letBeta (pureEff := false) (s.symbol Δ).pure (symbol_typed (s.symbol Δ))
+    (dk.toHasType.rename ((s.weaken Δ).up R))
+  rw [inst] at beta
+  rw [prun_of_abortEquiv dopen (.let₁ (s.symbol Δ).derivation (dk.rename ((s.weaken Δ).up R)))
+    (Refinement.equiv beta.symm)]
+  change (prun (s.symbol Δ).derivation (s.freshEnv ρ N) >>= fun y =>
+    prun (dk.rename ((s.weaken Δ).up R)) ((s.freshEnv ρ N).snoc y)) = _
+  rw [symbol_prun, pure_bind]
+  exact prun_rename dk _ _ _ (extend_agreement _ (s.freshEnv_agree ρ N) _)
+
+end Rename
 
 section Head
 
@@ -290,6 +471,24 @@ private theorem request_pending {A : Ty α} {b : Tm Empty Φ (n + 1)} (f : Φ)
   rw [request_prun]
   exact request_log_one
 
+theorem prun_op_of {m : Nat} {β : BoundCtx (Ty α) m} {f : Φ} {a : Tm Empty Φ m}
+    {ha : Derivation Φ Γ₀ β a (instrSrc (τ := Ty α) f)} {ρ : BoundEnv (Val α) β}
+    {x : Val α (instrSrc (τ := Ty α) f)} (hx : prun ha ρ = pure x) :
+    prun (.op ha) ρ = (pendingModel (Φ := Φ)).eval f x := by
+  change (prun ha ρ >>= (pendingModel (Φ := Φ)).eval f) = _
+  rw [hx, pure_bind]
+
+theorem prun_let_op {m : Nat} {β : BoundCtx (Ty α) m} {f : Φ} {a : Tm Empty Φ m}
+    {b : Tm Empty Φ (m + 1)} {A : Ty α}
+    {ha : Derivation Φ Γ₀ β a (instrSrc (τ := Ty α) f)} {ρ : BoundEnv (Val α) β}
+    {x : Val α (instrSrc (τ := Ty α) f)} (hx : prun ha ρ = pure x)
+    (d : Derivation Φ Γ₀ (β.snoc (instrTrg f)) b A) :
+    prun (.let₁ (.op ha) d) ρ =
+      ((pendingModel (Φ := Φ)).eval f x >>= fun y => prun d (ρ.snoc y)) := by
+  change ((prun ha ρ >>= (pendingModel (Φ := Φ)).eval f) >>= _) = _
+  rw [hx, pure_bind]
+  rfl
+
 /-- A request is observed as pending with the empty log. -/
 theorem prun_op_pending (f : Φ) (a : Symbol Δ (instrSrc (τ := Ty α) f)) (ρ : BoundEnv (Val α) Δ)
     {r : Except (Call α Φ) (Val α (instrTrg (τ := Ty α) f))} :
@@ -305,95 +504,93 @@ theorem prun_op_pending (f : Φ) (a : Symbol Δ (instrSrc (τ := Ty α) f)) (ρ 
   · intro h
     exact .inl ⟨h, rfl⟩
 
-variable (hΔ : Atomic Δ)
-include hΔ
-
-private theorem ret_ne_request {A : Ty α} (v : Symbol Δ A)
+private theorem ret_ne_request {ρ : BoundEnv (Val α) Δ} {A : Ty α} (v : Symbol Δ A)
     {f : Φ} {arg : Symbol Δ (instrSrc (τ := Ty α) f)}
     {k : Tm Empty Φ (n + 1)} {dk : Derivation Φ Γ₀ (Δ.snoc (instrTrg f)) k A}
-    {next : Literal (instrTrg (τ := Ty α) f) → Tm Empty Φ n}
-    (p : ∀ x, Head Δ A (next x))
-    (replay : ∀ x, AbortEquiv false Γ₀ Δ (Tm.instantiate k x.term) (next x) A) :
-    prun (Head.ret (Φ := Φ) v).typing (atomEnv hΔ) ≠
-      prun (Head.request f arg dk next p replay).typing (atomEnv hΔ) := by
+    {next : (s : Shape (instrTrg (τ := Ty α) f)) → Tm Empty Φ (s.extend Δ).1}
+    (p : ∀ s, Head (s.extend Δ).2 A (next s))
+    (replay : ∀ s, AbortEquiv false Γ₀ (s.extend Δ).2 (s.open Δ k) (next s) A) :
+    prun (Head.ret (Φ := Φ) v).typing ρ ≠ prun (Head.request f arg dk next p replay).typing ρ := by
   intro eq
-  have obs : (Except.ok (v.eval (atomEnv hΔ)), (1 : Log α Φ)) ∈
-      Tagged.outcomes (prun (Head.ret (Φ := Φ) v).typing (atomEnv hΔ)) := by
+  have obs : (Except.ok (v.eval ρ), (1 : Log α Φ)) ∈
+      Tagged.outcomes (prun (Head.ret (Φ := Φ) v).typing ρ) := by
     rw [Head.typing, symbol_prun]
     exact mem_pure.mpr ⟨rfl, rfl⟩
   rw [eq] at obs
-  cases (request_pending f arg dk (atomEnv hΔ)).mp obs
+  cases (request_pending f arg dk ρ).mp obs
 
-private theorem request_heads_eq {A : Ty α}
+private theorem request_heads_eq {ρ : BoundEnv (Val α) Δ} (sep : Separated ρ) {A : Ty α}
     {f g : Φ} {a : Symbol Δ (instrSrc (τ := Ty α) f)} {b : Symbol Δ (instrSrc (τ := Ty α) g)}
     {k l : Tm Empty Φ (n + 1)} {dk : Derivation Φ Γ₀ (Δ.snoc (instrTrg f)) k A}
     {dl : Derivation Φ Γ₀ (Δ.snoc (instrTrg g)) l A}
-    {next : Literal (instrTrg (τ := Ty α) f) → Tm Empty Φ n}
-    {next' : Literal (instrTrg (τ := Ty α) g) → Tm Empty Φ n}
-    (p : ∀ x, Head Δ A (next x)) (q : ∀ x, Head Δ A (next' x))
-    (hp : ∀ x, AbortEquiv false Γ₀ Δ (Tm.instantiate k x.term) (next x) A)
-    (hq : ∀ x, AbortEquiv false Γ₀ Δ (Tm.instantiate l x.term) (next' x) A)
-    (eq : prun (Head.request f a dk next p hp).typing (atomEnv hΔ) =
-      prun (Head.request g b dl next' q hq).typing (atomEnv hΔ)) :
+    {next : (s : Shape (instrTrg (τ := Ty α) f)) → Tm Empty Φ (s.extend Δ).1}
+    {next' : (s : Shape (instrTrg (τ := Ty α) g)) → Tm Empty Φ (s.extend Δ).1}
+    (p : ∀ s, Head (s.extend Δ).2 A (next s)) (q : ∀ s, Head (s.extend Δ).2 A (next' s))
+    (hp : ∀ s, AbortEquiv false Γ₀ (s.extend Δ).2 (s.open Δ k) (next s) A)
+    (hq : ∀ s, AbortEquiv false Γ₀ (s.extend Δ).2 (s.open Δ l) (next' s) A)
+    (eq : prun (Head.request f a dk next p hp).typing ρ =
+      prun (Head.request g b dl next' q hq).typing ρ) :
     f = g ∧ HEq a b := by
-  have mine := (request_pending f a dk (atomEnv hΔ)).mpr rfl
-  change (_, _) ∈ Tagged.outcomes (prun (Head.request f a dk next p hp).typing (atomEnv hΔ)) at mine
+  have mine := (request_pending f a dk ρ).mpr rfl
+  change (_, _) ∈ Tagged.outcomes (prun (Head.request f a dk next p hp).typing ρ) at mine
   rw [eq] at mine
-  have calls := Except.error.inj ((request_pending g b dl (atomEnv hΔ)).mp mine)
+  have calls := Except.error.inj ((request_pending g b dl ρ).mp mine)
   obtain ⟨rfl, args⟩ := Call.mk.inj calls
-  exact ⟨rfl, heq_of_eq (Symbol.eval_injective hΔ (eq_of_heq args))⟩
+  exact ⟨rfl, heq_of_eq (Symbol.eval_injective_of sep (eq_of_heq args))⟩
 
-omit hΔ in
-private theorem request_heads_replies {A : Ty α} {f : Φ} {a : Symbol Δ (instrSrc (τ := Ty α) f)}
+/-- Equal runs of a common request agree after every reply. -/
+private theorem request_cancel {ρ : BoundEnv (Val α) Δ} {A : Ty α} {f : Φ}
+    {a : Symbol Δ (instrSrc (τ := Ty α) f)}
     {k l : Tm Empty Φ (n + 1)} {dk : Derivation Φ Γ₀ (Δ.snoc (instrTrg f)) k A}
     {dl : Derivation Φ Γ₀ (Δ.snoc (instrTrg f)) l A}
-    {next next' : Literal (instrTrg (τ := Ty α) f) → Tm Empty Φ n}
-    (p : ∀ x, Head Δ A (next x)) (q : ∀ x, Head Δ A (next' x))
-    (hp : ∀ x, AbortEquiv false Γ₀ Δ (Tm.instantiate k x.term) (next x) A)
-    (hq : ∀ x, AbortEquiv false Γ₀ Δ (Tm.instantiate l x.term) (next' x) A)
-    (ρ : BoundEnv (Val α) Δ)
-    (eq : prun (Head.request f a dk next p hp).typing ρ =
-      prun (Head.request f a dl next' q hq).typing ρ)
-    (x : Literal (instrTrg (τ := Ty α) f)) :
-    prun (p x).typing ρ = prun (q x).typing ρ := by
-  simp only [Head.typing, request_prun] at eq
-  have conts : prun dk (ρ.snoc x.value) = prun dl (ρ.snoc x.value) := by
-    apply Tagged.outcomes_injective
-    ext ⟨r, w⟩
-    rw [← request_mem_reply (k := fun y => prun dk (ρ.snoc y)) x.value,
-      ← request_mem_reply (k := fun y => prun dl (ρ.snoc y)) x.value, eq]
-  exact (prun_instantiate dk x (p x).typing (hp x) ρ).symm.trans
-    (conts.trans (prun_instantiate dl x (q x).typing (hq x) ρ))
+    (eq : prun (.let₁ (.op (f := f) a.derivation) dk) ρ =
+      prun (.let₁ (.op (f := f) a.derivation) dl) ρ)
+    (y : Val α (instrTrg (τ := Ty α) f)) :
+    prun dk (ρ.snoc y) = prun dl (ρ.snoc y) := by
+  simp only [request_prun] at eq
+  apply Tagged.outcomes_injective
+  ext ⟨r, w⟩
+  rw [← request_mem_reply (k := fun y => prun dk (ρ.snoc y)) y,
+    ← request_mem_reply (k := fun y => prun dl (ρ.snoc y)) y, eq]
 
-/-- Reflect equal pending-request runs of heads at the canonical environment
-of an atomic context into the repaired equations. Replies must be atom-free. -/
-theorem Head.reflect (replies : RepliesAtomFree α Φ) {A : Ty α} {t u : Tm Empty Φ n}
-    (p : Head Δ A t) (q : Head Δ A u)
-    (eq : prun p.typing (atomEnv hΔ) = prun q.typing (atomEnv hΔ)) :
+/-- Reflect equal pending-request runs of heads in a separated environment
+into the repaired equations. Each reply shape is tested with fresh numbers for
+its atoms. -/
+theorem Head.reflect {A : Ty α} {t u : Tm Empty Φ n} (p : Head Δ A t) (q : Head Δ A u)
+    (ρ : BoundEnv (Val α) Δ) (sep : Separated ρ) (N : Nat) (bnd : Bounded ρ N)
+    (eq : prun p.typing ρ = prun q.typing ρ) :
     AbortEquiv false Γ₀ Δ t u A := by
-  induction p generalizing u with
+  induction p generalizing N with
   | ret a =>
     cases q with
     | ret b =>
       simp only [Head.typing, symbol_prun] at eq
-      have h : (Except.ok (a.eval (atomEnv hΔ)), (1 : Log α Φ)) ∈
-          Tagged.outcomes (pure (a.eval (atomEnv hΔ)) : Obs α Φ (Val α A)) := mem_pure.mpr ⟨rfl, rfl⟩
+      have h : (Except.ok (a.eval ρ), (1 : Log α Φ)) ∈
+          Tagged.outcomes (pure (a.eval ρ) : Obs α Φ (Val α _)) := mem_pure.mpr ⟨rfl, rfl⟩
       rw [eq] at h
       obtain ⟨equal, _⟩ := mem_pure.mp h
-      obtain rfl := Symbol.eval_injective hΔ (Except.ok.inj equal)
+      obtain rfl := Symbol.eval_injective_of sep (Except.ok.inj equal)
       exact Refinement.refl (symbol_typed a)
-    | request _ _ _ _ heads replay => exact (ret_ne_request hΔ a heads replay eq).elim
-  | request f a dk _ p hp ih =>
+    | request _ _ _ _ heads replay => exact (ret_ne_request a heads replay eq).elim
+  | request f a dk next p hp ih =>
     cases q with
-    | ret b => exact (ret_ne_request hΔ b p hp eq.symm).elim
-    | request g b dl _ q hq =>
-      obtain ⟨rfl, same⟩ := request_heads_eq hΔ p q hp hq eq
+    | ret b => exact (ret_ne_request b p hp eq.symm).elim
+    | request g b dl next' q hq =>
+      obtain ⟨rfl, same⟩ := request_heads_eq sep p q hp hq eq
       obtain rfl := eq_of_heq same
       apply Refinement.let₁ (Refinement.refl (.op (symbol_typed a)))
-      apply constructor_ext (instrTrg f) (replies f) dk.toHasType dl.toHasType
-      intro x
-      exact (hp x).trans ((ih x (q x) (request_heads_replies p q hp hq _ eq x)).trans
-        (AbortEquiv.symm (hq x)))
+      apply shape_ext _ dk.toHasType dl.toHasType
+      intro s
+      obtain ⟨sep', bnd'⟩ := s.freshEnv_separated sep bnd
+      obtain ⟨dko⟩ := Derivation.ofHasType (s.open_typed dk.toHasType)
+      obtain ⟨dlo⟩ := Derivation.ofHasType (s.open_typed dl.toHasType)
+      have conts := request_cancel eq ((s.symbol _).eval (s.freshEnv ρ N))
+      have runs : prun (p s).typing (s.freshEnv ρ N) = prun (q s).typing (s.freshEnv ρ N) :=
+        (prun_of_abortEquiv dko (p s).typing (hp s) _).symm.trans
+          ((prun_open s dk dko ρ N).trans (conts.trans ((prun_open s dl dlo ρ N).symm.trans
+            (prun_of_abortEquiv dlo (q s).typing (hq s) _))))
+      exact (hp s).trans ((ih s (q s) _ sep' (N + s.size) bnd' runs).trans
+        (AbortEquiv.symm (hq s)))
 
 end Head
 

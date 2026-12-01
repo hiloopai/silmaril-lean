@@ -62,7 +62,8 @@ def AtomFree : Ty α → Prop
   | .coprod A B => AtomFree A ∧ AtomFree B
   | .empty => True
 
-/-- Every reply type is atom-free. Argument types are unrestricted. -/
+/-- Every reply type is atom-free. Completeness no longer needs this; it is
+kept for the statements of the atom-free-reply slice. -/
 def RepliesAtomFree (α Φ : Type) [HasTy Φ (Ty α)] : Prop :=
   ∀ f : Φ, AtomFree (instrTrg (τ := Ty α) f)
 
@@ -156,17 +157,80 @@ def Assignment.snoc {m n : Nat} {β : BoundCtx (Ty α) m} {Δ : BoundCtx (Ty α)
     (ρ : Assignment β Δ) (v : Symbol Δ A) : Assignment (β.snoc A) Δ :=
   Fin.cases v ρ
 
-/-- A request normal form over `Δ`. Arguments and returns are symbolic; replies
-are literals. An empty reply has no literal, so the head records the call and
-its typed body only. -/
-inductive Head {n : Nat} (Δ : BoundCtx (Ty α) n) (A : Ty α) : Tm Empty Φ n → Type where
-  | ret (v : Symbol Δ A) : Head Δ A v.term
-  | request (f : Φ) (argument : Symbol Δ (instrSrc (τ := Ty α) f))
+/-- Rename the variables of a symbolic value. -/
+def Symbol.rename {n m : Nat} {Δ : BoundCtx (Ty α) n} {Δ' : BoundCtx (Ty α) m}
+    (ρ : BoundCtx.Renaming Δ Δ') {A : Ty α} : Symbol Δ A → Symbol Δ' A
+  | .var i a h => .var (ρ.toFun i) a ((ρ.typed i).trans h)
+  | .unit => .unit
+  | .pair a b => .pair (a.rename ρ) (b.rename ρ)
+  | .inl a => .inl (a.rename ρ)
+  | .inr b => .inr (b.rename ρ)
+
+/-- The outer shape of a value: a sum chooses a branch, a product combines,
+unit has one shape with no atoms, empty has none, and an atom is one slot. -/
+inductive Shape : Ty α → Type where
+  | atom (a : α) : Shape (.base a)
+  | unit : Shape .unit
+  | pair {A B : Ty α} : Shape A → Shape B → Shape (.product A B)
+  | inl {A B : Ty α} : Shape A → Shape (.coprod A B)
+  | inr {A B : Ty α} : Shape B → Shape (.coprod A B)
+
+/-- Append the fresh atom slots of a shape to a context. For a pair, the right
+component's atoms come first and the left component's atoms are newest. -/
+def Shape.extend {R : Ty α} : Shape R → {n : Nat} → BoundCtx (Ty α) n →
+    (m : Nat) × BoundCtx (Ty α) m
+  | .atom a, _, Δ => ⟨_, Δ.snoc (.base a)⟩
+  | .unit, _, Δ => ⟨_, Δ⟩
+  | .pair s₁ s₂, _, Δ => s₁.extend (s₂.extend Δ).2
+  | .inl s, _, Δ => s.extend Δ
+  | .inr s, _, Δ => s.extend Δ
+
+/-- The older slots inside the extension. -/
+def Shape.weaken {R : Ty α} : (s : Shape R) → {n : Nat} → (Δ : BoundCtx (Ty α) n) →
+    BoundCtx.Renaming Δ (s.extend Δ).2
+  | .atom a, _, Δ => .succ Δ (.base a)
+  | .unit, _, Δ => .id Δ
+  | .pair s₁ s₂, _, Δ => (s₂.weaken Δ).comp (s₁.weaken _)
+  | .inl s, _, Δ => s.weaken Δ
+  | .inr s, _, Δ => s.weaken Δ
+
+/-- Extend a renaming over the fresh slots of a shape. -/
+def Shape.extendRen {R : Ty α} : (s : Shape R) → {n m : Nat} → {Δ : BoundCtx (Ty α) n} →
+    {Δ' : BoundCtx (Ty α) m} → BoundCtx.Renaming Δ Δ' →
+    BoundCtx.Renaming (s.extend Δ).2 (s.extend Δ').2
+  | .atom a, _, _, _, _, ρ => ρ.up _
+  | .unit, _, _, _, _, ρ => ρ
+  | .pair s₁ s₂, _, _, _, _, ρ => s₁.extendRen (s₂.extendRen ρ)
+  | .inl s, _, _, _, _, ρ => s.extendRen ρ
+  | .inr s, _, _, _, _, ρ => s.extendRen ρ
+
+/-- The value of a shape, read from its fresh slots. -/
+def Shape.symbol {R : Ty α} : (s : Shape R) → {n : Nat} → (Δ : BoundCtx (Ty α) n) →
+    Symbol (s.extend Δ).2 R
+  | .atom a, n, Δ => (Symbol.var (0 : Fin (n + 1)) a rfl : Symbol (Δ.snoc (.base a)) (.base a))
+  | .unit, _, _ => .unit
+  | .pair s₁ s₂, _, Δ => .pair (s₁.symbol _) ((s₂.symbol Δ).rename (s₁.weaken _))
+  | .inl s, _, Δ => .inl (s.symbol Δ)
+  | .inr s, _, Δ => .inr (s.symbol Δ)
+
+/-- Instantiate the newest slot with a shape's value over its fresh slots. -/
+def Shape.open {R : Ty α} (s : Shape R) {n : Nat} (Δ : BoundCtx (Ty α) n)
+    (t : Tm Empty Φ (n + 1)) : Tm Empty Φ (s.extend Δ).1 :=
+  t.bsubst (Fin.cases (s.symbol Δ).term (fun i => .bv ((s.weaken Δ).toFun i)))
+
+/-- A request normal form. Arguments and returns are symbolic. After a
+request, each reply shape extends the context by its fresh atom slots, in
+which the continuation is again a head. An empty reply has no shape, so the
+head records the call and its typed body only. -/
+inductive Head : {n : Nat} → BoundCtx (Ty α) n → Ty α → Tm Empty Φ n → Type where
+  | ret {n : Nat} {Δ : BoundCtx (Ty α) n} {A : Ty α} (v : Symbol Δ A) : Head Δ A v.term
+  | request {n : Nat} {Δ : BoundCtx (Ty α) n} {A : Ty α}
+      (f : Φ) (argument : Symbol Δ (instrSrc (τ := Ty α) f))
       {body : Tm Empty Φ (n + 1)}
       (typed : Derivation Φ Γ₀ (Δ.snoc (instrTrg (τ := Ty α) f)) body A)
-      (next : Literal (instrTrg (τ := Ty α) f) → Tm Empty Φ n)
-      (heads : ∀ x, Head Δ A (next x))
-      (replay : ∀ x, AbortEquiv false Γ₀ Δ (Tm.instantiate body x.term) (next x) A) :
+      (next : (s : Shape (instrTrg (τ := Ty α) f)) → Tm Empty Φ (s.extend Δ).1)
+      (heads : ∀ s, Head (s.extend Δ).2 A (next s))
+      (replay : ∀ s, AbortEquiv false Γ₀ (s.extend Δ).2 (s.open Δ body) (next s) A) :
       Head Δ A (.let₁ (.op f argument.term) body)
 
 def Head.typing {n : Nat} {Δ : BoundCtx (Ty α) n} {A : Ty α} {t : Tm Empty Φ n} :

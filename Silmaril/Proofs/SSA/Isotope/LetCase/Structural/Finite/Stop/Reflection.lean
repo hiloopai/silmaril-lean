@@ -37,7 +37,7 @@ theorem idAssignment_terms {n : Nat} {Δ : BoundCtx (Ty α) n} (h : Atomic Δ) :
   exact cast_symbol_term (h i).choose_spec.symm (Symbol.var i (h i).choose (h i).choose_spec)
 
 /-- Equal runs at the canonical environment reflect at an atomic context. -/
-theorem reflect_atomic_proof (replies : RepliesAtomFree α Φ) {n : Nat} {Δ : BoundCtx (Ty α) n}
+theorem reflect_atomic_proof {n : Nat} {Δ : BoundCtx (Ty α) n}
     (hΔ : Atomic Δ) {t u : Tm Empty Φ n} {A : Ty α}
     (d : Derivation Φ Γ₀ Δ t A) (e : Derivation Φ Γ₀ Δ u A)
     (eq : prun d (atomEnv hΔ) = prun e (atomEnv hΔ)) : AbortEquiv false Γ₀ Δ t u A := by
@@ -48,7 +48,8 @@ theorem reflect_atomic_proof (replies : RepliesAtomFree α Φ) {n : Nat} {Δ : B
   obtain ⟨_, q, hq⟩ := ne
   have heads := (prun_of_abortEquiv d p.typing hp (atomEnv hΔ)).symm.trans
     (eq.trans (prun_of_abortEquiv e q.typing hq (atomEnv hΔ)))
-  exact hp.trans ((p.reflect hΔ replies q heads).trans (AbortEquiv.symm hq))
+  exact hp.trans ((p.reflect q (atomEnv hΔ) (atomEnv_separated hΔ) n (atomEnv_bounded hΔ)
+    heads).trans (AbortEquiv.symm hq))
 
 private theorem reflect_slot {n : Nat} {β : BoundCtx (Ty α) n} {t u : Tm Empty Φ (n + 1)}
     {X D : Ty α} (free : AtomFree X)
@@ -67,13 +68,13 @@ private theorem reflect_slot {n : Nat} {β : BoundCtx (Ty α) n} {t u : Tm Empty
     ((eq (ρ.snoc x.value)).trans (prun_instantiate e x ex (LocallyNameless.Refinement.refl ex.toHasType) ρ))
 
 /-- Equal pending-request runs at every input reflect into the repaired
-equations, at any layered bound context, when replies are atom-free. -/
-theorem reflect_proof (replies : RepliesAtomFree α Φ) {n : Nat} {β : BoundCtx (Ty α) n}
+equations, at any layered bound context. -/
+theorem reflect_proof {n : Nat} {β : BoundCtx (Ty α) n}
     (layered : Layered β) {t u : Tm Empty Φ n} {A : Ty α}
     (d : Derivation Φ Γ₀ β t A) (e : Derivation Φ Γ₀ β u A)
     (eq : ∀ ρ : BoundEnv (Val α) β, prun d ρ = prun e ρ) : AbortEquiv false Γ₀ β t u A := by
   induction layered generalizing A with
-  | atomic h => exact reflect_atomic_proof replies h d e (eq _)
+  | atomic h => exact reflect_atomic_proof h d e (eq _)
   | snoc _ hX ih => exact reflect_slot hX (fun d₀ e₀ eq₀ => ih d₀ e₀ eq₀) d e eq
 
 end Silmaril.Isotope.LetCase.Structural.Finite.Stop

@@ -68,3 +68,42 @@ def useDerivation (i : Fin 2) :
   .op (f := AtomOp.use) (varDerivation (Φ := AtomOp) i (by fin_cases i <;> rfl))
 
 end Silmaril.Isotope.LetCase.Structural.Finite.Stop.Example
+
+namespace Silmaril.Isotope.LetCase.Structural.Finite.Stop.Example
+
+open LocallyNameless (Derivation Tm)
+
+/-- `fresh` answers with an atom; `consume` takes one. -/
+inductive ReplyOp where
+  | fresh
+  | consume
+  deriving DecidableEq
+
+instance : HasTy ReplyOp (Ty Unit) where
+  src
+    | .fresh => .unit
+    | .consume => .base ()
+  trg
+    | .fresh => .base ()
+    | .consume => .unit
+
+/-- One atom slot. -/
+abbrev oneAtom : BoundCtx (Ty Unit) 1 := BoundCtx.nil.snoc (.base ())
+
+/-- Request an atom and consume the reply. -/
+def consumeReply : Tm Empty ReplyOp 1 := .let₁ (.op .fresh .unit) (.op .consume (.bv 0))
+
+/-- Request an atom and consume the input instead. -/
+def consumeInput : Tm Empty ReplyOp 1 := .let₁ (.op .fresh .unit) (.op .consume (.bv 1))
+
+def consumeReplyDerivation :
+    Derivation ReplyOp (Ctx.nil : Ctx Empty (Ty Unit)) oneAtom consumeReply (.unit : Ty Unit) :=
+  .let₁ (.op (f := ReplyOp.fresh) .unit)
+    (.op (f := ReplyOp.consume) (varDerivation (Φ := ReplyOp) 0 rfl))
+
+def consumeInputDerivation :
+    Derivation ReplyOp (Ctx.nil : Ctx Empty (Ty Unit)) oneAtom consumeInput (.unit : Ty Unit) :=
+  .let₁ (.op (f := ReplyOp.fresh) .unit)
+    (.op (f := ReplyOp.consume) (varDerivation (Φ := ReplyOp) 1 rfl))
+
+end Silmaril.Isotope.LetCase.Structural.Finite.Stop.Example

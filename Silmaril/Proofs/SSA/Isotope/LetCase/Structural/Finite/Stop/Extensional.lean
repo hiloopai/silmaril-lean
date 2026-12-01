@@ -94,7 +94,7 @@ private theorem specialize_identity {n : Nat} (k : Tm Empty Φ (n + 1)) :
     specialize k (.bv 0) = k :=
   (Tm.bsubst_congr (Fin.cases rfl (fun _ => rfl)) k).trans (Tm.bsubst_id k)
 
-private theorem unit_replay {n : Nat} {β : BoundCtx (Ty α) n} {k : Tm Empty Φ (n + 1)} {D : Ty α}
+theorem unit_replay {n : Nat} {β : BoundCtx (Ty α) n} {k : Tm Empty Φ (n + 1)} {D : Ty α}
     (dk : HasType Φ Γ₀ (β.snoc .unit) k D) :
     Equiv false Γ₀ (β.snoc .unit) k (Tm.instantiate k .unit).lift D := by
   have slot : HasType Φ Γ₀ (β.snoc .unit) (.bv 0) .unit := .bv
@@ -111,16 +111,16 @@ private theorem unit_replay {n : Nat} {β : BoundCtx (Ty α) n} {k : Tm Empty Φ
   rw [openUnit] at finish
   exact start.symm.trans ((Equiv.let₁ unit (.refl dk.underBinder)).trans finish)
 
-private def pairBody {n : Nat} (k : Tm Empty Φ (n + 1)) : Tm Empty Φ (n + 2) :=
+@[expose] def pairBody {n : Nat} (k : Tm Empty Φ (n + 1)) : Tm Empty Φ (n + 2) :=
   k.bsubst (Fin.cases (.pair (.bv 1) (.bv 0)) (fun i => .bv i.succ.succ))
 
-private theorem pairBody_typed {n : Nat} {β : BoundCtx (Ty α) n} {k : Tm Empty Φ (n + 1)}
+theorem pairBody_typed {n : Nat} {β : BoundCtx (Ty α) n} {k : Tm Empty Φ (n + 1)}
     {A B D : Ty α} (dk : HasType Φ Γ₀ (β.snoc (.product A B)) k D) :
     HasType Φ Γ₀ ((β.snoc A).snoc B) (pairBody k) D := by
   apply dk.bsubst
   exact Fin.cases (HasType.pair .bv .bv) (fun _ => .bv)
 
-private theorem pair_replay {n : Nat} {β : BoundCtx (Ty α) n} {k : Tm Empty Φ (n + 1)} {A B D : Ty α}
+theorem pair_replay {n : Nat} {β : BoundCtx (Ty α) n} {k : Tm Empty Φ (n + 1)} {A B D : Ty α}
     (dk : HasType Φ Γ₀ (β.snoc (.product A B)) k D) :
     Equiv false Γ₀ (β.snoc (.product A B)) k (.let₂ (.bv 0) (pairBody k).underTwoBinders) D := by
   have slot : HasType Φ Γ₀ (β.snoc (.product A B)) (.bv 0) (.product A B) := .bv
@@ -171,7 +171,7 @@ private theorem specialize_underBinder {n : Nat} (k v : Tm Empty Φ (n + 1)) :
   exact Tm.bsubst_congr (Fin.cases rfl (fun _ => rfl)) k
 
 /-- Expand a retained sum slot into a case on it. -/
-private theorem split_slot {n : Nat} {β : BoundCtx (Ty α) n} {k : Tm Empty Φ (n + 1)} {A B D : Ty α}
+theorem split_slot {n : Nat} {β : BoundCtx (Ty α) n} {k : Tm Empty Φ (n + 1)} {A B D : Ty α}
     (dk : HasType Φ Γ₀ (β.snoc (.coprod A B)) k D) :
     Equiv false Γ₀ (β.snoc (.coprod A B)) k
       (.case (.bv 0) (specialize k (.inl (.bv 0))).underBinder

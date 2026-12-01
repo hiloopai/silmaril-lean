@@ -780,45 +780,50 @@ The continuation cannot jump back to its own label.
   [Witness and model obstruction](../../Silmaril/SSA/Isotope/Bridge/Acyclic/Positional/Capture/Institution/Rewrite/Thms.lean) ·
   [Existing independence proof](../../Silmaril/SSA/Isotope/LetIter/Categorical/Empty/Thms.lean)
 - The opt-in empty-sequencing repair `AbortEquiv false` is complete for
-  exact LetCase on a fragment with atoms. The fragment requires:
-  - every reply type of the signature is atom-free (`RepliesAtomFree`);
-    argument types are arbitrary and replies may be empty;
-  - the bound context is layered: atom slots first, then atom-free slots
-    (`Layered`);
-  - the free context is empty and every primitive is effectful.
-
+  exact LetCase with atoms, at any primitive signature: argument and reply
+  types are arbitrary, so replies may contain atoms or be empty. The bound
+  context must be layered: atom slots first, then atom-free slots
+  (`Layered`). The free context is empty and every primitive is effectful.
   The model class is the compatible distributive Freyd class `Reply.Valid` of
   the native finite-interface reflection (`Structural.Finite.equiv_iff_valid`),
   which covers only inhabited interfaces and native `Equiv false`. Over types
-  without atoms both conditions hold, so the repair is complete at every
+  without atoms every context is layered, so the repair is complete at every
   signature and bound context there (`Stop.abortEquiv_iff_valid`).
-  - Atoms are kept as typed bound variables. `Stop.normalize` replays a term
-    at a symbolic input to a symbolic return, or to a request with a head for
-    every literal reply. Symbolic values are constructor trees whose atom leaves
-    are variables. Empty elimination is first sequenced after its scrutinee. A
-    request with an empty reply keeps its operation and typed body; no reply is
+  - Atoms are kept as typed bound variables. A request's continuation is
+    split by the outer shape of the reply: a sum chooses a branch, a product
+    combines, unit has no atoms, empty has no shape, and an atom is one fresh
+    slot. `Stop.Shape.extend` appends a shape's atom slots, and
+    `Stop.Shape.symbol` reads its value from them. `Stop.normalize` replays a
+    term to a symbolic return, or to a request with a head for every reply
+    shape. Empty elimination is sequenced after its scrutinee first. A request
+    with an empty reply keeps its operation and typed body; no reply is
     assumed, and its continuation has a single class (`Stop.empty_continuation`).
+  - `Stop.abortEquiv_shape_ext` recovers repaired equality at a slot of any
+    type from equality at every shape. For a product whose components both
+    contain atoms, the left component is bound again as the newest slot after
+    the right one is decomposed, and its old slot stays unused.
   - The separating model records completed exchanges in order and also reports
     each request as pending. Atoms denote natural numbers. It lives in `Type`,
-    so it belongs to the locally small class (`Stop.prun_of_valid`).
-  - At an atomic context the canonical environment gives each slot its own
-    index. Evaluation of symbolic values is then injective
-    (`Stop.symbol_eval_injective`), so that one environment separates
-    (`Stop.abortEquiv_iff_prun_atomic`). Atom-free slots are added by repaired
-    extensionality (`Stop.abortEquiv_iff_valid_layered`).
+    so it belongs to the locally small class (`Stop.prun_of_valid`). In an
+    environment where distinct atom slots carry distinct numbers, evaluation of
+    symbolic values is injective. Each reply shape is tested with numbers
+    above all earlier ones. At an atomic context the canonical environment
+    therefore separates (`Stop.abortEquiv_iff_prun_of_atomic`). Atom-free
+    slots are added by repaired extensionality
+    (`Stop.abortEquiv_iff_valid_of_layered`).
   - `Stop.valid_iff_letIter` identifies `Reply.Valid` with repaired LetIter
     equality of the embedded terms, at every signature. Completeness is
     therefore exactly conservativity of repaired LetIter over repaired LetCase,
-    and `Stop.abortEquiv_of_letIter` proves that conservativity on this fragment.
+    and `Stop.abortEquiv_of_letIter_of_layered` proves it at layered contexts.
   - Examples: `Example.halt_ne` separates two halting requests, and
     `halt_sequenced` and `halt_continuation` are the repaired equations at such
-    a request. `Example.use_ne` separates the uses of two atom variables of the
-    same sort.
+    a request. `Example.use_ne` separates two atom variables of the same sort.
+    `Example.consume_ne` separates consuming a fresh reply atom from consuming
+    the input atom.
 
   Native `Equiv false` stays incomplete here (`Reply.EmptyBoundary`). Not
-  covered: replies containing atoms, which introduce fresh atoms; slots that
-  mix atoms with structure, or atom slots after atom-free ones; named free
-  contexts; declared-pure primitives.
+  covered: bound slots that mix atoms with structure, and atom slots after
+  atom-free ones; named free contexts; declared-pure primitives.
   [Repaired reflection](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/Thms.lean) ·
   [Examples](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/Example/Thms.lean)
 - At a fixed finite structural primitive signature and structural older
