@@ -112,8 +112,13 @@ theorem Equiv.trans {a b c : α} (h₁ : Equiv a b) (h₂ : Equiv b c) : Equiv a
 
 /-- The `Setoid` induced by `BytesLike.Equiv`. Named definition, **not** a global
 instance: registering it globally would shadow existing `Setoid` instances
-(e.g. `KBytes.instSetoid`) in typeclass search. Use
-`@[local instance] let _ := BytesLike.setoid α` to bring it into scope locally. -/
+(e.g. `KBytes.instSetoid`) in typeclass search. Bring it into scope locally:
+```lean
+-- at command level:
+local instance : Setoid α := BytesLike.setoid α
+-- or in a term / tactic block:
+letI : Setoid α := BytesLike.setoid α
+``` -/
 def setoid (α : Type u) [BytesLike α] : Setoid α where
   r := Equiv
   iseqv := ⟨Equiv.refl, Equiv.symm, Equiv.trans⟩
@@ -298,7 +303,7 @@ Two `Setoid`-level equalities are present:
   canonical equality `a ≈ b ↔ a.toList = b.toList`, active globally.
 * **`BytesLike.Equiv` on `KBytes`**: denotation-induced; agrees with `KBytes.Equiv`
   on well-formed trees (`KBytes.bytesLike_equiv_iff_kbytes_equiv`). Access its
-  `Setoid` via `@[local instance] let _ := BytesLike.setoid KBytes`.
+  `Setoid` via `local instance : Setoid KBytes := BytesLike.setoid KBytes`.
 
 Since distinct `KBytes` trees can hold the same bytes, `Injective KBytes` does not
 hold at the `Eq` level and is not provided. -/
