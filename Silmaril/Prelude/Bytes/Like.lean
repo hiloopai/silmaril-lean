@@ -357,8 +357,8 @@ instance : PartialEncoder KBytes where
   encode t := if t.wf then some t.toList else none
   sound t bs h := by
     cases t.wf with
-    | false => exact absurd h (by simp)
-    | true  => exact ⟨rfl, Option.some.inj h⟩
+    | false => simp at h
+    | true  => simp at h; exact ⟨rfl, Option.some.inj h⟩
   complete t h := by
     obtain ⟨_, hwf, _⟩ := h
     exact ⟨t.toList, by simp [hwf]⟩
