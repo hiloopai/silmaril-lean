@@ -105,6 +105,8 @@ CHECK_TARGETS += +Silmaril.Proofs.SSA.Isotope.BrookesLetParIter.Divergence.Nativ
 CHECK_TARGETS += +Silmaril.Proofs.SSA.Isotope.BrookesLetParIter.Divergence.Native.Renaming.Axioms
 CHECK_TARGETS += +Silmaril.Proofs.SSA.Isotope.BrookesLetParIter.Divergence.Native.ComparisonAxioms
 CHECK_TARGETS += DatetimeFalsehoodClockTests
+CHECK_TARGETS += +Silmaril.Formats.Tokenization.Institution.Thms
+CHECK_TARGETS += +Silmaril.Formats.Tokenization.Institution.Examples
 
 SQLITE_LEMON_SOURCE_TARGET := +Silmaril.Formats.Sqlite.Grammar.Lemon.Pinned.Thms
 SQLITE_LEMON_TARGETS += $(SQLITE_LEMON_SOURCE_TARGET)
@@ -613,6 +615,8 @@ check-integrations-tools:
 	$(if $(filter elf-pages,$(CHECK_TARGETS)),$(MAKE) elf-check)
 	$(if $(filter cexplorer-export CompilesToExamples,$(CHECK_TARGETS)),$(MAKE) compiler-explorer-check)
 	$(if $(filter Silmaril +Silmaril.SSA.RVSDG.LambdaSSA.Theta.% +Silmaril.Proofs.SSA.RVSDG.LambdaSSA.Theta.%,$(CHECK_TARGETS)),$(LAKE) build --wfail +Silmaril.SSA.RVSDG.LambdaSSA.Theta.Categorical.Thms +Silmaril.Raw.SSA.Isotope.LetIter.Semantics.Categorical.Kleisli && $(LAKE) env lean -DautoImplicit=false -DwarningAsError=true tests/ssa/RVSDGLambdaSSATheta.lean)
+	$(if $(filter Silmaril +Silmaril.Formats.JsonDemo.KParser.Defs +Silmaril.Formats.JsonDemo.KLexer.Defs,$(CHECK_TARGETS)),$(LAKE) env lean -DautoImplicit=false -DwarningAsError=true benchmarks/json-kernel-bench/JsonFixture.lean)
+	$(if $(filter Silmaril +Silmaril.Formats.JsonDemo.KParser.Defs +Silmaril.Formats.JsonDemo.KLexer.Defs,$(CHECK_TARGETS)),$(PYTHON) -I benchmarks/json-kernel-bench/bench.py 5 10 20)
 
 .PHONY: sqlite-lemon-check
 sqlite-lemon-check:

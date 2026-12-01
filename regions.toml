@@ -37,7 +37,9 @@ deps = ["Prelude", "Semantics", "Numeric"]
 [[region]]
 name = "Formats"
 scope = "Data formats and codecs: bytes, JSON, CBOR, S-expressions, ASN.1, ELF, compression."
-deps = ["Prelude", "Semantics", "Numeric", "Crypto"]
+deps = ["Prelude", "Semantics", "Numeric", "Crypto", "Logic"]
+# Logic added to support Silmaril.Formats.Tokenization.Institution, which presents the
+# tokenizer family (Family, lift) as a Goguen–Burstall institution over Sig ⥤ Room.
 
 [[region]]
 name = "SSA"

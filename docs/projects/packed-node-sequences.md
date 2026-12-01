@@ -72,6 +72,28 @@ bijection precisely onto the decodable single-root sequences
 canonical `[Cell.node 7 1]` decodes to the childless node
 ([`Examples.lean`](../../Silmaril/Formats/AnnotatedTree/Packed/Examples.lean)).
 
+## Concrete S-expression adapters
+
+[`Silmaril.Formats.SExp.Concrete`](../../Silmaril/Formats/SExp/Concrete/Thms.lean)
+connects the library's S-expression types to this lane and instantiates the
+tagged form with repository **source spans**:
+
+* `SExp.equivNaryUnit`: proper `SExp α ≃ NaryTree Unit α` (atoms are tokens,
+  lists are `()`-nodes); `SExp2.equivBinaryUnit`: dotted `SExp2 α ≃
+  BinaryTree Unit (Option α)` through `SExp2.equivTreeOption`.
+* `SpannedSExp α := NaryTree Silmaril.Formats.Span α`: the n-ary shape with a
+  source byte range at every node. `SExp.ofSpanned` erases the spans to a plain
+  `SExp α` (CST → AST), coherent with annotation erasure (`SExp.toNary_ofSpanned`).
+* Instantiating `flatten`/`decode` at `Ann = Silmaril.Formats.Span` keeps the
+  **source span** (where the text sits) in the annotation channel and the
+  **cell span** (subtree cell count) in `Cell.node`'s `Nat`; `SpannedSExp.decode_flatten`
+  round-trips and `SpannedSExp.flatten_spans` projects the source spans. The
+  fixture exhibits a node whose source span and cell span differ.
+
+A byte-level witness into the merged generic syntax lane
+(`Silmaril.Formats.SyntaxRel`) remains a later, separate increment; these
+adapters are concrete and self-contained.
+
 ## Relation to existing representations
 
 This is distinct from the [S-expression arenas](sexp-arenas.md), which are a

@@ -22,6 +22,7 @@ env:
     scope: SCOPE_EXCLUDE += ".github/workflows/ci-lean.yml"
     ".github/workflows/sqlite-replay-ledger.yml" "tools/sqlite-replay-ledger/**"
     "examples/sqlite-named-bag/**"
+    "Makefile" ".github/**" "benchmarks/**"
   SQLITE_NAMED_BAG_TARGET: +Silmaril.Semantics.FunctionBag.Spec.Typed.Defs
 
 jobs:

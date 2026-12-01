@@ -2,6 +2,7 @@
 lean:
   - 'Silmaril/**'
   - '*.lean'
+  - 'benchmarks/**'
   - 'tools/**'
   - 'tests/calculi/blc_turing/**'
   - 'tests/calculi/duoidal/**'

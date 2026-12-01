@@ -214,4 +214,111 @@ theorem chunked_get {side : Side} {width : Nat} (seq : Chunked side width α) (i
   | none => exact oriented
   | some offset => exact (chunks_get (chunks_formed seq.property) offset).trans oriented
 
+-- Drop from a concatenation when offset ≥ left side length.
+private theorem drop_app_right {l₁ l₂ : List α} {n : Nat} (h : l₁.length ≤ n) :
+    (l₁ ++ l₂).drop n = l₂.drop (n - l₁.length) := by
+  induction l₁ generalizing n with
+  | nil => simp
+  | cons x xs ih =>
+    simp only [List.length_cons] at h
+    match n with
+    | 0 => omega
+    | n + 1 =>
+      simp only [List.length_cons]
+      rw [show n + 1 - (xs.length + 1) = n - xs.length from by omega]
+      rw [show (x :: xs ++ l₂).drop (n + 1) = (xs ++ l₂).drop n from by simp]
+      exact ih (by omega)
+
+-- (a :: l).drop (k+1) = l.drop k
+private theorem drop_succ_cons_eq (a : α) (l : List α) (k : Nat) :
+    (a :: l).drop (k + 1) = l.drop k := by simp
+
+-- (a :: l).take (k+1) = a :: l.take k
+private theorem take_succ_cons_eq (a : α) (l : List α) (k : Nat) :
+    (a :: l).take (k + 1) = a :: l.take k := by simp
+
+-- Take from a concatenation when count ≥ left side length.
+private theorem list_take_all {items extra : List α} {count : Nat}
+    (h : items.length ≤ count) :
+    (items ++ extra).take count = items ++ extra.take (count - items.length) := by
+  induction items generalizing count with
+  | nil => simp
+  | cons x xs ih =>
+    cases count with
+    | zero => exact absurd h (by simp)
+    | succ n =>
+      simp only [List.cons_append, List.length_cons] at h ⊢
+      rw [show n + 1 - (xs.length + 1) = n - xs.length from by omega, take_succ_cons_eq]
+      exact congrArg (x :: ·) (ih (by omega))
+
+-- windowAcc is an accumulator: result is independent prefix ++ suffix.
+private theorem windowAcc_acc (tree : Tree α) (offset count : Nat) (suffix : List α) :
+    tree.windowAcc offset count suffix = tree.windowAcc offset count [] ++ suffix := by
+  induction tree generalizing offset count suffix with
+  | empty => simp [Tree.windowAcc]
+  | node _ left value right leftIH rightIH =>
+    simp only [Tree.windowAcc]
+    split
+    · simp
+    · split
+      · exact rightIH _ _ _
+      · split
+        · exact leftIH _ _ _
+        · rw [leftIH, rightIH, ← List.cons_append, ← List.append_assoc, ← leftIH]
+
+-- Pure (no suffix) variant proved first so the IH carries WellSized.
+private theorem tree_window_acc_pure : ∀ (tree : Tree α), tree.WellSized →
+    ∀ (offset count : Nat),
+    tree.windowAcc offset count [] = (tree.toList.drop offset).take count := by
+  intro tree
+  induction tree with
+  | empty => intros; simp only [Tree.windowAcc, Tree.toList, Tree.toListAcc, List.drop_nil, List.take_nil]
+  | node c left value right leftIH rightIH =>
+    intro ok offset count
+    obtain ⟨_, hleft, hright⟩ := ok
+    have hls : left.size = left.toList.length := tree_size_eq hleft
+    have hDropLen : (left.toList.drop offset).length = left.toList.length - offset := by simp
+    simp only [Tree.windowAcc, list_node]
+    split
+    · -- count = 0: both sides are []
+      simp_all
+    · rename_i hcount
+      split
+      · -- offset > ls: window entirely in right subtree
+        rename_i hoffset
+        rw [rightIH hright,
+            drop_app_right (by omega : left.toList.length ≤ offset),
+            show offset - left.toList.length = (offset - left.toList.length - 1) + 1 from by omega,
+            drop_succ_cons_eq]
+        congr 2; omega
+      · split
+        · -- offset + count ≤ ls: window entirely in left subtree
+          rename_i hoffset hlt
+          rw [leftIH hleft]
+          rw [List.drop_append_of_le_length (by omega : offset ≤ left.toList.length)]
+          rw [List.take_append_of_le_length (by rw [hDropLen]; omega)]
+        · -- window spans the split point
+          rename_i hoffset hlt
+          rw [windowAcc_acc, leftIH hleft, rightIH hright]
+          simp only [List.drop_zero]
+          rw [List.take_of_length_le (by rw [hDropLen]; omega)]
+          rw [List.drop_append_of_le_length (by omega : offset ≤ left.toList.length)]
+          rw [list_take_all (by rw [hDropLen]; omega)]
+          rw [hDropLen]
+          -- (value :: right.toList).take (count - (left.toList.length - offset))
+          -- = value :: right.toList.take (count - (left.toList.length - offset) - 1)
+          -- count - (left.toList.length - offset) ≥ 1 since offset + count > ls
+          have hk2 : count - (left.toList.length - offset) =
+              (count - (left.toList.length - offset) - 1) + 1 := by omega
+          rw [hk2, take_succ_cons_eq]
+          congr 2; congr 1; rw [← hls]; omega
+
+/-- `Tree.windowAcc` collects exactly the in-order items at [offset, offset+count),
+    prepended to suffix.  Requires the tree to be well-sized (holds for canonical trees). -/
+theorem tree_window_acc {tree : Tree α} (ok : tree.WellSized)
+    (offset count : Nat) (suffix : List α) :
+    tree.windowAcc offset count suffix =
+      (tree.toList.drop offset).take count ++ suffix := by
+  rw [windowAcc_acc, tree_window_acc_pure tree ok]
+
 end Silmaril.Proofs.ChunkSeq.Balanced

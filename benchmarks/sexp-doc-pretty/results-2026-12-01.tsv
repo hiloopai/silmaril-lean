@@ -1,0 +1,25 @@
+# width=40 iters=300 samples=1
+# runtime_ns: compiled (lean --run) ns per END-TO-END render — build the Doc
+#   from the workload, render, String.length; input varies per iteration
+#   (acc-dependent seed) so the build is not hoisted. Not -O3, not a bound.
+# reduce_s = kernel_s - null_s: incremental wall of the `decide +kernel` file
+#   over an identical trivial-example file; the kernel reducing
+#   policy->Doc->render->String.length and the Nat equality, plus elaboration.
+# bytes = String.length of output = byte count (ASCII). Sub-second reduce_s is
+#   within jitter. reduce_us_per_byte = reduce_s*1e6/bytes (µs/byte).
+
+shape	size	policy	bytes	runtime_ns	kernel_s	null_s	reduce_s	reduce_us_per_byte	ok
+flat	100	compact	291	125228	3.57	3.39	0.18	604.7	ok
+flat	100	grouped	489	201262	3.57	3.44	0.13	273.5	ok
+flat	400	compact	1491	496997	4.31	3.42	0.89	597.2	ok
+flat	400	grouped	2289	829952	4.73	3.37	1.37	597.0	ok
+flat	1000	compact	3891	1280304	6.52	3.33	3.19	818.8	ok
+flat	1000	grouped	5889	2146587	6.98	3.39	3.59	609.2	ok
+nest	40	compact	161	114247	3.66	3.36	0.30	1850.6	ok
+nest	40	grouped	1801	1167667	8.35	3.49	4.86	2698.0	ok
+nest	80	compact	321	230472	4.43	3.40	1.04	3230.9	ok
+nest	80	grouped	6801	4351124	45.31	3.44	41.87	6155.7	ok
+nest	150	compact	601	431008	7.99	3.38	4.61	7667.8	ok
+nest	150	grouped	23251	15216050	252.68	3.39	249.29	10721.6	<tmpfile>:22:63: error: (kernel) deterministic timeout
+
+# exact-string kernel check, flat 100, grouped, width 40: kernel 3.47s, reduce 0.17s, ok
