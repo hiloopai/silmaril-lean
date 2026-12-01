@@ -140,10 +140,11 @@ def AddressForm.meaning (e : Encoding) : AddressForm → Message.AddressReading
   | .address a => .address (a.meaning e)
   | .addressList xs => .addressList (xs.first.meaning e) (xs.tailValues.map (Address.meaning e))
 
-/-- Section 2.2's header alphabet applies also when checking a standalone
-address slice. The enclosing field owns physical lengths and adjacent folds. -/
+/-- The complete address span obeys the header alphabet and continuation-line
+rule, including adjacent folds from different words. Physical lengths depend
+on the enclosing field name and colon. -/
 def address (e : Encoding) (p : Profile) (s : Octets) (a : Message.AddressReading) : Prop :=
-  (p = .receive ∨ (splitLines s).all (List.all · headerChar)) ∧
+  (p = .receive ∨ modernHeaderLines (splitLines s)) ∧
     ∃ w : AddressForm, (w.piece e).valid p ∧ (w.piece e).source = s ∧ w.meaning e = a
 
 end Silmaril.Formats.Email.IMF.Wire

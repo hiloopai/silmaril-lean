@@ -40,7 +40,7 @@ theorem address_separating (e : Encoding) :
   refine ⟨oldSource, ⟨_, old_address e⟩, ?_⟩
   rintro ⟨_, ⟨h | h, _⟩⟩
   · contradiction
-  · exact (by decide : ¬ (splitLines oldSource).all (List.all · headerChar)) h
+  · exact (by decide : ¬ modernHeaderLines (splitLines oldSource)) h
 
 private def oldField : Message.Header :=
   ⟨⟨"From".toUTF8.data.toList, [], oldSource⟩, Message.AddressReading.mailboxList oldAuthor []⟩

@@ -90,6 +90,21 @@ theorem group_modern : address .ascii .modern groupWire groupReading := by
 
 theorem group_receive : address .ascii .receive groupWire groupReading := address_receive group_modern
 
+/-- Each lexical FWS is individually modern. Their juxtaposition makes
+the middle physical line all WSP, a restriction on the complete span. -/
+theorem adjacent_word_folds :
+    let s := bytes "A\r\n \r\n B<b@d>"
+    (¬ ∃ a, address .ascii .modern s a) ∧ address .ascii .receive s (.mailbox (bytes "b@d")) := by
+  let gap := CFWS.fws ⟨[], [[32]]⟩
+  let name : DisplayName := ⟨{ word 65 with after := some gap },
+    [.word { word 66 with before := some gap }]⟩
+  constructor
+  · rintro ⟨_, ⟨h | h, _⟩⟩
+    · contradiction
+    · exact (by decide : ¬ modernHeaderLines (splitLines (bytes "A\r\n \r\n B<b@d>"))) h
+  · refine ⟨Or.inl rfl, .mailbox (.named (some name)
+      ⟨none, ⟨none, ⟨.dotAtom (dot 98), .dotAtom (dot 100)⟩⟩, none⟩), ?_, ?_, ?_⟩ <;> decide
+
 def route : Route := ⟨[none, some comment], .dotAtom (dot 100),
   [(some space, none), (none, some (.dotAtom (dot 101)))]⟩
 

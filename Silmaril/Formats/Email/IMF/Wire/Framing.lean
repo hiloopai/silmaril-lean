@@ -78,10 +78,14 @@ def sectionOK (e : Encoding) (f : Frame) : Bool :=
   f.fields.all (fun h => (fieldLines h).all (lineOK e)) &&
     f.body.all (fun body => (splitLines body).all (lineOK e))
 
-def modernField (f : RawField) : Bool :=
-  let ls := fieldLines f
-  f.beforeColon.isEmpty && ls.all (List.all · headerChar) &&
+/-- The first line of a field-body slice has a name and colon before it.
+Every later physical line belongs wholly to that slice. -/
+def modernHeaderLines (ls : Lines) : Bool :=
+  ls.all (List.all · headerChar) &&
     (ls.complete ++ [ls.finalLine]).tail.all fun line => !line.all wsp
+
+def modernField (f : RawField) : Bool :=
+  f.beforeColon.isEmpty && modernHeaderLines (fieldLines f)
 
 def modernSection (f : Frame) : Bool :=
   f.fields.all modernField && f.body.all fun body =>

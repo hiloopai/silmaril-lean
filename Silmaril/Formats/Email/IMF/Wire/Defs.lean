@@ -33,7 +33,7 @@ def SimpleAddress.fromList (a : SimpleAddress) : AddressForm := .mailboxList ⟨
 
 def SimpleAddress.checked (a : SimpleAddress) : Bool :=
   let part := a.fromList.piece .ascii
-  part.valid .modern && (splitLines part.source).all (List.all · headerChar)
+  part.valid .modern && modernHeaderLines (splitLines part.source)
 
 def SimpleAddress.generate? (a : SimpleAddress) : Option Octets :=
   if a.checked then some (a.fromList.piece .ascii).source else none
