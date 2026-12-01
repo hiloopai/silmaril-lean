@@ -274,6 +274,22 @@ private theorem namedAbortEquiv_of_closedValidity
   ReopeningProofs.reopen_abortEquiv pe visible da.toHasType db.toHasType
     ((abortEquiv_iff_repairedLocallySmallValidity pe (closeDerivation da) (closeDerivation db)).mpr h)
 
+/-- Closing preserves repaired equations at every named context. Hidden slots
+are allowed: the proof goes through validity, not through reopening. -/
+public theorem closeTm_abortEquiv
+    {n : Nat} {β : BoundCtx τ₀ n} {a b : Tm ν Φ₀ n} {A : τ₀}
+    (ha : HasType Φ₀ Γ β a A) (hb : HasType Φ₀ Γ β b A) (h : AbortEquiv pe Γ β a b A) :
+    AbortEquiv pe (Ctx.nil : Ctx Empty τ₀) (prepend (freeSlots Γ) β)
+      (closeTm Γ a) (closeTm Γ b) A := by
+  obtain ⟨da⟩ := Derivation.ofHasType ha
+  obtain ⟨db⟩ := Derivation.ofHasType hb
+  refine (abortEquiv_iff_repairedLocallySmallValidity pe (closeDerivation da)
+    (closeDerivation db)).mpr ?_
+  intro V C _ _ _ _ _ _ _ _ _ _ _ _ J _ _ M _ coherent shared pureInstr
+  exact (denote_eq_iff_closed J M da db).mp
+    (denote_abortEquiv_of_coherent_shared_tensor J M
+      (typingCoherent_named_of_closing J M coherent) shared pureInstr h da db)
+
 public theorem abortEquiv_iff_repairedNamedLocallySmallValidity (visible : AllSlotsVisible Γ)
     {n : Nat} {β : BoundCtx τ₀ n} {a b : Tm ν Φ₀ n} {A : τ₀}
     (da : Derivation Φ₀ Γ β a A) (db : Derivation Φ₀ Γ β b A) :

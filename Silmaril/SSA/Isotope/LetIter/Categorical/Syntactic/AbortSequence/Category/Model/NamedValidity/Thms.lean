@@ -2,6 +2,7 @@ module
 
 public import Silmaril.SSA.Isotope.LetIter.Categorical.Syntactic.AbortSequence.Category.Model.NamedValidity.Closing.Defs
 public import Silmaril.SSA.Isotope.LetIter.AbortSequence.Thms
+public import Silmaril.SSA.Isotope.LetIter.Effects.Thms
 import Silmaril.Proofs.SSA.Isotope.LetIter.Categorical.Syntactic.AbortSequence.Category.Model.NamedValidity.Denotation
 import Silmaril.Proofs.SSA.Isotope.LetIter.Categorical.Syntactic.AbortSequence.Category.Model.NamedValidity.Reopening
 
@@ -96,7 +97,64 @@ theorem visible_snoc {x : ν} {A : τ} (visible : AllSlotsVisible Γ) (fresh : �
 theorem nameIndexedSlots_visible (types : List τ) : AllSlotsVisible (nameIndexedSlots types) :=
   ReopeningProofs.nameIndexedSlots_visible types
 
+/-- Chosen slot names agree with every successful native lookup. -/
+theorem slotNames_correct {names : Fin Γ.length → ν} (slots : SlotNames Γ names)
+    {x : ν} {i : Fin Γ.length} (h : lookupSlot x Γ = some i) : names i = x :=
+  ReopeningProofs.slotNames_correct slots h
+
+theorem slotNames_visible {names : Fin Γ.length → ν} (slots : SlotNames Γ names) :
+    AllSlotsVisible Γ :=
+  ReopeningProofs.slotNames_visible slots
+
+theorem visible_slotNames (visible : AllSlotsVisible Γ) :
+    ∃ names : Fin Γ.length → ν, SlotNames Γ names :=
+  ReopeningProofs.visible_slotNames visible
+
+/-- Closing undoes reopening on every all-bound term. -/
+theorem closeTm_reopenTm {names : Fin Γ.length → ν} (slots : SlotNames Γ names)
+    {n : Nat} (t : Tm Empty Φ (Γ.length + n)) :
+    closeTm Γ (reopenTm Γ names t) = t :=
+  ReopeningProofs.closeTm_reopenTm slots t
+
+section Effects
+
+variable {ε : Type r} [SemilatticeSup ε] [OrderBot ε] [EffectIteration ε] [HasEff Φ ε]
+
+/-- Closing changes no structural effect. -/
+theorem closeTm_effect {n : Nat} (t : Tm ν Φ n) :
+    (closeTm Γ t).effect = (t.effect : ε) :=
+  ReopeningProofs.closeTm_effect t
+
+omit [DecidableEq ν] in
+/-- Reopening substitutes variables and adds no structural effect. -/
+theorem reopenTm_effect_le (names : Fin Γ.length → ν) {n : Nat}
+    (t : Tm Empty Φ (Γ.length + n)) :
+    (reopenTm Γ names t).effect ≤ (t.effect : ε) :=
+  ReopeningProofs.reopenTm_effect_le names t
+
+end Effects
+
 variable [TypeFormers τ] [HasTy Φ τ] {ε : Type r} [HasEff Φ ε]
+
+/-- Chosen names recover each typed term from its closing. -/
+theorem reopenTm_closeTm {names : Fin Γ.length → ν} (slots : SlotNames Γ names)
+    {n : Nat} {β : BoundCtx τ n} {t : Tm ν Φ n} {A : τ} (h : HasType Φ Γ β t A) :
+    reopenTm Γ names (closeTm Γ t) = t :=
+  ReopeningProofs.reopenTm_closeTm slots h
+
+/-- Reopening a closed typed term gives a typed term in the named context. -/
+theorem reopenTm_hasType {names : Fin Γ.length → ν} (slots : SlotNames Γ names)
+    {n : Nat} {β : BoundCtx τ n} {t : Tm Empty Φ (Γ.length + n)} {A : τ}
+    (h : HasType Φ (Ctx.nil : Ctx Empty τ) (prepend (freeSlots Γ) β) t A) :
+    HasType Φ Γ β (reopenTm Γ names t) A :=
+  ReopeningProofs.reopenTm_hasType slots h
+
+/-- Reopening by chosen names preserves repaired equations. -/
+theorem reopenTm_abortEquiv (pe : ε) {names : Fin Γ.length → ν} (slots : SlotNames Γ names)
+    {n : Nat} {β : BoundCtx τ n} {a b : Tm Empty Φ (Γ.length + n)} {A : τ}
+    (h : AbortEquiv pe (Ctx.nil : Ctx Empty τ) (prepend (freeSlots Γ) β) a b A) :
+    AbortEquiv pe Γ β (reopenTm Γ names a) (reopenTm Γ names b) A :=
+  ReopeningProofs.reopenTm_abortEquiv pe slots h
 
 /-- Reopen a typed all-bound repaired equation using pure typed substitution. -/
 theorem reopen_abortEquiv (pe : ε) (visible : AllSlotsVisible Γ)
@@ -122,5 +180,14 @@ theorem abortEquiv_iff_repairedNamedLocallySmallValidity (visible : NamedContext
     (da : Derivation Φ Γ β a A) (db : Derivation Φ Γ β b A) :
     AbortEquiv pe Γ β a b A ↔ RepairedNamedLocallySmallValidity pe da db :=
   NamedContext.DenotationProofs.abortEquiv_iff_repairedNamedLocallySmallValidity pe visible da db
+
+/-- Closing preserves repaired equations at every named context, including
+contexts with hidden slots. -/
+theorem NamedContext.closeTm_abortEquiv
+    {n : Nat} {β : BoundCtx τ n} {a b : Tm ν Φ n} {A : τ}
+    (ha : HasType Φ Γ β a A) (hb : HasType Φ Γ β b A) (h : AbortEquiv pe Γ β a b A) :
+    AbortEquiv pe (Ctx.nil : Ctx Empty τ) (NamedContext.prepend (NamedContext.freeSlots Γ) β)
+      (NamedContext.closeTm Γ a) (NamedContext.closeTm Γ b) A :=
+  NamedContext.DenotationProofs.closeTm_abortEquiv pe ha hb h
 
 end Silmaril.Isotope.LetIter.Semantics.Categorical.Syntactic

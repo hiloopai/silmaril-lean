@@ -90,6 +90,11 @@ end Environment
 def AllSlotsVisible [DecidableEq ν] (Γ : Ctx ν τ) : Prop :=
   ∀ i : Fin Γ.length, ∃ x, lookupSlot x Γ = some i
 
+/-- A choice of name for each slot that native lookup sends back to that slot.
+Such a choice exists exactly when every slot is visible. -/
+def SlotNames [DecidableEq ν] (Γ : Ctx ν τ) (names : Fin Γ.length → ν) : Prop :=
+  ∀ i : Fin Γ.length, lookupSlot (names i) Γ = some i
+
 /-- Name an indexed newest-first context by insertion position. Legacy contexts
 of annotated types can use this construction after projecting their types. -/
 def nameIndexedSlots : List τ → Ctx Nat τ

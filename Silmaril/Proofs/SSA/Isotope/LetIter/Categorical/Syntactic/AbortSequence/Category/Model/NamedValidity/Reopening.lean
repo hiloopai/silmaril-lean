@@ -2,6 +2,7 @@ module
 
 public import Silmaril.SSA.Isotope.LetIter.Categorical.Syntactic.AbortSequence.Category.Model.NamedValidity.Closing.Defs
 import Silmaril.SSA.Isotope.LetIter.AbortSequence.Thms
+public import Silmaril.SSA.Isotope.LetIter.Effects.Thms
 
 open Silmaril.Isotope.LetIter.LocallyNameless (Tm Derivation HasType AbortEquiv)
 open CategoryTheory CategoryTheory.Limits
@@ -21,7 +22,7 @@ set_option backward.dsimp.instances true
 
 section Reopening
 
-open Silmaril.Isotope.LetIter.LocallyNameless (PureTypedSubst)
+open Silmaril.Isotope.LetIter.LocallyNameless (PureTypedSubst TypedSubst HasEffect)
 variable [DecidableEq ν] {Γ : Ctx ν τ}
 
 public theorem visible_nil : AllSlotsVisible (Ctx.nil : Ctx ν τ) := fun i => i.elim0
@@ -94,30 +95,10 @@ theorem visible_has_names (visible : AllSlotsVisible Γ) :
   intro x i h
   exact Option.some.inj ((slotName_of_lookupSlot (correct i)).symm.trans (slotName_of_lookupSlot h))
 
-def reopenSubst (names : Fin Γ.length → ν) :
-    (n : Nat) → Fin (Γ.length + n) → Tm ν Φ n
-  | 0, i => .fv (names i)
-  | n + 1, i => Tm.upSub (reopenSubst names n) i
-
 omit [DecidableEq ν] in
 theorem reopenSubst_succ (names : Fin Γ.length → ν) (n : Nat) :
     Tm.upSub (reopenSubst (Φ := Φ) names n) = reopenSubst names (n + 1) :=
   funext fun _ => rfl
-
-/-- Change the empty name type while preserving scope and constructors. -/
-def weakenNames : {n : Nat} → Tm Empty Φ n → Tm ν Φ n
-  | _, .fv x => x.elim
-  | _, .bv i => .bv i
-  | _, .op f t => .op f (weakenNames t)
-  | _, .let₁ t b => .let₁ (weakenNames t) (weakenNames b)
-  | _, .unit => .unit
-  | _, .pair t s => .pair (weakenNames t) (weakenNames s)
-  | _, .let₂ t b => .let₂ (weakenNames t) (weakenNames b)
-  | _, .inl t => .inl (weakenNames t)
-  | _, .inr t => .inr (weakenNames t)
-  | _, .case t l r => .case (weakenNames t) (weakenNames l) (weakenNames r)
-  | _, .abort t => .abort (weakenNames t)
-  | _, .iter t b => .iter (weakenNames t) (weakenNames b)
 
 section WeakenNames
 
@@ -303,6 +284,136 @@ theorem reopenSubst_bound (names : Fin Γ.length → ν) (n : Nat) (i : Fin n) :
     refine Fin.cases rfl (fun j => ?_) i
     simp only [reopenSubst, boundIndex, Fin.cases_succ, Tm.upSub, ih, Tm.lift, Tm.rename]
 
+/-- Chosen slot names agree with every successful native lookup. -/
+public theorem slotNames_correct {names : Fin Γ.length → ν} (slots : SlotNames Γ names)
+    {x : ν} {i : Fin Γ.length} (h : lookupSlot x Γ = some i) : names i = x :=
+  Option.some.inj ((slotName_of_lookupSlot (slots i)).symm.trans (slotName_of_lookupSlot h))
+
+public theorem slotNames_visible {names : Fin Γ.length → ν} (slots : SlotNames Γ names) :
+    AllSlotsVisible Γ :=
+  fun i => ⟨names i, slots i⟩
+
+public theorem visible_slotNames (visible : AllSlotsVisible Γ) :
+    ∃ names : Fin Γ.length → ν, SlotNames Γ names := by
+  choose names slots using visible
+  exact ⟨names, slots⟩
+
+omit [DecidableEq ν] in
+/-- A free name or a bound index. -/
+private def IsVar {n : Nat} (t : Tm ν Φ n) : Prop :=
+  (∃ x, t = .fv x) ∨ ∃ i, t = .bv i
+
+omit [DecidableEq ν] in
+private theorem IsVar.lift {n : Nat} {t : Tm ν Φ n} (h : IsVar t) : IsVar t.lift := by
+  rcases h with ⟨x, rfl⟩ | ⟨i, rfl⟩
+  · exact .inl ⟨x, rfl⟩
+  · exact .inr ⟨i.succ, rfl⟩
+
+omit [DecidableEq ν] in
+private theorem IsVar.upSub {n m : Nat} {σ : Fin n → Tm ν Φ m} (h : ∀ i, IsVar (σ i)) :
+    ∀ i, IsVar (Tm.upSub σ i) :=
+  fun i => Fin.cases (.inr ⟨0, rfl⟩) (fun j => (h j).lift) i
+
+omit [DecidableEq ν] in
+private theorem isVar_reopenSubst (names : Fin Γ.length → ν) (n : Nat) (v : Fin (Γ.length + n)) :
+    IsVar (reopenSubst (Φ := Φ) names n v) := by
+  induction n with
+  | zero => exact .inl ⟨names v, rfl⟩
+  | succ n ih => exact IsVar.upSub ih v
+
+private theorem closeTm_lift_of_isVar {n : Nat} {t : Tm ν Φ n} (h : IsVar t) :
+    closeTm Γ t.lift = (closeTm Γ t).lift := by
+  rcases h with ⟨x, rfl⟩ | ⟨i, rfl⟩
+  · cases hs : lookupSlot x Γ <;> simp [Tm.lift, Tm.rename, closeTm, hs, freeIndex]
+  · simp [Tm.lift, Tm.rename, closeTm, boundIndex]
+
+private theorem closeTm_upSub {n m : Nat} {σ : Fin n → Tm ν Φ m} (h : ∀ i, IsVar (σ i)) :
+    (fun i => closeTm Γ (Tm.upSub σ i)) = Tm.upSub (fun i => closeTm Γ (σ i)) := by
+  funext i
+  refine Fin.cases ?_ (fun j => ?_) i
+  · simp [Tm.upSub, closeTm, boundIndex]
+  · simpa only [Tm.upSub, Fin.cases_succ] using closeTm_lift_of_isVar (h j)
+
+/-- Closing after substituting variables is substitution of the closed variables. -/
+private theorem closeTm_weakenNames_bsubst {m n : Nat} (σ : Fin m → Tm ν Φ n)
+    (hσ : ∀ i, IsVar (σ i)) (t : Tm Empty Φ m) :
+    closeTm Γ (Tm.bsubst σ (weakenNames t)) = Tm.bsubst (fun i => closeTm Γ (σ i)) t := by
+  induction t generalizing n with
+  | fv x => exact x.elim
+  | bv i => rfl
+  | unit => rfl
+  | op _ _ ih | inl _ ih | inr _ ih | abort _ ih =>
+    simp only [weakenNames, Tm.bsubst, closeTm, ih σ hσ]
+  | pair _ _ iha ihb => simp only [weakenNames, Tm.bsubst, closeTm, iha σ hσ, ihb σ hσ]
+  | let₁ _ _ iha ihb | iter _ _ iha ihb =>
+    simp only [weakenNames, Tm.bsubst, closeTm, iha σ hσ, ihb _ (IsVar.upSub hσ),
+      closeTm_upSub hσ]
+  | let₂ _ _ iha ihb =>
+    simp only [weakenNames, Tm.bsubst, closeTm, iha σ hσ, ihb _ (IsVar.upSub (IsVar.upSub hσ)),
+      closeTm_upSub (IsVar.upSub hσ), closeTm_upSub hσ]
+  | case _ _ _ ihe ihl ihr =>
+    simp only [weakenNames, Tm.bsubst, closeTm, ihe σ hσ, ihl _ (IsVar.upSub hσ),
+      ihr _ (IsVar.upSub hσ), closeTm_upSub hσ]
+
+private theorem closeTm_reopenSubst {names : Fin Γ.length → ν} (slots : SlotNames Γ names)
+    (n : Nat) (v : Fin (Γ.length + n)) :
+    closeTm Γ (reopenSubst (Φ := Φ) names n v) = .bv v := by
+  induction n with
+  | zero => simp [reopenSubst, closeTm, slots v, freeIndex]
+  | succ n ih =>
+    refine Fin.cases ?_ (fun j => ?_) v
+    · simp [reopenSubst, Tm.upSub, closeTm, boundIndex]
+    · have step := closeTm_lift_of_isVar (Γ := Γ) (isVar_reopenSubst (Φ := Φ) names n j)
+      rw [ih j] at step
+      simpa only [reopenSubst, Tm.upSub, Fin.cases_succ, Tm.lift, Tm.rename] using step
+
+/-- Closing undoes reopening on every all-bound term, typed or not. -/
+public theorem closeTm_reopenTm {names : Fin Γ.length → ν} (slots : SlotNames Γ names)
+    {n : Nat} (t : Tm Empty Φ (Γ.length + n)) :
+    closeTm Γ (reopenTm Γ names t) = t := by
+  rw [reopenTm, closeTm_weakenNames_bsubst _ (isVar_reopenSubst names n)]
+  simp only [closeTm_reopenSubst slots, Tm.bsubst_id]
+
+section Effects
+
+variable {ε : Type r} [SemilatticeSup ε] [OrderBot ε] [EffectIteration ε] [HasEff Φ ε]
+
+/-- Closing changes no structural effect. -/
+public theorem closeTm_effect {n : Nat} (t : Tm ν Φ n) :
+    (closeTm Γ t).effect = (t.effect : ε) := by
+  induction t with
+  | fv x => cases hs : lookupSlot x Γ <;> simp only [closeTm, hs] <;> rfl
+  | bv => rfl
+  | unit => rfl
+  | op _ _ ih | inl _ ih | inr _ ih | abort _ ih => simp only [closeTm, Tm.effect, ih]
+  | let₁ _ _ iha ihb | pair _ _ iha ihb | let₂ _ _ iha ihb | iter _ _ iha ihb =>
+    simp only [closeTm, Tm.effect, iha, ihb]
+  | case _ _ _ ihe ihl ihr => simp only [closeTm, Tm.effect, ihe, ihl, ihr]
+
+omit [DecidableEq ν] in
+private theorem weakenNames_effect {n : Nat} (t : Tm Empty Φ n) :
+    (weakenNames (ν := ν) t).effect = (t.effect : ε) := by
+  induction t with
+  | fv x => exact x.elim
+  | bv => rfl
+  | unit => rfl
+  | op _ _ ih | inl _ ih | inr _ ih | abort _ ih => simp only [weakenNames, Tm.effect, ih]
+  | let₁ _ _ iha ihb | pair _ _ iha ihb | let₂ _ _ iha ihb | iter _ _ iha ihb =>
+    simp only [weakenNames, Tm.effect, iha, ihb]
+  | case _ _ _ ihe ihl ihr => simp only [weakenNames, Tm.effect, ihe, ihl, ihr]
+
+omit [DecidableEq ν] in
+/-- Reopening substitutes variables, so it adds no structural effect. -/
+public theorem reopenTm_effect_le (names : Fin Γ.length → ν) {n : Nat}
+    (t : Tm Empty Φ (Γ.length + n)) :
+    (reopenTm Γ names t).effect ≤ (t.effect : ε) := by
+  refine (Tm.effect_bsubst_le (weakenNames t) fun v => ?_).trans (weakenNames_effect t).le
+  rcases isVar_reopenSubst (Φ := Φ) names n v with ⟨x, hx⟩ | ⟨i, hi⟩
+  · simp only [HasEffect, hx, Tm.effect, le_refl]
+  · simp only [HasEffect, hi, Tm.effect, le_refl]
+
+end Effects
+
 variable [TypeFormers τ] [HasTy Φ τ]
 
 /-- Slot-wise reopening recovers the original typed term when the selected
@@ -328,6 +439,30 @@ theorem reopen_close (names : Fin Γ.length → ν)
   | case _ _ _ ih₁ ih₂ ih₃ =>
     simp only [closeTm, weakenNames, Tm.bsubst, reopenSubst_succ, ih₁, ih₂, ih₃]
 
+/-- Chosen names recover each typed term from its closing. -/
+public theorem reopenTm_closeTm {names : Fin Γ.length → ν} (slots : SlotNames Γ names)
+    {n : Nat} {β : BoundCtx τ n} {t : Tm ν Φ n} {A : τ} (h : HasType Φ Γ β t A) :
+    reopenTm Γ names (closeTm Γ t) = t :=
+  reopen_close names (fun _ _ hx => slotNames_correct slots hx) h
+
+theorem reopenSubst_typed {names : Fin Γ.length → ν} (slots : SlotNames Γ names)
+    {n : Nat} (β : BoundCtx τ n) :
+    TypedSubst (Φ := Φ) (Γ := Γ) (prepend (freeSlots Γ) β) β (reopenSubst names n) := by
+  induction β with
+  | nil =>
+    refine fun i => .fv ?_
+    have h := lookupSlot_eq_lookup (names i) Γ
+    rw [slots i] at h
+    exact h.symm
+  | snoc β A ih => exact ih.up A
+
+/-- Reopening a closed typed term gives a typed term in the named context. -/
+public theorem reopenTm_hasType {names : Fin Γ.length → ν} (slots : SlotNames Γ names)
+    {n : Nat} {β : BoundCtx τ n} {t : Tm Empty Φ (Γ.length + n)} {A : τ}
+    (h : HasType Φ (Ctx.nil : Ctx Empty τ) (prepend (freeSlots Γ) β) t A) :
+    HasType Φ Γ β (reopenTm Γ names t) A :=
+  HasType.bsubst (reopenSubst_typed slots β) (weakenNames_hasType h)
+
 variable {ε : Type r} [HasEff Φ ε]
 
 theorem reopenSubst_pureTyped (pe : ε) (names : Fin Γ.length → ν)
@@ -352,6 +487,13 @@ public theorem reopen_abortEquiv (pe : ε) (visible : AllSlotsVisible Γ)
   have opened := (weakenNames_abortEquiv h).bsubst (reopenSubst_pureTyped pe names slots β)
   rw [reopen_close names correct da, reopen_close names correct db] at opened
   exact opened
+
+/-- Reopening by chosen names preserves repaired equations. -/
+public theorem reopenTm_abortEquiv (pe : ε) {names : Fin Γ.length → ν} (slots : SlotNames Γ names)
+    {n : Nat} {β : BoundCtx τ n} {a b : Tm Empty Φ (Γ.length + n)} {A : τ}
+    (h : AbortEquiv pe (Ctx.nil : Ctx Empty τ) (prepend (freeSlots Γ) β) a b A) :
+    AbortEquiv pe Γ β (reopenTm Γ names a) (reopenTm Γ names b) A :=
+  (weakenNames_abortEquiv h).bsubst (reopenSubst_pureTyped pe names slots β)
 
 end Reopening
 

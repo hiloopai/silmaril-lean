@@ -30,6 +30,33 @@ characterizes equality by validity on intrinsic endpoints without supplying
 typing derivations. `related_of_equiv` and `ofTerm_eq_of_equiv` reuse proofs
 from the historical exact relation. [Categorical equation API][iter-api] · [Existing quotient][iter-quot]
 
+For a named free context `Γ` over any name type, import
+`Silmaril.SSA.Isotope.LetIter.Categorical.Equations.Named.Thms`. Its `Named.setoid`,
+`Class`, and `ofTerm` are the same abort-sequencing quotient at `Γ`. `Named.Valid`
+quantifies the same locally small model class, with typing coherence over the
+name type. At `Ctx.nil` both agree definitionally with the API above (`class_nil`,
+`valid_nil_iff`). The signature stays small, and the purity test and effect bound
+stay independent and arbitrary.
+- `sound` holds at every `Γ`. `complete` and `ofTerm_eq_iff_valid` assume
+  `AllSlotsVisible Γ`: native lookup reaches every slot, so no slot is anonymous
+  or shadowed. `ofTerm_eq_iff_valid_nameIndexedSlots` discharges the premise for
+  contexts named by insertion position.
+- `closeTerm` moves the slots of `Γ` behind the bound context, producing a
+  term of the empty-free-context API at `closedCtx Γ β`. Types and effect bounds
+  are unchanged. Up to the canonical environment isomorphism `closeEnvIso`,
+  denotations are unchanged too (`denote_closeTerm`). `closeClass`,
+  `ofTerm_closeTerm_eq` and `valid_closeTerm` carry classes and validity across at
+  every `Γ`.
+- With names that address every slot (`SlotNames`), `reopenTerm` is an exact
+  inverse. `termEquiv` and `classEquiv` identify the named terms and classes
+  with the closed ones. `ofTerm_eq_iff_closeTerm` and `valid_iff_valid_closeTerm`
+  give the comparison in both directions under `AllSlotsVisible Γ`.
+
+For contexts with hidden slots, the closing comparison and soundness are
+proved, but completeness is not. Reopening cannot address a hidden slot, so
+`closeTerm` is not surjective onto closed terms there.
+[Named equation API][iter-named-api] · [Closing and reopening][iter-named-closing]
+
 For exactly typed LambdaSSA regions over any `TypeFormers`, import
 `Silmaril.SSA.Isotope.LambdaSSA.Complete.Thms`. This is the recommended default
 for new callers. It re-exports LambdaSSA syntax and typing, and the aggregate
@@ -526,6 +553,8 @@ lake build --wfail \
 [iter]: ../../Silmaril/SSA/Isotope/LetIter/Categorical/Empty/Validity/Thms.lean
 [iter-valid]: ../../Silmaril/SSA/Isotope/LetIter/Categorical/Syntactic/AbortSequence/Category/Model/LocallySmallValidity/Defs.lean
 [iter-api]: ../../Silmaril/SSA/Isotope/LetIter/Categorical/Equations/Thms.lean
+[iter-named-api]: ../../Silmaril/SSA/Isotope/LetIter/Categorical/Equations/Named/Thms.lean
+[iter-named-closing]: ../../Silmaril/SSA/Isotope/LetIter/Categorical/Syntactic/AbortSequence/Category/Model/NamedValidity/Thms.lean
 [complete]: ../../Silmaril/SSA/Isotope/LambdaSSA/Complete/Thms.lean
 [complete-example]: ../../Silmaril/SSA/Isotope/LambdaSSA/Complete/Example/Thms.lean
 [free-code]: ../../Silmaril/SSA/Isotope/LambdaSSA/FreeCode/Thms.lean

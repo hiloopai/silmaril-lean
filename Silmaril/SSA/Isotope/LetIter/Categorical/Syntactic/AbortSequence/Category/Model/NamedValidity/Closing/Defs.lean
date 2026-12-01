@@ -66,4 +66,38 @@ theorem closeHasType {n : Nat} {β : BoundCtx τ n} {t : Tm ν Φ n} {A : τ}
 
 end Typing
 
+section Reopening
+
+variable {Γ : Ctx ν τ}
+
+/-- Change the empty name type while preserving scope and constructors. -/
+def weakenNames : {n : Nat} → Tm Empty Φ n → Tm ν Φ n
+  | _, .fv x => x.elim
+  | _, .bv i => .bv i
+  | _, .op f t => .op f (weakenNames t)
+  | _, .let₁ t b => .let₁ (weakenNames t) (weakenNames b)
+  | _, .unit => .unit
+  | _, .pair t s => .pair (weakenNames t) (weakenNames s)
+  | _, .let₂ t b => .let₂ (weakenNames t) (weakenNames b)
+  | _, .inl t => .inl (weakenNames t)
+  | _, .inr t => .inr (weakenNames t)
+  | _, .case t l r => .case (weakenNames t) (weakenNames l) (weakenNames r)
+  | _, .abort t => .abort (weakenNames t)
+  | _, .iter t b => .iter (weakenNames t) (weakenNames b)
+
+/-- Send each slot index behind `n` bound indices back to its chosen name. -/
+def reopenSubst (names : Fin Γ.length → ν) :
+    (n : Nat) → Fin (Γ.length + n) → Tm ν Φ n
+  | 0, i => .fv (names i)
+  | n + 1, i => Tm.upSub (reopenSubst names n) i
+
+/-- Reopen an all-bound term: slots behind the original bound context become
+the chosen free names. This is the inverse of `closeTm` on typed terms when
+the names address their slots. -/
+def reopenTm (Γ : Ctx ν τ) (names : Fin Γ.length → ν) {n : Nat}
+    (t : Tm Empty Φ (Γ.length + n)) : Tm ν Φ n :=
+  Tm.bsubst (reopenSubst names n) (weakenNames t)
+
+end Reopening
+
 end Silmaril.Isotope.LetIter.Semantics.Categorical.Syntactic.NamedContext
