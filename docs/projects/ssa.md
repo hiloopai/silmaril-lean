@@ -1396,6 +1396,30 @@ The continuation cannot jump back to its own label.
     - spines whose replies are not all inhabited.
   [Spine alignment](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/SpineAlign/Thms.lean) ·
   [Different spines](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/SpineAlign/Example/Thms.lean)
+- Spines with empty replies, without inhabitance hypotheses.
+  - `DeadReply.dead_collapse`: in a context with no environment of the
+    separating model, typed terms are natively equal. The mixed reflection
+    applies with a vacuous premise.
+  - `DeadReply.separated_or_dead`: a context either has a separated
+    environment or none at all.
+  - `DeadReply.agree_of_validAt` is the reachable-prefix theorem. Valid-equal
+    schedules with pure leaves issue the same requests until both end or until
+    a shared request with an empty reply type (`Spine.Agree`).
+  - `DeadReply.spines_iff_dead`: completeness for such schedules over any
+    effectful spines. A dead input collapses; otherwise agreeing heads match
+    by request congruence, dead suffixes collapse, and a common end reflects.
+    An empty reply is not a missing request: the shared request stays
+    observable.
+  - In `DeadReply.Example`, with `halt : atom → empty`:
+    - `ask(); halt(r₀); relay(r₀)` and `ask(); halt(r₀)` are natively equal
+      (`dead_equiv`);
+    - changing the last observable request to `halt(x)` separates
+      (`dead_arg_ne`);
+    - an empty input slot collapses everything (`initial_dead`).
+  - Excluded: bodies that make requests or bind queries, and request arguments
+    or keys that use a pure answer.
+  [Dead replies](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/DeadReply/Thms.lean) ·
+  [Empty-reply example](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/DeadReply/Example/Thms.lean)
 - Named free contexts, over any name type, are handled through closing; every
   primitive is still effectful. `Stop.Named.NamedValid` is the existing named
   LetIter validity `RepairedNamedLocallySmallValidity` of the embedded
