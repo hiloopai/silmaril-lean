@@ -14,6 +14,13 @@ theorem checkView_iff {A V : Type*} [DecidableEq V] {view : A → Option V} {a b
     checkView view a b = true ↔ SharesView view a b :=
   Proofs.X86.Body.checkView_iff
 
+/-- Close a `SharesView view a b` goal by kernel reduction of `checkView`.
+Two failed projections produce `checkView = false`; this tactic never
+manufactures a witness from them. The goal must be elaborated; pass the view
+and objects explicitly if inference cannot determine the types. -/
+macro "body_eq_check" : tactic =>
+  `(tactic| exact checkView_iff.mp (by decide +kernel))
+
 theorem viewEquiv_iff {A V : Type*} {view : A → Option V}
     (a b : {a : A // ∃ v, view a = some v}) :
     (viewEquiv view) a b ↔ SharesView view a.val b.val :=
