@@ -11,6 +11,7 @@ development-environment checks, but defer the full Lean build until ready.
 | Lean and native | `make check` on what the diff can change, staged CLI smoke | 30 minutes on prove; 90 on main pushes and seed dispatches; 15 on fork pull requests |
 | Nightly | The full `make check` on main | 15 minutes |
 | LPS reality probes | Offline fixtures, 49 native probes, mutation/live tests | 5 minutes |
+| Redis ARGREP probe | `make redis-argrep-check` against the digest in the Redis reference when the suite is present | 5 minutes |
 | Development environments | Docker and Nix cross-tool smoke, in parallel | 10 minutes each |
 | CI helpers | Cache credential/path tests and timing tests | 2 minutes |
 | CI | Require every selected check to pass | 1 minute |
@@ -33,6 +34,12 @@ changed. These changes check everything:
 - any other file that is not in the Makefile's `SCOPE_EXCLUDE` list (files that
   Lake never reads), such as `.github/`, the `Makefile` or `tools/binaryen-lean/`.
 With no Lake target, the job restores nothing and runs only the source checks.
+
+When the Redis ARGREP job is selected and the probe is present, the job covers
+the probe and its two Python helpers. Lake scope can then exclude those three
+files and includes `Silmaril.Servers.Redis.Data.Arrays.Grep.Checks` when present.
+A full Lake build covers that module through the `Silmaril` library. The
+separate probe job still runs when another file triggers the full Lake fallback.
 
 ## CI time budget
 
