@@ -1733,6 +1733,30 @@ The continuation cannot jump back to its own label.
     - tests between different requests.
   [Explicit basis](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/TestBasis/Thms.lean) ·
   [Three lookups](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/TestBasis/Example/Thms.lean)
+- Different test segments around a request. `twoseg_iff` compares two
+  independently given programs. Each is a first segment of fixed pure tests,
+  then at every leaf its own request (with an argument on selected
+  payloads), then a second segment of fixed pure tests over the reply,
+  ending in terminal request spines.
+  - The first segments are replayed into one common basis, with request
+    residuals carried through every renaming.
+  - At each basis leaf, under the path premise, the pending request heads are
+    compared and the symbolic argument recovered. The request is cancelled at
+    the child's reply, under an unpinned path step.
+  - The second segments are compared on the child context
+    (`basis_path_reflect`, a path-compatible common-basis reflection). No
+    query is hoisted through the request.
+  - Second-segment keys must mention the reply, so they avoid every pin. No
+    nonaliasing or reply inhabitance is assumed.
+  - In `TwoSeg.Example`:
+    - different test orders before and after a reachable `relay(a)`, with
+      the reply-keyed `find(r)` afterwards, are natively equal;
+    - relaying `a` versus `x` separates.
+  - Open:
+    - finite segment depth beyond two;
+    - tests across branch-dependent requests.
+  [Two segments](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/TwoSeg/Thms.lean) ·
+  [Tests around a request](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/TwoSeg/Example/Thms.lean)
 - Named free contexts, over any name type, are handled through closing; every
   primitive is still effectful. `Stop.Named.NamedValid` is the existing named
   LetIter validity `RepairedNamedLocallySmallValidity` of the embedded
