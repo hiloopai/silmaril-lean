@@ -39,8 +39,9 @@ separated environment.
 
 Not covered:
 - two different control trees in the two programs;
-- exact repeats of ancestor case keys in mixed trees. For pure trees they
-  are normalized by `tree_repeats_iff` and `tree_prune_iff`, but not here;
+- exact repeats of ancestor case keys. These are normalized by
+  `ControlTree.tree_repeats_iff` and `ControlTree.tree_prune_iff`
+  (`ControlNormal`);
 - non-sum pure scrutinees and requests inside leaf query lists.
 -/
 
