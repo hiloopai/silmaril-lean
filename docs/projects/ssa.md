@@ -918,6 +918,29 @@ The continuation cannot jump back to its own label.
       original input (`reply_ne_input`).
   [Mixed reflection](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/Mixed/Thms.lean) ·
   [Reply versus input](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/Mixed/Example/Thms.lean)
+- Declared-pure atom results at every bound context, with the empty free
+  context. `PureAtom.General.abortEquiv_iff_validAt` proves `AbortEquiv pe`
+  equals `Stop.Pure.ValidAt pe` under `PureAtomic pe`. Atom-free or layered
+  contexts are not required.
+  - The proof follows the #6781 induction on the number of non-atom slots.
+    It exchanges a non-atom slot to the newest position and splits it with
+    `shape_ext_at`. It then reads the code-model environment back across the
+    renaming and the shape opening (`crun_rename_pull`, `crun_open_pull`).
+    Atomic contexts are the base case.
+  - Named free contexts: `NamedValidAt pe` is the repaired named LetIter
+    validity at `pe`, and `AmbientAt pe` compares `Stop.Named.closeTm`
+    closings at `pe`. `namedValidAt_iff_ambientAt` proves they agree at every
+    name type, free context and bound context. At the all-effectful test
+    `false` they are the existing `NamedValid` and `Ambient`
+    (`namedValidAt_false_iff`, `ambientAt_false_iff`).
+  - In `General.Example`, the context holds one pair of atoms, so it is
+    neither atomic nor layered. After splitting the pair and asking, sending
+    `succ` of the reply is separated from sending `succ` of the second
+    component (`reply_ne_second`).
+  - Not covered: declared-pure results other than atoms, and combining them
+    with unit results.
+  [General reflection](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/General/Thms.lean) ·
+  [Pair context](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/General/Example/Thms.lean)
 - Named free contexts, over any name type, are handled through closing; every
   primitive is still effectful. `Stop.Named.NamedValid` is the existing named
   LetIter validity `RepairedNamedLocallySmallValidity` of the embedded
