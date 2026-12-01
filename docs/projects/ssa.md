@@ -1003,6 +1003,36 @@ The continuation cannot jump back to its own label.
     Empty results are not covered.
   [Oracle separators and reuse](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/Sum/Thms.lean) ·
   [Repeated query](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/Sum/Example/Thms.lean)
+- Finite Boolean pure query trees: a first fragment of sum reflection. A
+  Boolean query is a pure term of type `unit + unit`. A raw tree
+  (`PureAtom.Bool.QTree.raw`) cases on query terms and ends in leaves.
+  - Natively, truth tables reflect at any purity test.
+    - `bool_ext` is extensionality for one Boolean slot, via `shape_ext_at`.
+    - `truth_table` extends it to `k` slots.
+    - `tree_reflect` proves raw trees over pure queries are natively equal
+      when their selected leaves agree under every assignment. The slot body
+      evaluates to the selected leaf under literals, and the pure queries are
+      substituted into the slots.
+    - The equations `query_interchange`, `query_constant` and `query_repeat`
+      are instances.
+  - Assignments: distinct keys, i.e. pairs of operator and argument code, can
+    be answered independently by one branch oracle (`realize`). Aliased keys
+    cannot be answered differently (`not_realize_alias`).
+  - End to end (`symTree_iff`): with `PureSum pe`, an atomic bound context,
+    queries on symbolic constructor arguments with distinct keys at the
+    canonical inputs, and symbolic-value leaves, validity of raw trees is
+    native equality.
+  - In `Bool.Example`, `test` is asked on two atoms.
+    - The two test orders are natively equal (`swap_equiv`).
+    - Branching on either key alone is separated (`first_ne_second`).
+    - Aliased keys are rejected (`alias_rejected`).
+  - Residual:
+    - query arguments that depend on earlier answers;
+    - leaves that make requests or further queries, whose per-assignment
+      equality would need leaf reflection inside the oracle models;
+    - sum results other than `unit + unit`, and general sum reflection.
+  [Boolean query trees](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/Bool/Thms.lean) ·
+  [Two queries](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/Bool/Example/Thms.lean)
 - Named free contexts, over any name type, are handled through closing; every
   primitive is still effectful. `Stop.Named.NamedValid` is the existing named
   LetIter validity `RepairedNamedLocallySmallValidity` of the embedded
