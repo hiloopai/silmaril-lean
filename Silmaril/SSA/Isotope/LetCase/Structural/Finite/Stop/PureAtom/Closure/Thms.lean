@@ -39,9 +39,10 @@ nodes, then of requests.
   differs. Two returns are compared as pure product-calling bodies. An
   empty context collapses natively, keeping the request above it.
 
-Not covered: tests whose keys use payloads selected earlier in the same
-segment are fixed tests here, not adaptive ones; adaptive within-segment
-keys remain separate.
+Case keys are symbols over the current context, so a key may use any atom
+payload of an earlier case in the same segment (see `Frag.Example`). Not
+covered: keys that are not symbols, such as nested calls or variables of sum
+or product type.
 -/
 
 public section

@@ -1914,9 +1914,29 @@ The continuation cannot jump back to its own label.
     against a program testing it before, gets completeness directly;
     the two programs are natively equal, and changing the later payload
     separates.
-  - Open: adaptive keys within a segment.
+  - Case keys are symbols over the current context, so payload-dependent
+    keys within a segment are covered. Keys that are not symbols remain
+    open.
   [Any depth](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/Closure/Thms.lean) ·
   [Two requests](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/Closure/Example/Thms.lean)
+- Compiling loop-free LetCase syntax. `Frag` is a syntax-directed fragment
+  of typed LetCase terms: returns (pure, product-calling terms, including
+  pure query blocks), `case f(s)` on a pure sum-valued call with a symbolic
+  argument, `let r = g(s)` for an effectful request, and pure `let`s read by
+  beta. `compile` turns every typed fragment term into a typed control tree
+  with pure cases, effectful requests and returns, up to native equality.
+  `frag_iff` then gives `AbortEquiv ↔ ValidAt` on the syntax itself.
+  - `frag_tree`, `fragKit_*`, `tree_iff`: the test-tree programs of
+    `Ragged`, `Phase`, `DeepSeg` and `SegSpec` are in the fragment, so any
+    two of them compare, across kits and depths.
+  - "Adaptive" keys: a key `look(a)` over the payload `a` of an earlier
+    case in the same segment is a symbolic key, and is covered
+    (`Frag.Example`). Outside the fragment: keys or request arguments that
+    are not symbols (nested calls, variables of sum or product type, results
+    of pure `let`s used as keys), `let₂`, `abort`, `let`-bound computations
+    other than request calls, and loops.
+  [Fragment](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/Frag/Thms.lean) ·
+  [Payload-dependent key](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/Frag/Example/Thms.lean)
 - Named free contexts, over any name type, are handled through closing; every
   primitive is still effectful. `Stop.Named.NamedValid` is the existing named
   LetIter validity `RepairedNamedLocallySmallValidity` of the embedded
