@@ -23,4 +23,10 @@ def Task.packedGeneration : Prop :=
   ∀ {Γ : VCtx τ} {L : LCtx τ} {r : Region Φ} (hr : HasType Γ r L),
     Generated (Eqv (τ := τ) (Φ := Φ) pe) (pack pe hr)
 
+/-- Realize a singleton region `q : [packedInputType Γ] → [packedExitType L]`
+at the original interface: decode the tagged exit to its ordered label, then
+substitute the input record assembled from the variables of `Γ`. -/
+def unpacked (Γ : VCtx τ) (L : LCtx τ) (q : Region Φ) : Region Φ :=
+  (q.lsubst (fun _ => unpackExits L)).unpackInputs Γ
+
 end Silmaril.Isotope.LambdaSSA.Region.Paper.WithAdministrativeReturns.WithGuardedTablePacking.WithPhaseUniformity.WithBoundEntryEta.WithInstructionFreeUniformity.WithInstructionFreeDestructure
