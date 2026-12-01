@@ -67,7 +67,6 @@ theorem toBytesLE16_ofBytesLE16 (b0 b1 : UInt8) :
     toBytesLE16 (ofBytesLE16 b0 b1) = (b0, b1) := by
   have h0 := uint8_lt_256 b0; have h1 := uint8_lt_256 b1
   dsimp [toBytesLE16, ofBytesLE16]
-  simp only [UInt16.toNat_ofNat]
   congr 1 <;> (apply uint8_eq_of_toNat_eq; simp; omega)
 
 set_option maxHeartbeats 400000 in
@@ -83,7 +82,6 @@ theorem toBytesBE16_ofBytesBE16 (b0 b1 : UInt8) :
     toBytesBE16 (ofBytesBE16 b0 b1) = (b0, b1) := by
   have h0 := uint8_lt_256 b0; have h1 := uint8_lt_256 b1
   dsimp [toBytesBE16, ofBytesBE16]
-  simp only [UInt16.toNat_ofNat]
   congr 1 <;> (apply uint8_eq_of_toNat_eq; simp; omega)
 
 /-! ## 32-bit roundtrip proofs -/
