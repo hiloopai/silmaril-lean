@@ -42,24 +42,30 @@ canonically equal without being structurally equal (e.g., different `KBytes` tre
 holding the same bytes). For a functional, total instance,
 `Equiv a b ↔ toByteList a = toByteList b` (`toByteList_eq_iff`).
 
+The `Setoid` induced by `Equiv` is exposed as `BytesLike.setoid α` — a named
+definition, not a global instance. This avoids interfering with other `Setoid`
+instances (e.g. `KBytes.instSetoid`) during typeclass search.
+
 ## Executable projections
 
-`BytesToList` and `FromByteList` are optional witnesses of an executable total
-projection and an executable partial inverse. They connect to `BytesLike.denote`
-through explicit soundness and completeness laws rather than through mandatory
-typeclass fields that would over-constrain every instance.
+`BytesToList` is a total encoder: every value maps to a sound spelling.
+`PartialEncoder` is a partial encoder: representable values map to `some`, and
+nonrepresentable values return `none`. Both connect to `denote` through explicit
+soundness laws rather than mandatory fields.
+`FromByteList` is a partial decoder: a byte list maps to a value that spells it
+(when such a value is known), and is complete over spellable byte strings.
 
-## KBytes well-formedness policy
+## KBytes
 
-Only well-formed `KBytes` trees (`wf = true`) are representable. Malformed trees
-(`wf = false`) have no byte spelling and are **nonrepresentable values** in the
-sense above. `Total KBytes` is therefore not provable; `KBytes.not_total` refutes it.
-Callers that hold a `wf = true` proof use `KBytes.toList_sound` directly.
+Raw `KBytes` trees have a **partial denotation**: only well-formed trees
+(`wf = true`) are representable. `PartialEncoder KBytes` reflects this —
+`encode t = some t.toList` for well-formed trees and `none` for malformed ones.
 
-Canonical equality on `KBytes` via `BytesLike.Equiv` agrees with `KBytes.Equiv`
-on well-formed trees (`KBytes.bytesLike_equiv_iff_kbytes_equiv`). Both are coarser
-than structural `Eq`: distinct trees may spell the same bytes.
-`Injective KBytes` (at the `Eq` level) therefore does not hold and is not provided.
+The **well-formed subtype** `{t : KBytes // t.wf = true}` has a **total** byte
+projection (`BytesToList`), since every member is representable. No existing named
+alias for this subtype exists in `Silmaril.Prelude.Bytes`; the subtype literal is
+used directly. `BytesLike.Equiv` on well-formed trees agrees with `KBytes.Equiv`
+(`KBytes.bytesLike_equiv_iff_kbytes_equiv`).
 -/
 
 @[expose] public section
@@ -73,7 +79,7 @@ universe u
 `denote a bs` holds when `a` is spelled by the byte sequence `bs`.
 No policy (functionality, totality, surjectivity, injectivity) is mandatory.
 See `BytesLike.Functional`, `Total`, `Surjective`, `Injective`,
-`BytesToList`, and `FromByteList` for optional witnesses. -/
+`BytesToList`, `PartialEncoder`, and `FromByteList` for optional witnesses. -/
 class BytesLike (α : Type u) where
   /-- `denote a bs` holds when `bs` is a byte spelling of `a`. -/
   denote : α → List UInt8 → Prop
@@ -104,7 +110,11 @@ theorem Equiv.symm {a b : α} (h : Equiv a b) : Equiv b a :=
 theorem Equiv.trans {a b c : α} (h₁ : Equiv a b) (h₂ : Equiv b c) : Equiv a c :=
   fun bs => (h₁ bs).trans (h₂ bs)
 
-instance instSetoidEquiv : Setoid α where
+/-- The `Setoid` induced by `BytesLike.Equiv`. Named definition, **not** a global
+instance: registering it globally would shadow existing `Setoid` instances
+(e.g. `KBytes.instSetoid`) in typeclass search. Use
+`@[local instance] let _ := BytesLike.setoid α` to bring it into scope locally. -/
+def setoid (α : Type u) [BytesLike α] : Setoid α where
   r := Equiv
   iseqv := ⟨Equiv.refl, Equiv.symm, Equiv.trans⟩
 
@@ -136,7 +146,7 @@ export Injective (injective)
 
 /-! ## Executable projections -/
 
-/-- A total executable projection to byte lists, sound for `denote`.
+/-- A total executable encoder: every value maps to a byte list that spells it.
 
 Providing `BytesToList` implies `Total` (via `instTotalOfBytesToList`).
 For functional instances, `toByteList a = toByteList b ↔ BytesLike.Equiv a b`
@@ -144,7 +154,7 @@ For functional instances, `toByteList a = toByteList b ↔ BytesLike.Equiv a b`
 class BytesToList (α : Type u) [BytesLike α] where
   /-- A canonical byte list for every value. -/
   toByteList : α → List UInt8
-  /-- `toByteList` is a sound spelling of every value. -/
+  /-- `toByteList a` is a sound spelling of `a`. -/
   sound : ∀ (a : α), denote a (toByteList a)
 
 export BytesToList (toByteList)
@@ -167,7 +177,28 @@ theorem toByteList_eq_iff [Functional α] [BytesToList α] {a b : α} :
   · intro h
     exact functional a _ _ (BytesToList.sound a) ((h _).mpr (BytesToList.sound b))
 
-/-- A partial executable inverse of the byte spelling, sound for `denote`.
+/-- A partial executable encoder, for types with nonrepresentable values.
+
+`encode a = some bs` implies `denote a bs` (soundness).
+`encode a = none` implies `¬ Representable a` (completeness), equivalently:
+every representable value maps to `some`. -/
+class PartialEncoder (α : Type u) [BytesLike α] where
+  /-- Encode `a` to its byte spelling if representable, else `none`. -/
+  encode : α → Option (List UInt8)
+  /-- `some bs` implies `denote a bs`. -/
+  sound : ∀ (a : α) (bs : List UInt8), encode a = some bs → denote a bs
+  /-- Representable values always encode to `some`. -/
+  complete : ∀ (a : α), Representable a → ∃ bs, encode a = some bs
+
+export PartialEncoder (encode)
+
+/-- A `BytesToList` induces a `PartialEncoder` (always succeeds). -/
+instance instPartialEncoderOfBytesToList [BytesToList α] : PartialEncoder α where
+  encode a := some (toByteList a)
+  sound _ _ h := BytesToList.sound _ |> (Option.some.inj h ▸ ·)
+  complete a _ := ⟨toByteList a, rfl⟩
+
+/-- A partial executable decoder: maps byte lists to values that spell them.
 
 `fromByteList bs = some a` implies `denote a bs` (soundness).
 When `bs` spells some value, `fromByteList` succeeds and returns a value that also
@@ -217,9 +248,8 @@ instance : FromByteList (List UInt8) where
 /-! ## Example: `ByteArray`
 
 The denotation is the underlying byte list. All four policies hold.
-`Injective ByteArray` holds at the `Eq` level because two `ByteArray`s with
-the same underlying list are definitionally the same term (via `ByteArray.ext`
-and `Array.toList_inj`). -/
+`Injective ByteArray` holds propositionally (via `ByteArray.ext` and
+`Array.toList_inj`), not definitionally. -/
 
 /-- `ByteArray`: the denotation is the underlying byte list. -/
 instance : BytesLike ByteArray where
@@ -252,27 +282,29 @@ instance : FromByteList ByteArray where
     exact List.toList_data_toByteArray
   complete _ bs _ := ⟨bs.toByteArray, rfl, List.toList_data_toByteArray⟩
 
-/-! ## Example: `KBytes` with explicit well-formedness policy
+/-! ## KBytes: partial denotation on raw trees, total on the well-formed subtype
 
-A `KBytes` tree is **representable** iff its cached lengths are correct (`wf = true`).
-Malformed trees (`wf = false`) have no byte spelling. This makes two distinct equalities
-visible:
+A raw `KBytes` tree is **representable** iff its cached lengths are correct
+(`wf = true`). Malformed trees (`wf = false`) are nonrepresentable: they exist as
+terms but have no byte spelling. This is the **partial** view.
 
-* **Raw equality** (`Eq`): two trees are the same term.
-* **Canonical equality** (`BytesLike.Equiv`, equivalently `KBytes.Equiv`): two trees
-  hold the same bytes, regardless of tree shape. `Equiv` is coarser than `Eq`:
-  a rope, a slice, and the canonical tree of the same bytes are all equivalent.
+The **well-formed subtype** `{t : KBytes // t.wf = true}` has a total byte
+projection: every member is representable, and `BytesToList` applies. No existing
+named alias for this subtype exists in `Silmaril.Prelude.Bytes`; callers that work
+with both raw and well-formed trees hold a `wf = true` proof alongside the tree.
 
-Since distinct `KBytes` trees can spell the same bytes, `Injective KBytes` does not
-hold at the `Eq` level and is not provided. Use `BytesLike.Equiv` or `KBytes.Equiv`
-for byte-equality reasoning. `KBytes.bytesLike_equiv_iff_kbytes_equiv` connects them.
+Two `Setoid`-level equalities are present:
+* **`KBytes.instSetoid`** (from `Silmaril.Prelude.Bytes.Equiv.Defs`): the existing
+  canonical equality `a ≈ b ↔ a.toList = b.toList`, active globally.
+* **`BytesLike.Equiv` on `KBytes`**: denotation-induced; agrees with `KBytes.Equiv`
+  on well-formed trees (`KBytes.bytesLike_equiv_iff_kbytes_equiv`). Access its
+  `Setoid` via `@[local instance] let _ := BytesLike.setoid KBytes`.
 
-`Total KBytes` is not provable: `KBytes.not_total` refutes it by exhibiting a
-malformed tree (a node whose cached length disagrees with its children's total).
--/
+Since distinct `KBytes` trees can hold the same bytes, `Injective KBytes` does not
+hold at the `Eq` level and is not provided. -/
 
-/-- Well-formed `KBytes` trees (`wf = true`) spell their `toList` bytes.
-Malformed trees are **nonrepresentable**: they have no byte spelling. -/
+/-- Raw `KBytes`: well-formed trees spell their `toList` bytes; malformed trees
+are **nonrepresentable** (partial denotation). -/
 instance : BytesLike KBytes where
   denote t bs := t.wf = true ∧ t.toList = bs
 
@@ -313,6 +345,41 @@ theorem KBytes.bytesLike_equiv_iff_kbytes_equiv {t₁ t₂ : KBytes}
    fun h _bs =>
      ⟨fun ⟨_, hbs⟩ => ⟨h₂, h.symm.trans hbs⟩,
       fun ⟨_, hbs⟩ => ⟨h₁, h.trans hbs⟩⟩⟩
+
+/-- Partial encoder for raw `KBytes`: returns `some` for well-formed trees
+and `none` for malformed (nonrepresentable) trees. -/
+instance : PartialEncoder KBytes where
+  encode t := if t.wf then some t.toList else none
+  sound t bs h := by
+    split_ifs at h with hw
+    · exact ⟨hw, Option.some.inj h⟩
+    · exact absurd h (by simp)
+  complete t h := by
+    obtain ⟨_, hwf, _⟩ := h
+    exact ⟨t.toList, by simp [hwf]⟩
+
+/-! ### Well-formed `KBytes` subtype: total byte projection
+
+The subtype `{t : KBytes // t.wf = true}` restricts to representable trees and
+admits a total `BytesToList` projection. No separate type alias exists in
+`Silmaril.Prelude.Bytes`; use the subtype literal directly or introduce a local
+abbreviation when needed. -/
+
+/-- Well-formed `KBytes` subtype: trees with correct cached lengths spell their
+`toList` bytes, uniquely. -/
+instance : BytesLike {t : KBytes // t.wf = true} where
+  denote ⟨t, _⟩ bs := t.toList = bs
+
+instance : Functional {t : KBytes // t.wf = true} where
+  functional _ _ _ h₁ h₂ := h₁.symm.trans h₂
+
+instance : Total {t : KBytes // t.wf = true} where
+  total ⟨t, _⟩ := ⟨t.toList, rfl⟩
+
+/-- Total byte projection on well-formed `KBytes`. -/
+instance : BytesToList {t : KBytes // t.wf = true} where
+  toByteList ⟨t, _⟩ := t.toList
+  sound _ := rfl
 
 end BytesLike
 
