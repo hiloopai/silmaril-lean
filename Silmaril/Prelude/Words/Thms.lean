@@ -9,11 +9,12 @@ import Init.Data.List.Lemmas
 Operations of `Silmaril.KTokens` and `Silmaril.Words` specified against `toList`.
 Roundtrip laws, indexing, update correctness, and byte-conversion laws.
 
-## Update laws (for all element types)
-- `KTokens.toList_update`: `(t.update i v).toList = t.toList.set i v`
-- `KTokens.get?_update_eq`: `(t.update i v).get? i = some v` when `i < t.size`
-- `KTokens.get?_update_ne`: `(t.update i v).get? j = t.get? j` when `i ≠ j`
-- `KTokens.size_update`: `(t.update i v).size = t.size`
+## Reference update laws (`Words.update`, O(n) list rebuild, Words-local)
+Not added to the `KTokens` namespace to avoid conflicting with #6697 (window/splice).
+- `Words.toList_update`: `(Words.update t i v).toList = t.toList.set i v`
+- `Words.get?_update_eq`: `(Words.update t i v).get? i = some v` when `i < t.size`
+- `Words.get?_update_ne`: `(Words.update t i v).get? j = t.get? j` when `i ≠ j`
+- `Words.size_update`: `(Words.update t i v).size = t.size`
 
 ## Per-word-type byte-converter roundtrips
 - `Words.ofBytesLE16_toBytesLE16` / `toBytesLE16_ofBytesLE16` (and BE counterparts)
@@ -45,28 +46,31 @@ namespace Silmaril
 
 open Words Silmaril.Proofs.Prelude.Words
 
-/-! ## `KTokens.update` theorems -/
+/-! ## `Words.update` theorems (reference O(n) update, Words-local)
 
-@[simp] theorem KTokens.toList_update {τ : Type*}
+`KTokens.update` is intentionally **not** added to the shared `KTokens` namespace while
+PR #6697 (window/splice) is in flight. These theorems are over `Words.update` only. -/
+
+@[simp] theorem Words.toList_update {τ : Type*}
     (tokens : KTokens τ) (i : Nat) (v : τ) :
-    (tokens.update i v).toList = tokens.toList.set i v :=
+    (Words.update tokens i v).toList = tokens.toList.set i v :=
   KTokens.toList_ofList _
 
-theorem KTokens.get?_update_eq {τ : Type*}
+theorem Words.get?_update_eq {τ : Type*}
     (tokens : KTokens τ) (i : Nat) (v : τ) (h : i < tokens.size) :
-    (tokens.update i v).get? i = some v := by
-  rw [KTokens.get?_eq, KTokens.toList_update]
+    (Words.update tokens i v).get? i = some v := by
+  rw [KTokens.get?_eq, Words.toList_update]
   rw [List.getElem?_set_eq (by rwa [← KTokens.size_eq])]
 
-theorem KTokens.get?_update_ne {τ : Type*}
+theorem Words.get?_update_ne {τ : Type*}
     (tokens : KTokens τ) (i j : Nat) (v : τ) (h : i ≠ j) :
-    (tokens.update i v).get? j = tokens.get? j := by
-  rw [KTokens.get?_eq, KTokens.toList_update, KTokens.get?_eq]
+    (Words.update tokens i v).get? j = tokens.get? j := by
+  rw [KTokens.get?_eq, Words.toList_update, KTokens.get?_eq]
   rw [List.getElem?_set_ne h]
 
-theorem KTokens.size_update {τ : Type*}
+theorem Words.size_update {τ : Type*}
     (tokens : KTokens τ) (i : Nat) (v : τ) :
-    (tokens.update i v).size = tokens.size := by
+    (Words.update tokens i v).size = tokens.size := by
   simp [KTokens.size_eq, List.length_set]
 
 /-! ## 16-bit individual roundtrips -/

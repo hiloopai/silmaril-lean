@@ -45,13 +45,6 @@ proved in `Silmaril.Prelude.Words.Thms`; BE follows by the same arithmetic patte
 
 namespace Silmaril
 
-/-! ## Functional update on `KTokens` -/
-
-/-- Replace the word at index `i` with `v`. O(n) via list rebuild; correct for any
-canonical sequence. `get? (update t i v) i = some v` when `i < size` (proved in Thms). -/
-def KTokens.update {τ : Type*} (tokens : KTokens τ) (i : Nat) (v : τ) : KTokens τ :=
-  KTokens.ofList (tokens.toList.set i v)
-
 /-! ## Public aliases: explicit word-width type names -/
 
 /-- Canonical left-packed sequence of `UInt16` words.
@@ -67,6 +60,18 @@ Values are Lean `UInt64` (mod 2^64), never `Nat` with silent truncation. -/
 abbrev KWord64 := KTokens UInt64
 
 namespace Words
+
+/-! ## Reference update (Words-local, O(n) list rebuild)
+
+`KTokens.update` is intentionally **not** added to the shared `KTokens` namespace while
+PR #6697 (tree-guided window/splice) is in flight. This `Words`-local version serves as a
+reference implementation; a path-copy O(log n) variant will live in `Words.Pack` once the
+packed backend is implemented. -/
+
+/-- Replace the word at index `i` with `v`. O(n) via list rebuild; correct for any
+canonical sequence. `get? (Words.update t i v) i = some v` when `i < t.size` (Thms). -/
+def update {τ : Type*} (tokens : KTokens τ) (i : Nat) (v : τ) : KTokens τ :=
+  KTokens.ofList (tokens.toList.set i v)
 
 /-! ## 16-bit byte conversions
 

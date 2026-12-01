@@ -53,8 +53,8 @@ example : w16.get? 2 = some 0x0504 := by decide +kernel
 -- get? out of bounds
 example : w16.get? 3 = none := by decide +kernel
 
--- update: replace index 1 with 0xABCD
-private def w16u := w16.update 1 0xABCD
+-- update: replace index 1 with 0xABCD (Words-local reference implementation)
+private def w16u := Words.update w16 1 0xABCD
 example : w16u.get? 1 = some 0xABCD := by decide +kernel
 example : w16u.size = 3 := by decide +kernel
 
