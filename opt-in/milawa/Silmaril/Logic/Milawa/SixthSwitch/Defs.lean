@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Logic.Milawa.SixthSwitch.Source.Defs
 public import Silmaril.Logic.Milawa.FifthSwitch.Defs
+public import Silmaril.Logic.Milawa.Level7.Blocks.Defs
 
 public section
 
@@ -50,23 +51,28 @@ structure Restricted where
   else if !wrapperGate prior.state.history.context then .error "Level 7 wrapper hypotheses differ"
   else .ok ⟨prior.state.history⟩
 
+@[expose] def checkGraph (ctx : Context) (proof : Level7.Proof) :
+    Option Level7.Blocks.Recipes → Option (List Formula)
+  | none => Level7.check ctx proof
+  | some recipes => Level7.Blocks.check ctx proof recipes
+
 @[expose] def Restricted.verify (state : Restricted) (raw : RawCommand) (statement : Formula)
-    (proof : Level7.Proof) : Except String Admission.State :=
+    (proof : Level7.Proof) (recipes : Option Level7.Blocks.Recipes := none) : Except String Admission.State :=
   let ctx := state.history.context
   if !raw.exactConclusion then .error "VERIFY raw conclusion differs from the statement"
   else if !statement.wellFormed (Admission.arity ctx) then .error "VERIFY statement has invalid syntax or arity"
   else if !wrapperGate ctx then .error "Level 7 wrapper hypotheses differ"
-  else if Level7.check ctx proof ≠ some [statement] then .error "VERIFY has no checked Level 1 witness"
+  else if checkGraph ctx proof recipes ≠ some [statement] then .error "VERIFY has no checked Level 1 witness"
   else
     let theorems := Admission.insertFormula statement ctx.theorems
     .ok { state.history with context := { ctx with theorems } }
 
 /-- Termination roots are checked in the exact temporary arity extension. -/
 @[expose] def Restricted.define (state : Restricted) (definition : Admission.DefineEvent)
-    (proof : Level7.Proof) : Except String Restricted := do
+    (proof : Level7.Proof) (recipes : Option Level7.Blocks.Recipes := none) : Except String Restricted := do
   let some claims := proof.inherited.dag.claims | throw "invalid termination proof graph root"
   let history ← definition.admitWith state.history claims fun ctx =>
-    wrapperGate ctx && Level7.check ctx proof == some claims
+    wrapperGate ctx && checkGraph ctx proof recipes == some claims
   return ⟨history⟩
 
 end Silmaril.Milawa.SixthSwitch

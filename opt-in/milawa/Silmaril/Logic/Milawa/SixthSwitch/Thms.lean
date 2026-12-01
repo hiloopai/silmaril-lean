@@ -35,12 +35,13 @@ theorem fidelity_derivable {after : FifthSwitch.Restricted} (receipt : Fidelity 
 
 theorem restricted_verify_derivable {state : Restricted} {raw : FirstSwitch.RawCommand}
     {statement : Formula} {proof : Level7.Proof} {next : Admission.State}
-    (accepted : state.verify raw statement proof = .ok next) :
+    {recipes : Option Level7.Blocks.Recipes} (accepted : state.verify raw statement proof recipes = .ok next) :
     BaselineDerivable state.history.context statement :=
   Proofs.restricted_verify_derivable accepted
 
 theorem restricted_define_derivable {state next : Restricted} {event : Admission.DefineEvent}
-    {proof : Level7.Proof} (accepted : state.define event proof = .ok next) :
+    {proof : Level7.Proof} {recipes : Option Level7.Blocks.Recipes}
+    (accepted : state.define event proof recipes = .ok next) :
     ∃ ready, state.history.prepare event.name event.formals (.function event.formals event.rawBody) = .ok ready ∧
       ∀ f ∈ event.obligations, BaselineDerivable ready.context f :=
   Proofs.restricted_define_derivable accepted

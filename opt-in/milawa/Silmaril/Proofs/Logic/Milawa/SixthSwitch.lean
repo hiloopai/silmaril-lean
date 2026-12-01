@@ -3,6 +3,7 @@ module
 public import Silmaril.Logic.Milawa.SixthSwitch.Defs
 import Silmaril.Logic.Milawa.FifthSwitch.Thms
 import Silmaril.Logic.Milawa.Admission.Thms
+import Silmaril.Logic.Milawa.Level7.Blocks.Thms
 
 public section
 
@@ -58,39 +59,48 @@ theorem fidelity_derivable {after : FifthSwitch.Restricted} (receipt : Fidelity 
   obtain ⟨before, _, _, checked⟩ := receipt.checked
   exact ⟨before, (checked_fidelity_derivable checked).2.2⟩
 
+private theorem checkGraph_derivable {ctx : Context} {proof : Level7.Proof}
+    {recipes : Option Level7.Blocks.Recipes} {formulas : List Formula}
+    (accepted : checkGraph ctx proof recipes = some formulas) :
+    ∀ f ∈ formulas, BaselineDerivable ctx f := by
+  cases recipes with
+  | none => exact graph_derivable accepted
+  | some source => exact (Level7.Blocks.checked (source := source) accepted).2
+
 theorem restricted_verify_derivable {state : Restricted} {raw : FirstSwitch.RawCommand}
     {statement : Formula} {proof : Level7.Proof} {next : Admission.State}
-    (accepted : state.verify raw statement proof = .ok next) :
+    {recipes : Option Level7.Blocks.Recipes} (accepted : state.verify raw statement proof recipes = .ok next) :
     BaselineDerivable state.history.context statement := by
   by_cases exact : raw.exactConclusion = true
   · by_cases wellFormed : statement.wellFormed (Admission.arity state.history.context) = true
     · by_cases gate : wrapperGate state.history.context = true
-      · by_cases checked : Level7.check state.history.context proof = some [statement]
-        · exact graph_derivable checked statement (by simp)
+      · by_cases checked : checkGraph state.history.context proof recipes = some [statement]
+        · exact checkGraph_derivable checked statement (by simp)
         · simp [Restricted.verify, exact, wellFormed, gate, checked] at accepted
       · simp [Restricted.verify, exact, wellFormed, gate] at accepted
     · simp [Restricted.verify, exact, wellFormed] at accepted
   · simp [Restricted.verify, exact] at accepted
 
 theorem restricted_define_derivable {state next : Restricted} {event : Admission.DefineEvent}
-    {proof : Level7.Proof} (accepted : state.define event proof = .ok next) :
+    {proof : Level7.Proof} {recipes : Option Level7.Blocks.Recipes}
+    (accepted : state.define event proof recipes = .ok next) :
     ∃ ready, state.history.prepare event.name event.formals (.function event.formals event.rawBody) = .ok ready ∧
       ∀ f ∈ event.obligations, BaselineDerivable ready.context f := by
   cases claimsEq : proof.inherited.dag.claims with
   | none => simp [Restricted.define, claimsEq] at accepted
   | some claims =>
-    let checked := fun ctx => wrapperGate ctx && Level7.check ctx proof == some claims
+    let checked := fun ctx => wrapperGate ctx && checkGraph ctx proof recipes == some claims
     cases admitted : event.admitWith state.history claims checked with
     | error reason =>
       have failed : event.admitWith state.history claims (fun ctx =>
-          wrapperGate ctx && Level7.check ctx proof == some claims) = .error reason := admitted
+          wrapperGate ctx && checkGraph ctx proof recipes == some claims) = .error reason := admitted
       simp [Restricted.define, claimsEq, failed] at accepted
     | ok history =>
       obtain ⟨ready, prepared, ordered, guards⟩ := Admission.DefineEvent.admitWith_obligations admitted
-      change (wrapperGate ready.context && Level7.check ready.context proof == some claims) = true at guards
+      change (wrapperGate ready.context && checkGraph ready.context proof recipes == some claims) = true at guards
       simp only [Bool.and_eq_true, beq_iff_eq] at guards
       have result := guards.2
       rw [ordered] at result
-      exact ⟨ready, prepared, graph_derivable result⟩
+      exact ⟨ready, prepared, checkGraph_derivable result⟩
 
 end Silmaril.Milawa.SixthSwitch.Proofs

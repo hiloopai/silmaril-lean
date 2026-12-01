@@ -203,14 +203,20 @@ private theorem fold_derivable {ctx : Context} {nodes : List DagNode}
     · rename_i next step
       exact ih (push_cached_derivable valid step) folded
 
-theorem dag_derivable {ctx : Context} {dag : Dag} {formulas : List Formula}
-    (accepted : dag.check ctx = some formulas) :
+theorem dag_from_derivable {ctx : Context} {inputs : Array Formula} {dag : Dag} {formulas : List Formula}
+    (valid : ∀ f ∈ inputs.toList, BaselineDerivable ctx f)
+    (accepted : dag.checkFrom ctx inputs = some formulas) :
     ∀ f ∈ formulas, BaselineDerivable ctx f := by
-  rw [Dag.check, indexedArity_eq] at accepted
-  simp only [Dag.checkWithArity, bind, Option.bind] at accepted
+  rw [Dag.checkFrom, indexedArity_eq] at accepted
+  simp only [Dag.checkFromWithArity, bind, Option.bind] at accepted
   split at accepted
   · contradiction
   · rename_i prior folded
-    exact lookup_derivable (fold_derivable (by simp [ConclusionsDerivable]) folded) accepted
+    exact lookup_derivable (fold_derivable (prior := ⟨inputs, {}⟩) valid folded) accepted
+
+theorem dag_derivable {ctx : Context} {dag : Dag} {formulas : List Formula}
+    (accepted : dag.check ctx = some formulas) :
+    ∀ f ∈ formulas, BaselineDerivable ctx f :=
+  dag_from_derivable (by simp) accepted
 
 end Silmaril.Milawa.Level2.Proofs

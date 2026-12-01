@@ -87,14 +87,23 @@ def Dag.checkCachedNode (ctx : Context) (arity : String → Nat → Bool)
   | some key => return ⟨prior.formulas.push node.conclusion, ← prior.facts.ensure key⟩
   | none => return { prior with formulas := ← checkNode ctx arity prior.formulas node }
 
-def Dag.checkWithArity (ctx : Context) (arity : String → Nat → Bool)
-    (dag : Dag) : Option (List Formula) := do
-  let proven ← dag.nodes.toList.foldlM (checkCachedNode ctx arity) ({} : Dag.Checked ctx arity)
+/-- Use the supplied formulas as initial premise slots. Every graph node
+still checks in `ctx`, including explicit theorem and axiom leaves. -/
+def Dag.checkFromWithArity (ctx : Context) (arity : String → Nat → Bool)
+    (inputs : Array Formula) (dag : Dag) : Option (List Formula) := do
+  let proven ← dag.nodes.toList.foldlM (checkCachedNode ctx arity) ⟨inputs, {}⟩
   dag.roots.mapM fun index => proven.formulas[index]?
+
+def Dag.checkWithArity (ctx : Context) (arity : String → Nat → Bool)
+    (dag : Dag) : Option (List Formula) :=
+  dag.checkFromWithArity ctx arity #[]
+
+def Dag.checkFrom (ctx : Context) (inputs : Array Formula) (dag : Dag) : Option (List Formula) :=
+  dag.checkFromWithArity ctx (indexedArity (indexArities ctx.arities)) inputs
 
 /-- Check every node against the validated prefix and cache exact fact receipts
 within this graph. Missing or forward references have no entry in the prefix. -/
 def Dag.check (ctx : Context) (dag : Dag) : Option (List Formula) :=
-  dag.checkWithArity ctx (indexedArity (indexArities ctx.arities))
+  dag.checkFrom ctx #[]
 
 end Silmaril.Milawa.Level2

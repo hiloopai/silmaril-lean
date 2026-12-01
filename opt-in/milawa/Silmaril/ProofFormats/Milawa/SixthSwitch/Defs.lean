@@ -85,23 +85,25 @@ def sixthSwitchTail (prior : FifthSwitch.Restricted)
 /-- Check an original VERIFY or DEFINE under active Level 7. An external
 recipe supplies proposed graph nodes only. -/
 def level7DagStep (state : SixthSwitch.Restricted) (index : Nat)
-    (header : Object) (path proofText : String) (splitRecipes : List Level7.SplitRecipe) :
+    (header : Object) (path proofText : String) (recipeTexts : Array String) :
     Except String SixthSwitch.Restricted := do
   if index < 9391 || index > 10628 then throw "expected a Level 8 predecessor record"
+  let recipes : Level7.Blocks.Recipes := ⟨recipeTexts.size, fun i =>
+    recipeTexts[i]?.bind (fun text => (readSplitRecipe text).toOption)⟩
   match header with
   | .cons (.symbol "VERIFY") (.cons (.symbol _) (.cons statement (.symbol "NIL"))) =>
     if index == 10628 && (header != .application "VERIFY" [.symbol "INSTALL-NEW-PROOFP-LEVEL8.PROOFP",
         (Staged.fidelity "LEVEL8.PROOFP").toObject] ||
         path != "Proofs/level8/thm-install-new-proofp-level8.proofp.proof") then
       throw "expected the exact Level 8 fidelity VERIFY"
-    let (raw, proof) ← readLevel7WithRecipes proofText false [] (some splitRecipes)
-    return ⟨← state.verify ⟨header, some path, some raw⟩ (← decodeFormula statement) proof⟩
+    let (raw, proof) ← readLevel7Dag proofText
+    return ⟨← state.verify ⟨header, some path, some raw⟩ (← decodeFormula statement) proof (some recipes)⟩
   | .cons (.symbol "DEFINE") _ =>
     if index == 10628 then throw "expected the exact Level 8 fidelity VERIFY"
     let .define definition ← decodeStandaloneHistoryEvent header (some .nil)
       | throw "invalid standalone DEFINE"
-    let (_, proof) ← readLevel7WithRecipes proofText true [] (some splitRecipes)
-    state.define definition proof
+    let (_, proof) ← readLevel7WithRecipes proofText true [] none
+    state.define definition proof (some recipes)
   | _ => throw "unsupported command for the active Level 7 replay"
 
 end Silmaril.Milawa.Wire
