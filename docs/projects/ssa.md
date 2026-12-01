@@ -1889,12 +1889,34 @@ The continuation cannot jump back to its own label.
     program is natively equal to the program testing it in the second
     segment, gets completeness against ranked-phase programs, and its
     later payload is observed.
-  - Open: rank-free completeness at any depth. It needs the pins of every
-    later common basis, including keys only the other program tested, to
-    be propagated into all descendant segments: a joint expansion and
-    pruning invariant under the enclosing path closure, applied as the
-    reflection descends. Adaptive keys remain separate.
+  - Rank-free completeness at any depth is below (`ctl_iff`). Adaptive
+    keys remain separate.
   [Deeper repeat](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/DeepRecall/Example/Thms.lean)
+- Rank-free completeness at any depth. `ctl_iff` compares two
+  independently given control trees: fixed pure case tests and effectful
+  requests in any finite interleaving, ending in returns. The trees may
+  differ arbitrarily, including repeated keys, keys over earlier slots and
+  stopping depths. No freshness, rank or avoidance condition is assumed.
+  - The induction (`ClosureProofs.main`) runs under a typed path closure:
+    the enclosing cases with their other branches, the reply binders, and
+    the pins with their known values. Equal runs at every admissible
+    choice compatible with the path give native equality of the two
+    closed programs.
+  - Under the closure, a subtree is natively its pruning at the closure's
+    known keys (`PCtx.read`, `PCtx.prune`), and native closure equality
+    transfers runs to the hole (`PCtx.desc`).
+  - When neither tree prunes, one tree's case key is inserted around the
+    other (`node_case`), and the children are compared under the extended
+    closure. The new pin is known there even if only one side tested it.
+  - Matching requests are compared and cancelled. A return against a
+    request differs. Empty contexts collapse, keeping the request above.
+  - In `Closure.Example`, a `look(x)` tested only after a second request,
+    against a program testing it before, gets completeness directly;
+    the two programs are natively equal, and changing the later payload
+    separates.
+  - Open: adaptive keys within a segment.
+  [Any depth](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/Closure/Thms.lean) ·
+  [Two requests](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/Closure/Example/Thms.lean)
 - Named free contexts, over any name type, are handled through closing; every
   primitive is still effectful. `Stop.Named.NamedValid` is the existing named
   LetIter validity `RepairedNamedLocallySmallValidity` of the embedded
