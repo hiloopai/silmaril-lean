@@ -48,7 +48,7 @@ is also a receive reading of the same bytes with the same typed result.
 | RFC 6532 §§3.4–3.6 | Physical UTF-8 header lines have a 998-**octet** ceiling. The 78-character recommendation uses Unicode scalars. Opaque body bytes have no Unicode character count. Direct UTF-8 and RFC 2047 display are independent. The API does not rewrite decoded text into a header. |
 | RFC 2045 §§3–5, 7–9 | The MIME adapter derives ordered name/value pairs from exactly the IMF fields, unfolds CRLF, parses the structured MIME fields, and checks Content-ID against the same msg-id production. Explicit MIME-Version or Content-* claims select the MIME path. Top-level MIME requires version 1.0. A versionless message with MIME fields can therefore be outside this profile. |
 | RFC 2045 §§6.1–6.8 | Each entity consumes its own CTE. Strict transfer checks clean base64 lines of up to 76 symbols or QP text-generation spelling. Receive transfer ignores non-table base64 octets before checking quanta and padding, and removes QP transport padding at soft breaks, hard breaks and end of body. Both modes check the enclosing carrier, each identity CTE's domain and composite-type label restrictions. Unknown mechanisms with an opaque disposition yield encoded octets only. |
-| RFC 2046 §§4–5.1 | Leaves retain canonical payload octets and the selected media disposition. Multipart parsing retains order and checks the exact boundary partition, including the CRLF owned by the delimiter. Each part has independently validated IMF fields and transfer decoding. Digest parts default to message/rfc822. Preamble and epilogue are observable in the split witness and discarded by the content projection. |
+| RFC 2046 §§4–5.1 | Each leaf retains the transfer-decoded octets and the selected media disposition. Canonical text validation is opt-in. Multipart parsing retains order and checks the exact boundary partition, including the CRLF owned by the delimiter. Each part has independently validated IMF fields and transfer decoding. Digest parts default to message/rfc822. Preamble and epilogue are observable in the split witness and discarded by the content projection. |
 | RFC 2046 §5.2 and RFC 6532 §§3.5, 3.7 | message/rfc822 accepts identity CTEs and checks the embedded ASCII message. message/global accepts transforming CTEs, then checks the decoded message with the UTF-8 grammar. A global witness requires direct UTF-8 in a message field or a descendant multipart field. A high body octet, a display string, and a separately encapsulated global message do not supply this evidence. The embedded body has its own CTE. Parameterized global is outside the registered profile. Partial and external-body retain their component observations. |
 | RFC 2047 §§2–7 | Subject, Comments, Content-Description and X- fields use unstructured recognition. Address and keyword phrases and obsolete phrase runs between reply IDs use concrete word syntax. Section 6.2 elides the complete FWS between adjacent recognized words, including folds. Comments recurse through actual parentheses, retain quoted-pairs and recognize maximal ctext runs. Ordinary text and literal syntax retain their intervening whitespace after unfolding. The 75-octet word limit and context-specific B/Q rules come from EncodedWord. The 76-column sender check is available separately as `fitsWordField`. |
 | Schema, DASL and CAS | The plain parser and projection instantiate `Integration.ImfHook`. A structured pair is faithful when its raw CID resolves and projection of those bytes gives the stored view under its body policy. Parsed-only objects have no exact-source lookup. The reader verifies object and raw blocks independently. Header roles come from this copy. Envelope roles join its placement to a separately supplied submission. |
@@ -93,7 +93,16 @@ under the stored DASL policy. [Projection](Eml/Projection.lean) · [Object gramm
 
 The general relation needs typed derivations. There is no general-purpose
 wire decoder, recursive MIME-to-text flattening, or parser completeness claim.
-Leaf observations carry octets. Actual charset rendering, media validation,
+For a text leaf, import `Silmaril.Formats.Email.Mime.Entity` and open
+`Silmaril.Formats.Email.Mime.Entity`. Call
+`CanonicalText.check {} (effectiveType ctx h) payload` on the decoded octets,
+or `CanonicalText.decodeLeaf? {} r ctx h wire` on the transfer-encoded body.
+The default checks CRLF line breaks and the US-ASCII repertoire for text/plain.
+Other charset or subtype rules require a `CanonicalText.Profile`.
+`CanonicalText.check_iff` and `CanonicalText.decodeLeaf?_iff` give a `CanonicalText.Represents` witness
+for the same payload. [Canonical text definitions](Mime/Entity/CanonicalText/Defs.lean) · [Proofs](Mime/Entity/CanonicalText/Thms.lean)
+
+Actual charset rendering, media validation,
 fragment reassembly and fetching external bodies require additional handlers.
 The explicit media, CTE, charset and field profiles cover a finite set of
 registrations. An unrecognized extension can be retained without verifying
@@ -115,8 +124,12 @@ Quoted strings, addr-specs, ID contents, Received and MIME parameter values
 have no encoded-word traversal. Comments hidden inside other lexical leaves
 or consumed by structured MIME field lexing need additional placement evidence.
 Discovery of unknown field syntax requires a field registry. Rendering a
-recognized word uses the separate charset handler, which supports US-ASCII,
-UTF-8 and ISO-8859-1 and preserves other labels in source form. Global Message-ID uniqueness, historical leap seconds,
+recognized word uses the separate charset handler. It decodes US-ASCII, UTF-8
+and ISO-8859-1. For the other listed ISO-8859 labels it renders ASCII octets
+and uses U+FFFD for unmapped high octets. Other unsupported labels display in
+source form. [Encoded-word charset and display rules](Mime/EncodedWord/README.md)
+
+Global Message-ID uniqueness, historical leap seconds,
 transport authorization, authentication, SMTP/IMAP/POP protocols and mailbox
 access control are outside the byte interpretation. [Display](Eml/Display.lean) · [Transfer](Mime/Transfer/Defs.lean) · [CAS roles](CAS/README.md)
 
