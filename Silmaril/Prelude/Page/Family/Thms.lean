@@ -83,14 +83,14 @@ theorem get_eq_toBytes {h : Nat} (t : FamilyTree P h) : ∀ (i : Fin (2^h)),
     have hlen_l : (toBytes l).length = 2^h' := length_toBytes l
     have hpow : 2^(h'+1) = 2^h' + 2^h' := by rw [Nat.pow_succ]; omega
     have hi : i.val < 2^h' + 2^h' := by omega
-    split_ifs with hlt
+    by_cases hlt : i.val < 2^h'
     · -- i.val < 2^h': access left child
-      rw [List.getElem_append_left (by rw [hlen_l]; exact hlt)]
+      rw [dif_pos hlt, List.getElem_append_left (by rw [hlen_l]; exact hlt)]
       exact ihl ⟨i.val, hlt⟩
     · -- i.val ≥ 2^h': access right child
       have hge : 2^h' ≤ i.val := Nat.le_of_not_lt hlt
       have hsub : i.val - 2^h' < 2^h' := by omega
-      rw [List.getElem_append_right (by rw [hlen_l]; exact hge), hlen_l]
+      rw [dif_neg hlt, List.getElem_append_right (by rw [hlen_l]; exact hge), hlen_l]
       exact ihr ⟨i.val - 2^h', hsub⟩
 
 /-! ### Observational roundtrip -/
@@ -105,11 +105,14 @@ theorem equiv_iff_toBytes_eq {h : Nat} {t₁ t₂ : FamilyTree P h} :
   constructor
   · intro heq
     apply List.ext_getElem (by simp [length_toBytes])
-    intro k hk1 _
+    intro k hk1 hk2
     have hk' : k < 2^h := by have := length_toBytes t₁; omega
-    rw [← get_eq_toBytes t₁ ⟨k, hk'⟩, ← get_eq_toBytes t₂ ⟨k, hk'⟩]
+    -- simp uses defeq matching, so the proof-term in get_eq_toBytes' bound unifies
+    -- with hk1/hk2 from List.ext_getElem via List.getElem proof irrelevance
+    simp only [get_eq_toBytes t₁ ⟨k, hk'⟩, get_eq_toBytes t₂ ⟨k, hk'⟩]
     exact heq ⟨k, hk'⟩
   · intro heq i
+    -- ← get_eq_toBytes rewrites `get t i` to `(toBytes t)[i.val]'(...)` in goal
     rw [← get_eq_toBytes t₁ i, ← get_eq_toBytes t₂ i]
     simp only [heq]
 
@@ -132,10 +135,9 @@ private theorem length_flatten_ofFn_uniform {n : Nat} : ∀ {c : Nat}
   | zero => intro f hlen; simp [List.ofFn_zero]
   | succ c ih =>
     intro f hlen
-    rw [List.ofFn_succ]
-    simp only [List.flatten_cons, List.length_append, hlen ⟨0, Nat.succ_pos c⟩]
-    rw [ih (fun i => f ⟨i.val + 1, by omega⟩)
-           (fun i => hlen ⟨i.val + 1, by omega⟩)]
+    -- Use Fin.succ so the tail function matches what List.ofFn_succ produces internally
+    rw [List.ofFn_succ, List.flatten_cons, List.length_append,
+        hlen ⟨0, Nat.succ_pos c⟩, ih (fun i => f i.succ) (fun i => hlen i.succ)]
     omega
 
 /-- Element access in a flat join of uniform-length lists.
@@ -172,17 +174,15 @@ private theorem getElem_flatten_ofFn_uniform {n : Nat} (hn : 0 < n) :
     · -- k is in the first chunk f 0
       rw [List.getElem_append_left (by rw [hlen ⟨0, Nat.succ_pos c⟩]; exact hlt)]
       -- k / n = 0 and k % n = k (since k < n)
-      simp only [Nat.div_eq_zero_iff_lt hn |>.mpr hlt, Nat.mod_eq_of_lt hlt]
+      rw [Nat.div_eq_of_lt hlt, Nat.mod_eq_of_lt hlt]
     · -- k is in one of the later chunks
       have hge : n ≤ k := Nat.le_of_not_lt hlt
       have hk' : k - n < c * n := by
         have := hk; rw [Nat.succ_mul] at this; omega
       rw [List.getElem_append_right (by rw [hlen ⟨0, Nat.succ_pos c⟩]; exact hge)]
       rw [hlen ⟨0, Nat.succ_pos c⟩]
-      -- Apply IH to the tail function at index k - n
-      rw [ih (fun i => f ⟨i.val + 1, by omega⟩)
-             (fun i => hlen ⟨i.val + 1, by omega⟩)
-             hk']
+      -- Apply IH to the tail (Fin.succ matches List.ofFn_succ's internal Fin.succ)
+      rw [ih (fun i => f i.succ) (fun i => hlen i.succ) hk']
       -- Arithmetic: k / n = (k - n) / n + 1 and k % n = (k - n) % n
       have hdiv : k / n = (k - n) / n + 1 := by
         have hk_eq : k = k - n + n := (Nat.sub_add_cancel hge).symm
