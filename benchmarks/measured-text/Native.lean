@@ -4,7 +4,9 @@ to the definitions of Queries.lean and compiles the result; it is not a kernel m
 Arguments: `rep query data a b look edit col split`, where `data`, `a` and `b` are files
 (`a ++ b = data`). The input files are read and packed into canonical `KBytes` before any
 timer starts. The driver prints `build_ns,query_ns,result`; `build_ns` covers `Rep.ofBytes`
-(both halves for `join` and `joinCounts`), and `query_ns` covers the query on the built value. -/
+(both halves for `join` and `joinCounts`), and `query_ns` covers the query on the built value.
+Inputs stay referenced until the end, so a query neither frees nor updates them in place; the
+query's own intermediate values (for example the joined text) are freed inside the timer. -/
 
 end MeasuredText
 
@@ -41,6 +43,9 @@ def runRep {σ : Type} (R : Rep σ) (query : String) (data a b : KBytes)
     (look edit col split : Nat) : IO Unit := do
   let (s, buildNs) ← timed fun _ => build R data
   let s ← get s
+  -- Keep the inputs alive until the end, so a timed query never frees them (reference
+  -- counting would otherwise free a structure inside the timer, at its last use).
+  let keep ← IO.mkRef (s, data, a, b)
   let out ← match query with
     | "counts" => do
       let (c, ns) ← timed fun _ => R.counts s
@@ -54,14 +59,19 @@ def runRep {σ : Type} (R : Rep σ) (query : String) (data a b : KBytes)
     | "join" => do
       let (ab, ns0) ← timed fun _ => (build R a, build R b)
       let (x, y) := (← get ab.1, ← get ab.2)
+      let keepHalves ← IO.mkRef (x, y)
       let (r, ns) ← timed fun _ => R.joinQuery x y split
+      discard keepHalves.get
       pure (ns0, ns, s!"{showCounts r.1} {showLine r.2}")
     | "joinCounts" => do
       let (ab, ns0) ← timed fun _ => (build R a, build R b)
       let (x, y) := (← get ab.1, ← get ab.2)
+      let keepHalves ← IO.mkRef (x, y)
       let (c, ns) ← timed fun _ => R.counts (R.join x y)
+      discard keepHalves.get
       pure (ns0, ns, showCounts c)
     | _ => throw (IO.userError "unknown query")
+  discard keep.get
   IO.println s!"{out.1},{out.2.1},{out.2.2}"
 
 public def main (args : List String) : IO Unit := do

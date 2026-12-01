@@ -17,6 +17,7 @@ code. The two modes are never mixed in one table.
 """
 from pathlib import Path
 import argparse
+import csv
 import os
 import re
 import signal
@@ -379,38 +380,66 @@ def expect_text(query, w):
 def summarize(options):
     """Markdown tables of a kernel CSV on stdin: median first-check kernel ms per case.
 
-    A cell is `median` over the `ok` runs, or the failure status. The ranges of all runs and
-    the second checks stay in the CSV."""
+    One table per mode; a cell lists the sizes in increasing order, separated by `/`. A value
+    is the median over the `ok` runs, or the failure status. The CSV keeps every run and the
+    second checks."""
     rows = [l.strip().split(",") for l in sys.stdin if l.strip() and not l.startswith("mode,")]
     cell = {}
     for r in rows:
         cell.setdefault(tuple(r[:4]), []).append(r)
-
-    def show(rs):
-        ok = [float(r[8]) for r in rs if r[6] == "ok"]
-        return f"{statistics.median(ok):,.1f}" if ok else rs[0][6]
     sizes = sorted({int(k[3]) for k in cell})
+
+    def show(mode, rep, query):
+        out = []
+        for n in sizes:
+            rs = cell.get((mode, rep, query, str(n)))
+            ok = [float(r[8]) for r in rs or [] if r[6] == "ok"]
+            out.append(f"{statistics.median(ok):,.1f}" if ok else rs[0][6] if rs else "–")
+        return " / ".join(out)
     queries = [q for q in QUERIES if any(k[2] == q for k in cell)]
     for mode in ("build", "prebuilt"):
-        for n in sizes:
-            if not any(k[0] == mode and k[3] == str(n) for k in cell):
+        if not any(k[0] == mode for k in cell):
+            continue
+        print(f"\n{mode}, kernel ms at {' / '.join(map(str, sizes))} lines:\n")
+        print("| representation | " + " | ".join(queries) + " |")
+        print("|---" + "|---:" * len(queries) + "|")
+        if mode == "build" and any(k[2] == "decode" for k in cell):
+            print("| *decode only* | " + show("build", "flat", "decode") + " |" * len(queries))
+        for rep in REPS:
+            print(f"| `{rep}` | " + " | ".join(show(mode, rep, q) for q in queries) + " |")
+
+
+def summarize_native(options):
+    """Markdown tables of a native CSV on stdin: median build and query ms, and peak RSS."""
+    rows = list(csv.DictReader(sys.stdin))
+    cell = {}
+    for r in rows:
+        cell.setdefault((r["lines"], r["rep"], r["query"]), []).append(r)
+    queries = [q for q in QUERIES if any(k[2] == q for k in cell)]
+
+    def ms(value):
+        return f"{value:,.3f}" if value < 10 else f"{value:,.1f}"
+    for n in sorted({k[0] for k in cell}, key=int):
+        some = next(v for k, v in cell.items() if k[0] == n)[0]
+        print(f"\n{int(n):,} lines, {int(some['bytes']):,} bytes; compiled ms:\n")
+        print("| representation | build | " + " | ".join(queries) + " | peak RSS (MiB) |")
+        print("|---" + "|---:" * (len(queries) + 2) + "|")
+        for rep in REPS:
+            runs = [cell.get((n, rep, q), []) for q in queries]
+            if not any(runs):
                 continue
-            print(f"\n{mode}, {n} lines:\n")
-            print("| representation | " + " | ".join(queries) + " |")
-            print("|---" * (len(queries) + 1) + "|")
-            if ("build", "flat", "decode", str(n)) in cell and mode == "build":
-                print("| *decode only* | " + show(cell[("build", "flat", "decode", str(n))]) +
-                      " |" * len(queries))
-            for rep in REPS:
-                if any((mode, rep, q, str(n)) in cell for q in queries):
-                    print(f"| `{rep}` | " + " | ".join(
-                        show(cell[(mode, rep, q, str(n))]) if (mode, rep, q, str(n)) in cell
-                        else "" for q in queries) + " |")
+            good = [[r for r in rs if r["result"] == "ok"] for rs in runs]
+            med = [ms(statistics.median(float(r["query_ns"]) for r in g) / 1e6) if g else
+                   (rs[0]["result"] if rs else "–") for g, rs in zip(good, runs)]
+            builds = [float(r["build_ns"]) for g in good[:1] for r in g]
+            build = ms(statistics.median(builds) / 1e6) if builds else "–"
+            rss = max(int(r["max_rss_kib"]) for rs in runs for r in rs) / 1024
+            print(f"| `{rep}` | {build} | " + " | ".join(med) + f" | {rss:.0f} |")
 
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("command", choices=["kernel", "native", "corpus", "summarize"])
+    parser.add_argument("command", choices=["kernel", "native", "corpus", "summarize", "summarize-native"])
     parser.add_argument("--lines", default=None)
     parser.add_argument("--runs", type=int, default=3)
     parser.add_argument("--seconds", type=int, default=120)
@@ -427,8 +456,10 @@ def main():
         native(options)
     elif options.command == "corpus":
         sys.stdout.buffer.write(corpus(int(options.lines or 32)))
-    else:
+    elif options.command == "summarize":
         summarize(options)
+    else:
+        summarize_native(options)
 
 
 if __name__ == "__main__":
