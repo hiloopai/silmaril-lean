@@ -36,9 +36,9 @@ but `normalize` provides a canonical extensional representative.
 
 @[expose] public section
 
-universe u
-
 namespace Silmaril.Machine.GPage
+
+universe u
 
 open Silmaril.Proofs.Machine.GPage.Normalize
 

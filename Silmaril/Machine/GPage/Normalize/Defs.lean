@@ -48,9 +48,9 @@ worst case — but `normalize` itself takes O(nodeCount p) time.
 
 @[expose] public section
 
-universe u
-
 namespace Silmaril.Machine
+
+universe u
 
 /-! ## Normalisation -/
 

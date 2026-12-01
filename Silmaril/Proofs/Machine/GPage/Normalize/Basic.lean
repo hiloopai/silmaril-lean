@@ -20,9 +20,9 @@ Proofs for `Silmaril.Machine.GPage.Normalize.Thms`.
 
 @[expose] public section
 
-universe u
-
 namespace Silmaril.Proofs.Machine.GPage.Normalize
+
+universe u
 
 open Silmaril.Machine (GPage)
 open Silmaril.Machine.GPage
