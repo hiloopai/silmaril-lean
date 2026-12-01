@@ -1669,6 +1669,27 @@ The continuation cannot jump back to its own label.
     - different prefix trees.
   [Scheduled spines](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/ControlSched/Thms.lean) ·
   [Scheduled spines after a lookup](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/ControlSched/Example/Thms.lean)
+- Different test trees as terminal segments. `ControlTree.test_iff` places
+  different-order test trees below an arbitrary shared, path-distinct mixed
+  control tree. Each program's tests are over the leaf's entry context, so
+  they may use earlier payloads and replies; they may be reordered, omitted
+  and stopped differently. Bodies are product-calling and may make requests.
+  - The two trees are replayed into one union basis at the leaf
+    (`TestTree.shared_basis`), segment-locally, so prefix requests are never
+    moved.
+  - The path premise moves to the replayed programs. Pin agreement, with the
+    keys avoiding the weakened prefix case keys, makes it hold in every
+    admissible model, and `lists_reflect_runs` reflects.
+  - In `ControlTest.Example`, after `case find(x) of inl a ⇒ r ← relay(a)`:
+    - opposite orders of `find(r)` and `look(a)` with the same observable
+      result are natively equal;
+    - sending the `find(r)` payload versus the `look(a)` payload separates.
+  - Open:
+    - tests straddling different or branch-dependent requests;
+    - exact repeats of prefix keys among the tests;
+    - different prefix trees.
+  [Terminal test trees](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/ControlTest/Thms.lean) ·
+  [Opposite orders after a request](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/ControlTest/Example/Thms.lean)
 - Named free contexts, over any name type, are handled through closing; every
   primitive is still effectful. `Stop.Named.NamedValid` is the existing named
   LetIter validity `RepairedNamedLocallySmallValidity` of the embedded
