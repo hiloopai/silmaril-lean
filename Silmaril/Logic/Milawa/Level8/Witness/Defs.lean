@@ -1,6 +1,8 @@
 module
 
 public import Silmaril.Logic.Milawa.Level8.TraceStep.Defs
+public import Silmaril.Logic.Milawa.Level8.ObviousTerm.Defs
+public import Silmaril.Logic.Milawa.Level8.Ground.Thms
 
 public section
 
@@ -40,10 +42,6 @@ def iffTWhenNotNil : Formula := .pequal x nilTerm ⋎ iffTruth x truthTerm
 def iffTWhenNil : Formula := literal x ⋎ .pequal (iffTerm x truthTerm) nilTerm
 def transitivityOfIff : Formula := relationTransitivity true
 
-private def notNilFromT (common : Option Formula) (term : Term) (proof : Appeal) : Appeal :=
-  let rule := theoremInstance notTOrNotNil [("X", term)]
-  consume common (.pequal term truthTerm) (literal term) false proof (addHypbox common rule)
-
 /-- The ordinary and common-disjunct versions of the source's IFF substitution
 recipe, reduced to Level 1 appeals with exact theorem leaves. -/
 private def substituteIff (common : Option Formula) (lhs rhs : Term)
@@ -63,57 +61,76 @@ private def substituteIff (common : Option Formula) (lhs rhs : Term)
   consume common nilIff (literal lhs) true lhsNonNil
     (addHypbox common (commute (literal lhs) nilIff reverseRule))
 
-def Trace.compile (forced : List Appeal) : Trace → Option Appeal
-  | .leaf h .force => forced.find? fun proof => proof.claim == h.formula
-  | .leaf h .fail => some (failWitness h)
-  | .leaf h .beta => some (betaWitness h)
-  | .transitivity h first second => do
-    let lhs ← first.compile forced
-    let rhs ← second.compile forced
-    return (TransitivityStep.mk h first.header second.header).witness lhs rhs
-  | .weakening h child => do
-    let premise ← child.compile forced
-    return (WeakeningStep.mk h child.header).witness premise
-  | .specialIf h branch condition selected => do
-    let test ← condition.compile forced
-    let result ← selected.compile forced
-    return ifWitness h branch condition.header selected.header test result
-  | .not h child _ => do
-    let premise ← child.compile forced
-    return notWitness h child.header premise
-  | .negativeIf h arg => some (negativeIfWitness h arg)
+mutual
+  def Trace.compile (ctx : Context) (forced : List Appeal) : Trace → Option Appeal
+    | .leaf h .force => forced.find? fun proof => proof.claim == h.formula
+    | .leaf h .fail => some (failWitness h)
+    | .leaf h .beta => some (betaWitness h)
+    | .transitivity h first second => do
+      let lhs ← first.compile ctx forced
+      let rhs ← second.compile ctx forced
+      return (TransitivityStep.mk h first.header second.header).witness lhs rhs
+    | .weakening h child => do
+      let premise ← child.compile ctx forced
+      return (WeakeningStep.mk h child.header).witness premise
+    | .specialIf h branch condition selected => do
+      let test ← condition.compile ctx forced
+      let result ← selected.compile ctx forced
+      return ifWitness h branch condition.header selected.header test result
+    | .not h child _ => do
+      let premise ← child.compile ctx forced
+      return notWitness h child.header premise
+    | .negativeIf h arg => some (negativeIfWitness h arg)
+    | .assumptions h extras => (assumptionsRecipe h extras).map EqTrace.Recipe.appeal
+    | .ground h depth => Ground.reduce ctx ⟨h, depth⟩
+    | .unconditionalRule app => some app.compileUnconditional
+    | .conditionalRule app children => do
+      let proofs ← Trace.compileList ctx forced children
+      (conditionalRuleStep app children).compile proofs
+    | .unconditionalIfSame h term yes no => do
+      let yesProof ← yes.compile ctx forced
+      let noProof ← no.compile ctx forced
+      (rewriteIfStep h (.reflexive term) yes no).compile ctx none yesProof noProof
+    | .rewriteIf h kind test yes no => do
+      let testProof ← test.compile ctx forced
+      let yesProof ← yes.compile ctx forced
+      let noProof ← no.compile ctx forced
+      (rewriteIfStep h (.rewritten kind test.header) yes no).compile ctx (some testProof) yesProof noProof
+    | .congruence h kind children => do
+      let proofs ← Trace.compileList ctx forced children
+      (congruenceStep h kind children).witness proofs
 
-private def obviousWitness (term : Term) : Appeal :=
-  match term with
-  | .quote value =>
-    if value = .truth then node .axiom (literal truthTerm) else quoteNonNil value
-  | .call "IFF" _ =>
-    notNilFromT none term (theoremInstance reflexivityOfIff [("X", nilTerm)])
-  | .call "NOT" _ =>
-    let reduced := ifTerm nilTerm nilTerm truthTerm
-    let unfolded := axiomInstance definitionOfNot [("X", nilTerm)]
-    let evaluated := node .baseEval (.pequal reduced truthTerm)
-    notNilFromT none term (transitivePequal none term reduced truthTerm unfolded evaluated)
-  | _ => notNilFromT none term (node .baseEval (.pequal term truthTerm))
+  def Trace.compileList (ctx : Context) (forced : List Appeal) : List Trace → Option (List Appeal)
+    | [] => some []
+    | child :: rest => do
+      let proof ← child.compile ctx forced
+      let proofs ← Trace.compileList ctx forced rest
+      return proof :: proofs
+end
 
-private def negativeHypothesisWitness : List Term → Option Appeal
-  | [] => none
-  | first :: rest =>
-    if negativeNil first then
-      let proof := obviousWitness first
-      match clause rest with
-      | none => some proof
-      | some suffix => some (expandRight suffix proof)
-    else (negativeHypothesisWitness rest).map (expand (literal first))
+/-- Compile the recursive contradiction and retain its exact hypbox recipe. -/
+def ccstepRefutation (box : Hypbox) (trace : EqTrace.Tree) :
+    Option ((goal : Formula) × EqTrace.Recipe goal) := do
+  let related ← EqTrace.compileTree box trace
+  EqTrace.refuteRelation box trace.ends related
 
-private def contradictionWitness (box : Hypbox) : Option Appeal :=
-  match negativeHypothesisWitness box.left with
-  | some left =>
-    some (match clause box.right with
-      | none => left
-      | some right => expandRight right left)
-  | none =>
-    (negativeHypothesisWitness box.right).map (addHypbox (clause box.left))
+/-- The rule inputs of the selected refutation. The CCStep expansion uses
+the original term whose arity was checked by the source guard. -/
+def CcStepContradictionFacts (ctx : Context) (box : Hypbox) (trace : EqTrace.Tree) : Prop :=
+  ∀ {goal : Formula} (recipe : EqTrace.Recipe goal),
+    ccstepRefutation box trace = some ⟨goal, recipe⟩ → recipe.inputsOk ctx = true
+
+def expandContradiction (term : Term) (box : Hypbox) (hypbox : Appeal) : Appeal :=
+  let lit := literal term
+  let expanded := expand lit hypbox
+  match clause box.left, clause box.right with
+  | some left, some right => assoc lit left right expanded
+  | _, _ => expanded
+
+def contradictionWitness (term : Term) (box : Hypbox) (trace : EqTrace.Tree) :
+    Option Appeal := do
+  let ⟨_, recipe⟩ ← ccstepRefutation box trace
+  return expandContradiction term box recipe.appeal
 
 private def deriveOriginal (step : CcStep) (proof : Appeal) : Appeal :=
   let lit := literal step.term
@@ -128,19 +145,14 @@ private def regroupResidual (box : Hypbox) (rhs : Formula) (proof : Appeal) : Ap
   | none, some right => commute rhs right proof
   | _, none => proof
 
-private def ccstepWitness (step : CcStep) (residual : Option Appeal)
+private def ccstepWitness (ctx : Context) (step : CcStep) (residual : Option Appeal)
     (forced : List Appeal) : Option Appeal := do
   match step.evidence with
-  | .contradiction _ =>
-    let hypbox ← contradictionWitness step.box
-    let expanded := expand (literal step.term) hypbox
-    return match clause step.box.left, clause step.box.right with
-      | some left, some right => assoc (literal step.term) left right expanded
-      | _, _ => expanded
+  | .contradiction trace => contradictionWitness step.term step.box trace
   | .rewrite trace =>
     let common := step.box.formula
     let rhs := literal trace.header.rhs
-    let relationProof ← trace.compile forced
+    let relationProof ← trace.compile ctx forced
     let rhsCandidate := if obvious trace.header.rhs then
       some (addHypbox common (obviousWitness trace.header.rhs))
     else
@@ -148,21 +160,21 @@ private def ccstepWitness (step : CcStep) (residual : Option Appeal)
     let rhsProof ← rhsCandidate
     return deriveOriginal step (substituteIff common trace.header.lhs trace.header.rhs rhsProof relationProof)
 
-private def foldSteps (forced : List Appeal) (proof : Appeal) : List CcStep → Option Appeal
+private def foldSteps (ctx : Context) (forced : List Appeal) (proof : Appeal) : List CcStep → Option Appeal
   | [] => some proof
   | step :: rest => do
-    let next ← ccstepWitness step (some proof) forced
-    foldSteps forced next rest
+    let next ← ccstepWitness ctx step (some proof) forced
+    foldSteps ctx forced next rest
 
 def RuleAppeal.candidate (input : RuleAppeal) (ctx : Context) : Option Appeal := do
   if !input.sourceGuard ctx then none else
     match input.payload with
-    | .compileTrace trace => trace.compile input.children
+    | .compileTrace trace => trace.compile ctx input.children
     | .ccsteps [] => none
     | .ccsteps (first :: rest) =>
       let (residual, forced) := (ccstepPremises first rest).split input.children
-      let proof ← ccstepWitness first residual forced
-      foldSteps forced proof rest
+      let proof ← ccstepWitness ctx first residual forced
+      foldSteps ctx forced proof rest
 
 /-- Child proofs and the generated, exact-root Level 1 witness are checked in
 the same context. The source guard and witness construction remain separate. -/
@@ -189,19 +201,13 @@ structure LiteralSubstitutionFacts (ctx : Context) : Prop where
   transitivity : transitivityOfIff ∈ ctx.theorems
   notTOrNotNil : notTOrNotNil ∈ ctx.theorems
 
-/-- Memberships for the selected quoted literal proof. -/
-def QuotedFacts (ctx : Context) (value : Object) : Prop :=
-  if value = .truth then literal truthTerm ∈ ctx.axioms
-  else equalWhenSame ∈ ctx.axioms ∧ notTOrNotNil ∈ ctx.theorems
-
-/-- Context facts for the sufficient rewrite-only slice of the CCStep builder.
-An obvious RHS in this slice must be a quoted object. -/
+/-- Context facts for a rewrite step, including a local obvious RHS proof
+when the head closes. -/
 def CcStep.rewriteFacts (ctx : Context) (step : CcStep) : Prop :=
   match step.evidence with
   | .rewrite trace =>
     trace.contextFacts ctx ∧ LiteralSubstitutionFacts ctx ∧
-      (obvious trace.header.rhs = true →
-        ∃ value, trace.header.rhs = .quote value ∧ QuotedFacts ctx value)
+      (obvious trace.header.rhs = true → ObviousFacts ctx trace.header.rhs)
   | .contradiction _ => False
 
 def ruleLevel : Level RuleAppeal where

@@ -1,63 +1,19 @@
 module
 
-public import Silmaril.Logic.Milawa.Level1.Defs
+public import Silmaril.Logic.Milawa.Level8.EqTrace.Defs
+public import Silmaril.Logic.Milawa.Level8.Congruence.Fields.Defs
+public import Silmaril.Logic.Milawa.Level8.Ground.Evaluator.Defs
+public import Silmaril.Logic.Milawa.Level8.RuleTrace.Fields.Defs
+public import Silmaril.Logic.Milawa.Level8.RewriteIf.Fields.Defs
 public import Silmaril.Logic.Milawa.RulePremises.Defs
 
 @[expose] public section
 
 namespace Silmaril.Milawa.Level8
 
-def nilTerm : Term := .quote .nil
-
-def truthTerm : Term := .quote .truth
-
-def literal (term : Term) : Formula := .pnot (.pequal term nilTerm)
-
-def binary (name : String) (a b : Term) : Term := .call name (.cons a (.cons b .nil))
-
-def relation (iffp : Bool) (a b : Term) : Formula :=
-  .pequal (binary (if iffp then "IFF" else "EQUAL") a b) truthTerm
-
-def clause : List Term → Option Formula
-  | [] => none
-  | head :: tail => some (Level1.disjoin (literal head) (tail.map literal))
-
-/-- The two proper term lists in the source hypbox pair. -/
-structure Hypbox where
-  left : List Term
-  right : List Term
-  deriving DecidableEq, Repr
-
-def Hypbox.formula (box : Hypbox) : Option Formula :=
-  match clause box.left, clause box.right with
-  | some left, some right => some (.por left right)
-  | some left, none => some left
-  | none, right => right
-
-def termAtbl (ctx : Context) (term : Term) : Bool :=
-  term.wellFormed ctx.hasArity (fun _ => true)
-
-def Hypbox.atbl (box : Hypbox) (ctx : Context) : Bool :=
-  box.left.all (termAtbl ctx) && box.right.all (termAtbl ctx)
-
-def under (common : Option Formula) (f : Formula) : Formula :=
-  match common with
-  | none => f
-  | some p => .por p f
-
-/-- The fields read from an already decoded trace by a parent constructor. -/
-structure TraceHeader where
-  box : Hypbox
-  lhs : Term
-  rhs : Term
-  iffp : Bool
-  deriving DecidableEq, Repr
-
-def TraceHeader.formula (trace : TraceHeader) : Formula :=
-  under trace.box.formula (relation trace.iffp trace.lhs trace.rhs)
-
-def TraceHeader.atbl (trace : TraceHeader) (ctx : Context) : Bool :=
-  trace.box.atbl ctx && termAtbl ctx trace.lhs && termAtbl ctx trace.rhs
+/-- The ordered EqTrace is the reverse of the ASSUMPTIONS trace. -/
+def TraceHeader.reversedEndpoints (trace : TraceHeader) : EqTrace.Endpoints :=
+  ⟨trace.rhs, trace.lhs, trace.iffp⟩
 
 def ifTerm (test yes no : Term) : Term :=
   .call "IF" (.cons test (.cons yes (.cons no .nil)))
@@ -109,7 +65,8 @@ def IfBranch.valueOk : IfBranch → Bool
   | .truth _ value => value != .nil
 
 /-- Typed projection of the supported trace nodes. Constructors enforce the
-tag, ordered child count, and NIL extras, except that NOT ignores its extras. -/
+tag and ordered child count. ASSUMPTIONS, GROUND and rule traces carry their
+typed extras. NOT ignores extras. The other methods require NIL. -/
 inductive Trace where
   | leaf (header : TraceHeader) (method : LeafMethod)
   | transitivity (header : TraceHeader) (first second : Trace)
@@ -117,11 +74,20 @@ inductive Trace where
   | specialIf (header : TraceHeader) (branch : IfBranch) (condition selected : Trace)
   | not (header : TraceHeader) (child : Trace) (extras : Object)
   | negativeIf (header : TraceHeader) (arg : Term)
+  | assumptions (header : TraceHeader) (extras : EqTrace.Tree)
+  | ground (header : TraceHeader) (depth : Nat)
+  | unconditionalRule (app : RuleTrace.Application)
+  | conditionalRule (app : RuleTrace.Application) (children : List Trace)
+  | unconditionalIfSame (header : TraceHeader) (test : Term) (yes no : Trace)
+  | rewriteIf (header : TraceHeader) (kind : RewriteIf.ThreeKind) (test yes no : Trace)
+  | congruence (header : TraceHeader) (kind : Congruence.Kind) (children : List Trace)
   deriving Repr
 
 def Trace.header : Trace → TraceHeader
   | .leaf h _ | .transitivity h _ _ | .weakening h _ | .specialIf h _ _ _
-  | .not h _ _ | .negativeIf h _ => h
+  | .not h _ _ | .negativeIf h _ | .assumptions h _ | .ground h _ | .congruence h _ _
+  | .unconditionalIfSame h _ _ _ | .rewriteIf h _ _ _ _ => h
+  | .unconditionalRule app | .conditionalRule app _ => app.target
 
 def Trace.method : Trace → String
   | .leaf _ method => method.name
@@ -131,6 +97,26 @@ def Trace.method : Trace → String
   | .specialIf _ (.truth _ _) .. => "IF-SPECIALCASE-T"
   | .not .. => "NOT"
   | .negativeIf .. => "NEGATIVE-IF"
+  | .assumptions .. => "ASSUMPTIONS"
+  | .ground .. => "GROUND"
+  | .unconditionalRule .. => "UREWRITE-RULE"
+  | .conditionalRule .. => "CREWRITE-RULE"
+  | .unconditionalIfSame .. => "UREWRITE-IF-SPECIALCASE-SAME"
+  | .rewriteIf _ kind _ _ _ => kind.name
+  | .congruence _ .equivByArgs _ => "EQUIV-BY-ARGS"
+  | .congruence _ .lambdaEquivByArgs _ => "LAMBDA-EQUIV-BY-ARGS"
+
+def congruenceStep (header : TraceHeader) (kind : Congruence.Kind) (children : List Trace) :
+    Congruence.Step :=
+  ⟨kind, header, children.map Trace.header, .nil⟩
+
+def conditionalRuleStep (app : RuleTrace.Application) (children : List Trace) :
+    RuleTrace.ConditionalStep :=
+  ⟨app, children.map Trace.header⟩
+
+def rewriteIfStep (header : TraceHeader) (test : RewriteIf.Test) (yes no : Trace) :
+    RewriteIf.Step :=
+  ⟨header, test, yes.header, no.header⟩
 
 def Trace.formula (trace : Trace) : Formula := trace.header.formula
 
@@ -142,12 +128,21 @@ def mergeForced (left right : List Formula) : List Formula :=
   | _, [] => left
   | head :: tail, _ :: _ => tail.reverse ++ head :: right
 
-def Trace.forced : Trace → List Formula
-  | .leaf h .force => [h.formula]
-  | .transitivity _ first second | .specialIf _ _ first second =>
-    mergeForced first.forced second.forced
-  | .weakening _ child | .not _ child _ => child.forced
-  | _ => []
+mutual
+  def Trace.forced : Trace → List Formula
+    | .leaf h .force => [h.formula]
+    | .transitivity _ first second | .specialIf _ _ first second =>
+      mergeForced first.forced second.forced
+    | .unconditionalIfSame _ _ yes no => mergeForced yes.forced no.forced
+    | .rewriteIf _ _ test yes no => mergeForced test.forced (mergeForced yes.forced no.forced)
+    | .weakening _ child | .not _ child _ => child.forced
+    | .congruence _ _ children | .conditionalRule _ children => Trace.forcedList children
+    | _ => []
+
+  def Trace.forcedList : List Trace → List Formula
+    | [] => []
+    | child :: rest => mergeForced child.forced (Trace.forcedList rest)
+end
 
 def transitivityMatches (h first second : TraceHeader) : Bool :=
   (first.iffp == h.iffp) && (second.iffp == h.iffp) &&
@@ -171,19 +166,38 @@ def notMatches (h child : TraceHeader) : Bool :=
 def negativeIfMatches (h : TraceHeader) (arg : Term) : Bool :=
   (h.lhs == ifTerm arg nilTerm truthTerm) && (h.rhs == notTerm arg)
 
-/-- Typed source field checks, with no inspection of generated appeals. -/
-def Trace.guard : Trace → Context → Bool
-  | .leaf h method, ctx => h.atbl ctx && method.guard h
-  | .transitivity h first second, ctx =>
-    h.atbl ctx && first.guard ctx && second.guard ctx &&
-      transitivityMatches h first.header second.header
-  | .weakening h child, ctx =>
-    h.atbl ctx && child.guard ctx && weakeningMatches h child.header
-  | .specialIf h branch condition selected, ctx =>
-    h.atbl ctx && condition.guard ctx && selected.guard ctx &&
-      ifMatches h branch condition.header selected.header
-  | .not h child _, ctx => h.atbl ctx && child.guard ctx && notMatches h child.header
-  | .negativeIf h arg, ctx => h.atbl ctx && negativeIfMatches h arg
+mutual
+  /-- Typed source field checks, with no inspection of generated appeals. -/
+  def Trace.guard : Trace → Context → Bool
+    | .leaf h method, ctx => h.atbl ctx && method.guard h
+    | .transitivity h first second, ctx =>
+      h.atbl ctx && first.guard ctx && second.guard ctx &&
+        transitivityMatches h first.header second.header
+    | .weakening h child, ctx =>
+      h.atbl ctx && child.guard ctx && weakeningMatches h child.header
+    | .specialIf h branch condition selected, ctx =>
+      h.atbl ctx && condition.guard ctx && selected.guard ctx &&
+        ifMatches h branch condition.header selected.header
+    | .not h child _, ctx => h.atbl ctx && child.guard ctx && notMatches h child.header
+    | .negativeIf h arg, ctx => h.atbl ctx && negativeIfMatches h arg
+    | .assumptions h extras, ctx =>
+      h.atbl ctx && (extras.ends == h.reversedEndpoints) && EqTrace.sourceGuard ctx h.box extras
+    | .ground h depth, ctx => h.atbl ctx && Ground.recognizes ctx depth h.lhs h.rhs h.iffp
+    | .congruence h kind children, ctx =>
+      h.atbl ctx && Trace.guards children ctx && (congruenceStep h kind children).recognizes
+    | .unconditionalRule app, ctx => app.unconditionalGuard ctx
+    | .conditionalRule app children, ctx =>
+      (conditionalRuleStep app children).sourceGuard ctx && Trace.guards children ctx
+    | .unconditionalIfSame h term yes no, ctx =>
+      (rewriteIfStep h (.reflexive term) yes no).sourceGuard ctx && yes.guard ctx && no.guard ctx
+    | .rewriteIf h kind test yes no, ctx =>
+      (rewriteIfStep h (.rewritten kind test.header) yes no).sourceGuard ctx &&
+        test.guard ctx && yes.guard ctx && no.guard ctx
+
+  def Trace.guards : List Trace → Context → Bool
+    | [], _ => true
+    | child :: rest, ctx => child.guard ctx && Trace.guards rest ctx
+end
 
 /-- Exactly the negative encodings whose source `negative-term-guts` is NIL. -/
 def negativeNil : Term → Bool
@@ -199,26 +213,10 @@ def obvious (term : Term) : Bool :=
   | .quote value => value != .nil
   | _ => negativeNil term
 
-/-- Source eqtrace fields. The contradiction branch below supports the leaf
-generated by an obviously true negative hypothesis. -/
-structure Eqtrace where
-  method : String
-  lhs : Term
-  rhs : Term
-  iffp : Bool
-  subtraces : List Object := []
-  deriving Repr
-
-def Eqtrace.guard (trace : Eqtrace) (ctx : Context) (box : Hypbox) : Bool :=
-  (trace.method == "NEGATIVE-IFF") && trace.iffp && trace.subtraces.isEmpty &&
-    (trace.lhs == nilTerm) && (trace.rhs == truthTerm) &&
-    termAtbl ctx trace.lhs && termAtbl ctx trace.rhs &&
-    (box.left.any negativeNil || box.right.any negativeNil)
-
 /-- The source ccstep stores exactly one of a contradiction and a rewrite trace. -/
 inductive StepEvidence where
   | rewrite (trace : Trace)
-  | contradiction (trace : Eqtrace)
+  | contradiction (trace : EqTrace.Tree)
   deriving Repr
 
 structure CcStep where
@@ -232,7 +230,8 @@ def CcStep.guard (step : CcStep) (ctx : Context) : Bool :=
     match step.evidence with
     | .rewrite trace =>
       trace.header.iffp && (trace.header.lhs == step.term) && (trace.header.box == step.box) && trace.guard ctx
-    | .contradiction trace => trace.guard ctx step.box
+    | .contradiction trace =>
+      trace.guard ctx step.box && EqTrace.contradictionGuard trace.ends
 
 def CcStep.originalGoal (step : CcStep) : Formula :=
   let todo := Level1.disjoin (literal step.term) (step.box.left.map literal)

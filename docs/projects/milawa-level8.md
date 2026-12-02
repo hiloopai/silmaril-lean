@@ -8,6 +8,13 @@ Its two local rule entry points are `RW.CCSTEP-LIST-BLDR` and
 sequence folded into the right-associated Level 1 disjunction. [Term formula][term] ·
 [Clause formula][clause] · [Upstream notice](../../NOTICES/milawa/LICENSE.md)
 
+The consolidation starts at [#7023 at `886b87ff4b`][ordered-base] and
+combines [argument congruence][congruence-pr], [ordered EqTrace][eqtrace-pr]
+and [GROUND][ground-pr]. It also incorporates the [rule trace
+compilers][rule-pr], the four rewrite-driven IF builders and
+[nonquoted obvious CCStep sufficiency][obvious-pr]. The typed coverage
+table follows the ACL2 8.7 dispatcher. [Pinned dispatch][traceenv]
+
 ## Checker and builder contracts
 
 The upstream pin is ACL2 8.7 at
@@ -28,8 +35,8 @@ interpretation hypotheses. Those hypotheses play no part in acceptance.
 | --- | --- | --- |
 | Ordinary CCStep | An IFF trace whose hypbox and LHS match the CCStep, with a non-obvious RHS. The first child's conclusion has the exact result formula. | For all four left/right layouts, place the rewritten literal under the exact common disjunct. Use the pinned IFF substitution recipe, then restore the original grouping. |
 | Obvious CCStep | A matching IFF trace whose RHS is a non-NIL quoted object or one of the four negative encodings with NIL guts. | Prove the obvious literal using checked source facts and primitive evaluation as needed. Apply the same IFF substitution and restore the original grouping. |
-| Contradiction CCStep | A leaf `NEGATIVE-IFF` eqtrace from quoted NIL to quoted T, with Boolean IFF mode and a negative hypothesis whose guts are NIL. | Prove the indicated obvious hypothesis and inject it into the actual left or right hypothesis clause. Expand and associate to the original goal. |
-| Trace compiler | The nine typed trace methods below, including nested children in source order. The same compiler serves both Level 8 entry points. | `Trace.compile_accepted` proves acceptance of the exact appeal returned by `Trace.compile` from the recursive field guard, checked forced proofs, and explicit arities and context facts. `compile_trace_lower` relates that proof to the standalone rule's ordered children and result. |
+| Contradiction CCStep | An ordered typed EqTrace accepted in the exact hypbox, with one of the four contradiction endpoint tests below. | Refute the compiled relation to prove the hypbox, then expand by the original literal and restore left/right grouping. |
+| Trace compiler | The nineteen typed trace methods below, including nested children in source order. The same compiler serves both Level 8 entry points. | `Trace.compile_accepted` proves acceptance of the exact appeal returned by `Trace.compile` from the recursive field guard, checked forced proofs, and explicit arities and context facts. `compile_trace_lower` relates that proof to the standalone rule's ordered children and result. |
 
 Source CCStep lists start at the terminal step and unwind toward the
 original goal. The head may be closed. Every subsequent step requires
@@ -65,7 +72,7 @@ segment, choosing its first matching proof. [Source premises][cccheck] ·
 `compileCcsteps_spec` certifies a returned appeal at
 `(rest.getLast?.getD first).originalGoal` in the caller's context,
 with the exact ordered child conclusions. For open rewrite heads
-and heads closed by a quoted non-NIL RHS,
+and heads closed by a quoted or nonquoted obvious RHS,
 `compileCcsteps_of_guard` proves that the executable adapter succeeds
 from the source guard, checked children, `TraceArities` and
 `CcStep.rewriteFacts` for every step. This covers all four ordinary
@@ -73,16 +80,21 @@ residual hypbox layouts. The chain proof passes each checked original
 goal to the next open step at its exact residual formula and shares
 the forced segment across every step. The context facts are the
 recursive trace facts, the four literal-substitution theorem
-memberships below, and the selected quoted-literal facts when the
-head closes. [Goal formulas][ccstep-goals] · [Open recipe][ccstep-usual] ·
-[Closed recipe][ccstep-proved] · [Source list compatibility][ccstep-compatible]
+memberships below, and the selected obvious-literal facts when the
+head closes. `compileCcsteps_of_contradiction_head` proves success when
+any of the four EqTrace contradiction arms closes the head and each
+compatible rewrite tail step supplies its recursive facts. The head
+contributes neither a residual slot nor a forced formula.
+[Goal formulas][ccstep-goals] · [Open recipe][ccstep-usual] ·
+[Closed recipe][ccstep-proved] · [Source list compatibility][ccstep-compatible] ·
+[Nonquoted recipes and audit](milawa-level8-obvious-ccstep.md)
 
 ## Predecessor interface
 
 The new path composes with #7005 today. It constructs Level 1
 `PROPOSITIONAL-SCHEMA`, `EXPANSION`, `ASSOCIATIVITY`, `CUT`,
 `CONTRACTION`, `AXIOM`, `THEOREM`, `INSTANTIATION`,
-`BETA-REDUCTION` and `BASE-EVAL` appeals. It needs the following exact
+`FUNCTIONAL-EQUALITY`, `BETA-REDUCTION` and `BASE-EVAL` appeals. It needs the following exact
 formula memberships only when their recipes are used. Membership is
 checked by the existing Level 1 rules. [Source IFF recipes][iff] ·
 [Source PEQUAL recipes][pequal] · [Source obvious-term builder][obvious]
@@ -92,31 +104,17 @@ checked by the existing Level 1 rules. [Source IFF recipes][iff] ·
 | Ordinary and obvious IFF substitution | Theorem formulas `THEOREM-IFF-T-WHEN-NOT-NIL`, `THEOREM-TRANSITIVITY-OF-IFF`, `THEOREM-NOT-T-OR-NOT-NIL`, and `THEOREM-IFF-T-WHEN-NIL` |
 | Obvious IFF of NIL with NIL | Theorem formula `THEOREM-REFLEXIVITY-OF-IFF`, then `THEOREM-NOT-T-OR-NOT-NIL` to obtain the literal |
 | Obvious quoted objects | `AXIOM-T-NOT-NIL` for T. Otherwise `AXIOM-EQUAL-WHEN-SAME`, `THEOREM-NOT-T-OR-NOT-NIL` and EQUAL base evaluation. |
-| Obvious `NOT NIL` | Axiom formula `DEFINITION-OF-NOT` and theorem formula `THEOREM-TRANSITIVITY-OF-PEQUAL` |
+| Obvious `NOT NIL` | `DEFINITION-OF-NOT`, IF base evaluation, `THEOREM-TRANSITIVITY-OF-PEQUAL`, and `THEOREM-NOT-T-OR-NOT-NIL` |
+| Obvious `IF NIL NIL T` and `EQUAL NIL NIL` | IF or EQUAL base evaluation and `THEOREM-NOT-T-OR-NOT-NIL` |
 
-The next predecessor interface needed for **general** CCStep
-contradictions is `RW.EQTRACE-BLDR` and `RW.EQTRACE-CONTRADICTION-BLDR`
-with the actual hypbox and ordered endpoints, plus their exact-context
-reductions to Level 1. The remaining eqtrace methods are `PRIMARY`,
-`SECONDARY`, `TRANS1`, `TRANS2`, `TRANS3`, `WEAKENING`, and
-`DIRECT-IFF`, and the remaining `NEGATIVE-IFF` leaves also need coverage.
-The proof of a complementary-term contradiction uses
-`CLAUSE.STANDARDIZE-NEGATIVE-TERM-BLDR`. The supported NIL/T leaf here
-can already obtain an exact proof from its obvious hypothesis.
-[Eqtrace checker][eqtrace] · [Contradiction builder][eqbuild]
-
-For the remaining ordinary traces, the main interfaces are contextual
-function and applied-lambda congruence (including
-`BUILD.LAMBDA-PEQUAL-BY-ARGS` and
-`BUILD.DISJOINED-LAMBDA-PEQUAL-BY-ARGS`), the Level 4
-`RW.COMPILE-CREWRITE-RULE-TRACE-LEMMA1` and `LEMMA2` rule-instantiation
-paths, rewrite-driven IF builders, and the definition-backed ground evaluator.
-Each needs exact typed inputs and a checked same-context Level 1 result.
-`CLAUSE.SUBSTITUTE-IFF-INTO-LITERAL-BLDR` and its disjoined form already
-lower locally in this slice. Level 7 will supply an ordered predecessor
-child reduction and the fallback for the cumulative dispatcher.
-[Full trace method and environment checks][traceenv] ·
-[Literal substitution][subst] · [Level 8 dispatcher and wrapper][dispatcher]
+The typed EqTrace compiler supplies `RW.EQTRACE-BLDR` relations and
+`RW.EQTRACE-CONTRADICTION-BLDR` refutations under the exact ordered
+hypbox. GROUND supplies definition-backed evaluation in the same live
+context as the surrounding trace. The rewrite-driven IF builders reuse
+the checked Level 2 propositional reshaping recipes. The cumulative
+dispatcher needs an ordered Level 7 predecessor child reduction.
+[EqTrace contracts](milawa-level8-eqtrace.md) ·
+[GROUND contracts](milawa-level8-ground.md) · [Level 8 dispatcher][dispatcher]
 
 ## Typed trace methods
 
@@ -140,6 +138,16 @@ contract][trace-builder]
 | `IF-SPECIALCASE-T` | Nil extras. Condition child in IFF mode with any quoted non-NIL RHS, followed by the then-arm child in output mode. Both share the parent hypbox. Use the selected `RW.THEOREM-IFF-IMPLIES-{EQUAL,IFF}-IF-SPECIALCASE-T`. The quoted inequality uses EQUAL base evaluation, `AXIOM-EQUAL-WHEN-SAME`, and `THEOREM-NOT-T-OR-NOT-NIL`. [Recognizer][basic-if] · [Compiler][if-build] · [Clauses][if-clauses] · [Constant inequality][quote-nonnil] |
 | `NOT` | One IFF child in the same hypbox, with LHS equal to the NOT argument. Quoted T maps to NIL, quoted NIL to T, every other RHS to its NOT application. Source ignores extras. Use `RW.COMPILE-NOT-LEMMA1` and the output-mode conversion. The T arm also uses `THEOREM-NOT-WHEN-NOT-NIL` and `AXIOM-T-NOT-NIL`. The NIL arm uses `THEOREM-NOT-WHEN-NIL` and `AXIOM-REFLEXIVITY`. Both constant arms use `THEOREM-TRANSITIVITY-OF-PEQUAL`. [Recognizer][basic-if] · [Compiler and clauses][not-build] |
 | `NEGATIVE-IF` | Nil extras and no children. `(IF x NIL T) → (NOT x)` in either output mode. Use `DEFINITION-OF-NOT`, `THEOREM-COMMUTATIVITY-OF-PEQUAL` and the output-mode conversion. [Recognizer][basic-if] · [Compiler][negative-if-build] · [PEQUAL commutation][pequal-commute] |
+| `EQUIV-BY-ARGS` | NIL extras. Same named function and exact ordered arguments from EQUAL children in the identical hypbox. The local recipe uses Level 1 functional equality and converts the result to EQUAL or IFF. [Recognizers][congruence] · [Guard and recipe](milawa-level8-congruence.md) |
+| `LAMBDA-EQUIV-BY-ARGS` | NIL extras. Identical formals and body, with ordered EQUAL children for the actuals in the identical hypbox. The local recipe uses dual substitution and Level 1 beta reduction before the EQUAL or IFF conversion. [Recognizers][congruence] · [Guard and recipe](milawa-level8-congruence.md) |
+| `ASSUMPTIONS` | EqTrace extras and no trace children. Validate the recursively ordered EqTrace with matching mode, reversed endpoints, and the parent's exact hypbox. Compile and reverse the relation in that hypbox. The forced list is empty. [Recognizer][assumptions] · [EqTrace integration](milawa-level8-eqtrace.md#typed-dispatcher-integration) |
+| `GROUND` | Natural depth extras and no children. Check groundness, arities, and the exact canonical RHS using the live definitions and axioms. The selected recipe proves the EQUAL or IFF result under the same hypbox. The forced list is empty. [Recognizer][ground] · [Evaluator and witness](milawa-level8-ground.md) |
+| `UREWRITE-RULE` | Rule and substitution extras, empty rule hypotheses and no children. Check exact first-match pattern instantiation, rule arities, and membership of the rule clause in the live theorem table. [Recognizer][urewrite-guards] · [Rule compiler](milawa-level8-rule-trace.md) |
+| `CREWRITE-RULE` | The same rule/environment checks and one ordered IFF-to-T child per instantiated hypothesis, including repeated hypotheses, under the exact parent hypbox. The compiler discharges each instantiated hypothesis in that order. [Recognizer][crewrite-guards] · [Rule compiler](milawa-level8-rule-trace.md) |
+| `UREWRITE-IF-SPECIALCASE-SAME` | NIL extras and an empty hypbox on the parent and both ordered arm children. Both arms produce the exact parent RHS in its mode. The builder takes the test from the LHS and uses IFF reflexivity. [Recognizer][urewrite-if] · [Compiler][urewrite-if-builder] |
+| `UREWRITE-IF-GENERALCASE` | NIL extras and an empty hypbox on the parent and all three children. The IFF test child comes first and the ordered arm children use the parent mode. Their endpoints give both IF terms. [Recognizer][urewrite-if] · [Compiler][urewrite-if-builder] |
+| `CREWRITE-IF-SPECIALCASE-SAME` | NIL extras. The IFF test child shares the exact parent hypbox. The then/else children prepend `(NOT testRhs)` / `testRhs` to the left list and preserve the right list. Both arms produce the exact parent RHS in its mode. [Recognizer][crewrite-if] · [Compiler][crewrite-if-same-builder] |
+| `CREWRITE-IF-GENERALCASE` | NIL extras and the same ordered test and arm hypbox checks as the conditional same-arm tag. The child endpoints give both IF terms. [Recognizer][crewrite-if] · [Compiler][crewrite-if-general-builder] |
 
 The source builders select ordinary or common-disjunct variants from
 the hypbox. The Lean constructions pass that common disjunct directly
@@ -153,7 +161,7 @@ EQUAL builders and the disjoined IFF builder. Its executable EQUAL arm
 uses `BUILD.DISJOINED-TRANSITIVITY-OF-EQUAL`. The local proof uses the
 exact selected theorem in each mode. [TRANSITIVITY source][trans-build]
 
-### Interfaces for EqTrace, congruence and later rewriting
+### Congruence and remaining builder interfaces
 
 A trace constructor needs the actual parent and ordered child
 `TraceHeader` values. `TraceHeader.formula` gives the exact relation
@@ -163,17 +171,52 @@ the required context facts. The recursive compiler can add new
 constructors by providing those data to their builders after the
 recursive child calls.
 
+`Trace.congruence_guard_iff` combines the local typed matcher with each
+child's recursive guard. `Trace.compileList` retains argument order when
+feeding the child's Level 1 appeal to the local witness. The separate
+`Trace.forcedList` uses the source right-recursive `FAST-MERGE`.
+`compile_trace_guard_iff` requires the exact last-occurrence-deduplicated
+list of forced formulas. `Trace.compile_accepted` covers both tags with
+the local recipe facts and each child's recursive facts.
+[Forced collection][forced-recursion]
+
+`Trace.ground_guard` identifies the recursive guard with the standalone
+GROUND guard, and `Trace.ground_forced` fixes its empty contribution.
+`Trace.compile ctx forced` passes the same live `Context` throughout the
+recursive compiler and the CCStep fold. Its GROUND arm uses
+`Ground.reduce`. The soundness proof uses `Ground.reduce_accepted` with
+`Ground.ProofFacts ctx`. Both local rule entry points use this arm.
+[GROUND evaluator and proof facts](milawa-level8-ground.md)
+
 `Level8.Inference.Thms` exposes checked axiom and theorem instantiation,
 hypbox expansion, common-disjunct resolution, PEQUAL-to-IFF/EQUAL
 conversion, PEQUAL transitivity under an optional common disjunct, and
-PEQUAL commutation without a disjunct. EqTrace can use
-`ConstantContradiction.witness_accepted` after supplying a checked
-disjoined EqTrace relation with the same hypbox and endpoints. This
-closes IFF between quoted NIL and quoted T using
-`RW.EQTRACE-CONTRADICTION-LEMMA1`, or EQUAL between unequal quotes using
-primitive EQUAL evaluation and `THEOREM-NOT-T-OR-NOT-NIL`. The result
-proves the exact nonempty hypbox formula. [Endpoint test][contradiction] ·
-[Upstream builder][eqbuild]
+PEQUAL commutation without a disjunct. The EqTrace and contradiction
+recipes build the exact checked disjunction or original goal from those
+typed inputs. [EqTrace entry points](milawa-level8-eqtrace.md) ·
+[Upstream contradiction builder][eqbuild]
+
+The rule tags share `RuleTrace.Fields.Defs` over the landed World types.
+`Trace.conditionalRule_guard_iff` relates the recursive guard to the
+exact local rule fields and every child guard. The compiler uses
+`Trace.compileList` to pass all hypothesis occurrences to the builder.
+`Trace.conditionalRule_forced` gives the pinned right-recursive
+`FAST-MERGE` of their forced formulas. Only the final premise vector uses
+last-occurrence deduplication. For the unconditional rule, the forced
+list is empty. [Rule guards and proofs](milawa-level8-rule-trace.md) ·
+[Source forced collection][forced-recursion]
+
+Both IF modes of the two same-arm tags use
+`RW.THEOREM-{EQUAL,IFF}-OF-IF-X-Y-Y`. Both modes of the general tags
+use `RW.THEOREM-IFF-IMPLIES-{EQUAL,IFF}-IF-COMBINED`. For unconditional
+arms the builder adds the conditional literals by expansion. For
+conditional arms it uses the existing Level 2 reductions for
+`RW.CREWRITE-TWIDDLE-BLDR` and `RW.CREWRITE-TWIDDLE2-BLDR` with one
+or two nonempty parent lists. An empty parent requires no reshaping.
+`RewriteIf.Step.compile_accepted` proves the exact Level 1 witness
+from the typed guard, selected theorem memberships and checked
+children. `Trace.compile_accepted` applies it in either entry point.
+[Source clauses][if-combined] · [Hypbox reshaping][if-twiddle]
 
 ### Public source wrapper
 
@@ -193,48 +236,38 @@ forced-formula coverage, the four fixed arities and their respective
 expanded builder obligations. CCSteps additionally require admissible
 EqTrace data, arities for the terms and hypboxes, and the exact checked
 residual when the first step is open. The trace environment dispatcher
-adds per-node checks for `UREWRITE-RULE` and `CREWRITE-RULE`; the nine
-implemented tags take its default success arm. [Wrapper][wrapper] ·
+adds per-node checks for `UREWRITE-RULE` and `CREWRITE-RULE`, which
+the typed guards check in the live context. The other seventeen tags
+take its default success arm. [Wrapper][wrapper] ·
 [Dispatcher][dispatcher] · [Trace proof contract][trace-builder] ·
 [CCStep proof contract][ccstep-contract] · [Trace environment][traceenv]
 
 ## Remaining cases and implementation partitions
 
-The pinned `RW.TRACE-STEP-OKP` dispatcher has 19 cases. Nine have
-recursive typed compilation and guard-to-witness proofs in this draft.
-The remaining ten need the following typed work. [Pinned dispatch][traceenv]
+All 19 pinned `RW.TRACE-STEP-OKP` tags in the coverage table have
+recursive typed guards and same-context Level 1 witness proofs.
+[Pinned dispatch][traceenv]
 
-| Work | Exact trace methods | Acceptance and proof work |
-| --- | --- | --- |
-| Rewrite rules | `UREWRITE-RULE`, `CREWRITE-RULE` | Share typed rule and substitution validation, first-match maps, and the exact source pattern-match/submap check. Validate theorem membership of the rule clause and instantiation in the live context. Conditional rules also reconstruct ordered hypothesis proofs under the hypbox. This is shared work for Levels 9 and 10. [Unconditional recognizer][urewrite-guards] · [Conditional recognizer][crewrite-guards] |
-| Congruence | `EQUIV-BY-ARGS`, `LAMBDA-EQUIV-BY-ARGS` | Require ordered equality children with the same hypbox and the source function or lambda-body/formals identity. Prove named and applied-lambda congruence and the output-mode conversion. [Recognizers][congruence] |
-| Rewrite-driven IF | `UREWRITE-IF-SPECIALCASE-SAME`, `UREWRITE-IF-GENERALCASE`, `CREWRITE-IF-SPECIALCASE-SAME`, `CREWRITE-IF-GENERALCASE` | Start with the unconditional cases for Level 9. Reuse the local IF derivations, then validate conditional branch hypboxes and child modes for Level 10. [Unconditional IF][urewrite-if] · [Conditional IF][crewrite-if] |
-| Ground evaluation | `GROUND` | Port the pinned generic evaluator, with a definition environment tied to actual axiom membership and a witness for computed ground results. The existing primitive evaluator provides a starting point. [Recognizer][ground] |
-| Assumptions | `ASSUMPTIONS` | Validate the embedded EqTrace against the exact hypbox, reverse its endpoints as required by the recognizer, and use the checked disjoined equality or IFF witness. [Recognizer][assumptions] |
+The independent eight-tag EqTrace dispatcher covers `PRIMARY`,
+`SECONDARY`, `DIRECT-IFF`, `NEGATIVE-IFF`, `TRANS1`, `TRANS2`,
+`TRANS3` and `WEAKENING` on typed inputs. The ordered CCStep adapter
+proves sufficiency for open heads, quoted obvious heads, the four
+nonquoted heads `(NOT NIL)`, `(IF NIL NIL T)`, `(EQUAL NIL NIL)` and
+`(IFF NIL NIL)`, and all four contradiction arms. These results require
+the selected context facts and compatible rewrite tails.
+[EqTrace contracts](milawa-level8-eqtrace.md) ·
+[Nonquoted head contract](milawa-level8-obvious-ccstep.md)
 
-EqTrace has its own eight-case dispatch. The local NIL/T form covers
-one `NEGATIVE-IFF` leaf. The remaining EqTrace work can be split
-independently from the rule and IF trace partitions. [EqTrace dispatch][eqtrace]
-
-| Work | Exact EqTrace methods | Open proof work |
-| --- | --- | --- |
-| Hypothesis selection | `PRIMARY`, `SECONDARY`, `DIRECT-IFF`, general `NEGATIVE-IFF` | Check which ordered hypothesis generates the exact EqTrace, and construct its disjoined equality or IFF using the recognized negative encoding. |
-| Composition and order | `TRANS1`, `TRANS2`, `TRANS3`, `WEAKENING` | Port the three endpoint arrangements, including symmetry for the shared-left and shared-right cases, and prove the source ordering check. Compose the selected mode and lift equality into IFF only when the source permits it. |
-| Contradiction closure | Four endpoint arms after EqTrace compilation | The two constant arm witnesses are available. The complementary equality and IFF arms still need negative-term standardization and checked refutation of the exact relation. |
-
-For typed CCSteps, the open and quoted-closed chain sufficiency
-theorem composes the recursive trace compiler with checked literal
-substitution and goal regrouping. Nonquoted obvious heads and the
-restricted contradiction leaf still rely on the final Level 1 check
-in `RuleAppeal.lower`. Their guard-to-witness proofs and general EqTrace
-integration remain open. The cumulative dispatcher needs the Level 7
-fallback and a proof of preserving the ordered predecessor children
-under reduction.
+The remaining work is the concrete mixed Level 8 appeal recursion,
+ordered Level 7 fallback, outer `LEVEL8.PROOFP` wrapper and its expanded
+global obligations, and the raw source correspondence below.
+The local rule and CCStep adapters supply the checked child and exact
+result contracts. [Source dispatcher][dispatcher] · [Wrapper][wrapper]
 
 ## Raw codec obligations
 
 The branch starts after projection to Lean `Term`, `Formula`,
-`Hypbox`, `Trace`, `Eqtrace`, and `RuleAppeal`. Source correspondence
+`Hypbox`, `Trace`, `EqTrace.Tree`, and `RuleAppeal`. Source correspondence
 requires decoding or relationally specifying the actual objects and
 proving that the source recognizers, arity collection, lookups, method
 projections, formulas, and ordered premises agree with those typed
@@ -269,16 +302,42 @@ obligation check. Historical replay is outside this development.
 
 ## Verification
 
-The warnings-strict Lake targets `+Silmaril.Logic.Milawa.Level1.Tests`
-and `+Silmaril.Logic.Milawa.Level8.Tests` cover checkable witnesses,
-including nested IF, transitivity, weakening and force through both
-entry points. Fixtures check forced-goal ordering and deduplication,
-both output modes, non-T truthy constants, the three NOT cases,
-unconstrained NOT extras, and missing context facts. CCStep fixtures
-cover a split-hypbox open step with both roles, a three-step closed
-chain, shared residual and forced conclusions in the positional
-adapter, and first-match lookup. The public
-witness theorems are audited in the fixture with `#print axioms`.
+Run the warnings-strict combined build on these fifteen fixture modules.
+
+```sh
+lake --no-ansi --fail-fast build --wfail \
+  +Silmaril.Logic.Milawa.Level1.Tests \
+  +Silmaril.Logic.Milawa.Level2.Tests \
+  +Silmaril.Logic.Milawa.World.Tests \
+  +Silmaril.Logic.Milawa.Level8.Tests \
+  +Silmaril.Logic.Milawa.Level8.Congruence.Tests \
+  +Silmaril.Logic.Milawa.Level8.EqTrace.Tests \
+  +Silmaril.Logic.Milawa.Level8.EqTrace.AssumptionsTests \
+  +Silmaril.Logic.Milawa.Level8.EqTrace.CcStepTests \
+  +Silmaril.Logic.Milawa.Level8.Ground.Tests \
+  +Silmaril.Logic.Milawa.Level8.Ground.IntegrationTests \
+  +Silmaril.Logic.Milawa.Level8.RuleTrace.Tests \
+  +Silmaril.Logic.Milawa.Level8.RuleTrace.Conditional.Tests \
+  +Silmaril.Logic.Milawa.Level8.RuleTrace.IntegrationTests \
+  +Silmaril.Logic.Milawa.Level8.RewriteIf.Tests \
+  +Silmaril.Logic.Milawa.Level8.ObviousTerm.Tests
+```
+
+Each fixture also runs with `lake env lean --trust=0 -DautoImplicit=false
+-DwarningAsError=true` for the axiom audit. The rule fixture checks
+hypotheses `X, Y, X` in separate positions with forced goals deduplicated
+after source merging. The rewrite-driven IF fixtures check both output
+modes, all four parent hypbox layouts for conditional traces, and ordered
+forcing through both entry points. The CCStep fixtures exercise the
+ordered residual split, the quoted and nonquoted closed heads, and all
+four contradiction-headed chains.
+
+[ordered-base]: https://github.com/hiloopai/silmaril-lean/commit/886b87ff4b300493dac6d5673d23facf9e745bae
+[congruence-pr]: https://github.com/hiloopai/silmaril-lean/pull/7057
+[eqtrace-pr]: https://github.com/hiloopai/silmaril-lean/pull/7070
+[ground-pr]: https://github.com/hiloopai/silmaril-lean/pull/7066
+[rule-pr]: https://github.com/hiloopai/silmaril-lean/pull/7068
+[obvious-pr]: https://github.com/hiloopai/silmaril-lean/pull/7084
 
 [term]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/ACL2/logic/term-formula.lisp#L44-L47
 [clause]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/ACL2/clauses/basic.lisp#L51-L59
@@ -336,3 +395,8 @@ witness theorems are audited in the fixture with `#print axioms`.
 [ccstep-usual]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/ACL2/rewrite/ccsteps.lisp#L866-L907
 [ccstep-proved]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/ACL2/rewrite/ccsteps.lisp#L754-L806
 [ccstep-compatible]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/ACL2/rewrite/ccsteps.lisp#L1024-L1033
+[urewrite-if-builder]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/ACL2/rewrite/traces/urewrite-compilers.lisp#L44-L136
+[crewrite-if-same-builder]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/ACL2/rewrite/traces/crewrite-compilers.lisp#L46-L126
+[crewrite-if-general-builder]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/ACL2/rewrite/traces/crewrite-compilers.lisp#L332-L379
+[if-combined]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/ACL2/rewrite/traces/if-lemmas.lisp#L114-L631
+[if-twiddle]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/ACL2/rewrite/prop.lisp#L40-L73
