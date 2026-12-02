@@ -102,6 +102,20 @@ def Skeleton.sourceOk (ctx : Context) : Skeleton → Bool
   | .step goals tactic history =>
       goalsOk ctx goals && tactic.sourceStepOk ctx history.goals goals && history.sourceOk ctx
 
+/-- Ambient checks for the two builders that read entries directly from the
+context. The other goal-changing builders take checked compiler facts. -/
+def Tactic.bridgeOk (ctx : Context) (tactic : Tactic) (old current : Goals) : Bool :=
+  match tactic with
+  | .cleanup => Bridge.cleanupEnvOk ctx || subsumed old current
+  | .use _ => Bridge.useEnvOk ctx
+  | _ => true
+
+/-- Check the bridge requirements of the tactics recorded in this history. -/
+def Skeleton.bridgeOk (ctx : Context) : Skeleton → Bool
+  | .original _ => true
+  | .step current tactic history =>
+      tactic.bridgeOk ctx history.goals current && history.bridgeOk ctx
+
 /-- Local source guard on typed skeletons and ordered child conclusions.
 World-list arity and environment checks are the separate static guard. -/
 def sourceAccepts (ctx : Context) (method : String) (skeleton : Skeleton)

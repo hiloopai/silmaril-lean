@@ -160,6 +160,80 @@ example : Induct.sourceObligationsOk missingConditionalTheorem = true := by deci
 example : Fertilize.sourceObligationsOk missingConditionalTheorem = true := by decide
 #guard (compile missingConditionalTheorem substInput).isNone
 
+-- Both conditional substitutions feed the same history that reconstructs
+-- an INDUCT node and then reverses FERTILIZE.
+private def combinedFirst : Goals :=
+  (ConditionalEqsubst.nextGoals .first firstSubst mixedCurrent).getD []
+private def afterAll : Goals :=
+  (ConditionalEqsubst.nextGoals .all allSubst combinedFirst).getD []
+private def used : Level1.Appeal := .node .theorem (literal kept) [] .none
+private def combinedGoals : Goals := (useGoals used.claim afterAll).getD []
+private def combinedHistory : Skeleton :=
+  .step combinedGoals (.world .simpleChangeWorld)
+    (.step combinedGoals (.use used)
+      (.step afterAll (.conditionalEqsubst .all allSubst)
+        (.step combinedFirst (.conditionalEqsubst .first firstSubst) mixedSkeleton)))
+
+private def combinedClaims : List Formula := (goalFormulas combinedGoals).getD []
+private def combinedCtx : Context :=
+  { mixedCtx with axioms := mixedCtx.axioms ++ combinedClaims }
+private def combinedInput : Wrapper.Input :=
+  ⟨mixedGoal, ⟨[], "TACTIC.COMPILE-SKELETON", combinedHistory, mixedGoal,
+    combinedClaims.map (fun f => .node .axiom f [] .none)⟩⟩
+
+example : combinedInput.historyCheck combinedCtx = true := by decide
+
+example : ∃ proof, compile combinedCtx combinedInput = some proof ∧
+    Level1.level.Accepts combinedCtx proof combinedInput.claim :=
+  compile_complete (by decide)
+
+#guard Id.run do
+  let env := some (environment (ctx := combinedCtx) (worlds := []) (by decide))
+  let some original := combinedHistory.compileHistory combinedCtx env combinedInput.core.children
+    | return false
+  return matchesGoals mixedOld original && Level1.Appeal.checkForest combinedCtx original
+
+private def reversedInput : Wrapper.Input :=
+  { combinedInput with core := { combinedInput.core with
+      children := combinedInput.core.children.reverse } }
+example : reversedInput.historyCheck combinedCtx = false := by decide
+
+private def uncheckedInput : Wrapper.Input :=
+  { combinedInput with core := { combinedInput.core with
+      children := combinedInput.core.children.map (fun p => .node .theorem p.claim [] .none) } }
+example : uncheckedInput.sourceOk combinedCtx = true := by decide
+example : uncheckedInput.historyCheck combinedCtx = false := by decide
+
+-- A cleanup that closes a goal needs the ambient discharge entries even
+-- though the local source guard has already accepted the empty residual.
+private def closedCleanup : Wrapper.Input :=
+  let claim := literal trueTerm
+  ⟨claim, ⟨[], "TACTIC.COMPILE-SKELETON",
+    .step [] .cleanup (.original [[trueTerm]]), claim, []⟩⟩
+private def cleanupCtx : Context :=
+  { ctx with
+    axioms := ctx.axioms ++ (Bridge.cleanupSources.filter (fun s => s.method == .axiom)).map
+      Bridge.Source.formula
+    theorems := ctx.theorems ++ (Bridge.cleanupSources.filter (fun s => s.method == .theorem)).map
+      Bridge.Source.formula }
+example : closedCleanup.sourceOk ctx = true := by decide
+example : closedCleanup.historyCheck ctx = false := by decide
+example : closedCleanup.historyCheck cleanupCtx = true := by decide
+#guard (compile cleanupCtx closedCleanup).any (fun proof => proof.checkTree cleanupCtx)
+
+private def subsumedCleanup : Wrapper.Input :=
+  let claim := Formula.por (literal kept) (literal kept)
+  ⟨claim, ⟨[], "TACTIC.COMPILE-SKELETON",
+    .step [[kept]] .cleanup (.original [[kept, kept]]), claim,
+    [.node .theorem (literal kept) [] .none]⟩⟩
+example : Bridge.cleanupEnvOk mixedCtx = false := by decide
+example : subsumedCleanup.historyCheck mixedCtx = true := by decide
+#guard (compile mixedCtx subsumedCleanup).any (fun proof => proof.checkTree mixedCtx)
+
+#print axioms Skeleton.compileHistory_complete
+#print axioms Level11.compileCore_complete
+#print axioms Input.historyCheck
+#print axioms compile_complete
 #print axioms Induct.sourceObligations_iff
 #print axioms Induct.sourceEnvironment
 #print axioms Induct.compileStepWith_complete
