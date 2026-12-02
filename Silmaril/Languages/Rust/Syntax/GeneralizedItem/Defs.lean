@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Languages.Rust.Syntax.AssociatedItem.Defs
+public import Silmaril.Languages.Rust.Syntax.FreeTypeAlias.Defs
 
 namespace Silmaril.Languages.Rust
 
@@ -9,6 +10,7 @@ ordered trait or impl owns all members, not just its legacy function view. -/
 public inductive GeneralizedItem where
   | ordinary (item : Item)
   | associated (item : OrderedAssociatedItem)
+  | freeTypeAlias (item : FreeTypeAlias)
   | moduleItem (item : ModuleItem GeneralizedItem)
 
 /-- A complete selected file, including leading inner attributes and source EOF. -/

@@ -7,6 +7,7 @@ public import Silmaril.Languages.Rust.Syntax.AssociatedItem.Defs
 public import Silmaril.Languages.Rust.Syntax.GeneralizedItem.Defs
 import Silmaril.Languages.Rust.Grammar.Defs
 import Silmaril.Languages.Rust.Grammar.ExternBlock
+import Silmaril.Languages.Rust.Grammar.FreeTypeAlias.Defs
 import Silmaril.Languages.Rust.Grammar.Generics
 import Silmaril.Languages.Rust.Grammar.ItemSequence
 import Silmaril.Languages.Rust.Grammar.ModuleBody.Defs
@@ -682,6 +683,7 @@ public inductive ItemHead where
   | moduleItem (keyword : Span) (tail : List TokenTree)
   | traitItem (keyword : Span) (tail : List TokenTree)
   | implItem (keyword : Span) (tail : List TokenTree)
+  | freeTypeAlias (keyword : Span) (tail : List TokenTree)
   | ordinary
 
 /-- Split the committed keyword from its untouched tail. -/
@@ -689,6 +691,7 @@ public inductive ItemHead where
   | .leaf span (.word "mod") :: rest => .moduleItem span rest
   | .leaf span (.word "trait") :: rest => .traitItem span rest
   | .leaf span (.word "impl") :: rest => .implItem span rest
+  | .leaf span (.word "type") :: rest => .freeTypeAlias span rest
   | _ => .ordinary
 
 -- The ordinary branch excludes `mod`, so it cannot enter the unused callback.
@@ -729,6 +732,8 @@ private def parseGeneralizedItemBody (eofByte : Nat)
   | .traitItem span rest =>
     (parseTraitWith orderedAssociatedBody eofByte span rest).map
       fun ((item, members), suffix) => (.associated ⟨item, members⟩, suffix)
+  | .freeTypeAlias span rest =>
+    (parseFreeTypeAliasTail eofByte span rest).map fun (item, suffix) => (.freeTypeAlias item, suffix)
   | .ordinary => (parseOrdinaryItem eofByte visibility trees).map fun (item, rest) => (.ordinary item, rest)
 
 private def parseDecoratedItem (eofByte : Nat) :
@@ -819,6 +824,7 @@ plain impl grammar. Failure anywhere in a module propagates to its parent. -/
 public def projectLegacyItem : GeneralizedItem → Option Item
   | .ordinary item => some item
   | .associated item => legacyAssociatedItem item
+  | .freeTypeAlias _ => none
   | .moduleItem ⟨span, keyword, name, .declaration semi⟩ =>
     some (.modItem ⟨span, keyword, name, .declaration semi⟩)
   | .moduleItem ⟨span, keyword, name, .inline opening closing attrs children⟩ => do
