@@ -93,14 +93,17 @@ def dictionaryMetadata (id : Int) (delta : Bool) (batch : RecordBatch) (bodyLeng
 
 /-- The dictionary Block array starts at byte 40. The record vector follows
 it, and the Schema follows the record array. Both vectors retain input order. -/
-def footerMetadataWith (schema : KBytes) (dictionaries records : List FileBlock) : KBytes :=
+def footerMetadataUsing (schemaTable : Nat) (schema : KBytes) (dictionaries records : List FileBlock) : KBytes :=
   let dictionaryBytes := 24 * dictionaries.length
-  let schemaRef := 32 + dictionaryBytes + 24 * records.length
+  let schemaRef := 24 + schemaTable + dictionaryBytes + 24 * records.length
   let blocks := fun descriptors : List FileBlock =>
     longs (descriptors.flatMap fun block => [block.offset, block.metadataLength, block.bodyLength])
   words [16, halfwords 12 20, halfwords 4 8, halfwords 12 16, 12, 4,
     schemaRef, 8, 12 + dictionaryBytes, dictionaries.length] ++
     (blocks dictionaries ++ (words [0, records.length] ++ (blocks records ++ schema)))
+
+def footerMetadataWith (schema : KBytes) (dictionaries records : List FileBlock) : KBytes :=
+  footerMetadataUsing 8 schema dictionaries records
 
 def footerMetadata (field : Field) (dictionaries records : List FileBlock) : KBytes :=
   footerMetadataWith (schemaPayload field) dictionaries records

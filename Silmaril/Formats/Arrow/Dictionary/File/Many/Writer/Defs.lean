@@ -38,7 +38,7 @@ namespace Internal
 
 open Stream.Many.Writer.Internal (Budget baseFrames checkBasesWith checkRecord debit expandRecords
   recordFrames schemaPayload schemaPayloadSize)
-open File.Writer.Internal (AssemblyOf checkMetadataSize footerMetadataWith frame)
+open File.Writer.Internal (AssemblyOf checkMetadataSize footerMetadataUsing frame)
 
 def streamLimits (limits : Limits) : Stream.Many.Limits :=
   ⟨limits.file, limits.work⟩
@@ -78,18 +78,23 @@ def checkShapeAndLimits (limits : Limits) (input : Input) : Except Error Unit :=
 def expectedRecords (input : Input) : Except Stream.Many.Writer.Error (List Batch) :=
   expandRecords (input.columns.map fun (field, values) => (field, values.toArray)) 0 input.records
 
-def assembleFramesWith {Footer : Type} (payload : KBytes) (describe : List FileBlock → List FileBlock → Footer)
-    (dictionaries records : List FileWriter.RecordFrame) : AssemblyOf Footer :=
-  let schema := frame (MetadataWriter.Wire.messagePrefix 1 56 0 ++ payload) KBytes.empty
+def assembleFramesUsing {Footer : Type} (schemaTable : Nat) (schema payload : KBytes)
+    (describe : List FileBlock → List FileBlock → Footer) (dictionaries records : List FileWriter.RecordFrame) :
+    AssemblyOf Footer :=
   let schemaEnd := 8 + schema.len
   let (blocks, body) := FileWriter.packRecords schemaEnd (dictionaries ++ records)
   let dictionaryBlocks := blocks.take dictionaries.length
   let recordBlocks := blocks.drop dictionaries.length
-  let footer := footerMetadataWith payload dictionaryBlocks recordBlocks
+  let footer := footerMetadataUsing schemaTable payload dictionaryBlocks recordBlocks
   let footerStart := schemaEnd + body.len
   let trailer := KBytes.leaf 4 footer.len ++ KBytes.leaf 6 FileReader.magic
   let bytes := KBytes.leaf 8 FileReader.magic ++ (schema ++ (body ++ (footer ++ trailer)))
   ⟨bytes.canon 4096, describe dictionaryBlocks recordBlocks, schemaEnd, footerStart, footer.len⟩
+
+def assembleFramesWith {Footer : Type} (payload : KBytes) (describe : List FileBlock → List FileBlock → Footer)
+    (dictionaries records : List FileWriter.RecordFrame) : AssemblyOf Footer :=
+  let schema := frame (MetadataWriter.Wire.messagePrefix 1 56 0 ++ payload) KBytes.empty
+  assembleFramesUsing 8 schema payload describe dictionaries records
 
 def assembleFrames (fields : List Field) (dictionaries records : List FileWriter.RecordFrame) :
     AssemblyOf ManyFileFooter :=

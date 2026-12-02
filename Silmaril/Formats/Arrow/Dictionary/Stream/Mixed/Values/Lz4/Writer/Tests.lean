@@ -1,6 +1,6 @@
 module
 
-import Silmaril.Formats.Arrow.Dictionary.Stream.Mixed.Values.Lz4.Writer.Defs
+public import Silmaril.Formats.Arrow.Dictionary.Stream.Mixed.Values.Lz4.Writer.Defs
 
 namespace Silmaril.Formats.Arrow.Dictionary.Stream.Mixed.Values.Lz4.Writer.Tests
 
@@ -13,7 +13,7 @@ private def repeated : String := String.ofList (List.replicate 64 'z')
 
 private def cycles {α : Type} (pattern : List α) : List α := (List.replicate 8 pattern).flatten
 
-private def input : Input :=
+public def input : Input :=
   ⟨[.plain ⟨"label", true, .utf8⟩,
      .dictionary numericField .int32 numericIndex
        (.int32 [some (-2147483648), none, some 2147483647, some (-7)]),

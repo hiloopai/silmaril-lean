@@ -106,30 +106,31 @@ structure Remaining where
 def debit (ordinal : Nat) (resource : Resource) (charged available : Nat) : Except Error Nat :=
   if available < charged then .error (.limit ordinal resource charged available) else .ok (available - charged)
 
-/-- The structural budget has already charged schema, bases, binding,
-records and the final EOS probe. Charge logical sizes before packing and
-exact wire sizes before encoding a compressed body. -/
-def encodeFrame (limits : Limits) (ipc : Arrow.Limits) (policy : Policy) (before : Remaining)
+/-- Charge logical sizes before packing and exact wire sizes before
+encoding a compressed body. The indexed file reserves two buffer scans,
+and the stream reserves one. -/
+def encodeFrameWith (scans : Nat) (limits : BodyCompression.Lz4Frame.Limits)
+    (ipc : Arrow.Limits) (policy : Policy) (before : Remaining)
     (ordinal : Nat) (plan : FramePlan) : Except Error (FileWriter.RecordFrame × Remaining) := do
   let (rows, nodes, sizes) := plan.layout
   let count := sizes.length
   let metadataSize := plan.metadataSize nodes.length count
   (checkMetadataSize ipc metadataSize).mapError fun cause => .typed (.shape (.shape (.encoding cause)))
-  let _ ← debit ordinal .descriptors count limits.body.buffers
+  let _ ← debit ordinal .descriptors count limits.buffers
   let expanded := sizes.sum
   let expandedLeft ← debit ordinal .expandedBytes expanded before.expanded
-  let _ ← debit ordinal .bufferBytes (sizes.foldl max 0) limits.body.bufferBytes
-  let _ ← debit ordinal .work (Lz4.Internal.bufferWork metadataSize 0 count + expanded) before.work
+  let _ ← debit ordinal .bufferBytes (sizes.foldl max 0) limits.bufferBytes
+  let _ ← debit ordinal .work (scans * Lz4.Internal.bufferWork metadataSize 0 count + expanded) before.work
   let inputs := plan.buffers.map (selectBuffer policy)
   let bufferLimits : BodyCompression.Lz4Frame.Writer.Limits :=
-    ⟨{ limits.body with bodyBytes := min limits.body.bodyBytes ipc.bodyBytes, expandedBytes := expanded },
+    ⟨{ limits with bodyBytes := min limits.bodyBytes ipc.bodyBytes, expandedBytes := expanded },
       2 * before.work⟩
   let charge ← (BodyCompression.Lz4Frame.Writer.Internal.measure bufferLimits 0 {} inputs).mapError (.buffer ordinal)
   if charge.expanded ≠ expanded then throw .readbackMismatch
   let physicalLeft ← debit ordinal .physicalBytes charge.physical before.physical
   let wireLeft ← debit ordinal .wireBytes (8 + metadataSize + charge.physical) before.wire
   let workLeft ← debit ordinal .work
-    (Lz4.Internal.bufferWork metadataSize charge.physical count + expanded) before.work
+    (scans * Lz4.Internal.bufferWork metadataSize charge.physical count + expanded) before.work
   let body ← (BodyCompression.Lz4Frame.Writer.emit bufferLimits inputs).mapError (.buffer ordinal)
   let batch := ⟨rows, nodes, body.descriptors⟩
   let metadata := plan.metadata batch body.bytes.len
@@ -138,6 +139,10 @@ def encodeFrame (limits : Limits) (ipc : Arrow.Limits) (policy : Policy) (before
   if decoded ≠ ⟨plan.kind, batch, body.bytes.len⟩ then throw .readbackMismatch
   return (⟨frame metadata body.bytes, 8 + metadataSize, body.bytes.len⟩,
     ⟨wireLeft, workLeft, physicalLeft, expandedLeft⟩)
+
+def encodeFrame (limits : Limits) (ipc : Arrow.Limits) (policy : Policy) (before : Remaining)
+    (ordinal : Nat) (plan : FramePlan) : Except Error (FileWriter.RecordFrame × Remaining) :=
+  encodeFrameWith 1 limits.body ipc policy before ordinal plan
 
 def assemble (limits : Limits) (policy : Policy) (fields : List MixedValueField)
     (bases : List (Int × ColumnValues)) (plans : List RecordPlan) (budget : Budget) : Except Error KBytes := do

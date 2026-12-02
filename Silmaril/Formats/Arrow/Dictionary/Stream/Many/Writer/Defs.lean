@@ -87,14 +87,16 @@ def schemaPayloadWith (fragments : List (Nat × KBytes)) : KBytes :=
 40 of the payload. -/
 def schemaFeatureExtra : Nat := 24
 
-def schemaFrameWithFeature (feature : Nat) (fragments : List (Nat × KBytes)) : KBytes :=
+def schemaPayloadWithFeature (feature : Nat) (fragments : List (Nat × KBytes)) : KBytes :=
   let vectorEnd := 44 + 4 * fragments.length
   let gap := Arrow.Writer.padding vectorEnd
   let offsets := fieldOffsetsWith 44 (vectorEnd + gap) fragments
-  let schema := words [halfwords 12 12, halfwords 0 4, halfwords 0 8, 12, 24, 8, 0, 1] ++
+  words [halfwords 12 12, halfwords 0 4, halfwords 0 8, 12, 24, 8, 0, 1] ++
     (longs [feature] ++ (words (fragments.length :: offsets) ++
       (KBytes.zeros gap ++ fragments.foldr (fun (_, bytes) tail => bytes ++ tail) KBytes.empty)))
-  frame (messagePrefix 1 60 0 ++ schema) KBytes.empty
+
+def schemaFrameWithFeature (feature : Nat) (fragments : List (Nat × KBytes)) : KBytes :=
+  frame (messagePrefix 1 60 0 ++ schemaPayloadWithFeature feature fragments) KBytes.empty
 
 /-- Use the existing dictionary field fragments, with the table 16 bytes
 into each fragment. The vector and fragments follow the Schema table. -/
