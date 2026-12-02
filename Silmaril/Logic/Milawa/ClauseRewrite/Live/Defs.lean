@@ -9,7 +9,7 @@ public import Silmaril.Logic.Milawa.Level8.Defs
 
 namespace Silmaril.Milawa.ClauseRewrite.Live
 
-open Level8 (Trace truthTerm nilTerm)
+open Level8 (Trace TraceHeader IfBranch ifTerm notTerm notResult truthTerm nilTerm)
 open Level8.RuleTrace (patmatch)
 
 structure Control where
@@ -28,6 +28,21 @@ def forceTrace (box : Level8.Hypbox) (term : Term) : Trace :=
 
 def transTrace (first second : Trace) : Trace :=
   .transitivity { first.header with rhs := second.header.rhs } first second
+
+def selectedIfTrace (branch : IfBranch) (condition selected : Trace) : Trace :=
+  .specialIf ⟨condition.header.box, branch.lhs condition.header.lhs selected.header.lhs,
+    selected.header.rhs, selected.header.iffp⟩ branch condition selected
+
+def ifHeader (box : Level8.Hypbox) (test rhs : Term) (yes no : Trace) : TraceHeader :=
+  ⟨box, ifTerm test yes.header.lhs no.header.lhs, rhs, yes.header.iffp⟩
+
+def generalIfTrace (kind : Level8.RewriteIf.ThreeKind) (test yes no : Trace) : Trace :=
+  let rhs := ifTerm test.header.rhs yes.header.rhs no.header.rhs
+  .rewriteIf (ifHeader test.header.box test.header.lhs rhs yes no) kind test yes no
+
+def negativeIfTrace (trace : Trace) (test : Term) : Trace :=
+  let header := trace.header
+  transTrace trace (.negativeIf ⟨header.box, ifTerm test nilTerm truthTerm, notTerm test, header.iffp⟩ test)
 
 def betaTrace (box : Level8.Hypbox) (iffp : Bool) (formals : List String) (body : Term)
     (args : Arguments) : Trace :=
@@ -70,16 +85,33 @@ def tryUnconditional (term : Term) (iffp : Bool) : List Rule → Option (Option 
     else tryUnconditional term iffp rest
 
 mutual
-  /-- The unconditional variable, quote, generic call and lambda recurrences.
-  IF's branch-specific recursion is a separate scope. -/
+  /-- UREWRITE uses the same budget for the IF test and reached arms.
+  NOT uses the ordinary function-call recurrence at this level. -/
   def urewrite (ctrl : Control) (budget : Nat) (term : Term) (iffp : Bool) : Option Trace := do
     let box : Level8.Hypbox := ⟨[], []⟩
     if _h : budget = 0 then return failTrace box term iffp
     match term with
     | .var _ => return failTrace box term iffp
     | .quote _ => return (← tryGround ctrl box term iffp).getD (failTrace box term iffp)
+    | .call "IF" (.cons test (.cons yes (.cons no .nil))) =>
+      let condition ← urewrite ctrl budget test true
+      match condition.header.rhs with
+      | .quote value =>
+        if value == .nil then
+          return selectedIfTrace (.nil yes) condition (← urewrite ctrl budget no iffp)
+        else
+          return selectedIfTrace (.truth no value) condition (← urewrite ctrl budget yes iffp)
+      | prime =>
+        let yesTrace ← urewrite ctrl budget yes iffp
+        let noTrace ← urewrite ctrl budget no iffp
+        let yesRhs := yesTrace.header.rhs
+        let noRhs := noTrace.header.rhs
+        if yesRhs == noRhs then
+          let header := ifHeader yesTrace.header.box test yesRhs yesTrace noTrace
+          return .unconditionalIfSame header test yesTrace noTrace
+        let general := generalIfTrace .unconditionalGeneral condition yesTrace noTrace
+        return if yesRhs == nilTerm && noRhs == truthTerm then negativeIfTrace general prime else general
     | .call name args =>
-      if name == "IF" then none else
       if let some evaluated ← (if args.quoted.isSome then tryGround ctrl box term iffp else some none) then
         return evaluated
       else
@@ -187,8 +219,43 @@ mutual
     | .quote _ =>
       let evaluated ← if iffp then tryGround ctrl box term iffp else some none
       return ⟨evaluated.getD (failTrace box term iffp), cache, false⟩
+    | .call "IF" (.cons test (.cons yes (.cons no .nil))) =>
+      let condition ← crewrite ctrl assms rlimit blimit stack test true cache
+      let testTrace := condition.value
+      match testTrace.header.rhs with
+      | .quote value =>
+        if value == .nil then
+          let selected ← crewrite ctrl assms rlimit blimit stack no iffp condition.cache
+          return { selected with value := selectedIfTrace (.nil yes) testTrace selected.value }
+        else
+          let selected ← crewrite ctrl assms rlimit blimit stack yes iffp condition.cache
+          return { selected with value := selectedIfTrace (.truth no value) testTrace selected.value }
+      | prime =>
+        let yesAssms ← assms.assumeLeft ctrl.world (notTerm prime)
+        let yesResult ← crewrite ctrl yesAssms rlimit blimit stack yes iffp {}
+        let noAssms ← assms.assumeLeft ctrl.world prime
+        let noResult ← crewrite ctrl noAssms rlimit blimit stack no iffp {}
+        let yesRhs := yesResult.value.header.rhs
+        let noRhs := noResult.value.header.rhs
+        if yesRhs == noRhs then
+          let header := ifHeader testTrace.header.box testTrace.header.lhs yesRhs yesResult.value noResult.value
+          let trace := Trace.rewriteIf header .conditionalSame testTrace yesResult.value noResult.value
+          return ⟨trace, condition.cache, yesResult.limited && noResult.limited⟩
+        let general := generalIfTrace .conditionalGeneral testTrace yesResult.value noResult.value
+        if yesRhs == nilTerm && noRhs == truthTerm then
+          return ⟨negativeIfTrace general prime, condition.cache, condition.limited⟩
+        return ⟨general, condition.cache, condition.limited || yesResult.limited || noResult.limited⟩
+    | .call "NOT" (.cons arg .nil) =>
+      let result ← crewrite ctrl assms rlimit blimit stack arg true cache
+      let child := result.value
+      let rhs := notResult child.header.rhs
+      let trace := Trace.not ⟨child.header.box, notTerm child.header.lhs, rhs, iffp⟩ child .nil
+      if isQuote rhs then return { result with value := trace }
+      match assms.trace rhs iffp with
+      | none => return { result with value := trace }
+      | some assumed =>
+        return ⟨transTrace trace assumed, result.cache, result.limited && !isQuote assumed.header.rhs⟩
     | .call name args =>
-      if name == "IF" || name == "NOT" then none else
       if let some evaluated ← (if args.quoted.isSome then tryGround ctrl box term iffp else some none) then
         return ⟨evaluated, cache, false⟩
       else

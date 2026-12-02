@@ -51,6 +51,17 @@ theorem extend_preserves_contradiction {database next : Eqdatabase} {world : Wor
     cases result
     simp [previous]
 
+theorem assumeLeft_spec {assms next : Assumptions} {world : World} {term : Term}
+    (extended : assms.assumeLeft world term = some next) :
+    next.box = Level8.RewriteIf.prepend term assms.box ∧
+      assms.database.extend world term = some next.database := by
+  cases db : assms.database.extend world term with
+  | none => simp [Assumptions.assumeLeft, db] at extended
+  | some database =>
+    simp [Assumptions.assumeLeft, db] at extended
+    subst next
+    exact ⟨rfl, rfl⟩
+
 theorem assumption_trace_spec {assms : Assumptions} {term : Term} {iffp : Bool} {trace : Trace}
     (built : assms.trace term iffp = some trace) :
     ∃ tree, assms.database.tryEquiv term iffp = some tree ∧ tree.ends.rhs = term ∧

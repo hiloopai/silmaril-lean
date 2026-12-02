@@ -173,8 +173,6 @@ private def falseRelief (mode : ForceMode) : Option (Attempt Trace) := do
     freeRule ⟨a, mode, false, 0⟩ a {}
 #guard (falseRelief .weak).any (·.value.isNone)
 #guard (falseRelief .strong).any (fun result => result.value.any (·.method == "FORCE"))
-#guard (crewrite (Control.fromWorld liveBase joinWorld "DEFAULT") ⟨callBox, {}⟩ 0 0 []
-  (notTerm a) true {}).isNone
 
 #print axioms Eqdatabase.tryEquiv_rhs
 #print axioms Eqdatabase.extend_preserves_contradiction

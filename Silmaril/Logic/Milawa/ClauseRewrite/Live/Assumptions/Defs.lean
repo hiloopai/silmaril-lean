@@ -141,6 +141,13 @@ def Assumptions.fromBox (world : World) (box : Hypbox) : Option Assumptions := d
   let database ← (box.left.reverse ++ box.right.reverse).foldlM (fun db term => db.extend world term) {}
   return ⟨box, database⟩
 
+/-- RW.ASSUME-LEFT extends the current database in place in source order.
+Rebuilding from the augmented box would put the new hypothesis before the
+right assumptions and could select a different representative trace. -/
+def Assumptions.assumeLeft (assms : Assumptions) (world : World) (term : Term) : Option Assumptions := do
+  let database ← assms.database.extend world term
+  return ⟨Level8.RewriteIf.prepend term assms.box, database⟩
+
 def Assumptions.trace (assms : Assumptions) (term : Term) (iffp : Bool) : Option Trace := do
   let ordered ← assms.database.tryEquiv term iffp
   return .assumptions ⟨assms.box, term, ordered.ends.lhs, iffp⟩ ordered
