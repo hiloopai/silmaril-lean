@@ -47,6 +47,21 @@ inductive WorldStep where
   | updateNoexec (add remove : List String)
   | cheapen (theory : String)
 
+/-- Source tactic symbols for the six typed world-step extra projections. -/
+def WorldStep.tag : WorldStep → String
+  | .simpleChangeWorld => "SIMPLE-CHANGE-WORLD"
+  | .enableDisable _ => "E/D"
+  | .createTheory .. => "CREATE-THEORY"
+  | .restrict .. => "RESTRICT"
+  | .updateNoexec .. => "UPDATE-NOEXEC"
+  | .cheapen _ => "CHEAPEN"
+
+/-- The source fields inspected beyond the shapes encoded by the constructors. -/
+def WorldStep.ExtrasOk : WorldStep → Prop
+  | .restrict _ _ restrictions => ∀ term ∈ restrictions, term.syntaxOk = true
+  | .updateNoexec add remove => ∀ name ∈ add ++ remove, functionName name = true
+  | _ => True
+
 def WorldStep.shapeOk : WorldStep → Bool
   | .restrict _ _ restrictions => restrictions.all Term.syntaxOk
   | .updateNoexec add remove => add.all functionName && remove.all functionName

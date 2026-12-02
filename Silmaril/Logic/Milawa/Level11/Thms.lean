@@ -27,6 +27,53 @@ theorem generalizeClause_derives {ctx : Context} {head expr : Term} {tail : Clau
     Level1.Derives ctx (Level1.disjoin (literal head) (tail.map literal)) :=
   Proofs.generalizeClause_derives fresh validName validExpr wellFormed proof
 
+theorem generalizeFirst_guard_iff {ctx : Context} {expr : Term} {name : String} {old new : Goals} :
+    Tactic.sourceStepOk ctx (.generalizeFirst expr name) old new = true ↔
+      ∃ first rest, old = first :: rest ∧ termAt ctx expr = true ∧ variableName name = true ∧
+        first.any (occursFree name) = false ∧
+        first.map (replaceTerm expr (.var name)) ≠ first ∧
+        new = first.map (replaceTerm expr (.var name)) :: rest :=
+  Proofs.generalizeFirst_guard_iff
+
+theorem generalizeAll_guard_iff {ctx : Context} {expr : Term} {name : String} {old new : Goals} :
+    Tactic.sourceStepOk ctx (.generalizeAll expr name) old new = true ↔
+      old ≠ [] ∧ termAt ctx expr = true ∧ variableName name = true ∧
+        old.any (fun clause => clause.any (occursFree name)) = false ∧
+        new = old.map (List.map (replaceTerm expr (.var name))) :=
+  Proofs.generalizeAll_guard_iff
+
+theorem worldStep_guard_iff {ctx : Context} {step : WorldStep} {old new : Goals} :
+    Tactic.sourceStepOk ctx (.world step) old new = true ↔ step.ExtrasOk ∧ new = old :=
+  Proofs.worldStep_guard_iff
+
+/-- The runtime head instantiation is checked and retains the exact tail appeals. -/
+theorem generalizeFirst_complete {ctx : Context} {expr : Term} {name : String} {old new : Goals}
+    (oldOk : goalsOk ctx old = true)
+    (guard : Tactic.sourceStepOk ctx (.generalizeFirst expr name) old new = true)
+    (input : GoalVector ctx new) :
+    ∃ output : GoalVector ctx old,
+      Tactic.compileStep ctx (.generalizeFirst expr name) old new input.proofs = some output.proofs ∧
+      output.proofs.drop 1 = input.proofs.drop 1 :=
+  Proofs.generalizeFirst_complete oldOk guard input
+
+theorem generalizeAll_complete {ctx : Context} {expr : Term} {name : String} {old new : Goals}
+    (oldOk : goalsOk ctx old = true)
+    (guard : Tactic.sourceStepOk ctx (.generalizeAll expr name) old new = true)
+    (input : GoalVector ctx new) :
+    ∃ output : GoalVector ctx old,
+      Tactic.compileStep ctx (.generalizeAll expr name) old new input.proofs = some output.proofs :=
+  Proofs.generalizeAll_complete oldOk guard input
+
+/-- All six source world methods return the original vector verbatim. -/
+theorem worldStep_complete {ctx : Context} {step : WorldStep} {old new : Goals}
+    (guard : Tactic.sourceStepOk ctx (.world step) old new = true)
+    (input : GoalVector ctx new) :
+    ∃ output : GoalVector ctx old,
+      Tactic.compileStep ctx (.world step) old new input.proofs = some output.proofs ∧
+      output.proofs = input.proofs := by
+  obtain ⟨_, rfl⟩ := worldStep_guard_iff.mp guard
+  exact ⟨input, rfl, rfl⟩
+
 theorem sourceAccepts_iff {ctx : Context} {method : String} {skeleton : Skeleton}
     {claim : Formula} {children : List Formula} :
     sourceAccepts ctx method skeleton claim children = true ↔

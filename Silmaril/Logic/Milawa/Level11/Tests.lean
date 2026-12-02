@@ -1,6 +1,7 @@
 module
 
 import Silmaril.Logic.Milawa.Level11.Thms
+import Silmaril.Logic.Milawa.Level11.Extras.Defs
 
 namespace Silmaril.Milawa.Level11.Tests
 
@@ -234,6 +235,44 @@ example : Tactic.sourceStepOk ctx (.world (.updateNoexec ["QUOTE"] [])) [[x]] [[
 example : Tactic.sourceStepOk ctx (.world (.restrict "DEFAULT" "RULE" [.var "NIL"])) [[x]] [[x]] =
     false := by decide
 
+private def objList (objects : List Object) : Object := objects.foldr Object.cons .nil
+private def decodeVariable : Object → Option Term
+  | .symbol name => some (.var name)
+  | _ => none
+
+private def worldTags : List (String × Object) :=
+  [("SIMPLE-CHANGE-WORLD", .nat 31),
+    ("E/D", objList [.symbol "T", .nat 19, .nat 31]),
+    ("CREATE-THEORY", objList [.symbol "NIL", .symbol "T"]),
+    ("RESTRICT", objList [.symbol "DEFAULT", .symbol "RULE", .cons (.symbol "X") (.nat 2)]),
+    ("UPDATE-NOEXEC", objList [.cons (.symbol "F") (.nat 2), .nat 8]),
+    ("CHEAPEN", objList [.symbol "DEFAULT", .nat 31])]
+
+example : worldTags.all (fun (tag, extra) =>
+    (WorldStep.projectExtras decodeVariable tag extra).any (fun step =>
+      step.tag == tag && Tactic.sourceStepOk ctx (.world step) [[x], [y]] [[x], [y]])) =
+    true := by decide
+example : (WorldStep.projectExtras decodeVariable "E/D" (objList [.symbol "T", .nat 19])).isSome =
+    false := by decide
+example : (WorldStep.projectExtras decodeVariable "CREATE-THEORY"
+    (.cons (.symbol "T") (.cons (.symbol "NIL") (.nat 9)))).isSome = false := by decide
+example : (WorldStep.projectExtras decodeVariable "RESTRICT"
+    (objList [.nat 7, .symbol "RULE", .nil])).isSome = false := by decide
+example : (WorldStep.projectExtras decodeVariable "UPDATE-NOEXEC"
+    (objList [objList [.symbol "QUOTE"], .nil])).isSome = false := by decide
+example : (Tactic.projectGeneralizationExtras decodeVariable "GENERALIZE-FIRST"
+    (.cons (.symbol "X") (.symbol "V"))).isSome = true := by decide
+example : (Tactic.projectGeneralizationExtras decodeVariable "GENERALIZE-ALL"
+    (objList [.symbol "X", .symbol "V"])).isSome = false := by decide
+example : (Tactic.projectGeneralizationExtras decodeVariable "GENERALIZE-ALL"
+    (.cons (.symbol "X") (.symbol "T"))).isSome = false := by decide
+
+#print axioms generalizeFirst_guard_iff
+#print axioms generalizeAll_guard_iff
+#print axioms worldStep_guard_iff
+#print axioms generalizeFirst_complete
+#print axioms generalizeAll_complete
+#print axioms worldStep_complete
 #print axioms normalizeNots
 #print axioms cleanupGoals
 #print axioms sourceAccepts
