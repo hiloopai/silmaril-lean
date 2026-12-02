@@ -64,9 +64,9 @@ private theorem decodeBlocks_sound {maximum room : Nat} {blocks : List Block}
     rw [List.flatten_cons, List.length_append, length]
     omega
 
-theorem decode_sound {bounds : Bounds} {input out : List UInt8}
-    (success : decode bounds input = .ok out) : Wire bounds input out := by
-  unfold decode at success
+theorem decodeCounted_sound {bounds : Bounds} {input out : List UInt8} {blocks : Nat}
+    (success : decodeCounted bounds input = .ok (blocks, out)) : CountedWire bounds input blocks out := by
+  unfold decodeCounted at success
   split at success
   · contradiction
   rename_i inputFits
@@ -88,14 +88,28 @@ theorem decode_sound {bounds : Bounds} {input out : List UInt8}
   by_cases trailer : parsed.val.trailer =
       (if bit parsed.val.header.flags 2 then checksum pieces.flatten else [])
   · simp only [ite_eq_left trailer, Except.ok.injEq] at success
-    subst out
+    cases success
     obtain ⟨encoded, count⟩ := parsed.property
     obtain ⟨denotes, length⟩ := decodeBlocks_sound decoded
     have actual : input.length = bounds.compressedSize := Lz4Raw.hasLength_sound (by simpa using inputExact)
     have work := Nat.le_trans count (Nat.min_le_right bounds.blockLimit (bounds.workLimit - bounds.byteWork))
     exact ⟨actual, actual ▸ Nat.le_of_not_gt inputFits, length, length ▸ Nat.le_of_not_gt outputFits,
-      parsed.val, pieces, encoded, by simpa using size, Nat.le_trans count (Nat.min_le_left ..),
-      by omega, denotes, rfl, trailer⟩
+      Nat.le_trans count (Nat.min_le_left ..), by omega, parsed.val, pieces, encoded, by simpa using size,
+      rfl, denotes, rfl, trailer⟩
   · simp [trailer] at success
+
+theorem decode_sound {bounds : Bounds} {input out : List UInt8}
+    (success : decode bounds input = .ok out) : Wire bounds input out := by
+  cases result : decodeCounted bounds input with
+  | error cause => simp [decode, result, Except.map] at success
+  | ok pair =>
+    obtain ⟨count, bytes⟩ := pair
+    have same : bytes = out := by simpa [decode, result, Except.map] using success
+    subst out
+    have checked := decodeCounted_sound result
+    obtain ⟨frame, pieces, encoded, size, measured, piecesOk, joined, trailer⟩ := checked.encoded
+    exact ⟨checked.inputLength, checked.inputBound, checked.outputLength, checked.outputBound,
+      frame, pieces, encoded, size, measured.symm ▸ checked.blocks, measured.symm ▸ checked.work,
+      piecesOk, joined, trailer⟩
 
 end Silmaril.Proofs.Formats.Compression.Lz4Frame.Multi

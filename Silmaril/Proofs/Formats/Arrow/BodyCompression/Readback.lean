@@ -161,18 +161,18 @@ private theorem expandBuffers_sound {limits : BodyCompression.Limits} {body : KB
     · exact headWire
     · exact tailWire buffer member
 
-private theorem readColumns_sound {fields : List Field} {nodes : List FieldNode}
-    {buffers : List ExpandedBuffer} {columns : List Column} {index : Nat}
-    (success : readColumns index fields nodes buffers = .ok columns) :
-    ColumnsWire fields nodes buffers columns := by
+theorem readColumnsUsing_sound {Buffer : Type} {bytes : Buffer → KBytes} {fields : List Field} {nodes : List FieldNode}
+    {buffers : List Buffer} {columns : List Column} {index : Nat}
+    (success : readColumnsUsing bytes index fields nodes buffers = .ok columns) :
+    ColumnsWireUsing bytes fields nodes buffers columns := by
   induction fields generalizing index nodes buffers columns with
-  | nil => cases nodes <;> cases buffers <;> simp_all [readColumns, ColumnsWire]
+  | nil => cases nodes <;> cases buffers <;> simp_all [readColumnsUsing, ColumnsWireUsing]
   | cons field fields ih =>
     cases nodes with
-    | nil => simp [readColumns] at success
+    | nil => simp [readColumnsUsing] at success
     | cons node nodes =>
-      rw [readColumns] at success
-      cases next : nextColumn field.type buffers with
+      rw [readColumnsUsing] at success
+      cases next : nextColumnUsing bytes field.type buffers with
       | none => simp [next] at success
       | some pair =>
         obtain ⟨physical, rest⟩ := pair
@@ -181,6 +181,39 @@ private theorem readColumns_sound {fields : List Field} {nodes : List FieldNode}
         obtain ⟨tail, tailOk, success⟩ := bind_ok success
         cases success
         exact ⟨physical, rest, next, (Body.readColumn_iff ..).mp (mapError_ok columnOk), ih tailOk⟩
+
+private theorem cells_length {physical : Body.ColumnBuffers} {indices : List Nat} {values : Column}
+    (wire : Body.CellsWire physical indices values) : values.length = indices.length := by
+  induction indices generalizing values with
+  | nil => cases values <;> simp_all [Body.CellsWire]
+  | cons index tail ih =>
+    cases values with
+    | nil => exact False.elim wire
+    | cons value values => exact congrArg Nat.succ (ih wire.2)
+
+theorem columns_shape {Buffer : Type} {bytes : Buffer → KBytes}
+    {fields : List Field} {nodes : List FieldNode} {buffers : List Buffer}
+    {columns : List Column} {rows : Nat}
+    (wire : ColumnsWireUsing bytes fields nodes buffers columns)
+    (lengths : ∀ pair ∈ fields.zip nodes, pair.2.length = rows) :
+    columns.length = fields.length ∧ ∀ column ∈ columns, column.length = rows := by
+  induction fields generalizing nodes buffers columns with
+  | nil => cases nodes <;> cases buffers <;> cases columns <;> simp_all [ColumnsWireUsing]
+  | cons field fields ih =>
+    cases nodes with
+    | nil => exact False.elim wire
+    | cons node nodes =>
+      cases columns with
+      | nil => exact False.elim wire
+      | cons column columns =>
+        obtain ⟨physical, rest, _, columnWire, restWire⟩ := wire
+        have head : column.length = rows := by
+          have n : node.length = rows := lengths (field, node) (by simp)
+          exact (cells_length columnWire.2.2.1).trans (by simpa using n)
+        obtain ⟨count, tail⟩ := ih restWire (fun pair member =>
+          lengths pair (by simp [member]))
+        exact ⟨congrArg Nat.succ count, fun value member =>
+          (List.mem_cons.mp member).elim (fun eq => eq.symm ▸ head) (tail value)⟩
 
 theorem expandPrepared_sound {limits : BodyCompression.Limits} {body : KBytes} {wires : List Buffer}
     {prepared : Prepared} {buffers : List ExpandedBuffer}
@@ -270,7 +303,7 @@ theorem decodePrepared_sound {limits : BodyCompression.Limits} {fields : List Fi
   obtain ⟨buffersWire, expandedExact⟩ :=
     expandPrepared_sound source layout.2.2.2 preparedOk buffersOk
   exact ⟨⟨schemaOk, metadataOk, source, extent, align, cap, layout, mapError_ok budgetOk,
-    buffersWire.descriptors, buffersWire.exact, buffersWire.expandedBound, readColumns_sound columnsOk⟩,
+    buffersWire.descriptors, buffersWire.exact, buffersWire.expandedBound, readColumnsUsing_sound columnsOk⟩,
     rfl, rfl, expandedExact⟩
 
 theorem readBuffers_sound {limits : BodyCompression.Limits} {declared : Nat} {body : KBytes}

@@ -7,6 +7,11 @@ public section
 
 namespace Silmaril.Formats.Arrow.BodyCompression.Lz4Frame
 
+theorem Internal.prepare_sound {limits : Limits} {declared : Nat} {body : KBytes} {wires : List Buffer}
+    {plans : List Plan} (success : Internal.prepare limits declared body wires = .ok plans) :
+    PreparedWire limits declared body wires plans :=
+  Proofs.Formats.Arrow.BodyCompression.Lz4Frame.prepare_sound success
+
 /-- Successful expansion preserves the ordered physical layout, accounts for
 the byte budgets, and relates every logical output to its original wire. -/
 theorem readBody_sound {limits : Limits} {declared : Nat} {body : KBytes} {wires : List Buffer}

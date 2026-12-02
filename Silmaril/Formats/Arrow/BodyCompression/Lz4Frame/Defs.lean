@@ -87,6 +87,21 @@ structure BodyWire (limits : Limits) (declared : Nat) (body : KBytes)
   exact : ∀ buffer ∈ buffers, BufferWire limits body buffer ∧
     buffer.plan.compressedLength + buffer.bytes.len ≤ limits.bufferBytes
 
+/-- The bounded physical layout and length words, before codec expansion. -/
+structure PreparedWire (limits : Limits) (declared : Nat) (body : KBytes)
+    (wires : List Buffer) (plans : List Plan) : Prop where
+  source : body.wf = true
+  extent : declared = body.len
+  aligned : body.len % 8 = 0
+  bodyBound : body.len ≤ limits.bodyBytes
+  countBound : wires.length ≤ limits.buffers
+  layout : BuffersFit body.len 0 wires
+  descriptors : plans.map Plan.wire = wires
+  compressedBound : (plans.map Plan.compressedLength).sum ≤ limits.compressedBytes
+  expandedBound : (plans.map Plan.expandedLength).sum ≤ limits.expandedBytes
+  exact : ∀ plan ∈ plans, plan.lengthPrefix.Wire body plan.wire ∧
+    plan.compressedLength + plan.expandedLength ≤ limits.bufferBytes
+
 namespace Internal
 
 def scan (body : KBytes) (index previousEnd : Nat) : List Buffer → Except Error (List Plan)

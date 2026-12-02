@@ -3,6 +3,7 @@ module
 import Silmaril.Data.IncludeBytes
 import Silmaril.Formats.Arrow.Body.Defs
 import Silmaril.Formats.Arrow.BodyCompression.Lz4Frame.Tests
+import Silmaril.Formats.Arrow.BodyCompression.Lz4Frame.Multi.Stream.Tests
 import Silmaril.Formats.Compression.Lz4Frame.Multi.Tests
 import Silmaril.Formats.Arrow.BodyCompression.Lz4Frame.Writer.Tests
 import Silmaril.Formats.Arrow.BodyCompression.Zstd.Writer.Tests
@@ -437,13 +438,15 @@ private def fileRegressions : IO Unit := do
   IO.println "Arrow IPC V5 file: footer ranges, indexed observations, errors and budgets passed"
 
 public def main (args : List String) : IO Unit := do
+  if let ["--check-lz4-multi", folder] := args then
+    return ← BodyCompression.Lz4Frame.Multi.Stream.Tests.checkDirectory folder
   let (bodyDirectory, streamDirectory, fileDirectory) ← match args with
     | [] => pure (none, none, none)
     | ["--write-body-fixtures", output] => pure (some (System.FilePath.mk output), none, none)
     | ["--write-stream-fixtures", output] => pure (none, some (System.FilePath.mk output), none)
     | ["--write-file-fixtures", output] => pure (none, none, some (System.FilePath.mk output))
     | _ => throw (IO.userError
-        "usage: arrow_ipc_metadata_tests [--write-body-fixtures|--write-stream-fixtures|--write-file-fixtures DIR]")
+        "usage: arrow_ipc_metadata_tests [--write-body-fixtures|--write-stream-fixtures|--write-file-fixtures|--check-lz4-multi DIR]")
   let bytes ← IO.FS.readBinFile "tests/formats/arrow-ipc/nullable-int32-utf8.arrows"
   check "fixture length" (bytes.size == 1128)
   let input := packed bytes
@@ -496,6 +499,7 @@ public def main (args : List String) : IO Unit := do
   bodyRegressions bytes
   RowTake.Tests.run input streamDirectory
   BodyCompression.Lz4Frame.Tests.run
+  BodyCompression.Lz4Frame.Multi.Stream.Tests.run
   Silmaril.Formats.Compression.Lz4Frame.Multi.Tests.run
   BodyCompression.Lz4Frame.Writer.Tests.run streamDirectory
   BodyCompression.Zstd.Writer.Tests.run streamDirectory

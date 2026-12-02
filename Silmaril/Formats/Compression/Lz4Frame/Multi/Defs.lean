@@ -49,6 +49,21 @@ structure Wire (bounds : Bounds) (input out : List UInt8) : Prop where
       frame.blocks pieces ∧
     out = pieces.flatten ∧ frame.trailer = (if bit frame.header.flags 2 then checksum out else [])
 
+/-- The measured read exposes the actual data-block count for downstream budgets. -/
+structure CountedWire (bounds : Bounds) (input : List UInt8) (count : Nat) (out : List UInt8) :
+    Prop where
+  inputLength : input.length = bounds.compressedSize
+  inputBound : input.length ≤ bounds.compressedLimit
+  outputLength : out.length = bounds.expectedSize
+  outputBound : out.length ≤ bounds.outputLimit
+  blocks : count ≤ bounds.blockLimit
+  work : bounds.byteWork + count ≤ bounds.workLimit
+  encoded : ∃ (frame : Frame) (pieces : List (List UInt8)),
+    frame.Encoded input ∧ frame.header.SizeAgrees bounds.expectedSize ∧ frame.blocks.length = count ∧
+    List.Forall₂ (fun block piece => block.Output piece ∧ piece.length ≤ frame.header.maximum)
+      frame.blocks pieces ∧
+    out = pieces.flatten ∧ frame.trailer = (if bit frame.header.flags 2 then checksum out else [])
+
 namespace Internal
 
 abbrev Body (header : Header) (fuel : Nat) (input : List UInt8) :=
@@ -105,9 +120,8 @@ def decodeBlocks (maximum : Nat) : Nat → List Block → Except Error (List (Li
 
 end Internal
 
-/-- Decode the complete frame to the caller's exact expected size.
-Compressed blocks use independent raw histories and the remaining output allowance. -/
-def decode (bounds : Bounds) (input : List UInt8) : Except Error (List UInt8) :=
+/-- Decode the complete frame and return the exact number of data blocks. -/
+def decodeCounted (bounds : Bounds) (input : List UInt8) : Except Error (Nat × List UInt8) :=
   if bounds.compressedLimit < bounds.compressedSize then .error (.frame .frameLimit)
   else if bounds.outputLimit < bounds.expectedSize then .error (.frame .outputLimit)
   else if bounds.workLimit < bounds.byteWork then .error .workLimit
@@ -122,7 +136,12 @@ def decode (bounds : Bounds) (input : List UInt8) : Except Error (List UInt8) :=
     else do
       let pieces ← Internal.decodeBlocks frame.header.maximum bounds.expectedSize frame.blocks
       let out := pieces.flatten
-      if frame.trailer = (if bit frame.header.flags 2 then checksum out else []) then .ok out
+      if frame.trailer = (if bit frame.header.flags 2 then checksum out else []) then .ok (frame.blocks.length, out)
       else .error (.frame .contentChecksum)
+
+/-- Decode the complete frame to the caller's exact expected size.
+Compressed blocks use independent raw histories and the remaining output allowance. -/
+def decode (bounds : Bounds) (input : List UInt8) : Except Error (List UInt8) :=
+  (decodeCounted bounds input).map Prod.snd
 
 end Silmaril.Formats.Compression.Lz4Frame.Multi

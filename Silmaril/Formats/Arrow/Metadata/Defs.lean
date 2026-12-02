@@ -1102,17 +1102,15 @@ public def readMixedValueReplacementSchema (nameCap : Nat) (limits : Limits) (by
   Dictionary.mixedSchemaUsing limits bytes payload (Dictionary.mixedValueField bytes)
     Dictionary.MixedValueField.dictionary? false (.ok features)
 
-private def checkCompression (bytes : KBytes) (value : Table) : Except MetadataError Unit := do
+private def checkCompression (expectedCodec : Nat) (bytes : KBytes) (value : Table) : Except MetadataError Unit := do
   let some compression ← (bodyCompression bytes value).mapError .metadata | throw .missingCompression
   -- Message.fbs defaults an omitted codec to LZ4_FRAME and method to BUFFER.
   let codec ← (scalar bytes compression 0 1).mapError .metadata
-  if codec ≠ 1 then throw (.unsupportedCodec codec)
+  if codec ≠ expectedCodec then throw (.unsupportedCodec codec)
   let method ← (scalar bytes compression 1 1).mapError .metadata
   if method ≠ 0 then throw (.unsupportedMethod method)
 
-/-- Read the original nodes and wire descriptors of a V5 BUFFER/ZSTD batch.
-Cardinality is checked before enumerating either vector. -/
-public def readMetadata (limits : Limits) (fields : List Field) (bytes : KBytes) :
+private def readMetadataFor (codec : Nat) (limits : Limits) (fields : List Field) (bytes : KBytes) :
     Except MetadataError Metadata := do
   let (tag, payload, bodyLength) ← (compressedMessageParts limits bytes).mapError .metadata
   if tag ≠ 3 then throw (.metadata (.unsupported (.messageKind tag)))
@@ -1120,7 +1118,7 @@ public def readMetadata (limits : Limits) (fields : List Field) (bytes : KBytes)
   if fields.length > limits.fields || vectors.nodeCount > limits.fields then
     throw (.metadata (.limit .fields))
   if vectors.nodeCount ≠ fields.length then throw (.nodeCount fields.length vectors.nodeCount)
-  checkCompression bytes payload
+  checkCompression codec bytes payload
   (emptyVector bytes payload 4 8 8 .variadicBuffers).mapError .metadata
   let expected := (fields.map fun field => match field.type with
     | .int32 => 2
@@ -1129,6 +1127,16 @@ public def readMetadata (limits : Limits) (fields : List Field) (bytes : KBytes)
   let nodes ← ((List.range vectors.nodeCount).mapM (readNodeAt bytes vectors.nodeFirst)).mapError .metadata
   let buffers ← ((List.range vectors.bufferCount).mapM (readBufferAt bytes vectors.bufferFirst)).mapError .metadata
   return ⟨⟨vectors.rowCount, nodes, buffers⟩, bodyLength⟩
+
+/-- Read the original nodes and descriptors of a flat V5 BUFFER/ZSTD record. -/
+public def readMetadata (limits : Limits) (fields : List Field) (bytes : KBytes) :
+    Except MetadataError Metadata :=
+  readMetadataFor 1 limits fields bytes
+
+/-- Read the original nodes and descriptors of a flat V5 BUFFER/LZ4_FRAME record. -/
+public def readLz4Metadata (limits : Limits) (fields : List Field) (bytes : KBytes) :
+    Except MetadataError Metadata :=
+  readMetadataFor 0 limits fields bytes
 
 end BodyCompression
 

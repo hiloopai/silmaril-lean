@@ -147,19 +147,25 @@ structure BuffersWire (limits : Limits) (body : KBytes) (wires : List Buffer)
   expandedBound : (buffers.map (·.bytes.len)).sum ≤ limits.expandedBytes
 
 /-- Consume exactly the buffers required by each primitive field. -/
-def nextColumn : FieldType → List ExpandedBuffer → Option (Body.ColumnBuffers × List ExpandedBuffer)
-  | .int32, validity :: data :: rest => some (.int32 validity.bytes data.bytes, rest)
+def nextColumnUsing {Buffer : Type} (bytes : Buffer → KBytes) :
+    FieldType → List Buffer → Option (Body.ColumnBuffers × List Buffer)
+  | .int32, validity :: data :: rest => some (.int32 (bytes validity) (bytes data), rest)
   | .utf8, validity :: offsets :: data :: rest =>
-    some (.utf8 validity.bytes offsets.bytes data.bytes, rest)
+    some (.utf8 (bytes validity) (bytes offsets) (bytes data), rest)
   | _, _ => none
 
+abbrev nextColumn := nextColumnUsing ExpandedBuffer.bytes
+
 /-- The reused typed column relation over the expanded descriptor view. -/
-def ColumnsWire : List Field → List FieldNode → List ExpandedBuffer → List Column → Prop
+def ColumnsWireUsing {Buffer : Type} (bytes : Buffer → KBytes) :
+    List Field → List FieldNode → List Buffer → List Column → Prop
   | [], [], [], [] => True
   | field :: fields, node :: nodes, buffers, column :: columns =>
-    ∃ physical rest, nextColumn field.type buffers = some (physical, rest) ∧
-      Body.ColumnWire node physical column ∧ ColumnsWire fields nodes rest columns
+    ∃ physical rest, nextColumnUsing bytes field.type buffers = some (physical, rest) ∧
+      Body.ColumnWire node physical column ∧ ColumnsWireUsing bytes fields nodes rest columns
   | _, _, _, _ => False
+
+abbrev ColumnsWire := ColumnsWireUsing ExpandedBuffer.bytes
 
 structure BatchWire (limits : Limits) (schema record body : KBytes) (observed : Observed) : Prop where
   schemaExact : readSchema limits.observation.ipc schema = .ok observed.fields
@@ -252,14 +258,17 @@ def expandBuffers (limits : Limits) (body : KBytes) :
     let buffers ← expandBuffers limits body (index + 1) rest
     return buffer :: buffers
 
-def readColumns : Nat → List Field → List FieldNode → List ExpandedBuffer → Except Error (List Column)
+def readColumnsUsing {Buffer : Type} (bytes : Buffer → KBytes) :
+    Nat → List Field → List FieldNode → List Buffer → Except Error (List Column)
   | _, [], [], [] => .ok []
   | index, field :: fields, node :: nodes, buffers => do
-    let some (physical, rest) := nextColumn field.type buffers | throw (.column index (.malformed .batchLayout))
+    let some (physical, rest) := nextColumnUsing bytes field.type buffers | throw (.column index (.malformed .batchLayout))
     let column ← (Body.readColumn node physical).mapError (.column index)
-    let columns ← readColumns (index + 1) fields nodes rest
+    let columns ← readColumnsUsing bytes (index + 1) fields nodes rest
     return column :: columns
   | index, _, _, _ => .error (.column index (.malformed .batchLayout))
+
+abbrev readColumns := readColumnsUsing ExpandedBuffer.bytes
 
 def checkBodyExtent (declared actual : Nat) : Except Arrow.Error Unit :=
   if declared > actual then .error (.malformed .truncated)
