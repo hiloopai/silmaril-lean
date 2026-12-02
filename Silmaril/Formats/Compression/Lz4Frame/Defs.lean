@@ -67,10 +67,12 @@ def Header.bytes (header : Header) : List UInt8 :=
 
 def Header.maximum (header : Header) : Nat := blockMaximum header.blockDescriptor
 
-def Header.Valid (header : Header) : Prop :=
-  flagsValid header.flags = true ∧ 0 < header.maximum ∧
+def Header.ValidWith (valid : UInt8 → Bool) (header : Header) : Prop :=
+  valid header.flags = true ∧ 0 < header.maximum ∧
     header.sizeBytes.length = (if bit header.flags 3 then 8 else 0) ∧
     header.check = headerChecksum header.descriptor
+
+def Header.Valid (header : Header) : Prop := Header.ValidWith flagsValid header
 
 def Header.SizeAgrees (header : Header) (expected : Nat) : Prop :=
   bit header.flags 3 = true → KBytes.leVal header.sizeBytes = expected
@@ -137,11 +139,12 @@ def cut (count : Nat) (input : List UInt8) :
     .ok ⟨(front, input.drop count), exact, (List.take_append_drop count input).symm⟩
   else .error .truncated
 
-def readHeader : (input : List UInt8) →
-    Except Error {parsed : Header × List UInt8 // input = parsed.1.bytes ++ parsed.2 ∧ parsed.1.Valid}
+def readHeaderWith (valid : UInt8 → Bool) : (input : List UInt8) →
+    Except Error {parsed : Header × List UInt8 //
+      input = parsed.1.bytes ++ parsed.2 ∧ Header.ValidWith valid parsed.1}
   | a :: b :: c :: d :: flags :: bd :: rest => do
     if magicOk : [a, b, c, d] = magic then
-      if flagsOk : flagsValid flags = true then
+      if flagsOk : valid flags = true then
         if bdOk : 0 < blockMaximum bd then
           let size ← cut (if bit flags 3 then 8 else 0) rest
           match suffix : size.val.2 with
@@ -160,6 +163,10 @@ def readHeader : (input : List UInt8) →
       else throw .flags
     else throw .magic
   | _ => .error .truncated
+
+def readHeader : (input : List UInt8) →
+    Except Error {parsed : Header × List UInt8 // input = parsed.1.bytes ++ parsed.2 ∧ parsed.1.Valid} :=
+  readHeaderWith flagsValid
 
 /-- Read one nonterminal size word's payload and its optional checksum. -/
 def readBlock (header : Header) (word tail : List UInt8) (width : word.length = 4)

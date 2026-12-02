@@ -48,4 +48,14 @@ def decode (history : List UInt8) (bounds : Bounds) (input : List UInt8) :
   let block ← Lz4Raw.parse bounds input |>.mapError .parse
   expand (recent history) block
 
+/-- Decode a complete raw block when only an output cap is known. The frame
+layer supplies the exact compressed slice, while the block grammar determines
+the decoded length. -/
+def decodeBounded (history : List UInt8) (compressedSize outputCap : Nat)
+    (input : List UInt8) : Except Error (List UInt8) := do
+  let bounds : Lz4Raw.Bounds :=
+    ⟨compressedSize, compressedSize, outputCap, outputCap⟩
+  let block ← Lz4Raw.Internal.parseWith false bounds input |>.mapError .parse
+  expand (recent history) block
+
 end Silmaril.Formats.Compression.Lz4Raw.History
