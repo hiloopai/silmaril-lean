@@ -2095,12 +2095,26 @@ The continuation cannot jump back to its own label.
   - Repeated pure calls (`ShapeSrc.pureReuse`, `ShapeComp.pureReuse`): in
     `let b = f(s) in K[f(s)]` with `f` declared pure, the repeated call is
     natively `b` (`pure_reuse`, by `letBeta` on both sides), anywhere in the
-    continuation, e.g. as a request argument after effects. Compound pure
-    payloads are not covered yet: inspecting the payload of `f(s) : A + B`
-    with compound `A` needs a closure step pinning `f(s)` to a symbolic
-    injection `inl (shape symbol)`, while every closure pin today is an
-    injection of a variable (`ShapeK`), on which the control-tree pruning
-    (`rnd`, `termQ_rnd`, `keysOK_of_size`) relies.
+    continuation, e.g. as a request argument after effects. This does not
+    cover compound pure payloads.
+  - Symbolic pins (proof-level, `ShapeTreeProofs.SCtx`): a closure separate
+    from the legacy `PCtx`, whose variable-injection pins (`ShapeK`) the
+    control-tree pruning (`rnd`, `termQ_rnd`, `keysOK_of_size`) still relies
+    on. An `SCtx` is a path of requests and pins
+    `case f(a) of inl p ⇒ dispatch p at s ⇒ K[s] | inr _ ⇒ R`, where the
+    payload `p : A` of a declared-pure `f` is opened at a shape `s` and every
+    other shape and the other summand are carried. `known_subst` reads any
+    later call `f(a)` whose key, transported through the later requests and
+    shape extensions, is a known pin: it is replaced by the reconstructed
+    whole tagged symbol `inl (s.symbol)` in the same branch, without a new
+    query. `desc` descends from validity of the filled programs to equal
+    runs at a separated environment and any admissible choice compatible
+    with the path (`compat`). Only the `inl` pin is implemented; this is not
+    yet wired into the `ShapeTree` comparator, so there is no completeness
+    theorem for compound pure payloads. `ShapeTree.Pin.Example` is a fixed
+    regression: under `pick(x) = inl (a, b)` and after `r ← get(x)`,
+    re-testing `pick(x)` is natively `keep(b)`; re-testing `pick(r)`, on a
+    reply that may alias `x`, is a different key and separates.
   - Compound input slots (`ShapeTree.Open`): `OpenPair` is a witness for
     comparing two source terms whose context has compound slots: at chosen
     non-atom slots, both terms are exchanged (`exchangeFun`, now in the
@@ -2141,7 +2155,8 @@ The continuation cannot jump back to its own label.
   [Aborts on empty replies](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/ShapeTree/Abort/Thms.lean) ·
   [Bound Boolean pure result](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/ShapeTree/PureBind/Thms.lean) ·
   [Compound input slots](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/ShapeTree/Open/Thms.lean) ·
-  [Earlier compound input](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/ShapeTree/Open/Example/Thms.lean)
+  [Earlier compound input](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/ShapeTree/Open/Example/Thms.lean) ·
+  [Pinned compound payload](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/ShapeTree/Pin/Example/Thms.lean)
 - Named free contexts, over any name type, are handled through closing; every
   primitive is still effectful. `Stop.Named.NamedValid` is the existing named
   LetIter validity `RepairedNamedLocallySmallValidity` of the embedded
