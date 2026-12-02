@@ -3,6 +3,10 @@ module
 import Silmaril.Logic.Milawa.Level11.Mixed.Thms
 import Silmaril.Logic.Milawa.Level9.Mixed.Thms
 import Silmaril.Logic.Milawa.Level10.Mixed.Thms
+import Silmaril.Logic.Milawa.Level11.Waterfall.Thms
+import Silmaril.Logic.Milawa.Level11.Rewrite.Conditional.TacticPlan.Thms
+import Silmaril.Logic.Milawa.ClauseRewrite.Live.Thms
+import Silmaril.Logic.Milawa.ClauseRewrite.Live.GroundRuntime.Thms
 meta import Silmaril.Logic.Milawa.Level11.Mixed.Defs
 
 namespace Silmaril.Milawa.Level11.Mixed.GroundScopeTests
@@ -23,12 +27,13 @@ private def ctx : Context :=
 private def ax (f : Formula) : Core := .node .axiom f [] (.inherited (.inherited
   (.inherited (.inherited (.inherited (.inherited .none))))))
 
-private def input (core : Core) : Appeal :=
-  ⟨"LEVEL11.PROOFP", core.claim, [], some ⟨[], [world], core⟩⟩
+private def input (core : Core) (selectedWorld : World := world) : Appeal :=
+  ⟨"LEVEL11.PROOFP", core.claim, [], some ⟨[], [selectedWorld], core⟩⟩
 
-private def tacticInput (tactic : Tactic) (old current : Goals) (root : Formula) : Appeal :=
+private def tacticInput (tactic : Tactic) (old current : Goals) (root : Formula)
+    (selectedWorld : World := world) : Appeal :=
   input (.node Envelope.localMethod root (current.map (ax ∘ claim))
-    (.skeleton (.step current tactic (.original old))))
+    (.skeleton (.step current tactic (.original old)))) selectedWorld
 
 private def unchanged : Level10.Live.Plan :=
   ⟨⟨[overflow], [overflow], "DEFAULT", []⟩, none⟩
@@ -76,9 +81,6 @@ private def waterfallUnder : Appeal := tacticInput
 #guard proofp ctx (tacticInput (waterfall "CREWRITE-ONCE" (.crewrite closesUnder .nil))
   [[under]] [] (literal under))
 
--- These direct inputs reach the repair. Nested additions keep the scope gate.
-#guard Rewrite.groundInScope [world] 1 "DEFAULT" [overflow]
-#guard !(Rewrite.groundInScope [world] 1 "DEFAULT" [unary "F" under])
 #guard (Waterfall.recompute ctx [world] (request "UREWRITE") [original]).isNone
 #guard (Waterfall.recompute ctx [world] (request "CREWRITE") [[overflow]]).isNone
 #guard (Waterfall.recompute ctx [world] (request "CREWRITE-ONCE") [[overflow]]).isNone
@@ -95,6 +97,118 @@ example (accepted : proofp ctx waterfallUnder = true) :
     ∃ proof, Level1.level.Accepts ctx proof (literal under) :=
   check_witness (input := waterfallUnder) (accepts_iff.mpr ⟨accepted, rfl⟩)
 
+private def top := Term.quote (.nat 1073741823)
+private def below := Term.quote (.nat 1073741822)
+private def inc (arg : Term) := call2 "+" arg (.quote (.nat 1))
+private def x := Term.var "X"
+private def increment : Definition := ⟨"INC", ["X"], inc x⟩
+private def shadow : Definition := ⟨"INC", ["X"], x⟩
+private def lazy : Definition := ⟨"LAZY", ["X"], ifTerm trueTerm x (inc x)⟩
+private def eager : Definition :=
+  ⟨"EAGER", ["X"], call2 "ABSENT" (.call "MISSING" .nil) (inc x)⟩
+private def toAdd : Rule := ⟨"TO-ADD", "OUTSIDE", [], "IFF", unary "G" x, inc x, [], []⟩
+private def relief : Rule :=
+  ⟨"RELIEVE-ADD", "OUTSIDE", [⟨inc x, .never, false, 0⟩], "IFF", unary "H" x, x, [], []⟩
+private def rules : Theory :=
+  .node "G" .empty (.node "H" .empty .empty [("OUTSIDE", [relief])]) [("OUTSIDE", [toAdd])]
+private def nestedWorld : World :=
+  { world with
+    depth := 2, urwn := 2, rlimit := 1, blimit := 1, liftlimit := 1, splitlimit := 1
+    defs := [increment, shadow, lazy, eager], theories := [("DEFAULT", rules), ("DEFAULT", .empty)] }
+private def nestedCtx : Context :=
+  { ctx with
+    arities := ctx.arities ++ [("INC", 1), ("LAZY", 1), ("EAGER", 1), ("ABSENT", 2),
+      ("MISSING", 0), ("G", 1), ("H", 1), ("-", 2)]
+    axioms := ctx.axioms ++ nestedWorld.defs.map Definition.equation
+    theorems := ctx.theorems ++ [toAdd.formula, relief.formula] }
+
+private def fastPlan (before prime : Clause) : Level10.Live.Plan := ⟨⟨before, prime, "DEFAULT", []⟩, none⟩
+private def forwardInput (term : Term) : Appeal :=
+  tacticInput (.urewriteFirst selected .fast) [[term]] [[trueTerm]] (literal term) nestedWorld
+private def closeInput (term : Term) : Appeal :=
+  tacticInput (.crewriteFirst 1 (.live (fastPlan [term] []))) [[term]] [] (literal term) nestedWorld
+
+-- These reach arithmetic through recursive arguments, NFIX, a substituted
+-- definition body, the selected IF arm, a lambda, and an ordinary rule RHS.
+private def admitted : List Term :=
+  [inc (call2 "-" top (.quote (.nat 1))), inc (.quote (.cons .truth .nil)),
+    unary "INC" below, unary "LAZY" top,
+    .lambda ["X"] (inc x) (.cons below .nil), unary "G" below, unary "H" below]
+
+#guard worldsOk nestedCtx [nestedWorld]
+#guard admitted.all (proofp nestedCtx ∘ closeInput)
+#guard admitted.dropLast.all (proofp nestedCtx ∘ forwardInput)
+#guard proofp nestedCtx (tacticInput (.urewriteAll selected .fast) [[unary "INC" below]]
+  [[trueTerm]] (literal (unary "INC" below)) nestedWorld)
+#guard proofp nestedCtx (tacticInput (.crewriteAll 1 [.live (fastPlan [unary "INC" below] [])])
+  [[unary "INC" below]] [] (literal (unary "INC" below)) nestedWorld)
+#guard proofp nestedCtx (tacticInput
+  (waterfall "CREWRITE" (.crewrite (fastPlan [unary "INC" below] []) .nil))
+  [[unary "INC" below]] [] (literal (unary "INC" below)) nestedWorld)
+#guard proofp nestedCtx (tacticInput
+  (waterfall "UREWRITE" (.urewrite [unary "INC" below] ⟨"DEFAULT", .fast⟩
+    (.cons (Waterfall.stop [trueTerm]) .nil)))
+  [[unary "INC" below]] [[trueTerm]] (literal (unary "INC" below)) nestedWorld)
+
+-- Only the first definition with this name is evaluated.
+#guard proofp nestedCtx (tacticInput (.crewriteFirst 1 (.live (fastPlan [unary "INC" top] [])))
+  [[unary "INC" top]] [] (literal (unary "INC" top)) { nestedWorld with defs := nestedWorld.defs.reverse })
+
+private def closedPair (term : Term) : Clause := [term, unary "NOT" term]
+private def splitAfter (tags : List String) (row : Clause) (fast : Bool := true) : Waterfall.Extras :=
+  { request "NOLIFT-SPLIT" with
+    records := .cons (.node "SPLIT" row (Waterfall.splitExtras ⟨false, 1, 1⟩) .nil) .nil
+    strategy := (tags ++ ["NOLIFT-SPLIT"]).foldr (fun name tail => .cons (.symbol name) tail) .nil
+    cfast := fast
+    ufast := fast }
+private def splitInput (tags : List String) (row : Clause) (fast : Bool := true) : Appeal :=
+  tacticInput (.waterfall (splitAfter tags row fast)) [row] [] (claim row) nestedWorld
+
+private def contexts := [nestedWorld]
+private def live := Level9.Mixed.worldContext nestedCtx contexts 1
+private def ordinaryMiss := closedPair (unary "EAGER" below)
+private def hardRows : List Clause :=
+  [unary "INC" top, unary "G" top, unary "EAGER" top].map closedPair
+private def rewriteTags := ["UREWRITE", "CREWRITE", "CREWRITE-ONCE"]
+
+-- The same suffix can close each row. EAGER misses below the bound and
+-- reaches its second argument after that first argument misses.
+#guard proofp nestedCtx (splitInput [] ordinaryMiss)
+#guard [false, true].all fun fast =>
+  (rewriteTags.all (fun tag => proofp nestedCtx (splitInput [tag] ordinaryMiss fast))) &&
+    Rewrite.Conditional.TacticPlan.make nestedCtx contexts 1 "DEFAULT" fast ordinaryMiss ==
+      some (.failed ordinaryMiss)
+#guard hardRows.all fun row =>
+  proofp nestedCtx (splitInput [] row) &&
+    (Level9.Live.compute live contexts 1 "DEFAULT" row).isNone &&
+    (Level10.Live.compute live contexts 1 (fastPlan row [])).isNone &&
+    [false, true].all (fun fast => rewriteTags.all fun tag =>
+      (Waterfall.recompute nestedCtx contexts (splitAfter [tag] row fast) [row]).isNone &&
+        !(proofp nestedCtx (splitInput [tag] row fast)))
+
+-- In the conditional engines the matched rule hypothesis is reached too.
+private def hardHyp := closedPair (unary "H" top)
+#guard proofp nestedCtx (splitInput ["UREWRITE"] hardHyp)
+#guard (Level10.Live.compute live contexts 1 (fastPlan hardHyp [])).isNone
+#guard !(proofp nestedCtx (splitInput ["CREWRITE"] hardHyp))
+#guard !(proofp nestedCtx (splitInput ["CREWRITE-ONCE"] hardHyp))
+
+example (accepted : proofp nestedCtx (closeInput (unary "INC" below)) = true) :
+    ∃ proof, Level1.level.Accepts nestedCtx proof (literal (unary "INC" below)) :=
+  check_witness (input := closeInput (unary "INC" below)) (accepts_iff.mpr ⟨accepted, rfl⟩)
+
 #print axioms check_witness
+#print axioms ClauseRewrite.Live.GroundRuntime.attemptArgs_join
+#print axioms ClauseRewrite.Live.GroundRuntime.attempt_add
+#print axioms ClauseRewrite.Live.GroundRuntime.attempt_call
+#print axioms ClauseRewrite.Live.GroundRuntime.attempt_if
+#print axioms ClauseRewrite.Live.GroundRuntime.attempt_lambda
+#print axioms ClauseRewrite.Live.tryGround_attempt
+#print axioms ClauseRewrite.Live.relieveHyp_ground_abort
+#print axioms Rewrite.Conditional.TacticPlan.failed_spec
+#print axioms Waterfall.scan_crewrite_abort
+#print axioms Waterfall.scan_crewrite_fail
+#print axioms Waterfall.scan_urewrite_abort
+#print axioms Waterfall.scan_urewrite_unchanged
 
 end Silmaril.Milawa.Level11.Mixed.GroundScopeTests

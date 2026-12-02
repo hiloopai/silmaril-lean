@@ -20,6 +20,32 @@ theorem urewrite_zero (ctrl : Control) (term : Term) (iffp : Bool) :
   rw [urewrite.eq_def]
   rfl
 
+/-- Reached evaluation of a nonconstant ground term preserves the adapter's
+outer abort or ordinary miss. A value yields the exact GROUND trace when the
+result term changes. -/
+theorem tryGround_attempt {ctrl : Control} (box : Level8.Hypbox) (term : Term) (iffp : Bool)
+    (unquoted : ∀ value, term ≠ .quote value)
+    (depth : 0 < ctrl.world.depth) (enabled : noexec ctrl term = false)
+    (spine : definitionSpine ctrl.world ctrl.ctx = true) (defs : Level8.Ground.definitionsGuard ctrl.ctx = true)
+    (closed : term.wellFormed ctrl.ctx.hasArity (fun _ => false) = true) :
+    tryGround ctrl box term iffp =
+      (GroundRuntime.attempt ctrl.ctx ctrl.world.depth term).map fun value =>
+        value.bind fun value =>
+          let rhs := Level8.Ground.resultTerm iffp value
+          if rhs == term then none else some (.ground ⟨box, term, rhs, iffp⟩ ctrl.world.depth) :=
+  Proofs.tryGround_attempt box term iffp unquoted depth enabled spine defs closed
+
+/-- Once ground relief is reached, an evaluator abort ends the hypothesis
+attempt before assumption lookup, backchaining or forcing. -/
+theorem relieveHyp_ground_abort {ctrl : Control} {assms : Assumptions} {rlimit blimit : Nat}
+    {stack : List Ancestor} {rule : Rule} {hyp : Hypothesis} {goal : Term} {cache : Cache}
+    (noDecision : ∀ trace, cache.lookup goal true = some trace →
+      trace.header.rhs ≠ Level8.truthTerm ∧ trace.header.rhs ≠ Level8.nilTerm)
+    (ground : goal.wellFormed (fun _ _ => true) (fun _ => false) = true)
+    (aborted : tryGround ctrl assms.box goal true = none) :
+    relieveHyp ctrl assms rlimit blimit stack rule hyp goal cache = none :=
+  Proofs.relieveHyp_ground_abort noDecision ground aborted
+
 /-- A reached quoted-natural addition produces the exact GROUND trace
 below the 30-bit bound and a hard error at or above the bound. -/
 theorem tryGround_quoted_add {ctrl : Control} (box : Level8.Hypbox) (a b : Nat) (iffp : Bool)

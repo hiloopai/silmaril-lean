@@ -287,8 +287,9 @@ errors. Conditional slow comparison uses the typed StepRecord
 projection. Fast summaries come from the supported slow data, with general
 fast evaluator correspondence still pending. The selected world's definition
 spine is used for supported ground evaluation. WATERFALL's conditional
-strategies use a checked constructor with an explicit FAIL decision and
-a shared scope gate for GROUND inputs beyond direct quoted-natural addition.
+strategies use a checked constructor with an explicit FAIL decision.
+Reached ordinary GROUND hard errors abort the computation before that
+decision. [GROUND outcomes](milawa-level11-waterfall.md#ground-outcomes)
 [Constructor and recursive routing](milawa-level11-waterfall.md#conditional-plan-constructor)
 [Live producer #7111][live-producer] ·
 [Remaining source recurrences](milawa-live-rewrite.md#remaining-source-recurrences) ·

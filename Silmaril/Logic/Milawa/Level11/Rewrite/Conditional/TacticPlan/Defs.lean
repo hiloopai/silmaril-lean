@@ -29,13 +29,10 @@ def classify (plan : Level10.Live.Plan) : Plan :=
   if plan.fields.prime.reverse == plan.fields.original then .failed plan.fields.original
   else .live plan
 
-abbrev inScope := Rewrite.groundInScope
-
 /-- An unsupported sweep or uncertifiable record yields NONE. A genuine
 no-progress observation yields the source's FAIL plan. -/
 def make (ctx : Context) (worlds : List World) (index : Nat) (theory : String)
     (fast : Bool) (original : Clause) : Option Plan := do
-  if !inScope worlds index theory original then none else
   let live := Level9.Mixed.worldContext ctx worlds index
   let batch ← Level10.Live.compute live worlds index (seed original theory)
   let plan ← project original theory fast batch

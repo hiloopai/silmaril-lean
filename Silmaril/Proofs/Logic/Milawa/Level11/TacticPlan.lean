@@ -33,12 +33,10 @@ theorem make_spec {ctx : Context} {worlds : List World} {index : Nat} {theory : 
     {fast : Bool} {original : Clause} {out : Plan} :
     make ctx worlds index theory fast original = some out ↔
       let live := Level9.Mixed.worldContext ctx worlds index
-      inScope worlds index theory original = true ∧
       ∃ batch plan, Level10.Live.compute live worlds index (seed original theory) = some batch ∧
         project original theory fast batch = some plan ∧
         (Plan.live plan).sourceOk live worlds index = true ∧ classify plan = out := by
-  cases scope : inScope worlds index theory original <;>
-    simp [make, scope, Option.bind_eq_bind, Option.bind_eq_some_iff]
+  simp [make, Option.bind_eq_bind, Option.bind_eq_some_iff]
 
 theorem failed_spec {ctx : Context} {worlds : List World} {index : Nat} {theory : String}
     {fast : Bool} {original failed : Clause}
@@ -48,7 +46,7 @@ theorem failed_spec {ctx : Context} {worlds : List World} {index : Nat} {theory 
       project original theory fast batch = some plan ∧
       (Plan.live plan).sourceOk live worlds index = true ∧
       plan.fields.prime.reverse = original ∧ failed = original := by
-  obtain ⟨_, batch, plan, computed, projected, accepted, classified⟩ := make_spec.mp made
+  obtain ⟨batch, plan, computed, projected, accepted, classified⟩ := make_spec.mp made
   have originalEq := congrArg Level10.PlanFields.original (project_spec projected).1
   by_cases progress : plan.fields.prime.reverse = plan.fields.original
   · have failedEq : plan.fields.original = failed := by simpa [classify, progress] using classified
@@ -62,7 +60,7 @@ theorem progressed_spec {ctx : Context} {worlds : List World} {index : Nat} {the
     plan.fields.original = original ∧ plan.fields.theoryName = theory ∧
       plan.fields.prime.reverse ≠ original ∧
       (Plan.live plan).sourceOk (Level9.Mixed.worldContext ctx worlds index) worlds index = true := by
-  obtain ⟨_, _, candidate, _, projected, accepted, classified⟩ := make_spec.mp made
+  obtain ⟨_, candidate, _, projected, accepted, classified⟩ := make_spec.mp made
   have originalEq := congrArg Level10.PlanFields.original (project_spec projected).1
   have theoryEq := congrArg Level10.PlanFields.theoryName (project_spec projected).1
   by_cases progress : candidate.fields.prime.reverse = candidate.fields.original

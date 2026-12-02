@@ -1,7 +1,6 @@
 module
 
 public import Silmaril.Logic.Milawa.Level11.Rewrite.Defs
-public import Silmaril.Logic.Milawa.Level11.Rewrite.Ground.Defs
 public import Silmaril.Logic.Milawa.Level9.Mixed.Defs
 public import Silmaril.Logic.Milawa.ClauseRewrite.Live.Record.Defs
 
@@ -30,10 +29,8 @@ abbrev AllMode := Mode (List (List TraceRecord))
 
 def compute (ctx : Context) (worlds : List World) (selection : Selection) (original : Clause) :
     Option Level9.Live.Computation :=
-  if groundInScope worlds selection.worldIndex selection.theoryName original then
-    Level9.Live.compute (worldContext ctx worlds selection.worldIndex) worlds selection.worldIndex
-      selection.theoryName original
-  else none
+  Level9.Live.compute (worldContext ctx worlds selection.worldIndex) worlds selection.worldIndex
+    selection.theoryName original
 
 def forwardOk (live : Context) (computed : Level9.Live.Computation) (original result : Clause) : Bool :=
   (clauseFormula original).any fun goal =>

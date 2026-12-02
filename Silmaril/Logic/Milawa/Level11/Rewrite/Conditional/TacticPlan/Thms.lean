@@ -23,7 +23,6 @@ theorem make_spec {ctx : Context} {worlds : List World} {index : Nat} {theory : 
     {fast : Bool} {original : Clause} {out : Plan} :
     make ctx worlds index theory fast original = some out ↔
       let live := Level9.Mixed.worldContext ctx worlds index
-      inScope worlds index theory original = true ∧
       ∃ batch plan, Level10.Live.compute live worlds index (seed original theory) = some batch ∧
         project original theory fast batch = some plan ∧
         (Plan.live plan).sourceOk live worlds index = true ∧ classify plan = out :=
