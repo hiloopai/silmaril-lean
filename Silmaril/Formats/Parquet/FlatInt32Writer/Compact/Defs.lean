@@ -101,8 +101,9 @@ def leafAnnotated (annotation : LeafAnnotation) (column : ColumnIndex) : Write U
 
 def leaf (column : ColumnIndex) : Write Unit := leafAnnotated .unannotated column
 
-/-- The flat PLAIN chunk shape is common to the fixed-width physical writers. -/
-def chunkFor (physical : Int) (rows : Nat) (column : ColumnIndex) : Write Unit := do
+/-- Serialize a PLAIN chunk whose stored span and expanded size include its page headers. -/
+def chunkWith (physical codec : Int) (rows : Nat) (column : ColumnIndex) (expanded : Nat) :
+    Write Unit := do
   field 2 6
   integer .i64 0
   field 1 12
@@ -116,11 +117,11 @@ def chunkFor (physical : Int) (rows : Nat) (column : ColumnIndex) : Write Unit :
   listHeader 8 1
   text column.name
   field 1 5
-  integer .i32 0
+  integer .i32 codec
   field 1 6
   integer .i64 rows
   field 1 6
-  integer .i64 column.size
+  integer .i64 expanded
   field 1 6
   integer .i64 column.size
   field 2 6
@@ -128,31 +129,38 @@ def chunkFor (physical : Int) (rows : Nat) (column : ColumnIndex) : Write Unit :
   octet 0
   octet 0
 
+def chunkFor (physical : Int) (rows : Nat) (column : ColumnIndex) : Write Unit :=
+  chunkWith physical 0 rows column column.size
+
 def chunk (rows : Nat) (column : ColumnIndex) : Write Unit := chunkFor 1 rows column
 
 structure TypedColumnIndex where
   physical : Int
   column : ColumnIndex
 
-/-- Serialize one flat row group with a physical type at each chunk position. -/
-def groupTyped (rows : Nat) (columns : List TypedColumnIndex) : Write Unit := do
+def groupWith {α : Type} (writeChunk : Nat → α → Write Unit) (expandedSize : α → Nat)
+    (rows : Nat) (columns : List α) : Write Unit := do
   field 1 9
   listHeader 12 columns.length
-  for column in columns do chunkFor column.physical rows column.column
+  for column in columns do writeChunk rows column
   field 1 6
-  let size : Nat := (columns.map (·.column.size)).sum
-  integer .i64 size
+  integer .i64 (columns.map expandedSize).sum
   field 1 6
   integer .i64 rows
   octet 0
+
+/-- Serialize one flat row group with a physical type at each chunk position. -/
+def groupTyped (rows : Nat) (columns : List TypedColumnIndex) : Write Unit :=
+  groupWith (fun count column => chunkFor column.physical count column.column)
+    (·.column.size) rows columns
 
 def groupFor (physical : Int) (rows : Nat) (columns : List ColumnIndex) : Write Unit :=
   groupTyped rows (columns.map fun column => ⟨physical, column⟩)
 
 def group (rows : Nat) (columns : List ColumnIndex) : Write Unit := groupFor 1 rows columns
 
-def Internal.footerGroupsTyped (leaves : List (Write Unit))
-    (groups : List (Nat × List TypedColumnIndex)) : Write Unit := do
+def Internal.footerGroupsWith {α : Type} (writeGroup : Nat → List α → Write Unit)
+    (leaves : List (Write Unit)) (groups : List (Nat × List α)) : Write Unit := do
   field 1 5
   integer .i32 1
   field 1 9
@@ -163,8 +171,17 @@ def Internal.footerGroupsTyped (leaves : List (Write Unit))
   integer .i64 (groups.map Prod.fst).sum
   field 1 9
   listHeader 12 groups.length
-  for (rows, chunks) in groups do groupTyped rows chunks
+  for (rows, chunks) in groups do writeGroup rows chunks
   octet 0
+
+def Internal.footerGroupsTyped (leaves : List (Write Unit))
+    (groups : List (Nat × List TypedColumnIndex)) : Write Unit :=
+  footerGroupsWith groupTyped leaves groups
+
+/-- Encode a bounded footer using the supplied ordered chunk serialization. -/
+def encodeGroupsWith {α : Type} (limit : Nat) (leaves : List (Write Unit))
+    (writeGroup : Nat → List α → Write Unit) (groups : List (Nat × List α)) : Except Error Bytes :=
+  ((Internal.footerGroupsWith writeGroup leaves groups).run ⟨limit, .empty⟩).map (·.2.bytes)
 
 def Internal.tagGroups (physical : Int) (groups : List (Nat × List ColumnIndex)) :
     List (Nat × List TypedColumnIndex) :=

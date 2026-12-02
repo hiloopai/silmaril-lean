@@ -155,7 +155,7 @@ theorem convert_source_error {ipc : Arrow.Limits} {limits : Limits} {input : KBy
     (fits : input.len ≤ limits.writer.maxInputBytes)
     (failed : Arrow.TimestampStream.Ordered.read ipc input = .error cause) :
     convert ipc limits input = .error (.source cause) := by
-  simp [convert, Nat.not_lt.mpr fits, failed, Except.mapError, Bind.bind, Except.bind]
+  simp [convert, readSource, Nat.not_lt.mpr fits, failed, Except.mapError, Bind.bind, Except.bind]
 
 theorem convert_readback {ipc : Arrow.Limits} {limits : Limits} {input : KBytes} {wire : Bytes}
     (written : convert ipc limits input = .ok wire) :
@@ -168,13 +168,14 @@ theorem convert_readback {ipc : Arrow.Limits} {limits : Limits} {input : KBytes}
         .ok ⟨projection.schema, projection.trace (readbackLimits limits)⟩ ∧
       (projection.trace (readbackLimits limits)).termination = .eos ∧
       Leaf.Projection.ToIpc.observation (projection.trace (readbackLimits limits)) = source := by
-  unfold convert at written
-  split at written
-  · contradiction
-  · obtain ⟨source, accepted, emitted⟩ := bind_ok written
-    have read := mapError_ok accepted
-    obtain ⟨_, start, schema, frames⟩ := (Arrow.TimestampStream.Ordered.read_iff _ _ _).mp read
-    obtain ⟨projection, footer, observed, eos, same⟩ := emit_readback emitted
-    exact ⟨source, projection, start, read, schema, frames, footer, observed, eos, same⟩
+  obtain ⟨source, accepted, emitted⟩ := bind_ok written
+  have read : Arrow.TimestampStream.Ordered.read ipc input = .ok source := by
+    unfold readSource at accepted
+    split at accepted
+    · contradiction
+    · exact mapError_ok accepted
+  obtain ⟨_, start, schema, frames⟩ := (Arrow.TimestampStream.Ordered.read_iff _ _ _).mp read
+  obtain ⟨projection, footer, observed, eos, same⟩ := emit_readback emitted
+  exact ⟨source, projection, start, read, schema, frames, footer, observed, eos, same⟩
 
 end Silmaril.Proofs.Formats.Parquet.Timestamp.FromIpc.Ordered

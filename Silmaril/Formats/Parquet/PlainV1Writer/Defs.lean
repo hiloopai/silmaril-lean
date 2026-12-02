@@ -77,11 +77,15 @@ def Input.header (input : Input) : Page.Header :=
 
 /-- Emit a fixed Compact PageHeader shape. The inline i32 fields have delta
 one, and the V1 struct has delta two after compressed_page_size. -/
-def encodeHeader (count size : Nat) : Option Bytes := do
-  let sizeWord ← ThriftCompact.encodeSigned? .i32 size
+def encodeHeaderSizes (count expanded stored : Nat) : Option Bytes := do
+  let expandedWord ← ThriftCompact.encodeSigned? .i32 expanded
+  let storedWord ← ThriftCompact.encodeSigned? .i32 stored
   let countWord ← ThriftCompact.encodeSigned? .i32 count
-  return Bytes.ofList ([0x15, 0, 0x15] ++ sizeWord.toList ++ [0x15] ++ sizeWord.toList ++
+  return Bytes.ofList ([0x15, 0, 0x15] ++ expandedWord.toList ++ [0x15] ++ storedWord.toList ++
     [0x2c, 0x15] ++ countWord.toList ++ [0x15, 0, 0x15, 6, 0x15, 6, 0, 0])
+
+def encodeHeader (count size : Nat) : Option Bytes :=
+  encodeHeaderSizes count size size
 
 /-- Add field 4 as Compact signed i32, keeping the CRC's unsigned bit
 pattern. The V1 detail follows it at field delta one. -/

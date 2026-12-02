@@ -84,19 +84,28 @@ structure GroupPlan where
   rows : Nat
   columns : List ColumnPlan
 
-def planColumn (limits : Leaf.Limits) (group rows : Nat) (leaf : LeafPlan) (column : Column)
-    (position : Nat) : Except Error ColumnPlan := do
+def planColumnWith {α : Type} (build : (field : Field) → Arrow.TimestampBatch.Column field → Except FromIpc.Error α)
+    (group rows : Nat) (leaf : LeafPlan) (column : Column) (position : Nat) :
+    Except Error (Compact.ColumnIndex × α) := do
   if column.length ≠ rows then throw (.rowCount group position rows column.length)
   let slots : Arrow.TimestampBatch.Column leaf.field := column.map (Option.map fun ticks => ⟨ticks⟩)
-  let page ← (FromIpc.Internal.planPage limits leaf.field slots group).mapError (.page group position)
-  return ⟨leaf.index, page⟩
+  let page ← (build leaf.field slots).mapError (.page group position)
+  return (leaf.index, page)
+
+def planColumn (limits : Leaf.Limits) (group rows : Nat) (leaf : LeafPlan) (column : Column)
+    (position : Nat) : Except Error ColumnPlan :=
+  (planColumnWith (fun field slots => FromIpc.Internal.planPage limits field slots group)
+    group rows leaf column position).map fun (index, page) => ⟨index, page⟩
+
+def planGroupWith {α : Type} (build : Nat → Nat → LeafPlan → Column → Nat → Except Error α)
+    (leaves : List LeafPlan) (batch : Batch) (group : Nat) : Except Error (List α) := do
+  if batch.columns.length ≠ leaves.length then throw (.columnCount group leaves.length batch.columns.length)
+  (leaves.zip batch.columns).zipIdx.mapM fun ((leaf, column), position) =>
+    build group batch.rowCount leaf column position
 
 def planGroup (limits : Leaf.Limits) (leaves : List LeafPlan) (batch : Batch) (group : Nat) :
-    Except Error GroupPlan := do
-  if batch.columns.length ≠ leaves.length then throw (.columnCount group leaves.length batch.columns.length)
-  let columns ← (leaves.zip batch.columns).zipIdx.mapM fun ((leaf, column), position) =>
-    planColumn limits group batch.rowCount leaf column position
-  return ⟨batch.rowCount, columns⟩
+    Except Error GroupPlan :=
+  (planGroupWith (planColumn limits) leaves batch group).map fun columns => ⟨batch.rowCount, columns⟩
 
 /-- Place each measured page once, in its original field position. -/
 def placeColumns : Nat → List ColumnPlan → Nat × List Compact.ColumnIndex
@@ -142,10 +151,13 @@ def emitGroup (group : GroupPlan) (ordinal : Nat) : Except Error (List Bytes) :=
   group.columns.zipIdx.mapM fun (column, position) =>
     (FromIpc.Internal.emitPage column.index.optional column.page).mapError (.page ordinal position)
 
-def assemble (plan : Plan) (groups : List (List Bytes)) : Bytes :=
+def assembleWithFooter (footer : Bytes) (groups : List (List Bytes)) : Bytes :=
   let data := Bytes.ofList (groups.flatten.flatMap Bytes.toList)
-  let prefixBytes := (Footer.magic.append data).append plan.footer
-  (prefixBytes.append (Bytes.ofList (KBytes.unpack 4 plan.footer.length))).append Footer.magic
+  let prefixBytes := (Footer.magic.append data).append footer
+  (prefixBytes.append (Bytes.ofList (KBytes.unpack 4 footer.length))).append Footer.magic
+
+def assemble (plan : Plan) (groups : List (List Bytes)) : Bytes :=
+  assembleWithFooter plan.footer groups
 
 def serialize (limits : Limits) (source : Stream) : Except Error Bytes := do
   let plan ← preflight limits source
@@ -180,11 +192,13 @@ def emit (limits : Limits) (source : Stream) : Except Error Bytes := do
   certify limits source wire
   return wire
 
+/-- Apply the input byte cap, then read the original ordered IPC through EOS. -/
+def readSource (ipc : Arrow.Limits) (limits : Limits) (input : KBytes) : Except Error Stream :=
+  if limits.writer.maxInputBytes < input.len then .error .inputByteLimit
+  else (Arrow.TimestampStream.Ordered.read ipc input).mapError .source
+
 /-- Consume the exact original IPC stream before invoking writer validation. -/
 def convert (ipc : Arrow.Limits) (limits : Limits) (input : KBytes) : Except Error Bytes :=
-  if limits.writer.maxInputBytes < input.len then .error .inputByteLimit
-  else do
-    let source ← (Arrow.TimestampStream.Ordered.read ipc input).mapError .source
-    emit limits source
+  readSource ipc limits input >>= emit limits
 
 end Silmaril.Formats.Parquet.Timestamp.FromIpc.Ordered

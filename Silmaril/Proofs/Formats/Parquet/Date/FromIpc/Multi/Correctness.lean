@@ -31,14 +31,12 @@ theorem placements_at (start : Nat) {groups : List Group} {index : Nat} {group :
 
 private theorem header_pos {rows size : Nat} {header : Bytes}
     (encoded : PlainV1Writer.encodeHeader rows size = some header) : 0 < header.length := by
-  simp only [PlainV1Writer.encodeHeader, Bind.bind, Option.bind, Pure.pure] at encoded
-  split at encoded
-  · contradiction
-  · dsimp only at encoded
-    split at encoded
-    · contradiction
-    · cases encoded
-      simp
+  cases sizeWord : ThriftCompact.encodeSigned? .i32 (size : Int) <;>
+    cases countWord : ThriftCompact.encodeSigned? .i32 (rows : Int) <;>
+    simp [PlainV1Writer.encodeHeader, PlainV1Writer.encodeHeaderSizes, sizeWord, countWord,
+      Bind.bind, Option.bind, Pure.pure] at encoded
+  subst header
+  simp
 
 private theorem measured_pos {limits : PlainV1Writer.Limits} {input : PlainV1Writer.Input}
     {size : Nat} (measured : FlatInt32Writer.measuredPage limits input = .ok size) : 0 < size := by

@@ -10,6 +10,7 @@ import runpy
 import struct
 import subprocess
 import tempfile
+import zlib
 
 import pyarrow as pa
 import pyarrow.parquet as pq
@@ -69,7 +70,7 @@ def fixtures():
     return wires
 
 
-def inspect(source_wire, output):
+def inspect(source_wire, output, *, codec=0, require_shrink=False):
     with pa.ipc.open_stream(source_wire) as source:
         fields = source.schema
         batches = list(source)
@@ -95,7 +96,10 @@ def inspect(source_wire, output):
     assert parquet.schema_arrow.equals(fields, check_metadata=True)
     assert parquet.num_row_groups == len(batches)
     cursor = 4
+    shrunk = False
+    groups = THRIFT["list_field"](footer, 4)
     for group, batch in enumerate(batches):
+        expanded_group = 0
         assert parquet.metadata.row_group(group).num_rows == batch.num_rows
         native = parquet.read_row_group(group)
         assert native.num_rows == batch.num_rows
@@ -103,15 +107,29 @@ def inspect(source_wire, output):
             expected = batch.column(position).cast(pa.int64()).to_pylist()
             assert native.column(position).cast(pa.int64()).to_pylist() == expected
             metadata = THRIFT["column_metadata"](footer, group, position)
-            assert metadata[1][1] == 2 and metadata[4][1] == 0 and metadata[5][1] == batch.num_rows
-            assert metadata[6][1] == metadata[7][1] and metadata[9][1] == cursor
+            assert metadata[1][1] == 2 and metadata[4][1] == codec and metadata[5][1] == batch.num_rows
+            assert metadata[9][1] == cursor
             assert THRIFT["list_field"](metadata, 2) == [0, 3]
             assert THRIFT["list_field"](metadata, 3) == [field.name.encode()]
             assert 11 not in metadata
             stop = cursor + metadata[7][1]
             [(header_start, header, payload_start, body)] = list(FRAMES(output, cursor, stop))
             assert header_start == cursor and payload_start + len(body) == stop
-            assert header[1][1] == 0 and header[2][1] == header[3][1] == len(body)
+            assert header[1][1] == 0 and header[3][1] == len(body)
+            header_size = payload_start - cursor
+            assert metadata[6][1] == header_size + header[2][1]
+            assert metadata[7][1] == header_size + header[3][1]
+            expanded_group += metadata[6][1]
+            if codec == 2:
+                assert body[:3] == b"\x1f\x8b\x08"
+                assert body[10] & 7 == 3  # BFINAL=1, BTYPE=fixed Huffman
+                decoder = zlib.decompressobj(wbits=31)
+                body = decoder.decompress(body) + decoder.flush()
+                assert decoder.eof and not decoder.unused_data and not decoder.unconsumed_tail
+                shrunk |= len(body) > header[3][1]
+            else:
+                assert codec == 0
+            assert len(body) == header[2][1]
             assert list(header[5][1][i][1] for i in range(1, 5)) == [batch.num_rows, 0, 3, 3]
             if field.nullable:
                 size, = struct.unpack_from("<I", body)
@@ -126,6 +144,8 @@ def inspect(source_wire, output):
             assert [value for value, in struct.iter_unpack("<q", values)] == [
                 tick for tick in expected if tick is not None]
             cursor = stop
+        assert groups[group][2] == (TType.I64, expanded_group)
+    assert not require_shrink or shrunk
     footer_size, = struct.unpack_from("<I", output, len(output) - 8)
     assert cursor + footer_size + 8 == len(output)
     return [batch.num_rows for batch in batches]
