@@ -69,6 +69,7 @@ import Silmaril.Formats.Arrow.Dictionary.File.Mixed.Values.Lz4.Linked.Tests
 import Silmaril.Formats.Arrow.Dictionary.File.Mixed.Values.Zstd.Tests
 import Silmaril.Formats.Arrow.Dictionary.File.Mixed.Values.Zstd.Delta.Tests
 import Silmaril.Formats.Arrow.Dictionary.File.Mixed.Values.Lz4.Delta.Tests
+import Silmaril.Formats.Arrow.Dictionary.File.Mixed.Values.Lz4.Linked.Delta.Tests
 import Silmaril.Formats.Arrow.Dictionary.File.Mixed.Values.Lz4.Delta.Writer.Tests
 import Silmaril.Formats.Arrow.Dictionary.File.Mixed.Values.Zstd.Delta.Writer.Tests
 import Silmaril.Formats.Arrow.Dictionary.File.Mixed.Values.Lz4.Writer.Tests
@@ -571,6 +572,7 @@ public def main (args : List String) : IO Unit := do
   Dictionary.File.Mixed.Values.Zstd.Tests.run
   Dictionary.File.Mixed.Values.Zstd.Delta.Tests.run
   Dictionary.File.Mixed.Values.Lz4.Delta.Tests.run
+  Dictionary.File.Mixed.Values.Lz4.Linked.Delta.Tests.run
   Dictionary.File.Mixed.Values.Lz4.Delta.Writer.Tests.run fileDirectory
   Dictionary.File.Mixed.Values.Zstd.Delta.Writer.Tests.run fileDirectory
   Dictionary.File.Mixed.Values.Lz4.Writer.Tests.run fileDirectory
