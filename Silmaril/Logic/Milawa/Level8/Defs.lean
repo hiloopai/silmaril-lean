@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Logic.Milawa.Level8.EqTrace.Defs
 public import Silmaril.Logic.Milawa.Level8.Congruence.Fields.Defs
+public import Silmaril.Logic.Milawa.Level8.Ground.Evaluator.Defs
 public import Silmaril.Logic.Milawa.RulePremises.Defs
 
 @[expose] public section
@@ -62,8 +63,8 @@ def IfBranch.valueOk : IfBranch → Bool
   | .truth _ value => value != .nil
 
 /-- Typed projection of the supported trace nodes. Constructors enforce the
-tag and ordered child count. ASSUMPTIONS carries an EqTrace in extras,
-NOT ignores its extras, and the other constructors require NIL extras. -/
+tag and ordered child count. ASSUMPTIONS carries an EqTrace and GROUND a
+natural depth in extras. NOT ignores extras. The other methods require NIL. -/
 inductive Trace where
   | leaf (header : TraceHeader) (method : LeafMethod)
   | transitivity (header : TraceHeader) (first second : Trace)
@@ -72,12 +73,13 @@ inductive Trace where
   | not (header : TraceHeader) (child : Trace) (extras : Object)
   | negativeIf (header : TraceHeader) (arg : Term)
   | assumptions (header : TraceHeader) (extras : EqTrace.Tree)
+  | ground (header : TraceHeader) (depth : Nat)
   | congruence (header : TraceHeader) (kind : Congruence.Kind) (children : List Trace)
   deriving Repr
 
 def Trace.header : Trace → TraceHeader
   | .leaf h _ | .transitivity h _ _ | .weakening h _ | .specialIf h _ _ _
-  | .not h _ _ | .negativeIf h _ | .assumptions h _ | .congruence h _ _ => h
+  | .not h _ _ | .negativeIf h _ | .assumptions h _ | .ground h _ | .congruence h _ _ => h
 
 def Trace.method : Trace → String
   | .leaf _ method => method.name
@@ -88,6 +90,7 @@ def Trace.method : Trace → String
   | .not .. => "NOT"
   | .negativeIf .. => "NEGATIVE-IF"
   | .assumptions .. => "ASSUMPTIONS"
+  | .ground .. => "GROUND"
   | .congruence _ .equivByArgs _ => "EQUIV-BY-ARGS"
   | .congruence _ .lambdaEquivByArgs _ => "LAMBDA-EQUIV-BY-ARGS"
 
@@ -157,6 +160,7 @@ mutual
     | .negativeIf h arg, ctx => h.atbl ctx && negativeIfMatches h arg
     | .assumptions h extras, ctx =>
       h.atbl ctx && (extras.ends == h.reversedEndpoints) && EqTrace.sourceGuard ctx h.box extras
+    | .ground h depth, ctx => h.atbl ctx && Ground.recognizes ctx depth h.lhs h.rhs h.iffp
     | .congruence h kind children, ctx =>
       h.atbl ctx && Trace.guards children ctx && (congruenceStep h kind children).recognizes
 

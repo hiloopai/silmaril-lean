@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Logic.Milawa.Level8.TraceStep.Defs
+public import Silmaril.Logic.Milawa.Level8.Ground.Thms
 
 public section
 
@@ -64,35 +65,36 @@ private def substituteIff (common : Option Formula) (lhs rhs : Term)
     (addHypbox common (commute (literal lhs) nilIff reverseRule))
 
 mutual
-  def Trace.compile (forced : List Appeal) : Trace → Option Appeal
+  def Trace.compile (ctx : Context) (forced : List Appeal) : Trace → Option Appeal
     | .leaf h .force => forced.find? fun proof => proof.claim == h.formula
     | .leaf h .fail => some (failWitness h)
     | .leaf h .beta => some (betaWitness h)
     | .transitivity h first second => do
-      let lhs ← first.compile forced
-      let rhs ← second.compile forced
+      let lhs ← first.compile ctx forced
+      let rhs ← second.compile ctx forced
       return (TransitivityStep.mk h first.header second.header).witness lhs rhs
     | .weakening h child => do
-      let premise ← child.compile forced
+      let premise ← child.compile ctx forced
       return (WeakeningStep.mk h child.header).witness premise
     | .specialIf h branch condition selected => do
-      let test ← condition.compile forced
-      let result ← selected.compile forced
+      let test ← condition.compile ctx forced
+      let result ← selected.compile ctx forced
       return ifWitness h branch condition.header selected.header test result
     | .not h child _ => do
-      let premise ← child.compile forced
+      let premise ← child.compile ctx forced
       return notWitness h child.header premise
     | .negativeIf h arg => some (negativeIfWitness h arg)
     | .assumptions h extras => (assumptionsRecipe h extras).map EqTrace.Recipe.appeal
+    | .ground h depth => Ground.reduce ctx ⟨h, depth⟩
     | .congruence h kind children => do
-      let proofs ← Trace.compileList forced children
+      let proofs ← Trace.compileList ctx forced children
       (congruenceStep h kind children).witness proofs
 
-  def Trace.compileList (forced : List Appeal) : List Trace → Option (List Appeal)
+  def Trace.compileList (ctx : Context) (forced : List Appeal) : List Trace → Option (List Appeal)
     | [] => some []
     | child :: rest => do
-      let proof ← child.compile forced
-      let proofs ← Trace.compileList forced rest
+      let proof ← child.compile ctx forced
+      let proofs ← Trace.compileList ctx forced rest
       return proof :: proofs
 end
 
@@ -146,14 +148,14 @@ private def regroupResidual (box : Hypbox) (rhs : Formula) (proof : Appeal) : Ap
   | none, some right => commute rhs right proof
   | _, none => proof
 
-private def ccstepWitness (step : CcStep) (residual : Option Appeal)
+private def ccstepWitness (ctx : Context) (step : CcStep) (residual : Option Appeal)
     (forced : List Appeal) : Option Appeal := do
   match step.evidence with
   | .contradiction trace => contradictionWitness step.term step.box trace
   | .rewrite trace =>
     let common := step.box.formula
     let rhs := literal trace.header.rhs
-    let relationProof ← trace.compile forced
+    let relationProof ← trace.compile ctx forced
     let rhsCandidate := if obvious trace.header.rhs then
       some (addHypbox common (obviousWitness trace.header.rhs))
     else
@@ -161,21 +163,21 @@ private def ccstepWitness (step : CcStep) (residual : Option Appeal)
     let rhsProof ← rhsCandidate
     return deriveOriginal step (substituteIff common trace.header.lhs trace.header.rhs rhsProof relationProof)
 
-private def foldSteps (forced : List Appeal) (proof : Appeal) : List CcStep → Option Appeal
+private def foldSteps (ctx : Context) (forced : List Appeal) (proof : Appeal) : List CcStep → Option Appeal
   | [] => some proof
   | step :: rest => do
-    let next ← ccstepWitness step (some proof) forced
-    foldSteps forced next rest
+    let next ← ccstepWitness ctx step (some proof) forced
+    foldSteps ctx forced next rest
 
 def RuleAppeal.candidate (input : RuleAppeal) (ctx : Context) : Option Appeal := do
   if !input.sourceGuard ctx then none else
     match input.payload with
-    | .compileTrace trace => trace.compile input.children
+    | .compileTrace trace => trace.compile ctx input.children
     | .ccsteps [] => none
     | .ccsteps (first :: rest) =>
       let (residual, forced) := (ccstepPremises first rest).split input.children
-      let proof ← ccstepWitness first residual forced
-      foldSteps forced proof rest
+      let proof ← ccstepWitness ctx first residual forced
+      foldSteps ctx forced proof rest
 
 /-- Child proofs and the generated, exact-root Level 1 witness are checked in
 the same context. The source guard and witness construction remain separate. -/

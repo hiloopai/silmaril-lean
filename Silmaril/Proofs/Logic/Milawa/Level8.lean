@@ -229,7 +229,7 @@ mutual
       (guard : trace.guard ctx = true) (arities : TraceArities ctx) (facts : trace.contextFacts ctx)
       (checked : ∀ proof ∈ forced, proof.checkTree ctx = true)
       (available : ∀ f ∈ trace.forced, f ∈ forced.map Level1.Appeal.claim) :
-      ∃ proof, trace.compile forced = some proof ∧ Level1.level.Accepts ctx proof trace.formula := by
+      ∃ proof, trace.compile ctx forced = some proof ∧ Level1.level.Accepts ctx proof trace.formula := by
     cases trace with
     | leaf h method =>
       have ⟨wf, matching⟩ := Bool.and_eq_true_iff.mp guard
@@ -285,6 +285,15 @@ mutual
       obtain ⟨recipe, compiled⟩ := assumptions_recipe_of_guard guard
       exact ⟨recipe.appeal, by simp [Trace.compile, compiled],
         recipe.witness_accepted (facts recipe compiled)⟩
+    | ground h depth =>
+      let step : Ground.Step := ⟨h, depth⟩
+      have source : step.sourceGuard ctx = true := by
+        rw [Ground.Step.sourceGuard_fields]
+        exact guard
+      have accepted : Ground.level.Accepts ctx step step.header.formula := by
+        simp [Level.Accepts, Ground.level, source, Ground.ProofFacts.guard facts]
+      obtain ⟨proof, compiled, checked⟩ := Ground.reduce_accepted accepted
+      exact ⟨proof, compiled, checked⟩
     | congruence h kind children =>
       have ⟨source, guards⟩ := (congruence_guard_iff h kind children ctx).mp guard
       have ⟨builderFacts, childFacts⟩ := facts
@@ -307,7 +316,7 @@ mutual
       (facts : Trace.contextFactsList ctx children)
       (checked : ∀ proof ∈ forced, proof.checkTree ctx = true)
       (available : ∀ f ∈ Trace.forcedList children, f ∈ forced.map Level1.Appeal.claim) :
-      ∃ proofs, Trace.compileList forced children = some proofs ∧
+      ∃ proofs, Trace.compileList ctx forced children = some proofs ∧
         proofs.map Level1.Appeal.claim = children.map Trace.formula ∧
         Level1.Appeal.checkForest ctx proofs = true := by
     cases children with
@@ -341,7 +350,7 @@ theorem compile_trace_lower {ctx : Context} {input : RuleAppeal} {trace : Trace}
     (payload : input.payload = .compileTrace trace) (guard : input.sourceGuard ctx = true)
     (arities : TraceArities ctx) (facts : trace.contextFacts ctx)
     (checked : Level1.Appeal.checkForest ctx input.children = true) :
-    ∃ proof, trace.compile input.children = some proof ∧ input.lower ctx = some proof ∧
+    ∃ proof, trace.compile ctx input.children = some proof ∧ input.lower ctx = some proof ∧
       Level1.level.Accepts ctx proof input.conclusion := by
   obtain ⟨_, _, traceGuard, root, ordered⟩ := (compile_trace_guard_iff input ctx trace payload).mp guard
   obtain ⟨proof, found, accepted⟩ := compile_accepted traceGuard arities facts (checked_of_mem checked)

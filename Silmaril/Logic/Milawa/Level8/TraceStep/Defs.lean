@@ -3,6 +3,7 @@ module
 public import Silmaril.Logic.Milawa.Level8.Inference.Defs
 public import Silmaril.Logic.Milawa.Level8.EqTrace.Assumptions
 public import Silmaril.Logic.Milawa.Level8.Congruence.Defs
+public import Silmaril.Logic.Milawa.Level8.Ground.Defs
 
 public section
 
@@ -222,6 +223,7 @@ mutual
     | .not h child _ => NotFacts ctx h.iffp child.header.rhs ∧ child.contextFacts ctx
     | .negativeIf h _ => NegativeIfFacts ctx h.iffp
     | .assumptions h extras => AssumptionsFacts ctx h extras
+    | .ground _ _ => Ground.ProofFacts ctx
     | .congruence h kind children =>
       (congruenceStep h kind children).BuilderFacts ctx ∧ Trace.contextFactsList ctx children
 

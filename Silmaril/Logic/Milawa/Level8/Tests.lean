@@ -361,10 +361,10 @@ private def forcedAxiom : Level1.Appeal := .node .axiom forceTrace.formula [] .n
 
 /-- Slot selection is positional even when a residual and a force have the
 same formula. -/
-example : forceTrace.compile (equalRoles.split [leaf forceTrace.formula, forcedAxiom]).2 =
+example : forceTrace.compile ctx (equalRoles.split [leaf forceTrace.formula, forcedAxiom]).2 =
     some forcedAxiom := rfl
 
-example : forceTrace.compile [forcedAxiom, leaf forceTrace.formula] = some forcedAxiom := rfl
+example : forceTrace.compile ctx [forcedAxiom, leaf forceTrace.formula] = some forcedAxiom := rfl
 
 #print axioms RulePremises.split_claims
 #print axioms compileCcsteps_spec
@@ -406,7 +406,7 @@ example : (lambdaCongruence true).method = "LAMBDA-EQUIV-BY-ARGS" := by decide
 example : (namedCongruence true).forced =
     [r, q, s, truthTerm, s].map (fun term => (forcedTrue splitBox term).formula) := by decide
 example : keepLast (lambdaCongruence true).forced = congruenceGoals := by decide
-example : ((Trace.compileList (congruenceGoals.map leaf) congruenceChildren).map
+example : ((Trace.compileList congruenceContext (congruenceGoals.map leaf) congruenceChildren).map
     (List.map Level1.Appeal.claim)) = some (congruenceChildren.map Trace.formula) := by decide
 
 private def checksCongruence (trace : Trace) (goals : List Formula) : Bool :=
@@ -418,7 +418,7 @@ example : checksCongruence (lambdaCongruence false) congruenceGoals = true := by
 example : checksCongruence (lambdaCongruence true) congruenceGoals = true := by decide
 private def namedNullary : Trace := congruenceTrace (.named "ZERO") emptyBox false []
 
-example : ∃ proof, namedNullary.compile [] = some proof ∧
+example : ∃ proof, namedNullary.compile congruenceContext [] = some proof ∧
     (traceInput namedNullary []).lower congruenceContext = some proof ∧
     Level1.level.Accepts congruenceContext proof namedNullary.formula := by
   apply compile_trace_lower (trace := namedNullary) (input := traceInput namedNullary [])
