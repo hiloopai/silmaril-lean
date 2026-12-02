@@ -11,7 +11,7 @@ namespace Silmaril.Milawa.Level10.Live
 
 open OrderedRewrite (Batch)
 open Level1 (Appeal)
-open ClauseRewrite.Live (Control StepRecord crewrite assumptionContradiction)
+open ClauseRewrite.Live (Control StepRecord crewrite Assumptions)
 
 /-- The fast summary and the slow record share all plan fields. The slow
 slot uses the exact projection of the supported Level 8 CCSteps. -/
@@ -24,17 +24,18 @@ def Plan.recordMatches (plan : Plan) (steps : List Level8.CcStep) : Bool :=
   | none => true
   | some stored => steps.mapM StepRecord.ofStep == some stored
 
-/-- RW.CREWRITE-CLAUSE-AUX over the empty-database and initial
-contradiction branches. Each use starts with the exact todo/done hypbox. -/
+/-- RW.CREWRITE-CLAUSE-AUX. Each step starts with the exact todo/done
+hypbox and the ordered database produced from its assumptions. -/
 def sweep (ctrl : Control) :
     List Term → List Term → List Level8.CcStep → Option (List Level8.CcStep)
   | [], _, acc => some acc
   | term :: todo, done, acc => do
     let box : Level8.Hypbox := ⟨todo, done⟩
-    match ← assumptionContradiction ctrl.world box with
+    let assms ← Assumptions.fromBox ctrl.world box
+    match assms.database.contradiction with
     | some trace => return ⟨term, box, .contradiction trace⟩ :: acc
     | none =>
-      let rewritten ← crewrite ctrl box ctrl.world.rlimit ctrl.world.blimit [] term true {}
+      let rewritten ← crewrite ctrl assms ctrl.world.rlimit ctrl.world.blimit [] term true {}
       let acc := ⟨term, box, .rewrite rewritten.value⟩ :: acc
       let rhs := rewritten.value.header.rhs
       if Level8.obvious rhs then return acc

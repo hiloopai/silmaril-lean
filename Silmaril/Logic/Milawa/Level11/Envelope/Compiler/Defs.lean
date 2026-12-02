@@ -19,7 +19,7 @@ def compilerEnvRow : Level11.Tactic → Option EnvironmentRow
   | .fertilize e => some (.fertilize e.target e.replacement)
   | .conditionalEqsubst _ e => some (.conditionalEqsubst e.hypothesis e.lhs e.rhs)
   | .world _ | .cleanup | .elim .. | .distributeAll | .splitFirst _ | .splitAll _ | .waterfall _
-  | .crewriteFirst .. | .crewriteAll .. => none
+  | .crewriteFirst .. | .crewriteAll .. | .urewriteFirst .. | .urewriteAll .. => none
 
 /-- The staged grammar uses the live tables for its tactic-local checks.
 The envelope independently validates every world in the supplied list. -/

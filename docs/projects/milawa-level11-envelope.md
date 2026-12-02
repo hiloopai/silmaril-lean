@@ -111,8 +111,11 @@ the mixed envelope and checks recursive waterstep arities before routing
 the checked STOP frontier. Both CREWRITE variants use the cumulative
 Level 10 context and the recipe facts recovered from each recomputed live
 batch. Their force arguments come from the exact ordered clause suffix.
-These cases use the existential history theorem.
+Both UREWRITE variants use the cumulative Level 9 context and the checked
+forward residual for each rewritten row. These cases use the existential
+history theorem.
 [WATERFALL source and witness](milawa-level11-waterfall.md) ·
+[UREWRITE proof routing](milawa-level11-rewrite-partitions.md#mixed-unconditional-rewrite) ·
 [CREWRITE proof routing](milawa-level11-rewrite-partitions.md#mixed-conditional-rewrite)
 
 `Mixed.check_witness` takes only concrete acceptance and returns a checked
@@ -123,9 +126,9 @@ Level 1 soundness with the usual interpretation premises.
 
 | Status | Tactic tags |
 | --- | --- |
-| Checked goal-changing history | `CLEANUP`, `USE`, `GENERALIZE-FIRST`, `GENERALIZE-ALL`, `INDUCT`, `FERTILIZE`, `CONDITIONAL-EQSUBST`, `CONDITIONAL-EQSUBST-ALL`, `ELIM-FIRST`, `ELIM-ALL`, `DISTRIBUTE-ALL`, `SPLIT-FIRST`, `SPLIT-ALL`, `WATERFALL` with STOP/SPLIT/NOLIFT-SPLIT, and `CREWRITE-FIRST` and `CREWRITE-ALL` for the restricted live Level 10 producer |
+| Checked goal-changing history | `CLEANUP`, `USE`, `GENERALIZE-FIRST`, `GENERALIZE-ALL`, `INDUCT`, `FERTILIZE`, `CONDITIONAL-EQSUBST`, `CONDITIONAL-EQSUBST-ALL`, `ELIM-FIRST`, `ELIM-ALL`, `DISTRIBUTE-ALL`, `SPLIT-FIRST`, `SPLIT-ALL`, `WATERFALL` with STOP/SPLIT/NOLIFT-SPLIT, and both FIRST and ALL variants of `UREWRITE` and `CREWRITE` for the restricted live producers |
 | Checked goal-preserving world history | `SIMPLE-CHANGE-WORLD`, `E/D`, `CREATE-THEORY`, `RESTRICT`, `UPDATE-NOEXEC`, `CHEAPEN` |
-| Outside the typed history grammar | `SKIP-FIRST`, `SKIP-ALL`, `UREWRITE-FIRST`, `UREWRITE-ALL` |
+| Outside the typed history grammar | `SKIP-FIRST`, `SKIP-ALL` |
 
 The pinned executable transition recognizer and compiler include the
 skip tags. Their branches are commented out in the Milawa export bodies,
@@ -142,9 +145,10 @@ CREWRITE-ONCE attempt until the local producer is attached. [History dispatch][s
 
 ```sh
 lake build --wfail +Silmaril.Logic.Milawa.Level11.Envelope.Tests \
-  +Silmaril.Logic.Milawa.Level11.Mixed.Tests +Silmaril.Logic.Milawa.Level11.Mixed.CrewriteTests
+  +Silmaril.Logic.Milawa.Level11.Mixed.Tests +Silmaril.Logic.Milawa.Level11.Mixed.CrewriteTests \
+  +Silmaril.Logic.Milawa.Level11.Mixed.UrewriteTests
 lake env lean --trust=0 -DautoImplicit=false -DwarningAsError=true \
-  Silmaril/Logic/Milawa/Level11/Mixed/CrewriteTests.lean
+  Silmaril/Logic/Milawa/Level11/Mixed/UrewriteTests.lean
 ```
 
 | Pinned file relative to `books/projects/milawa/ACL2` | SHA-256 |

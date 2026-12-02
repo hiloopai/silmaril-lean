@@ -5,6 +5,7 @@ import Silmaril.Logic.Milawa.Level11.Distribute.Thms
 import Silmaril.Logic.Milawa.Level11.Split.Level7.Thms
 import Silmaril.Logic.Milawa.Level11.Waterfall.Thms
 import Silmaril.Logic.Milawa.Level11.Rewrite.Conditional.Thms
+import Silmaril.Logic.Milawa.Level11.Rewrite.Unconditional.Thms
 import Silmaril.Proofs.Logic.Milawa.Level11
 
 public section
@@ -90,6 +91,7 @@ theorem compileStep_complete {ctx : Context} (env : CompilerEnvironment ctx)
     exact ⟨output, by simp [Tactic.compileStep, currentSpines, accepted, compiled, output]⟩
   | splitFirst _ => cases runtime
   | splitAll _ | waterfall _ | crewriteFirst _ _ | crewriteAll _ _ => cases runtime
+  | urewriteFirst _ _ | urewriteAll _ _ => cases runtime
 
 theorem compileHistory_complete {ctx : Context} (env : CompilerEnvironment ctx)
     {skeleton : Skeleton} {worlds : List World} (source : skeleton.sourceOk ctx worlds = true)
@@ -155,6 +157,11 @@ theorem backward_witness {ctx : Context} (ready : CompilerContext ctx)
     exact ⟨prior⟩
   case crewriteAll =>
     exact Rewrite.Conditional.mixedAll_witness source bridge children
+  case urewriteFirst =>
+    obtain ⟨prior, _⟩ := Rewrite.Unconditional.first_witness bridge source children
+    exact ⟨prior⟩
+  case urewriteAll =>
+    exact Rewrite.Unconditional.all_witness bridge source children
   all_goals
     obtain ⟨prior, _⟩ := compileStep_complete ready.compiler oldOk currentOk source bridge rfl children
     exact ⟨prior⟩

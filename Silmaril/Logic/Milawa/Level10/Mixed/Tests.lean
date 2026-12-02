@@ -10,8 +10,8 @@ meta import Silmaril.Logic.Milawa.Level8.Mixed.Defs
 
 namespace Silmaril.Milawa.Level10.Mixed.Tests
 
-open Level8 (CcStep Hypbox literal nilTerm Trace truthTerm)
-open ClauseRewrite.Live (StepRecord failTrace forceTrace application)
+open Level8 (CcStep Hypbox binary literal nilTerm notTerm Trace truthTerm)
+open ClauseRewrite.Live (StepRecord failTrace forceTrace application eqTrans1)
 
 set_option maxRecDepth 4096
 
@@ -183,14 +183,56 @@ example : proofp base (envelope [] [contraWorld]
 example : proofp base (envelope [] [contraWorld]
     (.node (.ofName "UNKNOWN") contraGoal [] (.crewrite ⟨8, contraPlan⟩))) = false := by decide +kernel
 
-private def unsupported : Term := Level8.ifTerm a b z
-private def unsupportedPlan : Live.Plan := ⟨⟨[unsupported], [unsupported], "LIVE", []⟩, none⟩
-private def unsupportedCtx : Context :=
-  { openCtx with axioms := literal unsupported :: openCtx.axioms }
-private def unsupportedCore : Core :=
-  .node Wrapper.localMethod (literal unsupported) [axiomLeaf (literal unsupported)]
-    (.crewrite ⟨3, unsupportedPlan⟩)
-#guard !(proofp unsupportedCtx (envelope [] [ruleWorld] unsupportedCore))
+-- The bridge is the last seed inserted by the right fold. The slow record
+-- stores the first contradiction after joining, including both ordered proofs.
+private def joinWorld : World := { index := 16, assmDirectp := true }
+private def ranked : Term := .quote (.symbol "S")
+private def notIff (lhs rhs : Term) : Term := notTerm (binary "IFF" lhs rhs)
+private def rightSeed : Level8.EqTrace.Tree := .node .directIff ⟨ranked, truthTerm, true⟩ []
+private def bridgeSeed : Level8.EqTrace.Tree := .node .directIff ⟨nilTerm, ranked, true⟩ []
+private def joined := eqTrans1 true bridgeSeed rightSeed
+private def joinedBox : Hypbox :=
+  ⟨[notIff nilTerm ranked, notIff ranked truthTerm, notIff nilTerm b], []⟩
+private def joinedStep : CcStep := ⟨x, joinedBox, .contradiction joined⟩
+private def joinedFields : PlanFields := ⟨x :: joinedBox.left, [], "DEFAULT", []⟩
+private def joinedPlan (trace : Level8.EqTrace.Tree) : Live.Plan :=
+  ⟨joinedFields, [⟨x, joinedBox, .contradiction trace⟩].mapM StepRecord.ofStep⟩
+private def joinedInput (trace : Level8.EqTrace.Tree) : Appeal :=
+  envelope [] [joinWorld]
+    (.node Wrapper.localMethod joinedStep.originalGoal [] (.crewrite ⟨16, joinedPlan trace⟩))
+
+example : (joinedPlan joined).record.isSome = true := by decide +kernel
+example : proofp base (joinedInput joined) = true := by decide +kernel
+example : ∃ witness, Level1.level.Accepts base witness joinedStep.originalGoal :=
+  check_witness (input := joinedInput joined) (accepts_iff.mpr ⟨by decide +kernel, rfl⟩)
+
+private def exchanged : Level8.EqTrace.Tree := .node .trans1 joined.ends [rightSeed, bridgeSeed]
+
+example : (joinedPlan exchanged).record.isSome = true := by decide +kernel
+example : proofp base (joinedInput exchanged) = false := by decide +kernel
+
+private def unchangedIf : Term := Level8.ifTerm a b z
+private def unchangedIfPlan : Live.Plan := ⟨⟨[unchangedIf], [unchangedIf], "LIVE", []⟩, none⟩
+private def unchangedIfCtx : Context :=
+  { openCtx with axioms := literal unchangedIf :: openCtx.axioms }
+private def unchangedIfCore (children : List Core) : Core :=
+  .node Wrapper.localMethod (literal unchangedIf) children (.crewrite ⟨3, unchangedIfPlan⟩)
+
+-- A manually submitted FAST plan may leave the clause unchanged. The
+-- tactic constructor can emit FAIL in this case, but the guard compares
+-- the computed summary and exact residual.
+#guard proofp unchangedIfCtx (envelope [] [ruleWorld]
+  (unchangedIfCore [axiomLeaf (literal unchangedIf)]))
+#guard !(proofp unchangedIfCtx (envelope [] [ruleWorld] (unchangedIfCore [])))
+
+private def restrictedRule : Rule := { rule with restrictions := [truthTerm] }
+private def restrictedWorld : World :=
+  { ruleWorld with theories := [("LIVE", .node "F" .empty .empty [("OUTSIDE", [restrictedRule])])] }
+private def restrictedCtx : Context :=
+  { openCtx with theorems := restrictedRule.formula :: openCtx.theorems }
+
+#guard worldsOk restrictedCtx [restrictedWorld]
+#guard !(proofp restrictedCtx (envelope [] [restrictedWorld] (planNode openPlan ordered)))
 
 #print axioms Level8.Mixed.check_step_derives
 #print axioms Level8.Mixed.rewrite_facts_of_guard
