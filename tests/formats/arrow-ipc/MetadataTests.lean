@@ -3,6 +3,7 @@ module
 import Silmaril.Data.IncludeBytes
 import Silmaril.Formats.Arrow.Body.Defs
 import Silmaril.Formats.Arrow.BodyCompression.Lz4Frame.Tests
+import Silmaril.Formats.Compression.Lz4Frame.Multi.Tests
 import Silmaril.Formats.Arrow.BodyCompression.Lz4Frame.Writer.Tests
 import Silmaril.Formats.Arrow.BodyCompression.Zstd.Writer.Tests
 import Silmaril.Formats.Arrow.StreamWriter.Defs
@@ -495,6 +496,7 @@ public def main (args : List String) : IO Unit := do
   bodyRegressions bytes
   RowTake.Tests.run input streamDirectory
   BodyCompression.Lz4Frame.Tests.run
+  Silmaril.Formats.Compression.Lz4Frame.Multi.Tests.run
   BodyCompression.Lz4Frame.Writer.Tests.run streamDirectory
   BodyCompression.Zstd.Writer.Tests.run streamDirectory
   IO.println "Arrow IPC V5 body: ordered PyArrow rows across 1129 split points and malformed-body and budget cases passed"

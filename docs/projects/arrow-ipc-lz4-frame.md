@@ -29,6 +29,7 @@ block parsing, and the declared output cap limits literal and match expansion.
 Linked and multi-block frames, frame concatenation, skippable frames and
 external dictionaries remain outside this profile. [Frame decoder][frame] ·
 [LZ4 frame specification][lz4]
+The standalone multi-block decoder has its own [bounded frame contract](lz4-frame-independent-blocks.md).
 
 `readBody_sound` proves bounded expansion and ordered descriptor recovery.
 `BodyWire.buffer_at` identifies the exact original body slice and its logical

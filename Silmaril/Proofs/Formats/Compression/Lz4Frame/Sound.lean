@@ -10,12 +10,6 @@ namespace Silmaril.Proofs.Formats.Compression.Lz4Frame
 open Silmaril.Formats.Compression
 open Silmaril.Formats.Compression.Lz4Frame
 
-private theorem hasLength_sound {n : Nat} {bytes : List UInt8}
-    (h : Lz4Raw.Internal.hasLength n bytes = true) : bytes.length = n := by
-  induction n generalizing bytes with
-  | zero => cases bytes <;> simp_all [Lz4Raw.Internal.hasLength]
-  | succ n ih => cases bytes <;> simp_all [Lz4Raw.Internal.hasLength]
-
 private theorem bind_ok {ε α β : Type} {x : Except ε α} {f : α → Except ε β} {b : β}
     (h : (x >>= f) = .ok b) : ∃ a, x = .ok a ∧ f a = .ok b := by
   cases x <;> simp_all [Bind.bind, Except.bind]
@@ -28,7 +22,7 @@ private theorem block_sound {bounds : Bounds} {frame : Frame} {out : List UInt8}
     simp only [Internal.decodeBlock, Frame.Output, blockEq] at h ⊢
     split at h <;> simp_all
   | some block =>
-    simp only [Internal.decodeBlock, Frame.Output, blockEq] at h ⊢
+    simp only [Internal.decodeBlock, Frame.Output, blockEq, Block.Output] at h ⊢
     split at h
     · rename_i stored
       simp only [stored, ite_true]
@@ -68,7 +62,7 @@ theorem decode_sound {bounds : Bounds} {input out : List UInt8}
   · simp only [ite_eq_left checksumOk, Except.ok.injEq] at success
     subst out
     have inputLength : input.length = bounds.compressedSize :=
-      hasLength_sound (by simpa using extent)
+      Lz4Raw.hasLength_sound (by simpa using extent)
     obtain ⟨outputLength, denotation⟩ := block_sound block
     exact ⟨inputLength, inputLength ▸ Nat.le_of_not_gt compressed, outputLength,
       outputLength ▸ Nat.le_of_not_gt output, frame.val, frame.property, by simpa using size,

@@ -10,7 +10,7 @@ open Silmaril.Formats.Compression
 open Silmaril.Formats.Compression.Lz4Raw
 open Silmaril.Formats.Compression.Lz4Raw.Internal
 
-private theorem hasLength_sound {n : Nat} {bytes : List UInt8}
+theorem hasLength_sound {n : Nat} {bytes : List UInt8}
     (h : hasLength n bytes = true) : bytes.length = n := by
   induction n generalizing bytes with
   | zero => cases bytes <;> simp_all [hasLength]
@@ -68,9 +68,10 @@ private theorem takeLiterals_sound {count : Nat} {input literals rest : List UIn
     exact ⟨length, (List.take_append_drop _ _).symm⟩
   · cases h
 
-private theorem readBlock_sound {fuel room : Nat} {input : List UInt8}
-    {rev : List MatchSequence} {result : Block} (h : readBlock fuel room input rev = .ok result) :
-    ∃ block, Wire input block ∧ result = prependReversed rev block ∧ block.outputSize = room := by
+private theorem readBlock_sound {exactSize : Bool} {fuel room : Nat} {input : List UInt8}
+    {rev : List MatchSequence} {result : Block} (h : readBlockWith exactSize fuel room input rev = .ok result) :
+    ∃ block, Wire input block ∧ result = prependReversed rev block ∧ block.outputSize ≤ room ∧
+      (exactSize = true → block.outputSize = room) := by
   induction fuel generalizing room input rev with
   | zero => cases h
   | succ fuel ih =>
@@ -80,34 +81,35 @@ private theorem readBlock_sound {fuel room : Nat} {input : List UInt8}
       have tokenBound := token.toNat_lt_size
       change token.toNat < 256 at tokenBound
       cases head : readLength (token.toNat / 16) room bytes with
-      | error error => simp [readBlock, head, bind, Except.bind] at h
+      | error error => simp [readBlockWith, head, bind, Except.bind] at h
       | ok fields =>
         obtain ⟨litLen, afterLength⟩ := fields
         obtain ⟨litExt, litField, splitLength, litFits⟩ := readLength_sound (by omega) head
         cases body : takeLiterals litLen afterLength with
-        | error error => simp [readBlock, head, body, bind, Except.bind] at h
+        | error error => simp [readBlockWith, head, body, bind, Except.bind] at h
         | ok parts =>
           obtain ⟨literals, rest⟩ := parts
           obtain ⟨litSize, splitLiterals⟩ := takeLiterals_sound body
-          simp only [readBlock, head, body, bind, Except.bind] at h
+          simp only [readBlockWith, head, body, bind, Except.bind] at h
           cases rest with
           | nil =>
-            change (if litLen ≠ room then Except.error Error.outputSizeMismatch
+            change (if exactSize = true ∧ litLen ≠ room then Except.error Error.outputSizeMismatch
               else if litLen = 0 ∧ token.toNat ≠ 0 then Except.error Error.invalidTail
               else Except.ok (prependReversed rev (.final literals))) = .ok result at h
             split at h
             · cases h
-            · rename_i exactSize
+            · rename_i finalFits
               split at h
               · cases h
               · rename_i permitted
                 cases h
                 have source : bytes = litExt ++ literals := by simp [splitLength, splitLiterals]
-                refine ⟨.final literals, ?_, rfl, ?_⟩
+                refine ⟨.final literals, ?_, rfl, ?_, ?_⟩
                 · rw [source]
                   exact .final (by rwa [litSize]) (by omega)
                 · simp only [Block.outputSize, litSize]
                   omega
+                · simpa [Block.outputSize, litSize] using finalFits
           | cons lo rest =>
             cases rest with
             | nil => cases h
@@ -115,7 +117,7 @@ private theorem readBlock_sound {fuel room : Nat} {input : List UInt8}
               change (if room < litLen + 4 then .error .outputSizeMismatch else do
                 let (matchCode, next) ← readLength (token.toNat % 16) (room - litLen - 4) tail
                 let sequence : MatchSequence := ⟨literals, lo.toNat + 256 * hi.toNat, 4 + matchCode⟩
-                readBlock fuel (room - litLen - sequence.length) next (sequence :: rev)) =
+                readBlockWith exactSize fuel (room - litLen - sequence.length) next (sequence :: rev)) =
                   .ok result at h
               split at h
               · cases h
@@ -127,22 +129,27 @@ private theorem readBlock_sound {fuel room : Nat} {input : List UInt8}
                   obtain ⟨matchExt, matchField, splitMatch, matchFits⟩ :=
                     readLength_sound (by omega) copied
                   simp only [copied, bind, Except.bind] at h
-                  obtain ⟨block, shape, resultEq, outputEq⟩ := ih h
+                  obtain ⟨block, shape, resultEq, outputFits, outputEq⟩ := ih h
                   have source : bytes = litExt ++ literals ++ (lo :: hi :: (matchExt ++ next)) := by
                     simp only [splitLength, splitLiterals, splitMatch, List.append_assoc]
                   refine ⟨.more ⟨literals, lo.toNat + 256 * hi.toNat, 4 + matchCode⟩ block,
-                    ?_, resultEq, ?_⟩
+                    ?_, resultEq, ?_, ?_⟩
                   · rw [source]
                     exact .more (by rwa [litSize]) matchField shape
                   · simp only [Block.outputSize, litSize]
                     omega
+                  · intro exact
+                    have size := outputEq exact
+                    simp only [Block.outputSize, litSize]
+                    omega
 
-theorem parse_sound {bounds : Bounds} {input : List UInt8} {block : Block}
-    (h : parse bounds input = .ok block) :
+private theorem parseWith_sound {exactSize : Bool} {bounds : Bounds} {input : List UInt8} {block : Block}
+    (h : parseWith exactSize bounds input = .ok block) :
     Wire input block ∧ input.length = bounds.compressedSize ∧
       bounds.compressedSize ≤ bounds.compressedLimit ∧
-      block.outputSize = bounds.expectedSize ∧ bounds.expectedSize ≤ bounds.outputLimit := by
-  unfold parse at h
+      block.outputSize ≤ bounds.expectedSize ∧ bounds.expectedSize ≤ bounds.outputLimit ∧
+      (exactSize = true → block.outputSize = bounds.expectedSize) := by
+  unfold parseWith at h
   split at h
   · cases h
   · rename_i compressedFits
@@ -151,11 +158,19 @@ theorem parse_sound {bounds : Bounds} {input : List UInt8} {block : Block}
     · rename_i outputFits
       split at h
       · rename_i len
-        obtain ⟨parsed, wire, eq, size⟩ := readBlock_sound h
+        obtain ⟨parsed, wire, eq, size, exact⟩ := readBlock_sound h
         change block = parsed at eq
         subst block
-        exact ⟨wire, hasLength_sound len, by omega, size, by omega⟩
+        exact ⟨wire, hasLength_sound len, by omega, size, by omega, exact⟩
       · cases h
+
+theorem parse_sound {bounds : Bounds} {input : List UInt8} {block : Block}
+    (h : parse bounds input = .ok block) :
+    Wire input block ∧ input.length = bounds.compressedSize ∧
+      bounds.compressedSize ≤ bounds.compressedLimit ∧
+      block.outputSize = bounds.expectedSize ∧ bounds.expectedSize ≤ bounds.outputLimit := by
+  obtain ⟨wire, inputSize, compressedFits, _, outputFits, exact⟩ := parseWith_sound h
+  exact ⟨wire, inputSize, compressedFits, exact rfl, outputFits⟩
 
 private theorem copyBack_length (offset count : Nat) (history : List UInt8) :
     (Deflate.copyBack offset history count).length = history.length + count := by
@@ -194,24 +209,40 @@ private theorem expand_sound {lastMatch : Option Nat} {history out : Array UInt8
       exact .more valid.1 within meaning
     · cases h
 
-theorem decode_sound {bounds : Bounds} {input out : List UInt8}
-    (h : decode bounds input = .ok out) :
+private theorem decodeWith_sound {exactSize : Bool} {bounds : Bounds} {input out : List UInt8}
+    (h : decodeWith exactSize bounds input = .ok out) :
     ∃ block, Wire input block ∧ Denotes none [] block out ∧
       input.length = bounds.compressedSize ∧ input.length ≤ bounds.compressedLimit ∧
-      out.length = bounds.expectedSize ∧ out.length ≤ bounds.outputLimit := by
-  cases parsed : parse bounds input with
-  | error error => simp [decode, parsed, bind, Except.bind] at h
+      out.length ≤ bounds.expectedSize ∧ bounds.expectedSize ≤ bounds.outputLimit ∧
+      (exactSize = true → out.length = bounds.expectedSize) := by
+  cases parsed : parseWith exactSize bounds input with
+  | error error => simp [decodeWith, parsed, bind, Except.bind] at h
   | ok block =>
-    simp only [decode, parsed, bind, Except.bind] at h
+    simp only [decodeWith, parsed, bind, Except.bind] at h
     cases expanded : expand none #[] block with
     | error error => simp [expanded] at h
     | ok outArray =>
       simp only [expanded, pure, Except.pure] at h
       cases h
-      obtain ⟨wire, inputSize, compressedFits, size, outputFits⟩ := parse_sound parsed
+      obtain ⟨wire, inputSize, compressedFits, size, outputFits, exact⟩ := parseWith_sound parsed
       have meaning := expand_sound expanded
-      have len : outArray.toList.length = bounds.expectedSize := by
-        simpa [size] using denotes_length meaning
-      exact ⟨block, wire, meaning, inputSize, inputSize ▸ compressedFits, len, len ▸ outputFits⟩
+      have len : outArray.toList.length = block.outputSize := by simpa using denotes_length meaning
+      exact ⟨block, wire, meaning, inputSize, inputSize ▸ compressedFits, len ▸ size,
+        outputFits, fun admitted => len.trans (exact admitted)⟩
+
+theorem decode_sound {bounds : Bounds} {input out : List UInt8}
+    (h : decode bounds input = .ok out) :
+    ∃ block, Wire input block ∧ Denotes none [] block out ∧
+      input.length = bounds.compressedSize ∧ input.length ≤ bounds.compressedLimit ∧
+      out.length = bounds.expectedSize ∧ out.length ≤ bounds.outputLimit := by
+  obtain ⟨block, wire, meaning, inputSize, compressedFits, _, outputFits, exact⟩ := decodeWith_sound h
+  exact ⟨block, wire, meaning, inputSize, compressedFits, exact rfl, exact rfl ▸ outputFits⟩
+
+theorem decodeBounded_sound {size cap : Nat} {input out : List UInt8}
+    (h : decodeBounded size cap input = .ok out) :
+    ∃ block, Wire input block ∧ Denotes none [] block out ∧
+      input.length = size ∧ out.length ≤ cap := by
+  obtain ⟨block, wire, meaning, inputSize, _, outputFits, _, _⟩ := decodeWith_sound h
+  exact ⟨block, wire, meaning, inputSize, outputFits⟩
 
 end Silmaril.Proofs.Formats.Compression.Lz4Raw

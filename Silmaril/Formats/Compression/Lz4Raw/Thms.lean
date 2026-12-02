@@ -34,4 +34,16 @@ theorem decode_sound {bounds : Bounds} {input out : List UInt8}
       out.length = bounds.expectedSize ∧ out.length ≤ bounds.outputLimit :=
   Proofs.Formats.Compression.Lz4Raw.decode_sound h
 
+/-- The bounded length check tests the exact input extent. -/
+theorem hasLength_sound {size : Nat} {input : List UInt8}
+    (h : Internal.hasLength size input = true) : input.length = size :=
+  Proofs.Formats.Compression.Lz4Raw.hasLength_sound h
+
+/-- The output-capped variant decodes precisely the supplied slice with empty history. -/
+theorem decodeBounded_sound {size cap : Nat} {input out : List UInt8}
+    (h : decodeBounded size cap input = .ok out) :
+    ∃ block, Wire input block ∧ Denotes none [] block out ∧
+      input.length = size ∧ out.length ≤ cap :=
+  Proofs.Formats.Compression.Lz4Raw.decodeBounded_sound h
+
 end Silmaril.Formats.Compression.Lz4Raw
