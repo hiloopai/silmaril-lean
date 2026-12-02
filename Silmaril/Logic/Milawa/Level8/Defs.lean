@@ -49,7 +49,7 @@ is retained so the complete parent LHS can be checked. -/
 inductive IfBranch where
   | nil (unselected : Term)
   | truth (unselected : Term) (value : Object)
-  deriving Repr
+  deriving DecidableEq, Repr
 
 def IfBranch.lhs (branch : IfBranch) (condition selected : Term) : Term :=
   match branch with

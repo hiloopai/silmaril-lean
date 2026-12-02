@@ -10,6 +10,28 @@ namespace Silmaril.Milawa.ClauseRewrite.Live
 
 open Level8 (Trace)
 
+theorem urewrite_zero (ctrl : Control) (term : Term) (iffp : Bool) :
+    urewrite ctrl 0 term iffp = some (failTrace ⟨[], []⟩ term iffp) := by
+  rw [urewrite.eq_def]
+  rfl
+
+theorem crewrite_if_quoted {ctrl : Control} {assms : Assumptions} {rlimit blimit : Nat}
+    {stack : List Ancestor} {test yes no : Term} {iffp : Bool} {cache : Cache}
+    {condition : RewriteResult Trace} {value : Object}
+    (computed : crewrite ctrl assms rlimit blimit stack test true cache = some condition)
+    (known : condition.value.header.rhs = .quote value) :
+    crewrite ctrl assms rlimit blimit stack (Level8.ifTerm test yes no) iffp cache =
+      if value == .nil then
+        (crewrite ctrl assms rlimit blimit stack no iffp condition.cache).map
+          (fun selected => { selected with value := selectedIfTrace (.nil yes) condition.value selected.value })
+      else
+        (crewrite ctrl assms rlimit blimit stack yes iffp condition.cache).map
+          (fun selected => { selected with value := selectedIfTrace (.truth no value) condition.value selected.value }) := by
+  rw [Level8.ifTerm, crewrite]
+  simp only [computed, Option.bind_eq_bind, Option.bind_some, known]
+  cases crewrite ctrl assms rlimit blimit stack no iffp condition.cache <;>
+    cases crewrite ctrl assms rlimit blimit stack yes iffp condition.cache <;> rfl
+
 theorem definitionSpine_iff (world : World) (ctx : Context) :
     definitionSpine world ctx = true ↔ world.defs = ctx.definitions :=
   Proofs.definitionSpine_iff world ctx

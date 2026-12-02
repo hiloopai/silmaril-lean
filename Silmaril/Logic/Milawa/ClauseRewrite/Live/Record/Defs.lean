@@ -44,6 +44,11 @@ mutual
     | leaf (header : TraceHeader) (method : LeafMethod)
     | trans (header : TraceHeader) (first second : TraceRecord)
     | weakening (header : TraceHeader) (child : TraceRecord)
+    | specialIf (header : TraceHeader) (branch : Level8.IfBranch) (condition selected : TraceRecord)
+    | not (header : TraceHeader) (child : TraceRecord) (extras : Object)
+    | negativeIf (header : TraceHeader) (arg : Term)
+    | unconditionalIfSame (header : TraceHeader) (test : Term) (yes no : TraceRecord)
+    | rewriteIf (header : TraceHeader) (kind : Level8.RewriteIf.ThreeKind) (test yes no : TraceRecord)
     | assumptions (header : TraceHeader) (extras : EqTraceRecord)
     | ground (header : TraceHeader) (depth : Nat)
     | unconditionalRule (header : TraceHeader) (rule : Rule) (sigma : Substitution)
@@ -58,32 +63,38 @@ mutual
 end
 
 mutual
-  def TraceRecord.ofTrace : Trace → Option TraceRecord
-    | .leaf header method => some (.leaf header method)
-    | .transitivity header first second => do
-      return .trans header (← TraceRecord.ofTrace first) (← TraceRecord.ofTrace second)
-    | .weakening header child => do
-      return .weakening header (← TraceRecord.ofTrace child)
-    | .assumptions header extras => some (.assumptions header (EqTraceRecord.ofTree extras))
-    | .ground header depth => some (.ground header depth)
-    | .unconditionalRule app => some (.unconditionalRule app.target app.rule app.sigma)
-    | .conditionalRule app children => do
-      return .conditionalRule app.target app.rule app.sigma (← TraceRecords.ofList children)
-    | .congruence header kind children => do
-      return .congruence header kind (← TraceRecords.ofList children)
-    | _ => none
+  def TraceRecord.encode : Trace → TraceRecord
+    | .leaf header method => .leaf header method
+    | .transitivity header first second => .trans header (TraceRecord.encode first) (TraceRecord.encode second)
+    | .weakening header child => .weakening header (TraceRecord.encode child)
+    | .specialIf header branch condition selected => .specialIf header branch (TraceRecord.encode condition) (TraceRecord.encode selected)
+    | .not header child extras => .not header (TraceRecord.encode child) extras
+    | .negativeIf header arg => .negativeIf header arg
+    | .unconditionalIfSame header test yes no => .unconditionalIfSame header test (TraceRecord.encode yes) (TraceRecord.encode no)
+    | .rewriteIf header kind test yes no => .rewriteIf header kind (TraceRecord.encode test) (TraceRecord.encode yes) (TraceRecord.encode no)
+    | .assumptions header extras => .assumptions header (EqTraceRecord.ofTree extras)
+    | .ground header depth => .ground header depth
+    | .unconditionalRule app => .unconditionalRule app.target app.rule app.sigma
+    | .conditionalRule app children => .conditionalRule app.target app.rule app.sigma (TraceRecords.encode children)
+    | .congruence header kind children => .congruence header kind (TraceRecords.encode children)
 
-  def TraceRecords.ofList : List Trace → Option TraceRecords
-    | [] => some .nil
-    | first :: rest => do
-      return .cons (← TraceRecord.ofTrace first) (← TraceRecords.ofList rest)
+  def TraceRecords.encode : List Trace → TraceRecords
+    | [] => .nil
+    | first :: rest => .cons (TraceRecord.encode first) (TraceRecords.encode rest)
 end
+
+def TraceRecord.ofTrace (trace : Trace) : Option TraceRecord := some (TraceRecord.encode trace)
 
 mutual
   def TraceRecord.toTrace : TraceRecord → Trace
     | .leaf header method => .leaf header method
     | .trans header first second => .transitivity header first.toTrace second.toTrace
     | .weakening header child => .weakening header child.toTrace
+    | .specialIf header branch condition selected => .specialIf header branch condition.toTrace selected.toTrace
+    | .not header child extras => .not header child.toTrace extras
+    | .negativeIf header arg => .negativeIf header arg
+    | .unconditionalIfSame header test yes no => .unconditionalIfSame header test yes.toTrace no.toTrace
+    | .rewriteIf header kind test yes no => .rewriteIf header kind test.toTrace yes.toTrace no.toTrace
     | .assumptions header extras => .assumptions header extras.toTree
     | .ground header depth => .ground header depth
     | .unconditionalRule header rule sigma => .unconditionalRule ⟨header, rule, sigma⟩

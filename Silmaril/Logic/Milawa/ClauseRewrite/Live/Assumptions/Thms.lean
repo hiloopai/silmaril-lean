@@ -20,6 +20,12 @@ theorem Eqdatabase.extend_preserves_contradiction {database next : Eqdatabase} {
     (extended : database.extend world term = some next) : next.contradiction = some tree :=
   Proofs.extend_preserves_contradiction previous extended
 
+theorem Assumptions.assumeLeft_spec {assms next : Assumptions} {world : World} {term : Term}
+    (extended : assms.assumeLeft world term = some next) :
+    next.box = Level8.RewriteIf.prepend term assms.box ∧
+      assms.database.extend world term = some next.database :=
+  Proofs.assumeLeft_spec extended
+
 theorem Assumptions.trace_spec {assms : Assumptions} {term : Term} {iffp : Bool} {trace : Trace}
     (built : assms.trace term iffp = some trace) :
     ∃ tree, assms.database.tryEquiv term iffp = some tree ∧ tree.ends.rhs = term ∧
