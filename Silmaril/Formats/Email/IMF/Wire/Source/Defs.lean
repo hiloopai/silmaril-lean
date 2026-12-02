@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.Formats.Email.IMF.Wire.Thms
+public import Silmaril.Formats.Email.IMF.Wire.Defs
 public import Silmaril.Prelude.Span.Defs
 
 /-! Original-file coordinates for the IMF wire grammar. All offsets count octets. -/
