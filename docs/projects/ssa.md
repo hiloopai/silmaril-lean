@@ -2281,6 +2281,14 @@ The continuation cannot jump back to its own label.
     two domains are separate statements, and no reflection from erased runs
     nor completeness for reachable cycles is claimed. `FlatExample` uses rows
     with a nonzero entry label and an unreachable self-loop.
+    Loops certified by finite unfolding (`ANF.Unfold`): two LetIter
+    programs, each related by a native LetIter equation (finitely many
+    `fixpoint` unfoldings with the residual loop in a dead branch) to the
+    embedding of a finite LetCase term, are valid in the repaired class
+    exactly when those terms are `AbortEquiv` (`unfold_validAt_iff`).
+    `LoopExample`: a loop iterating twice and one iterating once are valid,
+    and loops exiting with swapped requests are not. Not covered: loops
+    without such a certificate.
     `TypedExample` applies this to the `ANF.Shaped` programs written as
     ΛSSA (`retest` binds its request by a one-block CFG). The comparator
     needs only inhabited pure results (`PureInhabited`, implied by
