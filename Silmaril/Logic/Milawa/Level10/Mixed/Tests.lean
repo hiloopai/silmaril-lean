@@ -10,8 +10,8 @@ meta import Silmaril.Logic.Milawa.Level8.Mixed.Defs
 
 namespace Silmaril.Milawa.Level10.Mixed.Tests
 
-open Level8 (CcStep Hypbox literal nilTerm Trace truthTerm)
-open ClauseRewrite.Live (StepRecord failTrace forceTrace application)
+open Level8 (CcStep Hypbox binary literal nilTerm notTerm Trace truthTerm)
+open ClauseRewrite.Live (StepRecord failTrace forceTrace application eqTrans1)
 
 set_option maxRecDepth 4096
 
@@ -182,6 +182,34 @@ example : proofp base (envelope [] [contraWorld]
     (.node Wrapper.localMethod contraGoal [] (inherit inherited8))) = false := by decide +kernel
 example : proofp base (envelope [] [contraWorld]
     (.node (.ofName "UNKNOWN") contraGoal [] (.crewrite ⟨8, contraPlan⟩))) = false := by decide +kernel
+
+-- The bridge is the last seed inserted by the right fold. The slow record
+-- stores the first contradiction after joining, including both ordered proofs.
+private def joinWorld : World := { index := 16, assmDirectp := true }
+private def ranked : Term := .quote (.symbol "S")
+private def notIff (lhs rhs : Term) : Term := notTerm (binary "IFF" lhs rhs)
+private def rightSeed : Level8.EqTrace.Tree := .node .directIff ⟨ranked, truthTerm, true⟩ []
+private def bridgeSeed : Level8.EqTrace.Tree := .node .directIff ⟨nilTerm, ranked, true⟩ []
+private def joined := eqTrans1 true bridgeSeed rightSeed
+private def joinedBox : Hypbox :=
+  ⟨[notIff nilTerm ranked, notIff ranked truthTerm, notIff nilTerm b], []⟩
+private def joinedStep : CcStep := ⟨x, joinedBox, .contradiction joined⟩
+private def joinedFields : PlanFields := ⟨x :: joinedBox.left, [], "DEFAULT", []⟩
+private def joinedPlan (trace : Level8.EqTrace.Tree) : Live.Plan :=
+  ⟨joinedFields, [⟨x, joinedBox, .contradiction trace⟩].mapM StepRecord.ofStep⟩
+private def joinedInput (trace : Level8.EqTrace.Tree) : Appeal :=
+  envelope [] [joinWorld]
+    (.node Wrapper.localMethod joinedStep.originalGoal [] (.crewrite ⟨16, joinedPlan trace⟩))
+
+example : (joinedPlan joined).record.isSome = true := by decide +kernel
+example : proofp base (joinedInput joined) = true := by decide +kernel
+example : ∃ witness, Level1.level.Accepts base witness joinedStep.originalGoal :=
+  check_witness (input := joinedInput joined) (accepts_iff.mpr ⟨by decide +kernel, rfl⟩)
+
+private def exchanged : Level8.EqTrace.Tree := .node .trans1 joined.ends [rightSeed, bridgeSeed]
+
+example : (joinedPlan exchanged).record.isSome = true := by decide +kernel
+example : proofp base (joinedInput exchanged) = false := by decide +kernel
 
 private def unsupported : Term := Level8.ifTerm a b z
 private def unsupportedPlan : Live.Plan := ⟨⟨[unsupported], [unsupported], "LIVE", []⟩, none⟩

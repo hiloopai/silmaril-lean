@@ -110,10 +110,13 @@ so each witness checks in the caller's original context.
 `Mixed.check_witness` proves that every appeal accepted by the concrete
 checker has a same-context Level 1 witness. `Mixed.check_sound` applies
 the resulting Level contract to a compatible model of that context.
-The live guards gate the restricted rewrite fragment, including unsupported
-rule restrictions, IF/NOT recurrences where applicable, and general
-assumption joins. The Level 9 builder still needs a residual through
-each CCStep. [World urewrite guard][guard9] · [Plan compiler guard][guard10] ·
+The Level 10 assumption producer computes ordered row joins, database
+lookup and the first contradiction after each update. The slow record
+checks the full ordered EqTrace tree, including the left and right children
+of a join. The live fragment gates reached, syntactically matched rules with
+nonempty restrictions. Positive-budget Level 9 IF and Level 10 IF/NOT
+remain outside this delivery. The Level 9 builder still needs a residual
+through each CCStep. [World urewrite guard][guard9] · [Plan compiler guard][guard10] ·
 [Supported live rewrite fragment](milawa-live-rewrite.md)
 
 The exact envelope and predecessor results are over typed appeals and
@@ -142,7 +145,9 @@ child and local extras forwarding, and inherited same-context
 derivability. The mixed tests include a Level 1 node above a Level 10
 slow plan whose residual is supplied by Level 9, both fast and slow
 plan fields, forced order and multiplicity, a closed rewrite and a
-contradiction head. GROUND fixtures exercise the world and envelope
+contradiction head. The post-join fixture checks an exact slow
+contradiction record and rejects it when the two EqTrace children exchange
+positions. GROUND fixtures exercise the world and envelope
 definition spines, including shadowed equations. The tests audit
 the public wrapper and witness theorems.
 The inventory audit reads the source's registrations and formula forms,
