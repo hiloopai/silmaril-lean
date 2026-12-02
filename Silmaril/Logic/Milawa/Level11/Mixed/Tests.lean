@@ -198,10 +198,10 @@ example : proofp wfCtx (envelope [] [wfWorld, world, parentWorld] wfCore) = true
   [thmLeaf leftClaim, thmLeaf rightClaim, upper (thmLeaf upperResidual),
     axiomLeaf (literal d), thmLeaf upperGoal]))
 
-private def reachedRewrite : Waterfall.Extras :=
-  { wfExtras with strategy := .cons (.symbol "CREWRITE") tactics }
-example : proofp wfCtx (envelope [] wfWorlds
-    (skeleton closedGoal (wfHistory reachedRewrite) wfChildren)) = false := by decide +kernel
+private def missingSplits : Waterfall.Extras :=
+  { wfExtras with strategy := .cons (.symbol "CREWRITE") .nil }
+#guard !(proofp wfCtx (envelope [] wfWorlds
+    (skeleton closedGoal (wfHistory missingSplits) wfChildren)))
 
 #print axioms Envelope.SourceContext.toInduct
 #print axioms Envelope.SourceContext.toFertilize

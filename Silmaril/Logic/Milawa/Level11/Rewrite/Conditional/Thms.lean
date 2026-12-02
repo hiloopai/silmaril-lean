@@ -53,6 +53,18 @@ theorem all_witness {ctx : Context} {worlds : List World} {index : Nat} {plans :
     Nonempty (GoalVector ctx old) :=
   Proofs.all_witness guard arity facts env input
 
+/-- The selected Level 10 producer consumes the actual residual and
+forced appeals supplied in the checked row. -/
+theorem live_row_witness {ctx : Context} {worlds : List World} {index : Nat}
+    {plan : Level10.Live.Plan} (ready : Level10.Wrapper.SourceContext ctx)
+    (guard : (Plan.live plan).sourceOk (Level9.Mixed.worldContext ctx worlds index) worlds index = true)
+    (row : PlanInput ctx (Plan.live plan).view) :
+    ∃ (parent : Level1.Appeal) (output : GoalVector ctx [plan.fields.original]) (goal : Formula),
+      output.proofs = [parent] ∧ clauseFormula plan.fields.original = some goal ∧
+      Level10.Live.build (Level9.Mixed.worldContext ctx worlds index)
+        worlds index plan goal row.children = some parent :=
+  Proofs.live_row_witness ready guard row
+
 /-- The mixed checker recovers the live recipe from the concrete Level 10
 guard and preserves the original middle appeals verbatim. -/
 theorem mixedFirst_witness {ctx : Context} {worlds : List World} {index : Nat} {plan : Plan}
