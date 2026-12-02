@@ -5,8 +5,10 @@ public import Silmaril.SSA.Isotope.LetCase.Structural.Finite.Stop.PureAtom.Shape
 /-! # Programs in administrative normal form over pure argument expressions
 
 `PExpr` gives one structural witness per node of a pure argument
-expression: variables, unit and declared-pure calls nested to any depth,
-e.g. `s(s(s0(x)))`. Each call may return a product-generated type (an
+expression: variables, unit, pairs, injections, `let`, `let₂`, `case`,
+`abort` and declared-pure calls nested to any depth, e.g. `s(s(s0(x)))` or
+`case s0(x) of inl _ ⇒ (x, x) | inr _ ⇒ …`; every typed pure term has one
+(`PExpr.of_typed`). Each call may return a product-generated type (an
 application node) or a sum (a test), as `PureShaped` requires.
 
 `AProg` gives one structural witness per node of a program: a return of a
@@ -16,9 +18,8 @@ pure test `case f(e) of inl x ⇒ l | inr y ⇒ r` with any payload types. No
 witness is indexed by shapes: the shapes of sums, payloads and replies are
 enumerated by the compiler (`ANFProofs.compile`).
 
-Not covered by these grammars: pure `let`, `case`, pairs and injections
-inside argument expressions, `abort`, and returns that are not argument
-expressions (`DispSrc` covers several of these with per-shape witnesses).
+Not covered by these grammars: effectful requests inside argument
+expressions, and returns that are not pure expressions.
 -/
 
 @[expose] public section
@@ -29,12 +30,27 @@ open LocallyNameless (Tm)
 
 variable {α Φ ε : Type} [HasTy Φ (Ty α)] [HasEff Φ ε]
 
-/-- Pure argument expressions: variables, unit and nested declared-pure calls. -/
+/-- Pure argument expressions, one constructor per typing rule. -/
 inductive PExpr (pe : ε) : {n : Nat} → BoundCtx (Ty α) n → Ty α → Tm Empty Φ n → Prop where
   | var {n : Nat} {Γ : BoundCtx (Ty α) n} (i : Fin n) : PExpr pe Γ (Γ.get i) (.bv i)
   | unit {n : Nat} {Γ : BoundCtx (Ty α) n} : PExpr pe Γ .unit .unit
   | call {n : Nat} {Γ : BoundCtx (Ty α) n} (f : Φ) {e : Tm Empty Φ n} :
       IsPure pe f → PExpr pe Γ (instrSrc (τ := Ty α) f) e → PExpr pe Γ (instrTrg (τ := Ty α) f) (.op f e)
+  | pair {n : Nat} {Γ : BoundCtx (Ty α) n} {A B : Ty α} {a b : Tm Empty Φ n} :
+      PExpr pe Γ A a → PExpr pe Γ B b → PExpr pe Γ (.product A B) (.pair a b)
+  | inl {n : Nat} {Γ : BoundCtx (Ty α) n} {A B : Ty α} {a : Tm Empty Φ n} :
+      PExpr pe Γ A a → PExpr pe Γ (.coprod A B) (.inl a)
+  | inr {n : Nat} {Γ : BoundCtx (Ty α) n} {A B : Ty α} {b : Tm Empty Φ n} :
+      PExpr pe Γ B b → PExpr pe Γ (.coprod A B) (.inr b)
+  | let₁ {n : Nat} {Γ : BoundCtx (Ty α) n} {A B : Ty α} {a : Tm Empty Φ n} {b : Tm Empty Φ (n + 1)} :
+      PExpr pe Γ A a → PExpr pe (Γ.snoc A) B b → PExpr pe Γ B (.let₁ a b)
+  | let₂ {n : Nat} {Γ : BoundCtx (Ty α) n} {A B D : Ty α} {a : Tm Empty Φ n} {c : Tm Empty Φ (n + 2)} :
+      PExpr pe Γ (.product A B) a → PExpr pe ((Γ.snoc A).snoc B) D c → PExpr pe Γ D (.let₂ a c)
+  | case {n : Nat} {Γ : BoundCtx (Ty α) n} {A B D : Ty α} {e : Tm Empty Φ n} {l r : Tm Empty Φ (n + 1)} :
+      PExpr pe Γ (.coprod A B) e → PExpr pe (Γ.snoc A) D l → PExpr pe (Γ.snoc B) D r →
+        PExpr pe Γ D (.case e l r)
+  | abort {n : Nat} {Γ : BoundCtx (Ty α) n} {D : Ty α} {a : Tm Empty Φ n} :
+      PExpr pe Γ .empty a → PExpr pe Γ D (.abort a)
 
 /-- Programs in administrative normal form over pure argument expressions. -/
 inductive AProg (pe : ε) : {n : Nat} → BoundCtx (Ty α) n → Ty α → Tm Empty Φ n → Prop where

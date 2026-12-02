@@ -110,6 +110,18 @@ theorem rename_comp_up {n p q : Nat} {Δ : BoundCtx (Ty α) n} {Δ' : BoundCtx (
   rw [Tm.rename_comp]
   exact Tm.rename_congr (fun i => Fin.cases rfl (fun _ => rfl) i) k
 
+omit [HasTy Φ (Ty α)] [HasEff Φ ε] in
+theorem upSub_rename {m n p : Nat} {Δ : BoundCtx (Ty α) n} {Δ' : BoundCtx (Ty α) p}
+    (W : BoundCtx.Renaming Δ Δ') (X : Ty α) (τ : Fin m → Tm Empty Φ n) :
+    (fun i => (Tm.upSub τ i).rename (W.up X).toFun) = Tm.upSub (fun i => (τ i).rename W.toFun) := by
+  funext i
+  cases i using Fin.cases with
+  | zero => rfl
+  | succ i =>
+    change ((τ i).rename Fin.succ).rename _ = ((τ i).rename W.toFun).rename Fin.succ
+    rw [Tm.rename_comp, Tm.rename_comp]
+    rfl
+
 end Algebra
 
 section Basics
@@ -124,13 +136,52 @@ theorem pexpr_typed : {n : Nat} → {Γ : BoundCtx (Ty α) n} → {A : Ty α} �
   | _, _, _, _, .var _ => .bv
   | _, _, _, _, .unit => .unit
   | _, _, _, _, .call _ _ he => .op (pexpr_typed he)
+  | _, _, _, _, .pair ha hb => .pair (pexpr_typed ha) (pexpr_typed hb)
+  | _, _, _, _, .inl ha => .inl (pexpr_typed ha)
+  | _, _, _, _, .inr hb => .inr (pexpr_typed hb)
+  | _, _, _, _, .let₁ ha hb => .let₁ (pexpr_typed ha) (pexpr_typed hb)
+  | _, _, _, _, .let₂ ha hc => .let₂ (pexpr_typed ha) (pexpr_typed hc)
+  | _, _, _, _, .case he hl hr => .case (pexpr_typed he) (pexpr_typed hl) (pexpr_typed hr)
+  | _, _, _, _, .abort ha => .abort (pexpr_typed ha)
 
-theorem pexpr_pure : {m : Nat} → {β : BoundCtx (Ty α) m} → {A : Ty α} → {e : Tm Empty Φ m} →
-    PExpr pe β A e → {n : Nat} → {Δ : BoundCtx (Ty α) n} → (σ : FAssign Φ pe β Δ) →
-      Pure pe (e.bsubst σ.terms)
-  | _, _, _, _, .var i, _, _, σ => free_pure (σ i)
-  | _, _, _, _, .unit, _, _, _ => .unit
-  | _, _, _, _, .call _ hf he, _, _, σ => .op hf (pexpr_pure he σ)
+theorem pexpr_raw : {m : Nat} → {β : BoundCtx (Ty α) m} → {A : Ty α} → {e : Tm Empty Φ m} →
+    PExpr pe β A e → Pure pe e
+  | _, _, _, _, .var _ => .bv
+  | _, _, _, _, .unit => .unit
+  | _, _, _, _, .call _ hf he => .op hf (pexpr_raw he)
+  | _, _, _, _, .pair ha hb => .pair (pexpr_raw ha) (pexpr_raw hb)
+  | _, _, _, _, .inl ha => .inl (pexpr_raw ha)
+  | _, _, _, _, .inr hb => .inr (pexpr_raw hb)
+  | _, _, _, _, .let₁ ha hb => .let₁ (pexpr_raw ha) (pexpr_raw hb)
+  | _, _, _, _, .let₂ ha hc => .let₂ (pexpr_raw ha) (pexpr_raw hc)
+  | _, _, _, _, .case he hl hr => .case (pexpr_raw he) (pexpr_raw hl) (pexpr_raw hr)
+  | _, _, _, _, .abort ha => .abort (pexpr_raw ha)
+
+theorem pexpr_pure {m : Nat} {β : BoundCtx (Ty α) m} {A : Ty α} {e : Tm Empty Φ m}
+    (he : PExpr pe β A e) {n : Nat} {Δ : BoundCtx (Ty α) n} (σ : FAssign Φ pe β Δ) :
+    Pure pe (e.bsubst σ.terms) :=
+  (pexpr_raw he).bsubst (fun i => free_pure (σ i))
+
+/-- **Every typed pure term has a structural witness.** -/
+theorem PExpr.of_typed : {n : Nat} → {Γ : BoundCtx (Ty α) n} → {A : Ty α} → {e : Tm Empty Φ n} →
+    HasType Φ Γ₀ Γ e A → Pure pe e → PExpr pe Γ A e
+  | _, _, _, _, .fv (x := x) _, _ => x.elim
+  | _, _, _, _, .bv, _ => .var _
+  | _, _, _, _, .op ha, hp => .call _ (PureAtomProofs.pure_op_inv hp).1
+      (PExpr.of_typed ha (PureAtomProofs.pure_op_inv hp).2)
+  | _, _, _, _, .let₁ ha hb, hp => .let₁ (PExpr.of_typed ha (PureAtomProofs.pure_let₁_inv hp).1)
+      (PExpr.of_typed hb (PureAtomProofs.pure_let₁_inv hp).2)
+  | _, _, _, _, .unit, _ => .unit
+  | _, _, _, _, .pair ha hb, hp => .pair (PExpr.of_typed ha (PureAtomProofs.pure_pair_inv hp).1)
+      (PExpr.of_typed hb (PureAtomProofs.pure_pair_inv hp).2)
+  | _, _, _, _, .let₂ ha hc, hp => .let₂ (PExpr.of_typed ha (PureAtomProofs.pure_let₂_inv hp).1)
+      (PExpr.of_typed hc (PureAtomProofs.pure_let₂_inv hp).2)
+  | _, _, _, _, .inl ha, hp => .inl (PExpr.of_typed ha (PureAtomProofs.pure_inl_inv hp))
+  | _, _, _, _, .inr hb, hp => .inr (PExpr.of_typed hb (PureAtomProofs.pure_inr_inv hp))
+  | _, _, _, _, .case he hl hr, hp => .case (PExpr.of_typed he (PureAtomProofs.pure_case_inv hp).1)
+      (PExpr.of_typed hl (PureAtomProofs.pure_case_inv hp).2.1)
+      (PExpr.of_typed hr (PureAtomProofs.pure_case_inv hp).2.2)
+  | _, _, _, _, .abort ha, hp => .abort (PExpr.of_typed ha (PureAtomProofs.pure_abort_inv hp))
 
 theorem aprog_typed : {n : Nat} → {Γ : BoundCtx (Ty α) n} → {C : Ty α} → {t : Tm Empty Φ n} →
     AProg pe Γ C t → HasType Φ Γ₀ Γ t C
@@ -150,6 +201,47 @@ theorem op_assoc {n : Nat} {Δ : BoundCtx (Ty α) n} {f : Φ} {a : Tm Empty Φ n
   have E : Equiv pe Γ₀ Δ (.op f a) (.let₁ a (.op f (.bv 0))) (instrTrg (τ := Ty α) f) :=
     (Equiv.letBeta hp ha hb).symm
   exact (Equiv.let₁ E (.refl hk)).trans (Equiv.bindLet ha hb hk)
+
+/-- **Left-to-right sequencing of a pure subterm.** `let₁ (F[a]) k` is
+`let₁ a (let₁ F k)`: the subterm is evaluated first. -/
+theorem hole_assoc {n : Nat} {Δ : BoundCtx (Ty α) n} {X T : Ty α} {a : Tm Empty Φ n} (hp : Pure pe a)
+    (ha : HasType Φ Γ₀ Δ a X) {F : Tm Empty Φ (n + 1)} (hF : HasType Φ Γ₀ (Δ.snoc X) F T)
+    {k : Tm Empty Φ (n + 1)} (hk : HasType Φ Γ₀ (Δ.snoc T) k C) :
+    Equiv pe Γ₀ Δ (.let₁ (F.instantiate a) k) (.let₁ a (.let₁ F (Tm.underBinder k))) C :=
+  (Equiv.let₁ (Equiv.letBeta hp ha hF).symm (.refl hk)).trans (Equiv.bindLet ha hF hk)
+
+/-- The continuation of a hole, read at a renaming and a value. -/
+theorem step_hole {n p : Nat} {Δ : BoundCtx (Ty α) n} {Δ' : BoundCtx (Ty α) p}
+    (W : BoundCtx.Renaming Δ Δ') {X T : Ty α} {F : Tm Empty Φ (n + 1)} (hF : HasType Φ Γ₀ (Δ.snoc X) F T)
+    {k : Tm Empty Φ (n + 1)} (hk : HasType Φ Γ₀ (Δ.snoc T) k C) (va : Free Φ pe Δ' X)
+    (h : Compiles pe Δ' C (.let₁ ((F.rename (W.up X).toFun).instantiate va.term) (k.rename (W.up T).toFun))) :
+    Compiles pe Δ' C (.let₁ va.term ((Tm.let₁ F (Tm.underBinder k)).rename (W.up X).toFun)) := by
+  change Compiles pe Δ' C (.let₁ va.term (.let₁ (F.rename (W.up X).toFun)
+    ((Tm.underBinder k).rename ((W.up X).up T).toFun)))
+  rw [underBinder_rename]
+  exact compiles_of_abort (Refinement.equiv (hole_assoc (free_pure va) (free_typed va) (hF.rename (W.up X))
+    (hk.rename (W.up T))).symm) h
+
+omit [HasTy Φ (Ty α)] [HasEff Φ ε] in
+theorem lift_inst {n : Nat} (t a : Tm Empty Φ n) : (Tm.lift t).instantiate a = t := by
+  unfold Tm.lift Tm.instantiate
+  rw [Tm.bsubst_rename]
+  exact (Tm.bsubst_congr (fun _ => rfl) t).trans (Tm.bsubst_id t)
+
+omit [HasTy Φ (Ty α)] [HasEff Φ ε] in
+theorem lift_rename_inst {n p : Nat} {Δ : BoundCtx (Ty α) n} {Δ' : BoundCtx (Ty α) p}
+    (W : BoundCtx.Renaming Δ Δ') (X : Ty α) (t : Tm Empty Φ n) (v : Tm Empty Φ p) :
+    ((Tm.lift t).rename (W.up X).toFun).instantiate v = t.rename W.toFun := by
+  have : (Tm.lift t).rename (W.up X).toFun = Tm.lift (t.rename W.toFun) := by
+    unfold Tm.lift
+    rw [Tm.rename_comp, Tm.rename_comp]
+    rfl
+  rw [this, lift_inst]
+
+theorem bsubst_renameF {m n p : Nat} {β : BoundCtx (Ty α) m} {Δ : BoundCtx (Ty α) n}
+    {Δ' : BoundCtx (Ty α) p} (W : BoundCtx.Renaming Δ Δ') (σ : FAssign Φ pe β Δ) (t : Tm Empty Φ m) :
+    (t.bsubst σ.terms).rename W.toFun = t.bsubst (renameF W σ).terms := by
+  rw [Tm.rename_bsubst, renameF_terms]
 
 /-- A canonical value returned at a leaf. -/
 theorem leaf_compiles {n : Nat} {Δ : BoundCtx (Ty α) n} (v : Free Φ pe Δ C) :
@@ -199,21 +291,126 @@ theorem cps (hT : PureShaped (α := α) (Φ := Φ) pe) : {m : Nat} → {β : Bou
       exact compiles_of_abort (Refinement.equiv (Equiv.letBeta (Bool.BoolProofs.symbol_pure _)
         (sh.symbol Δ').derivation.toHasType (hk₂.rename ((sh.weaken Δ').up _))).symm) hv
 
+  | _, _, _, _, .inl (A := A) (B := B) he, _, Δ, σ, k, hk, K => by
+    have ha := (pexpr_typed he).bsubst (fassign_typed σ)
+    have hF : HasType Φ Γ₀ (Δ.snoc A) (.inl (.bv 0)) (.coprod A B) := .inl .bv
+    refine compiles_of_abort (.equiv (hole_assoc (pexpr_pure he σ) ha hF hk)) ?_
+    exact cps hT he σ (.let₁ hF hk.underBinder) (fun W va => step_hole W hF hk va (K W (.inl va)))
+  | _, _, _, _, .inr (A := A) (B := B) he, _, Δ, σ, k, hk, K => by
+    have ha := (pexpr_typed he).bsubst (fassign_typed σ)
+    have hF : HasType Φ Γ₀ (Δ.snoc B) (.inr (.bv 0)) (.coprod A B) := .inr .bv
+    refine compiles_of_abort (.equiv (hole_assoc (pexpr_pure he σ) ha hF hk)) ?_
+    exact cps hT he σ (.let₁ hF hk.underBinder) (fun W va => step_hole W hF hk va (K W (.inr va)))
+  | _, _, D, _, .abort he, _, Δ, σ, k, hk, K => by
+    have ha := (pexpr_typed he).bsubst (fassign_typed σ)
+    have hF : HasType Φ Γ₀ (Δ.snoc .empty) (.abort (.bv 0)) D := .abort .bv
+    refine compiles_of_abort (.equiv (hole_assoc (pexpr_pure he σ) ha hF hk)) ?_
+    exact cps hT he σ (.let₁ hF hk.underBinder) (fun W va => va.emptyElim)
+  | _, _, _, _, .pair (A := A) (B := B) (a := a) (b := b) he hb, n, Δ, σ, k, hk, K => by
+    have ha := (pexpr_typed he).bsubst (fassign_typed σ)
+    have htb := (pexpr_typed hb).bsubst (fassign_typed σ)
+    have hF : HasType Φ Γ₀ (Δ.snoc A) (.pair (.bv 0) (Tm.lift (b.bsubst σ.terms))) (.product A B) :=
+      .pair .bv htb.lift
+    have E := hole_assoc (pexpr_pure he σ) ha hF hk
+    rw [show (Tm.pair (.bv 0) (Tm.lift (b.bsubst σ.terms))).instantiate (a.bsubst σ.terms) =
+        .pair (a.bsubst σ.terms) (b.bsubst σ.terms) from by
+      change Tm.pair _ ((Tm.lift _).instantiate _) = _
+      rw [lift_inst]
+      rfl] at E
+    refine compiles_of_abort (.equiv E) ?_
+    refine cps hT he σ (.let₁ hF hk.underBinder) (fun {p} {Δ'} W va => step_hole W hF hk va ?_)
+    rw [show ((Tm.pair (.bv 0) (Tm.lift (b.bsubst σ.terms))).rename (W.up A).toFun).instantiate va.term =
+        .pair va.term (b.bsubst (renameF W σ).terms) from by
+      change Tm.pair va.term (((Tm.lift _).rename _).instantiate _) = _
+      rw [lift_rename_inst, bsubst_renameF]]
+    have hkW := hk.rename (W.up (.product A B))
+    have hG : HasType Φ Γ₀ (Δ'.snoc B) (.pair (Tm.lift va.term) (.bv 0)) (.product A B) :=
+      .pair (free_typed va).lift .bv
+    have E₂ := hole_assoc (pexpr_pure hb (renameF W σ)) ((pexpr_typed hb).bsubst (fassign_typed _)) hG hkW
+    rw [show (Tm.pair (Tm.lift va.term) (.bv 0)).instantiate (b.bsubst (renameF W σ).terms) =
+        .pair va.term (b.bsubst (renameF W σ).terms) from by
+      change Tm.pair ((Tm.lift _).instantiate _) _ = _
+      rw [lift_inst]
+      rfl] at E₂
+    refine compiles_of_abort (.equiv E₂) ?_
+    refine cps hT hb (renameF W σ) (.let₁ hG hkW.underBinder) (fun {q} {Δ''} W' vb => step_hole W' hG hkW vb ?_)
+    rw [show ((Tm.pair (Tm.lift va.term) (.bv 0)).rename (W'.up B).toFun).instantiate vb.term =
+        (Free.pair (va.rename W') vb).term from by
+      change Tm.pair (((Tm.lift _).rename _).instantiate _) vb.term = Tm.pair (va.rename W').term vb.term
+      rw [lift_rename_inst, MixedProofs.Free.rename_term], rename_comp_up]
+    exact K (W.comp W') (.pair (va.rename W') vb)
+  | _, _, _, _, .let₁ (A := A) (a := a) (b := b) he hb, n, Δ, σ, k, hk, K => by
+    have ha := (pexpr_typed he).bsubst (fassign_typed σ)
+    have hb' : HasType Φ Γ₀ (Δ.snoc A) (b.bsubst (Tm.upSub σ.terms)) _ := (pexpr_typed hb).bsubst ((fassign_typed σ).up A)
+    refine compiles_of_abort (.equiv (Equiv.bindLet ha hb' hk)) ?_
+    refine cps hT he σ (.let₁ hb' hk.underBinder) (fun {p} {Δ'} W va => step_hole W hb' hk va ?_)
+    rw [rename_upSub, ← renameF_terms, PureAtomProofs.FAssign.instantiate]
+    exact cps hT hb _ (hk.rename (W.up _)) (fun W' vb => by rw [rename_comp_up]; exact K (W.comp W') vb)
+  | _, _, D, _, .let₂ (A := A) (B := B) (a := a) (c := c) he hc, n, Δ, σ, k, hk, K => by
+    have ha := (pexpr_typed he).bsubst (fassign_typed σ)
+    have hc' : HasType Φ Γ₀ ((Δ.snoc A).snoc B) (c.bsubst (Tm.upSub (Tm.upSub σ.terms))) D :=
+      (pexpr_typed hc).bsubst (((fassign_typed σ).up A).up B)
+    have hF : HasType Φ Γ₀ (Δ.snoc (.product A B))
+        (.let₂ (.bv 0) (Tm.underTwoBinders (c.bsubst (Tm.upSub (Tm.upSub σ.terms))))) D :=
+      .let₂ .bv hc'.underTwoBinders
+    have E := hole_assoc (pexpr_pure he σ) ha hF hk
+    rw [show (Tm.let₂ (.bv 0) (Tm.underTwoBinders (c.bsubst (Tm.upSub (Tm.upSub σ.terms))))).instantiate
+        (a.bsubst σ.terms) = .let₂ (a.bsubst σ.terms) (c.bsubst (Tm.upSub (Tm.upSub σ.terms))) from by
+      unfold Tm.instantiate
+      change Tm.let₂ _ ((Tm.underTwoBinders _).bsubst _) = _
+      rw [underTwo_inst]
+      rfl] at E
+    refine compiles_of_abort (.equiv E) ?_
+    refine cps hT he σ (.let₁ hF hk.underBinder) (fun {p} {Δ'} W va => step_hole W hF hk va ?_)
+    rw [show ((Tm.let₂ (.bv 0) (Tm.underTwoBinders (c.bsubst (Tm.upSub (Tm.upSub σ.terms))))).rename
+        (W.up (.product A B)).toFun).instantiate va.term =
+        .let₂ va.term (c.bsubst (Tm.upSub (Tm.upSub (renameF W σ).terms))) from by
+      change Tm.let₂ va.term (((Tm.underTwoBinders _).rename (((W.up (.product A B)).up A).up B).toFun).bsubst _) = _
+      rw [underTwo_rename, underTwo_inst, Tm.rename_bsubst, upSub_rename, upSub_rename, ← renameF_terms]]
+    have hkW := hk.rename (W.up _)
+    rw [PureAtomProofs.Free.eq_pair va]
+    refine compiles_of_abort (.equiv (Equiv.let₁ (PureAtomProofs.replay_pair (renameF W σ) _ _ (pexpr_typed hc))
+      (.refl hkW))) ?_
+    exact cps hT hc _ hkW (fun W' vb => by rw [rename_comp_up]; exact K (W.comp W') vb)
+  | _, _, D, _, .case (A := A) (B := B) (e := e) (l := l) (r := r) he hl hr, n, Δ, σ, k, hk, K => by
+    have ha := (pexpr_typed he).bsubst (fassign_typed σ)
+    have hl' : HasType Φ Γ₀ (Δ.snoc A) (l.bsubst (Tm.upSub σ.terms)) D := (pexpr_typed hl).bsubst ((fassign_typed σ).up A)
+    have hr' : HasType Φ Γ₀ (Δ.snoc B) (r.bsubst (Tm.upSub σ.terms)) D := (pexpr_typed hr).bsubst ((fassign_typed σ).up B)
+    have hF : HasType Φ Γ₀ (Δ.snoc (.coprod A B))
+        (.case (.bv 0) (Tm.underBinder (l.bsubst (Tm.upSub σ.terms))) (Tm.underBinder (r.bsubst (Tm.upSub σ.terms)))) D :=
+      .case .bv hl'.underBinder hr'.underBinder
+    have hi : ∀ {q : Nat} (x : Tm Empty Φ q) (L R : Tm Empty Φ (q + 1)),
+        Tm.instantiate (.case (.bv 0) (Tm.underBinder L) (Tm.underBinder R)) x = .case x L R := by
+      intro q x L R
+      unfold Tm.instantiate
+      change Tm.case x (Tm.bsubst _ (Tm.underBinder L)) (Tm.bsubst _ (Tm.underBinder R)) = _
+      rw [ShapeTreeProofs.underBinder_inst, ShapeTreeProofs.underBinder_inst]
+    have E := hole_assoc (pexpr_pure he σ) ha hF hk
+    rw [hi] at E
+    refine compiles_of_abort (.equiv E) ?_
+    refine cps hT he σ (.let₁ hF hk.underBinder) (fun {p} {Δ'} W va => step_hole W hF hk va ?_)
+    change Compiles pe Δ' _ (.let₁ (Tm.instantiate (.case (.bv 0)
+      ((Tm.underBinder (l.bsubst (Tm.upSub σ.terms))).rename ((W.up (.coprod A B)).up A).toFun)
+      ((Tm.underBinder (r.bsubst (Tm.upSub σ.terms))).rename ((W.up (.coprod A B)).up B).toFun)) va.term) _)
+    rw [underBinder_rename, underBinder_rename, hi, rename_upSub, rename_upSub, ← renameF_terms]
+    have hkW := hk.rename (W.up _)
+    have hlW : HasType Φ Γ₀ (Δ'.snoc A) (l.bsubst (Tm.upSub (renameF W σ).terms)) D :=
+      (pexpr_typed hl).bsubst ((fassign_typed (renameF W σ)).up A)
+    have hrW : HasType Φ Γ₀ (Δ'.snoc B) (r.bsubst (Tm.upSub (renameF W σ).terms)) D :=
+      (pexpr_typed hr).bsubst ((fassign_typed (renameF W σ)).up B)
+    rcases PureAtomProofs.Free.coprod_cases va with ⟨x, rfl⟩ | ⟨y, rfl⟩
+    · have red := (Equiv.caseBetaL (free_typed x) hlW hrW).trans (Equiv.letBeta (free_pure x) (free_typed x) hlW)
+      rw [PureAtomProofs.FAssign.instantiate] at red
+      refine compiles_of_abort (.equiv (Equiv.let₁ red (.refl hkW))) ?_
+      exact cps hT hl _ hkW (fun W' vb => by rw [rename_comp_up]; exact K (W.comp W') vb)
+    · have red := (Equiv.caseBetaR (free_typed y) hlW hrW).trans (Equiv.letBeta (free_pure y) (free_typed y) hrW)
+      rw [PureAtomProofs.FAssign.instantiate] at red
+      refine compiles_of_abort (.equiv (Equiv.let₁ red (.refl hkW))) ?_
+      exact cps hT hr _ hkW (fun W' vb => by rw [rename_comp_up]; exact K (W.comp W') vb)
+
 end CPS
 
 section Compile
-
-omit [HasTy Φ (Ty α)] [HasEff Φ ε] in
-theorem upSub_rename {m n p : Nat} {Δ : BoundCtx (Ty α) n} {Δ' : BoundCtx (Ty α) p}
-    (W : BoundCtx.Renaming Δ Δ') (X : Ty α) (τ : Fin m → Tm Empty Φ n) :
-    (fun i => (Tm.upSub τ i).rename (W.up X).toFun) = Tm.upSub (fun i => (τ i).rename W.toFun) := by
-  funext i
-  cases i using Fin.cases with
-  | zero => rfl
-  | succ i =>
-    change ((τ i).rename Fin.succ).rename _ = ((τ i).rename W.toFun).rename Fin.succ
-    rw [Tm.rename_comp, Tm.rename_comp]
-    rfl
 
 /-- **Compilation of ANF programs** under every symbolic assignment, by
 recursion on the program witness. -/

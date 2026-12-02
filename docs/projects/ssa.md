@@ -2211,9 +2211,15 @@ The continuation cannot jump back to its own label.
     by a `DispTree.test` over all shapes, and requests and tests enumerate
     their reply and payload shapes. `AProg.aprog_iff` is completeness at
     atomic contexts, assuming `PureSum` and `PureShaped` (each pure
-    primitive is product-generated or a sum). Not covered by the grammar:
-    pure `let`/`case`/pairs/injections inside argument expressions, `abort`,
-    returns that are not argument expressions, and loops.
+    primitive is product-generated or a sum; product targets containing
+    sums and empty pure targets are excluded). `PExpr` covers every typing
+    rule of pure terms (pairs, injections, `let`, `let₂`, `case`, `abort`
+    and calls); `cps` sequences subterms left to right
+    (`hole_assoc`: `let (F[a]) in k ≡ let a in let F in k`, by `letBeta`
+    and `bindLet`), and `PExpr.of_typed` builds the witness from an ordinary
+    typing derivation, so `PExpr.pure_iff` compares any two typed pure terms.
+    Not covered: requests inside argument expressions, returns that are not
+    pure expressions, non-atomic root contexts, and loops.
     `ShapeTree.Pin.Example` is a fixed regression: under
     `pick(x) = inl (a, b)` and after `r ← get(x)`, re-testing `pick(x)` is
     natively `keep(b)`; re-testing `pick(r)`, on a reply that may alias `x`,
@@ -2234,9 +2240,10 @@ The continuation cannot jump back to its own label.
     keeping `b` instead separates. A slot of type `empty` is opened with no
     shapes.
   - Still blocking full loop-free LetCase:
-    - derivation-directed compilation covers only the `AProg`/`PExpr`
-      grammar (no pure `let`/`case`/constructors inside arguments, no
-      `abort`); the general `DispSrc` still needs per-shape witnesses;
+    - derivation-directed compilation covers pure expressions from
+      ordinary typings and the `AProg` program grammar, but not requests
+      inside argument expressions or non-atomic roots; the general `DispSrc`
+      still needs per-shape witnesses;
     - `ShapeSrc` subterms (atom-summand tests without shape openings) are
       not embedded in `DispSrc`;
     - the older `ControlTree`/`Frag`/`Comp` fragment is not yet ported to

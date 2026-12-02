@@ -16,15 +16,21 @@ become application nodes, sum results become tests). Compilation enumerates
 every shape itself (`ANFProofs.compile`) and is natively equal to the
 compiled tree's program; completeness then follows from `DispTree.disp_iff`.
 
+`PExpr.of_typed` builds the expression witness from an ordinary typing
+derivation and purity, so argument positions need no witness at all, and
+`PExpr.pure_iff` is completeness for any two typed pure terms.
+
 Requirements: every declared-pure primitive returns a sum-generated type
-(`PureSum`) that is product-generated or a sum (`PureShaped`).
+(`PureSum`) that is product-generated or a sum (`PureShaped`); product
+targets containing sums and empty targets of pure primitives are excluded.
+Requests inside argument expressions are not covered.
 -/
 
 public section
 
 namespace Silmaril.Isotope.LetCase.Structural.Finite.Stop.PureAtom.AProg
 
-open LocallyNameless (AbortEquiv Derivation Tm)
+open LocallyNameless (AbortEquiv Derivation HasType Pure Tm)
 open Reply (Γ₀)
 open Stop.Pure (ValidAt)
 
@@ -37,5 +43,36 @@ theorem aprog_iff (hps : PureSum (α := α) (Φ := Φ) pe) (hT : PureShaped (α 
     (ht : AProg pe Δ C t) (hu : AProg pe Δ C u) :
     AbortEquiv pe Γ₀ Δ t u C ↔ ValidAt pe e₁ e₂ :=
   ANFProofs.aprog_iff hps hT hΔ e₁ e₂ ht hu
+
+end Silmaril.Isotope.LetCase.Structural.Finite.Stop.PureAtom.AProg
+
+namespace Silmaril.Isotope.LetCase.Structural.Finite.Stop.PureAtom.PExpr
+
+open LocallyNameless (AbortEquiv Derivation HasType Pure Tm)
+open Reply (Γ₀)
+open Stop.Pure (ValidAt)
+
+variable {α Φ ε : Type} [HasTy Φ (Ty α)] [HasEff Φ ε] {pe : ε} {d : Nat}
+  {Δ : BoundCtx (Ty α) d} {C : Ty α}
+
+/-- **Every typed pure term has a structural witness**, built from its
+ordinary typing derivation. -/
+theorem of_typed {n : Nat} {Γ : BoundCtx (Ty α) n} {A : Ty α} {e : Tm Empty Φ n}
+    (h : HasType Φ Γ₀ Γ e A) (hp : Pure pe e) : PExpr pe Γ A e :=
+  ANFProofs.PExpr.of_typed h hp
+
+/-- **Completeness for pure terms from ordinary typings**: nested sum-valued
+and product-valued pure calls, pairs, injections, `let`, `let₂`, `case` and
+`abort`, compared without any shape witness. -/
+theorem pure_iff (hps : PureSum (α := α) (Φ := Φ) pe) (hT : PureShaped (α := α) (Φ := Φ) pe)
+    (hΔ : Atomic Δ) {t u : Tm Empty Φ d} (e₁ : Derivation Φ Γ₀ Δ t C) (e₂ : Derivation Φ Γ₀ Δ u C)
+    (ht : Pure pe t) (hu : Pure pe u) :
+    AbortEquiv pe Γ₀ Δ t u C ↔ ValidAt pe e₁ e₂ :=
+  ANFProofs.aprog_iff hps hT hΔ e₁ e₂ (.ret (ANFProofs.PExpr.of_typed e₁.toHasType ht))
+    (.ret (ANFProofs.PExpr.of_typed e₂.toHasType hu))
+
+end Silmaril.Isotope.LetCase.Structural.Finite.Stop.PureAtom.PExpr
+
+namespace Silmaril.Isotope.LetCase.Structural.Finite.Stop.PureAtom.AProg
 
 end Silmaril.Isotope.LetCase.Structural.Finite.Stop.PureAtom.AProg
