@@ -946,10 +946,12 @@ public def readMixedValueFields (limits : Limits) (bytes : KBytes) :
 /-- The normalized compression feature and fields shared by LZ4 stream and file schemas. -/
 public def readMixedValueLz4Schema := readMixedValueFieldsWith false true
 
+public abbrev readMixedValueCompressedSchema := readMixedValueLz4Schema
+
 /-- The compressed typed streams accept absent features or COMPRESSED_BODY. -/
 public def readMixedValueCompressedFields (limits : Limits) (bytes : KBytes) :
     Except Error (List MixedValueField) :=
-  (readMixedValueLz4Schema limits bytes).map Prod.snd
+  (readMixedValueCompressedSchema limits bytes).map Prod.snd
 
 public def readMixedValueLz4Fields := readMixedValueCompressedFields
 
@@ -1051,8 +1053,8 @@ public def readSchema (limits : Limits) (bytes : KBytes) : Except Arrow.Error (L
 /-- Count bytes of the field-name spans before allocating strings. Count a
 shared span each time a field references it. The schema reader diagnoses invalid
 entries. They cannot materialize a name without a successful span check. -/
-public def schemaNameBytes (limits : Limits) (bytes : KBytes) : Except Arrow.Error Nat := do
-  let payload ← primitiveSchema limits bytes
+private def schemaNameBytesAt (limits : Limits) (bytes : KBytes) (payload : Table) :
+    Except Arrow.Error Nat := do
   let (_, first, count) ← schemaFields limits bytes payload littleEndian
     (fun () => compressionFeatures bytes payload)
   let mut total := 0
@@ -1063,6 +1065,9 @@ public def schemaNameBytes (limits : Limits) (bytes : KBytes) : Except Arrow.Err
       return (← stringSpan bytes name).2
     if let .ok size := size then total := total + size
   return total
+
+public def schemaNameBytes (limits : Limits) (bytes : KBytes) : Except Arrow.Error Nat := do
+  schemaNameBytesAt limits bytes (← primitiveSchema limits bytes)
 
 private def checkCompression (bytes : KBytes) (value : Table) : Except MetadataError Unit := do
   let some compression ← (bodyCompression bytes value).mapError .metadata | throw .missingCompression
@@ -1623,13 +1628,27 @@ public def Dictionary.readMixedValueFileFooter (limits : Limits) (bytes : KBytes
     Except Error Dictionary.MixedValueFileFooter :=
   Dictionary.readMixedValueFileFooterWith limits 0 bytes
 
-/-- Read a typed LZ4 file footer with the same feature policy as its opening Schema. -/
-public def Dictionary.readLz4MixedValueFileFooter (limits : Limits) (bytes : KBytes) :
+private def readCompressedMixedValueFileFooter (limits : Limits) (nameCap : Option Nat) (bytes : KBytes) :
     Except Error Dictionary.Lz4MixedValueFileFooter := do
   let ((compressed, fields), dictionaries, records) ← dictionaryFileFooterWith limits 0 bytes
-    (fun schemaTable => Dictionary.mixedSchemaFor false limits bytes schemaTable
-      (Dictionary.mixedValueField bytes) Dictionary.MixedValueField.dictionary? false true)
+    (fun schemaTable => do
+      if let some cap := nameCap then
+        let charge ← BodyCompression.schemaNameBytesAt limits bytes schemaTable
+        if cap < charge then throw (.limit .metadataBytes)
+      Dictionary.mixedSchemaFor false limits bytes schemaTable
+        (Dictionary.mixedValueField bytes) Dictionary.MixedValueField.dictionary? false true)
   return ⟨compressed, fields, dictionaries, records⟩
+
+/-- Read a typed LZ4 file footer with the same feature policy as its opening Schema. -/
+public def Dictionary.readLz4MixedValueFileFooter (limits : Limits) (bytes : KBytes) :
+    Except Error Dictionary.Lz4MixedValueFileFooter :=
+  readCompressedMixedValueFileFooter limits none bytes
+
+/-- The same normalized compressed footer, with a name-byte cap checked
+before materializing the ZSTD profile's typed fields. -/
+public def Dictionary.readZstdMixedValueFileFooter (nameCap : Nat) (limits : Limits) (bytes : KBytes) :
+    Except Error Dictionary.Lz4MixedValueFileFooter :=
+  readCompressedMixedValueFileFooter limits (some nameCap) bytes
 
 /-- Read the dictionary vector in footer order, bounding the number of deltas
 before reading their descriptors. -/

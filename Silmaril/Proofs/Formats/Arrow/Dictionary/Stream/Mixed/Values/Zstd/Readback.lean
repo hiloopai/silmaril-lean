@@ -36,20 +36,23 @@ private theorem expand_wire {limits : Limits} {fields : List Field} {state : Sta
       charge = Budget.charge fields ⟨message.metadata, message.bodyLength⟩ prepared ∧
       charge.Within (available state fixed) ∧ charge.expanded = (logical.map (·.bytes.len)).sum := by
   unfold expand at accepted
-  obtain ⟨_, _, accepted⟩ := bind_ok accepted
-  obtain ⟨_, _, accepted⟩ := bind_ok accepted
-  obtain ⟨prepared, planned, accepted⟩ := bind_ok accepted
-  dsimp only at accepted
-  split at accepted
+  obtain ⟨⟨prepared, reserved⟩, checked, accepted⟩ := bind_ok accepted
+  obtain ⟨buffers, decoded, accepted⟩ := bind_ok accepted
+  cases accepted
+  unfold prepare at checked
+  obtain ⟨_, _, checked⟩ := bind_ok checked
+  obtain ⟨_, _, checked⟩ := bind_ok checked
+  obtain ⟨plan, planned, checked⟩ := bind_ok checked
+  dsimp only at checked
+  split at checked
   · rename_i admitted
-    obtain ⟨buffers, decoded, accepted⟩ := bind_ok accepted
-    cases accepted
+    cases checked
     obtain ⟨wire, length⟩ :=
       BodyCompression.Internal.expandPrepared_sound source fit.2.2.2 (mapError_ok planned) (mapError_ok decoded)
     exact ⟨prepared, mapError_ok planned, wire, rfl, admitted, length.symm⟩
   · contradiction
 
-private theorem expand_sound (limits : Limits) :
+theorem expand_sound (limits : Limits) :
     Dictionary.Stream.Mixed.Values.Compressed.ExpandSound (profile limits) (spec limits) := by
   intro ipc input fields state structural size message logical next wf accepted
   change expandStep limits ipc input fields state structural size message = .ok (logical, next) at accepted
