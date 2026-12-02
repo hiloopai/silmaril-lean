@@ -1,12 +1,11 @@
 # Milawa Levels 9–10 typed compiler integration
 
-This topic joins the local compiler in [#7040][local] at
-`a09776e114e240be39f4f7b9a3cda011dcc855c8` to the Level 8 compiler in
-[#7077][level8] at `f82918f7260eb4377ef784c1c954f4faed1a06ce`. The
-dependency branch contains both pins. The integration changes are separate
-commits. The [world interface][world] comes from landed #7045. The source pin
-is ACL2 8.7 `bc6f4f49e81a0711214a8d91f0d06e0e084d2204`.
-[Earlier source contracts and digests](milawa-levels-9-10.md)
+The local compilers use the shared Level 8 ordered CCStep and trace
+compiler and the shared world predicates. The source pin is ACL2 8.7
+`bc6f4f49e81a0711214a8d91f0d06e0e084d2204`.
+[Earlier source contracts and digests](milawa-levels-9-10.md) ·
+[Typed world predicates](milawa-world.md) ·
+[Milawa license notice](../../NOTICES/milawa/LICENSE.md)
 
 ## Builder sufficiency
 
@@ -45,51 +44,63 @@ Level 1 lowering of the source clause builder.
 
 ## Level 10 reverse records and forcing
 
-`recomputedBatch` uses the local world rewriter's checked original
-inputs, fast summary or exact slow records for the existing variable/beta
-and quoted-T-prefix cases. It projects the shared trace constructors in
-place, preserving the reverse CCStep vector. `recordShape` also serves
-supplied typed records. It checks the exact todo and done lists in
-processing order. An open step adds the RHS to the front of done. A closed
-step must terminate the record and may retain an unprocessed todo suffix
-in its hypbox. The projected prime must equal the declared term list.
+`recomputedBatch` resolves the first world at the requested index after
+checking each supplied world's shape, arities and theorem environment. With
+the four assumption-database flags disabled, it recomputes variables,
+unary identity beta redexes, quoted T and applications of the selected
+outside IFF rule. `recordShape` checks the exact todo and done lists in
+processing order. An open step prepends the RHS to done. A closed step
+terminates the record and may retain an unprocessed todo suffix in its
+hypbox. The resulting steps travel in reverse order to the compiler.
 [Source sweep][sweep] · [CCStep goal projections][ccsteps]
+
+The rule branch uses the first named theory and first OUTSIDE bucket at
+the matching root. It requires a singleton IFF rule with an exact call
+pattern over distinct variable actuals, no syntax restrictions or
+critical hypotheses, and weak or strong variable hypotheses from the
+actuals. The RHS is one of the variables or quoted T. With forcing on
+and both limits zero, each hypothesis gets the rewriter's empty-box
+variable FAIL, WEAKENING into its current box, and TRANSITIVITY with
+FORCE. The slow record includes this exact trace via `forcedVariableRule`.
+A repeated variable hypothesis reuses the same cached trace and retains
+its position. `variableForces_ordered` proves the force vector before
+deduplication. [Outside-rule selection][outside] · [Zero-backchain relief][relief] ·
+[Weakening constructor][weakening] · [Relief cache][cache]
+
+Fast plans check the projected closure, clause-prime and ordered forced
+list. Slow plans also compare the stored reverse record, including rule,
+substitution and ordered hypotheses, against the recomputed record.
+The typed slow projection covers the four ordinary trace constructors
+and the exact `forcedVariableRule` constructor. The direct FORCE-leaf
+record used by the earlier singleton adapter has a separate constructor.
+[Fast accumulator and projections][fast-sweep] · [Source plan recomputation][plan-check]
 
 `ordered_of_recordGuard` and `split_of_recordGuard` identify the exact
 child vector and the two roles. An open head takes the right-associated
 reverse clause-prime first. A closed head takes no residual. The rest of
 the vector is the last-occurrence-deduplicated forced goals in builder
-order. The underlying compiler searches only this segment for proofs of
-the original occurrences. Typed tests compile an open mixed plan with
-two nonempty-hypbox forces and a residual, and a closed plan whose
-ordinary intervening step unwinds before an earlier forcing step.
-The closed fixture has an unprocessed suffix. Reordered children,
-tail steps and a spurious closed residual fail the corresponding guards.
+order. The compiler searches this segment for proofs of the original
+occurrences. Fixtures exercise multiple live rule applications with
+nonempty hypboxes, early closure, retention of earlier forces at closure,
+and supplied IF/FORCE steps. Reordered children, reordered tail steps
+and a spurious closed residual fail the corresponding guards.
 [Forced collection][forced] · [Exact source child vector][plan-guard]
 
 ## Remaining live recomputation and wrapper handoff
 
-The nonempty-hypbox forcing fixtures begin with typed records. The general
-live Level 10 rewriter must still implement `RW.CREWRITE-TAKE-STEP` and
-`RW.CREWRITE-CLAUSE-AUX` over the selected world, including
-`RW.ASSUME-LEFT-LIST`, `RW.ASSUME-RIGHT-LIST` and their contradiction
-evidence. The forcing branch needs `RW.CREWRITE-TRY-RULE` through
-`RW.CREWRITE-RELIEVE-HYP` and the `CREWRITE-RULE` trace constructor and
-compiler. The trace interface must retain the selected rule, exact
-substitution and ordered checked hypothesis traces under the shared
-hypbox. The missing theorem is guard-to-witness sufficiency for that
-constructor, including the disjoined rule-instance recipe.
-[Source conditional selection and force][relief] · [Rule trace compiler][rule-compiler]
-
-To connect a broader plan producer, the slow check needs exact equality
-with its recomputed CCStep list. The fast check needs the corresponding
-proved flag, clause-prime and forced list with the source dedup order.
-Both need a proof that the reconstructed record has the typed guard and
-recipe facts in the live context. Definition-backed evaluation also
-needs correspondence between the selected world's definition spine and
-the context used by the Level 8 evaluator. The specialized #7040 forced
-rule recipes remain available through their current path. Their rule
-records cannot yet be translated to #7077. [Source plan recomputation][plan-check]
+General live `RW.CREWRITE-TAKE-STEP` and `RW.CREWRITE-CLAUSE-AUX` still
+need the `RW.ASSUME-LEFT-LIST` and `RW.ASSUME-RIGHT-LIST` assumption
+database and contradiction producer. The general rule path still needs
+the theory tree search, ordered rule and sigma trials, cache, and
+hypothesis relief with positive backchain budgets from
+`RW.CREWRITE-TRY-RULE` through `RW.CREWRITE-RELIEVE-HYP`.
+Level 8 already checks and compiles `CREWRITE-RULE` with the rule,
+substitution and ordered hypothesis traces. A broader producer needs a
+proof that it emits those guarded traces with the required recipe facts,
+and that its fast summary and slow record agree at the same source
+projections. Definition-backed evaluation also needs correspondence
+between the selected world's definition spine and the context used by
+the Level 8 evaluator. [Rule trace compiler][rule-compiler]
 
 The separate [#7087 wrapper][wrapper] takes worlds, ambient arities,
 goal, and ordered child claims. `recordClaimsGuard` and
@@ -101,16 +112,20 @@ The Level 9 adapter takes its existing local appeal and a checked
 forward residual. A formula-only wrapper specialization still needs a
 projection from the wrapper guard and child derivations to that input.
 
+At Level 11 the forced formulas under nonempty hypboxes can be
+disjunctions. Callers supplying clauses need the general
+`CLAUSE.PROVE-ARBITRARY-FORMULAS-FROM-THEIR-CLAUSES` bridge for this
+vector. The existing atomic bridge handles the empty-hypbox case.
+[CREWRITE-FIRST caller][first] · [CREWRITE-ALL caller][all]
+
 ## Verification
 
 ```sh
-make check CHECK_TARGETS='+Silmaril.Logic.Milawa.Level8.Tests +Silmaril.Logic.Milawa.Level10.Tests +Silmaril.Logic.Milawa.Level10.Special.Tests +Silmaril.Logic.Milawa.Level10.Typed.Tests'
+make check CHECK_TARGETS='+Silmaril.Logic.Milawa.Level8.Tests +Silmaril.Logic.Milawa.Level8.RuleTrace.IntegrationTests +Silmaril.Logic.Milawa.Level10.Tests +Silmaril.Logic.Milawa.Level10.Special.Tests +Silmaril.Logic.Milawa.Level10.Typed.Tests +Silmaril.Logic.Milawa.Level10.Typed.ForcedTests'
 lake env lean --trust=0 -DautoImplicit=false -DwarningAsError=true Silmaril/Logic/Milawa/Level10/Typed/Tests.lean
+lake env lean --trust=0 -DautoImplicit=false -DwarningAsError=true Silmaril/Logic/Milawa/Level10/Typed/ForcedTests.lean
 ```
 
-[local]: https://github.com/hiloopai/silmaril-lean/pull/7040
-[level8]: https://github.com/hiloopai/silmaril-lean/pull/7077
-[world]: https://github.com/hiloopai/silmaril-lean/pull/7045
 [wrapper]: https://github.com/hiloopai/silmaril-lean/pull/7087
 [urewrite]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/ACL2/rewrite/urewrite.lisp#L46-L147
 [world-bldr]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/ACL2/tactics/rewrite-world.lisp#L225-L249
@@ -120,5 +135,11 @@ lake env lean --trust=0 -DautoImplicit=false -DwarningAsError=true Silmaril/Logi
 [forced]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/ACL2/rewrite/ccsteps.lisp#L573-L615
 [plan-guard]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/ACL2/tactics/crewrite-world.lisp#L873-L900
 [relief]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/ACL2/rewrite/crewrite.lisp#L493-L709
+[outside]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/ACL2/rewrite/crewrite.lisp#L338-L372
+[weakening]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/ACL2/rewrite/traces/crewrite-builders.lisp#L816-L827
+[cache]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/ACL2/rewrite/cachep.lisp#L742-L761
+[fast-sweep]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/ACL2/rewrite/fast-crewrite-clause.lisp#L477-L554
 [rule-compiler]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/ACL2/rewrite/traces/crewrite-rule-compiler.lisp#L783-L816
 [plan-check]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/ACL2/tactics/crewrite-world.lisp#L154-L232
+[first]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/ACL2/tactics/crewrite-first.lisp#L176-L196
+[all]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/ACL2/tactics/crewrite-all.lisp#L176-L188
