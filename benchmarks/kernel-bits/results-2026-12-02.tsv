@@ -1,0 +1,14 @@
+case	off	w	route	least maxHeartbeats	seconds at cap
+control (start-up)	-	-	control	3	1.89
+aligned, inside a leaf	512	448	packed	7	2.47
+aligned, inside a leaf	512	448	list	2000	2.86
+unaligned, inside a leaf	515	448	packed	7	1.90
+unaligned, inside a leaf	515	448	list	2000	3.04
+unaligned across the leaf seam	32755	40	packed	9	1.89
+unaligned across the leaf seam	32755	40	list	14843	12.52
+unaligned across the leaf seam	30723	4096	packed	9	1.91
+unaligned across the leaf seam	30723	4096	list	16796	13.02
+unaligned across the leaf seam	16387	32768	packed	13	1.92
+unaligned across the leaf seam	16387	32768	list	31640	22.29
+unaligned, whole file but 3 bits	3	127677	packed	17	1.90
+unaligned, whole file but 3 bits	3	127677	list	79687	55.82
