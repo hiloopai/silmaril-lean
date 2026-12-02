@@ -153,7 +153,7 @@ private def singletonRewrite : Waterfall.Extras :=
 -- Resetting the strategy here would take the second rewrite G -> H.
 #guard proofp ruleCtx (appeal [ruleWorld firstRule]
   (skeleton singletonRewrite [[lhs]] [[middle]] (literal lhs) [ax (literal middle)]))
-#guard (Waterfall.recompute ruleCtx [ruleWorld { firstRule with restrictions := [trueTerm] }]
+#guard (Waterfall.recompute ruleCtx [ruleWorld { firstRule with restrictions := [Level8.binary "+" (.quote (.nat 1073741823)) (.quote (.nat 1))] }]
   { singletonRewrite with strategy } [[lhs]]).isNone
 
 #print axioms Level9.Live.Computation.build_checked
