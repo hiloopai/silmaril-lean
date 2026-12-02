@@ -173,6 +173,49 @@ lake build --wfail +Silmaril.Formats.Parquet.FlatProjection.Checks
 python3.13 scripts/parquet-flat-projection-oracle/check.py --out /tmp/parquet-flat-projection
 ```
 
+### Logical projection with typed dictionary IPC
+
+`FlatProjection.Events.Logical.readParquet` uses the native checked file
+reader at caller-ordered leaf ordinals. It admits selected UTF-8 and
+signed Int32 columns and tags their present cells as `Arrow.Value`.
+`Logical.ofIpc` lifts any of the typed dictionary IPC Events adapters
+into the same shared Arrow Events stream type. Logical schema labels
+are the ordered field names and expanded kinds. Original Parquet
+nullability, footer and page information, and IPC dictionary IDs,
+updates and index validity belong to the physical observations.
+A null index and a live reference to a null base value both become the
+same logical null.
+
+`Logical.project` takes an already checked `Scan.Projection` for the
+emitted schema. Positions can be reordered, repeated or empty. It uses
+the shared keep-all logical scan and `collect_project` relates it to
+projecting after collection, including a completed prefix. Source
+opening and terminal errors have disjoint IPC and Parquet tags and
+retain their exact original payloads. Selected timestamps are refused at
+logical schema admission. Physical Parquet narrowing has its own
+terminal outcome, as described by the existing `trace_scan_prefix` law.
+
+`collectRows` makes the shared collector's schema labels and nullable
+rows directly comparable in order. `equivalent_iff_collectRows` proves
+that equality of this finite view means exactly
+`Arrow.Events.EventStream.Equivalent`, which also observes the terminal
+status or the opening error. `replacement_parquet_project` composes
+the typed IPC expansion and checked Parquet collection with the shared
+projection congruence. When both readers reach EOS and agree on schema
+and rows, their projected observations agree independently of dictionary
+updates, record boundaries and row-group cuts.
+[Adapter](../../Silmaril/Formats/Parquet/FlatProjection/Events/Logical/Defs.lean) ·
+[Laws](../../Silmaril/Formats/Parquet/FlatProjection/Events/Logical/Thms.lean)
+
+PyArrow 26.0.1 reads the pinned IPC replacement fixture with batch sizes
+`[4, 2, 2, 2, 1]` and writes a Parquet companion of the expanded rows
+with uncompressed V1 PLAIN pages and group sizes `[3, 3, 5]`. The native
+test checks agreement including nulls at selection `[3, 1, 0, 3]`, and
+checks both prefixes after an IPC retired index and a Parquet group-row
+limit. The PyArrow oracle reproduces the exact companion and independently
+verifies its schema, ordered cells and group cuts.
+[Fixture oracle](../../scripts/arrow-ipc-dictionary/parquet_logical_events.py)
+
 [laws]: ../../Silmaril/Formats/Parquet/FlatProjection/Thms.lean
 [oracle]: ../../scripts/parquet-flat-projection-oracle/check.py
 [composition-laws]: ../../Silmaril/Formats/Parquet/FlatProjection/Composition/Thms.lean

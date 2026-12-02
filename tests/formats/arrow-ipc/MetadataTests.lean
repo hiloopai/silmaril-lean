@@ -29,6 +29,7 @@ import Silmaril.Formats.Arrow.Dictionary.Stream.Mixed.Values.Lz4.Writer.Tests
 import Silmaril.Formats.Arrow.Dictionary.Stream.Mixed.Values.Zstd.Writer.Tests
 import Silmaril.Formats.Arrow.Dictionary.Stream.Mixed.Values.Delta.Tests
 import Silmaril.Formats.Arrow.Dictionary.Stream.Mixed.Values.Replacement.Tests
+import Silmaril.Formats.Parquet.FlatProjection.Events.Logical.Tests
 import Silmaril.Formats.Arrow.Dictionary.Stream.Mixed.Values.Replacement.Writer.Tests
 import Silmaril.Formats.Arrow.Dictionary.Stream.Mixed.Values.Delta.Writer.Tests
 import Silmaril.Formats.Arrow.Dictionary.Stream.Mixed.Values.Writer.Tests
@@ -517,6 +518,7 @@ public def main (args : List String) : IO Unit := do
   Dictionary.Stream.Mixed.Values.Zstd.Writer.Tests.run streamDirectory
   Dictionary.Stream.Mixed.Values.Delta.Tests.run
   Dictionary.Stream.Mixed.Values.Replacement.Tests.run
+  Silmaril.Formats.Parquet.FlatProjection.Events.Logical.Tests.run
   Dictionary.Stream.Mixed.Values.Replacement.Writer.Tests.run streamDirectory
   Dictionary.Stream.Mixed.Values.Delta.Writer.Tests.run streamDirectory
   Dictionary.Stream.Mixed.Integer.Writer.Tests.run streamDirectory
