@@ -1,0 +1,69 @@
+module
+
+public import Silmaril.SSA.Isotope.LetCase.Structural.Finite.Stop.PureAtom.ShapeTree.Defs
+
+/-! # Shape trees with uniformly dispatched tests
+
+`DispTree` is `ShapeTree` with one change: a test `case f(arg) of …` of a
+declared-pure `f : A + B` dispatches both payloads by shape,
+
+  `case f(arg) of inl x ⇒ dispatch x at s ⇒ l s | inr y ⇒ dispatch y at s ⇒ r s`,
+
+one child tree per shape of `A` and per shape of `B`. Payloads of any finite
+type (pairs, nested sums, atoms, unit) are therefore inspected by the tree,
+and a later test of the same call can be answered by the whole tagged shape
+symbol of the branch taken. For an atom or unit payload the dispatch has a
+single shape, so these tests subsume `ShapeTree.node`. Requests are as in
+`ShapeTree`: shape-dispatched replies. Leaves are bodies of pure queries.
+-/
+
+@[expose] public section
+
+namespace Silmaril.Isotope.LetCase.Structural.Finite.Stop.PureAtom
+
+open LocallyNameless (Tm)
+
+variable {α Φ ε : Type} [HasTy Φ (Ty α)] [HasEff Φ ε] {C : Ty α}
+
+/-- Shape-dispatched tests, shape-dispatched requests and returns. -/
+inductive DispTree (Φ : Type) [HasTy Φ (Ty α)] : {n : Nat} → BoundCtx (Ty α) n → Type where
+  | leaf {n : Nat} {Δ : BoundCtx (Ty α) n} : DispTree Φ Δ
+  | test {n : Nat} {Δ : BoundCtx (Ty α) n} (f : Φ) (arg : Symbol Δ (instrSrc (τ := Ty α) f))
+      {A B : Ty α} (htrg : instrTrg (τ := Ty α) f = .coprod A B)
+      (l : (s : Shape A) → DispTree Φ (s.extend Δ).2) (r : (s : Shape B) → DispTree Φ (s.extend Δ).2) :
+      DispTree Φ Δ
+  | req {n : Nat} {Δ : BoundCtx (Ty α) n} (g : Φ) (a : Symbol Δ (instrSrc (τ := Ty α) g))
+      (k : (s : Shape (instrTrg (τ := Ty α) g)) → DispTree Φ (s.extend Δ).2) : DispTree Φ Δ
+
+namespace DispTree
+
+/-- One leaf body for every leaf of the tree. -/
+def Fill : {n : Nat} → {Δ : BoundCtx (Ty α) n} → DispTree Φ Δ → Ty α → Type
+  | _, Δ, .leaf, C => LeafFill Φ Δ C
+  | _, _, .test _ _ _ l r, C => ((s : Shape _) → (l s).Fill C) × ((s : Shape _) → (r s).Fill C)
+  | _, _, .req _ _ k, C => (s : Shape _) → (k s).Fill C
+
+/-- The program of a filled tree. -/
+def term : {n : Nat} → {Δ : BoundCtx (Ty α) n} → (T : DispTree Φ Δ) → {C : Ty α} →
+    T.Fill C → Tm Empty Φ n
+  | _, _, .leaf, _, F => bindQueries F.q F.body
+  | _, Δ, .test f arg (A := A) (B := B) _ l r, _, F =>
+      .case (.op f arg.term) (Shape.disp A Δ (fun s => (l s).term (F.1 s)))
+        (Shape.disp B Δ (fun s => (r s).term (F.2 s)))
+  | _, Δ, .req g a k, _, F => .let₁ (.op g a.term) (Shape.disp _ Δ (fun s => (k s).term (F s)))
+
+/-- Tests are declared pure and requests effectful. -/
+def OpsOK (pe : ε) : {n : Nat} → {Δ : BoundCtx (Ty α) n} → DispTree Φ Δ → Prop
+  | _, _, .leaf => True
+  | _, _, .test f _ _ l r => IsPure pe f ∧ (∀ s, (l s).OpsOK pe) ∧ ∀ s, (r s).OpsOK pe
+  | _, _, .req g _ k => ¬ IsPure pe g ∧ ∀ s, (k s).OpsOK pe
+
+/-- Every leaf is a return. -/
+def RetOK (pe : ε) : {n : Nat} → {Δ : BoundCtx (Ty α) n} → (T : DispTree Φ Δ) → T.Fill C → Prop
+  | _, _, .leaf, F => RetLeaf pe F
+  | _, _, .test _ _ _ l r, F => (∀ s, (l s).RetOK pe (F.1 s)) ∧ ∀ s, (r s).RetOK pe (F.2 s)
+  | _, _, .req _ _ k, F => ∀ s, (k s).RetOK pe (F s)
+
+end DispTree
+
+end Silmaril.Isotope.LetCase.Structural.Finite.Stop.PureAtom

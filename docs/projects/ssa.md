@@ -2118,8 +2118,26 @@ The continuation cannot jump back to its own label.
     value instead. Returns are reflected generically (`ret_reflect`) from
     any realizable compatibility predicate, since product-calling bodies do
     not consult the choice, giving the leaf cases `leaf_leaf` and `leaf_req`
-    under symbolic pins. This is not yet wired into a comparator, so there is
-    no completeness theorem for compound pure payloads.
+    under symbolic pins.
+  - Uniformly dispatched trees (`ShapeTree.Disp`): a `DispTree` test
+    `case f(arg) of inl x ⇒ dispatch x | inr y ⇒ dispatch y` dispatches
+    both payloads of a declared-pure call by shape, one child per shape of
+    each summand, so payloads of any finite type (pairs, nested sums) are
+    inspected; requests are shape-dispatched as in `ShapeTree`.
+    `DispTree.disp_iff` is completeness for two independently given such
+    trees, by strong induction on the number of tests and requests over all
+    finite children, under `SCtx`. A test with an unknown typed key is
+    inserted around the other program by pure-case eta (`eta_insert`) and
+    compared shape by shape (`chain`) under fresh `pinL`/`pinR` steps, with
+    run premises by one-step descent (`step_pinL`, `step_pinR`). A test with
+    a known key is pruned: its known value is an injection of a shape symbol
+    renamed into the current context (`kn_val`), and the test is natively
+    that shape's child, renamed (`disp_at`, via `disp_reify_sub` at the
+    renaming `relocR`). Requests are compared after their heads agree at a
+    realized environment (`step_req`), and returns by `leaf_leaf`/`leaf_req`.
+    A repeated key is never pinned again, so all pins stay fresh.
+    `ShapeTree.Disp.Example` instantiates it for a pair payload re-tested
+    after a request.
     `ShapeTree.Pin.Example` is a fixed regression: under
     `pick(x) = inl (a, b)` and after `r ← get(x)`, re-testing `pick(x)` is
     natively `keep(b)`; re-testing `pick(r)`, on a reply that may alias `x`,
@@ -2140,8 +2158,9 @@ The continuation cannot jump back to its own label.
     keeping `b` instead separates. A slot of type `empty` is opened with no
     shapes.
   - Still blocking full loop-free LetCase:
-    - pure results of compound type (products, nested sums) bound and used,
-      and nested or non-symbol call arguments;
+    - pure results of compound type (products, nested sums) bound by `let`
+      and used (they are inspected only by case tests, `DispTree`), and
+      nested or non-symbol call arguments;
     - the older `ControlTree`/`Frag`/`Comp` fragment is not yet ported to
       shape trees (`ShapeComp` covers computations with symbolic returns);
     - non-symbol keys or arguments: nested calls;
@@ -2167,7 +2186,9 @@ The continuation cannot jump back to its own label.
   [Bound Boolean pure result](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/ShapeTree/PureBind/Thms.lean) ·
   [Compound input slots](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/ShapeTree/Open/Thms.lean) ·
   [Earlier compound input](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/ShapeTree/Open/Example/Thms.lean) ·
-  [Pinned compound payload](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/ShapeTree/Pin/Example/Thms.lean)
+  [Pinned compound payload](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/ShapeTree/Pin/Example/Thms.lean) ·
+  [Dispatched tests](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/ShapeTree/Disp/Thms.lean) ·
+  [Dispatched pair re-test](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/ShapeTree/Disp/Example/Thms.lean)
 - Named free contexts, over any name type, are handled through closing; every
   primitive is still effectful. `Stop.Named.NamedValid` is the existing named
   LetIter validity `RepairedNamedLocallySmallValidity` of the embedded

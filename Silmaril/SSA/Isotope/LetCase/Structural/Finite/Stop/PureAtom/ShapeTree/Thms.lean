@@ -68,8 +68,9 @@ as `f(g(x))`); leaves are returns (pure, product-calling bodies); bound
 computations return symbols or the whole reply of a bare request; a pure
 call result can be bound only when its type is a sum of atoms or unit
 (`Simple`), so compound pure payloads (products, nested sums) are not
-inspected here (a proof-level symbolic-pin closure exists, see
-`ShapeTree.Pin.Example`, but is not part of this comparator), and nested or non-symbol call arguments are covered only as a
+inspected by `ShapeTree` tests (the uniformly dispatched trees of
+`ShapeTree.Disp` inspect them, `DispTree.disp_iff`), and nested or
+non-symbol call arguments are covered only as a
 repeat of a bound pure call; `abort` only on a
 computation of type `empty` or in a dead context; a bound input slot of
 compound type is inspected only through `OpenPair` (`ShapeTree.Open`); loops are outside
