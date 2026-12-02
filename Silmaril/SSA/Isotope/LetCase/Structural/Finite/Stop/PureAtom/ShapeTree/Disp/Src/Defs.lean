@@ -15,7 +15,12 @@ forms generalized to summands of any finite type:
   shape value.
 Request arguments are canonical symbolic values (`Free`): constructors over
 variables and atom projections of declared-pure product-valued calls, e.g.
-`send(f(x))`; a pure bind `y ← f(x); k` is a `beta` step to `k[f(x)/y]`.
+`send(f(x))`; a pure bind `y ← f(x); k` is a `beta` step to `k[f(x)/y]`, and a
+destructuring `let (a, b) = f(v) in k` of a product-valued pure call is
+`pureLet₂`, read at the call's projections (`Free.call`, `Free.unpair`).
+A pure subterm in any position, e.g. a sum-valued call nested in an argument
+or key (`send(test(x))`), is lifted to a `let` by `unbeta`, so that it is
+inspected by `pureBind` at every shape.
 No tree, equation or replay proof is supplied: each witness is a typing
 derivation and witnesses for the openings.
 -/
@@ -71,6 +76,13 @@ inductive DispComp (pe : ε) : {n : Nat} → BoundCtx (Ty α) n → Ty α → Tm
       HasType Φ Γ₀ ((Γ.snoc (instrTrg (τ := Ty α) f)).snoc (instrTrg (τ := Ty α) f)) K A →
       DispComp pe Γ A (.let₁ (.op f s.term) (K.instantiate (.bv 0))) →
         DispComp pe Γ A (.let₁ (.op f s.term) (K.instantiate (Tm.op f s.term).lift))
+  | pureLet₂ {n : Nat} {Γ : BoundCtx (Ty α) n} {A A₁ B₁ : Ty α} (f : Φ) (hf : IsPure pe f)
+      (prod : ProdTy (instrTrg (τ := Ty α) f)) (htrg : instrTrg (τ := Ty α) f = .product A₁ B₁)
+      (v : Free Φ pe Γ (instrSrc (τ := Ty α) f)) {k : Tm Empty Φ (n + 2)} :
+      HasType Φ Γ₀ ((Γ.snoc A₁).snoc B₁) k A →
+      DispComp pe Γ A (k.bsubst (Fin.cases (htrg ▸ Free.call f hf prod v).unpair.2.term
+        (Fin.cases (htrg ▸ Free.call f hf prod v).unpair.1.term Tm.bv))) →
+        DispComp pe Γ A (.let₂ (.op f v.term) k)
   | abort {n : Nat} {Γ : BoundCtx (Ty α) n} {A : Ty α} {m : Tm Empty Φ n} :
       DispComp pe Γ .empty m → DispComp pe Γ A (.abort m)
   | dead {n : Nat} {Γ : BoundCtx (Ty α) n} {A : Ty α} {t : Tm Empty Φ n} (i : Fin n) :
@@ -117,6 +129,16 @@ inductive DispSrc (pe : ε) : {n : Nat} → BoundCtx (Ty α) n → Ty α → Tm 
       HasType Φ Γ₀ ((Γ.snoc (instrTrg (τ := Ty α) f)).snoc (instrTrg (τ := Ty α) f)) K C →
       DispSrc pe Γ C (.let₁ (.op f s.term) (K.instantiate (.bv 0))) →
         DispSrc pe Γ C (.let₁ (.op f s.term) (K.instantiate (Tm.op f s.term).lift))
+  | pureLet₂ {n : Nat} {Γ : BoundCtx (Ty α) n} {C A B : Ty α} (f : Φ) (hf : IsPure pe f)
+      (prod : ProdTy (instrTrg (τ := Ty α) f)) (htrg : instrTrg (τ := Ty α) f = .product A B)
+      (v : Free Φ pe Γ (instrSrc (τ := Ty α) f)) {k : Tm Empty Φ (n + 2)} :
+      HasType Φ Γ₀ ((Γ.snoc A).snoc B) k C →
+      DispSrc pe Γ C (k.bsubst (Fin.cases (htrg ▸ Free.call f hf prod v).unpair.2.term
+        (Fin.cases (htrg ▸ Free.call f hf prod v).unpair.1.term Tm.bv))) →
+        DispSrc pe Γ C (.let₂ (.op f v.term) k)
+  | unbeta {n : Nat} {Γ : BoundCtx (Ty α) n} {C A : Ty α} {e : Tm Empty Φ n} {k : Tm Empty Φ (n + 1)} :
+      Pure pe e → HasType Φ Γ₀ Γ e A → HasType Φ Γ₀ (Γ.snoc A) k C →
+        DispSrc pe Γ C (.let₁ e k) → DispSrc pe Γ C (Tm.instantiate k e)
   | abort {n : Nat} {Γ : BoundCtx (Ty α) n} {C : Ty α} {m : Tm Empty Φ n} :
       DispComp pe Γ .empty m → DispSrc pe Γ C (.abort m)
   | dead {n : Nat} {Γ : BoundCtx (Ty α) n} {C : Ty α} {t : Tm Empty Φ n} (i : Fin n) :

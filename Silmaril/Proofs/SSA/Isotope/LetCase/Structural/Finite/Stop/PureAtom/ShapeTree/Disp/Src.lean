@@ -92,6 +92,51 @@ theorem pure_test {n : Nat} {Γ : BoundCtx (Ty α) n} (f : Φ) (s : Free Φ pe �
     (fun sh => F (.inl sh), fun sh => F (.inr sh)), N₁.trans (.equiv (N₂.trans N₃)),
     ⟨hf, ⟨s, rfl⟩, fun _ => o _, fun _ => o _⟩, fun _ => r _, fun _ => r _⟩
 
+/-- A call at its declared product result type. -/
+theorem op_typedP {n : Nat} {Γ : BoundCtx (Ty α) n} {f : Φ} {a : Tm Empty Φ n} {T : Ty α}
+    (htrg : instrTrg (τ := Ty α) f = T) (ha : HasType Φ Γ₀ Γ a (instrSrc (τ := Ty α) f)) :
+    HasType Φ Γ₀ Γ (.op f a) T :=
+  htrg ▸ (.op ha : HasType Φ Γ₀ Γ (.op f a) (instrTrg (τ := Ty α) f))
+
+/-- **Destructuring a product-valued pure call** reads its projections:
+the call is its canonical value (`SplitProofs.call_equiv`), a pair of
+projections, and the pair is taken apart by `pairBeta` and `letBeta`. -/
+theorem let₂_call {n : Nat} {Γ : BoundCtx (Ty α) n} {A B : Ty α} (f : Φ) (hf : IsPure pe f)
+    (prod : ProdTy (instrTrg (τ := Ty α) f)) (htrg : instrTrg (τ := Ty α) f = .product A B)
+    (v : Free Φ pe Γ (instrSrc (τ := Ty α) f)) {k : Tm Empty Φ (n + 2)}
+    (hk : HasType Φ Γ₀ ((Γ.snoc A).snoc B) k C) :
+    Equiv pe Γ₀ Γ (.let₂ (.op f v.term) k)
+      (k.bsubst (Fin.cases (htrg ▸ Free.call f hf prod v).unpair.2.term
+        (Fin.cases (htrg ▸ Free.call f hf prod v).unpair.1.term Tm.bv))) C := by
+  let c : Free Φ pe Γ (.product A B) := htrg ▸ Free.call f hf prod v
+  have h := SplitProofs.call_equiv f hf prod v (PureAtomProofs.free_pure v) (PureAtomProofs.free_typed v)
+  have h' : Equiv pe Γ₀ Γ (.op f v.term) c.term (instrTrg (τ := Ty α) f) := by
+    rw [PureAtomProofs.term_cast htrg (Free.call f hf prod v)]
+    exact h
+  have E₁ : Equiv pe Γ₀ Γ (.op f v.term) c.term (.product A B) := by
+    rw [htrg] at h'
+    exact h'
+  have hcp : c.term = .pair c.unpair.1.term c.unpair.2.term := by
+    rw [PureAtomProofs.Free.eq_pair c]
+    rfl
+  rw [hcp] at E₁
+  have ha := PureAtomProofs.free_typed c.unpair.1
+  have hb := PureAtomProofs.free_typed c.unpair.2
+  have inner := Equiv.letBeta (PureAtomProofs.free_pure c.unpair.2).lift hb.lift hk
+  have outer := Equiv.letBeta (PureAtomProofs.free_pure c.unpair.1) ha inner.hasType.2
+  have openBoth : Tm.instantiate (Tm.instantiate k c.unpair.2.term.lift) c.unpair.1.term =
+      k.bsubst (Fin.cases c.unpair.2.term (Fin.cases c.unpair.1.term Tm.bv)) := by
+    unfold Tm.instantiate
+    rw [Tm.bsubst_comp]
+    apply Tm.bsubst_congr
+    intro i
+    refine Fin.cases ?_ (Fin.cases rfl (fun j => rfl)) i
+    simp only [Fin.cases_zero, Tm.lift, Tm.bsubst_rename]
+    exact Tm.bsubst_id _
+  rw [openBoth] at outer
+  exact (Equiv.let₂ E₁ (.refl hk)).trans
+    ((Equiv.pairBeta ha hb hk).trans ((Equiv.let₁ (.refl ha) inner).trans outer))
+
 /-- **A dead context.** -/
 theorem dead_tree {n : Nat} {Γ : BoundCtx (Ty α) n} (i : Fin n) (hi : Γ.get i = .empty)
     {t : Tm Empty Φ n} (ht : HasType Φ Γ₀ Γ t C) : Compiles pe Γ C t := by
@@ -120,6 +165,7 @@ theorem comp_typed : {n : Nat} → {Γ : BoundCtx (Ty α) n} → {A : Ty α} →
   | pureBind f s htrg _ hk _ _ => exact .let₁ (opDerivation htrg s.derivation).toHasType hk
   | pureReuse f s _ hK _ _ =>
     exact .let₁ (ControlLeavesProofs.reqTyped f s) (hK.instantiate (ControlLeavesProofs.reqTyped f s).lift)
+  | pureLet₂ f _ _ htrg v hk _ _ => exact .let₂ (op_typedP htrg (PureAtomProofs.free_typed v)) hk
   | abort _ ih => exact .abort ih
   | dead _ _ ht => exact ht
 
@@ -236,6 +282,12 @@ theorem graft : {n : Nat} → {Γ' : BoundCtx (Ty α) n} → {A : Ty α} → {mt
     have N : AbortEquiv pe Γ₀ Γ' _ _ C :=
       .equiv (Equiv.let₁ (pure_reuse f s hf hK) (.refl (hk.rename (W.up A))))
     exact ⟨T, F, N.trans E, o, r⟩
+  | pureLet₂ f hf prod htrg v hk' _ ih =>
+    intro m Γ W k hk KT
+    obtain ⟨T, F, E, o, r⟩ := ih W k hk KT
+    have N : AbortEquiv pe Γ₀ _ _ _ C :=
+      .equiv (Equiv.let₁ (let₂_call f hf prod htrg v hk') (.refl (hk.rename (W.up _))))
+    exact ⟨T, F, N.trans E, o, r⟩
   | @abort n Γ' A m₁ h₁ ih₁ =>
     intro m Γ W k hk KT
     have hK : HasType Φ Γ₀ (Γ'.snoc A) (k.rename (W.up A).toFun) C := hk.rename (W.up A)
@@ -299,6 +351,14 @@ theorem compile : {n : Nat} → {Γ : BoundCtx (Ty α) n} → {C : Ty α} → {t
   | pureReuse f s hf hK _ ih =>
     obtain ⟨T, F, E, o, r⟩ := ih
     have N : AbortEquiv pe Γ₀ _ _ _ _ := .equiv (pure_reuse f s hf hK)
+    exact ⟨T, F, N.trans E, o, r⟩
+  | pureLet₂ f hf prod htrg v hk _ ih =>
+    obtain ⟨T, F, E, o, r⟩ := ih
+    have N : AbortEquiv pe Γ₀ _ _ _ _ := .equiv (let₂_call f hf prod htrg v hk)
+    exact ⟨T, F, N.trans E, o, r⟩
+  | unbeta hp he hk _ ih =>
+    obtain ⟨T, F, E, o, r⟩ := ih
+    have N : AbortEquiv pe Γ₀ _ _ _ _ := .equiv (Equiv.letBeta hp he hk).symm
     exact ⟨T, F, N.trans E, o, r⟩
   | @abort n Γ C m hm =>
     obtain ⟨T, F, E, o, r⟩ := graft hm (BoundCtx.Renaming.id Γ) (.abort (.bv 0)) (.abort .bv)

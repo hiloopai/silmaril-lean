@@ -2184,6 +2184,22 @@ The continuation cannot jump back to its own label.
     `case test(hash(x))` against `let q = test(hash(x)) in case q …`, known-key
     pruning after an intervening request, and two distinct keys that are
     realized at input environments but collide at a separated one.
+  - Destructuring a product-valued pure call (`ShapeTree.Disp.PureLet2`):
+    `DispSrc.pureLet₂` covers `let (a, b) = f(v) in k` with `f` declared
+    pure and `ProdTy`; the caller gives the typing of `k` and a witness for
+    `k` at the call's projections (`Free.call`, `Free.unpair`).
+    Compilation is `let₂_call`: the call is its canonical value
+    (`SplitProofs.call_equiv`), then `pairBeta` and `letBeta`; no new law.
+    The example uses the projections in a pure test key and a later request
+    argument, proves native equality with the explicit projections,
+    separates swapped projections, and applies completeness.
+  - Sum-valued pure calls nested in arguments and keys
+    (`ShapeTree.Disp.SumArg`): `DispSrc.unbeta` lifts any pure subterm to a
+    `let` (`letBeta`), so `send(s(x))` and `case test2(s(x)) of …` become
+    `pureBind` witnesses inspected at every shape of the result. Such calls
+    are neither symbolic values nor effects. The per-shape witnesses of the
+    bound form are still written by hand; there is no derivation-directed
+    normalizer yet.
     `ShapeTree.Pin.Example` is a fixed regression: under
     `pick(x) = inl (a, b)` and after `r ← get(x)`, re-testing `pick(x)` is
     natively `keep(b)`; re-testing `pick(r)`, on a reply that may alias `x`,
@@ -2204,9 +2220,9 @@ The continuation cannot jump back to its own label.
     keeping `b` instead separates. A slot of type `empty` is opened with no
     shapes.
   - Still blocking full loop-free LetCase:
-    - sum-valued pure calls nested in arguments or keys; a source `let₂`
-      on a product-valued pure call (rather than its projections) is not
-      normalized;
+    - a derivation-directed normalizer for nested pure arguments: sum-valued
+      calls nested in arguments or keys are covered by `unbeta` and
+      `pureBind`, but with handwritten per-shape witnesses;
     - `ShapeSrc` subterms (atom-summand tests without shape openings) are
       not embedded in `DispSrc`;
     - the older `ControlTree`/`Frag`/`Comp` fragment is not yet ported to
@@ -2240,7 +2256,9 @@ The continuation cannot jump back to its own label.
   [Compound pure sources](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/ShapeTree/Disp/Src/Thms.lean) ·
   [Nested sum-of-product source](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/ShapeTree/Disp/Src/Example/Thms.lean) ·
   [Pure outputs as request arguments](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/ShapeTree/Disp/FreeArg/Thms.lean) ·
-  [Dispatch keys on pure outputs](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/ShapeTree/Disp/FreeKey/Thms.lean)
+  [Dispatch keys on pure outputs](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/ShapeTree/Disp/FreeKey/Thms.lean) ·
+  [Destructured pure product](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/ShapeTree/Disp/PureLet2/Thms.lean) ·
+  [Nested sum-valued pure calls](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/ShapeTree/Disp/SumArg/Thms.lean)
 - Named free contexts, over any name type, are handled through closing; every
   primitive is still effectful. `Stop.Named.NamedValid` is the existing named
   LetIter validity `RepairedNamedLocallySmallValidity` of the embedded
