@@ -99,7 +99,7 @@ independently of frame placement. Replacement semantics are **stream-only**.
 | --- | --- | --- | --- |
 | Plaintext file envelope and Compact metadata | Checked `PAR1` footer and snapshot, with validated schema, selected chunk intervals and footer group ordinals. | `readFooter_ok_iff` links the admitted footer to the exact original slice. The pinned Impala `alltypes_plain.parquet` exercises the metadata reader. [Footer laws](../../Silmaril/Formats/Parquet/Footer/Thms.lean) · [Fixture](parquet-footer.md) | Footer admission alone carries no claim about decoded row values. External column files and encryption/authentication are outside the cited snapshot profile. |
 | Page framing and checksums | Dictionary and V1/V2 data frames, checked chunk traversal and V2 level/value splits. Opt-in CRC validation is available at the serialized payload boundary. | `readChunk_chain` and `v2Spans_bounds` certify ordered extents. Independent Compact/Parquet page fixtures include truncation and checksum faults. [Framing](parquet-page-framing.md) · [CRC scan](parquet-crc-scan.md) | A checked frame still needs a compatible encoding, level, type and codec reader. CRC policy belongs to the selected reader. |
-| PLAIN, encodings and levels | Bounded PLAIN and hybrid levels, selected dictionary and terminal PLAIN fallback, DELTA_BINARY_PACKED, DELTA_LENGTH_BYTE_ARRAY and DELTA_BYTE_ARRAY, BYTE_STREAM_SPLIT and RLE Boolean. Explicit legacy BIT_PACKED and dictionary paths have narrower admission. | Component laws and wire fixtures cover particular encoding/type pairs and integration paths. [Scalar pages](parquet-scalar-page.md) · [Dictionary](parquet-dictionary-chunk.md) · [Delta pages](parquet-delta-page.md) · [Byte-stream split](parquet-byte-stream-split-page.md) · [RLE Boolean](parquet-rle-boolean-page.md) · [Legacy levels](parquet-legacy-bit-packed-v1.md) | Admission is per page version, type, level layout, encoding and codec. ALP remains outside these profiles. |
+| PLAIN, encodings and levels | Bounded PLAIN and hybrid levels, selected dictionary and terminal PLAIN fallback, DELTA_BINARY_PACKED, DELTA_LENGTH_BYTE_ARRAY and DELTA_BYTE_ARRAY, BYTE_STREAM_SPLIT and RLE Boolean. Explicit legacy BIT_PACKED and dictionary paths have narrower admission. | Component laws and wire fixtures cover particular encoding/type pairs and integration paths. [Scalar pages](parquet-scalar-page.md) · [Dictionary](parquet-dictionary-chunk.md) · [Delta pages](parquet-delta-page.md) · [Signed INT64 delta scalar writer](parquet-int64-delta-writer.md) · [Byte-stream split](parquet-byte-stream-split-page.md) · [RLE Boolean](parquet-rle-boolean-page.md) · [Legacy levels](parquet-legacy-bit-packed-v1.md) | Admission is per page version, type, level layout, encoding and codec. ALP remains outside these profiles. |
 | Native flat and recursive reading | Flat selected uncompressed PLAIN V1/V2 Int32 and opaque BYTE_ARRAY readers, checked UTF-8 binding for annotated text, and a separate uncompressed required Int32/optional DELTA_LENGTH_BYTE_ARRAY file source. Canonical recursive Physical Tree reads cover selected Boolean, signed INT32/INT64 and opaque BYTE_ARRAY leaves with their own path/codec contracts. | Checked group reads recover original slots and footer order. File and Events laws cover completed prefixes on selected-page refusal. PyArrow/Thrift comparisons cover specific paths and page cuts. [Flat projection](parquet-flat-projection.md) · [Delta-length source](parquet-int32-delta-length-file.md) · [Physical Tree](parquet-recursive-physical-tree.md) | The selected mixed logical query requires UTF-8 annotation and strict text payloads, and admits signed Int32. Structural footer validation precedes selected-body reads. Unselected body bytes have no decode guarantee. |
 | Flat and nested writing | Bounded uncompressed PLAIN V1 file writers include multi-group opaque BYTE_ARRAY and mixed INT32/BYTE_ARRAY with independently cut columns. The Physical Tree writer covers canonical LIST/Struct with Boolean, signed INT32/INT64 and unannotated BYTE_ARRAY. | Indexed readback laws preserve ordered slots, original groups and checked spans. Independent PyArrow and Thrift verify actual Lean output for the linked profiles. [One-leaf groups](parquet-plain-byte-array-v1-writer.md#ordered-row-groups) · [Mixed page cuts](parquet-mixed-v1-multipage-writer.md) · [Physical Tree](parquet-recursive-physical-writer.md) | The one-leaf and Physical Tree writers use one PLAIN V1 page per leaf per group. Schema-only and a framed zero-row group are distinct. Broader compression/encoding emission and general nested MAP or legacy LIST admission are separate profiles. |
 | Page compression and framing | Shared exact payload dispatch handles UNCOMPRESSED, raw Snappy, GZIP and LZ4_RAW. Separate bounded Zstandard and raw Brotli routes compose with selected page readers, including named recursive signed paths. V1 expands the whole stored body and V2 keeps the raw level prefix separate from the value suffix where applicable. | Payload size, consumption and expansion laws have separate codec and integrated page evidence. [Payload dispatch](parquet-page-payload.md) · [Zstd adapter](parquet-flat-zstd.md) · [Recursive Zstd](parquet-recursive-zstd.md) · [Raw Brotli](parquet-brotli-raw.md) | Shared dispatch explicitly refuses LZO, legacy Parquet LZ4, Brotli and Zstandard. Opt-in Brotli admits raw meta-blocks with its documented terminal framing. A bare LZ4 codec ID is distinct from LZ4_RAW and Arrow LZ4 frame. [Dispatch code](../../Silmaril/Formats/Parquet/Payload/Defs.lean) |
@@ -136,15 +136,27 @@ independently of frame placement. Replacement semantics are **stream-only**.
    to additional ordered flat leaves or groups while charging all
    selected schedules and retaining checked admission and nullable query
    equivalence. [Mixed selective baseline](parquet-mixed-selective-query.md)
-3. **Parquet encodings and time.** Add one bounded modern TIMESTAMP
-   DELTA_BINARY_PACKED writer using exact signed ticks,
-   explicit overflow admission and an independent reader. Ordered IPC ingress
-   already emits bounded uncompressed and opt-in GZIP PLAIN V1.
-   [GZIP writer](arrow-timestamp-ordered-to-parquet.md#opt-in-gzip-plain-datapage-v1)
-4. **Codec limits.** Establish a bounded linked LZ4 block history
-   prerequisite with exact offset validation and cumulative work. The
-   plain opt-in IPC stream now covers independent blocks with shared
-   quotas. [Frame prerequisite](lz4-frame-independent-blocks.md) · [Plain IPC stream](arrow-ipc-lz4-multi-stream.md)
+3. **Parquet encodings and time.** Bind the checked signed INT64
+   DELTA_BINARY_PACKED scalar writer to one modern TIMESTAMP file with a
+   single leaf, one row group and one uncompressed DataPage V1. The raw
+   prerequisite now emits exact ticks and refuses adjacent signed delta
+   overflow. PyArrow verifies the Lean scalar bytes in labeled TIMESTAMP
+   carriers with independently produced levels and annotations.
+   [Scalar writer](parquet-int64-delta-writer.md) ·
+   [Matching timestamp reader](parquet-timestamp-delta.md)
+4. **Codec limits.** The linked LZ4 history and counted frame decoders
+   have landed, along with opt-in plain and typed dictionary IPC readers.
+   Typed streams cover full bases, appends and replacements. Typed indexed
+   files cover full bases and appends. The next writer gap is a bounded
+   multi-block frame encoder; the existing bounded buffer writer emits
+   single-block frames.
+   [Linked frames](lz4-linked-frame.md) · [Plain IPC](arrow-ipc-lz4-multi-stream.md) ·
+   [Typed linked stream](arrow-ipc-typed-linked-lz4-stream.md) ·
+   [Stream appends](arrow-ipc-typed-linked-lz4-deltas.md) ·
+   [Stream replacements](arrow-ipc-typed-linked-lz4-replacements.md) ·
+   [Indexed bases](arrow-ipc-typed-linked-lz4-file.md) ·
+   [Indexed appends](arrow-ipc-typed-linked-lz4-file-deltas.md) ·
+   [Single-block writer](arrow-ipc-lz4-buffer-writer.md)
 5. **SQLite and delimited interchange.** Preflight the encoded byte budget
    for the checked TSV projection before allocating the wire. Account for
    tagged fields, UTF-8, quote doubling and record separators under the
