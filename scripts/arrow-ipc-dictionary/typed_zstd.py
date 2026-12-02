@@ -34,7 +34,7 @@ def generate():
     return result
 
 
-def frames(ipc, *, feature=None):
+def frames(ipc, *, feature=None, deltas=False, compressed=True):
     offset = 0
     while True:
         continuation, size = struct.unpack_from("<II", ipc, offset)
@@ -59,13 +59,17 @@ def frames(ipc, *, feature=None):
                 assert struct.unpack_from("<Iq", metadata, features) == (1, feature)
         else:
             if kind == 2:
-                assert not WIRE["scalar"](metadata, header, 2, "<B")
+                if not deltas:
+                    assert not WIRE["scalar"](metadata, header, 2, "<B")
                 header = WIRE["table"](metadata, header, 1)
             else:
                 assert kind == 3
             codec = WIRE["table"](metadata, header, 3)
-            assert WIRE["scalar"](metadata, codec, 0, "<B") == 1
-            assert WIRE["scalar"](metadata, codec, 1, "<B") == 0
+            if compressed:
+                assert WIRE["scalar"](metadata, codec, 0, "<B") == 1
+                assert WIRE["scalar"](metadata, codec, 1, "<B") == 0
+            else:
+                assert codec is None
             vector = WIRE["table"](metadata, header, 2)
             count = struct.unpack_from("<I", metadata, vector)[0]
             buffers = [struct.unpack_from("<qq", metadata, vector + 4 + 16 * i) for i in range(count)]

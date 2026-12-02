@@ -52,38 +52,25 @@ private theorem append_step_wire {limits : Stream.Limits} {input : KBytes} {fiel
   unfold appendStep
   split
   · trivial
-  · rename_i slot found
-    cases delta
-    · trivial
-    · simp only [Bool.not_true, Bool.false_eq_true, ite_false]
-      split
-      · trivial
-      rename_i frameBudget
-      split
-      · trivial
-      rename_i more count
-      split
-      · trivial
-      rename_i reserveBudget
-      split
-      · trivial
-      rename_i checked
-      split
-      · trivial
-      rename_i values decoded
-      split
-      · trivial
-      rename_i next rebound
-      obtain ⟨same, original⟩ := Mixed.Values.Internal.read_base_wire wf decoded
-      obtain ⟨entries, work⟩ := value_budget checked
-      simp only [valueLimits] at entries
-      have fitsEntries : message.metadata.rowCount ≤ before.entries := by omega
-      have fitsWork : appendWork limits.ipc.fields slot.val.cells.size message.metadata.rowCount +
-          rebindWork limits before message.metadata.rowCount ≤ before.wire.work := by
-        simp only [valueWork, appendWork] at work reserveBudget ⊢
-        omega
-      exact .append frame kind slot.property same original count fitsEntries
-        (by simpa using fitsWork) next.property
+  rename_i plan planned
+  have originalKind := plan.isDelta ▸ kind
+  split
+  · trivial
+  rename_i values decoded
+  split
+  · trivial
+  rename_i next rebound
+  obtain ⟨same, original⟩ := Mixed.Values.Internal.read_base_wire wf decoded
+  obtain ⟨entries, work⟩ := value_budget plan.valuesFit
+  simp only [valueLimits] at entries
+  have fitsEntries : message.metadata.rowCount ≤ before.entries := by omega
+  have frameBudget := plan.frameFits
+  have reserveBudget := plan.rebindFits
+  have fitsWork : plan.work ≤ before.wire.work := by
+    simp only [valueWork, AppendPlan.work, appendWork] at work reserveBudget ⊢
+    omega
+  exact .append frame originalKind plan.slot.property same original plan.count fitsEntries
+    (by simpa [AppendPlan.work, rebindWork] using fitsWork) next.property
 
 private theorem record_step_wire {limits : Stream.Limits} {input : KBytes} {fields : List MixedValueField}
     {before : Cursor (Active fields)} {size : Nat} {message : BatchMessage}
@@ -113,7 +100,7 @@ private theorem record_step_wire {limits : Stream.Limits} {input : KBytes} {fiel
 private theorem step_wire {limits : Stream.Limits} {input : KBytes} {fields : List MixedValueField}
     {before : Cursor (Active fields)} (wf : input.wf = true) :
     StepWire limits input before (step limits input before) := by
-  unfold step stepWith
+  unfold step stepWith Stream.Many.Delta.Internal.stepUsing
   split
   · trivial
   split
@@ -279,10 +266,10 @@ private theorem reference_expand_append {cells added : Column} {indices : Mixed.
         rw [remaining]
         rfl
 
-private theorem column_after_append {bases : Bases} {body : KBytes} {field : MixedValueField}
-    {node : FieldNode} {descriptors : List Buffer} {column : ObservedColumn}
-    (wire : Mixed.Values.ColumnWire bases body field node descriptors column) (id : Int) (added : Column) :
-    Mixed.Values.ColumnWire (appendBases id added bases) body field node descriptors column := by
+private theorem column_after_append {β : Type} {bases : Bases} {bytes : β → KBytes} {field : MixedValueField}
+    {node : FieldNode} {descriptors : List β} {column : ObservedColumn}
+    (wire : Mixed.Values.ColumnWireUsing bases bytes field node descriptors column) (id : Int) (added : Column) :
+    Mixed.Values.ColumnWireUsing (appendBases id added bases) bytes field node descriptors column := by
   cases field <;> cases column <;> try contradiction
   · exact wire
   · rename_i field kind encoding indices values
@@ -301,6 +288,25 @@ private theorem columns_after_append {bases : Bases} {body : KBytes} {fields : L
   | nil => exact .nil
   | cons column _ ih => exact .cons (column_after_append column id added) ih
 
+private theorem columns_using_after_append {β : Type} {bases : Bases} {bytes : β → KBytes}
+    {fields : List MixedValueField} {nodes : List FieldNode} {logical : List β} {batch : Batch}
+    (wire : ColumnsWireUsing bases bytes fields nodes logical batch) (id : Int) (added : Column) :
+    ColumnsWireUsing (appendBases id added bases) bytes fields nodes logical batch := by
+  induction wire with
+  | nil => exact .nil
+  | cons column _ ih => exact .cons (column_after_append column id added) ih
+
+theorem columns_using_after_replay {β : Type} {bases : Bases} {bytes : β → KBytes}
+    {fields : List MixedValueField} {nodes : List FieldNode} {logical : List β} {batch : Batch}
+    (wire : ColumnsWireUsing bases bytes fields nodes logical batch) (later : List Event) :
+    ColumnsWireUsing (replay bases later) bytes fields nodes logical batch := by
+  induction later generalizing bases with
+  | nil => exact wire
+  | cons event later ih =>
+    cases event with
+    | record => exact ih wire
+    | append id values => exact ih (columns_using_after_append wire id values.cells)
+
 private theorem record_after_replay {input : KBytes} {start : Nat} {fields : List MixedValueField}
     {bases : Bases} {message : BatchMessage} {batch : Batch}
     (wire : RecordWire input start fields bases message batch) (later : List Event) :
@@ -314,7 +320,7 @@ private theorem record_after_replay {input : KBytes} {start : Nat} {fields : Lis
       obtain ⟨body, length, original, fits, columns⟩ := wire
       exact ih ⟨body, length, original, fits, columns_after_append columns id values.cells⟩
 
-private theorem replay_append (bases : Bases) (earlier later : List Event) :
+theorem replay_append (bases : Bases) (earlier later : List Event) :
     replay bases (earlier ++ later) = replay (replay bases earlier) later := by
   induction earlier generalizing bases with
   | nil => rfl

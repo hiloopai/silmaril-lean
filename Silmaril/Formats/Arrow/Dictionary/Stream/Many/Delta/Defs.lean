@@ -157,19 +157,26 @@ def recordStep (limits : Stream.Limits) (input : KBytes) (fields : List Field) (
 
 /-- Dispatch one original frame after debiting the metadata inspection bound.
 The profile supplies the body decoders and active dictionary transition. -/
-def stepWith {α γ ε : Type} (limits : Stream.Limits) (input : KBytes) (before : Cursor α)
+def stepUsing {α γ ε : Type} (limits : Stream.Limits) (before : Cursor α)
+    (openFrame : Nat → Except Stream.Error (Option (Nat × BatchMessage)))
     (refuse : Many.Error → ε)
     (append : Nat → BatchMessage → Int → Bool → Step before γ ε)
     (record : Nat → BatchMessage → Step before γ ε) : Step before γ ε :=
   if recordFrameWork limits.ipc.fields > before.wire.work then .refused (refuse .workLimit)
   else
-    match Stream.Internal.readNext limits input before.wire.offset with
+    match openFrame before.wire.offset with
     | .error cause => .refused (refuse (.frame cause))
     | .ok none => .marker
     | .ok (some (size, message)) =>
       match message.kind with
       | .dictionary id delta => append size message id delta
       | .record => record size message
+
+def stepWith {α γ ε : Type} (limits : Stream.Limits) (input : KBytes) (before : Cursor α)
+    (refuse : Many.Error → ε)
+    (append : Nat → BatchMessage → Int → Bool → Step before γ ε)
+    (record : Nat → BatchMessage → Step before γ ε) : Step before γ ε :=
+  stepUsing limits before (Stream.Internal.readNext limits input) refuse append record
 
 def step (limits : Stream.Limits) (input : KBytes) (fields : List Field) (before : Cursor) : Step before :=
   stepWith limits input before .stream (appendStep limits input before) (recordStep limits input fields before)

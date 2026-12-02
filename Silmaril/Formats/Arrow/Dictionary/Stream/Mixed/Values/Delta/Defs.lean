@@ -79,41 +79,63 @@ def bindAppend {fields : List MixedValueField} (before : Active fields) (id : In
 copy work is charged separately. -/
 def rebindWorkFor (width used added : Nat) : Nat := bindingWork width (used + added)
 
+def rebindWorkUsing {α : Type} (limits : Stream.Limits) (before : Cursor α) (added : Nat) : Nat :=
+  rebindWorkFor limits.ipc.fields (limits.entries - before.entries) added
+
 def rebindWork {fields : List MixedValueField} (limits : Stream.Limits) (before : Cursor (Active fields))
     (added : Nat) : Nat :=
-  rebindWorkFor limits.ipc.fields (limits.entries - before.entries) added
+  rebindWorkUsing limits before added
+
+/-- Admission for the shared typed transition. Copy and rebind work is
+reserved before either body decoder expands the append. -/
+structure AppendPlan {α : Type} (limits : Stream.Limits) (before : Cursor α) {fields : List MixedValueField}
+    (active : Active fields) (id : Int) (delta : Bool) (added : Nat) where
+  slot : {slot : Slot // active.bases.lookup id = some ⟨slot.kind, slot.cells.toList⟩}
+  more : Nat
+  count : before.deltas = more + 1
+  isDelta : delta = true
+  frameFits : baseFrameWork limits.ipc.fields ≤ before.wire.work
+  rebindFits : rebindWorkUsing limits before added ≤ valueWork limits before
+  valuesFit : Stream.Delta.Internal.checkValueBudget (valueLimits limits before slot.val.cells.size)
+    slot.val.cells.size (valueWork limits before - rebindWorkUsing limits before added) added = .ok ()
+
+def AppendPlan.work {α : Type} {limits : Stream.Limits} {before : Cursor α} {fields : List MixedValueField}
+    {active : Active fields} {id : Int} {delta : Bool} {added : Nat}
+    (plan : AppendPlan limits before active id delta added) : Nat :=
+  appendWork limits.ipc.fields plan.slot.val.cells.size added + rebindWorkUsing limits before added
+
+def checkAppend {α : Type} (limits : Stream.Limits) (before : Cursor α) {fields : List MixedValueField}
+    (active : Active fields) (id : Int) (delta : Bool) (added : Nat) :
+    Except Error (AppendPlan limits before active id delta added) := do
+  let some slot := activeAt id active.bindings.val | throw (.stream (.unknownId id))
+  if append : delta = true then
+    if frameFits : baseFrameWork limits.ipc.fields ≤ before.wire.work then
+      match count : before.deltas with
+      | 0 => throw .deltaLimit
+      | more + 1 =>
+        if rebindFits : rebindWorkUsing limits before added ≤ valueWork limits before then
+          match valuesFit : Stream.Delta.Internal.checkValueBudget (valueLimits limits before slot.val.cells.size)
+              slot.val.cells.size (valueWork limits before - rebindWorkUsing limits before added) added with
+          | .error cause => throw (.values id cause)
+          | .ok () => return ⟨slot, more, count, append, frameFits, rebindFits, valuesFit⟩
+        else throw (.stream .workLimit)
+    else throw (.stream .workLimit)
+  else throw (.replacement id)
 
 def appendStep (limits : Stream.Limits) (input : KBytes) {fields : List MixedValueField}
     (before : Cursor (Active fields)) (size : Nat) (message : BatchMessage) (id : Int) (delta : Bool) :
     Step before Event Error :=
-  match activeAt id before.bindings.bindings.val with
-  | none => .refused (.stream (.unknownId id))
-  | some found =>
-    if !delta then .refused (.replacement id)
-    else if baseFrameWork limits.ipc.fields > before.wire.work then .refused (.stream .workLimit)
-    else
-      match count : before.deltas with
-      | 0 => .refused .deltaLimit
-      | more + 1 =>
-        let added := message.metadata.rowCount
-        let reserve := rebindWork limits before added
-        let available := valueWork limits before
-        if reserve > available then .refused (.stream .workLimit)
-        else
-          let active := found.val
-          match Stream.Delta.Internal.checkValueBudget (valueLimits limits before active.cells.size)
-              active.cells.size (available - reserve) added with
-          | .error cause => .refused (.values id cause)
-          | .ok () =>
-            match Values.Internal.readBase limits input (before.wire.offset + 8 + size) message active.kind with
-            | .error cause => .refused (.values id (.stream cause))
-            | .ok values =>
-              match bindAppend before.bindings id values with
-              | .error cause => .refused (.mixed cause)
-              | .ok next =>
-                let work := appendWork limits.ipc.fields active.cells.size added + reserve
-                .next (.append id values) (before.consumeAppend next.val work more size message)
-                  (by simp [Cursor.fuel, Cursor.consumeAppend, count])
+  match checkAppend limits before before.bindings id delta message.metadata.rowCount with
+  | .error cause => .refused cause
+  | .ok plan =>
+    match Values.Internal.readBase limits input (before.wire.offset + 8 + size) message plan.slot.val.kind with
+    | .error cause => .refused (.values id (.stream cause))
+    | .ok values =>
+      match bindAppend before.bindings id values with
+      | .error cause => .refused (.mixed cause)
+      | .ok next =>
+        .next (.append id values) (before.consumeAppend next.val plan.work plan.more size message)
+          (by simp [Cursor.fuel, Cursor.consumeAppend, plan.count])
 
 def recordStep (limits : Stream.Limits) (input : KBytes) {fields : List MixedValueField}
     (before : Cursor (Active fields)) (size : Nat) (message : BatchMessage) : Step before Event Error :=

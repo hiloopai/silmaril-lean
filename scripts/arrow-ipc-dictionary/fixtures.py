@@ -689,10 +689,11 @@ def mixed_utf8_dictionary_case():
     return schema, dictionaries, supplied
 
 
-def write_mixed_dictionary_snapshots(open_writer, schema, batches, *, deltas=False):
+def write_mixed_dictionary_snapshots(open_writer, schema, batches, *, deltas=False, compression=None):
     output = pa.BufferOutputStream()
     with open_writer(output, schema, options=ipc.IpcWriteOptions(
         metadata_version=ipc.MetadataVersion.V5, use_legacy_format=False, emit_dictionary_deltas=deltas,
+        compression=compression,
     )) as writer:
         for dictionaries, values in batches:
             columns = []

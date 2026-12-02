@@ -201,7 +201,7 @@ private theorem step_wire {limits : Stream.Limits} {input : KBytes} {fields : Li
     {before : Cursor} (wf : input.wf = true)
     (matched : Many.BindingsMatch (snapshot before.bindings) fields before.bindings) :
     StepWire limits input fields before (step limits input fields before) := by
-  unfold step stepWith
+  unfold step stepWith Stream.Many.Delta.Internal.stepUsing
   split
   · trivial
   split

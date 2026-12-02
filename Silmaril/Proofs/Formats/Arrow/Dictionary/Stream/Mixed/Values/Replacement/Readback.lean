@@ -124,7 +124,7 @@ private theorem record_step_wire {limits : Stream.Limits} {input : KBytes} {fiel
 private theorem step_wire {limits : Stream.Limits} {input : KBytes} {fields : List MixedValueField}
     {before : Cursor (Active fields)} {advertised : Bool} {highest : Nat} (wf : input.wf = true) :
     StepWire limits input advertised highest before (step limits input advertised highest before) := by
-  unfold step stepWith
+  unfold step stepWith Stream.Many.Delta.Internal.stepUsing
   split
   · trivial
   split

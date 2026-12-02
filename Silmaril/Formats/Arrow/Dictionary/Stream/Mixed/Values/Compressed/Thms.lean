@@ -41,6 +41,33 @@ theorem decode_base_wire {bytes : β → KBytes} {typedError : Arrow.Dictionary.
     column.kind = kind ∧ BaseColumnWire bytes kind nodes logical column.cells :=
   Proofs.Formats.Arrow.Dictionary.Stream.Mixed.Values.Compressed.decode_base_wire success
 
+theorem bases_wire {frameLimits : Arrow.Dictionary.Stream.Limits} {input : KBytes}
+    {fields : List MixedValueField} (sound : ExpandSound profile spec) (wf : input.wf = true)
+    (fuel entries : Nat) (state : σ) (seen : Bases) :
+    BasesWire profile spec frameLimits input fields fuel entries state seen
+      (readBasesWith (nextBase profile frameLimits input fields) fuel entries state seen) :=
+  Proofs.Formats.Arrow.Dictionary.Stream.Mixed.Values.Compressed.bases_wire sound wf fuel entries state seen
+
+theorem base_member {frameLimits : Arrow.Dictionary.Stream.Limits}
+    {input : KBytes} {fields : List MixedValueField} {fuel entries : Nat} {state : σ}
+    {seen : Bases} {pass : BasePass TypedColumn σ ε}
+    (wire : BasesWire profile spec frameLimits input fields fuel entries state seen pass)
+    {id : Int} {values : TypedColumn} (member : (id, values) ∈ pass.seen) (new : (id, values) ∉ seen) :
+    ∃ prior remaining start accepted,
+      BaseWire profile spec frameLimits input fields prior remaining start accepted ∧
+      accepted.id = id ∧ accepted.values = values :=
+  Proofs.Formats.Arrow.Dictionary.Stream.Mixed.Values.Compressed.base_member wire member new
+
+theorem read_record_wire {frameLimits : Arrow.Dictionary.Stream.Limits} {input : KBytes}
+    {bases : Bases} {bindings : List (Binding bases)} {perRow rows size : Nat}
+    {state : σ} {message : BatchMessage} {accepted : RecordStep Batch σ}
+    (sound : ExpandSound profile spec) (wf : input.wf = true)
+    (original : MessageWire profile frameLimits input (profile.cursor state).offset size message)
+    (tag : message.kind = .record)
+    (decoded : readRecord profile frameLimits input bindings perRow rows state size message = .ok accepted) :
+    RecordWire profile spec frameLimits input (bindings.map Binding.field) bases perRow rows state accepted :=
+  Proofs.Formats.Arrow.Dictionary.Stream.Mixed.Values.Compressed.read_record_wire sound wf original tag decoded
+
 theorem read_wire {limits : Arrow.Dictionary.Stream.Mixed.Values.Limits} {initial : Cursor → σ}
     {input : KBytes} {trace : Trace τ} (sound : ExpandSound profile spec)
     (success : Arrow.Dictionary.Stream.Mixed.Values.Compressed.read profile limits initial input = .ok trace) :

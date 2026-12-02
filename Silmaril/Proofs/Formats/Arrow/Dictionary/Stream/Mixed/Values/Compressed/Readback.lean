@@ -167,7 +167,7 @@ private theorem next_base_wire {frameLimits : Arrow.Dictionary.Stream.Limits} {i
               tag (List.mem_of_find?_eq_some found) (beq_iff_eq.mp (List.find?_some
                 (p := fun field : Arrow.Dictionary.Field × Arrow.FieldType => field.1.id == id) found)) fresh success
 
-private theorem bases_wire {frameLimits : Arrow.Dictionary.Stream.Limits} {input : KBytes}
+theorem bases_wire {frameLimits : Arrow.Dictionary.Stream.Limits} {input : KBytes}
     {fields : List MixedValueField} (sound : ExpandSound profile spec) (wf : input.wf = true) (fuel entries : Nat) (state : σ) (seen : Bases) :
     BasesWire profile spec frameLimits input fields fuel entries state seen
       (readBasesWith (nextBase profile frameLimits input fields) fuel entries state seen) := by
@@ -178,6 +178,27 @@ private theorem bases_wire {frameLimits : Arrow.Dictionary.Stream.Limits} {input
     cases step : nextBase profile frameLimits input fields seen (fuel + 1) entries state with
     | error cause => exact .failed step
     | ok accepted => exact .base (next_base_wire sound wf step) (ih _ _ _)
+
+theorem read_record_wire {frameLimits : Arrow.Dictionary.Stream.Limits} {input : KBytes}
+    {bases : Bases} {bindings : List (Binding bases)} {perRow rows size : Nat}
+    {state : σ} {message : BatchMessage} {accepted : RecordStep Batch σ}
+    (sound : ExpandSound profile spec) (wf : input.wf = true)
+    (original : MessageWire profile frameLimits input (profile.cursor state).offset size message)
+    (tag : message.kind = .record)
+    (decoded : readRecord profile frameLimits input bindings perRow rows state size message = .ok accepted) :
+    RecordWire profile spec frameLimits input (bindings.map Binding.field) bases perRow rows state accepted := by
+  unfold readRecord at decoded
+  dsimp only at decoded
+  split at decoded
+  · contradiction
+  rename_i rowLimit
+  obtain ⟨⟨logical, next⟩, logicalOk, decoded⟩ := bind_ok decoded
+  obtain ⟨body, advanced⟩ := sound wf logicalOk
+  obtain ⟨batch, columns, decoded⟩ := bind_ok decoded
+  cases decoded
+  exact ⟨size, message, logical, original, tag, body,
+    Arrow.Dictionary.Stream.Mixed.Values.Internal.columns_using_wire (mapError_ok columns),
+    Nat.le_of_not_gt rowLimit, rfl, advanced⟩
 
 private theorem next_record_wire {frameLimits : Arrow.Dictionary.Stream.Limits} {input : KBytes}
     {bases : Bases} {bindings : List (Binding bases)} {perRow fuel rows : Nat}
@@ -206,18 +227,7 @@ private theorem next_record_wire {frameLimits : Arrow.Dictionary.Stream.Limits} 
       | ok accepted =>
         simp only [decoded, Except.map, Except.ok.injEq] at success
         subst result
-        unfold readRecord at decoded
-        dsimp only at decoded
-        split at decoded
-        · contradiction
-        rename_i rowLimit
-        obtain ⟨⟨logical, next⟩, logicalOk, decoded⟩ := bind_ok decoded
-        obtain ⟨body, advanced⟩ := sound wf logicalOk
-        obtain ⟨batch, columns, decoded⟩ := bind_ok decoded
-        cases decoded
-        exact ⟨hasFuel, size, message, logical, original, tag, body,
-          Arrow.Dictionary.Stream.Mixed.Values.Internal.columns_using_wire (mapError_ok columns),
-          Nat.le_of_not_gt rowLimit, rfl, advanced⟩
+        exact ⟨hasFuel, read_record_wire sound wf original tag decoded⟩
 
 private theorem records_wire {frameLimits : Arrow.Dictionary.Stream.Limits} {input : KBytes}
     {bases : Bases} {bindings : List (Binding bases)} (sound : ExpandSound profile spec) (wf : input.wf = true) (perRow fuel rows : Nat)
@@ -265,7 +275,7 @@ theorem read_wire {limits : Arrow.Dictionary.Stream.Mixed.Values.Limits} {initia
   exact ⟨bound, wf, distinct, size, _, envelope, exactSchema, schema, work,
     bases_wire sound wf _ _ _ _, rfl, after_bases_wire sound _ wf⟩
 
-private theorem base_member {frameLimits : Arrow.Dictionary.Stream.Limits}
+theorem base_member {frameLimits : Arrow.Dictionary.Stream.Limits}
     {input : KBytes} {fields : List MixedValueField} {fuel entries : Nat} {state : σ}
     {seen : Bases} {pass : BasePass TypedColumn σ ε}
     (wire : BasesWire profile spec frameLimits input fields fuel entries state seen pass)
