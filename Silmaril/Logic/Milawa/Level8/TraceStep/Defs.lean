@@ -5,6 +5,7 @@ public import Silmaril.Logic.Milawa.Level8.EqTrace.Assumptions
 public import Silmaril.Logic.Milawa.Level8.Congruence.Defs
 public import Silmaril.Logic.Milawa.Level8.Ground.Defs
 public import Silmaril.Logic.Milawa.Level8.RuleTrace.Conditional.Defs
+public import Silmaril.Logic.Milawa.Level8.RewriteIf.Defs
 
 public section
 
@@ -229,6 +230,11 @@ mutual
     | .conditionalRule app children =>
       app.OutputFacts ctx ∧ (conditionalRuleStep app children).HypothesisFacts ctx ∧
         Trace.contextFactsList ctx children
+    | .unconditionalIfSame h term yes no =>
+      (rewriteIfStep h (.reflexive term) yes no).Facts ctx ∧ yes.contextFacts ctx ∧ no.contextFacts ctx
+    | .rewriteIf h kind test yes no =>
+      (rewriteIfStep h (.rewritten kind test.header) yes no).Facts ctx ∧
+        test.contextFacts ctx ∧ yes.contextFacts ctx ∧ no.contextFacts ctx
     | .congruence h kind children =>
       (congruenceStep h kind children).BuilderFacts ctx ∧ Trace.contextFactsList ctx children
 

@@ -4,6 +4,7 @@ public import Silmaril.Logic.Milawa.Level8.EqTrace.Defs
 public import Silmaril.Logic.Milawa.Level8.Congruence.Fields.Defs
 public import Silmaril.Logic.Milawa.Level8.Ground.Evaluator.Defs
 public import Silmaril.Logic.Milawa.Level8.RuleTrace.Fields.Defs
+public import Silmaril.Logic.Milawa.Level8.RewriteIf.Fields.Defs
 public import Silmaril.Logic.Milawa.RulePremises.Defs
 
 @[expose] public section
@@ -77,12 +78,15 @@ inductive Trace where
   | ground (header : TraceHeader) (depth : Nat)
   | unconditionalRule (app : RuleTrace.Application)
   | conditionalRule (app : RuleTrace.Application) (children : List Trace)
+  | unconditionalIfSame (header : TraceHeader) (test : Term) (yes no : Trace)
+  | rewriteIf (header : TraceHeader) (kind : RewriteIf.ThreeKind) (test yes no : Trace)
   | congruence (header : TraceHeader) (kind : Congruence.Kind) (children : List Trace)
   deriving Repr
 
 def Trace.header : Trace → TraceHeader
   | .leaf h _ | .transitivity h _ _ | .weakening h _ | .specialIf h _ _ _
-  | .not h _ _ | .negativeIf h _ | .assumptions h _ | .ground h _ | .congruence h _ _ => h
+  | .not h _ _ | .negativeIf h _ | .assumptions h _ | .ground h _ | .congruence h _ _
+  | .unconditionalIfSame h _ _ _ | .rewriteIf h _ _ _ _ => h
   | .unconditionalRule app | .conditionalRule app _ => app.target
 
 def Trace.method : Trace → String
@@ -97,6 +101,8 @@ def Trace.method : Trace → String
   | .ground .. => "GROUND"
   | .unconditionalRule .. => "UREWRITE-RULE"
   | .conditionalRule .. => "CREWRITE-RULE"
+  | .unconditionalIfSame .. => "UREWRITE-IF-SPECIALCASE-SAME"
+  | .rewriteIf _ kind _ _ _ => kind.name
   | .congruence _ .equivByArgs _ => "EQUIV-BY-ARGS"
   | .congruence _ .lambdaEquivByArgs _ => "LAMBDA-EQUIV-BY-ARGS"
 
@@ -107,6 +113,10 @@ def congruenceStep (header : TraceHeader) (kind : Congruence.Kind) (children : L
 def conditionalRuleStep (app : RuleTrace.Application) (children : List Trace) :
     RuleTrace.ConditionalStep :=
   ⟨app, children.map Trace.header⟩
+
+def rewriteIfStep (header : TraceHeader) (test : RewriteIf.Test) (yes no : Trace) :
+    RewriteIf.Step :=
+  ⟨header, test, yes.header, no.header⟩
 
 def Trace.formula (trace : Trace) : Formula := trace.header.formula
 
@@ -123,6 +133,8 @@ mutual
     | .leaf h .force => [h.formula]
     | .transitivity _ first second | .specialIf _ _ first second =>
       mergeForced first.forced second.forced
+    | .unconditionalIfSame _ _ yes no => mergeForced yes.forced no.forced
+    | .rewriteIf _ _ test yes no => mergeForced test.forced (mergeForced yes.forced no.forced)
     | .weakening _ child | .not _ child _ => child.forced
     | .congruence _ _ children | .conditionalRule _ children => Trace.forcedList children
     | _ => []
@@ -176,6 +188,11 @@ mutual
     | .unconditionalRule app, ctx => app.unconditionalGuard ctx
     | .conditionalRule app children, ctx =>
       (conditionalRuleStep app children).sourceGuard ctx && Trace.guards children ctx
+    | .unconditionalIfSame h term yes no, ctx =>
+      (rewriteIfStep h (.reflexive term) yes no).sourceGuard ctx && yes.guard ctx && no.guard ctx
+    | .rewriteIf h kind test yes no, ctx =>
+      (rewriteIfStep h (.rewritten kind test.header) yes no).sourceGuard ctx &&
+        test.guard ctx && yes.guard ctx && no.guard ctx
 
   def Trace.guards : List Trace → Context → Bool
     | [], _ => true

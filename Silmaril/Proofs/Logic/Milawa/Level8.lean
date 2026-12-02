@@ -6,10 +6,12 @@ public import Silmaril.Logic.Milawa.Level8.Inference.Thms
 public import Silmaril.Logic.Milawa.Level8.EqTrace.Thms
 public import Silmaril.Logic.Milawa.Level8.Congruence.Thms
 public import Silmaril.Logic.Milawa.Level8.RuleTrace.Conditional.Thms
+public import Silmaril.Logic.Milawa.Level8.RewriteIf.Thms
 public import Silmaril.Logic.Milawa.Level1.Thms
 public import Silmaril.Logic.Milawa.RulePremises.Thms
 import all Silmaril.Logic.Milawa.Level8.Witness.Defs
 import all Silmaril.Logic.Milawa.Level8.TraceStep.Defs
+import all Silmaril.Logic.Milawa.Level8.RewriteIf.Defs
 
 public section
 
@@ -179,6 +181,8 @@ theorem guard_header {trace : Trace} {ctx : Context} (guard : trace.guard ctx = 
   case conditionalRule app children =>
     let step := conditionalRuleStep app children
     exact ((app.sourceGuard_iff ctx).mp ((step.sourceGuard_iff ctx).mp guard.1).1).2.2
+  case unconditionalIfSame => exact RewriteIf.Step.guard_target guard.1
+  case rewriteIf => exact RewriteIf.Step.guard_target guard.1
   all_goals exact guard.1
 
 private theorem guards_iff (children : List Trace) (ctx : Context) :
@@ -323,6 +327,32 @@ mutual
       obtain ⟨proof, built, accepted⟩ := step.compile_accepted source hypotheses output ordered
       exact ⟨proof, by simp [Trace.compile, compiled, show (conditionalRuleStep app children).compile proofs =
         some proof from built], accepted⟩
+    | unconditionalIfSame h term yes no =>
+      simp only [Trace.guard, Bool.and_eq_true, and_assoc] at guard
+      obtain ⟨source, yesGuard, noGuard⟩ := guard
+      obtain ⟨builder, yesFacts, noFacts⟩ := facts
+      obtain ⟨yp, yFound, yOK⟩ := compile_accepted yesGuard arities yesFacts checked
+        (fun f mem => available f ((mem_mergeForced f _ _).mpr (.inl mem)))
+      obtain ⟨np, nFound, nOK⟩ := compile_accepted noGuard arities noFacts checked
+        (fun f mem => available f ((mem_mergeForced f _ _).mpr (.inr mem)))
+      obtain ⟨proof, built, accepted⟩ :=
+        RewriteIf.Step.compile_accepted source arities builder (test := none) rfl yOK nOK
+      exact ⟨proof, by simp [Trace.compile, yFound, nFound, built], accepted⟩
+    | rewriteIf h kind test yes no =>
+      simp only [Trace.guard, Bool.and_eq_true, and_assoc] at guard
+      obtain ⟨source, testGuard, yesGuard, noGuard⟩ := guard
+      obtain ⟨builder, testFacts, yesFacts, noFacts⟩ := facts
+      have branchAvailable : ∀ f ∈ mergeForced yes.forced no.forced, f ∈ forced.map Level1.Appeal.claim :=
+        fun f mem => available f ((mem_mergeForced f _ _).mpr (.inr mem))
+      obtain ⟨tp, tFound, tOK⟩ := compile_accepted testGuard arities testFacts checked
+        (fun f mem => available f ((mem_mergeForced f _ _).mpr (.inl mem)))
+      obtain ⟨yp, yFound, yOK⟩ := compile_accepted yesGuard arities yesFacts checked
+        (fun f mem => branchAvailable f ((mem_mergeForced f _ _).mpr (.inl mem)))
+      obtain ⟨np, nFound, nOK⟩ := compile_accepted noGuard arities noFacts checked
+        (fun f mem => branchAvailable f ((mem_mergeForced f _ _).mpr (.inr mem)))
+      obtain ⟨proof, built, accepted⟩ :=
+        RewriteIf.Step.compile_accepted source arities builder (test := some tp) ⟨tp, rfl, tOK⟩ yOK nOK
+      exact ⟨proof, by simp [Trace.compile, tFound, yFound, nFound, built], accepted⟩
     | congruence h kind children =>
       have ⟨source, guards⟩ := (congruence_guard_iff h kind children ctx).mp guard
       have ⟨builderFacts, childFacts⟩ := facts

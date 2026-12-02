@@ -90,6 +90,15 @@ mutual
     | .conditionalRule app children => do
       let proofs ← Trace.compileList ctx forced children
       (conditionalRuleStep app children).compile proofs
+    | .unconditionalIfSame h term yes no => do
+      let yesProof ← yes.compile ctx forced
+      let noProof ← no.compile ctx forced
+      (rewriteIfStep h (.reflexive term) yes no).compile ctx none yesProof noProof
+    | .rewriteIf h kind test yes no => do
+      let testProof ← test.compile ctx forced
+      let yesProof ← yes.compile ctx forced
+      let noProof ← no.compile ctx forced
+      (rewriteIfStep h (.rewritten kind test.header) yes no).compile ctx (some testProof) yesProof noProof
     | .congruence h kind children => do
       let proofs ← Trace.compileList ctx forced children
       (congruenceStep h kind children).witness proofs
