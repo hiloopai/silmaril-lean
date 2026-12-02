@@ -44,6 +44,19 @@ theorem conditionalEqsubst_complete {ctx : Context} {worlds : List World}
       (variant = .first → prior.drop 1 = children.drop 3) :=
   Proofs.conditionalEqsubst_complete static source ordered checked
 
+/-- The pinned destructor facts suffice for either ELIM dispatcher branch. -/
+theorem elim_complete {ctx : Context} {worlds : List World} {variant : Elim.Variant}
+    {names : Elim.Names} {old current : Goals} {children : List Level1.Appeal}
+    (static : staticOk ctx worlds = true)
+    (source : Tactic.sourceStepOk ctx (.elim variant names) old current = true)
+    (ordered : goalFormulas current = some (children.map Level1.Appeal.claim))
+    (checked : Level1.Appeal.checkForest ctx children = true) :
+    ∃ prior, Tactic.compileStep ctx (some (environment static)) (.elim variant names)
+        old current children = some prior ∧
+      goalFormulas old = some (prior.map Level1.Appeal.claim) ∧
+      Level1.Appeal.checkForest ctx prior = true ∧ Elim.FirstTail variant names old children prior :=
+  Proofs.elim_complete static source ordered checked
+
 /-- Run the typed wrapper and reconstruct the supported skeleton in the
 original Level 1 context. -/
 def compile (ctx : Context) (input : Wrapper.Input) : Option Level1.Appeal :=

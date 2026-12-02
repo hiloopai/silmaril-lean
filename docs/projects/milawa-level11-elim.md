@@ -89,6 +89,15 @@ suffice. `Elim.compileStepWith_checked` certifies the exact old vector,
 checked appeals in the input context and the FIRST appeal suffix.
 `Elim.compileStepWith_derives` proves same-context Level 1 derivability.
 
+## Skeleton dispatch
+
+`Tactic.elim` carries the decoded variant and name map.
+`Wrapper.elim_complete` projects the exact static obligations, certifies
+the ordered same-context result for each variant and preserves FIRST's
+actual appeal suffix. The wrapper fixture runs both tags in one history
+and checks rejection when the destructor axiom or declared EQUAL
+symmetry entry is missing. [Pending cases](milawa-level11.md#pending-local-cases)
+
 ## Verification
 
 ```sh
