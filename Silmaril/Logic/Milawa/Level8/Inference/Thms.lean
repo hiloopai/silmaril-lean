@@ -60,4 +60,85 @@ theorem not_t_from_nil {ctx : Context} {term : Term} {proof : Appeal}
     Level1.level.Accepts ctx (notTFromNil term proof) (∼(.pequal term truthTerm)) :=
   Proofs.not_t_from_nil formed fact given
 
+theorem checked_axiom {ctx : Context} {schema : Formula}
+    (inTable : schema ∈ ctx.axioms) (wf : schema.wellFormed ctx.hasArity = true) :
+    Level1.level.Accepts ctx (node .axiom schema) schema :=
+  Proofs.checked_axiom inTable wf
+
+theorem checked_axiomInstance {ctx : Context} {schema : Formula}
+    (inTable : schema ∈ ctx.axioms) (wf : schema.wellFormed ctx.hasArity = true)
+    (sigma : Substitution) (substOk : substitutionOk sigma = true)
+    (formed : (schema.substitute sigma).wellFormed ctx.hasArity = true) :
+    Level1.level.Accepts ctx (axiomInstance schema sigma) (schema.substitute sigma) :=
+  Proofs.checked_axiomInstance inTable wf sigma substOk formed
+
+theorem pequal_formed {ctx : Context} {a b : Term}
+    (left : termAtbl ctx a = true) (right : termAtbl ctx b = true) :
+    (Formula.pequal a b).wellFormed ctx.hasArity = true :=
+  Proofs.pequal_formed left right
+
+theorem beta_reduction {ctx : Context} {formals : List String} {body rhs : Term} {args : Arguments}
+    (lhsWF : termAtbl ctx (.lambda formals body args) = true)
+    (rhsWF : termAtbl ctx rhs = true) (matching : body.substitute (formals.zip args.toList) = rhs) :
+    Level1.level.Accepts ctx (node .betaReduction (.pequal (.lambda formals body args) rhs))
+      (.pequal (.lambda formals body args) rhs) :=
+  Proofs.beta_reduction lhsWF rhsWF matching
+
+theorem relation_from_pequal {ctx : Context} {common : Option Formula} {iffp : Bool} {lhs rhs : Term}
+    {proof : Appeal} (commonWF : ∀ f ∈ common.toList, f.wellFormed ctx.hasArity = true)
+    (arity : ctx.hasArity (if iffp then "IFF" else "EQUAL") 2 = true)
+    (lhsWF : termAtbl ctx lhs = true) (rhsWF : termAtbl ctx rhs = true)
+    (fact : conversionFact ctx iffp)
+    (given : Level1.level.Accepts ctx proof (under common (.pequal lhs rhs))) :
+    Level1.level.Accepts ctx (relationFromPequal common iffp lhs rhs proof)
+      (under common (relation iffp lhs rhs)) :=
+  Proofs.relation_from_pequal commonWF arity lhsWF rhsWF fact given
+
+theorem commute_pequal {ctx : Context} {lhs rhs : Term} {proof : Appeal}
+    (lhsWF : termAtbl ctx lhs = true) (rhsWF : termAtbl ctx rhs = true)
+    (fact : pequalCommutativity ∈ ctx.theorems)
+    (given : Level1.level.Accepts ctx proof (.pequal lhs rhs)) :
+    Level1.level.Accepts ctx (commutePequal lhs rhs proof) (.pequal rhs lhs) :=
+  Proofs.commute_pequal lhsWF rhsWF fact given
+
+theorem transitive_pequal {ctx : Context} {common : Option Formula} {a b c : Term}
+    {first second : Appeal}
+    (commonWF : ∀ f ∈ common.toList, f.wellFormed ctx.hasArity = true)
+    (aWF : termAtbl ctx a = true) (bWF : termAtbl ctx b = true) (cWF : termAtbl ctx c = true)
+    (fact : transitivityOfPequal ∈ ctx.theorems)
+    (firstOK : Level1.level.Accepts ctx first (under common (.pequal a b)))
+    (secondOK : Level1.level.Accepts ctx second (under common (.pequal b c))) :
+    Level1.level.Accepts ctx (transitivePequal common a b c first second) (under common (.pequal a c)) :=
+  Proofs.transitive_pequal commonWF aWF bWF cWF fact firstOK secondOK
+
+theorem quote_non_nil {ctx : Context} {value : Object}
+    (arity : ctx.hasArity "EQUAL" 2 = true) (different : value ≠ .nil)
+    (equalFact : equalWhenSame ∈ ctx.axioms) (notTFact : notTOrNotNil ∈ ctx.theorems) :
+    Level1.level.Accepts ctx (quoteNonNil value) (literal (.quote value)) :=
+  Proofs.quote_non_nil arity different equalFact notTFact
+
+theorem wellFormed_of_accepts {ctx : Context} {f : Formula} {proof : Appeal}
+    (accepted : Level1.level.Accepts ctx proof f) : f.wellFormed ctx.hasArity = true :=
+  Proofs.wellFormed_of_accepts accepted
+
+theorem expansion {ctx : Context} {a b : Formula} {proof : Appeal}
+    (added : a.wellFormed ctx.hasArity = true) (given : Level1.level.Accepts ctx proof b) :
+    Level1.level.Accepts ctx (expand a proof) (a ⋎ b) :=
+  Proofs.expansion added given
+
+theorem associativity {ctx : Context} {a b c : Formula} {proof : Appeal}
+    (given : Level1.level.Accepts ctx proof (a ⋎ b ⋎ c)) :
+    Level1.level.Accepts ctx (assoc a b c proof) ((a ⋎ b) ⋎ c) :=
+  Proofs.associativity given
+
+theorem expansion_right {ctx : Context} {a b : Formula} {proof : Appeal}
+    (added : b.wellFormed ctx.hasArity = true) (given : Level1.level.Accepts ctx proof a) :
+    Level1.level.Accepts ctx (expandRight b proof) (a ⋎ b) :=
+  Proofs.expansion_right added given
+
+theorem contraction {ctx : Context} {a : Formula} {proof : Appeal}
+    (given : Level1.level.Accepts ctx proof (a ⋎ a)) :
+    Level1.level.Accepts ctx (contract a proof) a :=
+  Proofs.contraction given
+
 end Silmaril.Milawa.Level8.Inference

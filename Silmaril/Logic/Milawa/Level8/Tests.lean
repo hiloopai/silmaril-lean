@@ -22,7 +22,9 @@ private def ctx : Context :=
   { arities := [("NOT", 1), ("EQUAL", 2), ("IFF", 2), ("IF", 3)]
     axioms := [literal truthTerm, equalWhenSame, definitionOfNot, .pequal (.var "X") (.var "X")]
     theorems := [iffTWhenNotNil, iffTWhenNil, transitivityOfIff, notTOrNotNil, iffFromPequal,
-      reflexivityOfIff, transitivityOfPequal] }
+      reflexivityOfIff, relationReflexivity false, transitivityOfPequal, pequalCommutativity,
+      notCongruence, notWhenNil, notWhenNotNil, ifSpecialcaseSchema false false,
+      ifSpecialcaseSchema false true, ifSpecialcaseSchema true false, ifSpecialcaseSchema true true] }
 
 private def leaf (claim : Formula) : Level1.Appeal :=
   .node .theorem claim [] .none
@@ -33,16 +35,12 @@ private def proofInput (steps : List CcStep) (f : Formula) (premises : List Form
 private def withPremises (premises : List Formula) : Context :=
   { ctx with theorems := premises ++ ctx.theorems }
 
-private def beta (rhs : Term) (box : Hypbox) : Trace :=
-  { method := "BETA-REDUCTION"
-    box
-    lhs := .lambda ["X"] (.var "X") (.cons rhs .nil)
-    rhs
-    iffp := true }
+private def beta (rhs : Term) (box : Hypbox) (iffp : Bool := true) : Trace :=
+  .leaf ⟨box, .lambda ["X"] (.var "X") (.cons rhs .nil), rhs, iffp⟩ .beta
 
 private def betaStep (rhs : Term) (box : Hypbox) : CcStep :=
   let trace := beta rhs box
-  ⟨trace.lhs, box, .rewrite trace⟩
+  ⟨trace.header.lhs, box, .rewrite trace⟩
 
 private def ordinary (box : Hypbox) (residual : Formula) : Bool :=
   let step := betaStep q box
@@ -79,9 +77,9 @@ example : closesByContradiction ⟨[r], [s]⟩ = false := by decide
 example : closesByContradiction ⟨[truthTerm], []⟩ = false := by decide
 
 private def forceTrace : Trace :=
-  { method := "FORCE", box := ⟨[], [q]⟩, lhs := r, rhs := truthTerm, iffp := true }
+  .leaf ⟨⟨[], [q]⟩, r, truthTerm, true⟩ .force
 
-private def closedStep : CcStep := ⟨r, forceTrace.box, .rewrite forceTrace⟩
+private def closedStep : CcStep := ⟨r, forceTrace.header.box, .rewrite forceTrace⟩
 private def earlierStep : CcStep := betaStep q ⟨[r], []⟩
 private def chained : RuleAppeal :=
   proofInput [closedStep, earlierStep] earlierStep.originalGoal [forceTrace.formula]
@@ -99,18 +97,11 @@ private def traceInput (trace : Trace) (premises : List Formula) : RuleAppeal :=
 
 example : ruleLevel.check (withPremises [forceTrace.formula])
     (traceInput forceTrace [forceTrace.formula]) = some forceTrace.formula := by decide
-example : (traceInput { forceTrace with extras := .truth } [forceTrace.formula]).sourceGuard ctx =
+example : (Trace.leaf { forceTrace.header with rhs := q } .force).guard ctx = false := by decide
+example : (Trace.leaf { forceTrace.header with iffp := false } .force).guard ctx = false := by decide
+example : (Trace.leaf { (beta q ⟨[], []⟩).header with rhs := r } .beta).guard ctx = false := by decide
+example : (Trace.leaf { forceTrace.header with lhs := binary "UNDECLARED" q r } .force).guard ctx =
     false := by decide
-example : (traceInput { forceTrace with subtraces := [.nil] } [forceTrace.formula]).sourceGuard ctx =
-    false := by decide
-example : (traceInput { forceTrace with rhs := q } [forceTrace.formula]).sourceGuard ctx =
-    false := by decide
-example : (traceInput { forceTrace with iffp := false } [forceTrace.formula]).sourceGuard ctx =
-    false := by decide
-example : (traceInput { beta q ⟨[], []⟩ with rhs := r } []).sourceGuard ctx = false := by decide
-example : (traceInput { forceTrace with lhs := binary "UNDECLARED" q r }
-    [forceTrace.formula]).sourceGuard ctx = false := by decide
-example : (traceInput { forceTrace with method := "GROUND" } []).sourceGuard ctx = false := by decide
 
 example : (chained.sourceGuard (withPremises [forceTrace.formula])) = true := by decide
 example : (ruleLevel.check
@@ -119,17 +110,17 @@ example : (ruleLevel.check
     chained).isNone = true := by decide
 
 private def noRewrite (iffp : Bool) : Trace :=
-  { method := "FAIL", box := ⟨[r], [s]⟩, lhs := q, rhs := q, iffp }
+  .leaf ⟨⟨[r], [s]⟩, q, q, iffp⟩ .fail
 
 example : (ruleLevel.check ctx (traceInput (noRewrite true) [])).isSome = true := by decide
 example : (ruleLevel.check ctx (traceInput (noRewrite false) [])).isSome = true := by decide
-example : (ruleLevel.check ctx (traceInput { beta q ⟨[r], [s]⟩ with iffp := false } [])).isSome =
+example : (ruleLevel.check ctx (traceInput (beta q ⟨[r], [s]⟩ false) [])).isSome =
     true := by decide
 
 example : (proofInput
-    [⟨forceTrace.lhs, ⟨[], []⟩, .rewrite forceTrace⟩]
+    [⟨forceTrace.header.lhs, ⟨[], []⟩, .rewrite forceTrace⟩]
     forceTrace.formula [forceTrace.formula]).sourceGuard ctx = false := by decide
-example : (traceInput { forceTrace with method := "FAIL" } []).sourceGuard ctx = false := by decide
+example : (Trace.leaf forceTrace.header .fail).guard ctx = false := by decide
 example : ({ chained with method := "RW.COMPILE-TRACE" }).sourceGuard ctx = false := by decide
 
 example : Level1.Derives (withPremises [forceTrace.formula]) earlierStep.originalGoal :=
@@ -199,6 +190,102 @@ example : (ConstantContradiction.equalUnequalQuotes ⟨[q], []⟩ (.nat 4) (.nat
     false := by decide
 example : (ConstantContradiction.iffNilTruth ⟨[], []⟩).sourceGuard ctx = false := by decide
 
+private def emptyBox : Hypbox := ⟨[], []⟩
+private def splitBox : Hypbox := ⟨[q], [s]⟩
+
+private def reflexive (box : Hypbox) (term : Term) (iffp : Bool) : Trace :=
+  .leaf ⟨box, term, term, iffp⟩ .fail
+
+private def forcedTrue (box : Hypbox) (term : Term) : Trace :=
+  .leaf ⟨box, term, truthTerm, true⟩ .force
+
+private def ifNilTrace (box : Hypbox) (iffp : Bool) : Trace :=
+  let condition := beta nilTerm box
+  let selected := beta r box iffp
+  .specialIf ⟨box, ifTerm condition.header.lhs q selected.header.lhs, r, iffp⟩
+    (.nil q) condition selected
+
+private def ifTruthTrace (box : Hypbox) (iffp : Bool) (value : Object) : Trace :=
+  let condition := beta (.quote value) box
+  let selected := beta r box iffp
+  .specialIf ⟨box, ifTerm condition.header.lhs selected.header.lhs q, r, iffp⟩
+    (.truth q value) condition selected
+
+private def negIfTrace (box : Hypbox) (iffp : Bool) : Trace :=
+  .negativeIf ⟨box, ifTerm q nilTerm truthTerm, notTerm q, iffp⟩ q
+
+private def notTrace (box : Hypbox) (iffp : Bool) (arg : Term) : Trace :=
+  let child := beta arg box
+  .not ⟨box, notTerm child.header.lhs, notResult arg, iffp⟩ child (.cons .truth (.nat 9))
+
+private def checks (trace : Trace) : Bool :=
+  ruleLevel.check ctx (traceInput trace []) == some trace.formula
+
+example : checks (ifNilTrace emptyBox true) = true := by decide
+example : checks (ifNilTrace splitBox false) = true := by decide
+example : checks (ifTruthTrace emptyBox false (.nat 0)) = true := by decide
+example : checks (ifTruthTrace splitBox true (.symbol "YES")) = true := by decide
+example : (ifTruthTrace splitBox true .nil).guard ctx = false := by decide
+example : checks (negIfTrace emptyBox false) = true := by decide
+example : checks (negIfTrace splitBox true) = true := by decide
+example : checks (notTrace splitBox false truthTerm) = true := by decide
+example : checks (notTrace emptyBox true nilTerm) = true := by decide
+example : checks (notTrace splitBox true (.quote (.nat 17))) = true := by decide
+example : checks (notTrace emptyBox false q) = true := by decide
+example :
+    (Trace.not ⟨emptyBox, notTerm q, nilTerm, true⟩ (reflexive emptyBox q true) .nil).guard ctx =
+      false := by decide
+
+private def equalChain : Trace :=
+  let first := negIfTrace splitBox false
+  let second := reflexive splitBox first.header.rhs false
+  .transitivity first.header first second
+
+example : (ruleLevel.check
+    { ctx with theorems := relationTransitivity false :: ctx.theorems }
+    (traceInput equalChain []) == some equalChain.formula) = true := by decide
+
+private def orderedTrace : Trace :=
+  let first := forcedTrue emptyBox q
+  let second := forcedTrue emptyBox r
+  let last := forcedTrue emptyBox truthTerm
+  let ifTrace := Trace.specialIf ⟨emptyBox, ifTerm q r s, truthTerm, true⟩
+    (.truth s .truth) first second
+  let composed := Trace.transitivity ifTrace.header ifTrace last
+  .weakening { composed.header with box := splitBox } composed
+
+private def orderedGoals : List Formula :=
+  [r, q, truthTerm].map fun term => (forcedTrue emptyBox term).formula
+
+example : orderedTrace.forced = orderedGoals := by decide
+example : (traceInput orderedTrace orderedGoals.reverse).sourceGuard
+    (withPremises orderedGoals) = false := by decide
+example : ruleLevel.check (withPremises orderedGoals) (traceInput orderedTrace orderedGoals) =
+    some orderedTrace.formula := by decide
+
+private def duplicateTrace : Trace :=
+  let leaf := forcedTrue emptyBox truthTerm
+  .transitivity leaf.header (.transitivity leaf.header leaf leaf) leaf
+
+example : duplicateTrace.forced =
+    List.replicate 3 (forcedTrue emptyBox truthTerm).formula := by decide
+example : (traceInput duplicateTrace [(forcedTrue emptyBox truthTerm).formula]).sourceGuard ctx =
+    true := by decide
+
+private def recursiveCcStep : CcStep :=
+  ⟨orderedTrace.header.lhs, splitBox, .rewrite orderedTrace⟩
+
+example : ruleLevel.check (withPremises orderedGoals)
+    (proofInput [recursiveCcStep] recursiveCcStep.originalGoal orderedGoals) =
+    some recursiveCcStep.originalGoal := by decide
+
+private def noIfFacts : Context :=
+  { ctx with theorems := ctx.theorems.filter (· != ifSpecialcaseSchema true false) }
+
+example : (traceInput (ifNilTrace emptyBox true) []).sourceGuard noIfFacts = true := by decide
+example : (ruleLevel.check noIfFacts (traceInput (ifNilTrace emptyBox true) [])).isNone =
+    true := by decide
+
 #print axioms hypbox_formed
 #print axioms relation_formed
 #print axioms Silmaril.Milawa.Level8.Inference.term_syntax_of_atbl
@@ -212,7 +299,21 @@ example : (ConstantContradiction.iffNilTruth ⟨[], []⟩).sourceGuard ctx = fal
 #print axioms Silmaril.Milawa.Level8.Inference.consume_checked
 #print axioms Silmaril.Milawa.Level8.Inference.checked_theoremInstance
 #print axioms Silmaril.Milawa.Level8.Inference.not_t_from_nil
-#print axioms trace_guard_iff
+#print axioms Trace.guard_header
+#print axioms mem_mergeForced
+#print axioms Trace.compile_accepted
+#print axioms compile_trace_lower
+#print axioms failWitness_accepted
+#print axioms betaWitness_accepted
+#print axioms ifWitness_accepted
+#print axioms notWitness_accepted
+#print axioms negativeIfWitness_accepted
+#print axioms Silmaril.Milawa.Level8.Inference.relation_from_pequal
+#print axioms Silmaril.Milawa.Level8.Inference.commute_pequal
+#print axioms Silmaril.Milawa.Level8.Inference.transitive_pequal
+#print axioms Silmaril.Milawa.Level8.Inference.quote_non_nil
+#print axioms Silmaril.Milawa.Level8.Inference.beta_reduction
+#print axioms Silmaril.Milawa.Level8.Inference.checked_axiomInstance
 #print axioms negative_iff_guard_iff
 #print axioms compatibleFrom_iff
 #print axioms ccsteps_guard_iff

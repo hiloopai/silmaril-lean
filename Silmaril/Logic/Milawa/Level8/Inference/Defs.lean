@@ -4,7 +4,9 @@ public import Silmaril.Logic.Milawa.Level8.Defs
 
 public section
 
-namespace Silmaril.Milawa.Level8.Inference
+namespace Silmaril.Milawa.Level8
+
+namespace Inference
 
 open Level1 (Appeal Method)
 
@@ -75,4 +77,60 @@ def notTFromNil (term : Term) (proof : Appeal) : Appeal :=
   consume none (.pequal term nilTerm) negative false proof
     (commute negative (literal term) rule)
 
-end Silmaril.Milawa.Level8.Inference
+end Inference
+
+open Inference
+open Level1 (Appeal)
+
+local infixr:65 " ⋎ " => Formula.por
+local prefix:75 "∼" => Formula.pnot
+
+private def x : Term := .var "X"
+private def y : Term := .var "Y"
+private def z : Term := .var "Z"
+private def iffTruth : Term → Term → Formula := relation true
+
+def iffFromPequal : Formula := ∼(.pequal x y) ⋎ iffTruth x y
+def reflexivityOfIff : Formula := iffTruth x x
+def transitivityOfPequal : Formula := ∼(.pequal x y) ⋎ ∼(.pequal y z) ⋎ .pequal x z
+def equalWhenSame : Formula := ∼(.pequal x y) ⋎ relation false x y
+def definitionOfNot : Formula :=
+  .pequal (notTerm x) (ifTerm x nilTerm truthTerm)
+
+def pequalReflexivity : Formula := .pequal x x
+
+def pequalCommutativity : Formula := ∼(.pequal x y) ⋎ .pequal y x
+
+def conversionFact (ctx : Context) (iffp : Bool) : Prop :=
+  if iffp then iffFromPequal ∈ ctx.theorems else equalWhenSame ∈ ctx.axioms
+
+def relationFromPequal (common : Option Formula) (iffp : Bool) (lhs rhs : Term)
+    (proof : Appeal) : Appeal :=
+  let sigma := [("X", lhs), ("Y", rhs)]
+  let rule := if iffp then theoremInstance iffFromPequal sigma
+              else axiomInstance equalWhenSame sigma
+  consume common (.pequal lhs rhs) (relation iffp lhs rhs) false proof (addHypbox common rule)
+
+def commutePequal (lhs rhs : Term) (proof : Appeal) : Appeal :=
+  consume none (.pequal lhs rhs) (.pequal rhs lhs) false proof
+    (theoremInstance pequalCommutativity [("X", lhs), ("Y", rhs)])
+
+def transitivePequal (common : Option Formula) (a b c : Term) (first second : Appeal) : Appeal :=
+  let ab := Formula.pequal a b
+  let bc := Formula.pequal b c
+  let ac := Formula.pequal a c
+  let rule := theoremInstance transitivityOfPequal [("X", a), ("Y", b), ("Z", c)]
+  let partialProof := consume common ab (∼bc ⋎ ac) false first (addHypbox common rule)
+  consume common bc ac false second partialProof
+
+/-- Source BUILD.NOT-PEQUAL-CONSTANTS for the second argument NIL. -/
+def quoteNonNil (value : Object) : Appeal :=
+  let term := Term.quote value
+  let comparison := binary "EQUAL" term nilTerm
+  let evaluation := node .baseEval (.pequal comparison nilTerm)
+  let rule := axiomInstance equalWhenSame [("X", term), ("Y", nilTerm)]
+  consume none (relation false term nilTerm) (literal term) true
+    (notTFromNil comparison evaluation)
+    (commute (literal term) (relation false term nilTerm) rule)
+
+end Silmaril.Milawa.Level8
