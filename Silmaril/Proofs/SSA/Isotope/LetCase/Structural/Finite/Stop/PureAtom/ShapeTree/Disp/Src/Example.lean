@@ -31,8 +31,16 @@ section Witnesses
 
 variable {n : Nat} {Γ : BoundCtx (Ty Unit) n}
 
+/-- A request on a symbol, as a request on its canonical symbolic value. -/
+theorem req_sym {C : Ty Unit} (g : SOp) (a : Symbol Γ (instrSrc (τ := Ty Unit) g)) {k : Tm Empty SOp (n + 1)}
+    (hg : ¬ IsPure (false : Bool) g) (hk : HasType SOp Γ₀ (Γ.snoc (instrTrg (τ := Ty Unit) g)) k C)
+    (h : ∀ sh : Shape (instrTrg (τ := Ty Unit) g), DispSrc (false : Bool) (sh.extend Γ).2 C (sh.open Γ k)) :
+    DispSrc (false : Bool) Γ C (.let₁ (.op g a.term) k) := by
+  have h' := DispSrc.req (pe := (false : Bool)) g (Free.ofSymbol a) hg hk h
+  rwa [MixedProofs.ofSymbol_term] at h'
+
 theorem send_src (v : Symbol Γ S) : DispSrc (false : Bool) Γ .unit (sendT v.term) :=
-  .req SOp.send v send_eff .unit (fun sh => match sh with
+  req_sym SOp.send v send_eff .unit (fun sh => match sh with
     | .unit => .ret .unit .unit trivial)
 
 theorem lift_term {X A : Ty Unit} (v : Symbol Γ A) :
@@ -43,7 +51,7 @@ theorem lift_term {X A : Ty Unit} (v : Symbol Γ A) :
 /-- `r ← ping(x); send(v); ()`. -/
 theorem pingSend_src (x : Symbol Γ (.base ())) (v : Symbol Γ S) :
     DispSrc (false : Bool) Γ .unit (.let₁ (.op .ping x.term) (sendT (Tm.lift v.term))) := by
-  refine .req SOp.ping x ping_eff ?_ (fun sh => ?_)
+  refine req_sym SOp.ping x ping_eff ?_ (fun sh => ?_)
   · rw [lift_term (X := .base ())]
     exact .let₁ (ControlLeavesProofs.reqTyped SOp.send _) .unit
   · match sh with
@@ -63,7 +71,7 @@ theorem pingRetest_src (x : Symbol Γ (.base ())) :
   have hr : ∀ {m : Nat} {Γ' : BoundCtx (Ty Unit) m},
       HasType SOp Γ₀ (Γ'.snoc innerTy) (sendT (.inr (.bv 0))) .unit :=
     .let₁ (.op (.inr .bv)) .unit
-  refine .req SOp.ping x ping_eff ?_ (fun sh => ?_)
+  refine req_sym SOp.ping x ping_eff ?_ (fun sh => ?_)
   · rw [lift_term (X := .base ())]
     exact .case (opDerivation look_trg (x.rename _).derivation).toHasType hl hr
   · match sh with

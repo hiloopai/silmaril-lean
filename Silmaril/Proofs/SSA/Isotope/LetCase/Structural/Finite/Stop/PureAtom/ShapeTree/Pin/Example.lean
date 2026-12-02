@@ -42,9 +42,9 @@ noncomputable abbrev c₁ : SCtx RbOp oneAtom .unit c3 :=
 
 /-- Then the request `r ← get(x)`. -/
 noncomputable abbrev c₂ : SCtx RbOp oneAtom .unit c4 :=
-  c₁.req RbOp.get (Symbol.var 2 () rfl : Symbol c3 (.base ())) shA (fun _ => .unit) (fun _ => .unit)
+  c₁.req RbOp.get (.bv 2) (.bv : HasType RbOp Γ₀ c3 (.bv 2) (c3.get 2)) shA (fun _ => .unit) (fun _ => .unit)
 
-theorem c₂_ok : c₂.OK (false : Bool) := ⟨get_eff, pick_pure, trivial⟩
+theorem c₂_ok : c₂.OK (false : Bool) := ⟨get_eff, ⟨pick_pure, trivial⟩, .bv, trivial⟩
 
 theorem fill_eq (X : Tm Empty RbOp 4) : c₂.fill X = progOf X := by
   have h1 : Shape.disp (instrTrg (τ := Ty Unit) RbOp.get) c3

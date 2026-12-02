@@ -16,9 +16,10 @@ and `disp_congr` for tests and requests, `sum_eta` and dispatch reading for
 bound pure results, and grafting for sequencing), and `DispTree.disp_iff`
 compares the trees.
 
-Not covered: nested or non-symbol call arguments (`f(g(x))`) beyond a repeat
-of a bound pure call (`pureReuse`); pure calls whose result is not a sum (a
-declared-pure atom or product output is not a test here); a whole
+Request arguments are canonical symbolic values (`Free`), so atom and
+product outputs of declared-pure calls may be passed, nested, to requests;
+a pure bind is a `beta` step. Not covered: pure test keys that are not
+symbols, and sum-valued pure calls inside arguments; a whole
 `ShapeSrc` subterm, whose atom-summand tests are not shape openings, is not
 embedded (`ShapeTree.src_iff` covers those terms on their own); loops.
 -/

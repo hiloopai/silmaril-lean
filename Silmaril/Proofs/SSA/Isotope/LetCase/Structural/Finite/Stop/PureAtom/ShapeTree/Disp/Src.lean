@@ -110,13 +110,13 @@ theorem comp_typed : {n : Nat} → {Γ : BoundCtx (Ty α) n} → {A : Ty α} →
   induction h with
   | ret v => exact v.derivation.toHasType
   | case f s htrg _ hl hr _ _ _ _ => exact .case (opDerivation htrg s.derivation).toHasType hl hr
-  | req g s _ hk _ _ => exact .let₁ (ControlLeavesProofs.reqTyped g s) hk
+  | req g a _ hk _ _ => exact .let₁ (.op (PureAtomProofs.free_typed a)) hk
   | beta _ ha hb _ _ => exact .let₁ ha hb
   | caseInl ha hl hr _ _ => exact .case (.inl ha) hl hr
   | caseInr hb hl hr _ _ => exact .case (.inr hb) hl hr
   | pairLet ha hb hk _ _ => exact .let₂ (.pair ha hb) hk
   | bind _ hk _ ih _ => exact .let₁ ih hk
-  | op g s _ => exact ControlLeavesProofs.reqTyped g s
+  | op g a _ => exact .op (PureAtomProofs.free_typed a)
   | pureBind f s htrg _ hk _ _ => exact .let₁ (opDerivation htrg s.derivation).toHasType hk
   | pureReuse f s _ hK _ _ =>
     exact .let₁ (ControlLeavesProofs.reqTyped f s) (hK.instantiate (ControlLeavesProofs.reqTyped f s).lift)
@@ -160,7 +160,7 @@ theorem graft : {n : Nat} → {Γ' : BoundCtx (Ty α) n} → {A : Ty α} → {mt
       (opens_let W l k (fun sh => ihl sh (W.comp (sh.weaken Γ')) k hk KT))
       (opens_let W r k (fun sh => ihr sh (W.comp (sh.weaken Γ')) k hk KT))
     exact ⟨T, F, N.trans E, o, r'⟩
-  | @req n Γ' A g s km hg hkm hsh ih =>
+  | @req n Γ' A g a km hg hkm hsh ih =>
     intro m Γ W k hk KT
     have hK : HasType Φ Γ₀ (Γ'.snoc A) (k.rename (W.up A).toFun) C := hk.rename (W.up A)
     have each := opens_let W km k (fun sh => ih sh (W.comp (sh.weaken Γ')) k hk KT)
@@ -168,9 +168,10 @@ theorem graft : {n : Nat} → {Γ' : BoundCtx (Ty α) n} → {A : Ty α} → {mt
     have hX : HasType Φ Γ₀ (Γ'.snoc (instrTrg (τ := Ty α) g))
         (.let₁ km (Tm.underBinder (k.rename (W.up A).toFun))) C := .let₁ hkm hK.underBinder
     have N : AbortEquiv pe Γ₀ Γ' _ _ C :=
-      .equiv (Equiv.bindLet (ControlLeavesProofs.reqTyped g s) hkm hK)
-    exact ⟨.req g s T, F, N.trans (ReplyQueryProofs.request_congr s
-      ((ShapeDispProofs.disp_eta _ hX).trans (ShapeDispProofs.disp_congr _ E))), ⟨hg, o⟩, r⟩
+      .equiv (Equiv.bindLet (.op (PureAtomProofs.free_typed a)) hkm hK)
+    exact ⟨.req g a.term (PureAtomProofs.free_typed a) T, F, N.trans (FreeReqProofs.request_congrT
+      (PureAtomProofs.free_typed a)
+      ((ShapeDispProofs.disp_eta _ hX).trans (ShapeDispProofs.disp_congr _ E))), ⟨hg, ⟨a, rfl⟩, o⟩, r⟩
   | beta hp ha hb _ ih =>
     intro m Γ W k hk KT
     obtain ⟨T, F, E, o, r⟩ := ih W k hk KT
@@ -205,7 +206,7 @@ theorem graft : {n : Nat} → {Γ' : BoundCtx (Ty α) n} → {A : Ty α} → {mt
     rw [rename_up_id] at E
     have N : AbortEquiv pe Γ₀ Γ' _ _ C := .equiv (Equiv.bindLet (comp_typed h₁) hk₁ hK)
     exact ⟨T, F, N.trans E, o, r⟩
-  | @op n Γ' g s hg =>
+  | @op n Γ' g a hg =>
     intro m Γ W k hk KT
     have hK : HasType Φ Γ₀ (Γ'.snoc (instrTrg (τ := Ty α) g)) (k.rename (W.up _).toFun) C := hk.rename (W.up _)
     have each : ∀ sh : Shape (instrTrg (τ := Ty α) g), ∃ T : DispTree Φ (sh.extend Γ').2, ∃ F : T.Fill C,
@@ -216,8 +217,9 @@ theorem graft : {n : Nat} → {Γ' : BoundCtx (Ty α) n} → {A : Ty α} → {mt
       rw [← open_rename, ← term_rename] at E'
       exact ⟨rename T (sh.extendRen W), fillRename T _ F, E', opsOK_rename T _ o, retOK_rename T _ F r⟩
     choose T F E o r using each
-    exact ⟨.req g s T, F, ReplyQueryProofs.request_congr s
-      ((ShapeDispProofs.disp_eta _ hK).trans (ShapeDispProofs.disp_congr _ E)), ⟨hg, o⟩, r⟩
+    exact ⟨.req g a.term (PureAtomProofs.free_typed a) T, F, FreeReqProofs.request_congrT
+      (PureAtomProofs.free_typed a)
+      ((ShapeDispProofs.disp_eta _ hK).trans (ShapeDispProofs.disp_congr _ E)), ⟨hg, ⟨a, rfl⟩, o⟩, r⟩
   | @pureBind n Γ' A f s A₁ B₁ htrg km hf hkm hsh ihsh =>
     intro m Γ W k hk KT
     have hK : HasType Φ Γ₀ (Γ'.snoc A) (k.rename (W.up A).toFun) C := hk.rename (W.up A)
@@ -268,10 +270,11 @@ theorem compile : {n : Nat} → {Γ : BoundCtx (Ty α) n} → {C : Ty α} → {t
     exact ⟨.leaf, ⟨0, Fin.elim0, _, Classical.choice (Derivation.ofHasType ht)⟩, Refinement.refl ht,
       trivial, hp, hc⟩
   | case f s htrg hf hl hr _ _ ihl ihr => exact test_of f s htrg hf hl hr ihl ihr
-  | req g s hg hk _ ih =>
+  | req g a hg hk _ ih =>
     choose T F E o r using ih
-    exact ⟨.req g s T, F, ReplyQueryProofs.request_congr s
-      ((ShapeDispProofs.disp_eta _ hk).trans (ShapeDispProofs.disp_congr _ E)), ⟨hg, o⟩, r⟩
+    exact ⟨.req g a.term (PureAtomProofs.free_typed a) T, F, FreeReqProofs.request_congrT
+      (PureAtomProofs.free_typed a)
+      ((ShapeDispProofs.disp_eta _ hk).trans (ShapeDispProofs.disp_congr _ E)), ⟨hg, ⟨a, rfl⟩, o⟩, r⟩
   | beta hp ha hb _ ih =>
     obtain ⟨T, F, E, o, r⟩ := ih
     have N : AbortEquiv pe Γ₀ _ _ _ _ := .equiv (Equiv.letBeta hp ha hb)

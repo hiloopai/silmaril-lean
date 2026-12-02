@@ -13,6 +13,9 @@ forms generalized to summands of any finite type:
   whole result `q : A + B`; `k` may inspect `q` or use it whole (for
   instance send it), where an opening reads it as the reconstructed tagged
   shape value.
+Request arguments are canonical symbolic values (`Free`): constructors over
+variables and atom projections of declared-pure product-valued calls, e.g.
+`send(f(x))`; a pure bind `y ← f(x); k` is a `beta` step to `k[f(x)/y]`.
 No tree, equation or replay proof is supplied: each witness is a typing
 derivation and witnesses for the openings.
 -/
@@ -35,11 +38,11 @@ inductive DispComp (pe : ε) : {n : Nat} → BoundCtx (Ty α) n → Ty α → Tm
       (∀ sh : Shape A₁, DispComp pe (sh.extend Γ).2 A (sh.open Γ l)) →
       (∀ sh : Shape B₁, DispComp pe (sh.extend Γ).2 A (sh.open Γ r)) →
         DispComp pe Γ A (.case (.op f s.term) l r)
-  | req {n : Nat} {Γ : BoundCtx (Ty α) n} {A : Ty α} (g : Φ) (s : Symbol Γ (instrSrc (τ := Ty α) g))
+  | req {n : Nat} {Γ : BoundCtx (Ty α) n} {A : Ty α} (g : Φ) (a : Free Φ pe Γ (instrSrc (τ := Ty α) g))
       {k : Tm Empty Φ (n + 1)} : ¬ IsPure pe g →
       HasType Φ Γ₀ (Γ.snoc (instrTrg (τ := Ty α) g)) k A →
       (∀ sh : Shape (instrTrg (τ := Ty α) g), DispComp pe (sh.extend Γ).2 A (sh.open Γ k)) →
-        DispComp pe Γ A (.let₁ (.op g s.term) k)
+        DispComp pe Γ A (.let₁ (.op g a.term) k)
   | beta {n : Nat} {Γ : BoundCtx (Ty α) n} {A A₁ : Ty α} {a : Tm Empty Φ n} {b : Tm Empty Φ (n + 1)} :
       Pure pe a → HasType Φ Γ₀ Γ a A₁ → HasType Φ Γ₀ (Γ.snoc A₁) b A →
         DispComp pe Γ A (Tm.instantiate b a) → DispComp pe Γ A (.let₁ a b)
@@ -56,8 +59,8 @@ inductive DispComp (pe : ε) : {n : Nat} → BoundCtx (Ty α) n → Ty α → Tm
   | bind {n : Nat} {Γ : BoundCtx (Ty α) n} {A A₁ : Ty α} {m : Tm Empty Φ n} {k : Tm Empty Φ (n + 1)} :
       DispComp pe Γ A₁ m → HasType Φ Γ₀ (Γ.snoc A₁) k A →
       (∀ sh : Shape A₁, DispComp pe (sh.extend Γ).2 A (sh.open Γ k)) → DispComp pe Γ A (.let₁ m k)
-  | op {n : Nat} {Γ : BoundCtx (Ty α) n} (g : Φ) (s : Symbol Γ (instrSrc (τ := Ty α) g)) :
-      ¬ IsPure pe g → DispComp pe Γ (instrTrg (τ := Ty α) g) (.op g s.term)
+  | op {n : Nat} {Γ : BoundCtx (Ty α) n} (g : Φ) (a : Free Φ pe Γ (instrSrc (τ := Ty α) g)) :
+      ¬ IsPure pe g → DispComp pe Γ (instrTrg (τ := Ty α) g) (.op g a.term)
   | pureBind {n : Nat} {Γ : BoundCtx (Ty α) n} {A : Ty α} (f : Φ) (s : Symbol Γ (instrSrc (τ := Ty α) f))
       {A₁ B₁ : Ty α} (htrg : instrTrg (τ := Ty α) f = .coprod A₁ B₁) {k : Tm Empty Φ (n + 1)} :
       IsPure pe f → HasType Φ Γ₀ (Γ.snoc (.coprod A₁ B₁)) k A →
@@ -83,11 +86,11 @@ inductive DispSrc (pe : ε) : {n : Nat} → BoundCtx (Ty α) n → Ty α → Tm 
       (∀ sh : Shape A, DispSrc pe (sh.extend Γ).2 C (sh.open Γ l)) →
       (∀ sh : Shape B, DispSrc pe (sh.extend Γ).2 C (sh.open Γ r)) →
         DispSrc pe Γ C (.case (.op f s.term) l r)
-  | req {n : Nat} {Γ : BoundCtx (Ty α) n} {C : Ty α} (g : Φ) (s : Symbol Γ (instrSrc (τ := Ty α) g))
+  | req {n : Nat} {Γ : BoundCtx (Ty α) n} {C : Ty α} (g : Φ) (a : Free Φ pe Γ (instrSrc (τ := Ty α) g))
       {k : Tm Empty Φ (n + 1)} : ¬ IsPure pe g →
       HasType Φ Γ₀ (Γ.snoc (instrTrg (τ := Ty α) g)) k C →
       (∀ sh : Shape (instrTrg (τ := Ty α) g), DispSrc pe (sh.extend Γ).2 C (sh.open Γ k)) →
-        DispSrc pe Γ C (.let₁ (.op g s.term) k)
+        DispSrc pe Γ C (.let₁ (.op g a.term) k)
   | beta {n : Nat} {Γ : BoundCtx (Ty α) n} {C A : Ty α} {a : Tm Empty Φ n} {b : Tm Empty Φ (n + 1)} :
       Pure pe a → HasType Φ Γ₀ Γ a A → HasType Φ Γ₀ (Γ.snoc A) b C →
         DispSrc pe Γ C (Tm.instantiate b a) → DispSrc pe Γ C (.let₁ a b)

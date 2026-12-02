@@ -42,7 +42,7 @@ namespace SCtx
 @[expose] def codes (pe : ε) : {n : Nat} → {Γ : BoundCtx (Ty α) n} → SCtx Φ Δ C Γ →
     BoundEnv (CVal α Φ) Γ → Φ → Code Φ → Prop
   | _, _, .root, _ => fun _ _ => False
-  | _, _, .req (Γ := Γ) c _ _ s _ _, ρ => codes pe c (cpullEnv (s.weaken Γ) ρ)
+  | _, _, .req (Γ := Γ) c _ _ _ s _ _, ρ => codes pe c (cpullEnv (s.weaken Γ) ρ)
   | _, _, .pinL (Γ := Γ) c f arg _ s _ _ _ _, ρ => fun g x => codes pe c (cpullEnv (s.weaken Γ) ρ) g x ∨
       (g = f ∧ x = encode ((Free.ofSymbol (Φ := Φ) (pe := pe) arg).eval (cpullEnv (s.weaken Γ) ρ)))
   | _, _, .pinR (Γ := Γ) c f arg _ _ _ s _ _, ρ => fun g x => codes pe c (cpullEnv (s.weaken Γ) ρ) g x ∨
@@ -51,7 +51,7 @@ namespace SCtx
 /-- Each pin's typed key is new for its prefix. -/
 @[expose] def Fresh : {n : Nat} → {Γ : BoundCtx (Ty α) n} → SCtx Φ Δ C Γ → Prop
   | _, _, .root => True
-  | _, _, .req c _ _ _ _ _ => c.Fresh
+  | _, _, .req c _ _ _ _ _ _ => c.Fresh
   | _, _, .pinL c f arg _ _ _ _ _ _ => (⟨f, arg⟩ : Query Φ _) ∉ c.kn.map Prod.fst ∧ c.Fresh
   | _, _, .pinR c f arg _ _ _ _ _ _ => (⟨f, arg⟩ : Query Φ _) ∉ c.kn.map Prod.fst ∧ c.Fresh
 
@@ -65,7 +65,7 @@ theorem codes_keys : {n : Nat} → {Γ : BoundCtx (Ty α) n} → (c : SCtx Φ Δ
     (ρ : BoundEnv (CVal α Φ) Γ) → ∀ g x, codes pe c ρ g x →
       ∃ p ∈ c.kn, p.1.op = g ∧ encode ((Free.ofSymbol (Φ := Φ) (pe := pe) p.1.arg).eval ρ) = x
   | _, _, .root, _, _, _, h => h.elim
-  | _, _, .req (Γ := Γ) c _ _ s _ _, ρ, g, x, h => by
+  | _, _, .req (Γ := Γ) c _ _ _ s _ _, ρ, g, x, h => by
     obtain ⟨p, hp, hop, hx⟩ := codes_keys c _ g x h
     refine ⟨_, lift_mem (s.weaken Γ) hp, hop, ?_⟩
     change encode ((Free.ofSymbol (Φ := Φ) (pe := pe) (p.1.arg.rename (s.weaken Γ))).eval ρ) = x
@@ -102,7 +102,7 @@ theorem compat_congr : {n : Nat} → {Γ : BoundCtx (Ty α) n} → (c : SCtx Φ 
     {ch₁ ch₂ : Choice α Φ} → (ρ : BoundEnv (CVal α Φ) Γ) →
     (∀ g x, codes pe c ρ g x → ch₁ g x = ch₂ g x) → compat pe ch₁ c ρ → compat pe ch₂ c ρ
   | _, _, .root, _, _, _, _, _ => trivial
-  | _, _, .req c _ _ _ _ _, _, _, _, hag, h => compat_congr c _ hag h
+  | _, _, .req c _ _ _ _ _ _, _, _, _, hag, h => compat_congr c _ hag h
   | _, _, .pinL c _ _ _ _ _ _ _ _, _, _, _, hag, h =>
     ⟨compat_congr c _ (fun g x h => hag g x (.inl h)) h.1, (hag _ _ (.inr ⟨rfl, rfl⟩)).symm.trans h.2⟩
   | _, _, .pinR c _ _ _ _ _ _ _ _, _, _, _, hag, h =>
@@ -121,7 +121,7 @@ theorem build : {n : Nat} → {Γ : BoundCtx (Ty α) n} → (c : SCtx Φ Δ C Γ
     ∃ ch' : Choice α Φ, ChoiceTotal pe ch' ∧ compat pe ch' c ρ ∧
       ∀ g x, ¬ codes pe c ρ g x → ch' g x = ch g x
   | _, _, .root, _, ch, htot, _, _ => ⟨ch, htot, trivial, fun _ _ _ => rfl⟩
-  | _, _, .req (Γ := Γ) c _ _ s _ _, hf, ch, htot, ρ, sep => build c hf ch htot _ (sep_pull s sep)
+  | _, _, .req (Γ := Γ) c _ _ _ s _ _, hf, ch, htot, ρ, sep => build c hf ch htot _ (sep_pull s sep)
   | _, _, .pinL (Γ := Γ) c f arg htrg s _ _ _ _, hf, ch, htot, ρ, sep => by
     obtain ⟨hnew, hd⟩ := hf
     obtain ⟨ch₁, htot₁, hc₁, hag₁⟩ := build c hd ch htot _ (sep_pull s sep)
@@ -216,9 +216,10 @@ theorem leaf_leaf (hps : PureSum (α := α) (Φ := Φ) pe) {n : Nat} {Γ : Bound
 /-- **A return against a request under symbolic pins.** -/
 theorem leaf_req (hps : PureSum (α := α) (Φ := Φ) pe) {n : Nat} {Γ : BoundCtx (Ty α) n}
     (c : SCtx Φ Δ C Γ) (F : LeafFill Φ Γ C) (hF : RetLeaf pe F) {g : Φ} (hg : ¬ IsPure pe g)
-    (a : Symbol Γ (instrSrc (τ := Ty α) g)) {u : Tm Empty Φ (n + 1)}
+    {a : Tm Empty Φ n} (da : Derivation Φ Γ₀ Γ a (instrSrc (τ := Ty α) g)) (hp : Pure pe a)
+    (hc : ProdCalls (α := α) pe a) {u : Tm Empty Φ (n + 1)}
     (du : Derivation Φ Γ₀ (Γ.snoc (instrTrg (τ := Ty α) g)) u C) :
-    SGoal pe c (bindQueries F.q F.body) (.let₁ (.op g a.term) u) := by
+    SGoal pe c (bindQueries F.q F.body) (.let₁ (.op g a) u) := by
   intro _ hf d₁ d₂ H
   obtain ⟨k₁, q₁, b₁, e₁⟩ := F
   cases k₁ with
@@ -229,9 +230,10 @@ theorem leaf_req (hps : PureSum (α := α) (Φ := Φ) pe) {n : Nat} {Γ : BoundC
     · obtain ⟨ch', htot', hcp⟩ := SCtx.realize hps c hf ρ sep
       have run := H ch' htot' ρ sep hcp
       obtain ⟨v, hv⟩ := SpineAlignProofs.leaf_pure (ch := ch') e₁ hF.1 hF.2 ρ
-      have r₂ := ReplyQueryProofs.mrun_request (ch := ch') hg a du ρ
+      obtain ⟨w, hw⟩ := SpineAlignProofs.leaf_pure (ch := ch') da hp hc ρ
+      have r₂ := FreeReqProofs.mrun_req (ch := ch') hg da du ρ hw
       exact absurd (hv.symm.trans ((runs_eq e₁ d₁ ch' htot' ρ sep).trans (run.trans
-        ((runs_eq d₂ (.let₁ (.op (f := g) a.derivation) du) ch' htot' ρ sep).trans r₂))))
+        ((runs_eq d₂ (.let₁ (.op (f := g) da) du) ch' htot' ρ sep).trans r₂))))
         SpineAlignProofs.pure_ne_pending
     · exact DeadReplyProofs.dead_collapse hdead d₁ d₂
 

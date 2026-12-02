@@ -2154,6 +2154,21 @@ The continuation cannot jump back to its own label.
     re-testing the call after the request is natively testing the bound
     result; two independently given programs are complete; keeping the
     other pair component separates semantically and natively.
+  - Pure atom and product outputs as request arguments
+    (`ShapeTree.FreeReq`, `ShapeTree.Disp.FreeArg`): request arguments of
+    `SCtx`, `DispTree` and `DispSrc` are no longer only symbols but
+    canonical symbolic values (`Free`): constructors over variables and
+    atom projections of declared-pure calls whose result is generated from
+    atoms, unit and products (`Free.app`), e.g. `send(hash(x))`,
+    `send(hash(hash(x)))` or `send(let (a, b) = pairOf(x) in a)`. Such
+    calls are neither requests nor choices: in every choice model they
+    return their application codes (`mrun_free`). A pure bind
+    `y ← hash(x); k` is a `beta` step. Two requests are compared at an
+    input environment, whose atom slots hold distinct `Code.input`
+    generators (`input_env`), where symbolic values are injective
+    (`free_eval_injective`); slot separation alone does not suffice, since a
+    slot may hold an application code (`collide_not_injective`). Pure test
+    keys remain symbols, and calls with sum results remain tests.
     `ShapeTree.Pin.Example` is a fixed regression: under
     `pick(x) = inl (a, b)` and after `r ← get(x)`, re-testing `pick(x)` is
     natively `keep(b)`; re-testing `pick(r)`, on a reply that may alias `x`,
@@ -2174,9 +2189,10 @@ The continuation cannot jump back to its own label.
     keeping `b` instead separates. A slot of type `empty` is opened with no
     shapes.
   - Still blocking full loop-free LetCase:
-    - declared-pure calls whose result is not a sum (atom or product
-      outputs), and nested or non-symbol call arguments beyond a repeat of
-      a bound pure call; compound sum results are covered by `DispSrc`;
+    - pure test keys that are not symbols (e.g. `case test(hash(x))`), and
+      sum-valued pure calls nested in arguments; product-valued pure
+      outputs are covered as request arguments, but a source `let₂` on a
+      product-valued call (rather than its projections) is not normalized;
     - `ShapeSrc` subterms (atom-summand tests without shape openings) are
       not embedded in `DispSrc`;
     - the older `ControlTree`/`Frag`/`Comp` fragment is not yet ported to
@@ -2208,7 +2224,8 @@ The continuation cannot jump back to its own label.
   [Dispatched tests](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/ShapeTree/Disp/Thms.lean) ·
   [Dispatched pair re-test](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/ShapeTree/Disp/Example/Thms.lean) ·
   [Compound pure sources](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/ShapeTree/Disp/Src/Thms.lean) ·
-  [Nested sum-of-product source](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/ShapeTree/Disp/Src/Example/Thms.lean)
+  [Nested sum-of-product source](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/ShapeTree/Disp/Src/Example/Thms.lean) ·
+  [Pure outputs as request arguments](../../Silmaril/SSA/Isotope/LetCase/Structural/Finite/Stop/PureAtom/ShapeTree/Disp/FreeArg/Thms.lean)
 - Named free contexts, over any name type, are handled through closing; every
   primitive is still effectful. `Stop.Named.NamedValid` is the existing named
   LetIter validity `RepairedNamedLocallySmallValidity` of the embedded

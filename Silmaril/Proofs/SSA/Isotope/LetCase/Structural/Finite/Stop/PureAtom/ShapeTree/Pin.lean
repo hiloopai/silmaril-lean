@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.Proofs.SSA.Isotope.LetCase.Structural.Finite.Stop.PureAtom.ShapeTree.Bind
+public import Silmaril.Proofs.SSA.Isotope.LetCase.Structural.Finite.Stop.PureAtom.ShapeTree.FreeReq
 
 /-! # Symbolic pins
 
@@ -51,7 +51,7 @@ inductive SCtx (Φ : Type) [HasTy Φ (Ty α)] (Δ : BoundCtx (Ty α) d) (C : Ty 
     {n : Nat} → BoundCtx (Ty α) n → Type where
   | root : SCtx Φ Δ C Δ
   | req {n : Nat} {Γ : BoundCtx (Ty α) n} (c : SCtx Φ Δ C Γ) (g : Φ)
-      (a : Symbol Γ (instrSrc (τ := Ty α) g)) (s : Shape (instrTrg (τ := Ty α) g))
+      (a : Tm Empty Φ n) (ha : HasType Φ Γ₀ Γ a (instrSrc (τ := Ty α) g)) (s : Shape (instrTrg (τ := Ty α) g))
       (K : (s' : Shape (instrTrg (τ := Ty α) g)) → Tm Empty Φ (s'.extend Γ).1)
       (dK : ∀ s', HasType Φ Γ₀ (s'.extend Γ).2 (K s') C) : SCtx Φ Δ C (s.extend Γ).2
   | pinL {n : Nat} {Γ : BoundCtx (Ty α) n} (c : SCtx Φ Δ C Γ) (f : Φ)
@@ -69,7 +69,7 @@ namespace SCtx
 
 @[expose] noncomputable def fill : {n : Nat} → {Γ : BoundCtx (Ty α) n} → SCtx Φ Δ C Γ → Tm Empty Φ n → Tm Empty Φ d
   | _, _, .root, t => t
-  | _, _, .req (Γ := Γ) c g a s K _, t => c.fill (.let₁ (.op g a.term) (Shape.disp _ Γ (upd K s t)))
+  | _, _, .req (Γ := Γ) c g a _ s K _, t => c.fill (.let₁ (.op g a) (Shape.disp _ Γ (upd K s t)))
   | _, _, .pinL (Γ := Γ) c f arg (A := A) _ s K _ R _, t =>
       c.fill (.case (.op f arg.term) (Shape.disp A Γ (upd K s t)) R)
   | _, _, .pinR (Γ := Γ) c f arg (B := B) _ L _ s K _, t =>
@@ -78,8 +78,8 @@ namespace SCtx
 theorem fill_typed : {n : Nat} → {Γ : BoundCtx (Ty α) n} → (c : SCtx Φ Δ C Γ) → {t : Tm Empty Φ n} →
     HasType Φ Γ₀ Γ t C → HasType Φ Γ₀ Δ (c.fill t) C
   | _, _, .root, _, h => h
-  | _, _, .req c g a s _ dK, _, h =>
-    fill_typed c (.let₁ (ControlLeavesProofs.reqTyped g a) (upd_typed dK s h))
+  | _, _, .req c _ _ ha s _ dK, _, h =>
+    fill_typed c (.let₁ (.op ha) (upd_typed dK s h))
   | _, _, .pinL c _ arg htrg s _ dK _ dR, _, h =>
     fill_typed c (.case (opDerivation htrg arg.derivation).toHasType (upd_typed dK s h) dR)
   | _, _, .pinR c _ arg htrg _ dL s _ dK, _, h =>
@@ -88,14 +88,14 @@ theorem fill_typed : {n : Nat} → {Γ : BoundCtx (Ty α) n} → (c : SCtx Φ Δ
 /-- Pins are declared pure and requests effectful. -/
 @[expose] def OK (pe : ε) : {n : Nat} → {Γ : BoundCtx (Ty α) n} → SCtx Φ Δ C Γ → Prop
   | _, _, .root => True
-  | _, _, .req c g _ _ _ _ => ¬ IsPure pe g ∧ c.OK pe
+  | _, _, .req c g a _ _ _ _ => ¬ IsPure pe g ∧ c.OK pe ∧ Pure pe a ∧ ProdCalls (α := α) pe a
   | _, _, .pinL c f _ _ _ _ _ _ _ => IsPure pe f ∧ c.OK pe
   | _, _, .pinR c f _ _ _ _ _ _ _ => IsPure pe f ∧ c.OK pe
 
 /-- Known calls and their symbolic values. -/
 @[expose] def kn : {n : Nat} → {Γ : BoundCtx (Ty α) n} → SCtx Φ Δ C Γ → List (Query Φ Γ × Tm Empty Φ n)
   | _, _, .root => []
-  | _, _, .req (Γ := Γ) c _ _ s _ _ => liftW (s.weaken Γ) c.kn
+  | _, _, .req (Γ := Γ) c _ _ _ s _ _ => liftW (s.weaken Γ) c.kn
   | _, _, .pinL (Γ := Γ) c f arg _ s _ _ _ _ =>
       liftW (s.weaken Γ) c.kn ++ [(⟨f, arg.rename (s.weaken Γ)⟩, .inl (s.symbol Γ).term)]
   | _, _, .pinR (Γ := Γ) c f arg _ _ _ s _ _ =>
@@ -105,7 +105,7 @@ theorem fill_typed : {n : Nat} → {Γ : BoundCtx (Ty α) n} → (c : SCtx Φ Δ
 @[expose] def compat (pe : ε) (ch : Choice α Φ) : {n : Nat} → {Γ : BoundCtx (Ty α) n} → SCtx Φ Δ C Γ →
     BoundEnv (CVal α Φ) Γ → Prop
   | _, _, .root, _ => True
-  | _, _, .req (Γ := Γ) c _ _ s _ _, ρ => compat pe ch c (cpullEnv (s.weaken Γ) ρ)
+  | _, _, .req (Γ := Γ) c _ _ _ s _ _, ρ => compat pe ch c (cpullEnv (s.weaken Γ) ρ)
   | _, _, .pinL (Γ := Γ) c f arg htrg s _ _ _ _, ρ =>
       compat pe ch c (cpullEnv (s.weaken Γ) ρ) ∧
         ch f (encode ((Free.ofSymbol (Φ := Φ) (pe := pe) arg).eval (cpullEnv (s.weaken Γ) ρ))) =
@@ -121,8 +121,8 @@ theorem fill_typed : {n : Nat} → {Γ : BoundCtx (Ty α) n} → (c : SCtx Φ Δ
 theorem fill_abort : {n : Nat} → {Γ : BoundCtx (Ty α) n} → (c : SCtx Φ Δ C Γ) →
     {t u : Tm Empty Φ n} → AbortEquiv pe Γ₀ Γ t u C → AbortEquiv pe Γ₀ Δ (c.fill t) (c.fill u) C
   | _, _, .root, _, _, h => h
-  | _, _, .req (Γ := Γ) c _ a _ _ dK, _, _, h =>
-    fill_abort c (ReplyQueryProofs.request_congr a (ShapeDispProofs.disp_congr _
+  | _, _, .req (Γ := Γ) c _ _ ha _ _ dK, _, _, h =>
+    fill_abort c (FreeReqProofs.request_congrT ha (ShapeDispProofs.disp_congr _
       (upd_cases₂ (M := fun s' x y => AbortEquiv pe Γ₀ (s'.extend Γ).2 x y C) h
         (fun s' _ => Refinement.refl (dK s')))))
   | _, _, .pinL (Γ := Γ) c _ arg htrg _ _ dK _ dR, _, _, h =>
@@ -148,11 +148,12 @@ theorem desc : {n : Nat} → {Γ : BoundCtx (Ty α) n} → (c : SCtx Φ Δ C Γ)
       compat pe ch c ρ → mrun (choiceModel pe ch) e₁ ρ = mrun (choiceModel pe ch) e₂ ρ
   | _, _, .root, _, _, _, e₁, e₂, D₁, D₂, H, ch, htot, ρ, sep, _ =>
     (runs_eq e₁ D₁ ch htot ρ sep).trans ((H ch htot ρ sep).trans (runs_eq D₂ e₂ ch htot ρ sep))
-  | _, _, .req (Γ := Γ) c g a s K dK, hc, _, _, e₁, e₂, D₁, D₂, H, ch, htot, ρ, sep, hcp => by
-    have run := desc c hc.2 (.let₁ (.op (f := g) a.derivation) (dispD K dK s e₁))
-      (.let₁ (.op (f := g) a.derivation) (dispD K dK s e₂)) D₁ D₂ H ch htot _
+  | _, _, .req (Γ := Γ) c g a ha s K dK, hc, _, _, e₁, e₂, D₁, D₂, H, ch, htot, ρ, sep, hcp => by
+    let da : Derivation Φ Γ₀ Γ a _ := Classical.choice (Derivation.ofHasType ha)
+    have run := desc c hc.2.1 (.let₁ (.op (f := g) da) (dispD K dK s e₁))
+      (.let₁ (.op (f := g) da) (dispD K dK s e₂)) D₁ D₂ H ch htot _
       (MixedProofs.separated_pull _ (Shape.weaken_injective s Γ) sep) hcp
-    exact ClosureProofs.shape_runs htot hc.1 a
+    exact FreeReqProofs.shape_runsT htot hc.1 da hc.2.2.1 hc.2.2.2
       (upd_cases (M := fun s' x => HasType Φ Γ₀ (s'.extend Γ).2 x C) e₁.toHasType (fun s' _ => dK s'))
       (upd_cases (M := fun s' x => HasType Φ Γ₀ (s'.extend Γ).2 x C) e₂.toHasType (fun s' _ => dK s'))
       (dispD K dK s e₁) (dispD K dK s e₂) s e₁ e₂ (upd_self K s _) (upd_self K s _) ρ sep run
@@ -457,27 +458,27 @@ theorem known_subst : {n : Nat} → {Γ : BoundCtx (Ty α) n} → (c : SCtx Φ �
     HasType Φ Γ₀ (Γ.snoc (instrTrg (τ := Ty α) k.op)) Z C →
       AbortEquiv pe Γ₀ Δ (c.fill (Z.instantiate (keyTerm k))) (c.fill (Z.instantiate v)) C
   | _, _, .root, _, _, _, h, _, _ => by cases h
-  | _, _, .req (Γ := Γ) c g a s K dK, hc, k, v, h, Z, hZ => by
+  | _, _, .req (Γ := Γ) c g a ha s K dK, hc, k, v, h, Z, hZ => by
     simp only [SCtx.kn, liftW, List.mem_map] at h
     obtain ⟨⟨k₀, v₀⟩, h₀, he⟩ := h
     cases he
     let Kt := instrTrg (τ := Ty α) k₀.op
-    let Z' : Tm Empty Φ (_ + 1) := .let₁ (.op g (a.rename (BoundCtx.Renaming.succ Γ Kt)).term)
+    let Z' : Tm Empty Φ (_ + 1) := .let₁ (.op g (a.rename (BoundCtx.Renaming.succ Γ Kt).toFun))
       (Shape.disp _ (Γ.snoc Kt)
         (upd (fun s' => (K s').rename (s'.extendRen (BoundCtx.Renaming.succ Γ Kt)).toFun) s
           (Z.rename (holeRen s Γ Kt).toFun)))
     have hZ' : HasType Φ Γ₀ (Γ.snoc Kt) Z' C :=
-      .let₁ (ControlLeavesProofs.reqTyped g (a.rename (BoundCtx.Renaming.succ Γ Kt))) (hole_typed Kt s dK hZ)
+      .let₁ (.op (ha.rename (BoundCtx.Renaming.succ Γ Kt))) (hole_typed Kt s dK hZ)
     have inst : ∀ z : Tm Empty Φ _, Z'.instantiate z =
-        .let₁ (.op g a.term) (Shape.disp _ Γ (upd K s (Z.instantiate (z.rename (s.weaken Γ).toFun)))) := by
+        .let₁ (.op g a) (Shape.disp _ Γ (upd K s (Z.instantiate (z.rename (s.weaken Γ).toFun)))) := by
       intro z
       unfold Tm.instantiate
-      change Tm.let₁ (Tm.op g (((a.rename (BoundCtx.Renaming.succ Γ Kt)).term : Tm Empty Φ _).bsubst
+      change Tm.let₁ (Tm.op g ((a.rename (BoundCtx.Renaming.succ Γ Kt).toFun).bsubst
         (Fin.cases z Tm.bv))) ((Shape.disp _ (Γ.snoc Kt) _).bsubst (Tm.upSub (Fin.cases z Tm.bv))) = _
-      rw [disp_hole_inst, Symbol.rename_term, Tm.bsubst_rename]
+      rw [disp_hole_inst, Tm.bsubst_rename]
       congr 2
       exact Tm.bsubst_id _
-    have E := known_subst c hc.2 h₀ hZ'
+    have E := known_subst c hc.2.1 h₀ hZ'
     rw [inst, inst] at E
     have hk : (keyTerm k₀ : Tm Empty Φ _).rename (s.weaken Γ).toFun = keyTerm (k₀.rename (s.weaken Γ)) := by
       change Tm.op k₀.op (k₀.arg.term.rename _) = Tm.op k₀.op (k₀.arg.rename _).term

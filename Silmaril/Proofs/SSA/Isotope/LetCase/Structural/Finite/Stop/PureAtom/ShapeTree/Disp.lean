@@ -49,8 +49,8 @@ theorem typed : {n : Nat} → {Γ : BoundCtx (Ty α) n} → (T : DispTree Φ Γ)
     .case (opDerivation htrg arg.derivation).toHasType
       (ShapeDispProofs.disp_typed _ (fun s => typed (l s) (F.1 s)))
       (ShapeDispProofs.disp_typed _ (fun s => typed (r s) (F.2 s)))
-  | _, _, .req g a k, F =>
-    .let₁ (ControlLeavesProofs.reqTyped g a) (ShapeDispProofs.disp_typed _ (fun s => typed (k s) (F s)))
+  | _, _, .req _ _ ha k, F =>
+    .let₁ (.op ha) (ShapeDispProofs.disp_typed _ (fun s => typed (k s) (F s)))
 
 /-- A typing derivation of a tree's program. -/
 @[expose] noncomputable def der {n : Nat} {Γ : BoundCtx (Ty α) n} (T : DispTree Φ Γ) (F : T.Fill C) :
@@ -63,7 +63,7 @@ theorem typed : {n : Nat} → {Γ : BoundCtx (Ty α) n} → (T : DispTree Φ Γ)
   | _, _, _, _, .leaf, _ => .leaf
   | _, _, _, _, .test f arg htrg l r, W =>
       .test f (arg.rename W) htrg (fun s => rename (l s) (s.extendRen W)) (fun s => rename (r s) (s.extendRen W))
-  | _, _, _, _, .req g a k, W => .req g (a.rename W) (fun s => rename (k s) (s.extendRen W))
+  | _, _, _, _, .req g a ha k, W => .req g (a.rename W.toFun) (ha.rename W) (fun s => rename (k s) (s.extendRen W))
 
 /-- A fill read over a renamed context. -/
 @[expose] noncomputable def fillRename : {n m : Nat} → {Γ : BoundCtx (Ty α) n} →
@@ -72,7 +72,7 @@ theorem typed : {n : Nat} → {Γ : BoundCtx (Ty α) n} → (T : DispTree Φ Γ)
   | _, _, _, _, .leaf, W, _, F => leafRename W F
   | _, _, _, _, .test _ _ _ l r, W, _, F =>
       (fun s => fillRename (l s) (s.extendRen W) (F.1 s), fun s => fillRename (r s) (s.extendRen W) (F.2 s))
-  | _, _, _, _, .req _ _ k, W, _, F => fun s => fillRename (k s) (s.extendRen W) (F s)
+  | _, _, _, _, .req _ _ _ k, W, _, F => fun s => fillRename (k s) (s.extendRen W) (F s)
 
 omit [HasTy Φ (Ty α)] [HasEff Φ ε] in
 theorem disp_rename (R : Ty α) {n m : Nat} {Γ : BoundCtx (Ty α) n} {Γ' : BoundCtx (Ty α) m}
@@ -106,22 +106,24 @@ theorem term_rename : {n m : Nat} → {Γ : BoundCtx (Ty α) n} → {Γ' : Bound
         ((Shape.disp A Γ (fun s => (l s).term (F.1 s))).rename (W.up A).toFun)
         ((Shape.disp B Γ (fun s => (r s).term (F.2 s))).rename (W.up B).toFun)
     rw [Symbol.rename_term, disp_rename, disp_rename, hl, hr]
-  | _, _, Γ, Γ', .req g a k, W, _, F => by
+  | _, _, Γ, Γ', .req g a _ k, W, _, F => by
     have hk : (fun s => (rename (k s) (s.extendRen W)).term (fillRename (k s) _ (F s))) =
         fun s => ((k s).term (F s)).rename (s.extendRen W).toFun :=
       funext fun s => term_rename (k s) _ (F s)
-    change Tm.let₁ (.op g ((a.rename W).term))
+    change Tm.let₁ (.op g (a.rename W.toFun))
         (Shape.disp _ Γ' (fun s => (rename (k s) (s.extendRen W)).term (fillRename (k s) _ (F s)))) =
-      Tm.let₁ (.op g (a.term.rename W.toFun))
+      Tm.let₁ (.op g (a.rename W.toFun))
         ((Shape.disp _ Γ (fun s => (k s).term (F s))).rename (W.up (instrTrg (τ := Ty α) g)).toFun)
-    rw [Symbol.rename_term, disp_rename, hk]
+    rw [disp_rename, hk]
 
 theorem opsOK_rename : {n m : Nat} → {Γ : BoundCtx (Ty α) n} → {Γ' : BoundCtx (Ty α) m} →
     (T : DispTree Φ Γ) → (W : BoundCtx.Renaming Γ Γ') → T.OpsOK pe → (rename T W).OpsOK pe
   | _, _, _, _, .leaf, _, h => h
   | _, _, _, _, .test _ _ _ l r, _, h =>
     ⟨h.1, fun s => opsOK_rename (l s) _ (h.2.1 s), fun s => opsOK_rename (r s) _ (h.2.2 s)⟩
-  | _, _, _, _, .req _ _ k, _, h => ⟨h.1, fun s => opsOK_rename (k s) _ (h.2 s)⟩
+  | _, _, _, _, .req _ _ _ k, W, h => by
+    obtain ⟨hg, ⟨v, rfl⟩, hk⟩ := h
+    exact ⟨hg, ⟨v.rename W, MixedProofs.Free.rename_term W v⟩, fun s => opsOK_rename (k s) _ (hk s)⟩
 
 theorem retOK_rename : {n m : Nat} → {Γ : BoundCtx (Ty α) n} → {Γ' : BoundCtx (Ty α) m} →
     (T : DispTree Φ Γ) → (W : BoundCtx.Renaming Γ Γ') → (F : T.Fill C) → T.RetOK pe F →
@@ -129,7 +131,7 @@ theorem retOK_rename : {n m : Nat} → {Γ : BoundCtx (Ty α) n} → {Γ' : Boun
   | _, _, _, _, .leaf, W, F, h => ClosureProofs.retLeaf_rename W F h
   | _, _, _, _, .test _ _ _ l r, _, F, h =>
     ⟨fun s => retOK_rename (l s) _ (F.1 s) (h.1 s), fun s => retOK_rename (r s) _ (F.2 s) (h.2 s)⟩
-  | _, _, _, _, .req _ _ k, _, F, h => fun s => retOK_rename (k s) _ (F s) (h s)
+  | _, _, _, _, .req _ _ _ k, _, F, h => fun s => retOK_rename (k s) _ (F s) (h s)
 
 omit [HasEff Φ ε] in
 /-- The number of tests and requests, every child of every shape counted. -/
@@ -137,7 +139,7 @@ omit [HasEff Φ ε] in
   | _, _, .leaf => 0
   | _, _, .test _ _ (A := A) (B := B) _ l r =>
       ((shapes A).map fun s => size (l s)).sum + ((shapes B).map fun s => size (r s)).sum + 1
-  | _, _, .req g _ k => ((shapes (instrTrg (τ := Ty α) g)).map fun s => size (k s)).sum + 1
+  | _, _, .req g _ _ k => ((shapes (instrTrg (τ := Ty α) g)).map fun s => size (k s)).sum + 1
 
 omit [HasEff Φ ε] in
 theorem size_rename : {n m : Nat} → {Γ : BoundCtx (Ty α) n} → {Γ' : BoundCtx (Ty α) m} →
@@ -151,7 +153,7 @@ theorem size_rename : {n m : Nat} → {Γ : BoundCtx (Ty α) n} → {Γ' : Bound
       show (fun s => size (rename (r s) (s.extendRen W))) = fun s => size (r s) from
         funext fun s => size_rename (r s) _]
     rfl
-  | _, _, _, _, .req g _ k, W => by
+  | _, _, _, _, .req g _ _ k, W => by
     change ((shapes (instrTrg (τ := Ty α) g)).map fun s => size (rename (k s) (s.extendRen W))).sum + 1 = _
     rw [show (fun s => size (rename (k s) (s.extendRen W))) = fun s => size (k s) from
       funext fun s => size_rename (k s) _]
@@ -176,9 +178,10 @@ theorem size_r {n : Nat} {Γ : BoundCtx (Ty α) n} (f : Φ) (arg : Symbol Γ (in
   omega
 
 omit [HasEff Φ ε] in
-theorem size_k {n : Nat} {Γ : BoundCtx (Ty α) n} (g : Φ) (a : Symbol Γ (instrSrc (τ := Ty α) g))
+theorem size_k {n : Nat} {Γ : BoundCtx (Ty α) n} (g : Φ) (a : Tm Empty Φ n)
+    (ha : HasType Φ Γ₀ Γ a (instrSrc (τ := Ty α) g))
     (k : (s : Shape (instrTrg (τ := Ty α) g)) → DispTree Φ (s.extend Γ).2) (s : Shape (instrTrg (τ := Ty α) g)) :
-    size (k s) < size (DispTree.req g a k) :=
+    size (k s) < size (DispTree.req g a ha k) :=
   Nat.lt_succ_of_le (le_sum_mem (List.mem_map_of_mem (mem_shapes s)))
 
 end Tree
@@ -258,7 +261,7 @@ omit [HasEff Φ ε] in
 theorem kn_val : {n : Nat} → {Γ : BoundCtx (Ty α) n} → (c : SCtx Φ Δ C Γ) →
     ∀ p ∈ c.kn, KnownVal Γ p.1.op p.2
   | _, _, .root, _, h => by cases h
-  | _, _, .req (Γ := Γ) c _ _ s _ _, p, h => lift_known (s.weaken Γ) (kn_val c) p h
+  | _, _, .req (Γ := Γ) c _ _ _ s _ _, p, h => lift_known (s.weaken Γ) (kn_val c) p h
   | _, _, .pinL (Γ := Γ) c _ _ (A := A) (B := B) htrg s _ _ _ _, p, h => by
     rcases List.mem_append.mp h with h | h
     · exact lift_known (s.weaken Γ) (kn_val c) p h
@@ -283,7 +286,7 @@ private theorem lift_pure {n m : Nat} {Γ : BoundCtx (Ty α) n} {Γ' : BoundCtx 
 theorem kn_pure : {n : Nat} → {Γ : BoundCtx (Ty α) n} → (c : SCtx Φ Δ C Γ) → c.OK pe →
     ∀ p ∈ c.kn, IsPure pe p.1.op
   | _, _, .root, _, _, h => by cases h
-  | _, _, .req (Γ := Γ) c _ _ s _ _, hc, p, h => lift_pure (s.weaken Γ) _ (kn_pure c hc.2) p h
+  | _, _, .req (Γ := Γ) c _ _ _ s _ _, hc, p, h => lift_pure (s.weaken Γ) _ (kn_pure c hc.2.1) p h
   | _, _, .pinL (Γ := Γ) c _ _ _ s _ _ _ _, hc, p, h => by
     rcases List.mem_append.mp h with h | h
     · exact lift_pure (s.weaken Γ) _ (kn_pure c hc.2) p h
@@ -446,18 +449,19 @@ theorem step_pinR {n : Nat} {Γ : BoundCtx (Ty α) n} (c : SCtx Φ Δ C Γ) (f :
 
 /-- One-step descent through a request. -/
 theorem step_req {n : Nat} {Γ : BoundCtx (Ty α) n} (c : SCtx Φ Δ C Γ) (g : Φ) (hg : ¬ IsPure pe g)
-    (a : Symbol Γ (instrSrc (τ := Ty α) g)) (s : Shape (instrTrg (τ := Ty α) g))
+    {a : Tm Empty Φ n} (ha : HasType Φ Γ₀ Γ a (instrSrc (τ := Ty α) g)) (hp : Pure pe a)
+    (hpc : ProdCalls (α := α) pe a) (s : Shape (instrTrg (τ := Ty α) g))
     (K : (s' : Shape (instrTrg (τ := Ty α) g)) → Tm Empty Φ (s'.extend Γ).1)
     (dK : ∀ s', HasType Φ Γ₀ (s'.extend Γ).2 (K s') C)
     {k₁ k₂ : (s' : Shape (instrTrg (τ := Ty α) g)) → Tm Empty Φ (s'.extend Γ).1}
     (hk₁ : ∀ s', HasType Φ Γ₀ (s'.extend Γ).2 (k₁ s') C) (hk₂ : ∀ s', HasType Φ Γ₀ (s'.extend Γ).2 (k₂ s') C)
-    (D₁ : Derivation Φ Γ₀ Γ (.let₁ (.op g a.term) (Shape.disp _ Γ k₁)) C)
-    (D₂ : Derivation Φ Γ₀ Γ (.let₁ (.op g a.term) (Shape.disp _ Γ k₂)) C)
+    (D₁ : Derivation Φ Γ₀ Γ (.let₁ (.op g a) (Shape.disp _ Γ k₁)) C)
+    (D₂ : Derivation Φ Γ₀ Γ (.let₁ (.op g a) (Shape.disp _ Γ k₂)) C)
     (H : ∀ ch : Choice α Φ, ChoiceTotal pe ch → ∀ ρ : BoundEnv (CVal α Φ) Γ, Separated ρ →
       SCtx.compat pe ch c ρ → mrun (choiceModel pe ch) D₁ ρ = mrun (choiceModel pe ch) D₂ ρ)
     (e₁ : Derivation Φ Γ₀ (s.extend Γ).2 (k₁ s) C) (e₂ : Derivation Φ Γ₀ (s.extend Γ).2 (k₂ s) C) :
     ∀ ch : Choice α Φ, ChoiceTotal pe ch → ∀ ρ : BoundEnv (CVal α Φ) (s.extend Γ).2, Separated ρ →
-      SCtx.compat pe ch (c.req g a s K dK) ρ →
+      SCtx.compat pe ch (c.req g a ha s K dK) ρ →
         mrun (choiceModel pe ch) e₁ ρ = mrun (choiceModel pe ch) e₂ ρ := by
   intro ch htot ρ sep hcp
   have sep' := MixedProofs.separated_pull _ (Shape.weaken_injective s Γ) sep
@@ -465,9 +469,10 @@ theorem step_req {n : Nat} {Γ : BoundCtx (Ty α) n} (c : SCtx Φ Δ C Γ) (g : 
     Classical.choice (Derivation.ofHasType (ShapeDispProofs.disp_typed _ hk₁))
   let dD₂ : Derivation Φ Γ₀ _ (Shape.disp _ Γ k₂) C :=
     Classical.choice (Derivation.ofHasType (ShapeDispProofs.disp_typed _ hk₂))
-  have run := (runs_eq (.let₁ (.op (f := g) a.derivation) dD₁) D₁ ch htot _ sep').trans
-    ((H ch htot _ sep' hcp).trans (runs_eq D₂ (.let₁ (.op (f := g) a.derivation) dD₂) ch htot _ sep'))
-  exact ClosureProofs.shape_runs htot hg a hk₁ hk₂ dD₁ dD₂ s e₁ e₂ rfl rfl ρ sep run
+  let da : Derivation Φ Γ₀ Γ a _ := Classical.choice (Derivation.ofHasType ha)
+  have run := (runs_eq (.let₁ (.op (f := g) da) dD₁) D₁ ch htot _ sep').trans
+    ((H ch htot _ sep' hcp).trans (runs_eq D₂ (.let₁ (.op (f := g) da) dD₂) ch htot _ sep'))
+  exact FreeReqProofs.shape_runsT htot hg da hp hpc hk₁ hk₂ dD₁ dD₂ s e₁ e₂ rfl rfl ρ sep run
 
 open Classical in
 /-- **Shape by shape.** A family of branches is exchanged one shape at a
@@ -666,41 +671,51 @@ theorem main (hps : PureSum (α := α) (Φ := Φ) pe) : ∀ N, Stmt (Δ := Δ) (
       exact ShapeTreeProofs.sgoal_symm
         (test_first ih c f arg htrg l r F₂ .leaf F₁ (by rw [← hN]; omega) h₂ h₁ r₂ r₁)
     | leaf => exact ShapeTreeProofs.leaf_leaf hps c F₁ F₂ r₁ r₂
-    | req g a k => exact ShapeTreeProofs.leaf_req hps c F₁ r₁ h₂.1 a (Classical.choice (Derivation.ofHasType
-        (ShapeDispProofs.disp_typed _ fun s => typed (k s) (F₂ s))))
-  | req g a k₁ =>
+    | req g a ha k =>
+      obtain ⟨v, rfl⟩ := h₂.2.1
+      exact ShapeTreeProofs.leaf_req hps c F₁ r₁ h₂.1 v.derivation (PureAtomProofs.free_pure v)
+        (FreeReqProofs.free_prodCalls v) (Classical.choice (Derivation.ofHasType
+          (ShapeDispProofs.disp_typed _ fun s => typed (k s) (F₂ s))))
+  | req g a ha k₁ =>
     cases S₂ with
     | test f arg htrg l r =>
       exact ShapeTreeProofs.sgoal_symm
-        (test_first ih c f arg htrg l r F₂ (.req g a k₁) F₁ (by rw [← hN]; omega) h₂ h₁ r₂ r₁)
+        (test_first ih c f arg htrg l r F₂ (.req g a ha k₁) F₁ (by rw [← hN]; omega) h₂ h₁ r₂ r₁)
     | leaf =>
-      exact ShapeTreeProofs.sgoal_symm (ShapeTreeProofs.leaf_req hps c F₂ r₂ h₁.1 a
+      obtain ⟨v, rfl⟩ := h₁.2.1
+      exact ShapeTreeProofs.sgoal_symm (ShapeTreeProofs.leaf_req hps c F₂ r₂ h₁.1 v.derivation
+        (PureAtomProofs.free_pure v) (FreeReqProofs.free_prodCalls v)
         (Classical.choice (Derivation.ofHasType (ShapeDispProofs.disp_typed _ fun s => typed (k₁ s) (F₁ s)))))
-    | req g' a' k₂ =>
+    | req g' a' ha' k₂ =>
       intro hc hd d₁ d₂ H
+      obtain ⟨v₁, rfl⟩ := h₁.2.1
+      obtain ⟨v₂, rfl⟩ := h₂.2.1
       let D₁ : Derivation Φ Γ₀ _ (Shape.disp _ Γ (fun s => (k₁ s).term (F₁ s))) C :=
         Classical.choice (Derivation.ofHasType (ShapeDispProofs.disp_typed _ fun s => typed (k₁ s) (F₁ s)))
       let D₂ : Derivation Φ Γ₀ _ (Shape.disp _ Γ (fun s => (k₂ s).term (F₂ s))) C :=
         Classical.choice (Derivation.ofHasType (ShapeDispProofs.disp_typed _ fun s => typed (k₂ s) (F₂ s)))
-      rcases DeadReplyProofs.separated_or_dead (Φ := Φ) Γ with ⟨ρ, sep⟩ | hdead
+      rcases FreeReqProofs.input_env (Φ := Φ) Γ with ⟨ρ, sep, inp⟩ | hdead
       · obtain ⟨ch', htot', hcp⟩ := SCtx.realize hps c hd ρ sep
-        have run := (runs_eq (.let₁ (.op (f := g) a.derivation) D₁) d₁ ch' htot' ρ sep).trans
-          ((H ch' htot' ρ sep hcp).trans (runs_eq d₂ (.let₁ (.op (f := g') a'.derivation) D₂) ch' htot' ρ sep))
-        rw [ReplyQueryProofs.mrun_request h₁.1, ReplyQueryProofs.mrun_request h₂.1] at run
+        have run := (runs_eq (.let₁ (.op (f := g) v₁.derivation) D₁) d₁ ch' htot' ρ sep).trans
+          ((H ch' htot' ρ sep hcp).trans (runs_eq d₂ (.let₁ (.op (f := g') v₂.derivation) D₂) ch' htot' ρ sep))
+        rw [FreeReqProofs.mrun_req h₁.1 v₁.derivation D₁ ρ (FreeReqProofs.mrun_free ch' v₁ ρ),
+          FreeReqProofs.mrun_req h₂.1 v₂.derivation D₂ ρ (FreeReqProofs.mrun_free ch' v₂ ρ)] at run
         obtain ⟨hgg, hx⟩ := ClosureProofs.heads run
         subst hgg
-        have ha := MultiQueryProofs.symbol_eval_injective (pe := pe) sep (eq_of_heq hx)
-        subst ha
-        exact chain (Δ := Δ) (pe := pe) (G := fun K => c.fill (.let₁ (.op g a.term) (Shape.disp _ Γ K)))
-          (fun K hK => SCtx.fill_typed c (.let₁ (ControlLeavesProofs.reqTyped g a)
+        have hv := FreeReqProofs.free_eval_injective sep inp (eq_of_heq hx)
+        subst hv
+        exact chain (Δ := Δ) (pe := pe) (G := fun K => c.fill (.let₁ (.op g v₁.term) (Shape.disp _ Γ K)))
+          (fun K hK => SCtx.fill_typed c (.let₁ (.op ha)
             (ShapeDispProofs.disp_typed _ hK)))
           (fun s => typed (k₁ s) (F₁ s)) (fun s => typed (k₂ s) (F₂ s))
           (fun s K hK => ih _ (by
-              have := size_k g a k₁ s
-              have := size_k g a k₂ s
-              omega) (c.req g a s K hK) (k₁ s) (F₁ s) (k₂ s) (F₂ s) rfl (h₁.2 s) (h₂.2 s) (r₁ s) (r₂ s)
-            ⟨h₁.1, hc⟩ hd (der (k₁ s) (F₁ s)) (der (k₂ s) (F₂ s))
-            (step_req c g h₁.1 a s K hK (fun s => typed (k₁ s) (F₁ s)) (fun s => typed (k₂ s) (F₂ s))
+              have := size_k g _ ha k₁ s
+              have := size_k g _ ha' k₂ s
+              omega) (c.req g v₁.term ha s K hK) (k₁ s) (F₁ s) (k₂ s) (F₂ s) rfl (h₁.2.2 s) (h₂.2.2 s)
+            (r₁ s) (r₂ s)
+            ⟨h₁.1, hc, PureAtomProofs.free_pure v₁, FreeReqProofs.free_prodCalls v₁⟩ hd
+            (der (k₁ s) (F₁ s)) (der (k₂ s) (F₂ s))
+            (step_req c g h₁.1 ha (PureAtomProofs.free_pure v₁) (FreeReqProofs.free_prodCalls v₁) s K hK (fun s => typed (k₁ s) (F₁ s)) (fun s => typed (k₂ s) (F₂ s))
               d₁ d₂ H (der (k₁ s) (F₁ s)) (der (k₂ s) (F₂ s))))
       · exact SCtx.fill_abort c (DeadReplyProofs.dead_collapse hdead d₁ d₂)
 
