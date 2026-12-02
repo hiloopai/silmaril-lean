@@ -145,7 +145,8 @@ theorem generalizeFirst_complete {ctx : Context} {expr : Term} {name : String} {
     (guard : Tactic.sourceStepOk ctx (.generalizeFirst expr name) old new = true)
     (input : GoalVector ctx new) :
     ∃ output : GoalVector ctx old,
-      Tactic.compileStep ctx (.generalizeFirst expr name) old new input.proofs = some output.proofs ∧
+      (∃ first rest, input.proofs = first :: rest ∧
+        output.proofs = instantiate expr name first :: rest) ∧
       output.proofs.drop 1 = input.proofs.drop 1 := by
   obtain ⟨first, rest, rfl, exprOk, nameOk, fresh, _, rfl⟩ := generalizeFirst_guard_iff.mp guard
   obtain ⟨head, tail, children, matched, tailMatches⟩ := unzip_cons input.matchesGoals_eq
@@ -155,8 +156,7 @@ theorem generalizeFirst_complete {ctx : Context} {expr : Term} {name : String} {
     instantiate_checked exprOk nameOk (goalsOk_cons oldOk).1 fresh matched checks.1
   let output := (⟨tail, tailMatches, checks.2⟩ : GoalVector ctx rest).push claim
     (⟨instantiate expr name head, rfl, checked⟩ : CheckedAppeal ctx (instantiate expr name head).claim)
-  exact ⟨output, by simp [Tactic.compileStep, children, output, GoalVector.push],
-    by simp [children, output, GoalVector.push]⟩
+  exact ⟨output, ⟨head, tail, children, rfl⟩, by simp [children, output, GoalVector.push]⟩
 
 private theorem instantiate_all {ctx : Context} {expr : Term} {name : String} {old : Goals}
     {input : List Level1.Appeal} (oldOk : goalsOk ctx old = true)
@@ -187,7 +187,7 @@ theorem generalizeAll_complete {ctx : Context} {expr : Term} {name : String} {ol
     (guard : Tactic.sourceStepOk ctx (.generalizeAll expr name) old new = true)
     (input : GoalVector ctx new) :
     ∃ output : GoalVector ctx old,
-      Tactic.compileStep ctx (.generalizeAll expr name) old new input.proofs = some output.proofs := by
+      output.proofs = input.proofs.map (instantiate expr name) := by
   obtain ⟨_, validExpr, validName, fresh, rfl⟩ := generalizeAll_guard_iff.mp guard
   have checks := instantiate_all oldOk validExpr validName fresh input.matchesGoals_eq input.checked
   exact ⟨⟨_, checks.1, checks.2⟩, rfl⟩

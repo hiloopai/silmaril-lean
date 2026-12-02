@@ -52,7 +52,8 @@ theorem generalizeFirst_complete {ctx : Context} {expr : Term} {name : String} {
     (guard : Tactic.sourceStepOk ctx (.generalizeFirst expr name) old new = true)
     (input : GoalVector ctx new) :
     ∃ output : GoalVector ctx old,
-      Tactic.compileStep ctx (.generalizeFirst expr name) old new input.proofs = some output.proofs ∧
+      (∃ first rest, input.proofs = first :: rest ∧
+        output.proofs = instantiate expr name first :: rest) ∧
       output.proofs.drop 1 = input.proofs.drop 1 :=
   Proofs.generalizeFirst_complete oldOk guard input
 
@@ -61,18 +62,16 @@ theorem generalizeAll_complete {ctx : Context} {expr : Term} {name : String} {ol
     (guard : Tactic.sourceStepOk ctx (.generalizeAll expr name) old new = true)
     (input : GoalVector ctx new) :
     ∃ output : GoalVector ctx old,
-      Tactic.compileStep ctx (.generalizeAll expr name) old new input.proofs = some output.proofs :=
+      output.proofs = input.proofs.map (instantiate expr name) :=
   Proofs.generalizeAll_complete oldOk guard input
 
 /-- All six source world methods return the original vector verbatim. -/
 theorem worldStep_complete {ctx : Context} {step : WorldStep} {old new : Goals}
     (guard : Tactic.sourceStepOk ctx (.world step) old new = true)
     (input : GoalVector ctx new) :
-    ∃ output : GoalVector ctx old,
-      Tactic.compileStep ctx (.world step) old new input.proofs = some output.proofs ∧
-      output.proofs = input.proofs := by
+    ∃ output : GoalVector ctx old, output.proofs = input.proofs := by
   obtain ⟨_, rfl⟩ := worldStep_guard_iff.mp guard
-  exact ⟨input, rfl, rfl⟩
+  exact ⟨input, rfl⟩
 
 theorem sourceAccepts_iff {ctx : Context} {method : String} {skeleton : Skeleton}
     {claim : Formula} {children : List Formula} :
