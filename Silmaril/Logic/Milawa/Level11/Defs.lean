@@ -8,6 +8,7 @@ public import Silmaril.Logic.Milawa.Level11.Elim.Thms
 public import Silmaril.Logic.Milawa.Level11.Distribute.Compiler.Defs
 public import Silmaril.Logic.Milawa.Level11.Split.Level7.Defs
 public import Silmaril.Logic.Milawa.Level11.Waterfall.Defs
+public import Silmaril.Logic.Milawa.Level11.Rewrite.Conditional.Defs
 public import Silmaril.Logic.Milawa.Level11.Goals.Replacement
 public import Silmaril.Logic.Milawa.Level11.Cleanup.Defs
 public import Silmaril.Logic.Milawa.World.Thms
@@ -63,6 +64,8 @@ inductive Tactic where
   | splitFirst (extras : Split.FirstExtras)
   | splitAll (extras : Split.AllExtras)
   | waterfall (extras : Waterfall.Extras)
+  | crewriteFirst (worldIndex : Nat) (plan : Rewrite.Conditional.Plan)
+  | crewriteAll (worldIndex : Nat) (plans : List Rewrite.Conditional.Plan)
 
 inductive Skeleton where
   | original (goals : Goals)
@@ -102,11 +105,13 @@ def Tactic.sourceStepOk (ctx : Context) (tactic : Tactic) (old new : Goals)
   | .splitAll extras => Split.Level7Adapter.allOk extras old new
   | .waterfall extras =>
       Waterfall.sourceOk ctx worlds "WATERFALL" extras old new && extras.records.arityOk ctx
+  | .crewriteFirst index plan => Rewrite.Conditional.mixedFirstOk ctx worlds index plan old new
+  | .crewriteAll index plans => Rewrite.Conditional.mixedAllOk ctx worlds index plans old new
 
-/-- The tags with an executable proof compiler at this boundary. SPLIT has
-independently verified existential witnesses through Level 7. -/
+/-- The tags with an executable proof compiler at this boundary.
+The other tags use checked-vector existence in the history theorem. -/
 def Tactic.runtimeSupported : Tactic → Bool
-  | .splitFirst _ | .splitAll _ | .waterfall _ => false
+  | .splitFirst _ | .splitAll _ | .waterfall _ | .crewriteFirst .. | .crewriteAll .. => false
   | _ => true
 
 def Skeleton.runtimeSupported : Skeleton → Bool
@@ -120,12 +125,14 @@ def Skeleton.sourceOk (ctx : Context) (skeleton : Skeleton) (worlds : List World
       goalsOk ctx goals && tactic.sourceStepOk ctx history.goals goals worlds &&
         history.sourceOk ctx worlds
 
-/-- Ambient checks for the two builders that read entries directly from the
-context. The other goal-changing builders take checked compiler facts. -/
+/-- Context checks for the builders that read proof tables directly. -/
 def Tactic.bridgeOk (ctx : Context) (tactic : Tactic) (old current : Goals) : Bool :=
   match tactic with
   | .cleanup => Bridge.cleanupEnvOk ctx || subsumed old current
   | .use _ => Bridge.useEnvOk ctx
+  | .crewriteFirst _ plan => Rewrite.Conditional.mixedBridgeOk ctx plan.view.forced
+  | .crewriteAll _ plans =>
+      Rewrite.Conditional.mixedBridgeOk ctx (Rewrite.forcedAll (plans.map Rewrite.Conditional.Plan.view))
   | _ => true
 
 /-- Check the bridge requirements of the tactics recorded in this history. -/
@@ -191,7 +198,8 @@ def Tactic.compileStep (ctx : Context) (env : Option (CompilerEnvironment ctx))
     let output ← Distribute.compileStepWith ctx facts.fertilize Distribute.tag .nil
       oldSpines currentSpines input
     return output.proofs
-  | .splitFirst _, _ | .splitAll _, _ | .waterfall _, _ => none
+  | .splitFirst _, _ | .splitAll _, _ | .waterfall _, _ | .crewriteFirst .., _ | .crewriteAll .., _ =>
+      none
 
 /-- Walk from the current proof vector back to the original one. Check each
 intermediate vector against the previous skeleton record. -/

@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Logic.Milawa.Level11.Rewrite.Live.Thms
 public import Silmaril.Logic.Milawa.Level10.Live.Thms
+public import Silmaril.Logic.Milawa.Level10.Mixed.Defs
 
 /-! The restricted CREWRITE tactic handoff to the concrete live Level 10 rewriter. -/
 
@@ -47,6 +48,21 @@ def sourceAll (ctx : Context) (worlds : List World) (index : Nat) (plans : List 
   (World.resolve ctx index worlds).isSome &&
     plans.all (Plan.sourceOk ctx worlds index) &&
     crewriteAllProjectionOk .general (plans.map Plan.view) old current
+
+/-- The mixed wrapper evaluates the plan in the selected world's ordered
+definitions. The caller's arities and proof tables still apply. -/
+def mixedFirstOk (ctx : Context) (worlds : List World) (index : Nat) (plan : Plan)
+    (old current : Goals) : Bool :=
+  sourceFirst (Level9.Mixed.worldContext ctx worlds index) worlds index plan old current
+
+def mixedAllOk (ctx : Context) (worlds : List World) (index : Nat) (plans : List Plan)
+    (old current : Goals) : Bool :=
+  sourceAll (Level9.Mixed.worldContext ctx worlds index) worlds index plans old current
+
+/-- The checked cumulative tables provide the lower recipe and clausification
+requirements independently of the local plan and goal guard. -/
+def mixedBridgeOk (ctx : Context) (forces : List Formula) : Bool :=
+  Level10.Wrapper.checkContext ctx && (forces.isEmpty || Bridge.formulaEnvOk ctx)
 
 /-- The checked clause, formula and CCStep decoders supplied by the raw
 appeal codec. These functions only decode input and never supply proofs. -/

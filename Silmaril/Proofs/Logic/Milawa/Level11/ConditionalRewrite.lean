@@ -2,6 +2,8 @@ module
 
 public import Silmaril.Logic.Milawa.Level11.Rewrite.Conditional.Defs
 import Silmaril.Logic.Milawa.Level10.Typed.Thms
+import Silmaril.Logic.Milawa.Level10.Mixed.Thms
+import Silmaril.Logic.Milawa.Level10.Wrapper.Thms
 
 public section
 
@@ -148,6 +150,94 @@ theorem all_witness {ctx : Context} {worlds : List World} {index : Nat} {plans :
   subst clauses
   subst current
   obtain ⟨output, _⟩ := build_all_complete accepted arity facts env input
+  have ordered : plans.map (PlanView.original ∘ Plan.view) = old := by simpa using oldEq
+  exact ⟨ordered ▸ output⟩
+
+private theorem derives_of_checked_claims {ctx : Context} {children : List Appeal}
+    (checked : Appeal.checkForest ctx children = true) {f : Formula}
+    (member : f ∈ children.map Appeal.claim) : Level1.Derives ctx f := by
+  obtain ⟨proof, proofMem, rfl⟩ := List.mem_map.mp member
+  obtain ⟨front, back, rfl⟩ := List.append_of_mem proofMem
+  simp only [checkForest_append, Appeal.checkForest, Bool.and_eq_true] at checked
+  exact Level1.level_contract (Level1.accepts_iff.mpr ⟨checked.2.1, rfl⟩)
+
+private theorem mixed_row_witness {ctx : Context} {worlds : List World} {index : Nat} {plan : Plan}
+    (ready : Level10.Wrapper.SourceContext ctx)
+    (guard : plan.sourceOk (Level9.Mixed.worldContext ctx worlds index) worlds index = true)
+    (row : PlanInput ctx plan.view) : Nonempty (GoalVector ctx [plan.view.original]) := by
+  cases plan with
+  | failed _ => exact ⟨row.residual⟩
+  | live plan =>
+    unfold Plan.sourceOk at guard
+    cases hasGoal : clauseFormula plan.fields.original with
+    | none => simp [hasGoal] at guard
+    | some goal =>
+      simp only [hasGoal, Option.any_some] at guard
+      have ordered := (row_claims row).trans (live_premises plan)
+      have checked : Appeal.checkForest ctx row.children = true := by
+        simp [PlanInput.children, checkForest_append, row.residual.checked, row.forced.checked]
+      have proved : ∀ f ∈ Level10.orderedPremises plan.fields.prime plan.fields.forced,
+          Level1.Derives ctx f := by
+        rw [← ordered]
+        exact fun _ member => derives_of_checked_claims checked member
+      have lower : Level10.Mixed.crewriteGuard worlds ctx goal
+          (Level10.orderedPremises plan.fields.prime plan.fields.forced) ⟨index, plan⟩ = true := guard
+      obtain ⟨_, proof, _, _, _, accepted⟩ := Level10.Mixed.crewrite_witness ready lower proved
+      obtain ⟨proofOk, claimEq⟩ := Level1.accepts_iff.mp accepted
+      exact ⟨⟨[proof], by simp [Plan.view, PlanView.original, matchesGoals, goalFormulas,
+        List.mapM_cons, hasGoal, claimEq], by simp [Appeal.checkForest, proofOk]⟩⟩
+
+private theorem mixed_rows_witness {ctx : Context} {worlds : List World} {index : Nat}
+    (ready : Level10.Wrapper.SourceContext ctx) :
+    ∀ (plans : List Plan),
+      plans.all (Plan.sourceOk (Level9.Mixed.worldContext ctx worlds index) worlds index) = true →
+      PlanInputs ctx (plans.map Plan.view) →
+      Nonempty (GoalVector ctx (plans.map (PlanView.original ∘ Plan.view)))
+  | [], _, .nil => ⟨⟨[], rfl, rfl⟩⟩
+  | plan :: rest, guard, .cons row rows => by
+    have ⟨firstOk, restOk⟩ := Bool.and_eq_true_iff.mp guard
+    obtain ⟨head⟩ := mixed_row_witness ready firstOk row
+    obtain ⟨tail⟩ := mixed_rows_witness ready rest restOk rows
+    exact ⟨head.append tail⟩
+
+private theorem mixed_bridge {ctx : Context} {forces : List Formula}
+    (bridge : mixedBridgeOk ctx forces = true) :
+    Level10.Wrapper.SourceContext ctx ∧ (forces = [] ∨ Bridge.formulaEnvOk ctx = true) := by
+  have ⟨tables, formula⟩ := Bool.and_eq_true_iff.mp bridge
+  exact ⟨(Level10.Wrapper.checkContext_iff ctx).mp tables, by simpa using formula⟩
+
+theorem mixed_first_witness {ctx : Context} {worlds : List World} {index : Nat} {plan : Plan}
+    {old current : Goals} (guard : mixedFirstOk ctx worlds index plan old current = true)
+    (bridge : mixedBridgeOk ctx plan.view.forced = true)
+    (input : GoalVector ctx current) :
+    ∃ (tail : Goals) (output : GoalVector ctx old),
+      plan.view.original :: tail = old ∧
+      output.proofs.drop 1 = (input.proofs.drop plan.view.prime.toList.length).take tail.length := by
+  obtain ⟨ready, env⟩ := mixed_bridge bridge
+  obtain ⟨accepted, goals⟩ := Bool.and_eq_true_iff.mp guard
+  obtain ⟨tail, clauses, oldEq, _, clausified, currentEq⟩ := crewriteFirstProjection_iff.mp goals
+  have exactClauses : forcedClauses plan.view.forced = clauses := Option.some.inj clausified
+  subst clauses
+  subst current
+  obtain ⟨⟨row, untouched⟩, _, tailEq⟩ := prepareGeneralCrewriteFirst_complete input env
+  obtain ⟨head⟩ := mixed_row_witness ready accepted row
+  cases oldEq
+  exact ⟨tail, rebuildFirst head untouched, rfl, (rebuildFirst_tail head untouched).trans tailEq⟩
+
+theorem mixed_all_witness {ctx : Context} {worlds : List World} {index : Nat} {plans : List Plan}
+    {old current : Goals} (guard : mixedAllOk ctx worlds index plans old current = true)
+    (bridge : mixedBridgeOk ctx (forcedAll (plans.map Plan.view)) = true)
+    (input : GoalVector ctx current) : Nonempty (GoalVector ctx old) := by
+  obtain ⟨ready, env⟩ := mixed_bridge bridge
+  obtain ⟨worldAndPlans, goals⟩ := Bool.and_eq_true_iff.mp guard
+  have accepted := (Bool.and_eq_true_iff.mp worldAndPlans).2
+  obtain ⟨clauses, _, _, oldEq, clausified, currentEq⟩ := crewriteAllProjection_iff.mp goals
+  have exactClauses : forcedClauses (forcedAll (plans.map Plan.view)) = clauses :=
+    Option.some.inj clausified
+  subst clauses
+  subst current
+  obtain ⟨parts, _⟩ := prepareGeneralCrewriteAll_complete input env
+  obtain ⟨output⟩ := mixed_rows_witness ready plans accepted parts.rows
   have ordered : plans.map (PlanView.original ∘ Plan.view) = old := by simpa using oldEq
   exact ⟨ordered ▸ output⟩
 

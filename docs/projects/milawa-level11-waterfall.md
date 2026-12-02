@@ -82,10 +82,10 @@ are supplied by the landed Level 7 adapter.
 checked rule-builder seams. For WATERFALL they still need an exact
 producer interface for success and no progress, source record
 encoding, and a proof that their ordered proof arguments match the
-recursive substep outputs. The Level 9 path needs primitive trace
-arities and computed rewrite facts. The Level 10 path needs the
-computed batch's `BuildFacts`, slow proof data for fast plans, and
-the formula-compiler facts for forced goals. [Live compiler #7111][live] ·
+recursive substep outputs. The concrete mixed wrappers provide the
+checked lower facts for supported live records. The Level 10 path also
+uses slow proof data for fast plans and the ordered forced-clause bridge.
+[Live compiler #7111][live] ·
 [Conditional attachment #7114][conditional] · [General clausification #7094][forced]
 
 The mixed dispatcher passes the envelope's actual world table into the
