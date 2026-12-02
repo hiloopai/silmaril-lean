@@ -129,6 +129,7 @@ exported `X86-RUN-HALTED` sentence hold for any interpretation of the 7
 remaining entries in the same specialized model. Those entries include
 `X86ISA::GET-PREFIXES` and dispatcher calls. Their
 semantics, execution and raw stobj correspondence are outside this slice.
+[Seven-binding inventory and checked timestamp phase](acl2-x86-peripheral-counter.md)
 
 ## Verify
 

@@ -1,0 +1,42 @@
+;;; Export the certified peripheral body and observe only its scalar counter.
+(in-package "ACL2")
+
+(load (merge-pathnames "logical-schema.lisp" *load-truename*))
+
+(defun c3-counter-state (value &optional tail)
+  (cons (list (cons '(:time-stamp-counter) value)) tail))
+
+(defun c3-export-peripheral-counter (source output)
+  (let* ((state *the-live-state*)
+         (world (w state))
+         (reader 'x86isa::time-stamp-counter$a)
+         (writer 'x86isa::!time-stamp-counter$a)
+         (width 'x86isa::n64$inline)
+         (names (list 'x86isa::x86-exec-peripherals 'x86isa::time-stamp-counter reader
+                      'x86isa::!time-stamp-counter writer width 'nfix))
+         (wrap (expt 2 64))
+         (present (c3-counter-state 7))
+         (dotted (c3-counter-state 7 :unparsed-tail))
+         (bad (c3-counter-state -2)))
+    (c3-logical-certificate source state)
+    (with-open-file (out output :direction :output :if-exists :error :external-format :utf-8)
+      (c3-json-term
+       (list (loop for name in names
+                   collect (list (c3-schema-signature name world) (c3-schema-body name world)))
+             (c3-schema-fix-branch world :time-stamp-counter)
+             (loop for x86 in (list nil :bad present dotted bad (c3-counter-state 3/2)
+                                    (c3-counter-state (1- wrap)) (c3-counter-state wrap)
+                                    (c3-counter-state (+ wrap 7)) (c3-counter-state 0)
+                                    '((((:time-stamp-counter) . 7) ((:time-stamp-counter) . 8))))
+                   for n = (c3-schema-logical-call reader (list x86) world)
+                   for next = (c3-schema-logical-call width (list (1+ n)) world)
+                   collect (list x86 n (c3-schema-logical-call writer (list next x86) world)))
+             (loop for (value x86) in (list (list 0 present) (list -1 present) (list 3/2 present)
+                                           (list :bad present) (list #c(1 2) present)
+                                           (list wrap nil) (list 9 dotted) (list nil bad)
+                                           (list 9 bad) (list 0 :bad))
+                   collect (list value x86 (c3-schema-logical-call writer (list value x86) world)))
+             (loop for value in (list -1 0 (1- wrap) wrap (+ wrap 1) 3/2 #c(1 2) :bad '(1 . 2))
+                   collect (list value (c3-schema-logical-call width (list value) world))))
+       out)
+      (terpri out))))

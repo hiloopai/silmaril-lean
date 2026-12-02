@@ -14,6 +14,7 @@ import check_operation_mode as operation_mode
 import check_read_ip as read_ip
 import check_add_ip as add_ip
 import check_opcode_modrm as opcode_modrm
+import check_peripheral_counter as peripheral_counter
 from check_frontier_dependencies import AUDIT, check, encode, read_audit, root_selection
 
 
@@ -164,6 +165,16 @@ def test_opcode_modrm():
     ], "one-byte ModR/M", "ModR/M fixture digest")
 
 
+def test_peripheral_counter():
+    check_source_mutations(peripheral_counter, [
+        ("peripheral early branch", ("definitions", 0, 1, 0, 2, 1, 0, 2), "FAULT", "X86-EXEC-PERIPHERALS"),
+        ("counter projection key", ("definitions", 2, 1, 1, 1, 2), "LAST-CLOCK-EVENT", "TIME-STAMP-COUNTER$A"),
+        ("writer state binder", ("definitions", 4, 1, 4, 2), "X86", "!TIME-STAMP-COUNTER$A"),
+        ("narrowing width", ("definitions", 5, 1, 1, 1), 32, "N64$INLINE"),
+        ("storage fix", ("fix_case", 2, 0, 2), "IFIX", "timestamp selected fix"),
+    ], "timestamp", "timestamp fixture digest")
+
+
 if __name__ == "__main__":
     main()
     test_sib()
@@ -173,3 +184,4 @@ if __name__ == "__main__":
     test_read_ip()
     test_add_ip()
     test_opcode_modrm()
+    test_peripheral_counter()
