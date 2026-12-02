@@ -119,8 +119,7 @@ def encodeFrameUsing (scans : Nat) (limits : BodyCompression.Limits) (ipc : Arro
   let bytes := metadataFor delta plan batch body.bytes.len
   if bytes.len ≠ size || body.bytes.len ≠ charge.physical then throw .readbackMismatch
   let decoded ← (readZstdBatchMessage ipc bytes).mapError (.metadata ordinal)
-  let kind := match plan with | .base id _ => BatchKind.dictionary id delta | .record _ => .record
-  if decoded ≠ ⟨kind, batch, body.bytes.len⟩ then throw .readbackMismatch
+  if decoded ≠ ⟨plan.kindWith delta, batch, body.bytes.len⟩ then throw .readbackMismatch
   return (⟨frame bytes body.bytes, 8 + size, body.bytes.len⟩,
     ⟨wire, work, physical, before.codec.subtract used⟩)
 

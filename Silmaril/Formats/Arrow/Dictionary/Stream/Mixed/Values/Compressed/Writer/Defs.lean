@@ -26,9 +26,11 @@ def FramePlan.buffers : FramePlan → List KBytes
   | .base _ values => values.emit
   | .record plan => plan.columns.flatMap PhysicalColumn.emit
 
-def FramePlan.kind : FramePlan → BatchKind
-  | .base id _ => .dictionary id false
+def FramePlan.kindWith (delta : Bool) : FramePlan → BatchKind
+  | .base id _ => .dictionary id delta
   | .record _ => .record
+
+def FramePlan.kind : FramePlan → BatchKind := FramePlan.kindWith false
 
 /-- Shape checks price padded logical buffers. The codec pass checks the
 original carrier's exact physical size separately. -/

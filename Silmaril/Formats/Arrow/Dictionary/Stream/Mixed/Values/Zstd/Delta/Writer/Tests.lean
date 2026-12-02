@@ -1,6 +1,7 @@
 module
 
 import Silmaril.Formats.Arrow.Dictionary.Stream.Mixed.Values.Zstd.Delta.Writer.Defs
+public import Silmaril.Formats.Arrow.Dictionary.Stream.Mixed.Values.Delta.Writer.Defs
 import Silmaril.Formats.Arrow.Dictionary.Stream.Mixed.Values.Lz4.Writer.Tests
 
 namespace Silmaril.Formats.Arrow.Dictionary.Stream.Mixed.Values.Zstd.Delta.Writer.Tests
@@ -21,7 +22,7 @@ private def last :=
   (middle.set 0 (.utf8 (List.replicate 32 (some "")))).set 3
     (.indices ((List.replicate 8 [some 4, some 5, some 6, some 1]).flatten))
 
-private def input : Input :=
+public def input : Input :=
   ⟨initial.columns, initial.baseOrder, [.record first, numeric, .record middle, text, .record last]⟩
 
 private def check (label : String) (passed : Bool) : IO Unit :=
