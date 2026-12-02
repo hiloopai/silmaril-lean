@@ -32,23 +32,13 @@ private def swapRight (p a b : Formula) (proof : Appeal) : Appeal :=
   disjoinedContraction p (b ⋎ a) (commute ((b ⋎ a) ⋎ (b ⋎ a)) p proof)
 
 private def x : Term := .var "X"
-private def y : Term := .var "Y"
-private def z : Term := .var "Z"
 private def iffTerm : Term → Term → Term := binary "IFF"
-private def equalTerm : Term → Term → Term := binary "EQUAL"
 private def iffTruth : Term → Term → Formula := relation true
 
 /-- Exact theorem clauses used by the pinned literal-substitution builder. -/
 def iffTWhenNotNil : Formula := .pequal x nilTerm ⋎ iffTruth x truthTerm
 def iffTWhenNil : Formula := literal x ⋎ .pequal (iffTerm x truthTerm) nilTerm
 def transitivityOfIff : Formula := relationTransitivity true
-
-def iffFromPequal : Formula := ∼(.pequal x y) ⋎ iffTruth x y
-def reflexivityOfIff : Formula := iffTruth x x
-def transitivityOfPequal : Formula := ∼(.pequal x y) ⋎ ∼(.pequal y z) ⋎ .pequal x z
-def equalWhenSame : Formula := ∼(.pequal x y) ⋎ relation false x y
-def definitionOfNot : Formula :=
-  .pequal (.call "NOT" (.cons x .nil)) (.call "IF" (.cons x (.cons nilTerm (.cons truthTerm .nil))))
 
 private def notNilFromT (common : Option Formula) (term : Term) (proof : Appeal) : Appeal :=
   let rule := theoremInstance notTOrNotNil [("X", term)]
@@ -73,46 +63,37 @@ private def substituteIff (common : Option Formula) (lhs rhs : Term)
   consume common nilIff (literal lhs) true lhsNonNil
     (addHypbox common (commute (literal lhs) nilIff reverseRule))
 
-private def relationFromPequal (iffp : Bool) (lhs rhs : Term) (proof : Appeal) : Appeal :=
-  let substitution := [("X", lhs), ("Y", rhs)]
-  let rule := if iffp then theoremInstance iffFromPequal substitution
-              else axiomInstance equalWhenSame substitution
-  consume none (.pequal lhs rhs) (relation iffp lhs rhs) false proof rule
-
-private def traceWitness (trace : Trace) (forced : List Appeal) : Option Appeal :=
-  match trace.method with
-  | "FORCE" => forced.find? fun proof => proof.claim == trace.formula
-  | "FAIL" =>
-    let proof := if trace.iffp then theoremInstance reflexivityOfIff [("X", trace.lhs)]
-      else relationFromPequal false trace.lhs trace.rhs
-        (axiomInstance (.pequal x x) [("X", trace.lhs)])
-    some (addHypbox trace.box.formula proof)
-  | "BETA-REDUCTION" =>
-    let proof := node .betaReduction (.pequal trace.lhs trace.rhs)
-    some (addHypbox trace.box.formula (relationFromPequal trace.iffp trace.lhs trace.rhs proof))
-  | _ => none
+def Trace.compile (forced : List Appeal) : Trace → Option Appeal
+  | .leaf h .force => forced.find? fun proof => proof.claim == h.formula
+  | .leaf h .fail => some (failWitness h)
+  | .leaf h .beta => some (betaWitness h)
+  | .transitivity h first second => do
+    let lhs ← first.compile forced
+    let rhs ← second.compile forced
+    return (TransitivityStep.mk h first.header second.header).witness lhs rhs
+  | .weakening h child => do
+    let premise ← child.compile forced
+    return (WeakeningStep.mk h child.header).witness premise
+  | .specialIf h branch condition selected => do
+    let test ← condition.compile forced
+    let result ← selected.compile forced
+    return ifWitness h branch condition.header selected.header test result
+  | .not h child _ => do
+    let premise ← child.compile forced
+    return notWitness h child.header premise
+  | .negativeIf h arg => some (negativeIfWitness h arg)
 
 private def obviousWitness (term : Term) : Appeal :=
   match term with
-  | .quote _ =>
-    if term = truthTerm then node .axiom (literal truthTerm) else
-      let comparison := equalTerm term nilTerm
-      let evaluated := node .baseEval (.pequal comparison nilTerm)
-      let rule := axiomInstance equalWhenSame [("X", term), ("Y", nilTerm)]
-      consume none (.pequal comparison truthTerm) (literal term) true
-        (notTFromNil comparison evaluated)
-        (commute (literal term) (.pequal comparison truthTerm) rule)
+  | .quote value =>
+    if value = .truth then node .axiom (literal truthTerm) else quoteNonNil value
   | .call "IFF" _ =>
     notNilFromT none term (theoremInstance reflexivityOfIff [("X", nilTerm)])
   | .call "NOT" _ =>
-    let reduced := Term.call "IF" (.cons nilTerm (.cons nilTerm (.cons truthTerm .nil)))
+    let reduced := ifTerm nilTerm nilTerm truthTerm
     let unfolded := axiomInstance definitionOfNot [("X", nilTerm)]
     let evaluated := node .baseEval (.pequal reduced truthTerm)
-    let trans := theoremInstance transitivityOfPequal [("X", term), ("Y", reduced), ("Z", truthTerm)]
-    let last := consume none (.pequal term reduced)
-      (∼(.pequal reduced truthTerm) ⋎ .pequal term truthTerm) false unfolded trans
-    notNilFromT none term (consume none (.pequal reduced truthTerm) (.pequal term truthTerm)
-      false evaluated last)
+    notNilFromT none term (transitivePequal none term reduced truthTerm unfolded evaluated)
   | _ => notNilFromT none term (node .baseEval (.pequal term truthTerm))
 
 private def negativeHypothesisWitness : List Term → Option Appeal
@@ -152,17 +133,17 @@ private def ccstepWitness (step : CcStep) (residual : Option Appeal)
       | _, _ => expanded
   | .rewrite trace =>
     let common := step.box.formula
-    let rhs := literal trace.rhs
-    let relationProof ← traceWitness trace forced
-    let rhsProof ← if obvious trace.rhs then
-      some (addHypbox common (obviousWitness trace.rhs))
+    let rhs := literal trace.header.rhs
+    let relationProof ← trace.compile forced
+    let rhsProof ← if obvious trace.header.rhs then
+      some (addHypbox common (obviousWitness trace.header.rhs))
     else
       residual.map fun proof =>
         match clause step.box.left, clause step.box.right with
         | some left, some right => assoc left right rhs (swapRight left rhs right proof)
         | none, some right => commute rhs right proof
         | _, none => proof
-    return deriveOriginal step (substituteIff common trace.lhs trace.rhs rhsProof relationProof)
+    return deriveOriginal step (substituteIff common trace.header.lhs trace.header.rhs rhsProof relationProof)
 
 private def foldSteps (forced : List Appeal) (proof : Appeal) : List CcStep → Option Appeal
   | [] => some proof
@@ -173,7 +154,7 @@ private def foldSteps (forced : List Appeal) (proof : Appeal) : List CcStep → 
 def RuleAppeal.candidate (input : RuleAppeal) (ctx : Context) : Option Appeal := do
   if !input.sourceGuard ctx then none else
     match input.payload with
-    | .compileTrace trace => traceWitness trace input.children
+    | .compileTrace trace => trace.compile input.children
     | .ccsteps [] => none
     | .ccsteps (first :: rest) =>
       let (residual, forced) := if first.residualGoal.isSome then

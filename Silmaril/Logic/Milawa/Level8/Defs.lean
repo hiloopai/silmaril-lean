@@ -59,43 +59,131 @@ def TraceHeader.formula (trace : TraceHeader) : Formula :=
 def TraceHeader.atbl (trace : TraceHeader) (ctx : Context) : Bool :=
   trace.box.atbl ctx && termAtbl ctx trace.lhs && termAtbl ctx trace.rhs
 
-/-- Source trace fields consumed by the supported leaf recognizers. These
-recognizers require NIL extras and no subtraces, so subtraces need no decoding. -/
-structure Trace extends TraceHeader where
-  method : String
-  subtraces : List Object := []
-  extras : Object := .nil
-  deriving Repr
+def ifTerm (test yes no : Term) : Term :=
+  .call "IF" (.cons test (.cons yes (.cons no .nil)))
 
-def Trace.formula (trace : Trace) : Formula := trace.toTraceHeader.formula
-
-def Trace.forced (trace : Trace) : List Formula :=
-  if trace.method = "FORCE" then [trace.formula] else []
+def notTerm (arg : Term) : Term := .call "NOT" (.cons arg .nil)
 
 def betaMatches (lhs rhs : Term) : Bool :=
   match lhs with
   | .lambda formals body actuals => body.substitute (formals.zip actuals.toList) == rhs
   | _ => false
 
-def Trace.methodOk (trace : Trace) : Bool :=
-  if trace.method = "FAIL" then trace.lhs == trace.rhs
-  else if trace.method = "BETA-REDUCTION" then betaMatches trace.lhs trace.rhs
-  else if trace.method = "FORCE" then trace.iffp && (trace.rhs == truthTerm)
-  else false
+inductive LeafMethod where
+  | fail | beta | force
+  deriving DecidableEq, Repr
 
-/-- The field constraints from the three pinned source recognizers. -/
-def Trace.LeafMethod (trace : Trace) : Prop :=
-  (trace.method = "FAIL" ∧ trace.lhs = trace.rhs) ∨
-  (trace.method = "BETA-REDUCTION" ∧ ∃ formals body actuals,
-    trace.lhs = .lambda formals body actuals ∧
-      body.substitute (formals.zip actuals.toList) = trace.rhs) ∨
-  (trace.method = "FORCE" ∧ trace.iffp = true ∧ trace.rhs = truthTerm)
+def LeafMethod.name : LeafMethod → String
+  | .fail => "FAIL"
+  | .beta => "BETA-REDUCTION"
+  | .force => "FORCE"
 
-/-- Typed, leaf-only part of the source trace syntax, step and arity checks.
-The three supported leaf methods impose no definition or theorem lookup. -/
-def Trace.guard (trace : Trace) (ctx : Context) : Bool :=
-  trace.toTraceHeader.atbl ctx && trace.subtraces.isEmpty &&
-    (trace.extras == .nil) && trace.methodOk
+def LeafMethod.guard (method : LeafMethod) (header : TraceHeader) : Bool :=
+  match method with
+  | .fail => header.lhs == header.rhs
+  | .beta => betaMatches header.lhs header.rhs
+  | .force => header.iffp && (header.rhs == truthTerm)
+
+def notResult (arg : Term) : Term :=
+  if arg = truthTerm then nilTerm else
+  if arg = nilTerm then truthTerm else notTerm arg
+
+/-- Source IF child order is condition, selected branch. The unselected arm
+is retained so the complete parent LHS can be checked. -/
+inductive IfBranch where
+  | nil (unselected : Term)
+  | truth (unselected : Term) (value : Object)
+  deriving Repr
+
+def IfBranch.lhs (branch : IfBranch) (condition selected : Term) : Term :=
+  match branch with
+  | .nil unselected => ifTerm condition unselected selected
+  | .truth unselected _ => ifTerm condition selected unselected
+
+def IfBranch.conditionRhs : IfBranch → Term
+  | .nil _ => nilTerm
+  | .truth _ value => .quote value
+
+def IfBranch.valueOk : IfBranch → Bool
+  | .nil _ => true
+  | .truth _ value => value != .nil
+
+/-- Typed projection of the supported trace nodes. Constructors enforce the
+tag, ordered child count, and NIL extras, except that NOT ignores its extras. -/
+inductive Trace where
+  | leaf (header : TraceHeader) (method : LeafMethod)
+  | transitivity (header : TraceHeader) (first second : Trace)
+  | weakening (header : TraceHeader) (child : Trace)
+  | specialIf (header : TraceHeader) (branch : IfBranch) (condition selected : Trace)
+  | not (header : TraceHeader) (child : Trace) (extras : Object)
+  | negativeIf (header : TraceHeader) (arg : Term)
+  deriving Repr
+
+def Trace.header : Trace → TraceHeader
+  | .leaf h _ | .transitivity h _ _ | .weakening h _ | .specialIf h _ _ _
+  | .not h _ _ | .negativeIf h _ => h
+
+def Trace.method : Trace → String
+  | .leaf _ method => method.name
+  | .transitivity .. => "TRANSITIVITY"
+  | .weakening .. => "WEAKENING"
+  | .specialIf _ (.nil _) .. => "IF-SPECIALCASE-NIL"
+  | .specialIf _ (.truth _ _) .. => "IF-SPECIALCASE-T"
+  | .not .. => "NOT"
+  | .negativeIf .. => "NEGATIVE-IF"
+
+def Trace.formula (trace : Trace) : Formula := trace.header.formula
+
+/-- The pinned source's fast-merge on proper lists. Children's forced
+goals must retain this order until last-occurrence deduplication. -/
+def mergeForced (left right : List Formula) : List Formula :=
+  match left, right with
+  | [], _ => right
+  | _, [] => left
+  | head :: tail, _ :: _ => tail.reverse ++ head :: right
+
+def Trace.forced : Trace → List Formula
+  | .leaf h .force => [h.formula]
+  | .transitivity _ first second | .specialIf _ _ first second =>
+    mergeForced first.forced second.forced
+  | .weakening _ child | .not _ child _ => child.forced
+  | _ => []
+
+def transitivityMatches (h first second : TraceHeader) : Bool :=
+  (first.iffp == h.iffp) && (second.iffp == h.iffp) &&
+    (first.box == h.box) && (second.box == h.box) &&
+    (first.lhs == h.lhs) && (first.rhs == second.lhs) && (second.rhs == h.rhs)
+
+def weakeningMatches (h child : TraceHeader) : Bool :=
+  (child.box.left == []) && (child.box.right == []) &&
+    (child.iffp == h.iffp) && (child.lhs == h.lhs) && (child.rhs == h.rhs)
+
+def ifMatches (h : TraceHeader) (branch : IfBranch) (condition selected : TraceHeader) : Bool :=
+  (condition.box == h.box) && (selected.box == h.box) &&
+    condition.iffp && (selected.iffp == h.iffp) &&
+    (condition.rhs == branch.conditionRhs) && branch.valueOk &&
+    (h.lhs == branch.lhs condition.lhs selected.lhs) && (h.rhs == selected.rhs)
+
+def notMatches (h child : TraceHeader) : Bool :=
+  (child.box == h.box) && child.iffp &&
+    (h.lhs == notTerm child.lhs) && (h.rhs == notResult child.rhs)
+
+def negativeIfMatches (h : TraceHeader) (arg : Term) : Bool :=
+  (h.lhs == ifTerm arg nilTerm truthTerm) && (h.rhs == notTerm arg)
+
+/-- Typed source field checks, with no inspection of generated appeals. -/
+def Trace.guard : Trace → Context → Bool
+  | .leaf h method, ctx => h.atbl ctx && method.guard h
+  | .transitivity h first second, ctx =>
+    h.atbl ctx && first.guard ctx && second.guard ctx &&
+      transitivityMatches h first.header second.header
+  | .weakening h child, ctx =>
+    h.atbl ctx && child.guard ctx && weakeningMatches h child.header
+  | .specialIf h branch condition selected, ctx =>
+    h.atbl ctx && condition.guard ctx && selected.guard ctx &&
+      ifMatches h branch condition.header selected.header
+  | .not h child _, ctx => h.atbl ctx && child.guard ctx && notMatches h child.header
+  | .negativeIf h arg, ctx => h.atbl ctx && negativeIfMatches h arg
 
 /-- Exactly the negative encodings whose source `negative-term-guts` is NIL. -/
 def negativeNil : Term → Bool
@@ -143,7 +231,7 @@ def CcStep.guard (step : CcStep) (ctx : Context) : Bool :=
   termAtbl ctx step.term && step.box.atbl ctx &&
     match step.evidence with
     | .rewrite trace =>
-      trace.iffp && (trace.lhs == step.term) && (trace.box == step.box) && trace.guard ctx
+      trace.header.iffp && (trace.header.lhs == step.term) && (trace.header.box == step.box) && trace.guard ctx
     | .contradiction trace => trace.guard ctx step.box
 
 def CcStep.originalGoal (step : CcStep) : Formula :=
@@ -156,9 +244,9 @@ def CcStep.residualGoal (step : CcStep) : Option Formula :=
   match step.evidence with
   | .contradiction _ => none
   | .rewrite trace =>
-    if obvious trace.rhs then none else
+    if obvious trace.header.rhs then none else
       some (under (clause step.box.left)
-        (Level1.disjoin (literal trace.rhs) (step.box.right.map literal)))
+        (Level1.disjoin (literal trace.header.rhs) (step.box.right.map literal)))
 
 def CcStep.forcedGoals (step : CcStep) : List Formula :=
   match step.evidence with

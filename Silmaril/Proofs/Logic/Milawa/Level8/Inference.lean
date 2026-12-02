@@ -224,4 +224,132 @@ theorem not_t_from_nil {ctx : Context} {term : Term} {proof : Appeal}
   exact consume_checked none (.pequal term nilTerm) (∼(.pequal term truthTerm))
     false given (commutativity h)
 
+theorem checked_axiom {ctx : Context} {schema : Formula}
+    (inTable : schema ∈ ctx.axioms) (wf : schema.wellFormed ctx.hasArity = true) :
+    Level1.level.Accepts ctx (node .axiom schema) schema := by
+  apply Level1.accepts_iff.mpr
+  simp [node, Appeal.claim, Appeal.checkTree, Appeal.checkForest, Level1.step, inTable, wf,
+    syntaxOf_wellFormed wf]
+
+theorem checked_axiomInstance {ctx : Context} {schema : Formula}
+    (inTable : schema ∈ ctx.axioms) (wf : schema.wellFormed ctx.hasArity = true)
+    (sigma : Substitution) (substOk : substitutionOk sigma = true)
+    (formed : (schema.substitute sigma).wellFormed ctx.hasArity = true) :
+    Level1.level.Accepts ctx (axiomInstance schema sigma) (schema.substitute sigma) :=
+  checked_instantiation sigma substOk formed (checked_axiom inTable wf)
+
+theorem pequal_formed {ctx : Context} {a b : Term}
+    (left : termAtbl ctx a = true) (right : termAtbl ctx b = true) :
+    (Formula.pequal a b).wellFormed ctx.hasArity = true :=
+  Bool.and_eq_true_iff.mpr ⟨left, right⟩
+
+theorem beta_reduction {ctx : Context} {formals : List String} {body rhs : Term} {args : Arguments}
+    (lhsWF : termAtbl ctx (.lambda formals body args) = true)
+    (rhsWF : termAtbl ctx rhs = true) (matching : body.substitute (formals.zip args.toList) = rhs) :
+    Level1.level.Accepts ctx (node .betaReduction (.pequal (.lambda formals body args) rhs))
+      (.pequal (.lambda formals body args) rhs) := by
+  have wf := pequal_formed lhsWF rhsWF
+  have checked : Level1.step ctx .betaReduction (.pequal (.lambda formals body args) rhs) []
+      .none = true := by
+    change (Formula.pequal (.lambda formals body args) rhs).syntaxOk &&
+      ((Formula.pequal (.lambda formals body args) rhs).wellFormed ctx.hasArity &&
+        decide (body.substitute (formals.zip args.toList) = rhs)) = true
+    simp [syntaxOf_wellFormed wf, wf, matching]
+  exact Level1.accepts_iff.mpr ⟨by simpa [node, Appeal.checkTree, Appeal.checkForest] using checked, rfl⟩
+
+/-- Both source relation conversions, including the common-disjunct versions. -/
+theorem relation_from_pequal {ctx : Context} {common : Option Formula} {iffp : Bool} {lhs rhs : Term}
+    {proof : Appeal} (commonWF : ∀ f ∈ common.toList, f.wellFormed ctx.hasArity = true)
+    (arity : ctx.hasArity (if iffp then "IFF" else "EQUAL") 2 = true)
+    (lhsWF : termAtbl ctx lhs = true) (rhsWF : termAtbl ctx rhs = true)
+    (fact : conversionFact ctx iffp)
+    (given : Level1.level.Accepts ctx proof (under common (.pequal lhs rhs))) :
+    Level1.level.Accepts ctx (relationFromPequal common iffp lhs rhs proof)
+      (under common (relation iffp lhs rhs)) := by
+  let sigma : Substitution := [("X", lhs), ("Y", rhs)]
+  have substOk : substitutionOk sigma = true := by
+    simp [sigma, substitutionOk, variableName, term_syntax_of_atbl lhsWF, term_syntax_of_atbl rhsWF]
+  have relationWF (a b : Term) (aWF : termAtbl ctx a = true) (bWF : termAtbl ctx b = true) :
+      (relation iffp a b).wellFormed ctx.hasArity = true := by
+    change a.wellFormed ctx.hasArity (fun _ => true) = true at aWF
+    change b.wellFormed ctx.hasArity (fun _ => true) = true at bWF
+    cases iffp <;> simpa [relation, binary, truthTerm, Formula.wellFormed, Term.wellFormed,
+      Arguments.wellFormed, Arguments.length, functionName, aWF, bWF] using arity
+  have schemaWF := relationWF (.var "X") (.var "Y") rfl rfl
+  have instanceWF := relationWF lhs rhs lhsWF rhsWF
+  have clauseWF : (∼(.pequal lhs rhs) ⋎ relation iffp lhs rhs).wellFormed ctx.hasArity = true :=
+    Bool.and_eq_true_iff.mpr ⟨pequal_formed lhsWF rhsWF, instanceWF⟩
+  cases iffp with
+  | false =>
+    have schema : equalWhenSame ∈ ctx.axioms := fact
+    have wf : equalWhenSame.wellFormed ctx.hasArity = true :=
+      Bool.and_eq_true_iff.mpr ⟨rfl, schemaWF⟩
+    have rule := checked_axiomInstance schema wf sigma substOk clauseWF
+    exact consume_checked common (.pequal lhs rhs) _ false given (add_hypbox common commonWF rule)
+  | true =>
+    have schema : iffFromPequal ∈ ctx.theorems := fact
+    have wf : iffFromPequal.wellFormed ctx.hasArity = true :=
+      Bool.and_eq_true_iff.mpr ⟨rfl, schemaWF⟩
+    have rule := checked_theoremInstance schema wf sigma substOk clauseWF
+    exact consume_checked common (.pequal lhs rhs) _ false given (add_hypbox common commonWF rule)
+
+theorem commute_pequal {ctx : Context} {lhs rhs : Term} {proof : Appeal}
+    (lhsWF : termAtbl ctx lhs = true) (rhsWF : termAtbl ctx rhs = true)
+    (fact : pequalCommutativity ∈ ctx.theorems)
+    (given : Level1.level.Accepts ctx proof (.pequal lhs rhs)) :
+    Level1.level.Accepts ctx (commutePequal lhs rhs proof) (.pequal rhs lhs) := by
+  let sigma : Substitution := [("X", lhs), ("Y", rhs)]
+  have substOk : substitutionOk sigma = true := by
+    simp [sigma, substitutionOk, variableName, term_syntax_of_atbl lhsWF, term_syntax_of_atbl rhsWF]
+  have wf : (pequalCommutativity.substitute sigma).wellFormed ctx.hasArity = true :=
+    Bool.and_eq_true_iff.mpr ⟨pequal_formed lhsWF rhsWF, pequal_formed rhsWF lhsWF⟩
+  exact consume_checked none (.pequal lhs rhs) (.pequal rhs lhs) false given
+    (checked_theoremInstance fact rfl sigma substOk wf)
+
+theorem transitive_pequal {ctx : Context} {common : Option Formula} {a b c : Term}
+    {first second : Appeal}
+    (commonWF : ∀ f ∈ common.toList, f.wellFormed ctx.hasArity = true)
+    (aWF : termAtbl ctx a = true) (bWF : termAtbl ctx b = true) (cWF : termAtbl ctx c = true)
+    (fact : transitivityOfPequal ∈ ctx.theorems)
+    (firstOK : Level1.level.Accepts ctx first (under common (.pequal a b)))
+    (secondOK : Level1.level.Accepts ctx second (under common (.pequal b c))) :
+    Level1.level.Accepts ctx (transitivePequal common a b c first second) (under common (.pequal a c)) := by
+  let sigma : Substitution := [("X", a), ("Y", b), ("Z", c)]
+  have substOk : substitutionOk sigma = true := by
+    simp [sigma, substitutionOk, variableName, term_syntax_of_atbl aWF, term_syntax_of_atbl bWF,
+      term_syntax_of_atbl cWF]
+  have wf : (transitivityOfPequal.substitute sigma).wellFormed ctx.hasArity = true :=
+    Bool.and_eq_true_iff.mpr ⟨pequal_formed aWF bWF,
+      Bool.and_eq_true_iff.mpr ⟨pequal_formed bWF cWF, pequal_formed aWF cWF⟩⟩
+  have rule : Level1.level.Accepts ctx (theoremInstance transitivityOfPequal sigma)
+      (∼(.pequal a b) ⋎ ∼(.pequal b c) ⋎ .pequal a c) :=
+    checked_theoremInstance fact rfl sigma substOk wf
+  exact consume_checked common (.pequal b c) (.pequal a c) false secondOK
+    (consume_checked common (.pequal a b) (∼(.pequal b c) ⋎ .pequal a c) false firstOK
+      (add_hypbox common commonWF rule))
+
+theorem quote_non_nil {ctx : Context} {value : Object}
+    (arity : ctx.hasArity "EQUAL" 2 = true) (different : value ≠ .nil)
+    (equalFact : equalWhenSame ∈ ctx.axioms) (notTFact : notTOrNotNil ∈ ctx.theorems) :
+    Level1.level.Accepts ctx (quoteNonNil value) (literal (.quote value)) := by
+  let term := Term.quote value
+  let comparison := binary "EQUAL" term nilTerm
+  have wf : termAtbl ctx comparison = true := by
+    simpa [comparison, term, binary, nilTerm, termAtbl, Term.wellFormed, functionName,
+      Arguments.wellFormed, Arguments.length] using arity
+  have evaluation : ((Arguments.cons (.quote value) (.cons nilTerm .nil)).quoted
+      >>= Level1.baseEval "EQUAL") = some Object.nil := by
+    simp [nilTerm, Arguments.quoted, Level1.baseEval, Object.bool, different]
+  let sigma : Substitution := [("X", term), ("Y", nilTerm)]
+  have schemaWF : equalWhenSame.wellFormed ctx.hasArity = true := by
+    simpa [equalWhenSame, x, y, relation, truthTerm, binary, Formula.wellFormed, Term.wellFormed,
+      Arguments.wellFormed, Arguments.length, variableName, functionName] using arity
+  have formed : (equalWhenSame.substitute sigma).wellFormed ctx.hasArity = true :=
+    Bool.and_eq_true_iff.mpr ⟨rfl, pequal_formed wf rfl⟩
+  have rule : Level1.level.Accepts ctx (axiomInstance equalWhenSame sigma)
+      (literal term ⋎ relation false term nilTerm) :=
+    checked_axiomInstance equalFact schemaWF sigma rfl formed
+  exact consume_checked none (relation false term nilTerm) (literal term) true
+    (not_t_from_nil wf notTFact (base_eval wf evaluation)) (commutativity rule)
+
 end Silmaril.Milawa.Level8.Inference.Proofs

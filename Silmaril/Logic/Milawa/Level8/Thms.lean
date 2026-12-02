@@ -1,18 +1,13 @@
 module
 
 public import Silmaril.Logic.Milawa.Level8.Witness.Defs
+public import Silmaril.Logic.Milawa.Level8.TraceStep.Thms
 public import Silmaril.Logic.Milawa.Level1.Thms
 import Silmaril.Proofs.Logic.Milawa.Level8
 
 public section
 
 namespace Silmaril.Milawa.Level8
-
-theorem trace_guard_iff (trace : Trace) (ctx : Context) :
-    trace.guard ctx = true ↔
-      trace.box.atbl ctx = true ∧ termAtbl ctx trace.lhs = true ∧ termAtbl ctx trace.rhs = true ∧
-      trace.subtraces = [] ∧ trace.extras = .nil ∧ trace.LeafMethod :=
-  Proofs.trace_guard_iff trace ctx
 
 theorem negative_iff_guard_iff (trace : Eqtrace) (ctx : Context) (box : Hypbox) :
     trace.guard ctx box = true ↔ trace.method = "NEGATIVE-IFF" ∧ trace.iffp = true ∧
@@ -72,5 +67,28 @@ theorem accepts_iff {input : RuleAppeal} {ctx : Context} {f : Formula} :
       Level1.Appeal.checkForest ctx input.children = true ∧
       ∃ witness, input.candidate ctx = some witness ∧ Level1.level.Accepts ctx witness f :=
   Proofs.accepts_iff
+
+theorem Trace.guard_header {trace : Trace} {ctx : Context} (guard : trace.guard ctx = true) :
+    trace.header.atbl ctx = true :=
+  Proofs.guard_header guard
+
+theorem mem_mergeForced (f : Formula) (left right : List Formula) :
+    f ∈ mergeForced left right ↔ f ∈ left ∨ f ∈ right :=
+  Proofs.mem_mergeForced f left right
+
+theorem Trace.compile_accepted {trace : Trace} {ctx : Context} {forced : List Level1.Appeal}
+    (guard : trace.guard ctx = true) (arities : TraceArities ctx) (facts : trace.contextFacts ctx)
+    (checked : ∀ proof ∈ forced, proof.checkTree ctx = true)
+    (available : ∀ f ∈ trace.forced, f ∈ forced.map Level1.Appeal.claim) :
+    ∃ proof, trace.compile forced = some proof ∧ Level1.level.Accepts ctx proof trace.formula :=
+  Proofs.compile_accepted guard arities facts checked available
+
+theorem compile_trace_lower {ctx : Context} {input : RuleAppeal} {trace : Trace}
+    (payload : input.payload = .compileTrace trace) (guard : input.sourceGuard ctx = true)
+    (arities : TraceArities ctx) (facts : trace.contextFacts ctx)
+    (checked : Level1.Appeal.checkForest ctx input.children = true) :
+    ∃ proof, trace.compile input.children = some proof ∧ input.lower ctx = some proof ∧
+      Level1.level.Accepts ctx proof input.conclusion :=
+  Proofs.compile_trace_lower payload guard arities facts checked
 
 end Silmaril.Milawa.Level8

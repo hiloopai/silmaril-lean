@@ -3,6 +3,7 @@ module
 public import Silmaril.Logic.Milawa.Level8.TraceStep.Defs
 public import Silmaril.Logic.Milawa.Level8.Inference.Thms
 import all Silmaril.Logic.Milawa.Level8.TraceStep.Defs
+import all Silmaril.Logic.Milawa.Level8.Inference.Defs
 
 public section
 
@@ -68,7 +69,7 @@ theorem weakening_witness {ctx : Context} {step : WeakeningStep} {child : Appeal
     (guard : step.sourceGuard ctx = true)
     (premise : Level1.level.Accepts ctx child step.child.formula) :
     Level1.level.Accepts ctx (step.witness child) step.target.formula := by
-  simp only [WeakeningStep.sourceGuard, Bool.and_eq_true, beq_iff_eq, and_assoc] at guard
+  simp only [WeakeningStep.sourceGuard, weakeningMatches, Bool.and_eq_true, beq_iff_eq, and_assoc] at guard
   obtain ⟨formed, _, left, right, mode, lhs, rhs⟩ := guard
   have box : step.child.box.formula = none := by simp [Hypbox.formula, left, right, clause]
   have childFormula : step.child.formula = relation step.target.iffp step.target.lhs step.target.rhs := by
@@ -84,7 +85,7 @@ theorem transitivity_witness {ctx : Context} {step : TransitivityStep} {first se
     (firstAccepted : Level1.level.Accepts ctx first step.first.formula)
     (secondAccepted : Level1.level.Accepts ctx second step.second.formula) :
     Level1.level.Accepts ctx (step.witness first second) step.target.formula := by
-  simp only [TransitivityStep.sourceGuard, Bool.and_eq_true, beq_iff_eq, and_assoc] at guard
+  simp only [TransitivityStep.sourceGuard, transitivityMatches, Bool.and_eq_true, beq_iff_eq, and_assoc] at guard
   obtain ⟨target, firstFormed, _, mode1, mode2, box1, box2, lhs, middle, rhs⟩ := guard
   have ⟨boxAndLhs, rhsWF⟩ := Bool.and_eq_true_iff.mp target
   have ⟨boxWF, lhsWF⟩ := Bool.and_eq_true_iff.mp boxAndLhs
@@ -171,5 +172,260 @@ theorem constant_contradiction_witness {ctx : Context} {step : ConstantContradic
       refine ⟨goal, _, rfl, ?_, close_hypbox neg related⟩
       simp [ConstantContradiction.witness, hBox, comparison]
       rfl
+
+theorem betaMatches_iff (lhs rhs : Term) :
+    betaMatches lhs rhs = true ↔ ∃ formals body actuals,
+      lhs = .lambda formals body actuals ∧ body.substitute (formals.zip actuals.toList) = rhs := by
+  cases lhs <;> simp [betaMatches]
+  case lambda formals body actuals =>
+    constructor
+    · intro matchRhs
+      exact ⟨formals, body, actuals, ⟨rfl, rfl, rfl⟩, matchRhs⟩
+    · rintro ⟨_, _, _, ⟨rfl, rfl, rfl⟩, matchRhs⟩
+      exact matchRhs
+
+theorem header_atbl_iff (ctx : Context) (h : TraceHeader) :
+    h.atbl ctx = true ↔ h.box.atbl ctx = true ∧ termAtbl ctx h.lhs = true ∧
+      termAtbl ctx h.rhs = true := by
+  simp [TraceHeader.atbl, Bool.and_eq_true, and_assoc]
+
+theorem mode_arity {ctx : Context} (arities : TraceArities ctx) (mode : Bool) :
+    ctx.hasArity (if mode then "IFF" else "EQUAL") 2 = true := by
+  cases mode
+  · exact arities.equal
+  · exact arities.iff
+
+private theorem if_term_atbl {ctx : Context} {a b c : Term} :
+    termAtbl ctx (ifTerm a b c) = true ↔
+      ctx.hasArity "IF" 3 = true ∧ termAtbl ctx a = true ∧ termAtbl ctx b = true ∧
+        termAtbl ctx c = true := by
+  simp [ifTerm, termAtbl, Term.wellFormed, Arguments.wellFormed, Arguments.length, functionName]
+
+private theorem not_term_atbl {ctx : Context} {a : Term}
+    (arity : ctx.hasArity "NOT" 1 = true) (wf : termAtbl ctx a = true) :
+    termAtbl ctx (notTerm a) = true := by
+  simpa [notTerm, termAtbl, Term.wellFormed, Arguments.wellFormed, Arguments.length, functionName,
+    arity] using wf
+
+private theorem reflexive_instance {ctx : Context} {a : Term}
+    (wf : termAtbl ctx a = true) (fact : pequalReflexivity ∈ ctx.axioms) :
+    Level1.level.Accepts ctx (axiomInstance pequalReflexivity [("X", a)]) (.pequal a a) :=
+  checked_axiomInstance fact rfl [("X", a)]
+    (by simp [substitutionOk, variableName, term_syntax_of_atbl wf]) (pequal_formed wf wf)
+
+theorem fail_witness {ctx : Context} {h : TraceHeader}
+    (arity : TraceArities ctx) (wf : h.atbl ctx = true)
+    (matching : LeafMethod.fail.guard h = true) (fact : relationReflexivity h.iffp ∈ ctx.theorems) :
+    Level1.level.Accepts ctx (failWitness h) h.formula := by
+  have same : h.lhs = h.rhs := by simpa [LeafMethod.guard] using matching
+  obtain ⟨boxWF, lhsWF, _⟩ := (header_atbl_iff ctx h).mp wf
+  have selected := mode_arity arity h.iffp
+  have result : Level1.level.Accepts ctx
+      (theoremInstance (relationReflexivity h.iffp) [("X", h.lhs)])
+      (relation h.iffp h.lhs h.lhs) :=
+    checked_theoremInstance fact (relation_formed selected rfl rfl) _
+      (by simp [substitutionOk, variableName, term_syntax_of_atbl lhsWF])
+      (relation_formed selected lhsWF lhsWF)
+  simpa [failWitness, TraceHeader.formula, ← same] using add_hypbox _ (hypbox_formed boxWF) result
+
+theorem beta_witness {ctx : Context} {h : TraceHeader}
+    (arity : TraceArities ctx) (wf : h.atbl ctx = true)
+    (matching : LeafMethod.beta.guard h = true) (facts : conversionFact ctx h.iffp) :
+    Level1.level.Accepts ctx (betaWitness h) h.formula := by
+  obtain ⟨boxWF, lhsWF, rhsWF⟩ := (header_atbl_iff ctx h).mp wf
+  obtain ⟨formals, body, args, lhs, result⟩ := (betaMatches_iff h.lhs h.rhs).mp matching
+  have beta : Level1.level.Accepts ctx (node .betaReduction (.pequal h.lhs h.rhs))
+      (.pequal h.lhs h.rhs) := by
+    rw [lhs] at lhsWF ⊢
+    exact beta_reduction lhsWF rhsWF result
+  exact add_hypbox _ (hypbox_formed boxWF)
+    (relation_from_pequal (common := none) (by simp) (mode_arity arity h.iffp)
+      lhsWF rhsWF facts beta)
+
+theorem if_witness {ctx : Context} {h condition selected : TraceHeader} {branch : IfBranch}
+    {test result : Appeal} (arity : TraceArities ctx) (targetWF : h.atbl ctx = true)
+    (testWF : condition.atbl ctx = true) (selectedWF : selected.atbl ctx = true)
+    (matching : ifMatches h branch condition selected = true) (facts : branch.facts ctx h.iffp)
+    (testOK : Level1.level.Accepts ctx test condition.formula)
+    (selectedOK : Level1.level.Accepts ctx result selected.formula) :
+    Level1.level.Accepts ctx (ifWitness h branch condition selected test result) h.formula := by
+  simp only [ifMatches, Bool.and_eq_true, beq_iff_eq, and_assoc] at matching
+  obtain ⟨testBox, selBox, testMode, selMode, testRhs, valueOk, lhs, rhs⟩ := matching
+  obtain ⟨boxWF, lhsWF, _⟩ := (header_atbl_iff ctx h).mp targetWF
+  have argWF := ((header_atbl_iff ctx condition).mp testWF).2.1
+  obtain ⟨_, selectedLhsWF, selectedRhsWF⟩ := (header_atbl_iff ctx selected).mp selectedWF
+  have commonWF := hypbox_formed boxWF
+  let p := h.box.formula
+  let arg := condition.lhs
+  let a := selected.lhs
+  let b := selected.rhs
+  let mode := h.iffp
+  let rel := relation mode a b
+  have modeArity := mode_arity arity mode
+  have relWF := relation_formed modeArity selectedLhsWF selectedRhsWF
+  have branchOK : Level1.level.Accepts ctx result (under p rel) := by
+    simpa [TraceHeader.formula, p, rel, mode, a, b, selBox, selMode] using selectedOK
+  have eqTest : Level1.level.Accepts ctx test (under p (relation true arg branch.conditionRhs)) := by
+    simpa [TraceHeader.formula, p, arg, testBox, testMode, testRhs] using testOK
+  rw [TraceHeader.formula, lhs, rhs]
+  cases branch with
+  | nil other =>
+    let root := ifTerm arg other a
+    let goal := relation mode root b
+    let testRel := relation true arg nilTerm
+    let sigma : Substitution := [("X1", arg), ("Y1", other), ("Z1", a), ("Z2", b)]
+    have rootWF : termAtbl ctx root = true := by simpa only [lhs, IfBranch.lhs] using lhsWF
+    have otherWF := (if_term_atbl.mp rootWF).2.2.1
+    have sigmaOK : substitutionOk sigma = true := by
+      simp [sigma, substitutionOk, variableName, arg, a, b, term_syntax_of_atbl argWF,
+        term_syntax_of_atbl otherWF, term_syntax_of_atbl selectedLhsWF,
+        term_syntax_of_atbl selectedRhsWF]
+    have goalWF := relation_formed modeArity rootWF selectedRhsWF
+    have schemaWF : (ifSpecialcaseSchema mode false).wellFormed ctx.hasArity = true :=
+      Bool.and_eq_true_iff.mpr ⟨relation_formed arity.iff rfl (show termAtbl ctx nilTerm = true from rfl),
+        Bool.and_eq_true_iff.mpr ⟨relation_formed modeArity rfl rfl,
+          relation_formed modeArity (if_term_atbl.mpr ⟨arity.ite, rfl, rfl, rfl⟩) rfl⟩⟩
+    have rule : Level1.level.Accepts ctx (theoremInstance (ifSpecialcaseSchema mode false) sigma)
+        (∼testRel ⋎ ∼rel ⋎ goal) :=
+      checked_theoremInstance facts.1 schemaWF sigma sigmaOK
+        (Bool.and_eq_true_iff.mpr ⟨relation_formed arity.iff argWF rfl,
+          Bool.and_eq_true_iff.mpr ⟨relWF, goalWF⟩⟩)
+    exact consume_checked p rel goal false branchOK
+      (consume_checked p testRel (∼rel ⋎ goal) false eqTest (add_hypbox p commonWF rule))
+  | truth other value =>
+    let root := ifTerm arg a other
+    let goal := relation mode root b
+    let testRel := relation true arg (.quote value)
+    let isNil := Formula.pequal (.quote value) nilTerm
+    let sigma : Substitution :=
+      [("X1", arg), ("X2", .quote value), ("Y1", a), ("Y2", b), ("Z1", other)]
+    have rootWF : termAtbl ctx root = true := by simpa only [lhs, IfBranch.lhs] using lhsWF
+    have otherWF := (if_term_atbl.mp rootWF).2.2.2
+    have sigmaOK : substitutionOk sigma = true := by
+      simp [sigma, substitutionOk, variableName, arg, a, b,
+        show (Term.quote value).syntaxOk = true from rfl,
+        term_syntax_of_atbl argWF, term_syntax_of_atbl otherWF, term_syntax_of_atbl selectedLhsWF,
+        term_syntax_of_atbl selectedRhsWF]
+    have goalWF := relation_formed modeArity rootWF selectedRhsWF
+    have schemaWF : (ifSpecialcaseSchema mode true).wellFormed ctx.hasArity = true :=
+      Bool.and_eq_true_iff.mpr ⟨relation_formed arity.iff rfl rfl,
+        Bool.and_eq_true_iff.mpr ⟨rfl,
+          Bool.and_eq_true_iff.mpr ⟨relation_formed modeArity rfl rfl,
+            relation_formed modeArity (if_term_atbl.mpr ⟨arity.ite, rfl, rfl, rfl⟩) rfl⟩⟩⟩
+    have rule : Level1.level.Accepts ctx (theoremInstance (ifSpecialcaseSchema mode true) sigma)
+        (∼testRel ⋎ isNil ⋎ ∼rel ⋎ goal) :=
+      checked_theoremInstance facts.1 schemaWF sigma sigmaOK
+        (Bool.and_eq_true_iff.mpr ⟨relation_formed arity.iff argWF rfl,
+          Bool.and_eq_true_iff.mpr ⟨rfl, Bool.and_eq_true_iff.mpr ⟨relWF, goalWF⟩⟩⟩)
+    have afterTest := consume_checked p testRel (isNil ⋎ ∼rel ⋎ goal) false eqTest
+      (add_hypbox p commonWF rule)
+    have different : value ≠ .nil := by simpa [IfBranch.valueOk] using valueOk
+    have ⟨equalFact, notTFact⟩ := facts.2 rfl
+    have nonNil := quote_non_nil arity.equal different equalFact notTFact
+    exact consume_checked p rel goal false branchOK
+      (consume_checked p isNil (∼rel ⋎ goal) true (add_hypbox p commonWF nonNil) afterTest)
+
+theorem not_witness {ctx : Context} {h child : TraceHeader} {premise : Appeal}
+    (arity : TraceArities ctx) (targetWF : h.atbl ctx = true) (childWF : child.atbl ctx = true)
+    (matching : notMatches h child = true) (facts : NotFacts ctx h.iffp child.rhs)
+    (premiseOK : Level1.level.Accepts ctx premise child.formula) :
+    Level1.level.Accepts ctx (notWitness h child premise) h.formula := by
+  simp only [notMatches, Bool.and_eq_true, beq_iff_eq, and_assoc] at matching
+  obtain ⟨sameBox, mode, lhs, rhs⟩ := matching
+  obtain ⟨boxWF, lhsWF, rhsWF⟩ := (header_atbl_iff ctx h).mp targetWF
+  obtain ⟨_, xWF, yWF⟩ := (header_atbl_iff ctx child).mp childWF
+  rw [lhs] at lhsWF
+  rw [rhs] at rhsWF
+  let p := h.box.formula
+  let x := child.lhs
+  let y := child.rhs
+  let related := relation true x y
+  let translated := Formula.pequal (notTerm x) (notTerm y)
+  let sigma : Substitution := [("X", x), ("Y", y)]
+  have commonWF := hypbox_formed boxWF
+  have known : Level1.level.Accepts ctx premise (under p related) := by
+    simpa [TraceHeader.formula, p, related, x, y, sameBox, mode] using premiseOK
+  have sigmaOK : substitutionOk sigma = true := by
+    simp [sigma, substitutionOk, variableName, x, y, term_syntax_of_atbl xWF,
+      term_syntax_of_atbl yWF]
+  have notYWF := not_term_atbl arity.not yWF
+  have schemaWF : notCongruence.wellFormed ctx.hasArity = true :=
+    Bool.and_eq_true_iff.mpr ⟨relation_formed arity.iff rfl rfl,
+      pequal_formed (not_term_atbl arity.not rfl) (not_term_atbl arity.not rfl)⟩
+  have rule : Level1.level.Accepts ctx (theoremInstance notCongruence sigma)
+      (∼related ⋎ translated) :=
+    checked_theoremInstance facts.2.1 schemaWF sigma sigmaOK
+      (Bool.and_eq_true_iff.mpr ⟨relation_formed arity.iff xWF yWF, pequal_formed lhsWF notYWF⟩)
+  let liftedProof := consume p related translated false premise
+    (addHypbox p (theoremInstance notCongruence sigma))
+  have lifted : Level1.level.Accepts ctx liftedProof (under p translated) :=
+    consume_checked p related translated false known (add_hypbox p commonWF rule)
+  apply (show ∀ {proof : Appeal},
+      Level1.level.Accepts ctx proof (under p (.pequal (notTerm x) (notResult y))) →
+        Level1.level.Accepts ctx (relationFromPequal p h.iffp (notTerm x) (notResult y) proof)
+          h.formula from fun checked => by
+    rw [TraceHeader.formula, lhs, rhs]
+    exact relation_from_pequal commonWF (mode_arity arity h.iffp) lhsWF rhsWF facts.1 checked)
+  show Level1.level.Accepts ctx _ _
+  by_cases tCase : y = truthTerm
+  · have ⟨notFact, tNotNil, trans⟩ := facts.2.2.1 tCase
+    have tNotNilProof := checked_axiom tNotNil rfl
+    have tWF : termAtbl ctx (notTerm truthTerm) = true := not_term_atbl arity.not rfl
+    have specialized : Level1.level.Accepts ctx (theoremInstance notWhenNotNil [("X", truthTerm)])
+        (.pequal truthTerm nilTerm ⋎ .pequal (notTerm truthTerm) nilTerm) :=
+      checked_theoremInstance notFact
+        (Bool.and_eq_true_iff.mpr ⟨rfl, pequal_formed (not_term_atbl arity.not rfl) rfl⟩)
+        _ rfl (Bool.and_eq_true_iff.mpr ⟨rfl, pequal_formed tWF rfl⟩)
+    have constant := consume_checked none (.pequal truthTerm nilTerm) _ true tNotNilProof specialized
+    have first : Level1.level.Accepts ctx liftedProof (under p (.pequal (notTerm x) (notTerm truthTerm))) := by
+      simpa only [translated, tCase] using lifted
+    have step := transitive_pequal commonWF lhsWF tWF rfl trans first
+      (add_hypbox p commonWF constant)
+    have isT : child.rhs = truthTerm := tCase
+    simpa only [notWitness, p, x, y, liftedProof, related, translated, sigma, isT, notResult,
+      ite_true] using step
+  · by_cases nilCase : y = nilTerm
+    · have ⟨notFact, refl, trans⟩ := facts.2.2.2 nilCase
+      have nilRefl := reflexive_instance (a := nilTerm) rfl refl
+      have nilWF : termAtbl ctx (notTerm nilTerm) = true := not_term_atbl arity.not rfl
+      have specialized : Level1.level.Accepts ctx (theoremInstance notWhenNil [("X", nilTerm)])
+          (literal nilTerm ⋎ .pequal (notTerm nilTerm) truthTerm) :=
+        checked_theoremInstance notFact
+          (Bool.and_eq_true_iff.mpr ⟨rfl, pequal_formed (not_term_atbl arity.not rfl) rfl⟩)
+          _ rfl (Bool.and_eq_true_iff.mpr ⟨rfl, pequal_formed nilWF rfl⟩)
+      have constant := consume_checked none (.pequal nilTerm nilTerm) _ false nilRefl specialized
+      have first : Level1.level.Accepts ctx liftedProof (under p (.pequal (notTerm x) (notTerm nilTerm))) := by
+        simpa only [translated, nilCase] using lifted
+      have step := transitive_pequal commonWF lhsWF nilWF rfl trans first
+        (add_hypbox p commonWF constant)
+      have isNil : child.rhs = nilTerm := nilCase
+      have isNotT : ¬child.rhs = truthTerm := tCase
+      simpa only [notWitness, p, x, y, liftedProof, related, translated, sigma, notResult,
+        ite_eq_right isNotT, ite_eq_left isNil] using step
+    · simpa only [notWitness, p, x, y, liftedProof, related, translated, sigma, notResult,
+        ite_eq_right (show child.rhs ≠ truthTerm from tCase),
+        ite_eq_right (show child.rhs ≠ nilTerm from nilCase)] using lifted
+
+theorem negative_if_witness {ctx : Context} {h : TraceHeader} {arg : Term}
+    (arity : TraceArities ctx) (targetWF : h.atbl ctx = true)
+    (matching : negativeIfMatches h arg = true) (facts : NegativeIfFacts ctx h.iffp) :
+    Level1.level.Accepts ctx (negativeIfWitness h arg) h.formula := by
+  obtain ⟨boxWF, lhsWF, rhsWF⟩ := (header_atbl_iff ctx h).mp targetWF
+  simp only [negativeIfMatches, Bool.and_eq_true, beq_iff_eq] at matching
+  obtain ⟨lhs, rhs⟩ := matching
+  rw [lhs] at lhsWF
+  rw [rhs] at rhsWF
+  have argWF := (if_term_atbl.mp lhsWF).2.1
+  have defWF : definitionOfNot.wellFormed ctx.hasArity = true :=
+    pequal_formed (not_term_atbl arity.not rfl) (if_term_atbl.mpr ⟨arity.ite, rfl, rfl, rfl⟩)
+  have unfolded : Level1.level.Accepts ctx (axiomInstance definitionOfNot [("X", arg)])
+      (.pequal (notTerm arg) (ifTerm arg nilTerm truthTerm)) :=
+    checked_axiomInstance facts.2.1 defWF _
+      (by simp [substitutionOk, variableName, term_syntax_of_atbl argWF]) (pequal_formed rhsWF lhsWF)
+  have commuted := commute_pequal rhsWF lhsWF facts.2.2 unfolded
+  rw [TraceHeader.formula, lhs, rhs]
+  exact add_hypbox _ (hypbox_formed boxWF)
+    (relation_from_pequal (common := none) (by simp) (mode_arity arity h.iffp)
+      lhsWF rhsWF facts.1 commuted)
 
 end Silmaril.Milawa.Level8.Proofs

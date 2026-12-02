@@ -1,37 +1,15 @@
 module
 
 public import Silmaril.Logic.Milawa.Level8.Witness.Defs
+public import Silmaril.Logic.Milawa.Level8.TraceStep.Thms
 public import Silmaril.Logic.Milawa.Level1.Thms
 public import Silmaril.Logic.Milawa.RulePremises.Thms
 import all Silmaril.Logic.Milawa.Level8.Witness.Defs
+import all Silmaril.Logic.Milawa.Level8.TraceStep.Defs
 
 public section
 
 namespace Silmaril.Milawa.Level8.Proofs
-
-private theorem betaMatches_iff (lhs rhs : Term) :
-    betaMatches lhs rhs = true ↔ ∃ formals body actuals,
-      lhs = .lambda formals body actuals ∧ body.substitute (formals.zip actuals.toList) = rhs := by
-  cases lhs <;> simp [betaMatches]
-  case lambda formals body actuals =>
-    constructor
-    · intro matchRhs
-      exact ⟨formals, body, actuals, ⟨rfl, rfl, rfl⟩, matchRhs⟩
-    · rintro ⟨_, _, _, ⟨rfl, rfl, rfl⟩, matchRhs⟩
-      exact matchRhs
-
-theorem trace_methodOk_iff (trace : Trace) : trace.methodOk = true ↔ trace.LeafMethod := by
-  by_cases fail : trace.method = "FAIL"
-  · simp [Trace.methodOk, Trace.LeafMethod, fail]
-  · by_cases beta : trace.method = "BETA-REDUCTION"
-    · simp [Trace.methodOk, Trace.LeafMethod, beta, betaMatches_iff]
-    · by_cases force : trace.method = "FORCE" <;> simp [Trace.methodOk, Trace.LeafMethod, fail, beta, force]
-
-theorem trace_guard_iff (trace : Trace) (ctx : Context) :
-    trace.guard ctx = true ↔
-      trace.box.atbl ctx = true ∧ termAtbl ctx trace.lhs = true ∧ termAtbl ctx trace.rhs = true ∧
-      trace.subtraces = [] ∧ trace.extras = .nil ∧ trace.LeafMethod := by
-  simp [Trace.guard, TraceHeader.atbl, trace_methodOk_iff, and_assoc]
 
 theorem negative_iff_guard_iff (trace : Eqtrace) (ctx : Context) (box : Hypbox) :
     trace.guard ctx box = true ↔ trace.method = "NEGATIVE-IFF" ∧ trace.iffp = true ∧
@@ -144,5 +122,110 @@ theorem accepts_iff {input : RuleAppeal} {ctx : Context} {f : Formula} :
   · rintro ⟨rfl, childrenOk, witness, found, accepted⟩
     have ⟨checked, root⟩ := Level1.accepts_iff.mp accepted
     simp [Level.Accepts, ruleLevel, RuleAppeal.lower, childrenOk, found, checked, root]
+
+theorem guard_header {trace : Trace} {ctx : Context} (guard : trace.guard ctx = true) :
+    trace.header.atbl ctx = true := by
+  cases trace <;> simp only [Trace.guard, Bool.and_eq_true, and_assoc] at guard <;> exact guard.1
+
+theorem mem_mergeForced (f : Formula) (left right : List Formula) :
+    f ∈ mergeForced left right ↔ f ∈ left ∨ f ∈ right := by
+  cases left <;> cases right <;> simp [mergeForced, or_assoc, or_left_comm]
+
+private theorem force_found {ctx : Context} {goal : Formula} {forced : List Level1.Appeal}
+    (checked : ∀ proof ∈ forced, proof.checkTree ctx = true)
+    (available : goal ∈ forced.map Level1.Appeal.claim) :
+    ∃ proof, (forced.find? fun appeal => appeal.claim == goal) = some proof ∧
+      Level1.level.Accepts ctx proof goal := by
+  induction forced with
+  | nil => simp at available
+  | cons head tail ih =>
+    by_cases here : head.claim = goal
+    · exact ⟨head, by simp [here], Level1.accepts_iff.mpr ⟨checked head (by simp), here⟩⟩
+    · have later : goal ∈ tail.map Level1.Appeal.claim := by
+        simpa [Ne.symm here] using available
+      obtain ⟨proof, found, accepted⟩ := ih (fun p mem => checked p (by simp [mem])) later
+      exact ⟨proof, by simp [here, found], accepted⟩
+
+theorem compile_accepted {trace : Trace} {ctx : Context} {forced : List Level1.Appeal}
+    (guard : trace.guard ctx = true) (arities : TraceArities ctx) (facts : trace.contextFacts ctx)
+    (checked : ∀ proof ∈ forced, proof.checkTree ctx = true)
+    (available : ∀ f ∈ trace.forced, f ∈ forced.map Level1.Appeal.claim) :
+    ∃ proof, trace.compile forced = some proof ∧ Level1.level.Accepts ctx proof trace.formula := by
+  induction trace with
+  | leaf h method =>
+    have ⟨wf, matching⟩ := Bool.and_eq_true_iff.mp guard
+    cases method with
+    | fail => exact ⟨_, rfl, failWitness_accepted arities wf matching facts⟩
+    | beta => exact ⟨_, rfl, betaWitness_accepted arities wf matching facts⟩
+    | force => exact force_found checked (available h.formula (by simp [Trace.forced]))
+  | transitivity h first second ihFirst ihSecond =>
+    simp only [Trace.guard, Bool.and_eq_true, and_assoc] at guard
+    obtain ⟨wf, firstGuard, secondGuard, matching⟩ := guard
+    have ⟨schema, firstFacts, secondFacts⟩ := facts
+    have firstWF := guard_header firstGuard
+    have secondWF := guard_header secondGuard
+    obtain ⟨left, foundLeft, checkedLeft⟩ := ihFirst firstGuard firstFacts
+      (fun f mem => available f ((mem_mergeForced f _ _).mpr (.inl mem)))
+    obtain ⟨right, foundRight, checkedRight⟩ := ihSecond secondGuard secondFacts
+      (fun f mem => available f ((mem_mergeForced f _ _).mpr (.inr mem)))
+    have stepGuard : (TransitivityStep.mk h first.header second.header).sourceGuard ctx = true := by
+      simp [TransitivityStep.sourceGuard, wf, firstWF, secondWF, matching]
+    exact ⟨_, by simp [Trace.compile, foundLeft, foundRight],
+      TransitivityStep.witness_accepted stepGuard (mode_arity arities h.iffp) schema
+        checkedLeft checkedRight⟩
+  | weakening h child ih =>
+    simp only [Trace.guard, Bool.and_eq_true, and_assoc] at guard
+    obtain ⟨wf, childGuard, matching⟩ := guard
+    have childWF := guard_header childGuard
+    obtain ⟨proof, found, accepted⟩ := ih childGuard facts available
+    have stepGuard : (WeakeningStep.mk h child.header).sourceGuard ctx = true := by
+      simp [WeakeningStep.sourceGuard, wf, childWF, matching]
+    exact ⟨_, by simp [Trace.compile, found], WeakeningStep.witness_accepted stepGuard accepted⟩
+  | specialIf h branch condition selected ihTest ihBranch =>
+    simp only [Trace.guard, Bool.and_eq_true, and_assoc] at guard
+    obtain ⟨wf, testGuard, branchGuard, matching⟩ := guard
+    have ⟨builderFacts, testFacts, branchFacts⟩ := facts
+    obtain ⟨test, testFound, testOK⟩ := ihTest testGuard testFacts
+      (fun f mem => available f ((mem_mergeForced f _ _).mpr (.inl mem)))
+    obtain ⟨result, resultFound, resultOK⟩ := ihBranch branchGuard branchFacts
+      (fun f mem => available f ((mem_mergeForced f _ _).mpr (.inr mem)))
+    exact ⟨_, by simp [Trace.compile, Trace.header, testFound, resultFound],
+      ifWitness_accepted arities wf (guard_header testGuard) (guard_header branchGuard) matching
+        builderFacts testOK resultOK⟩
+  | not h child extras ih =>
+    simp only [Trace.guard, Bool.and_eq_true, and_assoc] at guard
+    obtain ⟨wf, childGuard, matching⟩ := guard
+    have ⟨builderFacts, childFacts⟩ := facts
+    obtain ⟨proof, found, accepted⟩ := ih childGuard childFacts available
+    exact ⟨_, by simp [Trace.compile, Trace.header, found],
+      notWitness_accepted arities wf (guard_header childGuard) matching builderFacts accepted⟩
+  | negativeIf h arg =>
+    have ⟨wf, matching⟩ := Bool.and_eq_true_iff.mp guard
+    exact ⟨_, rfl, negativeIfWitness_accepted arities wf matching facts⟩
+
+private theorem checked_of_mem {ctx : Context} {proofs : List Level1.Appeal}
+    (checked : Level1.Appeal.checkForest ctx proofs = true) (proof : Level1.Appeal)
+    (mem : proof ∈ proofs) : proof.checkTree ctx = true := by
+  induction proofs with
+  | nil => simp at mem
+  | cons head tail ih =>
+    obtain ⟨first, rest⟩ := Bool.and_eq_true_iff.mp checked
+    rcases List.mem_cons.mp mem with rfl | later
+    · exact first
+    · exact ih rest later
+
+theorem compile_trace_lower {ctx : Context} {input : RuleAppeal} {trace : Trace}
+    (payload : input.payload = .compileTrace trace) (guard : input.sourceGuard ctx = true)
+    (arities : TraceArities ctx) (facts : trace.contextFacts ctx)
+    (checked : Level1.Appeal.checkForest ctx input.children = true) :
+    ∃ proof, trace.compile input.children = some proof ∧ input.lower ctx = some proof ∧
+      Level1.level.Accepts ctx proof input.conclusion := by
+  obtain ⟨_, _, traceGuard, root, ordered⟩ := (compile_trace_guard_iff input ctx trace payload).mp guard
+  obtain ⟨proof, found, accepted⟩ := compile_accepted traceGuard arities facts (checked_of_mem checked)
+    (fun f mem => by rw [ordered]; exact (mem_keepLast f _).mpr mem)
+  rw [← root] at accepted
+  obtain ⟨tree, claim⟩ := Level1.accepts_iff.mp accepted
+  exact ⟨proof, found, by simp [RuleAppeal.lower, RuleAppeal.candidate, checked, guard, payload,
+    found, tree, claim], accepted⟩
 
 end Silmaril.Milawa.Level8.Proofs
