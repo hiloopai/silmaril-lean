@@ -12,6 +12,7 @@ import check_packed_prefix_setters as packed
 import check_address_size as address_size
 import check_operation_mode as operation_mode
 import check_read_ip as read_ip
+import check_add_ip as add_ip
 from check_frontier_dependencies import AUDIT, check, encode, read_audit, root_selection
 
 
@@ -137,6 +138,19 @@ def test_read_ip():
     ], "READ-*IP", "READ-*IP fixture digest")
 
 
+def test_add_ip():
+    check_source_mutations(add_ip, [
+        ("query package", ("definitions", 0, 0, 0, 1), "ACL2", "ADD-TO-*IP declaration identity"),
+        ("quoted result tail", ("definitions", 0, 1, 0, 2, 2, 3, 2, 1), [1], "ADD-TO-*IP$INLINE"),
+        ("segment limit width", ("definitions", 0, 1, 0, 2, 3, 2, 1, 1, 1), 16, "ADD-TO-*IP$INLINE"),
+        ("CS limit index", ("definitions", 0, 1, 0, 2, 3, 2, 1, 2, 1, 1), 0, "ADD-TO-*IP$INLINE"),
+        ("canonical width", ("definitions", 1, 1, 1, 1), 64, "CANONICAL-ADDRESS-P$INLINE"),
+        ("XR field key", ("definitions", 3, 1, 1, 1, 2), "SEG-HIDDEN-ATTR", "SEG-HIDDEN-LIMITI$A"),
+        ("power base", ("definitions", 4, 1, 2, 2, 1, 1, 1), 3, "SIGNED-BYTE-P"),
+        ("power predecessor", ("definitions", 4, 1, 2, 2, 1, 2, 1, 1), 1, "SIGNED-BYTE-P"),
+    ], "ADD-TO-*IP", "ADD-TO-*IP fixture digest")
+
+
 if __name__ == "__main__":
     main()
     test_sib()
@@ -144,3 +158,4 @@ if __name__ == "__main__":
     test_address_size()
     test_operation_mode()
     test_read_ip()
+    test_add_ip()

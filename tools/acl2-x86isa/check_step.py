@@ -9,7 +9,7 @@ import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from check_dependencies import CORPUS, ROOT, STEP, check, require
-from check_x86_run import IF, LAMBDA, QUOTE, formals, is_symbol, symbol
+from check_x86_run import IF, LAMBDA, NIL, QUOTE, formals, is_symbol, symbol
 
 
 SOURCE = ROOT / "Silmaril/Logic/ACL2/X86Step/Source.lean"
@@ -23,6 +23,18 @@ def name(parts):
 
 def names(items):
     return "[" + ", ".join(map(name, items)) + "]"
+
+
+def literal(value):
+    if type(value) is int:
+        return f".integer ({value})"
+    if is_symbol(value):
+        return f".symbol {name(symbol(value))}"
+    require(isinstance(value, list) and value, f"unsupported step quotation {value!r}")
+    tail = literal(NIL)
+    for item in reversed(value):
+        tail = f".cons ({literal(item)}) ({tail})"
+    return tail
 
 
 def term(node, indent="  "):
@@ -46,10 +58,7 @@ def term(node, indent="  "):
     callee = symbol(operator)
     if callee == QUOTE:
         value, = actuals
-        if type(value) is int:
-            return f".quote (.integer ({value}))"
-        require(is_symbol(value), f"unsupported step quotation {value!r}")
-        return f".quote (.symbol {name(symbol(value))})"
+        return f".quote ({literal(value)})"
     if callee == IF:
         require(len(actuals) == 3, "IF arity mismatch")
         return ".ite\n" + children(actuals)

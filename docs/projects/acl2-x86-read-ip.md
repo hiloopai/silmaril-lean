@@ -36,13 +36,12 @@ noninteger objects. [Persistent RIP read](acl2-x86-logical-schema.md#persistent-
 
 Only `X86ISA::READ-*IP$INLINE/2` leaves the frontier, taking it from
 10 to 9. The step and run equations and `X86-RUN-HALTED` retain their
-all-object domain with the other bindings supplied. `ADD-TO-*IP$INLINE/4`
-remains external. Its checked equation still needs the
-`SEG-HIDDEN-LIMITI` reader, the canonical-address predicate, and the
-logical multiple-value success and error cases. This slice covers a
-logical query and its width conversions. Instruction execution and
-raw stobj correspondence are outside its scope.
-[Exact Lean frontier][frontier] · [Pointer addition source][add]
+all-object domain with the other bindings supplied. The subsequent
+logical pointer addition uses the 32-bit conversion for its segment
+limit and checks the canonical-address predicate and two-element
+result. Instruction execution and raw stobj correspondence are
+outside these proofs.
+[Exact Lean frontier][frontier] · [Pointer addition](acl2-x86-add-ip.md)
 
 ## Reproduce
 
@@ -64,7 +63,6 @@ python3 -I tools/acl2-x86isa/check_closure_dependencies.py --lean
 ```
 
 [read]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/x86isa/machine/decoding-and-spec-utils.lisp#L134
-[add]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/x86isa/machine/decoding-and-spec-utils.lisp#L201
 [widths]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/x86isa/utils/utilities.lisp#L290
 [fixture]: ../../corpus/acl2/x86-read-ip/acl2-8.7.json
 [thms]: ../../Silmaril/Logic/ACL2/X86Run/WithStep/ReadIp/Thms.lean

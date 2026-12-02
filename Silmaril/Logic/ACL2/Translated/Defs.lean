@@ -9,14 +9,17 @@ namespace Silmaril.Logic.ACL2.Translated
 
 open CategoryTheory Standard
 
-/-- Quoted integers and resolved symbols in this translated fragment. -/
+/-- Quoted integers, resolved symbols, and conses of those literals. -/
 inductive Literal where
   | integer (value : Int)
   | symbol (name : Name)
+  | cons (head tail : Literal)
 
 def Literal.value? : Literal → Option Object
   | .integer value => some (.integer value)
   | .symbol name => (Symbol.ofName? name).map Object.symbol
+  | .cons head tail => do
+      pure (.cons (← head.value?) (← tail.value?))
 
 mutual
   /-- Translated terms preserve the order of both lambda formals and actuals. -/

@@ -8,6 +8,7 @@ public import Silmaril.Logic.ACL2.X86Run.WithStep.PackedSetters.Defs
 public import Silmaril.Logic.ACL2.X86Run.WithStep.AddressSize.Defs
 public import Silmaril.Logic.ACL2.X86Run.WithStep.OperationMode.Defs
 public import Silmaril.Logic.ACL2.X86Run.WithStep.ReadIp.Defs
+public import Silmaril.Logic.ACL2.X86Run.WithStep.AddIp.Defs
 public import Silmaril.Logic.ACL2.Standard.BitSelection.Defs
 public import Silmaril.Logic.ACL2.Standard.FixedWidth.Defs
 public import Silmaril.Logic.ACL2.Standard.Pure.Defs
@@ -58,6 +59,9 @@ def fixedBinding (name : Name) (arity : Nat) : Option ((Fin arity â†’ Object) â†
     if name = partSelectLowHighName then some (fun args => (args 0).partSelectLowHigh (args 1) (args 2))
     else if name = AddressSize.selectName then some (fun args => AddressSize.select (args 0) (args 1) (args 2))
     else Pure.binding name 3
+  | 4 =>
+    if name = AddIp.addName then some (fun args => AddIp.add (args 0) (args 1) (args 2) (args 3))
+    else Pure.binding name 4
   | k => Pure.binding name k
 
 /-- Entries supplied by the checked record readers and pure object helpers. -/

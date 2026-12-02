@@ -1,7 +1,7 @@
 # Checked bindings for the logical x86 step frontier
 
 `Silmaril.Logic.ACL2.X86Run.WithStep.Frontier.machineBindings` takes a total
-interpretation of 9 remaining declarations. It completes the original
+interpretation of 8 remaining declarations. It completes the original
 33-entry interpretation before supplying it to the existing step/run
 composition. The checked step body and the run's recursive admission are
 reused in the same admitted model.
@@ -19,6 +19,7 @@ reused in the same admitted model.
 | `X86ISA::!MS` | 2 | Total persistent MS writer with a NIL default |
 | `X86ISA::!VEX-PREFIXES->BYTE0$INLINE` | 2 | Replace bits 0–7 of the fixed 24-bit container |
 | `X86ISA::!VEX-PREFIXES->BYTE1$INLINE` | 2 | Replace bits 8–15 of the fixed 24-bit container |
+| `X86ISA::ADD-TO-*IP$INLINE` | 4 | Logical pointer addition with canonical and segment-limit branches |
 | `X86ISA::APP-VIEW` | 1 | Total logical persistent-record reader |
 | `X86ISA::ENABLE-PERIPHERALS` | 1 | Total persistent Boolean reader |
 | `X86ISA::FAULT` | 1 | Checked logical record read |
@@ -104,9 +105,13 @@ state object. It reuses RIP and the CS.D projection, with separate
 `N16` and `N32` equations for the compatibility branch.
 [Pointer read and width equations](acl2-x86-read-ip.md)
 
-`installed_exact` checks the twenty-four pairs in the table against the pinned
-step frontier. `remaining_entries_exact` lists the precise 9 pairs left
-after installing the pointer read on the 10-root frontier.
+`addIp_agrees` checks the translated pointer sum, canonical and segment
+bounds, and the logical two-element result on every standard object.
+[Pointer addition and result equations](acl2-x86-add-ip.md)
+
+`installed_exact` checks the twenty-five pairs in the table against the pinned
+step frontier. `remaining_entries_exact` lists the precise 8 pairs left
+after installing pointer addition on the 9-root frontier.
 `remaining_iff` relates the remaining arity declarations to the original
 manifest with the installed pairs removed. `extend_of_remaining` preserves
 the supplied interpretation of each remaining entry.
@@ -115,7 +120,7 @@ the supplied interpretation of each remaining entry.
 [Frontier theorems][thms]
 
 The step defining equation, the original recursive run equation, and the
-exported `X86-RUN-HALTED` sentence hold for any interpretation of the 9
+exported `X86-RUN-HALTED` sentence hold for any interpretation of the 8
 remaining entries in the same specialized model. Those entries include
 `X86ISA::GET-PREFIXES` and dispatcher calls. Their
 semantics, execution and raw stobj correspondence are outside this slice.

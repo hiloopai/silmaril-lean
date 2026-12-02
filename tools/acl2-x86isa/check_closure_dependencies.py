@@ -241,6 +241,7 @@ def check_lean(roots):
     installed.add(("X86ISA", "SELECT-ADDRESS-SIZE$INLINE", 3))
     installed.add(("X86ISA", "X86-OPERATION-MODE", 1))
     installed.add(("X86ISA", "READ-*IP$INLINE", 2))
+    installed.add(("X86ISA", "ADD-TO-*IP$INLINE", 4))
     require(installed <= {(*symbol(ident), arity) for ident, arity in roots},
             "an installed operation is missing from the historical snapshot")
     current = [row for row in roots if (*symbol(row[0]), row[1]) not in installed]
