@@ -483,6 +483,9 @@ def emitImport (root : Name) (input : ByteArray) (mode : Mode) (requests : Array
     | .error msg => throwError msg
   let ctx := { root, input, source := mkConst (root ++ `source), mode }
   let action := (publishDocument plan requests).run ctx
-  action.run' {}
+  -- The elaborator performs many bounded checks in one command. Scale its
+  -- aggregate budget without changing the options used for kernel declarations.
+  withTheReader Core.Context (fun core =>
+    { core with maxHeartbeats := core.maxHeartbeats * (1 + input.size / 4096) }) (action.run' {})
 
 end Silmaril.Formats.Dasl.Json.Elab
