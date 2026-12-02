@@ -5,6 +5,7 @@ meta import Silmaril.Logic.Milawa.Defs
 meta import Silmaril.Logic.Milawa.Level1.Defs
 meta import Silmaril.Logic.Milawa.Level8.Defs
 meta import Silmaril.Logic.Milawa.Level8.Inference.Defs
+meta import Silmaril.Logic.Milawa.Level8.Ground.Evaluator.Defs
 meta import Silmaril.Logic.Milawa.Level8.Ground.Defs
 meta import Silmaril.Logic.Milawa.Level8.Ground.Thms
 
@@ -51,6 +52,8 @@ private def trace (lhs rhs : Term) (depth : Nat) (iffp : Bool := false)
 #guard eval ctx 1 (num 1) == some (.nat 1)
 private def arithmetic : Term := call "-" [call "+" [num 7, num 2], call "-" [num 5, num 2]]
 #guard checks ctx (trace arithmetic (num 6) 1)
+#guard recognizes ctx 1 arithmetic (num 6) false
+#guard !recognizes ctx 1 arithmetic (num 6) true
 #guard !(trace arithmetic (num 0) 1).sourceGuard ctx
 #guard checks ctx (trace (call "CDR" [num 0]) nilTerm 1)
 
@@ -130,6 +133,7 @@ private def box : Hypbox := ⟨[.var "A", truthTerm], [.var "B"]⟩
 #print axioms EvaluatedArguments.run
 #print axioms eval
 #print axioms Evaluation.appeal_accepted
+#print axioms Step.sourceGuard_fields
 #print axioms Step.sourceGuard_iff
 #print axioms Step.Result.appeal_accepted
 #print axioms proofFacts_of_guard

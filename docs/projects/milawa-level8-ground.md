@@ -68,7 +68,11 @@ and wraps the relation in the exact existing `Hypbox.formula` when present.
 `Ground.level_refines` and `Ground.level_contract` expose same-context
 refinement and derivability for the local level. The isolated Ground
 modules can be cherry-picked onto the integration branch independently of
-other trace methods. A recursive caller can construct
+other trace methods. The recursive guard can import
+`Silmaril.Logic.Milawa.Level8.Ground.Evaluator.Defs`, which depends only on
+Level 1. It combines `Ground.recognizes ctx depth lhs rhs iffp` with the
+existing header arity check. `Ground.Step.sourceGuard_fields` proves
+this is the same check as `Step.sourceGuard`. The compiler can construct
 `Ground.Step.mk header depth`, use `step.sourceGuard ctx` as its local
 guard and add no forced formulas for that leaf. Under `Ground.ProofFacts
 ctx`, the successful `step.evaluate ctx` result supplies
