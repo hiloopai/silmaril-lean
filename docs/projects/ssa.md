@@ -2289,7 +2289,12 @@ The continuation cannot jump back to its own label.
     (`compileReachable_tree`, raw `Primitive` trees) is not proved; the
     choice models run in `CObs` over carriers in `Type`, while `denote_tree`
     relates `Tree` models over carriers in `Type (w + 1)`, and unconstrained
-    raw interpretations are not models of `ValidAt`.
+    raw interpretations are not models of `ValidAt`. First stage towards it
+    (`PureAtom.RawChoice`): `choicePrimitive pe ch`, a raw primitive over
+    erased atoms carrying codes, answers a declared-pure call on an encoded
+    typed argument with the encoded answer of `choiceModel pe ch` and no
+    event (`prim_pure`), and any other call by one free request event with
+    the instruction and argument, matching `pending` (`prim_effectful`).
     Loops certified by finite unfolding (`ANF.Unfold`): two LetIter
     programs, each related by a native LetIter equation (finitely many
     `fixpoint` unfoldings with the residual loop in a dead branch) to the
