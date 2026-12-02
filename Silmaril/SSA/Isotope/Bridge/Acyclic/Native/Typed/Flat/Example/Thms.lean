@@ -17,6 +17,9 @@ import Silmaril.Proofs.SSA.Isotope.Bridge.Acyclic.Native.Typed.Flat.Example
   table at the compiled endpoints (soundness of their equal compiled terms).
 - `jump12_not_valid`: swapping the two requests is not valid (through
   `entryEndpoint_validAt_iff` and `EffectExample.order_separates_native`).
+- `jump12_runs`, `jump12_not_runs`: the same two facts as typed observations
+  of the compiled derivations in the admissible choice models
+  (`entryEndpoint_validAt_iff_choiceRuns`).
 -/
 
 public section
@@ -52,5 +55,11 @@ theorem jump12_tree {Events : Type → Type} {α : Type} (raw : Primitive Events
 theorem jump12_valid : (entryEndpoint w12 r12).ValidAt false (entryEndpoint ws rs) := valid_proof
 
 theorem jump12_not_valid : ¬ (entryEndpoint w12 r12).ValidAt false (entryEndpoint w21 r21) := not_valid_proof
+
+theorem jump12_runs : LetCase.Structural.Finite.Stop.PureAtom.ChoiceRuns (false : Bool)
+    (compileReachable w12 r12).toLetCase.2 (compileReachable ws rs).toLetCase.2 := runs_proof
+
+theorem jump12_not_runs : ¬ LetCase.Structural.Finite.Stop.PureAtom.ChoiceRuns (false : Bool)
+    (compileReachable w12 r12).toLetCase.2 (compileReachable w21 r21).toLetCase.2 := not_runs_proof
 
 end Silmaril.Isotope.LambdaSSA.Acyclic.FlatLetCase.FlatExample

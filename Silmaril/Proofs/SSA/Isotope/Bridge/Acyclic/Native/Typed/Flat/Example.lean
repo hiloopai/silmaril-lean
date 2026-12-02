@@ -79,4 +79,12 @@ theorem not_valid_proof : ¬ (entryEndpoint w12 r12).ValidAt false (entryEndpoin
     ((Refinement.equiv LetCase.Structural.Finite.Stop.PureAtom.EffectExample.nest12_bind).trans
       (unpacked.trans (.equiv nest21_bind.symm)))
 
+theorem runs_proof : LetCase.Structural.Finite.Stop.PureAtom.ChoiceRuns (false : Bool)
+    (compileReachable w12 r12).toLetCase.2 (compileReachable ws rs).toLetCase.2 :=
+  (entryEndpoint_validAt_iff_choiceRuns pureInhabited_proof w12 r12 ws rs).mp valid_proof
+
+theorem not_runs_proof : ¬ LetCase.Structural.Finite.Stop.PureAtom.ChoiceRuns (false : Bool)
+    (compileReachable w12 r12).toLetCase.2 (compileReachable w21 r21).toLetCase.2 :=
+  fun h => not_valid_proof ((entryEndpoint_validAt_iff_choiceRuns pureInhabited_proof w12 r12 w21 r21).mpr h)
+
 end Silmaril.Isotope.LambdaSSA.Acyclic.FlatLetCase.FlatExample

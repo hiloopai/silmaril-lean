@@ -2280,7 +2280,16 @@ The continuation cannot jump back to its own label.
     is `AbortEquiv` of the compiled terms (`entryEndpoint_validAt_iff`); the
     two domains are separate statements, and no reflection from erased runs
     nor completeness for reachable cycles is claimed. `FlatExample` uses rows
-    with a nonzero entry label and an unreachable self-loop.
+    with a nonzero entry label and an unreachable self-loop. The typed
+    observation criterion `entryEndpoint_validAt_iff_choiceRuns` states
+    endpoint validity as equal runs of the compiled derivations in the
+    admissible choice models (`ChoiceRuns`), and `entryEndpoint_valid_iff`
+    specializes to the existing `Endpoint.Valid` without declared-pure
+    primitives. Gap: reflection from the packed erased flat observations
+    (`compileReachable_tree`, raw `Primitive` trees) is not proved; the
+    choice models run in `CObs` over carriers in `Type`, while `denote_tree`
+    relates `Tree` models over carriers in `Type (w + 1)`, and unconstrained
+    raw interpretations are not models of `ValidAt`.
     Loops certified by finite unfolding (`ANF.Unfold`): two LetIter
     programs, each related by a native LetIter equation (finitely many
     `fixpoint` unfoldings with the residual loop in a dead branch) to the
