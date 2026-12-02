@@ -44,6 +44,22 @@ example (bindings : Bindings) :
     decide (Status.appView state = result)) = true
   decide +kernel
 
+private def ripSymbol : X86Step.frontier.Symbol 1 := ⟨Status.Rip.readName, by decide⟩
+
+example : (fixedBinding ⟨"ACL2", "RIP"⟩ 1).isNone = true := rfl
+example : (fixedBinding ⟨"X86ISA", "RIP$A"⟩ 1).isNone = true := rfl
+example : (fixedBinding Status.Rip.readName 2).isNone = true := rfl
+example : remaining.arity Status.Rip.readName = none := by decide
+
+example (bindings : Bindings) : Status.Rip.Source.readObservations.all (fun (state, result) =>
+    decide (extend bindings ripSymbol (fun _ => state) = result)) = true := by
+  change Status.Rip.Source.readObservations.all (fun (state, result) =>
+    decide (Status.Rip.read state = result)) = true
+  decide +kernel
+
+example : Status.Rip.Source.fixObservations.all (fun (value, fixed, readBack) =>
+    decide (Status.Rip.fix value = fixed ∧ fixed = readBack)) = true := by decide +kernel
+
 example : [enablePeripheralsName, handleExceptionsName].all (fun name =>
     (fixedBinding ⟨"ACL2", name.symbol⟩ 1).isNone &&
     (fixedBinding name 2).isNone && (remaining.arity name).isNone) = true := by decide
@@ -143,7 +159,7 @@ run_elab do
   let declarations := #[``fixedBinding, ``extend, ``machineBindings, ``installed_exact, ``remaining_entries_exact,
     ``remaining_exact, ``remaining_iff, ``remaining_count,
     ``extend_of_fixed, ``extend_of_remaining, ``fault_agrees, ``ms_agrees, ``appView_agrees, ``enablePeripherals_agrees, ``handleExceptions_agrees, ``inhibitInterrupts_agrees, ``inhibitWriter_agrees, ``msWriter_agrees,
-    ``partSelectLowHigh_agrees, ``prefixesAdr_agrees, ``prefixesNum_agrees, ``prefixesNxt_agrees,
+    ``partSelectLowHigh_agrees, ``prefixesAdr_agrees, ``prefixesNum_agrees, ``prefixesNxt_agrees, ``rip_agrees,
     ``step_defining_equation, ``run_equation_holds, ``halted_holds]
   let reader := #[
     ``Status.appView,
@@ -180,10 +196,15 @@ run_elab do
   let msWriter := #[``Status.MsWriter.write, ``Status.MsWriter.fixCase_equation, ``Status.MsWriter.selectedFix_equation,
     ``Status.MsWriter.writeA_equation_of_fix, ``Status.MsWriter.writeA_equation,
     ``Status.MsWriter.write_equation, ``Status.MsWriter.write_nil_of_rejected]
-  for declaration in declarations ++ reader ++ booleanReaders ++ update ++ writer ++ msWriter do
+  let rip := #[``Status.Rip.read, ``Status.Rip.read_equation, ``Status.Rip.readA_equation,
+    ``Status.Rip.read_of_rejected, ``Status.Rip.accepts_iff, ``Status.Rip.fix,
+    ``Status.Rip.ifix_equation, ``Status.Rip.logapp_equation, ``Status.Rip.logext_equation,
+    ``Status.Rip.fix_equation, ``Status.Rip.fix_of_noninteger]
+  let audited := declarations ++ reader ++ booleanReaders ++ update ++ writer ++ msWriter ++ rip
+  for declaration in audited do
     for axiomName in ← Lean.collectAxioms declaration do
       unless allowed.contains axiomName do
         throwError "{declaration} depends on unapproved axiom {axiomName}"
-  Lean.logInfo m!"ACL2 X86-RUN reduced frontier: audited {declarations.size + reader.size + booleanReaders.size + update.size + writer.size + msWriter.size} declarations"
+  Lean.logInfo m!"ACL2 X86-RUN reduced frontier: audited {audited.size} declarations"
 
 end Silmaril.Logic.ACL2.X86Run.WithStep.Frontier.Tests

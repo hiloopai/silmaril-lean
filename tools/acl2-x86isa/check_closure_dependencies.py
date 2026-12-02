@@ -232,7 +232,7 @@ def read_graph(data):
 
 def check_lean(roots):
     # Preserve the native snapshot and compare its ordered residual projection.
-    readers = ("APP-VIEW", "ENABLE-PERIPHERALS", "HANDLE-EXCEPTIONS", "INHIBIT-INTERRUPTS-ONE-INSTRUCTION")
+    readers = ("APP-VIEW", "ENABLE-PERIPHERALS", "HANDLE-EXCEPTIONS", "INHIBIT-INTERRUPTS-ONE-INSTRUCTION", "RIP")
     installed = {("X86ISA", name, 1) for name in readers}
     installed.update({("X86ISA", "!INHIBIT-INTERRUPTS-ONE-INSTRUCTION", 2), ("X86ISA", "!MS", 2)})
     require(installed <= {(*symbol(ident), arity) for ident, arity in roots},

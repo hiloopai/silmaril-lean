@@ -252,6 +252,27 @@ persistent writer; the remaining bindings and raw stobj
 correspondence are outside this admission.
 [Writer equations][ms-writer-thms] · [Native fixture][ms-writer-fixture]
 
+### Persistent RIP reader
+
+`RIP/1` calls `RIP$A/1`, whose logical body is `XR :RIP NIL X86$A`.
+The checked field predicate accepts integers in `[-2^47, 2^47)`.
+The reader uses the existing ordered lookup and record repair, with
+integer zero as the default. Native and Lean observations cover both
+signed endpoints, out-of-range and noninteger entries, and a valid
+entry spine with an improper tail that still reads its stored value.
+
+The native `X86-ELEM-FIX` branch for writes is `LOGEXT 48 (IFIX X)`.
+The selected fix expands to the low 47 bits combined with the sign
+selected by bit 47. The typed equations cover `IFIX`, `LOGEXT`,
+and `LOGAPP`, reusing the standard bit operations. The fix sends every
+noninteger to zero. Native comparisons cover both signed wrap points,
+multiples of `2^48`, and off-guard inputs. The read equation itself
+uses record repair and lookup. Only public `X86ISA::RIP/1` is installed,
+leaving 17 roots. The step and run equations and `X86-RUN-HALTED` retain
+their all-object domain. This slice checks the persistent logical reader
+and selected fix, with raw stobj correspondence outside its scope.
+[Reader and fix equations][rip-thms] · [Native fixture][rip-fixture]
+
 ## Reproduce
 
 Use the pinned SBCL ACL2 build and `machine/x86` certificate from the
@@ -291,6 +312,10 @@ python3 -I tools/acl2-x86isa/check_ms_writer.py --checkout "$acl2_source" --emit
 python3 -I tools/acl2-x86isa/check_ms_writer.py --checkout "$acl2_source" --emit "$work/ms-writer-second.json"
 cmp "$work/ms-writer-first.json" "$work/ms-writer-second.json"
 cmp "$work/ms-writer-first.json" corpus/acl2/x86-logical-schema/ms-writer-8.7.json
+python3 -I tools/acl2-x86isa/check_rip_reader.py --checkout "$acl2_source" --emit "$work/rip-first.json"
+python3 -I tools/acl2-x86isa/check_rip_reader.py --checkout "$acl2_source" --emit "$work/rip-second.json"
+cmp "$work/rip-first.json" "$work/rip-second.json"
+cmp "$work/rip-first.json" corpus/acl2/x86-logical-schema/rip-reader-8.7.json
 python3 -I tests/acl2/check_logical_schema.py
 lake build --wfail +Silmaril.Logic.ACL2.X86Schema.Tests +Silmaril.Logic.ACL2.Standard.FixedLayout.Tests +Silmaril.Logic.ACL2.X86Run.WithStep.Frontier.Tests
 ```
@@ -329,3 +354,5 @@ the repository's three-axiom ceiling.
 [writer-fixture]: ../../corpus/acl2/x86-logical-schema/inhibit-writer-8.7.json
 [ms-writer-thms]: ../../Silmaril/Logic/ACL2/X86Run/Status/MsWriter/Thms.lean
 [ms-writer-fixture]: ../../corpus/acl2/x86-logical-schema/ms-writer-8.7.json
+[rip-thms]: ../../Silmaril/Logic/ACL2/X86Run/Status/Rip/Thms.lean
+[rip-fixture]: ../../corpus/acl2/x86-logical-schema/rip-reader-8.7.json

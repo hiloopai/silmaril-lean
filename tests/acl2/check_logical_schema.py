@@ -12,6 +12,7 @@ import check_app_view_reader as reader
 import check_boolean_readers as boolean_readers
 import check_inhibit_writer as inhibit_writer
 import check_ms_writer as ms_writer
+import check_rip_reader as rip_reader
 from check_logical_schema import FIXTURE, NIL, SOURCE, TRUTH, check, read_pinned, render_source, sym
 
 
@@ -214,6 +215,34 @@ def test_ms_writer():
         print(f"Rejected MS writer {label} mutation")
 
 
+def test_rip_reader():
+    data = rip_reader.FIXTURE.read_bytes()
+    document = rip_reader.read_pinned(data)
+    assert rip_reader.SOURCE.read_text(encoding="utf-8") == rip_reader.generate(document)
+    mutations = [
+        ("wrapper target", ("definitions", 0, 1, 0, 2), "MS$A", "public RIP body"),
+        ("scalar key", ("definitions", 1, 1, 1, 1, 2), "MS", "logical RIP body"),
+        ("scalar index", ("definitions", 1, 1, 2, 1), 0, "logical RIP body"),
+        ("signed width", ("fix", 2, 1, 1), 64, "RIP fix body"),
+        ("fix coercion", ("fix", 2, 2, 0, 2), "NFIX", "RIP fix body"),
+    ]
+    for label, path, value, expected in mutations:
+        changed = deepcopy(document)
+        parent = changed
+        for index in path[:-1]:
+            parent = parent[index]
+        assert parent[path[-1]] != value, label
+        parent[path[-1]] = value
+        reject(rip_reader.check, changed, expected)
+        reject(rip_reader.read_pinned, json.dumps(changed).encode(), "fixture digest")
+        print(f"Rejected RIP reader {label} mutation")
+
+    changed = deepcopy(document)
+    changed["definitions"][2][1] = [sym("COMMON-LISP", "QUOTE"), 0]
+    reject(rip_reader.check, changed, "pinned translated body for ('ACL2', 'LOGEXT')")
+    print("Rejected RIP reader LOGEXT body mutation")
+
+
 if __name__ == "__main__":
     main()
     test_app_view()
@@ -222,3 +251,4 @@ if __name__ == "__main__":
     test_inhibit_reader()
     test_inhibit_writer()
     test_ms_writer()
+    test_rip_reader()

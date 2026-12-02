@@ -144,3 +144,36 @@
                    collect (list value object (c3-schema-logical-call writer (list value object) world))))
        out)
       (terpri out))))
+
+(defun c3-export-rip-reader (source output)
+  (let* ((state *the-live-state*)
+         (world (w state))
+         (reader 'x86isa::rip$a)
+         (writer 'x86isa::!rip$a)
+         (names '(x86isa::rip x86isa::rip$a acl2::logext acl2::logapp acl2::ifix
+                  logbitp acl2::signed-byte-p acl2::integer-range-p))
+         (min (- (expt 2 47)))
+         (max (1- (expt 2 47)))
+         (stored-min (list (list (cons '(:rip) min)))))
+    (c3-logical-certificate source state)
+    (with-open-file (out output :direction :output :if-exists :error :external-format :utf-8)
+      (c3-json-term
+       (list (loop for name in names
+                   collect (list (c3-schema-signature name world) (c3-schema-body name world)
+                                 (guard name t world)))
+             (c3-schema-fix-branch world :rip)
+             (loop for object in
+                   (list nil 7 stored-min (list (list (cons '(:rip) max)))
+                         (list (list (cons '(:rip) (1- min))))
+                         (list (list (cons '(:rip) (1+ max))))
+                         '((((:rip) . 1/2))) '((((:rip) . 0)))
+                         (cons (car stored-min) :bad))
+                   collect (list object (c3-schema-logical-call reader (list object) world)))
+             (loop for value in
+                   (list min max (1- min) (1+ max) (expt 2 48) (- (expt 2 48))
+                         0 -1 1/2 :bad (cons 1 2))
+                   for fixed = (c3-schema-logical-call 'x86isa::x86-elem-fix (list :rip value) world)
+                   for stored = (c3-schema-logical-call writer (list value nil) world)
+                   collect (list value fixed (c3-schema-logical-call reader (list stored) world))))
+       out)
+      (terpri out))))
