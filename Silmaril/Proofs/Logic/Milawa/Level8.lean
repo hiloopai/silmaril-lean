@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Logic.Milawa.Level8.Witness.Defs
 public import Silmaril.Logic.Milawa.Level8.TraceStep.Thms
+public import Silmaril.Logic.Milawa.Level8.Inference.Thms
 public import Silmaril.Logic.Milawa.Level8.EqTrace.Thms
 public import Silmaril.Logic.Milawa.Level1.Thms
 public import Silmaril.Logic.Milawa.RulePremises.Thms
@@ -12,25 +13,50 @@ public section
 
 namespace Silmaril.Milawa.Level8.Proofs
 
-theorem negative_iff_guard_iff (trace : Eqtrace) (ctx : Context) (box : Hypbox) :
-    trace.guard ctx box = true ↔ trace.method = "NEGATIVE-IFF" ∧ trace.iffp = true ∧
-      trace.subtraces = [] ∧ trace.lhs = nilTerm ∧ trace.rhs = truthTerm ∧
-      ∃ nhyp ∈ box.left ++ box.right, negativeNil nhyp = true := by
-  have subtracesEmpty : trace.subtraces.isEmpty = true ↔ trace.subtraces = [] := by
-    cases trace.subtraces <;> simp
-  simp only [Eqtrace.guard, Bool.and_eq_true, Bool.or_eq_true, beq_iff_eq, subtracesEmpty,
-    List.any_eq_true, List.mem_append]
-  constructor
-  · rintro ⟨⟨⟨⟨⟨⟨⟨method, iffp⟩, subtraces⟩, lhs⟩, rhs⟩, _⟩, _⟩, found⟩
-    refine ⟨method, iffp, subtraces, lhs, rhs, ?_⟩
-    rcases found with ⟨t, mem, yes⟩ | ⟨t, mem, yes⟩
-    · exact ⟨t, .inl mem, yes⟩
-    · exact ⟨t, .inr mem, yes⟩
-  · rintro ⟨method, iffp, subtraces, lhs, rhs, t, mem, yes⟩
-    refine ⟨⟨⟨⟨⟨⟨⟨method, iffp⟩, subtraces⟩, lhs⟩, rhs⟩, ?_⟩, ?_⟩, ?_⟩
-    · simp [lhs, nilTerm, termAtbl, Term.wellFormed]
-    · simp [rhs, truthTerm, termAtbl, Term.wellFormed]
-    · exact mem.elim (fun h => .inl ⟨t, h, yes⟩) (fun h => .inr ⟨t, h, yes⟩)
+theorem ccstep_contradiction_guard_iff (term : Term) (box : Hypbox) (trace : EqTrace.Tree)
+    (ctx : Context) :
+    (CcStep.mk term box (.contradiction trace)).guard ctx = true ↔
+      termAtbl ctx term = true ∧ EqTrace.sourceGuard ctx box trace = true ∧
+        EqTrace.contradictionGuard trace.ends = true := by
+  simp [CcStep.guard, EqTrace.sourceGuard, Bool.and_eq_true, and_assoc]
+
+private theorem contradiction_expansion_accepted {ctx : Context} {term : Term}
+    {box : Hypbox} {trace : EqTrace.Tree} {goal : Formula} {proof : Level1.Appeal}
+    (termWF : termAtbl ctx term = true) (hypbox : box.formula = some goal)
+    (accepted : Level1.level.Accepts ctx proof goal) :
+    Level1.level.Accepts ctx (expandContradiction term box proof)
+      (CcStep.mk term box (.contradiction trace)).originalGoal := by
+  have litWF : (literal term).wellFormed ctx.hasArity = true :=
+    Inference.pequal_formed termWF (by rfl : termAtbl ctx nilTerm = true)
+  rcases box with ⟨left, right⟩
+  cases left with
+  | nil =>
+    cases right with
+    | nil => contradiction
+    | cons head tail =>
+      obtain rfl := Option.some.inj hypbox
+      exact Inference.expansion litWF accepted
+  | cons head tail =>
+    cases right with
+    | nil =>
+      obtain rfl := Option.some.inj hypbox
+      exact Inference.expansion litWF accepted
+    | cons rightHead rightTail =>
+      obtain rfl := Option.some.inj hypbox
+      exact Inference.associativity (Inference.expansion litWF accepted)
+
+theorem ccstep_contradiction_witness {ctx : Context} {term : Term} {box : Hypbox}
+    {trace : EqTrace.Tree} (guard : (CcStep.mk term box (.contradiction trace)).guard ctx = true)
+    (facts : CcStepContradictionFacts ctx box trace) :
+    ∃ witness, contradictionWitness term box trace = some witness ∧
+      Level1.level.Accepts ctx witness (CcStep.mk term box (.contradiction trace)).originalGoal := by
+  obtain ⟨termWF, source, contradictory⟩ := (ccstep_contradiction_guard_iff term box trace ctx).mp guard
+  obtain ⟨goal, recipe, formula, prepared⟩ :=
+    EqTrace.prepare_contradiction_of_guard source contradictory
+  have compiled : ccstepRefutation box trace = some ⟨goal, recipe⟩ := by
+    simpa [EqTrace.prepareContradiction, EqTrace.prepare, source, ccstepRefutation] using prepared
+  exact ⟨_, by simp [contradictionWitness, compiled],
+    contradiction_expansion_accepted termWF formula (recipe.witness_accepted (facts recipe compiled))⟩
 
 theorem compatibleFrom_iff (goal : Formula) (steps : List CcStep) :
     compatibleFrom goal steps = true ↔ CompatibleFrom goal steps := by
@@ -50,6 +76,25 @@ theorem ccsteps_guard_iff (input : RuleAppeal) (ctx : Context) (first : CcStep) 
       input.conclusion = (rest.getLast?.getD first).originalGoal ∧
       input.children.map Level1.Appeal.claim = (ccstepPremises first rest).ordered := by
   simp [RuleAppeal.sourceGuard, payload, Payload.method, List.all_eq_true, compatibleFrom_iff, and_assoc]
+
+theorem ccstep_contradiction_lower {ctx : Context} {input : RuleAppeal}
+    {term : Term} {box : Hypbox} {trace : EqTrace.Tree}
+    (payload : input.payload = .ccsteps [CcStep.mk term box (.contradiction trace)])
+    (guard : input.sourceGuard ctx = true) (facts : CcStepContradictionFacts ctx box trace) :
+    ∃ witness, input.lower ctx = some witness ∧ Level1.level.Accepts ctx witness input.conclusion := by
+  let step := CcStep.mk term box (.contradiction trace)
+  obtain ⟨_, _, stepGuard, _, _, root, ordered⟩ := (ccsteps_guard_iff input ctx step [] payload).mp guard
+  obtain ⟨witness, built, accepted⟩ := ccstep_contradiction_witness stepGuard facts
+  have noClaims : input.children.map Level1.Appeal.claim = [] := by
+    simpa [step, ccstepPremises, CcStep.residualGoal, CcStep.forcedGoals, RulePremises.ordered,
+      keepLast] using ordered
+  have children := List.map_eq_nil_iff.mp noClaims
+  have accepted : Level1.level.Accepts ctx witness input.conclusion := by
+    simpa [root, step] using accepted
+  obtain ⟨checked, claim⟩ := Level1.accepts_iff.mp accepted
+  exact ⟨witness, by
+    simp [RuleAppeal.lower, RuleAppeal.candidate, guard, payload, children,
+      ccstepWitness, built, foldSteps, Level1.Appeal.checkForest, checked, claim], accepted⟩
 
 theorem compile_trace_guard_iff (input : RuleAppeal) (ctx : Context) (trace : Trace)
     (payload : input.payload = .compileTrace trace) :

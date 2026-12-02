@@ -10,11 +10,28 @@ public section
 
 namespace Silmaril.Milawa.Level8
 
-theorem negative_iff_guard_iff (trace : Eqtrace) (ctx : Context) (box : Hypbox) :
-    trace.guard ctx box = true ↔ trace.method = "NEGATIVE-IFF" ∧ trace.iffp = true ∧
-      trace.subtraces = [] ∧ trace.lhs = nilTerm ∧ trace.rhs = truthTerm ∧
-      ∃ nhyp ∈ box.left ++ box.right, negativeNil nhyp = true :=
-  Proofs.negative_iff_guard_iff trace ctx box
+theorem ccstep_contradiction_guard_iff (term : Term) (box : Hypbox) (trace : EqTrace.Tree)
+    (ctx : Context) :
+    (CcStep.mk term box (.contradiction trace)).guard ctx = true ↔
+      termAtbl ctx term = true ∧ EqTrace.sourceGuard ctx box trace = true ∧
+        EqTrace.contradictionGuard trace.ends = true :=
+  Proofs.ccstep_contradiction_guard_iff term box trace ctx
+
+/-- Build the exact original goal of a contradiction step using the source
+guard and the selected EqTrace facts in the same context. -/
+theorem ccstep_contradiction_witness {ctx : Context} {term : Term} {box : Hypbox}
+    {trace : EqTrace.Tree} (guard : (CcStep.mk term box (.contradiction trace)).guard ctx = true)
+    (facts : CcStepContradictionFacts ctx box trace) :
+    ∃ witness, contradictionWitness term box trace = some witness ∧
+      Level1.level.Accepts ctx witness (CcStep.mk term box (.contradiction trace)).originalGoal :=
+  Proofs.ccstep_contradiction_witness guard facts
+
+theorem ccstep_contradiction_lower {ctx : Context} {input : RuleAppeal}
+    {term : Term} {box : Hypbox} {trace : EqTrace.Tree}
+    (payload : input.payload = .ccsteps [CcStep.mk term box (.contradiction trace)])
+    (guard : input.sourceGuard ctx = true) (facts : CcStepContradictionFacts ctx box trace) :
+    ∃ witness, input.lower ctx = some witness ∧ Level1.level.Accepts ctx witness input.conclusion :=
+  Proofs.ccstep_contradiction_lower payload guard facts
 
 theorem compatibleFrom_iff (goal : Formula) (steps : List CcStep) :
     compatibleFrom goal steps = true ↔ CompatibleFrom goal steps :=
