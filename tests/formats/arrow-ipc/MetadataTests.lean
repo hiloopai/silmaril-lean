@@ -34,6 +34,7 @@ import Silmaril.Formats.Arrow.Dictionary.Stream.Mixed.Values.Delta.Tests
 import Silmaril.Formats.Arrow.Dictionary.Stream.Mixed.Values.Replacement.Tests
 import Silmaril.Formats.Parquet.FlatProjection.Events.Logical.Tests
 import Silmaril.Formats.Parquet.ColumnIndex.Signed.Pruning.Tests
+import Silmaril.Formats.Parquet.FlatProjection.Events.RowWindow.Tests
 import Silmaril.Formats.Parquet.Timestamp.FromIpc.Ordered.Gzip.Tests
 import Silmaril.Formats.Hive.Manifest.ParquetSnapshot.Heterogeneous.MixedQuery.Tests
 import Silmaril.Formats.Arrow.Dictionary.Stream.Mixed.Values.Replacement.Writer.Tests
@@ -531,6 +532,7 @@ public def main (args : List String) : IO Unit := do
   Dictionary.Stream.Mixed.Values.Replacement.Tests.run
   Silmaril.Formats.Parquet.FlatProjection.Events.Logical.Tests.run
   Silmaril.Formats.Parquet.ColumnIndex.Signed.Pruning.Tests.run
+  Silmaril.Formats.Parquet.FlatProjection.Events.RowWindow.Tests.run
   Silmaril.Formats.Parquet.Timestamp.FromIpc.Ordered.Gzip.Tests.run
   Silmaril.Formats.Hive.Manifest.MixedQuery.Tests.run
   Dictionary.Stream.Mixed.Values.Replacement.Writer.Tests.run streamDirectory

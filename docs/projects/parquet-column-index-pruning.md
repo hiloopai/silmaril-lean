@@ -39,10 +39,10 @@ The theorem uses admission of every original page. The two reads may have
 different batch boundaries. It makes no claim about pruning a failed
 source read.
 
-This slice selects one column in one group. Mixed projection needs
-validated row-window assembly for the independently cut output columns,
-including checked row coverage and preservation of reachable decode
-failures. No synchronization of physical page cuts is assumed.
+This slice selects one column in one group. The mixed row-window assembly
+bridge uses these retained intervals with independently cut output columns
+after a successful complete group read. Its scope and remaining
+selective-decode obligations are in the [mixed profile](parquet-mixed-row-window.md).
 
 [Page correspondence law](../../Silmaril/Formats/Parquet/ColumnIndex/Signed/Thms.lean) ·
 [Query equivalence](../../Silmaril/Formats/Parquet/ColumnIndex/Signed/Pruning/Thms.lean)
