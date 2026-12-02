@@ -2,6 +2,9 @@ module
 
 import Silmaril.Logic.ACL2.X86Run.WithStep.Frontier.Thms
 import Silmaril.Logic.ACL2.X86Schema.AppView.Source
+-- Expose the natural bitwise definitions for kernel reduction of the packed observations.
+import all Init.Data.Nat.Bitwise.Basic
+import all Mathlib.Data.Nat.Bits
 import Lean
 
 namespace Silmaril.Logic.ACL2.X86Run.WithStep.Frontier.Tests
@@ -21,6 +24,31 @@ private def prefixesAdrSymbol : X86Step.frontier.Symbol 1 := ⟨prefixesAdrName,
 private def prefixesNumSymbol : X86Step.frontier.Symbol 1 := ⟨prefixesNumName, by decide⟩
 private def prefixesNxtSymbol : X86Step.frontier.Symbol 1 := ⟨prefixesNxtName, by decide⟩
 private def sibSymbol : X86Step.frontier.Symbol 2 := ⟨Sib.predicateName, by decide⟩
+private def evexByte0Symbol : X86Step.frontier.Symbol 2 := ⟨PackedSetters.evexByte0Name, by decide⟩
+private def evexByte1Symbol : X86Step.frontier.Symbol 2 := ⟨PackedSetters.evexByte1Name, by decide⟩
+private def vexByte0Symbol : X86Step.frontier.Symbol 2 := ⟨PackedSetters.vexByte0Name, by decide⟩
+private def vexByte1Symbol : X86Step.frontier.Symbol 2 := ⟨PackedSetters.vexByte1Name, by decide⟩
+
+example (bindings : Bindings) :
+    PackedSetters.Source.observations.all (fun (value, packed, e0, e1, v0, v1) =>
+      decide (extend bindings evexByte0Symbol ![value, packed] = e0 ∧
+        extend bindings evexByte1Symbol ![value, packed] = e1 ∧
+        extend bindings vexByte0Symbol ![value, packed] = v0 ∧
+        extend bindings vexByte1Symbol ![value, packed] = v1)) = true := by
+  change PackedSetters.Source.observations.all (fun (value, packed, e0, e1, v0, v1) =>
+    decide (PackedSetters.evexByte0 value packed = e0 ∧ PackedSetters.evexByte1 value packed = e1 ∧
+      PackedSetters.vexByte0 value packed = v0 ∧ PackedSetters.vexByte1 value packed = v1)) = true
+  decide +kernel
+
+example : PackedSetters.Source.installObservations.all (fun (value, packed, width, low, expected) =>
+    decide (Object.partInstallWidthLow value packed width low = expected)) = true := by decide +kernel
+
+example : [PackedSetters.evexByte0Name, PackedSetters.evexByte1Name, PackedSetters.vexByte0Name,
+    PackedSetters.vexByte1Name].all (fun name =>
+    (fixedBinding ⟨"ACL2", name.symbol⟩ 2).isNone && (fixedBinding name 1).isNone &&
+      (remaining.arity name).isNone) = true := by decide
+
+example : (fixedBinding ⟨"BITOPS", "PART-INSTALL-WIDTH-LOW$INLINE"⟩ 4).isNone = true := rfl
 
 example (bindings : Bindings) :
     Sib.Source.observations.all (fun (byte, address16, expected, mod, rm, fixed) =>
@@ -175,7 +203,8 @@ run_elab do
     ``remaining_exact, ``remaining_iff, ``remaining_count,
     ``extend_of_fixed, ``extend_of_remaining, ``fault_agrees, ``ms_agrees, ``appView_agrees, ``enablePeripherals_agrees, ``handleExceptions_agrees, ``inhibitInterrupts_agrees, ``inhibitWriter_agrees, ``msWriter_agrees,
     ``partSelectLowHigh_agrees, ``prefixesAdr_agrees, ``prefixesNum_agrees, ``prefixesNxt_agrees, ``rip_agrees,
-    ``sib_agrees, ``step_defining_equation, ``run_equation_holds, ``halted_holds]
+    ``sib_agrees, ``evexByte0_agrees, ``evexByte1_agrees, ``vexByte0_agrees, ``vexByte1_agrees,
+    ``step_defining_equation, ``run_equation_holds, ``halted_holds]
   let reader := #[
     ``Status.appView,
     ``Status.persistentRead,
@@ -217,7 +246,13 @@ run_elab do
     ``Status.Rip.fix_equation, ``Status.Rip.fix_of_noninteger]
   let sib := #[``Sib.predicate, ``Sib.predicate_equation, ``Sib.fixByte_equation,
     ``Sib.modField_equation, ``Sib.rmField_equation, ``Sib.predicate_eq_truth_iff]
-  let audited := declarations ++ reader ++ booleanReaders ++ update ++ writer ++ msWriter ++ rip ++ sib
+  let packed := #[``PackedSetters.evexByte0, ``PackedSetters.evexByte1, ``PackedSetters.vexByte0,
+    ``PackedSetters.vexByte1, ``PackedSetters.evexByte0_equation, ``PackedSetters.evexByte1_equation,
+    ``PackedSetters.vexByte0_equation, ``PackedSetters.vexByte1_equation, ``PackedSetters.byteFix_equation,
+    ``PackedSetters.evexFix_equation, ``PackedSetters.vexFix_equation, ``PackedSetters.partInstall_equation,
+    ``PackedSetters.logmask_equation, ``PackedSetters.ifix_equation, ``PackedSetters.nfix_equation,
+    ``Object.logmask_eq, ``Object.partInstallWidthLow_testBit, ``Object.fixedWidthUpdate_testBit]
+  let audited := declarations ++ reader ++ booleanReaders ++ update ++ writer ++ msWriter ++ rip ++ sib ++ packed
   for declaration in audited do
     for axiomName in ← Lean.collectAxioms declaration do
       unless allowed.contains axiomName do

@@ -8,6 +8,7 @@ import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools/acl2-x86isa"))
 import check_sib_predicate as sib
+import check_packed_prefix_setters as packed
 from check_frontier_dependencies import AUDIT, check, encode, read_audit, root_selection
 
 
@@ -50,29 +51,48 @@ def main():
         print(f"Rejected {label}")
 
 
+def check_source_mutations(export, cases, label, fixture_error):
+    original = export.read_pinned(export.FIXTURE.read_bytes())
+    assert export.SOURCE.read_text(encoding="utf-8") == export.generate(original)
+    for mutation, path, value, diagnostic in cases:
+        changed = deepcopy(original)
+        parent = changed
+        for index in path[:-1]:
+            parent = parent[index]
+        assert parent[path[-1]] != value, mutation
+        parent[path[-1]] = value
+        reject(lambda: export.check(changed), diagnostic)
+        reject(lambda: export.read_pinned(json.dumps(changed).encode()), fixture_error)
+        print(f"Rejected {label} {mutation} mutation")
+
+
 def test_sib():
-    original = sib.read_pinned(sib.FIXTURE.read_bytes())
-    assert sib.SOURCE.read_text(encoding="utf-8") == sib.generate(original)
-    cases = [
+    check_source_mutations(sib, [
         ("predicate package", ("definitions", 0, 0, 0, 1), "ACL2", "SIB declaration identity"),
         ("predicate arity", ("definitions", 0, 0, 1), 1, "wrong formal arity"),
         ("address flag binder", ("definitions", 0, 1, 0, 1, 2, 2), "WRONG-FLAG", "X86-DECODE-SIB-P"),
         ("mod offset", ("definitions", 1, 1, 0, 2, 3, 1), 5, "MODR/M->MOD$INLINE"),
         ("r/m width", ("definitions", 2, 1, 0, 2, 2, 1), 2, "MODR/M->R/M$INLINE"),
         ("byte fix width", ("definitions", 3, 1, 1, 1), 16, "MODR/M-FIX$INLINE"),
-    ]
-    for label, path, value, diagnostic in cases:
-        changed = deepcopy(original)
-        parent = changed
-        for index in path[:-1]:
-            parent = parent[index]
-        assert parent[path[-1]] != value, label
-        parent[path[-1]] = value
-        reject(lambda: sib.check(changed), diagnostic)
-        reject(lambda: sib.read_pinned(json.dumps(changed).encode()), "SIB fixture digest")
-        print(f"Rejected SIB {label} mutation")
+    ], "SIB", "SIB fixture digest")
+
+
+def test_packed_setters():
+    check_source_mutations(packed, [
+        ("package", ("definitions", 0, 0, 0, 1), "ACL2", "packed setter identity"),
+        ("EVEX byte 0 offset", ("definitions", 0, 1, 0, 2, 0, 2, 4, 1), 8, "!EVEX-PREFIXES->BYTE0$INLINE"),
+        ("EVEX byte 1 width", ("definitions", 1, 1, 0, 2, 0, 2, 3, 1), 7, "!EVEX-PREFIXES->BYTE1$INLINE"),
+        ("VEX byte 0 input fix", ("definitions", 2, 1, 1, 0, 2), "16BITS-FIX", "!VEX-PREFIXES->BYTE0$INLINE"),
+        ("VEX byte 1 container fix", ("definitions", 3, 1, 0, 2, 1, 0, 2), "EVEX-PREFIXES-FIX$INLINE", "!VEX-PREFIXES->BYTE1$INLINE"),
+        ("incoming byte fix width", ("definitions", 4, 1, 1, 1), 7, "8BITS-FIX"),
+        ("EVEX fix width", ("definitions", 5, 1, 1, 1), 24, "EVEX-PREFIXES-FIX$INLINE"),
+        ("VEX fix width", ("definitions", 6, 1, 1, 1), 32, "VEX-PREFIXES-FIX$INLINE"),
+        ("logical install integer fix", ("definitions", 7, 1, 1, 0, 2), "NFIX", "PART-INSTALL-WIDTH-LOW$INLINE"),
+        ("logical mask subtraction", ("definitions", 8, 1, 1, 1), 1, "LOGMASK$INLINE"),
+    ], "packed setter", "packed setter fixture digest")
 
 
 if __name__ == "__main__":
     main()
     test_sib()
+    test_packed_setters()
