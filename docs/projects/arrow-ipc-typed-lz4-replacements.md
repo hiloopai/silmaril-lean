@@ -16,6 +16,10 @@ Linked blocks, multiple blocks, concatenation, skippable frames and
 external dictionaries are outside this profile.
 [ZSTD replacements](arrow-ipc-typed-zstd-replacements.md) · [LZ4 appends](arrow-ipc-typed-lz4-deltas.md)
 
+The separate opt-in `Mixed.Values.Lz4.Linked.Replacement.read` entry point
+reuses this lifecycle with linked/independent frame dispatch and one
+cumulative base/update/record quota. [Linked replacement profile](arrow-ipc-typed-linked-lz4-replacements.md)
+
 The Schema may omit its features or advertise either or both
 `DICTIONARY_REPLACEMENT` and `COMPRESSED_BODY` once each, in either order.
 A full update requires the replacement feature. The batch metadata selects
