@@ -5,8 +5,8 @@ DELTA_BINARY_PACKED scalar slice from an immutable ordered `List Int64`.
 It supplies the value-encoding prerequisite for the existing modern
 TIMESTAMP delta reader. Values are physical signed ticks. The encoder
 takes no timestamp annotation and performs no rescaling or timezone
-conversion. Null slots and their definition levels belong to the page
-layer. A Lean TIMESTAMP page or file writer remains a separate integration.
+conversion. The separate [TIMESTAMP V1 file writer](parquet-timestamp-delta-v1-writer.md)
+adds definition levels, page framing and modern footer annotations.
 [Definitions][defs] · [TIMESTAMP reader](parquet-timestamp-delta.md)
 
 The block geometry is fixed at 128 deltas and four 32-value miniblocks.

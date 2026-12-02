@@ -1,5 +1,8 @@
 # Selected DELTA_BINARY_PACKED Parquet TIMESTAMP
 
+The matching [whole-file writer](parquet-timestamp-delta-v1-writer.md)
+emits one modern leaf, one nonempty row group and one uncompressed DataPage V1.
+
 `Timestamp.Leaf.Delta.convert` reads one checked modern flat INT64
 TIMESTAMP leaf. The selected column must use footer codec 0 (UNCOMPRESSED)
 or 1 (Snappy), advertise DELTA_BINARY_PACKED (tag 5), and have no dictionary
