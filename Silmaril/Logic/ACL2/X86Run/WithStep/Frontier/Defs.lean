@@ -3,6 +3,7 @@ module
 public import Silmaril.Logic.ACL2.X86Run.WithStep.Defs
 public import Silmaril.Logic.ACL2.X86Run.Status.MsWriter.Defs
 public import Silmaril.Logic.ACL2.X86Run.Status.Rip.Defs
+public import Silmaril.Logic.ACL2.X86Run.Status.Peripherals.Defs
 public import Silmaril.Logic.ACL2.X86Run.WithStep.Sib.Defs
 public import Silmaril.Logic.ACL2.X86Run.WithStep.PackedSetters.Defs
 public import Silmaril.Logic.ACL2.X86Run.WithStep.AddressSize.Defs
@@ -45,6 +46,7 @@ def fixedBinding (name : Name) (arity : Nat) : Option ((Fin arity â†’ Object) â†
     else if name = prefixesNxtName then some (fun args => (args 0).prefixesNxt)
     else if name = Status.Rip.readName then some (fun args => Status.Rip.read (args 0))
     else if name = OperationMode.modeName then some (fun args => OperationMode.mode (args 0))
+    else if name = Status.Peripherals.name then some (fun args => Status.Peripherals.execute (args 0))
     else Pure.binding name 1
   | 2 =>
     if name = Status.InhibitWriter.writeName then some (fun args => Status.InhibitWriter.write (args 0) (args 1))

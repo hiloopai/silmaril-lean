@@ -35,9 +35,9 @@ checked record repair and reconstruction. No guard premises are
 needed for the reader, writer, or phase equations. [Fixture][fixture] ·
 [Closure][closure] · [State fields][state] · [Generated flags][flags]
 
-## Open TTY continuation
+## TTY continuation at the clock stage
 
-The typed interpretation of the complete peripheral body now takes
+At this stage, the typed interpretation of the complete peripheral body takes
 `X86ISA::READ-TTY/1` and `X86ISA::WRITE-TTY/2` as its supplied
 operations. The output path checks the marker at index 1017, reads
 the byte at 1016, clears the marker, and calls `WRITE-TTY`. The input
@@ -50,7 +50,8 @@ driver stops before either TTY call. [TTY definitions][tty] · [Field declaratio
 
 `X86ISA::X86-EXEC-PERIPHERALS/1` and the other six step bindings remain
 external. The step and run equations and the halted theorem retain
-their all-object domains. [Exact seven-binding inventory](acl2-x86-peripheral-counter.md)
+their all-object domains. [Seven-binding inventory at the clock stage](acl2-x86-peripheral-counter.md) ·
+[Complete peripheral equation](acl2-x86-peripherals.md)
 
 ## Reproduce
 

@@ -23,10 +23,8 @@ stored entry under the usual XW rules. The observations include
 empty and nonempty input, zero and 255, an oversized or fractional
 byte, malformed fields and dotted record tails. [ACL2 operations][source] · [Buffer fix][buffer]
 
-These equations concern the logical buffers. The clock continuation
-still supplies READ-TTY and WRITE-TTY explicitly. X86-EXEC-PERIPHERALS
-and the other six step frontier bindings are unchanged.
-[Clock continuation](acl2-x86-peripheral-clock.md)
+The buffer equations supply both operations used by the clock continuation.
+[Complete peripheral equation](acl2-x86-peripherals.md)
 
 ## Reproduce
 

@@ -3,6 +3,12 @@
 
 (load (merge-pathnames "peripheral-physical-write.lisp" *load-truename*))
 
+(defun c3-tty-aliases ()
+  '((x86isa::tty-in . x86isa::tty-in$a)
+    (x86isa::!tty-in . x86isa::!tty-in$a)
+    (x86isa::tty-out . x86isa::tty-out$a)
+    (x86isa::!tty-out . x86isa::!tty-out$a)))
+
 (defun c3-tty-ev (name args world aliases)
   (multiple-value-bind (errorp result)
       (ev-w (c3-peripheral-logical-term (c3-schema-body name world) world aliases nil)
@@ -20,10 +26,7 @@
 (defun c3-export-peripheral-tty (source output)
   (let* ((state *the-live-state*)
          (world (w state))
-         (aliases '((x86isa::tty-in . x86isa::tty-in$a)
-                    (x86isa::!tty-in . x86isa::!tty-in$a)
-                    (x86isa::tty-out . x86isa::tty-out$a)
-                    (x86isa::!tty-out . x86isa::!tty-out$a)))
+         (aliases (c3-tty-aliases))
          (names (append '(x86isa::read-tty x86isa::write-tty x86isa::tty-buffer-fix)
                         (loop for (public . logical) in aliases append (list public logical))))
          (full (c3-tty-state '(0 255) '(3)))

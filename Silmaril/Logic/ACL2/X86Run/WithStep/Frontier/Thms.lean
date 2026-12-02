@@ -5,6 +5,8 @@ public import Silmaril.Logic.ACL2.Standard.FixedWidth.Thms
 public import Silmaril.Logic.ACL2.X86Run.WithStep.Frontier.Defs
 public import Silmaril.Logic.ACL2.X86Run.Status.MsWriter.Thms
 public import Silmaril.Logic.ACL2.X86Run.Status.Rip.Thms
+public import Silmaril.Logic.ACL2.X86Run.Status.Peripherals.Check
+import Silmaril.Logic.ACL2.X86Run.Status.Peripherals.Thms
 public import Silmaril.Logic.ACL2.X86Run.WithStep.Sib.Thms
 public import Silmaril.Logic.ACL2.X86Run.WithStep.PackedSetters.Thms
 public import Silmaril.Logic.ACL2.X86Run.WithStep.AddressSize.Thms
@@ -34,10 +36,20 @@ theorem installed_exact : installedEntries =
       (⟨"X86ISA", "PREFIXES->NUM$INLINE"⟩, 1), (⟨"X86ISA", "PREFIXES->NXT$INLINE"⟩, 1),
       (⟨"X86ISA", "READ-*IP$INLINE"⟩, 2), (⟨"X86ISA", "RIP"⟩, 1),
       (⟨"X86ISA", "SELECT-ADDRESS-SIZE$INLINE"⟩, 3),
-      (⟨"X86ISA", "X86-DECODE-SIB-P"⟩, 2), (⟨"X86ISA", "X86-OPERATION-MODE"⟩, 1)] := by decide
+      (⟨"X86ISA", "X86-DECODE-SIB-P"⟩, 2), (Status.Peripherals.name, 1),
+      (⟨"X86ISA", "X86-OPERATION-MODE"⟩, 1)] := by decide
 
 /-- The caller supplies exactly these pairs in the residual step frontier. -/
 theorem remaining_entries_exact : remainingEntries =
+    [(⟨"X86ISA", "EVEX-DECODE-AND-EXECUTE"⟩, 7),
+      (⟨"X86ISA", "GET-PREFIXES"⟩, 6),
+      (⟨"X86ISA", "HANDLE-FAULTS"⟩, 1),
+      (⟨"X86ISA", "ONE-BYTE-OPCODE-EXECUTE"⟩, 9),
+      (⟨"X86ISA", "RME08$INLINE"⟩, 5),
+      (⟨"X86ISA", "VEX-DECODE-AND-EXECUTE"⟩, 7)] := by decide
+
+/-- Restoring the unary peripheral binding recovers the prior ordered frontier. -/
+theorem remaining_delta : remainingEntries ++ [(Status.Peripherals.name, 1)] =
     [(⟨"X86ISA", "EVEX-DECODE-AND-EXECUTE"⟩, 7),
       (⟨"X86ISA", "GET-PREFIXES"⟩, 6),
       (⟨"X86ISA", "HANDLE-FAULTS"⟩, 1),
@@ -57,7 +69,7 @@ theorem remaining_iff (entry : Name × Nat) :
   cases h : fixedBinding entry.1 entry.2 <;>
     simp [remaining_exact, remainingEntries, installedEntries, h]
 
-theorem remaining_count : remainingEntries.length = 7 := by simp [remaining_entries_exact]
+theorem remaining_count : remainingEntries.length = 6 := by simp [remaining_entries_exact]
 
 theorem extend_of_fixed (bindings : Bindings) {k : Nat} (f : X86Step.frontier.Symbol k)
     {op : (Fin k → Object) → Object} (h : fixedBinding f.val k = some op) (args : Fin k → Object) :
@@ -207,6 +219,11 @@ theorem opcodeModrm_agrees (bindings : Bindings) (mode opcode : Object) :
       OpcodeModrm.eval OpcodeModrm.Source.queryFormals OpcodeModrm.Source.query
         (by decide) ![mode, opcode] :=
   OpcodeModrm.query_equation mode opcode
+
+theorem peripherals_agrees (bindings : Bindings) (state : Object) :
+    extend bindings (⟨Status.Peripherals.name, by decide⟩ : X86Step.frontier.Symbol 1) (fun _ => state) =
+      Status.PeripheralClock.evalPeripherals Status.Peripherals.translatedBuffers state :=
+  Status.Peripherals.execute_equation state
 
 /-- The run model interprets the step as the original checked body with the completed frontier. -/
 theorem step_defining_equation (bindings : Bindings) (x86 : Object) :

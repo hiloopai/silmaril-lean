@@ -250,6 +250,9 @@ example (bindings : Bindings) (x : Object) :
 
 example : (fixedBinding ⟨"ACL2", "FAULT"⟩ 1).isNone = true := rfl
 example : (fixedBinding faultName 2).isNone = true := rfl
+example : (fixedBinding ⟨"ACL2", "X86-EXEC-PERIPHERALS"⟩ 1).isNone = true := rfl
+example : (fixedBinding Status.Peripherals.name 2).isNone = true := rfl
+example : remaining.arity Status.Peripherals.name = none := by decide
 example : remaining.arity Status.MsWriter.writeName = none := by decide
 example : (fixedBinding Status.MsWriter.writeName 1).isNone = true := rfl
 example : (fixedBinding ⟨"ACL2", "!MS"⟩ 2).isNone = true := rfl
@@ -298,12 +301,12 @@ example (bindings : Bindings) : (machineBindings bindings).run (.integer 2) msOn
 run_elab do
   let allowed : Array Lean.Name := #[``propext, ``Classical.choice, ``Quot.sound]
   let declarations := #[``fixedBinding, ``extend, ``machineBindings, ``installed_exact, ``remaining_entries_exact,
-    ``remaining_exact, ``remaining_iff, ``remaining_count,
+    ``remaining_exact, ``remaining_iff, ``remaining_count, ``remaining_delta,
     ``extend_of_fixed, ``extend_of_remaining, ``fault_agrees, ``ms_agrees, ``appView_agrees, ``enablePeripherals_agrees, ``handleExceptions_agrees, ``inhibitInterrupts_agrees, ``inhibitWriter_agrees, ``msWriter_agrees,
     ``partSelectLowHigh_agrees, ``prefixesAdr_agrees, ``prefixesNum_agrees, ``prefixesNxt_agrees, ``rip_agrees,
     ``sib_agrees, ``evexByte0_agrees, ``evexByte1_agrees, ``vexByte0_agrees, ``vexByte1_agrees,
     ``selectAddressSize_agrees, ``operationMode_agrees, ``readIp_agrees, ``addIp_agrees, ``opcodeModrm_agrees,
-    ``step_defining_equation, ``run_equation_holds, ``halted_holds]
+    ``peripherals_agrees, ``step_defining_equation, ``run_equation_holds, ``halted_holds]
   let reader := #[
     ``Status.appView,
     ``Status.persistentRead,
