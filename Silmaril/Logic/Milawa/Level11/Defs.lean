@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Logic.Milawa.Level11.Use.Defs
 public import Silmaril.Logic.Milawa.Level11.Cleanup.Defs
+public import Silmaril.Logic.Milawa.Level11.Split.Level7.Defs
 public import Silmaril.Logic.Milawa.World.Thms
 
 /-! The typed `TACTIC.COMPILE-SKELETON` slice. Source guards and witness
@@ -73,6 +74,8 @@ inductive Tactic where
   | use (extra : Level1.Appeal)
   | generalizeFirst (expr : Term) (name : String)
   | generalizeAll (expr : Term) (name : String)
+  | splitFirst (extras : Split.FirstExtras)
+  | splitAll (extras : Split.AllExtras)
 
 inductive Skeleton where
   | original (goals : Goals)
@@ -101,6 +104,8 @@ def Tactic.sourceStepOk (ctx : Context) (tactic : Tactic) (old new : Goals) : Bo
       !old.isEmpty && termAt ctx expr && variableName name &&
         !(old.any fun goal => goal.any (occursFree name)) &&
         new == old.map (List.map (replaceTerm expr (.var name)))
+  | .splitFirst extras => Split.Level7Adapter.firstOk extras old new
+  | .splitAll extras => Split.Level7Adapter.allOk extras old new
 
 def Skeleton.sourceOk (ctx : Context) : Skeleton → Bool
   | .original goals => goalsOk ctx goals
@@ -137,6 +142,7 @@ def Tactic.compileStep (ctx : Context) (tactic : Tactic) (old current : Goals)
   | .generalizeFirst expr name, proof :: rest => some (instantiate expr name proof :: rest)
   | .generalizeFirst .., [] => none
   | .generalizeAll expr name, _ => some (proofs.map (instantiate expr name))
+  | .splitFirst _, _ | .splitAll _, _ => none
 
 /-- Walk from the current proof vector back to the original one. Check each
 intermediate vector against the previous skeleton record. -/
@@ -151,6 +157,20 @@ def Skeleton.compileHistory (ctx : Context) : Skeleton → List Level1.Appeal �
 def Input.sourceOk (ctx : Context) (input : Input) : Bool :=
   worldsOk ctx input.worlds &&
     sourceAccepts ctx input.method input.skeleton input.claim (input.children.map Level1.Appeal.claim)
+
+/-- Acceptance for the typed skeleton slice with already lowered children.
+The cumulative wrapper supplies compiler context facts separately. -/
+def sourceLevel : Level Input where
+  check ctx input :=
+    if input.sourceOk ctx && Level1.Appeal.checkForest ctx input.children then
+      some input.claim
+    else none
+
+/-- The context facts used by the backward completeness proofs for this slice. -/
+structure CompilerContext (ctx : Context) : Prop where
+  split : Level6.SourceContext ctx
+  cleanup : Bridge.cleanupEnvOk ctx = true
+  use : Bridge.useEnvOk ctx = true
 
 /-- Lower a supported skeleton to a checked Level 1 appeal in the same context. -/
 def compile (ctx : Context) (input : Input) : Option Level1.Appeal := do

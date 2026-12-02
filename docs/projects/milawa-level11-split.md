@@ -60,16 +60,17 @@ theorems take `BuilderComplete`, source guard acceptance, the old goals'
 arity check, and the checked current vector. The guard computations
 are independent of the builder and of whether it can produce a witness.
 
-The staged Levels 6–7 port supplies the concrete lifting, frontier and
-cleaner through `Level7.liftClause`, `Level7.sourceLimit`,
-`splitFrontier`, and `cleanFrontier`. Its `Level7.check_witness` proves
-existence of a same-context Level 1 appeal from the exact residual
-conclusions. A separately validated adapter uses that result to
-instantiate the backward completeness proofs by classical choice.
-The adapter depends on #7020 and is separate from this tactic module.
-Executable general clause proof production remains a dependency for
-calling these tactics from the executable skeleton dispatcher.
-[Levels 6–7 staging #7020](https://github.com/hiloopai/silmaril-lean/pull/7020)
+`Silmaril.Logic.Milawa.Level11.Split.Level7.Thms` attaches this interface
+to Level 7 as landed at `8b18f0d09b`. `Level7Adapter.firstOk` and
+`allOk` are executable specializations of the local guards. They reuse
+`Level7.liftClause`, `Level7.sourceLimit`, `splitFrontier`, and
+`cleanFrontier`. `goals_eq` identifies the result with
+`Level7.residuals` for every clause and option tuple.
+`first_witness` and `all_witness` prove checked backward completeness
+through `Level7.check_witness`. The ordered row relation records each
+exact child slice, the Level 7 guard, and the checked same-context
+parent. The theorems take the inherited Level 6 context and no builder
+argument. [Landed Levels 6–7 port](https://github.com/hiloopai/silmaril-lean/pull/7020)
 
 Both source tactic compilers inherit exactly the five axiom and twenty
 theorem memberships of `clause.split-bldr`. `clause.split-list-bldr`
@@ -83,22 +84,37 @@ axiom table, and the world-list shape, arities and environment.
 The standalone split tactic guards have no such wrapper tests.
 [Split builder registration][builder] · [Skeleton registration][compiler] · [Level 11 wrapper][wrapper]
 
-## Dispatcher handoff
+## Skeleton integration
 
-On the shared skeleton topic, map the fourth extras field into
-`FirstExtras.length` or `AllExtras.lengths` and pass the other three
-fields unchanged. Call the matching guard with the previous and current
-skeleton goal lists. After the clause implementation is available, use
-`compileFirst` or `compileAll` with the ordered checked child vector.
-The wrapper should project the inherited proof facts from its cumulative
-context test. The shared skeleton wiring is tracked in
-[#7039](https://github.com/hiloopai/silmaril-lean/pull/7039) and
-[#7080](https://github.com/hiloopai/silmaril-lean/pull/7080).
+The typed skeleton has two split constructors, with the fourth extras
+field carried as either a single length or a list of row lengths.
+`Tactic.sourceStepOk` uses the executable Level 7 specializations.
+`sourceLevel` checks the typed source guard and the given Level 1 child
+forest. `source_level_accepts_iff` states its exact acceptance criterion.
+The backward history proof applies `first_witness` or `all_witness` at
+each split step. `check_witness` returns an existential checked Level 1
+appeal in the same context, and `check_sound` gives model validity.
+
+The cumulative wrapper can call this witness theorem after projecting
+`CompilerContext`. Its pinned table of eight axioms, forty-three
+theorems and ten first-binding arities supplies the inherited Level 6
+context and the existing CLEANUP and USE bridge facts. The wrapper's
+definition, world and recursive dispatch checks are separate. [Level 11
+static checks][wrapper]
+
+The existing `compile` and `level_refines` are the executable witness
+path for their earlier slice. An executable reducer for these split
+tactics would need a function from a context, split options, old clause
+and ordered Level 1 child appeals to an optional Level 1 parent appeal.
+Its correctness statement would require the Level 7 local source guard
+on the exact child claims, the inherited context and the checked child
+forest, and would return `some parent` accepted in the same context with
+the old clause's formula. `Level7.check_witness` currently proves the
+existential conclusion used by the skeleton proof.
 
 ```sh
-lake build --wfail +Silmaril.Logic.Milawa.Level11.Split.Tests +Silmaril.Logic.Milawa.Level11.Tests
-lake env lean --trust=0 -DautoImplicit=false -DwarningAsError=true Silmaril/Logic/Milawa/Level11/Split/Tests.lean
-make check CHECK_TARGETS='+Silmaril.Logic.Milawa.Level11.Split.Tests +Silmaril.Logic.Milawa.Level11.Tests'
+lake build --wfail +Silmaril.Logic.Milawa.Level11.Split.Level7.Tests +Silmaril.Logic.Milawa.Level11.Split.IntegrationTests
+lake env lean --trust=0 -DautoImplicit=false -DwarningAsError=true Silmaril/Logic/Milawa/Level11/Split/IntegrationTests.lean
 ```
 
 [first]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/ACL2/tactics/split-first.lisp#L44-L135
