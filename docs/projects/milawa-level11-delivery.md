@@ -1,7 +1,7 @@
 # Cumulative Milawa Level 11 delivery
 
 The delivery starts at the verified #7116 head
-`33d29b7dae89839c7c92828370a2f50a14389441`. Its upper input is #7150
+`f1bf556f94e8eeac95ee07345b96efaa4834aa67`. Its upper input is #7150
 at `8f9abc7e5c3dcb36a7dbfa836da08be640e1a887`, carrying the
 original skeleton, INDUCT and FERTILIZE, both conditional substitutions,
 both destructor methods, DISTRIBUTE-ALL, both SPLIT methods, the
@@ -62,16 +62,16 @@ and the restricted lower producers.
   standalone hint, then the matching fast and slow WATERFALL plans.
   It rejects the prior cached residual and reordered child claims.
   The conditional tactic constructor admits this corrected case.
-- **Ordinary GROUND overflow** remains at the lower delivery pin. The
-  Level 11-local rewrite guards share a conservative scope check at
-  positive evaluation depth. It excludes calls to `+` in the original
-  terms, selected world's definitions or selected theory's ordinary
-  rule terms, including some safe inputs. It applies to both typed
-  standalone rewrite pairs and both rewrite producers under WATERFALL.
-  A recorded CREWRITE-ALL FAIL row has no evaluator call. Inherited
-  Level 8 through Level 10 acceptance remains the concrete #7116
-  predecessor, including its current overflow-as-miss behavior.
-  The runtime repair is reviewed separately in #7154.
+- **Ordinary GROUND** uses the repaired runtime from #7154 through
+  #7116. Both standalone rewrite pairs and the WATERFALL rewrite
+  producers share a positive-depth scope check. It admits `+` as a
+  whole input literal term with two quoted natural operands and leaves
+  the value or hard-error decision to that runtime. The fixtures accept
+  below-bound results and reject the previous overflow plans through
+  the standalone methods, inherited predecessors and WATERFALL. Other
+  operand shapes, nested input additions, and additions in selected
+  definition bodies or selected ordinary rule terms remain gated.
+  A recorded CREWRITE-ALL FAIL row has no evaluator call.
   [Runtime repair pin][ground-repair] ·
   [Verified lower boundary](milawa-level10-fast-guard.md#remaining-evaluator-correspondence)
 - **Raw source and general recurrence correspondence** remain scoped.
@@ -87,9 +87,9 @@ and the restricted lower producers.
   envelope definitions. [WATERFALL scope](milawa-level11-waterfall.md) ·
   [World projections](milawa-world.md) · [Live lower scope](milawa-live-rewrite.md)
 
-[lower]: https://github.com/hiloopai/silmaril-lean/pull/7116#issuecomment-7342635313
+[lower]: https://github.com/hiloopai/silmaril-lean/pull/7116#issuecomment-7342886538
 [upper]: https://github.com/hiloopai/silmaril-lean/pull/7150
-[ground-repair]: https://github.com/hiloopai/silmaril-lean/pull/7116#issuecomment-7342760734
+[ground-repair]: https://github.com/hiloopai/silmaril-lean/pull/7154
 [level11]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/ACL2/levels/level11.lisp#L41-L57
 [source-dispatch]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/ACL2/tactics/compiler.lisp#L291-L341
 [source-compile]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/ACL2/tactics/compiler.lisp#L403-L472
