@@ -58,3 +58,56 @@ join adjacent ranges and account for punctuation and framing. A checked
 comparison of packed bytes implies equality with the corresponding byte
 list slice. `Source.Document` includes a well-formed byte tree and covers its
 entire extent. It expresses the DASL profile's compositional source grammar.
+
+## Named imports and path certificates
+
+```lean
+import Silmaril.Formats.Dasl.Json.Elab
+open Silmaril.Formats.Dasl.Json
+
+dasl_json Build from_file "build.json"
+  paths [lastId = ["nodes", 23, "id"], missing = ["optional"]]
+
+#check Build                   -- Dasl.Value
+#check Build.source            -- captured KBytes
+#check Build.sourceSize        -- exact captured byte count
+#check Build.parsed            -- Source.Document Build.source .json Build
+#check Build.paths.lastId      -- checked equality for lookup Build [...]
+#check Build.paths.lastId.value
+#check dasl_path% Build ["nodes", 23, "id"]
+```
+
+Use `as_ndjson` after the file path for NDJSON. `from_text` accepts an inline
+UTF-8 source literal. The optional `paths` section publishes the requested
+facts. A successful selection has a named result. A missing path yields a
+proof of `none`. The term `dasl_path%` and tactic `dasl_path` retrieve the
+same checked equation by root name and typed path. Each requested path and
+certificate name must be unique within its import.
+
+The generator builds balanced, individually named internal definitions for
+bytes, container entries and sorted key routes. The public declarations
+hide the source and root bodies. Path proofs compose step equations and
+reduce the single routed branch at each step. For a data module with separate
+producer and consumer dependencies, use these imports in the producer:
+
+```lean
+module
+
+public import Silmaril.Formats.Dasl.Json.Source.Thms
+public import Silmaril.Formats.Dasl.Json.Certificate.Thms
+meta import Silmaril.Formats.Dasl.Json.Elab
+```
+
+A consumer can reference `Build.paths.lastId` directly. Import
+`Silmaril.Formats.Dasl.Json.Certificate.Elab` for the path term and tactic.
+This allows the consumer to use the public artifact without the private
+source and index payloads.
+
+`from_file` reads once at elaboration, relative to the Lean source file.
+`Build.parsed` certifies the captured bytes and the projected DASL value.
+A new elaboration is required after editing a file. For incremental builds,
+make the file an explicit input of the surrounding build rule or regenerate
+the import module when the input changes. The command currently buffers the
+source and the layout plan during elaboration. The limit is 1,024 UTF-8
+bytes per token or layout fragment and 256 nested containers below the root.
+Container width and NDJSON row count are independent of those limits.
