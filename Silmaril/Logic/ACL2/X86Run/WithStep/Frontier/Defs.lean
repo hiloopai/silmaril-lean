@@ -9,6 +9,7 @@ public import Silmaril.Logic.ACL2.X86Run.WithStep.AddressSize.Defs
 public import Silmaril.Logic.ACL2.X86Run.WithStep.OperationMode.Defs
 public import Silmaril.Logic.ACL2.X86Run.WithStep.ReadIp.Defs
 public import Silmaril.Logic.ACL2.X86Run.WithStep.AddIp.Defs
+public import Silmaril.Logic.ACL2.X86Run.WithStep.OpcodeModrm.Defs
 public import Silmaril.Logic.ACL2.Standard.BitSelection.Defs
 public import Silmaril.Logic.ACL2.Standard.FixedWidth.Defs
 public import Silmaril.Logic.ACL2.Standard.Pure.Defs
@@ -54,6 +55,7 @@ def fixedBinding (name : Name) (arity : Nat) : Option ((Fin arity â†’ Object) â†
     else if name = PackedSetters.vexByte0Name then some (fun args => PackedSetters.vexByte0 (args 0) (args 1))
     else if name = PackedSetters.vexByte1Name then some (fun args => PackedSetters.vexByte1 (args 0) (args 1))
     else if name = ReadIp.readName then some (fun args => ReadIp.read (args 0) (args 1))
+    else if name = OpcodeModrm.queryName then some (fun args => OpcodeModrm.query (args 0) (args 1))
     else Pure.binding name 2
   | 3 =>
     if name = partSelectLowHighName then some (fun args => (args 0).partSelectLowHigh (args 1) (args 2))

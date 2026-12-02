@@ -32,6 +32,24 @@ private def addressSizeSymbol : X86Step.frontier.Symbol 3 := ⟨AddressSize.sele
 private def operationModeSymbol : X86Step.frontier.Symbol 1 := ⟨OperationMode.modeName, by decide⟩
 private def readIpSymbol : X86Step.frontier.Symbol 2 := ⟨ReadIp.readName, by decide⟩
 private def addIpSymbol : X86Step.frontier.Symbol 4 := ⟨AddIp.addName, by decide⟩
+private def opcodeModrmSymbol : X86Step.frontier.Symbol 2 := ⟨OpcodeModrm.queryName, by decide⟩
+
+set_option maxRecDepth 2048 in
+example (bindings : Bindings) :
+    OpcodeModrm.Source.observations.all (fun (mode, opcode, result) =>
+      decide (extend bindings opcodeModrmSymbol ![mode, opcode] = result)) = true := by
+  change OpcodeModrm.Source.observations.all (fun (mode, opcode, result) =>
+    decide (OpcodeModrm.query mode opcode = result)) = true
+  decide +kernel
+
+example : OpcodeModrm.Source.arrayObservations.all (fun (array, index, result) =>
+    decide (OpcodeModrm.aref1 .nil array index = result)) = true := by decide +kernel
+
+example : (fixedBinding ⟨"ACL2", "ONE-BYTE-OPCODE-MODR/M-P$INLINE"⟩ 2).isNone = true := rfl
+example : (fixedBinding ⟨"X86ISA", "ONE-BYTE-OPCODE-MODR/M-P"⟩ 2).isNone = true := rfl
+example : (fixedBinding OpcodeModrm.queryName 1).isNone = true := rfl
+example : (fixedBinding ⟨"ACL2", "AREF1"⟩ 3).isNone = true := rfl
+example : remaining.arity OpcodeModrm.queryName = none := by decide
 
 example (bindings : Bindings) :
     AddIp.Source.observations.all (fun (mode, ip, delta, state, limit, result) =>
@@ -284,7 +302,7 @@ run_elab do
     ``extend_of_fixed, ``extend_of_remaining, ``fault_agrees, ``ms_agrees, ``appView_agrees, ``enablePeripherals_agrees, ``handleExceptions_agrees, ``inhibitInterrupts_agrees, ``inhibitWriter_agrees, ``msWriter_agrees,
     ``partSelectLowHigh_agrees, ``prefixesAdr_agrees, ``prefixesNum_agrees, ``prefixesNxt_agrees, ``rip_agrees,
     ``sib_agrees, ``evexByte0_agrees, ``evexByte1_agrees, ``vexByte0_agrees, ``vexByte1_agrees,
-    ``selectAddressSize_agrees, ``operationMode_agrees, ``readIp_agrees, ``addIp_agrees,
+    ``selectAddressSize_agrees, ``operationMode_agrees, ``readIp_agrees, ``addIp_agrees, ``opcodeModrm_agrees,
     ``step_defining_equation, ``run_equation_holds, ``halted_holds]
   let reader := #[
     ``Status.appView,
@@ -349,8 +367,13 @@ run_elab do
     ``AddIp.segmentLimit_equation, ``AddIp.segmentLimitA_equation, ``AddIp.segmentLimit_of_rejected,
     ``AddIp.integerRange_equation, ``AddIp.zip_equation, ``AddIp.fix_equation, ``AddIp.exptAtTwo_equation,
     ``AddIp.signedByte48_equation, ``AddIp.canonical_equation, ``AddIp.canonical_eq_truth_iff]
+  let opcodeModrm := #[``OpcodeModrm.query, ``OpcodeModrm.query_equation, ``OpcodeModrm.query_of_missing,
+    ``OpcodeModrm.missingOpcode_truthy, ``OpcodeModrm.mode64_equation, ``OpcodeModrm.mode32_equation,
+    ``OpcodeModrm.aref1_equation, ``OpcodeModrm.default_equation, ``OpcodeModrm.header_equation,
+    ``OpcodeModrm.assocEqual_equation, ``OpcodeModrm.assocKeyword_equation, ``OpcodeModrm.eq_equation,
+    ``OpcodeModrm.null_equation, ``OpcodeModrm.not_equation, ``OpcodeModrm.endp_equation, ``OpcodeModrm.atom_equation]
   let audited := declarations ++ reader ++ booleanReaders ++ update ++ writer ++ msWriter ++ rip ++
-    sib ++ packed ++ addressSize ++ operationMode ++ readIp ++ addIp
+    sib ++ packed ++ addressSize ++ operationMode ++ readIp ++ addIp ++ opcodeModrm
   for declaration in audited do
     for axiomName in ← Lean.collectAxioms declaration do
       unless allowed.contains axiomName do

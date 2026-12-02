@@ -37,17 +37,17 @@ def literal(value):
     return tail
 
 
-def term(node, indent="  "):
+def term(node, indent="  ", quote_literal=literal):
     if is_symbol(node):
         return f".var {name(symbol(node))}"
     operator, *actuals = node
     nested = indent + "  "
 
     def children(items):
-        return "\n".join(f"{nested}({term(item, nested)})" for item in items)
+        return "\n".join(f"{nested}({term(item, nested, quote_literal)})" for item in items)
 
     def vector():
-        items = (term(item, nested + "  ") for item in actuals)
+        items = (term(item, nested + "  ", quote_literal) for item in actuals)
         return f"(RawArgs.ofList [\n{nested}  " + f",\n{nested}  ".join(items) + "])"
 
     if not is_symbol(operator):
@@ -58,7 +58,7 @@ def term(node, indent="  "):
     callee = symbol(operator)
     if callee == QUOTE:
         value, = actuals
-        return f".quote ({literal(value)})"
+        return f".quote ({quote_literal(value)})"
     if callee == IF:
         require(len(actuals) == 3, "IF arity mismatch")
         return ".ite\n" + children(actuals)

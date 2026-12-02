@@ -13,6 +13,7 @@ import check_address_size as address_size
 import check_operation_mode as operation_mode
 import check_read_ip as read_ip
 import check_add_ip as add_ip
+import check_opcode_modrm as opcode_modrm
 from check_frontier_dependencies import AUDIT, check, encode, read_audit, root_selection
 
 
@@ -151,6 +152,18 @@ def test_add_ip():
     ], "ADD-TO-*IP", "ADD-TO-*IP fixture digest")
 
 
+def test_opcode_modrm():
+    check_source_mutations(opcode_modrm, [
+        ("query package", ("definitions", 0, 0, 0, 1), "ACL2", "ModR/M declaration identity"),
+        ("mode constant", ("definitions", 0, 1, 1, 2, 1), 1, "ONE-BYTE-OPCODE-MODR/M-P$INLINE"),
+        ("64-bit table entry", ("definitions", 1, 1, 2, 1, 1), [0], "64-BIT-MODE"),
+        ("32-bit table default", ("definitions", 2, 1, 2, 1, 0, 6), ["symbol", "COMMON-LISP", "NIL"], "32-BIT-MODE"),
+        ("lookup key", ("definitions", 1, 1, 3, 2), "OTHER", "64-BIT-MODE"),
+        ("reserved header key", ("definitions", 3, 1, 1, 1, 1, 2, 1, 2), "DEFAULT", "AREF1"),
+        ("native sweep entry", ("byte_sweeps", 0, 4, 2), "T", "native sweep"),
+    ], "one-byte ModR/M", "ModR/M fixture digest")
+
+
 if __name__ == "__main__":
     main()
     test_sib()
@@ -159,3 +172,4 @@ if __name__ == "__main__":
     test_operation_mode()
     test_read_ip()
     test_add_ip()
+    test_opcode_modrm()
