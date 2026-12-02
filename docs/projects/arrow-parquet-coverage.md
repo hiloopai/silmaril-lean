@@ -1,6 +1,6 @@
 # Arrow and Parquet coverage
 
-This inventory describes landed profiles at [main snapshot `23998ec59`](https://github.com/hiloopai/silmaril-lean/tree/23998ec595b1fd2948fbd90f0a40a54e364026fb).
+This inventory describes landed profiles at [main snapshot `5a6474bbe3`](https://github.com/hiloopai/silmaril-lean/tree/5a6474bbe3362f47966793083b1c8f20f9443b49).
 Each claim applies to the linked entry point, its admitted input and its
 observation. The specification pins describe the wire standards. The matrix
 separately records executable paths, Lean laws and independent fixture evidence.
@@ -8,10 +8,14 @@ separately records executable paths, Lean laws and independent fixture evidence.
 - **Specified** means the pinned standard defines the feature.
 - **Executable** means a landed reader, writer or operation implements the
   stated profile. Read and write coverage can differ.
+- **Metadata/AST** means the entry point parses or models declarations or
+  descriptors. Payload decoding requires its own executable profile.
 - **Proved** means the cited Lean theorem establishes the stated property,
   under its own assumptions and limits.
 - **Interoperable on fixtures** means an independent producer or consumer
-  checked the indicated bytes or observations. Each comparator covers its own cases.
+  checked the indicated bytes or observations. Read-side evidence starts
+  with independent bytes. Write-side evidence uses actual Silmaril output.
+  Fixture edits and native-only controls have their own scope.
 - **Refused** identifies a documented rejection or exclusion of the named
   entry point. **Pending** tracks work outside landed coverage. Rows are
   representative and leave unspecified combinations unclassified.
@@ -36,11 +40,56 @@ separately records executable paths, Lean laws and independent fixture evidence.
 | Specified area | Executable profile on main | Proved property and independent fixture evidence | Boundary |
 | --- | --- | --- | --- |
 | Flat arrays and RecordBatch | Little-endian required/nullable Int32 and Utf8. Separate profiles cover Binary, LargeBinary, LargeUtf8, BinaryView and Utf8View. Mixed-flat paths combine Int32, Utf8 and views at the admitted widths. | Checked lengths, null counts, validity, offsets or view buffer assignment, and ordered nullable observations. Read/write fixture scope varies by profile. [Int32/Utf8](arrow-ipc-stream.md) · [Mixed batch](arrow-mixed-flat.md) · [Binary](arrow-binary.md) · [LargeBinary](arrow-large-binary.md) · [LargeUtf8](arrow-large-utf8.md) · [Views](arrow-binary-view.md) | Signed widths and offset sizes follow each profile. The one-field view stream writer emits at most one variadic buffer. This inventory does not assign blanket coverage to unsigned, decimal, floating-point, fixed-size binary or interval families. |
-| Nested and specialized layouts | Dedicated LIST and STRUCT profiles, and recursive List/Struct over Boolean, signed Int32/Int64 and ordinary Binary in the strict stream reader and writer. | `readTrace_wire` and `emit_wire` connect original frames and checked readback to the ordered declaration, batch counts and visible cells. PyArrow controls include hidden descendants, null/empty containers and opaque octets. [Reader laws and fixtures](arrow-recursive-binary-stream.md) · [Writer laws and fixtures](arrow-recursive-binary-writer.md) | The cited recursive Binary path uses signed 32-bit Binary offsets and its own recursive layout. Map, unions, LargeList, ListView, dictionary and run-end encoding are outside it. |
+| Recursive schema metadata (AST) | `RecursiveSchema.readFrame` checks a bodyless little-endian V5 Schema's ordered field tree. The baseline handles signed Int32/Int64, List and Struct. The Binary variant has its own entry point. | `readFrame_wire` covers the original metadata, field tables and next offset. PyArrow and an independent FlatBuffers inspector check schema observations. [Schema](arrow-recursive-schema.md) · [Binary schema](arrow-recursive-binary-schema.md) · [Theorem](../../Silmaril/Formats/Arrow/RecursiveSchema/Thms.lean) | Ends before the first record. Children, descriptors and IPC type tags alone give no decoded slot guarantee. |
+| Nested array bodies | Dedicated LIST and STRUCT profiles, and recursive List/Struct over Boolean, signed Int32/Int64 and ordinary Binary in the strict stream reader and writer. | `readTrace_wire` and `emit_wire` connect frames and checked readback to declarations, batch counts and visible cells. PyArrow controls include hidden descendants, null/empty containers and opaque octets. [Reader](arrow-recursive-binary-stream.md) · [Writer](arrow-recursive-binary-writer.md) | The cited recursive Binary path uses signed 32-bit Binary offsets. Map, unions, LargeList, ListView, nested dictionaries and run-end encoding are outside that path. |
 | Stream and file framing, indexed access | Modern continuation framing and exact EOS for the strict in-memory stream profiles. The flat IPC file reader checks the footer and ordered block index. Separate footer-only ingress and mixed-flat file/window paths have their own admission. | Stream proofs cover framing and rows. File proofs link the selected block to its exact span and relate indexed reads to materialization. Readers and writers have native PyArrow checks for the listed carriers. [Stream](arrow-ipc-stream.md) · [File and footer-only profile](arrow-ipc-file.md) · [Mixed indexed projection laws](../../Silmaril/Formats/Arrow/MixedFlat/File/Window/Projection/Thms.lean) | Exact-EOS streams reject EOF-only termination and trailing data. The flat V5 metadata parser has explicit refusals for unsupported versions, endianness, dictionaries, custom metadata/features and compression. [Metadata checks](../../Silmaril/Formats/Arrow/Metadata/Defs.lean) |
-| IPC buffer compression | Little-endian V5 BUFFER/ZSTD over flat Int32 and Utf8 in standalone batches and streams, and flat typed dictionary streams and indexed files. ZSTD typed stream and indexed file readers and writers also have opt-in append-only delta profiles. The typed ZSTD stream reader and writer have an opt-in profile that interleaves appends and full replacements. Bounded BUFFER/LZ4_FRAME with at most one independent block per frame feeds typed Utf8/Int32 dictionary streams and indexed files. The LZ4 typed stream and indexed file readers and writers also support opt-in typed appends. The typed LZ4 stream reader and writer also support interleaved full replacements. Both typed writers emit empty, literal and compressed uniform-run forms. The LZ4 buffer encoder also supports stored blocks. The ZSTD buffer encoder emits empty, literal, single raw block and RLE forms. The typed ZSTD stream and indexed file writers use empty, literal and single-block RLE forms. | Proofs preserve original physical spans and exact logical bytes, and relate typed observations to stream or footer order. Pinned PyArrow fixtures exercise both codecs and read back Lean's LZ4 streams and files. [Zstd batch](arrow-ipc-zstd.md) · [Zstd stream](arrow-ipc-zstd-stream.md) · [Typed Zstd stream](arrow-ipc-typed-zstd-stream.md) · [Typed Zstd appends](arrow-ipc-typed-zstd-deltas.md) · [Typed Zstd replacements](arrow-ipc-typed-zstd-replacements.md) · [Typed Zstd replacement writer](arrow-ipc-typed-zstd-replacement-stream-writer.md) · [Typed Zstd stream writer](arrow-ipc-typed-zstd-stream-writer.md) · [Typed Zstd append writer](arrow-ipc-typed-zstd-delta-stream-writer.md) · [Typed Zstd file](arrow-ipc-typed-zstd-file.md) · [Indexed Zstd appends](arrow-ipc-typed-zstd-file-deltas.md) · [Indexed Zstd append writer](arrow-ipc-typed-zstd-delta-file-writer.md) · [Typed Zstd file writer](arrow-ipc-typed-zstd-file-writer.md) · [Zstd buffer encoder](arrow-ipc-zstd-buffer-writer.md) · [LZ4 frame buffers](arrow-ipc-lz4-frame.md) · [LZ4 buffer encoder](arrow-ipc-lz4-buffer-writer.md) · [Typed LZ4 stream](arrow-ipc-typed-lz4-stream.md) · [Typed LZ4 appends](arrow-ipc-typed-lz4-deltas.md) · [Typed LZ4 replacements](arrow-ipc-typed-lz4-replacements.md) · [Typed LZ4 replacement writer](arrow-ipc-typed-lz4-replacement-stream-writer.md) · [Typed LZ4 append writer](arrow-ipc-typed-lz4-delta-stream-writer.md) · [Typed LZ4 stream writer](arrow-ipc-typed-lz4-stream-writer.md) · [Typed LZ4 file](arrow-ipc-typed-lz4-file.md) · [Indexed LZ4 appends](arrow-ipc-typed-lz4-file-deltas.md) · [Indexed LZ4 append writer](arrow-ipc-typed-lz4-delta-file-writer.md) · [Typed LZ4 file writer](arrow-ipc-typed-lz4-file-writer.md) | The ordinary parser rejects compression. Wider LZ4 frame profiles and other compressed dictionary lifecycle profiles remain open. |
-| IPC dictionary encoding | Bounded little-endian V5 streams and indexed files support flat Utf8 dictionaries, with single- and multi-ID profiles. Opt-in mixed flat profiles use signed or unsigned 8/16/32/64-bit indices. The mixed-value stream and indexed file profiles also admit signed Int32 dictionary values. | Wire proofs link original dictionary and record bodies to reference expansion by schema ID. Indexed laws link selected observations to footer descriptors and ordinal order. [Strict stream](arrow-ipc-dictionary-stream.md) · [Many-ID stream](arrow-ipc-dictionary-many-stream.md) · [Indexed file](arrow-ipc-dictionary-file.md) · [Mixed-value streams](arrow-ipc-dictionary-mixed-values-stream.md) · [Mixed-value indexed files](arrow-ipc-dictionary-mixed-values-file.md) | Mixed-value streams have an opt-in append-only reader and writer. Mixed-value indexed files have an opt-in append-only reader and writer with a per-ID dictionary footer fold. Opt-in stream replacement readers and writers cover both the Utf8-only and mixed typed value profiles. Nested and compressed dictionaries are outside these profiles. |
+| IPC buffer codecs | Opt-in BUFFER/ZSTD for plain flat Int32/Utf8 standalone batch and stream reading. Opt-in BUFFER/LZ4_FRAME and BUFFER/ZSTD dictionary paths are enumerated below. Both codecs support empty descriptors and the signed 64-bit `-1` literal sentinel. | Checked body expansion identifies the exact original descriptor slice and its logical buffer. Bounded buffer encoders have their own readback laws. [ZSTD batch](arrow-ipc-zstd.md) · [ZSTD stream](arrow-ipc-zstd-stream.md) · [ZSTD buffer encoder](arrow-ipc-zstd-buffer-writer.md) · [LZ4_FRAME body and laws](arrow-ipc-lz4-frame.md) · [LZ4_FRAME buffer encoder](arrow-ipc-lz4-buffer-writer.md) | The ordinary flat parser retains its compression refusal. LZ4_FRAME expansion admits an empty or single independent stored/compressed block with checked envelope and optional checksums. ZSTD expansion admits exact dictionary-free frames with raw, RLE and admitted compressed blocks, checked tables, optional checksum, window and work caps, and strict `distance < Window_Size`. Both exclude external codec dictionaries, concatenated and skippable frames. LZ4 also excludes linked and multi-block frames. [ZSTD decoder limits](arrow-ipc-typed-zstd-stream.md) |
+| IPC dictionary values and indices | Bounded flat V5 profiles admit one or more schema IDs and one full base per ID. The mixed typed profile supports plain Utf8/Int32 beside Utf8 or signed Int32 dictionary values, with signed or unsigned 8/16/32/64-bit indices. | Wire observations retain typed bases/updates, original optional index slots and schema-ID expansion. A null index and a live index selecting a null dictionary cell have distinct provenance, including when the latter index field is required. [Utf8-only](arrow-ipc-dictionary-many-stream.md) · [Index widths](arrow-ipc-mixed-signed-dictionary-stream.md#opt-in-unsigned-dictionary-indices) · [Mixed values](arrow-ipc-dictionary-mixed-values-stream.md) | Flat supported layouts and bounded widths apply per entry point. Dictionary index width describes the index slot, independently of the value representation and the current per-ID bound. |
 | Compatibility and other interfaces | Profile-specific modern file and stream paths above. | The pinned Arrow corpus includes legacy and big-endian fixtures for future targeted admission. | Pre-continuation framing and V4 metadata, extension interpretation, tensors, sparse tensors, and C Data/C Stream ownership have no checked profile documented here. [Arrow IDLs](https://github.com/apache/arrow/tree/9e5d6978e9acf372cc989aaaf94e863fe8582c90/format) |
+
+#### Typed dictionary IPC read and write modes
+
+All linked cells have bounded executable readers and writers. A stream
+requires full bases before events, uses each record's active dictionary by
+ID, and checks exact EOS or reports a first refusal with completed prefix.
+An indexed append file folds dictionaries in dictionary-footer order and
+reads records in record-footer order against the final dictionaries per ID,
+independently of frame placement. Replacement semantics are **stream-only**.
+
+| Body profile | Full bases only (stream / indexed file) | Append-only (stream / indexed file) | Stream with appends and replacements |
+| --- | --- | --- | --- |
+| Uncompressed | [Stream](arrow-ipc-dictionary-mixed-values-stream.md) · [File](arrow-ipc-dictionary-mixed-values-file.md) | [Stream](arrow-ipc-dictionary-mixed-values-stream.md#append-only-reads) · [File](arrow-ipc-dictionary-mixed-values-file.md#append-only-indexed-reading) | [Typed replacement reader and writer](arrow-ipc-dictionary-mixed-values-stream.md#replacement-generations) |
+| BUFFER/LZ4_FRAME | Stream [read](arrow-ipc-typed-lz4-stream.md) / [write](arrow-ipc-typed-lz4-stream-writer.md) · File [read](arrow-ipc-typed-lz4-file.md) / [write](arrow-ipc-typed-lz4-file-writer.md) | Stream [read](arrow-ipc-typed-lz4-deltas.md) / [write](arrow-ipc-typed-lz4-delta-stream-writer.md) · File [read](arrow-ipc-typed-lz4-file-deltas.md) / [write](arrow-ipc-typed-lz4-delta-file-writer.md) | [Read](arrow-ipc-typed-lz4-replacements.md) · [Write](arrow-ipc-typed-lz4-replacement-stream-writer.md) |
+| BUFFER/ZSTD | Stream [read](arrow-ipc-typed-zstd-stream.md) / [write](arrow-ipc-typed-zstd-stream-writer.md) · File [read](arrow-ipc-typed-zstd-file.md) / [write](arrow-ipc-typed-zstd-file-writer.md) | Stream [read](arrow-ipc-typed-zstd-deltas.md) / [write](arrow-ipc-typed-zstd-delta-stream-writer.md) · File [read](arrow-ipc-typed-zstd-file-deltas.md) / [write](arrow-ipc-typed-zstd-delta-file-writer.md) | [Read](arrow-ipc-typed-zstd-replacements.md) · [Write](arrow-ipc-typed-zstd-replacement-stream-writer.md) |
+
+- **Read and proof scope.** Dictionary and record buffers can contain actual
+  compressed blocks. The physical spans and expanded logical buffers are
+  tracked separately under the selected limits. LZ4 replacement
+  `TraceWire.record_slot` and `TraceWire.dictionary_stable` relate exact
+  slots to frame-local generations and preserve earlier observations.
+  ZSTD indexed append `Index.final_lookup`, `Index.readBatchAt_slot`
+  and `Index.observe_indexed` relate final per-ID values, original slots and
+  footer ordinal reads. A localized record refusal still permits later
+  direct reads in the indexed profile. [Stream laws](../../Silmaril/Formats/Arrow/Dictionary/Stream/Mixed/Values/Lz4/Replacement/Thms.lean) · [Indexed laws](../../Silmaril/Formats/Arrow/Dictionary/File/Mixed/Values/Zstd/Delta/Thms.lean)
+- **Write and proof scope.** The typed writers select empty, literal or
+  bounded uniform-run compression where selected by policy. LZ4 emits one
+  independent compressed block with a 64 KiB block limit. ZSTD uses one
+  dictionary-free single-segment RLE block up to 128 KiB. The reusable
+  encoders also support stored LZ4 and raw ZSTD forms. The representative
+  `emit_roundtrip` theorems require successful emission under the given
+  limits and policy. They recover ordered updates and slots through EOS
+  or by footer ordinal. [LZ4 replacement writer laws](../../Silmaril/Formats/Arrow/Dictionary/Stream/Mixed/Values/Lz4/Replacement/Writer/Thms.lean) · [ZSTD indexed append writer laws](../../Silmaril/Formats/Arrow/Dictionary/File/Mixed/Values/Zstd/Delta/Writer/Thms.lean)
+- **Interop and feature policy.** The typed compressed writers advertise
+  `COMPRESSED_BODY`, and the compressed replacement writers also advertise
+  `DICTIONARY_REPLACEMENT`. Readers recognize the per-body codec metadata
+  even when PyArrow 26.0.1 omits the compression feature. Indexed readers
+  require matching normalized opening and footer schemas. The checked
+  replacement readers require the replacement feature for full updates.
+  PyArrow produces compressed replacements and records, but omits that
+  feature. A separately pinned schema-only edit supplies the feature and
+  keeps all data frames unchanged. These profiles require the selected BodyCompression table on each
+  dictionary and record message. Writer fixtures independently read Lean
+  output and inspect actual compressed blocks. [Reader fixture and edit](arrow-ipc-typed-lz4-replacements.md) · [Writer fixture](arrow-ipc-typed-lz4-replacement-stream-writer.md)
 
 ### Parquet file, metadata, pages and encodings
 
@@ -48,91 +97,51 @@ separately records executable paths, Lean laws and independent fixture evidence.
 | --- | --- | --- | --- |
 | Plaintext file envelope and Compact metadata | Checked `PAR1` footer and snapshot, with validated schema, selected chunk intervals and footer group ordinals. | `readFooter_ok_iff` links the admitted footer to the exact original slice. The pinned Impala `alltypes_plain.parquet` exercises the metadata reader. [Footer laws](../../Silmaril/Formats/Parquet/Footer/Thms.lean) · [Fixture](parquet-footer.md) | Footer admission alone carries no claim about decoded row values. External column files and encryption/authentication are outside the cited snapshot profile. |
 | Page framing and checksums | Dictionary and V1/V2 data frames, checked chunk traversal and V2 level/value splits. Opt-in CRC validation is available at the serialized payload boundary. | `readChunk_chain` and `v2Spans_bounds` certify ordered extents. Independent Compact/Parquet page fixtures include truncation and checksum faults. [Framing](parquet-page-framing.md) · [CRC scan](parquet-crc-scan.md) | A checked frame still needs a compatible encoding, level, type and codec reader. CRC policy belongs to the selected reader. |
-| PLAIN, encodings and levels | Bounded PLAIN and hybrid levels, selected dictionary and PLAIN fallback profiles, DELTA_BINARY_PACKED, DELTA_LENGTH_BYTE_ARRAY and DELTA_BYTE_ARRAY, BYTE_STREAM_SPLIT and RLE Boolean. Explicit legacy BIT_PACKED and dictionary paths have narrower admission. | Component laws and independent fixtures cover particular encoding/type pairs and integration paths. [Scalar pages](parquet-scalar-page.md) · [Dictionary](parquet-dictionary-chunk.md) · [Delta pages](parquet-delta-page.md) · [Byte-stream split pages](parquet-byte-stream-split-page.md) · [RLE Boolean pages](parquet-rle-boolean-page.md) · [Legacy levels](parquet-legacy-bit-packed-v1.md) | Primitive codecs do not establish every legal combination of page version, encoding, codec, logical type or nesting. ALP remains outside these profiles. |
+| PLAIN, encodings and levels | Bounded PLAIN and hybrid levels, selected dictionary and terminal PLAIN fallback, DELTA_BINARY_PACKED, DELTA_LENGTH_BYTE_ARRAY and DELTA_BYTE_ARRAY, BYTE_STREAM_SPLIT and RLE Boolean. Explicit legacy BIT_PACKED and dictionary paths have narrower admission. | Component laws and wire fixtures cover particular encoding/type pairs and integration paths. [Scalar pages](parquet-scalar-page.md) · [Dictionary](parquet-dictionary-chunk.md) · [Delta pages](parquet-delta-page.md) · [Byte-stream split](parquet-byte-stream-split-page.md) · [RLE Boolean](parquet-rle-boolean-page.md) · [Legacy levels](parquet-legacy-bit-packed-v1.md) | Admission is per page version, type, level layout, encoding and codec. ALP remains outside these profiles. |
+| Native flat and recursive reading | Flat selected uncompressed PLAIN V1/V2 Int32 and opaque BYTE_ARRAY readers, checked UTF-8 binding for annotated text, and a separate uncompressed required Int32/optional DELTA_LENGTH_BYTE_ARRAY file source. Canonical recursive Physical Tree reads cover selected Boolean, signed INT32/INT64 and opaque BYTE_ARRAY leaves with their own path/codec contracts. | Checked group reads recover original slots and footer order. File and Events laws cover completed prefixes on selected-page refusal. PyArrow/Thrift comparisons cover specific paths and page cuts. [Flat projection](parquet-flat-projection.md) · [Delta-length source](parquet-int32-delta-length-file.md) · [Physical Tree](parquet-recursive-physical-tree.md) | The selected mixed logical query requires UTF-8 annotation and strict text payloads, and admits signed Int32. Structural footer validation precedes selected-body reads. Unselected body bytes have no decode guarantee. |
 | Flat and nested writing | Bounded uncompressed PLAIN V1 file writers include multi-group opaque BYTE_ARRAY and mixed INT32/BYTE_ARRAY with independently cut columns. The Physical Tree writer covers canonical LIST/Struct with Boolean, signed INT32/INT64 and unannotated BYTE_ARRAY. | Indexed readback laws preserve ordered slots, original groups and checked spans. Independent PyArrow and Thrift verify actual Lean output for the linked profiles. [One-leaf groups](parquet-plain-byte-array-v1-writer.md#ordered-row-groups) · [Mixed page cuts](parquet-mixed-v1-multipage-writer.md) · [Physical Tree](parquet-recursive-physical-writer.md) | The one-leaf and Physical Tree writers use one PLAIN V1 page per leaf per group. Schema-only and a framed zero-row group are distinct. Broader compression/encoding emission and general nested MAP or legacy LIST admission are separate profiles. |
 | Page compression and framing | Shared exact payload dispatch handles UNCOMPRESSED, raw Snappy, GZIP and LZ4_RAW. Separate bounded Zstandard and raw Brotli routes compose with selected page readers, including named recursive signed paths. V1 expands the whole stored body and V2 keeps the raw level prefix separate from the value suffix where applicable. | Payload size, consumption and expansion laws have separate codec and integrated page evidence. [Payload dispatch](parquet-page-payload.md) · [Zstd adapter](parquet-flat-zstd.md) · [Recursive Zstd](parquet-recursive-zstd.md) · [Raw Brotli](parquet-brotli-raw.md) | Shared dispatch explicitly refuses LZO, legacy Parquet LZ4, Brotli and Zstandard. Opt-in Brotli admits raw meta-blocks with its documented terminal framing. A bare LZ4 codec ID is distinct from LZ4_RAW and Arrow LZ4 frame. [Dispatch code](../../Silmaril/Formats/Parquet/Payload/Defs.lean) |
 | Logical annotations and legacy time | Named DATE and TIMESTAMP profiles bind selected physical leaves. Converted-only TIMESTAMP_MILLIS/MICROS requires opt-in. INT96 has separate Julian-day/nanoseconds-of-day and reader profiles. | Laws relate annotations, validity and exact signed values or INT96 components. Independent fixtures apply to the linked reader/producer profiles. [DATE](parquet-date-binding.md) · [TIMESTAMP](parquet-timestamp-annotation.md) · [Converted-only](parquet-converted-timestamp.md) · [INT96](parquet-int96-file.md) | INT96 carries no intrinsic timezone. Keep other logical types, legacy MAP/LIST rules, Variant, geospatial and FILE at their individually evidenced scope. |
-| Indexes, statistics and filtering | OffsetIndex validates locations against original frames and plans row windows. ColumnIndex validates wire metadata. Its signed INT32 reader checks bounds and null claims against a full decode. Footer validation bounds optional Bloom intervals. The flat Arrow reader can validate modern INT32 footer bounds once and reuse them to skip groups on one immutable snapshot and leaf. | Row-window order/multiplicity and signed containment are proved. Pinned PyArrow/Thrift fixtures include loose bounds and malformed controls. [Offset index window](parquet-offset-index-row-window.md) · [Signed index](parquet-column-index-signed.md) · [Footer validation](../../Silmaril/Formats/Parquet/Footer/Validation/Defs.lean) · [Checked row-group pruning](parquet-flat-arrow.md#checked-source-validation) | Admission checks successful decoding and containment for each group with usable bounds. Other groups stay in the scan. Predicate-driven page skipping remains **pending**. Bloom interval validation supplies no split-block membership or pruning guarantee. [Page index spec](https://github.com/apache/parquet-format/blob/04d56f291ff963e98bc37ab8100e2fc133ff583c/PageIndex.md) · [Bloom filter spec](https://github.com/apache/parquet-format/blob/04d56f291ff963e98bc37ab8100e2fc133ff583c/BloomFilter.md) |
+| Indexes and statistics | OffsetIndex checks original page locations and plans row windows. ColumnIndex reads metadata, and a separate signed INT32 checker validates bounds and null claims by decoding pages. Footer validation bounds optional Bloom intervals. | Row-window order/multiplicity and signed containment have separate laws. PyArrow/Thrift fixtures include loose bounds and malformed controls. [Offset index](parquet-offset-index-row-window.md) · [Signed column index](parquet-column-index-signed.md) · [Footer validation](../../Silmaril/Formats/Parquet/Footer/Validation/Defs.lean) | ColumnIndex decoding is metadata admission. Checked containment needs the signed decoder. Bloom interval admission supplies no membership or pruning guarantee. Predicate-driven page skipping remains open. [Page index spec](https://github.com/apache/parquet-format/blob/04d56f291ff963e98bc37ab8100e2fc133ff583c/PageIndex.md) · [Bloom filter spec](https://github.com/apache/parquet-format/blob/04d56f291ff963e98bc37ab8100e2fc133ff583c/BloomFilter.md) |
 
 ### Time, operations and connected profiles
 
 | Area | Executable profile on main | Proved property and independent fixture evidence | Boundary |
 | --- | --- | --- | --- |
-| Arrow timestamps and exact text | The single-field reader covers Int64 seconds/millis/micros/nanos, preserving the optional timezone annotation including absent versus present-empty. The checked writer has a bounded local/UTC policy. Separate RFC 3339 and exact tick paths cover their own text domains. | Wire readback preserves unit, signed ticks, nulls, descriptor and batch boundaries through EOS. Text and tick proofs state representability and refusal conditions. [Stream reader](arrow-timestamp-stream.md) · [Writer](arrow-timestamp-stream-writer.md) · [Time and tick laws](columnar-timestamp.md) | A preserved timezone name supplies no zone resolution. ISO profiles, named-zone gap/fold handling and leap-second policy belong to their respective datetime interfaces. |
+| Arrow timestamps and exact text | The single-field reader covers Int64 seconds/millis/micros/nanos, preserving the optional timezone annotation including absent versus present-empty. The single-field writer admits only absent (local) or `UTC` (instant) annotations, at all four units. Separate RFC 3339 and exact tick paths cover their own text domains. | Wire readback preserves unit, signed ticks, nulls, descriptor and batch boundaries through EOS. Text and tick proofs state representability and refusal conditions. [Stream reader](arrow-timestamp-stream.md) · [Writer](arrow-timestamp-stream-writer.md) · [Time and tick laws](columnar-timestamp.md) | A preserved timezone name supplies no zone resolution. ISO profiles, named-zone gap/fold handling and leap-second policy belong to their respective datetime interfaces. |
 | Arrow and Parquet dates | Single-field IPC stream and indexed-file readers admit Date32 and whole-day Date64. The checked Date32 writer emits signed days, and selected Parquet DATE paths bind INT32 days and emit Date32. | Indexed span and ordered readback laws cover normalized descriptors and nullable dates. PyArrow controls include an indexed late non-whole-day Date64 refusal. [IPC file](arrow-date-file.md) · [Date32 stream writer](arrow-date32-writer.md) · [Selected Parquet DATE](parquet-date-to-ipc.md) | Non-whole-day Date64 is refused by the DATE value decoder. The cited writer uses Date32. Parquet encoding and codec admission belong to the selected DATE reader. |
-| Parquet timestamps and codec combinations | Flat modern INT64 millis/micros/nanos, with UTC for adjusted ticks and local values for unadjusted ticks. Selected mixed V2 readers cover admitted uncompressed, Snappy, GZIP and Zstandard PLAIN/dictionary/fallback combinations and opt-in LZ4_RAW PLAIN and dictionaries with terminal PLAIN fallback. Opt-in LZ4_RAW covers nullable modern PLAIN V1/V2 Events, required modern PLAIN V1/V2 through IPC, and modern dictionaries with optional PLAIN fallback through IPC for nullable and required V1/V2. Ordered IPC ingress writes supported modern units as uncompressed PLAIN V1. | Indexed wire and exact IPC readback proofs cover the linked combinations. PyArrow and Thrift checks use original producer bytes and typed mutations. The datetime bridge also covers exact adjusted TIMESTAMP and DATE within its representability rules. [Mixed V2](parquet-timestamp-mixed-codec-v2-uncompressed.md) · [Mixed V2 with LZ4_RAW dictionaries](parquet-timestamp-mixed-codec-v2-lz4.md) · [Mixed V2 with LZ4_RAW PLAIN](parquet-timestamp-mixed-codec-v2-lz4-plain.md) · [Nullable LZ4_RAW](parquet-timestamp-lz4-raw.md) · [Required LZ4_RAW](parquet-timestamp-required-lz4-raw.md) · [Nullable V1 dictionaries](parquet-timestamp-lz4-dictionary.md) · [Required V1 dictionaries](parquet-timestamp-required-lz4-dictionary-v1.md) · [Nullable V2 dictionaries](parquet-timestamp-lz4-dictionary-v2.md) · [Required V2 dictionaries](parquet-timestamp-required-lz4-dictionary-v2.md) · [IPC ingress](arrow-timestamp-ordered-to-parquet.md) · [Datetime bridge](datetime-parquet-interop.md) | Codec-7 admission requires evidence for the selected leaf's repetition and modern annotation. Mixed V2 codec-7 admission covers PLAIN and dictionary-backed chunks through opt-in routes. Converted-only codec-7 annotations and compressed emission remain open. Unit conversion is conditional. Parquet has no seconds TIMESTAMP unit. |
-| Basic operations and observation | `Scan.Projection` composes positional maps. `Scan.select` is stable and evaluates unknown as false. Arrow Events executes projected scans and retains the terminal outcome. The exact-EOS recursive Binary reader supports positional reorder, repetition and width zero, with explicit row counts. | `project_comp`, `scan_rechunk` and the projection-prefix laws cover their stated operations. Native projection fixtures and the indexed mixed-file proofs cover separate physical paths. [Scan laws](../../Silmaril/Semantics/Relational/Scan/Thms.lean) · [Events laws](../../Silmaril/Formats/Arrow/Events/Thms.lean) · [Prefix laws](../../Silmaril/Formats/Arrow/Events/Projection/Thms.lean) · [Recursive fixtures](arrow-recursive-binary-stream.md) | Event/row operations supply a baseline for bounded native take/filter/slice/concat. Physical offsets, validity and backend admission require their own checks. Positional repetition can be admitted as an observation while a particular sink rejects its field names. |
+| Parquet timestamps and codec combinations | Flat modern INT64 millis/micros/nanos, with UTC for adjusted ticks and local values for unadjusted ticks. Selected mixed V2 readers cover admitted uncompressed, Snappy, GZIP and Zstandard PLAIN/dictionary/fallback combinations and opt-in LZ4_RAW PLAIN and dictionaries with terminal PLAIN fallback. Opt-in LZ4_RAW covers nullable modern PLAIN V1/V2 Events, required modern PLAIN V1/V2 through IPC, and modern dictionaries with optional PLAIN fallback through IPC for nullable and required V1/V2. Ordered IPC ingress writes supported modern units as uncompressed PLAIN V1. | Required V2 `readGroup_wire` and `convert_readback` cover original spans and IPC tick readback, using empty level spans, zero nulls and matching row/value counts. PyArrow and Thrift checks use original producer bytes and typed mutations. The datetime bridge also covers exact adjusted TIMESTAMP and DATE within its representability rules. [Mixed V2](parquet-timestamp-mixed-codec-v2-uncompressed.md) · [Mixed V2 with LZ4_RAW dictionaries](parquet-timestamp-mixed-codec-v2-lz4.md) · [Mixed V2 with LZ4_RAW PLAIN](parquet-timestamp-mixed-codec-v2-lz4-plain.md) · [Nullable LZ4_RAW](parquet-timestamp-lz4-raw.md) · [Required LZ4_RAW](parquet-timestamp-required-lz4-raw.md) · [Nullable V1 dictionaries](parquet-timestamp-lz4-dictionary.md) · [Required V1 dictionaries](parquet-timestamp-required-lz4-dictionary-v1.md) · [Nullable V2 dictionaries](parquet-timestamp-lz4-dictionary-v2.md) · [Required V2 dictionaries](parquet-timestamp-required-lz4-dictionary-v2.md) · [IPC ingress](arrow-timestamp-ordered-to-parquet.md) · [Datetime bridge](datetime-parquet-interop.md) | Codec-7 admission requires evidence for the selected leaf's repetition and modern annotation. Mixed V2 codec-7 admission covers PLAIN and dictionary-backed chunks through opt-in routes. Converted-only codec-7 annotations and compressed emission remain open. Unit conversion is conditional. Parquet has no seconds TIMESTAMP unit. |
+| Generic tables and operations | The shared positional `Table` / `Scan` model has typed nullable cells and aligned columns with an explicit row count. `Scan.Projection` permits reorder, repetition and width zero. `Scan.select` keeps true rows in order. Shared Arrow Events carries the completed prefix and terminal result. Bounded flat IPC filter and contiguous slice rebuild buffers. | `AlignedColumns.rowsEquiv`, `project_comp`, and `scan_rechunk` cover abstract observation and composition. PyArrow checks bounded filter and slice outputs. [Table laws](../../Silmaril/Semantics/Relational/Table/Thms.lean) · [Scan laws](../../Silmaril/Semantics/Relational/Scan/Thms.lean) · [Events laws](../../Silmaril/Formats/Arrow/Events/Thms.lean) · [IPC filter](arrow-row-filter.md) · [IPC slice](arrow-row-slice.md) | The abstract equivalence ignores batch boundaries. A wire sink enforces its own names, types, limits and framing. |
+| Cross-format logical query | `Values.Events` bridges strict, append and replacement typed IPC streams across uncompressed, LZ4 and ZSTD profiles. `Logical.ofIpc` and `Logical.readParquet` share ordered Utf8/Int32 rows for projection and one nullable signed Int32 comparison (eq, lt, gt). Filter sees the original row before ordered projection. | `collect_project` and `collect_scanInt32` commute with collecting the completed prefix. `replacement_parquet_scanInt32` assumes IPC EOS and matching completed Parquet EOS, ordered schema labels and expanded rows. The result is independent of batch splits. The pinned PyArrow companion has different batch/group cuts and checks nulls and a reordered repeated selection. [IPC adapter laws](../../Silmaril/Formats/Arrow/Dictionary/Stream/Mixed/Values/Events/Thms.lean) · [Projection](parquet-flat-projection.md#logical-projection-with-typed-dictionary-ipc) · [Query laws](../../Silmaril/Formats/Parquet/FlatProjection/Events/Logical/Int32/Thms.lean) | Logical equivalence observes ordered labels, rows and terminal status. Both null routes become the same logical null, and unknown predicates contribute no row. Dictionary metadata, original validity, page data and wire order remain in physical observations. IPC and Parquet errors have separate tags and payloads. |
 | Parquet ↔ Arrow | Checked ordered flat projections and independently bounded sinks. Canonical recursive Binary IPC ↔ Parquet Physical Tree bridges preserve visible cells and batch/group ordinals, including explicit empty groups and schema-only input. | The bridge laws bind source exhaustion and target readback, with source errors distinguished from target admission. The linked fixtures independently compare actual carriers and logical rows. [Flat projection](parquet-flat-projection.md) · [Physical Tree to IPC](parquet-recursive-physical-to-ipc.md) · [IPC to Physical Tree](arrow-recursive-binary-to-parquet.md) | Admission can differ by direction. Physical Tree ingress requires positive schema width, distinct sibling names and canonical LIST child names. The existing single-field BinaryView ingress flattens to one group despite the independent multi-group BYTE_ARRAY writer. [BinaryView ingress](binary-view-to-parquet.md) |
-| Hive and row-group query pruning | Supplied ordered path/byte manifests support typed virtual fields, selected scans and heterogeneous Parquet-to-IPC export. Partition-constant pruning skips rejected file occurrences. The flat INT32 query can reuse checked row-group sources over a prepared immutable listing. | The prune/restrict laws state the EOF or successful decode premises for agreement with full scans. PyArrow fixtures cover ordering, repeats, typed constants and late failures. [Manifest inventory](hive-manifest-inventory.md) · [Ordered heterogeneous discovery laws](../../Silmaril/Formats/Hive/Manifest/ParquetSnapshot/Heterogeneous/Discovery/Thms.lean) · [Pruning laws](../../Silmaril/Formats/Hive/Manifest/Pruning/Thms.lean) · [Native restriction laws](../../Silmaril/Formats/Hive/WritePlan/FlatInt32/RowGroups/Events/Pruning/Thms.lean) · [Heterogeneous IPC](hive-heterogeneous-parquet-ipc.md) | Discovery starts from a supplied listing. Partition predicates do not validate skipped files. Prepared flat INT32 file skips check explicit logical rejection and cached full-reader EOF for the captured bytes. Uncertified occurrences stay on the ordinary reader path. [Prepared query](parquet-flat-arrow.md#prepared-hive-query) |
-| Typed CSV and named Lean tables | RFC 4180 ASCII and configurable UTF-8 codecs. The bounded mixed IPC named bridge and CSV-to-Arrow entrypoint accept the selected separator, doubled quote byte and LF/CRLF framing. The typed profile carries an explicit ordered schema and tags `N` for null and `T` followed by the present payload. Selected IPC, Parquet and named Lean database bridges cover Int32, text, dates, declared timestamp ticks and canonical hex octets in different combinations. | Lexical and typed inversion, row equivalence after flattening, and atomic insertion into a vacant name are proved on their own domains. CPython, PyArrow and Thrift check selected native routes. [Typed CSV](typed-utf8-csv.md) · [Named closure](../../Silmaril/Formats/Csv/Typed/Utf8/MixedIpc/NamedTable/Thms.lean) · [Mixed timestamp](arrow-mixed-timestamp-csv.md) · [Opaque Parquet to hex CSV](parquet-byte-array-to-ipc.md#typed-hex-csv-interchange) · [Hex CSV to Parquet](../../Silmaril/Formats/Parquet/Plain/ByteArray/FromCsv/Thms.lean) | The mixed bridge defaults to comma/CRLF. Other conversion routes retain their documented profiles. The codecs refuse unrepresentable controls. Schema order, null versus empty and duplicate-name admission depend on the declared profile. CSV row equivalence permits changed batch boundaries. |
-| SQLite | File/record decoding, selected B-tree and SQL read paths, and a typed catalog model provide SQLite-specific foundations. | The catalog and storage contracts cover resolved names, storage classes and the selected read profile. The file oracle uses pinned SQLite 3.54.1 databases. [Catalog](sqlite-relational-d2.md) · [Executor laws](../../Silmaril/Semantics/SQLite/Relational/Executor/Catalog/Thms.lean) · [File/record oracle](sqlite-file-format.md) | A checked SQLite ↔ Arrow/Parquet or configurable CSV/TSV connection is **pending**. The packed Lean database bridges have their own representation and guarantees. |
+| Checked Parquet row-group pruning | The all-INT32 and mixed Utf8/Int32 logical readers can validate usable signed footer bounds on immutable bytes and reuse them for one signed comparison. The mixed plan fixes reader limits, ordered leaves and predicate position. | In the mixed profile, `Checked.scan_equivalent` uses successful exact decode and bound containment for each omitted group. Native and PyArrow controls cover true/unknown cells and a retained late error. [All-Int32](parquet-flat-arrow.md#checked-source-validation) · [Mixed profile](parquet-flat-projection.md#checked-mixed-int32-row-group-pruning) · [Mixed law](../../Silmaril/Formats/Parquet/FlatProjection/Events/Logical/Int32/Pruning/Thms.lean) | Missing or ineligible bounds keep a group in traversal. Failed certification has its own result. Retained reads can still fail at their original ordinal. Savings are subsequent group decodes after admission. |
+| Hive manifests and combined pruning | Supplied bounded ordered listings and immutable byte suppliers support typed virtual fields, selected Events and IPC export. Prepared all-Int32 and mixed Utf8/Int32 queries compose partition-only file omission and checked group pruning. Mixed `MixedQuery.prepare` captures bytes per admitted occurrence and certifies explicit partition rejection with empty EOF before omitting a file. | Mixed `prepare_files` preserves ordered admitted occurrences and listing errors. `Checked.run_equivalent` preserves ordered projected rows and the first reachable outcome. Native mixed checks reuse a PyArrow Parquet companion for a skipped file, skipped group, unknown partition and retained source error. [Inventory](hive-manifest-inventory.md) · [Heterogeneous Events](hive-heterogeneous-parquet-events.md) · [All-Int32 prepared query](parquet-flat-arrow.md#prepared-hive-query) · [Mixed plan and laws](parquet-flat-arrow.md#prepared-mixed-utf-8int32-hive-query) | Preparation pays source capture, EOF checks and candidate-group decoding. Query-time omissions avoid decoder opens or decodes on those same snapshots. Unknown partitions and failed checks keep their occurrence; reachable errors retain the literal path. The manifest starts from a caller-supplied listing. |
+| Typed CSV/TSV and named Lean tables | The UTF-8 dialect validates a single ASCII separator (including tab), a selectable doubled quote and LF or CRLF framing. Typed rows admit an explicit ordered header/schema and caller cell codecs, with `N` for null and `T` plus payload for a present cell. Selected mixed IPC/named-table and hex BYTE_ARRAY Parquet routes pass the dialect through. | `Csv.Utf8.decode_encode` covers successful lexical emission. Typed inverses use cell codec laws. Named bridges cover ordered rows and insertion into a vacant name. CPython checks lexical bytes and PyArrow/Thrift cover the linked wire routes. [Dialect](utf8-csv.md) · [Typed CSV](typed-utf8-csv.md) · [IPC and named table](arrow-ipc-to-utf8-csv.md) · [Parquet hex bridge](parquet-byte-array-to-ipc.md#typed-hex-csv-interchange) | The typed schema is supplied by the caller. The wire rejects NUL and other unrepresentable controls, raw mixed terminators under LF mode and unsupported quoting modes. CSV does not carry physical batch boundaries. Other adapters retain their own default dialects. |
+| SQLite result and checked table connections | Selected SQLite ordered results map nullable Int32 with either BLOB or UTF-8 TEXT to shared tables and Arrow Events, and have bounded typed CSV/TSV and Parquet bridges. BLOB uses opaque BYTE_ARRAY/hex CSV. TEXT uses annotated STRING/UTF8 BYTE_ARRAY and preserves embedded NUL in row and Parquet observations. The checked table projection resolves one INTEGER and one TEXT column before Parquet export. | `fromArrow_toArrow`, `decode_encode` and projected `encode_readback` cover the admitted rows and successful emission. Pinned SQLite observes storage classes and order. PyArrow checks producer IPC/Parquet and reads Lean Parquet output where linked. CPython independently checks CSV/TSV. [BLOB CSV](sqlite-result-csv.md) · [BLOB Parquet](sqlite-result-parquet.md) · [TEXT and IPC](sqlite-result-text.md) · [TEXT Parquet](sqlite-result-text-parquet.md) · [Checked table projection](sqlite-projection-parquet.md) · [Projection law](../../Silmaril/Formats/Sqlite/ResultInterop/Utf8/Parquet/Projection/Thms.lean) | The SQL observation uses a supplied order or the checked table order. Strict narrowing, UTF-8 and required-null checks apply. TEXT CSV refuses NUL. These result adapters and checked projection do not implement general SQL, affinity conversion or insert/import transactions. The SQLite file/catalog baseline uses 3.54.1; the independent result oracles use CPython's SQLite 3.46.1. [Catalog](sqlite-relational-d2.md) · [File oracle](sqlite-file-format.md) |
 
 ## Priorities and closure conditions
 
-The order below favors small executable boundaries with a reference observation
-and an independent comparison. The compression branch can advance separately
-from the pending connections.
-
-1. **Partial — signed row-group pruning.** The flat INT32 query covers
-   equality and strict comparisons with a premise on bound containment
-   and successful skipped reads. The combined Hive profile covers flat
-   INT32 physical and virtual cells.
-   Open work includes an executable source validation or certification
-   path and predicate-driven page pruning. Other ordered scalars,
-   float/NaN rules and Bloom filters need their own profiles.
-   [Flat Arrow query](parquet-flat-arrow.md#row-group-pruning)
-2. **Active, pending on main — Arrow IPC BUFFER/ZSTD.** Keep [#5661](https://github.com/hiloopai/silmaril-lean/pull/5661)
-   at the standalone batch boundary. After it lands, reuse its checked
-   descriptor/expansion result for an exact-EOS stream profile, including mixed
-   compressed and uncompressed-sentinel buffers, aggregate limits and a late
-   error. Typed LZ4 streams compose checked frame buffers with dictionary lookup and retain the first failed frame.
-3. **Pending — configurable CSV/TSV.** Add an opt-in explicit comma or tab
-   dialect with delimiter, quote, line-ending and header rules. Retain typed
-   null/present tags and explicit schema. Prove lexical and typed inverses on
-   representable inputs, then connect one existing ordered Arrow or Parquet
-   profile. Use CPython with the same dialect and test empty tables, embedded
-   delimiters/newlines, null-token collisions and malformed records.
-4. **Partial — basic Arrow operations.** The bounded nullable Int32/Utf8
-   row filter keeps only true rows, proves stable Scan agreement and preserves
-   each batch ordinal. The IPC adapter rebuilds flat buffers with the checked
-   stream writer, with actual output compared against PyArrow.
-   [Row filter laws and fixtures](arrow-row-filter.md)
-   The contiguous row slice preserves batch ordinals and terminal outcomes,
-   proves agreement with the ordered abstract table, and has a bounded flat
-   V5 IPC adapter checked with PyArrow. [Row slice laws and fixtures](arrow-row-slice.md)
-   Take, concat and additional layouts remain open.
-5. **Partial — Parquet timestamp and encoding coverage.** Required modern
-   INT64 TIMESTAMP PLAIN V1/V2 with LZ4_RAW reads original groups through
-   Events and IPC with required-leaf evidence. The fixture oracle covers
-   signed endpoints, all three units, both epoch interpretations and typed
-   V1/V2 refusals. Nullable and required V1/V2 LZ4_RAW dictionary routes admit
-   RLE_DICTIONARY data and terminal PLAIN fallback. The required routes check
-   zero level widths and cumulative expanded reference budgets. V2 uses exact
-   flag-selected value extents and explicitly checks the required leaf’s empty
-   level spans, zero nulls and row/value equality. Compressed writing and legacy
-   LZ4 remain open.
-   [Required LZ4_RAW](parquet-timestamp-required-lz4-raw.md) ·
-   [Nullable V1 dictionaries](parquet-timestamp-lz4-dictionary.md) ·
-   [Required V1 dictionaries](parquet-timestamp-required-lz4-dictionary-v1.md) ·
-   [Nullable V2 dictionaries](parquet-timestamp-lz4-dictionary-v2.md) ·
-   [Required V2 dictionaries](parquet-timestamp-required-lz4-dictionary-v2.md) ·
-   [Mixed V2 with LZ4_RAW dictionaries](parquet-timestamp-mixed-codec-v2-lz4.md) ·
-   [Mixed V2 with LZ4_RAW PLAIN](parquet-timestamp-mixed-codec-v2-lz4-plain.md)
-6. **Pending — SQLite connection.** Start from one read-only SQLite table
-   with an explicit projection, row order and admitted NULL/INTEGER/TEXT/BLOB
-   mapping. Specify integer widths, UTF-8 and BLOB handling and typed refusal
-   for the excluded affinities or values. Prove agreement with the SQLite
-   catalog/row observation and compare pinned SQLite and PyArrow. Add import
-   only with a named transaction/atomicity and constraint contract.
-7. **Later — additional standard profiles.** The [single-ID dictionary
-   stream](arrow-ipc-dictionary-stream.md) covers signed Int32 indices and Utf8
-   with [opt-in delta append](arrow-ipc-dictionary-delta-stream.md) and
-   [replacement](arrow-ipc-dictionary-replacement-stream.md). The [indexed
-   dictionary file](arrow-ipc-dictionary-file.md) applies opt-in deltas in
-   footer order. Track wider dictionary profiles separately. Prioritize a
-   Parquet logical type or encoded-page extension with a compatible native sink.
-   Track wider nested types, legacy interoperability, encryption, and Arrow C
-   interfaces as separate profiles.
+1. **IPC and table operations.** Add a bounded positional take for flat
+   Int32/Utf8 IPC with duplicate and out-of-range ordinals, shared table
+   agreement and PyArrow readback. Keep physical assembly and observation
+   under independent limits. [Existing slice baseline](arrow-row-slice.md)
+2. **Parquet pruning and Hive.** Connect one validated signed ColumnIndex
+   page-window rule to the shared nullable Int32 query. Bind admission to
+   immutable bytes and account for repeated decode savings and original
+   reachable failures, then consider a prepared Hive composition.
+   [ColumnIndex containment](parquet-column-index-signed.md)
+3. **Parquet encodings and time.** Exercise one bounded modern TIMESTAMP
+   writer codec with an independent reader, exact signed ticks and an
+   explicit V1/V2 page policy. Current ordered IPC ingress emits uncompressed
+   PLAIN V1. [Writer baseline](arrow-timestamp-ordered-to-parquet.md)
+4. **Codec limits.** Add a bounded multi-independent-block LZ4_FRAME buffer
+   prerequisite with exact checksums, output and aggregate work before
+   composing it with any IPC reader. [Current frame contract](arrow-ipc-lz4-frame.md)
+5. **SQLite and delimited interchange.** Connect one checked UTF-8 TEXT /
+   Int32 table projection to the existing bounded TSV bridge. Compare a
+   pinned ordered SQLite query and CPython on representable rows, with
+   explicit NUL refusal. [Checked projection](sqlite-projection-parquet.md) ·
+   [Result TSV](sqlite-result-text.md#bounded-csv-and-tsv)
 
 For each new claim record the admitted wire/profile, limits, exact
 consumption, theorem scope and reproducible fixture commands. Prove reader
@@ -143,17 +152,53 @@ batch flattening. Keep complete-carrier outcomes distinct from prefix events.
 
 ## Fixture and build evidence
 
-Pin corpus sources and selected bytes in a fixture manifest. Record the
-fixture path or generation command, SHA-256, license, producer version,
-options, expected observation and applicable profile. Check independent
-writer → Silmaril reader and Silmaril writer → independent reader where a
-writer is claimed. Compare ordered rows, nulls, typed metadata and exact
-timestamp ticks. Use a pinned PyArrow 26.0.1 build and an independent Parquet
-implementation such as parquet-java 1.16.0 or DuckDB 2.0.1
-(`8d78114e90a53823803660bf821f6073ac87da8c`).
-[Arrow release](https://github.com/apache/arrow/releases/tag/apache-arrow-26.0.1) ·
-[parquet-java pin](https://github.com/apache/parquet-java/tree/402c3810c372d29603e181771acebfecc71bef61) ·
-[DuckDB pin](https://github.com/duckdb/duckdb/tree/8d78114e90a53823803660bf821f6073ac87da8c)
+### Representative reproduction
+
+The following checks were run for this refresh at the snapshot above with
+the [repository Lean toolchain](../../lean-toolchain), CPython 3.13.5
+(SQLite 3.46.1), PyArrow 26.0.1 and Thrift 0.25.0. Use the
+[hash-pinned Python wheels](../../tests/formats/columnar-timestamp-wire/requirements.txt)
+for these selected oracles and run from the repository root. The timestamp
+oracle also uses system liblz4 1.10.0 for independent raw-block decoding. The tests
+cover the cited cases. Other matrix entries link their own evidence.
+
+```sh
+lake build --wfail arrow_ipc_metadata_tests \
+  +Silmaril.Formats.Arrow.RecursiveSchema.Thms \
+  +Silmaril.Formats.Arrow.Dictionary.Stream.Mixed.Values.Lz4.Replacement.Writer.Axioms \
+  +Silmaril.Formats.Arrow.Dictionary.File.Mixed.Values.Zstd.Delta.Writer.Axioms \
+  +Silmaril.Formats.Hive.Manifest.ParquetSnapshot.Heterogeneous.MixedQuery.Axioms \
+  +Silmaril.Formats.Parquet.Timestamp.Leaf.Lz4Raw.Dictionary.V2.Required.Thms \
+  parquet-timestamp-required-lz4-dictionary-v2-regression \
+  +Silmaril.Formats.Sqlite.ResultInterop.Utf8.Parquet.Projection.Checks \
+  sqlite-projection-parquet-regression sqlite-result-text-regression
+
+out=$(mktemp -d)
+mkdir "$out/streams" "$out/files"
+.lake/build/bin/arrow_ipc_metadata_tests --write-stream-fixtures "$out/streams"
+.lake/build/bin/arrow_ipc_metadata_tests --write-file-fixtures "$out/files"
+python3.13 -I scripts/arrow-recursive-schema-oracle/check.py
+python3.13 -I scripts/arrow-ipc-dictionary/typed_lz4_replacements.py
+python3.13 -I scripts/arrow-ipc-dictionary/typed_lz4_replacement_stream_writer.py "$out/streams"
+python3.13 -I scripts/arrow-ipc-dictionary/typed_zstd_delta_file.py
+python3.13 -I scripts/arrow-ipc-dictionary/typed_zstd_delta_file_writer.py "$out/files"
+python3.13 -I scripts/arrow-ipc-dictionary/parquet_logical_events.py
+python3.13 -I scripts/parquet-timestamp-required-lz4-dictionary-v2-oracle/check.py
+python3.13 -I scripts/csv-utf8-oracle/check.py
+python3.13 -I tests/formats/sqlite-result-text/oracle.py
+python3.13 -I tests/formats/sqlite-projection-parquet/oracle.py
+(cd tests/formats/arrow-ipc/dictionary && sha256sum -c ../../../../scripts/arrow-ipc-dictionary/SHA256SUMS)
+```
+
+| Representative check | Evidence direction and scope |
+| --- | --- |
+| Recursive Arrow schema | PyArrow produces and inspects Schema metadata, and Lean checks the typed AST and cursor. |
+| LZ4 replacements and ZSTD indexed appends | The native executable checks pinned producer bytes and localized refusals, including the separately pinned feature/footer edits. The corresponding Python oracles verify the original carriers and edits. Separate writer oracles read actual Lean output with compressed blocks. |
+| Logical query and Hive | The PyArrow fixture oracle compares expanded IPC and Parquet rows and changed batch cuts. Native checks exercise checked skips, null or unknown predicates, projection and retained errors. The mixed Hive proof is relative to captured snapshots. |
+| Required modern V2 LZ4_RAW TIMESTAMP | PyArrow/Thrift check original page metadata and compressed/uncompressed value sections. PyArrow reads Lean's emitted Arrow IPC and checks signed ticks and original group cuts. |
+| CSV/TSV and SQLite | CPython checks the lexical dialect subset and typed SQLite TSV. SQLite independently checks ordered storage values. PyArrow produces SQLite TEXT IPC fixtures and reads the checked SQLite projection's Lean Parquet output. |
+
+### Reference corpus pins
 
 These public fixtures provide immutable inputs for the indicated checks. Use
 smaller generated fixtures for individual IPC schemas and Parquet page profiles. The hashes identify the inputs. The expected framing observations
@@ -173,13 +218,11 @@ datetime and nested) and the [Parquet corpus][parquet-corpus] at
 `datapage_v2.snappy.parquet`, `datapage_v1-corrupt-checksum.parquet`,
 `int96_from_spark.parquet` and `lz4_raw_compressed.parquet`).
 
-When implementation lands, build the touched theorem roots and runtime
-targets with `lake build --wfail`. Execute the fixture checks separately,
-including small kernel-checked vectors and the native interoperability
-suite. Register the targets and fixtures for `make check` and verify that
-CI selects them on implementation and fixture-only changes. Run unscoped
-`make check` on the integrated main baseline. Record the checked commit,
-profile, toolchain, targets and results with the claims they support.
+For new profiles pin the original bytes or generation commands, hashes,
+producer versions and options, then record independent read-side and
+write-side checks separately. Run the touched theorem and runtime roots
+with `lake build --wfail` and the corresponding `make check` targets.
+Record the checked commit and any oracle-specific dependency or skip.
 [Development setup](../development.md) · [Build targets](../../Makefile) ·
 [CI path filters](../../.github/paths-filter.yml)
 
