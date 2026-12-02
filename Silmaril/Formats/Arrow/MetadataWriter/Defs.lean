@@ -102,6 +102,15 @@ def lz4BatchPayload (batch : RecordBatch) : KBytes :=
 def lz4BatchBytes (batch : RecordBatch) (bodyLength : Nat) : KBytes :=
   messagePrefix 3 64 bodyLength ++ lz4BatchPayload batch
 
+/-- Explicit ZSTD codec (1), with the BUFFER method default from Message.fbs. -/
+def zstdBatchPayload (batch : RecordBatch) : KBytes :=
+  let vectors := batchVectors batch
+  words [halfwords 12 24, halfwords 8 16, halfwords 20 4, 0, 16, vectors.len + 12] ++
+    (vectors ++ words [halfwords 6 8, 4, 8, 1])
+
+def zstdBatchBytes (batch : RecordBatch) (bodyLength : Nat) : KBytes :=
+  messagePrefix 3 64 bodyLength ++ zstdBatchPayload batch
+
 def batchBytes (batch : RecordBatch) (bodyLength : Nat) : KBytes :=
   messagePrefix 3 64 bodyLength ++ batchPayload batch
 

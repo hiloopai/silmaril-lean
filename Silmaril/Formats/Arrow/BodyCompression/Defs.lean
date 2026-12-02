@@ -407,6 +407,25 @@ def decodePrepared (limits : Limits) (fields : List Field) (metadata : Metadata)
 
 end Internal
 
+/-- The flat Arrow profile has at most three buffers per schema field. -/
+def descriptorCap (limits : Limits) : Nat := 3 * limits.observation.ipc.fields
+
+/-- Expand one exact padded BUFFER/ZSTD body using its physical descriptors.
+The typed batch and stream readers use the same preflight and expander. -/
+def readBuffers (limits : Limits) (declared : Nat) (body : KBytes) (wires : List Buffer) :
+    Except Error (List ExpandedBuffer) :=
+  let cap := descriptorCap limits
+  if body.len > limits.observation.ipc.bodyBytes then .error (.body (.limit .bodyBytes))
+  else if (wires.take (cap + 1)).length > cap then .error (.body (.limit .fields))
+  else do
+    (Internal.checkBodyExtent declared body.len).mapError .body
+    Internal.checkSource .body body
+    (Internal.checkBodySource body).mapError .body
+    if BuffersFit body.len 0 wires then
+      let prepared ← Internal.prepareBuffers limits body wires
+      Internal.expandBuffers limits body 0 prepared.plans
+    else .error (.body (.malformed .batchLayout))
+
 /-- Check cached input sizes before walking the input trees. Check the original
 layout, cell budget, aggregate expansion, frame work and byte budgets before
 slicing payloads or decoding frames. -/
