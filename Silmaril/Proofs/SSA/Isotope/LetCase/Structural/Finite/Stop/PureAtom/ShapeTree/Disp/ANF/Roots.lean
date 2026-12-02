@@ -96,14 +96,14 @@ end Stable
 section Roots
 
 /-- At an atomic context, equal runs at separated environments reflect. -/
-theorem eff_reflect_atomic (hps : PureSum (α := α) (Φ := Φ) pe) (hT : PureShaped (α := α) (Φ := Φ) pe)
+theorem eff_reflect_atomic (hps : PureSum (α := α) (Φ := Φ) pe)
     {n : Nat} {Γ : BoundCtx (Ty α) n} (hΓ : Atomic Γ) {C : Ty α} {t u : Tm Empty Φ n}
     (d₁ : Derivation Φ Γ₀ Γ t C) (d₂ : Derivation Φ Γ₀ Γ u C) (ht : CtorPure pe t) (hu : CtorPure pe u)
     (H : ∀ ch : Choice α Φ, ChoiceTotal pe ch → ∀ ρ : BoundEnv (CVal α Φ) Γ, Separated ρ →
       mrun (choiceModel pe ch) d₁ ρ = mrun (choiceModel pe ch) d₂ ρ) :
     AbortEquiv pe Γ₀ Γ t u C := by
-  obtain ⟨T, F, Et, oT, rT⟩ := eexpr_compiles hT hΓ (EExpr.of_typed d₁.toHasType ht)
-  obtain ⟨U, G, Eu, oU, rU⟩ := eexpr_compiles hT hΓ (EExpr.of_typed d₂.toHasType hu)
+  obtain ⟨T, F, Et, oT, rT⟩ := eexpr_compiles hΓ (EExpr.of_typed d₁.toHasType ht)
+  obtain ⟨U, G, Eu, oU, rU⟩ := eexpr_compiles hΓ (EExpr.of_typed d₂.toHasType hu)
   have core := DispTreeProofs.main hps _ ShapeTreeProofs.SCtx.root T F U G rfl oT oU rT rU trivial trivial
     (DispTreeProofs.der T F) (DispTreeProofs.der U G) (fun ch htot ρ sep _ _ =>
       (ReplyQueryProofs.choiceRuns_of_abortEquiv (DispTreeProofs.der T F) d₁ Et.symm ch htot ρ sep).trans
@@ -112,7 +112,7 @@ theorem eff_reflect_atomic (hps : PureSum (α := α) (Φ := Φ) pe) (hT : PureSh
   exact Et.trans (core.trans Eu.symm)
 
 /-- **Reflection by compound-slot count.** -/
-theorem eff_reflect_count (hps : PureSum (α := α) (Φ := Φ) pe) (hT : PureShaped (α := α) (Φ := Φ) pe) :
+theorem eff_reflect_count (hps : PureSum (α := α) (Φ := Φ) pe) :
     ∀ (c : Nat) {n : Nat} {Γ : BoundCtx (Ty α) n}, nonAtoms Γ = c →
     ∀ {C : Ty α} {t u : Tm Empty Φ n} (d₁ : Derivation Φ Γ₀ Γ t C) (d₂ : Derivation Φ Γ₀ Γ u C),
       CtorPure pe t → CtorPure pe u →
@@ -124,7 +124,7 @@ theorem eff_reflect_count (hps : PureSum (α := α) (Φ := Φ) pe) (hT : PureSha
   | _ c ih =>
     intro n Γ hc C t u d₁ d₂ ht hu H
     by_cases zero : c = 0
-    · exact eff_reflect_atomic hps hT (atomic_of_nonAtoms (hc.trans zero)) d₁ d₂ ht hu H
+    · exact eff_reflect_atomic hps (atomic_of_nonAtoms (hc.trans zero)) d₁ d₂ ht hu H
     · cases Γ with
       | nil => simp [nonAtoms] at hc; omega
       | @snoc m β B =>
@@ -152,11 +152,11 @@ theorem eff_reflect_count (hps : PureSum (α := α) (Φ := Φ) pe) (hT : PureSha
 /-- **Completeness from ordinary typings with requests, at every bound
 context.** Compound slots (products, sums, `empty`) are opened at their
 shapes; constructor arguments stay pure (`CtorPure`). -/
-theorem eff_iff_ctx (hps : PureSum (α := α) (Φ := Φ) pe) (hT : PureShaped (α := α) (Φ := Φ) pe)
+theorem eff_iff_ctx (hps : PureSum (α := α) (Φ := Φ) pe)
     {d : Nat} {Δ : BoundCtx (Ty α) d} {C : Ty α} {t u : Tm Empty Φ d}
     (e₁ : Derivation Φ Γ₀ Δ t C) (e₂ : Derivation Φ Γ₀ Δ u C) (ht : CtorPure pe t) (hu : CtorPure pe u) :
     AbortEquiv pe Γ₀ Δ t u C ↔ ValidAt pe e₁ e₂ :=
-  ⟨fun h => validAt_of_abortEquiv _ _ h, fun hv => eff_reflect_count hps hT _ rfl e₁ e₂ ht hu
+  ⟨fun h => validAt_of_abortEquiv _ _ h, fun hv => eff_reflect_count hps _ rfl e₁ e₂ ht hu
     (fun _ htot ρ _ => SumPayloadProofs.mrun_of_validAt (SumPayloadProofs.choice_pure htot) hv ρ)⟩
 
 end Roots

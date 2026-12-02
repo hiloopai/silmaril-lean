@@ -2207,12 +2207,16 @@ The continuation cannot jump back to its own label.
     `ANFProofs.compile` compiles every `AProg` program under every symbolic
     assignment of its context (substitution under binders explicit) by
     recursion on the witness: `cps` binds each pure argument to its
-    canonical value, product-generated calls by `call_equiv` and sum calls
-    by a `DispTree.test` over all shapes, and requests and tests enumerate
-    their reply and payload shapes. `AProg.aprog_iff` is completeness at
-    atomic contexts, assuming `PureSum` and `PureShaped` (each pure
-    primitive is product-generated or a sum; product targets containing
-    sums and empty pure targets are excluded). `PExpr` covers every typing
+    canonical value, product-generated calls by `call_equiv` and every
+    other pure call (a sum, or a product containing sums such as
+    `atom × (atom + unit)`) by a whole-shape dispatch `DispTree.ptest`
+    (`ptest_value`), and requests and tests enumerate their reply and
+    payload shapes. `AProg.aprog_iff` is completeness at atomic contexts,
+    assuming only `PureSum` (pure targets are sum-generated, so `empty`
+    stays excluded from them). In the comparator a fresh `ptest` key is
+    pinned to the whole shape symbol (`SCtx.pin`, realized by one patched
+    choice value, not per-component choices), and a repeated key is pruned
+    by reading that symbol (`known_subst`, `pin_localS`). `PExpr` covers every typing
     rule of pure terms (pairs, injections, `let`, `let₂`, `case`, `abort`
     and calls); `cps` sequences subterms left to right
     (`hole_assoc`: `let (F[a]) in k ≡ let a in let F in k`, by `letBeta`
@@ -2242,7 +2246,11 @@ The continuation cannot jump back to its own label.
     `abort_seq` is the repaired empty-sequencing rule. `ctorLift` applies
     them everywhere, so `EExpr.typed_iff` is completeness for any two typed
     terms at any bound context. `ANF.Pair` shows `(k1(x), k2(x))` natively
-    sequenced left to right and separated from the swapped order. Not
+    sequenced left to right and separated from the swapped order.
+    `ANF.Shaped` uses `p : atom → atom × (unit + atom)`: re-querying `p(x)`
+    after a request is natively the first answer (`retest_equiv`, from the
+    comparator with a run premise checked by evaluation), and forwarding
+    the nested payload separates from forwarding the other component. Not
     covered: loops.
     `ShapeTree.Pin.Example` is a fixed regression: under
     `pick(x) = inl (a, b)` and after `r ← get(x)`, re-testing `pick(x)` is

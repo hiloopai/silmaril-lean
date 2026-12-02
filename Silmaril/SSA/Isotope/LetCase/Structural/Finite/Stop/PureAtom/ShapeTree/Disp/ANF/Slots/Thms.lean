@@ -28,7 +28,7 @@ open EffectExample (EOp)
 theorem complete (d₁ : Derivation EOp Γ₀ slots split12 (.base ()))
     (d₂ : Derivation EOp Γ₀ slots split21 (.base ())) :
     AbortEquiv (false : Bool) Γ₀ slots split12 split21 (.base ()) ↔ ValidAt false d₁ d₂ :=
-  EExpr.eff_iff EffectExample.ExampleProofs.pureSum EffectExample.ExampleProofs.pureShaped d₁ d₂
+  EExpr.eff_iff EffectExample.ExampleProofs.pureSum d₁ d₂
     ⟨trivial, trivial, trivial, trivial, trivial, trivial⟩ ⟨trivial, trivial, trivial, trivial, trivial, trivial⟩
 
 theorem order_separates (d₁ : Derivation EOp Γ₀ slots split12 (.base ()))
@@ -41,7 +41,7 @@ theorem order_separates_native : ¬ AbortEquiv (false : Bool) Γ₀ slots split1
 theorem complete_empty (d₁ : Derivation EOp Γ₀ emptySlot nest12e (.base ()))
     (d₂ : Derivation EOp Γ₀ emptySlot nest21e (.base ())) :
     AbortEquiv (false : Bool) Γ₀ emptySlot nest12e nest21e (.base ()) ↔ ValidAt false d₁ d₂ :=
-  EExpr.eff_iff EffectExample.ExampleProofs.pureSum EffectExample.ExampleProofs.pureShaped d₁ d₂
+  EExpr.eff_iff EffectExample.ExampleProofs.pureSum d₁ d₂
     trivial trivial
 
 theorem empty_equiv : AbortEquiv (false : Bool) Γ₀ emptySlot nest12e nest21e (.base ()) :=

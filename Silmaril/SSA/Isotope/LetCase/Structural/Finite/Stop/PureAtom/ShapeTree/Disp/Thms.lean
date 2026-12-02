@@ -16,6 +16,10 @@ The comparison runs under the symbolic-pin closure `ShapeTreeProofs.SCtx`.
 - A test whose typed key is not known is inserted around the other program
   by pure-case eta and compared one shape of one summand at a time under a
   fresh `pinL`/`pinR`, which pins the call to the whole tagged shape symbol.
+- A whole-shape pure dispatch `ptest` (`let y = f(arg)` dispatched at every
+  shape of a result that is not product-generated) is handled alike: a
+  fresh key is inserted by pure-let eta (`eta_let`) and pinned to the whole
+  shape symbol (`SCtx.pin`); a known key is pruned by its symbol.
 - A test whose typed key is known (for instance re-tested after requests,
   possibly at another depth) is pruned: it is replaced by the known
   injection of a shape symbol, natively (`known_subst`), and reduces to that
@@ -27,7 +31,8 @@ The comparison runs under the symbolic-pin closure `ShapeTreeProofs.SCtx`.
 - Returns are reflected generically (`ret_reflect`).
 
 Restrictions: keys and request arguments are symbols; leaves are returns;
-tests are on declared-pure calls returning a sum; loops are outside.
+tests and whole-shape dispatches are on declared-pure calls whose results
+are not product-generated; loops are outside.
 -/
 
 public section

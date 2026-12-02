@@ -15,6 +15,10 @@ on the total number of tests and requests, every finite child counted:
   pure test by pure-case eta (`eta_insert`), and each shape of each summand
   is compared under the fresh pin `pinL`/`pinR`, one shape at a time
   (`chain`), with run premises by one-step descent (`step_pinL`/`_pinR`).
+- **A whole-shape dispatch first** (`ptest_first`): a known key is pruned
+  by its whole shape symbol (`disp_at`); otherwise the other program is
+  wrapped by pure-let eta (`eta_let`) and each shape is compared under the
+  fresh pin `SCtx.pin` (`step_pin`).
 - **Two requests**: at a realized environment the observed heads agree, and
   each reply shape is compared under `req` (`step_req`, `chain`).
 - **Returns**: `leaf_leaf`, `leaf_req` (`ShapeTree.Pin.Leaf`).
@@ -52,6 +56,8 @@ theorem typed : {n : Nat} → {Γ : BoundCtx (Ty α) n} → (T : DispTree Φ Γ)
       (ShapeDispProofs.disp_typed _ (fun s => typed (r s) (F.2 s)))
   | _, _, .req _ _ ha k, F =>
     .let₁ (.op ha) (ShapeDispProofs.disp_typed _ (fun s => typed (k s) (F s)))
+  | _, _, .ptest _ _ ha k, F =>
+    .let₁ (.op ha) (ShapeDispProofs.disp_typed _ (fun s => typed (k s) (F s)))
 
 /-- A typing derivation of a tree's program. -/
 @[expose] noncomputable def der {n : Nat} {Γ : BoundCtx (Ty α) n} (T : DispTree Φ Γ) (F : T.Fill C) :
@@ -65,6 +71,8 @@ theorem typed : {n : Nat} → {Γ : BoundCtx (Ty α) n} → (T : DispTree Φ Γ)
   | _, _, _, _, .test f arg harg htrg l r, W =>
       .test f (arg.rename W.toFun) (harg.rename W) htrg (fun s => rename (l s) (s.extendRen W)) (fun s => rename (r s) (s.extendRen W))
   | _, _, _, _, .req g a ha k, W => .req g (a.rename W.toFun) (ha.rename W) (fun s => rename (k s) (s.extendRen W))
+  | _, _, _, _, .ptest f a ha k, W =>
+      .ptest f (a.rename W.toFun) (ha.rename W) (fun s => rename (k s) (s.extendRen W))
 
 /-- A fill read over a renamed context. -/
 @[expose] noncomputable def fillRename : {n m : Nat} → {Γ : BoundCtx (Ty α) n} →
@@ -74,6 +82,7 @@ theorem typed : {n : Nat} → {Γ : BoundCtx (Ty α) n} → (T : DispTree Φ Γ)
   | _, _, _, _, .test _ _ _ _ l r, W, _, F =>
       (fun s => fillRename (l s) (s.extendRen W) (F.1 s), fun s => fillRename (r s) (s.extendRen W) (F.2 s))
   | _, _, _, _, .req _ _ _ k, W, _, F => fun s => fillRename (k s) (s.extendRen W) (F s)
+  | _, _, _, _, .ptest _ _ _ k, W, _, F => fun s => fillRename (k s) (s.extendRen W) (F s)
 
 omit [HasTy Φ (Ty α)] [HasEff Φ ε] in
 theorem disp_rename (R : Ty α) {n m : Nat} {Γ : BoundCtx (Ty α) n} {Γ' : BoundCtx (Ty α) m}
@@ -116,6 +125,15 @@ theorem term_rename : {n m : Nat} → {Γ : BoundCtx (Ty α) n} → {Γ' : Bound
       Tm.let₁ (.op g (a.rename W.toFun))
         ((Shape.disp _ Γ (fun s => (k s).term (F s))).rename (W.up (instrTrg (τ := Ty α) g)).toFun)
     rw [disp_rename, hk]
+  | _, _, Γ, Γ', .ptest g a _ k, W, _, F => by
+    have hk : (fun s => (rename (k s) (s.extendRen W)).term (fillRename (k s) _ (F s))) =
+        fun s => ((k s).term (F s)).rename (s.extendRen W).toFun :=
+      funext fun s => term_rename (k s) _ (F s)
+    change Tm.let₁ (.op g (a.rename W.toFun))
+        (Shape.disp _ Γ' (fun s => (rename (k s) (s.extendRen W)).term (fillRename (k s) _ (F s)))) =
+      Tm.let₁ (.op g (a.rename W.toFun))
+        ((Shape.disp _ Γ (fun s => (k s).term (F s))).rename (W.up (instrTrg (τ := Ty α) g)).toFun)
+    rw [disp_rename, hk]
 
 theorem opsOK_rename : {n m : Nat} → {Γ : BoundCtx (Ty α) n} → {Γ' : BoundCtx (Ty α) m} →
     (T : DispTree Φ Γ) → (W : BoundCtx.Renaming Γ Γ') → T.OpsOK pe → (rename T W).OpsOK pe
@@ -127,6 +145,9 @@ theorem opsOK_rename : {n m : Nat} → {Γ : BoundCtx (Ty α) n} → {Γ' : Boun
   | _, _, _, _, .req _ _ _ k, W, h => by
     obtain ⟨hg, ⟨v, rfl⟩, hk⟩ := h
     exact ⟨hg, ⟨v.rename W, MixedProofs.Free.rename_term W v⟩, fun s => opsOK_rename (k s) _ (hk s)⟩
+  | _, _, _, _, .ptest _ _ _ k, W, h => by
+    obtain ⟨hg, hT, ⟨v, rfl⟩, hk⟩ := h
+    exact ⟨hg, hT, ⟨v.rename W, MixedProofs.Free.rename_term W v⟩, fun s => opsOK_rename (k s) _ (hk s)⟩
 
 theorem retOK_rename : {n m : Nat} → {Γ : BoundCtx (Ty α) n} → {Γ' : BoundCtx (Ty α) m} →
     (T : DispTree Φ Γ) → (W : BoundCtx.Renaming Γ Γ') → (F : T.Fill C) → T.RetOK pe F →
@@ -135,6 +156,7 @@ theorem retOK_rename : {n m : Nat} → {Γ : BoundCtx (Ty α) n} → {Γ' : Boun
   | _, _, _, _, .test _ _ _ _ l r, _, F, h =>
     ⟨fun s => retOK_rename (l s) _ (F.1 s) (h.1 s), fun s => retOK_rename (r s) _ (F.2 s) (h.2 s)⟩
   | _, _, _, _, .req _ _ _ k, _, F, h => fun s => retOK_rename (k s) _ (F s) (h s)
+  | _, _, _, _, .ptest _ _ _ k, _, F, h => fun s => retOK_rename (k s) _ (F s) (h s)
 
 omit [HasEff Φ ε] in
 /-- The number of tests and requests, every child of every shape counted. -/
@@ -143,6 +165,7 @@ omit [HasEff Φ ε] in
   | _, _, .test _ _ _ (A := A) (B := B) _ l r =>
       ((shapes A).map fun s => size (l s)).sum + ((shapes B).map fun s => size (r s)).sum + 1
   | _, _, .req g _ _ k => ((shapes (instrTrg (τ := Ty α) g)).map fun s => size (k s)).sum + 1
+  | _, _, .ptest f _ _ k => ((shapes (instrTrg (τ := Ty α) f)).map fun s => size (k s)).sum + 1
 
 omit [HasEff Φ ε] in
 theorem size_rename : {n m : Nat} → {Γ : BoundCtx (Ty α) n} → {Γ' : BoundCtx (Ty α) m} →
@@ -157,6 +180,11 @@ theorem size_rename : {n m : Nat} → {Γ : BoundCtx (Ty α) n} → {Γ' : Bound
         funext fun s => size_rename (r s) _]
     rfl
   | _, _, _, _, .req g _ _ k, W => by
+    change ((shapes (instrTrg (τ := Ty α) g)).map fun s => size (rename (k s) (s.extendRen W))).sum + 1 = _
+    rw [show (fun s => size (rename (k s) (s.extendRen W))) = fun s => size (k s) from
+      funext fun s => size_rename (k s) _]
+    rfl
+  | _, _, _, _, .ptest g _ _ k, W => by
     change ((shapes (instrTrg (τ := Ty α) g)).map fun s => size (rename (k s) (s.extendRen W))).sum + 1 = _
     rw [show (fun s => size (rename (k s) (s.extendRen W))) = fun s => size (k s) from
       funext fun s => size_rename (k s) _]
@@ -187,6 +215,13 @@ theorem size_k {n : Nat} {Γ : BoundCtx (Ty α) n} (g : Φ) (a : Tm Empty Φ n)
     (ha : HasType Φ Γ₀ Γ a (instrSrc (τ := Ty α) g))
     (k : (s : Shape (instrTrg (τ := Ty α) g)) → DispTree Φ (s.extend Γ).2) (s : Shape (instrTrg (τ := Ty α) g)) :
     size (k s) < size (DispTree.req g a ha k) :=
+  Nat.lt_succ_of_le (le_sum_mem (List.mem_map_of_mem (mem_shapes s)))
+
+omit [HasEff Φ ε] in
+theorem size_p {n : Nat} {Γ : BoundCtx (Ty α) n} (f : Φ) (a : Tm Empty Φ n)
+    (ha : HasType Φ Γ₀ Γ a (instrSrc (τ := Ty α) f))
+    (k : (s : Shape (instrTrg (τ := Ty α) f)) → DispTree Φ (s.extend Γ).2) (s : Shape (instrTrg (τ := Ty α) f)) :
+    size (k s) < size (DispTree.ptest f a ha k) :=
   Nat.lt_succ_of_le (le_sum_mem (List.mem_map_of_mem (mem_shapes s)))
 
 end Tree
@@ -242,17 +277,23 @@ theorem symOf_rename {n m : Nat} {Γ : BoundCtx (Ty α) n} {Γ' : BoundCtx (Ty �
   obtain ⟨k, Γ'', s, V, rfl⟩ := h
   exact ⟨k, Γ'', s, V.comp W, Tm.rename_comp _ _ _⟩
 
-/-- A known value is a tagged shape symbol. -/
+/-- A known value is a whole shape symbol of the call's result type. -/
 @[expose] def KnownVal {n : Nat} (Γ : BoundCtx (Ty α) n) (f : Φ) (v : Tm Empty Φ n) : Prop :=
-  ∃ A B : Ty α, instrTrg (τ := Ty α) f = .coprod A B ∧
-    ((∃ u, v = .inl u ∧ SymOf Γ A u) ∨ (∃ u, v = .inr u ∧ SymOf Γ B u))
+  SymOf Γ (instrTrg (τ := Ty α) f) v
 
 omit [HasEff Φ ε] in
 theorem knownVal_rename {n m : Nat} {Γ : BoundCtx (Ty α) n} {Γ' : BoundCtx (Ty α) m} {f : Φ}
-    {v : Tm Empty Φ n} (h : KnownVal Γ f v) (W : BoundCtx.Renaming Γ Γ') : KnownVal Γ' f (v.rename W.toFun) := by
-  obtain ⟨A, B, htrg, ⟨u, rfl, hu⟩ | ⟨u, rfl, hu⟩⟩ := h
-  · exact ⟨A, B, htrg, .inl ⟨_, rfl, symOf_rename hu W⟩⟩
-  · exact ⟨A, B, htrg, .inr ⟨_, rfl, symOf_rename hu W⟩⟩
+    {v : Tm Empty Φ n} (h : KnownVal Γ f v) (W : BoundCtx.Renaming Γ Γ') : KnownVal Γ' f (v.rename W.toFun) :=
+  symOf_rename h W
+
+omit [HasTy Φ (Ty α)] [HasEff Φ ε] in
+/-- A shape symbol of a sum is an injection of a summand's shape symbol. -/
+theorem symOf_coprod {n : Nat} {Γ : BoundCtx (Ty α) n} {A B : Ty α} {v : Tm Empty Φ n}
+    (h : SymOf Γ (.coprod A B) v) : (∃ u, v = .inl u ∧ SymOf Γ A u) ∨ (∃ u, v = .inr u ∧ SymOf Γ B u) := by
+  obtain ⟨m, Γ', s, W, rfl⟩ := h
+  cases s with
+  | inl s => exact .inl ⟨_, rfl, ⟨m, Γ', s, W, rfl⟩⟩
+  | inr s => exact .inr ⟨_, rfl, ⟨m, Γ', s, W, rfl⟩⟩
 
 private theorem lift_known {n m : Nat} {Γ : BoundCtx (Ty α) n} {Γ' : BoundCtx (Ty α) m}
     (W : BoundCtx.Renaming Γ Γ') {Kn : List (FQuery Φ pe Γ × Tm Empty Φ n)}
@@ -270,13 +311,23 @@ theorem kn_val : {n : Nat} → {Γ : BoundCtx (Ty α) n} → (c : SCtx Φ pe Δ 
     · exact lift_known (s.weaken Γ) (kn_val c) p h
     · rw [List.mem_singleton] at h
       subst h
-      exact ⟨A, B, htrg, .inl ⟨_, rfl, ⟨_, Γ, s, BoundCtx.Renaming.id _, (Tm.rename_id _).symm⟩⟩⟩
+      change SymOf _ (instrTrg (τ := Ty α) _) _
+      rw [htrg]
+      exact ⟨_, Γ, .inl s, BoundCtx.Renaming.id _, (Tm.rename_id _).symm⟩
   | _, _, .pinR (Γ := Γ) c _ _ (A := A) (B := B) htrg _ _ s _ _, p, h => by
     rcases List.mem_append.mp h with h | h
     · exact lift_known (s.weaken Γ) (kn_val c) p h
     · rw [List.mem_singleton] at h
       subst h
-      exact ⟨A, B, htrg, .inr ⟨_, rfl, ⟨_, Γ, s, BoundCtx.Renaming.id _, (Tm.rename_id _).symm⟩⟩⟩
+      change SymOf _ (instrTrg (τ := Ty α) _) _
+      rw [htrg]
+      exact ⟨_, Γ, .inr s, BoundCtx.Renaming.id _, (Tm.rename_id _).symm⟩
+  | _, _, .pin (Γ := Γ) c _ _ s _ _, p, h => by
+    rcases List.mem_append.mp h with h | h
+    · exact lift_known (s.weaken Γ) (kn_val c) p h
+    · rw [List.mem_singleton] at h
+      subst h
+      exact ⟨_, Γ, s, BoundCtx.Renaming.id _, (Tm.rename_id _).symm⟩
 
 private theorem lift_pure {n m : Nat} {Γ : BoundCtx (Ty α) n} {Γ' : BoundCtx (Ty α) m}
     (W : BoundCtx.Renaming Γ Γ') {Kn : List (FQuery Φ pe Γ × Tm Empty Φ n)} (P : Φ → Prop)
@@ -298,6 +349,12 @@ theorem kn_pure : {n : Nat} → {Γ : BoundCtx (Ty α) n} → (c : SCtx Φ pe Δ
   | _, _, .pinR (Γ := Γ) c _ _ _ _ _ s _ _, hc, p, h => by
     rcases List.mem_append.mp h with h | h
     · exact lift_pure (s.weaken Γ) _ (kn_pure c hc.2) p h
+    · rw [List.mem_singleton] at h
+      subst h
+      exact hc.1
+  | _, _, .pin (Γ := Γ) c _ _ s _ _, hc, p, h => by
+    rcases List.mem_append.mp h with h | h
+    · exact lift_pure (s.weaken Γ) _ (kn_pure c hc.2.2) p h
     · rw [List.mem_singleton] at h
       subst h
       exact hc.1
@@ -358,6 +415,31 @@ theorem eta_insert {n : Nat} {Γ : BoundCtx (Ty α) n} (f : Φ) (arg : Free Φ p
   rw [show (fun s : Shape B => s.open Γ (t.rename Fin.succ)) = fun s => t.rename (s.weaken Γ).toFun from
     funext fun s => ho s] at hB
   exact (Refinement.equiv E.symm).trans (Refinement.case (Refinement.refl te) hA hB)
+
+/-- **Pure-let eta.** A term is the same under a pure call bound and
+dispatched at every shape of its result, each branch ignoring it. -/
+theorem eta_let {n : Nat} {Γ : BoundCtx (Ty α) n} (f : Φ) (arg : Free Φ pe Γ (instrSrc (τ := Ty α) f))
+    (hf : IsPure pe f) {t : Tm Empty Φ n} (ht : HasType Φ Γ₀ Γ t C) :
+    AbortEquiv pe Γ₀ Γ t (.let₁ (.op f arg.term)
+      (Shape.disp (instrTrg (τ := Ty α) f) Γ (fun s => t.rename (s.weaken Γ).toFun))) C := by
+  let T := instrTrg (τ := Ty α) f
+  have te : HasType Φ Γ₀ Γ (.op f arg.term) T := .op arg.derivation.toHasType
+  have hp : Pure pe (Tm.op f arg.term : Tm Empty Φ n) := .op hf (PureAtomProofs.free_pure arg)
+  have tl : HasType Φ Γ₀ (Γ.snoc T) (t.rename Fin.succ) C := ht.rename (BoundCtx.Renaming.succ Γ T)
+  have E : Equiv pe Γ₀ Γ (.let₁ (.op f arg.term) (t.rename Fin.succ)) t C := by
+    have := Equiv.letBeta hp te tl
+    rwa [show (t.rename Fin.succ).instantiate (.op f arg.term) = t from ShapeDispProofs.lift_inst t _] at this
+  have ho : ∀ (s : Shape T), s.open Γ (t.rename Fin.succ) = t.rename (s.weaken Γ).toFun := by
+    intro s
+    unfold Shape.open
+    rw [Tm.bsubst_rename]
+    exact (Tm.bsubst_congr (fun _ => rfl) t).trans (Tm.bsubst_bv_eq_rename _ _)
+  have hD : AbortEquiv pe Γ₀ (Γ.snoc T) (t.rename Fin.succ)
+      (Shape.disp T Γ (fun s => s.open Γ (t.rename Fin.succ))) C :=
+    ShapeDispProofs.disp_eta (pe := pe) T tl
+  rw [show (fun s : Shape T => s.open Γ (t.rename Fin.succ)) = fun s => t.rename (s.weaken Γ).toFun from
+    funext fun s => ho s] at hD
+  exact (Refinement.equiv E.symm).trans (Refinement.let₁ (Refinement.refl te) hD)
 
 end Known
 
@@ -447,6 +529,45 @@ theorem step_pinR {n : Nat} {Γ : BoundCtx (Ty α) n} (c : SCtx Φ pe Δ C Γ) (
   have p₂ := ShapeReplyProofs.mrun_open_pull htot s dD₂ o₂ ρ sep
   have r₁ := ShapeDispProofs.disp_reify (pe := pe) B hk₁ s
   have r₂ := ShapeDispProofs.disp_reify (pe := pe) B hk₂ s
+  exact (ReplyQueryProofs.choiceRuns_of_abortEquiv e₁ o₁ (.equiv r₁.symm) ch htot ρ sep).trans
+    (p₁.trans (run.trans (p₂.symm.trans
+      (ReplyQueryProofs.choiceRuns_of_abortEquiv o₂ e₂ (.equiv r₂) ch htot ρ sep))))
+
+/-- One-step descent through a whole-shape pin. -/
+theorem step_pin {n : Nat} {Γ : BoundCtx (Ty α) n} (c : SCtx Φ pe Δ C Γ) (f : Φ)
+    (arg : Free Φ pe Γ (instrSrc (τ := Ty α) f)) (hf : IsPure pe f) (hT : ¬ ProdTy (instrTrg (τ := Ty α) f))
+    (s : Shape (instrTrg (τ := Ty α) f)) (K : (s' : Shape (instrTrg (τ := Ty α) f)) → Tm Empty Φ (s'.extend Γ).1)
+    (dK : ∀ s', HasType Φ Γ₀ (s'.extend Γ).2 (K s') C)
+    {k₁ k₂ : (s' : Shape (instrTrg (τ := Ty α) f)) → Tm Empty Φ (s'.extend Γ).1}
+    (hk₁ : ∀ s', HasType Φ Γ₀ (s'.extend Γ).2 (k₁ s') C) (hk₂ : ∀ s', HasType Φ Γ₀ (s'.extend Γ).2 (k₂ s') C)
+    (D₁ : Derivation Φ Γ₀ Γ (.let₁ (.op f arg.term) (Shape.disp _ Γ k₁)) C)
+    (D₂ : Derivation Φ Γ₀ Γ (.let₁ (.op f arg.term) (Shape.disp _ Γ k₂)) C)
+    (H : ∀ ch : Choice α Φ, ChoiceTotal pe ch → ∀ ρ : BoundEnv (CVal α Φ) Γ, Separated ρ → Inputs ρ →
+      SCtx.compat pe ch c ρ → mrun (choiceModel pe ch) D₁ ρ = mrun (choiceModel pe ch) D₂ ρ)
+    (e₁ : Derivation Φ Γ₀ (s.extend Γ).2 (k₁ s) C) (e₂ : Derivation Φ Γ₀ (s.extend Γ).2 (k₂ s) C) :
+    ∀ ch : Choice α Φ, ChoiceTotal pe ch → ∀ ρ : BoundEnv (CVal α Φ) (s.extend Γ).2, Separated ρ → Inputs ρ →
+      SCtx.compat pe ch (c.pin f arg s K dK) ρ →
+        mrun (choiceModel pe ch) e₁ ρ = mrun (choiceModel pe ch) e₂ ρ := by
+  intro ch htot ρ sep inp hcp
+  obtain ⟨hcp, hpin⟩ := hcp
+  have sep' := MixedProofs.separated_pull _ (Shape.weaken_injective s Γ) sep
+  have inp' := MixedProofs.inputEnv_pull (s.weaken Γ) inp
+  let dD₁ : Derivation Φ Γ₀ _ (Shape.disp _ Γ k₁) C :=
+    Classical.choice (Derivation.ofHasType (ShapeDispProofs.disp_typed _ hk₁))
+  let dD₂ : Derivation Φ Γ₀ _ (Shape.disp _ Γ k₂) C :=
+    Classical.choice (Derivation.ofHasType (ShapeDispProofs.disp_typed _ hk₂))
+  have run := (runs_eq (.let₁ (.op (f := f) arg.derivation) dD₁) D₁ ch htot _ sep').trans
+    ((H ch htot _ sep' inp' hcp).trans (runs_eq D₂ (.let₁ (.op (f := f) arg.derivation) dD₂) ch htot _ sep'))
+  have pinned := SumPayloadProofs.eval_choice_sum (ch := ch) hf hT _ hpin
+  rw [ShapeTreeProofs.mrun_let_pinned arg _ _ pinned, ShapeTreeProofs.mrun_let_pinned arg _ _ pinned] at run
+  let o₁ : Derivation Φ Γ₀ _ (s.open Γ (Shape.disp _ Γ k₁)) C :=
+    Classical.choice (Derivation.ofHasType (s.open_typed dD₁.toHasType))
+  let o₂ : Derivation Φ Γ₀ _ (s.open Γ (Shape.disp _ Γ k₂)) C :=
+    Classical.choice (Derivation.ofHasType (s.open_typed dD₂.toHasType))
+  have p₁ := ShapeReplyProofs.mrun_open_pull htot s dD₁ o₁ ρ sep
+  have p₂ := ShapeReplyProofs.mrun_open_pull htot s dD₂ o₂ ρ sep
+  have r₁ := ShapeDispProofs.disp_reify (pe := pe) _ hk₁ s
+  have r₂ := ShapeDispProofs.disp_reify (pe := pe) _ hk₂ s
   exact (ReplyQueryProofs.choiceRuns_of_abortEquiv e₁ o₁ (.equiv r₁.symm) ch htot ρ sep).trans
     (p₁.trans (run.trans (p₂.symm.trans
       (ReplyQueryProofs.choiceRuns_of_abortEquiv o₂ e₂ (.equiv r₂) ch htot ρ sep))))
@@ -575,9 +696,11 @@ theorem test_first {N : Nat} (ih : ∀ m < N, Stmt (Δ := Δ) (C := C) (Φ := Φ
     obtain ⟨⟨q, v⟩, hp, hq⟩ := List.mem_map.mp hpin
     change q = _ at hq
     subst hq
-    obtain ⟨A', B', htrg', hv⟩ := kn_val c _ hp
-    have hAB : Ty.coprod A B = Ty.coprod A' B' := htrg.symm.trans htrg'
-    cases hAB
+    have hv₀ : SymOf Γ (.coprod A B) v := by
+      have := kn_val c _ hp
+      change SymOf Γ (instrTrg (τ := Ty α) f) v at this
+      rwa [htrg] at this
+    have hv := symOf_coprod hv₀
     let Z : Tm Empty Φ (n + 1) :=
       .case (.bv 0) (Tm.underBinder (Shape.disp A Γ Lt)) (Tm.underBinder (Shape.disp B Γ Rt))
     have hZ : HasType Φ Γ₀ (Γ.snoc (instrTrg (τ := Ty α) f)) Z C := by
@@ -665,6 +788,81 @@ theorem test_first {N : Nat} (ih : ∀ m < N, Stmt (Δ := Δ) (C := C) (Φ := Φ
             (der (r s) (F₁.2 s)) e₂))
     exact Lchain.trans (Rchain.trans (SCtx.fill_abort c (AbortEquiv.symm Eeta)))
 
+/-- A whole-shape pure dispatch first, against anything: pruned by its known
+symbol if its typed key is known, inserted as a fresh whole-shape pin
+otherwise. -/
+theorem ptest_first {N : Nat} (ih : ∀ m < N, Stmt (Δ := Δ) (C := C) (Φ := Φ) pe m) {n : Nat}
+    {Γ : BoundCtx (Ty α) n} (c : SCtx Φ pe Δ C Γ) (f : Φ) (arg : Tm Empty Φ n)
+    (harg : HasType Φ Γ₀ Γ arg (instrSrc (τ := Ty α) f))
+    (k : (s : Shape (instrTrg (τ := Ty α) f)) → DispTree Φ (s.extend Γ).2)
+    (F₁ : (DispTree.ptest f arg harg k).Fill C) (S₂ : DispTree Φ Γ) (F₂ : S₂.Fill C)
+    (hN : size (DispTree.ptest f arg harg k) + size S₂ = N)
+    (h₁ : (DispTree.ptest f arg harg k).OpsOK pe) (h₂ : S₂.OpsOK pe)
+    (r₁ : (DispTree.ptest f arg harg k).RetOK pe F₁) (r₂ : S₂.RetOK pe F₂) :
+    SGoal pe c ((DispTree.ptest f arg harg k).term F₁) (S₂.term F₂) := by
+  let T := instrTrg (τ := Ty α) f
+  let Kt : (s : Shape T) → Tm Empty Φ (s.extend Γ).1 := fun s => (k s).term (F₁ s)
+  have hKt : ∀ s, HasType Φ Γ₀ (s.extend Γ).2 (Kt s) C := fun s => typed (k s) (F₁ s)
+  have hD : HasType Φ Γ₀ (Γ.snoc T) (Shape.disp T Γ Kt) C := ShapeDispProofs.disp_typed T hKt
+  obtain ⟨v, rfl⟩ : ∃ w : Free Φ pe Γ (instrSrc (τ := Ty α) f), w.term = arg := h₁.2.2.1
+  have te : HasType Φ Γ₀ Γ (.op f v.term) T := .op v.derivation.toHasType
+  by_cases hpin : (⟨f, v⟩ : FQuery Φ pe Γ) ∈ c.kn.map Prod.fst
+  · intro hc hd d₁ d₂ H
+    obtain ⟨⟨q, u⟩, hp, hq⟩ := List.mem_map.mp hpin
+    change q = _ at hq
+    subst hq
+    have hu : SymOf Γ T u := kn_val c _ hp
+    let Z : Tm Empty Φ (n + 1) := .let₁ (.bv 0) (Tm.underBinder (Shape.disp T Γ Kt))
+    have hZ : HasType Φ Γ₀ (Γ.snoc T) Z C := .let₁ .bv hD.underBinder
+    have hZi : ∀ e, Z.instantiate e = .let₁ e (Shape.disp T Γ Kt) := by
+      intro e
+      unfold Tm.instantiate
+      change Tm.let₁ e (Tm.bsubst _ (Tm.underBinder _)) = _
+      rw [ShapeTreeProofs.underBinder_inst]
+    have E := ShapeTreeProofs.known_subst c hc hp hZ
+    rw [hZi, hZi] at E
+    obtain ⟨tu, pu, s₀, V, hE⟩ := disp_at (pe := pe) hu hKt
+    have red : Equiv pe Γ₀ Γ (.let₁ u (Shape.disp T Γ Kt)) ((Kt s₀).rename V.toFun) C :=
+      (Equiv.letBeta pu tu hD).trans hE
+    have N₀ : AbortEquiv pe Γ₀ Δ (c.fill ((DispTree.ptest f v.term harg k).term F₁))
+        (c.fill ((Kt s₀).rename V.toFun)) C := E.trans (SCtx.fill_abort c (.equiv red))
+    have ih' := ih _ (by rw [size_rename]; have := size_p f _ harg k s₀; omega) c
+      (rename (k s₀) V) (fillRename (k s₀) V (F₁ s₀)) S₂ F₂ rfl (opsOK_rename _ _ (h₁.2.2.2 s₀)) h₂
+      (retOK_rename _ _ _ (r₁ s₀)) r₂
+    rw [term_rename] at ih'
+    let D : Derivation Φ Γ₀ Γ ((Kt s₀).rename V.toFun) C :=
+      Classical.choice (Derivation.ofHasType ((hKt s₀).rename V))
+    exact N₀.trans (ih' hc hd D d₂ (fun ch htot ρ sep inp hcp =>
+      (desc_abort c hc D d₁ (AbortEquiv.symm N₀) ch htot ρ sep hcp).trans (H ch htot ρ sep inp hcp)))
+  · intro hc hd d₁ d₂ H
+    have hT := typed S₂ F₂
+    let Tw : {R : Ty α} → (s : Shape R) → Tm Empty Φ (s.extend Γ).1 :=
+      fun s => (S₂.term F₂).rename (s.weaken Γ).toFun
+    have hTw : ∀ {R : Ty α} (s : Shape R), HasType Φ Γ₀ (s.extend Γ).2 (Tw s) C :=
+      fun s => hT.rename (s.weaken Γ)
+    have hDw : HasType Φ Γ₀ (Γ.snoc T) (Shape.disp T Γ (fun s => Tw s)) C :=
+      ShapeDispProofs.disp_typed T (fun s => hTw s)
+    have Eeta := eta_let f v h₁.1 hT
+    let Deta : Derivation Φ Γ₀ Γ (.let₁ (.op f v.term) (Shape.disp T Γ (fun s => Tw s))) C :=
+      Classical.choice (Derivation.ofHasType (.let₁ te hDw))
+    have H' : ∀ ch : Choice α Φ, ChoiceTotal pe ch → ∀ ρ : BoundEnv (CVal α Φ) Γ, Separated ρ → Inputs ρ →
+        SCtx.compat pe ch c ρ → mrun (choiceModel pe ch) d₁ ρ = mrun (choiceModel pe ch) Deta ρ :=
+      fun ch htot ρ sep inp hcp => (H ch htot ρ sep inp hcp).trans
+        (ReplyQueryProofs.choiceRuns_of_abortEquiv d₂ Deta Eeta ch htot ρ sep)
+    have Pchain := chain (Δ := Δ) (pe := pe)
+      (G := fun K => c.fill (.let₁ (.op f v.term) (Shape.disp T Γ K)))
+      (fun K hK => SCtx.fill_typed c (.let₁ te (ShapeDispProofs.disp_typed T hK))) hKt (fun s => hTw s)
+      (fun s K hK => by
+        have IH := ih _ (by rw [size_rename]; have := size_p f _ harg k s; omega)
+          (c.pin f v s K hK) (k s) (F₁ s)
+          (rename S₂ (s.weaken Γ)) (fillRename S₂ _ F₂) rfl (h₁.2.2.2 s) (opsOK_rename S₂ _ h₂)
+          (r₁ s) (retOK_rename S₂ _ F₂ r₂)
+        rw [term_rename] at IH
+        let e₂ : Derivation Φ Γ₀ (s.extend Γ).2 (Tw s) C := Classical.choice (Derivation.ofHasType (hTw s))
+        exact IH ⟨h₁.1, h₁.2.1, hc⟩ ⟨hpin, hd⟩ (der (k s) (F₁ s)) e₂
+          (step_pin c f v h₁.1 h₁.2.1 s K hK hKt (fun s => hTw s) d₁ Deta H' (der (k s) (F₁ s)) e₂))
+    exact Pchain.trans (SCtx.fill_abort c (AbortEquiv.symm Eeta))
+
 theorem main (hps : PureSum (α := α) (Φ := Φ) pe) : ∀ N, Stmt (Δ := Δ) (C := C) (Φ := Φ) pe N := by
   intro N
   induction N using Nat.strong_induction_on with
@@ -672,8 +870,12 @@ theorem main (hps : PureSum (α := α) (Φ := Φ) pe) : ∀ N, Stmt (Δ := Δ) (
   intro n Γ c S₁ F₁ S₂ F₂ hN h₁ h₂ r₁ r₂
   cases S₁ with
   | test f arg harg htrg l r => exact test_first ih c f arg harg htrg l r F₁ S₂ F₂ hN h₁ h₂ r₁ r₂
+  | ptest f arg harg k => exact ptest_first ih c f arg harg k F₁ S₂ F₂ hN h₁ h₂ r₁ r₂
   | leaf =>
     cases S₂ with
+    | ptest f arg harg k =>
+      exact ShapeTreeProofs.sgoal_symm
+        (ptest_first ih c f arg harg k F₂ .leaf F₁ (by rw [← hN]; omega) h₂ h₁ r₂ r₁)
     | test f arg harg htrg l r =>
       exact ShapeTreeProofs.sgoal_symm
         (test_first ih c f arg harg htrg l r F₂ .leaf F₁ (by rw [← hN]; omega) h₂ h₁ r₂ r₁)
@@ -685,6 +887,9 @@ theorem main (hps : PureSum (α := α) (Φ := Φ) pe) : ∀ N, Stmt (Δ := Δ) (
           (ShapeDispProofs.disp_typed _ fun s => typed (k s) (F₂ s))))
   | req g a ha k₁ =>
     cases S₂ with
+    | ptest f arg harg k =>
+      exact ShapeTreeProofs.sgoal_symm
+        (ptest_first ih c f arg harg k F₂ (.req g a ha k₁) F₁ (by rw [← hN]; omega) h₂ h₁ r₂ r₁)
     | test f arg harg htrg l r =>
       exact ShapeTreeProofs.sgoal_symm
         (test_first ih c f arg harg htrg l r F₂ (.req g a ha k₁) F₁ (by rw [← hN]; omega) h₂ h₁ r₂ r₁)

@@ -8,8 +8,9 @@ public import Silmaril.SSA.Isotope.LetCase.Structural.Finite.Stop.PureAtom.Shape
 expression: variables, unit, pairs, injections, `let`, `let₂`, `case`,
 `abort` and declared-pure calls nested to any depth, e.g. `s(s(s0(x)))` or
 `case s0(x) of inl _ ⇒ (x, x) | inr _ ⇒ …`; every typed pure term has one
-(`PExpr.of_typed`). Each call may return a product-generated type (an
-application node) or a sum (a test), as `PureShaped` requires.
+(`PExpr.of_typed`). A call returning a product-generated type is an
+application node; any other result (a sum, or a product containing sums such
+as `atom × (atom + unit)`) is dispatched by the shape of the whole result.
 
 `AProg` gives one structural witness per node of a program: a return of a
 pure expression, a pure bind `let y = e in k`, a product destructuring
@@ -113,9 +114,5 @@ def ctorLift : {n : Nat} → Tm Empty Φ n → Tm Empty Φ n
   | _, .inl a => .let₁ (ctorLift a) (.inl (.bv 0))
   | _, .inr b => .let₁ (ctorLift b) (.inr (.bv 0))
   | _, .abort a => .let₁ (ctorLift a) (.abort (.bv 0))
-
-/-- Every declared-pure primitive returns a product-generated type or a sum. -/
-def PureShaped (pe : ε) : Prop :=
-  ∀ f : Φ, IsPure pe f → ProdTy (instrTrg (τ := Ty α) f) ∨ ∃ A B : Ty α, instrTrg (τ := Ty α) f = .coprod A B
 
 end Silmaril.Isotope.LetCase.Structural.Finite.Stop.PureAtom

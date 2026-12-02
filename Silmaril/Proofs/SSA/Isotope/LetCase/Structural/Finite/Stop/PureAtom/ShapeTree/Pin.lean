@@ -10,7 +10,9 @@ is dispatched by shape (`Shape.disp`), entered at one shape `s` of the
 payload, pins `f(arg)` to the whole tagged value `inl sym`, where `sym` is
 the shape's symbol over its fresh atoms (`pinL`; `pinR` is the same on the
 `inr` side). Every unchosen branch is kept: the other shapes `K` and the
-other summand. Request steps (`req`) are as in
+other summand. A whole-shape pin (`pin`) enters `let y = f(arg)` dispatched
+at every shape of `f`'s result at one shape `s`, and pins `f(arg)` to the
+whole symbol of `s`. Request steps (`req`) are as in
 `PCtx.shapeS`. Unlike `PCtx`, whose pins are injections of a variable, the
 known values here are injections of constructed symbols (pairs, nested
 injections).
@@ -26,7 +28,9 @@ injections).
   call, and, for the injection of the dispatched payload, shape by shape
   (`disp_ext`, `disp_reify_sub` at a `relocate`d substitution). Older pins
   are carried through each step by substitution into the old context
-  (`disp_hole_inst`).
+  (`disp_hole_inst`). For a whole-shape pin the call is first read as the
+  bound variable (`let_cse`, pure common subexpressions) and then as the
+  shape's symbol (`pin_localS`).
 -/
 
 public section
@@ -64,6 +68,24 @@ inductive SCtx (Φ : Type) [HasTy Φ (Ty α)] [HasEff Φ ε] (pe : ε) (Δ : Bou
       (L : Tm Empty Φ (n + 1)) (dL : HasType Φ Γ₀ (Γ.snoc A) L C) (s : Shape B)
       (K : (s' : Shape B) → Tm Empty Φ (s'.extend Γ).1)
       (dK : ∀ s', HasType Φ Γ₀ (s'.extend Γ).2 (K s') C) : SCtx Φ pe Δ C (s.extend Γ).2
+  | pin {n : Nat} {Γ : BoundCtx (Ty α) n} (c : SCtx Φ pe Δ C Γ) (f : Φ)
+      (arg : Free Φ pe Γ (instrSrc (τ := Ty α) f)) (s : Shape (instrTrg (τ := Ty α) f))
+      (K : (s' : Shape (instrTrg (τ := Ty α) f)) → Tm Empty Φ (s'.extend Γ).1)
+      (dK : ∀ s', HasType Φ Γ₀ (s'.extend Γ).2 (K s') C) : SCtx Φ pe Δ C (s.extend Γ).2
+
+/-- A pure call answered by the model, then bound. -/
+theorem mrun_let_pinned {ch : Choice α Φ} {n : Nat} {Γ : BoundCtx (Ty α) n} {f : Φ}
+    (arg : Free Φ pe Γ (instrSrc (τ := Ty α) f)) {k : Tm Empty Φ (n + 1)} {D : Ty α}
+    (dk : Derivation Φ Γ₀ (Γ.snoc (instrTrg (τ := Ty α) f)) k D) (ρ : BoundEnv (CVal α Φ) Γ)
+    {V : CVal α Φ (instrTrg (τ := Ty α) f)} (hv : (choiceModel pe ch).eval f (arg.eval ρ) = pure V) :
+    mrun (choiceModel pe ch) (.let₁ (.op (f := f) arg.derivation) dk) ρ =
+      mrun (choiceModel pe ch) dk (ρ.snoc V) := by
+  change ((mrun _ arg.derivation ρ >>= (choiceModel pe ch).eval f) >>= _) = _
+  rw [FreeReqProofs.mrun_free ch arg ρ]
+  erw [pure_bind]
+  rw [hv]
+  erw [pure_bind]
+  rfl
 
 namespace SCtx
 
@@ -74,6 +96,7 @@ namespace SCtx
       c.fill (.case (.op f arg.term) (Shape.disp A Γ (upd K s t)) R)
   | _, _, .pinR (Γ := Γ) c f arg (B := B) _ L _ s K _, t =>
       c.fill (.case (.op f arg.term) L (Shape.disp B Γ (upd K s t)))
+  | _, _, .pin (Γ := Γ) c f arg s K _, t => c.fill (.let₁ (.op f arg.term) (Shape.disp _ Γ (upd K s t)))
 
 theorem fill_typed : {n : Nat} → {Γ : BoundCtx (Ty α) n} → (c : SCtx Φ pe Δ C Γ) → {t : Tm Empty Φ n} →
     HasType Φ Γ₀ Γ t C → HasType Φ Γ₀ Δ (c.fill t) C
@@ -84,6 +107,7 @@ theorem fill_typed : {n : Nat} → {Γ : BoundCtx (Ty α) n} → (c : SCtx Φ pe
     fill_typed c (.case (opDerivation htrg arg.derivation).toHasType (upd_typed dK s h) dR)
   | _, _, .pinR c _ arg htrg _ dL s _ dK, _, h =>
     fill_typed c (.case (opDerivation htrg arg.derivation).toHasType dL (upd_typed dK s h))
+  | _, _, .pin c _ arg s _ dK, _, h => fill_typed c (.let₁ (.op arg.derivation.toHasType) (upd_typed dK s h))
 
 /-- Pins are declared pure and requests effectful. -/
 @[expose] def OK (pe : ε) : {n : Nat} → {Γ : BoundCtx (Ty α) n} → SCtx Φ pe Δ C Γ → Prop
@@ -91,6 +115,7 @@ theorem fill_typed : {n : Nat} → {Γ : BoundCtx (Ty α) n} → (c : SCtx Φ pe
   | _, _, .req c g a _ _ _ _ => ¬ IsPure pe g ∧ c.OK pe ∧ Pure pe a ∧ ProdCalls (α := α) pe a
   | _, _, .pinL c f _ _ _ _ _ _ _ => IsPure pe f ∧ c.OK pe
   | _, _, .pinR c f _ _ _ _ _ _ _ => IsPure pe f ∧ c.OK pe
+  | _, _, .pin c f _ _ _ _ => IsPure pe f ∧ ¬ ProdTy (instrTrg (τ := Ty α) f) ∧ c.OK pe
 
 /-- Known calls and their symbolic values. -/
 @[expose] def kn : {n : Nat} → {Γ : BoundCtx (Ty α) n} → SCtx Φ pe Δ C Γ → List (FQuery Φ pe Γ × Tm Empty Φ n)
@@ -100,6 +125,8 @@ theorem fill_typed : {n : Nat} → {Γ : BoundCtx (Ty α) n} → (c : SCtx Φ pe
       liftF (s.weaken Γ) c.kn ++ [(⟨f, arg.rename (s.weaken Γ)⟩, .inl (s.symbol Γ).term)]
   | _, _, .pinR (Γ := Γ) c f arg _ _ _ s _ _ =>
       liftF (s.weaken Γ) c.kn ++ [(⟨f, arg.rename (s.weaken Γ)⟩, .inr (s.symbol Γ).term)]
+  | _, _, .pin (Γ := Γ) c f arg s _ _ =>
+      liftF (s.weaken Γ) c.kn ++ [(⟨f, arg.rename (s.weaken Γ)⟩, (s.symbol Γ).term)]
 
 /-- Choices and environments compatible with the pins. -/
 @[expose] def compat (pe : ε) (ch : Choice α Φ) : {n : Nat} → {Γ : BoundCtx (Ty α) n} → SCtx Φ pe Δ C Γ →
@@ -116,6 +143,10 @@ theorem fill_typed : {n : Nat} → {Γ : BoundCtx (Ty α) n} → (c : SCtx Φ pe
         ch f (encode (arg.eval (cpullEnv (s.weaken Γ) ρ))) =
           some (cast (congrArg (CVal α Φ) htrg.symm)
             (Sum.inr ((Free.ofSymbol (Φ := Φ) (pe := pe) (s.symbol Γ)).eval ρ)))
+  | _, _, .pin (Γ := Γ) c f arg s _ _, ρ =>
+      compat pe ch c (cpullEnv (s.weaken Γ) ρ) ∧
+        ch f (encode (arg.eval (cpullEnv (s.weaken Γ) ρ))) =
+          some ((Free.ofSymbol (Φ := Φ) (pe := pe) (s.symbol Γ)).eval ρ)
 
 /-- Filling is a repaired congruence. -/
 theorem fill_abort : {n : Nat} → {Γ : BoundCtx (Ty α) n} → (c : SCtx Φ pe Δ C Γ) →
@@ -137,6 +168,10 @@ theorem fill_abort : {n : Nat} → {Γ : BoundCtx (Ty α) n} → (c : SCtx Φ pe
       (ShapeDispProofs.disp_congr _
         (upd_cases₂ (M := fun s' x y => AbortEquiv pe Γ₀ (s'.extend Γ).2 x y C) h
           (fun s' _ => Refinement.refl (dK s')))))
+  | _, _, .pin (Γ := Γ) c _ arg _ _ dK, _, _, h =>
+    fill_abort c (FreeReqProofs.request_congrT arg.derivation.toHasType (ShapeDispProofs.disp_congr _
+      (upd_cases₂ (M := fun s' x y => AbortEquiv pe Γ₀ (s'.extend Γ).2 x y C) h
+        (fun s' _ => Refinement.refl (dK s')))))
 
 /-- **Descent.** -/
 theorem desc : {n : Nat} → {Γ : BoundCtx (Ty α) n} → (c : SCtx Φ pe Δ C Γ) → c.OK pe →
@@ -204,6 +239,27 @@ theorem desc : {n : Nat} → {Γ : BoundCtx (Ty α) n} → (c : SCtx Φ pe Δ C 
     have p₂ := ShapeReplyProofs.mrun_open_pull htot s (dispD K dK s e₂) o₂ ρ sep
     have r₁ := ShapeDispProofs.disp_reify (pe := pe) B hk₁ s
     have r₂ := ShapeDispProofs.disp_reify (pe := pe) B hk₂ s
+    rw [upd_self] at r₁ r₂
+    exact (ReplyQueryProofs.choiceRuns_of_abortEquiv e₁ o₁ (.equiv r₁.symm) ch htot ρ sep).trans
+      (p₁.trans (run.trans (p₂.symm.trans
+        (ReplyQueryProofs.choiceRuns_of_abortEquiv o₂ e₂ (.equiv r₂) ch htot ρ sep))))
+  | _, _, .pin (Γ := Γ) c f arg s K dK, hc, _, _, e₁, e₂, D₁, D₂, H, ch, htot, ρ, sep, hcp => by
+    obtain ⟨hcp, hpin⟩ := hcp
+    have run := desc c hc.2.2 (.let₁ (.op (f := f) arg.derivation) (dispD K dK s e₁))
+      (.let₁ (.op (f := f) arg.derivation) (dispD K dK s e₂)) D₁ D₂ H ch htot _
+      (MixedProofs.separated_pull _ (Shape.weaken_injective s Γ) sep) hcp
+    have pinned := SumPayloadProofs.eval_choice_sum (ch := ch) hc.1 hc.2.1 _ hpin
+    rw [mrun_let_pinned arg _ _ pinned, mrun_let_pinned arg _ _ pinned] at run
+    have hk₁ := upd_cases (M := fun s' x => HasType Φ Γ₀ (s'.extend Γ).2 x C) e₁.toHasType (fun s' _ => dK s')
+    have hk₂ := upd_cases (M := fun s' x => HasType Φ Γ₀ (s'.extend Γ).2 x C) e₂.toHasType (fun s' _ => dK s')
+    let o₁ : Derivation Φ Γ₀ _ (s.open Γ (Shape.disp _ Γ (upd K s _))) C :=
+      Classical.choice (Derivation.ofHasType (s.open_typed (dispD K dK s e₁).toHasType))
+    let o₂ : Derivation Φ Γ₀ _ (s.open Γ (Shape.disp _ Γ (upd K s _))) C :=
+      Classical.choice (Derivation.ofHasType (s.open_typed (dispD K dK s e₂).toHasType))
+    have p₁ := ShapeReplyProofs.mrun_open_pull htot s (dispD K dK s e₁) o₁ ρ sep
+    have p₂ := ShapeReplyProofs.mrun_open_pull htot s (dispD K dK s e₂) o₂ ρ sep
+    have r₁ := ShapeDispProofs.disp_reify (pe := pe) _ hk₁ s
+    have r₂ := ShapeDispProofs.disp_reify (pe := pe) _ hk₂ s
     rw [upd_self] at r₁ r₂
     exact (ReplyQueryProofs.choiceRuns_of_abortEquiv e₁ o₁ (.equiv r₁.symm) ch htot ρ sep).trans
       (p₁.trans (run.trans (p₂.symm.trans
@@ -451,6 +507,118 @@ theorem pin_localR {n : Nat} {Γ : BoundCtx (Ty α) n} (f : Φ) (arg : Free Φ p
   rw [i₁] at E
   exact (Refinement.equiv E).trans (Refinement.case (Refinement.refl he) (Refinement.refl dM) i₂)
 
+/-- **Pure common subexpressions under a let.** Inside `let y = e in …`, a
+pure `e` may be read as `y`. -/
+theorem let_cse {n : Nat} {Γ : BoundCtx (Ty α) n} {e : Tm Empty Φ n} {T D : Ty α} (hp : Pure pe e)
+    (he : HasType Φ Γ₀ Γ e T) {L : Tm Empty Φ (n + 2)} (tL : HasType Φ Γ₀ ((Γ.snoc T).snoc T) L D) :
+    Equiv pe Γ₀ Γ (.let₁ e (L.instantiate (e.rename Fin.succ))) (.let₁ e (L.instantiate (.bv 0))) D := by
+  have eq : (L.instantiate (e.rename Fin.succ)).instantiate e = (L.instantiate (.bv 0)).instantiate e := by
+    unfold Tm.instantiate
+    rw [Tm.bsubst_comp, Tm.bsubst_comp]
+    refine Tm.bsubst_congr (fun i => ?_) L
+    cases i using Fin.cases with
+    | zero => exact ShapeDispProofs.lift_inst e e
+    | succ i => rfl
+  have h₁ : Equiv pe Γ₀ Γ (.let₁ e (L.instantiate (e.rename Fin.succ)))
+      ((L.instantiate (e.rename Fin.succ)).instantiate e) D :=
+    Equiv.letBeta hp he (tL.instantiate (he.rename (BoundCtx.Renaming.succ Γ T)))
+  have h₂ := Equiv.letBeta hp he (tL.instantiate (.bv : HasType Φ Γ₀ (Γ.snoc T) (.bv 0) T))
+  rw [eq] at h₁
+  exact h₁.trans h₂.symm
+
+/-- **The newest whole-shape pin, read under its own dispatch.** In the
+branch of `let y = f(arg)` that dispatches `y` at shape `s`, a hole filled
+with the call is natively the hole filled with the shape's symbol. -/
+theorem pin_localS {n : Nat} {Γ : BoundCtx (Ty α) n} (f : Φ) (arg : Free Φ pe Γ (instrSrc (τ := Ty α) f))
+    (hf : IsPure pe f) (s : Shape (instrTrg (τ := Ty α) f))
+    {K : (s' : Shape (instrTrg (τ := Ty α) f)) → Tm Empty Φ (s'.extend Γ).1}
+    (dK : ∀ s', HasType Φ Γ₀ (s'.extend Γ).2 (K s') C) {Z : Tm Empty Φ ((s.extend Γ).1 + 1)}
+    (hZ : HasType Φ Γ₀ ((s.extend Γ).2.snoc (instrTrg (τ := Ty α) f)) Z C) :
+    AbortEquiv pe Γ₀ Γ
+      (.let₁ (.op f arg.term) (Shape.disp _ Γ (upd K s (Z.instantiate (.op f (arg.rename (s.weaken Γ)).term)))))
+      (.let₁ (.op f arg.term) (Shape.disp _ Γ (upd K s (Z.instantiate (s.symbol Γ).term)))) C := by
+  let H : Ty α := instrTrg (τ := Ty α) f
+  have he : HasType Φ Γ₀ Γ (.op f arg.term) H := .op arg.derivation.toHasType
+  have pe' : Pure pe (Tm.op f arg.term : Tm Empty Φ n) := .op hf (PureAtomProofs.free_pure arg)
+  let K₁ : (s' : Shape H) → Tm Empty Φ (s'.extend (Γ.snoc H)).1 :=
+    fun s' => (K s').rename (s'.extendRen (BoundCtx.Renaming.succ Γ H)).toFun
+  let L₀ := Shape.disp H (Γ.snoc H) (upd K₁ s (Z.rename (holeRen s Γ H).toFun))
+  have tL₀ : HasType Φ Γ₀ ((Γ.snoc H).snoc H) L₀ C := hole_typed H s dK hZ
+  let L := L₀.rename (swapRen Γ H H).toFun
+  have tL : HasType Φ Γ₀ ((Γ.snoc H).snoc H) L C := tL₀.rename (swapRen Γ H H)
+  have i₁ : L.instantiate ((Tm.op f arg.term).rename Fin.succ) =
+      Shape.disp H Γ (upd K s (Z.instantiate (.op f (arg.rename (s.weaken Γ)).term))) := by
+    unfold Tm.instantiate
+    rw [Tm.bsubst_rename, show (fun i => Fin.cases ((Tm.op f arg.term).rename Fin.succ) Tm.bv
+        ((swapRen Γ H H).toFun i)) = Tm.upSub (Fin.cases (Tm.op f arg.term) Tm.bv) from
+      funext fun i => by
+        cases i using Fin.cases with
+        | zero => rfl
+        | succ i =>
+          cases i using Fin.cases with
+          | zero => rfl
+          | succ i => rfl]
+    rw [disp_hole_inst, MixedProofs.Free.rename_term]
+    rfl
+  have hU : HasType Φ Γ₀ (Γ.snoc H) (Shape.disp H Γ (upd K s (Z.instantiate (s.symbol Γ).term))) C :=
+    upd_typed dK s (hZ.instantiate (s.symbol Γ).derivation.toHasType)
+  have i₂ : AbortEquiv pe Γ₀ (Γ.snoc H) (L.instantiate (.bv 0))
+      (Shape.disp H Γ (upd K s (Z.instantiate (s.symbol Γ).term))) C := by
+    refine ShapeDispProofs.disp_ext H (tL.instantiate .bv) hU (fun s' => ?_)
+    let fθ : Fin (n + 1) → Tm Empty Φ (s'.extend Γ).1 :=
+      Fin.cases (s'.symbol Γ).term (fun i => .bv ((s'.weaken Γ).toFun i))
+    let θ := ShapeDispProofs.relocate s' Γ (Γ.snoc H) fθ Tm.bv
+    have hθ : LocallyNameless.PureTypedSubst pe Γ₀ (s'.extend (Γ.snoc H)).2 (s'.extend Γ).2 θ := by
+      refine ShapeDispProofs.relocate_pts s' ⟨fun i => ?_, fun i => ?_⟩ ⟨fun i => .bv, fun _ => .bv⟩
+      · cases i using Fin.cases with
+        | zero => exact (s'.symbol Γ).derivation.toHasType
+        | succ i =>
+          have := ((s'.weaken Γ).typed i)
+          exact this ▸ .bv
+      · cases i using Fin.cases with
+        | zero => exact Bool.BoolProofs.symbol_pure _
+        | succ i => exact .bv
+    have hk₁ : ∀ s'', HasType Φ Γ₀ (s''.extend (Γ.snoc H)).2 (upd K₁ s (Z.rename (holeRen s Γ H).toFun) s'') C :=
+      upd_cases (M := fun s'' x => HasType Φ Γ₀ (s''.extend (Γ.snoc H)).2 x C) (hZ.rename (holeRen s Γ H))
+        (fun s'' _ => (dK s'').rename (s''.extendRen (BoundCtx.Renaming.succ Γ H)))
+    have R₁ := ShapeDispProofs.disp_reify_sub (pe := pe) H hk₁ s' θ hθ
+    have eqL : s'.open Γ (L.instantiate (.bv 0)) =
+        L₀.bsubst (Fin.cases ((s'.symbol (Γ.snoc H)).term.bsubst θ)
+          (fun i => θ ((s'.weaken (Γ.snoc H)).toFun i))) := by
+      unfold Shape.open Tm.instantiate
+      rw [Tm.bsubst_rename, Tm.bsubst_comp]
+      refine Tm.bsubst_congr (fun i => ?_) L₀
+      cases i using Fin.cases with
+      | zero =>
+        exact ((ShapeDispProofs.relocate_symbol s' Γ (Γ.snoc H) fθ Tm.bv).trans (Tm.bsubst_id _)).symm
+      | succ i =>
+        cases i using Fin.cases with
+        | zero => exact (ShapeDispProofs.relocate_weaken s' Γ (Γ.snoc H) fθ Tm.bv 0).symm
+        | succ i => exact (ShapeDispProofs.relocate_weaken s' Γ (Γ.snoc H) fθ Tm.bv i.succ).symm
+    have eqK : (upd K₁ s (Z.rename (holeRen s Γ H).toFun) s').bsubst θ =
+        upd K s (Z.instantiate (s.symbol Γ).term) s' := by
+      have back : ∀ x, θ ((s'.extendRen (BoundCtx.Renaming.succ Γ H)).toFun x) = .bv x :=
+        ShapeDispProofs.relocate_extendRen s' (BoundCtx.Renaming.succ Γ H) fθ Tm.bv (fun _ => rfl)
+      by_cases hs : s = s'
+      · subst hs
+        rw [upd_self, upd_self, Tm.bsubst_rename]
+        unfold Tm.instantiate
+        refine Tm.bsubst_congr (fun i => ?_) Z
+        cases i using Fin.cases with
+        | zero => exact ShapeDispProofs.relocate_weaken s Γ (Γ.snoc H) fθ Tm.bv 0
+        | succ i => exact back i
+      · rw [upd_ne _ _ hs, upd_ne _ _ hs, Tm.bsubst_rename]
+        exact (Tm.bsubst_congr (fun x => back x) _).trans (Tm.bsubst_id _)
+    rw [eqL]
+    rw [eqK] at R₁
+    have R₂ := ShapeDispProofs.disp_reify (pe := pe) H
+      (upd_cases (M := fun s'' x => HasType Φ Γ₀ (s''.extend Γ).2 x C)
+        (hZ.instantiate (s.symbol Γ).derivation.toHasType) (fun s'' _ => dK s'')) s'
+    exact .equiv (R₁.trans R₂.symm)
+  have E := let_cse pe' he tL
+  rw [i₁] at E
+  exact (Refinement.equiv E).trans (Refinement.let₁ (Refinement.refl he) i₂)
+
 /-- **Reading a symbolic pin under the closure.** Every known call can be
 replaced by its known symbol in the hole, natively up to repair. -/
 theorem known_subst : {n : Nat} → {Γ : BoundCtx (Ty α) n} → (c : SCtx Φ pe Δ C Γ) → c.OK pe →
@@ -564,6 +732,36 @@ theorem known_subst : {n : Nat} → {Γ : BoundCtx (Ty α) n} → (c : SCtx Φ p
         rw [htrg] at this
         exact this
       exact SCtx.fill_abort c (pin_localR f arg htrg hc.1 s dK dL hZ₂)
+  | _, _, .pin (Γ := Γ) c f arg s K dK, hc, k, v, h, Z, hZ => by
+    rcases List.mem_append.mp h with h | h
+    · simp only [liftF, List.mem_map] at h
+      obtain ⟨⟨k₀, v₀⟩, h₀, he⟩ := h
+      cases he
+      let Kt := instrTrg (τ := Ty α) k₀.op
+      let Z' : Tm Empty Φ (_ + 1) := .let₁ (.op f (arg.rename (BoundCtx.Renaming.succ Γ Kt)).term)
+        (Shape.disp _ (Γ.snoc Kt)
+          (upd (fun s' => (K s').rename (s'.extendRen (BoundCtx.Renaming.succ Γ Kt)).toFun) s
+            (Z.rename (holeRen s Γ Kt).toFun)))
+      have hZ' : HasType Φ Γ₀ (Γ.snoc Kt) Z' C :=
+        .let₁ (.op (arg.rename (BoundCtx.Renaming.succ Γ Kt)).derivation.toHasType) (hole_typed Kt s dK hZ)
+      have inst : ∀ z : Tm Empty Φ _, Z'.instantiate z =
+          .let₁ (.op f arg.term) (Shape.disp _ Γ (upd K s (Z.instantiate (z.rename (s.weaken Γ).toFun)))) := by
+        intro z
+        unfold Tm.instantiate
+        change Tm.let₁ (Tm.op f (((arg.rename (BoundCtx.Renaming.succ Γ Kt)).term : Tm Empty Φ _).bsubst
+          (Fin.cases z Tm.bv))) ((Shape.disp _ (Γ.snoc Kt) _).bsubst (Tm.upSub (Fin.cases z Tm.bv))) = _
+        rw [disp_hole_inst, MixedProofs.Free.rename_term, Tm.bsubst_rename]
+        congr 2
+        exact Tm.bsubst_id _
+      have E := known_subst c hc.2.2 h₀ hZ'
+      rw [inst, inst] at E
+      have hk : (fkey k₀ : Tm Empty Φ _).rename (s.weaken Γ).toFun = fkey (k₀.rename (s.weaken Γ)) :=
+        fkey_rename _ _
+      rw [hk] at E
+      exact E
+    · rw [List.mem_singleton] at h
+      cases h
+      exact SCtx.fill_abort c (pin_localS f arg hc.1 s dK hZ)
 
 end Read
 

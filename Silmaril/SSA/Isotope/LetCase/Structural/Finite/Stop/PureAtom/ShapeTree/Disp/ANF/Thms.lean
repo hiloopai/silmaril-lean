@@ -22,9 +22,12 @@ compiled tree's program; completeness then follows from `DispTree.disp_iff`.
 derivation and purity, so argument positions need no witness at all, and
 `PExpr.pure_iff` is completeness for any two typed pure terms.
 
-Requirements: every declared-pure primitive returns a sum-generated type
-(`PureSum`) that is product-generated or a sum (`PureShaped`); product
-targets containing sums and empty targets of pure primitives are excluded.
+Requirement: every declared-pure primitive returns a sum-generated type
+(`PureSum`), so empty targets (and `empty` inside them) are excluded. A
+product-generated result is lowered to its canonical value; any other result,
+e.g. `atom × (atom + unit)`, is bound and dispatched by the shape of the whole
+value (`DispTree.ptest`), and a later query of the same call reads the whole
+pinned shape symbol.
 `EExpr.eff_iff` covers requests nested in call arguments, `let` bound terms,
 `let₂`/`case` scrutinees and `case` branches, from ordinary typings, each
 former sequenced by its own core law (`bindOp`, `bindLet`, `bindPair`,
@@ -55,11 +58,11 @@ variable {α Φ ε : Type} [HasTy Φ (Ty α)] [HasEff Φ ε] {pe : ε} {d : Nat}
   {Δ : BoundCtx (Ty α) d} {C : Ty α}
 
 /-- **Derivation-directed completeness for ANF programs.** -/
-theorem aprog_iff (hps : PureSum (α := α) (Φ := Φ) pe) (hT : PureShaped (α := α) (Φ := Φ) pe)
+theorem aprog_iff (hps : PureSum (α := α) (Φ := Φ) pe)
     (hΔ : Atomic Δ) {t u : Tm Empty Φ d} (e₁ : Derivation Φ Γ₀ Δ t C) (e₂ : Derivation Φ Γ₀ Δ u C)
     (ht : AProg pe Δ C t) (hu : AProg pe Δ C u) :
     AbortEquiv pe Γ₀ Δ t u C ↔ ValidAt pe e₁ e₂ :=
-  ANFProofs.aprog_iff hps hT hΔ e₁ e₂ ht hu
+  ANFProofs.aprog_iff hps hΔ e₁ e₂ ht hu
 
 end Silmaril.Isotope.LetCase.Structural.Finite.Stop.PureAtom.AProg
 
@@ -81,11 +84,11 @@ theorem of_typed {n : Nat} {Γ : BoundCtx (Ty α) n} {A : Ty α} {e : Tm Empty �
 /-- **Completeness for pure terms from ordinary typings**: nested sum-valued
 and product-valued pure calls, pairs, injections, `let`, `let₂`, `case` and
 `abort`, compared without any shape witness. -/
-theorem pure_iff (hps : PureSum (α := α) (Φ := Φ) pe) (hT : PureShaped (α := α) (Φ := Φ) pe)
+theorem pure_iff (hps : PureSum (α := α) (Φ := Φ) pe)
     (hΔ : Atomic Δ) {t u : Tm Empty Φ d} (e₁ : Derivation Φ Γ₀ Δ t C) (e₂ : Derivation Φ Γ₀ Δ u C)
     (ht : Pure pe t) (hu : Pure pe u) :
     AbortEquiv pe Γ₀ Δ t u C ↔ ValidAt pe e₁ e₂ :=
-  ANFProofs.aprog_iff hps hT hΔ e₁ e₂ (.ret (ANFProofs.PExpr.of_typed e₁.toHasType ht))
+  ANFProofs.aprog_iff hps hΔ e₁ e₂ (.ret (ANFProofs.PExpr.of_typed e₁.toHasType ht))
     (.ret (ANFProofs.PExpr.of_typed e₂.toHasType hu))
 
 end Silmaril.Isotope.LetCase.Structural.Finite.Stop.PureAtom.PExpr
@@ -109,11 +112,11 @@ theorem of_typed {n : Nat} {Γ : BoundCtx (Ty α) n} {A : Ty α} {e : Tm Empty �
 call arguments, `let` bound terms, `let₂` and `case` scrutinees and `case`
 branches, with pure constructor arguments (`CtorPure`), at every bound
 context: input slots may be products, sums or `empty`. -/
-theorem eff_iff (hps : PureSum (α := α) (Φ := Φ) pe) (hT : PureShaped (α := α) (Φ := Φ) pe)
+theorem eff_iff (hps : PureSum (α := α) (Φ := Φ) pe)
     {t u : Tm Empty Φ d} (e₁ : Derivation Φ Γ₀ Δ t C) (e₂ : Derivation Φ Γ₀ Δ u C)
     (ht : CtorPure pe t) (hu : CtorPure pe u) :
     AbortEquiv pe Γ₀ Δ t u C ↔ ValidAt pe e₁ e₂ :=
-  ANFProofs.eff_iff_ctx hps hT e₁ e₂ ht hu
+  ANFProofs.eff_iff_ctx hps e₁ e₂ ht hu
 
 /-- A pair sequences its components left to right, natively. -/
 theorem pair_seq {n : Nat} {Γ : BoundCtx (Ty α) n} {A B : Ty α} {a b : Tm Empty Φ n}
@@ -147,10 +150,10 @@ theorem ctorPure_ctorLift {n : Nat} (t : Tm Empty Φ n) : CtorPure pe (ctorLift 
 /-- **Completeness from ordinary typings**, for any two typed terms at any
 bound context: requests may occur anywhere, including constructor and
 `abort` arguments. -/
-theorem typed_iff (hps : PureSum (α := α) (Φ := Φ) pe) (hT : PureShaped (α := α) (Φ := Φ) pe)
+theorem typed_iff (hps : PureSum (α := α) (Φ := Φ) pe)
     {t u : Tm Empty Φ d} (e₁ : Derivation Φ Γ₀ Δ t C) (e₂ : Derivation Φ Γ₀ Δ u C) :
     AbortEquiv pe Γ₀ Δ t u C ↔ ValidAt pe e₁ e₂ :=
-  ANFProofs.typed_iff hps hT e₁ e₂
+  ANFProofs.typed_iff hps e₁ e₂
 
 /-- `CtorPure` is stable under substitution of pure terms (in particular
 under renaming and shape opening). -/

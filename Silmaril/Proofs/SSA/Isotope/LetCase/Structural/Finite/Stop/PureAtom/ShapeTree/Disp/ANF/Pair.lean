@@ -14,7 +14,7 @@ open LocallyNameless (AbortEquiv Derivation Equiv HasType Tm)
 open Reply (Γ₀)
 open Stop.Pure (ValidAt validAt_of_abortEquiv)
 open EffectExample (EOp oneAtom)
-open EffectExample.ExampleProofs (pureSum pureShaped k1_eff k2_eff env1 env1_separated xF)
+open EffectExample.ExampleProofs (pureSum k1_eff k2_eff env1 env1_separated xF)
 
 theorem pair12_typed : HasType EOp Γ₀ oneAtom pair12 PP := .pair (.op .bv) (.op .bv)
 theorem seq_body_typed : HasType EOp Γ₀ (oneAtom.snoc (.base ()))
@@ -30,7 +30,7 @@ theorem pair12_seq : Equiv (false : Bool) Γ₀ oneAtom pair12 seq12 PP :=
 /-- **Completeness** for requests inside a pair, from ordinary typings. -/
 theorem complete (d₁ : Derivation EOp Γ₀ oneAtom pair12 PP) (d₂ : Derivation EOp Γ₀ oneAtom pair21 PP) :
     AbortEquiv (false : Bool) Γ₀ oneAtom pair12 pair21 PP ↔ ValidAt false d₁ d₂ :=
-  ANFProofs.typed_iff pureSum pureShaped d₁ d₂
+  ANFProofs.typed_iff pureSum d₁ d₂
 
 /-- **The component order is observable**: `(k1(x), k2(x))` first requests
 `k1`, the swapped sequencing first requests `k2`. -/

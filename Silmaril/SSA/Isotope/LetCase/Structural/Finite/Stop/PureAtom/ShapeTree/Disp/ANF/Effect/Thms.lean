@@ -27,12 +27,12 @@ theorem nest12_bind : Equiv (false : Bool) Γ₀ oneAtom nest12 bind12 (.base ()
 
 theorem complete (d₁ : Derivation EOp Γ₀ oneAtom nest12 (.base ())) (d₂ : Derivation EOp Γ₀ oneAtom nest21 (.base ())) :
     AbortEquiv (false : Bool) Γ₀ oneAtom nest12 nest21 (.base ()) ↔ ValidAt false d₁ d₂ :=
-  EExpr.eff_iff ExampleProofs.pureSum ExampleProofs.pureShaped d₁ d₂ trivial trivial
+  EExpr.eff_iff ExampleProofs.pureSum d₁ d₂ trivial trivial
 
 theorem complete_case (d₁ : Derivation EOp Γ₀ oneAtom nest12 (.base ()))
     (d₂ : Derivation EOp Γ₀ oneAtom caseEff (.base ())) :
     AbortEquiv (false : Bool) Γ₀ oneAtom nest12 caseEff (.base ()) ↔ ValidAt false d₁ d₂ :=
-  EExpr.eff_iff ExampleProofs.pureSum ExampleProofs.pureShaped d₁ d₂ trivial
+  EExpr.eff_iff ExampleProofs.pureSum d₁ d₂ trivial
     ⟨trivial, trivial, trivial⟩
 
 theorem order_separates (d₁ : Derivation EOp Γ₀ oneAtom nest12 (.base ()))

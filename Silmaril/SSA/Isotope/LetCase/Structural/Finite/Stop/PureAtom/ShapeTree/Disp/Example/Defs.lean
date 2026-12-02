@@ -27,6 +27,7 @@ def unitFill : {n : Nat} → {Δ : BoundCtx (Ty Unit) n} → (T : DispTree RbOp 
   | _, _, .leaf => ⟨0, Fin.elim0, .unit, .unit⟩
   | _, _, .test _ _ _ _ l r => (fun s => unitFill (l s), fun s => unitFill (r s))
   | _, _, .req _ _ _ k => fun s => unitFill (k s)
+  | _, _, .ptest _ _ _ k => fun s => unitFill (k s)
 
 abbrev ctx3 : BoundCtx (Ty Unit) 3 := (oneAtom.snoc (.base ())).snoc (.base ())
 abbrev ctx6 : BoundCtx (Ty Unit) 6 := (ctx4.snoc (.base ())).snoc (.base ())

@@ -88,7 +88,7 @@ theorem ctorLift_equiv {n : Nat} {Γ : BoundCtx (Ty α) n} {t : Tm Empty Φ n} {
 
 /-- **Completeness from ordinary typings**, for any two typed terms at any
 bound context. -/
-theorem typed_iff (hps : PureSum (α := α) (Φ := Φ) pe) (hT : PureShaped (α := α) (Φ := Φ) pe)
+theorem typed_iff (hps : PureSum (α := α) (Φ := Φ) pe)
     {d : Nat} {Δ : BoundCtx (Ty α) d} {C : Ty α} {t u : Tm Empty Φ d}
     (e₁ : Derivation Φ Γ₀ Δ t C) (e₂ : Derivation Φ Γ₀ Δ u C) :
     AbortEquiv pe Γ₀ Δ t u C ↔ ValidAt pe e₁ e₂ := by
@@ -101,7 +101,7 @@ theorem typed_iff (hps : PureSum (α := α) (Φ := Φ) pe) (hT : PureShaped (α 
     Bool.BoolProofs.validAt_trans
       (Bool.BoolProofs.validAt_trans (validAt_of_abortEquiv d₁ e₁ (AbortEquiv.symm Lt)) h)
       (validAt_of_abortEquiv e₂ d₂ Lu)
-  exact Lt.trans (((eff_iff_ctx hps hT d₁ d₂ (ctorPure_ctorLift t) (ctorPure_ctorLift u)).mpr valid).trans
+  exact Lt.trans (((eff_iff_ctx hps d₁ d₂ (ctorPure_ctorLift t) (ctorPure_ctorLift u)).mpr valid).trans
     (AbortEquiv.symm Lu))
 
 end Silmaril.Isotope.LetCase.Structural.Finite.Stop.PureAtom.ANFProofs

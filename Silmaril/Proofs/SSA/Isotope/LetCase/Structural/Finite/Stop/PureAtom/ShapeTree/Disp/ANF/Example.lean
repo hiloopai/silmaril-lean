@@ -23,17 +23,6 @@ theorem pureSum : PureSum (α := Unit) (Φ := NOp) false := by
   | send => exact absurd hf send_eff
   | keep => exact absurd hf keep_eff
 
-theorem pureShaped : PureShaped (α := Unit) (Φ := NOp) false := by
-  intro f hf
-  cases f with
-  | s0 => exact .inr ⟨_, _, rfl⟩
-  | s => exact .inr ⟨_, _, rfl⟩
-  | t2 => exact .inr ⟨_, _, rfl⟩
-  | test => exact .inr ⟨_, _, rfl⟩
-  | pp => exact .inl (And.intro True.intro True.intro)
-  | send => exact absurd hf send_eff
-  | keep => exact absurd hf keep_eff
-
 theorem atomic : Atomic oneAtom := fun i => ⟨(), by fin_cases i; rfl⟩
 
 /-- One structural witness per program node; no shape is enumerated by hand. -/

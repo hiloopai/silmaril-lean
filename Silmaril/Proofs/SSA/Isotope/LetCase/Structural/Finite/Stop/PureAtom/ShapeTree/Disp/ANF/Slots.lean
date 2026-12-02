@@ -15,20 +15,20 @@ open LocallyNameless (AbortEquiv Derivation Equiv HasType Pure Tm)
 open Reply (Γ₀)
 open Stop.Pure (ValidAt validAt_of_abortEquiv)
 open EffectExample (EOp)
-open EffectExample.ExampleProofs (pureSum pureShaped)
+open EffectExample.ExampleProofs (pureSum)
 
 /-- **Completeness over a product, an atom and a nested sum.** -/
 theorem complete (d₁ : Derivation EOp Γ₀ slots split12 (.base ()))
     (d₂ : Derivation EOp Γ₀ slots split21 (.base ())) :
     AbortEquiv (false : Bool) Γ₀ slots split12 split21 (.base ()) ↔ ValidAt false d₁ d₂ :=
-  ANFProofs.eff_iff_ctx pureSum pureShaped d₁ d₂ ⟨trivial, trivial, trivial, trivial, trivial, trivial⟩
+  ANFProofs.eff_iff_ctx pureSum d₁ d₂ ⟨trivial, trivial, trivial, trivial, trivial, trivial⟩
     ⟨trivial, trivial, trivial, trivial, trivial, trivial⟩
 
 /-- Completeness at an `empty` input slot (no shapes). -/
 theorem complete_empty (d₁ : Derivation EOp Γ₀ emptySlot nest12e (.base ()))
     (d₂ : Derivation EOp Γ₀ emptySlot nest21e (.base ())) :
     AbortEquiv (false : Bool) Γ₀ emptySlot nest12e nest21e (.base ()) ↔ ValidAt false d₁ d₂ :=
-  ANFProofs.eff_iff_ctx pureSum pureShaped d₁ d₂ trivial trivial
+  ANFProofs.eff_iff_ctx pureSum d₁ d₂ trivial trivial
 
 /-- Under an `empty` input the two orders are equivalent: the slot has no
 shape to compare at. -/

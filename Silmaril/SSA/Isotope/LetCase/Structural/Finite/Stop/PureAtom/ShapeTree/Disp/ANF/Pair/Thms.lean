@@ -27,7 +27,7 @@ theorem pair12_seq : Equiv (false : Bool) Γ₀ oneAtom pair12 seq12 PP :=
 
 theorem complete (d₁ : Derivation EOp Γ₀ oneAtom pair12 PP) (d₂ : Derivation EOp Γ₀ oneAtom pair21 PP) :
     AbortEquiv (false : Bool) Γ₀ oneAtom pair12 pair21 PP ↔ ValidAt false d₁ d₂ :=
-  EExpr.typed_iff EffectExample.ExampleProofs.pureSum EffectExample.ExampleProofs.pureShaped d₁ d₂
+  EExpr.typed_iff EffectExample.ExampleProofs.pureSum d₁ d₂
 
 theorem order_separates (d₁ : Derivation EOp Γ₀ oneAtom pair12 PP)
     (d₂ : Derivation EOp Γ₀ oneAtom pair21 PP) : ¬ ValidAt false d₁ d₂ :=

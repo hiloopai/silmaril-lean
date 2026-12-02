@@ -47,6 +47,8 @@ namespace SCtx
       (g = f ∧ x = encode (arg.eval (cpullEnv (s.weaken Γ) ρ)))
   | _, _, .pinR (Γ := Γ) c f arg _ _ _ s _ _, ρ => fun g x => codes pe c (cpullEnv (s.weaken Γ) ρ) g x ∨
       (g = f ∧ x = encode (arg.eval (cpullEnv (s.weaken Γ) ρ)))
+  | _, _, .pin (Γ := Γ) c f arg s _ _, ρ => fun g x => codes pe c (cpullEnv (s.weaken Γ) ρ) g x ∨
+      (g = f ∧ x = encode (arg.eval (cpullEnv (s.weaken Γ) ρ)))
 
 /-- Each pin's typed key is new for its prefix. -/
 @[expose] def Fresh : {n : Nat} → {Γ : BoundCtx (Ty α) n} → SCtx Φ pe Δ C Γ → Prop
@@ -54,6 +56,7 @@ namespace SCtx
   | _, _, .req c _ _ _ _ _ _ => c.Fresh
   | _, _, .pinL c f arg _ _ _ _ _ _ => (⟨f, arg⟩ : FQuery Φ pe _) ∉ c.kn.map Prod.fst ∧ c.Fresh
   | _, _, .pinR c f arg _ _ _ _ _ _ => (⟨f, arg⟩ : FQuery Φ pe _) ∉ c.kn.map Prod.fst ∧ c.Fresh
+  | _, _, .pin c f arg _ _ _ => (⟨f, arg⟩ : FQuery Φ pe _) ∉ c.kn.map Prod.fst ∧ c.Fresh
 
 private theorem lift_mem {n m : Nat} {Γ : BoundCtx (Ty α) n} {Γ' : BoundCtx (Ty α) m}
     (W : BoundCtx.Renaming Γ Γ') {Kn : List (FQuery Φ pe Γ × Tm Empty Φ n)} {p : FQuery Φ pe Γ × Tm Empty Φ n}
@@ -71,6 +74,15 @@ theorem codes_keys : {n : Nat} → {Γ : BoundCtx (Ty α) n} → (c : SCtx Φ pe
     change encode ((p.1.arg.rename (s.weaken Γ)).eval ρ) = x
     rw [FreeReqProofs.free_eval_rename, hx]
   | _, _, .pinL (Γ := Γ) c f arg _ s _ _ _ _, ρ, g, x, h => by
+    rcases h with h | ⟨hg, hx⟩
+    · obtain ⟨p, hp, hop, hx⟩ := codes_keys c _ g x h
+      refine ⟨_, List.mem_append_left _ (lift_mem (s.weaken Γ) hp), hop, ?_⟩
+      change encode ((p.1.arg.rename (s.weaken Γ)).eval ρ) = x
+      rw [FreeReqProofs.free_eval_rename, hx]
+    · refine ⟨_, List.mem_append_right _ (List.mem_singleton_self _), hg.symm, ?_⟩
+      change encode ((arg.rename (s.weaken Γ)).eval ρ) = x
+      rw [FreeReqProofs.free_eval_rename, hx]
+  | _, _, .pin (Γ := Γ) c f arg s _ _, ρ, g, x, h => by
     rcases h with h | ⟨hg, hx⟩
     · obtain ⟨p, hp, hop, hx⟩ := codes_keys c _ g x h
       refine ⟨_, List.mem_append_left _ (lift_mem (s.weaken Γ) hp), hop, ?_⟩
@@ -106,6 +118,8 @@ theorem compat_congr : {n : Nat} → {Γ : BoundCtx (Ty α) n} → (c : SCtx Φ 
   | _, _, .pinL c _ _ _ _ _ _ _ _, _, _, _, hag, h =>
     ⟨compat_congr c _ (fun g x h => hag g x (.inl h)) h.1, (hag _ _ (.inr ⟨rfl, rfl⟩)).symm.trans h.2⟩
   | _, _, .pinR c _ _ _ _ _ _ _ _, _, _, _, hag, h =>
+    ⟨compat_congr c _ (fun g x h => hag g x (.inl h)) h.1, (hag _ _ (.inr ⟨rfl, rfl⟩)).symm.trans h.2⟩
+  | _, _, .pin c _ _ _ _ _, _, _, _, hag, h =>
     ⟨compat_congr c _ (fun g x h => hag g x (.inl h)) h.1, (hag _ _ (.inr ⟨rfl, rfl⟩)).symm.trans h.2⟩
 
 omit [HasTy Φ (Ty α)] in
@@ -145,6 +159,21 @@ theorem build : {n : Nat} → {Γ : BoundCtx (Ty α) n} → (c : SCtx Φ pe Δ C
     have fresh : ¬ codes pe c (cpullEnv (s.weaken Γ) ρ) f x₀ := not_codes c (sep_pull s sep) (MixedProofs.inputEnv_pull _ inp) ⟨f, arg⟩ hnew
     refine ⟨pinChoice ch₁ f x₀ (cast (congrArg (CVal α Φ) htrg.symm)
         (Sum.inr ((Free.ofSymbol (Φ := Φ) (pe := pe) (s.symbol Γ)).eval ρ))),
+      AdaptiveSumProofs.pin_total htot₁ _ _ _, ⟨?_, SumPayloadProofs.pinChoice_self _ _ _ _⟩, ?_⟩
+    · refine compat_congr c _ (fun g x h => ?_) hc₁
+      refine (SumPayloadProofs.pinChoice_other _ _ _ _ ?_).symm
+      rintro ⟨rfl, rfl⟩
+      exact fresh h
+    · intro g x h
+      rw [SumPayloadProofs.pinChoice_other _ _ _ _ (fun e => h (.inr e))]
+      exact hag₁ g x (fun e => h (.inl e))
+  | _, _, .pin (Γ := Γ) c f arg s _ _, hf, ch, htot, ρ, sep, inp => by
+    obtain ⟨hnew, hd⟩ := hf
+    obtain ⟨ch₁, htot₁, hc₁, hag₁⟩ := build c hd ch htot _ (sep_pull s sep) (MixedProofs.inputEnv_pull _ inp)
+    let x₀ := encode (arg.eval (cpullEnv (s.weaken Γ) ρ))
+    have fresh : ¬ codes pe c (cpullEnv (s.weaken Γ) ρ) f x₀ :=
+      not_codes c (sep_pull s sep) (MixedProofs.inputEnv_pull _ inp) ⟨f, arg⟩ hnew
+    refine ⟨pinChoice ch₁ f x₀ ((Free.ofSymbol (Φ := Φ) (pe := pe) (s.symbol Γ)).eval ρ),
       AdaptiveSumProofs.pin_total htot₁ _ _ _, ⟨?_, SumPayloadProofs.pinChoice_self _ _ _ _⟩, ?_⟩
     · refine compat_congr c _ (fun g x h => ?_) hc₁
       refine (SumPayloadProofs.pinChoice_other _ _ _ _ ?_).symm

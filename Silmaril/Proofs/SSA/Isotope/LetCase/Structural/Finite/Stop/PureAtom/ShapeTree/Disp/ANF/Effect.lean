@@ -24,13 +24,6 @@ theorem pureSum : PureSum (α := Unit) (Φ := EOp) false := by
   | k1 => exact absurd hf k1_eff
   | k2 => exact absurd hf k2_eff
 
-theorem pureShaped : PureShaped (α := Unit) (Φ := EOp) false := by
-  intro f hf
-  cases f with
-  | s => exact .inr ⟨_, _, rfl⟩
-  | k1 => exact absurd hf k1_eff
-  | k2 => exact absurd hf k2_eff
-
 theorem atomic : Atomic oneAtom := fun i => ⟨(), by fin_cases i; rfl⟩
 
 theorem nest12_typed : HasType EOp Γ₀ oneAtom nest12 (.base ()) := .op (.op .bv)
@@ -53,13 +46,13 @@ theorem nest21_bind : Equiv (false : Bool) Γ₀ oneAtom nest21 bind21 (.base ()
 /-- **Completeness** for the two orders, from ordinary typings. -/
 theorem complete (d₁ : Derivation EOp Γ₀ oneAtom nest12 (.base ())) (d₂ : Derivation EOp Γ₀ oneAtom nest21 (.base ())) :
     AbortEquiv (false : Bool) Γ₀ oneAtom nest12 nest21 (.base ()) ↔ ValidAt false d₁ d₂ :=
-  ANFProofs.eff_iff pureSum pureShaped atomic d₁ d₂ trivial trivial
+  ANFProofs.eff_iff pureSum atomic d₁ d₂ trivial trivial
 
 /-- Completeness with an effectful `case` scrutinee. -/
 theorem complete_case (d₁ : Derivation EOp Γ₀ oneAtom nest12 (.base ()))
     (d₂ : Derivation EOp Γ₀ oneAtom caseEff (.base ())) :
     AbortEquiv (false : Bool) Γ₀ oneAtom nest12 caseEff (.base ()) ↔ ValidAt false d₁ d₂ :=
-  ANFProofs.eff_iff pureSum pureShaped atomic d₁ d₂ trivial ⟨trivial, trivial, trivial⟩
+  ANFProofs.eff_iff pureSum atomic d₁ d₂ trivial ⟨trivial, trivial, trivial⟩
 
 section Sep
 
