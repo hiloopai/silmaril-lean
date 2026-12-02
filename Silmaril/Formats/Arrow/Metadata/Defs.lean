@@ -559,19 +559,21 @@ private def bodyCompression (bytes : KBytes) (value : Table) : Except Error (Opt
   if let some table := compression then tableShape table 2
   return compression
 
-private def checkLz4 (bytes : KBytes) (value : Table) : Except Error Unit := do
+private def checkBufferCodec (codec : Nat) (bytes : KBytes) (value : Table) : Except Error Unit := do
   let some compression ← bodyCompression bytes value | throw (.unsupported .compression)
   -- Values omitted by the serializer default to LZ4_FRAME and BUFFER.
-  if (← scalar bytes compression 0 1) ≠ 0 || (← scalar bytes compression 1 1) ≠ 0 then
+  if (← scalar bytes compression 0 1) ≠ codec || (← scalar bytes compression 1 1) ≠ 0 then
     throw (.unsupported .compression)
 
 private def batch (limits : Limits) (bytes : KBytes) (value : Table)
-    (lz4 : Bool := false) :
+    (codec : Option Nat := none) :
     Except Error RecordBatch := do
   let vectors ← batchVectors limits bytes value
   if vectors.nodeCount > limits.fields || vectors.bufferCount > 3 * limits.fields then
     throw (.limit .fields)
-  if lz4 then checkLz4 bytes value else noTable bytes value 3 .compression
+  match codec with
+  | none => noTable bytes value 3 .compression
+  | some expected => checkBufferCodec expected bytes value
   emptyVector bytes value 4 8 8 .variadicBuffers
   let nodes ← (List.range vectors.nodeCount).mapM (readNodeAt bytes vectors.nodeFirst)
   let buffers ← (List.range vectors.bufferCount).mapM (readBufferAt bytes vectors.bufferFirst)
@@ -944,10 +946,12 @@ public def readMixedValueFields (limits : Limits) (bytes : KBytes) :
 /-- The normalized compression feature and fields shared by LZ4 stream and file schemas. -/
 public def readMixedValueLz4Schema := readMixedValueFieldsWith false true
 
-/-- The opt-in LZ4 stream accepts absent features or COMPRESSED_BODY. -/
-public def readMixedValueLz4Fields (limits : Limits) (bytes : KBytes) :
+/-- The compressed typed streams accept absent features or COMPRESSED_BODY. -/
+public def readMixedValueCompressedFields (limits : Limits) (bytes : KBytes) :
     Except Error (List MixedValueField) :=
   (readMixedValueLz4Schema limits bytes).map Prod.snd
+
+public def readMixedValueLz4Fields := readMixedValueCompressedFields
 
 public structure MixedFileFooter where
   fields : List MixedFlatField
@@ -980,7 +984,7 @@ public structure Lz4MixedValueFileFooter where
   records : List FileBlock
   deriving DecidableEq, Repr
 
-private def readBatchMessageFor (lz4 : Bool) (limits : Limits) (bytes : KBytes) :
+private def readBatchMessageFor (codec : Option Nat) (limits : Limits) (bytes : KBytes) :
     Except Error BatchMessage := do
   let (tag, payload, bodyLength) ← messageParts limits bytes
   match tag with
@@ -989,16 +993,19 @@ private def readBatchMessageFor (lz4 : Bool) (limits : Limits) (bytes : KBytes) 
     let id ← signedId bytes payload
     let delta ← bool bytes payload 2
     let data ← table bytes (← require (← reference bytes payload 1))
-    return ⟨.dictionary id delta, ← batch limits bytes data lz4, bodyLength⟩
-  | 3 => return ⟨.record, ← batch limits bytes payload lz4, bodyLength⟩
+    return ⟨.dictionary id delta, ← batch limits bytes data codec, bodyLength⟩
+  | 3 => return ⟨.record, ← batch limits bytes payload codec, bodyLength⟩
   | 1 => throw (.malformed .schemaOrder)
   | _ => throw (.unsupported (.messageKind tag))
 
 /-- Decode the original RecordBatch table in either kind without compression. -/
-public def readBatchMessage := readBatchMessageFor false
+public def readBatchMessage := readBatchMessageFor none
 
 /-- Decode a RecordBatch or nested dictionary batch using BUFFER/LZ4_FRAME. -/
-public def readLz4BatchMessage := readBatchMessageFor true
+public def readLz4BatchMessage := readBatchMessageFor (some 0)
+
+/-- Decode a RecordBatch or nested dictionary batch using BUFFER/ZSTD. -/
+public def readZstdBatchMessage := readBatchMessageFor (some 1)
 
 end Dictionary
 

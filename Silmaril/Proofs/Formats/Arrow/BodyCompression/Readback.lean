@@ -182,6 +182,56 @@ private theorem readColumns_sound {fields : List Field} {nodes : List FieldNode}
         cases success
         exact ⟨physical, rest, next, (Body.readColumn_iff ..).mp (mapError_ok columnOk), ih tailOk⟩
 
+theorem expandPrepared_sound {limits : BodyCompression.Limits} {body : KBytes} {wires : List Buffer}
+    {prepared : Prepared} {buffers : List ExpandedBuffer}
+    (source : body.wf = true) (layout : BuffersFit body.len 0 wires)
+    (preparedOk : prepareBuffers limits body wires = .ok prepared)
+    (buffersOk : expandBuffers limits body 0 prepared.plans = .ok buffers) :
+    BuffersWire limits body wires buffers ∧
+      (buffers.map (·.bytes.len)).sum = (prepared.plans.map BufferPlan.expandedLength).sum := by
+  unfold prepareBuffers at preparedOk
+  obtain ⟨plans, plansOk, preparedOk⟩ := bind_ok preparedOk
+  obtain ⟨expansionCheck, expansionOk, preparedOk⟩ := bind_ok preparedOk
+  obtain ⟨work, _, preparedOk⟩ := bind_ok preparedOk
+  obtain ⟨compressed, _, preparedOk⟩ := bind_ok preparedOk
+  cases preparedOk
+  cases expansionCheck
+  obtain ⟨wireOrder, encodings⟩ := planBuffers_sound plansOk
+  have admissible (plan : BufferPlan) (member : plan ∈ plans) :
+      plan.wire.offset + plan.wire.length ≤ body.len ∧ EncodingWire body plan.wire plan.encoding := by
+    have onWire : plan.wire ∈ wires := wireOrder ▸ List.mem_map_of_mem member
+    exact ⟨(layout.mem_fits onWire).2.2, encodings plan member⟩
+  obtain ⟨planOrder, exactBuffers⟩ := expandBuffers_sound source admissible buffersOk
+  have order : buffers.map (·.plan.wire) = wires := by
+    rw [← wireOrder, ← planOrder, List.map_map]
+    rfl
+  have actual : buffers.map (·.bytes.len) = plans.map BufferPlan.expandedLength := by
+    rw [← planOrder, List.map_map]
+    apply List.map_congr_left
+    intro buffer member
+    exact (exactBuffers buffer member).2.2.1
+  have aggregate : (plans.map BufferPlan.expandedLength).sum ≤ limits.expandedBytes := by
+    apply Nat.le_of_not_gt
+    intro exceeded
+    simp [checkExpansion, exceeded] at expansionOk
+  exact ⟨⟨source, layout, order, exactBuffers, by rwa [actual]⟩, congrArg List.sum actual⟩
+
+theorem buffers_buffer_at {limits : BodyCompression.Limits} {body : KBytes} {wires : List Buffer}
+    {buffers : List ExpandedBuffer} (checked : BuffersWire limits body wires buffers)
+    {index : Nat} {wire : Buffer} (selected : wires[index]? = some wire) :
+    ∃ buffer, buffers[index]? = some buffer ∧ buffer.plan.wire = wire ∧
+      BufferWire limits body buffer ∧
+      (body.slice wire.offset wire.length).toList = (body.toList.drop wire.offset).take wire.length := by
+  have position := congrArg (fun (descriptors : List Buffer) => descriptors[index]?) checked.descriptors
+  rw [selected, List.getElem?_map] at position
+  cases found : buffers[index]? with
+  | none => simp [found] at position
+  | some buffer =>
+    have wireEq : buffer.plan.wire = wire := by simpa [found] using position
+    exact ⟨buffer, rfl, wireEq, checked.exact buffer (List.mem_of_getElem? found),
+      KBytes.toList_slice body wire.offset wire.length checked.source
+        (checked.layout.mem_fits (List.mem_of_getElem? selected)).2.2⟩
+
 theorem decodePrepared_sound {limits : BodyCompression.Limits} {fields : List Field}
     {metadata : Metadata} {schema record body : KBytes} {prepared : Prepared} {observed : Observed}
     (schemaOk : readSchema limits.observation.ipc schema = .ok fields)
@@ -198,18 +248,12 @@ theorem decodePrepared_sound {limits : BodyCompression.Limits} {fields : List Fi
   obtain ⟨bodyCheck, bodyOk, preparedOk⟩ := bind_ok preparedOk
   obtain ⟨frame, layoutOk, preparedOk⟩ := bind_ok preparedOk
   obtain ⟨budget, budgetOk, preparedOk⟩ := bind_ok preparedOk
-  obtain ⟨plans, plansOk, preparedOk⟩ := bind_ok preparedOk
-  obtain ⟨expansionCheck, expansionOk, preparedOk⟩ := bind_ok preparedOk
-  obtain ⟨work, _, preparedOk⟩ := bind_ok preparedOk
-  obtain ⟨compressed, _, preparedOk⟩ := bind_ok preparedOk
-  cases preparedOk
   unfold decodePrepared at decoded
   obtain ⟨buffers, buffersOk, decoded⟩ := bind_ok decoded
   obtain ⟨columns, columnsOk, decoded⟩ := bind_ok decoded
   cases decoded
   cases budget
   cases bodyCheck
-  cases expansionCheck
   have source : body.wf = true := by
     have bodyValid := mapError_ok bodyOk
     unfold checkBodySource at bodyValid
@@ -223,27 +267,11 @@ theorem decodePrepared_sound {limits : BodyCompression.Limits} {fields : List Fi
     · contradiction
     simp_all
   have layout := (validateBatch_iff fields metadata.batch body).mp ⟨frame, mapError_ok layoutOk⟩
-  obtain ⟨wireOrder, encodings⟩ := planBuffers_sound plansOk
-  have admissible (plan : BufferPlan) (member : plan ∈ plans) :
-      plan.wire.offset + plan.wire.length ≤ body.len ∧ EncodingWire body plan.wire plan.encoding := by
-    have onWire : plan.wire ∈ metadata.batch.buffers := wireOrder ▸ List.mem_map_of_mem member
-    exact ⟨(layout.2.2.2.mem_fits onWire).2.2, encodings plan member⟩
-  obtain ⟨planOrder, exactBuffers⟩ := expandBuffers_sound source admissible buffersOk
-  have order : buffers.map (·.plan.wire) = metadata.batch.buffers := by
-    rw [← wireOrder, ← planOrder, List.map_map]
-    rfl
-  have actual : buffers.map (·.bytes.len) = plans.map BufferPlan.expandedLength := by
-    rw [← planOrder, List.map_map]
-    apply List.map_congr_left
-    intro buffer member
-    exact (exactBuffers buffer member).2.2.1
-  have aggregate : (plans.map BufferPlan.expandedLength).sum ≤ limits.expandedBytes := by
-    apply Nat.le_of_not_gt
-    intro exceeded
-    simp [checkExpansion, exceeded] at expansionOk
-  exact ⟨⟨schemaOk, metadataOk, source, extent, align, cap,
-    layout, mapError_ok budgetOk, order, exactBuffers,
-    by rwa [actual], readColumns_sound columnsOk⟩, rfl, rfl, congrArg List.sum actual⟩
+  obtain ⟨buffersWire, expandedExact⟩ :=
+    expandPrepared_sound source layout.2.2.2 preparedOk buffersOk
+  exact ⟨⟨schemaOk, metadataOk, source, extent, align, cap, layout, mapError_ok budgetOk,
+    buffersWire.descriptors, buffersWire.exact, buffersWire.expandedBound, readColumns_sound columnsOk⟩,
+    rfl, rfl, expandedExact⟩
 
 theorem readBatch_sound {limits : BodyCompression.Limits} {schema record body : KBytes} {observed : Observed}
     (success : BodyCompression.readBatch limits schema record body = .ok observed) :

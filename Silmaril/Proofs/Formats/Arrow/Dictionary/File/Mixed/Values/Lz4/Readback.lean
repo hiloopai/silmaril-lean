@@ -175,8 +175,9 @@ theorem readBatchAt_field {limits : Limits} {input : KBytes} (index : Index limi
   obtain ⟨_, _, _, fit, _⟩ := wire.original
   have fieldBound := List.getElem?_eq_some_iff.mp fieldAt |>.1
   have bound : position < record.original.block.message.metadata.nodes.length := by
-    rw [fit.1, layoutFields, List.length_map]
-    exact fieldBound
+    rw [fit.1]
+    simpa only [layoutFields, Arrow.Dictionary.Stream.Mixed.Values.Compressed.Internal.layoutFields,
+      List.length_map] using fieldBound
   have nodeAt := List.getElem?_eq_getElem bound
   exact ⟨record, allowance, logical, _, atFooter, wire, nodeAt, columns.field_at fieldAt nodeAt columnAt⟩
 

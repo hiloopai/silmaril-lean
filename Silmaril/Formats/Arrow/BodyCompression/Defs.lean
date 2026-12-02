@@ -136,6 +136,16 @@ def BufferWire (limits : Limits) (body : KBytes) (buffer : ExpandedBuffer) : Pro
       Huffman.FrameWire (zstdLimits limits (wire.length - 8) declared) input
         buffer.bytes.toList header ∧ header.windowSize ≤ limits.zstdWindow
 
+/-- The logical buffers retain the physical descriptor order and exact
+payload interpretation independently of the typed column layout. -/
+structure BuffersWire (limits : Limits) (body : KBytes) (wires : List Buffer)
+    (buffers : List ExpandedBuffer) : Prop where
+  source : body.wf = true
+  layout : BuffersFit body.len 0 wires
+  descriptors : buffers.map (·.plan.wire) = wires
+  exact : ∀ buffer ∈ buffers, BufferWire limits body buffer
+  expandedBound : (buffers.map (·.bytes.len)).sum ≤ limits.expandedBytes
+
 /-- Consume exactly the buffers required by each primitive field. -/
 def nextColumn : FieldType → List ExpandedBuffer → Option (Body.ColumnBuffers × List ExpandedBuffer)
   | .int32, validity :: data :: rest => some (.int32 validity.bytes data.bytes, rest)
@@ -370,6 +380,15 @@ def openRecord (ipc : Arrow.Limits) (fields : List Field) (record : KBytes) : Ex
   checkSource .record record
   (readMetadata ipc fields record).mapError .metadata
 
+/-- Check the aggregate codec charges of already validated descriptors
+before materializing any payload. -/
+def prepareBuffers (limits : Limits) (body : KBytes) (wires : List Buffer) : Except Error Prepared := do
+  let plans ← planBuffers body 0 wires
+  checkExpansion limits.expandedBytes plans
+  let work ← measureFrameWork limits body plans
+  let compressed ← measureBufferBytes limits plans
+  return ⟨plans, work, compressed⟩
+
 /-- No expanded payload or typed column is materialized during preflight. -/
 def prepare (limits : Limits) (fields : List Field) (metadata : Metadata) (body : KBytes) :
     Except Error Prepared := do
@@ -378,11 +397,7 @@ def prepare (limits : Limits) (fields : List Field) (metadata : Metadata) (body 
   (checkBodySource body).mapError .body
   let _ ← (validateBatch fields metadata.batch body).mapError .body
   (Body.checkBudget limits.observation fields.length metadata.batch.rowCount).mapError .body
-  let plans ← planBuffers body 0 metadata.batch.buffers
-  checkExpansion limits.expandedBytes plans
-  let work ← measureFrameWork limits body plans
-  let compressed ← measureBufferBytes limits plans
-  return ⟨plans, work, compressed⟩
+  prepareBuffers limits body metadata.batch.buffers
 
 def decodePrepared (limits : Limits) (fields : List Field) (metadata : Metadata)
     (body : KBytes) (prepared : Prepared) : Except Error Observed := do
