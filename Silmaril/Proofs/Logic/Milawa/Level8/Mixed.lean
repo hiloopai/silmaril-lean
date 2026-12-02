@@ -28,6 +28,37 @@ theorem compileCcstepsGuard_eq (ctx : Context) (claim : Formula)
   cases steps <;>
     simp [compileCcstepsGuard, RuleAppeal.sourceGuard, Payload.method, Bool.and_assoc]
 
+theorem source_step_inputs {ctx : Context} {defs : List Definition}
+    (ready : Wrapper.SourceContext ctx) {method : Level1.Method} {claim : Formula}
+    {children : List Formula} {extras : Extras}
+    (guard : sourceStep ctx defs method claim children extras = true) :
+    inputsOk (localContext ctx defs) extras = true := by
+  have localReady := localSourceContext ready defs
+  unfold sourceStep Wrapper.step at guard
+  split at guard
+  · cases extras with
+    | ccstepList steps =>
+      cases steps with
+      | nil => contradiction
+      | cons first rest =>
+        change compileCcstepsGuard (localContext ctx defs) claim children (first :: rest) = true at guard
+        simp only [compileCcstepsGuard, Bool.and_eq_true] at guard
+        apply List.all_eq_true.mpr
+        intro step member
+        rcases List.mem_cons.mp member with rfl | member
+        · exact ccstep_inputs_of_guard localReady guard.1.1.1.1.2
+        · exact ccstep_inputs_of_guard localReady (List.all_eq_true.mp guard.1.1.1.2 step member)
+    | _ => contradiction
+  · cases extras with
+    | compileTrace trace =>
+      change compileTraceGuard (localContext ctx defs) claim children trace = true at guard
+      simp only [compileTraceGuard, Bool.and_eq_true] at guard
+      exact trace_inputs_of_guard localReady trace guard.1.1.2
+    | _ => contradiction
+  · cases extras with
+    | inherited _ => rfl
+    | _ => contradiction
+
 private theorem level1Step_local (ctx : Context) (defs : List Definition)
     (method : Level1.Method) (claim : Formula) (children : List Formula) (extras : Level1.Extras) :
     Level1.step (localContext ctx defs) method claim children extras =

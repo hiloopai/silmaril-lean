@@ -1,6 +1,7 @@
 module
 
 import Silmaril.Logic.Milawa.Level8.Thms
+import Silmaril.Logic.Milawa.Level8.EqTrace.Thms
 import all Silmaril.Logic.Milawa.Level8.Inference.Defs
 import all Silmaril.Logic.Milawa.Level8.TraceStep.Defs
 import all Silmaril.Logic.Milawa.Level8.Witness.Defs
@@ -75,6 +76,40 @@ example : ruleLevel.check facts (input complementEqual) =
 example : ruleLevel.check facts (input complementIff) =
     some (.por (.por (literal original) (literal complementIffLeft)) (literal complementIffRight)) :=
   by decide
+
+private def liveCtx : Context :=
+  { facts with axioms := Level6.Source.axiomGates, theorems := Level6.Source.theoremGates }
+
+private theorem live : Level6.SourceContext liveCtx :=
+  ⟨fun _ h => h, fun _ h => h, ⟨rfl, rfl, rfl, rfl⟩⟩
+
+private theorem guardedClosure {box : Hypbox} {tree : EqTrace.Tree}
+    (guard : (close box tree).guard liveCtx = true) :
+    ∃ witness, contradictionWitness original box tree = some witness ∧
+      Level1.level.Accepts liveCtx witness (close box tree).originalGoal :=
+  ccstep_contradiction_witness guard (ccstep_contradiction_facts_of_guard live guard)
+
+example : ∀ step ∈ [constantEqual, constantIff, complementEqual, complementIff],
+    ∃ witness, Level1.level.Accepts liveCtx witness step.originalGoal := by
+  intro step member
+  simp only [List.mem_cons, List.mem_nil_iff, or_false] at member
+  rcases member with rfl | rfl | rfl | rfl
+  · obtain ⟨witness, _, checked⟩ := guardedClosure
+      (box := ⟨[zero], []⟩) (tree := leaf .secondary zero nilTerm false) (by decide)
+    exact ⟨witness, checked⟩
+  · obtain ⟨witness, _, checked⟩ := guardedClosure
+      (box := ⟨[], [notTerm nilTerm, b]⟩) (tree := leaf .negativeIff nilTerm truthTerm true) (by decide)
+    exact ⟨witness, checked⟩
+  · obtain ⟨witness, _, checked⟩ := guardedClosure (box := ⟨[b, complementEqualHyp], [a]⟩)
+      (tree := leaf .primary a complementEqualRhs false) (by decide)
+    exact ⟨witness, checked⟩
+  · obtain ⟨witness, _, checked⟩ := guardedClosure (box := ⟨[complementIffLeft], [complementIffRight]⟩)
+      (tree := .node .trans1 ⟨a, complementIffRhs, true⟩
+        [leaf .primary a b false, leaf .directIff b complementIffRhs true]) (by decide)
+    exact ⟨witness, checked⟩
+
+#print axioms ccstep_contradiction_facts_of_guard
+#print axioms EqTrace.refute_relation_inputs
 
 example : Level1.Derives facts complementIff.originalGoal :=
   ruleLevel_contract (by

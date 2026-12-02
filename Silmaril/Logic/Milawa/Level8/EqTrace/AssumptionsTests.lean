@@ -1,6 +1,7 @@
 module
 
 import Silmaril.Logic.Milawa.Level8.Thms
+import Silmaril.Logic.Milawa.Level8.EqTrace.Thms
 import all Silmaril.Logic.Milawa.Level8.Inference.Defs
 import all Silmaril.Logic.Milawa.Level8.TraceStep.Defs
 import all Silmaril.Logic.Milawa.Level8.Witness.Defs
@@ -80,6 +81,23 @@ private def noSymmetry : Context :=
 example : (input assumptions).sourceGuard noSymmetry = true := by decide
 example : ((input assumptions).lower noSymmetry).isNone = true := by decide
 
+private def liveCtx : Context :=
+  { facts with axioms := Level6.Source.axiomGates, theorems := Level6.Source.theoremGates }
+
+private theorem live : Level6.SourceContext liveCtx :=
+  ⟨fun _ h => h, fun _ h => h, ⟨rfl, rfl, rfl, rfl⟩⟩
+
+-- The selected recipe spans both clauses and reverses a composed IFF.
+example : ∃ recipe, assumptionsRecipe ⟨box, c, a, true⟩ forward = some recipe ∧
+    recipe.inputsOk liveCtx = true := by
+  have guard : assumptions.guard liveCtx = true := by decide
+  obtain ⟨recipe, built⟩ := assumptions_recipe_of_guard guard
+  exact ⟨recipe, built, assumptions_facts_of_guard live guard recipe built⟩
+
+#print axioms assumptions_facts_of_guard
+#print axioms EqTrace.compile_tree_inputs
+#print axioms EqTrace.Recipe.inputsOk_cast
+#print axioms EqTrace.swap_relation_inputs
 #print axioms assumptions_recipe_of_guard
 #print axioms Trace.compile_accepted
 #print axioms compile_trace_lower

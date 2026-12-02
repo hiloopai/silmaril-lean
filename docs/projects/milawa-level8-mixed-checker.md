@@ -44,25 +44,33 @@ hypotheses.
 
 ## Context facts and scope
 
-The envelope's exact tables entail the primitive arities and static
-facts used by the supported trace recipes, literal substitution, and
-quoted or nonquoted obvious closure. For `ASSUMPTIONS` and CCStep
-contradiction the checker also runs `EqTrace.Recipe.inputsOk` on the
-selected typed recipe. This checks its axiom and theorem leaf
-memberships, substitution syntax, and arity well-formedness at the
-primitive rule sites. The source guards independently imply recipe
-existence. The current proof does not derive these selected input
-checks solely from the source guards and envelope. This is a
-restriction on acceptance and a remaining completeness obligation.
-The Boolean mixed checker does not run the final Level 1 appeal
-check to accept the input. [EqTrace recipe contracts](milawa-level8-eqtrace.md)
+The live wrapper tables already include every axiom and theorem leaf
+of the selected EqTrace recipes. The recursive typed guards supply
+the arities of the endpoints and ordered hypotheses. Their term
+well-formedness gives substitution syntax, and the wrapper's fixed
+NOT/1, EQUAL/2, IFF/2, and IF/3 arities cover the formulas and terms
+introduced by the builders. These are the typed counterparts of the
+pinned builder obligations and arity hypotheses.
+[ASSUMPTIONS source][source-assumptions]
+[Contradiction source][source-contradiction]
+
+`assumptions_facts_of_guard` covers the selected recipe including its
+final reversal. `ccstep_contradiction_facts_of_guard` covers the selected
+hypbox recipe including both constant and both complementary refutations.
+Neither proof requires checking a generated appeal. The existing
+`EqTrace.Recipe.inputsOk` checks remain executable and
+`Mixed.checkStep_eq_sourceStep` proves their redundancy under the live
+wrapper context, including nested traces and ordered CCStep lists.
+[EqTrace recipe contracts](milawa-level8-eqtrace.md)
 
 The compiler pin covers 13 of 19 trace methods. This topic excludes
 `UREWRITE-RULE`, `CREWRITE-RULE`, and the four
 `{UREWRITE,CREWRITE}-IF-{SPECIALCASE-SAME,GENERALCASE}` tags.
-The newer consolidation has [recursive rule wiring][rule-wiring]
-outside this pin. Adding those cases here requires the corresponding
-live World or theorem-table facts in the local witness proof.
+The [full nineteen-tag consolidation][full-consolidation] uses the same
+EqTrace implementation. Both local call-site proofs also build with
+that compiler and the inherited context definitions. Extending this
+mixed adapter to all 19 tags requires the corresponding live World
+and theorem-table facts in its local witness proof.
 The inherited path covers Level 7, Level 6, and Level 1. Full Level 2–5
 dispatch and correspondence to raw ACL2 appeal and context objects
 remain open. [Pinned trace environment dispatcher][trace-dispatch]
@@ -84,6 +92,8 @@ lake env lean --trust=0 -DautoImplicit=false -DwarningAsError=true \
 [wrapper-staging]: https://github.com/hiloopai/silmaril-lean/commit/e623eae74047a1450dcb96c42690930a3becaa3a
 [consolidation]: https://github.com/hiloopai/silmaril-lean/commit/f82918f7260eb4377ef784c1c954f4faed1a06ce
 [obvious]: https://github.com/hiloopai/silmaril-lean/commit/28cd8da26298be074f8aad3abab7924fc3111db1
-[rule-wiring]: https://github.com/hiloopai/silmaril-lean/commit/aeef237aa4
+[full-consolidation]: https://github.com/hiloopai/silmaril-lean/commit/0292ee72b6d9db836d85538409e661ed4a6aee94
 [source]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/ACL2/levels/level8.lisp#L42-L131
 [trace-dispatch]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/ACL2/rewrite/traces/trace-okp.lisp#L43-L81
+[source-assumptions]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/ACL2/rewrite/traces/crewrite-compilers.lisp#L438-L487
+[source-contradiction]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/ACL2/rewrite/assms/contradiction-bldr.lisp#L256-L308
