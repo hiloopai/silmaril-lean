@@ -1,6 +1,6 @@
 module
 
-import Silmaril.Crypto.Blake3.Paged.Elab
+import Silmaril.Crypto.Blake3.Page.Include.Elab
 
 /-! # `blake3_pages_def`: fixtures
 
@@ -17,30 +17,35 @@ four-chunk subtree is the root. `p5000` has two pages, the second partial, and a
 chunk. `z3000` ends in trailing zero bytes, which are data, not padding.
 -/
 
-namespace Silmaril.Crypto.Blake3.Paged.Tests
+namespace Silmaril.Crypto.Blake3.Page.Include.Tests
 
-open Silmaril.Crypto.Blake3 Silmaril.Crypto.Blake3.Paged
+open Silmaril Silmaril.Crypto.Blake3
 
-blake3_pages_def p0 from_file "../../../../tests/crypto/blake3-paged/p0.bin"
+blake3_pages_def p0 from_file "../../../../../tests/crypto/blake3-paged/p0.bin"
   blake3 "af1349b9f5f9a1a6a0404dea36dcc9499bcb25c9adc112b7cc9a93cae41f3262"
-blake3_pages_def p1 from_file "../../../../tests/crypto/blake3-paged/p1.bin"
+blake3_pages_def p1 from_file "../../../../../tests/crypto/blake3-paged/p1.bin"
   blake3 "448bd8dd9624154a690f8e84dc52d6f633ba7cd545c4d3c9b4e0f6a2f6fa71f4"
-blake3_pages_def p1024 from_file "../../../../tests/crypto/blake3-paged/p1024.bin"
+blake3_pages_def p1024 from_file "../../../../../tests/crypto/blake3-paged/p1024.bin"
   blake3 "2bb8027c8b01bfed27435a029a97214fb9af369f15850e848bfaaae4dc55906e"
-blake3_pages_def p1025 from_file "../../../../tests/crypto/blake3-paged/p1025.bin"
+blake3_pages_def p1025 from_file "../../../../../tests/crypto/blake3-paged/p1025.bin"
   blake3 "38625f4b3b99215711f7b2361c9ecb7e8aa22bd5639554075a545cc54ab64685"
-blake3_pages_def p4096 from_file "../../../../tests/crypto/blake3-paged/p4096.bin"
+blake3_pages_def p4096 from_file "../../../../../tests/crypto/blake3-paged/p4096.bin"
   blake3 "875d98e0b46fdc69dcd1c375119e658424a15a375f2dfb12a5fbccf18192f02c"
-blake3_pages_def p5000 from_file "../../../../tests/crypto/blake3-paged/p5000.bin"
+blake3_pages_def p5000 from_file "../../../../../tests/crypto/blake3-paged/p5000.bin"
   blake3 "1040a883f6e27eb41a20a0e013719659a5f1c170fd47cdd927c27be8ab1a0bc8"
-blake3_pages_def z3000 from_file "../../../../tests/crypto/blake3-paged/z3000.bin"
+blake3_pages_def z3000 from_file "../../../../../tests/crypto/blake3-paged/z3000.bin"
   blake3 "4f72d7e51d472773f8f979f87c2bdef037f429e4ee1863b7d8fffc710acca804"
-blake3_pages_def hello from_file "../../../../examples/dyn/pinned/hello-gcc"
+blake3_pages_def hello from_file "../../../../../examples/dyn/pinned/hello-gcc"
   blake3 "272f6093b93059a55d52e6ea17446818cc5bea932c23e005823025aabf7e5897"
 
 /-! ## The end-to-end statements -/
 
-example : hash? (some ∘ compress32) p5000.bytes = some (digestBytes p5000.root.toCV) := p5000.hash
+example : hash? (some ∘ compress32) p5000.paged.toBytes = some (digestBytes p5000.root.toCV) :=
+  p5000.hash
+
+/-- The same digest through the shared paged hash (`PagedBytes.blake3HashSwar`). -/
+example : p5000.paged.blake3HashSwar = digestBytes p5000.root.toCV :=
+  PagedBytes.blake3HashSwar_of_cvs _ p5000.cvs_eq p5000.root_eq
 
 /-- The digest, byte by byte as `b3sum` prints it, checked by the kernel. -/
 example : digestBytes p5000.root.toCV = [0x10, 0x40, 0xa8, 0x83, 0xf6, 0xe2, 0x7e, 0xb4, 0x1a, 0x20,
@@ -48,21 +53,32 @@ example : digestBytes p5000.root.toCV = [0x10, 0x40, 0xa8, 0x83, 0xf6, 0xe2, 0x7
     0x7b, 0xe8, 0xab, 0x1a, 0x0b, 0xc8] := by
   decide +kernel
 
+/-! ## Logical length and zero padding -/
+
+example : p5000.paged.size = 5000 := rfl
+example : p5000.paged.toBytes.length = 5000 := PagedBytes.length_toBytes _
+example : z3000.paged.size = 3000 := rfl
+
+/-- The bytes past the logical length are zero: 3192 bytes of padding after 5000. -/
+example : (p5000.paged.padded).drop 5000 = List.replicate 3192 0 := p5000.paged.zero_suffix
+
+/-- The last page of `p5000` holds 904 message bytes in chunk 0 and none in chunks 1–3. -/
+example : p5000.page_1.c1 = Blake3Page.zero ∧ p5000.page_1.c3 = Blake3Page.zero := by
+  decide +kernel
+
 /-! ## Indices: pages are 4 KiB, chunks are 1 KiB -/
 
-example : p0.pages = [] := rfl
-example : p5000.pages = [p5000.page_0, p5000.page_1] := rfl
-example : hello.pages.length = 4 := rfl
+example : p0.paged.pageList = [] := rfl
+example : p5000.paged.pageList = [p5000.page_0, p5000.page_1] := rfl
+example : hello.paged.pageList.length = 4 := rfl
 example : p5000.cvs.length = 5 := rfl
 example : p0.cvs.length = 1 := rfl
 example : hello.cvs.length = 16 := rfl
 
-/-- Each named chaining value is the specification's chunk CV of the logical bytes. -/
-example : p5000.cv_4 = chunkCV compress32 (chunkAt 1024 0 p5000.bytes 4) :=
-  p5000.cv_4_eq.symm.trans (leafCV_eq (le_of_padded p5000.padded) 4)
-
-/-- Chunk 4 of `p5000` is the low 904 bytes of page 1 (bytes 4096..5000), not a padded 1024. -/
-example : chunkLen p5000.len 4 = 904 := rfl
+/-- Each named chaining value is the specification's chunk CV: chunk 4 of `p5000` is the first 904
+bytes of page 1. -/
+example : p5000.cv_4 = chunkCV compress32 ⟨4, p5000.page_1.c0.toListLE.take 904⟩ := by
+  rw [← p5000.cv_4_eq, PageChunk.cvSwar_eq, PageChunk.cv_eq]; rfl
 
 /-! ## Chaining values against the independent reference -/
 
@@ -89,16 +105,16 @@ example : p4096.root ≠ Swar.parentCVSwar (Swar.parentCVSwar p4096.cv_0 p4096.c
 
 /-! ## Errors -/
 
-/-- error: blake3_pages_def: Silmaril.Crypto.Blake3.Paged.Tests.p1.len is already declared -/
+/-- error: blake3_pages_def: Silmaril.Crypto.Blake3.Page.Include.Tests.p1.len is already declared -/
 #guard_msgs in
-blake3_pages_def p1 from_file "../../../../tests/crypto/blake3-paged/p1.bin"
+blake3_pages_def p1 from_file "../../../../../tests/crypto/blake3-paged/p1.bin"
   blake3 "448bd8dd9624154a690f8e84dc52d6f633ba7cd545c4d3c9b4e0f6a2f6fa71f4"
 
 /--
-error: blake3_pages_def: "../../../../tests/crypto/blake3-paged/p1.bin" hashes to 448bd8dd9624154a690f8e84dc52d6f633ba7cd545c4d3c9b4e0f6a2f6fa71f4, not the pinned af1349b9f5f9a1a6a0404dea36dcc9499bcb25c9adc112b7cc9a93cae41f3262
+error: blake3_pages_def: "../../../../../tests/crypto/blake3-paged/p1.bin" hashes to 448bd8dd9624154a690f8e84dc52d6f633ba7cd545c4d3c9b4e0f6a2f6fa71f4, not the pinned af1349b9f5f9a1a6a0404dea36dcc9499bcb25c9adc112b7cc9a93cae41f3262
 -/
 #guard_msgs in
-blake3_pages_def wrongPin from_file "../../../../tests/crypto/blake3-paged/p1.bin"
+blake3_pages_def wrongPin from_file "../../../../../tests/crypto/blake3-paged/p1.bin"
   blake3 "af1349b9f5f9a1a6a0404dea36dcc9499bcb25c9adc112b7cc9a93cae41f3262"
 
 /--
@@ -112,16 +128,16 @@ blake3_pages_def absent from_file "absent.bin"
 blake3_pages_def absolute from_file "/etc/hostname"
 
 /--
-error: blake3_pages_def: "../../../../tests/crypto/blake3-paged/p1025.bin" has 1025 bytes, above the cap of 1024 (add `max_bytes 1025` to raise it)
+error: blake3_pages_def: "../../../../../tests/crypto/blake3-paged/p1025.bin" has 1025 bytes, above the cap of 1024 (add `max_bytes 1025` to raise it)
 -/
 #guard_msgs in
-blake3_pages_def capped from_file "../../../../tests/crypto/blake3-paged/p1025.bin" max_bytes 1024
+blake3_pages_def capped from_file "../../../../../tests/crypto/blake3-paged/p1025.bin" max_bytes 1024
 
 /--
-warning: blake3_pages_def: "../../../../tests/crypto/blake3-paged/p1.bin" is not pinned; add `blake3 "448bd8dd9624154a690f8e84dc52d6f633ba7cd545c4d3c9b4e0f6a2f6fa71f4"` so that a changed file fails the build
+warning: blake3_pages_def: "../../../../../tests/crypto/blake3-paged/p1.bin" is not pinned; add `blake3 "448bd8dd9624154a690f8e84dc52d6f633ba7cd545c4d3c9b4e0f6a2f6fa71f4"` so that a changed file fails the build
 -/
 #guard_msgs in
-blake3_pages_def unpinned from_file "../../../../tests/crypto/blake3-paged/p1.bin"
+blake3_pages_def unpinned from_file "../../../../../tests/crypto/blake3-paged/p1.bin"
 
 /-! A failed command adds no declaration. -/
 
@@ -129,4 +145,4 @@ blake3_pages_def unpinned from_file "../../../../tests/crypto/blake3-paged/p1.bi
 #guard_msgs in
 #check wrongPin.len
 
-end Silmaril.Crypto.Blake3.Paged.Tests
+end Silmaril.Crypto.Blake3.Page.Include.Tests
