@@ -181,9 +181,10 @@ silently use the ambient one.
   the selected world's definition spine in both the evaluator and trace
   compiler. The mixed wrapper transports checked Level 1 witnesses back
   to the caller's original context.
-- The wrapper supplies the full live context, including the envelope
-  definition spine, to the claims guard. Level 10 callers with landed
-  Level 8 `SourceContext` can use `build_from_live_claims`. Level 11 can
+- The wrapper supplies the caller tables and selected world's ordered
+  definitions to the live claims guard. The envelope definitions serve
+  inherited Level 8 GROUND. Level 10 callers with landed Level 8
+  `SourceContext` can use `build_from_live_claims`. Level 11 can
   supply the forced formula derivations from its ordered clause bridge.
   The tactic-level plan constructor's exact FAIL and progress decisions
   are outside the compiler guard.

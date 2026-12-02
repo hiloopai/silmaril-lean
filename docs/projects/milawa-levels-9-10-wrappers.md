@@ -115,10 +115,11 @@ The Level 10 assumption producer computes ordered row joins, database
 lookup and the first contradiction after each update. The slow record
 checks the full ordered EqTrace tree, including the left and right children
 of a join. The live fragment gates reached, syntactically matched rules with
-nonempty restrictions. A dedicated IF/NOT term compiler is separate:
-Level 9 gates reached positive-budget IF and Level 10 gates reached IF
-and NOT. Level 9 requires one proof of the entire forward result even
-when a literal in that result is already obvious. [World urewrite guard][guard9] · [Plan compiler guard][guard10] ·
+nonempty restrictions. Level 9 supports IF in the unconditional
+rewriter and handles NOT as an ordinary function. Level 10 supports
+the special IF and NOT recurrences with source-ordered branch
+assumptions, caches, and slow trace extras. Level 9 requires one proof of
+the entire forward result even when a literal in that result is obvious. [World urewrite guard][guard9] · [Plan compiler guard][guard10] ·
 [Supported live rewrite fragment](milawa-live-rewrite.md)
 
 The exact envelope and predecessor results are over typed appeals and
@@ -152,6 +153,8 @@ contradiction record and rejects it when the two EqTrace children exchange
 positions. The Level 9 fixture uses GROUND to produce an obvious middle
 literal and checks the exact forward residual, reversed and missing
 residual rejection, and a checked witness in the caller's context.
+The Level 10 mixed fixture accepts an unchanged IF fast plan with its
+residual and rejects a reached match with a nonempty restriction.
 GROUND fixtures exercise the world and envelope
 definition spines, including shadowed equations. The tests audit
 the public wrapper and witness theorems.

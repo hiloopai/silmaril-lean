@@ -82,11 +82,18 @@ private def uLive : Context := { uCtx with axioms := uResidual :: uCtx.axioms }
   (fun computed => computed.build uLive uResult (axiomProof uResidual))).any
   (fun witness => witness.claim == uGoal && witness.checkTree uLive)
 
--- Recomputed obvious Level 9 RHSs remain outside its residual-only builder.
+-- Level 9 keeps the complete forward residual when the selected IF arm
+-- rewrites to an obvious term.
 private def uObvious := ifTerm truthTerm truthTerm bomb
+private def uObviousCtx : Context := { uLive with axioms := literal truthTerm :: uLive.axioms }
 #guard (uTrace 1 uObvious).any (·.header.rhs == truthTerm)
-#guard !(Level9.Live.claimsGuard uLive [uWorld] 1 "DEFAULT" [uObvious] [truthTerm]
-  (literal uObvious) [literal truthTerm])
+#guard Level9.Live.claimsGuard uObviousCtx [uWorld] 1 "DEFAULT" [uObvious] [truthTerm]
+  (literal uObvious) [literal truthTerm]
+#guard !(Level9.Live.claimsGuard uObviousCtx [uWorld] 1 "DEFAULT" [uObvious] [truthTerm]
+  (literal uObvious) [])
+#guard ((Level9.Live.compute uObviousCtx [uWorld] 1 "DEFAULT" [uObvious]).bind
+  (fun computed => computed.build uObviousCtx [truthTerm] (axiomProof (literal truthTerm)))).any
+  (fun witness => witness.claim == literal uObvious && witness.checkTree uObviousCtx)
 
 private def branchWorld : World := { index := 2, assmSecondaryp := true, assmNegativep := true }
 private def branchCtrl := Control.fromWorld base branchWorld "DEFAULT"
