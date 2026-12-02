@@ -249,6 +249,11 @@ envelope supplies the Level 9 tables and the witness stays in the
 original caller context. [Pinned world builder][urewrite] ·
 [Positional IFF transport][forward-transport]
 
+`forward` exposes the shared checked result before the progress test.
+WATERFALL uses it for both changed and unchanged attempts, then uses
+`row_witness` to pass the actual rebuilt child to the forward builder.
+[WATERFALL recurrence and routing](milawa-level11-waterfall.md)
+
 ## Wrapper assumptions and remaining scope
 
 The source `LEVEL11.PROOFP` checks its method, empty outer child list,
@@ -281,8 +286,8 @@ the pinned lower producer, including reached matches with nonempty
 rule restrictions. Conditional slow comparison uses the typed StepRecord
 projection. Fast summaries come from the supported slow data, with general
 fast evaluator correspondence still pending. The selected world's definition
-spine is used for supported ground evaluation. WATERFALL rewrite strategies
-have their own producer and recursive routing obligations.
+spine is used for supported ground evaluation. WATERFALL's conditional
+rewrite strategies have their own producer and recursive routing obligations.
 [Live producer #7111][live-producer] ·
 [Remaining source recurrences](milawa-live-rewrite.md#remaining-source-recurrences) ·
 [Level 9 world rewriter][urewrite] · [Waterfall builder][waterfall]

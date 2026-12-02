@@ -199,7 +199,7 @@ example : proofp wfCtx (envelope [] [wfWorld, world, parentWorld] wfCore) = true
     axiomLeaf (literal d), thmLeaf upperGoal]))
 
 private def reachedRewrite : Waterfall.Extras :=
-  { wfExtras with strategy := .cons (.symbol "UREWRITE") tactics }
+  { wfExtras with strategy := .cons (.symbol "CREWRITE") tactics }
 example : proofp wfCtx (envelope [] wfWorlds
     (skeleton closedGoal (wfHistory reachedRewrite) wfChildren)) = false := by decide +kernel
 
