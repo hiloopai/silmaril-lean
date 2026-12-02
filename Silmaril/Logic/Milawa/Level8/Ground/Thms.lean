@@ -42,6 +42,10 @@ theorem Step.sourceGuard_iff (step : Step) (ctx : Context) :
 theorem proofFacts_of_guard {ctx : Context} (guard : proofFactsGuard ctx = true) : ProofFacts ctx :=
   Proofs.facts_of_guard guard
 
+theorem ProofFacts.guard {ctx : Context} (facts : ProofFacts ctx) : proofFactsGuard ctx = true := by
+  cases facts
+  simp [proofFactsGuard, *]
+
 def reduce (ctx : Context) (step : Step) : Option Level1.Appeal :=
   Proofs.reduce ctx step
 

@@ -106,18 +106,26 @@ theorem assumptions_recipe_of_guard {ctx : Context} {h : TraceHeader} {extras : 
     ∃ recipe, assumptionsRecipe h extras = some recipe :=
   Proofs.assumptions_recipe_of_guard guard
 
+theorem Trace.ground_guard (h : TraceHeader) (depth : Nat) (ctx : Context) :
+    (Trace.ground h depth).guard ctx = (Ground.Step.mk h depth).sourceGuard ctx := by
+  rw [Ground.Step.sourceGuard_fields]
+  rfl
+
+theorem Trace.ground_forced (h : TraceHeader) (depth : Nat) :
+    (Trace.ground h depth).forced = [] := rfl
+
 theorem Trace.compile_accepted {trace : Trace} {ctx : Context} {forced : List Level1.Appeal}
     (guard : trace.guard ctx = true) (arities : TraceArities ctx) (facts : trace.contextFacts ctx)
     (checked : ∀ proof ∈ forced, proof.checkTree ctx = true)
     (available : ∀ f ∈ trace.forced, f ∈ forced.map Level1.Appeal.claim) :
-    ∃ proof, trace.compile forced = some proof ∧ Level1.level.Accepts ctx proof trace.formula :=
+    ∃ proof, trace.compile ctx forced = some proof ∧ Level1.level.Accepts ctx proof trace.formula :=
   Proofs.compile_accepted guard arities facts checked available
 
 theorem compile_trace_lower {ctx : Context} {input : RuleAppeal} {trace : Trace}
     (payload : input.payload = .compileTrace trace) (guard : input.sourceGuard ctx = true)
     (arities : TraceArities ctx) (facts : trace.contextFacts ctx)
     (checked : Level1.Appeal.checkForest ctx input.children = true) :
-    ∃ proof, trace.compile input.children = some proof ∧ input.lower ctx = some proof ∧
+    ∃ proof, trace.compile ctx input.children = some proof ∧ input.lower ctx = some proof ∧
       Level1.level.Accepts ctx proof input.conclusion :=
   Proofs.compile_trace_lower payload guard arities facts checked
 

@@ -164,7 +164,7 @@ private theorem rewrite_step {ctx : Context} {step : CcStep} {residual : Option 
     (residualChecked : ∀ p ∈ residual.toList, p.checkTree ctx = true)
     (forcedChecked : ∀ p ∈ forced, p.checkTree ctx = true)
     (forcedAvailable : ∀ f ∈ step.forcedGoals, f ∈ forced.map Appeal.claim) :
-    ∃ proof, ccstepWitness step residual forced = some proof ∧
+    ∃ proof, ccstepWitness ctx step residual forced = some proof ∧
       Level1.level.Accepts ctx proof step.originalGoal := by
   cases evidence : step.evidence with
   | contradiction trace =>
@@ -212,7 +212,7 @@ private theorem rewrite_step {ctx : Context} {step : CcStep} {residual : Option 
     unfold ccstepWitness
     rw [evidence]
     change (do
-      let related ← trace.compile forced
+      let related ← trace.compile ctx forced
       let right ← rhsCandidate
       return deriveOriginal step (substituteIff common trace.header.lhs trace.header.rhs right related))
       = some _
@@ -233,7 +233,7 @@ private theorem head_accepted {ctx : Context} {step : CcStep} {residual : Option
     (residualChecked : ∀ p ∈ residual.toList, p.checkTree ctx = true)
     (forcedChecked : ∀ p ∈ forced, p.checkTree ctx = true)
     (forcedAvailable : ∀ f ∈ step.forcedGoals, f ∈ forced.map Appeal.claim) :
-    ∃ proof, ccstepWitness step residual forced = some proof ∧
+    ∃ proof, ccstepWitness ctx step residual forced = some proof ∧
       Level1.level.Accepts ctx proof step.originalGoal := by
   cases step with
   | mk term box evidence =>
@@ -252,7 +252,7 @@ private theorem fold_accepted {ctx : Context} {forced : List Appeal} {first : Cc
     (headOK : Level1.level.Accepts ctx head first.originalGoal)
     (forcedChecked : ∀ p ∈ forced, p.checkTree ctx = true)
     (available : ∀ step ∈ rest, ∀ f ∈ step.forcedGoals, f ∈ forced.map Appeal.claim) :
-    ∃ proof, foldSteps forced head rest = some proof ∧
+    ∃ proof, foldSteps ctx forced head rest = some proof ∧
       Level1.level.Accepts ctx proof (rest.getLast?.getD first).originalGoal := by
   induction rest generalizing first head with
   | nil => exact ⟨head, rfl, headOK⟩
@@ -328,9 +328,9 @@ private theorem compile_ccsteps_from_head_guard {ctx : Context} {first : CcStep}
     unfold RuleAppeal.candidate
     rw [guard]
     change (do
-      let initial ← ccstepWitness first split.1 split.2
-      foldSteps split.2 initial rest) = some proof
-    rw [show ccstepWitness first split.1 split.2 = some head from headFound]
+      let initial ← ccstepWitness ctx first split.1 split.2
+      foldSteps ctx split.2 initial rest) = some proof
+    rw [show ccstepWitness ctx first split.1 split.2 = some head from headFound]
     exact folded
   have ⟨check, claim⟩ := Level1.accepts_iff.mp accepted
   refine ⟨proof, ?_, accepted⟩
