@@ -127,12 +127,12 @@ private def raw (traceSlot : Object) : Object :=
 #guard Waterfall.rawSourceOk decodeTerm ctx worlds "WATERFALL" (raw .nil) [before] [residual]
 #guard !(Waterfall.rawSourceOk decodeTerm ctx worlds "WATERFALL" (raw (.nat 0)) [before] [residual])
 
-private def hazard (name : String) : Waterfall.Extras :=
+private def conditionalSuffix (name : String) : Waterfall.Extras :=
   { fast with strategy := tuple [.symbol "UREWRITE", .symbol name, .symbol "NOLIFT-SPLIT"] }
-#guard (Waterfall.recompute ctx worlds (hazard "CREWRITE") old).isNone
-#guard (Waterfall.recompute ctx worlds (hazard "CREWRITE-ONCE") old).isNone
-#guard (Waterfall.recompute ctx worlds (hazard "CREWRITE") [before]).isSome
-#guard (Waterfall.recompute ctx worlds { hazard "CREWRITE" with maxDepth := 2 } [before]).isNone
+#guard (Waterfall.recompute ctx worlds (conditionalSuffix "CREWRITE") old).isSome
+#guard (Waterfall.recompute ctx worlds (conditionalSuffix "CREWRITE-ONCE") old).isSome
+#guard (Waterfall.recompute ctx worlds (conditionalSuffix "CREWRITE") [before]).isSome
+#guard (Waterfall.recompute ctx worlds { conditionalSuffix "CREWRITE" with maxDepth := 2 } [before]).isSome
 
 private def x : Term := .var "X"
 private def lhs := unary "F" a
@@ -153,7 +153,7 @@ private def singletonRewrite : Waterfall.Extras :=
 -- Resetting the strategy here would take the second rewrite G -> H.
 #guard proofp ruleCtx (appeal [ruleWorld firstRule]
   (skeleton singletonRewrite [[lhs]] [[middle]] (literal lhs) [ax (literal middle)]))
-#guard (Waterfall.recompute ruleCtx [ruleWorld { firstRule with restrictions := [trueTerm] }]
+#guard (Waterfall.recompute ruleCtx [ruleWorld { firstRule with restrictions := [Level8.binary "+" (.quote (.nat 1073741823)) (.quote (.nat 1))] }]
   { singletonRewrite with strategy } [[lhs]]).isNone
 
 #print axioms Level9.Live.Computation.build_checked

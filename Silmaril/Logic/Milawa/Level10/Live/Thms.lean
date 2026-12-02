@@ -3,6 +3,7 @@ module
 public import Silmaril.Logic.Milawa.Level10.Live.Defs
 public import Silmaril.Logic.Milawa.ClauseRewrite.Ordered.Thms
 public import Silmaril.Logic.Milawa.Level8.Wrapper.Defs
+public import Silmaril.Logic.Milawa.Level8.Mixed.Defs
 import Silmaril.Proofs.Logic.Milawa.Level10.Live
 
 public section
@@ -54,5 +55,17 @@ theorem build_from_live_claims {ctx : Context} {worlds : List World} {index : Na
       children.map Appeal.claim = claims ∧ build ctx worlds index plan goal children = some witness ∧
       Level1.level.Accepts ctx witness goal :=
   Proofs.build_from_live_claims live guard proved
+
+/-- Build with the supplied checked appeals, using the live definitions
+for evaluation and checking the result in the original context. -/
+theorem build_from_checked {ctx : Context} {defs : List Definition} {worlds : List World}
+    {index : Nat} {plan : Plan} {goal : Formula} {children : List Appeal}
+    (ready : Level8.Wrapper.SourceContext ctx)
+    (guard : claimsGuard (Level8.Mixed.localContext ctx defs) worlds index plan goal
+      (children.map Appeal.claim) = true)
+    (checked : Appeal.checkForest ctx children = true) :
+    ∃ proof, build (Level8.Mixed.localContext ctx defs) worlds index plan goal children = some proof ∧
+      Level1.level.Accepts ctx proof goal :=
+  Proofs.build_from_checked ready guard checked
 
 end Silmaril.Milawa.Level10.Live

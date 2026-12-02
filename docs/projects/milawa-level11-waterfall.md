@@ -3,8 +3,8 @@
 Import `Silmaril.Logic.Milawa.Level11.Waterfall.Thms` for the standalone
 Boolean guard and ordered Level 1 witness. The source pin is ACL2 8.7 at
 `bc6f4f49e81a0711214a8d91f0d06e0e084d2204`. The executable strategy slice
-covers STOP, SPLIT, NOLIFT-SPLIT, and UREWRITE in the pinned Level 9
-live fragment. Reached CREWRITE and CREWRITE-ONCE are gated.
+covers STOP, SPLIT, NOLIFT-SPLIT, and the restricted live UREWRITE,
+CREWRITE and CREWRITE-ONCE paths at the confirmed #7116 pin.
 [Source](https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/ACL2/tactics/waterfall.lisp) ·
 [Milawa notice](../../NOTICES/milawa/LICENSE.md)
 
@@ -51,7 +51,32 @@ Raw slow trace decoding is outside this slice. The live proof uses the
 recomputed slow traces in both modes. Full agreement with the separate
 ACL2 fast evaluator remains a lower correspondence obligation.
 [UREWRITE recurrence][strategy] · [Local guard and builder][urewrite-builder] ·
-[Level 9 pin][mixed-lower]
+[Levels 9–10 pin][mixed-lower]
+
+### Conditional plan constructor
+
+`Rewrite.Conditional.TacticPlan.make` projects `RW.MAKE-CREWRITE-CLAUSE-PLAN`
+from the computed Level 10 sweep in the first matching world and theory.
+`project_spec` records the exact typed fields. The fast slot is NIL and
+the slow slot retains the complete reverse-order typed CCStep list.
+`Level10.Live.Fast.summary_of_compute` relates the shared observation to
+the lower typed fast fold. The stored prime is empty on closure and stays
+in reverse processing order when open. The constructor reverses it only
+for the progress comparison with the original. The force vector retains
+last occurrences in source order, including forces produced before a
+later closing step.
+
+The constructor checks the concrete plan guard before classification.
+`failed_spec` identifies a checked sweep whose forward result equals the
+original. Such a FAIL emits no WATERFALL node and advances the strategy
+suffix at the same depth. A gated or uncertifiable computation returns
+`none` and aborts the forest. A progressing plan emits a CREWRITE node
+for either strategy tag, with its optional prime followed by the
+singleton clauses for that plan's ordered forces. CREWRITE restarts the
+full strategy at depth minus one. CREWRITE-ONCE advances the suffix at
+the same depth. The two recurrences are structural on depth and suffix.
+[Plan constructor][plan] · [Strategy recurrence][strategy] ·
+[Typed fast fold](milawa-level10-fast-guard.md)
 
 `sourceOk_iff` exposes the method, tree shape, roots in old-goal order,
 depth-first STOP frontier in current-goal order, progress as inequality
@@ -60,7 +85,7 @@ recomputed forest. Typed old clauses are already in their LIST-LIST-FIX
 form. `World.resolve` checks every world and picks the first index match.
 UREWRITE uses that world's ordered definitions and first matching theory
 binding. `runForest_spec` proves that every emitted tree has exact root
-order and validated STOP, SPLIT and UREWRITE transitions.
+order and validated STOP, SPLIT, UREWRITE and CREWRITE transitions.
 Caller-supplied child projections alone cannot satisfy this guard.
 [Outer guard][guard] · [World lookup](milawa-world.md) ·
 [Local transitions][local] · [Frontier collection][frontier]
@@ -68,12 +93,14 @@ Caller-supplied child projections alone cannot satisfy this guard.
 ## Ordered proof routing
 
 `backward_witness` takes the Boolean source guard, recursive waterstep
-term arities, the concrete inherited `Level9.Wrapper.SourceContext`, and a
-checked `GoalVector` for the exact ordered STOP frontier. It returns a
+term arities, the inherited rewrite tables, the formula-compiler facts
+when any conditional row has forces, and a checked `GoalVector` for
+the exact ordered STOP frontier. It returns a
 same-context checked vector for the old goals and a `ForestRouting`
 derivation. The arity predicate is separate, as in the source builder's
-proof obligations. The Level 9 context supplies the inherited Level 7
-split arities and registrations.
+proof obligations. The cumulative wrapper projects the rewrite tables,
+the inherited Level 7 registrations and the formula-compiler facts
+from concrete acceptance.
 [Recursive arities][arity] · [Compiler correctness][compiler-correct] ·
 [Level 7 obligations](milawa-level11-split.md#clause-builder-and-wrapper-facts)
 
@@ -95,24 +122,34 @@ split arities and registrations.
   [UREWRITE builder][urewrite-builder] ·
   [Forward residual routing](milawa-level11-rewrite-partitions.md#mixed-unconditional-rewrite)
 
+- CREWRITE recursively builds the optional prime and the forced clause
+  children in record order. The shared formula compiler derives each
+  forced formula from its own checked singleton clause. The Level 10
+  builder receives the actual residual appeal followed by the derived
+  forced appeals and returns a parent checked in the caller context.
+  `CrewriteRouting` records the exact split, lowering and builder result.
+  [Local guard][local] · [Conditional builder][crewrite-builder] ·
+  [General clausification #7094][forced]
+
 ## Remaining live and dispatcher obligations
 
-| Reached strategy entry | Exact pending attachment |
-| --- | --- |
-| CREWRITE and CREWRITE-ONCE | Obtain `rw.make-crewrite-clause-plan` in the selected world and theory, including the actual FAIL decision from comparing the reverse-ordered prime with the original and the empty prime on closure. FAIL advances the suffix at the same depth. A progressing plan is the node's extras. Its child roots are the optional prime followed by the ordered forced singleton clauses. The plan records the exact slow CCSteps or the NIL fast slot. CREWRITE restarts the full strategy at decreased depth. CREWRITE-ONCE continues the suffix at the same depth. The proof consumes the rebuilt prime when present, derives the ordered forces from the rebuilt singleton clauses, and calls `rw.crewrite-clause-plan-compiler`. [Plan producer][plan] · [Local guard][local] · [Conditional builder][crewrite-builder] |
-
-The Level 10 plan guard validates a supplied row. The remaining
-WATERFALL producer must distinguish the exact source FAIL decision from
-a gated lower recurrence. The recursive conditional validator also
-needs exact plan extras encoding and an ordered proof of the optional
-prime and forced arguments. Reached UREWRITE rule restrictions and
-general fast correspondence remain gated by the Level 9 producer scope.
-[Lower recurrences](milawa-live-rewrite.md#remaining-source-recurrences) ·
-[Conditional attachment #7114][conditional] · [General clausification #7094][forced]
+The confirmed #7116 pin is `9696d6d52d57708a9017a2345295a6f9a7259ef4`.
+The conditional constructor at this pin conservatively excludes enabled
+positive-budget forcing with a capped force hypothesis anywhere in the
+selected theory. It also excludes possible ordinary GROUND addition at
+positive depth by scanning the input clause, world definition bodies,
+and selected rule terms. This includes cases that a more precise check
+could admit. Reached syntax evaluator hard errors propagate from the
+shared lower producer. The pending lower work owns capped cache state,
+ordinary GROUND hard-error propagation, and general correspondence
+with the separate ACL2 fast evaluator. Raw decoding of conditional
+plan records and UREWRITE slow traces remains outside this slice.
+[Confirmed lower interface][pin-coordination] ·
+[Lower cache and overflow obligations](milawa-level10-fast-guard.md#remaining-evaluator-correspondence)
 
 The mixed dispatcher passes the envelope's actual world table into the
 typed WATERFALL checks. It checks the recursive record arities and uses
-the inherited Level 9 context to prove the ordered history witness. The
+the inherited Level 10 context and ordered forced-clause bridge. The
 standalone executable history compiler keeps WATERFALL outside its runtime
 scope. [Mixed dispatcher](milawa-level11-envelope.md#supported-tactics-and-typed-boundary)
 
@@ -122,23 +159,27 @@ The fixture exercises a bounded split, nested strategy restart, a closed
 zero-child split and repeated STOP claims with distinct appeal methods.
 It checks first-match world selection, invalid shadowed worlds, exact
 root and frontier order, raw extras and spine shape, wrong depth,
-unsupported conditional rewrite attempts and a forged rewrite row. The
-mixed UREWRITE fixture covers both modes, suffix continuation and
-depth, no-progress continuation into NOLIFT-SPLIT, first-match worlds,
-malformed traces, extra children and reordered frontier claims.
+a forged rewrite row and malformed raw extras. The mixed rewrite fixtures
+cover both modes, exact suffix and restart behavior, FAIL continuation
+into NOLIFT-SPLIT, first-match worlds, open and closed conditional rows,
+forces surviving closure, reordered child claims, and gated capped
+forcing and GROUND addition.
 
 ```sh
 make check CHECK_TARGETS='+Silmaril.Logic.Milawa.Level11.Waterfall.Tests +Silmaril.Logic.Milawa.Level11.Split.IntegrationTests +Silmaril.Logic.Milawa.Level11.Wrapper.Tests'
 lake env lean --trust=0 -DautoImplicit=false -DwarningAsError=true Silmaril/Logic/Milawa/Level11/Waterfall/Tests.lean
 lake env leanchecker --fresh Silmaril.Logic.Milawa.Level11.Waterfall.Tests
-lake build --wfail +Silmaril.Logic.Milawa.Level11.Mixed.WaterfallUrewriteTests
+lake build --wfail +Silmaril.Logic.Milawa.Level11.Mixed.WaterfallUrewriteTests \
+  +Silmaril.Logic.Milawa.Level11.Mixed.WaterfallCrewriteTests \
+  +Silmaril.Logic.Milawa.Level11.Rewrite.Conditional.TacticPlan.Tests
 ```
 
 Pinned `books/projects/milawa/ACL2/tactics/waterfall.lisp` SHA-256 is
 `323a39e77e9d4f9e8936b38b3739cf5d2c488f37408c48584b8729b1a323f3c5`.
 
 [record]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/ACL2/tactics/waterfall.lisp#L205-L324
-[mixed-lower]: https://github.com/hiloopai/silmaril-lean/tree/72060e509cd015f41c352edf31809e66b057ffc2
+[mixed-lower]: https://github.com/hiloopai/silmaril-lean/tree/9696d6d52d57708a9017a2345295a6f9a7259ef4
+[pin-coordination]: https://github.com/hiloopai/silmaril-lean/pull/7116#issuecomment-7342313234
 [arity]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/ACL2/tactics/waterfall.lisp#L434-L462
 [local]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/ACL2/tactics/waterfall.lisp#L568-L719
 [strategy]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/ACL2/tactics/waterfall.lisp#L789-L938

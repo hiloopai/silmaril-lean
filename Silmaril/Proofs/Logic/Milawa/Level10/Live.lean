@@ -105,27 +105,40 @@ private theorem candidate_of_compiled {ctx : Context} {steps : Batch} {children 
       exact result
     · contradiction
 
+theorem build_from_checked {ctx : Context} {defs : List Definition} {worlds : List World}
+    {index : Nat} {plan : Plan} {goal : Formula} {children : List Appeal}
+    (ready : Level8.Wrapper.SourceContext ctx)
+    (guard : claimsGuard (Level8.Mixed.localContext ctx defs) worlds index plan goal
+      (children.map Appeal.claim) = true)
+    (checked : Appeal.checkForest ctx children = true) :
+    ∃ proof, build (Level8.Mixed.localContext ctx defs) worlds index plan goal children = some proof ∧
+      Level1.level.Accepts ctx proof goal := by
+  obtain ⟨steps, computed, root, record⟩ := record_of_guard guard
+  let live := Level8.Mixed.localContext ctx defs
+  have source : Typed.recordGuard live plan.fields steps children = true := by
+    simpa only [Typed.recordGuard, steps.guard_claims, Typed.recordClaimsGuard] using record
+  have mixed : Level8.Mixed.compileCcstepsGuard live
+      steps.goal (children.map Appeal.claim) (steps.first :: steps.rest) = true := by
+    have batchGuard := (Bool.and_eq_true_iff.mp source).2
+    rw [steps.guard_claims] at batchGuard
+    simpa [Level8.Mixed.compileCcstepsGuard, Batch.claimGuard, Batch.goal, Batch.premises,
+      Bool.and_assoc] using batchGuard
+  obtain ⟨proof, compiled, accepted⟩ := Level8.Mixed.compile_ccsteps_witness ready mixed checked
+  have candidate : steps.build live children = some proof := candidate_of_compiled compiled
+  exact ⟨proof, by simp [build, computed, root, Typed.buildRecord, live, source, candidate], root ▸ accepted⟩
+
 theorem build_from_live_claims {ctx : Context} {worlds : List World} {index : Nat} {plan : Plan}
-    {goal : Formula} {claims : List Formula} (live : Level8.Wrapper.SourceContext ctx)
+    {goal : Formula} {claims : List Formula} (ready : Level8.Wrapper.SourceContext ctx)
     (guard : claimsGuard ctx worlds index plan goal claims = true)
     (proved : ∀ f ∈ claims, Level1.Derives ctx f) :
     ∃ (children : List Appeal) (witness : Appeal),
       children.map Appeal.claim = claims ∧ build ctx worlds index plan goal children = some witness ∧
       Level1.level.Accepts ctx witness goal := by
-  obtain ⟨steps, computed, root, record⟩ := record_of_guard guard
   obtain ⟨children, order, checked⟩ := Typed.checkedChildren_of_derives proved
-  have source : Typed.recordGuard ctx plan.fields steps children = true := by
-    simpa only [Typed.recordGuard, steps.guard_claims, order, Typed.recordClaimsGuard] using record
-  have mixed : Level8.Mixed.compileCcstepsGuard (Level8.Mixed.localContext ctx ctx.definitions)
-      steps.goal (children.map Appeal.claim) (steps.first :: steps.rest) = true := by
-    have batchGuard := (Bool.and_eq_true_iff.mp source).2
-    rw [steps.guard_claims] at batchGuard
-    simpa [Level8.Mixed.localContext, Level8.Mixed.compileCcstepsGuard, Batch.claimGuard,
-      Batch.goal, Batch.premises, Bool.and_assoc] using batchGuard
-  obtain ⟨proof, compiled, accepted⟩ := Level8.Mixed.compile_ccsteps_witness live mixed checked
-  have candidate : steps.build ctx children = some proof := candidate_of_compiled
-    (by simpa [Level8.Mixed.localContext] using compiled)
-  exact ⟨children, proof, order, by simp [build, computed, root, Typed.buildRecord, source, candidate],
-    root ▸ accepted⟩
+  have localGuard : claimsGuard (Level8.Mixed.localContext ctx ctx.definitions) worlds index plan goal
+      (children.map Appeal.claim) = true := by
+    simpa [Level8.Mixed.localContext, order] using guard
+  obtain ⟨proof, built, accepted⟩ := build_from_checked ready localGuard checked
+  exact ⟨children, proof, order, by simpa [Level8.Mixed.localContext] using built, accepted⟩
 
 end Silmaril.Milawa.Level10.Live.Proofs

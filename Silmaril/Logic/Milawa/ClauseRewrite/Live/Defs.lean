@@ -3,6 +3,7 @@ module
 public import Silmaril.Logic.Milawa.ClauseRewrite.Live.Ancestors.Defs
 public import Silmaril.Logic.Milawa.ClauseRewrite.Live.Assumptions.Defs
 public import Silmaril.Logic.Milawa.ClauseRewrite.Live.Search.Defs
+public import Silmaril.Logic.Milawa.ClauseRewrite.Live.Syntax.Defs
 public import Silmaril.Logic.Milawa.Level8.Defs
 
 @[expose] public section
@@ -71,18 +72,21 @@ def tryGround (ctrl : Control) (box : Level8.Hypbox) (term : Term) (iffp : Bool)
     let rhs := Level8.Ground.resultTerm iffp value
     if rhs == term then none else some (.ground ⟨box, term, rhs, iffp⟩ ctrl.world.depth)
 
-/-- UREWRITE ignores conditional rules and critical-hypothesis sigma search.
-A matched rule with syntax restrictions leaves this fragment. -/
-def tryUnconditional (term : Term) (iffp : Bool) : List Rule → Option (Option Trace)
+def Control.ruleSyntax (ctrl : Control) (rule : Rule) (sigma : Substitution) : Option Syntax.Decision :=
+  if rule.restrictions.isEmpty then some .passed else
+    Syntax.checkRestrictions ctrl.world.defs ctrl.world.depth (Syntax.quoteRange sigma) rule.restrictions
+
+/-- UREWRITE ignores conditional rules and critical-hypothesis sigma search. -/
+def tryUnconditional (ctrl : Control) (term : Term) (iffp : Bool) : List Rule → Option (Option Trace)
   | [] => some none
   | rule :: rest => do
     if rule.hyps.isEmpty && usableEquiv rule iffp then
       if let some sigma := patmatch [] rule.lhs term then
-        if rule.restrictions.isEmpty then
+        if (← ctrl.ruleSyntax rule sigma) == .passed then
           return some (.unconditionalRule (application ⟨[], []⟩ term iffp rule sigma))
-        else none
-      else tryUnconditional term iffp rest
-    else tryUnconditional term iffp rest
+        else tryUnconditional ctrl term iffp rest
+      else tryUnconditional ctrl term iffp rest
+    else tryUnconditional ctrl term iffp rest
 
 mutual
   /-- UREWRITE uses the same budget for the IF test and reached arms.
@@ -116,7 +120,7 @@ mutual
         return evaluated
       else
         let rules := lookupRuleMap name ctrl.theory
-        if let some out ← tryUnconditional term iffp (ruleBucket rules "OUTSIDE") then
+        if let some out ← tryUnconditional ctrl term iffp (ruleBucket rules "OUTSIDE") then
           return transTrace out (← urewrite ctrl (budget - 1) out.header.rhs iffp)
         else
           let children ← urewriteArgs ctrl budget args
@@ -126,7 +130,7 @@ mutual
           if let some evaluated ←
               (if argsPrime.quoted.isSome then tryGround ctrl box prime iffp else some none) then
             return transTrace congr evaluated
-          else if let some inside ← tryUnconditional prime iffp (ruleBucket rules "INSIDE") then
+          else if let some inside ← tryUnconditional ctrl prime iffp (ruleBucket rules "INSIDE") then
             let next ← urewrite ctrl (budget - 1) inside.header.rhs iffp
             return transTrace congr (transTrace inside next)
           else return congr
@@ -343,7 +347,9 @@ mutual
     match sigmas with
     | [] => return miss cache
     | sigma :: rest =>
-      if !rule.restrictions.isEmpty then none else
+      if (← ctrl.ruleSyntax rule sigma) != .passed then
+        trySigmas ctrl assms rlimit blimit stack term iffp rule rest cache
+      else
       let first ← relieveHyps ctrl assms rlimit blimit stack rule sigma rule.hyps cache
       if let some traces := first.value then
         return hit (.conditionalRule (application assms.box term iffp rule sigma) traces) first.cache

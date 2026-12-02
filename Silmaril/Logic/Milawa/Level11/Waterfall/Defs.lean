@@ -2,6 +2,7 @@ module
 
 public import Silmaril.Logic.Milawa.Level11.Split.Level7.Defs
 public import Silmaril.Logic.Milawa.Level11.Rewrite.Unconditional.Defs
+public import Silmaril.Logic.Milawa.Level11.Rewrite.Conditional.TacticPlan.Defs
 
 /-! Typed records and the supported strategy recurrence of TACTIC.WATERFALL. -/
 
@@ -16,6 +17,7 @@ inductive Atom where
   deriving DecidableEq, Repr
 
 open Rewrite.Unconditional (FirstMode)
+open Rewrite.Conditional (Plan)
 
 structure UrewriteRecord where
   theoryName : String
@@ -26,6 +28,7 @@ mutual
   inductive Waterstep where
     | node (method : String) (clause : Clause) (extras : Object) (substeps : Forest)
     | urewrite (clause : Clause) (extras : UrewriteRecord) (substeps : Forest)
+    | crewrite (plan : Level10.Live.Plan) (substeps : Forest)
     | short (method : String) (clause : Clause) (cdrAtom : Atom)
     deriving DecidableEq, Repr
 
@@ -40,9 +43,12 @@ def Forest.nil : Forest := .endAt (.symbol "NIL")
 def Waterstep.method : Waterstep → String
   | .node method _ _ _ | .short method _ _ => method
   | .urewrite .. => "UREWRITE"
+  | .crewrite .. => "CREWRITE"
 
 def Waterstep.clause : Waterstep → Clause
   | .node _ clause _ _ | .urewrite clause _ _ | .short _ clause _ => clause
+
+  | .crewrite plan _ => plan.fields.original
 
 def Forest.roots : Forest → Goals
   | .endAt _ => []
@@ -51,7 +57,7 @@ def Forest.roots : Forest → Goals
 mutual
   def Waterstep.frontier : Waterstep → Goals
     | .node "STOP" clause _ _ | .short "STOP" clause _ => [clause]
-    | .node _ _ _ substeps | .urewrite _ _ substeps => substeps.frontier
+    | .node _ _ _ substeps | .urewrite _ _ substeps | .crewrite _ substeps => substeps.frontier
     | .short _ _ _ => []
 
   def Forest.frontier : Forest → Goals
@@ -64,6 +70,8 @@ mutual
   def Waterstep.shapeOk : Waterstep → Bool
     | .node _ clause _ substeps | .urewrite clause _ substeps =>
       !clause.isEmpty && clause.all Term.syntaxOk && substeps.shapeOk
+    | .crewrite plan substeps =>
+      !plan.fields.original.isEmpty && plan.fields.original.all Term.syntaxOk && substeps.shapeOk
     | .short _ clause _ => !clause.isEmpty && clause.all Term.syntaxOk
 
   def Forest.shapeOk : Forest → Bool
@@ -75,11 +83,23 @@ mutual
   /-- RW.WATERSTEP-ATBLP, separate from shape and strategy validation. -/
   def Waterstep.arityOk (ctx : Context) : Waterstep → Bool
     | .node _ clause _ substeps | .urewrite clause _ substeps => clause.all (termAt ctx) && substeps.arityOk ctx
+    | .crewrite plan substeps => plan.fields.original.all (termAt ctx) && substeps.arityOk ctx
     | .short _ clause _ => clause.all (termAt ctx)
 
   def Forest.arityOk (ctx : Context) : Forest → Bool
     | .endAt _ => true
     | .cons head tail => head.arityOk ctx && tail.arityOk ctx
+end
+
+mutual
+  def Waterstep.forces : Waterstep → List Formula
+    | .crewrite plan children => plan.fields.forced ++ children.forces
+    | .node _ _ _ children | .urewrite _ _ children => children.forces
+    | .short .. => []
+
+  def Forest.forces : Forest → List Formula
+    | .endAt _ => []
+    | .cons head tail => head.forces ++ tail.forces
 end
 
 def decodeBool : Object → Option Bool
@@ -150,67 +170,64 @@ structure Control where
   world : World
   selection : Rewrite.Unconditional.Selection
   ufast : Bool
+  cfast : Bool
 
 def Extras.control (extras : Extras) (ctx : Context) (worlds : List World) (world : World) : Control :=
-  ⟨ctx, worlds, world, ⟨extras.theoryName, extras.worldIndex⟩, extras.ufast⟩
+  ⟨ctx, worlds, world, ⟨extras.theoryName, extras.worldIndex⟩, extras.ufast, extras.cfast⟩
 
 inductive Technique where
   | urewrite
-  | conditionalRewrite
+  | conditionalRewrite (restart : Bool)
   | split (lift : Bool)
   | skip
 
 def technique : Object → Technique
   | .symbol "UREWRITE" => .urewrite
-  | .symbol "CREWRITE" | .symbol "CREWRITE-ONCE" => .conditionalRewrite
+  | .symbol "CREWRITE" => .conditionalRewrite true
+  | .symbol "CREWRITE-ONCE" => .conditionalRewrite false
   | .symbol "SPLIT" => .split true
   | .symbol "NOLIFT-SPLIT" => .split false
   | _ => .skip
-
-inductive Selection where
-  | exhausted
-  | unsupported
-  | urewrite (mode : FirstMode) (result : Clause) (remaining : Object)
-  | split (options : Split.Options) (goals : Goals)
-
-/-- Scan the remaining strategy at one depth. Defined no-progress attempts
-advance the suffix. A gated attempt aborts the whole computation. -/
-def select (control : Control) (clause : Clause) : Object → Selection
-  | .cons action rest =>
-    match technique action with
-    | .urewrite =>
-      match Rewrite.Unconditional.forward control.ctx control.worlds control.selection clause with
-      | none => .unsupported
-      | some out =>
-        if out.result == clause then select control clause rest
-        else .urewrite (out.mode control.ufast) out.result rest
-    | .conditionalRewrite => .unsupported
-    | .split lift =>
-      let options : Split.Options := ⟨lift, control.world.liftlimit, control.world.splitlimit⟩
-      let split := Split.Level7Adapter.construction options clause
-      if split.progress then .split options split.goals else select control clause rest
-    | .skip => select control clause rest
-  | _ => .exhausted
 
 /-- Build the source forest in the input clause order. -/
 def runList (onClause : Clause → Option Waterstep) : Goals → Option Forest
   | [] => some .nil
   | head :: tail => return .cons (← onClause head) (← runList onClause tail)
 
-/-- Zero depth stops before scanning. A successful split restarts the
-original strategy. A successful UREWRITE uses the suffix at lower depth. -/
+/-- Scan the suffix at a positive depth. Same-depth calls consume its
+first entry. Lower-depth calls use the recurrence supplied by `run`. -/
+def scan (control : Control) (lower : Object → Clause → Option Waterstep) (strategy : Object) :
+    Object → Clause → Option Waterstep
+  | .cons action rest, clause =>
+    match technique action with
+    | .urewrite => do
+      let out ← Rewrite.Unconditional.forward control.ctx control.worlds control.selection clause
+      if out.result == clause then scan control lower strategy rest clause else
+        let child ← lower rest out.result
+        return .urewrite clause ⟨control.selection.theoryName, out.mode control.ufast⟩ (.cons child .nil)
+    | .conditionalRewrite restart => do
+      match ← Rewrite.Conditional.TacticPlan.make control.ctx control.worlds control.selection.worldIndex
+          control.selection.theoryName control.cfast clause with
+      | .failed _ => scan control lower strategy rest clause
+      | .live plan =>
+        let goals := Rewrite.Conditional.TacticPlan.children plan
+        let next := if restart then lower strategy else scan control lower strategy rest
+        let children ← runList next goals
+        return .crewrite plan children
+    | .split lift =>
+      let options : Split.Options := ⟨lift, control.world.liftlimit, control.world.splitlimit⟩
+      let split := Split.Level7Adapter.construction options clause
+      if split.progress then do
+        let children ← runList (lower strategy) split.goals
+        return .node "SPLIT" clause (splitExtras options) children
+      else scan control lower strategy rest clause
+    | .skip => scan control lower strategy rest clause
+  | _, clause => some (stop clause)
+
+/-- Zero depth stops before scanning any strategy entry. -/
 def run (control : Control) (strategy : Object) : Nat → Object → Clause → Option Waterstep
   | 0, _, clause => some (stop clause)
-  | n + 1, steps, clause =>
-    match select control clause steps with
-    | .exhausted => some (stop clause)
-    | .unsupported => none
-    | .urewrite mode result remaining => do
-      let child ← run control strategy n remaining result
-      return .urewrite clause ⟨control.selection.theoryName, mode⟩ (.cons child .nil)
-    | .split options goals => do
-      let children ← runList (run control strategy n strategy) goals
-      return .node "SPLIT" clause (splitExtras options) children
+  | n + 1, steps, clause => scan control (run control strategy n) strategy steps clause
 
 def runForest (control : Control) (strategy : Object) (depth : Nat) (steps : Object)
     (goals : Goals) : Option Forest :=
@@ -229,6 +246,11 @@ mutual
       | [result] => result != clause &&
           Rewrite.Unconditional.rowOk ctx worlds ⟨extras.theoryName, index⟩ extras.mode clause result
       | _ => false) && Forest.transitionOk ctx worlds index substeps
+    | .crewrite plan substeps =>
+      ((Plan.live plan).sourceOk (Level9.Mixed.worldContext ctx worlds index) worlds index &&
+        plan.fields.prime.reverse != plan.fields.original &&
+        substeps.roots == Rewrite.Conditional.TacticPlan.children plan) &&
+      Forest.transitionOk ctx worlds index substeps
     | .node _ _ _ _ => false
     | .short method _ _ => method == "STOP"
 
@@ -255,8 +277,20 @@ def rawSourceOk (decodeTerm : Object → Option Term) (ctx : Context) (worlds : 
     (method : String) (raw : Object) (old current : Goals) : Bool :=
   (Extras.decode decodeTerm raw).any fun extras => sourceOk ctx worlds method extras old current
 
+/-- The lower builder uses the actual residual appeal and the formulas
+derived from the exact forced child slice. -/
+def CrewriteRouting (ctx : Context) (worlds : List World) (index : Nat)
+    (plan : Level10.Live.Plan) (input : GoalVector ctx (Rewrite.Conditional.TacticPlan.children plan))
+    (parent : Level1.Appeal) : Prop :=
+  let parts := input.split (Plan.live plan).view.prime.toList (Rewrite.forcedClauses plan.fields.forced)
+  ∃ (forces : Rewrite.FormulaVector ctx plan.fields.forced) (goal : Formula),
+    Rewrite.ForcedBridge.general.lowerVector plan.fields.forced parts.2 = some forces ∧
+    clauseFormula plan.fields.original = some goal ∧
+    Level10.Live.build (Level9.Mixed.worldContext ctx worlds index) worlds index plan goal
+      (parts.1.proofs ++ forces.proofs) = some parent
+
 mutual
-  /-- Route the actual STOP, SPLIT and UREWRITE appeals in source order. -/
+  /-- Route the actual child appeals in source order. -/
   inductive StepRouting (ctx : Context) (worlds : List World) (index : Nat) (pool : List Level1.Appeal) :
       Waterstep → Level1.Appeal → Prop where
     | stop {tree : Waterstep} {claim : Formula} {proof : Level1.Appeal}
@@ -277,6 +311,13 @@ mutual
         (row : Rewrite.Unconditional.RowWitness ctx worlds ⟨extras.theoryName, index⟩
           clause result child proof) :
         StepRouting ctx worlds index pool (.urewrite clause extras substeps) proof
+
+    | crewrite {plan : Level10.Live.Plan} {substeps : Forest} {parent : Level1.Appeal}
+        (input : GoalVector ctx (Rewrite.Conditional.TacticPlan.children plan))
+        (roots : substeps.roots = Rewrite.Conditional.TacticPlan.children plan)
+        (routed : ForestRouting ctx worlds index pool substeps input.proofs)
+        (row : CrewriteRouting ctx worlds index plan input parent) :
+        StepRouting ctx worlds index pool (.crewrite plan substeps) parent
 
   inductive ForestRouting (ctx : Context) (worlds : List World) (index : Nat) (pool : List Level1.Appeal) :
       Forest → List Level1.Appeal → Prop where

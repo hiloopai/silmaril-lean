@@ -153,13 +153,30 @@ theorem all_witness {ctx : Context} {worlds : List World} {index : Nat} {plans :
   have ordered : plans.map (PlanView.original ∘ Plan.view) = old := by simpa using oldEq
   exact ⟨ordered ▸ output⟩
 
-private theorem derives_of_checked_claims {ctx : Context} {children : List Appeal}
-    (checked : Appeal.checkForest ctx children = true) {f : Formula}
-    (member : f ∈ children.map Appeal.claim) : Level1.Derives ctx f := by
-  obtain ⟨proof, proofMem, rfl⟩ := List.mem_map.mp member
-  obtain ⟨front, back, rfl⟩ := List.append_of_mem proofMem
-  simp only [checkForest_append, Appeal.checkForest, Bool.and_eq_true] at checked
-  exact Level1.level_contract (Level1.accepts_iff.mpr ⟨checked.2.1, rfl⟩)
+theorem live_row_witness {ctx : Context} {worlds : List World} {index : Nat}
+    {plan : Level10.Live.Plan} (ready : Level10.Wrapper.SourceContext ctx)
+    (guard : (Plan.live plan).sourceOk (Level9.Mixed.worldContext ctx worlds index) worlds index = true)
+    (row : PlanInput ctx (Plan.live plan).view) :
+    ∃ (parent : Appeal) (output : GoalVector ctx [plan.fields.original]) (goal : Formula),
+      output.proofs = [parent] ∧ clauseFormula plan.fields.original = some goal ∧
+      Level10.Live.build (Level9.Mixed.worldContext ctx worlds index)
+        worlds index plan goal row.children = some parent := by
+  unfold Plan.sourceOk at guard
+  cases hasGoal : clauseFormula plan.fields.original with
+  | none => simp [hasGoal] at guard
+  | some goal =>
+    simp only [hasGoal, Option.any_some] at guard
+    have ordered := (row_claims row).trans (live_premises plan)
+    have checked : Appeal.checkForest ctx row.children = true := by
+      simp [PlanInput.children, checkForest_append, row.residual.checked, row.forced.checked]
+    have lower : Level10.Mixed.crewriteGuard worlds ctx goal (row.children.map Appeal.claim)
+        ⟨index, plan⟩ = true := by rw [ordered]; exact guard
+    obtain ⟨parent, built, accepted⟩ := Level10.Live.build_from_checked ready lower checked
+    obtain ⟨proofOk, claimEq⟩ := Level1.accepts_iff.mp accepted
+    let output : GoalVector ctx [plan.fields.original] := ⟨[parent], by
+      simp [matchesGoals, goalFormulas, List.mapM_cons, hasGoal, claimEq],
+      by simp [Appeal.checkForest, proofOk]⟩
+    exact ⟨parent, output, goal, rfl, rfl, built⟩
 
 private theorem mixed_row_witness {ctx : Context} {worlds : List World} {index : Nat} {plan : Plan}
     (ready : Level10.Wrapper.SourceContext ctx)
@@ -167,25 +184,9 @@ private theorem mixed_row_witness {ctx : Context} {worlds : List World} {index :
     (row : PlanInput ctx plan.view) : Nonempty (GoalVector ctx [plan.view.original]) := by
   cases plan with
   | failed _ => exact ⟨row.residual⟩
-  | live plan =>
-    unfold Plan.sourceOk at guard
-    cases hasGoal : clauseFormula plan.fields.original with
-    | none => simp [hasGoal] at guard
-    | some goal =>
-      simp only [hasGoal, Option.any_some] at guard
-      have ordered := (row_claims row).trans (live_premises plan)
-      have checked : Appeal.checkForest ctx row.children = true := by
-        simp [PlanInput.children, checkForest_append, row.residual.checked, row.forced.checked]
-      have proved : ∀ f ∈ Level10.orderedPremises plan.fields.prime plan.fields.forced,
-          Level1.Derives ctx f := by
-        rw [← ordered]
-        exact fun _ member => derives_of_checked_claims checked member
-      have lower : Level10.Mixed.crewriteGuard worlds ctx goal
-          (Level10.orderedPremises plan.fields.prime plan.fields.forced) ⟨index, plan⟩ = true := guard
-      obtain ⟨_, proof, _, _, _, accepted⟩ := Level10.Mixed.crewrite_witness ready lower proved
-      obtain ⟨proofOk, claimEq⟩ := Level1.accepts_iff.mp accepted
-      exact ⟨⟨[proof], by simp [Plan.view, PlanView.original, matchesGoals, goalFormulas,
-        List.mapM_cons, hasGoal, claimEq], by simp [Appeal.checkForest, proofOk]⟩⟩
+  | live _ =>
+    obtain ⟨_, output, _, _⟩ := live_row_witness ready guard row
+    exact ⟨output⟩
 
 private theorem mixed_rows_witness {ctx : Context} {worlds : List World} {index : Nat}
     (ready : Level10.Wrapper.SourceContext ctx) :

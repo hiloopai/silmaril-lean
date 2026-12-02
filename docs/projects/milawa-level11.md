@@ -127,7 +127,7 @@ branches. [Exported guard and environment dispatch][dispatch] ·
 | `USE` | Checks the extras appeal in Level 1 and recomputes the first clause with the exact prepended negated formula encoding. The tail must be identical. With the checked bridge entries, removes that literal by the formula compiler and two modus ponens steps. [Source][use] |
 | `UREWRITE-FIRST`, `UREWRITE-ALL` | Recompute live Level 9 forward residuals with first-match world and theory lookup. FIRST requires a changed head and preserves the exact proof tail. ALL requires progress somewhere and consumes one checked residual per row, including unchanged and obvious rows. Slow mode compares exact typed traces. [Mixed witness](milawa-level11-rewrite-partitions.md#mixed-unconditional-rewrite) · [First][urewrite-first] · [All][urewrite-all] |
 | `CREWRITE-FIRST`, `CREWRITE-ALL` | Recompute the restricted live Level 10 plans. FIRST checks the optional first residual, untouched tail and the plan’s forced clauses, in that order. ALL collects every residual and appends clauses from the combined, last-occurrence-deduplicated forced goals. Both derive the forced formulas from their child clauses and use the computed Level 10 record facts. [Mixed witness](milawa-level11-rewrite-partitions.md#mixed-conditional-rewrite) · [First][crewrite-first] · [All][crewrite-all] |
-| `WATERFALL` | Recomputes STOP, SPLIT, NOLIFT-SPLIT and restricted UREWRITE records and routes checked proofs in source order. A UREWRITE row consumes the actual rebuilt appeal for its single forward residual. CREWRITE and CREWRITE-ONCE remain gated. [Standalone WATERFALL](milawa-level11-waterfall.md) · [Validator][waterfall-guard] · [Compiler][waterfall] |
+| `WATERFALL` | Recomputes STOP, SPLIT, NOLIFT-SPLIT and restricted UREWRITE, CREWRITE and CREWRITE-ONCE records. A UREWRITE row consumes its rebuilt forward residual. A CREWRITE row consumes its optional rebuilt prime and forced formulas derived from ordered child clauses. [Standalone WATERFALL](milawa-level11-waterfall.md) · [Validator][waterfall-guard] · [Compiler][waterfall] |
 
 ### Pending local cases
 
@@ -137,9 +137,9 @@ The following methods have pending live cases.
 
 | Pinned methods | Remaining proof handoff |
 | --- | --- |
-| `TACTIC.UREWRITE-FIRST-COMPILE`, `TACTIC.UREWRITE-ALL-COMPILE` | Extend the Level 9 live producer to reached matches with nonempty restrictions and prove general correspondence with `rw.fast-world-urewrite-list` and its list-list variant. The mixed checker consumes symbol-named theories and typed trace records. [Lower recurrences](milawa-live-rewrite.md#remaining-source-recurrences) · [First][urewrite-first] · [All][urewrite-all] |
-| `TACTIC.CREWRITE-FIRST-COMPILE`, `TACTIC.CREWRITE-ALL-COMPILE` | Extend the Level 10 live producer to reached matches with nonempty restrictions and prove general correspondence of the fast plan fields with the slow batch. [Lower recurrences](milawa-live-rewrite.md#remaining-source-recurrences) · [First][crewrite-first] · [All][crewrite-all] |
-| `TACTIC.WATERFALL-COMPILE` | Attach CREWRITE and CREWRITE-ONCE using the exact Level 10 plan constructor, including its FAIL decision. Route the rebuilt optional prime and forced child clauses. Restricted UREWRITE is attached and shares the Level 9 producer limits. [Branch-specific obligations](milawa-level11-waterfall.md#remaining-live-and-dispatcher-obligations) · [Outer guard][waterfall-guard] · [Compiler obligations][waterfall-obligations] |
+| `TACTIC.UREWRITE-FIRST-COMPILE`, `TACTIC.UREWRITE-ALL-COMPILE` | Complete the lower evaluator correspondence, including ordinary GROUND overflow, and prove general correspondence with `rw.fast-world-urewrite-list` and its list-list variant. The mixed checker consumes symbol-named theories and typed trace records. [Lower recurrences](milawa-live-rewrite.md#remaining-source-recurrences) · [First][urewrite-first] · [All][urewrite-all] |
+| `TACTIC.CREWRITE-FIRST-COMPILE`, `TACTIC.CREWRITE-ALL-COMPILE` | Complete the lower evaluator correspondence, including capped forcing and ordinary GROUND overflow, and prove general correspondence of the fast evaluator with the source. [Lower recurrences](milawa-live-rewrite.md#remaining-source-recurrences) · [First][crewrite-first] · [All][crewrite-all] |
+| `TACTIC.WATERFALL-COMPILE` | Complete the lower live rewrite correspondence. The conditional constructor excludes capped forcing and possible ordinary GROUND addition at the pinned delivery. Raw plan record decoding is pending. [Branch-specific obligations](milawa-level11-waterfall.md#remaining-live-and-dispatcher-obligations) · [Outer guard][waterfall-guard] · [Compiler obligations][waterfall-obligations] |
 
 The WATERFALL compiler traverses substeps in source order. STOP selects
 a checked appeal by its exact formula from the shared frontier proof
@@ -150,8 +150,8 @@ calls `clause.prove-arbitrary-formulas-from-their-clauses` and
 `rw.crewrite-clause-plan-compiler`. SPLIT uses the complete ordered
 child row with `clause.split-bldr`, for which Level 7 supplies the local
 existential witness. The standalone witness proves recursive transport
-for STOP, SPLIT and restricted UREWRITE. The conditional branches need
-the plan producer and recursive proof routing.
+for STOP, SPLIT and the supported live rewrite paths. Conditional
+branches use the typed plan constructor and actual recursive proofs.
 [Standalone WATERFALL](milawa-level11-waterfall.md) ·
 [STOP and rewrite builders][waterfall-node-builders] · [Recursive compiler][waterfall-obligations]
 

@@ -108,9 +108,10 @@ and selects a checked proof from the original goal vector. Both SPLIT
 variants and WATERFALL split nodes use Level 7 witnesses. WATERFALL
 reads the same live world table as the mixed envelope. It checks
 recursive waterstep arities, routes the STOP frontier, and uses Level 9
-for each UREWRITE child. Both CREWRITE variants use the cumulative
-Level 10 context and the recipe facts recovered from each recomputed live
-batch. Their force arguments come from the exact ordered clause suffix.
+for each UREWRITE child. Its conditional nodes and both standalone
+CREWRITE variants use the cumulative Level 10 context and checked
+records. The formula compiler derives their forced arguments from
+the exact ordered clause suffix.
 Both UREWRITE variants use the cumulative Level 9 context and the checked
 forward residual for each rewritten row. These cases use the existential
 history theorem.
@@ -126,7 +127,7 @@ Level 1 soundness with the usual interpretation premises.
 
 | Status | Tactic tags |
 | --- | --- |
-| Checked goal-changing history | `CLEANUP`, `USE`, `GENERALIZE-FIRST`, `GENERALIZE-ALL`, `INDUCT`, `FERTILIZE`, `CONDITIONAL-EQSUBST`, `CONDITIONAL-EQSUBST-ALL`, `ELIM-FIRST`, `ELIM-ALL`, `DISTRIBUTE-ALL`, `SPLIT-FIRST`, `SPLIT-ALL`, `WATERFALL` with STOP/SPLIT/NOLIFT-SPLIT and restricted UREWRITE, and both FIRST and ALL variants of `UREWRITE` and `CREWRITE` for the restricted live producers |
+| Checked goal-changing history | `CLEANUP`, `USE`, `GENERALIZE-FIRST`, `GENERALIZE-ALL`, `INDUCT`, `FERTILIZE`, `CONDITIONAL-EQSUBST`, `CONDITIONAL-EQSUBST-ALL`, `ELIM-FIRST`, `ELIM-ALL`, `DISTRIBUTE-ALL`, `SPLIT-FIRST`, `SPLIT-ALL`, `WATERFALL` with STOP/SPLIT/NOLIFT-SPLIT and restricted UREWRITE, CREWRITE and CREWRITE-ONCE, and both FIRST and ALL variants of `UREWRITE` and `CREWRITE` for the restricted live producers |
 | Checked goal-preserving world history | `SIMPLE-CHANGE-WORLD`, `E/D`, `CREATE-THEORY`, `RESTRICT`, `UPDATE-NOEXEC`, `CHEAPEN` |
 | Outside the typed history grammar | `SKIP-FIRST`, `SKIP-ALL` |
 
@@ -138,8 +139,9 @@ skeleton payload attached to an inherited method. The exactness results
 apply to decoded typed data. Raw tuple and symbol decoding and non-NIL
 atomic list tails are outside the checker. The inherited rewriting
 branches retain the concrete predecessor's restricted live plan and
-trace coverage. WATERFALL rejects reached CREWRITE and CREWRITE-ONCE
-attempts and any reached UREWRITE outside the supported Level 9 fragment.
+trace coverage. Reached WATERFALL attempts outside the supported
+producer and plan constructor scopes reject.
+[WATERFALL scope](milawa-level11-waterfall.md#remaining-live-and-dispatcher-obligations) ·
 [History dispatch][steps] · [Compiler dispatch][compile-step]
 
 ## Verification
@@ -148,7 +150,8 @@ attempts and any reached UREWRITE outside the supported Level 9 fragment.
 lake build --wfail +Silmaril.Logic.Milawa.Level11.Envelope.Tests \
   +Silmaril.Logic.Milawa.Level11.Mixed.Tests +Silmaril.Logic.Milawa.Level11.Mixed.CrewriteTests \
   +Silmaril.Logic.Milawa.Level11.Mixed.UrewriteTests \
-  +Silmaril.Logic.Milawa.Level11.Mixed.WaterfallUrewriteTests
+  +Silmaril.Logic.Milawa.Level11.Mixed.WaterfallUrewriteTests \
+  +Silmaril.Logic.Milawa.Level11.Mixed.WaterfallCrewriteTests
 lake env lean --trust=0 -DautoImplicit=false -DwarningAsError=true \
   Silmaril/Logic/Milawa/Level11/Mixed/UrewriteTests.lean
 ```

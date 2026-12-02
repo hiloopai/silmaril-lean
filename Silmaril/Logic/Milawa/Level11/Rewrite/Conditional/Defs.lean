@@ -16,6 +16,7 @@ open ClauseRewrite.Live (StepRecord)
 inductive Plan where
   | failed (original : Clause)
   | live (plan : Level10.Live.Plan)
+  deriving DecidableEq, Repr
 
 def Plan.view : Plan → PlanView
   | .failed original => .failed original

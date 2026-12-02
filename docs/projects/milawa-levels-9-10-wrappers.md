@@ -114,13 +114,20 @@ the resulting Level contract to a compatible model of that context.
 The Level 10 assumption producer computes ordered row joins, database
 lookup and the first contradiction after each update. The slow record
 checks the full ordered EqTrace tree, including the left and right children
-of a join. The live fragment gates reached, syntactically matched rules with
-nonempty restrictions. Level 9 supports IF in the unconditional
+of a join. Both live rewriters evaluate ordered syntax restrictions
+using the selected world's definitions and depth. NIL and ordinary
+failure skip the candidate. A reached syntax arithmetic hard error
+aborts the typed computation. Level 9 supports IF in the unconditional
 rewriter and handles NOT as an ordinary function. Level 10 supports
 the special IF and NOT recurrences with source-ordered branch
 assumptions, caches, and slow trace extras. Level 9 requires one proof of
 the entire forward result even when a literal in that result is obvious. [World urewrite guard][guard9] · [Plan compiler guard][guard10] ·
 [Supported live rewrite fragment](milawa-live-rewrite.md)
+
+The FAST summary and exact typed guard theorems apply to the live
+evaluator and its per-trace checks. The source tactic's progress test
+and FAIL plan are separate from the typed FAST/SLOW proof guard.
+[FAST guard and evaluator scope](milawa-level10-fast-guard.md)
 
 The exact envelope and predecessor results are over typed appeals and
 contexts. Decoded method symbols, shape of ambient tables, proper child
@@ -153,8 +160,10 @@ contradiction record and rejects it when the two EqTrace children exchange
 positions. The Level 9 fixture uses GROUND to produce an obvious middle
 literal and checks the exact forward residual, reversed and missing
 residual rejection, and a checked witness in the caller's context.
-The Level 10 mixed fixture accepts an unchanged IF fast plan with its
-residual and rejects a reached match with a nonempty restriction.
+The Level 10 mixed fixtures include an unchanged IF fast plan and a
+syntax-restricted slow record with two forces. They check fall-through
+after quoted NIL, first-match world definitions, definition depth,
+the selected slow rule and exact forced order.
 GROUND fixtures exercise the world and envelope
 definition spines, including shadowed equations. The tests audit
 the public wrapper and witness theorems.
