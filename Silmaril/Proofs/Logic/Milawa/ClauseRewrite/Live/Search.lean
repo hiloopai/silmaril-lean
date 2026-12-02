@@ -1,7 +1,6 @@
 module
 
 public import Silmaril.Logic.Milawa.ClauseRewrite.Live.Defs
-public import Silmaril.Logic.Milawa.ClauseRewrite.Live.Assumptions.Defs
 
 public section
 
@@ -81,20 +80,5 @@ theorem definitionsGuard_of_world {world : World} {ctx : Context}
   have body := formedScoped ctx.hasArity definition.formals.contains definition.body bodyArity shaped.2
   have axiomMember : definition.equation ∈ ctx.axioms := by simpa using registered
   simp [Level8.Ground.definitionGuard, shaped.1.2, body, shaped.1.1.2, formed, axiomMember]
-
-theorem initialContradiction_empty_iff (world : World) (terms : List Term) :
-    initialContradiction world terms = some none ↔
-      ∀ term ∈ terms, assumptionSeeds world term = [] := by
-  induction terms with
-  | nil => simp [initialContradiction]
-  | cons term rest ih =>
-    cases seeds : assumptionSeeds world term with
-    | nil => simp [initialContradiction, seeds, ih]
-    | cons seed later =>
-      cases later with
-      | nil =>
-        cases contradiction : Level8.EqTrace.contradictionGuard seed.ends <;>
-          simp [initialContradiction, seeds, contradiction]
-      | cons _ _ => simp [initialContradiction, seeds]
 
 end Silmaril.Milawa.ClauseRewrite.Live.Proofs
