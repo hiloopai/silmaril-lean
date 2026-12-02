@@ -46,6 +46,27 @@ establishes acceptance of the specific appeal in the same context.
 [Recognizer and environment guard][urec] · [Compiler][ucomp] ·
 [EQUAL conversion][equal] · [IFF conversion][iff] · [EQUAL to IFF][iff-from-equal]
 
+## CREWRITE-RULE
+
+`ConditionalStep.headers_match_iff` states the source child equations.
+Each instantiated rule hypothesis contributes one ordered child whose
+LHS is that hypothesis, whose RHS is quoted T, and whose IFF mode and
+hypbox are exact. Repeated hypotheses retain their positions. The
+empty hypothesis list has zero children and is allowed by the source
+conditional recognizer. [Recognizer and environment guard][crec]
+
+`ConditionalStep.childrenGuard_iff` requires the exact ordered child
+formulas and a checked Level 1 forest in the same context.
+`ConditionalStep.reconstruct_accepted` proves that reconstruction
+instantiates the rule clause, expands it under the parent hypbox,
+then discharges each negative hypothesis literal using an instance of
+`RW.CREWRITE-RULE-LEMMA` and the corresponding IFF child. This gives the
+non-NIL relation under the exact hypbox. `ConditionalStep.compile_accepted`
+then applies the selected result conversion. The hypothesis lemma and
+its NOT and IFF arities are needed when the child list is nonempty.
+[Hypothesis lemma][hyp-lemma] · [Unboxed builder][c-plain] ·
+[Boxed builder][c-disjoined] · [Compiler][ccomp]
+
 ## Boundary and verification
 
 The local API begins with the typed header and decoded extras. Symbol
@@ -54,11 +75,16 @@ definition, arity-table and expanded global obligation checks belong to
 the raw adapter. The typed guard checks rule data independently of
 compiler construction. The local compiler instantiates before converting
 the relation, which gives the same target formula as the pinned builder.
+The methods are exported as local entries for the recursive dispatcher.
+For CREWRITE-RULE the caller supplies the headers and checked appeals
+from recursive child compilation. Installing the entries in `Trace`
+and collecting forced goals across those children are integration work.
 
 The strict tests and axiom audit run with
 
 ```sh
-lake build --wfail +Silmaril.Logic.Milawa.Level8.RuleTrace.Tests
+lake build --wfail +Silmaril.Logic.Milawa.Level8.RuleTrace.Tests \
+  +Silmaril.Logic.Milawa.Level8.RuleTrace.Conditional.Tests
 ```
 
 ## Source pin
@@ -70,6 +96,8 @@ SHA-256 digests are for the files under `books/projects/milawa/ACL2`.
 | --- | --- |
 | [`rewrite/traces/urewrite-recognizers.lisp`][urec] | `0e8808fc606bd822792ea02d787ab34db0271977aa14179f6854cf69fa8057ae` |
 | [`rewrite/traces/urewrite-compilers.lisp`][ucomp] | `efc81d0ac10fca9bf70907798fd9b8c29d6df028ed56952dbfdbe5072cc81440` |
+| [`rewrite/traces/crewrite-recognizers.lisp`][crec] | `ca0d689e23388880bbafce339c64df5ca44325d863094a3c0868b3fffabb816f` |
+| [`rewrite/traces/crewrite-rule-compiler.lisp`][ccomp] | `6aea7da0fc0a5c2109bbc9df26e2e669e567d3d8cf83e63d64d68b02452622ef` |
 | [`logic/patmatch-term.lisp`][patmatch] | `7a375d5ecc02d654bd645cf427893fe437aae821bda8e696766bee9b99ac151b` |
 | [`utilities/utilities.lisp`][submapp] | `725b7c853fa333b3e9696a09d6cf003e96c1d8aef1abe352077379ac47f1e3cb` |
 | [`logic/substitute-term.lisp`][substitute] | `3476bff1324fb93a897379272549cefbfa1da9de7fa3aee5bb964c2e90a3035f` |
@@ -88,3 +116,8 @@ SHA-256 digests are for the files under `books/projects/milawa/ACL2`.
 [equal]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/ACL2/build/equal.lisp#L63-L85
 [iff]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/ACL2/build/iff.lisp#L421-L440
 [iff-from-equal]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/ACL2/build/iff.lisp#L886-L939
+[crec]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/ACL2/rewrite/traces/crewrite-recognizers.lisp#L163-L219
+[hyp-lemma]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/ACL2/rewrite/traces/crewrite-rule-compiler.lisp#L61-L94
+[c-plain]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/ACL2/rewrite/traces/crewrite-rule-compiler.lisp#L244-L272
+[c-disjoined]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/ACL2/rewrite/traces/crewrite-rule-compiler.lisp#L499-L533
+[ccomp]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/ACL2/rewrite/traces/crewrite-rule-compiler.lisp#L783-L826
