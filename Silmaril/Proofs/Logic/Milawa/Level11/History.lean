@@ -3,6 +3,7 @@ module
 public import Silmaril.Logic.Milawa.Level11.Thms
 import Silmaril.Logic.Milawa.Level11.Distribute.Thms
 import Silmaril.Logic.Milawa.Level11.Split.Level7.Thms
+import Silmaril.Logic.Milawa.Level11.Waterfall.Thms
 import Silmaril.Proofs.Logic.Milawa.Level11
 
 public section
@@ -11,8 +12,8 @@ namespace Silmaril.Milawa.Level11.Proofs
 
 open Level1 (Appeal)
 
-private theorem Skeleton.currentOk {ctx : Context} {skeleton : Skeleton}
-    (source : skeleton.sourceOk ctx = true) : goalsOk ctx skeleton.goals = true := by
+private theorem Skeleton.currentOk {ctx : Context} {skeleton : Skeleton} {worlds : List World}
+    (source : skeleton.sourceOk ctx worlds = true) : goalsOk ctx skeleton.goals = true := by
   cases skeleton with
   | original _ => exact source
   | step _ _ _ => exact (Bool.and_eq_true_iff.mp (Bool.and_eq_true_iff.mp source).1).1
@@ -29,9 +30,9 @@ private theorem cleanupSubsumed_complete {ctx : Context} {old current : Goals}
   exact ⟨output, by simp [compileCleanupSubsumed, oldOk, currentOk, covered, checked, output]⟩
 
 theorem compileStep_complete {ctx : Context} (env : CompilerEnvironment ctx)
-    {tactic : Tactic} {old current : Goals}
+    {tactic : Tactic} {old current : Goals} {worlds : List World}
     (oldOk : goalsOk ctx old = true) (currentOk : goalsOk ctx current = true)
-    (source : tactic.sourceStepOk ctx old current = true)
+    (source : tactic.sourceStepOk ctx old current worlds = true)
     (bridge : tactic.bridgeOk ctx old current = true) (runtime : tactic.runtimeSupported = true)
     (input : GoalVector ctx current) :
     ∃ output : GoalVector ctx old,
@@ -87,10 +88,10 @@ theorem compileStep_complete {ctx : Context} (env : CompilerEnvironment ctx)
       ⟨out.proofs, by simpa [oldSpines] using out.matchesGoals_eq, out.checked⟩
     exact ⟨output, by simp [Tactic.compileStep, currentSpines, accepted, compiled, output]⟩
   | splitFirst _ => cases runtime
-  | splitAll _ => cases runtime
+  | splitAll _ | waterfall _ => cases runtime
 
 theorem compileHistory_complete {ctx : Context} (env : CompilerEnvironment ctx)
-    {skeleton : Skeleton} (source : skeleton.sourceOk ctx = true)
+    {skeleton : Skeleton} {worlds : List World} (source : skeleton.sourceOk ctx worlds = true)
     (bridges : skeleton.bridgeOk ctx = true) (runtime : skeleton.runtimeSupported = true)
     (input : GoalVector ctx skeleton.goals) :
     ∃ output : GoalVector ctx skeleton.originalGoals,
@@ -133,8 +134,8 @@ theorem source_level_accepts_iff {ctx : Context} {input : Input} {claim : Formul
   simp [Level.Accepts, sourceLevel, Bool.and_eq_true, and_assoc]
 
 theorem backward_witness {ctx : Context} (ready : CompilerContext ctx)
-    {tactic : Tactic} {old current : Goals} (oldOk : goalsOk ctx old = true)
-    (currentOk : goalsOk ctx current = true) (source : tactic.sourceStepOk ctx old current = true)
+    {tactic : Tactic} {old current : Goals} {worlds : List World} (oldOk : goalsOk ctx old = true)
+    (currentOk : goalsOk ctx current = true) (source : tactic.sourceStepOk ctx old current worlds = true)
     (bridge : tactic.bridgeOk ctx old current = true) (children : GoalVector ctx current) :
     Nonempty (GoalVector ctx old) := by
   cases tactic
@@ -144,12 +145,16 @@ theorem backward_witness {ctx : Context} (ready : CompilerContext ctx)
   case splitAll =>
     obtain ⟨prior, _⟩ := Split.Level7Adapter.all_witness ready.split oldOk source children
     exact ⟨prior⟩
+  case waterfall extras =>
+    have ⟨accepted, arities⟩ := Bool.and_eq_true_iff.mp source
+    obtain ⟨prior, _⟩ := Waterfall.backward_witness accepted arities ready.split children
+    exact ⟨prior⟩
   all_goals
     obtain ⟨prior, _⟩ := compileStep_complete ready.compiler oldOk currentOk source bridge rfl children
     exact ⟨prior⟩
 
 theorem history_witness {ctx : Context} (ready : CompilerContext ctx)
-    {skeleton : Skeleton} (source : skeleton.sourceOk ctx = true)
+    {skeleton : Skeleton} {worlds : List World} (source : skeleton.sourceOk ctx worlds = true)
     (bridges : skeleton.bridgeOk ctx = true) (children : GoalVector ctx skeleton.goals) :
     Nonempty (GoalVector ctx skeleton.originalGoals) := by
   induction skeleton with

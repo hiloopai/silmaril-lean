@@ -25,8 +25,8 @@ private theorem checkedMember {ctx : Context} {children : List Level1.Appeal}
     · exact ih tail mem
 
 theorem skeletonWitness {ctx : Context} (ready : Envelope.SourceContext ctx)
-    {history : Level11.Skeleton} {claim : Formula} {claims : List Formula}
-    (guard : Level11.sourceAccepts ctx "TACTIC.COMPILE-SKELETON" history claim claims = true)
+    {history : Level11.Skeleton} {claim : Formula} {claims : List Formula} {worlds : List World}
+    (guard : Level11.sourceAccepts ctx "TACTIC.COMPILE-SKELETON" history claim claims worlds = true)
     (proved : ∀ f ∈ claims, Level1.Derives ctx f) :
     ∃ (children : GoalVector ctx history.goals) (previous : GoalVector ctx history.originalGoals)
       (proof : Level1.Appeal), children.proofs.map Level1.Appeal.claim = claims ∧

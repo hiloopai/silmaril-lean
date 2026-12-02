@@ -105,7 +105,7 @@ example : sourceLevel.check mixedCtx mixedInput = some mixedInput.claim := by de
 example : mixedHistory.runtimeSupported = false := by decide +kernel
 
 example : Nonempty (GoalVector mixedCtx mixedOld) :=
-  Skeleton.history_witness mixedReady (skeleton := mixedHistory)
+  Skeleton.history_witness mixedReady (skeleton := mixedHistory) (worlds := [])
     (by decide +kernel) (by decide +kernel) ⟨mixedChildren, by decide +kernel, by decide +kernel⟩
 
 example : ∃ proof, Level1.level.Accepts mixedCtx proof mixedInput.claim :=
