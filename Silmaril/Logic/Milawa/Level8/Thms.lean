@@ -3,8 +3,10 @@ module
 public import Silmaril.Logic.Milawa.Level8.Witness.Defs
 public import Silmaril.Logic.Milawa.Level8.TraceStep.Thms
 public import Silmaril.Logic.Milawa.Level1.Thms
+public import Silmaril.Logic.Milawa.Level6.Context.Defs
 import Silmaril.Proofs.Logic.Milawa.Level8
 import Silmaril.Proofs.Logic.Milawa.Level8.CcStep
+import Silmaril.Proofs.Logic.Milawa.Level8.EqTraceCalls
 
 public section
 
@@ -16,6 +18,14 @@ theorem ccstep_contradiction_guard_iff (term : Term) (box : Hypbox) (trace : EqT
       termAtbl ctx term = true ∧ EqTrace.sourceGuard ctx box trace = true ∧
         EqTrace.contradictionGuard trace.ends = true :=
   Proofs.ccstep_contradiction_guard_iff term box trace ctx
+
+/-- The exact contradiction guard and inherited live tables discharge the
+primitive inputs of the selected EqTrace refutation. -/
+theorem ccstep_contradiction_facts_of_guard {ctx : Context} (live : Level6.SourceContext ctx)
+    {term : Term} {box : Hypbox} {extras : EqTrace.Tree}
+    (guard : (CcStep.mk term box (.contradiction extras)).guard ctx = true) :
+    CcStepContradictionFacts ctx box extras :=
+  Proofs.ccstep_contradiction_facts_of_guard live guard
 
 /-- Build the exact original goal of a contradiction step using the source
 guard and the selected EqTrace facts in the same context. -/
@@ -100,6 +110,13 @@ theorem Trace.congruence_guard_iff (h : TraceHeader) (kind : Congruence.Kind)
 theorem mem_mergeForced (f : Formula) (left right : List Formula) :
     f ∈ mergeForced left right ↔ f ∈ left ∨ f ∈ right :=
   Proofs.mem_mergeForced f left right
+
+/-- The exact ASSUMPTIONS guard and inherited live tables discharge the
+primitive inputs including the final reversal of the ordered EqTrace. -/
+theorem assumptions_facts_of_guard {ctx : Context} (live : Level6.SourceContext ctx)
+    {h : TraceHeader} {extras : EqTrace.Tree} (guard : (Trace.assumptions h extras).guard ctx = true) :
+    AssumptionsFacts ctx h extras :=
+  Proofs.assumptions_facts_of_guard live guard
 
 theorem assumptions_recipe_of_guard {ctx : Context} {h : TraceHeader} {extras : EqTrace.Tree}
     (guard : (Trace.assumptions h extras).guard ctx = true) :

@@ -2,7 +2,9 @@ module
 
 public import Silmaril.Logic.Milawa.Level8.EqTrace.Compiler
 public import Silmaril.Logic.Milawa.Level1.Thms
+public import Silmaril.Logic.Milawa.Level6.Context.Defs
 import Silmaril.Proofs.Logic.Milawa.Level8.EqTrace.Compiler
+import Silmaril.Proofs.Logic.Milawa.Level8.EqTrace.Inputs
 import Silmaril.Proofs.Logic.Milawa.Level8.EqTrace.Recipe
 
 public section
@@ -28,6 +30,34 @@ theorem prepare_of_guard {ctx : Context} {box : Hypbox} {tree : Tree}
 theorem guard_has_box {ctx : Context} {box : Hypbox} {tree : Tree}
     (guard : sourceGuard ctx box tree = true) : box.formula.isSome = true :=
   Proofs.guard_has_box tree (Bool.and_eq_true_iff.mp guard).2
+
+theorem Recipe.inputsOk_cast (ctx : Context) {f g : Formula} (eq : f = g) (recipe : Recipe f) :
+    (cast (congrArg Recipe eq) recipe).inputsOk ctx = recipe.inputsOk ctx :=
+  Proofs.cast_inputs ctx eq recipe
+
+/-- Every selected recipe uses the live source facts and only terms whose
+syntax and arities follow from the recursive EqTrace guard. -/
+theorem compile_tree_inputs {ctx : Context} (live : Level6.SourceContext ctx)
+    {box : Hypbox} {tree : Tree} (guard : sourceGuard ctx box tree = true)
+    {recipe : Recipe (tree.ends.formula box)} (built : compileTree box tree = some recipe) :
+    recipe.inputsOk ctx = true :=
+  Proofs.compile_tree_inputs live guard built
+
+theorem swap_relation_inputs {ctx : Context} (live : Level6.SourceContext ctx)
+    {common : Option Formula} (mode : Bool) {a b : Term}
+    (commonWF : ∀ f ∈ common.toList, f.wellFormed ctx.hasArity = true)
+    (left : termAtbl ctx a = true) (right : termAtbl ctx b = true)
+    {recipe : Recipe (under common (relation mode a b))} (checked : recipe.inputsOk ctx = true) :
+    (swapRelation common mode a b recipe).inputsOk ctx = true :=
+  Proofs.swap_relation_inputs live mode commonWF left right checked
+
+theorem refute_relation_inputs {ctx : Context} (live : Level6.SourceContext ctx)
+    {box : Hypbox} {tree : Tree} (guard : sourceGuard ctx box tree = true)
+    {related : Recipe (tree.ends.formula box)} (checked : related.inputsOk ctx = true)
+    {goal : Formula} {recipe : Recipe goal}
+    (built : refuteRelation box tree.ends related = some ⟨goal, recipe⟩) :
+    recipe.inputsOk ctx = true :=
+  Proofs.refute_relation_inputs live guard checked built
 
 theorem lower_of_prepared {ctx : Context} {box : Hypbox} {tree : Tree}
     {recipe : Recipe (tree.ends.formula box)} (compiled : prepare ctx box tree = some recipe)
