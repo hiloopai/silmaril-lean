@@ -18,11 +18,11 @@ def compilerEnvRow : Level11.Tactic → Option EnvironmentRow
   | .induct e => some (.induct e.measure e.tests e.substitutions)
   | .fertilize e => some (.fertilize e.target e.replacement)
   | .conditionalEqsubst _ e => some (.conditionalEqsubst e.hypothesis e.lhs e.rhs)
-  | .world _ | .cleanup | .elim .. | .distributeAll | .splitFirst _ | .splitAll _ => none
+  | .world _ | .cleanup | .elim .. | .distributeAll | .splitFirst _ | .splitAll _ | .waterfall _ => none
 
 /-- The staged grammar uses the live tables for its tactic-local checks.
 The envelope independently validates every world in the supplied list. -/
 def compilerTacticChecks (ctx : Context) : TacticChecks Level11.Tactic :=
-  ⟨fun _ tactic old new => tactic.sourceStepOk ctx old new, compilerEnvRow⟩
+  ⟨fun worlds tactic old new => tactic.sourceStepOk ctx old new worlds, compilerEnvRow⟩
 
 end Silmaril.Milawa.Level11.Envelope

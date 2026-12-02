@@ -7,6 +7,7 @@ public import Silmaril.Logic.Milawa.Level11.ConditionalEqsubst.Thms
 public import Silmaril.Logic.Milawa.Level11.Elim.Thms
 public import Silmaril.Logic.Milawa.Level11.Distribute.Compiler.Defs
 public import Silmaril.Logic.Milawa.Level11.Split.Level7.Defs
+public import Silmaril.Logic.Milawa.Level11.Waterfall.Defs
 public import Silmaril.Logic.Milawa.Level11.Goals.Replacement
 public import Silmaril.Logic.Milawa.Level11.Cleanup.Defs
 public import Silmaril.Logic.Milawa.World.Thms
@@ -61,6 +62,7 @@ inductive Tactic where
   | distributeAll
   | splitFirst (extras : Split.FirstExtras)
   | splitAll (extras : Split.AllExtras)
+  | waterfall (extras : Waterfall.Extras)
 
 inductive Skeleton where
   | original (goals : Goals)
@@ -73,7 +75,8 @@ def Skeleton.originalGoals : Skeleton → Goals
   | .original goals => goals
   | .step _ _ history => history.originalGoals
 
-def Tactic.sourceStepOk (ctx : Context) (tactic : Tactic) (old new : Goals) : Bool :=
+def Tactic.sourceStepOk (ctx : Context) (tactic : Tactic) (old new : Goals)
+    (worlds : List World := []) : Bool :=
   match tactic with
   | .world step => step.shapeOk && new == old
   | .cleanup => cleanupSourceOk old new
@@ -97,21 +100,25 @@ def Tactic.sourceStepOk (ctx : Context) (tactic : Tactic) (old new : Goals) : Bo
       Distribute.sourceOk Distribute.tag .nil (Distribute.ofGoals old) (Distribute.ofGoals new)
   | .splitFirst extras => Split.Level7Adapter.firstOk extras old new
   | .splitAll extras => Split.Level7Adapter.allOk extras old new
+  | .waterfall extras =>
+      Waterfall.sourceOk ctx worlds "WATERFALL" extras old new && extras.records.arityOk ctx
 
 /-- The tags with an executable proof compiler at this boundary. SPLIT has
 independently verified existential witnesses through Level 7. -/
 def Tactic.runtimeSupported : Tactic → Bool
-  | .splitFirst _ | .splitAll _ => false
+  | .splitFirst _ | .splitAll _ | .waterfall _ => false
   | _ => true
 
 def Skeleton.runtimeSupported : Skeleton → Bool
   | .original _ => true
   | .step _ tactic history => tactic.runtimeSupported && history.runtimeSupported
 
-def Skeleton.sourceOk (ctx : Context) : Skeleton → Bool
+def Skeleton.sourceOk (ctx : Context) (skeleton : Skeleton) (worlds : List World := []) : Bool :=
+  match skeleton with
   | .original goals => goalsOk ctx goals
   | .step goals tactic history =>
-      goalsOk ctx goals && tactic.sourceStepOk ctx history.goals goals && history.sourceOk ctx
+      goalsOk ctx goals && tactic.sourceStepOk ctx history.goals goals worlds &&
+        history.sourceOk ctx worlds
 
 /-- Ambient checks for the two builders that read entries directly from the
 context. The other goal-changing builders take checked compiler facts. -/
@@ -130,8 +137,8 @@ def Skeleton.bridgeOk (ctx : Context) : Skeleton → Bool
 /-- Local source guard on typed skeletons and ordered child conclusions.
 World-list arity and environment checks are the separate static guard. -/
 def sourceAccepts (ctx : Context) (method : String) (skeleton : Skeleton)
-    (claim : Formula) (children : List Formula) : Bool :=
-  method == "TACTIC.COMPILE-SKELETON" && skeleton.sourceOk ctx &&
+    (claim : Formula) (children : List Formula) (worlds : List World := []) : Bool :=
+  method == "TACTIC.COMPILE-SKELETON" && skeleton.sourceOk ctx worlds &&
     ((goalFormulas skeleton.originalGoals).any (fun goals => goals.contains claim)) &&
     goalFormulas skeleton.goals == some children
 
@@ -184,7 +191,7 @@ def Tactic.compileStep (ctx : Context) (env : Option (CompilerEnvironment ctx))
     let output ← Distribute.compileStepWith ctx facts.fertilize Distribute.tag .nil
       oldSpines currentSpines input
     return output.proofs
-  | .splitFirst _, _ | .splitAll _, _ => none
+  | .splitFirst _, _ | .splitAll _, _ | .waterfall _, _ => none
 
 /-- Walk from the current proof vector back to the original one. Check each
 intermediate vector against the previous skeleton record. -/
@@ -199,7 +206,8 @@ def Skeleton.compileHistory (ctx : Context) (env : Option (CompilerEnvironment c
 
 def Input.sourceOk (ctx : Context) (input : Input) : Bool :=
   worldsOk ctx input.worlds &&
-    sourceAccepts ctx input.method input.skeleton input.claim (input.children.map Level1.Appeal.claim)
+    sourceAccepts ctx input.method input.skeleton input.claim
+      (input.children.map Level1.Appeal.claim) input.worlds
 
 /-- Boolean source acceptance of typed skeletons with checked Level 1 children. -/
 def sourceLevel : Level Input where

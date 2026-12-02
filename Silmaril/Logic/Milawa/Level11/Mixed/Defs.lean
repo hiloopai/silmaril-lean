@@ -23,7 +23,7 @@ def sourceStep (ctx : Context) (worlds : List World) (defs : List Definition)
     (method : Level1.Method) (claim : Formula) (children : List Formula) (extras : Extras) : Bool :=
   if method = Envelope.localMethod then
     match extras with
-    | .skeleton history => Level11.sourceAccepts ctx "TACTIC.COMPILE-SKELETON" history claim children
+    | .skeleton history => Level11.sourceAccepts ctx "TACTIC.COMPILE-SKELETON" history claim children worlds
     | _ => false
   else
     match extras with

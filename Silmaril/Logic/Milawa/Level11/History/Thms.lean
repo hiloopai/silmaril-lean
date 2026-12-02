@@ -10,7 +10,7 @@ namespace Silmaril.Milawa.Level11
 /-- The concrete dispatcher walks any checked history in this tactic grammar
 and returns a checked proof vector in the exact order of the original goals. -/
 theorem Skeleton.compileHistory_complete {ctx : Context} (env : CompilerEnvironment ctx)
-    {skeleton : Skeleton} (source : skeleton.sourceOk ctx = true)
+    {skeleton : Skeleton} {worlds : List World} (source : skeleton.sourceOk ctx worlds = true)
     (bridges : skeleton.bridgeOk ctx = true) (runtime : skeleton.runtimeSupported = true)
     (input : GoalVector ctx skeleton.goals) :
     ∃ output : GoalVector ctx skeleton.originalGoals,
@@ -30,8 +30,8 @@ theorem source_level_accepts_iff {ctx : Context} {input : Input} {claim : Formul
   Proofs.source_level_accepts_iff
 
 theorem Tactic.backward_witness {ctx : Context} (ready : CompilerContext ctx)
-    {tactic : Tactic} {old current : Goals} (oldOk : goalsOk ctx old = true)
-    (currentOk : goalsOk ctx current = true) (source : tactic.sourceStepOk ctx old current = true)
+    {tactic : Tactic} {old current : Goals} {worlds : List World} (oldOk : goalsOk ctx old = true)
+    (currentOk : goalsOk ctx current = true) (source : tactic.sourceStepOk ctx old current worlds = true)
     (bridge : tactic.bridgeOk ctx old current = true) (children : GoalVector ctx current) :
     Nonempty (GoalVector ctx old) :=
   Proofs.backward_witness ready oldOk currentOk source bridge children
@@ -39,7 +39,7 @@ theorem Tactic.backward_witness {ctx : Context} (ready : CompilerContext ctx)
 /-- Boolean source guards and checked ordered children give a checked vector
 of the original goals in the same context, including for both SPLIT tags. -/
 theorem Skeleton.history_witness {ctx : Context} (ready : CompilerContext ctx)
-    {skeleton : Skeleton} (source : skeleton.sourceOk ctx = true)
+    {skeleton : Skeleton} {worlds : List World} (source : skeleton.sourceOk ctx worlds = true)
     (bridges : skeleton.bridgeOk ctx = true) (children : GoalVector ctx skeleton.goals) :
     Nonempty (GoalVector ctx skeleton.originalGoals) :=
   Proofs.history_witness ready source bridges children
