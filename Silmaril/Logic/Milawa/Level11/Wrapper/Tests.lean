@@ -26,8 +26,9 @@ private def definitionF : Definition := ⟨"F", ["X"], x⟩
 private def ctx : Context where
   arities := fixedArities ++ [("F", 1), ("Q", 1), ("KEPT", 0)]
   definitions := [definitionF]
-  axioms := Induct.sourceAxioms ++ Fertilize.sourceAxioms ++ [definitionF.equation] ++ childClaims
-  theorems := Induct.sourceTheorems ++ Fertilize.sourceTheorems
+  axioms := Induct.sourceAxioms ++ Fertilize.sourceAxioms ++ ConditionalEqsubst.sourceAxioms ++
+    [definitionF.equation] ++ childClaims
+  theorems := Induct.sourceTheorems ++ Fertilize.sourceTheorems ++ ConditionalEqsubst.sourceTheorems
 
 private def input : Wrapper.Input where
   claim := literal originalTerm
@@ -51,7 +52,7 @@ example : Induct.FormulaAxioms.equality (.var "X1") (.var "Y1") (.var "X2") (.va
 #guard (compile ctx { input with core := { input.core with children := input.core.children.reverse } }).isNone
 
 private def missingTheorem : Context :=
-  { ctx with theorems := ctx.theorems.filter (· != Induct.SourceTheorems.notTruthOrNotNil x) }
+  { ctx with theorems := ctx.theorems.filter (· != Induct.SourceTheorems.ifWhenSame x (.var "Y") (.var "Z")) }
 example : input.core.sourceOk missingTheorem = true := by decide
 example : input.sourceOk missingTheorem = false := by decide
 #guard (compile missingTheorem input).isNone
@@ -60,7 +61,7 @@ private def badArity : Context := { ctx with arities := ("CONS", 0) :: ctx.ariti
 example : input.core.sourceOk badArity = true := by decide
 example : input.sourceOk badArity = false := by decide
 
-private def missingEquation : Context := { ctx with axioms := Induct.sourceAxioms ++ Fertilize.sourceAxioms ++ childClaims }
+private def missingEquation : Context := { ctx with axioms := Induct.sourceAxioms ++ Fertilize.sourceAxioms ++ ConditionalEqsubst.sourceAxioms ++ childClaims }
 example : input.core.sourceOk missingEquation = true := by decide
 example : input.sourceOk missingEquation = false := by decide
 
@@ -92,7 +93,8 @@ private def mixedClaims : List Formula :=
   ((goalFormulas mixedCurrent).getD []).take (Induct.premises mixedHead mixedExtras).length
 private def mixedCtx : Context :=
   { ctx with
-    axioms := Induct.sourceAxioms ++ Fertilize.sourceAxioms ++ [definitionF.equation, literal kept] ++
+    axioms := Induct.sourceAxioms ++ Fertilize.sourceAxioms ++ ConditionalEqsubst.sourceAxioms ++
+      [definitionF.equation, literal kept] ++
       mixedClaims,
     theorems := ctx.theorems ++ [literal kept] }
 private def mixedChildren : List Level1.Appeal :=
@@ -120,11 +122,43 @@ example : mixedGoal ∉ mixedCtx.axioms ∧ mixedGoal ∉ mixedCtx.theorems := b
     | _ => return false
 
 private def missingFertilizeTheorem : Context :=
-  { mixedCtx with theorems := Induct.sourceTheorems ++ Fertilize.sourceTheorems.drop 1 ++ [literal kept] }
+  { mixedCtx with theorems := Induct.sourceTheorems ++ Fertilize.sourceTheorems.drop 1 ++
+      ConditionalEqsubst.sourceTheorems ++ [literal kept] }
 example : mixedInput.core.sourceOk missingFertilizeTheorem = true := by decide
 example : Induct.sourceObligationsOk missingFertilizeTheorem = true := by decide
 example : mixedInput.sourceOk missingFertilizeTheorem = false := by decide
 #guard (compile missingFertilizeTheorem mixedInput).isNone
+
+-- Both exported tags participate in one backward history.
+private def hyp : Term := .var "H"
+private def firstSubst : ConditionalEqsubst.Extras := ⟨hyp, x, y⟩
+private def allSubst : ConditionalEqsubst.Extras := ⟨hyp, y, .var "Z"⟩
+private def substOld : Goals := [[originalTerm], [kept]]
+private def substFirst : Goals :=
+  [[unary "NOT" hyp, ConditionalEqsubst.equalTerm x y], [hyp, originalTerm], [unary "F" y], [kept]]
+private def substCurrent : Goals :=
+  (ConditionalEqsubst.nextGoals .all allSubst substFirst).getD []
+private def substHistory : Skeleton :=
+  .step substCurrent (.conditionalEqsubst .all allSubst)
+    (.step substFirst (.conditionalEqsubst .first firstSubst) (.original substOld))
+private def substClaims : List Formula := (goalFormulas substCurrent).getD []
+private def substCtx : Context := { ctx with axioms := ctx.axioms ++ substClaims }
+private def substInput : Wrapper.Input :=
+  ⟨literal originalTerm, ⟨[], "TACTIC.COMPILE-SKELETON", substHistory, literal originalTerm,
+    substClaims.map (fun f => .node .axiom f [] .none)⟩⟩
+
+example : substInput.sourceOk substCtx = true := by decide
+example : literal originalTerm ∉ substCtx.axioms ∧ literal originalTerm ∉ substCtx.theorems := by decide
+#guard (compile substCtx substInput).any (fun proof =>
+  proof.claim == literal originalTerm && proof.checkTree substCtx)
+
+private def missingConditionalTheorem : Context :=
+  let missing := ConditionalEqsubst.equalNilOrTrue (.var "X") (.var "Y")
+  { substCtx with theorems := substCtx.theorems.filter (· != missing) }
+example : substInput.core.sourceOk missingConditionalTheorem = true := by decide
+example : Induct.sourceObligationsOk missingConditionalTheorem = true := by decide
+example : Fertilize.sourceObligationsOk missingConditionalTheorem = true := by decide
+#guard (compile missingConditionalTheorem substInput).isNone
 
 #print axioms Induct.sourceObligations_iff
 #print axioms Induct.sourceEnvironment
@@ -134,6 +168,7 @@ example : mixedInput.sourceOk missingFertilizeTheorem = false := by decide
 #print axioms staticOk_iff
 #print axioms environment
 #print axioms fertilize_complete
+#print axioms conditionalEqsubst_complete
 #print axioms Input.sourceOk
 #print axioms Level11.compileCore_checked
 #print axioms compile
