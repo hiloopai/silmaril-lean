@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Logic.Milawa.Level11.Thms
+import Silmaril.Logic.Milawa.Level11.Distribute.Thms
 
 public section
 
@@ -71,6 +72,17 @@ theorem compileStep_complete {ctx : Context} (env : CompilerEnvironment ctx)
     obtain ⟨prior, compiled⟩ := Elim.compileStepWith_complete env.elim source ordered input.checked
     obtain ⟨_, goals, checked, _⟩ := Elim.compileStepWith_checked compiled
     exact ⟨⟨prior, beq_iff_eq.mpr goals, checked⟩, compiled⟩
+  | distributeAll =>
+    let oldSpines := Distribute.ofGoals old
+    let currentSpines := Distribute.ofGoals current
+    have matched : matchesGoals (Distribute.terms currentSpines) input.proofs = true := by
+      simpa [currentSpines] using input.matchesGoals_eq
+    obtain ⟨children, accepted, _⟩ := GoalVector.check_complete matched input.checked
+    obtain ⟨out, compiled⟩ := Distribute.compileStepWith_complete env.fertilize source
+      (by simpa [oldSpines] using oldOk) (by simpa [currentSpines] using currentOk) children
+    let output : GoalVector ctx old :=
+      ⟨out.proofs, by simpa [oldSpines] using out.matchesGoals_eq, out.checked⟩
+    exact ⟨output, by simp [Tactic.compileStep, currentSpines, accepted, compiled, output]⟩
 
 theorem compileHistory_complete {ctx : Context} (env : CompilerEnvironment ctx)
     {skeleton : Skeleton} (source : skeleton.sourceOk ctx = true)
