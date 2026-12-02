@@ -86,6 +86,10 @@ mutual
     | .negativeIf h arg => some (negativeIfWitness h arg)
     | .assumptions h extras => (assumptionsRecipe h extras).map EqTrace.Recipe.appeal
     | .ground h depth => Ground.reduce ctx ⟨h, depth⟩
+    | .unconditionalRule app => some app.compileUnconditional
+    | .conditionalRule app children => do
+      let proofs ← Trace.compileList ctx forced children
+      (conditionalRuleStep app children).compile proofs
     | .congruence h kind children => do
       let proofs ← Trace.compileList ctx forced children
       (congruenceStep h kind children).witness proofs

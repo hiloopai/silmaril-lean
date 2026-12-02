@@ -5,6 +5,7 @@ public import Silmaril.Logic.Milawa.Level8.TraceStep.Thms
 public import Silmaril.Logic.Milawa.Level8.Inference.Thms
 public import Silmaril.Logic.Milawa.Level8.EqTrace.Thms
 public import Silmaril.Logic.Milawa.Level8.Congruence.Thms
+public import Silmaril.Logic.Milawa.Level8.RuleTrace.Conditional.Thms
 public import Silmaril.Logic.Milawa.Level1.Thms
 public import Silmaril.Logic.Milawa.RulePremises.Thms
 import all Silmaril.Logic.Milawa.Level8.Witness.Defs
@@ -172,7 +173,13 @@ theorem accepts_iff {input : RuleAppeal} {ctx : Context} {f : Formula} :
 
 theorem guard_header {trace : Trace} {ctx : Context} (guard : trace.guard ctx = true) :
     trace.header.atbl ctx = true := by
-  cases trace <;> simp only [Trace.guard, Bool.and_eq_true, and_assoc] at guard <;> exact guard.1
+  cases trace <;> simp only [Trace.guard, Bool.and_eq_true, and_assoc] at guard
+  case unconditionalRule app =>
+    exact ((app.sourceGuard_iff ctx).mp ((app.unconditionalGuard_iff ctx).mp guard).1).2.2
+  case conditionalRule app children =>
+    let step := conditionalRuleStep app children
+    exact ((app.sourceGuard_iff ctx).mp ((step.sourceGuard_iff ctx).mp guard.1).1).2.2
+  all_goals exact guard.1
 
 private theorem guards_iff (children : List Trace) (ctx : Context) :
     Trace.guards children ctx = true ↔ ∀ child ∈ children, child.guard ctx = true := by
@@ -194,6 +201,13 @@ theorem congruence_guard_iff (h : TraceHeader) (kind : Congruence.Kind)
     exact guard_header (recursive child inChildren)
   · rintro ⟨⟨⟨matching, wf⟩, _⟩, recursive⟩
     exact ⟨⟨wf, recursive⟩, matching⟩
+
+theorem conditionalRule_guard_iff (app : RuleTrace.Application) (children : List Trace)
+    (ctx : Context) :
+    (Trace.conditionalRule app children).guard ctx = true ↔
+      (conditionalRuleStep app children).sourceGuard ctx = true ∧
+        ∀ child ∈ children, child.guard ctx = true := by
+  simp only [Trace.guard, Bool.and_eq_true, guards_iff]
 
 theorem mem_mergeForced (f : Formula) (left right : List Formula) :
     f ∈ mergeForced left right ↔ f ∈ left ∨ f ∈ right := by
@@ -294,6 +308,21 @@ mutual
         simp [Level.Accepts, Ground.level, source, Ground.ProofFacts.guard facts]
       obtain ⟨proof, compiled, checked⟩ := Ground.reduce_accepted accepted
       exact ⟨proof, compiled, checked⟩
+    | unconditionalRule app =>
+      exact ⟨_, rfl, app.unconditional_accepted guard facts⟩
+    | conditionalRule app children =>
+      have ⟨source, recursive⟩ := (conditionalRule_guard_iff app children ctx).mp guard
+      have ⟨output, hypotheses, childFacts⟩ := facts
+      obtain ⟨proofs, compiled, claims, forest⟩ :=
+        compileList_accepted ((guards_iff children ctx).mpr recursive) arities childFacts checked available
+      let step := conditionalRuleStep app children
+      have ordered : step.OrderedChildren ctx proofs := ⟨by
+        change proofs.map Level1.Appeal.claim = (children.map Trace.header).map TraceHeader.formula
+        rw [List.map_map]
+        exact claims, forest⟩
+      obtain ⟨proof, built, accepted⟩ := step.compile_accepted source hypotheses output ordered
+      exact ⟨proof, by simp [Trace.compile, compiled, show (conditionalRuleStep app children).compile proofs =
+        some proof from built], accepted⟩
     | congruence h kind children =>
       have ⟨source, guards⟩ := (congruence_guard_iff h kind children ctx).mp guard
       have ⟨builderFacts, childFacts⟩ := facts

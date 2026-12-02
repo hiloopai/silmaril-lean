@@ -97,6 +97,19 @@ theorem Trace.congruence_guard_iff (h : TraceHeader) (kind : Congruence.Kind)
         ∀ child ∈ children, child.guard ctx = true :=
   Proofs.congruence_guard_iff h kind children ctx
 
+theorem Trace.conditionalRule_guard_iff (app : RuleTrace.Application) (children : List Trace)
+    (ctx : Context) :
+    (Trace.conditionalRule app children).guard ctx = true ↔
+      (conditionalRuleStep app children).sourceGuard ctx = true ∧
+        ∀ child ∈ children, child.guard ctx = true :=
+  Proofs.conditionalRule_guard_iff app children ctx
+
+theorem Trace.conditionalRule_forced (app : RuleTrace.Application) (children : List Trace) :
+    (Trace.conditionalRule app children).forced = Trace.forcedList children := rfl
+
+theorem Trace.unconditionalRule_forced (app : RuleTrace.Application) :
+    (Trace.unconditionalRule app).forced = [] := rfl
+
 theorem mem_mergeForced (f : Formula) (left right : List Formula) :
     f ∈ mergeForced left right ↔ f ∈ left ∨ f ∈ right :=
   Proofs.mem_mergeForced f left right

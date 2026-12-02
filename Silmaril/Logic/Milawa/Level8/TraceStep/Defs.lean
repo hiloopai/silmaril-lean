@@ -4,6 +4,7 @@ public import Silmaril.Logic.Milawa.Level8.Inference.Defs
 public import Silmaril.Logic.Milawa.Level8.EqTrace.Assumptions
 public import Silmaril.Logic.Milawa.Level8.Congruence.Defs
 public import Silmaril.Logic.Milawa.Level8.Ground.Defs
+public import Silmaril.Logic.Milawa.Level8.RuleTrace.Conditional.Defs
 
 public section
 
@@ -224,6 +225,10 @@ mutual
     | .negativeIf h _ => NegativeIfFacts ctx h.iffp
     | .assumptions h extras => AssumptionsFacts ctx h extras
     | .ground _ _ => Ground.ProofFacts ctx
+    | .unconditionalRule app => app.OutputFacts ctx
+    | .conditionalRule app children =>
+      app.OutputFacts ctx ∧ (conditionalRuleStep app children).HypothesisFacts ctx ∧
+        Trace.contextFactsList ctx children
     | .congruence h kind children =>
       (congruenceStep h kind children).BuilderFacts ctx ∧ Trace.contextFactsList ctx children
 

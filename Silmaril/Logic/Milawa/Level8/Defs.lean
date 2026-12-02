@@ -3,6 +3,7 @@ module
 public import Silmaril.Logic.Milawa.Level8.EqTrace.Defs
 public import Silmaril.Logic.Milawa.Level8.Congruence.Fields.Defs
 public import Silmaril.Logic.Milawa.Level8.Ground.Evaluator.Defs
+public import Silmaril.Logic.Milawa.Level8.RuleTrace.Fields.Defs
 public import Silmaril.Logic.Milawa.RulePremises.Defs
 
 @[expose] public section
@@ -63,8 +64,8 @@ def IfBranch.valueOk : IfBranch → Bool
   | .truth _ value => value != .nil
 
 /-- Typed projection of the supported trace nodes. Constructors enforce the
-tag and ordered child count. ASSUMPTIONS carries an EqTrace and GROUND a
-natural depth in extras. NOT ignores extras. The other methods require NIL. -/
+tag and ordered child count. ASSUMPTIONS, GROUND and rule traces carry their
+typed extras. NOT ignores extras. The other methods require NIL. -/
 inductive Trace where
   | leaf (header : TraceHeader) (method : LeafMethod)
   | transitivity (header : TraceHeader) (first second : Trace)
@@ -74,12 +75,15 @@ inductive Trace where
   | negativeIf (header : TraceHeader) (arg : Term)
   | assumptions (header : TraceHeader) (extras : EqTrace.Tree)
   | ground (header : TraceHeader) (depth : Nat)
+  | unconditionalRule (app : RuleTrace.Application)
+  | conditionalRule (app : RuleTrace.Application) (children : List Trace)
   | congruence (header : TraceHeader) (kind : Congruence.Kind) (children : List Trace)
   deriving Repr
 
 def Trace.header : Trace → TraceHeader
   | .leaf h _ | .transitivity h _ _ | .weakening h _ | .specialIf h _ _ _
   | .not h _ _ | .negativeIf h _ | .assumptions h _ | .ground h _ | .congruence h _ _ => h
+  | .unconditionalRule app | .conditionalRule app _ => app.target
 
 def Trace.method : Trace → String
   | .leaf _ method => method.name
@@ -91,12 +95,18 @@ def Trace.method : Trace → String
   | .negativeIf .. => "NEGATIVE-IF"
   | .assumptions .. => "ASSUMPTIONS"
   | .ground .. => "GROUND"
+  | .unconditionalRule .. => "UREWRITE-RULE"
+  | .conditionalRule .. => "CREWRITE-RULE"
   | .congruence _ .equivByArgs _ => "EQUIV-BY-ARGS"
   | .congruence _ .lambdaEquivByArgs _ => "LAMBDA-EQUIV-BY-ARGS"
 
 def congruenceStep (header : TraceHeader) (kind : Congruence.Kind) (children : List Trace) :
     Congruence.Step :=
   ⟨kind, header, children.map Trace.header, .nil⟩
+
+def conditionalRuleStep (app : RuleTrace.Application) (children : List Trace) :
+    RuleTrace.ConditionalStep :=
+  ⟨app, children.map Trace.header⟩
 
 def Trace.formula (trace : Trace) : Formula := trace.header.formula
 
@@ -114,7 +124,7 @@ mutual
     | .transitivity _ first second | .specialIf _ _ first second =>
       mergeForced first.forced second.forced
     | .weakening _ child | .not _ child _ => child.forced
-    | .congruence _ _ children => Trace.forcedList children
+    | .congruence _ _ children | .conditionalRule _ children => Trace.forcedList children
     | _ => []
 
   def Trace.forcedList : List Trace → List Formula
@@ -163,6 +173,9 @@ mutual
     | .ground h depth, ctx => h.atbl ctx && Ground.recognizes ctx depth h.lhs h.rhs h.iffp
     | .congruence h kind children, ctx =>
       h.atbl ctx && Trace.guards children ctx && (congruenceStep h kind children).recognizes
+    | .unconditionalRule app, ctx => app.unconditionalGuard ctx
+    | .conditionalRule app children, ctx =>
+      (conditionalRuleStep app children).sourceGuard ctx && Trace.guards children ctx
 
   def Trace.guards : List Trace → Context → Bool
     | [], _ => true

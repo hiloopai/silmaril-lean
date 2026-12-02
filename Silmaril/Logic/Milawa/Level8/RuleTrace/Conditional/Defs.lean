@@ -11,25 +11,6 @@ open Level1 (Appeal)
 local infixr:65 " ⋎ " => Formula.por
 local prefix:75 "∼" => Formula.pnot
 
-/-- CREWRITE-RULE's decoded parent and ordered immediate child headers.
-The type supplies the method and two-element extras tuple. -/
-structure ConditionalStep where
-  app : Application
-  children : List TraceHeader
-  deriving Repr
-
-def hypothesisHeader (box : Hypbox) (term : Term) : TraceHeader :=
-  ⟨box, term, truthTerm, true⟩
-
-def ConditionalStep.expectedChildren (step : ConditionalStep) : List TraceHeader :=
-  step.app.hypotheses.map (hypothesisHeader step.app.target.box)
-
-/-- Matching the complete headers checks the source hypbox, mode, ordered
-instantiated LHSs and quoted T RHSs. The recursive compiler checks descendants. -/
-def ConditionalStep.sourceGuard (step : ConditionalStep) (ctx : Context) : Bool :=
-  step.app.sourceGuard ctx && (step.children == step.expectedChildren) &&
-    step.children.all (·.atbl ctx)
-
 /-- Exact source RW.CREWRITE-RULE-LEMMA. -/
 def hypothesisSchema : Formula :=
   let x := Term.var "X"
