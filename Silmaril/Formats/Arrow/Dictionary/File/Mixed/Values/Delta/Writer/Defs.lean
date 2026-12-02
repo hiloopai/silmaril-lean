@@ -76,7 +76,7 @@ def checkUpdate (limits : File.Limits) (fields : List Field) (kinds : List (Int 
 
 /-- Validate the entire footer plan and debit all budgets before packing
 frames or constructing the final dictionaries. -/
-def prepare (limits : Limits) (input : Input) : Except Error (List RecordPlan) := do
+def prepareWithWork (limits : Limits) (input : Input) : Except Error (List RecordPlan × Nat) := do
   let ipc := limits.many.file.ipc
   let shared := streamLimits limits.many
   let schema ← (prepareSchema shared input.columns).mapError .shape
@@ -104,7 +104,10 @@ def prepare (limits : Limits) (input : Input) : Except Error (List RecordPlan) :
   let (plans, checked) ← (prepareRecordList shared (fields.map physical) input.records 0 budget).mapError
     (.shape ∘ .shape)
   if limits.many.file.wireBytes - checked.wire ≥ 2^63 then throw (.shape (.shape layoutError))
-  return plans
+  return (plans, checked.work)
+
+def prepare (limits : Limits) (input : Input) : Except Error (List RecordPlan) :=
+  (prepareWithWork limits input).map Prod.fst
 
 def expectedRecords (bindings : List Binding) (records : List (List RecordColumn)) :
     Except Stream.Mixed.Values.Writer.Error (List Batch) :=

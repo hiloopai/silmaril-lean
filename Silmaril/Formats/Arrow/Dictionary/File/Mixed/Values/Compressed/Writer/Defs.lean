@@ -45,17 +45,15 @@ structure Framing (State Error : Type) where
   wireLeft : State → Nat
   encode : Arrow.Limits → Many.BlockRole → State → FramePlan → Except Error (FileWriter.RecordFrame × State)
 
-/-- Reserve both Schema copies and the footer vectors. Encode bases in
-schema order, then records in caller order, and use the measured frame
-extents to assemble the file. -/
-def assemble {σ ε : Type} (framing : Framing σ ε) (limits : Values.Limits)
-    (input : Input) (plans : List RecordPlan) : Except ε Assembly := do
-  let fields := input.fields
-  let bases := basesOf input.columns
+/-- Reserve both Schema copies and the footer vectors, then emit dictionaries
+and records in their supplied vector orders using measured frame extents. -/
+def assembleUsing {σ ε δ : Type} (framing : Framing σ ε) (limits : Values.Limits)
+    (encodeDictionary : Arrow.Limits → Nat → σ → δ → Except ε (FileWriter.RecordFrame × σ))
+    (fields : List MixedValueField) (dictionaries : List δ) (plans : List RecordPlan) : Except ε Assembly := do
   let ipc := (Many.narrow limits fields.length).ipc
   let payloadSize := schemaPayloadSize fields + schemaFeatureExtra
   let schemaSize := 48 + payloadSize
-  let footerSize := footerSizeFor payloadSize bases.length plans.length
+  let footerSize := footerSizeFor payloadSize dictionaries.length plans.length
   (checkMetadataSize ipc schemaSize).mapError framing.metadataError
   (checkMetadataSize ipc footerSize).mapError framing.metadataError
   let capacity := min limits.file.wireBytes (2^63 - 1)
@@ -63,11 +61,11 @@ def assemble {σ ε : Type} (framing : Framing σ ε) (limits : Values.Limits)
   if capacity < overhead then throw (framing.wireLimit overhead capacity)
   let mut state := framing.initial (capacity - overhead)
   let mut dictionaryBytes := limits.dictionaryBytes
-  let mut encodedBases := []
-  for ((id, values), n) in bases.zipIdx do
-    let baseIpc := { ipc with bodyBytes := min ipc.bodyBytes dictionaryBytes }
-    let (encoded, next) ← framing.encode baseIpc (.dictionary n) state (.base id values)
-    encodedBases := encoded :: encodedBases
+  let mut encodedDictionaries := []
+  for (update, n) in dictionaries.zipIdx do
+    let dictionaryIpc := { ipc with bodyBytes := min ipc.bodyBytes dictionaryBytes }
+    let (encoded, next) ← encodeDictionary dictionaryIpc n state update
+    encodedDictionaries := encoded :: encodedDictionaries
     dictionaryBytes := dictionaryBytes - encoded.bodyLength
     state := next
   let mut encodedRecords := []
@@ -79,9 +77,15 @@ def assemble {σ ε : Type} (framing : Framing σ ε) (limits : Values.Limits)
   let schema := frame (MetadataWriter.Wire.messagePrefix 1 60 0 ++ payload) KBytes.empty
   if schema.len ≠ 8 + schemaSize then throw framing.mismatch
   let plan := assembleFramesUsing 12 schema payload (Lz4MixedValueFileFooter.mk true fields)
-    encodedBases.reverse encodedRecords.reverse
+    encodedDictionaries.reverse encodedRecords.reverse
   if plan.footerLength ≠ footerSize || plan.bytes.len ≠ capacity - framing.wireLeft state then
     throw framing.mismatch
   return plan
+
+def assemble {σ ε : Type} (framing : Framing σ ε) (limits : Values.Limits)
+    (input : Input) (plans : List RecordPlan) : Except ε Assembly :=
+  assembleUsing framing limits
+    (fun ipc n state (id, values) => framing.encode ipc (.dictionary n) state (.base id values))
+    input.fields (basesOf input.columns) plans
 
 end Silmaril.Formats.Arrow.Dictionary.File.Mixed.Values.Compressed.Writer
