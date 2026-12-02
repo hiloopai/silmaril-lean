@@ -120,6 +120,18 @@ private def Prepared.readPieces (prepared : Prepared binding limits policy decod
   let parts ← plan.mapM prepared.readPiece
   return ⟨parts.flatMap Result.slots, parts.flatMap Result.decodedPages⟩
 
+/-- Preflight charge for visiting all original page entries for each request. -/
+def planningWork (pages : List OffsetIndex.Entry) (windows : List Window) : Nat :=
+  windows.length * (1 + pages.length)
+
+/-- Charge a scheduled decoder call for its original slots and body sizes. -/
+def scheduledWork (plans : List (List Piece)) : Nat :=
+  plans.foldl (fun total plan => plan.foldl (fun total piece => total + piece.work) total) 0
+
+/-- The same planning and body charge used by the prepared reader. -/
+def queryWork (pages : List OffsetIndex.Entry) (windows : List Window) : Nat :=
+  planningWork pages windows + scheduledWork (windows.map fun window => pieces window 0 pages)
+
 /-- Charge planning across every request, then charge every scheduled body
 using its original physical and decoded sizes and slot count. Repeated
 requests spend their own budget. All checks precede body callbacks. -/
@@ -127,13 +139,13 @@ def Prepared.read (prepared : Prepared binding limits policy decode group)
     (budget : Limits) (windows : List Window) : Except (Error ε) (List (Result α)) := do
   if budget.maxWindows < windows.length then
     throw (.windowLimit budget.maxWindows windows.length)
-  let planning := windows.length * (1 + prepared.pages.length)
+  let planning := planningWork prepared.pages windows
   if budget.maxWork < planning then throw (.workLimit budget.maxWork planning)
   windows.zipIdx.forM fun (window, request) =>
     let stop := window.offset + window.length
     if prepared.rowCount < stop then throw (.bounds request window.offset stop prepared.rowCount) else pure ()
   let plans := windows.map fun window => pieces window 0 prepared.pages
-  let work := plans.foldl (fun total plan => plan.foldl (fun total piece => total + piece.work) total) planning
+  let work := planning + scheduledWork plans
   if budget.maxWork < work then throw (.workLimit budget.maxWork work)
   plans.mapM prepared.readPieces
 

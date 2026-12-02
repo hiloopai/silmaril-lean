@@ -3,6 +3,7 @@ module
 public import Silmaril.Formats.Parquet.ColumnIndex.Signed.Pruning.Defs
 import all Silmaril.Formats.Parquet.ColumnIndex.Signed.Pruning.Defs
 import Silmaril.Formats.Parquet.ColumnIndex.Signed.Thms
+import all Silmaril.Formats.Parquet.OffsetIndex.Defs
 import Silmaril.Formats.Parquet.FlatProjection.Events.Logical.Int32.Thms
 import Silmaril.Formats.Parquet.Snapshot.FlatInt32.Pruning.Thms
 import Silmaril.Formats.Parquet.Reader.Thms
@@ -114,5 +115,98 @@ theorem scan_equivalent (checked : Checked limits binding group)
     projection (int32Predicate ⟨0, comparison, value⟩) safe
   exact pruning.symm.trans
     (Arrow.Events.EventStream.Equivalent.scan complete projection (int32Predicate ⟨0, comparison, value⟩))
+
+private theorem flatRows_count {header : Parquet.Page.Header} {count : Nat}
+    (rows : Parquet.OffsetIndex.FlatRows header.kind count) : Parquet.FlatColumn.pageSlots header = count := by
+  unfold Parquet.FlatColumn.pageSlots
+  generalize header.kind = kind at rows ⊢
+  cases rows with
+  | v1 => rfl
+  | v2 _ counts _ => exact counts
+
+private theorem filter_retained_aux {β : Type} (comparison : Comparison) (value : Int32)
+    (rows : List β) (extract : β → Option Int32) {start stop ordinal : Nat}
+    {count : Nat → Option Int} {claims : List Parquet.ColumnIndex.Claim}
+    {entries : List Parquet.OffsetIndex.Entry} {decoded : List Slots} {bounds : List (Option Bounds)}
+    {metadata : Parquet.Footer.ColumnMetadata}
+    (partition : Parquet.OffsetIndex.Partition start stop entries)
+    (original : List.Forall₂
+      (Parquet.FlatColumn.CallbackWire (decodePage limits.scalar layout) binding.leaf metadata snapshot.bytes)
+      (entries.map Parquet.OffsetIndex.Entry.frame) decoded)
+    (verified : PagesValid count ordinal claims decoded bounds)
+    (aligned : (rows.drop start).map extract = decoded.flatten) :
+    let query : Query := ⟨0, comparison, value⟩
+    let passes := fun row => ((extract row).map (comparison.test · value)).getD false
+    (((entries.zip bounds).zipIdx ordinal).filter (keep query)).flatMap (fun page =>
+      ((rows.drop page.1.1.location.firstRow).take page.1.1.rowCount).filter passes) =
+      (rows.drop start).filter passes := by
+  dsimp
+  induction partition generalizing ordinal claims decoded bounds with
+  | nil row =>
+    cases original
+    cases verified
+    have empty : rows.drop row = [] := List.map_eq_nil_iff.mp aligned
+    simp [empty]
+  | @cons start stop entry rest first positive shape offset size partition ih =>
+    change List.Forall₂ _ (entry.frame :: rest.map Parquet.OffsetIndex.Entry.frame) decoded at original
+    cases original with
+    | @cons _ slots _ pages wire tail =>
+      cases verified with
+      | @cons _ _ _ _ _ bound _ valid verified =>
+        have rowCount : Parquet.FlatColumn.pageSlots entry.frame.value = entry.rowCount := flatRows_count shape
+        have length : slots.length = entry.rowCount := wire.2.trans rowCount
+        have head : ((rows.drop start).take entry.rowCount).map extract = slots := by
+          rw [List.map_take, aligned, List.flatten_cons, ← length, List.take_left]
+        have dropped : rows.drop entry.rowStop = (rows.drop start).drop entry.rowCount := by
+          simp [Parquet.OffsetIndex.Entry.rowStop, first, List.drop_drop]
+        have restMatch : (rows.drop entry.rowStop).map extract = pages.flatten := by
+          rw [dropped, List.map_drop, aligned, List.flatten_cons, ← length, List.drop_left]
+        have restEq := ih tail verified restMatch
+        have split := List.take_append_drop entry.rowCount (rows.drop start)
+        rw [← dropped] at split
+        have full := congrArg (List.filter fun row =>
+          ((extract row).map (comparison.test · value)).getD false) split
+        rw [List.filter_append] at full
+        simp only [List.zip_cons_cons, List.zipIdx_cons, List.filter_cons]
+        cases kept : keep ⟨0, comparison, value⟩ ((entry, bound), ordinal) with
+        | true =>
+          simp only [ite_true, List.flatMap_cons, first]
+          rw [restEq]
+          exact full
+        | false =>
+          have excluded : ((rows.drop start).take entry.rowCount).filter (fun row =>
+              ((extract row).map (comparison.test · value)).getD false) = [] := by
+            apply List.filter_eq_nil_iff.mpr
+            intro row member
+            have slot : extract row ∈ slots := head ▸ List.mem_map.mpr ⟨row, member, rfl⟩
+            cases selected : extract row with
+            | none => simp
+            | some n =>
+              have reject := rejected (name := name) comparison value valid entry ordinal kept
+                (fun _ => some (.int32 n)) (List.mem_map.mpr ⟨some n, selected ▸ slot, rfl⟩)
+              rw [int32Predicate_present ⟨0, comparison, value⟩ _ ⟨0, Nat.zero_lt_one⟩
+                rfl rfl n rfl] at reject
+              simpa using reject
+          simp only [Bool.false_eq_true, ite_false]
+          rw [restEq]
+          simpa only [excluded, List.nil_append] using full
+
+theorem filter_retained (checked : Checked limits binding group)
+    (comparison : Comparison) (value : Int32) {β : Type}
+    (rows : List β) (extract : β → Option Int32) {slots : Slots}
+    (full : readFull limits binding group = .ok slots) (aligned : rows.map extract = slots) :
+    let passes := fun row => ((extract row).map (comparison.test · value)).getD false
+    ((checked.retainedPages comparison value).flatMap (fun item =>
+      (rows.drop item.2.location.firstRow).take item.2.rowCount)).filter passes = rows.filter passes := by
+  obtain ⟨actual, fullOk, indexed, signed⟩ := checked.certified
+  have same := Except.ok.inj (full.symm.trans fullOk)
+  subst actual
+  obtain ⟨_, column, _, _, _, pages, evidence, original, flat, verified⟩ :=
+    verified_of_checks full indexed signed
+  rw [flat] at aligned
+  have kept := filter_retained_aux (limits := limits) (binding := binding) (metadata := column.metadata)
+    comparison value rows extract evidence.offsets.rows original verified.1 (by simpa using aligned)
+  simpa only [Checked.retainedPages, Checked.pages, List.filter_flatMap, List.flatMap_map, Function.comp_def,
+    List.drop_zero] using kept
 
 end Silmaril.Proofs.Formats.Parquet.ColumnIndex.Signed.Pruning

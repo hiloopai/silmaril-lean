@@ -42,10 +42,9 @@ and that successful callback ordinals follow the selected pieces.
 considered. Preparation pays the complete column decode and the header
 walk. Repeat-query savings are body decodes on captured bytes.
 
-This slice supplies the per-column prerequisite. The mixed Events
-composition still needs a single typed certificate for ordered columns,
-aggregate budgets across those columns, and a proof connecting the shared
-filter/project outcome over the retained windows to the full mixed group.
+The prepared mixed query composes these plans for one Int32 predicate
+column and one UTF-8 field under an aggregate budget.
+[Mixed selective query](parquet-mixed-selective-query.md)
 
 [Generic plan](../../Silmaril/Formats/Parquet/FlatColumn/Window/Selective/Defs.lean) ·
 [Lean laws](../../Silmaril/Formats/Parquet/FlatColumn/Window/Selective/Thms.lean) ·
