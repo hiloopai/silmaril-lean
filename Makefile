@@ -193,6 +193,7 @@ CHECK_TARGETS += +Silmaril.Semantics.TranslationCeiling.Thms +Silmaril.Logic.Ins
 CHECK_TARGETS += +Silmaril.Elf.Corpus.SqliteLeaves.TranslationCeiling.Checks
 CHECK_TARGETS += +Silmaril.Proofs.Semantics.PureCallEvidence.Examples
 CHECK_TARGETS += +Silmaril.Logic.ACL2.X86Run.Thms
+CHECK_TARGETS += +Silmaril.Logic.ACL2.X86Run.WithStep.CachedAddressResult.Tests
 CHECK_TARGETS += +Silmaril.Logic.ACL2.X86Run.Standard.Tests
 CHECK_TARGETS += +Silmaril.Logic.ACL2.X86Run.WithStep.AddressModeDispatch.Tests
 CHECK_TARGETS += +Silmaril.Logic.ACL2.X86Run.Status.Tests
@@ -264,6 +265,9 @@ check:
 	$(PYTHON) -I scripts/check-wasm-sim.py
 	$(PYTHON) -B tools/acl2-x86isa/check_x86_run.py --compare
 	$(PYTHON) -B tests/acl2/check_x86_run.py
+	$(if $(filter +Silmaril.Logic.ACL2.X86Run.WithStep.CachedAddressResult.Tests,$(CHECK_TARGETS)), \
+		$(PYTHON) -I tools/acl2-x86isa/check_cached_address_result.py && \
+		$(PYTHON) -I tests/acl2/check_cached_address_result.py)
 	$(PYTHON) -B tools/acl2-x86isa/check_status_accessors.py --compare
 	$(PYTHON) -B tests/acl2/check_status_accessors.py
 	$(if $(filter +Silmaril.Logic.ACL2.X86Run.WithStep.AddressModeDispatch.Tests,$(CHECK_TARGETS)), \
