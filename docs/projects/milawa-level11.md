@@ -145,14 +145,14 @@ validate their ccsteps in the selected world and lower through the Level 8
 `RW.CCSTEP-LIST-BLDR` contract, with an optional residual followed by the
 exact deduplicated forced-goal vector. The restricted Level 8 port covers
 typed `FAIL`, `BETA-REDUCTION` and `FORCE` leaves and the corresponding
-CCStep cases. General trace and CCStep validation, world recomputation and
-the full forced-goal clausification bridge remain open. The staged
-Levels 9–10 work provides `PlanPremises.bind_exact` and `bind_spec` for
-an optional residual followed by ordered forced proofs,
+CCStep cases. General trace and CCStep validation and world recomputation
+remain open. The staged Levels 9–10 work provides `PlanPremises.bind_exact`
+and `bind_spec` for an optional residual followed by ordered forced proofs,
 `restoreForced_ok` for restored occurrences, and
 `atomicForcedClause` with `lowerAtomicForcedList_spec` for atomic
-forced-clause vectors. A Level 11 rewrite caller still needs the
-untouched-tail and per-plan partitions. Split derivations and the
+forced-clause vectors. The Level 11 handoff supplies live-world selection,
+the general singleton clausification bridge, and the untouched-tail and
+per-plan partitions. Split derivations and the
 independent induction module can use the same checked goal-vector
 boundary. The cumulative
 `level11.step-okp` also delegates other
