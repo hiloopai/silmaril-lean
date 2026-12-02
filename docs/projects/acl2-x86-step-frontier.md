@@ -1,7 +1,7 @@
 # Checked bindings for the logical x86 step frontier
 
 `Silmaril.Logic.ACL2.X86Run.WithStep.Frontier.machineBindings` takes a total
-interpretation of 12 remaining declarations. It completes the original
+interpretation of 11 remaining declarations. It completes the original
 33-entry interpretation before supplying it to the existing step/run
 composition. The checked step body and the run's recursive admission are
 reused in the same admitted model.
@@ -29,6 +29,7 @@ reused in the same admitted model.
 | `X86ISA::PREFIXES->NUM$INLINE` | 1 | Count field of the fixed-width object |
 | `X86ISA::PREFIXES->NXT$INLINE` | 1 | Next-byte field of the fixed-width object |
 | `X86ISA::RIP` | 1 | Total persistent signed 48-bit RIP reader with zero as its default |
+| `X86ISA::SELECT-ADDRESS-SIZE$INLINE` | 3 | Total width selection using mode, override, and the checked CS.D projection |
 | `X86ISA::X86-DECODE-SIB-P` | 2 | Total predicate over the fixed ModR/M fields and the ACL2 address-size flag |
 
 The resolver delegates `MV-NTH`, `EQL`, and `NOT` to the checked
@@ -86,9 +87,14 @@ Each packed setter agrees with its own translated wrapper. The four proofs
 share the total `PART-INSTALL-WIDTH-LOW` equation and its per-bit update law.
 [Packed setter equations and precise layouts](acl2-x86-packed-prefix-setters.md)
 
-`installed_exact` checks the twenty-one pairs in the table against the pinned
-step frontier. `remaining_entries_exact` lists the precise 12 pairs left
-after installing the four packed setters on the 16-root frontier.
+`selectAddressSize_agrees` checks the translated width selector on every
+standard object. The non-64-bit branch uses the checked persistent indexed
+read and fixed-width projection of CS.D.
+[Pinned branch and record equations](acl2-x86-address-size.md)
+
+`installed_exact` checks the twenty-two pairs in the table against the pinned
+step frontier. `remaining_entries_exact` lists the precise 11 pairs left
+after installing the address-size selector on the 12-root frontier.
 `remaining_iff` relates the remaining arity declarations to the original
 manifest with the installed pairs removed. `extend_of_remaining` preserves
 the supplied interpretation of each remaining entry.
@@ -97,7 +103,7 @@ the supplied interpretation of each remaining entry.
 [Frontier theorems][thms]
 
 The step defining equation, the original recursive run equation, and the
-exported `X86-RUN-HALTED` sentence hold for any interpretation of the 12
+exported `X86-RUN-HALTED` sentence hold for any interpretation of the 11
 remaining entries in the same specialized model. Those entries include
 `X86ISA::GET-PREFIXES` and dispatcher calls. Their
 semantics, execution and raw stobj correspondence are outside this slice.

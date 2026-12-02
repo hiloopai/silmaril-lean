@@ -28,6 +28,25 @@ private def evexByte0Symbol : X86Step.frontier.Symbol 2 := ⟨PackedSetters.evex
 private def evexByte1Symbol : X86Step.frontier.Symbol 2 := ⟨PackedSetters.evexByte1Name, by decide⟩
 private def vexByte0Symbol : X86Step.frontier.Symbol 2 := ⟨PackedSetters.vexByte0Name, by decide⟩
 private def vexByte1Symbol : X86Step.frontier.Symbol 2 := ⟨PackedSetters.vexByte1Name, by decide⟩
+private def addressSizeSymbol : X86Step.frontier.Symbol 3 := ⟨AddressSize.selectName, by decide⟩
+
+example (bindings : Bindings) :
+    AddressSize.Source.observations.all (fun (mode, override, state, attr, d, result) =>
+      decide (AddressSize.segmentAttribute (.integer 1) state = attr ∧ AddressSize.descriptorD attr = d ∧
+        extend bindings addressSizeSymbol ![mode, override, state] = result)) = true := by
+  change AddressSize.Source.observations.all (fun (mode, override, state, attr, d, result) =>
+    decide (AddressSize.segmentAttribute (.integer 1) state = attr ∧ AddressSize.descriptorD attr = d ∧
+      AddressSize.select mode override state = result)) = true
+  decide +kernel
+
+example : AddressSize.Source.projectionObservations.all (fun (attr, d) =>
+    decide (AddressSize.descriptorD attr = d)) = true := by decide +kernel
+
+example : (fixedBinding ⟨"ACL2", "SELECT-ADDRESS-SIZE$INLINE"⟩ 3).isNone = true := rfl
+example : (fixedBinding ⟨"X86ISA", "SELECT-ADDRESS-SIZE"⟩ 3).isNone = true := rfl
+example : (fixedBinding AddressSize.selectName 2).isNone = true := rfl
+example : (fixedBinding ⟨"X86ISA", "SEG-HIDDEN-ATTRI"⟩ 2).isNone = true := rfl
+example : remaining.arity AddressSize.selectName = none := by decide
 
 example (bindings : Bindings) :
     PackedSetters.Source.observations.all (fun (value, packed, e0, e1, v0, v1) =>
@@ -204,7 +223,7 @@ run_elab do
     ``extend_of_fixed, ``extend_of_remaining, ``fault_agrees, ``ms_agrees, ``appView_agrees, ``enablePeripherals_agrees, ``handleExceptions_agrees, ``inhibitInterrupts_agrees, ``inhibitWriter_agrees, ``msWriter_agrees,
     ``partSelectLowHigh_agrees, ``prefixesAdr_agrees, ``prefixesNum_agrees, ``prefixesNxt_agrees, ``rip_agrees,
     ``sib_agrees, ``evexByte0_agrees, ``evexByte1_agrees, ``vexByte0_agrees, ``vexByte1_agrees,
-    ``step_defining_equation, ``run_equation_holds, ``halted_holds]
+    ``selectAddressSize_agrees, ``step_defining_equation, ``run_equation_holds, ``halted_holds]
   let reader := #[
     ``Status.appView,
     ``Status.persistentRead,
@@ -252,7 +271,12 @@ run_elab do
     ``PackedSetters.evexFix_equation, ``PackedSetters.vexFix_equation, ``PackedSetters.partInstall_equation,
     ``PackedSetters.logmask_equation, ``PackedSetters.ifix_equation, ``PackedSetters.nfix_equation,
     ``Object.logmask_eq, ``Object.partInstallWidthLow_testBit, ``Object.fixedWidthUpdate_testBit]
-  let audited := declarations ++ reader ++ booleanReaders ++ update ++ writer ++ msWriter ++ rip ++ sib ++ packed
+  let addressSize := #[``AddressSize.select, ``AddressSize.select_equation, ``AddressSize.select_cases,
+    ``AddressSize.select_of_rejected, ``AddressSize.segmentAttribute_equation,
+    ``AddressSize.segmentAttributeA_equation, ``AddressSize.segmentAttribute_of_rejected,
+    ``AddressSize.descriptorD_equation, ``AddressSize.descriptorFix_equation,
+    ``AddressSize.descriptorD_of_noninteger, ``AddressSize.numericEqual_equation]
+  let audited := declarations ++ reader ++ booleanReaders ++ update ++ writer ++ msWriter ++ rip ++ sib ++ packed ++ addressSize
   for declaration in audited do
     for axiomName in ← Lean.collectAxioms declaration do
       unless allowed.contains axiomName do

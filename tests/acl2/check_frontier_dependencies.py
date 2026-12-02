@@ -9,6 +9,7 @@ import sys
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools/acl2-x86isa"))
 import check_sib_predicate as sib
 import check_packed_prefix_setters as packed
+import check_address_size as address_size
 from check_frontier_dependencies import AUDIT, check, encode, read_audit, root_selection
 
 
@@ -92,7 +93,21 @@ def test_packed_setters():
     ], "packed setter", "packed setter fixture digest")
 
 
+def test_address_size():
+    check_source_mutations(address_size, [
+        ("selector package", ("definitions", 0, 0, 0, 1), "ACL2", "address-size declaration identity"),
+        ("mode case literal", ("definitions", 0, 1, 1, 2, 1), 1, "SELECT-ADDRESS-SIZE$INLINE"),
+        ("CS read index", ("definitions", 0, 1, 3, 1, 1, 1), 2, "SELECT-ADDRESS-SIZE$INLINE"),
+        ("override binder", ("definitions", 0, 1, 3, 0, 1, 1, 2), "OTHER", "SELECT-ADDRESS-SIZE$INLINE"),
+        ("reader logical target", ("definitions", 1, 1, 0, 2), "SEG-HIDDEN-LIMITI$A", "SEG-HIDDEN-ATTRI"),
+        ("XR field key", ("definitions", 2, 1, 1, 1, 2), "SEG-HIDDEN-LIMIT", "SEG-HIDDEN-ATTRI$A"),
+        ("D bit offset", ("definitions", 3, 1, 0, 2, 3, 1), 9, "ATTRIBUTESBITS->D$INLINE"),
+        ("descriptor fix width", ("definitions", 4, 1, 1, 1), 8, "ATTRIBUTESBITS-FIX"),
+    ], "address-size", "address-size fixture digest")
+
+
 if __name__ == "__main__":
     main()
     test_sib()
     test_packed_setters()
+    test_address_size()

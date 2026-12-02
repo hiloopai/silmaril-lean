@@ -5,6 +5,7 @@ public import Silmaril.Logic.ACL2.X86Run.Status.MsWriter.Defs
 public import Silmaril.Logic.ACL2.X86Run.Status.Rip.Defs
 public import Silmaril.Logic.ACL2.X86Run.WithStep.Sib.Defs
 public import Silmaril.Logic.ACL2.X86Run.WithStep.PackedSetters.Defs
+public import Silmaril.Logic.ACL2.X86Run.WithStep.AddressSize.Defs
 public import Silmaril.Logic.ACL2.Standard.BitSelection.Defs
 public import Silmaril.Logic.ACL2.Standard.FixedWidth.Defs
 public import Silmaril.Logic.ACL2.Standard.Pure.Defs
@@ -51,6 +52,7 @@ def fixedBinding (name : Name) (arity : Nat) : Option ((Fin arity â†’ Object) â†
     else Pure.binding name 2
   | 3 =>
     if name = partSelectLowHighName then some (fun args => (args 0).partSelectLowHigh (args 1) (args 2))
+    else if name = AddressSize.selectName then some (fun args => AddressSize.select (args 0) (args 1) (args 2))
     else Pure.binding name 3
   | k => Pure.binding name k
 
