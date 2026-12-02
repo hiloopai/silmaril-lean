@@ -29,6 +29,31 @@ private def evexByte1Symbol : X86Step.frontier.Symbol 2 := ⟨PackedSetters.evex
 private def vexByte0Symbol : X86Step.frontier.Symbol 2 := ⟨PackedSetters.vexByte0Name, by decide⟩
 private def vexByte1Symbol : X86Step.frontier.Symbol 2 := ⟨PackedSetters.vexByte1Name, by decide⟩
 private def addressSizeSymbol : X86Step.frontier.Symbol 3 := ⟨AddressSize.selectName, by decide⟩
+private def operationModeSymbol : X86Step.frontier.Symbol 1 := ⟨OperationMode.modeName, by decide⟩
+
+example (bindings : Bindings) :
+    OperationMode.Source.observations.all (fun (state, efer, cs, mode64, result) =>
+      decide (OperationMode.msr (.integer 0) state = efer ∧ AddressSize.segmentAttribute (.integer 1) state = cs ∧
+        OperationMode.mode64 state = mode64 ∧ extend bindings operationModeSymbol (fun _ => state) = result)) =
+      true := by
+  change OperationMode.Source.observations.all (fun (state, efer, cs, mode64, result) =>
+    decide (OperationMode.msr (.integer 0) state = efer ∧ AddressSize.segmentAttribute (.integer 1) state = cs ∧
+      OperationMode.mode64 state = mode64 ∧ OperationMode.mode state = result)) = true
+  decide +kernel
+
+example : OperationMode.Source.projectionObservations.all (fun (input, n12, csL, lma) =>
+    decide (OperationMode.n12 input = n12 ∧ OperationMode.descriptorL input = csL ∧
+      OperationMode.eferLma input = lma)) = true := by decide +kernel
+
+example : OperationMode.Source.readObservations.all (fun (index, state, expected) =>
+    decide (OperationMode.msr index state = expected)) = true := by decide +kernel
+
+example : (fixedBinding ⟨"ACL2", "X86-OPERATION-MODE"⟩ 1).isNone = true := rfl
+example : (fixedBinding ⟨"X86ISA", "X86-OPERATION-MODE$INLINE"⟩ 1).isNone = true := rfl
+example : (fixedBinding OperationMode.modeName 2).isNone = true := rfl
+example : (fixedBinding ⟨"X86ISA", "64-BIT-MODEP"⟩ 1).isNone = true := rfl
+example : (fixedBinding ⟨"X86ISA", "MSRI"⟩ 2).isNone = true := rfl
+example : remaining.arity OperationMode.modeName = none := by decide
 
 example (bindings : Bindings) :
     AddressSize.Source.observations.all (fun (mode, override, state, attr, d, result) =>
@@ -223,7 +248,8 @@ run_elab do
     ``extend_of_fixed, ``extend_of_remaining, ``fault_agrees, ``ms_agrees, ``appView_agrees, ``enablePeripherals_agrees, ``handleExceptions_agrees, ``inhibitInterrupts_agrees, ``inhibitWriter_agrees, ``msWriter_agrees,
     ``partSelectLowHigh_agrees, ``prefixesAdr_agrees, ``prefixesNum_agrees, ``prefixesNxt_agrees, ``rip_agrees,
     ``sib_agrees, ``evexByte0_agrees, ``evexByte1_agrees, ``vexByte0_agrees, ``vexByte1_agrees,
-    ``selectAddressSize_agrees, ``step_defining_equation, ``run_equation_holds, ``halted_holds]
+    ``selectAddressSize_agrees, ``operationMode_agrees,
+    ``step_defining_equation, ``run_equation_holds, ``halted_holds]
   let reader := #[
     ``Status.appView,
     ``Status.persistentRead,
@@ -276,7 +302,13 @@ run_elab do
     ``AddressSize.segmentAttributeA_equation, ``AddressSize.segmentAttribute_of_rejected,
     ``AddressSize.descriptorD_equation, ``AddressSize.descriptorFix_equation,
     ``AddressSize.descriptorD_of_noninteger, ``AddressSize.numericEqual_equation]
-  let audited := declarations ++ reader ++ booleanReaders ++ update ++ writer ++ msWriter ++ rip ++ sib ++ packed ++ addressSize
+  let operationMode := #[``OperationMode.mode, ``OperationMode.mode64, ``OperationMode.mode_equation,
+    ``OperationMode.mode64_equation, ``OperationMode.mode_cases, ``OperationMode.mode_of_rejected,
+    ``OperationMode.msr, ``OperationMode.msr_equation, ``OperationMode.msrA_equation,
+    ``OperationMode.msr_of_rejected, ``OperationMode.n12_equation, ``OperationMode.descriptorL_equation,
+    ``OperationMode.eferFix_equation, ``OperationMode.eferLma_equation]
+  let audited := declarations ++ reader ++ booleanReaders ++ update ++ writer ++ msWriter ++ rip ++
+    sib ++ packed ++ addressSize ++ operationMode
   for declaration in audited do
     for axiomName in ← Lean.collectAxioms declaration do
       unless allowed.contains axiomName do

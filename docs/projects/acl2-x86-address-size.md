@@ -38,13 +38,12 @@ objects.
 The only removed binding is
 `X86ISA::SELECT-ADDRESS-SIZE$INLINE/3`, taking the frontier from 12 to
 11. The step and run equations and `X86-RUN-HALTED` retain the
-all-object domain with the other bindings supplied. `X86-OPERATION-MODE/1`
-still requires `64-BIT-MODEP`. That path shares the segment-attribute
-reader, and it also needs `MSRI`, the 12-bit fix, and the CS.L and
-IA32_EFER.LMA projections. The present proof covers the selector and
-its reader and D projection. Instruction execution and raw stobj
-correspondence remain outside its scope.
-[Exact Lean frontier][frontier] · [Mode predicate][mode]
+all-object domain with the other bindings supplied. The selector proof
+covers the reader and D projection. The subsequent logical mode query
+reuses the reader and checks `MSRI`, the 12-bit fix, and the CS.L and
+IA32_EFER.LMA projections. Instruction execution and raw stobj
+correspondence remain outside these proofs.
+[Exact Lean frontier][frontier] · [Mode query](acl2-x86-operation-mode.md)
 
 ## Reproduce
 
@@ -69,7 +68,6 @@ python3 -I tools/acl2-x86isa/check_closure_dependencies.py --lean
 [select]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/x86isa/machine/decoding-and-spec-utils.lisp#L783
 [state]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/x86isa/machine/state.lisp#L377
 [descriptor]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/x86isa/utils/segmentation-structures.lisp#L164
-[mode]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/x86isa/machine/modes.lisp#L80
 [fixture]: ../../corpus/acl2/x86-address-size/acl2-8.7.json
 [thms]: ../../Silmaril/Logic/ACL2/X86Run/WithStep/AddressSize/Thms.lean
 [frontier]: ../../Silmaril/Logic/ACL2/X86Run/WithStep/Frontier/Thms.lean

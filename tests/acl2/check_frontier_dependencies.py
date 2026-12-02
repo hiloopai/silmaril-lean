@@ -10,6 +10,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools/acl2-x86isa"
 import check_sib_predicate as sib
 import check_packed_prefix_setters as packed
 import check_address_size as address_size
+import check_operation_mode as operation_mode
 from check_frontier_dependencies import AUDIT, check, encode, read_audit, root_selection
 
 
@@ -106,8 +107,24 @@ def test_address_size():
     ], "address-size", "address-size fixture digest")
 
 
+def test_operation_mode():
+    check_source_mutations(operation_mode, [
+        ("mode package", ("definitions", 0, 0, 0, 1), "ACL2", "operation-mode declaration identity"),
+        ("compatibility literal", ("definitions", 0, 1, 0, 2, 3, 1), 2, "X86-OPERATION-MODE"),
+        ("EFER index", ("definitions", 1, 1, 1, 1, 1, 1), 1, "64-BIT-MODEP"),
+        ("CS index", ("definitions", 1, 1, 0, 2, 0, 2, 1, 1, 1), 0, "64-BIT-MODEP"),
+        ("MSRI target", ("definitions", 2, 1, 0, 2), "SEG-HIDDEN-ATTRI$A", "MSRI"),
+        ("XR field key", ("definitions", 3, 1, 1, 1, 2), "MS", "MSRI$A"),
+        ("N12 width", ("definitions", 4, 1, 1, 1), 16, "N12$INLINE"),
+        ("CS.L offset", ("definitions", 5, 1, 0, 2, 3, 1), 10, "ATTRIBUTESBITS->L$INLINE"),
+        ("LMA offset", ("definitions", 6, 1, 0, 2, 3, 1), 8, "IA32_EFERBITS->LMA$INLINE"),
+        ("EFER fix width", ("definitions", 7, 1, 1, 1), 64, "IA32_EFERBITS-FIX$INLINE"),
+    ], "operation-mode", "operation-mode fixture digest")
+
+
 if __name__ == "__main__":
     main()
     test_sib()
     test_packed_setters()
     test_address_size()
+    test_operation_mode()

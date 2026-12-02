@@ -1,7 +1,7 @@
 # Checked bindings for the logical x86 step frontier
 
 `Silmaril.Logic.ACL2.X86Run.WithStep.Frontier.machineBindings` takes a total
-interpretation of 11 remaining declarations. It completes the original
+interpretation of 10 remaining declarations. It completes the original
 33-entry interpretation before supplying it to the existing step/run
 composition. The checked step body and the run's recursive admission are
 reused in the same admitted model.
@@ -31,6 +31,7 @@ reused in the same admitted model.
 | `X86ISA::RIP` | 1 | Total persistent signed 48-bit RIP reader with zero as its default |
 | `X86ISA::SELECT-ADDRESS-SIZE$INLINE` | 3 | Total width selection using mode, override, and the checked CS.D projection |
 | `X86ISA::X86-DECODE-SIB-P` | 2 | Total predicate over the fixed ModR/M fields and the ACL2 address-size flag |
+| `X86ISA::X86-OPERATION-MODE` | 1 | Total logical mode query using the IA32_EFER.LMA and CS.L fields |
 
 The resolver delegates `MV-NTH`, `EQL`, and `NOT` to the checked
 package-and-arity lookup. The two status reads use the record rules,
@@ -92,9 +93,14 @@ standard object. The non-64-bit branch uses the checked persistent indexed
 read and fixed-width projection of CS.D.
 [Pinned branch and record equations](acl2-x86-address-size.md)
 
-`installed_exact` checks the twenty-two pairs in the table against the pinned
-step frontier. `remaining_entries_exact` lists the precise 11 pairs left
-after installing the address-size selector on the 12-root frontier.
+`operationMode_agrees` checks the pinned mode query and its 64-bit mode
+predicate on every standard object. It uses the checked CS reader
+and the new indexed logical MSR reader.
+[Mode and prerequisite equations](acl2-x86-operation-mode.md)
+
+`installed_exact` checks the twenty-three pairs in the table against the pinned
+step frontier. `remaining_entries_exact` lists the precise 10 pairs left
+after installing the mode query on the 11-root frontier.
 `remaining_iff` relates the remaining arity declarations to the original
 manifest with the installed pairs removed. `extend_of_remaining` preserves
 the supplied interpretation of each remaining entry.
@@ -103,7 +109,7 @@ the supplied interpretation of each remaining entry.
 [Frontier theorems][thms]
 
 The step defining equation, the original recursive run equation, and the
-exported `X86-RUN-HALTED` sentence hold for any interpretation of the 11
+exported `X86-RUN-HALTED` sentence hold for any interpretation of the 10
 remaining entries in the same specialized model. Those entries include
 `X86ISA::GET-PREFIXES` and dispatcher calls. Their
 semantics, execution and raw stobj correspondence are outside this slice.

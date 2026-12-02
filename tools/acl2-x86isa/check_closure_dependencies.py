@@ -239,6 +239,7 @@ def check_lean(roots):
     installed.update(("X86ISA", f"!{prefix}-PREFIXES->BYTE{byte}$INLINE", 2)
                      for prefix in ("EVEX", "VEX") for byte in (0, 1))
     installed.add(("X86ISA", "SELECT-ADDRESS-SIZE$INLINE", 3))
+    installed.add(("X86ISA", "X86-OPERATION-MODE", 1))
     require(installed <= {(*symbol(ident), arity) for ident, arity in roots},
             "an installed operation is missing from the historical snapshot")
     current = [row for row in roots if (*symbol(row[0]), row[1]) not in installed]

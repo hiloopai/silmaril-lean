@@ -1,0 +1,66 @@
+;;; Export the logical mode query and its MSR and projection dependencies.
+(in-package "ACL2")
+
+(load (merge-pathnames "logical-schema.lisp" *load-truename*))
+
+(defun c3-mode-record (efer efer-index attributes cs-index &optional tail)
+  ;; These two singleton keys are in the pinned record order.
+  (let ((entries (append (and efer (list (cons (cons :msr efer-index) efer)))
+                         (and attributes (list (cons (cons :seg-hidden-attr cs-index) attributes))))))
+    (if entries (cons entries tail) tail)))
+
+(defun c3-export-operation-mode (source output)
+  (let* ((state *the-live-state*)
+         (world (w state))
+         (mode 'x86isa::x86-operation-mode)
+         (mode64 'x86isa::64-bit-modep)
+         (msr 'x86isa::msri)
+         (msr-a 'x86isa::msri$a)
+         (n12 'x86isa::n12$inline)
+         (cs-l 'x86isa::code-segment-descriptor-attributesbits->l$inline)
+         (lma 'x86isa::ia32_eferbits->lma$inline)
+         (names (list mode mode64 msr msr-a n12 cs-l lma 'x86isa::ia32_eferbits-fix$inline))
+         (mode64-value (cadr (c3-property 'x86isa::*64-bit-mode* 'const world)))
+         (compat (cadr (c3-property 'x86isa::*compatibility-mode* 'const world)))
+         (efer (cadr (c3-property 'x86isa::*ia32_efer-idx* 'const world)))
+         (cs (cadr (c3-property 'x86isa::*cs* 'const world)))
+         (both (c3-mode-record #x400 efer #x200 cs)))
+    (c3-logical-certificate source state)
+    (with-open-file (out output :direction :output :if-exists :error :external-format :utf-8)
+      (c3-json-term
+       (list (loop for name in names
+                   collect (list (c3-schema-signature name world) (c3-schema-body name world)))
+             (list mode64-value compat efer cs)
+             (loop for object in
+                   (list nil :bad both
+                         (c3-mode-record #x400 efer nil cs)
+                         (c3-mode-record nil efer #x200 cs)
+                         (c3-mode-record #x100 efer #x200 cs)
+                         (c3-mode-record #x400 efer #x400 cs)
+                         (c3-mode-record (+ (expt 2 63) #x400) efer #x200 cs)
+                         (c3-mode-record #x400 (+ efer 1) #x200 cs)
+                         (c3-mode-record #x400 efer #x200 (+ cs 1))
+                         (c3-mode-record #x400 efer #x200 cs :bad-tail)
+                         (c3-mode-record #x400 efer #x200 cs both)
+                         (list (reverse (car both)))
+                         (c3-mode-record #x400 efer 0 cs)
+                         (c3-mode-record (+ (expt 2 64) #x400) efer #x200 cs)
+                         (c3-mode-record #x400 efer #x10200 cs)
+                         (c3-mode-record 1/2 efer #x200 cs))
+                   collect (list object
+                                 (c3-schema-logical-call msr (list efer object) world)
+                                 (c3-schema-logical-call 'x86isa::seg-hidden-attri (list cs object) world)
+                                 (c3-schema-logical-call mode64 (list object) world)
+                                 (c3-schema-logical-call mode (list object) world)))
+             (loop for value in '(0 #x100 #x200 #x400 #x1400 #x10200 -1 1/2 :bad (1 . 2))
+                   collect (cons value
+                                 (loop for name in (list n12 cs-l lma)
+                                       collect (c3-schema-logical-call name (list value) world))))
+             (loop for (index object) in
+                   (list (list :off-guard (c3-mode-record 7 :off-guard nil cs))
+                         (list -1 (c3-mode-record 7 -1 nil cs))
+                         (list nil (c3-mode-record 7 nil nil cs))
+                         (list :off-guard both))
+                   collect (list index object (c3-schema-logical-call msr-a (list index object) world))))
+       out)
+      (terpri out))))
