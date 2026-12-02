@@ -23,6 +23,38 @@ def positive_amount(table):
     return [[row["name"], row["label"], row["name"]] for row in selected.to_pylist()]
 
 
+def check_pruning(source, readback, parquet):
+    bounds = [parquet.metadata.row_group(group).column(1).statistics for group in range(3)]
+    assert [(stat.min, stat.max, stat.null_count) for stat in bounds] == [
+        (7, 7, 2), (-2147483648, 2147483647, 1), (-7, 2147483647, 3),
+    ]
+    selected = readback.filter(pc.less(readback["amount"], pa.scalar(0, pa.int32())),
+                               null_selection_behavior="drop")
+    assert [[row["name"], row["label"], row["name"]] for row in selected.to_pylist()] == [
+        [None, "old", None], [None, "next", None],
+    ]
+    assert source[1461:1476] == bytes.fromhex("28 04 ff ff ff 7f 18 04 f9 ff ff ff 11 11 00")
+    inexact = source[:1473] + bytes([0x12]) + source[1474:]
+    assert pq.read_table(pa.BufferReader(inexact)).equals(readback)
+
+    assert source[870:885] == bytes.fromhex("28 04 07 00 00 00 18 04 07 00 00 00 11 11 00")
+    altered = bytearray(source)
+    altered[872] = altered[878] = 8
+    misleading = pq.ParquetFile(pa.BufferReader(bytes(altered)))
+    claim = misleading.metadata.row_group(0).column(1).statistics
+    assert (claim.min, claim.max) == (8, 8)
+    assert misleading.read().equals(readback)
+
+    assert parquet.metadata.row_group(0).column(0).data_page_offset == 4
+    assert source[4] == 0x15
+    damaged = pq.ParquetFile(pa.BufferReader(source[:4] + b"\x00" + source[5:]))
+    try:
+        damaged.read_row_group(0, columns=["label"])
+    except OSError as error:
+        assert "Deserializing page header failed" in str(error), error
+    else:
+        raise AssertionError("expected the damaged UTF-8 page to fail")
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--regenerate", action="store_true")
@@ -78,8 +110,9 @@ def main():
     assert [[row[name] for name in columns] for row in physical] == [
         [row[name] for name in columns] for row in rows
     ]
+    check_pruning(generated, readback, parquet)
     print(f"PyArrow {pa.__version__}: equal expanded rows at IPC cuts [4, 2, 2, 2, 1] "
-          f"and Parquet cuts {sizes}, including the nullable amount filter and reordered nulls ({digest})")
+          f"and Parquet cuts {sizes}, including mixed bounds and nullable amount filters ({digest})")
 
 
 if __name__ == "__main__":

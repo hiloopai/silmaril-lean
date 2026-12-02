@@ -1,7 +1,7 @@
 module
 
 import Silmaril.Data.IncludeBytes
-import Silmaril.Formats.Parquet.FlatProjection.Events.Logical.Int32.Defs
+import Silmaril.Formats.Parquet.FlatProjection.Events.Logical.Int32.Pruning.Defs
 
 namespace Silmaril.Formats.Parquet.FlatProjection.Events.Logical.Tests
 
@@ -46,6 +46,61 @@ private def observe (source : Stream Cause) :
   match collectRows source with
   | .ok result => pure result
   | .error cause => throw (IO.userError s!"collecting logical events: {repr cause}")
+
+private def pruningSelection (schema : Schema) : Scan.Projection schema :=
+  if within : 1 < schema.width then
+    Scan.Projection.ofArray #[⟨1, within⟩, ⟨0, by omega⟩, ⟨1, within⟩]
+  else Scan.Projection.id schema
+
+private def admitted (limits : FlatProjection.Events.Limits) (input : Bytes) (ordinals : Array Nat) :
+    IO (Int32Pruning.Checked limits input ordinals 2) :=
+  match Int32Pruning.validate limits input ordinals 2 with
+  | .ok checked => pure checked
+  | .error cause => throw (IO.userError s!"validating mixed INT32 bounds: {repr cause}")
+
+private def pruningRegression : IO Unit := do
+  -- Amount is physical leaf 1 and logical predicate position 2.
+  let ordinals := #[0, 3, 1, 2]
+  let checked ← admitted {} companion ordinals
+  require "validation decodes all groups with usable amount bounds"
+    (checked.validatedGroups == [0, 1, 2])
+  require "the negative-amount query omits group zero and keeps footer order"
+    (checked.retainedGroups .lt 0 == [1, 2])
+  let pruned : Stream Cause := checked.scan .lt 0 pruningSelection
+  let reference : Stream Cause := scanInt32 (readParquet {} companion ordinals) ⟨2, .lt, 0⟩ pruningSelection
+  let prunedCuts ← batches pruned
+  let fullCuts ← batches reference
+  let narrow ← observe pruned
+  let wide ← observe reference
+  let kept : List Arrow.Row := [[none, some (.utf8 "old"), none], [none, some (.utf8 "next"), none]]
+  require "two retained groups decode during the query, after three admission reads"
+    (prunedCuts == [1, 1] && fullCuts == [0, 1, 1])
+  require "certified skipping preserves nullable ordered rows while dropping the predicate column"
+    (narrow == wide && narrow == ([("name", .utf8), ("label", .utf8), ("name", .utf8)], kept, .eos))
+
+  -- The synthetic footer edit marks the last group's upper amount bound inexact.
+  let ignored : Bytes := ⟨companion.data.set! 1473 0x12⟩
+  let constrained : FlatProjection.Events.Limits := { primitive.column.column.maxRows := 3 }
+  let missing ← admitted constrained ignored ordinals
+  require "ineligible bounds bypass admission but never authorize a skip"
+    (checked.retainedGroups .lt (-10) == [1] && missing.validatedGroups == [0, 1] &&
+      missing.retainedGroups .lt (-10) == [1, 2])
+  let refused ← observe (missing.scan .lt (-10) pruningSelection)
+  let original ← observe (scanInt32 (readParquet constrained ignored ordinals) ⟨2, .lt, -10⟩ pruningSelection)
+  require "a retained group error keeps its footer ordinal and original completed prefix"
+    (refused == original && refused == (wide.1, kept.take 1, .readError (.parquet (.groupRowLimit 2 3 5))))
+
+  let lying : Bytes := ⟨(companion.data.set! 872 8).set! 878 8⟩
+  require "admission refuses a falsely excluding amount interval"
+    (match Int32Pruning.validate {} lying ordinals 2 with
+     | .error (.boundsViolation 0 bounds) => bounds.lower == 8 && bounds.upper == 8
+     | _ => false)
+  let broken : Bytes := ⟨companion.data.set! 4 0⟩
+  require "admission checks the selected UTF-8 page even when the predicate would skip it"
+    (match Int32Pruning.validate {} broken ordinals 2 with
+     | .error (.source (.column 0 0 0 _)) => true
+     | _ => false)
+  IO.println "Arrow and Parquet Events: checked mixed INT32 bounds, skipped groups and retained failure passed"
 
 public def run : IO Unit := do
   let source := ipc original
@@ -116,5 +171,6 @@ public def run : IO Unit := do
      | _ => false)
   IO.println "Arrow dictionary IPC and Parquet Events: nullable Int32 filter, projection and source outcomes passed"
   IO.println "Arrow dictionary IPC and Parquet Events: reordered nullable rows, distinct cuts and errors passed"
+  pruningRegression
 
 end Silmaril.Formats.Parquet.FlatProjection.Events.Logical.Tests
