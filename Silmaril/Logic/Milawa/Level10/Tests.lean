@@ -25,7 +25,7 @@ private def ctx : Context where
   axioms := [forward, backward, literal a]
   theorems := [substituteIntoNotPequal]
 
-private def world : World := { index := 0, betaMode := "ONCE", urwn := 1, rlimit := 3 }
+private def world : World := { index := 0, betamode := "ONCE", urwn := 1, rlimit := 3 }
 
 private def unconditional : Level9.RuleAppeal where
   conclusion := goal
@@ -91,7 +91,7 @@ example : Level1.Derives ctx goal :=
 example : !unconditional.sourceGuard ctx [] = true := by decide
 example : !fast.sourceGuard ctx [] = true := by decide
 
-private def shadow : World := { world with betaMode := "NIL" }
+private def shadow : World := { world with betamode := "NIL" }
 example : !unconditional.sourceGuard ctx [shadow, world] = true := by decide
 example : !fast.sourceGuard ctx [shadow, world] = true := by decide
 example : unconditional.sourceGuard ctx [world, shadow] = true := by decide
@@ -99,7 +99,7 @@ example : fast.sourceGuard ctx [world, shadow] = true := by decide
 
 example : !unconditional.sourceGuard ctx [{ world with urwn := 0 }] = true := by decide
 example : fast.sourceGuard ctx [{ world with urwn := 0 }] = true := by decide
-example : !fast.sourceGuard ctx [{ world with assmNegative := true }] = true := by decide
+example : !fast.sourceGuard ctx [{ world with assmNegativep := true }] = true := by decide
 
 example : !({ unconditional with children := [axiomLeaf backward] }).sourceGuard ctx [world] =
     true := by decide
@@ -130,7 +130,7 @@ private def invalidChild : Level10.RuleAppeal :=
 example : invalidChild.sourceGuard ctx [world] = true := by decide
 example : (Level10.ruleLevel [world]).check ctx invalidChild = none := by decide
 
-private def fullBeta : World := { world with betaMode := "T" }
+private def fullBeta : World := { world with betamode := "T" }
 
 private def singleStep : Step := betaStep (identity a) a ⟨[], []⟩
 private def extendedStep : Step :=
@@ -144,20 +144,20 @@ example : !slow.sourceGuard ctx [fullBeta] = true := by decide
 
 private def defn : Definition := ⟨"F", ["A"], a⟩
 private def fnTerm : Term := .call "F" (.cons a .nil)
-private def rule : WorldRule := ⟨"RULE", "INSIDE", "IFF", fnTerm, a⟩
+private def rule : Rule := ⟨"RULE", "INSIDE", [], "IFF", fnTerm, a, [], []⟩
 private def theory : Theory := .node "F" .empty .empty [("INSIDE", [rule])]
 private def theoremClause : Formula := literal (.call "IFF" (.cons fnTerm (.cons a .nil)))
 
 private def worldWithTheory : World :=
-  { world with definitions := [defn], theories := [("DEFAULT", theory), ("DEFAULT", .empty)],
-               allRules := [rule] }
+  { world with defs := [defn], theories := [("DEFAULT", theory), ("DEFAULT", .empty)],
+               allrules := [rule] }
 
 private def ctxWithTheory : Context :=
   { ctx with axioms := defn.equation :: ctx.axioms, arities := [("F", 1), ("IFF", 2)],
              theorems := theoremClause :: ctx.theorems }
 
-example : (worldWithTheory.control "DEFAULT").theory = theory := by rfl
-example : (worldWithTheory.control "MISSING").theory = .empty := by rfl
+example : worldWithTheory.theory "DEFAULT" = theory := by rfl
+example : worldWithTheory.theory "MISSING" = .empty := by rfl
 example : (Level9.ruleLevel [worldWithTheory]).check ctxWithTheory unconditional = some goal := by
   decide
 example : (Level10.ruleLevel [worldWithTheory]).check ctxWithTheory slow = some goal := by decide

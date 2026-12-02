@@ -6,6 +6,8 @@ public import Silmaril.Semantics.Rust.RustBelt.CPS.Typing.Sum.Case.Owned.Defs
 public import Silmaril.Semantics.Rust.RustBelt.CPS.Typing.Product.Borrow.Defs
 public import Silmaril.Semantics.Rust.RustBelt.CPS.Operational.Iris.Adequacy.Thms
 
+public import Silmaril.Semantics.Rust.RustBelt.CPS.Typing.PackedType.Recursive.Traits.Defs
+
 import Silmaril.Proofs.Semantics.Rust.RustBelt.CPS.Typing.OwnedDerivation
 
 public section
@@ -226,6 +228,24 @@ theorem call_external_sat_with_inclusion {n : Nat} (signature : FunctionSignatur
     Packed.ExternalCtxSat (GF := GF) (callExternal E (L.map Prod.fst) fresh) L (signature.external fresh) :=
   Proofs.Semantics.Rust.RustBelt.CPS.Typing.OwnedDerivation.call_external_sat_with_inclusion signature E L
     available borrowsLive declared fresh
+
+/-- A certified fork subcontext excludes direct and boxed unique loans
+and both blocked-owner forms at every path. -/
+theorem send_context_excludes_loans {input : OwnedDerivation.Context} {p : Expr} {κ parent : Lft} {ty : Layout}
+    (send : ∀ entry ∈ input, SendSlot entry.2) :
+    (p, .unique κ ty) ∉ input ∧ (p, .whole (.unique κ ty)) ∉ input ∧
+      (p, .blockedBox κ ty) ∉ input ∧ (p, .blockedUnique κ parent ty) ∉ input :=
+  Proofs.Semantics.Rust.RustBelt.CPS.Typing.OwnedDerivation.send_context_excludes_loans send
+
+/-- Every layout in the owned grammar has the frozen structural Send law. -/
+theorem layout_send (layout : Layout) : Packed.Send (layout.interp (GF := GF)) :=
+  Proofs.Semantics.Rust.RustBelt.CPS.Typing.OwnedDerivation.layout_send layout
+
+/-- Transport exactly the certified child entries to the receiving pool index. -/
+theorem send_context_interp (env : Environment) (input : Context)
+    (send : ∀ entry ∈ input, SendSlot entry.2) (sender receiver : NaInvPoolName) :
+    typeCtx sender (Context.interp (GF := GF) env input) ⊢ typeCtx receiver (Context.interp env input) :=
+  Proofs.Semantics.Rust.RustBelt.CPS.Typing.OwnedDerivation.send_context_interp env input send sender receiver
 
 /-- Interpret a body under its ordered lexical continuation context. -/
 theorem body_typed_with_locals {ret returnL scope T e localCont L returnTy required} (derivation : Body ret returnL scope T e localCont L returnTy required)

@@ -522,6 +522,15 @@ shared Lean key policy and pinned Go reject list and dictionary keys even
 after freezing.
 [Dictionary expressions in the pinned spec][dict-expr] · [Hashing in the pinned spec][hashing] · [Go compiler][go-dict-compile] · [Go interpreter][go-dict-run]
 
+Ordinary UTF-8 dictionary displays lower both operands of each pair to
+`Expr.dict` through the checked lexical resolver. The source agreement
+theorem assumes successful ordered lowering and resolution and admitted
+atoms, and relates the independent expression judgment to the exact
+allocation and insertion fold. The paired Go controls cover source-visible
+mutation order and first errors. The Lean controls additionally inspect
+the accepted prefix after duplicate, unhashable and operand failures.
+[UTF-8 coverage](starlark-frontend.md#dictionary-displays-with-expression-keys) · [Agreement](../../Silmaril/Languages/Starlark/Frontend/Module/Thms.lean) · [Shared controls](../../Silmaril/Languages/Starlark/Frontend/Module/DictionaryDisplayChecks.lean)
+
 Subscript reads accept lists, tuples, dictionaries, strings and ranges. Sequence
 reads use exact integers and allow negative indices. Go supports
 additional indexable types and checks sequence indices through a signed

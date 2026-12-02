@@ -11,21 +11,18 @@ source's beta mode governs whether the lambda is replaced by its actual.
 `World.resolve` checks the world list against the live context and returns the
 first match for the natural index. The named control uses the first match in
 the theory alist and defaults to the empty theory on a miss. Every theory tree
-in the list is checked, including duplicate and unused bindings. The projected
-world type admits source rules with empty hypotheses, syntax restrictions,
-and critical hypotheses. It checks the rule terms and equivalence arity,
-the leading-symbol bucket, and the exact rule clause in the theorem table.
-It checks each definition's formals, body scope, arities, and exact equation
-in the axiom table. The world checks are part of the enclosing gate. The local
+in the list is checked, including duplicate and unused bindings. The
+[shared world interface](milawa-world.md) checks each rule's shape,
+arities and exact theorem-table formula, and each definition's shape,
+arities and exact axiom membership. The world checks are part of the enclosing gate. The local
 source `*-okp` predicates receive worlds whose basic shape is already established.
 [World shape, arities, environment and lookup][world] · [Theory shape][theory] ·
 [Definition recognizer][definition] · [Rule shape and arities][rule] · [Rule clause][rule-clause] · [Rule environment][rule-env] ·
 [Named control][control]
 
-Named theories and definitions are carried through the control projection.
-This term fragment reaches neither the named-call rule search nor the ground
-evaluator. The world index, beta mode and the applicable rewrite controls
-determine the observed branches.
+The variable and identity-lambda branches use the world index, beta mode
+and rewrite limits. The shared world carries the named theory and
+definitions needed by the named-call and ground-evaluation branches.
 
 ## Source guards and compiler
 
@@ -102,7 +99,7 @@ theorems' axiom dependencies.
 ## Source pin
 
 ACL2 8.7 commit `bc6f4f49e81a0711214a8d91f0d06e0e084d2204` under
-`books/projects/milawa/ACL2`. [License notice](../../NOTICES/Milawa)
+`books/projects/milawa/ACL2`. [License notice](../../NOTICES/milawa/LICENSE.md)
 
 | File | SHA-256 |
 | --- | --- |

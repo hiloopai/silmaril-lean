@@ -72,6 +72,7 @@ inductive CallOperand where
   | compare (span : Span) (op : Lists.ComparisonOp) (left right : CallOperand)
   | negate (span : Span) (value : CallOperand)
   | scalarOp (span : Span) (op : Lists.ScalarOp) (operands : List CallOperand)
+  | dict (span : Span) (entries : List (CallOperand × CallOperand))
 
 abbrev LocatedCallArguments := CallArguments CallOperand
 
@@ -79,7 +80,7 @@ def CallOperand.span : CallOperand → Span
   | .scalar value => value.span
   | .display span _ | .call span .. | .logical span .. | .group span _ | .conditional span ..
   | .list span _ | .tuple span _ | .string span _ | .index span .. | .slice span .. => span
-  | .compare span .. | .negate span _ | .scalarOp span .. => span
+  | .compare span .. | .negate span _ | .scalarOp span .. | .dict span _ => span
 
 structure LocatedParameter where
   span : Span
@@ -685,12 +686,6 @@ private def hasExprSuffix (s : Stream) : Bool :=
     | .keyword "if" | .symbol "(" | .symbol "[" | .symbol "." | .symbol ","
     | _ => false
 
-private def parseMappingEntry {Operand : Type} (parse : Stream → Except Diagnostic (Operand × Stream))
-    (s : Stream) : Except Diagnostic (LocatedNamedArgument Operand × Stream) := do
-  let .plainString key := s.peek.kind | failAt (.unsupported .spreadKey) s
-  let (value, rest) ← parse (← consumeSymbol ":" s.pop)
-  return (⟨s.peek.span, key, value⟩, rest)
-
 private def moduleExpressionGrammar : ExprGrammar CallOperand where
   scalar := .scalar
   unary span op arg :=
@@ -764,9 +759,13 @@ private def parseModuleOperand (exprFuel : Nat) :
           match head.peek.kind with
           | .plainString value => return some (.string head.peek.span value, head.pop)
           | .symbol "{" =>
-            let (entries, rest) ← parseDisplayItems
-              (parseMappingEntry (parseModuleOperand exprFuel fuel)) "}" exprFuel head.pop []
-            return some (.display ⟨head.peek.span.start, rest.lastEnd⟩ (.mapping entries), rest)
+            let entry (next : Stream) := do
+              let (key, colon) ← parseModuleOperand exprFuel fuel next
+              let (value, rest) ← parseModuleOperand exprFuel fuel (← consumeSymbol ":" colon)
+              if rest.peek.kind = .keyword "for" then failAt (.unsupported .collection) rest
+              else return ((key, value), rest)
+            let (entries, rest) ← parseDisplayItems entry "}" exprFuel head.pop []
+            return some (.dict ⟨head.peek.span.start, rest.lastEnd⟩ entries, rest)
           | .symbol "[" =>
             let element (next : Stream) := do
               let (value, rest) ← parseModuleOperand exprFuel fuel next
@@ -789,6 +788,11 @@ private def parseSpread (exprFuel : Nat) :
     let next := s.pop
     let (operand, rest) ← parseModuleOperand exprFuel fuel next
     match operand with
+    | .dict _ entries =>
+      unless mapping do return ← failAt (.unsupported .callArguments) next
+      for (key, _) in entries do
+        unless (match key with | .string .. => true | _ => false) do
+          throw ⟨.unsupported .spreadKey, key.span⟩
     | .display _ (.mapping _) => unless mapping do return ← failAt (.unsupported .callArguments) next
     | .display _ (.sequence ..) | .list .. | .tuple .. =>
       if mapping then return ← failAt (.unsupported .callArguments) next

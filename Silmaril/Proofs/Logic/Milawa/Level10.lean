@@ -132,7 +132,7 @@ private theorem rewrite_prime_nonempty {world : World} {theoryName : String}
   · cases original with
     | nil => contradiction
     | cons lhs todo =>
-      cases taken : takeStep (world.control theoryName).betaMode world.rlimit lhs ⟨todo, []⟩ with
+      cases taken : takeStep world.betamode world.rlimit lhs ⟨todo, []⟩ with
       | none => simp [scan, taken] at rewritten
       | some step =>
         exact scan_nonempty _ todo [step.rhs] [step] (by simp)

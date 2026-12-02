@@ -32,7 +32,7 @@ private theorem take_flag (name : String) (frame : OwnedDerivation.Context) :
   rw [inputs]
   exact .cons (.perm (.refl _)) .nil
 
-private theorem helper_derived (call : Lft) :
+theorem finish_body_derived (call : Lft) :
     Body "calleeReturn" [(call, [])] ["calleeReturn", "input"]
       [(.var "input", .whole (.initialized flagType))] moveBoxFunctionBody [] [(call, [])] (.owned flagType) := by
   unfold moveBoxFunctionBody
@@ -96,7 +96,7 @@ theorem with_recursive_capture_derived {root : Lifetime.Lft} {tail : Expr}
   apply Body.letFunction #v["input"] scheme (by decide) (by decide) (by decide)
   · intro _ call
     simpa [scheme, SignatureScheme.instantiate, Signature.slots, SignatureArgument.contents, argumentContext,
-      Signature.external, Signature.borrowLifetimes, List.filterMap, SignatureArgument.lifetime] using helper_derived call
+      Signature.external, Signature.borrowLifetimes, List.filterMap, SignatureArgument.lifetime] using finish_body_derived call
   apply Body.new (n := 2) (by decide)
   apply Body.letRecFunctionCapture (capture := "finish") #v["flag"] scheme scheme
     (by decide) (by decide) (by decide) (by decide) (by decide) (by simp)

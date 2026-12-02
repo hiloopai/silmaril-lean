@@ -11,6 +11,12 @@ namespace Silmaril.Semantics.Rust.RustBelt.CPS.Typing.OwnedDerivation.CaptureCli
 
 open Iris.ProgramLogic
 
+/-- The helper transfers the tag to fresh storage and frees its input box. -/
+theorem finish_body_derived (call : Lifetime.Lft) :
+    Body "calleeReturn" [(call, [])] ["calleeReturn", "input"]
+      [(.var "input", .whole (.initialized flagType))] moveBoxFunctionBody [] [(call, [])] (.owned flagType) :=
+  Proofs.Semantics.Rust.RustBelt.CPS.Typing.OwnedDerivation.CaptureClient.finish_body_derived call
+
 /-- Interpret the common syntax-directed prefix producing the recursive closure. -/
 theorem with_recursive_capture_derived {root : Lifetime.Lft} {tail : Expr}
     (derived : Body "return" [(root, [])] ["run", "flag", "finish", "return"]

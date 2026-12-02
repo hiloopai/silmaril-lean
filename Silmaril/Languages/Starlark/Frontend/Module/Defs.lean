@@ -181,6 +181,12 @@ def lowerOperand : CallOperand → Except Diagnostic LoweredOperand
       have := List.sizeOf_lt_of_mem operand.property
       lowerOperand operand.val
     return ⟨.scalarOp op (lowered.map LoweredOperand.expression), lowered.flatMap LoweredOperand.applications⟩
+  | .dict _ entries => do
+    let lowered ← entries.attach.mapM fun ⟨(key, value), member⟩ => do
+      have := List.sizeOf_lt_of_mem member
+      return (← lowerOperand key, ← lowerOperand value)
+    return ⟨.dict (lowered.map fun (key, value) => (key.expression, value.expression)),
+      lowered.flatMap fun (key, value) => key.applications ++ value.applications⟩
 termination_by operand => sizeOf operand
 decreasing_by all_goals (simp_all <;> omega)
 
@@ -285,6 +291,17 @@ theorem lowerOperand_scalarOp (span : Span) (op : Lists.ScalarOp) (operands : Li
       return ⟨.scalarOp op (lowered.map LoweredOperand.expression), lowered.flatMap LoweredOperand.applications⟩) := by
   rw [lowerOperand.eq_15]
   rw [List.mapM_subtype (g := lowerOperand) (fun _ _ => rfl), List.unattach_attach]
+
+/-- Lower each key before its value and retain the applications of both. -/
+theorem lowerOperand_dict (span : Span) (entries : List (CallOperand × CallOperand)) :
+    lowerOperand (.dict span entries) = (do
+      let lowered ← entries.mapM fun (key, value) => do
+        return (← lowerOperand key, ← lowerOperand value)
+      return ⟨.dict (lowered.map fun (key, value) => (key.expression, value.expression)),
+        lowered.flatMap fun (key, value) => key.applications ++ value.applications⟩) := by
+  rw [lowerOperand.eq_16]
+  rw [List.mapM_subtype (g := fun (key, value) => do
+    return (← lowerOperand key, ← lowerOperand value)) (by rintro ⟨_, _⟩ _; rfl), List.unattach_attach]
 
 /-- Normalize name-only targets without lowering any of their leaves as reads. -/
 @[expose] def lowerTarget : TargetPattern → Functions.Lowering.Resolve.SourceExpr

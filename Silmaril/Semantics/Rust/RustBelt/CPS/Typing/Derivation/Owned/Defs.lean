@@ -229,6 +229,12 @@ def Slot.unblock (κ : Lft) : Slot → Slot
     if intersectionKey blocker = intersectionKey κ then .unique parent ty else .blockedUnique blocker parent ty
   | slot => slot
 
+/-- Supported Send entries for detached forks. The layout grammar contains
+only units, products and sums, so an initialized layout carries no local loan. -/
+inductive SendSlot : Slot → Prop where
+  | function {n : Nat} (scheme : FunctionScheme n) : SendSlot (.function scheme)
+  | box (layout : Layout) : SendSlot (.whole (.initialized layout))
+
 /-- Recover matching blocked entries in place. All other entries keep their paths and slots. -/
 def unblockContext (κ : Lft) (T : Context) : Context :=
   T.map fun (p, slot) => (p, slot.unblock κ)
@@ -642,13 +648,16 @@ inductive Body : (ret : String) → (returnL : LocalCtx) →
       Body ret returnL scope T (Typing.letCall (.var fn) (args.toList.map Expr.var) (.named out) next)
         localCont current returnTy external
 
-  /-- Transfer a single function value to a child with its own return
-  continuation and no inherited local lifetimes or linear frame. -/
-  | forkFunction {ret returnL returnTy external current localCont n scope T rest fn childRet child next}
-      (scheme : FunctionScheme n) (result : Layout)
-      (bound : fn ∈ scope) (distinct : childRet ≠ fn)
-      (take : Extract (.var fn) (.function scheme) T rest)
-      (worker : Body childRet [] [childRet, fn] [(.var fn, .function scheme)] child [] [] (.owned result) external)
+  /-- Fork with a separate child return and exact ordered Send inputs.
+  The child starts without the caller's lifetimes or continuations. -/
+  | forkSend {ret returnL returnTy external current localCont n scope T rest childRet child next}
+      (names : Vector String n) (slots : Vector Slot n) (result : Layout)
+      (distinct : (childRet :: names.toList).Nodup)
+      (bound : ∀ name ∈ names.toList, name ∈ scope)
+      (send : ∀ entry ∈ argumentContext names slots, SendSlot entry.2)
+      (take : ExtractInputs T (argumentContext names slots) rest)
+      (worker : Body childRet [] (childRet :: names.toList) (argumentContext names slots)
+        child [] [] (.owned result) external)
       (tail : Body ret returnL scope rest next localCont current returnTy external) :
       Body ret returnL scope T (.letIn .anon (.fork (forkChild childRet result.width child)) next)
         localCont current returnTy external
@@ -658,6 +667,27 @@ inductive Body : (ret : String) → (returnL : LocalCtx) →
       {scheme : FunctionScheme n} (take : Extract p (.function scheme) T rest)
       (tail : Body ret returnL scope rest e localCont current returnTy external) :
       Body ret returnL scope T e localCont current returnTy external
+
+/-- Single-function specialization of the Send fork. -/
+theorem Body.forkFunction {ret returnL returnTy external current localCont n scope T rest fn childRet child next}
+    (scheme : FunctionScheme n) (result : Layout)
+    (bound : fn ∈ scope) (distinct : childRet ≠ fn) (take : Extract (.var fn) (.function scheme) T rest)
+    (worker : Body childRet [] [childRet, fn] [(.var fn, .function scheme)] child [] [] (.owned result) external)
+    (tail : Body ret returnL scope rest next localCont current returnTy external) :
+    Body ret returnL scope T (.letIn .anon (.fork (forkChild childRet result.width child)) next)
+      localCont current returnTy external := by
+  have one : argumentContext #v[fn] #v[.function scheme] = [(.var fn, .function scheme)] := by
+    simp [argumentContext]
+  apply Body.forkSend #v[fn] #v[.function scheme] result (by simp [distinct]) (by simpa using bound)
+  · rw [one]
+    intro entry mem
+    rcases List.mem_singleton.mp mem with rfl
+    exact .function scheme
+  · rw [one]
+    exact .cons take .nil
+  · rw [one]
+    exact worker
+  · exact tail
 
 theorem Body.packUnique {ret returnL returnTy external current localCont scope T rest dst src κ ty next}
     (dstBound : dst ∈ scope) (srcBound : src ∈ scope)

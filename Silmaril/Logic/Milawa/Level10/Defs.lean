@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Logic.Milawa.World.Defs
+public import Silmaril.Logic.Milawa.ClauseRewrite.Defs
 
 @[expose] public section
 
@@ -53,10 +54,13 @@ def takeStep (betaMode : String) (rlimit : Nat) (lhs : Term) (box : Hypbox) : Op
   let trace ← traceFor betaMode rlimit lhs rhs box
   return ⟨⟨lhs, rhs, box⟩, trace⟩
 
-def rewrite (world : World) (theoryName : String) (original : List Term) :
+def assumptionsDisabled (world : World) : Bool :=
+  !(world.assmPrimaryp || world.assmSecondaryp || world.assmDirectp || world.assmNegativep)
+
+def rewrite (world : World) (_theoryName : String) (original : List Term) :
     Option (List Term × List Step) :=
-  if world.assumptionsDisabled then
-    scan (takeStep (world.control theoryName).betaMode world.rlimit) original [] []
+  if assumptionsDisabled world then
+    scan (takeStep world.betamode world.rlimit) original [] []
   else none
 
 /-- A plan's residual, when present, precedes its already-deduplicated forced goals. -/

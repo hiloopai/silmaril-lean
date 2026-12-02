@@ -1,6 +1,7 @@
 module
 
 public import Silmaril.Logic.Milawa.World.Defs
+public import Silmaril.Logic.Milawa.ClauseRewrite.Defs
 
 @[expose] public section
 
@@ -22,8 +23,8 @@ structure RuleAppeal where
 /-- The scope's slow trace projected to its RHS agrees with the fast result.
 For a nonzero budget, an enabled lambda step continues on the actual variable,
 which is unchanged even if the remaining budget is zero. -/
-def rewrite (world : World) (theoryName : String) (original : List Term) : Option (List Term) :=
-  original.mapM (variableBeta (world.urwn != 0 && (world.control theoryName).betaMode != "NIL"))
+def rewrite (world : World) (_theoryName : String) (original : List Term) : Option (List Term) :=
+  original.mapM (variableBeta (world.urwn != 0 && world.betamode != "NIL"))
 
 /-- A single exact residual is the local source rule's ordered child vector.
 The enclosing world checks are included at this entry point. -/

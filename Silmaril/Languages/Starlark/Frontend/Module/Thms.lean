@@ -6,6 +6,7 @@ public import Silmaril.Languages.Starlark.Modules.Thms
 public import Silmaril.Languages.Starlark.Functions.Lowering.Denotation.Thms
 import Silmaril.Proofs.Languages.Starlark.Frontend.Module.Branch
 import Silmaril.Proofs.Languages.Starlark.Frontend.Module.CallArguments
+import Silmaril.Proofs.Languages.Starlark.Frontend.Module.DictionaryDisplay
 import Silmaril.Proofs.Languages.Starlark.Frontend.Module.SequenceDisplay
 import Silmaril.Proofs.Languages.Starlark.Frontend.Module.Target
 
@@ -59,6 +60,32 @@ theorem lowerApplication_parts {span : Span} {callee : CallOperand}
   Silmaril.Proofs.Languages.Starlark.Frontend.Module.lowerApplication_parts lowering
 
 open Functions.Lowering
+
+/-- For a located dictionary display, compose ordered lowering and resolution
+with allocation, key evaluation, value evaluation and insertion in pair order.
+With admitted atoms the independent rules agree on the value or first error and its full state. -/
+theorem dictionaryDisplay_agrees (span : Span) (entries : List (CallOperand × CallOperand))
+    (lowered : List (LoweredOperand × LoweredOperand))
+    (lowering : (entries.mapM fun (key, value) => do
+      return (← lowerOperand key, ← lowerOperand value)) = .ok lowered)
+    (context : Resolve.Context) (codes : List (Functions.Lowering.Expr × Functions.Lowering.Expr))
+    (before after : List Binding)
+    (resolved : ((lowered.mapM fun (pair : LoweredOperand × LoweredOperand) => do
+      return (← Resolve.resolveExpr context pair.1.expression,
+        ← Resolve.resolveExpr context pair.2.expression)) before) = .ok (codes, after))
+    (program : Functions.Program) (available : List Functions.DeclarationId)
+    (admitted : Admitted (.dict codes)) (state : Lists.State) (out : Lists.Outcome Lists.Value) :
+    let source := Resolve.SourceExpr.dict (lowered.map fun (key, value) => (key.expression, value.expression))
+    let eval := denoteExpr program available
+    lowerOperand (.dict span entries) = .ok
+        ⟨source, lowered.flatMap fun (key, value) => key.applications ++ value.applications⟩ ∧
+      Resolve.resolveExpr context source before = .ok (.dict codes, after) ∧
+      (Evaluates program available state (.dict codes) out ↔
+        (Lists.Outcome.resume (Lists.allocateDict [] state) fun receiver next =>
+          Lists.Outcome.resume (denoteEntries receiver (codes.map fun (key, value) => (eval key, eval value)) next)
+            fun _ => pure receiver) = out) :=
+  Proofs.Languages.Starlark.Frontend.Module.dictionaryDisplay_agrees
+    span entries lowered lowering context codes before after resolved program available admitted state out
 
 /-- Subscript lowering and lexical resolution compose with the exact
 operational outcome in any expression position. -/
