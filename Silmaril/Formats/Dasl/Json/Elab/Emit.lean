@@ -495,7 +495,8 @@ private def publishDocument (plan : Input) (requests : Array Request) : EmitM (A
 named equations for the requested paths. Internal byte and index nodes are private. -/
 def emitImport (root : Name) (input : ByteArray) (mode : Mode) (requests : Array Request) :
     MetaM (Array PublishedPath) := do
-  let plan ← match scan input mode with
+  let opts ← getOptions
+  let plan ← match profileit "DASL scan and plan" opts (fun _ => scan input mode) with
     | .ok plan => pure plan
     | .error msg => throwError msg
   let ctx := { root, input, source := mkConst (root ++ `source), mode }
@@ -503,6 +504,7 @@ def emitImport (root : Name) (input : ByteArray) (mode : Mode) (requests : Array
   -- The elaborator performs many bounded checks in one command. Scale its
   -- aggregate budget without changing the options used for kernel declarations.
   withTheReader Core.Context (fun core =>
-    { core with maxHeartbeats := core.maxHeartbeats * (1 + input.size / 4096) }) (action.run' {})
+    { core with maxHeartbeats := core.maxHeartbeats * (1 + input.size / 4096) }) do
+    profileitM Exception "DASL emission" opts (action.run' {})
 
 end Silmaril.Formats.Dasl.Json.Elab

@@ -189,7 +189,8 @@ dasl_json Data from_file {quote(source.relative_to(run.out).as_posix())}{ndjson}
 run_cmd IO.FS.writeFile {quote(str(phase))} "import-command-complete"
 ''')
     public = run.out / "Dataset.olean"
-    built = run.measure("ingest-kernel-build", args.seconds, [root_flag, "-o", public, dataset])
+    profile = ["-Dprofiler=true", "-Dprofiler.threshold=1000000"] if args.profile else []
+    built = run.measure("ingest-kernel-build", args.seconds, [root_flag, *profile, "-o", public, dataset])
     run.report["last_build_stage"] = phase.read_text()
     artifact_paths = [public, public.with_suffix(".olean.private"), public.with_suffix(".olean.server")]
     run.report["artifacts"] = {p.name: {"bytes": p.stat().st_size, "sha256": digest(p)}
@@ -227,6 +228,7 @@ def main():
     parser.add_argument("--seconds", type=int, default=120, help="wall guard for ingest and kernel build")
     parser.add_argument("--traversal-seconds", type=int, default=60)
     parser.add_argument("--memory-mib", type=int, default=8192)
+    parser.add_argument("--profile", action="store_true", help="record Lean's cumulative ingest stage timings")
     args = parser.parse_args()
     if min(args.count, args.seconds, args.traversal_seconds, args.memory_mib) <= 0:
         parser.error("counts and guards must be positive")

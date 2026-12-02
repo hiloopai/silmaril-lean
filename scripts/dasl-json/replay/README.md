@@ -53,6 +53,12 @@ keep stock heartbeat and recursion limits, use one Lean worker, and bound
 wall time and memory. Compare timings using the recorded source fingerprints
 and observation phases.
 
+Add `--profile` to record Lean's cumulative timings in `ingest-kernel-build.log`.
+The DASL entries cover reading, scanning and planning, and declaration
+emission. Lean reports exclusive times, so `type checking` is separate from
+emission, and `.olean serialization` is separate from both. The generated
+dataset declares noncomputable data and has no native compilation phase.
+
 ## Native Clang AST ladder
 
 Install the pinned packages and check the target as described in the
