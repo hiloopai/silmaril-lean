@@ -86,15 +86,13 @@ The standalone split tactic guards have no such wrapper tests.
 
 ## Dispatcher handoff
 
-On the shared skeleton topic, map the fourth extras field into
-`FirstExtras.length` or `AllExtras.lengths` and pass the other three
-fields unchanged. Call the matching guard with the previous and current
-skeleton goal lists. After the clause implementation is available, use
-`compileFirst` or `compileAll` with the ordered checked child vector.
-The wrapper should project the inherited proof facts from its cumulative
-context test. The shared skeleton wiring is tracked in
-[#7039](https://github.com/hiloopai/silmaril-lean/pull/7039) and
-[#7080](https://github.com/hiloopai/silmaril-lean/pull/7080).
+The shared skeleton maps the fourth extras field into `FirstExtras.length`
+or `AllExtras.lengths` and checks the previous and current ordered goal
+lists through `Level7Adapter`. `Level11.sourceLevel` computes Boolean
+acceptance. `Skeleton.history_witness` uses `first_witness` and
+`all_witness` to recover a same-context ordered vector in the shared
+history proof. A future executable SPLIT reducer would also need a
+computable checked appeal for each Level 7 row. [Common history guide](milawa-level11.md#ordered-history-completeness)
 
 ```sh
 lake build --wfail +Silmaril.Logic.Milawa.Level11.Split.Tests +Silmaril.Logic.Milawa.Level11.Tests
