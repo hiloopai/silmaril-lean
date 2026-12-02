@@ -12,6 +12,16 @@ namespace Silmaril.Milawa.Level10
 open ClauseRewrite
 open Level1 (Appeal)
 
+/-- The terminal goal at the first quoted T connects to the original clause
+through the exact reverse-order prefix. -/
+theorem truth_chain {ctx : Context} {world : World} {original : List Term}
+    {box : Hypbox} {prior : List Step}
+    (wf : original.all (termAtbl ctx) = true)
+    (computed : scanToTruth world original [] [] = some (.truth box prior)) :
+    RewindChain ctx (some (originalGoal trueTerm box)) (prior.map Step.toTransition)
+      (clause original) :=
+  Proofs.truth_chain wf computed
+
 theorem rewrite_chain {ctx : Context} {world : World} {theoryName : String}
     {original prime : List Term} {steps : List Step}
     (wf : original.all (termAtbl ctx) = true)
@@ -29,6 +39,14 @@ theorem compile_rewrite {ctx : Context} {world : World} {theoryName : String}
     ∃ witness, rewindSteps proof (steps.map Step.toTransition) = some witness ∧
       Level1.level.Accepts ctx witness goal :=
   Proofs.compile_rewrite wf recomputed primeGoal root fact premise
+
+/-- The reconstructed plan fixes both child roles before proof generation. -/
+theorem sourceSpecial_ordered {ctx : Context} {worlds : List World} {input : RuleAppeal}
+    {computed : SpecialPlan} (source : input.sourceSpecial ctx worlds = some computed) :
+    input.plan.fields.prime = computed.prime ∧
+    input.plan.fields.forced = computed.premises.forced ∧
+    input.children.map Appeal.claim = computed.premises.formulas :=
+  Proofs.sourceSpecial_ordered source
 
 theorem accepts_iff {ctx : Context} {worlds : List World} {input : RuleAppeal} {f : Formula} :
     (ruleLevel worlds).Accepts ctx input f ↔ f = input.conclusion ∧

@@ -4,8 +4,10 @@ The typed gates for Levels 9 and 10 import the [Level 1 witness core](milawa-lev
 They rebuild plans from a supplied world and context. The open fragment
 covers variables and unary identity lambdas applied to variables. The actual
 is unchanged and bypasses ground evaluation. The source beta mode governs
-whether the lambda is replaced by its actual. Level 10 also covers two
-closed singleton branches.
+whether the lambda is replaced by its actual. Level 10 also covers
+singleton conditional rules that force variable hypotheses and open or
+close the plan, plus closure at the first quoted T after a variable/beta
+prefix.
 
 ## World lookup and validation
 
@@ -31,7 +33,8 @@ definitions needed by the named-call and ground-evaluation branches.
 | --- | --- | --- |
 | `RW.WORLD-UREWRITE-LIST-BLDR` | Resolve the live world, check a nonempty source clause and its arities, and compute the ordered result with the world's beta mode and unconditional budget. Compare both clause formulas and the one child conclusion exactly. A zero budget returns the original literals. | Start with the forward-order residual. Move its heads into the done list, then traverse the resulting positions backwards, replacing each changed literal at its exact position. [Local guard][world-urewrite] · [Variable and lambda branches][urewrite] · [Fast RHS correspondence][fast-urewrite] · [Clause builder][urewrite-builder] |
 | `RW.CREWRITE-CLAUSE-PLAN-COMPILER`, open | Resolve the live world with the four assumption-database flags disabled. Recompute the open clause in reverse accumulation order and check the empty forced-goal list. | Consume the exact right-associated reverse-order clause-prime and unwind the CCSteps in builder order. [Plan checks][plan] · [CCStep projections][ccsteps] |
-| `RW.CREWRITE-CLAUSE-PLAN-COMPILER`, closed | Require a nil clause-prime. Recompute the singleton quoted-T branch or the supported forced rule, and compare the exact deduplicated forced vector. | Start with the forced segment and no residual. A quoted-T singleton uses the exact source axiom. The forced rule restores hypothesis occurrences, discharges the checked theorem clause, and derives the original literal. [Local guard][plan-guard] · [Low compiler][plan-builder] |
+| `RW.CREWRITE-CLAUSE-PLAN-COMPILER`, singleton forced rule | Recompute the rule and its ordered forced goals. A variable RHS produces a singleton residual. Quoted T closes the plan. | Split the residual from the forced segment. Restore each hypothesis occurrence and discharge the exact rule theorem. With a residual, use the source IFF theorem instances to recover the original literal from its rewritten literal. [Local guard][plan-guard] · [Low compiler][plan-builder] |
+| `RW.CREWRITE-CLAUSE-PLAN-COMPILER`, quoted-T closure | Scan variables and identity lambdas up to the first quoted T. The slow record starts with the closing CCStep and includes only the processed prefix in reverse. Check the arities of the whole original clause. | Prove the terminal goal from the quoted-T axiom, with its exact todo and done disjuncts. Unwind the processed prefix with no residual or forced children. [Clause sweep][sweep] · [CCStep projections][ccsteps] |
 
 Both Level 10 branches compare the exact recomputed records in the slow
 case. Fast plans check the result summary and reconstruct those records
@@ -61,12 +64,12 @@ using successful witness generation, and `ruleLevel_contract` yields
 `Level1.Derives` in that same context. [Exact theorem clause][substitution] ·
 [Source propositional builders][prop]
 
-## Closed Level 10 and the Level 11 caller
+## Specialized Level 10 plans and the Level 11 caller
 
 The singleton forced branch selects the first named theory and first
 `OUTSIDE` bucket. It admits a single IFF rule whose LHS matches the
 named call exactly, with distinct variable arguments, and whose RHS is
-quoted T. The rule has no syntax restrictions or critical hypotheses.
+quoted T or one of those variables. The rule has no syntax restrictions or critical hypotheses.
 The hypothesis terms are variables from the argument list with weak or
 strong forcing. The original clause is a singleton, so its hypbox is
 empty. Zero backchain and rewrite limits select the source's variable
@@ -79,18 +82,24 @@ Slow records preserve the ordered identity substitution from
 `PlanPremises.bind_exact` checks the exact optional residual and forced
 child vector. `bind_spec` certifies the two roles and their original
 concatenation. `restoreForced_ok` restores the per-hypothesis sequence
-from the last-occurrence-deduplicated child vector. The checked forced
-compiler uses the selected rule's exact theorem clause,
-`RW.CREWRITE-RULE-LEMMA`, and `THEOREM-IFF-T-WHEN-NIL`. The quoted-T
-branch uses `AXIOM-T-NOT-NIL`. These are explicit live context checks.
+from the last-occurrence-deduplicated child vector.
+`sourceSpecial_ordered` ties the actual recomputed prime and forced
+formulas to that vector before proof generation. The forced compiler
+checks the selected rule's exact theorem clause,
+`RW.CREWRITE-RULE-LEMMA`, and `THEOREM-IFF-T-WHEN-NIL`. The open
+forced branch also uses IFF NIL-or-T, truth from non-NIL, transitivity,
+and non-NIL from T. The quoted-T branch uses `AXIOM-T-NOT-NIL`, and
+`truth_chain` proves that its exact terminal goal connects to the
+original goal through the recorded prefix.
 [Forced collection and order][ccstep-forced] · [Rule compiler][rule-compiler] ·
-[Quoted T axiom][truth-axiom]
+[Quoted T axiom][truth-axiom] · [IFF theorem clauses][iff-clauses] · [IFF transitivity][iff-transitivity] ·
+[Non-NIL from T][nonnull]
 
 For `CREWRITE-FIRST`, Level 11 first takes the residual when present,
 passes the untouched tail through, and converts the trailing forced
 clauses. For `CREWRITE-ALL`, it takes the residuals in plan order and
 then the globally last-occurrence-deduplicated forced clauses. In the
-implemented closed case all forced formulas are atomic PEQUAL.
+implemented forced cases all forced formulas are atomic PEQUAL.
 `atomicForcedClause` projects the exact singleton EQUAL clause for
 each one. `lowerAtomicForcedList` consumes those clause proofs in
 lockstep and checks the rebuilt formula proofs using the pinned
@@ -106,8 +115,8 @@ projection from shared forced proofs to each plan.
 A shared trace adapter needs ordered hypboxes, endpoints, IFF flags,
 method, ordered subtraces and exact extras. It must lower the exact
 source trace conclusion, with the hypbox as a common disjunct when
-present. The Level 8 draft supplies leaf FAIL, BETA-REDUCTION and
-FORCE. LAMBDA-EQUIV-BY-ARGS, TRANSITIVITY and general CREWRITE-RULE
+present. The Level 8 draft supplies FAIL, BETA-REDUCTION, FORCE and
+TRANSITIVITY. LAMBDA-EQUIV-BY-ARGS and general CREWRITE-RULE
 composition are needed to consume the full records here through the
 generic trace compiler. The generic CREWRITE-RULE path needs exact
 rule instantiation, the disjoined rule lemma and ordered subtrace proofs.
@@ -117,11 +126,13 @@ rule instantiation, the disjoined rule lemma and ordered subtrace proofs.
 The shared CCStep-list adapter needs optional residual and exact ordered
 forced children. It should expose closed head compilation and the
 `originalGoal` and `resultGoal` formula layouts in builder order.
-`RewindChain` gives the beta case. The general ports still need
-arbitrary rule matches, nonempty-hypbox forcing, plans with both a
-residual and forces, multi-step closed plans, contradictions,
-ground evaluation, failed plans, the non-atomic formula-to-clause bridge,
-raw codecs, and cumulative dispatcher integration.
+`RewindChain` gives the beta prefix. The general ports still need
+arbitrary rule matches, disjoined forces in nonempty hypboxes, multi-step
+plans carrying forced hypotheses, closure by other obvious literals or
+contradictions, ground evaluation, failed plans, the non-atomic
+formula-to-clause bridge, raw codecs, and cumulative dispatcher integration.
+The shared vector and checked-output contract were sent to the Level 8
+worker in [the PR handoff][level8-handoff].
 [CCStep builder][ccstep-builder] · [Plan child vector][plan-guard]
 
 ## Verification
@@ -129,17 +140,19 @@ raw codecs, and cumulative dispatcher integration.
 Run the normal test modules on the pinned Lean nightly.
 
 ```sh
-make check CHECK_TARGETS='+Silmaril.Logic.Milawa.Level1.Tests +Silmaril.Logic.Milawa.World.Tests +Silmaril.Logic.Milawa.Level10.Tests +Silmaril.Logic.Milawa.Level10.Closed.Tests'
-lake env leanchecker Silmaril.Logic.Milawa
-lake env leanchecker Silmaril.Proofs.Logic.Milawa
+make check CHECK_TARGETS='+Silmaril.Logic.Milawa.Level1.Tests +Silmaril.Logic.Milawa.World.Tests +Silmaril.Logic.Milawa.Level10.Tests +Silmaril.Logic.Milawa.Level10.Special.Tests'
+lake env lean --trust=0 -DautoImplicit=false -DwarningAsError=true Silmaril/Logic/Milawa/Level10/Tests.lean
+lake env lean --trust=0 -DautoImplicit=false -DwarningAsError=true Silmaril/Logic/Milawa/Level10/Special/Tests.lean
 ```
 
 The test module checks changed literals on both ends and in the middle of a
 clause, a singleton, exact slow traces, first-match world and theory lookup,
 invalid live definitions and rules, incorrect clause or child order, and a
-source-positive input with a missing witness fact. The closed test covers fast
-and slow plans, duplicate forced occurrences, a malformed slow substitution,
-and a caller that starts with the ordered forced clause proofs. The suites
+source-positive input with a missing witness fact. The specialized tests cover fast
+and slow plans with both residual and forced children, zero-residual forced
+plans, duplicate forced occurrences, an invalid slow trace order, and
+multi-step closure with a nonempty todo and done clause. A caller fixture
+starts with ordered forced clause proofs. The suites
 audit the public theorems' axiom dependencies.
 
 ## Source pin
@@ -156,6 +169,7 @@ ACL2 8.7 commit `bc6f4f49e81a0711214a8d91f0d06e0e084d2204` under
 | `rewrite/crewrite.lisp` | `0fbcba7b2e7c2fe24c5653fb93b5cd64d57dea0444905d6181ae9e3edf87e512` |
 | `rewrite/crewrite-clause.lisp` | `c66e05cce29e7e52940ae2ae0eb80b8f95309d6b8764d6589c09d7b95052cf31` |
 | `rewrite/ccsteps.lisp` | `37b0448054184950d940c490d8c825509db34b9c5b45da8940d8917fdc246e18` |
+| `build/iff.lisp` | `53f9f2fb744ec904b9c59c51a28181646025cf59602aba0b8a5514827bc307c2` |
 | `build/pequal.lisp` | `20a421d59cfc8e6ce18adb5e0ae0e6fa1acf4603cd8a2fc45eeb8af1384dcbc2` |
 
 [world]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/ACL2/tactics/worldp.lisp#L46-L283
@@ -196,3 +210,7 @@ ACL2 8.7 commit `bc6f4f49e81a0711214a8d91f0d06e0e084d2204` under
 [crewrite-all]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/ACL2/tactics/crewrite-all.lisp#L145-L192
 [formula-clause]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/ACL2/clauses/compiler.lisp#L70-L80
 [formula-comp]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/ACL2/build/formula-compiler.lisp#L185-L192
+[iff-clauses]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/ACL2/build/iff.lisp#L229-L329
+[level8-handoff]: https://github.com/hiloopai/silmaril-lean/pull/7023#issuecomment-7338156584
+[iff-transitivity]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/ACL2/build/iff.lisp#L735-L750
+[nonnull]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/ACL2/build/pequal.lisp#L264-L277

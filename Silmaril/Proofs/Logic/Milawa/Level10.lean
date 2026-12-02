@@ -25,6 +25,20 @@ private theorem takeStep_ok {ctx : Context} {betaMode : String} {rlimit : Nat}
       subst step
       exact ⟨rfl, rfl, variableBeta_ok wf hr⟩
 
+private theorem takeStep_chain {ctx : Context} {betaMode : String} {rlimit : Nat}
+    {lhs : Term} {todo done : List Term} {prior : List Step} {step : Step} {goal : Option Formula}
+    (wf : termAtbl ctx lhs = true)
+    (taken : takeStep betaMode rlimit lhs ⟨todo, done⟩ = some step)
+    (chain : RewindChain ctx (stateGoal (lhs :: todo) done) (prior.map Step.toTransition) goal) :
+    RewindChain ctx (stateGoal todo (step.rhs :: done))
+      ((step :: prior).map Step.toTransition) goal := by
+  obtain ⟨headEq, boxEq, evidence⟩ := takeStep_ok wf taken
+  apply RewindChain.cons
+  · rw [stateGoal_next]
+    exact congrArg (fun box => some (resultGoal step.rhs box)) boxEq.symm
+  · exact evidence
+  · simpa only [stateGoal, headEq, boxEq] using chain
+
 private theorem scan_chain {ctx : Context} {betaMode : String} {rlimit : Nat}
     {todo done prime : List Term} {steps computed : List Step} {goal : Option Formula}
     (wf : todo.all (termAtbl ctx) = true)
@@ -41,15 +55,39 @@ private theorem scan_chain {ctx : Context} {betaMode : String} {rlimit : Nat}
     cases taken : takeStep betaMode rlimit lhs ⟨todo, done⟩ with
     | none => simp [scan, taken] at scanned
     | some step =>
-      obtain ⟨headEq, boxEq, evidence⟩ := takeStep_ok wfParts.1 taken
-      have newChain : RewindChain ctx (stateGoal todo (step.rhs :: done))
-          ((step :: steps).map Step.toTransition) goal := by
-        apply RewindChain.cons
-        · rw [stateGoal_next]
-          exact congrArg (fun box => some (resultGoal step.rhs box)) boxEq.symm
-        · exact evidence
-        · simpa only [stateGoal, headEq, boxEq] using chain
-      exact ih wfParts.2 newChain (by simpa [scan, taken] using scanned)
+      exact ih wfParts.2 (takeStep_chain wfParts.1 taken chain)
+        (by simpa [scan, taken] using scanned)
+
+private theorem truth_chain_acc {ctx : Context} {world : World}
+    {todo done : List Term} {prior previous : List Step} {box : Hypbox} {goal : Option Formula}
+    (wf : todo.all (termAtbl ctx) = true)
+    (chain : RewindChain ctx (stateGoal todo done) (prior.map Step.toTransition) goal)
+    (scanned : scanToTruth world todo done prior = some (.truth box previous)) :
+    RewindChain ctx (some (originalGoal trueTerm box)) (previous.map Step.toTransition) goal := by
+  induction todo generalizing done prior with
+  | nil => contradiction
+  | cons lhs todo ih =>
+    by_cases terminal : lhs = trueTerm
+    · subst lhs
+      simp [scanToTruth] at scanned
+      obtain ⟨rfl, rfl⟩ := scanned
+      exact chain
+    · have wfParts := Bool.and_eq_true_iff.mp wf
+      cases taken : takeStep world.betamode world.rlimit lhs ⟨todo, done⟩ with
+      | none => simp [scanToTruth, terminal, taken] at scanned
+      | some step =>
+        exact ih wfParts.2 (takeStep_chain wfParts.1 taken chain)
+          (by simpa [scanToTruth, terminal, taken] using scanned)
+
+theorem truth_chain {ctx : Context} {world : World} {original : List Term}
+    {box : Hypbox} {prior : List Step}
+    (wf : original.all (termAtbl ctx) = true)
+    (computed : scanToTruth world original [] [] = some (.truth box prior)) :
+    RewindChain ctx (some (originalGoal trueTerm box)) (prior.map Step.toTransition)
+      (clause original) := by
+  apply truth_chain_acc wf _ computed
+  rw [stateGoal_start]
+  exact .nil _
 
 theorem rewrite_chain {ctx : Context} {world : World} {theoryName : String}
     {original prime : List Term} {steps : List Step}
@@ -75,6 +113,28 @@ theorem compile_rewrite {ctx : Context} {world : World} {theoryName : String}
   have chain := rewrite_chain wf recomputed
   rw [primeGoal, root] at chain
   exact rewindSteps_ok fact chain premise
+
+theorem sourceSpecial_ordered {ctx : Context} {worlds : List World} {input : RuleAppeal}
+    {computed : SpecialPlan} (source : input.sourceSpecial ctx worlds = some computed) :
+    input.plan.fields.prime = computed.prime ∧
+    input.plan.fields.forced = computed.premises.forced ∧
+    input.children.map Appeal.claim = computed.premises.formulas := by
+  unfold RuleAppeal.sourceSpecial at source
+  split at source
+  · contradiction
+  cases selected : World.resolve ctx input.worldIndex worlds with
+  | none => simp [selected] at source
+  | some world =>
+    cases root : clause input.plan.fields.original with
+    | none => simp [selected, root] at source
+    | some claim =>
+      cases plan : specialPlan world input.plan.fields.theoryName input.plan.fields.original with
+      | none => simp [selected, root, plan] at source
+      | some result =>
+        simp [selected, root, plan] at source
+        obtain ⟨checks, rfl⟩ := source
+        obtain ⟨⟨⟨⟨⟨_, prime⟩, forced⟩, _⟩, _⟩, children⟩ := checks
+        exact ⟨prime, forced, children⟩
 
 theorem accepts_iff {ctx : Context} {worlds : List World} {input : RuleAppeal} {f : Formula} :
     (ruleLevel worlds).Accepts ctx input f ↔ f = input.conclusion ∧
@@ -171,7 +231,9 @@ theorem accepts_of_sourceOpenGuard {ctx : Context} {worlds : List World} {input 
         obtain ⟨witness, generated, checked⟩ := compile_rewrite wf recomputed result root fact
           (Level1.accepts_iff.mpr ⟨checkedChild, claim⟩)
         exact accepts_iff.mpr ⟨rfl, childrenOk, witness, by
-          simpa [RuleAppeal.candidate, RuleAppeal.openCandidate, primeEq, found, hc] using generated, checked⟩
+          have openProof : input.openCandidate ctx worlds = some witness := by
+            simpa [RuleAppeal.openCandidate, found, hc] using generated
+          simp [RuleAppeal.candidate, openProof], checked⟩
 
 def refines (worlds : List World) : (ruleLevel worlds).Refines Level1.level := by
   refine ⟨fun ctx input => input.lower ctx worlds, ?_⟩
@@ -185,14 +247,15 @@ theorem source_guard_of_accepts {ctx : Context} {worlds : List World}
     input.sourceGuard ctx worlds = true ∧ f = input.conclusion := by
   obtain ⟨rootEq, _, witness, generated, _⟩ := accepts_iff.mp accepted
   refine ⟨?_, rootEq⟩
-  by_cases closed : input.plan.fields.prime.isEmpty = true
-  · cases source : input.sourceClosed ctx worlds with
+  cases openProof : input.openCandidate ctx worlds with
+  | none =>
+    cases source : input.sourceSpecial ctx worlds with
     | none =>
-      simp [RuleAppeal.candidate, closed, RuleAppeal.closedCandidate, source] at generated
-    | some _ => simp [RuleAppeal.sourceGuard, closed, source]
-  · cases source : input.sourceSteps ctx worlds with
-    | none =>
-      simp [RuleAppeal.candidate, closed, RuleAppeal.openCandidate, source] at generated
-    | some _ => simp [RuleAppeal.sourceGuard, closed, RuleAppeal.sourceOpenGuard, source]
+      simp [RuleAppeal.candidate, openProof, RuleAppeal.specialCandidate, source] at generated
+    | some _ => simp [RuleAppeal.sourceGuard, source]
+  | some _ =>
+    cases source : input.sourceSteps ctx worlds with
+    | none => simp [RuleAppeal.openCandidate, source] at openProof
+    | some _ => simp [RuleAppeal.sourceGuard, RuleAppeal.sourceOpenGuard, source]
 
 end Silmaril.Milawa.Level10.Proofs

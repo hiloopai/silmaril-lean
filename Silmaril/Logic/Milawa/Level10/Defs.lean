@@ -1,6 +1,6 @@
 module
 
-public import Silmaril.Logic.Milawa.Level10.Closed.Defs
+public import Silmaril.Logic.Milawa.Level10.Special.Defs
 
 @[expose] public section
 
@@ -8,34 +8,6 @@ namespace Silmaril.Milawa.Level10
 
 open ClauseRewrite
 open Level1 (Appeal)
-
-/-- The source variable branch fails with an empty assumption database.
-The lambda branch records the argument trace before beta and, unless it
-stops at ONCE or a zero rlimit, the final variable trace. -/
-def traceFor (betaMode : String) (rlimit : Nat) (lhs rhs : Term)
-    (box : Hypbox) : Option Trace :=
-  match lhs with
-  | .var _ => some (.fail box lhs rhs true)
-  | .lambda _ _ (.cons actual .nil) =>
-    let arg := Trace.fail box actual actual false
-    let congruence := Trace.lambdaEquivByArgs box lhs lhs true arg
-    if betaMode = "NIL" then some congruence else
-      let beta := Trace.betaReduction box lhs rhs true
-      let first := Trace.transitivity box lhs rhs true congruence beta
-      if rlimit = 0 || betaMode = "ONCE" then some first else
-        some (.transitivity box lhs rhs true first (.fail box rhs rhs true))
-  | _ => none
-
-def takeStep (betaMode : String) (rlimit : Nat) (lhs : Term) (box : Hypbox) : Option Step := do
-  let rhs ← variableBeta (betaMode != "NIL") lhs
-  let trace ← traceFor betaMode rlimit lhs rhs box
-  return ⟨⟨lhs, rhs, box⟩, trace⟩
-
-def rewrite (world : World) (_theoryName : String) (original : List Term) :
-    Option (List Term × List Step) :=
-  if assumptionsDisabled world then
-    scan (takeStep world.betamode world.rlimit) original [] []
-  else none
 
 /-- Recompute the restricted live world result. These traces have no forces and
 no step closes the clause. A fast plan checks the summary. A slow plan also
@@ -65,13 +37,11 @@ def RuleAppeal.openCandidate (input : RuleAppeal) (ctx : Context)
   rewindSteps child (steps.map Step.toTransition)
 
 def RuleAppeal.sourceGuard (input : RuleAppeal) (ctx : Context) (worlds : List World) : Bool :=
-  if input.plan.fields.prime.isEmpty then (input.sourceClosed ctx worlds).isSome
-  else input.sourceOpenGuard ctx worlds
+  input.sourceOpenGuard ctx worlds || (input.sourceSpecial ctx worlds).isSome
 
 def RuleAppeal.candidate (input : RuleAppeal) (ctx : Context)
     (worlds : List World) : Option Appeal :=
-  if input.plan.fields.prime.isEmpty then input.closedCandidate ctx worlds
-  else input.openCandidate ctx worlds
+  (input.openCandidate ctx worlds).orElse (fun _ => input.specialCandidate ctx worlds)
 
 def RuleAppeal.lower (input : RuleAppeal) (ctx : Context)
     (worlds : List World) : Option Appeal := do
