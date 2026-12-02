@@ -10,6 +10,19 @@ namespace Silmaril.Milawa.ClauseRewrite
 def Hypbox.toLevel8 (box : Hypbox) : Level8.Hypbox :=
   ⟨box.left, box.right⟩
 
+/-- Relief of a variable at zero backchain limit with forcing enabled.
+The unconditional rewrite fails in the empty box, then is weakened to the
+current box for transitivity with FORCE. -/
+def variableForce (box : Level8.Hypbox) (term : Term) : Level8.Trace :=
+  let failHeader : Level8.TraceHeader := ⟨⟨[], []⟩, term, term, true⟩
+  let result : Level8.TraceHeader := ⟨box, term, Level8.truthTerm, true⟩
+  .transitivity result (.weakening { failHeader with box := box } (.leaf failHeader .fail))
+    (.leaf result .force)
+
+theorem variableForce_forced (box : Level8.Hypbox) (term : Term) :
+    (variableForce box term).forced =
+      [(Level8.TraceHeader.mk box term Level8.truthTerm true).formula] := rfl
+
 /-- Translate only the trace tags shared with the Level 8 compiler. -/
 def Trace.toLevel8 : Trace → Option Level8.Trace
   | .fail box lhs rhs iffp => some (.leaf ⟨box.toLevel8, lhs, rhs, iffp⟩ .fail)
@@ -22,6 +35,10 @@ def Trace.toLevel8 : Trace → Option Level8.Trace
     let second ← second.toLevel8
     return .transitivity ⟨box.toLevel8, lhs, rhs, iffp⟩ first second
   | .forcedRule .. => none
+  | .forcedVariableRule box lhs rhs rule sigma hypotheses =>
+    let box := box.toLevel8
+    some (.conditionalRule ⟨⟨box, lhs, rhs, true⟩, rule, sigma⟩
+      (hypotheses.map (variableForce box)))
 
 def Step.toCcstep (step : Step) : Option Level8.CcStep := do
   let trace ← step.trace.toLevel8

@@ -32,6 +32,10 @@ inductive Trace where
   its corresponding hypothesis as LHS, quoted T as RHS, and NIL extras. -/
   | forcedRule (box : Hypbox) (lhs rhs : Term) (rule : Rule) (sigma : Substitution)
       (hypotheses : List Term)
+  /-- A conditional rule with the zero-backchain variable relief trace at
+  each hypothesis position: TRANSITIVITY of WEAKENING(FAIL) and FORCE. -/
+  | forcedVariableRule (box : Hypbox) (lhs rhs : Term) (rule : Rule) (sigma : Substitution)
+      (hypotheses : List Term)
   deriving DecidableEq, Repr
 
 /-- The scoped evaluator admits variables and unary identity applications with variable

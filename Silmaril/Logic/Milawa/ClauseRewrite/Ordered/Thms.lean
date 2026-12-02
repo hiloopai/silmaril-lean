@@ -5,6 +5,19 @@ public import Silmaril.Logic.Milawa.Level8.Thms
 
 public section
 
+namespace Silmaril.Milawa.ClauseRewrite
+
+theorem variableForces_ordered (box : Level8.Hypbox) (terms : List Term) :
+    Level8.Trace.forcedList (terms.map (variableForce box)) =
+      terms.map (fun term => (Level8.TraceHeader.mk box term Level8.truthTerm true).formula) := by
+  induction terms with
+  | nil => rfl
+  | cons head tail ih =>
+    simp only [List.map_cons, Level8.Trace.forcedList, variableForce_forced, ih]
+    cases tail <;> rfl
+
+end Silmaril.Milawa.ClauseRewrite
+
 namespace Silmaril.Milawa.OrderedRewrite
 
 open Level8

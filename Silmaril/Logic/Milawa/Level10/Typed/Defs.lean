@@ -48,12 +48,35 @@ def buildRecord (ctx : Context) (fields : PlanFields) (steps : Batch)
     (children : List Appeal) : Option Appeal :=
   if recordGuard ctx fields steps children then steps.build ctx children else none
 
-/-- The source guards on #7040 already resolve the live world and check the
-fast summary or exact stored slow record. Project its shared trace cases. -/
+/-- The disabled-assumption sweep for variables, unary identity beta redexes,
+quoted T, and the selected outside IFF rule with variable relief. The record
+terminates immediately at a quoted-T RHS. -/
+def recomputeSteps (world : World) (theory : String) :
+    List Term → List Term → List ClauseRewrite.Step → Option (List ClauseRewrite.Step)
+  | [], _, record => some record
+  | term :: todo, done, record => do
+    let box : ClauseRewrite.Hypbox := ⟨todo, done⟩
+    let step ← if term == trueTerm then some (truthRecord box) else
+      match selectForcedRule world theory term with
+      | some chosen =>
+        let rhs := chosen.rule.rhs
+        some ⟨⟨term, rhs, box⟩,
+          .forcedVariableRule box term rhs chosen.rule chosen.sigma chosen.hypotheses⟩
+      | none => takeStep world.betamode world.rlimit term box
+    let record := step :: record
+    if step.rhs == trueTerm then some record else
+      recomputeSteps world theory todo (step.rhs :: done) record
+
+/-- Resolve the live world and recompute the scoped source record. Fast
+plans expose its summary through `recordShape`. Slow plans additionally
+compare the exact stored record before projection to the shared compiler. -/
 def recomputedBatch (ctx : Context) (worlds : List World) (input : RuleAppeal) : Option Batch := do
-  let steps ← (input.sourceSteps ctx worlds).orElse fun _ => do
-    let .truth box prior ← input.sourceSpecial ctx worlds | none
-    return truthRecord box :: prior
+  if input.method != "RW.CREWRITE-CLAUSE-PLAN-COMPILER" then none else
+  let world ← World.resolve ctx input.worldIndex worlds
+  let fields := input.plan.fields
+  if !assumptionsDisabled world || !fields.original.all (ClauseRewrite.termAtbl ctx) then none else
+  let steps ← recomputeSteps world fields.theoryName fields.original [] []
+  if !input.plan.recordMatches steps then none else
   let projected ← steps.mapM ClauseRewrite.Step.toCcstep
   Batch.ofList projected
 
