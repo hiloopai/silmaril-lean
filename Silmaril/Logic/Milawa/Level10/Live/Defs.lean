@@ -18,6 +18,7 @@ slot uses the exact projection of the supported Level 8 CCSteps. -/
 structure Plan where
   fields : PlanFields
   record : Option (List StepRecord) := none
+  deriving DecidableEq, Repr
 
 def Plan.recordMatches (plan : Plan) (steps : List Level8.CcStep) : Bool :=
   match plan.record with

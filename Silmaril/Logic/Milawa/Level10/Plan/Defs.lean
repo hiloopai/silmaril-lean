@@ -16,6 +16,7 @@ structure PlanFields where
   prime : List Term
   theoryName : String
   forced : List Formula
+  deriving DecidableEq, Repr
 
 inductive Plan where
   | fast (fields : PlanFields)
