@@ -1,7 +1,9 @@
 module
 
 public import Silmaril.Logic.Milawa.ClauseRules.Level7.Defs
+public import Silmaril.Logic.Milawa.ClauseRules.Level7.Context.Thms
 import Silmaril.Logic.Milawa.Level1.Thms
+import Silmaril.Proofs.Logic.Milawa.Level7.Checker
 import Silmaril.Proofs.Logic.Milawa.Level7.LiftProgress
 import Silmaril.Proofs.Logic.Milawa.Level7.LiftDerives
 import Silmaril.Proofs.Logic.Milawa.Level7.Split
@@ -59,5 +61,37 @@ theorem step_derives {Prior : Type u} {prior : Level6.PriorStep Prior} (inherite
     (accepted : step prior ctx method claim children extras = true)
     (premises : ∀ f ∈ children, Level1.Derives ctx f) : Level1.Derives ctx claim :=
   Proofs.stepDerives inherited ready accepted premises
+
+theorem proofp_iff {Prior : Type u} {prior : Level6.PriorStep Prior}
+    {ctx : Context} {appeal : Appeal Prior} :
+    proofp prior ctx appeal = true ↔ SourceContext ctx ∧ checkTree prior ctx appeal = true :=
+  Proofs.proofpIff
+
+theorem accepts_iff {Prior : Type u} {prior : Level6.PriorStep Prior}
+    {ctx : Context} {appeal : Appeal Prior} {claim : Formula} :
+    (level prior).Accepts ctx appeal claim ↔
+      SourceContext ctx ∧ checkTree prior ctx appeal = true ∧ appeal.claim = claim :=
+  Proofs.acceptsIff
+
+theorem check_tree_derives {Prior : Type u} {prior : Level6.PriorStep Prior}
+    (inherited : prior.Sound) {ctx : Context} (ready : SourceContext ctx) {appeal : Appeal Prior}
+    (accepted : checkTree prior ctx appeal = true) : Level1.Derives ctx appeal.claim :=
+  Proofs.checkTreeDerives inherited ready appeal accepted
+
+theorem check_forest_derives {Prior : Type u} {prior : Level6.PriorStep Prior}
+    (inherited : prior.Sound) {ctx : Context} (ready : SourceContext ctx)
+    {appeals : List (Appeal Prior)} (accepted : checkForest prior ctx appeals = true) :
+    ∀ f ∈ appeals.map Appeal.claim, Level1.Derives ctx f :=
+  Proofs.checkForestDerives inherited ready appeals accepted
+
+theorem level_contract {Prior : Type u} {prior : Level6.PriorStep Prior} (inherited : prior.Sound) :
+    (level prior).Contract :=
+  Proofs.levelContract inherited
+
+theorem checked_witness {Prior : Type u} {prior : Level6.PriorStep Prior} (inherited : prior.Sound)
+    {ctx : Context} {appeal : Appeal Prior} {claim : Formula}
+    (accepted : (level prior).Accepts ctx appeal claim) :
+    ∃ witness, Level1.level.Accepts ctx witness claim :=
+  Level1.derives_witness (level_contract inherited accepted)
 
 end Silmaril.Milawa.ClauseRules.Level7

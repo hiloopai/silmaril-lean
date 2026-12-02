@@ -17,12 +17,11 @@ public section
 namespace Silmaril.Milawa.ClauseRules.Level7.Proofs
 
 open Builders Builders.Proofs Level1
-open Level6 (SourceContext)
 open Level6.Proofs (checkedFrontier replaceLiteralLaw splitFrontierDerivation)
 
 variable {ctx : Context}
 
-private theorem liftClauseWf (ready : SourceContext ctx) {extras : Extras}
+private theorem liftClauseWf (ready : Level6.SourceContext ctx) {extras : Extras}
     (wf : TermsOK ctx extras.clause) : TermsOK ctx (liftClause extras) := by
   intro term member
   unfold liftClause at member
@@ -33,7 +32,7 @@ private theorem liftClauseWf (ready : SourceContext ctx) {extras : Extras}
     exact (wfEq (derives_wellFormed d)).2
   · exact wf term member
 
-private theorem restoreLiftClause (ready : SourceContext ctx) {extras : Extras}
+private theorem restoreLiftClause (ready : Level6.SourceContext ctx) {extras : Extras}
     (wf : TermsOK ctx extras.clause) (d : ClauseDerives ctx (liftClause extras)) :
     ClauseDerives ctx extras.clause := by
   unfold liftClause at d
@@ -49,7 +48,7 @@ private theorem restoreLiftClause (ready : SourceContext ctx) {extras : Extras}
     exact clauseSubset reverseDerives nonempty wf (fun _ m => List.mem_reverse.1 m)
   · exact d
 
-theorem splitCheckDerives (ready : SourceContext ctx) {method : String}
+theorem splitCheckDerives (ready : Level6.SourceContext ctx) {method : String}
     {claim : Formula} {children : List Formula} {extras : Option Extras}
     (accepted : check ctx method claim children extras = true)
     (premises : ∀ f ∈ children, Derives ctx f) : Derives ctx claim := by

@@ -1,10 +1,11 @@
 module
 
+public import Silmaril.Logic.Milawa.ClauseRules.Level7.Context.Defs
 public import Silmaril.Logic.Milawa.ClauseRules.Level7.Lift.Defs
 public import Silmaril.Logic.Milawa.Level6.Defs
 import Silmaril.Proofs.Logic.Milawa.Level7.LiftProgress
 
-/-! The Level 7 local split guard over the typed Milawa interface. -/
+/-! The typed Level 7 split guard, dispatcher and proof wrapper. -/
 
 @[expose] public section
 
@@ -77,5 +78,36 @@ def step {Prior : Type u} (prior : Level6.PriorStep Prior) (ctx : Context)
     match extras with
     | .inherited e => Level6.step prior ctx method claim children e
     | _ => false
+
+inductive Appeal (Prior : Type u) where
+  | node (method : Level1.Method) (claim : Formula)
+      (children : List (Appeal Prior)) (extras : StepExtras Prior)
+
+def Appeal.claim {Prior : Type u} : Appeal Prior → Formula
+  | .node _ claim _ _ => claim
+
+mutual
+  /-- The proof arm of the source auxiliary checker. Every child uses the
+  active Level 7 dispatcher, including children of inherited methods. -/
+  def checkTree {Prior : Type u} (prior : Level6.PriorStep Prior) (ctx : Context) :
+      Appeal Prior → Bool
+    | .node method claim children extras =>
+      step prior ctx method claim (children.map Appeal.claim) extras &&
+        checkForest prior ctx children
+
+  /-- The list arm of the source auxiliary checker. -/
+  def checkForest {Prior : Type u} (prior : Level6.PriorStep Prior) (ctx : Context) :
+      List (Appeal Prior) → Bool
+    | [] => true
+    | proof :: proofs => checkTree prior ctx proof && checkForest prior ctx proofs
+end
+
+/-- The outer source proof wrapper checks the context before walking the tree. -/
+def proofp {Prior : Type u} (prior : Level6.PriorStep Prior) (ctx : Context)
+    (appeal : Appeal Prior) : Bool :=
+  checkContext ctx && checkTree prior ctx appeal
+
+def level {Prior : Type u} (prior : Level6.PriorStep Prior) : Level (Appeal Prior) where
+  check ctx appeal := if proofp prior ctx appeal then some appeal.claim else none
 
 end Silmaril.Milawa.ClauseRules.Level7

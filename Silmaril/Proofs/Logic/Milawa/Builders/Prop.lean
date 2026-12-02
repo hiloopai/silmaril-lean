@@ -18,7 +18,7 @@ theorem wfOr (h : FormulaOK ctx (a ⋎ b)) : FormulaOK ctx a ∧ FormulaOK ctx b
   Bool.and_eq_true_iff.mp h
 
 mutual
-  theorem wfTermMono (t : Term) {arity arity' : String → Nat → Bool}
+  private theorem wfTermMono (t : Term) {arity arity' : String → Nat → Bool}
       {scope : String → Bool} (h : t.wellFormed arity scope = true)
       (le : ∀ f n, arity f n = true → arity' f n = true) :
       t.wellFormed arity' scope = true := by
@@ -264,7 +264,7 @@ theorem deriveDisjunctionOfSubset (source target : Disjunction)
     Derives ctx target.formula :=
   deriveDisjunction source target d (wellFormedOfLeaves target additional) subset
 
-theorem leafWellFormed (tree : Disjunction) (wf : FormulaOK ctx tree.formula)
+private theorem leafWellFormed (tree : Disjunction) (wf : FormulaOK ctx tree.formula)
     {f : Formula} (member : f ∈ tree.leaves) : FormulaOK ctx f := by
   induction tree with
   | leaf a =>

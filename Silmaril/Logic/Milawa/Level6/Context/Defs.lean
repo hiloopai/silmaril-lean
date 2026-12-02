@@ -73,31 +73,39 @@ def axiomGates : List Formula :=
   [definitionOfNot, equalWhenDiff, equalWhenSame, Builders.Source.ifNotNil,
     Builders.Source.ifNil, Builders.Source.reflexivity]
 
+def casesLemma : Formula :=
+  let a := Term.var "A"
+  ∼((x ≐ n) ⋎ (a ≐ y)) ⋎ ∼(literal x ⋎ (a ≐ z)) ⋎ (a ≐ ifTerm x y z)
+
+def equalReflexivity : Formula := related "EQUAL" x x
+def iffReflexivity : Formula := related "IFF" x x
+def iffTWhenNil : Formula := literal x ⋎ (iff x t ≐ n)
+def iffTWhenNotNil : Formula := (x ≐ n) ⋎ related "IFF" x t
+def iffTransitivity : Formula :=
+  ∼(related "IFF" x y) ⋎ ∼(related "IFF" y z) ⋎ related "IFF" x z
+def iffFromPequal : Formula := ∼(x ≐ y) ⋎ related "IFF" x y
+def notOfNotUnderIff : Formula := related "IFF" (neg (neg x)) x
+
 def level3TheoremGates : List Formula :=
   [Builders.Source.symmetry, neqSubstitution,
    (equal x y ≐ n) ⋎ (equal x y ≐ t),
    equal x y ≐ equal y x,
    ∼(related "EQUAL" x y) ⋎ ∼(related "EQUAL" y z) ⋎ related "EQUAL" x z,
-   related "EQUAL" x x,
-   (x ≐ n) ⋎ related "IFF" x t,
-   literal x ⋎ (iff x t ≐ n),
+   equalReflexivity, iffTWhenNotNil, iffTWhenNil,
    (iff x y ≐ n) ⋎ (iff x y ≐ t),
    iff x y ≐ iff y x,
    Builders.Source.transitivity,
-   ∼(related "IFF" x y) ⋎ ∼(related "IFF" y z) ⋎ related "IFF" x z,
-   ∼(x ≐ y) ⋎ related "IFF" x y,
+   iffTransitivity, iffFromPequal,
    ∼(related "EQUAL" x y) ⋎ related "IFF" x y,
-   related "IFF" x x,
+   iffReflexivity,
    notWhenNil, notTOrNotNil, notWhenNotNil,
    literal (neg x) ⋎ related "IFF" x t]
 
 def level4TheoremGates : List Formula :=
-  let a := Term.var "A"
   [standardizeNil "EQUAL" true, standardizeNil "EQUAL" false,
    standardizeNil "IFF" true, standardizeNil "IFF" false,
    auxSplit false, auxSplit true,
-   ∼((x ≐ n) ⋎ (a ≐ y)) ⋎ ∼(literal x ⋎ (a ≐ z)) ⋎ (a ≐ ifTerm x y z),
-   ifReduxNil,
+   casesLemma, ifReduxNil,
    ∼(related "IFF" x t) ⋎ (neg x ≐ n),
    ∼(y ≐ z) ⋎ (ifTerm x y z ≐ y)]
 
@@ -107,7 +115,7 @@ def level5TheoremGates : List Formula :=
    combined "EQUAL", combined "IFF", sameBranch "EQUAL", sameBranch "IFF"]
 
 def theoremGates : List Formula :=
-  related "IFF" (neg (neg x)) x :: level5TheoremGates ++ level4TheoremGates ++ level3TheoremGates
+  notOfNotUnderIff :: level5TheoremGates ++ level4TheoremGates ++ level3TheoremGates
 
 end Source
 
