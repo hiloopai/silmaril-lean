@@ -81,6 +81,9 @@ using the full local guard can use `Ground.reduce` and
 `Ground.reduce_accepted`. [Source trace dispatch][traceguards] ·
 [Source recursive compilation][recursive]
 
+The [Level 8 consolidation](milawa-level8.md#congruence-and-remaining-builder-interfaces)
+uses this interface in the recursive guard and in both local entry points.
+
 ## Boundaries
 
 - The evaluator rejects unknown named functions when reached, failed
@@ -93,8 +96,8 @@ using the full local guard can use `Ground.reduce` and
 - The local proof guard requires EQUAL/2, IFF/2 and IF/3 and the full
   listed set of local recipe formulas, even for a run that only uses a
   subset. It covers this typed GROUND slice. The source's full Level 8
-  context obligations, raw trace and wrapper codecs, recursive dispatcher
-  wiring and correspondence with raw ACL2 inputs remain outside it.
+  context obligations, raw trace and wrapper codecs, and correspondence
+  with raw ACL2 inputs remain outside it.
   [Wrapper][wrapper] · [Level 8 draft][draft]
 
 ## Verification
