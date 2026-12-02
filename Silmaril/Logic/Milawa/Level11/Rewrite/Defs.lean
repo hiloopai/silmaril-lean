@@ -24,8 +24,7 @@ def FormulaVector.check (ctx : Context) (formulas : List Formula) (proofs : List
     else none
   else none
 
-/-- Clausification is on the entire vector. A single forced formula can
-produce several clauses in the general source compiler. -/
+/-- A clause projection and the corresponding checked-appeal builder. -/
 structure ForcedBridge where
   clauses : List Formula → Option Goals
   lower : Context → List Formula → List Appeal → Option (List Appeal)
