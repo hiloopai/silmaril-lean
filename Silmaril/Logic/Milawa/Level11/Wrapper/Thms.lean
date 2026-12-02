@@ -1,7 +1,7 @@
 module
 
 public import Silmaril.Logic.Milawa.Level11.Wrapper.Defs
-public import Silmaril.Logic.Milawa.Level11.Thms
+public import Silmaril.Logic.Milawa.Level11.History.Thms
 import Silmaril.Proofs.Logic.Milawa.Level11.Wrapper.Compile
 
 public section
@@ -53,6 +53,11 @@ theorem compile_checked {ctx : Context} {input : Wrapper.Input} {proof : Level1.
     (compiled : compile ctx input = some proof) :
     input.sourceOk ctx = true ∧ Level1.level.Accepts ctx proof input.claim :=
   Proofs.compile_checked compiled
+
+theorem compile_complete {ctx : Context} {input : Wrapper.Input}
+    (ready : input.historyCheck ctx = true) :
+    ∃ proof, compile ctx input = some proof ∧ Level1.level.Accepts ctx proof input.claim :=
+  Proofs.compile_complete ready
 
 theorem compile_derives {ctx : Context} {input : Wrapper.Input} {proof : Level1.Appeal}
     (compiled : compile ctx input = some proof) : Level1.Derives ctx input.claim :=

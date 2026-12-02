@@ -1,7 +1,7 @@
 module
 
 public import Silmaril.Logic.Milawa.Level11.Wrapper.Defs
-public import Silmaril.Logic.Milawa.Level11.Thms
+public import Silmaril.Logic.Milawa.Level11.History.Thms
 
 @[expose] public section
 
@@ -75,5 +75,17 @@ theorem compile_checked (h : compile ctx input = some proof) :
       exact ⟨by simp [Input.sourceOk, shape, static, claim, core], (beq_iff_eq.mp claim).symm ▸ accepted⟩
     next => cases h
   next => cases h
+
+theorem compile_complete (ready : input.historyCheck ctx = true) :
+    ∃ proof, compile ctx input = some proof ∧ Level1.level.Accepts ctx proof input.claim := by
+  obtain ⟨sourceAndBridge, checked⟩ := Bool.and_eq_true_iff.mp ready
+  obtain ⟨source, bridges⟩ := Bool.and_eq_true_iff.mp sourceAndBridge
+  have facts := Bool.and_eq_true_iff.mp source
+  have core := facts.2
+  have claim := (Bool.and_eq_true_iff.mp facts.1).2
+  obtain ⟨shape, static⟩ := Bool.and_eq_true_iff.mp (Bool.and_eq_true_iff.mp facts.1).1
+  obtain ⟨proof, compiled⟩ := compileCore_complete (environment static) core bridges checked
+  have result : compile ctx input = some proof := by simp [compile, static, shape, claim, compiled]
+  exact ⟨proof, result, (compile_checked result).2⟩
 
 end Silmaril.Milawa.Level11.Wrapper.Proofs
