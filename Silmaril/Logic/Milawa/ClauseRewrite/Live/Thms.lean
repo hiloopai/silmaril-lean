@@ -2,6 +2,10 @@ module
 
 public import Silmaril.Logic.Milawa.ClauseRewrite.Live.Defs
 public import Silmaril.Logic.Milawa.ClauseRewrite.Live.Assumptions.Defs
+public import Silmaril.Logic.Milawa.ClauseRewrite.Live.Record.Defs
+public import Silmaril.Logic.Milawa.Level8.Witness.Defs
+import Silmaril.Logic.Milawa.Level8.Thms
+import Silmaril.Logic.Milawa.Level8.RuleTrace.Thms
 import Silmaril.Proofs.Logic.Milawa.ClauseRewrite.Live.Search
 
 public section
@@ -69,6 +73,17 @@ theorem tryRules_unsupported {ctrl : Control} {assms : Assumptions} {rlimit blim
   rw [tryRules]
   simp [unsupported]
 
+theorem trySigmas_syntaxHit {ctrl : Control} {assms : Assumptions} {rlimit blimit : Nat}
+    {stack : List Ancestor} {term : Term} {iffp : Bool} {rule : Rule} {sigma : Substitution}
+    {rest : List Substitution} {cache next : Cache} {traces : List Trace}
+    (syntaxOk : ctrl.ruleSyntax rule sigma = some .passed)
+    (relieved : relieveHyps ctrl assms rlimit blimit stack rule sigma rule.hyps cache =
+      some (hit traces next)) :
+    trySigmas ctrl assms rlimit blimit stack term iffp rule (sigma :: rest) cache =
+      some (hit (.conditionalRule (application assms.box term iffp rule sigma) traces) next) := by
+  rw [trySigmas]
+  simp [syntaxOk, relieved, hit]
+
 theorem trySigmas_hit {ctrl : Control} {assms : Assumptions} {rlimit blimit : Nat}
     {stack : List Ancestor} {term : Term} {iffp : Bool} {rule : Rule} {sigma : Substitution}
     {rest : List Substitution} {cache next : Cache} {traces : List Trace}
@@ -76,8 +91,71 @@ theorem trySigmas_hit {ctrl : Control} {assms : Assumptions} {rlimit blimit : Na
     (relieved : relieveHyps ctrl assms rlimit blimit stack rule sigma rule.hyps cache =
       some (hit traces next)) :
     trySigmas ctrl assms rlimit blimit stack term iffp rule (sigma :: rest) cache =
-      some (hit (.conditionalRule (application assms.box term iffp rule sigma) traces) next) := by
+      some (hit (.conditionalRule (application assms.box term iffp rule sigma) traces) next) :=
+  trySigmas_syntaxHit (by simp [Control.ruleSyntax, restrictions]) relieved
+
+theorem trySigmas_syntaxMiss {ctrl : Control} {assms : Assumptions} {rlimit blimit : Nat}
+    {stack : List Ancestor} {term : Term} {iffp : Bool} {rule : Rule} {sigma : Substitution}
+    {rest : List Substitution} {cache : Cache} {decision : Syntax.Decision}
+    (attempt : ctrl.ruleSyntax rule sigma = some decision) (failed : decision ≠ .passed) :
+    trySigmas ctrl assms rlimit blimit stack term iffp rule (sigma :: rest) cache =
+      trySigmas ctrl assms rlimit blimit stack term iffp rule rest cache := by
   rw [trySigmas]
-  simp [restrictions, relieved, hit]
+  cases decision <;> simp_all
+
+theorem tryUnconditional_syntaxHit {ctrl : Control} {term : Term} {iffp : Bool}
+    {rule : Rule} {rest : List Rule} {sigma : Substitution}
+    (unconditional : rule.hyps.isEmpty = true) (equiv : usableEquiv rule iffp = true)
+    (matched : Level8.RuleTrace.patmatch [] rule.lhs term = some sigma)
+    (syntaxOk : ctrl.ruleSyntax rule sigma = some .passed) :
+    tryUnconditional ctrl term iffp (rule :: rest) =
+      some (some (.unconditionalRule (application ⟨[], []⟩ term iffp rule sigma))) := by
+  simp [tryUnconditional, unconditional, equiv, matched, syntaxOk]
+
+theorem tryUnconditional_syntaxMiss {ctrl : Control} {term : Term} {iffp : Bool}
+    {rule : Rule} {rest : List Rule} {sigma : Substitution} {decision : Syntax.Decision}
+    (unconditional : rule.hyps.isEmpty = true) (equiv : usableEquiv rule iffp = true)
+    (matched : Level8.RuleTrace.patmatch [] rule.lhs term = some sigma)
+    (attempt : ctrl.ruleSyntax rule sigma = some decision) (failed : decision ≠ .passed) :
+    tryUnconditional ctrl term iffp (rule :: rest) = tryUnconditional ctrl term iffp rest := by
+  cases decision <;> simp_all [tryUnconditional]
+
+theorem tryUnconditional_checked_record {ctrl : Control} {term : Term} {iffp : Bool}
+    {rule : Rule} {rest : List Rule} {sigma : Substitution}
+    (unconditional : rule.hyps.isEmpty = true) (equiv : usableEquiv rule iffp = true)
+    (matched : Level8.RuleTrace.patmatch [] rule.lhs term = some sigma)
+    (syntaxOk : ctrl.ruleSyntax rule sigma = some .passed)
+    (guard : (application ⟨[], []⟩ term iffp rule sigma).unconditionalGuard ctrl.ctx = true)
+    (facts : (application ⟨[], []⟩ term iffp rule sigma).OutputFacts ctrl.ctx) :
+    let app := application ⟨[], []⟩ term iffp rule sigma
+    (tryUnconditional ctrl term iffp (rule :: rest)).join.map TraceRecord.encode =
+      some (.unconditionalRule app.target rule sigma) ∧
+    Level1.level.Accepts ctrl.ctx app.compileUnconditional app.target.formula := by
+  rw [tryUnconditional_syntaxHit unconditional equiv matched syntaxOk]
+  exact ⟨rfl, Level8.RuleTrace.Application.unconditional_accepted guard facts⟩
+
+/-- A successful restriction trial keeps the original sigma in the slow
+record and uses the same checked Level 8 compiler as an unrestricted rule. -/
+theorem trySigmas_checked_record {ctrl : Control} {assms : Assumptions} {rlimit blimit : Nat}
+    {stack : List Ancestor} {term : Term} {iffp : Bool} {rule : Rule} {sigma : Substitution}
+    {rest : List Substitution} {cache next : Cache} {traces : List Trace}
+    {forced : List Level1.Appeal}
+    (syntaxOk : ctrl.ruleSyntax rule sigma = some .passed)
+    (relieved : relieveHyps ctrl assms rlimit blimit stack rule sigma rule.hyps cache =
+      some (hit traces next))
+    (guard : (Trace.conditionalRule (application assms.box term iffp rule sigma) traces).guard ctrl.ctx = true)
+    (arities : Level8.TraceArities ctrl.ctx)
+    (facts : (Trace.conditionalRule (application assms.box term iffp rule sigma) traces).contextFacts ctrl.ctx)
+    (checked : ∀ child ∈ forced, child.checkTree ctrl.ctx = true)
+    (available : ∀ f ∈ (Trace.conditionalRule (application assms.box term iffp rule sigma) traces).forced,
+      f ∈ forced.map Level1.Appeal.claim) :
+    let trace := Trace.conditionalRule (application assms.box term iffp rule sigma) traces
+    ∃ proof, (trySigmas ctrl assms rlimit blimit stack term iffp rule (sigma :: rest) cache).bind
+      (fun result => result.value.map TraceRecord.encode) =
+        some (.conditionalRule trace.header rule sigma (TraceRecords.encode traces)) ∧
+      trace.compile ctrl.ctx forced = some proof ∧ Level1.level.Accepts ctrl.ctx proof trace.formula := by
+  obtain ⟨proof, built, accepted⟩ := Trace.compile_accepted guard arities facts checked available
+  rw [trySigmas_syntaxHit syntaxOk relieved]
+  exact ⟨proof, rfl, built, accepted⟩
 
 end Silmaril.Milawa.ClauseRewrite.Live
