@@ -2,10 +2,12 @@
 """Reject mutations of the pinned immediate step frontier audit."""
 
 from copy import deepcopy
+import json
 from pathlib import Path
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools/acl2-x86isa"))
+import check_sib_predicate as sib
 from check_frontier_dependencies import AUDIT, check, encode, read_audit, root_selection
 
 
@@ -48,5 +50,29 @@ def main():
         print(f"Rejected {label}")
 
 
+def test_sib():
+    original = sib.read_pinned(sib.FIXTURE.read_bytes())
+    assert sib.SOURCE.read_text(encoding="utf-8") == sib.generate(original)
+    cases = [
+        ("predicate package", ("definitions", 0, 0, 0, 1), "ACL2", "SIB declaration identity"),
+        ("predicate arity", ("definitions", 0, 0, 1), 1, "wrong formal arity"),
+        ("address flag binder", ("definitions", 0, 1, 0, 1, 2, 2), "WRONG-FLAG", "X86-DECODE-SIB-P"),
+        ("mod offset", ("definitions", 1, 1, 0, 2, 3, 1), 5, "MODR/M->MOD$INLINE"),
+        ("r/m width", ("definitions", 2, 1, 0, 2, 2, 1), 2, "MODR/M->R/M$INLINE"),
+        ("byte fix width", ("definitions", 3, 1, 1, 1), 16, "MODR/M-FIX$INLINE"),
+    ]
+    for label, path, value, diagnostic in cases:
+        changed = deepcopy(original)
+        parent = changed
+        for index in path[:-1]:
+            parent = parent[index]
+        assert parent[path[-1]] != value, label
+        parent[path[-1]] = value
+        reject(lambda: sib.check(changed), diagnostic)
+        reject(lambda: sib.read_pinned(json.dumps(changed).encode()), "SIB fixture digest")
+        print(f"Rejected SIB {label} mutation")
+
+
 if __name__ == "__main__":
     main()
+    test_sib()

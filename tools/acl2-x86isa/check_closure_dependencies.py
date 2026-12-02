@@ -235,8 +235,9 @@ def check_lean(roots):
     readers = ("APP-VIEW", "ENABLE-PERIPHERALS", "HANDLE-EXCEPTIONS", "INHIBIT-INTERRUPTS-ONE-INSTRUCTION", "RIP")
     installed = {("X86ISA", name, 1) for name in readers}
     installed.update({("X86ISA", "!INHIBIT-INTERRUPTS-ONE-INSTRUCTION", 2), ("X86ISA", "!MS", 2)})
+    installed.add(("X86ISA", "X86-DECODE-SIB-P", 2))
     require(installed <= {(*symbol(ident), arity) for ident, arity in roots},
-            "an installed persistent field operation is missing from the historical snapshot")
+            "an installed operation is missing from the historical snapshot")
     current = [row for row in roots if (*symbol(row[0]), row[1]) not in installed]
     source = f"""module
 

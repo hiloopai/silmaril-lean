@@ -5,6 +5,7 @@ public import Silmaril.Logic.ACL2.Standard.FixedWidth.Thms
 public import Silmaril.Logic.ACL2.X86Run.WithStep.Frontier.Defs
 public import Silmaril.Logic.ACL2.X86Run.Status.MsWriter.Thms
 public import Silmaril.Logic.ACL2.X86Run.Status.Rip.Thms
+public import Silmaril.Logic.ACL2.X86Run.WithStep.Sib.Thms
 public import Silmaril.Logic.ACL2.X86Run.WithStep.Thms
 
 @[expose] public section
@@ -21,7 +22,7 @@ theorem installed_exact : installedEntries =
       (⟨"X86ISA", "ENABLE-PERIPHERALS"⟩, 1), (⟨"X86ISA", "FAULT"⟩, 1), (⟨"X86ISA", "HANDLE-EXCEPTIONS"⟩, 1),
       (⟨"X86ISA", "INHIBIT-INTERRUPTS-ONE-INSTRUCTION"⟩, 1), (⟨"X86ISA", "MS"⟩, 1), (⟨"X86ISA", "PREFIXES->ADR$INLINE"⟩, 1),
       (⟨"X86ISA", "PREFIXES->NUM$INLINE"⟩, 1), (⟨"X86ISA", "PREFIXES->NXT$INLINE"⟩, 1),
-      (⟨"X86ISA", "RIP"⟩, 1)] := by decide
+      (⟨"X86ISA", "RIP"⟩, 1), (⟨"X86ISA", "X86-DECODE-SIB-P"⟩, 2)] := by decide
 
 /-- The caller supplies exactly these pairs in the residual step frontier. -/
 theorem remaining_entries_exact : remainingEntries =
@@ -39,7 +40,6 @@ theorem remaining_entries_exact : remainingEntries =
       (⟨"X86ISA", "RME08$INLINE"⟩, 5),
       (⟨"X86ISA", "SELECT-ADDRESS-SIZE$INLINE"⟩, 3),
       (⟨"X86ISA", "VEX-DECODE-AND-EXECUTE"⟩, 7),
-      (⟨"X86ISA", "X86-DECODE-SIB-P"⟩, 2),
       (⟨"X86ISA", "X86-EXEC-PERIPHERALS"⟩, 1),
       (⟨"X86ISA", "X86-OPERATION-MODE"⟩, 1)] := by decide
 
@@ -54,7 +54,7 @@ theorem remaining_iff (entry : Name × Nat) :
   cases h : fixedBinding entry.1 entry.2 <;>
     simp [remaining_exact, remainingEntries, installedEntries, h]
 
-theorem remaining_count : remainingEntries.length = 17 := by simp [remaining_entries_exact]
+theorem remaining_count : remainingEntries.length = 16 := by simp [remaining_entries_exact]
 
 theorem extend_of_fixed (bindings : Bindings) {k : Nat} (f : X86Step.frontier.Symbol k)
     {op : (Fin k → Object) → Object} (h : fixedBinding f.val k = some op) (args : Fin k → Object) :
@@ -146,6 +146,11 @@ theorem prefixesNxt_agrees (bindings : Bindings) (args : Fin 1 → Object) :
     extend bindings (⟨prefixesNxtName, by decide⟩ : X86Step.frontier.Symbol 1) args =
       FixedWidth.Source.prefixesNxt (args 0) :=
   Object.prefixesNxt_source _
+
+theorem sib_agrees (bindings : Bindings) (byte address16 : Object) :
+    extend bindings (⟨Sib.predicateName, by decide⟩ : X86Step.frontier.Symbol 2) ![byte, address16] =
+      Sib.eval Sib.Source.predicateFormals Sib.Source.predicate (by decide) ![byte, address16] :=
+  Sib.predicate_equation byte address16
 
 /-- The run model interprets the step as the original checked body with the completed frontier. -/
 theorem step_defining_equation (bindings : Bindings) (x86 : Object) :

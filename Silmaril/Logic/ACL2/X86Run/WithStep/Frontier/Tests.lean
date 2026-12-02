@@ -20,6 +20,21 @@ private def notSymbol : X86Step.frontier.Symbol 1 := ⟨⟨"COMMON-LISP", "NOT"�
 private def prefixesAdrSymbol : X86Step.frontier.Symbol 1 := ⟨prefixesAdrName, by decide⟩
 private def prefixesNumSymbol : X86Step.frontier.Symbol 1 := ⟨prefixesNumName, by decide⟩
 private def prefixesNxtSymbol : X86Step.frontier.Symbol 1 := ⟨prefixesNxtName, by decide⟩
+private def sibSymbol : X86Step.frontier.Symbol 2 := ⟨Sib.predicateName, by decide⟩
+
+example (bindings : Bindings) :
+    Sib.Source.observations.all (fun (byte, address16, expected, mod, rm, fixed) =>
+      decide (extend bindings sibSymbol ![byte, address16] = expected ∧
+        Sib.modField byte = mod ∧ Sib.rmField byte = rm ∧ Sib.fixByte byte = fixed)) = true := by
+  change Sib.Source.observations.all (fun (byte, address16, expected, mod, rm, fixed) =>
+    decide (Sib.predicate byte address16 = expected ∧
+      Sib.modField byte = mod ∧ Sib.rmField byte = rm ∧ Sib.fixByte byte = fixed)) = true
+  decide +kernel
+
+example : (fixedBinding ⟨"ACL2", "X86-DECODE-SIB-P"⟩ 2).isNone = true := rfl
+example : (fixedBinding ⟨"X86ISA", "X86-DECODE-SIB-P$INLINE"⟩ 2).isNone = true := rfl
+example : (fixedBinding Sib.predicateName 1).isNone = true := rfl
+example : remaining.arity Sib.predicateName = none := by decide
 
 example (bindings : Bindings) : Status.observations.all (fun o =>
     decide (extend bindings faultSymbol (fun _ => o.state) = o.fault ∧
@@ -160,7 +175,7 @@ run_elab do
     ``remaining_exact, ``remaining_iff, ``remaining_count,
     ``extend_of_fixed, ``extend_of_remaining, ``fault_agrees, ``ms_agrees, ``appView_agrees, ``enablePeripherals_agrees, ``handleExceptions_agrees, ``inhibitInterrupts_agrees, ``inhibitWriter_agrees, ``msWriter_agrees,
     ``partSelectLowHigh_agrees, ``prefixesAdr_agrees, ``prefixesNum_agrees, ``prefixesNxt_agrees, ``rip_agrees,
-    ``step_defining_equation, ``run_equation_holds, ``halted_holds]
+    ``sib_agrees, ``step_defining_equation, ``run_equation_holds, ``halted_holds]
   let reader := #[
     ``Status.appView,
     ``Status.persistentRead,
@@ -200,7 +215,9 @@ run_elab do
     ``Status.Rip.read_of_rejected, ``Status.Rip.accepts_iff, ``Status.Rip.fix,
     ``Status.Rip.ifix_equation, ``Status.Rip.logapp_equation, ``Status.Rip.logext_equation,
     ``Status.Rip.fix_equation, ``Status.Rip.fix_of_noninteger]
-  let audited := declarations ++ reader ++ booleanReaders ++ update ++ writer ++ msWriter ++ rip
+  let sib := #[``Sib.predicate, ``Sib.predicate_equation, ``Sib.fixByte_equation,
+    ``Sib.modField_equation, ``Sib.rmField_equation, ``Sib.predicate_eq_truth_iff]
+  let audited := declarations ++ reader ++ booleanReaders ++ update ++ writer ++ msWriter ++ rip ++ sib
   for declaration in audited do
     for axiomName in ← Lean.collectAxioms declaration do
       unless allowed.contains axiomName do
