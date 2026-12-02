@@ -30,21 +30,26 @@ elab_rules : command
       | `(daslJsonInput| from_text $text:str) => pure text.getString.toUTF8
       | _ => throwUnsupportedSyntax
     let mode := if ndjson.isSome then Source.Mode.ndjson else .json
-    liftTermElabM do
-      let mut seenNames : Std.HashSet Name := {}
-      let mut seenPaths : Std.HashSet Expr := {}
-      let mut parsed := #[]
-      for request in (requests.map (·.getElems)).getD #[] do
-        let `(daslJsonRequest| $name:ident = $steps:daslJsonPath) := request | throwUnsupportedSyntax
-        let path ← readPath steps
-        if seenNames.contains name.getId then throwErrorAt name "duplicate JSON certificate name"
-        let expr := pathExpr path
-        if seenPaths.contains expr then throwErrorAt steps "duplicate JSON certificate path"
-        seenNames := seenNames.insert name.getId
-        seenPaths := seenPaths.insert expr
-        parsed := parsed.push { name := name.getId, path }
-      let published ← emitImport root input mode parsed
-      for entry in published do
-        registerPath root entry.request.path entry.rhs entry.theoremName
+    let saved ← get
+    try
+      liftTermElabM do
+        let mut seenNames : Std.HashSet Name := {}
+        let mut seenPaths : Std.HashSet Expr := {}
+        let mut parsed := #[]
+        for request in (requests.map (·.getElems)).getD #[] do
+          let `(daslJsonRequest| $name:ident = $steps:daslJsonPath) := request | throwUnsupportedSyntax
+          let path ← readPath steps
+          if seenNames.contains name.getId then throwErrorAt name "duplicate JSON certificate name"
+          let expr := pathExpr path
+          if seenPaths.contains expr then throwErrorAt steps "duplicate JSON certificate path"
+          seenNames := seenNames.insert name.getId
+          seenPaths := seenPaths.insert expr
+          parsed := parsed.push { name := name.getId, path }
+        let published ← emitImport root input mode parsed
+        for entry in published do
+          registerPath root entry.request.path entry.rhs entry.theoremName
+    catch ex =>
+      set saved
+      throw ex
 
 end Silmaril.Formats.Dasl.Json.Elab

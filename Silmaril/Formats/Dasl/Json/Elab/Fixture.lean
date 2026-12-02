@@ -28,6 +28,9 @@ example : ¬ Source.TextAt Edited.source 5 "null" := by
 #guard_msgs in
 dasl_json Duplicate from_text "{\"a\":null,\"\\u0061\":true}"
 
+-- A rejected import releases the declaration names for a corrected retry.
+dasl_json Duplicate from_text "{\"a\":false}" paths [value = ["a"]]
+
 /-- error: unsupported JSON key at byte 1 -/
 #guard_msgs in
 dasl_json InvalidKey from_text "{\"\\uD800\":null}"
