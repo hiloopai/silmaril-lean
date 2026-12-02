@@ -49,7 +49,7 @@ are immediate roots.
 | `HANDLE-EXCEPTIONS/1` | Boolean | Persistent reader checked and installed |
 | `INHIBIT-INTERRUPTS-ONE-INSTRUCTION/1` | Boolean | Persistent reader checked and installed |
 | `!INHIBIT-INTERRUPTS-ONE-INSTRUCTION/2` | Boolean | Total persistent writer checked and installed |
-| `!MS/2` | Unrestricted object missing | Persistent writer |
+| `!MS/2` | Unrestricted object missing | Total persistent writer checked and installed |
 | `RIP/1` | Signed 48-bit scalar missing | Persistent reader |
 
 The schema report records the earlier MS and FAULT reader agreement and
@@ -225,8 +225,32 @@ The equations range over arbitrary standard objects.
 The frontier moves from 20 to 19 by installing exactly the public
 writer. The two defining equations and `X86-RUN-HALTED` continue
 to hold on the all-object domain. The element-fix cases for other
-fields, `!MS`, the other supplied bindings, and raw stobj correspondence
+fields, the other supplied bindings, and raw stobj correspondence
 are outside the installed writer slice. [Frontier theorems][frontier]
+
+### Persistent MS writer
+
+The pinned public `!MS/2` calls `!MS$A`, which calls XW with the
+literal key `:MS` and NIL scalar index. The first translated
+`X86-ELEM-FIX` arm tests EQL against `:MS` and returns the value
+formal. The default dispatcher returns NIL. These facts follow from
+the certified world bodies. The MS value type accepts any standard
+object, so zero, strings and dotted pairs remain as supplied.
+
+Lean lowers both wrappers and proves their equations with the
+already-checked XW, record repair, sparse setter and bad-tail
+reconstruction. The fix locality proof requires agreement only at
+`:MS`, and the selected native arm discharges that case. NIL deletes
+the default entry. In a rejected record, writing NIL returns the
+original object. Native observations cover malformed records,
+preservation of a bad tail, and deletion from a dotted record.
+
+The additional installation removes exactly `X86ISA::!MS/2`,
+taking the frontier from 19 to 18. Both defining equations and
+`X86-RUN-HALTED` keep the all-object domain. This is the logical
+persistent writer; the remaining bindings and raw stobj
+correspondence are outside this admission.
+[Writer equations][ms-writer-thms] · [Native fixture][ms-writer-fixture]
 
 ## Reproduce
 
@@ -263,6 +287,10 @@ python3 -I tools/acl2-x86isa/check_inhibit_writer.py --checkout "$acl2_source" -
 python3 -I tools/acl2-x86isa/check_inhibit_writer.py --checkout "$acl2_source" --emit "$work/writer-second.json"
 cmp "$work/writer-first.json" "$work/writer-second.json"
 cmp "$work/writer-first.json" corpus/acl2/x86-logical-schema/inhibit-writer-8.7.json
+python3 -I tools/acl2-x86isa/check_ms_writer.py --checkout "$acl2_source" --emit "$work/ms-writer-first.json"
+python3 -I tools/acl2-x86isa/check_ms_writer.py --checkout "$acl2_source" --emit "$work/ms-writer-second.json"
+cmp "$work/ms-writer-first.json" "$work/ms-writer-second.json"
+cmp "$work/ms-writer-first.json" corpus/acl2/x86-logical-schema/ms-writer-8.7.json
 python3 -I tests/acl2/check_logical_schema.py
 lake build --wfail +Silmaril.Logic.ACL2.X86Schema.Tests +Silmaril.Logic.ACL2.Standard.FixedLayout.Tests +Silmaril.Logic.ACL2.X86Run.WithStep.Frontier.Tests
 ```
@@ -299,3 +327,5 @@ the repository's three-axiom ceiling.
 [inhibit-fixture]: ../../corpus/acl2/x86-logical-schema/inhibit-reader-8.7.json
 [writer-thms]: ../../Silmaril/Logic/ACL2/X86Run/Status/InhibitWriter/Thms.lean
 [writer-fixture]: ../../corpus/acl2/x86-logical-schema/inhibit-writer-8.7.json
+[ms-writer-thms]: ../../Silmaril/Logic/ACL2/X86Run/Status/MsWriter/Thms.lean
+[ms-writer-fixture]: ../../corpus/acl2/x86-logical-schema/ms-writer-8.7.json

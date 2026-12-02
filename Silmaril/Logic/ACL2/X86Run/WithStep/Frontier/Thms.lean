@@ -3,7 +3,7 @@ module
 public import Silmaril.Logic.ACL2.Standard.BitSelection.Thms
 public import Silmaril.Logic.ACL2.Standard.FixedWidth.Thms
 public import Silmaril.Logic.ACL2.X86Run.WithStep.Frontier.Defs
-public import Silmaril.Logic.ACL2.X86Run.Status.InhibitWriter.Thms
+public import Silmaril.Logic.ACL2.X86Run.Status.MsWriter.Thms
 public import Silmaril.Logic.ACL2.X86Run.WithStep.Thms
 
 @[expose] public section
@@ -16,7 +16,7 @@ open Standard
 theorem installed_exact : installedEntries =
     [(⟨"ACL2", "MV-NTH"⟩, 2), (⟨"BITOPS", "PART-SELECT-LOW-HIGH$INLINE"⟩, 3),
       (⟨"COMMON-LISP", "EQL"⟩, 2), (⟨"COMMON-LISP", "NOT"⟩, 1),
-      (Status.InhibitWriter.writeName, 2), (Status.appViewName, 1),
+      (Status.InhibitWriter.writeName, 2), (Status.MsWriter.writeName, 2), (Status.appViewName, 1),
       (⟨"X86ISA", "ENABLE-PERIPHERALS"⟩, 1), (⟨"X86ISA", "FAULT"⟩, 1), (⟨"X86ISA", "HANDLE-EXCEPTIONS"⟩, 1),
       (⟨"X86ISA", "INHIBIT-INTERRUPTS-ONE-INSTRUCTION"⟩, 1), (⟨"X86ISA", "MS"⟩, 1), (⟨"X86ISA", "PREFIXES->ADR$INLINE"⟩, 1),
       (⟨"X86ISA", "PREFIXES->NUM$INLINE"⟩, 1), (⟨"X86ISA", "PREFIXES->NXT$INLINE"⟩, 1)] := by decide
@@ -25,7 +25,6 @@ theorem installed_exact : installedEntries =
 theorem remaining_entries_exact : remainingEntries =
     [(⟨"X86ISA", "!EVEX-PREFIXES->BYTE0$INLINE"⟩, 2),
       (⟨"X86ISA", "!EVEX-PREFIXES->BYTE1$INLINE"⟩, 2),
-      (⟨"X86ISA", "!MS"⟩, 2),
       (⟨"X86ISA", "!VEX-PREFIXES->BYTE0$INLINE"⟩, 2),
       (⟨"X86ISA", "!VEX-PREFIXES->BYTE1$INLINE"⟩, 2),
       (⟨"X86ISA", "ADD-TO-*IP$INLINE"⟩, 4),
@@ -54,7 +53,7 @@ theorem remaining_iff (entry : Name × Nat) :
   cases h : fixedBinding entry.1 entry.2 <;>
     simp [remaining_exact, remainingEntries, installedEntries, h]
 
-theorem remaining_count : remainingEntries.length = 19 := by simp [remaining_entries_exact]
+theorem remaining_count : remainingEntries.length = 18 := by simp [remaining_entries_exact]
 
 theorem extend_of_fixed (bindings : Bindings) {k : Nat} (f : X86Step.frontier.Symbol k)
     {op : (Fin k → Object) → Object} (h : fixedBinding f.val k = some op) (args : Fin k → Object) :
@@ -113,6 +112,13 @@ theorem inhibitWriter_agrees (bindings : Bindings) (value state : Object) :
         Status.InhibitWriter.Source.writeFormals Status.InhibitWriter.Source.write
         (by decide) ![value, state] :=
   Status.InhibitWriter.write_equation value state
+
+theorem msWriter_agrees (bindings : Bindings) (value state : Object) :
+    extend bindings (⟨Status.MsWriter.writeName, by decide⟩ : X86Step.frontier.Symbol 2) ![value, state] =
+      Status.MsWriter.eval Status.InhibitWriter.selectedFix
+        Status.MsWriter.Source.writeFormals Status.MsWriter.Source.write
+        (by decide) ![value, state] :=
+  Status.MsWriter.write_equation value state
 
 /-- The selected declaration agrees with its translated logical body on all arguments. -/
 theorem partSelectLowHigh_agrees (bindings : Bindings) (args : Fin 3 → Object) :

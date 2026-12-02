@@ -1,7 +1,7 @@
 # Checked bindings for the logical x86 step frontier
 
 `Silmaril.Logic.ACL2.X86Run.WithStep.Frontier.machineBindings` takes a total
-interpretation of 19 remaining declarations. It completes the original
+interpretation of 18 remaining declarations. It completes the original
 33-entry interpretation before supplying it to the existing step/run
 composition. The checked step body and the run's recursive admission are
 reused in the same admitted model.
@@ -14,6 +14,7 @@ reused in the same admitted model.
 | `COMMON-LISP::EQL` | 2 | Logical object equality |
 | `COMMON-LISP::NOT` | 1 | T exactly on NIL |
 | `X86ISA::!INHIBIT-INTERRUPTS-ONE-INSTRUCTION` | 2 | Total persistent Boolean writer |
+| `X86ISA::!MS` | 2 | Total persistent MS writer with a NIL default |
 | `X86ISA::APP-VIEW` | 1 | Total logical persistent-record reader |
 | `X86ISA::ENABLE-PERIPHERALS` | 1 | Total persistent Boolean reader |
 | `X86ISA::FAULT` | 1 | Checked logical record read |
@@ -62,9 +63,13 @@ objects. The arity-two writer uses the checked Boolean fix and sparse
 setter with the translated outer repair and bad-tail reconstruction.
 [Interrupt-inhibition writer](acl2-x86-logical-schema.md#interrupt-inhibition-writer)
 
-`installed_exact` checks the fourteen pairs in the table against the pinned
-step frontier. `remaining_entries_exact` lists the precise 19 pairs left
-after installing the interrupt-inhibition writer on the 20-root frontier.
+`msWriter_agrees` checks the same write path with the native MS identity
+fix and NIL default.
+[MS writer admission](acl2-x86-logical-schema.md#persistent-ms-writer)
+
+`installed_exact` checks the fifteen pairs in the table against the pinned
+step frontier. `remaining_entries_exact` lists the precise 18 pairs left
+after installing the MS writer on the 19-root frontier.
 `remaining_iff` relates the remaining arity declarations to the original
 manifest with the installed pairs removed. `extend_of_remaining` preserves
 the supplied interpretation of each remaining entry.
@@ -73,9 +78,9 @@ the supplied interpretation of each remaining entry.
 [Frontier theorems][thms]
 
 The step defining equation, the original recursive run equation, and the
-exported `X86-RUN-HALTED` sentence hold for any interpretation of the 19
+exported `X86-RUN-HALTED` sentence hold for any interpretation of the 18
 remaining entries in the same specialized model. Those entries include
-`X86ISA::GET-PREFIXES`, `X86ISA::!MS`, and dispatcher calls. Their
+`X86ISA::GET-PREFIXES` and dispatcher calls. Their
 semantics, execution and raw stobj correspondence are outside this slice.
 
 ## Verify
