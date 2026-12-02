@@ -100,6 +100,7 @@ CHECK_TARGETS += +Silmaril.Logic.ACL2.X86Run.WithStep.Frontier.Tests
 CHECK_TARGETS += +Silmaril.Logic.ACL2.X86Run.Status.Timestamp.Tests
 CHECK_TARGETS += +Silmaril.Logic.ACL2.X86Run.Status.PeripheralWrite.Tests
 CHECK_TARGETS += +Silmaril.Logic.ACL2.X86Run.Status.PeripheralClock.Tests
+CHECK_TARGETS += +Silmaril.Logic.ACL2.X86Run.WithStep.SegmentInterval.Tests
 CHECK_TARGETS += +Silmaril.Languages.DateTime.Tests
 
 CHECK_TARGETS += PeggyInstitutionTests PeggySortMapTests
@@ -250,6 +251,9 @@ check:
 	$(PYTHON) -I tools/acl2-x86isa/check_closure_dependencies.py
 	$(PYTHON) -I tests/acl2/check_closure_dependencies.py
 	$(PYTHON) -I tests/acl2/check_logical_schema.py
+	$(if $(filter +Silmaril.Logic.ACL2.X86Run.WithStep.SegmentInterval.Tests,$(CHECK_TARGETS)), \
+		$(PYTHON) -I tools/acl2-x86isa/check_segment_interval.py && \
+		$(PYTHON) -I tests/acl2/check_segment_interval.py)
 	$(PYTHON) -B tools/acl2-x86isa/check_step.py
 	$(PYTHON) -B tests/acl2/check_x86_step.py
 	$(PYTHON) -I scripts/check-wasm-spec.py
