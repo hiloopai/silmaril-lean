@@ -57,6 +57,14 @@ theorem sourceContext_local {ctx : Context} (ready : Wrapper.SourceContext ctx)
     (defs : List Definition) : Wrapper.SourceContext (localContext ctx defs) :=
   Proofs.localSourceContext ready defs
 
+theorem trace_facts_of_guard {ctx : Context} (ready : Wrapper.SourceContext ctx)
+    {trace : Trace} (guard : trace.guard ctx = true) : trace.contextFacts ctx :=
+  Proofs.traceFacts ready trace guard
+
+theorem literal_substitution_facts {ctx : Context} (ready : Wrapper.SourceContext ctx) :
+    LiteralSubstitutionFacts ctx :=
+  Proofs.literalSubstitutionFacts ready
+
 theorem rewrite_facts_of_guard {ctx : Context} (ready : Wrapper.SourceContext ctx)
     {step : CcStep} {trace : Trace} (evidence : step.evidence = .rewrite trace)
     (guard : step.guard ctx = true) : step.rewriteFacts ctx :=

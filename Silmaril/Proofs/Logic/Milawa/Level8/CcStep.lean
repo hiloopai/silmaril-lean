@@ -127,6 +127,18 @@ private theorem substitute_iff {ctx : Context} {common : Option Formula} {lhs rh
   exact consume_checked common nilIff (literal lhs) true lhsNonNil
     (add_hypbox common commonWF (commutativity reverseRule))
 
+theorem transport_residual {ctx : Context} {step : CcStep} {rhs : Term}
+    {related residual : Appeal} (arity : ctx.hasArity "IFF" 2 = true)
+    (lhsWF : termAtbl ctx step.term = true) (rhsWF : termAtbl ctx rhs = true)
+    (boxWF : step.box.atbl ctx = true) (facts : LiteralSubstitutionFacts ctx)
+    (relationOK : Level1.level.Accepts ctx related
+      (under step.box.formula (relation true step.term rhs)))
+    (residualOK : Level1.level.Accepts ctx residual (under (clause step.box.left)
+      (Level1.disjoin (literal rhs) (step.box.right.map literal)))) :
+    Level1.level.Accepts ctx (step.transportResidual rhs related residual) step.originalGoal :=
+  derive_original (substitute_iff (hypbox_formed boxWF) arity lhsWF rhsWF facts
+    (regroup_residual residualOK) relationOK)
+
 private theorem rewrite_step {ctx : Context} {step : CcStep} {residual : Option Appeal}
     {forced : List Appeal} (guard : step.guard ctx = true) (arity : TraceArities ctx)
     (facts : step.rewriteFacts ctx)

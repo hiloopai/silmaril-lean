@@ -156,7 +156,7 @@ mutual
   termination_by structural children
 end
 
-private theorem literalSubstitutionFacts {ctx : Context} (ready : Wrapper.SourceContext ctx) :
+theorem literalSubstitutionFacts {ctx : Context} (ready : Wrapper.SourceContext ctx) :
     LiteralSubstitutionFacts ctx :=
   ⟨sourceTheorem ready (by decide +kernel), sourceTheorem ready (by decide +kernel),
     sourceTheorem ready (by decide +kernel), sourceTheorem ready (by decide +kernel)⟩

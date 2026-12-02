@@ -145,6 +145,12 @@ private def regroupResidual (box : Hypbox) (rhs : Formula) (proof : Appeal) : Ap
   | none, some right => commute rhs right proof
   | _, none => proof
 
+/-- Replace the rewritten literal in an already proved clause. This uses the
+supplied residual at every position, including an obvious rewritten literal. -/
+def CcStep.transportResidual (step : CcStep) (rhs : Term) (related residual : Appeal) : Appeal :=
+  let rhsProof := regroupResidual step.box (literal rhs) residual
+  deriveOriginal step (substituteIff step.box.formula step.term rhs rhsProof related)
+
 private def ccstepWitness (ctx : Context) (step : CcStep) (residual : Option Appeal)
     (forced : List Appeal) : Option Appeal := do
   match step.evidence with
