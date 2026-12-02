@@ -185,7 +185,7 @@ def RuleAppeal.lower (input : RuleAppeal) (ctx : Context) : Option Appeal := do
 
 /-- The source CCStep checker requires a nonempty list in builder order.
 Its children are ordered by `ccstepPremises`. -/
-def ccstepsAppeal (first : CcStep) (rest : List CcStep) (children : List Appeal) : RuleAppeal :=
+@[expose] def ccstepsAppeal (first : CcStep) (rest : List CcStep) (children : List Appeal) : RuleAppeal :=
   ⟨"RW.CCSTEP-LIST-BLDR", (rest.getLast?.getD first).originalGoal, children,
     .ccsteps (first :: rest)⟩
 
@@ -203,7 +203,7 @@ structure LiteralSubstitutionFacts (ctx : Context) : Prop where
 
 /-- Context facts for a rewrite step, including a local obvious RHS proof
 when the head closes. -/
-def CcStep.rewriteFacts (ctx : Context) (step : CcStep) : Prop :=
+@[expose] def CcStep.rewriteFacts (ctx : Context) (step : CcStep) : Prop :=
   match step.evidence with
   | .rewrite trace =>
     trace.contextFacts ctx ∧ LiteralSubstitutionFacts ctx ∧

@@ -269,13 +269,19 @@ theorem compile_ccsteps_spec {ctx : Context} {first : CcStep} {rest : List CcSte
     (ccsteps_guard_iff (ccstepsAppeal first rest children) ctx first rest rfl).mp guard
   exact ⟨ordered, checked, accepted⟩
 
-private theorem compile_ccsteps_from_head_guard {ctx : Context} {first : CcStep} {rest : List CcStep}
+theorem ccsteps_ordered_of_guard {ctx : Context} {first : CcStep} {rest : List CcStep}
+    {children : List Appeal}
+    (guard : (ccstepsAppeal first rest children).sourceGuard ctx = true) :
+    children.map Appeal.claim = (ccstepPremises first rest).ordered :=
+  ((ccsteps_guard_iff (ccstepsAppeal first rest children) ctx first rest rfl).mp guard).2.2.2.2.2.2
+
+private theorem candidate_ccsteps_from_head_guard {ctx : Context} {first : CcStep} {rest : List CcStep}
     {children : List Appeal}
     (guard : (ccstepsAppeal first rest children).sourceGuard ctx = true)
     (arity : TraceArities ctx) (firstFacts : headFacts ctx first)
     (restFacts : ∀ step ∈ rest, step.rewriteFacts ctx)
     (checked : Appeal.checkForest ctx children = true) :
-    ∃ proof, compileCcsteps ctx first rest children = some proof ∧
+    ∃ proof, (ccstepsAppeal first rest children).candidate ctx = some proof ∧
       Level1.level.Accepts ctx proof (rest.getLast?.getD first).originalGoal := by
   obtain ⟨_, _, firstOK, restOK, compatible, _, ordered⟩ :=
     (ccsteps_guard_iff (ccstepsAppeal first rest children) ctx first rest rfl).mp guard
@@ -299,11 +305,49 @@ private theorem compile_ccsteps_from_head_guard {ctx : Context} {first : CcStep}
       foldSteps ctx split.2 initial rest) = some proof
     rw [show ccstepWitness ctx first split.1 split.2 = some head from headFound]
     exact folded
+  exact ⟨proof, candidate, accepted⟩
+
+private theorem compile_ccsteps_from_head_guard {ctx : Context} {first : CcStep} {rest : List CcStep}
+    {children : List Appeal}
+    (guard : (ccstepsAppeal first rest children).sourceGuard ctx = true)
+    (arity : TraceArities ctx) (firstFacts : headFacts ctx first)
+    (restFacts : ∀ step ∈ rest, step.rewriteFacts ctx)
+    (checked : Appeal.checkForest ctx children = true) :
+    ∃ proof, compileCcsteps ctx first rest children = some proof ∧
+      Level1.level.Accepts ctx proof (rest.getLast?.getD first).originalGoal := by
+  obtain ⟨proof, candidate, accepted⟩ :=
+    candidate_ccsteps_from_head_guard guard arity firstFacts restFacts checked
   have ⟨check, claim⟩ := Level1.accepts_iff.mp accepted
   refine ⟨proof, ?_, accepted⟩
   have childCheck : Appeal.checkForest ctx (ccstepsAppeal first rest children).children = true := checked
   simp [compileCcsteps, RuleAppeal.lower, childCheck, candidate, check,
     show proof.claim = (ccstepsAppeal first rest children).conclusion from claim]
+
+theorem candidate_ccsteps_of_guard {ctx : Context} {first : CcStep} {rest : List CcStep}
+    {children : List Appeal}
+    (guard : (ccstepsAppeal first rest children).sourceGuard ctx = true)
+    (arity : TraceArities ctx) (facts : ∀ step ∈ first :: rest, step.rewriteFacts ctx)
+    (checked : Appeal.checkForest ctx children = true) :
+    ∃ proof, (ccstepsAppeal first rest children).candidate ctx = some proof ∧
+      Level1.level.Accepts ctx proof (rest.getLast?.getD first).originalGoal := by
+  have firstFacts : headFacts ctx first := by
+    have given := facts first (List.mem_cons_self)
+    cases evidence : first.evidence with
+    | rewrite trace => simpa only [headFacts, evidence] using given
+    | contradiction trace => simp only [CcStep.rewriteFacts, evidence] at given
+  exact candidate_ccsteps_from_head_guard guard arity firstFacts
+    (fun step member => facts step (List.mem_cons_of_mem _ member)) checked
+
+theorem candidate_ccsteps_of_contradiction_head {ctx : Context} {term : Term} {box : Hypbox}
+    {trace : EqTrace.Tree} {rest : List CcStep} {children : List Appeal}
+    (guard : (ccstepsAppeal ⟨term, box, .contradiction trace⟩ rest children).sourceGuard ctx = true)
+    (arity : TraceArities ctx) (facts : CcStepContradictionFacts ctx box trace)
+    (restFacts : ∀ step ∈ rest, step.rewriteFacts ctx)
+    (checked : Appeal.checkForest ctx children = true) :
+    ∃ proof, (ccstepsAppeal ⟨term, box, .contradiction trace⟩ rest children).candidate ctx = some proof ∧
+      Level1.level.Accepts ctx proof
+        (rest.getLast?.getD ⟨term, box, .contradiction trace⟩).originalGoal :=
+  candidate_ccsteps_from_head_guard guard arity facts restFacts checked
 
 theorem compile_ccsteps_of_guard {ctx : Context} {first : CcStep} {rest : List CcStep}
     {children : List Appeal}

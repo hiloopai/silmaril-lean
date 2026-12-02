@@ -193,4 +193,33 @@ theorem compileCcsteps_of_contradiction_head {ctx : Context} {term : Term} {box 
         (rest.getLast?.getD ⟨term, box, .contradiction trace⟩).originalGoal :=
   Proofs.compile_ccsteps_of_contradiction_head guard arity facts restFacts checked
 
+theorem ccsteps_ordered_of_guard {ctx : Context} {first : CcStep} {rest : List CcStep}
+    {children : List Level1.Appeal}
+    (guard : (ccstepsAppeal first rest children).sourceGuard ctx = true) :
+    children.map Level1.Appeal.claim = (ccstepPremises first rest).ordered :=
+  Proofs.ccsteps_ordered_of_guard guard
+
+/-- Run the ordered rewrite builder directly from its guard and facts. -/
+theorem candidateCcsteps_of_guard {ctx : Context} {first : CcStep} {rest : List CcStep}
+    {children : List Level1.Appeal}
+    (guard : (ccstepsAppeal first rest children).sourceGuard ctx = true)
+    (arity : TraceArities ctx) (facts : ∀ step ∈ first :: rest, step.rewriteFacts ctx)
+    (checked : Level1.Appeal.checkForest ctx children = true) :
+    ∃ proof, (ccstepsAppeal first rest children).candidate ctx = some proof ∧
+      Level1.level.Accepts ctx proof (rest.getLast?.getD first).originalGoal :=
+  Proofs.candidate_ccsteps_of_guard guard arity facts checked
+
+/-- A contradiction head takes no residual slot. Its checked EqTrace
+witness starts the same ordered fold over the compatible rewrite tail. -/
+theorem candidateCcsteps_of_contradiction_head {ctx : Context} {term : Term} {box : Hypbox}
+    {trace : EqTrace.Tree} {rest : List CcStep} {children : List Level1.Appeal}
+    (guard : (ccstepsAppeal ⟨term, box, .contradiction trace⟩ rest children).sourceGuard ctx = true)
+    (arity : TraceArities ctx) (facts : CcStepContradictionFacts ctx box trace)
+    (restFacts : ∀ step ∈ rest, step.rewriteFacts ctx)
+    (checked : Level1.Appeal.checkForest ctx children = true) :
+    ∃ proof, (ccstepsAppeal ⟨term, box, .contradiction trace⟩ rest children).candidate ctx = some proof ∧
+      Level1.level.Accepts ctx proof
+        (rest.getLast?.getD ⟨term, box, .contradiction trace⟩).originalGoal :=
+  Proofs.candidate_ccsteps_of_contradiction_head guard arity facts restFacts checked
+
 end Silmaril.Milawa.Level8

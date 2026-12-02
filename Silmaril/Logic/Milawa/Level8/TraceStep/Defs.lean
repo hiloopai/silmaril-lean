@@ -128,11 +128,11 @@ def ifSpecialcaseSchema (iffp truthy : Bool) : Formula :=
   else
     ∼(relation true x1 nilTerm) ⋎ ∼(relation iffp z1 z2) ⋎ relation iffp lhs z2
 
-def IfBranch.truthy : IfBranch → Bool
+@[expose] def IfBranch.truthy : IfBranch → Bool
   | .nil _ => false
   | .truth _ _ => true
 
-def IfBranch.facts (ctx : Context) (iffp : Bool) (branch : IfBranch) : Prop :=
+@[expose] def IfBranch.facts (ctx : Context) (iffp : Bool) (branch : IfBranch) : Prop :=
   ifSpecialcaseSchema iffp branch.truthy ∈ ctx.theorems ∧
     (branch.truthy = true → equalWhenSame ∈ ctx.axioms ∧ notTOrNotNil ∈ ctx.theorems)
 
@@ -213,7 +213,7 @@ def negativeIfWitness (h : TraceHeader) (arg : Term) : Level1.Appeal :=
 mutual
   /-- Rule-specific context requirements of the selected typed recipe.
   The source wrapper's full obligation closure is a separate condition. -/
-  def Trace.contextFacts (ctx : Context) : Trace → Prop
+  @[expose] def Trace.contextFacts (ctx : Context) : Trace → Prop
     | .leaf h .fail => relationReflexivity h.iffp ∈ ctx.theorems
     | .leaf h .beta => conversionFact ctx h.iffp
     | .leaf _ .force => True
@@ -238,7 +238,7 @@ mutual
     | .congruence h kind children =>
       (congruenceStep h kind children).BuilderFacts ctx ∧ Trace.contextFactsList ctx children
 
-  def Trace.contextFactsList (ctx : Context) : List Trace → Prop
+  @[expose] def Trace.contextFactsList (ctx : Context) : List Trace → Prop
     | [] => True
     | child :: rest => child.contextFacts ctx ∧ Trace.contextFactsList ctx rest
 end
