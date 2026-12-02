@@ -2,6 +2,9 @@ module
 
 public import Silmaril.Logic.Milawa.Level8.Mixed.Defs
 import Silmaril.Logic.Milawa.Level8.ObviousTerm.Thms
+import Silmaril.Logic.Milawa.Level8.Thms
+import Silmaril.Logic.Milawa.Level8.Wrapper.Thms
+import Silmaril.Logic.Milawa.ClauseRules.Level7.Thms
 import all Silmaril.Logic.Milawa.Level8.Mixed.Defs
 import all Silmaril.Logic.Milawa.Defs
 import all Silmaril.Logic.Milawa.Level8.TraceStep.Defs
@@ -90,6 +93,62 @@ theorem contradictionInputsOk_iff (ctx : Context) (box : Hypbox) (extras : EqTra
       exact checked
     · intro checked
       exact checked selected rfl
+
+theorem assumptions_inputs_of_guard {ctx : Context} (ready : Wrapper.SourceContext ctx)
+    {h : TraceHeader} {extras : EqTrace.Tree} (guard : (Trace.assumptions h extras).guard ctx = true) :
+    assumptionsInputsOk ctx h extras = true :=
+  (assumptionsInputsOk_iff ctx h extras).mpr (assumptions_facts_of_guard ready.toLevel7.toLevel6 guard)
+
+theorem contradiction_inputs_of_guard {ctx : Context} (ready : Wrapper.SourceContext ctx)
+    {term : Term} {box : Hypbox} {extras : EqTrace.Tree}
+    (guard : (CcStep.mk term box (.contradiction extras)).guard ctx = true) :
+    contradictionInputsOk ctx box extras = true :=
+  (contradictionInputsOk_iff ctx box extras).mpr
+    (ccstep_contradiction_facts_of_guard ready.toLevel7.toLevel6 guard)
+
+mutual
+  theorem trace_inputs_of_guard {ctx : Context} (ready : Wrapper.SourceContext ctx)
+      (trace : Trace) (guard : trace.guard ctx = true) : traceInputsOk ctx trace = true := by
+    cases trace with
+    | leaf | negativeIf | ground => rfl
+    | transitivity _ first second =>
+      simp only [Trace.guard, Bool.and_eq_true] at guard
+      exact Bool.and_eq_true_iff.mpr
+        ⟨trace_inputs_of_guard ready first guard.1.1.2, trace_inputs_of_guard ready second guard.1.2⟩
+    | specialIf _ _ first second =>
+      simp only [Trace.guard, Bool.and_eq_true] at guard
+      exact Bool.and_eq_true_iff.mpr
+        ⟨trace_inputs_of_guard ready first guard.1.1.2, trace_inputs_of_guard ready second guard.1.2⟩
+    | weakening _ child =>
+      exact trace_inputs_of_guard ready child (Bool.and_eq_true_iff.mp (Bool.and_eq_true_iff.mp guard).1).2
+    | not _ child _ =>
+      exact trace_inputs_of_guard ready child (Bool.and_eq_true_iff.mp (Bool.and_eq_true_iff.mp guard).1).2
+    | assumptions => exact assumptions_inputs_of_guard ready guard
+    | congruence _ _ children =>
+      simp only [Trace.guard, Bool.and_eq_true] at guard
+      exact trace_list_inputs_of_guard ready children guard.1.2
+  termination_by structural trace
+
+  private theorem trace_list_inputs_of_guard {ctx : Context} (ready : Wrapper.SourceContext ctx)
+      (children : List Trace) (guard : Trace.guards children ctx = true) :
+      traceListInputsOk ctx children = true := by
+    cases children with
+    | nil => rfl
+    | cons child rest =>
+      obtain ⟨head, tail⟩ := Bool.and_eq_true_iff.mp guard
+      exact Bool.and_eq_true_iff.mpr
+        ⟨trace_inputs_of_guard ready child head, trace_list_inputs_of_guard ready rest tail⟩
+  termination_by structural children
+end
+
+theorem ccstep_inputs_of_guard {ctx : Context} (ready : Wrapper.SourceContext ctx)
+    {step : CcStep} (guard : step.guard ctx = true) : ccstepInputsOk ctx step = true := by
+  obtain ⟨term, box, evidence⟩ := step
+  cases evidence with
+  | rewrite trace =>
+    simp only [CcStep.guard, Bool.and_eq_true] at guard
+    exact trace_inputs_of_guard ready trace guard.2.2
+  | contradiction extras => exact contradiction_inputs_of_guard ready guard
 
 mutual
   theorem traceFacts {ctx : Context} (ready : Wrapper.SourceContext ctx) (trace : Trace)

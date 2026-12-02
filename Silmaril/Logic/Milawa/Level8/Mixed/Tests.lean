@@ -1,6 +1,7 @@
 module
 
 import Silmaril.Logic.Milawa.Level8.Mixed.Thms
+import Silmaril.Logic.Milawa.Level8.Wrapper.Thms
 meta import Silmaril.Logic.Milawa.Defs
 meta import Silmaril.Logic.Milawa.Level8.Defs
 meta import Silmaril.Logic.Milawa.Level8.Mixed.Defs
@@ -123,11 +124,24 @@ private def contradiction : CcStep :=
 
 #guard level.check ctx (envelope (ccNode contradiction [] [])) == some contradiction.originalGoal
 
+private theorem contextReady : Wrapper.SourceContext ctx :=
+  (Wrapper.checkContext_iff ctx).mp (by decide +kernel)
+
+example : inputsOk (localContext ctx [definition]) (.compileTrace assumptions) = true :=
+  source_step_inputs (method := .ofName "RW.COMPILE-TRACE")
+    (claim := assumptions.formula) (children := []) contextReady (by decide +kernel)
+
+example : inputsOk (localContext ctx [definition]) (.ccstepList [contradiction]) = true :=
+  source_step_inputs (method := .ofName "RW.CCSTEP-LIST-BLDR")
+    (claim := contradiction.originalGoal) (children := []) contextReady (by decide +kernel)
+
 private def nonquoted : CcStep := ⟨notTerm nilTerm, box, .rewrite (refl (notTerm nilTerm))⟩
 
 example : level.check ctx (envelope (ccNode nonquoted [] [])) = some nonquoted.originalGoal :=
   by decide +kernel
 
+#print axioms source_step_inputs
+#print axioms checkStep_eq_sourceStep
 #print axioms compileTraceGuard_eq
 #print axioms compileCcstepsGuard_eq
 #print axioms compile_trace_witness

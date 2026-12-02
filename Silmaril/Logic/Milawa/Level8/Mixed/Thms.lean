@@ -20,6 +20,23 @@ theorem compileCcstepsGuard_eq (ctx : Context) (claim : Formula) (children : Lis
       (RuleAppeal.mk "RW.CCSTEP-LIST-BLDR" claim children (.ccsteps steps)).sourceGuard ctx :=
   Proofs.compileCcstepsGuard_eq ctx claim children steps
 
+/-- The selected recipe checks follow from the live wrapper and the exact local
+source guards, including when the recipe is nested inside another trace. -/
+theorem source_step_inputs {ctx : Context} {defs : List Definition}
+    (ready : Wrapper.SourceContext ctx) {method : Level1.Method} {claim : Formula}
+    {children : List Formula} {extras : Extras}
+    (guard : sourceStep ctx defs method claim children extras = true) :
+    inputsOk (localContext ctx defs) extras = true :=
+  Proofs.source_step_inputs ready guard
+
+theorem checkStep_eq_sourceStep {ctx : Context} (ready : Wrapper.SourceContext ctx)
+    (defs : List Definition) (method : Level1.Method) (claim : Formula)
+    (children : List Formula) (extras : Extras) :
+    checkStep ctx defs method claim children extras = sourceStep ctx defs method claim children extras := by
+  by_cases guard : sourceStep ctx defs method claim children extras = true
+  · simp [checkStep, guard, source_step_inputs ready guard]
+  · simp [checkStep, Bool.eq_false_iff.mpr guard]
+
 /-- With the ordered child proofs checked in the caller context, the
 trace builder produces an appeal checked in that same context. -/
 theorem compile_trace_witness {ctx : Context} {defs : List Definition}
