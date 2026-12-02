@@ -27,7 +27,7 @@ namespace Internal
 
 open Many.Writer.Internal (streamLimits)
 open Stream.Mixed.Signed.Writer.Internal (RecordPlan)
-open Stream.Mixed.Values.Lz4.Writer.Internal (Remaining encodeFrameWith logicalLimits)
+open Stream.Mixed.Values.Lz4.Writer.Internal (Remaining encodeFrameUsing encodeFrameWith logicalLimits)
 
 abbrev Assembly := Compressed.Writer.Assembly
 
@@ -36,9 +36,10 @@ def prepare (limits : Limits) (input : Input) : Except Error (List RecordPlan ×
   (Compressed.Writer.prepare (logicalLimits { typed := streamLimits limits.typed, body := limits.body })
     input).mapError .shape
 
-def assemble (limits : Limits) (policy : Policy) (input : Input) (plans : List RecordPlan) (work : Nat) :
+def assembleUsing (limits : Limits) (policy : Policy) (fields : List MixedValueField)
+    (dictionaries : List (Int × Bool × Arrow.Writer.ColumnValues)) (plans : List RecordPlan) (work : Nat) :
     Except Error Assembly :=
-  Compressed.Writer.assemble {
+  Compressed.Writer.assembleUsing {
     metadataError := .metadata
     wireLimit := .wireLimit
     mismatch := .readbackMismatch
@@ -46,7 +47,14 @@ def assemble (limits : Limits) (policy : Policy) (input : Input) (plans : List R
     wireLeft := Remaining.wire
     encode := fun ipc role before plan =>
       (encodeFrameWith 2 limits.body ipc policy before (Compressed.Writer.ordinal role) plan).mapError (.frame role)
-  } limits.typed input plans
+  } limits.typed (fun ipc n before (id, delta, values) =>
+    (encodeFrameUsing 2 limits.body ipc policy before n delta (.base id values)).mapError (.frame (.dictionary n)))
+    fields dictionaries plans
+
+def assemble (limits : Limits) (policy : Policy) (input : Input) (plans : List RecordPlan) (work : Nat) :
+    Except Error Assembly :=
+  assembleUsing limits policy input.fields
+    ((Stream.Mixed.Values.Writer.basesOf input.columns).map fun (id, values) => (id, false, values)) plans work
 
 def LayoutMatches {limits : Limits} {wire : KBytes} (index : Index limits wire) (plan : Assembly) : Prop :=
   index.footer = plan.footer ∧ index.layout.schemaEnd = plan.schemaEnd ∧
