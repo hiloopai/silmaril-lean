@@ -24,20 +24,28 @@ def Plan.recordMatches (plan : Plan) (steps : List Level8.CcStep) : Bool :=
   | none => true
   | some stored => steps.mapM StepRecord.ofStep == some stored
 
-/-- RW.CREWRITE-CLAUSE-AUX. Each step starts with the exact todo/done
-hypbox and the ordered database produced from its assumptions. -/
+/-- Compute the evidence of RW.CREWRITE-TAKE-STEP in the exact todo/done box. -/
+def takeEvidence (ctrl : Control) (term : Term) (box : Level8.Hypbox) :
+    Option Level8.StepEvidence := do
+  let assms ← Assumptions.fromBox ctrl.world box
+  match assms.database.contradiction with
+  | some trace => return .contradiction trace
+  | none =>
+    let rewritten ← crewrite ctrl assms ctrl.world.rlimit ctrl.world.blimit [] term true {}
+    return .rewrite rewritten.value
+
+/-- RW.CREWRITE-CLAUSE-AUX. The stored record is in reverse processing order. -/
 def sweep (ctrl : Control) :
     List Term → List Term → List Level8.CcStep → Option (List Level8.CcStep)
   | [], _, acc => some acc
   | term :: todo, done, acc => do
     let box : Level8.Hypbox := ⟨todo, done⟩
-    let assms ← Assumptions.fromBox ctrl.world box
-    match assms.database.contradiction with
-    | some trace => return ⟨term, box, .contradiction trace⟩ :: acc
-    | none =>
-      let rewritten ← crewrite ctrl assms ctrl.world.rlimit ctrl.world.blimit [] term true {}
-      let acc := ⟨term, box, .rewrite rewritten.value⟩ :: acc
-      let rhs := rewritten.value.header.rhs
+    let evidence ← takeEvidence ctrl term box
+    let acc := ⟨term, box, evidence⟩ :: acc
+    match evidence with
+    | .contradiction _ => return acc
+    | .rewrite trace =>
+      let rhs := trace.header.rhs
       if Level8.obvious rhs then return acc
       else sweep ctrl todo (rhs :: done) acc
 
