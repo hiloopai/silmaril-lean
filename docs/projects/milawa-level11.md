@@ -3,9 +3,9 @@
 Import `Silmaril.Logic.Milawa.Level11.Thms` for the typed guard, the checked
 compiler and its `Level1.Derives` contract. Import
 `Silmaril.Logic.Milawa.Level11.Wrapper.Thms` for histories using `INDUCT`,
-`FERTILIZE` or either conditional equality substitution tactic with the
-source wrapper facts. Both entry points consume
-already-lowered Level 1 children.
+`FERTILIZE`, conditional equality substitution or destructor elimination
+with the source wrapper facts. Both entry points consume already-lowered
+Level 1 children.
 The source is ACL2 8.7 at `bc6f4f49e81a0711214a8d91f0d06e0e084d2204`.
 [Shared Level 1 checker](milawa-level1.md) · [Source tree][source] · [License](../../NOTICES/milawa/LICENSE.md)
 
@@ -93,8 +93,8 @@ The scalar tuning fields have their type checks. Their effects on rewrite
 search and world-update execution belong to the consuming tactics. This
 slice uses the direct per-world checks corresponding to the source fast
 checks. The typed wrapper checks the global definition table and fixed
-arity profile and supplies the INDUCT, FERTILIZE and conditional equality
-substitution membership obligations.
+arity profile and supplies the INDUCT, FERTILIZE, conditional substitution
+and destructor elimination membership obligations.
 The cumulative registry and lower-level recursion remain open.
 [Wrapper facts](milawa-level11-induct.md#skeleton-dispatch-and-source-wrapper)
 [Shared world contract](milawa-world.md) · [World shape and arities][world] ·
@@ -117,7 +117,7 @@ branches. [Exported guard and environment dispatch][dispatch] ·
 | `SIMPLE-CHANGE-WORLD`, `E/D`, `CREATE-THEORY`, `RESTRICT`, `UPDATE-NOEXEC`, `CHEAPEN` | Requires the unchanged ordered vector and the fields inspected by each guard. The type carries the required tuple shape. `RESTRICT` checks term syntax and `UPDATE-NOEXEC` checks both function-symbol lists. The proof vector passes through. Uninspected fields, world-update execution and world generation are outside this port. |
 | `CONDITIONAL-EQSUBST`, `CONDITIONAL-EQSUBST-ALL` | Use the first correctness appeal followed by applicability and replacement, in source order. The first variant returns the exact input tail. The all variant pairs the two blocks by the old goal count. [First][eqsubst] · [All][eqsubst-all] · [Checked lowering](milawa-level11-conditional-eqsubst.md) |
 | `DISTRIBUTE-ALL` | Needs the type 1 and type 2 literal-selection and substitution builders in `distribute.try-distributing-clause-list-bldr`. [Source][distribute] |
-| `ELIM-FIRST`, `ELIM-ALL` | Need `elim.elim-clause-bldr` and its list wrapper, including the selected destructor elimination evidence. [Source][elim] |
+| `ELIM-FIRST`, `ELIM-ALL` | Recompute the selected variable and the two fresh names from the old clause and extras. Compile each singleton pass-through or two-child elimination block in source order. FIRST returns the exact input appeal tail. [Source][elim] · [Checked lowering](milawa-level11-elim.md) |
 | `FERTILIZE` | Checks either orientation of the exact negative equality hypothesis and the ordered first-clause replacement. The wrapper facts suffice to build a checked old goal and preserve the input tail appeals. [Source][fertilize] · [Checked lowering](milawa-level11-fertilize.md) |
 | `INDUCT` | Checks the exact basis, ordinal, induction and measure child vector with the old tail. Converts the prefix to the exact Level 1 premises and builds a checked induction node. [Source][induct] · [Checked lowering](milawa-level11-induct.md) |
 | `SPLIT-FIRST`, `SPLIT-ALL` | Need `clause.split-bldr` and `clause.split-list-bldr`, including IF lifting, the split bounds and exact partition of child proofs. [First][split-first] · [All][split-all] |
@@ -128,13 +128,12 @@ branches. [Exported guard and environment dispatch][dispatch] ·
 
 ### Pending local cases
 
-This integration covers the eight logical and six world-only tags listed
-above with checked witnesses. The remaining ten exported logical tags
+This integration covers the ten logical and six world-only tags listed
+above with checked witnesses. The remaining eight exported logical tags
 have the following outstanding integration points.
 
 | Pinned methods | Remaining proof handoff |
 | --- | --- |
-| `TACTIC.ELIM-FIRST-COMPILE`, `TACTIC.ELIM-ALL-COMPILE` | The staged adapter supplies `Elim.sourceStepOk`, `Elim.compileStepWith` and ordered checked witnesses from the old clause and recorded `elim.namesp` alist. Its dispatcher integration needs the ordered destructor rows and the exact FIRST tail contract. The `elim.elim-clause-bldr` / `elim.elim-clause-list-bldr` boundary uses CAR/1, CDR/1, CONSP/1 and CONS/2 and the seven pinned registrations detailed below. [Standalone port #7101][elim-topic] · [Source][elim] |
 | `TACTIC.DISTRIBUTE-ALL-COMPILE` | Project the full source spines with NIL extras, check the exact transition and pass both adjacent arity checks and the ordered vector to `Distribute.compileStepWith_complete`. The two orientations inherit `tactic.fertilize-bldr` under the existing `Fertilize.Environment`. [Standalone port #7096][distribute-topic] · [Source][distribute] |
 | `TACTIC.SPLIT-FIRST-COMPILE`, `TACTIC.SPLIT-ALL-COMPILE` | Supply the source options, recorded row lengths, ordered child slices and inherited Level 7 lifting, frontier, bounds and cleaning facts for `clause.split-bldr` and `clause.split-list-bldr`. The Level 7 adapter provides checked-vector existence. Using it through this executable history theorem also needs a computable checked result. [Level 7 attachment #7095][split-topic] · [First][split-first] · [All][split-all] |
 | `TACTIC.UREWRITE-FIRST-COMPILE`, `TACTIC.UREWRITE-ALL-COMPILE` | Recompute `rw.fast-world-urewrite-list` or `rw.world-urewrite-list` and their list-list variants using the checked world and first-match theory. The slow guard needs exact stored traces. Lower through `rw.world-urewrite-list-bldr` / `rw.world-urewrite-list-list-bldr` and general Level 8 `RW.COMPILE-TRACE`; the fast builder also needs slow traces. [First][urewrite-first] · [All][urewrite-all] |
@@ -240,7 +239,7 @@ also requires relating the envelope's definition spine to
 ## Verification
 
 ```sh
-make check CHECK_TARGETS='+Silmaril.Logic.Milawa.Level1.Tests +Silmaril.Logic.Milawa.World.Tests +Silmaril.Logic.Milawa.Level11.Tests +Silmaril.Logic.Milawa.Level11.Induct.Tests +Silmaril.Logic.Milawa.Level11.Fertilize.Tests +Silmaril.Logic.Milawa.Level11.ConditionalEqsubst.Tests +Silmaril.Logic.Milawa.Level11.Wrapper.Tests'
+make check CHECK_TARGETS='+Silmaril.Logic.Milawa.Level1.Tests +Silmaril.Logic.Milawa.World.Tests +Silmaril.Logic.Milawa.Level11.Tests +Silmaril.Logic.Milawa.Level11.Induct.Tests +Silmaril.Logic.Milawa.Level11.Fertilize.Tests +Silmaril.Logic.Milawa.Level11.ConditionalEqsubst.Tests +Silmaril.Logic.Milawa.Level11.Elim.Tests +Silmaril.Logic.Milawa.Level11.Wrapper.Tests'
 lake env lean --trust=0 -DautoImplicit=false -DwarningAsError=true Silmaril/Logic/Milawa/Level11/Wrapper/Tests.lean
 lake env leanchecker --fresh Silmaril.Logic.Milawa.Level11.Wrapper.Tests
 ```
