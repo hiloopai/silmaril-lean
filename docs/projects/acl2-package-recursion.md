@@ -19,6 +19,9 @@ instance uses `Object.acl2Count`. The resulting certificate, block, and
 termination proof work with the existing recursive model and equation
 operations. [Recursive checker](acl2-recursive-admission.md)
 
+A following consumer book can call the admitted definition through a
+checked package-aware include. [Two-book replay](acl2-package-replay.md)
+
 This profile supports bare singleton `defun` sources, the package reader's
 literal imports and lexical symbol subset, and recursive results in `IF`
 branches and `CONS` operands. Old-world terms use the nonrecursive term

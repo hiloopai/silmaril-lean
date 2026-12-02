@@ -24,6 +24,7 @@ inductive PackageSourceError where
   | package (error : PackageError)
   | unsupportedCommand
   | unsupportedDefinition
+  | unsupportedInclude
   | unsupportedTerm
   | invalidDefinitionName (name : Name)
   | invalidFormals
@@ -225,18 +226,34 @@ private def readDefinitionForm (reader : PackageReader) (form : ResolvedDatum) :
   if !(decide vars.Nodup) then throw .invalidFormals
   return ⟨name, vars, body⟩
 
+private def readBookHeader (env : PackageEnv) (header : CommonLisp.Datum) :
+    Except PackageSourceError PackageReader := do
+  let header ← resolveDatum env "ACL2" header
+  let some [.atom (.symbol ⟨"COMMON-LISP", "IN-PACKAGE"⟩), .atom (.string pkg)] :=
+    properList? header | throw .unsupportedDefinition
+  (PackageReader.start env).select pkg
+
 /-- Resolve a one-definition book's header in ACL2 and its definition in the selected
 package. Both source admission profiles use this reader and formal-name check. -/
 def readPackageDefinition (env : PackageEnv) (source : String) :
     Except PackageSourceError ResolvedDefinition := do
   let [header, definition] ← parsePackageSource source | throw .unsupportedDefinition
-  let header ← resolveDatum env "ACL2" header
-  let some [.atom (.symbol ⟨"COMMON-LISP", "IN-PACKAGE"⟩), .atom (.string pkg)] :=
-    properList? header | throw .unsupportedDefinition
-  let reader ← (PackageReader.start env).select pkg
+  let reader ← readBookHeader env header
   readDefinitionForm reader (← resolveDatum env reader.active definition)
 
-private def admitResolvedDefinition (W : World) (source : ResolvedDefinition) :
+/-- Read a package header, one literal include and a bare definition. The include
+head must resolve to `ACL2::INCLUDE-BOOK` in the selected package. -/
+def readPackageDependentDefinition (env : PackageEnv) (source : String) :
+    Except PackageSourceError (String × ResolvedDefinition) := do
+  let [header, includeForm, definition] ← parsePackageSource source | throw .unsupportedInclude
+  let reader ← readBookHeader env header
+  let includeForm ← resolveDatum env reader.active includeForm
+  let some [.atom (.symbol ⟨"ACL2", "INCLUDE-BOOK"⟩), .atom (.string path)] :=
+    properList? includeForm | throw .unsupportedInclude
+  return (path, ← readDefinitionForm reader (← resolveDatum env reader.active definition))
+
+/-- Admit an already resolved definition in the given old world. -/
+def admitResolvedDefinition (W : World) (source : ResolvedDefinition) :
     Except PackageSourceError (PackageDefinition W) := do
   let body ← elaborateResolvedTerm W.signature source.formals source.body
   match h₁ : W.signature.arity source.name, h₂ : W.theoremAt source.name with

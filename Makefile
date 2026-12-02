@@ -337,6 +337,7 @@ check-runtime-core:
 		LAKE="$(LAKE)" $(PYTHON) -B tools/acl2-x86isa/check_frontier_dependencies.py --lean)
 	$(if $(filter Silmaril +Silmaril.Logic.ACL2.Packages.% +Silmaril.ProofFormats.ACL2.Packages.%,$(CHECK_TARGETS)),$(MAKE) acl2-package-source-check)
 	$(if $(filter Silmaril +Silmaril.ProofFormats.ACL2.Packages.Recursive.% +Silmaril.Proofs.ProofFormats.ACL2.Packages.Recursive,$(CHECK_TARGETS)),$(MAKE) acl2-package-recursive-source-check)
+	$(if $(filter Silmaril +Silmaril.ProofFormats.ACL2.Packages.Replay.% +Silmaril.Proofs.ProofFormats.ACL2.Packages.Replay,$(CHECK_TARGETS)),$(MAKE) acl2-package-replay-check)
 	$(if $(filter Silmaril +Silmaril.Logic.Temporal.TLA.%,$(CHECK_TARGETS)),$(MAKE) tla-acp-source-check)
 	$(if $(filter Silmaril +Silmaril.Logic.Abstraction +Silmaril.Logic.Abstraction.% +Silmaril.Proofs.Logic.Abstraction.%,$(CHECK_TARGETS)),$(LAKE) build --wfail +Silmaril.Logic.Abstraction && \
 		for suite in Regression Soundness Comparisons; do \
@@ -479,6 +480,11 @@ acl2-package-source-check:
 acl2-package-recursive-source-check:
 	$(LAKE) build --wfail +Silmaril.ProofFormats.ACL2.Packages.Recursive.Thms +Silmaril.Logic.ACL2.Standard.Objects.CdrSize
 	$(LAKE) env lean -DautoImplicit=false -DwarningAsError=true --run tests/acl2/CheckPackageRecursion.lean
+
+.PHONY: acl2-package-replay-check
+acl2-package-replay-check:
+	$(LAKE) build --wfail +Silmaril.ProofFormats.ACL2.Packages.Replay.Thms +Silmaril.Logic.ACL2.Standard.Objects.CdrSize
+	$(LAKE) env lean -DautoImplicit=false -DwarningAsError=true --run tests/acl2/CheckPackageReplay.lean
 
 tla-acp-source-check:
 	LAKE="$(LAKE)" $(PYTHON) -I tests/semantics/tla-acp-source-acceptance/check.py

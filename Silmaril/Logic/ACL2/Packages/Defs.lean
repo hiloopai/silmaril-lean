@@ -39,7 +39,7 @@ def initial : PackageEnv := PackageEnv.mk []
 private def commonLispNames : List String :=
   ["QUOTE", "IN-PACKAGE", "DEFUN", "NIL", "T", "CONS", "CAR", "CDR", "CONSP", "EQUAL", "IF"]
 
-private def acl2Names : List String := ["DEFPKG"]
+private def acl2Names : List String := ["DEFPKG", "INCLUDE-BOOK"]
 
 private def bootstrapPackages : List String := ["ACL2", "COMMON-LISP", "KEYWORD"]
 
