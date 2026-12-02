@@ -53,6 +53,24 @@ claim-vector equality. These trace checks are executable in the
 current checker. Existing mixed soundness constructs a checked Level 1
 witness for accepted nodes. [Typed live fragment](milawa-live-rewrite.md)
 
+## Bounded forcing and the cache
+
+In positive-budget relief, the pinned fallback forces with the recursive
+`goal-cache`. A forced T write preserves the block bit. Success and
+ordinary failure clear it only when the current hypothesis installed
+the block. `finishBackchain_forced`, `finishBackchain_preserves_block`,
+`finishBackchain_success`, and `finishBackchain_miss` state these
+branches of the actual live operation.
+
+The fixture reaches a capped forced hypothesis in the first argument of
+a clause literal. The block prevents storing a nonconstant rewrite of
+`G(A)` at limit zero. The second argument then rewrites `G(A)` at
+limit one, continuing from `K(A)` to `A`. The old implementation
+reused the low-limit cache entry. The repaired mixed checker accepts
+the new residual with the same forced child and checks a Level 1
+witness. It rejects the old residual.
+[Pinned relief][relief] · [Cache write][cache]
+
 ## Remaining evaluator correspondence
 
 The Lean theorem compares the two recurrences using the same live step
@@ -70,14 +88,6 @@ traces that would have to be transported to the typed per-step checks.
   rule/substitution decision, limited bit and cache image.
   [Typed syntax path](milawa-live-rewrite.md#rule-syntax-restrictions) ·
   [Restriction recurrence][restrictions] · [Syntax evaluator][syntax]
-- In positive-budget relief of a capped hypothesis, the pinned fallback
-  that forces after unsuccessful recursive relief writes to
-  `goal-cache`, preserving its block bit. The current typed producer
-  writes to the restored cache. An initially unblocked, limit-enabled
-  hypothesis whose recursive attempt fails and is then forced produces
-  different output block bits. This is a step-state discrepancy.
-  A later cache-dependent RHS or force difference is unverified.
-  [Pinned relief][relief] · [Cache write][cache]
 - Ground addition at or above 2³⁰ is a boundary even with representable
   naturals. The pinned runtime signals a hard error and its logical
   definition returns the sum. Lean's base evaluator returns `none`,
