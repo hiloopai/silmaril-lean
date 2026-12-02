@@ -75,16 +75,18 @@ are supplied by the landed Level 7 adapter.
 
 | Reached strategy entry | Exact pending attachment |
 | --- | --- |
-| UREWRITE | Obtain the fast RHS vector from `rw.fast-world-urewrite-list`, or the slow vector and exact stored traces from `rw.world-urewrite-list`, in the selected world and theory. Compare the forward RHS with the original to decide progress. Success emits one residual and continues the strategy suffix at decreased depth. Failure advances the suffix at the same depth. The proof consumes exactly that checked child via `rw.world-urewrite-list-bldr`. The fast proof path also needs slow traces. [UREWRITE recurrence][strategy] · [Local guard and builder][urewrite-builder] |
-| CREWRITE and CREWRITE-ONCE | Obtain `rw.make-crewrite-clause-plan` in the selected world and theory, including the actual FAIL decision from comparing the reversed prime with the original. A progressing plan retains the optional prime and its ordered last-occurrence forced formulas, plus the exact slow record or the NIL fast slot. CREWRITE restarts the full strategy at decreased depth. CREWRITE-ONCE continues the suffix at the same depth. The proof consumes the prime first when present, derives ordered forces from their singleton clauses, and calls `rw.crewrite-clause-plan-compiler`. [Plan producer][plan] · [Local guard][local] · [Conditional builder][crewrite-builder] |
+| UREWRITE | Obtain the fast RHS vector from `rw.fast-world-urewrite-list`, or the slow vector and exact stored traces from `rw.world-urewrite-list`, in the selected world and theory. Compare the forward RHS with the original to decide progress. Success emits `(theoryname ufastp traces)` with a NIL fast trace slot and one residual. It continues the strategy suffix at decreased depth. A defined no-progress attempt advances the suffix at the same depth. The proof consumes exactly the rebuilt forward child via `rw.world-urewrite-list-bldr`. The fast proof path also needs slow traces. [UREWRITE recurrence][strategy] · [Local guard and builder][urewrite-builder] |
+| CREWRITE and CREWRITE-ONCE | Obtain `rw.make-crewrite-clause-plan` in the selected world and theory, including the actual FAIL decision from comparing the reverse-ordered prime with the original and the empty prime on closure. FAIL advances the suffix at the same depth. A progressing plan is the node's extras. Its child roots are the optional prime followed by the ordered forced singleton clauses. The plan records the exact slow CCSteps or the NIL fast slot. CREWRITE restarts the full strategy at decreased depth. CREWRITE-ONCE continues the suffix at the same depth. The proof consumes the rebuilt prime when present, derives the ordered forces from the rebuilt singleton clauses, and calls `rw.crewrite-clause-plan-compiler`. [Plan producer][plan] · [Local guard][local] · [Conditional builder][crewrite-builder] |
 
-[#7111][live] has restricted Level 9 and Level 10 recomputation and
-checked rule-builder seams. For WATERFALL they still need an exact
-producer interface for success and no progress, source record
-encoding, and a proof that their ordered proof arguments match the
-recursive substep outputs. The concrete mixed wrappers provide the
-checked lower facts for supported live records. The Level 10 path also
-uses slow proof data for fast plans and the ordered forced-clause bridge.
+The concrete mixed wrappers provide checked lower facts for supported
+live records. The top-level UREWRITE tactic guard requires progress, so
+WATERFALL needs the underlying forward result even when it is unchanged.
+The Level 10 plan guard validates a supplied row, while the WATERFALL
+producer needs the exact source FAIL decision. Both producers must
+distinguish a defined failure from a gated lower recurrence. The
+recursive validators still need exact source extras encoding and a
+proof that the rebuilt substeps supply precisely the ordered lower
+arguments. [Top-level rewrite attachment](milawa-level11-rewrite-partitions.md)
 [Live compiler #7111][live] ·
 [Conditional attachment #7114][conditional] · [General clausification #7094][forced]
 

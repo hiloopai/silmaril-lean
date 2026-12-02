@@ -215,7 +215,39 @@ The mixed fixtures exercise both tags, first-match world and definition
 lookup, shared forced occurrences, and a history containing both CREWRITE
 and WATERFALL. They reject a mismatched recorded force, a reordered slow
 record, missing proofs, swapped force clauses or appeals, extra force
-occurrences, and a reached unsupported IF.
+occurrences, and exercise the general IF trace from the consolidated
+lower producer.
+
+## Mixed unconditional rewrite
+
+The typed UREWRITE guards use `Level9.Mixed.worldContext` and the
+Level 9 producer pinned at [#7116][mixed-lower]. The first matching
+world supplies its definition spine, rewrite budget and first theory
+binding. A missing symbol-named theory supplies the empty theory, as in
+the pinned `-OKP` checks. The interactive `-TAC` functions separately
+check that the named theory has a binding.
+
+`firstOk` recomputes the old head's forward traces, requires a changed
+head, and compares the exact remaining goals. `allOk` recomputes each
+old row in order and requires the whole vector to change. A computed
+FAIL trace can leave an ALL row unchanged and that row still consumes
+its own residual. An unsupported recurrence rejects the whole step.
+Slow mode compares the full typed trace vector or matrix. Fast mode
+uses the supported forward RHS computation and keeps the slow traces
+for proof construction. The pinned fast checker ignores its fourth
+extras slot. Full raw decoding, nonsymbol theory keys and general
+correspondence with the separate fast ACL2 evaluator remain outside
+this typed slice. [FIRST and compiler][urewrite-first] ·
+[ALL and compiler][urewrite-all] · [Level 9 producer](milawa-live-rewrite.md)
+
+`first_witness` proves that the output tail is exactly the input tail
+of appeals. `all_witness` partitions one checked forward residual per
+old row and appends their rebuilt appeals in source order. Every row
+passes its complete forward clause to `Level9.Mixed.urewrite_witness`,
+including unchanged or obviously true literals. The cumulative
+envelope supplies the Level 9 tables and the witness stays in the
+original caller context. [Pinned world builder][urewrite] ·
+[Positional IFF transport][forward-transport]
 
 ## Wrapper assumptions and remaining scope
 
@@ -244,15 +276,13 @@ methods. The split and conditional equality substitution ports are on
 separate topics. [INDUCT/FERTILIZE integration][induct-fertilize] ·
 [Wrapper projection][induct-wrapper] · [Split staging #7020][split-pr]
 
-The concrete dispatcher gates live CREWRITE paths beyond the lower
-producer's supported recurrences. These include general assumption
-database extension and lookup, nonempty rule restrictions, and
-conditional IF and NOT. Slow comparison uses the typed StepRecord
-projection. Fast summaries come from the supported slow batch, with
-general fast evaluator correspondence still pending. The selected
-world's definition spine is used for supported ground evaluation.
-Standalone UREWRITE and WATERFALL rewrite branches have separate
-Level 11 integration dependencies.
+The concrete dispatcher gates live UREWRITE and CREWRITE paths beyond
+the pinned lower producer, including reached matches with nonempty
+rule restrictions. Conditional slow comparison uses the typed StepRecord
+projection. Fast summaries come from the supported slow data, with general
+fast evaluator correspondence still pending. The selected world's definition
+spine is used for supported ground evaluation. WATERFALL rewrite strategies
+have their own producer and recursive routing obligations.
 [Live producer #7111][live-producer] ·
 [Remaining source recurrences](milawa-live-rewrite.md#remaining-source-recurrences) ·
 [Level 9 world rewriter][urewrite] · [Waterfall builder][waterfall]
@@ -330,4 +360,6 @@ tables, and the distinct extras rules. Both modules audit public contracts.
 [control]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/ACL2/tactics/rewrite-world.lisp#L71-L151
 [plan-validation]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/ACL2/tactics/crewrite-world.lisp#L154-L232
 [plan-list]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/ACL2/tactics/crewrite-world.lisp#L566-L573
+[mixed-lower]: https://github.com/hiloopai/silmaril-lean/tree/72060e509cd015f41c352edf31809e66b057ffc2
+[forward-transport]: https://github.com/acl2/acl2/blob/bc6f4f49e81a0711214a8d91f0d06e0e084d2204/books/projects/milawa/ACL2/clauses/update-clause-iff-bldr.lisp#L98-L165
 [live-producer]: https://github.com/hiloopai/silmaril-lean/pull/7111
