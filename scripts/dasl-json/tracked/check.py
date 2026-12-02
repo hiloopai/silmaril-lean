@@ -9,7 +9,7 @@ import subprocess
 import tempfile
 
 EXAMPLE = Path(__file__).resolve().parent
-ROOT = EXAMPLE.parents[1]
+ROOT = EXAMPLE.parents[2]
 LAKE = os.environ.get("LAKE", "lake")
 
 
@@ -30,7 +30,7 @@ def instantiate(directory):
         shutil.copyfile(EXAMPLE / name, directory / name)
     shutil.copyfile(ROOT / "lean-toolchain", directory / "lean-toolchain")
     config = directory / "lakefile.toml"
-    config.write_text(config.read_text().replace('"../.."', json.dumps(str(ROOT))))
+    config.write_text(config.read_text().replace('"../../.."', json.dumps(str(ROOT))))
 
     # Reuse the checkout's pinned dependencies and built imports. The scratch
     # project owns its lock file, source inputs and all example outputs.

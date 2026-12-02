@@ -10,7 +10,7 @@ path consumers can use the public certificates.
 From the repository root:
 
 ```sh
-python3 -I examples/dasl-json-tracked/check.py
+python3 -I scripts/dasl-json/tracked/check.py
 ```
 
 The replay builds in a temporary workspace, changes `null` to `true` at the
@@ -19,4 +19,4 @@ Boolean fact succeeds. Updating the manifest makes it pass. Reverting only
 the manifest reproduces the mismatch. This checks the capture and build
 boundary. The byte literal is an expectation supplied by the example.
 
-[Source binding and path API](../../docs/projects/dasl-json.md)
+[Source binding and path API](../../../docs/projects/dasl-json.md)

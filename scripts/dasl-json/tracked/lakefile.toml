@@ -3,7 +3,7 @@ defaultTargets = ["Manifest"]
 
 [[require]]
 name = "silmaril"
-path = "../.."
+path = "../../.."
 
 [[input_file]]
 name = "jsonInput"
