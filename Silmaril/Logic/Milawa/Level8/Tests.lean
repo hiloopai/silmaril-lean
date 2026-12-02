@@ -1,10 +1,15 @@
 module
 
 import Silmaril.Logic.Milawa.Level8.Thms
+import Silmaril.Logic.Milawa.Level8.TraceStep.Thms
+import Silmaril.Logic.Milawa.Level8.Inference.Thms
+import all Silmaril.Logic.Milawa.Level8.TraceStep.Defs
+import all Silmaril.Logic.Milawa.Level8.Inference.Defs
 import all Silmaril.Logic.Milawa.Level8.Witness.Defs
 
 open Silmaril.Milawa
 open Silmaril.Milawa.Level8
+open Silmaril.Milawa.Level8.Inference (notTOrNotNil)
 
 private def q : Term := .var "Q"
 private def r : Term := .var "R"
@@ -132,6 +137,81 @@ example : Level1.Derives (withPremises [forceTrace.formula]) earlierStep.origina
     change ruleLevel.check (withPremises [forceTrace.formula]) chained = some earlierStep.originalGoal
     decide)
 
+private def transStep (iffp : Bool) (box : Hypbox) : TransitivityStep :=
+  ⟨⟨box, q, s, iffp⟩, ⟨box, q, r, iffp⟩, ⟨box, r, s, iffp⟩⟩
+
+private def transContext (step : TransitivityStep) : Context :=
+  withPremises [relationTransitivity step.target.iffp, step.first.formula, step.second.formula]
+
+private def iffTrans := transStep true ⟨[], []⟩
+private def equalTrans := transStep false ⟨[s], [q, r]⟩
+
+example : Level1.level.Accepts (transContext iffTrans)
+    (iffTrans.witness (leaf iffTrans.first.formula) (leaf iffTrans.second.formula))
+    iffTrans.target.formula :=
+  TransitivityStep.witness_accepted (by decide) (by decide) (by decide)
+    (Level1.accepts_iff.mpr (by decide)) (Level1.accepts_iff.mpr (by decide))
+
+example : Level1.level.Accepts (transContext equalTrans)
+    (equalTrans.witness (leaf equalTrans.first.formula) (leaf equalTrans.second.formula))
+    equalTrans.target.formula :=
+  TransitivityStep.witness_accepted (by decide) (by decide) (by decide)
+    (Level1.accepts_iff.mpr (by decide)) (Level1.accepts_iff.mpr (by decide))
+
+example : ({ equalTrans with first := equalTrans.second, second := equalTrans.first }).sourceGuard ctx =
+    false := by decide
+example : ({ equalTrans with first := { equalTrans.first with iffp := true } }).sourceGuard ctx =
+    false := by decide
+example : ({ equalTrans with second := { equalTrans.second with box := ⟨[], []⟩ } }).sourceGuard ctx =
+    false := by decide
+
+private def weakenStep : WeakeningStep := ⟨⟨⟨[r], [s]⟩, q, r, true⟩, ⟨⟨[], []⟩, q, r, true⟩⟩
+
+example : Level1.level.Accepts (withPremises [weakenStep.child.formula])
+    (weakenStep.witness (leaf weakenStep.child.formula)) weakenStep.target.formula :=
+  WeakeningStep.witness_accepted (by decide) (Level1.accepts_iff.mpr (by decide))
+
+example : ({ weakenStep with child := weakenStep.target }).sourceGuard ctx = false := by decide
+example : ({ weakenStep with child := { weakenStep.child with rhs := s } }).sourceGuard ctx =
+    false := by decide
+
+private def equalConstants : ConstantContradiction :=
+  .equalUnequalQuotes ⟨[q], [r]⟩ (.nat 4) (.symbol "A")
+
+private def iffConstants : ConstantContradiction := .iffNilTruth ⟨[], [s]⟩
+
+private def constantContext (step : ConstantContradiction) : Context :=
+  withPremises [step.header.formula, step.requiredTheorem]
+
+example : ∃ f proof, equalConstants.header.box.formula = some f ∧
+    equalConstants.witness (leaf equalConstants.header.formula) = some proof ∧
+    Level1.level.Accepts (constantContext equalConstants) proof f :=
+  ConstantContradiction.witness_accepted (by decide) (by decide) (by decide)
+    (Level1.accepts_iff.mpr (by decide))
+
+example : ∃ f proof, iffConstants.header.box.formula = some f ∧
+    iffConstants.witness (leaf iffConstants.header.formula) = some proof ∧
+    Level1.level.Accepts (constantContext iffConstants) proof f :=
+  ConstantContradiction.witness_accepted (by decide) (by decide) (by decide)
+    (Level1.accepts_iff.mpr (by decide))
+
+example : (ConstantContradiction.equalUnequalQuotes ⟨[q], []⟩ (.nat 4) (.nat 4)).sourceGuard ctx =
+    false := by decide
+example : (ConstantContradiction.iffNilTruth ⟨[], []⟩).sourceGuard ctx = false := by decide
+
+#print axioms hypbox_formed
+#print axioms relation_formed
+#print axioms Silmaril.Milawa.Level8.Inference.term_syntax_of_atbl
+#print axioms Silmaril.Milawa.Level8.Inference.commutativity
+#print axioms Silmaril.Milawa.Level8.Inference.checked_theorem
+#print axioms Silmaril.Milawa.Level8.Inference.add_hypbox
+#print axioms Silmaril.Milawa.Level8.Inference.base_eval
+#print axioms WeakeningStep.witness_accepted
+#print axioms TransitivityStep.witness_accepted
+#print axioms ConstantContradiction.witness_accepted
+#print axioms Silmaril.Milawa.Level8.Inference.consume_checked
+#print axioms Silmaril.Milawa.Level8.Inference.checked_theoremInstance
+#print axioms Silmaril.Milawa.Level8.Inference.not_t_from_nil
 #print axioms trace_guard_iff
 #print axioms negative_iff_guard_iff
 #print axioms compatibleFrom_iff
