@@ -1,7 +1,6 @@
 module
 
-public import Silmaril.Proofs.Logic.Milawa.Level11.Fertilize.Replacement
-public import Silmaril.Logic.Milawa.Level11.Cleanup.Thms
+public import Silmaril.Proofs.Logic.Milawa.Level11.Fertilize.ClauseTransport
 
 @[expose] public section
 
@@ -13,7 +12,7 @@ local infix:60 " =ᶠ " => ArityFormula.eq
 local prefix:75 "¬ᶠ" => ArityFormula.neg
 local infixr:55 " ∨ᶠ " => ArityFormula.disj
 
-variable {ctx : Context} {p : ArityFormula ctx}
+variable {ctx : Context}
 
 theorem obligations_iff : sourceObligationsOk ctx = true ↔ SourceObligations ctx := by
   simp only [sourceObligationsOk, Bool.and_eq_true, List.all_eq_true, decide_eq_true_eq]
@@ -23,38 +22,11 @@ theorem environment_of_ok (ok : builderOk ctx = true) : Environment ctx := by
   simp only [builderOk, Bool.and_eq_true, obligations_iff] at ok
   exact ⟨ok.1.1, ok.1.2, ok.2⟩
 
-/-- A changed term implies the old clause under the common disjunct. -/
-def literalImplication (env : Environment ctx) {x y : Term} (eq : TermEquality p x y)
-    (whole : ArityClause ctx) (mem : x ∈ whole.terms) :
-    Proof (¬ᶠ(lit eq.right) ∨ᶠ p ∨ᶠ whole.formula) :=
-  let rule := substituteIntoNotEqual env eq.right Bridge.n eq.left
-  let pivot := rotate (rotate rule)
-  let moved := Proof.cut (Proof.commute
-    (a := p) (b := eq.left =ᶠ eq.right) eq.checked) pivot
-  let disjoined := Proof.insertNegNeg (rotate moved)
-  unassociate (Proof.cut (rotate disjoined) (whole.memberImplies eq.left mem))
-
-structure ClauseTransport (target replacement : ArityTerm ctx)
-    (source whole : ArityClause ctx) where
-  changed : ArityClause ctx
-  exactTerms : changed.terms = source.terms.map (replaceTerm target.val replacement.val)
-  implication : Proof (¬ᶠchanged.formula ∨ᶠ ¬ᶠ(target =ᶠ replacement) ∨ᶠ whole.formula)
-
-def clauseTransport (env : Environment ctx) (target replacement : ArityTerm ctx)
-    (whole source : ArityClause ctx) (sub : source.terms ⊆ whole.terms) :
-    ClauseTransport target replacement source whole :=
-  let mode := Mode.replace target replacement (Proof.schema (target =ᶠ replacement))
-  match source with
-  | .single term =>
-    let eq := rewriteTerm env mode term.val term.property
-    ⟨.single eq.right, rfl, literalImplication env eq whole (sub List.mem_cons_self)⟩
-  | .cons term tail =>
-    let eq := rewriteTerm env mode term.val term.property
-    let head := literalImplication env eq whole (sub List.mem_cons_self)
-    let rest := clauseTransport env target replacement whole tail
-      (fun _ h => sub (List.mem_cons_of_mem _ h))
-    ⟨.cons eq.right rest.changed, by simp [ArityClause.terms, rest.exactTerms, mode, TermEquality.right, Mode.right],
-      Proof.mergeImplications head rest.implication⟩
+theorem transportFacts {ctx : Context} (env : Environment ctx) : TransportFacts ctx :=
+  ⟨env.obligations.axioms _ (by simp [sourceAxioms]),
+    env.obligations.theorems _ (by simp [sourceTheorems]),
+    env.obligations.theorems _ (by simp [sourceTheorems]),
+    env.obligations.theorems _ (by simp [sourceTheorems])⟩
 
 def sourceHypothesis (env : Environment ctx) (target replacement : ArityTerm ctx)
     (original : ArityClause ctx)
@@ -68,7 +40,7 @@ def sourceHypothesis (env : Environment ctx) (target replacement : ArityTerm ctx
     let selected := Proof.cut (hypothesis env replacement target)
       (original.memberImplies (notEqualTerm env replacement target)
         (member.resolve_left forward))
-    Proof.commute (Proof.cut selected (equalityComm env replacement target))
+    Proof.commute (Proof.cut selected (equalityComm (transportFacts env) replacement target))
 
 structure Compiled (ctx : Context) (old : Goals) (children : List Appeal) where
   previous : GoalVector ctx old
@@ -110,7 +82,8 @@ def compileValid (env : Environment ctx) (extras : Extras) (old current : Goals)
         simpa [goalsOk] using (Bool.and_eq_true_iff.mp oldOk).1
       let original := ArityClause.ofTerms head tail termsOk
       have origEq : original.terms = head :: tail := ArityClause.ofTerms_eq head tail termsOk
-      let forward := clauseTransport env target replacement original original (fun _ h => h)
+      let forward := clauseTransport (transportFacts env) target replacement
+        (Proof.schema (target =ᶠ replacement)) original original (fun _ h => h)
       have changed : forward.changed.terms = (head :: tail).map
           (replaceTerm extras.target extras.replacement) := by
         rw [forward.exactTerms, origEq]

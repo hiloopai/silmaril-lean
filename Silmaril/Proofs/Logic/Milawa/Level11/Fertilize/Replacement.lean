@@ -24,7 +24,7 @@ def TermEquality.left {lhs rhs : Term} (eq : TermEquality p lhs rhs) : ArityTerm
 def TermEquality.right {lhs rhs : Term} (eq : TermEquality p lhs rhs) : ArityTerm ctx :=
   ⟨rhs, eq.rightOk⟩
 
-def reflUnder (env : Environment ctx) (p : ArityFormula ctx) (term : ArityTerm ctx) :
+def reflUnder (env : TransportFacts ctx) (p : ArityFormula ctx) (term : ArityTerm ctx) :
     TermEquality p term.val term.val :=
   ⟨term.property, term.property, Proof.expand p (reflexivity env term)⟩
 
@@ -47,7 +47,7 @@ def ArgumentEqualities.bind {xs ys : Arguments} (proofs : ArgumentEqualities p x
   | .cons _ _, [] => .nil
   | .cons first rest, name :: names => .cons name first (rest.bind names)
 
-def BindingEqualities.variable (env : Environment ctx) (name : String)
+def BindingEqualities.variable (env : TransportFacts ctx) (name : String)
     (valid : variableName name = true) {xs ys : Substitution}
     (proofs : BindingEqualities p xs ys) :
     TermEquality p ((Term.var name).substitute xs) ((Term.var name).substitute ys) :=
@@ -138,7 +138,7 @@ def beta (formals : List String) (body : Term) (actuals : Arguments)
     simp only [Level1.step, valid, wellFormed, Bool.true_and, decide_eq_true_eq]
     exact rightEq.symm)
 
-def lambdaEquality (env : Environment ctx) (formals : List String) (body : Term)
+def lambdaEquality (env : TransportFacts ctx) (formals : List String) (body : Term)
     {xs ys : Arguments} (proofs : ArgumentEqualities p xs ys)
     (names : formals.all variableName = true) (unique : formals.Nodup)
     (leftCount : formals.length = xs.length) (rightCount : formals.length = ys.length)
@@ -198,7 +198,7 @@ def Mode.matched (mode : Mode p) (term : Term) (hit : mode.matches term = true) 
     simpa [Mode.left, Mode.right, replace_self] using result
   | substitute bindings => cases hit
 
-def Mode.variable (env : Environment ctx) (mode : Mode p) (name : String)
+def Mode.variable (env : TransportFacts ctx) (mode : Mode p) (name : String)
     (valid : variableName name = true) (miss : mode.matches (.var name) ≠ true) :
     TermEquality p (mode.left (.var name)) (mode.right (.var name)) := by
   cases mode with
@@ -207,7 +207,7 @@ def Mode.variable (env : Environment ctx) (mode : Mode p) (name : String)
     simpa [Mode.left, Mode.right, replaceTerm, ne, varTerm] using reflUnder env p (varTerm name valid)
   | substitute bindings => exact bindings.variable env name valid
 
-def Mode.quote (env : Environment ctx) (mode : Mode p) (value : Object)
+def Mode.quote (env : TransportFacts ctx) (mode : Mode p) (value : Object)
     (miss : mode.matches (.quote value) ≠ true) :
     TermEquality p (mode.left (.quote value)) (mode.right (.quote value)) := by
   cases mode with
@@ -247,7 +247,7 @@ structure RewrittenArguments (mode : Mode p) (original : Arguments) where
   rightLength : (mode.argsRight original).length = original.length
 
 mutual
-  def rewriteTerm (env : Environment ctx) (mode : Mode p) (term : Term) {scope : String → Bool}
+  def rewriteTerm (env : TransportFacts ctx) (mode : Mode p) (term : Term) {scope : String → Bool}
       (wf : term.wellFormed ctx.hasArity scope = true) :
       TermEquality p (mode.left term) (mode.right term) :=
     if hit : mode.matches term = true then mode.matched term hit else
@@ -272,7 +272,7 @@ mutual
         exact lambdaEquality env formals body arguments.proofs names unique
           (count.trans arguments.leftLength.symm) (count.trans arguments.rightLength.symm) closed bodyEq
 
-  def rewriteArgs (env : Environment ctx) (mode : Mode p) (args : Arguments) {scope : String → Bool}
+  def rewriteArgs (env : TransportFacts ctx) (mode : Mode p) (args : Arguments) {scope : String → Bool}
       (wf : args.wellFormed ctx.hasArity scope = true) : RewrittenArguments mode args :=
     match args with
     | .nil => by cases mode <;> exact ⟨.nil, rfl, rfl⟩
