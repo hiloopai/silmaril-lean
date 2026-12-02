@@ -8,6 +8,7 @@ lean:
   - 'tests/calculi/duoidal/**'
   - 'tests/languages/python/source-scope/check_intake.py'
   - 'tests/semantics/tla-acp-source-acceptance/**'
+  - 'tests/semantics/tla-integer-source/**'
   - 'tests/semantics/tla-temporal-source/**'
   - 'tests/formats/arrow-ipc/**'
   - 'tests/numeric/datetime-falsehoods/Zone.lean'

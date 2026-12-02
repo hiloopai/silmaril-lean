@@ -84,6 +84,37 @@ variable (policy : Unspecified.{u})
 @[simp] theorem sub_integer (a b : Int) : sub policy (integer a) (integer b) = integer (a - b) := by
   simp [sub]
 
+@[simp] theorem intNeg_integer (a : Int) : intNeg policy (integer a) = integer (-a) := by
+  simp [intNeg]
+
+@[simp] theorem mul_integer (a b : Int) :
+    mul policy (integer a) (integer b) = integer (a * b) := by
+  simp [mul]
+
+theorem pow_integer (a b : Int) (h : 0 ≤ b ∧ (a ≠ 0 ∨ b ≠ 0)) :
+    pow policy (integer a) (integer b) = integer (a ^ b.toNat) := by
+  simp [pow, h]
+
+theorem pow_unspecified (a b : Int) (h : ¬ (0 ≤ b ∧ (a ≠ 0 ∨ b ≠ 0))) :
+    pow policy (integer a) (integer b) = policy .pow [integer a, integer b] := by
+  simp [pow, h]
+
+theorem quotient_integer (a b : Int) (h : 0 < b) :
+    quotient policy (integer a) (integer b) = integer (a / b) := by
+  simp [quotient, h]
+
+theorem quotient_nonpositive (a b : Int) (h : b ≤ 0) :
+    quotient policy (integer a) (integer b) = policy .quotient [integer a, integer b] := by
+  simp [quotient, Int.not_lt.mpr h]
+
+theorem quotient_bad_left {x y : Value.{u}} (h : x.asInt = none) :
+    quotient policy x y = policy .quotient [x, y] := by
+  simp [quotient, h]
+
+theorem quotient_bad_right {x y : Value.{u}} (h : y.asInt = none) :
+    quotient policy x y = policy .quotient [x, y] := by
+  cases hx : x.asInt <;> simp [quotient, hx, h]
+
 theorem add_bad_left {x y : Value.{u}} (h : x.asInt = none) : add policy x y = policy .add [x, y] := by
   simp [add, h]
 
@@ -94,6 +125,22 @@ theorem add_bad_right {x y : Value.{u}} (h : y.asInt = none) :
 theorem modulo_integer (a b : Int) (h : 0 < b) :
     modulo policy (integer a) (integer b) = integer (a % b) := by
   simp [modulo, h]
+
+/-- The book's quotient and remainder equations characterize both tagged results.
+The dividend is any integer, including negative integers. -/
+theorem quotient_modulo_iff (a b q r : Int) (h : 0 < b) :
+    quotient policy (integer a) (integer b) = integer q ∧
+      modulo policy (integer a) (integer b) = integer r ↔
+      a = b * q + r ∧ 0 ≤ r ∧ r < b := by
+  simp only [quotient_integer policy a b h, modulo_integer policy a b h, integer_injective.eq_iff,
+    Int.ediv_emod_unique h, Int.add_comm r, (eq_comm : b * q + r = a ↔ a = b * q + r)]
+
+/-- Figure 18.6 defines remainder by subtracting the divisor times the quotient. -/
+theorem modulo_eq_sub_mul_quotient (a b : Int) (h : 0 < b) :
+    modulo policy (integer a) (integer b) =
+      sub policy (integer a) (mul policy (integer b) (quotient policy (integer a) (integer b))) := by
+  rw [quotient_integer policy a b h, mul_integer, sub_integer, modulo_integer policy a b h,
+    Int.emod_def]
 
 theorem modulo_nonpositive (a b : Int) (h : b ≤ 0) :
     modulo policy (integer a) (integer b) = policy .modulo [integer a, integer b] := by
@@ -155,5 +202,11 @@ theorem integer_mem_intRange (lo hi n : Int) :
   simp [mem_intRange, Value.integer_injective.eq_iff]
 
 end SetData
+
+/-- Tagged remainder lies in the book's interval `0 .. (b - 1)`. -/
+theorem Value.modulo_mem_intRange (policy : Unspecified.{u}) (a b : Int) (h : 0 < b) :
+    (SetData.intRange 0 (b - 1)).mem (Value.modulo policy (Value.integer a) (Value.integer b)) := by
+  rw [Value.modulo_integer policy a b h, SetData.integer_mem_intRange]
+  exact ⟨Int.emod_nonneg a (Int.ne_of_gt h), Int.le_sub_one_of_lt (Int.emod_lt_of_pos a h)⟩
 
 end Silmaril.Logic.Temporal.TLA.Data.Tagged

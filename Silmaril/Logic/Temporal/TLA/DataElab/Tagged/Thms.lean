@@ -93,6 +93,18 @@ theorem Policy.external_apply (table : BindingId → Option NumericPrimitive)
 @[simp] theorem Policy.sub_apply (x y : Value.{u}) :
     (policy.primitive .sub).apply [x, y] = Value.sub policy.numeric x y := by rfl
 
+@[simp] theorem Policy.intNeg_apply (x : Value.{u}) :
+    (policy.primitive .intNeg).apply [x] = Value.intNeg policy.numeric x := by rfl
+
+@[simp] theorem Policy.mul_apply (x y : Value.{u}) :
+    (policy.primitive .mul).apply [x, y] = Value.mul policy.numeric x y := by rfl
+
+@[simp] theorem Policy.pow_apply (x y : Value.{u}) :
+    (policy.primitive .pow).apply [x, y] = Value.pow policy.numeric x y := by rfl
+
+@[simp] theorem Policy.quotient_apply (x y : Value.{u}) :
+    (policy.primitive .quotient).apply [x, y] = Value.quotient policy.numeric x y := by rfl
+
 @[simp] theorem Policy.modulo_apply (x y : Value.{u}) :
     (policy.primitive .modulo).apply [x, y] = Value.modulo policy.numeric x y := by rfl
 
